@@ -271,6 +271,10 @@ local SPOT_HOLD = 7.5 -- yards away (on a 16:9 screen: over the view width)
 ns.SHOULDER_SPOT_HOLD = SPOT_HOLD
 local OFFSET_STEP = 0.02 -- yards: a smaller change to the offset isn't written
 local paused -- (PauseReason at the last check, every POLL)
+-- Why it's paused as its last look found it (nil: not paused). The kept
+-- value only, nothing looked at again. (Dev/WelcomeWinTest.lua's shoulder:
+-- indoors, its Show in rule holds the offset at 0, run q60ed 2026-12-08.)
+function ns.ShoulderPauseReason() return paused end
 
 -- The offset that holds you at your spot at this distance (Run 3: you sit
 -- yards / (distance x view width) of the way to the edge).

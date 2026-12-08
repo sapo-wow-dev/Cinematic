@@ -878,6 +878,8 @@ local function OfferReload(name)
 	ns.AskReload("layout", L["switch Edit Mode layouts"], StaticPopupDialogs.CINEMATIC_LAYOUT_RELOAD.text)
 end
 ns.OfferLayoutReload = OfferReload -- (the profile parts test: a layout switch's own call)
+-- Whether one of ours was made or remade this session (the welcome test's reload probe).
+function ns.LayoutMadeNow(name) return madeNow[name] == true end
 
 -- Why layouts can't be changed now (nil: they can).
 local function Blocked()

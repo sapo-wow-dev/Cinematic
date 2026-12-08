@@ -34,6 +34,14 @@
 --               Retail group (17 groups, the menus apart, no menus in
 --               fights), off is Classic group (the defaults, never an empty
 --               list), and the reach the frames' tick builds follows (a shot each)
+--   reloadwhy   Cinematic layout clicked off and on (back as it was): what
+--               the reload box asks after each, and each frame against the
+--               layout; then a scratch copy (bar 1 60 up) saved, switched to
+--               and read (does a layout made this session apply without a
+--               reload?), switched back and deleted (a shot each)
+--   nolayout    the layout Cinematic layout goes to set aside under another
+--               name, so the switch makes it fresh through Cinematic's own
+--               code: applied without a reload? (a shot); yours named back
 --   7 shoulder  the Shoulder Cam waits for its agreement till the window
 --               closes (not written at the click), then off again
 --   8 close     every Vision off, the X: Visions left out from the next login,
@@ -154,6 +162,104 @@ local function Within(r, seconds, fn)
 	return fn(), waited
 end
 
+-- (The reloadwhy and nolayout steps' Edit Mode reads.)
+local function Active()
+	local info = C_EditMode.GetLayouts()
+	return info, ns.ActiveLayoutName()
+end
+-- A layout by its SetActiveLayout number (a preset's too).
+local function Presets()
+	local manager = _G.EditModePresetLayoutManager
+	return manager and manager:GetCopyOfPresetLayouts() or {}
+end
+local function At(info, index)
+	local presets = Presets()
+	if not index then return nil end
+	if index <= #presets then return presets[index] end
+	return info.layouts[index - #presets]
+end
+-- Each system of a layout: what Edit Mode applied to its frame
+-- (frame.systemInfo) and where the frame is, against the save.
+local function Name(f) return type(f) == "table" and f.GetName and f:GetName() or tostring(f) end
+local function Same(a, point, rel, relPoint, x, y)
+	return a and a.point == point and a.relativeTo == rel and a.relativePoint == relPoint
+		and math.abs((a.offsetX or 0) - (x or 0)) < 1 and math.abs((a.offsetY or 0) - (y or 0)) < 1
+end
+local function Compare(r, label, layout)
+	local manager = _G.EditModeManagerFrame
+	if not (manager and manager.GetRegisteredSystemFrame and layout) then
+		r:Log(label .. ": can't read (no manager or layout)")
+		return
+	end
+	local total, applied, placed, missing, off = 0, 0, 0, 0, {}
+	for _, s in ipairs(layout.systems or {}) do
+		local frame = manager:GetRegisteredSystemFrame(s.system, s.systemIndex)
+		local a = s.anchorInfo
+		if not frame then
+			missing = missing + 1
+		elseif a then
+			total = total + 1
+			local sys = frame.systemInfo and frame.systemInfo.anchorInfo
+			local gotSys = sys and Same(a, sys.point, sys.relativeTo, sys.relativePoint, sys.offsetX, sys.offsetY)
+			if gotSys then applied = applied + 1 end
+			local ok, point, rel, relPoint, x, y = pcall(frame.GetPoint, frame, 1)
+			local gotPlace = ok and Same(a, point, Name(rel), relPoint, x, y)
+			if gotPlace then placed = placed + 1 end
+			if (not gotSys or not gotPlace) and #off < 6 then
+				off[#off + 1] = ("%s(%s/%s) saved %s %s %s %.0f %.0f, applied %s, at %s"):format(Name(frame),
+					tostring(s.system), tostring(s.systemIndex), tostring(a.point), tostring(a.relativeTo),
+					tostring(a.relativePoint), a.offsetX or 0, a.offsetY or 0, tostring(gotSys),
+					ok and ("%s %s %s %.0f %.0f"):format(tostring(point), Name(rel), tostring(relPoint), x or 0, y or 0)
+						or "unreadable")
+			end
+		end
+	end
+	local cached = manager.GetActiveLayoutInfo and manager:GetActiveLayoutInfo()
+	r:Log(("%s: %d systems, Edit Mode applied %d, frames placed %d, no frame %d; manager's cached layout %s"):format(
+		label, total, applied, placed, missing, tostring(cached and cached.layoutName)))
+	for _, line in ipairs(off) do r:Log("  differs: " .. line) end
+	return total, applied, placed
+end
+-- After a layout switch: settled, on which, and what the reload box asks.
+local function Settle(r, label)
+	-- (Offline nothing fades: no wait, the stand-in's 90 s are the lengths step's.)
+	local settled, waited = Within(r, ns.noRealLayout and 0 or 5, function() return not ns.layoutFadeUntil end)
+	r:Sleep(ns.noRealLayout and 0.1 or 0.5)
+	local _, name = Active()
+	r:Log(("%s: settled %s after %.2f s, on %s, made this session %s, box %s, reasons: %s"):format(label,
+		tostring(settled), waited, tostring(name), tostring(ns.LayoutMadeNow and ns.LayoutMadeNow(name or "")),
+		tostring(ns.PopupVisible and ns.PopupVisible(ns.MODULES_RELOAD_POPUP)), tostring(ns.ReloadReasons())))
+	return name
+end
+-- The saved layouts renamed (from -> to) and the active one kept by name,
+-- in one save. Returns whether any was renamed.
+-- Nothing done without a layout named from (so drop never deletes your copy
+-- once it's back under its name).
+local function Rename(from, to, drop)
+	local info, kept, active = C_EditMode.GetLayouts(), {}, ns.ActiveLayoutName()
+	local there = false
+	for _, l in ipairs(info.layouts) do if l.layoutName == from then there = true end end
+	if not there then return false end
+	local renamed = false
+	for _, l in ipairs(info.layouts) do
+		if drop and l.layoutName == drop then
+			-- (left out: deleted)
+		else
+			if from and l.layoutName == from then l.layoutName, renamed = to, true end
+			kept[#kept + 1] = l
+		end
+	end
+	info.layouts = kept
+	if active == from then active = to end
+	local presets = Presets()
+	for i, p in ipairs(presets) do if p.layoutName == active then info.activeLayout = i end end
+	for i, l in ipairs(kept) do if l.layoutName == active then info.activeLayout = #presets + i end end
+	if ns.UnshrinkForLayout then ns.UnshrinkForLayout() end
+	C_EditMode.SaveLayouts(info)
+	return renamed
+end
+local KEPT_SUFFIX = " (test kept)"
+
 ns.TestKit.Define({
 	name = "welcomewin",
 	key = "welcomeWinTest",
@@ -238,6 +344,31 @@ ns.TestKit.Define({
 				end
 			end
 		end
+		-- (The nolayout step's, if a stop left it: the made one deleted, yours
+		-- named back.)
+		if type(extra.noLayout) == "table" and extra.noLayout.name and C_EditMode and C_EditMode.GetLayouts then
+			local name = extra.noLayout.name
+			if Rename(name .. KEPT_SUFFIX, name, name) then
+				ns.chardb.layoutPending = nil
+				said[#said + 1] = "your " .. name .. " layout named back"
+			end
+		end
+		-- (The reloadwhy step's scratch layout, if a stop left it: deleted, back
+		-- on the layout it was copied from.)
+		if type(extra.probeLayout) == "table" and C_EditMode and C_EditMode.GetLayouts then
+			local info, kept = C_EditMode.GetLayouts(), {}
+			for _, l in ipairs(info.layouts) do
+				if l.layoutName ~= "Cinematic probe" then kept[#kept + 1] = l end
+			end
+			if #kept < #info.layouts then
+				info.layouts = kept
+				info.activeLayout = extra.probeLayout.from or info.activeLayout
+				if ns.UnshrinkForLayout then ns.UnshrinkForLayout() end
+				C_EditMode.SaveLayouts(info)
+				C_EditMode.SetActiveLayout(info.activeLayout)
+				said[#said + 1] = "the scratch layout deleted"
+			end
+		end
 		if (extra.hoverGroupsWas ~= nil or extra.menuRowsWas ~= nil) and ns.ActiveProfile() == was then
 			ns.SaveProfile()
 		end
@@ -248,17 +379,27 @@ ns.TestKit.Define({
 		{ key = "page1", title = "page 1: three cards", handsOff = true, run = function(r)
 			r:Require(not ns.isRetail and W() ~= nil, "WoW Forever's welcome window")
 			r:Require(not InCombatLockdown(), "out of a fight")
-			-- (Not released yet, 2026-12-07: /cine welcome is still the old
-			-- window; /cine welcome demo opens this one, the old one closing.)
-			ns.HandleSlash("welcome")
-			r:Sleep(0.5)
-			local old = _G.CinematicWelcome
-			r:Verdict(old and old:IsShown() and not (Window() and Window():IsShown()),
-				"/cine welcome: the old window, still every player's")
-			ns.HandleSlash("welcome demo")
-			r:Sleep(0.5)
+			-- (WoW Forever's default since 2026-12-08: /cine welcome opens it, the
+			-- old one never built. Classic Era keeps the old one till its own
+			-- release: /cine welcome demo opens this one there, the old closing.)
+			if W().Default then
+				ns.HandleSlash("welcome")
+				r:Sleep(0.5)
+				local w = Window()
+				r:Verdict(w and w:IsShown() and rawget(_G, "CinematicWelcome") == nil,
+					"/cine welcome: the new one, every Forever player's; the old one never built")
+			else
+				ns.HandleSlash("welcome")
+				r:Sleep(0.5)
+				local old = _G.CinematicWelcome
+				r:Verdict(old and old:IsShown() and not (Window() and Window():IsShown()),
+					"/cine welcome: Classic Era's old window, still its players'")
+				ns.HandleSlash("welcome demo")
+				r:Sleep(0.5)
+				local w = Window()
+				r:Verdict(w and w:IsShown() and not (old and old:IsShown()), "/cine welcome demo: the new one, the old one closed")
+			end
 			local w = Window()
-			r:Verdict(w and w:IsShown() and not (old and old:IsShown()), "/cine welcome demo: the new one, the old one closed")
 			r:Require(w and w:IsShown(), "the window opened")
 			r:Verdict(W().Page() == 1, "on page 1")
 			local same, heights = Heights(1)
@@ -1174,18 +1315,264 @@ ns.TestKit.Define({
 			end
 			r:Verdict(row.control.on == was, "the switch back as it was (" .. tostring(was) .. ")")
 		end },
-		{ key = "shoulder", title = "the Shoulder Cam waits for its agreement", handsOff = true, run = function(r)
+		-- (The user 2026-12-08: "is it necessary to reload when turning on
+		-- cinematic layout? ... when i toggle it it seems all is good". Probe:
+		-- what the box asks after each click, and whether Edit Mode applies a
+		-- layout saved this session without a reload. Rule
+		-- forever.editmode.new-layout-needs-reload says no, from the PRD alone
+		-- (2026-11-04); here every frame of the layout is read. A scratch copy
+		-- of the layout on now, bar 1 moved 60 up, is made, switched to, read,
+		-- then switched back and deleted, so yours are untouched.)
+		{ key = "reloadwhy", title = "Cinematic layout: what asks for a reload, and does a new layout apply without one", handsOff = true,
+			run = function(r)
+			local w = Window()
+			if not (w and w:IsShown()) then return r:Skip("no window (step 1)") end
+			local row = Row("layout")
+			if not row then return r:Skip("no Cinematic layout row (no Edit Mode here)") end
+			r:Require(not InCombatLockdown(), "out of a fight")
+			if W().Page() ~= 1 then W().ShowPage(1) end
+			-- (Fires of the game's own layout event while the step runs.)
+			local fired, names = 0, {}
+			local watch = CreateFrame("Frame")
+			watch:RegisterEvent("EDIT_MODE_LAYOUTS_UPDATED")
+			watch:SetScript("OnEvent", function(_, _, info)
+				fired = fired + 1
+				local active = type(info) == "table" and info.layouts and info.activeLayout
+				names[#names + 1] = tostring(active)
+			end)
+			-- 1. The switch as you use it: off, then on (or on, then off), both reads.
+			local _, name = Active()
+			local info
+			r:Log(("start: on %s, switch %s, reasons: %s"):format(tostring(name), tostring(row.control.on),
+				tostring(ns.ReloadReasons())))
+			local was = row.control.on
+			for i = 1, 2 do
+				Click(r, row.control, ("Cinematic layout %s"):format(row.control.on and "off" or "on"))
+				Settle(r, ("click %d"):format(i))
+				local now
+				info, now = Active()
+				Compare(r, ("click %d, %s"):format(i, tostring(now)), At(info, info.activeLayout))
+			end
+			r:Verdict(row.control.on == was, "the switch back as it was (" .. tostring(was) .. ")")
+			r:Shot("the layout after both clicks")
+			-- 2. A layout made this session: a scratch copy, bar 1 60 up.
+			if ns.noRealLayout then
+				watch:UnregisterAllEvents()
+				return r:Skip("offline: no real Edit Mode for a scratch layout")
+			end
+			local presets = _G.EditModePresetLayoutManager and _G.EditModePresetLayoutManager:GetCopyOfPresetLayouts() or {}
+			info = C_EditMode.GetLayouts()
+			local fromIndex = info.activeLayout
+			local source = At(info, fromIndex)
+			local count = 0
+			for _, l in ipairs(info.layouts) do
+				if l.layoutType == (Enum.EditModeLayoutType and Enum.EditModeLayoutType.Account or 1) then count = count + 1 end
+			end
+			local consts = _G.Constants and _G.Constants.EditModeConsts
+			local max = consts and consts.EditModeMaxLayoutsPerType or 5
+			if not source then return r:Skip("no active layout to copy") end
+			if count >= max then return r:Skip(("%d account layouts already, the most: no room for a scratch one"):format(count)) end
+			local scratch = Copy(source)
+			scratch.layoutName = "Cinematic probe"
+			scratch.layoutType = Enum.EditModeLayoutType and Enum.EditModeLayoutType.Account or 1
+			local moved
+			for _, s in ipairs(scratch.systems or {}) do
+				if s.system == 0 and s.systemIndex == 1 and s.anchorInfo then
+					s.anchorInfo.offsetY = (s.anchorInfo.offsetY or 0) + 60
+					s.isInDefaultPosition = false
+					moved = s.anchorInfo
+				end
+			end
+			r:Log(("scratch copy of %s, bar 1 %s"):format(tostring(ns.ActiveLayoutName()),
+				moved and ("to %s %s %s %.0f %.0f"):format(tostring(moved.point), tostring(moved.relativeTo),
+					tostring(moved.relativePoint), moved.offsetX or 0, moved.offsetY or 0) or "not in it"))
+			r:Keep("probeLayout", { from = fromIndex })
+			local bar = _G.MainActionBar or _G.MainMenuBar
+			local barBefore = bar and bar:GetBottom()
+			info.layouts[#info.layouts + 1] = scratch
+			local firedBefore = fired
+			C_EditMode.SaveLayouts(info)
+			r:Sleep(0.3)
+			r:Log(("SaveLayouts: layout event fired %d time(s)"):format(fired - firedBefore))
+			info = C_EditMode.GetLayouts()
+			local index
+			for i, l in ipairs(info.layouts) do
+				if l.layoutName == "Cinematic probe" then index = #presets + i end
+			end
+			if not index then
+				r:Fail("the game didn't keep the scratch layout")
+			else
+				firedBefore = fired
+				if ns.UnshrinkForLayout then ns.UnshrinkForLayout() end
+				C_EditMode.SetActiveLayout(index)
+				r:Sleep(1)
+				r:Log(("SetActiveLayout(%d): layout event fired %d time(s), active indexes it gave: %s"):format(index,
+					fired - firedBefore, table.concat(names, ",")))
+				local total, applied, placed = Compare(r, "scratch layout (made this session)", C_EditMode.GetLayouts().layouts[index - #presets])
+				local barAfter = bar and bar:GetBottom()
+				r:Log(("bar 1 bottom: %.1f before, %.1f now (60 up = moved)"):format(barBefore or -1, barAfter or -1))
+				r:Shot("the scratch layout: bar 1 60 up if it applied")
+				r:Log(("ANSWER: a layout saved this session %s without a reload (%s of %s applied, %s placed, bar 1 %s)"):format(
+					(total and applied == total) and "APPLIES" or "does NOT apply", tostring(applied), tostring(total),
+					tostring(placed), (barBefore and barAfter and barAfter - barBefore > 30) and "moved" or "did not move"))
+			end
+			-- Back on the layout it was, the scratch one deleted.
+			info = C_EditMode.GetLayouts()
+			local kept = {}
+			for _, l in ipairs(info.layouts) do
+				if l.layoutName ~= "Cinematic probe" then kept[#kept + 1] = l end
+			end
+			info.layouts = kept
+			info.activeLayout = fromIndex
+			if ns.UnshrinkForLayout then ns.UnshrinkForLayout() end
+			C_EditMode.SaveLayouts(info)
+			C_EditMode.SetActiveLayout(fromIndex)
+			r:Sleep(1)
+			r:Keep("probeLayout", false)
+			local gone = true
+			for _, l in ipairs(C_EditMode.GetLayouts().layouts) do
+				if l.layoutName == "Cinematic probe" then gone = false end
+			end
+			r:Verdict(gone, "the scratch layout deleted")
+			r:Verdict(C_EditMode.GetLayouts().activeLayout == fromIndex, "back on " .. tostring(ns.ActiveLayoutName()))
+			r:Log(("bar 1 bottom back: %.1f (was %.1f)"):format(bar and bar:GetBottom() or -1, barBefore or -1))
+			watch:UnregisterAllEvents()
+			watch:SetScript("OnEvent", nil)
+		end },
+		-- (The user 2026-12-08: "turned on shoulder cam and it's not doing
+		-- anything": not agreed yet, its switch waited for the close. Now asked
+		-- the moment it goes on, and on at once with the yes, camera and all.
+		-- Not agreed made so here; teardown puts your answer back.)
+		-- (The user 2026-12-08, after reloadwhy: "did you check when we dont
+		-- have a layout made?". The real path, through Cinematic's own code:
+		-- your copy of the layout the switch goes to set aside under another
+		-- name, so the switch makes it fresh (ns.MakeLayout via
+		-- ns.ApplyProfileLayout), then every frame read. Yours renamed back
+		-- after, the made one deleted.)
+		{ key = "nolayout", title = "Cinematic layout with no layout made yet: made, applied without a reload?", handsOff = true,
+			run = function(r)
+			local w = Window()
+			if not (w and w:IsShown()) then return r:Skip("no window (step 1)") end
+			local row = Row("layout")
+			if not row then return r:Skip("no Cinematic layout row (no Edit Mode here)") end
+			if ns.noRealLayout then return r:Skip("offline: no real Edit Mode") end
+			r:Require(not InCombatLockdown(), "out of a fight")
+			if W().Page() ~= 1 then W().ShowPage(1) end
+			local was = row.control.on
+			-- 1. The layout the switch goes to (on now, or switched on to find it).
+			if not row.control.on then
+				Click(r, row.control, "Cinematic layout on (to learn its layout)")
+				Settle(r, "on")
+			end
+			local name = ns.ActiveLayoutName()
+			if not (name and ns.EDIT_MODE_LAYOUTS and ns.EDIT_MODE_LAYOUTS[name]) then
+				return r:Skip(("on %s: not one Cinematic makes"):format(tostring(name)))
+			end
+			local count = 0
+			for _, l in ipairs(C_EditMode.GetLayouts().layouts) do
+				if l.layoutType == (Enum.EditModeLayoutType and Enum.EditModeLayoutType.Account or 1) then count = count + 1 end
+			end
+			local consts = _G.Constants and _G.Constants.EditModeConsts
+			local max = consts and consts.EditModeMaxLayoutsPerType or 5
+			if count >= max then return r:Skip(("%d account layouts, the most: no room to make %s again"):format(count, name)) end
+			-- 2. Off, then yours set aside: no layout named it left.
+			Click(r, row.control, "Cinematic layout off")
+			local own = Settle(r, "off")
+			r:Keep("noLayout", { name = name })
+			Rename(name, name .. KEPT_SUFFIX)
+			r:Sleep(0.3)
+			r:Verdict(ns.LayoutState(name) == nil, ("no layout named %s now (yours is %s%s)"):format(name, name, KEPT_SUFFIX))
+			local bar = _G.MainActionBar or _G.MainMenuBar
+			local barBefore = bar and bar:GetLeft()
+			-- 3. On: Cinematic makes it and switches to it.
+			Click(r, row.control, "Cinematic layout on, no layout made yet")
+			local now = Settle(r, "on, made fresh")
+			r:Verdict(now == name, ("on %s (want %s)"):format(tostring(now), name))
+			r:Log(("made this session %s, layoutPending %s, reload box %s"):format(tostring(ns.LayoutMadeNow(name)),
+				tostring(ns.chardb.layoutPending), tostring(ns.PopupVisible and ns.PopupVisible(ns.MODULES_RELOAD_POPUP))))
+			local info = C_EditMode.GetLayouts()
+			local total, applied, placed = Compare(r, ("%s, made by Cinematic just now"):format(name), At(info, info.activeLayout))
+			local barAfter = bar and bar:GetLeft()
+			r:Log(("bar 1 left: %.1f on %s, %.1f now"):format(barBefore or -1, tostring(own), barAfter or -1))
+			r:Shot("Cinematic layout made fresh, no reload", { behind = w })
+			r:Log(("ANSWER: with no layout made, the switch makes %s and it %s without a reload (%s of %s applied, %s placed, bar 1 %s)"):format(
+				name, (total and total > 0 and applied == total) and "APPLIES" or "does NOT apply", tostring(applied),
+				tostring(total), tostring(placed), (barBefore and barAfter and math.abs(barAfter - barBefore) > 1) and "moved"
+					or "did not move"))
+			-- 4. Put back: off, the made one deleted, yours named back, on again.
+			Click(r, row.control, "Cinematic layout off")
+			Settle(r, "off")
+			Rename(name .. KEPT_SUFFIX, name, name)
+			r:Keep("noLayout", false)
+			r:Sleep(0.3)
+			r:Verdict(ns.LayoutState(name .. KEPT_SUFFIX) == nil and ns.LayoutState(name) ~= nil,
+				("yours is %s again, the made one deleted"):format(name))
+			Click(r, row.control, "Cinematic layout on, your copy back")
+			Settle(r, "on, yours")
+			-- (Yours counts as made this session now: its reload ask dropped, a
+			-- reload ends it.)
+			ns.chardb.layoutPending = nil
+			if ns.DropReloadReason then ns.DropReloadReason("layout") end
+			info = C_EditMode.GetLayouts()
+			Compare(r, ("%s, yours, named back"):format(name), At(info, info.activeLayout))
+			if not was then
+				Click(r, row.control, "Cinematic layout off (as it was)")
+				Settle(r, "off")
+			end
+			r:Verdict(row.control.on == was, "the switch back as it was (" .. tostring(was) .. ")")
+		end },
+		{ key = "shoulder", title = "the Shoulder Cam asks at once and moves the camera on Agree", handsOff = true,
+			run = function(r)
 			local row = Row("shoulder")
 			if not row then return r:Skip("no Shoulder Cam row") end
-			if ns.db.shoulderCamNoticed then
-				return r:Skip("you agreed to the Shoulder Cam before: its click writes at once (offline checks it)")
-			end
-			local was = ns.db.shoulderCam
+			if row.control.on then Click(r, row.control, "Shoulder Cam off first") end
+			ns.db.shoulderCamNoticed = nil
+			local offset0 = GetCVar("test_cameraOverShoulder")
 			Click(r, row.control, "Shoulder Cam on")
-			r:Verdict(W().State().shoulderAsk == true and ns.db.shoulderCam == was, "asked at close, not written now")
-			r:Verdict(row.control.on, "its switch shows on")
+			local dialog = StaticPopupDialogs.CINEMATIC_WELCOME_SHOULDER
+			-- (Offline: no real popups or camera; welcomeforever.lua checks the asking.)
+			local real = not ns.noRealLayout
+			local box = StaticPopup_Visible and StaticPopup_Visible("CINEMATIC_WELCOME_SHOULDER")
+			if real then r:Verdict(box and true or false, "its question shows at once, the window still open") end
+			r:Verdict(ns.db.shoulderCam ~= true and not row.control.on, "nothing written, its switch off till the yes")
+			if box then r:Shot("the Shoulder Cam's question over the welcome window") end
+			-- Cancel: stays off.
+			if dialog then dialog.OnCancel() end
+			StaticPopup_Hide("CINEMATIC_WELCOME_SHOULDER")
+			r:Verdict(ns.db.shoulderCam ~= true and not ns.db.shoulderCamNoticed and not row.control.on,
+				"Cancel: off, not agreed")
+			-- Agree: on at once.
+			Click(r, row.control, "Shoulder Cam on again")
+			dialog = StaticPopupDialogs.CINEMATIC_WELCOME_SHOULDER
+			if dialog then dialog.OnAccept() end
+			StaticPopup_Hide("CINEMATIC_WELCOME_SHOULDER")
+			r:Verdict(ns.db.shoulderCam == true and ns.db.shoulderCamNoticed == true and row.control.on,
+				"Agree: on and agreed, its switch on, the window still open")
+			local live = ns.Setting("shoulderCam")
+			local offset
+			for _ = 1, real and 15 or 0 do
+				offset = tonumber(GetCVar("test_cameraOverShoulder")) or 0
+				if offset ~= 0 then break end
+				r:Sleep(0.2)
+			end
+			local why = ns.ShoulderPauseReason and ns.ShoulderPauseReason()
+			r:Log(("  offset before %s, after %s; Setting %s, paused %s, indoors %s, gamepad UI %s"):format(
+				tostring(offset0), tostring(offset), tostring(live), tostring(why), tostring(IsIndoors and IsIndoors()),
+				tostring(W().PadIn())))
+			if not real then
+				r:Skip("offline: no camera to move")
+			elseif live and why then
+				-- (q60ed: indoors, its own Show in rule held it at 0. Running,
+				-- paused for a named reason: that's it working.)
+				r:Verdict(offset == 0, ("running, paused by its own rule here (%s): the offset held at 0"):format(why))
+			elseif live then
+				r:Verdict(offset ~= 0, "the camera moves over your shoulder within 3 s (offset " .. tostring(offset) .. ")")
+				r:Shot("the Shoulder Cam on from the welcome window", { behind = Window() })
+			else
+				r:Skip("the Shoulder Cam's own rule holds it here (Setting false): the camera check left out")
+			end
 			Click(r, row.control, "Shoulder Cam off")
-			r:Verdict(not W().State().shoulderAsk, "nothing asked at close now")
+			r:Verdict(ns.db.shoulderCam == false and not row.control.on, "off again: written at once")
 		end },
 		{ key = "close", title = "closed with every Vision off", handsOff = true, proven = "qa949: Visions left out, no box, Cinematic on", run = function(r)
 			local w = Window()

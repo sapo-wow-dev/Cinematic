@@ -284,9 +284,8 @@ end
 -- button (Options.lua ns.MakeLoadButton) and from picking a profile that leaves parts
 -- out (Profiles.lua ns.ProfilePartsPicked), the same words either way ("keep
 -- everything in sync"). Other reasons by key (ns.AskReload: Edit Mode's
--- layout and its bars, Profiles/Layouts.lua): one alone says its own words,
--- with others each its short phrase, "Reload now to load Visions, Cameras and
--- switch Edit Mode layouts". A reason stays till the reload (Later doesn't
+-- layout and its bars, Profiles/Layouts.lua), kept by name for
+-- ns.ReloadReasons; the box itself says one plain sentence. A reason stays till the reload (Later doesn't
 -- make it untrue). Where the game puts its boxes, at the game's width (a
 -- long list wraps; widened to one line it didn't match the game's other
 -- boxes, the user 2026-11-22).
@@ -308,8 +307,11 @@ local function PartsPhrases(L)
 	if #unload > 0 then phrases[#phrases + 1] = L["unload %s"]:format(table.concat(unload, ", ")) end
 	return phrases
 end
--- The box's words now (nil: nothing to reload).
-function ns.ReloadBoxText()
+-- Why a reload is wanted now, each reason by name (nil: nothing to reload):
+-- for tests and debugging, never shown. New players didn't know what
+-- "Quality of Life" or "Edit Mode layouts" were (the user, 2026-12-08): the
+-- box says one plain sentence, ns.ReloadBoxText.
+function ns.ReloadReasons()
 	local L = ns.L
 	local phrases = PartsPhrases(L)
 	local others = {}
@@ -322,6 +324,12 @@ function ns.ReloadBoxText()
 	local ask = #phrases < 2 and phrases[1]
 		or table.concat(phrases, ", ", 1, #phrases - 1) .. L[" and "] .. phrases[#phrases]
 	return L["Reload now to %s"]:format(ask)
+end
+-- The box's words now (nil: nothing to reload): the same plain sentence
+-- whatever the reasons.
+function ns.ReloadBoxText()
+	if not ns.ReloadReasons() then return nil end
+	return ns.L["Cinematic needs a reload for some changes to take effect."]
 end
 local function ShowReloadBox()
 	local L = ns.L

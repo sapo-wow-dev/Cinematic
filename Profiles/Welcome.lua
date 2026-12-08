@@ -2205,9 +2205,9 @@ watcher:SetScript("OnEvent", function(_, _, isLogin, isReload)
 end)
 
 -- ===========================================================================
--- WoW Forever's new welcome window (the revamp, 2026-12-07). Not released
--- yet: /cine welcome demo opens it, the one above is still every player's
--- (ns.ShowWelcomeNew, below). Two pages of the same shape: three cards side by side, the
+-- WoW Forever's welcome window (the revamp, 2026-12-07; every Forever
+-- player's since 2026-12-08, Classic Era's only with /cine welcome demo,
+-- retail's not at all: ns.ShowWelcomeNew, below). Two pages of the same shape: three cards side by side, the
 -- same height, each row a name, a play button (its demo on the real screen,
 -- ShowMe.lua, the window stepping aside) and a switch; what a row does is in
 -- its tooltip, and one quiet line sits over the buttons (the user
@@ -2353,7 +2353,6 @@ if not ns.isRetail then do
 		-- the only ones closing leaves out or loads.)
 		local cams = ns.ModuleWanted("cameras") and db.cameraModes ~= false
 		S.shoulder = cams and db.shoulderCam == true
-		S.shoulderAsk = false
 		S.auto = cams and not ns.SlotPartMatches("camera", "off")
 		local atmo = ns.ModuleWanted("atmosphere") and db.visualEffects ~= false
 		S.tint = atmo and db.tintPage ~= false
@@ -2441,22 +2440,46 @@ if not ns.isRetail then do
 		ns.db.visualEffects = S.atmo and true or false
 		S.touched.atmosphere = true
 	end
-	function SET.shoulder(on)
+	local function WriteShoulder(on)
 		local was = S.cams
 		S.shoulder = on
 		S.cams = S.shoulder or S.auto
 		CamsFollow(was)
-		-- (Its experimental camera setting not agreed to yet: asked as the
-		-- window closes, written only on the yes.)
-		if on and not Agreed() then
-			S.shoulderAsk = true
-			Commit()
-			return
-		end
-		S.shoulderAsk = false
 		ns.db.shoulderCam = on
 		Commit()
 		ApplyLayout()
+	end
+	-- (The Shoulder Cam's own words, ShoulderCam.lua's: its experimental
+	-- setting. Asked the moment its switch goes on, not at the close: the user
+	-- 2026-12-08, a switch that waits for the close "isn't doing anything".
+	-- Agree: on and written; Cancel: the switch stays off.)
+	local function AskShoulder()
+		StaticPopupDialogs.CINEMATIC_WELCOME_SHOULDER = {
+			text = L["The Shoulder Cam uses one of Blizzard's experimental camera settings. The game would " ..
+				"warn about it every time you log in, so Cinematic keeps that warning away while the Shoulder " ..
+				"Cam is on. If the camera ever acts up, turn the Shoulder Cam off and your own camera " ..
+				"settings come back."],
+			button1 = L["Agree"], button2 = _G.CANCEL or L["Cancel"],
+			OnAccept = function()
+				if InCombatLockdown() then ns.ProfileSwitchBlocked() return end
+				ns.db.shoulderCamNoticed = true
+				if ns.ShoulderCamAgree then ns.ShoulderCamAgree() end
+				Ensure()
+				WriteShoulder(true)
+				ns.Log("state", "welcome: Shoulder Cam agreed and on")
+				Refresh()
+			end,
+			OnCancel = function() ns.Log("state", "welcome: Shoulder Cam not agreed, stays off") end,
+			timeout = 0, whileDead = true, hideOnEscape = true,
+		}
+		ns.ShowPopup("CINEMATIC_WELCOME_SHOULDER")
+	end
+	function SET.shoulder(on)
+		if on and not Agreed() then
+			AskShoulder()
+			return
+		end
+		WriteShoulder(on)
 	end
 	function SET.auto(on)
 		local was = S.cams
@@ -3050,29 +3073,6 @@ if not ns.isRetail then do
 		if ns.ModuleWanted(part) ~= want then ns.SetModuleWanted(part, want) end
 		return want and not ns.ModuleLoaded(part)
 	end
-	-- (The Shoulder Cam's own words, ShoulderCam.lua's: its experimental setting.)
-	local function AskShoulder()
-		StaticPopupDialogs.CINEMATIC_WELCOME_SHOULDER = {
-			text = L["The Shoulder Cam uses one of Blizzard's experimental camera settings. The game would " ..
-				"warn about it every time you log in, so Cinematic keeps that warning away while the Shoulder " ..
-				"Cam is on. If the camera ever acts up, turn the Shoulder Cam off and your own camera " ..
-				"settings come back."],
-			button1 = L["Agree"], button2 = _G.CANCEL or L["Cancel"],
-			OnAccept = function()
-				if InCombatLockdown() then ns.ProfileSwitchBlocked() return end
-				ns.db.shoulderCamNoticed = true
-				if ns.ShoulderCamAgree then ns.ShoulderCamAgree() end
-				Ensure()
-				ns.db.shoulderCam = true
-				Commit()
-				ApplyLayout()
-				ns.Log("state", "welcome: Shoulder Cam agreed and on")
-			end,
-			OnCancel = function() ns.Log("state", "welcome: Shoulder Cam not agreed, stays off") end,
-			timeout = 0, whileDead = true, hideOnEscape = true,
-		}
-		ns.ShowPopup("CINEMATIC_WELCOME_SHOULDER")
-	end
 	local function OnClose()
 		if ns.StopShowMe then ns.StopShowMe() end
 		if UI.notice then UI.notice:Hide() end
@@ -3088,7 +3088,6 @@ if not ns.isRetail then do
 		if S.touched.atmosphere then reload = Part("atmosphere", S.atmo) or reload end
 		ns.Log("state", ("welcome closed: visions %s, cameras %s, atmosphere %s, reload %s"):format(
 			tostring(any), tostring(S.cams), tostring(S.atmo), tostring(reload)))
-		if S.shoulderAsk and S.cams and not Agreed() then AskShoulder() end
 		if reload and ns.AskModulesReload then ns.AskModulesReload() end
 		if not ns.db.enabled then
 			ns.Print(L["turned off. /cine welcome brings this window back."])
@@ -3278,12 +3277,12 @@ if not ns.isRetail then do
 		window:SetScript("OnEvent", function() if window:IsShown() then Refresh() end end)
 	end
 
-	-- Not released yet (the user, 2026-12-07: "make it demo for now till im
-	-- fully ready to release"): the window above stays ns.ShowWelcome, the
-	-- one a new install, /cine welcome and the minimap button open; this one
-	-- opens only from /cine welcome demo (Slash.lua). It works for real when
-	-- opened. The release: point ns.ShowWelcome, ns.AfterWelcome and
-	-- ns.WelcomeCards (return {}) at it again (commit cedf11af did).
+	-- WoW Forever's welcome window since 2026-12-08 (the user: "make the new
+	-- welcome screen the default in wow forever. i will roll out to other
+	-- versions later"): a new install, /cine welcome and the minimap button
+	-- open it (ns.ShowWelcome, ns.AfterWelcome and ns.WelcomeCards point here,
+	-- at the end). Classic Era keeps the window above till its own release;
+	-- /cine welcome demo opens this one there (Slash.lua).
 	local showAfterFight = CreateFrame("Frame")
 	showAfterFight:SetScript("OnEvent", function(self)
 		self:UnregisterEvent("PLAYER_REGEN_ENABLED")
@@ -3321,5 +3320,17 @@ if not ns.isRetail then do
 		PadIn = function() return padIn end,
 		Notice = function() return UI.notice end,
 		Visions = VISION_ROWS,
+		Default = false, -- (true: the one every player gets, below)
 	}
+	-- (WoW Forever only: Classic Era, also not retail, keeps the old window.)
+	if not ns.isClassicEra then
+		ns.WelcomeForever.Default = true
+		ns.ShowWelcome = ns.ShowWelcomeNew
+		function ns.AfterWelcome(fn)
+			if not (UI.window and UI.window:IsShown()) then return false end
+			afterClose2 = fn
+			return true
+		end
+		function ns.WelcomeCards() return {} end -- (switches, no profile cards)
+	end
 end end

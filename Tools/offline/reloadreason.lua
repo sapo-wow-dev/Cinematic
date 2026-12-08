@@ -44,8 +44,12 @@ Check("2 the box gone with it", shown[BOX] == nil, tostring(shown[BOX]))
 ns.OfferLayoutReload("Cinematic Shoulder")
 ns.AskReload("bars", "show this layout's action bars", "bars box")
 ns.ApplyProfileLayout()
-local text = ns.ReloadBoxText()
-Check("3 the other reason stays", text ~= nil and text == "bars box" and shown[BOX] == "bars box", tostring(text))
+local text = ns.ReloadReasons()
+Check("3 the other reason stays", text ~= nil and text == "bars box", tostring(text))
+-- (The box says one plain sentence whatever the reasons: new players didn't
+-- know "Quality of Life" or "Edit Mode layouts", the user 2026-12-08.)
+local PLAIN = ns.L["Cinematic needs a reload for some changes to take effect."]
+Check("3 the box says the plain sentence", ns.ReloadBoxText() == PLAIN and shown[BOX] == PLAIN, tostring(shown[BOX]))
 
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 if fails > 0 then os.exit(1) end

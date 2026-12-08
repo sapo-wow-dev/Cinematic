@@ -2171,7 +2171,7 @@ local function HandleSlash(msg)
 			ns.Print(L["Turn on the loot roll window first."])
 		end
 	elseif cmd == "welcome" then
-		-- (demo: WoW Forever's new window, not released yet: Profiles/Welcome.lua)
+		-- (demo: the new window where it isn't the default yet, Classic Era: Profiles/Welcome.lua)
 		if arg == "demo" and ns.ShowWelcomeNew then
 			ns.ShowWelcomeNew()
 		else

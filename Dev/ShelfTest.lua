@@ -1103,6 +1103,9 @@ ns.TestKit.Define({
 	steps = {
 		{ key = "open", title = "the welcome window opened", handsOff = true, run = function(r)
 			kit = r
+			-- (WoW Forever's welcome window since 2026-12-08 has no shelf:
+			-- Dev/WelcomeWinTest.lua tests it. Retail and Classic Era keep it.)
+			r:Require(not (ns.WelcomeForever and ns.WelcomeForever.Default), "the old welcome window: WoW Forever's has no See all shelf (welcomewin tests it)")
 			-- (Words: tile keys and parts; numbers are the kit's steps.)
 			local words = {}
 			for word in (r.arg or ""):gmatch("%S+") do

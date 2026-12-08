@@ -24,6 +24,8 @@
 --            every verdict, then your profile and Load boxes put back
 --   fadeonly a player on Fade only: Auto-hide UI reads on, left as it is;
 --            off then on again = Full
+--   default  Forever: the new window is /cine welcome's and a new install's; Classic
+--            Era keeps the old one, /cine welcome demo opens the new
 --   retail   retail keeps the old window (its level cards)
 --   python -I Tools/offline/run.py Tools/offline/welcomeforever.lua
 -- Exit 1 on any problem.
@@ -432,12 +434,22 @@ do
 	Flip(ns, "layout")
 	Check("layout: the kept Retail group not changed by an edit to yours (a copy)", db.hoverGroups[1].name == first,
 		tostring(db.hoverGroups[1].name))
+	-- (Not agreed yet: its question the moment the switch goes on, not at the
+	-- close (the user 2026-12-08: "turned on shoulder cam and it's not doing
+	-- anything"). Cancel: off; Agree: on at once, the switch with it.)
 	Flip(ns, "shoulder")
-	Check("layout: Shoulder Cam waits for its yes", db.shoulderCam == false and ns.WelcomeForever.State().shoulderAsk)
-	Closed(ns)
-	Check("layout: its question at the close", Has(popups, "CINEMATIC_WELCOME_SHOULDER"), table.concat(popups, ","))
+	Check("layout: Shoulder Cam asks at once", Has(popups, "CINEMATIC_WELCOME_SHOULDER"), table.concat(popups, ","))
+	Check("layout: ... nothing written, its switch off till the yes",
+		db.shoulderCam == false and not Row(ns, "shoulder").control.on)
+	StaticPopupDialogs.CINEMATIC_WELCOME_SHOULDER.OnCancel()
+	Check("layout: cancelled: stays off, not agreed", db.shoulderCam == false and not db.shoulderCamNoticed)
+	Flip(ns, "shoulder")
 	StaticPopupDialogs.CINEMATIC_WELCOME_SHOULDER.OnAccept()
-	Check("layout: agreed: on", db.shoulderCam == true and db.shoulderCamNoticed == true)
+	Check("layout: agreed: on at once, window still open", db.shoulderCam == true and db.shoulderCamNoticed == true
+		and Row(ns, "shoulder").control.on and ns.WelcomeForever.Window():IsShown())
+	local asked = #popups
+	Closed(ns)
+	Check("layout: nothing asked at the close", #popups == asked, table.concat(popups, ","))
 	Check("layout: Cinematic + Shoulder Cam = the Shoulder Cam layout", db.editModeLayout == "Shoulder Cam",
 		db.editModeLayout)
 	ns.WelcomeForever.Show()
@@ -692,24 +704,53 @@ KitRun("welcomewin", "welcomeWinTest", false, function(ns)
 	ns.ActiveLayoutName = function() return ns.db.editModeLayout end
 end, "on Shoulder Cam", "full")
 
--- retail
--- demo: not released yet (the user, 2026-12-07): on Forever /cine welcome,
--- a new install's login and the minimap button keep the old window; only
--- /cine welcome demo opens the new one, the old one closing for it.
+-- default: WoW Forever's welcome window since 2026-12-08 (the user: "make
+-- the new welcome screen the default in wow forever. i will roll out to
+-- other versions later"): /cine welcome, a new install's login and the
+-- minimap button open it, the old one never built; ns.AfterWelcome waits for
+-- its close. Classic Era (also not retail) keeps the old window, /cine
+-- welcome demo opening the new one there, the old one closing for it.
 do
-	print("== demo")
+	print("== default")
 	local ns = Load("forever", { profileChosen = true, gameSettingsNoticeSeen = true })
+	Check("default: Forever: the new one is the default", ns.WelcomeForever.Default == true
+		and ns.ShowWelcome == ns.ShowWelcomeNew and #ns.WelcomeCards() == 0)
 	ns.HandleSlash("welcome")
-	local old = rawget(_G, "CinematicWelcome")
-	Check("demo: /cine welcome opens the old window", old ~= nil and old:IsShown() and #ns.WelcomeCards() > 0,
-		#ns.WelcomeCards())
-	Check("demo: the new one not built", ns.WelcomeForever.Window() == nil)
-	ns.HandleSlash("welcome demo")
 	local new = ns.WelcomeForever.Window()
-	Check("demo: /cine welcome demo opens the new one", new ~= nil and new:IsShown() and new:GetName() == "CinematicWelcomeNew",
-		new and new:GetName())
-	Check("demo: the old one closed for it", not old:IsShown())
-	Check("demo: ns.AfterWelcome is the old window's", ns.AfterWelcome(function() end) == false)
+	Check("default: Forever: /cine welcome opens the new one", new ~= nil and new:IsShown(), new and new:GetName())
+	Check("default: Forever: the old one never built", rawget(_G, "CinematicWelcome") == nil)
+	local waited = false
+	Check("default: Forever: ns.AfterWelcome waits for it", ns.AfterWelcome(function() waited = true end) == true)
+	-- (The stand-in's C_Timer.After does nothing: run what the close queues.)
+	local after = C_Timer.After
+	C_Timer.After = function(_, fn) fn() end
+	Closed(ns)
+	C_Timer.After = after
+	Check("default: Forever: ... and runs once it closes", waited)
+	-- (A new install's login: what it queues a second on is the new one.)
+	local queued = {}
+	local fresh, freshWow = Load("forever", nil, function()
+		C_Timer.After = function(_, fn) queued[#queued + 1] = fn end
+	end)
+	freshWow.Fire("PLAYER_ENTERING_WORLD", true, false)
+	Check("default: Forever: a new install's login opens the new one", Has(queued, fresh.ShowWelcomeNew), #queued)
+	-- (Classic Era: game 11509, below Core.lua's 16000.)
+	local era = Load("forever", { profileChosen = true, gameSettingsNoticeSeen = true }, function()
+		rawset(_G, "GetBuildInfo", function() return "1.15.7", "0", "", 11507 end)
+	end)
+	Check("default: Classic Era: the old one stays the default", era.isClassicEra == true
+		and era.WelcomeForever.Default == false and era.ShowWelcome ~= era.ShowWelcomeNew)
+	era.HandleSlash("welcome")
+	local old = rawget(_G, "CinematicWelcome")
+	Check("default: Classic Era: /cine welcome opens the old window", old ~= nil and old:IsShown() and #era.WelcomeCards() > 0,
+		#era.WelcomeCards())
+	Check("default: Classic Era: the new one not built", era.WelcomeForever.Window() == nil)
+	era.HandleSlash("welcome demo")
+	local demo = era.WelcomeForever.Window()
+	Check("default: Classic Era: /cine welcome demo opens the new one", demo ~= nil and demo:IsShown()
+		and demo:GetName() == "CinematicWelcomeNew", demo and demo:GetName())
+	Check("default: Classic Era: the old one closed for it", not old:IsShown())
+	Check("default: Classic Era: ns.AfterWelcome is the old window's", era.AfterWelcome(function() end) == false)
 end
 
 -- plays: every demo does something with its setting on and off (the user

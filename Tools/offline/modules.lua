@@ -582,7 +582,14 @@ if phase == "on" then
 	for k in pairs(ns.DEFAULTS) do keys[#keys + 1] = k end
 	if partArg == "visions" then WhyVisionTabs(true) end
 	local asked
-	rawset(_G, "StaticPopup_Show", function(which, text) asked = which .. ": " .. tostring(text) end)
+	rawset(_G, "StaticPopup_Show", function(which, text)
+		-- (The box says one plain sentence, the reasons by name only in
+		-- ns.ReloadReasons: the user, 2026-12-08.)
+		if which == ns.MODULES_RELOAD_POPUP and text ~= ns.L["Cinematic needs a reload for some changes to take effect."] then
+			Problem("the Reload box didn't say the plain sentence: " .. tostring(text))
+		end
+		asked = which .. ": " .. tostring(text) .. " | why: " .. tostring(ns.ReloadReasons())
+	end)
 	-- (Not written down while they're on: only as each is switched off, below.)
 	if CinematicDB.moduleDefaults then Problem("defaults saved while the parts are on") end
 	-- Picking Auto-Hide UI or Blank Slate leaves Visions, Cameras and Style out and
@@ -799,7 +806,12 @@ elseif phase == "off" then
 	-- loaded ask). Every part wanted again after (Subtle), for the back run.
 	do
 		local asked, hidden
-		rawset(_G, "StaticPopup_Show", function(which, text) asked = which .. ": " .. tostring(text) end)
+		rawset(_G, "StaticPopup_Show", function(which, text)
+			if which == ns.MODULES_RELOAD_POPUP and text ~= ns.L["Cinematic needs a reload for some changes to take effect."] then
+				Problem("the Reload box didn't say the plain sentence: " .. tostring(text))
+			end
+			asked = which .. ": " .. tostring(text) .. " | why: " .. tostring(ns.ReloadReasons())
+		end)
 		rawset(_G, "StaticPopup_Hide", function(which) hidden = which end)
 		-- (Modules.lua's words, "Reload now to load Visions, Cameras")
 		local WORDS = { visions = { "Visions" }, cameras = { "Cameras" }, style = { "Style" },

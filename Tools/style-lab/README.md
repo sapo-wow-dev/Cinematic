@@ -46,8 +46,8 @@ frame takes the code's fallback, such as the cast samples' drawn bar.
 - The fonts we bundle are the real ones here. The game's four are web fonts near them, so their widths differ a little.
 - Colors and layout come from the real code, but only the game can show the final result. Check a new look there
   before trusting it.
-- Only frames with a preview or a settings page are here. The wheels, Welcome and What's new aren't. The settings
-  window around the pages is in the Menu Lab, below.
+- Only frames with a preview or a settings page are here. The wheels, the old Welcome window and What's new aren't.
+  The settings window around the pages, and WoW Forever's welcome window, are in the Menu Lab, below.
 
 ## The CDM lab
 
@@ -66,8 +66,9 @@ and edit box art and text typed into a box (left empty), and spell icons (stand-
 ## The Menu Lab
 
 Every settings page, and every folder tab on it (tabs in tabs too), in a stand-in of the game's settings window with
-the left list, each state checked for layout problems. For looking the menu over, and catching what a change broke,
-without the game.
+the left list, each state checked for layout problems. Last in the list, on WoW Forever's states: the Welcome window
+(the one every Forever player gets), opened as a new install's login opens it, its page 1 and page 2 each checked
+the same way and drawn alone. For looking the menu over, and catching what a change broke, without the game.
 
 ```bash
 python Tools/style-lab/build.py forever --menu              # one state
@@ -103,6 +104,7 @@ What it can't show:
   Cyrillic and Chinese in the browser's own fonts.
 - Text widths are `frames.lua`'s guess, made ~6% wide on purpose so a cut shows here first: a "cut" on the edge may
   fit in the game. The baseline is there for those; check a new one in game (`/cine debug pageshots <page words>`).
+- The welcome window's eye buttons are the game's art: left out (no stand-in).
 - The window's art is a plain stand-in, and the left list is drawn from the categories, not the game's list.
 - Clicks, scrolling, drop-downs, hover and anything in a fight are the game's. Card Settings doesn't open by its own
   name (it's a tab of Card Vision, drawn there).

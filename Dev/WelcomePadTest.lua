@@ -168,7 +168,7 @@ ns.TestKit.Define({
 			r:Require(Nav() ~= nil and Manager() ~= nil, "the game's SmartNavigation and FrameControlsManager are there")
 			r:Require(ns.WelcomeForever ~= nil, "WoW Forever's welcome window")
 			local from = #caught + 1
-			ns.WelcomeForever.Show() -- (/cine welcome demo: not released yet)
+			ns.WelcomeForever.Show() -- (Forever's /cine welcome; Classic Era's /cine welcome demo)
 			r:Sleep(1)
 			Caught(r, from, "opening")
 			State(r, "opened")

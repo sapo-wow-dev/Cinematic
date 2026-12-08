@@ -124,7 +124,8 @@ ns.TestKit.Define({
 			if not ns.ShowWelcome then return r:Skip("no welcome window in this copy") end
 			ns.ShowWelcome()
 			r:Sleep(0.5)
-			local welcome = rawget(_G, "CinematicWelcome")
+			-- (WoW Forever's is CinematicWelcomeNew since 2026-12-08.)
+			local welcome = (ns.WelcomeForever and ns.WelcomeForever.Default) and ns.WelcomeForever.Window() or rawget(_G, "CinematicWelcome")
 			if not (welcome and welcome:IsShown()) then return r:Fail("the welcome window didn't open") end
 			local before = welcome:GetTop()
 			ns.ShowResetPopup()

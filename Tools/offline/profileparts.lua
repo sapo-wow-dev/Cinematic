@@ -1,5 +1,5 @@
--- /cine debug profileparts (Dev/ProfilePartsTest.lua) on the stand-in, both
--- clients, with pretend time: step 1 up to your click on Reload UI (the
+-- /cine debug profileparts (Dev/ProfilePartsTest.lua) on the stand-in, retail and Classic Era
+-- (the old window's two), with pretend time: step 1 up to your click on Reload UI (the
 -- stand-in can't reload: the reloads' states are Tools/offline/modules.lua's
 -- on / off / back runs), its verdicts as the code has it, the box the Load
 -- boxes' own, its place where the game puts it; then stopped, and your
@@ -18,9 +18,13 @@ local function Has(log, pattern)
 	end
 end
 
-for _, client in ipairs({ "forever", "retail" }) do
+-- (WoW Forever: the new welcome window since 2026-12-08, no shelf or
+-- profile cards: welcomeforever.lua. Classic Era keeps the old one: the
+-- Forever stand-in on game 11507.)
+for _, client in ipairs({ "era", "retail" }) do
 	print("== " .. client)
-	local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
+	local ns, wow = dofile("Tools/offline/load.lua")(client == "era" and "forever" or client, "CinematicDev.toc",
+		client == "era" and function() rawset(_G, "GetBuildInfo", function() return "1.15.7", "0", "", 11507 end) end or nil)
 	-- (What a profile switch reads that the stand-in hasn't: Edit Mode's
 	-- layouts, the chat bubbles, a frame's layer.)
 	C_EditMode = C_EditMode or {}
@@ -101,8 +105,15 @@ for _, client in ipairs({ "forever", "retail" }) do
 	Check("at the game's spot", Has(log, "PASS pick: Auto%-Hide UI: at the game's spot") ~= nil)
 	-- (One short line, the parts by name: the user, 2026-11-22.)
 	local words = ns.MODULE_KEYS.atmosphere and "Visions, Cameras, Style, Atmosphere" or "Visions, Cameras, Style"
+	-- (Quality of Life too where it's loaded to start with: one client has it
+	-- left out already.)
 	Check("the words: one list", not ns.MODULE_KEYS.style
-		or Has(log, 'text="Reload now to unload ' .. words .. '"') ~= nil,
+		or Has(log, 'why="Reload now to unload ' .. words .. '"') ~= nil
+		or Has(log, 'why="Reload now to unload ' .. words .. ', Quality of Life"') ~= nil,
+		Has(log, 'fields Auto%-Hide UI box'))
+	-- (The box itself: one plain sentence, the user 2026-12-08.)
+	Check("the box: the plain sentence",
+		Has(log, 'text="Cinematic needs a reload for some changes to take effect."') ~= nil,
 		Has(log, 'fields Auto%-Hide UI box'))
 	Check("only one box up", popups.CINEMATIC_LOAD_PARTS ~= nil and popups.CINEMATIC_PROFILE_PARTS == nil)
 	ns.HandleSlash("debug profileparts") -- (typed again: stopped, put back)

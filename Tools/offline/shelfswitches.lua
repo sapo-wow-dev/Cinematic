@@ -1,5 +1,5 @@
 -- The welcome window's See all shelf: every feature has an on/off switch
--- (the user's rule, 2026-11-22). On the stand-in, both clients: the window
+-- (the user's rule, 2026-11-22). On the stand-in, retail and Classic Era: the window
 -- opened, the shelf's tiles and Also in links read; every tile that can play
 -- has a switch (ns.ShowMeCanSwitch), and each switch flips its feature over
 -- and back (ns.ShowMeSwitch, then ns.ShowMeUnswitch: as it was); Fight
@@ -25,9 +25,13 @@ local function FindRow(frame, depth)
 	end
 end
 
-for _, client in ipairs({ "forever", "retail" }) do
+-- (WoW Forever: the new welcome window since 2026-12-08, no shelf or
+-- profile cards: welcomeforever.lua. Classic Era keeps the old one: the
+-- Forever stand-in on game 11507.)
+for _, client in ipairs({ "era", "retail" }) do
 	print("== " .. client)
-	local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
+	local ns, wow = dofile("Tools/offline/load.lua")(client == "era" and "forever" or client, "CinematicDev.toc",
+		client == "era" and function() rawset(_G, "GetBuildInfo", function() return "1.15.7", "0", "", 11507 end) end or nil)
 	C_EditMode = C_EditMode or {}
 	C_EditMode.GetLayouts = function() return { layouts = {}, activeLayout = 1 } end
 	C_ChatBubbles = C_ChatBubbles or {}

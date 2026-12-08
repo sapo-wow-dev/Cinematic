@@ -41,7 +41,7 @@ local PARTS = {}
 for _, part in ipairs({ "visions", "cameras", "style", "atmosphere" }) do
 	if ns.MODULE_KEYS and ns.MODULE_KEYS[part] then PARTS[#PARTS + 1] = part end
 end
--- (Modules.lua's box: "Reload now to unload Visions, Cameras, Atmosphere".)
+-- (Modules.lua's reasons, ns.ReloadReasons: "Reload now to unload Visions, Cameras, Atmosphere".)
 local NAMES = { visions = "Visions", cameras = "Cameras", style = "Style", atmosphere = "Atmosphere" }
 local function Words(kind, parts)
 	local list = { "Reload now to " .. kind .. " " }
@@ -273,6 +273,7 @@ local function CheckBox(r, what, words)
 				tostring(rp), tostring(x), tostring(y))
 		end,
 		text = function() return text end,
+		why = function() return ns.ReloadReasons and ns.ReloadReasons() end,
 		cover = function() local c = ns.ReloadCover and ns.ReloadCover() return c and c:IsVisible() end,
 		others = function()
 			local n = 0
@@ -285,11 +286,17 @@ local function CheckBox(r, what, words)
 	})
 	r:Verdict(popup ~= nil, what .. ": the Load boxes' Reload box is up (" .. tostring(ns.MODULES_RELOAD_POPUP) .. ")")
 	if not popup then return nil end
+	-- (The box says one plain sentence; the reasons by name only in
+	-- ns.ReloadReasons: new players didn't know "Quality of Life", the user
+	-- 2026-12-08.)
+	local plain = ns.L["Cinematic needs a reload for some changes to take effect."]
+	r:Verdict(text == plain, ("%s: the box says the plain sentence: %s"):format(what, text))
+	local why = ns.ReloadReasons and ns.ReloadReasons() or ""
 	local ok = true
 	for _, word in ipairs(words) do
-		if not text:find(word, 1, true) then ok = false end
+		if not why:find(word, 1, true) then ok = false end
 	end
-	r:Verdict(ok, ("%s: says %s: %s"):format(what, table.concat(words, " + "), text))
+	r:Verdict(ok, ("%s: says %s: %s"):format(what, table.concat(words, " + "), why))
 	-- (Every box one width, the game's: ours widened to one line didn't match
 	-- the game's other boxes, run 7. Each box's width, kept across reloads,
 	-- for BoxesMatch.)
@@ -387,6 +394,9 @@ ns.TestKit.Define({
 	end,
 	steps = {
 		{ key = "ready", title = "all loaded to start", run = function(r)
+			-- (WoW Forever's welcome window since 2026-12-08 has no profile
+			-- cards: Dev/WelcomeWinTest.lua tests its leaving parts out.)
+			r:Require(not (ns.WelcomeForever and ns.WelcomeForever.Default), "the old welcome window: WoW Forever's has no profile cards (welcomewin tests it)")
 			r:Keep("profile", ns.ActiveProfile())
 			r:Keep("shoulderNoticed", ns.db.shoulderCamNoticed or false)
 			for _, part in ipairs(PARTS) do r:Keep("wanted:" .. part, ns.ModuleWanted(part)) end
