@@ -5426,14 +5426,26 @@ local function OnUpdate(_, elapsed)
 	-- wait, ns.Pace above.)
 	mark = ns.profiling and debugprofilestop()
 	local p = ns.Pace()
+	-- (Timed apart from the mouse probe below: one window held both, and the
+	-- probe's ns.HoverProbe, its own row too, made the pace look costlier than
+	-- the probe, 2026-12-08. Profiling only.)
+	if mark then
+		ns.ProfileAdd("tick: pace", debugprofilestop() - mark, 0, mark)
+		mark = debugprofilestop()
+	end
 	-- (The mouse moved (ns.Pace's read): the hover probe now, and the tick only
 	-- when it found something to do, framesPass.MouseProbe.)
 	-- (A fight's start or a mouse move found while it slept: kept for this run, idleTick.sleep.)
 	local sleep = idleTick.sleep
 	local fightStarted, mouseMoved = p.fightStarted or sleep.fightLatch, p.mouseMoved or sleep.mouseLatch
 	sleep.fightLatch, sleep.mouseLatch = nil, nil
-	local mouseTick = mouseMoved and not (ns.perfOld and ns.perfOld.hover) and framesPass.MouseProbe(p)
-	if mark then ns.ProfileAdd("tick: pace and mouse probe", debugprofilestop() - mark, 0, mark) end
+	local mouseTick = false
+	if mouseMoved and not (ns.perfOld and ns.perfOld.hover) then
+		mouseTick = framesPass.MouseProbe(p)
+		-- (Only when it ran: its row's calls are the moves. Holds ns.HoverProbe's
+		-- time, which is its own row as well.)
+		if mark then ns.ProfileAdd("tick: mouse probe", debugprofilestop() - mark, 0, mark) end
+	end
 	-- (Only the frames' fades going on, each able to go on alone, nothing else
 	-- (ns.Pace's fadeStep): those fades stepped each TICK, ns.UpdateFadingFrames,
 	-- and the rest of the tick at its quiet wait, idleTick.CINE. The whole tick
