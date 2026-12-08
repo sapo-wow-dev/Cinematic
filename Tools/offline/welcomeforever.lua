@@ -54,7 +54,7 @@ local function Load(client, saved, before)
 	-- animations played by the stand-in's clock (GetTime), finished when asked.)
 	C_Texture = C_Texture or {}
 	local EYES = { ["groupfinder-eye-single"] = true, ["groupfinder-eye-flipbook-mouseover"] = true,
-		["groupfinder-eye-flipbook-searching"] = true }
+		["groupfinder-eye-flipbook-searching"] = true, ["Options_List_Hover"] = true }
 	C_Texture.GetAtlasInfo = function(atlas)
 		if EYES[atlas] then return { width = 44, height = 44 } end
 	end
@@ -238,8 +238,34 @@ do
 				tostring(card.title:GetText()) .. ": " .. table.concat(got, ",") .. " (menu: " .. table.concat(expect.names, ",") .. ")")
 		end
 	end
+	-- (Hovered, a row shows the settings list's hover band, the user
+	-- 2026-12-08; off as the mouse leaves it and its switch.)
+	do
+		local row = rows.card
+		local enter, leave = row:GetScript("OnEnter"), row.control:GetScript("OnLeave")
+		if enter then enter(row) end
+		local on = row.lit and row.lit:IsShown()
+		if leave then leave(row.control) end
+		Check("new: a hovered row is lit, the nav's band", on and row.lit:GetAtlas() == "Options_List_Hover"
+			and not row.lit:IsShown(), tostring(on) .. " " .. tostring(row.lit and row.lit:GetAtlas()))
+	end
 	Check("new: Visions: no lines, words in tooltips", (rows.heal.line:GetText() or "") == ""
 		and (select(2, rows.heal.Tip()) or "") ~= "")
+	-- (The user 2026-12-08: the tips didn't say why anyone would want one. Each
+	-- is a why sentence, then a what sentence, short enough for a glance.
+	-- Page 1's too, "some are too long", the same day: each row's own words,
+	-- before the agree, play button and part lines go on.)
+	do
+		local bad, seen = {}, 0
+		for key, row in pairs(rows) do
+			local words = row.def and row.def.tip or ""
+			local _, stops = words:gsub("%. ", "")
+			seen = seen + 1
+			if stops ~= 1 or #words > 150 then bad[#bad + 1] = key .. " (" .. #words .. ")" end
+		end
+		Check("new: every tip on both pages says why, then what, in 150 letters or fewer", #bad == 0 and seen >= 14,
+			seen .. " rows; " .. table.concat(bad, ", "))
+	end
 	Check("new: page 2 keeps its line under the title", W.Sub():GetText() == "Helpers that show up only when you need them.",
 		W.Sub():GetText())
 	Closed(ns)

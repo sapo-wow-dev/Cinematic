@@ -398,9 +398,40 @@ ns.TestKit.Define({
 			else
 				r:Log("tooltip lines: in game only")
 			end
-			r:Shot("the Letterbox's tooltip", { behind = Window() })
+			-- (Hovered, the settings list's hover band, the user 2026-12-08: "the
+			-- same way we do with our nav panel". Its atlas, the row's width plus
+			-- 8 a side, clear of the rows above and below it.)
+			local lit = row.lit
+			r:Verdict(lit and lit:IsShown() and lit:GetAtlas() == "Options_List_Hover",
+				"pointed at: lit with the nav's band (" .. tostring(lit and lit:GetAtlas()) .. ")")
+			r:Verdict(C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("Options_List_Hover") ~= nil,
+				"the game has the atlas Options_List_Hover")
+			if lit and not ns.noRealLayout then
+				r:Verdict(math.abs(lit:GetWidth() - (row:GetWidth() + 16)) < 1,
+					("the band 8 past the row each side (%.0f, row %.0f)"):format(lit:GetWidth(), row:GetWidth()))
+				for _, other in pairs(W().Rows()) do
+					if other ~= row and other:IsVisible() and other:GetLeft() == row:GetLeft() then
+						local clear = lit:GetBottom() >= other:GetTop() or lit:GetTop() <= other:GetBottom()
+						if not clear then r:Fail("the band over the " .. other.def.key .. " row") end
+					end
+				end
+			end
+			-- (Onto its switch: still lit, the mouse still on the row; left from
+			-- there: off. The real mouse decides IsMouseOver, logged.)
+			r:Log("real mouse over the row: " .. tostring(row:IsMouseOver()))
+			row.control:GetScript("OnEnter")(row.control)
+			r:Verdict(lit and lit:IsShown(), "onto its switch: still lit")
+			r:Shot("the Letterbox's tooltip and hover band", { behind = Window() })
+			row.control:GetScript("OnLeave")(row.control)
 			row:GetScript("OnLeave")(row)
 			r:Verdict(not GameTooltip:IsShown(), "left: the tooltip gone")
+			r:Verdict(not (lit and lit:IsShown()) or row:IsMouseOver(), "left: the band gone")
+			-- (Every other row: dark, none left lit.)
+			local stray = {}
+			for key, other in pairs(W().Rows()) do
+				if other.lit and other.lit:IsShown() and not other:IsMouseOver() then stray[#stray + 1] = key end
+			end
+			r:Verdict(#stray == 0, "no other row lit (" .. table.concat(stray, ",") .. ")")
 		end },
 		{ key = "letterbox", title = "Letterbox over a full UI", handsOff = true,
 			proven = "q8415: ticked, bars up, the UI back over them, the layout back", run = function(r)

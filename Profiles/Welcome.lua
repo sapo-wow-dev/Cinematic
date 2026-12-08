@@ -2287,25 +2287,32 @@ if not ns.isRetail then do
 	-- place (Quest Vision stays in the settings, off as it starts).
 	local VISION_ROWS = {
 		{ key = "heal", setting = "handleHealVision", card = 1, label = "Heal Vision", demo = "heal",
-			tip = "Party and raid frames show only who needs healing, so a healer can keep the UI hidden." },
+			tip = "For healers who want a clean screen. Party and raid frames show only who needs healing, " ..
+				"and stay out of the way when no one does." },
 		{ key = "damage", setting = "damageVision", card = 1, label = "Damage Vision", demo = "damage",
-			tip = "Your race with the top of the damage meter, live through a fight." },
+			tip = "For damage dealers who keep an eye on the meter. Instead of a list of numbers, see your race " ..
+				"up the damage meter, with a recap after each boss." },
 		{ key = "vitals", setting = "lowHealth", card = 1, label = "Vitals Vision", demo = "vitals",
-			tip = "As your health drops, the screen's edges close in, so you feel a fight without watching " ..
-				"your health bar." },
+			tip = "Know you're in trouble without watching your health bar. As your health drops, dark edges " ..
+				"creep in and a heartbeat quickens." },
 		{ key = "roll", setting = "rollWindow", card = 2, label = "Roll Vision", demo = "roll", needsRoll = true,
-			tip = "Group loot rolls in a window: who picked what." },
+			tip = "No more reading loot rolls in chat. A window shows each item rolled on, everyone's pick and " ..
+				"roll, and the winner on top." },
 		{ key = "duel", setting = "duelPlates", card = 2, label = "Duel Vision",
-			tip = "In CineMode, the nameplates of two players dueling near you show." },
+			tip = "Watch duels near you in CineMode, where nameplates are hidden. The two players get their " ..
+				"nameplates back, each duel with its own color." },
 		{ key = "death", setting = "deathScreen", card = 2, label = "Death Vision", demo = "deathVision",
-			tip = "The world dims and goes cold while you're dead." },
+			tip = "Makes dying feel like it matters. While you're dead, the world dims and goes cold, with dark " ..
+				"edges around the screen." },
 		{ key = "tele", setting = "teleportVision", card = 3, label = "Teleport Vision", demo = "tele",
-			tip = "As you cast your Hearthstone or a teleport, a portal opens around you and the screen fades out " ..
-				"as you leave." },
+			tip = "Makes your Hearthstone feel like magic. As you cast it or a teleport, a portal opens around " ..
+				"you, then the screen goes black as you leave." },
 		{ key = "emote", setting = "emoteVision", card = 3, label = "Emote Vision", demo = "emote",
-			tip = "A card pops up when someone emotes at you or buffs you, so you can answer in one click." },
+			tip = "Never miss a wave, buff or summon. A small card shows who it was, with emotes to answer in " ..
+				"one click." },
 		{ key = "card", setting = "cards", card = 3, label = "Card Vision", demo = "cards",
-			tip = "Title cards when you enter a new zone, level up or start a fight." },
+			tip = "Makes your big moments feel like a movie. A title card shows for a new zone, a level up, a " ..
+				"dungeon cleared, a new mount and more." },
 	}
 	local VISION_CARDS = { "Combat", "World", "RP" }
 
@@ -2642,6 +2649,24 @@ if not ns.isRetail then do
 		row.line:SetSpacing(1)
 		Hover(row, function() return row.Tip() end)
 		Hover(row.control, function() return row.Tip() end)
+		-- Hovered: the settings list's own hover band (Options_List_Hover,
+		-- Blizzard_CategoryList.lua), the user 2026-12-08: "the same way we do
+		-- with our nav panel". Shown while the mouse is on the row or its
+		-- switch or play button (a Frame has no HIGHLIGHT layer; moving onto a
+		-- child leaves the row). Cost: a Show/Hide per enter/leave, no garbage.
+		row.lit = row:CreateTexture(nil, "BACKGROUND")
+		row.lit:SetAtlas("Options_List_Hover")
+		row.lit:SetPoint("TOPLEFT", -8, 4)
+		row.lit:SetPoint("BOTTOMRIGHT", 8, -4)
+		row.lit:Hide()
+		local function Lit() row.lit:Show() end
+		local function Unlit() if not row:IsMouseOver() then row.lit:Hide() end end
+		for _, f in ipairs({ row, row.control, row.play }) do
+			f:HookScript("OnEnter", Lit)
+			f:HookScript("OnLeave", Unlit)
+		end
+		-- (Off as its page goes: not still lit when the page comes back.)
+		row:HookScript("OnHide", function() row.lit:Hide() end)
 		rows[def.key] = row
 		return row
 	end
@@ -2957,37 +2982,35 @@ if not ns.isRetail then do
 		-- (No card switch: its two rows are the switches, 2026-12-07.)
 		{ title = "Interface", tip = "How your UI shows: what fades, and where your bars sit.", rows = {
 			{ key = "fade", label = "Auto-hide UI", demo = "fadeUI",
-				tip = "Your UI fades away between fights and comes back when you need it: a fight, a quest, a look " ..
-					"with the mouse. Cinematic looks after your nameplates, tooltips, chat, minimap, buffs and quest " ..
-					"tracker too: each shows when it matters. Off: your UI stays as the game has it."},
+				tip = "Keep your screen clear while you play. Your UI fades between fights and comes back when you " ..
+					"need it: a fight, a quest, a look with the mouse."},
 			-- (Its demo outlines where it puts things, on or off: ShowMe.lua.)
 			{ key = "layout", label = "Cinematic layout", layout = true, demo = "layout",
-				tip = "Cinematic's own Edit Mode layout: action bars centered along the bottom, menus in the corner. " ..
-					"With the Shoulder Cam, your resources sit under you and slide along with you. Off: your own " ..
-					"layout, and with the Shoulder Cam your personal resource display comes on and up in fights." },
+				tip = "A tidy screen without setting it up yourself. Your action bars sit centered along the " ..
+					"bottom, with the menus in a corner." },
 		} },
 		{ title = "Cameras", state = "cams", part = "cameras", tip = "Cinematic's cameras take over the view at " ..
 			"quiet moments.", rows = {
 			{ key = "shoulder", label = "Shoulder Cam", demo = "shoulder",
-				tip = "The camera sits over your shoulder, with you to one side of the screen.",
+				tip = "For the feel of a third-person action game. The camera sits over your shoulder, with you to " ..
+					"one side of the screen.",
 				-- (Only till it's agreed to: a player who agreed before read it, 2026-12-07.)
-				ask = "It uses one of Blizzard's experimental camera settings: you're asked to agree as this window " ..
-					"closes." },
+				ask = "It uses an experimental Blizzard camera setting: you're asked to agree as this window closes." },
 			{ key = "auto", label = "Auto Cams", demo = "camera",
-				tip = "The camera moves on its own on flights, when you go AFK, for your Hearthstone, at cozy " ..
-					"moments and when you die. How often: the Cameras settings." },
+				tip = "Sit back and watch your adventure. The camera moves on its own on flights, AFK, your " ..
+					"Hearthstone, cozy moments and when you die." },
 		} },
 		{ title = "Atmosphere", state = "atmo", part = "atmosphere", tip = "Screen effects that set the mood.", rows = {
 			{ key = "tint", label = "Tint", demo = "tint",
-				tip = "The world's colors shift with the time of day and the zone, with darker edges and weather to " ..
-					"match." },
+				tip = "Gives every zone and hour its own mood. The world's colors shift with the time of day and " ..
+					"the zone, with darker edges and weather to match." },
 			{ key = "letterbox", label = "Letterbox", demo = "bars",
-				tip = "Black bars at the top and bottom of the screen, like in a movie." },
+				tip = "Makes your game look like a movie. Black bars sit at the top and bottom of the screen." },
 		} },
 	}
 	-- (A part's rows' tooltips end with it: both off, the part is left out.)
-	local PART_LINE = { cameras = "With both off, Cameras isn't even loaded from your next login.",
-		atmosphere = "With both off, Atmosphere isn't even loaded from your next login." }
+	local PART_LINE = { cameras = "Both off: Cameras isn't even loaded from your next login.",
+		atmosphere = "Both off: Atmosphere isn't even loaded from your next login." }
 
 	-- Page 1's cards, then page 2's.
 	local function BuildCards()
