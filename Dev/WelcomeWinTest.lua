@@ -313,6 +313,14 @@ ns.TestKit.Define({
 						and c.track:IsShown() and (ns.noRealLayout or math.abs(tw - cw) < 0.1),
 						("%s: a pill, each layer one smooth piece (%s/%s/%s, %.1f of %.1f wide)"):format(key,
 						tostring(c.edge.cineArt), tostring(c.track.cineArt), tostring(c.knob.cineArt), tw, cw))
+					-- (Soft edges, 2026-12-08: the knob's art keeps 1.5 of its 32
+					-- pixels clear, so its texture is 32/29 the disc and that much
+					-- further out; the disc itself h - 4 across, 2 in, as before.)
+					local disc = c:GetHeight() - 4
+					local ks = c.knob:GetWidth()
+					r:Verdict(math.abs(ks - disc * 32 / 29) < 0.05 and c.knobAt
+						and math.abs(c.knobAt - (2 - (ks - disc) / 2)) < 0.05,
+						("%s: the soft knob %.2f wide for a %.1f disc, %.2f in"):format(key, ks, disc, c.knobAt or -1))
 					-- ("Less is more", 2026-12-07: no line under a row, its words its tooltip.)
 					r:Verdict(not row.line:IsShown(), key .. ": no line under it")
 					local name, words = row.Tip()
