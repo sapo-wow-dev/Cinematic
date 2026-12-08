@@ -182,6 +182,23 @@ local function SyncBars(name)
 		.. (shown and " (shown now)" or " (after a reload)"))
 end
 
+-- The XP bar's rested part redrawn when Edit Mode resizes the bars (q86d2:
+-- after a switch from full width to Retail Inspired's 50%, the rested fill
+-- stayed 761 wide and its tick past the bar's end until a reload or the
+-- next XP or rested event: Blizzard's ExpBar.lua sizes them from the bar's
+-- width only on those events, never on a resize). Hooked, so it runs only
+-- when the game resizes the bars: a layout switch, Edit Mode, gamepad mode.
+for _, key in ipairs({ "MainStatusTrackingBarContainer", "SecondaryStatusTrackingBarContainer" }) do
+	local container = _G[key]
+	if container and container.ResizeContainerBars and type(container.bars) == "table" then
+		hooksecurefunc(container, "ResizeContainerBars", function(self)
+			for _, bar in pairs(self.bars) do
+				if bar.ExhaustionTick and bar.UpdateTick then bar:UpdateTick() end
+			end
+		end)
+	end
+end
+
 -- Switches Edit Mode's layout, with the faded frames at full size for it
 -- (Frames.lua: shrunk, they'd keep their old size and place).
 local function SetActive(index)

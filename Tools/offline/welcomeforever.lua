@@ -994,12 +994,34 @@ end
 do
 	-- (Retail's since 2026-12-08: the new window too, the old one never built.)
 	print("== retail")
-	local ns = Load("retail", { profileChosen = true, gameSettingsNoticeSeen = true })
+	-- (Hooks on the reload run here, as the game's: the stand-in's do nothing.)
+	local ns = Load("retail", { profileChosen = true, gameSettingsNoticeSeen = true }, function()
+		local hook = rawget(_G, "hooksecurefunc")
+		rawset(_G, "hooksecurefunc", function(a, b, c)
+			if a == "ReloadUI" and type(b) == "function" then
+				local was = rawget(_G, "ReloadUI") or function() end
+				rawset(_G, "ReloadUI", function(...) was(...) b(...) end)
+				return
+			end
+			if hook then return hook(a, b, c) end
+		end)
+	end)
 	Check("retail: the new window is the default", ns.WelcomeForever ~= nil and ns.WelcomeForever.Default == true
 		and ns.ShowWelcome == ns.ShowWelcomeNew and #ns.WelcomeCards() == 0)
 	ns.HandleSlash("welcome")
 	local w, old = ns.WelcomeForever.Window(), rawget(_G, "CinematicWelcome")
 	Check("retail: /cine welcome opens it, not the old one", w ~= nil and w:IsShown() and not (old and old:IsShown()))
+	-- (q5047: open at a reload, it didn't come back. Marked at ReloadUI now,
+	-- the login watcher's mark; closed first, no mark.)
+	CinematicDB.welcomeAfterReload = nil
+	if ReloadUI then ReloadUI() end
+	local mark = CinematicDB.welcomeAfterReload
+	Check("retail: open at a reload, marked to come back after it", type(mark) == "table" and type(mark.at) == "number",
+		"ReloadUI " .. tostring(ReloadUI ~= nil))
+	CinematicDB.welcomeAfterReload = nil
+	w:Hide()
+	if ReloadUI then ReloadUI() end
+	Check("retail: closed before the reload, no mark", CinematicDB.welcomeAfterReload == nil)
 end
 
 print(fails == 0 and "ALL PASS" or (fails .. " FAIL"))

@@ -3313,6 +3313,7 @@ do
 		if not UI.window then Build() end
 		Read()
 		UI.window:Show()
+		UI.shownAt = GetTime() -- (the tests: shown this session, closed since or not)
 		ShowPage(1)
 		PadJoin()
 	end
@@ -3322,6 +3323,7 @@ do
 		Rows = function() return rows end,
 		State = function() return S end,
 		Window = function() return UI.window end,
+		ShownAt = function() return UI.shownAt end,
 		Cards = function(page) return page == 2 and UI.cards2 or UI.cards1 end,
 		Page = function() return UI.page end,
 		ShowPage = function(n) ShowPage(n) end,
@@ -3345,5 +3347,18 @@ do
 			return true
 		end
 		function ns.WelcomeCards() return {} end -- (switches, no profile cards)
+		-- Open at a reload (the Cinematic layout's Reload box, a part brought
+		-- back, your own /reload): back after it, from the login watcher above
+		-- (the old window's mark). It didn't come back, so the Visions page
+		-- was lost (the user 2026-12-08, q5047). Marked at the reload itself,
+		-- so a window closed before it stays closed. (The secure /reload
+		-- button on Forever calls ReloadUI too: QoL/Reload.lua's Save.)
+		local function MarkBack()
+			if UI.window and UI.window:IsShown() and CinematicDB then
+				CinematicDB.welcomeAfterReload = { at = time() }
+			end
+		end
+		if ReloadUI then hooksecurefunc("ReloadUI", MarkBack) end
+		if C_UI and C_UI.Reload then hooksecurefunc(C_UI, "Reload", MarkBack) end
 	end
 end

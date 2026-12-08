@@ -42,6 +42,17 @@
 --   nolayout    the layout Cinematic layout goes to set aside under another
 --               name, so the switch makes it fresh through Cinematic's own
 --               code: applied without a reload? (a shot); yours named back
+--   reloaddiff  the same, made fresh: every Edit Mode frame's box and
+--               settings and the XP bars' whole tree saved, a shot, then
+--               YOUR click on Reload (the one action)
+--   reset       YOUR click on Reset addon (wipes your settings, profiles and
+--               Cinematic's layouts, not put back), then YOUR click on Reload
+--   resetdiff   right after the reset's reload (stops otherwise): the layout
+--               and XP bar as the reset and welcome window left them,
+--               watched 20 s, then YOUR click on Reload; reloaddiff2 compares
+--   reloaddiff2 after the reload: the same layout read again and every box
+--               compared (does a new layout need the reload?); then off and
+--               on (a plain switch, compared); yours named back (shots)
 --   7 shoulder  the Shoulder Cam waits for its agreement till the window
 --               closes (not written at the click), then off again
 --   8 close     every Vision off, the X: Visions left out from the next login,
@@ -205,7 +216,7 @@ local function Compare(r, label, layout)
 			local ok, point, rel, relPoint, x, y = pcall(frame.GetPoint, frame, 1)
 			local gotPlace = ok and Same(a, point, Name(rel), relPoint, x, y)
 			if gotPlace then placed = placed + 1 end
-			if (not gotSys or not gotPlace) and #off < 6 then
+			if (not gotSys or not gotPlace) and #off < 20 then
 				off[#off + 1] = ("%s(%s/%s) saved %s %s %s %.0f %.0f, applied %s, at %s"):format(Name(frame),
 					tostring(s.system), tostring(s.systemIndex), tostring(a.point), tostring(a.relativeTo),
 					tostring(a.relativePoint), a.offsetX or 0, a.offsetY or 0, tostring(gotSys),
@@ -260,6 +271,273 @@ local function Rename(from, to, drop)
 end
 local KEPT_SUFFIX = " (test kept)"
 
+-- Every Edit Mode frame's box (screen pixels: left, bottom, width, height),
+-- shown or not, its size settings as applied, and the XP bars' whole tree
+-- (frames and textures): what a reload could change. Saved across the
+-- reload in CinematicDB, so plain numbers and strings only.
+local function Rect(f)
+	local ok, l, b, w, h = pcall(f.GetRect, f)
+	if not (ok and l) then return nil end
+	-- (A texture's scale is its frame's: asked of its parent if it has none.)
+	local okScale, s = pcall(function() return (f.GetEffectiveScale and f or f:GetParent()):GetEffectiveScale() end)
+	if not okScale then s = 1 end
+	local okShown, shown = pcall(f.IsVisible, f)
+	return ("%.1f %.1f %.1f %.1f %s"):format(l * s, b * s, w * s, h * s, tostring(okShown and shown))
+end
+local function Snapshot()
+	local out = {}
+	local manager = _G.EditModeManagerFrame
+	for _, frame in ipairs(manager and manager.registeredSystemFrames or {}) do
+		-- (An unnamed one by its system alone: a table address changes every
+		-- reload, qfc09's 4 false differences.)
+		local key = ("%s(%s/%s)"):format(frame.GetName and frame:GetName() or "unnamed", tostring(frame.system),
+			tostring(frame.systemIndex))
+		local settings = {}
+		for _, s in ipairs(frame.systemInfo and frame.systemInfo.settings or {}) do
+			settings[#settings + 1] = s.setting .. "=" .. s.value
+		end
+		out[key] = (Rect(frame) or "no box") .. " | " .. table.concat(settings, ",")
+	end
+	local function Walk(f, path, depth)
+		out[path] = Rect(f) or "no box"
+		for i, region in ipairs({ f:GetRegions() }) do
+			out[path .. ".r" .. i .. (region.GetName and region:GetName() and ("=" .. region:GetName()) or "")] = Rect(region) or "no box"
+		end
+		if depth < 4 then
+			-- (The tick marks: unnamed, childless, pooled, so their order
+			-- changes; q809b listed ~120 as different. One sorted list.)
+			local ticks = {}
+			for i, child in ipairs({ f:GetChildren() }) do
+				if not child:GetName() and child:GetNumChildren() == 0 and depth >= 1 and path:find("StatusTrackingBarContainer") then
+					local box = Rect(child)
+					if box then ticks[#ticks + 1] = box end
+				else
+					Walk(child, path .. "." .. (child:GetName() or ("c" .. i)), depth + 1)
+				end
+			end
+			if #ticks > 0 then
+				table.sort(ticks, function(x, y) return (tonumber(x:match("^%S+")) or 0) < (tonumber(y:match("^%S+")) or 0) end)
+				out[path .. ".ticks(" .. #ticks .. ")"] = table.concat(ticks, " ")
+			end
+		end
+	end
+	for _, name in ipairs({ "StatusTrackingBarManager", "MainStatusTrackingBarContainer", "SecondaryStatusTrackingBarContainer" }) do
+		if _G[name] then Walk(_G[name], name, 1) end
+	end
+	return out
+end
+-- The XP bar watch (reloaddiff): who resizes or moves the XP bars, when, and
+-- from where (the user 2026-12-08: "after a while it fixes itself ... with
+-- no reload"). Hooks put on once, quiet unless a run is watching.
+local xpWatch = { run = nil, began = 0, lines = 0 }
+local function XpSay(text)
+	local r = xpWatch.run
+	if not r or xpWatch.lines >= 250 then return end
+	xpWatch.lines = xpWatch.lines + 1
+	r:Log(("  [+%.1f s] %s"):format(GetTime() - xpWatch.began, text))
+end
+local function Caller()
+	local stack = debugstack and debugstack(3, 3, 0) or ""
+	local out = {}
+	for line in stack:gmatch("[^\n]+") do
+		out[#out + 1] = (line:match("([^\\/%[]+%.lua\"?%]?:%d+)") or line):sub(1, 70)
+	end
+	return table.concat(out, " < ")
+end
+-- The centre stack (q23d2, q86d2: after the switch UtilityCooldownViewer is
+-- 37x19, after a reload 0.6x0.6, and the four stacked on its top, Essential,
+-- the PRD, the cast bar and the buff icons, sit 18.6 higher, its height's
+-- difference). Read only: fields and children, never the viewer's own
+-- methods (they cache into Blizzard's tables: taint).
+local STACK = { "SwingTimerMainHandFrame", "UtilityCooldownViewer", "EssentialCooldownViewer",
+	"PersonalResourceDisplayFrame", "PlayerCastingBarFrame", "BuffIconCooldownViewer" }
+local function UtilLine()
+	local v = _G.UtilityCooldownViewer
+	if not v then return "no UtilityCooldownViewer" end
+	local items, shown, withID, editData = 0, 0, 0, 0
+	for _, child in ipairs({ v:GetChildren() }) do
+		if child.layoutIndex then
+			items = items + 1
+			if child:IsShown() then shown = shown + 1 end
+			if type(child.cooldownID) == "number" then withID = withID + 1 end
+			if child.editModeIndex then editData = editData + 1 end
+		end
+	end
+	local old = v.oldGridSettings
+	return ("box %s, items %d (shown %d, with a cooldown %d, edit-mode data %d), editing %s, hideWhenInactive %s, "
+		.. "visible setting %s, last layout's children %s, cooldownViewerEnabled %s"):format(Rect(v) or "none", items, shown,
+		withID, editData, tostring(v.isEditing), tostring(v.hideWhenInactive), tostring(v.visibleSetting),
+		tostring(old and old.layoutChildren and #old.layoutChildren), tostring(GetCVar("cooldownViewerEnabled")))
+end
+-- The five's boxes in one line (UtilityCooldownViewer's anchor too).
+local function StackLine()
+	local parts = {}
+	for _, name in ipairs(STACK) do
+		local f = _G[name]
+		parts[#parts + 1] = name .. " " .. (f and Rect(f) or "none")
+	end
+	return table.concat(parts, "; ")
+end
+local function XpHook()
+	if xpWatch.hooked then return end
+	xpWatch.hooked = true
+	local function Each(f, path, depth)
+		for _, method in ipairs({ "SetSize", "SetWidth", "SetHeight", "SetPoint", "ClearAllPoints", "SetScale" }) do
+			if f[method] then
+				hooksecurefunc(f, method, function(_, ...)
+					if not xpWatch.run then return end
+					local args = {}
+					for i = 1, math.min(select("#", ...), 5) do
+						local v = select(i, ...)
+						args[i] = type(v) == "table" and Name(v) or tostring(v)
+					end
+					XpSay(("%s:%s(%s) from %s"):format(path, method, table.concat(args, ","), Caller()))
+				end)
+			end
+		end
+		if depth < 3 then
+			for i, child in ipairs({ f:GetChildren() }) do Each(child, path .. "." .. (child:GetName() or ("c" .. i)), depth + 1) end
+		end
+	end
+	for _, name in ipairs({ "MainStatusTrackingBarContainer", "SecondaryStatusTrackingBarContainer" }) do
+		if _G[name] then Each(_G[name], name, 1) end
+	end
+	-- The centre stack: each frame itself (depth 3: not its children).
+	for _, name in ipairs(STACK) do
+		if _G[name] then Each(_G[name], name, 3) end
+	end
+	-- Each relayout of the Utility viewer, with its state after it.
+	local util = _G.UtilityCooldownViewer
+	for _, method in ipairs({ "RefreshLayout", "Layout", "SetIsEditing", "UpdateShownState", "OnCooldownDataChanged",
+		"RefreshData", "OnShow", "OnHide" }) do
+		if util and type(util[method]) == "function" then
+			hooksecurefunc(util, method, function(_, a)
+				if not xpWatch.run then return end
+				XpSay(("UtilityCooldownViewer:%s(%s) -> %s; from %s"):format(method, type(a) == "table" and ("list of " .. #a)
+					or tostring(a), UtilLine(), Caller()))
+			end)
+		end
+	end
+	local manager = _G.StatusTrackingBarManager
+	for _, method in ipairs({ "UpdateBarVisuals", "CheckForLayoutChange", "UpdateBarsShown", "UpdateBarTicks" }) do
+		if manager and manager[method] then
+			hooksecurefunc(manager, method, function() XpSay("StatusTrackingBarManager:" .. method .. " from " .. Caller()) end)
+		end
+	end
+	local events = CreateFrame("Frame")
+	for _, event in ipairs({ "PLAYER_XP_UPDATE", "UPDATE_EXHAUSTION", "PLAYER_UPDATE_RESTING", "UPDATE_FACTION",
+		"EDIT_MODE_LAYOUTS_UPDATED", "DISPLAY_SIZE_CHANGED", "UI_SCALE_CHANGED", "PLAYER_LEVEL_UP" }) do
+		pcall(events.RegisterEvent, events, event)
+	end
+	events:SetScript("OnEvent", function(_, event) XpSay("event " .. event) end)
+end
+
+-- The XP bar in one line: its container, each shown child (the ticks left
+-- out: pooled), and bar 1 to measure it against.
+local function XpLine()
+	local bar = _G.MainStatusTrackingBarContainer
+	local parts = { "container " .. (bar and Rect(bar) or "none") }
+	for i, child in ipairs(bar and { bar:GetChildren() } or {}) do
+		if child:IsShown() and (child:GetName() or child:GetNumChildren() > 0) then
+			parts[#parts + 1] = (child:GetName() or ("c" .. i)) .. " " .. (Rect(child) or "no box")
+		end
+	end
+	local main = _G.MainActionBar or _G.MainMenuBar
+	parts[#parts + 1] = "bar 1 " .. (main and Rect(main) or "none")
+	return table.concat(parts, "; ")
+end
+-- Watched for seconds: each change of the XP bar line logged.
+local function XpWatchFor(r, seconds)
+	local last = XpLine()
+	for _ = 1, seconds * 2 do
+		r:Sleep(0.5)
+		local line = XpLine()
+		if line ~= last then
+			XpSay("XP bar changed: " .. line)
+			last = line
+		end
+	end
+	XpSay("watch over; XP bar: " .. last)
+end
+
+-- CineMode on or off for a step (the kit keeps it off unless r.cineAllowed).
+local function CineMode(r, on)
+	r.cineAllowed = on or nil
+	if ns.IsCineModeOn and ns.IsCineModeOn() ~= on and _G.Cinematic_ToggleCineMode then
+		_G.Cinematic_ToggleCineMode()
+	end
+	r:Sleep(on and 2 or 0.2)
+	r:Log(("CineMode %s (asked %s)"):format(tostring(ns.IsCineModeOn and ns.IsCineModeOn()), tostring(on)))
+end
+
+-- Each box that differs by more than a pixel (or shown/hidden, or settings).
+local function Differ(a, b)
+	if a == b then return false end
+	local n1, n2 = {}, {}
+	for v in tostring(a):gmatch("%S+") do n1[#n1 + 1] = v end
+	for v in tostring(b):gmatch("%S+") do n2[#n2 + 1] = v end
+	if #n1 ~= #n2 then return true end
+	for i = 1, #n1 do
+		local x, y = tonumber(n1[i]), tonumber(n2[i])
+		if x and y then
+			if math.abs(x - y) > 1 then return true end
+		elseif n1[i] ~= n2[i] then
+			return true
+		end
+	end
+	return false
+end
+local function Diff(r, labelA, a, labelB, b)
+	local keys, n = {}, 0
+	for key in pairs(a) do keys[#keys + 1] = key end
+	for key in pairs(b) do if a[key] == nil then keys[#keys + 1] = key end end
+	table.sort(keys)
+	for _, key in ipairs(keys) do
+		if Differ(a[key], b[key]) then
+			n = n + 1
+			if n <= 60 then r:Log(("  %s: %s %s, %s %s"):format(key, labelA, tostring(a[key]), labelB, tostring(b[key]))) end
+		end
+	end
+	r:Log(("%d of %d boxes differ (%s against %s; box = left bottom width height shown | settings)"):format(n, #keys,
+		labelA, labelB))
+	return n
+end
+
+-- Whether every box that differs is the empty Utility cooldown row's height
+-- and the frames stacked on its top moving by just that (q6a8b: Blizzard's
+-- Layout counts the row's 2 hidden placeholder slots, 58x30 once their rect
+-- exists, 1x1 at login before it does: ResizeLayoutMixin.Layout and
+-- GetUnscaledFrameRect's 1,1,1,1 default). Pinned as the engine rule
+-- forever.editmode.new-layout-needs-reload says.
+local ON_UTILITY = { "EssentialCooldownViewer(20/1)", "PersonalResourceDisplayFrame(21/nil)",
+	"PlayerCastingBarFrame(1/nil)", "BuffIconCooldownViewer(20/3)" }
+local function OnlyUtilityRow(r, label, a, b)
+	local function Box(s)
+		local l, bottom, w, h = tostring(s):match("^(%S+) (%S+) (%S+) (%S+)")
+		return tonumber(l), tonumber(bottom), tonumber(w), tonumber(h)
+	end
+	local key = "UtilityCooldownViewer(20/2)"
+	local _, ub1, _, uh1 = Box(a[key])
+	local _, ub2, _, uh2 = Box(b[key])
+	local allowed, bad = { [key] = true }, {}
+	for _, k in ipairs(ON_UTILITY) do allowed[k] = true end
+	local shift = uh1 and uh2 and (uh1 - uh2)
+	if not (shift and ub1 and math.abs(ub1 - ub2) <= 1) then bad[#bad + 1] = "Utility row's bottom moved or no box" end
+	for k in pairs(a) do
+		if Differ(a[k], b[k]) then
+			if not allowed[k] then
+				bad[#bad + 1] = k
+			elseif k ~= key and shift then
+				local _, b1 = Box(a[k])
+				local _, b2 = Box(b[k])
+				if not (b1 and b2 and math.abs((b1 - b2) - shift) <= 1) then bad[#bad + 1] = k .. " (not by the row's height)" end
+			end
+		end
+	end
+	r:Verdict(#bad == 0, ("%s: every difference is the empty Utility row's height (%.1f) and the frames on its top "
+		.. "moving by it%s"):format(label, shift or 0, #bad > 0 and (" (also: " .. table.concat(bad, ", ") .. ")") or ""))
+end
+
 ns.TestKit.Define({
 	name = "welcomewin",
 	key = "welcomeWinTest",
@@ -305,6 +583,9 @@ ns.TestKit.Define({
 		for _, which in ipairs({ "CINEMATIC_WELCOME_SHOULDER", ns.MODULES_RELOAD_POPUP }) do
 			if which and StaticPopup_Hide then StaticPopup_Hide(which) end
 		end
+		-- (After the reset step: the reset's state is yours now, nothing of
+		-- before it to put back.)
+		if extra.afterReset then return "after Reset addon: nothing put back (the reset's state stays)" end
 		if InCombatLockdown() then return "in a fight: your profile and Load boxes are put back at the next run" end
 		local was = extra.profile
 		if type(was) == "string" and ns.ActiveProfile() ~= was and ns.ProfileExists(was) then
@@ -344,6 +625,7 @@ ns.TestKit.Define({
 				end
 			end
 		end
+		xpWatch.run = nil -- (reloaddiff's XP bar watch, if a stop left it on)
 		-- (The nolayout step's, if a stop left it: the made one deleted, yours
 		-- named back.)
 		if type(extra.noLayout) == "table" and extra.noLayout.name and C_EditMode and C_EditMode.GetLayouts then
@@ -1531,6 +1813,341 @@ ns.TestKit.Define({
 				Settle(r, "off")
 			end
 			r:Verdict(row.control.on == was, "the switch back as it was (" .. tostring(was) .. ")")
+		end },
+		-- (The user 2026-12-08, after nolayout said "applies": "i think there
+		-- is still a reason to reload. look at xp bar". nolayout compared
+		-- anchors only (the XP bar's width is a setting) and logged 6 of 11
+		-- differences. Here every Edit Mode frame's box, its settings and the
+		-- XP bars' whole tree, made fresh with no reload, then the same
+		-- layout after a real reload: what the reload changes.)
+		{ key = "reloaddiff", title = "Cinematic layout made fresh: every frame and the XP bar, then Reload", run = function(r)
+			local w = Window()
+			if not (w and w:IsShown()) then return r:Skip("no window (step 1)") end
+			local row = Row("layout")
+			if not row then return r:Skip("no Cinematic layout row (no Edit Mode here)") end
+			if ns.noRealLayout then return r:Skip("offline: no real Edit Mode") end
+			r:Require(not InCombatLockdown(), "out of a fight")
+			if W().Page() ~= 1 then W().ShowPage(1) end
+			local was = row.control.on
+			if not row.control.on then
+				Click(r, row.control, "Cinematic layout on (to learn its layout)")
+				Settle(r, "on")
+			end
+			local name = ns.ActiveLayoutName()
+			if not (name and ns.EDIT_MODE_LAYOUTS and ns.EDIT_MODE_LAYOUTS[name]) then
+				return r:Skip(("on %s: not one Cinematic makes"):format(tostring(name)))
+			end
+			local count = 0
+			for _, l in ipairs(C_EditMode.GetLayouts().layouts) do
+				if l.layoutType == (Enum.EditModeLayoutType and Enum.EditModeLayoutType.Account or 1) then count = count + 1 end
+			end
+			local consts = _G.Constants and _G.Constants.EditModeConsts
+			if count >= (consts and consts.EditModeMaxLayoutsPerType or 5) then
+				return r:Skip(("%d account layouts, the most: no room to make %s again"):format(count, name))
+			end
+			-- Yours set aside, so the switch makes it fresh (as for a new player).
+			Click(r, row.control, "Cinematic layout off")
+			Settle(r, "off")
+			r:Keep("noLayout", { name = name })
+			Rename(name, name .. KEPT_SUFFIX)
+			r:Sleep(0.3)
+			r:Verdict(ns.LayoutState(name) == nil, ("no layout named %s now"):format(name))
+			-- (With CineMode ON, as you play: q809b ran it off and the XP bar
+			-- came out right; Auto-hide UI shrinks the faded bars then.)
+			CineMode(r, true)
+			-- (The XP bar watched from the click: every resize or move, who did it.)
+			XpHook()
+			xpWatch.run, xpWatch.began, xpWatch.lines = r, GetTime(), 0
+			Click(r, row.control, "Cinematic layout on, no layout made yet")
+			local now = Settle(r, "on, made fresh")
+			r:Verdict(now == name and ns.LayoutMadeNow(name), ("on %s, made this session (want %s)"):format(tostring(now), name))
+			r:Sleep(1)
+			local made = Snapshot()
+			r:Log("XP bar now: " .. XpLine())
+			r:Shot("made fresh, no reload: the XP bar")
+			-- (It fixed itself "after a while" for the user: 30 s watched, each change logged.)
+			XpWatchFor(r, 30)
+			local later = Snapshot()
+			Diff(r, "made, at once", made, "30 s later", later)
+			r:Shot("made fresh, 30 s later: the XP bar")
+			-- CineMode off: the UI back as you'd see it, compared after the reload.
+			CineMode(r, false)
+			r:Sleep(3)
+			xpWatch.run = nil
+			local back = Snapshot()
+			r:Log("XP bar, CineMode off again: " .. XpLine())
+			r:Shot("made fresh, CineMode off again: the XP bar")
+			CinematicDB.welcomeWinReloadSnap = { made = made, later = later, back = back, name = name, was = was }
+			-- (Your layout stays aside over the reload; the next step names it back.)
+			r:WaitFor("Click Reload: the same layout is read again after a reload, then compared",
+				{ check = function() return false end, buttons = { { kind = "reload" } } })
+		end },
+		-- (The user 2026-12-08, after q809b and q3754 found the XP bar right:
+		-- "i think you need to reset everything to see this happen". You do
+		-- Reset addon yourself (the test never wipes your settings); this
+		-- clicks nothing: it reads the layout and the XP bar as the reset and
+		-- the welcome window left them, watches 20 s, then your Reload click,
+		-- and reloaddiff2 compares. Queue: resetdiff reloaddiff2.)
+		-- (The user 2026-12-08: "make the test reset everything it keeps
+		-- breaking". q3a0b stopped: the queue's own /reload after the hand
+		-- reset ended the reset's session. Here the test does Reset addon on
+		-- your click (as Dev/ResetCvarsTest.lua: its reload held back, this
+		-- run's log carried over), then the Reload button; resetdiff picks up
+		-- in the reset's own session. Your settings are NOT put back after.)
+		{ key = "reset", title = "Reset addon (wipes your settings, profiles and Cinematic's layouts), then Reload",
+			run = function(r)
+			if ns.noRealLayout then return r:Skip("offline: no real reset") end
+			if InCombatLockdown() then
+				r:WaitFor("Leave the fight first.", { events = { "PLAYER_REGEN_ENABLED" } })
+			end
+			r:WaitFor("Reset addon wipes ALL your Cinematic settings, profiles and its Edit Mode layouts (not put back "
+				.. "after). Click Reset addon to go on, or Stop.", { buttons = { "Reset addon" } })
+			local old = CinematicDB
+			local Reload = ns.Reload
+			ns.Reload = function() end -- (the kit's Reload button below does it)
+			local ok, err = pcall(ns.ResetAddon)
+			ns.Reload = Reload
+			if CinematicDB == old then return r:Abort("the reset didn't run: " .. tostring(err)) end
+			if type(CinematicDB) ~= "table" then CinematicDB = { resetKept = true } end
+			-- (This run's log over the reset, so the picked-up run keeps it.)
+			for _, suffix in ipairs({ "Log", "PrevLog" }) do CinematicDB["welcomeWinTest" .. suffix] = old["welcomeWinTest" .. suffix] end
+			-- (An undo record too: the kit picks a run up after a reload only
+			-- with one (TestKit.lua's login), qb3ed was cut off without it.
+			-- Empty, marked afterReset: nothing of before the reset put back.)
+			CinematicDB.welcomeWinTestUndo = { extra = { afterReset = true } }
+			r:Verdict(ok, "Reset addon ran: " .. tostring(err or "no error"))
+			local left = {}
+			for _, l in ipairs(C_EditMode.GetLayouts().layouts) do left[#left + 1] = tostring(l.layoutName) end
+			r:Log("Edit Mode layouts left: " .. (#left > 0 and table.concat(left, ", ") or "none") .. "; on "
+				.. tostring(ns.ActiveLayoutName()))
+			r:WaitFor("Click Reload. Then leave the welcome window as it comes up: the test reads it.",
+				{ buttons = { { kind = "reload" } } })
+		end },
+		{ key = "resetdiff", title = "after your Reset addon: the XP bar as it is, then Cinematic layout on, then Reload", run = function(r)
+			if ns.noRealLayout then return r:Skip("offline: no real Edit Mode") end
+			-- (Only right after your reset: qfc09 measured a normal session,
+			-- the queue's note not seen. ns.newInstall: Reset addon's this
+			-- session, Core.lua.)
+			if not ns.newInstall then
+				return r:Abort("no Reset addon this session: queue it with the reset step first (reset resetdiff reloaddiff2)")
+			end
+			local name = ns.ActiveLayoutName()
+			local w = Window()
+			r:Log(("as it is: on %s, made this session %s, layoutPending %s, editModeLayout %s, profile %s, chosen %s, "
+				.. "welcome window shown %s, CineMode %s, reasons: %s"):format(tostring(name),
+				tostring(ns.LayoutMadeNow(name or "")), tostring(ns.chardb.layoutPending), tostring(ns.db.editModeLayout),
+				tostring(ns.ActiveProfile and ns.ActiveProfile()), tostring(ns.ProfileChosen and ns.ProfileChosen()),
+				tostring(w and w:IsShown()), tostring(ns.IsCineModeOn and ns.IsCineModeOn()), tostring(ns.ReloadReasons())))
+			local layouts = {}
+			for _, l in ipairs(C_EditMode.GetLayouts().layouts) do layouts[#layouts + 1] = tostring(l.layoutName) end
+			r:Log("saved layouts: " .. table.concat(layouts, ", "))
+			r:Log("XP bar now: " .. XpLine())
+			r:Log("Utility viewer now: " .. UtilLine())
+			r:Log("centre stack now: " .. StackLine())
+			XpHook()
+			xpWatch.run, xpWatch.began, xpWatch.lines = r, GetTime(), 0
+			local asis = Snapshot()
+			r:Shot("after your reset, as it is: the XP bar")
+			XpWatchFor(r, 20)
+			xpWatch.run = nil
+			local later = Snapshot()
+			Diff(r, "as it is", asis, "20 s later", later)
+			r:Shot("after your reset, 20 s later: the XP bar")
+			-- (q7e9f: the window didn't come up after the reset, so Cinematic
+			-- layout was never switched on and the XP bar stayed right. Here
+			-- the test opens it and switches the layout on, as a new player.)
+			local made, madeLater, toggled
+			if not (w and w:IsShown()) then
+				ns.WelcomeForever.Show()
+				r:Sleep(0.5)
+				w = Window()
+			end
+			local row = Row("layout")
+			if not (w and w:IsShown() and row) then
+				r:Fail(("no welcome window or Cinematic layout row (window %s, row %s)"):format(
+					tostring(w and w:IsShown()), tostring(row ~= nil)))
+			else
+				if W().Page() ~= 1 then W().ShowPage(1) end
+				r:Log(("Cinematic layout row: on %s"):format(tostring(row.control.on)))
+				if row.control.on then
+					Click(r, row.control, "Cinematic layout off first")
+					Settle(r, "off")
+				end
+				xpWatch.run, xpWatch.began, xpWatch.lines = r, GetTime(), 0
+				Click(r, row.control, "Cinematic layout on, right after the reset")
+				r:Log("Utility viewer at the click: " .. UtilLine())
+				local now = Settle(r, "on after the reset")
+				r:Sleep(1)
+				made = Snapshot()
+				r:Log("Utility viewer 1 s after: " .. UtilLine())
+				r:Log("centre stack 1 s after: " .. StackLine())
+				-- (q86d2: the rested fill kept the old 761 width, past the bar's
+				-- end; Layouts.lua's ResizeContainerBars hook redraws it.)
+				for _, key in ipairs({ "MainStatusTrackingBarContainer", "SecondaryStatusTrackingBarContainer" }) do
+					local c = _G[key]
+					for _, bar in pairs(c and c.bars or {}) do
+						local fill = bar.ExhaustionLevelFillBar
+						if fill and bar.ExhaustionTick then
+							local fw, bw = fill:GetWidth() or 0, bar:GetWidth() or 0
+							r:Verdict(fw <= bw + 1, ("%s XP bar: rested fill %.1f wide, bar %.1f (shown %s)"):format(key, fw, bw,
+								tostring(fill:IsShown())))
+						end
+					end
+				end
+				r:Log(("on %s, made this session %s; XP bar now: %s"):format(tostring(now),
+					tostring(ns.LayoutMadeNow(now or "")), XpLine()))
+				r:Shot("after your reset, Cinematic layout on: the XP bar")
+				XpWatchFor(r, 30)
+				xpWatch.run = nil
+				madeLater = Snapshot()
+				Diff(r, "layout on, at once", made, "30 s later", madeLater)
+				r:Shot("after your reset, Cinematic layout on, 30 s later: the XP bar")
+				name = now
+				-- A candidate fix, measured against the reload: the Cooldown
+				-- Manager's own setting off and on. Its change comes back as the
+				-- CVAR_UPDATE event (CvarUtil.lua), so the viewers hide and show
+				-- from the game's own handler, and OnShow lays them out again
+				-- (CooldownViewer.lua), not from Cinematic's code.
+				if GetCVar("cooldownViewerEnabled") == "1" then
+					xpWatch.run, xpWatch.began, xpWatch.lines = r, GetTime(), 0
+					SetCVar("cooldownViewerEnabled", "0")
+					r:Log("cooldownViewerEnabled 0: " .. UtilLine())
+					SetCVar("cooldownViewerEnabled", "1")
+					r:Log("cooldownViewerEnabled 1 again: " .. UtilLine())
+					r:Sleep(1)
+					xpWatch.run = nil
+					r:Log("1 s after: " .. UtilLine())
+					r:Log("centre stack after the toggle: " .. StackLine())
+					local v = _G.UtilityCooldownViewer
+					local said = {}
+					for _, key in ipairs({ "oldGridSettings", "isEditing", "itemFramePool", "RefreshLayout", "alwaysUpdateLayout" }) do
+						local ok, secure, by = pcall(issecurevariable, v, key)
+						said[#said + 1] = ("%s %s%s"):format(key, ok and tostring(secure) or "?", by and (" by " .. tostring(by)) or "")
+					end
+					r:Log("UtilityCooldownViewer fields secure after the toggle: " .. table.concat(said, ", "))
+					toggled = Snapshot()
+					Diff(r, "layout on, 30 s later", madeLater, "cooldown setting off and on", toggled)
+					r:Shot("after your reset, Cinematic layout on, the Cooldown Manager's setting off and on")
+				else
+					r:Log("cooldownViewerEnabled is " .. tostring(GetCVar("cooldownViewerEnabled")) .. ": the toggle left out")
+				end
+			end
+			CinematicDB.welcomeWinReloadSnap = { asis = later, made = made, madeLater = madeLater, toggled = toggled,
+				name = name, afterReset = true, windowOpen = (Window() and Window():IsShown()) and true or false }
+			r:WaitFor("Click Reload: the same layout is read again after a reload, then compared",
+				{ check = function() return false end, buttons = { { kind = "reload" } } })
+		end },
+		{ key = "reloaddiff2", title = "after the Reload: what changed, then a plain switch, yours back", handsOff = true,
+			run = function(r)
+			local snap = CinematicDB.welcomeWinReloadSnap
+			if ns.noRealLayout then return r:Skip("offline: no real Edit Mode") end
+			-- (After resetdiff: the state your reset left, against after the reload.)
+			if type(snap) == "table" and type(snap.asis) == "table" then
+				r:Sleep(2) -- (Cinematic's own layout pass after login)
+				r:Log(("after the reload: on %s (was %s), layoutPending %s"):format(tostring(ns.ActiveLayoutName()),
+					tostring(snap.name), tostring(ns.chardb.layoutPending)))
+				r:Log("XP bar now: " .. XpLine())
+				-- (The user 2026-12-08: open at the reload, the welcome window
+				-- comes back after it. q5047: it didn't, not even built;
+				-- Welcome.lua now marks it at ReloadUI. The watcher shows it 1 s
+				-- after login, the 2 s above.)
+				-- (qff16: built but not shown: the kit closes every window as the
+				-- step starts, Escape's list, after the watcher showed it. So
+				-- when it was shown, read from the window itself.)
+				local back, at = Window(), W().ShownAt and W().ShownAt()
+				r:Verdict(snap.windowOpen == false or at ~= nil,
+					("the welcome window, open at the reload (%s), is back after it: shown %s (now shown %s, "
+					.. "the kit closes windows as a step starts)"):format(tostring(snap.windowOpen),
+					at and ("%.1f s ago"):format(GetTime() - at) or "never since the reload", tostring(back and back:IsShown())))
+				r:Log("Utility viewer after the reload: " .. UtilLine())
+				r:Log("centre stack after the reload: " .. StackLine())
+				r:Shot("after the reload: the XP bar")
+				local reloaded = Snapshot()
+				if type(snap.toggled) == "table" then
+					-- (q6a8b: the toggle lays the viewers out again from the game's
+					-- own handler, fields secure, and gets the same 58x30: not a
+					-- stale layout, so no fix. Logged, not a verdict.)
+					local t = Diff(r, "layout on, cooldown setting off and on", snap.toggled, "after reload", reloaded)
+					r:Log(("the Cooldown Manager's setting off and on after the switch: %d box(es) differ from after a reload"):format(t))
+				end
+				if type(snap.made) == "table" then
+					OnlyUtilityRow(r, "layout on after the reset, against after the reload", snap.made, reloaded)
+				end
+				if type(snap.made) == "table" then
+					local n = Diff(r, "layout on after the reset", snap.made, "after reload", reloaded)
+					r:Log(("ANSWER (layout on after a reset, at once): %s"):format(n == 0 and "the same as after a reload"
+						or (n .. " box(es) differ: the reload changes them")))
+					local m = Diff(r, "layout on after the reset, 30 s later", snap.madeLater, "after reload", reloaded)
+					r:Log(("ANSWER (layout on after a reset, 30 s later): %s"):format(m == 0 and "the same as after a reload"
+						or (m .. " box(es) differ: the reload changes them")))
+				else
+					local n = Diff(r, "after your reset", snap.asis, "after reload", reloaded)
+					r:Log(("ANSWER (after a reset, layout not switched): %s"):format(n == 0 and "the same as after a reload"
+						or (n .. " box(es) differ: the reload changes them")))
+				end
+				CinematicDB.welcomeWinReloadSnap = nil
+				return
+			end
+			if type(snap) ~= "table" or type(snap.made) ~= "table" then return r:Skip("no snapshot (reloaddiff didn't run)") end
+			r:Require(not InCombatLockdown(), "out of a fight")
+			local name = snap.name
+			r:Sleep(2) -- (Cinematic's own layout pass after login)
+			r:Log(("after the reload: on %s (want %s), made this session %s, layoutPending %s"):format(
+				tostring(ns.ActiveLayoutName()), name, tostring(ns.LayoutMadeNow(name)), tostring(ns.chardb.layoutPending)))
+			local bar = _G.MainStatusTrackingBarContainer
+			r:Log(("XP bar container: %s"):format(bar and Rect(bar) or "none"))
+			local reloaded = Snapshot()
+			r:Shot("after the reload: the XP bar")
+			local n = Diff(r, "made, at once", snap.made, "after reload", reloaded)
+			r:Log(("ANSWER (new layout, at once): %s"):format(n == 0 and "the same as after a reload"
+				or (n .. " box(es) differ from after a reload")))
+			if type(snap.back) == "table" then
+				local m = Diff(r, "made in CineMode, then CineMode off", snap.back, "after reload", reloaded)
+				r:Log(("ANSWER (new layout made in CineMode, UI back): %s"):format(m == 0 and "the same as after a reload"
+					or (m .. " box(es) differ from after a reload")))
+			end
+			-- A plain switch: off and on again, the layout loaded at login.
+			if not (Window() and Window():IsShown()) then
+				ns.HandleSlash("welcome demo")
+				r:Sleep(0.5)
+			end
+			local row = Row("layout")
+			if not row then return r:Fail("no Cinematic layout row after the reload") end
+			if W().Page() ~= 1 then W().ShowPage(1) end
+			if row.control.on then
+				Click(r, row.control, "Cinematic layout off")
+				Settle(r, "off")
+				CineMode(r, true)
+				XpHook()
+				xpWatch.run, xpWatch.began, xpWatch.lines = r, GetTime(), 0
+				Click(r, row.control, "Cinematic layout on")
+				Settle(r, "on again")
+				r:Sleep(1)
+				CineMode(r, false)
+				r:Sleep(3)
+				xpWatch.run = nil
+				local m = Diff(r, "after reload", reloaded, "switched off and on", Snapshot())
+				r:Log(("ANSWER (plain switch): %s"):format(m == 0 and "the same: no reload needed"
+					or (m .. " box(es) differ: a plain switch needs one too")))
+				r:Shot("switched off and on: the XP bar")
+				-- Yours back: off, the made one deleted, yours named back, on.
+				Click(r, row.control, "Cinematic layout off")
+				Settle(r, "off")
+			end
+			if Rename(name .. KEPT_SUFFIX, name, name) then
+				r:Keep("noLayout", false)
+				r:Log("yours named back, the made one deleted")
+			end
+			r:Sleep(0.3)
+			r:Verdict(ns.LayoutState(name .. KEPT_SUFFIX) == nil and ns.LayoutState(name) ~= nil,
+				("yours is %s again"):format(name))
+			if snap.was and not row.control.on then
+				Click(r, row.control, "Cinematic layout on, yours")
+				Settle(r, "on, yours")
+			end
+			CinematicDB.welcomeWinReloadSnap = nil
+			r:Verdict(row.control.on == (snap.was and true or false), "the switch back as it was")
+			r:Log("(yours counts as made this session now: Reload once after the queue)")
 		end },
 		{ key = "shoulder", title = "the Shoulder Cam asks at once and moves the camera on Agree", handsOff = true,
 			run = function(r)
