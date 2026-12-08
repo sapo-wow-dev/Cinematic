@@ -97,6 +97,11 @@ local function Find()
 	local root = ns.settingsCategory
 	lines.root = root
 	lines.page = Child(root, L["Profiles"] or "Profiles")
+	-- (Profiles left the top lines, 2026-12-08: else the first top line with
+	-- none under it.)
+	for _, top in ipairs(Kids(root)) do
+		if not lines.page and #Kids(top) == 0 then lines.page = top end
+	end
 	-- (Style's once; Style left the top lines, 2026-12: the first top line
 	-- with a group line that has lines of its own, Interface > Combat.)
 	lines.style, lines.group = nil, nil
@@ -219,6 +224,16 @@ ns.TestKit.Define({
 			r:Verdict(not Drawn(lines.group) and not Drawn(first),
 				("Profiles clicked after: Style's lines gone %s, the group's gone %s"):format(
 					tostring(not Drawn(lines.group)), tostring(not Drawn(first))))
+			-- (Cinematic's own line clicked folds them too, 2026-12-08: the user's
+			-- Interface > Combat stayed open under it.)
+			Click(r, lines.style, "Style")
+			Click(r, lines.group, NameOf(lines.group))
+			local wasShown = Drawn(first)
+			Click(r, lines.root, "Cinematic")
+			r:Verdict(wasShown and not Drawn(lines.group) and not Drawn(first) and Open(lines.root),
+				("Cinematic clicked: %s's lines drawn before %s, gone after %s, Cinematic open %s"):format(
+					NameOf(lines.group), tostring(wasShown), tostring(not Drawn(lines.group) and not Drawn(first)),
+					tostring(Open(lines.root))))
 		end },
 		-- (2026-12-06, the user: Interface > Camera folded Interface, but Camera >
 		-- Interface left Camera open: "leaving a section should close it". Every

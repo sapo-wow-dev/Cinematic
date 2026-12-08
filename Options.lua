@@ -3124,6 +3124,9 @@ do
 		-- (/cine debug listfold's control step: the game's click alone.)
 		if ns.testNoFoldBeforeClick then return false end
 		local changed = FoldTo(OpenPath(current))
+		-- (Cinematic's own line: every group folds; the game makes the list
+		-- again itself if the line is open, and a folded one stays folded.)
+		if current == ns.settingsCategory then return changed end
 		if changed and current.SetExpanded and not (current.IsExpanded and current:IsExpanded()) then
 			current:SetExpanded(true)
 		end
@@ -3441,13 +3444,23 @@ do
 			if toggle then toggles = toggles + 1 end
 			-- (The line itself: folded before the game's click, menu.FoldBeforeClick.
 			-- The list's lines are shared, so whose line it is is looked up per click.)
-			if isOurs and not button.cineFoldHooked then
+			-- (Cinematic's own top line too, 2026-12-08: clicked, its groups never
+			-- folded, since Fold after the game's click changes flags only. Looked
+			-- at only till a line is hooked: no table made.)
+			local root = ns.settingsCategory
+			local isRoot = false
+			if not isOurs and not button.cineFoldHooked and root ~= nil and button.GetElementData then
+				local data = button:GetElementData()
+				isRoot = type(data) == "table" and type(data.data) == "table" and data.data.category == root
+			end
+			if (isOurs or isRoot) and not button.cineFoldHooked then
 				button.cineFoldHooked = true
 				button:HookScript("PreClick", function(self)
 					local live = {}
 					for _, each in pairs(subpages) do
 						if type(each) == "table" then live[each] = true end
 					end
+					if ns.settingsCategory then live[ns.settingsCategory] = true end
 					local picked = CategoryOf(self, live)
 					if picked then pcall(menu.FoldBeforeClick, picked) end
 					menu.lineClicked = picked

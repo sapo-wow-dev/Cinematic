@@ -175,10 +175,15 @@ for _, top in ipairs(root and root.subcategories or {}) do
 		if not group and c:HasSubcategories() then style, group = top, c end
 	end
 end
+-- (A plain page line to go to: Profiles once; Profiles left the top lines
+-- (2026-12-08), so the first top line with none under it.)
 local page = root and FindNamed(root, ns.L and ns.L["Profiles"] or "Profiles")
+for _, top in ipairs(root and root.subcategories or {}) do
+	if not page and not top:HasSubcategories() then page = top end
+end
 Check("a top line has a group line with lines under it", group ~= nil,
 	style and group and (style.name .. " > " .. group.name))
-Check("a plain page line (Profiles) to go to", page ~= nil)
+Check("a plain page line to go to", page ~= nil, page and page.name)
 if not (group and page and style) then print(fails .. " FAILED") return end
 
 local function Scenario(label)
@@ -264,6 +269,41 @@ if addons and loaded then
 	Click(addons)
 	Click(loaded)
 	Check("Loaded clicked after: Loaded shown", Shown() == loadedName, Shown())
+end
+
+-- Cinematic's own line clicked folds every group (2026-12-08, the user:
+-- Interface > Combat stayed open under it). Control: its PreClick off, the bug.
+Check("Cinematic's line is ns.settingsCategory", root == ns.settingsCategory)
+local function OpenCombat()
+	Click(page)
+	Click(style)
+	Click(group)
+	return Drawn(group.subcategories[1])
+end
+Check("root: Combat's lines drawn to start", OpenCombat())
+local rootButton = ButtonOf(root)
+local rootPre = rootButton and rootButton:GetScript("PreClick")
+Check("root: its line has our PreClick", rootPre ~= nil)
+if rootButton then
+	rootButton:SetScript("PreClick", nil)
+	Click(root)
+	Check("control (no PreClick): Cinematic clicked, Combat's lines still drawn (the bug)",
+		Drawn(group.subcategories[1]) and Drawn(group))
+	rootButton:SetScript("PreClick", rootPre)
+	OpenCombat()
+	Click(root)
+	Check("Cinematic clicked: Interface and Combat folded, their lines gone",
+		not style.expanded and not group.expanded and Drawn(style) and not Drawn(group),
+		("top open %s, group open %s, group drawn %s"):format(tostring(style.expanded),
+			tostring(group.expanded), tostring(Drawn(group))))
+	Check("Cinematic clicked: its own line stays open", root.expanded and true or false)
+	-- (Folded Cinematic clicked: stays folded, as the game's own click.)
+	root.expanded = false
+	list:CreateCategories()
+	Click(root)
+	Check("folded Cinematic clicked: stays folded", not root.expanded)
+	root.expanded = true
+	list:CreateCategories()
 end
 
 -- In a fight: no list made by a click on a folded group (Fold waits for the end).
