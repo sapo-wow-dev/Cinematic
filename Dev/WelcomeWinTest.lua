@@ -30,20 +30,32 @@
 --               own within 1.5 s before its set length (~80 s, hands off)
 --   6 vision    a Vision's switch writes the setting on your own profile
 --               (never a built-in one), then back
+--   groups      Cinematic layout clicked on and off (back as it was): on is
+--               Retail group (17 groups, the menus apart, no menus in
+--               fights), off is Classic group (the defaults, never an empty
+--               list), and the reach the frames' tick builds follows (a shot each)
 --   7 shoulder  the Shoulder Cam waits for its agreement till the window
 --               closes (not written at the click), then off again
 --   8 close     every Vision off, the X: Visions left out from the next login,
 --               no box asked (no reload, no Shoulder Cam box)
 -- Your profile, its settings and the Load boxes are put back after; a profile
--- the window made is deleted. The Layout and Auto Cams switches aren't
--- clicked (they change your Edit Mode layout and camera: offline,
--- Tools/offline/welcomeforever.lua). Into CinematicDB.welcomeWinTestLog. Dev copy only.
+-- the window made is deleted. The Auto Cams switch isn't clicked (it changes
+-- your camera: offline, Tools/offline/welcomeforever.lua); Layout is, in
+-- groups, twice, so it ends as it was. Into CinematicDB.welcomeWinTestLog. Dev copy only.
 local _, ns = ...
 
 local PARTS = { "visions", "cameras", "atmosphere", "qol" }
 -- (Every setting the window writes on the rows this test clicks.)
 local SETTINGS = { "enabled", "fadeUI", "handleFrames", "outsideCineTint", "outsideCineLetterbox", "tintPage",
 	"letterboxPage", "letterbox", "visualEffects", "cameraModes", "shoulderCam" }
+
+-- A deep copy (the hover groups kept and put back by the groups step).
+local function Copy(t)
+	if type(t) ~= "table" then return t end
+	local out = {}
+	for k, v in pairs(t) do out[k] = Copy(v) end
+	return out
+end
 
 local function W() return ns.WelcomeForever end
 local function Window() return W() and W().Window() end
@@ -151,7 +163,7 @@ ns.TestKit.Define({
 	needs = "WoW Forever, out of a fight",
 	gamepad = false,
 	settings = SETTINGS,
-	files = { "Profiles/Welcome.lua", "Profiles/ShowMe.lua" },
+	files = { "Profiles/Welcome.lua", "Profiles/ShowMe.lua", "Profiles/Profiles.lua" },
 	context = function()
 		local each = {}
 		for _, part in ipairs(PARTS) do
@@ -210,6 +222,25 @@ ns.TestKit.Define({
 			end
 		end
 		if extra.shoulderNoticed ~= nil then ns.db.shoulderCamNoticed = extra.shoulderNoticed or nil end
+		-- (The groups step's: your hover groups and the menus' fight rows. An
+		-- empty list, the bug it checks, goes back as the defaults.)
+		if extra.hoverGroupsWas ~= nil then
+			local was = extra.hoverGroupsWas
+			ns.db.hoverGroups = type(was) == "table" and next(was) ~= nil and Copy(was) or nil
+			said[#said + 1] = type(was) == "table" and next(was) == nil and "hover groups: the defaults (you had none)"
+				or "hover groups"
+		end
+		if type(extra.menuRowsWas) == "table" then
+			for list, rows in pairs({ combat = "combatShow", enemy = "enemyShow" }) do
+				local was = extra.menuRowsWas[list]
+				if type(was) == "table" and type(ns.db[rows]) == "table" then
+					for _, key in ipairs({ "micro", "bags", "xp", "rep" }) do ns.db[rows][key] = was[key] end
+				end
+			end
+		end
+		if (extra.hoverGroupsWas ~= nil or extra.menuRowsWas ~= nil) and ns.ActiveProfile() == was then
+			ns.SaveProfile()
+		end
 		if ns.SettingsChanged then ns.SettingsChanged() end
 		return #said > 0 and table.concat(said, ", ") or "profile and Load boxes as they were"
 	end,
@@ -1052,6 +1083,85 @@ ns.TestKit.Define({
 			r:Verdict((ns.db.handleHealVision == true) == was, "back as it was")
 			local _, back = W().Buttons()
 			Click(r, back, "Back") -- (the Shoulder Cam's step is on page 1)
+		end },
+		-- (The user 2026-12-08, "this isnt working at all": Cinematic layout off
+		-- wrote the hover groups row by row and left an empty list, so no hover
+		-- groups at all. Each click checked in the live game: the groups, the
+		-- fight rows, and the reach the frames' tick builds from them.)
+		{ key = "groups", title = "Cinematic layout's hover groups: Retail group on, Classic off", handsOff = true,
+			run = function(r)
+			local w = Window()
+			if not (w and w:IsShown()) then return r:Skip("no window (step 1)") end
+			local row = Row("layout")
+			if not row then return r:Skip("no Cinematic layout row (no Edit Mode here)") end
+			if W().Page() ~= 1 then W().ShowPage(1) end
+			r:Sleep(0.3)
+			local MENU_ROWS = { "micro", "bags", "xp", "rep" }
+			local function Rows(list)
+				local out = {}
+				for _, key in ipairs(MENU_ROWS) do out[key] = type(list) == "table" and list[key] end
+				return out
+			end
+			-- (What's put back: your groups and the menus' fight rows as they were.)
+			r:Keep("hoverGroupsWas", type(ns.db.hoverGroups) == "table" and Copy(ns.db.hoverGroups) or false)
+			r:Keep("menuRowsWas", { combat = Rows(ns.db.combatShow), enemy = Rows(ns.db.enemyShow) })
+			local function Groups()
+				local list, menus = ns.GetHoverGroups(), false
+				for _, g in ipairs(list) do
+					local m = g.members or {}
+					if #m == 2 and m[1] == "micro" and m[2] == "bags" then menus = true end
+				end
+				return #list, menus
+			end
+			local function Say(when)
+				local n, menus = Groups()
+				local db = ns.db
+				r:Log(("%s: switch %s, editModeLayout %s, %d hover group(s) (db.hoverGroups %s), menus a group apart %s, "
+					.. "Hover Groups page %s, in fights micro %s bags %s xp %s rep %s, reach mainbar %s micro %s"):format(when,
+					tostring(row.control.on), tostring(db.editModeLayout), n,
+					type(db.hoverGroups) == "table" and ("a list of " .. #db.hoverGroups) or "nil = the defaults",
+					tostring(menus), tostring(ns.PageOn("mouseover")), tostring(db.combatShow.micro),
+					tostring(db.combatShow.bags), tostring(db.combatShow.xp), tostring(db.combatShow.rep),
+					tostring(ns.hoverReach.mainbar), tostring(ns.hoverReach.micro)))
+				return n, menus
+			end
+			local n = Say("before")
+			r:Log(("  (you had %d hover group(s) at the start: 0 is the empty list this step is about)"):format(n))
+			local was = row.control.on
+			for i = 1, 2 do
+				Click(r, row.control, ("Cinematic layout %s"):format(row.control.on and "off" or "on"))
+				r:Sleep(0.6) -- (the frames' tick builds the reach again)
+				local on = row.control.on
+				local count, menus = Say(("after click %d"):format(i))
+				local db, def = ns.db, #ns.HOVER_GROUPS_DEFAULT
+				local live = next(ns.hoverReach) ~= nil
+				if on then
+					r:Verdict(count == def + 2 and menus, ("on: Retail group, the menus a group apart (%d of %d)"):format(count, def + 2))
+					r:Verdict(db.combatShow.micro == false and db.combatShow.bags == false and db.combatShow.xp == false
+						and db.combatShow.rep == false, "on: no micro menu, bags or XP bars in fights")
+					r:Verdict(db.combatShow.mainbar ~= false and db.combatShow.bottomleft ~= false
+						and db.combatShow.bottomright ~= false, "on: action bars 1-3 still up in fights")
+					if live then
+						r:Verdict((ns.hoverReach.mainbar or 0) > 0 and not ns.hoverReach.micro,
+							"on, live: pointing near the bars reaches them, not the micro menu")
+					else
+						r:Skip("on: no hover reach built this tick (the frames' tick isn't running), live check left out")
+					end
+				else
+					r:Verdict(db.hoverGroups == nil and count == def and not menus,
+						("off: Classic group, the defaults (%d of %d), not an empty list"):format(count, def))
+					r:Verdict(db.combatShow.micro ~= false and db.combatShow.bags ~= false and db.combatShow.xp ~= false,
+						"off: micro menu, bags and XP bars back in fights")
+					if live then
+						r:Verdict((ns.hoverReach.mainbar or 0) > 0 and (ns.hoverReach.micro or 0) > 0,
+							"off, live: the bars and the micro menu one group again")
+					else
+						r:Skip("off: no hover reach built this tick (the frames' tick isn't running), live check left out")
+					end
+				end
+				r:Shot(("Cinematic layout %s"):format(on and "on" or "off"), { behind = w })
+			end
+			r:Verdict(row.control.on == was, "the switch back as it was (" .. tostring(was) .. ")")
 		end },
 		{ key = "shoulder", title = "the Shoulder Cam waits for its agreement", handsOff = true, run = function(r)
 			local row = Row("shoulder")

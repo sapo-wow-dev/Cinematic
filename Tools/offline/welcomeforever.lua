@@ -400,6 +400,13 @@ do
 		db.combatShow.mainbar ~= false and db.combatShow.bottomleft ~= false and db.combatShow.bottomright ~= false)
 	Flip(ns, "layout")
 	Check("layout: off = Classic group again", not MenuGroup() and ns.SlotPartMatches("bars", "grouped"))
+	-- (Off once left an empty list, no hover groups at all: the player's
+	-- report 2026-12-08, "this isnt working at all".)
+	Check("layout: off = the default hover groups, not none", db.hoverGroups == nil
+		and #ns.GetHoverGroups() == #ns.HOVER_GROUPS_DEFAULT and #ns.GetHoverGroups() > 0,
+		tostring(db.hoverGroups and #db.hoverGroups) .. " " .. #ns.GetHoverGroups())
+	Check("layout: off = micro menu, bags and XP bars back up in fights",
+		db.combatShow.micro ~= false and db.combatShow.bags ~= false and db.combatShow.xp ~= false)
 	ns.ApplyPart("bars", "always")
 	Flip(ns, "layout")
 	Check("layout: on keeps Always show", ns.SlotPartMatches("bars", "always") and not MenuGroup())
@@ -407,6 +414,24 @@ do
 	Flip(ns, "layout")
 	Flip(ns, "layout")
 	Check("layout: on again = Retail group", MenuGroup() and db.editModeLayout == "Retail Inspired")
+	Check("layout: on = the default groups with the bars' split three ways (+2)",
+		#ns.GetHoverGroups() == #ns.HOVER_GROUPS_DEFAULT + 2, #ns.GetHoverGroups())
+	-- (Groups of the player's own, more than Retail group has: written whole,
+	-- none of theirs left over.)
+	Flip(ns, "layout")
+	db.hoverGroups = {}
+	for i = 1, #ns.HOVER_GROUPS_DEFAULT + 5 do db.hoverGroups[i] = { name = "mine " .. i, members = { "mainbar" } } end
+	Flip(ns, "layout")
+	local mine = 0
+	for _, g in ipairs(ns.GetHoverGroups()) do if (g.name or ""):find("^mine") then mine = mine + 1 end end
+	Check("layout: on over groups of your own = just Retail group's", mine == 0 and MenuGroup()
+		and #ns.GetHoverGroups() == #ns.HOVER_GROUPS_DEFAULT + 2, mine .. " " .. #ns.GetHoverGroups())
+	local first = db.hoverGroups[1].name
+	db.hoverGroups[1].name = "renamed"
+	Flip(ns, "layout")
+	Flip(ns, "layout")
+	Check("layout: the kept Retail group not changed by an edit to yours (a copy)", db.hoverGroups[1].name == first,
+		tostring(db.hoverGroups[1].name))
 	Flip(ns, "shoulder")
 	Check("layout: Shoulder Cam waits for its yes", db.shoulderCam == false and ns.WelcomeForever.State().shoulderAsk)
 	Closed(ns)

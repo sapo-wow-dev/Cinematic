@@ -697,6 +697,7 @@ do
 	-- 2026-12-03. Those who read it ask by key: EachInSlot; its EachRowSetting
 	-- walks own keys, and rows have no defaults. Tools/offline/partvalues.lua.)
 	local partCache, slotKeys = {}, {}
+	local WHOLE_TABLES = { hoverGroups = true } -- (written whole: EachInSlot)
 	local FROM_DEFAULTS = { __index = function(_, k) return ns.DEFAULTS[k] end }
 	local function PartValues(slot, part)
 		local id = slot .. "|" .. tostring(part)
@@ -735,6 +736,14 @@ do
 		end
 		for _, k in ipairs(PROFILE_TABLES) do
 			local want, live, seen = values[k], ns.db[k], {}
+			-- (The hover groups go whole, nil being the defaults, as the
+			-- modules write them: row by row, Classic group over Retail group
+			-- left an empty list, no hover groups at all, 2026-12-08.)
+			if WHOLE_TABLES[k] then
+				if ns.SettingSlot(k) == slot then fn(k, nil, want) end
+				live = nil
+				want = nil
+			end
 			for _, list in ipairs({ type(want) == "table" and want or {}, type(live) == "table" and live or {} }) do
 				for row in pairs(list) do
 					if not seen[row] and ns.SettingSlot(k, row) == slot then
@@ -760,7 +769,8 @@ do
 				live = nil
 				if type(list) == "table" then live = list[row] end
 			end
-			if type(value) ~= "table" and live ~= value then same = false end
+			-- (The hover groups, whole, aren't compared, as no table is.)
+			if type(value) ~= "table" and live ~= value and not WHOLE_TABLES[k] then same = false end
 		end)
 		return same
 	end
@@ -820,7 +830,8 @@ do
 		ns.EnsureOwnProfile(ownName)
 		EachInSlot(slot, PartValues(slot, part), function(k, row, value)
 			if row == nil then
-				ns.db[k] = value
+				-- (A copy: the part's values are kept, PartValues.)
+				ns.db[k] = type(value) == "table" and CopyTable(value) or value
 			else
 				if type(ns.db[k]) ~= "table" then ns.db[k] = {} end
 				ns.db[k][row] = CopyTable(value)
