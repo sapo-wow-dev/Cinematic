@@ -388,6 +388,7 @@ Dev\HealIconsCastTest.lua
 Dev\OffscreenProbe.lua
 Dev\OffscreenIconTest.lua
 Dev\OffscreenHoldTest.lua
+Dev\DungeonPlatesTest.lua
 Dev\NpcNamesTest.lua
 Dev\NameScaleTest.lua
 Dev\FontStepTest.lua

@@ -14,7 +14,8 @@
 --     GetRealmName came back empty) count as two;
 --   5 only a Friends / Group members row ticked for the open world writes
 --     friendly players' plates for the account (the user's call);
---   6 another place's column holds them on only there.
+--   6 another place's column (battlegrounds') holds them on only there;
+--     dungeons and raids out of CineMode not at all (2026-12-08).
 -- Says PASS or FAIL per check.
 
 local fails = 0
@@ -130,20 +131,31 @@ end
 
 -- 6 held only where a row shows them (FriendPlayersHere: UpdatePlates'
 -- FRIEND_PLAYER_CVARS out of CineMode's every-plate hold).
+-- (2026-12-08: dungeons and raids no longer: out of CineMode the Friends
+-- row's hidden dungeons column, default ticked, held them on there though
+-- Friendly plates in dungeons and raids said Hidden. Battlegrounds' column.)
 local suffix = "Instances"
 ns.PlateSuffix = function() return suffix end
 ns.db.plateInInstancesFriends = true
 ns.plates.friendWants.at = -math.huge
 ns.UpdatePlates(false, 0.1)
-Check("6 in a dungeon, its column ticked, out of CineMode: held on", cvars[STALE] == "1"
+Check("6 in a dungeon, its hidden column ticked, out of CineMode: not held, yours", cvars[STALE] == "0"
+	and not ns.plates.FRIEND_PLAYER_CVARS.active, cvars[STALE])
+ns.db.plateInInstancesFriends = false
+suffix = "BGs"
+ns.db.plateInBGsFriends = true
+ns.plates.friendWants.at = -math.huge
+if ns.plates.seen then ns.plates.seen.at = nil end
+ns.UpdatePlates(false, 0.1)
+Check("6 in a battleground, its column ticked, out of CineMode: held on", cvars[STALE] == "1"
 	and ns.plates.FRIEND_PLAYER_CVARS.active, cvars[STALE])
+ns.db.plateInBGsFriends = false
 suffix = ""
 ns.plates.friendWants.at = -math.huge
 if ns.plates.seen then ns.plates.seen.at = nil end
 ns.UpdatePlates(false, 0.1)
 Check("6 back in the open world: let go, yours back", cvars[STALE] == "0"
 	and not ns.plates.FRIEND_PLAYER_CVARS.active, cvars[STALE])
-ns.db.plateInInstancesFriends = false
 
 print(fails == 0 and "ALL PASS" or (fails .. " FAIL"))
 os.exit(fails == 0 and 0 or 1)

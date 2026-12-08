@@ -1,0 +1,377 @@
+-- /cine debug dungeonplates: do the Nameplates page's "Friendly plates in
+-- dungeons and raids" choices (plateInstance<kind>), all set to Hidden, keep
+-- friendly plates off in a dungeon? A player's report (2026-12-08): grouped in
+-- dungeons, every friendly plate showed, with all three on Hidden. Code read:
+-- Hidden holds the game's settings off only in CineMode (UpdateLockedPlates);
+-- out of it FriendPlayersHere holds friendly players' plates ON by the Friends
+-- row's hidden Dungeons default (plateInInstancesFriends), and a Grouped tick
+-- (plateGroup<kind>) overrides Hidden in CineMode while grouped.
+-- A kit test (Dev/TestKit.lua), hands off, run anywhere in the open world out
+-- of a fight. The dungeon is simulated (the place readers answer "dungeon",
+-- as Dev/OffscreenHoldTest.lua's city) and the group too (ns.fakeGroup, as
+-- /cine debug group); the game's IsInGroup stays real. Your friendly plate
+-- settings are set OFF for the run (yours back at the end), so whatever turns
+-- them on is Cinematic's. Each step logs the game's friendly plate settings
+-- and Cinematic's holds on them:
+--   1 cine solo        CineMode on in the dungeon, not grouped: all off
+--   2 cine grouped     grouped: all off (Grouped ticks off, as by default)
+--   3 grouped tick     Friendly players' and Pets' Grouped ticked: Hidden's
+--                      hold let go, your own settings decide (q0a7a; then unticked)
+--   4 out grouped      CineMode off, grouped: Hidden should still hold (the
+--                      suspected bug: friendly players' plates held on)
+--   5 out solo         CineMode off, not grouped: the same
+--   6 cinemacine       the Cinema profile's plate, name and CineMode settings
+--                      (all three Hidden there), CineMode on, grouped: all off
+--   7 cinemaout        the same, CineMode off (a window, dead...): all off
+--   8 realpetcine      INSIDE A REAL DUNGEON, your own pet, CineMode on: pets
+--                      held off, no plate on your pet (skipped outside one)
+--   9 realpetout       the same, CineMode off: your own pet setting (off) decides
+--  10 back             the open world, CineMode off: your settings (off) back
+-- (Steps 1-2 proven by q0a7a, 3 and 6 by qb8d4, 8 by q5bed, 4, 5 and 7 by q5760
+-- after the fix (FriendPlayersHere holds nothing there out of CineMode): left
+-- out of a plain run.)
+-- Into CinematicDB.dungeonPlatesLog. Dev copy only (CinematicDev.toc).
+local _, ns = ...
+
+local SETTLE = 2
+-- The game's friendly plate settings (clients without one read nil).
+local CVARS = { "nameplateShowFriends", "nameplateShowFriendlyPlayers", "nameplateShowFriendlyNPCs",
+	"nameplateShowFriendlyMinions", "nameplateShowFriendlyPets", "nameplateShowFriendlyGuardians",
+	"nameplateShowFriendlyTotems", "nameplateShowFriendlyPlayerMinions", "nameplateShowFriendlyPlayerPets" }
+local PLAYERS = "nameplateShowFriendlyPlayers"
+local PETS = { "nameplateShowFriendlyPets", "nameplateShowFriendlyMinions", "nameplateShowFriendlyPlayerPets",
+	"nameplateShowFriendlyPlayerMinions" }
+
+-- CineMode's own settings a profile brings (Cinema's steps): fights, places, groups.
+local CINE_KEYS = { fadeUI = true, stayInCombat = true, exitByRow = true, cineExitAlways = true, revealOnCast = true,
+	offInDungeons = true, offInRaids = true, offInParty = true, offInRaidGroup = true, frameRules = true }
+local function Cine() return ns.lastCinematic and true or false end
+-- (By the switch, not ns.lastCinematic: that follows a tick later, so an off
+-- then an on in one go read "on" still and never pressed. q16e5 waited for good.)
+local function SetCine(want)
+	local on = ns.IsCineModeOn and ns.IsCineModeOn() or Cine()
+	if on ~= want and _G.Cinematic_ToggleCineMode then pcall(_G.Cinematic_ToggleCineMode) end
+end
+-- Why CineMode is off now (the Why window's words), for the waits.
+local function OffWhy()
+	return Cine() and "on" or ("off: " .. tostring(ns.cineOffWhy))
+end
+local function Value(cvar)
+	local ok, v = pcall(GetCVar, cvar)
+	return ok and v ~= nil and tostring(v) or nil
+end
+local function On(cvar) return Value(cvar) == "1" end
+local function PetsOn()
+	for _, cvar in ipairs(PETS) do
+		if On(cvar) then return true end
+	end
+	return false
+end
+local function Wake()
+	if ns.plates and ns.plates.seen then ns.plates.seen.at = nil end
+	if ns.BumpSettings then ns.BumpSettings() end
+end
+
+-- The simulated dungeon: the place readers the plate code goes by.
+local real
+local function Dungeon(on)
+	if on and not real then
+		real = { GetPlaceType = ns.GetPlaceType, PlateSuffix = ns.PlateSuffix, GetOptionPlace = ns.GetOptionPlace }
+		ns.GetPlaceType = function() return "dungeon" end
+		ns.PlateSuffix = function() return "Instances" end
+		ns.GetOptionPlace = function() return "dungeon" end
+	elseif not on and real then
+		ns.GetPlaceType, ns.PlateSuffix, ns.GetOptionPlace = real.GetPlaceType, real.PlateSuffix, real.GetOptionPlace
+		real = nil
+	end
+	Wake()
+end
+local function Group(on)
+	ns.fakeGroup = on and "party" or nil
+	Wake()
+end
+
+local function State()
+	local values = {}
+	for _, cvar in ipairs(CVARS) do
+		local v = Value(cvar)
+		if v then values[#values + 1] = cvar:gsub("^nameplateShow", "") .. "=" .. v end
+	end
+	local holds = {}
+	for kind, set in pairs(ns.LOCKED_PLATE_SETS or {}) do
+		holds[#holds + 1] = "off:" .. kind .. "=" .. (set.active and "held" or "not")
+	end
+	for _, name in ipairs({ "FRIEND_PLAYER_CVARS", "FRIEND_MINION_CVARS", "FRIEND_BODY_CVARS" }) do
+		local set = ns.plates and ns.plates[name]
+		holds[#holds + 1] = name .. "=" .. (set and (set.active and "held" or "not") or "none")
+	end
+	local wants = ns.plates and ns.plates.friendWants or {}
+	return ("%s | %s | CineMode %s, place %s, group %s (real %s), playersPlate %s, groupPlate %s, here %s"):format(
+		table.concat(values, " "), table.concat(holds, " "), tostring(Cine()),
+		tostring(ns.PlateSuffix and ns.PlateSuffix() or "open world"), tostring(ns.fakeGroup),
+		tostring(IsInGroup()), tostring(wants.playersPlate), tostring(wants.groupPlate),
+		tostring(ns.plates and ns.plates.FriendPlayersHere and ns.plates.FriendPlayersHere(Cine())))
+end
+
+-- Hidden holds: no friendly player, pet or NPC plate setting on.
+local function AllOff(r, what)
+	r:Verdict(not On(PLAYERS) and not PetsOn() and not On("nameplateShowFriendlyNPCs"),
+		("%s: friendly players %s, pets %s, NPCs %s; %s"):format(what, tostring(Value(PLAYERS)),
+			PetsOn() and "on" or "off", tostring(Value("nameplateShowFriendlyNPCs")), State()))
+end
+
+-- Inside a real dungeon or raid (the game's own answer, not the place readers).
+local function RealInstance()
+	local inside, kind = IsInInstance()
+	return ns.Flag(inside) and (kind == "party" or kind == "raid" or kind == "scenario") or false
+end
+-- Your pet's plate: the usual list and the locked one (forbidden plates).
+local function PetPlateFor(locked)
+	local ok, plate = pcall(C_NamePlate.GetNamePlateForUnit, "pet", locked or nil)
+	return ok and plate or nil
+end
+-- (Up at all, the locked list too. Not IsVisible: a locked plate can't be
+-- read, so it said false while q5bed's shot showed the pet's plate, bar and level.)
+local function PetPlateShown()
+	return (PetPlateFor(false) or PetPlateFor(true)) ~= nil
+end
+local function PetPlate(r, when)
+	r:Fields("pet plate (" .. when .. ")", {
+		exists = function() return ns.Flag(UnitExists("pet")) end,
+		plate = function() return PetPlateFor(false) ~= nil end,
+		lockedPlate = function() return PetPlateFor(true) ~= nil end,
+		visible = PetPlateShown,
+		instance = function() return select(2, IsInInstance()) end,
+		place = function() return ns.PlateSuffix and ns.PlateSuffix() or "open world" end,
+		plates = function() return #(C_NamePlate.GetNamePlates() or {}) end,
+		allPlates = function() return #(C_NamePlate.GetNamePlates(true) or {}) end,
+	})
+end
+
+-- The Cinema profile's plate, name and CineMode settings for the run (only
+-- those not already so: twice is once).
+local function CinemaSettings(r)
+	local t = ns.ProfileSettings and ns.ProfileSettings("Cinema")
+	local count = 0
+	for key, value in pairs(type(t) == "table" and t or {}) do
+		if type(key) == "string" and (key:find("^plate") or key:find("^name") or CINE_KEYS[key])
+			and ns.db[key] ~= value and type(value) ~= "table" then
+			r:Set(key, value)
+			count = count + 1
+		elseif key == "frameRules" and not r.cinemaRules then
+			r.cinemaRules = true
+			r:Set(key, value)
+			count = count + 1
+		end
+	end
+	r:Log(("Cinema's settings: %d changed for the run"):format(count))
+end
+
+local function PutBack(extra)
+	Dungeon(false)
+	Group(false)
+	if InCombatLockdown() then return "in a fight: friendly plate settings left as they are" end
+	if Cine() then SetCine(false) end
+	local back = 0
+	for _, cvar in ipairs(CVARS) do
+		local was = extra["cvar_" .. cvar]
+		if was ~= nil and was ~= "<nil>" then
+			pcall(SetCVar, cvar, was)
+			back = back + 1
+		end
+	end
+	return ("your %d friendly plate settings back"):format(back)
+end
+
+-- One step: its start, then settled SETTLE s out of a fight (paused in one),
+-- then its checks.
+local function Step(def)
+	return function(r)
+		if def.start then def.start(r) end
+		local function Ready() return not InCombatLockdown() and (not def.ready or def.ready()) end
+		local waited = 0
+		while true do
+			if not Ready() then
+				-- (About 12 s for CineMode to follow its switch; still not: why, logged, a FAIL.)
+				if waited >= 4 and not InCombatLockdown() then
+					r:Fail(def.key .. ": CineMode never got where the step needs it (" .. OffWhy() .. "); " .. State())
+					return
+				end
+				if not InCombatLockdown() then
+					if def.cine ~= nil then SetCine(def.cine) end
+					r:Prompt("Setting up: hands off. CineMode " .. OffWhy(), nil, nil, nil, true)
+					r:Sleep(1)
+					waited = waited + 1
+				else
+					r:WaitFor("Paused till the fight ends.", { check = Ready, handsOff = true })
+				end
+			end
+			Wake()
+			r:Sleep(SETTLE)
+			if Ready() then break end
+		end
+		r:Log(def.key .. ": " .. State())
+		def.checks(r)
+	end
+end
+
+ns.TestKit.Define({
+	name = "dungeonplates",
+	key = "dungeonPlates",
+	title = "Dungeon friendly plates",
+	about = "Friendly plates in dungeons and raids, all Hidden: off in CineMode and out of it, grouped or not (simulated dungeon)",
+	needs = "Open world, out of a fight",
+	cineMode = true, -- (it turns CineMode on and off itself)
+	settings = { "plateInstanceFriends", "plateInstanceFriendlyMinions", "plateInstanceFriendlyNPCs",
+		"plateGroupFriends", "plateGroupFriendlyMinions", "plateGroupFriendlyNPCs" },
+	cvars = CVARS,
+	files = { "Effects.lua", "Core.lua" },
+	context = function()
+		return ("handlePlates %s, plateInInstancesFriends %s, plateInInstancesFriendlyNPCs %s, plateAlwaysGroupMembers %s, "
+			.. "plateInInstancesGroupMembers %s, Dungeons tab off %s"):format(tostring(ns.db.handlePlates),
+			tostring(ns.db.plateInInstancesFriends), tostring(ns.db.plateInInstancesFriendlyNPCs),
+			tostring(ns.db.plateAlwaysGroupMembers), tostring(ns.db.plateInInstancesGroupMembers),
+			tostring(ns.InstancePlatesTabOff and ns.InstancePlatesTabOff()))
+	end,
+	setup = function(r)
+		r:Log("start: " .. State())
+		SetCine(false)
+		Dungeon(false)
+		Group(false)
+		-- (Yours kept, then OFF for the run, set out of CineMode so they're yours.)
+		for _, cvar in ipairs(CVARS) do
+			local v = Value(cvar)
+			r:Keep("cvar_" .. cvar, v or "<nil>")
+			if v then pcall(SetCVar, cvar, "0") end
+		end
+		for _, kind in ipairs({ "Friends", "FriendlyMinions", "FriendlyNPCs" }) do
+			r:Set("plateInstance" .. kind, "hide")
+			r:Set("plateGroup" .. kind, false)
+		end
+		r:Log("your friendly plate settings set off for the run; all three Hidden, Grouped unticked")
+	end,
+	putBack = PutBack,
+	finish = function() Dungeon(false); Group(false) end,
+	steps = {
+		{ key = "cinesolo", title = "CineMode on, dungeon, solo", handsOff = true,
+			proven = "q0a7a: all off, the three kinds held off", run = Step({
+			key = "cinesolo",
+			cine = true,
+			start = function() Dungeon(true); Group(false); SetCine(true) end,
+			ready = Cine,
+			checks = function(r) AllOff(r, "CineMode, solo: Hidden holds") end }) },
+		{ key = "cinegroup", title = "CineMode on, dungeon, grouped", handsOff = true,
+			proven = "q0a7a: all off, grouped (fake party)", run = Step({
+			key = "cinegroup",
+			cine = true,
+			start = function() Dungeon(true); Group(true); SetCine(true) end,
+			ready = Cine,
+			checks = function(r) AllOff(r, "CineMode, grouped: Hidden holds") end }) },
+		{ key = "grouptick", title = "Grouped ticked", handsOff = true,
+			proven = "qb8d4: Hidden's hold let go, your own (off) settings kept them off", run = Step({
+			key = "grouptick",
+			cine = true,
+			start = function(r)
+				Dungeon(true); Group(true); SetCine(true)
+				r:Set("plateGroupFriends", true)
+				r:Set("plateGroupFriendlyMinions", true)
+			end,
+			ready = Cine,
+			checks = function(r)
+				-- (By design a Grouped tick shows them grouped: logged as what it does.)
+				r:Log(("Grouped ticked, grouped, CineMode: friendly players %s, pets %s (a tick that overrides Hidden)")
+					:format(tostring(Value(PLAYERS)), PetsOn() and "on" or "off"))
+				-- (q0a7a: a Grouped tick doesn't turn them on, it lets Hidden's hold
+				-- go, so your own settings (off for the run) decide: still 0.)
+				local sets = ns.LOCKED_PLATE_SETS or {}
+				r:Verdict(not (sets.Friends and sets.Friends.active) and not (sets.FriendlyMinions and sets.FriendlyMinions.active)
+					and not On(PLAYERS) and not PetsOn(),
+					"Grouped tick lets Hidden go while grouped, your own (off) settings decide: " .. State())
+				r:Set("plateGroupFriends", false)
+				r:Set("plateGroupFriendlyMinions", false)
+			end }) },
+		{ key = "outgroup", title = "CineMode off, dungeon, grouped", handsOff = true,
+			proven = "q5760: held nothing, your own (off) settings kept them off (bug in q0a7a)", run = Step({
+			key = "outgroup",
+			cine = false,
+			start = function() Dungeon(true); Group(true); SetCine(false) end,
+			ready = function() return not Cine() end,
+			checks = function(r) AllOff(r, "out of CineMode, grouped: Hidden holds") end }) },
+		{ key = "outsolo", title = "CineMode off, dungeon, solo", handsOff = true,
+			proven = "q5760: held nothing, your own (off) settings kept them off", run = Step({
+			key = "outsolo",
+			cine = false,
+			start = function() Dungeon(true); Group(false); SetCine(false) end,
+			ready = function() return not Cine() end,
+			checks = function(r) AllOff(r, "out of CineMode, solo: Hidden holds") end }) },
+		-- The Cinema profile's settings (Shoulder Cam's are the same for these):
+		-- the only built-ins whose three dungeon kinds start Hidden, as in the
+		-- player's screenshot. Its nameplate and name settings and CineMode's
+		-- own (in fights, places, groups), set for the run; the rest of the
+		-- profile (layouts, frames) not: a profile switch is too big for this.
+		{ key = "cinemacine", title = "Cinema's settings, CineMode on, grouped", handsOff = true,
+			proven = "qb8d4: all off, the three kinds held off (18 Cinema settings)", run = Step({
+			key = "cinemacine",
+			cine = true,
+			start = function(r) CinemaSettings(r); Dungeon(true); Group(true); SetCine(true) end,
+			ready = Cine,
+			checks = function(r)
+				r:Log("Cinema: stayInCombat " .. tostring(ns.db.stayInCombat) .. ", fadeUI " .. tostring(ns.db.fadeUI))
+				AllOff(r, "Cinema's settings, CineMode, grouped: Hidden holds")
+			end }) },
+		{ key = "cinemaout", title = "Cinema's settings, CineMode off, grouped", handsOff = true,
+			proven = "q5760: held nothing, all off (18 Cinema settings)", run = Step({
+			key = "cinemaout",
+			cine = false,
+			-- (Its own setup too: step 6 is left out once proven.)
+			start = function(r) CinemaSettings(r); Dungeon(true); Group(true); SetCine(false) end,
+			ready = function() return not Cine() end,
+			checks = function(r) AllOff(r, "Cinema's settings, out of CineMode (a window, dead...), grouped: Hidden holds") end }) },
+		-- A REAL dungeon, nothing faked (the game locks friendly plates away
+		-- from addons there, which the simulated steps can't show): your own
+		-- pet as the friendly unit, Pets and minions Hidden. Skipped outside one.
+		{ key = "realpetcine", title = "Real dungeon, your pet, CineMode on",
+			proven = "q5bed (Hall of Thanes): pets held off, no plate on the pet, shot checked", run = function(r)
+			if not RealInstance() then return r:Skip("not inside a dungeon or raid: run it inside one") end
+			Dungeon(false); Group(false)
+			if not ns.Flag(UnitExists("pet")) then
+				r:WaitFor("SUMMON your pet and stand facing it, a few yards away.",
+					{ check = function() return ns.Flag(UnitExists("pet")) end })
+			end
+			Step({ key = "realpetcine", cine = true, start = function() SetCine(true) end, ready = Cine,
+				checks = function(rr)
+					PetPlate(rr, "CineMode on")
+					rr:Shot("real dungeon, CineMode on: your pet should have no plate")
+					local sets = ns.LOCKED_PLATE_SETS or {}
+					rr:Verdict(sets.FriendlyMinions and sets.FriendlyMinions.active and not PetsOn() and not PetPlateShown(),
+						"real dungeon, CineMode on: pets held off, no plate on your pet; " .. State())
+				end })(r)
+		end },
+		{ key = "realpetout", title = "Real dungeon, your pet, CineMode off", run = function(r)
+			if not RealInstance() then return r:Skip("not inside a dungeon or raid: run it inside one") end
+			Dungeon(false); Group(false)
+			Step({ key = "realpetout", cine = false, start = function() SetCine(false) end,
+				ready = function() return not Cine() end,
+				checks = function(rr)
+					PetPlate(rr, "CineMode off")
+					rr:Shot("real dungeon, CineMode off: your own settings (off for the run)")
+					-- (Inside a dungeon your own settings can't be set off for the
+					-- run: Hidden holds them under it as setup runs, and yours come
+					-- back as CineMode goes (q5bed: your pets 1). So: Cinematic holds
+					-- nothing on pets, and the plate follows your own setting.)
+					local sets = ns.LOCKED_PLATE_SETS or {}
+					local minions = ns.plates and ns.plates.FRIEND_MINION_CVARS
+					rr:Verdict(not (sets.FriendlyMinions and sets.FriendlyMinions.active)
+						and not (minions and minions.active) and PetPlateShown() == PetsOn(),
+						("real dungeon, CineMode off: Cinematic holds nothing on pets, your own pet setting (%s) decides, "
+							.. "pet plate up %s; "):format(PetsOn() and "on" or "off", tostring(PetPlateShown())) .. State())
+				end })(r)
+		end },
+		{ key = "back", title = "Open world, CineMode off", handsOff = true, run = Step({
+			key = "back",
+			cine = false,
+			start = function() Dungeon(false); Group(false); SetCine(false) end,
+			ready = function() return not Cine() end,
+			checks = function(r) AllOff(r, "back in the open world, out of CineMode: your settings (off)") end }) },
+	},
+})

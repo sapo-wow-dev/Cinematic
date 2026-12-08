@@ -4852,7 +4852,9 @@ end
 -- (or with a rule), never by another place's column (dungeons and raids, PvP,
 -- battlegrounds, PvP fights), Friendly plates in dungeons and raids, or a
 -- minions row (Friends is their parent: their plates need nameplateShowFriends,
--- not this). Those hold it on only there, by FRIEND_PLAYER_CVARS (UpdatePlates).
+-- not this). Those hold it on only there, by FRIEND_PLAYER_CVARS (UpdatePlates);
+-- in dungeons and raids (Dungeons & raids tab on) only in CineMode, as
+-- Friendly plates in dungeons and raids says (FriendPlayersHere).
 -- Till 2026-12-03 any of them wrote it on for good, and the defaults tick
 -- several: friendly player plates were on everywhere out of CineMode, the
 -- costliest plates in a city crowd (40 of 40, rebuilt ~46 times a second).
@@ -5297,18 +5299,21 @@ function ns.plates.FriendWants(suffix)
 end
 
 -- Out of CineMode's every-plate hold (UpdatePlates): whether friendly players'
--- plates are held on here. In dungeons and raids in CineMode, as Friendly
--- plates in dungeons and raids says (not Hidden: on, the locked set decides
--- what shows); else where a Friends or Group members row shows them here
--- (FriendWants' rows only: no Vision's want out of CineMode). In a fight, as
--- it was (the set can't change in one).
+-- plates are held on here. In dungeons and raids, while the Dungeons & raids
+-- tab is on: in CineMode as Friendly plates in dungeons and raids says (not
+-- Hidden: on, the locked set decides what shows); out of CineMode never, your
+-- own game setting decides (as for pets). Till 2026-12-08 out of CineMode the
+-- Friends row's hidden dungeons column (default ticked, not in the menu) held
+-- them on there, Hidden or not. Else where a Friends or Group members row
+-- shows them here (FriendWants' rows only: no Vision's want out of CineMode).
+-- In a fight, as it was (the set can't change in one).
 function ns.plates.FriendPlayersHere(active)
 	local set = ns.plates.FRIEND_PLAYER_CVARS
 	if not ns.db.handlePlates then return false end
 	if InCombatLockdown() then return set.active or false end
 	local suffix = placeSuffix
-	if active and suffix == "Instances" and not ns.InstancePlatesTabOff() then
-		return ns.db.plateInstanceFriends ~= "hide"
+	if suffix == "Instances" and not ns.InstancePlatesTabOff() then
+		return active and ns.db.plateInstanceFriends ~= "hide" or false
 	end
 	ns.plates.FriendWants(suffix)
 	local wants = ns.plates.friendWants
@@ -5841,7 +5846,8 @@ function ns.UpdatePlates(cinematic, elapsed)
 		ns.ApplyCVarSet(ns.plates.FRIEND_BODY_CVARS, false)
 		ns.ApplyCVarSet(ns.plates.FRIEND_MINION_CVARS, false)
 		-- (Friendly players' plates held on where a row shows them here, out of
-		-- CineMode or in dungeons and raids too: the rows no longer write them
+		-- CineMode or in dungeons and raids too (there in CineMode only, as
+		-- Friendly plates in dungeons and raids says): the rows no longer write them
 		-- for the whole account for another place's column. See
 		-- FriendPlayersOpenWorld. Taking hold under the sets that switch them
 		-- off, those go on again afresh, as below.)
