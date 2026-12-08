@@ -10,6 +10,15 @@ CineMode > Settings > Keybinds > Frames: cut: Personal health bar, Personal reso
 CineMode > Settings > Keybinds > Frames: cut: Player frame, Pet frame, Totem timers (b
 CineMode > Settings > Keybinds > Frames: cut: Players, Pets, Role icons, Threat highli
 CineMode > Settings > Keybinds > Frames: cut: Target, Target of target, Focus
+CineMode > Settings > Profiles: cut: A light touch. Your UI fades only when y
+CineMode > Settings > Profiles: cut: As little UI as possible, with every cam
+CineMode > Settings > Profiles: cut: As little UI as possible; your personal
+CineMode > Settings > Profiles: cut: Between fights, and fights bring back le
+CineMode > Settings > Profiles: cut: Cinema, with the camera over your should
+CineMode > Settings > Profiles: cut: Everything off. Turn on only the parts y
+CineMode > Settings > Profiles: cut: Just your UI hiding. No extra features.
+CineMode > Settings > Profiles: cut: Your UI fades away, and comes back when
+CineMode > Settings > Profiles: cut: Your UI stays as the game has it, unless
 Game Settings: cut: 25 more
 Game Settings: cut: Always show names on nameplates
 Game Settings: cut: CineMode fades nameplates
@@ -65,14 +74,6 @@ Plate Switches: cut: Enemy pets, totems
 Plate Switches: cut: Friendly pets, totems
 Plate Switches: cut: Open world
 Plate Switches: cut: Outside CineMode
-Profiles > Customize: cut: As little UI as possible; your personal 
-Profiles > Customize: cut: Between fights, and fights bring back le
-Profiles > Profiles: cut: A light touch. Your UI fades only when y
-Profiles > Profiles: cut: As little UI as possible, with every cam
-Profiles > Profiles: cut: Cinema, with the camera over your should
-Profiles > Profiles: cut: Everything off. Turn on only the parts y
-Profiles > Profiles: cut: Just your UI hiding. No extra features.
-Profiles > Profiles: cut: Your UI fades away, and comes back when 
 Skyriding Cam > Aerial Halt: past: Frame 673x160 in Skyriding Cam (+50)
 Skyriding Cam > Blend: past: Frame 759x130 in Skyriding Cam (+136)
 Skyriding Cam > Climbing: past: Frame 638x108 in Skyriding Cam (+15)

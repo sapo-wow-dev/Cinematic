@@ -17,9 +17,16 @@ local place = {}
 for i, name in ipairs(order) do place[name] = i end
 -- The left list's order itself, the user's 2026-12-06: Interface, Cameras,
 -- Atmosphere, Visions, Profiles, Addons, Help & Community, Dev (Style and
--- Quality of life, lines left out then, in between).
-local WANT = { "UI Manager", "Camera", "Atmosphere", "Visions", "Profiles", "Addons", "Help", "Dev" }
+-- Quality of life, lines left out then, in between). Profiles a tab of the
+-- Cinematic page's Settings since 2026-12-08, no line.
+local WANT = { "UI Manager", "Camera", "Atmosphere", "Visions", "Addons", "Help", "Dev" }
 local listFails = 0
+for _, name in ipairs(order) do
+	if name == "Profiles" then
+		listFails = listFails + 1
+		print("FAIL left list: Profiles has a line again (a Settings tab since 2026-12-08)")
+	end
+end
 for i = 2, #WANT do
 	if not (place[WANT[i - 1]] and place[WANT[i]] and place[WANT[i - 1]] < place[WANT[i]]) then
 		listFails = listFails + 1

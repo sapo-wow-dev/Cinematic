@@ -30,9 +30,11 @@ ns.CLIENT = ns.isRetail and "retail" or "forever"
 -- Settings whose address isn't where Options.lua records them: on no page,
 -- or on one that's somewhere else's.
 local KEY_ADDRESSES = {
-	editModeLayout = "Profiles/Edit Mode layout", -- (set by the Layout choices in Customize, on the Profiles page)
+	-- (set by the Layout choices in Customize, on the Cinematic page's Settings >
+	-- Profiles tab; "Profiles/..." while Profiles was a page, till 2026-12-08)
+	editModeLayout = "CineMode/Edit Mode layout",
 	cooldownManagerOn = "Cooldown Manager/top", -- (the game's own switch: no box of ours)
-	prdOn = "Profiles/Edit Mode layout", -- (the game's own switch, with the layout centred on it)
+	prdOn = "CineMode/Edit Mode layout", -- (the game's own switch, with the layout centred on it)
 	prdOnFights = "Personal Resources", -- (the same switch, for fights that show it)
 	chatPeekChannelList = "Chat/Other",
 	-- (the effects' switches, set from their row of the Screen Effects grid, or the Letterbox page's)
@@ -172,7 +174,7 @@ ns.LAYOUT_PRESET = "*preset"
 -- its group replaces the one before.)
 local function Layout(key, name, layout, client, tip, also)
 	return { key = key, name = name, client = client, group = "layout", editMode = layout,
-		scope = { "Profiles/Edit Mode layout", "Standard Frames/Unit frames",
+		scope = { "CineMode/Edit Mode layout", "Standard Frames/Unit frames",
 			"Standard Frames/Personal Resource Display", "Personal Resources/Keep up" }, tip = tip,
 		apply = function(set, onClient)
 			set("editModeLayout", layout)
@@ -226,7 +228,7 @@ ns.PROFILE_MODULES = {
 		"Cooldown Manager and swing timers hung on it, so Frames follow you slides them as one. Everything " ..
 		"else stays where you had it."),
 	{ key = "follow-prd-on", name = "Follow HUD: personal resource display on",
-		scope = { "Profiles/Edit Mode layout" },
+		scope = { "CineMode/Edit Mode layout" },
 		tip = "Turns the game's personal resource display on, the Follow HUD's root.",
 		apply = function(set) set("prdOn", true) end },
 	-- (In fights: the layout's to say, as every layout does. With an enemy

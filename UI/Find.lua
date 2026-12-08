@@ -343,6 +343,9 @@ local function Score(entry, reading, fits)
 	if entry.rank == 0 then total = total + 8
 	elseif entry.rank == 1 then total = total + 2
 	elseif entry.rank == 3 then total = total - 3 end
+	-- (A tab that was a page, Settings > Profiles: worth a page's, less the
+	-- one a tab gets, so "profiles" finds it before the Profiler page.)
+	if entry.formerPage and labelHit then total = total + 6 end
 	if not labelHit then total = total - 2 end
 	if entry.buried then total = total - 1 end
 	if entry.path and entry.path.dev then total = total - 15 end

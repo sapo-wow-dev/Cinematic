@@ -2274,6 +2274,7 @@ local function BuildSearchIndex(pages)
 			entries[#entries + 1] = { page = page, text = text, lower = text:lower(),
 				tip = tip and tip:lower(), tipText = tip, rank = rank, edges = edges, order = #entries,
 				news = NEWS_PAGES[page.key], kind = kind, buried = buried or nil,
+				formerPage = frame and frame.searchFormerPage or nil,
 				settingKey = frame and type(frame.settingKey) == "string" and frame.settingKey or nil }
 		end
 		if named then add(page.name or "Cinematic", nil, 0) end
@@ -2959,8 +2960,9 @@ local subpages = {}
 -- here goes last; a hub under another (hub.under) right under that one.
 -- (The user's order, 2026-12-06: Interface, Cameras, Atmosphere, Visions,
 -- Profiles, Addons, Help & Community, Dev; Style and Quality of life, not
--- shown then, kept next to the line they followed.)
-local menu = { order = { "UI Manager", "Camera", "Atmosphere", "Visions", "Style", "Profiles", "Addons",
+-- shown then, kept next to the line they followed. Profiles a tab of the
+-- Cinematic page's Settings since 2026-12-08, no line.)
+local menu = { order = { "UI Manager", "Camera", "Atmosphere", "Visions", "Style", "Addons",
 	"Quality of life", "Help", "Dev" }, queue = {} } -- (Community in Help since 2026-12-05)
 -- The parts you can leave out (Modules.lua), each with its hub's line. Left
 -- out, its line isn't made, nor any under it (bands, icons): the user,
@@ -6911,16 +6913,26 @@ local function CreateRevealPanel()
 		{ L["CineMode"], L["How fast the UI fades, the Calm Timer, and fights coming in."] },
 		{ L["Exit CineMode"], L["What takes you out of CineMode: fights, places, groups, moving and windows."] },
 		{ L["General"], L["The minimap button, /cine hints, language and the menus' look."] },
+		-- (Profiles: its own page in the left list till 2026-12-08, the user:
+		-- "with our new welcome menu ... maybe just add a tab after General for
+		-- profiles?". Its two tabs (Profiles, Customize) now headings on one:
+		-- ns.MakeProfilesTab. No switch: a profile can't be off.)
+		{ L["Profiles"], L["A profile is a whole set of settings you can switch between."], noSwitch = true },
 		-- (Keybinds: its own page in the left list till 2026-12-05, the user:
 		-- "keybinds could go in a tab after general?". Its tabs now headings,
 		-- each with its switch: ns.MakeKeybindsTab. No switch of its own.)
 		{ L["Keybinds"], L["Keys for Cinematic, the same as in the game's Key Bindings under AddOns."], noSwitch = true },
 	}
 	if ns.UnloadedParts()[1] then
-		subTabs[5] = { L["Unloaded"], L["The parts of Cinematic you left out. Tick one and reload to bring it back."],
+		subTabs[6] = { L["Unloaded"], L["The parts of Cinematic you left out. Tick one and reload to bring it back."],
 			noSwitch = true }
 	end
-	local subHosts, SubPick, SubShown = ns.PageTabsBelow(content, subtitle, subTabs, "CineMode/settings")
+	local subHosts, SubPick, SubShown, _, _, _, subTabFrames = ns.PageTabsBelow(content, subtitle, subTabs,
+		"CineMode/settings")
+	-- (Profiles and Keybinds, pages once: found by their name over a page
+	-- named like it, "profiles" gave the Profiler page first. UI/Find.lua's Score.)
+	for i = 4, 5 do subTabFrames[i].searchFormerPage = true end
+	ns.settingsSubTabs = subTabFrames -- (Dev/KeybindSwitchTest.lua)
 	ns.cineExitTab = subHosts[2] -- (Dev/ExitRowTest.lua: its openSection opens it)
 	-- (Search opens the nearest tab only: Settings first, then this one.)
 	for _, subHost in ipairs(subHosts) do
@@ -7199,16 +7211,21 @@ local function CreateRevealPanel()
 	-- Unloaded: each left-out part, its Load button (as on its General page:
 	-- no Reset or sweep flips it) and what it is. Clicked, the one Reload box
 	-- for every change (ns.AskModulesReload).
-	ns.MakeKeybindsTab(subHosts[4], content)
-	canvas.showKeybinds = function()
+	ns.MakeProfilesTab(subHosts[4], content, canvas)
+	canvas.showProfiles = function()
 		PickTab(SETTINGS_TAB)
 		SubPick(4)
 	end
-	if subHosts[5] then
-		ns.MakeUnloadedTab(subHosts[5], ns.UnloadedParts())
+	ns.MakeKeybindsTab(subHosts[5], content)
+	canvas.showKeybinds = function()
+		PickTab(SETTINGS_TAB)
+		SubPick(5)
+	end
+	if subHosts[6] then
+		ns.MakeUnloadedTab(subHosts[6], ns.UnloadedParts())
 		canvas.showUnloaded = function()
 			PickTab(SETTINGS_TAB)
-			SubPick(5)
+			SubPick(6)
 		end
 	end
 
@@ -7311,6 +7328,11 @@ local function CreateRevealPanel()
 	function ns.ShowUnloadedTab()
 		MakeReveal("a left-out part's page")
 		if canvas.showUnloaded then canvas.showUnloaded() end
+	end
+	-- (The Profiles page asked for (a link, a favorite, /cine): Settings > Profiles.)
+	function ns.ShowProfilesTab()
+		MakeReveal("the Profiles tab")
+		if canvas.showProfiles then canvas.showProfiles() end
 	end
 	-- (The Keybinds page asked for (a link, a favorite, /cine): Settings > Keybinds.)
 	function ns.ShowKeybindsTab()
@@ -23315,6 +23337,11 @@ function ns.OpenOptions(page)
 		ns.ShowKeybindsTab()
 		page = nil
 	end
+	-- (Profiles: a tab of the Cinematic page's Settings since 2026-12-08.)
+	if (page == "Profiles" or page == L["Profiles"]) and ns.ShowProfilesTab then
+		ns.ShowProfilesTab()
+		page = nil
+	end
 	-- (Favorites: a tab of the Cinematic page since 2026-12-05, no line of its own.)
 	if (page == "Favorites" or page == L["Favorites"]) and ns.ShowFavoritesTab then
 		ns.ShowFavoritesTab()
@@ -23514,6 +23541,8 @@ function ns.HasOptionsPage(page)
 	page = MOVED_PAGES[page] or page
 	-- (A left-out part's: no line to open, the welcome window's links leave it out.)
 	if menu.PageLeftOut and menu.PageLeftOut(page) then return false end
+	-- (Tabs of the Cinematic page's Settings, once pages: ns.OpenOptions opens them.)
+	if page == "Profiles" or page == "Keybinds" then return true end
 	return (ns.IsHubPage ~= nil and ns.IsHubPage(page)) or subpages[page] ~= nil or subpages[L[page]] ~= nil
 end
 
@@ -23761,29 +23790,34 @@ StaticPopupDialogs.CINEMATIC_ADDON_RESET_ALL = {
 -- The game's right-click menus (not on Classic Era): a profile card's.
 local PROFILE_MENUS = MenuUtil and MenuUtil.CreateContextMenu and true or false
 
-local function CreateProfilesPanel()
-	local canvas, content = CreateScrollPage(true)
+-- The Profiles tab (Cinematic > Settings, 2026-12-08; its own page in the
+-- left list before, with two tabs): host, the tab's frame; page, the
+-- Cinematic page's content (its height fit); canvas, its scroll page. Two
+-- headings, one under the other (the user's pick, 2026-12-08: "One tab, two
+-- headings"): Profiles (the cards, their box, managing and sharing), then
+-- Customize (the active profile's parts). Made the first time the tab shows.
+function ns.MakeProfilesTab(host, page, canvas)
+	local content = page
 
-	local title = Label(content, "GameFontNormalLarge", L["Profiles"])
-	title:SetPoint("TOPLEFT", 16, -16)
-
-	local subtitle = PageIntro(content, title,
-		L["A profile is a whole set of settings you can switch between."])
-
-	-- (Everything below is made the first time the page is needed, not at
+	-- (Everything below is made the first time the tab is needed, not at
 	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Not indented a
 	-- step more, to keep the change small.)
 	local function MakeBody()
-	-- Two tabs (2026-11-17), so each fits without scrolling: Profiles (the
-	-- cards, their box, managing and sharing) and Customize (the active
-	-- profile's parts). The tab last picked is kept.
-	local tabHosts, PickTab, TabsShown = ns.PageTabsBelow(content, subtitle, {
-		{ L["Profiles"], L["Pick, add and share profiles."] },
-		{ L["Customize"], L["Change parts of the active profile."] },
-	}, "Profiles/page")
-	local pickHost, customHost = tabHosts[1], tabHosts[2]
-	-- (Its sections as the headers once named them, with no header drawn: the
-	-- profile modules find the page by them, ProfileModules.lua.)
+	-- Each part under its heading (its tab till 2026-12-08). The page's
+	-- height counts frames two deep and these are three: the tab's frame is
+	-- sized to them (FitTab, below).
+	local pickHead = Label(host, "GameFontNormalLarge", L["Profiles"])
+	pickHead:SetPoint("TOPLEFT", host, "TOPLEFT", 0, 0)
+	local pickHost = CreateFrame("Frame", nil, host)
+	pickHost:SetSize(1, 1)
+	pickHost:SetPoint("TOPLEFT", pickHead, "BOTTOMLEFT", 0, -10)
+	local customHead = Label(host, "GameFontNormalLarge", L["Customize"])
+	local customHost = CreateFrame("Frame", nil, host)
+	customHost:SetSize(1, 1)
+	customHost:SetPoint("TOPLEFT", customHead, "BOTTOMLEFT", 0, -10)
+	ns.profileHeads = { pickHead, customHead } -- (the tests')
+	-- (Its sections by the names it had: the profile modules find them,
+	-- ProfileModules.lua.)
 	SetSection(pickHost, L["Profiles"])
 	SetSection(customHost, L["Customize"])
 
@@ -23982,7 +24016,7 @@ local function CreateProfilesPanel()
 		return cell
 	end
 
-	-- The Customize tab: which profile it changes, then the welcome window's
+	-- Customize: which profile it changes, then the welcome window's
 	-- Customize panel (Welcome.lua): one part of the active profile at a
 	-- time. A change to a built-in starts My setup.
 	-- (The active profile's icon first, as on its card.)
@@ -23996,28 +24030,19 @@ local function CreateProfilesPanel()
 	editing.searchSkip = true -- (it names the active profile)
 	local customize = ns.CustomizePanel(customHost, WIDTH, function() Refresh() end, true)
 	customize:SetPoint("TOPLEFT", editingIcon, "BOTTOMLEFT", 0, -10)
-	-- (As tall as the window leaves under it: down to the page's bottom.)
-	local function FillDown()
-		local top, bottom = customize:GetTop(), canvas:GetBottom()
-		if not (top and bottom and customHost:IsVisible()) then return end
-		local scale = customize:GetEffectiveScale() / canvas:GetEffectiveScale()
-		-- (Where its top is with the page scrolled to the top.)
-		top = top - (canvas.scroll:GetVerticalScroll() or 0)
-		customize:SetPanelHeight(top - bottom / scale - 16)
+	-- (Its own height, 360: under the cards now, no longer filling a tab down
+	-- to the window's bottom. The tab's frame as tall as down to its end,
+	-- the page fit to that.)
+	local function FitTab()
+		local top, bottom = host:GetTop(), customize:GetBottom()
+		if top and bottom then host:SetHeight(math.max(1, top - bottom + 8)) end
 		FitContentHeight(content)
 	end
-	customHost:HookScript("OnShow", function() C_Timer.After(0, FillDown) end)
-	canvas:HookScript("OnSizeChanged", function() C_Timer.After(0, FillDown) end)
 
 	-- (Managing and sharing: a row under the cards' box, no header.)
 	local buttons = CreateFrame("Frame", nil, pickHost)
 	buttons:SetSize(WIDTH, 28)
 	buttons:SetPoint("TOPLEFT", box, "BOTTOMLEFT", 0, -12)
-	-- (At its right: the Customize tab, for the active profile.)
-	local toCustomize = S.Button(buttons, "", nil, function() PickTab(2) end)
-	toCustomize.text:SetFontObject("GameFontNormalSmall")
-	toCustomize:SetPoint("TOPRIGHT", buttons, "TOPRIGHT", 0, -4)
-	toCustomize.searchSkip = true
 	-- (The menu look's own buttons, HD or SD. Its tip goes in the box, not a
 	-- tooltip, as on the welcome window.)
 	local function Button(parent, text, width, tip, onClick)
@@ -24078,6 +24103,10 @@ local function CreateProfilesPanel()
 		end)
 		savePoint:SetPoint("LEFT", export, "RIGHT", 8, 0)
 	end
+	-- (Customize's heading under the last row of buttons: a second one,
+	-- Reset's, without the game's menus.)
+	customHead:SetPoint("TOPLEFT", reset or backups, "BOTTOMLEFT", 0, -24)
+	ns.profileParts = { host = host, box = box, lastButton = reset or backups, customize = customize } -- (the tests')
 	-- Right-clicking a card: what's done to a profile, for that one.
 	function ProfileMenu(cell)
 		if not PROFILE_MENUS then return end
@@ -24172,13 +24201,12 @@ local function CreateProfilesPanel()
 		box:ClearAllPoints()
 		box:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -10 - rows * (CARD_H + GAP))
 		customize:Refresh()
-		-- (The Customize tab's line, and the link to it, name the active profile.)
+		-- (Customize's line names the active profile.)
 		local profileName = ns.ProfileLabel(ns.ActiveProfile())
 		editingIcon:SetTexture(ns.ProfileIcon(ns.ActiveProfile()))
 		local changed = active ~= nil and ns.IsBuiltinProfile(active) and ns.ProfileChanged()
 		editing:SetText(L["Customizing %s"]:format("|cffffd100" .. profileName .. "|r")
 			.. (changed and "  |cff808080" .. L["(changed)"] .. "|r" or ""))
-		toCustomize:SetLabel(L["Customize %s"]:format(profileName) .. " >")
 		local own = active ~= nil and not ns.IsBuiltinProfile(active)
 		if rename then
 			rename:SetEnabled(own)
@@ -24188,21 +24216,25 @@ local function CreateProfilesPanel()
 			export:SetEnabled(active ~= nil)
 			savePoint:SetEnabled(active ~= nil)
 		end
-		FitContentHeight(content)
+		FitTab()
 	end
-	controls[#controls + 1] = { debugName = "Profiles page layout", owner = canvas, Refresh = function()
-		if canvas:IsVisible() then Layout() end -- (IsShown stays true with its hub hidden: ~20 ms on every page switch)
+	controls[#controls + 1] = { debugName = "Profiles tab layout", owner = host, Refresh = function()
+		if host:IsVisible() then Layout() end -- (IsShown stays true with its page hidden: ~20 ms on every page switch)
 	end }
 
-	canvas:SetScript("OnShow", function()
-		Refresh() -- (Layout too: its control above, the canvas shown now)
-		TabsShown()
-		C_Timer.After(0, function() FitContentHeight(content) end)
+	-- (Laid out as the tab shows, and again a frame after: its text measured by then.)
+	host:HookScript("OnShow", function()
+		Layout()
+		C_Timer.After(0, function() if host:IsVisible() then FitTab() end end)
 	end)
+	if host:IsVisible() then
+		Layout()
+		C_Timer.After(0, function() if host:IsVisible() then FitTab() end end)
 	end
-	lazyPages.Add(canvas, "Profiles", MakeBody)
-	canvas:Hide()
-	RegisterSubpage(canvas, "Profiles")
+	end
+	-- (Made the first time the tab shows, or ahead at a quiet moment, as the
+	-- pages are: lazyPages, the tab's frame its canvas.)
+	ns.MakeProfilesBody = lazyPages.Add(host, "Profiles", MakeBody) -- (tests: made without showing)
 end
 
 local function CreateMouseoverPanel()
@@ -25080,8 +25112,6 @@ ns.OnLanguage(function()
 	Lap("(texts and popups)")
 	CreatePanel()
 	Lap("CreatePanel")
-	CreateProfilesPanel()
-	Lap("CreateProfilesPanel")
 	-- Sub-pages in the order they're listed: what fades and shows, then the look
 	-- and sound, then the camera modes (their shared page and events first),
 	-- keybinds. (Their place in the left list: menu.order.)

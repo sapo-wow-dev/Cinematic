@@ -1,3 +1,14 @@
+CineMode > Einstellungen > Profile: cut: Alles aus. Schalte nur die Teile ein, di
+CineMode > Einstellungen > Profile: cut: Aus deinen aktuellen Einstellungen
+CineMode > Einstellungen > Profile: cut: Cinema, mit der Kamera über deiner Schu
+CineMode > Einstellungen > Profile: cut: Dein UI blendet aus und kommt zurück, w
+CineMode > Einstellungen > Profile: cut: Deine UI bleibt, wie das Spiel sie vorgi
+CineMode > Einstellungen > Profile: cut: Eine leichte Note. Deine UI blendet nur 
+CineMode > Einstellungen > Profile: cut: Nur deine UI ausblenden. Keine Extras.
+CineMode > Einstellungen > Profile: cut: So wenig UI wie möglich, mit jeder Kame
+CineMode > Einstellungen > Profile: cut: So wenig UI wie möglich; im Kampf deine
+CineMode > Einstellungen > Profile: cut: UI blendet automatisch aus
+CineMode > Einstellungen > Profile: cut: Zwischen Kämpfen, und Kämpfe holen wen
 CineMode > Einstellungen > Tastenbelegungen > Rahmen: cut: Aktionsleiste 1, Aktionsleiste 2 (unten 
 CineMode > Einstellungen > Tastenbelegungen > Rahmen: cut: Aktionsleiste 4 (rechts), Aktionsleiste 
 CineMode > Einstellungen > Tastenbelegungen > Rahmen: cut: Aktionsleiste 6, Aktionsleiste 7, Aktion
@@ -107,18 +118,6 @@ Plakettenschalter: cut: Enemy pets, totems
 Plakettenschalter: cut: Friendly pets, totems
 Plakettenschalter: cut: Open world
 Plakettenschalter: cut: Outside CineMode
-Profile > Anpassen: cut: Deine UI bleibt, wie das Spiel sie vorgi
-Profile > Anpassen: cut: So wenig UI wie möglich; im Kampf deine
-Profile > Anpassen: cut: UI blendet automatisch aus
-Profile > Anpassen: cut: Zwischen Kämpfen, und Kämpfe holen wen
-Profile > Anpassen: over: UI blendet automatisch aus / Wann blendet dein UI aus?
-Profile > Profile: cut: Alles aus. Schalte nur die Teile ein, di
-Profile > Profile: cut: Aus deinen aktuellen Einstellungen
-Profile > Profile: cut: Cinema, mit der Kamera über deiner Schu
-Profile > Profile: cut: Dein UI blendet aus und kommt zurück, w
-Profile > Profile: cut: Eine leichte Note. Deine UI blendet nur 
-Profile > Profile: cut: Nur deine UI ausblenden. Keine Extras.
-Profile > Profile: cut: So wenig UI wie möglich, mit jeder Kame
 Spieleinstellungen: cut: 21 more
 Spieleinstellungen: cut: Ausgeblendete Plaketten nicht anklickbar
 Spieleinstellungen: cut: Duel Vision, Plaketten in CineMode

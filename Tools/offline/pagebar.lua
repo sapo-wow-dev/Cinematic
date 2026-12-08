@@ -165,21 +165,16 @@ if bar then
 	Check(not ns.IsFavorite(ns.FavoriteHere()), "Remove from Favorites took it off")
 end
 
--- A page in no hub (Profiles): a short path, the icon and "..." at its top right, no Reset page button.
+-- Profiles: a tab of the Cinematic page's Settings since 2026-12-08 (the
+-- user: "add a tab after General for profiles?"; "One tab, two headings"),
+-- its old tabs, Profiles and Customize, headings one under the other. (Till
+-- then the page in no hub here, its short path checked: no such page now.)
+Check(ns.settingsCanvases.Profiles == nil, "Profiles no page of its own")
 Open("Profiles")
-local prof = ns.settingsCanvases and ns.settingsCanvases.Profiles
-local plain = prof and prof.pageBar
-Check(plain ~= nil, "Profiles has the search icon and page menu")
-if plain then
-	Check(not prof.resetButton:IsShown(), "its old Reset page button never shown")
-	-- (A short path since 2026-12-05, its title line taken into it: in game,
-	-- Dev/FavStarsTest.lua; the stand-in keeps no points to move.)
-	plain.Paint()
-	Check(Shown(plain) == "Cinematic > Profiles", "a short path on a page in no hub: " .. Shown(plain))
-	Check(not plain.crumbs[1].arrow:IsShown() and plain.crumbs[1].step.open == "",
-		"its Cinematic step a plain link too, no list arrow")
-	Check(plain.find:IsShown() and not plain.box:IsShown(), "its search: the icon, the box put away")
-end
+if ns.MakeProfilesBody then ns.MakeProfilesBody() end
+local heads = ns.profileHeads or {}
+Check(heads[1] and heads[1]:GetText() == "Profiles" and heads[2] and heads[2]:GetText() == "Customize",
+	("its headings: %s, %s"):format(heads[1] and heads[1]:GetText() or "none", heads[2] and heads[2]:GetText() or "none"))
 
 -- Help & Community: the Help and Community hubs one line since 2026-12-05
 -- ("combine community and help"). Id kept Help; its line folds open into

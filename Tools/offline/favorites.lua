@@ -61,7 +61,7 @@ local function Names(list)
 end
 
 -- 1. Favorites saved: two old plain names (a hub icon, Combat Text Style;
--- a page with a line, Profiles) and a place with a tab open (Cooldown
+-- a Settings tab once a page with a line, Profiles) and a place with a tab open (Cooldown
 -- Manager at its CDM tab).
 local ns, _, registered = Load({ favorites = { "Combat Text Style", "Profiles",
 	{ page = "HUD:cdm", tabs = { { key = "Standard Frames|Show/CDM/Settings", index = 2, label = "CDM" } } } } })
@@ -99,8 +99,9 @@ local onBox = 0
 for _, star in ipairs(stars) do
 	if star.box and star.box.favoriteStar == star and star:GetParent() == star.box:GetParent() then onBox = onBox + 1 end
 end
--- (One hub fewer since 2026-12-05, Wheels a band of Quality of Life: 10 now.)
-Check("stars made, each left of its search box", #stars >= 10 and onBox == #stars, #stars .. " stars, " .. onBox .. " on a box")
+-- (One hub fewer since 2026-12-05, Wheels a band of Quality of Life: 10 then;
+-- 9 since 2026-12-08, Profiles a tab of the Cinematic page's Settings.)
+Check("stars made, each left of its search box", #stars >= 9 and onBox == #stars, #stars .. " stars, " .. onBox .. " on a box")
 -- Each star placed from its box's drawn border (its Left piece when the box
 -- has one; the real gap, 4 to 8 px, is measured in game: /cine debug favorites).
 local spaced = 0
@@ -335,11 +336,18 @@ local function MenuOf(nsx, page)
 	local canvas = nsx.settingsCanvases and nsx.settingsCanvases[page]
 	return canvas and canvas.pageBar
 end
-local bar2 = MenuOf(ns2, "Profiles")
+-- (The Cinematic page's: Profiles, the page here till 2026-12-08, a tab of
+-- its Settings now; the hubs' bars are made as they're first drawn.)
+local bar2 = MenuOf(ns2, "CineMode")
 local function FavItem(bar)
 	for _, item in ipairs(bar and bar.MenuItems() or {}) do if item.sub then return item end end
 end
-Check("Profiles' page menu made", bar2 ~= nil)
+local withBars = {}
+for name, canvas in pairs(ns2.settingsCanvases or {}) do
+	if canvas.pageBar then withBars[#withBars + 1] = name end
+end
+table.sort(withBars)
+Check("the Cinematic page's menu made", bar2 ~= nil, "pages with one: " .. table.concat(withBars, ", "))
 Check("no favorites: no Favorites submenu", bar2 and FavItem(bar2) == nil)
 ns2.SetFavorite("Combat Text Style", true)
 ns2.SetFavorite({ page = "HUD:cdm", tabs = { { key = "Standard Frames|Show/CDM/Settings", index = 2, label = "CDM" } } }, true)

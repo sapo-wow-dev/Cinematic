@@ -47,9 +47,12 @@ local LANDS = {
 	{ "cursor", "Cursor Hide", "page" }, { "hide cursor", "Cursor Hide", "page" },
 	{ "mouse", "Cursor Hide", "page" }, { "cinemode", "CineMode", "page" }, { "cine mode", "CineMode", "page" },
 	{ "quest tracker", "Quest Tracker", "page" }, { "quest talk", "Dialogue", "page" },
-	{ "dialogue", "Dialogue", "page" }, { "music", "Music", "Audio" }, { "keybinds", "Keybinds", "page" },
-	{ "keybind", "Keybinds", "page" }, { "hotkey", "Keybinds", "page" }, { "vision wheel", "Vision Wheel", "page" },
-	{ "profiles", "Profiles", "page" }, { "import", "Import", "Profiles" }, { "export", "Export", "Profiles" },
+	-- (Keybinds and Profiles: tabs of the Cinematic page's Settings since
+	-- 2026-12-05 and 2026-12-08, found over the Profiler page; Import and
+	-- Export on the Profiles tab.)
+	{ "dialogue", "Dialogue", "page" }, { "music", "Music", "Audio" }, { "keybinds", "Keybinds", "CineMode" },
+	{ "keybind", "Keybinds", "CineMode" }, { "hotkey", "Keybinds", "CineMode" }, { "vision wheel", "Vision Wheel", "page" },
+	{ "profiles", "Profiles", "CineMode" }, { "profile", "Profiles", "CineMode" }, { "profiler", "Profiler", "page" }, { "import", "Import", "CineMode" }, { "export", "Export", "CineMode" },
 	{ "cooldown manager", "Cooldown Manager", "page" }, { "cdm", "Cooldown Manager", "page" },
 	{ "cooldown", "Cooldown Manager", "page" }, { "combat text", "Combat Text Style", "page" },
 	{ "buffs", "Buffs/Debuffs", "page" }, { "gamepad", "Gamepad Frames", "page" },

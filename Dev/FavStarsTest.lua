@@ -1594,7 +1594,8 @@ ns.TestKit.Define({
 -- 0 shown (q6e7e/qe0d3 2026-12-05: SettingsPanel FocusContainer > SmartNavigation
 -- SelectButton), as the Favorites line's had (qb2ea). Style keeps a short line;
 -- this keeps any hidden line from coming back. Dev copy only.
-local PAD_PICKS = { "Profiles", "Nameplates", "Unit Style", "Combat Text Style" }
+-- (Audio: Profiles till 2026-12-08, a tab of the Cinematic page's Settings since.)
+local PAD_PICKS = { "Audio", "Nameplates", "Unit Style", "Combat Text Style" }
 local function PadBlocked()
 	return (ns.DevErrorCount("blocked (no event)")) + (ns.DevErrorCount("blocked (chat line only)"))
 end

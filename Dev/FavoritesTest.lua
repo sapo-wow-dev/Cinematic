@@ -2,18 +2,20 @@
 -- one run. It sets itself up (your favorites put aside, one of its own; the
 -- kit keeps CineMode off; normal mode, the gamepad UI off). No left-list
 -- line for Favorites since 2026-12-05: a tab on the Cinematic page (shown
--- while you have a favorite) and a list in each page's "..." menu.
+-- while you have a favorite) and a list in each page's "..." menu. Its plain
+-- page: Audio (Profiles till 2026-12-08, a tab of the Cinematic page's
+-- Settings since, never a favorite: ns.FavoriteHere).
 --
 -- A kit test (Dev/TestKit.lua), into CinematicDB.favoritesTestLog, a
 -- screenshot a step. Steps:
 --   1 star      no favorites: the Cinematic page has no Favorites tab, no
---               left line, no list in a page menu; Profiles' star off (PASS/FAIL)
---   2 add       its star clicked: Profiles in your favorites, the star on; its
---               "..." menu lists Profiles, Edit favorites...; the Cinematic
+--               left line, no list in a page menu; Audio's star off (PASS/FAIL)
+--   2 add       its star clicked: Audio in your favorites, the star on; its
+--               "..." menu lists Audio, Edit favorites...; the Cinematic
 --               page's Favorites tab shown, no left line, blocked +0 (PASS/FAIL)
 --   3 deep      Style General opened, its inner row's Visions tab clicked,
 --               starred: the favorite keeps that tab (PASS/FAIL); Interface
---               clicked: the star off, another place (PASS/FAIL); Profiles
+--               clicked: the star off, another place (PASS/FAIL); Audio
 --               opened, then the favorite: Style General back at Visions (PASS/FAIL)
 --   4 rename    Style General's favorite renamed "Test Visions" in its rename
 --               popup (typed, Enter) (PASS/FAIL)
@@ -23,7 +25,7 @@
 --   6 pick      the menu's second favorite picked: that place (PASS/FAIL)
 --   7 open      each tile clicked: its page at its tabs, the star on,
 --               blocked +0 (PASS/FAIL)
---   8 menu      Profiles' tile (the first) right-clicked: its menu (Open,
+--   8 menu      Audio's tile (the first) right-clicked: its menu (Open,
 --               Rename, Change icon, Move right, Remove) opens (PASS/FAIL); its
 --               Move right: the tiles swap at once, one a spot (PASS/FAIL); its
 --               Move left: first again, one a spot, nothing opened
@@ -33,7 +35,7 @@
 --               once, no popup (PASS/FAIL)
 --   9 last      the last favorite's Remove: none left, the tab kept while
 --               open (PASS/FAIL); the first tab opened: the Favorites tab
---               gone (PASS/FAIL); Profiles' menu: no list, no left line,
+--               gone (PASS/FAIL); Audio's menu: no list, no left line,
 --               blocked +0 (PASS/FAIL)
 --   10 cinepage the Cinematic page (2026-12-06): search icon and "..." at its
 --               top right, the profile left of them, no overlaps, no box on
@@ -258,12 +260,12 @@ local function Missing(r)
 	end
 end
 
--- Profiles' icon: Change icon opens the picker under its tile; an icon set
+-- Audio's icon: Change icon opens the picker under its tile; an icon set
 -- (as a pick in it does); Default icon puts its page's back.
 local PICKED = 134400 -- (the question mark icon's file)
 local function Icons(r)
 	local L = ns.L
-	local tile = TileOf("Profiles")
+	local tile = TileOf("Audio")
 	local place = tile and tile.place
 	local before = tile and tile.icon:GetTexture()
 	local change
@@ -283,7 +285,7 @@ local function Icons(r)
 	if picker then picker:Hide() end
 	r:Sleep(1)
 	Shot(r, "7 icon")
-	local now = TileOf("Profiles")
+	local now = TileOf("Audio")
 	local got = now and now.icon:GetTexture()
 	r:Verdict(place.icon == PICKED and got == PICKED, ("an icon picked: saved %s, tile shows %s (%d wanted)"):format(
 		tostring(place.icon), tostring(got), PICKED))
@@ -295,7 +297,7 @@ local function Icons(r)
 	r:Sleep(1)
 	if default then default() end
 	r:Sleep(1)
-	local back = TileOf("Profiles")
+	local back = TileOf("Audio")
 	local again = back and back.icon:GetTexture()
 	local still = false
 	for _, item in ipairs(ns.FavoriteMenuItems(place)) do
@@ -338,19 +340,19 @@ ns.TestKit.Define({
 		return "your favorites put back: " .. (ns.Favorites and Favs() or "?")
 	end,
 	steps = {
-		{ key = "star", title = "Profiles' star, no favorites: no Favorites tab or list", run = function(r)
+		{ key = "star", title = "Audio's star, no favorites: no Favorites tab or list", run = function(r)
 			if Missing(r) then return end
 			local blocked0 = Blocked()
 			-- (the Cinematic page first: its Favorites tab with none)
 			Pick(r, "CineMode")
 			Shot(r, "1 cinematic")
 			local tabText, tabShown = TabText()
-			Pick(r, "Profiles")
+			Pick(r, "Audio")
 			Shot(r, "1")
-			-- (Profiles' "..." menu: the Cinematic page has none of its own)
+			-- (Audio's "..." menu: the Cinematic page has none of its own)
 			local menuItem, why = MenuFavorites()
 			r:Verdict(not tabShown and not LeftLine() and not menuItem and why == "no Favorites submenu",
-				("no favorites: Favorites tab %s (hidden wanted), left list line %s (none wanted), Profiles' page menu: %s (no Favorites submenu wanted)"):format(
+				("no favorites: Favorites tab %s (hidden wanted), left list line %s (none wanted), Audio's page menu: %s (no Favorites submenu wanted)"):format(
 					tabText, LeftLine() and "THERE" or "none", menuItem and "HAS a Favorites list" or why))
 			local star, where = Star(r)
 			r:Log(("star art %s"):format(tostring(ns.FavoriteStarArt())))
@@ -362,10 +364,10 @@ ns.TestKit.Define({
 			-- (the click a second after the shot: a shot takes the frame's end state)
 			r:Sleep(1)
 		end },
-		{ key = "add", title = "Profiles starred", run = function(r)
+		{ key = "add", title = "Audio starred", run = function(r)
 			if Missing(r) then return end
 			if not PanelShown() then
-				pcall(ns.OpenOptions, "Profiles")
+				pcall(ns.OpenOptions, "Audio")
 				r:Sleep(1)
 			end
 			local star = ns.FavoriteStarShown()
@@ -373,14 +375,14 @@ ns.TestKit.Define({
 			r:Sleep(1)
 			Shot(r, "2")
 			local list = ns.Favorites()
-			r:Verdict(star and star.on and #list == 1 and list[1].page == "Profiles" and not PopupShown(),
+			r:Verdict(star and star.on and #list == 1 and list[1].page == "Audio" and not PopupShown(),
 				("clicked: favorites %q, star %s, popup %s"):format(Favs(), OnText(star), PopupShown() or "none"))
-			-- The first favorite: the page menu lists it at once (Profiles' own
+			-- The first favorite: the page menu lists it at once (Audio's own
 			-- "..."), and the Cinematic page has its Favorites tab; still no line.
 			local blocked0 = Blocked()
 			local menuItem, why = MenuFavorites()
 			r:Verdict(menuItem and SubNames(menuItem) == ns.FavoriteName(list[1]) .. ", " .. ns.L["Edit favorites..."],
-				("Profiles' page menu: %s (Profiles, Edit favorites... wanted)"):format(menuItem and SubNames(menuItem) or why))
+				("Audio's page menu: %s (Audio, Edit favorites... wanted)"):format(menuItem and SubNames(menuItem) or why))
 			Pick(r, "CineMode")
 			Shot(r, "2 tab")
 			local tabText, tabShown = TabText()
@@ -412,7 +414,7 @@ ns.TestKit.Define({
 			Shot(r, "3")
 			local list = ns.Favorites()
 			local saved = list[#list]
-			local deep = saved and saved.page ~= "Profiles" and #saved.tabs >= 2
+			local deep = saved and saved.page ~= "Audio" and #saved.tabs >= 2
 				and saved.tabs[#saved.tabs].label == ns.L["Visions"]
 			r:Verdict(deep and not PopupShown(), ("starred: %s (2 rows or more, the last at Visions), popup %s"):format(
 				Where(saved), PopupShown() or "none"))
@@ -421,7 +423,7 @@ ns.TestKit.Define({
 			local now = ns.FavoriteStarShown()
 			r:Verdict(now and now.on == false, ("Interface clicked: at %s, star %s (off wanted: another place)"):format(
 				Where(ns.FavoriteHere()), OnText(now)))
-			pcall(ns.OpenOptions, "Profiles")
+			pcall(ns.OpenOptions, "Audio")
 			r:Sleep(1)
 			if saved then ns.OpenFavorite(saved) end
 			r:Sleep(1.5)
@@ -429,7 +431,7 @@ ns.TestKit.Define({
 			local here = ns.FavoriteHere()
 			local back = ns.FavoriteStarShown()
 			r:Verdict(Same(here, saved) and back and back.on,
-				("Profiles, then the favorite opened: at %s (%s wanted), star %s"):format(Where(here),
+				("Audio, then the favorite opened: at %s (%s wanted), star %s"):format(Where(here),
 					Where(saved), OnText(back)))
 			r:Sleep(0.5)
 		end },
@@ -462,12 +464,12 @@ ns.TestKit.Define({
 		{ key = "tab", title = "the Favorites tab, from the page menu", run = function(r)
 			if Missing(r) then return end
 			local blocked0 = Blocked()
-			Pick(r, "Profiles")
+			Pick(r, "Audio")
 			local menuItem, why = MenuFavorites()
 			local edit = menuItem and menuItem.sub[#menuItem.sub]
 			r:Verdict(menuItem and SubNames(menuItem) == table.concat({ ns.FavoriteName(ns.Favorites()[1]), "Test Visions",
 				ns.L["Edit favorites..."] }, ", "),
-				("Profiles' page menu: %s (Profiles, Test Visions, Edit favorites... wanted)"):format(
+				("Audio's page menu: %s (Audio, Test Visions, Edit favorites... wanted)"):format(
 					menuItem and SubNames(menuItem) or why))
 			if edit then edit[2]() end
 			r:Sleep(1)
@@ -491,7 +493,7 @@ ns.TestKit.Define({
 		-- (A favorite picked in a page menu's Favorites list: opened there.)
 		{ key = "pick", title = "a favorite picked in the page menu", run = function(r)
 			if Missing(r) then return end
-			Pick(r, "Profiles")
+			Pick(r, "Audio")
 			local menuItem, why = MenuFavorites()
 			local want = ns.Favorites()[2]
 			local entry = menuItem and menuItem.sub[2]
@@ -528,15 +530,15 @@ ns.TestKit.Define({
 				r:Sleep(0.5)
 			end
 		end },
-		-- (Profiles' tile right-clicked: its menu, Move right, your drag back, Remove.)
+		-- (Audio's tile right-clicked: its menu, Move right, your drag back, Remove.)
 		{ key = "menu", title = "a tile's menu, moves and Remove", run = function(r)
 			if Missing(r) then return end
 			local L = ns.L
 			pcall(ns.OpenOptions, "Favorites")
 			r:Sleep(1)
-			local tile = TileOf("Profiles")
-			r:Log(("Profiles' tile %s, tiles %q"):format(tile and "found" or "NOT FOUND", Order()))
-			if not tile then return r:Fail("no Profiles tile: steps 2 to 5 make it") end
+			local tile = TileOf("Audio")
+			r:Log(("Audio's tile %s, tiles %q"):format(tile and "found" or "NOT FOUND", Order()))
+			if not tile then return r:Fail("no Audio tile: steps 2 to 5 make it") end
 			tile:GetScript("OnClick")(tile, "RightButton")
 			r:Sleep(1)
 			Shot(r, "7 menu")
@@ -546,7 +548,7 @@ ns.TestKit.Define({
 			for _, item in ipairs(ns.FavoriteMenuItems(tile.place) or {}) do items[#items + 1] = item[1] end
 			r:Verdict(open and table.concat(items, ",") == table.concat({ L["Open"], L["Rename"], L["Change icon"],
 				L["Move right"], L["Remove"] }, ","),
-				("Profiles tile (first) right-clicked: menu %s, items %s (Open, Rename, Change icon, Move right, Remove wanted)")
+				("Audio tile (first) right-clicked: menu %s, items %s (Open, Rename, Change icon, Move right, Remove wanted)")
 					:format(open and "open" or "NOT OPEN", table.concat(items, ", ")))
 			-- (its Move right a second after the shot: the function the menu's button runs)
 			r:Sleep(1)
@@ -557,27 +559,27 @@ ns.TestKit.Define({
 			r:Sleep(1)
 			Shot(r, "7 moved")
 			local list = ns.Favorites()
-			r:Verdict(list[2] and list[2].page == "Profiles" and Order():find("^Test Visions") ~= nil
+			r:Verdict(list[2] and list[2].page == "Audio" and Order():find("^Test Visions") ~= nil
 				and ns.FavoriteTilesPerRow() == perRow and #TileNames() == #list and not Stacked(),
 				("Move right: tiles %q (Test Visions first wanted), %d shown (%d wanted), %s, %d a row (%s wanted: as when the page showed)"):format(
 					Order(), #TileNames(), #list, Stacked() or "none on another", ns.FavoriteTilesPerRow(), tostring(perRow)))
-			-- Profiles' tile back to the front by its menu's Move left. (Was your
+			-- Audio's tile back to the front by its menu's Move left. (Was your
 			-- drag, proven 2026-11-21; you reported this step broken twice with
 			-- the gamepad UI on, q135f and qb2ea: one tile drawn over another
 			-- here, on the old Favorites page. Stacked() checks it each move.)
 			local shown = ns.FavoritesPage()
-			local back = TileOf("Profiles")
+			local back = TileOf("Audio")
 			for _, item in ipairs(back and ns.FavoriteMenuItems(back.place) or {}) do
 				if item[1] == L["Move left"] then item[2]() end
 			end
 			r:Sleep(1)
 			Shot(r, "7 moved back")
-			r:Verdict(Order():find("^Profiles") ~= nil and shown:IsVisible() and ns.FavoriteTilesPerRow() == perRow
+			r:Verdict(Order():find("^Audio") ~= nil and shown:IsVisible() and ns.FavoriteTilesPerRow() == perRow
 				and #TileNames() == #ns.Favorites() and not Stacked(),
-				("Move left: tiles %q (Profiles first wanted), %s, Favorites page %s (nothing opened), %d a row (%s wanted)"):format(
+				("Move left: tiles %q (Audio first wanted), %s, Favorites page %s (nothing opened), %d a row (%s wanted)"):format(
 					Order(), Stacked() or "none on another", shown:IsVisible() and "still shown" or "GONE",
 					ns.FavoriteTilesPerRow(), tostring(perRow)))
-			local first = TileOf("Profiles")
+			local first = TileOf("Audio")
 			r:Sleep(1)
 			Icons(r)
 			if first then
@@ -587,7 +589,7 @@ ns.TestKit.Define({
 			r:Sleep(1)
 			Shot(r, "7 removed")
 			local names = TileNames()
-			r:Verdict(first ~= nil and not ns.IsFavorite("Profiles") and #names == 1
+			r:Verdict(first ~= nil and not ns.IsFavorite("Audio") and #names == 1
 				and names[1] == "Test Visions" and not PopupShown(),
 				("Remove picked: favorites %q, tiles %q (Test Visions alone wanted), popup %s"):format(
 					Favs(), table.concat(names, " | "), PopupShown() or "none"))
@@ -622,10 +624,10 @@ ns.TestKit.Define({
 			local gone, shownNow = TabText()
 			r:Verdict(not shownNow and not ns.FavoritesPage():IsVisible(),
 				("then the Cinematic page's first tab opened: Favorites tab %s (hidden wanted)"):format(gone))
-			Pick(r, "Profiles")
+			Pick(r, "Audio")
 			local menuItem, why = MenuFavorites()
 			r:Verdict(not menuItem and not LeftLine() and Blocked() == blocked0,
-				("Profiles' page menu: %s (no Favorites list wanted), left list line %s, blocked +%d"):format(
+				("Audio's page menu: %s (no Favorites list wanted), left list line %s, blocked +%d"):format(
 					menuItem and ("STILL: " .. SubNames(menuItem)) or why, LeftLine() and "THERE" or "none", Blocked() - blocked0))
 			r:Sleep(1)
 		end },

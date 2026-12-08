@@ -84,7 +84,8 @@ Settings = {
 	RegisterAddOnCategory = function() end,
 }
 local root = NewCategory("Cinematic")
-for _, name in ipairs({ "Profiles", "UI Manager", "Keybinds", "Help" }) do
+-- (Audio: the test's plain page since 2026-12-08, Profiles' before.)
+for _, name in ipairs({ "Audio", "UI Manager", "Keybinds", "Help", "Community" }) do
 	local c = NewCategory(name, root)
 	c.frame = CreateFrame("Frame")
 	c.frame:Hide()

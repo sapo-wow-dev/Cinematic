@@ -264,8 +264,13 @@ list:CreateCategories()
 -- the game before our next paint (Layout alone). Only the lit path gold, and
 -- the top line (the game's own gold).
 local visions, addons = Named(root, ns.L["Visions"]), Named(root, ns.L["Addons"])
-local profiles = Named(root, ns.L["Profiles"])
-Check("Visions, Addons (each with pages) and Profiles lines", visions and addons and profiles
+-- (A top line with no lines under it: Profiles' till 2026-12-08, a Settings
+-- tab since; the first such line now. Still called profiles below.)
+local profiles
+for _, top in ipairs(root.subcategories or {}) do
+	if not profiles and not (top.subcategories and top.subcategories[1]) then profiles = top end
+end
+Check("Visions, Addons (each with pages) and a top line with none", visions and addons and profiles
 	and visions.subcategories[1] and addons.subcategories[1])
 local oddLogs = 0
 local oldLog = ns.Log
@@ -319,13 +324,13 @@ if visions and addons and profiles and visions.subcategories[1] and addons.subca
 		Go(profiles)
 		list:Layout()
 		ok, wrong = WrongGold()
-		Check(how .. ": Profiles, lines reused before our paint: nothing gold but the top line", ok, wrong)
+		Check(how .. ": " .. profiles.name .. ", lines reused before our paint: nothing gold but the top line", ok, wrong)
 		list:CreateCategories()
 		HoverAll()
 		list:Layout()
 		HoverAll()
 		ok, wrong = WrongGold()
-		Check(how .. ": Profiles, after paint, hover and reuse: nothing gold but the top line", ok, wrong)
+		Check(how .. ": " .. profiles.name .. ", after paint, hover and reuse: nothing gold but the top line", ok, wrong)
 	end
 	fontKeepsColor = false
 	Check("no line logged as gold not by us in all that", oddLogs == 0, oddLogs)
