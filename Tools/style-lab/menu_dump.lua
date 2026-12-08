@@ -4,7 +4,7 @@
 -- (F.Dump) and measured by the addon's own layout check
 -- (ns.PageLayoutFindings, Style/PageShots.lua: what /cine debug pageshots
 -- reports in game), so a page can be looked over and checked without the
--- game. Last, WoW Forever's welcome window (its two pages). Writes JSON
+-- game. Last, the new welcome window (its two pages). Writes JSON
 -- for build.py --menu. From the repo root:
 --
 --   python -I Tools/offline/run.py Tools/style-lab/menu_dump.lua <client> <out.json> [state]
@@ -635,12 +635,12 @@ for index, page in ipairs(pages) do
 		end
 	end
 end
--- WoW Forever's welcome window (Profiles/Welcome.lua's, every Forever
+-- The new welcome window (Profiles/Welcome.lua's, every Forever and retail
 -- player's since 2026-12-08; the user asked it be here the same day): opened
 -- as a new install's login opens it (ns.ShowWelcome: the new player's start,
 -- My setup), its two pages each checked by the same layout check and drawn,
 -- the window alone. Last, as its start switches the profile. Classic Era's
--- /cine welcome demo is this window too. Retail has none.
+-- /cine welcome demo is this window too. (Retail: no Cinematic layout row.)
 local W = ns.WelcomeForever
 if W and (not state.only or ("welcome"):find(state.only, 1, true)) then
 	local entry = { index = #pages + 1, key = "Welcome", name = "Welcome", label = "Welcome window", states = {} }

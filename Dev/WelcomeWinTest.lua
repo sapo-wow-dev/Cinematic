@@ -263,7 +263,7 @@ local KEPT_SUFFIX = " (test kept)"
 ns.TestKit.Define({
 	name = "welcomewin",
 	key = "welcomeWinTest",
-	title = "Welcome window (WoW Forever)",
+	title = "Welcome window (WoW Forever, retail)",
 	about = "WoW Forever's welcome window: both pages, the text box, the letterbox over a full UI, a demo, " ..
 		"closing with the Visions off; hands off",
 	needs = "WoW Forever, out of a fight",
@@ -584,11 +584,22 @@ ns.TestKit.Define({
 				eye:GetScript("OnLeave")(eye)
 				tintRow:GetScript("OnLeave")(tintRow)
 				-- (The row keeps its tooltip while the real cursor is on it,
-				-- Welcome.lua's RowTipGone: q320c failed here, cause not known.)
+				-- Welcome.lua's RowTipGone. Only the window's own tooltip counts:
+				-- q0d52 failed on the game's unit tooltip for a player under the
+				-- real cursor in a crowd (its shot), likely q320c's cause too.)
 				if Row("tint"):IsMouseOver() then
 					r:Log("left: the cursor is on Tint's row, its tooltip stays by design; not checked")
 				else
-					r:Verdict(not GameTooltip:IsShown(), "left: no tooltip")
+					local owner = GameTooltip:IsShown() and GameTooltip:GetOwner()
+					local ours = owner and (owner == tintRow or owner == eye or owner == w
+						or (owner.GetParent and owner:GetParent() and owner:GetParent():GetParent() == w))
+					if owner and not ours then
+						r:Log("left: the game's tooltip is up, not ours (its owner " ..
+							tostring(owner.GetName and owner:GetName() or owner) .. ", line 1 " ..
+							tostring(_G.GameTooltipTextLeft1 and Text(_G.GameTooltipTextLeft1)) .. ")")
+					end
+					r:Verdict(not GameTooltip:IsOwned(tintRow) and not GameTooltip:IsOwned(eye) and not ours,
+						"left: no tooltip of the window's")
 				end
 				local done = Within(r, 1.5, function() return not (h and h:IsPlaying()) and eye.icon:IsShown() end)
 				r:Verdict(done and not (h and h.tex:IsShown()), "... the still eye again once its look round ends")

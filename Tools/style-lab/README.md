@@ -47,7 +47,7 @@ frame takes the code's fallback, such as the cast samples' drawn bar.
 - Colors and layout come from the real code, but only the game can show the final result. Check a new look there
   before trusting it.
 - Only frames with a preview or a settings page are here. The wheels, the old Welcome window and What's new aren't.
-  The settings window around the pages, and WoW Forever's welcome window, are in the Menu Lab, below.
+  The settings window around the pages, and the new welcome window, are in the Menu Lab, below.
 
 ## The CDM lab
 
@@ -66,8 +66,8 @@ and edit box art and text typed into a box (left empty), and spell icons (stand-
 ## The Menu Lab
 
 Every settings page, and every folder tab on it (tabs in tabs too), in a stand-in of the game's settings window with
-the left list, each state checked for layout problems. Last in the list, on WoW Forever's states: the Welcome window
-(the one every Forever player gets), opened as a new install's login opens it, its page 1 and page 2 each checked
+the left list, each state checked for layout problems. Last in the list: the Welcome window
+(the new one, every Forever and retail player's; retail's has no Cinematic layout row), opened as a new install's login opens it, its page 1 and page 2 each checked
 the same way and drawn alone. For looking the menu over, and catching what a change broke, without the game.
 
 ```bash
