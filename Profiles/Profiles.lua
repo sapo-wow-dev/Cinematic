@@ -1052,6 +1052,7 @@ local RESET_KEEPS = {
 	"flightTimes", "questDrops", "frameAddons", "smartFindLooks", "goodSpeeds", "ownSpeeds", "selfTest",
 	"slashUsage", -- (the /cine commands you use most: SlashComplete.lua)
 	"shoulderCamScales", "shoulderCalibrations", -- (Shoulder Cam size factors measured per race/sex)
+	"exploreIndex", -- (the game's Explore achievements' places, for this game build: CardMoments.lua)
 }
 -- What a built-in profile keeps of your changes on Reset Settings: the lists
 -- you made in it (its settings go back to the built-in's).

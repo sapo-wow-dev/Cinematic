@@ -540,7 +540,41 @@ end
 -- place not in it yet is "no count", as one in none.
 local explore = {}
 local EXPLORE_AREA, ACHIEVEMENT = 43, 8 -- (a step's type: discover an area; earn an achievement)
-local EXPLORE_BUDGET = 4 -- milliseconds of building per frame
+-- (Milliseconds of building per frame. 4 till 2026-12-08: 81% of our time in
+-- a recording that began near a login, ~4.5 ms a frame for half of it. Saved
+-- since, below, so it builds once a game patch: slower then, out of the way.)
+local EXPLORE_BUDGET = 1
+-- Kept for the account in CinematicDB.exploreIndex, by the game's build and
+-- language (the achievements' steps and their names: the same for every
+-- character till a patch; whether each is done is asked live). FORMAT: this
+-- shape, one up when it changes. Saved only whole and not empty.
+explore.FORMAT = 1
+function explore.SavedKey()
+	local version, build
+	if GetBuildInfo then version, build = GetBuildInfo() end
+	return ("%d|%s|%s|%s"):format(explore.FORMAT, tostring(version), tostring(build), tostring(GetLocale and GetLocale()))
+end
+function explore.Save()
+	if type(CinematicDB) ~= "table" or not next(explore.index) then return end
+	local areaAch = {}
+	for id in pairs(explore.areaAch) do areaAch[#areaAch + 1] = id end
+	CinematicDB.exploreIndex = { key = explore.SavedKey(), index = explore.index, areaAch = areaAch,
+		zones = explore.zones, zoneOf = explore.zoneOf, walked = explore.walked }
+end
+-- (true: loaded from the account's saved one, no walk.)
+function explore.Load()
+	local saved = type(CinematicDB) == "table" and CinematicDB.exploreIndex
+	if type(saved) ~= "table" or saved.key ~= explore.SavedKey() or type(saved.index) ~= "table"
+		or type(saved.zones) ~= "table" or type(saved.zoneOf) ~= "table" or type(saved.areaAch) ~= "table" then
+		return false
+	end
+	explore.index, explore.zones, explore.zoneOf = saved.index, saved.zones, saved.zoneOf
+	explore.walked, explore.built = saved.walked, true
+	explore.areaAch = {}
+	for _, id in ipairs(saved.areaAch) do explore.areaAch[id] = true end
+	explore.loaded = true
+	return true
+end
 function explore.Step()
 	local co = explore.co
 	if not co then return end
@@ -551,11 +585,13 @@ function explore.Step()
 		if explore.ticker then explore.ticker:Cancel() end
 		explore.ticker = nil
 		explore.built = ok
+		if ok then explore.Save() end
 		if not ok then ns.Log("card", "explore count build error: " .. tostring(err)) end
 	end
 end
 function explore.Index()
 	if explore.index then return explore.index end
+	if explore.Load() then return explore.index end
 	local index, walked = {}, {}
 	explore.index, explore.walked = index, 0
 	-- (Each Explore achievement, as areaAch[id]; its zone both ways, its
@@ -649,7 +685,8 @@ function ns.DebugExplore()
 	for _ in pairs(index) do total = total + 1 end
 	local zone, sub = Zone(), Subzone()
 	ns.Print(("explore: %d areas in %d achievements walked (%s); zone %s, subzone %s")
-		:format(total, explore.walked or 0, explore.built and "done" or explore.co and "still building" or "build failed",
+		:format(total, explore.walked or 0, explore.loaded and "saved for this game build"
+			or explore.built and "done" or explore.co and "still building" or "build failed",
 		zone ~= "" and zone or "-", sub ~= "" and sub or "-"))
 	for _, place in ipairs({ zone, sub }) do
 		if place ~= "" then
