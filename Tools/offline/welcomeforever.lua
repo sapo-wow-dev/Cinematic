@@ -199,7 +199,14 @@ do
 		return cards[1]:GetHeight() == cards[2]:GetHeight() and cards[2]:GetHeight() == cards[3]:GetHeight()
 	end)())
 	-- (Next, then the Visions page)
-	local primary = W.Buttons()
+	local primary, _, off = W.Buttons()
+	-- (No Turn off button, the user 2026-12-08: players disable the addon.)
+	Check("new: no Turn off button", off == nil and not (function()
+		for _, child in ipairs({ W.Window():GetChildren() }) do
+			local t = child.text and child.text.GetText and child.text:GetText()
+			if t == "Turn off" or t == "Turn on" then return true end
+		end
+	end)())
 	primary:Click()
 	Check("new: Next shows the Visions page", W.Page() == 2)
 	Check("new: Duel has no play button", rows.duel.play == nil)

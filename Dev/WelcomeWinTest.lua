@@ -343,8 +343,9 @@ ns.TestKit.Define({
 				local gap = W().Cards(1)[1]:GetBottom() - W().Buttons():GetTop()
 				r:Verdict(gap >= 8 and gap <= 24, ("the cards clear of Next, no empty band (%.1f px)"):format(gap))
 			end
+			-- (No Turn off button since 2026-12-08: the AddOns list does that.)
 			local primary, back, off = W().Buttons()
-			r:Verdict(primary:IsVisible() and off:IsVisible() and not back:IsVisible(), "Next and Turn off, no Back")
+			r:Verdict(primary:IsVisible() and not back:IsVisible() and off == nil, "Next only: no Back, no Turn off")
 			r:Shot("welcome page 1", { behind = w })
 		end },
 		{ key = "page2", title = "page 2: the Visions", handsOff = true, proven = "qd7ec: nine rows, lines, play buttons, all clear, cards 162 tall", run = function(r)

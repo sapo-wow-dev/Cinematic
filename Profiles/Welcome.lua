@@ -2854,8 +2854,6 @@ if not ns.isRetail then do
 		-- (Page 1: the tagline, the user 2026-12-08, "as simple as possible".)
 		UI.sub:SetText(L[n == 1 and "Bring Azeroth to life" or "Helpers that show up only when you need them."])
 		UI.primary:SetLabel(L[n == 1 and "Next" or "Done"])
-		UI.off:SetShown(n == 1)
-		UI.off:SetLabel(ns.db.enabled and L["Turn off"] or L["Turn on"])
 		UI.back:SetShown(n > 1)
 		Refresh()
 		-- (The controller's cursor onto this page: handed over again.)
@@ -3040,12 +3038,8 @@ if not ns.isRetail then do
 			if UI.page == 1 then ShowPage(2) else window:Hide() end
 		end)
 		UI.primary:SetPoint("BOTTOMRIGHT", -PAD, PAD)
-		UI.off = FlatButton(window, L["Turn off"], nil, function()
-			local on = not ns.db.enabled
-			ns.SetEnabled(on)
-			UI.off:SetLabel(on and L["Turn off"] or L["Turn on"])
-		end)
-		UI.off:SetPoint("BOTTOMLEFT", PAD - 3, PAD + 5)
+		-- (No Turn off button: players who want Cinematic gone turn it off in
+		-- their AddOns list, the user 2026-12-08.)
 		UI.back = FlatButton(window, L["< Back"], nil, function() ShowPage(1) end)
 		UI.back:SetPoint("BOTTOMLEFT", PAD - 3, PAD + 5)
 	end
@@ -3129,7 +3123,7 @@ if not ns.isRetail then do
 		ShowPage = function(n) ShowPage(n) end,
 		Sub = function() return UI.sub end,
 		Eye = EYE, EyeHover = EYE_HOVER.atlas, EyeLoop = EYE_LOOP.atlas,
-		Buttons = function() return UI.primary, UI.back, UI.off end,
+		Buttons = function() return UI.primary, UI.back end,
 		PadIn = function() return padIn end,
 		Notice = function() return UI.notice end,
 		Visions = VISION_ROWS,
