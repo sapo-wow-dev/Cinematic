@@ -2291,11 +2291,13 @@ if not ns.isRetail then do
 			tip = "For healers who want a clean screen. Party and raid frames show only who needs healing, " ..
 				"and stay out of the way when no one does." },
 		{ key = "damage", setting = "damageVision", card = 1, label = "Damage Vision", demo = "damage",
-			tip = "For damage dealers who keep an eye on the meter. Instead of a list of numbers, see your race " ..
-				"up the damage meter, with a recap after each boss." },
+			-- (It sits over the game's damage meter, which CineMode hides till
+			-- you point at it: the user 2026-12-08, the tip should say so.)
+			tip = "For damage dealers who want to focus on the fight. Your race up the meter sits over the game's " ..
+				"damage meter, which hides until you point at it." },
 		{ key = "vitals", setting = "lowHealth", card = 1, label = "Vitals Vision", demo = "vitals",
 			tip = "Know you're in trouble without watching your health bar. As your health drops, dark edges " ..
-				"creep in and a heartbeat quickens." },
+				"creep in, themed to your class and spec (blood, frost, fire...), and a heartbeat quickens." },
 		{ key = "roll", setting = "rollWindow", card = 2, label = "Roll Vision", demo = "roll", needsRoll = true,
 			tip = "No more reading loot rolls in chat. A window shows each item rolled on, everyone's pick and " ..
 				"roll, and the winner on top." },
@@ -2514,6 +2516,12 @@ if not ns.isRetail then do
 		frame:HookScript("OnEnter", function(self) Tip(self, fn()) end)
 		frame:HookScript("OnLeave", function(self) if GameTooltip:IsOwned(self) then GameTooltip:Hide() end end)
 	end
+	-- The Visions page's title tooltip: what a Vision is.
+	local function VisionsTip()
+		return L["Visions"], L["Each Vision changes what you see when something happens: a heal needed, a hit, "
+			.. "low health, a loot roll, a duel, your death, a teleport, an emote. The rest of the time it stays "
+			.. "out of the way."]
+	end
 
 	-- A switch: the addon's one switch look (ns.MakeSwitchLook, the CineMode
 	-- page's: green on, dark off), faded while it can't be used. The user
@@ -2605,7 +2613,9 @@ if not ns.isRetail then do
 			if self.blocked then return end
 			ns.ShowMe(demo, UI.window, true, nil, true) -- (every demo fades the window)
 		end)
-		b:SetScript("OnEnter", function(self)
+		-- Its look round: when the mouse comes onto its row, anywhere on it (the
+		-- user 2026-12-08: the eye alone was too small a spot). Row's Lit calls it.
+		function b:LookRound()
 			if not self.eye then
 				if not self.blocked then self.icon:SetVertexColor(WHITE[1], WHITE[2], WHITE[3]) end
 			elseif self.hoverAnim and not (self.blocked or self.running or self.hoverAnim:IsPlaying()) then
@@ -2613,7 +2623,9 @@ if not ns.isRetail then do
 				self.hoverAnim.tex:Show()
 				self.hoverAnim:Play()
 			end
-			if self.RowEnter then self.RowEnter() end
+		end
+		b:SetScript("OnEnter", function(self)
+			if self.RowEnter then self.RowEnter() else self:LookRound() end
 		end)
 		-- (No tooltip of its own since 2026-12-08, the user: "players should
 		-- understand that". Its row's tooltip and band: RowEnter/RowLeave, set
@@ -2672,8 +2684,20 @@ if not ns.isRetail then do
 		row.lit:SetPoint("TOPLEFT", -8, 4)
 		row.lit:SetPoint("BOTTOMRIGHT", 8, -4)
 		row.lit:Hide()
-		local function Lit() row.lit:Show() RowTip() end
-		local function Unlit() if not row:IsMouseOver() then row.lit:Hide() end RowTipGone() end
+		-- (Coming onto the row, its band not lit yet: the eye looks round once.
+		-- Moving on to its switch or eye keeps the band lit, so no second look.)
+		local function Lit()
+			if not row.lit:IsShown() and row.play then row.play:LookRound() end
+			row.lit:Show()
+			RowTip()
+		end
+		local function Unlit()
+			if not row:IsMouseOver() then
+				row.lit:Hide()
+				if row.play and not row.play.eye then row.play:Update() end -- (the triangle's color back)
+			end
+			RowTipGone()
+		end
 		for _, f in ipairs({ row, row.control }) do
 			f:HookScript("OnEnter", Lit)
 			f:HookScript("OnLeave", Unlit)
@@ -2971,6 +2995,7 @@ if not ns.isRetail then do
 		UI.title:SetText(L[n == 1 and "Welcome to Cinematic" or "Visions"])
 		-- (Page 1: the tagline, the user 2026-12-08, "as simple as possible".)
 		UI.sub:SetText(L[n == 1 and "Bring Azeroth to life" or "See things differently"])
+		UI.titleHover:SetShown(n == 2)
 		UI.primary:SetLabel(L[n == 1 and "Next" or "Done"])
 		UI.back:SetShown(n > 1)
 		Refresh()
@@ -3082,7 +3107,7 @@ if not ns.isRetail then do
 				tip = "A tidy screen without setting it up yourself. Your action bars sit centered along the " ..
 					"bottom, with the menus in a corner." },
 		} },
-		{ title = "Cameras", state = "cams", part = "cameras", tip = "Cinematic's cameras take over the view at " ..
+		{ title = "Cameras", state = "cams", tip = "Cinematic's cameras take over the view at " ..
 			"quiet moments.", rows = {
 			{ key = "shoulder", label = "Shoulder Cam", demo = "shoulder",
 				tip = "For the feel of a third-person action game. The camera sits over your shoulder, with you to " ..
@@ -3093,7 +3118,7 @@ if not ns.isRetail then do
 				tip = "Sit back and watch your adventure. The camera moves on its own on flights, AFK, your " ..
 					"Hearthstone, cozy moments and when you die." },
 		} },
-		{ title = "Atmosphere", state = "atmo", part = "atmosphere", tip = "Screen effects that set the mood.", rows = {
+		{ title = "Atmosphere", state = "atmo", tip = "Screen effects that set the mood.", rows = {
 			{ key = "tint", label = "Tint", demo = "tint",
 				tip = "Gives every zone and hour its own mood. The world's colors shift with the time of day and " ..
 					"the zone, with darker edges and weather to match." },
@@ -3101,10 +3126,6 @@ if not ns.isRetail then do
 				tip = "Makes your game look like a movie. Black bars sit at the top and bottom of the screen." },
 		} },
 	}
-	-- (A part's rows' tooltips end with it: both off, the part is left out.)
-	local PART_LINE = { cameras = "Both off: Cameras isn't even loaded from your next login.",
-		atmosphere = "Both off: Atmosphere isn't even loaded from your next login." }
-
 	-- Page 1's cards, then page 2's.
 	local function BuildCards()
 		for i, info in ipairs(ROWS1) do
@@ -3112,8 +3133,8 @@ if not ns.isRetail then do
 			card:SetPoint("TOPLEFT", (i - 1) * (CW + GAP), 0)
 			card.part = info.state
 			local title = L[info.title]
-			local partLine = info.part and PART_LINE[info.part] and ("  " .. L[PART_LINE[info.part]]) or ""
-			Hover(card, function() return title, L[info.tip] .. partLine end)
+			-- (No "both off" line, the user 2026-12-08: players don't care.)
+			Hover(card, function() return title, L[info.tip] end)
 			-- (A card with a play button on any row: every name after its spot.)
 			local indent = false
 			for _, def in ipairs(info.rows) do
@@ -3125,7 +3146,6 @@ if not ns.isRetail then do
 					function row.Tip()
 						if def.key == "shoulder" and PadUI() then return L[def.label], L[GAMEPAD_LINE] end
 						return L[def.label], L[def.tip] .. ((def.ask and not Agreed()) and (" " .. L[def.ask]) or "")
-							.. partLine
 					end
 					card.rows[#card.rows + 1] = row
 				end
@@ -3193,6 +3213,17 @@ if not ns.isRetail then do
 		UI.title:SetPoint("TOPLEFT", PAD, -PAD)
 		UI.sub = Text(window, "GameFontHighlight", "", SOFT)
 		UI.sub:SetPoint("TOPLEFT", UI.title, "BOTTOMLEFT", 0, -6)
+		-- Page 2's title: what a Vision is, as you point at it (the user
+		-- 2026-12-08, its words picked by them). Dragging it still moves the
+		-- window. Cost: a tooltip per enter, nothing per frame.
+		UI.titleHover = CreateFrame("Frame", nil, window)
+		UI.titleHover:SetAllPoints(UI.title)
+		UI.titleHover:EnableMouse(true)
+		UI.titleHover:RegisterForDrag("LeftButton")
+		UI.titleHover:SetScript("OnDragStart", function() window:StartMoving() end)
+		UI.titleHover:SetScript("OnDragStop", function() window:StopMovingOrSizing() end)
+		UI.titleHover:Hide()
+		Hover(UI.titleHover, VisionsTip)
 		UI.top = PAD + 56
 		UI.pages, UI.cards1, UI.cards2 = {}, {}, {}
 		for i = 1, 2 do
@@ -3249,6 +3280,7 @@ if not ns.isRetail then do
 		ShowPage = function(n) ShowPage(n) end,
 		Sub = function() return UI.sub end,
 		Title = function() return UI.title, UI.closeX end,
+		TitleTip = function() return UI.titleHover, VisionsTip end,
 		Eye = EYE, EyeHover = EYE_HOVER.atlas, EyeLoop = EYE_LOOP.atlas,
 		Buttons = function() return UI.primary, UI.back end,
 		PadIn = function() return padIn end,

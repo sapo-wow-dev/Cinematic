@@ -681,6 +681,8 @@ end
 -- Over the middle of the meter's window (Sits: Over the damage meter), else
 -- at its X and Y. Gives the window it sits over.
 local function SpotOn(target)
+	-- (Its Show me demo: beside the window that plays it, ShowMe.lua's.)
+	if test and target == frame and ns.damageDemoSpot and ns.damageDemoSpot(target) then return nil end
 	if db.damageVisionSpot == "meter" then
 		local window = MeterWindow()
 		if window then
@@ -836,6 +838,7 @@ local function Read()
 	if test then
 		if GetTime() > test.ends then
 			test = nil
+			Place() -- (back where it sits, after a demo beside a window)
 		else
 			test.burst = (GetTime() % 12) > 8 -- (you pop cooldowns now and then)
 			Draw(TestRows())
@@ -871,7 +874,10 @@ local function Update(_, elapsed)
 	end
 	frame:SetAlpha(shown * (Look().damageVisionOpacity or 1) * meterShown)
 	-- (Over the meter: onto its window once it's made, or another's up.)
-	if db.damageVisionSpot == "meter" and MeterWindow() ~= frame.over then Place() end
+	-- (Not while its demo sits beside the window: test and ns.damageDemoSpot.)
+	if db.damageVisionSpot == "meter" and not (test and ns.damageDemoSpot) and MeterWindow() ~= frame.over then
+		Place()
+	end
 	if shown == 0 and not want then
 		frame:Hide()
 		return
@@ -1100,6 +1106,7 @@ end
 function ns.StopDamageVisionTest()
 	test = nil
 	lastRank = nil
+	if frame then Place() end -- (back where it sits, after a demo beside a window)
 end
 function ns.DamageRecapShowing()
 	return recap ~= nil and recap:IsShown()

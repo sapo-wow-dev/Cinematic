@@ -65,6 +65,15 @@ local function Run(seconds)
 	end
 end
 
+-- (Where it's put: the frame its last SetPoint anchored to. The demo sits
+-- beside the window that plays it, the user 2026-12-08: by the meter or its X
+-- and Y it was too far from the welcome window to see.)
+local anchoredTo
+local setPoint = frame.SetPoint
+frame.SetPoint = function(self, point, rel, ...)
+	anchoredTo = rel
+	return setPoint(self, point, rel, ...)
+end
 local window = CreateFrame("Frame", nil, UIParent)
 local Matrix = dofile("Tools/offline/matrix.lua")
 Matrix.Run({
@@ -84,15 +93,16 @@ Matrix.Run({
 		Run(2)
 		local place = frame.place and frame.place:GetText() or ""
 		local shows = frame:IsShown() and frame:GetAlpha() > 0.5
-		local spot = frame.over and "meter" or "own"
+		local spot = anchoredTo == window and "beside" or frame.over and "meter" or "own"
 		Run(40) -- (past its 25 s fight and the demo's 30)
 		ns.StopShowMe()
 		Run(2)
 		local after = (frame:IsShown() and frame:GetAlpha() > 0) and "left" or "gone"
-		return ("started=%s shows=%s place=%s spot=%s after=%s"):format(tostring(started),
-			shows and "yes" or "no", (place:gsub("%d+", "N")), spot, after)
+		local back = anchoredTo == window and "beside" or "own"
+		return ("started=%s shows=%s place=%s spot=%s after=%s back=%s"):format(tostring(started),
+			shows and "yes" or "no", (place:gsub("%d+", "N")), spot, after, back)
 	end,
 	pins = {
-		{ "", "started=true shows=yes place=#N spot=own after=gone" },
+		{ "", "started=true shows=yes place=#N spot=beside after=gone back=own" },
 	},
 })

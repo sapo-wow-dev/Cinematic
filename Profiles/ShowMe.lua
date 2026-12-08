@@ -302,9 +302,15 @@ local function StopHealDemo()
 	ns.SetOnUpdate(healStepFrame, nil)
 	if healFrame then healFrame:Hide() end
 end
-local function StartHealDemo()
+local function StartHealDemo(window)
 	StopHealDemo()
 	local tiles = HealTiles()
+	-- (Beside the window that plays it: by the screen's left edge it was too
+	-- far from the welcome window to see, the user 2026-12-08.)
+	if not (window and ns.BesideWindow(healFrame, window)) then
+		healFrame:ClearAllPoints()
+		healFrame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 24, -220)
+	end
 	for _, tile in ipairs(tiles) do
 		tile:SetAlpha(1)
 		tile.health:SetValue(1)
@@ -318,7 +324,7 @@ function ns.HealDemoState()
 	if not healDemo then return nil end
 	local out = {}
 	for i, tile in ipairs(healDemo.tiles) do out[i] = { tile:GetAlpha(), tile.health:GetValue() } end
-	return out, HEAL_HURT
+	return out, HEAL_HURT, healFrame
 end
 
 -- Duel Vision: a pretend duel of its own, two nameplates near the top of the
@@ -647,6 +653,23 @@ local function RollBeside(roll, window)
 	local x = left * mine / its - ROLL_GAP - width / 2
 	return math.max(width / 2 + 8, x), top * mine / its
 end
+-- A demo's frame beside the window that plays it (the Heal and Damage Vision
+-- demos; by the screen's edges they were too far from the welcome window to
+-- see, the user 2026-12-08): its top right by the window's top left, or on
+-- the right with no room on the left. down: its top that far below the
+-- window's (in its own units). False when the window's not placed.
+function ns.BesideWindow(frame, window, down)
+	local left, right = window:GetLeft(), window:GetRight()
+	if type(left) ~= "number" or type(right) ~= "number" then return false end
+	local k = window:GetEffectiveScale() / frame:GetEffectiveScale()
+	frame:ClearAllPoints()
+	if left * k >= frame:GetWidth() + ROLL_GAP + 8 then
+		frame:SetPoint("TOPRIGHT", window, "TOPLEFT", -ROLL_GAP, -(down or 0))
+	else
+		frame:SetPoint("TOPLEFT", window, "TOPRIGHT", ROLL_GAP, -(down or 0))
+	end
+	return true
+end
 
 -- Letterbox: the bars as they come in, the UI faded; with them up already (it showed
 -- nothing, the user 2026-12-07), out for BARS_OUT seconds, then back in.
@@ -822,12 +845,21 @@ local DEMOS = {
 			ns.CloseRollWindow()
 		end },
 	-- (DamageVision.lua's TEST_TIME: 25 s.)
+	-- (Beside the window that plays it, not over the meter or at your X and
+	-- Y: DamageVision.lua's SpotOn asks ns.damageDemoSpot while the test runs.
+	-- 24 down: the place line over it stays below the window's top.)
 	-- (Its made-up fight for DAMAGE_DEMO seconds, not the page Test's 25 s:
 	-- "way too long", the user 2026-12-08. It ends by itself just before.)
 	damage = { seconds = DAMAGE_DEMO + 0.5, setting = "damageVision",
-		start = function() ns.TestDamageVision(true, nil, DAMAGE_DEMO) end,
+		start = function(window)
+			ns.damageDemoSpot = window and function(f) return ns.BesideWindow(f, window, 24) end or nil
+			ns.TestDamageVision(true, nil, DAMAGE_DEMO)
+		end,
 		running = function() return ns.DamageVisionTesting() end,
-		stop = function() ns.StopDamageVisionTest() end },
+		stop = function()
+			ns.damageDemoSpot = nil
+			ns.StopDamageVisionTest()
+		end },
 	-- (The Shoulder Cam: ShoulderCam.lua's test, in and out by itself, your
 	-- settings untouched; starting it is the one-time question's yes. fade:
 	-- the window faded while it runs, as for a camera demo. blocked: why it

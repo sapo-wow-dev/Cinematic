@@ -181,9 +181,14 @@ do
 	end
 	-- (2026-12-08, "as simple as possible": the tagline under the title, no line over the buttons.)
 	Check("new: the tagline under the title", W.Sub():GetText() == "Bring Azeroth to life", W.Sub():GetText())
+	Check("new: page 1's title has no tooltip", not W.TitleTip():IsShown())
 	Check("new: no line over the buttons", W.Foot == nil)
-	Check("new: Shoulder Cam's tooltip says Cameras goes with both off",
-		(select(2, W.Rows().shoulder.Tip())):find("Cameras isn't even loaded", 1, true) ~= nil)
+	-- (No "both off" line on any row or card, the user 2026-12-08: players don't care.)
+	local bothOff = {}
+	for key, row in pairs(W.Rows()) do
+		if row.Tip and ((select(2, row.Tip())) or ""):find("Both off", 1, true) then bothOff[#bothOff + 1] = key end
+	end
+	Check("new: no tooltip has a \"Both off\" line", #bothOff == 0, table.concat(bothOff, ", "))
 	-- (Where the names sit: in game, welcomewin step 1; the stand-in keeps no points.)
 	-- (Its outlines demo since 2026-12-07: the user asked for one with it off.)
 	Check("new: Layout has its play button", W.Rows().layout.play ~= nil)
@@ -258,6 +263,28 @@ do
 		Check("new: a hovered row is lit, the nav's band", on and row.lit:GetAtlas() == "Options_List_Hover"
 			and not row.lit:IsShown(), tostring(on) .. " " .. tostring(row.lit and row.lit:GetAtlas()))
 	end
+	-- (The eye looks round when the mouse comes onto its row anywhere, not just
+	-- the eye, the user 2026-12-08; once per coming on, not again moving on to
+	-- the switch or the eye.)
+	do
+		local played, eyeRow = 0, nil
+		for _, row in pairs(rows) do
+			if row.play and row.play.LookRound then eyeRow = row break end
+		end
+		if eyeRow then
+			local real = eyeRow.play.LookRound
+			eyeRow.play.LookRound = function(self) played = played + 1 return real(self) end
+			eyeRow.lit:Hide()
+			eyeRow:GetScript("OnEnter")(eyeRow)
+			eyeRow.control:GetScript("OnEnter")(eyeRow.control)
+			eyeRow.play:GetScript("OnEnter")(eyeRow.play)
+			eyeRow.play.LookRound = real
+			eyeRow.play:GetScript("OnLeave")(eyeRow.play)
+			eyeRow:GetScript("OnLeave")(eyeRow)
+		end
+		Check("new: coming onto a row makes its eye look round once", eyeRow ~= nil and played == 1,
+			tostring(eyeRow and eyeRow.def.key) .. ": " .. played .. " looks")
+	end
 	Check("new: Visions: no lines, words in tooltips", (rows.heal.line:GetText() or "") == ""
 		and (select(2, rows.heal.Tip()) or "") ~= "")
 	-- (The user 2026-12-08: the tips didn't say why anyone would want one. Each
@@ -281,9 +308,21 @@ do
 			if (select(2, row.Tip()) or ""):find("button shows it", 1, true) then eyeWords[#eyeWords + 1] = key end
 		end
 		Check("new: no tooltip explains the eye", #eyeWords == 0, table.concat(eyeWords, ", "))
+		-- (Damage Vision's says it works off the game's meter, hidden till you
+		-- point at it: the user 2026-12-08.)
+		local damageTip = select(2, rows.damage.Tip()) or ""
+		Check("new: Damage Vision's tooltip: over the game's damage meter, hidden till pointed at",
+			damageTip:find("over the game's damage meter", 1, true) ~= nil
+				and damageTip:find("until you point at it", 1, true) ~= nil, damageTip)
 	end
 	Check("new: page 2 keeps its line under the title", W.Sub():GetText() == "See things differently",
 		W.Sub():GetText())
+	do -- (The Visions title's tooltip: what a Vision is, the user 2026-12-08.)
+		local hover, tip = W.TitleTip()
+		local name, words = tip()
+		Check("new: page 2's title has its tooltip: Visions, what a Vision is", hover:IsShown() and name == "Visions"
+			and (words or ""):find("^Each Vision changes what you see when something happens") ~= nil, words)
+	end
 	Closed(ns)
 	Check("new: closed with no Vision on: Visions left out", ns.ModuleWanted("visions") == false)
 	Check("new: Cameras and Atmosphere kept", ns.ModuleWanted("cameras") and ns.ModuleWanted("atmosphere"))

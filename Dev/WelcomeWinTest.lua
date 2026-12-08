@@ -18,6 +18,8 @@
 --   5a duel     Duel Vision's pretend duel: its plates on screen, clear of the
 --               window, the notice and each other; the Charge, the Polymorph,
 --               Won and Lost (a shot each); it ends by itself
+--   near        Heal and Damage Vision's demos beside the window, on screen
+--               (a shot each)
 --   5b demos    each demo shows something, its setting on or off: Layout's
 --               outlines, the Letterbox's bars down (in) and up (out, back),
 --               the Tint's readout, Auto-hide UI in CineMode (back, faded again)
@@ -360,20 +362,26 @@ ns.TestKit.Define({
 			-- (Pointed at: it looks round once; then the still eye again. No
 			-- tooltip of its own since 2026-12-08, the user: "players should
 			-- understand that"; its row's tooltip, the feature's.)
+			-- (Since 2026-12-08 the look round starts from anywhere on the row, the
+			-- user: "make it happen when you mouseover the row"; once per coming on.)
 			local eye = Row("tint") and Row("tint").play
 			if eye then
-				eye:GetScript("OnEnter")(eye)
-				r:Verdict(GameTooltip:IsShown() and GameTooltip:IsOwned(Row("tint")) and not GameTooltip:IsOwned(eye),
-					"pointing at Tint's eye: Tint's row tooltip, none of the eye's own")
-				if not ns.noRealLayout and _G.GameTooltipTextLeft1 then
-					local tipName = Text(_G.GameTooltipTextLeft1)
-					r:Verdict(tipName == Text(Row("tint").name), "... its name, Tint's: " .. tipName)
-				end
+				local tintRow = Row("tint")
+				tintRow.lit:Hide()
+				tintRow:GetScript("OnEnter")(tintRow)
 				local h = eye.hoverAnim
 				r:Verdict(h and h:IsPlaying() and h.tex:IsShown() and not eye.icon:IsShown(),
-					"... it looks round (its mouseover flipbook playing over the still eye)")
+					"pointing at Tint's row (not its eye): the eye looks round (its mouseover flipbook playing)")
+				eye:GetScript("OnEnter")(eye)
+				r:Verdict(GameTooltip:IsShown() and GameTooltip:IsOwned(tintRow) and not GameTooltip:IsOwned(eye),
+					"then at Tint's eye: Tint's row tooltip, none of the eye's own")
+				if not ns.noRealLayout and _G.GameTooltipTextLeft1 then
+					local tipName = Text(_G.GameTooltipTextLeft1)
+					r:Verdict(tipName == Text(tintRow.name), "... its name, Tint's: " .. tipName)
+				end
 				r:Shot("welcome eye pointed at", { behind = w })
 				eye:GetScript("OnLeave")(eye)
+				tintRow:GetScript("OnLeave")(tintRow)
 				-- (The row keeps its tooltip while the real cursor is on it,
 				-- Welcome.lua's RowTipGone: q320c failed here, cause not known.)
 				if Row("tint"):IsMouseOver() then
@@ -443,8 +451,9 @@ ns.TestKit.Define({
 			if not ns.noRealLayout and _G.GameTooltipTextLeft1 then
 				local first, words = Text(_G.GameTooltipTextLeft1), Text(_G.GameTooltipTextLeft2)
 				r:Verdict(first == Text(row.name), "its name first (" .. first .. ")")
-				r:Verdict(words:find("Atmosphere isn't even loaded", 1, true) ~= nil,
-					"its words say both off leaves Atmosphere out")
+				-- (No "both off" line, the user 2026-12-08: players don't care.)
+				r:Verdict(words:find("Both off", 1, true) == nil,
+					"its words have no \"Both off\" line")
 			else
 				r:Log("tooltip lines: in game only")
 			end
@@ -683,6 +692,64 @@ ns.TestKit.Define({
 			local off = Within(r, 5, function() return not ns.ShowMeRunning("duel") end)
 			r:Verdict(off, offline and "stopped" or "it ended by itself")
 			r:Verdict(not frame:IsShown(), "the plates gone")
+			W().ShowPage(1)
+		end },
+		-- (The user 2026-12-08: Heal and Damage Vision's demos played by the
+		-- screen's left edge and top left, "too far from the menu, hard to see".
+		-- Each now beside the window (ShowMe.lua's ns.BesideWindow): within
+		-- NEAR px of its left or right edge, its top no lower than the window's
+		-- middle, on screen; a shot each.)
+		{ key = "near", title = "Heal and Damage Vision's demos beside the window", handsOff = true, run = function(r)
+			-- (Opens the window itself: run alone, run q42f8 skipped, "no window".)
+			r:Require(not ns.isRetail and W() ~= nil, "WoW Forever's welcome window")
+			if not (Window() and Window():IsShown()) then
+				ns.HandleSlash("welcome demo")
+				r:Sleep(0.5)
+			end
+			local w = Window()
+			r:Require(w and w:IsShown(), "the window opened")
+			local NEAR = 40
+			local offline = ns.noRealLayout
+			W().ShowPage(2)
+			local function Box(f)
+				local s = f:GetEffectiveScale()
+				return f:GetLeft() * s, f:GetRight() * s, f:GetTop() * s, f:GetBottom() * s
+			end
+			for _, each in ipairs({ { "heal", "Heal Vision", function() return select(3, ns.HealDemoState()) end },
+				{ "damage", "Damage Vision", function() return _G.CinematicDamageVision end } }) do
+				local key, label, Frame = each[1], each[2], each[3]
+				local row = Row(key)
+				local why = ns.ShowMeBlocked and ns.ShowMeBlocked(key, true)
+				if not (row and row.play) then
+					r:Fail(label .. ": no play button")
+				elseif why then
+					r:Log(label .. ": can't play now: " .. tostring(why))
+				else
+					Click(r, row.play, label .. "'s play button")
+					r:Verdict(Within(r, 2, function() return ns.ShowMeRunning(key) end), label .. ": playing")
+					r:Sleep(1) -- (faded in)
+					local f = Frame()
+					if not (f and f:GetLeft() and w:GetLeft()) then
+						r:Fail(label .. ": no frame placed")
+					elseif offline then
+						r:Log(label .. ": places: no real layout here (offline), not judged")
+					else
+						local fl, fr, ft, fb = Box(f)
+						local wl, wr, wt, wb = Box(w)
+						local gap = fr <= wl + 1 and wl - fr or fl >= wr - 1 and fl - wr or nil
+						local ul, ur, ut, ub = Box(UIParent)
+						r:Log(("%s: frame %.0f..%.0f x %.0f..%.0f, window %.0f..%.0f x %.0f..%.0f, gap %s"):format(label,
+							fl, fr, fb, ft, wl, wr, wb, wt, gap and ("%.0f"):format(gap) or "OVER IT"))
+						r:Verdict(gap ~= nil and gap <= NEAR, label .. ": beside the window, clear of it")
+						r:Verdict(ft <= wt + 1 and ft >= (wt + wb) / 2, label .. ": by the window's top half")
+						r:Verdict(fl >= ul - 1 and fr <= ur + 1 and fb >= ub - 1 and ft <= ut + 1,
+							label .. ": on screen")
+					end
+					r:Shot(label .. " demo beside the window")
+					ns.StopShowMe()
+					r:Verdict(Within(r, 2, function() return not ns.ShowMeRunning(key) end), label .. ": stopped")
+				end
+			end
 			W().ShowPage(1)
 		end },
 		-- (The user 2026-12-07: "make sure something happens when something is
@@ -929,6 +996,14 @@ ns.TestKit.Define({
 						-- (By ShowMe's own record: run q3cd1 judged by times, which
 						-- couldn't tell a demo ending on its own a tick late from one cut.)
 						local by = ns.showMeEndedBy
+						-- (Run q803b: Emote still playing at 11.9 s of 10.9, no end
+						-- recorded, a world transfer just after its click. What
+						-- ShowMe still thought it had left, to tell which next time.)
+						if ns.ShowMeRunning(demo) then
+							local left, length = ns.ShowMeLeft()
+							r:Log(("%s: still playing when the wait ended: %.2f of its %.1f s left by ShowMe's clock"):format(
+								key, left or -1, length or -1))
+						end
 						local said = ("%s: ended at %.1f s (%s), its length %.1f s"):format(key, took, tostring(by), span)
 						r:Verdict(by == "itself", said .. ": by itself, not cut at its time")
 						r:Verdict(took >= span - 1.5, said .. ": not more than 1.5 s early")

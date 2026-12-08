@@ -80,6 +80,23 @@ local function Seen(name)
 	return shown and (alpha or 0) > 0.05, ("%s %s, alpha %s"):format(name, shown and "shown" or "hidden",
 		alpha and ("%.2f"):format(alpha) or "?")
 end
+-- A demo's frame right beside the welcome window, clear of it: within
+-- NEAR_PX on its left or right, its top no lower than the window's middle.
+-- (Heal and Damage Vision's played by the screen's edges, too far from the
+-- window to see, the user 2026-12-08; ShowMe.lua's ns.BesideWindow.)
+local NEAR_PX = 40
+local function BesideWelcome(f)
+	local w = _G.CinematicWelcomeNew
+	if not (w and w:IsShown()) then w = _G.CinematicWelcome end
+	if not (f and w and f:GetLeft() and w:GetLeft()) then return false, "no position" end
+	local fs, ws = f:GetEffectiveScale(), w:GetEffectiveScale()
+	local fl, fr, ft = f:GetLeft() * fs, f:GetRight() * fs, f:GetTop() * fs
+	local wl, wr, wt, wb = w:GetLeft() * ws, w:GetRight() * ws, w:GetTop() * ws, w:GetBottom() * ws
+	local gap = fr <= wl + 1 and wl - fr or fl >= wr - 1 and fl - wr or nil
+	local ok = gap ~= nil and gap <= NEAR_PX and ft <= wt + 1 and ft >= (wt + wb) / 2
+	return ok, ("frame %.0f-%.0f top %.0f px, welcome window %.0f-%.0f top %.0f px: %s"):format(fl, fr, ft, wl, wr,
+		wt, gap and ("%.0f px beside it"):format(gap) or "OVER IT")
+end
 -- One of our cameras holding the view (Core.lua's camera lock): who.
 local function CameraMoving()
 	local who = ns.CameraHolder and ns.CameraHolder()
@@ -182,7 +199,11 @@ local SHOWS = {
 			("demo %s, your own music %s, music on %s, volume %s"):format(tostring(playing), tostring(yours),
 				tostring(enabled), tostring(volume))
 	end,
-	damage = function() return Seen("CinematicDamageVision") end,
+	damage = function()
+		local on, detail = Seen("CinematicDamageVision")
+		local near, where = BesideWelcome(_G.CinematicDamageVision)
+		return on and near, detail .. "; " .. where
+	end,
 	recap = function()
 		local on, detail = Seen("CinematicDamageRecap")
 		return on or (ns.DamageRecapShowing and ns.DamageRecapShowing()) or false, detail
@@ -220,9 +241,10 @@ local SHOWS = {
 	-- (mid-hits: the one hurt shown, the four at full faded away)
 	heal = function()
 		if not ns.HealDemoState then return false, "no demo" end
-		local members, hurt = ns.HealDemoState()
+		local members, hurt, party = ns.HealDemoState()
 		if not members then return false, "not running" end
-		local ok, parts = true, {}
+		local near, where = BesideWelcome(party)
+		local ok, parts = near, { where }
 		for i, m in ipairs(members) do
 			parts[#parts + 1] = ("%d: alpha %.2f health %.2f"):format(i, m[1], m[2])
 			if i == hurt then ok = ok and m[1] > 0.8 and m[2] < 0.9 else ok = ok and m[1] < 0.2 end
