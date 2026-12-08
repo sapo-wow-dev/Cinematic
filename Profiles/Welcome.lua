@@ -2240,6 +2240,24 @@ if not ns.isRetail then do
 	-- (The game's own play triangle, its Audio settings' test-sound button:
 	-- the chat frame's arrow read as "this row opens", the user 2026-12-07.)
 	local PLAY = "Interface\\OptionsFrame\\VoiceChat-Play"
+	-- (The eye: the game's green group finder eye, its ring and all, the user
+	-- 2026-12-08 ("i like the default green eye"; the objective tracker's grey
+	-- one read as a dot, gold boxes were too much). Its flipbooks, as the game's
+	-- LFGEyeTemplate plays them (Blizzard_LFGUtil/Mainline/LFGEye.xml): a look
+	-- round when pointed at, the searching loop while its demo plays. Looked up
+	-- once; a client without them keeps the play triangle.)
+	local EYE = "groupfinder-eye-single"
+	local EYE_HOVER = { atlas = "groupfinder-eye-flipbook-mouseover", rows = 1, cols = 12, frames = 12, seconds = 0.4 }
+	local EYE_LOOP = { atlas = "groupfinder-eye-flipbook-searching", rows = 8, cols = 11, frames = 80, seconds = 2 }
+	local eyeKnown
+	local function EyeAtlas()
+		if eyeKnown == nil then
+			local info = C_Texture and C_Texture.GetAtlasInfo
+			eyeKnown = (info and info(EYE) and info(EYE_HOVER.atlas) and info(EYE_LOOP.atlas)) and true or false
+		end
+		return eyeKnown
+	end
+	local PLAY_W = 20 -- (the eye's size; the names start 7 after it)
 	local RETAIL_INSPIRED, SHOULDER_LAYOUT = "Retail Inspired", "Shoulder Cam"
 	local GAMEPAD_LINE = "Shoulder Cam is paused while the gamepad UI is on: the game keeps your character centered in it."
 	-- (A module's keys, from its apply or its settings: the Fade only choice.)
@@ -2263,30 +2281,33 @@ if not ns.isRetail then do
 	ns.OnLanguage(function() OWN = L[OWN] end)
 
 	-- The Visions page: each one's setting, card, demo and words. (Roll only
-	-- where the game has a loot history; Quest and Duel have no demo yet.)
+	-- where the game has a loot history; Duel has no demo yet.) The cards and
+	-- their order are the settings' Visions hub's sections (Options.lua:
+	-- Combat, World, RP), the user 2026-12-08; Card Vision in Quest Vision's
+	-- place (Quest Vision stays in the settings, off as it starts).
 	local VISION_ROWS = {
 		{ key = "heal", setting = "handleHealVision", card = 1, label = "Heal Vision", demo = "heal",
 			tip = "Party and raid frames show only who needs healing, so a healer can keep the UI hidden." },
 		{ key = "damage", setting = "damageVision", card = 1, label = "Damage Vision", demo = "damage",
 			tip = "Your race with the top of the damage meter, live through a fight." },
-		{ key = "roll", setting = "rollWindow", card = 1, label = "Roll Vision", demo = "roll", needsRoll = true,
-			tip = "Group loot rolls in a window: who picked what." },
-		{ key = "quest", setting = "questVision", card = 2, label = "Quest Vision",
-			tip = "Quest mobs keep their nameplates, with a quest mark." },
-		{ key = "duel", setting = "duelPlates", card = 2, label = "Duel Vision",
-			tip = "In CineMode, the nameplates of two players dueling near you show." },
-		{ key = "emote", setting = "emoteVision", card = 2, label = "Emote Vision", demo = "emote",
-			tip = "A card pops up when someone emotes at you or buffs you, so you can answer in one click." },
-		{ key = "vitals", setting = "lowHealth", card = 3, label = "Vitals Vision", demo = "vitals",
+		{ key = "vitals", setting = "lowHealth", card = 1, label = "Vitals Vision", demo = "vitals",
 			tip = "As your health drops, the screen's edges close in, so you feel a fight without watching " ..
 				"your health bar." },
+		{ key = "roll", setting = "rollWindow", card = 2, label = "Roll Vision", demo = "roll", needsRoll = true,
+			tip = "Group loot rolls in a window: who picked what." },
+		{ key = "duel", setting = "duelPlates", card = 2, label = "Duel Vision",
+			tip = "In CineMode, the nameplates of two players dueling near you show." },
+		{ key = "death", setting = "deathScreen", card = 2, label = "Death Vision", demo = "deathVision",
+			tip = "The world dims and goes cold while you're dead." },
 		{ key = "tele", setting = "teleportVision", card = 3, label = "Teleport Vision", demo = "tele",
 			tip = "As you cast your Hearthstone or a teleport, a portal opens around you and the screen fades out " ..
 				"as you leave." },
-		{ key = "death", setting = "deathScreen", card = 3, label = "Death Vision", demo = "deathVision",
-			tip = "The world dims and goes cold while you're dead." },
+		{ key = "emote", setting = "emoteVision", card = 3, label = "Emote Vision", demo = "emote",
+			tip = "A card pops up when someone emotes at you or buffs you, so you can answer in one click." },
+		{ key = "card", setting = "cards", card = 3, label = "Card Vision", demo = "cards",
+			tip = "Title cards when you enter a new zone, level up or start a fight." },
 	}
-	local VISION_CARDS = { "In groups", "Around you", "Your character" }
+	local VISION_CARDS = { "Combat", "World", "RP" }
 
 	local function Ensure()
 		if not ns.db.enabled then ns.SetEnabled(true) end
@@ -2471,15 +2492,8 @@ if not ns.isRetail then do
 		Refresh()
 	end
 
-	-- The one quiet line over the buttons, a page's: always shown (the user
-	-- 2026-12-07, "less is more": the text box went, a row's words are its
-	-- tooltip). Page 1's is the game settings one: a new player's first login
-	-- asks no game settings box, this line says it instead.
-	local FOOT = {
-		"Cinematic changes some game settings while it's on, like nameplates and names. They go back when you " ..
-			"log out.",
-		"All start off. With none on, Visions aren't even loaded from your next login.",
-	}
+	-- (No quiet line over the buttons since 2026-12-08: the user, "as simple
+	-- as possible". A row's words are its tooltip.)
 	-- A tooltip: the name, then its words. (fn: worked out as the mouse
 	-- comes, they change with the state; it returns the name and the words.)
 	local function Tip(frame, name, text)
@@ -2508,30 +2522,91 @@ if not ns.isRetail then do
 		end)
 		return b
 	end
-	-- A demo's play button: the triangle; gold while its demo plays (a click stops it).
+	-- One of the eye's flipbooks: a texture over the eye, hidden till played,
+	-- and its animation (the engine turns the frames: no Lua per frame).
+	-- Nil where the client can't make a FlipBook animation.
+	local function EyeFlipBook(b, def, loop)
+		local tex = b:CreateTexture(nil, "OVERLAY")
+		tex:SetAllPoints(b.icon)
+		tex:SetAtlas(def.atlas)
+		tex:Hide()
+		local group = tex:CreateAnimationGroup()
+		local ok, anim = pcall(group.CreateAnimation, group, "FlipBook")
+		if not (ok and anim and anim.SetFlipBookFrames) then return nil end
+		anim:SetFlipBookRows(def.rows)
+		anim:SetFlipBookColumns(def.cols)
+		anim:SetFlipBookFrames(def.frames)
+		anim:SetFlipBookFrameWidth(0)
+		anim:SetFlipBookFrameHeight(0)
+		anim:SetDuration(def.seconds)
+		group:SetLooping(loop and "REPEAT" or "NONE")
+		group.tex = tex
+		return group
+	end
+	-- A demo's button: the game's green eye in its ring (the bare grey triangle
+	-- read as "this row opens", the user 2026-12-08). Pointed at, it looks
+	-- round once; while its demo plays it keeps searching (a click stops it);
+	-- greyed and faint while it can't play. (b.eye: false where the client has
+	-- no eye atlas, the play triangle then.)
 	local function PlayButton(parent, demo, name)
 		local b = CreateFrame("Button", nil, parent)
-		b:SetSize(16, 16)
+		b:SetSize(PLAY_W, PLAY_W)
 		b.icon = b:CreateTexture(nil, "ARTWORK")
-		b.icon:SetSize(12, 12)
 		b.icon:SetPoint("CENTER")
-		b.icon:SetTexture(PLAY)
+		b.eye = EyeAtlas()
+		if b.eye then
+			b.icon:SetAtlas(EYE)
+			b.icon:SetSize(PLAY_W, PLAY_W)
+			b.hoverAnim = EyeFlipBook(b, EYE_HOVER, false)
+			b.loopAnim = EyeFlipBook(b, EYE_LOOP, true)
+			if b.hoverAnim then
+				-- (Its look round over: the still eye again, unless it plays now.)
+				b.hoverAnim:SetScript("OnFinished", function(group)
+					group.tex:Hide()
+					if not b.running then b.icon:Show() end
+				end)
+			end
+		else
+			b.icon:SetTexture(PLAY)
+			b.icon:SetSize(12, 12)
+		end
 		b.demo = demo
 		function b:Update()
 			local running = ns.ShowMeRunning and ns.ShowMeRunning(demo)
 			local blocked = not running and ns.ShowMeBlocked and ns.ShowMeBlocked(demo, true)
-			local c = blocked and DIM or running and GOLD or SOFT
-			self.icon:SetVertexColor(c[1], c[2], c[3])
-			self.blocked = blocked
+			self.running, self.blocked = running and true or false, blocked
+			if not self.eye then
+				local c = blocked and DIM or running and GOLD or SOFT
+				self.icon:SetVertexColor(c[1], c[2], c[3])
+				return
+			end
+			self.icon:SetDesaturated(blocked and true or false)
+			self.icon:SetAlpha(blocked and 0.4 or 1)
+			local loop = self.loopAnim
+			if running and loop then
+				if self.hoverAnim then self.hoverAnim:Stop() self.hoverAnim.tex:Hide() end
+				self.icon:Hide()
+				loop.tex:Show()
+				if not loop:IsPlaying() then loop:Play() end
+			else
+				if loop then loop:Stop() loop.tex:Hide() end
+				if not (self.hoverAnim and self.hoverAnim:IsPlaying()) then self.icon:Show() end
+			end
 		end
 		b:SetScript("OnClick", function(self)
 			if self.blocked then return end
 			ns.ShowMe(demo, UI.window, true)
 		end)
 		b:SetScript("OnEnter", function(self)
-			self.icon:SetVertexColor(WHITE[1], WHITE[2], WHITE[3])
+			if not self.eye then
+				if not self.blocked then self.icon:SetVertexColor(WHITE[1], WHITE[2], WHITE[3]) end
+			elseif self.hoverAnim and not (self.blocked or self.running or self.hoverAnim:IsPlaying()) then
+				self.icon:Hide()
+				self.hoverAnim.tex:Show()
+				self.hoverAnim:Play()
+			end
 			local why = ns.ShowMeBlocked and ns.ShowMeBlocked(demo, true)
-			Tip(self, L["Play %s"]:format(name), why or (ns.ShowMeRunning(demo) and L["Playing now: click to stop it."]
+			Tip(self, L["See %s"]:format(name), why or (ns.ShowMeRunning(demo) and L["Playing now: click to stop it."]
 				or L["Shows it on your screen for a few seconds; the window steps aside."]))
 		end)
 		b:SetScript("OnLeave", function(self)
@@ -2553,10 +2628,10 @@ if not ns.isRetail then do
 		row.def = def
 		if def.demo and ns.ShowMeAvailable and ns.ShowMeAvailable(def.demo) then
 			row.play = PlayButton(row, def.demo, L[def.label])
-			row.play:SetPoint("TOPLEFT", 0, -3)
+			row.play:SetPoint("TOPLEFT", 0, 0)
 		end
 		-- (No play button and none beside it: the name from the left edge.)
-		local x = (row.play or indent) and 20 or 0
+		local x = (row.play or indent) and (PLAY_W + 7) or 0
 		row.name = Text(row, "GameFontHighlight", L[def.label], WHITE)
 		row.name:SetPoint("TOPLEFT", x, -3)
 		row.name:SetWordWrap(false)
@@ -2776,13 +2851,12 @@ if not ns.isRetail then do
 		UI.page = n
 		for i, page in ipairs(UI.pages) do page:SetShown(i == n) end
 		UI.title:SetText(L[n == 1 and "Welcome to Cinematic" or "Visions"])
-		UI.sub:SetText(L[n == 1 and "Pick what you want. Point at anything to learn more." or
-			"Helpers that show up only when you need them."])
+		-- (Page 1: the tagline, the user 2026-12-08, "as simple as possible".)
+		UI.sub:SetText(L[n == 1 and "Bring Azeroth to life" or "Helpers that show up only when you need them."])
 		UI.primary:SetLabel(L[n == 1 and "Next" or "Done"])
 		UI.off:SetShown(n == 1)
 		UI.off:SetLabel(ns.db.enabled and L["Turn off"] or L["Turn on"])
 		UI.back:SetShown(n > 1)
-		UI.foot:SetText(L[FOOT[n]])
 		Refresh()
 		-- (The controller's cursor onto this page: handed over again.)
 		if padIn and not InCombatLockdown() then
@@ -2937,7 +3011,7 @@ if not ns.isRetail then do
 					function row.Tip()
 						if def.key == "shoulder" and PadUI() then return L[def.label], L[GAMEPAD_LINE] end
 						return L[def.label], L[def.tip] .. ((def.ask and not Agreed()) and (" " .. L[def.ask]) or "")
-							.. (def.demo and ("  " .. L["The play button shows it on your screen."]) or "") .. partLine
+							.. (def.demo and ("  " .. L[EyeAtlas() and "The eye button shows it on your screen." or "The play button shows it on your screen."]) or "") .. partLine
 					end
 					card.rows[#card.rows + 1] = row
 				end
@@ -2951,7 +3025,7 @@ if not ns.isRetail then do
 				if v.card == i and not (v.needsRoll and not ns.hasRollWindow) then
 					local row = Row(card, v)
 					function row.Tip()
-						return L[v.label], L[v.tip] .. (row.play and ("  " .. L["The play button shows it on your screen."]) or "")
+						return L[v.label], L[v.tip] .. (row.play and ("  " .. L[EyeAtlas() and "The eye button shows it on your screen." or "The play button shows it on your screen."]) or "")
 					end
 					card.rows[#card.rows + 1] = row
 				end
@@ -2959,17 +3033,9 @@ if not ns.isRetail then do
 			UI.cards2[i] = card
 		end
 	end
-	-- The page's quiet line (as tall as the longer of the two, in this
-	-- language), then the buttons.
+	-- The buttons, under the cards.
 	local function BuildFooter(window)
-		UI.foot = Text(window, "GameFontHighlightSmall", "", DIM, W - 2 * PAD)
-		UI.foot:SetPoint("BOTTOMLEFT", PAD, PAD + 30 + 12)
-		local tallest = 0
-		for _, text in ipairs(FOOT) do
-			UI.foot:SetText(L[text])
-			tallest = math.max(tallest, UI.foot:GetStringHeight())
-		end
-		UI.bottom = 14 + math.ceil(tallest) + 12 + 30 + PAD
+		UI.bottom = 16 + 30 + PAD
 		UI.primary = FlatButton(window, L["Next"], "main", function()
 			if UI.page == 1 then ShowPage(2) else window:Hide() end
 		end)
@@ -3061,7 +3127,8 @@ if not ns.isRetail then do
 		Cards = function(page) return page == 2 and UI.cards2 or UI.cards1 end,
 		Page = function() return UI.page end,
 		ShowPage = function(n) ShowPage(n) end,
-		Foot = function() return UI.foot end,
+		Sub = function() return UI.sub end,
+		Eye = EYE, EyeHover = EYE_HOVER.atlas, EyeLoop = EYE_LOOP.atlas,
 		Buttons = function() return UI.primary, UI.back, UI.off end,
 		PadIn = function() return padIn end,
 		Notice = function() return UI.notice end,

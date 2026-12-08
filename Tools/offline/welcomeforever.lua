@@ -49,6 +49,29 @@ local function Load(client, saved, before)
 	C_ChatBubbles.GetAllChatBubbles = function() return {} end
 	wow.Methods.SetFrameStrata = function(self, strata) rawset(self, "_strata", strata) end
 	wow.Methods.GetFrameStrata = function(self) return rawget(self, "_strata") or "MEDIUM" end
+	-- (The demo buttons' eye, 2026-12-08: the game's atlas on Forever (the kit
+	-- step checks it there), its box's colors read back.)
+	C_Texture = C_Texture or {}
+	C_Texture.GetAtlasInfo = function(atlas)
+		if atlas == "socialqueuing-icon-eye" then return { width = 16, height = 16 } end
+	end
+	wow.Methods.SetAtlas = function(self, atlas) rawset(self, "_atlas", atlas) end
+	wow.Methods.GetAtlas = function(self) return rawget(self, "_atlas") end
+	wow.Methods.SetVertexColor = function(self, r, g, b) rawset(self, "_vertex", { r, g, b }) end
+	wow.Methods.GetVertexColor = function(self)
+		local c = rawget(self, "_vertex") or { 1, 1, 1 }
+		return c[1], c[2], c[3], 1
+	end
+	wow.Methods.SetBackdropColor = function(self, r, g, b) rawset(self, "_bg", { r, g, b }) end
+	wow.Methods.GetBackdropColor = function(self)
+		local c = rawget(self, "_bg") or { 0, 0, 0 }
+		return c[1], c[2], c[3], 1
+	end
+	wow.Methods.SetBackdropBorderColor = function(self, r, g, b) rawset(self, "_edge", { r, g, b }) end
+	wow.Methods.GetBackdropBorderColor = function(self)
+		local c = rawget(self, "_edge") or { 1, 1, 1 }
+		return c[1], c[2], c[3], 1
+	end
 	wow.Methods.Click = function(self, button)
 		local fn = self:GetScript("OnClick")
 		if fn then fn(self, button or "LeftButton") end
@@ -118,8 +141,9 @@ do
 		local name, words = row.Tip()
 		Check("new: " .. key .. "'s tooltip: its name and words", name ~= nil and (words or "") ~= "", name)
 	end
-	Check("new: the game settings line over the buttons", (W.Foot():GetText() or ""):find("game settings", 1, true) ~= nil,
-		W.Foot():GetText())
+	-- (2026-12-08, "as simple as possible": the tagline under the title, no line over the buttons.)
+	Check("new: the tagline under the title", W.Sub():GetText() == "Bring Azeroth to life", W.Sub():GetText())
+	Check("new: no line over the buttons", W.Foot == nil)
 	Check("new: Shoulder Cam's tooltip says Cameras goes with both off",
 		(select(2, W.Rows().shoulder.Tip())):find("Cameras isn't even loaded", 1, true) ~= nil)
 	-- (Where the names sit: in game, welcomewin step 1; the stand-in keeps no points.)
@@ -135,7 +159,7 @@ do
 	ns.db.shoulderCamNoticed = nil
 	local rows = W.Rows()
 	local missing = {}
-	for _, key in ipairs({ "fade", "layout", "shoulder", "auto", "tint", "letterbox", "heal", "damage", "quest", "duel",
+	for _, key in ipairs({ "fade", "layout", "shoulder", "auto", "tint", "letterbox", "heal", "damage", "card", "duel",
 		"emote", "vitals", "tele", "death" }) do
 		if not rows[key] then missing[#missing + 1] = key end
 	end
@@ -148,11 +172,39 @@ do
 	local primary = W.Buttons()
 	primary:Click()
 	Check("new: Next shows the Visions page", W.Page() == 2)
-	Check("new: Quest and Duel have no play button", rows.quest.play == nil and rows.duel.play == nil)
+	Check("new: Duel has no play button", rows.duel.play == nil)
+	Check("new: Card Vision has its play button", rows.card.play ~= nil)
+	Check("new: no Quest Vision row (Card Vision in its place)", rows.quest == nil)
+	-- (The cards are the settings' Visions hub's sections, in its order, the
+	-- user 2026-12-08: "the vision categorys dont match".)
+	do
+		local want, byLabel = {}, {}
+		for _, v in ipairs(W.Visions) do byLabel[v.label] = v end
+		local pages = ns.HubPageStates and ns.HubPageStates("Visions") or {}
+		for _, page in ipairs(pages) do
+			if page.section and byLabel[page.name] then
+				local last = want[#want]
+				if not last or last.title ~= page.section then
+					last = { title = page.section, names = {} }
+					want[#want + 1] = last
+				end
+				last.names[#last.names + 1] = page.name
+			end
+		end
+		Check("new: the menu's Visions sections read", #want == 3, #want)
+		for i, card in ipairs(W.Cards(2)) do
+			local got = {}
+			for _, row in ipairs(card.rows) do got[#got + 1] = row.def and row.def.label or "?" end
+			local expect = want[i] or { title = "?", names = {} }
+			Check("new: Visions card " .. i .. " = the menu's " .. expect.title,
+				card.title:GetText() == expect.title and table.concat(got, ",") == table.concat(expect.names, ","),
+				tostring(card.title:GetText()) .. ": " .. table.concat(got, ",") .. " (menu: " .. table.concat(expect.names, ",") .. ")")
+		end
+	end
 	Check("new: Visions: no lines, words in tooltips", (rows.heal.line:GetText() or "") == ""
 		and (select(2, rows.heal.Tip()) or "") ~= "")
-	Check("new: page 2's line over the buttons", (W.Foot():GetText() or ""):find("Visions", 1, true) ~= nil,
-		W.Foot():GetText())
+	Check("new: page 2 keeps its line under the title", W.Sub():GetText() == "Helpers that show up only when you need them.",
+		W.Sub():GetText())
 	Closed(ns)
 	Check("new: closed with no Vision on: Visions left out", ns.ModuleWanted("visions") == false)
 	Check("new: Cameras and Atmosphere kept", ns.ModuleWanted("cameras") and ns.ModuleWanted("atmosphere"))

@@ -5,7 +5,8 @@
 --   1 page1     the window opened: three cards as tall as each other, no
 --               card switches, every row's switch as the settings read, no
 --               lines (words in tooltips), nothing over anything, the game
---               settings line over the buttons (PASS/FAIL, a shot)
+--               settings line over the buttons, each demo button the
+--               game's gold eye, the line under the title showing it (a shot)
 --   2 page2     Next: the nine Visions in three cards, words in tooltips, a
 --               play button on all but Quest and Duel, then Back (PASS/FAIL, a shot)
 --   3 hover     a row's tooltip: its name and words while it's pointed at,
@@ -35,8 +36,6 @@ local SETTINGS = { "enabled", "fadeUI", "handleFrames", "outsideCineTint", "outs
 	"letterboxPage", "letterbox", "visualEffects", "cameraModes", "shoulderCam" }
 
 local function W() return ns.WelcomeForever end
--- (Page 1's quiet line says it: English words, the test's own check.)
-local L_GAME = "game settings"
 local function Window() return W() and W().Window() end
 local function Row(key) return W() and W().Rows()[key] end
 
@@ -288,20 +287,61 @@ ns.TestKit.Define({
 			if not ns.noRealLayout then
 				local fadeRow = Row("fade")
 				local fx = fadeRow.name:GetLeft() - fadeRow:GetLeft()
-				r:Verdict(math.abs(fx - 20) < 1, ("Auto-hide UI's name after its play button (%.1f)"):format(fx))
+				-- (The eye since 2026-12-08: 20 wide, the name 7 after it.)
+				r:Verdict(math.abs(fx - 27) < 1, ("Auto-hide UI's name after its eye button (%.1f)"):format(fx))
+			end
+			-- (The eye, 2026-12-08: the bare grey triangle didn't read as a demo
+			-- button; the objective tracker's grey eye read as a dot and gold boxes
+			-- were too much. The game's green group finder eye, the user's pick,
+			-- with its flipbooks: a look round when pointed at, searching while
+			-- its demo plays.)
+			local info = C_Texture and C_Texture.GetAtlasInfo
+			for _, atlas in ipairs({ W().Eye, W().EyeHover, W().EyeLoop }) do
+				r:Verdict(info and info(atlas) ~= nil, "the game has the atlas " .. atlas)
+			end
+			for _, key in ipairs({ "fade", "layout", "shoulder", "auto", "tint", "letterbox" }) do
+				local b = Row(key) and Row(key).play
+				if b then
+					r:Verdict(b.eye and b.icon:GetAtlas() == W().Eye and b.icon:IsVisible() and not b.icon:IsDesaturated()
+						and b.icon:GetAlpha() > 0.95, key .. ": its button shows the green eye, full color")
+					r:Verdict(b.hoverAnim ~= nil and b.loopAnim ~= nil and not b.loopAnim:IsPlaying(),
+						key .. ": its flipbooks made, none playing")
+					if not ns.noRealLayout then
+						r:Verdict(math.abs(b:GetWidth() - 20) < 1 and math.abs(b:GetHeight() - 20) < 1,
+							("%s: the eye 20x20 (%.0fx%.0f)"):format(key, b:GetWidth(), b:GetHeight()))
+					end
+				end
+			end
+			local sub = Text(W().Sub())
+			r:Verdict(sub == ns.L["Bring Azeroth to life"], "the line under the title is the tagline: " .. sub)
+			-- (Pointed at: it looks round once, its tooltip "See <name>"; then
+			-- the still eye again.)
+			local eye = Row("tint") and Row("tint").play
+			if eye then
+				eye:GetScript("OnEnter")(eye)
+				r:Verdict(GameTooltip:IsShown() and GameTooltip:IsOwned(eye), "pointing at Tint's eye: a tooltip")
+				if not ns.noRealLayout and _G.GameTooltipTextLeft1 then
+					local tipName = Text(_G.GameTooltipTextLeft1)
+					r:Verdict(tipName:find("Tint", 1, true) ~= nil and tipName:find("See", 1, true) ~= nil,
+						"... its name: " .. tipName)
+				end
+				local h = eye.hoverAnim
+				r:Verdict(h and h:IsPlaying() and h.tex:IsShown() and not eye.icon:IsShown(),
+					"... it looks round (its mouseover flipbook playing over the still eye)")
+				r:Shot("welcome eye pointed at", { behind = w })
+				eye:GetScript("OnLeave")(eye)
+				r:Verdict(not GameTooltip:IsShown(), "left: no tooltip")
+				local done = Within(r, 1.5, function() return not (h and h:IsPlaying()) and eye.icon:IsShown() end)
+				r:Verdict(done and not (h and h.tex:IsShown()), "... the still eye again once its look round ends")
 			end
 			local _, tip = Row("shoulder").Tip()
 			r:Verdict((tip:find("agree", 1, true) ~= nil) == not ns.db.shoulderCamNoticed,
 				"the Shoulder Cam's words ask to agree only till it's agreed to (agreed " ..
 				tostring(ns.db.shoulderCamNoticed) .. ")")
-			local foot = W().Foot()
-			r:Verdict(foot:IsVisible() and Text(foot):find(L_GAME, 1, true) ~= nil, "the game settings line over the buttons: "
-				.. Text(foot))
+			-- (No line over the buttons since 2026-12-08: the cards sit just over Next.)
 			if not ns.noRealLayout then
-				local gap = foot:GetBottom() - W().Buttons():GetTop()
-				r:Verdict(gap >= 0, ("the line clear of Next (%.1f px over it)"):format(gap))
-				local cardsBottom = W().Cards(1)[1]:GetBottom()
-				r:Verdict(cardsBottom - foot:GetTop() >= 0, ("the line under the cards (%.1f px)"):format(cardsBottom - foot:GetTop()))
+				local gap = W().Cards(1)[1]:GetBottom() - W().Buttons():GetTop()
+				r:Verdict(gap >= 8 and gap <= 24, ("the cards clear of Next, no empty band (%.1f px)"):format(gap))
 			end
 			local primary, back, off = W().Buttons()
 			r:Verdict(primary:IsVisible() and off:IsVisible() and not back:IsVisible(), "Next and Turn off, no Back")
@@ -327,7 +367,7 @@ ns.TestKit.Define({
 					if not v.demo then
 						r:Verdict(row.play == nil, v.key .. ": no play button (no demo)")
 					elseif visions then
-						r:Verdict(row.play ~= nil, v.key .. " has its play button")
+						r:Verdict(row.play ~= nil and row.play.eye, v.key .. " has its eye button")
 					end
 					r:Verdict(Clear(r, row.control, v.key .. "'s switch", { row.name, row.line }), v.key .. "'s switch clear")
 				elseif not (v.needsRoll and not ns.hasRollWindow) then
@@ -337,7 +377,6 @@ ns.TestKit.Define({
 			r:Log(("%d Vision rows (Roll window on this client %s, Visions loaded %s)"):format(n,
 				tostring(ns.hasRollWindow), tostring(visions)))
 			r:Verdict(back:IsVisible(), "Back shown")
-			r:Verdict(Text(W().Foot()):find("Visions", 1, true) ~= nil, "page 2's line: " .. Text(W().Foot()))
 			r:Shot("welcome page 2", { behind = w })
 			Click(r, back, "Back")
 			r:Sleep(0.3)
@@ -411,6 +450,10 @@ ns.TestKit.Define({
 			Click(r, row.play, "Tint's play button")
 			local on = Within(r, 2, function() return ns.ShowMeRunning("tint") end)
 			r:Verdict(on, "the Tint demo playing")
+			-- (Its eye searching while it plays, 2026-12-08: the game's loop.)
+			local loop = row.play.loopAnim
+			r:Verdict(loop and loop:IsPlaying() and loop.tex:IsShown() and not row.play.icon:IsShown(),
+				"Tint's eye searching while its demo plays")
 			local notice = W().Notice()
 			r:Verdict(notice and notice:IsShown() and Text(notice.title):find(Text(row.name), 1, true) ~= nil,
 				"the Playing notice names it")
@@ -419,6 +462,8 @@ ns.TestKit.Define({
 			local off = Within(r, 3, function() return not ns.ShowMeRunning("tint") end)
 			r:Verdict(off, "Stop ended it")
 			r:Verdict(not (notice and notice:IsShown()), "the notice gone")
+			r:Verdict(not (loop and (loop:IsPlaying() or loop.tex:IsShown())) and row.play.icon:IsShown(),
+				"Tint's eye still again")
 		end },
 		-- (The user 2026-12-07: "make sure something happens when something is
 		-- both on and off". Each demo in both states: Layout's outlines, the
