@@ -2281,7 +2281,8 @@ if not ns.isRetail then do
 	ns.OnLanguage(function() OWN = L[OWN] end)
 
 	-- The Visions page: each one's setting, card, demo and words. (Roll only
-	-- where the game has a loot history; Duel has no demo yet.) The cards and
+	-- where the game has a loot history. Duel's demo is a pretend duel of its
+	-- own, ShowMe.lua, since 2026-12-08.) The cards and
 	-- their order are the settings' Visions hub's sections (Options.lua:
 	-- Combat, World, RP), the user 2026-12-08; Card Vision in Quest Vision's
 	-- place (Quest Vision stays in the settings, off as it starts).
@@ -2298,7 +2299,7 @@ if not ns.isRetail then do
 		{ key = "roll", setting = "rollWindow", card = 2, label = "Roll Vision", demo = "roll", needsRoll = true,
 			tip = "No more reading loot rolls in chat. A window shows each item rolled on, everyone's pick and " ..
 				"roll, and the winner on top." },
-		{ key = "duel", setting = "duelPlates", card = 2, label = "Duel Vision",
+		{ key = "duel", setting = "duelPlates", card = 2, label = "Duel Vision", demo = "duel",
 			tip = "Watch duels near you in CineMode, where nameplates are hidden. The two players get their " ..
 				"nameplates back, each duel with its own color." },
 		{ key = "death", setting = "deathScreen", card = 2, label = "Death Vision", demo = "deathVision",

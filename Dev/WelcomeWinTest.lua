@@ -8,13 +8,16 @@
 --               settings line over the buttons, each demo button the
 --               game's gold eye, the line under the title showing it (a shot)
 --   2 page2     Next: the nine Visions in three cards, words in tooltips, a
---               play button on all but Quest and Duel, then Back (PASS/FAIL, a shot)
+--               play button on each, then Back (PASS/FAIL, a shot)
 --   3 hover     a row's tooltip: its name and words while it's pointed at,
 --               gone after (PASS/FAIL, a shot)
 --   4 letterbox Auto-hide UI off with the Letterbox on: it ticks Show outside
 --               CineMode, the bars come up over the whole UI (a shot); back on
 --   5 play      a play button: its demo plays, the Playing notice with Stop,
 --               Stop ends it (PASS/FAIL, a shot)
+--   5a duel     Duel Vision's pretend duel: its plates on screen, clear of the
+--               window, the notice and each other; the Charge, the Polymorph,
+--               Won and Lost (a shot each); it ends by itself
 --   5b demos    each demo shows something, its setting on or off: Layout's
 --               outlines, the Letterbox's bars down (in) and up (out, back),
 --               the Tint's readout, Auto-hide UI in CineMode (back, faded again)
@@ -499,6 +502,83 @@ ns.TestKit.Define({
 			r:Verdict(not (notice and notice:IsShown()), "the notice gone")
 			r:Verdict(not (loop and (loop:IsPlaying() or loop.tex:IsShown())) and row.play.icon:IsShown(),
 				"Tint's eye still again")
+		end },
+		-- (Duel Vision's pretend duel, 2026-12-08: two plates in Duel Vision's
+		-- look under the faded window, clear of it and the Playing notice, on
+		-- screen, its moments as drawn: badges, a hit, the Polymorph, Won and
+		-- Lost. Offline checks each moment's state; this, where it sits and a shot each.)
+		{ key = "duel", title = "Duel Vision's pretend duel", handsOff = true, run = function(r)
+			local w = Window()
+			if not (w and w:IsShown()) then return r:Skip("no window (step 1)") end
+			W().ShowPage(2)
+			local row = Row("duel")
+			r:Verdict(row and row.play ~= nil, "Duel Vision has its eye button")
+			if not (row and row.play) then return end
+			local why = ns.ShowMeBlocked and ns.ShowMeBlocked("duel", true)
+			if why then return r:Skip("the duel demo can't play now: " .. tostring(why)) end
+			Click(r, row.play, "Duel Vision's play button")
+			local on = Within(r, 2, function() return ns.ShowMeRunning("duel") end)
+			r:Verdict(on, "the duel demo playing")
+			local notice = W().Notice()
+			r:Verdict(notice and notice:IsShown() and Text(notice.title):find(Text(row.name), 1, true) ~= nil,
+				"the Playing notice names Duel Vision")
+			local _, frame = ns.DuelDemoState()
+			if not frame then return r:Fail("no duel drawn") end
+			-- (Each plate's whole box: crowd control on the left, its three
+			-- instants on the right, its name above, Won or Lost below.)
+			local function Box(plate)
+				local l, rr = plate.cc:GetLeft(), plate.slots[#plate.slots]:GetRight()
+				local t, b = plate.name:GetTop(), plate.result:GetBottom()
+				return l, rr, t, b
+			end
+			local function Apart(a, b)
+				local al, ar, at, ab = unpack(a)
+				local bl, br, bt, bb = b:GetLeft(), b:GetRight(), b:GetTop(), b:GetBottom()
+				if not (al and bl) then return false end
+				return ar <= bl or br <= al or at <= bb or bt <= ab
+			end
+			-- (Offline: no layout and no OnUpdate in the stand-in. Places not
+			-- judged, each moment drawn by asking for it, the demo stopped here.)
+			local offline = ns.noRealLayout
+			local sw, sh = UIParent:GetRight(), UIParent:GetTop()
+			for i, plate in ipairs(offline and {} or frame.plates) do
+				local box = { Box(plate) }
+				r:Log(("plate %d: left %.0f right %.0f top %.0f bottom %.0f (screen %.0f x %.0f)"):format(i,
+					box[1] or -1, box[2] or -1, box[3] or -1, box[4] or -1, sw, sh))
+				r:Verdict(box[1] and box[1] >= 0 and box[2] <= sw and box[3] <= sh and box[4] >= 0,
+					"plate " .. i .. " on screen")
+				r:Verdict(Apart(box, w), "plate " .. i .. " clear of the window")
+				r:Verdict(not notice or Apart(box, notice), "plate " .. i .. " clear of the Playing notice")
+			end
+			if offline then
+				r:Log("places: no real layout here (offline), not judged")
+			else
+				r:Verdict(Apart({ Box(frame.plates[1]) }, frame.plates[2].cc) and Apart({ Box(frame.plates[2]) },
+					frame.plates[1].slots[3]), "the two plates clear of each other")
+			end
+			-- (Its moments, a shot each: about 2 s the Charge, 5 s the Polymorph, 9.5 s Won and Lost.)
+			local started = GetTime()
+			local function At(t, label)
+				local wait = t - (GetTime() - started)
+				if wait > 0 then r:Sleep(wait) end
+				local s = ns.DuelDemoState(offline and t or nil)
+				if not s then return r:Fail("the duel ended before " .. label) end
+				r:Log(("%s: Warrior %.2f %s cc %s instants %d, Mage %.2f %s instants %d"):format(label, s[1].health,
+					s[1].badge, tostring(s[1].cc), s[1].instants, s[2].health, s[2].badge, s[2].instants))
+				r:Shot("duel demo: " .. label)
+				return s
+			end
+			local s = At(2.2, "the Charge")
+			if s then r:Verdict(s[1].instants >= 1 and s[1].badge == "class", "the Charge's icon, class badges") end
+			s = At(5, "the Polymorph")
+			if s then r:Verdict(s[1].cc ~= nil, "the Warrior polymorphed, its time on it") end
+			s = At(9.5, "Won and Lost")
+			if s then r:Verdict(s[1].badge == "won" and s[2].badge == "lost", "Won and Lost") end
+			if offline then ns.StopShowMe() end
+			local off = Within(r, 5, function() return not ns.ShowMeRunning("duel") end)
+			r:Verdict(off, offline and "stopped" or "it ended by itself")
+			r:Verdict(not frame:IsShown(), "the plates gone")
+			W().ShowPage(1)
 		end },
 		-- (The user 2026-12-07: "make sure something happens when something is
 		-- both on and off". Each demo in both states: Layout's outlines, the

@@ -209,7 +209,8 @@ do
 	end)())
 	primary:Click()
 	Check("new: Next shows the Visions page", W.Page() == 2)
-	Check("new: Duel has no play button", rows.duel.play == nil)
+	-- (Its pretend duel since 2026-12-08: the user's pick of three.)
+	Check("new: Duel has its play button", rows.duel.play ~= nil)
 	Check("new: Card Vision has its play button", rows.card.play ~= nil)
 	Check("new: no Quest Vision row (Card Vision in its place)", rows.quest == nil)
 	-- (The cards are the settings' Visions hub's sections, in its order, the
@@ -399,6 +400,7 @@ do
 	Check("back: every Vision reads off", on == nil, on)
 	-- (Heal Vision's demo is ShowMe's own party: it plays with Visions out too.)
 	Check("back: no Damage Vision play button with Visions out", Row(ns, "damage").play == nil)
+	Check("back: Duel Vision's pretend duel plays with Visions out (ShowMe's own)", Row(ns, "duel").play ~= nil)
 	Flip(ns, "heal")
 	Closed(ns)
 	Check("back: Visions wanted again", ns.ModuleWanted("visions") == true)
@@ -642,6 +644,54 @@ do
 		ns.StopShowMe()
 		Check("plays: ... gone at its stop", g and not g:IsShown())
 	end
+	-- Duel Vision's pretend duel (2026-12-08), each moment of it as drawn:
+	-- class badges, both hit, the Warrior polymorphed with its time left,
+	-- instants with a name over the newest, then Won and Lost, and gone at its stop.
+	local duel = ns.WelcomeForever.Rows().duel
+	Check("plays: Duel Vision has its play button", duel and duel.play ~= nil)
+	if duel and duel.play then
+		-- (The game's spell names, as the plates read them on the first play.)
+		C_Spell = C_Spell or {}
+		C_Spell.GetSpellName = function(id) return ({ [100] = "Charge", [1715] = "Hamstring" })[id] end
+		duel.play:Click()
+		local at = ns.DuelDemoState
+		local s = at and at(0)
+		Check("plays: duel: playing, two plates", ns.ShowMeRunning("duel") and s and #s == 2)
+		if s and #s == 2 then
+			Check("plays: duel: class badges, full health, no result at the start",
+				s[1].badge == "class" and s[2].badge == "class" and s[1].health == 1 and s[2].health == 1
+				and s[1].result == nil and s[1].cc == nil) -- (an empty font string reads nil)
+			s = at(2.0)
+			Check("plays: duel: the Warrior's Charge shows, its name over it", s[1].instants == 1 and s[1].spell ~= nil,
+				tostring(s[1].instants) .. " " .. tostring(s[1].spell))
+			s = at(5.0)
+			Check("plays: duel: both hurt", s[1].health < 1 and s[2].health < 1, s[1].health .. " " .. s[2].health)
+			Check("plays: duel: the Warrior polymorphed, 2 s left", s[1].cc and math.abs(s[1].cc - 2) < 0.01
+				and s[2].cc == nil, tostring(s[1].cc))
+			Check("plays: duel: up to three instants each", s[1].instants <= 3 and s[2].instants <= 3
+				and s[2].instants >= 1, s[1].instants .. " " .. s[2].instants)
+			s = at(7.5)
+			Check("plays: duel: the polymorph over", s[1].cc == nil)
+			s = at(9)
+			Check("plays: duel: over: Won and Lost, no instants or crowd control",
+				s[1].badge == "won" and s[2].badge == "lost" and s[1].result == "Won" and s[2].result == "Lost"
+				and s[1].instants == 0 and s[2].instants == 0 and s[1].cc == nil and s[2].health < 0.1)
+			s = at(0.5)
+			Check("plays: duel: back to the class badges if asked earlier", s[1].badge == "class" and s[1].result == nil)
+			s = at(3.1)
+			Check("plays: duel: the newest's name over the row (Hamstring)", s[1].spell == "Hamstring"
+				and s[1].instants == 2, tostring(s[1].spell))
+			s = at(7.4)
+			Check("plays: duel: no name where the game gives none (Mortal Strike's), its icon still",
+				s[1].spell == nil and s[1].instants >= 1, tostring(s[1].spell))
+		end
+		local _, frame = at(1)
+		ns.StopShowMe()
+		Check("plays: duel: gone at its stop", ns.DuelDemoState() == nil and frame and not frame:IsShown())
+	end
+	-- (Its look is Duel Vision's own: one table, Effects.lua's ns.DuelLook.)
+	Check("plays: duel: Duel Vision's look shared", type(ns.DuelLook) == "table" and ns.DuelLook.colors
+		and ns.DuelLook.ccSize == 28 and ns.DuelLook.instant == 24)
 	local tint = ns.WelcomeForever.Rows().tint
 	tint.play:Click()
 	local notice = ns.WelcomeForever.Notice()

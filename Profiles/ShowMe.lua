@@ -319,6 +319,269 @@ function ns.HealDemoState()
 	return out, HEAL_HURT
 end
 
+-- Duel Vision: a pretend duel of its own, two nameplates near the top of the
+-- screen in Duel Vision's look (Effects.lua's ns.DuelLook: the duel's colored
+-- border, each one's class badge, the crowd control icon left of it, the
+-- instant spells right of the bar, then Won and Lost). The real one marks
+-- real players' plates in CineMode, which the welcome window keeps off; this
+-- plays anywhere, alone, the user's pick 2026-12-08. Each frame is worked
+-- out from the time alone (DuelAt), so a test can ask any moment of it.
+-- Cost: frames made on its first play; its OnUpdate only while it plays, a
+-- dozen setters a frame, no tables.
+local DUEL_IN, DUEL_OVER, DUEL_OUT, DUEL_END = 0.6, 8.6, 11, 12
+local DUEL_CC_FROM, DUEL_CC_FOR = 4, 3 -- the Warrior polymorphed
+local DUEL_CC_SPELL, DUEL_CC_ICON = 118, "Interface\\Icons\\Spell_Nature_Polymorph"
+-- Each side: name, class, health keys { at, health } (eased between), and
+-- its instant spells { at, spell id, icon if the game won't say }.
+local DUEL_SIDES = {
+	{ name = "Vedeth", class = "WARRIOR", x = -150,
+		health = { { 0, 1 }, { 2.6, 1 }, { 3.6, 0.64 }, { 5.8, 0.64 }, { 6.4, 0.52 } },
+		instants = { { 1.8, 100, "Interface\\Icons\\Ability_Warrior_Charge" },
+			{ 3.0, 1715, "Interface\\Icons\\Ability_ShockWave" },
+			{ 7.3, 12294, "Interface\\Icons\\Ability_Warrior_SavageBlow" } } },
+	{ name = "Maketh", class = "MAGE", x = 150,
+		health = { { 0, 1 }, { 1.9, 1 }, { 3.3, 0.7 }, { 7.3, 0.7 }, { 8.5, 0.04 } },
+		instants = { { 2.6, 122, "Interface\\Icons\\Spell_Frost_FrostNova" },
+			{ 3.5, 1953, "Interface\\Icons\\Spell_Arcane_Blink" },
+			{ 6.0, 2136, "Interface\\Icons\\Spell_Fire_Fireball" } } },
+}
+local DUEL_WINNER = 1
+local DUEL_LIFE, DUEL_FLASH, DUEL_FADE = 4.5, 0.15, 0.4 -- an instant's icon, as Duel Vision's
+-- (A spell's name and icon as the game has them: read once, as the plates are made.)
+local function SpellArt(id, fallback)
+	local SpellName = (C_Spell and C_Spell.GetSpellName) or function(each) return (GetSpellInfo(each)) end
+	local SpellIcon = (C_Spell and C_Spell.GetSpellTexture) or GetSpellTexture
+	local okName, name = pcall(SpellName, id)
+	local okIcon, icon = pcall(SpellIcon, id)
+	return okName and type(name) == "string" and name or "", okIcon and icon or fallback
+end
+local duelFrame
+local duelDemo -- { startAt }
+local function DuelPlates()
+	if duelFrame then return duelFrame.plates end
+	local look = ns.DuelLook
+	duelFrame = CreateFrame("Frame", nil, UIParent)
+	duelFrame:SetSize(1, 1)
+	duelFrame:SetFrameStrata("HIGH")
+	duelFrame.plates = {}
+	local r, g, b = unpack(look.colors[1])
+	for i, side in ipairs(DUEL_SIDES) do
+		local plate = CreateFrame("Frame", nil, duelFrame)
+		plate:SetSize(120, 10)
+		plate:SetPoint("CENTER", duelFrame, "CENTER", side.x, 0)
+		plate.name = plate:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+		plate.name:SetPoint("BOTTOM", plate, "TOP", 0, 4)
+		plate.name:SetText(L[side.name])
+		plate.name:SetTextColor(1, 1, 1)
+		local ground = plate:CreateTexture(nil, "BACKGROUND")
+		ground:SetAllPoints()
+		ground:SetColorTexture(0, 0, 0, 0.7)
+		plate.health = CreateFrame("StatusBar", nil, plate)
+		plate.health:SetAllPoints()
+		plate.health:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
+		plate.health:SetMinMaxValues(0, 1)
+		local color = RAID_CLASS_COLORS and RAID_CLASS_COLORS[side.class]
+		plate.health:SetStatusBarColor(color and color.r or 0, color and color.g or 0.8, color and color.b or 0)
+		-- (The border, badge, result, crowd control and instants: as Effects.lua's Overlay.)
+		local overlay = CreateFrame("Frame", nil, plate)
+		overlay:SetPoint("TOPLEFT", -2, 2)
+		overlay:SetPoint("BOTTOMRIGHT", 2, -2)
+		overlay:SetFrameLevel(plate.health:GetFrameLevel() + 5)
+		for _, edge in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
+			local t = overlay:CreateTexture(nil, "OVERLAY")
+			t:SetColorTexture(1, 1, 1)
+			t:SetVertexColor(r, g, b)
+			if edge == "TOP" or edge == "BOTTOM" then
+				t:SetPoint(edge .. "LEFT")
+				t:SetPoint(edge .. "RIGHT")
+				t:SetHeight(2)
+			else
+				t:SetPoint("TOP" .. edge)
+				t:SetPoint("BOTTOM" .. edge)
+				t:SetWidth(2)
+			end
+		end
+		plate.badge = overlay:CreateTexture(nil, "OVERLAY")
+		plate.badge:SetPoint("RIGHT", overlay, "LEFT", -1, 0)
+		plate.result = overlay:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+		plate.result:SetPoint("TOP", overlay, "BOTTOM", 0, -1)
+		local cc = CreateFrame("Frame", nil, overlay)
+		cc:SetSize(look.ccSize, look.ccSize)
+		cc:SetPoint("RIGHT", plate.badge, "LEFT", -2, 0)
+		local back = cc:CreateTexture(nil, "BACKGROUND")
+		back:SetPoint("TOPLEFT", -1, 1)
+		back:SetPoint("BOTTOMRIGHT", 1, -1)
+		back:SetColorTexture(0, 0, 0, 0.8)
+		cc.icon = cc:CreateTexture(nil, "ARTWORK")
+		cc.icon:SetAllPoints()
+		cc.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+		cc.cooldown = CreateFrame("Cooldown", nil, cc, "CooldownFrameTemplate")
+		cc.cooldown:SetAllPoints()
+		if cc.cooldown.SetHideCountdownNumbers then cc.cooldown:SetHideCountdownNumbers(true) end
+		local front = CreateFrame("Frame", nil, cc)
+		front:SetAllPoints()
+		front:SetFrameLevel(cc.cooldown:GetFrameLevel() + 2)
+		cc.time = front:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+		cc.time:SetPoint("CENTER", 0, 0)
+		cc:Hide()
+		plate.cc = cc
+		plate.slots = {}
+		for s = 1, 3 do
+			local slot = CreateFrame("Frame", nil, overlay)
+			slot:SetSize(look.instant, look.instant)
+			slot:SetPoint("LEFT", s == 1 and overlay or plate.slots[s - 1], "RIGHT", 2, 0)
+			local sb = slot:CreateTexture(nil, "BACKGROUND")
+			sb:SetPoint("TOPLEFT", -1, 1)
+			sb:SetPoint("BOTTOMRIGHT", 1, -1)
+			sb:SetColorTexture(0, 0, 0, 0.8)
+			slot.icon = slot:CreateTexture(nil, "ARTWORK")
+			slot.icon:SetAllPoints()
+			slot.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+			slot:Hide()
+			plate.slots[s] = slot
+		end
+		plate.spell = overlay:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		plate.spell:SetPoint("BOTTOMLEFT", plate.slots[1], "TOPLEFT", 0, 2)
+		plate.spell:SetWordWrap(false)
+		-- (Spell names and icons read once, as the game has them.)
+		plate.art = {}
+		for n, each in ipairs(side.instants) do
+			local name, icon = SpellArt(each[2], each[3])
+			plate.art[n] = { name = name, icon = icon }
+		end
+		duelFrame.plates[i] = plate
+	end
+	duelFrame.ccIcon = select(2, SpellArt(DUEL_CC_SPELL, DUEL_CC_ICON))
+	duelFrame:Hide()
+	return duelFrame.plates
+end
+local function HealthAt(keys, t)
+	for i = #keys, 2, -1 do
+		if t >= keys[i - 1][1] then
+			return Ease(keys[i - 1][2], keys[i][2], keys[i - 1][1], keys[i][1], t)
+		end
+	end
+	return keys[1][2]
+end
+-- An instant's icon's alpha at its age (Duel Vision's: in, a soft blink, out).
+local function InstantAlpha(age)
+	if age < DUEL_FLASH then return age / DUEL_FLASH end
+	local left = DUEL_LIFE - age
+	local wave = 0.85 + 0.15 * math.cos(2 * math.pi * (age - DUEL_FLASH) / 0.6)
+	return wave * math.min(left / DUEL_FADE, 1)
+end
+-- The duel as it is t seconds in.
+local function DuelAt(t)
+	local look = ns.DuelLook
+	local over = t >= DUEL_OVER
+	duelFrame:SetAlpha(t < DUEL_IN and t / DUEL_IN or t > DUEL_OUT and math.max(0, (DUEL_END - t) / (DUEL_END - DUEL_OUT)) or 1)
+	for i, side in ipairs(DUEL_SIDES) do
+		local plate = duelFrame.plates[i]
+		plate.health:SetValue(HealthAt(side.health, t))
+		local state = over and (i == DUEL_WINNER and "won" or "lost") or "class"
+		if plate.state ~= state then
+			plate.state = state
+			local badge = plate.badge
+			if state == "class" then
+				local coords = CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[side.class]
+				badge:SetSize(look.badge, look.badge)
+				badge:SetTexture(look.classes)
+				if coords then badge:SetTexCoord(unpack(coords)) end
+				plate.result:SetText("")
+			else
+				badge:SetSize(look.result, look.result)
+				badge:SetTexture(state == "won" and look.won or look.lost)
+				badge:SetTexCoord(0, 1, 0, 1)
+				plate.result:SetText(state == "won" and L["Won"] or L["Lost"])
+				plate.result:SetTextColor(unpack(state == "won" and look.wonColor or look.lostColor))
+			end
+		end
+		-- (The Warrior's Polymorph: its icon, swipe and time left.)
+		local cc = plate.cc
+		local ccLeft = i == 1 and not over and DUEL_CC_FROM + DUEL_CC_FOR - t
+		if ccLeft and t >= DUEL_CC_FROM and ccLeft > 0 then
+			if not cc:IsShown() then
+				cc.icon:SetTexture(duelFrame.ccIcon)
+				cc.cooldown:SetCooldown(duelDemo.startAt + DUEL_CC_FROM, DUEL_CC_FOR)
+				cc:Show()
+			end
+			cc.left = ccLeft
+			cc.time:SetText(("%.1f"):format(ccLeft))
+		elseif cc:IsShown() then
+			cc.left = nil
+			cc:Hide()
+		end
+		-- (The instants used lately, newest nearest the bar; none once it's over.)
+		local slot = 0
+		for n = #side.instants, 1, -1 do
+			local age = t - side.instants[n][1]
+			if not over and age >= 0 and age < DUEL_LIFE and slot < #plate.slots then
+				slot = slot + 1
+				local each = plate.slots[slot]
+				if each.n ~= n then
+					each.n = n
+					each.icon:SetTexture(plate.art[n].icon)
+				end
+				each:SetAlpha(InstantAlpha(age))
+				each:Show()
+				if slot == 1 then
+					plate.spell:SetText(plate.art[n].name)
+					plate.spell:SetAlpha(each:GetAlpha())
+				end
+			end
+		end
+		plate.shown = slot
+		for s = slot + 1, #plate.slots do
+			plate.slots[s].n = nil
+			plate.slots[s]:Hide()
+		end
+		-- (No name where the game gave none: the icon alone.)
+		plate.spell:SetShown(slot > 0 and (plate.spell:GetText() or "") ~= "")
+	end
+end
+local duelStepFrame = CreateFrame("Frame")
+local function DuelStep()
+	DuelAt(GetTime() - duelDemo.startAt)
+end
+local function StopDuelDemo()
+	if not duelDemo then return end
+	duelDemo = nil
+	ns.SetOnUpdate(duelStepFrame, nil)
+	if duelFrame then duelFrame:Hide() end
+end
+-- (window: the window the demo fades; the duel just under it, clear of the
+-- Playing notice at the top of the screen. With none, a third of the way down.)
+local function StartDuelDemo(window)
+	StopDuelDemo()
+	if not ns.DuelLook then error("no Duel Vision here") end
+	local plates = DuelPlates()
+	duelFrame:ClearAllPoints()
+	if window and window.GetBottom then
+		duelFrame:SetPoint("CENTER", window, "BOTTOM", 0, -50)
+	else
+		duelFrame:SetPoint("CENTER", UIParent, "TOP", 0, -260)
+	end
+	for _, plate in ipairs(plates) do plate.state = nil end
+	duelDemo = { startAt = GetTime() }
+	DuelAt(0)
+	duelFrame:Show()
+	ns.SetOnUpdate(duelStepFrame, DuelStep)
+end
+-- (For the tests: the duel at t seconds in (now when not given), as drawn:
+-- each side's { health, badge ("class", "won" or "lost"), result, crowd control left, instants
+-- shown, spell name }, and the frame.)
+function ns.DuelDemoState(t)
+	if not duelDemo then return nil end
+	if t then DuelAt(t) end
+	local out = {}
+	for i, plate in ipairs(duelFrame.plates) do
+		out[i] = { health = plate.health:GetValue(), badge = plate.state, result = plate.result:GetText(),
+			cc = plate.cc:IsShown() and plate.cc.left or nil, instants = plate.shown,
+			spell = plate.spell:IsShown() and plate.spell:GetText() or nil }
+	end
+	return out, duelFrame
+end
+
 -- Audio: CineMode's music (the Audio page, Effects.lua's ns.UpdateMusic), as
 -- a camera starts it: the game's music switched on at no volume, faded up to
 -- your own, held, faded out, and your settings back (saved as Cinematic saves
@@ -627,9 +890,11 @@ local DEMOS = {
 			StopFade()
 			if ns.DeathVisionTesting() then ns.TestDeathVision() end
 		end },
-	-- (No Duel Vision: it brings back duelists' nameplates in CineMode, which
-	-- the welcome window keeps off; out of it every plate shows. Nothing to
-	-- see here, 2026-11-20: a page link in the shelf's "Also in" line.)
+	-- (Duel Vision: its own pretend duel, above; the window faded. The real
+	-- one needs CineMode and two players near you, 2026-12-08. Like Heal
+	-- Vision's, it plays with Visions left out too: it's ShowMe's own.)
+	duel = { seconds = DUEL_END, fade = true, start = StartDuelDemo, stop = StopDuelDemo,
+		running = function() return duelDemo ~= nil end },
 }
 -- (Visions left out, Modules.lua: their demos gone, so nothing offers them.)
 ns.ModuleLeftOut("visions", function()

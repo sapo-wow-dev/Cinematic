@@ -2091,6 +2091,12 @@ do
 		15487, 18469, 18425, 24259, 18498, 47476, 81261,
 	}
 	local CC_SIZE = 28
+	-- Duel Vision's look: its colors, sizes and art, which the welcome
+	-- window's stand-in duel draws with too (ShowMe.lua), so the two match.
+	local LOOK = { colors = COLORS, ccSize = CC_SIZE, badge = 22, result = 24, instant = 24,
+		classes = "Interface\\TargetingFrame\\UI-Classes-Circles", won = "Interface\\GroupFrame\\UI-Group-LeaderIcon",
+		lost = "Interface\\RaidFrame\\ReadyCheck-NotReady", wonColor = { 1, 0.82, 0 }, lostColor = { 0.6, 0.6, 0.6 } }
+	ns.DuelLook = LOOK
 	local GetSpellName = (C_Spell and C_Spell.GetSpellName) or function(id) return (GetSpellInfo(id)) end
 	local GetSpellIcon = (C_Spell and C_Spell.GetSpellTexture) or GetSpellTexture
 	local ccNames -- [name] = a spell id with it, made on first use
@@ -2445,21 +2451,21 @@ do
 		end
 		local badge, text = overlay.badge, overlay.result
 		if pair.endedAt and info.name and info.name == pair.winner then
-			badge:SetSize(24, 24)
-			badge:SetTexture("Interface\\GroupFrame\\UI-Group-LeaderIcon")
+			badge:SetSize(LOOK.result, LOOK.result)
+			badge:SetTexture(LOOK.won)
 			badge:SetTexCoord(0, 1, 0, 1)
 			badge:SetDesaturated(false)
 			badge:SetVertexColor(1, 1, 1)
 			text:SetText(L["Won"])
-			text:SetTextColor(1, 0.82, 0)
+			text:SetTextColor(unpack(LOOK.wonColor))
 		elseif pair.endedAt and info.name and info.name == pair.loser then
-			badge:SetSize(24, 24)
-			badge:SetTexture("Interface\\RaidFrame\\ReadyCheck-NotReady")
+			badge:SetSize(LOOK.result, LOOK.result)
+			badge:SetTexture(LOOK.lost)
 			badge:SetTexCoord(0, 1, 0, 1)
 			badge:SetDesaturated(false)
 			badge:SetVertexColor(1, 1, 1)
 			text:SetText(pair.fled and L["Fled"] or L["Lost"])
-			text:SetTextColor(0.6, 0.6, 0.6)
+			text:SetTextColor(unpack(LOOK.lostColor))
 		else
 			-- The player's class icon (kept once read, for a plate that's lost
 			-- its unit); the crossed swords from the player frame's combat icon,
@@ -2474,8 +2480,8 @@ do
 			end
 			local coords = CLASS_ICON_TCOORDS and info.class and CLASS_ICON_TCOORDS[info.class]
 			if coords then
-				badge:SetSize(22, 22)
-				badge:SetTexture("Interface\\TargetingFrame\\UI-Classes-Circles")
+				badge:SetSize(LOOK.badge, LOOK.badge)
+				badge:SetTexture(LOOK.classes)
 				badge:SetTexCoord(unpack(coords))
 				badge:SetDesaturated(false)
 				badge:SetVertexColor(1, 1, 1)
@@ -2528,7 +2534,7 @@ do
 	-- row of icons right of the plate's health bar, the newest nearest it with
 	-- its name above, each fading after a few seconds. Made on the first one.
 	do
-		local SIZE, MAX = 24, 3
+		local SIZE, MAX = LOOK.instant, 3
 		-- Each icon's life, as a running-out buff's: in over IN, then blinking
 		-- the rest of the way (down to 0.7 and back, every PERIOD, as the game's
 		-- buff flash), fading away over its last OUT.
