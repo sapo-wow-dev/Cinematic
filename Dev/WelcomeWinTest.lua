@@ -81,6 +81,21 @@ end
 
 local function W() return ns.WelcomeForever end
 local function Window() return W() and W().Window() end
+-- The window, opened if it isn't (/cine welcome demo): a step queued on its
+-- own has no step 1 before it (q42f8 and q9a70 skipped, "no window"). Nil,
+-- with a Skip, where it won't open.
+local function OpenWindow(r)
+	if not (Window() and Window():IsShown()) and W() then
+		ns.HandleSlash("welcome demo")
+		r:Sleep(0.5)
+	end
+	local w = Window()
+	if not (w and w:IsShown()) then
+		r:Skip("no window (/cine welcome demo didn't open it)")
+		return nil
+	end
+	return w
+end
 local function Row(key) return W() and W().Rows()[key] end
 
 local function Text(fs) return fs and fs.GetText and (fs:GetText() or "") or "" end
@@ -998,7 +1013,7 @@ ns.TestKit.Define({
 		end },
 		{ key = "page2", title = "page 2: the Visions", handsOff = true, proven = "qd7ec: nine rows, lines, play buttons, all clear, cards 162 tall", run = function(r)
 			local w = Window()
-			if not (w and w:IsShown()) then return r:Skip("no window (step 1)") end
+			if not (w and w:IsShown()) then w = OpenWindow(r) if not w then return end end
 			local primary, back = W().Buttons()
 			Click(r, primary, "Next")
 			r:Sleep(0.3)
@@ -1052,8 +1067,9 @@ ns.TestKit.Define({
 		end },
 		{ key = "hover", title = "a row's tooltip", handsOff = true, run = function(r)
 			-- (Its words in the game's tooltip since 2026-12-07: the text box went.)
+			if not OpenWindow(r) then return end
 			local row = Row("letterbox")
-			if not row then return r:Skip("no window (step 1)") end
+			if not row then return r:Skip("no Letterbox row") end
 			row:GetScript("OnEnter")(row)
 			r:Verdict(GameTooltip:IsShown() and GameTooltip:IsOwned(row), "pointed at: a tooltip, the Letterbox's")
 			-- (Its lines: the game's own tooltip only; the stand-in's don't hold them.)
@@ -1106,7 +1122,7 @@ ns.TestKit.Define({
 		{ key = "letterbox", title = "Letterbox over a full UI", handsOff = true,
 			proven = "q8415: ticked, bars up, the UI back over them, the layout back", run = function(r)
 			local w = Window()
-			if not (w and w:IsShown()) then return r:Skip("no window (step 1)") end
+			if not (w and w:IsShown()) then w = OpenWindow(r) if not w then return end end
 			r:Require(ns.ModuleLoaded("atmosphere"), "Atmosphere loaded")
 			local S = W().State()
 			-- (Auto-hide UI off leaves the Edit Mode layout alone since 2026-12-07:
@@ -1232,7 +1248,7 @@ ns.TestKit.Define({
 		-- Lost. Offline checks each moment's state; this, where it sits and a shot each.)
 		{ key = "duel", title = "Duel Vision's pretend duel", handsOff = true, run = function(r)
 			local w = Window()
-			if not (w and w:IsShown()) then return r:Skip("no window (step 1)") end
+			if not (w and w:IsShown()) then w = OpenWindow(r) if not w then return end end
 			W().ShowPage(2)
 			local row = Row("duel")
 			r:Verdict(row and row.play ~= nil, "Duel Vision has its eye button")
@@ -1367,7 +1383,7 @@ ns.TestKit.Define({
 		-- UI with CineMode's UI hidden already.)
 		{ key = "demos", title = "every demo shows something, on or off", handsOff = true, run = function(r)
 			local w = Window()
-			if not (w and w:IsShown()) then return r:Skip("no window (step 1)") end
+			if not (w and w:IsShown()) then w = OpenWindow(r) if not w then return end end
 			if W().Page() ~= 1 then W().ShowPage(1) end
 			local real = not ns.noRealLayout
 			local notice = function() return W().Notice() end
@@ -1387,16 +1403,24 @@ ns.TestKit.Define({
 				Click(r, row.play, "Cinematic layout's play button")
 				r:Verdict(ns.ShowMeRunning("layout"), "layout: its demo playing")
 				local g = ns.LayoutGhost and ns.LayoutGhost()
-				local boxes = g and { g.bar1, g.bar2, g.bar3, g.menu, g.bags } or {}
+				local boxes = g and { g.bar1, g.bar2, g.bar3, g.menu, g.bags, g.prd, g.cast } or {}
 				local shown = 0
-				for _, b in ipairs(boxes) do if b:IsVisible() then shown = shown + 1 end end
-				r:Verdict(shown == 5, ("layout: its five outlines shown (%d)"):format(shown))
+				for _, b in pairs(boxes) do if b:IsVisible() then shown = shown + 1 end end
+				-- (The PRD and the cast bar on it too, where the client has a PRD,
+				-- the user 2026-12-08: the layout puts it in the middle.)
+				local want = _G.PersonalResourceDisplayFrame and 7 or 5
+				r:Verdict(shown == want, ("layout: its %d outlines shown (%d)"):format(want, shown))
+				if g and want == 7 then
+					r:Verdict(g.prd.text:GetText() == ns.L["Personal Resource Display"]
+						and g.cast.text:GetText() == ns.L["Cast bar"], ("layout: middle named %s, %s"):format(
+						tostring(g.prd.text:GetText()), tostring(g.cast.text:GetText())))
+				end
 				if g then
 					local t1, t2, t3 = g.bar1.text:GetText(), g.bar2.text:GetText(), g.bar3.text:GetText()
 					r:Verdict(t1 == ns.L["Action bar 1"] and t2 == ns.L["Action bar 2"] and t3 == ns.L["Action bar 3"],
 						("layout: bars named %s, %s, %s"):format(tostring(t1), tostring(t2), tostring(t3)))
 				end
-				if real and shown == 5 then
+				if real and shown == want then
 					local mid = (g.bar1:GetLeft() + g.bar3:GetRight()) / 2
 					local screen = (g:GetLeft() + g:GetRight()) / 2
 					r:Verdict(math.abs(mid - screen) < 2, ("layout: bars 1-3 centered (%.1f off)"):format(mid - screen))
@@ -1405,6 +1429,38 @@ ns.TestKit.Define({
 					r:Verdict(g.bags:GetBottom() >= g.menu:GetTop(), "layout: the bags over the menu")
 					r:Log(("layout: bar 1 %.0f x %.0f, menu %.0f x %.0f, bags %.0f x %.0f"):format(g.bar1:GetWidth(),
 						g.bar1:GetHeight(), g.menu:GetWidth(), g.menu:GetHeight(), g.bags:GetWidth(), g.bags:GetHeight()))
+					if want == 7 then
+						local pmid = (g.prd:GetLeft() + g.prd:GetRight()) / 2
+						r:Verdict(math.abs(pmid - screen) < 2, ("layout: the PRD centered (%.1f off)"):format(pmid - screen))
+						r:Verdict(g.prd:GetBottom() > g.bar2:GetTop() and g.cast:GetBottom() > g.prd:GetTop()
+							and g.cast:GetTop() < g:GetTop() / 2, ("layout: bar 2, PRD, cast bar bottom up, under the "
+							.. "middle (bar 2 top %.0f, PRD %.0f-%.0f, cast %.0f-%.0f, screen %.0f)"):format(g.bar2:GetTop(),
+							g.prd:GetBottom(), g.prd:GetTop(), g.cast:GetBottom(), g.cast:GetTop(), g:GetTop()))
+						-- (Every name inside its outline: the cast bar's ran over its
+						-- 11-high box, run q1a8f's shot.)
+						local over = {}
+						for _, box in ipairs({ g.bar1, g.bar2, g.bar3, g.menu, g.bags, g.prd, g.cast }) do
+							if box.text:GetStringHeight() > box:GetHeight() or box.text:GetStringWidth() > box:GetWidth() then
+								over[#over + 1] = ("%s (%.0f x %.0f in %.0f x %.0f)"):format(box.text:GetText(),
+									box.text:GetStringWidth(), box.text:GetStringHeight(), box:GetWidth(), box:GetHeight())
+							end
+						end
+						r:Verdict(#over == 0, "layout: every name fits its outline" .. (#over > 0
+							and (": " .. table.concat(over, ", ")) or ""))
+						-- (The outline against the real PRD, in screen pixels: the same
+						-- spot only with Cinematic's layout on and the PRD showing.)
+						local prd = _G.PersonalResourceDisplayFrame
+						local okB, bottom = pcall(function() return prd:GetBottom() * prd:GetEffectiveScale() end)
+						local ghostBottom = g.prd:GetBottom() * g:GetEffectiveScale()
+						local active = ns.ActiveLayoutName and ns.ActiveLayoutName()
+						r:Log(("layout: real PRD shown %s, bottom %s px, outline %.0f px; nameplateShowSelf %s; layout %s")
+							:format(tostring(prd:IsShown()), okB and bottom and ("%.0f"):format(bottom) or "?", ghostBottom,
+							tostring(GetCVar("nameplateShowSelf")), tostring(active)))
+						if active == ns.LAYOUT_NAME and prd:IsShown() and okB and bottom then
+							r:Verdict(math.abs(bottom - ghostBottom) < 6, ("layout: the PRD outline on the real PRD "
+								.. "(%.0f px off)"):format(ghostBottom - bottom))
+						end
+					end
 				end
 				r:Shot("the layout demo's outlines")
 				Stop("layout")
@@ -1528,7 +1584,7 @@ ns.TestKit.Define({
 		-- it by their own flag already.)
 		{ key = "fadeall", title = "every demo fades the window", handsOff = true, run = function(r)
 			local w = Window()
-			if not (w and w:IsShown()) then return r:Skip("no window (step 1)") end
+			if not (w and w:IsShown()) then w = OpenWindow(r) if not w then return end end
 			local SKIP = { shoulder = true, auto = true }
 			local tried, done = 0, {}
 			for _, page in ipairs({ 1, 2 }) do
@@ -1571,7 +1627,7 @@ ns.TestKit.Define({
 		{ key = "lengths", title = "each Vision demo ends as its time-left line empties", handsOff = true,
 			run = function(r)
 			local w = Window()
-			if not (w and w:IsShown()) then return r:Skip("no window (step 1)") end
+			if not (w and w:IsShown()) then w = OpenWindow(r) if not w then return end end
 			local EACH = { { "shoulder", 1 }, { "damage", 2 }, { "roll", 2 }, { "death", 2 }, { "tele", 2 },
 				{ "emote", 2 } }
 			local timed = 0
@@ -1695,7 +1751,7 @@ ns.TestKit.Define({
 		{ key = "groups", title = "Cinematic layout's hover groups: Retail group on, Classic off", handsOff = true,
 			run = function(r)
 			local w = Window()
-			if not (w and w:IsShown()) then return r:Skip("no window (step 1)") end
+			if not (w and w:IsShown()) then w = OpenWindow(r) if not w then return end end
 			local row = Row("layout")
 			if not row then return r:Skip("no Cinematic layout row (no Edit Mode here)") end
 			if W().Page() ~= 1 then W().ShowPage(1) end
@@ -1778,7 +1834,7 @@ ns.TestKit.Define({
 		{ key = "reloadwhy", title = "Cinematic layout: what asks for a reload, and does a new layout apply without one", handsOff = true,
 			run = function(r)
 			local w = Window()
-			if not (w and w:IsShown()) then return r:Skip("no window (step 1)") end
+			if not (w and w:IsShown()) then w = OpenWindow(r) if not w then return end end
 			local row = Row("layout")
 			if not row then return r:Skip("no Cinematic layout row (no Edit Mode here)") end
 			r:Require(not InCombatLockdown(), "out of a fight")
@@ -1904,7 +1960,7 @@ ns.TestKit.Define({
 		{ key = "nolayout", title = "Cinematic layout with no layout made yet: made, applied without a reload?", handsOff = true,
 			run = function(r)
 			local w = Window()
-			if not (w and w:IsShown()) then return r:Skip("no window (step 1)") end
+			if not (w and w:IsShown()) then w = OpenWindow(r) if not w then return end end
 			local row = Row("layout")
 			if not row then return r:Skip("no Cinematic layout row (no Edit Mode here)") end
 			if ns.noRealLayout then return r:Skip("offline: no real Edit Mode") end
@@ -1981,7 +2037,7 @@ ns.TestKit.Define({
 		-- layout after a real reload: what the reload changes.)
 		{ key = "reloaddiff", title = "Cinematic layout made fresh: every frame and the XP bar, then Reload", run = function(r)
 			local w = Window()
-			if not (w and w:IsShown()) then return r:Skip("no window (step 1)") end
+			if not (w and w:IsShown()) then w = OpenWindow(r) if not w then return end end
 			local row = Row("layout")
 			if not row then return r:Skip("no Cinematic layout row (no Edit Mode here)") end
 			if ns.noRealLayout then return r:Skip("offline: no real Edit Mode") end
@@ -2363,7 +2419,7 @@ ns.TestKit.Define({
 		end },
 		{ key = "close", title = "closed with every Vision off", handsOff = true, proven = "qa949: Visions left out, no box, Cinematic on", run = function(r)
 			local w = Window()
-			if not (w and w:IsShown()) then return r:Skip("no window (step 1)") end
+			if not (w and w:IsShown()) then w = OpenWindow(r) if not w then return end end
 			if W().Page() ~= 2 then Click(r, (W().Buttons()), "Next") end
 			r:Sleep(0.3)
 			local wanted = ns.ModuleWanted("visions")

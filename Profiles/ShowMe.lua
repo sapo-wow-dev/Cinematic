@@ -773,6 +773,12 @@ local function LayoutStart()
 		ghost.bar1, ghost.bar2, ghost.bar3 = GhostBox(L["Action bar 1"]), GhostBox(L["Action bar 2"]),
 				GhostBox(L["Action bar 3"])
 		ghost.menu, ghost.bags = GhostBox(L["Menu"]), GhostBox(L["Bags"])
+		-- (The centre stack's personal resource display and the cast bar on
+		-- it, the user 2026-12-08: the layout puts the PRD there, and the demo
+		-- didn't say so. Only on a client with one, as DESIGN has it.)
+		if _G.PersonalResourceDisplayFrame then
+			ghost.prd, ghost.cast = GhostBox(L["Personal Resource Display"]), GhostBox(L["Cast bar"])
+		end
 	end
 	-- (Not a child of UIParent: the UI faded, the outlines still show.)
 	ghost:SetScale(UIParent:GetEffectiveScale())
@@ -797,8 +803,35 @@ local function LayoutStart()
 	ghost.bags:SetSize(bw, bh)
 	ghost.bags:ClearAllPoints()
 	ghost.bags:SetPoint("BOTTOMRIGHT", ghost.menu, "TOPRIGHT", 0, 4)
+	-- The centre stack as DESIGN builds it on bar 2, screen-centred: the swing
+	-- timers (6, 4, 4 apart), the Cooldown Manager's two rows (6, 4), then the
+	-- PRD 4 up and the cast bar 16 over it. Not drawn: the rows under the PRD,
+	-- only their heights (the game's frames', as the layout stacks them).
+	if ghost.prd then
+		local y = GHOST_UP + 2 * b + g + 6
+		for i, name in ipairs({ "SwingTimerRangedFrame", "SwingTimerOffHandFrame", "SwingTimerMainHandFrame" }) do
+			local _, h = GhostSize(_G[name], 1, 10)
+			y = y + h + (i < 3 and 4 or 6)
+		end
+		for _, name in ipairs({ "UtilityCooldownViewer", "EssentialCooldownViewer" }) do
+			local _, h = GhostSize(_G[name], 1, 40)
+			y = y + h + 4
+		end
+		local pw, ph = GhostSize(_G.PersonalResourceDisplayFrame, 200, 40)
+		ghost.prd:SetSize(pw, ph)
+		ghost.prd:ClearAllPoints()
+		ghost.prd:SetPoint("BOTTOM", ghost, "BOTTOM", 0, y)
+		local cw, ch = GhostSize(_G.PlayerCastingBarFrame, 200, 14)
+		-- (Tall enough for its name: the game's bar is 11 high, its label ran
+		-- over the outline, run q1a8f's shot.)
+		ghost.cast:SetSize(cw, math.max(ch, ghost.cast.text:GetStringHeight() + 6))
+		ghost.cast:ClearAllPoints()
+		ghost.cast:SetPoint("BOTTOM", ghost.prd, "TOP", 0, 16)
+	end
 	ghost:Show()
-	ns.Log("showme", ("layout: outlines drawn, button %.1f"):format(b))
+	ns.Log("showme", ("layout: outlines drawn, button %.1f%s"):format(b, ghost.prd
+		and (", PRD %.0f x %.0f at %.0f up"):format(ghost.prd:GetWidth(), ghost.prd:GetHeight(), ghost.prd:GetBottom() or -1)
+		or ", no PRD"))
 end
 local function LayoutStop()
 	if ghost then ghost:Hide() end

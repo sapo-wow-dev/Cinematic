@@ -2520,6 +2520,7 @@ do
 		ns.db.letterboxPage = on
 		if on then
 			ns.db.letterbox = true
+			ns.db.letterboxAlways = true -- (in fights too: StartNewPlayer's note)
 			if not S.iface then ns.db.outsideCineLetterbox = true end
 		end
 		Commit()
@@ -3183,6 +3184,10 @@ do
 		end
 		for _, v in ipairs(VISION_ROWS) do db[v.setting] = false end
 		db.shoulderCam = false
+		-- (The letterbox up through fights too, its Show in row Always: the
+		-- default's Out of fights took it away as one started, the user
+		-- 2026-12-08. As its switch, SET.letterbox.)
+		db.letterboxAlways = true
 		ns.ApplyPart("camera", "lite")
 		if ns.SetModuleWanted then ns.SetModuleWanted("qol", false) end
 		ns.Log("state", "welcome: a new player's start on " .. name)
@@ -3217,7 +3222,7 @@ do
 				tip = "Gives every zone and hour its own mood. The world's colors shift with the time of day and " ..
 					"the zone, with darker edges and weather to match." },
 			{ key = "letterbox", label = "Letterbox", demo = "bars",
-				tip = "Makes your game look like a movie. Black bars sit at the top and bottom of the screen, and some cards and messages show in them." },
+				tip = "Makes your game look like a movie. Black bars sit at the top and bottom of the screen, fights too, and some cards and messages show in them." },
 		} },
 	}
 	-- Page 1's cards, then page 2's.

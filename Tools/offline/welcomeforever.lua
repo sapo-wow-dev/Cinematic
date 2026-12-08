@@ -251,6 +251,8 @@ do
 			tostring(S.atmo), tostring(S.tint), tostring(S.letterbox), tostring(S.auto)))
 	Check("new: Shoulder Cam off", S.shoulder == false and db.shoulderCam == false)
 	Check("new: Auto-hide UI on, Cinematic layout off", S.iface and S.layout == "default", S.layout)
+	-- (The letterbox up through fights too: its Show in row Always, the user 2026-12-08.)
+	Check("new: the letterbox stays up in fights (row Always)", db.letterboxAlways == true, tostring(db.letterboxAlways))
 	-- (No card switches since 2026-12-07: a part's rows decide it.)
 	for i, card in ipairs(W.Cards(1)) do Check("new: card " .. i .. " has no switch", card.switch == nil) end
 	for i, card in ipairs(W.Cards(1)) do
@@ -688,6 +690,10 @@ do
 	Check("partback: Tint on: Atmosphere on", ns.db.visualEffects == true and ns.db.tintPage == true and S.atmo)
 	Check("partback: Letterbox stays off as it read", ns.db.letterboxPage == false and not S.letterbox)
 	Check("partback: the card's title lit again", not ns.WelcomeForever.Cards(1)[3].off)
+	ns.db.letterboxAlways = false
+	Flip(ns, "letterbox")
+	Check("partback: Letterbox on: up in fights too (row Always)", ns.db.letterboxPage == true
+		and ns.db.letterboxAlways == true, tostring(ns.db.letterboxAlways))
 	Closed(ns)
 	Check("partback: Atmosphere wanted again", ns.ModuleWanted("atmosphere") == true)
 	Check("partback: asked to reload", Has(popups, "reload"), table.concat(popups, ","))
@@ -985,6 +991,13 @@ do
 			and g.bar1 and g.bar3 and g.menu and g.bags)
 		Check("plays: Layout's bars named Action bar 1, 2, 3", g and g.bar1.text:GetText() == ns.L["Action bar 1"]
 			and g.bar2.text:GetText() == ns.L["Action bar 2"] and g.bar3.text:GetText() == ns.L["Action bar 3"])
+		-- (The PRD and the cast bar on it, outlined where the client has a PRD:
+		-- the layout puts it in the middle, the user 2026-12-08.)
+		Check("plays: Layout's middle: the PRD and cast bar outlined (none without a PRD)",
+			g and ((_G.PersonalResourceDisplayFrame and g.prd and g.cast
+				and g.prd.text:GetText() == ns.L["Personal Resource Display"] and g.cast.text:GetText() == ns.L["Cast bar"])
+				or (not _G.PersonalResourceDisplayFrame and not g.prd)),
+			tostring(_G.PersonalResourceDisplayFrame ~= nil) .. " " .. tostring(g and g.prd ~= nil))
 		ns.StopShowMe()
 		Check("plays: ... gone at its stop", g and not g:IsShown())
 		-- (A left click on the row, not just its eye, plays the demo, the user
