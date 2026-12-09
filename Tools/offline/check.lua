@@ -37,9 +37,14 @@ local RUNS = {
 -- One run (lua5.1 check.lua <client> <toc> [class]): its lines, tab-separated.
 if arg[1] and not update then
 	local client, toc, class = arg[1], arg[2], arg[3]
-	local ns, wow = dofile("Tools/offline/load.lua")(client, toc, class and function()
-		UnitClass = function() return class:lower(), class end -- luacheck: ignore 121
-	end or nil)
+	-- (Every part loaded, so every page is checked: a new install starts
+	-- without Quality of Life since 2026-12-09 (Modules.lua's OFF_FOR_NEW).
+	-- Still a fresh install to Core.lua: resetKept, as Reset addon leaves it,
+	-- with Load Quality of Life ticked.)
+	local ns, wow = dofile("Tools/offline/load.lua")(client, toc, function()
+		rawset(_G, "CinematicDB", { loadQoL = true, resetKept = true })
+		if class then UnitClass = function() return class:lower(), class end end -- luacheck: ignore 121
+	end)
 	for _, warning in ipairs(wow.warnings) do
 		-- (The minimap button compares the stand-in's numbers: not the addon's.)
 		if not warning:find("^PLAYER_LOGIN: MinimapButton") then print("problem\t" .. warning) end

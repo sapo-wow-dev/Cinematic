@@ -6825,6 +6825,8 @@ ticker:SetScript("OnEvent", ns.Profiled("Core events", function(self, event, arg
 		ns.newInstall = CinematicDB == nil or CinematicDB.resetKept == true
 		CinematicDB = CinematicDB or {}
 		CinematicDB.resetKept = nil
+		-- (A new install starts with Quality of Life left out: Modules.lua's OFF_FOR_NEW.)
+		if ns.newInstall and ns.NewInstallParts then ns.NewInstallParts(CinematicDB) end
 		ns.db = CinematicDB
 		-- Floating world text (the XP gained over you, and damage numbers with it:
 		-- one font) drawn in a font whose letters are specks too small to see.

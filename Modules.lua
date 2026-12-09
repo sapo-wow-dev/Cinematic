@@ -385,11 +385,31 @@ local function Run(fn)
 	end)
 end
 
--- Whether the saved settings want this part (true before they arrive).
+-- Parts a new install starts without (the user 2026-12-09: "i want QoL off
+-- by default from now on", new installs only). A player who has Cinematic
+-- keeps theirs: no saved choice still means wanted for them. A new install
+-- is told by no saved settings as the parts start (RunModules, before Core
+-- makes CinematicDB), and its choice saved by ns.NewInstallParts (Core.lua,
+-- as it makes them), so it stays left out at the next login.
+local OFF_FOR_NEW = { qol = true }
+local freshStart = false
+
+-- Whether the saved settings want this part (true before they arrive, but a
+-- new install's OFF_FOR_NEW parts once RunModules has seen no settings).
 function ns.ModuleWanted(name)
 	local key = PARTS[name]
 	local db = _G.CinematicDB
-	return not (key and type(db) == "table" and db[key] == false)
+	if type(db) ~= "table" then return not (freshStart and OFF_FOR_NEW[name]) end
+	return not (key and db[key] == false)
+end
+
+-- A new install's (or Reset addon's: Core.lua's ns.newInstall) parts left
+-- out, saved: only where nothing's chosen yet. Once, at ADDON_LOADED.
+function ns.NewInstallParts(db)
+	for name in pairs(OFF_FOR_NEW) do
+		local key = PARTS[name]
+		if key and db[key] == nil then db[key] = false end
+	end
 end
 
 -- Whether this part's code is running (false: left out, or not yet started).
@@ -483,6 +503,7 @@ function ns.RunModules()
 	-- Core.lua's ns.db and the language, as the files saw it when loading.)
 	ns.moduleStart = { db = ns.db ~= nil, locale = ns.locale, combat = InCombatLockdown and InCombatLockdown() or false,
 		saved = type(_G.CinematicDB) == "table" }
+	freshStart = not ns.moduleStart.saved -- (a new install: OFF_FOR_NEW's parts not started)
 	for name in pairs(PARTS) do loaded[name] = ns.ModuleWanted(name) end
 	local list = queue
 	queue = nil

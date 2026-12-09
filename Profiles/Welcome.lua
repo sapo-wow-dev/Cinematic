@@ -2262,8 +2262,8 @@ end)
 -- profile of the player's own (a built-in's first change makes "My setup",
 -- as Customize does), so a player on Subtle, Balanced or Cinema sees their
 -- setup, not a reset. A new player starts on "My setup" from the defaults:
--- page 1 on but the Shoulder Cam, Auto Cams on Sometimes, every Vision off,
--- Quality of Life left out from their next login.
+-- page 1 on but the Shoulder Cam, Auto Cams on Sometimes, every Vision off.
+-- (Quality of Life: a new install starts without it, Modules.lua.)
 -- Closing (the X, Escape, Done) keeps what's shown. Then a part with nothing
 -- on (no Vision; Cameras or Atmosphere with both rows switched off here) is left out from the
 -- next login, no reload asked; one brought back asks to reload (Modules.lua's
@@ -3294,7 +3294,10 @@ do
 		-- 2026-12-08. As its switch, SET.letterbox.)
 		db.letterboxAlways = true
 		ns.ApplyPart("camera", "lite")
-		if ns.SetModuleWanted then ns.SetModuleWanted("qol", false) end
+		-- (Quality of Life: no longer left out here. A new install starts
+		-- without it (Modules.lua's OFF_FOR_NEW); a player who installed before
+		-- and never picked a profile keeps it, since it ran for them all along.
+		-- The user 2026-12-09.)
 		ns.Log("state", "welcome: a new player's start on " .. name)
 		return true
 	end

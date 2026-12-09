@@ -249,6 +249,12 @@ end
 local db
 if phase == "off" or phase == "back" then
 	db = (assert(loadfile(tmp))())
+elseif phase == "on" then
+	-- (Every part loaded to start: a new install starts without Quality of
+	-- Life since 2026-12-09 (Modules.lua's OFF_FOR_NEW), so its Load box
+	-- ticked, as a player who has it. Left out, picking Balanced asked to
+	-- reload to load it.)
+	db = { loadQoL = true }
 end
 
 -- The defaults each part adds, found the old way (every DEFAULTS key before

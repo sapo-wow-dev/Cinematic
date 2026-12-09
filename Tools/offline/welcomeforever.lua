@@ -4,6 +4,9 @@
 --            Shoulder Cam, Auto Cams on Sometimes, every Vision off, Quality
 --            of Life left out; closed with nothing on page 2: Visions left out,
 --            no reload asked
+--   qolnew   Quality of Life off for a new install from its first session
+--            (never started, saved left out); a player who installed before
+--            keeps it, picked or not, the welcome's start too
 --   off      Tint off, Auto-hide UI off with the Letterbox on
 --            (outsideCineLetterbox ticked), then Letterbox and Auto Cams off:
 --            Atmosphere and Cameras off (their cards' titles dimmed), left out at the close
@@ -749,6 +752,32 @@ do
 	Check("partback: asked to reload", Has(popups, "reload"), table.concat(popups, ","))
 	Check("partback: Cameras untouched: still wanted", ns.ModuleWanted("cameras") == true)
 	Check("partback: ... its master as it was", ns.db.cameraModes == false)
+end
+
+-- qolnew: Quality of Life off by default for new installs only (the user
+-- 2026-12-09, "i want QoL off by default from now on", then "new installs
+-- only"). A new install never starts it, even its first session, and saves
+-- it left out; a player with saved settings keeps it, and the welcome's start
+-- for one who never picked (QoL ran for them all along) leaves it alone.
+do
+	print("== qolnew")
+	-- (Its saved key, Modules.lua's PARTS: loadQoL, capital L.)
+	local KEY = "loadQoL"
+	local ns = Load("forever")
+	Check("qolnew: a new install: Quality of Life not started this session", not ns.ModuleLoaded("qol"))
+	Check("qolnew: ... and saved left out", ns.db[KEY] == false and not ns.ModuleWanted("qol"), tostring(ns.db[KEY]))
+	local old = Load("forever", { profileChosen = true, gameSettingsNoticeSeen = true })
+	Check("qolnew: a player with saved settings: Quality of Life wanted and started", old.ModuleWanted("qol")
+		and old.ModuleLoaded("qol") and old.db[KEY] == nil, tostring(old.db[KEY]))
+	local unpicked = Load("forever", { profileChosen = false, gameSettingsNoticeSeen = true })
+	unpicked.WelcomeForever.Show()
+	Check("qolnew: never picked, started by the welcome: on My setup", unpicked.ActiveProfile() == "My setup",
+		unpicked.ActiveProfile())
+	Closed(unpicked)
+	Check("qolnew: ... Quality of Life kept", unpicked.ModuleWanted("qol") and unpicked.db[KEY] ~= false,
+		tostring(unpicked.db[KEY]))
+	local unticked = Load("forever", { profileChosen = true, [KEY] = false })
+	Check("qolnew: left out by the player: stays out", not unticked.ModuleWanted("qol") and not unticked.ModuleLoaded("qol"))
 end
 
 -- questkeep: the welcome audit 2026-12-09. Visions are decided at the close
