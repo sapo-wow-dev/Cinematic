@@ -496,7 +496,7 @@ end
 -- game's kind (nil: a sample), theirs (the mirror's: the game's new text as
 -- read, TheirNew; only on the mirror's board). Gives the text (nil: merged
 -- into one already up).
-local MirrorPlace -- (below)
+local MirrorPlace, screen -- (below: the mirror's place, the screen's board)
 local function Show(board, words, group, crit, r, g, b, kind, theirs)
 	local db = DB()
 	-- (Merge repeats: the same kind, not a crit, just shown: that one counts
@@ -573,11 +573,14 @@ local function Show(board, words, group, crit, r, g, b, kind, theirs)
 		local game = _G.CombatText
 		local y = MirrorStart(board, game, gameCrit)
 		if not y then
-			-- (Unread: back to the pool, drawn by no one; counted.)
+			-- (Unread: back to the pool, counted, and drawn on the screen's
+			-- board with the worked-out motion, as one with none to read. Was
+			-- drawn by no one, the game's own hidden: that text lost. Audit
+			-- 2026-12-09, Tools/audits/2026-12-09-self-text-mirror-unread.md.)
 			text:Hide()
 			board.pool[#board.pool + 1] = text
 			stats.mirrorUnread = (stats.mirrorUnread or 0) + 1
-			return nil
+			return Show(screen, words, group, crit, r, g, b, kind)
 		end
 		text.mirror, text.exact = true, exact
 		text.scrollTime, text.scrollFunction, text.isCrit = theirs.late or 0, theirs.scroll, gameCrit or nil
@@ -743,7 +746,7 @@ local layer = CreateFrame("Frame", "CinematicSelfText", UIParent)
 layer:SetAllPoints(UIParent)
 layer:SetFrameStrata("HIGH")
 layer:Hide()
-local screen = NewBoard(layer, UIParent, 1, function()
+screen = NewBoard(layer, UIParent, 1, function()
 	if DB().selfTextFollow ~= false and ns.ShoulderYouShift then return ns.ShoulderYouShift() or 0 end
 	return 0
 end)
@@ -914,16 +917,23 @@ end
 -- the game's own text read; else the screen's.
 local function Draw(message)
 	local group, crit = Classify(message)
-	if not Shows(group) or By() ~= "ours" or message.words == nil or message.mirror == "dropped" then
+	-- (The game drew none, its 20 up: mirrored, so none of ours. Only for
+	-- motion The game's: another motion is ours, the game's limit isn't. Was
+	-- dropped for every motion, audit 2026-12-09.)
+	local motion = MotionOf(group)
+	if not Shows(group) or By() ~= "ours" or message.words == nil
+		or (message.mirror == "dropped" and motion == "game") then
 		Drop()
 		return
 	end
 	local r, g, b = ColorOf(group, message.r, message.g, message.b)
-	if message.mirror == "read" and MotionOf(group) == "game" then
+	if message.mirror == "read" and motion == "game" then
 		-- (Drawn a frame after the game's, Settle: the game's has moved that
 		-- long already; ours starts as far along.)
 		message.late = GetTime() - message.at
-		if Show(mirror, message.words, group, crit, r, g, b, message.kind, message) then
+		-- (Unread, it's drawn on the screen's board instead: not counted here.)
+		local text = Show(mirror, message.words, group, crit, r, g, b, message.kind, message)
+		if text and text.mirror then
 			stats.mirrored = (stats.mirrored or 0) + 1
 		end
 	else

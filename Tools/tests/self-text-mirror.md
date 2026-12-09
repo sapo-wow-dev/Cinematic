@@ -20,6 +20,7 @@ shift added.
 | Q5 | Pixels: ours (150 right) the same top, height and climb as the game's within 1 px, at 0.15 and 1.4 s, out of and in a fight, stacked ones too? | Rows (px, 3440x1440): 0.18 s bottoms 1037/1037; 1.4 s 993/993 and 864/864; fight 0.16 s three stacked rows 879-900/878-899, 908-929/908-929, 1021-1042/1020-1042; fight 1.4 s 845-865/842-863 (ours 2-3 px = one frame ahead). Fix: step ours from a HookScript on the game's own OnUpdate (same elapsed, same frame) | qf469 |
 | Q6 | Does SetFontObject reset a pooled text's SetTextHeight (does the game's start differ after the first message)? Seen in Q5's stacked texts. | stacked rows level, so no | qf469 |
 | Q7 | Crit pop (30-60-30 from the top) and Fountain mode | not seen: no crit in qf469, float mode 1 | |
+| Q8 | A message the mirror can't use (start unread, or the game's 20 up with a kind on another motion): drawn on the screen's board by the worked-out motion, where the game's would be? (audit 2026-12-09, Tools/audits/2026-12-09-self-text-mirror-unread.md; offline only) | open | |
 
 ## Built (2026-12-09, after qf469)
 - Style/SelfTextStyle.lua: the mirror (TheirNew, TwinBottom, MirrorStart, MirrorPlace, MirrorStep). Its own board on
