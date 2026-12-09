@@ -16,7 +16,11 @@
 -- part. ae2cda8: field '?' said nothing.)
 
 local client = arg and arg[1] or "forever"
-local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
+local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function()
+	-- (A fresh install with Load Quality of Life ticked: a new install starts
+	-- without it since 2026-12-09, Modules.lua's OFF_FOR_NEW, as check.lua.)
+	rawset(_G, "CinematicDB", { loadQoL = true, resetKept = true })
+end)
 
 local KINDS = {
 	missingNs = false, -- (ns.Resume itself gone)

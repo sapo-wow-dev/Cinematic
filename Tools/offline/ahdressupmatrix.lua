@@ -18,6 +18,9 @@ local client = arg and arg[1] or "forever"
 local combat = false
 local setups, closes, reparents = 0, 0, 0
 local ns, wow = dofile("Tools/offline/load.lua")(client, nil, function()
+	-- (A fresh install with Load Quality of Life ticked: a new install starts
+	-- without it since 2026-12-09, Modules.lua's OFF_FOR_NEW, as check.lua.)
+	rawset(_G, "CinematicDB", { loadQoL = true, resetKept = true })
 	-- luacheck: push ignore 111 112 113 121 122
 	InCombatLockdown = function() return combat end
 	C_Timer.After = function(_, fn) fn() end
