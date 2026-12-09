@@ -167,7 +167,8 @@ for _, client in ipairs({ "era" }) do
 	w:Hide()
 
 	-- Step 5 alone: Auto-Hide UI and Blank Slate turn every wheel and the
-	-- Keyboard Map off, Balanced has them on; nothing to click, done, put back.
+	-- Keyboard Map off, Balanced too (Quality of life off in every profile
+	-- since 400907d7); nothing to click, done, put back.
 	CinematicDB.profilePartsTestResume = nil
 	-- (The Keyboard Map built: no keys bound, no stances.)
 	GetNumShapeshiftForms = function() return 0 end
@@ -190,7 +191,7 @@ for _, client in ipairs({ "era" }) do
 	for _, line in ipairs(log or {}) do
 		if line:find("verdict FAIL") then Check("step 5 verdict", false, line) end
 	end
-	for _, what in ipairs({ "Auto%-Hide UI: all 8 off", "Blank Slate: all 8 off", "Balanced: all 8 on",
+	for _, what in ipairs({ "Auto%-Hide UI: all 8 off", "Blank Slate: all 8 off", "Balanced: all 8 off",
 		"Auto%-Hide UI: Your wheels link reads off", "Blank Slate: Keyboard Map link reads off",
 		"Auto%-Hide UI: the open Keyboard Map closed", "Blank Slate: the Keyboard Map won't open" }) do
 		Check("step 5: " .. what:gsub("%%", ""), Has(log, "PASS offswitches: " .. what) ~= nil)

@@ -41,6 +41,11 @@ local PARTS = {}
 for _, part in ipairs({ "visions", "cameras", "style", "atmosphere" }) do
 	if ns.MODULE_KEYS and ns.MODULE_KEYS[part] then PARTS[#PARTS + 1] = part end
 end
+-- (The parts kept and put back: PARTS and Quality of Life, which the
+-- profiles' picks leave out too. Not in PARTS: its words aren't the box's.)
+local KEPT = {}
+for _, part in ipairs(PARTS) do KEPT[#KEPT + 1] = part end
+if ns.MODULE_KEYS and ns.MODULE_KEYS.qol then KEPT[#KEPT + 1] = "qol" end
 -- (Modules.lua's reasons, ns.ReloadReasons: "Reload now to unload Visions, Cameras, Atmosphere".)
 local NAMES = { visions = "Visions", cameras = "Cameras", style = "Style", atmosphere = "Atmosphere" }
 local function Words(kind, parts)
@@ -378,7 +383,7 @@ ns.TestKit.Define({
 			if saved ~= nil and ns.db.profiles then ns.db.profiles[name] = saved ~= false and Copy(saved) or nil end
 		end
 		local reload = false
-		for _, part in ipairs(PARTS) do
+		for _, part in ipairs(KEPT) do
 			local was = extra["wanted:" .. part]
 			if was ~= nil and ns.ModuleWanted(part) ~= was then
 				ns.SetModuleWanted(part, was)
@@ -399,7 +404,7 @@ ns.TestKit.Define({
 			r:Require(not (ns.WelcomeForever and ns.WelcomeForever.Default), "the old welcome window: the new one (Forever, retail) has no profile cards (welcomewin tests it)")
 			r:Keep("profile", ns.ActiveProfile())
 			r:Keep("shoulderNoticed", ns.db.shoulderCamNoticed or false)
-			for _, part in ipairs(PARTS) do r:Keep("wanted:" .. part, ns.ModuleWanted(part)) end
+			for _, part in ipairs(KEPT) do r:Keep("wanted:" .. part, ns.ModuleWanted(part)) end
 			for _, name in ipairs(TOUCHED) do
 				local saved = ns.db.profiles and ns.db.profiles[name]
 				r:Keep("saved:" .. name, saved and Copy(saved) or false)
@@ -618,7 +623,7 @@ ns.TestKit.Define({
 		{ key = "offswitches", title = "Auto-Hide UI and Blank Slate: wheels + Keyboard Map off",
 			proven = "profileparts 5 run 1 (Forever, 2026-11-22): 23 pass, 0 fail", run = function(r)
 			r:Keep("profile", ns.ActiveProfile())
-			for _, part in ipairs(PARTS) do r:Keep("wanted:" .. part, ns.ModuleWanted(part)) end
+			for _, part in ipairs(KEPT) do r:Keep("wanted:" .. part, ns.ModuleWanted(part)) end
 			for _, name in ipairs(TOUCHED) do
 				local saved = ns.db.profiles and ns.db.profiles[name]
 				r:Keep("saved:" .. name, saved and Copy(saved) or false)
@@ -689,15 +694,19 @@ ns.TestKit.Define({
 			end
 			ns.ShowWelcome()
 			r:Sleep(0.5)
-			-- (Balanced first: the starting point with them on, and the next click a real pick.)
+			-- (Balanced first, and the next click a real pick. Off in Balanced too
+			-- since 400907d7, 2026-12-04: Quality of life starts off in every profile.)
 			if Pick("Balanced", "card") then
-				Keys(true, "Balanced")
-				Links(true, "Balanced")
-				Wheel(false, "Balanced")
+				Keys(false, "Balanced")
+				Links(false, "Balanced")
+				Wheel(true, "Balanced")
+				Map("Balanced")
 			end
-			-- An open map closes when a profile turns its page off (Profiles.lua).
+			-- An open map closes when a profile turns its page off (Profiles.lua):
+			-- its page turned on by hand first, as a player who wants it.
+			ns.db.keyboardMap = true
 			ns.KeyboardMapOpen(true)
-			r:Verdict(ns.KeyboardMapShown(), "Balanced: the Keyboard Map opens")
+			r:Verdict(ns.KeyboardMapShown(), "Balanced, its page turned on: the Keyboard Map opens")
 			if Pick("Auto-Hide UI", "card") then
 				r:Verdict(not ns.KeyboardMapShown(), "Auto-Hide UI: the open Keyboard Map closed")
 				Keys(false, "Auto-Hide UI")
