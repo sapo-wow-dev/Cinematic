@@ -24,7 +24,13 @@ end
 for _, client in ipairs({ "era" }) do
 	print("== " .. client)
 	local ns, wow = dofile("Tools/offline/load.lua")(client == "era" and "forever" or client, "CinematicDev.toc",
-		client == "era" and function() rawset(_G, "GetBuildInfo", function() return "1.15.7", "0", "", 11507 end) end or nil)
+		function()
+			-- (A fresh install with Load Quality of Life ticked: a new install starts
+			-- without it since 2026-12-09, Modules.lua's OFF_FOR_NEW, as check.lua.
+			-- Its wheels and Keyboard Map are parts the profiles switch.)
+			rawset(_G, "CinematicDB", { loadQoL = true, resetKept = true })
+			if client == "era" then rawset(_G, "GetBuildInfo", function() return "1.15.7", "0", "", 11507 end) end
+		end)
 	-- (What a profile switch reads that the stand-in hasn't: Edit Mode's
 	-- layouts, the chat bubbles, a frame's layer.)
 	C_EditMode = C_EditMode or {}
