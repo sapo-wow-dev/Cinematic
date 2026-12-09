@@ -1181,6 +1181,28 @@ local function KitRun(name, key, pad, prep, label, args)
 		end
 	end)
 	ns.noRealLayout = true -- (the stand-in places every frame alike: r:Overlaps can't judge them)
+	-- (Edit Mode closed, as the game's: the stand-in's stub answered a table,
+	-- so welcomewin's gryphons step, f618fe05, read Edit Mode as open.)
+	local editMode = wow.CreateFrame("Frame", "EditModeManagerFrame")
+	editMode.IsEditModeActive = function() return false end
+	rawset(_G, "EditModeManagerFrame", editMode)
+	-- (Bar 1's gryphons as Forever's MainMenuBarEndCapMixin: set to show, fitting
+	-- beside the bar, shown by UpdateVisibility. The stub's answered tables.)
+	local bar = wow.CreateFrame("Frame", "MainActionBar", UIParent)
+	-- (Boxes: the stand-in's frames have no GetRect, and Rect reads them.)
+	local function Box() return 0, 0, 512, 48 end
+	bar.GetRect = Box
+	bar.EndCaps = wow.CreateFrame("Frame", nil, bar)
+	bar.EndCaps.GetRect = Box
+	for _, key in ipairs({ "LeftEndCap", "RightEndCap" }) do
+		local cap = wow.CreateFrame("Frame", nil, bar.EndCaps)
+		cap.isVisible, cap.GetRect = true, Box
+		cap.DoesFitOnScreen = function() return true end
+		cap.UpdateVisibility = function(self) self:SetShown(self.isVisible and self:DoesFitOnScreen()) end
+		cap:Show()
+		bar.EndCaps[key] = cap
+	end
+	rawset(_G, "MainActionBar", bar)
 	-- (No bars drawn here: up as the game would have them, Show outside
 	-- CineMode with Auto-hide UI off.)
 	ns.LetterboxUp = function() return ns.db.outsideCineLetterbox == true and ns.db.fadeUI == false end

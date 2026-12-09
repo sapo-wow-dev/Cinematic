@@ -1926,9 +1926,10 @@ ns.TestKit.Define({
 					-- (Custom). Fix card Tools/audits/2026-12-09-bars-match-groups.md;
 					-- ledger Tools/tests/profile-parts.md.)
 					local okC, classic = pcall(ns.SlotPartMatches, "bars", "grouped")
-					local live = ns.LiveChoice and ns.LiveChoice("bars")
+					-- (Its own name: as "live" it hid the reach check's below, adda070a.)
+					local picked = ns.LiveChoice and ns.LiveChoice("bars")
 					r:Log(("bars card: Classic group matches %s, picked now %s"):format(tostring(okC and classic or classic),
-						tostring(live and (live.part or live.label or live.name))))
+						tostring(picked and (picked.part or picked.label or picked.name))))
 					r:Verdict(okC and not classic, "bars card: Classic group not picked with Retail group's hover groups")
 					local groups = Copy(ns.GetHoverGroups())
 					local members = groups[1] and groups[1].members
