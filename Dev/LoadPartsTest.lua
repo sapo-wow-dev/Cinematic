@@ -229,18 +229,22 @@ local function Flip(r, wanted, only)
 	local t = popup and (popup.text or popup.Text or (popup:GetName() and _G[popup:GetName() .. "Text"]))
 	local text = t and t.GetText and t:GetText()
 	if type(text) ~= "string" then text = "" end
+	-- (The parts named by ns.ReloadReasons: the box itself says one plain
+	-- sentence since 7342a7f7, 2026-12-08.)
+	local reasons = ns.ReloadReasons and ns.ReloadReasons() or ""
+	if type(reasons) ~= "string" then reasons = "" end
 	local named = 0
 	for _, p in ipairs(list) do
 		-- (Each part by the name the box gives it, its label: "cameras" in
 		-- lowercase matched no box since it says "Cameras".)
-		if (not only or only[p.part]) and text:find(p.label, 1, true) then
+		if (not only or only[p.part]) and reasons:find(p.label, 1, true) then
 			named = named + 1
 		end
 	end
 	local want = 0
 	for _, p in ipairs(list) do if not only or only[p.part] then want = want + 1 end end
-	r:Verdict(#shown == 1 and named == want, ("one Reload box for it all: %d, naming %d of %d: %s"):format(#shown,
-		named, want, text))
+	r:Verdict(#shown == 1 and named == want, ("one Reload box for it all: %d, its reasons naming %d of %d: %s (box: %s)"):format(#shown,
+		named, want, reasons, text))
 	r:SaveResume()
 	-- (Seen and shot in runs 1-5: the one Reload box, over the test's own.)
 	if r:Proven("the game's Reload box shows and you see it (loadparts runs 1-5)") then

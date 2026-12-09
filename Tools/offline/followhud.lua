@@ -20,7 +20,7 @@ for _, s in ipairs({ { 20, 1 }, { 20, 2 }, { 20, 3 }, { 29, 1 }, { 29, 2 }, { 29
 end
 local reloads = 0
 -- luacheck: push ignore 111 112 113 121 122 212
-local ns = dofile("Tools/offline/load.lua")("forever", nil, function()
+local ns = dofile("Tools/offline/load.lua")("forever", nil, function(_, addon)
 	Enum.EditModeSystem = { UnitFrame = 3, CastBar = 1, PersonalResourceDisplay = PRD }
 	Enum.EditModeUnitFrameSystemIndices = { Player = 1, Target = 2, Party = 4, Raid = 5 }
 	Enum.EditModeLayoutType = { Account = 1 }
@@ -34,9 +34,12 @@ local ns = dofile("Tools/offline/load.lua")("forever", nil, function()
 	Constants.EditModeConsts = { EditModeMaxLayoutsPerType = 5 }
 	GetActionBarToggles = function() return false, false, false, false end
 	SetActionBarToggles = function() end
-	-- (Edit Mode's reason goes into our one Reload box, Modules.lua.)
-	StaticPopup_Show = function(name, text)
-		if name == "CINEMATIC_LOAD_PARTS" and tostring(text):find("Edit Mode", 1, true) then reloads = reloads + 1 end
+	-- (Edit Mode's reason goes into our one Reload box, Modules.lua: the box
+	-- shown, its reasons naming Edit Mode. The box's own words are one plain
+	-- sentence since 7342a7f7; ns.ReloadReasons keeps the reasons by name.)
+	StaticPopup_Show = function(name)
+		local why = name == "CINEMATIC_LOAD_PARTS" and addon.ReloadReasons and addon.ReloadReasons()
+		if why and tostring(why):find("Edit Mode", 1, true) then reloads = reloads + 1 end
 	end
 end)
 -- luacheck: pop
