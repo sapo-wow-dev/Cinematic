@@ -79,4 +79,6 @@ Check(Why(anyShort) == "unpack", "no codec: a CINE2 paste says unpack")
 _G.C_EncodingUtil = CODEC
 
 print(("sharepack %s: %d passed, %d failed"):format(client, passes, fails))
+-- (Tools/prerelease.py's judge: no PASS lines, so an all-passed end.)
+if fails == 0 then print("sharepack: all passed") end
 if fails > 0 then os.exit(1) end

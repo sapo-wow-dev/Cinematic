@@ -77,5 +77,6 @@ for _, path in ipairs(files) do
 	end
 end
 
-print(problems == 0 and "OK demo names" or (problems .. " problem(s)"))
+-- (Tools/prerelease.py's judge: no PASS lines, so an all-passed end.)
+print(problems == 0 and "demo names: all passed" or (problems .. " problem(s)"))
 os.exit(problems == 0 and 0 or 1)
