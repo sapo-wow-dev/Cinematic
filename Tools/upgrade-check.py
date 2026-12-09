@@ -4,6 +4,7 @@ the addon. From the repo root:
     python -I Tools/upgrade-check.py                 last tag -> working tree
     python -I Tools/upgrade-check.py v2.1.10         that version -> working tree
     python -I Tools/upgrade-check.py A B             commit A -> commit B
+    python -I Tools/upgrade-check.py selftest        the comparing, on made-up saves
 
 Players keep their saved settings across updates. Defaults are written into
 them at the first load, so a changed default never reaches an existing
@@ -177,6 +178,9 @@ def compare(before, after, fresh_new, unstable=()):
             else:
                 quiet += 1
         elif now is None:
+            # (An empty table that got entries: its children are listed, it isn't gone.)
+            if was == "{}" and any(k.startswith(key + "[") for k in after):
+                continue
             out.append("DROPPED %s (was %s)" % (name, was))
         else:
             out.append("CHANGED %s: %s -> %s" % (name, was, now))
@@ -225,7 +229,25 @@ def fallbacks(old_ref, new_ref):
     return out
 
 
+def selftest():
+    """compare() on made-up saves: what it must and mustn't call DROPPED."""
+    before = {'db["markNames"]': "{}", 'db["gone"]': "{}", 'db["old"]': "true"}
+    after = {'db["markNames"]["npc"]': '""'}
+    lines, _ = compare(before, after, {})
+    checks = [
+        ("an empty table that got entries isn't DROPPED",
+         not any('["markNames"]' in l and l.startswith("DROPPED") for l in lines)),
+        ("an empty table that's gone is DROPPED", 'DROPPED ["gone"] (was {})' in lines),
+        ("a gone value is DROPPED", 'DROPPED ["old"] (was true)' in lines),
+    ]
+    for name, ok in checks:
+        print("%s %s" % ("PASS" if ok else "FAIL", name))
+    return all(ok for _, ok in checks)
+
+
 def main():
+    if sys.argv[1:] == ["selftest"]:
+        sys.exit(0 if selftest() else 1)
     refs = [a for a in sys.argv[1:] if not a.startswith("-")]
     old_ref = refs[0] if refs else git("describe", "--tags", "--abbrev=0").stdout.strip()
     new_ref = refs[1] if len(refs) > 1 else None
