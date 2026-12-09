@@ -1584,7 +1584,23 @@ local function OnUnitTooltip(tooltip)
 				tostring(name), tostring(count), tostring(ns.tooltipNoWaitLast and ns.tooltipNoWaitLast.tried)))
 		end
 		-- (One on the No wait for list: the After look from the start, no countdown.)
-		if newUnit or skip then
+		if skip and not newUnit then
+			-- (A later fill saying yes: the After look as the countdown's end
+			-- gives it, faded with Fade in/out on. Set at once, it snapped in
+			-- unfaded: the checkup 2026-12-09.)
+			noWait = true
+			if fullTimer then
+				fullTimer:Cancel()
+				fullTimer = nil
+			end
+			Reveal(tooltip)
+			-- (Not on its way (hidden for the moment, the game setting it
+			-- again): the After look now, as before; the countdown's gone.)
+			if not revealed and not (fade and fade.kind == "reveal") then
+				revealed = true
+				UpdateBorder(tooltip)
+			end
+		elseif newUnit or skip then
 			noWait = skip
 			if revealed ~= skip then
 				revealed = skip
