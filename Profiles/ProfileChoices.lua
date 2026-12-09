@@ -98,10 +98,12 @@ ns.SLOT_CHOICES = {
 		-- (The welcome window's Cinematic layout switch: the two above without
 		-- Ultra responsive nameplates, so Smart Style stays as a new install
 		-- has it, every row unticked but Default (the user 2026-12-09). In no list.)
-		{ part = "cinelayout", hidden = true, label = "Cinematic layout's",
+		-- (showWhenOn: listed while your settings have it, so Customize names it
+		-- rather than Custom. The checkup 2026-12-09.)
+		{ part = "cinelayout", hidden = true, showWhenOn = true, label = "Cinematic layout's",
 			line = "As little UI as possible, even in fights; Smart Style as it starts",
 			modules = { "pure-frames", "pure-minimap", "minimal-target", "pure-plates", "pure-tooltips" } },
-		{ part = "cinelayoutprd", hidden = true, prd = true, label = "Cinematic layout's, resources in fights",
+		{ part = "cinelayoutprd", hidden = true, showWhenOn = true, prd = true, label = "Cinematic layout's, resources in fights",
 			line = "As little UI as possible; your personal resource display in fights; Smart Style as it starts",
 			modules = { "prd-frames", "follow-enemy", "follow-no-portrait", "pure-minimap",
 				"minimal-target", "pure-plates", "pure-tooltips" } },
