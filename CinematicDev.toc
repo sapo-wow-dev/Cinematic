@@ -491,6 +491,8 @@ Dev\ManaVisionTest.lua
 Dev\VitalsFlashTest.lua
 Dev\RangeHintTest.lua
 Dev\StyleStudioTest.lua
+Dev\LootSpotTest.lua
+Dev\RollSpotTest.lua
 # (The test queue: TestQueueList.lua is written by Tools/testqueue.py, not kept in git)
 Dev\TestQueueList.lua
 Dev\TestQueue.lua

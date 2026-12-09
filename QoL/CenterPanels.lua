@@ -755,6 +755,35 @@ local ROLLS_X = 0.26
 local ROLLS_TOP = 0.32
 local placingRolls = false
 
+-- Forever stacks the roll frames above the action bars it counts, and it
+-- counts only bars in their Edit Mode default spot: with them moved (any of
+-- Cinematic's layouts, or the player's own), it counts none and the rolls come
+-- up over the bars (runs q7da5, qd4b7, Tools/tests/roll-spot.md). Then, never
+-- dropped anywhere, they go just above the bars: their bottom ROLLS_LIFT over
+-- the highest of these, shown, in UIParent's units (the game's own margin).
+local ROLLS_LIFT = 15
+local BOTTOM_BARS = { "MainActionBar", "MainMenuBar", "MultiBarBottomLeft", "MultiBarBottomRight" }
+local function BottomBarsTop()
+	local top
+	for _, name in ipairs(BOTTOM_BARS) do
+		local bar = _G[name]
+		if type(bar) == "table" and bar.GetTop and ns.Flag(bar:IsVisible()) then
+			local barTop = Number(bar:GetTop())
+			if barTop then
+				barTop = barTop * ToUI(bar)
+				top = top and math.max(top, barTop) or barTop
+			end
+		end
+	end
+	return top
+end
+
+-- The holder's bottom as the game placed it (UIParent's units), or nil.
+local function RollsBottom(box)
+	local bottom = Number(box:GetBottom())
+	return bottom and bottom * ToUI(box)
+end
+
 local function PlaceRolls()
 	local box = GroupLootContainer
 	if placingRolls or not (ns.db and box and box.GetPoint) or Held(box) or Locked(box) then
@@ -768,12 +797,34 @@ local function PlaceRolls()
 		end
 	end
 	if not spot then
+		-- (Drag windows off: the game's spot, unless it's over the bars.)
+		local barsTop, bottom = BottomBarsTop(), RollsBottom(box)
+		if not (barsTop and bottom) or bottom >= barsTop then
+			return
+		end
+		local toUI = ToUI(box)
+		placingRolls = true
+		box:ClearAllPoints()
+		box:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, (barsTop + ROLLS_LIFT) / toUI)
+		placingRolls = false
 		return
 	end
 	placingRolls = true
 	box:ClearAllPoints()
 	box:SetPoint(spot[1], UIParent, spot[2], spot[3], spot[4])
 	placingRolls = false
+end
+
+-- Every time the game places the holder: PlaceRolls (with Drag windows off
+-- too, for the lift above the bars). Hooked at load.
+local pointHooked = false
+local function HookRollsPoint()
+	local box = GroupLootContainer
+	if pointHooked or not (box and box.GetPoint) then
+		return
+	end
+	pointHooked = true
+	hooksecurefunc(box, "SetPoint", PlaceRolls)
 end
 
 local function HookRolls()
@@ -784,7 +835,7 @@ local function HookRolls()
 	hooked[box] = true
 	box:SetMovable(true)
 	box:SetClampedToScreen(true)
-	hooksecurefunc(box, "SetPoint", PlaceRolls)
+	HookRollsPoint()
 	for i = 1, 10 do
 		local roll = _G["GroupLootFrame" .. i]
 		if not roll then
@@ -1008,6 +1059,7 @@ if GetUIPanel then
 	end
 	if GroupLootContainer then
 		ns.TimedHookScript("QoL/CenterPanels.lua", GroupLootContainer, "OnShow", Placed)
+		HookRollsPoint()
 	end
 	local events = CreateFrame("Frame")
 	events:RegisterEvent("PLAYER_REGEN_ENABLED")

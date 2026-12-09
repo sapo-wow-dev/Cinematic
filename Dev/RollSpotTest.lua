@@ -1,0 +1,236 @@
+-- /cine debug rollspot: why the game's roll frame (need / greed / pass,
+-- GroupLootFrame1) came up low, over the action bars (2026-12-09, Forever,
+-- gamepad UI off). The game stacks its roll frames up from GroupLootContainer's
+-- bottom (GroupLootFrame.lua GroupLootContainer_Update), and lays the
+-- container out with its other bottom frames above the action bars
+-- (BottomManagedFrameTemplate). Cinematic (QoL/CenterPanels.lua PlaceRolls),
+-- with Drag windows on, puts it back where it was dropped each time the game
+-- lays it out, or left of the middle a third of the way down (ROLLS_X 0.26,
+-- ROLLS_TOP 0.32) if never dropped; with Drag windows off it leaves it be.
+-- A kit test (Dev/TestKit.lua), hands off, out of a fight:
+--   1 state  the switches, the saved spots, the container's anchors, whether
+--            it's protected, the action bars' top
+--   2 show   the container shown as a roll would (only if no roll's up), every
+--            SetPoint on it logged with who called it, then where it ended up
+--            against where Cinematic means it to be (PASS / FAIL), over the
+--            action bars or not; hidden again
+-- A real roll isn't needed: the game lays the container out as it shows,
+-- rolls or not. Into CinematicDB.rollSpotTestLog. Dev copy only.
+local _, ns = ...
+
+local watching = false
+local calls = {}
+local hooked = false
+
+local function Round(v)
+	return type(v) == "number" and math.floor(v * 10 + 0.5) / 10 or v
+end
+
+local function Name(frame)
+	if frame == nil then return "nil" end
+	if frame == UIParent then return "UIParent" end
+	return type(frame) == "table" and frame.GetName and frame:GetName() or tostring(frame)
+end
+
+-- The first AddOns file in the stack that isn't this one.
+local function Caller()
+	local stack = debugstack and debugstack(3, 14, 0) or ""
+	for line in stack:gmatch("[^\n]+") do
+		local file, at = line:match("AddOns[/\\]([^:%]\"]+%.lua)\"?%]?:(%d+)")
+		if file and not file:find("RollSpotTest", 1, true) then
+			return file .. ":" .. at
+		end
+	end
+	return "(no addon file in the stack)"
+end
+
+local function Points(frame)
+	local parts = {}
+	for i = 1, ns.NumPoints(frame) do
+		local p, rel, rp, x, y = frame:GetPoint(i)
+		parts[#parts + 1] = ("%s %s %s %s %s"):format(tostring(p), Name(rel), tostring(rp), tostring(Round(x)), tostring(Round(y)))
+	end
+	return #parts > 0 and table.concat(parts, " | ") or "none"
+end
+
+local function Hook(box)
+	if hooked then return end
+	hooked = true
+	hooksecurefunc(box, "SetPoint", function(_, point, rel, relPoint, x, y)
+		if watching then
+			calls[#calls + 1] = ("%s %s %s %s %s by %s"):format(tostring(point), Name(rel), tostring(relPoint),
+				tostring(Round(x)), tostring(Round(y)), Caller())
+		end
+	end)
+	hooksecurefunc(box, "ClearAllPoints", function()
+		if watching then calls[#calls + 1] = "ClearAllPoints by " .. Caller() end
+	end)
+end
+
+-- The action bar row nearest the bottom of the middle: its top, in UIParent's units.
+local function BarsTop()
+	local top
+	for _, name in ipairs({ "MainActionBar", "MainMenuBar", "MultiBarBottomLeft", "MultiBarBottomRight" }) do
+		local bar = _G[name]
+		if type(bar) == "table" and bar.GetTop and ns.Flag(bar:IsVisible()) then
+			local t = bar:GetTop()
+			if type(t) == "number" then
+				t = t * bar:GetEffectiveScale() / UIParent:GetEffectiveScale()
+				top = math.max(top or t, t)
+			end
+		end
+	end
+	return top
+end
+
+ns.TestKit.Define({
+	name = "rollspot",
+	key = "rollSpotTest",
+	title = "Roll frame spot",
+	about = "where the game's roll frames come up and who put them there (the game's layout or Cinematic's Drag windows spot)",
+	files = { "QoL/CenterPanels.lua", "Visions/RollWindow.lua" },
+	gamepad = false, -- (the gamepad UI lists rolls in its own list: forever.gamepad.roll-list)
+	steps = {
+		{ key = "state", title = "switches and anchors", handsOff = true, run = function(r)
+			local box = GroupLootContainer
+			if not box then return r:Skip("no GroupLootContainer on this client") end
+			local db = ns.db or {}
+			local saved = db.panelSpots and db.panelSpots.GroupLootContainer
+			local function Spot(t)
+				if type(t) ~= "table" then return tostring(t) end
+				local parts = {}
+				for k, v in pairs(t) do parts[#parts + 1] = tostring(k) .. "=" .. tostring(Round(v)) end
+				table.sort(parts)
+				return table.concat(parts, " ")
+			end
+			r:Fields("switches", {
+				dragPanels = function() return ns.Setting("dragPanels") end,
+				centerPanels = function() return ns.Setting("centerPanels") end,
+				rollWindow = function() return ns.Setting("rollWindow") end,
+				rollPlace = function() return ns.Setting("rollPlace") end,
+				savedContainer = function() return Spot(saved) end,
+				rollSpot = function() return Spot(db.rollSpot) end,
+			})
+			r:Fields("container", {
+				shown = function() return ns.Flag(box:IsShown()) end,
+				protected = function() return box:IsProtected() end,
+				parent = function() return Name(box:GetParent()) end,
+				points = function() return Points(box) end,
+				size = function() return ("%s x %s"):format(tostring(Round(box:GetWidth())), tostring(Round(box:GetHeight()))) end,
+				managedBy = function() return Name(_G.BottomManagedFrameContainer) .. " " .. (_G.BottomManagedFrameContainer and Points(_G.BottomManagedFrameContainer) or "") end,
+				barsTop = function() return Round(BarsTop()) end,
+				screen = function() return ("%s x %s"):format(Round(UIParent:GetWidth()), Round(UIParent:GetHeight())) end,
+			})
+			-- The game's own count (run 1, q7da5: the container sat at 35 over
+			-- bars up to 134). Forever's ManageBottomFrameContainer puts it at
+			-- the first of these that's visible, set up and in its Edit Mode
+			-- default spot: |its y| + its height + 15 (Blizzard_EditMode/
+			-- Camelot/EditModeUtil.lua GetBottomActionBarHierarchy, Shared/
+			-- EditModeUtil.lua GetBarsLayoutSize).
+			for _, name in ipairs({ "OverrideActionBar", "MultiBarBottomLeft", "MicroMenuContainer", "MainActionBar", "MultiBarBottomRight" }) do
+				local bar = _G[name]
+				if type(bar) == "table" and bar.GetPoint then
+					r:Fields(name, {
+						visible = function() return ns.Flag(bar:IsVisible()) end,
+						-- (tostring: "x and y() or z" printed z for a false y(), run q058b)
+						initialized = function() return bar.IsInitialized and tostring(bar:IsInitialized()) or "no method" end,
+						default = function() return bar.IsInDefaultPosition and tostring(bar:IsInDefaultPosition()) or "no method" end,
+						points = function() return Points(bar) end,
+						height = function() return Round(bar:GetHeight()) end,
+						bottomTop = function()
+							local s = bar:GetEffectiveScale() / UIParent:GetEffectiveScale()
+							local b, t = bar:GetBottom(), bar:GetTop()
+							return b and t and ("%s-%s"):format(Round(b * s), Round(t * s)) or "nil"
+						end,
+					})
+				else
+					r:Log(name .. ": none")
+				end
+			end
+			-- The game's own sum (0: it counted no bar; the holder then sits at 0 + the
+			-- overlay rule + 15).
+			r:Fields("game", {
+				bottomBarsHeight = function() local util = _G.EditModeUtil return util and util.GetBottomActionBarHeight and Round(util:GetBottomActionBarHeight()) end,
+				overlayRule = function()
+					local rules = _G.C_GameRules
+					return rules and Enum.GameRule and Enum.GameRule.CustomActionbarOverlayHeightOffset
+						and rules.GetGameRuleAsFloat(Enum.GameRule.CustomActionbarOverlayHeightOffset)
+				end,
+			})
+			r:Fields("layout", {
+				cinematicEditModeLayout = function() return ns.Setting("editModeLayout") end,
+				activeLayout = function()
+					local ok, layouts = pcall(C_EditMode.GetLayouts)
+					if not ok or type(layouts) ~= "table" then return "?" end
+					local active = layouts.activeLayout
+					local info = type(layouts.layouts) == "table" and layouts.layouts[active - 2]
+					return ("%s %s"):format(tostring(active), info and tostring(info.layoutName) or (active == 1 and "Modern" or active == 2 and "Classic" or ""))
+				end,
+			})
+		end },
+		-- (Run 1, q7da5, proved the old rule: Drag windows off, the game's spot
+		-- at 35, never moved. Since card 2026-12-09-rolls-above-bars, a spot
+		-- under the bars is lifted above them: checked again, unproven.)
+		{ key = "show", title = "the container shown", handsOff = true,
+			run = function(r)
+			local box = GroupLootContainer
+			if not box then return r:Skip("no GroupLootContainer on this client") end
+			if InCombatLockdown() then
+				r:WaitFor("Waiting for the fight to end (hands off)", { handsOff = true, check = function() return not InCombatLockdown() end })
+			end
+			if ns.Flag(box:IsShown()) then
+				return r:Skip("a roll is up: not touching the game's roll frames")
+			end
+			Hook(box)
+			wipe(calls)
+			watching = true
+			box:Show()
+			r:Sleep(0.5) -- (Cinematic places again a frame later)
+			watching = false
+			for i, line in ipairs(calls) do r:Log(("move %d: %s"):format(i, line)) end
+			if #calls == 0 then r:Log("nothing moved it as it showed") end
+			local toUI = box:GetEffectiveScale() / UIParent:GetEffectiveScale()
+			local left, top, bottom, width = box:GetLeft(), box:GetTop(), box:GetBottom(), box:GetWidth()
+			local barsTop = BarsTop()
+			r:Fields("after", {
+				points = function() return Points(box) end,
+				leftTopBottom = function() return ("%s, %s, %s (its units, x%s)"):format(tostring(Round(left)), tostring(Round(top)), tostring(Round(bottom)), tostring(Round(toUI))) end,
+				-- (the roll frames sit centred on its bottom and stack up: the first one's middle)
+				firstRollMiddle = function() return bottom and Round((bottom + (box.reservedSize or 0) * 0.5) * toUI) end,
+				barsTop = function() return Round(barsTop) end,
+			})
+			r:Shot("roll container's spot (empty)", { behind = box, pad = 40 })
+			box:Hide()
+			-- Where Cinematic means it to be.
+			if not ns.Setting("dragPanels") then
+				-- (The game's spot, or, when that's under the bars' top, just
+				-- above them: QoL/CenterPanels.lua PlaceRolls.)
+				local last = calls[#calls] or "nothing"
+				local lifted = last:find("CenterPanels", 1, true) ~= nil
+				r:Log(("Drag windows off: %s (last move: %s)"):format(lifted and "lifted above the bars" or "the game's spot", last))
+				local first = _G.GroupLootFrame1
+				local rollHeight = first and first:GetHeight() or 0
+				local rollBottom = bottom and (bottom + (box.reservedSize or 0) * 0.5 - rollHeight / 2) * toUI
+				r:Verdict(rollBottom and barsTop and rollBottom >= barsTop - 0.5,
+					("the first roll frame's bottom %s, the bars' top %s (at or above wanted)"):format(tostring(Round(rollBottom)), tostring(Round(barsTop))))
+				return
+			end
+			local wantLeft, wantTop
+			local spot = ns.PanelSpot and ns.PanelSpot("GroupLootContainer")
+			if spot then
+				wantLeft, wantTop = spot[3], spot[4]
+				r:Log(("saved spot: %s %s %s %s"):format(tostring(spot[1]), tostring(spot[2]), tostring(Round(spot[3])), tostring(Round(spot[4]))))
+			else
+				wantLeft = UIParent:GetWidth() * 0.26 - (width or 0) / 2
+				wantTop = UIParent:GetHeight() * (1 - 0.32)
+				r:Log("no saved spot: Cinematic's own (left of the middle, a third down)")
+			end
+			local near = left and top and math.abs(left - wantLeft) < 2 and math.abs(top - wantTop) < 2
+			r:Verdict(near, ("Cinematic's spot: want %s, %s, is %s, %s; last move %s"):format(tostring(Round(wantLeft)), tostring(Round(wantTop)),
+				tostring(Round(left)), tostring(Round(top)), tostring(calls[#calls])))
+			if barsTop and bottom then
+				r:Verdict(bottom * toUI > barsTop, ("its bottom %s above the action bars' top %s"):format(tostring(Round(bottom * toUI)), tostring(Round(barsTop))))
+			end
+		end },
+	},
+})
