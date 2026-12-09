@@ -4397,6 +4397,7 @@ function UpdateFollow()
 		end
 	end
 end
+ns.ShoulderUpdateFollow = UpdateFollow -- (Profiles/Welcome.lua: Frames follow you written by the layout switch)
 
 -- Settled: every part as the last awake frame left it would stay with no
 -- frame stepped, so the driver can rest. Anything easing, held, followed by

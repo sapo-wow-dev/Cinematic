@@ -2445,12 +2445,13 @@ do
 
 	-- The Edit Mode layout for Layout and the Shoulder Cam together (Forever):
 	-- Cinematic = Retail Inspired, with the Shoulder Cam its layout; off =
-	-- your own, with the Shoulder Cam the personal resource display on and up
-	-- in fights. (Its own switch, not Auto-hide UI's: no card switch over both
-	-- since 2026-12-07.)
-	-- (Retail, no layout row: the Shoulder Cam alone, as retail's Shoulder Cam
-	-- profile has it: your own layout, the personal resource display on and up
-	-- in fights (its ownprd choice, retail's).)
+	-- your own, Shoulder Cam or not: no personal resource display, your
+	-- portrait (the user 2026-12-09: "with no cinematic layout we should not
+	-- turn on PRD"). (Its own switch, not Auto-hide UI's: no card switch over
+	-- both since 2026-12-07.)
+	-- (Retail, no layout of ours: Cinematic with the Shoulder Cam is retail's
+	-- Shoulder Cam profile's: your own layout, the personal resource display
+	-- on and up in fights (its ownprd choice, retail's). Off: your own.)
 	function HasOwnPrd()
 		local choice = ns.GetChoice and ns.GetChoice("layout", "ownprd")
 		return choice ~= nil and choice.client == ns.CLIENT
@@ -2489,10 +2490,9 @@ do
 			if (now == nil and wasCine) or (now ~= nil and (FRAMES_PRD[now] == true) == (shoulder and true or false)) then return end
 			ns.ApplyPart("frames", shoulder and "cinelayoutprd" or "cinelayout", OWN)
 		elseif wasCine and now then
+			-- (Between fights keeps your portrait up, Shoulder Cam or not: no
+			-- display without the layout.)
 			ns.ApplyPart("frames", "standard", OWN)
-			-- (Between fights keeps your portrait up: with the Shoulder Cam on,
-			-- its display in place of it again, as its layouts have it.)
-			if shoulder then PortraitInFights(false) end
 		end
 	end
 	local function ApplyLayout()
@@ -2506,17 +2506,26 @@ do
 		local wasCine = S.layoutPair ~= nil and S.layoutPair:find("cine|", 1, true) == 1
 		S.layoutPair = pair
 		local now = FramesCine()
-		-- (An Edit Mode layout of ours only where there's one: retail's is yours.)
+		-- (An Edit Mode layout of ours only where there's one: retail's is yours.
+		-- The personal resource display only with Cinematic and the Shoulder Cam.)
 		local layoutCine = rows and cine
-		local part = layoutCine and (shoulder and "shoulder" or "retail") or (shoulder and "ownprd" or "own")
+		local prd, wasPrd = cine and shoulder, wasCine and wasShoulder
+		local part = layoutCine and (shoulder and "shoulder" or "retail") or (prd and "ownprd" or "own")
 		ns.ApplyPart("layout", part, OWN)
-		if shoulder then
+		if prd then
 			PortraitInFights(false)
-		elseif wasShoulder then
+		elseif wasPrd then
 			PortraitInFights(true)
 		end
 		-- (After the portrait's writes: Cinema's own player rows win while it's on.)
 		ApplyFrames(cine, shoulder, wasCine, now)
+		-- (Frames follow you, the Shoulder Cam's frames sliding with you, only
+		-- with the Cinematic layout: the user 2026-12-09, "we should also only
+		-- use the shoulder cam anchor feature when cinematic layout is on".
+		-- Last, so no part written above puts it back. Once per flip.)
+		ns.db.shoulderCamFrames = cine
+		if ns.ShoulderUpdateFollow then ns.ShoulderUpdateFollow() end
+		Commit()
 	end
 
 	-- Each switch's change, written at once.

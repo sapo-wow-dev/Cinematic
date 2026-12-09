@@ -2729,8 +2729,9 @@ ns.TestKit.Define({
 		-- (The user's shot 2026-12-09: Cinematic layout with the Shoulder Cam
 		-- brought the PRD up in fights next to your portrait. The Shoulder Cam's
 		-- layouts now put your portrait down in fights and with an enemy
-		-- targeted (not kept up while recovering); without it, back. Read
-		-- through the frames' own rules, no fight needed.)
+		-- targeted (not kept up while recovering); without it, back. Without
+		-- the Cinematic layout, no PRD at all (the user's shot, later that
+		-- day). Read through the frames' own rules, no fight needed.)
 		{ key = "portrait", title = "Cinematic layout + Shoulder Cam: the PRD, not your portrait, in fights", handsOff = true,
 			run = function(r)
 			local w = Window()
@@ -2776,12 +2777,20 @@ ns.TestKit.Define({
 			r:Sleep(0.3)
 			Say("with the Shoulder Cam")
 			r:Verdict(shoulder.control.on and ns.db.shoulderCam == true, "the Shoulder Cam on, no question (agreed)")
-			Down(layout and "Cinematic layout + Shoulder Cam" or "Shoulder Cam (your own layout)")
+			-- (No Cinematic layout, no PRD: your portrait, Shoulder Cam or not.
+			-- The user's shot 2026-12-09: "with no cinematic layout we should not turn on PRD".)
+			local function NoPrd(what)
+				-- (Its fight row is on by default: nothing to show with the PRD off.)
+				r:Verdict(ns.db.prdOn ~= true, what .. ": the PRD not turned on (prdOn " .. tostring(ns.db.prdOn) .. ")")
+				r:Verdict(ns.db.shoulderCamFrames == false, what .. ": Frames follow you off")
+				Up(what)
+			end
+			if layout then Down("Cinematic layout + Shoulder Cam") else NoPrd("Shoulder Cam (your own layout)") end
 			if layout then
 				Click(r, layout.control, "Cinematic layout off")
 				r:Sleep(0.3)
 				Say("your own + Shoulder Cam")
-				Down("your own layout + Shoulder Cam")
+				NoPrd("your own layout + Shoulder Cam")
 				Click(r, layout.control, "Cinematic layout on again")
 				r:Sleep(0.3)
 			end

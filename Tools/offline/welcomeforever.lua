@@ -579,8 +579,19 @@ end
 local function Shown(db)
 	local c = type(db.combatShow) == "table" and db.combatShow or {}
 	local e = type(db.enemyShow) == "table" and db.enemyShow or {}
-	return ("fights %s, enemy %s, kept up %s/%s"):format(tostring(c.player), tostring(e.player),
-		tostring(db.prHealthPlayer), tostring(db.prPowerPlayer))
+	return ("fights %s, enemy %s, kept up %s/%s; prdOn %s, prd in fights %s"):format(tostring(c.player),
+		tostring(e.player), tostring(db.prHealthPlayer), tostring(db.prPowerPlayer), tostring(db.prdOn), tostring(c.prd))
+end
+-- (The Shoulder Cam without the Cinematic layout: your own layout, no personal
+-- resource display, your portrait as the defaults have it.)
+local function NoDisplay(ns, name)
+	local db = ns.db
+	Check(name .. ": your own layout", (db.editModeLayout or "") == "", db.editModeLayout)
+	-- (Its fight row is on by default: nothing to show with the display off.)
+	Check(name .. ": the personal resource display not turned on", db.prdOn ~= true, Shown(db))
+	Check(name .. ": your portrait", PortraitUp(db), Shown(db))
+	-- (Frames follow you only with the Cinematic layout: the user 2026-12-09.)
+	Check(name .. ": Frames follow you off", db.shoulderCamFrames == false, tostring(db.shoulderCamFrames))
 end
 
 -- layout (retail: no Cinematic layout row, Retail Inspired is Forever's; the
@@ -612,9 +623,15 @@ if CLIENT == "retail" then
 	StaticPopupDialogs.CINEMATIC_WELCOME_SHOULDER.OnAccept()
 	Check("layout: Shoulder Cam on: your own layout", db.shoulderCam == true and (db.editModeLayout or "") == "",
 		db.editModeLayout)
-	Check("layout: ... with the personal resource display on, up in fights",
+	-- (No Cinematic layout, no display, 2026-12-09.)
+	NoDisplay(ns, "layout: Shoulder Cam alone")
+	-- (Cinematic with the Shoulder Cam: retail's Shoulder Cam profile's, the display in place of your portrait.)
+	Flip(ns, "layout")
+	Check("layout: + Cinematic = the personal resource display on, up in fights",
 		db.prdOn == true and type(db.combatShow) == "table" and db.combatShow.prd == true)
 	Check("layout: ... not your portrait", PortraitDown(db), Shown(db))
+	Flip(ns, "layout")
+	NoDisplay(ns, "layout: Cinematic off again")
 	Flip(ns, "shoulder")
 	Check("layout: Shoulder Cam off: your own, no display", db.shoulderCam == false and db.prdOn ~= true)
 	Check("layout: ... your portrait back", PortraitUp(db), Shown(db))
@@ -749,23 +766,32 @@ else
 	Check("layout: Cinematic + Shoulder Cam = the Shoulder Cam layout", db.editModeLayout == "Shoulder Cam",
 		db.editModeLayout)
 	Check("layout: ... the personal resource display, not your portrait, in fights", PortraitDown(db), Shown(db))
+	Check("layout: ... Frames follow you on", db.shoulderCamFrames == true, tostring(db.shoulderCamFrames))
 	CinemaFrames(ns, "layout: + Shoulder Cam", "cinelayoutprd")
 	ns.WelcomeForever.Show()
 	Flip(ns, "layout")
 	Check("layout: off + Shoulder Cam = your own", (db.editModeLayout or "") == "", db.editModeLayout)
 	Check("layout: ... your buffs back in fights", ns.IsCombatShowOn("buffs") == true and db.handleTooltips
 		== ns.DEFAULTS.handleTooltips)
-	Check("layout: ... with the personal resource display on, up in fights",
-		db.prdOn == true and type(db.combatShow) == "table" and db.combatShow.prd == true)
-	Check("layout: ... not your portrait", PortraitDown(db), Shown(db))
+	-- (No Cinematic layout, no display: your portrait, Shoulder Cam or not.
+	-- The user's shot 2026-12-09: "with no cinematic layout we should not turn on PRD".)
+	NoDisplay(ns, "layout: off + Shoulder Cam")
 	Flip(ns, "layout")
-	Check("layout: on again + Shoulder Cam: still not your portrait", db.editModeLayout == "Shoulder Cam"
+	Check("layout: on again + Shoulder Cam: not your portrait", db.editModeLayout == "Shoulder Cam"
 		and PortraitDown(db), Shown(db))
+	Check("layout: ... Frames follow you on again", db.shoulderCamFrames == true, tostring(db.shoulderCamFrames))
+	Check("layout: ... the personal resource display on, up in fights",
+		db.prdOn == true and type(db.combatShow) == "table" and db.combatShow.prd == true)
 	CinemaFrames(ns, "layout: on again + Shoulder Cam", "cinelayoutprd")
 	Flip(ns, "layout")
+	NoDisplay(ns, "layout: off again + Shoulder Cam")
 	Flip(ns, "shoulder")
 	Check("layout: Shoulder Cam off: your own, no display", db.shoulderCam == false and db.prdOn ~= true)
 	Check("layout: ... your portrait back", PortraitUp(db), Shown(db))
+	-- (The Shoulder Cam switched on with the layout off: still no display.)
+	Flip(ns, "shoulder")
+	NoDisplay(ns, "layout: off, Shoulder Cam on again")
+	Flip(ns, "shoulder")
 	Flip(ns, "layout")
 	Check("layout: Cinematic alone again: your portrait (Cinema's)", db.editModeLayout == "Retail Inspired"
 		and CinemaPortrait(db), Shown(db))
