@@ -2488,7 +2488,13 @@ do
 		if cine then
 			-- (Cinema's own or the switch's twin, whichever's on: kept.)
 			if (now == nil and wasCine) or (now ~= nil and (FRAMES_PRD[now] == true) == (shoulder and true or false)) then return end
-			ns.ApplyPart("frames", shoulder and "cinelayoutprd" or "cinelayout", OWN)
+			-- (The twin in its own family: Cinema's own (pure, prd) keep Ultra
+			-- responsive nameplates' rows, checkup 2026-12-09; the switch's otherwise.)
+			if now == "pure" or now == "prd" then
+				ns.ApplyPart("frames", shoulder and "prd" or "pure", OWN)
+			else
+				ns.ApplyPart("frames", shoulder and "cinelayoutprd" or "cinelayout", OWN)
+			end
 		elseif wasCine and now then
 			-- (Between fights keeps your portrait up, Shoulder Cam or not: no
 			-- display without the layout.)
