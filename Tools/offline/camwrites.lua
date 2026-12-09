@@ -115,8 +115,11 @@ do
 	ns.ReleaseSpeed("camwrites", "cameraYawMoveSpeed")
 	-- (Each listener asks first: the update tick, the director, the self select, the resting driver.)
 	local core, director, shoulder = Read("Core.lua"), Read("Camera/Director.lua"), Read("Camera/ShoulderCam.lua")
-	Check(core:find('if event == "CVAR_UPDATE" and ns%.IsOwnCameraWrite%(name%) then return end%s*idleTick%.rest%.dirty = true')
-		~= nil, "the update tick's watch skips our own writes before it marks its second half")
+	-- (Other wakes' filters may sit between since 611b38fd: the skip first, then the mark.)
+	local skipAt = core:find('if event == "CVAR_UPDATE" and ns%.IsOwnCameraWrite%(name%) then return end')
+	local markAt = skipAt and core:find("idleTick%.rest%.dirty = true", skipAt)
+	Check(skipAt ~= nil and markAt ~= nil and markAt - skipAt < 2000,
+		"the update tick's watch skips our own writes before it marks its second half")
 	Check(director:find('if event == "CVAR_UPDATE" and ns%.IsOwnCameraWrite and ns%.IsOwnCameraWrite%(name%) then return end%s*'
 		.. 'local padOnly') ~= nil, "the director's events skip our own writes before a rouse")
 	Check(shoulder:find('if event == "CVAR_UPDATE" and ns%.IsOwnCameraWrite and ns%.IsOwnCameraWrite%(name%) then return end%s*'
