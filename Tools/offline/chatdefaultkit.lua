@@ -35,6 +35,15 @@ local PeekWindow = Upvalue(ns.ChatTestPeek, "PeekWindow")
 local PeekLine = PeekWindow and Upvalue(PeekWindow, "PeekLine")
 local ShowCopy = PeekLine and Upvalue(PeekLine, "ShowCopy")
 local Watch = ShowCopy and Upvalue(ShowCopy, "OnCopyWatch")
+-- (Since 0f48acd7 the watch is its frame's OnUpdate, on only while a copy's
+-- up (ns.WakeChatCopies): run as the game would each frame, when it's on.)
+local copyWatch = not Watch and ns.ChatCopiesLooping and Upvalue(ns.ChatCopiesLooping, "copyWatch")
+if copyWatch then
+	Watch = function()
+		local fn = copyWatch:GetScript("OnUpdate")
+		if fn then fn(copyWatch, 0.1) end
+	end
+end
 local timers, tickers = {}, {}
 C_Timer.After = function(delay, fn) timers[#timers + 1] = { at = now + delay, fn = fn } end
 C_Timer.NewTicker = function(every, fn)
