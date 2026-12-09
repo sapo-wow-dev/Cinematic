@@ -12,7 +12,10 @@ local _, hooksecurefunc, C_Timer = ns.TimedFile("Visions/ZoneCard.lua")
 ns.Module("visions", function() -- (the rest of this file: only with Visions loaded, Modules.lua)
 local DEFAULTS = ns.DEFAULTS
 
-DEFAULTS.storyZoneCard = false        -- the Zone row (off: the game's own)
+-- The Zone row (off: the game's own). On to start with since 2026-12-09, so
+-- Card Vision on stands in for the game's zone text; off for players from
+-- before it, Migrations.lua's discoverOnNewV1.
+DEFAULTS.storyZoneCard = true
 DEFAULTS.storyZoneSubzones = true     -- the Subzone row: a card as you come into a subzone, too
 DEFAULTS.storyZoneTerritory = false   -- "Contested Territory" and such under it, as the game says
 DEFAULTS.storyZoneGap = 10            -- seconds after a Zone or Subzone card before the next can come

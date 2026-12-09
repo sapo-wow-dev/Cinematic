@@ -585,7 +585,7 @@ ns.PROFILE_MODULES = {
 		"Tooltip Style/top", "Nameplate Style/top", "Cast Bar Style/top", "Bubble Style/top",
 		"Interface Recolor/top", "Minimap Style/top", "Heal Vision/top", "Damage Vision", "Vitals Vision", "Quest Vision/top",
 		"Roll Vision/top", "Teleport Vision", "Death Vision/top", "Duel Vision/top", "Emote Vision",
-		"Card Vision/top", "Fishing/top", "Hunter/top", "Cooldown Manager/top" }),
+		"Card Vision/top", "Card Vision/Card Types", "Fishing/top", "Hunter/top", "Cooldown Manager/top" }),
 		tip = "Turns off every page that isn't about your UI: no cameras, effects, styles, Visions, cards, " ..
 			"wheels or Keyboard Map, and the Cooldown Manager page. Music goes by the Sound choice.",
 		apply = function(set)
@@ -596,6 +596,8 @@ ns.PROFILE_MODULES = {
 				"prdStyle", "tooltipStyle", "handlePlateStyle", "plateCastStyle", "bubblesStyle",
 				"irStyle", "minimapStyle", "combatTextStyle", "handleHealVision", "damageVision", "lowHealth", "questVision",
 				"questTalk", "rollWindow", "teleportVision", "deathScreen", "duelPlates", "emoteVision", "cards",
+				-- (Discovered and Zone too: on to start with since 2026-12-09.)
+				"cardDiscoverOn", "storyZoneCard",
 				"windGuide", "handleRangeHint", "handleQuality", "handleFishing", "handleHunter", "handleDruid",
 				-- (Its Cooldown Manager page off too: the game's as it is, the user 2026-11-22.)
 				"handleCooldowns" }) do

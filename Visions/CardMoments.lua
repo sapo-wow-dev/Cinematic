@@ -13,7 +13,10 @@ local L = ns.L
 local DEFAULTS = ns.DEFAULTS
 
 DEFAULTS.cardLevelUpOn = false
-DEFAULTS.cardDiscoverOn = false
+-- (On to start with since 2026-12-09, as the Zone row: Card Vision on stands in
+-- for the game's yellow "Discovered:" line. Off for players from before it,
+-- Migrations.lua's discoverOnNewV1.)
+DEFAULTS.cardDiscoverOn = true
 -- (A whole new zone as its own big card: only with Discovered ticked. Off to
 -- start with since 2026-11-23, and turned off once for everyone
 -- (Migrations.lua newZoneOffV1): a new zone gets Discovered's small card.)

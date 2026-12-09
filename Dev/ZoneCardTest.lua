@@ -32,7 +32,10 @@
 --              (2026-11-23: out of the Stormwind Stockade, the big New zone
 --              card for "Stormwind Stockade"); a whole new zone after: the New
 --              zone card still plays (PASS/FAIL)
--- The places in 3-6 are made up ("Cinematic Test Glade 1"...), so nothing of
+--  11 defaults (/cine debug zonecard 11) Card Vision on, Discovered and Zone
+--              at their defaults (on since 2026-12-09): the game's own yellow
+--              "Discovered:" line goes for our card (PASS/FAIL)
+-- The places in 3-6 and 11 are made up ("Cinematic Test Glade 1"...), so nothing of
 -- yours is counted as discovered. Into CinematicDB.zoneCardTestLog. Dev copy
 -- only.
 local _, ns = ...
@@ -181,7 +184,9 @@ ns.TestKit.Define({
 	title = "Zone card test",
 	about = "a place's name once: DaylightUI's Discovered line goes with our card (1-6 run themselves; 7 = walk)",
 	needs = "An inn or other subzone nearby to walk in and out of",
-	settings = { "cards", "cardDiscoverOn", "cardNewZoneOn", "storyZoneCard", "storyZoneGap", "storyZoneNotFlying" },
+	gamepad = false,
+	settings = { "cards", "cardDiscoverOn", "cardNewZoneOn", "storyZoneCard", "storyZoneSubzones", "storyZoneGap",
+		"storyZoneNotFlying" },
 	-- (What step 1 turned on, off again: DaylightUI as it was (off for this
 	-- character, or for all where only that turned it on), Visions left out.)
 	putBack = function(extra)
@@ -622,6 +627,64 @@ ns.TestKit.Define({
 			if card then ns.Cards.Cut(card.id) end
 			Gone("after the big card")
 			-- (Put back at the end by the kit: New zone off again.)
+		end },
+		-- 2026-12-09, the user's screenshots: Cinematic reset, only Card Vision
+		-- turned on, and the game's yellow "Discovered: Crushridge Hold" and its
+		-- grey name still showed: Discovered and Zone were off to start with.
+		-- Their rows at the defaults now: both on, and the game's own line, as
+		-- the game writes it, goes for our card. No DaylightUI, no walking.
+		{ key = "defaults", title = "Card Vision at its defaults: the game's Discovered line goes",
+			run = function(r)
+			if ns.ModuleLoaded and not ns.ModuleLoaded("visions") then
+				return r:Skip("Visions aren't loaded (Load Visions off): no cards")
+			end
+			r:Verdict(ns.DEFAULTS.cardDiscoverOn == true and ns.DEFAULTS.storyZoneCard == true,
+				("on to start with: Discovered %s, Zone %s"):format(tostring(ns.DEFAULTS.cardDiscoverOn),
+				tostring(ns.DEFAULTS.storyZoneCard)))
+			r:Set("cards", true)
+			for _, key in ipairs({ "cardDiscoverOn", "storyZoneCard", "storyZoneSubzones", "cardNewZoneOn" }) do
+				r:Set(key, ns.DEFAULTS[key])
+			end
+			r:Verdict(ns.CardOn("discover") and ns.CardOn("zone"), ("Card Vision on, rows at defaults: Discovered %s, Zone %s")
+				:format(ns.CardOn("discover") and "on" or "off", ns.CardOn("zone") and "on" or "off"))
+			local allowed, why = ns.CardAllowed("discover")
+			if not allowed then return r:Skip("no Discovered card can play here and now: " .. tostring(why)) end
+			-- The game's own yellow line, written as the game does, then heard.
+			local place = Place()
+			local text = LineFor(place)
+			if MESSAGE and UIErrorsFrame.TryDisplayMessage then
+				UIErrorsFrame:TryDisplayMessage(MESSAGE, text, 1, 1, 0)
+			else
+				UIErrorsFrame:AddMessage(text, 1, 1, 0)
+			end
+			-- (Its line read by kind where the frame has that (retail), else by
+			-- its words among the frame's shown lines: q527b, Forever has no
+			-- GetFontStringByID, so only the shot showed it gone.)
+			local function Up()
+				local line = MESSAGE and UIErrorsFrame.GetFontStringByID and UIErrorsFrame:GetFontStringByID(MESSAGE)
+				if line then return ns.Flag(line:IsShown()) and line:GetText() == text end
+				for _, region in ipairs({ UIErrorsFrame:GetRegions() }) do
+					if region.GetObjectType and region:GetObjectType() == "FontString" and ns.Flag(region:IsShown())
+						and region:GetText() == text then
+						return true
+					end
+				end
+				return false
+			end
+			local wasUp = Up()
+			r:Log(("the game's line \"%s\" written (kind %s): up %s"):format(text, tostring(MESSAGE), tostring(wasUp)))
+			ns.CardInfoLine(text)
+			r:Sleep(0.4)
+			local card = ns.Cards.Current()
+			r:Verdict(card and card.id == "discover" and card.name == place,
+				("our Discovered card for it: %s \"%s\""):format(tostring(card and card.id), tostring(card and card.name)))
+			if wasUp then
+				r:Verdict(not Up(), "the game's yellow line gone")
+			else
+				r:Log("the game's line couldn't be read on this client before our card: the shot shows it")
+			end
+			r:Shot("defaults: our card, no game line", { behind = _G.CinematicCard })
+			if card then ns.Cards.Cut(card.id) end
 		end },
 	},
 })

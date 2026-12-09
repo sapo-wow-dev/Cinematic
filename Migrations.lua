@@ -6799,6 +6799,36 @@ STEPS[#STEPS + 1] = function()
 	ns.db.nameStyleKeepOffV1 = true
 end
 
+-- The Discovered and Zone cards (CardMoments.lua, ZoneCard.lua) on to start
+-- with since 2026-12-09: Card Vision on stands in for the game's "Discovered:"
+-- line and zone text. A new install and a Reset get them; a player from
+-- before keeps them as they were (the user, 2026-12-09): off in their
+-- settings and in their own profiles' saved copies where unset there. Not
+-- the built-ins' copies (their modules already turn both on) nor reset
+-- points (a Reset brings them on). Once.
+-- (db: the saved settings; Tools/offline/discoverdefault.lua hands in pretend ones.)
+local DISCOVER_ON_NEW = { "cardDiscoverOn", "storyZoneCard" }
+function ns.DiscoverOnForNewOnly(db)
+	local function Off(store)
+		if type(store) ~= "table" then return end
+		for _, key in ipairs(DISCOVER_ON_NEW) do
+			if store[key] == nil then store[key] = false end
+		end
+	end
+	local function Builtin(name) return name ~= nil and ns.IsBuiltinProfile and ns.IsBuiltinProfile(name) end
+	-- (The live settings unset only with Visions left out: on a built-in, its
+	-- modules' on is what they'd fill in once Visions is back.)
+	if not Builtin(db.liveProfile or db.profile) then Off(db) end
+	for name, saved in pairs(type(db.profiles) == "table" and db.profiles or {}) do
+		if not Builtin(name) then Off(saved) end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.discoverOnNewV1 then return end
+	if not ns.newInstall then ns.DiscoverOnForNewOnly(ns.db) end
+	ns.db.discoverOnNewV1 = true
+end
+
 -- Smart Style's rows to start with (2026-12-09): the Ultra responsive
 -- nameplates rows, every one unticked but Default's, for new installs and
 -- Reset only (the user: "only new installs or reset get this"). Setups from
