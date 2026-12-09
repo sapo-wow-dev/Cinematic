@@ -222,6 +222,10 @@ function ns.ExportProfile(name, longForm)
 		-- (Its rules' npc means a targeted NPC: one without this is from
 		-- before, its npc meaning interacting. ReadSharedProfile, below.)
 		npcWord = "target",
+		-- (Left out against the defaults of 2026-12-09 on: Smart Style's rows,
+		-- the Icons tab's, the Discovered and Zone cards. One without this is
+		-- from before: ReadSharedProfile, below, gives it the old ones.)
+		defaultsSince = 20261209,
 	}
 	-- (A theme of yours is the account's, not the profile's: it goes along as
 	-- a theme's own share text, added to theirs on import. Older versions skip it.)
@@ -277,6 +281,10 @@ function ns.ReadSharedProfile(text)
 	-- (One from before the XP and rep bars had a row each: the Reputation bar
 	-- row as its Experience and reputation bars row was. Migrations.lua.)
 	if ns.XpRepSplit then ns.XpRepSplit(data.settings) end
+	-- (One from before 2026-12-09's defaults: what it left out as equal to the
+	-- old ones, those old ones, as saved profiles got them. Migrations.lua.
+	-- The checkup 2026-12-09.)
+	if data.defaultsSince == nil and ns.OldDefaultsForImport then ns.OldDefaultsForImport(data.settings) end
 	for key, value in pairs(data.settings) do
 		if ns.KnownProfileSetting(key, value) then
 			settings[key] = value

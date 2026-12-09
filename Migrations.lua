@@ -6839,21 +6839,25 @@ end
 -- defaults (not a built-in with Ultra responsive nameplates, which has them
 -- all) get the old values where unset (Core's SMART_OLD). Once.
 -- (Tools/offline/smartdefaults.lua hands in old ones.)
-function ns.SmartRowsOldForOld(db)
-	local function Pin(store, scalars)
-		if type(store) ~= "table" then return end
-		if scalars then
-			for key, old in pairs(ns.SMART_OLD) do
-				if store[key] == nil then store[key] = old end
-			end
+-- (One store's: the old values where unset (scalars), its rows' names and
+-- Fade non elite's rule kept off. Also a shared code's from before:
+-- ns.OldDefaultsForImport, below.)
+local function SmartRowsPin(store, scalars)
+	if type(store) ~= "table" then return end
+	if scalars then
+		for key, old in pairs(ns.SMART_OLD) do
+			if store[key] == nil then store[key] = old end
 		end
-		store.markNames = type(store.markNames) == "table" and store.markNames or {}
-		for id in pairs(ns.SMART_ROW_NAMES) do
-			if store.markNames[id] == nil then store.markNames[id] = "" end
-		end
-		store.frameRules = type(store.frameRules) == "table" and store.frameRules or {}
-		if store.frameRules.npcWhen == nil then store.frameRules.npcWhen = "" end
 	end
+	store.markNames = type(store.markNames) == "table" and store.markNames or {}
+	for id in pairs(ns.SMART_ROW_NAMES) do
+		if store.markNames[id] == nil then store.markNames[id] = "" end
+	end
+	store.frameRules = type(store.frameRules) == "table" and store.frameRules or {}
+	if store.frameRules.npcWhen == nil then store.frameRules.npcWhen = "" end
+end
+function ns.SmartRowsOldForOld(db)
+	local Pin = SmartRowsPin
 	Pin(db, false)
 	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
 		for name, saved in pairs(type(list) == "table" and list or {}) do
@@ -6909,6 +6913,24 @@ STEPS[#STEPS + 1] = function()
 	if ns.db.plateIconsOldOnV1 then return end
 	if not ns.newInstall then ns.PlateIconsOnForOld(ns.db) end
 	ns.db.plateIconsOldOnV1 = true
+end
+
+-- A shared profile code from before these three (Share.lua's ReadSharedProfile:
+-- a code without defaultsSince) left out what equalled the old defaults: those
+-- old values where it has none, as a saved profile of a custom name got them
+-- above (its base the defaults): Smart Style's old rows, names and rule, the
+-- enemy class, tank and healer icons on, the Discovered and Zone cards off.
+-- The checkup 2026-12-09. Cost: once per import, a few dozen keys.
+-- (Tools/offline/shareolddefaultsmatrix.lua.)
+function ns.OldDefaultsForImport(settings)
+	if type(settings) ~= "table" then return end
+	SmartRowsPin(settings, true)
+	for _, key in ipairs({ "plateIconAlwaysClassEnemy", "plateIconAlwaysRoleTank", "plateIconAlwaysRoleHealer" }) do
+		if settings[key] == nil then settings[key] = true end
+	end
+	for _, key in ipairs(DISCOVER_ON_NEW) do
+		if settings[key] == nil then settings[key] = false end
+	end
 end
 
 -- Runs them all, each on its own: an error is logged and reported (the
