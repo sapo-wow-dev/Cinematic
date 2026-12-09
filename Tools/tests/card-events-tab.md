@@ -11,4 +11,4 @@ Open: retail not run yet. Offline sweep: the known Card Vision stack overflow (s
 
 | question | status | how |
 | --- | --- | --- |
-| Error messages card with Hide error messages ticked for now's state: the game's red line stays hidden and no card shows (fix card Tools/audits/2026-12-09-error-card-hidden.md; offline: errorcardmatrix.lua) | open | run qfe27 stopped before it (Visions left out on that character: no Card Vision; the steps now say so); queued again |
+| Error messages card with Hide error messages ticked for now's state: the game's red line stays hidden and no card shows (fix card Tools/audits/2026-12-09-error-card-hidden.md; offline: errorcardmatrix.lua) | open | not reached: qfe27 and q2a2a had Visions left out, q6591 Quality of Life (its setting); the rest of step 8 passed 7/7 in q6591. Needs Load Visions and Load Quality of Life ticked |

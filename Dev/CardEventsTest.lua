@@ -398,7 +398,8 @@ ns.TestKit.Define({
 			-- Tools/audits/2026-12-09-error-card-hidden.md; ledger
 			-- Tools/tests/card-events-tab.md.)
 			if ns.ModuleLoaded and not ns.ModuleLoaded("qol") then
-				r:Log("Quality of Life left out: the hide box reads off, its check left out")
+				-- (A SKIP, not a line: run q6591 passed with it left out unseen.)
+				r:Skip("Quality of Life left out (Load Quality of Life unticked): Hide error messages is its setting, the hide box check left out")
 			else
 				r:Set("handleQuality", true)
 				r:Set("hideErrorsOutOfCombat", true)
