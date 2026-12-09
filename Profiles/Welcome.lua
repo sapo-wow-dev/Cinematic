@@ -2389,11 +2389,33 @@ do
 		return choice ~= nil and (not choice.client or choice.client == ns.CLIENT)
 	end
 
+	-- (The Shoulder Cam alone on retail: your own layout with the personal
+	-- resource display, its ownprd choice. Below.)
+	local HasOwnPrd
+	-- The Cinematic layout row: where there's an Edit Mode layout of ours
+	-- (Forever) or retail's own (the user 2026-12-09: the row on retail too,
+	-- Cinema's frames and bars without a layout).
+	local function LayoutRow() return HasLayout() or HasOwnPrd() end
+	-- Cinema's UI Auto Fade choice as it was picked (Almost always, or its
+	-- Shoulder Cam twin with the personal resource display in fights), else
+	-- nil: another choice, or one of them changed by you.
+	-- Cost: a walk of the frames slot's settings (a few hundred, kept values,
+	-- no garbage past the walk), at a window open or a switch's click.
+	local function FramesCine()
+		if ns.SlotPartMatches("frames", "pure") then return "pure" end
+		if ns.SlotPartMatches("frames", "prd") then return "prd" end
+	end
+
 	-- The live settings, as the switches show them.
 	local function Read()
 		local db = ns.db
 		S.iface = db.fadeUI ~= false and db.handleFrames ~= false
-		S.layout = (db.editModeLayout == RETAIL_INSPIRED or db.editModeLayout == SHOULDER_LAYOUT) and "cine" or "default"
+		if HasLayout() then
+			S.layout = (db.editModeLayout == RETAIL_INSPIRED or db.editModeLayout == SHOULDER_LAYOUT) and "cine" or "default"
+		else
+			-- (No layout of ours: Cinema's frames say it, as the switch writes them.)
+			S.layout = (LayoutRow() and FramesCine()) and "cine" or "default"
+		end
 		-- (No card switches since 2026-12-07: a part's rows read off while the
 		-- part is, and the part is on while any of its rows is. S.cams and
 		-- S.atmo follow the rows; touched: a part a row was switched on here,
@@ -2422,7 +2444,7 @@ do
 	-- (Retail, no layout row: the Shoulder Cam alone, as retail's Shoulder Cam
 	-- profile has it: your own layout, the personal resource display on and up
 	-- in fights (its ownprd choice, retail's).)
-	local function HasOwnPrd()
+	function HasOwnPrd()
 		local choice = ns.GetChoice and ns.GetChoice("layout", "ownprd")
 		return choice ~= nil and choice.client == ns.CLIENT
 	end
@@ -2447,22 +2469,47 @@ do
 		ns.SetKeepUp(Set, "prPowerPlayer", unpack(ns.KEEP_UP_POWER))
 		Commit()
 	end
+	-- Cinema's frames with the switch (the user 2026-12-09: "make cinematic layout have a lot of these cinema
+	-- profile settings, like buffs"): UI Auto Fade's Almost always, Cinema's (its buffs, frames, minimap,
+	-- target frame, nameplates and tooltips), or with the Shoulder Cam its twin, the Shoulder Cam profile's.
+	-- Switched on: written. The Shoulder Cam switched with it on: the twin, while it's still as picked.
+	-- Switched off: Between fights (the default), only while it's still as picked (your own changes stay).
+	-- now: FramesCine() before this click's writes (the portrait's rows are in the frames slot too).
+	-- Cost: once per flip, one choice's writes (a few hundred) and the refresh ApplyPart runs.
+	local function ApplyFrames(cine, shoulder, wasCine, now)
+		if cine then
+			local want = shoulder and "prd" or "pure"
+			if (now == nil and wasCine) or now == want then return end
+			ns.ApplyPart("frames", want, OWN)
+		elseif wasCine and now then
+			ns.ApplyPart("frames", "standard", OWN)
+			-- (Between fights keeps your portrait up: with the Shoulder Cam on,
+			-- its display in place of it again, as its layouts have it.)
+			if shoulder then PortraitInFights(false) end
+		end
+	end
 	local function ApplyLayout()
 		local rows = HasLayout()
-		if not (rows or HasOwnPrd()) then return end
-		local cine = rows and S.layout == "cine"
+		if not LayoutRow() then return end
+		local cine = S.layout == "cine"
 		local shoulder = S.shoulder and ns.db.shoulderCam == true and Agreed()
 		local pair = (cine and "cine" or "default") .. "|" .. tostring(shoulder)
 		if pair == S.layoutPair then return end
 		local wasShoulder = S.layoutPair ~= nil and S.layoutPair:find("|true", 1, true) ~= nil
+		local wasCine = S.layoutPair ~= nil and S.layoutPair:find("cine|", 1, true) == 1
 		S.layoutPair = pair
-		local part = cine and (shoulder and "shoulder" or "retail") or (shoulder and "ownprd" or "own")
+		local now = FramesCine()
+		-- (An Edit Mode layout of ours only where there's one: retail's is yours.)
+		local layoutCine = rows and cine
+		local part = layoutCine and (shoulder and "shoulder" or "retail") or (shoulder and "ownprd" or "own")
 		ns.ApplyPart("layout", part, OWN)
 		if shoulder then
 			PortraitInFights(false)
 		elseif wasShoulder then
 			PortraitInFights(true)
 		end
+		-- (After the portrait's writes: Cinema's own player rows win while it's on.)
+		ApplyFrames(cine, shoulder, wasCine, now)
 	end
 
 	-- Each switch's change, written at once.
@@ -2476,8 +2523,12 @@ do
 		S.iface = on
 		ns.db.fadeUI = on
 		if on then
+			-- (Cinema's frames, the Cinematic layout's, as picked: written again
+			-- after the reset, which puts its Tooltips page off. Once per click.)
+			local cine = FramesCine()
 			ns.db.handleFrames = true
 			for _, key in ipairs(AdvKeys()) do ns.db[key] = ns.DEFAULTS[key] end
+			if cine then ns.ApplyPart("frames", cine, OWN) end
 		else
 			-- (Effects only show in CineMode unless ticked to show outside it:
 			-- with the UI not fading, CineMode comes only with a camera.)
@@ -2492,9 +2543,21 @@ do
 	-- bring up just the bars); off, Classic group. A player on Always show or
 	-- Cooldown Manager keeps theirs; with Bartender4 or Dominos, Classic group
 	-- stays (the choice's barAddon).
+	-- Retail (no layout of ours, the user 2026-12-09): Cinema's own there, the
+	-- Cooldown Manager in fights (where the game has one); off, retail's
+	-- Retail group, only while it's still the Cooldown Manager as picked.
 	local function ApplyBarGroups(cine)
 		if ns.BarAddonRuns and ns.BarAddonRuns() and cine then return end
-		if ns.SlotPartMatches("bars", "always") or ns.SlotPartMatches("bars", "pure") then return end
+		if ns.SlotPartMatches("bars", "always") then return end
+		if not HasLayout() then
+			if cine then
+				if ns.HasCooldownManager and ns.HasCooldownManager() then ns.ApplyPart("bars", "pure", OWN) end
+			elseif ns.SlotPartMatches("bars", "pure") then
+				ns.ApplyPart("bars", "standard", OWN)
+			end
+			return
+		end
+		if ns.SlotPartMatches("bars", "pure") then return end
 		ns.ApplyPart("bars", cine and "split" or "grouped", OWN)
 	end
 	-- The nameplates with it (the user 2026-12-09: "make the cinematic layout in the welcome screen also
@@ -2515,10 +2578,9 @@ do
 	function SET.layout(on)
 		S.layout = on and "cine" or "default"
 		ApplyLayout()
-		if HasLayout() then
-			ApplyBarGroups(on)
-			ApplyPlateTheme(on)
-		end
+		if LayoutRow() then ApplyBarGroups(on) end
+		-- (The Quick tab's theme: Forever's, retail has none of its rows.)
+		if HasLayout() then ApplyPlateTheme(on) end
 	end
 	-- A part's master as its rows have it: on while any row is (a part off
 	-- coming on: its other row written off first, as it reads, so it doesn't
@@ -3337,8 +3399,11 @@ do
 			-- (Its demo outlines where it puts things, on or off: ShowMe.lua.)
 			{ key = "layout", label = "Cinematic layout", layout = true, demo = "layout",
 				-- (The user 2026-12-09: "a focus on a clean UI so you can better focus on the world".)
-				tip = "A clean UI, so you can focus on the world. Action bars centered along the bottom, menus " ..
-					"in a corner, and Cinematic's nameplates." },
+				-- (Cinema's frames with it since 2026-12-09: buffs and most frames down in fights.)
+				tip = "A clean UI, so you can focus on the world. Bars centered, menus in a corner, Cinematic's " ..
+					"nameplates, and no buffs or minimap in fights.",
+				retailTip = "A clean UI, so you can focus on the world. Fights bring up the Cooldown Manager, not " ..
+					"your bars, buffs or minimap." },
 		} },
 		{ title = "Cameras", state = "cams", tip = "Cinematic's cameras take over the view at " ..
 			"quiet moments.", rows = {
@@ -3375,7 +3440,12 @@ do
 				if def.demo and ns.ShowMeAvailable and ns.ShowMeAvailable(def.demo) then indent = true end
 			end
 			for _, def in ipairs(info.rows) do
-				if not (def.layout and not HasLayout()) then
+				if not (def.layout and not LayoutRow()) then
+					-- (Retail's Cinematic layout: no layout of ours, so no demo of
+					-- one (it outlines Forever's), and its own words.)
+					if def.layout and not HasLayout() then
+						def = { key = def.key, label = def.label, layout = true, tip = def.retailTip }
+					end
 					local row = Row(card, def, indent)
 					function row.Tip()
 						if def.key == "shoulder" and PadUI() then return L[def.label], L[GAMEPAD_LINE] end

@@ -41,6 +41,11 @@
 --               nameplates Quick Settings' Cinematic theme, not edited; off
 --               gives The game's back only from Cinematic as picked (a shot
 --               each); every nameplate setting put back after
+--   cineframes  Cinematic layout clicked twice (back as it was): on gives
+--               Cinema's UI Auto Fade (its Shoulder Cam twin with the Shoulder
+--               Cam): no buffs in fights or with an enemy targeted, its
+--               tooltips and plates; off gives your buffs back only from
+--               Cinema's as picked (a shot each)
 --   reloadwhy   Cinematic layout clicked off and on (back as it was): what
 --               the reload box asks after each, and each frame against the
 --               layout; then a scratch copy (bar 1 60 up) saved, switched to
@@ -89,6 +94,33 @@ local function Copy(t)
 	local out = {}
 	for k, v in pairs(t) do out[k] = Copy(v) end
 	return out
+end
+
+-- Every UI Auto Fade setting (the frames slot's: a key of its own, or a list with a row of it), kept whole
+-- before a Cinematic layout click writes Cinema's frames over yours (putBack's framesWas; r:Keep keeps the
+-- first, so the earliest step's). Cost: one walk of the settings, once per step that clicks.
+local function KeepFrames(r)
+	if not (ns.SlotChoices and ns.GetModule and ns.ModuleEffect) then return end
+	-- (Every key any UI Auto Fade choice's modules write: a click writes one of them. A key not saved
+	-- yet (nil) goes back to nil.)
+	-- (The hover groups' too: retail's switch gives Cinema's Cooldown Manager bars.)
+	local kept, choices = {}, {}
+	for _, slot in ipairs({ "frames", "bars" }) do
+		for _, choice in ipairs(ns.SlotChoices(slot) or {}) do choices[#choices + 1] = choice end
+	end
+	for _, choice in ipairs(choices) do
+		local resolved = {}
+		for _, m in ipairs(choice.modules or {}) do
+			local key = type(m) == "table" and m[ns.CLIENT] or m
+			local module = key and ns.GetModule(key)
+			if module then resolved[#resolved + 1] = { key = key, module = module } end
+		end
+		for _, change in ipairs(ns.ModuleEffect(resolved, ns.CLIENT)) do
+			local key = change[1]
+			if kept[key] == nil then kept[key] = { value = Copy(ns.db[key]) } end
+		end
+	end
+	r:Keep("framesWas", kept)
 end
 
 local function W() return ns.WelcomeForever end
@@ -604,6 +636,10 @@ ns.TestKit.Define({
 		if module and module.apply then
 			module.apply(function(key, value) if type(value) ~= "table" then r:Set(key, ns.db[key]) end end, ns.CLIENT)
 		end
+		-- (Your UI Auto Fade and hover group settings, before any step: Auto-hide UI off and on (letterbox)
+		-- resets some, a Cinematic layout click writes Cinema's. Kept at a step instead, the letterbox
+		-- step's reset was what went back.)
+		KeepFrames(r)
 	end,
 	putBack = function(extra)
 		local said = {}
@@ -681,8 +717,17 @@ ns.TestKit.Define({
 				said[#said + 1] = "the scratch layout deleted"
 			end
 		end
-		-- (The portrait step's: your portrait's fight and enemy rows.)
-		if type(extra.portraitWas) == "table" then
+		-- (The cineframes and portrait steps': every UI Auto Fade setting as it was before the first of them,
+		-- whole: a Cinematic layout click writes Cinema's frames over yours. Run q8650 left them written.)
+		if type(extra.framesWas) == "table" then
+			for key, kept in pairs(extra.framesWas) do
+				ns.db[key] = type(kept.value) == "table" and Copy(kept.value) or kept.value
+			end
+			said[#said + 1] = "your UI Auto Fade settings"
+		end
+		-- (The portrait step's: your portrait's fight and enemy rows. Not over framesWas, kept earlier and
+		-- whole: these were kept after an earlier step's clicks.)
+		if type(extra.portraitWas) == "table" and type(extra.framesWas) ~= "table" then
 			if type(ns.db.combatShow) == "table" then ns.db.combatShow.player = extra.portraitWas.combat end
 			if type(ns.db.enemyShow) == "table" then ns.db.enemyShow.player = extra.portraitWas.enemy end
 		end
@@ -694,8 +739,8 @@ ns.TestKit.Define({
 			if f and f.refresh then pcall(f.refresh) end
 			said[#said + 1] = "your nameplates"
 		end
-		if (extra.hoverGroupsWas ~= nil or extra.menuRowsWas ~= nil or extra.portraitWas ~= nil or extra.plateLayoutWas ~= nil)
-			and ns.ActiveProfile() == was then
+		if (extra.hoverGroupsWas ~= nil or extra.menuRowsWas ~= nil or extra.portraitWas ~= nil or extra.plateLayoutWas ~= nil
+			or extra.framesWas ~= nil) and ns.ActiveProfile() == was then
 			ns.SaveProfile()
 		end
 		if ns.SettingsChanged then ns.SettingsChanged() end
@@ -1160,6 +1205,9 @@ ns.TestKit.Define({
 			if not S.letterbox then Click(r, Row("letterbox").control, "Letterbox on") end
 			r:Verdict(ns.db.visualEffects ~= false, "Atmosphere on with the Letterbox")
 			local wasIface = S.iface
+			-- (Cinema's frames, the Cinematic layout's, as picked: Auto-hide UI on
+			-- writes them again, its Tooltips page on, 2026-12-09.)
+			local cineFrames = ns.SlotPartMatches("frames", "pure") or ns.SlotPartMatches("frames", "prd")
 			if wasIface then Click(r, Row("fade").control, "Auto-hide UI off") end
 			r:Verdict(ns.db.fadeUI == false, "Auto-hide UI off (fadeUI false)")
 			r:Verdict(ns.db.outsideCineLetterbox == true, "Show outside CineMode ticked for the Letterbox")
@@ -1182,8 +1230,10 @@ ns.TestKit.Define({
 					tostring(ns.ActiveLayoutName and ns.ActiveLayoutName())))
 			if wasIface then
 				Click(r, Row("fade").control, "Auto-hide UI on")
-				r:Verdict(ns.db.fadeUI ~= false and ns.db.handleTooltips == ns.DEFAULTS.handleTooltips,
-				"Auto-hide UI on again, Full (Tooltips as the defaults have it)")
+				local tooltips = cineFrames and true or ns.DEFAULTS.handleTooltips
+				r:Verdict(ns.db.fadeUI ~= false and ns.db.handleTooltips == tooltips,
+					("Auto-hide UI on again, Full (Tooltips %s)"):format(cineFrames
+						and "on: Cinema's frames, the Cinematic layout's, kept" or "as the defaults have it"))
 			end
 		end },
 		{ key = "play", title = "a play button plays its demo", handsOff = true, proven = "qd7ec: Tint played, the notice named it, Stop ended it", run = function(r)
@@ -1423,6 +1473,9 @@ ns.TestKit.Define({
 			local row = Row("layout")
 			if not row then
 				r:Log("no Layout row (no Edit Mode layouts here)")
+			elseif ns.isRetail then
+				-- (Retail's row since 2026-12-09: Cinema's frames, no layout of ours to outline.)
+				r:Verdict(row.play == nil, "retail: Cinematic layout has no play button (no layout of ours)")
 			elseif not row.play then
 				r:Fail("Layout has no play button")
 			else
@@ -1780,6 +1833,9 @@ ns.TestKit.Define({
 			if not (w and w:IsShown()) then w = OpenWindow(r) if not w then return end end
 			local row = Row("layout")
 			if not row then return r:Skip("no Cinematic layout row (no Edit Mode here)") end
+			-- (Retail's row gives Cinema's Cooldown Manager bars, not Retail group:
+			-- welcomeforever.lua's retail layout case checks it.)
+			if ns.isRetail then return r:Skip("retail: Cinema's bars here, not Retail and Classic group") end
 			if W().Page() ~= 1 then W().ShowPage(1) end
 			r:Sleep(0.3)
 			local MENU_ROWS = { "micro", "bags", "xp", "rep" }
@@ -1862,6 +1918,7 @@ ns.TestKit.Define({
 			if not (w and w:IsShown()) then w = OpenWindow(r) if not w then return end end
 			local row = Row("layout")
 			if not row then return r:Skip("no Cinematic layout row (no Edit Mode here)") end
+			if ns.isRetail then return r:Skip("retail: no Quick tab theme rows, the switch leaves the plates' look") end
 			r:Require(not InCombatLockdown(), "out of a fight")
 			if W().Page() ~= 1 then W().ShowPage(1) end
 			r:Sleep(0.3)
@@ -1919,6 +1976,58 @@ ns.TestKit.Define({
 			r:Verdict(row.control.on == was, "the switch back as it was (" .. tostring(was) .. ")")
 			r:Log(("  (your plates at the start: theme %s, edited %s; put back after the run)"):format(tostring(startKey),
 				tostring(startEdited)))
+		end },
+		-- (The user 2026-12-09: "make cinematic layout have a lot of these cinema profile settings, like
+		-- buffs". On: Cinema's UI Auto Fade (Almost always; with the Shoulder Cam its twin), so no buffs in
+		-- fights or with an enemy targeted, its tooltips and nameplates. Off: Between fights, only while
+		-- they're still Cinema's as picked. Clicked twice, ending as it was; a shot each, your buffs in view.)
+		{ key = "cineframes", title = "Cinematic layout gives Cinema's frames: no buffs in fights, its plates and tooltips",
+			handsOff = true, run = function(r)
+			local w = Window()
+			if not (w and w:IsShown()) then w = OpenWindow(r) if not w then return end end
+			local row = Row("layout")
+			if not row then return r:Skip("no Cinematic layout row on this client") end
+			r:Require(not InCombatLockdown(), "out of a fight")
+			if W().Page() ~= 1 then W().ShowPage(1) end
+			r:Sleep(0.3)
+			local function Part()
+				if ns.SlotPartMatches("frames", "pure") then return "pure" end
+				if ns.SlotPartMatches("frames", "prd") then return "prd" end
+				if ns.SlotPartMatches("frames", "standard") then return "standard" end
+				return "other"
+			end
+			local function Say(when)
+				local db = ns.db
+				r:Log(("%s: switch %s, UI Auto Fade %s, buffs in fights %s with an enemy %s, party/raid buffs in "
+					.. "CineMode %s, Tooltips page %s, enemy plates in fights %s, target arrow %s, Shoulder Cam %s"):format(when,
+					tostring(row.control.on), Part(), tostring(ns.IsCombatShowOn("buffs")), tostring(ns.IsEnemyShowOn("buffs")),
+					tostring(ns.IsCineShowOn("raidbuffs")), tostring(db.handleTooltips), tostring(db.plateCombatEnemies),
+					tostring(db.targetArrowAlways), tostring(db.shoulderCam)))
+			end
+			Say("before")
+			local was = row.control.on
+			for i = 1, 2 do
+				local before = Part()
+				Click(r, row.control, ("Cinematic layout %s"):format(row.control.on and "off" or "on"))
+				r:Sleep(0.6)
+				Say(("after click %d"):format(i))
+				if row.control.on then
+					local want = (ns.db.shoulderCam == true and ns.db.shoulderCamNoticed == true) and "prd" or "pure"
+					r:Verdict(Part() == want, ("on: Cinema's UI Auto Fade (%s, want %s)"):format(Part(), want))
+					r:Verdict(ns.IsCombatShowOn("buffs") == false and ns.IsEnemyShowOn("buffs") == false,
+						"on: no buffs in fights or with an enemy targeted")
+					r:Verdict(ns.db.handleTooltips == true and ns.db.plateCombatEnemies == true,
+						"on: Cinema's tooltips and nameplates")
+				elseif before == "pure" or before == "prd" then
+					r:Verdict(ns.IsCombatShowOn("buffs") == true, ("off from Cinema's as picked: your buffs back in fights (%s)")
+						:format(Part()))
+				else
+					r:Verdict(Part() == before, ("off from frames of your own: left as they were (%s)"):format(Part()))
+				end
+				r:Shot(("Cinematic layout %s: your buffs at the top right"):format(row.control.on and "on" or "off"),
+					{ behind = w })
+			end
+			r:Verdict(row.control.on == was, "the switch back as it was (" .. tostring(was) .. ")")
 		end },
 		-- (The user 2026-12-08: "is it necessary to reload when turning on
 		-- cinematic layout? ... when i toggle it it seems all is good". Probe:

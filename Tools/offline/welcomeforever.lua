@@ -12,7 +12,11 @@
 --            Atmosphere and Cameras off (their cards' titles dimmed), left out at the close
 --   layout   Cinematic = Retail Inspired; the Shoulder Cam agreed at the close
 --            = the Shoulder Cam layout; Default + Shoulder Cam = your own with
---            the personal resource display on and up in fights
+--            the personal resource display on and up in fights. Cinema's UI
+--            Auto Fade with it (no buffs in fights, its plates and tooltips;
+--            its Shoulder Cam twin with the Shoulder Cam), kept through Auto-hide
+--            UI off and on, off back to Between fights unless you changed them;
+--            retail: the row too, Cinema's frames and Cooldown Manager bars
 --   cinema   a player on Cinema: the switches read its setup (Cinematic
 --            layout, Damage and Vitals Vision on); a change makes "My setup",
 --            Cinema's own saved settings left as they were
@@ -286,11 +290,8 @@ do
 		Check("new: card " .. i .. ": no note under its title, not dimmed (all on)", card.note == nil and not card.off)
 	end
 	Check("new: Auto-hide UI's switch reads on", W.Rows().fade.control.on == true)
-	if CLIENT == "retail" then
-		Check("new: no Cinematic layout row on retail", W.Rows().layout == nil)
-	else
-		Check("new: Cinematic layout's switch reads off", W.Rows().layout.control.on == false)
-	end
+	-- (Retail's too since 2026-12-09.)
+	Check("new: Cinematic layout's switch reads off", W.Rows().layout ~= nil and W.Rows().layout.control.on == false)
 	Check("new: Auto Cams = Sometimes", ns.SlotPartMatches("camera", "lite"))
 	local anyOn
 	for _, v in ipairs(W.Visions) do if db[v.setting] then anyOn = v.key end end
@@ -300,8 +301,7 @@ do
 	-- (Page 1's look, 2026-12-07: no line under a row, its words in its
 	-- tooltip; one quiet line over the buttons, the game settings one; the
 	-- Shoulder Cam's agreement words only till it's agreed to.)
-	for _, key in ipairs(CLIENT == "retail" and { "fade", "shoulder", "auto", "tint", "letterbox" }
-		or { "fade", "layout", "shoulder", "auto", "tint", "letterbox" }) do
+	for _, key in ipairs({ "fade", "layout", "shoulder", "auto", "tint", "letterbox" }) do
 		local row = W.Rows()[key]
 		Check("new: " .. key .. " has no line", (row.line:GetText() or "") == "", row.line:GetText())
 		local name, words = row.Tip()
@@ -539,6 +539,33 @@ local function PortraitUp(db)
 		and not (type(db.enemyShow) == "table" and db.enemyShow.player == false)
 		and db.prHealthPlayer == 1 and db.prPowerPlayer == 1
 end
+-- (Cinema's: your portrait in fights, not with an enemy targeted.)
+local function CinemaPortrait(db)
+	return type(db.combatShow) == "table" and db.combatShow.player == true
+		and type(db.enemyShow) == "table" and db.enemyShow.player == false
+end
+-- The Cinematic layout's frames, Cinema's UI Auto Fade choice (the user 2026-12-09:
+-- "make cinematic layout have a lot of these cinema profile settings, like buffs"):
+-- part pure (Almost always) or prd (its Shoulder Cam twin).
+local function CinemaFrames(ns, name, part)
+	local db = ns.db
+	Check(name .. " = Cinema's UI Auto Fade (" .. part .. ")", ns.SlotPartMatches("frames", part))
+	Check(name .. ": no buffs in fights or with an enemy targeted",
+		ns.IsCombatShowOn("buffs") == false and ns.IsEnemyShowOn("buffs") == false)
+	Check(name .. ": party and raid buffs hidden in CineMode", ns.IsCineShowOn("raidbuffs") == false)
+	Check(name .. ": target and focus in fights, no minimap", ns.IsCombatShowOn("target") and ns.IsCombatShowOn("focus")
+		and ns.IsCombatShowOn("minimap") == false)
+	Check(name .. ": Cinema's tooltips", db.handleTooltips == true and db.tooltipAlways == true)
+	Check(name .. ": Cinema's nameplates (enemies in fights, the target arrow)",
+		db.plateCombatEnemies == true and db.targetArrowAlways == true and db.plateCinematicEnemies == false)
+end
+local function CinemaFramesOff(ns, name)
+	local db = ns.db
+	Check(name .. " = Between fights again", ns.SlotPartMatches("frames", "standard"))
+	Check(name .. ": your buffs back in fights and with an enemy targeted",
+		ns.IsCombatShowOn("buffs") == true and ns.IsEnemyShowOn("buffs") == true)
+	Check(name .. ": the Tooltips page as it starts", db.handleTooltips == ns.DEFAULTS.handleTooltips)
+end
 local function Shown(db)
 	local c = type(db.combatShow) == "table" and db.combatShow or {}
 	local e = type(db.enemyShow) == "table" and db.enemyShow or {}
@@ -555,7 +582,22 @@ if CLIENT == "retail" then
 	local ns = Load("forever", Agreed())
 	ns.WelcomeForever.Show()
 	local db = ns.db
-	Check("layout: no Cinematic layout row on retail", Row(ns, "layout") == nil)
+	-- (The row on retail too since 2026-12-09: Cinema's frames and bars, no layout of ours.)
+	Check("layout: the Cinematic layout row on retail, off", Row(ns, "layout") ~= nil
+		and Row(ns, "layout").control.on == false)
+	Check("layout: ... no demo (it outlines Forever's layout), retail's words", Row(ns, "layout").play == nil
+		and (select(2, Row(ns, "layout").Tip()) or ""):find("Cooldown Manager", 1, true) ~= nil)
+	Flip(ns, "layout")
+	Check("layout: on = your own Edit Mode layout still", (db.editModeLayout or "") == "", db.editModeLayout)
+	CinemaFrames(ns, "layout: on", "pure")
+	Check("layout: on = the Cooldown Manager in fights (Cinema's bars)", ns.SlotPartMatches("bars", "pure"))
+	Check("layout: ... reads on again", ns.WelcomeForever.State().layout == "cine" and Row(ns, "layout").control.on)
+	Flip(ns, "fade")
+	Flip(ns, "fade")
+	CinemaFrames(ns, "layout: Auto-hide UI off then on", "pure")
+	Flip(ns, "layout")
+	CinemaFramesOff(ns, "layout: off")
+	Check("layout: off = Retail group again", ns.SlotPartMatches("bars", "standard"))
 	Flip(ns, "shoulder")
 	StaticPopupDialogs.CINEMATIC_WELCOME_SHOULDER.OnAccept()
 	Check("layout: Shoulder Cam on: your own layout", db.shoulderCam == true and (db.editModeLayout or "") == "",
@@ -575,7 +617,23 @@ else
 	Check("layout: there on Forever", Row(ns, "layout") ~= nil)
 	Flip(ns, "layout")
 	Check("layout: on = Retail Inspired", db.editModeLayout == "Retail Inspired", db.editModeLayout)
-	Check("layout: ... your portrait in fights", PortraitUp(db), Shown(db))
+	Check("layout: ... your portrait in fights (Cinema's: not with an enemy targeted)", CinemaPortrait(db), Shown(db))
+	CinemaFrames(ns, "layout: on", "pure")
+	-- (Auto-hide UI off then on resets the Tooltips page: Cinema's written again.)
+	Flip(ns, "fade")
+	Flip(ns, "fade")
+	CinemaFrames(ns, "layout: Auto-hide UI off then on", "pure")
+	Flip(ns, "layout")
+	CinemaFramesOff(ns, "layout: off")
+	-- (Off after your own change to them: yours stay.)
+	Flip(ns, "layout")
+	db.combatShow.buffs = true
+	Flip(ns, "layout")
+	Check("layout: off after your own change = your frames left as they are",
+		db.combatShow.buffs == true and not ns.SlotPartMatches("frames", "standard")
+		and db.handleTooltips == true, tostring(db.combatShow.buffs))
+	ns.ApplyPart("frames", "standard")
+	Flip(ns, "layout")
 	-- (Its hover groups go with it, 2026-12-08: Retail group on, Classic off.)
 	local function MenuGroup()
 		for _, group in ipairs(type(db.hoverGroups) == "table" and db.hoverGroups or {}) do
@@ -681,22 +739,27 @@ else
 	Check("layout: Cinematic + Shoulder Cam = the Shoulder Cam layout", db.editModeLayout == "Shoulder Cam",
 		db.editModeLayout)
 	Check("layout: ... the personal resource display, not your portrait, in fights", PortraitDown(db), Shown(db))
+	CinemaFrames(ns, "layout: + Shoulder Cam", "prd")
 	ns.WelcomeForever.Show()
 	Flip(ns, "layout")
 	Check("layout: off + Shoulder Cam = your own", (db.editModeLayout or "") == "", db.editModeLayout)
+	Check("layout: ... your buffs back in fights", ns.IsCombatShowOn("buffs") == true and db.handleTooltips
+		== ns.DEFAULTS.handleTooltips)
 	Check("layout: ... with the personal resource display on, up in fights",
 		db.prdOn == true and type(db.combatShow) == "table" and db.combatShow.prd == true)
 	Check("layout: ... not your portrait", PortraitDown(db), Shown(db))
 	Flip(ns, "layout")
 	Check("layout: on again + Shoulder Cam: still not your portrait", db.editModeLayout == "Shoulder Cam"
 		and PortraitDown(db), Shown(db))
+	CinemaFrames(ns, "layout: on again + Shoulder Cam", "prd")
 	Flip(ns, "layout")
 	Flip(ns, "shoulder")
 	Check("layout: Shoulder Cam off: your own, no display", db.shoulderCam == false and db.prdOn ~= true)
 	Check("layout: ... your portrait back", PortraitUp(db), Shown(db))
 	Flip(ns, "layout")
-	Check("layout: Cinematic alone again: your portrait", db.editModeLayout == "Retail Inspired" and PortraitUp(db),
-		Shown(db))
+	Check("layout: Cinematic alone again: your portrait (Cinema's)", db.editModeLayout == "Retail Inspired"
+		and CinemaPortrait(db), Shown(db))
+	CinemaFrames(ns, "layout: Cinematic alone again", "pure")
 	Closed(ns)
 end
 
@@ -739,8 +802,8 @@ do
 	ns.WelcomeForever.Show()
 	local S = ns.WelcomeForever.State()
 	Check("cinema: still on Cinema", ns.ActiveProfile() == "Cinema")
-	-- (Retail: Cinema's layout is your own, no layout row: reads default.)
-	local cineLayout = CLIENT == "retail" and "default" or "cine"
+	-- (Retail: no layout of ours, Cinema's frames read it on, 2026-12-09.)
+	local cineLayout = "cine"
 	Check("cinema: Layout reads " .. cineLayout, S.layout == cineLayout, S.layout)
 	Check("cinema: Damage and Vitals read on", S.vis.damage and S.vis.vitals)
 	Check("cinema: Auto Cams read on", S.auto)
@@ -1023,8 +1086,28 @@ local function KitRun(name, key, pad, prep, label, args)
 	Cinematic_ToggleCineMode = function() cine = not cine end
 	StaticPopup_Visible = function() return nil end
 	StaticPopup_Hide = function() end
+	-- (Your UI Auto Fade settings as they start: a Cinematic layout click writes Cinema's over them, and
+	-- run q8650 left them so. Checked put back whole after a run that reaches its put back.)
+	local function FramesNow()
+		local out = {}
+		for _, setting in ipairs({ "combatShow", "enemyShow", "friendlyShow", "cineShow", "instanceShow",
+			"handleTooltips", "plateCombatEnemies", "targetArrowAlways", "prHealthPlayer" }) do
+			local v = ns.db[setting]
+			if type(v) == "table" then
+				local rows = {}
+				for row, x in pairs(v) do rows[#rows + 1] = tostring(row) .. "=" .. tostring(x) end
+				table.sort(rows)
+				v = "{" .. table.concat(rows, ",") .. "}"
+			end
+			out[setting] = tostring(v)
+		end
+		return out
+	end
+	local framesStart = FramesNow()
 	ns.HandleSlash("debug " .. name .. (args and (" " .. args) or ""))
-	Advance(90)
+	-- (Pretend time: 90 s ran out mid-run once the steps grew (cineframes, 2026-12-09), so no put back was
+	-- ever checked.)
+	Advance(240)
 	local log = CinematicDB[key .. "Log"] or {}
 	local done, putBack, verdicts = false, nil, 0
 	for _, line in ipairs(log) do
@@ -1037,6 +1120,15 @@ local function KitRun(name, key, pad, prep, label, args)
 	Check(name .. ": ran to its end", done, #log .. " lines")
 	Check(name .. ": verdicts passed", verdicts > 10, verdicts)
 	Check(name .. ": put back", putBack ~= nil, putBack)
+	-- (Only where the run started on a profile of yours: a new install's window profile is deleted.)
+	if prep and putBack then
+		local framesEnd, off = FramesNow(), {}
+		for setting, was in pairs(framesStart) do
+			if framesEnd[setting] ~= was then off[#off + 1] = setting .. ": " .. was .. " -> " .. framesEnd[setting] end
+		end
+		table.sort(off)
+		Check(name .. ": your UI Auto Fade settings put back as they were", #off == 0, table.concat(off, "; "))
+	end
 	if pad then
 		Check(name .. ": off the controller's lists", #manager.shownFrames == 0 and #nav.activePanels == 0)
 	else
@@ -1059,6 +1151,8 @@ KitRun("welcomewin", "welcomeWinTest", false, function(ns)
 	ns.SetProfile("Shoulder Cam")
 	ns.db.editModeLayout = "Shoulder Cam" -- (the stand-in's Edit Mode keeps no layout of ours)
 	ns.ActiveLayoutName = function() return ns.db.editModeLayout end
+	-- (A change of your own to its frames, as run q8650's player had: not Cinema's as picked.)
+	ns.db.combatShow.castbar = true
 end, "on Shoulder Cam", "full")
 
 -- default: WoW Forever's welcome window since 2026-12-08 (the user: "make
@@ -1190,8 +1284,9 @@ do
 		ns.CallCameraFunction = was.CallCameraFunction
 	end
 	local layout = ns.WelcomeForever.Rows().layout
-	Check("plays: Layout has its play button (retail: no row)", (CLIENT == "retail" and layout == nil)
-		or (layout and layout.play ~= nil))
+	-- (Retail's row since 2026-12-09: no layout of ours to outline, no play button.)
+	Check("plays: Layout has its play button (retail: the row, none)", layout ~= nil
+		and ((CLIENT == "retail" and layout.play == nil) or (CLIENT ~= "retail" and layout.play ~= nil)))
 	if layout and layout.play then
 		layout.play:Click()
 		local g = ns.LayoutGhost and ns.LayoutGhost()
