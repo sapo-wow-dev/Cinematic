@@ -80,3 +80,15 @@ Checks: 22 FAIL (prerelease 14:22, after the fixes)
 - [finding open] Visions/CardMoments.lua:551 risk, not known: the Explore index saved per account until a patch may keep a bad first walk (929ac971) -> faction in the key, no save of a short walk
 - [finding open] Visions/EmoteVision.lua:2626 risk, not known: Forever's "looking back" may miss your own wave if the line has the first name only (1471b74a) -> a Forever emote line
 - [finding open] nits: NodeSweep QuestWidthsCurrent(questWidthsFont) always true; WhyFeatures card order from pairs; OneMoreQuest table per Apply and name strings per call; OneMoreQuest plate mark lag on mouse leave; cameraHeldSeen after a lost release; Welcome raw OnUpdate (NoticeUpdate); ShowWelcomeNew re-Read resets touched; Alt+Z counts as a close; /cine why can't name bar-spot cards; CardsPage.lua:926 missing space; the big CineMode switch still square
+
+## 2026-12-09 7e43a5a9..48161d56
+Read: 3 parts, +155 -21 shipped lines; 4 commits
+Checks: 21 FAIL, none from this slice (all already open, below the new ones)
+- [finding open] check prerelease: the whole run stopped (WinError 206): the Lua 5.1 compile put all 1147 .lua names on one command line (35119 chars, Windows caps 32767); repo growth, no one commit -> compile in parts (Tools/prerelease.py, edited, uncommitted at this checkup)
+- [finding open] check kitbatch8 fadedemo: still wants the old welcome window's Fading UI tile, gone with the new window (7342a7f7, b8acdc98) -> point it at the new window or retire the step
+- [finding open] check other addons: crashed on DaylightUI_UnitFrames\Auras.lua missing while the addon was being updated mid-run (the file is there now) -> skip a file that vanishes instead of a crash
+- [flag decided: meant and told] Shoulder Cam's "Spot on screen" / "Spot zoomed out" are now "Side on screen" / "Side zoomed out", tooltips with them (a606a8f4, told in its subject; not on What's new)
+- [flag decided: meant, nothing seen] one more OnUpdate in Core.lua (11 -> 12): the smooth wheel zoom's frame, shown only while a scroll slides (a606a8f4)
+- [finding open] Camera/ShoulderCam.lua:3663 risk, not checked: Height on screen's tilt is given back at once on every pause (indoors, mount, Show in, yourself) while the offset eases, so the camera may jump (a606a8f4) -> ease the pad back with the pause blend; sent to the session "Settings layout and offset responsiveness"
+- [finding open] nit: ShoulderCam.lua Height block builds ("%.2f"):format(...) on every ApplyShoulderCam while Height > 0 -> cache per height
+- still open, seen again: lazyaudit (frameKeysReset, styleThemeReach*), lazysearch (12 vs 12), platematch, findrank (cinematic bars), kitbatch8 favstars, loadparts, perftest, profilerreadout, simbench, simcalibrate, simcoverage, simgarbage, simturn, simturnchurn, unloadedtab, fix cards' matrices (266 FAIL of 486, was 759 of 484), touchpoints (250, was 238)
