@@ -235,6 +235,108 @@ ns.TestKit.Define({
 			ns.tooltipTrace = nil
 			r:Log("CineMode tooltip trace (Effects.lua): " .. (#trace > 0 and table.concat(trace, " | ") or "none"))
 		end },
+		{ key = "sweep", title = "mouse swept over quest mobs (same name, corpses)", run = function(r)
+			-- (User 2026-12-09: a Lashtail Raptor's tooltip waited, its objective
+			-- line showing only after the countdown. No wait was asked once per
+			-- name, so a no from the first fill held: a corpse or another mob of
+			-- that name just before, or quest lines on a later fill. Now asked
+			-- again while waiting when the fill's lines change. FAIL: a tooltip
+			-- with a quest objective line not in the After look for 0.3 s.)
+			r:Set("handleTooltips", true)
+			r:Set("tooltipNoWaitQuest", true)
+			if (ns.db.tooltipFullAfter or 0) <= 0 then r:Set("tooltipFullAfter", 2) end
+			-- (A fill after the page was switched on: q6dde's first hover was
+			-- filled with it still off, so nothing was asked.)
+			local setAt = GetTime()
+			r:WaitFor("Out of a fight, put your mouse on a mob you need for a quest",
+				{ check = function()
+					local last = ns.tooltipNoWaitLast
+					return not InCombatLockdown() and Hovering() and last and last.at >= setAt and "hovered"
+				end })
+			r:Log("Now for 15 s: move the mouse from mob to mob of that kind (over a corpse of it too if one's near)")
+			ns.TestPrompt("Move the mouse from quest mob to quest mob (and over a corpse of one) for 15 s", 15)
+			-- (From the tooltip's data, not its rows: the On first hover look
+			-- takes the quest lines out of the rows, as in the user's shot.)
+			local function ObjectiveShown()
+				local ok, found = pcall(function()
+					local data = GameTooltip:GetTooltipData()
+					local lines = data and not Secret(data) and data.lines
+					for i, line in ipairs(type(lines) == "table" and lines or {}) do
+						local text = line.leftText
+						if i > 1 and type(text) == "string" and not Secret(text) and text:find("%d+%s*/%s*%d+")
+							and not text:find("^%s*%-?%s*(%d+)%s*/%s*%1[^%d]") then -- (done: 10/10)
+							return true
+						end
+					end
+					return false
+				end)
+				return ok and found
+			end
+			local seen, waitingSince, worst, quests, bad, lastQuestName = nil, nil, 0, 0, {}, nil
+			local start = GetTime()
+			while GetTime() - start < 15 do
+				r:Sleep(0.05)
+				local okS, look, noWait, counting = pcall(ns.TooltipWaitState)
+				local shown = GameTooltip:IsShown()
+				local okL, line1 = pcall(function() return GameTooltipTextLeft1:GetText() end)
+				local name = okL and not Secret(line1) and tostring(line1) or "?"
+				local quest = shown and ObjectiveShown()
+				local last = ns.tooltipNoWaitLast
+				local key = tostring(shown) .. name .. tostring(GameTooltip:NumLines()) .. tostring(look)
+					.. tostring(last and last.at)
+				if key ~= seen then
+					seen = key
+					r:Log(("+%.2fs fill/show: shown %s | %s | lines %s | objective shown %s | After look %s, no wait %s,"
+						.. " countdown %s | answer %s by %s, tried %s"):format(GetTime() - start, tostring(shown), name,
+						tostring(GameTooltip:NumLines()), tostring(quest), tostring(okS and look), tostring(noWait),
+						tostring(counting), tostring(last and last.yes), tostring(last and last.route),
+						tostring(last and last.tried)))
+				end
+				if quest and not (okS and look) then
+					waitingSince = waitingSince or GetTime()
+					local long = GetTime() - waitingSince
+					if long > worst then worst = long end
+					if long > 0.3 and not bad[name] then
+						bad[name] = true
+						-- (qc7bf: a Thrashtail Basilisk waited, quest check no by
+						-- nameplate1, and the line it matched wasn't logged: every
+						-- data line, its type and completed, and the quest check's reads.)
+						pcall(function()
+							local data = GameTooltip:GetTooltipData()
+							for i, line in ipairs(data and data.lines or {}) do
+								r:Fields("waiting tooltip's data line " .. i, {
+									text = function() return line.leftText end,
+									type = function() return line.type end,
+									completed = function() return line.completed end,
+								})
+							end
+						end)
+						ReadAll(r)
+						-- (q6dde: a type 8 line, not completed, thrown out as a
+						-- done quest's: which quest, and the game's answers for it.)
+						r:Probe("ns.DescribeQuestKills(mouseover)", ns.DescribeQuestKills, "mouseover")
+						r:Probe("ns.DescribeQuestSpent(mouseover)", ns.DescribeQuestSpent, "mouseover")
+						r:Probe("ns.DescribeDoneQuests()", ns.DescribeDoneQuests)
+						r:Shot("a quest mob's tooltip still waiting: " .. name, { behind = GameTooltip })
+					end
+				else
+					-- (Counted once per tooltip, not per look: qc7bf said 216.)
+					if quest and waitingSince == nil and name ~= lastQuestName then
+						quests = quests + 1
+						lastQuestName = name
+					end
+					if not shown then lastQuestName = nil end
+					waitingSince = nil
+				end
+			end
+			local names = {}
+			for name in pairs(bad) do names[#names + 1] = name end
+			r:Log(("quest tooltips seen in the After look: %d | longest wait with an objective line: %.2f s"):format(
+				quests, worst))
+			r:Verdict(quests > 0, "a quest mob's tooltip was hovered (" .. quests .. " seen)")
+			r:Verdict(#names == 0, "no tooltip with a quest objective line waited over 0.3 s"
+				.. (#names > 0 and (": " .. table.concat(names, ", ")) or ""))
+		end },
 	},
 })
 

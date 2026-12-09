@@ -1164,6 +1164,29 @@ function ns.DescribeQuestKills(unit)
 		#done > 0 and table.concat(done, ", ") or "none")
 end
 
+-- For tests: each quest ns.QuestDone counts as ready to hand in (its lines on
+-- a unit's tooltip are ignored), with the game's two answers and its objectives.
+-- (q6dde 2026-12-09: "0/2 Large River Crocolisk Skin", type 8, not completed,
+-- was thrown out as a done quest's line.)
+function ns.DescribeDoneQuests()
+	local out, log = {}, C_QuestLog
+	local ok, err = pcall(function()
+		for i = 1, log.GetNumQuestLogEntries() do
+			local title, questID = ns.LogQuestTitle(i)
+			if questID and ns.QuestDone(questID) then
+				local texts = {}
+				for _, objective in ipairs(log.GetQuestObjectives(questID) or NO_OBJECTIVES) do
+					texts[#texts + 1] = tostring(objective.text) .. (objective.finished and " (finished)" or "")
+				end
+				out[#out + 1] = ("#%d %s (%s) ready %s complete %s: %s"):format(i, tostring(title), tostring(questID),
+					tostring(DoneBy(log.ReadyForTurnIn, questID)), tostring(DoneBy(log.IsComplete, questID)),
+					table.concat(texts, "; "))
+			end
+		end
+	end)
+	return (#out > 0 and table.concat(out, " | ") or "none") .. (ok and "" or (" | error " .. tostring(err)))
+end
+
 -- For /cine debug questmob: the unit's GUID and whether it counts as done.
 function ns.DescribeQuestSpent(unit)
 	local ok, guid = pcall(UnitGUID, unit)

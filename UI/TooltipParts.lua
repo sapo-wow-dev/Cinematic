@@ -1357,6 +1357,47 @@ local function QuestUnit(unit)
 		or (ns.OneMoreQuestObjectiveMob ~= nil and ns.AddonUp("OneMoreQuest") and ns.OneMoreQuestObjectiveMob(unit))
 		or false
 end
+-- With Visions left out, ns.IsQuestMob is the parts' stand-in, always no
+-- (Modules.lua: Quest Vision's plates ask it): every quest mob waited. Root
+-- of the user's report 2026-12-09 (q7595: loadVisions false, IsQuestMob no,
+-- the tooltip's own line "0/2 Large River Crocolisk Skin" type 8 not
+-- completed). Then the tooltip's own lines say: an objective line not done.
+-- Asked only when No wait is (a new unit, or its lines changed while waiting).
+local function ReadOwnQuestLines(tooltip)
+	local data = tooltip.GetTooltipData and tooltip:GetTooltipData()
+	local lines = data and not (issecretvalue and issecretvalue(data)) and data.lines
+	local kind = Enum and Enum.TooltipDataLineType and Enum.TooltipDataLineType.QuestObjective
+	if type(lines) == "table" and kind then
+		for _, line in ipairs(lines) do
+			local done = line.completed
+			if line.type == kind and not (issecretvalue and (issecretvalue(line.type) or issecretvalue(done))) then
+				if done == false then return true end
+				local text = line.leftText
+				if done == nil and type(text) == "string" and not (issecretvalue and issecretvalue(text)) then
+					local have, need = text:match("(%d+)%s*/%s*(%d+)")
+					if have and tonumber(have) < tonumber(need) then return true end
+				end
+			end
+		end
+		return false
+	end
+	-- (No line kinds: the rows, " - 3/7 Thistle Boar slain" not done.)
+	for i = 2, 30 do
+		local fs = Left(i)
+		if not fs then break end
+		local text = fs:GetText()
+		if type(text) == "string" and not (issecretvalue and issecretvalue(text)) then
+			local have, need = text:match("^%s*%-%s*(%d+)%s*/%s*(%d+)")
+			if have and tonumber(have) < tonumber(need) then return true end
+		end
+	end
+	return false
+end
+local NO_UNITS = {} -- (read only: none to ask)
+local function OwnQuestLines(tooltip)
+	local ok, yes = pcall(ReadOwnQuestLines, tooltip)
+	return ok and yes == true
+end
 -- Whether two unit tokens are the same unit: false when it can't be read.
 local function IsUnit(a, b)
 	local ok, same = pcall(UnitIsUnit, a, b)
@@ -1405,7 +1446,12 @@ local function SkipsWait(tooltip)
 		return false
 	end
 	local tried, yes, route = {}, false, nil
-	for _, each in ipairs(CandidateUnits(tooltip)) do
+	if ns.ModuleLoaded and not ns.ModuleLoaded("visions") then
+		yes = OwnQuestLines(tooltip)
+		route = yes and "own lines" or nil
+		tried[1] = "own lines (Visions left out)=" .. tostring(yes)
+	end
+	for _, each in ipairs(yes and NO_UNITS or CandidateUnits(tooltip)) do
 		local answer = QuestUnit(each[1])
 		tried[#tried + 1] = each[2] .. ":" .. each[1] .. "=" .. tostring(answer)
 		if answer then
@@ -1442,6 +1488,8 @@ ns.TooltipSkipsWait = SkipsWait -- (/cine debug tooltipnowait asks it too)
 -- This tooltip's unit skips the wait (set as the unit is, before the tooltip
 -- shows: the show that follows then leaves its After look and starts no countdown).
 local noWait = false
+-- The line count of the fill No wait was last asked at (OnUnitTooltip).
+local askedCount
 -- (For /cine debug tooltipnowait: the After look showing, no wait, countdown running.)
 function ns.TooltipWaitState()
 	return revealed, noWait, fullTimer ~= nil
@@ -1514,32 +1562,48 @@ local function OnUnitTooltip(tooltip)
 	end
 	StartsAgain(tooltip)
 	local name = Left(1) and Left(1):GetText()
-	if not refilling and not Same(name, shownName) then
-		shownName = name
-		if fade and fade.kind == "reveal" then
-			StopFade(true) -- (a new unit: its own first look)
+	local okCount, count = pcall(tooltip.NumLines, tooltip)
+	count = okCount and type(count) == "number" and count or nil
+	local newUnit = not refilling and not Same(name, shownName)
+	-- (Same name, still waiting, and its lines changed: asked again. The name
+	-- stood for the unit, so a no from its first fill held the whole wait: a
+	-- quest mob hovered right after a corpse or another mob of its name, or
+	-- filled before its quest lines came. User 2026-12-09, "Lashtail Raptor".)
+	local askAgain = not newUnit and not refilling and not revealed and not noWait
+		and fullTimer ~= nil and count ~= askedCount
+	if newUnit or askAgain then
+		askedCount = count
+		local skip = SkipsWait(tooltip)
+		if newUnit then
+			shownName = name
+			if fade and fade.kind == "reveal" then
+				StopFade(true) -- (a new unit: its own first look)
+			end
+		elseif skip and ns.isDev then
+			ns.Log("tooltip", ("No wait yes on a later fill: %s | %s lines | tried %s"):format(
+				tostring(name), tostring(count), tostring(ns.tooltipNoWaitLast and ns.tooltipNoWaitLast.tried)))
 		end
 		-- (One on the No wait for list: the After look from the start, no countdown.)
-		local skip = SkipsWait(tooltip)
-		noWait = skip
-		if revealed ~= skip then
-			revealed = skip
-			UpdateBorder(tooltip)
-		end
-		if skip then
-			if fullTimer then
-				fullTimer:Cancel()
-				fullTimer = nil
+		if newUnit or skip then
+			noWait = skip
+			if revealed ~= skip then
+				revealed = skip
+				UpdateBorder(tooltip)
 			end
-		else
-			StartCountdown(tooltip)
+			if skip then
+				if fullTimer then
+					fullTimer:Cancel()
+					fullTimer = nil
+				end
+			else
+				StartCountdown(tooltip)
+			end
 		end
 	end
 	for _, bar in ipairs(bars) do
 		HideBar(bar)
 	end
-	local okCount, count = pcall(tooltip.NumLines, tooltip)
-	unitFillCount = okCount and type(count) == "number" and count or nil
+	unitFillCount = count
 	if AnyLineCut() then
 		CutWhenShown(tooltip, "unit")
 	end
