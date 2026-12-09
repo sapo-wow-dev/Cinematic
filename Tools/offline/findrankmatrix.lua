@@ -12,7 +12,11 @@
 -- what hides the minimap.
 
 local client = arg and arg[1] or "forever"
-local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
+local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function()
+	-- (A fresh install with Load Quality of Life ticked: a new install starts
+	-- without it since 2026-12-09, Modules.lua's OFF_FOR_NEW, as check.lua.)
+	rawset(_G, "CinematicDB", { loadQoL = true, resetKept = true })
+end)
 local index = ns.BuildSearchIndex()
 
 local QUERIES = {
@@ -96,7 +100,9 @@ local PINS = {
 	{ "query=vision_wheel", "Vision Wheel [Vision wheel] (page)" },
 	{ "query=profiles", "Profiles [Profiles] (page)" },
 	{ "query=import", "Import [Profiles]" },
-	{ "query=export", "Export [Profiles]" },
+	-- (Profiles a tab of the Cinematic page's Settings since 497c657f: its Export there,
+	-- Tools/audits/2026-12-09-find-export-cinemode.md.)
+	{ "query=export", "Export [CineMode]" },
 	{ "query=cooldown_manager", "Cooldown Manager [Cooldown Manager] (page)" },
 	{ "query=cdm", "Cooldown Manager [Cooldown Manager] (page)" },
 	{ "query=cooldown", "Cooldown Manager [Cooldown Manager] (page)" },
