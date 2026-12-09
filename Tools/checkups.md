@@ -84,7 +84,7 @@ Checks: 22 FAIL (prerelease 14:22, after the fixes)
 ## 2026-12-09 7e43a5a9..48161d56
 Read: 3 parts, +155 -21 shipped lines; 4 commits
 Checks: 21 FAIL, none from this slice (all already open, below the new ones)
-- [finding open] check prerelease: the whole run stopped (WinError 206): the Lua 5.1 compile put all 1147 .lua names on one command line (35119 chars, Windows caps 32767); repo growth, no one commit -> compile in parts (Tools/prerelease.py, edited, uncommitted at this checkup)
+- [finding fixed 270433ac] check prerelease: the whole run stopped (WinError 206): the Lua 5.1 compile put all 1147 .lua names on one command line (35119 chars, Windows caps 32767); repo growth, no one commit -> compile in parts (Tools/prerelease.py)
 - [finding open] check kitbatch8 fadedemo: still wants the old welcome window's Fading UI tile, gone with the new window (7342a7f7, b8acdc98) -> point it at the new window or retire the step
 - [finding open] check other addons: crashed on DaylightUI_UnitFrames\Auras.lua missing while the addon was being updated mid-run (the file is there now) -> skip a file that vanishes instead of a crash
 - [flag decided: meant and told] Shoulder Cam's "Spot on screen" / "Spot zoomed out" are now "Side on screen" / "Side zoomed out", tooltips with them (a606a8f4, told in its subject; not on What's new)
