@@ -350,8 +350,11 @@ ns.TestKit.Define({
 		Step("center", "no Shoulder Cam: straight over you", function(r)
 			Defaults()
 			local okShift, shift = r:Probe("ns.ShoulderYouShift()", function() return ns.ShoulderYouShift and ns.ShoulderYouShift() end)
-			-- (Follow off: your spot the middle, as with no Shoulder Cam.)
-			Set({ selfTextFollow = false })
+			-- (Follow off: your spot the middle, as with no Shoulder Cam.) (Motion
+			-- Up: the spot alone. The default since 2026-12-09, The game's, sets a
+			-- sample 80 x the width scale aside past 130 x the height scale under
+			-- its start: offline WorldFrame is 100 x 20, so always, 7.8 across.)
+			Set({ selfTextFollow = false, selfTextMotion = "up" })
 			r:Sleep(0.6) -- (the spot eases there)
 			local text = ns.SelfTextSample("-26", "damage", false)
 			r:Sleep(0.05)

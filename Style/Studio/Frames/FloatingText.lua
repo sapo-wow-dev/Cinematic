@@ -392,7 +392,7 @@ if CT then
 	}
 
 	local MOVES = {
-		{ "up", L["Up"], L["Rises, as the game's."] },
+		{ "up", L["Up"], L["Rises."] },
 		{ "down", L["Down"], L["Falls."] },
 		{ "arcleft", L["Arc left"], L["Rises, curving left."] },
 		{ "arcright", L["Arc right"], L["Rises, curving right."] },
@@ -562,10 +562,11 @@ if GROUPS then
 				R.Slider("selfTextHeight", L["Down/up"], -300, 300, 5, "px", { tip = L["Moves it up or down from your spot; or drag the gold mark."] })),
 			R.Group("Motion",
 				R.Choice("selfTextMotion", L["Motion"], {
-					{ "up", L["Up"], L["Rises, as the game's."] },
+					{ "up", L["Up"], L["Rises."] },
 					{ "down", L["Down"], L["Falls."] },
 					{ "arc", L["Arc"], L["Curves out to the side."] },
 					{ "pop", L["Pop"], L["Crits start big and settle."] },
+					{ "game", L["The game's"], L["The game's own climb, timing and crit pop. Time shown doesn't change it."] },
 				}, { tip = L["How each text moves."] }),
 				R.Slider("selfTextLife", L["Time shown"], 0.6, 4, 0.1, "s", { tip = L["How long each text stays."] }),
 				R.Slider("selfTextFade", L["Fades from"], 20, 95, 5, "%", { scale = 100, tip = L["When in its time a text starts fading."] })),
@@ -628,6 +629,7 @@ if GROUPS then
 					{ "general", L["Default's"], L["As Default's Motion."] },
 					{ "up", L["Up"], L["Rises."] }, { "down", L["Down"], L["Falls."] },
 					{ "arc", L["Arc"], L["Curves out."] }, { "pop", L["Pop"], L["Crits start big."] },
+					{ "game", L["The game's"], L["As the game's."] },
 				}, { tip = L["How it moves."] })),
 			R.Group("Sound",
 				R.Choice(Key("Sound"), L["Sound"], {

@@ -4,6 +4,26 @@
 return {
   -- Our dev tools ---------------------------------------------------------
   {
+    id = "gametextmove-place-table-taints",
+    status = "fixed",
+    title = "Blizzard_CombatText errors on a secret lowestMessage after our probe wrote CombatText.textLocations",
+    match = {
+      all = { "CombatText.lua:364", "lowestMessage", "tainted by 'CinematicDev'" },
+    },
+    why = {
+      call = "CombatTextMixin:AddMessage compares lowestMessage (the new text's GetBottom, secret) at CombatText.lua:364",
+      caller = "the game's CombatText OnEvent (CombatText.lua:293) for each message about you, a self-heal here",
+      path = "/cine debug gametextmove step move wrote CombatText.textLocations.startX and endX (-114, the Shoulder Cam slide) -> each AddMessage after it ran tainted by CinematicDev -> the secret compare errored and the text never showed (x8, queue q8506, Forever 2026-12-09 09:02:25)",
+      rule = "engine rule forever.combattext.place-table-taints: writing the game's combat text place table taints its AddMessage",
+      pattern = "any write to CombatText's fields (textLocations, its scroll function, offsets) or to its texts' places",
+    },
+    dont = "Don't write CombatText's fields or move its texts: to place the game's text elsewhere, hide its frame and copy its messages (Style/SelfTextStyle.lua).",
+    fix = "2026-12-09: a dev probe only, it ran once to answer the question; no feature writes the table. Cleared by the /reload at the end of the step.",
+    seen = { "2026-12-09" },
+    example = [[Lua Error: ...ace/AddOns/Blizzard_CombatText/Shared/CombatText.lua:364: attempt to compare local 'lowestMessage' (a secret number value, while execution tainted by 'CinematicDev') | [C]: ? | [Interface/AddOns/Blizzard_CombatText/Shared/CombatText.lua]:364: in function <...ace/AddOns/Blizzard_CombatText/Shared/CombatText.lua:335> | [C]: in function 'AddMessage']],
+    source = "test queue q8506, /cine debug gametextmove step move, Forever, 2026-12-09 09:02:25",
+  },
+  {
     id = "sweep-menu-backdrop-style-left-out",
     status = "fixed",
     title = "attempt to call a nil value: the settings sweep called ns.MenuTestBackdrop with Style left out",

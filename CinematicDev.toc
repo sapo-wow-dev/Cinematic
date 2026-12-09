@@ -317,6 +317,7 @@ Dev\CombatTextKeepTest.lua
 Dev\CombatTextSpellsTest.lua
 Dev\GameSettingsEditTest.lua
 Dev\SelfTextProbe.lua
+Dev\GameTextMoveTest.lua
 Dev\SelfTextCatalog.lua
 Dev\SelfTextStyleTest.lua
 Dev\SelfTextPageTest.lua

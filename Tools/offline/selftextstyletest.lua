@@ -51,11 +51,56 @@ text.GetTextColor = function() return 1, 0.1, 0.1 end
 -- sets a line's words, then its color. Audit 2026-12-03: this stand-in set the
 -- line's words with no AddMessage, which the game never does.)
 local drawing = false
-ct.AddMessage = function(_, message) text:SetText(message) end
+-- (Step 6, the mirror: the game's own new texts as its AddMessage leaves them,
+-- their place secret, and its OnUpdate.)
+local SECRET = {}
+issecretvalue = function(v) return SECRET[v] == true end
+local function Standard(frame, value)
+	local t = value.scrollTime / 1.9
+	return value.startX, value.startY + (value.endY - frame.textLocations.startY) * t
+end
+ct.textLocations = { startX = 0, startY = 384, endX = 0, endY = 609 }
+ct.textSpacing, ct.textOffsetMax, ct.scrollFunction = 10, 130, Standard
+ct.activeFontStrings = {}
+_G.CombatTextConstants = { NumCombatTextLines = 20, MessageScrollSpeed = 1.9, MessageFadeOutTime = 1.3,
+	MessageHeight = 25, CriticalHitMaxHeight = 60, CriticalHitMinHeight = 30, CriticalHitScaleTime = 0.05,
+	CriticalHitShrinkTime = 0.2 }
+_G.CombatTextFont = { GetFont = function() return "Fonts\\FRIZQT__.TTF", 25, "" end }
+ct.AddMessage = function(self, message, scroll, _, _, _, displayType)
+	text:SetText(message)
+	local y = {}
+	SECRET[y] = true
+	table.insert(self.activeFontStrings, { scrollTime = 0, startX = 0, startY = y, xDir = 1, scrollFunction = scroll,
+		endY = displayType == "crit" and 384 or 609, isCrit = displayType == "crit" and 1 or nil })
+end
+ct:SetScript("OnUpdate", function(self, elapsed)
+	for index = #self.activeFontStrings, 1, -1 do
+		local t = self.activeFontStrings[index]
+		t.scrollTime = t.scrollTime + elapsed
+		if t.scrollTime >= 1.9 then table.remove(self.activeFontStrings, index) end
+	end
+end)
+local critNext = false
 ct:SetScript("OnEvent", function(self, event)
-	if event == "COMBAT_TEXT_UPDATE" and drawing then self:AddMessage("+120", nil, 0.1, 1, 0.1) end
+	if event == "COMBAT_TEXT_UPDATE" and drawing then
+		self:AddMessage("+120", Standard, 0.1, 1, 0.1, critNext and "crit" or nil)
+	end
 end)
 ct:RegisterEvent("COMBAT_TEXT_UPDATE")
+-- (Alpha, as the game: a frame's own times its parents'; the twin's frame is 0.)
+local W = wow.Methods
+W.SetAlpha = function(self, a) rawset(self, "_a", a) end
+W.GetAlpha = function(self) return rawget(self, "_a") or 1 end
+W.GetEffectiveAlpha = function(self)
+	-- (As Forever: a FontString has none, rule forever.fontstring.no-effective-alpha, q3f7e.)
+	if rawget(self, "_kind") == "FontString" then error("attempt to call a nil value (GetEffectiveAlpha)") end
+	local alpha, at = 1, self
+	while type(at) == "table" do
+		alpha = alpha * (rawget(at, "_a") or 1)
+		at = rawget(at, "_parent")
+	end
+	return alpha
+end
 -- luacheck: pop
 
 local function Tick(seconds)
@@ -64,6 +109,7 @@ local function Tick(seconds)
 		local due = {}
 		for i = #timers, 1, -1 do if timers[i].at <= now then due[#due + 1] = table.remove(timers, i) end end
 		for i = #due, 1, -1 do due[i].fn() end
+		ct:GetScript("OnUpdate")(ct, 0.1)
 		for _, frame in ipairs(ns.selfTextFrames) do
 			local update = frame._scripts.OnUpdate
 			if update and frame._shown then pcall(update, frame, 0.1) end
@@ -116,8 +162,21 @@ Check("verdict 3: named by its event, in the game's color",
 	Has("verdict") and Has("real:"))
 Tick(3)
 Check("verdict 4: the game's back", Has("verdict PASS games:") ~= nil)
+-- 6, the mirror (5 is proven, left out): a message, then a crit.
+Check("step 6 asks for a fight", box:find("FIGHT A MOB", 1, true) ~= nil, box)
+Check("step 6: the game's own shown beside ours", ct._alpha == 1 and ns.selfTextGameShown == true, ct._alpha)
+Message()
+Check("step 6: mirrored at once", #ns.SelfTextMirrorBoard.live >= 1, #ns.SelfTextMirrorBoard.live)
+Tick(4)
+Check("step 6 waits for a crit", box:find("CRIT", 1, true) ~= nil, box)
+critNext = true
+Message()
+critNext = false
+Tick(8)
+Check("verdict 6: mirrored, a crit, the twin unseen", Has("verdict PASS mirror: mirrored ") ~= nil, Has("mirror:"))
+Check("the test's flag cleared", ns.selfTextGameShown == nil)
 local done = Has("DONE: ")
-Check("DONE: all pass", done and done:find("4 pass, 0 fail", 1, true) ~= nil, done)
+Check("DONE: all pass", done and done:find("5 pass, 0 fail", 1, true) ~= nil, done)
 Check("your settings back", db.styleGeneral == false and db.selfTextStyle == false and db.selfTextSide == "over"
 	and db.selfText_damageColor == beforeColor and db.selfTextBy == beforeBy)
 Check("CineMode back", cine == true)
@@ -125,12 +184,12 @@ Check("the game's frame as it was", ct._alpha == 1)
 Check("no Lua error", not Has("Lua error"))
 -- (Each shot in its own second, so each is its own file.)
 local seconds = {}
-local apart = #shots == 3
+local apart = #shots == 7 -- (steps 1-3 one each, the mirror four)
 for _, second in ipairs(shots) do
 	if seconds[second] then apart = false end
 	seconds[second] = true
 end
-Check("three screenshots, each its own second", apart, table.concat(shots, " "))
+Check("seven screenshots, each its own second", apart, table.concat(shots, " "))
 
 -- An error during a step: that step FAILs.
 Start()

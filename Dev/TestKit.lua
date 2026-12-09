@@ -1384,7 +1384,10 @@ function Run:Shot(label, opts)
 	if Kit.onShot then pcall(Kit.onShot, true) end
 	if ns.DevErrorWindowHide then pcall(ns.DevErrorWindowHide) end
 	local format = LosslessShots()
-	self:Sleep(SHOT_BEFORE)
+	-- (opts.before: seconds to wait first, for something brief on screen: the
+	-- usual 1.5 s let the game's 1.9 s combat texts fade before the shot,
+	-- selftextstyle gamematch, qb2b9. One shot a second still: SHOT_AFTER.)
+	self:Sleep(tonumber(opts.before) or SHOT_BEFORE)
 	local ok = pcall(function() Screenshot() end)
 	Say(self, ("  screenshot %s: WoWScrnShot_%s%s%s [%s]"):format(tostring(label), date("%m%d%y_%H%M%S"),
 		ok and "" or " (failed)", behind and (" (background behind %d of %d frame(s))"):format(backed, #behind) or "",

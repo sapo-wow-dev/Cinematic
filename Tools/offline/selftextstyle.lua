@@ -55,16 +55,19 @@ _G.CombatTextFont = { GetFont = function() return "Fonts\\FRIZQT__.TTF", 127291,
 -- color. Audit 2026-12-03: this stand-in set a line's words with no
 -- AddMessage, which the game never does.)
 local current -- the message the game draws: { words, color, draw = its event, or "any" }
-ct.AddMessage = function(_, message, _, r, g, b)
+ct.AddMessage = function(self, message, scroll, r, g, b, displayType, isStaggered)
 	local region = game[1]
 	region:SetText(message)
 	region:SetTextColor(r, g, b)
+	-- (Section 18: the game's own new text, as its AddMessage leaves it.)
+	if self.MirrorGame then self:MirrorGame(scroll, displayType, isStaggered) end
 end
 ct:SetScript("OnEvent", function(self, event)
 	if current and (current.draw == event or current.draw == "any") then
 		local message = current
 		current = nil
-		self:AddMessage(message.words, nil, message.color[1], message.color[2], message.color[3])
+		self:AddMessage(message.words, self.scrollFunction, message.color[1], message.color[2], message.color[3],
+			message.display, message.staggered)
 	end
 end)
 for _, event in ipairs({ "COMBAT_TEXT_UPDATE", "UNIT_POWER_UPDATE", "UNIT_HEALTH", "PLAYER_REGEN_DISABLED" }) do
@@ -76,7 +79,9 @@ local layer = _G.CinematicSelfText
 local made, lastSet = {}, nil
 layer.CreateFontString = function()
 	local fs = {}
-	fs.SetFont = function(self, file, size, flags) self.file, self.size, self.flags = file, size, flags end
+	fs.SetFont = function(self, file, size, flags) self.file, self.size, self.flags, self.fontObject = file, size, flags, nil end
+	fs.SetFontObject = function(self, object) self.file, self.size, self.flags, self.fontObject = "object", nil, nil, object end
+	fs.SetTextHeight = function(self, h) self.height = h self.heights = (self.heights or 0) + 1 end
 	fs.SetTextColor = function(self, r, g, b) self.color = { r, g, b } end
 	fs.SetText = function(self, words)
 		-- (As the game: no font yet, an error. Forever 2026-11-21.)
@@ -94,7 +99,7 @@ layer.CreateFontString = function()
 	end
 	fs.SetShadowOffset = function(self, x) self.shadow = x end
 	fs.ClearAllPoints = function() end
-	fs.SetPoint = function(self, _, _, _, x, y) self.x, self.y = x, y end
+	fs.SetPoint = function(self, point, rel, _, x, y) self.point, self.rel, self.x, self.y = point, rel, x, y end
 	fs.SetAlpha = function(self, a) self.alpha = a end
 	fs.SetTextScale = function(self, s) self.scale = s end
 	fs.Show = function(self) self.shown = true end
@@ -102,6 +107,8 @@ layer.CreateFontString = function()
 	made[#made + 1] = fs
 	return fs
 end
+-- (The mirror's board, its own frame: the same recorded texts.)
+_G.CinematicSelfTextMirror.CreateFontString = layer.CreateFontString
 -- luacheck: pop
 
 local function Frame(seconds)
@@ -141,7 +148,13 @@ end
 
 local db = ns.db
 db.styleGeneral, db.selfTextStyle = true, true
-db.selfTextMerge = false -- (sections 1-12 count texts one by one; 13 checks merging)
+-- The defaults (2026-12-09): the game's own text, mirrored, over you, no merging.
+Check("defaults: motion The game's, over you, merge off", ns.DEFAULTS.selfTextMotion == "game"
+	and ns.DEFAULTS.selfTextSide == "over" and ns.DEFAULTS.selfTextMerge == false)
+-- (Sections 1-17 were written for the look before: Up, Free side; 13 turns
+-- merging on itself. 18 checks the mirror, the default.)
+local OLD_LOOK = { selfTextMotion = "up", selfTextSide = "free", selfTextMerge = false }
+for key, value in pairs(OLD_LOOK) do db[key] = value end
 ns.RefreshSelfTextStyle()
 local state = ns.SelfTextState()
 Check("page on: on", state.on == true and state.by == "ours")
@@ -349,6 +362,7 @@ local function Fresh()
 		"selfTextLife", "selfTextHeight", "selfTextFollow", "selfTextAlways", "selfTextBy" }) do
 		db[key] = ns.DEFAULTS[key]
 	end
+	db.selfTextMotion, db.selfTextSide, db.selfTextMerge = "up", "free", true -- (the look these sections were written for)
 	for _, group in ipairs(ns.SELF_TEXT_GROUPS) do
 		for _, part in ipairs(ns.SELF_TEXT_PARTS) do
 			local key = "selfText_" .. group.id .. part
@@ -602,6 +616,289 @@ do
 	Check("board: the same place, alpha and scale every frame, old and new", same == #oldFrames,
 		("%d of %d frames, first apart %s"):format(same, #oldFrames, tostring(first)))
 	Check("board: fewer calls (only what changed)", newCalls < oldCalls * 0.6, ("%d calls, old %d"):format(newCalls, oldCalls))
+end
+
+-- 17. Motion The game's (2026-12-09): the game's own climb, timing, crits and
+-- stacking (Blizzard_CombatText, numbers logged by /cine debug gametextmove,
+-- q8506: WorldFrame 1834.7 x 768, UIParent 1200 tall at UI scale 0.64), from
+-- your Shoulder Cam spot. Through the copy path (Message: the game's kinds).
+do
+	Fresh()
+	db.selfTextMerge, db.selfTextSide, db.selfTextMotion, db.selfTextLife = false, "over", "game", 4
+	local wf, ui = _G.WorldFrame, _G.UIParent
+	local wfH, wfW, uiH = wf.GetHeight, wf.GetWidth, ui.GetHeight
+	wf.GetHeight, wf.GetWidth = function() return 768 end, function() return 1834.67 end
+	ui.GetHeight = function() return 1200 end
+	local mode = "1"
+	local realGet = GetCVar
+	GetCVar = function(name) -- luacheck: ignore 121
+		if name == "floatingCombatTextFloatMode_v2" then return mode end
+		return realGet(name)
+	end
+	local G = ns.SELF_TEXT_GAME_MOTION
+	Frame(5)
+	-- The pure steps first: a hit's climb, its fade, a crit's pop.
+	local plain = { gx0 = 0, gy0 = 0, gclimb = 225, gdir = 1 }
+	local _, y, alpha = ns.SelfTextGameAt(plain, 0.95)
+	Check("game: half the climb at half its life", math.abs(y - 112.5) < 0.01, y)
+	Check("game: whole till 1.3 s", alpha == 1, alpha)
+	_, _, alpha = ns.SelfTextGameAt(plain, 1.6)
+	Check("game: half faded at 1.6 s", math.abs(alpha - 0.5) < 0.01, alpha)
+	local crit = { gx0 = 0, gy0 = 0, gclimb = 0, gdir = 1, gcrit = true }
+	local _, _, _, scale = ns.SelfTextGameAt(crit, 0.05)
+	Check("game: a crit pops to 60 (twice its 30)", math.abs(scale - 2) < 0.01, scale)
+	_, _, _, scale = ns.SelfTextGameAt(crit, 0.3)
+	Check("game: settled back by 0.2 s", scale == 1, scale)
+
+	-- A hit, on the screen: 25 tall, its top 384 up from the bottom (-216
+	-- from the middle) less its height, staggered up to 10.
+	Message("DAMAGE", S("-26"), { 1, 0.1, 0.1 })
+	local hit = Newest()
+	Check("game: a hit is 25", hit.size == 25, hit.size)
+	local startY = G.start - 600 - G.drop - 12.5 -- (its middle at birth)
+	Check("game: starts where the game starts it", math.abs(hit.y - startY) < 8, ("%.1f, want about %.1f"):format(hit.y, startY))
+	Check("game: a hit staggered at most 10", math.abs(hit.x) <= 10.01, hit.x)
+	local y1 = hit.y
+	Frame(0.94)
+	Check("game: climbs 225 over 1.9 s", math.abs(hit.y - y1 - 225 * 0.94 / 1.9) < 4, hit.y - y1)
+	-- The next one starts under it (16 + 10 under its top).
+	Message("HEAL", S("+120"), { 0.1, 1, 0.1 })
+	local heal = Newest()
+	Check("game: the next one under the one up", heal.y < hit.y - 20, ("%.1f under %.1f"):format(heal.y, hit.y))
+	Check("game: a heal isn't staggered", math.abs(heal.x) < 0.01, heal.x)
+	Frame(1.0)
+	Check("game: Time shown doesn't change it (gone by 1.9 s)", not hit.shown, hit.shown)
+
+	-- A crit: 30, popping, staying where it starts.
+	Frame(2)
+	Message("DAMAGE_CRIT", S("-74"), { 1, 0.1, 0.1 })
+	local big = Newest()
+	Check("game: a crit is 30", big.size == 30, big.size)
+	local y0 = big.y
+	Frame(0.6)
+	Check("game: a crit doesn't climb", math.abs(big.y - y0) < 0.01, big.y - y0)
+	Check("game: a crit settled", big.scale == 1, big.scale)
+	Check("game: a shield crit is a crit (HEAL_CRIT_ABSORB)", (function()
+		Message("HEAL_CRIT_ABSORB", S("+90"), { 0.1, 1, 0.1 })
+		return Newest().size == 30
+	end)(), Newest().size)
+
+	-- Many at once: past 130 under the start the next sits aside (80 x 1.79).
+	Frame(2)
+	local wide = 0
+	for i = 1, 8 do
+		Message("HEAL", S("+" .. i), { 0.1, 1, 0.1 })
+		if math.abs(Newest().x) > 140 then wide = wide + 1 end
+	end
+	Check("game: too many, set aside like the game's", wide >= 1, wide .. " aside")
+
+	-- The Shoulder Cam's spot: the game's motion, beside you.
+	Frame(2)
+	shift = -114
+	Frame(1)
+	Message("HEAL", S("+5"), { 0.1, 1, 0.1 })
+	local beside = Newest()
+	Frame(0.6) -- (the spot eases only while texts are up)
+	Check("game: follows the Shoulder Cam", math.abs(beside.x + 114) < 3, beside.x)
+	shift = 0
+	Frame(2)
+
+	-- Mode 2 falls; mode 3, the fountain, curves out.
+	mode = "2"
+	Message("HEAL", S("+6"), { 0.1, 1, 0.1 })
+	local fall = Newest()
+	local f0 = fall.y
+	Frame(0.5)
+	Check("game: Float mode 2 falls", fall.y < f0 - 30, fall.y - f0)
+	Frame(2)
+	mode = "3"
+	Message("HEAL", S("+7"), { 0.1, 1, 0.1 })
+	local fount = Newest()
+	local x0, fy0 = fount.x, fount.y
+	Frame(1)
+	Check("game: the fountain curves out", math.abs(fount.x - x0) > 20 and fount.y > fy0 + 50,
+		("x %.1f, y %.1f"):format(fount.x - x0, fount.y - fy0))
+
+	GetCVar = realGet -- luacheck: ignore 121
+	wf.GetHeight, wf.GetWidth, ui.GetHeight = wfH, wfW, uiH
+	Frame(3)
+	Fresh()
+end
+
+-- 18. The mirror (2026-12-09, the default): ours made from the game's own
+-- new text (its startX, endY, xDir, crit, scroll; its place secret), with the
+-- game's font calls, its start from a plain twin's bottom, moved by the
+-- game's own OnUpdate. A stand-in of the game's AddMessage and OnUpdate (the
+-- numbers of qf469: start 384, end 609, twin 53.3 tall).
+do
+	Fresh()
+	for _, key in ipairs({ "selfTextMotion", "selfTextSide", "selfTextMerge" }) do db[key] = ns.DEFAULTS[key] end
+	db.selfTextLife = 1.6
+	local W = wow.Methods
+	local oldPoint, oldBottom, oldHeight = W.SetPoint, W.GetBottom, W.GetStringHeight
+	local TWIN = 53.3
+	W.SetPoint = function(self, point, rel, rp, x, y, ...)
+		if rel == _G.WorldFrame then rawset(self, "_wy", y) end
+		if oldPoint then return oldPoint(self, point, rel, rp, x, y, ...) end
+	end
+	W.GetBottom = function(self)
+		local y = rawget(self, "_wy")
+		if y then return y - TWIN end
+		return oldBottom(self)
+	end
+	W.GetStringHeight = function(self)
+		if rawget(self, "_wy") then return TWIN end
+		return oldHeight(self)
+	end
+	local C = { NumCombatTextLines = 20, MessageScrollSpeed = 1.9, MessageFadeOutTime = 1.3, MessageHeight = 25,
+		CriticalHitMaxHeight = 60, CriticalHitMinHeight = 30, CriticalHitScaleTime = 0.05, CriticalHitShrinkTime = 0.2 }
+	_G.CombatTextConstants = C
+	local function Standard(frame, value)
+		local t = value.scrollTime / C.MessageScrollSpeed
+		return value.startX + (frame.textLocations.endX - frame.textLocations.startX) * t,
+			value.startY + (value.endY - frame.textLocations.startY) * t
+	end
+	ct.scrollFunction = Standard
+	ct.textLocations = { startX = 0, startY = 384, endX = 0, endY = 609 }
+	ct.textSpacing, ct.textOffsetMax, ct.textOffsetAdjustment, ct.xDir = 10, 130, 80, 1
+	ct.activeFontStrings = {}
+	local staggerNext = 0
+	function ct:MirrorGame(scroll, displayType, isStaggered)
+		if #self.activeFontStrings >= C.NumCombatTextLines then return end
+		local crit = displayType == "crit"
+		self.xDir = -self.xDir
+		local text = { scrollTime = 0, scrollFunction = crit and Standard or scroll, isCrit = crit and 1 or nil,
+			endY = crit and self.textLocations.startY or self.textLocations.endY, xDir = self.xDir,
+			startX = self.textLocations.startX + (isStaggered and staggerNext or 0), startY = S(384), yPos = S(384) }
+		table.insert(self.activeFontStrings, text)
+	end
+	ct:SetScript("OnUpdate", function(self, elapsed)
+		for index = #self.activeFontStrings, 1, -1 do
+			local text = self.activeFontStrings[index]
+			if text.scrollTime >= C.MessageScrollSpeed then
+				table.remove(self.activeFontStrings, index)
+			else
+				text.scrollTime = text.scrollTime + elapsed
+			end
+		end
+	end)
+	ns.RefreshSelfTextStyle()
+	Check("mirror: hooked on the game's OnUpdate", ns.SelfTextState().mirrorHooked == true)
+	local board = ns.SelfTextMirrorBoard
+	-- One frame: the game's OnUpdate (ours hooked after it), then our frames.
+	local function Tick(seconds)
+		for _ = 1, math.max(1, math.floor((seconds or 0.02) / 0.02 + 0.5)) do
+			now = now + 0.02
+			ct:GetScript("OnUpdate")(ct, 0.02)
+			for _, frame in ipairs(ns.selfTextFrames) do
+				local update = frame._scripts.OnUpdate
+				if update and frame._shown then update(frame, 0.02) end
+			end
+		end
+	end
+	-- A message, drawn as the game's OnEvent draws it, no frame after.
+	local function Draw(kind, words, color, display, staggered, extra)
+		current = { words = words, color = color, draw = "COMBAT_TEXT_UPDATE", display = display, staggered = staggered }
+		if extra then extra() end
+		Send(false, "COMBAT_TEXT_UPDATE", kind)
+		current = nil
+		return Newest()
+	end
+
+	-- A hit: the same frame, the game's font calls, its place from the twin.
+	staggerNext = -7
+	local hit = Draw("DAMAGE", S("-22"), { 1, 0.1, 0.1 }, nil, 1)
+	Check("mirror: drawn in the game's frame", #board.live == 1 and board.live[1] == hit, #board.live)
+	Check("mirror: the game's font object, height 25", hit.fontObject == _G.CombatTextFont and hit.height == 25,
+		("%s %s"):format(tostring(hit.fontObject), tostring(hit.height)))
+	Check("mirror: its top pinned to WorldFrame's bottom", hit.point == "TOP" and hit.rel == _G.WorldFrame,
+		tostring(hit.point))
+	Check("mirror: the game's startX (its stagger)", hit.x == -7, hit.x)
+	Check("mirror: the twin's bottom (384 less 53.3)", math.abs(hit.y - (384 - TWIN)) < 0.01, hit.y)
+	Check("mirror: the game's color, secret words", hit.words ~= nil and hit.color[1] == 1 and hit.color[2] == 0.1)
+	-- The next in the same frame: under it, as the game's.
+	staggerNext = 3
+	local second = Draw("DAMAGE", S("-23"), { 1, 0.1, 0.1 }, nil, 1)
+	Check("mirror: the next under the one up (16 + 10)", math.abs(second.y - (384 - TWIN - 26)) < 0.01, second.y)
+	Tick(0.96)
+	Check("mirror: climbs as the game's scroll (225 over 1.9 s)", math.abs(hit.y - (384 - TWIN + 225 * 0.96 / 1.9)) < 0.01,
+		hit.y)
+	Check("mirror: whole till 1.3 s", hit.alpha == 1, hit.alpha)
+	Tick(0.64)
+	Check("mirror: fading as the game's (1.3 s to 1.9 s)", hit.alpha and math.abs(hit.alpha - 0.5) < 0.04, hit.alpha)
+	Tick(0.4)
+	Check("mirror: gone after 1.9 s", not hit.shown and #board.live == 0, #board.live)
+
+	-- A crit: 30, popping to 60 and back, no climb (its endY the start).
+	Tick(1)
+	local crit = Draw("DAMAGE_CRIT", S("-74"), { 1, 0.1, 0.1 }, "crit")
+	Check("mirror: a crit starts at 30", crit.height == 30, crit.height)
+	local y0 = crit.y
+	Tick(0.04)
+	Check("mirror: pops toward 60 by 0.05 s", crit.height >= 45, crit.height)
+	Tick(0.3)
+	Check("mirror: back by 0.2 s", crit.height <= 31, crit.height)
+	local sets = crit.heights
+	Tick(0.2)
+	Check("mirror: then left as it is", crit.heights == sets, ("%s -> %s"):format(tostring(sets), tostring(crit.heights)))
+	Check("mirror: a crit doesn't climb", math.abs(crit.y - y0) < 0.01, crit.y - y0)
+	Tick(2)
+
+	-- The Shoulder Cam: the only thing added.
+	shift = -114
+	Tick(1)
+	Draw("HEAL", S("+46"), { 0.1, 1, 0.1 })
+	local healed = Newest()
+	Tick(0.6)
+	Check("mirror: moved by the Shoulder Cam, nothing else", math.abs(healed.x - (-114)) < 3, healed.x)
+	shift = 0
+	Tick(3)
+
+	-- A power gain waits a frame (combo points), then starts as far along.
+	Draw("ENERGIZE", S("+20 Mana"), { 0.3, 0.5, 1 })
+	Check("mirror: a power gain not drawn at once", #board.live == 0, #board.live)
+	Tick(0.02)
+	Check("mirror: drawn the next frame", #board.live == 1, #board.live)
+	local energized = board.live[1]
+	Check("mirror: as far along as the game's", energized and energized.scrollTime and energized.scrollTime >= 0.02,
+		energized and energized.scrollTime)
+	Tick(3)
+
+	-- The game's 20 up: it drops the new one, so does ours.
+	for i = 1, 20 do Draw("HEAL", S("+" .. i), { 0.1, 1, 0.1 }) end
+	local up = #board.live
+	local dropped = ns.SelfTextStats.dropped
+	Draw("HEAL", S("+21"), { 0.1, 1, 0.1 })
+	Check("mirror: 20 up, the game drops the new one, so do we", #board.live == up and ns.SelfTextStats.dropped == dropped + 1,
+		("%d -> %d up"):format(up, #board.live))
+	Tick(3)
+
+	-- A look of ours: its own font at its size, crits popped by scale.
+	db.selfTextSize = 2
+	local big = Draw("DAMAGE_CRIT", S("-90"), { 1, 0.1, 0.1 }, "crit")
+	Check("mirror: Size 2 uses our font at 60", big.fontObject == nil and big.size == 60, big.size)
+	Tick(0.04)
+	Check("mirror: and pops by scale", big.scale and big.scale > 1.4, big.scale)
+	db.selfTextSize = 1
+	Tick(3)
+
+	-- A kind's own motion: the screen's board, the look's motion.
+	db.selfText_healMotion = "up"
+	Draw("HEAL", S("+50"), { 0.1, 1, 0.1 })
+	Check("mirror: a kind on Up isn't mirrored", #board.live == 0 and #ns.SelfTextScreenBoard.live >= 1, #board.live)
+	db.selfText_healMotion = "general"
+	Tick(3)
+
+	-- No new text to read (a client without the game's list): worked out, as before.
+	ct.activeFontStrings, ct.MirrorGame = nil, nil
+	ct:SetScript("OnUpdate", function() end)
+	Draw("HEAL", S("+51"), { 0.1, 1, 0.1 })
+	Check("mirror: none to read, the worked-out motion draws it", #board.live == 0 and #ns.SelfTextScreenBoard.live >= 1)
+	Tick(3)
+
+	ct.MirrorGame, ct.activeFontStrings = nil, nil
+	W.SetPoint, W.GetBottom, W.GetStringHeight = oldPoint, oldBottom, oldHeight
+	Fresh()
 end
 
 -- 12. The page builds, its controls refresh.

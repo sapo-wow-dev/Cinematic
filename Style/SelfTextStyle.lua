@@ -38,9 +38,12 @@ DEFAULTS.selfTextStyle = false   -- the page's Enable Page
 DEFAULTS.selfTextAlways = true   -- its Show in row's Always (the rest: ROW_KEY's ticks and rule)
 DEFAULTS.selfTextBy = "ours"     -- who draws your combat text: "ours", "game" (as it is) or "none"
 DEFAULTS.selfTextFollow = true   -- beside you while the Shoulder Cam is over your shoulder
-DEFAULTS.selfTextSide = "free"   -- "over" you, your "free" side (away from the screen's middle), "split",
+-- (Defaults: the game's own text, only moved with the Shoulder Cam, the user
+-- 2026-12-09: "default exactly as the games but just move it with the
+-- shoulder cam". Before: Free side, Up, Merge repeats on.)
+DEFAULTS.selfTextSide = "over"   -- "over" you, your "free" side (away from the screen's middle), "split",
                                  -- "lanes" (each kind's lane: heals left, damage right, the rest over you)
-DEFAULTS.selfTextMotion = "up"   -- "up", "down", "arc", "pop"
+DEFAULTS.selfTextMotion = "game" -- "game" (the game's, mirrored), "up", "down", "arc", "pop"
 DEFAULTS.selfTextHeight = 0      -- UI units up from your spot
 DEFAULTS.selfTextAcross = 0      -- UI units right from your spot
 DEFAULTS.selfTextSize = 1        -- times the base size
@@ -50,7 +53,7 @@ DEFAULTS.selfTextFade = 0.6      -- of its life, when a text starts fading
 DEFAULTS.selfTextShadow = 0.9    -- the shadow's strength (its alpha)
 DEFAULTS.selfTextFont = "game"   -- "game": the game's combat text font; else a Style font
 DEFAULTS.selfTextEdge = "game"   -- "game" (a drop shadow, as the game's), "edge", "both", "none"
-DEFAULTS.selfTextMerge = true    -- the same kind within MERGE_WINDOW: one text, "x3"
+DEFAULTS.selfTextMerge = false   -- the same kind within MERGE_WINDOW: one text, "x3"
 DEFAULTS.selfTextMost = 20       -- texts at once (the oldest goes first)
 DEFAULTS.selfTextSticky = false  -- crits hold a moment where they popped
 DEFAULTS.selfTextLook = "game"   -- the quick look last picked (the page's tiles; changing a part keeps it)
@@ -136,6 +139,34 @@ local SOUND_GAP = 0.3     -- seconds: one kind's sound at most this often
 local POP_TIME = 0.25     -- seconds a popping crit settles in
 local STICKY_LANE = 45     -- UI units a staying crit sits further out
 local MIDDLE_Y = 50       -- the game's look: UI units up from the middle (where it draws its own)
+
+-- Motion "game" on the screen: the mirror (below, MirrorStart). This one, the
+-- game's worked out from its numbers, draws the preview and the samples (no
+-- message of the game's to mirror).
+-- Motion "game": the game's own (Blizzard_CombatText, CombatText.lua and
+-- CombatTextUtil.lua, read 2026-12-09; numbers logged in game by
+-- /cine debug gametextmove, q8506): each text's top starts 384 x the screen's
+-- height scale (WorldFrame height / 768) up from the bottom, in UI units, and
+-- climbs 225 x that over 1.9 s (Float mode 1; mode 2 falls as far; mode 3, the
+-- fountain, curves 150 out to a side that swaps each text, crits still climb).
+-- Fades from 1.3 s. A hit is 25 tall, a crit 30, popping to 60 in 0.05 s and
+-- back by 0.2 s; crits don't climb. Damage and misses start up to 10 to
+-- either side. A new text starts just under the lowest one up (16 + 10 x the
+-- scale below its top); past 130 x the scale under the start it starts there
+-- instead, 80 x the width scale to one side, the side swapping each time.
+-- Placed from your spot (the Shoulder Cam's), Side, Across and Height; the
+-- game can't be moved itself (rule forever.combattext.place-table-taints).
+-- drop: how far under the start the first text's top sits. The game uses its
+-- new text's GetBottom there (a secret, unread); measured from screenshots,
+-- ours beside the game's: 52.5 UI units, not the text's 25 (run q8677, 3440 x
+-- 1440 at UI scale 0.64; other screens not measured).
+local GAME = { life = 1.9, fade = 1.3, height = 25, critLow = 30, critHigh = 60, critGrow = 0.05,
+	critShrink = 0.2, start = 384, climb = 225, spacing = 10, line = 16, most = 130, aside = 80, stagger = 20,
+	radius = 150, drop = 52.5 }
+ns.SELF_TEXT_GAME_MOTION = GAME
+local GAME_STAGGER = { DAMAGE = true, MISS = true, DODGE = true, PARRY = true, EVADE = true }
+-- (Drawn as crits by the game though not named _CRIT.)
+local GAME_CRIT = { HEAL_CRIT_ABSORB = true, SPELL_ACTIVE = true }
 
 local function Secret(v) return issecretvalue and issecretvalue(v) end
 -- (Its settings as read: one on a tab switched off gives its default, a tab
@@ -292,9 +323,181 @@ local function Sound(group)
 	pcall(PlaySound, kit, "Master")
 end
 
--- One text on a board: words (secret or not), its group, crit, a color.
--- Gives the text (nil: merged into one already up).
-local function Show(board, words, group, crit, r, g, b)
+-- The game's scales: WorldFrame's height / 768 and width / 1024 (its
+-- CombatTextMixin:UpdateDisplayedMessages), 1 if unread.
+local function GameScales()
+	local okH, h = pcall(WorldFrame.GetHeight, WorldFrame)
+	local okW, w = pcall(WorldFrame.GetWidth, WorldFrame)
+	local sy = okH and type(h) == "number" and not Secret(h) and h > 0 and h / 768 or 1
+	local sx = okW and type(w) == "number" and not Secret(w) and w > 0 and w / 1024 or 1
+	return sy, sx
+end
+-- The game's Float mode: "1" up, "2" down, "3" the fountain (its CVar, read only).
+local function GameMode()
+	local ok, value = pcall(GetCVar, "floatingCombatTextFloatMode_v2")
+	value = ok and not Secret(value) and tostring(value) or "1"
+	return (value == "2" or value == "3") and value or "1"
+end
+
+-- Where a "game" motion text starts, as the game's AddMessage picks it: under
+-- the lowest one up on its side, or set aside when they reach too far.
+-- h: its height (UI units). Its top's place is kept in text.gy (from the
+-- game's start, UI units), for the next one.
+local function GameStart(board, text, h, kind)
+	local sy, sx = GameScales()
+	local mode = GameMode()
+	local down = mode == "2"
+	local lowest = down and 0 or -GAME.drop
+	local step = GAME.line + GAME.spacing * sy
+	for _, other in ipairs(board.live) do
+		if other.motion == "game" and other.side == text.side and other.gy then
+			if down then
+				if lowest <= other.gy + step then lowest = other.gy + step end
+			elseif lowest >= other.gy - step then
+				lowest = other.gy - step
+			end
+		end
+	end
+	local aside = 0
+	local most = GAME.most * sy
+	if (down and lowest > most) or (not down and lowest < -most) then
+		if text.gcrit then
+			lowest = down and 0 or -GAME.drop
+		else
+			board.gameAside = -(board.gameAside or GAME.aside * sx)
+			aside = board.gameAside
+			lowest = down and most or -most
+		end
+	end
+	board.gameDir = -(board.gameDir or 1)
+	if aside ~= 0 then board.gameDir = aside > 0 and -1 or 1 end
+	local stagger = GAME_STAGGER[kind] and (math.random(0, GAME.stagger) - GAME.stagger / 2) or 0
+	text.gx0, text.gy0, text.gy, text.gdir, text.gh = stagger + aside, lowest, lowest, board.gameDir, h
+	text.gfountain = mode == "3" and not text.gcrit
+	text.gclimb = text.gcrit and 0 or (down and -GAME.climb * sy or GAME.climb * sy)
+end
+
+-- A "game" motion text at e seconds: its place (x from the game's start,
+-- y of its top), alpha, and a crit's pop (its scale).
+local function GameAt(text, e)
+	local x, y
+	if text.gfountain then
+		local a = math.rad(90 * e / GAME.life)
+		x = text.gx0 - text.gdir * GAME.radius * (1 - math.cos(a))
+		y = text.gy0 + GAME.radius * math.sin(a)
+	else
+		x, y = text.gx0, text.gy0 + text.gclimb * e / GAME.life
+	end
+	local alpha = e < GAME.fade and 1 or math.max(0, 1 - (e - GAME.fade) / (GAME.life - GAME.fade))
+	local scale = 1
+	if text.gcrit then
+		local height = GAME.critLow
+		if e <= GAME.critGrow then
+			height = GAME.critLow + (GAME.critHigh - GAME.critLow) * e / GAME.critGrow
+		elseif e <= GAME.critShrink then
+			height = GAME.critHigh - (GAME.critHigh - GAME.critLow) * (e - GAME.critGrow) / (GAME.critShrink - GAME.critGrow)
+		end
+		scale = height / GAME.critLow
+	end
+	return x, y, alpha, scale
+end
+ns.SelfTextGameAt = GameAt -- (the offline tests)
+
+-- The mirror (the user's plan 2026-12-09, Tools/tests/self-text-mirror.md):
+-- on the screen, motion "game" is the game's own text made again, not worked
+-- out. For each message the game draws (our hook after its AddMessage: nothing
+-- of the game's written, the place table can't be, rule
+-- forever.combattext.place-table-taints), its new text's own startX (its
+-- stagger and set-aside in it), endY, xDir, crit and scroll function are read
+-- (plain, qf469: 10 of 10), and ours is made as its AddMessage makes
+-- its: CombatTextFont, height 25 or 30, its top pinned to WorldFrame's bottom.
+-- Each frame it moves by the game's own scroll function, stepped from the
+-- game's own OnUpdate (a hook after it: the same elapsed, the same frame; our
+-- own clock ran a frame ahead in qf469). The only thing added: your spot
+-- (the Shoulder Cam's), Side, Across and Height (0 by default).
+-- Its start: the game's is its new text's bottom (GetBottom, secret), under
+-- the lowest one up; ours is a plain twin's made the same way (CombatTextFont,
+-- the same point, one line), under ours. qf469: within 1 px of the game's.
+local function MirrorFont()
+	return _G.CombatTextFont
+end
+local twin -- (made on first use: its own see-through frame; SetFontObject put
+-- a twin's own alpha 0 back to 1, the "+46" seen in all of qf469's shots)
+local function TwinBottom(game)
+	local font = MirrorFont()
+	if not font then return nil end
+	if not twin then
+		local frame = CreateFrame("Frame", nil, UIParent)
+		frame:SetSize(1, 1)
+		frame:SetPoint("CENTER")
+		frame:SetAlpha(0)
+		twin = frame:CreateFontString(nil, "BACKGROUND")
+	end
+	local loc = game.textLocations
+	twin:SetFontObject(font)
+	twin:SetAlpha(0)
+	twin:ClearAllPoints()
+	twin:SetPoint("TOP", WorldFrame, "BOTTOM", loc.startX, loc.startY)
+	twin:SetText("0")
+	local ok, bottom = pcall(twin.GetBottom, twin)
+	if not ok or type(bottom) ~= "number" or Secret(bottom) then return nil end
+	return bottom, bottom + (twin:GetStringHeight() or 0)
+end
+ns.SelfTextTwinBottom = TwinBottom
+-- Where a mirrored text's top starts (the game's AddMessage, word for word,
+-- over our own texts up): nil if unread.
+local function MirrorStart(board, game, crit)
+	local loc = game.textLocations
+	local spacing, most = game.textSpacing, game.textOffsetMax
+	if type(loc) ~= "table" or Secret(loc.startY) or Secret(spacing) or Secret(most) then return nil end
+	local bottom, top = TwinBottom(game)
+	if not bottom then return nil end
+	local lowest
+	if loc.startY < loc.endY then
+		lowest = bottom
+		for _, v in ipairs(board.live) do
+			if v.mirror and lowest >= v.yPos - 16 - spacing then lowest = v.yPos - 16 - spacing end
+		end
+		if lowest < loc.startY - most then lowest = crit and bottom or (loc.startY - most) end
+	else
+		lowest = top
+		for _, v in ipairs(board.live) do
+			if v.mirror and lowest <= v.yPos + 16 + spacing then lowest = v.yPos + 16 + spacing end
+		end
+		if lowest > loc.startY + most then lowest = crit and top or (loc.startY + most) end
+	end
+	return lowest
+end
+-- The game's new text for the message it just drew (its AddMessage puts it
+-- last), read into message (its startX, endY, xDir, isCrit, scroll):
+-- "read"; "dropped" if it drew none (its 20 up: the game drops the new one);
+-- "none" if this client has none to read or it's secret (then the worked-out
+-- motion draws it).
+local mirrorLast
+local function TheirNew(game, message)
+	local list = game and game.activeFontStrings
+	if type(list) ~= "table" then return "none" end
+	local theirs = list[#list]
+	-- (The same newest as last time with 20 up: none was made, the pool's full.)
+	local full = _G.CombatTextConstants and _G.CombatTextConstants.NumCombatTextLines or 20
+	if not theirs or (theirs == mirrorLast and #list >= full) then return "dropped" end
+	mirrorLast = theirs
+	local x, endY, dir, scroll = theirs.startX, theirs.endY, theirs.xDir, theirs.scrollFunction
+	if type(x) ~= "number" or type(endY) ~= "number" or Secret(x) or Secret(endY) or Secret(dir) or Secret(scroll)
+		or Secret(theirs.isCrit) or type(scroll) ~= "function" then
+		return "none"
+	end
+	message.startX, message.endY, message.xDir, message.isCrit, message.scroll = x, endY, dir, theirs.isCrit and true
+		or false, scroll
+	return "read"
+end
+
+-- One text on a board: words (secret or not), its group, crit, a color, the
+-- game's kind (nil: a sample), theirs (the mirror's: the game's new text as
+-- read, TheirNew; only on the mirror's board). Gives the text (nil: merged
+-- into one already up).
+local MirrorPlace -- (below)
+local function Show(board, words, group, crit, r, g, b, kind, theirs)
 	local db = DB()
 	-- (Merge repeats: the same kind, not a crit, just shown: that one counts
 	-- it, "x3". The words can't be added up (secret), so it shows the latest.)
@@ -328,11 +531,30 @@ local function Show(board, words, group, crit, r, g, b)
 	local most = math.max(1, math.floor(tonumber(db.selfTextMost) or 20))
 	while #board.live >= most do Retire(board, 1) end
 	local text = table.remove(board.pool) or board.layer:CreateFontString(nil, "OVERLAY")
+	local motion = Part(group, "Motion")
+	motion = motion ~= "general" and motion or (db.selfTextMotion or "up")
 	local critSize = Part(group, "Crit")
 	if not critSize or critSize == 0 then critSize = db.selfTextCrit or 1.5 end
-	local size = BASE_SIZE * (db.selfTextSize or 1) * (Part(group, "Size") or 1) * (crit and critSize or 1) * board.scale
+	local grow = (db.selfTextSize or 1) * (Part(group, "Size") or 1)
+	local size = BASE_SIZE * grow * (crit and critSize or 1) * board.scale
+	-- (The game's: its own heights, a crit's 30 by the game's crit kinds; the
+	-- mirror's: the game's own text's crit, max power's energize too.)
+	local gameCrit = crit or (kind ~= nil and GAME_CRIT[kind]) or false
+	if theirs then gameCrit = theirs.isCrit end
+	if motion == "game" then size = (gameCrit and GAME.critLow or GAME.height) * grow * board.scale end
 	local font = Part(group, "Font")
-	Edge(text, math.max(4, math.min(120, size)), font ~= "general" and font or nil) -- (SetFont's top, Forever)
+	font = font ~= "general" and font or nil
+	-- (The mirror, nothing of ours changing its look: the game's own font
+	-- calls, its font object's file, flags and shadow, then its height.)
+	local exact = theirs ~= nil and grow == 1 and (font or db.selfTextFont or "game") == "game"
+		and (db.selfTextEdge or "game") == "game" and MirrorFont() ~= nil
+	if exact then
+		text:SetFontObject(MirrorFont())
+		if text.SetTextScale and text.atScale ~= 1 then text:SetTextScale(1) end
+		text.atScale = 1
+	else
+		Edge(text, math.max(4, math.min(120, size)), font) -- (SetFont's top, Forever)
+	end
 	-- (Blanked before its words: a text that held secret words stays secret
 	-- till then, MSBT Forever's finding, read 2026-11-21. After its font: a
 	-- new text has none, and SetText with no font errors "Font not set",
@@ -340,11 +562,37 @@ local function Show(board, words, group, crit, r, g, b)
 	text:SetText("")
 	text:SetTextColor(r, g, b)
 	text:SetText(words)
-	local motion = Part(group, "Motion")
-	text.motion = motion ~= "general" and motion or (db.selfTextMotion or "up")
+	if exact then text:SetTextHeight(gameCrit and GAME.critLow or GAME.height) end
+	text.motion = motion
 	-- (A board not drawn yet: where you are now, so its first text picks the right side.)
 	if board.youX == nil and board.you then board.youX = board.you() or 0 end
 	text.group, text.crit, text.side = group, crit, SideOf(group, board.youX or 0)
+	text.gcrit, text.gy = gameCrit, nil
+	text.mirror, text.exact = nil, nil
+	if theirs then
+		local game = _G.CombatText
+		local y = MirrorStart(board, game, gameCrit)
+		if not y then
+			-- (Unread: back to the pool, drawn by no one; counted.)
+			text:Hide()
+			board.pool[#board.pool + 1] = text
+			stats.mirrorUnread = (stats.mirrorUnread or 0) + 1
+			return nil
+		end
+		text.mirror, text.exact = true, exact
+		text.scrollTime, text.scrollFunction, text.isCrit = theirs.late or 0, theirs.scroll, gameCrit or nil
+		text.startX, text.startY, text.yPos, text.endY, text.xDir = theirs.startX, y, y, theirs.endY, theirs.xDir
+		text:ClearAllPoints()
+		text.atX, text.atY, text.atAnchor = nil, nil, nil
+		MirrorPlace(board, text, theirs.startX, y)
+		stats.mirrorLastAt = GetTime()
+		if gameCrit then
+			stats.mirrorCrits = (stats.mirrorCrits or 0) + 1
+			stats.mirrorCritAt, stats.mirrorCritText = stats.mirrorLastAt, text
+		end
+	elseif motion == "game" then
+		GameStart(board, text, size / board.scale, kind)
+	end
 	text.r, text.g, text.b = r, g, b
 	text.born, text.push, text.words, text.count, text.middle = GetTime(), 0, words, 1, nil
 	text.sticky = crit and db.selfTextSticky and true or false
@@ -405,12 +653,48 @@ local function Update(board, elapsed)
 	-- fight with numbers up 80% of it (bench perf otherloops, q866c,
 	-- 2026-12-03). ns.perfOld.selfTextBoard: every call, as before.)
 	local old = ns.perfOld and ns.perfOld.selfTextBoard
+	local gameBase -- (the game's start, from the board's middle: asked once, at the first "game" text)
 	for index = #board.live, 1, -1 do
 		local text = board.live[index]
-		local own = text.sticky and life + STICK or life
+		local game = text.motion == "game"
+		local own = game and GAME.life or text.sticky and life + STICK or life
 		local t = (now - text.born) / own
-		if t >= 1 then
+		if text.mirror then
+			-- (Moved by the game's own OnUpdate, MirrorStep. Gone here only if
+			-- that stopped, its frame hidden by something else, a second late.)
+			if t >= 1 + 1 / own then Retire(board, index) end
+		elseif t >= 1 then
 			Retire(board, index)
+		elseif game then
+			if not gameBase then
+				-- (The screen's: 384 x the scale up from the bottom; a preview: its spot.)
+				gameBase = 0
+				if not board.preview then
+					local sy = GameScales()
+					local okH, height = pcall(UIParent.GetHeight, UIParent)
+					height = okH and type(height) == "number" and not Secret(height) and height or 768
+					gameBase = GAME.start * sy - height / 2
+				end
+			end
+			local gx, gy, alpha, scale = GameAt(text, now - text.born)
+			text.gy = gy
+			-- (The text's middle: its top less half its height.)
+			local x = (baseX + text.side * SIDE + gx) * board.scale
+			local y = (baseY + (board.lift or 0) + gameBase + gy - text.gh / 2) * board.scale
+			if not text.SetTextScale then scale = 1 end
+			if text.atX ~= x or text.atY ~= y or text.atAnchor ~= board.anchor then
+				if text.atAnchor == nil then text:ClearAllPoints() end
+				text:SetPoint("CENTER", board.anchor, "CENTER", x, y)
+				text.atX, text.atY, text.atAnchor = x, y, board.anchor
+			end
+			if text.atAlpha ~= alpha then
+				text:SetAlpha(alpha)
+				text.atAlpha = alpha
+			end
+			if text.SetTextScale and text.atScale ~= scale then
+				text:SetTextScale(scale)
+				text.atScale = scale
+			end
 		else
 			local dx, dy = Offset(text, t)
 			-- (The game's look: where the game draws it, the middle, whatever
@@ -465,6 +749,84 @@ local screen = NewBoard(layer, UIParent, 1, function()
 end)
 ns.SetOnUpdate(layer, function(_, elapsed) Update(screen, elapsed) end)
 
+-- The mirror's board: its own frame, at the game's CombatText's strata and
+-- level (MEDIUM 1, qf469), so it sits among the other frames where the game's
+-- does. Its spot follows the Shoulder Cam as the screen's.
+local mirrorLayer = CreateFrame("Frame", "CinematicSelfTextMirror", UIParent)
+mirrorLayer:SetAllPoints(UIParent)
+mirrorLayer:SetFrameStrata("MEDIUM")
+mirrorLayer:Hide()
+local mirror = NewBoard(mirrorLayer, UIParent, 1, screen.you)
+ns.SetOnUpdate(mirrorLayer, function(_, elapsed) Update(mirror, elapsed) end)
+-- A mirrored text's place: as the game's SetPoint, your spot, Side, Across
+-- and Height added (UI units, as the game's own offsets).
+function MirrorPlace(board, text, x, y)
+	local db = DB()
+	text:SetPoint("TOP", WorldFrame, "BOTTOM", x + (board.youX or 0) + (db.selfTextAcross or 0) + text.side * SIDE,
+		y + (db.selfTextHeight or 0))
+end
+-- Each frame, from the game's own OnUpdate (after it): its steps, word for
+-- word (CombatText.lua's OnUpdate), on ours.
+local function MirrorStep(game, elapsed)
+	local live = mirror.live
+	if #live == 0 then return end
+	local C = _G.CombatTextConstants
+	for index = #live, 1, -1 do
+		local text = live[index]
+		if text.mirror then
+			if text.scrollTime >= C.MessageScrollSpeed then
+				Retire(mirror, index)
+			else
+				text.scrollTime = text.scrollTime + elapsed
+				local x, y = text.scrollFunction(game, text)
+				text.yPos = y
+				MirrorPlace(mirror, text, x, y)
+				if text.scrollTime >= C.MessageFadeOutTime then
+					text:SetAlpha(math.max(0, 1 - (text.scrollTime - C.MessageFadeOutTime)
+						/ (C.MessageScrollSpeed - C.MessageFadeOutTime)))
+				end
+				if text.isCrit then
+					local low, high = C.CriticalHitMinHeight, C.CriticalHitMaxHeight
+					local height
+					if text.scrollTime <= C.CriticalHitScaleTime then
+						height = math.floor(low + (high - low) * text.scrollTime / C.CriticalHitScaleTime)
+					elseif text.scrollTime <= C.CriticalHitShrinkTime then
+						height = math.floor(high - (high - low) * (text.scrollTime - C.CriticalHitScaleTime)
+							/ (C.CriticalHitShrinkTime - C.CriticalHitScaleTime))
+					else
+						text.isCrit = nil
+						height = low
+					end
+					-- (A look of ours: its own font at its size, popped by scale.)
+					if text.exact then
+						if text.isCrit then text:SetTextHeight(height) end
+					elseif text.SetTextScale then
+						text:SetTextScale(height / low)
+						text.atScale = height / low
+					end
+				end
+			end
+		end
+	end
+end
+local mirrorHooked = false
+local function HookMirror()
+	if mirrorHooked then return true end
+	local game = _G.CombatText
+	if type(game) ~= "table" or not game.HookScript or not _G.CombatTextConstants then return false end
+	if not game:GetScript("OnUpdate") then return false end
+	mirrorHooked = true
+	-- (Every frame the game's runs: one count read while none of ours are up.)
+	game:HookScript("OnUpdate", function(self, elapsed)
+		if #mirror.live > 0 then ns.Guard(MirrorStep, self, elapsed) end
+	end)
+	local ok, strata = pcall(game.GetFrameStrata, game)
+	if ok and type(strata) == "string" and not Secret(strata) then mirrorLayer:SetFrameStrata(strata) end
+	local okL, level = pcall(game.GetFrameLevel, game)
+	if okL and type(level) == "number" and not Secret(level) then mirrorLayer:SetFrameLevel(level + 1) end
+	return true
+end
+
 -- The page's preview's board: texts on layer, placed from anchor, scale UI
 -- units to it, you() your spot across (UI units), lift (UI units) where
 -- they start from its middle. Its own update loop.
@@ -482,7 +844,9 @@ end
 -- from its OnEvent. Our hook on AddMessage keeps the words and color as given
 -- (the words secret or not); our hook on its OnEvent (after the game's) gives
 -- the event that drew it: the kind is the game's own, whatever order the
--- frames get an event in. Shown a frame later, in the order drawn.
+-- frames get an event in. Shown as its OnEvent ends (DrewFor), in the frame
+-- the game drew its own; drawn outside an OnEvent, or a power gain (combo
+-- points told by a later event), a frame later (Settle).
 -- (Audit 2026-12-03, Tools/audits/2026-12-03-self-text-copy.md: the kind
 -- matched by time from our own COMBAT_TEXT_UPDATE swapped two messages of one
 -- frame when ours got the event first; a line the game made after our hook on
@@ -540,7 +904,34 @@ local function Drop()
 	stats.fight.dropped = stats.fight.dropped + 1
 end
 
--- (Oldest first: in the order the game drew them.)
+-- A kind's motion ("general": General's).
+local function MotionOf(group)
+	local motion = Part(group, "Motion")
+	if motion == "general" then motion = DB().selfTextMotion or "game" end
+	return motion
+end
+-- One message, drawn (or dropped). The mirror's board for motion "game" with
+-- the game's own text read; else the screen's.
+local function Draw(message)
+	local group, crit = Classify(message)
+	if not Shows(group) or By() ~= "ours" or message.words == nil or message.mirror == "dropped" then
+		Drop()
+		return
+	end
+	local r, g, b = ColorOf(group, message.r, message.g, message.b)
+	if message.mirror == "read" and MotionOf(group) == "game" then
+		-- (Drawn a frame after the game's, Settle: the game's has moved that
+		-- long already; ours starts as far along.)
+		message.late = GetTime() - message.at
+		if Show(mirror, message.words, group, crit, r, g, b, message.kind, message) then
+			stats.mirrored = (stats.mirrored or 0) + 1
+		end
+	else
+		Show(screen, message.words, group, crit, r, g, b, message.kind)
+	end
+end
+-- (Oldest first: in the order the game drew them. Only those drawn outside
+-- its OnEvent wait here: the rest are drawn as its OnEvent ends, DrewFor.)
 local function Settle()
 	local now = GetTime()
 	local index = 1
@@ -550,12 +941,7 @@ local function Settle()
 			table.remove(waiting, index)
 			-- (Drawn outside its OnEvent, no event named it: as it is.)
 			if message == open then open = nil end
-			local group, crit = Classify(message)
-			if not Shows(group) or By() ~= "ours" or message.words == nil then
-				Drop()
-			else
-				Show(screen, message.words, group, crit, ColorOf(group, message.r, message.g, message.b))
-			end
+			Draw(message)
 		else
 			index = index + 1
 		end
@@ -568,18 +954,31 @@ ns.SetOnUpdate(settler, function(self)
 	if #waiting == 0 then self:Hide() end
 end)
 
-local function Drawn(words, r, g, b)
+local function Drawn(game, words, r, g, b)
 	if not Live() or By() == "game" then return end -- (Live first: one number, after it went back to the game's)
 	stats.copied = stats.copied + 1
 	stats.fight.copied = stats.fight.copied + 1
 	open = { at = GetTime(), words = words, r = r, g = g, b = b }
+	-- (Its new text read now, as the game left it: the mirror's.)
+	open.mirror = TheirNew(game, open)
 	waiting[#waiting + 1] = open
 	settler:Show()
 end
+-- (After the game's OnEvent: the kind it drew for, then drawn at once, in the
+-- frame the game drew its own, before its OnUpdate moves it. Was a frame
+-- later, at the next Settle.)
 local function DrewFor(_, event, arg1, arg2)
-	if open then
-		open.kind = KindOf(event, arg1, arg2)
-		open = nil
+	local message = open
+	if not message then return end
+	open = nil
+	message.kind = KindOf(event, arg1, arg2)
+	-- (A power gain waits for the next Settle: combo points are told by your
+	-- power's event, which may come after it in this frame.)
+	if message.kind and KIND[message.kind] == "power" then return end
+	-- (Only with none before it waiting: in the order the game drew them.)
+	if waiting[1] == message then
+		table.remove(waiting, 1)
+		Draw(message)
 	end
 end
 -- (Hooked once, when the game's CombatText is there: it loads on demand.)
@@ -589,9 +988,9 @@ local function HookGame()
 	local frame = _G.CombatText
 	if type(frame) ~= "table" or not frame.HookScript then return false end
 	if type(frame.AddMessage) == "function" then
-		hooksecurefunc(frame, "AddMessage", function(_, words, _, r, g, b) Drawn(words, r, g, b) end)
+		hooksecurefunc(frame, "AddMessage", function(self, words, _, r, g, b) Drawn(self, words, r, g, b) end)
 	elseif type(_G.CombatText_AddMessage) == "function" then
-		hooksecurefunc("CombatText_AddMessage", function(words, _, r, g, b) Drawn(words, r, g, b) end)
+		hooksecurefunc("CombatText_AddMessage", function(words, _, r, g, b) Drawn(nil, words, r, g, b) end)
 	else
 		return false
 	end
@@ -702,8 +1101,12 @@ function Refresh()
 	held.active = active -- (Audit 2026-11-25: its loop's gate)
 	Watch(active or Live())
 	ns.ApplyCVarSet(GAME_TEXT_ON, by == "ours")
-	if active then HookGame() end
-	HideGame(active)
+	if active then
+		HookGame()
+		HookMirror()
+	end
+	-- (ns.selfTextGameShown: a test's, the game's own beside ours.)
+	HideGame(active and not ns.selfTextGameShown)
 	if active then
 		watcher:RegisterUnitEvent("UNIT_POWER_UPDATE", "player")
 		watcher:RegisterEvent("PLAYER_REGEN_DISABLED")
@@ -713,6 +1116,7 @@ function Refresh()
 	end
 	if by ~= "ours" then
 		Clear(screen)
+		Clear(mirror)
 		wipe(waiting)
 		open = nil
 	end
@@ -750,9 +1154,14 @@ end
 function ns.SelfTextState()
 	return {
 		on = On(), by = By(), hidden = hidden.on, hooked = HookGame(), live = #screen.live, waiting = #waiting,
-		spot = screen.youX or 0, stats = stats, rowOn = RowOn(),
+		spot = screen.youX or 0, stats = stats, rowOn = RowOn(), mirrorHooked = mirrorHooked,
+		mirrorLive = #mirror.live, mirrorSpot = mirror.youX or 0,
+		-- (Its frame's effective alpha times its own: a FontString has no
+		-- GetEffectiveAlpha on Forever, "attempt to call a nil value", q3f7e.)
+		twinAlpha = twin and twin:GetParent():GetEffectiveAlpha() * twin:GetAlpha() or nil,
 	}
 end
-ns.selfTextFrames = { layer, settler } -- (the offline test runs just these)
+ns.selfTextFrames = { layer, mirrorLayer, settler } -- (the offline test runs just these)
 ns.SelfTextScreenBoard = screen
+ns.SelfTextMirrorBoard = mirror
 end) -- (ns.Module "style")

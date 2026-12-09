@@ -2028,4 +2028,18 @@ return {
     proof = "/cine debug mousewords state step, run q4a77 (Forever): delve true in Elwynn Forest",
     source = "the rules' delve word (Frames.lua: its ns.AddEventFact entry, ns.StateWords before 2026-12-06)",
   },
+  {
+    id = "forever.fontstring.no-effective-alpha",
+    area = "frames",
+    clients = { "forever" },
+    api = { "FontString:GetEffectiveAlpha", "Frame:GetEffectiveAlpha", "FontString:GetAlpha" },
+    when = "always",
+    rule = "A FontString has no GetEffectiveAlpha on Forever (nil: calling it errors \"attempt to call a nil value\"); only frames do. A text's alpha on screen: its parent frame's GetEffectiveAlpha() times its own GetAlpha().",
+    works = { "fs:GetParent():GetEffectiveAlpha() * fs:GetAlpha()" },
+    fails = { "fs:GetEffectiveAlpha()" },
+    status = "tested",
+    tested = "2026-12-09",
+    proof = "/cine debug selftextstyle mirror, run q3f7e (Forever): SelfTextStyle.lua:1159 attempt to call a nil value",
+    source = "Tools/tests/logs/2026-12-09-forever-testQueue_q3f7eLog-c93a9519.txt",
+  },
 }

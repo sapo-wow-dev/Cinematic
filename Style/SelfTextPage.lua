@@ -30,7 +30,7 @@ local MIX = {
 
 -- Quick looks: each sets these parts at once.
 local LOOKS = {
-	{ id = "game", label = L["The game's"], font = "game", edge = "game", size = 1, crit = 1.5, motion = "up" },
+	{ id = "game", label = L["The game's"], font = "game", edge = "game", size = 1, crit = 1.5, motion = "game" },
 	{ id = "clean", label = L["Clean"], font = "rajdhani", edge = "edge", size = 1.1, crit = 1.4, motion = "up" },
 	{ id = "bold", label = L["Bold"], font = "lilita", edge = "both", size = 1.25, crit = 1.9, motion = "pop" },
 	{ id = "comic", label = L["Comic"], font = "titan", edge = "both", size = 1.2, crit = 2.1, motion = "arc" },
@@ -687,10 +687,11 @@ function ns.CreateSelfTextStylePanel(kit)
 	rows.Slider("selfTextAcross", L["Across"], -300, 300, 5, "%d", nil, L["Moves it left or right from your spot."], Ours)
 	rows.Slider("selfTextLife", L["Time shown"], 0.6, 4, 0.1, "%.1f sec", nil, L["How long each text stays."], Ours)
 	rows.Choices(L["Motion"], "selfTextMotion", {
-		{ "up", L["Up"], L["Rises, as the game's."] },
+		{ "up", L["Up"], L["Rises."] },
 		{ "down", L["Down"], L["Falls."] },
 		{ "arc", L["Arc"], L["Curves out to the side."] },
 		{ "pop", L["Pop"], L["Crits start big and settle."] },
+		{ "game", L["The game's"], L["The game's own climb, timing and crit pop. Time shown doesn't change it."] },
 	}, Ours)
 	rows.Section(L["Busy fights"])
 	rows.Check("selfTextMerge", L["Merge repeats"], L["The same kind within half a second shows once, with how many."], Ours)
@@ -868,6 +869,7 @@ function ns.CreateSelfTextStylePanel(kit)
 					{ "general", L["General's"], L["As General's Motion."] },
 					{ "up", L["Up"], L["Rises."] }, { "down", L["Down"], L["Falls."] },
 					{ "arc", L["Arc"], L["Curves out."] }, { "pop", L["Pop"], L["Crits start big."] },
+					{ "game", L["The game's"], L["As the game's."] },
 				}, nil, Ours)
 			end,
 			sound = function(look)

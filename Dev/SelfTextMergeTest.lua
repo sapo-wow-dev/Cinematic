@@ -26,7 +26,7 @@ ns.TestKit.Define({
 	title = "Text on You merge test",
 	about = "Merge repeats on real (secret) hits: fight a mob, let it hit you a few times",
 	needs = "A mob that hits you a few times",
-	settings = { "styleGeneral", "selfTextStyle", "selfTextBy", "selfTextMerge", "selfTextLife", "selfText_damageShow",
+	settings = { "styleGeneral", "selfTextStyle", "selfTextBy", "selfTextMerge", "selfTextMotion", "selfTextLife", "selfText_damageShow",
 		"selfText_healShow" },
 	cvars = { "enableFloatingCombatText" },
 	finish = function()
@@ -40,6 +40,9 @@ ns.TestKit.Define({
 				r:Set("selfTextStyle", true)
 				r:Set("selfTextBy", "ours")
 				r:Set("selfTextMerge", true)
+				-- (Up: Time shown is the look's own; The game's, the default since
+				-- 2026-12-09, keeps the game's 1.9 s, gone before the next hit.)
+				r:Set("selfTextMotion", "up")
 				r:Set("selfTextLife", 6) -- (up for the shot: the kit waits 1.5 s before it, the merge came up to 3 s in)
 				r:Set("selfText_damageShow", true)
 				r:Set("selfText_healShow", true)
