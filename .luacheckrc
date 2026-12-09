@@ -62,6 +62,7 @@ read_globals = {
 	"C_AddOnProfiler",
 	"CALENDAR_FULLDATE_MONTH_NAMES",
 	"C_AddOns",
+	"C_EncodingUtil", -- (Profiles/Share.lua: short profile codes)
 	"IconDataProviderMixin", "IconDataProviderExtraType", "CreateAndInitFromMixin", -- (IconBrowser.lua)
 	"GetLooseMacroIcons", "GetMacroIcons", "GetLooseMacroItemIcons", "GetMacroItemIcons",
 	"SetPortraitTexture",

@@ -2,13 +2,14 @@
 -- anywhere (Discord, a forum, a whisper), and Import turns that text back
 -- into a new profile of your own.
 --
--- The text is "CINE1:" and then the profile written out by Write below, with
--- a checksum on the end, in base64 (letters, digits, + and /), so chat and
--- Discord can't mangle it and a bit missing from a copy is caught. It's read
--- back by Read, never run as code, and only settings this version has, of
--- the right kind, are kept (Profiles.lua's ns.KnownProfileSetting): one from
--- a newer version loads all but its new settings. The 1 is the format;
--- a later format number asks for an update instead.
+-- The text is "CINE2:" and then the profile written out by Write below, with
+-- a checksum on the end, packed (Deflate) and in base64 (letters, digits, +
+-- and /), so chat and Discord can't mangle it and a bit missing from a copy
+-- is caught. "CINE1:" is the same unpacked: older versions wrote it, and
+-- still read only it. It's read back by Read, never run as code, and only
+-- settings this version has, of the right kind, are kept (Profiles.lua's
+-- ns.KnownProfileSetting): one from a newer version loads all but its new
+-- settings. The number is the format; a later one asks for an update instead.
 --
 -- What's in it: the profile's name, its description, who shared it, the
 -- version, and its settings that differ from the defaults (ns.ProfileForSharing),
@@ -19,8 +20,8 @@
 local _, ns = ...
 local L = ns.L
 
-local FORMAT = 1
-local PREFIX = "CINE" .. FORMAT .. ":"
+local FORMAT = 2 -- (the newest read: 1 is base64, 2 the same packed, ns.ExportProfile below)
+local PACKED_FORMAT = 2
 local MAX_NAME = 32 -- (as the New profile box)
 local MAX_NOTE = 200
 
@@ -175,9 +176,43 @@ local function Clean(text, max)
 	return text ~= "" and text or nil
 end
 
-function ns.ExportProfile(name)
+-- The short form (format 2): the same text and checksum, packed with the
+-- game's own Deflate and base64 (C_EncodingUtil, as the Cooldown Manager's
+-- share strings are), about a third as long: a Cinema profile 18638 letters
+-- as format 1, about 5700 packed. Without C_EncodingUtil, format 1 as before.
+-- (A player's code through Steam chat came out cut at 5000 letters, 2026-12-08.)
+local DEFLATE = Enum and Enum.CompressionMethod and Enum.CompressionMethod.Deflate or 0
+local SMALLEST = Enum and Enum.CompressionLevel and Enum.CompressionLevel.OptimizeForSize or 2
+local MAX_PACKED = 65536 -- (letters of a pasted short code read at most: a bigger one isn't ours, and unpacking it could stall)
+
+local function CanPack()
+	local Codec = C_EncodingUtil -- (read here, not at load: one global read per export or paste)
+	return Codec and Codec.CompressString and Codec.DecompressString and Codec.EncodeBase64 and Codec.DecodeBase64
+		and true or false
+end
+ns.CanPackShared = CanPack
+
+local function Pack(payload)
+	local Codec = C_EncodingUtil
+	local ok, packed = pcall(Codec.CompressString, payload, DEFLATE, SMALLEST)
+	if not ok or type(packed) ~= "string" then return nil end
+	local okEncode, text = pcall(Codec.EncodeBase64, packed)
+	return okEncode and type(text) == "string" and text or nil
+end
+
+-- The payload of a short code, or nil if it doesn't unpack.
+local function Unpack(text)
+	if #text > MAX_PACKED then return nil end
+	local Codec = C_EncodingUtil
+	local ok, packed = pcall(Codec.DecodeBase64, text)
+	if not ok or type(packed) ~= "string" then return nil end
+	local okInflate, payload = pcall(Codec.DecompressString, packed, DEFLATE)
+	return okInflate and type(payload) == "string" and payload or nil
+end
+
+function ns.ExportProfile(name, longForm)
 	local data = {
-		format = FORMAT,
+		format = 1, -- (the written text's: the same in both forms; nothing reads it)
 		version = Version(),
 		name = ns.IsBuiltinProfile(name) and ns.ProfileLabel(name) or name,
 		note = not ns.IsBuiltinProfile(name) and ns.ProfileNote(name) or nil,
@@ -197,11 +232,17 @@ function ns.ExportProfile(name)
 	local out = {}
 	Write(data, out)
 	local body = table.concat(out)
-	return PREFIX .. Encode(body .. Checksum(body))
+	local payload = body .. Checksum(body)
+	-- (longForm: format 1 on purpose, for the dev tests reading both.)
+	local packed = not longForm and CanPack() and Pack(payload)
+	if packed then return "CINE" .. PACKED_FORMAT .. ":" .. packed end
+	return "CINE1:" .. Encode(payload)
 end
 
 -- What a pasted string holds: { name, note, icon, from, version, settings, count,
--- skipped }, or nil and why not ("empty", "newer" or "broken").
+-- skipped }, or nil and why not ("empty", "newer", "unpack" or "broken").
+-- Both forms read: format 1 (older versions, a client without C_EncodingUtil)
+-- and the short format 2.
 function ns.ReadSharedProfile(text)
 	text = (text or ""):gsub("%s", "")
 	if text == "" then return nil, "empty" end
@@ -209,7 +250,14 @@ function ns.ReadSharedProfile(text)
 	format = tonumber(format)
 	if not format then return nil, "broken" end
 	if format > FORMAT then return nil, "newer" end
-	local payload = Decode(encoded)
+	local payload
+	if format == PACKED_FORMAT then
+		if not CanPack() then return nil, "unpack" end
+		payload = Unpack(encoded)
+		if not payload then return nil, "broken" end
+	else
+		payload = Decode(encoded)
+	end
 	local body, sum = payload:sub(1, -9), payload:sub(-8)
 	if #payload < 9 or Checksum(body) ~= sum then return nil, "broken" end
 	local data = Read(body)
@@ -288,6 +336,8 @@ local function UpdateImport()
 			and "|cffff8000" .. L["This profile needs a newer version of Cinematic. Update it, then try again."] .. "|r"
 			or why == "broken"
 			and "|cffff4040" .. L["That isn't a whole Cinematic profile. Copy all of it and paste it again."] .. "|r"
+			or why == "unpack"
+			and "|cffff4040" .. L["This version of the game can't unpack that profile code."] .. "|r"
 			or L["Paste a profile someone shared with you (Ctrl+V)."])
 		window.accept:Disable()
 		return

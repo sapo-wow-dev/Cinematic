@@ -729,6 +729,8 @@ ns.TestKit.Define({
 -- Steps:
 --   1 sizes   hands off: each of your profiles' export length (how many go
 --             past 5000), and the long test code's
+--   short     hands off: each profile's short code (CINE2) next to its CINE1,
+--             both read back the same; a cut or changed one refused
 --   2 paste   you press Ctrl+V: a 12002-letter text put on the clipboard
 --             outside the game before the run; its pasted length
 --   3 copy    the long code (a real profile code, 12000+ letters) in the
@@ -758,6 +760,45 @@ ns.TestKit.Define({
 			end
 			r:Log(("%d profile(s) over 5000 letters; the test code: %d"):format(over, #LongCode()))
 			r:Pass("lengths logged")
+		end },
+		-- The short codes (CINE2, the game's Deflate, 2026-12-09): every profile's
+		-- next to its CINE1 form, both read back to the same settings; a cut or
+		-- changed one is refused. (Offline, Tools/offline/sharepack.lua, on a
+		-- stand-in codec: here the game's own.)
+		{ key = "short", title = "short codes: sizes and both forms read", handsOff = true, run = function(r)
+			r:Log("C_EncodingUtil: " .. (ns.CanPackShared() and "all four calls there" or "MISSING (Export writes CINE1)"))
+			local function Same(a, b)
+				if type(a) ~= type(b) then return false end
+				if type(a) ~= "table" then return a == b end
+				for k, v in pairs(a) do if not Same(v, b[k]) then return false end end
+				for k in pairs(b) do if a[k] == nil then return false end end
+				return true
+			end
+			local allShort, allSame, total, totalLong, last = true, true, 0, 0, nil
+			for _, name in ipairs(ns.ProfileNames()) do
+				local short, long = ns.ExportProfile(name), ns.ExportProfile(name, true)
+				local start = debugprofilestop()
+				local a, whyA = ns.ReadSharedProfile(short)
+				local readMs = debugprofilestop() - start
+				local b = ns.ReadSharedProfile(long)
+				local same = a ~= nil and b ~= nil and Same(a.settings, b.settings) and a.count == b.count
+				allShort = allShort and short:find("^CINE2:") ~= nil
+				allSame = allSame and same
+				total, totalLong, last = total + #short, totalLong + #long, short
+				r:Log(("profile %q: CINE2 %d letters, CINE1 %d (%d%%), read %.1f ms, %s%s"):format(name, #short, #long,
+					math.floor(#short * 100 / #long), readMs, same and "same settings" or "DIFFERENT",
+					a and "" or " (" .. tostring(whyA) .. ")"))
+			end
+			r:Log(("all profiles: %d letters short, %d long"):format(total, totalLong))
+			r:Verdict(allShort, "every export is a CINE2 short code")
+			r:Verdict(allSame, "every short code reads back to the same settings as its CINE1 form")
+			if last then
+				local body = last:sub(7)
+				r:Verdict(select(2, ns.ReadSharedProfile("CINE2:" .. body:sub(1, -5))) == "broken", "a cut short code is refused")
+				local flip = body:sub(30, 30) == "A" and "B" or "A"
+				r:Verdict(select(2, ns.ReadSharedProfile("CINE2:" .. body:sub(1, 29) .. flip .. body:sub(31))) == "broken",
+					"a short code with one letter changed is refused")
+			end
 		end },
 		-- (Run q6132: the paste came out empty and the clipboard was empty after,
 		-- so the copy and the paste are now told apart: this round pastes a
