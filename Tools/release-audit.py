@@ -1,8 +1,9 @@
 """The release audit: the code that ships, last release -> this one. From the
 repo root:
 
-    python -I Tools/release-audit.py areas [REF] [--out DIR]
+    python -I Tools/release-audit.py areas [REF [NEW]] [--out DIR]
     python -I Tools/release-audit.py impact [REF [NEW]]
+    python -I Tools/release-audit.py base
     python -I Tools/release-audit.py selftest
 
 REF is the last release (default: the latest tag), NEW a commit (default: the
@@ -17,6 +18,11 @@ areas    the shipped files changed since REF, grouped by area folder (root
          commits since REF that touched it at the top) for a reviewer each.
          Every commit since the tag is in it, not only what's uncommitted:
          commits made between releases were never reviewed by one.
+base     where the release audit starts: the end of the last checkup
+         (/checkup, Tools/checkups.md) when it is since the latest
+         tag and still in this branch's history, else the tag. Line 1 is
+         the ref alone; then which checkup, and every finding still open
+         and flag still to decide from the checkups since the tag.
 impact   what this release could change for players who already have it,
          beyond their saved settings (Tools/upgrade-check.py does those):
            LABEL GONE    player text (L["..."]) the old code shows and the
@@ -47,6 +53,9 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOC = "Cinematic.toc"
 EXTRA = ("Cinematic.toc", "Bindings.xml")
+CHECKUPS = "Tools/checkups.md"
+RE_CHECKUP = re.compile(r"^## (\d{4}-\d{2}-\d{2}) (\S+)\.\.(\S+)\s*$")
+RE_ITEM = re.compile(r"^- \[(finding|flag) ([^\]]+)\]")
 PART_LINES = 2500
 CONTEXT = 8
 # Events that fire many times a second in fights, raids and cities.
@@ -167,6 +176,51 @@ def parts(changed):
     return out
 
 
+def parse_checkups(text):
+    """[{date, start, end, items: [(kind, status, line)]}] in file order."""
+    out = []
+    for line in (text or "").splitlines():
+        m = RE_CHECKUP.match(line)
+        if m:
+            out.append({"date": m.group(1), "start": m.group(2), "end": m.group(3), "items": []})
+            continue
+        m = RE_ITEM.match(line)
+        if m and out:
+            out[-1]["items"].append((m.group(1), m.group(2).strip(), line[2:]))
+    return out
+
+
+def checkup_base(checkups, tag, is_ancestor):
+    """(ref to audit from, that checkup or None, still-open items of every checkup since the tag)."""
+    since = [c for c in checkups if is_ancestor(tag, c["end"]) and not is_ancestor(c["end"], tag)
+             and is_ancestor(c["end"], "HEAD")]
+    pending = [(c["date"], i[2]) for c in since for i in c["items"]
+               if (i[0], i[1]) in (("finding", "open"), ("flag", "ask"))]
+    if not since:
+        return tag, None, pending
+    return since[-1]["end"], since[-1], pending
+
+
+def git_is_ancestor(a, b):
+    return subprocess.run(["git", "merge-base", "--is-ancestor", a, b], cwd=ROOT,
+                          capture_output=True).returncode == 0
+
+
+def cmd_base(args):
+    tag = args[0] if args else latest_tag()
+    text = Tree(None).read(CHECKUPS)
+    ref, c, pending = checkup_base(parse_checkups(text), tag, git_is_ancestor)
+    print(ref)
+    if c:
+        print("checkup base: %s, the end of the checkup of %s (%s..%s); the release audit reads %s.. only"
+              % (ref, c["date"], c["start"], c["end"], ref))
+    else:
+        print("checkup base: %s (no checkup since it); the release audit reads everything since the tag" % ref)
+    print("still open from checkups since %s: %d" % (tag, len(pending)))
+    for date, line in pending:
+        print("  %s %s" % (date, line))
+
+
 def cmd_areas(args):
     out_dir = None
     if "--out" in args:
@@ -174,7 +228,8 @@ def cmd_areas(args):
         out_dir = args[i + 1]
         del args[i:i + 2]
     ref = args[0] if args else latest_tag()
-    old, new = Tree(ref), Tree(None)
+    new_ref = args[1] if len(args) > 1 else None
+    old, new = Tree(ref), Tree(new_ref)
     found = parts(changed_files(old, new))
     if out_dir:
         if os.path.isdir(out_dir):
@@ -188,9 +243,10 @@ def cmd_areas(args):
         where = ""
         if out_dir:
             where = os.path.join(out_dir, name + ".diff")
-            _, log = git("log", "--format=%h %s", "%s.." % ref, "--", *[f[0] for f in files])
+            _, log = git("log", "--format=%h %s", "%s..%s" % (ref, new_ref or ""), "--", *[f[0] for f in files])
             with open(where, "w", encoding="utf-8") as fh:
-                fh.write("# Area %s, %s -> working tree. Commits since %s that touched it:\n" % (name, ref, ref))
+                fh.write("# Area %s, %s -> %s. Commits since %s that touched it:\n"
+                         % (name, ref, new_ref or "working tree", ref))
                 for l in log.splitlines() or ["(none: all uncommitted)"]:
                     fh.write("#   %s\n" % l)
                 fh.write("\n")
@@ -200,8 +256,8 @@ def cmd_areas(args):
         print("%-16s %3d files  +%-5d -%-5d%s" % (name, len(files), plus, minus, where))
         for f in files:
             print("    %s  +%d -%d" % (f[0], f[2], f[3]))
-    print("release audit: %d parts, %d files, +%d -%d shipped lines since %s"
-          % (len(found), sum(len(f) for _, f in found), total_plus, total_minus, ref))
+    print("release audit: %d parts, %d files, +%d -%d shipped lines, %s -> %s"
+          % (len(found), sum(len(f) for _, f in found), total_plus, total_minus, ref, new_ref or "working tree"))
 
 
 def counts(tree, files, pattern, group=1):
@@ -336,18 +392,46 @@ def selftest():
     check("a big area is cut in parts", [n for n, _ in cut] == ["UI-1", "UI-2"]
           and all(sum(f[2] for f in fs) <= PART_LINES for _, fs in cut))
     check("a new file is in whole", parts([("A.lua", None, "a\nb\n")])[0][1][0][2] == 2)
+    record = """# Checkups
+## 2026-12-01 v1..aaa
+- [finding fixed bbb] Core.lua:3 nil
+- [flag decided: keep, told] Zone text moved
+## 2026-12-05 aaa..ccc
+- [finding open] UI/Page.lua:9 wrong client
+- [finding dropped] nit
+- [flag ask] New card on by default
+## 2026-12-07 ccc..ddd
+- [finding open] lost in a rebase
+"""
+    cs = parse_checkups(record)
+    check("checkups parsed: ranges and items", [(c["start"], c["end"], len(c["items"])) for c in cs]
+          == [("v1", "aaa", 2), ("aaa", "ccc", 3), ("ccc", "ddd", 1)])
+    order = ["v0", "v1", "aaa", "ccc", "HEAD"]  # ddd: no longer in the history (rebased away)
+
+    def anc(a, b):
+        return a in order and b in order and order.index(a) <= order.index(b)
+
+    ref, c, pending = checkup_base(cs, "v1", anc)
+    check("base: the last checkup still in the history", ref == "ccc" and c["date"] == "2026-12-05")
+    check("base: open findings and undecided flags carried, fixed/dropped/decided not",
+          [p[1] for p in pending] == ["[finding open] UI/Page.lua:9 wrong client", "[flag ask] New card on by default"])
+    ref, c, pending = checkup_base(cs, "ccc", anc)
+    check("base: a checkup ending at the tag or before it is the release's, not carried", ref == "ccc" and c is None and pending == [])
+    ref, c, _ = checkup_base(cs, "HEAD", anc)
+    check("base: no checkup since a newer tag -> the tag", ref == "HEAD" and c is None)
+    check("base: no record -> the tag", checkup_base(parse_checkups(None), "v1", anc)[0] == "v1")
     print("release-audit selftest: %s" % ("all passed" if not fails else "%d FAILED" % len(fails)))
     return not fails
 
 
 def main():
     args = sys.argv[1:]
-    if not args or args[0] not in ("areas", "impact", "selftest"):
+    if not args or args[0] not in ("areas", "impact", "base", "selftest"):
         print(__doc__)
         sys.exit(2)
     if args[0] == "selftest":
         sys.exit(0 if selftest() else 1)
-    (cmd_areas if args[0] == "areas" else cmd_impact)(args[1:])
+    {"areas": cmd_areas, "impact": cmd_impact, "base": cmd_base}[args[0]](args[1:])
 
 
 if __name__ == "__main__":

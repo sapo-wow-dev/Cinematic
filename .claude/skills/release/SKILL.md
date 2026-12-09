@@ -173,8 +173,12 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
 
 4. **Release code audit: last tag -> this release** (not in `/release quick`).
    The whole release, not only what's uncommitted: commits made between
-   releases were never reviewed by one. Only what ships counts:
-   `python -I Tools/release-audit.py areas --out <scratchpad>/release-audit`
+   releases were never reviewed by one. **Checkups first**:
+   `python -I Tools/release-audit.py base` prints (line 1) where to start:
+   the end of the last `/checkup` since the tag (its commits were already
+   read and decided), else the tag; then what checkups left open. Say in
+   the review which it is. Only what ships counts:
+   `python -I Tools/release-audit.py areas <base> --out <scratchpad>/release-audit`
    writes one diff per area (a big area in parts), with the commits since
    the tag that touched it at the top. Its last line counts the shipped
    lines. **A small release (under ~150 shipped lines in all): read the
@@ -216,7 +220,11 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
      `CVAR` (a game setting Cinematic now sets, or stops setting), `TOC`,
      `HOOK` (a new hook on a game frame: taint, other addons), `LOAD` (more
      busy-event handlers or OnUpdates: CPU in fights and cities);
-   - the subagents' "a player would notice" notes (step 4).
+   - the subagents' "a player would notice" notes (step 4);
+   - the checkups since the tag (`Tools/checkups.md`, `base`'s list):
+     `[flag ask]` and `[finding open]` lines join the review like new ones;
+     a `[flag decided: ...]` flag (or the scan line it covers) is listed
+     once as "decided at the checkup of <date>: <choice>", never asked again.
    Merge them into one list of **flags**, one per change (a scan line and an
    agent note about the same change are one flag), each: what the player
    sees, which commit, and a verdict: **meant and told** (the commit subject
@@ -401,7 +409,8 @@ no review, no stop, no questions unless something below blocks it. Skipped
 on purpose: the release code audit and player impact audit (steps 4, 4a),
 translations, guidebook, What's new. So the next plain or full release
 audits from the last tag a reviewed release made, not the quick one: in
-step 4 and 4a, pass that tag (`areas <tag> --out ...`, `impact <tag>`), and
+step 4 and 4a, pass that tag (`base <tag>`, then `areas <its line 1> --out ...`;
+`impact <tag>`), and
 say so in its review. The full
 offline check still runs (step 2a): GitHub runs it on every push.
 
