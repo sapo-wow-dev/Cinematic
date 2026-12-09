@@ -90,5 +90,20 @@ db.profileResetPoints.Mine = nil
 ns.ResetProfile()
 Check("Reset with no reset point: every row off", AllOff())
 
+-- (The checkup 2026-12-09: the old base is handed in, ns.DEFAULTS never
+-- changed, even while it works: anything reading it then saw the old ones.)
+do
+	local raw, seen = ns.RawProfileBase, {}
+	ns.RawProfileBase = function(...)
+		seen[#seen + 1] = tostring(ns.DEFAULTS.plateIconAlwaysClassEnemy)
+		return raw(...)
+	end
+	ns.PlateIconsOnForOld({ profile = "Mine", profiles = { Mine = {}, Cinema = {} } })
+	ns.RawProfileBase = raw
+	local changed = false
+	for _, value in ipairs(seen) do changed = changed or value ~= "false" end
+	Check("ns.DEFAULTS unchanged while it works", #seen > 0 and not changed, table.concat(seen, ","))
+end
+
 print(fails == 0 and "ALL PASS" or (fails .. " FAIL"))
 os.exit(fails == 0 and 0 or 1)

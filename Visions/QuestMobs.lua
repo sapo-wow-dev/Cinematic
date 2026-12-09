@@ -1167,8 +1167,9 @@ end
 -- For tests: each quest ns.QuestDone counts as ready to hand in (its lines on
 -- a unit's tooltip are ignored), with the game's two answers and its objectives.
 -- (q6dde 2026-12-09: "0/2 Large River Crocolisk Skin", type 8, not completed,
--- was thrown out as a done quest's line.)
-function ns.DescribeDoneQuests()
+-- was thrown out as a done quest's line.) Dev only: it needs this file's
+-- DoneBy, so it stays here, made only in the dev copy (the checkup 2026-12-09).
+if ns.isDev then function ns.DescribeDoneQuests()
 	local out, log = {}, C_QuestLog
 	local ok, err = pcall(function()
 		for i = 1, log.GetNumQuestLogEntries() do
@@ -1185,7 +1186,7 @@ function ns.DescribeDoneQuests()
 		end
 	end)
 	return (#out > 0 and table.concat(out, " | ") or "none") .. (ok and "" or (" | error " .. tostring(err)))
-end
+end end
 
 -- For /cine debug questmob: the unit's GUID and whether it counts as done.
 function ns.DescribeQuestSpent(unit)

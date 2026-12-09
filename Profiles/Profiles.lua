@@ -206,9 +206,12 @@ end
 
 -- The same before the old grids' settings go over (ns.ConvertOffGrids, Core.lua):
 -- what a profile saved before they did was a change from. Not kept.
-function ns.RawProfileBase(name)
+-- (over: defaults to use in place of today's, key -> value: a migration's old
+-- ones, ns.PlateIconsOnForOld. ns.DEFAULTS itself is never changed.)
+function ns.RawProfileBase(name, over)
 	local base = {}
 	for k, v in pairs(ns.DEFAULTS) do base[k] = v end
+	for k, v in pairs(over or {}) do base[k] = v end
 	local modules = ModulesFor(name)
 	if modules then ns.ApplyModules(modules, base, ns.CLIENT, nil, true) end
 	return WithRuleDefaults(base)

@@ -96,12 +96,15 @@ local function WhatChanged()
 end
 
 -- (The kit test's measure of the looks above, which the orbit runs every frame while it's awake
--- (2026-12-09, left as they are): ms a call over n calls. Their values unchanged, nothing's news.)
-function ns.DirectorLooksCost(n)
-	if not debugprofilestop then return nil end
-	local start = debugprofilestop()
-	for _ = 1, n do WhatChanged() end
-	return (debugprofilestop() - start) / n
+-- (2026-12-09, left as they are): ms a call over n calls. Their values unchanged, nothing's news.
+-- Dev only: it needs this file's WhatChanged, so it stays here, made only in the dev copy.)
+if ns.isDev then
+	function ns.DirectorLooksCost(n)
+		if not debugprofilestop then return nil end
+		local start = debugprofilestop()
+		for _ = 1, n do WhatChanged() end
+		return (debugprofilestop() - start) / n
+	end
 end
 
 ns.directorGen = 0 -- decisions so far: ns.ActiveEvent works itself out again on each
@@ -285,12 +288,11 @@ local sinceStep = 0
 --     QUIET_STEP apart that long after the key;
 --   the camera input pause running out: no decision goes by it (only the
 --     orbit, awake, UpdateOrbit's IsAdjustingCamera): nothing to time.
--- What's left with no wake of its own, looked at REST_STEP apart, as the
--- update tick's slow looks: the words of the scenes' rows' rules that have
--- none (the time of day, weather, elites near, indoors and the like, which
--- the frames' own rules also read on a timer), and Chat Cam's conversation
--- starting or ending (ChatCam.lua's own events and timer: the scene's
--- "chat", which pauses the standing-still timer, seen up to a second late).
+-- What's left with no wake of its own: the words of the camera rows' and
+-- held triggers' rules that have none, each looked at only as often as it
+-- can change (RulePoll, below: position words while moving, weather
+-- outdoors, the time of day at its next change, any other REST_STEP apart).
+-- Chat Cam's conversation starting or ending wakes it (ChatCam.lua).
 -- (ns.perfOld.directorSleep: every frame, as before, for the bench.
 -- ns.perfOld.directorQuiet: a step QUIET_STEP apart at rest, as before.)
 local REST_STEP = 1 -- seconds
@@ -305,8 +307,9 @@ local FIGHT_STEP, FIGHT_SETTLE = 5, 3
 local SHEATH_WINDOW = 1.5 -- seconds (Camera.lua's WeaponCozy: drawn within 1.5 s of the key)
 local sleep = { frameOn = false, sleptAt = 0, dueAt = 0, dueWhy = nil, quickUntil = 0, padOn = false,
 	padAt = -math.huge, hooked = false }
--- (With a gamepad on, its camera stick is read every frame (Camera.lua's
--- PadState, by the same setting): no rest then. Read once a second.)
+-- (Whether a gamepad's on: only for ns.perfOld.directorPadAwake, awake every
+-- frame with one, as before 2026-12-09; it rests now, its stick rousing it,
+-- RestNo. Read once a second.)
 local function PadInUse(now)
 	if now - sleep.padAt >= 1 then
 		sleep.padAt = now

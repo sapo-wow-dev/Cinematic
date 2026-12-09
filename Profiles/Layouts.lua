@@ -221,8 +221,11 @@ local function RecheckEndCaps()
 			local was = cap:IsShown()
 			cap:UpdateVisibility()
 			if cap:IsShown() ~= was then
-				ns.endCapRechecks[#ns.endCapRechecks + 1] = ("%.1f %s %s"):format(GetTime(), key,
-					cap:IsShown() and "shown" or "hidden")
+				-- (The list only in the dev copy, for its test: never emptied. Checkup 2026-12-09.)
+				if ns.isDev then
+					ns.endCapRechecks[#ns.endCapRechecks + 1] = ("%.1f %s %s"):format(GetTime(), key,
+						cap:IsShown() and "shown" or "hidden")
+				end
 				ns.Log("state", ("edit mode layout: %s %s on a second look"):format(key, cap:IsShown() and "shown" or "hidden"))
 			end
 		end

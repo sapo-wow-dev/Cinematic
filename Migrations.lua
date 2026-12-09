@@ -6888,26 +6888,23 @@ end
 -- (db: the saved settings; Tools/offline/plateiconsdefault.lua hands in pretend ones.)
 function ns.PlateIconsOnForOld(db)
 	-- (Its own list, not PlateIcons.lua's: here whether or not that's loaded.)
-	local keys, defaults = { "plateIconAlwaysClassEnemy", "plateIconAlwaysRoleTank", "plateIconAlwaysRoleHealer" }, ns.DEFAULTS
-	-- (A profile's base by the old defaults: those on, its modules over them.)
-	local saved = {}
-	for _, key in ipairs(keys) do saved[key] = defaults[key] defaults[key] = true end
+	local keys = { "plateIconAlwaysClassEnemy", "plateIconAlwaysRoleTank", "plateIconAlwaysRoleHealer" }
+	-- (A profile's base by the old defaults: those on, its modules over them.
+	-- Handed to RawProfileBase; ns.DEFAULTS is never changed. Checkup 2026-12-09.)
+	local old = {}
+	for _, key in ipairs(keys) do old[key] = true end
 	local function Pin(store, name)
 		if type(store) ~= "table" then return end
-		local ok, base = pcall(ns.RawProfileBase, name)
-		if not (ok and type(base) == "table") then base = defaults end
+		local ok, base = pcall(ns.RawProfileBase, name, old)
+		if not (ok and type(base) == "table") then base = old end
 		for _, key in ipairs(keys) do
 			if store[key] == nil and base[key] == true then store[key] = true end
 		end
 	end
-	local ok, err = pcall(function()
-		Pin(db, db.liveProfile or db.profile)
-		for name, copy in pairs(type(db.profiles) == "table" and db.profiles or {}) do
-			Pin(type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy, name)
-		end
-	end)
-	for _, key in ipairs(keys) do defaults[key] = saved[key] end
-	if not ok then error(err, 0) end
+	Pin(db, db.liveProfile or db.profile)
+	for name, copy in pairs(type(db.profiles) == "table" and db.profiles or {}) do
+		Pin(type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy, name)
+	end
 end
 STEPS[#STEPS + 1] = function()
 	if ns.db.plateIconsOldOnV1 then return end

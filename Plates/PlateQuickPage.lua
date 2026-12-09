@@ -219,12 +219,7 @@ function ns.PlateQuickMeasuredLettersHeight()
 	return bottom and (top - bottom) / copy:GetEffectiveScale()
 end
 local function LettersHeight()
-	local game = GameLettersHeight()
-	if game then return game end
-	local copy, bar = Copy(), CastBar()
-	if not (copy and bar and bar.Text) then return nil end
-	local bottom, top = Letters(bar.Text)
-	return bottom and (top - bottom) / copy:GetEffectiveScale()
+	return GameLettersHeight() or ns.PlateQuickMeasuredLettersHeight()
 end
 -- How far below the bar's middle the spell name's middle goes in the bar (the user 2026-12-02, two
 -- shots: on the bar's middle it reached up over the health bar): its letters' bottom on the bar's
