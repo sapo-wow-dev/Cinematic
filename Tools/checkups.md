@@ -49,6 +49,6 @@ Read: 8 parts, +1336 -140 shipped lines; 30 commits
 - [finding fixed d14bceac] nit: a broken Only if polled every second
 - [finding fixed bcc0414c] nits: stale comments Director.lua:290/308; ns.endCapRechecks grows in the player copy; PlateIconsOnForOld swaps ns.DEFAULTS in place; dev helpers DirectorLooksCost/DescribeDoneQuests in the player copy; LettersHeight repeats its measured body
 - [finding dropped] nit: DirectorFactsEvent Rouse without padOnly (directorfactsmatrix: the same director steps with padOnly or without; nothing to fix)
-- [finding open] nit: default Smart row names on retyped/re-added rows (the user's call: keep or blank)
+- [finding fixed 7c303be6] nit: default Smart row names on retyped/re-added rows (the user: "Start blank"; a re-added row's left-behind name too)
 - [finding dropped] Atmosphere/Tint.lua:1160 death screen's step shortened at rest: only slower with the dev switch ns.perfOld.restPace
 - [finding dropped] Core.lua:1338 new Smart row keys reach old players: SmartNew records every old default; the new row ids weren't in the old markOrder
