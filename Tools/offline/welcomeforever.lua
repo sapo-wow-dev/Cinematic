@@ -78,6 +78,14 @@ local function Load(client, saved, before)
 	if agreed then ns.db.gameSettingsNoticeSeen = true end
 	C_EditMode = C_EditMode or {}
 	C_EditMode.GetLayouts = function() return { layouts = {}, activeLayout = 1 } end
+	-- (The game's plate numbers, Forever's at Large, as the game has them: Cinematic layout's nameplate
+	-- theme is worked out from them (Plates/PlateQuickPage.lua's GameDebuffsHang), the kit's platetheme
+	-- step too. The layout case sets its own.)
+	rawset(_G, "NamePlateSetupOptions", rawget(_G, "NamePlateSetupOptions") or { healthBarHeight = 16.25,
+		healthBarFontHeight = 17.5, castBarHeight = 7.5, castIconHeight = 12.5, castBarFontHeight = 12.5,
+		useClassicHealthBar = false, verticalScale = 1.25 })
+	rawset(_G, "NamePlateConstants", rawget(_G, "NamePlateConstants") or { SELECTED_BORDER_OFFSETS = { topLeftX = -3,
+		topLeftY = 2, bottomRightX = 0, bottomRightY = 2 } })
 	C_ChatBubbles = C_ChatBubbles or {}
 	C_ChatBubbles.GetAllChatBubbles = function() return {} end
 	wow.Methods.SetFrameStrata = function(self, strata) rawset(self, "_strata", strata) end

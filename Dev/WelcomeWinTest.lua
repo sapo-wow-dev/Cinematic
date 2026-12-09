@@ -37,6 +37,10 @@
 --               Retail group (17 groups, the menus apart, no menus in
 --               fights), off is Classic group (the defaults, never an empty
 --               list), and the reach the frames' tick builds follows (a shot each)
+--   platetheme  Cinematic layout clicked twice (back as it was): on gives the
+--               nameplates Quick Settings' Cinematic theme, not edited; off
+--               gives The game's back only from Cinematic as picked (a shot
+--               each); every nameplate setting put back after
 --   reloadwhy   Cinematic layout clicked off and on (back as it was): what
 --               the reload box asks after each, and each frame against the
 --               layout; then a scratch copy (bar 1 60 up) saved, switched to
@@ -682,7 +686,15 @@ ns.TestKit.Define({
 			if type(ns.db.combatShow) == "table" then ns.db.combatShow.player = extra.portraitWas.combat end
 			if type(ns.db.enemyShow) == "table" then ns.db.enemyShow.player = extra.portraitWas.enemy end
 		end
-		if (extra.hoverGroupsWas ~= nil or extra.menuRowsWas ~= nil or extra.portraitWas ~= nil)
+		-- (The platetheme step's: Layout's parts on every plate as they were; the plates drawn again.)
+		if extra.plateLayoutWas ~= nil then
+			local pdb = ns.GetDB()
+			pdb.plateLayoutData = type(extra.plateLayoutWas) == "table" and Copy(extra.plateLayoutWas) or nil
+			local f = ns.Studio and ns.Studio.frames and ns.Studio.frames.platequick
+			if f and f.refresh then pcall(f.refresh) end
+			said[#said + 1] = "your nameplates"
+		end
+		if (extra.hoverGroupsWas ~= nil or extra.menuRowsWas ~= nil or extra.portraitWas ~= nil or extra.plateLayoutWas ~= nil)
 			and ns.ActiveProfile() == was then
 			ns.SaveProfile()
 		end
@@ -1836,6 +1848,77 @@ ns.TestKit.Define({
 				r:Shot(("Cinematic layout %s"):format(on and "on" or "off"), { behind = w })
 			end
 			r:Verdict(row.control.on == was, "the switch back as it was (" .. tostring(was) .. ")")
+		end },
+		-- (The user 2026-12-09: Cinematic layout picks Quick Settings' Cinematic theme for the nameplates;
+		-- off, The game's, only while they're still Cinematic's as picked. Worked out from the game's own
+		-- plate numbers, no Quick tab needed: Plates/PlateQuickPage.lua's GameDebuffsHang. Clicked twice,
+		-- ending as it was; every nameplate setting a theme writes put back after.)
+		{ key = "platetheme", title = "Cinematic layout gives the nameplates the Cinematic theme, off gives the game's back",
+			handsOff = true, run = function(r)
+			if not (ns.PlateQuickThemeNow and ns.PlateQuickThemeWrites) then
+				return r:Skip("Style isn't loaded: no nameplate themes")
+			end
+			local w = Window()
+			if not (w and w:IsShown()) then w = OpenWindow(r) if not w then return end end
+			local row = Row("layout")
+			if not row then return r:Skip("no Cinematic layout row (no Edit Mode here)") end
+			r:Require(not InCombatLockdown(), "out of a fight")
+			if W().Page() ~= 1 then W().ShowPage(1) end
+			r:Sleep(0.3)
+			-- (What's put back: every setting either theme writes, and Layout's parts whole.)
+			local db = ns.GetDB()
+			r:Keep("plateLayoutWas", type(db.plateLayoutData) == "table" and Copy(db.plateLayoutData) or false)
+			r:Set("plateQuickTheme", db.plateQuickTheme)
+			r:Set("plateLayout", db.plateLayout)
+			for _, key in ipairs({ "cinematic", "game" }) do
+				for _, wr in ipairs(ns.PlateQuickThemeWrites(key)) do
+					if type(wr[1]) == "string" then r:Set(wr[1], db[wr[1]]) end
+				end
+			end
+			local function States()
+				local out = {}
+				for _, id in ipairs({ "nameIn", "nameWidth", "nameSize", "spellIcon", "spellName", "castHeight", "castTarget",
+					"castTimer", "castShield", "debuffSide", "crowd", "levelBox" }) do
+					out[#out + 1] = id .. "=" .. tostring(ns.PlateQuickState(id))
+				end
+				return table.concat(out, " ")
+			end
+			local function Say(when)
+				local key, edited, off = ns.PlateQuickThemeNow()
+				r:Log(("%s: switch %s, theme %s, edited %s%s, saved pick %s, Quick tab built %s"):format(when,
+					tostring(row.control.on), tostring(key), tostring(edited), edited and (" (by " .. tostring(off) .. ")") or "",
+					tostring(db.plateQuickTheme), tostring(ns.plateQuickPage ~= nil)))
+				r:Log("  " .. States())
+				return key, edited
+			end
+			local startKey, startEdited = Say("before")
+			local was = row.control.on
+			for i = 1, 2 do
+				local wasCinematic = row.control.on == true or nil
+				local before = { ns.PlateQuickThemeNow() }
+				Click(r, row.control, ("Cinematic layout %s"):format(row.control.on and "off" or "on"))
+				r:Sleep(0.6)
+				local key, edited = Say(("after click %d"):format(i))
+				if row.control.on then
+					r:Verdict(key == "cinematic" and not edited, ("on: the nameplates' Cinematic theme, not edited (%s, edited %s)")
+						:format(tostring(key), tostring(edited)))
+					r:Verdict(ns.PlateQuickState("nameIn") == "on" and ns.PlateQuickState("spellIcon") == "inbar",
+						"on: Name in bar and the spell icon in the bar written")
+					local to, over = ns.PlateQuickGameDebuffsHang()
+					r:Log(("  the debuffs, worked out from the game's numbers: on %s, %s over"):format(tostring(to), tostring(over)))
+				elseif wasCinematic and before[1] == "cinematic" and not before[2] then
+					r:Verdict(key == "game" and not edited, ("off from Cinematic as picked: The game's again (%s, edited %s)")
+						:format(tostring(key), tostring(edited)))
+				else
+					r:Verdict(key == before[1] and edited == before[2], ("off from your own plates: left as they were (%s, edited %s)")
+						:format(tostring(key), tostring(edited)))
+				end
+				r:Shot(("Cinematic layout %s: the nameplates (a mob in view shows it)"):format(row.control.on and "on" or "off"),
+					{ behind = w })
+			end
+			r:Verdict(row.control.on == was, "the switch back as it was (" .. tostring(was) .. ")")
+			r:Log(("  (your plates at the start: theme %s, edited %s; put back after the run)"):format(tostring(startKey),
+				tostring(startEdited)))
 		end },
 		-- (The user 2026-12-08: "is it necessary to reload when turning on
 		-- cinematic layout? ... when i toggle it it seems all is good". Probe:
