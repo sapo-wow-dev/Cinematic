@@ -126,6 +126,30 @@ local function Gate(key, parts, now)
 	end
 	return true
 end
+-- For the camera director's rest (Director.lua): the seconds till the first of ours a source names now
+-- that's held by its wait or cooldown may start (nil: none), and each one held by its Only if handed
+-- to rule(text). Asked as the director goes back to rest, not per frame: no table made.
+function ns.TriggerGateWatch(now, rule)
+	local soonest
+	for key, episode in pairs(episodes) do
+		if key ~= lastPicked then
+			local parts = gateCache.list[key]
+			if parts and parts.gated and not parts.off then
+				if parts.delay > 0 and now - episode.since < parts.delay then
+					local left = episode.since + parts.delay - now
+					if not soonest or left < soonest then soonest = left end
+				elseif parts.cd > 0 and lastStart[key] and now - lastStart[key] < parts.cd then
+					local left = lastStart[key] + parts.cd - now
+					if not soonest or left < soonest then soonest = left end
+				elseif parts.condText and rule then
+					rule(parts.condText)
+				end
+			end
+		end
+	end
+	return soonest
+end
+
 -- Whether a built-in source names one of ours now (whatever its camera, or
 -- its gate): a scene using that trigger is on while it does.
 function ns.OursOnNow(key)

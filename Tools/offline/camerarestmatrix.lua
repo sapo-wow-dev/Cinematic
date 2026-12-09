@@ -87,6 +87,7 @@ local function RunMode(mode)
 		IsMounted = function() return false end
 		IsIndoors = function() return false end
 		IsFlying = function() return false end
+		IsFalling = function() return false end -- (2026-12-09: the position words' looks go by it)
 		GetShapeshiftFormID = function() return nil end
 		UnitCastingInfo = function() return nil end
 		UnitChannelInfo = function() return nil end
@@ -321,6 +322,10 @@ local function RunMode(mode)
 
 	-- 1. Standing still 10 s: every loop's runs.
 	ns.stillSince = clock -- (the AFK camera's wait from here: its end below)
+	-- (Set with no event here: woken for it, as the game's own setting of it decides (2026-12-09: no step
+	-- comes to see it otherwise), and its decision not counted.)
+	ns.WakeDirector("test: still")
+	Tick()
 	local before, firesBefore, syncsBefore = Counts(), FiresNow(), syncs
 	local decidesBefore = ns.directorStats.decides
 	Run(5)
@@ -455,6 +460,7 @@ local function RunMode(mode)
 	if mode == "new" then
 		local function HandWalk(oldWay)
 			ns.perfOld = oldWay
+			ns.DirectorRouse("test: flags")
 			MoveForwardStart()
 			wow.Fire("PLAYER_STARTED_MOVING")
 			Run(0.3)
@@ -466,6 +472,7 @@ local function RunMode(mode)
 			return n
 		end
 		Note("handWalk.tick", HandWalk({ walkTick = true }))
+		Note("handWalk.timer", HandWalk({ directorWalkTimer = true })) -- (2026-12-08's REST_STEP steps)
 		Note("handWalk.new", HandWalk(nil))
 	end
 
@@ -652,6 +659,33 @@ local function RunMode(mode)
 	wow.Fire("GAME_PAD_ACTIVE_CHANGED", true)
 	Run(1)
 	Note("pad.active", Asleep())
+	-- (10b, 2026-12-09: the camera stick pushed and let go, the pad in use. The speed watch (Core.lua, not
+	-- run here) reads it every frame while the pad is live: ns.IsMouseOnCamera stands in for it, both runs.
+	-- The scene's "active" (the standing-still timer paused) the frame it's seen, and let go.)
+	local stickPushed = false
+	rawset(_G, "C_GamePad", { GetActiveDeviceID = function() return 1 end,
+		GetDeviceMappedState = function() return { buttons = {}, sticks = { { len = 0 }, { len = stickPushed and 1 or 0 } } } end })
+	local stickName = ns.PadStickName
+	ns.PadStickName = function(index) return index == 2 and "Right" or "Left" end
+	local function PadFrames(frames, seen)
+		for i = 1, frames do
+			ns.IsMouseOnCamera()
+			Tick()
+			if seen() then return i end
+		end
+		return "never"
+	end
+	ns.stillSince = clock
+	Run(1)
+	Note("pad.restingBeforeStick", tostring((ns.DirectorResting())))
+	stickPushed = true
+	Note("pad.stickAt", PadFrames(60, function() return ns.stillPausedBy == "active" end))
+	stickPushed = false
+	Note("pad.stickLetGoAt", PadFrames(60, function() return ns.stillPausedBy == nil end))
+	Run(0.5)
+	Note("pad.restingAfterStick", tostring((ns.DirectorResting())))
+	rawset(_G, "C_GamePad", nil)
+	ns.PadStickName = stickName
 	wow.Fire("GAME_PAD_ACTIVE_CHANGED", false)
 	Run(3)
 	Note("pad.inactive", Asleep())
@@ -672,10 +706,18 @@ local function RunMode(mode)
 	Note("rest.decides", DecidesOver(4))
 	if mode == "new" then
 		ns.perfOld = { directorQuiet = true }
+		ns.DirectorRouse("test: flags")
 		Run(1.5)
 		Note("rest.quietDecides", DecidesOver(4))
-		ns.perfOld = nil
+		-- (2026-12-09: the REST_STEP steps standing still back with ns.perfOld.directorRestPoll.)
+		ns.perfOld = { directorRestPoll = true }
+		ns.DirectorRouse("test: flags")
 		Run(1.5)
+		Note("rest.pollDecides", DecidesOver(4))
+		ns.perfOld = nil
+		ns.DirectorRouse("test: flags")
+		Run(1.5)
+		Note("rest.timerless", tostring(select(2, ns.DirectorResting()) == math.huge))
 	end
 
 	-- 12. A menu window (the Escape menu, no event; its OnShow hooked): the
@@ -739,10 +781,12 @@ local function RunMode(mode)
 	-- 15. An empowered cast's start (an event since 2026-12-03): woken by it.
 	Run(1.5)
 	local roused = ns.directorStats.rest.roused
-	local empower0 = roused.UNIT_SPELLCAST_EMPOWER_START or 0
+	-- (By any why: the facts watch's hook may rouse it first, 2026-12-09.)
+	local function RousedAll() local n = 0 for _, c in pairs(roused) do n = n + c end return n end
+	local empower0 = RousedAll()
 	wow.Fire("UNIT_SPELLCAST_EMPOWER_START", "player")
 	Run(0.1)
-	Note("empower.roused", (roused.UNIT_SPELLCAST_EMPOWER_START or 0) - empower0)
+	Note("empower.roused", RousedAll() - empower0)
 
 	-- 16. Every start and every frame awake named (the probes for run qa976:
 	-- the guard on 36% of frames out of CineMode with no wake noted): what
@@ -788,6 +832,7 @@ local function RunMode(mode)
 		Note("script.played", tostring(played))
 		local function Window(oldWay)
 			ns.perfOld = oldWay and { directorScriptRest = true } or nil
+			ns.DirectorRouse("test: flags")
 			Run(0.5)
 			local b, d = Counts(), ns.directorStats.decides
 			Run(3)
@@ -823,6 +868,7 @@ local function RunMode(mode)
 		Run(1.5)
 		local function Window(oldWay, secs)
 			ns.perfOld = type(oldWay) == "table" and oldWay or oldWay and { directorBusyRest = true } or nil
+			ns.DirectorRouse("test: flags")
 			Run(0.5)
 			local b, d = Counts(), ns.directorStats.decides
 			Run(secs or 3)
@@ -854,6 +900,10 @@ local function RunMode(mode)
 		local newFight, newFightRuns, newFightDecides = Window({ directorFightRest = true })
 		-- (And past its first seconds now: FIGHT_STEP apart, 2026-12-07 (12 s: two steps or three).)
 		local longFight, _, longFightDecides = Window(false, 12)
+		-- (2026-12-09: no steps at all in a fight now; ns.perfOld.directorFightTimer: FIGHT_STEP apart, as before.)
+		local timerFight, _, timerFightDecides = Window({ directorFightTimer = true }, 12)
+		Note("fight.timer", timerFight)
+		Note("fight.timerDecides", timerFightDecides)
 		Note("fight.long", longFight)
 		Note("fight.longDecides", longFightDecides)
 		Note("fight.runs", ("awake %s, TICK steps %s, REST_STEP %s (runs/decisions/resting)"):format(oldFight, tickFight,
@@ -865,6 +915,7 @@ local function RunMode(mode)
 		Run(1.5)
 		inFight = true
 		wow.Fire("PLAYER_REGEN_DISABLED")
+		Tick() -- (the fight's start, decided on its first frame: not counted)
 		local f0 = ns.directorStats.decides
 		Run(3)
 		local f1 = ns.directorStats.decides
@@ -876,6 +927,7 @@ local function RunMode(mode)
 		-- (WALK_STEP steps) against now.)
 		local function FightWalk(oldWay)
 			ns.perfOld = oldWay
+			ns.DirectorRouse("test: flags")
 			MoveForwardStart()
 			wow.Fire("PLAYER_STARTED_MOVING")
 			Run(0.3)
@@ -914,6 +966,7 @@ local function RunMode(mode)
 		db.calmTime = 2
 		local function CalmFromEnd(oldWay)
 			ns.perfOld = oldWay
+			ns.DirectorRouse("test: flags")
 			inFight = true
 			wow.Fire("PLAYER_REGEN_DISABLED")
 			Run(2.45) -- (its last step before the end: up to a second back, now)
@@ -956,6 +1009,8 @@ local function RunMode(mode)
 		local orbitCalmWas, cineWas = db.calmTime, ns.lastCinematic
 		db.calmTime, ns.lastCinematic = 0, true
 		ns.stillSince = clock - 1000
+		-- (Set here with no event: CineMode's own start wakes it in the game, ns.RefreshOutsideCine's hook.)
+		ns.WakeDirector("test: CineMode")
 		Run(1.5)
 		Note("orbit.cam", ("%s idle %s paused %s still %s afk %s"):format(tostring(ns.scene.cam), tostring(ns.scene.idle),
 			tostring(ns.stillPausedBy), tostring(ns.stillSince and clock - ns.stillSince), tostring(ns.IsEventAFK and ns.IsEventAFK())))
@@ -981,6 +1036,234 @@ local function RunMode(mode)
 		Note("orbit.roused", (roused["orbit asleep"] or 0) - slept0)
 		Note("orbit.restsAfter", tostring((ns.DirectorResting())))
 		db.calmTime, ns.lastCinematic = orbitCalmWas, cineWas
+		Run(1)
+	end
+
+	-- 21-26 (2026-12-09: no step for nothing). Both runs: each the frame it's decided, and the whole scene
+	-- it left (SceneSig), old against new.
+	local function SceneSig()
+		local s = ns.scene
+		return ("cam %s idle %s travel %s cozy %s vista %s fish %s tele %s dead %s taxi %s active %s paused %s"):format(
+			tostring(s.cam), tostring(s.idle), tostring(s.travel), tostring(s.cozy), tostring(s.vista), tostring(s.fish),
+			tostring(s.tele), tostring(s.dead), tostring(s.onTaxi), tostring(s.active), tostring(ns.stillPausedBy))
+	end
+	local function SeenAt(frames, seen)
+		for i = 1, frames do
+			Tick()
+			if seen() then return i end
+		end
+		return "never"
+	end
+	ns.lastCinematic = false
+	ns.WakeDirector("test: CineMode")
+	Run(1.5)
+	-- 21. The Run camera's Wait (runCameraDelay 2 s) while auto-running: the frame the run scene starts.
+	-- (Its row stood in: off only by its Wait, CameraOffBesidesRows.)
+	local offRun = ns.IsCameraOffHere
+	ns.IsCameraOffHere = function(key, ...)
+		if key == "run" then return ns.CameraOffBesidesRows("run") end
+		return offRun(key, ...)
+	end
+	db.runCameraDelay = 2
+	ns.stillSince = clock
+	Run(1)
+	ToggleAutoRun()
+	wow.Fire("PLAYER_STARTED_MOVING")
+	Note("runWait.at", SeenAt(240, function() return ns.scene.travel == "run" end))
+	Note("runWait.scene", SceneSig())
+	ToggleAutoRun()
+	ns.autoRunning = false
+	wow.Fire("PLAYER_STOPPED_MOVING")
+	Run(2)
+	Note("runWait.after", SceneSig())
+	ns.IsCameraOffHere, db.runCameraDelay = offRun, 0
+	-- 22. Chat Cam (its Test run's made-up conversation): the scene's "chat" from its first line, and over.
+	local chatTest = ns.CAMERA_TESTS and ns.CAMERA_TESTS["Chat Cam"]
+	local chatOn, chatCamWas = ns.ChatCamActive, db.chatCamera
+	db.chatCamera = "chat" -- (its Chat row plays it: ChatCam.lua's RowPlays)
+	local chatRowOn = ns.CameraRowOn("Chat")
+	ns.SetCameraRowOn("Chat", true)
+	ns.stillSince = clock
+	Run(1.2)
+	local started = chatTest and chatTest.start() or false
+	Note("chat.started", tostring(started))
+	Note("chat.at", SeenAt(30, function() return ns.stillPausedBy == "chat" end))
+	Note("chat.scene", SceneSig())
+	Run(0.5)
+	if chatTest then chatTest.stop() end
+	Note("chat.endAt", SeenAt(90, function() return ns.stillPausedBy ~= "chat" end))
+	Note("chat.after", SceneSig())
+	ns.ChatCamActive, db.chatCamera = chatOn, chatCamWas
+	ns.SetCameraRowOn("Chat", chatRowOn)
+	Run(1)
+	-- 23. A safety stop (ns.Suspend: the orbit and the director off together) and /cine resume: the first
+	-- decision after it, the frame.
+	ns.suspendQuiet = true
+	ns.Suspend("test")
+	Run(0.5)
+	Note("suspend.running", tostring(ns.DirectorRunning()))
+	ns.Resume()
+	Note("resume.decidedAt", DecidedAt(90))
+	Note("resume.scene", SceneSig())
+	ns.suspendQuiet = nil
+	Run(1)
+	Note("gossipEtc.scene", SceneSig())
+	if mode == "new" then
+		-- 24. A camera row's rule (the Still row's When): the steps by its words. Standing still 3 s, then
+		-- walking 3 s by hand: decisions, and the rest's next step.
+		local rules = db.frameRules or {}
+		db.frameRules = rules
+		local function RuleWindow(text, walk)
+			rules["trig:Still"] = text
+			ns.BumpSettings()
+			ns.DirectorRouse("test: rule")
+			if walk then
+				MoveForwardStart()
+				wow.Fire("PLAYER_STARTED_MOVING")
+			end
+			Run(0.6)
+			local d = ns.directorStats.decides
+			Run(3)
+			local n = ns.directorStats.decides - d
+			local _, dueAt = ns.DirectorResting()
+			if walk then
+				MoveForwardStop()
+				wow.Fire("PLAYER_STOPPED_MOVING")
+				Run(1)
+			end
+			return n, dueAt - clock
+		end
+		ns.stillSince = clock - 1000
+		Note("rule.none", (RuleWindow(nil)))
+		Note("rule.unknown", (RuleWindow("sitting")))
+		Note("rule.position", (RuleWindow("indoors")))
+		Note("rule.positionWalk", (RuleWindow("indoors", true)))
+		Note("rule.targetNone", (RuleWindow("hostile")))
+		target = "enemy"
+		wow.Fire("PLAYER_TARGET_CHANGED")
+		Note("rule.targetOn", (RuleWindow("hostile")))
+		target = nil
+		wow.Fire("PLAYER_TARGET_CHANGED")
+		Run(1)
+		-- (Your target changing with a rule naming it ("target": evented only, no looks): decided on its
+		-- first frame, and once settled.)
+		RuleWindow("target")
+		local d0 = ns.directorStats.decides
+		target = "enemy"
+		wow.Fire("PLAYER_TARGET_CHANGED")
+		Note("rule.targetEventAt", DecidedAt(30))
+		Run(1)
+		Note("rule.targetSettled", ns.directorStats.decides - d0)
+		target = nil
+		wow.Fire("PLAYER_TARGET_CHANGED")
+		Run(1.5)
+		-- (A burst: ten target changes in 0.3 s (tab-targeting through a pack): the first decided at once,
+		-- the rest moving the settle step on, not each a decision. 2026-12-09.)
+		d0 = ns.directorStats.decides
+		for i = 1, 10 do
+			target = (i % 2 == 1) and "enemy" or nil
+			wow.Fire("PLAYER_TARGET_CHANGED")
+			Run(0.03)
+		end
+		Run(1.5)
+		Note("rule.targetBurst", ns.directorStats.decides - d0)
+		target = nil
+		wow.Fire("PLAYER_TARGET_CHANGED")
+		Run(1.5)
+		-- (A stream: a change every 0.2 s for 5 s (casting in a fight): a step a second or so, as the old
+		-- poll, and the last change still decided within a second of it (not pushed on for good).)
+		d0 = ns.directorStats.decides
+		for i = 1, 25 do
+			target = (i % 2 == 1) and "enemy" or nil
+			wow.Fire("PLAYER_TARGET_CHANGED")
+			Run(0.2)
+		end
+		local streamEnd = ns.directorStats.decides - d0
+		Run(1.05)
+		Note("rule.targetStream", streamEnd)
+		Note("rule.targetStreamAfter", ns.directorStats.decides - d0 - streamEnd)
+		target = nil
+		wow.Fire("PLAYER_TARGET_CHANGED")
+		-- (A rule naming only the place ("city", the user's own rows' kind): casts and target changes
+		-- can't change it, so no decision for them; a zone change still decides. The replay bench's
+		-- fights woke it on every cast, 2026-12-09.)
+		RuleWindow("city")
+		local roused = ns.directorStats.rest.roused
+		d0 = roused["a rule word's event"] or 0
+		for i = 1, 6 do
+			target = (i % 2 == 1) and "enemy" or nil
+			wow.Fire("PLAYER_TARGET_CHANGED")
+			wow.Fire("UNIT_SPELLCAST_START", "player")
+			wow.Fire("UNIT_SPELLCAST_STOP", "player")
+			Run(0.3)
+		end
+		Run(1)
+		Note("rule.placeOther", (roused["a rule word's event"] or 0) - d0) -- (the casts' own wakes apart)
+		target = nil
+		wow.Fire("PLAYER_TARGET_CHANGED")
+		Run(1)
+		d0 = ns.directorStats.decides
+		wow.Fire("ZONE_CHANGED_NEW_AREA")
+		Run(1)
+		Note("rule.placeZone", ns.directorStats.decides - d0)
+		-- (And a rule naming "casting": a cast does wake it.)
+		RuleWindow("casting")
+		d0 = roused["a rule word's event"] or 0
+		wow.Fire("UNIT_SPELLCAST_START", "player")
+		Run(1)
+		Note("rule.castWakes", (roused["a rule word's event"] or 0) - d0)
+		-- (The time of day: one step at its next change. 4:00 on the clock: dawn at 5:00, an hour on.)
+		local parts = ns.TintParts
+		local clockWas = parts and parts.GetClockTime
+		if parts then parts.GetClockTime = function() return 4, 0 end end
+		local _, nightDue = RuleWindow("night")
+		Note("rule.timeDue", ("%.0f"):format(nightDue))
+		if parts then parts.GetClockTime = clockWas end
+		rules["trig:Still"] = nil
+		ns.BumpSettings()
+		ns.DirectorRouse("test: rule")
+		Run(1)
+		-- 25. A trigger of ours held by its Only if (the Still trigger, "sitting": no event): REST_STEP steps
+		-- while it holds it, none without it. Standing still past its wait: the trigger named.
+		local field, oursId = ns.TriggerField, ns.OursTriggerId
+		local cond = nil
+		ns.TriggerField = function(id, name, ...)
+			if name == "cond" and oursId and id == oursId("Still") then return cond end
+			return field(id, name, ...)
+		end
+		-- (Its row given a camera: a trigger with none is never gated. A step first ends its last episode:
+		-- one playing carries on past its Only if.)
+		local stillCam = ns.CameraRowValue("Still", "camera")
+		ns.SetCameraRowValue("Still", "camera", "afk")
+		ns.BumpSettings()
+		local function HeldWindow(text)
+			cond = text
+			ns.triggerLibVersion = (ns.triggerLibVersion or 0) + 1
+			wow.Fire("PLAYER_STARTED_MOVING")
+			Run(0.2)
+			wow.Fire("PLAYER_STOPPED_MOVING")
+			Run(0.2)
+			ns.stillSince = clock - 1000
+			ns.WakeDirector("test: trigger")
+			Run(0.6)
+			local d = ns.directorStats.decides
+			Run(3)
+			return ns.directorStats.decides - d
+		end
+		ns.stillSince = clock - 1000
+		Note("held.none", HeldWindow(nil))
+		Note("held.unknown", HeldWindow("sitting"))
+		local seen = ns.triggerPickSeen
+		local still = "not named"
+		for i = 1, seen.n do
+			if seen[i].key == "Still" then still = ("named, camera %s, ok %s"):format(tostring(seen[i].camera), tostring(seen[i].ok)) end
+		end
+		Note("held.still", still)
+		HeldWindow(nil)
+		ns.SetCameraRowValue("Still", "camera", stillCam)
+		ns.BumpSettings()
+		ns.TriggerField = field
+		ns.triggerLibVersion = ns.triggerLibVersion + 1
 		Run(1)
 	end
 
@@ -1023,10 +1306,9 @@ Check("standing still 5 s: the director's guard runs far less (new <= a quarter 
 Check("standing still: the director rests on its timer (new) / never (old)",
 	new["still.resting"] == "true" and old["still.resting"] == "false", Both("still.resting") .. "; new: "
 	.. tostring(new["still.why"]))
--- (Since 2026-12-03 the rest steps REST_STEP (1 s) apart, the old QUIET_STEP (0.25 s).)
-Check("standing still 5 s: director decisions once a second (new 4-6), every quarter second (old 18-21)",
-	new["still.decides"] >= 4 and new["still.decides"] <= 6 and old["still.decides"] >= 18
-	and old["still.decides"] <= 21, Both("still.decides"))
+-- (Since 2026-12-09 no step standing still with nothing due (REST_STEP before, QUIET_STEP before that).)
+Check("standing still 5 s: no director decisions (new 0), every quarter second (old 18-21)",
+	new["still.decides"] == 0 and old["still.decides"] >= 18 and old["still.decides"] <= 21, Both("still.decides"))
 Check("standing still 5 s: the Shoulder Cam driver runs far less (new <= a quarter of old's)",
 	new["still.driver"] * 4 <= old["still.driver"], Both("still.driver"))
 Check("standing still: the Shoulder Cam driver asleep on its timer (new) / not (old)",
@@ -1046,13 +1328,15 @@ Check("moving: the director rests between steps (new) / awake every frame (old)"
 	new["move.awake"] == "false" and old["move.awake"] == "true", Both("move.awake"))
 Check("walking 3 s by hand: the director's guard runs far less (new <= a third of old's)",
 	new["walk.director"] * 3 <= old["walk.director"], Both("walk.director"))
--- (Since 2026-12-08 walking's steps are REST_STEP apart: fewer decisions, what they caught woken instead, 3c.)
-Check("walking 3 s by hand: decisions a second apart now (new 2-4)", new["walk.decides"] >= 2
-	and new["walk.decides"] <= 4, Both("walk.decides"))
-Check("walking 4 s by hand: decisions REST_STEP apart (3-5), WALK_STEP with ns.perfOld.walkTick (36-41)",
-	type(new["handWalk.new"]) == "number" and new["handWalk.new"] >= 3 and new["handWalk.new"] <= 5
+-- (Since 2026-12-09 walking has no steps: what they caught woken instead, 3c and 21.)
+Check("walking 3 s by hand: no decisions now (new 0)", new["walk.decides"] == 0, Both("walk.decides"))
+Check("walking 4 s by hand: none now (0), REST_STEP apart with ns.perfOld.directorWalkTimer (3-5), WALK_STEP with"
+	.. " ns.perfOld.walkTick (36-41)",
+	new["handWalk.new"] == 0 and type(new["handWalk.timer"]) == "number" and new["handWalk.timer"] >= 3
+	and new["handWalk.timer"] <= 5
 	and type(new["handWalk.tick"]) == "number" and new["handWalk.tick"] >= 36 and new["handWalk.tick"] <= 41,
-	("new %s, walkTick %s"):format(tostring(new["handWalk.new"]), tostring(new["handWalk.tick"])))
+	("new %s, walkTimer %s, walkTick %s"):format(tostring(new["handWalk.new"]), tostring(new["handWalk.timer"]),
+	tostring(new["handWalk.tick"])))
 NoLater("moving with no key: the run camera's scene no later (its first second, then a step due)", "keyless.runAt")
 Check("moving with no key: the run scene just after its first second, on the due step (new: frame 61-63)",
 	type(new["keyless.runAt"]) == "number" and new["keyless.runAt"] >= 61 and new["keyless.runAt"] <= 63,
@@ -1118,14 +1402,24 @@ for _, run in ipairs({ old, new }) do
 end
 Check("a gamepad set up, not in use (GamePadEnable 1, no gamepad UI): the camera loops rest (new)",
 	new["pad.enabledIdle"] == "director true driver true", Both("pad.enabledIdle"))
-Check("the game says the pad's in use: the camera loops awake (new)",
-	new["pad.active"] == "director false driver false", Both("pad.active"))
+-- (Since 2026-12-09 the director rests with the pad in use: its stick rouses it. The driver as before.)
+Check("the game says the pad's in use: the director rests, the driver awake (new)",
+	new["pad.active"] == "director true driver false", Both("pad.active"))
+Check("the pad in use: the director resting before the stick, and again after it (new)",
+	new["pad.restingBeforeStick"] == "true" and new["pad.restingAfterStick"] == "true",
+	("before %s, after %s"):format(tostring(new["pad.restingBeforeStick"]), tostring(new["pad.restingAfterStick"])))
+NoLater("the camera stick pushed: the scene's \"active\" seen no later", "pad.stickAt")
+Check("the camera stick pushed: seen on its first frame (new)", new["pad.stickAt"] == 1, Both("pad.stickAt"))
+NoLater("the camera stick let go: let go no later", "pad.stickLetGoAt")
 Check("the pad no longer in use: they rest again (new)",
 	new["pad.inactive"] == "director true driver true", Both("pad.inactive"))
 -- The rest's pace and what it covers without a step (2026-12-03).
-Check("at rest 4 s: decisions REST_STEP apart (new 3-5), QUIET_STEP apart the old way (old 15-17)",
-	new["rest.decides"] >= 3 and new["rest.decides"] <= 5 and old["rest.decides"] >= 15 and old["rest.decides"] <= 17,
-	Both("rest.decides"))
+Check("at rest 4 s: no decisions (new 0), QUIET_STEP apart the old way (old 15-17)",
+	new["rest.decides"] == 0 and old["rest.decides"] >= 15 and old["rest.decides"] <= 17, Both("rest.decides"))
+Check("at rest 4 s with ns.perfOld.directorRestPoll: REST_STEP apart again (3-5)",
+	type(new["rest.pollDecides"]) == "number" and new["rest.pollDecides"] >= 3 and new["rest.pollDecides"] <= 5,
+	tostring(new["rest.pollDecides"]))
+Check("at rest with nothing due: no timer at all (new)", new["rest.timerless"] == "true", tostring(new["rest.timerless"]))
 Check("at rest 4 s with ns.perfOld.directorQuiet: QUIET_STEP apart again, as the old (within 1)",
 	type(new["rest.quietDecides"]) == "number" and math.abs(new["rest.quietDecides"] - old["rest.decides"]) <= 1,
 	("new %s, old pace %s"):format(tostring(new["rest.quietDecides"]), tostring(old["rest.decides"])))
@@ -1140,23 +1434,24 @@ NoLater("the Calm Timer's end: decided no later", "calm.at")
 Check("the Calm Timer's end: decided on its first frame (new)", new["calm.at"] == 1, Both("calm.at"))
 Check("the sheathe key: steps QUIET_STEP apart for 1.5 s after it (new: 4-5 in 1.2 s)",
 	new["sheath.quick"] >= 4 and new["sheath.quick"] <= 5, Both("sheath.quick"))
-Check("after the sheathe key's 1.5 s: REST_STEP apart again (new: 1-3 in 2 s)",
-	new["sheath.after"] >= 1 and new["sheath.after"] <= 3, Both("sheath.after"))
+Check("after the sheathe key's 1.5 s: no steps again (new: 0 in 2 s)", new["sheath.after"] == 0, Both("sheath.after"))
 Check("an empowered cast's start: rouses it (new)", new["empower.roused"] == 1, Both("empower.roused"))
 -- Every start named, every frame awake named (new).
 local function Has(list, key) return ("," .. tostring(list) .. ","):find("," .. key .. ",", 1, true) ~= nil end
+-- (The rows here have place ticks only: the facts watch's hook ("a rule word's event") wakes it for none
+-- of these (a cast, the fight's end: not a place's), 2026-12-09; its own cases are the rule pacing's below.)
 for _, why in ipairs({ "turned on", "camera input", "PLAYER_STARTED_MOVING", "GOSSIP_SHOW", "a window",
 	"sheathe key", "CVAR_UPDATE", "GAME_PAD_ACTIVE_CHANGED", "PLAYER_REGEN_ENABLED", "UNIT_SPELLCAST_EMPOWER_START",
-	"auto-run" }) do
+	"gamepad stick", "auto-run" }) do
 	Check(("a start named: %s"):format(why), Has(new["probe.roused"], why), "new: " .. tostring(new["probe.roused"]))
 end
 -- ("moving" no longer keeps it awake since 2026-12-04: walking rests.)
 -- ("mouse on the camera" no longer keeps it awake since 2026-12-07: it rests while held.)
 Check("no frame awake for the mouse on the camera (new)", not Has(new["probe.awake"], "mouse on the camera"),
 	"new: " .. tostring(new["probe.awake"]))
-for _, why in ipairs({ "gamepad" }) do
-	Check(("a frame awake named: %s"):format(why), Has(new["probe.awake"], why), "new: " .. tostring(new["probe.awake"]))
-end
+-- (No frame awake for the gamepad since 2026-12-09: its stick rouses it.)
+Check("no frame awake for the gamepad (new)", not Has(new["probe.awake"], "gamepad"),
+	"new: " .. tostring(new["probe.awake"]))
 Check("the old way's frames all named \"old pace\"", old["probe.awake"] == "old pace", Both("probe.awake"))
 Check("every guard run rested or was counted awake, both", old["probe.balanced"] == true
 	and new["probe.balanced"] == true, ("old %s; new %s"):format(tostring(old["probe.accounted"]),
@@ -1184,9 +1479,9 @@ Check("mouselook let go: resting again", new["script.restsAfter"] == "true", tos
 Check("set up: the pace busy with the frames fading", new["busy.quiet"] == "false", tostring(new["busy.quiet"]))
 Check("the pace busy 3 s: resting, the guard's runs far fewer (new <= a quarter of awake)",
 	new["busy.fewer"] == true and new["busy.resting"] == "true", tostring(new["busy.runs"]))
-Check("the pace busy 3 s: decisions REST_STEP apart, as standing still (2-4)",
-	type(new["busy.decides"]) == "number" and new["busy.decides"] >= 2 and new["busy.decides"] <= 4,
-	tostring(new["busy.decides"]))
+-- (At most the standing-still timer's end, a known moment, if the window crosses it.)
+Check("the pace busy 3 s: no decisions but the standing-still timer's end (0-1)", type(new["busy.decides"]) == "number"
+	and new["busy.decides"] <= 1, tostring(new["busy.decides"]))
 Check("set up: in a fight", new["fight.fight"] == "true", tostring(new["fight.fight"]))
 Check("a fight 3 s: resting, the guard's runs far fewer (new <= a quarter of awake and of TICK steps)",
 	new["fight.fewer"] == true and new["fight.resting"] == "true", tostring(new["fight.runs"]))
@@ -1196,12 +1491,13 @@ Check("a fight 3 s with TICK steps (ns.perfOld.directorFightTick): decisions ten
 Check("a fight 3 s, REST_STEP (ns.perfOld.directorFightRest): decisions a second apart (2-4)",
 	type(new["fight.decides"]) == "number" and new["fight.decides"] >= 2 and new["fight.decides"] <= 4,
 	tostring(new["fight.runs"]))
-Check("a fight past its first seconds, 12 s: decisions FIGHT_STEP apart (2-3)",
-	type(new["fight.longDecides"]) == "number" and new["fight.longDecides"] >= 2 and new["fight.longDecides"] <= 3,
-	tostring(new["fight.long"]))
-Check("a fight's first 3 s: still REST_STEP apart (2-4), then FIGHT_STEP (the 5 s after: 1-2)",
-	type(new["fight.settleFirst"]) == "number" and new["fight.settleFirst"] >= 2 and new["fight.settleFirst"] <= 4
-	and type(new["fight.settleAfter"]) == "number" and new["fight.settleAfter"] >= 1 and new["fight.settleAfter"] <= 2,
+Check("a fight 12 s: no decisions now (0)", new["fight.longDecides"] == 0, tostring(new["fight.long"]))
+Check("a fight past its first seconds, 12 s, with ns.perfOld.directorFightTimer: FIGHT_STEP apart (2-3)",
+	type(new["fight.timerDecides"]) == "number" and new["fight.timerDecides"] >= 2 and new["fight.timerDecides"] <= 3,
+	tostring(new["fight.timer"]))
+-- (Its start decided on its first frame, not counted; then at most the facts' settled step, nothing after.)
+Check("a fight's first 3 s: at most one more decision (its rule words settled), none in the 5 s after",
+	type(new["fight.settleFirst"]) == "number" and new["fight.settleFirst"] <= 1 and new["fight.settleAfter"] == 0,
 	tostring(new["fight.settle"]))
 Check("walking in a fight: no WALK_STEP steps (new <= a quarter of the old way's)", new["fight.walkFewer"] == true,
 	tostring(new["fight.walk"]))
@@ -1226,6 +1522,60 @@ Check("the orbit falling asleep rouses the guard, and it rests again after",
 	type(new["orbit.asleepAt"]) == "number" and new["orbit.roused"] >= 1 and new["orbit.restsAfter"] == "true",
 	("orbit asleep at frame %s, roused %s, resting after %s"):format(tostring(new["orbit.asleepAt"]),
 	tostring(new["orbit.roused"]), tostring(new["orbit.restsAfter"])))
+-- No step for nothing (2026-12-09): what the steps caught, each decided no later, the whole scene the same.
+Same("the scene after the earlier wake paths, both", "gossipEtc.scene")
+Check("set up: the run scene starts after its Wait, both", type(old["runWait.at"]) == "number"
+	and type(new["runWait.at"]) == "number", Both("runWait.at"))
+NoLater("the Run camera's Wait (2 s) running out while auto-running: the run scene no later", "runWait.at")
+Same("the Run camera's Wait: the same scene", "runWait.scene")
+Same("stopping after it: the same scene", "runWait.after")
+Check("set up: Chat Cam's Test run started, both", old["chat.started"] == "true" and new["chat.started"] == "true",
+	Both("chat.started"))
+NoLater("Chat Cam's conversation starting: the scene's \"chat\" no later", "chat.at")
+Check("Chat Cam's conversation starting: seen on its first frame (new)", new["chat.at"] == 1, Both("chat.at"))
+Same("Chat Cam: the same scene", "chat.scene")
+NoLater("Chat Cam's conversation over: let go no later", "chat.endAt")
+Same("Chat Cam over: the same scene", "chat.after")
+Check("a safety stop: the director off, both", old["suspend.running"] == "false" and new["suspend.running"] == "false",
+	Both("suspend.running"))
+NoLater("/cine resume after it: decided no later", "resume.decidedAt")
+Same("/cine resume: the same scene", "resume.scene")
+Check("a camera row's rule: none, no steps standing still (0)", new["rule.none"] == 0, tostring(new["rule.none"]))
+Check("a rule word with no known event (sitting): REST_STEP steps, as before (2-4 in 3 s)",
+	type(new["rule.unknown"]) == "number" and new["rule.unknown"] >= 2 and new["rule.unknown"] <= 4,
+	tostring(new["rule.unknown"]))
+Check("a position word (indoors) standing still: no steps (0)", new["rule.position"] == 0, tostring(new["rule.position"]))
+Check("a position word walking: WORD_LOOK steps (5-7 in 3 s)", type(new["rule.positionWalk"]) == "number"
+	and new["rule.positionWalk"] >= 5 and new["rule.positionWalk"] <= 7, tostring(new["rule.positionWalk"]))
+Check("a target word (hostile) with no target: no steps (0)", new["rule.targetNone"] == 0,
+	tostring(new["rule.targetNone"]))
+Check("a target word with a target: WORD_LOOK steps (5-7 in 3 s)", type(new["rule.targetOn"]) == "number"
+	and new["rule.targetOn"] >= 5 and new["rule.targetOn"] <= 7, tostring(new["rule.targetOn"]))
+Check("your target changing, a rule naming it: decided on its first frame, then once settled (2 in all)",
+	new["rule.targetEventAt"] == 1 and new["rule.targetSettled"] == 2, ("at frame %s, %s decisions"):format(
+	tostring(new["rule.targetEventAt"]), tostring(new["rule.targetSettled"])))
+Check("ten target changes in 0.3 s: 2-3 decisions, not one each (the first, then once settled)",
+	type(new["rule.targetBurst"]) == "number" and new["rule.targetBurst"] >= 2 and new["rule.targetBurst"] <= 3,
+	tostring(new["rule.targetBurst"]))
+Check("a change every 0.2 s for 5 s: 5-7 decisions (a second apart, as the old poll), not one each",
+	type(new["rule.targetStream"]) == "number" and new["rule.targetStream"] >= 5 and new["rule.targetStream"] <= 7,
+	tostring(new["rule.targetStream"]))
+Check("a rule naming only the place (city): no rule word's wake for casts or target changes (0)",
+	new["rule.placeOther"] == 0, tostring(new["rule.placeOther"]))
+Check("a rule naming only the place: a zone change decides at once and once settled (2)",
+	new["rule.placeZone"] == 2, tostring(new["rule.placeZone"]))
+Check("a rule naming \"casting\": a cast wakes it (1)", new["rule.castWakes"] == 1, tostring(new["rule.castWakes"]))
+Check("the stream's last change: decided within a second after it (one more step)",
+	new["rule.targetStreamAfter"] == 1, tostring(new["rule.targetStreamAfter"]))
+Check("the time of day (night) at 4:00: one step at its next change, an hour on (3500-3600 s)",
+	tonumber(new["rule.timeDue"]) and tonumber(new["rule.timeDue"]) >= 3500 and tonumber(new["rule.timeDue"]) <= 3600,
+	tostring(new["rule.timeDue"]))
+Check("set up: the Still trigger named and held by its Only if", tostring(new["held.still"]):find("ok false") ~= nil,
+	tostring(new["held.still"]))
+Check("a trigger of ours with no Only if: no steps (0)", new["held.none"] == 0, tostring(new["held.none"]))
+Check("a trigger of ours held by its Only if (sitting): REST_STEP steps while it holds it (2-4 in 3 s)",
+	type(new["held.unknown"]) == "number" and new["held.unknown"] >= 2 and new["held.unknown"] <= 4,
+	tostring(new["held.unknown"]))
 Check("no errors caught in either run (an error stops Cinematic for the session)", #old.errors == 0
 	and #new.errors == 0, ("old %d, new %d"):format(#old.errors, #new.errors))
 print(fails == 0 and "ALL PASS" or ("FAILED: %d"):format(fails))

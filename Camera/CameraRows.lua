@@ -467,6 +467,26 @@ local function RowFits(id)
 	return Fits(ROW_KEY[id], ns.CameraRowAlways(id), flight)
 end
 
+-- Each row's When as rule text, handed to add(text): its rule, else its ticks as one (ns.RowTicksRule),
+-- for the camera director's rest to know what may change a row with no event (Director.lua). Rows ticked
+-- off and Always rows add nothing. Asked once per settings change, not per frame.
+function ns.CameraRowWhenTexts(add)
+	if not ns.db or not ns.RowTicksRule then return end
+	for _, id in ipairs(ns.CameraRowOrder()) do
+		if ns.CameraRowOn(id) then
+			local whenId = WhenRow(id)
+			local leader = ns.CameraRowFollow(whenId)
+			local own = not leader or OwnWhen(whenId)
+			local key = own and ROW_KEY[whenId] or ("cam:" .. leader)
+			local always = own and ns.CameraRowAlways(whenId) or (not own and ns.db["camAlways" .. leader])
+			local rules = ns.db.frameRules
+			local text = ns.RuleTest(key) and rules and rules[ns.FollowKey(key)]
+			if type(text) == "string" then add(text)
+			elseif not always then add(ns.RowTicksRule(key)) end
+		end
+	end
+end
+
 -- The row a trigger goes by now: the first of its rows whose When fits, or
 -- nil (no camera). Worked out for each trigger at most every NOW_HOLD
 -- seconds (the orbit asks every frame, and the rules behind a row's When

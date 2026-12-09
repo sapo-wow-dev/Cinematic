@@ -4540,8 +4540,15 @@ do
 			-- to compare, so its first change would pass unseen. 2026-12-07.)
 			if new then tickTables.factsEvented = true end
 		end
-		compiled[text] = { test, not test and err or nil }
+		compiled[text] = { test, not test and err or nil, test and words or nil }
 		return test, not test and err or nil
+	end
+	-- The words a rule names (its facts' fields, "axis:<name>" for zone: and the like), a kept set, or nil
+	-- when it can't be read. For the camera director: which of them can change with no event (Director.lua).
+	function ns.RuleWords(text)
+		if type(text) ~= "string" then return nil end
+		if not compiled[text] then ns.CompileRule(text) end
+		return compiled[text] and compiled[text][3]
 	end
 
 	-- A row's ticks as a rule, for a row whose ticks are the shared lists
@@ -5708,9 +5715,12 @@ do
 			"UNIT_SPELLCAST_CHANNEL_STOP", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED" }) do
 			pcall(factsWatch.RegisterUnitEvent, factsWatch, event, "player")
 		end
-		factsWatch:SetScript("OnEvent", function()
+		factsWatch:SetScript("OnEvent", function(_, event)
 			factsAt = nil
 			tickTables.factsEvented = true -- (the watch looks at the words next: tickTables.FactsLookDue)
+			-- (And the camera director, when a camera row's or trigger's rule names a word this event can
+			-- change: Director.lua. true: one of these, not an event fact's.)
+			if ns.DirectorFactsEvent then ns.DirectorFactsEvent(event, true) end
 		end)
 	end
 	-- Facts the game announces (the 2026-11-25 audit, fix cards
@@ -5762,6 +5772,7 @@ do
 			now = now or not entry.polledBefore
 		end
 		tickTables.factsEvented = true -- (the watch looks at the words next: tickTables.FactsLookDue)
+		if ns.DirectorFactsEvent then ns.DirectorFactsEvent(event, false) end -- (as above: its entries' words)
 		-- (The words polled before 2026-12-06 (polledBefore) wait for the
 		-- facts' hold, as they did polled: some of their events come many
 		-- times a second (UPDATE_SHAPESHIFT_FORM, GROUP_ROSTER_UPDATE in a
@@ -15048,6 +15059,9 @@ tickTables.WORD_TARGET = { near = true, near28 = true, noplate = true, hostile =
 	npc = true, enemyplayer = true, hostilenpc = true, neutralplayer = true, neutralnpc = true, friendlyplayer = true,
 	friendlynpc = true, boss = true }
 for _, band in ipairs(ns.RANGE_BANDS or {}) do tickTables.WORD_TARGET[band.field] = true end
+-- (The same lists for the camera director's rest, Director.lua: a camera row's or trigger's rule words.)
+ns.ruleWordKinds = { evented = tickTables.WORD_EVENTED, moving = tickTables.WORD_MOVING,
+	target = tickTables.WORD_TARGET }
 tickTables.MOVED_LOOK = 0.5
 tickTables.factsEvented = true -- (the first look: always)
 tickTables.camSeen = {}

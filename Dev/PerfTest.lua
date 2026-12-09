@@ -8259,3 +8259,146 @@ ns.TestKit.Define({
 		return "nothing to put back"
 	end,
 })
+
+-- /cine debug eventdirector (gamepad UI off) and eventdirectorpad (on), 2026-12-09: the camera director
+-- with no step for nothing (Camera/Director.lua: no timer steps standing still, walking, in a fight or
+-- beside the orbit; the gamepad's stick rouses it). Each window first the old way (every ns.perfOld flag
+-- of the change: a step a second, awake every frame with a gamepad on), then as it is now, a CPU
+-- recording each. Steps:
+--   still  hands off, 2 x 6 s standing still: the guard's runs, timer steps and decisions a second; from
+--          the recording "director: camera changed on a tick" and the guard's ms a frame. PASS: no camera
+--          changed on a tick in either window, and fewer guard runs a second now.
+--   walk   ONE action: walk with a movement key (or the left stick) about 7 s, then stop. 3 s the old way,
+--          3 s now, the same measures. PASS as above.
+do
+	local OLD = { directorRestPoll = true, directorWalkTimer = true, directorFightTimer = true,
+		directorOrbitBackup = true, directorPadAwake = true }
+	local TICK_COUNT = "director: camera changed on a tick"
+	-- One window: the director's own counts, and a CPU recording's.
+	local function Window(r, label, old, seconds)
+		ns.perfOld = old
+		if ns.DirectorRouse then ns.DirectorRouse("test: flags") end -- (resting with no timer: the flags taken now)
+		r:Sleep(0.5)
+		local stats = ns.directorStats
+		local rest = stats.rest
+		local b = { runs = rest.runs, timer = rest.timerSteps, decides = stats.decides, ticks = stats.tickChanges,
+			timerless = rest.timerless or 0 }
+		local before = ns.lastProfile
+		ns.StartProfile(seconds + 5, true, false)
+		r:Sleep(seconds)
+		local profile = StopQuiet(before) or {}
+		ns.perfOld = nil
+		if ns.DirectorRouse then ns.DirectorRouse("test: flags") end
+		local m = { runs = (rest.runs - b.runs) / seconds, timer = (rest.timerSteps - b.timer) / seconds,
+			decides = (stats.decides - b.decides) / seconds, ticks = stats.tickChanges - b.ticks,
+			timerless = (rest.timerless or 0) - b.timerless, tickCounted = 0, guardMs = 0, guardRuns = 0 }
+		local fps = profile.fps or 0
+		for name, perFrame in pairs(profile.counts or {}) do
+			if name:find(TICK_COUNT, 1, true) then m.tickCounted = m.tickCounted + perFrame * fps * seconds end
+		end
+		for _, row in ipairs(profile.sections or {}) do
+			if row.name == "Camera director guard" then m.guardMs, m.guardRuns = row.ms or 0, (row.calls or 0) * fps end
+		end
+		r:Log(("%s, %d s: the guard %.2f runs a second (recorded %.2f, %.4f ms a frame), timer steps %.2f a second, "
+			.. "decisions %.2f a second, rests with no timer %d; camera changed on a tick: %d (recorded %.0f)"):format(label,
+			seconds, m.runs, m.guardRuns, m.guardMs, m.timer, m.decides, m.timerless, m.ticks, m.tickCounted))
+		return m
+	end
+	local function Verdicts(r, what, old, new)
+		r:Verdict(old.ticks == 0 and new.ticks == 0 and new.tickCounted == 0,
+			("%s: no camera changed on a tick (old way %d, now %d, recorded %.0f)"):format(what, old.ticks, new.ticks,
+			new.tickCounted))
+		r:Verdict(new.runs < old.runs, ("%s: the guard runs less often now: %.2f a second (old way %.2f)"):format(what,
+			new.runs, old.runs))
+		r:Log(("ANSWER %s: the guard %.4f -> %.4f ms a frame, %.2f -> %.2f runs a second, decisions %.2f -> %.2f a "
+			.. "second"):format(what, old.guardMs, new.guardMs, old.runs, new.runs, old.decides, new.decides))
+	end
+	local function Ready(r)
+		if not Within(r, 20, function() return not InCombatLockdown() end) then return "in a fight: out of one first" end
+		if ns.IsProfiling and ns.IsProfiling() then return "a CPU recording is running: stop it first" end
+		if not (ns.directorStats and ns.directorStats.rest and ns.DirectorLive and ns.DirectorRouse) then
+			return "the director's rest counts aren't here (Cameras left out, or an older copy)"
+		end
+		if not ns.DirectorLive() then return "the director is asleep: no camera picked (Enable Cameras)" end
+	end
+	local function Steps(pad)
+		return {
+			{ key = "still", title = "standing still: the old way, then now", seconds = 16, handsOff = true,
+				say = "Stand still out of a fight, hands off the mouse, keys" .. (pad and " and sticks" or "") .. "; about 15 s.",
+				run = function(r)
+					local why = Ready(r)
+					if why then return r:Skip(why) end
+					r:Log(("director live %s; gamepad in use %s; idleOrbitDelay %s; CineMode %s"):format(
+						tostring(ns.DirectorLive()), tostring(ns.PadCameraLive and ns.PadCameraLive()),
+						tostring(ns.db.idleOrbitDelay), tostring(ns.lastCinematic)))
+					r:Prompt("Hands off: standing still about 15 s.", nil, 16, nil, true)
+					r:Sleep(1)
+					-- (The 16 looks the orbit runs every frame while one of our cameras moves the view, left as they
+					-- are: their cost. A change the timing's first look took is decided right after: woken.)
+					local look = ns.DirectorLooksCost and ns.DirectorLooksCost(2000)
+					ns.WakeDirector("test: looks timed")
+					if look then
+						r:Log(("ANSWER the director's 16 looks: %.5f ms a call, %.4f ms a frame at %.0f fps with the orbit awake"):format(
+							look, look, GetFramerate()))
+					end
+					local old = Window(r, "standing still, the old way", OLD, 6)
+					local new = Window(r, "standing still, now", nil, 6)
+					Verdicts(r, "standing still", old, new)
+				end },
+			{ key = "walk", title = "walking: the old way, then now",
+				say = "Walk forward with " .. (pad and "the left stick" or "your movement key") .. " about 7 s, then stop.",
+				run = function(r)
+					local why = Ready(r)
+					if why then return r:Skip(why) end
+					r:WaitFor("Walk forward with " .. (pad and "the left stick" or "your movement key")
+						.. " for about 7 seconds, then stop.", { check = function() return ns.playerMoving end })
+					local old = Window(r, "walking, the old way", OLD, 3)
+					local new = Window(r, "walking, now", nil, 3)
+					local still = ns.playerMoving
+					r:Log("still walking at the end of both windows: " .. tostring(still))
+					if not still then
+						r:Log("you stopped before the windows were over: their figures cover some standing too")
+					end
+					Verdicts(r, "walking", old, new)
+					r:WaitFor(nil, { handsOff = true, check = function() return not ns.playerMoving end })
+				end },
+		}
+	end
+	local function PutBack()
+		ns.perfOld = nil
+		if ns.IsProfiling and ns.IsProfiling() then StopQuiet(ns.lastProfile) end
+		if ns.DirectorRouse then ns.DirectorRouse("test over") end
+		return "the director's old-way flags cleared"
+	end
+	local function Context()
+		local client, build = Client()
+		return ("client %s %s, CineMode %s, gamepad in use %s, fps %.0f"):format(client, tostring(build),
+			tostring(ns.lastCinematic), tostring(ns.PadCameraLive and ns.PadCameraLive()), GetFramerate())
+	end
+	local ABOUT = "the camera director standing still and walking, its old timer steps against now, recorded"
+	-- (Each written out: the test queue and Tools/kit-names.py read the names from the file.)
+	ns.TestKit.Define({
+		name = "eventdirector",
+		key = "eventDirectorTest",
+		title = "Camera director, no step for nothing",
+		about = ABOUT,
+		gamepad = false,
+		cineMode = true,
+		settings = { "enabled" },
+		context = Context,
+		steps = Steps(false),
+		putBack = PutBack,
+	})
+	ns.TestKit.Define({
+		name = "eventdirectorpad",
+		key = "eventDirectorPadTest",
+		title = "Camera director, no step for nothing (gamepad)",
+		about = ABOUT,
+		gamepad = true,
+		cineMode = true,
+		settings = { "enabled" },
+		context = Context,
+		steps = Steps(true),
+		putBack = PutBack,
+	})
+end

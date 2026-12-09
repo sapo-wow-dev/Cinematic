@@ -1825,6 +1825,12 @@ local function PadState()
 			end
 		end
 	end
+	-- (The camera stick pushed or let go: the director's guard roused, so it rests with a gamepad on.
+	-- Read every frame by the speed watch while the pad is live (Core.lua). Director.lua, 2026-12-09.)
+	if pad.stick ~= pad.stickWas then
+		pad.stickWas = pad.stick
+		if ns.DirectorPadStick then ns.DirectorPadStick() end
+	end
 	return pad.on, pad.stick, pad.down
 end
 

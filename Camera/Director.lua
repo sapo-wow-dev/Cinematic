@@ -14,8 +14,9 @@ ns.Module("cameras", function() -- (the rest of this file: only with Cameras loa
 -- and some events wake it (AFK, casts, auras, death, logging out). Anything
 -- else (a window opening, the standing-still timer running out) is seen on
 -- the next tick, at most 0.1 s later. (At rest its frame's loop is off, a
--- step on a timer REST_STEP apart or at a known moment, and what it watched
--- every frame brings it back: the guard's rest, below, 2026-12-03.)
+-- step on a timer only at a known moment or for what has no wake (Watched,
+-- 2026-12-09), and what it watched every frame brings it back: the guard's
+-- rest, below, 2026-12-03.)
 
 local TICK = 0.1 -- seconds between decisions with nothing changed
 
@@ -35,6 +36,7 @@ local stats = { decides = 0, wakes = 0, ticks = 0, tickChanges = 0, since = GetT
 stats.rest = { runs = 0, timerSteps = 0, sleeps = 0, roused = {}, awake = {} }
 ns.directorStats = stats
 local Rouse -- (its frame's update loop back from a rest: below)
+local rulesStamp = 0 -- (settings changed: the camera rows' rule words looked at again, RulePoll)
 
 -- Something the scene goes by changed: decided on the next step (this
 -- frame's, for the orbit).
@@ -50,6 +52,7 @@ end
 -- asked, and the scene on the next step.
 function ns.DirectorSettingsChanged()
 	ns.directorGen = (ns.directorGen or 0) + 1
+	rulesStamp = rulesStamp + 1
 	if ns.AnyCameraWantedAgain then ns.AnyCameraWantedAgain() end -- (Enable Cameras may have changed too)
 	ns.WakeDirector("settings")
 	if ns.WakeScriptWatcher then ns.WakeScriptWatcher("settings") end
@@ -92,6 +95,15 @@ local function WhatChanged()
 	return changed
 end
 
+-- (The kit test's measure of the looks above, which the orbit runs every frame while it's awake
+-- (2026-12-09, left as they are): ms a call over n calls. Their values unchanged, nothing's news.)
+function ns.DirectorLooksCost(n)
+	if not debugprofilestop then return nil end
+	local start = debugprofilestop()
+	for _ = 1, n do WhatChanged() end
+	return (debugprofilestop() - start) / n
+end
+
 ns.directorGen = 0 -- decisions so far: ns.ActiveEvent works itself out again on each
 local function Decide(why, onTick)
 	local before = ns.scene.cam
@@ -106,6 +118,7 @@ local function Decide(why, onTick)
 	-- (And the resting Shoulder Cam: a camera starting pauses it at once.)
 	if scene.cam ~= before and ns.ShoulderRestWake then ns.ShoulderRestWake() end
 	stats.decides = stats.decides + 1
+	stats.lastWhy = why -- (for the offline tests and /cine debug director: what the last decision was for)
 	seen.still = ns.stillSince or false -- (its own change isn't news)
 	-- (A new camera, or none: on the Why window's Recent tab, with what started it.)
 	if scene.cam ~= before and ns.WhyCameraChanged then ns.WhyCameraChanged(before, scene.cam) end
@@ -352,7 +365,10 @@ local function RestNo(pace, now)
 		if ns.perfOld and ns.perfOld.directorScriptRest then return "script" end
 		if ns.mouseSteering or (IsMouselooking and IsMouselooking()) then return "script steering" end
 	end
-	if PadInUse(now) then return "gamepad" end
+	-- (A gamepad on rests too since 2026-12-09: its camera stick pushed or let go rouses it (Camera.lua's
+	-- PadState, read every frame by the speed watch while the pad is live). ns.perfOld.directorPadAwake:
+	-- awake every frame with one on, as before.)
+	if ns.perfOld and ns.perfOld.directorPadAwake and PadInUse(now) then return "gamepad" end
 	if busyOld and ns.IsMouseOnCamera and ns.IsMouseOnCamera() then return "mouse on the camera" end
 	return nil
 end
@@ -363,6 +379,37 @@ local AWAKE_LABEL = setmetatable({}, { __index = function(labels, why)
 	return label
 end })
 local OnUpdate, TimerStep, HookWakes
+-- (Since 2026-12-09 (the user: "never wakes for nothing") no step comes on a timer at all unless
+-- something with no wake of its own needs one: Watched. Walking, a fight, standing still and the orbit
+-- awake no longer step a second apart (or FIGHT_STEP); a step comes only at a known moment (the
+-- standing-still timer's end, the Calm Timer's, auto-run with no key, a Walk or Run camera's Wait, a
+-- trigger's wait or cooldown, a rule word's event settled) or for the watches below. Replay bench
+-- 2026-12-08: "director: camera changed on a tick" 0 in all 22 recordings with the saved settings.)
+-- (ns.perfOld.<flag>: the old steps back, for the bench: directorWalkTimer walking, directorFightTimer in
+-- a fight, directorOrbitBackup with the orbit awake, directorRestPoll standing still.)
+local function OldTimer(pace, orbitSteps)
+	local o = ns.perfOld
+	if not o then return false end
+	if orbitSteps then return o.directorOrbitBackup end
+	if pace and pace.fight then return o.directorFightTimer or o.directorFightRest end
+	if pace and pace.moving then return o.directorWalkTimer end
+	return o.directorRestPoll
+end
+local RulePoll -- (below: the rule words' looks)
+-- What still needs a step with no wake, the seconds between them (math.huge: nothing):
+--   a quest giver's conversation (QuestCam.lua's wait, close grace and ease back: no wake), REST_STEP;
+--   the Skyriding Cam on and moving or gliding (its up and down times), REST_STEP;
+--   a camera row's or trigger's rule words with no event (RulePoll).
+local function Watched(pace, now)
+	local wait = math.huge
+	if ns.QuestCamBusy and ns.QuestCamBusy() then wait = REST_STEP end
+	if ns.SkyrideCamOn and ns.SkyrideCamOn() and ((pace and pace.moving) or (ns.GlidingSpeed and ns.GlidingSpeed())) then
+		wait = REST_STEP
+	end
+	local rule = RulePoll(pace, now)
+	if rule < wait then wait = rule end
+	return wait
+end
 -- The guard's frame loop off till the next step, on a timer (one function,
 -- made once; a timer from an earlier rest finds dueAt moved on and does nothing).
 local function Sleep(now)
@@ -405,6 +452,11 @@ local function Sleep(now)
 	-- (The orbit awake steps it every frame: the timer's step a second only stands by. 2026-12-07.)
 	local orbitSteps = not ns.OrbitAsleep()
 	if orbitSteps then wait = REST_STEP end
+	-- (No step for nothing, 2026-12-09: only what's watched, and the known moments below.)
+	sleep.gateDue = nil -- (RulePoll's, this rest's)
+	if not old and not walkTick and not fightTick and now >= sleep.quickUntil and not OldTimer(pace, orbitSteps) then
+		wait = Watched(pace, now)
+	end
 	-- (A script playing: its steps as its loop stepped them awake, StepWait.)
 	if ns.PlayingCameraScript() ~= nil and not orbitSteps then
 		local step = StepWait(pace)
@@ -416,8 +468,10 @@ local function Sleep(now)
 	sleep.dueWhy = nil
 	-- (Not in a fight: the AFK camera can't start in one; the fight's end decides at once.)
 	if still and type(delay) == "number" and not fightRest then
-		local left = still + delay - now
-		if left > 0 and left < wait then wait, sleep.dueWhy = left, "standing still" end
+		-- (A millisecond past it: the timer may come up to half of one early (TimerStep), which decided it
+		-- not yet over and stepped again a frame later. Offline matrix, 2026-12-09.)
+		local left = still + delay + 0.001 - now
+		if left > 0.001 and left < wait then wait, sleep.dueWhy = left, "standing still" end
 	end
 	-- (The Calm Timer's end: a step just after it, for the cameras that wait for it.)
 	local calm = not old and ns.CalmLeft and ns.CalmLeft()
@@ -429,9 +483,48 @@ local function Sleep(now)
 		local left = at and at + 0.01 - now
 		if left and left > 0 and left < wait then wait, sleep.dueWhy = left, "auto-run (no key)" end
 	end
-	if wait < 0.001 then wait = 0.001 end
-	sleep.dueAt = now + wait
-	C_Timer.After(wait, TimerStep)
+	-- (A Walk or Run camera's Wait (walkCameraDelay, runCameraDelay) running out while you travel: a step
+	-- just after. Walking stepped a second apart before 2026-12-09 and saw it then.)
+	local travelSince, db = ns.travelSince, ns.db
+	if pace and pace.moving and not fightRest and travelSince and db then
+		local walkDelay, walkSince = db.walkCameraDelay, travelSince.walk
+		if type(walkDelay) == "number" and walkDelay > 0 and walkSince then
+			local left = walkSince + walkDelay + 0.01 - now
+			if left > 0 and left < wait then wait, sleep.dueWhy = left, "travel wait over" end
+		end
+		local runDelay, runSince = db.runCameraDelay, travelSince.run
+		if type(runDelay) == "number" and runDelay > 0 and runSince then
+			local left = runSince + runDelay + 0.01 - now
+			if left > 0 and left < wait then wait, sleep.dueWhy = left, "travel wait over" end
+		end
+	end
+	-- (A trigger of ours held by its wait or cooldown: a step as it runs out. Its Only if: RulePoll.)
+	local gate = sleep.gateDue
+	if gate and gate > 0 and gate + 0.01 < wait then wait, sleep.dueWhy = gate + 0.01, "trigger wait over" end
+	-- (A rule word's event: the game's answer may come a moment after it (the facts' settle, 0.5 s), and
+	-- a camera row's answer is kept NOW_HOLD: a step once it's settled. ns.DirectorFactsEvent.)
+	local settle = sleep.settleAt
+	if settle and settle <= now + 0.002 then -- (the timer may come up to half a millisecond early: TimerStep)
+		-- (Taken: the events since it, one more, REST_STEP on at the soonest: a stream of them a step a
+		-- second, as the old poll, never pushed on for good.)
+		local nxt = sleep.settleNext
+		sleep.settleNext = nil
+		settle = nxt and math.max(nxt, now + REST_STEP) or nil
+		sleep.settleAt = settle
+	end
+	if settle then
+		local left = settle - now
+		if left < wait then wait, sleep.dueWhy = left, "rule word settled" end
+	end
+	if wait == math.huge then
+		-- (Nothing to step for: no timer. A wake, a rouse or the next rest's own sum brings the next step.)
+		sleep.dueAt = math.huge
+		stats.rest.timerless = (stats.rest.timerless or 0) + 1
+	else
+		if wait < 0.001 then wait = 0.001 end
+		sleep.dueAt = now + wait
+		C_Timer.After(wait, TimerStep)
+	end
 	if not sleep.hooked then HookWakes() end
 end
 -- (A start noted: counted, and in a CPU recording, "loop woke: Camera director <- why".)
@@ -662,11 +755,203 @@ HookWakes = function()
 	end
 	if type(ns.RefreshOutsideCine) == "function" then hooksecurefunc(ns, "RefreshOutsideCine", WakeCineMode) end
 end
+-- The rule words' looks (2026-12-09): a camera row's When (its rule, or its ticks as one) and a trigger's
+-- Only if while it holds the trigger back are what's left that can change the scene with no wake. Each
+-- word goes by the frames pass's lists (Frames.lua's ns.ruleWordKinds), with no step for the rest:
+--   ours (combat, calm, a camera, taxi...): the fight's events, the Calm Timer's end, our decisions;
+--   evented (the place, group, flags, class...) and your target or focus changing: the facts' own events
+--     wake it (ns.DirectorFactsEvent), and a step once their answers have settled;
+--   position words (indoors, swimming, falling...): WORD_LOOK apart, only while moving or falling;
+--   your target's (its distance, its kind) or focus's: WORD_LOOK apart, only with one; the rows' enemy
+--     and friendly ticks REST_STEP apart with a target (its death, its faction: no wake);
+--   the mouse words: UPDATE_MOUSEOVER_UNIT wakes it, REST_STEP apart while a unit's under the mouse (its
+--     leaving: not known to fire);
+--   weather: WEATHER_STEP apart outdoors (WEATHER_CHANGED wakes it too; whether it covers intensity is
+--     not known);
+--   the time of day: one step at its next change (REST_STEP apart in that last minute: the clock reads
+--     minutes);
+--   any other word (zone:, aura:, the tooltip words, windows...): REST_STEP apart, as before.
+-- The rows' words kept per settings change; a trigger's Only if read at each rest while it holds one.
+local WORD_LOOK, WEATHER_STEP = 0.5, 5 -- seconds
+local OURS_WORDS = { combat = true, nocombat = true, calm = true, camera = true, always = true, never = true,
+	taxi = true, entering = true, leaving = true }
+local WEATHER_WORDS = { rain = true, snow = true, sandstorm = true, weather = true, storm = true }
+local TIME_WORDS = { dawn = true, day = true, dusk = true, night = true }
+local NEED_KEYS = { "any", "events", "unknown", "moving", "target", "targetTick", "targetEv", "focus", "mouse",
+	"weather", "time" }
+local DAY_BOUNDS = { 300, 480, 1050, 1290, 1740 } -- (Core.lua's ns.TimeOfDayWord, in minutes; 1740: dawn tomorrow)
+local textNeeds = {} -- (rule text -> what it needs: kept, texts are few)
+local rowNeed, heldNeed = { stamp = -1, words = {} }, { words = {} } -- (words: the evented ones named)
+local function Classify(word, need)
+	if OURS_WORDS[word] then return end
+	if ns.RULE_CAMERAS then
+		for _, cam in ipairs(ns.RULE_CAMERAS) do if cam[1] == word then return end end
+	end
+	need.any = true
+	local kinds, hover = ns.ruleWordKinds, ns.hoverState
+	if word == "enemy" or word == "friendly" then need.targetTick, need.events, need.targetEv = true, true, true
+	elseif word == "target" then need.events, need.targetEv = true, true
+	elseif kinds and kinds.evented[word] then
+		need.events = true
+		-- (Which: an event fact's event wakes it only for its own words, ns.DirectorFactsEvent.)
+		need.words = need.words or {}
+		need.words[word] = true
+	elseif kinds and kinds.moving[word] then need.moving = true
+	elseif (kinds and kinds.target[word]) or word:find("^target") then need.target, need.events, need.targetEv = true, true, true
+	elseif word:find("^focus") then need.focus, need.events = true, true
+	elseif word ~= "hoverframe" and hover and hover.isField and hover.isField[word] then need.mouse = true
+	elseif WEATHER_WORDS[word] then need.weather, need.events = true, true
+	elseif TIME_WORDS[word] then need.time = true
+	else need.unknown = true end
+end
+local function TextNeed(text)
+	local need = textNeeds[text]
+	if need then return need end
+	need = {}
+	local words = ns.RuleWords and ns.RuleWords(text)
+	if words then
+		for word in pairs(words) do Classify(word, need) end
+	elseif type(text) == "string" and text:find("%S") and text ~= "always" and text ~= "never" then
+		need.any, need.unknown = true, true -- (can't be read: looked at as before)
+	end
+	textNeeds[text] = need
+	return need
+end
+local function Merge(into, need)
+	for _, key in ipairs(NEED_KEYS) do
+		if need[key] then into[key] = true end
+	end
+	if need.words then
+		for word in pairs(need.words) do into.words[word] = true end
+	end
+end
+local function Clear(need)
+	for _, key in ipairs(NEED_KEYS) do need[key] = nil end
+	for word in pairs(need.words) do need.words[word] = nil end
+end
+local function AddRowText(text) Merge(rowNeed, TextNeed(text)) end
+local function AddHeldText(text) Merge(heldNeed, TextNeed(text)) end
+local function RowNeed()
+	local lib = ns.triggerLibVersion or 0
+	if rowNeed.stamp == rulesStamp and rowNeed.lib == lib then return rowNeed end
+	Clear(rowNeed)
+	rowNeed.stamp, rowNeed.lib = rulesStamp, lib
+	if ns.CameraRowWhenTexts then
+		local ok = pcall(ns.CameraRowWhenTexts, AddRowText)
+		if not ok then rowNeed.any, rowNeed.unknown = true, true end -- (when unsure: as before)
+	end
+	-- (The mouse words: their event registered only while a row names one.)
+	if rowNeed.mouse then pcall(sleepEvents.RegisterEvent, sleepEvents, "UPDATE_MOUSEOVER_UNIT")
+	else pcall(sleepEvents.UnregisterEvent, sleepEvents, "UPDATE_MOUSEOVER_UNIT") end
+	return rowNeed
+end
+local function TimeOfDayLeft()
+	local clock = ns.TintParts and ns.TintParts.GetClockTime
+	if not clock then return REST_STEP end
+	local hour, minute = clock()
+	local at = (tonumber(hour) or 12) * 60 + (tonumber(minute) or 0)
+	for _, bound in ipairs(DAY_BOUNDS) do
+		if bound > at then
+			local mins = bound - at
+			return mins > 1 and (mins - 1) * 60 or REST_STEP
+		end
+	end
+	return REST_STEP
+end
+local function NeedWait(need, pace)
+	if not need.any then return math.huge end
+	local wait = need.unknown and REST_STEP or math.huge
+	if need.moving and ((pace and pace.moving) or (IsFalling and ns.Flag(IsFalling()))) and WORD_LOOK < wait then
+		wait = WORD_LOOK
+	end
+	if (need.target or need.targetTick) and ns.Flag(UnitExists("target")) then
+		local look = need.target and WORD_LOOK or REST_STEP
+		if look < wait then wait = look end
+	end
+	if need.focus and ns.Flag(UnitExists("focus")) and WORD_LOOK < wait then wait = WORD_LOOK end
+	if need.mouse and ns.Flag(UnitExists("mouseover")) and REST_STEP < wait then wait = REST_STEP end
+	if need.weather and IsOutdoors and ns.Flag(IsOutdoors()) and WEATHER_STEP < wait then wait = WEATHER_STEP end
+	if need.time then
+		local left = TimeOfDayLeft()
+		if left < wait then wait = left end
+	end
+	return wait
+end
+RulePoll = function(pace, now)
+	Clear(heldNeed)
+	sleep.gateDue = ns.TriggerGateWatch and ns.TriggerGateWatch(now, AddHeldText) or nil
+	sleep.heldEvents = heldNeed.events or false
+	if heldNeed.mouse then pcall(sleepEvents.RegisterEvent, sleepEvents, "UPDATE_MOUSEOVER_UNIT") end
+	local wait = NeedWait(RowNeed(), pace)
+	local held = NeedWait(heldNeed, pace)
+	if held < wait then wait = held end
+	return wait
+end
+wakeNow.UPDATE_MOUSEOVER_UNIT = true -- (registered only while a rule names a mouse word: RowNeed)
+-- A rule word's event (Frames.lua's facts watch: the target, the place, the group, weather, a cast...):
+-- with a camera row's or a held trigger's rule naming a word it can change, a decision now and once
+-- settled. (Which it can change: an event fact's (generic false) its entries' words; the facts watch's
+-- own a cast's only "casting"; its others any (the target's, the place's, the group's...: kept wide).
+-- The replay bench's fights: every cast woke it for rules naming only the place, 2026-12-09.)
+local CAST_EVENTS = { UNIT_SPELLCAST_START = true, UNIT_SPELLCAST_STOP = true, UNIT_SPELLCAST_CHANNEL_START = true,
+	UNIT_SPELLCAST_CHANNEL_STOP = true, UNIT_SPELLCAST_INTERRUPTED = true, UNIT_SPELLCAST_FAILED = true }
+local function Named(word) return rowNeed.words[word] or heldNeed.words[word] end
+local function EventMatters(event, generic)
+	if generic then
+		if CAST_EVENTS[event] then return Named("casting") and true or false end
+		if event == "PLAYER_TARGET_CHANGED" then return (rowNeed.targetEv or heldNeed.targetEv) and true or false end
+		if event == "PLAYER_FOCUS_CHANGED" then return (rowNeed.focus or heldNeed.focus) and true or false end
+		if event == "WEATHER_CHANGED" then return (rowNeed.weather or heldNeed.weather) and true or false end
+		return true
+	end
+	local facts = ns.eventFacts and ns.eventFacts.byEvent[event]
+	if not facts then return true end -- (not known: as before)
+	for _, entry in ipairs(facts) do
+		for _, field in ipairs(entry.fields or {}) do
+			if Named(field) then return true end
+		end
+	end
+	return false
+end
+function ns.DirectorFactsEvent(event, generic)
+	if not ns.DirectorLive() or (ns.perfOld and ns.perfOld.directorRestPoll) then return end
+	if not (RowNeed().events or sleep.heldEvents) then return end
+	if event and not EventMatters(event, generic) then return end
+	-- (No more steps than the old 1 s poll, and none later: the first after a quiet second decides at
+	-- once and once settled; one coming while a settle step waits gets one more after it (Sleep), and
+	-- one within a second of the last at-once decision a settle step a second after that. Bursts and
+	-- streams (casting, tab-targeting: the replay bench's fights) a step a second, not one each.
+	-- 2026-12-09.)
+	local now = GetTime()
+	local settled = now + 0.51
+	local due = sleep.settleAt
+	if due and due > now then
+		if settled > due and settled > (sleep.settleNext or 0) then sleep.settleNext = settled end
+		return
+	end
+	local woke = sleep.factsWokeAt
+	if woke and now - woke < REST_STEP then
+		due = math.max(settled, woke + REST_STEP)
+		sleep.settleAt = due
+		-- (Its loop back only if its rest's timer is due later, for the rest's sum to take it in.)
+		if (sleep.dueAt or 0) > due and Rouse then Rouse("a rule word's event") end
+		return
+	end
+	sleep.factsWokeAt, sleep.settleAt = now, settled
+	ns.WakeDirector("a rule word's event")
+end
+-- The gamepad's camera stick pushed or let go (Camera.lua's PadState): a step at once, so the scene's
+-- "active" is seen as the guard saw it awake every frame before 2026-12-09.
+function ns.DirectorPadStick()
+	if Rouse and not (ns.perfOld and ns.perfOld.directorPadAwake) then Rouse("gamepad stick") end
+end
 -- (The orbit gone to sleep (Camera.lua): the guard back at once, as it stood by on its timer while the
 -- orbit stepped it. 2026-12-07.)
 function ns.DirectorOrbitSlept()
 	if Rouse then Rouse("orbit asleep") end
 end
+-- (The offline test: its loop back with no decision, after it changes ns.perfOld mid-rest.)
+function ns.DirectorRouse(why) if Rouse then Rouse(why or "test") end end
 -- (The offline test: whether it rests now, and its timer's next step.)
 function ns.DirectorResting() return ns.DirectorLive() and not sleep.frameOn, sleep.dueAt, sleep.dueWhy end
 -- On but unchanged costs nothing (the user, 2026-12-03; Tools/inert-plan.md):
@@ -808,6 +1093,7 @@ end
 -- (A settings change: the answers kept per decision afresh too, asleep or not.)
 ns.Listen("SETTINGS_CHANGED", function()
 	ns.directorGen = ns.directorGen + 1
+	rulesStamp = rulesStamp + 1
 	ns.SyncDirector()
 end)
 

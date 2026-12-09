@@ -273,6 +273,9 @@ def main():
     parser.add_argument("--settle", type=float, default=60,
                         help="seconds after the login a recording without its own sinceLogin starts (default 60)")
     parser.add_argument("--keep", help="build the old copy here and keep it (default: a temporary folder)")
+    parser.add_argument("--dump", default=None,
+                        help="keep each side's whole bench report here (<scenario>.before.txt, .after.txt): every "
+                             "job's runs a second and ms, for what the summary leaves out")
     parser.add_argument("--toc", default=None,
                         help="the file list the bench loads (default Cinematic.toc; CinematicDev.toc for the dev "
                              "copy's features, Range Vision among them)")
@@ -310,6 +313,11 @@ def main():
                       % ", ".join("%s %s" % kv for kv in setups.items()))
             for scenario, old, new in jobs_:
                 print("plate setup of %s: %s" % (scenario, setups[scenario]))
+                if args.dump:
+                    os.makedirs(args.dump, exist_ok=True)
+                    for side, text in (("before", old.result()), ("after", new.result())):
+                        with open(os.path.join(args.dump, f"{scenario}.{side}.txt"), "w", encoding="utf-8") as out:
+                            out.write(text)
                 same, lines = compare(scenario, old.result(), new.result())
                 all_same = all_same and same
                 print("\n".join(lines))
