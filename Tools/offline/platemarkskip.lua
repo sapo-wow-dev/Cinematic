@@ -33,6 +33,10 @@ if not (markCheck and markCheck.levels) then return print("1 FAILED") end
 local db = ns.db
 db.markOrder = "target,mouseover,focus,aggro,tapped"
 db.aggroMarkShow, db.tappedMarkShow = true, true
+-- (Aggro on you's mark: its "same" from before the defaults' rows went unticked, 2026-12-09.)
+db.aggroMarkStyle = "same"
+db.targetArrowShow, db.mouseoverMarkShow, db.focusMarkShow = true, true, true
+db.mouseoverWhen = true
 -- (The marks drawn: Enable Style, Nameplate Style and its Smart page on, as targetmarksgatematrix.lua.)
 db.enabled, db.styleGeneral, db.handlePlateStyle, db.plateMarks = true, true, true, true
 

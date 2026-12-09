@@ -486,6 +486,11 @@ ns.PROFILE_MODULES = {
 			set("markNames", { allPast40 = "Fade 40", allPast28 = "Fade 28", allIn11 = "Fade 11",
 				npc = "Fade non elite", aggroother = "Aggro not on you", targetOutOfRange = "Target out of range" })
 			-- (Not your kill first: grey before anything else, the target's arrow still on it.)
+			-- (Its rows ticked: the defaults' are unticked since 2026-12-09.)
+			for _, key in ipairs({ "tappedMarkShow", "targetArrowShow", "mouseoverMarkShow", "focusMarkShow",
+				"npcMarkShow", "aggrootherMarkShow", "aggroMarkShow" }) do
+				set(key, true)
+			end
 			-- (Plates change at CineMode's own fade times now, Combat fade in time in fights:
 			-- no plateStyleFadeTime of its own, 2026-11-25.)
 			-- Your target's arrow and the mouseover's mark in fights too, a little lower.

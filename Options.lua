@@ -14920,10 +14920,10 @@ do
 			local function RowInfo(id)
 				local info = AutoRowInfo(id)
 				local db = ns.GetDB() -- (nil while the page is first made, at load)
-				local own = db and db.markNames
-				own = type(own) == "table" and own[id]
+				-- (A default row's name too, Core's SMART_ROW_NAMES: "" a cleared one.)
+				local own = ns.MarkRowOwnName(db, id)
 				info.auto = info.full
-				if type(own) == "string" and own:find("%S") then
+				if own then
 					info.label, info.sub, info.full = own, nil, own
 					info.tip = "|cffffd100" .. info.auto .. "|r\n" .. info.tip
 				end
@@ -15281,6 +15281,9 @@ do
 				-- the rows below till you pick one.)
 				db[MarkKey(id, "PlateColor")] = "-"
 				db[MarkKey(id, "AlsoSame")] = false
+				-- (Ticked: the rows to start with are unticked since 2026-12-09, a
+				-- copy of one or its kind's default would be too.)
+				db[MarkKey(id, "Show")] = true
 				local rule = ns.MARK_ROW_RULES[first]
 				db[id .. "When"] = not rule
 				for _, word in ipairs(ns.MARK_WHEN_WORDS) do
@@ -15645,7 +15648,9 @@ do
 					db.frameRules[new .. "When"], db.frameRules[id .. "When"] = db.frameRules[id .. "When"], nil
 				end
 				db.markNames = db.markNames or {}
-				db.markNames[new], db.markNames[id] = db.markNames[id], nil
+				local own = db.markNames[id]
+				if own == nil then own = ns.SMART_ROW_NAMES[id] end -- (a default row's name goes with it)
+				db.markNames[new], db.markNames[id] = own, nil
 				opened[new], opened[id] = opened[id], nil
 				local order = Order()
 				for i, each in ipairs(order) do
@@ -15674,7 +15679,7 @@ do
 				end
 				if type(db.frameRules) == "table" then db.frameRules[new .. "When"] = db.frameRules[id .. "When"] end
 				db.markNames = db.markNames or {}
-				local own = db.markNames[id]
+				local own = ns.MarkRowOwnName(db, id)
 				db.markNames[new] = own and (L["%s (copy)"]):format(own):sub(1, 40) or nil
 				local order = Order()
 				local at = #order + 1
@@ -16235,14 +16240,14 @@ do
 				nameHint:SetWordWrap(false)
 				local function OwnName()
 					local db = ns.GetDB()
-					local names = db and db.markNames
-					return type(names) == "table" and names[kind] or ""
+					return ns.MarkRowOwnName(db, kind) or ""
 				end
 				local function SaveName(self)
 					local text = self:GetText():match("^%s*(.-)%s*$")
 					local db = ns.GetDB()
 					db.markNames = db.markNames or {}
-					db.markNames[kind] = text ~= "" and text or nil
+					-- (Cleared: "" where a default row has a name of ours, so it stays cleared.)
+					db.markNames[kind] = text ~= "" and text or (ns.SMART_ROW_NAMES[kind] and "" or nil)
 					row:SetName()
 					Changed() -- (the page's preview's caption)
 					nameHint:SetShown(text == "" and not self:HasFocus())

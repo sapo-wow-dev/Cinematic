@@ -1016,7 +1016,10 @@ DEFAULTS.targetArrowBob = true -- the arrow and chevron bob, the brackets close 
 -- id in its kind's place; one it hasn't got, the same row's without the
 -- number, then without the Distance, then its kind's. Default's added rows
 -- last, before Default's own.
-DEFAULTS.markOrder = "target,mouseover,focus,aggro"
+-- (Since 2026-12-09 the Ultra responsive nameplates rows, every one unticked
+-- but Default's, the user's: "the idea is to simplify". Their looks below
+-- (SmartNew); their names SMART_ROW_NAMES, Fade non elite's rule RULE_DEFAULTS.npcWhen.)
+DEFAULTS.markOrder = "tapped,targetOutOfRange,target,mouseover,focus,allPast40,allPast28,allIn11,npc,aggroother,aggro"
 ns.MARK_REACTIONS = { "Enemy", "Neutral", "Friendly" }
 ns.MARK_COPIES = 5 -- (rows of one kind and Who at most)
 -- The kinds of row, and the Whos each takes (none: just Any). Aggro on not
@@ -1313,6 +1316,54 @@ for kind, look in pairs(ns.MARK_MIXES) do
 end
 -- (Normal NPC - Enemy: the adds faded to 40% while an elite's near, below.)
 DEFAULTS.npcEnemyMarkAlpha = 0.4
+-- The default rows (markOrder above) each unticked, Default's the only one on
+-- (the user 2026-12-09): ready with the Ultra responsive nameplates module's
+-- looks, so ticking one gives what Cinema's has. (After the mixes above, which
+-- start from Aggro on not you's glow and Any unit's look: theirs stay.)
+-- Their When ticks below, with the rest. (Each default's value before, for
+-- players from before: SMART_OLD, Migrations.lua's SmartRowsOldForOld.)
+ns.SMART_OLD = { markOrder = "target,mouseover,focus,aggro" }
+local function SmartNew(key, value)
+	if ns.SMART_OLD[key] == nil and DEFAULTS[key] ~= nil and DEFAULTS[key] ~= value then
+		ns.SMART_OLD[key] = DEFAULTS[key]
+	end
+	DEFAULTS[key] = value
+end
+for _, key in ipairs({ "tappedMarkShow", "targetArrowShow", "mouseoverMarkShow", "focusMarkShow", "npcMarkShow",
+	"aggrootherMarkShow", "aggroMarkShow" }) do
+	SmartNew(key, false)
+end
+SmartNew("aggroMarkStyle", "none") -- (Aggro on you: no mark)
+-- Your target out of reach of your spells: the Target row's arrow, its bar
+-- pale pink (#F8B1FF) and the plate at half.
+for key, value in pairs({ Show = false, Style = "arrow", Color = "custom", R = 0.85, G = 0, B = 1, Size = 1,
+	Bob = true, Alpha = 0.5, AlsoSame = false, Opacity = 1, PlateWidth = 1, PlateHeight = 1, PlateColor = "custom",
+	PlateR = 0xF8 / 255, PlateG = 0xB1 / 255, PlateB = 1 }) do
+	SmartNew("targetOutOfRangeMark" .. key, value)
+end
+for part, on in pairs({ Name = false, Bar = true, Border = false }) do SmartNew("targetOutOfRangeColor" .. part, on) end
+-- Every unit by distance: no mark, just fainter.
+for id, alpha in pairs({ allPast40 = 0.5, allPast28 = 0.8, allIn11 = 0.95 }) do
+	SmartNew(id .. "MarkShow", false)
+	SmartNew(id .. "MarkStyle", "none")
+	SmartNew(id .. "MarkAlpha", alpha)
+end
+SmartNew("allPast40MarkColor", "custom")
+-- Normal NPCs faint and narrower (while an elite's within 40 yards: its rule).
+SmartNew("npcMarkAlpha", 0.5)
+SmartNew("npcMarkPlateWidth", 0.7)
+-- An enemy after someone else: its health bar orange, no mark.
+SmartNew("aggrootherMarkStyle", "none")
+SmartNew("aggrootherMarkBob", false)
+SmartNew("aggrootherMarkColor", "reaction")
+SmartNew("aggrootherMarkR", 1)
+SmartNew("aggrootherMarkG", 1)
+SmartNew("aggrootherMarkB", 1)
+SmartNew("aggrootherColorBar", true)
+SmartNew("aggrootherMarkPlateColor", "custom")
+SmartNew("aggrootherMarkPlateR", 1)
+SmartNew("aggrootherMarkPlateG", 0.54)
+SmartNew("aggrootherMarkPlateB", 0)
 -- When each row fits (the page's When grid, as the Standard Frames page's
 -- rows): <kind>When is Always, <kind>When<Word> each of the dropdowns' ticks
 -- (the rules' words, MARK_WHEN_WORDS); frameRules[<kind>When] a rule in their
@@ -1329,6 +1380,32 @@ for kind in pairs(ns.MARK_ROW_KINDS) do
 	for _, word in ipairs(ns.MARK_WHEN_WORDS) do
 		DEFAULTS[kind .. "When" .. word[2]] = false
 	end
+end
+-- (The default rows' (markOrder): Mouseover and Normal NPC in fights (Fade
+-- non elite's rule over it: RULE_DEFAULTS.npcWhen), the distance rows in fights
+-- on enemies and friends.)
+for _, id in ipairs({ "mouseover", "npc", "allPast40", "allPast28", "allIn11" }) do
+	SmartNew(id .. "When", false)
+	for _, word in ipairs(ns.MARK_WHEN_WORDS) do SmartNew(id .. "When" .. word[2], false) end
+	SmartNew(id .. "WhenCombat", true)
+end
+for _, id in ipairs({ "allPast40", "allPast28", "allIn11" }) do
+	SmartNew(id .. "WhenEnemy", true)
+	SmartNew(id .. "WhenFriendly", true)
+end
+-- Their names: a row with no name of its own (markNames[id] nil) goes by
+-- these; "" is one cleared on purpose, its kind's name then. (Players from
+-- before keep theirs: Migrations.lua's SmartRowsOldForOld. Fade non elite's
+-- rule: RULE_DEFAULTS.npcWhen.)
+ns.SMART_ROW_NAMES = { allPast40 = "Fade 40", allPast28 = "Fade 28", allIn11 = "Fade 11",
+	npc = "Fade non elite", aggroother = "Aggro not on you", targetOutOfRange = "Target out of range" }
+-- A row's name of your own (or a default row's), nil for none.
+function ns.MarkRowOwnName(db, id)
+	local names = db and db.markNames
+	local own = nil
+	if type(names) == "table" then own = names[id] end
+	if own == nil then own = ns.SMART_ROW_NAMES[id] end
+	return type(own) == "string" and own:find("%S") and own or nil
 end
 -- (A row added with a rule as its When, in place of Always: Normal NPC -
 -- Enemy, while an elite enemy is within about 28 yards. Not in the
@@ -2280,6 +2357,10 @@ end
 -- base unless its modules give the row one (Profiles.lua's WithRuleDefaults),
 -- so Reset page, a profile's reset and Reset Settings put them back.
 ns.RULE_DEFAULTS = {}
+-- Smart Style's Fade non elite (the Normal NPC row, unticked to start with):
+-- while an elite's within 40 yards, in fights. (Players from before: theirs
+-- pinned "", Migrations.lua's SmartRowsOldForOld.)
+ns.RULE_DEFAULTS.npcWhen = "combat and elite40"
 -- The Names grid's Service NPCs row: titles up whenever no camera plays.
 ns.RULE_DEFAULTS["name:ServiceNPCs"] = "not camera"
 -- Heal Vision: two Show in rows (2026-11-20, the user's call), one per tab.

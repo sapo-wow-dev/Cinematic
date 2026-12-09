@@ -80,6 +80,7 @@ Matrix.Run({
 		db.styleGeneral, db.handlePlateStyle, db.plateMarks, db.handlePlates = true, true, true, true
 		db.targetArrowAlways = true -- (the Show in row's Always: marks and colors shown, at full)
 		db.markOrder = "target,mouseover"
+		db.targetArrowShow = true -- (the Target row ticked: unticked to start with since 2026-12-09)
 		-- Default's colors.
 		db.plateKindColor_hostileNpcs = (c.default == "bar" or c.default == "both") and "custom" or "game"
 		db.plateKindColor_hostileNpcsR, db.plateKindColor_hostileNpcsG, db.plateKindColor_hostileNpcsB = KIND[1], KIND[2], KIND[3]

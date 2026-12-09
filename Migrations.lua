@@ -6799,6 +6799,49 @@ STEPS[#STEPS + 1] = function()
 	ns.db.nameStyleKeepOffV1 = true
 end
 
+-- Smart Style's rows to start with (2026-12-09): the Ultra responsive
+-- nameplates rows, every one unticked but Default's, for new installs and
+-- Reset only (the user: "only new installs or reset get this"). Setups from
+-- before keep theirs: the saved settings (every setting's written there
+-- already) keep their names and rules, a Normal NPC or distance row of
+-- theirs not renamed (markNames "") nor given Fade non elite's rule
+-- (frameRules.npcWhen ""); saved profiles and reset points from the old
+-- defaults (not a built-in with Ultra responsive nameplates, which has them
+-- all) get the old values where unset (Core's SMART_OLD). Once.
+-- (Tools/offline/smartdefaults.lua hands in old ones.)
+function ns.SmartRowsOldForOld(db)
+	local function Pin(store, scalars)
+		if type(store) ~= "table" then return end
+		if scalars then
+			for key, old in pairs(ns.SMART_OLD) do
+				if store[key] == nil then store[key] = old end
+			end
+		end
+		store.markNames = type(store.markNames) == "table" and store.markNames or {}
+		for id in pairs(ns.SMART_ROW_NAMES) do
+			if store.markNames[id] == nil then store.markNames[id] = "" end
+		end
+		store.frameRules = type(store.frameRules) == "table" and store.frameRules or {}
+		if store.frameRules.npcWhen == nil then store.frameRules.npcWhen = "" end
+	end
+	Pin(db, false)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for name, saved in pairs(type(list) == "table" and list or {}) do
+			local base = ns.ProfileBase and ns.ProfileBase(name)
+			-- (A built-in with Ultra responsive nameplates: its own rows, names and rule.)
+			if not (base and base.npcMarkShow == true) then
+				local inner = type(saved) == "table" and type(saved.settings) == "table" and saved.settings
+				Pin(inner or saved, true)
+			end
+		end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.smartRowsOldV1 then return end
+	if not ns.newInstall then ns.SmartRowsOldForOld(ns.db) end
+	ns.db.smartRowsOldV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only
