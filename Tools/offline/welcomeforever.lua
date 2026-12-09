@@ -973,6 +973,14 @@ do
 	Closed(unpicked)
 	Check("qolnew: ... Quality of Life kept", unpicked.ModuleWanted("qol") and unpicked.db[KEY] ~= false,
 		tostring(unpicked.db[KEY]))
+	-- Reset addon: its reload keeps your profiles (resetKept), still a new
+	-- install: QoL not started even that session (it used to start, and go
+	-- out only from the next login), saved left out.
+	local reset = Load("forever", { resetKept = true, profiles = { Mine = { tint = false } } })
+	Check("qolnew: after Reset addon: Quality of Life not started this session", not reset.ModuleLoaded("qol"))
+	Check("qolnew: ... and saved left out", reset.db[KEY] == false and not reset.ModuleWanted("qol"), tostring(reset.db[KEY]))
+	local resetOn = Load("forever", { resetKept = true, [KEY] = true })
+	Check("qolnew: resetKept with Load Quality of Life ticked: started", resetOn.ModuleLoaded("qol"))
 	local unticked = Load("forever", { profileChosen = true, [KEY] = false })
 	Check("qolnew: left out by the player: stays out", not unticked.ModuleWanted("qol") and not unticked.ModuleLoaded("qol"))
 end

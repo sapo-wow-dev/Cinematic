@@ -400,6 +400,7 @@ function ns.ModuleWanted(name)
 	local key = PARTS[name]
 	local db = _G.CinematicDB
 	if type(db) ~= "table" then return not (freshStart and OFF_FOR_NEW[name]) end
+	if freshStart and OFF_FOR_NEW[name] and key and db[key] == nil then return false end
 	return not (key and db[key] == false)
 end
 
@@ -503,7 +504,9 @@ function ns.RunModules()
 	-- Core.lua's ns.db and the language, as the files saw it when loading.)
 	ns.moduleStart = { db = ns.db ~= nil, locale = ns.locale, combat = InCombatLockdown and InCombatLockdown() or false,
 		saved = type(_G.CinematicDB) == "table" }
-	freshStart = not ns.moduleStart.saved -- (a new install: OFF_FOR_NEW's parts not started)
+	-- (A new install, or Reset addon's reload (its kept profiles marked
+	-- resetKept, Core.lua's ns.newInstall): OFF_FOR_NEW's parts not started.)
+	freshStart = not ns.moduleStart.saved or _G.CinematicDB.resetKept == true
 	for name in pairs(PARTS) do loaded[name] = ns.ModuleWanted(name) end
 	local list = queue
 	queue = nil
