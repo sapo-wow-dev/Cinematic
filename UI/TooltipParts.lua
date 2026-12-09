@@ -1593,9 +1593,15 @@ local function OnUnitTooltip(tooltip)
 				fullTimer:Cancel()
 				fullTimer = nil
 			end
-			Reveal(tooltip)
+			-- (Faded only: with Fade in/out off, Reveal shows it in full now,
+			-- refilling a tooltip cut before (linesCut) inside the game's own
+			-- fill, every addon's post-call run again. The game just filled
+			-- it: the After column's cut below is all it needs. Audit 2026-12-09.)
+			if FadeTime() then
+				Reveal(tooltip)
+			end
 			-- (Not on its way (hidden for the moment, the game setting it
-			-- again): the After look now, as before; the countdown's gone.)
+			-- again, or Fade in/out off): the After look now; the countdown's gone.)
 			if not revealed and not (fade and fade.kind == "reveal") then
 				revealed = true
 				UpdateBorder(tooltip)
