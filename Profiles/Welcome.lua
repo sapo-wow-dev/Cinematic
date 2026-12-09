@@ -3222,6 +3222,15 @@ do
 		if UI.page == 0 then
 			ns.Log("state", "welcome closed on the agree page: nothing changed")
 			ns.Print(L["nothing changed: no profile picked yet."])
+			-- (What waited for the window runs on this close too, as the old
+			-- window's: the Addon Conflicts login window was lost for that
+			-- login. The checkup 2026-12-09, fix card
+			-- Tools/audits/2026-12-09-welcome-after-close.md.)
+			if afterClose2 then
+				local fn = afterClose2
+				afterClose2 = nil
+				C_Timer.After(0.2, fn)
+			end
 			return
 		end
 		local any = false
