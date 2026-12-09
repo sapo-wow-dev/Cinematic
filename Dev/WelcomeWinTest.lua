@@ -61,8 +61,9 @@
 --   autocam     Auto Cams' demo: the camera goes 4 yards out (in, near your
 --               farthest) by the middle of its turn and back where it began,
 --               one way then back, your zoom speed untouched (a shot)
---   8 close     every Vision off, the X: Visions left out from the next login,
---               no box asked (no reload, no Shoulder Cam box)
+--   8 close     Quest Vision off, Heal on then every Vision off, the X: Visions
+--               left out from the next login, no box asked (no reload, no
+--               Shoulder Cam box)
 -- Your profile, its settings and the Load boxes are put back after; a profile
 -- the window made is deleted. The Auto Cams switch isn't clicked (it changes
 -- your camera: offline, Tools/offline/welcomeforever.lua); Layout is, in
@@ -2482,6 +2483,12 @@ ns.TestKit.Define({
 			if W().Page() ~= 2 then Click(r, (W().Buttons()), "Next") end
 			r:Sleep(0.3)
 			local wanted = ns.ModuleWanted("visions")
+			-- (Quest Vision has no row and keeps the part: off for this step. A
+			-- Vision switched here first, since the close decides Visions only
+			-- then: the welcome audit 2026-12-09.)
+			r:Set("questVision", false)
+			local heal = Row("heal")
+			if heal and not heal.control.on then Click(r, heal.control, "heal on (so a Vision is switched here)") end
 			for _, v in ipairs(W().Visions) do
 				local row = Row(v.key)
 				if row and row.control.on then Click(r, row.control, v.key .. " off") end

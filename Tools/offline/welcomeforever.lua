@@ -17,6 +17,11 @@
 --            them again and asks to reload
 --   partback Atmosphere left out, Tint switched on: back, Letterbox off as it
 --            read, a reload asked; Cameras (off, untouched) left as it was
+--   questkeep Visions decided at the close only once one was switched here;
+--            Quest Vision (no row) on keeps the part
+--   shoulderclose the close hides the Shoulder Cam's question; a yes after
+--            it writes nothing
+--   fight    the switches grey as a fight starts, take no clicks, come back
 --   pad      the gamepad UI on: handed to the controller on show (once),
 --            again on the page switch, given back on close; Shoulder Cam greyed
 --            with its line
@@ -26,7 +31,7 @@
 --            off then on again = Full
 --   default  Forever: the new window is /cine welcome's and a new install's; Classic
 --            Era keeps the old one, /cine welcome demo opens the new
---   retail   retail keeps the old window (its level cards)
+--   retail   (run with retail) the new window on retail too
 --   python -I Tools/offline/run.py Tools/offline/welcomeforever.lua [retail]
 -- retail: every case on the retail stand-in (the window every retail player
 -- gets too since 2026-12-08). Exit 1 on any problem.
@@ -203,6 +208,17 @@ do
 		Check("new: the tooltips say Edit Mode and the Shoulder Cam's setting",
 			(select(2, cards[2].Tip())):find("Edit Mode layout", 1, true) ~= nil
 				and (select(2, cards[1].Tip())):find("experimental camera settings", 1, true) ~= nil)
+		-- (Retail has no Cinematic layout row and its Shoulder Cam keeps your
+		-- layout: the card says nothing here makes one. The welcome audit 2026-12-09.)
+		if CLIENT == "retail" then
+			Check("new: retail's layout card: yours left as they are, no layout of ours promised",
+				words[2]:find("leaves your Edit Mode layouts", 1, true) ~= nil
+					and (select(2, cards[2].Tip())):find("Cinematic layout and the Shoulder Cam", 1, true) == nil,
+				words[2] .. " | " .. (select(2, cards[2].Tip())))
+		else
+			Check("new: Forever's layout card: a layout of Cinematic's own",
+				words[2]:find("layout of Cinematic's own", 1, true) ~= nil, words[2])
+		end
 		-- (The stand-in keeps no texture: the game's file id checked in the kit step.)
 		Check("new: each card has its icon", cards[1].icon ~= nil and cards[2].icon ~= nil and cards[3].icon ~= nil)
 		Check("new: Agree and Not now, no Back", primary.text:GetText() == "Agree" and later:IsShown()
@@ -699,6 +715,88 @@ do
 	Check("partback: asked to reload", Has(popups, "reload"), table.concat(popups, ","))
 	Check("partback: Cameras untouched: still wanted", ns.ModuleWanted("cameras") == true)
 	Check("partback: ... its master as it was", ns.db.cameraModes == false)
+end
+
+-- questkeep: the welcome audit 2026-12-09. Visions are decided at the close
+-- only when one was switched here (or a new player's start set them off), and
+-- a Vision with no row here (Quest Vision) on keeps the part: the X alone
+-- left Quest Vision out from the next login.
+do
+	print("== questkeep")
+	local saved = { profileChosen = true, gameSettingsNoticeSeen = true }
+	local ns = Load("forever", saved)
+	local W = ns.WelcomeForever
+	for _, v in ipairs(W.Visions) do ns.db[v.setting] = false end
+	ns.db.questVision = true
+	W.Show()
+	Closed(ns)
+	Check("questkeep: opened and closed, nothing switched: Visions kept", ns.ModuleWanted("visions") == true)
+	W.Show()
+	Flip(ns, "heal")
+	Flip(ns, "heal")
+	Closed(ns)
+	Check("questkeep: a Vision switched on and off, Quest Vision on: Visions kept", ns.ModuleWanted("visions") == true)
+	ns.db.questVision = false
+	W.Show()
+	Closed(ns)
+	Check("questkeep: Quest Vision off, nothing switched: still kept", ns.ModuleWanted("visions") == true)
+	W.Show()
+	Flip(ns, "heal")
+	Flip(ns, "heal")
+	Closed(ns)
+	Check("questkeep: no Vision on at all, one switched here: Visions left out", ns.ModuleWanted("visions") == false)
+	Check("questkeep: Quest Vision's setting left as it was", ns.db.questVision == false)
+end
+
+-- shoulderclose: the welcome audit 2026-12-09. The Shoulder Cam's question
+-- goes with the window, and a yes after the close writes nothing (the close
+-- decided Cameras: on with Cameras left out).
+do
+	print("== shoulderclose")
+	local ns, _, popups = Load("forever", { profileChosen = true, gameSettingsNoticeSeen = true })
+	local hidden = {}
+	-- (Through ns.HidePopup, as every popup of ours: QoL/Reload.lua, the gamepad UI's own box too.)
+	ns.HidePopup = function(which) hidden[#hidden + 1] = which end
+	ns.db.shoulderCamNoticed = nil
+	ns.WelcomeForever.Show()
+	-- (Auto Cams on, then off: the part touched here, both rows off.)
+	if not Row(ns, "auto").control.on then Flip(ns, "auto") end
+	Flip(ns, "auto")
+	Check("shoulderclose: Auto Cams off, Shoulder Cam off: Cameras off", ns.db.cameraModes == false
+		and not Row(ns, "auto").control.on)
+	Flip(ns, "shoulder")
+	Check("shoulderclose: Shoulder Cam asks", Has(popups, "CINEMATIC_WELCOME_SHOULDER"), table.concat(popups, ","))
+	Closed(ns)
+	Check("shoulderclose: the close hides its question", Has(hidden, "CINEMATIC_WELCOME_SHOULDER"), table.concat(hidden, ","))
+	Check("shoulderclose: Cameras left out", ns.ModuleWanted("cameras") == false)
+	StaticPopupDialogs.CINEMATIC_WELCOME_SHOULDER.OnAccept()
+	Check("shoulderclose: a yes after the close writes nothing", ns.db.shoulderCam ~= true
+		and not ns.db.shoulderCamNoticed, tostring(ns.db.shoulderCam))
+end
+
+-- fight: the welcome audit 2026-12-09. The switches grey as a fight starts
+-- (from the event: InCombatLockdown is still false then), take no clicks,
+-- and come back as it ends.
+do
+	print("== fight")
+	local ns = Load("forever", { profileChosen = true, gameSettingsNoticeSeen = true })
+	local W = ns.WelcomeForever
+	W.Show()
+	local window = W.Window()
+	local was = ns.db.tintPage
+	window:GetScript("OnEvent")(window, "PLAYER_REGEN_DISABLED")
+	local greyed = {}
+	for key, row in pairs(W.Rows()) do if row.control.usable then greyed[#greyed + 1] = key end end
+	Check("fight: every switch greyed as the fight starts", #greyed == 0, "still usable: " .. table.concat(greyed, ", "))
+	InCombatLockdown = function() return true end
+	Flip(ns, "tint")
+	Check("fight: a click in the fight changes nothing", ns.db.tintPage == was)
+	InCombatLockdown = function() return false end
+	window:GetScript("OnEvent")(window, "PLAYER_REGEN_ENABLED")
+	Check("fight: usable again after it", Row(ns, "tint").control.usable == true and Row(ns, "heal").control.usable == true)
+	Flip(ns, "tint")
+	Check("fight: a click after it works", ns.db.tintPage ~= was)
+	Closed(ns)
 end
 
 -- pad

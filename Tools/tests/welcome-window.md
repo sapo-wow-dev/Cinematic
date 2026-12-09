@@ -1,6 +1,6 @@
 # Welcome window (WoW Forever): test ledger
 Goal: WoW Forever's welcome window is two pages of switches (page 1: Interface, Cameras, Atmosphere; page 2: nine Visions), written live to the player's own profile, with parts with nothing on left out at the close. The controller's side: Tools/tests/welcome-gamepad.md.
-Code: Profiles/Welcome.lua (the `if not ns.isRetail` block at the end; retail keeps the old window); Dev/WelcomeWinTest.lua, Dev/WelcomePadTest.lua; Tools/offline/welcomeforever.lua
+Code: Profiles/Welcome.lua (the do-block at the end; every Forever and retail player's window since 2026-12-08, Classic Era keeps the old one); Dev/WelcomeWinTest.lua, Dev/WelcomePadTest.lua; Tools/offline/welcomeforever.lua (`retail` runs every case on the retail stand-in)
 
 ## Questions
 | # | Question | Client | Answer | From |
@@ -15,6 +15,10 @@ Code: Profiles/Welcome.lua (the `if not ns.isRetail` block at the end; retail ke
 | Q8 | A play button plays its demo with the Playing notice and Stop, in game? | forever | YES (Tint) | qd7ec step 5 |
 | Q9 | The Shoulder Cam waits for its agreement till the close (not written at the click)? | forever | offline YES | offline `layout`; welcomewin step 7 |
 | Q10 | The kit test runs clean and puts everything back (profile, made profile deleted, Load boxes)? | forever | offline YES | offline `kit` |
+| Q11 | Opening and closing with nothing switched leaves Visions as they were; Quest Vision (no row) on keeps the part; Visions are left out only once a Vision was switched here or a new player's start set them off? | both | offline YES | offline `questkeep` (audit 2026-12-09: the X alone left Quest Vision out) |
+| Q12 | The window closing hides the Shoulder Cam's question, and a yes after the close writes nothing? | both | offline YES | offline `shoulderclose` |
+| Q13 | The switches grey as a fight starts (from PLAYER_REGEN_DISABLED, lockdown still false then), take no clicks, come back after? | both | offline YES; not run in game | offline `fight` |
+| Q14 | Page 0's Edit Mode card: Forever says a layout of Cinematic's own; retail (no layout row, Shoulder Cam keeps yours) says yours are left as they are? | both | offline YES | offline `new` |
 
 ## Plan tree
 - Q4 no bars: Show outside CineMode isn't enough with Auto-hide off; read Letterbox.lua's wanted line (LetterboxExtra) and tick what it needs. Bars up: done.
@@ -31,3 +35,4 @@ Code: Profiles/Welcome.lua (the `if not ns.isRetail` block at the end; retail ke
 | 4 | 2026-12-07 | welcomewin (queue qd340) | page 1's new look (lines, play triangle, Layout name at the edge, Shoulder Cam words without the agreement once agreed) | its lines' overlap check took in the row's own switch (fixed: checked against everything but its row, and under its switch apart) |
 | 5 | 2026-12-07 | welcomewin (queue q32d1) | page 1's look: 0 fail, each line right under its switch (shot 151657) | none |
 | 6 | 2026-12-07 | welcomewin (queue qb910) | not released yet: /cine welcome opens the old window, /cine welcome demo the new one (the old one closing) | none: 0 fail |
+| 7 | 2026-12-09 | offline welcomeforever (forever, retail) | Q11-Q14 (audit fixes); welcomewin's close step now turns Quest Vision off and switches Heal first | Q13 in game (a fight with the window open). Kit, there on ed43c3af before these fixes: `vision` can't get CineMode with the minimap up on the stand-in; started on Shoulder Cam it stops early (452 lines) and doesn't put back |

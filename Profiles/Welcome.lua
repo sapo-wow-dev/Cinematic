@@ -2517,6 +2517,12 @@ do
 			button1 = L["Agree"], button2 = _G.CANCEL or L["Cancel"],
 			OnAccept = function()
 				if InCombatLockdown() then ns.ProfileSwitchBlocked() return end
+				-- (The window closed under it: the close has decided Cameras, so
+				-- nothing written now. OnClose hides this box too.)
+				if not (UI.window and UI.window:IsShown()) then
+					ns.Log("state", "welcome: Shoulder Cam box answered after the close: nothing written")
+					return
+				end
 				ns.db.shoulderCamNoticed = true
 				if ns.ShoulderCamAgree then ns.ShoulderCamAgree() end
 				Ensure()
@@ -2570,6 +2576,7 @@ do
 	local VISION_APPLY = {}
 	local function SetVision(v, on)
 		S.vis[v.key] = on
+		S.touched.visions = true
 		ns.db[v.setting] = on
 		if not next(VISION_APPLY) then
 			for _, each in ipairs(ns.VISION_LIST or {}) do VISION_APPLY[each.setting] = each.Apply or false end
@@ -2893,9 +2900,13 @@ do
 			return
 		end
 		local pad = PadUI()
+		-- (Greyed in a fight: a click there only said it can't, as the play
+		-- buttons grey. The fight's start and end call Refresh: the window's
+		-- events. The welcome audit 2026-12-09.)
+		local free = not (UI.fight or InCombatLockdown())
 		local function Set(key, value, usable)
 			local row = rows[key]
-			if row then row.control:Set(value, usable) end
+			if row then row.control:Set(value, usable and free) end
 		end
 		Set("fade", S.iface, true)
 		Set("layout", S.layout == "cine", true)
@@ -3174,6 +3185,10 @@ do
 	local function OnClose()
 		if ns.StopShowMe then ns.StopShowMe() end
 		if UI.notice then UI.notice:Hide() end
+		-- (The Shoulder Cam's question goes with the window: answered after the
+		-- close it turned the Shoulder Cam on with Cameras already left out.
+		-- The welcome audit 2026-12-09.)
+		if ns.HidePopup then ns.HidePopup("CINEMATIC_WELCOME_SHOULDER") end
 		PadLeave()
 		-- (Closed on page 0, not agreed: nothing picked or changed, as the old
 		-- box's Cancel. Back at the next login.)
@@ -3186,7 +3201,21 @@ do
 		for _, v in ipairs(VISION_ROWS) do
 			if S.vis[v.key] and rows[v.key] then any = true end
 		end
-		local reload = Part("visions", any)
+		-- (Visions only if one was switched here, or a new player's start set
+		-- them all off, as Cameras and Atmosphere: opening and closing leaves
+		-- the part as it was. And a Vision with no row here (Quest Vision, the
+		-- dev copy's Range Vision) on keeps it: the welcome audit 2026-12-09,
+		-- the X alone left Quest Vision out. Cost: one walk of ns.VISION_LIST
+		-- (about ten) per close.)
+		local reload = false
+		if S.touched.visions then
+			if not any and ns.ModuleWanted("visions") then
+				for _, v in ipairs(ns.VISION_LIST or {}) do
+					if v.part == "visions" and not S.vis[v.key] and ns.db[v.setting] == true then any = true end
+				end
+			end
+			reload = Part("visions", any)
+		end
 		-- (Cameras and Atmosphere only if a row of theirs was switched here:
 		-- opening and closing leaves a part as it was, Camera Wheel and all.)
 		if S.touched.cameras then reload = Part("cameras", S.cams) or reload end
@@ -3227,6 +3256,11 @@ do
 			return false
 		end
 		for _, v in ipairs(VISION_ROWS) do db[v.setting] = false end
+		-- (And the Visions with no row here, Quest and the dev copy's Range:
+		-- every Vision off, so the close can leave the part out.)
+		for _, v in ipairs(ns.VISION_LIST or {}) do
+			if v.part == "visions" then db[v.setting] = false end
+		end
 		db.shoulderCam = false
 		-- (The letterbox up through fights too, its Show in row Always: the
 		-- default's Out of fights took it away as one started, the user
@@ -3376,11 +3410,17 @@ do
 		{ title = "Edit Mode layout", icon = "Interface\\Icons\\INV_Misc_EngGizmos_20",
 			text = "Some features add a layout of Cinematic's own. Yours stay as they are.",
 			tip = "Cinematic layout and the Shoulder Cam use an Edit Mode layout of Cinematic's own. Your own " ..
-				"layouts stay as they are." },
+				"layouts stay as they are.",
+			-- (Where there's no Cinematic layout row (retail): nothing here makes
+			-- a layout, retail's Shoulder Cam keeps yours (ProfileChoices.lua's
+			-- ownprd). The welcome audit 2026-12-09: the card said it did.)
+			noRowText = "Cinematic leaves your Edit Mode layouts as they are.",
+			noRowTip = "Nothing here changes your Edit Mode layout. If you pick one of Cinematic's layouts later, " ..
+				"it's a layout of its own, and yours stay as they are." },
 		{ title = "Removing it", icon = "Interface\\Icons\\Spell_Nature_TimeStop",
 			text = "Before you remove Cinematic, click Reset addon, then Reset EVERYTHING.",
 			tip = "Before you remove Cinematic, click Reset addon on its main settings page, then Reset " ..
-				"EVERYTHING. That deletes its layouts and puts your game settings back." },
+				"EVERYTHING. That deletes any layouts it made and puts your game settings back." },
 	}
 	local AGREE_ICON = 36
 	local function BuildAgree(window)
@@ -3411,12 +3451,15 @@ do
 			card.title:SetMaxLines(2)
 			card.title:SetWidth(CW - 14 - AGREE_ICON - 10 - 12)
 			card.title.fitW, card.title.fitLines = CW - 14 - AGREE_ICON - 10 - 12, 2
-			card.text = Text(card, "GameFontHighlight", L[info.text], SOFT, CW - 28)
+			-- (No layout row on this client: the words that say so. HasLayout once
+			-- per card at Build.)
+			local noRow = info.noRowText and not HasLayout()
+			card.text = Text(card, "GameFontHighlight", L[noRow and info.noRowText or info.text], SOFT, CW - 28)
 			card.text:SetSpacing(3)
 			card.text:SetPoint("TOPLEFT", card.icon, "BOTTOMLEFT", 0, -12)
 			-- (Pointing at the card, its header with it: the details. Dragging it
 			-- still moves the window. Cost: a tooltip per enter, nothing per frame.)
-			local title, tip = L[info.title], L[info.tip]
+			local title, tip = L[info.title], L[noRow and info.noRowTip or info.tip]
 			function card.Tip() return title, tip end
 			card:EnableMouse(true)
 			card:RegisterForDrag("LeftButton")
@@ -3449,6 +3492,7 @@ do
 		if ns.ShoulderCamAgree then ns.ShoulderCamAgree() end
 		ns.Log("state", "welcome: game settings and Shoulder Cam agreed, started on " .. tostring(ns.ActiveProfile()))
 		Read()
+		S.touched.visions = true -- (every Vision set off: the close decides the part)
 		ShowPage(1)
 	end
 
@@ -3509,7 +3553,12 @@ do
 		-- (A fight greys the play buttons; its end brings them back.)
 		window:RegisterEvent("PLAYER_REGEN_DISABLED")
 		window:RegisterEvent("PLAYER_REGEN_ENABLED")
-		window:SetScript("OnEvent", function() if window:IsShown() then Refresh() end end)
+		-- (UI.fight from the event: InCombatLockdown is still false as
+		-- PLAYER_REGEN_DISABLED fires.)
+		window:SetScript("OnEvent", function(_, event)
+			UI.fight = event == "PLAYER_REGEN_DISABLED"
+			if window:IsShown() then Refresh() end
+		end)
 	end
 
 	-- WoW Forever's and retail's welcome window since 2026-12-08 (the user:
@@ -3536,9 +3585,11 @@ do
 		-- Agree. Agreed before (an account's other character, Reset Settings):
 		-- started at once, as the old box wasn't asked twice.)
 		local ask = not ns.ProfileChosen() and not ns.db.gameSettingsNoticeSeen
-		if not ask and not ns.ProfileChosen() and not StartNewPlayer() then return end
+		local started = not ask and not ns.ProfileChosen()
+		if started and not StartNewPlayer() then return end
 		if not UI.window then Build() end
 		if not ask then Read() end
+		if started then S.touched.visions = true end -- (every Vision set off: the close decides the part)
 		UI.window:Show()
 		UI.shownAt = GetTime() -- (the tests: shown this session, closed since or not)
 		ShowPage(ask and 0 or 1)
