@@ -30,6 +30,9 @@ local ns, wow = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc", 
 	issecretvalue = function() return false end
 	parts.Install()
 end)
+-- (No plate styles listed: the stub's Enum.NamePlateStyle walked as a table of
+-- the stub's own functions, and the styles step sorted their nil numbers.)
+Enum = setmetatable({ NamePlateStyle = {} }, { __index = Enum }) -- luacheck: ignore 111
 local now = 100
 local timers, tickers = {}, {}
 GetTime = function() return now end
