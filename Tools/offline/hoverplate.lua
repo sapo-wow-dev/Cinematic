@@ -120,6 +120,9 @@ Check(not p.HoverWanted(), "Nameplates page off: not wanted")
 -- fades back down after the mouse left: it keeps that row, not the plain
 -- look popping in for the fade (the user, 2026-11-23). Gone once faded.
 ns.db.handlePlates = true
+-- (The Mouseover row ticked: a new install's Smart Style rows start
+-- unticked since 2026-12-09, Core.lua's SmartNew.)
+ns.db.mouseoverMarkShow = true
 mouse = nil
 clock = clock + 1
 if ns.PlateRowNow then

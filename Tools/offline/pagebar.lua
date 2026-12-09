@@ -11,9 +11,12 @@
 local client = arg and arg[1] or "forever"
 -- (... pagebar.lua forever HUNTER: played as that class, for the Hunter page.)
 local asClass = arg and arg[2]
-local ns = dofile("Tools/offline/load.lua")(client, nil, asClass and function()
-	UnitClass = function() return asClass:lower(), asClass end
-end or nil)
+local ns = dofile("Tools/offline/load.lua")(client, nil, function()
+	-- (A fresh install with Load Quality of Life ticked: a new install starts
+	-- without it since 2026-12-09, Modules.lua's OFF_FOR_NEW, as check.lua.)
+	rawset(_G, "CinematicDB", { loadQoL = true, resetKept = true })
+	if asClass then UnitClass = function() return asClass:lower(), asClass end end
+end)
 local failed = 0
 local function Check(ok, text)
 	print((ok and "PASS " or "FAIL ") .. text)

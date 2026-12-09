@@ -17,7 +17,11 @@
 -- Says PASS or FAIL per check; exit 1 on any FAIL.
 -- luacheck: push ignore 111 112 113 121 122 143
 local client = arg and arg[1] or "forever"
-local ns = dofile("Tools/offline/load.lua")(client)
+local ns = dofile("Tools/offline/load.lua")(client, nil, function()
+	-- (A fresh install with Load Quality of Life ticked: a new install starts
+	-- without it since 2026-12-09, Modules.lua's OFF_FOR_NEW, as check.lua.)
+	rawset(_G, "CinematicDB", { loadQoL = true, resetKept = true })
+end)
 local L = ns.L
 local failed = 0
 local function Check(ok, text)

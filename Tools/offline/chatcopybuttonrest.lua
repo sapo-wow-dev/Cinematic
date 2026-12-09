@@ -31,6 +31,9 @@ end
 
 -- luacheck: push ignore 111 112 113 121 122
 local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function()
+	-- (A fresh install with Load Quality of Life ticked: a new install starts
+	-- without it since 2026-12-09, Modules.lua's OFF_FOR_NEW, as check.lua.)
+	rawset(_G, "CinematicDB", { loadQoL = true, resetKept = true })
 	clock.Install()
 	CHAT_FRAMES = { "ChatFrame1" }
 	-- (The game's, as far as the flag goes: FloatingChatFrame.lua.)

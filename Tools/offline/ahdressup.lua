@@ -10,6 +10,9 @@
 package.path = "Tools/offline/?.lua;" .. package.path
 local wow = dofile("Tools/offline/wow.lua")
 wow.Install("forever")
+-- (A fresh install with Load Quality of Life ticked: a new install starts
+-- without it since 2026-12-09, Modules.lua's OFF_FOR_NEW, as check.lua.)
+rawset(_G, "CinematicDB", { loadQoL = true, resetKept = true })
 local ns = {}
 for line in io.lines("Cinematic.toc") do
 	line = line:gsub("\r", "")

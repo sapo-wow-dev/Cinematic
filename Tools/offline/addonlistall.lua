@@ -36,6 +36,9 @@ end
 -- The stand-in window, made before the addon loads (as Blizzard_AddOnList is).
 local list, character, updates, generated
 local ns = dofile("Tools/offline/load.lua")(client, toc, function()
+	-- (A fresh install with Load Quality of Life ticked: a new install starts
+	-- without it since 2026-12-09, Modules.lua's OFF_FOR_NEW, as check.lua.)
+	rawset(_G, "CinematicDB", { loadQoL = true, resetKept = true })
 	RELOADUI, OKAY, ALL = "Reload UI", "Okay", "All"
 	list = CreateFrame("Frame", "AddonList")
 	list.OkayButton = CreateFrame("Button", nil, list)

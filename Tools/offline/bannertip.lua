@@ -26,10 +26,11 @@ end)
 
 ns.MakeLazyPages("bannertip test", { { canvas = ns.settingsCanvases.CineMode } })
 
--- (The banner: the Button with a title and a line, its big switch inside.)
+-- (The banner: the Button with a title and an icon, its big switch inside.
+-- Its short line went in 5fecaa66, 2026-12-06: the top row's one line.)
 local banner
 for _, frame in ipairs(wow.frames) do
-	if frame._kind == "Button" and frame.title and frame.line and frame.icon then banner = frame end
+	if frame._kind == "Button" and frame.title and frame.icon and frame.searchSkip then banner = frame end
 end
 Check(banner ~= nil, "the CineMode page's banner is made")
 if banner then
