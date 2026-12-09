@@ -1019,7 +1019,11 @@ local WAKE_EVENTS, UNIT_WAKE_EVENTS
 -- (Asleep but running: dying and coming back are still decided, a frame
 -- later (the game's own handlers first), for what reads ns.scene.dead (the
 -- frames' pass, Frames.lua). Rare events: no cost.)
-local ASLEEP_EVENTS = { PLAYER_DEAD = true, PLAYER_ALIVE = true, PLAYER_UNGHOST = true }
+-- (And a fight's end, decided only when a decision saw the fight
+-- (ns.decideFightSeen: it went to sleep in one): the Calm Timer's cameras
+-- wait from that end, not from whenever it next wakes. The checkup
+-- 2026-12-09, fix card Tools/audits/2026-12-09-director-fight-end.md.)
+local ASLEEP_EVENTS = { PLAYER_DEAD = true, PLAYER_ALIVE = true, PLAYER_UNGHOST = true, PLAYER_REGEN_ENABLED = true }
 local function SetLive(on)
 	if on == live then return end
 	live = on
@@ -1119,7 +1123,7 @@ end
 frame:SetScript("OnEvent", function(_, event)
 	if live then
 		ns.WakeDirector(event)
-	elseif C_Timer and C_Timer.After then
+	elseif C_Timer and C_Timer.After and (event ~= "PLAYER_REGEN_ENABLED" or ns.decideFightSeen) then
 		C_Timer.After(0, AsleepDecide)
 	end
 end)
