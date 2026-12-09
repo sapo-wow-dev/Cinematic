@@ -548,10 +548,16 @@ local function Show(board, words, group, crit, r, g, b, kind, theirs)
 	-- calls, its font object's file, flags and shadow, then its height.)
 	local exact = theirs ~= nil and grow == 1 and (font or db.selfTextFont or "game") == "game"
 		and (db.selfTextEdge or "game") == "game" and MirrorFont() ~= nil
-	if exact then
-		text:SetFontObject(MirrorFont())
+	-- (A mirror's text: its scale back to 1, either look. A crit at our look
+	-- pops by scale in MirrorStep; one cut mid-pop (At most, Clear) came back
+	-- from the pool still popped, and nothing else on this board sets it.
+	-- Audit 2026-12-09, Tools/audits/2026-12-09-self-text-mirror-scale.md.)
+	if theirs then
 		if text.SetTextScale and text.atScale ~= 1 then text:SetTextScale(1) end
 		text.atScale = 1
+	end
+	if exact then
+		text:SetFontObject(MirrorFont())
 	else
 		Edge(text, math.max(4, math.min(120, size)), font) -- (SetFont's top, Forever)
 	end
@@ -606,7 +612,10 @@ local function Show(board, words, group, crit, r, g, b, kind, theirs)
 	end
 	board.live[#board.live + 1] = text
 	text:SetAlpha(1)
-	text.atAlpha, text.atScale = 1, nil -- (Update sets only what changed: its scale asked afresh)
+	-- (Update sets only what changed: its scale asked afresh. A mirror's: set
+	-- to 1 above, kept, so a reused one isn't set again.)
+	text.atAlpha = 1
+	if not text.mirror then text.atScale = nil end
 	text:Show()
 	board.layer:Show()
 	if not board.preview then

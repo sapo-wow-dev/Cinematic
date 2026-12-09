@@ -21,6 +21,7 @@ shift added.
 | Q6 | Does SetFontObject reset a pooled text's SetTextHeight (does the game's start differ after the first message)? Seen in Q5's stacked texts. | stacked rows level, so no | qf469 |
 | Q7 | Crit pop (30-60-30 from the top) and Fountain mode | not seen: no crit in qf469, float mode 1 | |
 | Q8 | A message the mirror can't use (start unread, or the game's 20 up with a kind on another motion): drawn on the screen's board by the worked-out motion, where the game's would be? (audit 2026-12-09, Tools/audits/2026-12-09-self-text-mirror-unread.md; offline only) | open | |
+| Q9 | A mirrored crit at Size 2 cut mid-pop (At most, Clear): the text reused next shows at its own size? (Tools/audits/2026-12-09-self-text-mirror-scale.md; offline only) | open | |
 
 ## Built (2026-12-09, after qf469)
 - Style/SelfTextStyle.lua: the mirror (TheirNew, TwinBottom, MirrorStart, MirrorPlace, MirrorStep). Its own board on
