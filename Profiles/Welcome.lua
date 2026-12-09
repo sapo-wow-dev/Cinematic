@@ -2510,6 +2510,10 @@ do
 	-- turned on yourself stays; its settings are never touched). WoW Forever
 	-- only: retail has no Text on You. Cost: once per flip, one setting and
 	-- its refresh.
+	-- (The mark isn't a profile's (not in ns.DEFAULTS), Text on You is: the
+	-- profile it was turned on on is kept with it, welcomeSelfTextProfile, and
+	-- it's turned off only there. On another, where you may have turned it on
+	-- yourself, the mark just goes. A mark from before it: as before. Audit 2026-12-09.)
 	function SelfTextWith(on)
 		if ns.isRetail or not ns.RefreshSelfTextStyle then return end
 		local db = ns.db
@@ -2517,8 +2521,11 @@ do
 			if db.selfTextStyle == true then return end
 			db.selfTextStyle = true
 			db.welcomeSelfTextOn = true
+			db.welcomeSelfTextProfile = ns.ActiveProfile and ns.ActiveProfile() or nil
 		elseif db.welcomeSelfTextOn then
-			db.welcomeSelfTextOn = nil
+			local where = db.welcomeSelfTextProfile
+			db.welcomeSelfTextOn, db.welcomeSelfTextProfile = nil, nil
+			if where ~= nil and ns.ActiveProfile and where ~= ns.ActiveProfile() then return end
 			if db.selfTextStyle == true then db.selfTextStyle = false end
 		else
 			return
