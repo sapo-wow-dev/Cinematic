@@ -2978,6 +2978,11 @@ ns.PART_HUBS = { { part = "visions", hub = "Visions" }, { part = "style", hub = 
 	{ part = "atmosphere", hub = "Atmosphere" }, { part = "cameras", hub = "Camera" },
 	{ part = "qol", hub = "Quality of life" } } -- (its Wheels band too)
 menu.hidden = {} -- (key -> true: a line not made, a left-out part's or one under it)
+-- Hubs with no line of their own, shown inside the Cinematic page under their
+-- tab instead (menu.HubFrameInto): the user 2026-12-09, "remove style from the
+-- left nav since we have it in this general tab". Not menu.hidden: their pages
+-- are there, ns.OpenOptions opens them on the Cinematic page.
+menu.inPage = { Style = true }
 -- Whether a line's page is a left-out part's (its hub, or a line under it).
 function menu.LeftOut(key, parent)
 	if parent then return menu.hidden[parent] == true end
@@ -3009,6 +3014,8 @@ do
 			menu.hidden[entry.key] = true
 			return
 		end
+		-- (A hub shown in the Cinematic page: no line; subpages keeps its frame.)
+		if menu.inPage[entry.key] and not entry.parent then return end
 		if category and Settings and Settings.RegisterCanvasLayoutSubcategory then
 			local parentSub = entry.parent and subpages[entry.parent] or category
 			local sub = Settings.RegisterCanvasLayoutSubcategory(parentSub, entry.frame, entry.shown)
@@ -3164,6 +3171,7 @@ do
 		-- (A tab (Name Style): its icon's line, Nameplate Names'. 2026-11-16.)
 		local key = menu.lineOf[hubName .. "|" .. english] or (tabOf and menu.lineOf[hubName .. "|" .. tabOf])
 			or hubName
+		if menu.inPage[hubName] then return end -- (no line: shown in the Cinematic page)
 		local category = subpages[key]
 		if type(category) ~= "table" or menu.hidden[key] then return end -- (no line: its part left out)
 		-- (Its groups opened only, 2026-11-16: the list's SetCurrentCategory lit
@@ -3971,6 +3979,8 @@ function menu.MakePageBar(parent, box, opts)
 					end
 					for _, item in ipairs(menu.HubMenuItems(step.list, step.band)) do Add(root, item) end
 				end)
+			elseif step.back and ns.ShowHubTab then
+				ns.ShowHubTab(step.back)
 			elseif step.open ~= nil then
 				ns.OpenOptions(step.open ~= "" and step.open or nil)
 			end
@@ -4147,10 +4157,8 @@ do
 			{ "Self Text Style", "Interface\\Icons\\Spell_Holy_PowerWordShield", label = "Text on You",
 				section = "Combat Text", tabOf = "Combat Text Style" },
 		} },
-		-- (Cameras: what everyone has; Dev: the dev copy's own, to the right)
 		-- (master: Enable Cameras; its pages with no switch of their own show Off with it)
-		{ name = "Camera", master = "cameraModes", colors = { Cameras = { 0.35, 0.6, 0.9 }, ["Special Cams"] = { 0.55, 0.45, 0.9 },
-			Dev = { 0.85, 0.3, 0.25 } },
+		{ name = "Camera", master = "cameraModes", colors = { Cameras = { 0.35, 0.6, 0.9 }, ["Special Cams"] = { 0.55, 0.45, 0.9 } },
 			pages = {
 			-- (In no section, a band of its own at the top: Enable Cameras is the
 			-- hub's master, Shoulder and Skyriding Cam under it too: Core.lua's PAGE_SWITCH.)
@@ -4172,7 +4180,8 @@ do
 			end, section = "Special Cams" },
 			-- (Special Cams, 2026-11-15: the two that change how the camera follows you as you play.)
 			{ "Shoulder Cam", "Interface\\Icons\\INV_Shoulder_02", section = "Special Cams" }, -- (ShoulderCam.lua)
-			{ "Camera Settings", "Interface\\Icons\\Trade_Engineering", dev = true, section = "Dev" }, -- (settings no script step uses)
+			-- (Camera Settings: the Dev hub's since 2026-12-09, so the Camera hub
+			-- shows what players see.)
 		} },
 		-- (label: the name on its icon, when the page is registered under another)
 		-- (the look and the sound: the visual effects' pages, then Audio)
@@ -4377,6 +4386,9 @@ do
 			{ "Demo Commands", "Interface\\Icons\\INV_Misc_Film_01", dev = true }, -- (DemoHub.lua)
 			{ "Minimap Copy", "Interface\\Icons\\INV_Misc_Map_01", dev = true }, -- (MinimapCopy.lua)
 			{ "Module Editor", "Interface\\Icons\\INV_Misc_Wrench_01", dev = true }, -- (ModuleEditor.lua)
+			-- (Camera settings no script step uses, a tab per camera: out of the
+			-- Camera hub 2026-12-09, the user's pick, so that hub is the players'.)
+			{ "Camera Settings", "Interface\\Icons\\Trade_Engineering", dev = true }, -- (settings no script step uses)
 		} },
 	}
 	-- Pages sharing one icon, a folder tab each, where this client has more
@@ -5449,6 +5461,41 @@ do
 		frame:Hide() -- (made shown, its OnShow would never come as the list shows it)
 		menu.Add(key, frame, label, parentKey)
 	end
+	-- A hub shown inside the Cinematic page (menu.inPage: Style, no line of its
+	-- own since 2026-12-09, the user: "remove style from the left nav since we
+	-- have it in this general tab"): its frame lent to holder under the page's
+	-- tabs, as a line lends it (menu.HubLine), at the page picked (tile) or the
+	-- one it had. menu.HubFrameOut hands it back. Per open, no tables but kept.
+	function menu.HubFrameInto(hubName, holder, tile)
+		local hub
+		for _, each in ipairs(HUBS) do
+			if each.name == hubName then hub = each break end
+		end
+		local hubFrame = hub and hub.frame
+		if not hubFrame then return false end
+		if hub.heldBy and hub.heldBy ~= holder then
+			local onHide = hub.heldBy:GetScript("OnHide")
+			if onHide then onHide(hub.heldBy) end
+		end
+		hub.heldBy = holder
+		if hubFrame:GetParent() ~= holder then
+			hubFrame:SetParent(holder)
+			hubFrame:ClearAllPoints()
+			hubFrame:SetAllPoints(holder)
+		end
+		hubFrame:Show()
+		if tile then Select(tile) elseif not hub.current and hub.tiles[1] then Select(hub.tiles[1]) end
+		return true
+	end
+	function menu.HubFrameOut(hubName, holder)
+		for _, hub in ipairs(HUBS) do
+			if hub.name == hubName then
+				if hub.heldBy == holder then hub.heldBy = nil end
+				if hub.frame and hub.frame:GetParent() == holder then hub.frame:Hide() end
+				return
+			end
+		end
+	end
 	-- A line clicked opens its page again (2026-12-06, the user: Addons >
 	-- Loaded, then Addons clicked, and Loaded stayed): after the game's own
 	-- click, the line's page picked: a hub's
@@ -5633,7 +5680,8 @@ do
 	function menu.HubPath(hub)
 		-- (Cinematic: a plain link to its page. Its list of the left list's top
 		-- lines gone 2026-12-06, the user: "we have the left nav panel".)
-		local steps = { { text = L["Cinematic"], open = "" } }
+		-- (A hub in the Cinematic page (menu.inPage): its tab's overview again.)
+		local steps = { { text = L["Cinematic"], open = "", back = menu.inPage[hub.name] and hub.name or nil } }
 		for _, each in ipairs(HUBS) do
 			-- (A hub over this one: its pages' list too, where it has any.)
 			if each.name == hub.under then
@@ -7271,7 +7319,53 @@ local function CreateRevealPanel()
 			ShowTab(picked)
 		end
 	end
+	-- A hub with no line (menu.inPage: Style) shown under its tab in the
+	-- overview's place, at the page's full height; the page itself not
+	-- scrolling then (the hub's pages scroll). Picking a tab, its own too,
+	-- brings the overview back. (canvas.hubIn: the hub's name while shown.)
+	-- (On the page's frame, not its scrolling content: the page's whole width,
+	-- as the hub had on its own line; in the content it was 8 px and the
+	-- scroll bar narrower, Menu Lab's past-the-edge findings on every Style
+	-- page. Its top where the tabs' line is with the page at its top, which it
+	-- stays at: with the overview hidden the page is shorter than its view.)
+	canvas.hubHolder = CreateFrame("Frame", nil, canvas)
+	canvas.hubHolder:SetPoint("TOPLEFT", canvas, "TOPLEFT", 0,
+		-(4 + ns.FOLDER_TAB_HEIGHT + 16 + HEADER_H + 1 + 4)) -- (the scroll's inset, the tabs, their line, a gap)
+	canvas.hubHolder:SetPoint("BOTTOMRIGHT", canvas, "BOTTOMRIGHT", 0, 0)
+	canvas.hubHolder:SetFrameLevel(canvas.scroll:GetFrameLevel() + 2)
+	canvas.hubHolder.searchSkip = true -- (its pages are searched as their own)
+	canvas.hubHolder:Hide()
+	function canvas.HideHubIn()
+		if not canvas.hubIn then return end
+		menu.HubFrameOut(canvas.hubIn, canvas.hubHolder)
+		canvas.hubIn = nil
+		canvas.hubHolder:Hide()
+		overview:SetShown(picked < SETTINGS_TAB)
+	end
+	-- (The page left (another page picked, the window shut): the hub put away,
+	-- so the Cinematic page opens on its overview next, as a click on its line
+	-- or a path's Cinematic means.)
+	canvas:HookScript("OnHide", canvas.HideHubIn)
+	function canvas.ShowHubIn(hubName)
+		local index
+		for i, section in ipairs(SECTIONS) do
+			if section[1] == hubName then index = i end
+		end
+		if not index then return false end
+		PickTab(index)
+		canvas.hubHolder:Show()
+		if not menu.HubFrameInto(hubName, canvas.hubHolder) then
+			canvas.hubHolder:Hide()
+			return false
+		end
+		canvas.hubIn = hubName
+		overview:Hide()
+		canvas.scroll:SetVerticalScroll(0)
+		FitContentHeight(content)
+		return true
+	end
 	function PickTab(i)
+		canvas.HideHubIn()
 		picked = i
 		canvas.favSync()
 		ShowTab(i)
@@ -7296,7 +7390,7 @@ local function CreateRevealPanel()
 
 	canvas:SetScript("OnShow", PageShown(function()
 		Refresh()
-		if picked < SETTINGS_TAB then FillOverview() end
+		if picked < SETTINGS_TAB and not canvas.hubIn then FillOverview() end
 	end, content))
 	end
 	local MakeReveal = lazyPages.Add(canvas, "CineMode", MakeBody)
@@ -7333,6 +7427,21 @@ local function CreateRevealPanel()
 	function ns.ShowProfilesTab()
 		MakeReveal("the Profiles tab")
 		if canvas.showProfiles then canvas.showProfiles() end
+	end
+	-- (A hub with no line (menu.inPage: Style) or one of its pages asked for,
+	-- ns.OpenOptions: the Cinematic page at its tab, the hub in it, made first.)
+	function ns.ShowHubInPage(hubName)
+		MakeReveal("the " .. tostring(hubName) .. " hub")
+		return canvas.ShowHubIn and canvas.ShowHubIn(hubName) or false
+	end
+	-- (Whether that hub shows in the page now: the tests'.)
+	function ns.HubInPage() return canvas.hubIn end
+	-- (A hub's tab with its overview: the in-page hub's path's Cinematic step.)
+	function ns.ShowHubTab(hubName)
+		MakeReveal("the " .. tostring(hubName) .. " tab")
+		for i, section in ipairs(canvas.hubSections or {}) do
+			if section[1] == hubName and canvas.PickTab then canvas.PickTab(i) end
+		end
 	end
 	-- (The Keybinds page asked for (a link, a favorite, /cine): Settings > Keybinds.)
 	function ns.ShowKeybindsTab()
@@ -23364,6 +23473,12 @@ function ns.OpenOptions(page)
 		if ns.ShowUnloadedTab then ns.ShowUnloadedTab() end
 		page, hubName, asked = nil, nil, nil
 	end
+	-- (A hub with no line (menu.inPage, Style): the Cinematic page, the hub
+	-- under its tab at the page HubTab picked.)
+	if page and menu.inPage[page] and ns.ShowHubInPage then
+		ns.ShowHubInPage(page)
+		page, hubName = nil, nil
+	end
 	-- (A hub's icon: opened on its own line in the left list, lit there.)
 	local line = hubName and menu.lineNow[hubName]
 	-- (ns.testFakeFight: BlockedLineTest.lua takes the fight path out of one.)
@@ -23556,7 +23671,8 @@ end
 -- with none shown. (DevReload.lua: reopened after a reload.)
 function ns.ShownOptionsPage()
 	for _, page in ipairs(searchPages) do
-		if page.key and ns.Flag(page.canvas:IsVisible()) then
+		-- (The Cinematic page holding a hub (menu.inPage): the hub's page shown.)
+		if page.key and not (page.canvas == mainCanvas and mainCanvas.hubIn) and ns.Flag(page.canvas:IsVisible()) then
 			-- (A hub's band pages share one canvas: the band it shows.)
 			return page.canvas.bandShown or page.key, page.canvas.scroll
 		end

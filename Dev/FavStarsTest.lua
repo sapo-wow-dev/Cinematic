@@ -1226,9 +1226,10 @@ local function HubChips(r)
 	if panel and panel:IsShown() and HideUIPanel and not InCombatLockdown() then pcall(HideUIPanel, panel) end
 end
 
--- Style one short line (2026-12-05: hidden with redirectCategory it cost
--- gamepad blocked lines, stylelinepad): its line drawn and lit on its pages,
--- nothing under it, its pages opening by code with their path; Combat Text an
+-- Style in the Cinematic page (2026-12-09: no line of its own; hidden with
+-- redirectCategory a line cost gamepad blocked lines, stylelinepad): its pages
+-- opening by code under the page's Style tab with their path, the Cinematic
+-- line lit, the path's Cinematic back to the tab's overview; Combat Text an
 -- Interface > Info icon, Text on You its tab (Forever); the Cinematic page's
 -- Theme button opening Themes.
 local function StyleLine(r)
@@ -1246,7 +1247,9 @@ local function StyleLine(r)
 		end
 		return false
 	end
-	local style = ns.TestLineCategory("Style")
+	-- (No Style line since 2026-12-09, the user: "remove style from the left
+	-- nav since we have it in this general tab". The Style hub shows in the
+	-- Cinematic page under its Style tab; the Cinematic line lit.)
 	ns.OpenOptions("Style Themes")
 	r:Sleep(0.8)
 	local bar = BarOf("Style Themes")
@@ -1254,18 +1257,56 @@ local function StyleLine(r)
 	r:Verdict((ns.ShownOptionsPage and ns.ShownOptionsPage()) == "Style Themes" and
 		path:find("^" .. L["Cinematic"] .. " > " .. L["Style"] .. " > ") ~= nil,
 		("Style Themes opens by code: page %s, path %s"):format(tostring(ns.ShownOptionsPage and ns.ShownOptionsPage()), path))
-	r:Verdict(Current() == style, "the Style line lit (the settings' current category)")
-	local under = 0
+	r:Verdict(ns.HubInPage and ns.HubInPage() == "Style", "in the Cinematic page's Style tab: "
+		.. tostring(ns.HubInPage and ns.HubInPage()))
+	r:Verdict(ns.settingsCategory ~= nil and Current() == ns.settingsCategory,
+		"the Cinematic line lit (the settings' current category)")
+	local styleLines = {}
 	local list = panel and panel.GetCategoryList and panel:GetCategoryList()
 	for _, element in ipairs(list and list.elementList or {}) do
 		local category = element.data and element.data.category
-		if category and category.GetParentCategory and category:GetParentCategory() == style then under = under + 1 end
+		local name = category and category.GetName and category:GetName()
+		if name == L["Style"] then styleLines[#styleLines + 1] = name end
 	end
-	r:Verdict(style ~= nil and Listed(style) and under == 0,
-		("Style one line in the left list (%s), no lines under it (%d)"):format(tostring(style and Listed(style)), under))
+	r:Verdict(#styleLines == 0 and Listed(ns.settingsCategory), ("no Style line in the left list (%d), Cinematic's listed %s")
+		:format(#styleLines, tostring(Listed(ns.settingsCategory))))
+	-- (Placed under the page's tabs, the page's full height: no outer scroll.)
+	local main = ns.settingsCanvases and ns.settingsCanvases.CineMode
+	local holder = main and main.hubHolder
+	local tabBottom = main and main.settingsTab and main.settingsTab:GetBottom()
+	local top, bottom = holder and holder:GetTop(), holder and holder:GetBottom()
+	local viewBottom = main and main:GetBottom()
+	local range = main and main.scroll and main.scroll:GetVerticalScrollRange()
+	r:Verdict(top and tabBottom and top <= tabBottom + 0.5 and bottom and viewBottom and bottom >= viewBottom - 1
+		and (range or 99) <= 20, ("the hub under the tabs (top %s, tabs' bottom %s), down to the page's bottom (%s, view %s), "
+		.. "outer scroll %s"):format(tostring(top), tostring(tabBottom), tostring(bottom), tostring(viewBottom), tostring(range)))
+	local hubOver = bar and BarOverlaps(bar) or {}
+	r:Verdict(#hubOver == 0, "the hub's top line overlaps nothing: " .. (#hubOver == 0 and "none" or table.concat(hubOver, "; ")))
 	if ns.padTestBox then ns.padTestBox:Hide() end
-	r:Shot("Style Themes, the Style line lit and folded")
+	r:Shot("Style Themes in the Cinematic page's Style tab, no Style line")
 	if ns.padTestBox then ns.padTestBox:Show() end
+	-- (The path's Cinematic: the Style tab's overview again.)
+	local back
+	for _, crumb in ipairs(bar and bar.crumbs or {}) do
+		if crumb:IsShown() and crumb.step and crumb.step.back == "Style" then back = crumb end
+	end
+	if back then
+		back:Click()
+		r:Sleep(0.5)
+	end
+	-- (The Cinematic page reads as "CineMode", its searchPages key: q8a2c.)
+	r:Verdict(back ~= nil and ns.HubInPage() == nil and (ns.ShownOptionsPage and ns.ShownOptionsPage()) == "CineMode",
+		("the path's Cinematic clicked: the Style tab's overview (hub %s, page %q)"):format(
+		tostring(ns.HubInPage()), tostring(ns.ShownOptionsPage and ns.ShownOptionsPage())))
+	if ns.padTestBox then ns.padTestBox:Hide() end
+	r:Shot("the path's Cinematic clicked: the Style tab's overview")
+	if ns.padTestBox then ns.padTestBox:Show() end
+	-- (An Open » on that overview: the Interface band's page, in the tab.)
+	ns.OpenOptions("Unit Style")
+	r:Sleep(0.8)
+	r:Verdict(ns.HubInPage() == "Style" and (ns.ShownOptionsPage and ns.ShownOptionsPage()) == "Unit Style",
+		("Unit Frames asked for: in the tab again (hub %s, page %s)"):format(tostring(ns.HubInPage()),
+		tostring(ns.ShownOptionsPage and ns.ShownOptionsPage())))
 	ns.OpenOptions("Combat Text Style")
 	r:Sleep(0.8)
 	local ctBar = BarOf("Combat Text Style")
@@ -1296,7 +1337,7 @@ local function StyleLine(r)
 	r:Sleep(0.8)
 	-- (No Theme button on the Cinematic page since 2026-12-06, the user.)
 	local shownPage = ns.ShownOptionsPage and ns.ShownOptionsPage()
-	r:Verdict(ns.themeLinkButton == nil and shownPage == "",
+	r:Verdict(ns.themeLinkButton == nil and shownPage == "CineMode",
 		"the Cinematic page shown, no Theme button: " .. tostring(shownPage))
 	r:Shot("the Cinematic page's top line, no Theme button")
 	if kitBox then kitBox:Show() end
@@ -1545,7 +1586,7 @@ ns.TestKit.Define({
 			handsOff = true, run = BandList },
 		{ key = "blockedways", title = "which page opens print Interface action failed, 3 tries each",
 			handsOff = true, run = BlockedWays },
-		{ key = "styleline", title = "Style: no left-list line, Combat Text in Interface, the Theme button",
+		{ key = "styleline", title = "Style: in the Cinematic page's Style tab, no left-list line, Combat Text in Interface",
 			handsOff = true, run = StyleLine },
 		-- (Style and Quality of Life left out (q262c: loadparts runs left them so):
 		-- their Generals not made. Loaded for the next step, one Reload; put back at

@@ -279,6 +279,43 @@ for _, page in ipairs({ "Style General", "Style Themes", "Unit Style", "Tint Sty
 	local path = styleBar and Shown(styleBar) or "none"
 	Check(path:find("^Cinematic > " .. (L["Style"] or "Style") .. " > ") ~= nil, page .. " opens, its path: " .. path)
 end
+-- (No Style line since 2026-12-09, the user: "remove style from the left nav
+-- since we have it in this general tab". Its hub shows in the Cinematic page
+-- under the Style tab, in the overview's place; the path's Cinematic, or the
+-- tab picked again, brings the overview back.)
+do
+	Open("Unit Style")
+	local main = ns.settingsCanvases and ns.settingsCanvases.CineMode
+	local holder = main and main.hubHolder
+	local canvas = ns.SettingsPageCanvas and ns.SettingsPageCanvas("Unit Style")
+	local hubFrame = canvas and canvas:GetParent()
+	hubFrame = hubFrame and hubFrame:GetParent()
+	Check(ns.HubInPage and ns.HubInPage() == "Style", "Unit Style asked for: the Style hub in the Cinematic page: "
+		.. tostring(ns.HubInPage and ns.HubInPage()))
+	Check(holder ~= nil and hubFrame ~= nil and hubFrame:GetParent() == holder and holder:IsShown()
+		and hubFrame:IsShown(), "the Style hub's frame lent to the page's holder, shown")
+	local tabs = main and main.hubSections or {}
+	local styleTab
+	for i, section in ipairs(tabs) do if section[1] == "Style" then styleTab = i end end
+	Check(styleTab ~= nil, "the Cinematic page has a Style tab: " .. tostring(styleTab))
+	Check(not (ns.ShownOptionsPage and ns.ShownOptionsPage() == "CineMode"),
+		"the page shown reads as the Style page, not the Cinematic page: " .. tostring(ns.ShownOptionsPage and ns.ShownOptionsPage()))
+	local bar = hubFrame and hubFrame.pageBar
+	if bar then bar.Paint() end
+	local back
+	for _, crumb in ipairs(bar and bar.crumbs or {}) do
+		if crumb:IsShown() and crumb.step and crumb.step.back == "Style" then back = crumb end
+	end
+	Check(back ~= nil and back.text:GetText() == (L["Cinematic"] or "Cinematic"), "the path's Cinematic goes back to the Style tab")
+	if back then back:GetScript("OnClick")(back) end
+	Check(ns.HubInPage() == nil and holder and not holder:IsShown() and hubFrame and not hubFrame:IsShown(),
+		"Cinematic clicked: the Style tab's overview again, the hub put away")
+	Open("Style")
+	Check(ns.HubInPage() == "Style" and hubFrame and hubFrame:GetParent() == holder, "Style asked for: the hub again")
+	if main and main.PickTab and styleTab then main.PickTab(styleTab) end
+	Check(ns.HubInPage() == nil, "the Style tab picked again: its overview")
+	if main and main.PickTab then main.PickTab(1) end
+end
 local function HubOf(page)
 	for _, icon in ipairs(ns.HubIcons("UI Manager")) do
 		if icon.name == page then return icon end
