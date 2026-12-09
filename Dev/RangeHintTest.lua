@@ -57,6 +57,59 @@ local function State(r, label)
 	return st
 end
 
+-- The plateart steps share one body: plateart keeps it here, plateart2 calls
+-- it, and it draws PlateArt2's list when its step is plateart2.
+local PlateArtRun
+local function KeepPlateArt(fn) PlateArtRun = fn return fn end
+-- Round 2's candidates (ours first again, to compare). Names from the game
+-- code's 3,648 atlases (Blizzard_NamePlates, action bars, frames, gamepad).
+local function PlateArt2(ours)
+	local function Corners4(base, names)
+		local t = {}
+		for i, n in ipairs(names) do t[i] = base .. n end
+		return t
+	end
+	return {
+		ours,
+		{ id = "npselected", kind = "frame", atlas = "UI-HUD-Nameplates-Selected", pad = 3,
+			what = "the game's own selected-target nameplate border" },
+		{ id = "npdeselected", kind = "frame", atlas = "ui-hud-nameplates-deselected-overlay", pad = 0,
+			what = "the game's nameplate deselected overlay" },
+		{ id = "npaggro", kind = "frame", atlas = "UI-HUD-Nameplates-Aggro-Flare", pad = 4,
+			what = "the game's nameplate aggro flare, round the bar" },
+		{ id = "nptargeted", kind = "single", atlas = "ui-hud-nameplates-targetedbyenemy",
+			what = "the game's nameplate 'targeted by enemy' mark, over the plate" },
+		{ id = "nplevelsel", kind = "single", atlas = "ui-hud-nameplates-levelindicator-rectangle-selected",
+			what = "the game's selected level box, over the plate" },
+		{ id = "npglowadd", kind = "frame", file = "Interface\\Tooltips\\Nameplate-Glow", blend = "ADD",
+			what = "Tooltips\\Nameplate-Glow drawn additive (its black drops out?)" },
+		{ id = "petautocast", kind = "frame", atlas = "UI-HUD-ActionBar-PetAutoCast-Corners", pad = 6,
+			what = "action bar pet autocast corners, round the bar" },
+		{ id = "conduitcorners", kind = "frame", atlas = "ConduitIconFrame-Corners", pad = 6,
+			what = "conduit icon frame corners, round the bar" },
+		{ id = "bartarget", kind = "frame", atlas = "UI-HUD-ActionBar-Target-Highlight", pad = 4,
+			what = "action button target highlight, round the bar" },
+		{ id = "pandemic", kind = "frame", atlas = "UI-CooldownManager-PandemicBorder", pad = 4,
+			what = "Cooldown Manager pandemic border, round the bar" },
+		{ id = "diamondfocus", kind = "frame", atlas = "gamepad-uiframediamondmetal-focus-small", pad = 6,
+			what = "gamepad diamond-metal focus frame, round the bar" },
+		{ id = "diamondmetal", kind = "corners4", what = "diamond-metal frame corners",
+			atlases = Corners4("UI-Frame-DiamondMetal-Corner", { "TopLeft", "TopRight", "BottomLeft", "BottomRight" }) },
+		{ id = "forgecorner", kind = "corners", atlas = "ForgeBorder-CornerTopRight", src = "TR", what = "Forge border corner" },
+		{ id = "stonecorner", kind = "corners", atlas = "StoneFrameCorner-TopLeft", src = "TL", what = "stone frame corner" },
+		{ id = "advcorner", kind = "corners", atlas = "AdventuresFrame-Corner-Small-TopLeft", src = "TL",
+			what = "Adventures small frame corner" },
+		{ id = "reticleind", kind = "single", atlas = "gamepad-reticletargeting-indicator-x1",
+			what = "gamepad reticle targeting indicator, over the plate" },
+		{ id = "npearrow", kind = "single", atlas = "NPE_ArrowDown", what = "new player tutorial arrow down, over the plate" },
+		{ id = "npearrowglow", kind = "single", atlas = "NPE_ArrowDownGlow", what = "new player tutorial arrow down glow" },
+		{ id = "navarrow", kind = "single", atlas = "Navigation-Tracked-Arrow", what = "waypoint tracked arrow, over the plate" },
+		{ id = "radialpointer", kind = "single", atlas = "Radial_Wheel_Select_Pointer", what = "radial wheel select pointer" },
+		{ id = "crosshairinspect", kind = "single", atlas = "crosshair_inspect_32", what = "inspect crosshair, over the plate" },
+		{ id = "questglow", kind = "single", atlas = "UI-QuestPoi-OuterGlow", what = "quest POI outer glow, over the plate" },
+	}
+end
+
 ns.TestKit.Define({
 	name = "rangehint", key = "rangeHintTest", title = "Range Vision",
 	about = "A mark under your character while your target is out of your spell's range (Visions/RangeHint.lua)",
@@ -2928,6 +2981,443 @@ ns.TestKit.Define({
 				tostring(RH and RH.Chosen()), tostring(ns.db[ns.RangeHintSpellKey()]),
 				#mine > 0 and table.concat(mine, ", ") or "none"))
 		end },
+		-- (The user, 2026-12-09: "for range vision nameplate, is there any in
+		-- game art asset we can use?" Offline, the art export showed some
+		-- candidates but couldn't open the atlases' sheets (BLP encoding 3) or say
+		-- where each atlas sits on its sheet. So each candidate is drawn as
+		-- brackets on the target's real plate, one shot each, with
+		-- GetAtlasInfo's size and sheet logged. Our own corners go first to
+		-- compare against. Same holder as the live look: a UIParent frame
+		-- anchored only to the plate's bar, rule forever.plate.line-end-not-ours.
+		-- No shot background: a panel on UIParent covers the plate, run q4dc8.)
+		-- (Run qabdc, by eye at Forever's plate size: clear = ThinBorder2-Corner
+		-- (bold white, tints), gamepad-targeting-overlay (gold reticle ring),
+		-- the gold diamond, Adventures-Target-Indicator (red arrow). Poor:
+		-- GlowBorder-Corner and Nameplate-Glow have black fills (no alpha); the
+		-- RAF corners are dark studs, too small to read; the realm corner and
+		-- slot-frame-select need slicing, stretched whole they're bars.)
+		{ key = "plateart", title = "the game's own art as nameplate brackets (probe, one shot each)",
+			proven = "qafab 2026-12-09 15/15 drawn, ours live, same target, 0 errors", run = KeepPlateArt(function(r)
+			local function Ready()
+				local plate = C_NamePlate.GetNamePlateForUnit("target")
+				-- (Not one someone else fights: run qa6af's gorilla was killed by
+				-- another player halfway, the last 8 shots a corpse's name.)
+				return UnitExists("target") and UnitCanAttack("player", "target") and not UnitIsDead("target")
+					and not (UnitIsTapDenied and UnitIsTapDenied("target"))
+					and plate ~= nil and (not ns.Reachable or ns.Reachable(plate)) and "ok"
+			end
+			r:WaitFor("Target a living enemy nobody else is fighting (don't attack), with its nameplate on screen. About a minute of shots follows, nothing more to do.",
+				{ handsOff = Ready() and true or nil, check = Ready })
+			local plate = C_NamePlate.GetNamePlateForUnit("target")
+			local uf = plate and plate.UnitFrame
+			local bar = uf and (uf.healthBar or (uf.HealthBarsContainer and uf.HealthBarsContainer.healthBar) or uf.name or uf)
+			if not bar then return r:Fail("no bar on the target's plate") end
+			local guid = UnitGUID("target")
+			local holder = _G.CinematicPlateArtProbe or CreateFrame("Frame", "CinematicPlateArtProbe", UIParent)
+			holder:SetFrameStrata("LOW")
+			holder:ClearAllPoints()
+			local okHang, hangErr = pcall(function()
+				holder:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, 0)
+				holder:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 0, 0)
+			end)
+			if not okHang then return r:Fail("can't hang on the plate: " .. tostring(hangErr)) end
+			holder:Show()
+			holder.tex = holder.tex or {}
+			for i = 1, 8 do holder.tex[i] = holder.tex[i] or holder:CreateTexture(nil, "ARTWORK", nil, i > 4 and 1 or 0) end
+			-- (Range Vision's own brackets out of the shots while this runs; put back below and in finish.)
+			local live = _G.CinematicRangePlateLooks
+			if live then live:SetAlpha(0) end
+			-- (The candidates drawn as the look would: its color, its corner size,
+			-- its spacing, read off the live brackets in ours' shot below.)
+			local shape = { x = 6, y = 4, size = 12 }
+
+			local MAX_SINGLE, PAD = 40, 8 -- (px: a single mark's longest side; a frame's reach)
+			-- src: which corner (or side) the art itself shows, so it's flipped onto the other three.
+			local CANDIDATES = {
+				-- (Ours: the live look itself, its Test walk, not a copy. Run qe248's
+				-- copy was untinted, the normal art not the thin, and closed in: the
+				-- user, 2026-12-09, "how come ours doesnt look right".)
+				{ id = "ours", kind = "live", what = "Range Vision's own brackets, live (its Test walk, out of range)" },
+				{ id = "thinborder", kind = "corners", file = "Interface\\COMMON\\ThinBorder2-Corner", src = "TL",
+					what = "COMMON\\ThinBorder2-Corner (8 px)" },
+				{ id = "glowborder", kind = "corners", file = "Interface\\COMMON\\GlowBorder-Corner", src = "TL",
+					what = "COMMON\\GlowBorder-Corner (16 px)" },
+				{ id = "realmcorner", kind = "corners", atlas = "gamepad-glues-realmselect-uprightcorner", src = "TR",
+					what = "gamepad realm list's upper right corner" },
+				{ id = "rafsplash", kind = "corners4", what = "Recruit a Friend splash corner brackets", atlases = {
+					"RecruitAFriend_Splash_CornerBracket_LeftTop", "RecruitAFriend_Splash_CornerBracket_RightTop",
+					"RecruitAFriend_Splash_CornerBracket_LeftBottom", "RecruitAFriend_Splash_CornerBracket_RightBottom" } },
+				{ id = "rafclaim", kind = "corners4", what = "Recruit a Friend claim pane corner brackets", atlases = {
+					"RecruitAFriend_ClaimPane_CornerBracket_LeftTop", "RecruitAFriend_ClaimPane_CornerBracket_RightTop",
+					"RecruitAFriend_ClaimPane_CornerBracket_LeftBottom", "RecruitAFriend_ClaimPane_CornerBracket_RightBottom" } },
+				{ id = "rafreward", kind = "corners4", what = "Recruit a Friend reward pane corner brackets", atlases = {
+					"RecruitAFriend_RewardPane_CornerBracket_LeftTop", "RecruitAFriend_RewardPane_CornerBracket_RightTop",
+					"RecruitAFriend_RewardPane_CornerBracket_LeftBottom", "RecruitAFriend_RewardPane_CornerBracket_RightBottom" } },
+				{ id = "profbracket", kind = "sides", atlas = "Professions-Results-Bracket", src = "L",
+					what = "Professions results bracket, each side (which side the art is: by eye)" },
+				{ id = "slotselect", kind = "frame", atlas = "gamepad-actionbar-slot-frame-select",
+					what = "gamepad action slot's selected frame, round the bar" },
+				{ id = "nameplateglow", kind = "frame", file = "Interface\\Tooltips\\Nameplate-Glow",
+					what = "Tooltips\\Nameplate-Glow, round the bar" },
+				{ id = "adventures", kind = "single", atlas = "Adventures-Target-Indicator", what = "Adventures target indicator, over the plate" },
+				{ id = "padhostile", kind = "single", atlas = "gamepad-targeting-hostile", what = "gamepad targeting: hostile, over the plate" },
+				{ id = "padoverlay", kind = "single", atlas = "gamepad-targeting-overlay", what = "gamepad targeting overlay, over the plate" },
+				{ id = "largecursor", kind = "single", atlas = "gamepad-largecursor", what = "gamepad large cursor, over the plate" },
+				{ id = "diamondgold", kind = "single", atlas = "gamepad-mapquestlog-cursor-diamond-gold",
+					what = "gamepad map cursor diamond (gold), over the plate" },
+			}
+			if r.step and r.step.key == "plateart2" then CANDIDATES = PlateArt2(CANDIDATES[1]) end
+			-- (platearrows, the user 2026-12-09: gamepad-largecursor "on each left
+			-- and right end", one flipped: > bar <. The art points right, so it's
+			-- the left end's as it is; three ways to judge by eye.)
+			if r.step and r.step.key == "platearrows" then
+				CANDIDATES = { CANDIDATES[1],
+					{ id = "arrowstight", kind = "sides", atlas = "gamepad-largecursor", src = "L",
+						what = "large cursor arrows at both ends, pointing in, tight, its own gold" },
+					{ id = "arrowswide", kind = "sides", atlas = "gamepad-largecursor", src = "L", out = "look",
+						what = "large cursor arrows at both ends, at the brackets' spacing, its own gold" },
+					{ id = "arrowstint", kind = "sides", atlas = "gamepad-largecursor", src = "L", tint = true,
+						what = "large cursor arrows at both ends, tight, tinted the range color" },
+				}
+			end
+			-- (platepointers, the user 2026-12-09: Radial_Wheel_Select_Pointer "at
+			-- both ends" too. Its sliver is a small part of its 84 x 84 square,
+			-- so drawn at the arrows' height and at twice it.)
+			if r.step and r.step.key == "platepointers" then
+				CANDIDATES = { CANDIDATES[1],
+					{ id = "pointerstight", kind = "sides", atlas = "Radial_Wheel_Select_Pointer", src = "L",
+						what = "radial pointers at both ends, pointing in, tight, as tall as the arrows" },
+					{ id = "pointersbig", kind = "sides", atlas = "Radial_Wheel_Select_Pointer", src = "L", scale = 2,
+						what = "radial pointers at both ends, tight, twice as tall" },
+					{ id = "pointerswide", kind = "sides", atlas = "Radial_Wheel_Select_Pointer", src = "L", scale = 2, out = "look",
+						what = "radial pointers at both ends, twice as tall, at the brackets' spacing" },
+				}
+			end
+			-- Each texture's sheet and coords: an atlas's from GetAtlasInfo (so it
+			-- can be flipped), a file's the whole of it.
+			local function Source(atlas, file)
+				if not atlas then return { file = file, l = 0, r = 1, t = 0, b = 1, w = 0, h = 0 } end
+				local info = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas)
+				if not info then return nil end
+				return { file = info.file or info.filename, l = info.leftTexCoord, r = info.rightTexCoord,
+					t = info.topTexCoord, b = info.bottomTexCoord, w = info.width or 0, h = info.height or 0,
+					fileName = info.filename }
+			end
+			local function Fit(w, h, most)
+				if not w or w <= 0 or not h or h <= 0 then return most, most end
+				local s = most / math.max(w, h)
+				return w * s, h * s
+			end
+			local SPOTS = { { "TOPLEFT", -1, 1 }, { "TOPRIGHT", 1, 1 }, { "BOTTOMLEFT", -1, -1 }, { "BOTTOMRIGHT", 1, -1 } }
+			local function Clear()
+				for _, t in ipairs(holder.tex) do
+					t:Hide()
+					t:ClearAllPoints()
+					t:SetTexCoord(0, 1, 0, 1)
+					t:SetVertexColor(1, 1, 1, 1)
+					t:SetAlpha(1)
+					t:SetBlendMode("BLEND")
+				end
+			end
+			-- One corner (or side) of the art onto spot (point, sx, sy), flipped from src.
+			local function Corner(t, src, srcCorner, spot, w, h)
+				local l, rr, tt, b = src.l, src.r, src.t, src.b
+				if (spot[2] > 0) ~= (srcCorner:find("R") ~= nil) then l, rr = rr, l end
+				if (spot[3] < 0) ~= (srcCorner:find("B") ~= nil) then tt, b = b, tt end
+				t:SetTexture(src.file)
+				t:SetTexCoord(l, rr, tt, b)
+				t:SetSize(w, h)
+				t:SetPoint(spot[1], holder, spot[1], spot[2] * shape.x, spot[3] * shape.y)
+				t:Show()
+			end
+			local drew = {}
+			local RL = ns.RangeLooks
+			local function Ours(c)
+				-- (Range Vision on and Brackets picked for the run; the kit puts both back.)
+				local was = ns.db.handleRangeHint
+				r:Set("handleRangeHint", true)
+				r:Set("rangeLookPlate", "brackets")
+				if live then live:SetAlpha(1) end
+				RL.Test(true)
+				r:Sleep(1.0) -- (the walk's first 1.6 s: 3 steps out, brackets wide, eased open by now)
+				local t = RL.frames.corners and RL.frames.corners[1]
+				local lit = t and t:IsVisible() and t:GetAlpha() > 0.05
+				r:Log(("  live brackets: look on %s, lit %s"):format(tostring(RL.On("rangeLookBrackets")), tostring(lit)))
+				if lit then
+					-- (Worked out as PlaceCorners does, not measured: a corner hangs
+					-- on the plate, so GetPoint and GetWidth error, run q0fb7, rule
+					-- all.plate.position-unreadable. Its color is only set, so read.)
+					local function V(key)
+						local look = ns.RangeHintLook
+						local v = look and look[key]
+						if v == nil then v = ns.DEFAULTS[key] end
+						return tonumber(v) or 0
+					end
+					local st = RL.State()
+					local gap = (st.kOf and st.kOf.Brackets or 0) * V("rangeLookBracketsGap")
+					local okC, cr, cg, cb = pcall(t.GetVertexColor, t)
+					if not okC then cr, cg, cb = nil, nil, nil end
+					shape = { x = 6 + gap, y = 4 + gap * 0.6, size = V("rangeLookBracketsCorner"), r = cr, g = cg, b = cb }
+					r:Log(("  gap %.2f (k %.2f), color read %s"):format(gap, st.kOf and st.kOf.Brackets or 0, tostring(okC)))
+					cr, cg, cb = cr or 1, cg or 1, cb or 1
+					r:Log(("  live corner: %s, %.1f px, out %.1f / %.1f, color %.2f %.2f %.2f, plate lift %s"):format(
+						tostring(t:GetTexture()), shape.size, shape.x, shape.y, cr, cg, cb, tostring(st.plateLift)))
+					drew[#drew + 1] = c.id
+					r:Shot(("plate art %s: %s"):format(c.id, c.what))
+				else
+					r:Log("ours: the live brackets didn't show, so no shot; candidates drawn untinted at 6 / 4 px")
+				end
+				RL.Test(false)
+				-- (Range Vision back as it was for the rest: its mark sat on the
+				-- plate in qa6af's later shots. The kit's undo still has the first.)
+				r:Set("handleRangeHint", was or false)
+				r:Sleep(0.3)
+				if live then live:SetAlpha(0) end
+			end
+			-- (Tinted as the look tints its core, only art drawn white or grey:
+			-- colored art multiplied went dark, qa6af's cyan conduit corners vanished.)
+			local TINT = { thinborder = true, glowborder = true, nameplateglow = true, profbracket = true,
+				realmcorner = true, npselected = true, npdeselected = true, npglowadd = true, nptargeted = true,
+				reticleind = true, diamondmetal = true, stonecorner = true, diamondfocus = true }
+			local lost
+			for _, c in ipairs(CANDIDATES) do
+				Clear()
+				if not Ready() or UnitGUID("target") ~= guid then
+					lost = c.id
+					r:Log(("target lost before %s (dead, fought by someone else, plate gone or changed): stopped"):format(c.id))
+					break
+				end
+				if c.kind == "live" then Ours(c) else
+				local ok, why = pcall(function()
+					if c.kind == "corners4" then
+						for i, atlas in ipairs(c.atlases) do
+							local src = Source(atlas)
+							if not src then error("no atlas " .. atlas) end
+							r:Log(("  %s: %d x %d, sheet %s, coords %.3f-%.3f, %.3f-%.3f"):format(atlas, src.w, src.h,
+								tostring(src.fileName or src.file), src.l, src.r, src.t, src.b))
+							local w, h = Fit(src.w, src.h, shape.size)
+							local t = holder.tex[i]
+							t:SetAtlas(atlas, false)
+							t:SetSize(w, h)
+							t:SetPoint(SPOTS[i][1], holder, SPOTS[i][1], SPOTS[i][2] * shape.x, SPOTS[i][3] * shape.y)
+							t:Show()
+						end
+						return
+					end
+					local src = Source(c.atlas, c.file)
+					if not src then error("no atlas " .. c.atlas) end
+					r:Log(("  %s: %d x %d, sheet %s, coords %.3f-%.3f, %.3f-%.3f"):format(c.atlas or c.file, src.w, src.h,
+						tostring(src.fileName or src.file), src.l, src.r, src.t, src.b))
+					if c.kind == "corners" then
+						local w, h = Fit(src.w, src.h, shape.size)
+						for i, spot in ipairs(SPOTS) do
+							Corner(holder.tex[i], src, c.src, spot, w, h)
+							if c.rim then
+								Corner(holder.tex[i + 4], { file = c.rim, l = 0, r = 1, t = 0, b = 1 }, c.src, spot, w, h)
+							end
+						end
+					elseif c.kind == "sides" then
+						local h = (bar:GetHeight() + 2 * PAD) * (c.scale or 1)
+						local w = (src.w > 0 and src.h > 0) and h * src.w / src.h or h * 0.4
+						local out = c.out == "look" and shape.x or 2
+						for i, side in ipairs({ { "RIGHT", "LEFT", -out, "L" }, { "LEFT", "RIGHT", out, "R" } }) do
+							local t = holder.tex[i]
+							local l, rr = src.l, src.r
+							if side[4] ~= c.src then l, rr = rr, l end
+							t:SetTexture(src.file)
+							t:SetTexCoord(l, rr, src.t, src.b)
+							t:SetSize(w, h)
+							t:SetPoint(side[1], holder, side[2], side[3], 0)
+							t:Show()
+						end
+					elseif c.kind == "frame" then
+						local t = holder.tex[1]
+						if c.atlas then t:SetAtlas(c.atlas, false) else t:SetTexture(src.file) end
+						local pad = c.pad or PAD
+						t:SetPoint("TOPLEFT", holder, "TOPLEFT", -pad, pad)
+						t:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", pad, -pad)
+						t:Show()
+					else -- single
+						local w, h = Fit(src.w, src.h, MAX_SINGLE)
+						local t = holder.tex[1]
+						t:SetAtlas(c.atlas, false)
+						t:SetSize(w, h)
+						t:SetPoint("BOTTOM", holder, "TOP", 0, 6)
+						t:Show()
+					end
+					if c.blend then
+						for _, t in ipairs(holder.tex) do t:SetBlendMode(c.blend) end
+					end
+					if shape.r and (TINT[c.id] or c.tint) then
+						for _, t in ipairs(holder.tex) do t:SetVertexColor(shape.r, shape.g, shape.b) end
+					end
+				end)
+				local shown = holder.tex[1]:IsVisible()
+				r:Log(("%s (%s): drawn %s%s, first texture %s / atlas %s"):format(c.id, c.what, tostring(ok),
+					ok and "" or (": " .. tostring(why)), tostring(holder.tex[1]:GetTexture()),
+					tostring(holder.tex[1].GetAtlas and holder.tex[1]:GetAtlas())))
+				if ok and shown then
+					drew[#drew + 1] = c.id
+					r:Sleep(0.6)
+					r:Shot(("plate art %s: %s"):format(c.id, c.what))
+				end
+				end
+			end
+			Clear()
+			holder:Hide()
+			if live then live:SetAlpha(1) end
+			r:Log("drawn and shot: " .. table.concat(drew, ", "))
+			r:Verdict(not lost, lost and ("the same target to the end: lost before " .. lost) or "the same living, untapped target to the end")
+			r:Verdict(#drew > 1, ("game art drawn on the plate: %d of %d candidates (ours included)"):format(#drew, #CANDIDATES))
+			r:Log("by eye: which shots read as brackets round the target, at nameplate size")
+		end) },
+		-- (Round 2, the user 2026-12-09: "theres nothing else?" Round 1 only
+		-- searched names for corner/bracket/target; the game code names 3,648
+		-- atlases. This one: the game's own nameplate set, frame corners, glows,
+		-- arrows, and Nameplate-Glow drawn additive. Same drawing as plateart.)
+		-- (Run qe248, by eye: clear = UI-HUD-Nameplates-Selected (white rounded
+		-- frame hugging the bar, the game's own), ConduitIconFrame-Corners (cyan
+		-- corner arcs, stretched wide), reticle indicator (white diamond above),
+		-- NPE_ArrowDown (gold chevron above). The user found ThinBorder2-Corner
+		-- "looks bad" next to ours. Poor: aggro flare is spiky red-white;
+		-- deselected overlay just darkens the bar; bartarget and pandemic fill
+		-- the bar; petautocast stretches to lenses; Nameplate-Glow additive
+		-- keeps only a faint line; diamondfocus and nptargeted barely show; the
+		-- diamond-metal, Forge, stone and Adventures corners are dark and tiny;
+		-- Navigation arrow points up; radial pointer, quest glow tiny.)
+		-- (Run qafab, ours live and white art tinted the range color at our
+		-- spacing: closest to ours = diamond-metal corners (thin, fainter);
+		-- marks above = reticle diamond, gamepad overlay ring, gold diamond,
+		-- NPE arrow; Nameplates-Selected tinted is a second outline inside
+		-- the plate's own. Page: artifact "Nameplate bracket art".)
+		{ key = "plateart2", title = "more game art on the plate: the game's nameplate set, frames, arrows (probe, one shot each)",
+			proven = "qafab 2026-12-09 23/23 drawn, ours live, same target, 0 errors",
+			run = function(r) return PlateArtRun(r) end },
+		-- (Run qe762, by eye: > bar < reads clean in all three; the flip by
+		-- SetTexCoord (left/right swapped) works on the atlas's own coords.)
+		{ key = "platearrows", title = "gamepad large cursor arrows at both ends of the plate, pointing in (probe, one shot each)",
+			proven = "qe762 2026-12-09 4/4 drawn, ours live, same target, 0 errors",
+			run = function(r) return PlateArtRun(r) end },
+		-- (Run qe663, by eye: all three read; at twice the arrows' height the
+		-- gold curve wraps each end like a parenthesis, arrowhead on the bar.)
+		{ key = "platepointers", title = "radial wheel pointers at both ends of the plate, pointing in (probe, one shot each)",
+			proven = "qe663 2026-12-09 4/4 drawn, ours live, same target, 0 errors",
+			run = function(r) return PlateArtRun(r) end },
+		-- (The looks built from the picks above, 2026-12-09: Brackets' Art
+		-- (ours, bold, ornate), Arrows (arrows, pointers) and Beacon (ring,
+		-- diamond, arrow, circle), each drawn live by its Test walk, 3 steps
+		-- out: lit, its art the game's, its motion playing; then its preview;
+		-- a shot each. Offline: Tools/offline/rangelooks.lua.)
+		{ key = "platelooks", title = "Brackets' Art, Arrows and Beacon on the target's plate, live and in their previews",
+			proven = "q6897 2026-12-09 20/20, every look gone in range at 5.0-5.1 s, previews 0.10-0.13 ms a frame, 0 errors",
+			run = function(r)
+			local RL = ns.RangeLooks
+			if not (RL and ns.RangeLookPreview and ns.RangeLookGameArt) then return r:Skip("Range Vision not loaded (Visions left out)") end
+			local function Ready()
+				local plate = C_NamePlate.GetNamePlateForUnit("target")
+				return UnitExists("target") and UnitCanAttack("player", "target") and not UnitIsDead("target")
+					and not (UnitIsTapDenied and UnitIsTapDenied("target"))
+					and plate ~= nil and (not ns.Reachable or ns.Reachable(plate)) and "ok"
+			end
+			r:WaitFor("Target a living enemy nobody else is fighting (don't attack), with its nameplate on screen. About a minute of shots follows, nothing more to do.",
+				{ handsOff = Ready() and true or nil, check = Ready })
+			local guid = UnitGUID("target")
+			r:Set("handleRangeHint", true)
+			-- Each art's atlas found on this client.
+			local missing = {}
+			for _, name in ipairs({ "bold", "ornate", "arrows", "pointers", "ring", "diamond", "arrow", "circle" }) do
+				if not ns.RangeLookGameArt(name) then missing[#missing + 1] = name end
+			end
+			r:Verdict(#missing == 0, "every art found on this client" .. (#missing > 0 and (" (missing: " .. table.concat(missing, ", ") .. ")") or ""))
+			local CASES = {
+				{ "brackets", "Brackets", "ours" }, { "brackets", "Brackets", "bold" }, { "brackets", "Brackets", "ornate" },
+				{ "arrows", "Arrows", "arrows" }, { "arrows", "Arrows", "pointers" },
+				{ "beacon", "Beacon", "ring" }, { "beacon", "Beacon", "diamond" }, { "beacon", "Beacon", "arrow" },
+				{ "beacon", "Beacon", "circle" },
+			}
+			local F, lost = RL.frames, nil
+			for _, case in ipairs(CASES) do
+				if not Ready() or UnitGUID("target") ~= guid then lost = case[3]; break end
+				local plateValue, id, art = case[1], case[2], case[3]
+				r:Set("rangeLookPlate", plateValue)
+				r:Set("rangeLook" .. id .. "Art", art)
+				ns.RangeLooksRefresh()
+				RL.Test(true)
+				local started = GetTime()
+				r:Sleep(1.0) -- (the walk's first 1.6 s: 3 steps out)
+				local tex = id == "Brackets" and F.corners[1] or id == "Arrows" and F.ends[1] or F.beacon
+				local lit = tex:IsVisible() and tex:GetAlpha() > 0.05
+				local moving = "n/a"
+				if id == "Arrows" then
+					local n = F.ends[1].nudge
+					moving = tostring(n ~= nil and n:IsPlaying())
+				elseif id == "Beacon" then
+					local kind = ns.RangeLookGameArt(art) and ns.RangeLookGameArt(art).motion
+					local g = kind and F.beacon.motions and F.beacon.motions[kind]
+					moving = tostring(g ~= nil and g:IsPlaying())
+				end
+				r:Verdict(lit and moving ~= "false", ("%s, Art %s: lit on the plate (alpha %.2f, texture %s), motion playing %s"):format(
+					id, art, tex:GetAlpha(), tostring(tex:GetTexture()), moving))
+				r:Shot(("plate look %s %s, 3 steps out"):format(id, art))
+				-- (Into range: the walk's last stop, 4.2 s to 6.8 s. Shut (the
+				-- flash), landed, faded: gone before the walk ends. Run qc4e3
+				-- looked once at 4.6 s, mid-flash, ours too: polled now.)
+				-- (Run q78c7: a shot takes about 2 s, so a fixed sleep after it
+				-- ran past the walk's end (6.8 s) and the looks showed the real
+				-- target, out of range: lit. Polled from here, its start logged.)
+				r:Log(("    after the shot: %.1f s into the walk"):format(GetTime() - started))
+				-- (Run q4b88: alpha read 0.95-1.00 through 6.6 s for every look, ours
+				-- too, offline gone at 5.0 s. Gone = alpha under 0.05 or not
+				-- visible (a hidden holder keeps its textures' alpha); the walk's
+				-- state logged each 0.5 s to say which. No shot in range: one takes
+				-- about 2 s, past the walk's end.)
+				local goneAt, nextLog = nil, 4.4
+				while GetTime() - started < 6.6 do
+					local at = GetTime() - started
+					local vis, a = tex:IsVisible(), tex:GetAlpha()
+					if at >= nextLog then
+						nextLog = nextLog + 0.5
+						local st = RL.State()
+						r:Log(("    %.1f s: visible %s, alpha %.2f, testing %s, plate shown %s, hung %s, k %.2f, flash %.2f, driver %s"):format(
+							at, tostring(vis), a, tostring(RL.Testing()), tostring(RL.frames.plate and RL.frames.plate:IsShown()),
+							tostring(st.hung), st.kOf and st.kOf[id] or -1, st.flash or -1, tostring(RL.driver:IsShown())))
+					end
+					if a < 0.05 or not vis then goneAt = at break end
+					r:Sleep(0.1)
+				end
+				r:Verdict(goneAt ~= nil, ("%s, Art %s: gone in range (at %s s into the walk, in range from 4.2; visible %s, alpha now %.2f)"):format(
+					id, art, goneAt and ("%.1f"):format(goneAt) or "never", tostring(tex:IsVisible()), tex:GetAlpha()))
+				RL.Test(false)
+				r:Sleep(0.3)
+			end
+			-- The previews (the Style page's stage), one each, the art last picked
+			-- per look; and each one's draw timed (a frame of the preview's draw).
+			local holder = _G.CinematicPlateLooksPreview or CreateFrame("Frame", "CinematicPlateLooksPreview", UIParent)
+			holder:SetSize(480, 170)
+			holder:ClearAllPoints()
+			holder:SetPoint("CENTER", UIParent, "CENTER", 0, 120)
+			holder:SetFrameStrata("DIALOG")
+			holder:Show()
+			holder.bg = holder.bg or holder:CreateTexture(nil, "BACKGROUND")
+			holder.bg:SetAllPoints()
+			holder.bg:SetColorTexture(0.05, 0.05, 0.07, 0.9)
+			local stage = ns.RangeLookPreview(holder, 480, "rangeLookBrackets")
+			stage:SetPoint("TOPLEFT", holder, "TOPLEFT")
+			for _, look in ipairs({ "rangeLookBrackets", "rangeLookArrows", "rangeLookBeacon" }) do
+				stage:SetLook(look)
+				stage:Seek(1.0)
+				local t0 = debugprofilestop()
+				for _ = 1, 200 do stage.Step(0.001) end
+				local ms = (debugprofilestop() - t0) / 200
+				r:Log(("  preview %s: %.4f ms a frame (200 frames)"):format(look, ms))
+				stage:Seek(1.0)
+				r:Sleep(1.0)
+				r:Shot("preview " .. look)
+			end
+			stage:Hide()
+			holder:Hide()
+			r:Verdict(not lost, lost and ("the target was lost or changed at " .. lost) or "every look drawn on one target")
+		end },
 		{ key = "plateline", title = "a line from the target's nameplate to under you (probe)",
 			proven = "q5456 2026-12-02 (answered NO: only W5, both ends on the plate, joins; rule forever.plate.line-end-not-ours)",
 			run = function(r)
@@ -3041,8 +3531,10 @@ ns.TestKit.Define({
 			if ns.RangeHint.Mover() and ns.RangeHint.Mover():IsShown() then ns.RangeHint.EditExit() end
 		end
 		-- (the plateline probe's frames, if a stop cut it short)
-		for _, name in ipairs({ "CinematicPlateLineHolder", "CinematicPlateLineFeet" }) do
+		for _, name in ipairs({ "CinematicPlateLineHolder", "CinematicPlateLineFeet", "CinematicPlateArtProbe", "CinematicPlateLooksPreview" }) do
 			if _G[name] then _G[name]:Hide() end
 		end
+		-- (the plateart probe hides Range Vision's own plate looks while it runs)
+		if _G.CinematicRangePlateLooks then _G.CinematicRangePlateLooks:SetAlpha(1) end
 	end,
 })

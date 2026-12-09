@@ -122,13 +122,49 @@ local LOOKS = {
 				tip = L["How long it takes to reach you."] })),
 	} },
 	{ "Brackets", L["Lock-on brackets"], "rangeLookBrackets", {
-		Group("Look", Common("Brackets"),
+		-- (Art, 2026-12-09: ours, or the game's own the user picked, run qafab.)
+		Group("Look",
+			R.Choice("rangeLookBracketsArt", L["Art"], { { "ours", L["Ours"] }, { "bold", L["Bold"] }, { "ornate", L["Ornate"] } },
+				{ tip = L["Which corners: ours, the game's bold ones, or its ornate ones (in their own colors)."] }),
+			Common("Brackets"),
 			R.Slider("rangeLookBracketsCorner", L["Corner"], 4, 30, 1, "px", { tip = L["How long each corner's arms are."] }),
-			R.Slider("rangeLookBracketsThick", L["Thickness"], 1, 6, 1, nil, { tip = L["How thick the corners are."] }),
+			R.Slider("rangeLookBracketsThick", L["Thickness"], 1, 6, 1, nil, { tip = L["How thick our corners are."],
+				test = function(db) return V(db, "rangeLookBracketsArt") == "ours" end }),
 			R.Switch("rangeLookBracketsShut", L["Flash as they shut"], { tip = L["They flash once as you come into range."] })),
 		R.Group("Place",
 			R.Slider("rangeLookBracketsGap", L["Gap per step"], 0, 20, 1, "px", { tip = L["How much further apart each step out puts them."] })),
 		R.Group("Motion", Fade("Brackets")),
+	} },
+	-- (Arrows and Beacon, 2026-12-09, the user: the game's own art from runs
+	-- qe762, qe663 and qafab, "with some animations they could look cool".
+	-- Tint off: the art's own colors, as picked.)
+	{ "Arrows", L["Arrows"], "rangeLookArrows", {
+		Group("Look",
+			R.Choice("rangeLookArrowsArt", L["Art"], { { "arrows", L["Arrows"] }, { "pointers", L["Pointers"] } },
+				{ tip = L["Which arrows point in at the bar."] }),
+			R.Switch("rangeLookArrowsTint", L["Tint"], { tip = L["Colored as below; off, the art's own gold."] }),
+			Common("Arrows"),
+			R.Slider("rangeLookArrowsSize", L["Size"], 50, 200, 10, "%", { scale = 100, tip = L["How big they are."] }),
+			R.Switch("rangeLookArrowsShut", L["Flash as they shut"], { tip = L["They flash once as you come into range."] })),
+		R.Group("Place",
+			R.Slider("rangeLookArrowsGap", L["Gap per step"], 0, 20, 1, "px", { tip = L["How much further out each step puts them."] })),
+		R.Group("Motion",
+			R.Switch("rangeLookArrowsNudge", L["Nudge"], { tip = L["They poke in at the bar about once a second while it's out of range."] }),
+			Fade("Arrows")),
+	} },
+	{ "Beacon", L["Beacon"], "rangeLookBeacon", {
+		Group("Look",
+			R.Choice("rangeLookBeaconArt", L["Art"], { { "ring", L["Ring"] }, { "diamond", L["Diamond"] },
+				{ "arrow", L["Arrow"] }, { "circle", L["Circle"] } }, { tip = L["Which mark shows over the nameplate."] }),
+			R.Switch("rangeLookBeaconTint", L["Tint"], { tip = L["Colored as below; off, the art's own colors."] }),
+			Common("Beacon"),
+			R.Slider("rangeLookBeaconSize", L["Size"], 50, 200, 10, "%", { scale = 100, tip = L["How big it is."] })),
+		R.Group("Place",
+			R.Slider("rangeLookBeaconRise", L["Rise"], -20, 80, 1, "px", { tip = L["How far over the nameplate it sits."] })),
+		R.Group("Motion",
+			R.Switch("rangeLookBeaconMotion", L["Moves"], { tip = L["While out of range: the ring turns, the diamond spins, the arrow bobs, the circle pulses."] }),
+			R.Switch("rangeLookBeaconLand", L["Lands"], { tip = L["It drops onto the nameplate and fades as you come into range."] }),
+			Fade("Beacon")),
 	} },
 	-- (Vignette, 2026-12-05: Screen edge's one look with the letterbox, the
 	-- user: Warm edge, Focus pull, Top edge and One edge flash "all look bad".)

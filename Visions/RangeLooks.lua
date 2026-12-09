@@ -5,7 +5,8 @@
 --
 -- Its settings: the Range Hint icon's Settings tab, folder tabs by where the
 -- look shows, each tab a switch ("tabOn:Range Hint/looks:<n>"), a tick per
--- look: Under you (the spell icon, a trail, the reticle, a ripple), Nameplate (brackets),
+-- look: Under you (the spell icon, a trail, the reticle, a ripple), Nameplate
+-- (brackets, arrows, a beacon: the last two the game's own art, 2026-12-09),
 -- Screen edge (vignette, letterbox squeeze), Camera (it breathes, it leans)
 -- and Click (its line, its ring). (Trimmed 2026-12-05, the user's notes: the
 -- Mark, Arc of dots, Warm edge, Focus pull, Top edge, One edge flash, the
@@ -42,7 +43,10 @@ local CHOICES = {
 	-- while out of range, one more as you come in, 2026-12-05: it was a tick.)
 	{ tab = 1, key = "rangeLookYou", default = "trail:chevrons", list = { "none", "spell", "trail:dots",
 		"trail:chevrons", "reticle", "ripple" } },
-	{ tab = 2, key = "rangeLookPlate", default = "none", list = { "none", "brackets" } },
+	-- (Arrows and Beacon, the user 2026-12-09: the game's own art they picked
+	-- from runs qafab, qe762 and qe663, "with some animations they could look
+	-- cool". Brackets' Art picks its corners: ours, or two of the game's.)
+	{ tab = 2, key = "rangeLookPlate", default = "none", list = { "none", "brackets", "arrows", "beacon" } },
 	-- (One edge look and the letterbox, the user 2026-12-05: "these all look bad".)
 	{ tab = 3, key = "rangeLookEdge", default = "none", list = { "none", "vignette", "letterbox" } },
 	{ tab = 4, key = "rangeLookCamera", default = "none", list = { "none", "breathe", "lean" } },
@@ -65,6 +69,7 @@ local LOOK_IS = {
 	rangeLookTrail = { "rangeLookYou", "trail" }, rangeLookReticle = { "rangeLookYou", "reticle" },
 	rangeLookRippleYou = { "rangeLookYou", "ripple" },
 	rangeLookBrackets = { "rangeLookPlate", "brackets" },
+	rangeLookArrows = { "rangeLookPlate", "arrows" }, rangeLookBeacon = { "rangeLookPlate", "beacon" },
 	rangeLookVignette = { "rangeLookEdge", "vignette" }, rangeLookLetterbox = { "rangeLookEdge", "letterbox" },
 	rangeLookBreathe = { "rangeLookCamera", "breathe" }, rangeLookLean = { "rangeLookCamera", "lean" },
 	rangeLookClickLine = { "rangeLookClick", "any" },
@@ -193,7 +198,23 @@ local STYLE = {
 	-- weight. Its Fade: each row's fall.)
 	Reticle = { nil, { Size = 1, Spacing = 12, Most = 2, Rise = 26, Line = "normal" } },
 	RippleYou = { nil, { Size = 200, Line = "bold", Length = 0.9, Rings = 1 } },
-	Brackets = { nil, { Corner = 12, Thick = 2, Gap = 9, Shut = true } },
+	-- (Art: "ours" (Thick picks its weight), "bold" (the game's ThinBorder2
+	-- corner, tinted as ours) or "ornate" (Adventures' small corner, its own
+	-- colors). GAME_ART below.)
+	Brackets = { nil, { Corner = 12, Thick = 2, Gap = 9, Shut = true, Art = "ours" } },
+	-- (Arrows: one at each end of the bar pointing in, > bar <, coming in a
+	-- step at a time (Gap), a nudge toward the bar about once a second while
+	-- out of range (Nudge), a flash as they shut (Shut). Art: "arrows" (the
+	-- gamepad cursor) or "pointers" (the radial wheel's). Tint off: the art's
+	-- own gold, as the user liked it, run qe762. Size: share of its height,
+	-- the bar's and 8 px over and under.)
+	Arrows = { nil, { Art = "arrows", Size = 1, Gap = 9, Tint = false, Nudge = true, Shut = true } },
+	-- (Beacon: one mark above the plate while out of range. Art: "ring",
+	-- "diamond", "arrow" or "circle". Motion: the ring turns, the diamond
+	-- spins, the arrow bobs, the circle pulses (animation groups: nothing run
+	-- per frame by us). Land: it drops onto the plate and fades as you come
+	-- into range. Not "Mark": that's Range Vision's own mark, one name each.)
+	Beacon = { nil, { Art = "ring", Size = 1, Rise = 4, Tint = false, Motion = true, Land = true } },
 	-- (The vignette, 2026-12-05, the user: a soft round darkening from the
 	-- corners, no lines or bands. Reach: how far in it comes at the farthest,
 	-- a share of the screen; a little of it at one step. Strength: its
@@ -229,7 +250,7 @@ end
 -- Which style a look's name uses (its list's entry, its tick).
 local STYLE_OF = {
 	rangeLookTrail = "Trail", rangeLookReticle = "Reticle", rangeLookRippleYou = "RippleYou",
-	rangeLookBrackets = "Brackets", rangeLookVignette = "Vignette", rangeLookLetterbox = "Letterbox",
+	rangeLookBrackets = "Brackets", rangeLookArrows = "Arrows", rangeLookBeacon = "Beacon", rangeLookVignette = "Vignette", rangeLookLetterbox = "Letterbox",
 	rangeLookBreathe = "Breathe", rangeLookLean = "Lean", rangeLookClickLine = "Click",
 	rangeLookClickRing = "ClickRing",
 }
@@ -445,6 +466,46 @@ local Art, Pair = ns.RangeArtPath, ns.RangeArtPair
 local RING = { thin = Art("ring_thin"), normal = Art("ring_normal"), bold = Art("ring_bold") }
 local TEX_DOT, TEX_CHEVRON = Art("dot_normal"), Art("chevron_normal")
 local CORNER = { thin = Art("corner_thin"), normal = Art("corner_normal"), bold = Art("corner_bold") }
+-- The game's own art the plate looks can use (the user's picks, 2026-12-09,
+-- runs qafab, qe762, qe663): an atlas (its sheet and coords read once, so it
+-- can be flipped by coords) or a file. src: which corner or end the art
+-- itself is (corners: TL; ends: L, pointing right). own: drawn in its own
+-- colors (tinted only where a look's Tint says). scale: its height's share
+-- (the pointer's sliver is a small part of its square). motion: the Beacon's.
+local GAME_ART = {
+	bold = { file = "Interface\\COMMON\\ThinBorder2-Corner", src = "TL" },
+	ornate = { atlas = "AdventuresFrame-Corner-Small-TopLeft", src = "TL", own = true },
+	arrows = { atlas = "gamepad-largecursor", src = "L" },
+	pointers = { atlas = "Radial_Wheel_Select_Pointer", src = "L", scale = 2 },
+	ring = { atlas = "gamepad-targeting-overlay", motion = "turn" },
+	diamond = { atlas = "gamepad-mapquestlog-cursor-diamond-gold", motion = "spin" },
+	arrow = { atlas = "Adventures-Target-Indicator", motion = "bob" },
+	circle = { atlas = "gamepad-targeting-hostile", motion = "pulse" },
+}
+-- An art's sheet, coords and size, worked out the first time it's asked for
+-- (kept in its entry); false where the client hasn't that atlas (the look
+-- then falls back: ours, or its first art).
+local function GameArt(name)
+	local art = GAME_ART[name]
+	if not art then return nil end
+	if art.ready == nil then
+		art.ready = false
+		if art.atlas then
+			local info = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(art.atlas)
+			if info and (info.file or info.filename) then
+				art.sheet = info.file or info.filename
+				art.l, art.r, art.t, art.b = info.leftTexCoord or 0, info.rightTexCoord or 1, info.topTexCoord or 0, info.bottomTexCoord or 1
+				art.w, art.h = info.width or 1, info.height or 1
+				art.ready = true
+			end
+		else
+			art.sheet, art.l, art.r, art.t, art.b, art.w, art.h = art.file, 0, 1, 0, 1, 1, 1
+			art.ready = true
+		end
+	end
+	return art.ready and art or nil
+end
+ns.RangeLookGameArt = GameArt -- (the kit test and the offline check)
 
 -- ---------------------------------------------------------------------------
 -- A rig: every look's frames, drawn on the screen (the live one) or on a
@@ -505,6 +566,11 @@ local function MakeRig(spec)
 		rig.corners[i] = Tex(nil, nil, true)
 		rig.corners[i]:SetTexture(CORNER.thin)
 	end
+	-- (Arrows: one each end, the left one as the art is, the right flipped.
+	-- Beacon: one mark over the plate. Plain textures, no rim: the game's art.
+	-- Their motions: animation groups, made the first time each is wanted.)
+	rig.ends = { Tex(), Tex() }
+	rig.beacon = Tex("OVERLAY")
 	-- The edges: one layer (the screen's: over the world, under the UI; it
 	-- stays when CineMode hides the UI, ns.AddOverlay).
 	local edge = CreateFrame("Frame", spec.live and "CinematicRangeEdge" or nil, spec.edge)
@@ -585,6 +651,11 @@ local function PlacePlate(rig, bar, box)
 		lift = ok and up or 0
 	end
 	rig.plateRight, rig.plateLift = right, lift -- (for the tests)
+	-- (The bar's height, read once per hang (a size can be read, rule
+	-- forever.plate.health-fill-look; a secret or an error: a plate's usual
+	-- 12): the arrows and beacon are sized by it.)
+	local okH, bh = pcall(bar.GetHeight, bar)
+	rig.barH = (okH and type(bh) == "number" and not (issecretvalue and issecretvalue(bh)) and bh > 0) and bh or 12
 	plate:ClearAllPoints()
 	plate:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, lift)
 	plate:SetPoint("BOTTOMRIGHT", right, "BOTTOMRIGHT", 0, 0)
@@ -752,28 +823,217 @@ local function DrawYou(rig, st, want, alpha, r, g, b)
 	end
 end
 
--- (Each corner: its spot, then its texture coords, TOPLEFT's art flipped.)
+-- (Each corner: its spot (point, x and y signs). Its coords: the art's own,
+-- flipped from the corner the art is (TOPLEFT's, for ours) to this one.)
 local CORNER_SPOTS = {
-	{ "TOPLEFT", -1, 1, 0, 1, 0, 1 }, { "TOPRIGHT", 1, 1, 1, 0, 0, 1 },
-	{ "BOTTOMLEFT", -1, -1, 0, 1, 1, 0 }, { "BOTTOMRIGHT", 1, -1, 1, 0, 1, 0 },
+	{ "TOPLEFT", -1, 1 }, { "TOPRIGHT", 1, 1 }, { "BOTTOMLEFT", -1, -1 }, { "BOTTOMRIGHT", 1, -1 },
 }
+-- Coords of art (l, r, t, b; its own corner srcX "L"/"R", srcY "T"/"B") as
+-- the corner or end at x and y signs: mirrored left-right and up-down to it.
+local function Flipped(l, r, t, b, srcRight, srcBottom, sx, sy)
+	if (sx > 0) ~= srcRight then l, r = r, l end
+	if sy and (sy < 0) ~= srcBottom then t, b = b, t end
+	return l, r, t, b
+end
+-- Brackets' art now: ours (by Thick) or the game's (its entry), and whether
+-- it's drawn in its own colors.
+local function BracketArt()
+	local game = GameArt(tostring(S("Brackets", "Art") or "ours"))
+	if game then return game, game.own end
+	local thick = Num("Brackets", "Thick", 1)
+	-- (Thickness picks our art's line: 1-2 thin, 3-4 normal, 5-6 bold.)
+	return thick <= 2 and CORNER.thin or thick <= 4 and CORNER.normal or CORNER.bold, false
+end
 local function PlaceCorners(rig, gap)
-	local L, thick = Num("Brackets", "Corner", 4), Num("Brackets", "Thick", 1)
-	-- (Thickness picks the art's line: 1-2 thin, 3-4 normal, 5-6 bold; Corner its size.)
-	local art = thick <= 2 and CORNER.thin or thick <= 4 and CORNER.normal or CORNER.bold
+	local L = Num("Brackets", "Corner", 4)
+	local art = BracketArt()
+	local game = type(art) == "table"
 	for i, spot in ipairs(CORNER_SPOTS) do
 		local point, sx, sy = spot[1], spot[2], spot[3]
 		local x, y = sx * (6 + gap), sy * (4 + gap * 0.6)
 		local t = rig.corners[i]
 		if rig.cornerArt ~= art then -- (only when it changes: this runs every frame the brackets move)
-			t:SetTexture(art)
-			t:SetTexCoord(spot[4], spot[5], spot[6], spot[7])
+			if game then
+				t:SetTexture(art.sheet) -- (no rim: ns.RangeArtPair leaves it empty for a path not ours)
+				t:SetTexCoord(Flipped(art.l, art.r, art.t, art.b, art.src:find("R") ~= nil, art.src:find("B") ~= nil, sx, sy))
+			else
+				t:SetTexture(art)
+				t:SetTexCoord(Flipped(0, 1, 0, 1, false, false, sx, sy))
+			end
 		end
 		t:ClearAllPoints()
 		t:SetSize(L, L)
 		t:SetPoint(point, rig.plate, point, x, y)
 	end
 	rig.cornerArt = art
+end
+
+-- The arrows' and beacon's motions: animation groups on their textures,
+-- looping on their own (no code of ours runs per frame for them: the looks
+-- rest between changes, as before). Made the first time each is wanted.
+local NUDGE_PX, NUDGE_IN, NUDGE_REST = 4, 0.14, 0.75
+local function EndNudge(t, sign)
+	if t.nudge then return t.nudge end
+	local group = t:CreateAnimationGroup()
+	group:SetLooping("REPEAT")
+	local go = group:CreateAnimation("Translation")
+	go:SetOffset(sign * NUDGE_PX, 0)
+	go:SetDuration(NUDGE_IN)
+	go:SetOrder(1)
+	go:SetSmoothing("OUT")
+	local back = group:CreateAnimation("Translation")
+	back:SetOffset(-sign * NUDGE_PX, 0)
+	back:SetDuration(NUDGE_IN * 1.6)
+	back:SetOrder(2)
+	back:SetSmoothing("IN_OUT")
+	back:SetEndDelay(NUDGE_REST)
+	t.nudge = group
+	return group
+end
+local function BeaconMotion(t, kind)
+	t.motions = t.motions or {}
+	local group = t.motions[kind]
+	if group then return group end
+	group = t:CreateAnimationGroup()
+	if kind == "turn" then
+		group:SetLooping("REPEAT")
+		local turn = group:CreateAnimation("Rotation")
+		turn:SetDegrees(-360)
+		turn:SetDuration(4)
+		turn:SetOrigin("CENTER", 0, 0)
+	elseif kind == "spin" then
+		-- (Turned on its upright: squeezed thin and back, as if it spun.)
+		group:SetLooping("BOUNCE")
+		local spin = group:CreateAnimation("Scale")
+		if spin.SetScaleTo then spin:SetScaleTo(0.12, 1) else spin:SetScale(0.12, 1) end
+		spin:SetDuration(0.7)
+		spin:SetSmoothing("IN_OUT")
+		spin:SetOrigin("CENTER", 0, 0)
+	elseif kind == "bob" then
+		group:SetLooping("BOUNCE")
+		local bob = group:CreateAnimation("Translation")
+		bob:SetOffset(0, -5)
+		bob:SetDuration(0.45)
+		bob:SetSmoothing("IN_OUT")
+	else -- pulse
+		group:SetLooping("BOUNCE")
+		local pulse = group:CreateAnimation("Scale")
+		if pulse.SetScaleTo then pulse:SetScaleTo(1.25, 1.25) else pulse:SetScale(1.25, 1.25) end
+		pulse:SetDuration(0.5)
+		pulse:SetSmoothing("IN_OUT")
+		pulse:SetOrigin("CENTER", 0, 0)
+	end
+	t.motions[kind] = group
+	return group
+end
+-- Plays group while on, stops it (back where it started) when not.
+local function Run(group, on)
+	if on then
+		if not group:IsPlaying() then group:Play() end
+	elseif group:IsPlaying() then
+		group:Stop()
+	end
+end
+-- (Every motion stopped: the arrows and beacon off, or the plate let go.)
+local function StopMotions(rig)
+	for _, t in ipairs(rig.ends) do
+		if t.nudge then Run(t.nudge, false) end
+	end
+	for _, group in pairs(rig.beacon.motions or NONE) do Run(group, false) end
+end
+
+-- A look's alpha on the plate: full while out of range; as you come in,
+-- what's left of the flash (shut) and of its fade back.
+local function PlateAlpha(st, id, outNow, flashes)
+	local k = K(st, id)
+	local a = outNow and 1 or (flashes and math.max(0, st.flash / math.max(0.01, st.flashLen)) or 0)
+	if not outNow and k > 0.01 then a = math.max(a, math.min(1, k)) end
+	return a, k
+end
+
+-- Arrows: > bar <, a step closer for each spell that reaches, snapped against
+-- the bar with a flash as you come in, a nudge toward it now and then.
+local function DrawArrows(rig, st, alpha, r, g, b, outNow, on)
+	local ends = rig.ends
+	if not on then
+		for _, t in ipairs(ends) do
+			t:SetAlpha(0)
+			if t.nudge then Run(t.nudge, false) end
+		end
+		return
+	end
+	local art = GameArt(tostring(S("Arrows", "Art") or "arrows")) or GameArt("arrows") or GameArt("pointers")
+	local a, k = PlateAlpha(st, "Arrows", outNow, S("Arrows", "Shut"))
+	if not art then a = 0 end
+	local tint = S("Arrows", "Tint")
+	local cr, cg, cb = 1, 1, 1
+	if tint then cr, cg, cb = LookColor("Arrows", r, g, b) end
+	local h = (rig.barH or 12) + 16
+	h = h * Num("Arrows", "Size", 0.3, 3) * (art and art.scale or 1)
+	local w = art and h * art.w / math.max(1, art.h) or h
+	-- (Snapping shut: a little bigger for the flash, back as it fades.)
+	local grow = outNow and 1 or 1 + 0.25 * math.max(0, st.flash / math.max(0.01, st.flashLen))
+	local out = 2 + k * Num("Arrows", "Gap", 0)
+	local nudge = outNow and a > 0 and alpha > 0 and S("Arrows", "Nudge") and true or false
+	for i, t in ipairs(ends) do
+		local sx = i == 1 and -1 or 1
+		if art and rig.endsArt ~= art then
+			t:SetTexture(art.sheet)
+			t:SetTexCoord(Flipped(art.l, art.r, art.t, art.b, art.src == "R", false, sx))
+		end
+		t:ClearAllPoints()
+		t:SetSize(w * grow, h * grow)
+		if i == 1 then
+			t:SetPoint("RIGHT", rig.plate, "LEFT", -out, 0)
+		else
+			t:SetPoint("LEFT", rig.plate, "RIGHT", out, 0)
+		end
+		t:SetVertexColor(cr, cg, cb)
+		t:SetAlpha(a * alpha * Num("Arrows", "Alpha", 0, 1))
+		Run(EndNudge(t, -sx), nudge)
+	end
+	rig.endsArt = art
+end
+
+-- Beacon: a mark over the plate while out of range, moving (its Motion);
+-- as you come in it drops onto the plate and fades (Land).
+local BEACON_PX = 40 -- (its longest side at Size 100%)
+local function DrawBeacon(rig, st, alpha, r, g, b, outNow, on)
+	local t = rig.beacon
+	if not on then
+		t:SetAlpha(0)
+		for _, group in pairs(t.motions or NONE) do Run(group, false) end
+		return
+	end
+	local art = GameArt(tostring(S("Beacon", "Art") or "ring")) or GameArt("ring")
+	local land = S("Beacon", "Land")
+	local a = PlateAlpha(st, "Beacon", outNow, land)
+	if not art then a = 0 end
+	if art and rig.beaconArt ~= art then
+		t:SetTexture(art.sheet)
+		t:SetTexCoord(art.l, art.r, art.t, art.b)
+		for _, group in pairs(t.motions or NONE) do Run(group, false) end
+	end
+	rig.beaconArt = art
+	local size = BEACON_PX * Num("Beacon", "Size", 0.3, 3)
+	local w, h = size, size
+	if art and art.w > 0 and art.h > 0 then
+		local s = size / math.max(art.w, art.h)
+		w, h = art.w * s, art.h * s
+	end
+	-- (Landing: from its Rise down onto the plate's top as the flash runs out.)
+	local rise = Num("Beacon", "Rise", -20, 80)
+	if not outNow and land then rise = rise * math.max(0, st.flash / math.max(0.01, st.flashLen)) - 0.25 * h * (1 - math.max(0, st.flash / math.max(0.01, st.flashLen))) end
+	t:ClearAllPoints()
+	t:SetSize(w, h)
+	t:SetPoint("BOTTOM", rig.plate, "TOP", 0, rise + (rig.beaconLift or 0))
+	local cr, cg, cb = 1, 1, 1
+	if S("Beacon", "Tint") then cr, cg, cb = LookColor("Beacon", r, g, b) end
+	t:SetVertexColor(cr, cg, cb)
+	t:SetAlpha(a * alpha * Num("Beacon", "Alpha", 0, 1))
+	if art and art.motion then
+		Run(BeaconMotion(t, art.motion), outNow and a > 0 and alpha > 0 and S("Beacon", "Motion") and true or false)
+	end
 end
 
 -- On the target's nameplate (the rig's holder already placed on it).
@@ -787,15 +1047,26 @@ local function DrawPlate(rig, st, want, alpha, r, g, b, outNow)
 		local bracketA = 0
 		local kb = K(st, "Brackets")
 		if brackets then
-			bracketA = outNow and 1 or (S("Brackets", "Shut") and math.max(0, st.flash / math.max(0.01, st.flashLen)) or 0)
-			if not outNow and kb > 0.01 then bracketA = math.max(bracketA, math.min(1, kb)) end
+			bracketA = PlateAlpha(st, "Brackets", outNow, S("Brackets", "Shut"))
 			PlaceCorners(rig, kb * Num("Brackets", "Gap", 0))
 		end
 		local cr, cg, cb = LookColor("Brackets", r, g, b)
+		local _, own = BracketArt()
+		if own then cr, cg, cb = 1, 1, 1 end
 		for _, t in ipairs(rig.corners) do
 			t:SetVertexColor(cr, cg, cb)
 			t:SetAlpha(bracketA * alpha * 0.95 * Num("Brackets", "Alpha", 0, 1))
 		end
+	end
+	local arrows = want("rangeLookArrows")
+	if arrows or rig.arrowsLit then
+		rig.arrowsLit = arrows
+		DrawArrows(rig, st, alpha, r, g, b, outNow, arrows)
+	end
+	local beacon = want("rangeLookBeacon")
+	if beacon or rig.beaconLit then
+		rig.beaconLit = beacon
+		DrawBeacon(rig, st, alpha, r, g, b, outNow, beacon)
 	end
 end
 
@@ -1375,6 +1646,7 @@ end
 local function HidePlate()
 	if rig then
 		rig.plate:Hide()
+		StopMotions(rig)
 	end
 end
 local function HideEdge()
@@ -1536,9 +1808,11 @@ local Wake
 -- with none of them on, Range Hint asks no other spell, ns.RangeLooksNeedSteps.)
 -- (Not the reticle since 2026-12-04: its rows are in or out, not steps.)
 -- (The ripple: its gap between rings, shorter the closer you are.)
-local SHOWS_STEPS = { rangeLookTrail = true, rangeLookBrackets = true, rangeLookVignette = true,
+-- (The arrows: a step closer per spell that reaches, as the brackets. The
+-- beacon: only in or out.)
+local SHOWS_STEPS = { rangeLookTrail = true, rangeLookBrackets = true, rangeLookArrows = true, rangeLookVignette = true,
 	rangeLookLetterbox = true, rangeLookRippleYou = true }
-local PLATE_LOOKS = { "rangeLookBrackets" }
+local PLATE_LOOKS = { "rangeLookBrackets", "rangeLookArrows", "rangeLookBeacon" }
 local anyActive, needSteps, plateActive = false, false, false
 -- (Gives whether any look turned on or off: RangeLooksSettingsTick kicks the
 -- looks only then. 2026-12-03.)
@@ -1630,8 +1904,9 @@ local function Draw(elapsed)
 	if plateActive and foe and Hang() then -- (the Test too: never on a friend's plate)
 		rg.plate:Show()
 		DrawPlate(rg, live, Act, alpha, r, g, b, outNow)
-	else
+	elseif rg.plate:IsShown() then
 		rg.plate:Hide()
+		StopMotions(rg)
 	end
 	DrawEdges(rg, live, Act, alpha, r, g, b)
 	if rg.click then rg.click.age = rg.click.age + elapsed end
@@ -1968,6 +2243,9 @@ function ns.RangeLookPreview(parent, width, look)
 	local pr = MakeRig({ you = feet, plate = stage, edge = stage, height = function() return stage:GetHeight() end,
 		width = function() return stage:GetWidth() end })
 	PlacePlate(pr, bar)
+	-- (The preview's name sits over its bar, not in it as on a plate: the
+	-- beacon above the name, run qc4e3's shot had it on the name.)
+	pr.beaconLift = 14
 	pr.plate:Show()
 	local note = stage:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	note:SetPoint("CENTER", stage, "CENTER", 0, 10)
@@ -2056,7 +2334,7 @@ ns.RangeLooks = {
 		ClickBeam(r) -- (the beam shapes' frames too, made here for the tests)
 		local all = { clickBeams = r.clickBeams, clickHead = r.clickHead, clickRays = r.clickRays,
 			clickFlash = r.clickFlash, clickHit = r.clickHit, you = r.you, pips = r.pips, ringYou = r.ringYou[1], ringsYou = r.ringYou, plate = r.plate,
-			corners = r.corners, edge = r.edge, vignette = r.vignette,
+			corners = r.corners, ends = r.ends, beacon = r.beacon, edge = r.edge, vignette = r.vignette,
 			barTop = r.barTop, barBottom = r.barBottom,
 			featherTop = r.featherTop, featherBottom = r.featherBottom,
 			clickRing = r.clickRing, clickLayer = r.clickLayer,

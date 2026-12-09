@@ -317,7 +317,7 @@ return {
     when = "always",
     rule = "A unit's screen position can't be read from its nameplate: GetCenter on the plate, UnitFrame, healthBar, HealthBarsContainer and name errors \"Can't measure restricted regions\", and so does a 1x1 addon frame anchored to the plate (the restriction passes through the anchor). Faded plates (alpha 0) are still there, just unmeasurable. Classic Era tested 2026-11-01, retail known to refuse, Forever confirmed 2026-11-14 and 2026-11-20 (GetPoint/GetLeft/GetTop error on every plate piece walked).",
     works = { "GetCursorPosition while UnitIsUnit(\"mouseover\", \"target\")", "chat bubble positions" },
-    fails = { "plate:GetCenter()", "own frame anchored to plate:GetCenter()" },
+    fails = { "plate:GetCenter()", "own frame anchored to plate:GetCenter()", "a texture two anchors away (Range Vision's corner, on a UIParent holder anchored to the bar): GetPoint, Forever run q0fb7 2026-12-09" },
     status = "tested",
     tested = "2026-11-20",
     proof = "/cine debug target (SpeakerWatch.lua, Classic Era); /cine debug platetextures and /cine debug offscreen (Forever)",

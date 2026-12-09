@@ -179,7 +179,7 @@ do
 	for _, id in ipairs({ "Hang", "Underline", "Name", "Dim", "RippleMob" }) do
 		if ns.RANGE_LOOK_STYLE[id] or ns.DEFAULTS["rangeLook" .. id .. "Fade"] ~= nil then gone[#gone + 1] = id end
 	end
-	Check(plateList == "none,brackets" and #gone == 0, ("Nameplate: only None and Lock-on brackets (%s; left: %s)"):format(
+	Check(plateList == "none,brackets,arrows,beacon" and #gone == 0, ("Nameplate: None, Lock-on brackets, Arrows, Beacon (%s; left: %s)"):format(
 		tostring(plateList), #gone > 0 and table.concat(gone, ", ") or "none"))
 end
 Check(ns.DEFAULTS.rangeLookTrailShape == nil and ns.DEFAULTS.rangeLookTrail == nil, "no Trail tick or Shape left")
@@ -327,6 +327,83 @@ Set("rangeLookTrail", true, "chevrons")
 Run(0.3)
 Check(ns.db.rangeLookYou == "trail:chevrons" and Count(F.pips) == 2, "trail as chevrons: two marks")
 Set("rangeLookTrail", true, "dots")
+
+-- The game's own art on the plate (2026-12-09, the user's picks): Brackets'
+-- Art, Arrows (> bar <, the right one flipped, a nudge playing while out of
+-- range) and Beacon (a mark over the plate, its motion playing), two steps
+-- out. (The stand-in game keeps no textures or coords: these do. Atlases:
+-- pretend sheets, coords 0.1-0.3 across, 0.5-0.7 down.)
+do
+	local atlasKept = C_Texture.GetAtlasInfo
+	C_Texture.GetAtlasInfo = function(atlas) -- luacheck: ignore 122
+		return { file = 1000 + #atlas, leftTexCoord = 0.1, rightTexCoord = 0.3, topTexCoord = 0.5, bottomTexCoord = 0.7,
+			width = 40, height = 60 }
+	end
+	local saved = {} -- (each texture's own methods, put back after: the recording ones make garbage)
+	local function Keep(t)
+		saved[t] = { t.SetTexture, t.SetTexCoord, t.SetVertexColor, t.SetPoint }
+		Track(t)
+		t.SetTexture = function(self, path) self._tex = path end
+		t.SetTexCoord = function(self, l, r, top, b) self._l, self._r, self._t, self._b = l, r, top, b end
+		t.SetVertexColor = function(self, r, g, b) self._vc = { r, g, b } end
+		t.SetPoint = function(self, point, rel, relPoint, x, y) self._pt = { point, rel, relPoint, x, y } end
+	end
+	for _, t in ipairs(F.corners) do Keep(t) end
+	for _, t in ipairs(F.ends) do Keep(t) end
+	Keep(F.beacon)
+	local plays = {}
+	local function Pick(key, value)
+		ns.db[key] = value
+		RL.Wake()
+		Run(0.6)
+	end
+	-- Brackets, the game's bold corner: its file, each corner flipped from top left.
+	Pick("rangeLookBracketsArt", "bold")
+	local c1, c4 = F.corners[1], F.corners[4]
+	Check(A(c1) > 0.5 and c1._tex == "Interface\\COMMON\\ThinBorder2-Corner" and c1._l == 0 and c1._t == 0
+		and c4._l == 1 and c4._t == 1, ("Brackets' Art bold: the game's corner, bottom right flipped both ways (%s, %s %s / %s %s)"):format(
+		tostring(c1._tex), tostring(c1._l), tostring(c1._t), tostring(c4._l), tostring(c4._t)))
+	Pick("rangeLookBracketsArt", "ornate")
+	Check(c1._tex == 1000 + #"AdventuresFrame-Corner-Small-TopLeft" and c1._vc and c1._vc[1] == 1 and c1._vc[3] == 1,
+		"Brackets' Art ornate: Adventures' corner in its own colors")
+	Pick("rangeLookBracketsArt", nil)
+	Check(type(c1._tex) == "string" and c1._tex:find("RangeArt_corner_") ~= nil, "Brackets' Art back to ours: " .. tostring(c1._tex))
+	-- Arrows: picked, the brackets go (one look a tab).
+	Pick("rangeLookPlate", "arrows")
+	local e1, e2 = F.ends[1], F.ends[2]
+	for _, t in ipairs(F.ends) do
+		local nudge = t.nudge
+		if nudge then nudge.Play = function() plays[t] = true end end
+	end
+	RL.Wake()
+	Run(0.3)
+	Check(A(e1) > 0.5 and A(e2) > 0.5 and A(c1) == 0, ("Arrows: both ends lit, no brackets (%.2f %.2f, corner %.2f)"):format(A(e1), A(e2), A(c1)))
+	Check(e1._l == 0.1 and e1._r == 0.3 and e2._l == 0.3 and e2._r == 0.1,
+		("Arrows: the left as the art is, the right flipped (%s-%s, %s-%s)"):format(tostring(e1._l), tostring(e1._r), tostring(e2._l), tostring(e2._r)))
+	local out = e1._pt and -e1._pt[4]
+	Check(e1._pt and e1._pt[1] == "RIGHT" and e1._pt[3] == "LEFT" and out and out > 10 and e2._pt[1] == "LEFT" and e2._pt[4] == out,
+		("Arrows: two steps out, each end %s px off the bar"):format(tostring(out)))
+	Check(e1._vc[1] == 1 and e1._vc[2] == 1 and e1._vc[3] == 1, "Arrows: Tint off, the art's own gold")
+	Check(e1.nudge and plays[e1] and plays[e2], "Arrows: the nudge plays while out of range")
+	-- Beacon: over the plate, its motion (the ring turns) playing.
+	Pick("rangeLookPlate", "beacon")
+	local b = F.beacon
+	local turn = b.motions and b.motions.turn
+	if turn then turn.Play = function() plays[b] = true end end
+	RL.Wake()
+	Run(0.3)
+	Check(A(b) > 0.5 and A(e1) == 0 and b._pt and b._pt[1] == "BOTTOM" and b._pt[3] == "TOP",
+		("Beacon: lit over the plate, the arrows gone (%.2f, %s)"):format(A(b), tostring(b._pt and b._pt[1])))
+	Check(turn ~= nil and plays[b] == true, "Beacon: the ring's turn plays while out of range")
+	Pick("rangeLookBeaconArt", "diamond")
+	Check(b.motions.spin ~= nil, "Beacon diamond: its spin made")
+	Pick("rangeLookBeaconArt", nil)
+	Pick("rangeLookPlate", "brackets")
+	Check(A(c1) > 0.5 and A(b) == 0, "brackets back: the beacon gone")
+	C_Texture.GetAtlasInfo = atlasKept -- luacheck: ignore 122
+	for t, m in pairs(saved) do t.SetTexture, t.SetTexCoord, t.SetVertexColor, t.SetPoint = m[1], m[2], m[3], m[4] end
+	collectgarbage("collect") -- (its own garbage out of the way of the garbage checks below)
+end
 
 -- One step: Fireball reaches, Frostbolt doesn't.
 answer[133] = true
@@ -1208,6 +1285,44 @@ Tick(0.5)
 RL.Test()
 Check(not RL.Testing(), "Test clicked again: stopped")
 Tick(0.5)
+-- The Test with an enemy targeted, each plate look: lit 3 steps out, gone
+-- in the walk's in-range part (4.2-6.8 s). (Runs qc4e3 and q4b88: in game
+-- every plate look, ours too, stayed lit through 6.6 s.)
+do
+	-- (Range Hint's checks too, so it knows the enemy: Tick runs only the looks.)
+	local function Both(seconds)
+		local t = 0
+		while t < seconds do
+			local fn = RH.frame:GetScript("OnUpdate")
+			if fn then fn(RH.frame, 0.05) end
+			Tick(0.05)
+			t = t + 0.05
+		end
+	end
+	answer[133], answer[116], answer[2136] = false, false, false
+	Target(true)
+	Both(1)
+	for _, case in ipairs({ { "brackets", F.corners[1] }, { "arrows", F.ends[1] }, { "beacon", F.beacon } }) do
+		if not rawget(case[2], "_a") then Track(case[2]) end
+		ns.db.rangeLookPlate = case[1]
+		ns.RangeLooksRefresh()
+		RL.Test(true)
+		Both(1)
+		local lit = A(case[2])
+		local goneAt
+		for i = 1, 112 do
+			Both(0.05)
+			if not goneAt and A(case[2]) < 0.05 then goneAt = 1 + i * 0.05 end
+		end
+		Check(lit > 0.5 and goneAt and goneAt > 4.2 and goneAt < 6.8,
+			("Test with a target, %s: lit 3 steps out (%.2f), gone in range at %s s"):format(case[1], lit, tostring(goneAt)))
+		RL.Test(false)
+		Both(0.5)
+	end
+	ns.db.rangeLookPlate = "none"
+	Target(false)
+	Tick(0.5)
+end
 
 -- The ripple (an Under you choice since 2026-12-05, the user: "pulse while
 -- out, once in"; it was a tick that rang once on coming into range): while
