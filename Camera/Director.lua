@@ -840,9 +840,6 @@ local function RowNeed()
 		local ok = pcall(ns.CameraRowWhenTexts, AddRowText)
 		if not ok then rowNeed.any, rowNeed.unknown = true, true end -- (when unsure: as before)
 	end
-	-- (The mouse words: their event registered only while a row names one.)
-	if rowNeed.mouse then pcall(sleepEvents.RegisterEvent, sleepEvents, "UPDATE_MOUSEOVER_UNIT")
-	else pcall(sleepEvents.UnregisterEvent, sleepEvents, "UPDATE_MOUSEOVER_UNIT") end
 	return rowNeed
 end
 local function TimeOfDayLeft()
@@ -881,13 +878,23 @@ RulePoll = function(pace, now)
 	Clear(heldNeed)
 	sleep.gateDue = ns.TriggerGateWatch and ns.TriggerGateWatch(now, AddHeldText) or nil
 	sleep.heldEvents = heldNeed.events or false
-	if heldNeed.mouse then pcall(sleepEvents.RegisterEvent, sleepEvents, "UPDATE_MOUSEOVER_UNIT") end
-	local wait = NeedWait(RowNeed(), pace)
+	local rows = RowNeed()
+	-- (The mouse words' event: registered while a row's rule or a held
+	-- trigger's Only if names one, in this one place. A held one let go left
+	-- it registered for the session (RowNeed only unregistered it on a
+	-- settings change): the checkup 2026-12-09. Written only on a change.)
+	local mouse = (rows.mouse or heldNeed.mouse) and true or false
+	if mouse ~= sleep.mouseEvent then
+		sleep.mouseEvent = mouse
+		if mouse then pcall(sleepEvents.RegisterEvent, sleepEvents, "UPDATE_MOUSEOVER_UNIT")
+		else pcall(sleepEvents.UnregisterEvent, sleepEvents, "UPDATE_MOUSEOVER_UNIT") end
+	end
+	local wait = NeedWait(rows, pace)
 	local held = NeedWait(heldNeed, pace)
 	if held < wait then wait = held end
 	return wait
 end
-wakeNow.UPDATE_MOUSEOVER_UNIT = true -- (registered only while a rule names a mouse word: RowNeed)
+wakeNow.UPDATE_MOUSEOVER_UNIT = true -- (registered only while a rule names a mouse word: RulePoll)
 -- A rule word's event (Frames.lua's facts watch: the target, the place, the group, weather, a cast...):
 -- with a camera row's or a held trigger's rule naming a word it can change, a decision now and once
 -- settled. (Which it can change: an event fact's (generic false) its entries' words; the facts watch's
