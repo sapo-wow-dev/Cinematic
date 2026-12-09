@@ -29,6 +29,11 @@
 --   9 errorcine CineMode on: "You cannot attack that target." three times
 --             through the game's own handler, each as the card, the game's
 --             line gone (the user's report, 2026-12-07); a shot
+--  10 visions   Visions loaded: Load Visions ticked and one Reload click if
+--             it wasn't (put back at the end)
+--  11 questdone CineMode on: the game's "Handful of Oats: 8/8" then its
+--             "(Complete)" line: the count top left, Complete top middle with
+--             bigger words, the game's line gone; a shot
 -- Settings put back after. Into CinematicDB.cardEventsTestLog. Dev copy only.
 local _, ns = ...
 
@@ -116,7 +121,8 @@ ns.TestKit.Define({
 	title = "Card Vision Events tab",
 	about = "the Events tab's type tiles and situation tabs, the Quest progress and Error messages cards, nothing to do",
 	gamepad = false,
-	settings = { "cards", COMBAT_TAB, STORY_TAB, "cardQuestProgressOn", "cardErrorOn", "visualEffects", "letterboxPage" },
+	settings = { "cards", COMBAT_TAB, STORY_TAB, "cardQuestProgressOn", "cardErrorOn", "visualEffects", "letterboxPage",
+		"cardQuestDoneCenter", "loadVisions" },
 	putBack = function()
 		-- (Visions left out: no cards to put away. Run qfe27 errored here.)
 		if not ns.Cards then return "Visions left out: no cards to put away" end
@@ -575,6 +581,88 @@ ns.TestKit.Define({
 			ns.errorWaitBlock = nil
 			r:Sleep(1)
 			r:Verdict(not ns.Cards.Playing("error"), "the title gone: the old error card doesn't show late")
+			if ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
+			r.cineAllowed = nil
+		end },
+		-- (Run q2f3c: Load Visions off in the user's settings, no cards, the
+		-- run stopped at once. The test brings Visions in itself: Load Visions
+		-- ticked, one Reload click, picked up at the next step; put back at the
+		-- end. Queue it before the steps that need cards.)
+		{ key = "visions", title = "Visions loaded (Load Visions ticked, a Reload if it wasn't)", run = function(r)
+			if ns.Cards then return r:Log("Visions loaded already: nothing to do") end
+			r:Log(("Visions not loaded (loadVisions = %s): ticked, Reload next"):format(
+				tostring(ns.GetDB and ns.GetDB().loadVisions)))
+			r:Set("loadVisions", true)
+			r:WaitFor("Reload, to load Visions (Card Vision is part of it)",
+				{ check = function() return false end, buttons = { { kind = "reload" } } })
+		end },
+		-- (The user, 2026-12-09: an objective done stands out a little. In
+		-- CineMode, the game's last count and its (Complete) line as the game
+		-- writes them: the count in the top bar's left end, Complete in its
+		-- middle, its words bigger.)
+		{ key = "questdone", title = "in CineMode: an objective done as the Quest progress card, top middle and bigger", handsOff = true, run = function(r)
+			r:Require(ns.Cards ~= nil, "Visions loaded (Load Visions ticked): Card Vision is part of it")
+			if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+			if not (ns.LetterboxUp and _G.Cinematic_ToggleCineMode and ns.IsCineModeOn) then
+				return r:Skip("no letterbox or CineMode toggle in this build")
+			end
+			r:Set("cards", true)
+			r:Set(STORY_TAB, true)
+			r:Set("cardQuestProgressOn", true)
+			-- (Off for a player from before it, as the user is: questDoneCenterOffV1.)
+			r:Set("cardQuestDoneCenter", true)
+			r:Set("visualEffects", true)
+			r:Set("letterboxPage", true)
+			for _, id in ipairs({ "error", "questProgress", "levelUp", "zone", "subzone", "discover", "combatIn" }) do
+				ns.Cards.Cut(id)
+			end
+			r.cineAllowed = true
+			if not ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
+			local t = GetTime()
+			r:WaitFor(nil, { check = function() return ns.LetterboxUp() or GetTime() - t > 5 end })
+			r:Sleep(1)
+			r:Verdict(ns.IsCineModeOn() and ns.LetterboxUp(), "CineMode on, its letterbox up")
+			-- A spot's card words: its left edge and its font's height (nil: none up).
+			local function Words(spot)
+				local slot = ns.Cards.Spots()[spot]
+				local cue = slot and slot.frame and slot.frame.cue
+				local text = cue and cue.text
+				if not (slot and slot.current and text and ns.Flag(text:IsShown())) then return nil end
+				local l, s = text:GetLeft(), text:GetEffectiveScale()
+				local _, size = text:GetFont()
+				if type(l) ~= "number" or (issecretvalue and issecretvalue(l)) then return nil end
+				return l * s, size and size * s, slot.current
+			end
+			local countText, countKind = GameQuestLine(r, 8)
+			r:Sleep(0.4)
+			local doneText = ERR_QUEST_OBJECTIVE_COMPLETE_S:format("Handful of Oats")
+			local doneKind = _G.LE_GAME_ERR_QUEST_OBJECTIVE_COMPLETE_S
+			if doneKind and UIErrorsFrame.TryDisplayMessage then
+				UIErrorsFrame:TryDisplayMessage(doneKind, doneText, 1, 1, 0)
+			else
+				UIErrorsFrame:AddMessage(doneText, 1, 1, 0)
+			end
+			r:Log(("the game's line \"%s\" written (kind %s)"):format(doneText, tostring(doneKind)))
+			r:Sleep(0.6)
+			local w = UIParent:GetWidth() * UIParent:GetEffectiveScale()
+			local cx, csize, count = Words("top_left")
+			local dx, dsize, done = Words("top_center")
+			r:Log(("top left: %s \"%s\" x %s size %s; top middle: %s \"%s\" x %s size %s; screen %.0f wide"):format(
+				tostring(count and count.id), tostring(count and count.sub), tostring(cx and ("%.0f"):format(cx)),
+				tostring(csize and ("%.1f"):format(csize)), tostring(done and done.id), tostring(done and done.sub),
+				tostring(dx and ("%.0f"):format(dx)), tostring(dsize and ("%.1f"):format(dsize)), w))
+			r:Log(("game's lines shown: count %s, done %s"):format(tostring(GameLineShown(countText, countKind)),
+				tostring(doneKind and GameLineShown(doneText, doneKind))))
+			r:Verdict(done and done.id == "questProgress" and done.sub == ns.L["Complete"],
+				"the Complete card plays in the top bar's middle")
+			r:Verdict(dx and dx > w * 0.25 and dx < w * 0.6, "its words in the middle of the screen")
+			r:Verdict(dsize and csize and dsize > csize * 1.1,
+				"its words bigger than the count's (x1.15)")
+			r:Verdict(count and count.sub == "8/8" and cx and cx < w * 0.25, "the 8/8 count stays in the top left")
+			r:Verdict(not (doneKind and GameLineShown(doneText, doneKind)), "the game's (Complete) line is gone")
+			r:Shot("CineMode: 8/8 top left, Complete top middle", { behind = _G.CinematicCard })
+			ns.Cards.Cut("questProgress") -- (every spot's)
+			r:Sleep(1)
 			if ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
 			r.cineAllowed = nil
 		end },

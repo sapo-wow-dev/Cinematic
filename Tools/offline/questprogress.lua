@@ -65,9 +65,12 @@ local function Advance(seconds)
 		end
 		table.sort(due, function(a, b) return a.at < b.at end)
 		for _, timer in ipairs(due) do pcall(timer.fn) end
-		local screen = _G.CinematicCard
-		local update = screen and screen._scripts and screen._scripts.OnUpdate
-		if update then pcall(update, screen, 0.1) end
+		-- (Every spot's: a card in a letterbox bar plays on its own frame.)
+		for _, slot in pairs(ns.Cards.Spots()) do
+			local screen = slot.frame
+			local update = screen and screen._scripts and screen._scripts.OnUpdate
+			if update then pcall(update, screen, 0.1) end
+		end
 	end
 end
 
@@ -94,6 +97,31 @@ Check("the update marked done", db.questProgressOffV1 == true)
 db.cardQuestProgressOn = true
 ns.RunMigrations()
 Check("ticked after the update: stays on", db.cardQuestProgressOn == true)
+-- An objective done in the top middle (the user, 2026-12-09): new installs
+-- and Resets only; a player from before keeps it where it was.
+Check("done in the middle: on to start with", ns.DEFAULTS.cardQuestDoneCenter == true)
+Check("done in the middle: player from before off", db.cardQuestDoneCenter == false,
+	tostring(db.cardQuestDoneCenter))
+Check("...in a saved profile copy", db.profiles.Mine.cardQuestDoneCenter == false,
+	tostring(db.profiles.Mine.cardQuestDoneCenter))
+Check("...not in a reset point", db.profileResetPoints.Cinema.cardQuestDoneCenter == nil,
+	tostring(db.profileResetPoints.Cinema.cardQuestDoneCenter))
+Check("...the update marked done", db.questDoneCenterOffV1 == true)
+do
+	local fresh = { profiles = { Mine = {} } }
+	local was, real = ns.newInstall, ns.db
+	ns.newInstall, ns.db = true, fresh
+	local ok, err = pcall(ns.RunMigrations)
+	ns.db, ns.newInstall = real, was
+	Check("done in the middle: new install's updates ran", ok, tostring(err))
+	Check("done in the middle: new install left on (nothing written)", fresh.questDoneCenterOffV1 == true
+		and fresh.cardQuestDoneCenter == nil and fresh.profiles.Mine.cardQuestDoneCenter == nil,
+		tostring(fresh.cardQuestDoneCenter))
+end
+Check("done in the middle, off: a (Complete) card has no look of its own (top left as before)",
+	ns.CardQuestProgressCard("Handful of Oats (Complete)", "ERR_QUEST_OBJECTIVE_COMPLETE_S").look == nil
+	and ns.CardSequences.questProgress()[3].look == nil)
+db.cardQuestDoneCenter = true
 
 -- The card.
 db.cards = true
@@ -212,6 +240,88 @@ Advance(0.2)
 Check("bigger card playing: it stays on screen", Playing() == "levelUp", Playing())
 Check("bigger card playing: the game's line stays", #errors.lines == 1, #errors.lines)
 
+-- An objective done stands out (the user, 2026-12-09): with CineMode's
+-- letterbox up, the top bar's middle and its words a bit bigger; the counts
+-- stay in the left end. Both on screen at once, each in its own spot.
+do
+	local wasHeight, wasLetterbox = ns.LetterboxHeight, db.letterbox
+	ns.LetterboxHeight = function() return 60, 60 end
+	local function In(spot)
+		local slot = ns.Cards.Spots()[spot]
+		local card = slot and slot.current
+		return card and (card.id .. ":" .. card.name .. "|" .. card.sub) or "none"
+	end
+	local function CutAll()
+		for _, id in ipairs({ "questProgress", "levelUp", "error", "combatIn" }) do pcall(ns.Cards.Cut, id) end
+		Advance(40)
+		errors.lines = {}
+	end
+	db.letterbox, ns.lastCinematic = true, true
+	CutAll()
+	local own = ns.CardLook("questProgress")
+	local done = ns.CardQuestProgressCard("Handful of Oats (Complete)", "ERR_QUEST_OBJECTIVE_COMPLETE_S")
+	local count = ns.CardQuestProgressCard("Handful of Oats: 8/8", "ERR_QUEST_ADD_ITEM_SII")
+	Check("done: its own look, centered", done.look and done.look.combatAlign == "center",
+		done.look and done.look.combatAlign)
+	Check("done: its words bigger in a bar", done.look and math.abs(done.look.combatBarScale
+		- own.combatBarScale * 1.15) < 1e-6, done.look and (done.look.combatBarScale .. " vs " .. own.combatBarScale))
+	Check("done: ...and off one", done.look and math.abs(done.look.combatSize - own.combatSize * 1.15) < 1e-6,
+		done.look and done.look.combatSize)
+	Check("done: the rest its event's (color)", done.look and done.look.combatInR == own.combatInR
+		and done.look.combatHoldIn == own.combatHoldIn)
+	Check("a count: no look of its own (the Cards page's)", count.look == nil)
+	Check("Objective Complete.: the done look too",
+		ns.CardQuestProgressCard("Objective Complete.", "ERR_QUEST_UNKNOWN_COMPLETE").look == done.look)
+	Check("...heard by its words only", ns.CardQuestProgressCard("Objective Complete.").look == done.look)
+	Check("done look made once", ns.CardQuestProgressCard("Wolf Pelt (Complete)").look == done.look)
+	-- (The Cards page's size for Quest progress: the done card's follows it.)
+	local wasScale = db.cardBarScale_questProgress
+	db.cardBarScale_questProgress = 0.7
+	Check("done: follows the Cards page's size", math.abs(done.look.combatBarScale - 0.7 * 1.15) < 1e-6,
+		done.look.combatBarScale)
+	db.cardBarScale_questProgress = wasScale
+	Check("spots: a done card goes top middle", select(2, ns.Cards.InSpot("questProgress", done)) == "top_center",
+		select(2, ns.Cards.InSpot("questProgress", done)))
+	Check("spots: a count stays top left", select(2, ns.Cards.InSpot("questProgress", count)) == "top_left",
+		select(2, ns.Cards.InSpot("questProgress", count)))
+	-- (The last count and its (Complete) one after the other: both on screen.)
+	GameFirst(290, "Handful of Oats: 8/8")
+	Advance(0.2)
+	GameFirst(294, "Handful of Oats (Complete)")
+	Advance(0.2)
+	Check("8/8 then Complete: the count top left", In("top_left") == "questProgress:Handful of Oats|8/8",
+		In("top_left"))
+	Check("...Complete top middle", In("top_center") == "questProgress:Handful of Oats|Complete", In("top_center"))
+	Check("...both game lines gone", #errors.lines == 0, table.concat(errors.lines, ", "))
+	-- (The top middle's other cards: an error gives way, Entering combat doesn't.)
+	CutAll()
+	ns.Cards.Fire("error", { name = "Ability is not ready yet.", sub = "" }, true)
+	Advance(0.2)
+	GameFirst(294, "Handful of Oats (Complete)")
+	Advance(1.5)
+	Check("an error card up: Complete cuts in", In("top_center") == "questProgress:Handful of Oats|Complete",
+		In("top_center"))
+	CutAll()
+	ns.Cards.Fire("combatIn", { name = "Combat", sub = "" }, true)
+	Advance(0.2)
+	GameFirst(294, "Handful of Oats (Complete)")
+	Advance(0.2)
+	Check("Entering combat up: it stays", In("top_center"):match("^combatIn") ~= nil, In("top_center"))
+	Check("...the game's line stays", #errors.lines == 1, #errors.lines)
+	-- (The Cards page's Test: its last card, the done one, top middle too.)
+	local sequence = ns.CardSequences.questProgress()
+	Check("Test's Complete card: the done look", sequence[#sequence].look == done.look
+		and sequence[1].look == nil)
+	-- (No letterbox: the one main spot, as ever.)
+	CutAll()
+	ns.lastCinematic = nil
+	Check("out of CineMode: the main spot", select(2, ns.Cards.InSpot("questProgress", done)) == "main",
+		select(2, ns.Cards.InSpot("questProgress", done)))
+	CutAll()
+	ns.LetterboxHeight = wasHeight
+	db.letterbox = wasLetterbox
+end
+
 -- A profile's Reset brings it on: with its reset point from before the
 -- update, and a built-in with none.
 Reset()
@@ -226,6 +336,22 @@ db.profileResetPoints.Cinema = nil
 ns.ResetProfile()
 Check("Reset of a built-in profile: on", ns.Setting("cardQuestProgressOn") == true,
 	tostring(ns.Setting("cardQuestProgressOn")))
+-- (Done in the middle: a Reset brings it on too, with a reset point from
+-- before the update and with none.)
+db.profileResetPoints.Cinema = { combatOnEnter = true }
+db.cardQuestDoneCenter = false
+ns.SaveProfile()
+ns.ResetProfile()
+Check("done in the middle: Reset to a reset point from before: on", ns.Setting("cardQuestDoneCenter") == true,
+	tostring(ns.Setting("cardQuestDoneCenter")))
+db.cardQuestDoneCenter = false
+ns.SaveProfile()
+db.profileResetPoints.Cinema = nil
+ns.ResetProfile()
+Check("done in the middle: Reset of a built-in profile: on", ns.Setting("cardQuestDoneCenter") == true,
+	tostring(ns.Setting("cardQuestDoneCenter")))
+Check("...and the (Complete) card goes in the middle again",
+	ns.CardQuestProgressCard("Handful of Oats (Complete)", "ERR_QUEST_OBJECTIVE_COMPLETE_S").look ~= nil)
 
 print(fails == 0 and "ALL PASS" or (fails .. " FAIL"))
 os.exit(fails == 0 and 0 or 1)

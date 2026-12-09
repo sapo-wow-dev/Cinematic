@@ -50,6 +50,10 @@ DEFAULTS.cardRevivedOn = false
 -- as Quest progress: off for players from before it, Migrations.lua's
 -- errorCardOffV1; a profile's Reset brings it on.)
 DEFAULTS.cardErrorOn = true
+-- (An objective done in the top bar's middle, bigger: on for a new install
+-- and a profile's Reset, off for players from before it, Migrations.lua's
+-- questDoneCenterOffV1. No row: /run CinematicDB.cardQuestDoneCenter=true.)
+DEFAULTS.cardQuestDoneCenter = true
 
 local SEPARATOR = " · "
 local samples = ns.CardSamples
@@ -337,6 +341,27 @@ for _, format in ipairs({ ERR_QUEST_ADD_ITEM_SII, ERR_QUEST_ADD_KILL_SII, ERR_QU
 	end
 	if pattern then QUEST_COUNTS[#QUEST_COUNTS + 1] = pattern end
 end
+-- An objective done stands out a little (the user, 2026-12-09): the top
+-- bar's middle, not its left end, and its words a bit bigger. Its event's
+-- look otherwise, read as it's drawn (the Cards page's changes still take);
+-- made the first time one's done, once. nil: cardQuestDoneCenter off (a
+-- player from before it), the count's look as ever.
+local DONE_BIGGER = 1.15
+local doneLook
+local function DoneLook()
+	if not ns.Setting("cardQuestDoneCenter") then return nil end
+	if not doneLook then
+		local own = ns.CardLook("questProgress")
+		doneLook = setmetatable({ combatAlign = "center" }, { __index = function(_, key)
+			if key == "combatBarScale" or key == "combatSize" then
+				local value = own[key]
+				return value and value * DONE_BIGGER
+			end
+			return own[key]
+		end })
+	end
+	return doneLook
+end
 -- The card for a line, or nil (not a quest's). kind: the game's name for
 -- it (nil: not known, the line's words decide).
 local function QuestProgressCard(text, kind)
@@ -348,8 +373,12 @@ local function QuestProgressCard(text, kind)
 		if name then return { name = text, sub = "" } end
 	end
 	local done = QUEST_DONE and text:match(QUEST_DONE)
-	if done then return { name = done, sub = L["Complete"] } end
-	if kind or text == ERR_QUEST_UNKNOWN_COMPLETE then return { name = text, sub = "" } end
+	if done then return { name = done, sub = L["Complete"], look = DoneLook() } end
+	if kind == "ERR_QUEST_OBJECTIVE_COMPLETE_S" or kind == "ERR_QUEST_UNKNOWN_COMPLETE"
+		or text == ERR_QUEST_UNKNOWN_COMPLETE then
+		return { name = text, sub = "", look = DoneLook() }
+	end
+	if kind then return { name = text, sub = "" } end
 	return nil
 end
 -- On screen now, or cutting in on the one that is (a newer count replacing
@@ -394,7 +423,7 @@ samples.questProgress = function()
 end
 ns.CardSequences.questProgress = function()
 	return { { name = L["Handful of Oats"], sub = "5/8" }, { name = L["Handful of Oats"], sub = "6/8" },
-		{ name = L["Handful of Oats"], sub = L["Complete"] } }
+		{ name = L["Handful of Oats"], sub = L["Complete"], look = DoneLook() } }
 end
 
 ---------------------------------------------------------------------------
