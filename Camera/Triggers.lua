@@ -141,7 +141,9 @@ function ns.TriggerGateWatch(now, rule)
 				elseif parts.cd > 0 and lastStart[key] and now - lastStart[key] < parts.cd then
 					local left = lastStart[key] + parts.cd - now
 					if not soonest or left < soonest then soonest = left end
-				elseif parts.condText and rule then
+				-- (Not one that can't be read: it never passes (Gate), so nothing
+				-- to watch, no 1 s look for it. The checkup 2026-12-09.)
+				elseif parts.condText and rule and not parts.bad then
 					rule(parts.condText)
 				end
 			end
