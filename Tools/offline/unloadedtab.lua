@@ -208,8 +208,9 @@ Check(at and at.x == 3 and at.rel ~= nil and at.rel:IsShown(),
 local leftOut = {}
 for _, each in ipairs(main and main.leftOut or {}) do leftOut[#leftOut + 1] = each[1] end
 if leaveOut then
-	Check(#leftOut == 2 and leftOut[1] == "Visions" and leftOut[2] == "Atmosphere",
-		"its Visions and Atmosphere tabs taken off: " .. table.concat(leftOut, ", "))
+	-- (In the tabs' order: Atmosphere before Visions since 47cb590c, 2026-12-07.)
+	Check(#leftOut == 2 and leftOut[1] == "Atmosphere" and leftOut[2] == "Visions",
+		"its Atmosphere and Visions tabs taken off: " .. table.concat(leftOut, ", "))
 	Check(main.showUnloaded ~= nil, "Settings > Unloaded there")
 	local boxes = ns.unloadedButtons or {}
 	Check(boxes.visions and boxes.atmosphere and boxes.qol and not boxes.style and not boxes.cameras,
