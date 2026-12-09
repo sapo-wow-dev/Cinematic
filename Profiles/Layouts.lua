@@ -199,13 +199,45 @@ for _, key in ipairs({ "MainStatusTrackingBarContainer", "SecondaryStatusTrackin
 	end
 end
 
+-- Forever's gryphons ask again whether they fit on screen a frame after a
+-- layout switch (the user 2026-12-09: Cinematic layout on then off left
+-- the left gryphon hidden). Each is an Edit Mode system of its own, hidden
+-- by the game when it wouldn't fit left (or right) of bar 1
+-- (Camelot/MainMenuBarEndCaps.lua's DoesFitOnScreen) or by its Hidden
+-- setting, checked only at a setting change, Edit Mode or a resize: at the
+-- switch, mid-move, the left one read as not fitting and stayed hidden.
+-- Run q8cb5: both switches back from the Shoulder Cam layout to yours had
+-- this bring the left gryphon back, the right never needed it. Their own
+-- check, as the game runs it after a resize (ns.endCapRechecks: what it
+-- changed, for the gryphons test step). Cost: once per switch, two rect
+-- reads; nothing on retail (no UpdateVisibility there).
+ns.endCapRechecks = {}
+local function RecheckEndCaps()
+	local caps = _G.MainActionBar and _G.MainActionBar.EndCaps
+	if not caps then return end
+	for _, key in ipairs({ "LeftEndCap", "RightEndCap" }) do
+		local cap = caps[key]
+		if cap and cap.UpdateVisibility then
+			local was = cap:IsShown()
+			cap:UpdateVisibility()
+			if cap:IsShown() ~= was then
+				ns.endCapRechecks[#ns.endCapRechecks + 1] = ("%.1f %s %s"):format(GetTime(), key,
+					cap:IsShown() and "shown" or "hidden")
+				ns.Log("state", ("edit mode layout: %s %s on a second look"):format(key, cap:IsShown() and "shown" or "hidden"))
+			end
+		end
+	end
+end
+
 -- Switches Edit Mode's layout, with the faded frames at full size for it
 -- (Frames.lua: shrunk, they'd keep their old size and place).
 local function SetActive(index)
 	if ns.UnshrinkForLayout then ns.UnshrinkForLayout() end
 	C_EditMode.SetActiveLayout(index)
 	SyncBars(NameAt(C_EditMode.GetLayouts(), index))
+	C_Timer.After(0, RecheckEndCaps)
 end
+ns.RecheckEndCaps = RecheckEndCaps -- (Dev/WelcomeWinTest.lua's gryphons step)
 
 -- Without an export string: the Modern preset with the dev's changes to it
 -- (the layout as it was at 17:30 on 2026-10-20, read from the game's own

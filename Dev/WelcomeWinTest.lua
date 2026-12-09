@@ -46,6 +46,10 @@
 --               Cam): no buffs in fights or with an enemy targeted, its
 --               tooltips and plates; off gives your buffs back only from
 --               Cinema's as picked (a shot each)
+--   gryphons    Cinematic layout clicked on, off, on, off (back as it was):
+--               4 s watched after each (a line per change: layout, bar 1,
+--               each gryphon), then both gryphons alike, each as the game's
+--               own check has it, back as they were at the end (a shot each)
 --   reloadwhy   Cinematic layout clicked off and on (back as it was): what
 --               the reload box asks after each, and each frame against the
 --               layout; then a scratch copy (bar 1 60 up) saved, switched to
@@ -2050,6 +2054,83 @@ ns.TestKit.Define({
 					{ behind = w })
 			end
 			r:Verdict(row.control.on == was, "the switch back as it was (" .. tostring(was) .. ")")
+		end },
+		-- (The user 2026-12-09: "turning cinematic layout on then off hides the left actionbar eagle". Each
+		-- gryphon is an Edit Mode system of its own on Forever, hidden by the game when it wouldn't fit beside
+		-- bar 1 (Camelot/MainMenuBarEndCaps.lua's DoesFitOnScreen), asked only at a setting change, Edit Mode or
+		-- a resize. Layouts.lua's RecheckEndCaps asks it again a frame after each switch and logs when that
+		-- brings one back (the cause, seen). Clicked twice, ending as it was; a shot each, bar 1 in view.)
+		{ key = "gryphons", title = "Cinematic layout on then off: the gryphons as the game would have them", handsOff = true,
+			run = function(r)
+			local caps = _G.MainActionBar and _G.MainActionBar.EndCaps
+			local left, right = caps and caps.LeftEndCap, caps and caps.RightEndCap
+			if not (left and right and left.UpdateVisibility and left.DoesFitOnScreen) then
+				return r:Skip("no Edit Mode gryphons on this client (Forever's MainMenuBarEndCapMixin)")
+			end
+			local w = Window()
+			if not (w and w:IsShown()) then w = OpenWindow(r) if not w then return end end
+			local row = Row("layout")
+			if not row then return r:Skip("no Cinematic layout row (no Edit Mode here)") end
+			r:Require(not InCombatLockdown(), "out of a fight")
+			if W().Page() ~= 1 then W().ShowPage(1) end
+			r:Sleep(0.3)
+			-- Each gryphon: shown, the game's own answer (its Hidden setting and whether it fits), and bar 1.
+			local function Say(when)
+				r:Log(("%s: switch %s, layout %s, EndCaps shown %s, bar 1 %s"):format(when, tostring(row.control.on),
+					tostring(ns.db.editModeLayout), tostring(caps:IsShown()), tostring(Rect(_G.MainActionBar))))
+				for name, cap in pairs({ left = left, right = right }) do
+					local fits = cap:DoesFitOnScreen()
+					r:Log(("  %s: shown %s, setting visible %s, fits %s, default spot %s, box %s"):format(name,
+						tostring(cap:IsShown()), tostring(cap.isVisible), tostring(fits), tostring(cap:IsInDefaultPosition()),
+						tostring(Rect(cap))))
+				end
+			end
+			-- (One line whenever any of it changes: the active layout's name, bar 1's box, each gryphon's
+			-- shown, Hidden setting and fit. Run q8982 read once at 0.6 s and saw the layout before's look.)
+			local function Line()
+				local parts = { "layout " .. tostring(ns.ActiveLayoutName and ns.ActiveLayoutName()),
+					"bar1 " .. tostring(Rect(_G.MainActionBar)) }
+				for _, pair in ipairs({ { "L", left }, { "R", right } }) do
+					local cap = pair[2]
+					parts[#parts + 1] = ("%s shown %s set %s fits %s"):format(pair[1], tostring(cap:IsShown()),
+						tostring(cap.isVisible), tostring(cap:DoesFitOnScreen()))
+				end
+				return table.concat(parts, " | ")
+			end
+			local function Watch(seconds)
+				local last, t0 = nil, GetTime()
+				while GetTime() - t0 < seconds do
+					local line = Line()
+					if line ~= last then r:Log(("  +%.1fs %s"):format(GetTime() - t0, line)) last = line end
+					r:Sleep(0.1)
+				end
+			end
+			local startLeft, startRight = left:IsShown(), right:IsShown()
+			Say("before")
+			local was = row.control.on
+			-- (On, off, on, off: the user's on then off, twice; ends as it was.)
+			for i = 1, 4 do
+				local rechecks = #ns.endCapRechecks
+				Click(r, row.control, ("Cinematic layout %s"):format(row.control.on and "off" or "on"))
+				Watch(4)
+				Say(("after click %d, settled"):format(i))
+				local changed = {}
+				for n = rechecks + 1, #ns.endCapRechecks do changed[#changed + 1] = ns.endCapRechecks[n] end
+				-- (Run q8cb5: each switch back to yours had the second look bring the left gryphon back:
+				-- the bug, caught by Layouts.lua's RecheckEndCaps.)
+				r:Log(("  the second look changed: %s"):format(#changed > 0 and table.concat(changed, ", ") or "nothing"))
+				r:Verdict(left:IsShown() == right:IsShown(), ("both gryphons alike (left %s, right %s)")
+					:format(tostring(left:IsShown()), tostring(right:IsShown())))
+				for name, cap in pairs({ left = left, right = right }) do
+					local want = _G.EditModeManagerFrame:IsEditModeActive() or (cap.isVisible and cap:DoesFitOnScreen())
+					r:Verdict(cap:IsShown() == (want and true or false), ("%s gryphon as the game would have it now (shown %s, want %s)")
+						:format(name, tostring(cap:IsShown()), tostring(want)))
+				end
+				r:Shot(("Cinematic layout %s: bar 1's gryphons"):format(row.control.on and "on" or "off"))
+			end
+			r:Verdict(row.control.on == was, "the switch back as it was (" .. tostring(was) .. ")")
+			r:Verdict(left:IsShown() == startLeft and right:IsShown() == startRight,
+				("the gryphons back as they were (left %s, right %s)"):format(tostring(left:IsShown()), tostring(right:IsShown())))
 		end },
 		-- (The user 2026-12-08: "is it necessary to reload when turning on
 		-- cinematic layout? ... when i toggle it it seems all is good". Probe:
