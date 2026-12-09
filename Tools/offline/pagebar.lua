@@ -251,8 +251,8 @@ if ns.PickKeybindsSection then ns.PickKeybindsSection(1) end
 -- Style: one short line since 2026-12-05 ("could we hide style from the left
 -- nav"; hidden with redirectCategory cost gamepad blocked lines, stylelinepad):
 -- its line kept, never marked, no band or page lines under it; its pages
--- opening with their path; Combat Text an Interface > Info icon, Text on You
--- its tab (Forever); a Theme button on the Cinematic page.
+-- opening with their path; Combat Text a Style icon again (2026-12-09, the
+-- user; Interface > Info's from 2026-12-05), Text on You its tab (Forever).
 -- (The stand-in registers no real categories: the line's mark checked in the
 -- source, the game's list in /cine debug favstars.)
 local marks = 0
@@ -316,28 +316,27 @@ do
 	Check(ns.HubInPage() == nil, "the Style tab picked again: its overview")
 	if main and main.PickTab then main.PickTab(1) end
 end
-local function HubOf(page)
-	for _, icon in ipairs(ns.HubIcons("UI Manager")) do
+local function HubOf(hubName, page)
+	for _, icon in ipairs(ns.HubIcons(hubName)) do
 		if icon.name == page then return icon end
 	end
 end
-local combatIcon = HubOf("Combat Text Style")
-Check(combatIcon ~= nil, "Combat Text: an Interface icon")
-Check(combatIcon and combatIcon.band == "Info", "in the Info band: " .. tostring(combatIcon and combatIcon.band))
-Check(HubOf("Self Text Style") == nil, "Text on You: no icon of its own (a tab)")
-local inStyle = {}
-for _, icon in ipairs(ns.HubIcons("Style")) do
-	if icon.name == "Combat Text Style" or icon.name == "Self Text Style" then inStyle[#inStyle + 1] = icon.name end
-end
-Check(#inStyle == 0, "neither left in the Style hub: " .. table.concat(inStyle, ", "))
+Check(HubOf("UI Manager", "Combat Text Style") == nil and HubOf("UI Manager", "Self Text Style") == nil,
+	"Combat Text and Text on You: no longer Interface icons")
+local combatIcon = HubOf("Style", "Combat Text Style")
+Check(combatIcon ~= nil, "Combat Text: a Style icon")
+Check(combatIcon and combatIcon.band == "Interface", "in Style's Interface band: " .. tostring(combatIcon and combatIcon.band))
+Check(HubOf("Style", "Self Text Style") == nil, "Text on You: no icon of its own (a tab)")
 Open("Combat Text Style")
 local ctCanvas = ns.SettingsPageCanvas and ns.SettingsPageCanvas("Combat Text Style")
 local ctHub = ctCanvas and ctCanvas:GetParent()
 ctHub = ctHub and ctHub:GetParent()
+Check(ns.HubInPage and ns.HubInPage() == "Style", "Combat Text opens in the Style hub: " .. tostring(ns.HubInPage and ns.HubInPage()))
 if ctHub and ctHub.pageBar then
 	ctHub.pageBar.Paint()
 	local path = Shown(ctHub.pageBar)
-	Check(path == "Cinematic > " .. (L["Interface"] or "Interface") .. " > Info > " .. (L["Combat Text"] or "Combat Text"),
+	Check(path:find("^Cinematic > " .. (L["Style"] or "Style") .. " > ") ~= nil
+		and path:sub(-#(L["Combat Text"] or "Combat Text")) == (L["Combat Text"] or "Combat Text"),
 		"Combat Text's path: " .. path)
 end
 local ctTabs = ctCanvas and ctCanvas.content and ctCanvas.content.pageTabs
@@ -351,6 +350,11 @@ else
 	local selfTabs = selfCanvas and selfCanvas.content and selfCanvas.content.pageTabs
 	Check(selfTabs ~= nil and #selfTabs.frames == 2, "Text on You has the same two tabs")
 end
+-- (/cine and the minimap button (OpenOptions()) with a Style page in the
+-- Cinematic page: the hub put away, the page's overview (q9bac).)
+Check(ns.HubInPage() == "Style", "before /cine: a Style page in the Cinematic page")
+ns.OpenOptions()
+Check(ns.HubInPage() == nil, "/cine: the Style hub put away: " .. tostring(ns.HubInPage()))
 Open("")
 local main = ns.settingsCanvases and ns.settingsCanvases.Cinematic
 -- (No Theme button on the Cinematic page since 2026-12-06, the user: "hide

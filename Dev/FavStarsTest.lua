@@ -1355,8 +1355,10 @@ local function StyleLine(r)
 	r:Sleep(0.8)
 	local ctBar = BarOf("Combat Text Style")
 	local ctPath = ctBar and PathText(ctBar) or "no top line"
-	local want = ("%s > %s > %s > %s"):format(L["Cinematic"], L["Interface"], L["Info"], L["Combat Text"])
-	r:Verdict(ctPath == want, ("Combat Text under Interface > Info: %s (want %s)"):format(ctPath, want))
+	-- (In the Style hub again since 2026-12-09, the user; Interface > Info's from 2026-12-05.)
+	local want = ("%s > %s > %s > %s"):format(L["Cinematic"], L["Style"], L["Interface"], L["Combat Text"])
+	r:Verdict(ctPath == want and ns.HubInPage() == "Style",
+		("Combat Text in the Style hub: %s (want %s, hub %s)"):format(ctPath, want, tostring(ns.HubInPage())))
 	local canvas = ns.SettingsPageCanvas and ns.SettingsPageCanvas("Combat Text Style")
 	local tabs = canvas and canvas.content and canvas.content.pageTabs
 	if ns.isRetail then
@@ -1370,7 +1372,7 @@ local function StyleLine(r)
 	-- (The kit's box hidden for the shots: it sat over the top line and tabs, qb7ce.)
 	local kitBox = ns.padTestBox
 	if kitBox then kitBox:Hide() end
-	r:Shot("Combat Text in Interface > Info, its tabs")
+	r:Shot("Combat Text in the Style hub, its tabs")
 	if tabs and tabs.frames[2] then
 		tabs.frames[2]:GetScript("OnClick")(tabs.frames[2], "LeftButton")
 		r:Sleep(0.8)
@@ -1381,8 +1383,11 @@ local function StyleLine(r)
 	r:Sleep(0.8)
 	-- (No Theme button on the Cinematic page since 2026-12-06, the user.)
 	local shownPage = ns.ShownOptionsPage and ns.ShownOptionsPage()
-	r:Verdict(ns.themeLinkButton == nil and shownPage == "CineMode",
-		"the Cinematic page shown, no Theme button: " .. tostring(shownPage))
+	-- (OpenOptions("") as /cine and the minimap button: the in-page Style hub
+	-- put away, its overview, q9bac.)
+	r:Verdict(ns.themeLinkButton == nil and shownPage == "CineMode" and ns.HubInPage() == nil,
+		("the Cinematic page shown, no Theme button: %s (hub in page %s)"):format(tostring(shownPage),
+		tostring(ns.HubInPage())))
 	r:Shot("the Cinematic page's top line, no Theme button")
 	if kitBox then kitBox:Show() end
 	if panel and panel:IsShown() and HideUIPanel and not InCombatLockdown() then pcall(HideUIPanel, panel) end
@@ -1630,7 +1635,7 @@ ns.TestKit.Define({
 			handsOff = true, run = BandList },
 		{ key = "blockedways", title = "which page opens print Interface action failed, 3 tries each",
 			handsOff = true, run = BlockedWays },
-		{ key = "styleline", title = "Style: in the Cinematic page's Style tab, no left-list line, Combat Text in Interface",
+		{ key = "styleline", title = "Style: in the Cinematic page's Style tab, no left-list line, Combat Text in the Style hub",
 			handsOff = true, run = StyleLine },
 		-- (Style and Quality of Life left out (q262c: loadparts runs left them so):
 		-- their Generals not made. Loaded for the next step, one Reload; put back at

@@ -83,8 +83,8 @@ local function MoveChoices()
 	}
 end
 
--- The Combat Text icon's two tabs (Interface > Info, 2026-12-05, the user's
--- Option A): Combat Text, the numbers over heads, and Text on You, yours beside
+-- The Combat Text icon's two tabs (the Style hub's since 2026-12-09; Interface >
+-- Info's from 2026-12-05): Combat Text, the numbers over heads, and Text on You, yours beside
 -- you. Text on You is WoW Forever only (SelfTextPage.lua): on retail no tabs,
 -- the title stays where it was. title: the page's, put under them.
 function ns.CombatTextTabs(content, title, picked)

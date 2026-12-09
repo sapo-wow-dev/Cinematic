@@ -4102,7 +4102,7 @@ do
 			["Party & Raid"] = { 0.35, 0.6, 0.9 }, ["Action Bars"] = { 0.35, 0.6, 0.9 }, Chat = { 0.35, 0.6, 0.9 },
 			Tooltips = { 0.35, 0.6, 0.9 }, ["Map & Quests"] = { 0.35, 0.6, 0.9 },
 			["Buffs & Debuffs"] = { 0.35, 0.6, 0.9 }, Timers = { 0.35, 0.6, 0.9 }, ["Menus & Info"] = { 0.35, 0.6, 0.9 },
-			["Combat Text"] = { 0.35, 0.6, 0.9 }, ["Cooldown Manager"] = { 0.35, 0.6, 0.9 },
+			["Cooldown Manager"] = { 0.35, 0.6, 0.9 },
 			["Swing Timer"] = { 0.35, 0.6, 0.9 }, Gamepad = { 0.35, 0.6, 0.9 },
 		}, pages = {
 			-- (A standard: your faction's battle banner.)
@@ -4157,14 +4157,8 @@ do
 				tabOf = "HUD:cdm" },
 			{ "Swing timer", "Interface\\Icons\\INV_Sword_04", label = "Swing Timer", section = "Swing Timer",
 				tabOf = "HUD:swingtimer" },
-			-- (Combat Text: your damage and healing numbers over heads, its own icon in
-			-- Info (groups' other), 2026-12-05. Text on You, yours beside you, its tab:
-			-- WoW Forever only (SelfTextPage.lua makes no page on retail). Both made by
-			-- the Style part: with it left out, no icon. Ids kept: the Style pages'.)
-			{ "Combat Text Style", "Interface\\Icons\\Ability_Warrior_Riposte", label = "Combat Text",
-				section = "Combat Text" },
-			{ "Self Text Style", "Interface\\Icons\\Spell_Holy_PowerWordShield", label = "Text on You",
-				section = "Combat Text", tabOf = "Combat Text Style" },
+			-- (Combat Text and Text on You: Info's Combat Text icon 2026-12-05 to
+			-- 2026-12-09, back in the Style hub since, the user's pick.)
 			-- (Addons, the last band: the Addons hub's pages till 2026-12-09. Loaded:
 			-- the Advanced Frames page, its Find frames, Not running and Support
 			-- files icons its own (canvas.hubTabs); Custom Support: CreateQualityPanel's
@@ -4256,9 +4250,14 @@ do
 			-- (The drain ring's look, 2026-11-23: Style/CdmStyle.lua.)
 			{ "Cooldown Manager Style", "Interface\\Icons\\Spell_Holy_PowerWordShield", label = "Cooldown Manager",
 				section = "Interface", sub = "Combat" },
-			-- (Combat Text and Text on You: the Interface hub's since 2026-12-05, Info's
-			-- Combat Text icon, the user's pick: no settings page linked them, and
-			-- Style's line no longer folds open into its pages.)
+			-- (Combat Text: your damage and healing numbers over heads. Text on You,
+			-- yours beside you, its tab: WoW Forever only (SelfTextPage.lua makes no
+			-- page on retail). Interface > Info's from 2026-12-05, back here
+			-- 2026-12-09, the user: "combat text and text on you should be in style".)
+			{ "Combat Text Style", "Interface\\Icons\\Ability_Warrior_Riposte", label = "Combat Text",
+				section = "Interface", sub = "Combat" },
+			{ "Self Text Style", "Interface\\Icons\\Spell_Holy_PowerWordShield", label = "Text on You",
+				section = "Interface", sub = "Combat", tabOf = "Combat Text Style" },
 			-- (Nameplate Style: its Smart tab a second icon of its page's, hidden under it: canvas.hubTabs.)
 			{ "Nameplate Style", "Interface\\Icons\\Ability_Marksmanship", label = "Nameplates", section = "Interface",
 				sub = "Nameplates" },
@@ -23456,6 +23455,13 @@ function ns.OpenSettingsCategory(target)
 end
 
 function ns.OpenOptions(page)
+	-- (The Cinematic page asked for (/cine, the minimap button) while it holds
+	-- an in-page hub (Style's pages): that hub's tab with its overview, as the
+	-- path's Cinematic step. The page already current, nothing else put it
+	-- away: favstars styleline, q9bac.)
+	if (page == nil or page == "") and mainCanvas and mainCanvas.hubIn and ns.ShowHubTab then
+		ns.ShowHubTab(mainCanvas.hubIn)
+	end
 	page = MOVED_PAGES[page] or page
 	-- (Keybinds: a tab of the Cinematic page's Settings since 2026-12-05.)
 	if (page == "Keybinds" or page == L["Keybinds"]) and ns.ShowKeybindsTab then
