@@ -44,6 +44,25 @@ already has the addon would notice; findings only, no summary). Check each
 reported finding yourself in the code before it counts: drop what doesn't
 hold.
 
+## 2a. The offline checks (release step 3's run)
+
+A checkup reads code, so before 2026-12-09 a broken check waited for the
+release: v2.1.49 met 50 red checks at once, most from one commit made that
+morning (Quality of Life off for new installs, its tests never updated).
+Start it with step 2, in the background, and read it when it ends:
+
+```
+python -I Tools/prerelease.py < /dev/null > <scratchpad>/checkup-prerelease.txt
+```
+
+(~13 min; the last tag's runs are cached.) Read back only
+`grep -E "^FAIL|^prerelease:"`. Each FAIL is a finding, with the commit that
+broke it: `python -I Tools/reach.py tests --base <start> --new HEAD --run`,
+or a bisect in a `git worktree` under the scratchpad (never in the main
+checkout). A check already red at the last checkup (its `[finding open]`
+line) isn't raised again. Uncommitted work it trips on is said as such, not
+blamed on a commit.
+
 ## 3. Player impact (release step 4a, the slice)
 
 ```
@@ -58,7 +77,8 @@ release-time check (it compares the tag with the whole release; it's quick).
 ## 4. Decide now
 
 Show the user: the range and its commits (`git log --oneline <start>..HEAD`),
-the flags worst first, the findings worst first (file:line, what goes
+the offline checks (passed, or each FAIL with its commit), the flags worst
+first, the findings worst first (file:line, what goes
 wrong, the fix). Then AskUserQuestion, as the release's step 8 does: one
 question per flag that isn't "meant and told" (keep and tell players, keep
 the old behavior for existing players, fix it, leave it to the release), up
@@ -73,6 +93,8 @@ Append to `Tools/checkups.md`, one section per checkup:
 ```
 ## YYYY-MM-DD <start>..<HEAD short hash>
 Read: <n> parts, +<a> -<b> shipped lines; <k> commits
+Checks: all passed | <n> FAIL
+- [finding open] check <name>: <what fails> (<commit that broke it>) -> <fix>
 - [flag decided: <the user's choice>] <what the player sees> (<commit>)
 - [flag ask] <...>                       (left for the release)
 - [finding open] <file:line what goes wrong> -> <fix>
