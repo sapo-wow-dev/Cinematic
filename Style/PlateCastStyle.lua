@@ -49,6 +49,12 @@ DEFAULTS.plateCastTextColor = "game" -- its text's color: "game" or "custom" (ns
 DEFAULTS.plateCastTextR, DEFAULTS.plateCastTextG, DEFAULTS.plateCastTextB = 1, 1, 1
 DEFAULTS.plateCastShadow = "general" -- "game", "on" or "none" (ns.SetTextShadow; general: General's)
 DEFAULTS.plateCastTimer = false     -- the seconds left at the bar's right end
+-- Your cast bar's Quick rows (the Your Cast Bar tab, 2026-12-09), over whatever look it has, the game's
+-- too: where the spell's name is ("game": the game's spot, "inbar", "above", "hidden"), lined up in the
+-- bar at its "center" or "left", and the seconds left at its right end. (PlayerQuick, below.)
+DEFAULTS.playerCastName = "game"
+DEFAULTS.playerCastNameAlign = "center"
+DEFAULTS.playerCastTimer = false
 
 -- The look's own settings (each kind of bar has its copy: BAR_KEYS).
 local PRESET_KEYS = { "plateCastWidth", "plateCastHeight", "plateCastFill", "plateCastBack", "plateCastBorder", "plateCastSpark", "plateCastIcon", "plateCastIconSize",
@@ -1274,7 +1280,7 @@ local function Copies(bar, state)
 	state.asGameIcon = icon
 	if Usable(text) then
 		pcall(hooksecurefunc, text, "SetText", function(_, value)
-			if state.as then pcall(copy.SetText, copy, value) end
+			if state.as or state.quickName then pcall(copy.SetText, copy, value) end
 		end)
 	end
 	if Usable(icon) then
@@ -1532,6 +1538,92 @@ function ns.UnitCastPinReport()
 	return lines
 end
 
+-- Your cast bar's Quick rows (DEFAULTS.playerCastName...): on while its page is and one isn't the game's.
+local function PlayerQuickOn(db)
+	if not (db and ns.StyleOn("playerCastStyle", db)) then return false end
+	return (db.playerCastName or "game") ~= "game" or db.playerCastTimer == true
+end
+ns.CastPlayerQuickOn = PlayerQuickOn -- (Tools/offline/castquick.lua)
+-- (The game's words as they look now, the look's font already on them, onto our copy.)
+local function CopyWords(copy, text)
+	copy:SetFontObject(text:GetFontObject() or _G.GameFontHighlightSmall)
+	local file, size, flags = text:GetFont()
+	if file then copy:SetFont(file, size, flags) end
+	copy:SetText(text:GetText()) -- (after the font: else boxes in Russian)
+	-- (Its color without its alpha: the game's name is faded by us (ShowPart), and its color's alpha is
+	-- its alpha (rule forever.fontstring.alpha-is-color-alpha): copied whole, ours read alpha 0 and was
+	-- never drawn, runs q20e8 and qc1cc.)
+	local r, g, b = text:GetTextColor()
+	copy:SetTextColor(r, g, b, 1)
+	copy:SetAlpha(1)
+	copy:SetShadowOffset(text:GetShadowOffset())
+	copy:SetShadowColor(text:GetShadowColor())
+end
+-- The name moved is our copy of it (Copies), the game's faded, as DressAs does: the game's own never
+-- moved (its place can be secret, castlook.lua). With the other kind's look on (state.as) the copy is
+-- that look's, placed again here after DressAs. The box under the bar goes while the name isn't in it.
+-- Run at your bar's events (Restyle) and a preview's dressing; nothing while every row is the game's.
+local function PlayerQuick(bar, state, look)
+	local db = ns.db
+	local on = PlayerQuickOn(db)
+	if not (on or state.quick) then return end
+	state.quick = on or nil
+	local spot = on and db.playerCastName or "game"
+	local timerOn = on and db.playerCastTimer == true
+	state.quickTimer = timerOn
+	local text = Part(bar, "Text")
+	local moved = spot ~= "game" and Usable(text) and true or false
+	local wasMoved = state.quickName
+	state.quickName = moved or nil
+	if moved then
+		local copy = Copies(bar, state)
+		if not state.as then
+			pcall(CopyWords, copy, text)
+			ShowPart(state, text, false)
+		end
+		-- (Placed by one point, its left end or its middle, as wide as its words: a justify changed on a
+		-- box across the bar read LEFT and still drew centered, run q3755 (rule
+		-- forever.fontstring.justify-change-not-redrawn). Narrowed to the room only when the words are
+		-- wider, the end cut then.)
+		copy:ClearAllPoints()
+		copy:SetWordWrap(false)
+		copy:SetWidth(0)
+		local room
+		local barW = Number(pcall(bar.GetWidth, bar))
+		if spot == "inbar" then
+			local left = db.playerCastNameAlign == "left"
+			copy:SetJustifyH(left and "LEFT" or "CENTER")
+			if left then
+				copy:SetPoint("LEFT", bar, "LEFT", 4, 0)
+			else
+				copy:SetPoint("CENTER", bar, "CENTER", timerOn and -13 or 0, 0)
+			end
+			room = barW and barW - 8 - (timerOn and 26 or 0)
+		else
+			copy:SetJustifyH("CENTER")
+			copy:SetPoint("BOTTOM", bar, "TOP", 0, 3)
+			room = barW
+		end
+		local wide = Number(pcall(copy.GetStringWidth, copy))
+		if room and wide and room > 0 and wide > room then copy:SetWidth(room) end
+		copy:SetShown(spot ~= "hidden" and look.plateCastText ~= false)
+		ShowPart(state, Part(bar, "TextBorder"), false)
+	elseif wasMoved then
+		if not state.as then
+			if state.asText then state.asText:Hide() end
+			ShowPart(state, text, look.plateCastText ~= false)
+		end
+		ShowPart(state, Part(bar, "TextBorder"), ns.StyleBorder(look, "plateCastBorder") == "game" and look.plateCastText ~= false)
+	end
+	if timerOn then
+		local timer = Timer(bar, state)
+		SetFont(state, timer, look, "timer")
+		UpdateTimer(bar, state)
+	elseif state.timer and not look.plateCastTimer then
+		state.timer:Hide()
+	end
+end
+
 -- On but unchanged costs nothing (the user, 2026-12-03: "if I have styling on but everything defaulted
 -- to game, that should have no effect on performance"; Core.lua's ns.SettingsGate, Tools/inert-plan.md).
 -- Whether a kind of bar's look changes anything Apply would put on it: its page and tab on, and a fill,
@@ -1543,7 +1635,7 @@ local PART_TICKS = { "plateCastSpark", "plateCastIcon", "plateCastShield", "plat
 local function NotOne(value)
 	return math.abs((tonumber(value) or 1) - 1) > 0.001
 end
-local function Changes(id)
+local function LookChanges(id)
 	local db = ns.db
 	if not (db and Active(id, db)) then return false end
 	if GameAs(id, db) or FrameLooked(id, db) then return true end
@@ -1564,11 +1656,18 @@ local function Changes(id)
 	if type(sized) == "table" then return sized.px ~= nil or NotOne(sized.scale) end
 	return false
 end
+-- (Your bar changes too while a Quick row isn't the game's, whatever its look.)
+local function Changes(id)
+	return LookChanges(id) or (id == "PLAYER" and PlayerQuickOn(ns.db))
+end
 local liveAsk, liveAgain = {}, {}
 for _, info in ipairs(BARS) do
 	local id = info[1]
 	liveAsk[id], liveAgain[id] = ns.SettingsGate(function() return Changes(id) end)
 end
+-- (Your bar's look alone, without its Quick rows: Restyle leaves Apply out while only they change it.)
+local playerLookAsk
+playerLookAsk, liveAgain.PLAYER_LOOK = ns.SettingsGate(function() return LookChanges("PLAYER") end)
 local function Live(id)
 	return liveAsk[id or "PLATE"]()
 end
@@ -1578,22 +1677,28 @@ local function Restyle(bar)
 	local id = barIds[bar] or "PLATE"
 	local state = states[bar]
 	local active = Live(id)
-	if not active and not (state and state.on) then
+	if not active and not (state and (state.on or state.quick)) then
 		return
 	end
-	Apply(bar, Look(id), nil, SizedAs(id))
-	if FRAME_IDS[id] then
-		local framed = FrameLooked(id)
-		if framed or (state and state.framed) then
-			local _, frameId = OwnerOf(bar)
-			ns.DressCastSkin(bar, framed and (frameId or id) or nil)
-			PlaceOnFrame(bar, framed)
-			states[bar].framed = framed
+	-- (Your bar while only its Quick rows change it: its look left the game's, no Apply, unless ours
+	-- is still on it to put back.)
+	local player = id == "PLAYER"
+	if not player or playerLookAsk() or (state and state.on) then
+		Apply(bar, Look(id), nil, SizedAs(id))
+		if FRAME_IDS[id] then
+			local framed = FrameLooked(id)
+			if framed or (state and state.framed) then
+				local _, frameId = OwnerOf(bar)
+				ns.DressCastSkin(bar, framed and (frameId or id) or nil)
+				PlaceOnFrame(bar, framed)
+				states[bar].framed = framed
+			end
+		end
+		if not active or (player and not playerLookAsk()) then
+			states[bar].on = false
 		end
 	end
-	if not active then
-		states[bar].on = false
-	end
+	if player then PlayerQuick(bar, State(bar), Look(id)) end
 	if states[bar] then states[bar].lookStamp = nil end -- (its look asked afresh: each cast's events come here)
 end
 
@@ -1609,7 +1714,7 @@ local function KeptLook(bar, state)
 	if open or state.lookStamp ~= stamp then
 		state.lookStamp = not open and stamp or nil
 		state.look = Look(barIds[bar] or "PLATE")
-		state.timerOn = state.look.plateCastTimer and true or false
+		state.timerOn = (state.look.plateCastTimer or state.quickTimer) and true or false
 	end
 	return state.look, state.timerOn
 end
@@ -1623,13 +1728,13 @@ local onUpdate = ns.Profiled("Plate cast bar style update", function(bar)
 		probe[id] = (probe[id] or 0) + 1
 		if state and state.on then probe[id .. " on"] = (probe[id .. " on"] or 0) + 1 end
 	end
-	if not (state and state.on) then
+	if not (state and (state.on or state.quick)) then
 		return
 	end
 	local look, timerOn
 	if ns.perfOld and ns.perfOld.castHook then
 		look = Look(barIds[bar] or "PLATE")
-		timerOn = look.plateCastTimer
+		timerOn = look.plateCastTimer or state.quickTimer
 	else
 		look, timerOn = KeptLook(bar, state)
 	end
@@ -2271,6 +2376,8 @@ local function DressSample(bar, info, look, sized)
 		end
 	end
 	Apply(bar, look, true, sized)
+	-- (Yours with its Quick rows, as your real bar has them.)
+	if bar.sampleKind == "player" then PlayerQuick(bar, State(bar), look) end
 	-- (Yours is the one the theme's Interface Recolor tints: its irCast row.)
 	if bar.sampleKind == "player" and ns.RecolorLike then ns.RecolorLike(bar, "irCast") end
 end
@@ -2737,7 +2844,8 @@ local function BuildCastPage(kit, spec)
 			-- bar, else it hangs out past the bar's start.)
 			if bar.glow then bar.glow:SetShown(bar:GetWidth() * value > bar.glow:GetWidth() + 2) end
 			local own = look or Look(SlotId(bar))
-			if own.plateCastTimer and states[bar] then UpdateTimer(bar, states[bar]) end
+			local state = states[bar]
+			if state and (own.plateCastTimer or state.quickTimer) then UpdateTimer(bar, state) end
 		end
 	end
 	ns.SetOnUpdate(preview, function() Fill(samples) end)
@@ -3032,6 +3140,29 @@ local function BuildCastPage(kit, spec)
 		canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
 		return
 	end
+	-- Your Cast Bar's Quick rows (the user 2026-12-09, "a way to put your spell name in the bar ... similar
+	-- to the quick settings in nameplates"): over whatever look These bars picks, the game's too
+	-- (PlayerQuick). Name in bar greyed unless the name is in the bar.
+	if spec.quick then
+		stack:Header(content, L["Quick"])
+		rows.Segments(L["Spell name"], "playerCastName", {
+			{ "game", L["The game's spot"] },
+			{ "inbar", L["In bar"] },
+			{ "above", L["Above"] },
+			{ "hidden", L["Hidden"] },
+		}, L["Where your cast bar shows the spell's name: the game's spot, inside the bar, above it, or hidden."])
+		rows.Segments(L["Name in bar"], "playerCastNameAlign", {
+			{ "center", L["Center"] },
+			{ "left", L["Left"] },
+		}, L["Where the spell's name sits inside the bar."], function(db)
+			return rows.On(db) and db.playerCastName == "inbar"
+		end)
+		rows.Segments(L["Seconds left"], "playerCastTimer", {
+			{ false, L["Off"] },
+			{ true, L["On"] },
+		}, L["Shows the seconds left at your cast bar's right end."])
+		for _, key in ipairs({ "playerCastName", "playerCastNameAlign", "playerCastTimer" }) do kit.RecordKey(content, key) end
+	end
 	-- The rows: Default first (where it's this page's), then each kind of bar.
 	stack:Header(content, L["Cast bars"])
 	local ids = spec.default and { false } or {}
@@ -3118,7 +3249,7 @@ end
 -- Edit Mode). Its Default: the Cast Bars tab's Default row.
 function ns.CreatePlayerCastStylePanel(kit)
 	BuildCastPage(kit, { page = "Player Cast Style", title = "Your Cast Bar", tabs = "units", switch = "playerCastStyle",
-		ids = { "PLAYER" }, defaultName = L["Default's (Cast Bars)"],
+		ids = { "PLAYER" }, defaultName = L["Default's (Cast Bars)"], quick = true,
 		slots = { { "PLAYER", "player", 1 } }, previewH = 110,
 		intro = L["How your cast bar looks: the game's (the starting choice), the Default row's (on the Cast Bars " ..
 		"tab), the unit frame's, or its own, set in its Look panel. Changes show right away, here and " ..

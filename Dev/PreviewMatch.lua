@@ -917,3 +917,216 @@ ns.TestKit.Define({
 			seconds = 2, run = Step(BackStep) },
 	},
 })
+
+-- /cine debug castquick: Your Cast Bar's Quick rows on your real bar (PlateCastStyle.lua's
+-- PlayerQuick, 2026-12-09; offline: Tools/offline/castquick.lua). Its own Define here, not a new
+-- file (a new TOC line needs a game restart). Steps:
+--   1 spots     hands off: each spot set in turn, your bar read (not casting): our copy of the
+--               name shown or hidden, the game's faded, the box under the bar gone, all back at
+--               the game's spot;
+--   2 cast      you cast (Hearthstone): In bar centered + seconds left, then Left, then Above, read
+--               on your bar while it casts (the name inside the bar, its words the spell's, the
+--               timer at the right end), one shot each;
+--   3 back      hands off: every row the game's: the game's name and box back, ours hidden.
+do
+	local function Bar()
+		return _G.PlayerCastingBarFrame or _G.CastingBarFrame
+	end
+	local function Alpha(region)
+		if not region then return nil end
+		local ok, a = pcall(region.GetAlpha, region)
+		return ok and type(a) == "number" and not (issecretvalue and issecretvalue(a)) and a or nil
+	end
+	local function Rect(region)
+		local ok, l, b, w, h = pcall(region.GetRect, region)
+		if ok and type(l) == "number" and not (issecretvalue and issecretvalue(l)) then return l, b, w, h end
+	end
+	local function Set(r, name, align, timer)
+		r:Set("playerCastName", name)
+		r:Set("playerCastNameAlign", align or "center")
+		r:Set("playerCastTimer", timer or false)
+		ns.RefreshPlateCastStyle()
+	end
+	-- (The page and every switch over it on: Your Cast Bar's rows need its page.)
+	local function PageOn(r)
+		local key = "playerCastStyle"
+		while key do
+			if not ns.db[key] then r:Set(key, true) end
+			key = ns.PageSwitchOf(key)
+		end
+	end
+	local function Read(r, label)
+		local bar = Bar()
+		local copy, text, box = bar.cinematicAsText, bar.Text, bar.TextBorder
+		local copyShown = copy and copy:IsShown() and true or false
+		r:Log(("%s: our copy %s, shown %s, words %s, justify %s; game's name alpha %s, words %s; box alpha %s; attached %s")
+			:format(label, tostring(copy ~= nil), tostring(copyShown), tostring(copy and copy:GetText()),
+			tostring(copy and copy:GetJustifyH()), tostring(Alpha(text)), tostring(text and text:GetText()),
+			tostring(Alpha(box)), tostring(bar.attachedToPlayerFrame)))
+		return copy, copyShown, text, box
+	end
+	-- (The copy's letters inside the bar: its box's middle within the bar's height, its ends within the bar.)
+	local function Inside(bar, copy)
+		local bl, bb, bw, bh = Rect(bar)
+		local cl, cb, cw, ch = Rect(copy)
+		if not (bl and cl) then return nil, "rects not read" end
+		local mid = cb + ch / 2
+		local textW = copy:GetStringWidth() or 0
+		local ok = mid >= bb and mid <= bb + bh and cl >= bl - 0.5 and cl + cw <= bl + bw + 0.5 and textW <= cw + 0.5
+		return ok, ("bar %.1f,%.1f %.1fx%.1f; name box %.1f,%.1f %.1fx%.1f, letters %.1f wide"):format(bl, bb, bw, bh,
+			cl, cb, cw, ch, textW)
+	end
+	-- (Run q3755: Left read LEFT and drew centered. Placed by one point now, its box its letters: where
+	-- the box is, is where they're drawn. want: "center" (the bar's middle, less the timer's half when
+	-- it's on) or "left" (the bar's left end + 4).)
+	local function Placed(bar, copy, want, timerOn)
+		local bl, _, bw = Rect(bar)
+		local cl, _, cw = Rect(copy)
+		if not (bl and cl) then return nil, "rects not read" end
+		if want == "left" then
+			return math.abs(cl - (bl + 4)) < 1.5, ("name's left %.1f, the bar's left + 4 %.1f"):format(cl, bl + 4)
+		end
+		local mid, aim = cl + cw / 2, bl + bw / 2 + (timerOn and -13 or 0)
+		return math.abs(mid - aim) < 1.5, ("name's middle %.1f, aimed at %.1f"):format(mid, aim)
+	end
+	local function Above(bar, copy)
+		local _, bb, _, bh = Rect(bar)
+		local _, cb = Rect(copy)
+		if not (bb and cb) then return nil, "rects not read" end
+		return cb >= bb + bh, ("bar top %.1f, name bottom %.1f"):format(bb + bh, cb)
+	end
+	-- (What a font string says about being drawn: each read on its own, a secret or an error as such.)
+	local function Draws(r, label, region)
+		if not region then return r:Log(label .. ": none") end
+		local function Get(method)
+			local fn = region[method]
+			if not fn then return "no " .. method end
+			local got = { pcall(fn, region) }
+			if not got[1] then return "error " .. tostring(got[2]) end
+			for i = 2, #got do
+				local v = got[i]
+				if issecretvalue and issecretvalue(v) then got[i] = "secret"
+				elseif type(v) == "number" then got[i] = ("%.2f"):format(v)
+				elseif type(v) == "table" then got[i] = (v.GetName and v:GetName()) or "table"
+				else got[i] = tostring(v) end
+			end
+			return table.concat(got, ",", 2)
+		end
+		r:Log(("%s: visible %s, alpha %s, effective alpha %s, color %s, font %s, layer %s, text %s, height %s, rect %s, parent %s")
+			:format(label, Get("IsVisible"), Get("GetAlpha"), Get("GetEffectiveAlpha"), Get("GetTextColor"), Get("GetFont"),
+			Get("GetDrawLayer"), Get("GetText"), Get("GetStringHeight"), Get("GetRect"), Get("GetParent")))
+	end
+	local function TimerShown(bar)
+		for _, region in ipairs({ bar:GetRegions() }) do
+			if region.GetJustifyH and region ~= bar.Text and region ~= bar.cinematicAsText and region:IsShown()
+				and region:GetJustifyH() == "RIGHT" then
+				return true, region:GetText()
+			end
+		end
+		return false
+	end
+
+	ns.TestKit.Define({
+		name = "castquick",
+		key = "castQuickTest",
+		title = "Your cast bar's Quick rows",
+		about = "Your Cast Bar tab's Quick rows (spell name in bar / above / hidden, seconds left) on your real bar",
+		needs = "Out of a fight; a spell with a cast time (Hearthstone)",
+		gamepad = false,
+		settings = { "playerCastName", "playerCastNameAlign", "playerCastTimer", "playerCastStyle", "ufStyle" },
+		files = { "Style/PlateCastStyle.lua" },
+		steps = {
+			{ key = "spots", title = "each spot on your bar, not casting", handsOff = true, seconds = 2, run = function(r)
+				if not Bar() then return r:Skip("no cast bar of yours (PlayerCastingBarFrame / CastingBarFrame)") end
+				PageOn(r)
+				Set(r, "game")
+				local _, shown, text, box = Read(r, "game's spot")
+				local copy
+				local boxWas = Alpha(box)
+				r:Verdict(not shown and (Alpha(text) or 0) > 0.5, "game's spot: the game's name, no copy of ours")
+				Set(r, "inbar")
+				copy, shown, text, box = Read(r, "in bar")
+				r:Verdict(shown and (Alpha(text) or 1) < 0.01, "in bar: our copy shown, the game's name faded")
+				r:Verdict(copy and copy:GetJustifyH() == "CENTER", "in bar: centered")
+				if box then r:Verdict((Alpha(box) or 1) < 0.01, "in bar: the box under the bar gone") end
+				Set(r, "inbar", "left")
+				copy = Read(r, "in bar, left")
+				r:Verdict(copy and copy:GetJustifyH() == "LEFT", "in bar, left: lined up left")
+				Set(r, "above")
+				_, shown = Read(r, "above")
+				r:Verdict(shown, "above: our copy shown")
+				Set(r, "hidden")
+				_, shown, text = Read(r, "hidden")
+				r:Verdict(not shown and (Alpha(text) or 1) < 0.01, "hidden: neither name shown")
+				Set(r, "game")
+				_, shown, text, box = Read(r, "game's spot again")
+				r:Verdict(not shown and (Alpha(text) or 0) > 0.5, "back at the game's spot: the game's name, ours hidden")
+				if box and boxWas then r:Verdict(Alpha(box) == boxWas, ("back: the box as it was (%s)"):format(tostring(boxWas))) end
+			end },
+			{ key = "cast", title = "you cast: in bar, left, above, read while casting", run = function(r)
+				local bar = Bar()
+				if not bar then return r:Skip("no cast bar of yours") end
+				PageOn(r)
+				Set(r, "inbar", "center", true)
+				r:WaitFor("Cast a spell with a cast time (Hearthstone is best) and let it run", {
+					events = { "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_CHANNEL_START" },
+					filter = function(_, unit) return unit == "player" end,
+				})
+				r:Sleep(0.4)
+				local copy, shown, text = Read(r, "casting, in bar")
+				r:Verdict(shown, "casting, in bar: our copy shown")
+				r:Verdict(copy and text and copy:GetText() == text:GetText(), "casting, in bar: our copy says the spell")
+				local inside, detail = Inside(bar, copy)
+				r:Log("  " .. tostring(detail))
+				r:Verdict(inside, "casting, in bar: the name inside the bar")
+				local placed, placedDetail = Placed(bar, copy, "center", true)
+				r:Verdict(placed, "casting, in bar: centered where drawn (" .. tostring(placedDetail) .. ")")
+				local timerOn, words = TimerShown(bar)
+				r:Verdict(timerOn, ("casting: seconds left shown (%s)"):format(tostring(words)))
+				-- (Run q20e8: read shown, the right words, inside the bar, but not drawn in its shot, the
+				-- timer beside it drawn. What each says about being drawn, and a plain font string of the
+				-- test's own on the bar's middle-left as a control: drawn in the shot or not.)
+				local timer
+				for _, region in ipairs({ bar:GetRegions() }) do
+					if region.GetJustifyH and region ~= bar.Text and region ~= copy and region:GetJustifyH() == "RIGHT" then
+						timer = region
+					end
+				end
+				Draws(r, "our copy", copy)
+				-- (Run qc1cc: read shown with alpha 0, never drawn. Drawn needs both at 1.)
+				local okA, copyA = pcall(copy.GetAlpha, copy)
+				local okC, _, _, _, colorA = pcall(copy.GetTextColor, copy)
+				r:Verdict(okA and okC and type(copyA) == "number" and copyA > 0.99 and (colorA == nil or colorA > 0.99),
+					("casting, in bar: our copy drawable (alpha %s, color alpha %s)"):format(tostring(copyA), tostring(colorA)))
+				Draws(r, "our timer", timer)
+				Draws(r, "the game's name", text)
+				-- (The red control text, drawn in qc1cc's shot, settled that ours draws on the bar: gone.)
+				r:Shot("in bar, centered, seconds left", { behind = bar })
+				if not bar:IsShown() then
+					r:Log("your cast ended before the next shots (cast over): left and above read on a hidden bar")
+				end
+				Set(r, "inbar", "left", true)
+				copy = Read(r, "casting, in bar, left")
+				inside, detail = Inside(bar, copy)
+				r:Log("  " .. tostring(detail))
+				r:Verdict(inside and copy:GetJustifyH() == "LEFT", "casting, left: inside the bar, lined up left")
+				placed, placedDetail = Placed(bar, copy, "left")
+				r:Verdict(placed, "casting, left: at the bar's left end where drawn (" .. tostring(placedDetail) .. ")")
+				r:Shot("in bar, left", { behind = bar })
+				Set(r, "above")
+				copy, shown = Read(r, "casting, above")
+				local over, overDetail = Above(bar, copy)
+				r:Log("  " .. tostring(overDetail))
+				r:Verdict(shown and over, "casting, above: the name over the bar")
+				r:Shot("above", { behind = bar })
+			end },
+			{ key = "back", title = "every row the game's again", handsOff = true, seconds = 2, run = function(r)
+				if not Bar() then return r:Skip("no cast bar of yours") end
+				Set(r, "game")
+				local _, shown, text = Read(r, "back")
+				r:Verdict(not shown and (Alpha(text) or 0) > 0.5, "back: the game's name shown, ours hidden")
+				r:Verdict(not ns.CastPlayerQuickOn(ns.db), "back: Quick off")
+			end },
+		},
+	})
+end
