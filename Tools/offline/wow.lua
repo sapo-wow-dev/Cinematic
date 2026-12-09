@@ -47,6 +47,10 @@ setmetatable(Stub, stubMeta)
 -- Skyriding sim.)
 rawset(Stub, "IsShown", function() return false end)
 rawset(Stub, "IsVisible", function() return false end)
+-- (Nor has it children: a count, as the game's. The stub's table answer broke
+-- StatusBars.lua's loop over the XP bars' slots (782bda93), "'for' limit must
+-- be a number" wherever no slot frame is stood in.)
+rawset(Stub, "GetNumChildren", function() return 0 end)
 M.Stub = Stub
 
 -- Touch mode (Tools/addon-kit/touchmap.lua, off for every other tool): which
