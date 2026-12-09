@@ -3,7 +3,8 @@
 --   new      a new install: "My setup" from the defaults, page 1 on but the
 --            Shoulder Cam, Auto Cams on Sometimes, every Vision off, Quality
 --            of Life left out; closed with nothing on page 2: Visions left out,
---            no reload asked
+--            no reload asked; the letterbox fades in fights, up through them
+--            only with the Cinematic layout
 --   qolnew   Quality of Life off for a new install from its first session
 --            (never started, saved left out); a player who installed before
 --            keeps it, picked or not, the welcome's start too
@@ -282,8 +283,25 @@ do
 			tostring(S.atmo), tostring(S.tint), tostring(S.letterbox), tostring(S.auto)))
 	Check("new: Shoulder Cam off", S.shoulder == false and db.shoulderCam == false)
 	Check("new: Auto-hide UI on, Cinematic layout off", S.iface and S.layout == "default", S.layout)
-	-- (The letterbox up through fights too: its Show in row Always, the user 2026-12-08.)
-	Check("new: the letterbox stays up in fights (row Always)", db.letterboxAlways == true, tostring(db.letterboxAlways))
+	-- (The letterbox in fights goes with the Cinematic layout, the user
+	-- 2026-12-09: off = fades in fights (row not Always), on = up through them.)
+	Check("new: layout off: the letterbox fades in fights (row not Always)", db.letterboxAlways ~= true,
+		tostring(db.letterboxAlways))
+	Flip(ns, "layout")
+	Check("new: layout on: the letterbox stays up in fights (row Always)", db.letterboxAlways == true,
+		tostring(db.letterboxAlways))
+	Flip(ns, "letterbox")
+	Flip(ns, "letterbox")
+	Check("new: layout on, Letterbox off and on: still Always", db.letterboxAlways == true, tostring(db.letterboxAlways))
+	Flip(ns, "layout")
+	Check("new: layout off again: fades in fights", db.letterboxAlways == false, tostring(db.letterboxAlways))
+	Flip(ns, "letterbox")
+	Flip(ns, "layout")
+	Check("new: Letterbox off: the layout leaves the row alone", db.letterboxAlways == false,
+		tostring(db.letterboxAlways))
+	Flip(ns, "layout")
+	Flip(ns, "letterbox")
+	Check("new: layout off, Letterbox on again: not Always", db.letterboxAlways == false, tostring(db.letterboxAlways))
 	-- (No card switches since 2026-12-07: a part's rows decide it.)
 	for i, card in ipairs(W.Cards(1)) do Check("new: card " .. i .. " has no switch", card.switch == nil) end
 	for i, card in ipairs(W.Cards(1)) do
@@ -902,10 +920,10 @@ do
 	Check("partback: Tint on: Atmosphere on", ns.db.visualEffects == true and ns.db.tintPage == true and S.atmo)
 	Check("partback: Letterbox stays off as it read", ns.db.letterboxPage == false and not S.letterbox)
 	Check("partback: the card's title lit again", not ns.WelcomeForever.Cards(1)[3].off)
-	ns.db.letterboxAlways = false
+	ns.db.letterboxAlways = true
 	Flip(ns, "letterbox")
-	Check("partback: Letterbox on: up in fights too (row Always)", ns.db.letterboxPage == true
-		and ns.db.letterboxAlways == true, tostring(ns.db.letterboxAlways))
+	Check("partback: Letterbox on, layout off: fades in fights (row not Always)", ns.db.letterboxPage == true
+		and ns.db.letterboxAlways == false, tostring(ns.db.letterboxAlways))
 	Closed(ns)
 	Check("partback: Atmosphere wanted again", ns.ModuleWanted("atmosphere") == true)
 	Check("partback: asked to reload", Has(popups, "reload"), table.concat(popups, ","))

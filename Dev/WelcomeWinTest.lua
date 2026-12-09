@@ -50,6 +50,9 @@
 --               4 s watched after each (a line per change: layout, bar 1,
 --               each gryphon), then both gryphons alike, each as the game's
 --               own check has it, back as they were at the end (a shot each)
+--   lbfights    the Letterbox on, Cinematic layout clicked twice (back as it
+--               was): on, the letterbox's row Always (up through fights);
+--               off, not (fades in fights); the Letterbox back as it was
 --   reloadwhy   Cinematic layout clicked off and on (back as it was): what
 --               the reload box asks after each, and each frame against the
 --               layout; then a scratch copy (bar 1 60 up) saved, switched to
@@ -90,7 +93,8 @@ local _, ns = ...
 local PARTS = { "visions", "cameras", "atmosphere", "qol" }
 -- (Every setting the window writes on the rows this test clicks.)
 local SETTINGS = { "enabled", "fadeUI", "handleFrames", "outsideCineTint", "outsideCineLetterbox", "tintPage",
-	"letterboxPage", "letterbox", "visualEffects", "cameraModes", "shoulderCam", "gameSettingsNoticeSeen" }
+	"letterboxPage", "letterbox", "letterboxAlways", "visualEffects", "cameraModes", "shoulderCam",
+	"gameSettingsNoticeSeen" }
 
 -- A deep copy (the hover groups kept and put back by the groups step).
 local function Copy(t)
@@ -2140,6 +2144,40 @@ ns.TestKit.Define({
 		-- (2026-11-04); here every frame of the layout is read. A scratch copy
 		-- of the layout on now, bar 1 moved 60 up, is made, switched to, read,
 		-- then switched back and deleted, so yours are untouched.)
+		-- (The user 2026-12-09: "no cinematic layout > letterbox fades in combat, cinematic layout > letterbox
+		-- stays up always". With the Letterbox on, the layout switch writes its Show in row Always: on with
+		-- it, the default Out of fights without. Clicked twice, ending as it was; the Letterbox too.)
+		{ key = "lbfights", title = "Cinematic layout: the letterbox up through fights with it, fading in fights without",
+			handsOff = true, run = function(r)
+			local w = Window()
+			if not (w and w:IsShown()) then w = OpenWindow(r) if not w then return end end
+			local row, lb = Row("layout"), Row("letterbox")
+			if not (row and lb) then return r:Skip("no Cinematic layout or Letterbox row on this client") end
+			r:Require(not InCombatLockdown(), "out of a fight")
+			if W().Page() ~= 1 then W().ShowPage(1) end
+			r:Sleep(0.3)
+			local lbWas = lb.control.on
+			-- (Already on: Always as you had it, maybe 2026-12-08's for everyone, so only logged.)
+			local say = ("(layout %s, Always %s)"):format(tostring(row.control.on), tostring(ns.db.letterboxAlways))
+			if lbWas then
+				r:Log("Letterbox on already " .. say)
+			else
+				Click(r, lb.control, "Letterbox on")
+				r:Verdict(ns.db.letterboxAlways == (row.control.on == true), ("Letterbox on: Always as the layout has it "
+					.. "(layout %s, Always %s)"):format(tostring(row.control.on), tostring(ns.db.letterboxAlways)))
+			end
+			local was = row.control.on
+			for i = 1, 2 do
+				Click(r, row.control, ("Cinematic layout %s"):format(row.control.on and "off" or "on"))
+				r:Sleep(0.6)
+				local on = row.control.on == true
+				r:Verdict(ns.db.letterboxAlways == on, ("click %d, layout %s: %s (Always %s)"):format(i, tostring(on),
+					on and "the letterbox up through fights" or "the letterbox fades in fights",
+					tostring(ns.db.letterboxAlways)))
+			end
+			r:Verdict(row.control.on == was, "the switch back as it was (" .. tostring(was) .. ")")
+			if not lbWas then Click(r, lb.control, "Letterbox off again") end
+		end },
 		{ key = "reloadwhy", title = "Cinematic layout: what asks for a reload, and does a new layout apply without one", handsOff = true,
 			run = function(r)
 			local w = Window()

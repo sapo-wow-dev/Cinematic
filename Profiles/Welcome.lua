@@ -2590,9 +2590,19 @@ do
 		local key, edited = ns.PlateQuickThemeNow()
 		if key == "cinematic" and not edited then ns.PlateQuickPickTheme("game") end
 	end
+	-- The letterbox in fights goes with the layout (the user 2026-12-09: "no
+	-- cinematic layout > letterbox fades in combat, cinematic layout >
+	-- letterbox stays up always"): its Show in row Always with it, the default
+	-- Out of fights without. Written whenever the layout flips with the
+	-- Letterbox switch on, yours or not (one key: no telling who set it).
+	-- Cost: one setting per flip.
+	local function LetterboxInFights(cine)
+		if S.letterbox then ns.db.letterboxAlways = cine and true or false end
+	end
 	-- Layout: Cinematic's Edit Mode layout on, or your own.
 	function SET.layout(on)
 		S.layout = on and "cine" or "default"
+		LetterboxInFights(on)
 		ApplyLayout()
 		if LayoutRow() then ApplyBarGroups(on) end
 		-- (The Quick tab's theme: Forever's, retail has none of its rows.)
@@ -2690,7 +2700,8 @@ do
 		ns.db.letterboxPage = on
 		if on then
 			ns.db.letterbox = true
-			ns.db.letterboxAlways = true -- (in fights too: StartNewPlayer's note)
+			-- (Up in fights too only with the Cinematic layout: LetterboxInFights.)
+			ns.db.letterboxAlways = S.layout == "cine"
 			if not S.iface then ns.db.outsideCineLetterbox = true end
 		end
 		Commit()
@@ -3393,10 +3404,10 @@ do
 			if v.part == "visions" then db[v.setting] = false end
 		end
 		db.shoulderCam = false
-		-- (The letterbox up through fights too, its Show in row Always: the
-		-- default's Out of fights took it away as one started, the user
-		-- 2026-12-08. As its switch, SET.letterbox.)
-		db.letterboxAlways = true
+		-- (The letterbox fades in fights: the Cinematic layout starts off, and
+		-- only with it are the bars up through fights, LetterboxInFights. The
+		-- user 2026-12-09, replacing 2026-12-08's Always for everyone.)
+		db.letterboxAlways = false
 		ns.ApplyPart("camera", "lite")
 		-- (Quality of Life: no longer left out here. A new install starts
 		-- without it (Modules.lua's OFF_FOR_NEW); a player who installed before
