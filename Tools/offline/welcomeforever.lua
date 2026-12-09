@@ -590,6 +590,45 @@ else
 		tostring(db.hoverGroups and #db.hoverGroups) .. " " .. #ns.GetHoverGroups())
 	Check("layout: off = micro menu, bags and XP bars back up in fights",
 		db.combatShow.micro ~= false and db.combatShow.bags ~= false and db.combatShow.xp ~= false)
+	-- (The nameplates with it, the user 2026-12-09: Quick Settings' Cinematic theme on, The game's off,
+	-- with no Quick tab built: worked out from the game's plate numbers, Forever's at Large.)
+	do
+		rawset(_G, "NamePlateSetupOptions", { healthBarHeight = 16.25, healthBarFontHeight = 17.5, castBarHeight = 7.5,
+			castIconHeight = 12.5, castBarFontHeight = 12.5, useClassicHealthBar = false, verticalScale = 1.25 })
+		rawset(_G, "NamePlateConstants", { SELECTED_BORDER_OFFSETS = { topLeftX = -3, topLeftY = 2, bottomRightX = 0,
+			bottomRightY = 2 } })
+		local function Theme()
+			if not ns.PlateQuickThemeNow then return "no theme reader" end
+			local key, edited, off = ns.PlateQuickThemeNow()
+			return key, edited, off
+		end
+		Check("layout: no Quick tab built", ns.plateQuickPage == nil)
+		Flip(ns, "layout")
+		local key, edited, off = Theme()
+		Check("layout: on = the nameplates' Cinematic theme, not edited", key == "cinematic" and not edited,
+			tostring(key) .. " " .. tostring(edited) .. " " .. tostring(off))
+		Check("layout: ... its Name in bar and Spell icon in bar written", ns.PlateQuickState("nameIn") == "on"
+			and ns.PlateQuickState("spellIcon") == "inbar" and ns.PlateQuickState("spellName") == "inbar",
+			tostring(ns.PlateQuickState("nameIn")) .. " " .. tostring(ns.PlateQuickState("spellIcon")))
+		-- (Forever at Large, Name size 80%: the name 14 tall, under the bar's 8.1 + the border's 5 over
+		-- its middle: the debuffs on the bar, 5 over it.)
+		local to, over = ns.PlateQuickGameDebuffsHang()
+		Check("layout: ... the debuffs hung on the bar, 5 over it", to == "healthBar" and over == 5,
+			tostring(to) .. " " .. tostring(over))
+		Flip(ns, "layout")
+		key, edited = Theme()
+		Check("layout: off = The game's again", key == "game" and not edited and db.plateQuickTheme == "game",
+			tostring(key) .. " " .. tostring(edited))
+		Flip(ns, "layout")
+		ns.StyleKeyPut("plateCastTimer", true)
+		Flip(ns, "layout")
+		key, edited = Theme()
+		Check("layout: off after your own change = your plates left as they are", key == "cinematic" and edited
+			and db.plateCastTimer == true, tostring(key) .. " " .. tostring(edited))
+		ns.PlateQuickPickTheme("game")
+		rawset(_G, "NamePlateSetupOptions", nil)
+		rawset(_G, "NamePlateConstants", nil)
+	end
 	ns.ApplyPart("bars", "always")
 	Flip(ns, "layout")
 	Check("layout: on keeps Always show", ns.SlotPartMatches("bars", "always") and not MenuGroup())

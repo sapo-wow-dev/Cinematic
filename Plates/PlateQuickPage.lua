@@ -106,7 +106,42 @@ end
 -- outline 2 over that (Blizzard_NamePlateUnitFrame.lua, its SELECTED_BORDER_OFFSETS); on the frame's
 -- top they covered the border, the user's shot 2026-12-01 on a targeted plate. The outline counted
 -- shown or not, so targeting a plate can't put it under them.)
+-- (The same worked out from the game's own numbers for your nameplate style, no preview needed: the
+-- user 2026-12-09, the welcome window's Cinematic layout picks the Cinematic theme with no Quick tab
+-- built. Blizzard_NamePlateUnitFrame.lua's UpdateAnchors: the name's text height healthBarFontHeight,
+-- the bar healthBarHeight; Modern's background 3 over the bar, Classic's border centered on the bar's
+-- container (the bar 0.5 up in it), the target outline SELECTED_BORDER_OFFSETS.topLeftY over that.
+-- The page's Height and the name's Size (written before, THEME_ORDER) times them. nil: no numbers.)
+local function GameDebuffsHang()
+	local so = _G.NamePlateSetupOptions
+	local barH, fontH = so and tonumber(so.healthBarHeight), so and tonumber(so.healthBarFontHeight)
+	if not (barH and barH > 0 and fontH and fontH > 0) then return nil end
+	local db = DB() or {}
+	local tall = (ns.plateSizes or {}).height and tonumber(db.plateStyleHeight) or 1
+	barH = barH * tall
+	local nameH = fontH * (tonumber(db.othersMarkLookTextSize) or 1)
+	local consts = _G.NamePlateConstants
+	local sel = consts and consts.SELECTED_BORDER_OFFSETS
+	local selUp = sel and tonumber(sel.topLeftY) or 0
+	-- (Heights over the bar's middle.)
+	local barTop, bgTop = barH / 2
+	if so.useClassicHealthBar then
+		local borderH = (tonumber(so.healthBarBorderHeight) or 0) * tall
+		bgTop = borderH / 2 - 0.5 * (tonumber(so.verticalScale) or 1)
+	else
+		bgTop = barTop + 3
+	end
+	local edge = math.max(barTop, bgTop, bgTop + selUp)
+	if nameH / 2 >= edge then return "name", 0 end
+	return "healthBar", math.ceil(edge - barTop - 0.001)
+end
+ns.PlateQuickGameDebuffsHang = GameDebuffsHang -- (the tests read it)
 local function DebuffsHang()
+	local to, over = GameDebuffsHang()
+	if to then return to, over end
+	return ns.PlateQuickMeasuredDebuffsHang()
+end
+function ns.PlateQuickMeasuredDebuffsHang()
 	local copy = Copy()
 	local container = copy and copy.HealthBarsContainer
 	local health = container and container.healthBar
@@ -165,8 +200,25 @@ local function Letters(text)
 	end)
 	if ok and type(bottom) == "number" and type(top) == "number" and top > bottom then return bottom, top end
 end
--- The letters' height in the plate's units (nil: not readable).
+-- The letters' height in the plate's units (nil: not readable). The game's own first: the spell
+-- name's text height castBarFontHeight (Blizzard_NamePlateUnitFrame.lua), times Cast Bars' Size; the
+-- preview's letters only on a client without it.
+local function GameLettersHeight()
+	local so = _G.NamePlateSetupOptions
+	local font = so and tonumber(so.castBarFontHeight)
+	if not (font and font > 0) then return nil end
+	return font * (tonumber((DB() or {}).plateCastTextSize) or 1)
+end
+ns.PlateQuickGameLettersHeight = GameLettersHeight -- (the tests read it)
+function ns.PlateQuickMeasuredLettersHeight()
+	local copy, bar = Copy(), CastBar()
+	if not (copy and bar and bar.Text) then return nil end
+	local bottom, top = Letters(bar.Text)
+	return bottom and (top - bottom) / copy:GetEffectiveScale()
+end
 local function LettersHeight()
+	local game = GameLettersHeight()
+	if game then return game end
 	local copy, bar = Copy(), CastBar()
 	if not (copy and bar and bar.Text) then return nil end
 	local bottom, top = Letters(bar.Text)
@@ -368,12 +420,17 @@ local SWITCHES = {
 			local now = tonumber((DB() or {}).plateCastHeight) or 1
 			if now <= 0 or math.abs(new - now) < 0.001 then return end
 			local function Size(v) return math.max(0.25, math.min(3, v)) end
-			local bar = CastBar()
-			-- (The letters' own height, not the text's box: the game stretches that over the whole bar, run
-			-- q3fd5 read it the bar's every time.)
-			local barH = Height(bar)
-			local okT, textH = pcall(function() return bar.Text:GetStringHeight() * bar.Text:GetEffectiveScale() end)
-			textH = okT and type(textH) == "number" and textH > 0 and textH or nil
+			-- (The bar's and the letters' heights now: the game's own numbers (GameHeights, GameLettersHeight,
+			-- both the plate's units), else read off the preview.)
+			local barH, textH = GameHeights(), GameLettersHeight()
+			if not (barH and textH) then
+				local bar = CastBar()
+				-- (The letters' own height, not the text's box: the game stretches that over the whole bar, run
+				-- q3fd5 read it the bar's every time.)
+				barH = Height(bar)
+				local okT, measuredH = pcall(function() return bar.Text:GetStringHeight() * bar.Text:GetEffectiveScale() end)
+				textH = okT and type(measuredH) == "number" and measuredH > 0 and measuredH or nil
+			end
 			local textNow = tonumber((DB() or {}).plateCastTextSize) or 1
 			local text = new
 			if math.abs(new - 1) < 0.001 then
@@ -1000,6 +1057,15 @@ function themeField.get() return (ThemeNow()).key end
 function themeField.writes(value) return ThemeWrites(value or "game") end
 function themeField.set(value)
 	for _, w in ipairs(ThemeWrites(value or "game")) do ns.StyleKeyPut(w[1], w[2]) end
+end
+-- A theme picked from outside the Quick tab (the welcome window's Cinematic layout, the user 2026-12-09):
+-- its writes, then the plates as the tab's own refresh has them. Once per pick: no Undo step, the tab
+-- isn't open.
+ns.PlateQuickPickTheme = function(key)
+	themeField.set(key)
+	local f = Studio.frames.platequick
+	if f and f.refresh then f.refresh() end
+	ns.Log("state", "plate quick: theme " .. tostring(key) .. " picked from outside the tab")
 end
 
 -- The sub-tabs, each with where its switches write (its heading's tooltip, as Default's).

@@ -543,6 +543,57 @@ do
 	end
 end
 
+-- 8. The game's own numbers in place of the preview (the user 2026-12-09: the welcome window's Cinematic
+-- layout picks the Cinematic theme with no Quick tab built): Name in bar's debuffs and the spell name's
+-- letters worked out from NamePlateSetupOptions and NamePlateConstants (Blizzard_NamePlateUnitFrame.lua),
+-- each case by hand; without the numbers, the preview's measuring again.
+do
+	local db = ns.GetDB()
+	local wasSO, wasC = rawget(_G, "NamePlateSetupOptions"), rawget(_G, "NamePlateConstants")
+	local wasName, wasTall, wasText = db.othersMarkLookTextSize, db.plateStyleHeight, db.plateCastTextSize
+	local function Set(so, consts)
+		rawset(_G, "NamePlateSetupOptions", so)
+		rawset(_G, "NamePlateConstants", consts)
+	end
+	local FOREVER = { SELECTED_BORDER_OFFSETS = { topLeftY = 2 } }
+	local function Hang() return ns.PlateQuickGameDebuffsHang() end
+	db.othersMarkLookTextSize, db.plateStyleHeight, db.plateCastTextSize = nil, nil, nil
+	-- Forever at Large (Modern-type): bar 16.25, name 17.5. The border's top 3 + 2 over the bar's top
+	-- (8.125 over its middle): 13.125; the name's half 8.75 under it: on the bar, 5 over.
+	Set({ healthBarHeight = 16.25, healthBarFontHeight = 17.5, castBarFontHeight = 12.5 }, FOREVER)
+	local to, over = Hang()
+	Check(to == "healthBar" and over == 5, ("Forever Large: on the bar, 5 over (%s %s)"):format(tostring(to), tostring(over)))
+	-- A name taller than the border's top (40, half 20 > 13.125): on the name, nothing over.
+	Set({ healthBarHeight = 16.25, healthBarFontHeight = 40, castBarFontHeight = 12.5 }, FOREVER)
+	to, over = Hang()
+	Check(to == "name" and over == 0, ("a tall name: on the name (%s %s)"):format(tostring(to), tostring(over)))
+	-- Name size 50% and Height 150%: the name 8.75 (half 4.4), the bar 24.4 (top 12.2, border 17.2): 5 over.
+	Set({ healthBarHeight = 16.25, healthBarFontHeight = 17.5, castBarFontHeight = 12.5 }, FOREVER)
+	db.othersMarkLookTextSize = 0.5
+	if (ns.plateSizes or {}).height then db.plateStyleHeight = 1.5 end
+	to, over = Hang()
+	Check(to == "healthBar" and over == 5, ("Name size 50%%, Height 150%%: on the bar, 5 over (%s %s)"):format(tostring(to), tostring(over)))
+	db.othersMarkLookTextSize, db.plateStyleHeight = nil, nil
+	-- Classic: the border centered on the container, 40 tall (top 20 over its middle, the bar's middle 0.5
+	-- up: 19.5 over it), the bar 10 (top 5): the name 10 (half 5) under it: on the bar, 17 over (the
+	-- outline's 2 counted, shown or not, as the measuring does: 21.5 - 5 = 16.5, ceil 17).
+	Set({ healthBarHeight = 10, healthBarFontHeight = 10, castBarFontHeight = 10, useClassicHealthBar = true,
+		healthBarBorderHeight = 40, verticalScale = 1 }, FOREVER)
+	to, over = Hang()
+	Check(to == "healthBar" and over == 17, ("Classic: on the bar, 17 over (%s %s)"):format(tostring(to), tostring(over)))
+	-- The spell name's letters: castBarFontHeight times Cast Bars' Size.
+	Set({ healthBarHeight = 16.25, healthBarFontHeight = 17.5, castBarFontHeight = 12.5 }, FOREVER)
+	db.plateCastTextSize = 0.8
+	Check(math.abs((ns.PlateQuickGameLettersHeight() or 0) - 10) < 0.001,
+		"the letters: 12.5 x 80% = 10 (" .. tostring(ns.PlateQuickGameLettersHeight()) .. ")")
+	-- No numbers (a client without them): nil, the preview measures.
+	Set(nil, nil)
+	Check(ns.PlateQuickGameDebuffsHang() == nil and ns.PlateQuickGameLettersHeight() == nil,
+		"no game numbers: nothing worked out, the preview's measuring used")
+	Set(wasSO, wasC)
+	db.othersMarkLookTextSize, db.plateStyleHeight, db.plateCastTextSize = wasName, wasTall, wasText
+end
+
 print(("platequick %s: %d pass, %d fail"):format(client, passes, fails))
 if fails > 0 then print(fails .. " FAILED") os.exit(1) end
 print("ALL PASS")

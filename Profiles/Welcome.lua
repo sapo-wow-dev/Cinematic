@@ -2497,11 +2497,28 @@ do
 		if ns.SlotPartMatches("bars", "always") or ns.SlotPartMatches("bars", "pure") then return end
 		ns.ApplyPart("bars", cine and "split" or "grouped", OWN)
 	end
+	-- The nameplates with it (the user 2026-12-09: "make the cinematic layout in the welcome screen also
+	-- apply the cinematic nameplate quick settings"): on, Quick Settings' Cinematic theme; off, The game's,
+	-- only while they're still Cinematic's as it was picked (your own changes to them stay). Worked out
+	-- from the game's own plate numbers, no Quick tab needed (PlateQuickPage.lua's GameDebuffsHang).
+	-- Cost: once per flip, a theme's writes (about 20 settings) and one refresh of the plates.
+	local function ApplyPlateTheme(on)
+		if not (ns.PlateQuickPickTheme and ns.PlateQuickThemeNow) then return end
+		if on then
+			ns.PlateQuickPickTheme("cinematic")
+			return
+		end
+		local key, edited = ns.PlateQuickThemeNow()
+		if key == "cinematic" and not edited then ns.PlateQuickPickTheme("game") end
+	end
 	-- Layout: Cinematic's Edit Mode layout on, or your own.
 	function SET.layout(on)
 		S.layout = on and "cine" or "default"
 		ApplyLayout()
-		if HasLayout() then ApplyBarGroups(on) end
+		if HasLayout() then
+			ApplyBarGroups(on)
+			ApplyPlateTheme(on)
+		end
 	end
 	-- A part's master as its rows have it: on while any row is (a part off
 	-- coming on: its other row written off first, as it reads, so it doesn't
@@ -3319,8 +3336,9 @@ do
 					"need it: a fight, a quest, a look with the mouse."},
 			-- (Its demo outlines where it puts things, on or off: ShowMe.lua.)
 			{ key = "layout", label = "Cinematic layout", layout = true, demo = "layout",
-				tip = "A tidy screen without setting it up yourself. Your action bars sit centered along the " ..
-					"bottom, with the menus in a corner." },
+				-- (The user 2026-12-09: "a focus on a clean UI so you can better focus on the world".)
+				tip = "A clean UI, so you can focus on the world. Action bars centered along the bottom, menus " ..
+					"in a corner, and Cinematic's nameplates." },
 		} },
 		{ title = "Cameras", state = "cams", tip = "Cinematic's cameras take over the view at " ..
 			"quiet moments.", rows = {

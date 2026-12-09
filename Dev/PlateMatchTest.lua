@@ -2923,6 +2923,87 @@ ns.TestKit.Define({
 				tostring(off), tostring(ns.PlateQuickState("castTimer"))))
 			r:Verdict(not (resetRow and resetRow:IsVisible()), "Reset theme hidden again")
 		end },
+		-- The game's numbers in place of the preview (the user 2026-12-09: the welcome window's Cinematic layout
+		-- picks the Cinematic theme with no Quick tab built; PlateQuickPage.lua's GameDebuffsHang and
+		-- GameLettersHeight): in each nameplate style, what they work out against what the Quick tab's preview
+		-- measures (the way it was done before). Your style put back after. Hands off.
+		{ key = "quickgamenumbers", title = "Quick's Name in bar and spell name worked out from the game's numbers, each plate style",
+			handsOff = true, run = function(r)
+			if not (ns.OpenOptions and ns.CreatePlateQuickPage and ns.PlateQuickGameDebuffsHang) then return r:Skip(NoStyle()) end
+			if InCombatLockdown() then
+				r:WaitFor("Leave the fight first.", { check = function() return not InCombatLockdown() and "out" end })
+			end
+			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then pcall(HideUIPanel, _G.SettingsPanel) end
+			r:Sleep(0.5)
+			pcall(ns.OpenOptions, "Nameplate Quick")
+			local openedAt = GetTime()
+			r:WaitFor(nil, { handsOff = true, check = function()
+				local made = ns.plateQuickPage
+				if made and made.canvas:IsVisible() and made.holder and made.holder.gamePlate
+					and made.holder.gamePlate.gameCopy then return "up" end
+				if GetTime() - openedAt > 15 then return "timeout" end
+			end })
+			r:Sleep(1)
+			local page = ns.plateQuickPage
+			local copy = page and page.holder and page.holder.gamePlate and page.holder.gamePlate.gameCopy
+			if not copy then return r:Skip("no game plate on the Quick tab's preview") end
+			local function CVar(name) local ok, v = pcall(GetCVar, name) return ok and v or nil end
+			local function SetStyle(value)
+				if ns.SetYourCVar then ns.SetYourCVar("nameplateStyle", value) else pcall(SetCVar, "nameplateStyle", value) end
+			end
+			local yours = CVar("nameplateStyle")
+			local styles = {}
+			for name, value in pairs(Enum and Enum.NamePlateStyle or {}) do styles[#styles + 1] = { tonumber(value), name } end
+			table.sort(styles, function(a, b) return a[1] < b[1] end)
+			if #styles == 0 then styles = { { tonumber(yours) or 0, "yours" } } end
+			r:Log(("  your style %s; name size %s, Height %s, Cast Bars' Size %s, debuff padding %s"):format(tostring(yours),
+				S(ns.GetDB().othersMarkLookTextSize), S(ns.GetDB().plateStyleHeight), S(ns.GetDB().plateCastTextSize),
+				tostring(CVar("nameplateDebuffPadding"))))
+			-- (The copy takes the game's options once, as it's built (PlateCopy.lua's Build): run qf89e, its bar
+			-- stayed 16.41 through every style. Given them again after each switch, as Build does.)
+			local function Relayout()
+				local ok, err = pcall(copy.ApplyFrameOptions, copy, _G.NamePlateSetupOptions, _G.NamePlateEnemyFrameOptions)
+				if not ok then r:Log("  ApplyFrameOptions refused: " .. tostring(err)) end
+				page.Redraw()
+			end
+			for _, style in ipairs(styles) do
+				SetStyle(tostring(style[1]))
+				r:Sleep(0.6)
+				Relayout()
+				r:Sleep(0.4)
+				local so = _G.NamePlateSetupOptions or {}
+				-- (Whether the preview's copy took the style: its bar as tall as the game's number says.)
+				local okH, barH = pcall(function() return copy.HealthBarsContainer:GetHeight() end)
+				local followed = okH and type(barH) == "number" and so.healthBarHeight
+					and math.abs(barH - so.healthBarHeight) < 0.6
+				local gTo, gOver = ns.PlateQuickGameDebuffsHang()
+				local mTo, mOver = ns.PlateQuickMeasuredDebuffsHang()
+				local gL, mL = ns.PlateQuickGameLettersHeight(), ns.PlateQuickMeasuredLettersHeight()
+				local line = ("%s (%d): health %s font %s, cast font %s, classic %s; copy's bar %s; debuffs game %s %s, measured %s %s;"
+					.. " letters game %s, measured %s"):format(style[2], style[1], S(so.healthBarHeight), S(so.healthBarFontHeight),
+					S(so.castBarFontHeight), tostring(so.useClassicHealthBar), okH and S(barH) or "?", tostring(gTo), S(gOver),
+					tostring(mTo), S(mOver), S(gL), S(mL))
+				r:Log("  " .. line)
+				if not followed then
+					r:Log("  (the preview didn't take this style: not compared)")
+				else
+					r:Verdict(gTo ~= nil and gTo == mTo and math.abs((gOver or 0) - (mOver or 0)) <= 1,
+						style[2] .. ": the debuffs hang where the preview measures them: " .. line)
+					r:Verdict(gL ~= nil and mL ~= nil and math.abs(gL - mL) <= 1,
+						style[2] .. ": the spell name's letters as the preview measures them: " .. line)
+				end
+			end
+			SetStyle(yours)
+			r:Sleep(0.6)
+			Relayout()
+			r:Sleep(0.4)
+			r:Verdict(CVar("nameplateStyle") == yours, "your plate style back: " .. tostring(CVar("nameplateStyle")))
+			local okB, backH = pcall(function() return copy.HealthBarsContainer:GetHeight() end)
+			local soBack = _G.NamePlateSetupOptions or {}
+			r:Verdict(okB and type(backH) == "number" and soBack.healthBarHeight and math.abs(backH - soBack.healthBarHeight) < 0.6,
+				("the preview back in your style: its bar %s, the game's %s"):format(okB and S(backH) or "?", S(soBack.healthBarHeight)))
+			r:Shot("Quick tab after the style sweep, your style back", { behind = _G.SettingsPanel })
+		end },
 		-- Name alignment as the user does it (2026-12-01, twice: "name alignment not working", Left picked,
 		-- the name centered; step 9 picked it on its own settings and saw it move). Your settings as they
 		-- are, nothing forced on: the Quick tab opened fresh, Name in bar turned on if it's off, Left picked
