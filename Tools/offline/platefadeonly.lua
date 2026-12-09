@@ -125,7 +125,8 @@ local function Scenario(old, fadeOnlyOld, trace, settled)
 			ticks = ticks + 1
 			if trace then
 				for _, i in ipairs({ 5, 9, 12, 20 }) do trace[#trace + 1] = alpha[plates[i]] or -1 end
-				trace[#trace + 1] = ns.plates.quiet and 1 or 0
+				-- (Alphas only: the new step's quiet may come a few ticks sooner
+				-- than the whole pass's, b091cb5f, the plates the same.)
 			end
 			worst = math.max(worst, Same())
 		end
@@ -183,7 +184,7 @@ for i = 1, math.max(#traceOld, #traceNew) do
 end
 Check(worstFadeOld < 1e-6 and worstFadeNew < 1e-6, ("fade step: a full refresh after each tick changes nothing "
 	.. "(worst old %.4f, new %.4f)"):format(worstFadeOld, worstFadeNew))
-Check(#traceOld > 0 and diff < 1e-9, ("fade step: each tick's alphas and quiet as the whole pass every tick "
+Check(#traceOld > 0 and diff < 1e-9, ("fade step: each tick's alphas as the whole pass every tick "
 	.. "(%d values, worst %.6f%s)"):format(#traceOld, diff, at and (" at " .. at) or ""))
 Check(steps > 0, ("fade step: ran (%d steps)"):format(steps))
 Check(wholeNew * 2 <= wholeOld, ("fade step: far fewer whole passes (%d, old %d)"):format(wholeNew, wholeOld))
