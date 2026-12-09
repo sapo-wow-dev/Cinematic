@@ -239,6 +239,9 @@ local function RunClient(client, toc)
 		now = now + 1 -- (a new pass: the yards' answers are kept within one)
 		ns.plates.nearAt = 0
 		ns.plates.nearYards = 20
+		-- (The crowd's plates came: the game's plate events mark the enemy list
+		-- to be made again (nearSync, 611b38fd); swapped in here without them.)
+		ns.plates.nearSync = true
 		ns.plates.NearUpdate(ns.plates.nearFrame, 0.05)
 		local inside = {}
 		for unit in pairs(ns.plates.nearInside) do inside[#inside + 1] = unit end
