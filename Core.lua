@@ -5376,7 +5376,13 @@ local function OnUpdate(_, elapsed)
 		local now = GetTime()
 		mark = ns.profiling and debugprofilestop()
 		local inCombat = idleTick.Fight()
-		if inCombat then
+		-- (The fight's end, as this half first sees it over: since 2026-12-07 it
+		-- runs in a fight only when something changes, so with no frame
+		-- fading (the frames pass resting) the last run in it can be the
+		-- fight's start; a fight's end wakes this run at once
+		-- (PLAYER_REGEN_ENABLED, UNIT_FLAGS). The checkup 2026-12-09, fix card
+		-- Tools/audits/2026-12-09-calm-fight-end.md.)
+		if inCombat or calmTrace.fighting then
 			lastFightAt = now
 		end
 		if inCombat ~= calmTrace.fighting then
