@@ -8,3 +8,7 @@ Test: `/cine debug cardevents` (Dev/CardEventsTest.lua). Mockups: Option B with 
 | queue qcb80 | forever | 23/23 | compact layout: preview 300x150, type settings beside it (x 1538 vs preview right 1522), tabs and first 4 rows on the first screen |
 
 Open: retail not run yet. Offline sweep: the known Card Vision stack overflow (stand-in sizes never settle) now reports from wow.lua; added to both baselines.
+
+| question | status | how |
+| --- | --- | --- |
+| Error messages card with Hide error messages ticked for now's state: the game's red line stays hidden and no card shows (fix card Tools/audits/2026-12-09-error-card-hidden.md; offline: errorcardmatrix.lua) | open | cardevents step 8 errorline with the matching hide box ticked |

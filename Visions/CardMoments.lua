@@ -425,6 +425,11 @@ local function ErrorLeft(text, why, current)
 end
 -- True if its card has the line now (the game's line can go).
 local function ErrorLine(text)
+	-- (Hide error messages ticked for now's state: the line stays hidden, the
+	-- card never brings it back. The flag is set by the same pass that hides
+	-- the game's frame (Effects.lua), so the two agree. The checkup
+	-- 2026-12-09, fix card Tools/audits/2026-12-09-error-card-hidden.md.)
+	if ns.errorsHiddenByUs then return false end
 	text = Plain(text)
 	if not (text and text ~= "" and ns.db and ns.CardOn("error")) then return false end
 	-- (What's up in its spot: the top bar's middle, with CineMode's letterbox
