@@ -761,7 +761,20 @@ do
 	end
 
 	-- The live settings are that part's, in its slot. (A list row holding a
-	-- table isn't compared.)
+	-- table isn't compared, but the hover groups are, whole.)
+	-- Two values the same all through (the hover groups: a few groups of a
+	-- few fields each, no garbage).
+	local function SameWhole(a, b)
+		if a == b then return true end
+		if type(a) ~= "table" or type(b) ~= "table" then return false end
+		for key, v in pairs(a) do
+			if not SameWhole(v, b[key]) then return false end
+		end
+		for key in pairs(b) do
+			if a[key] == nil then return false end
+		end
+		return true
+	end
 	function ns.SlotPartMatches(slot, part)
 		local same = true
 		EachInSlot(slot, PartValues(slot, part), function(k, row, value)
@@ -771,8 +784,17 @@ do
 				live = nil
 				if type(list) == "table" then live = list[row] end
 			end
-			-- (The hover groups, whole, aren't compared, as no table is.)
-			if type(value) ~= "table" and live ~= value and not WHOLE_TABLES[k] then same = false end
+			if WHOLE_TABLES[k] then
+				-- (The hover groups as the game uses them, nil being the default
+				-- groups (ns.GetHoverGroups): a choice matches only with its own
+				-- groups in use, edited ones match none. Skipped since 5c59149c,
+				-- Classic group matched every setup: the checkup 2026-12-09, fix
+				-- card Tools/audits/2026-12-09-bars-match-groups.md.)
+				local default = ns.HOVER_GROUPS_DEFAULT
+				if not SameWhole(value or default, live or default) then same = false end
+			elseif type(value) ~= "table" and live ~= value then
+				same = false
+			end
 		end)
 		return same
 	end

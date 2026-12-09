@@ -25,3 +25,7 @@ Q1-Q5 done in 3 runs (run 2 wasted by the test: no start-state step). Q6 found a
 | 4 | 2026-11-22 | /cine debug profileparts | Q6: 50 pass, 1 fail (test's: "at the game's spot" wanted StaticPopup1, a group invite was up first: now accepts under another game box) | Style added to both profiles after this run: not in game yet |
 | 5 | 2026-11-22 | /cine debug profileparts (Visions, Cameras, Style) | all, Style too: 59 pass, 0 fail, errors +0, blocked +0; three Reload UI clicks; window under the box (622 under 627) and back | words read "a and b and c": now "a, b and c" (Modules.lua; offline checks the exact text). Not worth a run of its own: shown in the next run that touches the box |
 | 3 | 2026-11-22 | /cine debug profileparts | Q1-Q5: 47 pass, 0 fail, errors +0, blocked +0 | none. Not in game: the Profiles page click (same helper, offline-checked); retail (not asked) |
+
+| question | status | how |
+| --- | --- | --- |
+| Bars card on the Profiles tab's Customize: edited hover groups show Custom, and on retail only the choice whose groups are in use is gold (fix card Tools/audits/2026-12-09-bars-match-groups.md; offline: barsmatchmatrix.lua) | open | Menu Lab shot of the tab, or a kit run: Retail group on, a group edited |
