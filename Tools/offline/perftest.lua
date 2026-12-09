@@ -30,6 +30,10 @@ local function RunClient(client)
 		SetCVar = function(name, value) store[tostring(name):lower()] = tostring(value) end
 		C_CVar = C_CVar or {}
 		C_CVar.GetCVar, C_CVar.SetCVar = GetCVar, SetCVar
+		-- (The minimap's tracking menu: none, as a number. The stub answered a
+		-- table, and Quest Vision's low-level quests read errored on it.)
+		C_Minimap = setmetatable({ GetNumTrackingTypes = function() return 0 end, GetTrackingInfo = function() end },
+			{ __index = C_Minimap })
 	end)
 	local now = 100
 	local timers = {}
