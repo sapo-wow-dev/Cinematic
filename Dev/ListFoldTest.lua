@@ -259,23 +259,41 @@ ns.TestKit.Define({
 		-- stayed: "reclicking something in the left nav should reload the page it
 		-- defaults to". menu.OpenLineDefault after the game's click.)
 		{ key = "hubline", title = "a hub's line clicked again opens its first page", run = function(r)
-			local addons = ns.TestLineCategory and ns.TestLineCategory("Addons")
-			local loadedKey = ns.TestLineOf and ns.TestLineOf("Addons", "Advanced Frames")
+			-- (Interface > Addons since 2026-12-09: the band's line, opening the
+			-- band's page, as the Addons hub's line opened General.)
+			local addons = ns.TestLineCategory and ns.TestLineCategory("UI Manager/Addons")
+			local loadedKey = ns.TestLineOf and ns.TestLineOf("UI Manager", "Advanced Frames")
 			local loaded = loadedKey and ns.TestLineCategory(loadedKey)
 			if not (addons and loaded) then return r:Skip(("Addons %s, its Loaded line %s: not found")
 				:format(NameOf(addons), tostring(loadedKey))) end
 			if not (_G.SettingsPanel and _G.SettingsPanel:IsShown()) then ns.OpenOptions("Profiles"); r:Sleep(1) end
 			local function Shown()
-				local path = ns.TestHubPath("Addons") or {}
+				local path = ns.TestHubPath("UI Manager") or {}
 				return tostring(path[#path])
 			end
-			local general, loadedName = L["General"] or "General", L["Loaded"] or "Loaded"
-			Click(r, addons, "Addons")
+			local general, loadedName = L["Addons"] or "Addons", L["Loaded"] or "Loaded"
+			-- (Under Interface now, folded: no line drawn to click, q83a5. Each line
+			-- over it clicked open first, top down, as a player would; a click
+			-- that lands on no line counted.)
+			local missed = 0
+			local function Down(category, label)
+				local chain, up = {}, category.GetParentCategory and category:GetParentCategory()
+				while up and not Drawn(category) and up ~= (lines.root or ns.settingsCategory) do
+					table.insert(chain, 1, up)
+					up = up.GetParentCategory and up:GetParentCategory()
+				end
+				for _, each in ipairs(chain) do
+					if not Open(each) or not Drawn(category) then Click(r, each, NameOf(each)) end
+				end
+				if not Click(r, category, label) then missed = missed + 1 end
+			end
+			Down(addons, "Addons")
 			local first = Shown()
-			Click(r, loaded, "Loaded")
+			Down(loaded, "Loaded")
 			local onLoaded = Shown()
-			Click(r, addons, "Addons")
+			Down(addons, "Addons")
 			local back = Shown()
+			r:Verdict(missed == 0, ("every Addons and Loaded click landed on a drawn line (%d missed)"):format(missed))
 			r:Shot("Addons > Loaded > Addons clicked", { behind = _G.SettingsPanel })
 			r:Verdict(first == general and onLoaded == loadedName and back == general,
 				("Addons shows %s, Loaded %s, Addons again %s (want %s, %s, %s; the bug: Loaded again)")
@@ -345,7 +363,8 @@ ns.TestKit.Define({
 		-- Tools/offline/listguides.lua, both ways the font set may go.)
 		{ key = "tint", title = "no label left gold: Visions, Addons, Profiles", handsOff = true, run = function(r)
 			local root = lines.root or ns.settingsCategory
-			local visions, addons = Child(root, L["Visions"] or "Visions"), Child(root, L["Addons"] or "Addons")
+			-- (Addons: Interface > Addons since 2026-12-09; Interface in its place.)
+			local visions, addons = Child(root, L["Visions"] or "Visions"), Child(root, L["Interface"] or "Interface")
 			local profiles = Child(root, L["Profiles"] or "Profiles")
 			if not (addons and profiles) then return r:Skip(("Addons %s, Profiles %s: not found")
 				:format(NameOf(addons), NameOf(profiles))) end

@@ -517,6 +517,52 @@ local function HelpCommunity(r)
 	local thanksPath = thanks and PathText(thanks) or "no top line"
 	r:Verdict(Lit() == L["Thanks"] and thanksPath:find(L["Community"] .. " > " .. L["Thanks"], 1, true) ~= nil,
 		("Thanks on its own line (%q), path %s"):format(Lit(), thanksPath))
+	-- (2026-12-09, the user: Addons out of the left list, the Interface hub's
+	-- last band. Help's "Another addon's frames?" button opens it, as does the
+	-- old name Addons; on its own line, lit, under Interface.)
+	ns.OpenOptions("Help")
+	r:Sleep(0.8)
+	-- (The page's own canvas: ns.SettingsPageCanvas("Help") is the hub's line,
+	-- named as its page, no frame to walk: q bf23's Lua error.)
+	local helpCanvas, helpScroll = ns.settingsCanvases and ns.settingsCanvases["Help"], nil
+	if ns.ShownOptionsPage then _, helpScroll = ns.ShownOptionsPage() end
+	local addonsButton
+	local function Find(frame)
+		if addonsButton or not (frame and frame.GetChildren) then return end
+		if frame.GetObjectType and frame:GetObjectType() == "Button" and frame.GetText and frame:GetText() == L["Open Addons"] then
+			addonsButton = frame
+			return
+		end
+		for _, child in ipairs({ frame:GetChildren() }) do Find(child) end
+	end
+	Find(helpCanvas)
+	if helpScroll and helpScroll.GetVerticalScrollRange then helpScroll:SetVerticalScroll(helpScroll:GetVerticalScrollRange()) end
+	r:Sleep(0.5)
+	r:Verdict(addonsButton ~= nil and addonsButton:IsVisible(), ("Help: its Open Addons button shown (%s)"):format(tostring(
+		addonsButton and addonsButton:IsVisible())))
+	if kitBox then kitBox:Hide() end
+	r:Shot("Help, scrolled to its end: Another addon's frames? and Open Addons")
+	if kitBox then kitBox:Show() end
+	local wantPath = ("%s > %s > %s"):format(L["Cinematic"], L["Interface"], L["Addons"])
+	for _, way in ipairs({ "button", "Addons", "Addons General" }) do
+		if way == "button" then
+			if addonsButton then addonsButton:Click() end
+		else
+			ns.OpenOptions(way)
+		end
+		r:Sleep(0.8)
+		local shown = ns.ShownOptionsPage and ns.ShownOptionsPage()
+		local addonsBar = BarOf("UI Manager/Addons")
+		local addonsPath = addonsBar and PathText(addonsBar) or "no top line"
+		r:Verdict(shown == "UI Manager/Addons" and addonsPath == wantPath and Lit() == L["Addons"],
+			("%s opens Interface > Addons: page %s, path %s, line lit %q (want %s)"):format(way, tostring(shown),
+			addonsPath, Lit(), wantPath))
+		if way == "button" then
+			if kitBox then kitBox:Hide() end
+			r:Shot("Interface > Addons from Help's button: its cards, its line lit under Interface")
+			if kitBox then kitBox:Show() end
+		end
+	end
 	if _G.SettingsPanel and _G.SettingsPanel:IsShown() and HideUIPanel and not InCombatLockdown() then
 		pcall(HideUIPanel, _G.SettingsPanel)
 	end
@@ -541,8 +587,8 @@ end
 local HUB_GENERALS = {
 	{ "UI Manager", "HUD:hud" }, { "Atmosphere", "Effects", "atmosphere" },
 	{ "Style", "Style General", "style" }, { "Visions", "Visions General", "visions" },
-	{ "Quality of life", "General", "qol" }, { "Addons", "Addons General" }, { "Help", "Help" },
-}
+	{ "Quality of life", "General", "qol" }, { "Help", "Help" },
+} -- (Addons: Interface > Addons since 2026-12-09, a band's page, no General)
 -- The room between the cards and the nearest thing shown above them and below
 -- them, in the page's units (nil: nothing there), and what that is. Only
 -- things across the cards' width count.
@@ -861,15 +907,12 @@ local function HubCards(r)
 	-- A card's click opens its page (the Addons hub's, its General new).
 	-- (Opened first: its cards are made as it's first opened, and a proven
 	-- Addons above left it unopened, q8e8b "no Addons card to click".)
-	if r:Proven("an Addons card's click opens its page (favstars hubcards q262c, qbea9 2026-12-06)") then
-		if _G.SettingsPanel and _G.SettingsPanel:IsShown() and HideUIPanel and not InCombatLockdown() then
-			pcall(HideUIPanel, _G.SettingsPanel)
-		end
-		return
-	end
-	ns.OpenOptions("Addons General")
+	-- (Proven 2026-12-06 on the Addons hub's General; moved to Interface > Addons
+	-- 2026-12-09, so checked again: proven mark taken off.)
+	-- (Interface > Addons since 2026-12-09: its band page's cards.)
+	ns.OpenOptions("UI Manager/Addons")
 	r:Sleep(0.5)
-	local holder = ns.hubCardsMade and ns.hubCardsMade.Addons
+	local holder = ns.hubCardsMade and ns.hubCardsMade["UI Manager/Addons"]
 	local first = holder and holder.groups[1] and holder.groups[1][2][1]
 	if first then
 		ns.OpenOptions(first.open) -- (what the card's OnClick does)
@@ -1096,7 +1139,7 @@ local FOLD_PAGES = {
 	{ "Camera", "Scenes", "Camera/Cameras/Scenes" }, { "Camera", "Shoulder Cam" },
 	{ "Quality of life", "Fishing", "Quality of life/Helpers/Fishing" },
 	{ "Quality of life", "Master wheel", "Quality of life/Wheels/Master wheel" },
-	{ "Addons", "Addon Links", "Addons/Addon Links" },
+	{ "UI Manager", "Addon Links", "UI Manager/Addons/Addon Links" }, -- (Interface > Addons since 2026-12-09)
 }
 -- (The left list's arrows, 2026-12-06, the user: "hide the > unless one is
 -- expanded": of our lines that fold, only an open one shows its arrow. Lines
@@ -1184,10 +1227,11 @@ local function HubChips(r)
 		return r:Skip("the settings' test calls aren't there (reload?)")
 	end
 	local panel = _G.SettingsPanel
-	ns.OpenOptions("Addons General")
+	-- (Interface > Addons since 2026-12-09: its band page's cards.)
+	ns.OpenOptions("UI Manager/Addons")
 	r:Sleep(0.6)
-	local holder = ns.hubCardsMade and ns.hubCardsMade.Addons
-	if not holder then return r:Fail("Addons General's cards not made") end
+	local holder = ns.hubCardsMade and ns.hubCardsMade["UI Manager/Addons"]
+	if not holder then return r:Fail("Interface > Addons' cards not made") end
 	local card
 	for _, each in ipairs(holder.cards or {}) do
 		if each.entry.open == "Advanced Frames" then card = each end
@@ -1580,7 +1624,7 @@ ns.TestKit.Define({
 	end,
 	steps = {
 		{ key = "sweep", title = "every page's top line and star", handsOff = true, run = Sweep },
-		{ key = "helpcommunity", title = "Help & Community: Community opens New Features, Thanks on its line",
+		{ key = "helpcommunity", title = "Help & Community: Community opens New Features, Thanks on its line, Open Addons to Interface > Addons",
 			handsOff = true, run = HelpCommunity },
 		{ key = "bandlist", title = "Visions > Combat: the band's step lists its pages",
 			handsOff = true, run = BandList },
@@ -1608,9 +1652,9 @@ ns.TestKit.Define({
 			handsOff = true, run = UnitCard },
 		{ key = "cameratabs", title = "Camera: General has the automatic cameras and Special Cams, Advanced the rest",
 			handsOff = true, run = CameraTabs },
-		{ key = "hubfold", title = "Camera, Atmosphere, Quality of Life and Addons fold open in the left list, arrows on open lines only",
+		{ key = "hubfold", title = "Camera, Atmosphere, Quality of Life and Interface > Addons fold open in the left list, arrows on open lines only",
 			handsOff = true, run = HubFold },
-		{ key = "hubchips", title = "Addons' Loaded card one line, its Find frames, Not running and Support files chips kept",
+		{ key = "hubchips", title = "Interface > Addons' Loaded card one line, its Find frames, Not running and Support files chips kept",
 			handsOff = true, run = HubChips },
 		-- (Quality of Life left out (qea63: loadQoL false from loadparts runs): no
 		-- line or band to look at. Loaded for the next step, one Reload; put back at

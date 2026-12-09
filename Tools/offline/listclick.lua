@@ -240,15 +240,35 @@ end
 -- A hub's line clicked again opens its first page (2026-12-06, the user:
 -- Addons > Loaded, then Addons clicked, and Loaded stayed). Control: the
 -- line's PostClick hook off (ns.testNoLinePage), the old bug (Loaded stays).
-local addons = ns.TestLineCategory("Addons")
-local loadedKey = ns.TestLineOf("Addons", "Advanced Frames")
+-- (Addons: Interface > Addons since 2026-12-09, a band's line; it opens the
+-- band's page, Addons, as the hub's line opened General.)
+local addons = ns.TestLineCategory("UI Manager/Addons")
+local loadedKey = ns.TestLineOf("UI Manager", "Advanced Frames")
 local loaded = loadedKey and ns.TestLineCategory(loadedKey)
-Check("Addons and its Loaded line", addons and loaded, loadedKey)
+Check("Interface > Addons and its Loaded line", addons and loaded, loadedKey)
 local function Shown()
-	local path = ns.TestHubPath("Addons") or {}
+	local path = ns.TestHubPath("UI Manager") or {}
 	return path[#path]
 end
-local general, loadedName = ns.L["General"], ns.L["Loaded"]
+local general, loadedName = ns.L["Addons"], ns.L["Loaded"]
+-- (A line under folded ones isn't drawn, so no click lands: each line over
+-- it clicked open first, top down, as a player would. Missed clicks counted.)
+local missed = 0
+local function Reach(category)
+	if Drawn(category) then return end
+	local up = category.GetParentCategory and category:GetParentCategory()
+	if up then
+		Reach(up)
+		if not up:IsExpanded() or not Drawn(category) then Click(up) end
+	end
+end
+local Clicked = Click
+Click = function(category)
+	Reach(category)
+	local ok = Clicked(category)
+	if not ok then missed = missed + 1 end
+	return ok
+end
 if addons and loaded then
 	Click(page)
 	Click(addons)
@@ -269,7 +289,9 @@ if addons and loaded then
 	Click(addons)
 	Click(loaded)
 	Check("Loaded clicked after: Loaded shown", Shown() == loadedName, Shown())
+	Check("every Addons and Loaded click landed on a drawn line", missed == 0, missed .. " missed")
 end
+Click = Clicked
 
 -- Cinematic's own line clicked folds every group (2026-12-08, the user:
 -- Interface > Combat stayed open under it). Control: its PreClick off, the bug.

@@ -263,7 +263,9 @@ list:CreateCategories()
 -- one under Addons, then Profiles: hover on every line, and lines reused by
 -- the game before our next paint (Layout alone). Only the lit path gold, and
 -- the top line (the game's own gold).
-local visions, addons = Named(root, ns.L["Visions"]), Named(root, ns.L["Addons"])
+-- (Addons: Interface > Addons since 2026-12-09; the second hub with pages
+-- now Interface, still called addons below.)
+local visions, addons = Named(root, ns.L["Visions"]), Named(root, ns.L["Interface"])
 -- (A top line with no lines under it: Profiles' till 2026-12-08, a Settings
 -- tab since; the first such line now. Still called profiles below.)
 local profiles

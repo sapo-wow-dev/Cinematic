@@ -2962,7 +2962,8 @@ local subpages = {}
 -- Profiles, Addons, Help & Community, Dev; Style and Quality of life, not
 -- shown then, kept next to the line they followed. Profiles a tab of the
 -- Cinematic page's Settings since 2026-12-08, no line.)
-local menu = { order = { "UI Manager", "Camera", "Atmosphere", "Visions", "Style", "Addons",
+-- (Addons: the Interface hub's Addons band since 2026-12-09, no line of its own.)
+local menu = { order = { "UI Manager", "Camera", "Atmosphere", "Visions", "Style",
 	"Quality of life", "Help", "Dev" }, queue = {} } -- (Community in Help since 2026-12-05)
 -- The parts you can leave out (Modules.lua), each with its hub's line. Left
 -- out, its line isn't made, nor any under it (bands, icons): the user,
@@ -4080,7 +4081,14 @@ do
 		-- picked, as the Style hub's, 2026-11-17.)
 		{ name = "UI Manager", label = "Interface", plain = true, collapse = true,
 			-- (Its note, "Addon frames moved to the Addons hub >", gone 2026-12-06, user.)
-			groups = { order = { "Combat", "Nameplates", "Info" }, other = "Info",
+			-- (Addons: the Addons hub's pages, its own hub till 2026-12-09, the
+			-- user: "make the settings simpler", one line fewer in the left list.
+			-- Ids kept. Advanced Frames' own icons (canvas.hubTabs) listed too:
+			-- an icon not listed goes to Info.)
+			groups = { order = { "Combat", "Nameplates", "Info", "Addons" }, other = "Info",
+				["Advanced Frames"] = "Addons", ["Addon Find Frames"] = "Addons", ["Addon Not Running"] = "Addons",
+				["Addon Support Files"] = "Addons", ["Addon Support"] = "Addons", ["Addon Links"] = "Addons",
+				["Addon Conflicts"] = "Addons",
 				["HUD:hud"] = false, ["HUD:units"] = "Combat", ["HUD:prd"] = "Combat", ["HUD:party"] = "Combat", ["HUD:bars"] = "Combat",
 				-- (Timers, the rows once called Trackers: in Info since 2026-11-18, user.)
 				["HUD:buffs"] = "Combat", ["HUD:combat"] = "Info", ["HUD:cdm"] = "Combat",
@@ -4089,6 +4097,7 @@ do
 				Nameplates = "Nameplates", ["Nameplate Names"] = "Nameplates" },
 			colors = {
 			["Combat"] = { 0.35, 0.6, 0.9 }, Nameplates = { 0.85, 0.55, 0.25 }, Info = { 0.45, 0.75, 0.45 },
+			Addons = { 0.65, 0.45, 0.9 },
 			["What Shows"] = { 0.75, 0.65, 0.45 }, Mouseover = { 0.35, 0.6, 0.9 }, ["Unit Frames"] = { 0.35, 0.6, 0.9 },
 			["Party & Raid"] = { 0.35, 0.6, 0.9 }, ["Action Bars"] = { 0.35, 0.6, 0.9 }, Chat = { 0.35, 0.6, 0.9 },
 			Tooltips = { 0.35, 0.6, 0.9 }, ["Map & Quests"] = { 0.35, 0.6, 0.9 },
@@ -4156,6 +4165,16 @@ do
 				section = "Combat Text" },
 			{ "Self Text Style", "Interface\\Icons\\Spell_Holy_PowerWordShield", label = "Text on You",
 				section = "Combat Text", tabOf = "Combat Text Style" },
+			-- (Addons, the last band: the Addons hub's pages till 2026-12-09. Loaded:
+			-- the Advanced Frames page, its Find frames, Not running and Support
+			-- files icons its own (canvas.hubTabs); Custom Support: CreateQualityPanel's
+			-- end, only with one of its addons loaded; Links: FrameLinks.lua, every
+			-- frame's Addon Reveal Link tab; Conflicts: Conflicts.lua, only with an
+			-- addon that has rows loaded.)
+			{ "Advanced Frames", "Interface\\Icons\\INV_Misc_Gear_01", label = "Loaded", section = "Addons" },
+			{ "Addon Support", "Interface\\Icons\\INV_Misc_Gear_02", label = "Custom Support", section = "Addons" },
+			{ "Addon Links", "Interface\\Icons\\INV_Misc_Gear_08", label = "Links", section = "Addons" },
+			{ "Addon Conflicts", "Interface\\Icons\\Ability_Warrior_Disarm", label = "Conflicts", section = "Addons" },
 		} },
 		-- (master: Enable Cameras; its pages with no switch of their own show Off with it)
 		{ name = "Camera", master = "cameraModes", colors = { Cameras = { 0.35, 0.6, 0.9 }, ["Special Cams"] = { 0.55, 0.45, 0.9 } },
@@ -4343,22 +4362,7 @@ do
 				section = "Wheels" },
 			{ "Vision wheel", "Interface\\Icons\\Ability_EyeOfTheOwl", label = "Vision Wheel", section = "Wheels" },
 		} },
-		-- (Everything about other addons, listed after Interface. General: its
-		-- pages as cards (ns.CreateAddonsGeneralPanel, 2026-12-06); Custom Support:
-		-- CreateQualityPanel's end, only with one of its addons loaded;
-		-- Conflicts: Conflicts.lua, only with an addon that has rows loaded;
-		-- Frames: the Advanced Frames page, always, its ids kept.)
-		{ name = "Addons", pages = {
-			{ "Addons General", "Interface\\Icons\\Trade_Engineering", label = "General" },
-			-- (Addon Frames' tabs an icon each, 2026-11-17: Loaded, Find frames,
-			-- Not running, Support files (the page's canvas.hubTabs), then Custom
-			-- Support (only with one of its addons) and Links. Ids kept.)
-			{ "Advanced Frames", "Interface\\Icons\\INV_Misc_Gear_01", label = "Loaded" },
-			{ "Addon Support", "Interface\\Icons\\INV_Misc_Gear_02", label = "Custom Support" },
-			-- (FrameLinks.lua's: every frame's Addon Reveal Link tab, one page, 2026-11-17)
-			{ "Addon Links", "Interface\\Icons\\INV_Misc_Gear_08", label = "Links" },
-			{ "Addon Conflicts", "Interface\\Icons\\Ability_Warrior_Disarm", label = "Conflicts" },
-		} },
+		-- (The Addons hub: the Interface hub's Addons band since 2026-12-09.)
 		-- Help & Community (2026-12-05, the user: "combine community and help"):
 		-- where to read up and report a problem, the tools for when something
 		-- looks wrong, what's new and the people. Its line folds open into its
@@ -6014,11 +6018,12 @@ do
 	-- shared tab lists split by hub). ns.PAGE_HUB: pages that are only another
 	-- page's icons (canvas.hubTabs), not in HUBS.
 	-- (A table on ns, not a local: this block's locals are near Lua's cap.)
-	-- (The links' tabs: the Addons hub's Links page, FrameLinks.lua, 2026-11-17.)
+	-- (The links' tabs: the Links page's, FrameLinks.lua, 2026-11-17; in the
+	-- Interface hub's Addons band since 2026-12-09.)
 	ns.PAGE_HUB = { ["Nameplate Marks"] = "Style", ["Nameplate Names"] = "UI Manager",
-		["Unit Frame Links"] = "Addons", ["Chat Links"] = "Addons", ["Buffs Links"] = "Addons",
-		["Minimap Links"] = "Addons", ["Quest Tracker Links"] = "Addons", ["Cooldown Links"] = "Addons",
-		["Swing Links"] = "Addons", ["PRD Keep Up"] = "UI Manager",
+		["Unit Frame Links"] = "UI Manager", ["Chat Links"] = "UI Manager", ["Buffs Links"] = "UI Manager",
+		["Minimap Links"] = "UI Manager", ["Quest Tracker Links"] = "UI Manager", ["Cooldown Links"] = "UI Manager",
+		["Swing Links"] = "UI Manager", ["PRD Keep Up"] = "UI Manager",
 		["Cooldown Settings"] = "UI Manager" }
 	function ns.PageHub(name)
 		if type(name) ~= "string" then return nil end
@@ -18937,15 +18942,21 @@ do
 	-- band, sub, hasSwitch, on, held, fixed, dev } each; the Interface hub's
 	-- from its icons (ns.HubOverview), every other's from its pages.
 	-- Second, the hub's name as shown.
+	-- (Loaded's own parts, its canvas.hubTabs: chips on the Loaded card, no
+	-- cards, as in the Addons hub before it was the Interface hub's band,
+	-- 2026-12-09. Icons there, lines in the left list.)
+	local CHIP_ONLY = { ["Addon Find Frames"] = true, ["Addon Not Running"] = true, ["Addon Support Files"] = true }
 	function ns.HubCardPages(hubName)
 		if hubName ~= "UI Manager" then return ns.HubPageStates(hubName) end
 		local icons, label = ns.HubOverview(hubName)
 		if not icons then return end
 		local list = {}
 		for _, icon in ipairs(icons) do
-			list[#list + 1] = { name = icon.name, label = icon.label, icon = icon.icon, intro = icon.intro,
-				section = icon.band, hasSwitch = icon.hasSwitch, on = icon.on, held = icon.held, fixed = icon.fixed,
-				dev = icon.dev }
+			if not CHIP_ONLY[icon.name] then
+				list[#list + 1] = { name = icon.name, label = icon.label, icon = icon.icon, intro = icon.intro,
+					section = icon.band, hasSwitch = icon.hasSwitch, on = icon.on, held = icon.held, fixed = icon.fixed,
+					dev = icon.dev }
+			end
 		end
 		return list, label
 	end
@@ -19134,25 +19145,8 @@ function ns.MakeBandPage(hubName)
 	return canvas, content
 end
 
--- Sub-page: the Addons hub's General (2026-12-06): its other pages as cards
--- (ns.HubCards), as every hub's first page. (Advanced Frames, Loaded, was the
--- hub's first page till then.)
-function ns.CreateAddonsGeneralPanel()
-	local canvas, content = CreateScrollPage()
-	local title = Label(content, "GameFontNormalLarge", L["Addons"])
-	title:SetPoint("TOPLEFT", 16, -16)
-	local intro = PageIntro(content, title, L["Every addon page at a glance; click a card to open it."])
-	lazyPages.Add(canvas, "Addons General", function()
-		local cards = ns.HubCards(content, "Addons", "Addons General", 600)
-		if cards then cards:SetPoint("TOPLEFT", intro, "BOTTOMLEFT", 0, -16) end
-		canvas:SetScript("OnShow", PageShown(function()
-			Refresh()
-			if cards then cards.Refresh() end
-		end, content))
-	end)
-	canvas:Hide()
-	RegisterSubpage(canvas, "Addons General", L["General"])
-end
+-- (The Addons hub's General page, its pages as cards: gone 2026-12-09 with
+-- the hub; the Interface hub's Addons band page (ns.AddBandPages) shows them.)
 
 -- Sub-page: the Visions hub's General (2026-11-16): every Vision as a card
 -- (ns.HubCards). (On ns: this file's main chunk is near Lua's 200 locals.)
@@ -23403,7 +23397,10 @@ end
 -- (Pages that went into others: their old names, for links and saved ones.)
 local MOVED_PAGES = { ["Combat Vision"] = "Card Vision", ["Story Vision"] = "Card Vision", ["Cards"] = "Card Vision", ["Combat Style"] = "Card Style",
 	["Story Style"] = "Card Style", ["Community"] = "New features", -- (Community: in Help & Community, 2026-12-05)
-	["Wheels"] = "Master wheel" } -- (Wheels: a band of Quality of Life, its hub gone, 2026-12-05)
+	["Wheels"] = "Master wheel", -- (Wheels: a band of Quality of Life, its hub gone, 2026-12-05)
+	-- (Addons: the Interface hub's Addons band, its hub gone, 2026-12-09; its
+	-- General page that band's own page, ns.AddBandPages.)
+	["Addons"] = "UI Manager/Addons", ["Addons General"] = "UI Manager/Addons" }
 -- A settings page's canvas by its name (RegisterSubpage's), for the test
 -- commands that open and read pages (StyleSixTest.lua).
 function ns.SettingsPageCanvas(name) return subpages[name] or (ns.settingsCanvases and ns.settingsCanvases[name]) end
@@ -25253,8 +25250,6 @@ ns.OnLanguage(function()
 		CreateGamepadPanel()
 		Lap("CreateGamepadPanel")
 	end
-	ns.CreateAddonsGeneralPanel() -- (the Addons hub's General: its cards, first, before Advanced Frames)
-	Lap("CreateAddonsGeneralPanel")
 	CreateExtrasPanel()
 	Lap("CreateExtrasPanel")
 	CreateMouseoverPanel()
@@ -25589,7 +25584,6 @@ ns.OnLanguage(function()
 	ns.AddBandShortcuts("Camera") -- (Cameras, Special Cams)
 	ns.AddBandShortcuts("Atmosphere") -- (Visuals; Audio its own line, a band of one)
 	ns.AddBandShortcuts("Quality of life") -- (Helpers, Wheels)
-	ns.AddBandShortcuts("Addons") -- (no bands: a line a page past General)
 	menu.Flush() -- (the left list, in menu.order)
 	menu.AutoFold()
 	Lap("(the left list)")

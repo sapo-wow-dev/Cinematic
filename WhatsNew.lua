@@ -398,7 +398,13 @@ local function CreateHelpPanel(kit)
 	local slowText = Section(L["Is Cinematic slowing your game?"],
 		L["Turn on the Profiler page and record some of your usual play, including a fight. Then click " ..
 		"Copy report there and send it with your bug report."], openLog)
-	Button(L["Open the Profiler"], slowText, function() ns.OpenOptions("Profiler") end)
+	local profilerButton = Button(L["Open the Profiler"], slowText, function() ns.OpenOptions("Profiler") end)
+
+	-- (The addon pages: the Interface hub's Addons band since 2026-12-09, the
+	-- user, so a player who looked for them here finds the way.)
+	local addonsText = Section(L["Another addon's frames?"],
+		L["How other addons' frames fade, their links and conflicts are under Interface > Addons."], profilerButton)
+	Button(L["Open Addons"], addonsText, function() ns.OpenOptions("UI Manager/Addons") end)
 
 	canvas:SetScript("OnShow", kit.PageShown(function()
 		if cards then cards.Refresh() end

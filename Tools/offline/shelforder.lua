@@ -18,13 +18,19 @@ for i, name in ipairs(order) do place[name] = i end
 -- The left list's order itself, the user's 2026-12-06: Interface, Cameras,
 -- Atmosphere, Visions, Profiles, Addons, Help & Community, Dev (Style and
 -- Quality of life, lines left out then, in between). Profiles a tab of the
--- Cinematic page's Settings since 2026-12-08, no line.
-local WANT = { "UI Manager", "Camera", "Atmosphere", "Visions", "Addons", "Help", "Dev" }
+-- Cinematic page's Settings since 2026-12-08, no line. Addons the Interface
+-- hub's last band since 2026-12-09 (the user: "make the settings simpler"),
+-- no line either.
+local WANT = { "UI Manager", "Camera", "Atmosphere", "Visions", "Help", "Dev" }
 local listFails = 0
 for _, name in ipairs(order) do
 	if name == "Profiles" then
 		listFails = listFails + 1
 		print("FAIL left list: Profiles has a line again (a Settings tab since 2026-12-08)")
+	end
+	if name == "Addons" then
+		listFails = listFails + 1
+		print("FAIL left list: Addons has a line again (Interface > Addons since 2026-12-09)")
 	end
 end
 for i = 2, #WANT do

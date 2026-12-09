@@ -32,8 +32,8 @@ ns.OpenOptions("HUD:hud")
 local HUBS = {
 	{ "UI Manager", "HUD:hud" },
 	{ "Camera", "Cameras" }, { "Atmosphere", "Effects" }, { "Style", "Style General" },
-	{ "Visions", "Visions General" }, { "Quality of life", "General" }, { "Addons", "Addons General" },
-	{ "Help", "Help" },
+	{ "Visions", "Visions General" }, { "Quality of life", "General" },
+	{ "Help", "Help" }, -- (Addons: the Interface hub's Addons band since 2026-12-09)
 }
 local made = ns.hubCardsMade or {}
 -- A hub General's card holders: its one, or each band's alone ("<hub>:<band>",
@@ -244,7 +244,7 @@ end
 -- cascading options for pages like atmoshere"), Style not (one short line, the
 -- user's pick 2026-12-05): each page past the first has a line, under its
 -- band's, or under the hub's when its band has only it ("Audio > Audio" not).
-for _, hub in ipairs({ "UI Manager", "Visions", "Help", "Camera", "Atmosphere", "Quality of life", "Addons" }) do
+for _, hub in ipairs({ "UI Manager", "Visions", "Help", "Camera", "Atmosphere", "Quality of life" }) do
 	local icons, inBand = ns.HubIcons(hub), {}
 	for _, icon in ipairs(icons) do
 		if icon.band ~= "" then inBand[icon.band] = (inBand[icon.band] or 0) + 1 end
@@ -270,11 +270,16 @@ Check(styleLines == 0, ("Style: one short line, no line a look (%d)"):format(sty
 -- Addons' Loaded card: its page's other icons as chips, as the left list has
 -- them (2026-12-06, the user: "Yes, add them"), each opening its own part.
 -- (Still drawn when every other card lost its chips: "Keep Loaded's chips",
--- 2026-12-06. The only cards with any.)
+-- 2026-12-06. The only cards with any.) Its card on the Interface hub's
+-- Addons band page since 2026-12-09: opened, then looked for in every holder.
+ns.OpenOptions("UI Manager/Addons")
+made = ns.hubCardsMade or made
 local loadedChips, chipped = {}, {}
-for _, card in ipairs(made.Addons and made.Addons.cards or {}) do
-	if card.entry.open == "Advanced Frames" then
-		for _, chip in ipairs(card.chips or {}) do loadedChips[#loadedChips + 1] = chip.text:GetText() end
+for _, holder in pairs(made) do
+	for _, card in ipairs(holder.cards or {}) do
+		if card.entry.open == "Advanced Frames" and #loadedChips == 0 then
+			for _, chip in ipairs(card.chips or {}) do loadedChips[#loadedChips + 1] = chip.text:GetText() end
+		end
 	end
 end
 Check(table.concat(loadedChips, ",") == table.concat({ L["Find frames"], L["Not running"], L["Support files"] }, ","),
@@ -288,10 +293,33 @@ for key, holder in pairs(made) do
 end
 Check(#chipped == 0, "no other card draws chips: " .. (#chipped == 0 and "none" or table.concat(chipped, ", ")))
 
--- The Addons hub opens on its General page now.
-local icons = ns.HubIcons("Addons")
-Check(icons[1] and icons[1].name == "Addons General", "Addons: General is its first page: " .. tostring(icons[1] and icons[1].name))
-Check((icons[1] or {}).label == "General", "Addons: labeled General")
+-- The Addons hub: the Interface hub's last band since 2026-12-09, the user
+-- ("make the settings simpler"). No hub, no line of its own; Loaded, Links
+-- (and Custom Support, Conflicts where this client has them) icons in the
+-- Interface hub's Addons band, after Info's; the old names open its band page.
+do
+	Check(#(ns.HubIcons("Addons") or {}) == 0, "Addons: no hub of its own: " .. #(ns.HubIcons("Addons") or {}))
+	local bandOf, lastBand, afterInfo = {}, nil, true
+	for _, icon in ipairs(ns.HubIcons("UI Manager")) do
+		bandOf[icon.name] = icon.band
+		if icon.band == "Addons" then lastBand = "Addons" elseif lastBand == "Addons" then afterInfo = false end
+	end
+	for _, name in ipairs({ "Advanced Frames", "Addon Links", "Addon Find Frames", "Addon Not Running", "Addon Support Files" }) do
+		Check(bandOf[name] == "Addons", ("Interface: %s in the Addons band (%s)"):format(name, tostring(bandOf[name])))
+	end
+	for _, name in ipairs({ "Addon Support", "Addon Conflicts" }) do
+		Check(bandOf[name] == nil or bandOf[name] == "Addons",
+			("Interface: %s, where made, in the Addons band (%s)"):format(name, tostring(bandOf[name])))
+	end
+	Check(afterInfo, "Interface: the Addons band is the last")
+	Check(ns.TestLineOf("UI Manager", "Advanced Frames") == "UI Manager/Addons/Advanced Frames",
+		"Interface: Loaded's line under Interface > Addons: " .. tostring(ns.TestLineOf("UI Manager", "Advanced Frames")))
+	for _, old in ipairs({ "Addons", "Addons General" }) do
+		ns.OpenOptions(old)
+		local shown = ns.ShownOptionsPage and ns.ShownOptionsPage()
+		Check(shown == "UI Manager/Addons", ("%q opens Interface > Addons (%s)"):format(old, tostring(shown)))
+	end
+end
 
 -- Quality of Life's General: cards only; its groups and switch on the
 -- Settings page, first in the Helpers band (2026-12-06, the user).
