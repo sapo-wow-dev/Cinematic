@@ -23,6 +23,10 @@ local now = 0
 -- (A clock that moves, in place before the files keep their own copy of
 -- GetTime: the sweep waits between its steps.)
 local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function()
+	-- (Every part loaded, so every page is swept: a fresh install with Load
+	-- Quality of Life ticked, as check.lua. A new install starts without it
+	-- since 2026-12-09, Modules.lua's OFF_FOR_NEW.)
+	rawset(_G, "CinematicDB", { loadQoL = true, resetKept = true })
 	rawset(_G, "GetTime", function() return now end)
 	rawset(_G, "GetFramerate", function() return 60 end)
 	-- (Numbers the stand-in's stubs don't give: the tint's clock.)
