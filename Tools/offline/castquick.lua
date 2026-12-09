@@ -156,6 +156,39 @@ Check("plates' look, back: its own placing (left)", CopyShown(bar) and copy:GetJ
 db.plateCastOn_PLAYER, db.plateCastGameAs_PLAYER = false, false
 bar:Refresh()
 
+-- The Quick themes (the user 2026-12-09: a Cinematic theme that puts the spell name in the bar, as
+-- Nameplate Quick's): picked, edited, picked again, The game's back.
+Quick("game")
+db.playerCastQuickTheme = "game"
+local function Theme() local key, edited = ns.CastQuickThemeNow() return tostring(key) .. (edited and " (edited)" or "") end
+Check("themes: The game's and Cinematic", #ns.CAST_QUICK_THEMES == 2 and ns.CAST_QUICK_THEMES[1].key == "game"
+	and ns.CAST_QUICK_THEMES[2].key == "cinematic")
+Check("themes: at the start, The game's", Theme() == "game", Theme())
+ns.CastQuickPickTheme("cinematic")
+Check("Cinematic: the spell name in the bar, centered, no timer", db.playerCastName == "inbar"
+	and db.playerCastNameAlign == "center" and db.playerCastTimer == false, ("%s %s %s"):format(tostring(db.playerCastName),
+	tostring(db.playerCastNameAlign), tostring(db.playerCastTimer)))
+Check("Cinematic: shown as picked", Theme() == "cinematic", Theme())
+bar:Refresh()
+Check("Cinematic: our name in the bar", CopyShown(bar) and Points(copy) == "CENTER>frame.CENTER 0,0", Points(copy))
+db.playerCastNameAlign = "left"
+Check("Cinematic, a row changed: edited", Theme() == "cinematic (edited)", Theme())
+ns.CastQuickPickTheme("cinematic")
+Check("Cinematic picked again: your change undone", db.playerCastNameAlign == "center" and Theme() == "cinematic", Theme())
+ns.CastQuickPickTheme("game")
+Check("The game's: every row its default", db.playerCastName == "game" and db.playerCastNameAlign == "center"
+	and db.playerCastTimer == false and Theme() == "game", Theme())
+bar:Refresh()
+Check("The game's: the game's name back", not CopyShown(bar) and bar.Text:GetAlpha() > 0.5)
+-- (Rows set by hand to Cinematic's while The game's was picked: it reads Cinematic, as Nameplate Quick's.)
+db.playerCastName = "inbar"
+Check("rows as Cinematic's by hand: reads Cinematic", Theme() == "cinematic", Theme())
+db.playerCastName, db.playerCastTimer = "above", true
+Check("rows as neither: the picked one, edited", Theme() == "game (edited)", Theme())
+Quick("game")
+db.playerCastQuickTheme = "game"
+bar:Refresh()
+
 -- Your real bar (a stand-in as PlayerCastingBarFrame): inert at the game's, moved by a Refresh.
 local real = ns.MakeCastLookSample(UIParent, "player", 1, nil)
 real.Refresh = nil

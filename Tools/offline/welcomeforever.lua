@@ -760,6 +760,30 @@ else
 		rawset(_G, "NamePlateSetupOptions", nil)
 		rawset(_G, "NamePlateConstants", nil)
 	end
+	-- (Your cast bar with it, the user 2026-12-09: its Quick section's Cinematic theme, the spell's name in
+	-- the bar; off, The game's, only while it's still Cinematic's as picked.)
+	do
+		local function CastTheme()
+			if not ns.CastQuickThemeNow then return "no theme reader" end
+			return ns.CastQuickThemeNow()
+		end
+		ns.CastQuickPickTheme("game")
+		Flip(ns, "layout")
+		local key, edited = CastTheme()
+		Check("layout: on = your cast bar's Cinematic theme, the spell name in the bar", key == "cinematic" and not edited
+			and db.playerCastName == "inbar", tostring(key) .. " " .. tostring(edited) .. " " .. tostring(db.playerCastName))
+		Flip(ns, "layout")
+		key, edited = CastTheme()
+		Check("layout: off = your cast bar's The game's again", key == "game" and not edited and db.playerCastName == "game",
+			tostring(key) .. " " .. tostring(edited))
+		Flip(ns, "layout")
+		db.playerCastTimer = true
+		Flip(ns, "layout")
+		key, edited = CastTheme()
+		Check("layout: off after your own change = your cast bar left as it is", key == "cinematic" and edited
+			and db.playerCastName == "inbar" and db.playerCastTimer == true, tostring(key) .. " " .. tostring(edited))
+		ns.CastQuickPickTheme("game")
+	end
 	ns.ApplyPart("bars", "always")
 	Flip(ns, "layout")
 	Check("layout: on keeps Always show", ns.SlotPartMatches("bars", "always") and not MenuGroup())

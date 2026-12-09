@@ -2621,6 +2621,19 @@ do
 		local key, edited = ns.PlateQuickThemeNow()
 		if key == "cinematic" and not edited then ns.PlateQuickPickTheme("game") end
 	end
+	-- Your cast bar with it (the user 2026-12-09, "yes, add it"): its Quick section's Cinematic theme, the
+	-- spell's name in the bar (PlateCastStyle.lua); off, The game's, only while it's still Cinematic's as
+	-- picked. Both clients: its rows have no Layout part. Cost: once per flip, three settings and one
+	-- refresh of your cast bars.
+	local function ApplyCastTheme(on)
+		if not (ns.CastQuickPickTheme and ns.CastQuickThemeNow) then return end
+		if on then
+			ns.CastQuickPickTheme("cinematic")
+			return
+		end
+		local key, edited = ns.CastQuickThemeNow()
+		if key == "cinematic" and not edited then ns.CastQuickPickTheme("game") end
+	end
 	-- The letterbox in fights goes with the layout (the user 2026-12-09: "no
 	-- cinematic layout > letterbox fades in combat, cinematic layout >
 	-- letterbox stays up always"): its Show in row Always with it, the default
@@ -2638,6 +2651,7 @@ do
 		if LayoutRow() then ApplyBarGroups(on) end
 		-- (The Quick tab's theme: Forever's, retail has none of its rows.)
 		if HasLayout() then ApplyPlateTheme(on) end
+		ApplyCastTheme(on)
 	end
 	-- A part's master as its rows have it: on while any row is (a part off
 	-- coming on: its other row written off first, as it reads, so it doesn't

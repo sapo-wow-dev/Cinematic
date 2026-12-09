@@ -55,6 +55,16 @@ DEFAULTS.plateCastTimer = false     -- the seconds left at the bar's right end
 DEFAULTS.playerCastName = "game"
 DEFAULTS.playerCastNameAlign = "center"
 DEFAULTS.playerCastTimer = false
+-- Its themes (the user 2026-12-09: "make a cinematic theme and have that theme put the spell name in the
+-- bar", as Nameplate Quick's): a value for each Quick row, left out = its default. The one picked kept;
+-- edited while a row differs from it (CastQuickThemeNow).
+DEFAULTS.playerCastQuickTheme = "game"
+local QUICK_KEYS = { "playerCastName", "playerCastNameAlign", "playerCastTimer" }
+local QUICK_THEMES = {
+	{ key = "game", name = L["The game's"], values = {} },
+	{ key = "cinematic", name = "Cinematic", values = { playerCastName = "inbar" } },
+}
+ns.CAST_QUICK_THEMES = QUICK_THEMES -- (the tests read them)
 
 -- The look's own settings (each kind of bar has its copy: BAR_KEYS).
 local PRESET_KEYS = { "plateCastWidth", "plateCastHeight", "plateCastFill", "plateCastBack", "plateCastBorder", "plateCastSpark", "plateCastIcon", "plateCastIconSize",
@@ -1544,6 +1554,56 @@ local function PlayerQuickOn(db)
 	return (db.playerCastName or "game") ~= "game" or db.playerCastTimer == true
 end
 ns.CastPlayerQuickOn = PlayerQuickOn -- (Tools/offline/castquick.lua)
+-- The Quick themes: whether the rows are as a theme has them; the theme shown (the one picked while it
+-- matches, else the first that does, else the one picked, edited); and a pick's writes. Asked as the page
+-- draws, never while you play.
+local function QuickThemeMatches(theme, db)
+	for _, key in ipairs(QUICK_KEYS) do
+		local want, now = theme.values[key], db[key]
+		if want == nil then want = DEFAULTS[key] end
+		if now == nil then now = DEFAULTS[key] end
+		if now ~= want then return false end
+	end
+	return true
+end
+local function QuickThemeNow(db)
+	local picked = QUICK_THEMES[1]
+	for _, theme in ipairs(QUICK_THEMES) do if theme.key == db.playerCastQuickTheme then picked = theme end end
+	if QuickThemeMatches(picked, db) then return picked, false end
+	for _, theme in ipairs(QUICK_THEMES) do
+		if theme ~= picked and QuickThemeMatches(theme, db) then return theme, false end
+	end
+	return picked, true
+end
+ns.CastQuickThemeNow = function()
+	local db = ns.GetDB()
+	if not db then return nil end
+	local theme, edited = QuickThemeNow(db)
+	return theme.key, edited
+end
+-- (Picking one writes each row as it has it; the one shown picked again puts your changes back.)
+local function QuickThemeSet(key)
+	local db = ns.GetDB()
+	local theme = QUICK_THEMES[1]
+	for _, each in ipairs(QUICK_THEMES) do if each.key == key then theme = each end end
+	for _, k in ipairs(QUICK_KEYS) do
+		local want = theme.values[k]
+		if want == nil then want = DEFAULTS[k] end
+		db[k] = want
+	end
+	db.playerCastQuickTheme = theme.key
+end
+-- (From outside the page, a test or the welcome window: its writes, then your bar as they have it.)
+ns.CastQuickPickTheme = function(key)
+	QuickThemeSet(key)
+	if ns.BumpSettings then ns.BumpSettings() end
+	if ns.RefreshPlateCastStyle then ns.RefreshPlateCastStyle() end
+end
+-- (The page's Theme row's field: rows.Segments over it.)
+local quickThemeField = {
+	get = function() return (QuickThemeNow(ns.GetDB())).key end,
+	set = QuickThemeSet,
+}
 -- (The game's words as they look now, the look's font already on them, onto our copy.)
 local function CopyWords(copy, text)
 	copy:SetFontObject(text:GetFontObject() or _G.GameFontHighlightSmall)
@@ -3145,6 +3205,21 @@ local function BuildCastPage(kit, spec)
 	-- (PlayerQuick). Name in bar greyed unless the name is in the bar.
 	if spec.quick then
 		stack:Header(content, L["Quick"])
+		-- (Theme first, as Nameplate Quick's Themes tab: "(edited)" after it while a row differs.)
+		local lastTheme = rows.Segments(L["Theme"], quickThemeField, {
+			{ "game", L["The game's"], L["Every quick setting as the game has it."] },
+			{ "cinematic", "Cinematic", L["The look Cinematic's author plays with: the spell's name in the bar."] },
+		}, L["A whole look for the Quick settings in one pick. Change any of them and it says edited; pick it again to undo that."])
+		local edited = CreateFrame("Frame", nil, content)
+		edited:SetSize(80, 22)
+		edited:SetPoint("LEFT", lastTheme, "RIGHT", 8, 0)
+		local editedText = kit.Label(edited, "GameFontDisableSmall", L["(edited)"])
+		editedText:SetPoint("LEFT")
+		function edited.Refresh(self)
+			local _, isEdited = ns.CastQuickThemeNow()
+			self:SetShown(isEdited and true or false)
+		end
+		kit.AddControl(edited)
 		rows.Segments(L["Spell name"], "playerCastName", {
 			{ "game", L["The game's spot"] },
 			{ "inbar", L["In bar"] },
@@ -3161,7 +3236,9 @@ local function BuildCastPage(kit, spec)
 			{ false, L["Off"] },
 			{ true, L["On"] },
 		}, L["Shows the seconds left at your cast bar's right end."])
-		for _, key in ipairs({ "playerCastName", "playerCastNameAlign", "playerCastTimer" }) do kit.RecordKey(content, key) end
+		for _, key in ipairs({ "playerCastQuickTheme", "playerCastName", "playerCastNameAlign", "playerCastTimer" }) do
+			kit.RecordKey(content, key)
+		end
 	end
 	-- The rows: Default first (where it's this page's), then each kind of bar.
 	stack:Header(content, L["Cast bars"])

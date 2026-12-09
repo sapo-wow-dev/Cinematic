@@ -1969,6 +1969,54 @@ ns.TestKit.Define({
 		-- off, The game's, only while they're still Cinematic's as picked. Worked out from the game's own
 		-- plate numbers, no Quick tab needed: Plates/PlateQuickPage.lua's GameDebuffsHang. Clicked twice,
 		-- ending as it was; every nameplate setting a theme writes put back after.)
+		-- (The user 2026-12-09, "yes, add it": Cinematic layout picks your cast bar's Quick Cinematic theme,
+		-- the spell's name in the bar; off, The game's, only while it's still Cinematic's as picked. Both
+		-- clients. Clicked twice, ending as it was; the Quick rows put back after.)
+		{ key = "casttheme", title = "Cinematic layout puts your spell's name in your cast bar, off gives the game's back",
+			handsOff = true, run = function(r)
+			if not (ns.CastQuickThemeNow and ns.CastQuickPickTheme) then
+				return r:Skip("Style isn't loaded: no cast bar themes")
+			end
+			local w = Window()
+			if not (w and w:IsShown()) then w = OpenWindow(r) if not w then return end end
+			local row = Row("layout")
+			if not row then return r:Skip("no Cinematic layout row (no Edit Mode here)") end
+			r:Require(not InCombatLockdown(), "out of a fight")
+			if W().Page() ~= 1 then W().ShowPage(1) end
+			r:Sleep(0.3)
+			local db = ns.GetDB()
+			for _, key in ipairs({ "playerCastQuickTheme", "playerCastName", "playerCastNameAlign", "playerCastTimer" }) do
+				r:Set(key, db[key])
+			end
+			local function Say(when)
+				local key, edited = ns.CastQuickThemeNow()
+				r:Log(("%s: switch %s, theme %s, edited %s, Spell name %s, Name in bar %s, Seconds left %s"):format(when,
+					tostring(row.control.on), tostring(key), tostring(edited), tostring(db.playerCastName),
+					tostring(db.playerCastNameAlign), tostring(db.playerCastTimer)))
+				return key, edited
+			end
+			Say("before")
+			local was = row.control.on
+			for i = 1, 2 do
+				local before = { ns.CastQuickThemeNow() }
+				local wasOn = row.control.on == true
+				Click(r, row.control, ("Cinematic layout %s"):format(row.control.on and "off" or "on"))
+				r:Sleep(0.6)
+				local key, edited = Say(("after click %d"):format(i))
+				if row.control.on then
+					r:Verdict(key == "cinematic" and not edited and db.playerCastName == "inbar",
+						("on: your cast bar's Cinematic theme, the spell name in the bar (%s, edited %s, %s)")
+						:format(tostring(key), tostring(edited), tostring(db.playerCastName)))
+				elseif wasOn and before[1] == "cinematic" and not before[2] then
+					r:Verdict(key == "game" and not edited and db.playerCastName == "game",
+						("off from Cinematic as picked: The game's again (%s, edited %s)"):format(tostring(key), tostring(edited)))
+				else
+					r:Verdict(key == before[1] and edited == before[2], ("off from your own rows: left as they were (%s, edited %s)")
+						:format(tostring(key), tostring(edited)))
+				end
+			end
+			r:Verdict(row.control.on == was, "the switch back as it was (" .. tostring(was) .. ")")
+		end },
 		{ key = "platetheme", title = "Cinematic layout gives the nameplates the Cinematic theme, off gives the game's back",
 			handsOff = true, run = function(r)
 			if not (ns.PlateQuickThemeNow and ns.PlateQuickThemeWrites) then

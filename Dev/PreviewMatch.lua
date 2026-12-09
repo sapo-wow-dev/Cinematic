@@ -1033,7 +1033,7 @@ do
 		about = "Your Cast Bar tab's Quick rows (spell name in bar / above / hidden, seconds left) on your real bar",
 		needs = "Out of a fight; a spell with a cast time (Hearthstone)",
 		gamepad = false,
-		settings = { "playerCastName", "playerCastNameAlign", "playerCastTimer", "playerCastStyle", "ufStyle" },
+		settings = { "playerCastQuickTheme", "playerCastName", "playerCastNameAlign", "playerCastTimer", "playerCastStyle", "ufStyle" },
 		files = { "Style/PlateCastStyle.lua" },
 		steps = {
 			{ key = "spots", title = "each spot on your bar, not casting", handsOff = true, seconds = 2, run = function(r)
@@ -1119,6 +1119,84 @@ do
 				r:Log("  " .. tostring(overDetail))
 				r:Verdict(shown and over, "casting, above: the name over the bar")
 				r:Shot("above", { behind = bar })
+			end },
+			-- (The Quick themes, the user 2026-12-09: "a cinematic theme ... put the spell name in the bar". On
+			-- the page as a player gets there, its own buttons clicked: Cinematic, a row changed (edited), Cinematic
+			-- again (undone), The game's. Each button checked clear of everything; a shot each.)
+			{ key = "themes", title = "the Quick themes on the page, its buttons clicked", handsOff = true, seconds = 12,
+				run = function(r)
+				local bar = Bar()
+				if not bar then return r:Skip("no cast bar of yours") end
+				PageOn(r)
+				for _, key in ipairs({ "playerCastQuickTheme", "playerCastName", "playerCastNameAlign", "playerCastTimer" }) do
+					r:Set(key, ns.db[key])
+				end
+				ns.CastQuickPickTheme("game")
+				local ok, err = pcall(ns.OpenOptions, "Player Cast Style")
+				r:Sleep(0.6)
+				local panel = _G.SettingsPanel or UIParent
+				r:Verdict(ok and panel:IsShown(), "Your Cast Bar opened" .. (ok and "" or (": " .. tostring(err))))
+				-- (A shown button of the page by its value and words: the Segments rows' own.)
+				local function Find(value, words, root)
+					root = root or panel
+					local found
+					local function Walk(frame, depth)
+						if found or depth > 14 then return end
+						if frame.value == value and frame.IsVisible and frame:IsVisible() and frame.GetRegions then
+							for _, region in ipairs({ frame:GetRegions() }) do
+								if region.GetText and region:GetText() == words then found = frame end
+							end
+						end
+						for _, child in ipairs({ frame:GetChildren() }) do Walk(child, depth + 1) end
+					end
+					Walk(root, 0)
+					return found
+				end
+				local function EditedShown()
+					local seen = false
+					local function Walk(frame, depth)
+						if seen or depth > 14 then return end
+						for _, region in ipairs({ frame:GetRegions() }) do
+							if region.GetText and region:GetText() == "(edited)" and region:IsVisible() then seen = true end
+						end
+						for _, child in ipairs({ frame:GetChildren() }) do Walk(child, depth + 1) end
+					end
+					Walk(panel, 0)
+					return seen
+				end
+				local function Theme()
+					local key, edited = ns.CastQuickThemeNow()
+					return tostring(key) .. (edited and " (edited)" or "")
+				end
+				local function Click(value, words)
+					local button = Find(value, words)
+					r:Verdict(button ~= nil, ("%s: its button shown"):format(words))
+					if not button then return nil end
+					local hits = r:Overlaps(button, panel)
+					r:Verdict(#hits == 0, ("%s: nothing over it (%s)"):format(words, table.concat(hits, ", ")))
+					button:Click()
+					r:Sleep(0.3)
+					return button
+				end
+				r:Verdict(Theme() == "game" and not EditedShown(), "at the start: The game's, no (edited): " .. Theme())
+				if not Click("cinematic", "Cinematic") then return end
+				local copy, shown = Read(r, "Cinematic picked")
+				r:Verdict(ns.db.playerCastName == "inbar" and Theme() == "cinematic" and not EditedShown(),
+					"Cinematic: the spell name in the bar, shown as Cinematic: " .. Theme())
+				r:Verdict(shown and copy and copy:GetJustifyH() == "CENTER", "Cinematic: your bar's name moved in (our copy shown)")
+				r:Shot("Your Cast Bar, Cinematic theme", { behind = panel })
+				if not Click("left", "Left") then return end
+				r:Verdict(Theme() == "cinematic (edited)" and EditedShown(), "a row changed: Cinematic (edited), its tag shown: " .. Theme())
+				r:Shot("Your Cast Bar, Cinematic edited", { behind = panel })
+				Click("cinematic", "Cinematic")
+				r:Verdict(ns.db.playerCastNameAlign == "center" and Theme() == "cinematic" and not EditedShown(),
+					"Cinematic again: your change undone, no tag: " .. Theme())
+				Click("game", "The game's")
+				_, shown = Read(r, "The game's picked")
+				r:Verdict(ns.db.playerCastName == "game" and Theme() == "game" and not shown,
+					"The game's: every row its default, the game's name back: " .. Theme())
+				r:Shot("Your Cast Bar, The game's theme", { behind = panel })
+				if panel ~= UIParent and panel:IsShown() and HideUIPanel then pcall(HideUIPanel, panel) end
 			end },
 			{ key = "back", title = "every row the game's again", handsOff = true, seconds = 2, run = function(r)
 				if not Bar() then return r:Skip("no cast bar of yours") end
