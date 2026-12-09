@@ -555,8 +555,9 @@ local DEFAULTS = {
 	-- Shoulder Cam (ShoulderCam.lua): the camera sits over your right shoulder (a Blizzard experimental setting)
 	shoulderCam = false,
 	shoulderCamSpot = 0.2,     -- ...how far off the middle you sit (share of the way to the edge), held as you zoom
-	shoulderCamSpotFar = false, -- ...the spot zoomed out (eased to from 5 yards away; never past the offset's cap); false: Spot on screen's
+	shoulderCamSpotFar = false, -- ...the spot zoomed out (eased to from 5 yards away; never past the offset's cap); false: Side on screen's
 	shoulderCamSpotFarAt = 15, -- ...yards away where you sit at shoulderCamSpotFar
+	shoulderCamHeight = 0,     -- (2026-12-09, a player's wish) ...how much lower you sit (0 off; 1: the game's tilt, test_cameraDynamicPitch, at pad 0.2)
 	shoulderCamSide = "right", -- ..."right" or "left" (the swap key flips it)
 	shoulderCamSwapTime = 1.5, --...seconds the camera takes to cross to the other shoulder (0: the game's own quick ease)
 	shoulderCamSelfTime = 1,   -- ...seconds back over your shoulder after targeting yourself (the game centers you then)
@@ -4191,26 +4192,61 @@ do
 	-- first (every holder let go: their own code sees your zoom and stops
 	-- its zoom), then zooms. (Not in a fight: bindings are locked then.)
 	local ZOOM_CVAR = "cameraZoomSpeed"
-	local zoomKeys = { owner = nil, armed = false, wanted = false }
+	-- (And the smooth wheel, 2026-12-09: Height on screen's tilt jumps at once
+	-- to each zoom notch's end, a ladder as you scroll (rule
+	-- forever.dynamicpitch.zoom-snap); each notch split into SPLIT small
+	-- zooms, one a frame, slides instead (split-zoom-smooth, run q6780). So
+	-- while it's on, the keys bound to the zoom that are a mouse wheel go to
+	-- the same buttons, which spread each notch over SPLIT frames. Only the
+	-- wheel: a held zoom key keeps the game's own held zoom. Not with
+	-- DynamicCam's zoom on (ns.zoomBypass: it eases its own).
+	-- wanted: speed = one of ours holds the speed (every zoom key), smooth =
+	-- Height on screen (the wheel). armed: what the keys are set for now.)
+	local zoomKeys = { owner = nil, armed = false, speed = false, smooth = false, SPLIT = 10, pending = 0, step = 0 }
+	function zoomKeys.Slide()
+		local left = zoomKeys.pending
+		if left == 0 then return zoomKeys.slider:Hide() end
+		local d = math.min(math.abs(left), zoomKeys.step)
+		zoomKeys.pending = left > 0 and math.max(0, left - d) or math.min(0, left + d)
+		if math.abs(zoomKeys.pending) < 1e-6 then zoomKeys.pending = 0 end
+		if left > 0 then CameraZoomOut(d) else CameraZoomIn(d) end
+	end
 	local function ZoomKeyClick(name, amount)
-		holders[ZOOM_CVAR] = nil
-		local yours = ns.db.heldSpeeds[ZOOM_CVAR]
-		if yours then
-			ns.db.heldSpeeds[ZOOM_CVAR], ns.db.ownSpeeds[ZOOM_CVAR] = nil, nil
-			ns.LogDetail("cvar", ("%s back to %s (your zoom key)"):format(ZOOM_CVAR, yours))
-			SetCVar(ZOOM_CVAR, yours)
+		if zoomKeys.speed then
+			holders[ZOOM_CVAR] = nil
+			local yours = ns.db.heldSpeeds[ZOOM_CVAR]
+			if yours then
+				ns.db.heldSpeeds[ZOOM_CVAR], ns.db.ownSpeeds[ZOOM_CVAR] = nil, nil
+				ns.LogDetail("cvar", ("%s back to %s (your zoom key)"):format(ZOOM_CVAR, yours))
+				SetCVar(ZOOM_CVAR, yours)
+			end
+			ns.WantZoomKeys(false)
 		end
-		ns.WantZoomKeys(false)
-		_G[name](amount)
+		-- (Not "_G[name] is the game's": a hooksecurefunc swaps the global for
+		-- a wrapper, and ours do (the Shoulder Cam's driver), so that was never
+		-- true and nothing slid, run q7c4e. DynamicCam, which eases its own,
+		-- says so: ns.zoomBypass, Support/DynamicCam.lua.)
+		if not zoomKeys.smooth or ns.zoomBypass then
+			return _G[name](amount)
+		end
+		-- (Out +, in -; the other way while one slides drops what's left.)
+		local signed = name == "CameraZoomOut" and amount or -amount
+		if zoomKeys.pending ~= 0 and (zoomKeys.pending > 0) ~= (signed > 0) then zoomKeys.pending = 0 end
+		zoomKeys.pending = zoomKeys.pending + signed
+		zoomKeys.step = amount / zoomKeys.SPLIT
+		zoomKeys.Slide() -- (the first at once: no frame's wait on your scroll)
+		if zoomKeys.pending ~= 0 then zoomKeys.slider:Show() end
 	end
 	local function SyncZoomKeys()
-		local want = zoomKeys.wanted
-		if want == zoomKeys.armed or InCombatLockdown() then return end
+		local want = (zoomKeys.speed and "all") or (zoomKeys.smooth and "wheel") or false
 		if not zoomKeys.owner then
 			local owner = CreateFrame("Frame")
 			owner:RegisterEvent("PLAYER_REGEN_ENABLED")
 			owner:SetScript("OnEvent", SyncZoomKeys)
 			zoomKeys.owner = owner
+			zoomKeys.slider = CreateFrame("Frame")
+			zoomKeys.slider:Hide()
+			zoomKeys.slider:SetScript("OnUpdate", zoomKeys.Slide)
 			for _, each in ipairs({ { "CinematicZoomKeyIn", "CameraZoomIn", "CAMERAZOOMIN" },
 				{ "CinematicZoomKeyOut", "CameraZoomOut", "CAMERAZOOMOUT" } }) do
 				local button = CreateFrame("Button", each[1])
@@ -4218,21 +4254,37 @@ do
 				button.action = each[3]
 			end
 		end
+		-- (Not in a fight: bindings are locked then; done as it ends.)
+		if want == zoomKeys.armed or InCombatLockdown() then return end
 		ClearOverrideBindings(zoomKeys.owner)
 		if want then
 			for _, name in ipairs({ "CinematicZoomKeyIn", "CinematicZoomKeyOut" }) do
 				for _, key in ipairs({ GetBindingKey(_G[name].action) }) do
-					SetOverrideBindingClick(zoomKeys.owner, true, key, name)
+					if want == "all" or key:find("MOUSEWHEEL", 1, true) then
+						SetOverrideBindingClick(zoomKeys.owner, true, key, name)
+					end
 				end
 			end
 		end
 		zoomKeys.armed = want
+		if ns.Log then ns.Log("cvar", ("zoom keys: %s"):format(want or "the game's")) end
 	end
 	-- (Held low by one of ours, or not: the keys follow.)
 	local function WantZoomKeys(want)
-		zoomKeys.wanted = want
+		zoomKeys.speed = want and true or false
 		if CameraZoomIn and CameraZoomOut and GetBindingKey and SetOverrideBindingClick then SyncZoomKeys() end
 	end
+	-- Height on screen on (the Shoulder Cam, ApplyShoulderCam, every poll:
+	-- only a change does anything).
+	function ns.WantSmoothZoom(want)
+		want = want and true or false
+		if want == zoomKeys.smooth then return end
+		zoomKeys.smooth = want
+		if CameraZoomIn and CameraZoomOut and GetBindingKey and SetOverrideBindingClick then SyncZoomKeys() end
+	end
+	-- (For the test: what the keys are set for, and a scroll as the wheel's.)
+	function ns.SmoothZoomState() return zoomKeys.armed, zoomKeys.smooth, zoomKeys.pending, zoomKeys.slider end
+	function ns.SmoothZoomClick(name) ZoomKeyClick(name, 1) end
 	ns.WantZoomKeys = WantZoomKeys
 
 	-- Everything back at once (logging out; and at login, anything a reload

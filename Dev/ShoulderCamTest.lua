@@ -29,7 +29,7 @@
 -- watch: (again to stop; stays on over a reload) every change to a camera
 --   setting and who made it, the warning popup, mounts and forms, and each
 --   session's values at login. For "what keeps writing that?".
--- sweep offsets|zoom|ease|calibrate: measures where you really are on screen.
+-- sweep offsets|zoom|ease|calibrate|height: measures where you really are on screen.
 --   It says a line (the game puts your chat bubble right over you), then steps
 --   the offset or the zoom and reads the bubble. A bubble doesn't last: when
 --   it's gone the sweep waits, and Say it again says another line and goes on.
@@ -459,6 +459,7 @@ local function EndSweep()
 	SetCVar(CENTERED, sweep.held.centered)
 	if sweep.held.bubbles then SetCVar("chatBubbles", sweep.held.bubbles) end
 	if sweep.held.reduce then SetCVar(REDUCE, sweep.held.reduce) end
+	for name, value in pairs(sweep.held.cvars or {}) do SetCVar(name, value) end
 	if ns.shoulderCalibrateButton then ns.shoulderCalibrateButton:Hide() end
 	-- (Your zoom back as it was.)
 	local delta = sweep.held.zoom - Zoom()
@@ -490,8 +491,11 @@ local function EndSweep()
 end
 
 local function BeginStep(step)
-	sweep.waited, sweep.last, sweep.moved = 0, nil, 0
+	sweep.waited, sweep.last, sweep.lastY, sweep.moved = 0, nil, nil, 0
 	SetCVar(SHOULDER, ("%.2f"):format(step[1]))
+	-- (height: step[3] the game's tilt settings for this step, kept on till
+	-- a later step changes them; held and put back at the end.)
+	for name, value in pairs(step[3] or {}) do SetCVar(name, value) end
 	if step[2] then
 		local delta = step[2] - Zoom()
 		if math.abs(delta) > 0.1 then
@@ -506,6 +510,14 @@ local function Reading(step, x, y)
 	local want = WorkedOut(step[1])
 	local factor = shift and math.abs(want) > 0.001 and shift / want or nil
 	if factor then sweep.readings[#sweep.readings + 1] = factor end
+	if sweep.name == "height" then
+		-- (y: -1 the bottom, 1 the top; "down" = how far below the screen's
+		-- middle, % of half its height. The tilt read back as the game has it.)
+		local pitch, pad = GetCVar("test_cameraDynamicPitch"), GetCVar("test_cameraDynamicPitchBaseFovPad")
+		Log(("height: step %d: tilt %s pad %s offset %.2f zoom %.2f: bubble y %.3f (%.1f%% down), x %.3f, real/worked-out %s, mounted %s, last moved %.2f s in"):format(
+			sweep.at, Text(pitch), Text(pad), step[1], Zoom(), y, -y * 100, x,
+			factor and ("%.2f"):format(factor) or "-", tostring(IsMounted and ns.Flag(IsMounted()) or false), sweep.moved))
+	end
 	Say(("step %d: offset %.2f zoom %.2f: bubble x %.3f y %.3f, shift %s, worked out %.3f, real/worked-out %s, last moved %.2f s in"):format(
 		sweep.at, step[1], Zoom(), x, y, shift and ("%.3f"):format(shift) or "?", want,
 		factor and ("%.2f"):format(factor) or "?", sweep.moved))
@@ -546,8 +558,10 @@ ns.SetOnUpdate(stepper, function(_, elapsed)
 	end
 	sweep.hadBubble = true
 	sweep.bubbleAt = sweep.bubbleAt or GetTime()
-	if sweep.last and math.abs(x - sweep.last) > 0.001 then sweep.moved = sweep.waited end
-	sweep.last = x
+	if sweep.last and (math.abs(x - sweep.last) > 0.001 or math.abs(y - sweep.lastY) > 0.001) then
+		sweep.moved = sweep.waited
+	end
+	sweep.last, sweep.lastY = x, y
 	if sweep.name == "ease" then
 		Log(("ease: step %d, %.2f s: bubble x %.4f"):format(sweep.at, sweep.waited, x))
 	end
@@ -571,7 +585,23 @@ local SWEEPS = {
 	-- (calibrate: both sides at two zooms, each zoom from its own 0. Small
 	-- offsets keep the bubble on screen up close and clear of walls.)
 	calibrate = { { 0, 8 }, { 1 }, { 2 }, { 0 }, { -1 }, { -2 }, { 0, 12 }, { 1.5 }, { 2.5 }, { 0 }, { -1.5 }, { -2.5 } },
+	-- (height: how low the game's tilt (test_cameraDynamicPitch) puts you on
+	-- screen for each pad (BaseFovPad), at three zooms, for a Height on screen
+	-- slider. Run q3369 (on foot) settled 0, 0.7 and the side's sum under the
+	-- tilt (rule forever.dynamicpitch.pad-curve); this one: the pads between
+	-- (is 0.2 the lowest, or do 0.15 and 0.1 sit lower?) and a mount.)
 }
+do
+	local P, PAD = "test_cameraDynamicPitch", "test_cameraDynamicPitchBaseFovPad"
+	local steps = {}
+	for _, zoom in ipairs({ 8, 4, 15 }) do
+		steps[#steps + 1] = { 0, zoom, { [P] = "0", [PAD] = "0.4" } }
+		for _, pad in ipairs({ "0.4", "0.3", "0.2", "0.15", "0.1" }) do
+			steps[#steps + 1] = { 0, nil, { [P] = "1", [PAD] = pad } }
+		end
+	end
+	SWEEPS.height = steps
+end
 
 local function Sweep(what)
 	if what == "next" then
@@ -591,7 +621,7 @@ local function Sweep(what)
 	end
 	local steps = SWEEPS[what or ""]
 	if not steps then
-		ns.Print("shoulder sweep: offsets, zoom, ease, next or stop")
+		ns.Print("shoulder sweep: offsets, zoom, ease, height, next or stop")
 		return
 	end
 	if sweep then EndSweep() end
@@ -616,6 +646,15 @@ local function Sweep(what)
 		held = { offset = GetCVar(SHOULDER), centered = GetCVar(CENTERED), zoom = Zoom(),
 			bubbles = what == "calibrate" and GetCVar("chatBubbles") or nil,
 			reduce = what == "calibrate" and GetCVar(REDUCE) or nil } }
+	if what == "height" then
+		local held = {}
+		for _, name in ipairs({ "test_cameraDynamicPitch", "test_cameraDynamicPitchBaseFovPad", "chatBubbles", REDUCE }) do
+			held[name] = GetCVar(name)
+		end
+		sweep.held.cvars = held
+		SetCVar("chatBubbles", "1")
+		SetCVar(REDUCE, "0") -- (it cancels the offset and the tilt)
+	end
 	-- (calibrate: bubbles on, and the motion sickness setting that cancels the
 	-- offset off, both back after: it works with the Shoulder Cam off too.)
 	if what == "calibrate" then
@@ -6068,7 +6107,7 @@ end
 --           all the way (at the middle the offset's 0); then back;
 --   self:   yourself targeted, then cleared: the offset starts near 0 and
 --           glides back out over Back from targeting yourself;
---   spot:   Spot on screen at 35% then 20% at zoom 8: the offset is what the
+--   spot:   Side on screen at 35% then 20% at zoom 8: the offset is what the
 --           spot asks for (it stopped at 1.5 yards before, so past ~14% did nothing);
 --   indoor: in and out of a building: out and back in over Off and on again takes;
 --   quest:  talking to a quest giver: with Quest camera unticked, the camera
@@ -7986,7 +8025,7 @@ function ns.ShoulderTest(arg)
 	-- (The Shoulder Cam layout, Layouts.lua: made, or made again from the code, and switched to; offers the reload.)
 	elseif what == "layout" then ns.RegenerateLayout("Shoulder Cam")
 	else
-		ns.Print("shoulder: scan, frames, watch, quiet, sweep offsets|zoom|ease|next|stop, try pitch|head|enemy|interact|walls|off, walls, forms, shift [n|move], cams, map still|talk|ramp|back|walk|enemy, zoomcurve, mounts, aimclick, drag, follow [trial], angles, padscan, prdcheck, calibrate, lock, selftarget, selfdodge, fakeself, fakeselftest, selfclicks, standin, selfframe, selfdump, selfwhere, partyself, durations, today, profiletest, " ..
+		ns.Print("shoulder: scan, frames, watch, quiet, sweep offsets|zoom|ease|height|next|stop, try pitch|head|enemy|interact|walls|off, walls, forms, shift [n|move], cams, map still|talk|ramp|back|walk|enemy, zoomcurve, mounts, aimclick, drag, follow [trial], angles, padscan, prdcheck, calibrate, lock, selftarget, selfdodge, fakeself, fakeselftest, selfclicks, standin, selfframe, selfdump, selfwhere, partyself, durations, today, profiletest, " ..
 			"on, off, left, right, spot <percent>, strength <percent>, layout")
 	end
 end
@@ -8078,14 +8117,20 @@ local function KitMode(r, word)
 	KitWait(r, word)
 end
 
--- sweep offsets|zoom|ease|calibrate: it says a line in /say, which the game
+-- sweep offsets|zoom|ease|calibrate|height: it says a line in /say, which the game
 -- takes from a click only: started by the Start button, and the Say it
 -- again button when a bubble runs out (was "sweep next").
-local function KitSweep(r)
+-- (fixed: the sweep's name for a step of its own, heightsweep: the queue
+-- passes step words only, so "sweep height" can't be queued.)
+local function KitSweep(r, fixed)
 	local words = KitStart(r, "sweep")
+	if fixed then
+		words = "sweep " .. fixed
+		r:Log("runs: /cine debug shoulder " .. words)
+	end
 	local what = words:match("^sweep%s+(%S+)")
 	if not SWEEPS[what or ""] then
-		return r:Fail("which sweep? /cine debug shoulder sweep offsets, zoom, ease or calibrate")
+		return r:Fail("which sweep? /cine debug shoulder sweep offsets, zoom, ease, calibrate or height")
 	end
 	local printed
 	r:Click(("Click Start: it says a line in /say and runs the %s sweep while the bubble's up. Then stand still and leave the camera alone.")
@@ -8105,6 +8150,366 @@ end
 
 -- calibrate: the player copy (Camera/ShoulderCalibrate.lua) from its
 -- button, a click (it talks); what it saved judged.
+-- height: Height on screen (shoulderCamHeight) as the page sets it, hands
+-- off: 100% writes the tilt at pad 0.2, 50% pad 0.3, 0% and the Shoulder Cam
+-- off give your own two values back; a shot at 15 yards with it at 100%, for
+-- the frames under you (they only follow sideways) against where you now sit.
+local function KitHeight(r)
+	KitStart(r, "height")
+	local P, PAD = "test_cameraDynamicPitch", "test_cameraDynamicPitchBaseFovPad"
+	local function Num(cvar) return tonumber(GetCVar(cvar)) end
+	if not ns.Setting("shoulderCam") then r:Set("shoulderCam", true) end
+	local function Apply(value)
+		r:Set("shoulderCamHeight", value)
+		ns.ApplyShoulderCam()
+		r:Sleep(0.3)
+	end
+	-- (Yours read at 0%: with the slider already up, the live values are
+	-- Cinematic's own; q1e1e, 2026-12-09, took 1/0.2 for yours and failed
+	-- the code that rightly gave back 0/0.4.)
+	Apply(0)
+	local wasP, wasPad = Num(P), Num(PAD)
+	r:Log(("yours (at 0%%): tilt %s pad %s"):format(Text(wasP), Text(wasPad)))
+	Apply(1)
+	local paused = ns.ShoulderPauseReason and ns.ShoulderPauseReason()
+	if paused then return r:Skip(("the Shoulder Cam is paused here (%s): outdoors, please"):format(Text(paused))) end
+	r:Verdict(Num(P) == 1 and Num(PAD) == 0.2, ("100%%: tilt %s pad %s (want 1, 0.2)"):format(Text(Num(P)), Text(Num(PAD))))
+	local zoom = Zoom()
+	if math.abs(15 - zoom) > 0.1 then ns.CallCameraFunction(zoom < 15 and "CameraZoomOut" or "CameraZoomIn", math.abs(15 - zoom)) end
+	r:Sleep(1.5)
+	r:Shot(("Height on screen 100%% at %.1f yards: you, and the frames under you"):format(Zoom()))
+	Apply(0.5)
+	r:Verdict(Num(P) == 1 and Num(PAD) == 0.3, ("50%%: tilt %s pad %s (want 1, 0.3)"):format(Text(Num(P)), Text(Num(PAD))))
+	Apply(0)
+	r:Verdict(Num(P) == wasP and Num(PAD) == wasPad, ("0%%: tilt %s pad %s (want yours back: %s, %s)"):format(
+		Text(Num(P)), Text(Num(PAD)), Text(wasP), Text(wasPad)))
+	Apply(1)
+	r:Set("shoulderCam", false)
+	ns.ApplyShoulderCam()
+	r:Sleep(0.3)
+	r:Verdict(Num(P) == wasP and Num(PAD) == wasPad, ("Shoulder Cam off at 100%%: tilt %s pad %s (want yours back: %s, %s)"):format(
+		Text(Num(P)), Text(Num(PAD)), Text(wasP), Text(wasPad)))
+	local back = zoom - Zoom()
+	if math.abs(back) > 0.1 then ns.CallCameraFunction(back > 0 and "CameraZoomOut" or "CameraZoomIn", math.abs(back)) end
+end
+
+-- heightzoom: "zooming in and out with Height on screen on feels terrible
+-- ... like a ladder or zig zag" (user, 2026-12-09, as the sideways
+-- staircase was before ZOOM_EASE). Where you are on screen, every frame, as
+-- the camera zooms in and out a notch at a time (as a mouse wheel does),
+-- read off your chat bubble: three passes, Height on screen off, on (the
+-- Shoulder Cam as players have it), and on with Cinematic's own offset held
+-- still (the game's tilt alone, to tell its curve from our sideways follow).
+-- Each pass: from 12 yards, 5 notches of 1.5 yards in, 0.1 s apart, a rest,
+-- the same out. Each leg's ups and downs (a turn against the zoom's way,
+-- a stall: a frame that hardly moves between two that do) counted, x and y.
+local HZ_NOTCH, HZ_NOTCHES, HZ_GAP, HZ_REST = 1.5, 5, 0.1, 1.2
+local hzSampler -- (the pass's frame reader: Stop mid-pass ends it and lets go of the offset)
+Running.heightzoom = function() return hzSampler ~= nil end
+KIT_STOPS.heightzoom = function()
+	if hzSampler then hzSampler:SetScript("OnUpdate", nil) end
+	hzSampler, ns.shoulderTestHold = nil, nil
+end
+-- zoomsmooth (mode "smooth"): two ways round the jumps (rule
+-- forever.dynamicpitch.zoom-snap; a tilt write glides, write-glide, so it
+-- can't be cancelled): with the tilt on, the same notches as they are, each
+-- notch split into 10 small zooms one a frame (as Cinematic could zoom for
+-- the wheel: many small jumps, each 1/10 the size), and the plain notches
+-- with cameraDistanceRateMult 3 (the camera glides 3x as fast, so it keeps
+-- up with the tilt's jump; rule: 0.17 s in).
+local function KitHeightZoom(r, mode)
+	KitStart(r, mode == "smooth" and "zoomsmooth" or mode == "wheel" and "wheelzoom" or "heightzoom")
+	if not ns.Setting("shoulderCam") then r:Set("shoulderCam", true) end
+	r:Set("shoulderCamHeight", 0)
+	SetCVar("chatBubbles", "1")
+	SetCVar(REDUCE, "0")
+	ns.ApplyShoulderCam()
+	r:Sleep(0.3)
+	local paused = ns.ShoulderPauseReason and ns.ShoulderPauseReason()
+	if paused then return r:Skip(("the Shoulder Cam is paused here (%s): outdoors, please"):format(Text(paused))) end
+	r:Log(("cameraZoomSpeed %s, cameraPitchSmoothSpeed %s (default %s), mounted %s"):format(Text(GetCVar("cameraZoomSpeed")),
+		Text(GetCVar("cameraPitchSmoothSpeed")), Text(GetCVarDefault and GetCVarDefault("cameraPitchSmoothSpeed")),
+		Text(IsMounted and ns.Flag(IsMounted()))))
+	local function ZoomTo(yards)
+		local d = yards - Zoom()
+		if math.abs(d) > 0.1 then ns.CallCameraFunction(d > 0 and "CameraZoomOut" or "CameraZoomIn", math.abs(d)) end
+		r:Sleep(1.2)
+	end
+	-- One leg's samples { t, zoom, x, y } on one axis: frames going against
+	-- the leg's own overall way, and stalls.
+	local function Judge(samples, from, to, axis)
+		local first, last = samples[from], samples[to]
+		if not (first and last) then return "no samples" end
+		local way = last[axis] - first[axis]
+		local turns, stalls, moves, prev, biggest = 0, 0, 0, nil, 0
+		for i = from + 1, to do
+			local d = samples[i][axis] - samples[i - 1][axis]
+			biggest = math.max(biggest, math.abs(d))
+			if math.abs(d) > 0.002 then
+				moves = moves + 1
+				if way ~= 0 and (d > 0) ~= (way > 0) then turns = turns + 1 end
+				if prev == "still" and moves > 1 then stalls = stalls + 1 end
+				prev = "move"
+			elseif prev == "move" then
+				prev = "still"
+			end
+		end
+		return ("%+.3f over %d frames, %d moving, %d turn(s) back, %d stall(s), biggest frame %.3f"):format(way, to - from + 1,
+			moves, turns, stalls, biggest), biggest
+	end
+	local function Pass(label, height, hold, opts)
+		opts = opts or {}
+		r:Set("shoulderCamHeight", height)
+		ns.ApplyShoulderCam()
+		local rateWas = GetCVar("cameraDistanceRateMult")
+		if opts.rate then SetCVar("cameraDistanceRateMult", tostring(opts.rate)) end
+		ZoomTo(12)
+		if hold then ns.shoulderTestHold = true end
+		local samples, began, legAt = {}, GetTime(), {}
+		hzSampler = hzSampler or CreateFrame("Frame")
+		local sampler = hzSampler
+		sampler:SetScript("OnUpdate", function()
+			ns.stillSince = GetTime()
+			local x, y = BubbleSpot()
+			if x then samples[#samples + 1] = { GetTime() - began, Zoom(), x, y } end
+		end)
+		local function Notches(fn)
+			legAt[#legAt + 1] = #samples + 1
+			local zoomFrom = Zoom()
+			for _ = 1, HZ_NOTCHES do
+				if opts.wheel then
+					ns.SmoothZoomClick(fn) -- (as the wheel's key does: Core.lua's zoom keys)
+					r:Sleep(HZ_GAP)
+				elseif opts.split then
+					for _ = 1, opts.split do
+						ns.CallCameraFunction(fn, HZ_NOTCH / opts.split)
+						r:Sleep(0) -- (the next frame)
+					end
+				else
+					ns.CallCameraFunction(fn, opts.notch or HZ_NOTCH)
+					r:Sleep(HZ_GAP)
+				end
+			end
+			r:Sleep(HZ_REST)
+			legAt[#legAt + 1] = #samples
+			opts.moved = opts.moved or {}
+			opts.moved[#opts.moved + 1] = Zoom() - zoomFrom
+		end
+		Notches("CameraZoomIn")
+		Notches("CameraZoomOut")
+		KIT_STOPS.heightzoom()
+		if opts.rate then SetCVar("cameraDistanceRateMult", rateWas) end
+		ns.ApplyShoulderCam()
+		r:Log(("heightzoom %s: tilt %s pad %s offset %s, %d samples"):format(label, Text(GetCVar("test_cameraDynamicPitch")),
+			Text(GetCVar("test_cameraDynamicPitchBaseFovPad")), Text(GetCVar(SHOULDER)), #samples))
+		opts.biggest = 0
+		for leg = 1, 2 do
+			local from, to = legAt[leg * 2 - 1], legAt[leg * 2]
+			local yText, yBig = Judge(samples, from, to, 4)
+			opts.biggest = math.max(opts.biggest, yBig or 0)
+			r:Log(("  %s %s (zoom moved %+.2f): y %s; x %s"):format(label, leg == 1 and "in" or "out", opts.moved[leg] or 0,
+				yText, (Judge(samples, from, to, 3))))
+		end
+		local line = {}
+		for i, s in ipairs(samples) do
+			line[#line + 1] = ("%.2f:%.1f:%.3f:%.3f"):format(s[1], s[2], s[3], s[4])
+			if #line == 40 or i == #samples then
+				r:Log(("  %s frames (t:zoom:x:y) %s"):format(label, table.concat(line, " ")))
+				line = {}
+			end
+		end
+		return #samples
+	end
+	local function Say()
+		r:Click("Click Start: it says a line in /say, then zooms in and out on its own twice. Stand still, hands off.",
+			function() SendLine("zoom") end, "Start")
+		r:Sleep(0.8)
+		return BubbleSpot() ~= nil
+	end
+	if not Say() then return r:Fail("no bubble of yours to read (chat bubbles on?)") end
+	if mode == "wheel" then
+		r:Set("shoulderCamHeight", 1)
+		ns.ApplyShoulderCam()
+		local armed = ns.SmoothZoomState and ns.SmoothZoomState()
+		local keys = { GetBindingKey("CAMERAZOOMIN") }
+		local wheelKey
+		for _, key in ipairs(keys) do if key:find("MOUSEWHEEL", 1, true) then wheelKey = key end end
+		r:Log(("zoom in keys: %s; Cinematic's keys: %s"):format(table.concat(keys, ", "), Text(armed)))
+		if not wheelKey then return r:Skip("no mouse wheel bound to Zoom In here: nothing for it to take") end
+		r:Verdict(armed == "wheel" and GetBindingAction(wheelKey, true) == "CLICK CinematicZoomKeyIn:LeftButton",
+			("100%%: your wheel (%s) goes to Cinematic's smooth zoom (%s, binds to %s)"):format(wheelKey, Text(armed),
+			Text(GetBindingAction(wheelKey, true))))
+		local game = { notch = 1 } -- (a wheel notch is 1 yard: the game's binding, CameraZoomIn(1.0))
+		Pass("game notches", 1, false, game)
+		-- (wheel = true: run qbc26 left it out and ran plain 1.5 yard notches,
+		-- 7.5 yards for 5 and the jumps with them, as the smooth wheel.)
+		local wheel = { wheel = true }
+		Pass("smooth wheel", 1, false, wheel)
+		r:Verdict(wheel.biggest < 0.03 and wheel.biggest < game.biggest / 2,
+			("smooth wheel: biggest one-frame move %.3f (the game's own notches %.3f; want under 0.03 and half)")
+			:format(wheel.biggest, game.biggest))
+		r:Verdict(math.abs((wheel.moved[1] or 0) - (game.moved[1] or 0)) < 0.3,
+			("the same distance as the game's: in %+.2f vs %+.2f, out %+.2f vs %+.2f yards (want within 0.3)")
+			:format(wheel.moved[1] or 0, game.moved[1] or 0, wheel.moved[2] or 0, game.moved[2] or 0))
+		-- Your own scroll, through the binding (the one real action).
+		local clicked = 0
+		local button = _G.CinematicZoomKeyIn
+		if button then button:HookScript("OnClick", function() clicked = clicked + 1 end) end
+		local zoomWas = Zoom()
+		local asked = GetTime()
+		r:WaitFor("Scroll your mouse wheel IN a few notches now.", { seconds = 20, check = function()
+			return GetTime() - asked > 20 or (clicked > 0 and select(3, ns.SmoothZoomState()) == 0)
+		end })
+		-- (Its slide and any notch still coming done, then a yard a notch: run
+		-- qbc26 read 0.7 for 1, too soon or short, not known which.)
+		r:Sleep(1.5)
+		local moved = zoomWas - Zoom()
+		r:Verdict(clicked > 0 and math.abs(moved - clicked) < 0.2,
+			("your scroll went through Cinematic's smooth zoom: %d notch(es), %.2f -> %.2f yards (moved %.2f, want %d)")
+			:format(clicked, zoomWas, Zoom(), moved, clicked))
+		r:Set("shoulderCamHeight", 0)
+		ns.ApplyShoulderCam()
+		armed = ns.SmoothZoomState()
+		r:Verdict(not armed and GetBindingAction(wheelKey, true) == "CAMERAZOOMIN",
+			("0%%: your wheel is the game's zoom again (%s, binds to %s)"):format(Text(armed), Text(GetBindingAction(wheelKey, true))))
+		ZoomTo(12)
+		return
+	end
+	if mode == "smooth" then
+		r:Log(("cameraDistanceRateMult %s"):format(Text(GetCVar("cameraDistanceRateMult"))))
+		local plain = Pass("notches", 1)
+		local split = Pass("split 10", 1, false, { split = 10 })
+		r:Click("Click Say it again: one more zoom in and out (stand still, hands off).",
+			function() SendLine("zoom again") end, "Say it again")
+		r:Sleep(0.8)
+		local fast = BubbleSpot() and Pass("rate 3", 1, false, { rate = 3 }) or 0
+		ZoomTo(12)
+		return r:Verdict(plain > 20 and split > 20 and fast > 20,
+			("frames read: notches %d, split 10 %d, rate 3 %d (the ups and downs above)"):format(plain, split, fast))
+	end
+	local off = Pass("off", 0)
+	local on = Pass("on", 1)
+	r:Click("Click Say it again: one more zoom in and out (stand still, hands off).",
+		function() SendLine("zoom again") end, "Say it again")
+	r:Sleep(0.8)
+	local held = BubbleSpot() and Pass("on, offset held", 1, true) or 0
+	ZoomTo(12)
+	r:Verdict(off > 20 and on > 20 and held > 20, ("frames read: off %d, on %d, on with the offset held %d (the ups and downs above)")
+		:format(off, on, held))
+end
+
+-- padstep: does a tilt write land in one frame or glide? (heightzoom, run
+-- q0036: the tilt jumps at each zoom notch; to cancel that from Lua, a pad
+-- written each frame would have to land in the frame it's written.) At a
+-- still 8 yards, Cinematic's writes held, your bubble read every frame for
+-- 1.2 s after each of: pad 0.4 -> 0.2, 0.2 -> 0.4, the tilt off, the tilt on
+-- (that last pair: would turning it off while you zoom glide or jump?).
+local function KitPadStep(r)
+	KitStart(r, "padstep")
+	local P, PAD = "test_cameraDynamicPitch", "test_cameraDynamicPitchBaseFovPad"
+	if not ns.Setting("shoulderCam") then r:Set("shoulderCam", true) end
+	r:Set("shoulderCamHeight", 0)
+	SetCVar("chatBubbles", "1")
+	SetCVar(REDUCE, "0")
+	ns.ApplyShoulderCam()
+	r:Sleep(0.3)
+	local paused = ns.ShoulderPauseReason and ns.ShoulderPauseReason()
+	if paused then return r:Skip(("the Shoulder Cam is paused here (%s): outdoors, please"):format(Text(paused))) end
+	local zoom = Zoom()
+	if math.abs(8 - zoom) > 0.1 then ns.CallCameraFunction(zoom < 8 and "CameraZoomOut" or "CameraZoomIn", math.abs(8 - zoom)) end
+	ns.shoulderTestHold = true
+	SetCVar(P, "1")
+	SetCVar(PAD, "0.4")
+	r:Sleep(1.2)
+	r:Click("Click Start: it says a line in /say, then changes the tilt four times on its own. Stand still, hands off.",
+		function() SendLine("tilt") end, "Start")
+	r:Sleep(0.6)
+	if not BubbleSpot() then
+		ns.shoulderTestHold = nil
+		return r:Fail("no bubble of yours to read (chat bubbles on?)")
+	end
+	local CHANGES = { { "pad 0.4 -> 0.2", PAD, "0.2" }, { "pad 0.2 -> 0.4", PAD, "0.4" },
+		{ "tilt off", P, "0" }, { "tilt on", P, "1" } }
+	local landed = {}
+	hzSampler = hzSampler or CreateFrame("Frame")
+	for _, change in ipairs(CHANGES) do
+		local samples, began = {}, GetTime()
+		hzSampler:SetScript("OnUpdate", function()
+			ns.stillSince = GetTime()
+			local x, y = BubbleSpot()
+			if x then samples[#samples + 1] = { GetTime() - began, y } end
+		end)
+		local _, before = BubbleSpot()
+		SetCVar(change[2], change[3])
+		r:Sleep(1.2)
+		hzSampler:SetScript("OnUpdate", nil)
+		-- The move's share done by the first frame read after the write, and
+		-- the time to 90% of it.
+		local last = samples[#samples]
+		local total = last and before and (last[2] - before) or 0
+		local first = samples[1]
+		local share = (first and math.abs(total) > 0.005) and (first[2] - before) / total or nil
+		local at90
+		for _, s in ipairs(samples) do
+			if math.abs(total) > 0.005 and (s[2] - before) / total >= 0.9 then at90 = s[1] break end
+		end
+		landed[#landed + 1] = ("%s: %+.3f, %s at the first frame, 90%% by %s s"):format(change[1], total,
+			share and ("%d%%"):format(share * 100) or "-", at90 and ("%.2f"):format(at90) or "-")
+		local line = {}
+		for i, s in ipairs(samples) do
+			line[#line + 1] = ("%.3f:%.3f"):format(s[1], s[2])
+			if #line == 40 or i == #samples then
+				r:Log(("  %s frames (t:y) %s"):format(change[1], table.concat(line, " ")))
+				line = {}
+			end
+		end
+		r:Log(("padstep %s (before %s, %d frames)"):format(landed[#landed], Text(before), #samples))
+	end
+	KIT_STOPS.heightzoom()
+	ns.ApplyShoulderCam()
+	local back = zoom - Zoom()
+	if math.abs(back) > 0.1 then ns.CallCameraFunction(back > 0 and "CameraZoomOut" or "CameraZoomIn", math.abs(back)) end
+	r:Verdict(#landed == #CHANGES, "tilt writes traced: " .. table.concat(landed, "; "))
+end
+
+-- zoomstep: what a small CameraZoomIn really moves (wheelzoom, run qbc26:
+-- 50 zooms of 0.1 a frame moved 7.5 yards, not 5; one real notch through
+-- them 0.7; q6780: 50 of 0.15 moved 7.0, not 7.5). GetCameraZoom before and
+-- 1 s after: single calls of 0.05 to 1 at a still 10 yards; then 10 x 0.1 a
+-- frame apart, 10 x 0.1 in one frame, and 5 x 0.2 a frame apart. No bubble.
+local function KitZoomStep(r)
+	KitStart(r, "zoomstep")
+	local function To(yards)
+		local d = yards - Zoom()
+		if math.abs(d) > 0.05 then ns.CallCameraFunction(d > 0 and "CameraZoomOut" or "CameraZoomIn", math.abs(d)) end
+		r:Sleep(1)
+	end
+	r:Log(("cameraZoomSpeed %s, cameraDistanceRateMult %s"):format(Text(GetCVar("cameraZoomSpeed")),
+		Text(GetCVar("cameraDistanceRateMult"))))
+	local lines = {}
+	local function Try(label, calls, amount, sameFrame)
+		To(10)
+		local from = Zoom()
+		for i = 1, calls do
+			CameraZoomIn(amount)
+			if not sameFrame and i < calls then r:Sleep(0) end
+		end
+		local right = Zoom()
+		r:Sleep(1)
+		local moved = from - Zoom()
+		lines[#lines + 1] = ("%s: asked %.2f, moved %.3f (%.3f a call; read at once %.3f)"):format(label, calls * amount, moved,
+			moved / calls, from - right)
+		r:Log("zoomstep " .. lines[#lines])
+	end
+	for _, amount in ipairs({ 0.05, 0.1, 0.15, 0.2, 0.25, 0.5, 1 }) do Try(("one of %.2f"):format(amount), 1, amount) end
+	Try("10 x 0.1, a frame apart", 10, 0.1)
+	Try("10 x 0.1, one frame", 10, 0.1, true)
+	Try("5 x 0.2, a frame apart", 5, 0.2)
+	Try("6 x 0.1667, a frame apart", 6, 1 / 6)
+	To(12)
+	r:Pass("measured: " .. table.concat(lines, "; "))
+end
+
 local function KitCalibrate(r)
 	KitStart(r, "calibrate")
 	local why = ns.ShoulderCalibrateCantStart and ns.ShoulderCalibrateCantStart()
@@ -8641,16 +9046,30 @@ local kitDef = ns.TestKit and ns.TestKit.Define({
 	about = "the Shoulder Cam's runs, one per word: /cine debug shoulder scan, sweep offsets, selfframe... (its own lines in /cine log shoulder)",
 	needs = KIT_NEEDS,
 	settings = KIT_KEEP,
-	cvars = { SHOULDER, CENTERED, REDUCE, "cameraFov", "chatBubbles" },
+	cvars = { SHOULDER, CENTERED, REDUCE, "cameraFov", "chatBubbles", "cameraDistanceRateMult",
+		"test_cameraDynamicPitch", "test_cameraDynamicPitchBaseFovPad" },
 	context = function()
 		local d = ns.GetShoulderCamDebug and ns.GetShoulderCamDebug() or {}
 		return ("shoulder: %s | setting %s, applied %s, side %s, spot %s, follow %s, zoom %.1f"):format(Who(),
 			Text(d.setting), Text(d.applied), Text(d.side), Text(d.spot), Text(d.follow), tonumber(Zoom()) or 0)
 	end,
 	-- Only the step of the word typed (after a reload or by number: those steps).
+	-- (Two or more step words, "height heightsweep": each of them, in order;
+	-- only the first ran till q1e1e, 2026-12-09, its sweep never started.)
 	setup = function(run)
-		local word = ((run.arg or ""):gsub("%f[%w]full%f[%W]", "")):match("^%s*(%a+)")
+		local words = ((run.arg or ""):gsub("%f[%w]full%f[%W]", ""))
 		local steps = run.def.steps
+		local picked = {}
+		for w in words:gmatch("%a+") do
+			local n = run.def.stepOf[w]
+			if n and steps[n].key == w then picked[#picked + 1] = { step = steps[n], number = n } end
+		end
+		if #picked > 1 then
+			table.sort(picked, function(a, b) return a.number < b.number end)
+			run.steps = picked
+			return
+		end
+		local word = words:match("^%s*(%a+)")
 		local number
 		if word then
 			number = run.def.stepOf[word] or run.def.stepOf.other
@@ -8693,13 +9112,30 @@ local kitDef = ns.TestKit and ns.TestKit.Define({
 		{ key = "off", title = "the Shoulder Cam off", handsOff = true, run = function(r) KitMode(r, "off") end },
 		{ key = "left", title = "over the left shoulder", handsOff = true, run = function(r) KitMode(r, "left") end },
 		{ key = "right", title = "over the right shoulder", handsOff = true, run = function(r) KitMode(r, "right") end },
-		{ key = "spot", title = "Spot on screen, spot <percent>", handsOff = true, run = function(r) KitMode(r, "spot") end },
+		{ key = "spot", title = "Side on screen, spot <percent>", handsOff = true, run = function(r) KitMode(r, "spot") end },
 		{ key = "strength", title = "Frames follow strength, strength <percent>", handsOff = true,
 			run = function(r) KitMode(r, "strength") end },
 		{ key = "layout", title = "the Shoulder Cam layout made again and switched to", handsOff = true,
 			run = function(r) KitMode(r, "layout") end },
 		{ key = "sweep", title = "where you really are on screen, read off your chat bubble", run = KitSweep },
 		{ key = "calibrate", title = "your model's size factor, the player copy's Calibrate run", run = KitCalibrate },
+		{ key = "height", title = "Height on screen: the tilt it writes at 100% and 50%, yours back at 0% and Shoulder Cam off, a shot",
+			handsOff = true, run = KitHeight },
+		{ key = "heightsweep", title = "how low the game's camera tilt puts you on screen, per strength and zoom (sweep height)",
+			say = "Stand still on a ground mount somewhere open and flat, nothing targeted.",
+			run = function(r) KitSweep(r, "height") end },
+		{ key = "heightzoom", title = "where you are on screen each frame as you zoom, Height on screen off, on, and on with the offset held",
+			say = "Stand still somewhere open and flat, on a ground mount if you can, nothing targeted.",
+			run = KitHeightZoom },
+		{ key = "zoomsmooth", title = "zooming with Height on screen: notches, each notch in 10 small zooms, and a faster camera",
+			say = "Stand still somewhere open and flat, nothing targeted.", run = function(r) KitHeightZoom(r, "smooth") end },
+		{ key = "wheelzoom", title = "Height on screen's smooth wheel: your wheel goes to it, each notch slides, the same distance, back at 0%",
+			say = "Stand still somewhere open and flat, nothing targeted. One scroll of your wheel when the box asks.",
+			run = function(r) KitHeightZoom(r, "wheel") end },
+		{ key = "zoomstep", title = "what a small zoom really moves: single calls 0.05-1 yard, and runs of small ones",
+			handsOff = true, run = KitZoomStep },
+		{ key = "padstep", title = "a tilt write at a still zoom, each frame: lands at once or glides",
+			say = "Stand still somewhere open and flat, nothing targeted.", run = KitPadStep },
 		{ key = "cams", title = "every camera setting and each ActionCam word's changes", handsOff = true,
 			run = function(r) KitMode(r, "cams") end },
 		{ key = "prdcheck", title = "the personal resource display under you at each zoom", handsOff = true,

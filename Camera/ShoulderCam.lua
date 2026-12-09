@@ -690,8 +690,8 @@ end
 
 -- Your spot as you zoom (user 2026-11-17: "as you zoom in increase the
 -- offset, as you zoom out decrease it", to keep the camera off walls, which
--- only catch it zoomed out). Spot on screen up to SPOT_NEAR yards away,
--- easing to Spot zoomed out (shoulderCamSpotFar) at Zoomed out at
+-- only catch it zoomed out). Side on screen up to SPOT_NEAR yards away,
+-- easing to Side zoomed out (shoulderCamSpotFar) at Zoomed out at
 -- (shoulderCamSpotFarAt) and beyond. It's a share of the screen as the near
 -- one is, and the cap (SPOT_HOLD) still holds over it, so it only ever takes
 -- the offset in: at its default (false: the near spot), nothing changes.
@@ -3655,6 +3655,20 @@ function ns.ApplyShoulderCam()
 				Write(yours, "CameraReduceUnexpectedMovement", "0")
 			end
 			Write(yours, "test_cameraOverShoulder", ShoulderValue())
+			-- Height on screen (shoulderCamHeight): the game's tilt, its pad
+			-- from 0.4 (the game's) down to 0.2, the lowest it put you (rule
+			-- forever.dynamicpitch.pad-curve: 19% of the screen lower at 15
+			-- yards, 13% at 8, 3% at 4). Given back while paused or at 0.
+			local height = ns.db.shoulderCamHeight or 0
+			if height > 0 and not paused then
+				Write(yours, "test_cameraDynamicPitch", "1")
+				Write(yours, "test_cameraDynamicPitchBaseFovPad", ("%.2f"):format(0.4 - 0.2 * math.min(1, height)))
+			else
+				GiveBack(yours, "test_cameraDynamicPitch", "test_cameraDynamicPitchBaseFovPad")
+			end
+			-- (And the wheel's zoom spread over frames while the tilt's on: it
+			-- jumps to each notch's end at once otherwise. Core.lua.)
+			if ns.WantSmoothZoom then ns.WantSmoothZoom(height > 0 and not paused) end
 			-- (The strengths at 0 before the focus goes on, so it can't snap.)
 			if TalkOn() then
 				SetTalkShare(yours, talk.share)
@@ -3678,6 +3692,7 @@ function ns.ApplyShoulderCam()
 	else
 		CloseNow("Shoulder Cam off")
 		SyncGameEscape() -- (off: Escape the game's again)
+		if ns.WantSmoothZoom then ns.WantSmoothZoom(false) end
 		drive.offset = false
 		DriveShown()
 		if yours then
@@ -5066,22 +5081,29 @@ function ns.CreateShoulderCamPanel(kit)
 	-- (The swap key on the tick's line, user 2026-11-15.)
 	local key = kit.CreateKeybindButton(content, SWAP_ACTION, 1)
 	key:SetPoint("LEFT", left, "LEFT", 200, 0)
-	local spot = stack:Add(kit.Slider(content, "shoulderCamSpot", L["Spot on screen"], 5, 40, 1, "%d%%", 100),
+	-- (Side on screen and Side zoomed out: "Spot ..." till 2026-12-09, renamed
+	-- by the user beside Height on screen.)
+	local spot = stack:Add(kit.Slider(content, "shoulderCamSpot", L["Side on screen"], 5, 40, 1, "%d%%", 100),
 		"slider")
 	kit.Tooltip(spot, L["How far from the middle of the screen you sit."])
 	kit.GreyUnless(spot, IfOn)
 	-- (Scale with zoom, user 2026-11-17: nearer the middle zoomed out, where walls catch the camera.)
-	-- (Unset, false: it follows Spot on screen, so one moved there stays as it was zoomed out too.)
+	-- (Unset, false: it follows Side on screen, so one moved there stays as it was zoomed out too.)
 	local spotFar = stack:Add(kit.Slider(content, { key = "shoulderCamSpotFar",
 		get = function() return ns.db.shoulderCamSpotFar or ns.db.shoulderCamSpot or 0.2 end,
-		set = function(value) ns.db.shoulderCamSpotFar = value end }, L["Spot zoomed out"], 0, 40, 1, "%d%%", 100),
+		set = function(value) ns.db.shoulderCamSpotFar = value end }, L["Side zoomed out"], 0, 40, 1, "%d%%", 100),
 		"slider")
-	kit.Tooltip(spotFar, L["How far from the middle you sit when zoomed out. Set it lower than Spot on screen to keep the camera from catching on walls, which only happens zoomed out."])
+	kit.Tooltip(spotFar, L["How far from the middle you sit when zoomed out. Set it lower than Side on screen to keep the camera from catching on walls, which only happens zoomed out."])
 	kit.GreyUnless(spotFar, IfOn)
 	local spotFarAt = stack:Add(kit.Slider(content, "shoulderCamSpotFarAt", L["Zoomed out at"], 8, 30, 1,
 		L["%d yards"]), "slider")
-	kit.Tooltip(spotFarAt, L["The camera distance where you reach Spot zoomed out. Between 5 yards and this distance, you slide from Spot on screen to Spot zoomed out."])
+	kit.Tooltip(spotFarAt, L["The camera distance where you reach Side zoomed out. Between 5 yards and this distance, you slide from Side on screen to Side zoomed out."])
 	kit.GreyUnless(spotFarAt, IfOn)
+	-- (After the side's three, user 2026-12-09: a player's "a little lower".)
+	local heightSlider = stack:Add(kit.Slider(content, "shoulderCamHeight", L["Height on screen"], 0, 100, 5, "%d%%", 100),
+		"slider")
+	kit.Tooltip(heightSlider, L["Tilts the camera so you sit lower on the screen and see more of the sky ahead. Strongest zoomed out."])
+	kit.GreyUnless(heightSlider, IfOn)
 	local swapTime = stack:Add(kit.Slider(content, "shoulderCamSwapTime", L["Swap takes"], 0, 3, 0.1,
 		L["%.1f sec"]), "slider")
 	kit.Tooltip(swapTime, L["How long the camera takes to swap to your other shoulder."])

@@ -1,0 +1,181 @@
+-- Height on screen (shoulderCamHeight, Camera/ShoulderCam.lua): the game's
+-- tilt written as the Shoulder Cam applies, and your own two values given
+-- back at 0% and with the Shoulder Cam off. On a stand-in CVar store.
+--   python -I Tools/offline/run.py Tools/offline/shoulderheight.lua [forever|retail] < /dev/null
+-- (The in-game side: /cine debug shoulder height, and heightsweep for where
+-- the tilt puts you, rule forever.dynamicpitch.pad-curve.)
+
+local client = arg and arg[1] or "forever"
+local cvars = {}
+local taxi = false
+-- (The wheel: the zoom keys and what Cinematic binds over them; every zoom
+-- call's amount, out +, in -.)
+local KEYS = { CAMERAZOOMIN = { "MOUSEWHEELUP", "PAGEUP" }, CAMERAZOOMOUT = { "SHIFT-MOUSEWHEELDOWN" } }
+local overrides, zooms = {}, {}
+
+local function Install()
+	-- luacheck: push ignore 111 112 113 121 122
+	GetCVar = function(name) return cvars[name] or "0" end
+	SetCVar = function(name, value) cvars[name] = tostring(value) end
+	InCombatLockdown = function() return false end
+	IsIndoors = function() return false end
+	-- (The stand-in's answers said mounted, on a taxi...: paused. As
+	-- shoulderdrivematrix.lua has them: standing outdoors, nothing targeted.)
+	IsMounted = function() return false end
+	UnitOnTaxi = function() return taxi end
+	UnitIsDead = function() return false end
+	UnitIsDeadOrGhost = function() return false end
+	UnitExists = function() return false end
+	UnitIsUnit = function(a, b) return a == b end
+	UnitCastingInfo = function() return nil end
+	GetShapeshiftFormID = function() return nil end
+	GetBindingKey = function(action) return unpack(KEYS[action] or {}) end
+	ClearOverrideBindings = function() overrides = {} end
+	SetOverrideBindingClick = function(_, _, key, name) overrides[key] = name end
+	CameraZoomIn = function(n) zooms[#zooms + 1] = -(n or 1) end
+	CameraZoomOut = function(n) zooms[#zooms + 1] = n or 1 end
+	-- luacheck: pop
+end
+
+local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", Install)
+ns.db.shoulderCamNoticed = true
+ns.db.cameraModes = true -- (Cameras > General's Enable Cameras: a fresh install's is off)
+ns.db.shoulderCamAlways = true -- (no Show in rule to pause it on the stand-in)
+
+local P, PAD = "test_cameraDynamicPitch", "test_cameraDynamicPitchBaseFovPad"
+local YOURS_P, YOURS_PAD = "0", "0.4"
+local pass, fail = 0, 0
+local function Check(ok, text)
+	if ok then pass = pass + 1 else fail = fail + 1 end
+	print((ok and "PASS " or "FAIL ") .. text)
+end
+local function Tilt() return tonumber(cvars[P]), tonumber(cvars[PAD]) end
+local function Apply(on, height)
+	ns.db.shoulderCam = on
+	ns.db.shoulderCamHeight = height
+	ns.ApplyShoulderCam()
+end
+
+cvars[P], cvars[PAD] = YOURS_P, YOURS_PAD
+Apply(true, 0)
+local p, pad = Tilt()
+Check(p == 0 and pad == 0.4, ("default 0%%: the tilt untouched (%s, %s)"):format(tostring(p), tostring(pad)))
+Check((ns.db.shoulderCamYours or {})[P] == nil, "default 0%: nothing of yours kept for the tilt")
+Check(ns.DEFAULTS.shoulderCamHeight == 0, "the default is 0 (off)")
+
+for _, case in ipairs({ { 1, 0.2 }, { 0.5, 0.3 }, { 0.05, 0.39 }, { 2, 0.2 } }) do
+	Apply(true, case[1])
+	p, pad = Tilt()
+	Check(p == 1 and pad == case[2], ("%d%%: tilt %s pad %s (want 1, %.2f)"):format(case[1] * 100, tostring(p),
+		tostring(pad), case[2]))
+end
+local yours = ns.db.shoulderCamYours or {}
+Check(yours[P] == YOURS_P and yours[PAD] == YOURS_PAD, ("yours kept while it's on (%s, %s)"):format(tostring(yours[P]),
+	tostring(yours[PAD])))
+
+Apply(true, 0)
+p, pad = Tilt()
+Check(p == 0 and pad == 0.4, ("back to 0%%: yours again (%s, %s)"):format(tostring(p), tostring(pad)))
+
+Apply(true, 1)
+Apply(false, 1)
+p, pad = Tilt()
+Check(p == 0 and pad == 0.4, ("Shoulder Cam off at 100%%: yours again (%s, %s)"):format(tostring(p), tostring(pad)))
+
+-- (Paused, here on a flight path (Flight camera unticked, its default): yours
+-- back at once, and the tilt again when it's back.)
+Apply(true, 1)
+taxi = true
+Apply(true, 1)
+local why = ns.ShoulderPauseReason()
+p, pad = Tilt()
+Check(why ~= nil and p == 0 and pad == 0.4, ("paused (%s): yours again (%s, %s)"):format(tostring(why), tostring(p),
+	tostring(pad)))
+taxi = false
+Apply(true, 1)
+p, pad = Tilt()
+Check(p == 1 and pad == 0.2, ("back from the pause: tilt again (%s, %s)"):format(tostring(p), tostring(pad)))
+
+-- (A player who had the tilt on themselves: theirs back, not the game's default.)
+Apply(false, 0)
+cvars[P], cvars[PAD] = "1", "0.25"
+Apply(true, 1)
+Apply(true, 0)
+p, pad = Tilt()
+Check(p == 1 and pad == 0.25, ("your own tilt (1, 0.25) back at 0%% (%s, %s)"):format(tostring(p), tostring(pad)))
+
+
+-- The wheel (Core.lua's zoom keys): Height on screen on, only the keys that
+-- are a mouse wheel go to Cinematic's buttons; a notch comes out as 10 zooms
+-- of 0.1, the first at once, the rest a frame each; off, the game's keys.
+local function Frames(n)
+	local _, _, _, slider = ns.SmoothZoomState()
+	local fn = slider and slider:GetScript("OnUpdate")
+	for _ = 1, n do if fn then fn(slider, 0.016) end end
+end
+local function Sum(from)
+	local t = 0
+	for i = from or 1, #zooms do t = t + zooms[i] end
+	return t
+end
+taxi = false
+Apply(true, 0)
+local armed = ns.SmoothZoomState()
+Check(not armed and next(overrides) == nil, ("0%%: the wheel is the game's (keys %s)"):format(tostring(armed)))
+Apply(true, 1)
+armed = ns.SmoothZoomState()
+Check(armed == "wheel" and overrides.MOUSEWHEELUP == "CinematicZoomKeyIn" and overrides["SHIFT-MOUSEWHEELDOWN"] == "CinematicZoomKeyOut"
+	and overrides.PAGEUP == nil, ("100%%: the wheel keys only go to Cinematic (MOUSEWHEELUP %s, SHIFT-MOUSEWHEELDOWN %s, PAGEUP %s)")
+	:format(tostring(overrides.MOUSEWHEELUP), tostring(overrides["SHIFT-MOUSEWHEELDOWN"]), tostring(overrides.PAGEUP)))
+zooms = {}
+ns.SmoothZoomClick("CameraZoomIn")
+Check(#zooms == 1 and math.abs(zooms[1] + 0.1) < 1e-9, ("a notch in: the first 0.1 at once (%d call(s), %s)"):format(#zooms,
+	tostring(zooms[1])))
+Frames(20)
+Check(#zooms == 10 and math.abs(Sum() + 1) < 1e-9, ("then a frame each: 10 calls, 1 yard in all (%d, %.3f)"):format(#zooms, Sum()))
+zooms = {}
+ns.SmoothZoomClick("CameraZoomIn")
+ns.SmoothZoomClick("CameraZoomIn")
+Frames(30)
+Check(#zooms == 20 and math.abs(Sum() + 2) < 1e-9, ("two notches at once: 20 calls, 2 yards (%d, %.3f)"):format(#zooms, Sum()))
+zooms = {}
+ns.SmoothZoomClick("CameraZoomIn")
+Frames(3)
+ns.SmoothZoomClick("CameraZoomOut")
+Frames(20)
+local _, _, left = ns.SmoothZoomState()
+Check(left == 0 and math.abs(Sum() - 0.6) < 1e-9, ("in, then out mid-slide: the rest of the in dropped, the out whole (%.3f; want -0.4 + 1 = 0.6)")
+	:format(Sum()))
+-- (A hooksecurefunc's wrapper on the zoom, as the game makes one: still
+-- split. Run q7c4e: the old check, "_G is the game's", was never true in game,
+-- where our own hooks swap the global, and nothing slid.)
+local game = CameraZoomIn
+rawset(_G, "CameraZoomIn", function(n) return game(n) end)
+zooms = {}
+ns.SmoothZoomClick("CameraZoomIn")
+Frames(20)
+Check(#zooms == 10, ("the zoom wrapped by a hook: still split (%d calls)"):format(#zooms))
+-- (DynamicCam's zoom on, ns.zoomBypass: straight to it, unsplit.)
+ns.zoomBypass = true
+zooms = {}
+ns.SmoothZoomClick("CameraZoomIn")
+Frames(5)
+Check(#zooms == 1 and zooms[1] == -1, ("DynamicCam's zoom on: one call, unsplit (%d, %s)"):format(#zooms, tostring(zooms[1])))
+ns.zoomBypass = nil
+rawset(_G, "CameraZoomIn", game)
+Apply(true, 0)
+armed = ns.SmoothZoomState()
+Check(not armed and next(overrides) == nil, "back to 0%: the wheel the game's again")
+Apply(true, 1)
+taxi = true
+Apply(true, 1)
+armed = ns.SmoothZoomState()
+Check(not armed, "paused (a flight path): the wheel the game's")
+taxi = false
+Apply(true, 1)
+Apply(false, 1)
+armed = ns.SmoothZoomState()
+Check(not armed and next(overrides) == nil, "Shoulder Cam off: the wheel the game's")
+
+print(("%s: %d pass, %d fail"):format(fail == 0 and "ALL PASS" or "FAIL", pass, fail))
+if fail > 0 then os.exit(1) end
