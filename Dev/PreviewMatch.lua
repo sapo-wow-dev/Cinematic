@@ -1179,6 +1179,11 @@ do
 					return button
 				end
 				r:Verdict(Theme() == "game" and not EditedShown(), "at the start: The game's, no (edited): " .. Theme())
+				-- (Run q24e1: not found 0.6 s after opening, the page not drawn yet. Waited for, up to 3 s.)
+				for _ = 1, 12 do
+					if Find("cinematic", "Cinematic") then break end
+					r:Sleep(0.25)
+				end
 				if not Click("cinematic", "Cinematic") then return end
 				local copy, shown = Read(r, "Cinematic picked")
 				r:Verdict(ns.db.playerCastName == "inbar" and Theme() == "cinematic" and not EditedShown(),
@@ -1192,10 +1197,92 @@ do
 				r:Verdict(ns.db.playerCastNameAlign == "center" and Theme() == "cinematic" and not EditedShown(),
 					"Cinematic again: your change undone, no tag: " .. Theme())
 				Click("game", "The game's")
-				_, shown = Read(r, "The game's picked")
+				local text, box
+				_, shown, text, box = Read(r, "The game's picked")
 				r:Verdict(ns.db.playerCastName == "game" and Theme() == "game" and not shown,
-					"The game's: every row its default, the game's name back: " .. Theme())
+					"The game's: every row its default, our copy hidden: " .. Theme())
+				-- (The user 2026-12-09: after The game's, the name and box missing on the real bar. This step
+				-- passed then: it never read them.)
+				r:Verdict((Alpha(text) or 0) > 0.5, ("The game's: the game's name back (alpha %s)"):format(tostring(Alpha(text))))
+				if box then r:Verdict((Alpha(box) or 0) > 0.5, ("The game's: the box back (alpha %s)"):format(tostring(Alpha(box)))) end
 				r:Shot("Your Cast Bar, The game's theme", { behind = panel })
+				if panel ~= UIParent and panel:IsShown() and HideUIPanel then pcall(HideUIPanel, panel) end
+			end },
+			-- (The user's path, 2026-12-09: Cinematic, then The game's clicked on the page while your bar
+			-- shows a cast; after it, "name and box missing". The theme row clicked as you do it; the name and
+			-- box read at once, through the cast and at the next cast.)
+			{ key = "themecast", title = "The game's theme clicked while you cast", run = function(r)
+				local bar = Bar()
+				if not bar then return r:Skip("no cast bar of yours") end
+				PageOn(r)
+				for _, key in ipairs({ "playerCastQuickTheme", "playerCastName", "playerCastNameAlign", "playerCastTimer" }) do
+					r:Set(key, ns.db[key])
+				end
+				ns.CastQuickPickTheme("game")
+				local _, _, text0, box0 = Read(r, "before, The game's")
+				local textWas, boxWas = Alpha(text0), Alpha(box0)
+				local ok = pcall(ns.OpenOptions, "Player Cast Style")
+				r:Sleep(0.6)
+				local panel = _G.SettingsPanel or UIParent
+				r:Verdict(ok and panel:IsShown(), "Your Cast Bar opened")
+				local function Find(value, words)
+					local found
+					local function Walk(frame, depth)
+						if found or depth > 14 then return end
+						if frame.value == value and frame.IsVisible and frame:IsVisible() and frame.GetRegions then
+							for _, region in ipairs({ frame:GetRegions() }) do
+								if region.GetText and region:GetText() == words then found = frame end
+							end
+						end
+						for _, child in ipairs({ frame:GetChildren() }) do Walk(child, depth + 1) end
+					end
+					Walk(panel, 0)
+					return found
+				end
+				-- (Run qab2b: after the themes step closed the window, not found 0.6 s after opening again.
+				-- Waited for, up to 3 s.)
+				local cinematic
+				for _ = 1, 12 do
+					cinematic = Find("cinematic", "Cinematic")
+					if cinematic then break end
+					r:Sleep(0.25)
+				end
+				r:Verdict(cinematic ~= nil, "Cinematic: its button shown")
+				if not cinematic then return end
+				cinematic:Click()
+				-- (Run q24e1: the user cancelled the Hearthstone, not wanting to go home. Any cast does; the
+				-- reads that matter are mid-cast, 1.4 s in.)
+				r:WaitFor("Cast any spell with a cast time (a heal on yourself is fine). Cancel it after 2 seconds if you like", {
+					events = { "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_CHANNEL_START" },
+					filter = function(_, unit) return unit == "player" end,
+				})
+				r:Sleep(0.4)
+				Read(r, "casting, Cinematic")
+				local game = Find("game", "The game's")
+				r:Verdict(game ~= nil, "The game's: its button shown")
+				if not game then return end
+				game:Click()
+				local function Back(label)
+					local _, shown, text, box = Read(r, label)
+					r:Log(("  %s: name shown %s, box shown %s, bar shown %s"):format(label, tostring(text and text:IsShown()),
+						tostring(box and box:IsShown()), tostring(bar:IsShown())))
+					r:Verdict(not shown and (Alpha(text) or 0) > 0.5 and (Alpha(text) or 0) >= (textWas or 1) - 0.01,
+						("%s: the game's name back (alpha %s, before %s)"):format(label, tostring(Alpha(text)), tostring(textWas)))
+					if box then
+						r:Verdict((Alpha(box) or 0) >= (boxWas or 1) - 0.01,
+							("%s: the box back (alpha %s, before %s)"):format(label, tostring(Alpha(box)), tostring(boxWas)))
+					end
+				end
+				Back("The game's clicked, casting")
+				r:Shot("The game's clicked mid-cast", { behind = panel })
+				r:Sleep(1)
+				Back("a second on")
+				r:WaitFor("Let the cast finish, or cancel it", {
+					events = { "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_CHANNEL_STOP", "UNIT_SPELLCAST_INTERRUPTED" },
+					filter = function(_, unit) return unit == "player" end,
+				})
+				r:Sleep(0.4)
+				Back("the cast over")
 				if panel ~= UIParent and panel:IsShown() and HideUIPanel then pcall(HideUIPanel, panel) end
 			end },
 			{ key = "back", title = "every row the game's again", handsOff = true, seconds = 2, run = function(r)
