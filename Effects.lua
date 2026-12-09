@@ -1312,6 +1312,11 @@ local function KeepRaidMarker(frame, alpha, plate)
 		end
 		return
 	end
+	-- (A plate asleep, marked since: woken, or ours stays hidden with its frame.
+	-- See ns.PlateMarkerKept.)
+	if plate and ns.PlateAsleep(plate) and not (ns.perfOld and ns.perfOld.sleepMarker) then
+		ns.plateSleep.Wake(plate)
+	end
 	ours = KeptMarker(frame)
 	-- (Secret values can be handed on as they are.)
 	local ok = pcall(function()
@@ -1326,6 +1331,23 @@ local function KeepRaidMarker(frame, alpha, plate)
 	local level = standIn and 1 or (1 - alpha)
 	ours:SetAlpha(level)
 	ours:Show()
+end
+
+-- Whether a plate's raid marker is kept up over it (as KeepRaidMarker keeps
+-- it: a marker on it, the Raid marker row ticked). PlateSleep asks before a
+-- plate showing nothing else sleeps: asleep, the game's unit frame is hidden,
+-- and ours, on it, with it, while the game draws none over a unit with a
+-- plate. The mark went with every fade of the unit's name to nothing, and came
+-- back as it woke (the user 2026-12-09, "the mark fades away intermittently";
+-- run qc838: a Stormwind Guard's mark gone 3.8 s, then 7.7 s, ours "shown").
+-- Only asked of a plate about to sleep: one IsShown on an unmarked plate on
+-- Forever, a GetRaidTargetIndex more on retail. ns.perfOld.sleepMarker: as before.
+function ns.PlateMarkerKept(plate)
+	local frame = plate and plate.UnitFrame
+	if not (frame and ns.db and ns.db.handlePlates) or (ns.perfOld and ns.perfOld.sleepMarker) then
+		return false
+	end
+	return GameMarkerIcon(frame) ~= nil and ns.PlateRowWanted("PartMarker") and true or false
 end
 
 -- Markers put on or taken off while plates are faded (a moment later: the

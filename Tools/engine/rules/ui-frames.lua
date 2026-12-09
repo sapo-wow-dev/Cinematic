@@ -2042,4 +2042,18 @@ return {
     proof = "/cine debug selftextstyle mirror, run q3f7e (Forever): SelfTextStyle.lua:1159 attempt to call a nil value",
     source = "Tools/tests/logs/2026-12-09-forever-testQueue_q3f7eLog-c93a9519.txt",
   },
+  {
+    id = "forever.texture.no-effective-alpha",
+    area = "frames",
+    clients = { "forever" },
+    api = { "Texture:GetEffectiveAlpha", "Texture:GetAlpha", "Frame:GetEffectiveAlpha" },
+    when = "always",
+    rule = "A Texture has no GetEffectiveAlpha on Forever either (as forever.fontstring.no-effective-alpha): pcall(icon.GetEffectiveAlpha, icon) on a plate's RaidTargetFrame.RaidTargetIcon fails. Its alpha on screen: its parent frame's GetEffectiveAlpha() times its own GetAlpha() (1 if it ignores its parent's alpha: its own alone).",
+    works = { "tex:GetParent():GetEffectiveAlpha() * tex:GetAlpha()" },
+    fails = { "tex:GetEffectiveAlpha()" },
+    status = "tested",
+    tested = "2026-12-09",
+    proof = "/cine debug npcnames markers, run q3458 (Forever): the game mark's drawn alpha read \"error\" on a Stormwind Guard's plate",
+    source = "Dev/NpcNamesTest.lua Said(icon, \"GetEffectiveAlpha\")",
+  },
 }

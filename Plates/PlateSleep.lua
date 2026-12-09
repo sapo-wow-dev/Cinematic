@@ -184,8 +184,11 @@ sleep.drawn = {} -- [plate] = true: drawn awake since its unit came
 sleep.after = {} -- [plate] = true: asleep once this pass is done
 function sleep.Decide(plate, alpha, name, mark)
 	if not plate then return end
+	-- (mark: Quest Vision's quest mark. A raid marker kept over the unit is
+	-- Effects' own, on the game's unit frame Sleep hides: it keeps the plate
+	-- awake, run qc838 2026-12-09. Asked last: only of a plate about to sleep.)
 	local nothing = (alpha or 1) <= 0 and (name or 0) <= 0 and (mark or 0) <= 0
-	if nothing and CanSleep(plate) then
+	if nothing and CanSleep(plate) and not (ns.PlateMarkerKept and ns.PlateMarkerKept(plate)) then
 		if sleep.asleep[plate] then return end
 		if sleep.drawn[plate] then
 			sleep.after[plate] = true

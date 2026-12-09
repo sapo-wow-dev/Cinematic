@@ -19,6 +19,8 @@
 --   namestyleload    Style loaded (one Reload if it's left out)
 --   namestyle        names on name-only plates with Name Style on, then off; then
 --                    target an NPC (the one action) and read its plate off and on
+--   markers          near a unit with a raid mark, CineMode on: still, turning
+--                    left, right; a mark fading on a plate that stays (below)
 -- Every frame, each NPC plate (not players): whether its name shows, as
 -- Effects works it out (/cine debug names' line: its alphas) and as drawn
 -- (the plate's and our name text's alpha). Each time a name with no Service
@@ -1110,6 +1112,212 @@ local function NameStyle(r)
 	r:Log("target's name drawn with Name Style on: " .. tostring(targetOn))
 end
 
+-- Step markers (2026-12-09, the user: "units with marks sometimes have the
+-- mark fade away intermittently", shots of a friendly player's and a
+-- goblin's): CineMode on, near marked units; still, then turning left and
+-- right. Every frame, each plate with a mark (the game's on it, or ours:
+-- Effects' KeepRaidMarker): how much of a mark shows, the brighter of the
+-- two as drawn. A DIP: it was at 0.9 or more and drops under it while the
+-- plate keeps its unit (a mark gone off a plate that stays counts, at 0):
+-- logged with the plate's alphas (the keeper's, the name-only body's), both
+-- marks' shown and alpha, the Names grid's Raid marker row, and how long it
+-- lasted. A marked plate going is logged too (then the game draws the mark).
+-- Run qc838 (2026-12-09) caught it: the plate asleep (PlateSleep hides the
+-- game's unit frame, ours on it), ours "shown" but not visible. The line
+-- now says visible and asleep; the fix is ns.PlateMarkerKept (Effects).
+local MARK_STILL, MARK_TURN, MARK_SHOTS = 15, 10, 3
+local markRun -- { kit, seen = { [plate] = { id, who, level, dip } }, dips, dipWho, frames, shot }
+local function Said(obj, method)
+	if not obj then return "none" end
+	local ok, value = pcall(obj[method], obj)
+	if not ok then return "error" end
+	if issecretvalue and issecretvalue(value) then return "secret" end
+	return type(value) == "number" and ("%.2f"):format(value) or tostring(value)
+end
+local function GameMark(frame)
+	local game = frame.RaidTargetFrame
+	if type(game) ~= "table" then return nil, nil end
+	return game, game.RaidTargetIcon or game.icon or game.Icon
+end
+-- A region's alpha as drawn: a Texture has no GetEffectiveAlpha on Forever
+-- (rule forever.texture.no-effective-alpha; run q3458 read "error" and
+-- measured nothing), so its parent's times its own. nil: secret or unreadable.
+local function DrawnAlpha(region)
+	if not region then return nil end
+	if region.GetEffectiveAlpha then return Alpha(region) end
+	local own = Ask(region.GetAlpha, region)
+	if own == nil then return nil end
+	if Ask(region.IsIgnoringParentAlpha, region) then return own end
+	local parent = Ask(region.GetParent, region)
+	local above = parent and Alpha(parent)
+	return above and above * own or nil
+end
+local function Num(value) return value and ("%.2f"):format(value) or "unreadable" end
+local function Visible(region)
+	local ok, value = pcall(region.IsVisible, region)
+	return ok and Plain(value) or false
+end
+-- nil: no mark on the plate; else the game's shown, its alpha as drawn, ours
+-- shown, its alpha as drawn (nil alpha: secret).
+local function MarkLook(frame)
+	local game, icon = GameMark(frame)
+	local gameOn = icon and Visible(game) and Visible(icon) or false
+	local ours = frame.cinematicMarker
+	local oursOn = ours and Visible(ours) or false
+	if not (gameOn or oursOn) then return nil end
+	return gameOn, gameOn and DrawnAlpha(icon) or 0, oursOn, oursOn and DrawnAlpha(ours) or 0
+end
+local function MarkLine(plate)
+	local frame = plate.UnitFrame
+	local game, icon = GameMark(frame)
+	local ours = frame.cinematicMarker
+	local okRow, row = pcall(ns.PlateRowWanted, "PartMarker")
+	return ("plate drawn %s (plate %s, unit frame %s, keeper holds %s for this plate %s, body %s); game mark shown %s/%s"
+		.. " drawn %s; ours shown %s visible %s drawn %s (own %s); plate asleep %s; Raid marker row %s; CineMode %s"):format(
+		Said(plate, "GetEffectiveAlpha"), Said(plate, "GetAlpha"), Said(frame, "GetAlpha"), tostring(frame.cinematicAlpha),
+		tostring(frame.cinematicPlate == plate), tostring(frame.cinematicBodyAlpha), Said(game, "IsShown"),
+		Said(icon, "IsShown"), Num(DrawnAlpha(icon)), Said(ours, "IsShown"), Said(ours, "IsVisible"),
+		Num(DrawnAlpha(ours)), Said(ours, "GetAlpha"), tostring(ns.PlateAsleep and ns.PlateAsleep(plate)), okRow and tostring(row) or "error", tostring(ns.lastCinematic))
+end
+local function MarkWho(unit)
+	return ("%s [%s, friend %s, player %s]"):format(tostring(Ask(UnitName, unit) or "secret"), tostring(unit),
+		tostring(Ask(UnitIsFriend, "player", unit)), tostring(Ask(UnitIsPlayer, unit)))
+end
+-- (A mark that starts under 0.9 as its plate comes, a LATE one: a dip only
+-- past MARK_LATE s; the first frame or two before KeepRaidMarker runs are
+-- fine. Run q98c4 saw a just-marked plate at 0 and couldn't judge it.)
+local MARK_LATE = 0.5
+local function DipOver(m, rec, now, why)
+	local dip, took = rec.dip, now - rec.dip.at
+	rec.dip = nil
+	if dip.late then
+		if took < MARK_LATE then return end
+		m.dips, m.dipWho[rec.who] = m.dips + 1, true
+		m.kit:Log(("  LATE mark (%s): %s, under 0.9 for %.2f s from its plate's start, %d frames, lowest %.2f"):format(
+			why, rec.who, took, dip.frames, dip.low))
+		return
+	end
+	m.kit:Log(("  dip over (%s): %s, %.2f s, %d frames, lowest %.2f"):format(why, rec.who, took, dip.frames, dip.low))
+end
+local markSampler = CreateFrame("Frame")
+markSampler:Hide()
+markSampler:SetScript("OnUpdate", function()
+	local m = markRun
+	if not m then return end
+	m.frames = m.frames + 1
+	local now = GetTime()
+	for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+		local frame = plate.UnitFrame
+		local unit = frame and frame.unit
+		local id = unit and (Ask(UnitGUID, unit) or unit)
+		local rec = m.seen[plate]
+		if rec and rec.id ~= id then
+			if rec.dip then DipOver(m, rec, now, "plate given another unit") end
+			m.seen[plate], rec = nil, nil
+		end
+		if id then
+			local gameOn, gameA, _, oursA = MarkLook(frame)
+			local level
+			if gameOn == nil then level = 0 elseif gameA and oursA then level = math.max(gameA, oursA) end
+			if gameOn ~= nil and not rec then
+				rec = { id = id, who = MarkWho(unit), level = level }
+				m.seen[plate] = rec
+				m.marked = m.marked + 1
+				if level and level < 0.9 then rec.dip = { at = now, frames = 1, low = level, late = true } end
+				m.kit:Log(("  mark on a plate: %s; %s"):format(rec.who, MarkLine(plate)))
+			elseif rec and not level then
+				m.unread = m.unread + 1
+			elseif rec and level then
+				if rec.dip then
+					rec.dip.frames = rec.dip.frames + 1
+					if level < rec.dip.low then rec.dip.low = level end
+					if level >= 0.9 then DipOver(m, rec, now, "back") end
+				elseif level < 0.9 and (rec.level or 0) >= 0.9 then
+					rec.dip = { at = now, frames = 1, low = level }
+					m.dips, m.dipWho[rec.who] = m.dips + 1, true
+					m.kit:Log(("  DIP to %.2f%s: %s; %s"):format(level,
+						m.marksAt and now - m.marksAt < 1 and " (marks changed just now)" or "", rec.who, MarkLine(plate)))
+					m.shot = m.shot or rec.who
+				end
+				rec.level = level
+			end
+		end
+	end
+end)
+local markEvents = CreateFrame("Frame")
+markEvents:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
+markEvents:RegisterEvent("RAID_TARGET_UPDATE")
+markEvents:SetScript("OnEvent", function(_, event, unit)
+	local m = markRun
+	if not m then return end
+	if event == "RAID_TARGET_UPDATE" then
+		m.marksAt = GetTime()
+		return m.kit:Log("  marks changed (RAID_TARGET_UPDATE)")
+	end
+	local plate = C_NamePlate.GetNamePlateForUnit and Ask(C_NamePlate.GetNamePlateForUnit, unit)
+	local rec = plate and m.seen[plate]
+	if not rec then return end
+	if rec.dip then DipOver(m, rec, GetTime(), "plate removed") end
+	m.kit:Log(("  marked plate gone (the game draws its mark now): %s"):format(rec.who))
+	m.seen[plate] = nil
+end)
+
+local function AnyMarkedPlate()
+	for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+		if plate.UnitFrame and plate.UnitFrame.unit and MarkLook(plate.UnitFrame) ~= nil then return true end
+	end
+	return false
+end
+
+local function Markers(r)
+	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
+	r:Keep("cine", ns.lastCinematic and true or false)
+	CineOn(true)
+	local okRow, row = pcall(ns.PlateRowWanted, "PartMarker")
+	r:Log(("CineMode %s, in a group %s, plates up %d, Raid marker row %s, plates handled %s"):format(
+		tostring(ns.lastCinematic), tostring(ns.InGroup and ns.InGroup()), #(C_NamePlate.GetNamePlates() or {}),
+		okRow and tostring(row) or "error", tostring(ns.db.handlePlates)))
+	r:WaitFor("Stand near a unit with a raid mark (put one on: addons can't), out of a fight, its name in view. "
+		.. "Hands off once it's there: the test goes on by itself.", { check = AnyMarkedPlate })
+	markRun = { kit = r, seen = {}, dips = 0, dipWho = {}, frames = 0, shots = 0, marked = 0, unread = 0 }
+	markSampler:Show()
+	for _, phase in ipairs({ { "still", nil, MARK_STILL }, { "turn left", "left", MARK_TURN },
+		{ "turn right", "right", MARK_TURN } }) do
+		r:Prompt(("Hands off: %s, watching the marks."):format(phase[1]), "Recording.", phase[3], nil, true)
+		r:Log(("phase %s"):format(phase[1]))
+		Turn(phase[2])
+		local at = GetTime()
+		while GetTime() - at < phase[3] do
+			r:Sleep(0.25)
+			-- (A shot at a dip, while the mark is still faded: MARK_SHOTS at most.)
+			if markRun.shot and markRun.shots < MARK_SHOTS then
+				markRun.shots = markRun.shots + 1
+				local who = markRun.shot
+				markRun.shot = nil
+				r:Shot("dip: " .. who, { before = 0.05 })
+			end
+		end
+		Turn(nil)
+	end
+	markSampler:Hide()
+	local m = markRun
+	markRun = nil
+	local now = GetTime()
+	for _, rec in pairs(m.seen) do if rec.dip then DipOver(m, rec, now, "still faded at the end") end end
+	local seen, who = 0, {}
+	for _ in pairs(m.seen) do seen = seen + 1 end
+	for name in pairs(m.dipWho) do who[#who + 1] = name end
+	-- (Run q3458 skipped with a marked plate watched 27 s: it counted the plates
+	-- left at the end. Now every marked plate seen counts.)
+	if m.marked == 0 then return r:Skip("no marked plate seen during the watch") end
+	r:Log(("%d frames watched, %d marked plates seen, %d up at the end, %d plate reads with no alpha"):format(
+		m.frames, m.marked, seen, m.unread))
+	-- (Run q3458 read no mark's alpha and judged nothing: a fail now.)
+	r:Verdict(m.unread == 0, ("every mark's alpha read: %d reads unreadable"):format(m.unread))
+	r:Verdict(m.dips == 0, ("marks never faded on a plate that stayed: %d dips%s"):format(m.dips,
+		#who > 0 and (" (" .. table.concat(who, "; ") .. ")") or ""))
+end
+
 local steps = { { key = "ready", title = "stand close to NPCs whose names show", seconds = SETUP, run = Ready } }
 for index, spec in ipairs(STEPS) do
 	steps[#steps + 1] = { key = spec.key:gsub(" ", ""), title = spec.say, seconds = STEP, handsOff = true,
@@ -1125,6 +1333,8 @@ steps[#steps + 1] = { key = "namestyleout", title = "Style left out: our names o
 steps[#steps + 1] = { key = "namestyleload", title = "Style loaded (one Reload if it's left out)", run = NameStyleLoad }
 steps[#steps + 1] = { key = "namestyle", title = "names with Name Style on and off; then target an NPC",
 	run = NameStyle }
+steps[#steps + 1] = { key = "markers", title = "near a unit with a raid mark: does the mark fade while its plate stays?",
+	seconds = MARK_STILL + 2 * MARK_TURN, run = Markers }
 
 ns.TestKit.Define({
 	name = "npcnames",
@@ -1138,6 +1348,8 @@ ns.TestKit.Define({
 	files = { "Effects.lua", "Plates/PlateParts.lua", "Plates/PlateSleep.lua", "Plates/PlateGuild.lua" },
 	putBack = function(extra)
 		Stop()
+		markSampler:Hide() -- (the markers step's)
+		markRun = nil
 		pcall(MoveViewLeftStop)
 		pcall(MoveViewRightStop)
 		-- (Style left out again from your next reload, as namestyleload found it.)
