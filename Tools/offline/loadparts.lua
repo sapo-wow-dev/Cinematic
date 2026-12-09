@@ -64,6 +64,9 @@ end
 
 -- (The first load: nil, or Visions left out to start; then the last load's.)
 local db = assert(loadfile(tmp))()
+-- (A fresh install with Load Quality of Life ticked: a new install starts
+-- without it since 2026-12-09, Modules.lua's OFF_FOR_NEW, as check.lua.)
+if db == nil then db = { loadQoL = true, resetKept = true } end
 local now = 100
 local timers = {}
 local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function()
@@ -103,6 +106,12 @@ EnumerateFrames = function(after)
 	return wow.frames[i + 1]
 end
 Screenshot = function() end
+-- (A button's Click runs its OnClick, as the game's: the Unload <part>
+-- buttons since 7454ec46 are clicked, not ticked. The stand-in's did nothing.)
+wow.Methods.Click = function(self, button)
+	local fn = self:GetScript("OnClick")
+	if fn then fn(self, button or "LeftButton") end
+end
 ns.noRealLayout = true -- (the stand-in's frames all sit alike: r:Overlaps can't judge them)
 local popup = wow.NewObject("Frame", "StaticPopup1")
 popup._shown = false
@@ -112,6 +121,9 @@ popup.text = wow.NewObject("FontString", nil, popup)
 StaticPopup_Show = function(_, text) popup._shown = true popup.text:SetText(text) end
 StaticPopup_Hide = function() popup._shown = false end
 StaticPopup_FindVisible = function() return popup._shown and popup or nil end
+-- (ns.PopupVisible asks this: the stand-in's own stub answered a table, so
+-- the box read as up after Undo hid it.)
+StaticPopup_Visible = function() return popup._shown and popup or nil end
 
 local problems = {}
 -- (quick: Visions as if new, not proven yet.)
