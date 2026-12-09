@@ -29,9 +29,34 @@ local function Upvalue(fn, name)
 		if n == name then return v, i end
 	end
 end
+-- (Effects.lua's PlateAlphas calls PlateAlphasOnce since 8efa0c18, 2026-12-06,
+-- its kind, target and own plate asked through kindMemo: a name is looked for
+-- in the function, then in the functions it holds, in its own file.)
+local function DeepUpvalue(fn, name, seen, depth)
+	seen, depth = seen or {}, depth or 0
+	if seen[fn] or depth > 3 then return nil end
+	seen[fn] = true
+	local source = debug.getinfo(fn, "S").source
+	local inner = {}
+	for i = 1, 300 do
+		local n, v = debug.getupvalue(fn, i)
+		if not n then break end
+		if n == name then return fn, i end
+		if type(v) == "function" then inner[#inner + 1] = v end
+		if type(v) == "table" then
+			for _, f in pairs(v) do if type(f) == "function" then inner[#inner + 1] = f end end
+		end
+	end
+	for _, f in ipairs(inner) do
+		if debug.getinfo(f, "S").source == source then
+			local at, i = DeepUpvalue(f, name, seen, depth + 1)
+			if at then return at, i end
+		end
+	end
+end
 local function SetUpvalue(fn, name, value)
-	local _, at = Upvalue(fn, name)
-	if at then debug.setupvalue(fn, at, value) end
+	local owner, at = DeepUpvalue(fn, name)
+	if at then debug.setupvalue(owner, at, value) end
 	return at ~= nil
 end
 
