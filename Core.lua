@@ -5173,6 +5173,16 @@ function idleTick.RestFading()
 	if ns.readyPace and ns.readyPace.moving then return "ready icons" end
 	return nil
 end
+-- A part's step this run: its held time while it moves; starting from rest,
+-- this frame's own. The held time is the wait since the half last ran (up to
+-- MAX_STEP, 0.25 s), with nothing moving through it: the letterbox's fight
+-- fade out (Fade in time in fights, 0.2 s) took the bars out in that one
+-- step, no slide (the user, 2026-12-09: "there used to be a letterbox
+-- transition but now its instant"). Tools/offline/letterboxfightout.lua.
+function idleTick.StartStep(moving, held, frameElapsed)
+	if moving or not frameElapsed or frameElapsed >= held then return held end
+	return frameElapsed
+end
 -- (After the second half ran: its answer for ns.Pace till the next run.
 -- ns.perfOld.restPace: not read, as before.)
 function idleTick.NoteRest()
@@ -5477,7 +5487,9 @@ local function OnUpdate(_, elapsed)
 				or false
 		end
 		idleTick.NoteEffects(now, effectWanted)
-		if atmo then Step(ns.UpdateLetterbox, effectWanted.letterbox, restElapsed) end
+		if atmo then
+			Step(ns.UpdateLetterbox, effectWanted.letterbox, idleTick.StartStep(ns.letterboxMoving, restElapsed, frameElapsed))
+		end
 		-- (The vignette and weather share the tint's overlay, each fading on its own.)
 		Step(ns.UpdateTint, effectWanted.tint, restElapsed, effectWanted.vignette, effectWanted.weather)
 		Step(ns.UpdateCVars, cinematic)

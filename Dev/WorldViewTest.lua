@@ -456,5 +456,82 @@ ns.TestKit.Define({
 			State(r, "after the fight")
 			r:Verdict(IsFull() and not ns.LetterboxUp(), "after the fight: bars out, the world on the whole screen")
 		end },
+		-- (The user, 2026-12-09: "there used to be a letterbox transition but
+		-- now its instant". The second half's first run in a fight stepped the
+		-- bars by its whole held wait (0.25 s) against the fight's 0.2 s Fade in
+		-- time: out in one frame. Fixed by idleTick.StartStep (Core.lua);
+		-- offline Tools/offline/letterboxfightout.lua. CineMode on, as played.
+		-- The bars' cover read every frame from the fight's start: in-between
+		-- values, not a jump.)
+		{ key = "fightout", title = "the bars sliding out as a fight starts (CineMode on)", run = function(r)
+			if not (ns.letterbox and ns.letterboxCover and Cinematic_ToggleLetterbox) then
+				r:Skip("Atmosphere left out (Modules.lua): no letterbox to test")
+				return
+			end
+			r:Set("visualEffects", true)
+			r:Set("letterboxPage", true)
+			r:Set("letterboxWorld", false)
+			r:Set("letterboxOffInCombat", true)
+			r.cineAllowed = true
+			if ns.IsCineModeOn and not ns.IsCineModeOn() and _G.Cinematic_ToggleCineMode then
+				_G.Cinematic_ToggleCineMode()
+				r:Log("CineMode turned ON by the test")
+			end
+			r:Sleep(1)
+			if not ns.LetterboxUp() then
+				ns.worldViewKey = true
+				Cinematic_ToggleLetterbox() -- (the key's bars: out for fights with Letterbox off in combat)
+			end
+			r:WaitFor(nil, { check = function() return ns.LetterboxUp() and not ns.letterboxMoving end })
+			local look = ns.LetterboxLook()
+			r:Log(("before: cover %.1f/%.1f | Fade in time in fights %s | bars' own time %s | motion %s | key %s")
+				:format(ns.letterboxCover.top, ns.letterboxCover.bottom, tostring(ns.db.combatFadeInTime),
+				tostring(look.letterboxTime), tostring(look.letterboxMotion), tostring(ns.worldViewKey)))
+			r:Shot("bars up before the fight, CineMode on")
+			-- Every frame: the cover (height by alpha), the time, from the fight's start.
+			local rec = { values = {}, startAt = nil, goneAt = nil, frames = 0, biggest = 0 }
+			local full = ns.letterboxCover.top + ns.letterboxCover.bottom
+			local last = full
+			local f = CreateFrame("Frame")
+			f:SetScript("OnUpdate", function()
+				if not rec.startAt then return end
+				local c = ns.letterboxCover.top + ns.letterboxCover.bottom
+				if c ~= last then
+					rec.frames = rec.frames + 1
+					rec.biggest = math.max(rec.biggest, last - c)
+					if #rec.values < 40 then rec.values[#rec.values + 1] = ("%.0f"):format(c) end
+					last = c
+				end
+				if c <= 0 and not rec.goneAt then rec.goneAt = GetTime() end
+			end)
+			local ev = CreateFrame("Frame")
+			ev:RegisterEvent("PLAYER_REGEN_DISABLED")
+			ev:SetScript("OnEvent", function() rec.startAt = rec.startAt or GetTime() end)
+			r:WaitFor("Start a fight: hit any mob or a training dummy", { events = { "PLAYER_REGEN_DISABLED" } })
+			r:Sleep(1)
+			-- (Still up: the bars' Show in row keeps them in fights. The key out
+			-- then, still from rest in a fight: the same first step.)
+			if not rec.goneAt and ns.LetterboxUp() and not ns.letterboxMoving then
+				r:Log("bars kept in the fight by their Show in row: the letterbox key takes them out now")
+				rec.startAt, rec.frames, rec.biggest, rec.values, last = GetTime(), 0, 0, {}, full
+				ns.worldViewKey = false
+				Cinematic_ToggleLetterbox()
+				r:Sleep(1)
+			end
+			f:SetScript("OnUpdate", nil)
+			ev:UnregisterAllEvents()
+			local took = rec.goneAt and rec.startAt and (rec.goneAt - rec.startAt) or -1
+			r:Log(("way out: %d frames changed, biggest step %.1f of %.1f, %.3f s from the start | %s")
+				:format(rec.frames, rec.biggest, full, took, table.concat(rec.values, " ")))
+			r:Verdict(rec.goneAt ~= nil, "the bars went in the fight")
+			r:Verdict(rec.frames >= 4 and rec.biggest < full * 0.6,
+				("eased out over several frames, no jump (%d frames, biggest %.0f%%)"):format(rec.frames,
+				full > 0 and rec.biggest / full * 100 or 0))
+			r:Shot("in the fight: bars out")
+			-- (CineMode going off drops the key's pick, LetterboxExtra: no toggle in putBack.)
+			ns.worldViewKey = nil
+			if ns.IsCineModeOn and ns.IsCineModeOn() and _G.Cinematic_ToggleCineMode then _G.Cinematic_ToggleCineMode() end
+			r.cineAllowed = nil
+		end },
 	},
 })
