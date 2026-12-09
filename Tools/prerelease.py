@@ -716,8 +716,22 @@ def main():
         lua = [PY, "-I", "Tools/offline/run.py"]
         luacheck = os.path.join(HOME, "bin", "luacheck.exe")
         jobs.append(Job("luacheck", [luacheck, "."], judge_luacheck))
-        jobs.append(Job("Lua 5.1 compile", [PY, os.path.join(HOME, "bin", "luacompile.py")] + lua_files(),
-                        judge_compile))
+        # (In parts: Windows caps a command line at 32767 characters, and
+        # every .lua's name on one passed that at 1147 files, 2026-12-09:
+        # WinError 206, the whole run stopped before any check.)
+        compile_cmd = [PY, os.path.join(HOME, "bin", "luacompile.py")]
+        parts, part, size = [], [], 0
+        for f in lua_files():
+            if part and size + len(f) + 3 > 24000:
+                parts.append(part)
+                part, size = [], 0
+            part.append(f)
+            size += len(f) + 3
+        if part:
+            parts.append(part)
+        for i, part in enumerate(parts, 1):
+            name = "Lua 5.1 compile" if len(parts) == 1 else "Lua 5.1 compile (%d/%d)" % (i, len(parts))
+            jobs.append(Job(name, compile_cmd + part, judge_compile))
         jobs.append(Job("TOCs", [PY, "-I", "Tools/check-toc.py"], lambda ok, out: (ok, last_line(out))))
         jobs.append(Job("locals to spare (Lua's 200 cap)", [PY, "-I", "Tools/local-room.py"], judge_room))
         # (On but unchanged = off, Tools/inert-plan.md: each hub's pages on with
