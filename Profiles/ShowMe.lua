@@ -878,8 +878,9 @@ local DEMOS = {
 		stop = function() if ns.DaySweep then ns.DaySweep() end end },
 	cameraLook = { seconds = 5, camera = true, effects = ALL_EFFECTS },
 	-- (turn: the orbit's degrees, ORBIT_TURN if none; Auto Cams' goes all the
-	-- way round, the user's ask, 2026-12-08)
-	camera = { seconds = 6, camera = true, turn = 360 },
+	-- way round, the user's ask, 2026-12-08; zoom: yards out and back in as
+	-- it turns, StartOrbit, the user's ask 2026-12-09)
+	camera = { seconds = 6, camera = true, turn = 360, zoom = 4 },
 	-- (switches: its feature's switches, on while a forced demo plays, below)
 	vitals = { seconds = 5, setting = "lowHealth", switches = { "lowHealth" },
 		start = function() ns.FlashVitals(3) end,
@@ -1530,7 +1531,17 @@ end
 -- the game turns at full speed); your setting's back a moment after the
 -- move stops (else its last frame can run at yours). Your own camera input
 -- stops it at once.
+-- zoom (yards): the camera also goes out that far and back in as it turns,
+-- out to the middle of the turn and back by its end, easing each way (Auto
+-- Cams', the user 2026-12-09). Steered as Camera.lua's slow zoom is
+-- (CorrectZoomToward: the game doesn't go exactly the distance asked): each
+-- frame a small part of the gap to the path asked for, never past where the
+-- commands sent already have it heading, at your own zoom speed (no setting
+-- held: a scroll of yours mid-demo stops it with nothing to put back). From
+-- too near your farthest to go out, it goes in and back out instead.
 local WHO, YAW = "showme", "cameraYawMoveSpeed"
+local ZOOM_GAIN, ZOOM_DEADBAND = 0.15, 0.05 -- (Camera.lua's: share of the gap a frame, yards close enough)
+local ZOOM_BACK_BY = 0.4 -- seconds before the end the path's back where it began
 local ORBIT_TURN = 180    -- degrees, over the demo's seconds
 local ORBIT_EASE = 1      -- seconds to full speed, and from it at the end
 local MIN_SETTING = 1     -- the lowest speed setting sent
@@ -1539,7 +1550,7 @@ local PRIME_TIME = 0.2    -- seconds the creep runs before the move
 local SETTING_CHANGE = 0.05 -- setting changes smaller than this share aren't sent (each write costs the game ~0.7 ms)
 local RESTORE_DELAY = 0.3 -- seconds after the move stops before your setting's back
 local orbitFrame = CreateFrame("Frame")
-local orbit -- { startAt, endAt, speed, moving, sent }
+local orbit -- { startAt, endAt, speed, moving, sent; zoomFrom, zoomBy, aim, lastZoom }
 local restoring = 0 -- (stops whose setting isn't back yet: the lock counts them)
 
 local function StopOrbit()
@@ -1577,9 +1588,26 @@ local function OrbitStep()
 		ns.SetHeldSpeed(WHO, YAW, setting)
 		orbit.sent = setting
 	end
+	if orbit.zoomBy then
+		-- (Out and back: sin² of the turn's share, still at both ends and at
+		-- the farthest. Then the gap to it, as CorrectZoomToward.)
+		local u = math.min(1, (now - orbit.startAt) / (orbit.endAt - ZOOM_BACK_BY - orbit.startAt))
+		local s = math.sin(math.pi * u)
+		local desired = orbit.zoomFrom + orbit.zoomBy * s * s
+		local zoom = GetCameraZoom()
+		if math.abs(zoom - orbit.lastZoom) < 0.002 then orbit.aim = zoom end
+		orbit.lastZoom = zoom
+		local err, ahead = desired - zoom, desired - orbit.aim
+		if math.abs(err) > ZOOM_DEADBAND and (ahead > 0) == (err > 0) then
+			local ask = math.min(math.abs(err) * ZOOM_GAIN, math.abs(ahead))
+			if ns.CameraCall(WHO, err > 0 and "CameraZoomOut" or "CameraZoomIn", ask) then
+				orbit.aim = orbit.aim + (err > 0 and ask or -ask)
+			end
+		end
+	end
 end
 
-local function StartOrbit(seconds, turn)
+local function StartOrbit(seconds, turn, zoom)
 	if not ns.ClaimCamera(WHO) then return false end
 	ns.SetHeldSpeed(WHO, YAW, MIN_SETTING)
 	if not ns.CameraCall(WHO, "MoveViewRightStart", PRIME_SHARE) then
@@ -1592,6 +1620,14 @@ local function StartOrbit(seconds, turn)
 	local turning = seconds - PRIME_TIME
 	orbit = { startAt = now + PRIME_TIME, endAt = now + seconds, sent = MIN_SETTING,
 		speed = (turn or ORBIT_TURN) / math.max(1, turning - ORBIT_EASE) }
+	if zoom and GetCameraZoom then
+		local from = GetCameraZoom()
+		-- (Your farthest: 15 yards a step of the max zoom factor, as
+		-- ShoulderCalibrate.lua reads it. No room out: in instead.)
+		local farthest = 15 * (tonumber(GetCVar("cameraDistanceMaxZoomFactor")) or 1)
+		if from + zoom > farthest then zoom = -math.min(zoom, math.max(0, from - 1)) end
+		orbit.zoomFrom, orbit.zoomBy, orbit.aim, orbit.lastZoom = from, zoom, from, from
+	end
 	ns.SetOnUpdate(orbitFrame, OrbitStep)
 	return true
 end
@@ -1730,7 +1766,7 @@ function ns.ShowMe(key, hideFrame, force, seconds, fadeAll)
 	-- (Another camera of ours moving the view, or you: none.)
 	-- (def.seconds: a number, or a function giving it from your settings.)
 	seconds = seconds or (type(def.seconds) == "function" and def.seconds()) or def.seconds
-	if def.camera and not StartOrbit(seconds, def.turn) then return false end
+	if def.camera and not StartOrbit(seconds, def.turn, def.zoom) then return false end
 	-- (Not for a once demo: nothing's left running to put them back after.)
 	local switched = force and def.switches and not def.once and not InCombatLockdown()
 	if switched then SwitchesOn(def) end

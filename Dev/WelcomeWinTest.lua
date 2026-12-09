@@ -58,6 +58,9 @@
 --               on (a plain switch, compared); yours named back (shots)
 --   7 shoulder  the Shoulder Cam waits for its agreement till the window
 --               closes (not written at the click), then off again
+--   autocam     Auto Cams' demo: the camera goes 4 yards out (in, near your
+--               farthest) by the middle of its turn and back where it began,
+--               one way then back, your zoom speed untouched (a shot)
 --   8 close     every Vision off, the X: Visions left out from the next login,
 --               no box asked (no reload, no Shoulder Cam box)
 -- Your profile, its settings and the Load boxes are put back after; a profile
@@ -2416,6 +2419,62 @@ ns.TestKit.Define({
 			end
 			Click(r, row.control, "Shoulder Cam off")
 			r:Verdict(ns.db.shoulderCam == false and not row.control.on, "off again: written at once")
+		end },
+		-- (ShowMe.lua's StartOrbit zoom: Auto Cams' demo goes out and back in
+		-- as it turns, the user 2026-12-09. The distance read every 0.1 s.)
+		{ key = "autocam", title = "Auto Cams' demo zooms out and back in as it turns", handsOff = true, run = function(r)
+			if ns.noRealLayout then return r:Skip("offline: no camera to move") end
+			local w = Window()
+			if not (w and w:IsShown()) then w = OpenWindow(r) if not w then return end end
+			if W().Page() ~= 1 then
+				local _, back = W().Buttons()
+				Click(r, back, "Back")
+				r:Sleep(0.3)
+			end
+			local row = Row("auto")
+			local demo = row and row.play and row.play.demo
+			if not demo then return r:Skip("no Auto Cams eye here") end
+			local why = ns.ShowMeBlocked(demo, true)
+			if why then return r:Skip("Auto Cams' demo can't play here: " .. tostring(why)) end
+			local from = GetCameraZoom()
+			local farthest = 15 * (tonumber(GetCVar("cameraDistanceMaxZoomFactor")) or 1)
+			local outward = from + 4 <= farthest
+			local zoomSpeed = GetCVar("cameraZoomSpeed")
+			Click(r, row.play, "Auto Cams' eye")
+			if not Within(r, 2, function() return ns.ShowMeRunning(demo) end) then return r:Fail("didn't start") end
+			local started = GetTime()
+			local most, mostAt, turns, last, dir, shot = from, 0, 0, from, 0, false
+			local trace = {}
+			while ns.ShowMeRunning(demo) and GetTime() - started < 8 do
+				local z = GetCameraZoom()
+				local t = GetTime() - started
+				trace[#trace + 1] = ("%.1f:%.2f"):format(t, z)
+				if (outward and z > most) or (not outward and z < most) then most, mostAt = z, t end
+				-- (A turn of direction: back the other way past 0.1 yd.)
+				local step = z - last
+				if math.abs(step) > 0.1 then
+					local d = step > 0 and 1 or -1
+					if dir ~= 0 and d ~= dir then turns = turns + 1 end
+					dir, last = d, z
+				end
+				if not shot and t > 2.8 then
+					shot = true
+					r:Shot("Auto Cams' demo at its farthest", { behind = Window() })
+				end
+				r:Sleep(0.1)
+			end
+			r:Sleep(0.5)
+			local back = GetCameraZoom()
+			r:Log(("  from %.2f, farthest %.2f at %.1f s, back to %.2f; max %.1f, %s; turns %d; zoom speed %s -> %s, ended by %s"):format(
+				from, most, mostAt, back, farthest, outward and "out" or "in", turns, tostring(zoomSpeed),
+				tostring(GetCVar("cameraZoomSpeed")), tostring(ns.showMeEndedBy)))
+			r:Log("  " .. table.concat(trace, " "))
+			local reach = math.abs(most - from)
+			r:Verdict(reach >= 3 and reach <= 5, ("it goes %s %.2f yards (4 asked)"):format(outward and "out" or "in", reach))
+			r:Verdict(mostAt >= 2 and mostAt <= 4.5, ("its farthest near the middle (%.1f s of 6)"):format(mostAt))
+			r:Verdict(math.abs(back - from) <= 0.3, ("back where it began (%.2f, began %.2f)"):format(back, from))
+			r:Verdict(turns <= 1, ("one way, then back: %d turn(s) of direction"):format(turns))
+			r:Verdict(GetCVar("cameraZoomSpeed") == zoomSpeed, "your zoom speed untouched")
 		end },
 		{ key = "close", title = "closed with every Vision off", handsOff = true, proven = "qa949: Visions left out, no box, Cinematic on", run = function(r)
 			local w = Window()
