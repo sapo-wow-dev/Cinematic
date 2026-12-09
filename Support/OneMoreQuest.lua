@@ -203,6 +203,12 @@ local function Apply(othersAlpha, quests, timers)
 				local want = quest and (quests[quest] or (timers and timers[quest])) and true or false
 				found = found or want
 				ns.FadeRelative(line, want and 1 or othersAlpha)
+			elseif line.cinematicOwnAlpha then
+				-- (A row its pool hid while we had it faded (hideUnusedRows): back to
+				-- full, or it shows dim when reused, as it never sets a row's
+				-- alpha. The checkup 2026-12-09, fix card
+				-- Tools/audits/2026-12-09-omq-hidden-rows.md. A field read a hidden row.)
+				ns.FadeRelative(line, 1)
 			end
 		end
 		-- Its soft bands behind the quests (three textures each, drawn on the
