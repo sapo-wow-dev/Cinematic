@@ -26,7 +26,10 @@
 --   8 realpetcine      INSIDE A REAL DUNGEON, your own pet, CineMode on: pets
 --                      held off, no plate on your pet (skipped outside one)
 --   9 realpetout       the same, CineMode off: your own pet setting (off) decides
---  10 back             the open world, CineMode off: your settings (off) back
+--  10 realnames        INSIDE A REAL DUNGEON, your pet, CineMode on, Names rows at
+--                      their defaults, solo then grouped (fake): no Cinematic hold
+--                      turns friendly pet/minion names over heads on (shots)
+--  11 back            the open world, CineMode off: your settings (off) back
 -- (Steps 1-2 proven by q0a7a, 3 and 6 by qb8d4, 8 by q5bed, 4, 5 and 7 by q5760
 -- after the fix (FriendPlayersHere holds nothing there out of CineMode): left
 -- out of a plain run.)
@@ -125,6 +128,14 @@ local function RealInstance()
 	local inside, kind = IsInInstance()
 	return ns.Flag(inside) and (kind == "party" or kind == "raid" or kind == "scenario") or false
 end
+-- Waits for you inside one (qbdfe ran in Stormwind and skipped both steps:
+-- a wasted run). Skip step is on the box if you can't get to one.
+local function InRealInstance(r)
+	if not RealInstance() then
+		r:WaitFor("GO INSIDE a dungeon (any), out of a fight, your pet summoned. Or click Skip step.",
+			{ check = function() return RealInstance() and not InCombatLockdown() end })
+	end
+end
 -- Your pet's plate: the usual list and the locked one (forbidden plates).
 local function PetPlateFor(locked)
 	local ok, plate = pcall(C_NamePlate.GetNamePlateForUnit, "pet", locked or nil)
@@ -134,6 +145,26 @@ end
 -- read, so it said false while q5bed's shot showed the pet's plate, bar and level.)
 local function PetPlateShown()
 	return (PetPlateFor(false) or PetPlateFor(true)) ~= nil
+end
+-- The game's friendly name settings, and who holds each (realnames).
+local PET_NAME_CVARS = { "UnitNameFriendlyPetName", "UnitNameFriendlyMinionName", "UnitNameFriendlyGuardianName",
+	"UnitNameFriendlyTotemName" }
+local NAME_CVARS = { "UnitNameFriendlyPlayerName", "UnitNameFriendlyPetName", "UnitNameFriendlyMinionName",
+	"UnitNameFriendlyGuardianName", "UnitNameFriendlyTotemName", "UnitNameNPC" }
+-- The Names rows put back to their defaults (by their keys' last word).
+local NAME_ROWS = { Friends = true, FriendlyMinions = true, GroupMembers = true, GroupMinions = true, AllNames = true }
+local function Holder(cvar)
+	local h = ns.CVarHolder and ns.CVarHolder(cvar)
+	if h == nil then return "nobody" end
+	return type(h) == "table" and tostring(h.label or h.name or "?") or tostring(h)
+end
+local function NameState()
+	local parts = {}
+	for _, cvar in ipairs(NAME_CVARS) do
+		parts[#parts + 1] = ("%s=%s(%s)"):format(cvar:gsub("^UnitName", ""), tostring(Value(cvar)), Holder(cvar))
+	end
+	return table.concat(parts, " ") .. (" | CineMode %s, group %s, place %s"):format(tostring(Cine()),
+		tostring(ns.fakeGroup), tostring(ns.PlateSuffix and ns.PlateSuffix() or "open world"))
 end
 local function PetPlate(r, when)
 	r:Fields("pet plate (" .. when .. ")", {
@@ -210,6 +241,9 @@ local function Step(def)
 			r:Sleep(SETTLE)
 			if Ready() then break end
 		end
+		-- (The box's words now, before any shot: qd1bf's shots showed "CineMode
+		-- off: snoozed" from setup while the log said CineMode true.)
+		r:Prompt("Checking: hands off. CineMode " .. OffWhy(), nil, nil, nil, true)
 		r:Log(def.key .. ": " .. State())
 		def.checks(r)
 	end
@@ -332,7 +366,7 @@ ns.TestKit.Define({
 		-- pet as the friendly unit, Pets and minions Hidden. Skipped outside one.
 		{ key = "realpetcine", title = "Real dungeon, your pet, CineMode on",
 			proven = "q5bed (Hall of Thanes): pets held off, no plate on the pet, shot checked", run = function(r)
-			if not RealInstance() then return r:Skip("not inside a dungeon or raid: run it inside one") end
+			InRealInstance(r)
 			Dungeon(false); Group(false)
 			if not ns.Flag(UnitExists("pet")) then
 				r:WaitFor("SUMMON your pet and stand facing it, a few yards away.",
@@ -347,8 +381,9 @@ ns.TestKit.Define({
 						"real dungeon, CineMode on: pets held off, no plate on your pet; " .. State())
 				end })(r)
 		end },
-		{ key = "realpetout", title = "Real dungeon, your pet, CineMode off", run = function(r)
-			if not RealInstance() then return r:Skip("not inside a dungeon or raid: run it inside one") end
+		{ key = "realpetout", title = "Real dungeon, your pet, CineMode off",
+			proven = "qd1bf (Hall of Thanes): nothing held on pets, no plate; shot: the game's own name over the pet", run = function(r)
+			InRealInstance(r)
 			Dungeon(false); Group(false)
 			Step({ key = "realpetout", cine = false, start = function() SetCine(false) end,
 				ready = function() return not Cine() end,
@@ -366,6 +401,54 @@ ns.TestKit.Define({
 						("real dungeon, CineMode off: Cinematic holds nothing on pets, your own pet setting (%s) decides, "
 							.. "pet plate up %s; "):format(PetsOn() and "on" or "off", tostring(PetPlateShown())) .. State())
 				end })(r)
+		end },
+		-- Names over heads, not plates: in dungeons the Names page decides the
+		-- game's names (Effects.lua's NAME_GROUPS: a row kept up keeps the
+		-- game's friendly names up while grouped). The player's /cine log showed
+		-- Cinematic holding UnitNameFriendlyPetName and the other minion names
+		-- at 1 at login. With the Names rows for friendly players, minions and
+		-- your group at their defaults (his: none changed), in a REAL dungeon,
+		-- your pet out, CineMode on: solo, then grouped (fake party). Pass: no
+		-- Cinematic hold writes a friendly pet/minion name on. Skipped outside one.
+		{ key = "realnames", title = "Real dungeon, your pet's name, CineMode on",
+			proven = "qd1bf (Hall of Thanes): pet names held 0, solo and grouped; shots: no name, no plate", run = function(r)
+			InRealInstance(r)
+			Dungeon(false); Group(false)
+			if not ns.Flag(UnitExists("pet")) then
+				r:WaitFor("SUMMON your pet and stand facing it, a few yards away.",
+					{ check = function() return ns.Flag(UnitExists("pet")) end })
+			end
+			local reset = 0
+			for key, value in pairs(ns.DEFAULTS) do
+				local row
+				if type(key) == "string" and key:find("^name") then
+					for each in pairs(NAME_ROWS) do
+						if key:sub(-#each) == each then row = each end
+					end
+				end
+				if row and type(value) ~= "table" and ns.db[key] ~= value then
+					r:Set(key, value)
+					reset = reset + 1
+				end
+			end
+			r:Log(("Names rows for friendly players, minions, group and All names at their defaults: %d changed"):format(reset))
+			for _, grouped in ipairs({ false, true }) do
+				local label = grouped and "grouped" or "solo"
+				Step({ key = "realnames " .. label, cine = true,
+					start = function() Group(grouped); SetCine(true) end, ready = Cine,
+					checks = function(rr)
+						rr:Log("names (" .. label .. "): " .. NameState())
+						PetPlate(rr, "names, " .. label)
+						rr:Shot("real dungeon, CineMode on, " .. label .. ": a name over your pet?")
+						local on = {}
+						for _, cvar in ipairs(PET_NAME_CVARS) do
+							if Value(cvar) == "1" and ns.CVarHolder(cvar) then on[#on + 1] = cvar .. " by " .. Holder(cvar) end
+						end
+						rr:Verdict(#on == 0, ("%s: no Cinematic hold turns friendly pet/minion names on%s; %s"):format(label,
+							#on > 0 and (": " .. table.concat(on, ", ")) or "", NameState()))
+					end })(r)
+			end
+			Group(false)
 		end },
 		{ key = "back", title = "Open world, CineMode off", handsOff = true, run = Step({
 			key = "back",
