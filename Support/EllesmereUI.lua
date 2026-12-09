@@ -533,6 +533,13 @@ do
 					wanted[#wanted + 1] = row
 				end
 				if not top or row.lastY < top then top = row.lastY end
+			elseif row.cinematicOwnAlpha then
+				-- (A row its pool hid while we had it faded (it hides the lines past
+				-- those it uses): back to full, or it shows dim when reused, as it
+				-- never sets a line's alpha (EllesmereUIQuestTracker_Custom.lua's
+				-- AcquireLine). As OneMoreQuest's, ee30725e. The checkup 2026-12-09,
+				-- fix card Tools/audits/2026-12-09-eui-hidden-rows.md. A field read a hidden row.)
+				ns.FadeRelative(row, 1)
 			end
 		end
 		-- Close the gaps: only while just those quests are wanted.
