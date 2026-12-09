@@ -126,7 +126,9 @@ local function GameDebuffsHang()
 	-- (Heights over the bar's middle.)
 	local barTop, bgTop = barH / 2
 	if so.useClassicHealthBar then
-		local borderH = (tonumber(so.healthBarBorderHeight) or 0) * tall
+		-- (Its own size, SetSize(width, healthBarBorderHeight): the page's Height
+		-- sets the container's height only, not the border's. Checkup 2026-12-09.)
+		local borderH = tonumber(so.healthBarBorderHeight) or 0
 		bgTop = borderH / 2 - 0.5 * (tonumber(so.verticalScale) or 1)
 	else
 		bgTop = barTop + 3
