@@ -1845,7 +1845,10 @@ ns.TestKit.Define({
 				r:Sleep(1.5) -- (back up before the next)
 				return low
 			end
-			if not (ns.lastCinematic and up >= 0.9) then
+			-- (Offline, ns.noRealLayout: no frame fades and no OnUpdate runs, nothing to watch.)
+			if ns.noRealLayout then
+				r:Skip("the minimap's fade can't be watched on the stand-in (no real layout)")
+			elseif not (ns.lastCinematic and up >= 0.9) then
 				r:Verdict(false, "CineMode on with the minimap up (Always) to watch it")
 			else
 				local control = Lowest("a profile's full refresh (snaps)", function() ns.SettingsChanged() end)
