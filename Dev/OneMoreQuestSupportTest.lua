@@ -350,7 +350,29 @@ ns.TestKit.Define({
 			end
 			local wrong = Wrong(0.05, "called")
 			r:Verdict(wrong == 0, ("called: quest %d's rows stay, every other row faded (%d wrong)"):format(quest, wrong))
-			pcall(fn, 1, { [quest] = true }, nil, false)
+			-- (A faded row hidden meanwhile, as OneMoreQuest's pool hides a done
+			-- quest's spare row (here by the test: Hide on its real row), then the
+			-- focus ends: shown again for a quest, it's at full, not dim. Fix card
+			-- Tools/audits/2026-12-09-omq-hidden-rows.md; ledger
+			-- Tools/tests/onemorequest.md Q1.)
+			local spare
+			for _, each in ipairs(rows) do
+				if each.quest ~= quest and each.row:IsShown() then spare = each.row break end
+			end
+			if spare then
+				local before = spare:GetAlpha()
+				spare:Hide()
+				pcall(fn, 1, { [quest] = true }, nil, false)
+				spare:Show()
+				local after = spare:GetAlpha()
+				r:Log(("a faded row hidden mid-focus: alpha %s before, %s shown again after the focus"):format(
+					tostring(before), tostring(after)))
+				r:Verdict(not (issecretvalue and issecretvalue(after)) and after >= 0.95,
+					"a row hidden while faded comes back at full once the focus ends")
+			else
+				r:Skip("no row of another quest to hide: the hidden-row check left out")
+				pcall(fn, 1, { [quest] = true }, nil, false)
+			end
 
 			-- The real thing: CineMode on, the quest revealed as its progress
 			-- would (Frames.lua's Reveal), the frames' pass doing the rest.

@@ -137,3 +137,123 @@ ns.TestKit.Define({
 		end },
 	},
 })
+
+-- /cine debug calmend: a fight's end, seen at the end, by the Calm Timer's
+-- "Exit Calm Timer when healthy" and by the camera director asleep. Two fixes
+-- from the checkup 2026-12-09, one fight:
+--   Q6 (Tools/tests/vitals-recover.md; fix card
+--     Tools/audits/2026-12-09-calm-fight-end.md): with no frame fading (the
+--     frames pass resting) the tick's second half ran in a fight only at its
+--     start, and the Calm Timer's "since the fight" counted from there; a
+--     fight longer than the Calm Timer was never cut at full health. Now the
+--     first run out of the fight stamps it.
+--   Q1 (Tools/tests/camera-director.md; fix card
+--     Tools/audits/2026-12-09-director-fight-end.md): the director asleep
+--     after a decision in the fight heard nothing of its end and stamped it
+--     whenever it next woke. Now it hears PLAYER_REGEN_ENABLED asleep.
+--   1 fight  you start a fight and keep it going 8 s or more, then hands off.
+--            Set for it: Calm Timer 4 s, Exit Calm Timer when healthy on, back
+--            to full at once; the frames pass resting (Frames.lua's
+--            ns.FramesPassWanted answering false, as with no row fading); your
+--            health read as full (ns.IsPlayerRecovering false: this checks
+--            the fight's end, not your health). Enable Cameras on as the fight
+--            starts (the director awake, its decisions seeing the fight), off
+--            2 s in (asleep, as a camera started by hand ending would leave it).
+--            Checks: the Calm Timer cut within 1 s of the fight's end; the
+--            asleep director's fight mark (ns.decideFightSeen) let go within
+--            1 s of it.
+-- Into CinematicDB.calmEndTestLog. Dev copy only.
+-- (In this file, not its own: a new .toc line needs a game restart.)
+
+local FIGHT = 8 -- seconds asked for: twice the Calm Timer below
+local CALM = 4
+
+local saved = {}
+
+ns.TestKit.Define({
+	name = "calmend",
+	key = "calmEndTest",
+	title = "A fight's end: Calm Timer and the asleep camera director",
+	about = "Exit Calm Timer when healthy after a long fight with nothing fading, and the director asleep through the end",
+	needs = "Out of a fight, a mob you can fight for 8 s or more",
+	gamepad = false,
+	files = { "Core.lua", "Camera/Director.lua", "Camera/Camera.lua" },
+	settings = { "calmTime", "calmEndsAtFull", "calmEndsAtFullPet", "calmFullAfter", "cameraModes" },
+	context = function()
+		return ("calmTime %s, calmEndsAtFull %s, calmFullAfter %s, cameraModes %s, director live %s"):format(
+			tostring(ns.db.calmTime), tostring(ns.db.calmEndsAtFull), tostring(ns.db.calmFullAfter),
+			tostring(ns.db.cameraModes), tostring(ns.DirectorLive and ns.DirectorLive()))
+	end,
+	putBack = function()
+		if saved.wanted then ns.FramesPassWanted = saved.wanted end
+		if saved.recovering then ns.IsPlayerRecovering = saved.recovering end
+		if saved.endCalm then ns.EndCalm = saved.endCalm end
+		saved.wanted, saved.recovering, saved.endCalm = nil, nil, nil
+	end,
+	steps = {
+		{ key = "fight", title = "one fight of 8 s or more, then hands off", run = function(r)
+			r:Require(not InCombatLockdown(), "out of a fight to start")
+			r:Set("calmTime", CALM)
+			r:Set("calmEndsAtFull", true)
+			r:Set("calmEndsAtFullPet", false)
+			r:Set("calmFullAfter", 0)
+			r:Set("cameraModes", true)
+			-- (Nothing fading: the frames pass rests. Your health read as full.)
+			saved.wanted, saved.recovering, saved.endCalm = ns.FramesPassWanted, ns.IsPlayerRecovering, ns.EndCalm
+			ns.FramesPassWanted = function() return false end
+			ns.IsPlayerRecovering = function() return false end
+			local cutAt
+			ns.EndCalm = function(...)
+				cutAt = cutAt or GetTime()
+				return saved.endCalm(...)
+			end
+			r:Sleep(1)
+			local directorAwake = ns.DirectorLive and ns.DirectorLive()
+			r:Log(("before the fight: director awake %s, frames resting %s"):format(tostring(directorAwake),
+				tostring(ns.framesRested)))
+			r:WaitFor(("Start a fight and keep it going for %d seconds or more, then finish it."):format(FIGHT),
+				{ events = { "PLAYER_REGEN_DISABLED" } })
+			local startAt = GetTime()
+			r:Log(("fight started; director awake %s, its fight mark %s"):format(
+				tostring(ns.DirectorLive and ns.DirectorLive()), tostring(ns.decideFightSeen)))
+			-- (2 s in: Enable Cameras off, the director to sleep with the fight seen.)
+			r:Sleep(2)
+			local markBefore = ns.decideFightSeen
+			r:Set("cameraModes", false)
+			local t = GetTime()
+			r:WaitFor(nil, { handsOff = true, check = function()
+				return not (ns.DirectorLive and ns.DirectorLive()) or GetTime() - t > 2
+			end })
+			local asleep = not (ns.DirectorLive and ns.DirectorLive())
+			local marked = ns.decideFightSeen
+			r:Log(("2 s in: fight mark before %s; Enable Cameras off: director asleep %s, fight mark %s"):format(
+				tostring(markBefore), tostring(asleep), tostring(marked)))
+			r:WaitFor(("Keep fighting: at least %d s in all, then finish it (hands off after)."):format(FIGHT),
+				{ events = { "PLAYER_REGEN_ENABLED" } })
+			local endedAt = GetTime()
+			local length = endedAt - startAt
+			local markGoneAt
+			r:WaitFor(nil, { handsOff = true, check = function()
+				if not markGoneAt and not ns.decideFightSeen then markGoneAt = GetTime() end
+				return (cutAt and markGoneAt) or GetTime() - endedAt > 3
+			end })
+			r:Log(("fight %.1f s (Calm Timer %d s); cut %s; director's fight mark let go %s"):format(length, CALM,
+				cutAt and ("%.2f s after its end"):format(cutAt - endedAt) or "not in 3 s",
+				markGoneAt and ("%.2f s after its end"):format(markGoneAt - endedAt) or "not in 3 s (still " .. tostring(ns.decideFightSeen) .. ")"))
+			if length < CALM + 1 then
+				r:Skip(("the fight was %.1f s, not longer than the Calm Timer (%d s): the long-fight case wasn't reached")
+					:format(length, CALM))
+			else
+				r:Verdict(cutAt ~= nil and cutAt - endedAt < 1,
+					"Exit Calm Timer when healthy: cut within 1 s of a fight longer than the Calm Timer, nothing fading")
+			end
+			if not (asleep and marked) then
+				r:Skip("the director wasn't asleep with the fight seen (awake before: " .. tostring(directorAwake)
+					.. "): its check left out")
+			else
+				r:Verdict(markGoneAt ~= nil and markGoneAt - endedAt < 1,
+					"the director asleep: the fight's end seen within 1 s, not at its next wake")
+			end
+		end },
+	},
+})

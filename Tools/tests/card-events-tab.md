@@ -11,4 +11,4 @@ Open: retail not run yet. Offline sweep: the known Card Vision stack overflow (s
 
 | question | status | how |
 | --- | --- | --- |
-| Error messages card with Hide error messages ticked for now's state: the game's red line stays hidden and no card shows (fix card Tools/audits/2026-12-09-error-card-hidden.md; offline: errorcardmatrix.lua) | open | cardevents step 8 errorline with the matching hide box ticked |
+| Error messages card with Hide error messages ticked for now's state: the game's red line stays hidden and no card shows (fix card Tools/audits/2026-12-09-error-card-hidden.md; offline: errorcardmatrix.lua) | open | run qfe27 stopped before it (Visions left out on that character: no Card Vision; the steps now say so); queued again |

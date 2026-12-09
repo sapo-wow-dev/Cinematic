@@ -28,4 +28,4 @@ Q1-Q5 done in 3 runs (run 2 wasted by the test: no start-state step). Q6 found a
 
 | question | status | how |
 | --- | --- | --- |
-| Bars card on the Profiles tab's Customize: edited hover groups show Custom, and on retail only the choice whose groups are in use is gold (fix card Tools/audits/2026-12-09-bars-match-groups.md; offline: barsmatchmatrix.lua) | open | Menu Lab shot of the tab, or a kit run: Retail group on, a group edited |
+| Bars card on the Profiles tab's Customize: edited hover groups show Custom, and on retail only the choice whose groups are in use is gold (fix card Tools/audits/2026-12-09-bars-match-groups.md; offline: barsmatchmatrix.lua) | open | queued qe190 (welcomewin 14: groups step's bars card checks, Forever) |

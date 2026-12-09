@@ -843,6 +843,32 @@ ns.TestKit.Define({
 				r:Verdict(W().Page() == 1 and ns.ActiveProfile() == profile, "back on page 1, your profile as it was")
 			end
 		end },
+		-- (Closed on the agree page, what waited for the window still runs a
+		-- moment after: the Addon Conflicts login window was lost for that
+		-- login. Fix card Tools/audits/2026-12-09-welcome-after-close.md;
+		-- ledger Tools/tests/welcome-window.md Q16.)
+		{ key = "agreeclose", title = "page 0: Not now, then what waited for the window runs", handsOff = true,
+			run = function(r)
+			r:Require(W() ~= nil and ns.AfterWelcome ~= nil, "the new welcome window")
+			r:Require(not InCombatLockdown(), "out of a fight")
+			W().Show()
+			r:Sleep(0.5)
+			local w = Window()
+			r:Require(w and w:IsShown(), "the window opened")
+			if W().Page() ~= 0 then W().ShowPage(0) r:Sleep(0.3) end
+			local ranAt
+			local queued = ns.AfterWelcome(function() ranAt = GetTime() end)
+			r:Verdict(queued, "a stand-in for the Addon Conflicts window waits for the window")
+			local _, _, later = W().Agree()
+			local clickedAt = GetTime()
+			Click(r, later, "Not now on the agree page")
+			local t = GetTime()
+			r:WaitFor(nil, { handsOff = true, check = function() return ranAt or GetTime() - t > 2 end })
+			r:Log(("closed %s; what waited ran %s"):format(tostring(not w:IsShown()),
+				ranAt and ("%.2f s after the click"):format(ranAt - clickedAt) or "never (in 2 s)"))
+			r:Verdict(not w:IsShown(), "Not now closed the window")
+			r:Verdict(ranAt ~= nil and ranAt - clickedAt < 1, "what waited for the window ran a moment after")
+		end },
 		{ key = "page1", title = "page 1: three cards", handsOff = true, run = function(r)
 			r:Require(W() ~= nil, "the new welcome window (Forever, retail; Classic Era's demo)")
 			r:Require(not InCombatLockdown(), "out of a fight")
@@ -1892,6 +1918,28 @@ ns.TestKit.Define({
 						and db.combatShow.rep == false, "on: no micro menu, bags or XP bars in fights")
 					r:Verdict(db.combatShow.mainbar ~= false and db.combatShow.bottomleft ~= false
 						and db.combatShow.bottomright ~= false, "on: action bars 1-3 still up in fights")
+					-- (The Profiles tab's Bars card: Classic group isn't gold with Retail
+					-- group's hover groups in use, and edited groups match no choice
+					-- (Custom). Fix card Tools/audits/2026-12-09-bars-match-groups.md;
+					-- ledger Tools/tests/profile-parts.md.)
+					local okC, classic = pcall(ns.SlotPartMatches, "bars", "grouped")
+					local live = ns.LiveChoice and ns.LiveChoice("bars")
+					r:Log(("bars card: Classic group matches %s, picked now %s"):format(tostring(okC and classic or classic),
+						tostring(live and (live.part or live.label or live.name))))
+					r:Verdict(okC and not classic, "bars card: Classic group not picked with Retail group's hover groups")
+					local groups = Copy(ns.GetHoverGroups())
+					local members = groups[1] and groups[1].members
+					if members and #members > 0 then
+						local mine = db.hoverGroups
+						table.remove(members)
+						db.hoverGroups = groups
+						local edited = ns.LiveChoice and ns.LiveChoice("bars")
+						r:Log(("bars card, a group edited: picked %s"):format(tostring(edited and (edited.part or edited.label))))
+						r:Verdict(edited == nil, "bars card: hover groups edited, no choice picked (Custom)")
+						db.hoverGroups = mine
+					else
+						r:Skip("bars card: no hover group with members to edit")
+					end
 					if live then
 						r:Verdict((ns.hoverReach.mainbar or 0) > 0 and not ns.hoverReach.micro,
 							"on, live: pointing near the bars reaches them, not the micro menu")

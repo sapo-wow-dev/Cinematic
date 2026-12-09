@@ -118,6 +118,8 @@ ns.TestKit.Define({
 	gamepad = false,
 	settings = { "cards", COMBAT_TAB, STORY_TAB, "cardQuestProgressOn", "cardErrorOn", "visualEffects", "letterboxPage" },
 	putBack = function()
+		-- (Visions left out: no cards to put away. Run qfe27 errored here.)
+		if not ns.Cards then return "Visions left out: no cards to put away" end
 		ns.Cards.Cut("questProgress")
 		ns.Cards.Cut("error")
 		return "Quest progress and Error messages cards put away"
@@ -282,6 +284,8 @@ ns.TestKit.Define({
 			if SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 		end },
 		{ key = "questline", title = "the game's quest line as the Quest progress card", handsOff = true, run = function(r)
+			-- (Card Vision is Visions': left out (Load Visions unticked), no cards. Run qfe27.)
+			r:Require(ns.Cards ~= nil, "Visions loaded (Load Visions ticked): Card Vision is part of it")
 			if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 			r:Set("cards", true)
 			r:Set(STORY_TAB, true)
@@ -318,6 +322,8 @@ ns.TestKit.Define({
 			ns.Cards.Cut("questProgress")
 		end },
 		{ key = "errorline", title = "the game's red error line as the Error messages card", handsOff = true, run = function(r)
+			-- (Card Vision is Visions': left out (Load Visions unticked), no cards. Run qfe27.)
+			r:Require(ns.Cards ~= nil, "Visions loaded (Load Visions ticked): Card Vision is part of it")
 			if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 			if not (Cinematic_ToggleLetterbox and ns.LetterboxUp) then
 				return r:Skip("Atmosphere left out (Modules.lua): no letterbox to test")
@@ -387,6 +393,33 @@ ns.TestKit.Define({
 			r:Verdict(card and card.id == "error" and card.name == text and not GameLineShown(text, kind),
 				"a newer line replaces it, the game's line gone")
 			ns.Cards.Cut("error")
+			-- (Hide error messages' Out of combat box ticked: the game's line hidden
+			-- by us and no card for it, letterbox up. Fix card
+			-- Tools/audits/2026-12-09-error-card-hidden.md; ledger
+			-- Tools/tests/card-events-tab.md.)
+			if ns.ModuleLoaded and not ns.ModuleLoaded("qol") then
+				r:Log("Quality of Life left out: the hide box reads off, its check left out")
+			else
+				r:Set("handleQuality", true)
+				r:Set("hideErrorsOutOfCombat", true)
+				local t = GetTime()
+				r:WaitFor(nil, { handsOff = true, check = function() return ns.errorsHiddenByUs or GetTime() - t > 3 end })
+				r:Log(("hide box ticked: hidden by us %s, the game's error frame's alpha %.2f"):format(
+					tostring(ns.errorsHiddenByUs), UIErrorsFrame:GetAlpha()))
+				if not ns.errorsHiddenByUs then
+					r:Fail("the hide box didn't hide the game's red lines within 3 s: no card check")
+				else
+					text, kind = Red("LE_GAME_ERR_ABILITY_COOLDOWN", _G.ERR_ABILITY_COOLDOWN)
+					r:Sleep(0.6)
+					card = Say("hide box ticked", text, kind)
+					r:Verdict(not (card and card.id == "error") and UIErrorsFrame:GetAlpha() == 0,
+						"Hide error messages ticked: no Error messages card, the game's red lines still hidden")
+				end
+				r:Set("hideErrorsOutOfCombat", false)
+				t = GetTime()
+				r:WaitFor(nil, { handsOff = true, check = function() return not ns.errorsHiddenByUs or GetTime() - t > 3 end })
+				ns.Cards.Cut("error")
+			end
 			if raised then
 				Cinematic_ToggleLetterbox()
 				local t = GetTime()
@@ -407,6 +440,8 @@ ns.TestKit.Define({
 		-- CineMode off only. The same line three times, through the game's own
 		-- event handler, in CineMode.)
 		{ key = "errorcine", title = "in CineMode: \"You cannot attack that target.\" three times as the Error messages card", handsOff = true, run = function(r)
+			-- (Card Vision is Visions': left out (Load Visions unticked), no cards. Run qfe27.)
+			r:Require(ns.Cards ~= nil, "Visions loaded (Load Visions ticked): Card Vision is part of it")
 			if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 			if not (ns.LetterboxUp and _G.Cinematic_ToggleCineMode and ns.IsCineModeOn) then
 				return r:Skip("no letterbox or CineMode toggle in this build")
