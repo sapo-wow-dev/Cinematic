@@ -9411,3 +9411,213 @@ if ns.TestKit then ns.TestKit.Define({
 		end },
 	},
 }) end
+
+-- shoulderglide (2026-12-09): the talk turn and the enemy turn glide, no
+-- steps. v2.1.45-48 wrote their strengths in 20 steps of 0.05 and a player
+-- saw the turn to an NPC "stutter steps very badly" (the game's focus
+-- follows the strength ~0.1-0.2 s behind, the "ramp" map run). An addon
+-- can't read where the camera looks (only GetPlayerFacing), so: every
+-- strength the Shoulder Cam writes is logged with its time and cost (a
+-- wrapper on ns.NoteOwnCameraWrite, which Write calls right before its
+-- SetCVar, and a post-hook on SetCVar), judged against the smooth curve,
+-- and you say what you saw. Ledger Tools/tests/shoulder-turn-glide.md.
+do
+	local TURN_CVARS = {
+		test_cameraTargetFocusInteractStrengthYaw = { "talk", 1 },
+		test_cameraTargetFocusEnemyStrengthYaw = { "enemy", 0.5 },
+	}
+	local PITCH_CVARS = { test_cameraTargetFocusInteractStrengthPitch = true, test_cameraTargetFocusEnemyStrengthPitch = true }
+	local rec -- { writes = { { t, cvar, value, ms } }, pending = { cvar, value, at } }
+	local hooked
+	local function Hook()
+		if hooked then return end
+		hooked = true
+		hooksecurefunc("SetCVar", function(cvar)
+			local p = rec and rec.pending
+			if p and p.cvar == cvar then
+				p.ms = debugprofilestop() - p.at
+				rec.pending = nil
+			end
+		end)
+	end
+	local function Start()
+		Hook()
+		rec = { writes = {}, frames = 0, began = GetTime() }
+		local note = ns.NoteOwnCameraWrite
+		rec.note = note
+		ns.NoteOwnCameraWrite = function(cvar, value, ...)
+			if rec and (TURN_CVARS[cvar] or PITCH_CVARS[cvar]) then
+				local w = { t = GetTime(), cvar = cvar, value = tonumber(value) or -1 }
+				rec.writes[#rec.writes + 1] = w
+				rec.pending = { cvar = cvar, at = debugprofilestop(), w = w }
+				w.p = rec.pending
+			end
+			if note then return note(cvar, value, ...) end
+		end
+	end
+	local function Stop()
+		if rec and rec.note ~= nil then ns.NoteOwnCameraWrite = rec.note end
+		local was = rec
+		rec = nil
+		return was
+	end
+	-- One ease (in or back) of one turn: its writes, the biggest change in
+	-- one write as a share of full, writes a second against the frame rate.
+	-- part "in": up to its first write at full; "back": from its last one
+	-- at full (a talk's close is held while it glides back, so the window's
+	-- MERCHANT_CLOSED comes after the glide: run q3348 judged an empty
+	-- "back" from it).
+	local function Judge(r, label, from, to, cvar, part)
+		local kind, full = TURN_CVARS[cvar][1], TURN_CVARS[cvar][2]
+		local list, all, ms = {}, 0, 0
+		for _, w in ipairs(from.writes) do
+			if w.t >= to[1] and w.t <= to[2] then
+				all = all + 1
+				ms = ms + (w.p and w.p.ms or 0)
+				if w.cvar == cvar then list[#list + 1] = w end
+			end
+		end
+		if part then
+			local first, last
+			for i, w in ipairs(list) do
+				if w.value >= full - 0.0015 then first, last = first or i, i end
+			end
+			if first then
+				local cut = {}
+				for i = part == "in" and 1 or last, part == "in" and first or #list do cut[#cut + 1] = list[i] end
+				list = cut
+			end
+		end
+		if #list < 2 then
+			r:Fail(("%s: %d writes of %s seen: the turn didn't run (check the Shoulder Cam is on and the turn here)"):format(
+				label, #list, cvar))
+			return
+		end
+		local jump, jumpAt, longest = 0, 0, 0
+		for i = 2, #list do
+			local d = math.abs(list[i].value - list[i - 1].value) / full
+			if d > jump then jump, jumpAt = d, list[i].t - list[1].t end
+			longest = math.max(longest, list[i].t - list[i - 1].t)
+		end
+		local span = list[#list].t - list[1].t
+		local shown = {}
+		local every = math.max(1, math.floor(#list / 12))
+		for i = 1, #list, every do shown[#shown + 1] = ("%.2f:%.3f"):format(list[i].t - list[1].t, list[i].value) end
+		r:Log(("ANSWER %s (%s turn): %d writes of its turn strength over %.2f s (%.0f a second at %.0f fps), %d of all "
+			.. "four strengths costing %.2f ms in all (%.3f ms a write); biggest change in one write %.3f of full at %.2f s, "
+			.. "longest gap %.3f s; from %.3f to %.3f | %s"):format(label, kind, #list, span, span > 0 and #list / span or 0,
+			GetFramerate() or 0, all, ms, all > 0 and ms / all or 0, jump, jumpAt, longest, list[1].value,
+			list[#list].value, table.concat(shown, " ")))
+		r:Verdict(jump <= 0.04, ("%s: no step: the biggest change in one write is %.3f of full (20 steps were 0.05)"):format(
+			label, jump))
+		r:Verdict(#list >= 30, ("%s: written along the curve, not in steps: %d writes (20 steps gave at most 20)"):format(
+			label, #list))
+	end
+	local function Ask(r, what)
+		local _, answer = r:WaitFor(("Did the %s glide smoothly, both ways (no jumps or stutter)?"):format(what),
+			{ buttons = { "Smooth both ways", "Jumped turning in", "Jumped turning back" } })
+		r:Log(("you saw (%s): %s"):format(what, tostring(answer)))
+		r:Verdict(answer == "Smooth both ways", ("%s: you saw it glide (%s)"):format(what, tostring(answer)))
+	end
+	local OPEN = { "MERCHANT_SHOW", "GOSSIP_SHOW", "QUEST_GREETING", "QUEST_DETAIL", "TRAINER_SHOW",
+		"PLAYER_INTERACTION_MANAGER_FRAME_SHOW" }
+	local CLOSE = { "MERCHANT_CLOSED", "GOSSIP_CLOSED", "QUEST_FINISHED", "TRAINER_CLOSED",
+		"PLAYER_INTERACTION_MANAGER_FRAME_HIDE" }
+	local function Debug() return ns.GetShoulderCamDebug and ns.GetShoulderCamDebug() or {} end
+	local function Enemy()
+		return UnitExists("target") and ns.Flag(UnitCanAttack("player", "target"))
+			and not ns.Flag(UnitIsDeadOrGhost("target")) or false
+	end
+	ns.TestKit.Define({ name = "shoulderglide", key = "shoulderGlideTest", title = "Shoulder Cam turns glide",
+		about = "the turn to an NPC you talk to and to an enemy you target glide, no steps: every strength written, and what you saw",
+		needs = "on foot, out of a fight, a vendor (or any NPC with a window) and an enemy mob near",
+		gamepad = false, files = { "Camera/ShoulderCam.lua" },
+		cvars = { "test_cameraOverShoulder", "test_cameraTargetFocusInteractEnable", "test_cameraTargetFocusEnemyEnable" },
+		settings = { "shoulderCam", "shoulderCamAlways", "shoulderCamTalkTurn", "shoulderCamTalkTurnAlways",
+			"shoulderCamTalkIn", "shoulderCamTalkOut", "shoulderCamTargetTurn", "shoulderCamTargetTurnAlways",
+			"shoulderCamTalkTime", "shoulderCamTargetBack" },
+		context = function()
+			local d = Debug()
+			return ("shoulder %s applied %s paused %s | talk turn %s, target turn %s | strength curve at 0.5: %s"):format(
+				Text(d.setting), Text(d.applied), Text(d.paused), Text(d.talkTurn), Text(d.targetTurn),
+				Text(ns.ShoulderTurnStrength and ns.ShoulderTurnStrength(0.5)))
+		end,
+		putBack = function()
+			Stop()
+			if ns.ApplyShoulderCam then pcall(ns.ApplyShoulderCam) end
+			return "the strength log stopped, the Shoulder Cam applied again"
+		end,
+		steps = {
+			{ key = "setup", title = "Shoulder Cam on, both turns on everywhere, 3 s each way", handsOff = true,
+				run = function(r)
+					if not (ns.ShoulderCamUnlocked and ns.ShoulderCamUnlocked()) then
+						return r:Skip("the Shoulder Cam isn't unlocked on this client (its experimental agree)")
+					end
+					r:Set("shoulderCam", true)
+					r:Set("shoulderCamAlways", true)
+					r:Set("shoulderCamTalkTurn", true)
+					r:Set("shoulderCamTalkTurnAlways", true)
+					r:Set("shoulderCamTargetTurn", true)
+					r:Set("shoulderCamTargetTurnAlways", true)
+					for _, key in ipairs({ "shoulderCamTalkIn", "shoulderCamTalkOut", "shoulderCamTalkTime",
+						"shoulderCamTargetBack" }) do
+						r:Set(key, 3)
+					end
+					if ns.ApplyShoulderCam then ns.ApplyShoulderCam() end
+					r:Sleep(1)
+					local curve = {}
+					for i = 0, 10 do curve[#curve + 1] = ("%.3f"):format(ns.ShoulderTurnStrength(i / 10)) end
+					r:Log("the strength curve at 0, 0.1 ... 1: " .. table.concat(curve, " "))
+					local d = Debug()
+					r:Verdict(d.applied and d.paused == "no", ("the Shoulder Cam is on and not paused (applied %s, paused %s)"):format(
+						Text(d.applied), Text(d.paused)))
+					-- (Steps would put 0.45 at 0.45 or 0.5: the curve's own value is 0.425.)
+					r:Verdict(math.abs(ns.ShoulderTurnStrength(0.45) - 0.42525) < 0.0005, ("the strength is the smooth curve "
+						.. "(0.45 -> %.4f, 20 steps gave 0.45)"):format(ns.ShoulderTurnStrength(0.45)))
+				end },
+			{ key = "talk", title = "the turn to a vendor and back", run = function(r)
+				if InCombatLockdown() then r:WaitFor("Leave the fight first.", { events = { "PLAYER_REGEN_ENABLED" } }) end
+				Start()
+				r:WaitFor("Right-click a vendor (any NPC with a window), well off to one side of the screen. Then hands off.",
+					{ events = OPEN })
+				local opened = GetTime()
+				r:Prompt("Hands off: watch the camera turn to them (4 s).", nil, 5, nil, true)
+				r:Sleep(4)
+				r:Log(("4 s after the window opened: talk share %s, its strength %s"):format(Text(Debug().talkShare),
+					Text(Debug().focusYaw)))
+				r:WaitFor("Now close the window (Esc or its X), then hands off: watch it glide back.", { events = CLOSE })
+				local closed = GetTime()
+				r:Prompt("Hands off: the glide back (4 s).", nil, 5, nil, true)
+				r:Sleep(4.5)
+				local got = Stop()
+				r:Log(("talk: %d strength writes in all; back at %s"):format(#got.writes, Text(Debug().focusYaw)))
+				Judge(r, "turn to the vendor", got, { opened - 0.2, closed + 4.5 }, "test_cameraTargetFocusInteractStrengthYaw", "in")
+				Judge(r, "glide back from the vendor", got, { opened - 0.2, closed + 4.5 }, "test_cameraTargetFocusInteractStrengthYaw",
+					"back")
+				Ask(r, "turn to the vendor")
+			end },
+			{ key = "enemy", title = "the turn to an enemy you target and back", run = function(r)
+				if InCombatLockdown() then r:WaitFor("Leave the fight first.", { events = { "PLAYER_REGEN_ENABLED" } }) end
+				if Enemy() then r:WaitFor("Clear your target (Esc) first.", { check = function() return not Enemy() end }) end
+				r:Sleep(1)
+				Start()
+				r:WaitFor("Target an enemy mob (click it, or Tab) well off to one side of the screen. Don't attack. Then hands off.",
+					{ check = Enemy })
+				local targeted = GetTime()
+				r:Prompt("Hands off: watch the camera turn to it (4 s).", nil, 5, nil, true)
+				r:Sleep(4)
+				r:Log(("4 s after targeting: aim share %s, its strength %s"):format(Text(Debug().aimShare),
+					Text(Debug().enemyYaw)))
+				r:WaitFor("Now clear your target (Esc), then hands off: watch it glide back.",
+					{ check = function() return not Enemy() end })
+				local cleared = GetTime()
+				r:Prompt("Hands off: the glide back (4 s).", nil, 5, nil, true)
+				r:Sleep(4.5)
+				local got = Stop()
+				Judge(r, "turn to the enemy", got, { targeted - 0.2, cleared }, "test_cameraTargetFocusEnemyStrengthYaw")
+				Judge(r, "glide back from the enemy", got, { cleared, cleared + 4.5 }, "test_cameraTargetFocusEnemyStrengthYaw")
+				Ask(r, "turn to the enemy")
+			end },
+		},
+	})
+end
