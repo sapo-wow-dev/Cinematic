@@ -15805,6 +15805,12 @@ do
 				SetOrder(order)
 				preview:Pick(new)
 			end
+			-- (The row actions as the grid's buttons call them, for offline tests
+			-- (Tools/offline/markrownamematrix.lua). Dev copy only.)
+			if ns.isDev then
+				ns.markRowActions = { Add = AddRow, Remove = RemoveRow, Retype = RetypeRow, Copy = CopyRow,
+					Free = FreeRow, PickOf = PickOf }
+			end
 
 			-- Look: a Look panel, as the Style pages': the bar's texture and
 			-- border, the name's font, size, outline and shadow; and beside it
