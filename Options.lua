@@ -15405,6 +15405,11 @@ do
 				end
 				db.frameRules = db.frameRules or {}
 				db.frameRules[id .. "When"] = rule
+				-- (No name of its own, as any new row: not a removed one's left
+				-- saved, nor a default row's ("" for those: Core's
+				-- SMART_ROW_NAMES). The user 2026-12-09: "Start blank".)
+				db.markNames = db.markNames or {}
+				db.markNames[id] = ns.SMART_ROW_NAMES[id] and "" or nil
 				local order = Order()
 				local at = #order + 1
 				for i, each in ipairs(order) do
@@ -15764,6 +15769,8 @@ do
 				db.markNames = db.markNames or {}
 				local own = db.markNames[id]
 				if own == nil then own = ns.SMART_ROW_NAMES[id] end -- (a default row's name goes with it)
+				-- (None to carry onto a default row's id: blank, not its default name.)
+				if own == nil and ns.SMART_ROW_NAMES[new] then own = "" end
 				db.markNames[new], db.markNames[id] = own, nil
 				opened[new], opened[id] = opened[id], nil
 				local order = Order()
@@ -15794,7 +15801,8 @@ do
 				if type(db.frameRules) == "table" then db.frameRules[new .. "When"] = db.frameRules[id .. "When"] end
 				db.markNames = db.markNames or {}
 				local own = ns.MarkRowOwnName(db, id)
-				db.markNames[new] = own and (L["%s (copy)"]):format(own):sub(1, 40) or nil
+				db.markNames[new] = own and (L["%s (copy)"]):format(own):sub(1, 40)
+					or (ns.SMART_ROW_NAMES[new] and "" or nil) -- (blank on a default row's id too)
 				local order = Order()
 				local at = #order + 1
 				for i, each in ipairs(order) do
