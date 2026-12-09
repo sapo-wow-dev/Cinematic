@@ -39,7 +39,10 @@ local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function
 		if type(rel) == "table" then points[self] = { rel = rel, x = tonumber(x) or 0 } end		if setPoint then return setPoint(self, point, rel, relPoint, x, ...) end
 	end
 	rawset(_G, "CinematicDB", leaveOut and { loadVisions = false, loadAtmosphere = false, loadQoL = false }
-		or saved == "style" and { loadStyle = false } or nil)
+		or saved == "style" and { loadStyle = false }
+		-- (Every part loaded: a fresh install with Load Quality of Life ticked, as
+		-- check.lua. A new install starts without it since 2026-12-09, OFF_FOR_NEW.)
+		or { loadQoL = true, resetKept = true })
 	local ids = 0
 	local function New(name, parent)
 		ids = ids + 1
