@@ -3,10 +3,12 @@
 -- Every SetCVar costs the game ~0.7 ms (its CVAR_UPDATE listeners: the XP
 -- bar redraws), and each one woke our update tick's second half, the camera
 -- director, the Shoulder Cam's self select and its resting driver. Checked:
---   1. The Shoulder Cam's turn strengths (talk turn, target turn) go in
---      steps (ns.ShoulderTurnStrength): 0 and 1 exact, never down on the way
---      up, a 3 s ease at 60 fps far fewer distinct values (each one a write)
---      than at 3 decimals.
+--   1. The Shoulder Cam's turn strengths (talk turn, target turn) follow
+--      their smooth curve (ns.ShoulderTurnStrength), NOT steps: the game's
+--      focus follows the strength, so a step is a snap on screen (20 steps,
+--      v2.1.45-v2.1.48, made both turns stutter: a player's report
+--      2026-12-09). 0 and 1 exact, never down on the way up, no frame of a
+--      3 s ease at 60 fps moving it more than the curve does.
 --   2. Our own camera writes known (ns.IsOwnCameraWrite): ours while the
 --      setting holds what we wrote, any case of its name; not once someone
 --      else changed it; never a setting we never wrote; not with
@@ -59,30 +61,31 @@ end)
 -- luacheck: pop
 ns.perfOld = nil
 
--- 1. Turn strengths in steps.
+-- 1. Turn strengths on their smooth curve, not in steps.
 do
 	local Strength = ns.ShoulderTurnStrength
 	Check(type(Strength) == "function", "ns.ShoulderTurnStrength there")
 	if Strength then
 		Check(Strength(0) == 0 and Strength(1) == 1, ("0 -> %s, 1 -> %s (exact ends)"):format(Strength(0), Strength(1)))
-		local function Ease(old)
-			ns.perfOld = old and { shoulderTurnSteps = true } or nil
-			local seen, writes, last, down = {}, 0, nil, false
-			for i = 0, 180 do -- (3 s at 60 fps)
-				local k = Strength(i / 180)
-				local text = ("%.3f"):format(k * 1) -- (talk yaw 1; as SetTalkShare formats it)
-				if text ~= last then writes, last = writes + 1, text end
-				if seen.k and k < seen.k then down = true end
-				seen.k = k
+		local frames, worst, off, last, down, values, text = 180, 0, 0, nil, false, 0, nil
+		for i = 0, frames do -- (3 s at 60 fps)
+			local share = i / frames
+			local k = Strength(share)
+			local curve = share * share * (3 - 2 * share)
+			off = math.max(off, math.abs(k - curve))
+			if last then
+				if k < last then down = true end
+				worst = math.max(worst, k - last)
 			end
-			ns.perfOld = nil
-			return writes, down
+			last = k
+			local now = ("%.3f"):format(k) -- (talk yaw 1; as SetTalkShare formats it)
+			if now ~= text then values, text = values + 1, now end
 		end
-		local oldWrites = Ease(true)
-		local newWrites, down = Ease(false)
-		Check(newWrites <= 21 and newWrites * 4 <= oldWrites,
-			("a 3 s turn: %d writes a setting (was %d)"):format(newWrites, oldWrites))
+		-- (The curve's steepest frame is 1.5/180 ~= 0.0083; a 0.05 step is 6 times that.)
+		Check(off < 1e-9 and worst <= 1.5 / frames + 1e-9,
+			("smooth: at most %.4f a frame, %.4f off the curve (steps would be 0.05)"):format(worst, off))
 		Check(not down, "the strength never goes down on the way up")
+		Check(values > 100, ("a 3 s turn: %d values a setting (each a write; a step's ~21 stutters)"):format(values))
 	end
 	local text = Read("Camera/ShoulderCam.lua")
 	local talk = text:match("local function SetTalkShare%(yours, share%)%s*local k = ([%w_.]+)%(share%)")

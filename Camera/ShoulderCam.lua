@@ -1080,17 +1080,18 @@ local function TalkingToLiving()
 	return true
 end
 
--- The turns' strengths go in TURN_STEPS steps, not every frame's: at 3
--- decimals nearly every frame of a 3 s ease was a new value, two settings a
--- frame (~360 writes a turn), each a SetCVar with a console line and the
--- game's CVAR_UPDATE listeners (/perf 2026-12-06). A strength is how hard the
--- game turns the view, not where it is: a step changes the pace, not the
--- view. 0 and 1 stay exact. (ns.perfOld.shoulderTurnSteps: every frame.)
+-- The turns' strength along its eased curve, every frame's own (at 3
+-- decimals, Write skips a value already there): ~180 writes a setting over a
+-- 3 s turn, ~0.47 ms each (q0b21), only while a turn eases in or out.
+-- NOT in steps: a strength is WHERE the view is, not how fast it gets there.
+-- The game's focus follows it ~0.1-0.2 s behind (the "ramp" map run,
+-- 2026-11-11, Tools/shoulder-test-plan.md), so each step was its own 0.2 s
+-- snap. 20 steps (v2.1.45-v2.1.48, /perf 2026-12-06) made both turns
+-- stutter: a player's report 2026-12-09, gone on rolling back to v2.1.41.
+-- Fewer writes would need a test that shows the turn still glides.
 -- (On ns, not a local: this file's at the 200 locals cap.)
 function ns.ShoulderTurnStrength(share)
-	local k = share * share * (3 - 2 * share)
-	if ns.perfOld and ns.perfOld.shoulderTurnSteps then return k end
-	return math.floor(k * 20 + 0.5) / 20 -- (20 steps)
+	return share * share * (3 - 2 * share)
 end
 
 local function SetTalkShare(yours, share)

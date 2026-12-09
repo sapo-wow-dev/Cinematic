@@ -51,3 +51,6 @@ the target turn's at 15/30/60/120 were 0.01/0.04/0.13/0.37, now 0.00/0.03/0.12/0
 
 ## Risk
 low-medium: everyone with a camera on. The turns' steps and the scripts' least step could show as small changes of pace (unseen at 0.05 steps offline; the game's low speeds are coarse anyway, forever.moveview.low-speed-coarse); needs eyes in game. A missed wake: a change of ours that another feature should hear (none found: no listener reads these settings for anything but its own wake). Pinned offline: the matrices above; in game: /cine debug perf camwrites (writes a second and a write's cost, old against new).
+
+## Correction (2026-12-09)
+Fix (a), the turns' strengths in 20 steps, is undone. It made both turns stutter in game (a player's report, gone on rolling back to v2.1.41). The "After" above was wrong: a strength is where the view is, not its turning pace. The game's focus follows it ~0.1-0.2 s behind (the "ramp" map run, 2026-11-11), so each step was a 0.2 s snap. The risk line's "needs eyes in game" was never done: the in-game run (q0b21) measured writes, not the look. Back to the smooth curve; shoulderdrivematrix's talk and enemy cells re-pinned to it (the user's OK); camwrites.lua check 1 now fails on steps. Perf ledger row 63. Fixes (b)-(e) stand.
