@@ -30,6 +30,10 @@
 --                kept through the game's own re-layout (debuff padding CVar),
 --                no layout errors, switch off: all back (shot)
 --   8 layoutfight (optional, Skip step) attack a mob: kept in a fight, no errors
+--   colors       (hands off, 30 s near mobs and players) every color a plate's
+--                bar can take: named threat colors, class + faction colors,
+--                the plate options that pick, each selection type's color
+--                (plain + extended) and each bar color seen, with its unit
 -- Into CinematicDB.plateMatchTestLog. Dev copy only.
 local _, ns = ...
 
@@ -4168,6 +4172,121 @@ ns.TestKit.Define({
 			r:Verdict(ir and barL and ir <= barL + 0.5, ("Left: the icon's right %s left of the bar's left %s"):format(S(ir), S(barL)))
 			holder.PickSample(1)
 			page.Redraw()
+		end },
+		-- Every color a plate's bar can take (CompactUnitFrame_UpdateHealthColor
+		-- in the game's own UI code picks one by rules; the values are made by
+		-- the game, not in its Lua). Named colors, class and faction colors,
+		-- the plate options that choose, then 30 s of every unit on a plate:
+		-- each selection type's color, plain and extended, and each bar color
+		-- seen with the unit it was on. Asked 2026-12-08.
+		{ key = "colors", title = "every nameplate color: named, class, each unit's selection color (30 s, stand near mobs and players)",
+			handsOff = true, seconds = 32, run = function(r)
+			local function C(v)
+				if issecretvalue and issecretvalue(v) then return "secret" end
+				return type(v) == "number" and ("%.3f"):format(v) or tostring(v)
+			end
+			local function RGB(cr, cg, cb, ca) return ("%s %s %s %s"):format(C(cr), C(cg), C(cb), C(ca)) end
+			for _, name in ipairs({ "GAINING_THREAT_COLOR", "HIGH_THREAT_COLOR", "NO_THREAT_COLOR",
+				"PLAYER_NAMEPLATE_ALTERNATE_HEALTH_COLOR" }) do
+				local color = _G[name]
+				r:Log(("  named %s: %s"):format(name, type(color) == "table" and color.GetRGBA
+					and RGB(color:GetRGBA()) or ("missing (" .. type(color) .. ")")))
+			end
+			local threatColor = _G.GetThreatStatusColor
+			if threatColor then
+				for status = 0, 3 do r:Log(("  GetThreatStatusColor(%d): %s"):format(status, RGB(threatColor(status)))) end
+			end
+			local okRule, ruleOn = pcall(function()
+				return _G.C_GameRules.IsGameRuleActive(Enum.GameRule.PlayerNameplateAlternateHealthColor)
+			end)
+			r:Log("  game rule PlayerNameplateAlternateHealthColor: " .. (okRule and C(ruleOn) or "err " .. tostring(ruleOn)))
+			local classes = {}
+			for class in pairs(RAID_CLASS_COLORS or {}) do classes[#classes + 1] = class end
+			table.sort(classes)
+			for _, class in ipairs(classes) do
+				local color = RAID_CLASS_COLORS[class]
+				r:Log(("  class %s: %s %s %s"):format(class, C(color.r), C(color.g), C(color.b)))
+			end
+			for reaction = 1, 8 do
+				local color = _G.FACTION_BAR_COLORS and _G.FACTION_BAR_COLORS[reaction]
+				if color then r:Log(("  FACTION_BAR_COLORS[%d]: %s %s %s"):format(reaction, C(color.r), C(color.g), C(color.b))) end
+			end
+			local FLAGS = { "useClassColors", "colorHealthBySelection", "colorHealthWithExtendedColors",
+				"considerSelectionInCombatAsHostile", "brightenFriendlyPlayerHealth", "greyOutWhenTapDenied",
+				"allowClassColorsForNPCs", "healthBarColorOverride" }
+			for _, which in ipairs({ "NamePlateEnemyFrameOptions", "NamePlateFriendlyFrameOptions" }) do
+				local options, parts = _G[which], {}
+				for _, flag in ipairs(FLAGS) do parts[#parts + 1] = flag .. "=" .. C(options and options[flag]) end
+				r:Log(("  %s: %s"):format(which, options and table.concat(parts, " ") or "missing"))
+			end
+			r:Log(("  CVars: nameplateShowClassColor %s, nameplateShowFriendlyClassColor %s"):format(
+				tostring(GetCVar("nameplateShowClassColor")), tostring(GetCVar("nameplateShowFriendlyClassColor"))))
+
+			local selections, bars, units = {}, {}, 0
+			local function Who(unit)
+				local okR, reaction = pcall(UnitReaction, "player", unit)
+				-- (PvP, party, guild: run qd2c6 saw two friendly players on type 3 and 5)
+				local okG, guild = pcall(function()
+					local theirs = GetGuildInfo(unit)
+					if issecretvalue and issecretvalue(theirs) then return "secret" end
+					return theirs and (theirs == GetGuildInfo("player") and "same as yours" or "other") or "none"
+				end)
+				return ("%s, reaction %s, player %s, tap denied %s, dead %s, attackable %s, pvp %s, party %s, guild %s"):format(
+					C(UnitName(unit)), okR and C(reaction) or "err", C(UnitIsPlayer(unit)), C(UnitIsTapDenied(unit)),
+					C(UnitIsDead(unit)), C(UnitCanAttack("player", unit)), C(UnitIsPVP(unit)), C(UnitInParty(unit)),
+					okG and guild or "err")
+			end
+			local function Sample(unit, plate)
+				if not UnitExists(unit) then return end
+				units = units + 1
+				for _, extended in ipairs({ false, true }) do
+					local okT, kind = true, "no UnitSelectionType"
+					if _G.UnitSelectionType then okT, kind = pcall(_G.UnitSelectionType, unit, extended) end
+					local key = (okT and C(kind) or "err") .. (extended and " extended" or " plain")
+					if not selections[key] then
+						local okC, cr, cg, cb, ca = pcall(UnitSelectionColor, unit, extended)
+						selections[key] = true
+						r:Log(("  selection type %s: %s (%s: %s)"):format(key, okC and RGB(cr, cg, cb, ca) or "err " .. tostring(cr),
+							unit, Who(unit)))
+					end
+				end
+				local bar = plate and plate.UnitFrame and plate.UnitFrame.healthBar
+				if bar then
+					local barColor = RGB(bar:GetStatusBarColor())
+					if not bars[barColor] then
+						bars[barColor] = true
+						r:Log(("  plate bar color %s (%s: %s)"):format(barColor, unit, Who(unit)))
+					end
+				end
+			end
+			-- (Out of town: run q928b, asked for outside a town, ran in Stormwind and
+			-- saw only friendly units. The 30 s start once you're out of a rest area.)
+			if IsResting() then
+				r:WaitFor("Leave town: go where neutral mobs, guards and players are (the 30 s start outside)",
+					{ check = function() return not IsResting() and "out" end })
+			end
+			r:Log("  sampled at: " .. tostring(GetZoneText()) .. ", resting " .. tostring(IsResting()))
+			Sample("player")
+			-- (Forever's plates keep their unit in unitToken, Blizzard_NamePlateBase;
+			-- namePlateUnitToken alone read no plate, run q931c.)
+			local most, noUnit = 0, 0
+			for _ = 1, 30 do
+				Sample("target")
+				local okP, plates = pcall(C_NamePlate.GetNamePlates)
+				plates = okP and plates or {}
+				if #plates > most then most = #plates end
+				for _, plate in ipairs(plates) do
+					local unit = plate.namePlateUnitToken or plate.unitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+					if unit then Sample(unit, plate) else noUnit = noUnit + 1 end
+				end
+				r:Sleep(1)
+			end
+			r:Log(("  plates: at most %d at once, %d plate reads with no unit"):format(most, noUnit))
+			local nSel, nBars = 0, 0
+			for _ in pairs(selections) do nSel = nSel + 1 end
+			for _ in pairs(bars) do nBars = nBars + 1 end
+			r:Log(("  %d unit reads, %d selection types (plain + extended), %d bar colors"):format(units, nSel, nBars))
+			r:Verdict(nSel > 2 and nBars > 0, ("selection colors read: %d types, %d plate bar colors"):format(nSel, nBars))
 		end },
 	},
 })
