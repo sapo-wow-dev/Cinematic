@@ -149,9 +149,10 @@ def assets_of(shots):
 # The Menu Lab's states (--menu-all): each a load of its own (the language and
 # the gamepad UI are read as the addon loads).
 # (German: the longest words; Russian: Cyrillic; Chinese: characters as wide as
-# the font, breaking anywhere.)
+# the font, breaking anywhere. long: every word 40% longer, menu_dump.lua's
+# Long, the welcome window only: its fit before its translations exist.)
 MENU_STATES = [("forever", ""), ("retail", ""), ("forever", "gamepad"), ("forever", "lang=deDE"),
-               ("forever", "lang=ruRU"), ("forever", "lang=zhCN")]
+               ("forever", "lang=ruRU"), ("forever", "lang=zhCN"), ("forever", "lang=long,only=welcome")]
 
 
 def menu_name(client, state):

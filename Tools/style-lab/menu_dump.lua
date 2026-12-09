@@ -9,7 +9,8 @@
 --
 --   python -I Tools/offline/run.py Tools/style-lab/menu_dump.lua <client> <out.json> [state]
 --
--- state: comma list, any of lang=deDE (the menu's language), gamepad (the
+-- state: comma list, any of lang=deDE (the menu's language; lang=long: English
+-- with every word 40% longer, for a fit check before translations), gamepad (the
 -- gamepad UI on), cine (CineMode on), only=<words> (pages whose name has them),
 -- on=<key> (a saved setting turned on, a page's switch: on=cameraModes draws
 -- Camera's General with its cameras, not its "is off" card; more than one:
@@ -272,7 +273,32 @@ local function MoreLayout(w)
 	}
 end
 
-local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function(w)
+-- lang=long: English with every word of 3+ letters made 40% longer (about
+-- German's length over English, its compounds too), cached so a key always
+-- reads the same, for a fit check before the translations exist. Text with
+-- the game's codes (|c, |T, paths) is left as it is.
+local LONG = {}
+local function Long(text)
+	if LONG[text] then return LONG[text] end
+	local out = text
+	if not text:find("[|\\]") then
+		out = text:gsub("%f[%a](%a%a%a+)", function(word) return word .. word:sub(1, math.ceil(#word * 0.4)) end)
+	end
+	LONG[text] = out
+	return out
+end
+local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function(w, addonNs)
+	if state.lang == "long" then
+		-- (Locales.lua makes ns.L once: its English fallback made long as it's made.)
+		setmetatable(addonNs, { __newindex = function(t, k, v)
+			if k == "L" and type(v) == "table" then
+				setmetatable(v, { __index = function(_, key)
+					return type(key) == "string" and Long(key) or key
+				end })
+			end
+			rawset(t, k, v)
+		end })
+	end
 	F.Install(w)
 	MoreLayout(w)
 	rawset(_G, "CreateFontFamily", false)
@@ -284,7 +310,7 @@ local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", fun
 	_G.GetGameTime = function() return 12, 0 end -- (noon: Time of Day's title compares the hour)
 	_G.InputUtil = { IsGamepadUIEnabled = function() return state.gamepad end }
 	_G.PANEL_BACKGROUND_COLOR = { GetRGB = function() return 0.12, 0.12, 0.13 end }
-	if state.lang then rawset(_G, "CinematicDB", { language = state.lang }) end
+	if state.lang then rawset(_G, "CinematicDB", { language = state.lang == "long" and "enUS" or state.lang }) end
 	MakeWindow()
 	MakeSettings(w.Stub)
 end)

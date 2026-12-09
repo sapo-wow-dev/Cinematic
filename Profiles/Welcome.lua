@@ -191,6 +191,48 @@ local function Text(parent, font, text, color, width)
 	return s
 end
 
+-- Labels side by side (a page's card titles, its row names), each with the
+-- width it has (s.fitW) and the lines (s.fitLines, else one): where one runs
+-- past them (a translation,
+-- German's long words), all of them take the next smaller of the game's fonts
+-- given, together, till each fits; past the last, cut as before. The same size
+-- for all, so a long one doesn't sit small beside its neighbours. Font
+-- objects, never SetFont, so Cyrillic and CJK keep their letters, and the text
+-- set again after each (a font changed under set text shows boxes:
+-- Locales.lua). Cost: once per label as the window's built.
+local function Wide(s)
+	return s.GetUnboundedStringWidth and s:GetUnboundedStringWidth() or s:GetStringWidth()
+end
+-- (Two lines: the whole a little under twice the width, as words wrap whole,
+-- and its longest word within one line.)
+local function Fits(s)
+	local lines = s.fitLines or 1
+	if lines == 1 then return Wide(s) <= s.fitW end
+	if Wide(s) > s.fitW * lines * 0.85 then return false end
+	local text, fits = s:GetText(), true
+	for word in text:gmatch("%S+") do
+		s:SetText(word)
+		if Wide(s) > s.fitW then fits = false break end
+	end
+	s:SetText(text)
+	return fits
+end
+local function FitTogether(labels, ...)
+	for i = 1, select("#", ...) do
+		local fits = true
+		for _, s in ipairs(labels) do
+			if not Fits(s) then fits = false break end
+		end
+		if fits then return end
+		for _, s in ipairs(labels) do
+			local text, r, g, b = s:GetText(), s:GetTextColor()
+			s:SetFontObject(select(i, ...))
+			s:SetText(text)
+			Color(s, { r, g, b })
+		end
+	end
+end
+
 local function Rounded(parent, texture)
 	if not parent.CreateMaskTexture then return end
 	local mask = parent:CreateMaskTexture()
@@ -2713,6 +2755,7 @@ do
 		row.control = Switch(row, function(on) Change(def.key, on) end)
 		row.control:SetPoint("TOPRIGHT", 0, -2)
 		row.name:SetWidth(ROW_W - x - 40)
+		row.name.fitW = ROW_W - x - 40
 		row.line = Text(row, "GameFontHighlightSmall", "", SOFT, ROW_W - x)
 		row.line:SetSpacing(1)
 		-- The feature's tooltip over the whole row: its name, its switch and its
@@ -2799,6 +2842,7 @@ do
 		card.title:SetPoint("TOPLEFT", 12, -12)
 		card.title:SetWordWrap(false)
 		card.title:SetWidth(CW - 24)
+		card.title.fitW = CW - 24
 		card.rows = {}
 		return card
 	end
@@ -3265,6 +3309,16 @@ do
 			end
 			UI.cards2[i] = card
 		end
+		-- (Both pages' card titles one size, and their row names one size.)
+		local titles, names = {}, {}
+		for _, cards in ipairs({ UI.cards1, UI.cards2 }) do
+			for _, card in ipairs(cards) do
+				titles[#titles + 1] = card.title
+				for _, row in ipairs(card.rows) do names[#names + 1] = row.name end
+			end
+		end
+		FitTogether(titles, "GameFontNormal", "GameFontNormalSmall")
+		FitTogether(names, "GameFontHighlightSmall")
 	end
 	-- The buttons, under the cards. (Page 0's Agree, page 1's Next, page 2's Done.)
 	local Agreed0 -- (below)
@@ -3351,8 +3405,12 @@ do
 			Rounded(card, card.icon)
 			card.title = Text(card, "GameFontNormalLarge", L[info.title], GOLD)
 			card.title:SetPoint("LEFT", card.icon, "RIGHT", 10, 0)
-			card.title:SetWordWrap(false)
+			-- (Two lines beside the icon before a smaller font: 2 x 16 is
+			-- under its 36.)
+			card.title:SetWordWrap(true)
+			card.title:SetMaxLines(2)
 			card.title:SetWidth(CW - 14 - AGREE_ICON - 10 - 12)
+			card.title.fitW, card.title.fitLines = CW - 14 - AGREE_ICON - 10 - 12, 2
 			card.text = Text(card, "GameFontHighlight", L[info.text], SOFT, CW - 28)
 			card.text:SetSpacing(3)
 			card.text:SetPoint("TOPLEFT", card.icon, "BOTTOMLEFT", 0, -12)
@@ -3367,6 +3425,9 @@ do
 			Hover(card, card.Tip)
 			UI.agreeCards[i] = card
 		end
+		local titles = {}
+		for _, card in ipairs(UI.agreeCards) do titles[#titles + 1] = card.title end
+		FitTogether(titles, "GameFontNormal", "GameFontNormalSmall")
 	end
 	-- The agree cards all as tall as the tallest's words; the page's height.
 	function LayAgree()
