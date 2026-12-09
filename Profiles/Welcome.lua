@@ -2426,6 +2426,27 @@ do
 		local choice = ns.GetChoice and ns.GetChoice("layout", "ownprd")
 		return choice ~= nil and choice.client == ns.CLIENT
 	end
+	-- (The Shoulder Cam's layouts bring the personal resource display up in
+	-- fights; in place of your portrait is the UI Auto Fade choice's, which the
+	-- Shoulder Cam profile picks and this window doesn't, so fights showed
+	-- both: the user's shot 2026-12-09. With it: your portrait down in fights
+	-- and with an enemy targeted, not kept up while you recover. Leaving it:
+	-- your portrait back as the defaults have it.)
+	local function PortraitInFights(on)
+		if not on then
+			ns.ApplyModulesLive({ "follow-no-portrait" }, OWN)
+			return
+		end
+		for _, key in ipairs({ "combatShow", "enemyShow" }) do
+			if type(ns.db[key]) == "table" then ns.db[key].player = nil end -- (nil: the row's default)
+		end
+		-- (Written here: "recovering" as a module writes nothing, its rows
+		-- being the defaults' own.)
+		local function Set(key, value) ns.db[key] = value end
+		ns.SetKeepUp(Set, "prHealthPlayer", unpack(ns.KEEP_UP_HEALTH))
+		ns.SetKeepUp(Set, "prPowerPlayer", unpack(ns.KEEP_UP_POWER))
+		Commit()
+	end
 	local function ApplyLayout()
 		local rows = HasLayout()
 		if not (rows or HasOwnPrd()) then return end
@@ -2433,9 +2454,15 @@ do
 		local shoulder = S.shoulder and ns.db.shoulderCam == true and Agreed()
 		local pair = (cine and "cine" or "default") .. "|" .. tostring(shoulder)
 		if pair == S.layoutPair then return end
+		local wasShoulder = S.layoutPair ~= nil and S.layoutPair:find("|true", 1, true) ~= nil
 		S.layoutPair = pair
 		local part = cine and (shoulder and "shoulder" or "retail") or (shoulder and "ownprd" or "own")
 		ns.ApplyPart("layout", part, OWN)
+		if shoulder then
+			PortraitInFights(false)
+		elseif wasShoulder then
+			PortraitInFights(true)
+		end
 	end
 
 	-- Each switch's change, written at once.

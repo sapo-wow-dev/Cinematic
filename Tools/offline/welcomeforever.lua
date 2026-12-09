@@ -514,6 +514,27 @@ do
 	Check("off: no reload asked", not Has(popups, "reload"), table.concat(popups, ","))
 end
 
+-- (The personal resource display in place of your portrait: fights and an
+-- enemy targeted leave the portrait down, and it isn't kept up while you
+-- recover. The welcome's Shoulder Cam layouts only brought the display up,
+-- so fights showed both: the user's shot 2026-12-09.)
+local function PortraitDown(db)
+	return type(db.combatShow) == "table" and db.combatShow.player == false
+		and type(db.enemyShow) == "table" and db.enemyShow.player == false
+		and db.prHealthPlayer == 0 and db.prPowerPlayer == 0
+end
+local function PortraitUp(db)
+	return not (type(db.combatShow) == "table" and db.combatShow.player == false)
+		and not (type(db.enemyShow) == "table" and db.enemyShow.player == false)
+		and db.prHealthPlayer == 1 and db.prPowerPlayer == 1
+end
+local function Shown(db)
+	local c = type(db.combatShow) == "table" and db.combatShow or {}
+	local e = type(db.enemyShow) == "table" and db.enemyShow or {}
+	return ("fights %s, enemy %s, kept up %s/%s"):format(tostring(c.player), tostring(e.player),
+		tostring(db.prHealthPlayer), tostring(db.prPowerPlayer))
+end
+
 -- layout (retail: no Cinematic layout row, Retail Inspired is Forever's; the
 -- Shoulder Cam alone gives your own layout with the personal resource display
 -- on and up in fights, retail's Shoulder Cam profile's ownprd. The row showed
@@ -530,8 +551,10 @@ if CLIENT == "retail" then
 		db.editModeLayout)
 	Check("layout: ... with the personal resource display on, up in fights",
 		db.prdOn == true and type(db.combatShow) == "table" and db.combatShow.prd == true)
+	Check("layout: ... not your portrait", PortraitDown(db), Shown(db))
 	Flip(ns, "shoulder")
 	Check("layout: Shoulder Cam off: your own, no display", db.shoulderCam == false and db.prdOn ~= true)
+	Check("layout: ... your portrait back", PortraitUp(db), Shown(db))
 	Closed(ns)
 else
 	print("== layout")
@@ -541,6 +564,7 @@ else
 	Check("layout: there on Forever", Row(ns, "layout") ~= nil)
 	Flip(ns, "layout")
 	Check("layout: on = Retail Inspired", db.editModeLayout == "Retail Inspired", db.editModeLayout)
+	Check("layout: ... your portrait in fights", PortraitUp(db), Shown(db))
 	-- (Its hover groups go with it, 2026-12-08: Retail group on, Classic off.)
 	local function MenuGroup()
 		for _, group in ipairs(type(db.hoverGroups) == "table" and db.hoverGroups or {}) do
@@ -606,13 +630,23 @@ else
 	Check("layout: nothing asked at the close", #popups == asked, table.concat(popups, ","))
 	Check("layout: Cinematic + Shoulder Cam = the Shoulder Cam layout", db.editModeLayout == "Shoulder Cam",
 		db.editModeLayout)
+	Check("layout: ... the personal resource display, not your portrait, in fights", PortraitDown(db), Shown(db))
 	ns.WelcomeForever.Show()
 	Flip(ns, "layout")
 	Check("layout: off + Shoulder Cam = your own", (db.editModeLayout or "") == "", db.editModeLayout)
 	Check("layout: ... with the personal resource display on, up in fights",
 		db.prdOn == true and type(db.combatShow) == "table" and db.combatShow.prd == true)
+	Check("layout: ... not your portrait", PortraitDown(db), Shown(db))
+	Flip(ns, "layout")
+	Check("layout: on again + Shoulder Cam: still not your portrait", db.editModeLayout == "Shoulder Cam"
+		and PortraitDown(db), Shown(db))
+	Flip(ns, "layout")
 	Flip(ns, "shoulder")
 	Check("layout: Shoulder Cam off: your own, no display", db.shoulderCam == false and db.prdOn ~= true)
+	Check("layout: ... your portrait back", PortraitUp(db), Shown(db))
+	Flip(ns, "layout")
+	Check("layout: Cinematic alone again: your portrait", db.editModeLayout == "Retail Inspired" and PortraitUp(db),
+		Shown(db))
 	Closed(ns)
 end
 

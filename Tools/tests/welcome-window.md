@@ -19,6 +19,7 @@ Code: Profiles/Welcome.lua (the do-block at the end; every Forever and retail pl
 | Q12 | The window closing hides the Shoulder Cam's question, and a yes after the close writes nothing? | both | offline YES | offline `shoulderclose` |
 | Q13 | The switches grey as a fight starts (from PLAYER_REGEN_DISABLED, lockdown still false then), take no clicks, come back after? | both | offline YES; not run in game | offline `fight` |
 | Q14 | Page 0's Edit Mode card: Forever says a layout of Cinematic's own; retail (no layout row, Shoulder Cam keeps yours) says yours are left as they are? | both | offline YES | offline `new` |
+| Q15 | Shoulder Cam on (Cinematic layout or your own): fights and an enemy targeted bring up the PRD, not your portrait, which isn't kept up while recovering; Shoulder Cam off: your portrait back? (The user's shot 2026-12-09: both up in fights.) | both | YES: offline both clients; in game forever, the live rules before the fix read portrait AND PRD up | offline `layout`, qffb2 step portrait |
 
 ## Plan tree
 - Q4 no bars: Show outside CineMode isn't enough with Auto-hide off; read Letterbox.lua's wanted line (LetterboxExtra) and tick what it needs. Bars up: done.
@@ -36,3 +37,4 @@ Code: Profiles/Welcome.lua (the do-block at the end; every Forever and retail pl
 | 5 | 2026-12-07 | welcomewin (queue q32d1) | page 1's look: 0 fail, each line right under its switch (shot 151657) | none |
 | 6 | 2026-12-07 | welcomewin (queue qb910) | not released yet: /cine welcome opens the old window, /cine welcome demo the new one (the old one closing) | none: 0 fail |
 | 7 | 2026-12-09 | offline welcomeforever (forever, retail) | Q11-Q14 (audit fixes); welcomewin's close step now turns Quest Vision off and switches Heal first | Q13 in game (a fight with the window open). Kit, there on ed43c3af before these fixes: `vision` can't get CineMode with the minimap up on the stand-in; started on Shoulder Cam it stops early (452 lines) and doesn't put back |
+| 8 | 2026-12-09 | welcomewin portrait (queue qffb2) | Q15: 12 pass, 0 errors; read through the frames' own rules, no fight on screen | a real fight with the Shoulder Cam on from the welcome window (unreleased window: no migration needed) |

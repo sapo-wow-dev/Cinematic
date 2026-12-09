@@ -58,6 +58,10 @@
 --               on (a plain switch, compared); yours named back (shots)
 --   7 shoulder  the Shoulder Cam waits for its agreement till the window
 --               closes (not written at the click), then off again
+--   portrait    Cinematic layout and the Shoulder Cam switched (agreed): with
+--               the Shoulder Cam, fights and an enemy targeted bring up the
+--               PRD, not your portrait, which isn't kept up while you
+--               recover; without it, your portrait back (switches back after)
 --   autocam     Auto Cams' demo: the camera goes 4 yards out (in, near your
 --               farthest) by the middle of its turn and back where it began,
 --               one way then back, your zoom speed untouched (a shot)
@@ -673,7 +677,13 @@ ns.TestKit.Define({
 				said[#said + 1] = "the scratch layout deleted"
 			end
 		end
-		if (extra.hoverGroupsWas ~= nil or extra.menuRowsWas ~= nil) and ns.ActiveProfile() == was then
+		-- (The portrait step's: your portrait's fight and enemy rows.)
+		if type(extra.portraitWas) == "table" then
+			if type(ns.db.combatShow) == "table" then ns.db.combatShow.player = extra.portraitWas.combat end
+			if type(ns.db.enemyShow) == "table" then ns.db.enemyShow.player = extra.portraitWas.enemy end
+		end
+		if (extra.hoverGroupsWas ~= nil or extra.menuRowsWas ~= nil or extra.portraitWas ~= nil)
+			and ns.ActiveProfile() == was then
 			ns.SaveProfile()
 		end
 		if ns.SettingsChanged then ns.SettingsChanged() end
@@ -2420,6 +2430,77 @@ ns.TestKit.Define({
 			end
 			Click(r, row.control, "Shoulder Cam off")
 			r:Verdict(ns.db.shoulderCam == false and not row.control.on, "off again: written at once")
+		end },
+		-- (The user's shot 2026-12-09: Cinematic layout with the Shoulder Cam
+		-- brought the PRD up in fights next to your portrait. The Shoulder Cam's
+		-- layouts now put your portrait down in fights and with an enemy
+		-- targeted (not kept up while recovering); without it, back. Read
+		-- through the frames' own rules, no fight needed.)
+		{ key = "portrait", title = "Cinematic layout + Shoulder Cam: the PRD, not your portrait, in fights", handsOff = true,
+			run = function(r)
+			local w = Window()
+			if not (w and w:IsShown()) then w = OpenWindow(r) if not w then return end end
+			if W().Page() ~= 1 then W().ShowPage(1) end
+			r:Sleep(0.3)
+			local layout, shoulder = Row("layout"), Row("shoulder")
+			if not shoulder then return r:Skip("no Shoulder Cam row") end
+			-- (Each written row's undo: putBack's portraitWas and r:Set.)
+			r:Keep("portraitWas", { combat = ns.db.combatShow.player, enemy = ns.db.enemyShow.player })
+			for _, key in ipairs({ "prHealthPlayer", "prPowerPlayer" }) do
+				for _, s in ipairs({ "", "Calm", "Always", "LinkCalm", "LinkAlways" }) do r:Set(key .. s, ns.db[key .. s]) end
+			end
+			ns.db.shoulderCamNoticed = true -- (agreed: no question; putBack puts yours back)
+			local layoutWas, shoulderWas = layout and layout.control.on, shoulder.control.on
+			local function Say(when)
+				local db = ns.db
+				r:Log(("%s: layout %s, shoulder %s, editModeLayout %s; in fights portrait %s PRD %s; enemy targeted "
+					.. "portrait %s; kept up %s/%s"):format(when, tostring(layout and layout.control.on),
+					tostring(shoulder.control.on), tostring(db.editModeLayout), tostring(ns.IsCombatShowOn("player")),
+					tostring(ns.IsCombatShowOn("prd")), tostring(ns.IsEnemyShowOn("player")),
+					tostring(db.prHealthPlayer), tostring(db.prPowerPlayer)))
+			end
+			local function Down(what)
+				r:Verdict(ns.IsCombatShowOn("prd") and not ns.IsCombatShowOn("player"),
+					what .. ": fights bring up the PRD, not your portrait")
+				r:Verdict(not ns.IsEnemyShowOn("player"), what .. ": an enemy targeted doesn't bring up your portrait")
+				r:Verdict(ns.db.prHealthPlayer == 0 and ns.db.prPowerPlayer == 0,
+					what .. ": your portrait not kept up while you recover")
+			end
+			local function Up(what)
+				r:Verdict(ns.IsCombatShowOn("player"), what .. ": fights bring up your portrait")
+				r:Verdict(ns.db.prHealthPlayer == 1 and ns.db.prPowerPlayer == 1,
+					what .. ": your portrait kept up while you recover")
+			end
+			Say("before")
+			if shoulder.control.on then Click(r, shoulder.control, "Shoulder Cam off first") end
+			if layout and not layout.control.on then Click(r, layout.control, "Cinematic layout on") end
+			r:Sleep(0.3)
+			Say("layout alone")
+			if layout then Up("Cinematic layout alone") end
+			Click(r, shoulder.control, "Shoulder Cam on")
+			r:Sleep(0.3)
+			Say("with the Shoulder Cam")
+			r:Verdict(shoulder.control.on and ns.db.shoulderCam == true, "the Shoulder Cam on, no question (agreed)")
+			Down(layout and "Cinematic layout + Shoulder Cam" or "Shoulder Cam (your own layout)")
+			if layout then
+				Click(r, layout.control, "Cinematic layout off")
+				r:Sleep(0.3)
+				Say("your own + Shoulder Cam")
+				Down("your own layout + Shoulder Cam")
+				Click(r, layout.control, "Cinematic layout on again")
+				r:Sleep(0.3)
+			end
+			Click(r, shoulder.control, "Shoulder Cam off")
+			r:Sleep(0.3)
+			Say("Shoulder Cam off")
+			Up("Shoulder Cam off again")
+			-- (Back as you had them.)
+			if layout and layout.control.on ~= layoutWas then Click(r, layout.control, "Cinematic layout back") end
+			if shoulder.control.on ~= shoulderWas then Click(r, shoulder.control, "Shoulder Cam back") end
+			r:Sleep(0.3)
+			Say("after")
+			r:Verdict((not layout or layout.control.on == layoutWas) and shoulder.control.on == shoulderWas,
+				"both switches back as they were")
 		end },
 		-- (ShowMe.lua's StartOrbit zoom: Auto Cams' demo goes out and back in
 		-- as it turns, the user 2026-12-09. The distance read every 0.1 s.)
