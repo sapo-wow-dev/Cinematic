@@ -5183,6 +5183,7 @@ function idleTick.StartStep(moving, held, frameElapsed)
 	if moving or not frameElapsed or frameElapsed >= held then return held end
 	return frameElapsed
 end
+ns.StartStep = idleTick.StartStep -- (the tint's and music's fades too, with ns.restFrameStep)
 -- (After the second half ran: its answer for ns.Pace till the next run.
 -- ns.perfOld.restPace: not read, as before.)
 function idleTick.NoteRest()
@@ -5490,12 +5491,17 @@ local function OnUpdate(_, elapsed)
 		if atmo then
 			Step(ns.UpdateLetterbox, effectWanted.letterbox, idleTick.StartStep(ns.letterboxMoving, restElapsed, frameElapsed))
 		end
+		-- (This frame's own time for the tint's and music's fades starting from
+		-- rest, ns.StartStep: only while the tick runs them, so a call from
+		-- elsewhere (the shutdown's 1e6) keeps its own step.)
+		ns.restFrameStep = frameElapsed
 		-- (The vignette and weather share the tint's overlay, each fading on its own.)
 		Step(ns.UpdateTint, effectWanted.tint, restElapsed, effectWanted.vignette, effectWanted.weather)
 		Step(ns.UpdateCVars, cinematic)
 		Step(ns.UpdateReadyOnly, restElapsed) -- (Cooldown Manager icons: Frames.lua)
 		Step(ns.WarmCombatShown) -- (the next frames' pass's combat rows, worked out here: Frames.lua)
 		if atmo then Step(ns.UpdateMusic, cinematic, restElapsed) end
+		ns.restFrameStep = nil
 		Step(ns.UpdatePlates, ns.PlatesCinematic(cinematic), platesElapsed) -- (Allow outside CineMode's Nameplates)
 		Step(ns.UpdateTooltip)
 		Step(ns.UpdateTaxi)

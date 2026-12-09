@@ -1154,6 +1154,10 @@ local function UpdateTint(cinematic, elapsed, vignetteOn, weatherOn)
 	-- (This tick's own time, not the wait's: nothing was fading through it, and
 	-- a fade starting now would jump by it.)
 	pace.elapsed = 0
+	-- (Its fades' step: the tick's held wait only if one was moving through
+	-- it; from rest, this frame's own. The fight's 0.2 s fade out went in one
+	-- 0.25 s step, as the letterbox did (2026-12-09, Core.lua ns.StartStep).)
+	if ns.StartStep then elapsed = ns.StartStep(pace.busy, elapsed, ns.restFrameStep) end
 	pace.tint, pace.vignette, pace.weather, pace.busy = cinematic, vignetteOn, weatherOn, false
 	-- (pace.fading: a blend under way, a level, the preset swap, inn, weather or
 	-- the zone's mood; not a redraw (the drift's 0.25 s, the clock's): Core.lua's

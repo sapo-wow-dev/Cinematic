@@ -812,6 +812,10 @@ function ns.UpdateMusic(cinematic, elapsed)
 		return
 	end
 	local written = musicWritten
+	-- (Its fades' step: the tick's held wait only if one was moving through
+	-- it; from rest, this frame's own. The fight's 1 s mute lost a quarter of
+	-- the volume in its first step (2026-12-09, Core.lua ns.StartStep).)
+	if ns.StartStep then elapsed = ns.StartStep(pace.busy, elapsed, ns.restFrameStep) end
 	pace.run(cinematic, elapsed)
 	pace.busy = musicWritten ~= written or (ns.music.level > 0 and ns.music.level < 1 and ns.music.managing)
 		or (combatMusic.level > 0 and combatMusic.level < 1) or ns.music.ending ~= nil

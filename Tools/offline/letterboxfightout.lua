@@ -64,6 +64,50 @@ local function RunClient(client)
 	fight = true
 	ns.UpdateLetterbox(false, 0.25)
 	Check(client, "(the cause) a 0.25 s step: gone in one run", not ns.letterbox:IsShown())
+
+	-- The tint and music: the same held wait reached their fades (the tint's
+	-- 0.2 s fight fade out, the music's 1 s fight mute). The step their fade
+	-- code gets, read where it goes in: the tint's death screen call (after
+	-- its pace gate, beside its fades), the music's run.
+	if ns.UpdateTint and ns.tintPace then
+		local got
+		local deathWas = ns.UpdateDeathVision
+		ns.UpdateDeathVision = function(e) got = e end
+		local function TintStep(busy, held, frame)
+			ns.tintPace.busy, ns.tintPace.tint, got = busy, true, nil -- (wanted changed: a run)
+			ns.restFrameStep = frame
+			ns.UpdateTint(false, held, false, false)
+			ns.restFrameStep = nil
+			return got
+		end
+		Check(client, "tint from rest in the tick: this frame's step", TintStep(false, 0.25, FRAME) == FRAME,
+			TintStep(false, 0.25, FRAME))
+		Check(client, "tint mid-fade: the held time kept", TintStep(true, 0.1, FRAME) == 0.1)
+		Check(client, "tint called outside the tick (the shutdown's 1e6): its own step", TintStep(false, 1e6, nil) == 1e6)
+		ns.UpdateDeathVision = deathWas
+	else
+		Check(client, "tint loaded", false)
+	end
+	if ns.UpdateMusic and ns.musicPace then
+		local pace, got = ns.musicPace, nil
+		local runWas, stillWas, plainWas = pace.run, pace.Still, pace.Plain
+		pace.run = function(_, e) got = e end
+		pace.Still, pace.Plain = function() return false end, function() return false end
+		local function MusicStep(busy, held, frame)
+			pace.busy, pace.elapsed, got = busy, 1, nil -- (its 0.2 s look due: a run)
+			ns.restFrameStep = frame
+			ns.UpdateMusic(true, held)
+			ns.restFrameStep = nil
+			return got
+		end
+		Check(client, "music from rest in the tick: this frame's step", MusicStep(false, 0.25, FRAME) == FRAME,
+			MusicStep(false, 0.25, FRAME))
+		Check(client, "music mid-fade: the held time kept", MusicStep(true, 0.1, FRAME) == 0.1)
+		Check(client, "music outside the tick: its own step", MusicStep(false, 0.25, nil) == 0.25)
+		pace.run, pace.Still, pace.Plain = runWas, stillWas, plainWas
+	else
+		Check(client, "music loaded", false)
+	end
 end
 
 RunClient("forever")
