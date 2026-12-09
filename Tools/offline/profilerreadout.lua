@@ -105,6 +105,12 @@ Check(on - off < 0.5, ("the readout adds %.3f KB a second (under 0.5)"):format(o
 -- added up, saved with each sample, and the digest's CineMode line by each.
 do
 	local looking = false
+	-- (A clock that moves a second a sample: the stand-in's GetTime stays at 0,
+	-- so a camera input never made (ns.GetLastCameraInput 0) read as one since
+	-- the last sample, 0 >= 0, and every second as turned.)
+	local clock = 100
+	GetTime = function() return clock end -- luacheck: ignore 121
+	local sample = function() clock = clock + 1 return sample() end
 	IsMouselooking = function() return looking end -- luacheck: ignore 121
 	ns.lastCinematic, ns.playerMoving = true, false
 	sample() -- (marks cleared)
