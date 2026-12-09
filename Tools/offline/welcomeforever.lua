@@ -805,9 +805,14 @@ else
 		db.editModeLayout)
 	Check("layout: ... the personal resource display, not your portrait, in fights", PortraitDown(db), Shown(db))
 	Check("layout: ... Frames follow you on", db.shoulderCamFrames == true, tostring(db.shoulderCamFrames))
+	-- (Text on You with the pair, the user 2026-12-09.)
+	Check("layout: ... Text on You on (the game's text, where the Shoulder Cam puts you)",
+		db.selfTextStyle == true and db.welcomeSelfTextOn == true, tostring(db.selfTextStyle))
 	CinemaFrames(ns, "layout: + Shoulder Cam", "cinelayoutprd")
 	ns.WelcomeForever.Show()
 	Flip(ns, "layout")
+	Check("layout: off + Shoulder Cam: Text on You off again", db.selfTextStyle == false and db.welcomeSelfTextOn == nil,
+		tostring(db.selfTextStyle))
 	Check("layout: off + Shoulder Cam = your own", (db.editModeLayout or "") == "", db.editModeLayout)
 	Check("layout: ... your buffs back in fights", ns.IsCombatShowOn("buffs") == true and db.handleTooltips
 		== ns.DEFAULTS.handleTooltips)
@@ -818,6 +823,7 @@ else
 	Check("layout: on again + Shoulder Cam: not your portrait", db.editModeLayout == "Shoulder Cam"
 		and PortraitDown(db), Shown(db))
 	Check("layout: ... Frames follow you on again", db.shoulderCamFrames == true, tostring(db.shoulderCamFrames))
+	Check("layout: ... Text on You on again", db.selfTextStyle == true, tostring(db.selfTextStyle))
 	Check("layout: ... the personal resource display on, up in fights",
 		db.prdOn == true and type(db.combatShow) == "table" and db.combatShow.prd == true)
 	CinemaFrames(ns, "layout: on again + Shoulder Cam", "cinelayoutprd")
@@ -826,6 +832,15 @@ else
 	Flip(ns, "shoulder")
 	Check("layout: Shoulder Cam off: your own, no display", db.shoulderCam == false and db.prdOn ~= true)
 	Check("layout: ... your portrait back", PortraitUp(db), Shown(db))
+	-- (Text on You turned on by you, not the window: the pair going off leaves it on.)
+	db.selfTextStyle = true
+	Flip(ns, "layout")
+	Flip(ns, "shoulder")
+	Check("layout: Text on You yours: the pair on marks nothing", db.welcomeSelfTextOn == nil, tostring(db.welcomeSelfTextOn))
+	Flip(ns, "layout")
+	Check("layout: ... the pair off: yours stays on", db.selfTextStyle == true, tostring(db.selfTextStyle))
+	db.selfTextStyle = false
+	Flip(ns, "shoulder") -- (both off again, as before this block)
 	-- (The Shoulder Cam switched on with the layout off: still no display.)
 	Flip(ns, "shoulder")
 	NoDisplay(ns, "layout: off, Shoulder Cam on again")

@@ -53,6 +53,8 @@
 --   lbfights    the Letterbox on, Cinematic layout clicked twice (back as it
 --               was): on, the letterbox's row Always (up through fights);
 --               off, not (fades in fights); the Letterbox back as it was
+--   selftext    Cinematic layout and Shoulder Cam clicked: both on turn Text
+--               on You on, either off turns it off; one you turned on stays
 --   reloadwhy   Cinematic layout clicked off and on (back as it was): what
 --               the reload box asks after each, and each frame against the
 --               layout; then a scratch copy (bar 1 60 up) saved, switched to
@@ -2226,6 +2228,60 @@ ns.TestKit.Define({
 			end
 			r:Verdict(row.control.on == was, "the switch back as it was (" .. tostring(was) .. ")")
 			if not lbWas then Click(r, lb.control, "Letterbox off again") end
+		end },
+		-- (The user 2026-12-09: "turn on Combat text on you when cinematic layout and shoulder cam are on".)
+		{ key = "selftext", title = "Cinematic layout + Shoulder Cam turn Text on You on; either off turns it off, yours stays",
+			handsOff = true, run = function(r)
+			if ns.isRetail then return r:Skip("retail: no Text on You") end
+			local w = Window()
+			if not (w and w:IsShown()) then w = OpenWindow(r) if not w then return end end
+			local row, sh = Row("layout"), Row("shoulder")
+			if not (row and sh) then return r:Skip("no Cinematic layout or Shoulder Cam row") end
+			r:Require(not InCombatLockdown(), "out of a fight")
+			r:Require(ns.db.shoulderCamNoticed == true, "the Shoulder Cam agreed to (its switch asks otherwise)")
+			if W().Page() ~= 1 then W().ShowPage(1) end
+			r:Sleep(0.3)
+			local was, shWas, textWas, markWas = row.control.on, sh.control.on, ns.db.selfTextStyle, ns.db.welcomeSelfTextOn
+			local function Say(what)
+				return ("%s (layout %s, Shoulder Cam %s, Text on You %s, the window's mark %s)"):format(what,
+					tostring(row.control.on), tostring(sh.control.on), tostring(ns.db.selfTextStyle),
+					tostring(ns.db.welcomeSelfTextOn))
+			end
+			local function Set(control, on, what)
+				if (control.on == true) ~= on then Click(r, control, what) r:Sleep(0.6) end
+			end
+			-- Start from both off, Text on You off and not marked.
+			Set(row.control, false, "Cinematic layout off")
+			Set(sh.control, false, "Shoulder Cam off")
+			ns.db.selfTextStyle, ns.db.welcomeSelfTextOn = false, nil
+			ns.RefreshSelfTextStyle()
+			Set(row.control, true, "Cinematic layout on")
+			r:Verdict(ns.db.selfTextStyle == false, Say("layout alone: Text on You stays off"))
+			Set(sh.control, true, "Shoulder Cam on")
+			local st = ns.SelfTextState and ns.SelfTextState()
+			r:Verdict(ns.db.selfTextStyle == true and ns.db.welcomeSelfTextOn == true, Say("both on: Text on You on"))
+			r:Verdict(st and st.mirrorHooked == true, "... the game's text mirrored (hooked "
+				.. tostring(st and st.mirrorHooked) .. ")")
+			r:Shot("selftext-on")
+			Set(sh.control, false, "Shoulder Cam off")
+			r:Verdict(ns.db.selfTextStyle == false and ns.db.welcomeSelfTextOn == nil,
+				Say("Shoulder Cam off: Text on You off again"))
+			Set(sh.control, true, "Shoulder Cam on")
+			Set(row.control, false, "Cinematic layout off")
+			r:Verdict(ns.db.selfTextStyle == false, Say("layout off: Text on You off again"))
+			-- Yours: turned on with the pair off, the pair's on and off leave it on.
+			ns.db.selfTextStyle = true
+			ns.RefreshSelfTextStyle()
+			Set(row.control, true, "Cinematic layout on")
+			r:Verdict(ns.db.welcomeSelfTextOn == nil, Say("yours: the pair on marks nothing"))
+			Set(row.control, false, "Cinematic layout off")
+			r:Verdict(ns.db.selfTextStyle == true, Say("yours: the pair off leaves it on"))
+			-- Back as it was.
+			Set(row.control, was == true, "Cinematic layout back")
+			Set(sh.control, shWas == true, "Shoulder Cam back")
+			ns.db.selfTextStyle, ns.db.welcomeSelfTextOn = textWas, markWas
+			ns.RefreshSelfTextStyle()
+			r:Verdict(row.control.on == was and sh.control.on == shWas, Say("both switches back as they were"))
 		end },
 		{ key = "reloadwhy", title = "Cinematic layout: what asks for a reload, and does a new layout apply without one", handsOff = true,
 			run = function(r)

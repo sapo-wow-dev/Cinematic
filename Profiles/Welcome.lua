@@ -2392,6 +2392,7 @@ do
 	-- (The Shoulder Cam alone on retail: your own layout with the personal
 	-- resource display, its ownprd choice. Below.)
 	local HasOwnPrd
+	local SelfTextWith -- (with ApplyLayout, below)
 	-- The Cinematic layout row: where there's an Edit Mode layout of ours
 	-- (Forever) or retail's own (the user 2026-12-09: the row on retail too,
 	-- Cinema's frames and bars without a layout).
@@ -2501,6 +2502,29 @@ do
 			ns.ApplyPart("frames", "standard", OWN)
 		end
 	end
+	-- Text on You with the Cinematic layout and the Shoulder Cam together (the
+	-- user 2026-12-09: "turn on Combat text on you when cinematic layout and
+	-- shoulder cam are on"): its page on, its defaults the game's own text
+	-- mirrored where the Shoulder Cam puts you (SelfTextStyle.lua). Off with
+	-- either, only if this window turned it on and it's still on (a page you
+	-- turned on yourself stays; its settings are never touched). WoW Forever
+	-- only: retail has no Text on You. Cost: once per flip, one setting and
+	-- its refresh.
+	function SelfTextWith(on)
+		if ns.isRetail or not ns.RefreshSelfTextStyle then return end
+		local db = ns.db
+		if on then
+			if db.selfTextStyle == true then return end
+			db.selfTextStyle = true
+			db.welcomeSelfTextOn = true
+		elseif db.welcomeSelfTextOn then
+			db.welcomeSelfTextOn = nil
+			if db.selfTextStyle == true then db.selfTextStyle = false end
+		else
+			return
+		end
+		ns.RefreshSelfTextStyle()
+	end
 	local function ApplyLayout()
 		local rows = HasLayout()
 		if not LayoutRow() then return end
@@ -2531,6 +2555,7 @@ do
 		-- Last, so no part written above puts it back. Once per flip.)
 		ns.db.shoulderCamFrames = cine
 		if ns.ShoulderUpdateFollow then ns.ShoulderUpdateFollow() end
+		SelfTextWith(cine and shoulder)
 		Commit()
 	end
 
