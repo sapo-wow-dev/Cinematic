@@ -21,12 +21,17 @@
 local client = arg and arg[1] or "forever"
 local ns = dofile("Tools/offline/load.lua")(client, "Cinematic.toc")
 local Matrix = dofile("Tools/offline/matrix.lua")
-local KEYS = { smart = "targetArrowShow", icons = "plateIconAlwaysClassEnemy", cards = "cardDiscoverOn" }
--- (Their defaults before 2026-12-09 and now.)
-local OLD = { smart = true, icons = true, cards = false }
-local NEW = { smart = false, icons = false, cards = true }
+local KEYS = { smart = "targetArrowShow", icons = "plateIconAlwaysClassEnemy", cards = "cardDiscoverOn",
+	selftext = "selfTextSide" }
+-- (Their defaults before 2026-12-09 and now. Text on You's Side: Free, now
+-- Over you, 53e3ccfd; its maker's pick, Split. Fix card
+-- Tools/audits/2026-12-09-self-text-old-defaults.md.)
+local OLD = { smart = true, icons = true, cards = false, selftext = "free" }
+local NEW = { smart = false, icons = false, cards = true, selftext = "over" }
+local PICK = { selftext = "split" }
 -- (What the part left out takes away from ns.DEFAULTS.)
-local PART_KEYS = { visions = { "cardDiscoverOn", "storyZoneCard" } }
+local PART_KEYS = { visions = { "cardDiscoverOn", "storyZoneCard" },
+	style = { "selfTextSide", "selfTextMotion", "selfTextMerge" } }
 
 -- (How many of the code's settings the import says it skips.)
 local function Skipped(read)
@@ -56,7 +61,9 @@ local function Cell(c)
 	local settings = { styleFont = "x" } -- (one other setting: a code's never empty)
 	local base = NEW[c.group]
 	if c.made == "before" then base = OLD[c.group] end
-	if c.code == "picked" then settings[key] = not base end
+	local pick = PICK[c.group]
+	if pick == nil then pick = not base end
+	if c.code == "picked" then settings[key] = pick end
 	local read, why = Read(c, settings)
 	if not read then return "not read: " .. tostring(why) end
 	if ns.DEFAULTS[key] == nil then
@@ -66,7 +73,7 @@ local function Cell(c)
 	if value == nil then value = ns.DEFAULTS[key] end
 	-- (The maker's: their default left out, or their pick.)
 	local want = base
-	if c.code == "picked" then want = not base end
+	if c.code == "picked" then want = pick end
 	return (value == want and "as made" or ("not as made: " .. key .. "=" .. tostring(value))) .. Skipped(read)
 end
 
@@ -75,9 +82,9 @@ Matrix.Run({
 	fixed = { client = client },
 	dims = {
 		{ "made", { "before", "now" } },
-		{ "group", { "smart", "icons", "cards", "names" } },
+		{ "group", { "smart", "icons", "cards", "names", "selftext" } },
 		{ "code", { "out", "picked" } },
-		{ "left", { "none", "visions" } },
+		{ "left", { "none", "visions", "style" } },
 	},
 	cell = function(c)
 		local gone = {}
@@ -95,6 +102,9 @@ Matrix.Run({
 		-- of it is the one setting skipped, the update fills in none.)
 		{ "left=visions group=cards", "not here" },
 		{ "left=visions group=cards code=picked", "not here; 1 skipped" },
+		-- (Style left out: no Text on You setting here, the same.)
+		{ "left=style group=selftext", "not here" },
+		{ "left=style group=selftext code=picked", "not here; 1 skipped" },
 	},
 })
 -- luacheck: pop

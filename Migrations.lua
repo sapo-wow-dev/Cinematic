@@ -5768,6 +5768,25 @@ STEPS[#STEPS + 1] = function()
 	ns.db.errorCardOffV1 = true
 end
 
+-- An objective done on the Quest progress card in the top bar's middle,
+-- bigger (CardMoments.lua's cardQuestDoneCenter, 2026-12-09) the same way: a
+-- new install and a profile's Reset get it, a player from before it keeps
+-- the card where it was (their settings and saved profile copies, not their
+-- reset points; the user, 2026-12-09). Once.
+-- (db: the saved settings; Tools/offline/questprogress.lua hands in pretend ones.)
+function ns.QuestDoneCenterOffForOld(db)
+	local function Off(store)
+		if type(store) == "table" and store.cardQuestDoneCenter == nil then store.cardQuestDoneCenter = false end
+	end
+	Off(db)
+	for _, saved in pairs(type(db.profiles) == "table" and db.profiles or {}) do Off(saved) end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.questDoneCenterOffV1 then return end
+	if not ns.newInstall then ns.QuestDoneCenterOffForOld(ns.db) end
+	ns.db.questDoneCenterOffV1 = true
+end
+
 -- The minimap's look moved off Interface Recolor onto a Minimap page of its
 -- own (Style/MinimapStyle.lua, 2026-11-23), its switch minimapStyle: off for
 -- anyone whose Interface Recolor was off, so their minimap stays the game's.
@@ -6912,6 +6931,44 @@ STEPS[#STEPS + 1] = function()
 	ns.db.plateIconsOldOnV1 = true
 end
 
+-- Text on You's Side, Motion and Merge repeats (SelfTextStyle.lua) start as
+-- Over you, The game's and off since 2026-12-09 (53e3ccfd): the game's own
+-- text, only moved with the Shoulder Cam. Before: Free side, Up, Merge on. A
+-- player from before keeps theirs (the user, 2026-12-09: "Keep old for
+-- existing"): their settings hold them already (every default is written at
+-- login), and a saved copy only what differed from its base, so each copy (a
+-- built-in's too) gets the old value where unset and its base by the old
+-- defaults has it (none of the built-ins' modules sets these today). Not reset
+-- points nor backups, as the Discovered and Zone cards and the Icons tab's
+-- rows: a Reset or a restore brings the new defaults where it's silent. Only
+-- with Style loaded (these settings are its): left out, done once it's back;
+-- a new install's never. Once.
+-- Cost: once ever, one base worked out per saved profile.
+-- (db: the saved settings; Tools/offline/selftextolddefault.lua hands in pretend ones.)
+local SELF_TEXT_OLD = { selfTextSide = "free", selfTextMotion = "up", selfTextMerge = true }
+function ns.SelfTextOldForOld(db)
+	local function Pin(store, name)
+		if type(store) ~= "table" then return end
+		local ok, base = pcall(ns.RawProfileBase, name, SELF_TEXT_OLD)
+		if not (ok and type(base) == "table") then base = SELF_TEXT_OLD end
+		for key, old in pairs(SELF_TEXT_OLD) do
+			if store[key] == nil and ns.DEFAULTS[key] ~= nil and base[key] == old then store[key] = old end
+		end
+	end
+	Pin(db, db.liveProfile or db.profile)
+	for name, copy in pairs(type(db.profiles) == "table" and db.profiles or {}) do
+		Pin(type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy, name)
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.selfTextOldV1 then return end
+	if not ns.newInstall then
+		if ns.DEFAULTS.selfTextSide == nil then return end -- (Style left out: once it's back)
+		ns.SelfTextOldForOld(ns.db)
+	end
+	ns.db.selfTextOldV1 = true
+end
+
 -- A shared profile code from before these three (Share.lua's ReadSharedProfile:
 -- a code without defaultsSince) left out what equalled the old defaults: those
 -- old values where it has none, as a saved profile of a custom name got them
@@ -6933,6 +6990,8 @@ function ns.OldDefaultsForImport(settings)
 		Fill(key, true)
 	end
 	for _, key in ipairs(DISCOVER_ON_NEW) do Fill(key, false) end
+	-- (Text on You's Side, Motion and Merge repeats, above: Free, Up, on.)
+	for key, old in pairs(SELF_TEXT_OLD) do Fill(key, old) end
 end
 
 -- Runs them all, each on its own: an error is logged and reported (the
