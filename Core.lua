@@ -4204,6 +4204,7 @@ do
 	-- Height on screen (the wheel). armed: what the keys are set for now.)
 	local zoomKeys = { owner = nil, armed = false, speed = false, smooth = false, SPLIT = 10, pending = 0, step = 0 }
 	function zoomKeys.Slide()
+		zoomKeys.calls = (zoomKeys.calls or 0) + 1 -- (for the test: run q4b81 saw 0.2 a frame)
 		local left = zoomKeys.pending
 		if left == 0 then return zoomKeys.slider:Hide() end
 		local d = math.min(math.abs(left), zoomKeys.step)
@@ -4229,13 +4230,16 @@ do
 		if not zoomKeys.smooth or ns.zoomBypass then
 			return _G[name](amount)
 		end
-		-- (Out +, in -; the other way while one slides drops what's left.)
-		local signed = name == "CameraZoomOut" and amount or -amount
-		if zoomKeys.pending ~= 0 and (zoomKeys.pending > 0) ~= (signed > 0) then zoomKeys.pending = 0 end
-		zoomKeys.pending = zoomKeys.pending + signed
+		-- (Out +, in -, added up as the game does: in, in, in, out ends 2 in.
+		-- Till 2026-12-09 the other way dropped what was left of a slide, so a
+		-- stray notch out cut a scroll short; the user chose the game's way.)
+		zoomKeys.pending = zoomKeys.pending + (name == "CameraZoomOut" and amount or -amount)
 		zoomKeys.step = amount / zoomKeys.SPLIT
-		zoomKeys.Slide() -- (the first at once: no frame's wait on your scroll)
-		if zoomKeys.pending ~= 0 then zoomKeys.slider:Show() end
+		-- (No small zoom here at once: the slide's own step came the same
+		-- frame, so each notch's frame moved 0.2, double, and a few quick
+		-- notches went 0.1, 0.1, 0.2, 0.1, 0.2: jittery (the user, run q28fa's
+		-- trace, 2026-12-09). Shown, the slide's first step is this frame's.)
+		zoomKeys.slider:Show()
 	end
 	local function SyncZoomKeys()
 		local want = (zoomKeys.speed and "all") or (zoomKeys.smooth and "wheel") or false
@@ -4283,7 +4287,7 @@ do
 		if CameraZoomIn and CameraZoomOut and GetBindingKey and SetOverrideBindingClick then SyncZoomKeys() end
 	end
 	-- (For the test: what the keys are set for, and a scroll as the wheel's.)
-	function ns.SmoothZoomState() return zoomKeys.armed, zoomKeys.smooth, zoomKeys.pending, zoomKeys.slider end
+	function ns.SmoothZoomState() return zoomKeys.armed, zoomKeys.smooth, zoomKeys.pending, zoomKeys.slider, zoomKeys.calls or 0 end
 	function ns.SmoothZoomClick(name) ZoomKeyClick(name, 1) end
 	ns.WantZoomKeys = WantZoomKeys
 

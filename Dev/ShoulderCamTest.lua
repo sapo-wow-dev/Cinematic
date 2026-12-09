@@ -8271,7 +8271,10 @@ local function KitHeightZoom(r, mode)
 		sampler:SetScript("OnUpdate", function()
 			ns.stillSince = GetTime()
 			local x, y = BubbleSpot()
-			if x then samples[#samples + 1] = { GetTime() - began, Zoom(), x, y } end
+			-- (5th: the smooth wheel's slide steps so far, Core.lua: which
+			-- frames it ran in twice or not at all, run q4b81.)
+			local calls = ns.SmoothZoomState and select(5, ns.SmoothZoomState()) or 0
+			if x then samples[#samples + 1] = { GetTime() - began, Zoom(), x, y, calls } end
 		end)
 		local function Notches(fn)
 			legAt[#legAt + 1] = #samples + 1
@@ -8279,7 +8282,7 @@ local function KitHeightZoom(r, mode)
 			for _ = 1, HZ_NOTCHES do
 				if opts.wheel then
 					ns.SmoothZoomClick(fn) -- (as the wheel's key does: Core.lua's zoom keys)
-					r:Sleep(HZ_GAP)
+					r:Sleep(opts.gap or HZ_GAP)
 				elseif opts.split then
 					for _ = 1, opts.split do
 						ns.CallCameraFunction(fn, HZ_NOTCH / opts.split)
@@ -8302,7 +8305,8 @@ local function KitHeightZoom(r, mode)
 		ns.ApplyShoulderCam()
 		r:Log(("heightzoom %s: tilt %s pad %s offset %s, %d samples"):format(label, Text(GetCVar("test_cameraDynamicPitch")),
 			Text(GetCVar("test_cameraDynamicPitchBaseFovPad")), Text(GetCVar(SHOULDER)), #samples))
-		opts.biggest = 0
+		opts.biggest, opts.zoomStep = 0, 0
+		for i = 2, #samples do opts.zoomStep = math.max(opts.zoomStep, math.abs(samples[i][2] - samples[i - 1][2])) end
 		for leg = 1, 2 do
 			local from, to = legAt[leg * 2 - 1], legAt[leg * 2]
 			local yText, yBig = Judge(samples, from, to, 4)
@@ -8312,9 +8316,9 @@ local function KitHeightZoom(r, mode)
 		end
 		local line = {}
 		for i, s in ipairs(samples) do
-			line[#line + 1] = ("%.2f:%.1f:%.3f:%.3f"):format(s[1], s[2], s[3], s[4])
+			line[#line + 1] = ("%.3f:%.2f:%.3f:%.3f:%d"):format(s[1], s[2], s[3], s[4], s[5] or 0)
 			if #line == 40 or i == #samples then
-				r:Log(("  %s frames (t:zoom:x:y) %s"):format(label, table.concat(line, " ")))
+				r:Log(("  %s frames (t:zoom:x:y:slides) %s"):format(label, table.concat(line, " ")))
 				line = {}
 			end
 		end
@@ -8348,13 +8352,28 @@ local function KitHeightZoom(r, mode)
 		r:Verdict(wheel.biggest < 0.03 and wheel.biggest < game.biggest / 2,
 			("smooth wheel: biggest one-frame move %.3f (the game's own notches %.3f; want under 0.03 and half)")
 			:format(wheel.biggest, game.biggest))
+		-- (A fast scroll, notches 0.03 s apart: one 0.1 a frame, never two. The
+		-- user, 2026-12-09: "one scroll feels good but a few it's jittery", run
+		-- q28fa's trace: 0.2 on each notch's frame.)
+		r:Click("Click Say it again: a fast scroll in and out (stand still, hands off).",
+			function() SendLine("zoom fast") end, "Say it again")
+		r:Sleep(0.8)
+		local fast = { wheel = true, gap = 0.03 }
+		if BubbleSpot() then Pass("fast wheel", 1, false, fast) end
+		r:Verdict(wheel.zoomStep <= 0.11 and (fast.zoomStep or 1) <= 0.11,
+			("the zoom never moves more than 0.1 in a frame: notches %.2f, fast scroll %s (the game's own %.2f)"):format(
+			wheel.zoomStep, fast.zoomStep and ("%.2f"):format(fast.zoomStep) or "not read", game.zoomStep))
+		r:Verdict((fast.biggest or 1) < 0.03, ("fast scroll: biggest one-frame move of your height %s (want under 0.03)")
+			:format(fast.biggest and ("%.3f"):format(fast.biggest) or "not read"))
 		r:Verdict(math.abs((wheel.moved[1] or 0) - (game.moved[1] or 0)) < 0.3,
 			("the same distance as the game's: in %+.2f vs %+.2f, out %+.2f vs %+.2f yards (want within 0.3)")
 			:format(wheel.moved[1] or 0, game.moved[1] or 0, wheel.moved[2] or 0, game.moved[2] or 0))
 		-- Your own scroll, through the binding (the one real action).
-		local clicked = 0
-		local button = _G.CinematicZoomKeyIn
+		-- (Out notches counted too: the distance is in less out.)
+		local clicked, outs = 0, 0
+		local button, outButton = _G.CinematicZoomKeyIn, _G.CinematicZoomKeyOut
 		if button then button:HookScript("OnClick", function() clicked = clicked + 1 end) end
+		if outButton then outButton:HookScript("OnClick", function() outs = outs + 1 end) end
 		local zoomWas = Zoom()
 		local asked = GetTime()
 		r:WaitFor("Scroll your mouse wheel IN a few notches now.", { seconds = 20, check = function()
@@ -8364,9 +8383,11 @@ local function KitHeightZoom(r, mode)
 		-- qbc26 read 0.7 for 1, too soon or short, not known which.)
 		r:Sleep(1.5)
 		local moved = zoomWas - Zoom()
-		r:Verdict(clicked > 0 and math.abs(moved - clicked) < 0.2,
-			("your scroll went through Cinematic's smooth zoom: %d notch(es), %.2f -> %.2f yards (moved %.2f, want %d)")
-			:format(clicked, zoomWas, Zoom(), moved, clicked))
+		-- (Added up as the game does, in less out: run q33b2's 13 in moved
+		-- 6.46 when a stray out dropped the rest of a slide, since changed.)
+		r:Verdict(clicked > 0 and math.abs(moved - (clicked - outs)) < 0.2,
+			("your scroll went through Cinematic's smooth zoom: %d in, %d out, %.2f -> %.2f yards (moved %.2f, want %d)")
+			:format(clicked, outs, zoomWas, Zoom(), moved, clicked - outs))
 		r:Set("shoulderCamHeight", 0)
 		ns.ApplyShoulderCam()
 		armed = ns.SmoothZoomState()

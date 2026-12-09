@@ -129,8 +129,8 @@ Check(armed == "wheel" and overrides.MOUSEWHEELUP == "CinematicZoomKeyIn" and ov
 	:format(tostring(overrides.MOUSEWHEELUP), tostring(overrides["SHIFT-MOUSEWHEELDOWN"]), tostring(overrides.PAGEUP)))
 zooms = {}
 ns.SmoothZoomClick("CameraZoomIn")
-Check(#zooms == 1 and math.abs(zooms[1] + 0.1) < 1e-9, ("a notch in: the first 0.1 at once (%d call(s), %s)"):format(#zooms,
-	tostring(zooms[1])))
+Check(#zooms == 0, ("a notch in: nothing at once, the slide's frame does it (%d call(s); one at once made that frame's step double, run q28fa)")
+	:format(#zooms))
 Frames(20)
 Check(#zooms == 10 and math.abs(Sum() + 1) < 1e-9, ("then a frame each: 10 calls, 1 yard in all (%d, %.3f)"):format(#zooms, Sum()))
 zooms = {}
@@ -138,14 +138,33 @@ ns.SmoothZoomClick("CameraZoomIn")
 ns.SmoothZoomClick("CameraZoomIn")
 Frames(30)
 Check(#zooms == 20 and math.abs(Sum() + 2) < 1e-9, ("two notches at once: 20 calls, 2 yards (%d, %.3f)"):format(#zooms, Sum()))
+-- (Quick notches, one every 3 frames, as a fast scroll: each frame one
+-- 0.1, never two; the jitter, 2026-12-09, was a 0.2 on each notch's frame.)
+zooms = {}
+local most = 0
+for f = 1, 40 do
+	if f % 3 == 1 and f < 12 then ns.SmoothZoomClick("CameraZoomIn") end
+	local before = #zooms
+	Frames(1)
+	most = math.max(most, #zooms - before)
+end
+Check(most == 1 and #zooms == 40 and math.abs(Sum() + 4) < 1e-9, ("4 quick notches: one 0.1 a frame, never two (most in a frame %d, %d calls, %.2f yards)")
+	:format(most, #zooms, Sum()))
 zooms = {}
 ns.SmoothZoomClick("CameraZoomIn")
-Frames(3)
+Frames(4)
 ns.SmoothZoomClick("CameraZoomOut")
 Frames(20)
 local _, _, left = ns.SmoothZoomState()
-Check(left == 0 and math.abs(Sum() - 0.6) < 1e-9, ("in, then out mid-slide: the rest of the in dropped, the out whole (%.3f; want -0.4 + 1 = 0.6)")
+Check(left == 0 and math.abs(Sum()) < 1e-9, ("in, then out mid-slide: added up as the game does, back where it began (%.3f)")
 	:format(Sum()))
+zooms = {}
+for _, name in ipairs({ "CameraZoomIn", "CameraZoomIn", "CameraZoomIn", "CameraZoomOut" }) do
+	ns.SmoothZoomClick(name)
+	Frames(2)
+end
+Frames(40)
+Check(math.abs(Sum() + 2) < 1e-9, ("in, in, in, out quickly: 2 yards in, as the game's (%.3f)"):format(Sum()))
 -- (A hooksecurefunc's wrapper on the zoom, as the game makes one: still
 -- split. Run q7c4e: the old check, "_G is the game's", was never true in game,
 -- where our own hooks swap the global, and nothing slid.)
