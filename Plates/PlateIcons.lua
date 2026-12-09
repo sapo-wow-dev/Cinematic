@@ -17,8 +17,10 @@ DEFAULTS.plateIconSize = 1        -- the icons' size, times their own
 local ICON_PARTS = { "ClassFriendly", "ClassEnemy", "RoleTank", "RoleHealer", "RoleDamager" }
 
 -- Each part's Show in row (its ticks in the frames lists by this key) and
--- its Always setting. Enemy class icons and tank and healer role icons
--- always to start with, as their Always ticks were.
+-- its Always setting. Every row off to start with since 2026-12-09 (the
+-- user, for the welcome window's setups, Cinematic layout or not): before,
+-- enemy class icons and tank and healer role icons were Always. Players
+-- from before keep them (Migrations.lua's plateIconsOldOnV1).
 local ROW_KEY, ALWAYS_KEY = { TargetArrow = "platemark:show" }, { TargetArrow = "targetArrowAlways" }
 for _, part in ipairs(ICON_PARTS) do
 	ROW_KEY[part], ALWAYS_KEY[part] = "plateicon:" .. part, "plateIconAlways" .. part
@@ -27,10 +29,6 @@ for part, key in pairs(ALWAYS_KEY) do
 	DEFAULTS[key] = false
 	ns.CINE_SHOW_SETTING[ROW_KEY[part]] = key
 end
-for _, part in ipairs({ "ClassEnemy", "RoleTank", "RoleHealer" }) do
-	DEFAULTS[ALWAYS_KEY[part]] = true
-end
-
 -- Whether a part (an icon above, or TargetArrow) shows now, by its Show in
 -- row, or nil for a part that has none (the Quest Icon: its grid row).
 -- cinematic: CineMode's on. (Rows read four times a second: ns.RowOnNow

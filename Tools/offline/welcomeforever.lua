@@ -183,6 +183,23 @@ local function Closed(ns)
 end
 local function Row(ns, key) return ns.WelcomeForever.Rows()[key] end
 local function Flip(ns, key) Row(ns, key).control:Click() end
+-- The Icons tab's rows (class and role icons on nameplates) all off, Always
+-- and every column, Cinematic layout or not (the user 2026-12-09, a shot of
+-- the tab: "i want all rows off"): its Always settings and any *Show list
+-- ticking a plateicon: row.
+local ICON_PARTS = { "ClassFriendly", "ClassEnemy", "RoleTank", "RoleHealer", "RoleDamager" }
+local function IconsOff(ns, name)
+	local db, on = ns.db, {}
+	for _, part in ipairs(ICON_PARTS) do
+		if db["plateIconAlways" .. part] ~= false then on[#on + 1] = "Always " .. part end
+		for key, list in pairs(db) do
+			if type(key) == "string" and key:find("Show$") and type(list) == "table" and list["plateicon:" .. part] then
+				on[#on + 1] = key .. " " .. part
+			end
+		end
+	end
+	Check(name .. ": the Icons tab's rows all off", #on == 0, table.concat(on, ", "))
+end
 
 -- new
 do
@@ -263,6 +280,7 @@ do
 	Check("new: a profile picked", ns.ProfileChosen())
 	Check("new: Cinematic on", db.enabled == true)
 	Check("new: no game settings box asked later", db.gameSettingsNoticeSeen == true)
+	IconsOff(ns, "new (default layout)")
 	-- (Page 0's Agree covers the Shoulder Cam's experimental setting, 2026-12-08:
 	-- its card's tooltip says so, and its switch then asks nothing.)
 	Check("new: page 0 says the Shoulder Cam's setting", (select(2, select(2, W.Agree())[1].Tip()) or "")
@@ -570,6 +588,7 @@ end
 -- have the same smart style defaults as a brand new install").
 local function CinemaFrames(ns, name, part)
 	local db = ns.db
+	IconsOff(ns, name)
 	Check(name .. " = Cinema's UI Auto Fade, the switch's (" .. part .. ")", ns.SlotPartMatches("frames", part))
 	local on = {}
 	for id in (db.markOrder or ""):gmatch("[^,]+") do
@@ -590,6 +609,7 @@ end
 local function CinemaFramesOff(ns, name)
 	local db = ns.db
 	Check(name .. " = Between fights again", ns.SlotPartMatches("frames", "standard"))
+	IconsOff(ns, name)
 	Check(name .. ": your buffs back in fights and with an enemy targeted",
 		ns.IsCombatShowOn("buffs") == true and ns.IsEnemyShowOn("buffs") == true)
 	Check(name .. ": the Tooltips page as it starts", db.handleTooltips == ns.DEFAULTS.handleTooltips)

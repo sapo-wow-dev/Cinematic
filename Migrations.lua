@@ -6872,6 +6872,45 @@ STEPS[#STEPS + 1] = function()
 	ns.db.smartRowsOldV1 = true
 end
 
+-- The Icons tab's rows (PlateIcons.lua) all off to start with since
+-- 2026-12-09 (the user: the welcome window's setups, Cinematic layout or
+-- not). A new install and a Reset get them off; a player from before keeps
+-- enemy class, tank and healer icons where they had them by the old
+-- defaults: their settings and every saved copy (a built-in's too) where
+-- unset there and its base had them on (not a built-in whose modules turn
+-- them off, Cinema's nameplates). Not reset points: a Reset brings the new
+-- defaults. Once.
+-- Cost: once ever, one base worked out per saved profile.
+-- (db: the saved settings; Tools/offline/plateiconsdefault.lua hands in pretend ones.)
+function ns.PlateIconsOnForOld(db)
+	-- (Its own list, not PlateIcons.lua's: here whether or not that's loaded.)
+	local keys, defaults = { "plateIconAlwaysClassEnemy", "plateIconAlwaysRoleTank", "plateIconAlwaysRoleHealer" }, ns.DEFAULTS
+	-- (A profile's base by the old defaults: those on, its modules over them.)
+	local saved = {}
+	for _, key in ipairs(keys) do saved[key] = defaults[key] defaults[key] = true end
+	local function Pin(store, name)
+		if type(store) ~= "table" then return end
+		local ok, base = pcall(ns.RawProfileBase, name)
+		if not (ok and type(base) == "table") then base = defaults end
+		for _, key in ipairs(keys) do
+			if store[key] == nil and base[key] == true then store[key] = true end
+		end
+	end
+	local ok, err = pcall(function()
+		Pin(db, db.liveProfile or db.profile)
+		for name, copy in pairs(type(db.profiles) == "table" and db.profiles or {}) do
+			Pin(type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy, name)
+		end
+	end)
+	for _, key in ipairs(keys) do defaults[key] = saved[key] end
+	if not ok then error(err, 0) end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.plateIconsOldOnV1 then return end
+	if not ns.newInstall then ns.PlateIconsOnForOld(ns.db) end
+	ns.db.plateIconsOldOnV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only
