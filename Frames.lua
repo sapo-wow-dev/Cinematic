@@ -2081,12 +2081,16 @@ local restoredHandlers = {}
 -- back indoors, that's done at the end of its fade-in. (Or the minimap can
 -- stay up indoors: minimapIndoors, Minimap page.)
 local minimapNeedsRedraw = false
+-- (How many shows found a drawn map / the world map on Forever: for
+-- /cine debug minimapdrawn.)
+ns.minimapRedrawStats = { drawn = 0, world = 0 }
 
 -- Where the map can come back stale: wherever the minimap shows a drawn map
 -- (caves, buildings, and on WoW Forever cities like Stormwind, which it draws
 -- like a cave though IsIndoors() says outdoors; user, 2026-11-18). No call
--- tells a drawn map from the plain world one, so on Forever it's redrawn
--- everywhere (unseen, one frame). Elsewhere indoors only.
+-- tells a drawn map from the plain world one, so on Forever every show is a
+-- candidate, and RedrawMinimapWhenShown's zoom step itself tells which zoom
+-- CVar moved: only a drawn map gets the redraw. Elsewhere indoors only.
 function ns.MinimapMayGoStale()
 	if not ns.isRetail and not ns.isClassicEra then return true end
 	return IsIndoors and ns.Flag(IsIndoors()) or false
@@ -2096,6 +2100,9 @@ end
 -- /reload in a city building it came back half drawn, 2026-11-11, faded from
 -- the loading screen on without ever being shrunk.)
 local function RedrawMinimapWhenShown()
+	-- (/cine debug minimapdrawn's hide step: the map shot as it comes back,
+	-- before any redraw.)
+	if ns.devHoldMinimapRedraw then return end
 	if not ns.Flag(Minimap:IsVisible()) or Minimap:GetEffectiveAlpha() < 0.99 then
 		if not minimapNeedsRedraw and Minimap.GetZoomLevels and ns.MinimapMayGoStale() then
 			minimapNeedsRedraw = true
@@ -2106,12 +2113,34 @@ local function RedrawMinimapWhenShown()
 		return
 	end
 	minimapNeedsRedraw = false
+	ns.RedrawMinimapNow()
+end
+
+-- The redraw itself (a zoom step and back), also for /cine debug
+-- minimapdrawn, which runs it at each place it logs.
+function ns.RedrawMinimapNow()
 	local zoom = Minimap:GetZoom()
 	local other = zoom > 0 and zoom - 1 or zoom + 1
 	if other > Minimap:GetZoomLevels() - 1 then
 		return
 	end
+	-- (Forever: where the map is drawn (Trade District outdoors, an inn) the
+	-- zoom step writes minimapInsideZoom; on the world map, minimapZoom. The
+	-- only sign the game gives, rule forever.minimap.inside-zoom-cvar. World
+	-- map: the zoom goes back in this same frame, nothing drawn between, so
+	-- no redraw.)
+	local forever = not ns.isRetail and not ns.isClassicEra
+	local outdoorBefore = forever and GetCVar("minimapZoom")
 	Minimap:SetZoom(other)
+	if forever then
+		local stats = ns.minimapRedrawStats
+		if GetCVar("minimapZoom") ~= outdoorBefore then
+			Minimap:SetZoom(zoom)
+			stats.world = stats.world + 1
+			return
+		end
+		stats.drawn = stats.drawn + 1
+	end
 	ns.TimedAfter("Frames.lua", 0, function()
 		if Minimap:GetZoom() == other then -- (unless you zoomed meanwhile)
 			Minimap:SetZoom(zoom)

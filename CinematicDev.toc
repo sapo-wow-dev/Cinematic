@@ -332,6 +332,7 @@ Dev\KitCheckTest.lua
 Dev\VitalsRecoverTest.lua
 Dev\CyrillicTest.lua
 Dev\MinimapTargetTest.lua
+Dev\MinimapDrawnTest.lua
 Dev\DruidProwlTest.lua
 Dev\SleepBagTest.lua
 Dev\SimEvents.lua
