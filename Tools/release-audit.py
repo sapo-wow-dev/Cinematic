@@ -192,8 +192,9 @@ def parse_checkups(text):
 
 def checkup_base(checkups, tag, is_ancestor):
     """(ref to audit from, that checkup or None, still-open items of every checkup since the tag)."""
-    since = [c for c in checkups if is_ancestor(tag, c["end"]) and not is_ancestor(c["end"], tag)
-             and is_ancestor(c["end"], "HEAD")]
+    # (A checkup ending at the tag's own commit counts: a release writes what it
+    # leaves open there, so it reaches the next release. 2026-12-09, v2.1.49.)
+    since = [c for c in checkups if is_ancestor(tag, c["end"]) and is_ancestor(c["end"], "HEAD")]
     pending = [(c["date"], i[2]) for c in since for i in c["items"]
                if (i[0], i[1]) in (("finding", "open"), ("flag", "ask"))]
     if not since:
@@ -416,7 +417,13 @@ def selftest():
     check("base: open findings and undecided flags carried, fixed/dropped/decided not",
           [p[1] for p in pending] == ["[finding open] UI/Page.lua:9 wrong client", "[flag ask] New card on by default"])
     ref, c, pending = checkup_base(cs, "ccc", anc)
-    check("base: a checkup ending at the tag or before it is the release's, not carried", ref == "ccc" and c is None and pending == [])
+    check("base: a checkup ending at the tag carries its open items; one before it doesn't",
+          ref == "ccc" and c is not None and c["date"] == "2026-12-05"
+          and [p[1] for p in pending] == ["[finding open] UI/Page.lua:9 wrong client",
+                                          "[flag ask] New card on by default"])
+    ref, c, pending = checkup_base(cs[:1], "ccc", anc)
+    check("base: a checkup ending before the tag is the release's, not carried",
+          ref == "ccc" and c is None and pending == [])
     ref, c, _ = checkup_base(cs, "HEAD", anc)
     check("base: no checkup since a newer tag -> the tag", ref == "HEAD" and c is None)
     check("base: no record -> the tag", checkup_base(parse_checkups(None), "v1", anc)[0] == "v1")

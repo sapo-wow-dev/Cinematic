@@ -52,3 +52,31 @@ Read: 8 parts, +1336 -140 shipped lines; 30 commits
 - [finding fixed 7c303be6] nit: default Smart row names on retyped/re-added rows (the user: "Start blank"; a re-added row's left-behind name too)
 - [finding dropped] Atmosphere/Tint.lua:1160 death screen's step shortened at rest: only slower with the dev switch ns.perfOld.restPace
 - [finding dropped] Core.lua:1338 new Smart row keys reach old players: SmartNew records every old default; the new row ids weren't in the old markOrder
+
+## 2026-12-09 df77aa38..7e43a5a9
+Read: the v2.1.49 release (8 parts, +890 -120 shipped lines since df77aa38); what it left open, carried to the next release
+Checks: 22 FAIL (prerelease 14:22, after the fixes)
+- [flag decided: keep old for existing players] Text on You's new Side/Motion/Merge defaults: saved profiles and old share codes keep Free, Up, Merge (a70f30cf)
+- [finding open] Profiles/ProfilerPage.lua:120 the second after you stop turning still reads "turning" (>= doingSince.at counts an input noted at the last sample) (profilerreadout) -> > instead of >=, or note the sample's own time
+- [finding open] UI/Find.lua /cine find "cinematic bars" ranks Your Cast Bar's Cinematic theme (69f76e9a) above Letterbox (findrank) -> weigh the theme row below the page
+- [finding open] lazysearch: retail's 12 results depend on whether pages were made first ("Why Is It Showing?: Nameplates" vs "Game Settings: nameplateMaxScale"), since 782bda93; cause not known -> tie order at the cap
+- [finding open] check fadecheap: with the user's live Forever settings, after Show just that quest one quest row draws 0.333 where v2.1.48 drew 0.167; likely ceb724dd (EllesmereUI rows no longer dim), not confirmed
+- [finding open] check "fix cards' matrices vs the last release": 759 FAIL of 484 (501 at the first run); not known whether the new cards compared to v2.1.48 explain the rise
+- [finding open] checks red since before v2.1.49 or stand-in limits: simbench, simcalibrate, simcoverage, simgarbage, simturn, simturnchurn, kitbatch8 (Dev/FavStarsTest.lua:408 format of a stub table), perftest (flashpin clock noise, settlecheck), platematch (quickthemes, quickgamenumbers, stylepage), loadparts step 2 (Cinematic page shown false), lazyaudit (--write would drop frameKeysReset and styleThemeReach*: wrong with QoL on)
+- [finding open] check unloadedtab: passes but its last line isn't an all-passed line -> end on one
+- [finding open] check findrank-top: Profiles, Import and 8 Keybinds queries now land on [CineMode] (497c657f) -> needs the user's OK; card Tools/audits/2026-12-09-find-export-cinemode.md written, uncommitted
+- [finding open] touchpoints: 238 lines since the baseline of 2026-12-03 (a2c3027f) -> read and --update
+- [finding open] other addons: DaylightUI v2.7 (11 frames not covered), BattleTextForever v1.63 (BattleTextForeverMyActions) -> /addon-support each
+- [finding open] 06a68e49's subject says bannertip; it also holds the QoL test setup for addonlistall, ahdressup, chatcopybuttonrest, hubcards, pagebar and the hoverplate fix (dev-only, not rewritten)
+- [finding open] UI/NodeSweep.lua:2623 risk: after login the quest widths are not built ahead until the next quest/group event; dots unmatched meanwhile (3163c4d6) -> WarmQuestWidths() when a build isn't whole out of fights
+- [finding open] UI/NodeSweep.lua:2686 risk: after one dot ask the warm build runs on every quest/group/zone event with the sweep off -> gate WarmStep on the sweep's setting
+- [finding open] Visions/CardMoments.lua:490 risk: the error card's UIErrorsFrame:Clear() wipes other lines showing (quest "5/8") -> note it, or Clear only when nothing else was added lately
+- [finding open] Visions/CardMoments.lua:441 risk (cost): each red line out of CineMode runs Fire and CardAllowed with the card ticked -> return before Fire with no letterbox up
+- [finding open] Profiles/ShowMe.lua:1556 risk: stopping the Auto Cams demo partway leaves the zoom up to 4 yd out (9d4906c1) -> zoom back to zoomFrom in StopOrbit
+- [finding open] Options.lua:3331 risk: GuideTint recolors Blizzard's and other addons' settings-list lines to their font color (10514891) -> return early for lines not ours
+- [finding open] Frames.lua FactsLookDue risk: the one look after an event misses late answers (settle 0.5 s) and held facts (b091cb5f) -> look while settling; skip the hold for the look
+- [finding open] Camera/Director.lua:465 risk, not known: asleep while moving, Skyriding/glide and swim/fly starts seen up to 1 s late (b39b6c81) -> a skyriding/swim replay
+- [finding open] Visions/Cards.lua:662 risk, not checked: a Ticker card and a centered card in one bar may overlap (3fcccd39) -> a Menu Lab or kit shot
+- [finding open] Visions/CardMoments.lua:551 risk, not known: the Explore index saved per account until a patch may keep a bad first walk (929ac971) -> faction in the key, no save of a short walk
+- [finding open] Visions/EmoteVision.lua:2626 risk, not known: Forever's "looking back" may miss your own wave if the line has the first name only (1471b74a) -> a Forever emote line
+- [finding open] nits: NodeSweep QuestWidthsCurrent(questWidthsFont) always true; WhyFeatures card order from pairs; OneMoreQuest table per Apply and name strings per call; OneMoreQuest plate mark lag on mouse leave; cameraHeldSeen after a lost release; Welcome raw OnUpdate (NoticeUpdate); ShowWelcomeNew re-Read resets touched; Alt+Z counts as a close; /cine why can't name bar-spot cards; CardsPage.lua:926 missing space; the big CineMode switch still square
