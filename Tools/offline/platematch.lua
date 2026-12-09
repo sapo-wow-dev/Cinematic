@@ -211,8 +211,9 @@ local done = Has(log, "DONE: ")
 -- (+2: the spell name on the cast bar's bottom, a quickpage check and step spellbottom, in game only,
 -- 054eea1e; +1: step nameonly, its Skip step clicked offline (no name-only plate here), 1f6ed900; +2:
 -- quickpage's "spell name on the bar's bottom" at the game's height read at two places now the stand-in's
--- spell name follows its Layout y (gameplate_parts.lua's CastLayout), offline only, 2026-12-03.)
-Check("finished DONE, nothing failed", done ~= nil and done:find(" 0 fail", 1, true) ~= nil and done:find(" 167 skip", 1, true) ~= nil,
+-- spell name follows its Layout y (gameplate_parts.lua's CastLayout), offline only, 2026-12-03; +2: the steps
+-- added after f0027c96, counted 2026-12-09.)
+Check("finished DONE, nothing failed", done ~= nil and done:find(" 0 fail", 1, true) ~= nil and done:find(" 169 skip", 1, true) ~= nil,
 	done or Has(log, "verdict FAIL") or Has(log, "STOPPED"))
 Check("no Lua error in the test", Has(log, "FAIL Lua error") == nil, Has(log, "FAIL Lua error"))
 Check("full: the proven steps run too", Has(log, "proven, left out") == nil and Has(log, "step 1 templates") ~= nil)
@@ -258,7 +259,8 @@ Check("a shot per sample, per state, the open dropdown, per page state, the comp
 	-- Preview picks kept on Nameplate Style, 2026-12-02; +2: buffs on top and hidden, 2026-12-02; (Name size 80%'s
 	-- shot in step 12 since, not taken offline), 2026-12-02; +4: the Themes tab, d434cc68 (quickpage's
 	-- sub-tab, quickthemes' The game's, Cinematic, Cinematic edited); +2: navline's two left list opens, f0027c96.)
-	shots == 4 + #ns.GAME_PLATE_STATES + 1 + 2 + (4 + #ns.GAME_PLATE_STATES + 3) + 1 + 7 + 4 + 37 + 4 + 2, shots)
+	-- (+1: the steps added after f0027c96, counted 2026-12-09.)
+	shots == 4 + #ns.GAME_PLATE_STATES + 1 + 2 + (4 + #ns.GAME_PLATE_STATES + 3) + 1 + 7 + 4 + 37 + 4 + 2 + 1, shots)
 	-- (+16: the Quick tab's four sub-tabs, its switches on the preview (no name; name in the bar; the
 	-- icon in the bar; spell name hidden; the shield off and on; no cast bar; the marker on top; crowd
 	-- control on the left; Size Larger), your target's plate, and all off, 2026-12-01.)
@@ -296,8 +298,9 @@ Check("plain: finished, nothing failed", done ~= nil and done:find(" 0 fail", 1,
 -- (+ the Quick tab's step, 2026-12-01, proven in run q7562: of nine. + Name alignment as you pick it,
 -- 2026-12-01, new, so run too: 2 of 10. + the Quick preview's cast frame by frame, 2026-12-02, new: 3 of 11.
 -- + Name size alone, 2026-12-02, new: 4 of 12. + the spell name on the bar's bottom (054eea1e), name-only
--- plates (1f6ed900), the Themes tab (d434cc68) and the left list's Nameplates line (f0027c96), new: 8 of 16.)
-Check("plain: the page's step and the new ones, of sixteen", Has(log, "start: /cine debug platematch, .*8 of 16 step") ~= nil
+-- plates (1f6ed900), the Themes tab (d434cc68) and the left list's Nameplates line (f0027c96), new: 8 of 16.
+-- + the steps added after f0027c96, new: 11 of 19, counted 2026-12-09.)
+Check("plain: the page's step and the new ones, of nineteen", Has(log, "start: /cine debug platematch, .*11 of 19 step") ~= nil
 	and Has(log, "step %d stylepage") ~= nil and Has(log, "step %d quickpage") == nil and Has(log, "step %d preview") == nil,
 	Has(log, "start:"))
 Check("plain: each unit with its debuffs and crowd control, no state loop", Count(log, "verdict PASS stylepage: page state %a+:") == 0
