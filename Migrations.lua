@@ -6918,16 +6918,21 @@ end
 -- above (its base the defaults): Smart Style's old rows, names and rule, the
 -- enemy class, tank and healer icons on, the Discovered and Zone cards off.
 -- The checkup 2026-12-09. Cost: once per import, a few dozen keys.
+-- Only settings this copy has (ns.DEFAULTS): with a part left out (Visions:
+-- no Discovered or Zone card setting), one filled in here would be skipped
+-- as unknown and the import would say "2 settings from a newer Cinematic
+-- will be skipped" (Share.lua). Audit 2026-12-09.
 -- (Tools/offline/shareolddefaultsmatrix.lua.)
 function ns.OldDefaultsForImport(settings)
 	if type(settings) ~= "table" then return end
 	SmartRowsPin(settings, true)
+	local function Fill(key, old)
+		if settings[key] == nil and ns.DEFAULTS[key] ~= nil then settings[key] = old end
+	end
 	for _, key in ipairs({ "plateIconAlwaysClassEnemy", "plateIconAlwaysRoleTank", "plateIconAlwaysRoleHealer" }) do
-		if settings[key] == nil then settings[key] = true end
+		Fill(key, true)
 	end
-	for _, key in ipairs(DISCOVER_ON_NEW) do
-		if settings[key] == nil then settings[key] = false end
-	end
+	for _, key in ipairs(DISCOVER_ON_NEW) do Fill(key, false) end
 end
 
 -- Runs them all, each on its own: an error is logged and reported (the
