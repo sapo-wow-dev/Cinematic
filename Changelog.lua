@@ -11,6 +11,10 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-09", page = "Player Cast Style", title = "Spell name in your cast bar",
+		text = "Your Cast Bar has Quick settings: put your spell's name inside the bar (or above it, or hide it), " ..
+			"line it up at the middle or the left, and show the seconds left at its end. Its themes, Cinematic " ..
+			"and The game's, set them all at once." },
 	{ date = "2026-12-07", page = "Card Vision", title = "Error message card",
 		text = "The game's red error lines, like \"Ability is not ready yet.\", show in the letterbox's top bar " ..
 			"in place of the red text, only the newest one. Turn it on in Card Vision > Events > Combat." },
