@@ -848,6 +848,7 @@ ns.TestKit.Define({
 		-- login. Fix card Tools/audits/2026-12-09-welcome-after-close.md;
 		-- ledger Tools/tests/welcome-window.md Q16.)
 		{ key = "agreeclose", title = "page 0: Not now, then what waited for the window runs", handsOff = true,
+			proven = "qe190: Not now closed it, what waited ran 0.20 s after",
 			run = function(r)
 			r:Require(W() ~= nil and ns.AfterWelcome ~= nil, "the new welcome window")
 			r:Require(not InCombatLockdown(), "out of a fight")

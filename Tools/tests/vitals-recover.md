@@ -11,7 +11,7 @@ Case: support 2026-12-07, Forever, v2.1.45, Daylight UI 2.7, druid in Cat Form: 
 | Q3 | Is UNIT_POWER_UPDATE's power kind readable (not secret)? | forever | YES, readable (0 secret of 37) | run 1 (qfd23) |
 | Q4 | How long do those events keep "recovering" true, against the shown power only? | forever | as now 42 s, filtered 15 s after one shift (game's own check: 42 s, matches "as now") | run 1 (qfd23) |
 | Q5 | How much of the player's 55-58 s is their health coming back (by design) vs hidden power? | forever | open: needs a fight; Q4 says whether hidden power alone can reach that | after run 1 |
-| Q6 | With no frame fading (every Show in row off) and Exit Calm Timer when healthy on, does a fight longer than the Calm Timer end it at once at full health ("calm timer ended 0.x sec after the fight")? | both | open: queued q8589 (/cine debug calmend, Forever; health read as full and the frames pass made to rest by the test) | checkup 2026-12-09 |
+| Q6 | With no frame fading (every Show in row off) and Exit Calm Timer when healthy on, does a fight longer than the Calm Timer end it at once at full health ("calm timer ended 0.x sec after the fight")? | both | Forever YES: a 26.6 s fight, Calm Timer 4 s, cut 0.10 s after its end (health read as full and the frames pass made to rest by the test); retail open | run q8589 (/cine debug calmend) |
 
 ## Plan tree
 Q2 yes, Q3 readable, Q4 "as now" much longer than "filtered" -> fix: PowerCounts(kind) skips a power event whose kind isn't UnitPowerType's (secret kind: counts, as now); confirm run = this test with the fix (game's check = "filtered").

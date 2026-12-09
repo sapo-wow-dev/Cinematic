@@ -191,7 +191,8 @@ ns.TestKit.Define({
 		saved.wanted, saved.recovering, saved.endCalm = nil, nil, nil
 	end,
 	steps = {
-		{ key = "fight", title = "one fight of 8 s or more, then hands off", run = function(r)
+		{ key = "fight", title = "one fight of 8 s or more, then hands off",
+			proven = "q8589: a 26.6 s fight, cut 0.10 s after its end, the asleep director 0.21 s", run = function(r)
 			r:Require(not InCombatLockdown(), "out of a fight to start")
 			r:Set("calmTime", CALM)
 			r:Set("calmEndsAtFull", true)
