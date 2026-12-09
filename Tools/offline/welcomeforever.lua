@@ -546,10 +546,20 @@ local function CinemaPortrait(db)
 end
 -- The Cinematic layout's frames, Cinema's UI Auto Fade choice (the user 2026-12-09:
 -- "make cinematic layout have a lot of these cinema profile settings, like buffs"):
--- part pure (Almost always) or prd (its Shoulder Cam twin).
+-- part cinelayout (Almost always without Ultra responsive nameplates) or
+-- cinelayoutprd (its Shoulder Cam twin): Smart Style as a new install has it,
+-- every row unticked but Default (the user 2026-12-09: "cinematic layout should
+-- have the same smart style defaults as a brand new install").
 local function CinemaFrames(ns, name, part)
 	local db = ns.db
-	Check(name .. " = Cinema's UI Auto Fade (" .. part .. ")", ns.SlotPartMatches("frames", part))
+	Check(name .. " = Cinema's UI Auto Fade, the switch's (" .. part .. ")", ns.SlotPartMatches("frames", part))
+	local on = {}
+	for id in (db.markOrder or ""):gmatch("[^,]+") do
+		if ns.TargetMarkSetting("Show", id) then on[#on + 1] = id end
+	end
+	Check(name .. ": Smart Style as a new install: its rows, every one unticked but Default",
+		db.markOrder == ns.DEFAULTS.markOrder and #on == 0 and ns.TargetMarkSetting("Show", "others") and true or false,
+		table.concat(on, ","))
 	Check(name .. ": no buffs in fights or with an enemy targeted",
 		ns.IsCombatShowOn("buffs") == false and ns.IsEnemyShowOn("buffs") == false)
 	Check(name .. ": party and raid buffs hidden in CineMode", ns.IsCineShowOn("raidbuffs") == false)
@@ -589,12 +599,12 @@ if CLIENT == "retail" then
 		and (select(2, Row(ns, "layout").Tip()) or ""):find("Cooldown Manager", 1, true) ~= nil)
 	Flip(ns, "layout")
 	Check("layout: on = your own Edit Mode layout still", (db.editModeLayout or "") == "", db.editModeLayout)
-	CinemaFrames(ns, "layout: on", "pure")
+	CinemaFrames(ns, "layout: on", "cinelayout")
 	Check("layout: on = the Cooldown Manager in fights (Cinema's bars)", ns.SlotPartMatches("bars", "pure"))
 	Check("layout: ... reads on again", ns.WelcomeForever.State().layout == "cine" and Row(ns, "layout").control.on)
 	Flip(ns, "fade")
 	Flip(ns, "fade")
-	CinemaFrames(ns, "layout: Auto-hide UI off then on", "pure")
+	CinemaFrames(ns, "layout: Auto-hide UI off then on", "cinelayout")
 	Flip(ns, "layout")
 	CinemaFramesOff(ns, "layout: off")
 	Check("layout: off = Retail group again", ns.SlotPartMatches("bars", "standard"))
@@ -618,11 +628,11 @@ else
 	Flip(ns, "layout")
 	Check("layout: on = Retail Inspired", db.editModeLayout == "Retail Inspired", db.editModeLayout)
 	Check("layout: ... your portrait in fights (Cinema's: not with an enemy targeted)", CinemaPortrait(db), Shown(db))
-	CinemaFrames(ns, "layout: on", "pure")
+	CinemaFrames(ns, "layout: on", "cinelayout")
 	-- (Auto-hide UI off then on resets the Tooltips page: Cinema's written again.)
 	Flip(ns, "fade")
 	Flip(ns, "fade")
-	CinemaFrames(ns, "layout: Auto-hide UI off then on", "pure")
+	CinemaFrames(ns, "layout: Auto-hide UI off then on", "cinelayout")
 	Flip(ns, "layout")
 	CinemaFramesOff(ns, "layout: off")
 	-- (Off after your own change to them: yours stay.)
@@ -739,7 +749,7 @@ else
 	Check("layout: Cinematic + Shoulder Cam = the Shoulder Cam layout", db.editModeLayout == "Shoulder Cam",
 		db.editModeLayout)
 	Check("layout: ... the personal resource display, not your portrait, in fights", PortraitDown(db), Shown(db))
-	CinemaFrames(ns, "layout: + Shoulder Cam", "prd")
+	CinemaFrames(ns, "layout: + Shoulder Cam", "cinelayoutprd")
 	ns.WelcomeForever.Show()
 	Flip(ns, "layout")
 	Check("layout: off + Shoulder Cam = your own", (db.editModeLayout or "") == "", db.editModeLayout)
@@ -751,7 +761,7 @@ else
 	Flip(ns, "layout")
 	Check("layout: on again + Shoulder Cam: still not your portrait", db.editModeLayout == "Shoulder Cam"
 		and PortraitDown(db), Shown(db))
-	CinemaFrames(ns, "layout: on again + Shoulder Cam", "prd")
+	CinemaFrames(ns, "layout: on again + Shoulder Cam", "cinelayoutprd")
 	Flip(ns, "layout")
 	Flip(ns, "shoulder")
 	Check("layout: Shoulder Cam off: your own, no display", db.shoulderCam == false and db.prdOn ~= true)
@@ -759,8 +769,21 @@ else
 	Flip(ns, "layout")
 	Check("layout: Cinematic alone again: your portrait (Cinema's)", db.editModeLayout == "Retail Inspired"
 		and CinemaPortrait(db), Shown(db))
-	CinemaFrames(ns, "layout: Cinematic alone again", "pure")
+	CinemaFrames(ns, "layout: Cinematic alone again", "cinelayout")
 	Closed(ns)
+	-- Cinema's own Almost always, picked before: the switch on keeps it, its
+	-- Smart Style rows still ticked.
+	local picked = Load("forever", Agreed())
+	-- (After the window's open: a new install's start is written then.)
+	picked.WelcomeForever.Show()
+	picked.ApplyPart("frames", "pure")
+	Check("layout: Cinema's Almost always picked", picked.SlotPartMatches("frames", "pure"))
+	-- (Forever: the switch reads Edit Mode's layout, off here.)
+	Flip(picked, "layout")
+	Check("layout: Cinema's picked before, switched on", picked.WelcomeForever.State().layout == "cine")
+	Check("layout: ... on keeps Cinema's, its Smart Style rows ticked", picked.SlotPartMatches("frames", "pure")
+		and picked.db.targetArrowShow == true and picked.db.npcMarkShow == true)
+	Closed(picked)
 end
 
 -- fadeonly: Auto-hide UI is Full or nothing (2026-12-07). A player on Fade

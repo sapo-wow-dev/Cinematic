@@ -1207,7 +1207,8 @@ ns.TestKit.Define({
 			local wasIface = S.iface
 			-- (Cinema's frames, the Cinematic layout's, as picked: Auto-hide UI on
 			-- writes them again, its Tooltips page on, 2026-12-09.)
-			local cineFrames = ns.SlotPartMatches("frames", "pure") or ns.SlotPartMatches("frames", "prd")
+			local cineFrames = ns.SlotPartMatches("frames", "cinelayout") or ns.SlotPartMatches("frames", "cinelayoutprd")
+				or ns.SlotPartMatches("frames", "pure") or ns.SlotPartMatches("frames", "prd")
 			if wasIface then Click(r, Row("fade").control, "Auto-hide UI off") end
 			r:Verdict(ns.db.fadeUI == false, "Auto-hide UI off (fadeUI false)")
 			r:Verdict(ns.db.outsideCineLetterbox == true, "Show outside CineMode ticked for the Letterbox")
@@ -1990,7 +1991,22 @@ ns.TestKit.Define({
 			r:Require(not InCombatLockdown(), "out of a fight")
 			if W().Page() ~= 1 then W().ShowPage(1) end
 			r:Sleep(0.3)
+			-- (The switch writes cinelayout or cinelayoutprd: Almost always without
+			-- Ultra responsive nameplates, Smart Style as a new install has it,
+			-- the user 2026-12-09. Cinema's own, picked before, stays.)
+			local CINE = { cinelayout = true, cinelayoutprd = true, pure = true, prd = true }
+			local PRD = { cinelayoutprd = true, prd = true }
+			-- Smart Style's rows ticked (Default's aside), by id.
+			local function SmartOn()
+				local on = {}
+				for id in (ns.db.markOrder or ""):gmatch("[^,]+") do
+					if ns.TargetMarkSetting("Show", id) then on[#on + 1] = id end
+				end
+				return table.concat(on, ",")
+			end
 			local function Part()
+				if ns.SlotPartMatches("frames", "cinelayout") then return "cinelayout" end
+				if ns.SlotPartMatches("frames", "cinelayoutprd") then return "cinelayoutprd" end
 				if ns.SlotPartMatches("frames", "pure") then return "pure" end
 				if ns.SlotPartMatches("frames", "prd") then return "prd" end
 				if ns.SlotPartMatches("frames", "standard") then return "standard" end
@@ -2012,13 +2028,19 @@ ns.TestKit.Define({
 				r:Sleep(0.6)
 				Say(("after click %d"):format(i))
 				if row.control.on then
-					local want = (ns.db.shoulderCam == true and ns.db.shoulderCamNoticed == true) and "prd" or "pure"
-					r:Verdict(Part() == want, ("on: Cinema's UI Auto Fade (%s, want %s)"):format(Part(), want))
+					local prd = ns.db.shoulderCam == true and ns.db.shoulderCamNoticed == true
+					local part = Part()
+					r:Verdict(CINE[part] and (PRD[part] == true) == prd, ("on: Cinema's UI Auto Fade (%s, want %s)")
+						:format(part, prd and "cinelayoutprd" or "cinelayout"))
+					if part == "cinelayout" or part == "cinelayoutprd" then
+						r:Verdict(SmartOn() == "" and ns.db.markOrder == ns.DEFAULTS.markOrder,
+							("on: Smart Style as a new install, every row unticked but Default (ticked: %s)"):format(SmartOn()))
+					end
 					r:Verdict(ns.IsCombatShowOn("buffs") == false and ns.IsEnemyShowOn("buffs") == false,
 						"on: no buffs in fights or with an enemy targeted")
 					r:Verdict(ns.db.handleTooltips == true and ns.db.plateCombatEnemies == true,
 						"on: Cinema's tooltips and nameplates")
-				elseif before == "pure" or before == "prd" then
+				elseif CINE[before] then
 					r:Verdict(ns.IsCombatShowOn("buffs") == true, ("off from Cinema's as picked: your buffs back in fights (%s)")
 						:format(Part()))
 				else

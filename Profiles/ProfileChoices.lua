@@ -95,6 +95,16 @@ ns.SLOT_CHOICES = {
 			line = "As little UI as possible; your personal resource display, not your portrait, in fights",
 			modules = { "prd-frames", "follow-enemy", "follow-no-portrait", "pure-minimap",
 				"minimal-target", "pure-plates", "ultra-plates", "pure-tooltips" } },
+		-- (The welcome window's Cinematic layout switch: the two above without
+		-- Ultra responsive nameplates, so Smart Style stays as a new install
+		-- has it, every row unticked but Default (the user 2026-12-09). In no list.)
+		{ part = "cinelayout", hidden = true, label = "Cinematic layout's",
+			line = "As little UI as possible, even in fights; Smart Style as it starts",
+			modules = { "pure-frames", "pure-minimap", "minimal-target", "pure-plates", "pure-tooltips" } },
+		{ part = "cinelayoutprd", hidden = true, prd = true, label = "Cinematic layout's, resources in fights",
+			line = "As little UI as possible; your personal resource display in fights; Smart Style as it starts",
+			modules = { "prd-frames", "follow-enemy", "follow-no-portrait", "pure-minimap",
+				"minimal-target", "pure-plates", "pure-tooltips" } },
 		-- (The Follow HUD's pieces for when your UI's up, dev only for now: in
 		-- no list. Set up from the Shoulder Cam page on top of any profile.)
 		{ part = "follow", client = "forever", hidden = true, label = "Follow HUD",

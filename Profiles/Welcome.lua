@@ -2399,11 +2399,18 @@ do
 	-- Cinema's UI Auto Fade choice as it was picked (Almost always, or its
 	-- Shoulder Cam twin with the personal resource display in fights), else
 	-- nil: another choice, or one of them changed by you.
-	-- Cost: a walk of the frames slot's settings (a few hundred, kept values,
-	-- no garbage past the walk), at a window open or a switch's click.
+	-- The switch writes their twins without Ultra responsive nameplates
+	-- (cinelayout, cinelayoutprd: Smart Style as a new install has it, the
+	-- user 2026-12-09); Cinema's own, picked elsewhere, read on too and stay.
+	-- Cost: up to four walks of the frames slot's settings (a few hundred,
+	-- kept values, no garbage past the walk), at a window open or a click.
+	local FRAMES_CINE = { "cinelayout", "cinelayoutprd", "pure", "prd" }
+	-- Whether the personal resource display's twin (prd, cinelayoutprd).
+	local FRAMES_PRD = { cinelayoutprd = true, prd = true }
 	local function FramesCine()
-		if ns.SlotPartMatches("frames", "pure") then return "pure" end
-		if ns.SlotPartMatches("frames", "prd") then return "prd" end
+		for _, part in ipairs(FRAMES_CINE) do
+			if ns.SlotPartMatches("frames", part) then return part end
+		end
 	end
 
 	-- The live settings, as the switches show them.
@@ -2478,9 +2485,9 @@ do
 	-- Cost: once per flip, one choice's writes (a few hundred) and the refresh ApplyPart runs.
 	local function ApplyFrames(cine, shoulder, wasCine, now)
 		if cine then
-			local want = shoulder and "prd" or "pure"
-			if (now == nil and wasCine) or now == want then return end
-			ns.ApplyPart("frames", want, OWN)
+			-- (Cinema's own or the switch's twin, whichever's on: kept.)
+			if (now == nil and wasCine) or (now ~= nil and (FRAMES_PRD[now] == true) == (shoulder and true or false)) then return end
+			ns.ApplyPart("frames", shoulder and "cinelayoutprd" or "cinelayout", OWN)
 		elseif wasCine and now then
 			ns.ApplyPart("frames", "standard", OWN)
 			-- (Between fights keeps your portrait up: with the Shoulder Cam on,
