@@ -3424,6 +3424,17 @@ function ns.IsGamePadOn()
 	return C_GamePad ~= nil and GetCVarBool("GamePadEnable")
 end
 
+-- WoW Forever's gamepad UI on (the game's own switch, as its Edit Mode reads it: its layouts go by it), not
+-- whether its bar is showing (hidden in a vehicle, say). Retail: no gamepad UI of its own, false.
+-- Cost: one call to the game, no garbage.
+function ns.GamepadUIOn()
+	if ns.isRetail then return false end
+	local input = _G.InputUtil
+	if not (input and input.IsGamepadUIEnabled) then return false end
+	local ok, on = pcall(input.IsGamepadUIEnabled)
+	return ok and on == true -- (the game's answer is a boolean; anything else isn't it)
+end
+
 -- Frames added on the Advanced Frames page ("extra:<name>") start out with
 -- nothing ticked: faded the whole time in CineMode until their row says.
 local function IsExtraKey(key)
@@ -10750,6 +10761,8 @@ end))
 -- changes, and every second in case neither says.
 do
 local function SyncPadWatcher()
+	-- (The gamepad UI switched: the settings that differ by input, and Edit Mode's layout. A compare when not.)
+	if ns.OnGamepadUIChecked then ns.OnGamepadUIChecked() end
 	if ns.IsGamePadOn() then
 		padWatcher:Show()
 	elseif padWatcher:IsShown() then

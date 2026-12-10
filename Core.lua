@@ -729,6 +729,13 @@ DEFAULTS.gamepadPressReveal = true -- a gamepad button press shows its action ba
 DEFAULTS.gamepadPressHold = 3       -- ...for this long after the last press (counting the fade out)
 DEFAULTS.gamepadBarsFadeIn = 0.2    -- gamepad mode's action bars fade quicker than the rest of the UI
 DEFAULTS.gamepadBarsFadeOut = 0.5
+-- Which input's values the live portrait, personal resource display and Frames follow you settings are
+-- (Profiles.lua ns.PadValuesSync): "mouse" or "pad"; the other's kept in db.padStash. Forever's gamepad UI
+-- puts its own bars on screen and gets its own Edit Mode layout (not ours), so those settings get a copy there.
+DEFAULTS.padValuesMode = "mouse"
+-- The Edit Mode layout the gamepad UI gets (Gamepad Frames page, Settings tab; Layouts.lua): "*gamepad" the
+-- game's Gamepad layout, "" none (the one on stays), else one of the player's own by name.
+DEFAULTS.padEditModeLayout = "*gamepad"
 DEFAULTS.showInteractPrompt = true -- the interact prompt on a plate (gamepad's X) stays as plates fade
 for _, key in ipairs({ "Mode", "Right", "Step", "Speed", "MinChange", "PitchUp", "PitchDown", "BackArc",
 	"MoveTime", "Ease", "Pause", "Drift", "DriftSpeed" }) do

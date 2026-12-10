@@ -2532,6 +2532,26 @@ do
 		end
 		ns.RefreshSelfTextStyle()
 	end
+	-- The gamepad's action bars with the Cinematic layout (the user 2026-12-10: "the action bars are also
+	-- showing with gamepad mode on"): down in fights and with an enemy targeted, as the layout has the
+	-- bars that aren't the Cooldown Manager's; a button press still brings them up (gamepadPressReveal).
+	-- Off: back to the rows' defaults, only while they're still as this wrote them. WoW Forever only (retail
+	-- has no gamepad bars). Cost: once per flip, four rows.
+	local function PadBarsWith(cine, wasCine)
+		if ns.isRetail then return end
+		for _, key in ipairs({ "combatShow", "enemyShow" }) do
+			local list = ns.db[key]
+			if type(list) ~= "table" then
+				list = {}
+				ns.db[key] = list
+			end
+			if cine then
+				list.gamepadbars = false
+			elseif wasCine and list.gamepadbars == false then
+				list.gamepadbars = nil
+			end
+		end
+	end
 	local function ApplyLayout()
 		local rows = HasLayout()
 		if not LayoutRow() then return end
@@ -2542,6 +2562,10 @@ do
 		local wasShoulder = S.layoutPair ~= nil and S.layoutPair:find("|true", 1, true) ~= nil
 		local wasCine = S.layoutPair ~= nil and S.layoutPair:find("cine|", 1, true) == 1
 		S.layoutPair = pair
+		-- (What's written below is the mouse's: in the gamepad UI the game's own layout's on, your
+		-- portrait up Shoulder Cam or not, the user 2026-12-10. The gamepad's copy kept, synced back at
+		-- the end: Profiles.lua ns.PadValuesSync.)
+		local padBefore = ns.PadValuesBegin and ns.PadValuesBegin() -- (the ApplyPart calls below nest in it)
 		local now = FramesCine()
 		-- (An Edit Mode layout of ours only where there's one: retail's is yours.
 		-- The personal resource display only with Cinematic and the Shoulder Cam.)
@@ -2561,6 +2585,8 @@ do
 		-- use the shoulder cam anchor feature when cinematic layout is on".
 		-- Last, so no part written above puts it back. Once per flip.)
 		ns.db.shoulderCamFrames = cine
+		PadBarsWith(cine, wasCine)
+		if ns.PadValuesEnd then ns.PadValuesEnd(padBefore) end
 		if ns.ShoulderUpdateFollow then ns.ShoulderUpdateFollow() end
 		SelfTextWith(cine and shoulder)
 		Commit()
@@ -3118,6 +3144,15 @@ do
 		return tallest
 	end
 
+	-- The Cinematic layout row's line in the gamepad UI, when the Gamepad Frames page puts a layout on
+	-- there (nil: none, a mouse, or the page leaves it as it is). Cost: a few reads, at a refresh.
+	local function PadLayoutLine()
+		if not (ns.GamepadUIOn and ns.GamepadUIOn() and ns.PadLayoutWanted) then return nil end
+		local want = ns.PadLayoutWanted()
+		if not want then return nil end
+		if want == (ns.PadPresetName and ns.PadPresetName()) then return L["Gamepad UI: the game's Gamepad layout is used"] end
+		return L["Gamepad UI: your %s layout is used"]:format(want)
+	end
 	-- Every switch as the state has it (the Shoulder Cam no longer greyed with
 	-- the gamepad UI on: it works there since 2026-12-10); a part's card
 	-- dimmed with every row off; the play buttons' colors; the window's height.
@@ -3147,6 +3182,10 @@ do
 			card.off = card.part and not S[card.part] or false
 			Color(card.title, card.off and DIM or GOLD)
 		end
+		-- (The Cinematic layout row stays usable in the gamepad UI, the rest of it (Cinema's frames,
+		-- plates, the gamepad bars down in fights) still applying there; its line says whose Edit Mode
+		-- layout's on, the Gamepad Frames page's pick. The user 2026-12-10.)
+		if rows.layout then rows.layout.line:SetText(PadLayoutLine() or "") end
 		for _, row in pairs(rows) do
 			if row.play then row.play:Update() end
 		end
@@ -3571,7 +3610,12 @@ do
 					end
 					local row = Row(card, def, indent)
 					function row.Tip()
-						return L[def.label], L[def.tip] .. ((def.ask and not Agreed()) and (" " .. L[def.ask]) or "")
+						local words = L[def.tip] .. ((def.ask and not Agreed()) and (" " .. L[def.ask]) or "")
+						if def.key == "layout" and PadLayoutLine() then
+							words = words .. " " .. L["In the gamepad UI the Edit Mode layout is the one picked on the "
+								.. "Gamepad Frames page; this layout comes back with mouse and keyboard."]
+						end
+						return L[def.label], words
 					end
 					card.rows[#card.rows + 1] = row
 				end

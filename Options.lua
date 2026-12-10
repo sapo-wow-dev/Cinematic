@@ -12034,7 +12034,7 @@ local function CreateGamepadPanel()
 	-- Its parts on tabs under the switch (ns.PageTabsBelow, 2026-11-17).
 	local hosts, _, TabsShown = ns.PageTabsBelow(content, switch, {
 		{ L["Show"], L["Which gamepad frames show in CineMode, and when."] },
-		{ L["Settings"], L["What brings the gamepad action bars up, and how they fade."] },
+		{ L["Settings"], L["What brings the gamepad action bars up, how they fade, and the gamepad UI's Edit Mode layout."] },
 	}, "Gamepad/tab")
 	local showTab, barsTab = hosts[1], hosts[2]
 	local panelHeading = Label(showTab, "GameFontNormal", L["Gamepad frames"])
@@ -12115,6 +12115,36 @@ local function CreateGamepadPanel()
 	local fadeOut = stack:Add(Slider(barsTab, "gamepadBarsFadeOut", L["Fade out time"], 0, 3, 0.1, L["%.1f sec"]),
 		"slider")
 	Tooltip(fadeOut, L["How long the gamepad action bars take to fade out."])
+
+	-- The Edit Mode layout the gamepad UI gets (the user 2026-12-10: "a dropdown to select what edit mode to
+	-- use, will default to the games"; Layouts.lua). WoW Forever only: no gamepad UI of its own elsewhere.
+	-- Its choices made as the menu opens (your layouts as they are then).
+	if not ns.isRetail and ns.PadLayoutChoices then
+		stack:Header(barsTab, L["Edit Mode layout"])
+		local LAYOUT_TIP = L["The Edit Mode layout used while the gamepad UI is on. Your profile's layout comes back "
+			.. "when you go back to mouse and keyboard."]
+		local function PadLayouts()
+			local list = {
+				{ value = ns.PAD_LAYOUT_GAME, text = L["The game's Gamepad layout"],
+					tip = L["Blizzard's layout made for the gamepad's action bars."] },
+				{ value = "", text = L["Don't switch"],
+					tip = L["The layout you're on stays (your Cinematic layout, say)."] },
+			}
+			local own = ns.PadLayoutChoices()
+			if #own > 0 then list[#list + 1] = { title = L["Your layouts"] } end
+			for _, name in ipairs(own) do list[#list + 1] = { value = name, text = name } end
+			return list
+		end
+		local pick = Dropdown(barsTab, "padEditModeLayout", PadLayouts, 220, function()
+			if ns.ApplyProfileLayout and ns.GamepadUIOn() then ns.ApplyProfileLayout() end
+		end)
+		if pick then
+			pick.inlineName = L["In the gamepad UI"]
+			stack:Add(pick, "dropdown")
+			Tooltip(pick, LAYOUT_TIP)
+			ns.padLayoutDropdown = pick -- (Dev/WelcomePadTest.lua)
+		end
+	end
 
 	canvas:SetScript("OnShow", PageShown(function()
 		Refresh()

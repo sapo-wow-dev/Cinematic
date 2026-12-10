@@ -33,8 +33,16 @@
 --            it writes nothing
 --   fight    the switches grey as a fight starts, take no clicks, come back
 --   pad      the gamepad UI on: handed to the controller on show (once),
---            again on the page switch, given back on close; Shoulder Cam greyed
---            with its line
+--            again on the page switch, given back on close; Shoulder Cam usable
+--            (it works there since 231e1733), no line
+--   padvalues every state of Cinematic layout x Shoulder Cam x gamepad UI
+--            (2026-12-10): with a mouse as before; in the gamepad UI your
+--            portrait up in fights and kept up, no personal resource display
+--            in fights on our layout, no Frames follow you; the gamepad bars
+--            down in fights and with an enemy targeted with the layout. Each
+--            mode's own values kept (a switch flipped in the gamepad UI writes
+--            the mouse's; your own gamepad change stays), saved in the profile,
+--            and Edit Mode never switched while the gamepad UI's on
 --   kit      /cine debug welcomewin and welcomepad through the test kit:
 --            every verdict, then your profile and Load boxes put back
 --   fadeonly a player on Fade only: Auto-hide UI reads on, left as it is;
@@ -1159,8 +1167,9 @@ do
 	ns.WelcomeForever.Show()
 	Check("pad: handed to the controller once on show", #calls == 1 and calls[1] == "shown CinematicWelcomeNew",
 		table.concat(calls, ", "))
-	Check("pad: Shoulder Cam greyed", Row(ns, "shoulder").control.usable == false)
-	Check("pad: its line says why", (Row(ns, "shoulder").line:GetText() or ""):find("gamepad") ~= nil)
+	-- (Usable since 231e1733: the Shoulder Cam works in the gamepad UI.)
+	Check("pad: Shoulder Cam usable", Row(ns, "shoulder").control.usable == true)
+	Check("pad: no line under it", (Row(ns, "shoulder").line:GetText() or "") == "")
 	ns.WelcomeForever.ShowPage(2)
 	Check("pad: handed again on the page switch", calls[2] == "hidden CinematicWelcomeNew" and
 		calls[3] == "shown CinematicWelcomeNew", table.concat(calls, ", "))
@@ -1168,6 +1177,164 @@ do
 	Check("pad: given back on close", calls[#calls] == "hidden CinematicWelcomeNew", table.concat(calls, ", "))
 	rawset(_G, "InputUtil", nil)
 	rawset(_G, "GamepadMode", nil)
+end
+
+-- padvalues: the welcome's Cinematic layout and Shoulder Cam, with the gamepad UI on and off (the user
+-- 2026-12-10: "with gamepad on we want player frame for both with and without shoulder cam", "the action
+-- bars are also showing with gamepad mode on"). Forever only: retail has no gamepad UI of its own.
+if CLIENT ~= "retail" then
+	print("== padvalues")
+	local pad = false
+	local ns = Load("forever", Agreed(), function()
+		rawset(_G, "InputUtil", { IsGamepadUIEnabled = function() return pad end })
+	end)
+	local db = ns.db
+	db.shoulderCamNoticed = true -- (agreed: its switch writes at once)
+	local switched = 0
+	C_EditMode.SetActiveLayout = function() switched = switched + 1 end
+	ns.WelcomeForever.Show()
+	-- (The gamepad UI switched: Frames.lua calls this as its bar shows or hides.)
+	local function Mode(on)
+		pad = on
+		ns.OnGamepadUIChecked()
+	end
+	local function Switches(layout, shoulder)
+		if (ns.WelcomeForever.State().layout == "cine") ~= layout then Flip(ns, "layout") end
+		if (db.shoulderCam == true) ~= shoulder then Flip(ns, "shoulder") end
+	end
+	local function Now()
+		return ("fights %s, enemy %s, kept up %s/%s, prd in fights %s, follow %s, pad bars %s/%s; %s"):format(
+			tostring(ns.IsCombatShowOn("player")), tostring(ns.IsEnemyShowOn("player")), tostring(db.prHealthPlayer),
+			tostring(db.prPowerPlayer), tostring(ns.IsCombatShowOn("prd")), tostring(db.shoulderCamFrames),
+			tostring(ns.IsCombatShowOn("gamepadbars")), tostring(ns.IsEnemyShowOn("gamepadbars")),
+			tostring(db.padValuesMode))
+	end
+	-- The live settings as the state wants them.
+	local function Expect(name, layout, shoulder, onPad)
+		local portraitDown = layout and shoulder and not onPad
+		local fights = ns.IsCombatShowOn("player") == not portraitDown
+		local kept = portraitDown and (db.prHealthPlayer == 0 and db.prPowerPlayer == 0)
+			or (not portraitDown and db.prHealthPlayer == 1 and db.prPowerPlayer == 1)
+		-- (With an enemy targeted: Cinema's (the layout's) leaves the portrait down, the defaults' up.)
+		local enemy = ns.IsEnemyShowOn("player") == (not layout)
+		Check(name .. ": your portrait " .. (portraitDown and "down (the PRD's place)" or "up") ..
+			" in fights, kept up " .. tostring(not portraitDown), fights and kept, Now())
+		Check(name .. ": with an enemy targeted as Cinema's" .. (layout and "" or " not"), enemy, Now())
+		Check(name .. ": Frames follow you " .. tostring(layout and not onPad),
+			db.shoulderCamFrames == (layout and not onPad), Now())
+		if onPad and layout then
+			Check(name .. ": no personal resource display in fights (no layout of ours here)",
+				ns.IsCombatShowOn("prd") == false and ns.IsEnemyShowOn("prd") == false, Now())
+		end
+		Check(name .. ": gamepad bars " .. (layout and "down" or "up") .. " in fights and with an enemy targeted",
+			ns.IsCombatShowOn("gamepadbars") == not layout and ns.IsEnemyShowOn("gamepadbars") == not layout, Now())
+		Check(name .. ": the values are the " .. (onPad and "gamepad's" or "mouse's"),
+			db.padValuesMode == (onPad and "pad" or "mouse"), db.padValuesMode)
+	end
+	Mode(false)
+	-- (A new install's Frames follow you is on till the layout's first switched: on and off first.)
+	Flip(ns, "layout")
+	Flip(ns, "layout")
+	for _, layout in ipairs({ false, true }) do
+		for _, shoulder in ipairs({ false, true }) do
+			local name = ("padvalues: layout %s, Shoulder Cam %s"):format(tostring(layout), tostring(shoulder))
+			-- (Set with a mouse, then into the gamepad UI and back.)
+			Switches(layout, shoulder)
+			Expect(name .. ", mouse", layout, shoulder, false)
+			local mouse = Now()
+			Mode(true)
+			Expect(name .. ", gamepad", layout, shoulder, true)
+			Mode(false)
+			Check(name .. ": back to the mouse, its values as they were", Now() == mouse, Now() .. " | " .. mouse)
+		end
+	end
+	-- (Switches flipped in the gamepad UI write the mouse's; the gamepad's portrait stays up.)
+	Switches(false, false)
+	Mode(true)
+	Switches(true, true)
+	Expect("padvalues: both switched on in the gamepad UI, gamepad", true, true, true)
+	Check("padvalues: ... the mouse's portrait down in its copy", type(db.padStash) == "table"
+		and type(db.padStash.mouse) == "table" and db.padStash.mouse.rows.combatShow.player == false
+		and db.padStash.mouse.keys.prHealthPlayer == 0 and db.padStash.mouse.keys.shoulderCamFrames == true)
+	Mode(false)
+	Expect("padvalues: ... then with a mouse", true, true, false)
+	-- (Your own change in the gamepad UI stays the gamepad's.)
+	Mode(true)
+	db.prHealthPlayer = 0.5
+	Mode(false)
+	Check("padvalues: your gamepad change not on the mouse's", db.prHealthPlayer == 0, tostring(db.prHealthPlayer))
+	Mode(true)
+	Check("padvalues: ... and back in the gamepad UI", db.prHealthPlayer == 0.5, tostring(db.prHealthPlayer))
+	-- (Saved with the profile: the mode and the other's copy.)
+	ns.SaveProfile()
+	local saved = db.profiles[ns.ActiveProfile()] or {}
+	Check("padvalues: saved in the profile (the gamepad's live, the mouse's kept)", saved.padValuesMode == "pad"
+		and type(saved.padStash) == "table" and type(saved.padStash.mouse) == "table", tostring(saved.padValuesMode))
+	-- (Edit Mode in the gamepad UI, the Gamepad Frames page's dropdown (padEditModeLayout, the user
+	-- 2026-12-10: "will default to the games"). The game keeps the layout on as its gamepad UI goes on
+	-- (q0832), so Cinematic puts the picked one on; the profile's back with a mouse. A stand-in Edit
+	-- Mode: the game's three presets, ours, and one of your own.)
+	local PAD, MKB = 2, 1
+	rawset(_G, "Enum", rawget(_G, "Enum") or {})
+	Enum.InputDeviceInterfaceType = { Mkb = MKB, Gamepad = PAD }
+	local presets = { { layoutName = "Modern", interfaceStyle = MKB }, { layoutName = "Classic", interfaceStyle = MKB },
+		{ layoutName = "Gamepad", interfaceStyle = PAD } }
+	rawset(_G, "EditModePresetLayoutManager", { GetCopyOfPresetLayouts = function() return presets end })
+	local info = { layouts = { { layoutName = "Retail Inspired" }, { layoutName = "My pad", interfaceStyle = PAD } },
+		activeLayout = 4 }
+	local function Name(i) return i <= 3 and presets[i].layoutName or info.layouts[i - 3].layoutName end
+	C_EditMode.GetLayouts = function() return info end
+	C_EditMode.SetActiveLayout = function(i) info.activeLayout = i end
+	C_EditMode.SaveLayouts = function() end
+	ns.chardb.layoutPending = "Retail Inspired"
+	db.editModeLayout = "Retail Inspired"
+	Check("padvalues: the setting's default is the game's Gamepad layout", db.padEditModeLayout == "*gamepad",
+		tostring(db.padEditModeLayout))
+	ns.ApplyProfileLayout()
+	Check("padvalues: gamepad UI on: Edit Mode on the game's Gamepad layout", Name(info.activeLayout) == "Gamepad",
+		Name(info.activeLayout))
+	Check("padvalues: ... the layout waiting kept for after", ns.chardb.layoutPending == "Retail Inspired")
+	Check("padvalues: ... the profile's layout kept (not adopted)", db.editModeLayout == "Retail Inspired")
+	Check("padvalues: ... no layout of ours made in it (says why)", select(2, ns.MakeLayout("Retail Inspired")) ~= nil)
+	-- (Don't switch: the one on stays.)
+	info.activeLayout = 4
+	db.padEditModeLayout = ""
+	ns.ApplyProfileLayout()
+	Check("padvalues: Don't switch: the layout on stays", Name(info.activeLayout) == "Retail Inspired", Name(info.activeLayout))
+	-- (One of your own.)
+	db.padEditModeLayout = "My pad"
+	ns.ApplyProfileLayout()
+	Check("padvalues: your own picked: Edit Mode on it", Name(info.activeLayout) == "My pad", Name(info.activeLayout))
+	local own = ns.PadLayoutChoices()
+	Check("padvalues: the dropdown lists your layouts, not ours", #own == 1 and own[1] == "My pad", table.concat(own, ","))
+	-- (The page off: as every row on it, nothing done.)
+	db.padEditModeLayout = "*gamepad"
+	info.activeLayout = 4
+	db.handleGamepad = false
+	ns.ApplyProfileLayout()
+	Check("padvalues: the Gamepad Frames page off: nothing switched", Name(info.activeLayout) == "Retail Inspired",
+		Name(info.activeLayout))
+	db.handleGamepad = true
+	-- (The welcome window's Cinematic layout row: usable, its line saying the gamepad's layout.)
+	ns.ApplyProfileLayout()
+	ns.WelcomeForever.Show()
+	local row = Row(ns, "layout")
+	Check("padvalues: the Cinematic layout row usable in the gamepad UI", row.control.usable == true)
+	Check("padvalues: ... its line says the game's Gamepad layout",
+		(row.line:GetText() or ""):find("Gamepad layout", 1, true) ~= nil, row.line:GetText())
+	Check("padvalues: ... its tooltip says the layout comes back with mouse and keyboard",
+		(select(2, row.Tip()) or ""):find("mouse and keyboard", 1, true) ~= nil)
+	-- (Back to a mouse: the game's Modern, then the profile's layout put back.)
+	Mode(false)
+	info.activeLayout = 1
+	ns.ApplyProfileLayout()
+	Check("padvalues: with a mouse again: the profile's layout back", Name(info.activeLayout) == "Retail Inspired",
+		Name(info.activeLayout))
+	ns.WelcomeForever.Show()
+	Check("padvalues: ... the row's line gone", (Row(ns, "layout").line:GetText() or "") == "")
+	Closed(ns)
+	rawset(_G, "InputUtil", nil)
+	rawset(_G, "EditModePresetLayoutManager", nil)
 end
 
 -- kit: /cine debug welcomewin and welcomepad through the test kit, with

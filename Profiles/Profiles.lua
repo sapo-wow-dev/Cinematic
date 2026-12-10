@@ -60,6 +60,7 @@ local PROFILE_TABLES = {
 	"lowHealthFromTheme", -- (which of the profile's Vitals settings its theme put on, not the player)
 	"followHud", -- (the Follow HUD's pieces set up on this profile and how to undo them: FollowHud.lua)
 	"combatTextSpells", -- (Combat Text Style's Spells tab: which spells have a look of their own, CombatTextTexts.lua)
+	"padStash", -- (the other input's values of the settings that differ by input: ns.PadValuesSync)
 }
 ns.PROFILE_TABLES = PROFILE_TABLES
 ns.IS_PROFILE_TABLE = {}
@@ -383,6 +384,7 @@ local function Load(name)
 	if ns.DropCineModeWord then ns.DropCineModeWord(db) end -- (an imported profile's old CineMode word: Core.lua)
 	ns.SplitAddonRows(db) -- (an imported profile's old rows: AddonSupport.lua)
 	if ns.ResyncVitalsLook then ns.ResyncVitalsLook() end -- (its theme's own look onto settings at their defaults)
+	ns.PadValuesSync(true) -- (the gamepad's copy if the gamepad UI's on: its callers refresh)
 end
 
 -- Game switches for profiles that use them: the Cooldown Manager
@@ -874,6 +876,7 @@ do
 
 	function ns.ApplyPart(slot, part, ownName)
 		ns.EnsureOwnProfile(ownName)
+		local padBefore = ns.PadValuesBegin() -- (a choice is the mouse's: the gamepad's copy after it, End)
 		EachInSlot(slot, PartValues(slot, part), function(k, row, value)
 			if row == nil then
 				-- (A copy: the part's values are kept, PartValues.)
@@ -883,6 +886,7 @@ do
 				ns.db[k][row] = CopyTable(value)
 			end
 		end)
+		ns.PadValuesEnd(padBefore)
 		ns.SaveProfile()
 		SettingsChanged()
 		ns.Log("state", ("part: %s %s on %s"):format(slot, part, ns.ActiveProfile()))
@@ -907,6 +911,7 @@ end
 
 function ns.ApplyModulesLive(keys, ownName)
 	ns.EnsureOwnProfile(ownName)
+	local padBefore = ns.PadValuesBegin() -- (modules are the mouse's: the gamepad's copy after them, End)
 	local resolved = {}
 	for _, key in ipairs(keys) do
 		local module = ns.GetModule(key)
@@ -921,9 +926,144 @@ function ns.ApplyModulesLive(keys, ownName)
 			ns.db[key][row] = CopyTable(value)
 		end
 	end
+	ns.PadValuesEnd(padBefore)
 	ns.SaveProfile()
 	SettingsChanged()
 	ns.Log("state", ("modules: %s on %s"):format(table.concat(keys, ", "), ns.ActiveProfile()))
+end
+
+-- Gamepad values: WoW Forever's gamepad UI draws its own action bars over the layout and gets its own
+-- Edit Mode layout, not ours (Layouts.lua PadUILayouts), so the settings that hang on our
+-- layouts get a copy for the gamepad UI (the user 2026-12-10: "with gamepad on we want player frame for both with and without
+-- shoulder cam"). The live settings are one input's (db.padValuesMode), the other's kept in db.padStash;
+-- swapped as the gamepad UI goes on or off (a login, its bar's show or hide: Frames.lua). The first time
+-- in the gamepad UI its copy's made from the mouse's: your portrait up in fights and kept up while you
+-- recover (as without the Shoulder Cam), no personal resource display in fights on one of our layouts,
+-- no Frames follow you. Changes you make in the menu then are the gamepad's; a choice, a module or the
+-- welcome window writes the mouse's (ns.PadValuesBegin / End), and when that changes these settings the
+-- gamepad's copy is made again from them.
+-- Cost: a compare per call; a swap (a mode change, ~30 values and three small tables) only when it changes.
+do
+	local PAD_ROWS = { combatShow = { "player", "prd", "prdpower" }, enemyShow = { "player", "prd", "prdpower" } }
+	local PAD_KEYS = { "shoulderCamFrames" }
+	for _, row in ipairs({ "prHealthPlayer", "prPowerPlayer", "prHealthPrd", "prPowerPrd" }) do
+		for _, part in ipairs({ "", "Calm", "Always", "LinkCalm", "LinkAlways" }) do
+			PAD_KEYS[#PAD_KEYS + 1] = row .. part
+		end
+	end
+	ns.PAD_VALUE_ROWS, ns.PAD_VALUE_KEYS = PAD_ROWS, PAD_KEYS -- (offline checks)
+
+	-- The live values of the settings that differ by input.
+	local function Take(db)
+		local out = { rows = {}, keys = {} }
+		for list, rows in pairs(PAD_ROWS) do
+			local live, kept = db[list], {}
+			out.rows[list] = kept
+			if type(live) == "table" then
+				for _, row in ipairs(rows) do kept[row] = live[row] end
+			end
+		end
+		for _, key in ipairs(PAD_KEYS) do out.keys[key] = db[key] end
+		return out
+	end
+	-- Values taken by Take put back live (a row missing: back to its default).
+	local function Put(db, values)
+		for list, rows in pairs(PAD_ROWS) do
+			if type(db[list]) ~= "table" then db[list] = {} end
+			local from = values.rows and values.rows[list] or {}
+			for _, row in ipairs(rows) do db[list][row] = from[row] end
+		end
+		for _, key in ipairs(PAD_KEYS) do
+			local value = values.keys and values.keys[key]
+			if value ~= nil then db[key] = value end
+		end
+	end
+	-- A keep-up row off (all three columns 0: follow-no-portrait's) given the page's start values.
+	local function KeepUpBack(keys, row, values)
+		if (keys[row] or 0) == 0 and (keys[row .. "Calm"] or 0) == 0 and (keys[row .. "Always"] or 0) == 0 then
+			ns.SetKeepUp(function(k, v) keys[k] = v end, row, unpack(values))
+		end
+	end
+	-- The gamepad's copy, made from the mouse's values.
+	local function PadFrom(mouse, db)
+		local pad = CopyTable(mouse)
+		local combat, enemy = pad.rows.combatShow, pad.rows.enemyShow
+		-- (Your portrait as without the Shoulder Cam: up in fights, kept up while you recover.)
+		if combat.player == false then combat.player = nil end
+		KeepUpBack(pad.keys, "prHealthPlayer", ns.KEEP_UP_HEALTH)
+		KeepUpBack(pad.keys, "prPowerPlayer", ns.KEEP_UP_POWER)
+		-- (The personal resource display where one of our layouts put it: not there in the gamepad UI.)
+		if ns.EDIT_MODE_LAYOUTS and ns.EDIT_MODE_LAYOUTS[db.editModeLayout or ""] then
+			combat.prd, combat.prdpower, enemy.prd, enemy.prdpower = false, false, false, false
+			for _, row in ipairs({ "prHealthPrd", "prPowerPrd" }) do
+				ns.SetKeepUp(function(k, v) pad.keys[k] = v end, row, 0)
+			end
+		end
+		-- (Frames follow you slides frames hung on our layouts.)
+		pad.keys.shoulderCamFrames = false
+		return pad
+	end
+
+	-- The live settings made want's ("mouse" or "pad"). true: they changed.
+	function ns.PadValuesSwap(want)
+		local db = ns.db
+		if not db or db.offUntilPicked then return false end
+		local have = db.padValuesMode == "pad" and "pad" or "mouse"
+		if want == have then return false end
+		local stash = type(db.padStash) == "table" and db.padStash or {}
+		local now = Take(db)
+		local other = stash[want]
+		if not other and want == "pad" then other = PadFrom(now, db) end
+		if other then Put(db, other) end
+		db.padStash = { [have] = now }
+		db.padValuesMode = want
+		ns.Log("state", ("gamepad values: %s's live, %s's kept"):format(want, have))
+		return true
+	end
+
+	-- The live settings made the input's in use now. quiet: the caller refreshes. true: they changed.
+	-- A profile's choice, a module or the welcome window writing (the mouse's): Begin before, End after.
+	-- When the writes changed the mouse's values of these settings, the gamepad's copy is made again
+	-- from them at the sync (your own gamepad changes kept till then). Nested: the outer one's End counts.
+	local depth = 0
+	local function Same(a, b)
+		for list, rows in pairs(PAD_ROWS) do
+			for _, row in ipairs(rows) do
+				if a.rows[list][row] ~= b.rows[list][row] then return false end
+			end
+		end
+		for _, key in ipairs(PAD_KEYS) do
+			if a.keys[key] ~= b.keys[key] then return false end
+		end
+		return true
+	end
+	function ns.PadValuesBegin()
+		depth = depth + 1
+		if depth > 1 or not ns.db then return nil end
+		ns.PadValuesSwap("mouse")
+		return Take(ns.db)
+	end
+	function ns.PadValuesEnd(before)
+		depth = math.max(0, depth - 1)
+		if depth > 0 or not ns.db then return end
+		if before and type(ns.db.padStash) == "table" and ns.db.padValuesMode ~= "pad"
+			and not Same(before, Take(ns.db)) then
+			ns.db.padStash.pad = nil
+		end
+		ns.PadValuesSync(true)
+	end
+
+	-- (Not between a Begin and its End, nor while the welcome window writes over a few calls.)
+	function ns.PadValuesSync(quiet)
+		if depth > 0 then return false end
+		local changed = ns.PadValuesSwap(ns.GamepadUIOn and ns.GamepadUIOn() and "pad" or "mouse")
+		if changed and not quiet then
+			ns.SaveProfile()
+			SettingsChanged()
+			if ns.ShoulderUpdateFollow then ns.ShoulderUpdateFollow() end
+		end
+		return changed
+	end
 end
 
 -- A profile of your own's description (db.profileNotes: kept apart from its

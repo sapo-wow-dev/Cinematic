@@ -90,6 +90,20 @@ local function NameAt(info, index)
 	return layout and Named(layout)
 end
 
+-- Whether a layout's a gamepad-style one (the game's Gamepad preset, WoW Forever): not one to go back
+-- to, nor make ours on, with a mouse.
+local function PadStyled(info, name)
+	local pad = Enum.InputDeviceInterfaceType and Enum.InputDeviceInterfaceType.Gamepad
+	if not (pad and name) then return false end
+	for _, preset in ipairs(Presets()) do
+		if preset.layoutName == name then return preset.interfaceStyle == pad end
+	end
+	for _, layout in ipairs(info.layouts) do
+		if Named(layout) == name then return layout.interfaceStyle == pad end
+	end
+	return false
+end
+
 -- The active layout's name.
 local function ActiveName(info)
 	return NameAt(info, info.activeLayout)
@@ -613,7 +627,8 @@ end
 local function OwnBase(name, building)
 	local info = C_EditMode.GetLayouts()
 	local function Usable(layoutName)
-		return layoutName and (not ns.EDIT_MODE_LAYOUTS[layoutName] or (building and layoutName ~= building))
+		return layoutName and not PadStyled(info, layoutName)
+			and (not ns.EDIT_MODE_LAYOUTS[layoutName] or (building and layoutName ~= building))
 	end
 	local want = name or ActiveName(info)
 	if not Usable(want) then want = ns.chardb and ns.chardb.layoutOwn end
@@ -937,6 +952,8 @@ function ns.LayoutMadeNow(name) return madeNow[name] == true end
 local function Blocked()
 	if not (C_EditMode and C_EditMode.GetLayouts) then return L["this game has no Edit Mode"] end
 	if InCombatLockdown() then return L["not in combat"] end
+	-- (Ours are mouse layouts: the gamepad UI gets the Gamepad page's, PadUILayouts below.)
+	if ns.GamepadUIOn() then return L["not with the gamepad UI on"] end
 	local manager = _G.EditModeManagerFrame
 	if manager and manager:IsShown() then return L["close Edit Mode first"] end
 end
@@ -1026,6 +1043,14 @@ login:SetScript("OnEvent", function(self)
 	if not (C_EditMode and C_EditMode.GetLayouts) or not ns.chardb then return end
 	local name = ns.chardb.layoutPending
 	name = name and ns.LAYOUT_RENAMED[name] or name
+	-- (In the gamepad UI: the pending one kept for the login after it's off; the gamepad's layout put on
+	-- now, PadUILayouts below.)
+	if ns.GamepadUIOn() then
+		C_Timer.After(1, function()
+			if ns.ProfileChosen() then ns.ApplyProfileLayout() end
+		end)
+		return
+	end
 	ns.chardb.layoutPending = nil
 	C_Timer.After(1, function()
 		RenameOld()
@@ -1048,6 +1073,79 @@ end)
 -- is made if it isn't there. "": the player's own, the one they were on
 -- before a profile switched it (chardb.layoutOwn), back; on one of ours with
 -- none saved, the first preset (Modern).
+-- The gamepad UI on (WoW Forever): the game doesn't switch layouts as it goes on (the one on stays: q0832
+-- read our Shoulder Cam layout on after the reload into it), but puts Modern on as it goes off
+-- (Blizzard_Gamepad Core.lua). The Gamepad Frames page's Settings tab says which layout it gets
+-- (db.padEditModeLayout, the user 2026-12-10: "a dropdown to select what edit mode to use, will default
+-- to the games"): ns.PAD_LAYOUT_GAME the game's Gamepad preset, "" none (the one on stays), else one of
+-- the player's own by name. The profile's own layout is kept for when it's off (ns.OnGamepadUIChecked
+-- puts it back after the game's Modern). Gated by the page, as every row on it (its switch and tab).
+-- Cost: one call to the game; a switch only when the layout on isn't the one picked.
+ns.PAD_LAYOUT_GAME = "*gamepad"
+-- The game's Gamepad preset's name (LAYOUT_STYLE_GAMEPAD), nil where there's none.
+local function PadPresetName()
+	local pad = Enum.InputDeviceInterfaceType and Enum.InputDeviceInterfaceType.Gamepad
+	if not pad then return nil end
+	for _, preset in ipairs(Presets()) do
+		if preset.interfaceStyle == pad then return preset.layoutName end
+	end
+end
+ns.PadPresetName = PadPresetName -- (Options.lua's dropdown, the welcome window's line)
+-- The layout the gamepad UI gets now (nil: none, the one on stays).
+function ns.PadLayoutWanted()
+	local db = ns.db
+	if not (db and C_EditMode and C_EditMode.GetLayouts) then return nil end
+	if not (ns.PageOn("handleGamepad") and ns.PageOn("tabOn:Gamepad/tab:2")) then return nil end
+	local want = db.padEditModeLayout
+	if want == nil or want == "" then return nil end
+	if want == ns.PAD_LAYOUT_GAME then return PadPresetName() end
+	return IndexOf(C_EditMode.GetLayouts(), want) and want or nil
+end
+-- The player's own layouts (not ours), for the dropdown.
+function ns.PadLayoutChoices()
+	local names = {}
+	if not (C_EditMode and C_EditMode.GetLayouts) then return names end
+	for _, layout in ipairs(C_EditMode.GetLayouts().layouts or {}) do
+		local name = Named(layout)
+		if not ns.EDIT_MODE_LAYOUTS[name] then names[#names + 1] = name end
+	end
+	return names
+end
+local padSaid = nil
+-- The gamepad UI on: its layout switched to (when one's picked) and true; false with it off.
+local function PadUILayouts()
+	if not ns.GamepadUIOn() then return false end
+	local want = ns.PadLayoutWanted()
+	local info = C_EditMode.GetLayouts()
+	local index = want and IndexOf(info, want)
+	if index and info.activeLayout ~= index then
+		SetActive(index)
+		ns.Log("state", "edit mode layout for the gamepad UI: " .. want)
+	elseif padSaid ~= (want or "") then
+		ns.Log("state", "edit mode layout in the gamepad UI: " .. (want and ("on " .. want) or "left as it is"))
+	end
+	padSaid = want or ""
+	return true
+end
+-- The gamepad UI checked (Frames.lua: at login and as its bar shows or hides): on a change, the settings
+-- that differ by input swapped (Profiles.lua ns.PadValuesSync), and on leaving it the profile's layout
+-- put back after the game's Modern. Cost: one call to the game and a compare; a change is rare.
+local padUIWas
+function ns.OnGamepadUIChecked()
+	local on = ns.GamepadUIOn()
+	if on == padUIWas then return end
+	local first = padUIWas == nil
+	padUIWas = on
+	if ns.db and ns.PadValuesSync then ns.PadValuesSync() end
+	if first then return end -- (the login's: its own handler applies the layout, below)
+	ns.Log("state", "gamepad UI " .. (on and "on" or "off"))
+	padSaid = nil
+	-- (A second on: off, after the game's Modern; on, its own layout picked on the Gamepad page.)
+	C_Timer.After(1, function()
+		if ns.GamepadUIOn() == on and ns.ProfileChosen and ns.ProfileChosen() then ns.ApplyProfileLayout() end
+	end)
+end
+
 local afterCombat = CreateFrame("Frame")
 afterCombat:SetScript("OnEvent", function(self)
 	self:UnregisterAllEvents()
@@ -1064,6 +1162,7 @@ function ns.ApplyProfileLayout()
 	local manager = _G.EditModeManagerFrame
 	if manager and manager:IsShown() then return end -- (the player's choosing there)
 	if LeftToKeeper() then return end
+	if PadUILayouts() then return end
 	-- (A newer switch: an older one's "go there after the reload" is over.
 	-- Shoulder Cam then Balanced, then Reload UI, went back to Shoulder Cam's
 	-- layout; found with the welcome audit 2026-11-22. A new one sets it again.)
@@ -1075,6 +1174,8 @@ function ns.ApplyProfileLayout()
 	if name == "" then
 		local own = ns.chardb.layoutOwn
 		ns.chardb.layoutOwn = nil -- (back on it: or, gone, nothing to go back to)
+		-- (Not the gamepad UI's own, with a mouse: the first preset then.)
+		if PadStyled(info, own) then own = nil end
 		local index = own and IndexOf(info, own)
 		if not index and ns.EDIT_MODE_LAYOUTS[ActiveName(info) or ""] then
 			own = Presets()[1] and Presets()[1].layoutName
@@ -1090,7 +1191,7 @@ function ns.ApplyProfileLayout()
 	if not name then return end
 	-- (the one to go back to: what's on now, unless a profile's switched it already)
 	local current = ActiveName(info)
-	if not ns.chardb.layoutOwn and current ~= name then ns.chardb.layoutOwn = current end
+	if not ns.chardb.layoutOwn and current ~= name and not PadStyled(info, current) then ns.chardb.layoutOwn = current end
 	local index = IndexOf(info, name)
 	if not index then
 		if ns.EDIT_MODE_LAYOUTS[name] then
@@ -1165,7 +1266,7 @@ function ns.LayoutWouldChange()
 		return false
 	end
 	local manager = _G.EditModeManagerFrame
-	if manager and manager:IsShown() or KeptBy() then return false end
+	if manager and manager:IsShown() or KeptBy() or ns.GamepadUIOn() then return false end
 	local name = ns.db.editModeLayout or ""
 	local info = C_EditMode.GetLayouts()
 	if name == "" then
@@ -1215,6 +1316,20 @@ end
 -- Modern: "Edit Mode keeps resetting to Modern", a player's report 2026-11-14.)
 local function AdoptLayout()
 	if not ns.db or not ns.chardb or not ns.ProfileChosen() or KeptBy() then return end
+	-- (In the gamepad UI: one picked there is the gamepad's (the Gamepad page's dropdown), not the profile's.
+	-- Not while the page leaves the layout alone: its dropdown can't be seen then.)
+	if ns.GamepadUIOn() then
+		local active = ActiveName(C_EditMode.GetLayouts())
+		if not active or not (ns.PageOn("handleGamepad") and ns.PageOn("tabOn:Gamepad/tab:2")) then return end
+		local value = active == PadPresetName() and ns.PAD_LAYOUT_GAME or active
+		local was = ns.db.padEditModeLayout
+		if was == "" or was == value or ns.EDIT_MODE_LAYOUTS[active] then return end
+		ns.db.padEditModeLayout = value
+		ns.Print(L["the gamepad UI now uses the Edit Mode layout %s"]:format(active))
+		ns.Log("state", "edit mode layout picked in edit mode, gamepad UI: " .. active)
+		if ns.RefreshOptions then ns.RefreshOptions() end
+		return
+	end
 	local want = ns.db.editModeLayout or ""
 	local info = C_EditMode.GetLayouts()
 	local active = ActiveName(info)

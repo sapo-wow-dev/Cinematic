@@ -8,9 +8,18 @@
 --   1 joins     the window opened: one of SmartNavigation's panels and on the
 --               manager's list by itself, nothing blocked; the buttons found
 --               (each one's kind and label, in order); the Shoulder Cam row
---               greyed with the gamepad line (the game keeps you centered)
+--               usable, no line (it works in the gamepad UI since 231e1733)
 --   2 page      Next: page 2 handed over again, the cursor on one of its
 --               buttons on screen, page 1's left behind; then Back
+--   padvalues   (2026-12-10) the gamepad UI's own values: after the login the
+--               gamepad's live (padValuesMode pad), the Edit Mode layout on
+--               logged (the game keeps the one on: q0832); the Cinematic layout on, the Shoulder Cam
+--               switched on then off in the window: your portrait up in fights
+--               and kept up both ways (the mouse's copy has it down with the
+--               Shoulder Cam), no Frames follow you, Edit Mode never switched,
+--               the gamepad bars down with an enemy targeted; then YOUR one
+--               action, an enemy targeted with the controller: the gamepad
+--               bars faded out once the press's reveal ends (a shot)
 --   3 move      (proven, qfd17) the cursor moved over the window with the stick
 --   4 close     the window's X: off both lists by itself (its own FrameHidden),
 --               the controller's bindings back to the game's
@@ -135,10 +144,10 @@ ns.TestKit.Define({
 	name = "welcomepad",
 	key = "welcomePadTest",
 	title = "Welcome window with the controller",
-	about = "WoW Forever's welcome window hands itself to the controller and back; the Shoulder Cam greyed (hands off)",
+	about = "WoW Forever's welcome window hands itself to the controller and back; the Shoulder Cam usable (hands off)",
 	needs = "WoW Forever, your controller, out of combat",
 	gamepad = true,
-	files = { "Profiles/Welcome.lua" },
+	files = { "Profiles/Welcome.lua", "Profiles/Profiles.lua", "Profiles/Layouts.lua" },
 	context = function()
 		return ("SmartNavigation %s, FrameControlsManager %s, profile %s, enabled %s"):format(
 			tostring(Nav() ~= nil), tostring(Manager() ~= nil),
@@ -153,6 +162,20 @@ ns.TestKit.Define({
 		if m and w and Listed() and not InCombatLockdown() then pcall(m.FrameHidden, m, w) end
 		if StaticPopup_Hide then StaticPopup_Hide(ns.MODULES_RELOAD_POPUP) end
 		local said = { "welcome window closed" }
+		-- (padvalues: the rows and the other input's copy as they were; the scalars are r:Set's.)
+		local was = extra.padWas
+		if type(was) == "table" and ns.db then
+			for _, list in ipairs({ "combatShow", "enemyShow" }) do
+				if type(ns.db[list]) ~= "table" then ns.db[list] = {} end
+				for _, row in ipairs({ "player", "prd", "prdpower", "gamepadbars" }) do
+					local v = was[list] and was[list][row]
+					if v == "nil" then v = nil end
+					ns.db[list][row] = v
+				end
+			end
+			ns.db.padStash = was.padStash ~= "nil" and was.padStash or nil
+			said[#said + 1] = "your portrait, display and gamepad bar rows and the other input's copy"
+		end
 		for _, part in ipairs(PARTS) do
 			local want = extra["wanted:" .. part]
 			if type(want) == "boolean" and ns.ModuleWanted(part) ~= want then
@@ -176,10 +199,11 @@ ns.TestKit.Define({
 			r:Verdict(Panel() ~= nil and Listed(), "a SmartNavigation panel and on the manager's list, by itself")
 			Buttons(r)
 			local row = ns.WelcomeForever.Rows().shoulder
-			r:Verdict(row and row.control.usable == false, "the Shoulder Cam switch greyed")
+			-- (Usable since 231e1733: the Shoulder Cam works in the gamepad UI, no greyed switch or line.)
+			r:Verdict(row and row.control.usable == true, "the Shoulder Cam switch usable (it works in the gamepad UI)")
 			local line = row and row.line and row.line:GetText() or ""
 			r:Log("Shoulder Cam line: " .. line)
-			r:Verdict(line ~= "" and row.line:IsShown(), "its line says why")
+			r:Verdict(line == "", "no line under it (no pause to say)")
 			r:Shot("the welcome window with the controller", { behind = Window() })
 		end },
 		{ key = "page", title = "page 2 handed over again", handsOff = true, run = function(r)
@@ -201,6 +225,147 @@ ns.TestKit.Define({
 			back:Click()
 			r:Sleep(0.5)
 			r:Verdict(ns.WelcomeForever.Page() == 1 and Panel() ~= nil, "back on page 1, still the controller's")
+		end },
+		{ key = "padvalues", title = "the gamepad UI's own values: your portrait, Edit Mode, the gamepad bars",
+			run = function(r)
+			if ns.isRetail then return r:Skip("retail: no gamepad UI of its own") end
+			local w = Window()
+			if not (w and w:IsShown()) then return r:Skip("no welcome window (step 1)") end
+			r:Require(not InCombatLockdown(), "out of combat")
+			local W = ns.WelcomeForever
+			if W.Page() ~= 1 then W.ShowPage(1) end
+			r:Sleep(0.3)
+			local layout, shoulder = W.Rows().layout, W.Rows().shoulder
+			if not (layout and shoulder) then return r:Skip("no Cinematic layout or Shoulder Cam row") end
+			local db = ns.db
+			-- (Each written setting's undo: r:Set's, and putBack's padWas for the rows and the copy.)
+			local function Copy(t)
+				if type(t) ~= "table" then return t end
+				local out = {}
+				for k, v in pairs(t) do out[k] = Copy(v) end
+				return out
+			end
+			local was = { padStash = type(db.padStash) == "table" and Copy(db.padStash) or "nil" }
+			for _, list in ipairs({ "combatShow", "enemyShow" }) do
+				was[list] = {}
+				for _, row in ipairs({ "player", "prd", "prdpower", "gamepadbars" }) do
+					local v = type(db[list]) == "table" and db[list][row]
+					if v == nil then v = "nil" end
+					was[list][row] = v
+				end
+			end
+			r:Keep("padWas", was)
+			for _, key in ipairs(ns.PAD_VALUE_KEYS or {}) do r:Set(key, db[key]) end
+			for _, key in ipairs({ "padValuesMode", "shoulderCam", "shoulderCamNoticed", "editModeLayout", "prdOn",
+				"selfTextStyle", "welcomeSelfTextOn", "welcomeSelfTextProfile" }) do
+				r:Set(key, db[key])
+			end
+			local function Active() return ns.ActiveLayoutName and ns.ActiveLayoutName() end
+			local function Say(when)
+				local stash = type(db.padStash) == "table" and db.padStash.mouse
+				local m = stash and stash.rows and stash.rows.combatShow or {}
+				r:Log(("%s: gamepad UI %s, values %s; layout %s, shoulder %s; Edit Mode on %s (profile's %s, waiting %s); "
+					.. "fights portrait %s PRD %s; enemy targeted portrait %s, gamepad bars fights %s enemy %s; kept up %s/%s; "
+					.. "follow %s; the mouse's copy: fights portrait %s, kept up %s"):format(when,
+					tostring(ns.GamepadUIOn()), tostring(db.padValuesMode), tostring(layout.control.on),
+					tostring(shoulder.control.on), tostring(Active()), tostring(db.editModeLayout),
+					tostring(ns.chardb and ns.chardb.layoutPending), tostring(ns.IsCombatShowOn("player")),
+					tostring(ns.IsCombatShowOn("prd")), tostring(ns.IsEnemyShowOn("player")),
+					tostring(ns.IsCombatShowOn("gamepadbars")), tostring(ns.IsEnemyShowOn("gamepadbars")),
+					tostring(db.prHealthPlayer), tostring(db.prPowerPlayer), tostring(db.shoulderCamFrames),
+					tostring(m.player), tostring(stash and stash.keys and stash.keys.prHealthPlayer)))
+			end
+			local function Up(what)
+				r:Verdict(ns.IsCombatShowOn("player") and db.prHealthPlayer == 1 and db.prPowerPlayer == 1,
+					what .. ": fights bring up your portrait, kept up while you recover")
+				r:Verdict(db.shoulderCamFrames == false, what .. ": Frames follow you off (no layout of ours here)")
+			end
+			Say("before")
+			-- (Read as the login left them: the bar's show at login swapped them.)
+			r:Verdict(ns.GamepadUIOn() == true, "the gamepad UI reads on (InputUtil)")
+			r:Verdict(db.padValuesMode == "pad", "the gamepad's values live since the login")
+			-- (The game doesn't switch to its Gamepad layout as its gamepad UI goes on: q0832 read our Shoulder
+			-- Cam layout still on after the reload into it, and Blizzard_Gamepad Core.lua never selects the
+			-- preset. So what's checked is that Cinematic doesn't switch it, below; the layout on is logged.)
+			local onLayout = Active()
+			local wanted = ns.PadLayoutWanted and ns.PadLayoutWanted()
+			r:Log(("Edit Mode on %s (one of ours: %s); the Gamepad page's pick %s, so %s"):format(tostring(onLayout),
+				tostring(onLayout ~= nil and ns.EDIT_MODE_LAYOUTS and ns.EDIT_MODE_LAYOUTS[onLayout] ~= nil),
+				tostring(db.padEditModeLayout), tostring(wanted)))
+			-- (Since the dropdown, 2026-12-10: the pick put on at the login into the gamepad UI, a second in.)
+			if wanted then
+				r:Verdict(onLayout == wanted, ("Edit Mode on the Gamepad page's pick, %s, since the login (on %s)"):format(
+					wanted, tostring(onLayout)))
+				local line = layout.line and layout.line:GetText() or ""
+				r:Log("Cinematic layout row's line: " .. line)
+				r:Verdict(layout.control.usable == true and line ~= "", "the Cinematic layout row usable, its line says the gamepad's layout")
+			end
+			db.shoulderCamNoticed = true -- (agreed: no question; r:Set puts yours back)
+			local layoutWas, shoulderWas = layout.control.on, shoulder.control.on
+			if shoulder.control.on then shoulder.control:Click() end
+			if not layout.control.on then layout.control:Click() end
+			r:Sleep(0.3)
+			Say("layout alone")
+			Up("Cinematic layout alone")
+			r:Verdict(not ns.IsEnemyShowOn("gamepadbars") and not ns.IsCombatShowOn("gamepadbars"),
+				"the gamepad bars down in fights and with an enemy targeted")
+			shoulder.control:Click()
+			r:Sleep(0.3)
+			Say("with the Shoulder Cam")
+			r:Verdict(db.shoulderCam == true, "the Shoulder Cam on")
+			Up("Cinematic layout + Shoulder Cam")
+			r:Verdict(not ns.IsCombatShowOn("prd"), "Cinematic layout + Shoulder Cam: no PRD in fights (it's our layout's)")
+			local mouse = type(db.padStash) == "table" and db.padStash.mouse
+			r:Verdict(mouse and mouse.rows.combatShow.player == false and mouse.keys.prHealthPlayer == 0,
+				"... the mouse's copy has the PRD's place (your portrait down there)")
+			r:Verdict(Active() == onLayout, "Edit Mode still on " .. tostring(onLayout) .. " (now " .. tostring(Active()) .. ")")
+			shoulder.control:Click()
+			r:Sleep(0.3)
+			Say("Shoulder Cam off")
+			Up("Shoulder Cam off again")
+			if layout.control.on ~= layoutWas then layout.control:Click() end
+			if shoulder.control.on ~= shoulderWas then shoulder.control:Click() end
+			r:Sleep(0.3)
+			Say("switches back")
+			-- (The one action: an enemy targeted with the controller, then the bars' fade watched.)
+			if not layout.control.on then return r:Skip("the bars' fade: your Cinematic layout is off") end
+			-- (The window back for the steps after, whatever happens below: q0832 skipped with it closed, and
+			-- the close step then found no window.)
+			local function Reopen()
+				r.cineAllowed = nil
+				if Cinematic_ToggleCineMode and ns.IsCineModeOn() then pcall(Cinematic_ToggleCineMode) end
+				W.Show()
+				r:Sleep(0.5)
+			end
+			w:Hide()
+			-- (CineMode on for the fade: the kit keeps it off for a run, so q0832 skipped here. Your
+			-- CineMode as it was: the kit's put back.)
+			r.cineAllowed = true
+			if not ns.IsCineModeOn() and Cinematic_ToggleCineMode then pcall(Cinematic_ToggleCineMode) end
+			r:Sleep(1)
+			if not ns.IsCineModeOn() then
+				Reopen()
+				return r:Skip("the bars' fade: CineMode didn't come on (fadeUI " .. tostring(db.fadeUI) .. ")")
+			end
+			local function Enemy() return UnitExists("target") and UnitCanAttack("player", "target") and true or false end
+			local answer = r:WaitFor("Target an enemy with your controller (nothing else). The test waits a few seconds "
+				.. "after for the gamepad bars to fade.", { check = Enemy, seconds = 60 })
+			if not Enemy() then
+				Reopen()
+				return r:Skip("no enemy targeted (" .. tostring(answer) .. ")")
+			end
+			local hold = (db.gamepadPressHold or 3) + (db.gamepadBarsFadeOut or 0.5) + 1
+			r:Log(("an enemy targeted: %s; waiting %.1f s (press reveal %s, its hold %s)"):format(
+				tostring(UnitName("target")), hold, tostring(db.gamepadPressReveal), tostring(db.gamepadPressHold)))
+			r:Sleep(hold)
+			local bar = _G.GamepadMainActionBarFrame
+			local alpha = bar and bar:GetAlpha() or -1
+			local player = _G.PlayerFrame and _G.PlayerFrame:GetAlpha() or -1
+			r:Log(("after %.1f s: gamepad bars shown %s alpha %.2f; player frame alpha %.2f; in a fight %s"):format(hold,
+				tostring(bar and bar:IsShown()), alpha, player, tostring(UnitAffectingCombat("player"))))
+			r:Verdict(alpha >= 0 and alpha < 0.1, ("the gamepad bars faded with an enemy targeted (alpha %.2f)"):format(alpha))
+			r:Shot("an enemy targeted in the gamepad UI: the bars faded")
+			Reopen()
 		end },
 		{ key = "move", title = "the cursor moved with the stick",
 			proven = "qfd17: 7 of the window's buttons visited in 12 s (rule forever.gamepad.addon-frameshown)",
