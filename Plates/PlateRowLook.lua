@@ -62,6 +62,12 @@ local function AllNames(key)
 	return nil
 end
 
+-- Whether All names hands an outline or a shadow to the plates' names (drawn
+-- by Smart's pass): StylePages.lua's handlePlateStyle counts it as a change.
+function ns.PlateNamesLayerOn()
+	return AllNames("LookOutline") ~= nil or AllNames("LookShadow") ~= nil
+end
+
 -- (The name's outline and shadow from All names, where the rows have none.)
 local function NamesLayer(look)
 	local any = false

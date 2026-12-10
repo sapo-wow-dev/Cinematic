@@ -345,6 +345,9 @@ ns.styleChanges.handlePlateStyle = function()
 	-- (Smart's marks: a row with a look of its own; or, while the marks show at
 	-- all, a shown row that draws something.)
 	if ns.StyleOn("plateMarks") then
+		-- (Name Style's All names outline or shadow: drawn on the plates' names
+		-- by Smart's pass, PlateRowLook.lua's NamesLayer, so gone with the page.)
+		if not ns.PlateNamesLayerOn or ns.PlateNamesLayerOn() then return true end
 		if ns.PlateRowHasLook then
 			for _, kind in ipairs(ns.TargetMarkOrder and ns.TargetMarkOrder() or {}) do
 				if ns.PlateRowHasLook(kind) then return true end
