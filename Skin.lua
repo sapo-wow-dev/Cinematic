@@ -697,8 +697,9 @@ do
 
 	function ns.PadMenuOn()
 		if ns.padMenuForce ~= nil then return ns.padMenuForce end -- (the tests')
-		local input = _G.InputUtil
-		return input and input.IsGamepadUIEnabled and input.IsGamepadUIEnabled() == true or false
+		-- (One answer for the gamepad UI everywhere: Frames.lua's, in a pcall and
+		-- never on retail. Checkup 2026-12-10.)
+		return ns.GamepadUIOn ~= nil and ns.GamepadUIOn() or false
 	end
 
 	-- The stand-in description: what the game's menu description offers our
