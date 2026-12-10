@@ -557,7 +557,10 @@ end
 -- cast ends still plays.
 -- (One local for all of it: the file is near Lua's 200 locals.)
 -- entries: frame -> its entry while managed (false once not); fades: frame -> its fade animations.
-local castBars = { entries = {}, fades = {}, none = {} }
+-- game: frame -> true for the game's own bars (by name, the castbar group's list before any addon's joined it).
+local castBars = { entries = {}, fades = {}, none = {}, game = {}, GAME_NAMES = {
+	PlayerCastingBarFrame = true, OverlayPlayerCastingBarFrame = true, CastingBarFrame = true, PetCastingBarFrame = true,
+	GamepadPlayerCastingBarFrame = true } }
 -- A fade animation can't be stopped as it starts (see onFadeAnim): one left
 -- over would carry on once the bar shows again, and a cast started soon after
 -- another was stopped flashed up. So they're stopped after the bar's own
@@ -574,8 +577,12 @@ end
 -- /reload, where it "finishes" the cast you aren't making). It then showed,
 -- full, once the UI came back. So a faded bar with nothing being cast is
 -- hidden, as that fade would have. (Not in Edit Mode, which shows the bar.)
+-- Only the game's bars (castBars.game, set in Hook): an addon's bar has no
+-- casting or channeling fields, so it always read as idle and was hidden as
+-- it showed for a cast while its row faded in: FlareUI's stayed hidden for
+-- the whole cast in CineMode (run qb4ff 2026-12-10). An addon hides its own.
 function castBars.HideIfIdle(frame)
-	if frame.casting or frame.channeling or frame.reverseChanneling or frame.isInEditMode
+	if not castBars.game[frame] or frame.casting or frame.channeling or frame.reverseChanneling or frame.isInEditMode
 		or not ns.Flag(frame:IsShown()) then
 		return
 	end
@@ -633,6 +640,7 @@ end
 
 function castBars.Hook(entry)
 	local frame = entry.frame
+	if entry.name and castBars.GAME_NAMES[entry.name] then castBars.game[frame] = true end
 	if castBars.entries[frame] == nil and frame.HookScript then
 		frame:HookScript("OnEvent", castBars.onScript)
 		frame:HookScript("OnShow", castBars.onScript)
@@ -2564,7 +2572,10 @@ function ns.IsEntryHovered(entry)
 		end
 		return IsCursorInSavedRect(entry)
 	end
-	if entry.group == "buffs" then
+	-- (An addon's buffs counted by their rect, ns.HOVER_BY_RECT below: FlareUI's,
+	-- whose icons the game's own flow container draws, never found here as
+	-- icons taking the mouse, run qd39c 2026-12-10.)
+	if entry.group == "buffs" and not (entry.name and ns.HOVER_BY_RECT[entry.name]) then
 		return ns.Flag(entry.frame:IsVisible()) and IsNearIcon(BUFF_HOVER_DEPTH,
 			ns.db.buffHoverPadX or 20, ns.db.buffHoverPadY or 20, entry.frame:GetChildren())
 	end
@@ -15640,6 +15651,9 @@ function ns.HoverProbe()
 	return tickTables.ProbeNew()
 end
 ns.ProfileName(ns.HoverProbe, "HoverProbe")
+-- (Dev tests, Dev/FlareUISupportTest.lua: the last pass's rows the mouse is
+-- on and the groups it brought up. Read-only, the pass's own tables.)
+function ns.HoverRowsNow() return tickTables.hovered, tickTables.groupsUp end
 
 -- The dirty set (/perf 2026-12-03, the user: "Build 2"): a pass works each
 -- frame's target out only where something it goes by moved since the last

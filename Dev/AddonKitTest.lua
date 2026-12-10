@@ -142,6 +142,20 @@ local function ProbesFor(r, i)
 		r:Verdict(#loaded == 0, "no other addon loaded" .. (#loaded > 0 and (": " .. table.concat(loaded, ", ")) or ""))
 	else
 		r:Verdict(Loaded(target), target .. " loaded")
+		if not Loaded(target) then
+			-- (Run q88c8, 2026-12-10: FlareUI switched on and read back on, then
+			-- not loaded after two Reloads, with nothing saying why. The game's
+			-- own answers, so the next one names it.)
+			local A = C_AddOns or {}
+			local _, _, _, loadable, reason = (A.GetAddOnInfo or _G.GetAddOnInfo)(target)
+			local stateAny = A.GetAddOnEnableState and A.GetAddOnEnableState(target)
+			local stateMine = A.GetAddOnEnableState and A.GetAddOnEnableState(target, UnitName("player"))
+			local canLoad, why = nil, nil
+			if A.IsAddOnLoadable then canLoad, why = A.IsAddOnLoadable(target, UnitName("player")) end
+			r:Log(("%s not loaded: loadable %s reason %s; state %s (no character) %s (%s); IsAddOnLoadable %s %s"):format(
+				target, tostring(loadable), tostring(reason), tostring(stateAny), tostring(stateMine),
+				tostring(UnitName("player")), tostring(canLoad), tostring(why)))
+		end
 		-- (And nothing else: solo set MikScrollingBattleText_Forever on and
 		-- Guidelime off, and after the reload Guidelime was loaded and it
 		-- wasn't, qcbb3 2026-11-25. Its probes were Guidelime's.)

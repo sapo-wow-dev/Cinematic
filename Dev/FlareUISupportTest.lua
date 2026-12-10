@@ -13,6 +13,10 @@
 --   3 rows    hands off: the Target row hidden, then shown, then CineMode on
 --             and off: TargetFrame stays invisible each time (gamepad), and
 --             FlareUI's frame hides and comes back; a shot of each
+--   tracker   you advance a quest objective, CineMode off, then again with it
+--             on (Skip for either): nothing of the game's tracker or our
+--             stand-in drawn over FlareUI's, and every call on the game's
+--             tracker logged with its caller (player report 2026-12-09)
 --   4 own     hands off: its frames the addon test can't see up (buff
 --             reminders, loot feed, flag carriers, the box behind the event
 --             boxes: each made only when its option is on, or in a
@@ -35,6 +39,56 @@ local function Mode()
 	local frame = Game()
 	if not rawget(frame, "FlareUI_Hidden") then return "its own" end
 	return ns.Flag(frame:IsShown()) and "kept" or "parked"
+end
+
+-- (The tracker step: every Show, Hide, SetShown, SetAlpha, SetScale and
+-- SetParent on the game's quest tracker, with where it came from, while
+-- trackerRec is a table. Hooked once a session: nil after, one check a call.)
+local trackerRec, trackerHooked
+local function HookGameTracker(game)
+	if trackerHooked then return end
+	trackerHooked = true
+	for _, method in ipairs({ "Show", "Hide", "SetShown", "SetAlpha", "SetScale", "SetParent" }) do
+		if game[method] then
+			hooksecurefunc(game, method, function(_, value)
+				if not trackerRec or #trackerRec >= 80 then return end
+				local stack = (debugstack(2, 4, 0) or ""):gsub("Interface[/\\]AddOns[/\\]", ""):gsub("\n", " < ")
+				trackerRec[#trackerRec + 1] = ("%.2f %s(%s) from %s"):format(GetTime(), method,
+					(issecretvalue and issecretvalue(value)) and "secret" or tostring(value), stack)
+			end)
+		end
+	end
+end
+
+-- (The hover step: the same for the Minimap, whose spot is under FlareUI's
+-- buffs: every move, size, alpha, mouse and parent call, with its caller,
+-- while minimapRec is a table. Run q4f4f: the mouse on FlareUI's buffs read
+-- the Minimap as under it, then the world, every ~4 s. One line per caller
+-- and call, counted: a call made every frame doesn't fill the log.)
+local minimapRec, minimapHooked
+local function HookMinimap()
+	if minimapHooked or not _G.Minimap then return end
+	minimapHooked = true
+	for _, method in ipairs({ "Show", "Hide", "SetAlpha", "SetScale", "SetSize", "SetPoint", "ClearAllPoints",
+		"AdjustPointsOffset", "SetParent", "EnableMouse", "SetMouseClickEnabled", "SetMouseMotionEnabled" }) do
+		if _G.Minimap[method] then
+			hooksecurefunc(_G.Minimap, method, function(_, a, b)
+				if not minimapRec then return end
+				local function Plain(v) return (issecretvalue and issecretvalue(v)) and "secret" or tostring(v) end
+				local stack = (debugstack(2, 3, 0) or ""):gsub("Interface[/\\]AddOns[/\\]", ""):gsub("\n", " < ")
+				local key = method .. " from " .. stack
+				local seen = minimapRec.byKey[key]
+				if seen then
+					seen.count = seen.count + 1
+					seen.last = ("%.2f (%s, %s)"):format(GetTime(), Plain(a), Plain(b))
+				elseif #minimapRec.list < 60 then
+					seen = { key = key, count = 1, first = ("%.2f (%s, %s)"):format(GetTime(), Plain(a), Plain(b)) }
+					minimapRec.byKey[key] = seen
+					minimapRec.list[#minimapRec.list + 1] = seen
+				end
+			end)
+		end
+	end
 end
 
 local function Fields(r, label)
@@ -243,10 +297,18 @@ ns.TestKit.Define({
 			Ours() and Mode() or "?", tostring(ns.IsLeftAlone("TargetFrame")))
 	end,
 	putBack = function(extra)
-		Force(extra.forceWas ~= "<nil>" and extra.forceWas or nil)
+		-- (Only when the setup step kept it: a run of other steps leaves the Target row alone.)
+		if extra.forceWas ~= nil then Force(extra.forceWas ~= "<nil>" and extra.forceWas or nil) end
 		for _, each in ipairs(OWN) do
 			local was = extra["force:" .. each[1]]
 			if was ~= nil then ForceRow(each[1], was ~= "<nil>" and was or nil) end
+		end
+		local watched = extra["flare:watched"]
+		if type(watched) == "number" and C_QuestLog and C_QuestLog.RemoveQuestWatch then
+			C_QuestLog.RemoveQuestWatch(watched)
+		end
+		if extra["force:quests"] ~= nil then
+			ForceRow("quests", extra["force:quests"] ~= "<nil>" and extra["force:quests"] or nil)
 		end
 		if ns.IsCineModeOn and Cinematic_ToggleCineMode and extra.cineWas ~= nil
 			and (ns.IsCineModeOn() and true or false) ~= extra.cineWas then
@@ -316,6 +378,346 @@ ns.TestKit.Define({
 				Check(r, "CineMode off again", true)
 			end
 		end },
+		-- Player report 2026-12-09 (v2.1.49, Forever): with FlareUI's quest
+		-- tracker, a quest's progress drew the game's tracker's quest over
+		-- FlareUI's ("[2] Wayward Weapons  - 5/6 ..."). FlareUI 7.3 parks the
+		-- game's tracker at scale 0.001 and alpha 0 (at login and after a
+		-- fight). Runs q190f..q72e6 (a fake reveal, hands off) showed the game's
+		-- tracker hidden with 24 quests tracked: the fake reveal can't stand in
+		-- for the real progress. So this waits for a real one (you advance an
+		-- objective), CineMode off and then on, and records every Show, Hide,
+		-- SetAlpha, SetScale and SetParent on the game's tracker with its
+		-- caller around it: whoever unparks it is named, ours or not.
+		{ key = "tracker", title = "a quest's progress with FlareUI's tracker", run = function(r)
+			if not ns.AddonUp("FlareUI") then r:Skip("FlareUI isn't loaded") return end
+			local flareTracker = _G.FlareUI_ObjectiveTracker
+			if not flareTracker then r:Skip("FlareUI's quest tracker is off (no FlareUI_ObjectiveTracker)") return end
+			local game = _G.ObjectiveTrackerFrame
+			if not game then r:Fail("no ObjectiveTrackerFrame") return end
+			local function State(label)
+				local shown, alpha, scale, text, height
+				if ns.QuestStandInState then shown, alpha, scale, text, height = ns.QuestStandInState() end
+				local focusOn, others = ns.PerfQuestFocusState()
+				r:Log(("%s: game tracker shown %s visible %s scale %s alpha %s effective %s faded by us %s;"
+					.. " FlareUI's effective %s; focus %s others %s; stand-in up %s alpha %s scale %s"
+					.. " first line %q height %s px; stand-in problem %s"):format(label,
+					tostring(game:IsShown()), tostring(game:IsVisible()), tostring(game:GetScale()),
+					tostring(game:GetAlpha()), tostring(game:GetEffectiveAlpha()), tostring(ns.IsFaded(game)),
+					tostring(flareTracker:GetEffectiveAlpha()), tostring(focusOn), tostring(others),
+					tostring(shown), tostring(alpha), tostring(scale), tostring(text or ""), tostring(height),
+					tostring(ns.questStandInProblem)))
+				return shown, alpha, height
+			end
+			HookGameTracker(game)
+			r:Keep("force:quests", ns.db.frameForce.quests or "<nil>")
+			r:Keep("cineWas", ns.IsCineModeOn and ns.IsCineModeOn() and true or false)
+			ForceRow("quests", nil)
+			-- (A new install's: the player's are unknown.)
+			r:Set("questRevealOnProgress", true)
+			r:Set("questRevealOnlyThat", true)
+			r:Set("questRevealCollapse", true)
+			local log = _G.C_QuestLog
+			r:Log(("quests in your log %s, tracked %s; Gamepad UI %s"):format(
+				tostring(log and log.GetNumQuestLogEntries and log.GetNumQuestLogEntries()),
+				tostring(log and log.GetNumQuestWatches and log.GetNumQuestWatches()), tostring(Gamepad())))
+			-- One real progress, then 4 s sampled each 0.25 s, two shots.
+			local function Phase(cine)
+				local label = cine and "CineMode on" or "CineMode off"
+				if (ns.IsCineModeOn and ns.IsCineModeOn() and true or false) ~= cine then Cinematic_ToggleCineMode() end
+				r:Sleep(1.5)
+				State(label .. ", before")
+				trackerRec = {}
+				local since = ns.questActivityAt
+				local woke, answer = r:WaitFor(("%s: advance a quest objective (kill a quest mob or loot a quest item)."
+					.. " Watch FlareUI's tracker after."):format(label), {
+					check = function() return ns.questActivityAt ~= since end,
+					events = { "QUEST_WATCH_UPDATE" },
+					buttons = { "Skip" },
+				})
+				if woke == "button" then
+					trackerRec = nil
+					r:Skip(label .. ": skipped (" .. tostring(answer) .. ")")
+					return
+				end
+				local worstText, gameUp = 0, false
+				for i = 1, 16 do
+					r:Sleep(0.25)
+					local shown, alpha, height = State(("%s, %.2f s after the progress"):format(label, i * 0.25))
+					if shown and type(alpha) == "number" and type(height) == "number" and alpha > 0.05 and height > 2 then
+						worstText = math.max(worstText, height)
+					end
+					local effective = game:GetEffectiveAlpha()
+					if not (issecretvalue and issecretvalue(effective)) and ns.Flag(game:IsVisible())
+						and effective > 0.05 and game:GetScale() > 0.01 then
+						gameUp = true
+					end
+					if i == 2 or i == 8 then
+						r:Shot(("%s, %.1f s after a quest's progress: only FlareUI's tracker"):format(label, i * 0.25),
+							{ behind = flareTracker })
+					end
+				end
+				r:Log(("%s: %d call(s) on the game's tracker since the wait began:"):format(label, #trackerRec))
+				for _, line in ipairs(trackerRec) do r:Log("    " .. line) end
+				trackerRec = nil
+				r:Verdict(worstText == 0, ("%s: no stand-in drawn over FlareUI's tracker (tallest line %.1f px)"):format(
+					label, worstText))
+				r:Verdict(not gameUp, label .. ": the game's tracker stays parked (hidden, alpha 0 or scale 0.001)")
+			end
+			Phase(false)
+			Phase(true)
+			-- (The fix after run q799d: the game's tracker let go once FlareUI's
+			-- shows. Asked at the end: at the step's start, just after the solo
+			-- reload, the first scan hadn't run yet, run q5254; qd9a2 PASS.)
+			r:Verdict(ns.FlareKeptTracker and ns.FlareKeptTracker() and ns.IsLeftAlone("ObjectiveTrackerFrame")
+				and not ns.IsFaded(_G.ObjectiveTrackerFrame) or false,
+				"FlareUI's tracker on: the game's left alone by us (not faded with the Quests row)")
+		end },
+		-- The user, 2026-12-10: "a lot of issues with flare UI ... stuff not
+		-- showing ... cast bar. buffs". For each: our fade's entry (what we
+		-- want: its target) against what's drawn (shown, effective alpha), with
+		-- CineMode off and on; buffs hands off, the cast bar while you cast
+		-- your Hearthstone (the one real action: a cast bar needs a cast).
+		{ key = "show", title = "FlareUI's cast bar and buffs come up when ours say so", run = function(r)
+			if not ns.AddonUp("FlareUI") then
+				-- (Run q88c8: switched on, not loaded after the Reload, no reason logged.)
+				local A = C_AddOns or {}
+				local _, _, _, loadable, reason = (A.GetAddOnInfo or _G.GetAddOnInfo)("FlareUI")
+				r:Fail(("FlareUI isn't loaded: loadable %s, reason %s, state %s"):format(tostring(loadable),
+					tostring(reason), tostring(A.GetAddOnEnableState and A.GetAddOnEnableState("FlareUI"))))
+				return
+			end
+			local function Entry(frame)
+				for _, entry in ipairs(ns.managed or {}) do
+					if entry.frame == frame then return entry end
+				end
+			end
+			local function Plain(v) return not (issecretvalue and issecretvalue(v)) and v or nil end
+			-- One line per frame; a verdict when we want it up and it's shown but not drawn.
+			local function Look(label, name, judge)
+				local frame = _G[name]
+				if not frame then r:Log(("%s: %s not made (off in FlareUI)"):format(label, name)) return end
+				local entry = Entry(frame)
+				local shown, effective = ns.Flag(frame:IsShown()), Plain(frame:GetEffectiveAlpha())
+				local parent = frame:GetParent()
+				r:Log(("%s: %s shown %s visible %s alpha %s effective %s; ours: faded %s group %s target %s alpha %s;"
+					.. " parent %s effective %s"):format(label, name, tostring(shown), tostring(frame:IsVisible()),
+					tostring(Plain(frame:GetAlpha())), tostring(effective), tostring(ns.IsFaded(frame)),
+					tostring(entry and entry.group), tostring(entry and entry.fadeTarget), tostring(entry and entry.alpha),
+					tostring(parent and parent:GetName()), tostring(parent and Plain(parent:GetEffectiveAlpha()))))
+				-- (Against the game's frame it stands in for, as we have it now: its
+				-- entry's alpha. Not fadeTarget: set only while a fade runs, so a
+				-- stale 1 read as "wanted up" in run qb4ff, with both at 0 in CineMode.)
+				local gameEntry = judge and _G[judge] and Entry(_G[judge])
+				if gameEntry and shown and type(effective) == "number" then
+					r:Verdict(math.abs(effective - gameEntry.alpha) < 0.15, ("%s: %s drawn as we have the game's %s"
+						.. " (%.2f, the game's %.2f)"):format(label, name, judge, effective, gameEntry.alpha))
+				end
+			end
+			local function Game(label)
+				for _, name in ipairs({ "BuffFrame", "PlayerCastingBarFrame", "CastingBarFrame" }) do
+					local frame = _G[name]
+					local entry = frame and Entry(frame)
+					if entry then
+						r:Log(("%s: the game's %s (parked by FlareUI) target %s alpha %s"):format(label, name,
+							tostring(entry.fadeTarget), tostring(entry.alpha)))
+					end
+				end
+			end
+			r:Keep("cineWas", ns.IsCineModeOn and ns.IsCineModeOn() and true or false)
+			local buffs = 0
+			for i = 1, 40 do
+				local aura = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex and C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")
+				if not aura then break end
+				buffs = i
+			end
+			r:Log("buffs on you: " .. buffs)
+			for _, cine in ipairs({ false, true }) do
+				local label = cine and "CineMode on" or "CineMode off"
+				if (ns.IsCineModeOn and ns.IsCineModeOn() and true or false) ~= cine then Cinematic_ToggleCineMode() end
+				r:Sleep(2)
+				Game(label)
+				Look(label, "FlareUI_Buffs", "BuffFrame")
+				Look(label, "FlareUI_Debuffs", "DebuffFrame")
+				Look(label, "FlareUI_UF_PlayerCastBar", false)
+				r:Shot(label .. ": FlareUI's buffs", { behind = _G.FlareUI_Buffs })
+			end
+			-- (CineMode on: the cast bar row comes up on a cast.)
+			local bar = _G.FlareUI_UF_PlayerCastBar
+			if not bar then
+				r:Skip("FlareUI's cast bar not made (its Unit Frames' cast bar off)")
+			else
+				local woke = r:WaitFor("CineMode on: start casting your Hearthstone (move to cancel it after).", {
+					check = function() return UnitCastingInfo("player") ~= nil end,
+					buttons = { "Skip" },
+				})
+				if woke == "button" then
+					r:Skip("cast bar: skipped")
+				else
+					local best = 0
+					for i = 1, 8 do
+						r:Sleep(0.25)
+						Look(("casting, %.2f s"):format(i * 0.25), "FlareUI_UF_PlayerCastBar", false)
+						local entry, effective = Entry(bar), Plain(bar:GetEffectiveAlpha())
+						if ns.Flag(bar:IsVisible()) and type(effective) == "number" then best = math.max(best, effective) end
+						if i == 3 then r:Shot("casting: FlareUI's cast bar", { behind = bar }) end
+						if i == 8 and entry then Game("casting") end
+					end
+					r:Verdict(best > 0.5, ("casting in CineMode: FlareUI's cast bar drawn (best effective %.2f)"):format(best))
+				end
+			end
+		end },
+		-- The user, 2026-12-10: "the mouseover groups are really the issue"
+		-- with FlareUI. CineMode on, you move the mouse over its frames; 5 times
+		-- a second: the frame under the mouse, which of FlareUI's frames it's
+		-- over, whether we count it hovered (ns.FrameEntryHovered), the rows
+		-- and Hover Groups up (ns.HoverRowsNow), and FlareUI's frames' alphas.
+		-- A line each time any of it changes; per frame, a verdict.
+		{ key = "hover", title = "Hover Groups with FlareUI's frames", run = function(r)
+			if not ns.AddonUp("FlareUI") then
+				local A = C_AddOns or {}
+				local _, _, _, loadable, reason = (A.GetAddOnInfo or _G.GetAddOnInfo)("FlareUI")
+				r:Fail(("FlareUI isn't loaded: loadable %s, reason %s"):format(tostring(loadable), tostring(reason)))
+				return
+			end
+			r:Keep("cineWas", ns.IsCineModeOn and ns.IsCineModeOn() and true or false)
+			if not (ns.IsCineModeOn and ns.IsCineModeOn()) then Cinematic_ToggleCineMode() end
+			r:Sleep(2)
+			r:Log(("mouse brings frames up %s, Hover Groups page on %s, hold %s s"):format(tostring(ns.db.mouseover),
+				tostring(ns.PageOn("mouseover")), tostring(ns.HoldTime and ns.HoldTime("mouseoverHold"))))
+			for _, group in ipairs(ns.GetHoverGroups()) do
+				r:Log(("  group %s%s: %s"):format(tostring(group.name or group.preset), group.off and " (off)" or
+					(group.when and (" (" .. group.when .. " only)") or ""), table.concat(group.members or {}, ", ")))
+			end
+			-- FlareUI's frames we fade, and whether the mouse can land on them.
+			local flare = {}
+			for _, entry in ipairs(ns.managed or {}) do
+				local name = entry.name or (entry.frame.GetName and entry.frame:GetName())
+				if type(name) == "string" and name:find("^FlareUI") and not entry.removed then
+					local mouse = entry.frame.IsMouseEnabled and ns.Flag(entry.frame:IsMouseEnabled()) or false
+					local childMouse = 0
+					for i = 1, select("#", entry.frame:GetChildren()) do
+						local child = select(i, entry.frame:GetChildren())
+						if child.IsMouseEnabled and ns.Flag(child:IsMouseEnabled()) then childMouse = childMouse + 1 end
+					end
+					entry.row = entry.row or ns.HoverRowFor(entry)
+					flare[#flare + 1] = { entry = entry, name = name, over = 0, counted = 0, rowUp = 0, best = 0 }
+					r:Log(("  %s: group %s row %s alpha %.2f visible %s; takes the mouse %s, children that do %d"):format(
+						name, tostring(entry.group), tostring(entry.row), entry.alpha, tostring(entry.frame:IsVisible()),
+						tostring(mouse), childMouse))
+				end
+			end
+			if #flare == 0 then r:Fail("none of FlareUI's frames is faded by us") return end
+			local function Focus()
+				local f = GetMouseFoci and GetMouseFoci()[1] or GetMouseFocus and GetMouseFocus()
+				return f, f and (f.GetDebugName and f:GetDebugName() or f.GetName and f:GetName()) or "nil"
+			end
+			local lastLine, lines, shots = nil, 0, {}
+			-- (In the step itself, not a timer: r:Shot waits, which only the step can.)
+			local function Sample()
+				local focus, focusName = Focus()
+				local rows, groups = ns.HoverRowsNow()
+				local overNames, alphas = {}, {}
+				for _, each in ipairs(flare) do
+					local e = each.entry
+					-- (Or the game's frame under the mouse inside it: run qd39c, the
+					-- mouse on FlareUI_UF_Player 10 s and its IsMouseOver never true.)
+					local inside = false
+					local f = focus
+					while f and not inside do
+						inside = f == e.frame
+						f = f.GetParent and f:GetParent() or nil
+					end
+					if ns.Flag(e.frame:IsVisible()) and (inside or ns.Flag(e.frame:IsMouseOver())) then
+						each.over = each.over + 1
+						local counted = ns.FrameEntryHovered(e, focus)
+						if counted then each.counted = each.counted + 1 end
+						if rows[e.row] then each.rowUp = each.rowUp + 1 end
+						each.best = math.max(each.best, e.alpha)
+						overNames[#overNames + 1] = ("%s(%s%s)"):format(each.name, counted and "counted" or "NOT counted",
+							rows[e.row] and ", row up" or "")
+						if not shots[e.row] and each.over == 5 and lines < 400 then
+							shots[e.row] = true
+							r:Shot(("mouse on %s (row %s) in CineMode"):format(each.name, tostring(e.row)), { behind = e.frame })
+						end
+					end
+					if e.alpha > 0.05 then alphas[#alphas + 1] = ("%s=%.2f"):format(each.name:gsub("^FlareUI_", ""), e.alpha) end
+				end
+				local rowList, groupList = {}, {}
+				for key in pairs(rows) do rowList[#rowList + 1] = tostring(key) end
+				for group in pairs(groups) do groupList[#groupList + 1] = tostring(group.name or group.preset) end
+				table.sort(rowList)
+				table.sort(groupList)
+				local line = ("focus %s | over %s | rows up %s | groups up %s | FlareUI up %s"):format(focusName,
+					#overNames > 0 and table.concat(overNames, ", ") or "-", table.concat(rowList, ","),
+					table.concat(groupList, ","), table.concat(alphas, ","))
+				if line ~= lastLine and lines < 400 then
+					lastLine, lines = line, lines + 1
+					r:Log("  " .. line)
+				end
+			end
+			-- (Run q4f4f: the mouse stayed on the buffs, read as on the Minimap or
+			-- the world. Now one place at a time, named in the log, with the
+			-- minimap's own state and every frame under the mouse, and every call
+			-- on the Minimap with its caller.)
+			local mm
+			for _, entry in ipairs(ns.managed or {}) do
+				if entry.frame == _G.Minimap then mm = entry break end
+			end
+			local function MinimapState()
+				local m = _G.Minimap
+				if not m then return "no Minimap" end
+				local left, bottom, width, height = m:GetRect()
+				local scale = m:GetEffectiveScale()
+				local x, y = GetCursorPosition()
+				local foci = {}
+				for _, f in ipairs(GetMouseFoci and GetMouseFoci() or {}) do
+					foci[#foci + 1] = f.GetDebugName and f:GetDebugName() or tostring(f:GetName())
+				end
+				return ("minimap shrunk %s parked %s alpha %s effective %s scale %.4f rect %s,%s %sx%s (screen px) mouse %s"
+					.. " visible %s; cursor %d,%d; foci %s"):format(tostring(mm and mm.shrunk), tostring(mm and mm.parkedFullSize),
+					tostring(mm and mm.alpha), tostring(m:GetEffectiveAlpha()), scale,
+					left and ("%.0f"):format(left * scale) or "?", bottom and ("%.0f"):format(bottom * scale) or "?",
+					width and ("%.0f"):format(width * scale) or "?", height and ("%.0f"):format(height * scale) or "?",
+					tostring(m:IsMouseEnabled()), tostring(m:IsVisible()), x, y, table.concat(foci, " > "))
+			end
+			HookMinimap()
+			minimapRec = { list = {}, byKey = {} }
+			local PLACES = {
+				{ "FlareUI's buffs (top right, by the minimap)", 12 },
+				{ "the minimap", 12 },
+				{ "your player frame", 10 },
+				{ "any other FlareUI frame that doesn't come up", 12 },
+			}
+			for _, place in ipairs(PLACES) do
+				r:Prompt(("CineMode on: put the mouse on %s and keep it there."):format(place[1]), nil, place[2])
+				r:Log("  == mouse on " .. place[1])
+				lastLine = nil
+				local stop, nextState = GetTime() + place[2], 0
+				while GetTime() < stop do
+					Sample()
+					if GetTime() >= nextState then
+						r:Log("    " .. MinimapState())
+						nextState = GetTime() + 1
+					end
+					r:Sleep(0.2)
+				end
+			end
+			local rec = minimapRec
+			minimapRec = nil
+			r:Log(("calls on the Minimap during the step: %d kind(s)"):format(#rec.list))
+			for _, seen in ipairs(rec.list) do
+				r:Log(("    x%d first %s last %s: %s"):format(seen.count, seen.first, tostring(seen.last), seen.key))
+			end
+			for _, each in ipairs(flare) do
+				if each.over >= 3 then
+					r:Verdict(each.counted >= each.over * 0.6 and each.rowUp >= each.over * 0.6 and each.best > 0.5,
+						("%s: the mouse on it brings up its row %s (on it %d, counted %d, row up %d, best alpha %.2f)"):format(
+							each.name, tostring(each.entry.row), each.over, each.counted, each.rowUp, each.best))
+				else
+					r:Log(("%s: the mouse wasn't on it (%d samples)"):format(each.name, each.over))
+				end
+			end
+		end },
 		{ key = "own", title = "its own rows and battleground frames (hands off)", seconds = 16, run = function(r)
 			if not ns.AddonUp("FlareUI") then r:Skip("FlareUI isn't loaded") return end
 			if InCombatLockdown() then r:Skip("in a fight: its frames hold secure buttons") return end
@@ -326,6 +728,26 @@ ns.TestKit.Define({
 				ForceRow(each[1], before)
 				r:Log(("%s: row put back (forced %s before)"):format(each[1], tostring(before)))
 			end
+		end },
+		-- Hands off: the hand-off of the game's tracker, each part on its own
+		-- (run q5254: the game's not faded by us and at 0, but the kept flag
+		-- unset; which part, and does a scan now set it).
+		{ key = "kept", title = "the game's quest tracker handed to FlareUI", run = function(r)
+			local ours, game = _G.FlareUI_ObjectiveTracker, _G.ObjectiveTrackerFrame
+			local function Parts(label)
+				r:Log(("%s: kept %s, left alone %s, faded by us %s; FlareUI's tracker made %s shown %s visible %s;"
+					.. " game's alpha %s scale %s; Quests page %s, handled %s"):format(label,
+					tostring(ns.FlareKeptTracker and ns.FlareKeptTracker()), tostring(ns.IsLeftAlone("ObjectiveTrackerFrame")),
+					tostring(game and ns.IsFaded(game)), tostring(ours ~= nil), tostring(ours and ns.Flag(ours:IsShown())),
+					tostring(ours and ns.Flag(ours:IsVisible())), tostring(game and game:GetAlpha()),
+					tostring(game and game:GetScale()), tostring(ns.db.handleQuests),
+					tostring(ns.GroupHandled and ns.GroupHandled("quests"))))
+			end
+			Parts("now")
+			ns.BuildManagedList()
+			Parts("after a scan")
+			r:Verdict(ns.FlareKeptTracker() and ns.IsLeftAlone("ObjectiveTrackerFrame") and not ns.IsFaded(game) or false,
+				"FlareUI's tracker on: the game's left alone by us, after a scan")
 		end },
 		{ key = "back", title = "your addon list back", run = function(r)
 			if not CinematicDB.flareUITestSolo then r:Log("FlareUI was loaded already: list left as it was") return end

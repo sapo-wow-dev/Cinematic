@@ -90,9 +90,13 @@ end
 local offThisSession = {}
 local function Switch(name, on)
 	offThisSession[name] = not on or nil
+	-- (On means 2, every character, as the no-character call gives: 1 is "some
+	-- characters", read before any call for one off for you alone. Runs q88c8
+	-- and q6c50, 2026-12-10: FlareUI off for the rogue, on for the others,
+	-- read 1, counted as on, and never loaded after the Reload.)
 	local function Took()
 		local state = EnableState(name)
-		if on then return type(state) == "number" and state > 0 end
+		if on then return state == 2 end
 		return state == 0
 	end
 	pcall(on and EnableAddOn or DisableAddOn, name)
@@ -113,7 +117,11 @@ local function AddOns()
 			-- 2026-11-25. Engine rule forever.addons.enable-no-character.)
 			local state = EnableState(name)
 			local enabled = reason ~= "DISABLED"
-			if type(state) == "number" then enabled = state > 0 end
+			-- (1 is "some characters": maybe not this one. Loaded now says
+			-- it's on (below); not loaded, it's off for you. Runs q88c8 and
+			-- q6c50, 2026-12-10: FlareUI, on for every character but the rogue,
+			-- read as on, so solo never switched it on and it never loaded.)
+			if type(state) == "number" then enabled = state == 2 end
 			-- (Loaded now, it's on, unless solo turned it off this session: the
 			-- state with no character reads 0 for an addon on for this character
 			-- only. ElvUI was, and the addon kit's no-addon stage never turned it

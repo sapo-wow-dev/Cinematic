@@ -329,6 +329,17 @@ local function DrawQuest(model, questID, top)
 	return lowest
 end
 
+-- (Dev tests, Dev/FlareUISupportTest.lua: whether a stand-in is up, its
+-- effective alpha and scale, and its first line's text and height on the
+-- screen in pixels. Read-only; nothing made unless asked.)
+function ns.QuestStandInState()
+	if not holder then return false end
+	local first = usedTexts > 0 and texts[1] or nil
+	local height = first and first:GetStringHeight() * first:GetEffectiveScale()
+	return ns.Flag(holder:IsShown()) and true or false, holder:GetEffectiveAlpha(), holder:GetEffectiveScale(),
+		first and first:GetText(), height
+end
+
 function ns.QuestStandInHide()
 	if holder and holder:IsShown() then holder:Hide() end
 	built = false

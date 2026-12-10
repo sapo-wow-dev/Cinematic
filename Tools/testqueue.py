@@ -293,6 +293,26 @@ def blocked_problem(test, words, steps, user_asked=""):
     return ""
 
 
+def solo_problem(words, steps, no_solo="", test=None):
+    """Why a run is refused for leaving out its test's solo step, or "" when fine. A test with a step keyed "solo"
+    (its addon loaded alone with Cinematic, a Reload) run as picked steps without it starts in whatever addon list
+    the last run left: 2026-12-09, "flareui tracker" ran with only CinematicDev loaded and skipped, a wasted run.
+    No words, "full" or "steps" run every step, solo too. --no-solo "<why>" lets it through."""
+    # (addonkit's words are addon names, its solo stage its own: 2026-12-10 "addonkit FlareUI" was refused.)
+    if (no_solo or "").strip() or test in NAMES_TAKEN:
+        return ""
+    keys = [s.get("key") for s in steps]
+    if "solo" not in keys or not words or "full" in words or "steps" in words:
+        return ""
+    number = str(keys.index("solo") + 1)
+    if "solo" in words or number in words:
+        return ""
+    after = [k for k in ("back", "done") if k in keys and k not in words and str(keys.index(k) + 1) not in words]
+    return ("its solo step (the addon loaded alone with Cinematic, a Reload) is left out, so the run takes whatever "
+            "addons are loaded then. Queue \"solo %s%s\", or say why not with --no-solo \"...\"."
+            % (" ".join(words), (" " + " ".join(after)) if after else ""))
+
+
 def tidy(entries):
     """Each entry's client from its --needs when it named none; an older, not yet run entry of the same session,
     test, args and client is replaced by the newest (2026-12-03: four "simcalfight" of one session waited in the
@@ -796,6 +816,16 @@ def _selftest(fails, sweep):
               and session_problem("rest-loops") != "" and session_problem("perf_fights") != ""
               and session_problem("Tooltips") != "" and session_problem("") != ""
               and session_problem("   ") != "", session_problem("rest-loops"))
+        flare = [{"key": k} for k in ("solo", "setup", "target", "rows", "tracker", "own", "back", "done")]
+        check("solo: an addon test's steps without its solo step refused (2026-12-09, flareui tracker); with it,"
+              " the whole test, a test with none, or a why is fine",
+              "solo tracker back done" in solo_problem(["tracker"], flare)
+              and solo_problem(["solo", "tracker", "back", "done"], flare) == ""
+              and solo_problem(["1", "tracker"], flare) == "" and solo_problem([], flare) == ""
+              and solo_problem(["full"], flare) == "" and solo_problem(["tracker"], [{"key": "tracker"}]) == ""
+              and solo_problem(["tracker"], flare, "FlareUI is in your list already") == ""
+              and solo_problem(["FlareUI"], flare + [{"key": "FlareUI"}], test="addonkit") == "",
+              solo_problem(["tracker"], flare))
         turn = "a busy spot with 20+ nameplates up (any city), out of a fight"
         check("pin: a zone or class the test's needs don't name is refused; named, or with a why, is fine",
               "--zone 'Stormwind City'" in pin_problem(turn, "Stormwind City", "")
@@ -878,6 +908,7 @@ def main():
     a.add_argument("--class", dest="cls", default="", help="the class it must be run on (mage, druid...)")
     a.add_argument("--pin-why", default="", help="why a --zone/--class the test's own needs don't name is needed")
     a.add_argument("--user-asked", default="", help="the user's own words asking for a blocked step (perf reststill)")
+    a.add_argument("--no-solo", default="", help="why an addon test's steps are queued without its solo step")
     w = sub.add_parser("wait")
     w.add_argument("id")
     w.add_argument("--timeout", type=float, default=240)
@@ -918,6 +949,10 @@ def main():
                   ", ".join("%d %s" % (i + 1, s.get("key")) for i, s in enumerate(info.get("steps") or []))))
             return 1
         why = blocked_problem(o.test, fixed, info.get("steps") or [], o.user_asked)
+        if why:
+            print("testqueue: not queued, " + why)
+            return 1
+        why = solo_problem(o.args, info.get("steps") or [], o.no_solo, o.test)
         if why:
             print("testqueue: not queued, " + why)
             return 1

@@ -115,4 +115,25 @@ did = table.concat(calls, ", ")
 Check("an addon solo turned off this session isn't read as on", not did:find("OneChar", 1, true)
 	and ((CinematicDB.soloAddons or {}).turnedOff or {}).OneChar == nil, did)
 
+-- An addon on for some characters, off for this one: state 1, not loaded.
+-- Read as on, solo never switched it on and it never loaded (runs q88c8 and
+-- q6c50, 2026-12-10, FlareUI on the rogue). One on for some and loaded here
+-- is on: left alone when kept, turned off when not.
+CinematicDB.soloAddons, CinematicDB.soloBack = nil, nil
+list[#list + 1] = { "SomeChars", 1, "DISABLED" }
+list[#list + 1] = { "SomeLoaded", 1, nil }
+calls = {}
+ns.SoloAddons("SomeChars", true)
+did = table.concat(calls, ", ")
+Check("an addon on for other characters only (state 1, not loaded) is switched on when kept",
+	did:find("on SomeChars", 1, true) ~= nil and (CinematicDB.soloAddons or {}).unconfirmed == nil, did)
+Check("an addon on for some characters and loaded here is turned off when not kept",
+	did:find("off SomeLoaded", 1, true) ~= nil, did)
+ns.SoloAddons("off", true)
+CinematicDB.soloAddons, CinematicDB.soloBack = nil, nil
+calls = {}
+ns.SoloAddons("SomeLoaded", true)
+did = table.concat(calls, ", ")
+Check("one on for some characters and loaded here, kept: left alone", not did:find("SomeLoaded", 1, true), did)
+
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))

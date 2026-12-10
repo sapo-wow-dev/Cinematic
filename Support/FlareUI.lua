@@ -98,6 +98,26 @@ local function LeaveKeptTargetAlone()
 end
 ns.FlareKeptTarget = function() return keptTarget end -- (Dev/FlareUISupportTest.lua)
 
+-- While its own quest tracker is on, it keeps the game's at alpha 0 (and at a
+-- thousandth of its size outside the Gamepad UI), set on entering the world
+-- and after each fight. We faded the game's with the Quests row like any
+-- game frame: a quest's progress brought the row up and put it back to full
+-- (run q799d 2026-12-10: alpha 0 to 1), the game's tracker drawn over
+-- FlareUI's (a player's report, 2.1.49). So once FlareUI's tracker shows,
+-- the game's is left alone and back at 0, as the target frame above.
+-- (Asked with each scan, as the target frame, and not again once done.)
+local keptTracker = false
+local function LeaveGameTrackerAlone()
+	local ours, game = _G.FlareUI_ObjectiveTracker, _G.ObjectiveTrackerFrame
+	if keptTracker or not (ours and game) or not ns.Flag(ours:IsShown()) then
+		return
+	end
+	keptTracker = true
+	ns.LeaveAlone({ "ObjectiveTrackerFrame" })
+	ns.SetFrameAlpha(game, 0)
+end
+ns.FlareKeptTracker = function() return keptTracker end -- (Dev/FlareUISupportTest.lua)
+
 ns.WhenAddonLoads("FlareUI", function()
 	ns.FadeWithRows(ROWS)
 	-- Kept up by the Health & Resources page like the game's frames (Show
@@ -111,6 +131,12 @@ ns.WhenAddonLoads("FlareUI", function()
 	-- Its XP bar stops taking the mouse when faded below 5% (its own SetAlpha
 	-- hook), so the mouse never lands on it: hovered by its rect instead.
 	ns.HOVER_BY_RECT.FlareUI_XPBar = true
+	-- Its buffs and debuffs: icons the game's flow container draws, never under
+	-- the mouse as far as the game says while faded (run qd39c 2026-12-10: the
+	-- mouse on them 13 s, the world under it), so the Buffs hover group never
+	-- came up. Hovered by their rect too.
+	ns.HOVER_BY_RECT.FlareUI_Buffs = true
+	ns.HOVER_BY_RECT.FlareUI_Debuffs = true
 	-- (A bar set to a Show choice other than Always is stepped towards its
 	-- alpha every frame, so it's faded again every frame, not just each tick.)
 	ns.FollowOwnAlpha(FOLLOWED)
@@ -121,6 +147,7 @@ ns.WhenAddonLoads("FlareUI", function()
 		-- (It keeps the TargetFrame at login or, after a /reload in a fight, once
 		-- the fight ends: checked with each scan till then.)
 		LeaveKeptTargetAlone()
+		LeaveGameTrackerAlone()
 		-- Its quest item buttons, numbered as they're made (on UIParent: they're
 		-- secure, so not in the tracker).
 		local i = 1
