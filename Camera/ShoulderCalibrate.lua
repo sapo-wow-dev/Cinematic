@@ -169,13 +169,6 @@ local function SidesText(sides)
 	return table.concat(parts, " / ")
 end
 ns.ShoulderSidesText = SidesText
--- (The table's short one: "R 0.31  L 1.02".)
-local function ShortSides(sides)
-	local parts = {}
-	if sides.right then parts[#parts + 1] = ("%s %.2f"):format(L["R"], sides.right.factor) end
-	if sides.left then parts[#parts + 1] = ("%s %.2f"):format(L["L"], sides.left.factor) end
-	return table.concat(parts, "  ")
-end
 
 local function Finish(why)
 	stepper:Hide()
@@ -504,7 +497,9 @@ function ns.ShoulderCalibrationLine()
 	return ("CINECAL1 %s %s %s %s"):format(ns.CLIENT or "?", tostring(version), date("%Y-%m-%d"), table.concat(parts, " "))
 end
 
--- A measurement taken off: the built-in one (or the race's) goes back in use.
+-- A row reset: its measurement off (the built-in one, or the race's, goes
+-- back in use) and its own offsets with it (the page's sliders again: the
+-- user, 2026-12-10, "Reset clears the whole row").
 function ns.ShoulderCalibrationReset(key)
 	local db = ns.db
 	if db.shoulderCalibrations then db.shoulderCalibrations[key] = nil end
@@ -512,8 +507,34 @@ function ns.ShoulderCalibrationReset(key)
 		db.shoulderCamScales[key] = nil
 		db.shoulderCamScales[key .. "-right"], db.shoulderCamScales[key .. "-left"] = nil, nil -- (a mount's sides)
 	end
+	if db.shoulderCamForms then db.shoulderCamForms[key] = nil end
 	if ns.ApplyShoulderCam then ns.ApplyShoulderCam() end
 	Log(("%s reset"):format(key))
+	Changed()
+end
+
+-- A form's own Horizontal (which "spot", 5-40%) or Vertical ("height",
+-- 0-100%) offset, over the page's slider (ns.ShoulderFormOffsets reads it),
+-- or its typed size ("size"; a mount's per side, "right" and "left": ScaleOf
+-- reads it); value nil: back to the page's, or the measured or built-in size.
+-- An entry left empty goes.
+-- ({ least, most, decimals kept }: offsets in 5% steps, so 0.1 + 0.05 + ...
+-- doesn't drift; a size to 4 places, as typed.)
+local FORM_RANGE = { spot = { 0.05, 0.4, 2 }, height = { 0, 1, 2 }, size = { 0.05, 10, 4 }, right = { 0.05, 10, 4 },
+	left = { 0.05, 10, 4 } }
+function ns.ShoulderFormOffsetSet(key, which, value)
+	local db, range = ns.db, FORM_RANGE[which]
+	if not (db and range and key) then return end
+	db.shoulderCamForms = db.shoulderCamForms or {}
+	local own = db.shoulderCamForms[key] or {}
+	if value then
+		local places = 10 ^ range[3]
+		value = math.floor(math.max(range[1], math.min(range[2], value)) * places + 0.5) / places
+	end
+	own[which] = value
+	db.shoulderCamForms[key] = next(own) and own or nil
+	if ns.ApplyShoulderCam then ns.ApplyShoulderCam() end
+	Log(("%s own %s %s"):format(key, which, tostring(value or "page's")))
 	Changed()
 end
 
@@ -525,7 +546,8 @@ function ns.BuildShoulderCalibrateTab(host, kit)
 	local stack = kit.Stack(top, "check")
 	stack:Header(host, L["Calibrate"])
 	stack:Note(host, L["If your character sits too far to the side or too close to the middle, calibrate it. Do it on " ..
-		"foot, in each form and on each mount. Share sends us your numbers so everyone gets them."], 440)
+		"foot, in each form and on each mount. Share sends us your numbers so everyone gets them. A row's arrows " ..
+		"give that form its own offsets."], 440)
 	local now = stack:Add(kit.Label(host, "GameFontNormal", ""), "label")
 	now:SetWidth(440)
 	now:SetJustifyH("LEFT")
@@ -549,13 +571,16 @@ function ns.BuildShoulderCalibrateTab(host, kit)
 	end)
 	kit.Tooltip(share, L["Your measurements on one line: copy it and paste it to us on Discord or GitHub."])
 
-	stack:Header(host, L["Your measurements"])
-	-- (A table: who, form, size, how sure, when, and a Reset each. Columns'
-	-- x from the row's left.)
-	-- (Size wide enough for a mount's two sides: "R 0.31  L 1.02".)
-	local COLS = { who = 0, what = 140, size = 250, sure = 340, when = 410, reset = 480 }
+	stack:Header(host, L["Your forms"])
+	-- (A table: who, form, size, how sure, its own Horizontal and Vertical
+	-- offsets, and a Reset each. Columns' x from the row's left. The date
+	-- went into Result's tooltip for the offsets' room: the Menu Lab had the
+	-- table 77 past the page's edge with it.)
+	-- (Size: a mount's side letter, then a box wide enough for "1.2346".)
+	local COLS = { who = 0, what = 120, size = 206, sure = 290, h = 358, v = 448, reset = 540 }
+	local WIDE = 596
 	local head = CreateFrame("Frame", nil, host)
-	head:SetSize(540, 16)
+	head:SetSize(WIDE, 16)
 	stack:Add(head, "label")
 	local function HeadText(text, x)
 		local label = head:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -566,11 +591,52 @@ function ns.BuildShoulderCalibrateTab(host, kit)
 	HeadText(L["Form"], COLS.what)
 	HeadText(L["Size"], COLS.size)
 	HeadText(L["Result"], COLS.sure)
-	HeadText(L["Date"], COLS.when)
-	local none = head:CreateFontString(nil, "OVERLAY", "GameFontDisable")
-	none:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, -6)
-	none:SetText(L["None yet: calibrate to add one."])
+	HeadText(L["Horizontal"], COLS.h)
+	HeadText(L["Vertical"], COLS.v)
 	local rows = {}
+	-- A form's own offset: < value >, 5% a click. Grey: the page's slider's
+	-- value, followed; white: this form's own. Right-click the value: back to
+	-- the page's. (Buttons, not a slider: a gamepad clicks them.)
+	local function Stepper(row, x, which)
+		local box = CreateFrame("Frame", nil, row)
+		box:SetSize(86, 18)
+		box:SetPoint("LEFT", row, "LEFT", x, 0)
+		local function Arrow(text, step, anchor)
+			local b = CreateFrame("Button", nil, box, "UIPanelButtonTemplate")
+			b:SetSize(18, 18)
+			b:SetText(text)
+			if ns.SkinButton then ns.SkinButton(b) end
+			b:SetPoint(anchor, box, anchor, 0, 0)
+			b:SetScript("OnClick", function()
+				ns.ShoulderFormOffsetSet(row.key, which, (box.now or 0) + step)
+			end)
+			return b
+		end
+		box.less = Arrow("<", -0.05, "LEFT")
+		box.more = Arrow(">", 0.05, "RIGHT")
+		box.value = CreateFrame("Button", nil, box)
+		box.value:SetPoint("LEFT", box.less, "RIGHT", 2, 0)
+		box.value:SetPoint("RIGHT", box.more, "LEFT", -2, 0)
+		box.value:SetHeight(18)
+		box.value:RegisterForClicks("RightButtonUp")
+		box.text = box.value:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+		box.text:SetAllPoints()
+		box.value:SetScript("OnClick", function() ns.ShoulderFormOffsetSet(row.key, which, nil) end)
+		box.value:SetScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+			GameTooltip:SetText(box.own and L["This form's own. Right-click: back to the Shoulder Cam page's."]
+				or L["Follows the Shoulder Cam page's slider. Use the arrows to give this form its own."], 1, 1, 1, 1, true)
+			GameTooltip:Show()
+		end)
+		box.value:SetScript("OnLeave", GameTooltip_Hide)
+		-- own: this form's value, or nil (the page's, given).
+		function box.Fill(own, page)
+			box.own, box.now = own ~= nil, own or page
+			box.text:SetFontObject(own and "GameFontHighlight" or "GameFontDisable")
+			box.text:SetText(("%d%%"):format(math.floor(box.now * 100 + 0.5)))
+		end
+		return box
+	end
 	local function Cell(row, x, width, font)
 		local text = row:CreateFontString(nil, "OVERLAY", font or "GameFontHighlight")
 		text:SetPoint("LEFT", row, "LEFT", x, 0)
@@ -582,7 +648,7 @@ function ns.BuildShoulderCalibrateTab(host, kit)
 	local function Row(i)
 		if rows[i] then return rows[i] end
 		local row = CreateFrame("Frame", nil, host)
-		row:SetSize(540, 22)
+		row:SetSize(WIDE, 22)
 		row:SetPoint("TOPLEFT", i == 1 and head or rows[i - 1], "BOTTOMLEFT", 0, i == 1 and -4 or 0)
 		-- (Every other row a faint band, for the eye along it.)
 		if i % 2 == 0 then
@@ -592,52 +658,164 @@ function ns.BuildShoulderCalibrateTab(host, kit)
 		end
 		row.who = Cell(row, COLS.who + 2, COLS.what - COLS.who - 6)
 		row.what = Cell(row, COLS.what, COLS.size - COLS.what - 6)
-		row.size = Cell(row, COLS.size, COLS.sure - COLS.size - 6)
-		row.sure = Cell(row, COLS.sure, COLS.when - COLS.sure - 6, "GameFontHighlightSmall")
-		row.when = Cell(row, COLS.when, COLS.reset - COLS.when - 6, "GameFontHighlightSmall")
+		-- The size, typed (the user, 2026-12-10: up to 4 decimals). A mount's
+		-- for the side your camera's on now (R or L before it): its sides
+		-- differ. Enter uses it; empty and Enter: the measured or built-in
+		-- one again; Escape or a click away: as it was.
+		row.side = Cell(row, COLS.size, 12, "GameFontNormalSmall")
+		row.sizeBox = CreateFrame("EditBox", nil, row, "InputBoxTemplate")
+		if ns.SkinEditBox then ns.SkinEditBox(row.sizeBox) end
+		row.sizeBox:SetSize(56, 18)
+		row.sizeBox:SetPoint("LEFT", row, "LEFT", COLS.size + 18, 0)
+		row.sizeBox:SetAutoFocus(false)
+		row.sizeBox:SetMaxLetters(8)
+		row.sizeBox:SetScript("OnEnterPressed", function(self)
+			local text = (self:GetText() or ""):gsub(",", "."):gsub("%s", "")
+			local value = tonumber(text)
+			if text == "" then
+				ns.ShoulderFormOffsetSet(row.key, row.sizeWhich, nil)
+			elseif value and value >= 0.05 and value <= 10 then
+				ns.ShoulderFormOffsetSet(row.key, row.sizeWhich, value)
+			else
+				Log(("%s size %q not taken (0.05 to 10)"):format(tostring(row.key), text))
+			end
+			self:ClearFocus()
+		end)
+		row.sizeBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+		row.sizeBox:SetScript("OnEditFocusLost", Changed) -- (shown as saved again)
+		row.sizeBox:SetScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+			GameTooltip:SetText(L["Size"], 1, 0.82, 0)
+			GameTooltip:AddLine(L["Type a size from 0.05 to 10, up to 4 decimals, then press Enter. Empty: the measured or built-in one again."],
+				1, 1, 1, true)
+			if row.sidesText then GameTooltip:AddLine(row.sidesText, 0.6, 0.6, 0.6, true) end
+			GameTooltip:Show()
+		end)
+		row.sizeBox:SetScript("OnLeave", GameTooltip_Hide)
+		row.sure = Cell(row, COLS.sure, COLS.h - COLS.sure - 6, "GameFontHighlightSmall")
+		row.h = Stepper(row, COLS.h, "spot")
+		row.v = Stepper(row, COLS.v, "height")
+		-- (When it was measured: Result's tooltip.)
+		row.sureHit = CreateFrame("Frame", nil, row)
+		row.sureHit:SetPoint("LEFT", row, "LEFT", COLS.sure, 0)
+		row.sureHit:SetSize(COLS.h - COLS.sure - 6, 18)
+		row.sureHit:EnableMouse(true)
+		row.sureHit:SetScript("OnEnter", function(self)
+			if not row.when then return end
+			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+			GameTooltip:SetText((L["Measured %s"]):format(row.when), 1, 1, 1)
+			GameTooltip:Show()
+		end)
+		row.sureHit:SetScript("OnLeave", GameTooltip_Hide)
 		row.reset = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
 		row.reset:SetSize(56, 18)
 		row.reset:SetPoint("LEFT", row, "LEFT", COLS.reset, 0)
 		row.reset:SetText(L["Reset"])
 		if ns.SkinButton then ns.SkinButton(row.reset) end
-		row.reset:SetScript("OnClick", function(self) ns.ShoulderCalibrationReset(self.key) end)
-		kit.Tooltip(row.reset, L["Stops using this measurement and goes back to the built-in size."])
+		row.reset:SetScript("OnClick", function() ns.ShoulderCalibrationReset(row.key) end)
+		kit.Tooltip(row.reset, L["Clears this row: the built-in size and the page's offsets again."])
+		-- (The form you're in now: a faint gold band, over the stripe.)
+		row.mark = row:CreateTexture(nil, "BACKGROUND", nil, 1)
+		row.mark:SetAllPoints()
+		row.mark:SetColorTexture(1, 0.82, 0, 0.08)
 		rows[i] = row
 		return row
+	end
+	ns.shoulderCalibrateRows = rows -- (the kit test reads the grid as shown)
+
+	-- Where the size in use came from, short, for a row not measured here.
+	local function FromWord(from)
+		from = tostring(from)
+		if from:find("^built in") then return ("|cff9d9d9d%s|r"):format(L["Built in"]) end
+		if from:find("^estimated") then return ("|cff9d9d9d%s|r"):format(L["Estimated"]) end
+		return "|cff9d9d9d-|r"
+	end
+
+	-- A size with as many decimals as it has, up to 4: 0.87, 1.2346, 2.
+	local function Places(value)
+		local text = ("%.4f"):format(value):gsub("0+$", ""):gsub("%.$", "")
+		return text
 	end
 
 	local function Refresh()
 		local key = ns.ShoulderModelKey and ns.ShoulderModelKey() or "?"
 		local scale, from = 1, "?"
 		-- (Your side's: a mount's sides differ.)
-		if ns.ShoulderModelScale then
-			scale, from = ns.ShoulderModelScale(ns.db and ns.db.shoulderCamSide == "left" and "left" or "right")
-		end
-		now:SetText((L["You now: |cffffffff%s|r, size |cffffffff%.2f|r |cff9d9d9d(%s)|r"]):format(
-			ns.ShoulderKeyName(key), scale, tostring(from)))
+		local side = ns.db and ns.db.shoulderCamSide == "left" and "left" or "right"
+		if ns.ShoulderModelScale then scale, from = ns.ShoulderModelScale(side) end
+		now:SetText((L["You now: |cffffffff%s|r, size |cffffffff%s|r |cff9d9d9d(%s)|r"]):format(
+			ns.ShoulderKeyName(key), Places(scale), tostring(from)))
 		go:SetText(run and L["Stop"] or L["Calibrate"])
-		local list = ns.db and ns.db.shoulderCalibrations or {}
-		local keys = {}
-		for k in pairs(list) do keys[#keys + 1] = k end
-		table.sort(keys)
-		none:SetShown(#keys == 0)
+		local db = ns.db or {}
+		local list = db.shoulderCalibrations or {}
+		local forms = db.shoulderCamForms or {}
+		local pageSpot, pageHeight = tonumber(db.shoulderCamSpot) or 0.2, tonumber(db.shoulderCamHeight) or 0
+		-- (Rows: the form you're in now first, always, so it can get its own
+		-- offsets unmeasured; then every measured form and every form with
+		-- its own offsets, sorted.)
+		local keys, seen = { key }, { [key] = true }
+		local rest = {}
+		for k in pairs(list) do if not seen[k] then seen[k] = true; rest[#rest + 1] = k end end
+		for k in pairs(forms) do if not seen[k] then seen[k] = true; rest[#rest + 1] = k end end
+		table.sort(rest)
+		for _, k in ipairs(rest) do keys[#keys + 1] = k end
+		local measured = 0
 		for i, k in ipairs(keys) do
-			local c = list[k]
+			local c, own = list[k], forms[k]
 			local row = Row(i)
-			row.reset.key = k
+			row.key = k
 			row.who:SetText((KeyParts(k)))
 			row.what:SetText(select(2, KeyParts(k)))
-			row.size:SetText(type(c.sides) == "table" and ShortSides(c.sides) or ("%.2f"):format(c.factor or 0))
-			-- (A mount per side: a good side's used even when the other isn't.)
-			local some = type(c.sides) == "table" and ((c.sides.right and c.sides.right.good) or (c.sides.left and c.sides.left.good))
-			row.sure:SetText(c.good and ("|cff60e060%s|r"):format(L["Good"])
-				or some and ("|cffffd040%s|r"):format(L["One side"])
-				or ("|cffff8040%s|r"):format(L["Not used"]))
-			row.when:SetText(tostring(c.when or ""):match("^%S+") or "")
+			own = type(own) == "table" and own or nil
+			-- (The size's box: a mount's for your side now, R or L before it.)
+			local mount = k:find("^mount%d+$") ~= nil
+			row.sizeWhich = mount and side or "size"
+			row.side:SetText(mount and (side == "left" and L["L"] or L["R"]) or "")
+			local typed = own and tonumber(own[row.sizeWhich])
+			local sizeText, sizeOwn
+			row.sidesText = type(c) == "table" and type(c.sides) == "table" and SidesText(c.sides) or nil
+			if type(c) == "table" then
+				measured = measured + 1
+				local sideOf = mount and type(c.sides) == "table" and c.sides[side]
+				local factor = mount and type(c.sides) == "table" and (sideOf and sideOf.factor) or (not mount and c.factor)
+				sizeText, sizeOwn = factor and Places(factor) or "", true
+				-- (A mount per side: a good side's used even when the other isn't.)
+				local some = type(c.sides) == "table" and ((c.sides.right and c.sides.right.good) or (c.sides.left and c.sides.left.good))
+				row.sure:SetText(c.good and ("|cff60e060%s|r"):format(L["Good"])
+					or some and ("|cffffd040%s|r"):format(L["One side"])
+					or ("|cffff8040%s|r"):format(L["Not used"]))
+				row.when = tostring(c.when or ""):match("^%S+")
+			elseif k == key then
+				-- (Not measured: the size in use now, and where it's from.)
+				sizeText = Places(scale)
+				row.sure:SetText(FromWord(from))
+				row.when = nil
+			else
+				-- (Not measured and not the form you're in: its size isn't
+				-- worked out here, so none shown.)
+				sizeText = ""
+				row.sure:SetText("|cff9d9d9d-|r")
+				row.when = nil
+			end
+			if typed then
+				sizeText, sizeOwn = Places(typed), true
+				row.sure:SetText(("|cffffd040%s|r"):format(L["Edited"]))
+			end
+			-- (Not while you type in it: a form change mid-word keeps your word.)
+			if not row.sizeBox:HasFocus() then
+				row.sizeBox:SetText(sizeText)
+				row.sizeBox:SetCursorPosition(0)
+				local shade = sizeOwn and 1 or 0.62
+				row.sizeBox:SetTextColor(shade, shade, shade)
+			end
+			row.h.Fill(own and tonumber(own.spot), pageSpot)
+			row.v.Fill(own and tonumber(own.height), pageHeight)
+			row.reset:SetShown(type(c) == "table" or own ~= nil)
+			row.mark:SetShown(k == key)
 			row:Show()
 		end
 		for i = #keys + 1, #rows do rows[i]:Hide() end
-		share:SetEnabled(#keys > 0)
+		share:SetEnabled(measured > 0)
 	end
 	kit.AddControl({ debugName = "shoulder calibrate tab", owner = host, Refresh = Refresh })
 	ns.ShoulderCalibrateChanged = function() if host:IsVisible() then Refresh() end end

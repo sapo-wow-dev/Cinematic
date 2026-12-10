@@ -529,6 +529,18 @@ end
 -- side ("left" or "right", nil: either): a mount's sides differ, above.
 local function ScaleOf(form, foot, mount, side)
 	local scales = ns.db and ns.db.shoulderCamScales
+	-- A size typed on the Calibrate tab (the user, 2026-12-10: "allow editing
+	-- the size ... up to 4 decimal places"): first, over a measured one.
+	-- db.shoulderCamForms[key].size, or a mount's per side (.right, .left).
+	-- Never on the Share line. Cost: one table look per cache miss.
+	local forms = ns.db and ns.db.shoulderCamForms
+	if forms then
+		local own = forms[mount and ("mount%d"):format(mount) or form and ("%s-form%d"):format(foot, form) or foot]
+		local typed = type(own) == "table" and (mount and own[side or "right"] or not mount and own.size)
+		if type(typed) == "number" and typed > 0 then
+			return typed, mount and ("edited here, %s side"):format(side or "right") or "edited here"
+		end
+	end
 	if mount then
 		local sided = side and scales and scales[("mount%d-%s"):format(mount, side)]
 		if type(sided) == "number" and sided > 0.05 then return sided, ("measured here, %s side"):format(side) end
@@ -606,11 +618,11 @@ local SWAP_EARLY_OF = {} -- (form -> share, into it)
 -- asked each time then, as before).
 -- (Kept per side, sizes.scale[side or "any"]: a mount's sides differ.)
 local sizes = {}
-function sizes.Forget() sizes.scale, sizes.view = nil, nil end
+function sizes.Forget() sizes.scale, sizes.view, sizes.offsets = nil, nil, nil end
 function sizes.Recheck()
-	if sizes.scale then
+	if sizes.scale or sizes.offsets then
 		local mounted = IsMounted and ns.Flag(IsMounted()) or false
-		if FormNow() ~= sizes.form or mounted ~= sizes.mounted then sizes.scale = nil end
+		if FormNow() ~= sizes.form or mounted ~= sizes.mounted then sizes.scale, sizes.offsets = nil, nil end
 	end
 	if sizes.view and GetCVar("cameraFov") ~= sizes.fov then sizes.view = nil end
 end
@@ -640,6 +652,35 @@ function ns.ShoulderModelScale(side)
 	end
 	return scale, from
 end
+-- Your form's own offsets (the Calibrate tab's Horizontal and Vertical
+-- columns, the user 2026-12-10): db.shoulderCamForms[key] = { spot, height }
+-- for on foot, a form or a mount (ns.ShoulderModelKey's key), each over the
+-- page's slider when set. Returns one kept table: spot, height, and ratio
+-- (the form's spot over the page's, for Horizontal offset zoomed out, which
+-- scales with it). Kept as the size is (sizes.Forget, sizes.Recheck: a form,
+-- mount or model change, any ApplyShoulderCam). Cost: per frame a kept field;
+-- per change one ShoulderModelKey and a table look, no table made.
+sizes.own = { spot = 0.2, height = 0, ratio = 1 }
+function ns.ShoulderFormOffsets()
+	local own = sizes.own
+	if sizes.offsets and not swapBy then return own end
+	local db = ns.db or {}
+	local pageSpot = tonumber(db.shoulderCamSpot) or 0.2
+	local forms = db.shoulderCamForms
+	local mine = forms and forms[(ns.ShoulderModelKey())]
+	local spot = type(mine) == "table" and tonumber(mine.spot) or nil
+	local height = type(mine) == "table" and tonumber(mine.height) or nil
+	own.spot = spot or pageSpot
+	own.height = height or tonumber(db.shoulderCamHeight) or 0
+	own.ratio = spot and pageSpot > 0 and spot / pageSpot or 1
+	if not swapBy then
+		sizes.offsets = true
+		sizes.form = shownForm
+		sizes.mounted = IsMounted and ns.Flag(IsMounted()) or false
+	end
+	return own
+end
+
 -- The side an offset is on (+ right, - left), for its size.
 function sizes.SideOf(yards) return (tonumber(yards) or 0) < 0 and "left" or "right" end
 
@@ -697,11 +738,17 @@ end
 -- (shoulderCamSpotFarAt) and beyond. It's a share of the screen as the near
 -- one is, and the cap (SPOT_HOLD) still holds over it, so it only ever takes
 -- the offset in: at its default (false: the near spot), nothing changes.
-function ns.ShoulderSpotAt(distance)
+-- page: the page's sliders only (its little screen); else your form's own
+-- spot, if it has one, and the zoomed-out one scaled with it.
+function ns.ShoulderSpotAt(distance, page)
 	local SPOT_NEAR = 5 -- yards away
 	local db = ns.db or {}
 	local near = db.shoulderCamSpot or 0.2
 	local far = db.shoulderCamSpotFar or near
+	if not page then
+		local own = ns.ShoulderFormOffsets()
+		near, far = own.spot, far * own.ratio
+	end
 	local farAt = math.max(SPOT_NEAR + 1, tonumber(db.shoulderCamSpotFarAt) or 15)
 	local k = math.min(1, math.max(0, (distance - SPOT_NEAR) / (farAt - SPOT_NEAR)))
 	return near + (far - near) * k * k * (3 - 2 * k)
@@ -711,7 +758,7 @@ local function SpotYards(side)
 	local distance = SeenZoom()
 	local scale = ns.ShoulderModelScale(side)
 	local view = distance * ns.ShoulderViewWidth()
-	local yards = math.min(ns.ShoulderSpotAt(distance) * view, (ns.db.shoulderCamSpot or 0.2) * SPOT_HOLD) / scale
+	local yards = math.min(ns.ShoulderSpotAt(distance) * view, ns.ShoulderFormOffsets().spot * SPOT_HOLD) / scale
 	local from, to = drive.easeFrom or SPOT_EASE_FROM, drive.easeTo or SPOT_EASE_TO
 	local k = math.min(1, math.max(0, (distance - from) / (to - from)))
 	yards = math.min(OFFSET_MOST, yards * k * k * (3 - 2 * k))
@@ -4031,7 +4078,7 @@ function ns.ApplyShoulderCam()
 			-- over what's left of the offset's way in (drive.tilt.Share): a
 			-- short camera, the offset 84% in still, came back at pad 0.23 in
 			-- one write, run q878e.)
-			local height = ns.db.shoulderCamHeight or 0
+			local height = ns.ShoulderFormOffsets().height -- (your form's own, or the page's)
 			-- (The welcome window's demo with the Shoulder Cam off shows the
 			-- default's 25%, not a 0 of yours from before it: the user,
 			-- 2026-12-10. On anyway: yours, as its side. Cost: none past a demo.)
@@ -5485,7 +5532,7 @@ function ns.CreateShoulderCamPanel(kit)
 	local calibrateTab = #tabList
 	local tabHosts, PickTab, TabsShown, Adopt = ns.PageTabsBelow(content, switch, tabList, "Shoulder Cam/page", nil, nil, 1)
 	-- (For Dev/ShoulderCamTest.lua's shoulderpage: the tabs and the little screen.)
-	ns.shoulderCamPage = { hosts = tabHosts, Pick = PickTab, TURNING_TAB = TURNING_TAB }
+	ns.shoulderCamPage = { hosts = tabHosts, Pick = PickTab, TURNING_TAB = TURNING_TAB, CALIBRATE_TAB = calibrateTab }
 	local stack = kit.Stack(switch, "check", true)
 
 	-- Position first (the user, 2026-12-09: "the 1st two things a person sees
@@ -5585,7 +5632,7 @@ function ns.CreateShoulderCamPanel(kit)
 			end
 			local db = ns.GetDB()
 			local near = tonumber(db.shoulderCamSpot) or 0.2
-			local share = math.min(ns.ShoulderSpotAt(ZOOM), near * SPOT_HOLD / ZOOM)
+			local share = math.min(ns.ShoulderSpotAt(ZOOM, true), near * SPOT_HOLD / ZOOM)
 			local side = db.shoulderCamSide == "left" and 1 or -1 -- (over the right shoulder: you sit left)
 			local height = tonumber(db.shoulderCamHeight) or 0
 			local lower = height > 0 and (0.125 + 0.131 * math.min(1, height)) or 0

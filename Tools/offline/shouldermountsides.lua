@@ -6,7 +6,8 @@
 -- sides). So a mount's size is per side (Camera/ShoulderCam.lua, ScaleOf and
 -- MOUNT_SIDE_ESTIMATE): the driver runs here as the game would, on foot and
 -- on a mount, each side, and the offset it writes and where it says you sit
--- are checked. Then a measured side, the Calibrate tab's line and its Reset.
+-- are checked. Then a measured side, the Calibrate tab's line and its Reset,
+-- and a form's own offsets (on foot's, not the mount's; Reset clears them).
 -- PASS or FAIL lines.
 -- luacheck: push ignore 111 112 113 121 122 142 143
 local client = arg and arg[1] or "forever"
@@ -186,5 +187,100 @@ Check(Good and Good(5.02, 0.129, 4) and Good(0.50, 0.015, 4) and not Good(0.50, 
 Mount(false)
 local backRight = Side("right")
 Check(math.abs(backRight - footRight) < 0.02, ("off the mount the offset's as before: %.2f (%.2f)"):format(backRight, footRight))
+
+-- A form's own offsets (the Calibrate tab's Horizontal and Vertical columns,
+-- 2026-12-10): on foot (Orc-2) its own spot, the mount still the page's.
+db.shoulderCamSpot, db.shoulderCamSpotFar, db.shoulderCamHeight = 0.2, nil, 0.25
+db.shoulderCamForms = nil
+Side("right")
+local pagePad = cvars.test_cameraDynamicPitchBaseFovPad
+local pageOffset = Offset()
+ns.ShoulderFormOffsetSet("Orc-2", "spot", 0.3)
+Tick(240)
+Check(math.abs(Offset() - pageOffset * 1.5) < 0.03,
+	("on foot its own Horizontal 30%% (page 20%%): offset %.2f, the page's x 1.5 = %.2f"):format(Offset(), pageOffset * 1.5))
+Check(math.abs(ns.ShoulderSpotAt(30) - 0.3) < 1e-6 and math.abs(ns.ShoulderSpotAt(30, true) - 0.2) < 1e-6,
+	("zoomed out with no far value: form's %.2f, page's %.2f"):format(ns.ShoulderSpotAt(30), ns.ShoulderSpotAt(30, true)))
+db.shoulderCamSpotFar = 0.1
+ns.ApplyShoulderCam()
+Check(math.abs(ns.ShoulderSpotAt(30) - 0.15) < 1e-6 and math.abs(ns.ShoulderSpotAt(30, true) - 0.1) < 1e-6,
+	("zoomed out scales with the form's own: page far 10%% -> form %.3f (0.15), page %.3f"):format(
+	ns.ShoulderSpotAt(30), ns.ShoulderSpotAt(30, true)))
+db.shoulderCamSpotFar = nil
+ns.ShoulderFormOffsetSet("Orc-2", "height", 0.8)
+Tick(240)
+local ownPad = cvars.test_cameraDynamicPitchBaseFovPad
+Check(pagePad ~= nil and ownPad ~= nil and tonumber(ownPad) < tonumber(pagePad),
+	("its own Vertical 80%% (page 25%%) lowers the pad: %s -> %s"):format(tostring(pagePad), tostring(ownPad)))
+Mount(true)
+Side("right")
+Check(ns.ShoulderFormOffsets().spot == 0.2 and ns.ShoulderFormOffsets().height == 0.25,
+	("on the mount (no own offsets) the page's: spot %s, height %s"):format(ns.ShoulderFormOffsets().spot,
+	ns.ShoulderFormOffsets().height))
+Check(cvars.test_cameraDynamicPitchBaseFovPad == pagePad, "on the mount the pad's the page's again: "
+	.. tostring(cvars.test_cameraDynamicPitchBaseFovPad))
+Mount(false)
+Side("right")
+Check(math.abs(Offset() - pageOffset * 1.5) < 0.03 and cvars.test_cameraDynamicPitchBaseFovPad == ownPad,
+	("back on foot its own come back: offset %.2f, pad %s"):format(Offset(), tostring(cvars.test_cameraDynamicPitchBaseFovPad)))
+-- The setter: clamped, rounded to the steps; nil = the page's; an empty entry goes.
+ns.ShoulderFormOffsetSet("Orc-2", "spot", 0.55)
+Check(db.shoulderCamForms["Orc-2"].spot == 0.4, "Horizontal past 40% clamps to 40%: " .. tostring(db.shoulderCamForms["Orc-2"].spot))
+ns.ShoulderFormOffsetSet("Orc-2", "height", 0.1 + 0.05 + 0.05)
+Check(db.shoulderCamForms["Orc-2"].height == 0.2, "steps add up to a round 20%: " .. tostring(db.shoulderCamForms["Orc-2"].height))
+ns.ShoulderFormOffsetSet("Orc-2", "spot", nil)
+Tick(240)
+Check(db.shoulderCamForms["Orc-2"].spot == nil and math.abs(Offset() - pageOffset) < 0.03,
+	("right-click: Horizontal back to the page's, offset %.2f (%.2f)"):format(Offset(), pageOffset))
+ns.ShoulderFormOffsetSet("Orc-2", "height", nil)
+Check(db.shoulderCamForms["Orc-2"] == nil, "both back to the page's: the entry goes")
+-- Reset clears the whole row: measurement and own offsets.
+db.shoulderCamScales["Orc-2"] = 0.9
+db.shoulderCalibrations["Orc-2"] = { factor = 0.9, spread = 0.01, readings = 12, good = true, when = "2026-12-10 12:00" }
+ns.ShoulderFormOffsetSet("Orc-2", "spot", 0.3)
+ns.ShoulderCalibrationReset("Orc-2")
+Check(db.shoulderCamScales["Orc-2"] == nil and db.shoulderCalibrations["Orc-2"] == nil and db.shoulderCamForms["Orc-2"] == nil
+	and ns.ShoulderFormOffsets().spot == 0.2, "Reset clears the row: size, measurement and own offsets")
+-- A typed size (the Calibrate tab's Size box, up to 4 decimals): over a
+-- measured one, the offset by it, rounded to 4 places, never shared.
+db.shoulderCamScales["Orc-2"] = 0.9
+db.shoulderCalibrations["Orc-2"] = { factor = 0.9, spread = 0.01, readings = 12, good = true, when = "2026-12-10 12:00" }
+Side("right")
+local measuredOffset = Offset()
+ns.ShoulderFormOffsetSet("Orc-2", "size", 1.234567)
+Side("right")
+local typed, typedFrom = ns.ShoulderModelScale("right")
+Check(typed == 1.2346 and typedFrom == "edited here", ("typed 1.234567: kept as %s (%s)"):format(typed, tostring(typedFrom)))
+Check(math.abs(Offset() - measuredOffset * 0.9 / 1.2346) < 0.03,
+	("the offset by the typed size: %.2f (measured's %.2f x 0.9 / 1.2346 = %.2f)"):format(Offset(), measuredOffset,
+	measuredOffset * 0.9 / 1.2346))
+Check((ns.ShoulderCalibrationLine() or ""):find("Orc%-2=0%.90/") ~= nil,
+	"the Share line keeps the measured 0.90, not the typed size: " .. tostring(ns.ShoulderCalibrationLine()))
+ns.ShoulderFormOffsetSet("Orc-2", "size", 50)
+Check(db.shoulderCamForms["Orc-2"].size == 10, "a size past 10 clamps to 10: " .. tostring(db.shoulderCamForms["Orc-2"].size))
+ns.ShoulderFormOffsetSet("Orc-2", "size", nil)
+Side("right")
+Check(ns.ShoulderModelScale("right") == 0.9 and math.abs(Offset() - measuredOffset) < 0.03,
+	("empty: the measured 0.9 again (%s), offset %.2f"):format(ns.ShoulderModelScale("right"), Offset()))
+-- (A mount's per side: right typed, left its own.)
+Mount(true)
+ns.ShoulderFormOffsetSet("mount17", "right", 0.4321)
+Side("right")
+local mr, mrFrom = ns.ShoulderModelScale("right")
+Check(mr == 0.4321 and mrFrom == "edited here, right side" and ns.ShoulderModelScale("left") == ns.SHOULDER_MOUNT_SIDE_ESTIMATE.left,
+	("a mount's right side typed 0.4321 (%s, %s), its left the estimate %s"):format(mr, tostring(mrFrom),
+	ns.ShoulderModelScale("left")))
+ns.ShoulderCalibrationReset("mount17")
+Side("right")
+Check(db.shoulderCamForms["mount17"] == nil and ns.ShoulderModelScale("right") == ns.SHOULDER_MOUNT_SIDE_ESTIMATE.right,
+	"Reset takes the typed side off too")
+Mount(false)
+ns.ShoulderCalibrationReset("Orc-2")
+Side("right")
+
+-- (Not shared: the Share line carries no offsets.)
+ns.ShoulderFormOffsetSet("Orc-2", "spot", 0.3)
+Check(ns.ShoulderCalibrationLine() == nil, "own offsets alone put nothing on the Share line")
+ns.ShoulderFormOffsetSet("Orc-2", "spot", nil)
 
 print(failed == 0 and "ALL PASSED" or (failed .. " FAILED"))

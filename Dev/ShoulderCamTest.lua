@@ -10167,11 +10167,12 @@ if ns.TestKit then
 	end
 
 	ns.TestKit.Define({ name = "shoulderpage", key = "shoulderPageTest", title = "Shoulder Cam page: offsets first, Turning tab",
-		about = "the rebuilt Shoulder Cam page and its offsets applied as you drag, nothing to do",
+		about = "the rebuilt Shoulder Cam page and its offsets applied as you drag, and a form's own offsets on the Calibrate grid, nothing to do",
 		needs = "on foot, out of a fight", gamepad = false,
-		files = { "Camera/ShoulderCam.lua", "Options.lua" },
+		files = { "Camera/ShoulderCam.lua", "Camera/ShoulderCalibrate.lua", "Options.lua" },
 		cvars = { OFFSET, PITCH, PAD, "CameraKeepCharacterCentered", "CameraReduceUnexpectedMovement" },
 		settings = { "shoulderCam", "shoulderCamAlways", "shoulderCamSpot", "shoulderCamHeight", "shoulderCamSide",
+			"shoulderCamSpotFar", "shoulderCamForms", "shoulderCalibrations", "shoulderCamScales",
 			"shoulderCamAllowAFK", "idleOrbitDelay", "eventStillCamera", "shoulderCamFrames", "shoulderCamFollowCast",
 			"shoulderCamFramesHeight", "shoulderCamFramesStrength", "shoulderCamFramesFloor" },
 		context = function()
@@ -10302,6 +10303,99 @@ if ns.TestKit then
 					and Under("shoulderCamSpot") == "tabOn:Shoulder Cam/page:1",
 					"each tab's switch keeps its old name (Cameras page:3, first page:1), Turning its own")
 				r:Shot("Turning tab", { behind = panel })
+			end },
+			-- (2026-12-10: a form's own Horizontal and Vertical offsets on the
+			-- Calibrate tab's grid, clicked as a player does; your measurements
+			-- and own offsets set aside as copies, so its Reset can't lose them.)
+			{ key = "forms", title = "the Calibrate grid: your form's own offsets, right-click and Reset", handsOff = true,
+				run = function(r)
+				local function Copy(t)
+					local out = {}
+					for k, v in pairs(type(t) == "table" and t or {}) do out[k] = v end
+					return out
+				end
+				r:Set("shoulderCam", true)
+				r:Set("shoulderCamAlways", true)
+				r:Set("shoulderCamSide", "right")
+				r:Set("shoulderCamSpot", 0.2)
+				r:Set("shoulderCamSpotFar", nil)
+				r:Set("shoulderCamHeight", 0.25)
+				r:Set("shoulderCamForms", {})
+				r:Set("shoulderCalibrations", Copy(ns.db.shoulderCalibrations))
+				r:Set("shoulderCamScales", Copy(ns.db.shoulderCamScales))
+				ns.ApplyShoulderCam()
+				local page = Open(r, ns.shoulderCamPage and ns.shoulderCamPage.CALIBRATE_TAB or 5)
+				if not page then return end
+				r:Sleep(2.5) -- (settled: the driver rests)
+				local key = ns.ShoulderModelKey()
+				local offset0, pad0 = tonumber(GetCVar(OFFSET)) or 0, GetCVar(PAD)
+				local row = ns.shoulderCalibrateRows and ns.shoulderCalibrateRows[1]
+				if not (row and row:IsVisible() and row.h and row.v) then return r:Fail("no grid row shown on the Calibrate tab") end
+				r:Verdict(row.key == key and row.mark:IsShown() and row.h.text:GetText() == "20%" and not row.h.own
+					and row.v.text:GetText() == "25%" and row.reset:IsShown() == (ns.db.shoulderCalibrations[key] ~= nil),
+					("first row: the form you're in (%s, %s), the page's 20%% and 25%% in grey (%s, %s), Reset only if measured (%s)")
+					:format(Text(row.key), Text(key), Text(row.h.text:GetText()), Text(row.v.text:GetText()),
+					Text(row.reset:IsShown())))
+				r:Log(("before: %s %.3f, pad %s"):format(OFFSET, offset0, Text(pad0)))
+				row.h.more:Click()
+				row.h.more:Click()
+				r:Sleep(2.5)
+				local own = ns.db.shoulderCamForms and ns.db.shoulderCamForms[key]
+				local offset1 = tonumber(GetCVar(OFFSET)) or 0
+				r:Verdict(own and own.spot == 0.3 and row.h.own and row.h.text:GetText() == "30%"
+					and math.abs(offset1 - offset0 * 1.5) < math.max(0.05, offset0 * 0.03),
+					("> twice: Horizontal 30%% its own (%s), the offset %.3f -> %.3f (x1.5 = %.3f)"):format(
+					Text(own and own.spot), offset0, offset1, offset0 * 1.5))
+				row.v.more:Click()
+				r:Sleep(1)
+				r:Verdict(own and own.height == 0.3 and GetCVar(PAD) ~= pad0,
+					("> on Vertical: 30%% its own (%s), pad %s -> %s"):format(Text(own and own.height), Text(pad0), Text(GetCVar(PAD))))
+				r:Shot("Calibrate grid: own offsets", { behind = SettingsPanel or UIParent })
+				local hits = r:Overlaps(row, SettingsPanel or UIParent)
+				r:Verdict(#hits == 0 and row:GetRight() <= (SettingsPanel or UIParent):GetRight(),
+					"the row inside the window, nothing over it " .. table.concat(hits, ", "))
+				row.h.value:Click("RightButton")
+				r:Sleep(2.5)
+				local offset2 = tonumber(GetCVar(OFFSET)) or 0
+				r:Verdict(own.spot == nil and not row.h.own and row.h.text:GetText() == "20%"
+					and math.abs(offset2 - offset0) < math.max(0.05, offset0 * 0.03),
+					("right-click: Horizontal back to the page's 20%% (%s), offset %.3f (%.3f)"):format(
+					Text(row.h.text:GetText()), offset2, offset0))
+				r:Verdict(row.reset:IsShown(), "Reset shown while Vertical is its own")
+				row.reset:Click()
+				r:Sleep(1)
+				r:Verdict(ns.db.shoulderCamForms[key] == nil and GetCVar(PAD) == pad0 and not row.reset:IsShown(),
+					("Reset: the row's own offsets gone (%s), pad %s again (%s)"):format(Text(ns.db.shoulderCamForms[key]),
+					Text(GetCVar(PAD)), Text(pad0)))
+				-- The Size box (2026-12-10): typed with 4 decimals and Enter, as a
+				-- player does (its own OnEnterPressed), then emptied.
+				r:Sleep(2)
+				local box = row.sizeBox
+				if not (box and box:IsVisible()) then return r:Fail("no Size box on the first row") end
+				local scale0 = ns.ShoulderModelScale(ns.db.shoulderCamSide == "left" and "left" or "right")
+				local offsetS = tonumber(GetCVar(OFFSET)) or 0
+				local typed = scale0 * 2 > 10 and scale0 / 2 or scale0 * 2
+				local text = ("%.4f"):format(typed)
+				box:SetFocus()
+				box:SetText(text)
+				box:GetScript("OnEnterPressed")(box)
+				r:Sleep(2.5)
+				local scale1, from1 = ns.ShoulderModelScale(ns.db.shoulderCamSide == "left" and "left" or "right")
+				local offsetT = tonumber(GetCVar(OFFSET)) or 0
+				local want = offsetS * scale0 / scale1
+				r:Verdict(math.abs(scale1 - tonumber(text)) < 1e-6 and tostring(from1):find("^edited here") ~= nil
+					and math.abs(offsetT - want) < math.max(0.05, want * 0.03) and row.sure:GetText():find(ns.L["Edited"], 1, true) ~= nil,
+					("typed %s: size %s (%s), offset %.3f -> %.3f (want %.3f), Result %s, box %s"):format(text, Text(scale1),
+					Text(from1), offsetS, offsetT, want, Text(row.sure:GetText()), Text(box:GetText())))
+				r:Shot("Calibrate grid: typed size", { behind = SettingsPanel or UIParent })
+				box:SetFocus()
+				box:SetText("")
+				box:GetScript("OnEnterPressed")(box)
+				r:Sleep(2.5)
+				local scale2 = ns.ShoulderModelScale(ns.db.shoulderCamSide == "left" and "left" or "right")
+				r:Verdict(math.abs(scale2 - scale0) < 1e-6 and ns.db.shoulderCamForms[key] == nil
+					and math.abs((tonumber(GetCVar(OFFSET)) or 0) - offsetS) < math.max(0.05, offsetS * 0.03),
+					("emptied: size %s again (%s), offset %s (%.3f)"):format(Text(scale2), Text(scale0), Text(GetCVar(OFFSET)), offsetS))
 			end },
 			{ key = "pause", title = "Vertical offset 100%: paused by Show in and back, the tilt eased with the offset",
 				run = function(r)
