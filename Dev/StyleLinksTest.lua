@@ -12,6 +12,9 @@
 --               over the off card, and still opens Letterbox
 --   3 forward   each settings page: its palette (ns.StyleIcon) shown,
 --               clicked, its Style page on screen
+--   openprobe   (before none) a page on another line opened 3 ways, the
+--               game's chain logged (OpenToCategory, SETTINGS_PANEL_OPEN,
+--               SelectCategory): q225b's clicks left the window on Cinematic
 --   4 none      Combat Text, Text on You and Style General: no gear
 --   5 cost      each settings page's open timed, to its next frame; the
 --               Minimap page's name measures counted apart (PASS: all < 1 s)
@@ -159,6 +162,78 @@ ns.TestKit.Define({
 				if icon then found = found + 1 elseif out then left = left + 1 end
 			end
 			r:Verdict(found + left == #FORWARD, ("%d of %d palettes found and working"):format(found, #FORWARD - left))
+		end },
+		-- Why a link to another settings line leaves the window on Cinematic
+		-- with the gamepad UI on (run q225b: 39 of 42). The chain logged: our
+		-- Settings.OpenToCategory call and its id (found in the list or not),
+		-- SETTINGS_PANEL_OPEN, every SelectCategory in turn; then where it is
+		-- at once, next frame, 0.5 s. Then two other ways: next frame, and
+		-- the window shut first.
+		{ key = "openprobe", title = "how a page on another line opens", handsOff = true, seconds = 30, run = function(r)
+			local panel = _G.SettingsPanel
+			if not (panel and panel.SelectCategory and Settings and Settings.OpenToCategory) then return r:Skip("no SettingsPanel") end
+			local trail
+			local function Name(cat) return tostring(type(cat) == "table" and cat.GetName and cat:GetName() or cat) end
+			local function Note(text) if trail then trail[#trail + 1] = text end end
+			if not ns.styleLinksProbeHooked then
+				ns.styleLinksProbeHooked = true
+				hooksecurefunc(Settings, "OpenToCategory", function(id)
+					local list = panel:GetCategoryList()
+					local found = list and list.GetCategory and list:GetCategory(id)
+					ns.styleLinksProbeNote(("OpenToCategory(%s) found %s"):format(tostring(id), found and Name(found) or "NO"))
+				end)
+				hooksecurefunc(panel, "SelectCategory", function(_, cat) ns.styleLinksProbeNote("SelectCategory " .. Name(cat)) end)
+				local watch = CreateFrame("Frame")
+				watch:RegisterEvent("SETTINGS_PANEL_OPEN")
+				watch:SetScript("OnEvent", function(_, _, id) ns.styleLinksProbeNote("SETTINGS_PANEL_OPEN " .. tostring(id)) end)
+			end
+			-- (Run qab3d: SelectCategory of the page ran, yet the line read Cinematic
+			-- after; the list's own SetCurrentCategory is what every pick goes
+			-- through, a callback the game captured at load too (OnCategorySelected
+			-- > SettingsPanelMixin.SelectCategory, the gamepad's OnSmartNavSelect):
+			-- each call and who made it, the stack cut to its Blizzard/our files.)
+			if not ns.styleLinksProbeHooked2 then
+				ns.styleLinksProbeHooked2 = true
+				hooksecurefunc(panel:GetCategoryList(), "SetCurrentCategory", function(_, cat)
+					local from = (debugstack(3, 10, 0) or ""):gsub("Interface[/\\]AddOns[/\\]", ""):gsub("%s*\n%s*", " < ")
+					local nav = _G.SmartNavigation
+					ns.styleLinksProbeNote(("SetCurrentCategory %s [focus %s; %s]"):format(Name(cat),
+						tostring(nav and nav.IsInFocusGroup and nav:IsInFocusGroup()), from:sub(1, 700)))
+				end)
+			end
+			ns.styleLinksProbeNote = Note
+			local function Now() return Name(panel:GetCurrentCategory()) end
+			r:Log(("gamepad UI %s"):format(tostring(ns.GamepadUIOn and ns.GamepadUIOn())))
+			local ways = {
+				{ "at once", function(page) ns.OpenOptions(page) end },
+				{ "next frame", function(page) C_Timer.After(0, function() ns.OpenOptions(page) end) end },
+				{ "shut first", function(page)
+					ns.TestKit.CloseSettings()
+					C_Timer.After(0, function() ns.OpenOptions(page) end)
+				end },
+			}
+			local worked = {}
+			for _, way in ipairs(ways) do
+				for _, page in ipairs({ "Chat bubbles", "HUD:units", "Letterbox" }) do
+					ns.OpenOptions("Unit Style")
+					r:Sleep(0.6)
+					trail = {}
+					local before = Now()
+					way[2](page)
+					local atOnce = Now()
+					r:Sleep(0)
+					local nextFrame = Now()
+					r:Sleep(0.5)
+					local on = ns.PageOnScreen(page)
+					r:Log(("%s, %s: from %s; at once %s, next frame %s, 0.5 s %s; on screen %s"):format(way[1], page,
+						before, atOnce, nextFrame, Now(), tostring(on)))
+					r:Log("  chain: " .. (#trail > 0 and table.concat(trail, " > ") or "nothing"))
+					trail = nil
+					if on then worked[way[1]] = (worked[way[1]] or 0) + 1 end
+				end
+			end
+			r:Verdict(true, ("pages landed of 3: at once %d, next frame %d, shut first %d"):format(worked["at once"] or 0,
+				worked["next frame"] or 0, worked["shut first"] or 0))
 		end },
 		{ key = "none", title = "no gear where there's nowhere back", seconds = 4, run = function(r)
 			for _, page in ipairs(NONE) do
