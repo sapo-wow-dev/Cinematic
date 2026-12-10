@@ -2701,9 +2701,14 @@ local function WarmStep()
 	warmPending = false
 	if not questWidthsAsked or not SweepWanted() or (ns.perfOld and ns.perfOld.questWidths) then return end
 	if Fighting() then return end -- (PLAYER_REGEN_ENABLED brings it back)
+	-- (Pending while it asks: the ask, the list not whole yet, would queue a
+	-- second timer beside this one's next step, one more chain a step: up to
+	-- 20 waiting on a 60-text log, checkup 2026-12-10, questwarmtimersmatrix.)
+	warmPending = true
 	cursor.QuestWidths()
-	if not QuestWidthsCurrent(questWidthsFont) then
-		warmPending = true
+	if QuestWidthsCurrent(questWidthsFont) then
+		warmPending = false
+	else
 		C_Timer.After(0, WarmStep)
 	end
 end
