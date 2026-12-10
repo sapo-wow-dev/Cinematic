@@ -9902,3 +9902,203 @@ L["You reach a new level: the emotes are your own celebration, at no one."] = "�
 L["December"] = "十二月"
 L["October"] = "十月"
 L["Turn on the Profiler page and record some of your usual play, including a fight. Then click Copy report there and send it with your bug report."] = "开启性能分析器页面，录下一段你平常的游戏过程，包括一场战斗。然后点击那里的“复制报告”，随错误报告一起发送。"
+
+-- ===== Added 2026-12-10 =====
+
+-- Camera/ShoulderCalibrate.lua
+L["Clears this row: the built-in size and the page's offsets again."] = "清空此行：恢复内置大小和本页的偏移。"
+L["Edited"] = "已修改"
+L["Estimated"] = "估算"
+L["Horizontal"] = "水平"
+L["Measured %s"] = "测量于%s"
+L["This form's own Horizontal offset, 5 to 40%, then press Enter. Empty: the Shoulder Cam page's again."] = "此形态自己的水平偏移，5到40%，然后按Enter。留空：恢复肩部镜头页面的值。"
+L["This form's own Vertical offset, 0 to 100%, then press Enter. Empty: the Shoulder Cam page's again."] = "此形态自己的垂直偏移，0到100%，然后按Enter。留空：恢复肩部镜头页面的值。"
+L["Type a size from 0.05 to 10, up to 4 decimals, then press Enter. Empty: the measured or built-in one again."] = "输入0.05到10之间的大小，最多4位小数，然后按Enter。留空：恢复测量值或内置值。"
+L["Vertical"] = "垂直"
+L["You now: |cffffffff%s|r, size |cffffffff%s|r |cff9d9d9d(%s)|r"] = "你现在：|cffffffff%s|r，大小 |cffffffff%s|r |cff9d9d9d(%s)|r"
+L["Your forms"] = "你的形态"
+
+-- Camera/ShoulderCam.lua
+L["Horizontal offset"] = "水平偏移"
+L["Horizontal offset zoomed out"] = "拉远时的水平偏移"
+L["How far from the middle you sit when zoomed out. Set it lower than Horizontal offset to keep the camera from catching on walls, which only happens zoomed out."] = "拉远时你离中间多远。设得比“水平偏移”低，可以避免镜头卡在墙上（这只在拉远时发生）。"
+L["How low the frames can go as Vertical offset sits you lower: this far above the top of your action bars."] = "当“垂直偏移”让你更靠下时，框体最低能降到哪里：在你动作条顶部上方这么远。"
+L["Lowest point"] = "最低点"
+L["Selecting yourself"] = "选中自己"
+L["Shoulder Cam can't move the camera in the gamepad UI here: the game keeps your character centered."] = "在这里的游戏手柄界面中，肩部镜头无法移动镜头：游戏会让你的角色保持居中。"
+L["Sit nearer the middle zoomed out, so walls catch the camera less."] = "拉远时更靠近中间，让墙壁更少卡住镜头。"
+L["The camera distance where you reach Horizontal offset zoomed out. Between 5 yards and this distance, you slide from Horizontal offset to Horizontal offset zoomed out."] = "达到“拉远时的水平偏移”的镜头距离。在5码到这个距离之间，你会从“水平偏移”逐渐滑到“拉远时的水平偏移”。"
+L["Tilts the camera so you sit lower on the screen and see more of the sky ahead. Strongest zoomed out."] = "倾斜镜头，让你在画面中更靠下，看到前方更多天空。拉远时最明显。"
+L["Vertical offset"] = "垂直偏移"
+L["When the camera turns toward an NPC you talk to or the enemy you target."] = "镜头转向你交谈的NPC或你选中的敌人时。"
+L["Where you sit at 8 yards."] = "8码时你所在的位置。"
+L["Where you sit on the screen, and when the camera steps back behind you."] = "你在画面中的位置，以及镜头何时退回你身后。"
+L["Your enemy"] = "你的敌人"
+L["Zoomed out"] = "拉远时"
+
+-- Dev/FavStarsTest.lua, WhatsNew.lua
+L["Open Addons"] = "打开插件"
+
+-- Dev/FavoritesTest.lua, Options.lua
+L["Reset ADDON"] = "重置插件"
+L["Reset..."] = "重置..."
+
+-- Dev/ProfilePartsTest.lua, Modules.lua
+L["Cinematic needs a reload for some changes to take effect."] = "Cinematic需要重载才能让部分更改生效。"
+
+-- Dev/WelcomeWinTest.lua
+L["Bring Azeroth to life"] = "让艾泽拉斯活起来"
+L["See things differently"] = "换个角度看世界"
+
+-- Dev/WhyTest.lua, UI/Why.lua
+L["Checking..."] = "检查中..."
+
+-- Frames.lua
+L["Damaged gear figure"] = "装备损坏人形图"
+L["The armor figure the game shows while your gear needs repair."] = "装备需要修理时游戏显示的护甲人形图。"
+
+-- Options.lua
+L["%d%%"] = "%d%%"
+L["A row's Rule editor can set its own."] = "每行的规则编辑器可以设置它自己的值。"
+L["Arrows"] = "箭头"
+L["Beacon"] = "信标"
+L["Blizzard's layout made for the gamepad's action bars."] = "暴雪为手柄动作条制作的布局。"
+L["Brings it back after a reload."] = "重载后恢复它。"
+L["Don't switch"] = "不切换"
+L["Edit Mode layout"] = "编辑模式布局"
+L["From the next reload, none of it runs and its pages are gone."] = "从下次重载起，它的任何部分都不再运行，页面也会消失。"
+L["Halo"] = "光环"
+L["How much of what CineMode hides still shows. 0%: hidden completely."] = "CineMode隐藏的内容仍显示多少。0%：完全隐藏。"
+L["How the world looks and sounds in CineMode. Each card below opens its page."] = "CineMode中世界的画面和声音。下面每张卡片都会打开它的页面。"
+L["In the gamepad UI"] = "在游戏手柄界面中"
+L["Keep"] = "保留"
+L["Keep the chat tab picked"] = "记住所选聊天标签"
+L["Load %s"] = "载入%s"
+L["March"] = "行进"
+L["Names over heads go back to the game's own text: no name colors or styled guild lines, and in CineMode their size changes with distance again. Turn it off?"] = "头顶名字会恢复为游戏自己的文字：没有名字颜色和样式化的公会行，并且在CineMode中其大小会再次随距离变化。要关闭吗？"
+L["Off: names over heads use the game's own text, with no name colors or styled guild lines, and in CineMode their size changes with distance."] = "关闭：头顶名字使用游戏自己的文字，没有名字颜色和样式化的公会行，并且在CineMode中其大小随距离变化。"
+L["Reset this page's settings, or all of Cinematic."] = "重置本页设置，或重置整个Cinematic。"
+L["Screen Effects"] = "屏幕效果"
+L["Small changes to the game's windows, chat and text on screen."] = "对游戏窗口、聊天和屏幕文字的小改动。"
+L["The chat tab you had picked is picked again after a reload or login."] = "重载或登录后，会重新选中你之前所选的聊天标签。"
+L["The game's Gamepad layout"] = "游戏的手柄布局"
+L["The game's Self Highlight while your target is out of range: a ring under you, its arrow where you face. Yours back in range."] = "目标超出范围时使用游戏的自身高亮：你脚下的环，箭头指向你面朝的方向。回到范围内时恢复你自己的设置。"
+L["The layout you're on stays (your Cinematic layout, say)."] = "保持你当前的布局（例如你的Cinematic布局）。"
+L["Turns this page's helpers on or off."] = "开启或关闭本页的辅助功能。"
+L["Unload %s"] = "卸载%s"
+L["What brings the gamepad action bars up, how they fade, and the gamepad UI's Edit Mode layout."] = "什么会唤出手柄动作条、它们如何淡出，以及游戏手柄界面的编辑模式布局。"
+L["Your layouts"] = "你的布局"
+
+-- Profiles/Layouts.lua
+L["not with the gamepad UI on"] = "游戏手柄界面开启时不行"
+L["the gamepad UI now uses the Edit Mode layout %s"] = "游戏手柄界面现在使用编辑模式布局%s"
+
+-- Profiles/Share.lua
+L["This version of the game can't unpack that profile code."] = "此版本的游戏无法解开该配置文件代码。"
+
+-- Profiles/ShowMe.lua
+L["Menu"] = "菜单"
+
+-- Profiles/Welcome.lua
+L["%s · %s · Tint %d%%"] = "%s · %s · 色调 %d%%"
+L["Gamepad UI: the game's Gamepad layout is used"] = "游戏手柄界面：使用游戏的手柄布局"
+L["Gamepad UI: your %s layout is used"] = "游戏手柄界面：使用你的布局%s"
+L["Made in the welcome window."] = "在欢迎窗口中创建。"
+L["Not now"] = "以后再说"
+L["Tint %d%%"] = "色调 %d%%"
+L["turned off. /cine welcome brings this window back."] = "已关闭。输入 /cine welcome 可重新打开此窗口。"
+L["your setup is in your profile %s. /cine welcome brings this window back."] = "你的设置已保存在配置文件%s中。输入 /cine welcome 可重新打开此窗口。"
+
+-- Style/GeneralStyle.lua
+L["Every Style page: whether a theme picked changes it, and whether it's on."] = "每个风格页面：所选主题是否会改变它，以及它是否开启。"
+L["Pages"] = "页面"
+L["The preview and the theme you're using."] = "预览和你正在使用的主题。"
+
+-- Style/PlateCastStyle.lua
+L["(edited)"] = "（已修改）"
+L["A whole look for the Quick settings in one pick. Change any of them and it says edited; pick it again to undo that."] = "一次选择即可套用整套快速设置外观。改动其中任何一项会显示“已修改”；再次选择即可撤销。"
+L["Shows the seconds left at your cast bar's right end."] = "在施法条右端显示剩余秒数。"
+L["The game's spot"] = "游戏的位置"
+L["The look Cinematic's author plays with: the spell's name in the bar."] = "Cinematic作者自己用的外观：法术名称在条内。"
+L["Where the spell's name sits inside the bar."] = "法术名称在条内的位置。"
+L["Where your cast bar shows the spell's name: the game's spot, inside the bar, above it, or hidden."] = "施法条在哪里显示法术名称：游戏的位置、条内、条上方或隐藏。"
+
+-- Style/SelfTextPage.lua, Style/Studio/Frames/FloatingText.lua
+L["As the game's."] = "与游戏相同。"
+L["The game's own climb, timing and crit pop. Time shown doesn't change it."] = "游戏自己的上升、时间和暴击弹出。显示时间不会改变它。"
+
+-- Style/Studio/Frames/RangeLooks.lua
+L["A ring on the ground under you, its arrow pointing where you face."] = "你脚下地面上的环，箭头指向你面朝的方向。"
+L["A wave runs forward through them while out of range."] = "超出范围时，一道波浪向前穿过它们。"
+L["An icon over your character."] = "角色上方的图标。"
+L["An outline round your character."] = "角色周围的轮廓。"
+L["Bright ring"] = "亮环"
+L["Colored as below; off, the art's own colors."] = "按下方颜色着色；关闭时使用美术图本身的颜色。"
+L["Colored as below; off, the art's own gold."] = "按下方颜色着色；关闭时使用美术图本身的金色。"
+L["Flash as you come in"] = "进入时闪烁"
+L["Glow ring"] = "光晕环"
+L["Gold chevrons"] = "金色V形"
+L["Grow per step"] = "每级增大"
+L["How big they are."] = "它们有多大。"
+L["How far over the nameplate it sits."] = "它在姓名板上方多远。"
+L["How far up from your spot it sits."] = "它在你位置上方多高。"
+L["How far up from your spot it starts."] = "它从你位置上方多高开始。"
+L["How much further out each step puts them."] = "每级让它们再向外多远。"
+L["How much wider each step out makes it."] = "每级向外让它变宽多少。"
+L["How thick our corners are."] = "我们的边角有多粗。"
+L["It drops onto the nameplate and fades as you come into range."] = "进入范围时，它落到姓名板上并淡出。"
+L["It flashes bigger once as you come into range."] = "进入范围时，它放大闪烁一次。"
+L["Lands"] = "落下"
+L["Nudge"] = "轻推"
+L["Ornate"] = "华丽"
+L["Outlined chevrons"] = "描边V形"
+L["Pointers"] = "指针"
+L["Sharp chevrons"] = "尖锐V形"
+L["Soft ring"] = "柔和环"
+L["Spinner"] = "旋转环"
+L["Spins"] = "旋转"
+L["Target rings"] = "目标环"
+L["They poke in at the bar about once a second while it's out of range."] = "超出范围时，它们大约每秒向条内戳一次。"
+L["Thin ring"] = "细环"
+L["Triangles"] = "三角形"
+L["Which arrows point ahead of you."] = "哪种箭头指向你前方。"
+L["Which arrows point in at the bar."] = "哪种箭头指向条。"
+L["Which corners: ours, the game's bold ones, or its ornate ones (in their own colors)."] = "哪种边角：我们的、游戏的粗体边角，或游戏的华丽边角（使用其本身颜色）。"
+L["Which mark shows over the nameplate."] = "姓名板上方显示哪种标记。"
+L["Which ring lies at your feet."] = "你脚下是哪种环。"
+L["While out of range the ring turns, flat on the ground."] = "超出范围时，环平铺在地面上旋转。"
+L["While out of range: the ring pulses, or an echo ripples out of it."] = "超出范围时：环会脉动，或从中扩散出回波涟漪。"
+L["While out of range: the ring turns, the diamond spins, the arrow bobs, the circle pulses."] = "超出范围时：环旋转，菱形转动，箭头上下浮动，圆圈脉动。"
+
+-- Style/Studio/Studio.lua
+L["2x"] = "2倍"
+
+-- Style/TintStyle.lua
+L["Holiday moods"] = "节日氛围"
+L["Holidays"] = "节日"
+L["No holiday today."] = "今天没有节日。"
+L["Off."] = "已关闭。"
+L["On now: %s"] = "正在进行：%s"
+
+-- Support/ForeverImmersion.lua
+L["Forever Immersion stops fading the frames Cinematic fades at a reload."] = "重载时，Forever Immersion会停止淡出由Cinematic淡出的框体。"
+
+-- Support/OneMoreQuest.lua
+L["OneMoreQuest's tracker and quest item buttons fade with the Quest tracker row."] = "OneMoreQuest的追踪器和任务物品按钮随“任务追踪”行一起淡出。"
+
+-- UI/CooldownRules.lua
+L["%s, %s"] = "%s，%s"
+
+-- UI/GridRows.lua
+L["Opacity while hidden: %d%%"] = "隐藏时不透明度：%d%%"
+
+-- UI/RuleEditor.lua
+L["0%: hidden completely"] = "0%：完全隐藏"
+L["How much of this row still shows while CineMode hides it. Same as CineMode: the CineMode tab's Opacity while hidden."] = "CineMode隐藏此行时它仍显示多少。“与CineMode相同”：使用CineMode标签页的隐藏时不透明度。"
+L["Opacity while hidden: %s"] = "隐藏时不透明度：%s"
+L["Same (%s)"] = "相同（%s）"
+L["Same as CineMode (%s)"] = "与CineMode相同（%s）"
+
+-- WhatsNew.lua
+L["Another addon's frames?"] = "其他插件的框体？"
+L["How other addons' frames fade, their links and conflicts are under Interface > Addons."] = "其他插件框体如何淡出、它们的关联和冲突，都在“界面 > 插件”中。"

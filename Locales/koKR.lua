@@ -9902,3 +9902,199 @@ L["You reach a new level: the emotes are your own celebration, at no one."] = "�
 L["December"] = "12월"
 L["October"] = "10월"
 L["Turn on the Profiler page and record some of your usual play, including a fight. Then click Copy report there and send it with your bug report."] = "프로파일러 페이지를 켜고 전투를 포함해 평소 플레이를 잠시 기록하세요. 그런 다음 거기서 '보고서 복사'를 눌러 버그 신고와 함께 보내 주세요."
+
+-- ===== Added 2026-12-10 (every string the code had that this file lacked) =====
+
+-- Camera/ShoulderCalibrate.lua
+L["Your forms"] = "내 형상"
+L["Horizontal"] = "가로"
+L["Vertical"] = "세로"
+L["Type a size from 0.05 to 10, up to 4 decimals, then press Enter. Empty: the measured or built-in one again."] = "0.05에서 10 사이의 크기를 소수점 4자리까지 입력하고 Enter를 누르세요. 비우면: 측정값이나 기본값으로 돌아갑니다."
+L["This form's own Horizontal offset, 5 to 40%, then press Enter. Empty: the Shoulder Cam page's again."] = "이 형상만의 가로 위치(5~40%)를 입력하고 Enter를 누르세요. 비우면: 어깨 카메라 페이지의 값으로 돌아갑니다."
+L["This form's own Vertical offset, 0 to 100%, then press Enter. Empty: the Shoulder Cam page's again."] = "이 형상만의 세로 위치(0~100%)를 입력하고 Enter를 누르세요. 비우면: 어깨 카메라 페이지의 값으로 돌아갑니다."
+L["Measured %s"] = "측정: %s"
+L["Clears this row: the built-in size and the page's offsets again."] = "이 줄을 비웁니다: 기본 크기와 페이지의 위치 값으로 돌아갑니다."
+L["Estimated"] = "추정"
+L["You now: |cffffffff%s|r, size |cffffffff%s|r |cff9d9d9d(%s)|r"] = "현재: |cffffffff%s|r, 크기 |cffffffff%s|r |cff9d9d9d(%s)|r"
+L["Edited"] = "수정됨"
+
+-- Camera/ShoulderCam.lua
+L["Shoulder Cam can't move the camera in the gamepad UI here: the game keeps your character centered."] = "여기서는 게임패드 UI에서 어깨 카메라가 카메라를 움직일 수 없습니다: 게임이 캐릭터를 가운데에 고정합니다."
+L["Where you sit on the screen, and when the camera steps back behind you."] = "화면에서 캐릭터의 위치와 카메라가 뒤로 돌아오는 때."
+L["When the camera turns toward an NPC you talk to or the enemy you target."] = "대화하는 NPC나 대상으로 잡은 적을 향해 카메라가 도는 때."
+L["Horizontal offset"] = "가로 위치"
+L["Vertical offset"] = "세로 위치"
+L["Tilts the camera so you sit lower on the screen and see more of the sky ahead. Strongest zoomed out."] = "카메라를 기울여 캐릭터가 화면 아래쪽에 오고 앞쪽 하늘이 더 보이게 합니다. 축소했을 때 가장 강합니다."
+L["Where you sit at 8 yards."] = "8미터에서의 위치."
+L["Zoomed out"] = "축소했을 때"
+L["Sit nearer the middle zoomed out, so walls catch the camera less."] = "축소했을 때 가운데에 더 가깝게 두어 카메라가 벽에 덜 걸리게 합니다."
+L["Horizontal offset zoomed out"] = "축소했을 때 가로 위치"
+L["How far from the middle you sit when zoomed out. Set it lower than Horizontal offset to keep the camera from catching on walls, which only happens zoomed out."] = "축소했을 때 가운데에서 얼마나 떨어져 있는지. 가로 위치보다 낮게 두면 카메라가 벽에 걸리지 않습니다(축소했을 때만 일어남)."
+L["The camera distance where you reach Horizontal offset zoomed out. Between 5 yards and this distance, you slide from Horizontal offset to Horizontal offset zoomed out."] = "축소했을 때 가로 위치에 닿는 카메라 거리. 5미터와 이 거리 사이에서 가로 위치에서 축소했을 때 가로 위치로 미끄러집니다."
+L["Selecting yourself"] = "자신을 선택할 때"
+L["Your enemy"] = "적"
+L["Lowest point"] = "가장 낮은 위치"
+L["How low the frames can go as Vertical offset sits you lower: this far above the top of your action bars."] = "세로 위치가 캐릭터를 낮출 때 창이 내려갈 수 있는 한계: 행동 단축바 윗부분에서 이만큼 위."
+
+-- Dev/WelcomeWinTest.lua
+L["Bring Azeroth to life"] = "아제로스에 생기를"
+L["See things differently"] = "세상을 다르게 보기"
+
+-- Dev/WhyTest.lua
+L["Checking..."] = "확인 중..."
+
+-- Frames.lua
+L["Damaged gear figure"] = "장비 손상 표시"
+L["The armor figure the game shows while your gear needs repair."] = "장비 수리가 필요할 때 게임이 보여주는 갑옷 그림."
+
+-- Modules.lua
+L["Cinematic needs a reload for some changes to take effect."] = "일부 변경 사항을 적용하려면 Cinematic이 UI를 다시 불러와야 합니다."
+
+-- Options.lua
+L["Names over heads go back to the game's own text: no name colors or styled guild lines, and in CineMode their size changes with distance again. Turn it off?"] = "머리 위 이름이 게임 기본 글자로 돌아갑니다: 이름 색과 꾸민 길드 줄이 없어지고, CineMode에서 거리에 따라 크기가 다시 바뀝니다. 끄시겠습니까?"
+L["Keep"] = "유지"
+L["Reset..."] = "초기화..."
+L["Reset this page's settings, or all of Cinematic."] = "이 페이지의 설정이나 Cinematic 전체를 초기화합니다."
+L["Reset ADDON"] = "애드온 초기화"
+L["%d%%"] = "%d%%"
+L["How much of what CineMode hides still shows. 0%: hidden completely."] = "CineMode가 숨긴 것이 얼마나 보이는지. 0%: 완전히 숨김."
+L["A row's Rule editor can set its own."] = "각 줄의 규칙 편집기에서 따로 정할 수 있습니다."
+L["How the world looks and sounds in CineMode. Each card below opens its page."] = "CineMode에서 세상이 보이고 들리는 방식. 아래 카드마다 해당 페이지가 열립니다."
+L["Screen Effects"] = "화면 효과"
+L["Small changes to the game's windows, chat and text on screen."] = "게임 창, 대화, 화면 글자에 대한 작은 변경."
+L["Turns this page's helpers on or off."] = "이 페이지의 도우미를 켜거나 끕니다."
+L["Keep the chat tab picked"] = "고른 대화 탭 유지"
+L["The chat tab you had picked is picked again after a reload or login."] = "UI를 다시 불러오거나 접속한 뒤에 전에 고른 대화 탭이 다시 선택됩니다."
+L["What brings the gamepad action bars up, how they fade, and the gamepad UI's Edit Mode layout."] = "게임패드 행동 단축바를 띄우는 조건, 흐려지는 방식, 게임패드 UI의 편집 모드 배치."
+L["Edit Mode layout"] = "편집 모드 배치"
+L["The game's Gamepad layout"] = "게임의 게임패드 배치"
+L["Blizzard's layout made for the gamepad's action bars."] = "게임패드 행동 단축바용으로 만든 블리자드의 배치."
+L["Don't switch"] = "바꾸지 않음"
+L["The layout you're on stays (your Cinematic layout, say)."] = "지금 쓰는 배치가 그대로 유지됩니다(예: Cinematic 배치)."
+L["Your layouts"] = "내 배치"
+L["In the gamepad UI"] = "게임패드 UI에서"
+L["Off: names over heads use the game's own text, with no name colors or styled guild lines, and in CineMode their size changes with distance."] = "끄면: 머리 위 이름이 게임 기본 글자를 쓰고, 이름 색과 꾸민 길드 줄이 없으며, CineMode에서 거리에 따라 크기가 바뀝니다."
+L["Unload %s"] = "%s 불러오지 않기"
+L["From the next reload, none of it runs and its pages are gone."] = "다음에 UI를 다시 불러올 때부터 아무것도 실행되지 않고 페이지도 사라집니다."
+L["Load %s"] = "%s 불러오기"
+L["Brings it back after a reload."] = "UI를 다시 불러온 뒤에 되돌아옵니다."
+L["March"] = "행진"
+L["Halo"] = "후광"
+L["Arrows"] = "화살표들"
+L["Beacon"] = "신호등"
+L["The game's Self Highlight while your target is out of range: a ring under you, its arrow where you face. Yours back in range."] = "대상이 사거리 밖일 때 게임의 내 캐릭터 강조: 발밑의 고리, 바라보는 쪽을 가리키는 화살표. 사거리 안에서는 원래 설정으로."
+
+-- Profiles/Layouts.lua
+L["not with the gamepad UI on"] = "게임패드 UI가 켜져 있을 때는 아님"
+L["the gamepad UI now uses the Edit Mode layout %s"] = "이제 게임패드 UI는 편집 모드 배치 %s 사용 중"
+
+-- Profiles/Share.lua
+L["This version of the game can't unpack that profile code."] = "이 게임 버전은 그 프로필 코드를 풀 수 없습니다."
+
+-- Profiles/ShowMe.lua
+L["Menu"] = "메뉴"
+
+-- Profiles/Welcome.lua
+L["Gamepad UI: the game's Gamepad layout is used"] = "게임패드 UI: 게임의 게임패드 배치를 씁니다"
+L["Gamepad UI: your %s layout is used"] = "게임패드 UI: 내 %s 배치를 씁니다"
+L["Tint %d%%"] = "색조 %d%%"
+L["%s · %s · Tint %d%%"] = "%s · %s · 색조 %d%%"
+L["turned off. /cine welcome brings this window back."] = "꺼졌습니다. /cine welcome으로 이 창을 다시 열 수 있습니다."
+L["your setup is in your profile %s. /cine welcome brings this window back."] = "설정이 프로필 %s에 있습니다. /cine welcome으로 이 창을 다시 열 수 있습니다."
+L["Made in the welcome window."] = "환영 창에서 만들었습니다."
+L["Not now"] = "나중에"
+
+-- Style/GeneralStyle.lua
+L["The preview and the theme you're using."] = "미리보기와 지금 쓰는 테마."
+L["Pages"] = "페이지"
+L["Every Style page: whether a theme picked changes it, and whether it's on."] = "모든 스타일 페이지: 고른 테마가 바꾸는지, 켜져 있는지."
+
+-- Style/PlateCastStyle.lua
+L["The look Cinematic's author plays with: the spell's name in the bar."] = "Cinematic 제작자가 쓰는 모습: 바 안의 주문 이름."
+L["A whole look for the Quick settings in one pick. Change any of them and it says edited; pick it again to undo that."] = "빠른 설정 전체를 한 번에 고르는 모습. 하나라도 바꾸면 수정됨으로 표시되고, 다시 고르면 되돌립니다."
+L["(edited)"] = "(수정됨)"
+L["The game's spot"] = "게임 기본 위치"
+L["Where your cast bar shows the spell's name: the game's spot, inside the bar, above it, or hidden."] = "시전 바가 주문 이름을 보여주는 곳: 게임 기본 위치, 바 안, 바 위, 또는 숨김."
+L["Where the spell's name sits inside the bar."] = "바 안에서 주문 이름의 위치."
+L["Shows the seconds left at your cast bar's right end."] = "시전 바 오른쪽 끝에 남은 초를 보여줍니다."
+
+-- Style/SelfTextPage.lua
+L["The game's own climb, timing and crit pop. Time shown doesn't change it."] = "게임 기본의 상승, 타이밍, 치명타 강조. 표시 시간은 영향을 주지 않습니다."
+L["As the game's."] = "게임과 같게."
+
+-- Style/Studio/Frames/RangeLooks.lua
+L["Gold chevrons"] = "금색 갈매기표"
+L["Sharp chevrons"] = "날카로운 갈매기표"
+L["Triangles"] = "삼각형"
+L["Outlined chevrons"] = "외곽선 갈매기표"
+L["Target rings"] = "대상 고리"
+L["Which arrows point ahead of you."] = "앞쪽을 가리키는 화살표 종류."
+L["Colored as below; off, the art's own colors."] = "아래 색으로 칠함; 끄면 그림 원래 색."
+L["How big they are."] = "크기."
+L["How far up from your spot it starts."] = "내 위치에서 얼마나 위에서 시작하는지."
+L["A wave runs forward through them while out of range."] = "사거리 밖일 때 물결이 앞으로 지나갑니다."
+L["Bright ring"] = "밝은 고리"
+L["Soft ring"] = "부드러운 고리"
+L["Thin ring"] = "가는 고리"
+L["Glow ring"] = "빛나는 고리"
+L["Spinner"] = "회전 고리"
+L["Which ring lies at your feet."] = "발밑에 놓이는 고리 종류."
+L["Flash as you come in"] = "들어올 때 번쩍임"
+L["It flashes bigger once as you come into range."] = "사거리 안으로 들어올 때 한 번 크게 번쩍입니다."
+L["Grow per step"] = "단계별 커짐"
+L["How much wider each step out makes it."] = "바깥 단계마다 얼마나 넓어지는지."
+L["How far up from your spot it sits."] = "내 위치에서 얼마나 위에 있는지."
+L["While out of range: the ring pulses, or an echo ripples out of it."] = "사거리 밖일 때: 고리가 맥동하거나 메아리가 퍼져 나갑니다."
+L["Spins"] = "회전"
+L["While out of range the ring turns, flat on the ground."] = "사거리 밖일 때 고리가 바닥에 누운 채 돕니다."
+L["A ring on the ground under you, its arrow pointing where you face."] = "발밑 바닥의 고리, 화살표가 바라보는 쪽을 가리킵니다."
+L["An outline round your character."] = "캐릭터 둘레의 외곽선."
+L["An icon over your character."] = "캐릭터 위의 아이콘."
+L["Ornate"] = "장식"
+L["Which corners: ours, the game's bold ones, or its ornate ones (in their own colors)."] = "모서리 종류: 기본 제공, 게임의 굵은 모서리, 또는 장식 모서리(원래 색)."
+L["How thick our corners are."] = "기본 제공 모서리의 두께."
+L["Pointers"] = "포인터"
+L["Which arrows point in at the bar."] = "바를 가리키는 화살표 종류."
+L["Colored as below; off, the art's own gold."] = "아래 색으로 칠함; 끄면 그림 원래의 금색."
+L["How much further out each step puts them."] = "단계마다 얼마나 더 바깥에 두는지."
+L["Nudge"] = "찌르기"
+L["They poke in at the bar about once a second while it's out of range."] = "사거리 밖일 때 약 1초에 한 번 바 쪽으로 찌릅니다."
+L["Which mark shows over the nameplate."] = "이름표 위에 보이는 표시 종류."
+L["How far over the nameplate it sits."] = "이름표 위로 얼마나 떨어져 있는지."
+L["While out of range: the ring turns, the diamond spins, the arrow bobs, the circle pulses."] = "사거리 밖일 때: 고리는 돌고, 마름모는 회전하고, 화살표는 까딱이고, 원은 맥동합니다."
+L["Lands"] = "내려앉음"
+L["It drops onto the nameplate and fades as you come into range."] = "사거리 안으로 들어오면 이름표 위로 내려앉으며 흐려집니다."
+
+-- Style/Studio/Studio.lua
+L["2x"] = "2배"
+
+-- Style/TintStyle.lua
+L["Holidays"] = "축제"
+L["On now: %s"] = "진행 중: %s"
+L["No holiday today."] = "오늘은 축제가 없습니다."
+L["Off."] = "꺼짐."
+L["Holiday moods"] = "축제 분위기"
+
+-- Support/ForeverImmersion.lua
+L["Forever Immersion stops fading the frames Cinematic fades at a reload."] = "UI를 다시 불러올 때 Forever Immersion이 Cinematic이 흐리게 하는 창을 더 이상 흐리게 하지 않습니다."
+
+-- Support/OneMoreQuest.lua
+L["OneMoreQuest's tracker and quest item buttons fade with the Quest tracker row."] = "OneMoreQuest의 추적기와 퀘스트 아이템 버튼이 퀘스트 추적기 줄에 따라 흐려집니다."
+
+-- UI/CooldownRules.lua
+L["%s, %s"] = "%s, %s"
+
+-- UI/GridRows.lua
+L["Opacity while hidden: %d%%"] = "숨김 중 불투명도: %d%%"
+
+-- UI/RuleEditor.lua
+L["Same as CineMode (%s)"] = "CineMode와 같게 (%s)"
+L["0%: hidden completely"] = "0%: 완전히 숨김"
+L["How much of this row still shows while CineMode hides it. Same as CineMode: the CineMode tab's Opacity while hidden."] = "CineMode가 이 줄을 숨길 때 얼마나 보이는지. CineMode와 같게: CineMode 탭의 숨김 중 불투명도."
+L["Opacity while hidden: %s"] = "숨김 중 불투명도: %s"
+L["Same (%s)"] = "같게 (%s)"
+
+-- WhatsNew.lua
+L["Another addon's frames?"] = "다른 애드온의 창?"
+L["How other addons' frames fade, their links and conflicts are under Interface > Addons."] = "다른 애드온 창이 흐려지는 방식, 연결, 충돌은 인터페이스 > 애드온에 있습니다."
+L["Open Addons"] = "애드온 열기"

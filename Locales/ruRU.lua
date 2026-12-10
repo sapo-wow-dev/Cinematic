@@ -9903,3 +9903,203 @@ L["You reach a new level: the emotes are your own celebration, at no one."] = "�
 L["December"] = "декабря"
 L["October"] = "октября"
 L["Turn on the Profiler page and record some of your usual play, including a fight. Then click Copy report there and send it with your bug report."] = "Включите страницу «Профилировщик» и запишите обычную игру, включая бой. Затем нажмите там «Копировать отчет» и отправьте его с отчетом об ошибке."
+
+-- ===== Added 2026-12-10 =====
+
+-- Camera/ShoulderCalibrate.lua
+L["Clears this row: the built-in size and the page's offsets again."] = "Очищает эту строку: снова встроенный размер и смещения со страницы."
+L["Edited"] = "Изменено"
+L["Estimated"] = "Оценка"
+L["Horizontal"] = "По горизонтали"
+L["Measured %s"] = "Измерено %s"
+L["This form's own Horizontal offset, 5 to 40%, then press Enter. Empty: the Shoulder Cam page's again."] = "Свое смещение по горизонтали для этого облика, от 5 до 40%, затем нажмите Enter. Пусто: снова значение со страницы «Из-за плеча»."
+L["This form's own Vertical offset, 0 to 100%, then press Enter. Empty: the Shoulder Cam page's again."] = "Свое смещение по вертикали для этого облика, от 0 до 100%, затем нажмите Enter. Пусто: снова значение со страницы «Из-за плеча»."
+L["Type a size from 0.05 to 10, up to 4 decimals, then press Enter. Empty: the measured or built-in one again."] = "Введите размер от 0.05 до 10, до 4 знаков после точки, затем нажмите Enter. Пусто: снова измеренный или встроенный."
+L["Vertical"] = "По вертикали"
+L["You now: |cffffffff%s|r, size |cffffffff%s|r |cff9d9d9d(%s)|r"] = "Вы сейчас: |cffffffff%s|r, размер |cffffffff%s|r |cff9d9d9d(%s)|r"
+L["Your forms"] = "Ваши облики"
+
+-- Camera/ShoulderCam.lua
+L["Horizontal offset"] = "Смещение по горизонтали"
+L["Horizontal offset zoomed out"] = "Гориз. смещение при отдалении"
+L["How far from the middle you sit when zoomed out. Set it lower than Horizontal offset to keep the camera from catching on walls, which only happens zoomed out."] = "Насколько далеко от центра вы находитесь при отдалении. Поставьте меньше, чем «Смещение по горизонтали», чтобы камера не цеплялась за стены, что бывает только при отдалении."
+L["How low the frames can go as Vertical offset sits you lower: this far above the top of your action bars."] = "Насколько низко могут опуститься рамки, когда «Смещение по вертикали» опускает вас: на столько выше верха ваших панелей команд."
+L["Lowest point"] = "Нижняя точка"
+L["Selecting yourself"] = "Выбор себя"
+L["Shoulder Cam can't move the camera in the gamepad UI here: the game keeps your character centered."] = "Камера через плечо не может сдвинуть камеру в интерфейсе геймпада здесь: игра держит вашего персонажа по центру."
+L["Sit nearer the middle zoomed out, so walls catch the camera less."] = "Ближе к центру при отдалении, чтобы стены реже цепляли камеру."
+L["The camera distance where you reach Horizontal offset zoomed out. Between 5 yards and this distance, you slide from Horizontal offset to Horizontal offset zoomed out."] = "Дистанция камеры, на которой достигается «Гориз. смещение при отдалении». Между 5 метрами и этой дистанцией вы плавно переходите от «Смещения по горизонтали» к «Гориз. смещению при отдалении»."
+L["Tilts the camera so you sit lower on the screen and see more of the sky ahead. Strongest zoomed out."] = "Наклоняет камеру, чтобы вы были ниже на экране и видели больше неба впереди. Сильнее всего при отдалении."
+L["Vertical offset"] = "Смещение по вертикали"
+L["When the camera turns toward an NPC you talk to or the enemy you target."] = "Когда камера поворачивается к НИП, с которым вы говорите, или к врагу в цели."
+L["Where you sit at 8 yards."] = "Где вы находитесь на 8 метрах."
+L["Where you sit on the screen, and when the camera steps back behind you."] = "Где вы на экране и когда камера уходит вам за спину."
+L["Your enemy"] = "Ваш враг"
+L["Zoomed out"] = "При отдалении"
+
+-- Dev/FavStarsTest.lua, WhatsNew.lua
+L["Open Addons"] = "Открыть «Аддоны»"
+
+-- Dev/FavoritesTest.lua, Options.lua
+L["Reset ADDON"] = "Сбросить АДДОН"
+L["Reset..."] = "Сброс..."
+
+-- Dev/ProfilePartsTest.lua, Modules.lua
+L["Cinematic needs a reload for some changes to take effect."] = "Cinematic нужна перезагрузка, чтобы некоторые изменения вступили в силу."
+
+-- Dev/WelcomeWinTest.lua
+L["Bring Azeroth to life"] = "Оживите Азерот"
+L["See things differently"] = "Взгляните иначе"
+
+-- Dev/WhyTest.lua, UI/Why.lua
+L["Checking..."] = "Проверка..."
+
+-- Frames.lua
+L["Damaged gear figure"] = "Фигура поврежденной экипировки"
+L["The armor figure the game shows while your gear needs repair."] = "Фигура доспехов, которую игра показывает, пока экипировка требует ремонта."
+
+-- Options.lua
+L["%d%%"] = "%d%%"
+L["A row's Rule editor can set its own."] = "Редактор правил строки может задать свое."
+L["Arrows"] = "Стрелки"
+L["Beacon"] = "Маяк"
+L["Blizzard's layout made for the gamepad's action bars."] = "Макет Blizzard, сделанный для панелей команд геймпада."
+L["Brings it back after a reload."] = "Возвращает его после перезагрузки."
+L["Don't switch"] = "Не переключать"
+L["Edit Mode layout"] = "Макет редактора режимов"
+L["From the next reload, none of it runs and its pages are gone."] = "Со следующей перезагрузки ничего из этого не работает, а его страниц нет."
+L["Halo"] = "Ореол"
+L["How much of what CineMode hides still shows. 0%: hidden completely."] = "Насколько остается видно то, что скрывает CineMode. 0%: скрыто полностью."
+L["How the world looks and sounds in CineMode. Each card below opens its page."] = "Как мир выглядит и звучит в CineMode. Каждая карточка ниже открывает свою страницу."
+L["In the gamepad UI"] = "В интерфейсе геймпада"
+L["Keep"] = "Оставить"
+L["Keep the chat tab picked"] = "Помнить вкладку чата"
+L["Load %s"] = "Загрузить %s"
+L["March"] = "Марш"
+L["Names over heads go back to the game's own text: no name colors or styled guild lines, and in CineMode their size changes with distance again. Turn it off?"] = "Имена над головами вернутся к тексту самой игры: без цветов имен и оформленных строк гильдии, а в CineMode их размер снова будет меняться с расстоянием. Выключить?"
+L["Off: names over heads use the game's own text, with no name colors or styled guild lines, and in CineMode their size changes with distance."] = "Выкл.: имена над головами используют текст самой игры, без цветов имен и оформленных строк гильдии, а в CineMode их размер меняется с расстоянием."
+L["Reset this page's settings, or all of Cinematic."] = "Сбросить настройки этой страницы или весь Cinematic."
+L["Screen Effects"] = "Экранные эффекты"
+L["Small changes to the game's windows, chat and text on screen."] = "Небольшие изменения окон игры, чата и текста на экране."
+L["The chat tab you had picked is picked again after a reload or login."] = "Выбранная вами вкладка чата снова выбирается после перезагрузки или входа."
+L["The game's Gamepad layout"] = "Макет «Геймпад» игры"
+L["The game's Self Highlight while your target is out of range: a ring under you, its arrow where you face. Yours back in range."] = "Подсветка себя от игры, пока цель вне досягаемости: кольцо под вами, его стрелка туда, куда вы смотрите. В досягаемости — снова ваша."
+L["The layout you're on stays (your Cinematic layout, say)."] = "Остается текущий макет (например, ваш макет Cinematic)."
+L["Turns this page's helpers on or off."] = "Включает или выключает помощников этой страницы."
+L["Unload %s"] = "Выгрузить %s"
+L["What brings the gamepad action bars up, how they fade, and the gamepad UI's Edit Mode layout."] = "Что вызывает панели команд геймпада, как они тают, и макет редактора режимов для интерфейса геймпада."
+L["Your layouts"] = "Ваши макеты"
+
+-- Profiles/Layouts.lua
+L["not with the gamepad UI on"] = "не при включенном интерфейсе геймпада"
+L["the gamepad UI now uses the Edit Mode layout %s"] = "интерфейс геймпада теперь использует макет редактора режимов %s"
+
+-- Profiles/Share.lua
+L["This version of the game can't unpack that profile code."] = "Эта версия игры не может распаковать этот код профиля."
+
+-- Profiles/ShowMe.lua
+L["Menu"] = "Меню"
+
+-- Profiles/Welcome.lua
+L["%s · %s · Tint %d%%"] = "%s · %s · Оттенок %d%%"
+L["Gamepad UI: the game's Gamepad layout is used"] = "Интерфейс геймпада: используется макет «Геймпад» игры"
+L["Gamepad UI: your %s layout is used"] = "Интерфейс геймпада: используется ваш макет %s"
+L["Made in the welcome window."] = "Создан в окне приветствия."
+L["Not now"] = "Не сейчас"
+L["Tint %d%%"] = "Оттенок %d%%"
+L["turned off. /cine welcome brings this window back."] = "выключено. /cine welcome вернет это окно."
+L["your setup is in your profile %s. /cine welcome brings this window back."] = "ваша настройка сохранена в профиле %s. /cine welcome вернет это окно."
+
+-- Style/GeneralStyle.lua
+L["Every Style page: whether a theme picked changes it, and whether it's on."] = "Каждая страница стиля: меняет ли ее выбранная тема и включена ли она."
+L["Pages"] = "Страницы"
+L["The preview and the theme you're using."] = "Предпросмотр и используемая тема."
+
+-- Style/PlateCastStyle.lua
+L["(edited)"] = "(изменено)"
+L["A whole look for the Quick settings in one pick. Change any of them and it says edited; pick it again to undo that."] = "Целый вид для быстрых настроек одним выбором. Измените любую — и появится «изменено»; выберите снова, чтобы это отменить."
+L["Shows the seconds left at your cast bar's right end."] = "Показывает оставшиеся секунды у правого края полосы заклинаний."
+L["The game's spot"] = "Место игры"
+L["The look Cinematic's author plays with: the spell's name in the bar."] = "Вид, с которым играет автор Cinematic: название заклинания в полосе."
+L["Where the spell's name sits inside the bar."] = "Где название заклинания стоит внутри полосы."
+L["Where your cast bar shows the spell's name: the game's spot, inside the bar, above it, or hidden."] = "Где полоса заклинаний показывает его название: на месте игры, внутри полосы, над ней или скрыто."
+
+-- Style/SelfTextPage.lua, Style/Studio/Frames/FloatingText.lua
+L["As the game's."] = "Как в игре."
+L["The game's own climb, timing and crit pop. Time shown doesn't change it."] = "Подъем, тайминг и всплеск крита самой игры. Время показа на это не влияет."
+
+-- Style/Studio/Frames/RangeLooks.lua
+L["A ring on the ground under you, its arrow pointing where you face."] = "Кольцо на земле под вами, его стрелка указывает, куда вы смотрите."
+L["A wave runs forward through them while out of range."] = "Вне досягаемости по ним бежит волна вперед."
+L["An icon over your character."] = "Значок над вашим персонажем."
+L["An outline round your character."] = "Контур вокруг вашего персонажа."
+L["Bright ring"] = "Яркое кольцо"
+L["Colored as below; off, the art's own colors."] = "Цвет как ниже; выкл. — собственные цвета оформления."
+L["Colored as below; off, the art's own gold."] = "Цвет как ниже; выкл. — собственное золото оформления."
+L["Flash as you come in"] = "Вспышка при входе"
+L["Glow ring"] = "Светящееся кольцо"
+L["Gold chevrons"] = "Золотые шевроны"
+L["Grow per step"] = "Рост на шаг"
+L["How big they are."] = "Насколько они большие."
+L["How far over the nameplate it sits."] = "Насколько высоко над индикатором она стоит."
+L["How far up from your spot it sits."] = "Насколько выше вашего места он стоит."
+L["How far up from your spot it starts."] = "Насколько выше вашего места он начинается."
+L["How much further out each step puts them."] = "Насколько дальше их отодвигает каждый шаг."
+L["How much wider each step out makes it."] = "Насколько шире его делает каждый шаг."
+L["How thick our corners are."] = "Толщина наших уголков."
+L["It drops onto the nameplate and fades as you come into range."] = "Он опускается на индикатор и тает, когда вы входите в досягаемость."
+L["It flashes bigger once as you come into range."] = "Он один раз вспыхивает крупнее, когда вы входите в досягаемость."
+L["Lands"] = "Опускается"
+L["Nudge"] = "Толчок"
+L["Ornate"] = "Узорные"
+L["Outlined chevrons"] = "Контурные шевроны"
+L["Pointers"] = "Указатели"
+L["Sharp chevrons"] = "Острые шевроны"
+L["Soft ring"] = "Мягкое кольцо"
+L["Spinner"] = "Вертушка"
+L["Spins"] = "Вращается"
+L["Target rings"] = "Кольца цели"
+L["They poke in at the bar about once a second while it's out of range."] = "Они толкаются к полосе примерно раз в секунду, пока она вне досягаемости."
+L["Thin ring"] = "Тонкое кольцо"
+L["Triangles"] = "Треугольники"
+L["Which arrows point ahead of you."] = "Какие стрелки указывают вперед."
+L["Which arrows point in at the bar."] = "Какие стрелки указывают на полосу."
+L["Which corners: ours, the game's bold ones, or its ornate ones (in their own colors)."] = "Какие уголки: наши, жирные от игры или ее узорные (в своих цветах)."
+L["Which mark shows over the nameplate."] = "Какая метка показывается над индикатором."
+L["Which ring lies at your feet."] = "Какое кольцо лежит у ваших ног."
+L["While out of range the ring turns, flat on the ground."] = "Вне досягаемости кольцо вращается, лежа на земле."
+L["While out of range: the ring pulses, or an echo ripples out of it."] = "Вне досягаемости: кольцо пульсирует или от него расходится эхо."
+L["While out of range: the ring turns, the diamond spins, the arrow bobs, the circle pulses."] = "Вне досягаемости: кольцо вращается, ромб крутится, стрелка покачивается, круг пульсирует."
+
+-- Style/Studio/Studio.lua
+L["2x"] = "2x"
+
+-- Style/TintStyle.lua
+L["Holiday moods"] = "Праздничное настроение"
+L["Holidays"] = "Праздники"
+L["No holiday today."] = "Сегодня нет праздника."
+L["Off."] = "Выкл."
+L["On now: %s"] = "Сейчас: %s"
+
+-- Support/ForeverImmersion.lua
+L["Forever Immersion stops fading the frames Cinematic fades at a reload."] = "Forever Immersion перестает скрывать рамки, которые скрывает Cinematic, при перезагрузке."
+
+-- Support/OneMoreQuest.lua
+L["OneMoreQuest's tracker and quest item buttons fade with the Quest tracker row."] = "Список заданий OneMoreQuest и кнопки предметов заданий тают вместе со строкой «Список заданий»."
+
+-- UI/CooldownRules.lua
+L["%s, %s"] = "%s, %s"
+
+-- UI/GridRows.lua
+L["Opacity while hidden: %d%%"] = "Непрозрачность в скрытом виде: %d%%"
+
+-- UI/RuleEditor.lua
+L["0%: hidden completely"] = "0%: скрыто полностью"
+L["How much of this row still shows while CineMode hides it. Same as CineMode: the CineMode tab's Opacity while hidden."] = "Насколько эта строка остается видна, пока CineMode ее скрывает. «Как в CineMode»: непрозрачность в скрытом виде со вкладки CineMode."
+L["Opacity while hidden: %s"] = "Непрозрачность в скрытом виде: %s"
+L["Same (%s)"] = "Так же (%s)"
+L["Same as CineMode (%s)"] = "Как в CineMode (%s)"
+
+-- WhatsNew.lua
+L["Another addon's frames?"] = "Рамки другого аддона?"
+L["How other addons' frames fade, their links and conflicts are under Interface > Addons."] = "Как тают рамки других аддонов, их связи и конфликты — в Интерфейс > Аддоны."

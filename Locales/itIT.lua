@@ -9903,3 +9903,199 @@ L["You reach a new level: the emotes are your own celebration, at no one."] = "R
 L["December"] = "dicembre"
 L["October"] = "ottobre"
 L["Turn on the Profiler page and record some of your usual play, including a fight. Then click Copy report there and send it with your bug report."] = "Attiva la pagina Profiler e registra un po' del tuo gioco abituale, incluso un combattimento. Poi clicca lì Copia rapporto e invialo con la tua segnalazione di bug."
+
+-- ===== Added 2026-12-10 (every string the code had that this file lacked) =====
+
+-- Camera/ShoulderCalibrate.lua
+L["Your forms"] = "Le tue forme"
+L["Horizontal"] = "Orizzontale"
+L["Vertical"] = "Verticale"
+L["Type a size from 0.05 to 10, up to 4 decimals, then press Enter. Empty: the measured or built-in one again."] = "Scrivi una dimensione da 0.05 a 10, fino a 4 decimali, poi premi Invio. Vuoto: torna quella misurata o quella inclusa."
+L["This form's own Horizontal offset, 5 to 40%, then press Enter. Empty: the Shoulder Cam page's again."] = "Lo Scostamento orizzontale proprio di questa forma, da 5 a 40%, poi premi Invio. Vuoto: torna quello della pagina Shoulder Cam."
+L["This form's own Vertical offset, 0 to 100%, then press Enter. Empty: the Shoulder Cam page's again."] = "Lo Scostamento verticale proprio di questa forma, da 0 a 100%, poi premi Invio. Vuoto: torna quello della pagina Shoulder Cam."
+L["Measured %s"] = "Misurata il %s"
+L["Clears this row: the built-in size and the page's offsets again."] = "Svuota questa riga: tornano la dimensione inclusa e gli scostamenti della pagina."
+L["Estimated"] = "Stimata"
+L["You now: |cffffffff%s|r, size |cffffffff%s|r |cff9d9d9d(%s)|r"] = "Tu ora: |cffffffff%s|r, dimensione |cffffffff%s|r |cff9d9d9d(%s)|r"
+L["Edited"] = "Modificata"
+
+-- Camera/ShoulderCam.lua
+L["Shoulder Cam can't move the camera in the gamepad UI here: the game keeps your character centered."] = "Qui la Shoulder Cam non può muovere la telecamera nell'interfaccia del controller: il gioco tiene il tuo personaggio al centro."
+L["Where you sit on the screen, and when the camera steps back behind you."] = "Dove ti trovi sullo schermo, e quando la telecamera torna dietro di te."
+L["When the camera turns toward an NPC you talk to or the enemy you target."] = "Quando la telecamera si gira verso un PNG con cui parli o il nemico che hai come bersaglio."
+L["Horizontal offset"] = "Scostamento orizzontale"
+L["Vertical offset"] = "Scostamento verticale"
+L["Tilts the camera so you sit lower on the screen and see more of the sky ahead. Strongest zoomed out."] = "Inclina la telecamera così stai più in basso sullo schermo e vedi più cielo davanti. Più forte con lo zoom indietro."
+L["Where you sit at 8 yards."] = "Dove ti trovi a 8 metri."
+L["Zoomed out"] = "Zoom indietro"
+L["Sit nearer the middle zoomed out, so walls catch the camera less."] = "Stai più vicino al centro con lo zoom indietro, così la telecamera s'incastra meno nei muri."
+L["Horizontal offset zoomed out"] = "Scostamento orizz. con zoom indietro"
+L["How far from the middle you sit when zoomed out. Set it lower than Horizontal offset to keep the camera from catching on walls, which only happens zoomed out."] = "Quanto lontano dal centro stai con lo zoom indietro. Mettilo più basso di Scostamento orizzontale per evitare che la telecamera si incastri nei muri, cosa che succede solo con lo zoom indietro."
+L["The camera distance where you reach Horizontal offset zoomed out. Between 5 yards and this distance, you slide from Horizontal offset to Horizontal offset zoomed out."] = "La distanza della telecamera a cui raggiungi Scostamento orizz. con zoom indietro. Tra 5 metri e questa distanza, scivoli da Scostamento orizzontale a Scostamento orizz. con zoom indietro."
+L["Selecting yourself"] = "Selezionare te stesso"
+L["Your enemy"] = "Il tuo nemico"
+L["Lowest point"] = "Punto più basso"
+L["How low the frames can go as Vertical offset sits you lower: this far above the top of your action bars."] = "Quanto in basso possono scendere i riquadri quando lo Scostamento verticale ti abbassa: questa distanza sopra la cima delle tue barre delle azioni."
+
+-- Dev/WelcomeWinTest.lua
+L["Bring Azeroth to life"] = "Dai vita ad Azeroth"
+L["See things differently"] = "Guarda le cose in modo diverso"
+
+-- Dev/WhyTest.lua
+L["Checking..."] = "Controllo in corso..."
+
+-- Frames.lua
+L["Damaged gear figure"] = "Indicatore equip. danneggiato"
+L["The armor figure the game shows while your gear needs repair."] = "La figura dell'armatura che il gioco mostra quando il tuo equipaggiamento va riparato."
+
+-- Modules.lua
+L["Cinematic needs a reload for some changes to take effect."] = "Cinematic deve ricaricare l'interfaccia perché alcune modifiche abbiano effetto."
+
+-- Options.lua
+L["Names over heads go back to the game's own text: no name colors or styled guild lines, and in CineMode their size changes with distance again. Turn it off?"] = "I nomi sopra le teste tornano al testo del gioco: niente colori dei nomi né righe di gilda con stile, e in CineMode la loro dimensione torna a cambiare con la distanza. Disattivarlo?"
+L["Keep"] = "Mantieni"
+L["Reset..."] = "Ripristina..."
+L["Reset this page's settings, or all of Cinematic."] = "Ripristina le impostazioni di questa pagina, o tutto Cinematic."
+L["Reset ADDON"] = "Ripristina ADDON"
+L["%d%%"] = "%d%%"
+L["How much of what CineMode hides still shows. 0%: hidden completely."] = "Quanto si vede ancora di ciò che CineMode nasconde. 0%: nascosto del tutto."
+L["A row's Rule editor can set its own."] = "L'editor delle regole di una riga può impostare il suo."
+L["How the world looks and sounds in CineMode. Each card below opens its page."] = "Come appare e suona il mondo in CineMode. Ogni scheda qui sotto apre la sua pagina."
+L["Screen Effects"] = "Effetti sullo schermo"
+L["Small changes to the game's windows, chat and text on screen."] = "Piccole modifiche alle finestre del gioco, alla chat e al testo sullo schermo."
+L["Turns this page's helpers on or off."] = "Attiva o disattiva gli aiuti di questa pagina."
+L["Keep the chat tab picked"] = "Mantieni la scheda della chat scelta"
+L["The chat tab you had picked is picked again after a reload or login."] = "La scheda della chat che avevi scelto torna scelta dopo aver ricaricato o all'accesso."
+L["What brings the gamepad action bars up, how they fade, and the gamepad UI's Edit Mode layout."] = "Cosa fa apparire le barre delle azioni del controller, come si dissolvono, e la disposizione della Modalità Modifica dell'interfaccia del controller."
+L["Edit Mode layout"] = "Disposizione Modalità Modifica"
+L["The game's Gamepad layout"] = "La disposizione Controller del gioco"
+L["Blizzard's layout made for the gamepad's action bars."] = "La disposizione di Blizzard fatta per le barre delle azioni del controller."
+L["Don't switch"] = "Non cambiare"
+L["The layout you're on stays (your Cinematic layout, say)."] = "Resta la disposizione che usi (ad esempio la tua disposizione Cinematic)."
+L["Your layouts"] = "Le tue disposizioni"
+L["In the gamepad UI"] = "Nell'interfaccia del controller"
+L["Off: names over heads use the game's own text, with no name colors or styled guild lines, and in CineMode their size changes with distance."] = "Disattivato: i nomi sopra le teste usano il testo del gioco, senza colori dei nomi né righe di gilda con stile, e in CineMode la loro dimensione cambia con la distanza."
+L["Unload %s"] = "Scarica %s"
+L["From the next reload, none of it runs and its pages are gone."] = "Dal prossimo caricamento dell'interfaccia, niente di esso è attivo e le sue pagine spariscono."
+L["Load %s"] = "Carica %s"
+L["Brings it back after a reload."] = "Lo riporta dopo aver ricaricato l'interfaccia."
+L["March"] = "Marcia"
+L["Halo"] = "Alone"
+L["Arrows"] = "Frecce"
+L["Beacon"] = "Faro"
+L["The game's Self Highlight while your target is out of range: a ring under you, its arrow where you face. Yours back in range."] = "L'Evidenziazione di te stesso del gioco mentre il bersaglio è fuori portata: un anello sotto di te, con la freccia dove guardi. Torna la tua in portata."
+
+-- Profiles/Layouts.lua
+L["not with the gamepad UI on"] = "non con l'interfaccia del controller attiva"
+L["the gamepad UI now uses the Edit Mode layout %s"] = "l'interfaccia del controller ora usa la disposizione della Modalità Modifica %s"
+
+-- Profiles/Share.lua
+L["This version of the game can't unpack that profile code."] = "Questa versione del gioco non può aprire quel codice del profilo."
+
+-- Profiles/ShowMe.lua
+L["Menu"] = "Menu"
+
+-- Profiles/Welcome.lua
+L["Gamepad UI: the game's Gamepad layout is used"] = "Interfaccia del controller: si usa la disposizione Controller del gioco"
+L["Gamepad UI: your %s layout is used"] = "Interfaccia del controller: si usa la tua disposizione %s"
+L["Tint %d%%"] = "Tinta %d%%"
+L["%s · %s · Tint %d%%"] = "%s · %s · Tinta %d%%"
+L["turned off. /cine welcome brings this window back."] = "disattivato. /cine welcome riapre questa finestra."
+L["your setup is in your profile %s. /cine welcome brings this window back."] = "la tua configurazione è nel tuo profilo %s. /cine welcome riapre questa finestra."
+L["Made in the welcome window."] = "Creato nella finestra di benvenuto."
+L["Not now"] = "Non ora"
+
+-- Style/GeneralStyle.lua
+L["The preview and the theme you're using."] = "L'anteprima e il tema che stai usando."
+L["Pages"] = "Pagine"
+L["Every Style page: whether a theme picked changes it, and whether it's on."] = "Ogni pagina di Stile: se il tema scelto la cambia, e se è attiva."
+
+-- Style/PlateCastStyle.lua
+L["The look Cinematic's author plays with: the spell's name in the bar."] = "L'aspetto con cui gioca l'autore di Cinematic: il nome dell'incantesimo nella barra."
+L["A whole look for the Quick settings in one pick. Change any of them and it says edited; pick it again to undo that."] = "Un aspetto completo per le Impostazioni rapide con una sola scelta. Cambiane una e appare modificato; sceglilo di nuovo per annullare."
+L["(edited)"] = "(modificato)"
+L["The game's spot"] = "La posizione del gioco"
+L["Where your cast bar shows the spell's name: the game's spot, inside the bar, above it, or hidden."] = "Dove la barra di lancio mostra il nome dell'incantesimo: la posizione del gioco, dentro la barra, sopra, o nascosto."
+L["Where the spell's name sits inside the bar."] = "Dove si trova il nome dell'incantesimo dentro la barra."
+L["Shows the seconds left at your cast bar's right end."] = "Mostra i secondi rimasti all'estremità destra della barra di lancio."
+
+-- Style/SelfTextPage.lua
+L["The game's own climb, timing and crit pop. Time shown doesn't change it."] = "La salita, i tempi e il risalto dei critici del gioco. Durata non lo cambia."
+L["As the game's."] = "Come quella del gioco."
+
+-- Style/Studio/Frames/RangeLooks.lua
+L["Gold chevrons"] = "Galloni dorati"
+L["Sharp chevrons"] = "Galloni appuntiti"
+L["Triangles"] = "Triangoli"
+L["Outlined chevrons"] = "Galloni con contorno"
+L["Target rings"] = "Anelli del bersaglio"
+L["Which arrows point ahead of you."] = "Quali frecce puntano davanti a te."
+L["Colored as below; off, the art's own colors."] = "Colorati come sotto; disattivato, i colori propri della grafica."
+L["How big they are."] = "Quanto sono grandi."
+L["How far up from your spot it starts."] = "Quanto in alto rispetto alla tua posizione inizia."
+L["A wave runs forward through them while out of range."] = "Un'onda li attraversa in avanti mentre sei fuori portata."
+L["Bright ring"] = "Anello luminoso"
+L["Soft ring"] = "Anello sfumato"
+L["Thin ring"] = "Anello sottile"
+L["Glow ring"] = "Anello di bagliore"
+L["Spinner"] = "Girandola"
+L["Which ring lies at your feet."] = "Quale anello sta ai tuoi piedi."
+L["Flash as you come in"] = "Lampeggia entrando"
+L["It flashes bigger once as you come into range."] = "Lampeggia più grande una volta quando entri in portata."
+L["Grow per step"] = "Crescita per passo"
+L["How much wider each step out makes it."] = "Quanto lo allarga ogni passo verso l'esterno."
+L["How far up from your spot it sits."] = "Quanto in alto rispetto alla tua posizione si trova."
+L["While out of range: the ring pulses, or an echo ripples out of it."] = "Mentre sei fuori portata: l'anello pulsa, o un'eco si propaga da esso."
+L["Spins"] = "Gira"
+L["While out of range the ring turns, flat on the ground."] = "Mentre sei fuori portata l'anello gira, piatto sul terreno."
+L["A ring on the ground under you, its arrow pointing where you face."] = "Un anello sul terreno sotto di te, con la freccia che punta dove guardi."
+L["An outline round your character."] = "Un contorno intorno al tuo personaggio."
+L["An icon over your character."] = "Un'icona sopra il tuo personaggio."
+L["Ornate"] = "Decorati"
+L["Which corners: ours, the game's bold ones, or its ornate ones (in their own colors)."] = "Quali angoli: i nostri, quelli in grassetto del gioco, o quelli decorati (nei loro colori)."
+L["How thick our corners are."] = "Quanto sono spessi i nostri angoli."
+L["Pointers"] = "Puntatori"
+L["Which arrows point in at the bar."] = "Quali frecce puntano verso la barra."
+L["Colored as below; off, the art's own gold."] = "Colorati come sotto; disattivato, l'oro proprio della grafica."
+L["How much further out each step puts them."] = "Quanto più in fuori li mette ogni passo."
+L["Nudge"] = "Spinta"
+L["They poke in at the bar about once a second while it's out of range."] = "Spingono verso la barra circa una volta al secondo mentre è fuori portata."
+L["Which mark shows over the nameplate."] = "Quale segno appare sopra la barra del nome."
+L["How far over the nameplate it sits."] = "Quanto sopra la barra del nome si trova."
+L["While out of range: the ring turns, the diamond spins, the arrow bobs, the circle pulses."] = "Mentre sei fuori portata: l'anello gira, il rombo ruota, la freccia ondeggia, il cerchio pulsa."
+L["Lands"] = "Atterra"
+L["It drops onto the nameplate and fades as you come into range."] = "Scende sulla barra del nome e si dissolve quando entri in portata."
+
+-- Style/Studio/Studio.lua
+L["2x"] = "2x"
+
+-- Style/TintStyle.lua
+L["Holidays"] = "Festività"
+L["On now: %s"] = "In corso: %s"
+L["No holiday today."] = "Nessuna festività oggi."
+L["Off."] = "Disattivato."
+L["Holiday moods"] = "Atmosfere delle festività"
+
+-- Support/ForeverImmersion.lua
+L["Forever Immersion stops fading the frames Cinematic fades at a reload."] = "Forever Immersion smette di dissolvere i riquadri che Cinematic dissolve, al caricamento dell'interfaccia."
+
+-- Support/OneMoreQuest.lua
+L["OneMoreQuest's tracker and quest item buttons fade with the Quest tracker row."] = "L'elenco di OneMoreQuest e i pulsanti degli oggetti di missione si dissolvono con la riga Elenco missioni."
+
+-- UI/CooldownRules.lua
+L["%s, %s"] = "%s, %s"
+
+-- UI/GridRows.lua
+L["Opacity while hidden: %d%%"] = "Opacità da nascosto: %d%%"
+
+-- UI/RuleEditor.lua
+L["Same as CineMode (%s)"] = "Come CineMode (%s)"
+L["0%: hidden completely"] = "0%: nascosto del tutto"
+L["How much of this row still shows while CineMode hides it. Same as CineMode: the CineMode tab's Opacity while hidden."] = "Quanto si vede ancora di questa riga mentre CineMode la nasconde. Come CineMode: l'Opacità da nascosto della scheda CineMode."
+L["Opacity while hidden: %s"] = "Opacità da nascosto: %s"
+L["Same (%s)"] = "Uguale (%s)"
+
+-- WhatsNew.lua
+L["Another addon's frames?"] = "Riquadri di un altro addon?"
+L["How other addons' frames fade, their links and conflicts are under Interface > Addons."] = "Come si dissolvono i riquadri degli altri addon, i loro collegamenti e conflitti sono in Interfaccia > Addon."
+L["Open Addons"] = "Apri Addon"
