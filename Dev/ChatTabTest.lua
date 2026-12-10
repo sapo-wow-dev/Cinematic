@@ -288,6 +288,28 @@ local function Setup(r)
 			-- (A real one: what the test tab made of it, a frame later. Our
 			-- own lines go through the windows, not this event.)
 			local g, tab = game, game and game.tab
+			-- (Step J's watch: every real line on the selected tab, its line
+			-- shown by itself or its window brought up, checked a moment later
+			-- (the line's copy is found the frame after it lands).)
+			local w = g and g.watch
+			if w and tab and #w.lines < 60 and ns.ChatShowsChannel(tab, channelString, zoneChannelID, baseName) then
+				-- (Its row on now, or not: run q443c's five misses were all General
+				-- in Ironforge, whose row's default rule is "not city": by design.)
+				local rowName, rowOn
+				if ns.ChatChannelRowNow then rowName, rowOn = ns.ChatChannelRowNow(number, baseName, channelString) end
+				local entry = { at = GetTime(), channel = tostring(channelString), text = plain and text or nil,
+					fresh = GetTime() + ns.HoldTime("chatPeekTime") - 0.3, row = rowName, rowOn = rowOn,
+					rule = rowName and ns.db.frameRules[ns.ChannelRowKey(rowName)] }
+				w.lines[#w.lines + 1] = entry
+				C_Timer.After(0.15, function()
+					local copy = ns.ChatCopyState and ns.ChatCopyState(tab)
+					entry.held = (ns.chatPeekUntil[tab] or 0) >= entry.fresh
+					entry.copied = copy and copy.shown and type(copy.line) == "string" and entry.text ~= nil
+						and copy.line:find(entry.text, 1, true) ~= nil or false
+					entry.selected = Selected() == tab
+					entry.alpha = ns.ChatTestAlpha(tab)
+				end)
+			end
 			if not (g and tab) or g.realLines >= 12 then return end
 			g.realLines = g.realLines + 1
 			-- (Held by this line: a hold that ends a full peek time from now,
@@ -500,6 +522,10 @@ local function PutBack(extra)
 	if Value(extra.cineWas) == false and ns.IsCineModeOn and ns.IsCineModeOn() and Cinematic_ToggleCineMode then
 		pcall(Cinematic_ToggleCineMode)
 	end
+	if extra.pratEnabled and C_AddOns and C_AddOns.DisableAddOn then
+		pcall(C_AddOns.DisableAddOn, "Prat-3.0")
+		if C_AddOns.SaveAddOns then pcall(C_AddOns.SaveAddOns) end
+	end
 	-- (Round I: the main tab's channels back, the spam tab closed.)
 	if type(extra.rowsWas) == "table" and ns.db.chatPeekChannelList then
 		for name, was in pairs(extra.rowsWas) do ns.db.chatPeekChannelList[name] = Value(was) end
@@ -542,7 +568,60 @@ local steps = {
 	{ key = "F", title = "round F", run = Round("F") },
 	{ key = "G", title = "round G", run = Round("G") },
 	{ key = "H", title = "round H", run = Round("H") },
+	-- (prat: Prat-3.0 on for the rounds after it, as a player's /cine log had
+	-- it (2026-12-10). Run qb4d3 ran I without it: it was off for every
+	-- character. Turned on here, one Reload, off again when the test ends.)
+	{ key = "prat", title = "Prat-3.0 loaded", run = function(r)
+		local addons = C_AddOns
+		if not (addons and addons.GetAddOnInfo and addons.EnableAddOn) then
+			return r:Skip("no C_AddOns on this client")
+		end
+		local name, _, _, _, reason = addons.GetAddOnInfo("Prat-3.0")
+		if not name then return r:Skip("Prat-3.0 isn't installed for this client (" .. tostring(reason) .. ")") end
+		if addons.IsAddOnLoaded("Prat-3.0") then
+			return r:Pass("Prat-3.0 loaded: " .. tostring(addons.GetAddOnMetadata and addons.GetAddOnMetadata("Prat-3.0", "Version")))
+		end
+		-- (No character argument, then SaveAddOns: rule forever.addons.enable-no-character.)
+		addons.EnableAddOn("Prat-3.0")
+		if addons.SaveAddOns then pcall(addons.SaveAddOns) end
+		r:Keep("pratEnabled", true)
+		r:WaitFor("Click Reload. Prat-3.0 comes on for this test and goes off again when it ends.",
+			{ buttons = { { kind = "reload" } }, check = function() return false end })
+	end },
 	{ key = "I", title = "round I", run = Round("I") },
+	-- (J: the player's "some lines show, some don't" with real chat. Round I's
+	-- spam tab kept selected for 30 seconds in a city; every real line that
+	-- lands in it must come up, as its own line or the window. Needs round I
+	-- first in the same run: its tab.)
+	{ key = "J", title = "30 s of real channel lines on the spam tab", run = function(r)
+		cur = r
+		local tab = game and game.tab
+		if not (tab and game.rounds.I and game.rounds.I.select == tab) then
+			return r:Skip("no spam tab: run round I first in the same run")
+		end
+		Select(tab)
+		game.watch = { lines = {} }
+		r:Prompt("Watching 30 seconds of real channel lines on the spam tab: hands off.", nil, 30, nil, true)
+		r:Sleep(30.5)
+		local lines = game.watch.lines
+		game.watch = nil
+		-- (A line counts when its row is on now: it must come up. One whose row
+		-- is off here (General's "not city" in a city) must stay down.)
+		local wrong, right, held = {}, 0, 0
+		for i, e in ipairs(lines) do
+			local up = (e.held or e.copied) and true or false
+			local want = e.rowOn == true
+			if up == want then right = right + 1 else wrong[#wrong + 1] = i end
+			if want then held = held + 1 end
+			r:Log(("J line %d +%.1fs in %s: row %s (rule %q, on now %s), hold %s, its line shown %s, tab selected %s, alpha %s%s")
+				:format(i, e.at - lines[1].at, e.channel, tostring(e.row), tostring(e.rule or ""), tostring(e.rowOn),
+				tostring(e.held), tostring(e.copied), tostring(e.selected), Num(e.alpha),
+				up == want and "" or (want and "  MISSED" or "  CAME UP, row off")))
+		end
+		if #lines == 0 then return r:Skip("no real channel line landed in the spam tab in 30 s (a quiet spot)") end
+		r:Verdict(#wrong == 0 and held > 0, ("J: %d of %d real lines on the spam tab did as their row says (%d should come up)%s")
+			:format(right, #lines, held, #wrong > 0 and (" (wrong: " .. table.concat(wrong, ", ") .. ")") or ""))
+	end },
 }
 
 ns.TestKit.Define({
