@@ -457,9 +457,16 @@ ns.TestKit.Define({
 				for _, prop in ipairs(ns.UNIT_PROPS) do fields[#fields + 1] = ns.UnitPropField(prefix, prop) end
 			end
 			ns.CompileRule(table.concat(fields, " or "))
-			r:WaitFor("Target any mob or NPC near you (not yourself).", { check = function()
+			-- (A target kept from the step before will do: asked only without
+			-- one, as an ask already true waits for a change, 2026-12-10.)
+			local function Targeted()
 				return ns.Flag(UnitExists("target")) and not ns.Flag(UnitIsUnit("target", "player")) or nil
-			end })
+			end
+			if Targeted() then
+				r:Log("a target kept from the step before: not asked")
+			else
+				r:WaitFor("Target any mob or NPC near you (not yourself).", { check = Targeted })
+			end
 			r:Sleep(0.5)
 			local facts = ns.RuleFactsAll()
 			local function Say(fn, ...)

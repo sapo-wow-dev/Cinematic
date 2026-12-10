@@ -237,6 +237,12 @@ local function Record(r, label, seconds, counting, ask)
 end
 
 local function AutoRunning() return ns.IsAutoRunning and ns.IsAutoRunning() and true or false end
+-- (Still auto-running from the step before is what the step wants: asked
+-- only when not, as an ask already true waits for a change, 2026-12-10.)
+local function KeepRunning(r, ask)
+	if AutoRunning() then r:Log("still auto-running: not asked") return end
+	r:WaitFor(ask, { check = function() return AutoRunning() and "running" end })
+end
 
 -- Drunk level from the game's system lines (no API for it).
 local DRUNK_WORDS = { "sober", "tipsy", "drunk", "smashed" }
@@ -323,7 +329,7 @@ ns.TestKit.Define({
 		{ key = "soberoff", title = "auto-run sober, CineMode off", run = function(r)
 			if results.drunkFirst then r:Skip("already drunk: no sober run") return end
 			CineOn(r, false)
-			r:WaitFor("Still sober: keep (or start) auto-running.", { check = function() return AutoRunning() and "running" end })
+			KeepRunning(r, "Still sober: keep (or start) auto-running.")
 			results.soberoff = Record(r, "sober CineMode off", RECORD_RUN, AutoRunning,
 				"Keep auto-running. Click It jumped each time the camera snaps.")
 		end },
@@ -356,7 +362,7 @@ ns.TestKit.Define({
 		{ key = "nocine", title = "auto-run drunk, CineMode off", run = function(r)
 			if not results.drunk then r:Skip("not drunk (the drink step was skipped)") return end
 			CineOn(r, false)
-			r:WaitFor("Still drunk: keep (or start) auto-running.", { check = function() return AutoRunning() and "running" end })
+			KeepRunning(r, "Still drunk: keep (or start) auto-running.")
 			results.nocine = Record(r, "drunk CineMode off", RECORD_RUN, AutoRunning,
 				"Keep auto-running. Click It jumped each time the camera snaps.")
 			-- What the run says, side by side.

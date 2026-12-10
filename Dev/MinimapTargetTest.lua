@@ -146,8 +146,14 @@ ns.TestKit.Define({
 		{ key = "soft", title = "soft target on the minimap, Target filter on and off",
 			proven = "minimaptarget run q4589 (2026-12-03): mark with the filter on, gone off, same soft target held",
 			run = function(r)
-			r:WaitFor("Clear your target (Esc), then face an enemy so its name shows. Don't target it.", {
-				check = function() return UnitExists("softenemy") and not UnitExists("target") and "soft only" end })
+			-- (A soft target only, already: asked only when not, as an ask
+			-- already true waits for a change, 2026-12-10.)
+			if UnitExists("softenemy") and not UnitExists("target") then
+				r:Log("a soft target only already: not asked")
+			else
+				r:WaitFor("Clear your target (Esc), then face an enemy so its name shows. Don't target it.", {
+					check = function() return UnitExists("softenemy") and not UnitExists("target") and "soft only" end })
+			end
 			Units(r, "soft only")
 			r:Fields("minimap", {
 				shown = function() return Minimap:IsVisible() end,
