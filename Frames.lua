@@ -2970,7 +2970,9 @@ ns.COMBAT_SHOW = {
 	-- its own rule to start from, "not camera" (Core.lua's RULE_DEFAULTS): up
 	-- while it's there, but in camera modes, as the Damaged gear and Hide in
 	-- camera modes switches had it (Migrations.lua's durabilityRowV1).
-	{ key = "durability", label = L["Damaged gear figure"], default = false, frames = FRAME_GROUPS.misc,
+	-- (groups: its fade group misc, so Menus & Info's Show in switch lets it go,
+	-- as the quests row; fix card 2026-12-10-durability-section-gate.md.)
+	{ key = "durability", label = L["Damaged gear figure"], default = false, frames = FRAME_GROUPS.misc, groups = { "misc" },
 		tip = L["The armor figure the game shows while your gear needs repair."] },
 	-- Always ticked to start with (CINE_SHOW_DEFAULT): it's what a quest or fight asks you to press.
 	{ key = "extra", label = L["Extra action and zone ability"], default = false, retail = true,

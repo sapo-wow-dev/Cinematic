@@ -195,6 +195,7 @@ CELL cooldowns none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL cooldownsbars none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+ follows=cooldowns+
 CELL cooldownsbuffs none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+ follows=cooldowns+
 CELL cooldownsutility none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+ follows=cooldowns+
+CELL durability none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL encounter none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL extra none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL flags none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
