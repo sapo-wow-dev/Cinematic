@@ -1068,25 +1068,34 @@ local function CameraTabs(r)
 	end
 	local kitBox = ns.padTestBox
 	WindowBack()
-	-- Our solid backing under the page (Options.lua's SettingsBacking): up,
-	-- whole, and over the page's whole view, so nothing behind the 80% window
-	-- shows through (q2479 read the window's color at a 0.80).
-	local function BackingCovers(label)
-		local back = ns.settingsBacking
+	-- No backing of ours under the page (2026-12-10, the user didn't like the
+	-- solid one, added 2026-12-06): the window's page area (its Container)
+	-- holds only pages, so no shown frame there but our page has a shown
+	-- texture over the page's whole view. Our pages sit on the game's own 80%
+	-- window, as its pages do.
+	local function NoBacking(label)
+		local box = _G.SettingsPanel and _G.SettingsPanel.Container
 		local view = canvas.scroll or canvas
-		if not back then return r:Fail(label .. ": no backing under our pages") end
-		local bs, vs = back:GetEffectiveScale(), view:GetEffectiveScale()
-		local covers = back:GetLeft() and view:GetLeft()
-			and back:GetLeft() * bs <= view:GetLeft() * vs + 1 and back:GetRight() * bs >= view:GetRight() * vs - 1
-			and back:GetTop() * bs >= view:GetTop() * vs - 1 and back:GetBottom() * bs <= view:GetBottom() * vs + 1
-		-- (Its color made whole by SetColorTexture: not read back, only the
-		-- texture's and frame's alpha.)
-		local alpha = back.texture:GetAlpha() * back:GetEffectiveAlpha()
-		r:Verdict(back:IsVisible() and back.texture:IsVisible() and covers and alpha >= 0.99,
-			("%s: our backing under the page: shown %s, covers the view %s, alpha %.2f"):format(label,
-				tostring(back:IsVisible()), tostring(covers and true or false), alpha))
+		if not box then return r:Fail(label .. ": no SettingsPanel.Container") end
+		local vs = view:GetEffectiveScale()
+		local found = {}
+		for _, child in ipairs({ box:GetChildren() }) do
+			if child ~= canvas and child:IsVisible() and not ns.shownSettingsCanvases[child] then
+				for _, region in ipairs({ child:GetRegions() }) do
+					if region:IsObjectType("Texture") and region:IsVisible() and region:GetLeft() and view:GetLeft() then
+						local s = region:GetEffectiveScale()
+						if region:GetLeft() * s <= view:GetLeft() * vs + 1 and region:GetRight() * s >= view:GetRight() * vs - 1
+							and region:GetTop() * s >= view:GetTop() * vs - 1 and region:GetBottom() * s <= view:GetBottom() * vs + 1 then
+							found[#found + 1] = (child:GetDebugName() or "?") .. " / " .. tostring(region:GetDrawLayer())
+						end
+					end
+				end
+			end
+		end
+		r:Verdict(#found == 0, ("%s: no backing over the page's view (window's own 80%% back shows): %s"):format(label,
+			#found == 0 and "none" or table.concat(found, ", ")))
 	end
-	BackingCovers("General")
+	NoBacking("General")
 	-- (From Advanced back to General first: the page's own switch, hidden for
 	-- the header's, came back over the tabs that way, qbcbf's shot.)
 	Pick(2)
@@ -1114,13 +1123,13 @@ local function CameraTabs(r)
 		("Advanced: its cards %s, the camera grid %s"):format(tostring(making:IsVisible()), tostring(special:IsVisible())))
 	Look("Advanced", making)
 	Below("Advanced", making)
-	BackingCovers("Advanced")
+	NoBacking("Advanced")
 	if kitBox then kitBox:Hide() end
 	r:Shot("Camera > Advanced: Scenes, Triggers, Scripts", { behind = _G.SettingsPanel })
 	if kitBox then kitBox:Show() end
 	Pick(1)
-	-- (As a player sees it: no kit panel behind the window, our backing alone
-	-- keeping what's behind out of the page.)
+	-- (As a player sees it: no kit panel behind the window, the game's own
+	-- window back alone, as on its own pages.)
 	r:Sleep(0.3)
 	if kitBox then kitBox:Hide() end
 	r:Shot("Camera > General as a player sees it (no test background behind the window)")
@@ -1129,11 +1138,9 @@ local function CameraTabs(r)
 		pcall(HideUIPanel, _G.SettingsPanel)
 	end
 	r:Sleep(0.3)
-	-- (Gone with our pages: none shown, the backing hidden, so a game page
-	-- opened next isn't under it.)
-	local back = ns.settingsBacking
-	r:Verdict(back ~= nil and not back:IsShown() and next(ns.shownSettingsCanvases or {}) == nil,
-		"window closed: our backing hidden: " .. tostring(back and back:IsShown()))
+	-- (Closed: none of our pages counted as shown.)
+	r:Verdict(next(ns.shownSettingsCanvases or {}) == nil,
+		"window closed: none of our pages counted as shown: " .. tostring(next(ns.shownSettingsCanvases or {}) == nil))
 end
 
 -- Every hub folds open in the left list (2026-12-06, the user: "the

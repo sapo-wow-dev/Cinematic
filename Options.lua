@@ -1924,45 +1924,15 @@ function ns.SettingsPages() return searchPages end
 -- settings window hides them too), for ns.OurSettingsShown: asking every
 -- page each time cost 0.1 ms a call, a profile showed, 2026-11-11.
 ns.shownSettingsCanvases = {}
--- A solid backing under our pages (2026-12-06, the user: "add it"). The
--- game's settings window is 80% opaque (PANEL_BACKGROUND_COLOR 0.12 0.12
--- 0.13 a 0.80, run q2479), so frames behind it showed through our pages: the
--- Cooldown Manager's icons, the Range Hint, the player bars. One frame of
--- ours over the window's page area (its Container: the game's pages there
--- too), in that color made whole, shown only while one of our pages is.
--- Under our pages: the Container's own level, theirs above it. Made the
--- first time one shows; per page shown or hidden, one next() and SetShown.
--- (On ns, in a do block: this file's main chunk is at Lua's 200 locals.)
-do
-local backing
-function ns.SettingsBacking()
-	local on = next(ns.shownSettingsCanvases) ~= nil
-	if on and not backing then
-		local box = _G.SettingsPanel and _G.SettingsPanel.Container
-		if not box then return end
-		backing = CreateFrame("Frame", nil, box)
-		backing:SetAllPoints()
-		backing:SetFrameLevel(box:GetFrameLevel())
-		local texture = backing:CreateTexture(nil, "BACKGROUND", nil, -8)
-		texture:SetAllPoints()
-		local color, r, g, b = _G.PANEL_BACKGROUND_COLOR, 0.12, 0.12, 0.13
-		if color and color.GetRGB then r, g, b = color:GetRGB() end
-		texture:SetColorTexture(r, g, b, 1)
-		backing.texture = texture
-		ns.settingsBacking = backing -- (for the checks: FavStarsTest's cameratabs)
-	end
-	if backing then backing:SetShown(on) end
-end
-end
+-- (No backing of our own under the pages: a solid one, 2026-12-06, was taken
+-- out 2026-12-10, the user: "i dont think i like it". Our pages sit on the
+-- game's own 80% window, as its pages do; what's behind shows through there
+-- too.)
 function ns.WatchSettingsCanvas(canvas)
 	local shown = ns.shownSettingsCanvases
-	canvas:HookScript("OnShow", function(self)
-		shown[self] = true
-		ns.SettingsBacking()
-	end)
+	canvas:HookScript("OnShow", function(self) shown[self] = true end)
 	canvas:HookScript("OnHide", function(self)
 		shown[self] = nil
-		ns.SettingsBacking()
 		-- (Closed: every ns.SettingsGate asks again, Core.lua. One asked only
 		-- while it was shut would keep its answer from before.)
 		if not next(shown) and ns.BumpSettings then ns.BumpSettings() end
@@ -1971,7 +1941,6 @@ function ns.WatchSettingsCanvas(canvas)
 	-- shown it would count as open till first shown and hidden there.)
 	if canvas:GetParent() and canvas:IsVisible() then
 		shown[canvas] = true
-		ns.SettingsBacking()
 	end
 end
 
