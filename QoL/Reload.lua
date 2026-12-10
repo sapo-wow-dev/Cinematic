@@ -501,7 +501,11 @@ end
 
 function ns.PopupVisible(which)
 	if padPopup and padPopup:IsShown() and padPopup.which == which then return padPopup end
-	return StaticPopup_Visible and StaticPopup_Visible(which) or nil
+	-- (The game's dialog frame, as ours: StaticPopup_Visible gives its name
+	-- first, the frame second. Till 2026-12-10 the name went out, run q1c78.)
+	if not StaticPopup_Visible then return nil end
+	local _, dialog = StaticPopup_Visible(which)
+	return dialog
 end
 
 -- Asks to reload (a popup with Reload, covered on Forever), or reloads

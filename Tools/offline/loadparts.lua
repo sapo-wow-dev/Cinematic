@@ -123,7 +123,7 @@ StaticPopup_Hide = function() popup._shown = false end
 StaticPopup_FindVisible = function() return popup._shown and popup or nil end
 -- (ns.PopupVisible asks this: the stand-in's own stub answered a table, so
 -- the box read as up after Undo hid it.)
-StaticPopup_Visible = function() return popup._shown and popup or nil end
+StaticPopup_Visible = function(which) if popup._shown then return which, popup end end -- (the game's: name, frame)
 
 local problems = {}
 -- (quick: Visions as if new, not proven yet.)

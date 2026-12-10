@@ -424,6 +424,38 @@ local function Stack(anchor, kind, inline)
 	return stack
 end
 
+-- Name Style's warning (2026-12-10, the user: "most people might not know or
+-- realize we need this to make a lot happen"): a click turning off a switch
+-- names' look needs (Name Style's own, the Names icon's, Enable Style) while
+-- names are styled asks first. Every switch click comes here (a box, a page's
+-- header switch, a hub card's Off, an icon's right-click: they all click the
+-- box); profiles, Reset, migrations and tests set the key and never ask.
+-- (Per click on a box: one table read, NameStyleOn's few more for these three.)
+local NAME_STYLE_GATES = { plateNameStyle = true, handleNames = true, styleGeneral = true }
+-- Whether turning key off now unstyles names: each of the three is needed
+-- (Core.lua ns.NameStyleOn), so any one off while it says on does.
+function ns.NamesOffWouldUnstyle(key, value)
+	if value or not NAME_STYLE_GATES[key] or not ns.NameStyleOn then return false end
+	return ns.NameStyleOn() and true or false
+end
+local function AskNamesOff(cb, apply)
+	cb:SetChecked(true) -- (on till the answer)
+	StaticPopupDialogs.CINEMATIC_NAMES_OFF = {
+		text = L["Names over heads go back to the game's own text: no name colors or styled guild lines, and in CineMode their size changes with distance again. Turn it off?"],
+		button1 = L["Turn off"], button2 = L["Keep"],
+		OnAccept = function()
+			cb:SetChecked(false)
+			apply(false)
+			if ns.RefreshOptions then ns.RefreshOptions() end -- (Refresh: made below this)
+			if ns.PaintHeaderSwitches then ns.PaintHeaderSwitches() end
+			if ns.PaintPageSwitches then ns.PaintPageSwitches() end
+			if ns.RefillOverview then ns.RefillOverview() end
+			if ns.NameStyleOffNote then ns.NameStyleOffNote() end
+		end,
+		timeout = 0, whileDead = true, hideOnEscape = true,
+	}
+	ns.ShowPopup("CINEMATIC_NAMES_OFF")
+end
 local function Check(parent, key, label, tip, onChange)
 	local cb = ns.SkinCheck(CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate"))
 	cb:SetSize(26, 26)
@@ -440,6 +472,9 @@ local function Check(parent, key, label, tip, onChange)
 
 	cb:SetScript("OnClick", function(self)
 		local value = self:GetChecked() and true or false
+		if ns.NamesOffWouldUnstyle(key, value) then
+			return AskNamesOff(self, function(v) if onChange then onChange(v) else KeyPut(key, v) end end)
+		end
 		if onChange then onChange(value) else KeyPut(key, value) end
 	end)
 	cb.Refresh = function(self) self:SetChecked(KeyGet(key)) end
@@ -5125,6 +5160,11 @@ do
 	end
 	-- (Whether a page shows its off card in place of itself, by its English
 	-- name; nil: no such page. Tools/offline/modules.lua, /cine debug loadparts.)
+	-- (Name Style's, 2026-12-10: its warning popup's words, as the card
+	-- stands where the page's own note would be. English: L[] as painted.)
+	local OFF_CARD_LINES = {
+		["Name Style"] = "While it's off, names over heads use the game's own text: no name colors or styled guild lines, and in CineMode their size changes with distance.",
+	}
 	function ns.PageOffCardWanted(name)
 		local tile = byName[name]
 		if not tile then return nil end
@@ -5180,8 +5220,12 @@ do
 			card.button.cvar = nil
 			local name = L[tile.switchLabel or switch.name or tile.label or tile.english]
 			card.title:SetText("|cffff5a40" .. L["%s is off"]:format(name) .. "|r")
-			card.text:SetText(stuck and L["Off with the General page's switch."]
-				or L["Turn it on to see and change its settings."])
+			-- (A page whose being off costs more than its own look says what:
+			-- OFF_CARD_LINES, by its English name, after the usual line.)
+			local line = stuck and L["Off with the General page's switch."]
+				or L["Turn it on to see and change its settings."]
+			local more = OFF_CARD_LINES[tile.english]
+			card.text:SetText(more and (line .. " " .. L[more]) or line)
 			card.button:SetText(L["Turn on %s"]:format(name))
 		end
 		-- (as wide as its words: Turn on Combat Text Style ran past its edges)
@@ -5194,6 +5238,7 @@ do
 		card.button:ClearAllPoints()
 		card.button:SetPoint("RIGHT", -12, 0)
 		ns.offCardBox = card.box -- (the tests': the card as it shows)
+		ns.offCardText = card.text -- (its line: /cine debug namesoffwarn)
 		card.box:SetHeight(height)
 		-- A page split into tabs (HUD, Gamepad, Cursor) keeps them over the
 		-- card, still clickable, so the other tabs' pages are a click away.
@@ -6944,6 +6989,10 @@ local function CreateRevealPanel()
 	-- one of its buttons. (Rows made again on every pick and show till
 	-- 2026-12-06.) canvas.hubLists: the checks' (Tools/offline/hubcards.lua).
 	canvas.hubLists = {}
+	-- (After the Name Style warning's Turn off, its cards' Off and On again.)
+	function ns.RefillOverview()
+		if FillOverview and overview:IsVisible() then FillOverview() end
+	end
 	function FillOverview()
 		if not ns.GetDB() then return end
 		local index = math.min(picked, #SECTIONS)
@@ -13462,9 +13511,39 @@ local function CreateNameStylePanel()
 	end
 	local function On(db) return db.plateNameStyle end
 
+	-- (While names aren't styled, by this switch or one over it: what that
+	-- leaves out, under the title, 2026-12-10. 1 px tall while hidden, so the
+	-- page under it moves only while it shows. Read as the page shows and after
+	-- a change, never per frame.)
+	local offNote = CreateFrame("Frame", nil, content)
+	offNote:SetPoint("TOPLEFT", subtitle, "BOTTOMLEFT", 0, 0)
+	offNote:SetSize(480, 1)
+	local offText = offNote:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	offText:SetPoint("TOPLEFT", 0, -10)
+	offText:SetWidth(480)
+	offText:SetJustifyH("LEFT")
+	offText:SetTextColor(1, 0.55, 0.3)
+	offText:SetText(L["Off: names over heads use the game's own text, with no name colors or styled guild lines, and in CineMode their size changes with distance."])
+	offText.searchSkip = true
+	function ns.NameStyleOffNote()
+		local off = not (ns.NameStyleOn and ns.NameStyleOn())
+		offText:SetShown(off)
+		offNote:SetHeight(off and offText:GetStringHeight() + 10 or 1)
+	end
+	ns.nameStyleOffText = offText -- (Tools/offline/namesoffwarning.lua)
+	offNote:SetScript("OnShow", function() ns.NameStyleOffNote() end)
+	ns.NameStyleOffNote() -- (made with its page on screen: no OnShow till it shows again)
+	-- (With the page's controls too: a profile switched or a switch over it
+	-- flipped while the page is open. A plain table: Refresh only.)
+	controls[#controls + 1] = { owner = offNote, debugName = "Name Style off note",
+		Refresh = function() ns.NameStyleOffNote() end }
+
 	-- (Its switch: names as this page says, or as the plates draw them.)
 	local switch = PageSwitch(content, "plateNameStyle", L["Enable Page"],
-		L["Names look as this page says. When it's off, they look the way the nameplate draws them."], subtitle, Changed)
+		L["Names look as this page says. When it's off, they look the way the nameplate draws them."], offNote, function()
+			Changed()
+			ns.NameStyleOffNote()
+		end)
 
 	-- (Everything below is made the first time the page is needed, not at
 	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Not indented a

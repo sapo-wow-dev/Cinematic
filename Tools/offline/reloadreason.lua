@@ -21,7 +21,7 @@ local function Install()
 	StaticPopupDialogs = {}
 	StaticPopup_Show = function(which, text) shown[which] = text end
 	StaticPopup_Hide = function(which) shown[which] = nil end
-	StaticPopup_Visible = function(which) return shown[which] ~= nil end
+	StaticPopup_Visible = function(which) if shown[which] ~= nil then return which, {} end end -- (the game's: name, frame)
 	C_EditMode = { GetLayouts = function() return { layouts = {}, activeLayout = 1 } end,
 		SetActiveLayout = function() end }
 	-- luacheck: pop

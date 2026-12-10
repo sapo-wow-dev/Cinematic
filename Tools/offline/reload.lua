@@ -205,7 +205,8 @@ do
 		hideOnEscape = true, timeout = 0,
 	}
 	for k in pairs(popups) do popups[k]:Hide() end
-	StaticPopup_Visible = function(which) return StaticPopup_FindVisible(which) end -- luacheck: ignore 121
+	-- (As the game's: the dialog's name, then the frame.)
+	StaticPopup_Visible = function(which) local d = StaticPopup_FindVisible(which) if d then return which, d end end -- luacheck: ignore 121
 	StaticPopup_Hide = function(which) local d = popups[which] if d then d:Hide() end end -- luacheck: ignore 121
 	local f = ns.ShowPopup("TEST_PAD", "x", "y", 7)
 	-- (Hide runs OnHide, as the game's does; the stand-in's doesn't.)
