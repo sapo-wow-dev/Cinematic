@@ -9,7 +9,9 @@
 -- first look) or 0.3125 s after (after it, within the event's 0.5 s settle),
 -- or nothing changes. The word: an event fact asked again on its event
 -- (resting), one that waits for the facts' hold (dnd: polledBefore), or a
--- place word (dungeon: ZONE_CHANGED_NEW_AREA, ns.placeWatch's settle). The
+-- place word (dungeon: ZONE_CHANGED_NEW_AREA, ns.placeWatch's settle), or an
+-- answer said changed with no game event (ns.EventFactChanged: /cine debug
+-- commands, Dev/EventFactsTest.lua; fix card 2026-12-10-event-fact-changed.md). The
 -- facts' hold short (0.1 s) or long (0.5 s, ns.SlowChecks); other code
 -- working the facts out every frame (the nameplates) or only the watch.
 -- Each cell: whether the watch woke the pass for the word (seen), or not
@@ -48,6 +50,8 @@ local KIND = {
 	eventfact = { word = "resting", event = "PLAYER_UPDATE_RESTING" },
 	heldfact = { word = "dnd", event = "PLAYER_FLAGS_CHANGED", unit = "player" },
 	zone = { word = "dungeon", event = "ZONE_CHANGED_NEW_AREA" },
+	-- (No game event: ns.EventFactChanged, as a debug command or the kit's test says an answer changed.)
+	changed = { word = "resting", changed = "resting" },
 }
 local STEP, WATCH_STEPS = 1 / 16, 4
 -- Only these words named (a rule each): the cell's state, nothing else asking for looks.
@@ -67,7 +71,10 @@ local function Frame(changeAt, kind)
 		if wake then woke[#woke + 1] = wake end
 	end
 end
-local function Fire(kind) wow.Fire(kind.event, kind.unit) end
+local function Fire(kind)
+	if kind.changed then return ns.EventFactChanged(kind.changed) end
+	wow.Fire(kind.event, kind.unit)
+end
 local function Frames(n, changeAt, kind)
 	for _ = 1, n do Frame(changeAt, kind) end
 end
@@ -76,7 +83,7 @@ Matrix.Run({
 	name = "facts-look",
 	fixed = { client = client },
 	dims = {
-		{ "kind", { "eventfact", "heldfact", "zone" } },
+		{ "kind", { "eventfact", "heldfact", "zone", "changed" } },
 		{ "answer", { "with", "soon", "settling", "none" } },
 		{ "hold", { "short", "long" } },
 		{ "others", { "frame", "none" } },

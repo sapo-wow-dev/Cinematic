@@ -3,7 +3,7 @@ Fix: after an event, the facts watch looked once at the evented rule words; an a
 Found by: release review (checkup 2026-12-09, b091cb5f)
 Code: Frames.lua: tickTables.FactsLookDue, ns.FramesWatch, ns.eventFacts.watch's OnEvent, tickTables.FactsUnhold (new)
 Clients: both
-Base: d66e9659
+Base: 3ce81575^
 
 ## Before / after
 - Before: standing still, out of a fight, with a rule naming an evented word (resting, dnd, dungeon...): its event came, the watch looked once at its next run (within 0.25 s). If the game's answer came after that look, or the facts were held from just before the event (0.1 s, 0.5 s with the slow checks), the change was never compared, and the pass wasn't woken: the frame or effect stayed as before till the next event of that word, a move or something else waking the pass (the safety timer, 5 s in CineMode, only for the pass, not the effects' rows).

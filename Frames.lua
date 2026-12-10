@@ -5841,26 +5841,36 @@ do
 	end
 	-- An entry's answer may have changed (its event; a debug command such as
 	-- /cine debug group): asked again on the next working out. nil: every entry.
+	-- (An entry asked again till till: when a rule names one of its words, the facts watch looks
+	-- while it settles too, tickTables.FactsLookDue. A few lookups, nothing made.)
+	function tickTables.FactsSettle(entry, till)
+		if till > tickTables.factsSettleTill then
+			local used = ns.factsUsed
+			for _, field in ipairs(entry.fields) do
+				if used[field] then tickTables.factsSettleTill = till break end
+			end
+		end
+	end
 	function ns.EventFactChanged(name)
 		local till = GetTime() + ns.eventFacts.settle
 		for _, entry in ipairs(ns.eventFacts.list) do
-			if name == nil or entry.name == name then entry.fresh, entry.settleTill = false, till end
+			if name == nil or entry.name == name then
+				entry.fresh, entry.settleTill = false, till
+				tickTables.FactsSettle(entry, till)
+			end
 		end
 		factsAt = nil
+		-- (And the watch looks at the words next, as after a game event: it didn't, so a debug
+		-- command's or the kit test's change went unseen by it till the word's next event.)
+		tickTables.factsEvented = true
 	end
 	ns.eventFacts.watch:SetScript("OnEvent", function(_, event)
 		local till = GetTime() + ns.eventFacts.settle
 		local now = false
-		local used = ns.factsUsed
 		for _, entry in ipairs(ns.eventFacts.byEvent[event] or {}) do
 			entry.fresh, entry.settleTill = false, till
 			now = now or not entry.polledBefore
-			-- (A word a rule names: the watch looks while it settles too, tickTables.FactsLookDue.)
-			if till > tickTables.factsSettleTill then
-				for _, field in ipairs(entry.fields) do
-					if used[field] then tickTables.factsSettleTill = till break end
-				end
-			end
+			tickTables.FactsSettle(entry, till)
 		end
 		tickTables.factsEvented = true -- (the watch looks at the words next: tickTables.FactsLookDue)
 		if ns.DirectorFactsEvent then ns.DirectorFactsEvent(event, false) end -- (as above: its entries' words)
