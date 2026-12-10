@@ -2,8 +2,9 @@
 -- on the stand-in, each case a fresh load:
 --   new      a new install: "My setup" from the defaults, page 1 on but the
 --            Shoulder Cam, Auto Cams with every camera on (the chat camera's
---            NPC speech too, off and on again), every Vision off, Quality
---            of Life left out; closed with nothing on page 2: Visions left out,
+--            NPC speech too, off and on again), every Vision off but
+--            Teleport and Death, Quality of Life left out; those two
+--            switched off and closed: Visions left out,
 --            no reload asked; the letterbox fades in fights, up through them
 --            only with the Cinematic layout
 --   qolnew   Quality of Life off for a new install from its first session
@@ -351,9 +352,16 @@ do
 	Flip(ns, "auto")
 	Check("new: Auto Cams on again: every camera", ns.SlotPartMatches("camera", "all") and ScenesOff() == "",
 		ScenesOff())
-	local anyOn
-	for _, v in ipairs(W.Visions) do if db[v.setting] then anyOn = v.key end end
-	Check("new: every Vision off", anyOn == nil, anyOn)
+	-- (Every Vision off but Teleport and Death Vision, the user 2026-12-10;
+	-- Quest Vision, with no row here, off too.)
+	local anyOn = {}
+	for _, v in ipairs(W.Visions) do if db[v.setting] then anyOn[#anyOn + 1] = v.key end end
+	table.sort(anyOn)
+	Check("new: every Vision off but Teleport and Death", table.concat(anyOn, ",") == "death,tele",
+		table.concat(anyOn, ","))
+	Check("new: Quest Vision off", not db.questVision, tostring(db.questVision))
+	Check("new: Teleport and Death Vision's switches read on",
+		W.Rows().tele.control.on == true and W.Rows().death.control.on == true)
 	Check("new: Quality of Life left out", ns.ModuleWanted("qol") == false)
 	Check("new: on page 1", W.Page() == 1)
 	-- (Page 1's look, 2026-12-07: no line under a row, its words in its
@@ -549,6 +557,9 @@ do
 			and rel == W.Sub()
 			and (words or ""):find("^Each Vision changes what you see when something happens") ~= nil, words)
 	end
+	-- (Teleport and Death switched off here: no Vision on at the close.)
+	Flip(ns, "tele")
+	Flip(ns, "death")
 	Closed(ns)
 	Check("new: closed with no Vision on: Visions left out", ns.ModuleWanted("visions") == false)
 	Check("new: Cameras and Atmosphere kept", ns.ModuleWanted("cameras") and ns.ModuleWanted("atmosphere"))

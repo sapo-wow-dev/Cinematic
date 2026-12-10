@@ -2262,7 +2262,8 @@ end)
 -- profile of the player's own (a built-in's first change makes "My setup",
 -- as Customize does), so a player on Subtle, Balanced or Cinema sees their
 -- setup, not a reset. A new player starts on "My setup" from the defaults:
--- page 1 on but the Shoulder Cam, Auto Cams with every camera on, every Vision off.
+-- page 1 on but the Shoulder Cam, Auto Cams with every camera on, every Vision off
+-- but Teleport and Death Vision.
 -- (Quality of Life: a new install starts without it, Modules.lua.)
 -- Closing (the X, Escape, Done) keeps what's shown. Then a part with nothing
 -- on (no Vision; Cameras or Atmosphere with both rows switched off here) is left out from the
@@ -3475,7 +3476,8 @@ do
 	end
 
 	-- A new player's start: "My setup" from the defaults, page 1 on but the
-	-- Shoulder Cam, Auto Cams with every camera on, every Vision off, Quality of Life
+	-- Shoulder Cam, Auto Cams with every camera on, every Vision off but Teleport
+	-- and Death Vision, Quality of Life
 	-- left out from the next login. (Agreed to first on the window's opening
 	-- page, page 0, below: what Cinematic changes in the game.)
 	local function StartNewPlayer()
@@ -3495,10 +3497,13 @@ do
 		end
 		for _, v in ipairs(VISION_ROWS) do db[v.setting] = false end
 		-- (And the Visions with no row here, Quest and the dev copy's Range:
-		-- every Vision off, so the close can leave the part out.)
+		-- every Vision off, then the two below on.)
 		for _, v in ipairs(ns.VISION_LIST or {}) do
 			if v.part == "visions" then db[v.setting] = false end
 		end
+		-- (But Teleport and Death Vision: on for a new install, the user
+		-- 2026-12-10. Only here, so a player who installed before keeps theirs.)
+		db.teleportVision, db.deathScreen = true, true
 		db.shoulderCam = false
 		-- (The letterbox fades in fights: the Cinematic layout starts off, and
 		-- only with it are the bars up through fights, LetterboxInFights. The
