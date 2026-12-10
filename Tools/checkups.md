@@ -24,14 +24,14 @@ Read: 9 parts, +4421 -471 shipped lines; 74 commits (from v2.1.45: v2.1.46-48 we
 - [finding fixed ee30725e] Support/OneMoreQuest.lua:200 Apply restores only shown rows: a row OneMoreQuest hid while faded stays dim when reused (02f68438) -> restore hidden rows too (FadeRelative to 1)
 - [finding fixed 8b6c0747] UI/NodeSweep.lua:2623 risk: after login the quest widths are not built ahead until the next quest/group event; dots unmatched meanwhile (3163c4d6) -> WarmQuestWidths() when a build isn't whole out of fights
 - [finding fixed 8b6c0747] UI/NodeSweep.lua:2686 risk: after one dot ask the warm build runs on every quest/group/zone event with the sweep off -> gate WarmStep on the sweep's setting
-- [finding open] Visions/CardMoments.lua:490 risk: the error card's UIErrorsFrame:Clear() wipes other lines showing (quest "5/8") -> note it, or Clear only when nothing else was added lately
+- [finding fixed 4a3eba95] Visions/CardMoments.lua:490 risk: the error card's UIErrorsFrame:Clear() wipes other lines showing (quest "5/8") -> note it, or Clear only when nothing else was added lately
 - [finding fixed 2f9abb14] Visions/CardMoments.lua:441 risk (cost): each red line out of CineMode runs Fire and CardAllowed with the card ticked -> return before Fire with no letterbox up
 - [finding fixed a9c8bf30] Profiles/ShowMe.lua:1556 risk: stopping the Auto Cams demo partway leaves the zoom up to 4 yd out (9d4906c1) -> zoom back to zoomFrom in StopOrbit
 - [finding fixed 3aafa93e] Options.lua:3331 risk: GuideTint recolors Blizzard's and other addons' settings-list lines to their font color (10514891) -> return early for lines not ours
-- [finding open] Frames.lua FactsLookDue risk: the one look after an event misses late answers (settle 0.5 s) and held facts (b091cb5f) -> look while settling; skip the hold for the look
+- [finding fixed 3ce81575] Frames.lua FactsLookDue risk: the one look after an event misses late answers (settle 0.5 s) and held facts (b091cb5f) -> look while settling; skip the hold for the look
 - [finding open] Camera/Director.lua:465 risk, not known: asleep while moving, Skyriding/glide and swim/fly starts seen up to 1 s late (b39b6c81) -> a skyriding/swim replay
 - [finding open] Visions/Cards.lua:662 risk, not checked: a Ticker card and a centered card in one bar may overlap (3fcccd39) -> a Menu Lab or kit shot
-- [finding open] Visions/CardMoments.lua:551 risk, not known: the Explore index saved per account until a patch may keep a bad first walk (929ac971) -> faction in the key, no save of a short walk
+- [finding fixed 245b7d30] Visions/CardMoments.lua:551 risk, not known: the Explore index saved per account until a patch may keep a bad first walk (929ac971) -> faction in the key, no save of a short walk
 - [finding open] Visions/EmoteVision.lua:2626 risk, not known: Forever's "looking back" may miss your own wave if the line has the first name only (1471b74a) -> a Forever emote line
 - [finding open] nits: NodeSweep QuestWidthsCurrent(questWidthsFont) always true; WhyFeatures card order from pairs; OneMoreQuest table per Apply and name strings per call; OneMoreQuest plate mark lag on mouse leave; cameraHeldSeen after a lost release; Welcome raw OnUpdate (NoticeUpdate); ShowWelcomeNew re-Read resets touched; Alt+Z counts as a close; /cine why can't name bar-spot cards; CardsPage.lua:926 missing space; the big CineMode switch still square
 - [finding dropped] Camera/ShoulderCam.lua AuctionFrame via C_AuctionHouse.CloseAuctionHouse (Forever's API export has it)
@@ -74,14 +74,14 @@ Checks: 22 FAIL (prerelease 14:22, after the fixes)
 - [finding open] 06a68e49's subject says bannertip; it also holds the QoL test setup for addonlistall, ahdressup, chatcopybuttonrest, hubcards, pagebar and the hoverplate fix (dev-only, not rewritten)
 - [finding fixed 8b6c0747] UI/NodeSweep.lua:2623 risk: after login the quest widths are not built ahead until the next quest/group event; dots unmatched meanwhile (3163c4d6) -> WarmQuestWidths() when a build isn't whole out of fights
 - [finding fixed 8b6c0747] UI/NodeSweep.lua:2686 risk: after one dot ask the warm build runs on every quest/group/zone event with the sweep off -> gate WarmStep on the sweep's setting
-- [finding open] Visions/CardMoments.lua:490 risk: the error card's UIErrorsFrame:Clear() wipes other lines showing (quest "5/8") -> note it, or Clear only when nothing else was added lately
+- [finding fixed 4a3eba95] Visions/CardMoments.lua:490 risk: the error card's UIErrorsFrame:Clear() wipes other lines showing (quest "5/8") -> note it, or Clear only when nothing else was added lately
 - [finding fixed 2f9abb14] Visions/CardMoments.lua:441 risk (cost): each red line out of CineMode runs Fire and CardAllowed with the card ticked -> return before Fire with no letterbox up
 - [finding fixed a9c8bf30] Profiles/ShowMe.lua:1556 risk: stopping the Auto Cams demo partway leaves the zoom up to 4 yd out (9d4906c1) -> zoom back to zoomFrom in StopOrbit
 - [finding fixed 3aafa93e] Options.lua:3331 risk: GuideTint recolors Blizzard's and other addons' settings-list lines to their font color (10514891) -> return early for lines not ours
-- [finding open] Frames.lua FactsLookDue risk: the one look after an event misses late answers (settle 0.5 s) and held facts (b091cb5f) -> look while settling; skip the hold for the look
+- [finding fixed 3ce81575] Frames.lua FactsLookDue risk: the one look after an event misses late answers (settle 0.5 s) and held facts (b091cb5f) -> look while settling; skip the hold for the look
 - [finding open] Camera/Director.lua:465 risk, not known: asleep while moving, Skyriding/glide and swim/fly starts seen up to 1 s late (b39b6c81) -> a skyriding/swim replay
 - [finding open] Visions/Cards.lua:662 risk, not checked: a Ticker card and a centered card in one bar may overlap (3fcccd39) -> a Menu Lab or kit shot
-- [finding open] Visions/CardMoments.lua:551 risk, not known: the Explore index saved per account until a patch may keep a bad first walk (929ac971) -> faction in the key, no save of a short walk
+- [finding fixed 245b7d30] Visions/CardMoments.lua:551 risk, not known: the Explore index saved per account until a patch may keep a bad first walk (929ac971) -> faction in the key, no save of a short walk
 - [finding open] Visions/EmoteVision.lua:2626 risk, not known: Forever's "looking back" may miss your own wave if the line has the first name only (1471b74a) -> a Forever emote line
 - [finding open] nits: NodeSweep QuestWidthsCurrent(questWidthsFont) always true; WhyFeatures card order from pairs; OneMoreQuest table per Apply and name strings per call; OneMoreQuest plate mark lag on mouse leave; cameraHeldSeen after a lost release; Welcome raw OnUpdate (NoticeUpdate); ShowWelcomeNew re-Read resets touched; Alt+Z counts as a close; /cine why can't name bar-spot cards; CardsPage.lua:926 missing space; the big CineMode switch still square
 
@@ -94,7 +94,7 @@ Checks: 21 FAIL, none from this slice (all already open, below the new ones)
 - [flag decided: meant and told] Shoulder Cam's "Spot on screen" / "Spot zoomed out" are now "Side on screen" / "Side zoomed out", tooltips with them (a606a8f4, told in its subject; not on What's new)
 - [flag decided: meant, nothing seen] one more OnUpdate in Core.lua (11 -> 12): the smooth wheel zoom's frame, shown only while a scroll slides (a606a8f4)
 - [finding fixed] Camera/ShoulderCam.lua:3663 risk, not checked: Height on screen's tilt is given back at once on every pause (indoors, mount, Show in, yourself) while the offset eases, so the camera may jump (a606a8f4) -> ease the pad back with the pause blend; fixed in the Shoulder Cam page commit after c8420750: the pad eases with the offset to the tilt-off pad, then off (q3668: smooth in game, 18/18)
-- [finding open] nit: ShoulderCam.lua Height block builds ("%.2f"):format(...) on every ApplyShoulderCam while Height > 0 -> cache per height
+- [finding fixed 20c59257] nit: ShoulderCam.lua Height block builds ("%.2f"):format(...) on every ApplyShoulderCam while Height > 0 -> cache per height
 - still open, seen again: lazyaudit (frameKeysReset, styleThemeReach*), lazysearch (12 vs 12), platematch, findrank (cinematic bars), kitbatch8 favstars, loadparts, perftest, profilerreadout, simbench, simcalibrate, simcoverage, simgarbage, simturn, simturnchurn, unloadedtab, fix cards' matrices (266 FAIL of 486, was 759 of 484), touchpoints (250, was 238)
 
 ## 2026-12-10 48161d56..20c59257
