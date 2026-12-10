@@ -214,6 +214,160 @@ function ns.StyleLook(switchKey, off)
 	return (not off and ns.StyleOn(switchKey)) and pair.on or pair.off
 end
 
+-- Interface Style pages Off at the game's look (the user, 2026-12-10: "if a
+-- style section is just defaulting to the games we turn it off ... I would
+-- like it to show off ... to help reduce player visual impact of the addon").
+-- Only the Style hub's Interface band: General (themes, Overrides, Interface
+-- Recolor), the Visions' and Atmosphere's looks keep their switches as they
+-- are. Not Name Style (plateNameStyle): names stay on, the user's ask.
+-- Off draws the same as on here, so nothing a player sees changes: the
+-- page's switch just says what's true. Fix card
+-- Tools/audits/2026-12-10-interface-style-game-off.md.
+-- STYLE_GAME_OFF: each page's switch; its own file (or below) gives
+-- ns.styleChanges[switch], true while the page, on, changes anything from
+-- the game's look. Pages without one count as changed: never turned off.
+ns.STYLE_GAME_OFF = { "ufStyle", "prdStyle", "rfStyle", "abStyle", "cdmStyle", "combatTextStyle", "handlePlateStyle",
+	"bubblesStyle", "tooltipStyle", "minimapStyle" }
+ns.styleChanges = ns.styleChanges or {}
+-- Whether a page (on) changes anything; an error or no check counts as yes.
+function ns.StylePageChanges(switch)
+	local fn = ns.styleChanges[switch]
+	if not fn then return true end
+	local ok, changes = pcall(fn)
+	return not ok or changes and true or false
+end
+-- Unit Frames: its frames (UnitStyle.lua's kept answer: a look of the page's
+-- or the theme's on any frame), and the cast bars under it (its Cast Bars
+-- and Your Cast Bar tabs: PlateCastStyle.lua's, per kind of bar).
+ns.styleChanges.ufStyle = function()
+	if not (ns.UnitStyleLive and ns.PlateCastLive) then return true end
+	return ns.UnitStyleLive() or ns.PlateCastLive("TARGET") or ns.PlateCastLive("BOSS") or ns.PlateCastLive("PLAYER")
+end
+-- The rest: their own files' kept answers (Tools/inert-plan.md), the same
+-- the page's code goes by: while it's no the page already draws nothing.
+-- (Raid Frames' counts the theme's recolor too, and Combat Text's the
+-- game's numbers it holds.)
+for switch, name in pairs({ prdStyle = "PersonalStyleLive", rfStyle = "RaidStyleLive", tooltipStyle = "TooltipStyleLive",
+	minimapStyle = "MinimapStyleLive", combatTextStyle = "CombatTextStyleLive" }) do
+	ns.styleChanges[switch] = function()
+		local live = ns[name]
+		if not live then return true end
+		return live()
+	end
+end
+-- Action Bars: as ActionBarStyle.lua's Plan reads it (the game's outline and
+-- shape, empty slots' background, full opacity: nothing of ours on a button).
+ns.styleChanges.abStyle = function()
+	local look = ns.StyleLook("abStyle")
+	return ns.StyleBorder(look, "abEdge") ~= "game" or (look.abShape ~= nil and look.abShape ~= "game")
+		or look.abSlots == false or (tonumber(look.abAlpha) or 1) ~= 1
+end
+-- Chat bubbles: the game's bubble behind, its font, no outline, its size, its
+-- tail and full opacity (the edge only dresses a back of ours: Bubbles.lua's
+-- DressBubbleSkin).
+ns.styleChanges.bubblesStyle = function()
+	local look = ns.StyleLook("bubblesStyle")
+	return look.bubblesBack ~= "game" or (tonumber(look.bubblesAlpha) or 1) ~= 1 or look.bubblesTail == false
+		or (look.bubblesFont ~= nil and look.bubblesFont ~= "game") or (tonumber(look.bubblesOutline) or 0) ~= 0
+		or (tonumber(look.bubblesTextScale) or 1) ~= 1
+end
+-- Cooldown Manager: the ring draws either way (CooldownRing.lua), off with
+-- its defaults' look; so changed while any of the page's own settings isn't
+-- its default. Its keys found once (cdm..., but the switch).
+local cdmKeys
+ns.styleChanges.cdmStyle = function()
+	if not cdmKeys then
+		cdmKeys = {}
+		for key in pairs(ns.DEFAULTS) do
+			if type(key) == "string" and key:sub(1, 3) == "cdm" and key ~= "cdmStyle" then cdmKeys[#cdmKeys + 1] = key end
+		end
+	end
+	local look = ns.StyleLook("cdmStyle")
+	for _, key in ipairs(cdmKeys) do
+		local value, default = look[key], ns.DEFAULTS[key]
+		if type(default) ~= "table" and value ~= default then return true end
+	end
+	return false
+end
+-- Nameplates: everything under its switch (Quick, Layout, Smart's marks,
+-- each kind's colors, its bars and cast bars), each as its own code asks.
+-- (A part's check not there, its file not loaded: counted as changed.)
+ns.styleChanges.handlePlateStyle = function()
+	local db = ns.db
+	if not (ns.PlateHealthLive and ns.PlateCastLive and ns.PlateDefaultColoursOn and ns.PlateNameAlpha) then return true end
+	if ns.PlateHealthLive() or ns.PlateCastLive("PLATE") or ns.PlateDefaultColoursOn() then return true end
+	if ns.PlateNameAlpha() < 1 then return true end
+	if db.plateAuraNumbers == false then return true end
+	if ns.PlateQuickThemeNow then
+		local key, edited = ns.PlateQuickThemeNow()
+		if key ~= "game" or edited then return true end
+	end
+	-- (Layout, Forever: any part moved, or crowd control centered. Asked from
+	-- its settings, not PlateLayout.lua's kept answer: that waits for a plate.)
+	if not ns.isRetail and ns.StyleOn("plateLayout") and ns.PlateLayoutData and ns.PlateLayoutMoves then
+		local data = ns.PlateLayoutData()
+		if type(data) == "table" then
+			local layouts = { data.all }
+			for _, kind in ipairs(ns.PLATE_LAYOUT_KINDS or {}) do
+				local own = data[kind]
+				if type(own) == "table" and own.own then layouts[#layouts + 1] = own end
+			end
+			for _, layout in ipairs(layouts) do
+				if type(layout) == "table" then
+					if ns.PlateLayoutMoves(layout) then return true end
+					local crowd = type(layout.parts) == "table" and layout.parts.crowd
+					if type(crowd) == "table" and crowd.center == true then return true end
+				end
+			end
+		end
+	end
+	-- (Smart's marks: the target arrow on in any row, or a row with a look of its own.)
+	if ns.StyleOn("plateMarks") then
+		for key, value in pairs(db) do
+			if value == true and type(key) == "string" and key:sub(1, 5) == "plate" and key:sub(-15) == "PartTargetArrow" then
+				return true
+			end
+		end
+		if ns.PlateRowHasLook then
+			for _, kind in ipairs(ns.TargetMarkOrder and ns.TargetMarkOrder() or {}) do
+				if ns.PlateRowHasLook(kind) then return true end
+			end
+			if ns.PlateRowHasLook("others") then return true end
+		end
+	end
+	return false
+end
+
+-- Turns off each of those pages that's on and changes nothing (only: a set
+-- of switches to look at, else all). Nothing drawn changes; the caller
+-- refreshes as it does after its own writes. Not in a fight (a page going
+-- off puts the game's frames back) nor with Style left out or Enable Style
+-- off (each reads off then anyway). Gives whether any went off.
+-- Called: once at login after the update (Core.lua), a profile loaded or
+-- reset (Profiles.lua), The game's theme picked (StyleThemes.lua), a page's
+-- Default (Options.lua's ResetPage) and the welcome window's Cinematic
+-- layout off (only the pages it turned on, Welcome.lua).
+-- Cost: on those only, never per frame: a settings bump and each page's
+-- own check (a few dozen settings; Nameplates' marks walk the saved
+-- settings once, about 8000 keys, no garbage but the layouts' small list).
+function ns.SettleStyleToGame(reason, only)
+	local db = ns.db
+	if not db or db.styleGeneral == false or not ns.StyleOn(nil, db) then return false end
+	if InCombatLockdown and InCombatLockdown() then return false end
+	if ns.BumpSettings then ns.BumpSettings() end -- (each page's kept answer asked again)
+	local turned
+	for _, switch in ipairs(ns.STYLE_GAME_OFF) do
+		if (not only or only[switch]) and db[switch] == true and ns.StyleOn(switch, db) and not ns.StylePageChanges(switch) then
+			db[switch] = false
+			turned = (turned and turned .. " " or "") .. switch
+		end
+	end
+	if not turned then return false end
+	if ns.BumpSettings then ns.BumpSettings() end
+	if ns.Log then ns.Log("state", ("style pages at the game's look turned off (%s): %s"):format(tostring(reason), turned)) end
+	return true
+end
+
 -- A page's border as look says (key: its border setting): "game", "none",
 -- "colored" (Tooltips: the unit's or item's color) or "line", then a line's
 -- thickness and color. Thin and Thick: 1 and 2 pixels, in thinColor (black

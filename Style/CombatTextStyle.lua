@@ -129,6 +129,8 @@ end)
 gate.Holds, gate.HoldsAgain = ns.SettingsGate(function()
 	return PageOn() and not gate.AllGame()
 end)
+-- (StylePages.lua's ns.SettleStyleToGame: the page changes anything, its numbers or the game's held.)
+ns.CombatTextStyleLive = function() return gate.Live() or gate.Holds() end
 
 local function On()
 	return gate.Live() and not ns.combatTextBlocked

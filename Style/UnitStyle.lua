@@ -55,7 +55,7 @@ function ns.PreviewAnchorCheck(unit)
 end
 
 local DEFAULTS = ns.DEFAULTS
-DEFAULTS.ufStyle = true
+DEFAULTS.ufStyle = false -- (off to start, the game's look: StylePages.lua's STYLE_GAME_OFF)
 
 -- Whether the game draws the party as raid frames (retail's Edit Mode
 -- setting, the classic clients' useCompactPartyFrames): then the Party tab

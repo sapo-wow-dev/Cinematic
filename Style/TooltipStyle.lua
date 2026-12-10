@@ -12,7 +12,7 @@ ns.Module("style", function() -- (the rest of this file: only with Style loaded,
 local L = ns.L
 
 local DEFAULTS = ns.DEFAULTS
-DEFAULTS.tooltipStyle = true          -- the page's switch (off: these defaults, whatever it's set to)
+DEFAULTS.tooltipStyle = false         -- the page's switch (off: these defaults, whatever it's set to; off to start, the game's look: StylePages.lua's STYLE_GAME_OFF)
 DEFAULTS.tooltipBack = "game"         -- the background: "game", "dark" or "custom" (tooltipBackR/G/B)
 DEFAULTS.tooltipBackR, DEFAULTS.tooltipBackG, DEFAULTS.tooltipBackB = 0.1, 0.08, 0.16
 DEFAULTS.tooltipAlpha = 1             -- ...its opacity
@@ -79,6 +79,7 @@ end)
 local BarLive, BarLiveAgain = ns.SettingsGate(function()
 	return ns.StyleOn("tooltipStyle") and BarDressed(Look())
 end)
+ns.TooltipStyleLive = Live -- (StylePages.lua's ns.SettleStyleToGame: the page changes anything)
 
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local DARK = { 0.03, 0.03, 0.04 }

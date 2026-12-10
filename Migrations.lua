@@ -7055,6 +7055,71 @@ function ns.ShoulderHeightOldForImport(settings)
 	if type(settings) == "table" and settings.shoulderCamHeight == nil then settings.shoulderCamHeight = 0 end
 end
 
+-- The Style hub's Interface pages (Unit Frames, Personal Resources, Raid
+-- Frames, Action Bars, Cooldown Manager, Nameplates, Chat Bubbles, Tooltips,
+-- Minimap) Off to start since 2026-12-10 (StylePages.lua's STYLE_GAME_OFF,
+-- the user: "if a style section is just defaulting to the games we turn it
+-- off"): each on before. A saved profile copy holds only what differed from
+-- its base, so one unset there meant on: on, written there, so a page you
+-- dressed keeps its look (loading the profile then turns those still at the
+-- game's look off: Profiles.lua). Its base by the old defaults, as Text on
+-- You's step: a built-in's own off stays. The live settings hold every switch
+-- already (every default is written at login): their pages at the game's look
+-- go off once, at login, after the profile's loaded (ns.StyleGameOffOnce,
+-- Core.lua). Not reset points nor backups: a Reset or a restore brings the new
+-- defaults where it's silent, as the other steps. Only with Style loaded
+-- (ufStyle is its): left out, done once it's back; a new install's never.
+-- Cost: once ever, one base worked out per saved profile.
+-- Card Tools/audits/2026-12-10-interface-style-game-off.md.
+-- (db: the saved settings; Tools/offline/stylegameoffmatrix.lua hands in pretend ones.)
+function ns.StyleGameOffForOld(db)
+	local old = {}
+	for _, key in ipairs(ns.STYLE_GAME_OFF or {}) do
+		-- (Combat Text Style: off to start before too.)
+		if key ~= "combatTextStyle" and ns.DEFAULTS[key] ~= nil then old[key] = true end
+	end
+	local function Pin(store, name)
+		if type(store) ~= "table" then return end
+		local ok, base = pcall(ns.RawProfileBase, name, old)
+		if not (ok and type(base) == "table") then base = old end
+		for key in pairs(old) do
+			if store[key] == nil and base[key] == true then store[key] = true end
+		end
+	end
+	for name, copy in pairs(type(db.profiles) == "table" and db.profiles or {}) do
+		Pin(type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy, name)
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.styleGameOffCopiesV1 then return end
+	if not ns.newInstall then
+		if ns.DEFAULTS.ufStyle == nil then return end -- (Style left out: once it's back)
+		ns.StyleGameOffForOld(ns.db)
+	end
+	ns.db.styleGameOffCopiesV1 = true
+end
+-- A shared profile code from before (Share.lua's defaultsSince under
+-- 20261210) left those switches out while on: on where it has none, as a
+-- saved copy above (the profile's load then turns the ones at the game's look
+-- off). Only switches this copy has (ns.DEFAULTS). Cost: once per import.
+function ns.StyleGameOffForImport(settings)
+	if type(settings) ~= "table" then return end
+	for _, key in ipairs(ns.STYLE_GAME_OFF or {}) do
+		if key ~= "combatTextStyle" and settings[key] == nil and ns.DEFAULTS[key] ~= nil then settings[key] = true end
+	end
+end
+-- The live settings' half, at login (Core.lua's PLAYER_LOGIN), once the
+-- character's profile is in: each of those pages on and at the game's look,
+-- off. Not in a fight (asked again at the next login), nor before the step
+-- above ran (Style left out).
+function ns.StyleGameOffOnce()
+	local db = ns.db
+	if not db or db.styleGameOffV1 or not db.styleGameOffCopiesV1 then return end
+	if InCombatLockdown and InCombatLockdown() then return end
+	if not ns.newInstall and ns.SettleStyleToGame then ns.SettleStyleToGame("update") end
+	db.styleGameOffV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

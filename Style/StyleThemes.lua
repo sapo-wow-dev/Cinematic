@@ -109,8 +109,12 @@ end
 
 -- The pages a theme dresses: on with it, whatever the profile has. (The game's
 -- theme leaves them as the profile has them.)
+-- (The minimap and the nameplates too since 2026-12-10: their switches start
+-- off now, as the game's look, and a theme dresses both: the minimap's ring
+-- only with one, the plates following it on "main". The plates only while
+-- the Pages tab's Plates is on: PART_PATTERNS.)
 local SWITCHES = { "ufStyle", "rfStyle", "prdStyle", "tooltipStyle", "bubblesStyle", "abStyle", "plateCastStyle",
-	"questTalkStyled", "questItemStyle", "rollStyle" }
+	"questTalkStyled", "questItemStyle", "rollStyle", "minimapStyle", "handlePlateStyle" }
 -- (Range Hint's: dev copy only, its settings there alone, Visions/RangeHint.lua.)
 if ns.DEFAULTS.rangeHintColorBy ~= nil then SWITCHES[#SWITCHES + 1] = "rangeHintStyle" end
 
@@ -1151,7 +1155,7 @@ local PART_PATTERNS = {
 	{ "^uf", "Frames" }, { "^rf", "Frames" }, { "^prd", "Frames" }, { "^styleOver_unitPart", "Frames" },
 	{ "^tooltip", "Panels" }, { "^bubbles", "Panels" },
 	{ "^ab", "Bars" }, { "^styleOver_barArt", "Bars" },
-	{ "^plateCast", "Casts" },
+	{ "^plateCast", "Casts" }, { "^handlePlateStyle$", "Plates" },
 	{ "^card", "Visions" }, { "^deathBanner", "Visions" }, { "^questTalk", "Visions" }, { "^questItem", "Visions" }, { "^roll", "Visions" },
 	{ "^emote", "Visions" }, { "^damageVision", "Visions" }, { "^visionStyle", "Visions" },
 }
@@ -1211,6 +1215,19 @@ local function ThemeValue(key, settings, base)
 	return value
 end
 local function Base() return ns.ResetBase and ns.ResetBase() or ns.DEFAULTS end
+-- (The game's theme and the Interface pages' switches: not its to write or
+-- judge. Each is Off to start, as the game's look; a page you changed stays
+-- on, and one at the game's look is turned off after the pick
+-- (ns.SettleStyleToGame). Card 2026-12-10-interface-style-game-off.md.)
+local gameOffSet
+local function PlainSwitch(theme, key)
+	if not theme.plain then return false end
+	if not gameOffSet then
+		gameOffSet = {}
+		for _, each in ipairs(ns.STYLE_GAME_OFF or {}) do gameOffSet[each] = true end
+	end
+	return gameOffSet[key] == true
+end
 
 -- Everything back on after a pick.
 local function ShowTheme()
@@ -1298,7 +1315,7 @@ function ns.ApplyStyleTheme(key, noUndo)
 	db.styleTheme = key
 	local settings, base = SettingsOf(theme), Base()
 	for _, each in ipairs(keys) do
-		if Reached(each, db) then db[each] = ThemeValue(each, settings, base) end
+		if Reached(each, db) and not PlainSwitch(theme, each) then db[each] = ThemeValue(each, settings, base) end
 	end
 	-- (turnsOn: pages this theme switches on, Neon Coast's Combat Text Style. Kept
 	-- out of its settings, so another theme's pick never switches them off: one
@@ -1311,6 +1328,8 @@ function ns.ApplyStyleTheme(key, noUndo)
 	for each, value in pairs(theme.alsoSets or {}) do
 		if Reached(each, db) and not (each == "deathBannerStyle" and db[each] == "custom") then db[each] = value end
 	end
+	-- (The game's: each Interface page left at the game's look by it, off.)
+	if theme.plain and ns.SettleStyleToGame then ns.SettleStyleToGame("theme") end
 	ShowTheme()
 	return true
 end
@@ -1333,7 +1352,7 @@ function ns.StyleThemeEdited()
 	local settings, base = SettingsOf(theme), Base()
 	for _, key in ipairs(ThemeKeys()) do
 		-- (A part switched off on the Pages tab: not the theme's to judge.)
-		if Reached(key, db) then
+		if Reached(key, db) and not PlainSwitch(theme, key) then
 			local value, own = ThemeValue(key, settings, base), db[key]
 			if own == nil then own = "default" end
 			if value == nil then value = "default" end
@@ -1350,7 +1369,7 @@ local function EditsOver(theme)
 	if not (db and theme) then return edits end
 	local settings, base = SettingsOf(theme), Base()
 	for _, key in ipairs(ThemeKeys()) do
-		if Reached(key, db) then
+		if Reached(key, db) and not PlainSwitch(theme, key) then
 			local value, own = ThemeValue(key, settings, base), db[key]
 			if own ~= nil and own ~= value then edits[key] = own end
 		end

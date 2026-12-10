@@ -2650,15 +2650,52 @@ do
 	local function LetterboxInFights(cine)
 		if S.letterbox then ns.db.letterboxAlways = cine and true or false end
 	end
+	-- The Style pages the layout's looks are on: the nameplates' Quick theme
+	-- (Nameplates) and your cast bar's (Unit Frames, its Your Cast Bar tab).
+	-- Both start off since 2026-12-10, as the game's look (StylePages.lua's
+	-- STYLE_GAME_OFF): on with the layout, marked (welcomeStyleOn, not a
+	-- profile's setting, with the profile it was on). Off with it: only one it
+	-- turned on, on the same profile, and only while it's back at the game's
+	-- look (ns.SettleStyleToGame: a page you dressed since stays). A page you
+	-- turned on yourself is never touched. Cost: once per flip, two settings.
+	local LAYOUT_PAGES = { "handlePlateStyle", "ufStyle" }
+	-- (plates: the Quick theme's written, WoW Forever's Edit Mode layout of ours.)
+	local function LayoutPagesOn(plates)
+		local db = ns.db
+		for _, key in ipairs(LAYOUT_PAGES) do
+			if (plates or key ~= "handlePlateStyle") and ns.DEFAULTS[key] ~= nil and db[key] == false then
+				db[key] = true
+				db.welcomeStyleOn = type(db.welcomeStyleOn) == "table" and db.welcomeStyleOn or {}
+				db.welcomeStyleOn[key] = ns.ActiveProfile and ns.ActiveProfile() or true
+			end
+		end
+	end
+	local function LayoutPagesOff()
+		local db = ns.db
+		local marks = type(db.welcomeStyleOn) == "table" and db.welcomeStyleOn or nil
+		if not marks then return end
+		local here, only = ns.ActiveProfile and ns.ActiveProfile() or true, nil
+		for key, where in pairs(marks) do
+			if where == here then
+				only = only or {}
+				only[key] = true
+			end
+		end
+		db.welcomeStyleOn = nil
+		if only and ns.SettleStyleToGame then ns.SettleStyleToGame("welcome layout off", only) end
+	end
 	-- Layout: Cinematic's Edit Mode layout on, or your own.
 	function SET.layout(on)
 		S.layout = on and "cine" or "default"
 		LetterboxInFights(on)
 		ApplyLayout()
 		if LayoutRow() then ApplyBarGroups(on) end
+		if on then LayoutPagesOn(HasLayout()) end
 		-- (The Quick tab's theme: Forever's, retail has none of its rows.)
 		if HasLayout() then ApplyPlateTheme(on) end
 		ApplyCastTheme(on)
+		-- (After the themes went back to the game's: a page left at its look goes off.)
+		if not on then LayoutPagesOff() end
 	end
 	-- A part's master as its rows have it: on while any row is (a part off
 	-- coming on: its other row written off first, as it reads, so it doesn't

@@ -16,7 +16,7 @@ local _, hooksecurefunc, C_Timer = ns.TimedFile("Style/MinimapStyle.lua")
 ns.Module("style", function() -- (the rest of this file: only with Style loaded, Modules.lua)
 
 local DEFAULTS = ns.DEFAULTS
-DEFAULTS.minimapStyle = true -- the page's switch (Migrations.lua: off for anyone whose Interface Recolor was)
+DEFAULTS.minimapStyle = false -- the page's switch (Migrations.lua: off for anyone whose Interface Recolor was; off to start, the game's look: StylePages.lua's STYLE_GAME_OFF; a theme turns it on)
 DEFAULTS.mmSquare = false -- the minimap square (WoW Forever and classic clients; not retail, untested there)
 DEFAULTS.mmSquareBorderSize = 2 -- the border round the square minimap (0: none)
 DEFAULTS.mmBorderColor = "theme" -- theme (its ring color), black, white, gold or class
@@ -545,6 +545,7 @@ local Live, LiveAgain = ns.SettingsGate(function()
 		or look.mmHideZoom == true or look.mmHideZoneBar == true or look.mmHideDial == true
 		or look.mmHeaderInside == true
 end)
+ns.MinimapStyleLive = Live -- (StylePages.lua's ns.SettleStyleToGame: the page changes anything)
 local styled = false -- (the last pass was with a look of ours: the next puts it back)
 function ns.RefreshMinimapStyle()
 	local map = _G.Minimap

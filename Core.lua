@@ -982,7 +982,7 @@ DEFAULTS.plateInstanceFriendlyNPCs = "target"
 DEFAULTS.handlePlates = true -- the Nameplates page's master switch (off: the game's own options decide)
 -- The Target Indicator row's look (the Style hub's Nameplates page; see PlateParts).
 -- Its grid's Target row: whether it shows, and its look.
-DEFAULTS.handlePlateStyle = true -- (the Nameplates style icon's: its Default look; off, Smart and Cast Bars too)
+DEFAULTS.handlePlateStyle = false -- (the Nameplates style icon's: its Default look; off, Smart and Cast Bars too; off to start, the game's look: StylePages.lua's STYLE_GAME_OFF)
 DEFAULTS.plateMarks = true -- (Smart's rows, marks and their colors: under handlePlateStyle, 2026-11-17)
 DEFAULTS.handleNames = true -- (the Names icon's Show: CineMode's names over heads, apart from the plates, 2026-11-17)
 DEFAULTS.targetArrowShow = true
@@ -7074,6 +7074,7 @@ ticker:SetScript("OnEvent", ns.Profiled("Core events", function(self, event, arg
 		Guard(ns.RestoreMusicVolume)
 		Guard(ns.PruneBuiltInExtras)
 		Guard(ns.DefaultNewAddons) -- (Advanced Frames: supported addons installed since, the Default row's settings)
+		Guard(ns.StyleGameOffOnce) -- (the Style hub's Interface pages at the game's look off, once: Migrations.lua)
 		Guard(function() ns.wasOnTaxi = ns.OnTaxi() end) -- don't re-center after a /reload mid-flight
 		Guard(ns.RegisterChatPeek)
 		Guard(ns.HookCameraInput)

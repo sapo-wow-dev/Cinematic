@@ -15,7 +15,7 @@ ns.Module("style", function() -- (the rest of this file: only with Style loaded,
 local L = ns.L
 
 local DEFAULTS = ns.DEFAULTS
-DEFAULTS.abStyle = true    -- the page's switch (off: these defaults, whatever it's set to)
+DEFAULTS.abStyle = false   -- the page's switch (off: these defaults, whatever it's set to; off to start, the game's look: StylePages.lua's STYLE_GAME_OFF)
 DEFAULTS.abEdge = "game"   -- the outline: "game", "none", "thin", "thick", "colored" (the class's) or "custom"
 DEFAULTS.abEdgeSize = 2    -- ...Custom's thickness
 DEFAULTS.abEdgeR, DEFAULTS.abEdgeG, DEFAULTS.abEdgeB = 0.1, 0.1, 0.1

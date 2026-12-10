@@ -60,7 +60,7 @@ end
 -- defaults, whatever the page's set to). It works with the UI Manager's Chat
 -- bubbles page off too. Speech from behind you (Speech.lua) has it as well.
 local DEFAULTS = ns.DEFAULTS
-DEFAULTS.bubblesStyle = true
+DEFAULTS.bubblesStyle = false -- (off to start, the game's look: StylePages.lua's STYLE_GAME_OFF)
 DEFAULTS.bubblesBack = "game"   -- behind the words: "game" (the game's bubble), "dark", "custom" (bubblesBackR/G/B), "none"
 DEFAULTS.bubblesBackR, DEFAULTS.bubblesBackG, DEFAULTS.bubblesBackB = 0.2, 0.12, 0.3
 DEFAULTS.bubblesAlpha = 1       -- ...its opacity

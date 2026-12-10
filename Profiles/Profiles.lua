@@ -632,6 +632,15 @@ function ns.GameSettingsAgreed(after)
 end
 
 -- True once on that profile (false: no such profile, or in a fight).
+-- A profile loaded or reset: the Style hub's Interface pages it has on at the
+-- game's look, off (StylePages.lua's ns.SettleStyleToGame; a copy saved
+-- before 2026-12-10 had them on: Migrations.lua's ns.StyleGameOffForOld).
+-- Before the refresh, which then goes by it. Cost: a profile pick, the
+-- pages' own checks. (ns., not a local: the file's chunk near Lua's 200.)
+function ns.SettleProfileStyle(reason)
+	if ns.SettleStyleToGame then ns.SettleStyleToGame(reason) end
+end
+
 function ns.SetProfile(name)
 	if not ns.ProfileExists(name) then return false end
 	if ns.ProfileSwitchBlocked() then return false end
@@ -641,7 +650,10 @@ function ns.SetProfile(name)
 	local wasOff = LeaveOffState()
 	ns.db.profileChosen = true
 	if name == ns.ActiveProfile() then
-		if wasOff then Load(name) end
+		if wasOff then
+			Load(name)
+			ns.SettleProfileStyle("profile")
+		end
 		if first or wasOff then SettingsChanged() end -- (the first pick: Cinematic starts)
 		return true
 	end
@@ -653,6 +665,7 @@ function ns.SetProfile(name)
 	ns.SaveProfile()
 	Choose(name)
 	Load(name)
+	ns.SettleProfileStyle("profile")
 	local loaded = debugprofilestop()
 	SettingsChanged()
 	local applied = debugprofilestop() - loaded
@@ -1066,6 +1079,7 @@ function ns.ResetProfile()
 	-- personal resource display turned on again if the player had switched it off.)
 	for _, switch in ipairs(PROFILE_SWITCHES) do Marks()[switch.leftAlone] = nil end
 	Load(name)
+	ns.SettleProfileStyle("reset")
 	SettingsChanged()
 	return true
 end

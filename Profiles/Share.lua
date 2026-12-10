@@ -225,8 +225,9 @@ function ns.ExportProfile(name, longForm)
 		-- (Left out against the defaults of 2026-12-09 on: Smart Style's rows,
 		-- the Icons tab's, the Discovered and Zone cards. One without this is
 		-- from before: ReadSharedProfile, below, gives it the old ones.)
-		-- (20261210: Vertical offset 25%. One from before left it out at 0:
-		-- ns.ShoulderHeightOldForImport.)
+		-- (20261210: the Style hub's Interface pages Off to start. One from
+		-- before left them out as on: ns.StyleGameOffForImport. And Vertical
+		-- offset 25%: one from before left it out at 0, ns.ShoulderHeightOldForImport.)
 		defaultsSince = 20261210,
 	}
 	-- (A theme of yours is the account's, not the profile's: it goes along as
@@ -287,7 +288,11 @@ function ns.ReadSharedProfile(text)
 	-- old ones, those old ones, as saved profiles got them. Migrations.lua.
 	-- The checkup 2026-12-09.)
 	if data.defaultsSince == nil and ns.OldDefaultsForImport then ns.OldDefaultsForImport(data.settings) end
-	-- (One from before 2026-12-10: its Vertical offset left out at 0, the default before 25%. Migrations.lua.)
+	-- (One from before 2026-12-10: the Interface Style pages it left out were on.)
+	if (tonumber(data.defaultsSince) or 0) < 20261210 and ns.StyleGameOffForImport then
+		ns.StyleGameOffForImport(data.settings)
+	end
+	-- (And its Vertical offset left out at 0, the default before 25%. Migrations.lua.)
 	if (tonumber(data.defaultsSince) or 0) < 20261210 and ns.ShoulderHeightOldForImport then
 		ns.ShoulderHeightOldForImport(data.settings)
 	end

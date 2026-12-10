@@ -14,7 +14,7 @@ ns.Module("style", function() -- (the rest of this file: only with Style loaded,
 local L = ns.L
 
 local DEFAULTS = ns.DEFAULTS
-DEFAULTS.rfStyle = true
+DEFAULTS.rfStyle = false -- (off to start, the game's look: StylePages.lua's STYLE_GAME_OFF)
 
 local GROUPS = { { "RAID", "Raid" }, { "PARTY", "Party" }, { "ARENA", "Arena" } }
 

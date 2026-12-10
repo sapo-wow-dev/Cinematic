@@ -1633,6 +1633,10 @@ local function ResetPage(content, only)
 	if ns.RefreshQuestTrackerStyle then ns.RefreshQuestTrackerStyle() end
 	if ns.RefreshInterfaceRecolor then ns.RefreshInterfaceRecolor() end
 	if ns.ApplyGraphicsPlus then ns.ApplyGraphicsPlus() end
+	-- (A Style Interface page back at the game's look: its switch off, as it
+	-- starts. StylePages.lua's ns.SettleStyleToGame, 2026-12-10.)
+	local own = pageSwitches[content]
+	if own and own.key and ns.SettleStyleToGame then ns.SettleStyleToGame("page reset", { [own.key] = true }) end
 	Refresh()
 end
 

@@ -13,7 +13,7 @@ ns.Module("style", function() -- (the rest of this file: only with Style loaded,
 local L = ns.L
 
 local DEFAULTS = ns.DEFAULTS
-DEFAULTS.prdStyle = true             -- the page's switch (off: these defaults, whatever it's set to)
+DEFAULTS.prdStyle = false            -- the page's switch (off: these defaults, whatever it's set to; off to start, the game's look: StylePages.lua's STYLE_GAME_OFF)
 DEFAULTS.prdTexture = "general"      -- the bars' fill: "game" or a texture (ns.StyleTexturePath; general: General's)
 DEFAULTS.prdBorder = "general"       -- their border: "game", "none", "thin", "thick", "custom" (general: General's)
 DEFAULTS.prdBorderSize = 1           -- ...the line's thickness, in pixels

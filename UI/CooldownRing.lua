@@ -26,7 +26,7 @@ local WHITE = "Interface\\Buttons\\WHITE8X8"
 -- The look: Style > Cooldown Manager (Style/CdmStyle.lua; its switch cdmStyle).
 -- Defaults here, so the ring works with Style left out (Modules.lua).
 local DEFAULTS = ns.DEFAULTS
-DEFAULTS.cdmStyle = true
+DEFAULTS.cdmStyle = false -- (off to start: the ring's own look, its defaults; StylePages.lua's STYLE_GAME_OFF)
 DEFAULTS.cdmRingStyle = "pips" -- pips, smooth, liquid, bar
 DEFAULTS.cdmRingScale = 1.36 -- the ring's size to the icon's
 DEFAULTS.cdmRingTrack = 0.75 -- how dark the spent part shows (0: hidden)
