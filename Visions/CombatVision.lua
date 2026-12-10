@@ -405,6 +405,12 @@ local function Setup(cue, look, enter, width, height, scale, boss)
 	meta:ClearAllPoints()
 	local subText = boss and style ~= "none" and boss.sub or ""
 	local metaText = boss and style ~= "none" and not cue.barSide and boss.meta or ""
+	-- (A card with the same words over and under (Rested: under for the bar,
+	-- where the line over isn't drawn): off the bar, only the one over.)
+	if metaText ~= "" and not (issecretvalue and (issecretvalue(metaText) or issecretvalue(subText)))
+		and metaText == subText then
+		subText = ""
+	end
 	local subR, subG, subB = (r + 1) / 2, (g + 1) / 2, (b + 1) / 2
 	local metaR, metaG, metaB = 0.8, 0.78, 0.72
 	-- (The small lines' own font, size and color, where the look gives them.)
