@@ -594,6 +594,7 @@ local DEFAULTS = {
 	shoulderCamFollowCombatText = true, -- ...the game's floating combat text about you (each message as it's placed)
 	shoulderCamFramesStrength = 1, -- ...how far (1 = the worked-out place)
 	shoulderCamFramesHeight = 0, -- ...and lifted this many UI units (all of them), over your shoulder only
+	shoulderCamFramesFloor = 0, -- ...going down with Vertical offset no lower than this many UI units over the action bars' top
 	shoulderCamFollowCastHeight = 0,        -- ...each one's own lift on top (UI units, + up)
 	shoulderCamFollowPRDHeight = 0,
 	shoulderCamFollowEssentialHeight = 0,

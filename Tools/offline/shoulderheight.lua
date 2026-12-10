@@ -200,6 +200,91 @@ down = true
 for i = 2, #pads do if tonumber(pads[i]) > tonumber(pads[i - 1]) + 1e-9 then down = false end end
 Check(down and pads[#pads] == "0.20" and tonumber(pads[1]) > 0.25, ("then eased down to 0.20 (%s)"):format(table.concat(pads, " ")))
 
+-- Frames follow you's drop (2026-12-10, the user: "follow, with floor"): how
+-- much lower the tilt sits you, from rule forever.dynamicpitch.pad-curve's
+-- table (hundredths of half the screen), straight between, held past; the
+-- followed frames down by it as far as the tilt is in, no lower than the floor.
+local T = ns.ShoulderTilt
+local function Near(a, b) return math.abs(a - b) < 1e-6 end
+Check(Near(T.Drop(1, 8), 25.6) and Near(T.Drop(0.5, 8), 19.1) and Near(T.Drop(0, 8), 12.5)
+	and Near(T.Drop(0.25, 8), 15.8) and Near(T.Drop(1, 15), 37.7) and Near(T.Drop(0, 4), -9.5),
+	("drop at the measured points, and 25%% between 0.3 and 0.4 (8 yd: 100%% %.2f, 50%% %.2f, 25%% %.2f, 0%% %.2f)")
+	:format(T.Drop(1, 8), T.Drop(0.5, 8), T.Drop(0.25, 8), T.Drop(0, 8)))
+Check(Near(T.Drop(1, 11.5), 31.65) and Near(T.Drop(1, 2), 3.9) and Near(T.Drop(1, 30), 37.7) and Near(T.Drop(2, 8), 25.6),
+	("between zooms, held past the ends and past 100%% (11.5 yd %.2f, 2 yd %.2f, 30 yd %.2f)")
+	:format(T.Drop(1, 11.5), T.Drop(1, 2), T.Drop(1, 30)))
+local uiHeight = UIParent.GetHeight
+rawset(UIParent, "GetHeight", function() return 768 end)
+local kWas, hWas = T.k, T.height
+T.k, T.height = 1, 0.25
+Check(Near(T.Lift(8), -15.8 / 100 * 384), ("25%%, 8 yd, all the way in: down %.1f units"):format(-T.Lift(8)))
+Check(Near(T.Lift(8, 0.5), -15.8 / 100 * 384 * 0.5), "Follow strength 50%: half of it")
+T.k = 0.5
+Check(Near(T.Lift(8), -15.8 / 100 * 384 * 0.5), "the tilt half way in: half of it")
+T.k, T.height = 1, 1
+Check(Near(T.Lift(15), -37.7 / 100 * 384), ("100%%, 15 yd: the whole drop from Lift, %.1f (the floor's the follower's, Room)")
+	:format(T.Lift(15)))
+-- The floor (2026-12-10, the user: "a floor setting that defaults to action
+-- bars top"; a fixed 80 left the PRD over your legs at 25%, run qec03): Room,
+-- how far the frames may go down, from the lowest shown one's bottom to the
+-- highest bottom action bar's top plus Lowest point.
+local uiScale = UIParent.GetEffectiveScale
+rawset(UIParent, "GetEffectiveScale", function() return 1 end)
+local function Box(bottom, top, shown, scale)
+	return { IsVisible = function() return shown ~= false end, GetBottom = function() return bottom end,
+		GetTop = function() return top end, GetEffectiveScale = function() return scale or 1 end }
+end
+local saved = {}
+local function Bars(list)
+	for _, name in ipairs(T.BARS) do
+		if saved[name] == nil then saved[name] = rawget(_G, name) or false end
+		rawset(_G, name, list[name] or false)
+	end
+end
+Bars({})
+Check(T.BarsTop() == 0, "no action bars: the floor's the screen's bottom (0)")
+Bars({ MultiBarBottomLeft = Box(60, 100), FlareUI_ActionBar1 = Box(80, 120),
+	MultiBarBottomRight = Box(700, 740), MainMenuBar = Box(150, 300, false) })
+Check(T.BarsTop() == 120, ("the highest shown bottom bar's top, FlareUI's counted, one at the top and a hidden one not (%s)")
+	:format(tostring(T.BarsTop())))
+Check(T.Room({ [Box(250, 280)] = true }, 0, 0) == 130, ("a frame at 250, nothing on it yet: 130 down to the bars (%s)")
+	:format(tostring(T.Room({ [Box(250, 280)] = true }, 0, 0))))
+Check(T.Room({ [Box(200, 230)] = true }, -50, 0) == 130, "the same frame 50 down already: still 130 from where the game has it")
+Check(T.Room({ [Box(250, 280)] = true }, 0, 40) == 90, "Lowest point +40: 90")
+Check(T.Room({ [Box(250, 280)] = true }, 0, -100) == 230, "Lowest point -100: below the bars' top, 230")
+Check(T.Room({ [Box(250, 280)] = true, [Box(170, 200)] = true, [Box(20, 40, false)] = true }, 0, 0) == 50,
+	"the lowest shown frame decides (170: 50); a hidden one under the bars doesn't")
+local lowBox = Box(170, 200)
+local lowY, lowFrame = T.Lowest({ [Box(250, 280)] = true, [lowBox] = true }, true)
+Check(lowY == 170 and lowFrame == lowBox, "Lowest gives the bottom and its frame (the debug's followLowest, qcb55)")
+Check(T.Room({ [Box(100, 130)] = true }, 0, 0) == 0, "a frame already under the floor: 0, never lifted by it")
+Check(T.Room({ [Box(200, 230, false)] = true, [Box(250, 280, false)] = true }, 0, 0) == 80,
+	"none shown: the hidden ones' places (200: 80), so one coming up is already in place")
+Check(T.Room({ [Box(nil, nil, false)] = true }, 0, 0) == 0, "none readable: 0")
+Check(T.Room({ [Box(500, 560, true, 0.5)] = true }, 0, 0) == 130, "a frame at half scale: its bottom in UIParent's units (250)")
+local secret = {}
+rawset(_G, "issecretvalue", function(v) return v == secret end)
+Check(T.Room({ [Box(secret, 280)] = true, [Box(250, 280)] = true }, 0, 0) == 130, "a secret bottom passed over, not read")
+rawset(_G, "issecretvalue", nil)
+for name, was in pairs(saved) do rawset(_G, name, was or nil) end
+rawset(UIParent, "GetEffectiveScale", uiScale)
+T.k, T.height = 1, 0
+Check(T.Lift(8) == 0, "0%: no tilt, no drop")
+T.k, T.height = 1, 0.25
+Check(T.Lift(4) > 0, ("4 yd: the tilt lifts you, the frames up with you (%.1f)"):format(T.Lift(4)))
+T.k, T.height = kWas, hWas
+rawset(UIParent, "GetHeight", uiHeight)
+-- (What the driver keeps for it: the tilt's share and your Vertical offset.)
+Apply(true, 0.5)
+Settle(7)
+Check(T.k == 1 and T.height == 0.5, ("the tilt all the way in at 50%%: kept k %s, height %s"):format(tostring(T.k), tostring(T.height)))
+ns.activeCam = "quest"
+Apply(true, 0.5)
+Check(T.k == 0, ("paused by our camera: k 0, the frames' drop off with the tilt (%s)"):format(tostring(T.k)))
+ns.activeCam = nil
+Apply(false, 0.5)
+Check(T.k == 0, ("Shoulder Cam off: k 0 (%s)"):format(tostring(T.k)))
+
 -- (A player who had the tilt on themselves: theirs back, not the game's default.)
 Apply(false, 0)
 cvars[P], cvars[PAD] = "1", "0.25"

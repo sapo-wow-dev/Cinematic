@@ -851,6 +851,105 @@ function drive.tilt.Share(share, ours)
 	end
 	return math.max(0, (share - tilt.from) / (1 - tilt.from))
 end
+-- How much lower the tilt sits you than the tilt off, all the way in, in
+-- hundredths of half the screen (+ lower): rule forever.dynamicpitch.pad-curve
+-- (run q292e, Human female, on foot, the chat bubble's height). Per zoom, the
+-- pads 0.2, 0.3, 0.4 (Vertical offset 100%, 50%, 0%); straight lines between,
+-- held past the ends. Frames follow you takes the frames down with you
+-- (drive.tilt.Lift; the user, 2026-12-10: the Follow HUD's 330 was set with
+-- no tilt, "follow, with floor").
+drive.tilt.DROP = { { 4, 3.9, -2.9, -9.5 }, { 8, 25.6, 19.1, 12.5 }, { 15, 37.7, 31.1, 24.4 } }
+-- The floor (the user, 2026-12-10, "a floor setting that defaults to action
+-- bars top"): the followed frames go down no further than the top of the
+-- action bars at the bottom, plus Lowest point (shoulderCamFramesFloor, UI
+-- units, + up). A fixed 80 units first: on a 3440x1440 screen at UI scale
+-- 0.64 (2250 units tall) that was 51 px, and the PRD sat over your legs at
+-- 25%, run qec03. The bars: the game's and FlareUI's own (7.3.4), shown,
+-- their bottom in the screen's lower half (as CenterPanels.lua's rolls).
+drive.tilt.BARS = { "MainActionBar", "MainMenuBar", "MultiBarBottomLeft", "MultiBarBottomRight",
+	"FlareUI_ActionBar1", "FlareUI_ActionBar2", "FlareUI_ActionBar3" }
+-- A number a frame gives, plain, or nil (secret, restricted, none).
+function drive.tilt.Plain(value)
+	if type(value) ~= "number" or (issecretvalue and issecretvalue(value)) then return nil end
+	return value
+end
+-- A frame's bottom or top in UIParent's units, or nil.
+function drive.tilt.Edge(frame, top)
+	local ok, edge = pcall(top and frame.GetTop or frame.GetBottom, frame)
+	edge = ok and drive.tilt.Plain(edge)
+	if not edge then return nil end
+	local okScale, scale = pcall(frame.GetEffectiveScale, frame)
+	scale = okScale and drive.tilt.Plain(scale)
+	return scale and edge * scale / UIParent:GetEffectiveScale() or nil
+end
+-- The highest top of the bottom action bars shown (UIParent's units), or 0
+-- with none: the screen's bottom.
+function drive.tilt.BarsTop()
+	local tilt, top = drive.tilt, nil
+	local middle = UIParent:GetHeight() / 2
+	for _, name in ipairs(tilt.BARS) do
+		local bar = _G[name]
+		if type(bar) == "table" and bar.GetTop and ns.Flag(bar:IsVisible()) then
+			local barTop, barBottom = tilt.Edge(bar, true), tilt.Edge(bar, false)
+			if barTop and barBottom and barBottom < middle and (not top or barTop > top) then top = barTop end
+		end
+	end
+	return top or 0
+end
+-- How far the followed frames may go down from where the game has them
+-- (UI units, 0 or more): the lowest shown one's bottom, less the tilt's
+-- part already on it (applied), above the floor. frames: the follower's
+-- frame -> entry. None shown (the cast bar between casts, the PRD out of a
+-- fight): the hidden ones' places instead, so one coming up is already where
+-- it'll stay, not sliding down from its own; none readable: 0. (Each
+-- follower look: one edge read per frame and two per bar, no garbage.)
+-- (And which frame: the debug's, Dev/ShoulderCamTest.lua's follow step.)
+function drive.tilt.Lowest(frames, shownOnly)
+	local tilt, lowest, which = drive.tilt, nil, nil
+	for frame in pairs(frames) do
+		if not shownOnly or (frame.IsVisible and ns.Flag(frame:IsVisible())) then
+			local bottom = tilt.Edge(frame, false)
+			if bottom and (not lowest or bottom < lowest) then lowest, which = bottom, frame end
+		end
+	end
+	return lowest, which
+end
+function drive.tilt.Room(frames, applied, gap)
+	local tilt = drive.tilt
+	local lowest = tilt.Lowest(frames, true)
+	if not lowest then lowest = tilt.Lowest(frames, false) end
+	if not lowest then return 0 end
+	return math.max(0, lowest - applied - (tilt.BarsTop() + (tonumber(gap) or 0)))
+end
+-- One zoom's row at a height (0-1).
+function drive.tilt.DropRow(row, height)
+	local pos = (1 - math.max(0, math.min(1, height))) * 2 -- (0: pad 0.2, 2: pad 0.4)
+	local i = math.min(1, math.floor(pos))
+	return row[2 + i] + (row[3 + i] - row[2 + i]) * (pos - i)
+end
+function drive.tilt.Drop(height, zoom)
+	local DROP, row = drive.tilt.DROP, drive.tilt.DropRow
+	zoom = tonumber(zoom) or 8
+	if zoom <= DROP[1][1] then return row(DROP[1], height) end
+	for i = 2, #DROP do
+		local b = DROP[i]
+		if zoom <= b[1] then
+			local a = DROP[i - 1]
+			local da = row(a, height)
+			return da + (row(b, height) - da) * (zoom - a[1]) / (b[1] - a[1])
+		end
+	end
+	return row(DROP[#DROP], height)
+end
+-- The followed frames' lift for the tilt (UI units, + up, so a drop's
+-- negative), as far in as the tilt is (k, the driver's), at the camera's
+-- zoom as it glides; the floor (Room) on top, by the follower. (Each
+-- follower look: arithmetic only.)
+function drive.tilt.Lift(zoom, strength)
+	local tilt = drive.tilt
+	if not (tilt.k and tilt.k > 0 and tilt.height and tilt.height > 0) then return 0 end
+	return -tilt.Drop(tilt.height, zoom) / 100 * (UIParent:GetHeight() / 2) * tilt.k * (strength or 1)
+end
 ns.ShoulderTilt = drive.tilt -- (Tools/offline/shoulderheight.lua)
 
 -- Swapping shoulders: the side as -1 (left) to 1 (right), crossing over
@@ -3716,6 +3815,7 @@ function ns.ApplyShoulderCam()
 		sizes.Forget()
 	end
 	local yours = ns.db.shoulderCamYours
+	drive.tilt.k = 0 -- (no tilt written below: none for Frames follow you either)
 	if ShoulderOn() and not ns.db.shoulderCamNoticed then
 		AskNotice() -- (nothing written till it's answered)
 	elseif ShoulderOn() then
@@ -3768,6 +3868,8 @@ function ns.ApplyShoulderCam()
 			if demo and not ns.Setting("shoulderCam") then height = ns.DEFAULTS.shoulderCamHeight or 0 end
 			local k = drive.tilt.Share(blend, paused and drive.tilt.OurCamera(paused))
 			k = k * k * (3 - 2 * k)
+			-- (k and height kept for Frames follow you's drop, drive.tilt.Lift.)
+			drive.tilt.k, drive.tilt.height = k, height
 			if height > 0 and (k > 0 or not paused) then
 				local pad = drive.tilt.Pad(height, k, Zoom())
 				Write(yours, "test_cameraDynamicPitch", "1")
@@ -4037,7 +4139,9 @@ local followShift = 0      -- the slide now (UIParent units, + right), easing to
 -- another gets only its own (the one it rides on brings the rest).
 -- (align: the PRD lined up with the cast bar, 0-1, eased: on while Frames
 -- follow you is, paused too: user, 2026-11-15, "it's switching back" on a mount.)
-local followLift = { share = 0, align = 0 }
+-- (tilt: Vertical offset's drop, UI units, eased to drive.tilt.Lift; with
+-- the master height, so on the frames that move, not those riding along.)
+local followLift = { share = 0, align = 0, tilt = 0 }
 -- Resting while steady: with every frame at its place, nothing easing and the
 -- camera's offset, zoom and your target as the last full look saw them, the
 -- follower looks again only REST_LOOK apart (settings, your model's size). A
@@ -4099,16 +4203,18 @@ function followRest.Hook(frame, chain)
 	end
 end
 -- (What a full look goes by that can change from one frame to the next.)
+-- (The tilt's share and Vertical offset too: the frames' drop follows them.)
 function followRest.Inputs()
 	return Zoom(), OffsetSetting(),
-		UnitIsUnit and ns.Flag(UnitIsUnit("target", "player")) or false
+		UnitIsUnit and ns.Flag(UnitIsUnit("target", "player")) or false, drive.tilt.k, drive.tilt.height
 end
 function followRest.Note()
-	followRest.zoom, followRest.offset, followRest.self = followRest.Inputs()
+	followRest.zoom, followRest.offset, followRest.self, followRest.k, followRest.height = followRest.Inputs()
 end
 function followRest.Same()
-	local zoom, offset, self = followRest.Inputs()
+	local zoom, offset, self, k, height = followRest.Inputs()
 	return zoom == followRest.zoom and offset == followRest.offset and self == followRest.self
+		and k == followRest.k and height == followRest.height
 end
 
 local function EditModeOpen()
@@ -4306,7 +4412,7 @@ local function PutBack(keep)
 			followed[frame] = nil
 		end
 	end
-	if not keep then followShift, followLift.share, followLift.align = 0, 0, 0 end
+	if not keep then followShift, followLift.share, followLift.align, followLift.tilt = 0, 0, 0, 0 end
 end
 
 -- How wide the view is: the tangent of half the field of view across the
@@ -4410,7 +4516,17 @@ local FollowStep = ns.Profiled("Shoulder Cam follower", function(_, elapsed)
 		and ((tonumber(OffsetSetting()) or 0) ~= 0 or swapping) and 1 or 0
 	followLift.share = followLift.share + (over - followLift.share) * math.min(1, elapsed * FOLLOW_EASE)
 	if math.abs(over - followLift.share) < 0.01 then followLift.share = over end
-	local master = db and db.shoulderCamFramesHeight or 0
+	-- (Vertical offset's drop, eased as the slide is: the tilt's pad moves
+	-- in hundredths, each POLL, and the game glides each write.)
+	-- (No lower than the floor: the action bars' top plus Lowest point.)
+	-- (Room read only while there's a drop.)
+	local tiltTo = over == 1 and drive.tilt.Lift(SeenZoom(), db.shoulderCamFramesStrength) or 0
+	if tiltTo < 0 then
+		tiltTo = math.max(tiltTo, -drive.tilt.Room(followed, followLift.tilt * followLift.share, db.shoulderCamFramesFloor))
+	end
+	followLift.tilt = followLift.tilt + (tiltTo - followLift.tilt) * math.min(1, elapsed * FOLLOW_EASE)
+	if math.abs(tiltTo - followLift.tilt) < 0.25 then followLift.tilt = tiltTo end
+	local master = (db and db.shoulderCamFramesHeight or 0) + followLift.tilt
 	PickFollows()
 	-- (What hangs on what, and which move: kept from the last look unless a
 	-- hook saw a frame of theirs moved, or the picks changed: looking on hooks.)
@@ -4491,7 +4607,7 @@ local FollowStep = ns.Profiled("Shoulder Cam follower", function(_, elapsed)
 	-- (Steady: every frame at its place, nothing easing, the target where it
 	-- was last look. Rest till REST_LOOK, or till something changes.)
 	followRest.steady = not placed and target == followShift and followLift.share == over
-		and followLift.align == alignTo and followRest.target ~= nil and math.abs(target - followRest.target) < 0.01
+		and followLift.align == alignTo and followLift.tilt == tiltTo and followRest.target ~= nil and math.abs(target - followRest.target) < 0.01
 	followRest.target = target
 	if followRest.steady then
 		followRest.Note()
@@ -4899,7 +5015,13 @@ function ns.GetShoulderCamDebug()
 		scale = (ns.ShoulderModelScale(db and db.shoulderCamSide == "left" and "left" or "right")),
 		scaleFrom = select(2, ns.ShoulderModelScale(db and db.shoulderCamSide == "left" and "left" or "right")),
 		follow = db and db.shoulderCamFrames, followShift = followShift, followTarget = TargetShift(),
-		followLift = followLift.share, followHeight = db and db.shoulderCamFramesHeight,
+		followLift = followLift.share, followHeight = db and db.shoulderCamFramesHeight, followTilt = followLift.tilt,
+		-- (The lowest followed frame shown, the floor's: UIParent's units, and its name.)
+		followLowest = drive.tilt.Lowest(followed, true),
+		followLowestName = (function()
+			local _, frame = drive.tilt.Lowest(followed, true)
+			return frame and frame.GetName and frame:GetName() or nil
+		end)(),
 		youTarget = YouAreTarget(),
 		picked = (function()
 			local keys = {}
@@ -5472,6 +5594,11 @@ function ns.CreateShoulderCamPanel(kit)
 		"%d%%", 100), "slider")
 	kit.Tooltip(strength, L["How far the frames slide; adjust it if they land short of you or past you."])
 	kit.GreyUnless(strength, IfFollow)
+	-- (The floor for Vertical offset's drop, drive.tilt.Room: the user, 2026-12-10.)
+	local floor = fstack:Add(kit.Slider(frames, "shoulderCamFramesFloor", L["Lowest point"], -100, 400, 5, "%+d"),
+		"slider")
+	kit.Tooltip(floor, L["How low the frames can go as Vertical offset sits you lower: this far above the top of your action bars."])
+	kit.GreyUnless(floor, IfFollow)
 	local OWN_TIP = L["This frame's own height, added to Height (all)."]
 	-- (Which rows: RowShown, above the body.)
 	for _, group in ipairs(FOLLOW_GROUPS) do

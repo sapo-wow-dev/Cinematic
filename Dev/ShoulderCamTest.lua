@@ -10172,7 +10172,8 @@ if ns.TestKit then
 		files = { "Camera/ShoulderCam.lua", "Options.lua" },
 		cvars = { OFFSET, PITCH, PAD, "CameraKeepCharacterCentered", "CameraReduceUnexpectedMovement" },
 		settings = { "shoulderCam", "shoulderCamAlways", "shoulderCamSpot", "shoulderCamHeight", "shoulderCamSide",
-			"shoulderCamAllowAFK", "idleOrbitDelay", "eventStillCamera" },
+			"shoulderCamAllowAFK", "idleOrbitDelay", "eventStillCamera", "shoulderCamFrames", "shoulderCamFollowCast",
+			"shoulderCamFramesHeight", "shoulderCamFramesStrength", "shoulderCamFramesFloor" },
 		context = function()
 			local d = Debug()
 			return ("shoulder %s applied %s paused %s | spot %s height %s side %s | %s %s, pad %s"):format(
@@ -10479,6 +10480,112 @@ if ns.TestKit then
 					and falling and GetCVar(PAD) == "0.20",
 					("the camera done: back in at pad %s (off pad %.3f before), only falling, ending at %s"):format(
 					Text(firstPad), offPad, Text(GetCVar(PAD))))
+			end },
+			-- (2026-12-10, the user: the Follow HUD's 330 was set with no tilt,
+			-- "follow, with floor": Frames follow you takes the frames down with
+			-- the tilt's drop (rule forever.dynamicpitch.pad-curve), no lower than
+			-- the action bars' top plus Lowest point ("a floor setting that
+			-- defaults to action bars top"; a fixed 80 left the PRD over your
+			-- legs at 25%, run qec03). At 0%, 25%, 100%, and 100% with +100; then
+			-- the slider on the Follow HUD tab.)
+			{ key = "follow", title = "Frames follow you: the frames down with Vertical offset, no lower than the floor",
+				handsOff = true, run = function(r)
+				if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+				local tilt = ns.ShoulderTilt
+				if not (tilt and tilt.Lift) then return r:Fail("no ns.ShoulderTilt.Lift: the drop isn't in this build") end
+				r:Set("shoulderCam", true)
+				r:Set("shoulderCamAlways", true)
+				r:Set("shoulderCamFrames", true)
+				r:Set("shoulderCamFollowCast", true)
+				r:Set("shoulderCamFramesHeight", 0)
+				r:Set("shoulderCamFramesStrength", 1)
+				-- (The frame that moves: the cast bar, or what it hangs on up to the
+				-- screen. Run qec03: it hung on the PRD, its own y never changed.)
+				local bar = _G.PlayerCastingBarFrame
+				local function BarY()
+					local frame = bar
+					for _ = 1, 6 do
+						local ok, _, to, _, _, y = pcall(frame.GetPoint, frame, 1)
+						if not ok or type(y) ~= "number" or (issecretvalue and issecretvalue(y)) then return nil end
+						if not to or to == UIParent or type(to) ~= "table" or not to.GetPoint then
+							return y, (frame.GetName and frame:GetName()) or "?"
+						end
+						frame = to
+					end
+				end
+				-- (The lowest of the cast bar and what it hangs on, shown: UIParent's units.)
+				local function Lowest()
+					local low, frame = nil, bar
+					for _ = 1, 6 do
+						if not frame then break end
+						if frame.IsVisible and frame:IsVisible() then
+							local bottom = tilt.Edge(frame, false)
+							if bottom and (not low or bottom < low) then low = bottom end
+						end
+						local ok, _, to = pcall(frame.GetPoint, frame, 1)
+						if not ok or not to or to == UIParent or type(to) ~= "table" or not to.GetPoint then break end
+						frame = to
+					end
+					return low
+				end
+				-- One Vertical offset and Lowest point, settled: the drop either all of
+				-- the tilt's, or stopped at the floor; never under it.
+				local ys, tilts = {}, {}
+				local function Look(height, gap, label)
+					r:Set("shoulderCamHeight", height)
+					r:Set("shoulderCamFramesFloor", gap)
+					ns.ApplyShoulderCam()
+					r:Sleep(3) -- (the tilt eased in and settled, the frames eased after it)
+					local zoom = GetCameraZoom and GetCameraZoom() or 8
+					local d = Debug()
+					local want = tilt.Lift(zoom, 1)
+					local floorY = tilt.BarsTop() + gap
+					-- (The follower's own lowest followed frame, as its floor reads it;
+					-- run qcb55 read only the cast bar's chain and missed one 32 lower.)
+					local low = d.followLowest or (bar and Lowest())
+					local y, mover
+					if bar then y, mover = BarY() end
+					r:Log(("ANSWER %s: zoom %.1f, pad %s, tilt k %s, the frames' drop %s (the tilt's %.1f, the rule's %.1f%% of half "
+						.. "the screen; UI %.0f tall), the bars' top %.1f, the floor %.1f, the lowest frame (%s)'s bottom %s, the "
+						.. "mover %s's y %s (its own scale)"):format(label, zoom, Text(GetCVar(PAD)), Text(tilt.k), Text(d.followTilt), want,
+						tilt.Drop(height, zoom), UIParent:GetHeight(), tilt.BarsTop(), floorY, Text(d.followLowestName), Text(low),
+						Text(mover), Text(y)))
+					local drop = type(d.followTilt) == "number" and d.followTilt or nil
+					local full = drop and math.abs(drop - want) < 1
+					local atFloor = drop and drop > want and low and math.abs(low - floorY) < 2
+					r:Verdict(drop and (full or atFloor) and (drop >= 0 or not low or low >= floorY - 2),
+						("%s: the drop %s, %s, the lowest frame at %s, the floor %.1f"):format(label, Text(drop),
+						full and "all of the tilt's" or atFloor and "stopped at the floor" or ("neither (the tilt's %.1f)"):format(want),
+						Text(low), floorY))
+					r:Shot(("%s, Frames follow you"):format(label))
+					return low, drop, low, floorY
+				end
+				-- (ys: the lowest frame's bottom, UIParent's units, as the drop is; the
+				-- mover's own point is in its own scale, 1.25x here, run qcb55.)
+				for _, height in ipairs({ 0, 0.25, 1 }) do
+					ys[height], tilts[height] = Look(height, 0, ("Vertical offset %d%%"):format(height * 100))
+				end
+				if ys[0] and ys[1] then
+					r:Verdict(math.abs((ys[1] - ys[0]) - (tilts[1] - tilts[0])) < 1.5,
+						("the frames moved by the drop: %.1f at 100%% against 0%%, the drop %.1f"):format(ys[1] - ys[0],
+						tilts[1] - tilts[0]))
+				else
+					r:Log("the lowest frame not readable here: the moving checked on the drop alone")
+				end
+				-- Lowest point +100 at 100%: the frames stop 100 higher.
+				local _, _, low, floorY = Look(1, 100, "Vertical offset 100%, Lowest point +100")
+				r:Verdict(low and (low >= floorY - 2), ("Lowest point +100: the lowest frame %s, at or over %.1f"):format(Text(low),
+					floorY))
+				-- Its slider on the Follow HUD tab, under Follow strength, nothing over it.
+				local page, host = Open(r, 3)
+				if not page then return end
+				local slider, strength = Find(host, "shoulderCamFramesFloor"), Find(host, "shoulderCamFramesStrength")
+				local panel = SettingsPanel or UIParent
+				r:Verdict(slider and slider:IsVisible() and strength and Top(slider) < Top(strength)
+					and #r:Overlaps(slider, panel) == 0, ("Lowest point shown under Follow strength, nothing over it (%s)")
+					:format(slider and table.concat(r:Overlaps(slider, panel), ", ") or "not found"))
+				r:Shot("Follow HUD tab: Lowest point", { behind = panel })
+				ns.TestKit.CloseSettings()
 			end },
 		},
 	})
