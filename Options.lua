@@ -19224,10 +19224,15 @@ do
 		-- (opts.extra: { ["band/sub"] = { entry, ... } }, cards for pages that are
 		-- no icon of the hub, at the end of that group: Style > Pages' Cast Bars
 		-- and Names, each with a Theme tick, 2026-12-06.)
+		-- (Not one whose page is a card of the hub already: Names, a Style page
+		-- again since d6797251, showed twice, the extra with no dot. Checkup
+		-- 2026-12-10, stylenamesdotmatrix.)
 		for key, more in pairs(opts.extra or {}) do
 			local entries = byKey[key]
 			for _, entry in ipairs(entries and more or {}) do
-				if ns.settingsCanvases[entry.open] or ns.IsHubPage(entry.open) then entries[#entries + 1] = entry end
+				if not cardOf[entry.open] and (ns.settingsCanvases[entry.open] or ns.IsHubPage(entry.open)) then
+					entries[#entries + 1] = entry
+				end
 			end
 		end
 		if #groups == 0 then return end

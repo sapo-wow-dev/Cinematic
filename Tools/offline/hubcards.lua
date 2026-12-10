@@ -203,8 +203,12 @@ for _, each in ipairs(HUBS) do
 		end)
 		-- (Style > Pages: Cast Bars, Names and Quest Item Button too, no icons
 		-- of the hub, for their Theme ticks; where this client made them.)
+		-- (Only where the page isn't a card of the hub already: Names is a Style page
+		-- again since d6797251, one card, checkup 2026-12-10.)
+		local wanted = {}
+		for _, page in ipairs(want) do wanted[page.name] = true end
 		for _, name in ipairs(hub == "Style" and { "Cast Bar Style", "Name Style", "Quest Item Style" } or {}) do
-			if ns.settingsCanvases[name] or ns.IsHubPage(name) then want[#want + 1] = { name = name } end
+			if not wanted[name] and (ns.settingsCanvases[name] or ns.IsHubPage(name)) then want[#want + 1] = { name = name } end
 		end
 		Check(Names(entries) == Names(want) and #entries > 0, ("%s General: a card a page: %s"):format(hub, Names(entries)))
 		local ownCard = false
