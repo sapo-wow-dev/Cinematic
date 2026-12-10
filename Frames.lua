@@ -16947,10 +16947,12 @@ function ns.UpdateFadingFrames(elapsed)
 			end
 		end
 	end
-	-- (A chat button fading: its column's strip with it, as the whole pass does.)
+	-- (A chat button fading: its column's strip with it, as the whole pass does:
+	-- the buttons' drawn alpha, their Opacity while hidden floor and all.
+	-- Offline hiddenalphachatmatrix.lua.)
 	if buttons then
 		local alpha
-		for _, entry in ipairs(tickTables.chatButtons) do alpha = math.max(alpha or 0, entry.alpha) end
+		for _, entry in ipairs(tickTables.chatButtons) do alpha = math.max(alpha or 0, ns.DrawnAlpha(entry)) end
 		for _, name in ipairs(ns.CHAT_BUTTON_COLUMNS) do
 			local column = _G[name]
 			if column and not IsForbidden(column) then ns.FadeRelative(column, alpha or 1) end
