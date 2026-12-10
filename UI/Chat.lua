@@ -850,7 +850,10 @@ local function CopiedNearby(chatFrame, text)
 end
 
 local function ShowCopy(chatFrame, line, r, g, b, text)
-	if CopiedNearby(chatFrame, text or line) then return end
+	if CopiedNearby(chatFrame, text or line) then
+		if ns.chatFilterWatch then ns.chatFilterWatch(chatFrame, "copied nearby", text or line) end
+		return
+	end
 	local copy = CopyFrame(chatFrame)
 	copy.lastText, copy.lastTime = text or line, GetTime()
 	copy.place = ns.chatPeekPanels[chatFrame] or chatFrame
@@ -862,6 +865,7 @@ local function ShowCopy(chatFrame, line, r, g, b, text)
 	end
 	copy.frame:Show()
 	copy.frame:AddMessage(line, r, g, b)
+	if ns.chatFilterWatch then ns.chatFilterWatch(chatFrame, "copied", text or line) end
 	-- (The window's line count once this line is in it: a newer one after
 	-- means the copy no longer sits on the window's lines. Nil when this line
 	-- isn't the window's newest already: another came in the same frame.)
@@ -917,6 +921,7 @@ local function PeekLine(chatFrame, text, formatted, author)
 		if line then
 			ShowCopy(chatFrame, line, r, g, b, text)
 		else
+			if ns.chatFilterWatch then ns.chatFilterWatch(chatFrame, "line not found", text) end
 			PeekWindow(chatFrame) -- (not found: the whole window, as before)
 		end
 	end)
@@ -934,6 +939,8 @@ PeekWindow = function(chatFrame, text, formatted, author)
 		local now = GetTime()
 		if (ns.chatPeekUntil[chatFrame] or 0) <= now then ns.framesWake = "chat message" end
 		ns.chatPeekUntil[chatFrame] = now + ns.HoldTime("chatPeekTime")
+	elseif ns.chatFilterWatch then
+		ns.chatFilterWatch(chatFrame, "window not shown", text)
 	end
 end
 
@@ -948,7 +955,9 @@ function ns.ChatCopyState(chatFrame)
 	local copy = lineCopies[chatFrame]
 	if not copy then return nil end
 	local n = copy.frame.GetNumMessages and copy.frame:GetNumMessages()
-	return { shown = copy.frame:IsShown(), alpha = copy.frame:GetAlpha(), quick = copy.quickFrom ~= nil,
+	local lines = {}
+	for i = 1, type(n) == "number" and n or 0 do lines[i] = copy.frame:GetMessageInfo(i) end
+	return { shown = copy.frame:IsShown(), alpha = copy.frame:GetAlpha(), quick = copy.quickFrom ~= nil, lines = lines,
 		line = type(n) == "number" and n > 0 and copy.frame:GetMessageInfo(n) or nil,
 		count = copy.count, windowCount = WindowCount(chatFrame), windowAlpha = WindowAlpha(chatFrame),
 		base = copy.base, linesUp = CopyLinesUp(chatFrame, copy) }
@@ -1266,6 +1275,8 @@ end)
 -- Never filters anything out.
 local function ChatPeekFilter(chatFrame, event, text, author, _, channelString, _, _, zoneChannelID, channelNumber,
 		channelBaseName, _, _, guid)
+	-- (/cine debug chattab: every call seen, Prat's stand-in frame's too. Nil otherwise.)
+	if ns.chatFilterWatch then ns.chatFilterWatch(chatFrame, event, text) end
 	-- (WIM runs the filters with its own table, not a chat window: nothing to peek.)
 	if type(chatFrame) ~= "table" or not chatFrame.IsShown then return false end
 	if not ns.db.chatPeek or not ns.PageOn("handleChat") or ChatStaysUp() then

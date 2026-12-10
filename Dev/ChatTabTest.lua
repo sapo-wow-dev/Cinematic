@@ -28,6 +28,10 @@
 --        "spam" tab with the channels, selected, "doesn't show either").
 --        Show just those messages as you have it.
 --   8 H  The same with Show just those messages the other way.
+--   P    Round I's spam tab, faded: eight lines through every window's own
+--        OnEvent (Prat's path too), four in one frame and four 0.1 s apart:
+--        each must come up (Papyrus, 2026-12-10: "some of the messages, just
+--        not all of them", tab still selected). Each filter call logged.
 --   L-O  Keep the chat tab picked (UI/ChatCopy.lua): the test tab selected,
 --        a reload, the tab after it. Tick off (L, M): the game's window 1.
 --        Tick on (N, O): the test tab still selected.
@@ -116,6 +120,36 @@ local function OtherAddons()
 		end
 	end
 	return #names > 0 and table.concat(names, ", ") or "none"
+end
+
+-- Whether a window's line copy holds text in any of its lines (not only the
+-- newest: two lines close together left the first one's check reading the
+-- second, run J's old check).
+local function InCopy(cf, text)
+	local copy = type(text) == "string" and ns.ChatCopyState and ns.ChatCopyState(cf)
+	if not (copy and copy.shown and copy.lines) then return false end
+	-- (Trimmed: a message ending in a space shows without it, run q00a2's
+	-- three "misses" were all on screen, "...SELLING SUMMONS WC " and "x2 PST ".)
+	text = text:match("^%s*(.-)%s*$")
+	for _, line in ipairs(copy.lines) do
+		if type(line) == "string" and line:find(text, 1, true) then return true end
+	end
+	return false
+end
+
+-- The filter watch (UI/Chat.lua ns.chatFilterWatch): each call by text,
+-- named by the frame it ran for (the test tab, Prat's stand-in, another).
+local function WatchFilter(calls)
+	local dummy = rawget(_G, "Prat") and rawget(_G, "Prat").DummyFrame
+	ns.chatFilterWatch = function(frame, what, text)
+		if type(text) ~= "string" then return end
+		local list = calls[text]
+		if not list then list = {} calls[text] = list end
+		if #list >= 12 then return end
+		local who = (game and frame == game.tab) and "tab" or (frame == dummy and "prat stand-in")
+			or (type(frame) == "table" and frame.GetName and frame:GetName()) or tostring(frame)
+		list[#list + 1] = who .. (what == "CHAT_MSG_CHANNEL" and "" or (" " .. tostring(what)))
+	end
 end
 
 local function Peeked(round, now)
@@ -305,10 +339,19 @@ local function Setup(r)
 					rule = rowName and ns.db.frameRules[ns.ChannelRowKey(rowName)] }
 				w.lines[#w.lines + 1] = entry
 				C_Timer.After(0.15, function()
-					local copy = ns.ChatCopyState and ns.ChatCopyState(tab)
 					entry.held = (ns.chatPeekUntil[tab] or 0) >= entry.fresh
-					entry.copied = copy and copy.shown and type(copy.line) == "string" and entry.text ~= nil
-						and copy.line:find(entry.text, 1, true) ~= nil or false
+					entry.copied = InCopy(tab, entry.text)
+					-- (For a miss: what the copy held and whether the tab counted
+					-- as shown, run q7f25's line 6 left only "not up".)
+					if not (entry.held or entry.copied) and entry.rowOn then
+						local copy = ns.ChatCopyState and ns.ChatCopyState(tab)
+						entry.copyLines = copy and copy.lines and table.concat(copy.lines, " || ") or "no copy"
+						entry.copyShown = copy and copy.shown
+						entry.counts = ns.ChatWindowShown(tab)
+						local n = tab:GetNumMessages()
+						entry.windowLine = n and n > 0 and tab:GetMessageInfo(n) or nil
+						w.missAt = GetTime()
+					end
 					entry.selected = Selected() == tab
 					entry.alpha = ns.ChatTestAlpha(tab)
 				end)
@@ -402,6 +445,15 @@ local function Round(name)
 				ns.db.chatPeekChannelList[value] = true
 			end
 			r:Keep("rowsWas", rowsWas)
+			-- (Each row's rule cleared, as in Papyrus's profile (2026-12-10:
+			-- "chan:Général" = ""): no rule decides before the Always tick.)
+			local rulesWas = {}
+			for _, value in ipairs(moved) do
+				local key = ns.ChannelRowKey(value)
+				rulesWas[key] = ns.db.frameRules[key] == nil and "<nil>" or ns.db.frameRules[key]
+				ns.db.frameRules[key] = ""
+			end
+			r:Keep("rulesWas", rulesWas)
 			local OpenWindow = rawget(_G, "FCF_OpenNewWindow")
 			local ok, spam = false, nil
 			if OpenWindow then ok, spam = pcall(OpenWindow, "Cinespam") end
@@ -533,6 +585,10 @@ local function PutBack(extra)
 	if type(extra.rowsWas) == "table" and ns.db.chatPeekChannelList then
 		for name, was in pairs(extra.rowsWas) do ns.db.chatPeekChannelList[name] = Value(was) end
 	end
+	if type(extra.rulesWas) == "table" and ns.db.frameRules then
+		for key, was in pairs(extra.rulesWas) do ns.db.frameRules[key] = Value(was) end
+	end
+	ns.chatFilterWatch = nil
 	local mainBack = "none moved"
 	if type(extra.mainChannels) == "table" and _G.ChatFrame1 then
 		for _, value in ipairs(extra.mainChannels) do pcall(_G.ChatFrame1.AddChannel, _G.ChatFrame1, value) end
@@ -664,6 +720,88 @@ local steps = {
 			{ buttons = { { kind = "reload" } }, check = function() return false end })
 	end },
 	{ key = "I", title = "round I", run = Round("I") },
+	-- (P: Papyrus, 2026-12-10, spam tab still selected: "While faded I do
+	-- receive some of the messages, just not all of them", the rest found in
+	-- the window on hover. Round J's real lines came one at a time. Here
+	-- eight lines through every window's own OnEvent (the game's and Prat's
+	-- whole path) on the spam tab, faded: four in one frame, four 0.1 s
+	-- apart, each by its own sender. Each must be in the tab's line copy, or
+	-- the tab held up. Every filter call logged: which frame it ran for (the
+	-- tab, Prat's stand-in frame, another), and a copy not made (its line not
+	-- found in the window, or taken as already copied nearby).)
+	{ key = "P", title = "a burst of eight lines on the spam tab", run = function(r)
+		cur = r
+		local tab = game and game.tab
+		if not (tab and game.rounds.I and game.rounds.I.select == tab) then
+			return r:Skip("no spam tab: run round I first in the same run")
+		end
+		Select(tab)
+		local from = GetTime()
+		r:Prompt("Waiting for chat to fade: hands off.", nil, FADE_WAIT, nil, true)
+		r:WaitFor(nil, { check = function()
+			return ((ns.ChatTestAlpha(tab) or 1) < FADE_LOW and (ns.chatPeekUntil[tab] or 0) < GetTime())
+				or GetTime() - from > FADE_WAIT
+		end })
+		r:Log(("P: chat alpha %s after %.1fs, lines only %s"):format(Num(ns.ChatTestAlpha(tab)), GetTime() - from,
+			tostring(ns.ChatPeekLinesOnly())))
+		local id = GetChannelName(game.tabChannel)
+		if type(id) ~= "number" or id < 1 then id = 1 end
+		local words = { "amber", "birch", "cobalt", "dune", "ember", "fjord", "garnet", "harbor" }
+		local lines, calls = {}, {}
+		WatchFilter(calls)
+		local function Send(i)
+			local text = ("Cinetest burst %s line"):format(words[i])
+			local line = { text = text, at = GetTime(), fresh = GetTime() + ns.HoldTime("chatPeekTime") - 0.3 }
+			lines[i] = line
+			for w = 1, NUM_CHAT_WINDOWS or 10 do
+				local cf = _G["ChatFrame" .. w]
+				local handler = cf and ns.Flag(cf:IsEventRegistered("CHAT_MSG_CHANNEL")) and cf:GetScript("OnEvent")
+				if handler then
+					local ok, err = pcall(handler, cf, "CHAT_MSG_CHANNEL", text, "Cinetest" .. words[i], "",
+						("%d. %s"):format(id, game.tabChannel), "", "", game.tabZone or 0, id, game.tabChannel, 0, 0, "", 0,
+						false, false, false, false, { userID = 0 })
+					if not ok then line.err = (line.err and line.err .. "; " or "") .. cf:GetName() .. ": " .. tostring(err) end
+				end
+			end
+			C_Timer.After(0.15, function()
+				line.held = (ns.chatPeekUntil[tab] or 0) >= line.fresh
+				line.copied = InCopy(tab, text)
+			end)
+		end
+		-- (From plain timers, not the step's coroutine: as round G's line.)
+		C_Timer.After(0, function()
+			for i = 1, 4 do Send(i) end
+			for i = 5, 8 do C_Timer.After((i - 4) * 0.1, function() Send(i) end) end
+		end)
+		r:Sleep(0.3)
+		r:Shot("P: the spam tab a moment into the burst")
+		r:Sleep(1.2)
+		ns.chatFilterWatch = nil
+		local copy = ns.ChatCopyState and ns.ChatCopyState(tab)
+		r:Log(("P: line copy shown %s, its lines %d, tab lines %s, alpha %s"):format(tostring(copy and copy.shown),
+			copy and copy.lines and #copy.lines or 0, tostring(tab:GetNumMessages()), Num(ns.ChatTestAlpha(tab))))
+		local missed = {}
+		for i = 1, 8 do
+			local line = lines[i]
+			if not line then
+				missed[#missed + 1] = words[i] .. " (never sent)"
+			else
+				local inWindow = false
+				for k = tab:GetNumMessages(), math.max(1, tab:GetNumMessages() - 20), -1 do
+					local m = tab:GetMessageInfo(k)
+					if type(m) == "string" and m:find(line.text, 1, true) then inWindow = true break end
+				end
+				local up = line.copied or line.held
+				r:Log(("P line %d %s: in the window %s, its line shown %s, hold %s, filter calls [%s]%s%s"):format(i, words[i],
+					tostring(inWindow), tostring(line.copied), tostring(line.held),
+					table.concat(calls[line.text] or {}, ", "), line.err and (", ERROR " .. line.err) or "",
+					up and "" or "  MISSED"))
+				if not up then missed[#missed + 1] = words[i] end
+			end
+		end
+		r:Verdict(#missed == 0, ("P: %d of 8 burst lines came up on the spam tab%s"):format(8 - #missed,
+			#missed > 0 and (" (missed: " .. table.concat(missed, ", ") .. ")") or ""))
+	end },
 	-- (L and M: is the selected tab kept over a /reload? The game's
 	-- FloatingChatFrame.lua:523 docks each window at load and selects window
 	-- 1, and saves no selected tab: a player's spam tab would be unselected
@@ -715,10 +853,11 @@ local steps = {
 			:format(n, #bad > 0 and table.concat(bad, ", ") or "none"))
 	end },
 	-- (J: the player's "some lines show, some don't" with real chat. Round I's
-	-- spam tab kept selected for 30 seconds in a city; every real line that
+	-- spam tab kept selected for 90 seconds in a city (30 caught two or three
+	-- lines, runs q021c, q885a); every real line that
 	-- lands in it must come up, as its own line or the window. Needs round I
 	-- first in the same run: its tab.)
-	{ key = "J", title = "30 s of real channel lines on the spam tab", run = function(r)
+	{ key = "J", title = "90 s of real channel lines on the spam tab", run = function(r)
 		cur = r
 		local tab = game and game.tab
 		if not (tab and game.rounds.I and game.rounds.I.select == tab) then
@@ -726,8 +865,20 @@ local steps = {
 		end
 		Select(tab)
 		game.watch = { lines = {} }
-		r:Prompt("Watching 30 seconds of real channel lines on the spam tab: hands off.", nil, 30, nil, true)
-		r:Sleep(30.5)
+		local calls = {}
+		WatchFilter(calls)
+		r:Prompt("Watching 90 seconds of real channel lines on the spam tab: hands off.", nil, 90, nil, true)
+		-- (A shot as each miss is seen: is its line on screen some other way?)
+		local stopAt, shotFor = GetTime() + 90.5, nil
+		while GetTime() < stopAt do
+			r:Sleep(0.25)
+			local missAt = game.watch.missAt
+			if missAt and missAt ~= shotFor then
+				shotFor = missAt
+				r:Shot(("J: a missed line, %.1fs after it was checked"):format(GetTime() - missAt), { before = 0 })
+			end
+		end
+		ns.chatFilterWatch = nil
 		local lines = game.watch.lines
 		game.watch = nil
 		-- (A line counts when its row is on now: it must come up. One whose row
@@ -738,12 +889,18 @@ local steps = {
 			local want = e.rowOn == true
 			if up == want then right = right + 1 else wrong[#wrong + 1] = i end
 			if want then held = held + 1 end
-			r:Log(("J line %d +%.1fs in %s: row %s (rule %q, on now %s), hold %s, its line shown %s, tab selected %s, alpha %s%s")
+			r:Log(("J line %d +%.1fs in %s: row %s (rule %q, on now %s), hold %s, its line shown %s, tab selected %s, alpha %s, filter calls [%s]%s")
 				:format(i, e.at - lines[1].at, e.channel, tostring(e.row), tostring(e.rule or ""), tostring(e.rowOn),
 				tostring(e.held), tostring(e.copied), tostring(e.selected), Num(e.alpha),
+				e.text and table.concat(calls[e.text] or {}, ", ") or "text unreadable",
 				up == want and "" or (want and "  MISSED" or "  CAME UP, row off")))
+			if e.copyLines then
+				r:Log(("  J line %d missed: text %q; tab counts as shown %s; copy shown %s, its lines [%s]; the window's newest line %q")
+					:format(i, tostring(e.text), tostring(e.counts), tostring(e.copyShown), e.copyLines,
+					tostring(e.windowLine)))
+			end
 		end
-		if #lines == 0 then return r:Skip("no real channel line landed in the spam tab in 30 s (a quiet spot)") end
+		if #lines == 0 then return r:Skip("no real channel line landed in the spam tab in 90 s (a quiet spot)") end
 		r:Verdict(#wrong == 0 and held > 0, ("J: %d of %d real lines on the spam tab did as their row says (%d should come up)%s")
 			:format(right, #lines, held, #wrong > 0 and (" (wrong: " .. table.concat(wrong, ", ") .. ")") or ""))
 	end },
