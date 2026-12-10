@@ -5851,9 +5851,16 @@ do
 	ns.eventFacts.watch:SetScript("OnEvent", function(_, event)
 		local till = GetTime() + ns.eventFacts.settle
 		local now = false
+		local used = ns.factsUsed
 		for _, entry in ipairs(ns.eventFacts.byEvent[event] or {}) do
 			entry.fresh, entry.settleTill = false, till
 			now = now or not entry.polledBefore
+			-- (A word a rule names: the watch looks while it settles too, tickTables.FactsLookDue.)
+			if till > tickTables.factsSettleTill then
+				for _, field in ipairs(entry.fields) do
+					if used[field] then tickTables.factsSettleTill = till break end
+				end
+			end
 		end
 		tickTables.factsEvented = true -- (the watch looks at the words next: tickTables.FactsLookDue)
 		if ns.DirectorFactsEvent then ns.DirectorFactsEvent(event, false) end -- (as above: its entries' words)
@@ -6311,6 +6318,9 @@ do
 			ns.RuleFacts(facts.combat)
 		end
 	end
+	-- (The facts watch's look while an event's answer settles, tickTables.FactsLookDue: worked out
+	-- afresh, not the facts held from before it, so each answer the settle asks for is read.)
+	function tickTables.FactsUnhold() factsAt = nil end
 	-- Every word worked out, whether a rule names it or not (debug commands
 	-- and tests that read the words themselves). The next full working out
 	-- goes back to the words in use.
@@ -15157,10 +15167,27 @@ ns.ruleWordKinds = { evented = tickTables.WORD_EVENTED, moving = tickTables.WORD
 tickTables.MOVED_LOOK = 0.5
 tickTables.factsEvented = true -- (the first look: always)
 tickTables.camSeen = {}
+-- An evented word's answer settling: the game may set it a moment after its
+-- event, and the facts ask again for ns.eventFacts.settle (0.5 s) after it
+-- (ns.placeWatch's own 0.5 s for the place's words). The watch looks at each
+-- run till then, each worked out afresh (the facts' hold, up to 0.5 s with the
+-- slow checks, would keep their answers from before the event), and once
+-- after (what other code's workings out read late in it). Before: one look
+-- after the event (b091cb5f), and an answer after it, or facts held from
+-- before the event, went unseen till the word's next event. Checkup 2026-12-09,
+-- fix card Tools/audits/2026-12-10-facts-look.md.
+tickTables.factsSettleTill, tickTables.factsLookedAt = -math.huge, -math.huge
 function tickTables.FactsLookDue(now)
 	if ns.perfOld and ns.perfOld.restEvent then return true end
 	local due = tickTables.factsEvented
 	tickTables.factsEvented = false
+	local settleTill = tickTables.factsSettleTill
+	local place = ns.placeWatch and ns.placeWatch.settleTill
+	if place and place > settleTill then settleTill = place end
+	if tickTables.factsLookedAt <= settleTill then
+		due = true
+		if now <= settleTill then tickTables.FactsUnhold() end
+	end
 	local seen = tickTables.camSeen
 	local cam = ns.activeCam or false
 	local key = ns.PlayingCameraKey and ns.PlayingCameraKey() or false
@@ -15212,6 +15239,7 @@ function ns.FramesWatch(_, framesRest)
 	local wake
 	local Word = tickTables.WatchWord
 	if tickTables.FactsLookDue(now) then
+		tickTables.factsLookedAt = now
 		local fighting = InCombatLockdown() or ns.Flag(UnitAffectingCombat("player"))
 		local facts = ns.RuleFacts(fighting or ns.InCalm(), fighting and true or false)
 		local skip = tickTables.WATCH_SKIP
