@@ -3070,7 +3070,9 @@ local CITY_AREA_IDS = {
 	1637,        -- Orgrimmar
 	1638,        -- Thunder Bluff
 	1497,        -- Undercity
-	16544, 16560, -- City of Dalaran
+	-- (Not 16544, 16560, City of Dalaran: on WoW Forever a 5-player dungeon in
+	-- the group finder (map 2959), not a capital. Listed here, a player's
+	-- grouped run there read as a city, 2026-12-10: every friendly plate up.)
 	-- Retail
 	15969,       -- Silvermoon City
 	3557,        -- The Exodar
@@ -3096,8 +3098,9 @@ function ns.IsInCity()
 end
 
 -- What kind of place the player is in, for the per-place options: "city",
--- "dungeon", "raid", "pvp", "inn" (resting outside a capital) or nil. Cities
--- are checked first because Dalaran is an instance. A flight leaving a city or
+-- "dungeon", "raid", "pvp", "inn" (resting outside a capital) or nil. Dungeons,
+-- raids and battlegrounds come before cities (a dungeon named like a city, a
+-- city's name lagging a loading screen). A flight leaving a city or
 -- inn doesn't count as being there.
 -- (The game asked only when it says the place may have changed: a zone, a
 -- loading screen, resting (ns.placeWatch), and again for 0.5 s after each;
@@ -3115,19 +3118,23 @@ function ns.GetPlaceType()
 	local w, now = ns.placeWatch, GetTime()
 	if not w.fresh or now <= w.settleTill then
 		w.fresh, w.place = true, nil
-		if ns.IsInCity() then
+		-- (The instance first, a capital's name after: a player's grouped run in
+		-- WoW Forever's City of Dalaran dungeon read "city" throughout (2026-12-10
+		-- report: every plate kept on, Hidden never held), and the zone's name
+		-- lags a loading screen (rule forever.zone.stale-name-after-instance;
+		-- q8012 read "Ironforge" in The Hall of Thanes at PLAYER_ENTERING_WORLD
+		-- while IsInInstance already said party).)
+		local inInstance, instanceType = IsInInstance()
+		if inInstance and (instanceType == "party" or instanceType == "scenario") then
+			w.place = "dungeon"
+		elseif inInstance and instanceType == "raid" then
+			w.place = "raid"
+		elseif inInstance and (instanceType == "pvp" or instanceType == "arena") then
+			w.place = "pvp"
+		elseif ns.IsInCity() then
 			w.place = "city"
-		else
-			local inInstance, instanceType = IsInInstance()
-			if inInstance and (instanceType == "party" or instanceType == "scenario") then
-				w.place = "dungeon"
-			elseif inInstance and instanceType == "raid" then
-				w.place = "raid"
-			elseif inInstance and (instanceType == "pvp" or instanceType == "arena") then
-				w.place = "pvp"
-			elseif IsResting() then
-				w.place = "inn"
-			end
+		elseif IsResting() then
+			w.place = "inn"
 		end
 	end
 	if (w.place == "city" or w.place == "inn") and ns.OnTaxi() then

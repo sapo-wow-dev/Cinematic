@@ -450,6 +450,80 @@ ns.TestKit.Define({
 			end
 			Group(false)
 		end },
+		-- Into a REAL dungeon, nothing faked. The player's 2026-12-10 /cine debug
+		-- plates, grouped in WoW Forever's City of Dalaran dungeon: "place=Cities",
+		-- "in instance=true", Hidden "not held", every plate kept on (its name was
+		-- on the capitals list, read before the instance). The steps above fake
+		-- the place readers, so they never read the place itself. q8012 (Ironforge
+		-- into The Hall of Thanes, before the fix): "city" at PLAYER_ENTERING_WORLD,
+		-- the zone's name still Ironforge. Logs each place event, then the place
+		-- every second for 15 s. Pass: dungeon from the start, Hidden held.
+		{ key = "realentry", title = "Into a real dungeon, CineMode on",
+			proven = "q506e (Ironforge into The Hall of Thanes, after the fix): +1 s place dungeon with the zone still "
+				.. "Ironforge (q8012 before: city), all three held off for 15 s, shot: no minion plate", run = function(r)
+			-- (From wherever you are, no trip to a capital first: qa53b was skipped
+			-- in Elwynn Forest. With instances read first, the start doesn't matter;
+			-- the capital's lagging name is the offline matrix's lag cells.)
+			Dungeon(false); Group(false)
+			if RealInstance() then
+				r:WaitFor("LEAVE this dungeon first (out of the door is enough). Or click Skip step.",
+					{ check = function() return not RealInstance() and not InCombatLockdown() end })
+			end
+			SetCine(true)
+			r:Log("before: zone " .. tostring(GetRealZoneText()) .. ", place " .. tostring(ns.GetPlaceType())
+				.. ", plates " .. tostring(ns.PlateSuffix()))
+			-- (Each place event: what the game and Cinematic say at that moment.)
+			local watch = CreateFrame("Frame")
+			for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED",
+				"ZONE_CHANGED_INDOORS" }) do
+				watch:RegisterEvent(event)
+			end
+			-- (The place at the loading screen's end: q8012 read "city" there, the
+			-- zone still "Ironforge" in The Hall of Thanes, before the fix.)
+			local atEnter
+			watch:SetScript("OnEvent", function(_, event)
+				local place = real and "faked" or ns.GetPlaceType()
+				-- (A frame later: read inside the event, q506e got the place kept
+				-- from Ironforge, before Cinematic's own handler marked it stale.)
+				if event == "PLAYER_ENTERING_WORLD" and RealInstance() then
+					C_Timer.After(0, function()
+						atEnter = ("%s (zone %s)"):format(tostring(ns.GetPlaceType()), tostring(GetRealZoneText()))
+					end)
+				end
+				r:Log(("%s: zone %s, in instance %s %s, place %s"):format(event, tostring(GetRealZoneText()),
+					tostring(IsInInstance()), tostring(select(2, IsInInstance())), tostring(place)))
+			end)
+			r:WaitFor("GO INTO a dungeon: City of Dalaran if you can (the player's), any other if not. "
+				.. "Walk in or queue with the group finder.", { check = RealInstance })
+			-- (City of Dalaran was on the capitals list till 2026-12-10: a city here = wrong.)
+			r:Log(("inside: zone %s, a capital by name %s"):format(tostring(GetRealZoneText()), tostring(ns.IsInCity())))
+			-- (Hands off from here: q8012's box still said YOUR TURN while it measured,
+			-- and CineMode stayed off the whole step, so Hidden went unchecked.)
+			r:Prompt("In the dungeon: hands off, measuring for 15 s. Close any window.", nil, nil, nil, true)
+			local wrong, notHeld
+			for second = 1, 15 do
+				if not Cine() and not InCombatLockdown() then SetCine(true) end
+				r:Sleep(1)
+				local sets = ns.LOCKED_PLATE_SETS or {}
+				wrong = ns.PlateSuffix() ~= "Instances"
+				notHeld = not (sets.Friends and sets.Friends.active and sets.FriendlyMinions and sets.FriendlyMinions.active
+					and sets.FriendlyNPCs and sets.FriendlyNPCs.active)
+				r:Log(("+%ds: zone %s, place %s, plates %s, CineMode %s (%s), held off: Friends %s, minions %s, NPCs %s")
+					:format(second, tostring(GetRealZoneText()), tostring(ns.GetPlaceType()), tostring(ns.PlateSuffix()),
+					tostring(Cine()), OffWhy(), tostring(sets.Friends and sets.Friends.active),
+					tostring(sets.FriendlyMinions and sets.FriendlyMinions.active),
+					tostring(sets.FriendlyNPCs and sets.FriendlyNPCs.active)))
+			end
+			watch:UnregisterAllEvents()
+			r:Shot("real dungeon, CineMode on, 15 s in: no friendly plates")
+			r:Verdict(atEnter ~= nil and atEnter:find("^dungeon") ~= nil, "a frame after the loading screen the place reads dungeon: "
+				.. tostring(atEnter))
+			r:Verdict(not wrong, "15 s into a real dungeon, the place reads Instances: " .. State())
+			r:Verdict(not ns.IsInCity(), "inside the dungeon, its name isn't on the capitals list: "
+				.. tostring(GetRealZoneText()))
+			r:Verdict(Cine() and not notHeld and not On(PLAYERS) and not PetsOn() and not On("nameplateShowFriendlyNPCs"),
+				"CineMode on, all three Hidden held off, no friendly plate setting on: " .. State())
+		end },
 		{ key = "back", title = "Open world, CineMode off", handsOff = true, run = Step({
 			key = "back",
 			cine = false,

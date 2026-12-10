@@ -16,6 +16,13 @@
 local client = arg and arg[1] or "forever"
 local now = 100
 local where, taxi = "world", false
+-- (lag: in an instance the zone's name still says the capital you came from,
+-- past the settle: WoW Forever's name lags a loading screen (rule
+-- forever.zone.stale-name-after-instance; q8012 read "Ironforge" in The Hall
+-- of Thanes), and a dungeon can be named like a capital (WoW Forever's City
+-- of Dalaran, on the capitals list till 2026-12-10: a player's grouped run
+-- there read "city" throughout, as the capital was asked before the instance).)
+local lag = false
 local reads, counting = 0, false
 local function Count() if counting then reads = reads + 1 end end
 local INSTANCE = { dungeon = "party", raid = "raid", pvp = "pvp" }
@@ -24,7 +31,10 @@ local function Install()
 	GetTime = function() return now end
 	InCombatLockdown = function() return false end
 	UnitAffectingCombat = function() return false end
-	GetRealZoneText = function() Count() return where == "city" and "Stormwind City" or "Elwynn Forest" end
+	GetRealZoneText = function()
+		Count()
+		return (where == "city" or (lag and INSTANCE[where])) and "Stormwind City" or "Elwynn Forest"
+	end
 	IsInInstance = function()
 		Count()
 		local kind = INSTANCE[where]
@@ -58,8 +68,10 @@ Matrix.Run({
 		{ "start", { "world", "city", "inn", "dungeon", "raid", "pvp" } },
 		{ "taxi", { "no", "yes" } },
 		{ "change", { "none", "move" } },
+		{ "lag", { "no", "yes" } },
 	},
 	cell = function(c)
+		lag = c.lag == "yes"
 		-- Where the cell starts, the game's events as you got there.
 		Events(where, c.start)
 		where, taxi = c.start, c.taxi == "yes"
@@ -97,5 +109,10 @@ Matrix.Run({
 		{ "change=none start=pvp", "after=pvp later=pvp right=true polled=no" },
 		{ "change=move", "after=none later=none right=true polled=no" },
 		{ "change=move start=world taxi=no", "after=city later=city right=true polled=no" },
+		-- (The capital's name lagging into a dungeon, raid or battleground: still
+		-- the instance. Was city before 2026-12-10.)
+		{ "change=none start=dungeon lag=yes", "after=dungeon later=dungeon right=true polled=no" },
+		{ "change=none start=raid lag=yes", "after=raid later=raid right=true polled=no" },
+		{ "change=none start=pvp lag=yes", "after=pvp later=pvp right=true polled=no" },
 	},
 })

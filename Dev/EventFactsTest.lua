@@ -46,12 +46,13 @@ local WORDS = {
 	end, function(f) return Yes(f.casting) end },
 	-- (The place: as ns.GetPlaceType worked it out before 0986748, asked now.)
 	{ "place", function()
+		-- (Instances before cities since 2026-12-10, as ns.GetPlaceType: q8012.)
 		local onTaxi = ns.OnTaxi()
-		if ns.IsInCity() then return not onTaxi and "city" or "none" end
 		local inInstance, kind = IsInInstance()
 		if inInstance and (kind == "party" or kind == "scenario") then return "dungeon" end
 		if inInstance and kind == "raid" then return "raid" end
 		if inInstance and (kind == "pvp" or kind == "arena") then return "pvp" end
+		if ns.IsInCity() then return not onTaxi and "city" or "none" end
 		if IsResting() and not onTaxi then return "inn" end
 		return "none"
 	end, function() return tostring(ns.GetPlaceType() or "none") end },
