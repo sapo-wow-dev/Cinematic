@@ -15,6 +15,7 @@
 --   openprobe   (before none) a page on another line opened 3 ways, the
 --               game's chain logged (OpenToCategory, SETTINGS_PANEL_OPEN,
 --               SelectCategory): q225b's clicks left the window on Cinematic
+--   taint       four links clicked: no new tainted field in the left list
 --   4 none      Combat Text, Text on You and Style General: no gear
 --   5 cost      each settings page's open timed, to its next frame; the
 --               Minimap page's name measures counted apart (PASS: all < 1 s)
@@ -234,6 +235,30 @@ ns.TestKit.Define({
 			end
 			r:Verdict(true, ("pages landed of 3: at once %d, next frame %d, shut first %d"):format(worked["at once"] or 0,
 				worked["next frame"] or 0, worked["shut first"] or 0))
+		end },
+		-- Our links write nothing into the game's left list (BlockedLineTest's
+		-- scan, as FavLinesTest's): a list written by us blocked every line of
+		-- Escape > Options in a later fight, 1756 (known.lua settings-list-
+		-- tainted-escape-options). Run qfd49: a line click from our code after
+		-- the gamepad UI's bounce landed every link but added 3 fields here and
+		-- 377 blocked lines (taken out again).
+		{ key = "taint", title = "the links leave the left list clean", handsOff = true, seconds = 30, run = function(r)
+			if not ns.SettingsTaintScan then return r:Skip("no taint scan (Dev/BlockedLineTest.lua)") end
+			local function ListTaint()
+				local ok, total, groups = pcall(ns.SettingsTaintScan, "stylelinks", 0, function() end)
+				if not ok or not total then return -1, -1 end
+				return groups and groups["SettingsPanel.CategoryList"] or 0, total
+			end
+			ns.OpenOptions("Unit Style")
+			r:Sleep(0.6)
+			local before, allBefore = ListTaint()
+			Walk(r, "Unit Style", "settings", "HUD:units", false)
+			Walk(r, "Letterbox Style", "settings", "Letterbox", false)
+			Walk(r, "Letterbox", "style", "Letterbox Style", false)
+			Walk(r, "Bubble Style", "settings", "Chat bubbles", false)
+			local after, allAfter = ListTaint()
+			r:Verdict(before >= 0 and after == before, ("the left list's tainted fields: %d before the links, %d after (all looked at: %d, %d)")
+				:format(before, after, allBefore, allAfter))
 		end },
 		{ key = "none", title = "no gear where there's nowhere back", seconds = 4, run = function(r)
 			for _, page in ipairs(NONE) do
