@@ -6994,6 +6994,33 @@ function ns.OldDefaultsForImport(settings)
 	for key, old in pairs(SELF_TEXT_OLD) do Fill(key, old) end
 end
 
+-- Shoulder Cam's turning (to NPCs, to your enemy) moved off its first tab onto
+-- a Turning tab of its own, inserted second, with its own switch (20c59257).
+-- A player whose first tab was off had turning off with it: the Turning tab
+-- starts off for them too, and a saved open tab past the first moves one on
+-- (the tabs after it moved). Only where the Turning switch was never saved
+-- (the dev copy's own page made it already). Their settings and saved profile
+-- copies. The checkup 2026-12-10, card 2026-12-10-shoulder-turning-tab.md.
+-- Cost: once, a few keys per profile.
+-- (db: the saved settings; Tools/offline/shoulderturningmatrix.lua.)
+function ns.ShoulderTurningFromFirstTab(db)
+	local function Follow(store)
+		if type(store) ~= "table" or store["tabOn:Shoulder Cam/page:turning"] ~= nil then return end
+		if store["tabOn:Shoulder Cam/page:1"] == false then store["tabOn:Shoulder Cam/page:turning"] = false end
+		local open = type(store.sectionsOpen) == "table" and store.sectionsOpen["Shoulder Cam/page"]
+		if type(open) == "number" and open >= 2 then store.sectionsOpen["Shoulder Cam/page"] = open + 1 end
+	end
+	Follow(db)
+	for _, copy in pairs(type(db.profiles) == "table" and db.profiles or {}) do
+		Follow(type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy)
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.shoulderTurningTabV1 then return end
+	if not ns.newInstall then ns.ShoulderTurningFromFirstTab(ns.db) end
+	ns.db.shoulderTurningTabV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only
