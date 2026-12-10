@@ -12,7 +12,10 @@ ns.Module("visions", function() -- (the rest of this file: only with Visions loa
 local L = ns.L
 local DEFAULTS = ns.DEFAULTS
 
-DEFAULTS.cardLevelUpOn = false
+-- (Every card row on to start with since 2026-12-10, the Card Vision switch
+-- being off: turning it on shows every card. Off for players from before
+-- it, Migrations.lua's cardsOnNewV1. Not New zone, its own choice below.)
+DEFAULTS.cardLevelUpOn = true
 -- (On to start with since 2026-12-09, as the Zone row: Card Vision on stands in
 -- for the game's yellow "Discovered:" line. Off for players from before it,
 -- Migrations.lua's discoverOnNewV1.)
@@ -21,31 +24,31 @@ DEFAULTS.cardDiscoverOn = true
 -- start with since 2026-11-23, and turned off once for everyone
 -- (Migrations.lua newZoneOffV1): a new zone gets Discovered's small card.)
 DEFAULTS.cardNewZoneOn = false
-DEFAULTS.cardDepartureOn = false
+DEFAULTS.cardDepartureOn = true
 DEFAULTS.cardDepartureLine = true -- (its progress line as you fly: FlightLine.lua)
 DEFAULTS.cardDepartureLinePlace = "top" -- its bar: "top" or "bottom" (no letterbox up: that edge of the screen)
 DEFAULTS.cardDepartureLineEdges = 8 -- seconds at a flight's start and end it shows (between: the mouse over it); 0: always
 DEFAULTS.cardDepartureClock = "minutes" -- the time left at its end: "minutes" (2 min), "clock" (1:12), "none"
-DEFAULTS.cardArrivalOn = false
-DEFAULTS.cardRestedOn = false
-DEFAULTS.cardAchievementOn = false
-DEFAULTS.cardExploreOn = false
-DEFAULTS.cardAlmostOn = false
-DEFAULTS.cardStepOn = false
-DEFAULTS.cardReputationOn = false
-DEFAULTS.cardCollectOn = false
-DEFAULTS.cardProfessionOn = false
-DEFAULTS.cardQuestOn = false
--- (On to start with, unlike the rest: off for players from before it,
+DEFAULTS.cardArrivalOn = true
+DEFAULTS.cardRestedOn = true
+DEFAULTS.cardAchievementOn = true
+DEFAULTS.cardExploreOn = true
+DEFAULTS.cardAlmostOn = true
+DEFAULTS.cardStepOn = true
+DEFAULTS.cardReputationOn = true
+DEFAULTS.cardCollectOn = true
+DEFAULTS.cardProfessionOn = true
+DEFAULTS.cardQuestOn = true
+-- (On to start with since before the rest: off for players from before it,
 -- Migrations.lua's questProgressOffV1.)
 DEFAULTS.cardQuestProgressOn = true
-DEFAULTS.cardClearedOn = false
-DEFAULTS.cardRareOn = false
-DEFAULTS.cardBattlegroundOn = false
-DEFAULTS.cardStreakOn = false
-DEFAULTS.cardBossDownOn = false
-DEFAULTS.cardFelledOn = false
-DEFAULTS.cardRevivedOn = false
+DEFAULTS.cardClearedOn = true
+DEFAULTS.cardRareOn = true
+DEFAULTS.cardBattlegroundOn = true
+DEFAULTS.cardStreakOn = true
+DEFAULTS.cardBossDownOn = true
+DEFAULTS.cardFelledOn = true
+DEFAULTS.cardRevivedOn = true
 -- (The game's red error lines as a card in the letterbox. On to start with,
 -- as Quest progress: off for players from before it, Migrations.lua's
 -- errorCardOffV1; a profile's Reset brings it on.)

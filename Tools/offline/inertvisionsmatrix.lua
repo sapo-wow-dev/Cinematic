@@ -117,7 +117,6 @@ local QUEST_TICKS = { "questTalk", "questObjectGlow", "hideObjectIcons", "target
 local HEAL_KEYS = { "healVision", "healVisionInWorld", "healVisionInCities", "healVisionInDungeons",
 	"healVisionInRaids", "healVisionInBGs", "healVisionInParty", "healVisionInRaid", "healVisionInCombat",
 	"healVisionCalm", "healVisionTargetEnemy", "healVisionTargetFriendly" }
-local CARD_IDS = { "streak", "rare", "felled", "bossDown", "boss", "questProgress", "discover" }
 local EMOTE_TICKS = { "emoteVisionBuffs", "emoteVisionRes", "emoteVisionEmotes", "emoteVisionSummon",
 	"emoteVisionTrade", "emoteVisionLevel", "emoteVisionDungeon", "emoteVisionDuel", "emoteVisionJoin",
 	"emoteVisionLeave", "emoteVisionJoined", "emoteVisionAchievement", "emoteVisionBoss", "emoteVisionGuild",
@@ -137,9 +136,10 @@ local function Reset()
 	db.frameRules = db.frameRules or {}
 	db.frameRules.healVision = ""
 	db.cards = false
-	for _, id in ipairs(CARD_IDS) do
-		local key = CardKey(id)
-		if key then db[key] = false end
+	-- (Every Cards page row, not a list: each on to start with since
+	-- 2026-12-10, and a list missed Error messages, which reads the lines.)
+	for _, event in ipairs(ns.CARD_EVENTS or {}) do
+		if event.on and ns.DEFAULTS[event.on] ~= nil then db[event.on] = false end
 	end
 	db.emoteVision = false
 	for _, key in ipairs(EMOTE_TICKS) do db[key] = false end

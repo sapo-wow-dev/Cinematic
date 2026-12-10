@@ -7157,6 +7157,70 @@ function ns.StyleGameOffOnce()
 	db.styleGameOffV1 = true
 end
 
+-- Every Cards page row on to start with since 2026-12-10 (the user: the Card
+-- Vision switch starts off, so turning it on should show every card; the new
+-- Welcome left them all unticked). Not New zone (off by choice, newZoneOffV1).
+-- New installs and a Reset only, as discoverOnNewV1: a player from before
+-- keeps each row as it was. The live settings hold every key already (every
+-- default is written at login); a saved profile copy holds only what differed
+-- from its base, so one unset there followed its base: off where that base by
+-- the old defaults was off (a built-in's modules' on stays on). Backups (by
+-- the defaults alone) too, so a restore doesn't tick them; not reset points
+-- (a Reset brings them on). Cost: once ever, one base per saved profile.
+-- (db: the saved settings; Tools/offline/cardsondefault.lua hands in pretend ones.)
+ns.CARDS_ON_NEW = { "cardLevelUpOn", "cardDepartureOn", "cardArrivalOn", "cardRestedOn", "cardAchievementOn",
+	"cardExploreOn", "cardAlmostOn", "cardStepOn", "cardReputationOn", "cardCollectOn", "cardProfessionOn",
+	"cardQuestOn", "cardClearedOn", "cardRareOn", "cardBattlegroundOn", "cardStreakOn", "cardBossDownOn",
+	"cardFelledOn", "cardRevivedOn", "combatOnEnter", "combatOnLeave", "cardBossOn", "cardDeathOn", "cardDuelOn" }
+function ns.CardsOnForNewOnly(db)
+	local old = {}
+	for _, key in ipairs(ns.CARDS_ON_NEW) do
+		if ns.DEFAULTS[key] ~= nil then old[key] = false end
+	end
+	local function Pin(store, name, flat)
+		if type(store) ~= "table" then return end
+		local base = old
+		if not flat then
+			local ok, raw = pcall(ns.RawProfileBase, name, old)
+			if ok and type(raw) == "table" then base = raw end
+		end
+		for key in pairs(old) do
+			if store[key] == nil and base[key] == false then store[key] = false end
+		end
+	end
+	local function Settings(copy)
+		return type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy
+	end
+	Pin(db, db.liveProfile or db.profile)
+	for name, copy in pairs(type(db.profiles) == "table" and db.profiles or {}) do Pin(Settings(copy), name) end
+	local function PinBackups(list)
+		for _, backup in ipairs(type(list) == "table" and list or {}) do
+			if type(backup) == "table" then Pin(backup.settings, nil, true) end
+		end
+	end
+	for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do PinBackups(list) end
+	for _, entry in ipairs(type(db.deletedProfiles) == "table" and db.deletedProfiles or {}) do
+		if type(entry) == "table" then PinBackups(entry.backups) end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.cardsOnNewV1 then return end
+	if not ns.newInstall then
+		if ns.DEFAULTS.cardLevelUpOn == nil then return end -- (Visions left out: once it's back)
+		ns.CardsOnForNewOnly(ns.db)
+	end
+	ns.db.cardsOnNewV1 = true
+end
+-- A shared profile code from before (Share.lua's defaultsSince under
+-- 20261210) left those rows out while off: off where it has none (its
+-- settings are against the defaults). Cost: once per import, two dozen keys.
+function ns.CardsOnForImport(settings)
+	if type(settings) ~= "table" then return end
+	for _, key in ipairs(ns.CARDS_ON_NEW) do
+		if settings[key] == nil and ns.DEFAULTS[key] ~= nil then settings[key] = false end
+	end
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

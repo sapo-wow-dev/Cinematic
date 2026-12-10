@@ -227,7 +227,9 @@ function ns.ExportProfile(name, longForm)
 		-- from before: ReadSharedProfile, below, gives it the old ones.)
 		-- (20261210: the Style hub's Interface pages Off to start. One from
 		-- before left them out as on: ns.StyleGameOffForImport. And Vertical
-		-- offset 25%: one from before left it out at 0, ns.ShoulderHeightOldForImport.)
+		-- offset 25%: one from before left it out at 0, ns.ShoulderHeightOldForImport.
+		-- And every Cards page row on: one from before left them out as off,
+		-- ns.CardsOnForImport.)
 		defaultsSince = 20261210,
 	}
 	-- (A theme of yours is the account's, not the profile's: it goes along as
@@ -295,6 +297,10 @@ function ns.ReadSharedProfile(text)
 	-- (And its Vertical offset left out at 0, the default before 25%. Migrations.lua.)
 	if (tonumber(data.defaultsSince) or 0) < 20261210 and ns.ShoulderHeightOldForImport then
 		ns.ShoulderHeightOldForImport(data.settings)
+	end
+	-- (And the Cards page's rows it left out were off, before every row's on. Migrations.lua.)
+	if (tonumber(data.defaultsSince) or 0) < 20261210 and ns.CardsOnForImport then
+		ns.CardsOnForImport(data.settings)
 	end
 	for key, value in pairs(data.settings) do
 		if ns.KnownProfileSetting(key, value) then

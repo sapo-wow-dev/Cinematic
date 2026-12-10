@@ -12,8 +12,9 @@ local L = ns.L
 local DEFAULTS = ns.DEFAULTS
 
 -- (Each a row on the Cards page: their look is its, Cards.lua's.)
-DEFAULTS.combatOnEnter = false         -- the Entering combat row (on in the Cinema profile)
-DEFAULTS.combatOnLeave = false         -- ...and Leaving combat
+-- (On to start with since 2026-12-10, with every card row: Migrations.lua's cardsOnNewV1.)
+DEFAULTS.combatOnEnter = true          -- the Entering combat row
+DEFAULTS.combatOnLeave = true          -- ...and Leaving combat
 DEFAULTS.combatMinFight = 3            -- no leaving card after a fight shorter than this (seconds)
 DEFAULTS.combatTextIn = "Combat"       -- the words ("": none, just the icon, pulse, bar; these
 DEFAULTS.combatTextOut = "Respite"     -- two shown in the game's language: ns.CardWords)
@@ -21,7 +22,7 @@ DEFAULTS.cardCombatPvpOn = true        -- the Entering a PvP fight row: its card
 DEFAULTS.combatTextPvp = "Rival"       -- ...when the fight's against players, with these words
 -- Boss fights: the boss's name for its words, once a run for each boss: as
 -- it's pulled, or before that as you first target it or come near it.
-DEFAULTS.cardBossOn = false            -- the Boss row
+DEFAULTS.cardBossOn = true             -- the Boss row
 DEFAULTS.combatBossPull = true         -- as a boss fight starts (ENCOUNTER_START)
 DEFAULTS.combatBossTarget = false      -- as you first target a boss, before the pull
 DEFAULTS.combatBossNear = false        -- as you first come within about 28 yards of one

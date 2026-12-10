@@ -603,6 +603,10 @@ ns.PROFILE_MODULES = {
 				"handleCooldowns" }) do
 				if ns.DEFAULTS[key] ~= nil and ns.DEFAULTS[key] ~= false then set(key, false) end
 			end
+			-- (And every other Cards page row: on to start with since 2026-12-10.)
+			for _, key in ipairs(ns.CARDS_ON_NEW or {}) do
+				if ns.DEFAULTS[key] ~= nil and ns.DEFAULTS[key] ~= false then set(key, false) end
+			end
 			KeysOff(set) -- (the wheels and Keyboard Map too, the user 2026-11-22)
 		end },
 	{ key = "no-custom-bubbles", name = "No custom bubbles", scope = { "Chat bubbles/Custom bubbles" },

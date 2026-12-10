@@ -23,9 +23,11 @@ local L = ns.L
 local DEFAULTS = ns.DEFAULTS
 
 DEFAULTS.cards = true      -- the page's switch
-DEFAULTS.cardDeathOn = false -- the Death row (on in Cinema: YOU DIED as the death camera starts)
+-- (The Death and Duel rows on to start with since 2026-12-10, with every card
+-- row: Migrations.lua's cardsOnNewV1.)
+DEFAULTS.cardDeathOn = true -- the Death row: YOU DIED as the death camera starts
 DEFAULTS.timeOfDayChange = true -- the Time of day row: its name and sound as it changes
-DEFAULTS.cardDuelOn = false -- the Duel row: your own duels (on in every built-in profile)
+DEFAULTS.cardDuelOn = true -- the Duel row: your own duels
 -- Its moments, each a tick on its Settings tab (Effects.lua hears them), and
 -- its words.
 DEFAULTS.cardDuelAsk = true    -- you challenge someone
