@@ -673,9 +673,15 @@ local function SpotOf(id, card, look)
 	return place .. "_" .. ((align == "left" or align == "right") and align or "center")
 end
 -- Whether any other spot has a card up (its sound left out then: one at a time).
+-- (One being cut, fading out, doesn't count: it's going, and kept as current
+-- only till its fade ends. Left, the Quest progress done card in the middle,
+-- its count card cut at the left, was silent. Checkup 2026-12-10.)
 local function OthersUp(slot)
 	for _, other in pairs(slots) do
-		if other ~= slot and other.current then return true end
+		if other ~= slot and other.current then
+			local cue = other.frame and other.frame.cue
+			if not (cue and cue.cutAt) then return true end
+		end
 	end
 	return false
 end
