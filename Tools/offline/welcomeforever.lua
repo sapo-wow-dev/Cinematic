@@ -661,6 +661,13 @@ local function NoDisplay(ns, name)
 	-- (Its fight row is on by default: nothing to show with the display off.)
 	Check(name .. ": the personal resource display not turned on", db.prdOn ~= true, Shown(db))
 	Check(name .. ": your portrait", PortraitUp(db), Shown(db))
+	-- (Your own personal resource display, on in the game's options, still
+	-- shows with your portrait: both, the player's choice, as without the
+	-- Shoulder Cam. The user 2026-12-10: "a player could just have both
+	-- player frame and prd showing if they want".)
+	local c = type(db.combatShow) == "table" and db.combatShow or {}
+	local e = type(db.enemyShow) == "table" and db.enemyShow or {}
+	Check(name .. ": your own display's rows left up (both, if it's on)", c.prd ~= false and e.prd ~= false, Shown(db))
 	-- (Frames follow you only with the Cinematic layout: the user 2026-12-09.)
 	Check(name .. ": Frames follow you off", db.shoulderCamFrames == false, tostring(db.shoulderCamFrames))
 end
