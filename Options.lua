@@ -20043,7 +20043,9 @@ local function CreateCooldownPanel()
 	iconsReset.searchSkip = true
 	Tooltip(iconsReset, L["Resets every icon setting to the active profile's."])
 	iconsReset:SetScript("OnClick", function()
-		ns.ShowPopup("CINEMATIC_RESET_PART", nil, nil, { icons = icons, keys = SPELL_ICON_KEYS,
+		-- (content: the page its keys are recorded on, the icons tab's recordAs.
+		-- Without it ResetPage found no keys and reset nothing, 2026-12-10.)
+		ns.ShowPopup("CINEMATIC_RESET_PART", nil, nil, { content = content, keys = SPELL_ICON_KEYS,
 			after = function()
 				ListSpells()
 				Refresh()
