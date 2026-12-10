@@ -8305,10 +8305,17 @@ local function KitHeightZoom(r, mode)
 		ns.ApplyShoulderCam()
 		r:Log(("heightzoom %s: tilt %s pad %s offset %s, %d samples"):format(label, Text(GetCVar("test_cameraDynamicPitch")),
 			Text(GetCVar("test_cameraDynamicPitchBaseFovPad")), Text(GetCVar(SHOULDER)), #samples))
-		opts.biggest, opts.zoomStep = 0, 0
+		opts.biggest, opts.zoomStep, opts.frames = 0, 0, 0
 		for i = 2, #samples do opts.zoomStep = math.max(opts.zoomStep, math.abs(samples[i][2] - samples[i - 1][2])) end
 		for leg = 1, 2 do
 			local from, to = legAt[leg * 2 - 1], legAt[leg * 2]
+			-- (Frames from the leg's first to its zoom's last change: how long a
+			-- scroll takes, the user's "sluggish", 2026-12-10. Most of both legs.)
+			local lastMove = from
+			for i = (from or 1) + 1, to or 0 do
+				if samples[i] and samples[i - 1] and samples[i][2] ~= samples[i - 1][2] then lastMove = i end
+			end
+			opts.frames = math.max(opts.frames, lastMove - (from or lastMove))
 			local yText, yBig = Judge(samples, from, to, 4)
 			opts.biggest = math.max(opts.biggest, yBig or 0)
 			r:Log(("  %s %s (zoom moved %+.2f): y %s; x %s"):format(label, leg == 1 and "in" or "out", opts.moved[leg] or 0,
@@ -8352,19 +8359,21 @@ local function KitHeightZoom(r, mode)
 		r:Verdict(wheel.biggest < 0.03 and wheel.biggest < game.biggest / 2,
 			("smooth wheel: biggest one-frame move %.3f (the game's own notches %.3f; want under 0.03 and half)")
 			:format(wheel.biggest, game.biggest))
-		-- (A fast scroll, notches 0.03 s apart: one 0.1 a frame, never two. The
-		-- user, 2026-12-09: "one scroll feels good but a few it's jittery", run
-		-- q28fa's trace: 0.2 on each notch's frame.)
+		-- (A fast scroll, notches 0.03 s apart. Since 2026-12-10 a tenth a
+		-- frame per notch still to go, so it ends 10 frames after the last
+		-- notch: one tenth a frame whatever was queued took 50 frames for 5,
+		-- "sluggish" (the user). Steps of whole tenths still: never a 0.2 on a
+		-- notch's frame alone, run q28fa's jitter.)
 		r:Click("Click Say it again: a fast scroll in and out (stand still, hands off).",
 			function() SendLine("zoom fast") end, "Say it again")
 		r:Sleep(0.8)
 		local fast = { wheel = true, gap = 0.03 }
 		if BubbleSpot() then Pass("fast wheel", 1, false, fast) end
-		r:Verdict(wheel.zoomStep <= 0.11 and (fast.zoomStep or 1) <= 0.11,
-			("the zoom never moves more than 0.1 in a frame: notches %.2f, fast scroll %s (the game's own %.2f)"):format(
-			wheel.zoomStep, fast.zoomStep and ("%.2f"):format(fast.zoomStep) or "not read", game.zoomStep))
-		r:Verdict((fast.biggest or 1) < 0.03, ("fast scroll: biggest one-frame move of your height %s (want under 0.03)")
-			:format(fast.biggest and ("%.3f"):format(fast.biggest) or "not read"))
+		r:Verdict(fast.frames and fast.frames > 0 and fast.frames <= 25,
+			("fast scroll of %d notches: done in %s frames (want 25 or fewer; one tenth a frame took 50+), zoom a frame up to %s, the game's own notches %d frames")
+			:format(HZ_NOTCHES, tostring(fast.frames), fast.zoomStep and ("%.2f"):format(fast.zoomStep) or "not read", game.frames or -1))
+		r:Verdict((fast.biggest or 1) < game.biggest / 2, ("fast scroll: biggest one-frame move of your height %s (the game's own notches %.3f; want under half)")
+			:format(fast.biggest and ("%.3f"):format(fast.biggest) or "not read", game.biggest))
 		r:Verdict(math.abs((wheel.moved[1] or 0) - (game.moved[1] or 0)) < 0.3,
 			("the same distance as the game's: in %+.2f vs %+.2f, out %+.2f vs %+.2f yards (want within 0.3)")
 			:format(wheel.moved[1] or 0, game.moved[1] or 0, wheel.moved[2] or 0, game.moved[2] or 0))

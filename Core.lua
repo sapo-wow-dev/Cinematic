@@ -4307,22 +4307,34 @@ do
 	-- forever.dynamicpitch.zoom-snap); each notch split into SPLIT small
 	-- zooms, one a frame, slides instead (split-zoom-smooth, run q6780). So
 	-- while it's on, the keys bound to the zoom that are a mouse wheel go to
-	-- the same buttons, which spread each notch over SPLIT frames. Only the
+	-- the same buttons, which spread each notch over SPLIT frames (a step a
+	-- frame per notch still to go, so a fast scroll ends as fast). Only the
 	-- wheel: a held zoom key keeps the game's own held zoom. Not with
 	-- DynamicCam's zoom on (ns.zoomBypass: it eases its own).
 	-- wanted: speed = one of ours holds the speed (every zoom key), smooth =
 	-- Height on screen (the wheel). armed: what the keys are set for now.)
-	local zoomKeys = { owner = nil, armed = false, speed = false, smooth = false, SPLIT = 10, pending = 0, step = 0 }
+	local zoomKeys = { owner = nil, armed = false, speed = false, smooth = false, SPLIT = 10, pending = 0, step = 0, per = 1 }
 	function zoomKeys.Slide()
 		-- (For the test, the dev copy only: run q4b81 saw 0.2 a frame. The
 		-- checkup of 20c59257: not counted in the player copy.)
 		if ns.isDev then zoomKeys.calls = (zoomKeys.calls or 0) + 1 end
-		local left = zoomKeys.pending
-		if left == 0 then return zoomKeys.slider:Hide() end
-		local d = math.min(math.abs(left), zoomKeys.step)
-		zoomKeys.pending = left > 0 and math.max(0, left - d) or math.min(0, left + d)
-		if math.abs(zoomKeys.pending) < 1e-6 then zoomKeys.pending = 0 end
-		if left > 0 then CameraZoomOut(d) else CameraZoomIn(d) end
+		if zoomKeys.pending == 0 then return zoomKeys.slider:Hide() end
+		-- (One step a frame per notch still to go, so a fast scroll keeps up:
+		-- one step a frame whatever was queued crept, 5 notches in 50 frames,
+		-- "sluggish", the user 2026-12-10. More calls of the same tenth, not a
+		-- bigger step: odd sizes come up short (0.15 moves 0.14), 10 x 0.1 in
+		-- one frame is exact (rule forever.dynamicpitch.split-zoom-smooth).
+		-- Cost: a call or a few a frame, only while a scroll slides, no garbage.
+		-- The count set at the notch (ZoomKeyClick), not each frame: counted
+		-- each frame it tailed off, 5 notches in 22 frames, not 10.)
+		for _ = 1, zoomKeys.per do
+			local left = zoomKeys.pending
+			if left == 0 then break end
+			local d = math.min(math.abs(left), zoomKeys.step)
+			zoomKeys.pending = left > 0 and math.max(0, left - d) or math.min(0, left + d)
+			if math.abs(zoomKeys.pending) < 1e-6 then zoomKeys.pending = 0 end
+			if left > 0 then CameraZoomOut(d) else CameraZoomIn(d) end
+		end
 	end
 	local function ZoomKeyClick(name, amount)
 		if zoomKeys.speed then
@@ -4347,6 +4359,9 @@ do
 		-- stray notch out cut a scroll short; the user chose the game's way.)
 		zoomKeys.pending = zoomKeys.pending + (name == "CameraZoomOut" and amount or -amount)
 		zoomKeys.step = amount / zoomKeys.SPLIT
+		-- (Steps a frame: what's left over SPLIT frames, so it ends SPLIT
+		-- frames after this notch however many came before it.)
+		zoomKeys.per = math.max(1, math.ceil(math.abs(zoomKeys.pending) / amount - 1e-6))
 		-- (No small zoom here at once: the slide's own step came the same
 		-- frame, so each notch's frame moved 0.2, double, and a few quick
 		-- notches went 0.1, 0.1, 0.2, 0.1, 0.2: jittery (the user, run q28fa's

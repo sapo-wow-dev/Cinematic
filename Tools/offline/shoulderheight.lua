@@ -322,23 +322,43 @@ Check(#zooms == 0, ("a notch in: nothing at once, the slide's frame does it (%d 
 	:format(#zooms))
 Frames(20)
 Check(#zooms == 10 and math.abs(Sum() + 1) < 1e-9, ("then a frame each: 10 calls, 1 yard in all (%d, %.3f)"):format(#zooms, Sum()))
+-- (Every call a tenth: odd sizes come up short in game, 0.15 moves 0.14,
+-- rule forever.dynamicpitch.split-zoom-smooth.)
+local function AllTenths()
+	for i = 1, #zooms do
+		if math.abs(math.abs(zooms[i]) - 0.1) > 1e-9 then return false, zooms[i] end
+	end
+	return true
+end
+-- (Several notches at once: a step a frame per notch to go, so 5 notches end
+-- in 10 frames as one does. One step a frame whatever was queued took 50
+-- frames: "sluggish", the user 2026-12-10.)
 zooms = {}
-ns.SmoothZoomClick("CameraZoomIn")
-ns.SmoothZoomClick("CameraZoomIn")
-Frames(30)
-Check(#zooms == 20 and math.abs(Sum() + 2) < 1e-9, ("two notches at once: 20 calls, 2 yards (%d, %.3f)"):format(#zooms, Sum()))
--- (Quick notches, one every 3 frames, as a fast scroll: each frame one
--- 0.1, never two; the jitter, 2026-12-09, was a 0.2 on each notch's frame.)
+for _ = 1, 5 do ns.SmoothZoomClick("CameraZoomIn") end
+Frames(10)
+local _, _, queued = ns.SmoothZoomState()
+local tenths, odd = AllTenths()
+Check(queued == 0 and #zooms == 50 and math.abs(Sum() + 5) < 1e-9 and tenths,
+	("5 notches at once: done in 10 frames, 50 calls of 0.1, 5 yards (left %s, %d calls, %.3f, odd size %s)")
+	:format(tostring(queued), #zooms, Sum(), tostring(odd)))
+-- (Quick notches, one every 3 frames, as a fast scroll: never more in a
+-- frame than notches still to go, ends 10 frames after the last notch
+-- (frame 10, by frame 20) as a lone notch does, no zoom of 0 asked, every
+-- call a tenth. The jitter, 2026-12-09, was a 0.2 on each notch's frame
+-- alone, the step size changing; now only the count of tenths does.)
 zooms = {}
-local most = 0
+local most, lastFrame = 0, 0
 for f = 1, 40 do
 	if f % 3 == 1 and f < 12 then ns.SmoothZoomClick("CameraZoomIn") end
 	local before = #zooms
 	Frames(1)
 	most = math.max(most, #zooms - before)
+	if #zooms > before then lastFrame = f end
 end
-Check(most == 1 and #zooms == 40 and math.abs(Sum() + 4) < 1e-9, ("4 quick notches: one 0.1 a frame, never two (most in a frame %d, %d calls, %.2f yards)")
-	:format(most, #zooms, Sum()))
+tenths, odd = AllTenths()
+Check(most <= 4 and lastFrame <= 20 and #zooms == 40 and math.abs(Sum() + 4) < 1e-9 and tenths,
+	("4 quick notches: at most 4 tenths a frame, done by frame 20 (was 40), every call 0.1 (most %d, last frame %d, %d calls, %.2f yards, odd %s)")
+	:format(most, lastFrame, #zooms, Sum(), tostring(odd)))
 zooms = {}
 ns.SmoothZoomClick("CameraZoomIn")
 Frames(4)
