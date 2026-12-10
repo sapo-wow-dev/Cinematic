@@ -7104,6 +7104,8 @@ L["Spell name in your cast bar"] = "El nombre del hechizo en tu barra de lanzami
 L["Your Cast Bar has Quick settings: put your spell's name inside the bar (or above it, or hide it), line it up at the middle or the left, and show the seconds left at its end. Its themes, Cinematic and The game's, set them all at once."] = "Tu barra de lanzamiento tiene ajustes rápidos: pon el nombre de tu hechizo dentro de la barra (o encima, u ocúltalo), alinéalo al centro o a la izquierda, y muestra los segundos que faltan en su extremo. Sus temas, Cinematic y La del juego, los cambian todos a la vez."
 L["Error message card"] = "Tarjeta de mensajes de error"
 L["The game's red error lines, like \"Ability is not ready yet.\", show in the letterbox's top bar in place of the red text, only the newest one. Turn it on in Card Vision > Events > Combat."] = "Las líneas rojas de error del juego, como \"Esa habilidad aún no está lista.\", aparecen en la banda superior de las bandas de cine en lugar del texto rojo, solo la más reciente. Actívala en Visión de tarjetas > Eventos > Combate."
+L["Holiday moods"] = "Ambientes festivos"
+L["During a holiday such as the Feast of Winter Veil, the screen's tint leans to fit it, and the time of day shown as you enter the world names the holiday. Turn it on in Tint's Zones tab."] = "Durante una festividad como la Fiesta del Festival de Invierno, el tinte de la pantalla se inclina a su color, y la hora del día que aparece al entrar en el mundo nombra la festividad. Actívalo en la pestaña Zonas de Tinte."
 
 -- ===== Added 2026-12-06 (every string the code had that this file lacked, table text too) =====
 

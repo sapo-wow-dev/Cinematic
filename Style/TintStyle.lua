@@ -1039,6 +1039,29 @@ function ns.CreateTintStylePanel(kit)
 	end
 	place:SetHeight(32 + 54 + 15 + moodRows * 23 + 10 + 22 + 28 + 16 + 18)
 
+	-- ── Holidays (holidayMoods, Atmosphere/Holidays.lua) ──────────────────
+	local holidays = Section(content, 74)
+	sections[#sections + 1] = holidays
+	holidays.tab = "zones"
+	Heading(kit, holidays, L["Holidays"])
+	local holidayCheck = kit.Check(holidays, "holidayMoods", L["Holiday moods"],
+		L["During a holiday such as the Feast of Winter Veil, the zone's color leans toward the holiday's, and " ..
+			"the time of day under the zone's name says which holiday it is. A place with its own color keeps it."],
+		function(value)
+			ns.GetDB().holidayMoods = value
+			if ns.RefreshHolidays then ns.RefreshHolidays() end
+			Changed()
+		end)
+	holidayCheck:SetPoint("TOPLEFT", 0, -28)
+	local holidayNow = Text(holidays, "GameFontHighlightSmall")
+	holidayNow:SetPoint("TOPLEFT", holidayCheck, "BOTTOMLEFT", 4, -2)
+	holidayNow:SetTextColor(0.66, 0.63, 0.59)
+	local function RefreshHolidays(db)
+		local name = db.holidayMoods and ns.HolidayNow and ns.HolidayNow()
+		holidayNow:SetText(name and L["On now: %s"]:format(name) or
+			(db.holidayMoods and L["No holiday today."] or L["Off."]))
+	end
+
 	-- ── Places you've changed ─────────────────────────────────────────────
 	local places = Section(content, 60)
 	sections[#sections + 1] = places
@@ -1404,7 +1427,7 @@ function ns.CreateTintStylePanel(kit)
 	end
 
 	-- Above the tabs: the preview and the tabs; then each tab's own.
-	sections = { preview, tabBar, looks, editor, strength, place, places, day }
+	sections = { preview, tabBar, looks, editor, strength, place, holidays, places, day }
 
 	RefreshAll = function()
 		local db = ns.GetDB()
@@ -1418,6 +1441,7 @@ function ns.CreateTintStylePanel(kit)
 		RefreshRecipe(db, key, zoneColor, zoneValue, other)
 		RefreshDay(db)
 		RefreshPlace(db)
+		RefreshHolidays(db)
 		RefreshPlaces()
 		UpdatePreview()
 		Layout()
@@ -1453,6 +1477,11 @@ function ns.CreateTintStylePanel(kit)
 	watcher:SetScript("OnEvent", function()
 		if canvas:IsVisible() then RefreshAll() end
 	end)
+	-- ...and its Holidays line as the calendar's answer comes (Holidays.lua):
+	-- it said "No holiday today." with the Faire on, q47ac.
+	ns.TintPageHolidayChanged = function()
+		if canvas:IsVisible() then RefreshAll() end
+	end
 
 	canvas:SetScript("OnShow", kit.PageShown(function()
 		ns.SetTintPreview(true)

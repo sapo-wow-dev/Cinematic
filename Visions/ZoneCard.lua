@@ -125,8 +125,8 @@ end
 -- settings kept one away (none at all then, not the game's look).
 local function Card(zone, subzone, newArea)
 	local meta
-	if newArea and GetTime() < timeUntil and ns.TimeTitleNow then
-		meta, timeUntil = ns.TimeTitleNow(), 0
+	if newArea and GetTime() < timeUntil and ns.LoginTimeTitle then
+		meta, timeUntil = ns.LoginTimeTitle(), 0 -- (with a holiday's name: Holidays.lua)
 	end
 	-- (On a flight path: none, the places flown over coming one after another.
 	-- The Flight cards say where you're going: no game line either.)
@@ -275,8 +275,8 @@ end
 -- it does (the card's on): the one just played gets it, or the next.
 function ns.ZoneCardTime()
 	if not On() then return false end
-	if last and last.newArea and not last.timed and GetTime() - last.played < 2 and ns.TimeTitleNow then
-		last.meta, last.timed = ns.TimeTitleNow(), true
+	if last and last.newArea and not last.timed and GetTime() - last.played < 2 and ns.LoginTimeTitle then
+		last.meta, last.timed = ns.LoginTimeTitle(), true
 		Play(last)
 	else
 		timeUntil = GetTime() + 10

@@ -287,7 +287,8 @@ local function Long(text)
 	LONG[text] = out
 	return out
 end
-local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function(w, addonNs)
+-- (CINE_TOC: another .toc, a file left out while another session has it half done.)
+local ns, wow = dofile("Tools/offline/load.lua")(client, os.getenv("CINE_TOC") or "CinematicDev.toc", function(w, addonNs)
 	if state.lang == "long" then
 		-- (Locales.lua makes ns.L once: its English fallback made long as it's made.)
 		setmetatable(addonNs, { __newindex = function(t, k, v)

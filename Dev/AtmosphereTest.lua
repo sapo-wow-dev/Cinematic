@@ -27,6 +27,12 @@
 --                 textures found, rows and sliders shown, each drawn at its slider's strength
 --                 in CineMode with its row on, the game's weatherDensity held and put back
 --  16 tintlift    the tint at its full strength out of an inn; with the Glow's row on, 40% of it
+--  18 holidaypage the Tint page's Zones tab: Holiday moods shown, nothing over it, its line
+--                 right with it off, on, and the page off (Atmosphere/Holidays.lua)
+--  19 holidaytoday on: the calendar opened, what it says today against our own read of
+--                 the day's events (Call to Arms skipped, the Faire a title only)
+--  20 holidaytint Winter Veil (forced): the zone part leans to it, the tint drawn moves,
+--                 in CineMode; the title under the zone's name names it; back after
 -- Into CinematicDB.atmosphereTestLog. Dev copy only.
 local _, ns = ...
 
@@ -102,12 +108,84 @@ local function Page(r, page, label, wanted)
 	r:Shot(label, { behind = panel })
 end
 
+-- The first shown frame under root that test() picks (a settings page's own
+-- tab, a check by its label).
+local function FindUnder(root, test, depth)
+	if not root or (depth or 0) > 12 then return end
+	for _, child in ipairs({ root:GetChildren() }) do
+		if child:IsVisible() and test(child) then return child end
+		local found = FindUnder(child, test, (depth or 0) + 1)
+		if found then return found end
+	end
+end
+
+-- Scrolls a page so control shows (its scroll frame's, if it has one).
+local function ScrollTo(control)
+	local scroll = control:GetParent()
+	while scroll and scroll.GetObjectType and scroll:GetObjectType() ~= "ScrollFrame" do scroll = scroll:GetParent() end
+	if not (scroll and scroll.SetVerticalScroll and control:GetTop() and scroll:GetTop()) then return end
+	local want = scroll:GetVerticalScroll() + (scroll:GetTop() - control:GetTop()) - 60
+	scroll:SetVerticalScroll(math.max(0, math.min(want, scroll:GetVerticalScrollRange() or want)))
+end
+
+-- Every shown text under root with words in it (the zone card's too).
+-- Shown, as a plain yes (a secret answer, or an error: no). q75d9: a frame's
+-- IsVisible came back secret.
+local function ShownPlain(object)
+	local ok, shown = pcall(object.IsVisible, object)
+	if not ok or (issecretvalue and issecretvalue(shown)) then return false end
+	return shown and true or false
+end
+
+local function TextsWith(root, words, out, depth)
+	out = out or {}
+	if (depth or 0) > 10 then return out end
+	for _, region in ipairs({ root:GetRegions() }) do
+		local text = region.GetText and ShownPlain(region) and region:GetText()
+		if issecretvalue and issecretvalue(text) then text = nil end
+		if type(text) == "string" and text:find(words, 1, true) then out[#out + 1] = text end
+	end
+	for _, child in ipairs({ root:GetChildren() }) do
+		-- (Not into a forbidden frame, a nameplate's: its IsVisible errors from
+		-- addon code, q2b4d.)
+		if not (child.IsForbidden and child:IsForbidden()) and ShownPlain(child) then
+			TextsWith(child, words, out, (depth or 0) + 1)
+		end
+	end
+	return out
+end
+
+-- Today's holiday by our own read of the calendar (the step's answer to
+-- check Holidays.lua's against): the first with a tint, else a title.
+local function TodaysHoliday(r)
+	local now = C_DateAndTime.GetCurrentCalendarTime()
+	local m = C_Calendar.GetMonthInfo(0)
+	local offset = (now.year - m.year) * 12 + (now.month - m.month)
+	local function At(t) return ((t.year * 13 + t.month) * 32 + t.monthDay) * 1440 + t.hour * 60 + t.minute end
+	local nowAt = At(now)
+	local tinted, titled
+	for i = 1, C_Calendar.GetNumDayEvents(offset, now.monthDay) or 0 do
+		local e = C_Calendar.GetDayEvent(offset, now.monthDay, i)
+		if e and e.calendarType == "HOLIDAY" then
+			local entry = ns.HOLIDAYS and ns.HOLIDAYS[e.eventID]
+			local on = At(e.startTime) <= nowAt and nowAt < At(e.endTime)
+			r:Log(("  today: id=%s %s, on now %s, ours %s"):format(tostring(e.eventID), tostring(e.title), tostring(on),
+				entry == nil and "unknown" or entry == false and "skipped" or entry.tint and "tint" or "title"))
+			if on and entry then
+				if entry.tint then tinted = tinted or e.title else titled = titled or e.title end
+			end
+		end
+	end
+	return tinted or titled
+end
+
 ns.TestKit.Define({
 	name = "atmosphere",
 	key = "atmosphereTest",
 	title = "Atmosphere previews test",
 	about = "Atmosphere pages: each slider's and button's preview drawn out of CineMode, nothing to do",
-	settings = { "visualEffects", "screenEffectsPage", "vignetteAlways", "vignette", "vignetteStrength", "weatherTint", "weatherTintStrength", "innGlow",
+	gamepad = false, -- (settings pages: drawn and clicked with the mouse)
+	settings = { "holidayMoods", "tintStyle", "tintPreset", "timeOfDayMessage", "visualEffects", "screenEffectsPage", "vignetteAlways", "vignette", "vignetteStrength", "weatherTint", "weatherTintStrength", "innGlow",
 		"innGlowAmount", "tintPage", "rainViewScale", "depthOfField", "dofScale", "styleGeneral", "weatherStyle",
 		"weatherRainR", "weatherRainG", "weatherRainB", "weatherBlendTime", "innAlways", "hazeAlways", "weatherPage",
 		"frostAlways", "rainlensAlways", "densityAlways", "weatherFrost", "weatherRainLens", "weatherDensityOn",
@@ -769,6 +847,145 @@ ns.TestKit.Define({
 			r:Set("innAlways", false)
 			SetRule(r, "effect:inn", ns.RULE_DEFAULTS["effect:inn"])
 			ns.RefreshTint()
+			CineOff(r)
+		end },
+		-- (Holiday moods, 2026-12-10: the switch on the Tint page's Zones tab.
+		-- The Menu Lab doesn't click the page's own tabs: drawn here.)
+		{ key = "holidaypage", title = "Holiday moods on the Tint page's Zones tab", run = function(r)
+			r:Set("styleGeneral", true)
+			r:Set("tintStyle", true)
+			r:Set("holidayMoods", false)
+			local panel = _G.SettingsPanel or UIParent
+			-- (Closed however the step ends: left open, it sat over step 20's
+			-- tint shots, q2b4d.)
+			local function Close()
+				if SettingsPanel and SettingsPanel:IsShown() and HideUIPanel then pcall(HideUIPanel, SettingsPanel) end
+			end
+			-- (Opened again until its tabs show: q2b4d's first open landed on
+			-- Cinematic's main page.)
+			local ok, err, tab
+			for try = 1, 3 do
+				ok, err = pcall(ns.OpenOptions, "Tint Style")
+				Until(r, 3, function()
+					tab = FindUnder(panel, function(f) return f.key == "zones" and f.words ~= nil end)
+					return tab ~= nil
+				end)
+				r:Log(("open %d: ok %s, Zones tab %s"):format(try, tostring(ok), tostring(tab ~= nil)))
+				if tab then break end
+			end
+			r:Verdict(ok, "the Tint page opened" .. (ok and "" or (": " .. tostring(err))))
+			r:Verdict(tab ~= nil, "its Zones tab found")
+			if not tab then r:Shot("the page shown instead", { behind = panel }) Close() return end
+			tab:Click()
+			r:Sleep(0.5)
+			local check = FindUnder(panel, function(f) return f.searchLabel == "Holiday moods" end)
+			r:Verdict(check ~= nil, "Holiday moods shown on the Zones tab")
+			if not check then Close() return end
+			local line
+			for _, region in ipairs({ check:GetParent():GetRegions() }) do
+				if region.GetText and type(region:GetText()) == "string"
+					and (region:GetText():find("^On now") or region:GetText() == "Off." or region:GetText():find("^No holiday")) then
+					line = region
+				end
+			end
+			ScrollTo(check)
+			r:Sleep(0.3)
+			local hits = r:Overlaps(check, panel)
+			r:Verdict(#hits == 0, "nothing over it" .. (#hits > 0 and (": " .. table.concat(hits, ", ")) or ""))
+			r:Verdict(line and line:GetText() == "Off." and not check:GetChecked(), "off: unticked, its line says Off. ("
+				.. tostring(line and line:GetText()) .. ")")
+			r:Shot("Zones tab, Holiday moods off", { behind = panel })
+			check:Click()
+			-- (Its line once the calendar's answer comes: "On now: <today's>",
+			-- or none today. It said "No holiday today." with the Faire on, q47ac.)
+			local today = TodaysHoliday(r)
+			local wantLine = today and ("On now: " .. today) or "No holiday today."
+			Until(r, 5, function() return line and line:GetText() == wantLine end)
+			-- (How the calendar's data came: Holidays.lua's "calendar:" lines.)
+			local log = ns.db and ns.db.log or {}
+			for i = math.max(1, #log - 40), #log do
+				if type(log[i]) == "string" and log[i]:find("holiday: calendar:", 1, true) then r:Log("  " .. log[i]) end
+			end
+			local text = line and line:GetText() or ""
+			r:Verdict(ns.db.holidayMoods == true and check:GetChecked() and text == wantLine,
+				("on: ticked, the setting on, its line %q (wanted %q)"):format(text, wantLine))
+			r:Shot("Zones tab, Holiday moods on", { behind = panel })
+			r:Set("tintStyle", false)
+			ns.RefreshTint()
+			if ns.lowHealthKit and ns.lowHealthKit.Refresh then pcall(ns.lowHealthKit.Refresh) end -- (the page drawn again)
+			r:Sleep(0.5)
+			r:Shot("Zones tab, the Tint page off", { behind = panel })
+			r:Log(("page off: its section's alpha %.2f"):format(check:GetParent():GetAlpha()))
+			r:Set("tintStyle", true)
+			Close()
+		end },
+		{ key = "holidaytoday", title = "today's holiday from the calendar", run = function(r)
+			r:Set("styleGeneral", true)
+			r:Set("tintStyle", true)
+			r:Set("holidayMoods", true)
+			ns.HolidayForce(nil)
+			ns.RefreshHolidays()
+			local ours
+			Until(r, 5, function()
+				ours = TodaysHoliday(r)
+				return ours == nil or ns.HolidayNow() ~= nil
+			end)
+			ours = TodaysHoliday(r)
+			local name, tint, mix, id = ns.HolidayNow()
+			r:Log(("Holidays.lua: %s (id %s), tint %s, mix %s"):format(tostring(name), tostring(id),
+				tint and ("%.2f %.2f %.2f"):format(tint[1], tint[2], tint[3]) or "none", tostring(mix)))
+			r:Verdict(name == ours, ("today's holiday %s, our own read %s"):format(tostring(name), tostring(ours)))
+		end },
+		{ key = "holidaytint", title = "Winter Veil (forced): the tint and the title", seconds = 30, run = function(r)
+			r:Set("styleGeneral", true)
+			r:Set("tintStyle", true)
+			r:Set("tintPage", true)
+			r:Set("visualEffects", true)
+			r:Set("holidayMoods", true)
+			r:Set("tintPreset", "zonetime")
+			r:Set("timeOfDayMessage", true)
+			CineOn(r)
+			r:Sleep(3)
+			local zoneBefore = { unpack(ns.TintZoneTarget()) }
+			local d = Drawn()
+			local before = { d.r or 0, d.g or 0, d.b or 0 }
+			r:Log(("before: zone part %.3f %.3f %.3f, drawn %.3f %.3f %.3f (%s)"):format(zoneBefore[1], zoneBefore[2],
+				zoneBefore[3], before[1], before[2], before[3], tostring(d.preset)))
+			r:Shot("tint before Winter Veil")
+			ns.HolidayForce(141, "Feast of Winter Veil")
+			local entry = ns.HOLIDAYS[141]
+			local want = {}
+			for i = 1, 3 do want[i] = zoneBefore[i] + (entry.tint[i] - zoneBefore[i]) * entry.mix end
+			local zone = ns.TintZoneTarget()
+			r:Verdict(Near(zone[1], want[1]) and Near(zone[2], want[2]) and Near(zone[3], want[3]),
+				("the zone part leans to Winter Veil: %.3f %.3f %.3f (wanted %.3f %.3f %.3f)"):format(zone[1], zone[2],
+				zone[3], want[1], want[2], want[3]))
+			-- (The zone's fade: out, a gap, in. zoneFadeTime 3 s each way.)
+			local moved = Until(r, 15, function()
+				local now = Drawn()
+				return now.r and (math.abs(now.r - before[1]) > 0.005 or math.abs(now.g - before[2]) > 0.005
+					or math.abs(now.b - before[3]) > 0.005) and ns.tintPace and not ns.tintPace.fading
+			end)
+			r:Sleep(2)
+			d = Drawn()
+			r:Verdict(moved, ("the tint drawn moved: %.3f %.3f %.3f to %.3f %.3f %.3f"):format(before[1], before[2],
+				before[3], d.r or 0, d.g or 0, d.b or 0))
+			r:Shot("tint with Winter Veil")
+			if ns.RecapDemo then pcall(ns.RecapDemo) end
+			r:Sleep(1.5)
+			-- (Under the game's zone name, or on Story Vision's zone card: the
+			-- time of day goes there with it on, as in q47ac.)
+			local login = ns.LoginTimeTitle and ns.LoginTimeTitle()
+			r:Log(("zone card's time line: %s; the card on %s"):format(tostring(login),
+				tostring(ns.ZoneCardTime ~= nil and ns.Setting and ns.Setting("storyZoneCard"))))
+			local found = TextsWith(UIParent, "Feast of Winter Veil")
+			r:Log("shown with Winter Veil: " .. (#found > 0 and table.concat(found, " | ") or "none"))
+			r:Verdict(type(login) == "string" and login:find("^Feast of Winter Veil · ") ~= nil and #found > 0,
+				("the title %s, shown %d time(s)"):format(tostring(login), #found))
+			r:Shot("the title with the zone's name")
+			ns.HolidayForce(nil)
+			r:Sleep(1)
+			r:Verdict(ns.HolidayNow() == TodaysHoliday(r), "back to the calendar's: " .. tostring(ns.HolidayNow()))
 			CineOff(r)
 		end },
 	},

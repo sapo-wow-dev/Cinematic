@@ -2070,4 +2070,18 @@ return {
     proof = "/cine debug npcnames markers, run q3458 (Forever): the game mark's drawn alpha read \"error\" on a Stormwind Guard's plate",
     source = "Dev/NpcNamesTest.lua Said(icon, \"GetEffectiveAlpha\")",
   },
+  {
+    id = "forever.calendar.open-before-read",
+    area = "calendar",
+    clients = { "forever" },
+    api = { "C_Calendar.OpenCalendar", "C_Calendar.GetNumDayEvents", "C_Calendar.GetDayEvent", "C_Calendar.GetMonthInfo", "CALENDAR_UPDATE_EVENT_LIST", "C_DateAndTime.GetCurrentCalendarTime" },
+    when = "an addon reads holidays or events from the calendar",
+    rule = "After a game start, the calendar is empty (GetNumDayEvents 0) until C_Calendar.OpenCalendar(); CALENDAR_UPDATE_EVENT_LIST came 0.35 s after it with the events. After a /reload the data was there the moment OpenCalendar was called (today's events read at once), and no update event was waited for. Holidays read only for last, this and next month (offsets -1..1 from GetMonthInfo(0); months 2-12 ahead: 0 events). Offset 0 is the calendar's month, not always today's. Holidays start and end at set hours of the calendar's own clock (Winter Veil 06:00, the Darkmoon Faire 04:00, Call to Arms 08:00), which read an hour off the computer's. Holiday ids seen: Feast of Winter Veil 141, Darkmoon Faire 263/264, Stranglethorn Fishing Extravaganza 301, Call to Arms 1840-1842. One day's scan: 0.007 ms.",
+    works = { "OpenCalendar once, then read today's events at once and again on CALENDAR_UPDATE_EVENT_LIST", "today's offset = (now.year - month.year) * 12 + now.month - month.month" },
+    fails = { "reading at login before OpenCalendar", "waiting only for CALENDAR_UPDATE_EVENT_LIST after a /reload", "offset 0 as today's month", "a midnight check for a holiday's start" },
+    status = "tested",
+    tested = "2026-12-10",
+    proof = "/cine debug holidayprobe, run qe0bb (Forever 71346, after a game start); /cine debug atmosphere 18, runs q75d9 (after a /reload: no event, the line stayed No holiday) and q7594 (calendar: today's events there at once)",
+    source = "Dev/HolidayProbeTest.lua, Atmosphere/Holidays.lua",
+  },
 }

@@ -155,6 +155,7 @@ Camera\CameraScripts.lua
 Visions\QuestTalk.lua
 Visions\TalkingHeads.lua
 Camera\CameraTests.lua
+Atmosphere\Holidays.lua
 Atmosphere\Tint.lua
 Atmosphere\DeathVision.lua
 Visions\TimeOfDay.lua

@@ -180,6 +180,31 @@ function ns.TimeTitleFontReport()
 end
 
 -- showTime: the time of day's name; recap: the Last time line, or nil.
+-- The title's words: the time of day, after the holiday's name during one
+-- (Holiday moods, Atmosphere/Holidays.lua: "Feast of Winter Veil · Dawn").
+local function TitleText(showTime)
+	if not showTime then return "" end
+	local _, _, hour = TimeOfDayColor()
+	local text = L[TimeTitleAt(hour)]
+	local holiday = ns.HolidayNow and ns.db and ns.db.holidayMoods and ns.HolidayNow()
+	if holiday then text = holiday .. " · " .. text end
+	return text
+end
+
+-- A holiday found after the title showed (the calendar's data comes a moment
+-- after login, Holidays.lua): its words again, while it's still up.
+function ns.RefreshTimeTitle()
+	if timeTitle and timeTitle.showTime and (timeTitle.text:GetText() or "") ~= "" then
+		timeTitle.text:SetText(TitleText(true))
+		PlaceTimeTitle()
+	end
+end
+
+-- The login's time of day, holiday and all: the zone card's (ZoneCard.lua).
+function ns.LoginTimeTitle()
+	return TitleText(true)
+end
+
 function ns.ShowTimeOfDayTitle(showTime, recap)
 	if not (ZoneTextFrame and ZoneTextString) then
 		return
@@ -218,8 +243,8 @@ function ns.ShowTimeOfDayTitle(showTime, recap)
 			end
 		end)
 	end
-	local _, _, hour = TimeOfDayColor()
-	timeTitle.text:SetText(showTime and L[TimeTitleAt(hour)] or "")
+	timeTitle.showTime = showTime
+	timeTitle.text:SetText(TitleText(showTime))
 	timeTitle.recap:SetText(recap or "")
 	timeTitle.sized = nil -- (sized again: the Cards page's font may have changed)
 	PlaceTimeTitle()

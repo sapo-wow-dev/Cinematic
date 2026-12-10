@@ -489,9 +489,25 @@ local function HereStrength()
 	return own or default, default, own ~= nil
 end
 
+-- Holiday moods (Holidays.lua): the zone's color leaned toward the holiday's,
+-- unless you gave this place a color of your own. One table, kept: made again
+-- only when the zone's color or the holiday changes (this runs every tint pass).
+local holidayMix, holidayFrom, holidayTint = { 1, 1, 1 }, nil, nil
 local function ZoneTargetColor()
-	return (HereTint())
+	local color = HereTint()
+	local look = Look()
+	if not (look.holidayMoods and ns.HolidayNow) then return color end
+	local _, tint, mix = ns.HolidayNow()
+	if not tint then return color end
+	local own = look.zoneTints
+	if own and (own[GetRealZoneText() or ""] ~= nil or own[CurrentArea() or ""] ~= nil) then return color end
+	if holidayFrom ~= color or holidayTint ~= tint then -- (the moods' tables are never changed in place)
+		holidayFrom, holidayTint = color, tint
+		for i = 1, 3 do holidayMix[i] = color[i] + (tint[i] - color[i]) * (mix or 0.5) end
+	end
+	return holidayMix
 end
+ns.TintZoneTarget = ZoneTargetColor -- (the zone part's color now: Tools/offline/holidaymoods.lua)
 
 -- Per-zone presets: a zone or area can swap in a whole preset of its own
 -- (Night in Duskwood, None in a city). The area's wins over the zone's; with
