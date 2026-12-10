@@ -22,12 +22,12 @@ Read: 9 parts, +4421 -471 shipped lines; 74 commits (from v2.1.45: v2.1.46-48 we
 - [finding fixed f6fbfa05] Profiles/Profiles.lua:775 SlotPartMatches skips hoverGroups: Classic group shows picked (gold) for every hover-groups setup (5c59149c) -> compare the whole table (nil/empty vs a table differs)
 - [finding fixed 5f31cf62] Profiles/Welcome.lua:3195 OnClose on the agree page returns before afterClose2: the Addon Conflicts login window is lost that login -> run afterClose2 before the page-0 return
 - [finding fixed ee30725e] Support/OneMoreQuest.lua:200 Apply restores only shown rows: a row OneMoreQuest hid while faded stays dim when reused (02f68438) -> restore hidden rows too (FadeRelative to 1)
-- [finding open] UI/NodeSweep.lua:2623 risk: after login the quest widths are not built ahead until the next quest/group event; dots unmatched meanwhile (3163c4d6) -> WarmQuestWidths() when a build isn't whole out of fights
-- [finding open] UI/NodeSweep.lua:2686 risk: after one dot ask the warm build runs on every quest/group/zone event with the sweep off -> gate WarmStep on the sweep's setting
+- [finding fixed 8b6c0747] UI/NodeSweep.lua:2623 risk: after login the quest widths are not built ahead until the next quest/group event; dots unmatched meanwhile (3163c4d6) -> WarmQuestWidths() when a build isn't whole out of fights
+- [finding fixed 8b6c0747] UI/NodeSweep.lua:2686 risk: after one dot ask the warm build runs on every quest/group/zone event with the sweep off -> gate WarmStep on the sweep's setting
 - [finding open] Visions/CardMoments.lua:490 risk: the error card's UIErrorsFrame:Clear() wipes other lines showing (quest "5/8") -> note it, or Clear only when nothing else was added lately
-- [finding open] Visions/CardMoments.lua:441 risk (cost): each red line out of CineMode runs Fire and CardAllowed with the card ticked -> return before Fire with no letterbox up
-- [finding open] Profiles/ShowMe.lua:1556 risk: stopping the Auto Cams demo partway leaves the zoom up to 4 yd out (9d4906c1) -> zoom back to zoomFrom in StopOrbit
-- [finding open] Options.lua:3331 risk: GuideTint recolors Blizzard's and other addons' settings-list lines to their font color (10514891) -> return early for lines not ours
+- [finding fixed 2f9abb14] Visions/CardMoments.lua:441 risk (cost): each red line out of CineMode runs Fire and CardAllowed with the card ticked -> return before Fire with no letterbox up
+- [finding fixed a9c8bf30] Profiles/ShowMe.lua:1556 risk: stopping the Auto Cams demo partway leaves the zoom up to 4 yd out (9d4906c1) -> zoom back to zoomFrom in StopOrbit
+- [finding fixed 3aafa93e] Options.lua:3331 risk: GuideTint recolors Blizzard's and other addons' settings-list lines to their font color (10514891) -> return early for lines not ours
 - [finding open] Frames.lua FactsLookDue risk: the one look after an event misses late answers (settle 0.5 s) and held facts (b091cb5f) -> look while settling; skip the hold for the look
 - [finding open] Camera/Director.lua:465 risk, not known: asleep while moving, Skyriding/glide and swim/fly starts seen up to 1 s late (b39b6c81) -> a skyriding/swim replay
 - [finding open] Visions/Cards.lua:662 risk, not checked: a Ticker card and a centered card in one bar may overlap (3fcccd39) -> a Menu Lab or kit shot
@@ -61,23 +61,23 @@ Read: 8 parts, +1336 -140 shipped lines; 30 commits
 Read: the v2.1.49 release (8 parts, +890 -120 shipped lines since df77aa38); what it left open, carried to the next release
 Checks: 22 FAIL (prerelease 14:22, after the fixes)
 - [flag decided: keep old for existing players] Text on You's new Side/Motion/Merge defaults: saved profiles and old share codes keep Free, Up, Merge (a70f30cf)
-- [finding open] Profiles/ProfilerPage.lua:120 the second after you stop turning still reads "turning" (>= doingSince.at counts an input noted at the last sample) (profilerreadout) -> > instead of >=, or note the sample's own time
-- [finding open] UI/Find.lua /cine find "cinematic bars" ranks Your Cast Bar's Cinematic theme (69f76e9a) above Letterbox (findrank) -> weigh the theme row below the page
+- [finding fixed 6c3a3ed1] Profiles/ProfilerPage.lua:120 the second after you stop turning still reads "turning" (>= doingSince.at counts an input noted at the last sample) (profilerreadout) -> > instead of >=, or note the sample's own time
+- [finding fixed 9ee023c3] UI/Find.lua /cine find "cinematic bars" ranks Your Cast Bar's Cinematic theme (69f76e9a) above Letterbox (findrank) -> weigh the theme row below the page
 - [finding open] lazysearch: retail's 12 results depend on whether pages were made first ("Why Is It Showing?: Nameplates" vs "Game Settings: nameplateMaxScale"), since 782bda93; cause not known -> tie order at the cap
 - [finding open] check fadecheap: with the user's live Forever settings, after Show just that quest one quest row draws 0.333 where v2.1.48 drew 0.167; likely ceb724dd (EllesmereUI rows no longer dim), not confirmed
 - [finding open] check "fix cards' matrices vs the last release": 759 FAIL of 484 (501 at the first run); not known whether the new cards compared to v2.1.48 explain the rise
 - [finding open] checks red since before v2.1.49 or stand-in limits: simbench, simcalibrate, simcoverage, simgarbage, simturn, simturnchurn, kitbatch8 (Dev/FavStarsTest.lua:408 format of a stub table), perftest (flashpin clock noise, settlecheck), platematch (quickthemes, quickgamenumbers, stylepage), loadparts step 2 (Cinematic page shown false), lazyaudit (--write would drop frameKeysReset and styleThemeReach*: wrong with QoL on)
-- [finding open] check unloadedtab: passes but its last line isn't an all-passed line -> end on one
-- [finding open] check findrank-top: Profiles, Import and 8 Keybinds queries now land on [CineMode] (497c657f) -> needs the user's OK; card Tools/audits/2026-12-09-find-export-cinemode.md written, uncommitted
+- [finding fixed 2fabe168] check unloadedtab: passes but its last line isn't an all-passed line -> end on one
+- [finding fixed 9ee023c3] check findrank-top: Profiles, Import and 8 Keybinds queries now land on [CineMode] (497c657f) -> needs the user's OK; card Tools/audits/2026-12-09-find-export-cinemode.md written, uncommitted
 - [finding open] touchpoints: 238 lines since the baseline of 2026-12-03 (a2c3027f) -> read and --update
 - [finding open] other addons: DaylightUI v2.7 (11 frames not covered), BattleTextForever v1.63 (BattleTextForeverMyActions) -> /addon-support each
 - [finding open] 06a68e49's subject says bannertip; it also holds the QoL test setup for addonlistall, ahdressup, chatcopybuttonrest, hubcards, pagebar and the hoverplate fix (dev-only, not rewritten)
-- [finding open] UI/NodeSweep.lua:2623 risk: after login the quest widths are not built ahead until the next quest/group event; dots unmatched meanwhile (3163c4d6) -> WarmQuestWidths() when a build isn't whole out of fights
-- [finding open] UI/NodeSweep.lua:2686 risk: after one dot ask the warm build runs on every quest/group/zone event with the sweep off -> gate WarmStep on the sweep's setting
+- [finding fixed 8b6c0747] UI/NodeSweep.lua:2623 risk: after login the quest widths are not built ahead until the next quest/group event; dots unmatched meanwhile (3163c4d6) -> WarmQuestWidths() when a build isn't whole out of fights
+- [finding fixed 8b6c0747] UI/NodeSweep.lua:2686 risk: after one dot ask the warm build runs on every quest/group/zone event with the sweep off -> gate WarmStep on the sweep's setting
 - [finding open] Visions/CardMoments.lua:490 risk: the error card's UIErrorsFrame:Clear() wipes other lines showing (quest "5/8") -> note it, or Clear only when nothing else was added lately
-- [finding open] Visions/CardMoments.lua:441 risk (cost): each red line out of CineMode runs Fire and CardAllowed with the card ticked -> return before Fire with no letterbox up
-- [finding open] Profiles/ShowMe.lua:1556 risk: stopping the Auto Cams demo partway leaves the zoom up to 4 yd out (9d4906c1) -> zoom back to zoomFrom in StopOrbit
-- [finding open] Options.lua:3331 risk: GuideTint recolors Blizzard's and other addons' settings-list lines to their font color (10514891) -> return early for lines not ours
+- [finding fixed 2f9abb14] Visions/CardMoments.lua:441 risk (cost): each red line out of CineMode runs Fire and CardAllowed with the card ticked -> return before Fire with no letterbox up
+- [finding fixed a9c8bf30] Profiles/ShowMe.lua:1556 risk: stopping the Auto Cams demo partway leaves the zoom up to 4 yd out (9d4906c1) -> zoom back to zoomFrom in StopOrbit
+- [finding fixed 3aafa93e] Options.lua:3331 risk: GuideTint recolors Blizzard's and other addons' settings-list lines to their font color (10514891) -> return early for lines not ours
 - [finding open] Frames.lua FactsLookDue risk: the one look after an event misses late answers (settle 0.5 s) and held facts (b091cb5f) -> look while settling; skip the hold for the look
 - [finding open] Camera/Director.lua:465 risk, not known: asleep while moving, Skyriding/glide and swim/fly starts seen up to 1 s late (b39b6c81) -> a skyriding/swim replay
 - [finding open] Visions/Cards.lua:662 risk, not checked: a Ticker card and a centered card in one bar may overlap (3fcccd39) -> a Menu Lab or kit shot
@@ -89,8 +89,8 @@ Checks: 22 FAIL (prerelease 14:22, after the fixes)
 Read: 3 parts, +155 -21 shipped lines; 4 commits
 Checks: 21 FAIL, none from this slice (all already open, below the new ones)
 - [finding fixed 270433ac] check prerelease: the whole run stopped (WinError 206): the Lua 5.1 compile put all 1147 .lua names on one command line (35119 chars, Windows caps 32767); repo growth, no one commit -> compile in parts (Tools/prerelease.py)
-- [finding open] check kitbatch8 fadedemo: still wants the old welcome window's Fading UI tile, gone with the new window (7342a7f7, b8acdc98) -> point it at the new window or retire the step
-- [finding open] check other addons: crashed on DaylightUI_UnitFrames\Auras.lua missing while the addon was being updated mid-run (the file is there now) -> skip a file that vanishes instead of a crash
+- [finding fixed 2fabe168] check kitbatch8 fadedemo: still wants the old welcome window's Fading UI tile, gone with the new window (7342a7f7, b8acdc98) -> point it at the new window or retire the step
+- [finding fixed 2fabe168] check other addons: crashed on DaylightUI_UnitFrames\Auras.lua missing while the addon was being updated mid-run (the file is there now) -> skip a file that vanishes instead of a crash
 - [flag decided: meant and told] Shoulder Cam's "Spot on screen" / "Spot zoomed out" are now "Side on screen" / "Side zoomed out", tooltips with them (a606a8f4, told in its subject; not on What's new)
 - [flag decided: meant, nothing seen] one more OnUpdate in Core.lua (11 -> 12): the smooth wheel zoom's frame, shown only while a scroll slides (a606a8f4)
 - [finding fixed] Camera/ShoulderCam.lua:3663 risk, not checked: Height on screen's tilt is given back at once on every pause (indoors, mount, Show in, yourself) while the offset eases, so the camera may jump (a606a8f4) -> ease the pad back with the pause blend; fixed in the Shoulder Cam page commit after c8420750: the pad eases with the offset to the tilt-off pad, then off (q3668: smooth in game, 18/18)
@@ -123,13 +123,13 @@ Checks: 26 FAIL; 2 from this slice (sweep, lazyaudit's hiddenAlpha); luacheck (_
 - [finding fixed 37aed36c] Profiles/Profiles.lua:509 risk: a profile switch never calls RefreshHolidays; Holiday moods on by profile shows nothing till /reload (91fe608c) -> call it in SettingsChanged
 - [finding fixed 872c7504] Atmosphere/Holidays.lua:49 risk: Changed by table identity: every calendar event logs and refreshes tint and title while a holiday's on (91fe608c) -> compare id and name
 - [finding fixed 6526c77c] Camera/ShoulderCam.lua:827 risk: our flight camera on a flight path cuts the tilt at once (the subject says flight eases); the death camera ("dead" vs "death") eases (839a635d) -> flight eases, death cuts
-- [finding open] Profiles/Profiles.lua:1361 risk: imports don't type-check rowHiddenAlpha; a non-number value errors every fade of that row (3495379e) -> numbers only in ProfileTableShaped
+- [finding fixed e2cf01fc] Profiles/Profiles.lua:1361 risk: imports don't type-check rowHiddenAlpha; a non-number value errors every fade of that row (3495379e) -> numbers only in ProfileTableShaped
 - [finding open] Support/FlareUI.lua:158 risk: FlareUI buffs' hover rect is the whole aura grid, empty part too (e07546cc) -> the shown icons' rect if it shows in play
 - [finding open] Visions/ZoneCard.lua:128 risk, not known: a late calendar leaves the login zone card without the holiday name (91fe608c)
 - [finding open] nits, not each checked: "Same as CineMode" vs "Same (%s)"; a faint frame's floor gone drops it in one frame; Turning migration not on profile strings imported later; rolls 277 wide vs holder 256; TimeTitleNow unused; holiday title order fixed, not L["%s · %s"]; ipairs table per holiday scan; FlareUI.lua header comment; ShoulderTestEase dev hook; TintStyle onChange writes the db directly; RowFadesFrames misses late frames
 - [finding open] 9e7b1424's subject is the chat strip's (4c8d1023's); it holds the Holiday moods page gate (an index.lock race between two commits). Its own subject: "Holiday moods: with the Tint page or Enable Style off, the time of day no longer names the holiday and the calendar isn't read, as the tint already stopped; turning the Tint page back on brings the holiday back at once" -> name it in the release notes from this line (main not rewritten)
 - [finding fixed a206dbc5] Frames.lua:15860 ns.UpdateHiddenFloor reads db.hiddenAlpha raw, not through the CineMode tab's Settings switch: the tab's switch off still leaves frames faint (3495379e); 14fbe278's subject ("goes off with the CineMode tab's Settings switch") holds for ns.Setting only, not for what's drawn -> through ns.TabHiddenAlpha (ns.PageSetting); a row's own value stays with the switch off (the user's pick)
-- [finding open] Style/TintStyle.lua Holidays line reads raw holidayMoods: with the Tint page off it says "No holiday today." (after 9e7b1424); Enable Style toggled alone or Addon Conflicts handing Tint to another addon isn't heard (the calendar re-read at the next RefreshTint) -> the line through ns.HolidayMoodsOn; not touched (others' uncommitted Style/ edits)
+- [finding fixed 03eb35b3] Style/TintStyle.lua Holidays line reads raw holidayMoods: with the Tint page off it says "No holiday today." (after 9e7b1424); Enable Style toggled alone or Addon Conflicts handing Tint to another addon isn't heard (the calendar re-read at the next RefreshTint) -> the line through ns.HolidayMoodsOn; not touched (others' uncommitted Style/ edits)
 - [finding open] Rule editor's "Same as CineMode (30%)" when the 30% is the followed row's (224ea5af) -> "Same as <row>" wording, the user's call
 - [finding open] check qolrefreshmatrix: fails at HEAD (forever 17 cells, retail 7), not from these fixes; cause not known
 - still open, seen again: lazysearch, platematch, findrank, kitbatch8 favstars + fadedemo, loadparts, perftest, profilerreadout, simbench, simcalibrate, simcoverage, simgarbage, simturn, simturnchurn, unloadedtab, fix cards' matrices (268 FAIL, was 1431), touchpoints (276, was 267), other addons (7 FAILED)
@@ -154,8 +154,8 @@ Checks: 25 FAIL on 476a363a, none new from this slice: the ones still open below
 - [finding fixed 996c4c7e] check drunkcam, hoverwords, minimaptarget: confirm asks already true waited forever since the kit's ask guard (aa55d911)
 - [finding dropped] Options.lua ResetPage's settle on a part's Reset: its one caller passes no page, the settle never runs (checked)
 - [finding dropped] Welcome.lua's Cinematic layout plate theme not refreshed on Forever: it is (PlateQuickPickTheme's refresh + CastQuickPickTheme's BumpSettings), now pinned by welcomestylepagesmatrix.lua
-- [finding open] Options.lua:20054 the Cooldown Manager spell icons' Reset resets nothing: CINEMATIC_RESET_PART calls ResetPage(nil, keys), pageKeys[nil] is empty (before this slice) -> pass the page's content
-- [finding open] Style/StylePages.lua handlePlateStyle risk: Name Style's All names outline and shadow aren't counted as a change (PlateRowLook.lua); a row with a Look of its own keeps the page On even with the marks shown nowhere (the user's call)
-- [finding open] Core.lua IsInCity risk, not known: retail capitals told by map zone name; each capital's map name vs its area name not checked in game (eefc923c)
-- [finding open] not proven offline: the arrow drawn on real plates after the login settle (8f52606f); addon bars' edges in game (30772cd8); the login order of a character profile's settle (9559bf63)
+- [finding fixed e56d1280] Options.lua:20054 the Cooldown Manager spell icons' Reset resets nothing: CINEMATIC_RESET_PART calls ResetPage(nil, keys), pageKeys[nil] is empty (before this slice) -> pass the page's content
+- [finding fixed 215b709a d43f24e2] Style/StylePages.lua handlePlateStyle risk: Name Style's All names outline and shadow aren't counted as a change (PlateRowLook.lua); a row with a Look of its own keeps the page On even with the marks shown nowhere (the user's call)
+- [finding fixed bde8a94b] Core.lua IsInCity risk, not known: retail capitals told by map zone name; each capital's map name vs its area name not checked in game (eefc923c)
+- [finding fixed 7158d181] not proven offline: the arrow drawn on real plates after the login settle (8f52606f); addon bars' edges in game (30772cd8); the login order of a character profile's settle (9559bf63)
 - still open, seen again: lazyaudit, lazysearch, platematch, findrank (+ findrankmatrix), talknamesmatrix, fishingloopmatrix, kitbatch8 favstars + fadedemo, loadparts, perftest, profilerreadout, simbench, simcalibrate, simcoverage, simgarbage, simturn, simturnchurn, unloadedtab, inert forever, fix cards' matrices (326 FAIL with this checkup's 11 new cards, was 268), touchpoints (292), other addons (7)
