@@ -405,8 +405,13 @@ local function Setup(cue, look, enter, width, height, scale, boss)
 	meta:ClearAllPoints()
 	local subText = boss and style ~= "none" and boss.sub or ""
 	local metaText = boss and style ~= "none" and not cue.barSide and boss.meta or ""
-	-- (A card with the same words over and under (Rested: under for the bar,
-	-- where the line over isn't drawn): off the bar, only the one over.)
+	-- (In a bar the line over isn't drawn: with nothing under, its words go
+	-- beside the name in its place (Discovered, Rare, New mount, Rested).)
+	if cue.barSide and subText == "" and boss and style ~= "none" and boss.meta then
+		subText = boss.meta
+	end
+	-- (A card with the same words over and under (Victory's battleground):
+	-- off the bar, only the one over.)
 	if metaText ~= "" and not (issecretvalue and (issecretvalue(metaText) or issecretvalue(subText)))
 		and metaText == subText then
 		subText = ""

@@ -920,9 +920,9 @@ samples.arrival = function() return ArrivalCard("Booty Bay, Stranglethorn", 112)
 -- place's name. The same place at most once every 10 minutes.
 local resting, calmAfter = false, 0
 local restedAt = {}
--- (Rested under it too: in a bar the line over a card isn't drawn.)
+-- (In a bar, Rested goes beside the name: CombatVision.lua's Setup.)
 local function RestedCard(place)
-	return { meta = L["Rested"], name = place, sub = L["Rested"] }
+	return { meta = L["Rested"], name = place, sub = "" }
 end
 local function RestChanged()
 	local now = ns.Flag(IsResting())
@@ -1168,12 +1168,12 @@ end
 -- New mount or pet: its name. (Not the ones the game hands over as you log
 -- in.)
 -- (A mount a big moment, as the Level up card looks; a pet small, what it
--- is beside it: in a bar the line over a card isn't drawn.)
+-- is beside it in a bar: CombatVision.lua's Setup.)
 local function CollectCard(kind, name)
 	if kind == "mount" then
 		return { meta = L["New mount"], name = name, sub = "", look = ns.CardLook("levelUp") }
 	end
-	return { meta = L["New pet"], name = name, sub = L["New pet"] }
+	return { meta = L["New pet"], name = name, sub = "" }
 end
 local function NewMount(mountID)
 	if not (C_MountJournal and C_MountJournal.GetMountInfoByID) then return end

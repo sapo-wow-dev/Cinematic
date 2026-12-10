@@ -34,12 +34,18 @@
 --  11 questdone CineMode on: the game's "Handful of Oats: 8/8" then its
 --             "(Complete)" line: the count top left, Complete top middle with
 --             bigger words, the game's line gone; a shot
+--  12 restedlines CineMode on: the Rested card in the top bar, the middle
+--             of the screen and the lower third says Rested once in each
+--             (a player, 2026-12-10: twice off the bar); a shot of each;
+--             New pet, Rare and Discovered (words only over the name) in
+--             the bar beside the name, in the middle over it, once each
 -- Settings put back after. Into CinematicDB.cardEventsTestLog. Dev copy only.
 local _, ns = ...
 
 local PAGE = "Card Vision"
 local COMBAT_TAB = "tabOn:Card Vision/events:1"
 local STORY_TAB = "tabOn:Card Vision/events:4"
+local PLACES_TAB = "tabOn:Card Vision/events:3"
 
 -- A part of the card on screen: its box in screen pixels (nil: not shown,
 -- or unread).
@@ -122,7 +128,7 @@ ns.TestKit.Define({
 	about = "the Events tab's type tiles and situation tabs, the Quest progress and Error messages cards, nothing to do",
 	gamepad = false,
 	settings = { "cards", COMBAT_TAB, STORY_TAB, "cardQuestProgressOn", "cardErrorOn", "visualEffects", "letterboxPage",
-		"cardQuestDoneCenter", "loadVisions" },
+		"cardQuestDoneCenter", "loadVisions", PLACES_TAB, "cardRestedOn", "cardPlace_rested" },
 	putBack = function()
 		-- (Visions left out: no cards to put away. Run qfe27 errored here.)
 		if not ns.Cards then return "Visions left out: no cards to put away" end
@@ -663,6 +669,95 @@ ns.TestKit.Define({
 			r:Shot("CineMode: 8/8 top left, Complete top middle", { behind = _G.CinematicCard })
 			ns.Cards.Cut("questProgress") -- (every spot's)
 			r:Sleep(1)
+			if ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
+			r.cineAllowed = nil
+		end },
+		-- (A player, 2026-12-10: the Rested card moved to the middle of the
+		-- screen said Rested twice, over and under the place's name. Fixed in
+		-- 5aa4f11a, offline check restedcardlines.lua. In CineMode, the card
+		-- in the top bar, the middle of the screen and the lower third:
+		-- Rested once in each.)
+		{ key = "restedlines", title = "in CineMode: the Rested card says Rested once, in the bar, the middle and the lower third; New pet, Rare and Discovered in the bar too", proven = "queue q27ef, 2026-12-10: 14/14", handsOff = true, run = function(r)
+			r:Require(ns.Cards ~= nil, "Visions loaded (Load Visions ticked): Card Vision is part of it")
+			if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+			if not (ns.LetterboxUp and _G.Cinematic_ToggleCineMode and ns.IsCineModeOn) then
+				return r:Skip("no letterbox or CineMode toggle in this build")
+			end
+			r:Set("cards", true)
+			r:Set(PLACES_TAB, true)
+			r:Set("cardRestedOn", true)
+			r:Set("visualEffects", true)
+			r:Set("letterboxPage", true)
+			for _, id in ipairs({ "rested", "zone", "subzone", "discover", "error", "questProgress" }) do ns.Cards.Cut(id) end
+			r.cineAllowed = true
+			if not ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
+			local t = GetTime()
+			r:WaitFor(nil, { check = function() return ns.LetterboxUp() or GetTime() - t > 5 end })
+			r:Sleep(1)
+			r:Verdict(ns.IsCineModeOn() and ns.LetterboxUp(), "CineMode on, its letterbox up")
+			local rested = ns.L["Rested"]
+			-- The playing Rested card's lines: over, under, and whether in a bar.
+			local function Lines()
+				for _, slot in pairs(ns.Cards.Spots()) do
+					local cue = slot.current and slot.current.id == "rested" and slot.frame and slot.frame.cue
+					if cue then
+						local over = ns.Flag(cue.meta:IsShown()) and cue.meta:GetText() or nil
+						local under = ns.Flag(cue.sub:IsShown()) and cue.sub:GetText() or nil
+						return true, over, under, cue.barSide
+					end
+				end
+				return false
+			end
+			-- (Words only over the name, nothing under: drawn as the Rested
+			-- card, in its look. 2026-12-10: in a bar they showed just the
+			-- name. New zone's Discovered as CardMoments.lua's NewZoneCard.)
+			local others = {
+				{ "New pet", ns.CardSequences.collect()[2], ns.L["New pet"] },
+				{ "Rare", ns.CardSample("rare"), ns.L["Rare elite"] },
+				{ "Discovered", { meta = ns.L["Discovered"], name = "Westfall", sub = "" }, ns.L["Discovered"] },
+			}
+			for _, place in ipairs({ "top", "screen", "third" }) do
+				r:Set("cardPlace_rested", place)
+				ns.Cards.Fire("rested", ns.CardSample("rested"), true)
+				r:Sleep(0.8)
+				local up, over, under, bar = Lines()
+				r:Log(("%s: card up %s, over \"%s\", under \"%s\", bar %s"):format(place, tostring(up), tostring(over),
+					tostring(under), tostring(bar)))
+				local count = (over == rested and 1 or 0) + (under == rested and 1 or 0)
+				r:Verdict(up and count == 1, place .. ": Rested shows once")
+				if place == "top" then
+					r:Verdict(bar ~= nil and under == rested, "top: in the bar, Rested beside the place's name")
+				else
+					r:Verdict(over == rested, place .. ": Rested over the place's name")
+				end
+				r:Shot("Rested card: " .. place, { behind = _G.CinematicCard })
+				ns.Cards.Cut("rested")
+				r:Sleep(1.2)
+				-- (The others in the bar and the middle: the lower third draws
+				-- as the middle, offline restedcardlines.lua.)
+				if place ~= "third" then
+					for _, other in ipairs(others) do
+						local label, card, words = other[1], other[2], other[3]
+						ns.Cards.Fire("rested", card, true)
+						r:Sleep(0.8)
+						up, over, under, bar = Lines()
+						r:Log(("%s, %s: card up %s, over \"%s\", under \"%s\", bar %s"):format(label, place, tostring(up),
+							tostring(over), tostring(under), tostring(bar)))
+						if place == "top" then
+							r:Verdict(up and bar ~= nil and over == nil and under == words,
+								("%s, top: in the bar, \"%s\" beside the name once"):format(label, tostring(words)))
+						else
+							r:Verdict(up and over == words and under == nil,
+								("%s, %s: \"%s\" over the name once"):format(label, place, tostring(words)))
+						end
+						if place == "top" and label == "Discovered" then
+							r:Shot("Discovered in the bar", { behind = _G.CinematicCard })
+						end
+						ns.Cards.Cut("rested")
+						r:Sleep(1.2)
+					end
+				end
+			end
 			if ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
 			r.cineAllowed = nil
 		end },
