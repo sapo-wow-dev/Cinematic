@@ -3,7 +3,7 @@ Fix: a character with its own profile, or one going back to the account's, loade
 Found by: checkup 2026-12-10
 Code: Profiles/Profiles.lua: ns.SetCharacterProfile, ns.InitProfiles; Migrations.lua: ns.StyleGameOffOnce
 Clients: both
-Base: HEAD
+Base: 9559bf63^
 
 ## Before / after
 - Before: picking, resetting or restoring a profile turns off its Style Interface pages left at the game's look (ns.SettleProfileStyle, 952d39f4). Logging in on a second character that has its own profile, or unticking Character profile to go back to the account's, loaded that profile without it: a copy saved before the update (pinned On by it) kept Unit Frames, Action Bars, Tooltips and the rest On while they drew only the game's look.
