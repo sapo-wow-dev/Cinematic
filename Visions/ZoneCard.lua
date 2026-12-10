@@ -203,6 +203,7 @@ function Decide(newArea, sub)
 	holding = nil
 	if newArea and zone ~= "" and zone == lastZone then
 		-- (The same zone's line again: a subzone's card if it's a new one.)
+		ns.Log("card", ("%s shown again: the same zone, a subzone's card (no time of day)"):format(zone))
 		newArea = false
 		sub = subzone ~= ""
 	end
@@ -235,6 +236,13 @@ function Decide(newArea, sub)
 		return true
 	end
 	return Card(zone, subzone, newArea)
+end
+-- The Test button's login (Recap.lua's ns.RecapDemo): the zone you're in as
+-- if you'd just come into it, so its card is a new zone's, with the time of
+-- day over the name. In Stormwind, carded earlier, its replay was a
+-- subzone's card with none, run qd592.
+function ns.ZoneCardForget()
+	lastZone = nil
 end
 local function Showing(frame)
 	if frame == ZoneTextFrame then

@@ -253,6 +253,7 @@ function ns.RecapDemo()
 	local line = RecapText(parts, ns.db) or L["Last time: %s"]:format(parts.zone)
 	-- The game's own zone name, as at login (its frame is plain, not secure).
 	local onEvent = ZoneTextFrame and ZoneTextFrame:GetScript("OnEvent")
+	if ns.ZoneCardForget then ns.ZoneCardForget() end -- (a new zone's card, as at login)
 	if onEvent then
 		pcall(onEvent, ZoneTextFrame, "ZONE_CHANGED_NEW_AREA")
 	end

@@ -1045,8 +1045,8 @@ function ns.CreateTintStylePanel(kit)
 	holidays.tab = "zones"
 	Heading(kit, holidays, L["Holidays"])
 	local holidayCheck = kit.Check(holidays, "holidayMoods", L["Holiday moods"],
-		L["During a holiday such as the Feast of Winter Veil, the zone's color leans toward the holiday's, and " ..
-			"the time of day under the zone's name says which holiday it is. A place with its own color keeps it."],
+		L["During a holiday such as the Feast of Winter Veil, capital cities' color leans toward the holiday's, " ..
+			"and the time of day under the zone's name says which holiday it is. A city with its own color keeps it."],
 		function(value)
 			ns.GetDB().holidayMoods = value
 			if ns.RefreshHolidays then ns.RefreshHolidays() end

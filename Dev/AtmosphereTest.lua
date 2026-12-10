@@ -31,7 +31,8 @@
 --                 right with it off, on, and the page off (Atmosphere/Holidays.lua)
 --  19 holidaytoday on: the calendar opened, what it says today against our own read of
 --                 the day's events (Call to Arms skipped, the Faire a title only)
---  20 holidaytint Winter Veil (forced): the zone part leans to it, the tint drawn moves,
+--  20 holidaytint Winter Veil (forced): in a capital city the zone part leans to it and the
+--                 tint drawn moves; anywhere else both stay (where you are),
 --                 in CineMode; the title under the zone's name names it; back after
 -- Into CinematicDB.atmosphereTestLog. Dev copy only.
 local _, ns = ...
@@ -953,23 +954,39 @@ ns.TestKit.Define({
 				zoneBefore[3], before[1], before[2], before[3], tostring(d.preset)))
 			r:Shot("tint before Winter Veil")
 			ns.HolidayForce(141, "Feast of Winter Veil")
+			-- (Capital cities only, 2026-12-10: in one the zone part leans to it and
+			-- the tint drawn moves; anywhere else both stay. Run where you are: the
+			-- other side is Tools/offline/holidaymoods.lua's.)
+			local city = ns.IsInCity()
+			r:Log(("where: %s, a capital city %s"):format(tostring(GetRealZoneText()), tostring(city)))
 			local entry = ns.HOLIDAYS[141]
 			local want = {}
-			for i = 1, 3 do want[i] = zoneBefore[i] + (entry.tint[i] - zoneBefore[i]) * entry.mix end
+			for i = 1, 3 do
+				want[i] = city and zoneBefore[i] + (entry.tint[i] - zoneBefore[i]) * entry.mix or zoneBefore[i]
+			end
 			local zone = ns.TintZoneTarget()
 			r:Verdict(Near(zone[1], want[1]) and Near(zone[2], want[2]) and Near(zone[3], want[3]),
-				("the zone part leans to Winter Veil: %.3f %.3f %.3f (wanted %.3f %.3f %.3f)"):format(zone[1], zone[2],
+				("the zone part %s: %.3f %.3f %.3f (wanted %.3f %.3f %.3f)"):format(
+				city and "leans to Winter Veil in the city" or "keeps its own color out of a city", zone[1], zone[2],
 				zone[3], want[1], want[2], want[3]))
-			-- (The zone's fade: out, a gap, in. zoneFadeTime 3 s each way.)
-			local moved = Until(r, 15, function()
+			-- (The zone's fade: out, a gap, in. zoneFadeTime 3 s each way. Out of a
+			-- city: watched as long, and it must not move.)
+			local function Moved()
 				local now = Drawn()
 				return now.r and (math.abs(now.r - before[1]) > 0.005 or math.abs(now.g - before[2]) > 0.005
-					or math.abs(now.b - before[3]) > 0.005) and ns.tintPace and not ns.tintPace.fading
-			end)
+					or math.abs(now.b - before[3]) > 0.005)
+			end
+			local moved
+			if city then
+				moved = Until(r, 15, function() return Moved() and ns.tintPace and not ns.tintPace.fading end)
+			else
+				moved = Until(r, 10, Moved)
+			end
 			r:Sleep(2)
 			d = Drawn()
-			r:Verdict(moved, ("the tint drawn moved: %.3f %.3f %.3f to %.3f %.3f %.3f"):format(before[1], before[2],
-				before[3], d.r or 0, d.g or 0, d.b or 0))
+			r:Verdict(city and moved or (not city and not moved and not Moved()),
+				("the tint drawn %s: %.3f %.3f %.3f to %.3f %.3f %.3f"):format(city and "moved" or "stayed",
+				before[1], before[2], before[3], d.r or 0, d.g or 0, d.b or 0))
 			r:Shot("tint with Winter Veil")
 			if ns.RecapDemo then pcall(ns.RecapDemo) end
 			r:Sleep(1.5)

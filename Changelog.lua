@@ -12,7 +12,7 @@ local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
 	{ date = "2026-12-10", page = "Tint Style", title = "Holiday moods",
-		text = "During a holiday such as the Feast of Winter Veil, the screen's tint leans to fit it, and the time " ..
+		text = "During a holiday such as the Feast of Winter Veil, capital cities' tint leans to fit it, and the time " ..
 			"of day shown as you enter the world names the holiday. Turn it on in Tint's Zones tab." },
 	{ date = "2026-12-09", page = "Player Cast Style", title = "Spell name in your cast bar",
 		text = "Your Cast Bar has Quick settings: put your spell's name inside the bar (or above it, or hide it), " ..

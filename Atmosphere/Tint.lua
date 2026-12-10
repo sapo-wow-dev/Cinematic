@@ -498,7 +498,10 @@ local function ZoneTargetColor()
 	local look = Look()
 	if not (look.holidayMoods and ns.HolidayNow) then return color end
 	local _, tint, mix = ns.HolidayNow()
-	if not tint then return color end
+	-- (Capital cities only, the user 2026-12-10: not the whole world. The city
+	-- list's, ns.IsInCity: one lookup by zone name. A zone change blends it in
+	-- and out as any zone's color.)
+	if not tint or not ns.IsInCity() then return color end
 	local own = look.zoneTints
 	if own and (own[GetRealZoneText() or ""] ~= nil or own[CurrentArea() or ""] ~= nil) then return color end
 	if holidayFrom ~= color or holidayTint ~= tint then -- (the moods' tables are never changed in place)

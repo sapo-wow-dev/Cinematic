@@ -17,6 +17,7 @@ local monthShown = { year = 2026, month = 12 }
 local loaded = false -- the calendar's data (after OpenCalendar's update)
 local opens = 0
 local timers = {}
+local zone = "Stormwind City" -- (the holiday color is for capital cities only)
 local afters = {}
 local mode = os.getenv("HOLIDAY_MODE") -- "reload": the calendar's data there before it's opened
 local function Event(id, title, startH, endDay, endH)
@@ -49,7 +50,9 @@ local function Install()
 		timers[#timers + 1] = t
 		return t
 	end
-	GetRealZoneText = function() return "Elwynn Forest" end
+	GetRealZoneText = function() return zone end
+	C_Map = C_Map or {}
+	C_Map.GetAreaInfo = function(id) return id == 1519 and "Stormwind City" or nil end -- (the city list's)
 	GetSubZoneText = function() return "" end
 	GetGameTime = function() return 6, 30 end
 	C_Timer.After = function(seconds, fn) afters[#afters + 1] = { seconds = seconds, fn = fn } end
@@ -162,6 +165,12 @@ local want = {}
 for i = 1, 3 do want[i] = plain[i] + (tint[i] - plain[i]) * mix end
 Check("the zone's color leans to Winter Veil's", Same(mixed, want),
 	("%.3f %.3f %.3f"):format(mixed[1], mixed[2], mixed[3]))
+-- Out of a city: the zone's own color, no holiday (the user 2026-12-10).
+zone = "Elwynn Forest"
+local outside = { unpack(ns.TintZoneTarget()) }
+Check("out of a city (Elwynn Forest): no holiday color", not Same(outside, want), ("%.3f %.3f %.3f"):format(unpack(outside)))
+zone = "Stormwind City"
+Check("back in Stormwind City: the holiday color again", Same(ns.TintZoneTarget(), want))
 local t2 = LastTimer()
 Check("06:00: the next timer's for 08:00 (Call to Arms starts)", t2 and t2.seconds == 2 * 3600 + 30, t2 and t2.seconds)
 
@@ -175,10 +184,10 @@ collectgarbage("restart")
 Check("10000 passes, the same table, no garbage", ns.TintZoneTarget() == first and made < 1, ("%.2f KB"):format(made))
 
 -- 6: a place with its own color keeps it.
-db.zoneTints["Elwynn Forest"] = { 0.5, 0.6, 0.7 }
+db.zoneTints[zone] = { 0.5, 0.6, 0.7 }
 local own = ns.TintZoneTarget()
 Check("your own color for the zone wins", Same(own, { 0.5, 0.6, 0.7 }))
-db.zoneTints["Elwynn Forest"] = nil
+db.zoneTints[zone] = nil
 
 -- 7: the Tint page off: its plain look, no holiday color.
 local wasOn = ns.StyleOn("tintStyle", db)
