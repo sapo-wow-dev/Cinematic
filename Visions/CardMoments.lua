@@ -650,25 +650,36 @@ local EXPLORE_AREA, ACHIEVEMENT = 43, 8 -- (a step's type: discover an area; ear
 local EXPLORE_BUDGET = 1
 -- Kept for the account in CinematicDB.exploreIndex, by the game's build and
 -- language (the achievements' steps and their names: the same for every
--- character till a patch; whether each is done is asked live). FORMAT: this
--- shape, one up when it changes. Saved only whole and not empty.
+-- character till a patch; whether each is done is asked live), and by
+-- faction: the game lists each faction its own Explore achievements, so a
+-- character of the other one walks its own (one save for the account, the
+-- last faction's; checkup 2026-12-10, card Tools/audits/2026-12-10-explore-faction.md).
+-- The faction not known yet (very early in a login): nil, nothing loaded or
+-- saved, the walk kept for this session only. FORMAT: this shape, one up
+-- when it changes. Saved only whole and not empty.
 explore.FORMAT = 1
 function explore.SavedKey()
+	-- (Plain: one kept secret, as in a fight, is "not known" too.)
+	local faction = UnitFactionGroup and Plain((UnitFactionGroup("player")))
+	if type(faction) ~= "string" or faction == "" then return nil end
 	local version, build
 	if GetBuildInfo then version, build = GetBuildInfo() end
-	return ("%d|%s|%s|%s"):format(explore.FORMAT, tostring(version), tostring(build), tostring(GetLocale and GetLocale()))
+	return ("%d|%s|%s|%s|%s"):format(explore.FORMAT, tostring(version), tostring(build),
+		tostring(GetLocale and GetLocale()), faction)
 end
 function explore.Save()
-	if type(CinematicDB) ~= "table" or not next(explore.index) then return end
+	local key = explore.SavedKey()
+	if not key or type(CinematicDB) ~= "table" or not next(explore.index) then return end
 	local areaAch = {}
 	for id in pairs(explore.areaAch) do areaAch[#areaAch + 1] = id end
-	CinematicDB.exploreIndex = { key = explore.SavedKey(), index = explore.index, areaAch = areaAch,
+	CinematicDB.exploreIndex = { key = key, index = explore.index, areaAch = areaAch,
 		zones = explore.zones, zoneOf = explore.zoneOf, walked = explore.walked }
 end
 -- (true: loaded from the account's saved one, no walk.)
 function explore.Load()
 	local saved = type(CinematicDB) == "table" and CinematicDB.exploreIndex
-	if type(saved) ~= "table" or saved.key ~= explore.SavedKey() or type(saved.index) ~= "table"
+	local key = explore.SavedKey()
+	if not key or type(saved) ~= "table" or saved.key ~= key or type(saved.index) ~= "table"
 		or type(saved.zones) ~= "table" or type(saved.zoneOf) ~= "table" or type(saved.areaAch) ~= "table" then
 		return false
 	end
