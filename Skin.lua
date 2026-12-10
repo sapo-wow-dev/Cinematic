@@ -1018,7 +1018,9 @@ do
 			-- (A dropdown's shown pick, as the game's close updates it.)
 			if was and was.padGenerator and was.GenerateMenu then was:GenerateMenu() end
 		end)
-		win:SetScript("OnUpdate", function()
+		-- (Under the addon's error net and the profiler, as every loop: ns.SetOnUpdate.
+		-- Runs only while the window shows. Checkup 2026-12-10, padmenuloopmatrix.)
+		ns.SetOnUpdate(win, function()
 			if owner and owner.IsVisible and not owner:IsVisible() then Close() end
 		end)
 		-- Escape closes it; every other key goes on to the game. (Keys out
