@@ -7021,6 +7021,40 @@ STEPS[#STEPS + 1] = function()
 	ns.db.shoulderTurningTabV1 = true
 end
 
+-- Shoulder Cam's Vertical offset (shoulderCamHeight) starts at 25% since
+-- 2026-12-10, 0 before (the user: "only new installs/resets get this"). A
+-- player from before keeps 0: their settings where they have none (a release
+-- before 2026-12-09 had no such setting, so none was written; this runs
+-- before the defaults are filled in, Core.lua), and each saved profile copy
+-- where unset and its base by the old default has 0 (no built-in sets it
+-- today). Not reset points nor backups: a Reset brings 25%. A new install's
+-- never. Once.
+-- Cost: once ever, one base worked out per saved profile.
+-- (db: the saved settings; Tools/offline/shoulderheightdefault.lua hands in pretend ones.)
+local SHOULDER_HEIGHT_OLD = { shoulderCamHeight = 0 }
+function ns.ShoulderHeightOldForOld(db)
+	local function Pin(store, name)
+		if type(store) ~= "table" or store.shoulderCamHeight ~= nil then return end
+		local ok, base = pcall(ns.RawProfileBase, name, SHOULDER_HEIGHT_OLD)
+		if not (ok and type(base) == "table") then base = SHOULDER_HEIGHT_OLD end
+		if base.shoulderCamHeight == 0 then store.shoulderCamHeight = 0 end
+	end
+	Pin(db, db.liveProfile or db.profile)
+	for name, copy in pairs(type(db.profiles) == "table" and db.profiles or {}) do
+		Pin(type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy, name)
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.shoulderHeightOldV1 then return end
+	if not ns.newInstall then ns.ShoulderHeightOldForOld(ns.db) end
+	ns.db.shoulderHeightOldV1 = true
+end
+-- A shared profile code from before (Share.lua's defaultsSince under
+-- 20261210) left Vertical offset out at 0: 0 where it has none. Cost: once per import.
+function ns.ShoulderHeightOldForImport(settings)
+	if type(settings) == "table" and settings.shoulderCamHeight == nil then settings.shoulderCamHeight = 0 end
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

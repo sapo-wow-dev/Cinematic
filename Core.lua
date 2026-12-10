@@ -559,7 +559,9 @@ local DEFAULTS = {
 	shoulderCamSpot = 0.2,     -- ...how far off the middle you sit (share of the way to the edge), held as you zoom
 	shoulderCamSpotFar = false, -- ...the spot zoomed out (eased to from 5 yards away; never past the offset's cap); false: Horizontal offset's
 	shoulderCamSpotFarAt = 15, -- ...yards away where you sit at shoulderCamSpotFar
-	shoulderCamHeight = 0,     -- (2026-12-09, a player's wish) ...how much lower you sit (0 off; 1: the game's tilt, test_cameraDynamicPitch, at pad 0.2)
+	-- (2026-12-09, a player's wish) ...how much lower you sit (0 off; 1: the game's tilt, test_cameraDynamicPitch, at pad 0.2).
+	-- (25% since 2026-12-10, the user: a new install's and a Reset's; a player from before keeps 0, Migrations.lua.)
+	shoulderCamHeight = 0.25,
 	shoulderCamSide = "right", -- ..."right" or "left" (the swap key flips it)
 	shoulderCamSwapTime = 1.5, --...seconds the camera takes to cross to the other shoulder (0: the game's own quick ease)
 	shoulderCamSelfTime = 1,   -- ...seconds back over your shoulder after targeting yourself (the game centers you then)

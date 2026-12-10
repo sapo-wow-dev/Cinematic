@@ -3762,6 +3762,10 @@ function ns.ApplyShoulderCam()
 			-- short camera, the offset 84% in still, came back at pad 0.23 in
 			-- one write, run q878e.)
 			local height = ns.db.shoulderCamHeight or 0
+			-- (The welcome window's demo with the Shoulder Cam off shows the
+			-- default's 25%, not a 0 of yours from before it: the user,
+			-- 2026-12-10. On anyway: yours, as its side. Cost: none past a demo.)
+			if demo and not ns.Setting("shoulderCam") then height = ns.DEFAULTS.shoulderCamHeight or 0 end
 			local k = drive.tilt.Share(blend, paused and drive.tilt.OurCamera(paused))
 			k = k * k * (3 - 2 * k)
 			if height > 0 and (k > 0 or not paused) then

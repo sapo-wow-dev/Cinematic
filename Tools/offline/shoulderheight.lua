@@ -80,9 +80,9 @@ end
 cvars[P], cvars[PAD] = YOURS_P, YOURS_PAD
 Apply(true, 0)
 local p, pad = Tilt()
-Check(p == 0 and pad == 0.4, ("default 0%%: the tilt untouched (%s, %s)"):format(tostring(p), tostring(pad)))
-Check((ns.db.shoulderCamYours or {})[P] == nil, "default 0%: nothing of yours kept for the tilt")
-Check(ns.DEFAULTS.shoulderCamHeight == 0, "the default is 0 (off)")
+Check(p == 0 and pad == 0.4, ("at 0%%: the tilt untouched (%s, %s)"):format(tostring(p), tostring(pad)))
+Check((ns.db.shoulderCamYours or {})[P] == nil, "at 0%: nothing of yours kept for the tilt")
+Check(ns.DEFAULTS.shoulderCamHeight == 0.25, "the default is 25% (since 2026-12-10)")
 
 -- (Turned on fresh, the offset eases in, and the tilt with it: from the pad
 -- that sits you where the tilt off would (0.62 at 8 yards), to its own.)
@@ -303,6 +303,33 @@ Apply(true, 1)
 Apply(false, 1)
 armed = ns.SmoothZoomState()
 Check(not armed and next(overrides) == nil, "Shoulder Cam off: the wheel the game's")
+
+-- The welcome window's demo (2026-12-10, the user: it shows the new default):
+-- with the Shoulder Cam on, yours (0 here: no tilt); with it off, the
+-- default's 25% whatever yours is. (Yours back to the game's first: the
+-- wheel's checks above leave the stand-in's tilt on as yours.)
+Settle(7)
+cvars[P], cvars[PAD] = YOURS_P, YOURS_PAD
+Apply(true, 0)
+Settle(4)
+Check(ns.ShoulderCamDemo(), "demo with the Shoulder Cam on: starts")
+Settle(3)
+p = Tilt()
+Check(p == 0, ("demo with it on, yours 0%%: no tilt, yours kept (%s)"):format(tostring(p)))
+ns.StopShoulderCamDemo()
+Check(not ns.ShoulderCamDemoRunning(), "...stopped")
+Apply(false, 0)
+Settle(7)
+p, pad = Tilt()
+Check(p == 0 and pad == 0.4, ("Shoulder Cam off, all the way out: the tilt yours (%s, %s)"):format(tostring(p), tostring(pad)))
+Check(ns.ShoulderCamDemo(), "demo with the Shoulder Cam off: starts")
+Settle(3)
+p, pad = Tilt()
+local want = ns.ShoulderTilt.Pad and ns.ShoulderTilt.Pad(0.25, 1, zoomNow)
+Check(p == 1 and pad and pad < 0.4 and (not want or math.abs(pad - tonumber(want)) < 0.006),
+	("demo with it off, yours 0%%: the tilt at the default's 25%% (%s, pad %s, 25%%'s %s)"):format(tostring(p),
+	tostring(pad), tostring(want)))
+Check(ns.db.shoulderCamHeight == 0, "...yours untouched (" .. tostring(ns.db.shoulderCamHeight) .. ")")
 
 print(("%s: %d pass, %d fail"):format(fail == 0 and "ALL PASS" or "FAIL", pass, fail))
 if fail > 0 then os.exit(1) end
