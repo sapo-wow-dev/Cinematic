@@ -2674,6 +2674,13 @@ do
 		local db = ns.db
 		local marks = type(db.welcomeStyleOn) == "table" and db.welcomeStyleOn or nil
 		if not marks then return end
+		-- (Kept while the settle can't run, as its own gate: Enable Style off or
+		-- Style left out (each page reads off then anyway), or a fight. The next
+		-- time the layout goes off, they go. Audit 2026-12-10.)
+		if not (ns.SettleStyleToGame and ns.StyleOn and db.styleGeneral ~= false and ns.StyleOn(nil, db))
+			or (InCombatLockdown and InCombatLockdown()) then
+			return
+		end
 		local here, only = ns.ActiveProfile and ns.ActiveProfile() or true, nil
 		for key, where in pairs(marks) do
 			if where == here then
