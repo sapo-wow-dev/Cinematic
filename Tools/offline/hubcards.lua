@@ -223,15 +223,16 @@ local wantSpecial = client == "retail" and "Shoulder Cam,Skyriding Cam" or "Shou
 Check(made["Camera:Special Cams"] == nil, "Camera General: no Special Cams cards (tiles now)")
 local cameraCanvas = ns.settingsCanvases.Cameras
 local special = cameraCanvas and cameraCanvas.cameraGrid
--- (The tiles shown, by their pages; each click opens its page.)
-local function SpecialTiles()
+-- (The tiles shown, by their pages; each click opens its page. button: the
+-- click's, LeftButton unless given.)
+local function SpecialTiles(button)
 	local names, opened = {}, {}
 	local was = ns.OpenOptions
 	ns.OpenOptions = function(page) opened[#opened + 1] = page end
 	for _, tile in ipairs(cameraCanvas and cameraCanvas.specialTiles or {}) do
 		if tile:IsShown() then
 			names[#names + 1] = tile.page
-			tile:GetScript("OnClick")(tile, "LeftButton")
+			tile:GetScript("OnClick")(tile, button or "LeftButton")
 		end
 	end
 	ns.OpenOptions = was
@@ -258,6 +259,10 @@ if PickTab and special and making then
 	local shown, opened = SpecialTiles()
 	Check(shown == wantSpecial, "Camera General: Special Cams' tiles " .. shown)
 	Check(opened == wantSpecial, "Camera General: each tile opens its page: " .. opened)
+	-- (A right click opens nothing: the cameras' tiles use it for their menu;
+	-- audit 2026-12-10, Tools/audits/2026-12-10-camera-special-tile-right-click.md.)
+	local _, openedRight = SpecialTiles("RightButton")
+	Check(openedRight == "", "Camera General: a right click on a tile opens no page: " .. openedRight)
 	local same = true
 	for i, frame in ipairs(heads) do same = same and frame:IsShown() == before[i] end
 	Check(same, "Camera: back on General, its title, intro and switch as they were")

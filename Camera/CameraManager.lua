@@ -331,8 +331,10 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper, ad
 		for _, page in ipairs(ns.HubCardPages and ns.HubCardPages("Camera") or {}) do
 			if page.section == "Special Cams" and not page.dev then
 				specials = specials + 1
-				local tile = specialTiles[specials] or Tile(grid, kit, function(self)
-					if self.page then ns.OpenOptions(self.page) end
+				-- (A left click opens its page; a right click, the cameras' menu
+				-- on their tiles, does nothing here: audit 2026-12-10.)
+				local tile = specialTiles[specials] or Tile(grid, kit, function(self, button)
+					if button == "LeftButton" and self.page then ns.OpenOptions(self.page) end
 				end)
 				specialTiles[specials] = tile
 				tile.page = page.name
