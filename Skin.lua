@@ -593,6 +593,7 @@ local function QuietRow(root, attach)
 end
 function ns.MenuTitle(root, text, color)
 	if not root then return end
+	if root.padMenu then return root:CreateTitle(text) end -- (our gamepad menu's: below)
 	if not (_G.SmartNavigation_MarkFrameIgnored and root.CreateFrame) then
 		return root.CreateTitle and root:CreateTitle(text, color)
 	end
@@ -606,6 +607,7 @@ function ns.MenuTitle(root, text, color)
 end
 function ns.MenuDivider(root)
 	if not root then return end
+	if root.padMenu then return root:CreateDivider() end
 	if not (_G.SmartNavigation_MarkFrameIgnored and root.CreateFrame) then
 		return root.CreateDivider and root:CreateDivider()
 	end
@@ -616,7 +618,9 @@ end
 
 -- A right-click menu (MenuUtil.CreateContextMenu's), its long lists
 -- scrolling.
+-- With Forever's gamepad UI on: our own menu window (ns.OpenPadMenu, below).
 function ns.ContextMenu(owner, generator)
+	if ns.PadMenuOn() then return ns.OpenPadMenu(owner, generator, "context") end
 	return MenuUtil.CreateContextMenu(owner, function(menuOwner, root, ...)
 		generator(menuOwner, root, ...)
 		ns.ScrollMenu(root)
@@ -630,6 +634,7 @@ function ns.MenuDropdown(parent)
 	local ok, dropdown = pcall(CreateFrame, "DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
 	if ok and dropdown and dropdown.SetupMenu then
 		ns.SkinDropdown(dropdown)
+		ns.PadDropdown(dropdown)
 		local setup = dropdown.SetupMenu
 		dropdown.SetupMenu = function(self, generator)
 			return setup(self, function(owner, root, ...)
@@ -660,6 +665,435 @@ function ns.MenuDropdown(parent)
 		end
 	end
 	return ok, dropdown
+end
+
+-- The gamepad menu: WoW Forever's gamepad UI on, our own menu window in
+-- place of the game's (MenuUtil). A game menu opened from our code makes the
+-- game's gamepad focus code (FrameControlsManager's MenuProxy.OnShow >
+-- SmartNavigation) check issecure() and print "Interface action failed
+-- because of an AddOn", 3 to 7 times an open (errors/known.lua
+-- gamepad-menu-in-settings-line; out in the world it also left the game's
+-- bindings blamed on us: gamepad-menu-from-our-click). With the gamepad UI
+-- on, ns.ContextMenu and every ns.MenuDropdown / ns.PadDropdown dropdown run
+-- their menu's generator on a stand-in description and draw it here: a plain
+-- frame of ours, handed to the controller as the Welcome window is
+-- (FrameShown, out of fights). Clicks answer as the game's do: a button
+-- closes the menu, a checkbox stays open and redraws, a radio closes, an
+-- entry with entries opens them in place (a Back row on top); a MenuResponse
+-- the callback returns wins. Long lists page with arrow rows and the mouse
+-- wheel. Custom row looks (AddInitializer: font samples, swatches) show as
+-- their text. Cost: nothing while closed (no events, no OnUpdate); an open
+-- runs the generator once (a table per entry, as the game's menus make) and
+-- lays out at most 15 pooled rows; while open, an OnUpdate checks the owner
+-- is still shown (one call a frame).
+do
+	local MAX_ROWS, ROW_H = 15, 18
+	local RESPONSE = _G.MenuResponse or {}
+	local function Number(value, default) return type(value) == "number" and value or default end
+	local OPEN, REFRESH, CLOSE = Number(RESPONSE.Open, 1), Number(RESPONSE.Refresh, 2), Number(RESPONSE.Close, 3)
+	-- (Methods our menus called that the stand-in doesn't know: Tools/offline/padmenu.lua.)
+	local unknown = {}
+	ns.padMenuUnknown = unknown
+
+	function ns.PadMenuOn()
+		if ns.padMenuForce ~= nil then return ns.padMenuForce end -- (the tests')
+		local input = _G.InputUtil
+		return input and input.IsGamepadUIEnabled and input.IsGamepadUIEnabled() == true or false
+	end
+
+	-- The stand-in description: what the game's menu description offers our
+	-- generators (Create*, Set*), kept as plain fields. Any other method
+	-- (capitalized, as the game's are) is noted and does nothing
+	-- (Create*/Queue*: a row not drawn); an unset field is nil.
+	local Desc = {}
+	local function Noop() end
+	local meta = { __index = function(_, key)
+		local method = Desc[key]
+		if method ~= nil then return method end
+		if type(key) ~= "string" or not key:find("^%u") then return nil end
+		unknown[key] = true
+		if type(key) == "string" and (key:find("^Create") or key:find("^Queue")) then return Desc.CreateOther end
+		return Noop
+	end }
+	local function New(parent, kind, text)
+		local d = setmetatable({ kind = kind, text = text, padMenu = true, elementDescriptions = {} }, meta)
+		if parent then
+			local list = parent.elementDescriptions
+			list[#list + 1] = d
+		end
+		return d
+	end
+	function Desc:CreateButton(text, onClick, data)
+		local d = New(self, "button", text)
+		d.onClick, d.data = onClick, data
+		return d
+	end
+	function Desc:CreateCheckbox(text, isSelected, setSelected, data)
+		local d = New(self, "check", text)
+		d.isSelected, d.onClick, d.data, d.response = isSelected, setSelected, data, REFRESH
+		return d
+	end
+	function Desc:CreateRadio(text, isSelected, setSelected, data)
+		local d = New(self, "radio", text)
+		d.isSelected, d.onClick, d.data = isSelected, setSelected, data
+		return d
+	end
+	function Desc:CreateTitle(text) return New(self, "title", text) end
+	function Desc:CreateDivider() return New(self, "divider") end
+	function Desc:CreateSpacer() return New(self, "spacer") end
+	function Desc:CreateOther() return New(self, "other") end
+	Desc.QueueTitle, Desc.QueueDivider, Desc.QueueSpacer = Desc.CreateTitle, Desc.CreateDivider, Desc.CreateSpacer
+	Desc.CreateFrame, Desc.CreateTemplate = Desc.CreateOther, Desc.CreateOther
+	function Desc:SetEnabled(enabled) self.enabled = enabled end
+	function Desc:IsEnabled()
+		local enabled = self.enabled
+		if type(enabled) == "function" then return enabled(self) and true or false end
+		return enabled ~= false
+	end
+	function Desc:SetResponse(response) self.response = response end
+	function Desc:SetTooltip(fn) self.tooltip = fn end
+	function Desc:SetOnEnter(fn) self.onEnter = fn end
+	function Desc:SetOnLeave(fn) self.onLeave = fn end
+	function Desc:SetData(data) self.data = data end
+	function Desc:GetData() return self.data end
+	function Desc:HasElements() return #self.elementDescriptions > 0 end
+	function Desc:EnumerateElementDescriptions() return ipairs(self.elementDescriptions) end
+	function Desc:IsSelected() return self.isSelected ~= nil and self.isSelected(self.data) and true or false end
+	-- (Looks, sounds and the game's own layout: nothing to do here.)
+	for _, name in ipairs({ "AddInitializer", "SetFinalInitializer", "SetScrollMode", "SetGridMode",
+		"SetMinimumWidth", "SetSoundKit", "SetSelectionIgnored" }) do
+		Desc[name] = Noop
+	end
+
+	local win, owner, ownerKind, rows
+	local stack = {} -- (the lists shown: the menu's, then each opened entry's; each { desc, offset })
+	local opens, padIn, padLeave = 0, false, false
+	local INPUT = { buttonName = "LeftButton" }
+
+	local function Close() if win and win:IsShown() then win:Hide() end end
+	local function Manager() return _G.GamepadMode and _G.GamepadMode.FrameControlsManager end
+	-- (The controller: as the Welcome window, rule forever.gamepad.addon-frameshown.)
+	local function PadJoin()
+		if padIn or InCombatLockdown() then return end
+		local m = Manager()
+		if not (m and m.FrameShown) then return end
+		padIn = pcall(m.FrameShown, m, win)
+	end
+	local function PadLeave()
+		if not padIn then return end
+		if InCombatLockdown() then
+			padLeave = true
+			win:RegisterEvent("PLAYER_REGEN_ENABLED")
+			return
+		end
+		local m = Manager()
+		if m and m.FrameHidden then pcall(m.FrameHidden, m, win) end
+		padIn, padLeave = false, false
+	end
+
+	local Render
+	local function Pick(row)
+		local what, d = row.what, row.desc
+		local top = stack[#stack]
+		if what == "back" then
+			stack[#stack] = nil
+			return Render()
+		elseif what == "up" or what == "down" then
+			top.offset = top.offset + (what == "up" and -row.step or row.step)
+			return Render()
+		end
+		if not (d and d:IsEnabled()) then return end
+		if d:HasElements() then
+			stack[#stack + 1] = { desc = d, offset = 0 }
+			return Render()
+		end
+		if not d.onClick then return end
+		local was, response = opens, d.response
+		local answer = d.onClick(d.data, INPUT, win)
+		if answer then response = answer end
+		-- (The callback opened another menu, or shut this one: it's done.)
+		if opens ~= was or not win:IsShown() then return end
+		if response == OPEN then return end
+		if response == REFRESH then return Render() end
+		if response == CLOSE and #stack > 1 then
+			stack[#stack] = nil
+			return Render()
+		end
+		Close()
+	end
+	local function Enter(row)
+		local d = row.desc
+		if row.what ~= "item" or not d then return end
+		if d.tooltip then
+			GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+			d.tooltip(GameTooltip, d)
+			GameTooltip:Show()
+		end
+		if d.onEnter then d.onEnter(row, d) end
+	end
+	local function Leave(row)
+		if GameTooltip:IsOwned(row) then GameTooltip:Hide() end
+		local d = row.desc
+		if row.what == "item" and d and d.onLeave then d.onLeave(row, d) end
+	end
+
+	local function Row()
+		local row = CreateFrame("Button", nil, win)
+		row:SetHeight(ROW_H)
+		local hover = row:CreateTexture(nil, "HIGHLIGHT")
+		hover:SetAllPoints()
+		hover:SetColorTexture(1, 1, 1, 0.1)
+		row.box = row:CreateTexture(nil, "ARTWORK")
+		row.box:SetSize(16, 16)
+		row.box:SetPoint("LEFT", 2, 0)
+		row.mark = row:CreateTexture(nil, "OVERLAY")
+		row.mark:SetSize(16, 16)
+		row.mark:SetPoint("CENTER", row.box)
+		row.text = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		row.text:SetJustifyH("LEFT")
+		row.text:SetWordWrap(false)
+		row.text:SetPoint("RIGHT", -16, 0)
+		row.arrow = row:CreateTexture(nil, "ARTWORK")
+		row.arrow:SetSize(12, 12)
+		row.arrow:SetPoint("RIGHT", -2, 0)
+		row.line = row:CreateTexture(nil, "ARTWORK")
+		row.line:SetHeight(1)
+		row.line:SetPoint("LEFT", 4, 0)
+		row.line:SetPoint("RIGHT", -4, 0)
+		row.line:SetColorTexture(1, 1, 1, 0.25)
+		row:SetScript("OnClick", Pick)
+		row:SetScript("OnEnter", Enter)
+		row:SetScript("OnLeave", Leave)
+		return row
+	end
+
+	-- One row of the list: what it is, how it looks, how wide it wants to be.
+	local function Fill(row, what, d, y)
+		row.what, row.desc = what, d
+		local kind = d and d.kind
+		local text, indent, height, clickable = d and d.text or "", 6, ROW_H, true
+		local r, g, b = 1, 1, 1
+		row.box:Hide()
+		row.mark:Hide()
+		row.arrow:Hide()
+		row.line:Hide()
+		if what == "back" then
+			text, r, g, b = "< " .. tostring(d.text or ""), 1, 0.82, 0
+		elseif what == "up" or what == "down" then
+			text = ""
+			row.arrow:SetTexture(what == "up" and "Interface\\Buttons\\Arrow-Up-Up" or "Interface\\Buttons\\Arrow-Down-Up")
+			row.arrow:ClearAllPoints()
+			row.arrow:SetPoint("CENTER")
+			row.arrow:Show()
+		elseif kind == "title" then
+			r, g, b, clickable = 1, 0.82, 0, false
+		elseif kind == "divider" or kind == "spacer" then
+			text, height, clickable = "", kind == "divider" and 9 or 8, false
+			row.line:SetShown(kind == "divider")
+		else
+			local enabled = d:IsEnabled()
+			if not enabled then r, g, b = 0.5, 0.5, 0.5 end
+			if kind == "check" or kind == "radio" then
+				indent = 22
+				local on = d:IsSelected()
+				row.box:Show()
+				if kind == "check" then
+					row.box:SetTexture("Interface\\Buttons\\UI-CheckBox-Up")
+					row.box:SetTexCoord(0, 1, 0, 1)
+					row.mark:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+					row.mark:SetTexCoord(0, 1, 0, 1)
+				else
+					row.box:SetTexture("Interface\\Buttons\\UI-RadioButton")
+					row.box:SetTexCoord(0, 0.25, 0, 1)
+					row.mark:SetTexture("Interface\\Buttons\\UI-RadioButton")
+					row.mark:SetTexCoord(0.25, 0.5, 0, 1)
+				end
+				row.mark:SetShown(on)
+			end
+			if d:HasElements() then
+				row.arrow:SetTexture("Interface\\ChatFrame\\ChatFrameExpandArrow")
+				row.arrow:ClearAllPoints()
+				row.arrow:SetPoint("RIGHT", -2, 0)
+				row.arrow:Show()
+			end
+		end
+		row.text:SetPoint("LEFT", indent, 0)
+		row.text:SetText(text)
+		row.text:SetTextColor(r, g, b)
+		row:SetEnabled(clickable)
+		row:SetHeight(height)
+		row:ClearAllPoints()
+		row:SetPoint("TOPLEFT", win, "TOPLEFT", 6, y)
+		row:SetPoint("RIGHT", win, "RIGHT", -6, 0)
+		row:Show()
+		local width = row.text.GetUnboundedStringWidth and row.text:GetUnboundedStringWidth()
+			or row.text:GetStringWidth() or 0
+		return height, indent + width + 22
+	end
+
+	function Render()
+		local top = stack[#stack]
+		if not (win and top) then return end
+		local items = {}
+		for _, child in ipairs(top.desc.elementDescriptions) do
+			if child.kind ~= "other" then items[#items + 1] = child end
+		end
+		local back = #stack > 1
+		local slots, n = MAX_ROWS - (back and 1 or 0), #items
+		local first, last, up, down, step = 1, n, false, false, 1
+		if n > slots then
+			top.offset = math.max(0, math.min(top.offset, n - slots + 1))
+			up = top.offset > 0
+			local room = slots - (up and 1 or 0)
+			down = top.offset + room < n
+			if down then room = room - 1 end
+			first, last, step = top.offset + 1, top.offset + room, math.max(1, room - 1)
+		else
+			top.offset = 0
+		end
+		local y, width, used = -6, 120, 0
+		local function Use(what, d)
+			used = used + 1
+			local row = rows[used]
+			row.step = step
+			local height, wants = Fill(row, what, d, y)
+			y = y - height
+			if wants > width then width = wants end
+		end
+		if back then Use("back", top.desc) end
+		if up then Use("up") end
+		for i = first, last do Use("item", items[i]) end
+		if down then Use("down") end
+		for i = used + 1, #rows do rows[i]:Hide() end
+		win:SetSize(math.min(420, width + 12), -y + 6)
+	end
+
+	local function Make()
+		win = CreateFrame("Frame", "CinematicPadMenu", UIParent, "BackdropTemplate")
+		win:SetFrameStrata("FULLSCREEN_DIALOG")
+		win:SetToplevel(true)
+		win:SetClampedToScreen(true)
+		win:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+			edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 14,
+			insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+		win:SetBackdropColor(0.05, 0.05, 0.05, 0.95)
+		ns.SkinWindow(win)
+		win:EnableMouse(true)
+		win:EnableMouseWheel(true)
+		win:Hide()
+		-- (Every row made now, before the controller looks for the window's buttons.)
+		rows = {}
+		for i = 1, MAX_ROWS do rows[i] = Row() end
+		win.rows = rows -- (the tests')
+		win.Close = Close -- (a callback's menu argument: menu:Close())
+		-- (The controller's back button: SmartNavigation's AttemptClose asks this first.)
+		win.SmartNavigationCloseHandler = function() Close() return true end
+		win:SetScript("OnMouseWheel", function(_, delta)
+			local top = stack[#stack]
+			if not top then return end
+			top.offset = top.offset - delta * 3
+			Render()
+		end)
+		win:SetScript("OnEvent", function(self, event)
+			if event == "PLAYER_REGEN_ENABLED" then
+				self:UnregisterEvent("PLAYER_REGEN_ENABLED")
+				if padLeave and not self:IsShown() then PadLeave() end
+				return
+			end
+			-- (GLOBAL_MOUSE_DOWN: a click off it closes it; on a dropdown
+			-- that opened it, the dropdown's own click does.)
+			if self:IsMouseOver() then return end
+			if ownerKind == "dropdown" and owner and owner.IsMouseOver and owner:IsMouseOver() then return end
+			Close()
+		end)
+		win:SetScript("OnShow", function(self) self:RegisterEvent("GLOBAL_MOUSE_DOWN") end)
+		win:SetScript("OnHide", function(self)
+			self:UnregisterEvent("GLOBAL_MOUSE_DOWN")
+			for _, row in ipairs(rows) do
+				if GameTooltip:IsOwned(row) then GameTooltip:Hide() end
+			end
+			PadLeave()
+			local was = owner
+			owner, ownerKind, stack = nil, nil, {}
+			-- (A dropdown's shown pick, as the game's close updates it.)
+			if was and was.padGenerator and was.GenerateMenu then was:GenerateMenu() end
+		end)
+		win:SetScript("OnUpdate", function()
+			if owner and owner.IsVisible and not owner:IsVisible() then Close() end
+		end)
+		-- Escape closes it; every other key goes on to the game. (Keys out
+		-- of fights only: SetPropagateKeyboardInput.)
+		win:SetScript("OnKeyDown", function(self, key)
+			local escape = key == "ESCAPE"
+			if not InCombatLockdown() then self:SetPropagateKeyboardInput(not escape) end
+			if escape then Close() end
+		end)
+	end
+
+	-- Opens generator's menu in our window: at owner's bottom edge for a
+	-- dropdown, at the cursor for the rest (as the game's context menus).
+	-- Returns the window (ns.ContextMenu's caller keeps it as the menu).
+	function ns.OpenPadMenu(menuOwner, generator, kind)
+		if not win then Make() end
+		Close()
+		local root = New(nil, "root")
+		generator(menuOwner, root)
+		opens = opens + 1
+		owner, ownerKind = menuOwner, kind
+		stack = { { desc = root, offset = 0 } }
+		win.root = root -- (the tests')
+		win:ClearAllPoints()
+		if kind == "dropdown" and menuOwner then
+			win:SetPoint("TOPLEFT", menuOwner, "BOTTOMLEFT", 0, -2)
+		else
+			local x, y = GetCursorPosition()
+			local scale = UIParent:GetEffectiveScale()
+			win:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", (x or 0) / scale, (y or 0) / scale)
+		end
+		local keys = not InCombatLockdown()
+		win:EnableKeyboard(keys)
+		if keys then win:SetPropagateKeyboardInput(true) end
+		win:Show()
+		Render()
+		PadJoin()
+		return win
+	end
+	-- (What it's open for, while it is: the tests' and the dropdowns'.)
+	function ns.PadMenuOwner() return win and win:IsShown() and owner or nil end
+	function ns.PadMenuWindow() return win end
+	ns.padDropdowns = setmetatable({}, { __mode = "k" }) -- (the tests': every dropdown routed here)
+
+	-- A dropdown (DropdownButton, WowStyle1DropdownTemplate) of ours: with
+	-- the gamepad UI on, its menu opens in our window. Its own click
+	-- (OnMouseDown_Intrinsic > SetMenuOpen) and the controller's both go
+	-- through OpenMenu / IsMenuOpen / CloseMenu, so those three answer for
+	-- our window; its shown pick still comes from the game's description
+	-- (SetupMenu, GenerateMenu), untouched. Gamepad UI off: the game's menu.
+	function ns.PadDropdown(dropdown)
+		if not (dropdown and dropdown.SetupMenu and dropdown.OpenMenu) or ns.padDropdowns[dropdown] then
+			return dropdown
+		end
+		ns.padDropdowns[dropdown] = true
+		local setup, open, isOpen, closeMenu = dropdown.SetupMenu, dropdown.OpenMenu, dropdown.IsMenuOpen,
+			dropdown.CloseMenu
+		dropdown.SetupMenu = function(self, generator)
+			self.padGenerator = generator
+			return setup(self, generator)
+		end
+		dropdown.OpenMenu = function(self, ...)
+			if not (self.padGenerator and ns.PadMenuOn()) then return open(self, ...) end
+			if not self:IsEnabled() or ns.PadMenuOwner() == self then return end
+			ns.OpenPadMenu(self, self.padGenerator, "dropdown")
+		end
+		dropdown.IsMenuOpen = function(self)
+			return ns.PadMenuOwner() == self or isOpen(self)
+		end
+		dropdown.CloseMenu = function(self, ...)
+			if ns.PadMenuOwner() == self then Close() end
+			return closeMenu(self, ...)
+		end
+		return dropdown
+	end
 end
 
 -- An InputBoxTemplate text box in both looks. HD: a flat dark well with a

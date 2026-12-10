@@ -344,6 +344,7 @@ local function CreateWindow()
 	-- (none on clients without the modern dropdown).
 	local ok, dropdown = pcall(CreateFrame, "DropdownButton", nil, window, "WowStyle1DropdownTemplate")
 	if ok and dropdown and dropdown.SetupMenu then
+		ns.PadDropdown(dropdown) -- (the gamepad UI on: our own menu window, Skin.lua)
 		local label = window:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 		label:SetPoint("TOPLEFT", 70, -38)
 		label:SetText(L["Show:"])

@@ -17,7 +17,8 @@ Code: Dev/PadCloseTest.lua (/cine debug padclose), Dev/BlockedLineTest.lua (tain
 | Q10 | A StaticPopup of ours out in the world, OK clicked? | forever | NO: SetPreferredGamepadInteractTarget forbidden on the close, core binding flag tainted till /reload. Fixed: ns.ShowPopup, our own window with the gamepad UI on | run q97e3 |
 | Q11 | The menu wheel's Game Menu slot (ShowUIPanel(GameMenuFrame) from our button), Escape? | forever | clean, 0 blocked | run q97e3 |
 | Q12 | The fixed popup (ns.ShowPopup, the Reload ask with its secure cover), Later clicked? | forever | YES: our window shown and closed, 0 blocked both ways, bindings the game's, cover on and gone | run q3b4c |
-| Q13 | Q9 from a real click on one of our dropdowns? | forever | open: not asked yet | - |
+| Q13 | Q9 from a real click on one of our menus? | forever | YES, the line (x3 from "Reset...", the user 2026-12-10). Fixed: with the gamepad UI on our menus open in our own window (Skin.lua ns.OpenPadMenu): Reset... clicked, blocked +0, bindings the game's, controller on it and back on Settings | run qcb40 |
+| Q14 | A dropdown of ours, opened as its click does (SetMenuOpen), in our window clean? | forever | YES: Tooltips page's Mouseover dropdown in our window (3 entries), controller on it and back on Settings, blocked +0, bindings the game's | run qb652 |
 
 Setup tested: CinematicDev alone, no BugGrabber, level 6 mage, Stormwind, out of combat, build 71139.
 
@@ -34,3 +35,5 @@ Setup tested: CinematicDev alone, no BugGrabber, level 6 mage, Stormwind, out of
 | q29ff | 2026-12-05 | padclose start popup | nothing | test's fault: our window opened under the test box (the box only moved for the game's popups); skipped |
 | qafa3 | 2026-12-05 | padclose start popup | where the window was (under the box) | same; Frames.lua box now moves for it |
 | q3b4c | 2026-12-05 | padclose start popup | Q12 | - |
+| qcb40 | 2026-12-10 | padclose start drop | Q13 | Q14: no dropdown on the Cinematic page; step padmenudrop finds one, hands off |
+| qb652 | 2026-12-10 | padclose start padmenudrop | Q14 | - |

@@ -413,6 +413,35 @@ by [C]: in function 'SetCVar' < [Blizzard_SharedXMLBase/CvarUtil.lua]:13 < ...[C
     source = "Discord bugs thread 2026-11-30 / 2026-12-05 (v2.1.36, v2.1.41); test queue qd4ff",
   },
   {
+    id = "gamepad-menu-in-settings-line",
+    status = "fixed",
+    title = "Forever gamepad UI: every menu of ours opened in Settings (\"Reset...\", \"...\", dropdowns) prints the \"Interface action failed\" line, no event",
+    match = {
+      all = { "Blizzard_GamepadSmartNavigation/SmartNavigation.lua", "FrameControlsManager.lua" },
+      any = { "HandlePanelOpen", "SuspendCursor", "SetActiveFrame" },
+    },
+    why = {
+      call = "SmartNavigation EnsureIsSecure (SmartNavigation.lua:74-84: issecure() else DisplayInterfaceActionBlockedMessage) in SetActiveFrame (:905) and SuspendCursor; no ADDON_ACTION event",
+      caller = "our click: Options.lua MakePageBar's more:OnClick > ns.ContextMenu (Skin.lua) > MenuUtil.CreateContextMenu; the same for every ns.ContextMenu / ns.MenuDropdown menu of ours",
+      path = "Menu.lua:1848 OnShow triggers MenuProxy.OnShow under our taint; FrameControlsManager.lua:248 (gamepad UI on) suspends Settings, SuspendCursor, then FrameShown(menu) > FocusFrame > EnableNavigation > HandlePanelOpen > SetActiveFrame: each checks issecure() and prints the line (x3 per open from a real Reset... click, x7 in q97e3)",
+      rule = "forever.gamepad.menu-in-settings-suspendcursor-line: a Blizzard_Menu opened from addon code with the gamepad UI on is never secure for SmartNavigation; inside Settings the bindings stay the game's (q97e3: 0 events, open and close clean), so only the line, and the controller isn't put on the menu",
+      pattern = "MenuUtil menus (ns.ContextMenu, ns.MenuDropdown) opened from our code with InputUtil.IsGamepadUIEnabled()",
+    },
+    dont = "Don't open the game's menus yourself: right-click menus through ns.ContextMenu, dropdowns through ns.MenuDropdown (or ns.PadDropdown on one made by hand). With the gamepad UI on they open in our own window (Skin.lua ns.OpenPadMenu), never MenuUtil.",
+    check = { pattern = [[MenuUtil\.Create\w*ContextMenu\(|MenuUtil\.CreateButtonMenu\(|CreateFrame[(,] *"DropdownButton"]], allow = { "Skin.lua", "UI/ChatCopy.lua", "Dev/", "Tools/" } },
+    fix = "2026-12-10 (the user chose it over accepting the line): with InputUtil.IsGamepadUIEnabled(), ns.ContextMenu and every ns.MenuDropdown / ns.PadDropdown dropdown run their generator on a stand-in description and draw it in our window CinematicPadMenu, handed to the controller with FrameShown out of fights; the game's menu never opens. Tools/offline/padmenu.lua (every page's dropdowns and the page bar's menu, click answers as the game's); /cine debug padclose drop in game",
+    engine = { "forever.gamepad.menu-in-settings-suspendcursor-line" },
+    seen = { "2026-12-05", "2026-12-10" },
+    example = [[blocked (no event): Interface action failed line, (out of combat)
+[Blizzard_GamepadSmartNavigation/SmartNavigation.lua]:84: in function <.../Blizzard_GamepadSmartNavigation/SmartNavigation.lua:74>
+[Blizzard_GamepadSmartNavigation/SmartNavigation.lua]:905: in function 'SetActiveFrame'
+[Blizzard_GamepadSmartNavigation/SmartNavigation.lua]:1768: in function 'func'
+[Blizzard_GamepadSmartNavigation/SecureHelper.lua]:182: in function 'HandlePanelOpen'
+[Blizzard_GamepadSharedUtility/FrameControlsManager.lua]:21: in function <...izzard_GamepadSharedUtility/FrameControlsManager.lua:16>
+[Blizzard_GamepadSharedUtility/FrameControlsManager.lua]:264: in function <...izzard_GamepadSharedUtility/FrameControlsManager.lua:248>]],
+    source = "the user, Forever, 12:25 2026-12-10, clicking \"Reset...\" at the Cinematic page's top right (x3); test queue q97e3 (padclose drop)",
+  },
+  {
     id = "gamepad-popup-from-our-code",
     status = "fixed",
     title = "Forever gamepad UI: a popup of ours (StaticPopup) closed with its button, SetPreferredGamepadInteractTarget forbidden, the game's bindings blamed on Cinematic till /reload",

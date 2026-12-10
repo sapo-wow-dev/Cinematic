@@ -298,29 +298,111 @@ ns.TestKit.Define({
 		-- a menu inside Settings shouldn't (Settings stays on the list), a
 		-- popup or the Game Menu out in the world may. Not tested before.
 		-- Queue "start drop reload3 popup reload4 wheel" on a fresh /reload.
-		{ key = "drop", title = "a game menu opened inside our Settings page, closed by clicking off it", run = function(r)
+		-- 2026-12-10 the user clicked "Reset..." (the Cinematic page's top
+		-- right) with the gamepad UI on: 3 "Interface action failed" lines,
+		-- the game's menu opened from our click (MenuProxy.OnShow >
+		-- FrameControlsManager > SmartNavigation SetActiveFrame; q97e3 had 7
+		-- here from ns.ContextMenu; known gamepad-menu-in-settings-line).
+		-- Since then, with the gamepad UI on, our menus open in our own
+		-- window (Skin.lua ns.OpenPadMenu): you click "Reset..." once, the
+		-- rest is read and done by the test - the controller on our menu,
+		-- our menu shut from code and the controller back on Settings, then
+		-- a dropdown of ours opened as its own click does (SetMenuOpen).
+		-- Each with no blocked line and the bindings the game's.
+		{ key = "drop", title = "\"Reset...\" clicked: our own menu, no blocked line, the controller on it", run = function(r)
 			OpenOurs(r)
-			local mark = #caught + 1
-			-- (As our pages' dropdowns and right-click menus do: ns.ContextMenu
-			-- from our code, owned by a frame in the Settings window.)
-			ns.ContextMenu(Panel(), function(_, root)
-				root:CreateButton("padclose: click off this menu", function() end)
-				root:CreateButton("padclose: (does nothing)", function() end)
-			end)
+			r:Require(ns.PadMenuWindow ~= nil and ns.DevErrorCount ~= nil, "the gamepad menu and the error counts are there (reload?)")
+			local more
+			for _, page in ipairs(ns.SettingsPages and ns.SettingsPages() or {}) do
+				local each = page.canvas and page.canvas.pageBar
+				if each and each.more and each.more:IsVisible() then more = each.more break end
+			end
+			r:Require(more ~= nil, "\"Reset...\" is on screen (the Cinematic page)")
+			local function Blocked()
+				return (ns.DevErrorCount("blocked (no event)")) + (ns.DevErrorCount("blocked (chat line only)"))
+			end
+			local function Nav()
+				local nav = _G.SmartNavigation
+				local info = nav and nav.activeInfo
+				return info and info.frame
+			end
+			local function NavName()
+				local frame = Nav()
+				if not frame then return "none" end
+				return frame == ns.PadMenuWindow() and "our menu" or frame == Panel() and "Settings"
+					or tostring(frame.GetName and frame:GetName() or frame)
+			end
+			local b0, mark = Blocked(), #caught + 1
+			r:WaitFor("Click \"Reset...\" at the top right of Cinematic's page (mouse or controller), nothing else",
+				{ check = function() return ns.PadMenuOwner() ~= nil or GameMenuUp() end })
 			r:Sleep(1)
-			r:Log(("game's menu open %s, Settings shown %s"):format(tostring(GameMenuUp()), tostring(Shown())))
-			r:Require(GameMenuUp(), "the menu opened inside Settings")
-			local cleanOpen = Bindings(r, "menu in Settings open")
-			local nOpen = CaughtSince(r, mark, "menu in Settings, open")
-			local mark2 = #caught + 1
-			r:WaitFor("Click an empty part of the Settings window, away from the menu, to close it",
-				{ check = function() return not GameMenuUp() end })
+			local win = ns.PadMenuWindow()
+			local texts = {}
+			for _, row in ipairs(win and win.rows or {}) do
+				if row:IsShown() then texts[#texts + 1] = tostring(row.text:GetText()) end
+			end
+			r:Log(("our menu: owner is Reset... %s, rows [%s], game's menu %s, controller on %s, blocked +%d"):format(
+				tostring(ns.PadMenuOwner() == more), table.concat(texts, " | "), tostring(GameMenuUp()), NavName(),
+				Blocked() - b0))
+			local cleanOpen = Bindings(r, "our menu open")
+			local nOpen = CaughtSince(r, mark, "our menu, open")
+			r:Verdict(ns.PadMenuOwner() == more and not GameMenuUp(), "\"Reset...\" opened our own menu, not the game's")
+			r:Verdict(Blocked() == b0 and nOpen == 0 and cleanOpen, "its open blocked nothing and left the bindings the game's")
+			r:Verdict(Nav() ~= nil and Nav() == win, "the controller is on our menu (it can pick an entry)")
+			local b1, mark2 = Blocked(), #caught + 1
+			if win then win:Close() end
 			r:Sleep(1)
-			State(r, "menu in Settings closed")
-			local cleanClose = Bindings(r, "menu in Settings closed")
-			local nClose = CaughtSince(r, mark2, "menu in Settings, close")
-			r:Verdict(nOpen == 0 and cleanOpen, "a game menu opened inside Settings blocked nothing and left the bindings the game's")
-			r:Verdict(nClose == 0 and cleanClose, "its close inside Settings blocked nothing and left the bindings the game's")
+			State(r, "our menu shut")
+			local cleanClose = Bindings(r, "our menu shut")
+			local nClose = CaughtSince(r, mark2, "our menu, shut")
+			r:Log("after the shut the controller is on " .. NavName())
+			r:Verdict(Blocked() == b1 and nClose == 0 and cleanClose, "its close blocked nothing and left the bindings the game's")
+			r:Verdict(Nav() == Panel(), "the controller is back on Settings")
+		end },
+		-- (qcb40: "drop" passed, but the Cinematic page has no dropdown, so
+		-- the dropdown's own open went unchecked in game.) Hands off: pages
+		-- opened by code until one shows a dropdown of ours, which is opened
+		-- as its own click opens it (SetMenuOpen > OpenMenu) and shut.
+		{ key = "padmenudrop", title = "a dropdown of ours opened as its click does: our own menu, no blocked line", handsOff = true, run = function(r)
+			r:Require(PadUI(), "the gamepad UI is on")
+			r:Require(ns.padDropdowns ~= nil and ns.DevErrorCount ~= nil, "the gamepad menu and the error counts are there (reload?)")
+			local function Blocked()
+				return (ns.DevErrorCount("blocked (no event)")) + (ns.DevErrorCount("blocked (chat line only)"))
+			end
+			local function Nav()
+				local nav = _G.SmartNavigation
+				return nav and nav.activeInfo and nav.activeInfo.frame
+			end
+			local drop, where
+			for _, page in ipairs(ns.SettingsPages and ns.SettingsPages() or {}) do
+				pcall(ns.OpenOptions, page.key)
+				r:Sleep(0.5)
+				for each in pairs(ns.padDropdowns) do
+					if each.padGenerator and each:IsVisible() and each:IsEnabled() then drop = each break end
+				end
+				if drop then where = tostring(page.name or page.key) break end
+			end
+			r:Require(drop ~= nil, "a page shows a dropdown of ours")
+			State(r, "on " .. where)
+			local b0, mark = Blocked(), #caught + 1
+			drop:SetMenuOpen(true)
+			r:Sleep(1)
+			local win = ns.PadMenuWindow()
+			local texts = {}
+			for _, row in ipairs(win and win.rows or {}) do
+				if row:IsShown() then texts[#texts + 1] = tostring(row.text:GetText()) end
+			end
+			r:Log(("dropdown on %s: ours open %s, rows [%s], game's menu %s, controller on our menu %s"):format(
+				where, tostring(ns.PadMenuOwner() == drop), table.concat(texts, " | "), tostring(GameMenuUp()),
+				tostring(Nav() ~= nil and Nav() == win)))
+			local cleanOpen = Bindings(r, "dropdown open")
+			r:Verdict(ns.PadMenuOwner() == drop and not GameMenuUp() and #texts > 0, "the dropdown opened our own menu, its entries in it")
+			r:Verdict(Nav() ~= nil and Nav() == win, "the controller is on it")
+			drop:SetMenuOpen(false)
+			r:Sleep(1)
+			local n = CaughtSince(r, mark, "dropdown open and shut")
+			r:Verdict(Blocked() == b0 and n == 0 and cleanOpen and Bindings(r, "dropdown shut") and not ns.PadMenuOwner()
+				and Nav() == Panel(), "its open and close blocked nothing, the bindings the game's, the controller back on Settings")
 		end },
 		{ key = "reload3", title = "reload, so the popup starts clean", run = function(r)
 			r:WaitFor("Reload, so the popup starts clean", { check = function() return false end,

@@ -1539,6 +1539,18 @@ return {
     source = "Dev/PadCloseTest.lua",
   },
   {
+    id = "forever.gamepad.addon-menu-window-in-settings",
+    area = "gamepad",
+    clients = { "forever" },
+    api = { "FrameControlsManager", "SmartNavigation", "GLOBAL_MOUSE_DOWN" },
+    when = "the gamepad UI on, Settings open, a plain addon window (our gamepad menu) shown over it from a real click, out of combat",
+    rule = "FrameShown(window) from addon code inside Settings is clean: no event, no 'Interface action failed' line, bindings stay the game's, and SmartNavigation's activeInfo.frame becomes the window (the controller on it). FrameHidden(window) as it hides is clean too and gives the controller back to SettingsPanel. A MenuUtil menu opened from the same click prints the line 3-7 times (forever.gamepad.menu-in-settings-suspendcursor-line).",
+    status = "tested",
+    tested = "2026-12-10",
+    proof = "test queue run qcb40 (padclose drop: Reset... clicked, our window, blocked +0, 0 events, controller on it then back on Settings, 9/9); qb652 (padclose padmenudrop: a dropdown opened via SetMenuOpen, the same, 7/7)",
+    source = "Dev/PadCloseTest.lua",
+  },
+  {
     id = "forever.gamepad.game-menu-from-wheel-clean",
     area = "gamepad",
     clients = { "forever" },

@@ -721,6 +721,10 @@ if W and (not state.only or ("welcome"):find(state.only, 1, true)) then
 	end
 end
 
+-- (Tools/offline/padmenu.lua: its checks on every page's dropdowns, all made by now.)
+local after = rawget(_G, "MENU_DUMP_AFTER")
+if after then after(ns, wow, pages, Flush) end
+
 result.seconds = os.clock() - started
 result.warnings = wow.warnings
 
