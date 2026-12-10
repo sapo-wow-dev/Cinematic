@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-10", page = "Quality Settings", title = "Keep your chat tab",
+		text = "Tick Keep the chat tab picked on the Quality of life page and the chat tab you had picked, like a tab " ..
+			"of your own for trade or channels, is picked again after a reload or login." },
 	{ date = "2026-12-10", page = "Addon Conflicts", client = "forever", title = "Forever Immersion support",
 		text = "Cinematic and Forever Immersion no longer fight over your UI, which made it flicker. A new UI fading " ..
 			"row on Addon Conflicts picks which one fades your HUD." },

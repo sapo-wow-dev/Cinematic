@@ -11635,6 +11635,8 @@ local function CreateQualityPanel()
 	local chatTime = stack:Add(Check(content, "chatHistoryTime", L["Show the time on those lines"],
 		L["Puts the time at the start of brought-back lines."]), "check", 24)
 	GreyUnless(chatTime, function(db) return db.chatHistory end)
+	stack:Add(Check(content, "chatKeepTab", L["Keep the chat tab picked"],
+		L["The chat tab you had picked is picked again after a reload or login."]), "check")
 	stack:Header(content, L["Login and reload"])
 	-- (Camera.lua: none with Cameras left out, Modules.lua. Audit 2026-11-25: they showed, doing nothing.)
 	if ns.ModuleLoaded("cameras") then

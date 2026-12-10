@@ -10044,3 +10044,7 @@ L["You reach a new level: the emotes are your own celebration, at no one."] = "A
 L["December"] = "Diciembre"
 L["October"] = "Octubre"
 L["Turn on the Profiler page and record some of your usual play, including a fight. Then click Copy report there and send it with your bug report."] = "Activa la página Perfilador y graba un rato de tu juego habitual, con algún combate. Luego haz clic en Copiar informe allí y envíalo con tu informe de error."
+
+-- What's new: Keep your chat tab
+L["Keep your chat tab"] = "Conserva tu pestaña de chat"
+L["Tick Keep the chat tab picked on the Quality of life page and the chat tab you had picked, like a tab of your own for trade or channels, is picked again after a reload or login."] = "Marca Mantener la pestaña de chat elegida en la página Calidad de vida y la pestaña de chat que tenías elegida, como una propia para comercio o canales, se vuelve a elegir tras recargar o entrar."

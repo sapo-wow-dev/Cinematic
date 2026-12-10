@@ -675,4 +675,104 @@ function ns.ChatHistoryReport()
 	end
 	ns.Print(("  about %.1f KB in this character's saved file"):format(total / 1024))
 end
+
+-- Keep the chat tab picked (chatKeepTab): the docked chat tab you had picked
+-- is picked again after a login or /reload. The game saves no picked tab: at
+-- load FloatingChatFrame_Update docks each window and picks window 1
+-- (FCF_DockFrame(chatFrame, docked, id == 1)), and with chat faded in
+-- CineMode a player's own channels tab went unpicked unseen (player report
+-- 2026-12-10, run q2d2b). Saved by character in CinematicCharDB.chatTab =
+-- { id, name } as the pick changes (a hook on FCFDock_SelectWindow, hooked
+-- the first time the tick is on: off, nothing runs); picked again once,
+-- when the game has docked window 1 and the saved one. The name guards a
+-- tab closed or renamed since: no pick then. Nothing per chat line.
+local tabPending = false -- (from login till the saved tab is picked or given up: the game's own picks not saved)
+local tabHooked = false
+
+local function SaveTab(dock, chatFrame)
+	if tabPending or not ns.Setting("chatKeepTab") or dock ~= rawget(_G, "GENERAL_CHAT_DOCK") then return end
+	local id = chatFrame and chatFrame.GetID and chatFrame:GetID()
+	-- (Whisper tabs the game makes are gone after a reload: the last real one kept.)
+	if type(id) ~= "number" or id < 1 or id > (NUM_CHAT_WINDOWS or 10) or chatFrame.isTemporary
+		or chatFrame ~= _G["ChatFrame" .. id] then
+		return
+	end
+	local name = GetChatWindowInfo(id)
+	local saved = ns.chardb.chatTab
+	if not saved then
+		saved = {}
+		ns.chardb.chatTab = saved
+	end
+	saved.id, saved.name = id, Readable(name) and name or nil
+end
+
+local function HookTab()
+	local Select = rawget(_G, "FCFDock_SelectWindow")
+	if tabHooked or not ns.chardb or not ns.Setting("chatKeepTab") or type(Select) ~= "function" then return end
+	tabHooked = true
+	hooksecurefunc("FCFDock_SelectWindow", ns.Profiled("Keep the chat tab", SaveTab))
+	-- (Turned on now: the tab picked now is the one a reload brings back.)
+	local dock = rawget(_G, "GENERAL_CHAT_DOCK")
+	local GetSelected = rawget(_G, "FCFDock_GetSelectedWindow")
+	if dock and GetSelected and not tabPending then SaveTab(dock, GetSelected(dock)) end
+end
+ns.Listen("SETTINGS_CHANGED", HookTab)
+
+-- The saved tab, or nil and why not. Waits ("wait") till the game has
+-- docked window 1 (its windows' settings read, its pick of window 1 made),
+-- then the saved window: closed, renamed or undocked since, no pick.
+local function SavedTab()
+	local saved = ns.chardb and ns.chardb.chatTab
+	local id = type(saved) == "table" and saved.id
+	if type(id) ~= "number" then return nil, "none saved" end
+	local first = rawget(_G, "ChatFrame1")
+	if not (first and first.isDocked) then return nil, "wait" end
+	local chatFrame = _G["ChatFrame" .. id]
+	local name, _, _, _, _, _, _, _, docked = GetChatWindowInfo(id)
+	if not chatFrame or not Readable(name) or name == "" then return nil, "gone" end
+	if saved.name and name ~= saved.name then return nil, "renamed" end
+	if not (docked and chatFrame.isDocked) then return nil, "not docked" end
+	return chatFrame
+end
+
+local tabLoader = CreateFrame("Frame")
+local function TryRestoreTab(giveUp)
+	if not tabPending then return end
+	local chatFrame, why = SavedTab()
+	if not chatFrame and why == "wait" and not giveUp then return end
+	tabPending = false
+	tabLoader:UnregisterAllEvents()
+	local dock = rawget(_G, "GENERAL_CHAT_DOCK")
+	local GetSelected = rawget(_G, "FCFDock_GetSelectedWindow")
+	if chatFrame and dock and GetSelected and GetSelected(dock) ~= chatFrame then
+		-- (FCF_SelectDockFrame: as clicking the tab does, its flash stopped too.)
+		local SelectFrame = rawget(_G, "FCF_SelectDockFrame") or rawget(_G, "FCFDock_SelectWindow")
+		if SelectFrame == rawget(_G, "FCF_SelectDockFrame") then ns.Guard(SelectFrame, chatFrame)
+		elseif SelectFrame then ns.Guard(SelectFrame, dock, chatFrame) end
+	end
+	ns.chatTabRestored = chatFrame and chatFrame:GetName() or why -- (/cine debug chattab reads it)
+end
+
+tabLoader:RegisterEvent("PLAYER_LOGIN")
+tabLoader:SetScript("OnEvent", function(_, event)
+	if event == "PLAYER_LOGIN" then
+		tabLoader:UnregisterEvent("PLAYER_LOGIN")
+		-- (Its tick off: nothing stays on disk, as Keep chat history.)
+		if ns.db and not ns.db.chatKeepTab then ns.chardb.chatTab = nil end
+		if ns.Setting("chatKeepTab") and ns.chardb.chatTab then
+			tabPending = true
+			tabLoader:RegisterEvent("UPDATE_CHAT_WINDOWS")
+			tabLoader:RegisterEvent("PLAYER_ENTERING_WORLD")
+			-- (Docked by then or never: the game's picks saved again after.)
+			C_Timer.After(10, function() TryRestoreTab(true) end)
+		end
+		HookTab()
+	end
+	TryRestoreTab(false)
+end)
+-- (Offline checks: a second login in one load, Tools/offline/chatkeeptabmatrix.lua.)
+function ns.ChatTabResetLogin()
+	tabPending = false
+	tabLoader:RegisterEvent("PLAYER_LOGIN")
+end
 end) -- (ns.Module "qol")

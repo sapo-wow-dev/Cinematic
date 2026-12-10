@@ -28,6 +28,9 @@
 --        "spam" tab with the channels, selected, "doesn't show either").
 --        Show just those messages as you have it.
 --   8 H  The same with Show just those messages the other way.
+--   L-O  Keep the chat tab picked (UI/ChatCopy.lua): the test tab selected,
+--        a reload, the tab after it. Tick off (L, M): the game's window 1.
+--        Tick on (N, O): the test tab still selected.
 -- Real channel lines that come in during the run are logged (first 12),
 -- with what the test tab did a frame later.
 -- Other players' crafting and General's channel row are ticked for the run;
@@ -541,6 +544,8 @@ local function PutBack(extra)
 		local ok, err = pcall(CloseSpam, _G[spamTab])
 		mainBack = mainBack .. "; spam tab " .. spamTab .. (ok and " closed" or (" close FAILED: " .. tostring(err)))
 	end
+	-- (L loaded Quality of Life: left out again from the next reload.)
+	if Value(extra.qolWas) == false and ns.SetModuleWanted then ns.SetModuleWanted("qol", false) end
 	local selected = Value(extra.selected)
 	if selected and _G[selected] then Select(_G[selected]) end
 	-- (The Cinetest tab closed only when this run opened it.)
@@ -555,6 +560,62 @@ local function PutBack(extra)
 	return ("tab %s, Other players' crafting tick %s, channel row %s %s, lines only %s put back; Cinetest tab %s %s; %s")
 		:format(tostring(selected), tostring(Value(extra.tick)), tostring(channel), tostring(Value(extra.channelWas)),
 		tostring(Value(extra.linesOnly)), tostring(testTab), closed, mainBack)
+end
+
+-- L and N: the tick set (the Quality of life page on with it), the test tab
+-- selected, what's saved logged, then the Reload button.
+local function TabBeforeReload(r, on)
+	local tab = game and game.tab
+	if not tab then return r:Skip("no test tab") end
+	-- (The tick is Quality of Life's, a part a new install leaves out: loaded
+	-- by L's reload when it's out (the test's character had loadQoL = false),
+	-- left out again by the put back.)
+	if not ns.ModuleLoaded("qol") then
+		if on then return r:Verdict(false, "Quality of Life isn't loaded: run L before N in the same run") end
+		r:Keep("qolWas", false)
+		ns.SetModuleWanted("qol", true)
+		r:Log("Quality of Life was left out: loaded from this reload, left out again when the test ends")
+	end
+	if on then r:Set("handleQuality", true) end
+	r:Set("chatKeepTab", on)
+	Select(tab)
+	local saved = ns.chardb.chatTab
+	r:Log(("tick %s (reads %s): selected %s (%s) before the reload, dock says %s; saved %s"):format(tostring(on),
+		tostring(ns.Setting("chatKeepTab")), tab:GetName(), tostring(tab.name), tostring(Selected() and Selected():GetName()),
+		saved and ("id " .. tostring(saved.id) .. " name " .. tostring(saved.name)) or "none"))
+	if on and not (saved and _G["ChatFrame" .. tostring(saved.id)] == tab) then
+		r:Verdict(false, "tick on: selecting the test tab didn't save it")
+	end
+	-- (Read back after the reload: a saved field of its own, cleared there.)
+	CinematicDB.chatTabSelectedBefore = tab:GetName()
+	r:WaitFor("Click Reload. The test checks which chat tab is selected after it.",
+		{ buttons = { { kind = "reload" } }, check = function() return false end })
+end
+
+-- M and O: tick off, the game's way (window 1, nothing saved); tick on, the
+-- test tab still selected.
+local function TabAfterReload(r, on)
+	local before = CinematicDB.chatTabSelectedBefore
+	CinematicDB.chatTabSelectedBefore = nil
+	local now = Selected()
+	local nowName = now and now:GetName()
+	local saved = ns.chardb.chatTab
+	r:Log(("after the reload, Quality of Life loaded %s, tick %s (reads %s): %s selected (%s); before it: %s;"
+		.. " restore said %s; saved %s; Prat-3.0 loaded %s"):format(tostring(ns.ModuleLoaded("qol")),
+		tostring(ns.db.chatKeepTab), tostring(ns.Setting("chatKeepTab")),
+		tostring(nowName), tostring(now and now.name), tostring(before), tostring(ns.chatTabRestored),
+		saved and ("id " .. tostring(saved.id) .. " name " .. tostring(saved.name)) or "none",
+		tostring(C_AddOns and C_AddOns.IsAddOnLoaded("Prat-3.0"))))
+	r:Shot(("the chat tabs after the reload, tick %s"):format(on and "on" or "off"))
+	if not before then return r:Skip("the step before it didn't run first in this run") end
+	if not ns.ModuleLoaded("qol") then return r:Verdict(false, "Quality of Life still isn't loaded after the reload") end
+	if on then
+		r:Verdict(nowName == before, ("O: the tab selected before the reload (%s) is %s after it"):format(before,
+			nowName == before and "still selected" or ("NOT selected: " .. tostring(nowName))))
+	else
+		r:Verdict(nowName == "ChatFrame1" and saved == nil, ("M: tick off, window %s selected after the reload"
+			.. " (the game's: ChatFrame1), saved tab %s (want none)"):format(tostring(nowName), saved and "kept" or "none"))
+	end
 end
 
 -- (Written out: the test queue reads step keys from the file, so a run of
@@ -603,6 +664,25 @@ local steps = {
 			{ buttons = { { kind = "reload" } }, check = function() return false end })
 	end },
 	{ key = "I", title = "round I", run = Round("I") },
+	-- (L and M: is the selected tab kept over a /reload? The game's
+	-- FloatingChatFrame.lua:523 docks each window at load and selects window
+	-- 1, and saves no selected tab: a player's spam tab would be unselected
+	-- after every login or reload, unseen while chat is faded in CineMode.)
+	-- (Since 2026-12-10 the Keep the chat tab picked tick (chatKeepTab,
+	-- UI/ChatCopy.lua): L and M with it off, the game's way (window 1 after
+	-- the reload, nothing saved); N and O with it on, the tab kept.)
+	{ key = "L", title = "tick off: select the test tab, then reload", run = function(r)
+		return TabBeforeReload(r, false)
+	end },
+	{ key = "M", title = "tick off: the game picks window 1 after the reload", run = function(r)
+		return TabAfterReload(r, false)
+	end },
+	{ key = "N", title = "tick on: select the test tab, then reload", run = function(r)
+		return TabBeforeReload(r, true)
+	end },
+	{ key = "O", title = "tick on: the test tab still picked after the reload", run = function(r)
+		return TabAfterReload(r, true)
+	end },
 	-- (K: each joined channel's row as the game reads it now. Papyrus's and
 	-- our French Channels page showed Général ticked Always with no rule and
 	-- a green dot, while the saved file held ["chan:Général"] = "not city"
@@ -676,7 +756,7 @@ ns.TestKit.Define({
 	about = "a line in a chat tab you haven't selected (Combat Log crafting) doesn't bring chat up, and a channel line in a selected tab of its own does; eight rounds, hands off",
 	needs = "Chat docked with General and the Combat Log (the game's default), out of a fight",
 	cineMode = true, -- (chat fades only in CineMode: Setup turns it on)
-	files = { "UI/Chat.lua" },
+	files = { "UI/Chat.lua", "UI/ChatCopy.lua" },
 	setup = Setup,
 	putBack = PutBack,
 	steps = steps,
