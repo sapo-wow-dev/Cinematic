@@ -2262,7 +2262,7 @@ end)
 -- profile of the player's own (a built-in's first change makes "My setup",
 -- as Customize does), so a player on Subtle, Balanced or Cinema sees their
 -- setup, not a reset. A new player starts on "My setup" from the defaults:
--- page 1 on but the Shoulder Cam, Auto Cams on Sometimes, every Vision off.
+-- page 1 on but the Shoulder Cam, Auto Cams with every camera on, every Vision off.
 -- (Quality of Life: a new install starts without it, Modules.lua.)
 -- Closing (the X, Escape, Done) keeps what's shown. Then a part with nothing
 -- on (no Vision; Cameras or Atmosphere with both rows switched off here) is left out from the
@@ -2775,7 +2775,7 @@ do
 		S.auto = on
 		S.cams = S.shoulder or S.auto
 		CamsFollow(was)
-		ns.ApplyPart("camera", on and "lite" or "off", OWN)
+		ns.ApplyPart("camera", on and "all" or "off", OWN)
 		Commit()
 		ApplyLayout()
 	end
@@ -3475,7 +3475,7 @@ do
 	end
 
 	-- A new player's start: "My setup" from the defaults, page 1 on but the
-	-- Shoulder Cam, Auto Cams on Sometimes, every Vision off, Quality of Life
+	-- Shoulder Cam, Auto Cams with every camera on, every Vision off, Quality of Life
 	-- left out from the next login. (Agreed to first on the window's opening
 	-- page, page 0, below: what Cinematic changes in the game.)
 	local function StartNewPlayer()
@@ -3504,7 +3504,9 @@ do
 		-- only with it are the bars up through fights, LetterboxInFights. The
 		-- user 2026-12-09, replacing 2026-12-08's Always for everyone.)
 		db.letterboxAlways = false
-		ns.ApplyPart("camera", "lite")
+		-- (Every camera on, the chat camera too: the user 2026-12-10, in place of
+		-- Sometimes, which left fish, RP walk, auto-run and quest off.)
+		ns.ApplyPart("camera", "all")
 		-- (Quality of Life: no longer left out here. A new install starts
 		-- without it (Modules.lua's OFF_FOR_NEW); a player who installed before
 		-- and never picked a profile keeps it, since it ran for them all along.
@@ -3537,8 +3539,8 @@ do
 				-- (Asked as its switch goes on, not at the close, since 2026-12-08.)
 				ask = "It uses an experimental Blizzard camera setting: you're asked to agree as you turn it on." },
 			{ key = "auto", label = "Auto Cams", demo = "camera",
-				tip = "Sit back and watch your adventure. The camera moves on its own on flights, AFK, your " ..
-					"Hearthstone, cozy moments and when you die." },
+				tip = "Sit back and watch your adventure. The camera moves on its own on flights, AFK, " ..
+					"quests, fishing, cozy moments, death and more." },
 		} },
 		{ title = "Atmosphere", state = "atmo", tip = "Screen effects that set the mood.", rows = {
 			{ key = "tint", label = "Tint", demo = "tint",

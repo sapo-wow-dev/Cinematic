@@ -164,6 +164,10 @@ ns.SLOT_CHOICES = {
 		-- (Only the plain defaults': not offered.)
 		{ part = "standard", hidden = true, label = "Every camera", line = "Every camera, as the defaults have them",
 			modules = {} },
+		-- (Only the welcome window's Auto Cams switch, and a new player's start:
+		-- not offered. The user 2026-12-10: every camera on.)
+		{ part = "all", hidden = true, label = "Every camera and chat",
+			line = "Every camera, and the chat camera when an NPC talks to you", modules = { "chat-camera" } },
 	} },
 	vfx = { label = "Look", page = "Effects", question = "How should the world look?",
 		about = "Screen effects in CineMode: letterbox bars, a color tint, a vignette and weather.", default = "standard", choices = {

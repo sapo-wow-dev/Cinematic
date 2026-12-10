@@ -1,7 +1,8 @@
 -- WoW Forever's welcome window (Profiles/Welcome.lua, the revamp 2026-12-07)
 -- on the stand-in, each case a fresh load:
 --   new      a new install: "My setup" from the defaults, page 1 on but the
---            Shoulder Cam, Auto Cams on Sometimes, every Vision off, Quality
+--            Shoulder Cam, Auto Cams with every camera on (the chat camera's
+--            NPC speech too, off and on again), every Vision off, Quality
 --            of Life left out; closed with nothing on page 2: Visions left out,
 --            no reload asked; the letterbox fades in fights, up through them
 --            only with the Cinematic layout
@@ -328,7 +329,28 @@ do
 	Check("new: Auto-hide UI's switch reads on", W.Rows().fade.control.on == true)
 	-- (Retail's too since 2026-12-09.)
 	Check("new: Cinematic layout's switch reads off", W.Rows().layout ~= nil and W.Rows().layout.control.on == false)
-	Check("new: Auto Cams = Sometimes", ns.SlotPartMatches("camera", "lite"))
+	-- (Every camera on, the user 2026-12-10: every built-in scene's row ticked
+	-- on, the chat camera's NPC speech too; chatter nearby stays off.)
+	local function ScenesOff()
+		local off = {}
+		for _, scene in ipairs(ns.BUILTIN_SCENES or {}) do
+			if ns.DEFAULTS[scene.sceneOff] ~= nil and scene.key ~= "ChatNearby" and db[scene.sceneOff] ~= false then
+				off[#off + 1] = scene.key
+			end
+		end
+		return table.concat(off, " ")
+	end
+	Check("new: Auto Cams = every camera", ns.SlotPartMatches("camera", "all"))
+	Check("new: every camera's scene on", ScenesOff() == "", ScenesOff())
+	Check("new: the chat camera's NPC speech on", ns.DEFAULTS.sceneOffChat == nil or db.sceneOffChat == false,
+		tostring(db.sceneOffChat))
+	Check("new: chatter nearby left off", ns.DEFAULTS.sceneOffChatNearby == nil or db.sceneOffChatNearby == true,
+		tostring(db.sceneOffChatNearby))
+	Flip(ns, "auto")
+	Check("new: Auto Cams off: no camera", ns.SlotPartMatches("camera", "off"))
+	Flip(ns, "auto")
+	Check("new: Auto Cams on again: every camera", ns.SlotPartMatches("camera", "all") and ScenesOff() == "",
+		ScenesOff())
 	local anyOn
 	for _, v in ipairs(W.Visions) do if db[v.setting] then anyOn = v.key end end
 	Check("new: every Vision off", anyOn == nil, anyOn)

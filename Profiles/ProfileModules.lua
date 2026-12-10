@@ -674,6 +674,13 @@ ns.PROFILE_MODULES = {
 		apply = function(set)
 			CamsOff(set, { "fish", "walk", "run", "quest" })
 		end },
+	-- (The chat camera's NPC-speech row only: chatter nearby stays off, it
+	-- plays often. Its row exists only where the chat camera does.)
+	{ key = "chat-camera", name = "Chat camera", scope = { "Scenes" },
+		tip = "An NPC talking to you brings the chat camera.",
+		apply = function(set)
+			if ns.DEFAULTS.sceneOffChat ~= nil then set("sceneOffChat", false) end
+		end },
 	{ key = "no-cameras", name = "No cameras", scope = { "Cameras", "Scenes" },
 		tip = "No camera moves on its own.",
 		apply = function(set)
