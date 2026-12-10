@@ -133,3 +133,29 @@ Checks: 26 FAIL; 2 from this slice (sweep, lazyaudit's hiddenAlpha); luacheck (_
 - [finding open] Rule editor's "Same as CineMode (30%)" when the 30% is the followed row's (224ea5af) -> "Same as <row>" wording, the user's call
 - [finding open] check qolrefreshmatrix: fails at HEAD (forever 17 cells, retail 7), not from these fixes; cause not known
 - still open, seen again: lazysearch, platematch, findrank, kitbatch8 favstars + fadedemo, loadparts, perftest, profilerreadout, simbench, simcalibrate, simcoverage, simgarbage, simturn, simturnchurn, unloadedtab, fix cards' matrices (268 FAIL, was 1431), touchpoints (276, was 267), other addons (7 FAILED)
+
+## 2026-12-10 b459d96a..476a363a
+Read: 8 parts, +773 -83 shipped lines (b459d96a..0cc4a1aa, 19 commits + uncommitted); landed meanwhile and read: 2a0c39e2, 45ccb716, eefc923c, Options.lua's main page top right (uncommitted)
+Checks: 25 FAIL on 476a363a, none new from this slice: the ones still open below, fadebatch + fadecheap (red on v2.1.49 too: they read the user's live Forever settings, saved 11:02 mid-run), luacheck (Tools/offline/_scratch only, untracked junk)
+- [flag decided: keep and tell players] the update turns the Combat Text Style page Off too when at the game's look (952d39f4's subject lists 9 pages, not it): name it in the release notes
+- [flag decided: keep and tell players] Keep the shoulder when selecting yourself works on ElvUI's, EllesmereUI's, DaylightUI's and FramesForever's player frames too, not just FlareUI's (2a0c39e2 names FlareUI only; only FlareUI tested): name them in the release notes
+- [flag decided: keep and tell players] retail scenarios in a capital count as Dungeon, not City, for the per-place options (45ccb716, eefc923c): say so in the release notes
+- [flag decided: meant and told] Style pages at the game's look Off (952d39f4); Special Cams tiles, Experimental notice gone (4d28796a); Vertical offset 25% on new installs (f810ece5); Lowest point slider (1c4de394); City of Dalaran a dungeon, capitals by map (45ccb716, eefc923c); Opacity while hidden under the tab switch (a206dbc5, 14fbe278); quest done card's sound (626057ce); FlareUI stance/pet/totem bars (082f783f); Holiday moods on profile switch (37aed36c)
+- [finding fixed 8f52606f] Style/StylePages.lua:325 bug: Smart's marks judged by dead plate*PartTargetArrow keys; a target arrow shown by Always or Show in, plates at the game's look, turned Nameplates Off at login and lost the arrow (952d39f4)
+- [finding fixed 7910e727] Migrations.lua StyleGameOffForOld bug: reset points and backups not pinned; Reset or an old backup's restore turned off a dressed Style page (952d39f4)
+- [finding fixed 192df92d] Style/StyleThemes.lua PagesOn risk: a General quick setting turned Minimap and Nameplates on, ignoring the Pages tab (952d39f4)
+- [finding fixed f4f42fa6] Style/StyleThemes.lua risk: our themes read "with your changes" with Minimap or Nameplates off (952d39f4)
+- [finding fixed b889be3a] nit: Undo after The game's theme left the Cooldown Manager page Off (952d39f4)
+- [finding fixed 812ef9ca] Migrations.lua StyleGameOffOnce nit: marked done with Enable Style off, pages left On for good (952d39f4)
+- [finding fixed 9559bf63] Profiles/Profiles.lua nit: a character's own profile and unticking Character profile skipped the settle (952d39f4)
+- [finding fixed 15d40282] Profiles/Welcome.lua nit: the Cinematic layout off with Enable Style off left its pages On, marks gone (952d39f4)
+- [finding fixed 30772cd8] Camera/ShoulderCam.lua BarsTop + Room risk: followed frames went over addon or vehicle bars; a frame on a plate set the room (1c4de394)
+- [finding fixed f6d4c310] Camera/CameraManager.lua nit: a right click on a Special Cams tile opened its page (4d28796a)
+- [finding fixed 996c4c7e] check drunkcam, hoverwords, minimaptarget: confirm asks already true waited forever since the kit's ask guard (aa55d911)
+- [finding dropped] Options.lua ResetPage's settle on a part's Reset: its one caller passes no page, the settle never runs (checked)
+- [finding dropped] Welcome.lua's Cinematic layout plate theme not refreshed on Forever: it is (PlateQuickPickTheme's refresh + CastQuickPickTheme's BumpSettings), now pinned by welcomestylepagesmatrix.lua
+- [finding open] Options.lua:20054 the Cooldown Manager spell icons' Reset resets nothing: CINEMATIC_RESET_PART calls ResetPage(nil, keys), pageKeys[nil] is empty (before this slice) -> pass the page's content
+- [finding open] Style/StylePages.lua handlePlateStyle risk: Name Style's All names outline and shadow aren't counted as a change (PlateRowLook.lua); a row with a Look of its own keeps the page On even with the marks shown nowhere (the user's call)
+- [finding open] Core.lua IsInCity risk, not known: retail capitals told by map zone name; each capital's map name vs its area name not checked in game (eefc923c)
+- [finding open] not proven offline: the arrow drawn on real plates after the login settle (8f52606f); addon bars' edges in game (30772cd8); the login order of a character profile's settle (9559bf63)
+- still open, seen again: lazyaudit, lazysearch, platematch, findrank (+ findrankmatrix), talknamesmatrix, fishingloopmatrix, kitbatch8 favstars + fadedemo, loadparts, perftest, profilerreadout, simbench, simcalibrate, simcoverage, simgarbage, simturn, simturnchurn, unloadedtab, inert forever, fix cards' matrices (326 FAIL with this checkup's 11 new cards, was 268), touchpoints (292), other addons (7)
