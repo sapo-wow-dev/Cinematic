@@ -835,6 +835,20 @@ return {
     proof = "/cine debug cvars findyourself",
     source = "memory: self-highlight-cvars",
   },
+  {
+    id = "forever.self-highlight.circle-is-gamepad-ring",
+    area = "units",
+    clients = { "forever" },
+    api = { "findYourselfModeCircle", "findYourselfAnywhere", "GamepadCompassCustomFilterEnemy", "ObjectSelectionCircle" },
+    when = "gamepad UI on or off, out of a fight, no target",
+    rule = "The yellow see-through ring on the ground under your character (the 'gamepad ring' a player saw) is Self Highlight's circle: it shows with findYourselfModeCircle=1 AND findYourselfAnywhere=1 set together from addon code (SetCVar, no error or BLOCKED, shows at once), and not with either one alone. A real ground decal (follows the ground), drawn by the engine. Not it: the five GamepadCompassCustomFilter* CVars (help lines: 'Adds X icons to the compass's custom filter'; all 0 by default; 1 or 0 changed nothing under you) and ObjectSelectionCircle (the circle under your target; nothing with no target). Same with the gamepad UI off (keyboard/mouse UI): none as is, the ring with both on (q377c). Its rim has a small arrow (a point sticking out) on the side the character faces, in both modes: seen side-on by the player (q0bbe gamepad UI on, qb466 off, both 'I see the arrow') and in shots 135446/135520; seen from behind it's hidden by the legs. With no target it points where you face (qb7dd shot 140107: facing left, arrow left); no setting turns it. Writable in a fight: findYourselfAnywhere 1 then 0 from addon code under InCombatLockdown read back at once, 0 errors, 0 BLOCKED, the ring on then gone in shots 140622/140625 (q6782; unlike the SoftTarget CVars, these carry no secure flag). Not checked: whether a target turns it, color or size settings.",
+    works = { "SetCVar findYourselfModeCircle 1 + findYourselfAnywhere 1 (put back after)" },
+    fails = { "findYourselfModeCircle or findYourselfAnywhere alone", "GamepadCompassCustomFilter* 1 or 0" },
+    status = "tested",
+    tested = "2026-12-10",
+    proof = "test queue q8324 (softtarget compass: 10 shots, compass filters and each findYourself CVar alone, no ring) and q71b7 (softtarget ring: shot 134140 ring under you with both on; 134134/134137/134142 none), Forever 71346, Elwynn, gamepad UI on; q377c (softtargetkbm ring, gamepad UI off: 134651 none, 134654 the ring); q0bbe / qb466 (step arrow, side-on: the arrow, both modes)",
+    source = "Tools/tests/gamepad-compass.md",
+  },
 
   -- Raid and world markers ----------------------------------------------------------------------------------------
   {

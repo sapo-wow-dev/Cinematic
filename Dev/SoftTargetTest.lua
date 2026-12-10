@@ -159,6 +159,264 @@ local function Run(r)
 	r:Verdict(ourWrites == 0, ("Cinematic wrote soft targeting %d time(s) in the run"):format(ourWrites))
 end
 
+-- Step compass (gamepad UI on; the user's shot, 2026-12-10: a yellow ring
+-- on the ground under you with a notch on its edge, "could we use it in
+-- Range Vision?"). No Blizzard Lua or XML draws it; the gamepad UI registers
+-- GamepadCompassCustomFilterFriendly/Enemy/Boss/Party/Critter
+-- (Blizzard_Gamepad/Core.lua:64-68) that no Lua reads, so the engine does:
+-- is that the ring? Ledger: Tools/tests/gamepad-compass.md.
+-- Run 1 (q8324, step compass): the five are icon filters for "the
+-- compass" (their help lines), all 0; flipped one by one and all 0
+-- together: no ring in any shot, nor before. The player moved through the
+-- shots (nothing said hands off) and the turn ask ended in 0.8 s on that.
+-- Self Highlight's circle needs findYourselfModeCircle AND
+-- findYourselfAnywhere on together; run 1 flipped each alone. CineMode
+-- holds ObjectSelectionCircle (the circle under your target) at 0
+-- (Effects.lua TARGET_CIRCLE_CVARS); it read 0, default 1, at the start.
+-- Step ring (run 2): the state read (target: you or who, soft targets,
+-- the circle CVars and who holds them); ONE action: make the ring show as
+-- you saw it, click Ring shows (or Can't). Then hands off, a shot as is,
+-- then each candidate with a shot, put back at once (the kit's putBack
+-- too if stopped): the target circle the other way, Self Highlight
+-- circle + anywhere on together, all compass filters 1 together.
+local HELD = { "ObjectSelectionCircle", "findYourselfModeCircle", "findYourselfAnywhere", "findYourselfMode" }
+local COMPASS_KNOWN = { "GamepadCompassCustomFilterFriendly", "GamepadCompassCustomFilterEnemy",
+	"GamepadCompassCustomFilterBoss", "GamepadCompassCustomFilterParty", "GamepadCompassCustomFilterCritter" }
+
+local function Who(unit)
+	if not UnitExists(unit) then return "none" end
+	if UnitIsUnit(unit, "player") then return "you" end
+	return tostring(UnitName(unit))
+end
+
+local function Where()
+	local facing = GetPlayerFacing and GetPlayerFacing()
+	return ("facing %s, target %s, soft enemy %s, soft friend %s, soft interact %s"):format(
+		facing and ("%.2f rad"):format(facing) or "nil", Who("target"), Who("softenemy"), Who("softfriend"),
+		Who("softinteract"))
+end
+
+-- Each circle CVar: value, default, who in Cinematic holds it.
+local function Held(r, label)
+	local parts = {}
+	for _, cvar in ipairs(HELD) do
+		local holder = ns.CVarHolder and ns.CVarHolder(cvar)
+		parts[#parts + 1] = ("%s=%s (default %s, held by %s)"):format(cvar, tostring(GetCVar(cvar)),
+			tostring(C_CVar.GetCVarDefault(cvar)), holder and tostring(holder.label) or "none")
+	end
+	r:Log(label .. ": " .. table.concat(parts, "; "))
+end
+
+-- Several CVars set together for one shot, then put back.
+local function Together(r, values, label)
+	local was = {}
+	for cvar, value in pairs(values) do
+		was[cvar] = GetCVar(cvar)
+		if was[cvar] ~= nil then
+			r:Keep("cvar:" .. cvar, was[cvar])
+			pcall(SetCVar, cvar, value)
+		end
+	end
+	local reads = {}
+	for cvar in pairs(values) do reads[#reads + 1] = cvar .. "=" .. tostring(GetCVar(cvar)) end
+	table.sort(reads)
+	r:Log(label .. ": " .. table.concat(reads, " "))
+	r:Shot(label .. ": " .. Where())
+	for cvar, value in pairs(was) do pcall(SetCVar, cvar, value) end
+	r:Log(label .. ": put back")
+end
+
+-- The compass CVars the console knows, plus the five the gamepad UI names.
+local function CompassNames(r)
+	local names, have = {}, {}
+	local ok, list = pcall(_G.ConsoleGetAllCommands or function() return {} end)
+	for _, c in ipairs(ok and type(list) == "table" and list or {}) do
+		if type(c) == "table" and c.commandType == 0 and type(c.command) == "string"
+			and c.command:lower():find("compass", 1, true) and not have[c.command:lower()] then
+			names[#names + 1], have[c.command:lower()] = c.command, true
+		end
+	end
+	for _, cvar in ipairs(COMPASS_KNOWN) do
+		if not have[cvar:lower()] and GetCVar(cvar) ~= nil then
+			names[#names + 1], have[cvar:lower()] = cvar, true
+			r:Log(cvar .. ": not in the console's list, but GetCVar reads " .. tostring(GetCVar(cvar)))
+		end
+	end
+	table.sort(names)
+	r:Log(("compass CVars: %d (%s)"):format(#names, table.concat(names, ", ")))
+	return names
+end
+
+-- Step ring (run 2): see the header above Who.
+local function Ring(r)
+	if InCombatLockdown() then return r:Skip("in a fight: this step writes CVars only out of one") end
+	r:Log(("input style %s, gamepad UI %s; %s"):format(Style(), tostring(ns.IsGamePadOn and ns.IsGamePadOn()), Where()))
+	Held(r, "circle CVars at the start")
+	local parts = {}
+	ns.TestKit.ConsoleWords({ "selection", "highlight" }, parts, 60)
+	for _, line in ipairs(parts) do r:Log(line) end
+	local _, answer = r:WaitFor("Make the yellow ring show under you the way you saw it (Esc first if needed), "
+		.. "stand still, then click Ring shows", { buttons = { "Ring shows", "Can't make it show" } })
+	r:Log(("answer: %s; %s"):format(tostring(answer), Where()))
+	Held(r, "circle CVars with the ring up")
+	r:Prompt("Stand still, hands off: shots of the ring with each setting", nil, 16, nil, true)
+	r:Shot("as you are, after your answer: " .. Where())
+	local circle = GetCVar("ObjectSelectionCircle")
+	if circle == "0" or circle == "1" then
+		Together(r, { ObjectSelectionCircle = circle == "1" and "0" or "1" },
+			"target circle (ObjectSelectionCircle) the other way, was " .. circle)
+	end
+	Together(r, { findYourselfModeCircle = "1", findYourselfAnywhere = "1" }, "Self Highlight circle on, anywhere")
+	local filters = {}
+	for _, cvar in ipairs(CompassNames(r)) do filters[cvar] = "1" end
+	if next(filters) then Together(r, filters, "every compass filter 1") end
+	Held(r, "circle CVars at the end")
+	r:Verdict(answer ~= nil, "answered: " .. tostring(answer) .. " (the shots say which setting is the ring)")
+end
+
+-- Step ring of softtargetkbm (gamepad UI off; the user, 2026-12-10: "does
+-- this work not in gamepad mode?"). Run q71b7 showed the ring with the
+-- gamepad UI on from findYourselfModeCircle + findYourselfAnywhere set
+-- together (rule forever.self-highlight.circle-is-gamepad-ring). Hands off:
+-- a shot as is, a shot with both on, put back. The shots say if it shows.
+local function RingNoPad(r)
+	if InCombatLockdown() then return r:Skip("in a fight: this step writes CVars only out of one") end
+	r:Log(("input style %s, gamepad UI %s; %s"):format(Style(), tostring(ns.IsGamePadOn and ns.IsGamePadOn()), Where()))
+	Held(r, "circle CVars at the start")
+	r:Prompt("Stand still, hands off: two shots of the ground under you", nil, 8, nil, true)
+	r:Shot("as you are, gamepad UI off: " .. Where())
+	Together(r, { findYourselfModeCircle = "1", findYourselfAnywhere = "1" },
+		"Self Highlight circle on, anywhere, gamepad UI off")
+	Held(r, "circle CVars at the end")
+	r:Verdict(GetCVar("findYourselfModeCircle") ~= nil, "Self Highlight CVars there with the gamepad UI off (the shot says if the ring shows)")
+end
+
+-- Step arrow, both tests (the user, 2026-12-10: "the arrow pointing where
+-- it is is pretty cool. can we try getting that?"). Their first shot: the
+-- ring with a notch on its rim, on the side the character faced. In our
+-- ring shots (134140, 134654) the character faced away from the camera, so
+-- that side of the rim was behind its legs. No Lua option for it (Blizzard
+-- CombatOverrides.lua: only Circle / Outline / Icon); the ground art isn't
+-- in the interface art export. Circle + Anywhere on (put back at the end,
+-- the kit's putBack too); ONE action: turn your character side-on to the
+-- camera, then say if you see the arrow; a shot side-on, hands off.
+local function Arrow(r)
+	if InCombatLockdown() then return r:Skip("in a fight: this step writes CVars only out of one") end
+	local pad = ns.IsGamePadOn and ns.IsGamePadOn()
+	r:Log(("input style %s, gamepad UI %s; %s"):format(Style(), tostring(pad), Where()))
+	Held(r, "circle CVars at the start")
+	local was = {}
+	for _, cvar in ipairs({ "findYourselfModeCircle", "findYourselfAnywhere" }) do
+		was[cvar] = GetCVar(cvar)
+		r:Keep("cvar:" .. cvar, was[cvar])
+		pcall(SetCVar, cvar, "1")
+	end
+	r:Log(("Self Highlight circle on: findYourselfModeCircle=%s findYourselfAnywhere=%s"):format(
+		tostring(GetCVar("findYourselfModeCircle")), tostring(GetCVar("findYourselfAnywhere"))))
+	local _, answer = r:WaitFor("The ring is on under you. Turn your character side-on to the camera, "
+		.. "stand still, then say if you see an arrow on the ring", { buttons = { "I see the arrow", "No arrow" } })
+	r:Log(("answer: %s; %s"):format(tostring(answer), Where()))
+	r:Prompt("Stand still, hands off: a shot of the ring side-on", nil, 4, nil, true)
+	r:Shot(("side-on, gamepad UI %s, answer %s: %s"):format(pad and "on" or "off", tostring(answer), Where()))
+	for cvar, value in pairs(was) do pcall(SetCVar, cvar, value) end
+	Held(r, "circle CVars put back")
+	r:Verdict(answer ~= nil, ("answered with the gamepad UI %s: %s"):format(pad and "on" or "off", tostring(answer)))
+end
+
+-- Step fight (the user, 2026-12-10: "maybe we could have a range vision tab
+-- for self highlight?": Range Vision would turn the game's Self Highlight on
+-- while a foe is out of range, mostly in fights). Unknown: can addon code
+-- write findYourselfAnywhere in a fight? The SoftTarget ones can't (rule
+-- forever.softtarget.cvars-protected-combat; those carry the "secure" flag,
+-- findYourself* don't, run q8324's console list). Out of a fight: Circle 1,
+-- Anywhere 0 (no ring). ONE action: start a fight. In it: Anywhere 1 (pcall,
+-- read back, a shot), then 0 (read back, a shot); the kit counts errors
+-- and BLOCKED per step. Put back after.
+local function HighlightFight(r)
+	if InCombatLockdown() then return r:Skip("already in a fight: it starts out of one") end
+	local was = {}
+	for _, cvar in ipairs({ "findYourselfModeCircle", "findYourselfAnywhere" }) do
+		was[cvar] = GetCVar(cvar)
+		r:Keep("cvar:" .. cvar, was[cvar])
+	end
+	pcall(SetCVar, "findYourselfModeCircle", "1")
+	pcall(SetCVar, "findYourselfAnywhere", "0")
+	Held(r, "out of a fight, circle picked, anywhere off")
+	r:WaitFor("Start a fight: hit a mob once and stay in the fight (don't run off)", { check = function()
+		return InCombatLockdown() and "in a fight"
+	end })
+	for _, step in ipairs({ { "1", "on" }, { "0", "off" } }) do
+		local ok, err = pcall(SetCVar, "findYourselfAnywhere", step[1])
+		r:Log(("in a fight (lockdown %s): findYourselfAnywhere written %s: %s, reads %s"):format(
+			tostring(InCombatLockdown()), step[1], ok and "ok" or ("error " .. tostring(err)),
+			tostring(GetCVar("findYourselfAnywhere"))))
+		r:Shot(("in a fight, Self Highlight %s from addon code: %s"):format(step[2], Where()))
+		r:Verdict(ok and GetCVar("findYourselfAnywhere") == step[1],
+			("findYourselfAnywhere %s written in a fight reads %s"):format(step[1], tostring(GetCVar("findYourselfAnywhere"))))
+	end
+	-- (Put back once the fight is over: a write refused in it would leave
+	-- your Self Highlight changed.)
+	r:WaitFor("Finish the fight: your Self Highlight goes back after it", {
+		check = function() return not InCombatLockdown() and "out of the fight" end })
+	for cvar, value in pairs(was) do pcall(SetCVar, cvar, value) end
+	Held(r, "put back, out of the fight")
+end
+
+-- Step arrowtarget (the user, 2026-12-10: "can we control where the arrow
+-- points?"). Runs q0bbe / qb466: the arrow was on the side the character
+-- faced; in qb466 the target (a boar) was on that same side, so facing vs
+-- target wasn't told apart. Circle + Anywhere on, ONE action: target a mob
+-- off to your side, face away from it, say where the arrow points; a shot,
+-- hands off; put back.
+local function ArrowTarget(r)
+	if InCombatLockdown() then return r:Skip("in a fight: this step writes CVars only out of one") end
+	local pad = ns.IsGamePadOn and ns.IsGamePadOn()
+	r:Log(("input style %s, gamepad UI %s; %s"):format(Style(), tostring(pad), Where()))
+	local was = {}
+	for _, cvar in ipairs({ "findYourselfModeCircle", "findYourselfAnywhere" }) do
+		was[cvar] = GetCVar(cvar)
+		r:Keep("cvar:" .. cvar, was[cvar])
+		pcall(SetCVar, cvar, "1")
+	end
+	-- (Run 6, q57a6: the spider was ahead of you, the camera behind: target
+	-- and facing one way again, the arrow behind your legs. Now: you face
+	-- AWAY from the target, then turn only the camera (left mouse drag, or
+	-- the right stick) to see yourself side-on with its nameplate on screen.
+	-- The shot shows which side the plate is on: a plate's place can't be
+	-- read (memory plate-screen-position: GetCenter errors, restricted).)
+	-- (Run 7, qb7dd: no target at the click, nothing checked it first. The
+	-- target is asked for on its own now, the step goes on once there is one.)
+	r:WaitFor("The ring is on. Target a mob first (click it)", { check = function()
+		return UnitExists("target") and not UnitIsUnit("target", "player") and "target"
+	end })
+	local _, answer = r:WaitFor("Keep your target. 2) Turn your character to face AWAY from it. "
+		.. "3) Turn only the camera (left mouse drag or right stick) until you see yourself side-on AND the mob's "
+		.. "nameplate. Stand still, then say where the arrow points",
+		{ buttons = { "Where I face", "At my target", "Somewhere else" } })
+	local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit("target")
+	r:Log(("answer: %s; %s; target plate %s"):format(tostring(answer), Where(),
+		plate and "there (its side: the shot)" or "none"))
+	r:Prompt("Stand still, hands off: a shot of the ring and your target", nil, 4, nil, true)
+	r:Shot(("arrow with a target off to the side, gamepad UI %s, answer %s: %s"):format(pad and "on" or "off",
+		tostring(answer), Where()))
+	for cvar, value in pairs(was) do pcall(SetCVar, cvar, value) end
+	Held(r, "circle CVars put back")
+	r:Verdict(UnitExists("target") and not UnitIsUnit("target", "player"),
+		("a target other than you while asked: %s; answer %s"):format(Who("target"), tostring(answer)))
+end
+
+local function PutBackCVars(extra)
+	local done = {}
+	for key, value in pairs(extra) do
+		local cvar = type(key) == "string" and key:match("^cvar:(.+)$")
+		if cvar and value ~= "<nil>" then
+			pcall(SetCVar, cvar, value)
+			done[#done + 1] = cvar .. "=" .. tostring(GetCVar(cvar))
+		end
+	end
+	return #done > 0 and table.concat(done, " ") or "no CVars"
+end
+
 local FILES = { "Camera/ShoulderCam.lua", "Visions/QuestGlow.lua", "Camera/MultiQuestFix.lua", "Camera/Camera.lua" }
 local STEP = { key = "zero", title = "soft targeting written 0, then watched", seconds = WATCH + 3, handsOff = true,
 	run = Run }
@@ -167,26 +425,43 @@ ns.TestKit.Define({
 	name = "softtarget",
 	key = "softTargetTest",
 	title = "Soft target 0 (gamepad UI)",
-	about = "soft targeting written 0 with the gamepad UI on: does it stay 0, and who writes it",
+	about = "soft targeting written 0 with the gamepad UI on: does it stay 0, and who writes it; the ring under you",
 	needs = "Out of a fight, anywhere",
 	gamepad = true,
 	cvars = CVARS,
 	consoleWords = { "SoftTarget" },
 	files = FILES,
-	steps = { STEP },
+	putBack = PutBackCVars,
+	-- (Written out: the queue picks steps by the keys it reads here.)
+	steps = {
+		{ key = "zero", title = STEP.title, seconds = STEP.seconds, handsOff = true, run = Run },
+		{ key = "ring", title = "the gamepad ring under you: shown by you, each circle setting with a shot", run = Ring },
+		{ key = "arrow", title = "the ring's arrow, side-on, gamepad UI on", run = Arrow },
+	},
 })
 
 ns.TestKit.Define({
 	name = "softtargetkbm",
 	key = "softTargetKbmTest",
 	title = "Soft target 0 (no gamepad UI)",
-	about = "soft targeting written 0 with the gamepad UI off: does it stay 0, and who writes it",
+	about = "soft targeting written 0 with the gamepad UI off: does it stay 0, and who writes it; the ring under you",
 	needs = "Out of a fight, anywhere",
 	gamepad = false,
 	cvars = CVARS,
 	consoleWords = { "SoftTarget" },
 	files = FILES,
-	steps = { STEP },
+	putBack = PutBackCVars,
+	-- (Written out: the queue picks steps by the keys it reads here.)
+	steps = {
+		{ key = "zero", title = STEP.title, seconds = STEP.seconds, handsOff = true, run = Run },
+		{ key = "ring", title = "the Self Highlight ring under you, gamepad UI off", seconds = 8, handsOff = true,
+			run = RingNoPad },
+		{ key = "arrow", title = "the ring's arrow, side-on, gamepad UI off", run = Arrow },
+		{ key = "arrowtarget", title = "the ring's arrow with a target off to the side, gamepad UI off",
+			run = ArrowTarget },
+		{ key = "highlightfight", title = "Self Highlight switched on and off from addon code in a fight",
+			run = HighlightFight },
+	},
 })
 
 -- /cine debug padswitch: our secure macro button switching the gamepad UI.

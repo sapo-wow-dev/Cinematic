@@ -697,6 +697,176 @@ ns.TestKit.Define({
 			r:Verdict(fastA < 10, ("the top row never pops (fastest %.1f a second)"):format(fastA))
 			r:Verdict(hook:GetAlpha() < 0.02 and rows[1]:GetAlpha() < 0.02, "in range at last: the lock played out, it's gone")
 		end },
+		-- Self highlight (Under you's tick, 2026-12-10, the user: "maybe we could
+		-- have a range vision tab for self highlight?", its own tick). On a real
+		-- enemy (your one action if none: target one, any distance), CineMode
+		-- on, stand-in answers: out, the game's ring on (the setting read back,
+		-- a shot); in, yours back (a shot); out again, the tick off: yours back.
+		{ key = "selfhighlight", title = "Self highlight: the game's ring while out of range, yours back in range",
+			run = function(r)
+			local RH, RL = ns.RangeHint, ns.RangeLooks
+			if not (RH and RL and RH.Fake and ns.RangeSelfHighlightHeld) then return r:Fail("Self highlight's tick not loaded") end
+			local NAMES = { "findYourselfAnywhere", "findYourselfModeCircle", "findYourselfModeOutline", "findYourselfModeIcon",
+				"findYourselfInRaid", "findYourselfInBG" }
+			local function Now()
+				local out = {}
+				for i, name in ipairs(NAMES) do out[i] = name:gsub("findYourself", "") .. "=" .. tostring(GetCVar(name)) end
+				return table.concat(out, " ")
+			end
+			r:Log("yours before: " .. Now() .. "; saved under a set: " .. tostring(ns.db.savedCVars.findYourselfAnywhere))
+			local function Holder()
+				local set = ns.CVarHolder("findYourselfInRaid")
+				return set and set.label or "none"
+			end
+			local before = {}
+			for _, name in ipairs(NAMES) do before[name] = GetCVar(name) end
+			r:Set("handleRangeHint", true)
+			r:Set("tabOn:Range Hint/looks:1", true)
+			r:Set("rangeLookYou", "none") -- (the ring alone under you in the shots)
+			r:Set("rangeHintStyle", false) -- (its style as it starts: Circle only)
+			r:Set("rangeLookSelfHighlight", true)
+			if ns.RangeHintRefresh then ns.RangeHintRefresh() end
+			ns.RangeLooksRefresh()
+			r.cineAllowed = true
+			if ns.IsCineModeOn and not ns.IsCineModeOn() and _G.Cinematic_ToggleCineMode then
+				_G.Cinematic_ToggleCineMode()
+				r:Log("CineMode turned ON by the test")
+			end
+			r:Verdict(RL.On("rangeLookSelfHighlight"), "the tick on (this client has findYourselfAnywhere: "
+				.. tostring(GetCVar("findYourselfAnywhere")) .. ")")
+			if not (ns.RangeTargetOK and ns.RangeTargetOK()) then
+				r:WaitFor("Target any enemy (any distance; no need to fight it)", { check = function()
+					return ns.RangeTargetOK and ns.RangeTargetOK()
+				end })
+			end
+			r:Prompt("Hands off: the ring under you, out of range then in", nil, 8, nil, true)
+			RH.FakeSteps(2, 2)
+			RH.Fake(false)
+			r:Sleep(1)
+			r:Log("out of range: " .. Now() .. ", raid one held by: " .. Holder())
+			r:Verdict(ns.RangeSelfHighlightHeld() and GetCVar("findYourselfAnywhere") == "1"
+				and GetCVar("findYourselfModeCircle") == "1", "out of range: the game's ring on (" .. Now() .. ")")
+			r:Shot("out of range: the game's ring under you, its arrow where you face")
+			RH.Fake(true)
+			r:Sleep(1)
+			r:Log("in range: " .. Now() .. ", raid one held by: " .. Holder())
+			r:Verdict(not ns.RangeSelfHighlightHeld() and GetCVar("findYourselfModeCircle") == before.findYourselfModeCircle
+				and GetCVar("findYourselfModeOutline") == before.findYourselfModeOutline,
+				"in range: let go, your circle and outline back (" .. Now() .. ")")
+			r:Shot("in range: yours (CineMode's rule as it was)")
+			RH.Fake(false)
+			r:Sleep(1)
+			local again = ns.RangeSelfHighlightHeld()
+			r:Set("rangeLookSelfHighlight", false)
+			ns.RangeLooksRefresh()
+			r:Sleep(0.5)
+			r:Verdict(again and not ns.RangeSelfHighlightHeld(), ("out again held (%s), the tick off lets go (%s)"):format(
+				tostring(again), Now()))
+			RH.Fake(nil)
+			RH.FakeSteps(nil)
+			r:Sleep(0.5)
+			local same = true
+			for _, name in ipairs({ "findYourselfModeCircle", "findYourselfModeOutline", "findYourselfModeIcon" }) do
+				if GetCVar(name) ~= before[name] then same = false end
+			end
+			r:Verdict(same and ns.db.savedCVars.findYourselfModeCircle == nil,
+				"after: your Self Highlight parts as before, nothing of ours saved (" .. Now() .. ")")
+		end },
+		-- Self highlight with CineMode's "Self highlight off" holding (q9af0's
+		-- gap: it held nothing on the user's character). The HUD Highlight row
+		-- set to hide it in CineMode (every column and rule of its row off, as
+		-- copies the test puts back); on a real enemy (your one action if none),
+		-- stand-in answers: CineMode's off holds first, Range Vision's ring takes
+		-- over out of range, CineMode's off holds again in range.
+		{ key = "selfhighlightcine", title = "Self highlight: takes over from CineMode's Self highlight off, then gives it back",
+			run = function(r)
+			local RH, RL = ns.RangeHint, ns.RangeLooks
+			if not (RH and RL and RH.Fake and ns.RangeSelfHighlightHeld and ns.selfHighlightCVars) then
+				return r:Fail("Self highlight's tick not loaded")
+			end
+			local function Now()
+				return ("Anywhere=%s Circle=%s Outline=%s InRaid=%s InBG=%s"):format(tostring(GetCVar("findYourselfAnywhere")),
+					tostring(GetCVar("findYourselfModeCircle")), tostring(GetCVar("findYourselfModeOutline")),
+					tostring(GetCVar("findYourselfInRaid")), tostring(GetCVar("findYourselfInBG")))
+			end
+			local function Holder(cvar)
+				local set = ns.CVarHolder(cvar)
+				return set and set.label or "none"
+			end
+			-- (CineMode's settings pass asked now, not up to 2 s later.)
+			local function Pass()
+				ns.cvarsSeen.at = -math.huge
+				r:Sleep(1)
+			end
+			r:Log("yours before: " .. Now())
+			local before = { circle = GetCVar("findYourselfModeCircle"), outline = GetCVar("findYourselfModeOutline"),
+				raid = GetCVar("findYourselfInRaid") }
+			-- The row off everywhere: copies of each list without it (put back whole).
+			for _, list in ipairs({ "cineShow", "enemyShow", "friendlyShow", "quietShow", "camShow", "combatShow",
+				"worldShow", "cityShow", "instanceShow", "bgShow", "groupShow" }) do
+				local copy = {}
+				for k, v in pairs(ns.db[list] or {}) do copy[k] = v end
+				copy.selfhighlight = false
+				r:Set(list, copy)
+			end
+			for _, list in ipairs({ "frameRules", "rowFollow" }) do
+				if type(ns.db[list]) == "table" and ns.db[list].selfhighlight ~= nil then
+					local copy = {}
+					for k, v in pairs(ns.db[list]) do copy[k] = v end
+					copy.selfhighlight = nil
+					r:Set(list, copy)
+				end
+			end
+			r:Set("showInHighlight", true)
+			r:Set("handleRangeHint", true)
+			r:Set("tabOn:Range Hint/looks:1", true)
+			r:Set("rangeLookYou", "none")
+			r:Set("rangeHintStyle", false)
+			r:Set("rangeLookSelfHighlight", true)
+			if ns.RangeHintRefresh then ns.RangeHintRefresh() end
+			ns.RangeLooksRefresh()
+			r.cineAllowed = true
+			if ns.IsCineModeOn and not ns.IsCineModeOn() and _G.Cinematic_ToggleCineMode then
+				_G.Cinematic_ToggleCineMode()
+				r:Log("CineMode turned ON by the test")
+			end
+			if not (ns.RangeTargetOK and ns.RangeTargetOK()) then
+				r:WaitFor("Target any enemy (any distance; no need to fight it)", { check = function()
+					return ns.RangeTargetOK and ns.RangeTargetOK()
+				end })
+			end
+			r:Prompt("Hands off: CineMode's Self highlight, then the ring, then back", nil, 8, nil, true)
+			RH.FakeSteps(2, 2)
+			RH.Fake(true)
+			Pass()
+			r:Log(("in range, before: %s; row on now %s, page on %s, CineMode %s; held by: %s"):format(Now(),
+				tostring(ns.RowOnNow("selfhighlight", nil, true)), tostring(ns.PageOn("showInHighlight")),
+				tostring(ns.IsCineModeOn and ns.IsCineModeOn()), Holder("findYourselfInRaid")))
+			local cineHeld = Holder("findYourselfInRaid") == ns.selfHighlightCVars.label
+			if not cineHeld then
+				return r:Skip("CineMode's Self highlight off didn't take hold here (logged above): nothing to take over from")
+			end
+			r:Verdict(GetCVar("findYourselfAnywhere") == "0" and GetCVar("findYourselfInRaid") == "0",
+				"in range: CineMode's off holds (" .. Now() .. ")")
+			RH.Fake(false)
+			Pass()
+			r:Verdict(ns.RangeSelfHighlightHeld() and GetCVar("findYourselfAnywhere") == "1"
+				and GetCVar("findYourselfModeCircle") == "1" and Holder("findYourselfInRaid") == "none"
+				and GetCVar("findYourselfInRaid") == before.raid,
+				("out of range: ours holds, CineMode's let go, your raid one back (%s; raid held by %s)"):format(Now(),
+				Holder("findYourselfInRaid")))
+			r:Shot("CineMode on, out of range: the game's ring under you")
+			RH.Fake(true)
+			Pass()
+			r:Verdict(not ns.RangeSelfHighlightHeld() and Holder("findYourselfInRaid") == ns.selfHighlightCVars.label
+				and GetCVar("findYourselfAnywhere") == "0" and GetCVar("findYourselfInRaid") == "0"
+				and GetCVar("findYourselfModeCircle") == before.circle and GetCVar("findYourselfModeOutline") == before.outline,
+				("in range again: CineMode's off holds again, your parts back (%s; held by %s)"):format(Now(),
+				Holder("findYourselfInRaid")))
+			r:Shot("CineMode on, in range: Self Highlight off again")
+			RH.Fake(nil)
+			RH.FakeSteps(nil)
+		end },
 		-- The looks trimmed (2026-12-05, the user's notes): Under you None, Spell
 		-- icon, Trail of dots, Trail of chevrons, Reticle, Ripple (a trail of one
 		-- chevron to start with, the Mark gone); Screen edge None, Vignette,

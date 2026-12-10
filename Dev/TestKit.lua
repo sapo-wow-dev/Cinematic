@@ -366,7 +366,8 @@ end
 -- CVar or command whose name has the word, a CVar with its value, default
 -- and flags (C_CVar.GetCVarInfo), its help line if it has one.
 local CONSOLE_WORD_CAP = 40
-local function ConsoleWords(words, parts)
+local function ConsoleWords(words, parts, cap)
+	cap = cap or CONSOLE_WORD_CAP -- (a step listing a whole family passes its own)
 	local all = _G.ConsoleGetAllCommands
 	if not all then
 		parts[#parts + 1] = "console words: no ConsoleGetAllCommands on this client"
@@ -387,8 +388,8 @@ local function ConsoleWords(words, parts)
 		end
 		table.sort(found, function(x, y) return x.command:lower() < y.command:lower() end)
 		parts[#parts + 1] = ("console word %q: %d match(es)%s"):format(want, #found,
-			#found > CONSOLE_WORD_CAP and (", first " .. CONSOLE_WORD_CAP) or "")
-		for i = 1, math.min(#found, CONSOLE_WORD_CAP) do
+			#found > cap and (", first " .. cap) or "")
+		for i = 1, math.min(#found, cap) do
 			local c = found[i]
 			local line
 			if c.commandType == 0 and info then
@@ -1430,9 +1431,14 @@ function Run:Shot(label, opts)
 	-- selftextstyle gamematch, qb2b9. One shot a second still: SHOT_AFTER.)
 	self:Sleep(tonumber(opts.before) or SHOT_BEFORE)
 	local ok = pcall(function() Screenshot() end)
-	Say(self, ("  screenshot %s: WoWScrnShot_%s%s%s [%s]%s"):format(tostring(label), date("%m%d%y_%H%M%S"),
+	-- (Moving as it's taken: the shot isn't of a still scene. q8324's 9 ring
+	-- shots were taken running, with no hands-off box up: say it on the line.)
+	local speed = GetUnitSpeed and GetUnitSpeed("player")
+	local moving = type(speed) == "number" and not IsSecret(speed) and speed > 0
+	Say(self, ("  screenshot %s: WoWScrnShot_%s%s%s [%s]%s%s"):format(tostring(label), date("%m%d%y_%H%M%S"),
 		ok and "" or " (failed)", behind and (" (background behind %d of %d frame(s))"):format(backed, #behind) or "",
-		format, #outNames > 0 and (" (kept out: " .. table.concat(outNames, ", ") .. ")") or ""))
+		format, #outNames > 0 and (" (kept out: " .. table.concat(outNames, ", ") .. ")") or "",
+		moving and (" (you were MOVING, %.1f yd/s, box %s)"):format(speed, tostring(self.mode)) or ""))
 	self:Sleep(SHOT_AFTER)
 	for _, frame in ipairs(out) do frame:Show() end
 	if Kit.onShot then pcall(Kit.onShot, false) end

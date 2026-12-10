@@ -794,8 +794,11 @@ function ns.UpdateCVars(cinematic, fightStarting)
 	ns.ApplyCVarSet(COMBAT_TEXT_CVARS, (cinematic and ns.Setting("hideCombatText") and not fighting) or false)
 	ns.ApplyCVarSet(TARGET_CIRCLE_CVARS, (cinematic and ns.PageOn("showInHighlight")
 		and not ns.RowOnNow("targetcircle", nil, true)) or immersive)
+	-- (Not while Range Vision's Self highlight look holds it: that tick was
+	-- picked to show it, Visions/RangeLooks.lua.)
 	ns.ApplyCVarSet(ns.selfHighlightCVars, (cinematic and ns.PageOn("showInHighlight")
-		and not ns.RowOnNow("selfhighlight", nil, true)) or false)
+		and not ns.RowOnNow("selfhighlight", nil, true)
+		and not (ns.RangeSelfHighlightHeld and ns.RangeSelfHighlightHeld())) or false)
 	-- The red error text ("Target not in line of sight"): its own In combat
 	-- and Out of combat boxes, CineMode or not (the addon off: always shown).
 	if UIErrorsFrame then

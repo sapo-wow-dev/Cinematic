@@ -73,7 +73,10 @@ CameraZoomOut = function(v) zoom = zoom + v end
 CameraZoomIn = function(v) zoom = zoom - v end
 GetCameraZoom = function() return 10 + zoom end
 local cvars = { test_cameraTargetFocusEnemyEnable = "0", test_cameraTargetFocusEnemyStrengthYaw = "0.7",
-	test_cameraTargetFocusEnemyStrengthPitch = "0.3" }
+	test_cameraTargetFocusEnemyStrengthPitch = "0.3",
+	-- (Self Highlight, yours: Outline only, Anywhere off. The Self highlight tick's.)
+	findYourselfAnywhere = "0", findYourselfModeCircle = "0", findYourselfModeOutline = "1", findYourselfModeIcon = "0",
+	findYourselfInRaid = "1", findYourselfInBG = "1" }
 GetCVar = function(name) return cvars[name] end
 SetCVar = function(name, value) cvars[name] = tostring(value) end
 -- luacheck: pop
@@ -152,7 +155,9 @@ do
 	Check(lists.rangeLookClick == "none,tracer,bolt,lightning", "Click's line choices: " .. tostring(lists.rangeLookClick))
 	local ticks = {}
 	for _, t in ipairs(ns.RANGE_LOOK_TICKS) do ticks[#ticks + 1] = t.key end
-	Check(table.concat(ticks, ",") == "rangeLookClickRing", "the one tick left: Click ring (" .. table.concat(ticks, ",") .. ")")
+	-- (Self highlight on Under you since 2026-12-10, the user's pick: its own tick.)
+	Check(table.concat(ticks, ",") == "rangeLookSelfHighlight,rangeLookClickRing",
+		"the ticks: Self highlight, Click ring (" .. table.concat(ticks, ",") .. ")")
 	local gone = {}
 	for _, look in ipairs({ "rangeLookMark", "rangeLookEdgeWarm", "rangeLookEdgeHaze", "rangeLookEdgeTop", "rangeLookEdgeFlash" }) do
 		if ns.RangeLookTab(look) or ns.RANGE_LOOK_STYLE_OF[look] then gone[#gone + 1] = look end
@@ -1781,7 +1786,7 @@ do
 	ns.db.handleRangeHint = true
 	local PICK = { { "rangeLookYou", "trail:dots" }, { "rangeLookYou", "ripple" }, { "rangeLookPlate", "brackets" },
 		{ "rangeLookEdge", "vignette" }, { "rangeLookCamera", "lean" }, { "rangeLookClick", "lightning" },
-		{ "rangeLookClickRing", true } }
+		{ "rangeLookClickRing", true }, { "rangeLookSelfHighlight", true } }
 	for _, each in ipairs(PICK) do
 		ns.db[each[1]] = each[2]
 		if ns.RefreshOptions then ns.RefreshOptions() end
@@ -1802,6 +1807,84 @@ do
 	Check(not RL.On("rangeLookTrail"), "Under you tab off: the trail off")
 	ns.db[tabKey] = true
 	Check(RL.On("rangeLookTrail"), "Under you tab on again: the trail on")
+end
+
+-- Self highlight (Under you's tick, 2026-12-10, the user: "maybe we could
+-- have a range vision tab for self highlight?"): the game's Self Highlight
+-- held while out of range (its parts as its style picks), yours back in
+-- range, with the tick off and with no target; CineMode's "Self highlight
+-- off" lets go while it holds; a client without the setting: never on.
+do
+	local function Yours()
+		return cvars.findYourselfAnywhere == "0" and cvars.findYourselfModeCircle == "0"
+			and cvars.findYourselfModeOutline == "1" and cvars.findYourselfModeIcon == "0"
+	end
+	local function Now()
+		return ("anywhere %s circle %s outline %s icon %s, held %s"):format(tostring(cvars.findYourselfAnywhere),
+			tostring(cvars.findYourselfModeCircle), tostring(cvars.findYourselfModeOutline),
+			tostring(cvars.findYourselfModeIcon), tostring(ns.RangeSelfHighlightHeld()))
+	end
+	ns.db.handleRangeHint = true
+	ns.db[("tabOn:%s:%d"):format(ns.RANGE_LOOK_TABS, 1)] = true
+	ns.db.rangeHintStyle = false -- (its style as it starts: Circle only)
+	ns.db.rangeLookSelfHighlight = true
+	Check(ns.DEFAULTS.rangeLookSelfHighlight == false and ns.DEFAULTS.rangeLookSelfHighlightCircle == true
+		and ns.DEFAULTS.rangeLookSelfHighlightOutline == false and ns.RangeLookTab("rangeLookSelfHighlight") == 1,
+		"Self highlight: a tick on Under you, off to start with, its style Circle only")
+	-- (CineMode's off holding it first, as in CineMode with the HUD row hiding it.)
+	ns.ApplyCVarSet(ns.selfHighlightCVars, true)
+	Check(cvars.findYourselfAnywhere == "0" and cvars.findYourselfInRaid == "0",
+		"Self highlight: CineMode's off holds it to start with (" .. Now() .. ")")
+	answer[116], answer[133], answer[2136] = false, false, false
+	Target(true)
+	RL.Wake()
+	Run(1)
+	Check(ns.RangeSelfHighlightHeld() and cvars.findYourselfAnywhere == "1" and cvars.findYourselfModeCircle == "1"
+		and cvars.findYourselfModeOutline == "0" and cvars.findYourselfModeIcon == "0",
+		"Self highlight: out of range, the game's circle on (" .. Now() .. ")")
+	Check(not ns.selfHighlightCVars.active and cvars.findYourselfInRaid == "1",
+		"Self highlight: CineMode's off let go first, your raid and battleground ones back")
+	Check(ns.db.savedCVars.findYourselfModeOutline == "1" and ns.db.savedCVars.findYourselfAnywhere == "0",
+		"Self highlight: yours saved under it (outline " .. tostring(ns.db.savedCVars.findYourselfModeOutline) .. ")")
+	-- Its parts changed while held: written again.
+	ns.db.rangeHintStyle, ns.db.rangeLookSelfHighlightIcon = true, true
+	RL.Wake()
+	Run(0.3)
+	Check(cvars.findYourselfModeIcon == "1" and cvars.findYourselfModeCircle == "1" and ns.RangeSelfHighlightHeld()
+		and ns.db.savedCVars.findYourselfModeOutline == "1",
+		"Self highlight: Icon picked while held, written at once, yours still saved (" .. Now() .. ")")
+	ns.db.rangeLookSelfHighlightIcon = nil
+	RL.Wake()
+	Run(0.3)
+	-- In range: yours back, CineMode's rule asked again at once.
+	ns.cvarsSeen.at = 0
+	answer[116], answer[133] = true, true
+	Run(1)
+	Check(not ns.RangeSelfHighlightHeld() and Yours() and ns.db.savedCVars.findYourselfModeOutline == nil,
+		"Self highlight: in range, yours back (" .. Now() .. ")")
+	Check(ns.cvarsSeen.at == -math.huge, "Self highlight: CineMode's rule asked again at its next pass")
+	-- The tick off while held: yours back.
+	answer[116], answer[133] = false, false
+	Run(1)
+	local heldAgain = ns.RangeSelfHighlightHeld()
+	ns.db.rangeLookSelfHighlight = false
+	ns.RangeLooksSettingsTick()
+	Run(0.3)
+	Check(heldAgain and not ns.RangeSelfHighlightHeld() and Yours(),
+		("Self highlight: held out of range again (%s), the tick off lets go (%s)"):format(tostring(heldAgain), Now()))
+	-- No target: not held.
+	ns.db.rangeLookSelfHighlight = true
+	ns.RangeLooksSettingsTick()
+	Target(false)
+	Run(1)
+	Check(not ns.RangeSelfHighlightHeld() and Yours(), "Self highlight: no target, not held (" .. Now() .. ")")
+	-- A client without the setting: never on.
+	local had = cvars.findYourselfAnywhere
+	cvars.findYourselfAnywhere = nil
+	Check(not RL.On("rangeLookSelfHighlight"), "Self highlight: a client without findYourselfAnywhere, the tick never on")
+	cvars.findYourselfAnywhere = had
+	ns.db.rangeLookSelfHighlight = false
+	ns.RangeLooksSettingsTick()
 end
 
 print(failed == 0 and ("ALL PASS " .. client) or (failed .. " FAILED " .. client))

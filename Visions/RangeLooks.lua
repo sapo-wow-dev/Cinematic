@@ -60,7 +60,12 @@ local CHOICES = {
 -- people just wanting a click but not maybe a line"), under the line's list.
 -- (A tick may have a section, a heading over it: none now. The ripple and the
 -- edge flash, Coming into range's, went 2026-12-05.)
-local TICKS = { { tab = 5, key = "rangeLookClickRing" } }
+-- (Self highlight, a tick on Under you, 2026-12-10, the user: "maybe we
+-- could have a range vision tab for self highlight?", picked "its own tick":
+-- the game's own, drawn on the ground, so it can show with Under you's look.
+-- need: the game setting it writes; a client without it: no tick.)
+local TICKS = { { tab = 1, key = "rangeLookSelfHighlight", need = "findYourselfAnywhere" },
+	{ tab = 5, key = "rangeLookClickRing" } }
 -- (Each its own style page since 2026-12-03, the user: Click ring, Line.)
 local TAB_COUNT = 5 -- Under you, Nameplate, Screen edge, Camera, Click
 ns.RANGE_LOOK_TAB_COUNT = TAB_COUNT
@@ -82,9 +87,11 @@ for _, c in ipairs(CHOICES) do
 	DEFAULTS[c.key] = c.default
 	TAB_OF[c.key] = c.tab
 end
+local TICK_NEED = {} -- [tick] = the game setting it needs (a client without it: never on)
 for _, t in ipairs(TICKS) do
 	DEFAULTS[t.key] = false
 	TAB_OF[t.key] = t.tab
+	TICK_NEED[t.key] = t.need
 end
 for look, is in pairs(LOOK_IS) do TAB_OF[look] = TAB_OF[is[1]] end
 ns.RANGE_LOOK_CHOICES, ns.RANGE_LOOK_TICKS = CHOICES, TICKS
@@ -129,6 +136,7 @@ local function On(key)
 		if is[2] == "any" then return value ~= "none" and value ~= "nil" end
 		return value == is[2]
 	end
+	if TICK_NEED[key] and GetCVar(TICK_NEED[key]) == nil then return false end
 	return Choice(key) and true or false
 end
 ns.RangeLookOn = On
@@ -249,6 +257,11 @@ local STYLE = {
 	-- the line's: Migrations.lua copies a saved line style once.)
 	ClickRing = { nil, { Size = 1, Length = 0.175, InR = 0.43, InG = 0.82, InB = 0.47 } },
 	Breathe = { false, { Far = 1.5, Speed = 0 } }, -- (Speed: yards a second, 0 the game's own zoom speed)
+	-- (Self highlight: the game's Self Highlight parts, as its own dropdown
+	-- picks them. Circle: the ring on the ground, an arrow on it pointing
+	-- where you face (rule forever.self-highlight.circle-is-gamepad-ring).
+	-- No color or opacity: the game draws it.)
+	SelfHighlight = { false, { Circle = true, Outline = false, Icon = false } },
 	Lean = { false, { Turn = 0.5, Tilt = 0.4 } },
 }
 ns.RANGE_LOOK_STYLE = STYLE
@@ -269,7 +282,7 @@ local STYLE_OF = {
 	rangeLookMarch = "March", rangeLookHalo = "Halo",
 	rangeLookBrackets = "Brackets", rangeLookArrows = "Arrows", rangeLookBeacon = "Beacon", rangeLookVignette = "Vignette", rangeLookLetterbox = "Letterbox",
 	rangeLookBreathe = "Breathe", rangeLookLean = "Lean", rangeLookClickLine = "Click",
-	rangeLookClickRing = "ClickRing",
+	rangeLookClickRing = "ClickRing", rangeLookSelfHighlight = "SelfHighlight",
 }
 ns.RANGE_LOOK_STYLE_OF = STYLE_OF
 
@@ -2072,6 +2085,52 @@ local function Lean(outNow, elapsed)
 	return leanShare ~= want or not mine
 end
 
+-- Self highlight (the tick): the game's own Self Highlight while your target
+-- is out of range, as its style's parts pick (Circle, Outline, Icon); yours
+-- back in range. Held through ns.ApplyCVarSet: your values saved in
+-- savedCVars (put back at login if the game closed while held), and a change
+-- you make meanwhile stands (playerWins). Writable in a fight (rule
+-- forever.self-highlight.circle-is-gamepad-ring, run q6782). CineMode's
+-- "Self highlight off" (Effects.lua) lets go while this holds
+-- (ns.RangeSelfHighlightHeld). Decided once per draw: SetCVar only when it
+-- takes hold, lets go, or its parts change.
+local HIGHLIGHT = ns.CVarSet("Range Vision self highlight", "Range Vision, while your target is out of range", {
+	playerWins = true,
+	values = { findYourselfAnywhere = "1", findYourselfModeCircle = "1", findYourselfModeOutline = "0",
+		findYourselfModeIcon = "0" },
+})
+local highlightHeld, highlightParts = false, nil
+local PARTS = { "Circle", "Outline", "Icon" }
+local PART_CVAR = { Circle = "findYourselfModeCircle", Outline = "findYourselfModeOutline", Icon = "findYourselfModeIcon" }
+-- Its parts now, one string ("100": Circle only), or nil for none picked.
+local function HighlightParts()
+	local c, o, i = S("SelfHighlight", "Circle"), S("SelfHighlight", "Outline"), S("SelfHighlight", "Icon")
+	if not (c or o or i) then return nil end
+	return (c and "1" or "0") .. (o and "1" or "0") .. (i and "1" or "0")
+end
+local function SelfHighlight(want)
+	local parts = want and active.rangeLookSelfHighlight and HighlightParts() or nil
+	if parts and highlightHeld and parts ~= highlightParts then
+		-- (Its parts changed while held: let go, then hold again with them.)
+		ns.ApplyCVarSet(HIGHLIGHT, false)
+		highlightHeld = false
+	end
+	if (parts ~= nil) == highlightHeld then return end
+	if parts then
+		for n, part in ipairs(PARTS) do HIGHLIGHT.values[PART_CVAR[part]] = parts:sub(n, n) end
+		highlightHeld, highlightParts = true, parts
+		-- (CineMode's off lets go first, so yours is what's saved under ours.)
+		if ns.selfHighlightCVars then ns.ApplyCVarSet(ns.selfHighlightCVars, false) end
+		ns.ApplyCVarSet(HIGHLIGHT, true)
+	else
+		highlightHeld, highlightParts = false, nil
+		ns.ApplyCVarSet(HIGHLIGHT, false)
+		-- (CineMode's rule decided again at its next pass, not up to 2 s later.)
+		if ns.cvarsSeen then ns.cvarsSeen.at = -math.huge end
+	end
+end
+function ns.RangeSelfHighlightHeld() return highlightHeld end
+
 -- ---------------------------------------------------------------------------
 -- Each frame, while a look is on and there's a target (or something's still
 -- going away).
@@ -2188,6 +2247,7 @@ local function Draw(elapsed)
 	if rg.click then rg.click.age = rg.click.age + elapsed end
 	DrawClick(rg, live, Act, alpha, r, g, b)
 	Breathe(outNow and alpha > 0 and foe)
+	SelfHighlight(outNow and alpha > 0 and (foe or demo ~= nil)) -- (the Test's walk in shows it too)
 	local leaning = Lean(outNow and alpha > 0 and foe, elapsed)
 	return moving or leaning or demoAt ~= nil or live.rippleYou > 0 or live.flash > 0
 		or rg.click ~= nil -- (the reticle's lock: Advance's moving, ReticleStep)
@@ -2237,6 +2297,7 @@ end
 local function ClearLooks()
 	running = false
 	driver:Hide()
+	SelfHighlight(false)
 	if rig then
 		HidePlate()
 		HideEdge()
@@ -2262,7 +2323,7 @@ end
 ns.SetOnUpdate(driver, OnUpdate, ClearLooks)
 driver:Hide()
 function Kick()
-	if running or not (anyActive or breathedOut or leanSaved or demoAt) then return end
+	if running or not (anyActive or breathedOut or leanSaved or demoAt or highlightHeld) then return end
 	running = true
 	-- (Stopped by an error: set again.)
 	if not driver:GetScript("OnUpdate") then ns.SetOnUpdate(driver, OnUpdate, ClearLooks) end
@@ -2287,6 +2348,7 @@ function Wake()
 	if Listen then Listen() end
 	if needSteps ~= hadSteps and ns.RangeHintRecheck then ns.RangeHintRecheck() end
 	if not anyActive and not breathedOut and not leanSaved and not demoAt then
+		SelfHighlight(false) -- (every look off: yours back)
 		running = false
 		driver:Hide()
 		if rig then

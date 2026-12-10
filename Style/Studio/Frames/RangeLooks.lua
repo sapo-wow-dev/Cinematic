@@ -136,6 +136,16 @@ local LOOKS = {
 				test = function(db) local art = V(db, "rangeLookHaloArt") return art == "spinner" or art == "swirl" end }),
 			Fade("Halo")),
 	} },
+	-- (Self highlight, Under you's tick, 2026-12-10, the user: the game's own
+	-- Self Highlight while out of range. Its parts as the game's dropdown
+	-- picks them; no color, size or opacity: the game draws it.)
+	{ "SelfHighlight", L["Self highlight"], "rangeLookSelfHighlight", {
+		Group("Look",
+			R.Switch("rangeLookSelfHighlightCircle", L["Circle"],
+				{ tip = L["A ring on the ground under you, its arrow pointing where you face."] }),
+			R.Switch("rangeLookSelfHighlightOutline", L["Outline"], { tip = L["An outline round your character."] }),
+			R.Switch("rangeLookSelfHighlightIcon", L["Icon"], { tip = L["An icon over your character."] })),
+	} },
 	-- (Click: its ring and its line, two ticks, each its own style since
 	-- 2026-12-03, the user: "didnt we separate?" Named as their ticks.)
 	{ "ClickRing", L["Click ring"], "rangeLookClickRing", {

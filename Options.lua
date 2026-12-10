@@ -19449,6 +19449,8 @@ local function CreateRangeHintPanel()
 		local CHOICE_LABEL = { Line = L["Line"] }
 		local TICK_TEXT = {
 			rangeLookClickRing = { L["Click ring"], L["Click a nameplate: a ring where you clicked, for a moment."] },
+			rangeLookSelfHighlight = { L["Self highlight"],
+				L["The game's Self Highlight while your target is out of range: a ring under you, its arrow where you face. Yours back in range."] },
 		}
 		local lookTabs = {
 			{ L["Under you"], L["Looks under your character."] },
@@ -19553,6 +19555,8 @@ local function CreateRangeHintPanel()
 		local sectionOf = {}
 		ns.rangeLookHeadings = {} -- (the kit test: [tab][section] = its heading)
 		for _, t in ipairs(ns.RANGE_LOOK_TICKS) do
+			-- (A tick needing a game setting this client lacks: not shown.)
+			if not t.need or GetCVar(t.need) ~= nil then
 			local host = lookHosts[t.tab]
 			local text = TICK_TEXT[t.key] or { t.key }
 			local cb = Check(host, t.key, text[1], text[2], function(value)
@@ -19580,6 +19584,7 @@ local function CreateRangeHintPanel()
 			if icon and words then
 				icon:ClearAllPoints()
 				icon:SetPoint("LEFT", words, "RIGHT", 6, 0)
+			end
 			end
 		end
 		-- Each tab's foot: Test (a walk in on your screen now: three steps out,
