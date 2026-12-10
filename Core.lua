@@ -3696,9 +3696,26 @@ end
 -- marked keep has a page choice of its own for the game's value (Combat Text
 -- Style's "Game's"): a change outside it (a reset of the game's options too)
 -- is written back instead, unless Keep yours on the Game Settings page.
+-- (Two sets holding one setting: your change is judged by both. A kept one
+-- among them writes it back; else yours stands and neither writes its value
+-- over it as it lets go (yoursNow). Before, only the last to take hold was
+-- asked: with CineMode's Hide combat text holding the game's Damage numbers
+-- after Combat Text Style, your tick in the game's options let go and wiped
+-- your saved value, the page's set wrote off again as CineMode let go, and
+-- nothing of yours was left to put back. 2026-12-10, fix card
+-- Tools/audits/2026-12-10-cvar-two-holders.md.)
 local heldCVars = {} -- [lowercased cvar] = { name = cvar, value = written, keep = set.keep }
-local activeCVars = {} -- [cvar] = true while a set (ns.ApplyCVarSet) has it on
+local activeCVars = {} -- [cvar] = { [set] = true } while sets (ns.ApplyCVarSet) have it on
+local yoursNow = {} -- [cvar] = true: your change won while sets still have it on
 local writingCVar = false
+
+-- Whether a set holding this setting now is kept (its page holds the value).
+local function HeldKept(cvar)
+	for set in pairs(activeCVars[cvar] or {}) do
+		if set.keep and set.playerWins then return true end
+	end
+	return false
+end
 
 local function SameValue(a, b)
 	return a == b or (tonumber(a) ~= nil and tonumber(a) == tonumber(b))
@@ -3746,7 +3763,7 @@ local function CheckHeldCVar(name)
 		return
 	end
 	local now = GetCVar(held.name)
-	if now ~= nil and not SameValue(now, held.value) and held.keep then
+	if now ~= nil and not SameValue(now, held.value) and (held.keep or HeldKept(held.name)) then
 		overridden[name:lower()] = "keep"
 		C_Timer.After(0, function() ns.writeBackOverridden() end)
 		return
@@ -3754,6 +3771,7 @@ local function CheckHeldCVar(name)
 	if now ~= nil and not SameValue(now, held.value) then
 		heldCVars[name:lower()] = nil
 		ns.db.savedCVars[held.name] = nil
+		if activeCVars[held.name] then yoursNow[held.name] = true end
 		-- (Who: the first file in the stack that isn't the hook's, so a change
 		-- nobody remembers making can be traced: the game's options panel, a
 		-- /run, another addon, a test of ours.)
@@ -3957,6 +3975,7 @@ function ns.ApplyCVarSet(set, want)
 			heldCVars[cvar:lower()] = nil
 		elseif want then
 			local original = GetCVar(cvar)
+			yoursNow[cvar] = nil -- (a hold taken afresh: yours as it is now saved below)
 			if original ~= nil then
 				if ns.db.savedCVars[cvar] == nil then
 					ns.db.savedCVars[cvar] = original
@@ -3968,6 +3987,12 @@ function ns.ApplyCVarSet(set, want)
 					heldCVars[cvar:lower()] = { name = cvar, value = value, keep = set.keep }
 				end
 			end
+		elseif other and yoursNow[cvar] then
+			-- (Your change won while both held it: the other's value not
+			-- written over yours, nor held again.)
+			heldCVars[cvar:lower()] = nil
+			ns.LogDetail("cvar", ("%s left as yours (%s), %s still on"):format(cvar, tostring(GetCVar(cvar)),
+				tostring(other.label)))
 		elseif other then
 			heldCVars[cvar:lower()] = nil
 			local theirs = other.values[cvar]
@@ -3981,6 +4006,7 @@ function ns.ApplyCVarSet(set, want)
 			end
 		else
 			heldCVars[cvar:lower()] = nil
+			yoursNow[cvar] = nil
 			if ns.db.savedCVars[cvar] ~= nil then
 				ns.LogDetail("cvar", ("%s back to %s"):format(cvar, tostring(ns.db.savedCVars[cvar])))
 				if not SameCVar(cvar, ns.db.savedCVars[cvar]) then WriteCVar(cvar, ns.db.savedCVars[cvar]) end
@@ -4029,6 +4055,7 @@ function ns.UseOurCVar(cvar)
 		return false
 	end
 	ns.db.cvarsLeftAlone[cvar] = nil
+	yoursNow[cvar] = nil -- (ours again: the sets holding it write theirs as they let go)
 	local set = ns.CVarHolder(cvar)
 	local ours = set and set.values[cvar]
 	if ours ~= nil and GetCVar(cvar) ~= nil then
