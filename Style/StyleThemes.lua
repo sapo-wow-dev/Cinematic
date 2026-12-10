@@ -1228,6 +1228,15 @@ local function PlainSwitch(theme, key)
 	end
 	return gameOffSet[key] == true
 end
+-- (The Minimap's and the Nameplates' switches: a theme of ours turns them on
+-- since 2026-12-10, but one at the game's look goes off again (a profile
+-- loaded: ns.SettleStyleToGame), and either off is no change of yours to the
+-- theme. Not judged by "with your changes" nor kept in a theme of yours, as
+-- before they were a theme's.)
+local NOT_JUDGED = { minimapStyle = true, handlePlateStyle = true }
+local function Judged(theme, key, db)
+	return Reached(key, db) and not PlainSwitch(theme, key) and not NOT_JUDGED[key]
+end
 
 -- Everything back on after a pick.
 local function ShowTheme()
@@ -1352,7 +1361,7 @@ function ns.StyleThemeEdited()
 	local settings, base = SettingsOf(theme), Base()
 	for _, key in ipairs(ThemeKeys()) do
 		-- (A part switched off on the Pages tab: not the theme's to judge.)
-		if Reached(key, db) and not PlainSwitch(theme, key) then
+		if Judged(theme, key, db) then
 			local value, own = ThemeValue(key, settings, base), db[key]
 			if own == nil then own = "default" end
 			if value == nil then value = "default" end
@@ -1369,7 +1378,7 @@ local function EditsOver(theme)
 	if not (db and theme) then return edits end
 	local settings, base = SettingsOf(theme), Base()
 	for _, key in ipairs(ThemeKeys()) do
-		if Reached(key, db) and not PlainSwitch(theme, key) then
+		if Judged(theme, key, db) then
 			local value, own = ThemeValue(key, settings, base), db[key]
 			if own ~= nil and own ~= value then edits[key] = own end
 		end
