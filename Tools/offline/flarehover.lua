@@ -153,5 +153,85 @@ ns.PageOn = pageOn
 Check(not ns.IsFaded(game), "a later scan finding it doesn't fade it again")
 ns.ShowInSectionOn = showIn
 
+-- Its own action bars and gryphons (run q76af: bars 1-3 up in CineMode, ours
+-- not on them): each in the row of the game's bar it stands for, and hovered
+-- as that row; the gryphons with the bar art (hovering them is bar 1's).
+local function RowLists(key, name)
+	for _, item in ipairs(ns.COMBAT_SHOW) do
+		if item.key == key then
+			for _, listed in ipairs(item.frames or {}) do
+				if listed == name then return true end
+			end
+		end
+	end
+	return false
+end
+local BAR_ROWS = { "mainbar", "bottomleft", "bottomright", "right1", "right2", "bar6", "bar7", "bar8" }
+for n, key in ipairs(BAR_ROWS) do
+	local name = "FlareUI_ActionBar" .. n
+	Check(RowLists(key, name), ("%s listed in the %s row"):format(name, key))
+	local row = ns.HoverRowFor({ name = name, group = (n == 4 or n == 5) and "sidebars" or "bars" })
+	Check(row == key, ("%s hovers as the %s row"):format(name, key), row)
+end
+-- (The art row goes by its group, barart, not names: the gryphons join the
+-- group, and hovering them is as the group's.)
+for _, side in ipairs({ "Left", "Right" }) do
+	local name = "FlareUI_Gryphon" .. side
+	local row = ns.HoverRowFor({ name = name, group = "barart" })
+	Check(row == ns.HoverRowFor({ name = "SomeBarArt", group = "barart" }), name .. " hovers as the bar art does", row)
+end
+
+-- The FlareUI test's sweep of what's still drawn where the bars were
+-- (Dev/FlareUISupportTest.lua BandFrames): q1dae stopped on a restricted
+-- frame's GetRect, qb74c on a frame with no effective alpha. A list with each,
+-- a secret rect, and one plain frame in the band: only that one named, the
+-- erroring one counted, nothing stops.
+if ns.FlareBandFrames then
+	local function Fake(name, rect, alpha, opts)
+		opts = opts or {}
+		return {
+			IsForbidden = function() return false end,
+			IsVisible = function() return true end,
+			GetEffectiveAlpha = function() return alpha end,
+			GetRect = function()
+				if opts.restricted then error("Can't measure restricted regions") end
+				if rect then return rect[1], rect[2], rect[3], rect[4] end
+			end,
+			GetEffectiveScale = function() return 1 end,
+			GetParent = function() return nil end,
+			GetName = function() return name end,
+			GetDebugName = function() return name or "?" end,
+			GetFrameStrata = function() return "MEDIUM" end,
+			IsMouseEnabled = function() return false end,
+		}
+	end
+	rawset(_G, "GetScreenWidth", function() return 1000 end)
+	rawset(_G, "GetScreenHeight", function() return 500 end)
+	local scale = rawget(UIParent, "GetEffectiveScale")
+	rawset(UIParent, "GetEffectiveScale", function() return 1 end)
+	local list = {
+		Fake("Restricted", { 400, 0, 200, 40 }, 1, { restricted = true }),
+		Fake("NoAlpha", { 400, 0, 200, 40 }, nil),
+		Fake("NoRect", nil, 1),
+		Fake("Secretish", { 400, 0, "x", 40 }, 1),
+		Fake("OutOfBand", { 0, 300, 200, 40 }, 1),
+		Fake("TheBox", { 400, 5, 200, 40 }, 1),
+	}
+	rawset(_G, "EnumerateFrames", function(after)
+		if not after then return list[1] end
+		for i, f in ipairs(list) do
+			if f == after then return list[i + 1] end
+		end
+	end)
+	local ok, drawn, refused = pcall(ns.FlareBandFrames)
+	rawset(UIParent, "GetEffectiveScale", scale)
+	Check(ok, "band sweep: no frame stops it", not ok and drawn or nil)
+	Check(ok and #drawn == 1 and drawn[1]:find("^TheBox") ~= nil, "band sweep: only the frame in the band named",
+		ok and table.concat(drawn, " | ") or nil)
+	Check(ok and refused == 1, "band sweep: the restricted frame counted", refused)
+else
+	Check(false, "ns.FlareBandFrames there (Dev/FlareUISupportTest.lua loaded by CinematicDev.toc)")
+end
+
 print(failed == 0 and "ALL PASS" or (failed .. " FAILED"))
 os.exit(failed == 0 and 0 or 1)

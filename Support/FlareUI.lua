@@ -68,6 +68,21 @@ local ROWS = {
 	{ "flags", "flags", "FlareUI_FlagCarriers" },
 	-- The box it draws behind the game's event boxes at the top of the screen.
 	{ "topcenter", "topcenter", "FlareUI_BattlegroundObjectivesBox" },
+	-- Its own action bars 1-8 and gryphons (7.3.4: bars of its own, the game's
+	-- parked under a hidden parent): each with the game's bar it stands for.
+	-- Only the game's faded before, so in CineMode its bars stayed up, out of
+	-- combat too (the user, 2026-12-10; run q76af: bars 1-3 at 1.00, ours
+	-- not on them). Their buttons are named as the game's are
+	-- (FlareUI_ActionBar1Button1...), so the empty slots hover by name.
+	{ "mainbar", "bars", "FlareUI_ActionBar1" },
+	{ "bottomleft", "bars", "FlareUI_ActionBar2" },
+	{ "bottomright", "bars", "FlareUI_ActionBar3" },
+	{ "right1", "sidebars", "FlareUI_ActionBar4" },
+	{ "right2", "sidebars", "FlareUI_ActionBar5" },
+	{ "bar6", "bars", "FlareUI_ActionBar6" },
+	{ "bar7", "bars", "FlareUI_ActionBar7" },
+	{ "bar8", "bars", "FlareUI_ActionBar8" },
+	{ "art", "barart", "FlareUI_GryphonLeft", "FlareUI_GryphonRight" },
 }
 
 -- The game's frames its Show choices and damage meter fade.

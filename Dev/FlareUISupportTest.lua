@@ -91,6 +91,53 @@ local function HookMinimap()
 	end
 end
 
+-- (The bars step: every frame still drawn in the band under the action bars,
+-- the middle 40% of the screen's width, its bottom 12%: name, strata, alpha,
+-- screen rect, mouse, three parents. Each frame looked at in pcall, any value
+-- not a plain number skipped: q1dae stopped on a restricted frame's GetRect,
+-- qb74c on a frame with no effective alpha; those are counted. On ns for
+-- Tools/offline/flarehover.lua.)
+local function BandFrames()
+	local sw, sh = _G.GetScreenWidth() * UIParent:GetEffectiveScale(), _G.GetScreenHeight() * UIParent:GetEffectiveScale()
+	local left, right, top = sw * 0.3, sw * 0.7, sh * 0.12
+	local function Plain(v) return type(v) == "number" and not (issecretvalue and issecretvalue(v)) end
+	local function Look(f)
+		if f.IsForbidden and f:IsForbidden() then return nil end
+		if not ns.Flag(f:IsVisible()) then return nil end
+		local alpha = f:GetEffectiveAlpha()
+		if not Plain(alpha) or alpha <= 0.05 then return nil end
+		local l, b, w, h = f:GetRect()
+		local scale = f:GetEffectiveScale()
+		if not (Plain(l) and Plain(b) and Plain(w) and Plain(h) and Plain(scale)) or w <= 4 or h <= 4 then return nil end
+		l, b, w, h = l * scale, b * scale, w * scale, h * scale
+		if not (l < right and l + w > left and b < top and w < sw * 0.9) then return nil end
+		local chain, p = {}, f
+		for _ = 1, 3 do
+			p = p:GetParent()
+			if not p then break end
+			chain[#chain + 1] = p:GetName() or p:GetDebugName()
+		end
+		return ("%s (%s, alpha %.2f, %.0f,%.0f %.0fx%.0f px, mouse %s) < %s"):format(f:GetDebugName(),
+			f:GetFrameStrata(), alpha, l, b, w, h, tostring(ns.Flag(f:IsMouseEnabled())), table.concat(chain, " < "))
+	end
+	local drawn, refused, frame = {}, 0, EnumerateFrames()
+	while frame do
+		local ok, line = pcall(Look, frame)
+		if not ok then
+			refused = refused + 1
+		elseif line then
+			drawn[#drawn + 1] = line
+		end
+		if #drawn >= 40 then break end
+		frame = EnumerateFrames(frame)
+	end
+	return drawn, refused
+end
+ns.FlareBandFrames = BandFrames
+
+-- (The bars step: the action bar rows FlareUI's own bars and gryphons fade in.)
+local BAR_ROW_KEYS = { "mainbar", "bottomleft", "bottomright", "right1", "right2", "bar6", "bar7", "bar8", "art" }
+
 local function Fields(r, label)
 	r:Fields(label, {
 		gameShown = function() return Game():IsShown() end,
@@ -138,7 +185,9 @@ local function Check(r, label, flareUp)
 	else
 		r:Verdict(alpha < 0.05, ("%s: FlareUI's target frame hidden (%.2f)"):format(label, alpha))
 	end
-	r:Shot(label .. ": one target frame (FlareUI's) or none", { behind = Ours() })
+	-- (No backing panel on a shot that may show a frame hidden: the kit's panel
+	-- is drawn whatever the frame's alpha, a dark box where it was, q1361.)
+	r:Shot(label .. ": one target frame (FlareUI's) or none")
 end
 
 -- Its frames that fade by a row of their own, or with a game frame the addon
@@ -184,7 +233,7 @@ local function CheckOwn(r, key, name)
 	else
 		r:Verdict(hidden < 0.05, ("%s: hidden by its row %s (%.2f)"):format(name, key, hidden))
 	end
-	r:Shot(name .. " hidden by " .. key, { behind = frame })
+	r:Shot(name .. " hidden by " .. key)
 	ForceRow(key, "show")
 	r:Sleep(1.5)
 	local back = Effective(frame)
@@ -310,6 +359,23 @@ ns.TestKit.Define({
 		if extra["force:quests"] ~= nil then
 			ForceRow("quests", extra["force:quests"] ~= "<nil>" and extra["force:quests"] or nil)
 		end
+		-- (The bars step: the action bar rows' ticks and keys, and your layout.)
+		local rows = extra["rows:bars"]
+		if type(rows) == "table" then
+			local function Value(v) if v == "<nil>" then return nil end return v end
+			for key, was in pairs(rows) do
+				ns.db.cineShow[key], ns.db.combatShow[key], ns.db.frameForce[key] = Value(was.cine), Value(was.combat),
+					Value(was.force)
+			end
+			ns.RefreshFrameForce()
+			if ns.BumpSettings then ns.BumpSettings() end
+		end
+		local layout = extra["layout:was"]
+		if type(layout) == "number" and not InCombatLockdown() and C_EditMode
+			and C_EditMode.GetLayouts().activeLayout ~= layout then
+			if ns.UnshrinkForLayout then ns.UnshrinkForLayout() end
+			C_EditMode.SetActiveLayout(layout)
+		end
 		if ns.IsCineModeOn and Cinematic_ToggleCineMode and extra.cineWas ~= nil
 			and (ns.IsCineModeOn() and true or false) ~= extra.cineWas then
 			Cinematic_ToggleCineMode()
@@ -373,7 +439,7 @@ ns.TestKit.Define({
 				if Mode() == "kept" then
 					r:Verdict(GameDrawn() == false, "CineMode on: the game's TargetFrame stays invisible")
 				end
-				r:Shot("CineMode on", { behind = Ours() })
+				r:Shot("CineMode on")
 				Cinematic_ToggleCineMode()
 				Check(r, "CineMode off again", true)
 			end
@@ -539,7 +605,7 @@ ns.TestKit.Define({
 				Look(label, "FlareUI_Buffs", "BuffFrame")
 				Look(label, "FlareUI_Debuffs", "DebuffFrame")
 				Look(label, "FlareUI_UF_PlayerCastBar", false)
-				r:Shot(label .. ": FlareUI's buffs", { behind = _G.FlareUI_Buffs })
+				r:Shot(label .. ": FlareUI's buffs")
 			end
 			-- (CineMode on: the cast bar row comes up on a cast.)
 			local bar = _G.FlareUI_UF_PlayerCastBar
@@ -748,6 +814,155 @@ ns.TestKit.Define({
 			Parts("after a scan")
 			r:Verdict(ns.FlareKeptTracker() and ns.IsLeftAlone("ObjectiveTrackerFrame") and not ns.IsFaded(game) or false,
 				"FlareUI's tracker on: the game's left alone by us, after a scan")
+		end },
+		-- Hands off: its own action bars (FlareUI 7.3.4 draws bars 1-8 itself,
+		-- FlareUI_ActionBar1-8, the game's parked). The user, 2026-12-10, a
+		-- screenshot in CineMode: "actionbar 1 stays up" (bar 2 gone). For
+		-- each bar, CineMode off then on: its holder (shown, alpha, faded by us,
+		-- its row), the game's bar it stands for (faded by us, alpha, parent),
+		-- FlareUI's own Show choice for it; and every SetAlpha on bars 1 and 2
+		-- with its caller, 3 s each. One shot each.
+		{ key = "bars", title = "FlareUI's own action bars in CineMode", run = function(r)
+			local GAME = { "MainActionBar", "MultiBarBottomLeft", "MultiBarBottomRight", "MultiBarRight", "MultiBarLeft",
+				"MultiBar5", "MultiBar6", "MultiBar7" }
+			local flare = _G.FlareUI
+			local vis = type(flare) == "table" and type(flare.Visibility) == "table" and flare.Visibility or nil
+			r:Log(("FlareUI's Visibility module reachable %s; Gamepad UI %s"):format(tostring(vis ~= nil), tostring(Gamepad())))
+			local function EntryOf(frame)
+				for _, entry in ipairs(ns.managed or {}) do
+					if entry.frame == frame then return entry end
+				end
+			end
+			local function Bar(n)
+				local holder, game = _G["FlareUI_ActionBar" .. n], _G[GAME[n]]
+				local hEntry, gEntry = holder and EntryOf(holder), game and EntryOf(game)
+				local show = vis and vis.GetShow and select(2, pcall(vis.GetShow, vis, "bar" .. n))
+				local parent = game and game:GetParent()
+				return ("bar %d: holder %s shown %s visible %s alpha %s effective %s; ours %s (group %s row %s alpha %s)"
+					.. " | game's %s faded by us %s (alpha %s) visible %s parent %s | FlareUI Show %s"):format(n,
+					tostring(holder ~= nil), tostring(holder and ns.Flag(holder:IsShown())),
+					tostring(holder and ns.Flag(holder:IsVisible())),
+					holder and ("%.2f"):format(holder:GetAlpha()) or "-",
+					holder and ("%.2f"):format(holder:GetEffectiveAlpha()) or "-",
+					tostring(hEntry ~= nil), tostring(hEntry and hEntry.group), tostring(hEntry and ns.HoverRowFor and ns.HoverRowFor(hEntry)),
+					hEntry and ("%.2f"):format(hEntry.alpha) or "-",
+					GAME[n], tostring(gEntry ~= nil), gEntry and ("%.2f"):format(gEntry.alpha) or "-",
+					tostring(game and ns.Flag(game:IsVisible())),
+					tostring(parent and (parent:GetName() or parent:GetDebugName())), tostring(show))
+			end
+			-- (Each SetAlpha on bars 1 and 2, with its caller, while rec is a table.)
+			local rec
+			for n = 1, 2 do
+				local holder = _G["FlareUI_ActionBar" .. n]
+				if holder and not rawget(holder, "cineProbeHooked") then
+					rawset(holder, "cineProbeHooked", true)
+					hooksecurefunc(holder, "SetAlpha", function(_, value)
+						if not rec or #rec >= 40 then return end
+						local stack = (debugstack(2, 3, 0) or ""):gsub("Interface[/\\]AddOns[/\\]", ""):gsub("\n", " < ")
+						rec[#rec + 1] = ("%.2f bar %d SetAlpha(%s) from %s"):format(GetTime(), n,
+							(issecretvalue and issecretvalue(value)) and "secret" or tostring(value), stack)
+					end)
+				end
+			end
+			-- (The fix, 2026-12-10: its bars and gryphons in our action bar rows.
+			-- The user: "in both default and cinematic layout action bars are
+			-- hidden out of combat by default". So the rows at their defaults for
+			-- the run (put back after), then each layout: the game's default
+			-- (Modern, the first preset) and each of ours you have; CineMode on,
+			-- out of combat, every bar FlareUI shows must be hidden.)
+			if InCombatLockdown() then r:Skip("in a fight: layouts can't be switched") return end
+			local db = ns.db
+			local saved = {}
+			for _, key in ipairs(BAR_ROW_KEYS) do
+				local function Was(v) return v == nil and "<nil>" or v end
+				saved[key] = { cine = Was(db.cineShow[key]), combat = Was(db.combatShow[key]),
+					force = Was(db.frameForce[key]) }
+				db.cineShow[key], db.combatShow[key], db.frameForce[key] = nil, nil, nil
+			end
+			r:Keep("rows:bars", saved)
+			ns.RefreshFrameForce()
+			if ns.BumpSettings then ns.BumpSettings() end
+			r:Log("action bar rows at their defaults: " .. (function()
+				local parts = {}
+				for _, key in ipairs(BAR_ROW_KEYS) do
+					parts[#parts + 1] = ("%s combat %s always %s"):format(key, tostring(ns.IsCombatShowOn(key)),
+						tostring(ns.db.cineShow[key]))
+				end
+				return table.concat(parts, "; ")
+			end)())
+			local info = C_EditMode.GetLayouts()
+			local manager = _G.EditModePresetLayoutManager
+			local presets = manager and manager:GetCopyOfPresetLayouts() or {}
+			r:Keep("layout:was", info.activeLayout)
+			local layouts = { { name = (presets[1] and presets[1].layoutName or "preset 1") .. " (the game's default)", index = 1 } }
+			for _, name in ipairs({ ns.LAYOUT_NAME, "Shoulder Cam" }) do
+				local found
+				for i, layout in ipairs(info.layouts) do
+					if layout.layoutName == name then found = #presets + i end
+				end
+				if found then
+					layouts[#layouts + 1] = { name = name, index = found }
+				else
+					r:Log(name .. ": not among your layouts, not checked")
+				end
+			end
+			r:Log(("layouts: was %s; checking %d"):format(tostring(info.activeLayout), #layouts))
+			if (ns.IsCineModeOn and ns.IsCineModeOn() and true or false) ~= true then Cinematic_ToggleCineMode() end
+			for _, layout in ipairs(layouts) do
+				if ns.UnshrinkForLayout then ns.UnshrinkForLayout() end
+				rec = {}
+				C_EditMode.SetActiveLayout(layout.index)
+				r:Sleep(3)
+				local calls = rec
+				rec = nil
+				local focus = GetMouseFoci and GetMouseFoci()[1]
+				r:Log(("  == layout %s (active %s), CineMode on, in a fight %s, mouse on %s"):format(layout.name,
+					tostring(ns.ActiveLayoutName()), tostring(ns.Flag(UnitAffectingCombat("player"))),
+					tostring(focus and (focus.GetDebugName and focus:GetDebugName()))))
+				for n = 1, 8 do r:Log("    " .. Bar(n)) end
+				r:Log(("    SetAlpha on bars 1-2 in 3 s: %d"):format(#calls))
+				for _, line in ipairs(calls) do r:Log("      " .. line) end
+				local any = false
+				for n = 1, 8 do
+					local holder = _G["FlareUI_ActionBar" .. n]
+					if holder and ns.Flag(holder:IsVisible()) then
+						any = true
+						local alpha = holder:GetEffectiveAlpha()
+						r:Verdict(alpha < 0.05, ("%s: FlareUI's bar %d hidden out of combat (%.2f)"):format(layout.name, n, alpha))
+					end
+				end
+				for _, side in ipairs({ "Left", "Right" }) do
+					local cap = _G["FlareUI_Gryphon" .. side]
+					if cap and ns.Flag(cap:IsVisible()) then
+						local alpha = cap:GetEffectiveAlpha()
+						r:Verdict(alpha < 0.05, ("%s: FlareUI's %s gryphon hidden out of combat (%.2f)"):format(layout.name, side, alpha))
+					end
+				end
+				if not any then r:Log("    no FlareUI bar shown in this layout") end
+				-- (Run q1361: bars and gryphons at 0.00, yet a dark empty box
+				-- stayed where they were, bottom middle, in both layouts.)
+				local drawn, refused = BandFrames()
+				r:Log(("    frames drawn in the bars' band: %d (%d shown frames the game wouldn't measure)"):format(#drawn, refused))
+				for _, line in ipairs(drawn) do r:Log("      " .. line) end
+				r:Shot(layout.name .. ", CineMode on: no action bars")
+			end
+			-- One real action: the mouse on bar 1 brings it up (its row's hover).
+			local holder = _G.FlareUI_ActionBar1
+			if holder and ns.Flag(holder:IsVisible()) then
+				r:Prompt("CineMode on: put the mouse on action bar 1 (bottom middle, hidden) and keep it there.", nil, 8)
+				local best, stop = 0, GetTime() + 8
+				while GetTime() < stop do
+					best = math.max(best, holder:GetEffectiveAlpha())
+					r:Sleep(0.2)
+				end
+				r:Verdict(best > 0.5, ("the mouse on FlareUI's bar 1 brings it up (best %.2f)"):format(best))
+			end
+			-- Your layout back now (putBack again if the step stops short).
+			if not InCombatLockdown() and info.activeLayout then
+				if ns.UnshrinkForLayout then ns.UnshrinkForLayout() end
+				C_EditMode.SetActiveLayout(info.activeLayout)
+				r:Log("layout back: " .. tostring(ns.ActiveLayoutName()))
+			end
 		end },
 		{ key = "back", title = "your addon list back", run = function(r)
 			if not CinematicDB.flareUITestSolo then r:Log("FlareUI was loaded already: list left as it was") return end
