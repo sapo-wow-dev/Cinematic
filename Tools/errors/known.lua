@@ -4,6 +4,31 @@
 return {
   -- Our dev tools ---------------------------------------------------------
   {
+    id = "buffwatch-secret-timer-text",
+    status = "fixed",
+    title = "The dev copy's buff watcher compared the game's secret buff timer text (BuffFadeTest.lua Read)",
+    match = {
+      all = { "BuffFadeTest.lua", "a secret string value" },
+    },
+    why = {
+      call = "text == nil or text == \"\" in BuffFadeTest.lua Read(text), text a secret string (x572, every frame)",
+      caller = "the buff watcher's per-frame Watch() in Dev/BuffFadeTest.lua, through ns.ForEachBuffIcon (Frames.lua)",
+      path = "another's buff came (UNIT_AURA added, not yours) -> Watch reads each buff icon's game timer (Duration:GetText) for 10 s and logs it as \"buffwatch\" lines",
+      rule = "in a fight the game's buff timer text reads back secret (this error, WoW Forever, 2026-12-09); comparing a secret, == included, errors in tainted code. Only the GetText call was in a pcall; the compare after it wasn't",
+      pattern = "a read made safe with pcall, its answer then compared outside it: pcall only catches the read, not what we do with a secret it hands back",
+    },
+    dont = "Before comparing or joining a game text or picture read off a frame (GetText, GetTexture, an aura's icon), ask issecretvalue and log \"secret\"; in BuffFadeTest.lua use its Read / Same helpers.",
+    check = { pattern = [[function Read\(text\)\s*return \(text == nil]] },
+    fix = "2026-12-09: BuffFadeTest.lua has one Read (secret first, then \"-\" or the text) and Same (never compares a secret) for both of its watchers; the icon picture compares go through Same. Tools/offline/bufffadesecret.lua: a buff whose timer text is secret, then whose picture is too (failed on the old Read)",
+    seen = { "2026-12-09" },
+    example = [[Interface/AddOns/CinematicDev/Dev/BuffFadeTest.lua:479: attempt to compare local 'text' (a secret string value, while execution tainted by 'CinematicDev')
+[CinematicDev/Dev/BuffFadeTest.lua]:479: in function <CinematicDev/Dev/BuffFadeTest.lua:479>
+[CinematicDev/Dev/BuffFadeTest.lua]:503: in function 'fn'
+[CinematicDev/Frames.lua]:7587: in function 'ForEachBuffIcon'
+[CinematicDev/Dev/BuffFadeTest.lua]:488: in function <CinematicDev/Dev/BuffFadeTest.lua:480>]],
+    source = "the dev copy's error window, 2026-12-09 (WoW Forever)",
+  },
+  {
     id = "gametextmove-place-table-taints",
     status = "fixed",
     title = "Blizzard_CombatText errors on a secret lowestMessage after our probe wrote CombatText.textLocations",

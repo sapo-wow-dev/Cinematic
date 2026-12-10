@@ -15,6 +15,7 @@
 --   2 hover   a hover during the peek
 --   3 fight   a fight during the peek (its peek lasts 10 s)
 --   4 letgo   BuffFrame let go mid-peek (Standard Frames off, then back on)
+--   5 timer   a new buff's timer with Close the gaps: the copy's against the game's
 -- Each: PASS when no icon stayed stuck at a hover, SKIP when no hover was
 -- seen (or step 3's fight never started with icons faded: redo it). Buff
 -- settings set for the run and put back at the end (the kit's undo).
@@ -23,7 +24,8 @@ local ADDON_NAME, ns = ...
 
 local LOG_MAX = 4000 -- icon lines at most
 local READY = 4 -- seconds to read each step before it records
-local SETTINGS = { "handleFrames", "handleBuffs", "buffPeek", "buffPeekOnlyNew", "buffPeekIgnoreSelf", "buffPeekTime" }
+local SETTINGS = { "handleFrames", "handleBuffs", "buffPeek", "buffPeekOnlyNew", "buffPeekIgnoreSelf", "buffPeekTime",
+	"buffPeekCollapse" }
 local SET = { handleFrames = true, handleBuffs = true, buffPeek = true, buffPeekOnlyNew = true, buffPeekIgnoreSelf = false }
 
 local cur -- the kit's run
@@ -38,6 +40,15 @@ local function Num(value)
 	if type(value) == "number" then return ("%.2f"):format(value) end
 	return tostring(value)
 end
+-- The game's buff timer text and icon picture are secret in a fight, and
+-- comparing a secret errors (2026-12-09: the buff watcher's text == "" x572):
+-- these ask issecretvalue before any compare.
+local function Secret(value) return issecretvalue and issecretvalue(value) or false end
+local function Read(text)
+	if Secret(text) then return "secret" end
+	return (text == nil or text == "") and "-" or tostring(text)
+end
+local function Same(a, b) return not Secret(a) and not Secret(b) and a == b end
 
 local function Log(text)
 	if cur then cur:Log(text) end
@@ -203,6 +214,7 @@ local function Stop()
 	if not watch then return end
 	if watch.ticker then watch.ticker:Cancel() end
 	ns.ShowOnlyNewBuffs, ns.UnfadeBuffIcon = watch.orig.show, watch.orig.unfade
+	if watch.timerCleanup then watch.timerCleanup() end
 	watch, cur = nil, nil
 end
 
@@ -297,6 +309,144 @@ for i, step in ipairs(STEPS) do
 	steps[i] = { key = step.key, title = step.name, seconds = READY + step.phases[#step.phases].till, run = Phases(i) }
 end
 
+-- 5 timer: a new buff's timer under "Close the gaps" (2026-12-09: Arcane
+-- Intellect's timer took a few seconds to show). The new buff's icon there
+-- is a copy (Frames.lua ns.MirrorBuffs), whose timer text and shown state
+-- are copied from the game's icon only when the frames pass runs. Each frame
+-- from the buff on: the game's timer and the copy's, a line whenever either
+-- changes, timed from the UNIT_AURA that brought it; every MirrorBuffs call
+-- timed too. FAIL when the copy's timer shows the game's text more than
+-- 0.5 s after the game's own does (or never, in 6 s).
+local TIMER_WATCH = 10 -- seconds watched after the buff
+local TIMER_LATE = 0.5 -- seconds: a copy later than this behind the game's fails
+local function TimerStep(r)
+	if not watch then Start(r) end
+	cur = r
+	if not ns.lastCinematic then
+		r:WaitFor("Turn CineMode ON (the peek is CineMode's).", { check = function() return ns.lastCinematic end,
+			buttons = { { label = "Turn CineMode on", fn = function() if Cinematic_ToggleCineMode then Cinematic_ToggleCineMode() end end } } })
+	end
+	watch.index, watch.phase = 5, nil
+	r:Set("buffPeekTime", watch.orig.buffPeekTime)
+	r:Set("buffPeekCollapse", true)
+	local t = { mirrorCalls = 0 }
+	local origMirror = ns.MirrorBuffs
+	local function Since() return t.auraAt and ("%.3f"):format(GetTime() - t.auraAt) or "before" end
+	ns.MirrorBuffs = function(slots, shownNew)
+		local result = origMirror(slots, shownNew)
+		if t.auraAt and GetTime() - t.auraAt <= TIMER_WATCH then
+			t.mirrorCalls = t.mirrorCalls + 1
+			local copy = ns.buffMirrors[1]
+			local okCopy, state = pcall(function()
+				return ("copy shown %s text %s"):format(tostring(copy and copy:IsShown() and copy.Duration:IsShown()),
+					tostring(copy and copy.Duration:GetText()))
+			end)
+			Log(("timer: +%s MirrorBuffs(%s, %d new): %s"):format(Since(), slots and "slots" or "nil",
+				shownNew and #shownNew or 0, okCopy and state or "?"))
+		end
+		return result
+	end
+	local events = CreateFrame("Frame")
+	-- (Put back here or at Stop, whichever comes first.)
+	local function Cleanup()
+		events:SetScript("OnUpdate", nil)
+		events:UnregisterAllEvents()
+		ns.MirrorBuffs = origMirror
+		if watch then watch.timerCleanup = nil end
+	end
+	watch.timerCleanup = Cleanup
+	events:RegisterUnitEvent("UNIT_AURA", "player")
+	-- (Every aura change while watched, by name and caster: run q2c84 had the
+	-- copies go from 1 new to 3 and 4 at +2.3 s with nothing cast, and the
+	-- first copy then on a buff whose game timer was hidden, "83 m".)
+	events:SetScript("OnEvent", function(_, _, _, info)
+		if type(info) ~= "table" then return end
+		if t.auraAt and GetTime() - t.auraAt > TIMER_WATCH then return end
+		local ok, line, first, icon = pcall(function()
+			local names, firstName, firstIcon = {}, nil, nil
+			for _, aura in pairs(info.addedAuras or {}) do
+				names[#names + 1] = ("+%s (icon %s, from %s, %s s)"):format(tostring(aura.name), tostring(aura.icon),
+					tostring(aura.sourceUnit), tostring(aura.duration))
+				if not aura.isHarmful and not firstName then firstName, firstIcon = aura.name, aura.icon end
+			end
+			local updated = 0
+			for _ in pairs(info.updatedAuraInstanceIDs or {}) do updated = updated + 1 end
+			local removed = 0
+			for _ in pairs(info.removedAuraInstanceIDs or {}) do removed = removed + 1 end
+			return ("%s updated %d removed %d full %s"):format(table.concat(names, " "), updated, removed,
+				tostring(info.isFullUpdate)), firstName, firstIcon
+		end)
+		if not ok then Log("timer: UNIT_AURA unreadable: " .. tostring(line)) return end
+		if not t.auraAt and first then
+			t.auraAt, t.icon = GetTime(), icon
+			Log(("timer: UNIT_AURA added %s at %.3f"):format(tostring(first), t.auraAt))
+		end
+		if t.auraAt then Log(("timer: +%.3f UNIT_AURA %s"):format(GetTime() - t.auraAt, line)) end
+	end)
+	-- (Each frame: every copy, its icon's picture file, the game's timer and
+	-- the copy's, a line as any of it changes.)
+	local parts = {}
+	events:SetScript("OnUpdate", function()
+		if not t.auraAt then return end
+		local now = GetTime()
+		if now - t.auraAt > TIMER_WATCH then return end
+		wipe(parts)
+		for i, copy in ipairs(ns.buffMirrors) do
+			if copy:IsShown() then
+				local source = copy.source
+				local game = source and select(2, Parts(source))
+				local okIcon, file = pcall(ns.BuffIconOf, source)
+				local okGame, gameShown, gameText = pcall(function() return game:IsVisible(), game:GetText() end)
+				local okCopy, copyShown, copyText = pcall(function()
+					return copy:IsVisible() and copy.Duration:IsShown(), copy.Duration:GetText()
+				end)
+				parts[#parts + 1] = ("%d file %s: game %s %s, copy %s %s"):format(i, okIcon and Num(file) or "?",
+					okGame and tostring(gameShown) or "?", okGame and Read(gameText) or "?",
+					okCopy and tostring(copyShown) or "?", okCopy and Read(copyText) or "?")
+				-- (The new buff's own: the first time each shows its text.)
+				if okIcon and Same(file, t.icon) then
+					if okGame and gameShown and Read(gameText) ~= "-" and not t.gameAt then t.gameAt = now end
+					if okCopy and copyShown and Read(copyText) ~= "-" and not t.copyAt then t.copyAt = now end
+				end
+			end
+		end
+		local line = ("%s | pass wake %s"):format(#parts > 0 and table.concat(parts, "; ") or "no copies",
+			tostring(ns.framesWake))
+		if line ~= t.last then
+			t.last = line
+			Log(("timer: +%.3f %s"):format(now - t.auraAt, line))
+		end
+	end)
+	r:WaitFor("CAST A BUFF YOU DON'T HAVE on yourself (a new one, not a refresh). Keep the mouse off your buffs.",
+		{ check = function() return t.auraAt ~= nil end, seconds = 60 })
+	r:Prompt("HANDS OFF: watching the new buff's timer", nil, TIMER_WATCH, nil, true)
+	-- (The kit paces shots: q2c84's "0.3 s" one came 2 s in. Each one's own
+	-- time is logged just before it.)
+	Log(("timer: +%.3f first shot asked"):format(GetTime() - t.auraAt))
+	r:Shot("timer: first shot after the buff", { behind = _G.BuffFrame })
+	r:Sleep(1)
+	Log(("timer: +%.3f second shot asked"):format(GetTime() - t.auraAt))
+	r:Shot("timer: second shot after the buff", { behind = _G.BuffFrame })
+	r:Sleep(math.max(0, TIMER_WATCH - (GetTime() - t.auraAt)))
+	Cleanup()
+	local function At(at) return at and ("+%.3f s"):format(at - t.auraAt) or "never" end
+	Log(("timer: game's timer shown %s, copy's %s, MirrorBuffs calls %d"):format(At(t.gameAt), At(t.copyAt),
+		t.mirrorCalls))
+	if not t.auraAt then
+		r:Skip("timer: no new buff seen")
+	elseif t.mirrorCalls == 0 then
+		r:Skip("timer: no copy made (no peek with Close the gaps): see the log's head lines")
+	elseif not t.gameAt then
+		r:Skip("timer: the game's own timer never showed (a buff with no timer?)")
+	else
+		local late = not t.copyAt or t.copyAt - t.gameAt > TIMER_LATE
+		r:Verdict(not late, ("timer: the copy's timer shows within %.1f s of the game's (game %s, copy %s)"):format(
+			TIMER_LATE, At(t.gameAt), At(t.copyAt)))
+	end
+end
+steps[#steps + 1] = { key = "timer", title = "a new buff's timer with Close the gaps", seconds = TIMER_WATCH + 10,
+	run = TimerStep }
+
 ns.TestKit.Define({
 	name = "bufftest",
 	key = "buffTest",
@@ -304,8 +454,99 @@ ns.TestKit.Define({
 	about = "buff pictures left hidden after a \"Just the new one\" peek: its end on its own, by a hover, a fight, a let-go",
 	needs = "A buff you can cast on yourself; a mob or dummy for step 3",
 	cineMode = true, -- (the peek is CineMode's: the steps ask for it on)
+	gamepad = false, -- (the buffs' row and its hover as with the mouse)
 	settings = SETTINGS,
 	files = { "Frames.lua" },
 	finish = function() Stop() end,
 	steps = steps,
 })
+
+-- Always on in the dev copy, no test needed: a buff someone else casts on
+-- you (2026-12-09: Arcane Intellect's timer, and only the timer, showed a few
+-- seconds late; runs q2c84 and qcb0e, buffs you cast yourself, had both
+-- timers on at once). The game hides an icon's timer while the buff has no
+-- end time (BuffFrame.lua AuraButtonMixin:UpdateExpirationTime) and shows
+-- it when an update brings one; whether another's buff comes that way is not
+-- known. Logged ("buffwatch" lines, CinematicDB.log): the buff as it comes
+-- and each update, with its end time, then for 10 s each change of the
+-- game's timer and Cinematic's copy (Close the gaps). Cost: one look at a
+-- UNIT_AURA's added list; the per-frame look only for 10 s after such a buff.
+do
+	local WATCH = 10 -- seconds
+	local tracked = {} -- auraInstanceID -> { at, name, icon, last }
+	local count = 0
+	local watcher = CreateFrame("Frame")
+	local function Say(value)
+		if issecretvalue and issecretvalue(value) then return "secret" end
+		return tostring(value)
+	end
+	local function AuraLine(aura)
+		return ("%s (icon %s) from %s, duration %s, ends %s (now %.3f)"):format(Say(aura.name), Say(aura.icon),
+			Say(aura.sourceUnit), Say(aura.duration), Say(aura.expirationTime), GetTime())
+	end
+	local function Watch()
+		local now = GetTime()
+		for id, buff in pairs(tracked) do
+			if now - buff.at > WATCH then
+				tracked[id], count = nil, count - 1
+				ns.Log("buffwatch", ("%s: done watching"):format(buff.name))
+			else
+				local line = "no icon"
+				ns.ForEachBuffIcon(function(button)
+					local ok, file = pcall(ns.BuffIconOf, button)
+					if not (ok and Same(file, buff.icon)) then return end
+					local game = select(2, Parts(button))
+					local okGame, shown, text = pcall(function() return game:IsVisible(), game:GetText() end)
+					local copyLine = "no copy"
+					for _, copy in ipairs(ns.buffMirrors or {}) do
+						if copy.source == button and copy:IsShown() then
+							local okCopy, cShown, cText = pcall(function()
+								return copy:IsVisible() and copy.Duration:IsShown(), copy.Duration:GetText()
+							end)
+							copyLine = okCopy and ("copy %s %s"):format(tostring(cShown), Read(cText)) or "copy ?"
+						end
+					end
+					line = ("game %s %s, %s, icon alpha %s"):format(okGame and tostring(shown) or "?",
+						okGame and Read(text) or "?", copyLine, Say(button:GetEffectiveAlpha()))
+				end)
+				if line ~= buff.last then
+					buff.last = line
+					ns.Log("buffwatch", ("%s +%.3f: %s"):format(buff.name, now - buff.at, line))
+				end
+			end
+		end
+		if count <= 0 then
+			count = 0
+			watcher:SetScript("OnUpdate", nil)
+		end
+	end
+	watcher:RegisterUnitEvent("UNIT_AURA", "player")
+	watcher:SetScript("OnEvent", function(_, _, _, info)
+		if type(info) ~= "table" then return end
+		local ok, problem = pcall(function()
+			local added = info.addedAuras
+			if added and not (issecretvalue and issecretvalue(added)) then
+				for _, aura in pairs(added) do
+					local source = aura.sourceUnit
+					if not aura.isHarmful and not (issecretvalue and (issecretvalue(source) or issecretvalue(aura.isHarmful)))
+						and not (source and UnitIsUnit(source, "player")) then
+						local id = aura.auraInstanceID or 0
+						if not tracked[id] then count = count + 1 end
+						tracked[id] ={ at = GetTime(), name = tostring(aura.name), icon = aura.icon }
+						ns.Log("buffwatch", "gained " .. AuraLine(aura))
+						watcher:SetScript("OnUpdate", Watch)
+					end
+				end
+			end
+			if count > 0 and info.updatedAuraInstanceIDs then
+				for _, id in pairs(info.updatedAuraInstanceIDs) do
+					if tracked[id] then
+						local aura = C_UnitAuras.GetAuraDataByAuraInstanceID("player", id)
+						ns.Log("buffwatch", "updated " .. (type(aura) == "table" and AuraLine(aura) or "(no data)"))
+					end
+				end
+			end
+		end)
+		if not ok then ns.Log("buffwatch", "unreadable: " .. tostring(problem)) end
+	end)
+end
