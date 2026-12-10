@@ -12083,7 +12083,10 @@ local function CreateGamepadPanel()
 	-- Its parts on tabs under the switch (ns.PageTabsBelow, 2026-11-17).
 	local hosts, _, TabsShown = ns.PageTabsBelow(content, switch, {
 		{ L["Show"], L["Which gamepad frames show in CineMode, and when."] },
-		{ L["Settings"], L["What brings the gamepad action bars up, how they fade, and the gamepad UI's Edit Mode layout."] },
+		-- (The Edit Mode layout only where the game has Edit Mode: not Classic Era. Checkup 2026-12-10.)
+		{ L["Settings"], (C_EditMode and C_EditMode.GetLayouts)
+			and L["What brings the gamepad action bars up, how they fade, and the gamepad UI's Edit Mode layout."]
+			or L["What brings the gamepad action bars up, and how they fade."] },
 	}, "Gamepad/tab")
 	local showTab, barsTab = hosts[1], hosts[2]
 	local panelHeading = Label(showTab, "GameFontNormal", L["Gamepad frames"])
@@ -12168,7 +12171,7 @@ local function CreateGamepadPanel()
 	-- The Edit Mode layout the gamepad UI gets (the user 2026-12-10: "a dropdown to select what edit mode to
 	-- use, will default to the games"; Layouts.lua). WoW Forever only: no gamepad UI of its own elsewhere.
 	-- Its choices made as the menu opens (your layouts as they are then).
-	if not ns.isRetail and ns.PadLayoutChoices then
+	if not ns.isRetail and ns.PadLayoutChoices and C_EditMode and C_EditMode.GetLayouts then
 		stack:Header(barsTab, L["Edit Mode layout"])
 		local LAYOUT_TIP = L["The Edit Mode layout used while the gamepad UI is on. Your profile's layout comes back "
 			.. "when you go back to mouse and keyboard."]
