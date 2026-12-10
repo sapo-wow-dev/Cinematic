@@ -7136,10 +7136,20 @@ end
 -- then: asked again at the next login, so it's done once Style is on; card
 -- Tools/audits/2026-12-10-style-game-off-style-off.md), nor before the step
 -- above ran (Style left out). Cost: a login, one check while Style is off.
+-- And every login that loaded another profile (a character's own, over the
+-- last character's: Profiles.lua's ns.InitProfiles, before the pages'
+-- checks can run): its pages at the game's look off, as a profile picked
+-- (card Tools/audits/2026-12-10-style-game-off-character.md). Cost: such a
+-- login, the pages' own checks.
 function ns.StyleGameOffOnce()
 	local db = ns.db
-	if not db or db.styleGameOffV1 or not db.styleGameOffCopiesV1 then return end
+	if not db then return end
 	if InCombatLockdown and InCombatLockdown() then return end
+	if ns.settleStyleAtLogin then
+		ns.settleStyleAtLogin = nil
+		if ns.SettleProfileStyle then ns.SettleProfileStyle("profile") end
+	end
+	if db.styleGameOffV1 or not db.styleGameOffCopiesV1 then return end
 	if not ns.newInstall then
 		if not (ns.SettleStyleToGame and ns.StyleOn and ns.StyleOn(nil, db)) then return end
 		ns.SettleStyleToGame("update")

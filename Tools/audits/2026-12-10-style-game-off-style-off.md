@@ -3,7 +3,7 @@ Fix: a player who logged in on the update with Enable Style off kept every Inter
 Found by: checkup 2026-12-10
 Code: Migrations.lua: ns.StyleGameOffOnce
 Clients: both
-Base: HEAD
+Base: 812ef9ca^
 
 ## Before / after
 - Before: the update's login step (pages at the game's look turned Off) ran its settle, which does nothing while Enable Style (styleGeneral) is off, and still set styleGameOffV1. Turn Enable Style on later and Unit Frames, Action Bars, Tooltips and the rest read On while drawing the game's look, the bloat 952d39f4 removes for everyone else.

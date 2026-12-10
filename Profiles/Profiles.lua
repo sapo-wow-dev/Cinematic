@@ -1435,6 +1435,7 @@ function ns.SetCharacterProfile(own)
 			ns.SaveProfile()
 			ns.db.liveProfile = ns.db.profile
 			Load(ns.db.profile)
+			ns.SettleProfileStyle("profile")
 			SettingsChanged()
 		end
 	end
@@ -1537,6 +1538,10 @@ function ns.InitProfiles()
 		if ns.ProfileExists(db.liveProfile) then ns.SaveProfile() end
 		db.liveProfile = wanted
 		Load(wanted)
+		-- (Its Style pages at the game's look off, as a profile picked: at
+		-- login, once the pages' own checks can run. Migrations.lua's
+		-- ns.StyleGameOffOnce; card Tools/audits/2026-12-10-style-game-off-character.md.)
+		ns.settleStyleAtLogin = true
 	elseif liveRenamed or ns.newInstall then
 		LeaveOffState()
 		-- (The one in use renamed: loaded again from its saved changes, so what

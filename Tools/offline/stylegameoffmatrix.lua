@@ -14,7 +14,9 @@
 -- built-in), a backup saved before restored, a deleted profile from before
 -- restored (fix card Tools/audits/2026-12-10-style-game-off-points.md), the
 -- update with Enable Style off then on at the next login (card
--- 2026-12-10-style-game-off-style-off.md).
+-- 2026-12-10-style-game-off-style-off.md), a character's own copy from before
+-- loaded at login, the account's loaded on unticking Character profile (card
+-- 2026-12-10-style-game-off-character.md).
 -- Each cell: the page's switch, and whether its own look is drawn (the page on
 -- and the changed setting still there).
 -- The rule (the user, 2026-12-10): a page at the game's look reads Off; a page
@@ -78,10 +80,13 @@ Matrix.Run({
 		{ "page", PAGES },
 		{ "look", { "game", "changed" } },
 		{ "path", { "fresh", "update", "copy", "import", "themegame", "themeours", "reset", "point", "pointbuiltin",
-			"backup", "deleted", "styleoff" } },
+			"backup", "deleted", "styleoff", "character", "account" } },
 	},
 	cell = function(c)
 		n = n + 1
+		-- (A character's own profile and the account's from a cell before: back.)
+		if ns.chardb then ns.chardb.profile = nil end
+		ns.db.profile = "Cinema"
 		pcall(ns.SetProfile, "Cinema")
 		Fresh()
 		local db = ns.db
@@ -113,6 +118,29 @@ Matrix.Run({
 			db.styleGeneral = true
 			if ns.StyleGameOffOnce then ns.StyleGameOffOnce() end
 			ns.newInstall = was
+		elseif c.path == "character" or c.path == "account" then
+			-- (A copy saved before, pinned on by the update, which another
+			-- character's login already finished. character: this character
+			-- has it as its own, loaded at login (ns.InitProfiles), then the
+			-- login. account: this character on Cinema as its own, the
+			-- account's this copy; Character profile unticked.)
+			for k, v in pairs(GAME) do mine[k] = mine[k] or v end
+			local name = "Mine" .. n
+			db.profiles = db.profiles or {}
+			db.profiles[name] = mine
+			if ns.StyleGameOffForOld then ns.StyleGameOffForOld(db) end
+			db.styleGameOffV1, db.styleGameOffCopiesV1 = true, true
+			if c.path == "character" then
+				CinematicCharDB = ns.chardb or CinematicCharDB or {}
+				CinematicCharDB.profile = name
+				ns.InitProfiles()
+				if ns.StyleGameOffOnce then ns.StyleGameOffOnce() end
+			else
+				ns.chardb.profile = "Cinema"
+				db.profile = name
+				ns.SetCharacterProfile(false)
+			end
+			if ns.ActiveProfile() ~= name then return "not loaded" end
 		elseif c.path == "copy" or c.path == "import" then
 			-- (Saved before: the switch left out, as it equalled the old default.)
 			local name = "Mine" .. n
@@ -236,6 +264,12 @@ Matrix.Run({
 		{ "page=handlePlateStyle look=game path=themegame", "switch=on dressed=no" },
 		{ "page=handlePlateStyle look=game path=pointbuiltin", "switch=on dressed=no" },
 		{ "page=handlePlateStyle look=game path=styleoff", "switch=on dressed=no" },
+		-- (A character's own copy loaded at login, or the account's on
+		-- unticking Character profile: as a profile picked.)
+		{ "look=changed path=character", "switch=on dressed=yes" },
+		{ "look=changed path=account", "switch=on dressed=yes" },
+		{ "page=combatTextStyle path=character", "switch=off dressed=no" },
+		{ "page=combatTextStyle path=account", "switch=off dressed=no" },
 	},
 })
 -- luacheck: pop
