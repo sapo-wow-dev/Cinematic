@@ -318,6 +318,50 @@ if ns.ShoulderDriveState then
 	-- luacheck: push ignore 122
 	string.format = format
 	-- luacheck: pop
+	-- The way back in while you turn the camera (camera input every frame):
+	-- after indoors (the Show in row off) it comes all the way in, not held;
+	-- after one of our cameras (the quest camera) it waits till you let go
+	-- (the user, 2026-12-10, "Fix 1": a door's way back in stopped and went on
+	-- three times, log 11:44:31-37). Each: frames held at the same offset,
+	-- the offset at the end.
+	local alwaysTick, rowOn = ns.AlwaysTickOn, ns.RowOnNow
+	ns.AlwaysTickOn = function() return false end
+	local function BackIn(pause, unpause)
+		Setup(false)
+		for _ = 1, 240 do Tick() end
+		pause()
+		for _ = 1, 240 do Tick() end
+		local paused = Num("test_cameraOverShoulder")
+		unpause()
+		ns.GetLastCameraInput = function() return clock end
+		-- (held: the hold's own log lines; in: the frame it got all the way.)
+		local log, held, inAt = ns.Log, 0, nil
+		ns.Log = function(kind, text, ...)
+			if kind == "shoulder" and type(text) == "string" and text:find("waits: you're moving") then held = held + 1 end
+			return log(kind, text, ...)
+		end
+		for i = 1, 240 do
+			Tick()
+			if not inAt and Num("test_cameraOverShoulder") == "1.50" then inAt = i end
+		end
+		ns.Log = log
+		local whileTurning = Num("test_cameraOverShoulder")
+		ns.GetLastCameraInput = function() return -1000 end
+		for _ = 1, 240 do Tick() end
+		return paused, held, inAt or "never", whileTurning, Num("test_cameraOverShoulder")
+	end
+	local p, held, inAt, turning, done = BackIn(function() ns.RowOnNow = function() return false end end,
+		function() ns.RowOnNow = rowOn end)
+	print(("%s shoulder-drive back in after indoors, turning the camera: out %s, %d holds, all the way in at frame %s "
+		.. "(Pause time 1.5 s: ~90), %s while turning, %s after"):format((p == "0.00" and held == 0
+		and type(inAt) == "number" and inAt <= 120 and turning == "1.50" and done == "1.50") and "PASS" or "FAIL",
+		p, held, tostring(inAt), turning, done))
+	db.shoulderCamAllowQuest = false
+	p, held, inAt, turning, done = BackIn(function() ns.activeCam = "quest" end, function() ns.activeCam = nil end)
+	print(("%s shoulder-drive back in after the quest camera, turning the camera: out %s, %d holds, all the way in at "
+		.. "frame %s, %s while turning, %s after"):format((p == "0.00" and held == 1 and inAt == "never"
+		and turning == "0.00" and done == "1.50") and "PASS" or "FAIL", p, held, tostring(inAt), turning, done))
+	ns.AlwaysTickOn, ns.RowOnNow = alwaysTick, rowOn
 	-- (Off: no loop at all.)
 	db.shoulderCam, db.shoulderCamFrames = false, false
 	ns.ApplyShoulderCam()

@@ -10587,6 +10587,62 @@ if ns.TestKit then
 				r:Shot("Follow HUD tab: Lowest point", { behind = panel })
 				ns.TestKit.CloseSettings()
 			end },
+			-- (The user, 2026-12-10, "Fix 1": walking out a door turning the
+			-- view, the way back in stopped and went on up to three times (log
+			-- 11:44:31-37, "coming back in waits: you're moving the camera").
+			-- It waits for you now only after one of our cameras. Paused by its
+			-- Show in row as indoors is (and Back after's wait, yours), then back
+			-- while you really turn the camera: it comes all the way in with no
+			-- hold. Offline: shoulderdrivematrix.lua's two "back in" lines.)
+			{ key = "turnback", title = "paused by Show in, back in while you turn the camera: no stop on the way", run = function(r)
+				if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+				local function Turning() return ns.IsMouseOnCamera and ns.IsMouseOnCamera() or false end
+				r:Set("shoulderCam", true)
+				r:Set("shoulderCamAlways", true)
+				ns.ApplyShoulderCam()
+				r:Sleep(2)
+				ns.db.frameRules = ns.db.frameRules or {}
+				r:Keep("rule:" .. SHOULDER_ROW, ns.db.frameRules[SHOULDER_ROW])
+				ns.db.frameRules[SHOULDER_ROW] = ""
+				r:Set("shoulderCamAlways", false)
+				ns.ApplyShoulderCam()
+				local pauseTime = tonumber(ns.db.shoulderCamPauseTime) or 1.5
+				r:Sleep(pauseTime + 1)
+				r:Verdict(Debug().paused == "show in" and (ns.ShoulderBlendShare() or 1) <= 0,
+					("paused by its Show in row, all the way out (%s, share %.2f)"):format(Text(Debug().paused),
+					ns.ShoulderBlendShare() or -1))
+				-- The one real action: turning the camera with the mouse, held
+				-- all through the way back in.
+				r:WaitFor("HOLD the RIGHT mouse button on the world and keep turning slowly. KEEP HOLDING till the box says let go.",
+					{ check = Turning })
+				r:Set("shoulderCamAlways", true)
+				ns.ApplyShoulderCam()
+				local backAfter = math.max(0, tonumber(ns.db.shoulderCamBackAfter) or 0)
+				r:Prompt("Keep HOLDING and turning slowly: it's coming back over your shoulder.", nil,
+					backAfter + pauseTime + 2)
+				local from, rows, held, turned, inAt, inTurning, cameFrom = GetTime(), 0, 0, 0, nil, nil, nil
+				while GetTime() - from < backAfter + pauseTime + 2 do
+					r:Sleep(0)
+					rows = rows + 1
+					local d, turning = Debug(), Turning()
+					cameFrom = d.backFrom or cameFrom
+					if turning then turned = turned + 1 end
+					if d.heldForYou then held = held + 1 end
+					if not inAt and (ns.ShoulderBlendShare() or 0) >= 0.999 then
+						inAt, inTurning = GetTime() - from, turning
+					end
+				end
+				r:Prompt("Let go now.", nil, 2, nil, true)
+				r:Log(("back in: %d frames, you turning in %d, held for you in %d, all the way in at %s s (Back after %.1f, "
+					.. "Pause time %.1f), you turning then %s, came back from %s"):format(rows, turned, held,
+					inAt and ("%.2f"):format(inAt) or "never", backAfter, pauseTime, Text(inTurning), Text(cameFrom)))
+				r:Require(turned >= rows * 0.8, ("you turned the camera through the way back in (%d of %d frames)"):format(turned,
+					rows))
+				r:Verdict(held == 0, ("the way back in never waited for you (%d frames held)"):format(held))
+				r:Verdict(inAt and inAt <= backAfter + pauseTime + 1 and inTurning,
+					("all the way in while you turned, by Back after + Pause time + 1 s (%s s)"):format(inAt
+					and ("%.2f"):format(inAt) or "never"))
+			end },
 		},
 	})
 end

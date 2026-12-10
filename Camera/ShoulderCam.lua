@@ -1047,14 +1047,24 @@ local function ShoulderValue(again)
 		end
 	end
 	-- (A pause's time is kept as it ends, for the way back in.)
+	-- (And which pause it was, drive.backFrom: the way back in waits for you
+	-- only after one of our cameras, below.)
 	if paused then
 		blendTime = PauseTime(paused)
+		drive.backFrom = paused
 	elseif blend >= 1 then
 		blendTime = BLEND_TIME
+		drive.backFrom = nil
 	end
 	local toward = paused and 0 or 1
-	-- (Only the way back in waits: easing out for a pause goes on.)
-	local wait = toward > blend and YouMoveCamera()
+	-- (Only the way back in waits: easing out for a pause goes on. And only
+	-- after one of our cameras (the quest camera's slide under your drag, user
+	-- 2026-11-15), not after indoors, a mount, Back after's wait and the rest
+	-- (NOT_A_CAMERA): walking out a door turning the view it stopped and went
+	-- on up to three times, "return but then pause then continue returning",
+	-- log 2026-12-10 11:44:31-37. Turned on fresh (no pause): no wait either.
+	-- Cost: one table look per POLL while coming back in, no garbage.)
+	local wait = toward > blend and not NOT_A_CAMERA[drive.backFrom or "waiting"] and YouMoveCamera()
 	if wait ~= (heldForYou or false) then
 		heldForYou = wait or nil
 		ns.Log("shoulder", wait and ("coming back in waits: you're moving the camera (%d%% in)"):format(blend * 100)
@@ -5141,6 +5151,8 @@ function ns.GetShoulderCamDebug()
 		spotNow = db and ns.ShoulderSpotAt(GetCameraZoom and GetCameraZoom() or 8),
 		backAfter = db and db.shoulderCamBackAfter,
 		backIn = backIn.from and math.max(0, (tonumber(db and db.shoulderCamBackAfter) or 0) - (GetTime() - backIn.from)) or nil,
+		-- (The way back in held for you, and the pause it's coming back from.)
+		heldForYou = heldForYou or false, backFrom = drive.backFrom,
 		-- (Your side's: a mount's sides differ.)
 		scale = (ns.ShoulderModelScale(db and db.shoulderCamSide == "left" and "left" or "right")),
 		scaleFrom = select(2, ns.ShoulderModelScale(db and db.shoulderCamSide == "left" and "left" or "right")),
