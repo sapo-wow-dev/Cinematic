@@ -28,6 +28,7 @@ local BACK = {
 	{ "Cooldown Manager Style", "HUD:cdm" }, { "Minimap Style", "HUD:minimap" },
 	{ "Bubble Style", "Chat bubbles" }, { "Tooltip Style", "Tooltips" },
 	{ "Nameplate Style", "Nameplates" }, { "Nameplate Marks", "Nameplates" }, { "Cast Bar Style", "Nameplates" },
+	{ "Nameplate Layout", "Nameplates" }, { "Nameplate Quick", "Nameplates" }, -- (Style hub pages since 11-25 and 12-01)
 	{ "Name Style", "Nameplate Names" },
 	{ "Letterbox Style", "Letterbox" }, { "Tint Style", "Tint" }, { "Weather Style", "Weather" },
 	{ "Vitals Style", "Vitals Vision" }, { "Roll Style", "Roll Vision" },
@@ -40,7 +41,8 @@ local FORWARD = {
 	{ "Letterbox", "Letterbox Style" }, { "Tint", "Tint Style" }, { "Weather", "Weather Style" },
 	{ "Vitals Vision", "Vitals Style" }, { "Roll Vision", "Roll Style" }, { "Quest Vision", "Quest Talk Style" },
 	{ "Damage Vision", "Damage Vision Look" }, { "Emote Vision", "Emote Vision Style" },
-	{ "Card Vision", "Card Styles" }, { "Visions General", "Visions Style" }, { "Nameplates", "Nameplate Style" },
+	-- (Nameplates' palette opens the first Nameplate tab, Quick since 2026-12-02.)
+	{ "Card Vision", "Card Styles" }, { "Visions General", "Visions Style" }, { "Nameplates", "Nameplate Quick" },
 	{ "Nameplate Names", "Name Style" }, { "Chat bubbles", "Bubble Style" }, { "Tooltips", "Tooltip Style" },
 	{ "Minimap", "Minimap Style" },
 }
@@ -55,6 +57,29 @@ local function ShownLink(kind, want)
 	end
 end
 
+-- What's on screen, for a FAIL: the window, its picked line, and which of
+-- this test's pages ns.PageOnScreen says are up. (Run 2026-12-10 15:26, the
+-- gamepad UI on: 41 FAILs whose log was overwritten, nothing saying where the
+-- clicks landed.)
+local function ScreenNow()
+	local panel = _G.SettingsPanel
+	local cat = panel and panel.GetCurrentCategory and panel:GetCurrentCategory()
+	local up, seen = {}, {}
+	for _, list in ipairs({ BACK, FORWARD }) do
+		for _, each in ipairs(list) do
+			for i = 1, 2 do
+				local name = each[i]
+				if not seen[name] then
+					seen[name] = true
+					if ns.PageOnScreen(name) then up[#up + 1] = name end
+				end
+			end
+		end
+	end
+	return ("window %s, line %s, pages up: %s"):format(tostring(panel and panel:IsShown()),
+		tostring(cat and cat.GetName and cat:GetName()), #up > 0 and table.concat(up, ", ") or "none")
+end
+
 -- Opens page, finds its link to want, checks it and clicks it. shot: one
 -- screenshot of the page first. Returns the icon.
 local function Walk(r, page, kind, want, shot, section)
@@ -67,8 +92,8 @@ local function Walk(r, page, kind, want, shot, section)
 	local icon = ShownLink(kind, want)
 	if not icon then
 		local other = ShownLink(kind)
-		r:Verdict(false, ("%s: no %s link to %s shown%s"):format(page, kind, want,
-			other and (" (one to " .. tostring(other.linkPage) .. ")") or ""))
+		r:Verdict(false, ("%s: no %s link to %s shown%s; %s"):format(page, kind, want,
+			other and (" (one to " .. tostring(other.linkPage) .. ")") or "", ScreenNow()))
 		return
 	end
 	local art = icon:GetRegions()
@@ -86,7 +111,8 @@ local function Walk(r, page, kind, want, shot, section)
 	end
 	icon:Click()
 	r:Sleep(0.6)
-	r:Verdict(ns.PageOnScreen(want), ("%s: clicked, %s on screen"):format(page, want))
+	local landed = ns.PageOnScreen(want)
+	r:Verdict(landed, ("%s: clicked, %s on screen%s"):format(page, want, landed and "" or ("; " .. ScreenNow())))
 	if section then
 		local now = ns.FramesSectionOpen and ns.FramesSectionOpen()
 		r:Verdict(now == section, ("%s: at its %s sub-tab (%s)"):format(page, section, tostring(now)))
