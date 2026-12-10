@@ -1229,6 +1229,11 @@ local function ShowsChannel(chatFrame, channelString, zoneChannelID, channelBase
 end
 -- For the offline checks.
 ns.ChatShowsChannel = ShowsChannel
+-- For /cine debug chattab: the Channels row a line goes by, and whether it's on now.
+function ns.ChatChannelRowNow(number, baseName, channelString)
+	local name = ChannelPeekName(number, baseName, channelString)
+	return name, IsChannelPeekNow(name)
+end
 
 -- Whether a peek can show nothing: true only with the chat window's row, its
 -- tabs', buttons' and background's at Always with no rule (up all through

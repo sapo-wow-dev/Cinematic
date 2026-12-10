@@ -21,6 +21,15 @@
 --        (player report, 2026-11-23: a questing tab with no channels; UI/Chat.lua
 --        ShowsChannel). Skipped when General has no channel.
 --   6 F  General selected, the same channel line for General: chat comes up.
+--   7 G  A docked tab of its own ("Cinetest", made for the run) holding
+--        General's channel, selected; a channel line sent through every
+--        chat window's own OnEvent (the game's whole path, not our filter
+--        alone): chat comes up (player report, 2026-12-10, French client: a
+--        "spam" tab with the channels, selected, "doesn't show either").
+--        Show just those messages as you have it.
+--   8 H  The same with Show just those messages the other way.
+-- Real channel lines that come in during the run are logged (first 12),
+-- with what the test tab did a frame later.
 -- Other players' crafting and General's channel row are ticked for the run;
 -- your tab, tick and row put back after (the kit's putBack). Nothing is
 -- printed to chat while it runs (a line would change what's tested).
@@ -119,6 +128,23 @@ local function Peeked(round, now)
 		round.shows:GetName(), Num(alpha)))
 end
 
+-- Why a window reads as up (runs q1c33-q7f7c read 1.00 all through with
+-- chat not on screen in the shots): its own and effective alpha, parent,
+-- place, and what Cinematic's entry for it last set.
+local function AlphaProbe(cf)
+	local entry
+	for _, e in ipairs(ns.managed or {}) do
+		if e.frame == cf then entry = e break end
+	end
+	local parent = cf:GetParent()
+	return ("%s: alpha %s, effective %s, shown %s, visible %s, parent %s (alpha %s), left %s bottom %s,"
+		.. " entry %s (applied %s, alpha %s, row %s)"):format(cf:GetName(), Num(cf:GetAlpha()),
+		Num(cf:GetEffectiveAlpha()), tostring(cf:IsShown()), tostring(cf:IsVisible()),
+		tostring(parent and parent:GetName()), Num(parent and parent:GetEffectiveAlpha()), Num(cf:GetLeft()),
+		Num(cf:GetBottom()), entry and "yes" or "none", Num(entry and entry.applied), Num(entry and entry.alpha),
+		tostring(entry and entry.row))
+end
+
 -- What the run found and set, and the game's events watched.
 local function Setup(r)
 	cur = r
@@ -136,7 +162,46 @@ local function Setup(r)
 			channel, zoneID = value, (general.zoneChannelList or {})[index] or 0
 		end
 	end
+	-- (Rounds G and H: a channel whose row can bring chat up where you stand.
+	-- General is "not city" by default, so in a city run q7f7c's General line
+	-- never could: Trade there, as a city has it. Its row ticked for the run.)
+	local tabChannel, tabZone
+	for index, value in pairs(general.channelList or {}) do
+		if type(value) == "string" then
+			local key = ns.ChannelRowKey and ns.ChannelRowKey(value)
+			local now = key and ns.RowOnNow and ns.RowOnNow(key, true)
+			-- (Trade by its zone channel id, 2: "Commerce" on a French client.)
+			if now and (not tabChannel or (general.zoneChannelList or {})[index] == 2) then
+				tabChannel, tabZone = value, (general.zoneChannelList or {})[index] or 0
+			end
+		end
+	end
+	-- (The game's channel list as the Channels rows read it: number, name. A
+	-- line finds its row by its number when its own name differs, as
+	-- "Commerce (local)" for the CommerceLocal row.)
+	local listed = { GetChannelList() }
+	local pairsText = {}
+	for i = 1, #listed - 1 do
+		if type(listed[i]) == "number" and type(listed[i + 1]) == "string" then
+			pairsText[#pairsText + 1] = listed[i] .. " " .. listed[i + 1]
+		end
+	end
+	r:Log("GetChannelList: " .. table.concat(pairsText, ", "))
+	r:Log(("rounds G and H use channel %s (zone %s): the first General has whose row is on here, Trade first")
+		:format(tostring(tabChannel or "none: G and H skip"), tostring(tabZone)))
+	if tabChannel then
+		r:Keep("tabChannel", tabChannel)
+		r:Keep("tabChannelWas", ns.db.chatPeekChannelList[tabChannel])
+		ns.db.chatPeekChannelList[tabChannel] = true
+	end
 	ns.debugNoCopyWindow = true
+	-- (Chat fades only in CineMode: run q1c33 had it turned off by the kit,
+	-- and chat stayed at 1.00 through every round. cineMode = true below
+	-- keeps the kit from that; on here if it was off, put back after.)
+	local cineWas = ns.IsCineModeOn and ns.IsCineModeOn() or false
+	r:Keep("cineWas", cineWas)
+	if not cineWas and Cinematic_ToggleCineMode then pcall(Cinematic_ToggleCineMode) end
+	r:Log("CineMode " .. (cineWas and "was on" or "turned on for the run") .. ": now " .. tostring(ns.IsCineModeOn()))
 	local selected = Selected()
 	r:Keep("selected", selected and selected:GetName() or nil)
 	r:Keep("tick", ns.db.chatPeekTypes.tradeskill)
@@ -146,6 +211,30 @@ local function Setup(r)
 		ns.db.chatPeekChannelList[channel] = true
 	end
 	ns.db.chatPeekTypes.tradeskill = true
+	r:Keep("linesOnly", ns.db.chatPeekLinesOnly)
+	-- (Rounds G and H: a docked tab of its own with General's channel, as a
+	-- player's "spam" tab. One left from a run that died is used again.)
+	local tab, opened
+	for i = 1, NUM_CHAT_WINDOWS or 10 do
+		local name = GetChatWindowInfo(i)
+		-- (Docked only: a closed one keeps its name, run q1c33 found
+		-- ChatFrame6 closed and undocked, and no line could reach it.)
+		local frame = _G["ChatFrame" .. i]
+		if name == "Cinetest" and frame and frame.isDocked then tab = frame end
+	end
+	local OpenWindow = rawget(_G, "FCF_OpenNewWindow")
+	if not tab and channel and OpenWindow then
+		local ok, frame = pcall(OpenWindow, "Cinetest", true)
+		if ok and type(frame) == "table" then tab, opened = frame, true
+		else r:Log("opening the Cinetest tab failed: " .. tostring(frame)) end
+	end
+	if tab and tabChannel and tab.AddChannel then
+		local ok, err = pcall(tab.AddChannel, tab, tabChannel)
+		if not ok then r:Log("adding " .. tabChannel .. " to the Cinetest tab failed: " .. tostring(err)) end
+		tab.name = "Cinetest"
+	end
+	r:Keep("testTab", tab and tab:GetName() or nil)
+	r:Keep("testTabOpened", opened or nil)
 	local args = channel and { "Cinetest", "", "1. " .. channel, "", "", zoneID, 1, channel, 0, 0, "" }
 	game = { general = general, combat = combat, channel = channel, rounds = {
 		A = { name = "A", select = general, target = combat, event = "CHAT_MSG_TRADESKILLS",
@@ -160,7 +249,25 @@ local function Setup(r)
 			text = "Cinetest General line", args = args, wantUp = false },
 		F = args and { name = "F", select = general, target = general, event = "CHAT_MSG_CHANNEL",
 			text = "Cinetest General line", args = args, wantUp = true },
-	} }
+		G = (tab and tabChannel) and { name = "G", select = tab, target = tab, event = "CHAT_MSG_CHANNEL (game path)",
+			text = "Cinetest channel line in a tab of its own", viaGame = true, wantUp = true },
+		H = (tab and tabChannel) and { name = "H", select = tab, target = tab, event = "CHAT_MSG_CHANNEL (game path)",
+			text = "Cinetest channel line, lines only flipped", viaGame = true, flipLines = true, wantUp = true },
+		-- (I: the player's own setup, as their screenshots show it: a tab made
+		-- the game's usual way ("spam"), holding every channel you've joined,
+		-- and those channels taken off the main tab for the round. Made in the
+		-- round, so A to H run as before.)
+		I = tabChannel and { name = "I", spam = true, event = "CHAT_MSG_CHANNEL (game path)",
+			text = "Cinetest line in a spam tab with every channel", viaGame = true, wantUp = true },
+	}, tab = tab, zoneID = zoneID, tabChannel = tabChannel, tabZone = tabZone, realLines = 0 }
+	if tab then
+		local list = {}
+		for index, value in pairs(tab.channelList or {}) do
+			list[#list + 1] = ("%s (zone %s)"):format(tostring(value), tostring((tab.zoneChannelList or {})[index]))
+		end
+		r:Log(("test tab %s (%s): channels [%s], docked %s"):format(tab:GetName(), opened and "opened" or "found",
+			table.concat(list, ", "), tostring(tab.isDocked)))
+	end
 	local combatChannels = {}
 	for _, value in pairs(combat.channelList or {}) do combatChannels[#combatChannels + 1] = tostring(value) end
 	r:Log(("channel rounds: General's channel %s (zone id %s), Combat Log's channels [%s], counts as shown there %s")
@@ -173,15 +280,50 @@ local function Setup(r)
 	r:Log("start windows: " .. WindowsText())
 	driver:RegisterEvent("CHAT_MSG_TRADESKILLS")
 	driver:RegisterEvent("CHAT_MSG_SYSTEM")
-	driver:SetScript("OnEvent", function(_, event, text)
+	driver:RegisterEvent("CHAT_MSG_CHANNEL")
+	driver:SetScript("OnEvent", function(_, event, text, _, _, channelString, _, _, zoneChannelID, number, baseName)
 		if not cur then return end
 		local plain = type(text) == "string" and not (issecretvalue and issecretvalue(text))
+		if event == "CHAT_MSG_CHANNEL" then
+			-- (A real one: what the test tab made of it, a frame later. Our
+			-- own lines go through the windows, not this event.)
+			local g, tab = game, game and game.tab
+			if not (g and tab) or g.realLines >= 12 then return end
+			g.realLines = g.realLines + 1
+			-- (Held by this line: a hold that ends a full peek time from now,
+			-- give or take a frame. Comparing with the hold before it was wrong:
+			-- the chat windows can get the event before this frame does, so
+			-- "before" already had the new hold, run qf611 read false for every
+			-- real line while its shot showed the tab up with them.)
+			local fresh = GetTime() + ns.HoldTime("chatPeekTime") - 0.2
+			C_Timer.After(0, function()
+				if not cur then return end
+				local copy = ns.ChatCopyState and ns.ChatCopyState(tab)
+				Log(("real channel line %d in %s (base %s, zone %s): test tab shows channel %s, counts as shown %s,"
+					.. " selected %s, hold %s, copy %s, alpha %s"):format(g.realLines, tostring(channelString),
+					tostring(baseName), tostring(zoneChannelID),
+					tostring(ns.ChatShowsChannel(tab, channelString, zoneChannelID, baseName)),
+					tostring(ns.ChatWindowShown(tab)), tostring(Selected() == tab),
+					tostring((ns.chatPeekUntil[tab] or 0) >= fresh), tostring(copy and copy.shown),
+					Num(ns.ChatTestAlpha(tab))))
+				if ns.ChatChannelRowNow then
+					local rowName, on = ns.ChatChannelRowNow(number, baseName, channelString)
+					Log(("  its row: number %s goes by %s, ticked %s, on now %s"):format(tostring(number),
+						tostring(rowName), tostring(ns.db.chatPeekChannelList[rowName]), tostring(on)))
+				end
+			end)
+			return
+		end
 		if event == "CHAT_MSG_SYSTEM" then
 			if game and game.real then
 				Log(("real system line in (%s); windows: %s"):format(plain and text or "unreadable", WindowsText()))
 			end
 			return
 		end
+		-- (The first 5 only: in a city they come several a second, and run
+		-- q1c33's log filled with them and stopped in round B.)
+		if not game or (game.craftLines or 0) >= 5 then return end
+		game.craftLines = (game.craftLines or 0) + 1
 		Log(("real crafting line in (%s); selected %s; windows: %s"):format(plain and text or "unreadable",
 			tostring(Selected() and Selected():GetName()), WindowsText()))
 	end)
@@ -213,6 +355,51 @@ local function Round(name)
 		if not round then
 			return r:Skip(game and "General has no channel: no channel line to send" or "no chat windows or test hooks")
 		end
+		if round.flipLines then
+			ns.db.chatPeekLinesOnly = not ns.db.chatPeekLinesOnly
+			r:Log(("round %s: Show just those messages set to %s for this round"):format(name,
+				tostring(ns.db.chatPeekLinesOnly)))
+		end
+		if round.spam and not round.select then
+			local general = game.general
+			local moved = {}
+			for _, value in pairs(general.channelList or {}) do
+				if type(value) == "string" then moved[#moved + 1] = value end
+			end
+			-- (Kept before anything changes: a run that dies puts them back.)
+			r:Keep("mainChannels", moved)
+			-- (Every channel row ticked Always, as the player has them: run
+			-- q3fc2 left CommerceLocal at its default, off, and its line
+			-- rightly didn't peek. The rows as they were, put back after.)
+			local rowsWas = {}
+			for _, value in ipairs(moved) do
+				rowsWas[value] = ns.db.chatPeekChannelList[value] == nil and "<nil>" or ns.db.chatPeekChannelList[value]
+				ns.db.chatPeekChannelList[value] = true
+			end
+			r:Keep("rowsWas", rowsWas)
+			local OpenWindow = rawget(_G, "FCF_OpenNewWindow")
+			local ok, spam = false, nil
+			if OpenWindow then ok, spam = pcall(OpenWindow, "Cinespam") end
+			if not (ok and type(spam) == "table") then
+				return r:Skip("opening a spam tab failed: " .. tostring(spam))
+			end
+			r:Keep("spamTab", spam:GetName())
+			spam.name = "Cinespam"
+			for _, value in ipairs(moved) do
+				pcall(spam.AddChannel, spam, value)
+				pcall(general.RemoveChannel, general, value)
+			end
+			local now = {}
+			for index, value in pairs(spam.channelList or {}) do
+				now[#now + 1] = ("%s (zone %s)"):format(tostring(value), tostring((spam.zoneChannelList or {})[index]))
+			end
+			local left = {}
+			for _, value in pairs(general.channelList or {}) do left[#left + 1] = tostring(value) end
+			r:Log(("round I: spam tab %s made, channels [%s], message groups %d; main tab's channels left [%s]")
+				:format(spam:GetName(), table.concat(now, ", "), #(spam.messageTypeList or {}), table.concat(left, ", ")))
+			round.select, round.target = spam, spam
+			game.tab = spam -- (real channel lines logged against it now)
+		end
 		Select(round.select)
 		round.shows = round.select or round.target
 		r:Log(("round %s: selected %s (dock says %s)"):format(name, tostring(round.select and round.select:GetName()),
@@ -231,6 +418,8 @@ local function Round(name)
 		round.faded = alpha < FADE_LOW
 		r:Log(("round %s: chat %s after %.1fs (alpha %s)"):format(name, round.faded and "faded" or "did NOT fade",
 			now - from, Num(alpha)))
+		r:Log("round " .. name .. " before the line: " .. AlphaProbe(round.shows))
+		C_Timer.After(1, function() if cur then Log("round " .. name .. " +1s: " .. AlphaProbe(round.shows)) end end)
 		round.untilBefore = ns.chatPeekUntil[round.target] or 0
 		round.alphaBefore = alpha
 		round.countsShown = ns.ChatWindowShown(round.target)
@@ -246,6 +435,27 @@ local function Round(name)
 				Log(("round %s: real whisper to %s sent %s"):format(name, round.whisperTo,
 					ok and "ok" or ("FAILED: " .. tostring(err))))
 			end)
+		elseif round.viaGame then
+			-- (Every window that has the event gets it, as the game hands it
+			-- out: its own OnEvent runs the filters, then adds or drops the line.)
+			local id = GetChannelName(game.tabChannel)
+			if type(id) ~= "number" or id < 1 then id = 1 end
+			local sent = {}
+			for i = 1, NUM_CHAT_WINDOWS or 10 do
+				local cf = _G["ChatFrame" .. i]
+				local handler = cf and ns.Flag(cf:IsEventRegistered("CHAT_MSG_CHANNEL")) and cf:GetScript("OnEvent")
+				if handler then
+					local before = cf.GetNumMessages and cf:GetNumMessages()
+					local ok, err = pcall(handler, cf, "CHAT_MSG_CHANNEL", round.text, "Cinetest", "",
+						("%d. %s"):format(id, game.tabChannel), "", "", game.tabZone or 0, id, game.tabChannel, 0, 0, "", 0,
+						false, false, false, false, { userID = 0 })
+					local after = cf.GetNumMessages and cf:GetNumMessages()
+					sent[#sent + 1] = ("%s %s lines %s->%s"):format(cf:GetName(), ok and "ok" or ("ERROR " .. tostring(err)),
+						tostring(before), tostring(after))
+				end
+			end
+			r:Log(("round %s: the line through the game, channel %d. %s: %s"):format(name, id, game.tabChannel,
+				table.concat(sent, ", ")))
 		elseif round.args then
 			ns.ChatTestFilter(round.target, round.event, round.text, unpack(round.args))
 		else
@@ -263,8 +473,12 @@ local function Round(name)
 		if left > 0 then r:Sleep(left) end
 		ticker:Cancel()
 		game.real = nil
+		if round.flipLines then ns.db.chatPeekLinesOnly = not ns.db.chatPeekLinesOnly end
 		local up = (round.held or round.copied or round.rose) == true -- (nil isn't false to ==)
-		local pass = (up == round.wantUp) and (round.faded or not round.wantUp)
+		-- (G and H: a hold from this line is the answer. In a city the channel's
+		-- own spam keeps chat up, so it never fades first: run qf611 failed
+		-- both with the hold set and the tab up in the shots.)
+		local pass = (up == round.wantUp) and (round.faded or not round.wantUp or (round.viaGame and round.held == true))
 		r:Verdict(pass, ("round %s: wanted chat %s; hold %s, line copy %s, alpha rose %s, faded first %s"):format(
 			name, round.wantUp and "up" or "down", tostring(round.held == true), tostring(round.copied == true),
 			tostring(round.rose == true), tostring(round.faded)))
@@ -280,23 +494,64 @@ local function PutBack(extra)
 	if extra.tick ~= nil then ns.db.chatPeekTypes.tradeskill = Value(extra.tick) end
 	local channel = Value(extra.channel)
 	if channel and ns.db.chatPeekChannelList then ns.db.chatPeekChannelList[channel] = Value(extra.channelWas) end
+	if extra.linesOnly ~= nil then ns.db.chatPeekLinesOnly = Value(extra.linesOnly) end
+	local tabChannel = Value(extra.tabChannel)
+	if tabChannel and ns.db.chatPeekChannelList then ns.db.chatPeekChannelList[tabChannel] = Value(extra.tabChannelWas) end
+	if Value(extra.cineWas) == false and ns.IsCineModeOn and ns.IsCineModeOn() and Cinematic_ToggleCineMode then
+		pcall(Cinematic_ToggleCineMode)
+	end
+	-- (Round I: the main tab's channels back, the spam tab closed.)
+	if type(extra.rowsWas) == "table" and ns.db.chatPeekChannelList then
+		for name, was in pairs(extra.rowsWas) do ns.db.chatPeekChannelList[name] = Value(was) end
+	end
+	local mainBack = "none moved"
+	if type(extra.mainChannels) == "table" and _G.ChatFrame1 then
+		for _, value in ipairs(extra.mainChannels) do pcall(_G.ChatFrame1.AddChannel, _G.ChatFrame1, value) end
+		mainBack = table.concat(extra.mainChannels, ", ") .. " back on the main tab"
+	end
+	local spamTab = Value(extra.spamTab)
+	local CloseSpam = rawget(_G, "FCF_Close")
+	if spamTab and _G[spamTab] and CloseSpam then
+		local ok, err = pcall(CloseSpam, _G[spamTab])
+		mainBack = mainBack .. "; spam tab " .. spamTab .. (ok and " closed" or (" close FAILED: " .. tostring(err)))
+	end
 	local selected = Value(extra.selected)
 	if selected and _G[selected] then Select(_G[selected]) end
-	return ("tab %s, Other players' crafting tick %s and channel row %s %s put back"):format(tostring(selected),
-		tostring(Value(extra.tick)), tostring(channel), tostring(Value(extra.channelWas)))
+	-- (The Cinetest tab closed only when this run opened it.)
+	local testTab = Value(extra.testTab)
+	local closed = "kept"
+	local CloseWindow = rawget(_G, "FCF_Close")
+	if testTab and Value(extra.testTabOpened) and _G[testTab] and CloseWindow then
+		local ok, err = pcall(CloseWindow, _G[testTab])
+		closed = ok and "closed" or ("close FAILED: " .. tostring(err))
+		if selected and _G[selected] then Select(_G[selected]) end
+	end
+	return ("tab %s, Other players' crafting tick %s, channel row %s %s, lines only %s put back; Cinetest tab %s %s; %s")
+		:format(tostring(selected), tostring(Value(extra.tick)), tostring(channel), tostring(Value(extra.channelWas)),
+		tostring(Value(extra.linesOnly)), tostring(testTab), closed, mainBack)
 end
 
-local steps = {}
-for _, name in ipairs({ "A", "B", "C", "D", "E", "F" }) do
-	steps[#steps + 1] = { key = name, title = "round " .. name, run = Round(name) }
-end
+-- (Written out: the test queue reads step keys from the file, so a run of
+-- some rounds, "chattab G H", can be queued.)
+local steps = {
+	{ key = "A", title = "round A", run = Round("A") },
+	{ key = "B", title = "round B", run = Round("B") },
+	{ key = "C", title = "round C", run = Round("C") },
+	{ key = "D", title = "round D", run = Round("D") },
+	{ key = "E", title = "round E", run = Round("E") },
+	{ key = "F", title = "round F", run = Round("F") },
+	{ key = "G", title = "round G", run = Round("G") },
+	{ key = "H", title = "round H", run = Round("H") },
+	{ key = "I", title = "round I", run = Round("I") },
+}
 
 ns.TestKit.Define({
 	name = "chattab",
 	key = "chattabTest",
 	title = "Chat tab test",
-	about = "a line in a chat tab you haven't selected (Combat Log crafting) doesn't bring chat up; six rounds, hands off",
+	about = "a line in a chat tab you haven't selected (Combat Log crafting) doesn't bring chat up, and a channel line in a selected tab of its own does; eight rounds, hands off",
 	needs = "Chat docked with General and the Combat Log (the game's default), out of a fight",
+	cineMode = true, -- (chat fades only in CineMode: Setup turns it on)
 	files = { "UI/Chat.lua" },
 	setup = Setup,
 	putBack = PutBack,
