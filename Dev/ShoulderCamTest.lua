@@ -10364,3 +10364,241 @@ if ns.TestKit then
 		},
 	})
 end
+
+-- /cine debug shoulderclose: where you sit on screen up close. A player
+-- (2026-12-10): "Wish it would keep the camera over the shoulder when you
+-- zoom in a bit ... Right now it just keeps my character dead center."
+-- SpotYards eased the offset to the middle closer than 4 yards (SPOT_EASE,
+-- 1 to 4); run q4b28 measured that against an ease of 0 to 1 yard, which
+-- held your spot, and it's been the Shoulder Cam's own since 2026-12-10. So
+-- now: the Shoulder Cam as is (now) against the old 1 to 4 (old, set by
+-- ns.ShoulderTestEase), off your chat bubble. The bubble tracks you only
+-- from 2.5 yards out and never after first person (rule
+-- forever.chatbubble.close-zoom-unreadable, run q59ff), so it's read at 5 to
+-- 2.5 yards and 2 yards and in are screenshots. Both eases read at each
+-- stop, back to back, so one bubble does a whole step.
+--   1 stops   at 5, 4, 3.5, 3 and 2.5 yards: your x, now and old, the
+--             offset written, the pause reason; then shots at 2.5, 2 and
+--             1.5 yards, now only (old's: run q4b28) (hands off)
+--   2 sweep   now and old: 5 to 1.5 yards in 0.5 yard notches and
+--             back, each frame's x (2.5 yards and out judged): a jump?
+-- Two clicks (Say it, once a step); again only if the bubble runs out.
+-- (Proven in run q59ff: offset 0 reads x 0.000 from 8 to 2.5 yards, so the
+-- middle is 0 and its pass is left out.)
+-- Cost: test only; the player copy's one change is two field reads in
+-- SpotYards.
+do
+	local STOPS = { 5, 4, 3.5, 3, 2.5 }
+	local SHOTS = { 2.5, 2, 1.5 }
+	local READABLE = 2.4 -- yards: the bubble's reads closer than this aren't you
+	local EASES = {
+		{ key = "now", label = "now (eased under 1 yard)", shots = true },
+		-- (Its shots proven in run q4b28: in the middle at 2 and 1.5 yards.)
+		{ key = "old", label = "the old ease (1-4 yards)", from = 1, to = 4 },
+	}
+	local sampler
+	local function Release()
+		if sampler then sampler:SetScript("OnUpdate", nil) end
+		if ns.ShoulderTestEase then ns.ShoulderTestEase() end
+	end
+	local function ZoomTo(r, yards)
+		local d = yards - Zoom()
+		if math.abs(d) > 0.05 then ns.CallCameraFunction(d > 0 and "CameraZoomOut" or "CameraZoomIn", math.abs(d)) end
+		r:Sleep(1.0) -- (the glide, and SeenZoom's ease after it)
+	end
+	local function Ease(r, ease)
+		ns.ShoulderTestEase(ease.from, ease.to)
+		ns.ApplyShoulderCam()
+		r:Sleep(0.5) -- (the game crosses an offset change in about 0.3 s; 5 stops x 2 fit one ~13 s bubble)
+	end
+	-- Five frames' bubble read, averaged; nil and why.
+	local function Read(r)
+		local sx, sy, n, why = 0, 0, 0, nil
+		for _ = 1, 5 do
+			local x, y = BubbleSpot()
+			if x then sx, sy, n = sx + x, sy + y, n + 1 else why = y end
+			r:Sleep(0)
+		end
+		if n == 0 then return nil, why end
+		return sx / n, sy / n
+	end
+	local function SayIt(r, text)
+		r:Click(text, function() SendLine("close") end, "Say it")
+		r:Sleep(0.8)
+		return BubbleSpot() ~= nil
+	end
+	local function Prepare(r)
+		r:Set("shoulderCam", true)
+		r:Set("shoulderCamAlways", true)
+		r:Set("shoulderCamHeight", 0)
+		r:Set("shoulderCamSpotFar", false)
+		SetCVar("chatBubbles", "1")
+		Release()
+		ns.ApplyShoulderCam()
+		r:Sleep(0.5)
+		local paused = ns.ShoulderPauseReason and ns.ShoulderPauseReason()
+		if paused then
+			r:Skip(("the Shoulder Cam is paused here (%s): outdoors, on foot, please"):format(Text(paused)))
+			return false
+		end
+		ZoomTo(r, 5)
+		return true
+	end
+	local function Stops(r)
+		if not Prepare(r) then return end
+		if not SayIt(r, "Click Say it: it says a line in /say, then zooms in and out on its own. Stand still, hands off.") then
+			return r:Fail("no bubble of yours to read (chat bubbles on?)")
+		end
+		local found, lastY = { now = {}, old = {} }, {}
+		for _, stop in ipairs(STOPS) do
+			ZoomTo(r, stop)
+			for _, ease in ipairs(EASES) do
+				Ease(r, ease)
+				local x, y = Read(r)
+				if not x then
+					if not SayIt(r, "The bubble ran out: click Say it again (stand still, hands off).") then
+						return r:Fail("the bubble couldn't be said again")
+					end
+					x, y = Read(r)
+				end
+				-- (Zooming in only lifts your head up the screen: a bubble lower
+				-- than at the stop before has left you, your head off the top.
+				-- Run q20d7, a level 37 druid: y 0.81 at 3 yards, then -0.10 at
+				-- 2.5 with x +0.23/+0.33, for both eases; q4b28's rogue held
+				-- to 2.5. So where it leaves you differs per character.)
+				local before = lastY[ease.key]
+				local left = x and before and y < before - 0.1
+				local row = { x = not left and x or nil, offset = GetCVar(SHOULDER), zoom = Zoom(),
+					paused = ns.ShoulderPauseReason and ns.ShoulderPauseReason() }
+				found[ease.key][stop] = row
+				if x and not left then lastY[ease.key] = y end
+				r:Log(("close %s @%.1f: zoom %.2f x %s y %s offset %s paused %s%s"):format(ease.key, stop, row.zoom,
+					x and ("%+.3f"):format(x) or "none (" .. Text(y) .. ")", x and ("%+.3f"):format(y) or "-",
+					Text(row.offset), Text(row.paused), left and " | left out: the bubble fell, not following you" or ""))
+			end
+		end
+		local pausedAt = {}
+		for key, rows in pairs(found) do
+			for stop, row in pairs(rows) do
+				if row.paused then pausedAt[#pausedAt + 1] = key .. "@" .. stop .. ":" .. Text(row.paused) end
+			end
+		end
+		r:Verdict(#pausedAt == 0, ("never paused at any stop (%s)"):format(#pausedAt == 0 and "none" or table.concat(pausedAt, ", ")))
+		-- Off the middle (x 0) as a share of the 5 yard spot.
+		local share = {}
+		for _, ease in ipairs(EASES) do
+			local rows, parts = found[ease.key], {}
+			local far = rows[5] and rows[5].x and math.abs(rows[5].x)
+			for _, stop in ipairs(STOPS) do
+				local row = rows[stop]
+				share[ease.key .. stop] = far and far > 0.02 and row and row.x and math.abs(row.x) / far or nil
+				parts[#parts + 1] = ("%.1f:%s"):format(stop, Text(share[ease.key .. stop] and ("%.2f"):format(share[ease.key .. stop])))
+			end
+			r:Log(("close %s: off the middle as a share of 5 yards' %s (zoom:share) %s"):format(ease.key, Text(far and ("%.3f"):format(far)),
+				table.concat(parts, " ")))
+		end
+		-- (Judged at 3 yards, read by every character so far, and 2.5 where
+		-- the bubble still followed you there.)
+		local now25, old25 = share["now2.5"], share["old2.5"]
+		r:Verdict(share.now3 and share.now3 > 0.85 and (not now25 or now25 > 0.85),
+			("now: your spot held at 3 yards (%s) and 2.5 (%s) (want over 0.85; run q4b28's 0-1 ease 1.05, 1.07)")
+			:format(Text(share.now3), now25 and Text(now25) or "not read"))
+		r:Verdict(share.old3 and share.old3 < 0.9 and (not old25 or old25 < 0.7),
+			("old: toward the middle by 3 yards (%s) and 2.5 (%s), the player's report (run q4b28: 0.78, 0.54)")
+			:format(Text(share.old3), old25 and Text(old25) or "not read"))
+		-- Closer in: the bubble doesn't follow you there, so shots.
+		-- (Their own hands-off box: run q4b28's shots kept the last "the
+		-- bubble ran out" box up, YOUR TURN, and you clicked Say it twice.)
+		r:Prompt("Screenshots at 2.5, 2 and 1.5 yards.", "Hands off, nothing to click.", nil, nil, true)
+		for _, ease in ipairs(EASES) do
+			if ease.shots then Ease(r, ease) end
+			for _, yards in ipairs(ease.shots and SHOTS or {}) do
+				ZoomTo(r, yards)
+				r:Shot(("%s at %.1f yards (offset %s)"):format(ease.label, yards, Text(GetCVar(SHOULDER))))
+			end
+		end
+		Release()
+		ns.ApplyShoulderCam()
+		ZoomTo(r, 8)
+	end
+	local function Sweep(r)
+		if not Prepare(r) then return end
+		if not SayIt(r, "Click Say it: a line in /say, then it zooms in and out twice on its own. Stand still, hands off.") then
+			return r:Fail("no bubble of yours to read (chat bubbles on?)")
+		end
+		local biggest = {}
+		for _, ease in ipairs(EASES) do
+			Ease(r, ease)
+			ZoomTo(r, 5)
+			if not BubbleSpot() and not SayIt(r, "The bubble ran out: click Say it again (stand still, hands off).") then
+				return r:Fail("the bubble couldn't be said again")
+			end
+			local samples, began = {}, GetTime()
+			sampler = sampler or CreateFrame("Frame")
+			sampler:SetScript("OnUpdate", function()
+				local x = BubbleSpot()
+				samples[#samples + 1] = { GetTime() - began, Zoom(), x, GetCVar(SHOULDER) }
+			end)
+			for _, fn in ipairs({ "CameraZoomIn", "CameraZoomOut" }) do
+				for _ = 1, 7 do -- (5 to 1.5 yards: never first person, which spoils the bubble)
+					ns.CallCameraFunction(fn, 0.5)
+					r:Sleep(0.15)
+				end
+				r:Sleep(1.0)
+			end
+			sampler:SetScript("OnUpdate", nil)
+			local big, at, read, low = 0, "-", 0, math.huge
+			for i = 2, #samples do
+				local a, b = samples[i - 1], samples[i]
+				low = math.min(low, b[2])
+				if a[3] and b[3] and a[2] >= READABLE and b[2] >= READABLE then
+					read = read + 1
+					local d = math.abs(b[3] - a[3])
+					if d > big then big, at = d, ("%.2f s at %.2f yards"):format(b[1], b[2]) end
+				end
+			end
+			biggest[ease.key] = big
+			r:Log(("close sweep %s: %d frames, %d judged (2.5 yards and out), closest %.2f yards, biggest one-frame x move %.3f (%s)")
+				:format(ease.key, #samples, read, low, big, at))
+			local line = {}
+			for i, s in ipairs(samples) do
+				line[#line + 1] = ("%.2f:%.2f:%s:%s"):format(s[1], s[2], s[3] and ("%.3f"):format(s[3]) or "-", Text(s[4]))
+				if #line == 40 or i == #samples then
+					r:Log(("  %s frames (t:zoom:x:offset) %s"):format(ease.key, table.concat(line, " ")))
+					line = {}
+				end
+			end
+		end
+		Release()
+		ns.ApplyShoulderCam()
+		ZoomTo(r, 8)
+		r:Verdict(biggest.now and biggest.now < 0.05,
+			("now: no jump zooming 5 to 1.5 yards and back (biggest frame %s, old %s; want under 0.05)")
+			:format(Text(biggest.now), Text(biggest.old)))
+	end
+	if ns.TestKit and ns.TestKit.Define then
+		ns.TestKit.Define({ name = "shoulderclose", key = "shoulderCloseTest", title = "Shoulder Cam up close",
+			about = "where you sit on screen from 5 yards in: now (eased to the middle under 1 yard) against the old ease under 4 yards",
+			needs = "outdoors, on foot, out of a fight, standing still somewhere open and flat, nothing targeted",
+			gamepad = false, files = { "Camera/ShoulderCam.lua" },
+			cvars = { SHOULDER, CENTERED, REDUCE, "chatBubbles", "cameraFov" },
+			settings = { "shoulderCam", "shoulderCamAlways", "shoulderCamHeight", "shoulderCamSpotFar" },
+			context = function()
+				return ("zoom %.1f, spot %s, side %s, paused %s, view width %s"):format(Zoom(), Text(ns.db.shoulderCamSpot),
+					Text(ns.db.shoulderCamSide), Text(ns.ShoulderPauseReason and ns.ShoulderPauseReason()),
+					Text(ns.ShoulderViewWidth and ns.ShoulderViewWidth()))
+			end,
+			putBack = function()
+				Release()
+				if ns.ApplyShoulderCam then pcall(ns.ApplyShoulderCam) end
+				return "the ease and the offset back to the Shoulder Cam's own"
+			end,
+			steps = {
+				{ key = "stops", title = "your spot at 5 to 2.5 yards, now and old; shots of now at 2.5, 2 and 1.5",
+					say = "Stand still outdoors, on foot, nothing targeted. Click Say it when asked.", run = Stops },
+				{ key = "sweep", title = "zooming 5 to 1.5 yards and back, each frame: now and old",
+					say = "Stand still, nothing targeted. Click Say it when asked.", run = Sweep },
+			},
+		})
+	end
+end

@@ -241,7 +241,14 @@ local function PauseReason()
 end
 
 -- The offset to write: yards, negative for the left shoulder; "0" paused.
-local SPOT_EASE_FROM, SPOT_EASE_TO = 1, 4 -- yards: in the middle at 1, eased out to your spot by 4
+-- Your spot held in close, eased to the middle only under 1 yard (into first
+-- person). It was 1 to 4 till 2026-12-10: a player, "Wish it would keep the
+-- camera over the shoulder when you zoom in a bit ... it just keeps my
+-- character dead center". /cine debug shoulderclose run q4b28 (Forever):
+-- the old ease had you at 78% of your spot at 3 yards, 54% at 2.5 and in the
+-- middle by 2; this one holds it (1.00-1.07) down to 1.5 yards, your whole
+-- model in view, no jump zooming in and out (0.002 a frame).
+local SPOT_EASE_FROM, SPOT_EASE_TO = 0, 1 -- yards: in the middle at 0, your spot from 1
 local OFFSET_MOST = 15 -- yards (DynamicCam's range too)
 -- Near walls the game pulls the camera in, out of our sight (the walls run,
 -- 2026-11-12: GetCameraZoom read 15.0 all through, no setting stops it), and
@@ -710,7 +717,8 @@ local function SpotYards(side)
 	local scale = ns.ShoulderModelScale(side)
 	local view = distance * ns.ShoulderViewWidth()
 	local yards = math.min(ns.ShoulderSpotAt(distance) * view, (ns.db.shoulderCamSpot or 0.2) * SPOT_HOLD) / scale
-	local k = math.min(1, math.max(0, (distance - SPOT_EASE_FROM) / (SPOT_EASE_TO - SPOT_EASE_FROM)))
+	local from, to = drive.easeFrom or SPOT_EASE_FROM, drive.easeTo or SPOT_EASE_TO
+	local k = math.min(1, math.max(0, (distance - from) / (to - from)))
 	yards = math.min(OFFSET_MOST, yards * k * k * (3 - 2 * k))
 	steadyYards = yards
 	-- (Just into a form: past the new offset for a moment, SWAP_PUSH.)
@@ -722,6 +730,16 @@ local function SpotYards(side)
 	end
 	lastYards = yards
 	return yards
+end
+
+-- (Another ease for a test run: /cine debug shoulderclose's A/B of where you
+-- sit up close; nil, nil puts ours back. Kept on drive, not two more locals:
+-- this file's main function is at Lua's 200 local cap.)
+function ns.ShoulderTestEase(from, to)
+	from = tonumber(from)
+	drive.easeFrom = from
+	drive.easeTo = from and math.max(from + 0.01, tonumber(to) or SPOT_EASE_TO) or nil
+	return drive.easeFrom or SPOT_EASE_FROM, drive.easeTo or SPOT_EASE_TO
 end
 
 -- In and out gently: a pause (a mount, indoors, our cameras) and its end used

@@ -957,4 +957,18 @@ return {
     proof = "Forever's saved console history 2026-11-23 (194 such lines); /cine debug platematch run log 2026-11-23 06:00:50 (~80 test_cameraOverShoulder writes from Shoulder Cam in one wait, per the nameplate session)",
     source = "Tools/console-findings.md",
   },
+  {
+    id = "forever.chatbubble.close-zoom-unreadable",
+    area = "camera",
+    clients = { "forever" },
+    api = { "C_ChatBubbles.GetAllChatBubbles", "GetCenter", "CameraZoomIn", "GetCameraZoom" },
+    when = "your own chat bubble read as a stand-in for where you sit on screen, zoomed in close",
+    rule = "Your bubble tracks your head down to 2.5 yards on a level 5 rogue (offset 0: x 0.000, y 0.28 at 8 yd, 0.40 at 5, 0.49 at 4, 0.64 at 3, 0.77 at 2.5); a level 37 druid in another place (run q20d7) read y 0.51 at 5, 0.81 at 3 and lost it by 2.5 (y -0.10, x +0.23/+0.33 whatever the offset), its model faded nearly out of sight at 2.5 to 1.5 yards. So where it leaves you differs per character and camera: a bubble lower than at the stop before (zooming in only lifts you) has left you. At 2 yards and closer it no longer does on either (offset 0 read x -0.41 / +0.56 / +0.73 at 2 / 1.5 / 1 yd, y about -0.15 to -0.20). A zoom in that reaches first person (CameraZoomIn to 0.5 yd landed on 0.00) leaves the bubble in the wrong place after you zoom back out (x about -0.4 to -0.5, y about 0 at 8-4 yd) until a new line is said. Up close (2 yards and in) your own model is faded nearly out of sight (screenshots). A bubble of the test's long line lasted about 13 s.",
+    works = { "read the bubble only at 2.5 yards and out, never after first person without saying the line again; judge 2 yards and in from screenshots" },
+    fails = { "bubble reads at 2 yards or in; zooming in 0.5 yard notches from 5 (it reaches first person)" },
+    status = "tested",
+    tested = "2026-12-10",
+    proof = "/cine debug shoulderclose run q59ff (Forever, level 5 rogue, 3440x1440): stops and per-frame sweep; shots WoWScrnShot_121026_065232/065249",
+    source = "Tools/tests/shoulder-close.md",
+  },
 }
