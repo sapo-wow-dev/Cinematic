@@ -1,7 +1,7 @@
 ---
 name: release
-description: The user typed /release. After a /checkup with nothing changed since, only commit by its plan, push and tag (under 5 min). Otherwise gather everything uncommitted in C:\dev\Cinematic, run the checks, audit all shipped code since the last release (one subagent per area) and raise every change existing players could notice as a flag for the user, review it (with `full`, also find missing translations and guidebook updates), and stop for the user's review; on their go-ahead, commit it in player-readable commits, push, tag the next version and push the tag (the GitHub Action uploads to CurseForge).
-argument-hint: "[quick|full] [game] [version, default next patch] [anything to leave out or note]"
+description: The user typed /release. After a /checkup with nothing changed since, only commit by its plan, push and tag (under 5 min). Otherwise gather everything uncommitted in C:\dev\Cinematic, run the checks, audit all shipped code since the last release (one subagent per area) and raise every change existing players could notice as a flag for the user, review it with the missing translations, and stop for the user's review; on their go-ahead, commit it in player-readable commits, push, tag the next version and push the tag (the GitHub Action uploads to CurseForge).
+argument-hint: "[quick] [game] [version, default next patch] [anything to leave out or note]"
 disable-model-invocation: true
 ---
 
@@ -12,15 +12,11 @@ here, other sessions' work is the user's own work and is included, unless the
 user's words after /release leave something out. Two phases with a hard stop
 between them: nothing is committed, pushed or tagged until the user says go.
 
-Three modes, picked by the first word after /release:
-- **`/release`** (no mode word): the two phases below, **without**
-  translations and the guidebook: skip steps 5, 6, 11 and 12. Most players
-  never see those, so they wait for a full release.
-- **`/release full`**: everything below, steps 5, 6, 11 and 12 included.
-  It catches up on what plain releases left behind: the translation script
-  already sees every key, and the guidebook check (step 6) covers the
-  player-facing commits since the last commit that touched `docs/`
-  (`git log -1 --format=%h -- docs/`), not just this diff.
+Two modes, picked by the first word after /release:
+- **`/release`** (no mode word): the two phases below, translations
+  included (steps 5 and 11). There is no `full` mode any more (the user,
+  2026-12-10): translations are part of every release, and releases don't
+  touch the guidebook (`docs/`); the user updates it themselves.
 - **`/release quick`**: skips almost all of it: see "Quick release" at the end.
 
 The in-game `/cine prerelease` runs are optional (step 3); `game` anywhere
@@ -63,11 +59,13 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
    snapshot E; ~1 s) and read `Tools/.cache/release-plan.md`:
    - **Fast path**: `since` says `unchanged`, the plan's `snapshot:` is E,
      its checks `all passed on E`, `base` lists nothing still open, and no
-     `full` or `game`. The checkup was this release's phase 1 and its
+     `game`. The checkup was this release's phase 1 and its
      review: skip steps 2-9b, no stop (typing /release is the go, as in
      quick). Version: the plan's, unless the latest tag moved past it
      (then the next one, and say so). Do steps 10 (the plan's What's new
-     entries, into their commit), 13 (the plan's commits, every one with
+     entries, into their commit), 5 and 11 (translations: the one part a
+     checkup leaves to the release; a long list of missing keys can take
+     this past 5 minutes, so say how many when you start), 13 (the plan's commits, every one with
      `CINE_QUICK_CHECKS=1` but the last, which runs the full hook), 14 and
      15. If `since` stops saying `unchanged` before step 13 (another
      session), leave the fast path for the changed one below.
@@ -261,25 +259,21 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
    review. A `LABEL GONE` that's only a reworded tooltip may be grouped
    ("5 tooltips reworded") but still listed.
 
-5. **Translations** (`full` only). `python -I .claude/skills/release/translations.py`
-   lists, per language (all nine in `Locales/`, esES included), the new
-   `L["..."]` keys each one lacks, and stale keys whose English was reworded
-   or removed (`--langs`: what each language lacks that another has). It only
-   sees literal `L["..."]`: also look in the diff for
-   new or renamed page names (`RegisterSubpage`), and tables run through
+5. **Translations**. Missing:
+   `python -I .claude/skills/release/translations.py --all` lists, per
+   language (all nine in `Locales/`, esES included), every code `L["..."]`
+   key each one lacks (`--all`, not only the uncommitted ones: commits made
+   between releases and quick releases add keys too). Stale (English that
+   was reworded or removed): the plain run (no `--all`) lists them for the
+   uncommitted changes, and `python -I Tools/offline/locale_unused.py` (a
+   report, no `--fix`) for everything since; its "near" ones are old
+   wordings whose translation moves onto the new key. `--langs`: what each
+   language lacks that another has. The script only sees literal
+   `L["..."]`: also look in the diff since the last tag for new or renamed
+   page names (`RegisterSubpage`), and tables run through
    `ns.TranslateFields`. Count what's missing; it's written in phase 2.
 
-6. **Guidebook** (`full` only). The site in `docs/` (GitHub Pages, updated on every push
-   to main) is hand-written from the addon's player text. For each change a
-   player would notice, find the page that covers it (`grep -ril` the
-   feature's words in `docs/`; the page list is PAGES in
-   `docs/assets/site.js`; settings are in `docs/reference/settings.html`,
-   commands in `commands.html`, client differences in
-   `forever-vs-retail.html`). Note what's now wrong or missing there: a new
-   setting, renamed page or option, changed default or level, removed
-   feature. A big new feature with no page: propose a new one. Skip
-   dev-only work and anything internal. (Patch notes and the Discord post
-   build themselves from Changelog.lua and the commits: nothing to do.)
+6. (Removed 2026-12-10: the guidebook is no longer part of a release.)
 
 7. **Plan the commits.** Group the changes into topics, one commit each
    (every subject is shown to players on What's new > All changes). Subjects
@@ -309,8 +303,7 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
      this code, its NEW FAIL lines if any; with `game`, "running: say check
      log with your answer" (then phase 2 starts by reading them,
      and stops again if there's a NEW FAIL),
-   - `full` only: translations, how many keys missing / stale, per language,
-   - `full` only: guidebook, each page and what it needs (one line each),
+   - translations: how many keys missing / stale, per language,
    - review findings, worst first, each with file:line and a proposed fix,
    - untracked files you'd leave out, and why,
    - What's new (step 7a): each drafted New features entry in full, or
@@ -367,21 +360,17 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
     9b's question. Step 7a covers every commit in step 13: never run
     whats-new again per commit.
 
-11. **Translations** (`full` only): write every missing key into each locale file, in that
+11. **Translations**: write every missing key into each locale file, in that
     language, under a comment naming the source file (as the files do now);
     for a stale key, move its translation onto the new English key (reworded
     to match) and delete the old line. Keep `%s`/`%d`, `|c...|r` color codes,
     `\n` and command words (/cine ...) as they are. Row labels on the Game
     Frames page stay under ~30 characters. Keys used with `..` or tables:
-    check by hand. Re-run the script until it prints nothing missing, then
+    check by hand. Re-run the script (`--all`) until it prints nothing missing, then
     luacheck + luacompile the locale files. They go in the matching topic's
     commit (they're shared files: split by topic like any other).
 
-12. **Guidebook** (`full` only): make the page edits from step 6 in plain player wording,
-    American spelling, no file names, dev tools or CI; a new page gets the
-    site's head lines and an entry in PAGES. Preview with the `guidebook`
-    launch config if layout changed. Docs edits go in the matching topic's
-    commit.
+12. (Removed 2026-12-10: the guidebook is no longer part of a release.)
 
 13. **Commit** each planned topic in order. `git add <files>` only, never
    `-A` or `commit -a`. For a file split between topics, stage from HEAD plus
@@ -437,7 +426,7 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
 For a fix that has to go out now. Typing `/release quick` is the go-ahead:
 no review, no stop, no questions unless something below blocks it. Skipped
 on purpose: the release code audit and player impact audit (steps 4, 4a),
-translations, guidebook, What's new. So the next plain or full release
+translations, What's new. So the next plain release
 audits from the last tag a reviewed release made, not the quick one: in
 step 4 and 4a, pass that tag (`base <tag>`, then `areas <its line 1> --out ...`;
 `impact <tag>`), and
@@ -465,5 +454,5 @@ offline check still runs (step 2a): GitHub runs it on every push.
    dev-only work only in the body, no "Fixes #N"), no Co-Authored-By line.
 5. Push, tag, push the tag (step 14; while GitHub is down, its manual
    zip instead), then report the version, the commit,
-   the Actions link, and what was left out. Mention that translations and
-   the guidebook can catch up in the next `/release full`.
+   the Actions link, and what was left out. Mention that translations
+   catch up in the next plain `/release`.

@@ -21,9 +21,10 @@ of the tree it checked, a **release plan**, and a `Tools/checkups.md`
 section. Then `/release` checks that nothing changed since the snapshot
 (`since`, 1 s) and only commits by the plan, pushes and tags.
 
-Not in a checkup: translations and the guidebook (the release's `full`
-steps 5, 6, 11, 12: no translations until release), the commits of the
-planned topics, the push and the tag. A `/release full` still does those.
+Not in a checkup: translations (the release's steps 5 and 11: no
+translations until release), the commits of the planned topics, the push
+and the tag. The `/release` after it does those. (The guidebook is no
+longer part of a release or a checkup, 2026-12-10.)
 
 Follow the release skill's rules for the whole run: never wait silently
 (AskUserQuestion + PushNotification at every stop), keep the conversation
