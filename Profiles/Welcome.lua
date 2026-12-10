@@ -2302,7 +2302,6 @@ do
 	end
 	local PLAY_W = 20 -- (the eye's size; the names start 7 after it)
 	local RETAIL_INSPIRED, SHOULDER_LAYOUT = "Retail Inspired", "Shoulder Cam"
-	local GAMEPAD_LINE = "Shoulder Cam is paused while the gamepad UI is on: the game keeps your character centered in it."
 	-- (A module's keys, from its apply or its settings: the Fade only choice.)
 	local advKeys
 	local function AdvKeys()
@@ -2971,8 +2970,8 @@ do
 	end
 
 	-- A row: [play] name, its switch on the right; its words in its tooltip.
-	-- (row.line: empty but for a state to say, the Shoulder Cam paused by the
-	-- gamepad UI.)
+	-- (row.line: empty but for a state to say (the Shoulder Cam paused by the
+	-- gamepad UI, till 2026-12-10; none now).)
 	-- (indent: the name after a play button's spot even with none, so it lines
 	-- up with the card's other names: Layout under Auto-hide UI.)
 	local function Row(card, def, indent)
@@ -3119,8 +3118,8 @@ do
 		return tallest
 	end
 
-	-- Every switch as the state has it, the Shoulder Cam greyed with the
-	-- gamepad UI on (the game keeps the character centered); a part's card
+	-- Every switch as the state has it (the Shoulder Cam no longer greyed with
+	-- the gamepad UI on: it works there since 2026-12-10); a part's card
 	-- dimmed with every row off; the play buttons' colors; the window's height.
 	function Refresh()
 		if not UI.window then return end
@@ -3129,7 +3128,6 @@ do
 			UI.window:SetHeight(LayAgree())
 			return
 		end
-		local pad = PadUI()
 		-- (Greyed in a fight: a click there only said it can't, as the play
 		-- buttons grey. The fight's start and end call Refresh: the window's
 		-- events. The welcome audit 2026-12-09.)
@@ -3140,7 +3138,7 @@ do
 		end
 		Set("fade", S.iface, true)
 		Set("layout", S.layout == "cine", true)
-		Set("shoulder", S.shoulder, not pad)
+		Set("shoulder", S.shoulder, true)
 		Set("auto", S.auto, true)
 		Set("tint", S.tint, true)
 		Set("letterbox", S.letterbox, true)
@@ -3148,11 +3146,6 @@ do
 		for _, card in ipairs(UI.cards1) do
 			card.off = card.part and not S[card.part] or false
 			Color(card.title, card.off and DIM or GOLD)
-		end
-		local shoulder = rows.shoulder
-		if shoulder then
-			shoulder.line:SetText(pad and L[GAMEPAD_LINE] or "")
-			Color(shoulder.name, pad and DIM or WHITE)
 		end
 		for _, row in pairs(rows) do
 			if row.play then row.play:Update() end
@@ -3578,7 +3571,6 @@ do
 					end
 					local row = Row(card, def, indent)
 					function row.Tip()
-						if def.key == "shoulder" and PadUI() then return L[def.label], L[GAMEPAD_LINE] end
 						return L[def.label], L[def.tip] .. ((def.ask and not Agreed()) and (" " .. L[def.ask]) or "")
 					end
 					card.rows[#card.rows + 1] = row

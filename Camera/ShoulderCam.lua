@@ -156,13 +156,8 @@ end
 local backIn = {}
 local function PauseReason()
 	local db = ns.db
-	-- (Forever's gamepad UI holds Keep Character Centered on inside the game:
-	-- written 0, it reads 1 at once, no code of anyone's writing it, and no
-	-- setting of the 105 about the gamepad, centering or following changes
-	-- that (padscan, 2026-11-13). With it on, the offset does nothing.)
-	if not ns.isRetail and ns.IsGamePadOn and ns.IsGamePadOn() then
-		return "gamepad"
-	end
+	-- (No pause for Forever's gamepad UI since 2026-12-10: its centering is
+	-- a temp value, ours over it, drive.pad below.)
 	-- (The test: wherever you are, till it eases back out at its end.)
 	if demo then
 		return demo.ending and "demo" or nil
@@ -753,7 +748,7 @@ ns.SHOULDER_BLEND_TIME = BLEND_TIME
 local blend, blendAt = 0, nil
 local blendTime = BLEND_TIME
 -- (Pauses that aren't one of our cameras: PauseReason's own words.)
-local NOT_A_CAMERA = { gamepad = true, mounted = true, indoors = true, ["show in"] = true, mounting = true,
+local NOT_A_CAMERA = { mounted = true, indoors = true, ["show in"] = true, mounting = true,
 	yourself = true, demo = true, waiting = true }
 local function TimeKey(key)
 	return ALLOW_OF[key] and (ALLOW_OF[key]:gsub("Allow", "Time"))
@@ -767,7 +762,7 @@ local function PauseTime(reason)
 		or not NOT_A_CAMERA[reason] and CameraKey(reason)
 	local seconds = key and tonumber(ns.db[TimeKey(key) or ""])
 	if seconds and seconds >= 0 then return seconds end
-	-- (Indoors, mounted, Show in, the gamepad: the slider's time, shoulderCamPauseTime.)
+	-- (Indoors, mounted, Show in: the slider's time, shoulderCamPauseTime.)
 	if NOT_A_CAMERA[reason] then
 		return math.max(0, tonumber(ns.db.shoulderCamPauseTime) or BLEND_TIME)
 	end
@@ -1339,6 +1334,47 @@ local function GiveBack(yours, ...)
 		end
 	end
 end
+
+-- Forever's gamepad UI and Keep Character Centered (rule
+-- forever.gamepad.keeps-centered, run q223d 2026-12-10): the game's own UI
+-- puts a TEMP value 1 on it (Blizzard_Gamepad/Core.lua SetupCVarsForInputMode,
+-- at each load in gamepad mode and each switch into it), so a SetCVar 0 goes
+-- under it and never shows. Ours, a temp 0, goes over it: nothing stored, so
+-- your own value's untouched, and the game's RemoveTempCVar on leaving
+-- gamepad mode clears ours too. Off: the game's temp 1 back.
+-- Hold(true) says whether it's the gamepad UI's (no SetCVar then: under the
+-- temp it'd only change your stored value). Refused once (a game that won't
+-- take an addon's temp): not tried again this session, logged once.
+-- Cost: a GetCVar per ApplyShoulderCam, a SetTempCVar only when the game set
+-- its 1 again. (On drive: the file's at Lua's 200 locals.)
+drive.pad = { held = false, CVAR = "CameraKeepCharacterCentered" }
+function drive.pad.PadUI()
+	local style, kinds = _G.C_InputInterfaceStyle, _G.Enum and _G.Enum.InputDeviceInterfaceType
+	if ns.isRetail or not (style and kinds and C_CVar.SetTempCVar) then return false end
+	local ok, now = pcall(style.GetCurrentStyle)
+	return ok and now == kinds.Gamepad
+end
+function drive.pad.Hold(on)
+	local pad = drive.pad
+	if on and pad.PadUI() then
+		if not pad.refused and not (pad.held and GetCVar(pad.CVAR) == "0") then
+			local ok, err = pcall(C_CVar.SetTempCVar, pad.CVAR, "0")
+			ns.Log("cvar", ok and "Shoulder Cam: the gamepad UI's centering held off (our temp 0 over the game's)"
+				or ("Shoulder Cam: the gamepad UI's centering refused: " .. tostring(err)))
+			pad.held, pad.refused = ok, not ok
+		end
+		return true
+	end
+	if pad.held then
+		pad.held = false
+		-- (Gamepad UI still on: the game's own temp 1 back. Off: the game's
+		-- RemoveTempCVar took ours already.)
+		if pad.PadUI() then pcall(C_CVar.SetTempCVar, pad.CVAR, "1") end
+		ns.Log("cvar", "Shoulder Cam: the gamepad UI's centering given back to the game")
+	end
+	return false
+end
+ns.ShoulderPadHeld = function() return drive.pad.held end
 
 -- Closing slowly. Closing the panel before the glide back's done still
 -- snapped the rest (user, 2026-11-12: "it glides back in .5 seconds"; the
@@ -3959,20 +3995,15 @@ function ns.ApplyShoulderCam()
 		-- (DialogueUI's camera sets the same offset for its talks, and puts
 		-- back what it found: hands off till it's done. Support/DialogueUI.lua.)
 		if not (ns.shoulderTestHold or (ns.DialogueUICameraOn and ns.DialogueUICameraOn())) then
-			-- (Gamepad mode on Forever: the game holds centering on, so these
-			-- are given back rather than written five times a second, and it
-			-- says why once a session.)
-			if PauseReason() == "gamepad" then
-				GiveBack(yours, "CameraKeepCharacterCentered", "CameraReduceUnexpectedMovement")
-				if not ns.shoulderPadSaid then
-					ns.shoulderPadSaid = true
-					ns.Log("shoulder", "paused: Forever's gamepad UI keeps your character centered, so the offset can't work")
-					ns.Print(L["Shoulder Cam is paused while the gamepad UI is on: the game keeps your character centered in it."])
-				end
+			-- (Gamepad UI on (Forever): our temp 0 over the game's temp 1,
+			-- drive.pad above; a 0 written before it switched on goes back to
+			-- yours under it. The game's own temp keeps Reduce at 0 there.)
+			if drive.pad.Hold(true) then
+				GiveBack(yours, "CameraKeepCharacterCentered")
 			else
 				Write(yours, "CameraKeepCharacterCentered", "0")
-				Write(yours, "CameraReduceUnexpectedMovement", "0")
 			end
+			Write(yours, "CameraReduceUnexpectedMovement", "0")
 			Write(yours, "test_cameraOverShoulder", ShoulderValue())
 			-- Vertical offset (shoulderCamHeight): the game's tilt, its pad
 			-- from 0.4 (the game's) down to 0.2, the lowest it put you (rule
@@ -4036,6 +4067,7 @@ function ns.ApplyShoulderCam()
 		DriveShown()
 	else
 		CloseNow("Shoulder Cam off")
+		drive.pad.Hold(false) -- (the gamepad UI's centering the game's again)
 		SyncGameEscape() -- (off: Escape the game's again)
 		if ns.WantSmoothZoom then ns.WantSmoothZoom(false) end
 		drive.offset = false
@@ -4099,9 +4131,6 @@ local DEMO_IN, DEMO_SWAP_AT, DEMO_OUT_AT = 0.9, 2.2, 5.2 -- seconds from the sta
 function ns.ShoulderCamDemoBlocked()
 	if ns.IsSuspended() then return L["Cinematic is stopped for this session: /cine resume starts it again."] end
 	if InCombatLockdown() then return L["Not in a fight: try it once the fight ends."] end
-	if not ns.isRetail and ns.IsGamePadOn and ns.IsGamePadOn() then
-		return L["Shoulder Cam is paused while the gamepad UI is on: the game keeps your character centered in it."]
-	end
 	if ns.FeatureYieldedTo and ns.FeatureYieldedTo("shoulderCam") then
 		return L["Another addon (DynamicCam) is running a shoulder camera, so the Shoulder Cam stays off."]
 	end
@@ -5395,7 +5424,6 @@ function ns.CreateShoulderCamPanel(kit)
 	-- (Three folder tabs: the camera's settings, built on content as before and
 	-- moved onto the first tab (Adopt, below), the frames that follow you, and
 	-- which of our cameras it stays on through.)
-	-- (A fourth on Forever, which has a gamepad UI: why it's not for that yet.)
 	-- (Turning its own tab since 2026-12-09, the user: "i want turning in its
 	-- own tab". Each tab's switch keeps the name it had by its old place
 	-- (switchId): put in second, Turning would have taken Follow HUD's.)
@@ -5405,16 +5433,15 @@ function ns.CreateShoulderCamPanel(kit)
 			flip = "shoulderCamFrames" }, -- (a right-click: Frames follow you)
 		{ L["Cameras"], L["Which of Cinematic's cameras keep the Shoulder Cam on while they play."] },
 	}
-	if not ns.isRetail then
-		tabList[4] = { L["Gamepad"], L["Why the Shoulder Cam pauses while the gamepad UI is on."] }
-	end
 	-- (Last: measuring your race, sex and form, ShoulderCalibrate.lua.)
 	tabList[#tabList + 1] = { L["Calibrate"], L["Measure where you sit for your race, sex and form, and share it."] }
 	for i, tab in ipairs(tabList) do tab.switchId = i end
+	-- (Forever's Gamepad tab, 4th, went 2026-12-10 (the Shoulder Cam works
+	-- with the gamepad UI now): Calibrate keeps its switch's name, 5 there.)
+	if not ns.isRetail then tabList[#tabList].switchId = 5 end
 	table.insert(tabList, 2, { L["Turning"], L["When the camera turns toward an NPC you talk to or the enemy you target."],
 		switchId = "turning" })
 	local TURNING_TAB, FOLLOW_TAB, CAMERAS_TAB = 2, 3, 4
-	local padTab = not ns.isRetail and 5 or nil
 	local calibrateTab = #tabList
 	local tabHosts, PickTab, TabsShown, Adopt = ns.PageTabsBelow(content, switch, tabList, "Shoulder Cam/page", nil, nil, 1)
 	-- (For Dev/ShoulderCamTest.lua's shoulderpage: the tabs and the little screen.)
@@ -5868,22 +5895,7 @@ function ns.CreateShoulderCamPanel(kit)
 		end
 	end
 
-	-- The Gamepad tab (Forever): not supported at the moment. The game keeps
-	-- your character centered while its gamepad UI is on, so the Shoulder Cam
-	-- pauses then (PauseReason, "gamepad").
 	if ns.BuildShoulderCalibrateTab then ns.BuildShoulderCalibrateTab(tabHosts[calibrateTab], kit) end
-
-	if padTab and tabHosts[padTab] then
-		local pad = tabHosts[padTab]
-		local padTop = CreateFrame("Frame", nil, pad)
-		padTop:SetSize(1, 1)
-		padTop:SetPoint("TOPLEFT", pad, "TOPLEFT", 0, 1)
-		local pstack = kit.Stack(padTop, "check", true)
-		pstack:Header(pad, L["Not supported at the moment"])
-		pstack:Note(pad, L["The Shoulder Cam doesn't work with the gamepad UI yet. While it's on, the game keeps your " ..
-			"character in the middle of the screen, so the Shoulder Cam waits behind you and comes back by itself when " ..
-			"you turn the gamepad UI off (Options > Gamepad (Beta) > Enable Gamepad UI)."], 440)
-	end
 
 	canvas:SetScript("OnShow", kit.PageShown(function()
 		kit.Refresh()

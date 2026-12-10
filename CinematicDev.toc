@@ -453,6 +453,7 @@ Dev\ChecksProbe.lua
 Dev\WhoseHitTest.lua
 Dev\CorpseTest.lua
 Dev\SoftTargetTest.lua
+Dev\ShoulderPadTest.lua
 Dev\MapPinTest.lua
 Dev\QuestAreaTest.lua
 Dev\PaceTest.lua
