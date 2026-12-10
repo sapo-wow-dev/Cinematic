@@ -514,6 +514,40 @@ function BuildEditor()
 		end)
 	end)
 	Tip(followButton, L["Makes this row show whenever another row of its table does, instead of a rule."])
+	-- Opacity while hidden: this row's own, or the CineMode tab's (target.opacity:
+	-- own(), set(value or nil), master(); UI/GridRows.lua).
+	local OPACITY_STEPS = { 0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9 }
+	local function PercentOf(value) return (L["%d%%"]):format(math.floor(value * 100 + 0.5)) end
+	local opacityButton = ns.PanelButton(editor)
+	opacityButton:SetSize(200, 22)
+	opacityButton:SetScript("OnClick", function(self)
+		local opacity = target and target.opacity
+		if not opacity then return end
+		ns.ContextMenu(self, function(_, root)
+			ns.MenuTitle(root, L["Opacity while hidden"])
+			root:CreateRadio((L["Same as CineMode (%s)"]):format(PercentOf(opacity.master())),
+				function() return opacity.own() == nil end, function() opacity.set(nil) end)
+			ns.MenuDivider(root)
+			for _, step in ipairs(OPACITY_STEPS) do
+				root:CreateRadio(step == 0 and L["0%: hidden completely"] or PercentOf(step),
+					function() local own = opacity.own() return own ~= nil and math.abs(own - step) < 0.001 end,
+					function() opacity.set(step) end)
+			end
+		end)
+	end)
+	Tip(opacityButton, L["How much of this row still shows while CineMode hides it. Same as CineMode: the CineMode tab's Opacity while hidden."])
+	-- (Its text, made only when what it says changes: Refresh runs every half second.)
+	local opacityShown
+	local function PaintOpacity()
+		local opacity = target and target.opacity
+		local own = opacity and opacity.own()
+		local say = opacity and (own and own or -1 - opacity.master())
+		if say == opacityShown then return end
+		opacityShown = say
+		if not opacity then return end
+		opacityButton:SetText((L["Opacity while hidden: %s"]):format(own and PercentOf(own)
+			or (L["Same (%s)"]):format(PercentOf(opacity.master()))))
+	end
 
 	-- Facts where you stand, as this rule's row reads them.
 	local function Facts()
@@ -1333,6 +1367,17 @@ function BuildEditor()
 			followButton:SetPoint("BOTTOMLEFT", PAD, 10)
 		end
 		followButton:SetShown(target.follow ~= nil)
+		-- (Opacity while hidden: after whichever of the two shows.)
+		opacityButton:ClearAllPoints()
+		if followButton:IsShown() then
+			opacityButton:SetPoint("LEFT", followButton, "RIGHT", 8, 0)
+		elseif resetGrid:IsShown() then
+			opacityButton:SetPoint("LEFT", resetGrid, "RIGHT", 8, 0)
+		else
+			opacityButton:SetPoint("BOTTOMLEFT", PAD, 10)
+		end
+		opacityButton:SetShown(target.opacity ~= nil)
+		PaintOpacity()
 		local test = ns.CompileRule(text)
 		done:SetEnabled(not text:find("%S") or test ~= nil)
 		-- (Only for a rule that reads: an unfinished one has its error in the readout.)
@@ -1427,4 +1472,5 @@ function BuildEditor()
 	editor.box, editor.pane, editor.scroll, editor.readout, editor.sugg = box, pane, scroll, readout, sugg
 	editor.catButtons, editor.unitButtons, editor.chips, editor.verdict = catButtons, unitButtons, chips, verdict
 	editor.done, editor.resetGrid, editor.followButton, editor.find = done, resetGrid, followButton, find
+	editor.opacityButton = opacityButton -- (Dev/HiddenAlphaTest.lua)
 end

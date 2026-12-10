@@ -544,6 +544,25 @@ function ns.GridRow(kit, parent, labelWidth, layout, spec)
 		Changed()
 	end
 
+	-- Its own Opacity while hidden (db.rowHiddenAlpha, 0-1; nil: the CineMode
+	-- tab's, or the row it follows's), picked in the rule editor.
+	local function OwnOpacity()
+		local own = spec.hiddenAlpha and ns.GetDB().rowHiddenAlpha
+		return own and own[spec.hiddenAlpha.key()]
+	end
+	local function SetOwnOpacity(value)
+		ns.GetDB().rowHiddenAlpha[spec.hiddenAlpha.key()] = value
+		ns.BumpSettings()
+		Changed()
+	end
+	-- (Its rule's tooltip: the line for an opacity of its own.)
+	local function AddOpacityLine()
+		local own = OwnOpacity()
+		if own then
+			GameTooltip:AddLine((L["Opacity while hidden: %d%%"]):format(math.floor(own * 100 + 0.5)), 1, 0.82, 0, true)
+		end
+	end
+
 	-- The rule: in text mode, shown where Always and the dropdowns were (a
 	-- click opens the editor), its edge red while it doesn't read (the
 	-- ticks decide then); Edit opens the editor, Grid puts it back.
@@ -584,6 +603,11 @@ function ns.GridRow(kit, parent, labelWidth, layout, spec)
 				ResetToGrid = function() SetRule(nil) Changed() end,
 				follow = spec.follow and ns.GRID_MENUS and { key = spec.follow.key(), choices = spec.follow.choices,
 					leader = Leader, set = SetLeader } or nil,
+				-- (Opacity while hidden: its own, or the CineMode tab's. Rows with
+				-- frames CineMode fades only, Frames.lua ns.RowFadesFrames.)
+				opacity = spec.hiddenAlpha and ns.RowFadesFrames and ns.RowFadesFrames(spec.hiddenAlpha.key())
+					and { own = OwnOpacity, set = SetOwnOpacity, master = function() return ns.GetDB().hiddenAlpha or 0 end }
+					or nil,
 			}
 		end
 		ruleText:SetScript("OnClick", function() ns.OpenRuleEditor(Target()) end)
@@ -593,6 +617,7 @@ function ns.GridRow(kit, parent, labelWidth, layout, spec)
 				GameTooltip:SetText(L["Follow"], FOLLOW_COLOR[1], FOLLOW_COLOR[2], FOLLOW_COLOR[3])
 				GameTooltip:AddLine((L["Follows %s and shows when it does."])
 					:format(LeaderLabel(Leader())), 1, 1, 1, true)
+				AddOpacityLine()
 				GameTooltip:AddLine(L["Click to open the editor."], 0.8, 0.8, 0.8, true)
 				GameTooltip:Show()
 				return
@@ -606,6 +631,7 @@ function ns.GridRow(kit, parent, labelWidth, layout, spec)
 				GameTooltip:AddLine((rule.grid and L["Not finished: %s. The dropdowns decide until it is."]
 					or L["Not finished: %s. Its ticks decide until it is."]):format(err), 1, 0.38, 0.38, true)
 			end
+			AddOpacityLine()
 			GameTooltip:AddLine(L["Click to open the editor."], 0.8, 0.8, 0.8, true)
 			GameTooltip:Show()
 		end)
@@ -646,6 +672,7 @@ function ns.GridRow(kit, parent, labelWidth, layout, spec)
 					GameTooltip:AddLine(ns.ColoredRule(spec.liveRule()), 1, 1, 1, true)
 				end
 				GameTooltip:AddLine(L["Opens the rule editor for more options than the dropdowns have."], 0.8, 0.8, 0.8, true)
+				AddOpacityLine()
 			elseif rule.grid then
 				-- (Its second answer is the ticks when it reads, why not only when it doesn't.)
 				local isAlways, why = ns.ReadGridRule(text, rule.grid)
@@ -959,7 +986,7 @@ function ns.GridTable(content, columnTop, rows, kit)
 		for k, v in pairs(item.opts or {}) do opts[k] = v end
 		if not item.alwaysOnly then
 			-- (frameRules too: its rule. Left out, Reset page kept a row's rule.)
-			for _, list in ipairs({ "calmShow", "quietShow", "camShow", "rowFollow", "frameRules" }) do
+			for _, list in ipairs({ "calmShow", "quietShow", "camShow", "rowFollow", "frameRules", "rowHiddenAlpha" }) do
 				kit.RecordKey(content, list)
 				kit.RecordRow(content, list, item.key)
 			end
@@ -992,6 +1019,7 @@ function ns.GridTable(content, columnTop, rows, kit)
 		if not item.alwaysOnly then
 			spec.menus = parts.menus
 			spec.follow = { key = Key, choices = Choices }
+			spec.hiddenAlpha = { key = Key }
 			spec.rule = { key = Key, label = function() return item.label end, grid = parts.grid,
 				words = parts.words, apply = parts.apply }
 		end

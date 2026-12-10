@@ -52,6 +52,7 @@ local PROFILE_TABLES = {
 	"cooldownRowSettings", -- (the grid's Look: profiles skipped it, audit 2026-11-22)
 	"frameRules", -- (none in any built-in profile: each starts with no Custom Visibility Rules)
 	"rowFollow", -- (the grids' Follow: which row each follows; Cinema's mana bar its resource bar)
+	"rowHiddenAlpha", -- (a row's own Opacity while hidden, its Rule editor: Frames.lua ns.RowHiddenAlpha)
 	"tankHide", "healerHide", "damageHide", -- (the old Roles column's: loaded to become rules, ns.MigrateRoleHides)
 	"markNames", -- (the Nameplates page's rows' own names)
 	"cameraRows", -- (the Cameras page's rows: CameraRows.lua)

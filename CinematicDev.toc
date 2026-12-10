@@ -488,6 +488,7 @@ Dev\TooltipGoneTest.lua
 Dev\AhDressUpTest.lua
 Dev\BarTaintCatch.lua
 Dev\BarTaintTest.lua
+Dev\HiddenAlphaTest.lua
 Dev\DrunkCamTest.lua
 Dev\ManaVisionTest.lua
 Dev\VitalsFlashTest.lua

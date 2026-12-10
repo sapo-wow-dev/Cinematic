@@ -113,6 +113,7 @@ local DEFAULTS = {
 	fadeOutTime = 1.5,        -- every fade out, in fights and after them (once the Calm Timer is over) too
 	fadeInTime = 1.5,
 	combatFadeInTime = 0.2,   -- ...for fades in during a fight (the UI coming back as it starts)
+	hiddenAlpha = 0,          -- Opacity while hidden: how much of what CineMode hides still shows (0-1); a row's own: rowHiddenAlpha
 	letterbox = true,
 	letterboxPage = true,  -- the Letterbox page's Enable Page (off: no bars; tintPage: the Tint page's)
 	tintPage = true,
@@ -6552,6 +6553,7 @@ function ns.EnsureTables()
 		if ns.db.frameRules[key] == nil then ns.db.frameRules[key] = rule end
 	end
 	ns.db.rowFollow = ns.db.rowFollow or {} -- row key -> the row it follows (a grid's Follow column)
+	ns.db.rowHiddenAlpha = ns.db.rowHiddenAlpha or {} -- row key -> its own Opacity while hidden, 0-1 (its Rule editor)
 	ns.db.markNames = ns.db.markNames or {} -- Nameplates page row id -> a name of your own for it
 	ns.db.cameraRows = ns.db.cameraRows or {} -- the Cameras page's rows (CameraRows.lua)
 	-- Vitals Vision: players' versions of its themes, and their own (LowHealth.lua)

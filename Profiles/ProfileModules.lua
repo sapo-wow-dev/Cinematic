@@ -42,7 +42,7 @@ local KEY_ADDRESSES = {
 }
 -- Lists whose rows go with the same rows of the grids: a row's rule, or the
 -- row it follows, is where that row is.
-local ROW_RULE_LISTS = { frameRules = true, rowFollow = true }
+local ROW_RULE_LISTS = { frameRules = true, rowFollow = true, rowHiddenAlpha = true }
 
 -- Switches cameras off: the scenes that play them ticked off, each keeping
 -- its camera, so a camera is always in a scene to tick on and try.

@@ -427,6 +427,11 @@ local function ApplyAlpha(entry)
 		secret = select(2, TakeOwnAlpha(entry))
 	end
 	local visual = VisualAlpha(entry)
+	-- (Opacity while hidden: from its floor up, ns.UpdateHiddenFloor. Not a
+	-- nested frame's: it's at full, its parent's fade shows it.)
+	if entry.hiddenFloor and not entry.nested and not entry.shrunk then
+		visual = entry.hiddenFloor + (1 - entry.hiddenFloor) * visual
+	end
 	-- The raid frames dim members out of range with an alpha that reads back
 	-- secret on retail: it can't be faded relative to, but while they're
 	-- fully up it's left as it is (written over, every member looked in range).
@@ -2313,7 +2318,8 @@ function ns.SetEntryAlpha(entry, alpha)
 	if alpha > 0 and entry.frame == Minimap and ns.EndCursorSweep then ns.EndCursorSweep(alpha) end
 	entry.alpha = alpha
 	ns.NoteEntryAlpha(entry, alpha)
-	ns.UpdateEntryClicks(entry, alpha)
+	-- (Faint, Opacity while hidden: still takes clicks.)
+	ns.UpdateEntryClicks(entry, entry.hiddenFloor and ns.DrawnAlpha(entry, alpha) or alpha)
 	if entry.shrinkWhenFaded then
 		if alpha > 0 then
 			-- (Blocked in combat: it stays shrunk, and grows back once the fight ends.)
@@ -15772,7 +15778,7 @@ function tickTables.DirtyWalk(entries, whole, now, ownPartyRows)
 			walk[#walk + 1] = entry
 		elseif stood == 0 then
 			ReapplyIfChanged(entry)
-			ns.UpdateEntryClicks(entry, 0)
+			ns.UpdateEntryClicks(entry, entry.hiddenFloor or 0)
 		end
 	end
 	counts.walked, counts.left = counts.walked + #walk, counts.left + #entries - #walk
@@ -15792,6 +15798,102 @@ function tickTables.DirtyWhy(cinematic, odd, listMoved, input)
 	end
 	if listMoved then return "the combat list" end
 	if input then return tickTables.DIRTY_INPUTS[input] or "?" end
+end
+
+-- Opacity while hidden (CineMode tab: db.hiddenAlpha; a row's own in its
+-- Rule editor: db.rowHiddenAlpha, row key -> 0-1): how much of a frame
+-- CineMode hides still shows. Kept on the entry (entry.hiddenFloor, nil for
+-- none) and drawn by ApplyAlpha: entry.alpha still says 0 = hidden, so all
+-- that goes by it (clicks aside, hover, peeks, the kept-faded check) is as
+-- it was. A row with none of its own takes the row it follows's, then the
+-- CineMode tab's. Never for what must be gone, not just CineMode's hiding:
+-- the shrunk minimap, frames drawn by the game's secret curves, stand-ins
+-- read by other frames, unused swing bars, a frame key's hide, Immersive,
+-- Edit Mode, a layout change and a profile's preview. The death fade keeps
+-- it (the user, 2026-12-10). Asked per frame a pass, only while something
+-- is set: a table read or two, nothing made.
+-- (On tickTables and ns, not locals: this file is at the 200 locals cap.)
+tickTables.hiddenRowOf = setmetatable({}, { __mode = "k" }) -- entry -> its grid row key, or false
+function tickTables.HiddenRow(entry)
+	local rowOf = tickTables.hiddenRowOf
+	if tickTables.hiddenRowVersion ~= ns.managedVersion then
+		wipe(rowOf)
+		tickTables.hiddenRowVersion = ns.managedVersion
+	end
+	local key = rowOf[entry]
+	if key == nil then
+		key = false
+		-- (As Inspect finds it, UI/Why.lua: a row naming the frame, then its group.)
+		for _, item in ipairs(ns.COMBAT_SHOW) do
+			for _, name in ipairs(item.frames or NO_DEFAULTS) do
+				if name == entry.name then key = item.key break end
+			end
+			if key then break end
+		end
+		if not key then
+			for _, item in ipairs(ns.COMBAT_SHOW) do
+				for _, group in ipairs(item.groups or NO_DEFAULTS) do
+					if group == entry.group then key = item.key break end
+				end
+				if key then break end
+			end
+		end
+		rowOf[entry] = key
+	end
+	return key or entry.row
+end
+-- (A row's opacity while hidden, 0-1: its own, the row it follows's, or
+-- the CineMode tab's. For the menus too.)
+function ns.RowHiddenAlpha(key)
+	local db = ns.db
+	local own = db.rowHiddenAlpha
+	local value = key and own and own[key]
+	if value == nil and key and own and next(own) ~= nil then
+		local leader = ns.FollowKey(key)
+		if leader ~= key then value = own[leader] end
+	end
+	return value or db.hiddenAlpha or 0
+end
+function ns.UpdateHiddenFloor(entry, target, allowed)
+	local floor
+	local db = ns.db
+	if allowed and (target < 1 or entry.alpha < 1) and ((db.hiddenAlpha or 0) > 0 or next(db.rowHiddenAlpha) ~= nil)
+		and not ns.layoutFadeUntil and not ns.previewRows and not entry.shrinkWhenFaded
+		and not entry.manaSecret and not entry.standInSecret
+		and entry.frame ~= personalPower.standIn and entry.frame ~= personalPower.healthStandIn
+		and entry.frame ~= artStandIn
+		and not (entry.group == "swing" and ns.IsSwingBarUnused(entry.name))
+		and not (ns.frameForceOn and ns.FrameForced(entry) == "hide") then
+		if entry.drift == nil then entry.drift = entry.frame.CinematicDrift or false end
+		if not entry.drift then
+			floor = ns.RowHiddenAlpha(tickTables.HiddenRow(entry))
+			if floor <= 0 then floor = nil elseif floor > 1 then floor = 1 end
+		end
+	end
+	-- (On its way up it keeps the floor it had: out of CineMode the faint
+	-- bars fade up from it, not dip first. Offline hiddenalpha.lua.)
+	if not floor and entry.hiddenFloor and target > entry.alpha then return end
+	if floor ~= entry.hiddenFloor then
+		entry.hiddenFloor = floor
+		-- (Drawn again now: a frame kept hidden isn't, till something moves it.)
+		if entry.alpha < 1 then ns.SetEntryAlpha(entry, entry.alpha) end
+	end
+end
+-- (Whether a row has frames CineMode fades: the rule editor's Opacity
+-- while hidden is for those rows only. On opening it: a walk of the frames.)
+function ns.RowFadesFrames(key)
+	if not key then return false end
+	for _, entry in ipairs(ns.managed) do
+		if tickTables.HiddenRow(entry) == key then return true end
+	end
+	return false
+end
+-- (What's on the screen for a frame's fade: its floor up to full.)
+function ns.DrawnAlpha(entry, alpha)
+	local floor = entry.hiddenFloor
+	alpha = alpha or entry.alpha
+	if floor then return floor + (1 - floor) * alpha end
+	return alpha
 end
 
 function ns.UpdateFrames(cinematic, elapsed)
@@ -16498,6 +16600,9 @@ function ns.UpdateFrames(cinematic, elapsed)
 		end
 		-- (Its target, for the dirty set: it stands while nothing it goes by moves.)
 		entry.dirtyTarget = target
+		-- (Opacity while hidden: how much of it still shows while hidden,
+		-- drawn by ApplyAlpha. The death fade keeps it; Immersive and Edit Mode don't.)
+		ns.UpdateHiddenFloor(entry, target, (cinematic or deathFade) and not immersive and not editingLayout)
 		-- (/cine debug framepass: a frame whose target keeps flipping between
 		-- passes, which keeps the pass from settling.)
 		if clock and ns.framePassTimes then
@@ -16595,7 +16700,7 @@ function ns.UpdateFrames(cinematic, elapsed)
 				ReapplyIfChanged(entry)
 			end
 			-- (Each tick: after a fight, and in and out of Edit Mode, nothing else calls it.)
-			ns.UpdateEntryClicks(entry, 0)
+			ns.UpdateEntryClicks(entry, entry.hiddenFloor or 0)
 			if clock then
 				local t, mark = tickTables.passTimes, clock()
 				t.aKept, t.mark = t.aKept + mark - t.mark, mark
@@ -16659,7 +16764,7 @@ function ns.UpdateFrames(cinematic, elapsed)
 			t.aCurve, t.mark = t.aCurve + mark - t.mark, mark
 		end
 		if NEVER_NESTED[entry.name] and entry.group == "chat" then
-			chatButtonsAlpha = math.max(chatButtonsAlpha or 0, entry.alpha)
+			chatButtonsAlpha = math.max(chatButtonsAlpha or 0, ns.DrawnAlpha(entry))
 			tickTables.chatButtons[#tickTables.chatButtons + 1] = entry
 		end
 		-- A chat window up just for a message: its background only where the
