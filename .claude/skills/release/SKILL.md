@@ -1,6 +1,6 @@
 ---
 name: release
-description: The user typed /release. Gather everything uncommitted in C:\dev\Cinematic, run the checks, audit all shipped code since the last release (one subagent per area) and raise every change existing players could notice as a flag for the user, review it (with `full`, also find missing translations and guidebook updates), and stop for the user's review; on their go-ahead, commit it in player-readable commits, push, tag the next version and push the tag (the GitHub Action uploads to CurseForge).
+description: The user typed /release. After a /checkup with nothing changed since, only commit by its plan, push and tag (under 5 min). Otherwise gather everything uncommitted in C:\dev\Cinematic, run the checks, audit all shipped code since the last release (one subagent per area) and raise every change existing players could notice as a flag for the user, review it (with `full`, also find missing translations and guidebook updates), and stop for the user's review; on their go-ahead, commit it in player-readable commits, push, tag the next version and push the tag (the GitHub Action uploads to CurseForge).
 argument-hint: "[quick|full] [game] [version, default next patch] [anything to leave out or note]"
 disable-model-invocation: true
 ---
@@ -56,6 +56,31 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
    - Latest tag: `git tag --sort=-v:refname | head -1`. Next version = last
      number + 1 (v2.0.7 -> v2.0.8) unless the user gave one.
    - `git status --short`, `git diff --stat`, and the untracked files.
+
+1a. **After a checkup** (the user, 2026-12-10: "if i run checkup then a
+   release after i should expect the release to take less than 5 mins").
+   `python -I Tools/release-audit.py since` (the last checkup's end
+   snapshot E; ~1 s) and read `Tools/.cache/release-plan.md`:
+   - **Fast path**: `since` says `unchanged`, the plan's `snapshot:` is E,
+     its checks `all passed on E`, `base` lists nothing still open, and no
+     `full` or `game`. The checkup was this release's phase 1 and its
+     review: skip steps 2-9b, no stop (typing /release is the go, as in
+     quick). Version: the plan's, unless the latest tag moved past it
+     (then the next one, and say so). Do steps 10 (the plan's What's new
+     entries, into their commit), 13 (the plan's commits, every one with
+     `CINE_QUICK_CHECKS=1` but the last, which runs the full hook), 14 and
+     15. If `since` stops saying `unchanged` before step 13 (another
+     session), leave the fast path for the changed one below.
+   - **Changed**: phase 1 on the change only, the saved plan as its start:
+     step 2 for new untracked files; step 3's checks again only when a
+     changed file is code, a check or test, or a baseline (not docs/ or
+     `.md` alone: say "checks: ~13 min" when you start them); steps 4 and
+     4a from E (`areas <E>`, `impact <E>`; the upgrade check's lines the
+     checkup decided stay decided); step 7 adds the changed files to the
+     plan's commits; step 8 reviews only the change and anything still open.
+   - **Stale or no plan** (no checkup since the tag, E's commit rebased
+     away, or a plan for another snapshot): the full release below.
+   Say in one line which it is.
 
 2. **Untracked files.** For each new file decide: part of the release, a dev
    tool, or junk. A new `.lua` must be listed in `Cinematic.toc` and/or
@@ -175,8 +200,10 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
    The whole release, not only what's uncommitted: commits made between
    releases were never reviewed by one. **Checkups first**:
    `python -I Tools/release-audit.py base` prints (line 1) where to start:
-   the end of the last `/checkup` since the tag (its commits were already
-   read and decided), else the tag; then what checkups left open. Say in
+   the end of the last `/checkup` since the tag (its commits and the
+   uncommitted work it read were already read and decided: the end is a
+   snapshot of the whole tree, so `areas` from it shows only what came
+   after), else the tag; then what checkups left open. Say in
    the review which it is. Only what ships counts:
    `python -I Tools/release-audit.py areas <base> --out <scratchpad>/release-audit`
    writes one diff per area (a big area in parts), with the commits since
@@ -399,8 +426,11 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
 
 15. **Report**: the version, the commits (`git log --oneline <prev tag>..`),
     what's left uncommitted, if anything, and the timeline
-    (`python -I Tools/release-log.py show vX.Y.Z`: work and waiting). If a commit answers a GitHub
+    (`python -I Tools/release-log.py show vX.Y.Z`: work and waiting; a
+    fast-path release over 5 min of work: say which step took it). If a commit answers a GitHub
     issue, offer a short draft reply for it and leave the issue open.
+    Then drop the checkups' snapshot refs (the new tag is the next base):
+    `git for-each-ref --format="%(refname)" refs/checkups | xargs -r -n1 git update-ref -d`.
 
 ## Quick release (`/release quick`)
 

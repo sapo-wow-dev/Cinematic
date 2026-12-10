@@ -4,6 +4,8 @@ repo root:
     python -I Tools/release-audit.py areas [REF [NEW]] [--out DIR]
     python -I Tools/release-audit.py impact [REF [NEW]]
     python -I Tools/release-audit.py base
+    python -I Tools/release-audit.py snapshot
+    python -I Tools/release-audit.py since [SNAPSHOT]
     python -I Tools/release-audit.py selftest
 
 REF is the last release (default: the latest tag), NEW a commit (default: the
@@ -22,8 +24,21 @@ base     where the release audit starts: the end of the last checkup
          (/checkup, Tools/checkups.md) when it is since the latest
          tag and still in this branch's history, else the tag. Line 1 is
          the ref alone; then which checkup, and every finding still open
-         and flag still to decide from the checkups since the tag.
-impact   what this release could change for players who already have it,
+         and flag still to decide from the checkups since the tag. A
+         checkup's end may be a snapshot (below): it counts while the commit
+         it was taken on is still in the history.
+snapshot the working tree as it is now (uncommitted and untracked files too,
+         .gitignore'd ones not) saved as a commit on top of HEAD, kept by
+         refs/checkups/<hash> (local, never pushed). /checkup ends with one:
+         it is what the checkup read and checked, so the release diffs from
+         it (areas, impact) and reads only what came after. Built in a copy
+         of the index: the shared one is never touched. Prints the hash.
+since    what changed in the working tree since SNAPSHOT (default: the last
+         checkup's end), Tools/checkups.md left out (the checkup commits it
+         after its snapshot). Last line: "since <hash>: unchanged" or
+         "since <hash>: N files changed"; "stale" when its commit left the
+         history (a rebase) and the release starts from the tag again.
+impact  what this release could change for players who already have it,
          beyond their saved settings (Tools/upgrade-check.py does those):
            LABEL GONE    player text (L["..."]) the old code shows and the
                          new doesn't: a renamed or removed option, page or
@@ -190,11 +205,16 @@ def parse_checkups(text):
     return out
 
 
-def checkup_base(checkups, tag, is_ancestor):
+def checkup_base(checkups, tag, is_ancestor, is_snapshot=lambda ref: False):
     """(ref to audit from, that checkup or None, still-open items of every checkup since the tag)."""
     # (A checkup ending at the tag's own commit counts: a release writes what it
     # leaves open there, so it reaches the next release. 2026-12-09, v2.1.49.)
-    since = [c for c in checkups if is_ancestor(tag, c["end"]) and is_ancestor(c["end"], "HEAD")]
+    # A snapshot end is never in HEAD's history itself: the commit it was taken
+    # on is what has to be (2026-12-10, /checkup reads the uncommitted work too).
+    def on(ref):
+        return ref + "^" if is_snapshot(ref) else ref
+
+    since = [c for c in checkups if is_ancestor(tag, on(c["end"])) and is_ancestor(on(c["end"]), "HEAD")]
     pending = [(c["date"], i[2]) for c in since for i in c["items"]
                if (i[0], i[1]) in (("finding", "open"), ("flag", "ask"))]
     if not since:
@@ -207,10 +227,81 @@ def git_is_ancestor(a, b):
                           capture_output=True).returncode == 0
 
 
+SNAPSHOT_SUBJECT = "checkup snapshot"
+SKIP_SINCE = (CHECKUPS,)
+
+
+def git_is_snapshot(ref):
+    code, out = git("log", "-1", "--format=%s", ref, "--")
+    return code == 0 and out.startswith(SNAPSHOT_SUBJECT)
+
+
+def worktree_tree():
+    """The working tree as a git tree id, built in a copy of the index (the shared one untouched)."""
+    _, index = git("rev-parse", "--git-path", "index")
+    index = os.path.join(ROOT, index.strip())
+    tmp_dir = os.path.join(ROOT, "Tools", ".cache")
+    os.makedirs(tmp_dir, exist_ok=True)
+    tmp = os.path.join(tmp_dir, "snapshot-index")
+    if os.path.exists(index):
+        shutil.copyfile(index, tmp)  # its stat cache: only changed files get hashed
+    env = dict(os.environ, GIT_INDEX_FILE=tmp)
+    try:
+        for args in (["add", "-A", "--", "."], ["write-tree"]):
+            r = subprocess.run(["git"] + args, cwd=ROOT, env=env, capture_output=True, text=True)
+            if r.returncode != 0:
+                sys.exit("release-audit: git %s failed: %s" % (" ".join(args), r.stderr.strip()))
+        return r.stdout.strip()
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+
+
+def cmd_snapshot(args):
+    import datetime
+    tree = worktree_tree()
+    code, out = git("commit-tree", tree, "-p", "HEAD", "-m",
+                    "%s %s" % (SNAPSHOT_SUBJECT, datetime.date.today().isoformat()))
+    if code != 0:
+        sys.exit("release-audit: commit-tree failed")
+    commit = out.strip()
+    _, short = git("rev-parse", "--short", commit)
+    short = short.strip()
+    git("update-ref", "refs/checkups/" + short, commit)
+    print(short)
+
+
+def last_checkup_end():
+    cs = parse_checkups(Tree(None).read(CHECKUPS))
+    return cs[-1]["end"] if cs else None
+
+
+def cmd_since(args):
+    snap = args[0] if args else last_checkup_end()
+    if not snap or git("rev-parse", "--verify", "-q", snap + "^{commit}")[0] != 0:
+        print("since %s: stale (no such commit): the release starts from the tag" % snap)
+        return
+    on = snap + "^" if git_is_snapshot(snap) else snap
+    if not git_is_ancestor(on, "HEAD"):
+        print("since %s: stale (its commit left the history): the release starts from the tag" % snap)
+        return
+    _, out = git("diff", "--name-status", "--no-renames", snap, worktree_tree())
+    lines = [l for l in out.splitlines() if l.split("\t", 1)[-1] not in SKIP_SINCE]
+    ship = set(shipped(Tree(None))) | set(shipped(Tree(snap)))
+    for l in lines:
+        path = l.split("\t", 1)[-1]
+        print("  %s  %s%s" % (l.split("\t")[0], path, "  (ships)" if path in ship else ""))
+    if not lines:
+        print("since %s: unchanged" % snap)
+    else:
+        print("since %s: %d files changed, %d that ship"
+              % (snap, len(lines), sum(1 for l in lines if l.split("\t", 1)[-1] in ship)))
+
+
 def cmd_base(args):
     tag = args[0] if args else latest_tag()
     text = Tree(None).read(CHECKUPS)
-    ref, c, pending = checkup_base(parse_checkups(text), tag, git_is_ancestor)
+    ref, c, pending = checkup_base(parse_checkups(text), tag, git_is_ancestor, git_is_snapshot)
     print(ref)
     if c:
         print("checkup base: %s, the end of the checkup of %s (%s..%s); the release audit reads %s.. only"
@@ -427,18 +518,36 @@ def selftest():
     ref, c, _ = checkup_base(cs, "HEAD", anc)
     check("base: no checkup since a newer tag -> the tag", ref == "HEAD" and c is None)
     check("base: no record -> the tag", checkup_base(parse_checkups(None), "v1", anc)[0] == "v1")
+    # A checkup that read the uncommitted work ends at a snapshot: a commit off
+    # the history whose parent (the HEAD it was taken on) is in it.
+    snaps = cs + parse_checkups("## 2026-12-08 ccc..snap1\n- [flag ask] Read with the uncommitted work\n")
+    is_snap = lambda r: r.startswith("snap")
+
+    def anc_s(a, b):
+        under = {"snap1^": "ccc", "snap2^": "gone"}
+        return anc(under.get(a, a), under.get(b, b))
+
+    ref, c, pending = checkup_base(snaps, "v1", anc_s, is_snap)
+    check("base: a snapshot end counts while the commit under it is in the history",
+          ref == "snap1" and c["date"] == "2026-12-08" and pending[-1][1] == "[flag ask] Read with the uncommitted work")
+    ref, _, _ = checkup_base(snaps, "v1", anc_s)
+    check("base: the same end not known as a snapshot is off the history -> the checkup before", ref == "ccc")
+    ref, _, _ = checkup_base(parse_checkups("## 2026-12-08 ccc..snap2\n"), "v1", anc_s, is_snap)
+    check("base: a snapshot whose commit was rebased away -> the tag", ref == "v1")
     print("release-audit selftest: %s" % ("all passed" if not fails else "%d FAILED" % len(fails)))
     return not fails
 
 
 def main():
     args = sys.argv[1:]
-    if not args or args[0] not in ("areas", "impact", "base", "selftest"):
+    cmds = {"areas": cmd_areas, "impact": cmd_impact, "base": cmd_base, "snapshot": cmd_snapshot,
+            "since": cmd_since}
+    if not args or args[0] not in list(cmds) + ["selftest"]:
         print(__doc__)
         sys.exit(2)
     if args[0] == "selftest":
         sys.exit(0 if selftest() else 1)
-    {"areas": cmd_areas, "impact": cmd_impact, "base": cmd_base}[args[0]](args[1:])
+    cmds[args[0]](args[1:])
 
 
 if __name__ == "__main__":
