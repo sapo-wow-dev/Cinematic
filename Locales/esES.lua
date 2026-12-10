@@ -10045,6 +10045,10 @@ L["December"] = "Diciembre"
 L["October"] = "Octubre"
 L["Turn on the Profiler page and record some of your usual play, including a fight. Then click Copy report there and send it with your bug report."] = "Activa la página Perfilador y graba un rato de tu juego habitual, con algún combate. Luego haz clic en Copiar informe allí y envíalo con tu informe de error."
 
+-- What's new: Forever Immersion support
+L["Forever Immersion support"] = "Compatibilidad con Forever Immersion"
+L["Cinematic and Forever Immersion no longer fight over your UI, which made it flicker. A new UI fading row on Addon Conflicts picks which one fades your HUD."] = "Cinematic y Forever Immersion ya no se disputan tu interfaz, lo que la hacía parpadear. Una nueva fila UI fading en Conflictos de addons permite elegir cuál de los dos desvanece tu HUD."
+
 -- What's new: Keep your chat tab
 L["Keep your chat tab"] = "Conserva tu pestaña de chat"
 L["Tick Keep the chat tab picked on the Quality of life page and the chat tab you had picked, like a tab of your own for trade or channels, is picked again after a reload or login."] = "Marca Mantener la pestaña de chat elegida en la página Calidad de vida y la pestaña de chat que tenías elegida, como una propia para comercio o canales, se vuelve a elegir tras recargar o entrar."
