@@ -581,6 +581,10 @@ local function PutBack(extra)
 		for _, addon in ipairs(extra.addonsEnabled) do pcall(C_AddOns.DisableAddOn, addon) end
 		if C_AddOns.SaveAddOns then pcall(C_AddOns.SaveAddOns) end
 	end
+	if type(extra.addonsDisabled) == "table" and C_AddOns and C_AddOns.EnableAddOn then
+		for _, addon in ipairs(extra.addonsDisabled) do pcall(C_AddOns.EnableAddOn, addon) end
+		if C_AddOns.SaveAddOns then pcall(C_AddOns.SaveAddOns) end
+	end
 	-- (Round I: the main tab's channels back, the spam tab closed.)
 	if type(extra.rowsWas) == "table" and ns.db.chatPeekChannelList then
 		for name, was in pairs(extra.rowsWas) do ns.db.chatPeekChannelList[name] = Value(was) end
@@ -696,7 +700,20 @@ local steps = {
 		if not (addons and addons.GetAddOnInfo and addons.EnableAddOn) then
 			return r:Skip("no C_AddOns on this client")
 		end
-		local want = { "Prat-3.0", "BetterBlizzFrames", "LFG - How It Should Be" }
+		-- (LayerSwap: Papyrus's /cine log has 1.14.80. It joins a hidden
+		-- channel of its own and drops its lines with a chat filter, and joins
+		-- or leaves channels as you play. LayerSwap Stealth, installed with
+		-- it here, isn't theirs: off for the run.)
+		local want = { "Prat-3.0", "BetterBlizzFrames", "LFG - How It Should Be", "LayerSwap" }
+		local notTheirs = { "LayerSwapStealth" }
+		local offNow = {}
+		for _, addon in ipairs(notTheirs) do
+			if addons.GetAddOnInfo(addon) and addons.IsAddOnLoaded(addon) then
+				addons.DisableAddOn(addon)
+				offNow[#offNow + 1] = addon
+			end
+		end
+		if #offNow > 0 then r:Keep("addonsDisabled", offNow) end
 		local loaded, off, missing = {}, {}, {}
 		for _, addon in ipairs(want) do
 			local name = addons.GetAddOnInfo(addon)
@@ -709,14 +726,36 @@ local steps = {
 			end
 		end
 		if #missing > 0 then r:Log("not installed here: " .. table.concat(missing, ", ")) end
-		if #off == 0 then
+		if #off == 0 and #offNow == 0 then
+			-- (The chat filters in the order they run: one that returns true
+			-- stops the rest, so a line LayerSwap drops never reaches ours.)
+			local GetFilters = (ChatFrameUtil and ChatFrameUtil.GetMessageEventFilters) or rawget(_G, "ChatFrame_GetMessageEventFilters")
+			local order = {}
+			local ok, filters = pcall(GetFilters, "CHAT_MSG_CHANNEL")
+			if ok and type(filters) == "table" then
+				for i, fn in ipairs(filters) do
+					local where = debug and debug.getinfo and select(2, pcall(debug.getinfo, fn, "S"))
+					if type(where) ~= "table" then where = nil end
+					order[#order + 1] = ("%d %s"):format(i, tostring(where and where.short_src or fn):match("AddOns[/\\]([^/\\]+)") or "?")
+				end
+			end
+			r:Log("CHAT_MSG_CHANNEL filters in order: " .. (#order > 0 and table.concat(order, ", ") or "can't read"))
+			local channels = { GetChannelList() }
+			r:Log("channels joined: " .. table.concat((function()
+				local t = {}
+				for i = 1, #channels do if type(channels[i]) ~= "boolean" then t[#t + 1] = tostring(channels[i]) end end
+				return t
+			end)(), " "))
 			return r:Verdict(#loaded > 0, "loaded: " .. table.concat(loaded, ", "))
 		end
 		-- (No character argument, then SaveAddOns: rule forever.addons.enable-no-character.)
 		for _, addon in ipairs(off) do addons.EnableAddOn(addon) end
 		if addons.SaveAddOns then pcall(addons.SaveAddOns) end
-		r:Keep("addonsEnabled", off)
-		r:WaitFor(("Click Reload. %s come on for this test and go off again when it ends."):format(table.concat(off, ", ")),
+		if #off > 0 then r:Keep("addonsEnabled", off) end
+		local changed = {}
+		for _, a in ipairs(off) do changed[#changed + 1] = a .. " on" end
+		for _, a in ipairs(offNow) do changed[#changed + 1] = a .. " off" end
+		r:WaitFor(("Click Reload. For this test: %s; put back when it ends."):format(table.concat(changed, ", ")),
 			{ buttons = { { kind = "reload" } }, check = function() return false end })
 	end },
 	{ key = "I", title = "round I", run = Round("I") },
@@ -900,6 +939,17 @@ local steps = {
 					tostring(e.windowLine)))
 			end
 		end
+		-- (Lines our filter saw that no tab line was: a LayerSwap hub line its
+		-- own filter didn't stop first, say.)
+		local onTab, others = {}, 0
+		for _, e in ipairs(lines) do if e.text then onTab[e.text] = true end end
+		for text, list in pairs(calls) do
+			if not onTab[text] and not text:find("^Cinetest") then
+				others = others + 1
+				if others <= 8 then r:Log(("  J: filter saw a line not on the tab: %q [%s]"):format(text:sub(1, 80), table.concat(list, ", "))) end
+			end
+		end
+		r:Log(("J: %d other line(s) went through our filter"):format(others))
 		if #lines == 0 then return r:Skip("no real channel line landed in the spam tab in 90 s (a quiet spot)") end
 		r:Verdict(#wrong == 0 and held > 0, ("J: %d of %d real lines on the spam tab did as their row says (%d should come up)%s")
 			:format(right, #lines, held, #wrong > 0 and (" (wrong: " .. table.concat(wrong, ", ") .. ")") or ""))
