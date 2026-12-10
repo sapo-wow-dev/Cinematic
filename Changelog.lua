@@ -11,6 +11,12 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-10", page = "Shoulder Cam", title = "Your own size per form",
+		text = "The Shoulder Cam's Calibrate tab now lists Your forms, the one you're in first. Give a form or mount " ..
+			"its own Horizontal and Vertical offsets, or type its size, over the page's sliders." },
+	{ date = "2026-12-10", page = "Gamepad", client = "forever", title = "Shoulder Cam with the gamepad UI",
+		text = "The Shoulder Cam now works with WoW Forever's gamepad UI on, and the gamepad UI gets its own Edit Mode " ..
+			"layout (pick it on Gamepad Frames > Settings) and its own portrait and resource display settings." },
 	{ date = "2026-12-10", page = "Quality Settings", title = "Keep your chat tab",
 		text = "Tick Keep the chat tab picked on the Quality of life page and the chat tab you had picked, like a tab " ..
 			"of your own for trade or channels, is picked again after a reload or login." },

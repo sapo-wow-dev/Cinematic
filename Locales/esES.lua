@@ -10045,6 +10045,14 @@ L["December"] = "Diciembre"
 L["October"] = "Octubre"
 L["Turn on the Profiler page and record some of your usual play, including a fight. Then click Copy report there and send it with your bug report."] = "Activa la página Perfilador y graba un rato de tu juego habitual, con algún combate. Luego haz clic en Copiar informe allí y envíalo con tu informe de error."
 
+-- What's new: Your own size per form
+L["Your own size per form"] = "Tu propio tamaño por forma"
+L["The Shoulder Cam's Calibrate tab now lists Your forms, the one you're in first. Give a form or mount its own Horizontal and Vertical offsets, or type its size, over the page's sliders."] = "La pestaña Calibrar de la cámara al hombro ahora muestra Tus formas, primero la que tienes puesta. Dale a una forma o montura su propio desplazamiento horizontal y vertical, o escribe su tamaño, por encima de los controles de la página."
+
+-- What's new: Shoulder Cam with the gamepad UI
+L["Shoulder Cam with the gamepad UI"] = "Cámara al hombro con la interfaz de mando"
+L["The Shoulder Cam now works with WoW Forever's gamepad UI on, and the gamepad UI gets its own Edit Mode layout (pick it on Gamepad Frames > Settings) and its own portrait and resource display settings."] = "La cámara al hombro ya funciona con la interfaz de mando de WoW Forever, y la interfaz de mando tiene su propio diseño del Modo edición (elígelo en Marcos del mando > Ajustes) y sus propios ajustes de retrato y barra de recursos."
+
 -- What's new: Forever Immersion support
 L["Forever Immersion support"] = "Compatibilidad con Forever Immersion"
 L["Cinematic and Forever Immersion no longer fight over your UI, which made it flicker. A new UI fading row on Addon Conflicts picks which one fades your HUD."] = "Cinematic y Forever Immersion ya no se disputan tu interfaz, lo que la hacía parpadear. Una nueva fila UI fading en Conflictos de addons permite elegir cuál de los dos desvanece tu HUD."
