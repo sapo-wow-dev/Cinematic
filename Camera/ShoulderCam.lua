@@ -4655,6 +4655,14 @@ function ns.ShoulderYouShift()
 end
 
 local CAST_BAR_NAMES ={ "PlayerCastingBarFrame", "CastingBarFrame", "GamepadPlayerCastingBarFrame" }
+local CAST_BAR_SET = {}
+for _, name in ipairs(CAST_BAR_NAMES) do CAST_BAR_SET[name] = true end
+-- A cast bar seen shown since the load: only then is its place the game's.
+-- Retail's sits at UIParent's top left (0, 0) till your first cast puts it on
+-- the bottom container; the PRD lined up under that went to the screen's left
+-- edge (run qe142, the user 2026-12-10). Till then the PRD slides alone.
+-- Cost: one IsShown a look per cast bar until it's been seen, none after.
+local castShown = setmetatable({}, { __mode = "k" })
 -- The frames' part of the driver (below), a frame at a time: its own update
 -- loop till 2026-12-02. (Timed: 2026-11-28 profiler audit; a part of the
 -- driver's time since. /cine debug perf 9 times it alone: ns.ShoulderFollowStep.)
@@ -4719,7 +4727,7 @@ local FollowStep = ns.Profiled("Shoulder Cam follower", function(_, elapsed)
 		for _, name in ipairs(CAST_BAR_NAMES) do
 			local bar = _G[name]
 			local barEntry = type(bar) == "table" and followed[bar]
-			if barEntry and barEntry.homeX and Mover(bar) then
+			if barEntry and barEntry.homeX and castShown[bar] and Mover(bar) then
 				castX = barEntry.homeX
 				break
 			end
@@ -4750,6 +4758,12 @@ local FollowStep = ns.Profiled("Shoulder Cam follower", function(_, elapsed)
 					-- (A frame newly found: it may be what another hangs on.)
 					followRest.rewalk = true
 				end
+			end
+			-- (A cast bar shown: placed by the game, its points read above;
+			-- the PRD lines up under it from the next look. castShown.)
+			if not castShown[frame] and CAST_BAR_SET[name] and frame.IsShown and ns.Flag(frame:IsShown()) then
+				castShown[frame] = true
+				followRest.moved = true -- (a look next frame, not REST_LOOK on)
 			end
 			-- (Riding along with another, or on a plate: only its own height;
 			-- none: back on its own place, kept till it can go if protected in a fight.)
@@ -4792,6 +4806,24 @@ local FollowStep = ns.Profiled("Shoulder Cam follower", function(_, elapsed)
 	end
 end)
 ns.ShoulderFollowStep = FollowStep -- (Dev/PerfTest.lua's step 9)
+-- (Dev: each followed frame as the follower keeps it, one line each: its first
+-- point, where it was found across (homeX), the shift and lift on it now, and
+-- what it hangs on. WelcomeWinTest's prdplace step; a test's call, never a frame's.)
+function ns.ShoulderFollowDebug()
+	local lines = {}
+	for frame, entry in pairs(followed) do
+		local p = entry.points and entry.points[1]
+		local hangs = Hangs(frame)
+		lines[#lines + 1] = ("%s: home %s %s %s %s %s; homeX %s; shift %.1f lift %.1f; mover %s; hangs %s; now x %s"):format(
+			NameOf(frame), tostring(p and p[1]), tostring(p and p[2] and NameOf(p[2])), tostring(p and p[3]),
+			p and ("%.1f"):format(p[4]) or "-", p and ("%.1f"):format(p[5]) or "-",
+			entry.homeX and ("%.1f"):format(entry.homeX) or "nil", entry.shift or 0, entry.lift or 0,
+			tostring(Mover(frame)), hangs == "plate" and "plate" or (hangs and NameOf(hangs) or "nothing"),
+			tostring(CenterX(frame) and ("%.1f"):format(CenterX(frame))))
+	end
+	table.sort(lines)
+	return lines, followShift, followLift.align
+end
 -- (Frames moved by Frames follow you now: the hover probe's boxes can't be
 -- trusted while they are, Frames.lua's ns.HoverProbe. Resting at their
 -- spots (followRest.steady): they stay put, the boxes hold. Run q9305: held

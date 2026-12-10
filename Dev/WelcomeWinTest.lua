@@ -3001,6 +3001,108 @@ ns.TestKit.Define({
 			r:Verdict((not layout or layout.control.on == layoutWas) and shoulder.control.on == shoulderWas,
 				"both switches back as they were")
 		end },
+		-- Retail, the user 2026-12-10: Cinematic layout on with the Shoulder Cam put the PRD at
+		-- the screen's left edge, back under you after a cast. Where the PRD and the cast bar
+		-- are, and how Frames follow you keeps them, every 0.5 s for 3 s after the click, then
+		-- after one cast. Window closed for the cast (the user cast with it closed).
+		{ key = "prdplace", title = "Cinematic layout + Shoulder Cam: where the PRD goes, before and after a cast",
+			run = function(r)
+			local w = Window()
+			if not (w and w:IsShown()) then w = OpenWindow(r) if not w then return end end
+			if W().Page() ~= 1 then W().ShowPage(1) end
+			r:Sleep(0.3)
+			local layout, shoulder = Row("layout"), Row("shoulder")
+			if not (layout and shoulder) then return r:Skip("no Cinematic layout or Shoulder Cam row") end
+			KeepFrames(r)
+			for _, key in ipairs({ "prdOn", "shoulderCamFrames", "prHealthPlayer", "prPowerPlayer" }) do r:Set(key, ns.db[key]) end
+			r:Keep("portraitWas", { combat = ns.db.combatShow.player, enemy = ns.db.enemyShow.player })
+			ns.db.shoulderCamNoticed = true
+			local layoutWas, shoulderWas = layout.control.on, shoulder.control.on
+			local function Frame(name)
+				local f = _G[name]
+				if type(f) ~= "table" or not f.GetCenter then return name .. " none" end
+				local x, y = f:GetCenter()
+				local s = f:GetEffectiveScale() / UIParent:GetEffectiveScale()
+				local p, to, rp, px, py = f:GetPoint(1)
+				return ("%s shown %s at %s,%s (from middle %s) point %s %s %s %s %s"):format(name, tostring(f:IsShown()),
+					x and ("%.0f"):format(x * s) or "nil", y and ("%.0f"):format(y * s) or "nil",
+					x and ("%.0f"):format(x * s - UIParent:GetWidth() / 2) or "nil", tostring(p),
+					tostring(to and to.GetName and to:GetName()), tostring(rp), tostring(px), tostring(py))
+			end
+			local function Say(when)
+				r:Log(("%s: layout %s shoulder %s prdOn %s nameplateShowSelf %s Frames follow %s FollowPRD %s FollowCast %s"):format(
+					when, tostring(layout.control.on), tostring(shoulder.control.on), tostring(ns.db.prdOn),
+					tostring(GetCVar("nameplateShowSelf")), tostring(ns.db.shoulderCamFrames),
+					tostring(ns.db.shoulderCamFollowPRD), tostring(ns.db.shoulderCamFollowCast)))
+				r:Log(when .. ": " .. Frame("PersonalResourceDisplayFrame"))
+				r:Log(when .. ": " .. Frame("PlayerCastingBarFrame"))
+				if ns.ShoulderFollowDebug then
+					local lines, shift, align = ns.ShoulderFollowDebug()
+					r:Log(("%s: follower shift %.1f align %.2f, %d followed"):format(when, shift or 0, align or 0, #lines))
+					for _, line in ipairs(lines) do r:Log(when .. ":   " .. line) end
+				end
+			end
+			Say("before")
+			if layout.control.on then Click(r, layout.control, "Cinematic layout off first") end
+			if not shoulder.control.on then Click(r, shoulder.control, "Shoulder Cam on") end
+			r:Sleep(1)
+			Say("Shoulder Cam, own layout")
+			local prd = _G.PersonalResourceDisplayFrame
+			local homeX = prd and select(1, prd:GetCenter())
+			-- (q5797: the switch wasn't visible here, the window's state not logged. Said now, and
+			-- the window opened again on page 1 if it went.)
+			local function Where(when)
+				local win = Window()
+				local row = Row("layout")
+				r:Log(("%s: window %s shown %s alpha %s page %s; layout row %s visible %s"):format(when,
+					tostring(win ~= nil), tostring(win and win:IsShown()), tostring(win and win:GetAlpha()),
+					tostring(W().Page()), tostring(row ~= nil), tostring(row and row.control:IsVisible())))
+			end
+			Where("before the layout click")
+			if not (Window() and Window():IsShown()) then OpenWindow(r) end
+			if W().Page() ~= 1 then W().ShowPage(1) r:Sleep(0.3) end
+			layout = Row("layout")
+			if not (layout and layout.control:IsVisible()) then
+				Where("still no switch")
+				return r:Fail("the Cinematic layout switch not visible with the window open on page 1")
+			end
+			Click(r, layout.control, "Cinematic layout on")
+			for i = 1, 6 do
+				r:Sleep(0.5)
+				Say(("layout on +%.1fs"):format(i * 0.5))
+			end
+			Window():Hide()
+			r:Sleep(1)
+			Say("window closed")
+			local before = prd and select(1, prd:GetCenter())
+			r:WaitFor("Cast any spell once (window closed).", { events = { "UNIT_SPELLCAST_SUCCEEDED" },
+				filter = function(_, unit) return unit == "player" end })
+			r:Sleep(1)
+			Say("after a cast")
+			local after = prd and select(1, prd:GetCenter())
+			r:Log(("PRD center x: own layout %s, window closed %s, after a cast %s"):format(tostring(homeX),
+				tostring(before), tostring(after)))
+			-- (Before a cast: its own place plus the slide, not under a cast bar the game hasn't
+			-- placed (qe142: 1093 left, the screen's edge). After: under the cast bar.)
+			local slide
+			if ns.ShoulderFollowDebug then _, slide = ns.ShoulderFollowDebug() end
+			local bar = _G.PlayerCastingBarFrame
+			local barX = bar and select(1, bar:GetCenter())
+			r:Verdict(homeX ~= nil and before ~= nil and slide ~= nil and math.abs(before - (homeX + slide)) < 20,
+				("before a cast: the PRD at its own place slid with you (%s, want %s)"):format(tostring(before),
+				tostring(homeX and slide and homeX + slide)))
+			r:Verdict(after ~= nil and barX ~= nil and math.abs(after - barX) < 20,
+				("after a cast: the PRD under the cast bar (%s, the bar %s)"):format(tostring(after), tostring(barX)))
+			-- (Back as you had them.)
+			w = OpenWindow(r)
+			if w then
+				if W().Page() ~= 1 then W().ShowPage(1) end
+				r:Sleep(0.3)
+				layout, shoulder = Row("layout"), Row("shoulder")
+				if layout and layout.control.on ~= layoutWas then Click(r, layout.control, "Cinematic layout back") end
+				if shoulder and shoulder.control.on ~= shoulderWas then Click(r, shoulder.control, "Shoulder Cam back") end
+			end
+		end },
 		-- (ShowMe.lua's StartOrbit zoom: Auto Cams' demo goes out and back in
 		-- as it turns, the user 2026-12-09. The distance read every 0.1 s.)
 		{ key = "autocam", title = "Auto Cams' demo zooms out and back in as it turns", handsOff = true, run = function(r)

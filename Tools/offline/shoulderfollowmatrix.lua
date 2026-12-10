@@ -95,6 +95,9 @@ local function Fake(name)
 		p[1], p[2], p[3], p[4], p[5] = point, to, toPoint, x or 0, y or 0
 	end
 	function f.IsProtected() return false end
+	-- (Shown: a cast bar's place counts for the PRD's line-up only once it's been shown.)
+	f.shown = true
+	function f.IsShown(self) return self.shown end
 	function f.GetEffectiveScale() return 1 end
 	function f.GetCenter(self)
 		local p = self.pts[1]
@@ -272,4 +275,38 @@ do
 	print(("%s shoulder-follow chain: the PRD on a holder of the game's moves by itself (%.0f), rides along once the "
 		.. "holder's hung under the cast bar (%.0f, its own place), moves by itself again once it's off (%.0f)"):format(
 		(alone < -100 and math.abs(riding) < 1 and again < -100) and "PASS" or "FAIL", alone, riding, again))
+end
+
+-- A cast bar the game hasn't placed yet (run qe142, retail 2026-12-10: hidden at
+-- UIParent's top left, 0 0, till the first cast puts it on the bottom container).
+-- The PRD isn't lined up under that spot: it slides with you from its own place
+-- (-410 - 180 = -590), and lines up under the bar (-180) once a cast has shown
+-- it where the game puts it. Before the fix: -1036, the screen's left edge.
+do
+	local db = ns.db
+	db.shoulderCam, db.shoulderCamFrames, db.shoulderCamFramesHeight = true, true, 0
+	db.shoulderCamFollowPRD, db.shoulderCamFollowCast = true, true
+	cvars.test_cameraOverShoulder = "1.5"
+	local cast, prd = Fake("PlayerCastingBarFrame"), Fake("PersonalResourceDisplayFrame")
+	cast.shown = false
+	cast.GetCenter = function(self) return (self.placed and 960 or 104) + (self.pts[1] and self.pts[1][4] or 0), 500 end
+	cast:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, 0)
+	prd:SetPoint("CENTER", UIParent, "CENTER", -410, -250)
+	local self = { Hide = function() end }
+	local function Run(ticks)
+		for _ = 1, ticks do
+			clock = clock + 1 / 60
+			follow(self, 1 / 60)
+		end
+	end
+	Run(300)
+	local before = prd.pts[1][4]
+	cast.placed, cast.shown = true, true
+	cast:ClearAllPoints()
+	cast:SetPoint("CENTER", UIParent, "CENTER", 0, -200)
+	Run(60)
+	local after = prd.pts[1][4]
+	print(("%s shoulder-follow unplaced cast bar: the PRD slides from its own place before the first cast (%.0f, "
+		.. "want -590), lined up under the bar after it (%.0f, want -180)"):format(
+		(math.abs(before + 590) < 2 and math.abs(after + 180) < 2) and "PASS" or "FAIL", before, after))
 end
