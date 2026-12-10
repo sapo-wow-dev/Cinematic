@@ -1536,6 +1536,28 @@ function ns.ProfileTableShaped(key, value)
 		for _, alpha in pairs(value) do
 			if type(alpha) ~= "number" then return false end
 		end
+	elseif key == "padStash" then
+		-- (The other input's kept values, as Take makes them: per side, rows' lists of
+		-- on/off and keys of numbers or on/off. Anything else made ns.PadValuesSwap's Put
+		-- error at load and at every gamepad UI switch, or wrote it live. 2026-12-10.)
+		for _, side in pairs(value) do
+			if type(side) ~= "table" then return false end
+			if side.rows ~= nil then
+				if type(side.rows) ~= "table" then return false end
+				for _, list in pairs(side.rows) do
+					if type(list) ~= "table" then return false end
+					for _, on in pairs(list) do
+						if type(on) ~= "boolean" then return false end
+					end
+				end
+			end
+			if side.keys ~= nil then
+				if type(side.keys) ~= "table" then return false end
+				for _, v in pairs(side.keys) do
+					if type(v) ~= "number" and type(v) ~= "boolean" then return false end
+				end
+			end
+		end
 	elseif key == "combatTextSpells" then
 		-- (Each: a spell's name to { school, kind, icon, ticks }.)
 		for name, info in pairs(value) do
