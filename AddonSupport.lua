@@ -519,10 +519,20 @@ end
 
 -- Its frames standing in for the game's, by Standard Frames row: each row is
 -- { row, fade group, frame names... }. They set their own alpha and are its
--- own frames, so they're hooked.
+-- own frames, so they're hooked. Their names are kept by row too
+-- (ns.rowStandIns.player = { "FlareUI_UF_Player", ... }), for what needs an
+-- addon's frame in place of the game's: Keep the shoulder when selecting
+-- yourself (ShoulderCam.lua) clicks on its frame of you, and puts its target
+-- frame of you where its target frame is.
+ns.rowStandIns = {}
 function ns.FadeWithRows(rows)
 	for _, row in ipairs(rows) do
 		ns.FadeWithRow(row[1], row[2], { unpack(row, 3) }, true, true)
+		if row[1] then
+			local list = ns.rowStandIns[row[1]] or {}
+			ns.rowStandIns[row[1]] = list
+			for i = 3, #row do list[#list + 1] = row[i] end
+		end
 	end
 end
 

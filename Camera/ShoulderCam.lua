@@ -2472,7 +2472,51 @@ do
 	-- Where the game's target frame art is (its top-left, in its own units) and
 	-- its effective scale; from the art when the frame has a place, else the
 	-- frame's top-left plus the offset last seen.
+	-- An addon's own target frame in place of the game's (its Support file's
+	-- Target row, ns.rowStandIns; FlareUI's, the user 2026-12-10): ours goes
+	-- where it is, its top-left on that one's, at the game's size. In
+	-- UIParent's units. Read while it has a place, kept for when it hasn't
+	-- (hidden with no target); parked by CineMode's fade, its saved spot.
+	-- (Only a frame showing "target": a row's other names aren't one.)
+	function stand.AddonSpot()
+		local names = ns.rowStandIns and ns.rowStandIns.target
+		if not names then return nil end
+		for _, name in ipairs(names) do
+			local frame = _G[name]
+			local ok, unit = false, nil
+			if type(frame) == "table" and frame.GetAttribute then ok, unit = pcall(frame.GetAttribute, frame, "unit") end
+			if ok and unit == "target" then
+				local entry = stand.addonEntry
+				if not (entry and entry.frame == frame) then
+					entry = nil
+					for _, each in ipairs(ns.managed or {}) do
+						if each.frame == frame then entry = each break end
+					end
+					stand.addonEntry = entry
+				end
+				local l, t, s
+				if entry and (entry.shrunk or entry.parkedFullSize) and entry.savedRect and entry.savedRect[1]
+					and entry.savedEffectiveScale then
+					local rect = entry.savedRect
+					l, t, s = rect[1], rect[2] + rect[4], entry.savedEffectiveScale
+				else
+					l, t, s = frame:GetLeft(), frame:GetTop(), frame:GetEffectiveScale()
+				end
+				local ui = UIParent:GetEffectiveScale()
+				local plain = type(l) == "number" and type(t) == "number" and type(s) == "number"
+					and not (issecretvalue and (issecretvalue(l) or issecretvalue(t) or issecretvalue(s)))
+				local spot = stand.addonSpot
+				if plain then
+					if not spot then spot = {} stand.addonSpot = spot end
+					spot.name, spot.left, spot.top = name, l * s / ui, t * s / ui
+				end
+				if spot and spot.name == name then return spot.left, spot.top, ui end
+			end
+		end
+	end
 	local function TargetSpot()
+		local aLeft, aTop, aScale = stand.AddonSpot()
+		if aLeft then return aLeft, aTop, aScale end
 		local frame = _G.TargetFrame
 		if not frame then return nil end
 		local container = type(frame.TargetFrameContainer) == "table" and frame.TargetFrameContainer
@@ -3051,12 +3095,53 @@ do
 	-- Right-click and everyone else's frames stay the game's. Not with Clique.
 	local PARTY_KEYS = { "*type1", "type1", "*macrotext1", "macrotext1" }
 	local armedParty, partyHooked, partyClock = {}, {}, 0
+	-- Other addons' frames of you too (the user 2026-12-10, FlareUI's player
+	-- frame first): the names their Support files give the Player row
+	-- (ns.rowStandIns, AddonSupport.lua), each set up the same way when it
+	-- shows you. They're up solo too, so they don't keep the quarter second
+	-- look going (stand.PartyArmed: party and raid frames only).
+	-- (One list, filled again each look: a new one each second before.)
+	stand.partyList, stand.rowFrame, stand.rowKids = {}, {}, {}
 	local function PartyFrames()
-		local list = {}
+		local list = stand.partyList
+		wipe(list)
 		for i = 1, 5 do list[#list + 1] = _G["CompactPartyFrameMember" .. i] end
 		for i = 1, 40 do list[#list + 1] = _G["CompactRaidFrame" .. i] end
 		for g = 1, 8 do
 			for m = 1, 5 do list[#list + 1] = _G["CompactRaidGroup" .. g .. "Member" .. m] end
+		end
+		local names = ns.rowStandIns and ns.rowStandIns.player
+		if names then
+			for _, name in ipairs(names) do
+				local frame = _G[name]
+				if type(frame) == "table" then
+					list[#list + 1] = frame
+					stand.rowFrame[frame] = true
+					-- Its own clickable children showing you too: FlareUI's ring
+					-- and level disc stand outside its frame, each with an
+					-- invisible button doing what the frame does, select you
+					-- (Modules/UnitFramesRing.lua NewHitButton; the selfedge run
+					-- q1c1b: the click went to one and selected you). Any child
+					-- with a unit; SyncParty keeps those showing you. (Its
+					-- children read again only when their count changes.)
+					local kids = stand.rowKids[frame]
+					local count = frame.GetNumChildren and frame:GetNumChildren() or 0
+					if not kids or kids.n ~= count then
+						kids = { n = count }
+						for _, child in ipairs({ frame:GetChildren() }) do
+							if type(child) == "table" and child.GetAttribute and child.SetAttribute then
+								local ok, unit = pcall(child.GetAttribute, child, "unit")
+								if ok and type(unit) == "string" then kids[#kids + 1] = child end
+							end
+						end
+						stand.rowKids[frame] = kids
+					end
+					for _, child in ipairs(kids) do
+						list[#list + 1] = child
+						stand.rowFrame[child] = true
+					end
+				end
+			end
 		end
 		return list
 	end
@@ -3066,7 +3151,11 @@ do
 		return type(unit) == "string" and unit or nil
 	end
 	local function PartyName(frame)
-		return frame.GetName and frame:GetName() or "?"
+		local name = frame.GetName and frame:GetName()
+		if name then return name end
+		-- (An addon's unnamed child of its frame, FlareUI's ring button: by its parent.)
+		local parent = frame.GetParent and frame:GetParent()
+		return (parent and parent.GetName and parent:GetName() or "?") .. " (a button in it)"
 	end
 	local function ArmParty(frame)
 		local kept = {}
@@ -3112,7 +3201,13 @@ do
 		end
 	end
 	stand.SyncParty = SyncParty
-	function stand.PartyArmed() return next(armedParty) ~= nil end
+	function stand.PartyArmed()
+		for frame in pairs(armedParty) do
+			if not stand.rowFrame[frame] then return true end
+		end
+		return false
+	end
+	function stand.AnyArmed() return next(armedParty) ~= nil end
 	function ns.ShoulderSelfPartyFrames()
 		local names = {}
 		for frame in pairs(armedParty) do names[#names + 1] = PartyName(frame) end
@@ -3176,7 +3271,7 @@ do
 	function stand.SelfOld() return ns.perfOld and ns.perfOld.selfSelectHooks end
 	-- (On at all: the old loop's own question, less the stand-in's.)
 	function stand.SelfWanted()
-		return ns.db and ns.db.shoulderCamFakeSelf or state.want or state.rect ~= "" or stand.PartyArmed()
+		return ns.db and ns.db.shoulderCamFakeSelf or state.want or state.rect ~= "" or stand.AnyArmed()
 	end
 	stand.SoonRun = ns.Profiled("Shoulder Cam self select (woken)", function()
 		stand.soon = false
@@ -3251,7 +3346,7 @@ do
 		return ns.db and ns.db.shoulderCamFakeSelf or state.want or state.rect ~= ""
 			or (stand.frame and stand.frame:IsShown())
 			-- (Till a party frame set up is put back: off, the loop'd stop first.)
-			or stand.PartyArmed()
+			or stand.AnyArmed()
 	end, 0.25)
 	-- (The slow look: once a second while it's on, for what has no event.
 	-- The frames hooked on its first look.)
@@ -3267,7 +3362,9 @@ do
 	-- (The run and test commands: what it's doing now.)
 	function ns.ShoulderFakeSelfState()
 		return { want = state.want, why = state.why, keys = state.keys, covered = state.rect ~= "", rect = state.rect,
-			passThrough = passThrough, button = fake, pieces = pieces }
+			passThrough = passThrough, button = fake, pieces = pieces,
+			-- (Tools/offline/selfaddonframes.lua: other addons' frames of you, their target frame's spot.)
+			partyArmed = stand.PartyArmed(), anyArmed = stand.AnyArmed(), addonSpot = stand.AddonSpot }
 	end
 end
 

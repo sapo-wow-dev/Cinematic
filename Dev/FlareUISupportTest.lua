@@ -399,6 +399,18 @@ ns.TestKit.Define({
 		{ key = "setup", title = "FlareUI and how it keeps TargetFrame", run = function(r)
 			if ns.AddonUp("FlareUI") then r:AddonReady("FlareUI") end
 			if not ns.AddonUp("FlareUI") or not Ours() then
+				-- (q85a2: the solo step turned it on and reloaded, yet it wasn't
+				-- loaded after. The game's own answer, to say why: its load
+				-- reason, its state with no character (engine rule
+				-- forever.addons.enable-no-character), what solo kept.)
+				local addons = C_AddOns or {}
+				local okInfo, _, _, _, loadable, reason = pcall(addons.GetAddOnInfo or GetAddOnInfo, "FlareUI")
+				local okState, state = pcall(addons.GetAddOnEnableState or _G.GetAddOnEnableState, "FlareUI")
+				local solo = CinematicDB.soloAddons
+				r:Log(("FlareUI: loaded %s, loadable %s, reason %s, enable state %s; solo keeps %s"):format(
+					tostring(ns.AddonUp("FlareUI")), okInfo and tostring(loadable) or "?", okInfo and tostring(reason) or "?",
+					okState and tostring(state) or "?",
+					type(solo) == "table" and table.concat(solo.keep or {}, ", ") or "nothing (solo not on)"))
 				r:Fail("FlareUI isn't loaded, or its target frame is off: turn it on and run again")
 				return
 			end
@@ -975,6 +987,232 @@ ns.TestKit.Define({
 				C_EditMode.SetActiveLayout(info.activeLayout)
 				r:Log("layout back: " .. tostring(ns.ActiveLayoutName()))
 			end
+		end },
+		-- Keep the shoulder when selecting yourself with FlareUI's frames (the
+		-- user 2026-12-10): its player frame's left-click clears your target
+		-- (set up out of fights, as the game's party frames of you), and the
+		-- target frame of you (ours) shows at FlareUI's target frame's spot.
+		-- Offline: Tools/offline/selfaddonframes.lua. One click from you.
+		{ key = "self", title = "selecting yourself on FlareUI's player frame", run = function(r)
+			local player, target = _G.FlareUI_UF_Player, _G.FlareUI_UF_Target
+			if not (player and target) then r:Skip("no FlareUI player or target frame") return end
+			if InCombatLockdown() then r:Skip("in a fight: it's set up out of fights") return end
+			if ns.IsCineModeOn and ns.IsCineModeOn() then Cinematic_ToggleCineMode() end
+			r:Set("shoulderCam", true)
+			r:Set("shoulderCamFakeSelf", true)
+			if ns.ApplyShoulderCam then ns.ApplyShoulderCam() end
+			-- (qbe46: in Stormwind the Shoulder Cam was paused (indoors, its
+			-- Show in), so nothing was set up and the click "failed": a place
+			-- problem, not the feature's. Waits till it plays.)
+			r:NeedsOn("Keep the shoulder when selecting yourself", function()
+				local s = ns.ShoulderFakeSelfState()
+				return s.want, s.why
+			end)
+			local function Armed() return player:GetAttribute("*type1") == "macro" end
+			-- (Set up by its once-a-second look: up to 5 s.)
+			for _ = 1, 25 do
+				if Armed() then break end
+				r:Sleep(0.2)
+			end
+			local state = ns.ShoulderFakeSelfState()
+			r:Log(("want %s (%s); FlareUI's player frame: *type1 %s, *macrotext1 %s; covered: %s"):format(
+				tostring(state.want), tostring(state.why), tostring(player:GetAttribute("*type1")),
+				tostring(player:GetAttribute("*macrotext1")), table.concat(ns.ShoulderSelfPartyFrames(), ", ")))
+			r:Verdict(Armed(), "its left-click set up to clear your target")
+			r:Verdict(not state.partyArmed, "solo: not counted as a party frame (no quarter second look)")
+			local l, t = state.addonSpot()
+			r:Log(("its target frame's spot: %s %s (shown: %s)"):format(tostring(l), tostring(t),
+				tostring(ns.Flag(target:IsShown()))))
+			local before = ns.ShoulderSelfTargetFrame() and ns.ShoulderSelfTargetFrame():IsShown()
+			r:Log("our target frame of you up before the click: " .. tostring(before))
+			-- (q674a: set up as above, yet the click selected you and ours
+			-- didn't come up. What the click did, logged: the frames under the
+			-- mouse as it went down, its PreClick and OnClick (button, down,
+			-- the type it'd read), the game's click binding for it, and each
+			-- target change, timed.)
+			local probe = { on = true, t0 = GetTime() }
+			-- (q8530: the mouse went down on an unnamed frame, not FlareUI's,
+			-- and you were selected. So each frame under the mouse with its
+			-- parents, kind, protection and click settings, to name its owner.)
+			local function Name(frame)
+				local ok, text = pcall(function()
+					local chain, at = {}, frame
+					for _ = 1, 6 do
+						if not at then break end
+						chain[#chain + 1] = at:GetName() or ("<" .. at:GetObjectType() .. ">")
+						at = at.GetParent and at:GetParent()
+					end
+					local function A(key) return tostring(frame.GetAttribute and frame:GetAttribute(key)) end
+					return ("%s [protected %s, strata %s level %d, unit %s, type1 %s, *type1 %s, clicks script %s]"):format(
+						table.concat(chain, " < "), tostring(frame:IsProtected()), frame:GetFrameStrata(), frame:GetFrameLevel(),
+						A("unit"), A("type1"), A("*type1"), tostring(frame.GetScript and frame:GetScript("OnClick") ~= nil))
+				end)
+				return ok and text or tostring(frame)
+			end
+			local function Type(button)
+				local ok, value = pcall(_G.SecureButton_GetModifiedAttribute, player, "type", button)
+				return ok and tostring(value) or "?"
+			end
+			local function Note(text) if probe.on then r:Log(("probe %.2f: %s"):format(GetTime() - probe.t0, text)) end end
+			local down = CreateFrame("Frame")
+			down:RegisterEvent("GLOBAL_MOUSE_DOWN")
+			down:RegisterEvent("PLAYER_TARGET_CHANGED")
+			down:SetScript("OnEvent", function(_, event, button)
+				if event == "PLAYER_TARGET_CHANGED" then
+					Note(("target changed: exists %s, you %s"):format(tostring(UnitExists("target")),
+						tostring(UnitExists("target") and ns.Flag(UnitIsUnit("target", "player")))))
+					return
+				end
+				local names = {}
+				-- (A list, or the frames themselves: either way.)
+				local foci = _G.GetMouseFoci and { _G.GetMouseFoci() } or {}
+				if type(foci[1]) == "table" and not foci[1].GetName then foci = foci[1] end
+				for _, frame in ipairs(foci) do names[#names + 1] = Name(frame) end
+				Note(("mouse down %s on: %s"):format(tostring(button), table.concat(names, ", ")))
+				-- (A click inside the box ends the wait; one beside it is only logged.)
+				if ns.Flag(player:IsMouseOver()) then probe.clicked = true end
+				-- (q25c5: on the Utility cooldowns' frame, not FlareUI's. Where
+				-- the mouse was against FlareUI's player frame, in UIParent units.)
+				local x, y = GetCursorPosition()
+				local ui = UIParent:GetEffectiveScale()
+				local ps = player:GetEffectiveScale() / ui
+				Note(("mouse at %.0f %.0f; FlareUI's player frame %s..%s x %s..%s, over it %s"):format(x / ui, y / ui,
+					tostring(player:GetLeft() and math.floor(player:GetLeft() * ps)),
+					tostring(player:GetRight() and math.floor(player:GetRight() * ps)),
+					tostring(player:GetBottom() and math.floor(player:GetBottom() * ps)),
+					tostring(player:GetTop() and math.floor(player:GetTop() * ps)),
+					tostring(ns.Flag(player:IsMouseOver()))))
+			end)
+			if not probe.hooked then
+				probe.hooked = true
+				player:HookScript("PreClick", function(_, button, isDown)
+					local binding = "none"
+					local bindings, modifiers = _G.C_ClickBindings, _G.MakeModifiers
+					if bindings and bindings.GetBindingType and modifiers then
+						local ok, value = pcall(bindings.GetBindingType, button, modifiers())
+						binding = ok and tostring(value) or "?"
+					end
+					Note(("PreClick %s down %s: type %s, macrotext %s, click binding type %s"):format(tostring(button),
+						tostring(isDown), Type(button), tostring(player:GetAttribute("*macrotext1")), binding))
+				end)
+				player:HookScript("OnClick", function(_, button, isDown)
+					Note(("OnClick %s down %s, target exists %s"):format(tostring(button), tostring(isDown),
+						tostring(UnitExists("target"))))
+				end)
+			end
+			-- (A yellow box round FlareUI's player frame while asking: no mouse,
+			-- so the click goes through it.)
+			local box = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+			box:SetFrameStrata("TOOLTIP")
+			box:EnableMouse(false)
+			box:SetPoint("TOPLEFT", player, "TOPLEFT", -4, 4)
+			box:SetPoint("BOTTOMRIGHT", player, "BOTTOMRIGHT", 4, -4)
+			box:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 3 })
+			box:SetBackdropBorderColor(1, 0.82, 0, 1)
+			box:Show()
+			-- (Judged after a click in the box, not before: you could already
+			-- be selected, or ours already up.)
+			r:WaitFor("Left-click your player frame (FlareUI's, in the yellow box).", { check = function()
+				return probe.clicked or nil
+			end })
+			r:Sleep(0.5)
+			probe.on = false
+			down:UnregisterAllEvents()
+			box:Hide()
+			r:Verdict(not UnitExists("target"), "the click cleared your target (you're not selected)")
+			local f = ns.ShoulderSelfTargetFrame()
+			r:Verdict(f and f:IsShown() and true or false, "our target frame of you is up")
+			if f and f:IsShown() and l then
+				local fl, ft = f:GetLeft(), f:GetTop()
+				local fs = f:GetEffectiveScale() / UIParent:GetEffectiveScale()
+				r:Log(("ours at %s %s (scale %.3f), FlareUI's spot %.1f %.1f"):format(tostring(fl), tostring(ft), fs, l, t))
+				r:Verdict(fl and ft and math.abs(fl * fs - l) < 2 and math.abs(ft * fs - t) < 2 or false,
+					"ours at FlareUI's target frame's top-left")
+			end
+			r:Shot("ours at FlareUI's target spot")
+			r:Set("shoulderCamFakeSelf", false)
+			for _ = 1, 25 do
+				if player:GetAttribute("*type1") == "target" then break end
+				r:Sleep(0.2)
+			end
+			r:Verdict(player:GetAttribute("*type1") == "target", "option off: its own left-click back")
+		end },
+		-- q2bb5: a click on the portrait's outer edge, outside FlareUI's
+		-- button (its rect starts right of it), selected you: the mouse on
+		-- the Utility cooldowns' frame (no clicks of its own), FlareUI's
+		-- button never clicked. What took it: logged as the mouse goes down
+		-- (the frames there, the mouseover unit, whether that's you) and the
+		-- target after. (q1c1b named it: FlareUI's ring button, a child of
+		-- its player frame; the cooldowns' frame over it passes clicks down.)
+		{ key = "selfedge", title = "a click on the portrait's edge, outside FlareUI's button", run = function(r)
+			local player = _G.FlareUI_UF_Player
+			if not player then r:Skip("no FlareUI player frame") return end
+			if InCombatLockdown() then r:Skip("in a fight") return end
+			r:Set("shoulderCam", true)
+			r:Set("shoulderCamFakeSelf", true)
+			if ns.ApplyShoulderCam then ns.ApplyShoulderCam() end
+			r:NeedsOn("Keep the shoulder when selecting yourself", function()
+				local s = ns.ShoulderFakeSelfState()
+				return s.want, s.why
+			end)
+			for _ = 1, 25 do
+				if player:GetAttribute("*type1") == "macro" then break end
+				r:Sleep(0.2)
+			end
+			r:Log("its left-click: " .. tostring(player:GetAttribute("*type1")))
+			-- (Judged after your click, not before: qbe46 ended at once, you
+			-- still selected from the step before.)
+			local t0, on, clicked = GetTime(), true, false
+			local watch = CreateFrame("Frame")
+			watch:RegisterEvent("GLOBAL_MOUSE_DOWN")
+			watch:RegisterEvent("PLAYER_TARGET_CHANGED")
+			watch:SetScript("OnEvent", function(_, event, button)
+				if not on then return end
+				if event == "PLAYER_TARGET_CHANGED" then
+					r:Log(("edge %.2f: target changed: exists %s, you %s"):format(GetTime() - t0, tostring(UnitExists("target")),
+						tostring(UnitExists("target") and ns.Flag(UnitIsUnit("target", "player")))))
+					return
+				end
+				clicked = true
+				local names = {}
+				local foci = _G.GetMouseFoci and { _G.GetMouseFoci() } or {}
+				if type(foci[1]) == "table" and not foci[1].GetName then foci = foci[1] end
+				for _, frame in ipairs(foci) do
+					local ok, text = pcall(function()
+						local at, chain = frame, {}
+						for _ = 1, 4 do
+							if not at then break end
+							chain[#chain + 1] = at:GetName() or ("<" .. at:GetObjectType() .. ">")
+							at = at:GetParent()
+						end
+						return table.concat(chain, " < ") .. (" clicks %s"):format(tostring(frame.IsMouseClickEnabled
+							and frame:IsMouseClickEnabled()))
+					end)
+					names[#names + 1] = ok and text or tostring(frame)
+				end
+				local x, y = GetCursorPosition()
+				local ui = UIParent:GetEffectiveScale()
+				r:Log(("edge %.2f: mouse down %s at %.0f %.0f on: %s; mouseover %s, you %s; world frame under it %s"):format(
+					GetTime() - t0, tostring(button), x / ui, y / ui, #names > 0 and table.concat(names, ", ") or "nothing",
+					tostring(UnitExists("mouseover")), tostring(UnitExists("mouseover") and ns.Flag(UnitIsUnit("mouseover", "player"))),
+					tostring(ns.Flag(WorldFrame:IsMouseOver()))))
+			end)
+			r:WaitFor("Left-click the left edge of your round portrait (FlareUI's), just left of where its bars start.",
+				{ check = function() return clicked or nil end })
+			r:Sleep(0.5)
+			on = false
+			watch:UnregisterAllEvents()
+			r:Log("after: you're selected " .. tostring(UnitExists("target") and ns.Flag(UnitIsUnit("target", "player"))))
+			-- (q1c1b: the edge is FlareUI's ring, with an invisible button of
+			-- its own that selects you; since then it's set up as the frame is,
+			-- so the edge clears your target as the rest does.)
+			local l, rr, t, b = player:GetHitRectInsets()
+			r:Log(("its click area insets: %s %s %s %s; covered: %s"):format(tostring(l), tostring(rr), tostring(t),
+				tostring(b), table.concat(ns.ShoulderSelfPartyFrames(), ", ")))
+			r:Verdict(not UnitExists("target"), "a click on the portrait's edge cleared your target (you're not selected)")
+			local f = ns.ShoulderSelfTargetFrame()
+			r:Verdict(f and f:IsShown() and true or false, "our target frame of you is up")
+			r:Set("shoulderCamFakeSelf", false)
 		end },
 		{ key = "back", title = "your addon list back", run = function(r)
 			if not CinematicDB.flareUITestSolo then r:Log("FlareUI was loaded already: list left as it was") return end
