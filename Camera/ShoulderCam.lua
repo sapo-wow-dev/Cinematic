@@ -1362,6 +1362,11 @@ function drive.pad.Hold(on)
 			ns.Log("cvar", ok and "Shoulder Cam: the gamepad UI's centering held off (our temp 0 over the game's)"
 				or ("Shoulder Cam: the gamepad UI's centering refused: " .. tostring(err)))
 			pad.held, pad.refused = ok, not ok
+			-- (Refused: the game's centering stays on in the gamepad UI and the offset does
+			-- nothing there. Said once, as the old gamepad pause did. Checkup 2026-12-10.)
+			if not ok then
+				ns.Print(L["Shoulder Cam can't move the camera in the gamepad UI here: the game keeps your character centered."])
+			end
 		end
 		return true
 	end
