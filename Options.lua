@@ -7037,6 +7037,13 @@ local function CreateRevealPanel()
 	Tooltip(combatFadeIn, L["How long things take to fade in during a fight."] .. " " ..
 		L["Casts count too when a rule uses Casting."])
 
+	-- (Opacity while hidden: how much of what CineMode hides still shows; a
+	-- row's own in its Rule editor. Frames.lua ns.UpdateHiddenFloor.)
+	local hiddenAlpha = stack:Add(Slider(content, "hiddenAlpha", L["Opacity while hidden"], 0, 100, 5, L["%d%%"], 100,
+		function() ns.BumpSettings() end), "slider")
+	Tooltip(hiddenAlpha, L["How much of what CineMode hides still shows. 0%: hidden completely."] .. " " ..
+		L["A row's Rule editor can set its own."])
+
 	local calmFull, calmPet -- (below; hidden while the Calm Timer is Off)
 	local calm = stack:Add(Slider(content, "calmTime", L["Calm Timer"], 0, 120, 5, function(value)
 		return value == 0 and L["As soon as a fight ends"]
@@ -19365,6 +19372,7 @@ local function CreateRangeHintPanel()
 			-- click's line a list.)
 			none = L["None"], spell = L["Spell icon"], ["trail:dots"] = L["Trail of dots"],
 			["trail:chevrons"] = L["Trail of chevrons"], reticle = L["Reticle"], ripple = L["Ripple"],
+			march = L["March"], halo = L["Halo"],
 			brackets = L["Lock-on brackets"], arrows = L["Arrows"], beacon = L["Beacon"],
 			vignette = L["Vignette"], letterbox = L["Letterbox squeeze"],
 			breathe = L["Camera breathes"], lean = L["Camera leans"],
@@ -19422,6 +19430,7 @@ local function CreateRangeHintPanel()
 		-- 2026-12-02: "each setting gets its own style page with an easy link").
 		-- None picked: greyed. With Style left out: hidden (no page).
 		local LOOK_OF = { spell = "spell", reticle = "rangeLookReticle", ripple = "rangeLookRippleYou",
+			march = "rangeLookMarch", halo = "rangeLookHalo",
 			brackets = "rangeLookBrackets", arrows = "rangeLookArrows", beacon = "rangeLookBeacon",
 			vignette = "rangeLookVignette", letterbox = "rangeLookLetterbox",
 			breathe = "rangeLookBreathe", lean = "rangeLookLean",

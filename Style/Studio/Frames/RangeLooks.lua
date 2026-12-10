@@ -98,6 +98,44 @@ local LOOKS = {
 	-- (Ripple: Under you's choice since 2026-12-05, rings while out of range
 	-- and one more as you come in; Length, each ring's.)
 	{ "RippleYou", L["Ripple"], "rangeLookRippleYou", (Ripple("RippleYou")) },
+	-- (March and Halo, 2026-12-10, the user: the game's own art from run
+	-- qb958, "with some animation groups they could look cool". Tint off:
+	-- the art's own colors, as picked.)
+	{ "March", L["March"], "rangeLookMarch", {
+		Group("Look",
+			R.Choice("rangeLookMarchArt", L["Art"], { { "tutorial", L["Gold chevrons"] }, { "cursor", L["Sharp chevrons"] },
+				{ "waypoint", L["Triangles"] }, { "pageup", L["Outlined chevrons"] }, { "target", L["Target rings"] } },
+				{ tip = L["Which arrows point ahead of you."] }),
+			R.Switch("rangeLookMarchTint", L["Tint"], { tip = L["Colored as below; off, the art's own colors."] }),
+			Common("March"),
+			R.Slider("rangeLookMarchSize", L["Size"], 50, 200, 10, "%", { scale = 100, tip = L["How big they are."] }),
+			R.Slider("rangeLookMarchMost", L["Most marks"], 1, 4, 1, nil, { tip = L["The most marks it shows, one per step."] })),
+		R.Group("Place",
+			R.Slider("rangeLookMarchSpacing", L["Spacing"], 4, 60, 1, "px", { tip = L["Space between its marks."] }),
+			R.Slider("rangeLookMarchRise", L["Rise"], -80, 160, 1, "px", { tip = L["How far up from your spot it starts."] })),
+		R.Group("Motion",
+			R.Switch("rangeLookMarchMotion", L["Moves"], { tip = L["A wave runs forward through them while out of range."] }),
+			Fade("March")),
+	} },
+	{ "Halo", L["Halo"], "rangeLookHalo", {
+		Group("Look",
+			R.Choice("rangeLookHaloArt", L["Art"], { { "select", L["Bright ring"] }, { "swirl", L["Soft ring"] },
+				{ "ping", L["Thin ring"] }, { "glow", L["Glow ring"] }, { "spinner", L["Spinner"] } },
+				{ tip = L["Which ring lies at your feet."] }),
+			R.Switch("rangeLookHaloTint", L["Tint"], { tip = L["Colored as below; off, the art's own colors."] }),
+			Common("Halo"),
+			R.Slider("rangeLookHaloSize", L["Size"], 50, 200, 10, "%", { scale = 100, tip = L["How big it is."] }),
+			R.Switch("rangeLookHaloFlash", L["Flash as you come in"], { tip = L["It flashes bigger once as you come into range."] })),
+		R.Group("Place",
+			R.Slider("rangeLookHaloGrow", L["Grow per step"], 0, 40, 1, "px", { tip = L["How much wider each step out makes it."] }),
+			R.Slider("rangeLookHaloRise", L["Rise"], -80, 80, 1, "px", { tip = L["How far up from your spot it sits."] })),
+		R.Group("Motion",
+			R.Switch("rangeLookHaloMotion", L["Moves"], { tip = L["While out of range: the ring pulses, or an echo ripples out of it."] }),
+			-- (Only the rings uneven round: an even one's turn can't be seen.)
+			R.Switch("rangeLookHaloSpin", L["Spins"], { tip = L["While out of range the ring turns, flat on the ground."],
+				test = function(db) local art = V(db, "rangeLookHaloArt") return art == "spinner" or art == "swirl" end }),
+			Fade("Halo")),
+	} },
 	-- (Click: its ring and its line, two ticks, each its own style since
 	-- 2026-12-03, the user: "didnt we separate?" Named as their ticks.)
 	{ "ClickRing", L["Click ring"], "rangeLookClickRing", {

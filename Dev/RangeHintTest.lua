@@ -3303,6 +3303,441 @@ ns.TestKit.Define({
 		{ key = "platepointers", title = "radial wheel pointers at both ends of the plate, pointing in (probe, one shot each)",
 			proven = "qe663 2026-12-09 4/4 drawn, ours live, same target, 0 errors",
 			run = function(r) return PlateArtRun(r) end },
+		-- (The user, 2026-12-09: the game's own art for Under you, picked as the
+		-- nameplate's were. Names from the exported UI code's atlases and the
+		-- art export's files (Minimap pings and arrows, Cooldown star4 / ping4,
+		-- looked at offline: Selection_SelectionA is a sheet, left out). Each
+		-- drawn where Under you draws, on RL.frames.you (the live look's own
+		-- parent): ours first (each Under you choice, its Test walk), then a
+		-- single mark at the trail's Rise, a trail of 3 going up as the steps
+		-- show it, or a ring flattened at your feet where the ripple sits.
+		-- White art also tinted the range color. One shot each.)
+		-- (Run qb958, by eye: clear = NPE_ArrowUp (and its trail), the gamepad
+		-- cursor turned up (gold or white tinted), Navigation-Tracked-Arrow and
+		-- its trail, the page-up arrows' trail, housing-floor-arrow-up,
+		-- gamepad-targeting-overlay (up and flat), gamepad-targeting-up,
+		-- charactercreate-ring-select, the power swirl ring, the minimap ping
+		-- ring, ping4 (ADD) flat, the ping's 4 pointers, the gold diamond,
+		-- levelup-dot-gold. Poor: glowring is a bar, motion-sickness-reticle
+		-- near invisible at 40 px, waitdot is a person icon, talent arrow
+		-- heads point down, travel arrow curves, the minimap arrows tiny or
+		-- muddy tinted, ping unit and prey icons dark. Ours' ripple: nothing
+		-- showed at its shot's moment. Page: artifact "Under you game art".)
+		{ key = "youart", title = "the game's own art under you (probe, one shot each)",
+			proven = "qb958 2026-12-09 48/48 drawn, ours live, same target, 0 errors", run = function(r)
+			local function Ready()
+				-- (Not one someone else fights: run qa6af's target was killed halfway.)
+				return UnitExists("target") and UnitCanAttack("player", "target") and not UnitIsDead("target")
+					and not (UnitIsTapDenied and UnitIsTapDenied("target")) and "ok"
+			end
+			r:WaitFor("Target a living enemy nobody else is fighting (don't attack). About a minute of shots under your character follows, nothing more to do.",
+				{ handsOff = Ready() and true or nil, check = Ready })
+			local RL = ns.RangeLooks
+			local you = RL and RL.frames and RL.frames.you
+			if not you then return r:Fail("Visions/RangeLooks.lua's Under you frame isn't there") end
+			local guid = UnitGUID("target")
+			r:Set("handleRangeHint", true)
+			local parent = you:GetParent()
+			local okA, alpha = pcall(parent.GetEffectiveAlpha, parent)
+			r:Log(("Under you's frame on %s: shown %s, alpha %s"):format(tostring(parent:GetName()),
+				tostring(parent:IsVisible()), okA and tostring(alpha) or "?"))
+			local function Style(id, field)
+				return tonumber(ns.RangeLookStyle and ns.RangeLookStyle(id, field))
+			end
+			local rise, spacing = Style("Trail", "Rise") or 30, Style("Trail", "Spacing") or 18
+			r:Log(("Trail: Size %s, Spacing %s, Most %s, Rise %s"):format(tostring(Style("Trail", "Size")),
+				tostring(spacing), tostring(Style("Trail", "Most")), tostring(rise)))
+			local color = { 0.94, 0.54, 0.31 }
+			-- Ours: your pick first, then the others, each by its Test walk
+			-- (1 s in: 3 steps out).
+			local saved = ns.db.rangeLookYou or ns.DEFAULTS.rangeLookYou
+			local order = { saved }
+			for _, pick in ipairs({ "trail:chevrons", "trail:dots", "reticle", "ripple", "spell" }) do
+				if pick ~= saved then order[#order + 1] = pick end
+			end
+			local drew, ours = {}, 0
+			for _, pick in ipairs(order) do
+				if pick and pick ~= "none" then
+					r:Set("rangeLookYou", pick)
+					if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
+					RL.Test(true)
+					r:Sleep(1.0)
+					local pip = RL.frames.pips and RL.frames.pips[1]
+					if pick == "trail:chevrons" and pip then
+						local ok, cr, cg, cb = pcall(pip.GetVertexColor, pip)
+						if ok and Plain(cr) and cr then color = { cr, cg, cb } end
+						r:Log(("  chevron: lit %s, color %.2f %.2f %.2f"):format(tostring(pip:GetAlpha() > 0.05),
+							color[1], color[2], color[3]))
+					end
+					drew[#drew + 1] = "ours:" .. pick
+					ours = ours + 1
+					r:Shot(("under you art ours %s: Range Vision's own%s"):format(pick, pick == saved and ", your pick" or ""))
+					RL.Test(false)
+					r:Sleep(0.5)
+				end
+			end
+			r:Set("rangeLookYou", "none") -- (the live look out of the candidates' shots; the kit puts it back)
+			if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
+
+			local holder = _G.CinematicUnderArtProbe or CreateFrame("Frame", "CinematicUnderArtProbe", you)
+			holder:SetParent(you)
+			holder:ClearAllPoints()
+			holder:SetPoint("CENTER", you, "CENTER", 0, 0)
+			holder:SetSize(1, 1)
+			holder:Show()
+			holder.tex = holder.tex or {}
+			for i = 1, 3 do holder.tex[i] = holder.tex[i] or holder:CreateTexture(nil, "ARTWORK") end
+			local MM = "Interface\\Minimap\\"
+			-- kind: single (one mark at the trail's Rise, size = its longest side),
+			-- trail (3 going up), ground (a ring flattened at your feet, size =
+			-- its width). up: the art points right, turned to point up. tint:
+			-- the range color. blend: ADD for art with a black ground.
+			local CANDIDATES = {
+				-- Rings and reticles.
+				{ id = "pingexpand", kind = "ground", file = MM .. "UI-Minimap-Ping-Expand", what = "minimap ping ring (yellow), flat at your feet" },
+				{ id = "pingrotate", kind = "single", file = MM .. "UI-Minimap-Ping-Rotate", size = 56, what = "minimap ping's 4 pointers (yellow), a reticle" },
+				{ id = "pingrotateground", kind = "ground", file = MM .. "UI-Minimap-Ping-Rotate", what = "minimap ping's 4 pointers, flat at your feet" },
+				{ id = "questblob", kind = "ground", file = MM .. "UI-QuestBlob-MinimapRing", tint = true, what = "minimap quest area ring, tinted, flat at your feet" },
+				{ id = "ping4", kind = "ground", file = "Interface\\Cooldown\\ping4", blend = "ADD", what = "Cooldown ping4 ring (additive), flat at your feet" },
+				{ id = "ping4tint", kind = "ground", file = "Interface\\Cooldown\\ping4", blend = "ADD", tint = true, what = "Cooldown ping4 ring, tinted, flat at your feet" },
+				{ id = "padoverlay", kind = "single", atlas = "gamepad-targeting-overlay", size = 56, what = "gamepad targeting overlay (gold ring)" },
+				{ id = "padoverlayground", kind = "ground", atlas = "gamepad-targeting-overlay", what = "gamepad targeting overlay, flat at your feet" },
+				{ id = "ringselect", kind = "ground", atlas = "charactercreate-ring-select", what = "character create selected ring, flat at your feet" },
+				{ id = "spinner", kind = "ground", atlas = "Spinner_Ring", tint = true, what = "loading spinner ring, tinted, flat at your feet" },
+				{ id = "yellowring", kind = "ground", atlas = "PowerSwirlAnimation-YellowRing", what = "power swirl yellow ring, flat at your feet" },
+				{ id = "glowring", kind = "ground", atlas = "bonusobjectives-bar-glow-ring", what = "bonus objective glow ring, flat at your feet" },
+				{ id = "motionreticle", kind = "single", atlas = "motion-sickness-reticle", tint = true, what = "motion sickness reticle, tinted" },
+				{ id = "reticleind", kind = "single", atlas = "gamepad-reticletargeting-indicator-x1", tint = true, what = "gamepad reticle indicator (diamond), tinted" },
+				{ id = "adventures", kind = "single", atlas = "Adventures-Target-Indicator", what = "Adventures target indicator (red)" },
+				{ id = "preytarget", kind = "single", atlas = "ui-prey-targeticon-regular", what = "prey target icon" },
+				{ id = "pingunit", kind = "single", atlas = "Ping_UnitMarker_BG", what = "ping unit marker" },
+				{ id = "diamondgold", kind = "single", atlas = "gamepad-mapquestlog-cursor-diamond-gold", what = "gamepad map cursor diamond (gold)" },
+				{ id = "star4", kind = "single", file = "Interface\\Cooldown\\star4", blend = "ADD", tint = true, size = 48, what = "Cooldown star4 glint (additive), tinted" },
+				{ id = "procalt", kind = "single", atlas = "UI-HUD-RotationHelper-ProcAltGlow", size = 56, what = "rotation helper proc glow" },
+				{ id = "starburst", kind = "ground", atlas = "OBJFX_StarBurst", blend = "ADD", tint = true, what = "objective star burst, tinted, flat at your feet" },
+				-- Arrows and chevrons pointing up (ahead), single and a trail of 3.
+				{ id = "npeup", kind = "single", atlas = "NPE_ArrowUp", what = "tutorial arrow up (gold)" },
+				{ id = "npeuptrail", kind = "trail", atlas = "NPE_ArrowUp", what = "tutorial arrow up, a trail of 3" },
+				{ id = "npeupglow", kind = "single", atlas = "NPE_ArrowUpGlow", what = "tutorial arrow up's glow" },
+				{ id = "padup", kind = "single", atlas = "gamepad-targeting-up", what = "gamepad targeting up" },
+				{ id = "paduptrail", kind = "trail", atlas = "gamepad-targeting-up", what = "gamepad targeting up, a trail of 3" },
+				{ id = "cursortrail", kind = "trail", atlas = "gamepad-largecursor", up = true, what = "gamepad large cursor turned up (gold), a trail of 3" },
+				{ id = "cursorwhitetrail", kind = "trail", atlas = "gamepad-largecursor-white", up = true, tint = true,
+					what = "gamepad large cursor (white) turned up, tinted, a trail of 3" },
+				{ id = "minimaparrow", kind = "single", file = MM .. "MinimapArrow", tint = true, what = "minimap player arrow (silver), tinted" },
+				{ id = "minimaparrowtrail", kind = "trail", file = MM .. "MinimapArrow", tint = true, what = "minimap player arrow, tinted, a trail of 3" },
+				{ id = "guidearrow", kind = "single", file = MM .. "ROTATING-MINIMAPGUIDEARROW", what = "minimap guide arrow (gold)" },
+				{ id = "guidearrowtrail", kind = "trail", file = MM .. "ROTATING-MINIMAPGUIDEARROW", what = "minimap guide arrow, a trail of 3" },
+				{ id = "questarrow", kind = "single", file = MM .. "MiniMap-QuestArrow", what = "minimap quest arrow (gold, chunky)" },
+				{ id = "supertracker", kind = "single", file = MM .. "SuperTrackerArrow", what = "super tracker arrow (gold, a dot)" },
+				{ id = "navarrow", kind = "single", atlas = "Navigation-Tracked-Arrow", what = "waypoint tracked arrow" },
+				{ id = "navarrowtrail", kind = "trail", atlas = "Navigation-Tracked-Arrow", what = "waypoint tracked arrow, a trail of 3" },
+				{ id = "traveldir", kind = "single", atlas = "poi-traveldirections-arrow", what = "map travel directions arrow" },
+				{ id = "floorup", kind = "single", atlas = "housing-floor-arrow-up", what = "housing floor arrow up" },
+				{ id = "pageuptrail", kind = "trail", atlas = "ui-hud-actionbar-pageuparrow-up", what = "action bar page-up arrow, a trail of 3" },
+				{ id = "talentarrowtrail", kind = "trail", atlas = "talents-arrow-head-yellow", what = "talent tree arrow head (yellow), a trail of 3" },
+				{ id = "diamondarrows", kind = "single", atlas = "Soulbinds_Tree_ActivateFX_DiamondArrows", what = "soulbinds diamond arrows" },
+				-- Dots.
+				{ id = "golddots", kind = "trail", atlas = "levelup-dot-gold", size = 16, what = "level-up gold dot, a trail of 3" },
+				{ id = "waitdots", kind = "trail", atlas = "groupfinder-waitdot", size = 16, tint = true, what = "group finder wait dot, tinted, a trail of 3" },
+			}
+			-- Which atlases this client has (C_Texture.GetAtlasInfo), all in one line.
+			local missing = {}
+			for _, c in ipairs(CANDIDATES) do
+				if c.atlas and not (C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(c.atlas)) then
+					c.missing = true
+					missing[#missing + 1] = c.atlas
+				end
+			end
+			r:Log(("atlases not on this client: %s"):format(#missing > 0 and table.concat(missing, ", ") or "none"))
+			local function Clear()
+				for _, t in ipairs(holder.tex) do
+					t:Hide()
+					t:ClearAllPoints()
+					t:SetTexCoord(0, 1, 0, 1)
+					t:SetVertexColor(1, 1, 1, 1)
+					t:SetAlpha(1)
+					t:SetBlendMode("BLEND")
+				end
+			end
+			-- Art onto t, w x h as shown: an atlas's coords from GetAtlasInfo (so
+			-- it can be turned: up = a quarter turn left, the 8-number SetTexCoord),
+			-- a file's the whole of it.
+			local function Paint(t, c, info, w, h)
+				if c.atlas then
+					t:SetTexture(info.file or info.filename)
+				else
+					t:SetTexture(c.file)
+				end
+				local l, rr, tt, b = 0, 1, 0, 1
+				if info then l, rr, tt, b = info.leftTexCoord, info.rightTexCoord, info.topTexCoord, info.bottomTexCoord end
+				if c.up then
+					t:SetTexCoord(rr, tt, l, tt, rr, b, l, b)
+				else
+					t:SetTexCoord(l, rr, tt, b)
+				end
+				t:SetSize(w, h)
+				t:SetBlendMode(c.blend or "BLEND")
+				if c.tint then t:SetVertexColor(color[1], color[2], color[3]) end
+				t:Show()
+			end
+			local lost
+			for _, c in ipairs(CANDIDATES) do
+				Clear()
+				if not Ready() or UnitGUID("target") ~= guid then
+					lost = c.id
+					r:Log(("target lost before %s (dead, fought by someone else, or changed): stopped"):format(c.id))
+					break
+				end
+				if c.missing then
+					r:Log(("%s (%s): no atlas %s on this client, skipped"):format(c.id, c.what, c.atlas))
+				else
+					local ok, why = pcall(function()
+						local info = c.atlas and C_Texture.GetAtlasInfo(c.atlas)
+						local sw, sh = info and info.width or 32, info and info.height or 32
+						if c.up then sw, sh = sh, sw end
+						if c.kind == "ground" then
+							local w = c.size or 110
+							Paint(holder.tex[1], c, info, w, w * 0.4)
+							holder.tex[1]:SetPoint("CENTER", holder, "CENTER", 0, -6)
+						else
+							local most = c.size or (c.kind == "trail" and 30 or 40)
+							local s = most / math.max(sw, sh, 1)
+							local w, h = sw * s, sh * s
+							local n = c.kind == "trail" and 3 or 1
+							local gap = math.max(spacing, h * 0.8)
+							for i = 1, n do
+								local t = holder.tex[i]
+								Paint(t, c, info, w, h)
+								t:SetPoint("CENTER", holder, "CENTER", 0, rise + (i - 1) * gap)
+								t:SetAlpha(1 - (i - 1) * 0.2) -- (the far ones fainter, as the trail's pips)
+							end
+						end
+						r:Log(("  %s: %s x %s%s"):format(c.atlas or c.file, tostring(info and info.width or "file"),
+							tostring(info and info.height or ""), info and (", sheet " .. tostring(info.filename or info.file)) or ""))
+					end)
+					local shown = holder.tex[1]:IsVisible()
+					r:Log(("%s (%s): drawn %s%s, shown %s"):format(c.id, c.what, tostring(ok),
+						ok and "" or (": " .. tostring(why)), tostring(shown)))
+					if ok and shown then
+						drew[#drew + 1] = c.id
+						r:Sleep(0.6)
+						r:Shot(("under you art %s: %s"):format(c.id, c.what))
+					end
+				end
+			end
+			Clear()
+			holder:Hide()
+			r:Log("drawn and shot: " .. table.concat(drew, ", "))
+			r:Verdict(not lost, lost and ("the same target to the end: lost before " .. lost) or "the same living, untapped target to the end")
+			r:Verdict(#drew > ours, ("game art drawn under you: %d shots (%d of ours), %d candidates, %d atlases missing"):format(
+				#drew, ours, #CANDIDATES, #missing))
+			r:Log("by eye: which shots read clearly under your character")
+		end },
+		-- (The looks built from the picks above, 2026-12-10, the user: "with
+		-- some animation groups they could look cool". March (5 arts, the
+		-- cursor tinted too) and Halo (5 arts, the glow tinted too), each
+		-- drawn live by its Test walk, 3 steps out: lit, its art the game's,
+		-- its motion playing, a shot; the first of each watched till it's gone
+		-- in range. Then CineMode on (rule: faded features tested with it on),
+		-- then each one's Range Look Style page (preview, editor, a shot) and
+		-- its preview's cost. No target needed: the walk stands in.
+		-- Offline: Tools/offline/rangelooks.lua.)
+		{ key = "youlooks", title = "March and Halo under you: each art live, in CineMode, and on their style pages",
+			handsOff = true, seconds = 70, run = function(r)
+			local RL = ns.RangeLooks
+			if not (RL and RL.frames and ns.RangeLookGameArt) then return r:Skip("Range Vision not loaded (Visions left out)") end
+			r:Set("handleRangeHint", true)
+			local F = RL.frames
+			local missing = {}
+			for _, name in ipairs({ "tutorial", "cursor", "cursorwhite", "waypoint", "pageup", "target",
+				"select", "swirl", "ping", "glow", "spinner" }) do
+				if not ns.RangeLookGameArt(name) then missing[#missing + 1] = name end
+			end
+			r:Verdict(#missing == 0, "every art found on this client" .. (#missing > 0 and (" (missing: " .. table.concat(missing, ", ") .. ")") or ""))
+			-- What's lit and moving now: March's nearest arrow and its wave; Halo's
+			-- frame, and its pulse or its echo as its art has.
+			local function Read(id, art)
+				if id == "March" then
+					local t = F.march[1]
+					return t:IsVisible() and t:GetAlpha() > 0.05, t.march ~= nil and t.march:IsPlaying(), t:GetAlpha(), t
+				end
+				local kind = ns.RangeLookGameArt(art) and ns.RangeLookGameArt(art).motion
+				local t = kind == "echo" and F.haloEcho or F.haloRing
+				local group = t.motions and t.motions[kind]
+				-- (Spin: the ring turns by its own frame's OnUpdate, in place of its pulse.)
+				local turning = F.haloSpin and F.haloSpin:GetScript("OnUpdate") ~= nil
+				return F.haloRing:IsVisible() and F.halo:GetAlpha() > 0.05, (group ~= nil and group:IsPlaying()) or turning,
+					F.halo:GetAlpha(), F.haloRing
+			end
+			-- (spin: Halo's Spin, nil as it starts (on); false: off.)
+			local CASES = {
+				{ "march", "March", "tutorial", nil, true }, { "march", "March", "cursor" }, { "march", "March", "cursor", true },
+				{ "march", "March", "waypoint" }, { "march", "March", "pageup" }, { "march", "March", "target" },
+				{ "halo", "Halo", "select", nil, true }, { "halo", "Halo", "swirl" }, { "halo", "Halo", "ping" },
+				{ "halo", "Halo", "glow" }, { "halo", "Halo", "glow", true }, { "halo", "Halo", "spinner", nil, true },
+				{ "halo", "Halo", "spinner", nil, nil, false },
+			}
+			for _, case in ipairs(CASES) do
+				local value, id, art, tint, watch, spin = case[1], case[2], case[3], case[4], case[5], case[6]
+				r:Set("rangeLook" .. id .. "Art", art)
+				r:Set("rangeLook" .. id .. "Tint", tint or false)
+				if id == "Halo" then r:Set("rangeLookHaloSpin", spin) end
+				r:Set("rangeLookYou", value)
+				ns.RangeLooksRefresh()
+				-- (Held at 3 steps out for its checks and shot: q300f and q29e4's shots
+				-- came 1-2 s after they were asked, the walk down to 2 steps, then 1.)
+				RL.Test(true, 3)
+				r:Sleep(1.0)
+				local lit, moving, a, t = Read(id, art)
+				local label = ("%s, Art %s%s%s"):format(id, art, tint and ", tinted" or "", spin == false and ", Spin off" or "")
+				local spinArt = id == "Halo" and ns.RangeLookGameArt(art).spins
+				if spinArt then
+					-- (Spin, as it starts: its OnUpdate turning the coords, the box still
+					-- flat, no pulse; off, the pulse and the art square again.)
+					local turning = F.haloSpin:GetScript("OnUpdate") ~= nil
+					local u1 = F.haloRing:GetTexCoord()
+					r:Sleep(0.3)
+					local u2 = F.haloRing:GetTexCoord()
+					local w, h = F.haloRing:GetSize()
+					local pulse = F.haloRing.motions and F.haloRing.motions.pulse
+					if spin == false then
+						r:Verdict(not turning and u1 == u2 and (art ~= "spinner" or (pulse and pulse:IsPlaying())),
+							("%s: no turn (turning %s, coords %.3f then %.3f), pulsing %s"):format(label, tostring(turning), u1, u2,
+							tostring(pulse and pulse:IsPlaying())))
+					else
+						r:Verdict(turning and u1 ~= u2 and not (pulse and pulse:IsPlaying()) and math.abs(h / w - 0.4) < 0.02,
+							("%s: turns flat in place (turning %s, coords %.3f then %.3f, box %.0f x %.0f), no pulse %s"):format(
+							label, tostring(turning), u1, u2, w, h, tostring(not (pulse and pulse:IsPlaying()))))
+					end
+				end
+				-- (q29e4: the spell icon on the spot in every shot, none in q300f's.
+				-- RL.Test runs Range Hint's own demo too: what the mark shows, logged.)
+				local mark = ns.RangeHint and ns.RangeHint.mark
+				r:Log(("  %s: Range Hint's mark (the spell icon's) shown %s, alpha %.2f, Range Hint demoing %s"):format(label,
+					tostring(mark and mark:IsVisible()), mark and mark:GetEffectiveAlpha() or -1,
+					tostring(ns.RangeHint and ns.RangeHint.Demoing and ns.RangeHint.Demoing())))
+				r:Verdict(lit and moving, ("%s: lit under you (alpha %.2f, texture %s), motion playing %s"):format(
+					label, a, tostring(t:GetTexture()), tostring(moving)))
+				-- (q300f: 2 arrows in the shots at 3 steps out, Most 3; the third's
+				-- alpha unlogged. The walk's steps, March's eased k and each arrow.)
+				local live = ns.RangeHint and ns.RangeHint.Live and ns.RangeHint.Live()
+				if id == "March" then
+					local each = {}
+					for i, arrow in ipairs(F.march) do each[i] = ("%.2f"):format(arrow:GetAlpha()) end
+					r:Log(("  %s: steps %s, Most %s, arrows' alpha %s"):format(label, tostring(live and live.target),
+						tostring(ns.db and ns.db.rangeLookMarchMost) .. " (default " .. tostring(ns.DEFAULTS.rangeLookMarchMost) .. ")",
+						table.concat(each, " ")))
+				end
+				r:Shot(("under you look %s %s%s%s, held 3 steps out"):format(id, art, tint and " tinted" or "",
+					spin == false and " spin off" or ""))
+				if watch then
+					-- (In range from 4.2 s: gone, its motion stopped, before the walk's
+					-- end at 6.8 s. Polled, as platelooks; the walk let go from its start.)
+					RL.Test(true)
+					local started = GetTime()
+					local goneAt
+					while GetTime() - started < 6.6 do
+						local nowLit, nowMoving = Read(id, art)
+						if not nowLit and not nowMoving then goneAt = GetTime() - started break end
+						r:Sleep(0.1)
+					end
+					r:Verdict(goneAt ~= nil, ("%s: gone in range, its motion stopped (at %s s into the walk, in range from 4.2)"):format(
+						label, goneAt and ("%.1f"):format(goneAt) or "never"))
+				end
+				RL.Test(false)
+				r:Sleep(0.3)
+			end
+			-- CineMode on: the looks still drawn (they fade with Range Vision's
+			-- mark as CineMode fades the HUD: what shows is logged and shot).
+			r.cineAllowed = true
+			local cineByTest = false
+			if ns.IsCineModeOn and not ns.IsCineModeOn() and _G.Cinematic_ToggleCineMode then
+				_G.Cinematic_ToggleCineMode()
+				cineByTest = true
+			end
+			r:Sleep(1.0)
+			for _, case in ipairs({ { "march", "March", "tutorial" }, { "halo", "Halo", "select" } }) do
+				r:Set("rangeLookYou", case[1])
+				r:Set("rangeLook" .. case[2] .. "Art", case[3])
+				r:Set("rangeLook" .. case[2] .. "Tint", false)
+				ns.RangeLooksRefresh()
+				RL.Test(true, 3)
+				r:Sleep(1.0)
+				local lit, moving, a = Read(case[2], case[3])
+				local mark = _G.CinematicRangeHint
+				r:Verdict(lit and moving, ("CineMode %s, %s: lit (alpha %.2f, Range Vision's frame shown %s, alpha %.2f), motion playing %s"):format(
+					tostring(ns.IsCineModeOn and ns.IsCineModeOn()), case[2], a, tostring(mark and mark:IsVisible()),
+					mark and mark:GetEffectiveAlpha() or -1, tostring(moving)))
+				r:Shot(("under you look %s in CineMode, 3 steps out"):format(case[2]))
+				RL.Test(false)
+				r:Sleep(0.3)
+			end
+			if cineByTest and ns.IsCineModeOn and ns.IsCineModeOn() and _G.Cinematic_ToggleCineMode then
+				_G.Cinematic_ToggleCineMode()
+			end
+			r.cineAllowed = nil
+			-- Their Range Look Style pages: the preview drawing the look, the
+			-- editor, nothing over either; a shot; the preview's draw timed.
+			-- (q300f: checked ns.rangeLookMade before the page was ever opened; it's
+			-- set as the page is made, so the pages were skipped. Opened first now.)
+			if not ns.OpenRangeLookStyle then
+				return r:Log("no Range Look Style (Style left out): pages not checked")
+			end
+			for _, case in ipairs({ { "march", "rangeLookMarch", "March" }, { "halo", "rangeLookHalo", "Halo" } }) do
+				r:Set("rangeLookYou", case[1])
+				ns.RangeLooksRefresh()
+				pcall(ns.OpenRangeLookStyle, case[2])
+				r:Sleep(0.8)
+				local made = ns.rangeLookMade and ns.rangeLookMade(case[2])
+				r:Verdict(ns.rangeLookMade ~= nil, case[3] .. ": Range Look Style's page made")
+				-- (q7811: March's, the first opened, made but not shown 0.8 s on,
+				-- just after the test turned CineMode off; Halo's fine. Waited for
+				-- up to 3 s now, and what was shown logged.)
+				local shown, waited = false, 0
+				while waited < 3 do
+					made = ns.rangeLookMade and ns.rangeLookMade(case[2])
+					shown = made and made.stage:IsVisible() and made.editor.holder:IsVisible() or false
+					if shown then break end
+					r:Sleep(0.2)
+					waited = waited + 0.2
+				end
+				local panel0 = _G.SettingsPanel
+				r:Verdict(shown, ("%s: its page shows its preview and settings (after %.1f s more; Settings shown %s, page shown %s, picked %s, stage %s, editor %s)"):format(
+					case[3], waited, tostring(panel0 and panel0:IsShown()),
+					tostring(ns.rangeHintStyleContent and ns.rangeHintStyleContent:IsVisible()), tostring(ns.rangeLookPicked),
+					tostring(made and made.stage:IsVisible()), tostring(made and made.editor.holder:IsVisible())))
+				if shown then
+					local panel = _G.SettingsPanel or UIParent
+					-- (q29e4: r:Overlaps said "past the edge of SettingsPanel by 150 px":
+					-- the editor's rest, down a page that scrolls (its shots). Its top,
+					-- left and right inside the panel now; the rows' layout is the Menu
+					-- Lab's.)
+					local h, p = made.editor.holder, panel
+					local inside = h:GetTop() and p:GetTop() and h:GetTop() <= p:GetTop() + 1
+						and h:GetLeft() >= p:GetLeft() - 1 and h:GetRight() <= p:GetRight() + 1
+					r:Verdict(inside, ("%s: its settings start inside the panel (top %.0f of %.0f, left %.0f of %.0f, right %.0f of %.0f)"):format(
+						case[3], h:GetTop() or -1, p:GetTop() or -1, h:GetLeft() or -1, p:GetLeft() or -1,
+						h:GetRight() or -1, p:GetRight() or -1))
+					local stage, rig = made.stage, made.stage.rig
+					if stage.Seek and rig then
+						stage:Seek(1.0)
+						local t = case[3] == "March" and rig.march[1] or rig.haloRing
+						local a = case[3] == "March" and t:GetAlpha() or rig.halo:GetAlpha()
+						r:Verdict(t:IsVisible() and a > 0.05, ("%s: its preview draws it, 3 steps out (alpha %.2f)"):format(case[3], a))
+						if stage.Step then
+							local t0 = debugprofilestop()
+							for _ = 1, 200 do stage.Step(0.001) end
+							r:Log(("  preview %s: %.4f ms a frame (200 frames)"):format(case[3], (debugprofilestop() - t0) / 200))
+							stage:Seek(1.0)
+						end
+					end
+					r:Sleep(0.6)
+					r:Shot(case[3] .. "'s Range Look Style page", { behind = panel })
+				end
+			end
+			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then pcall(HideUIPanel, _G.SettingsPanel) end
+		end },
 		-- (The looks built from the picks above, 2026-12-09: Brackets' Art
 		-- (ours, bold, ornate), Arrows (arrows, pointers) and Beacon (ring,
 		-- diamond, arrow, circle), each drawn live by its Test walk, 3 steps
@@ -3531,7 +3966,8 @@ ns.TestKit.Define({
 			if ns.RangeHint.Mover() and ns.RangeHint.Mover():IsShown() then ns.RangeHint.EditExit() end
 		end
 		-- (the plateline probe's frames, if a stop cut it short)
-		for _, name in ipairs({ "CinematicPlateLineHolder", "CinematicPlateLineFeet", "CinematicPlateArtProbe", "CinematicPlateLooksPreview" }) do
+		for _, name in ipairs({ "CinematicPlateLineHolder", "CinematicPlateLineFeet", "CinematicPlateArtProbe", "CinematicPlateLooksPreview",
+			"CinematicUnderArtProbe" }) do
 			if _G[name] then _G[name]:Hide() end
 		end
 		-- (the plateart probe hides Range Vision's own plate looks while it runs)

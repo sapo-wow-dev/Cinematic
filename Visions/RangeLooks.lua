@@ -41,8 +41,10 @@ local CHOICES = {
 	-- ("spell": the mark drawn as the spell's icon, its own choice since
 	-- 2026-12-03, the user; it was the mark's Shape. "ripple": rings under you
 	-- while out of range, one more as you come in, 2026-12-05: it was a tick.)
+	-- (March and Halo, the user 2026-12-10: the game's own art they picked
+	-- from run qb958, "with some animation groups they could look cool".)
 	{ tab = 1, key = "rangeLookYou", default = "trail:chevrons", list = { "none", "spell", "trail:dots",
-		"trail:chevrons", "reticle", "ripple" } },
+		"trail:chevrons", "reticle", "ripple", "march", "halo" } },
 	-- (Arrows and Beacon, the user 2026-12-09: the game's own art they picked
 	-- from runs qafab, qe762 and qe663, "with some animations they could look
 	-- cool". Brackets' Art picks its corners: ours, or two of the game's.)
@@ -68,6 +70,7 @@ local LOOK_IS = {
 	rangeLookSpell = { "rangeLookYou", "spell" },
 	rangeLookTrail = { "rangeLookYou", "trail" }, rangeLookReticle = { "rangeLookYou", "reticle" },
 	rangeLookRippleYou = { "rangeLookYou", "ripple" },
+	rangeLookMarch = { "rangeLookYou", "march" }, rangeLookHalo = { "rangeLookYou", "halo" },
 	rangeLookBrackets = { "rangeLookPlate", "brackets" },
 	rangeLookArrows = { "rangeLookPlate", "arrows" }, rangeLookBeacon = { "rangeLookPlate", "beacon" },
 	rangeLookVignette = { "rangeLookEdge", "vignette" }, rangeLookLetterbox = { "rangeLookEdge", "letterbox" },
@@ -198,6 +201,19 @@ local STYLE = {
 	-- weight. Its Fade: each row's fall.)
 	Reticle = { nil, { Size = 1, Spacing = 12, Most = 2, Rise = 26, Line = "normal" } },
 	RippleYou = { nil, { Size = 200, Line = "bold", Length = 0.9, Rings = 1 } },
+	-- (March: a trail of the game's arrows pointing ahead, one going per step
+	-- that reaches, a wave running forward through them while out of range.
+	-- Art: "tutorial", "cursor" (white when tinted), "waypoint", "pageup" or
+	-- "target". Size: its longest side's share of 30 px. Tint off: the art's
+	-- own gold, as picked in run qb958.)
+	March = { nil, { Art = "tutorial", Size = 1, Spacing = 24, Most = 3, Rise = 30, Tint = false, Motion = true } },
+	-- (Halo: a ring flat on the ground at your feet, wider a step out
+	-- (Grow), a flash as you come in. Art: "select", "swirl", "ping",
+	-- "glow" or "spinner"; Motion: the ring pulses, or an echo ripples out
+	-- of it, as the art suits. Size: its width's share of 110 px.)
+	-- (Spin: the rings that aren't even all round turn flat in place, 2026-12-10,
+	-- the user: "can the rings under you rotate?")
+	Halo = { nil, { Art = "select", Size = 1, Rise = -6, Grow = 10, Tint = false, Motion = true, Flash = true, Spin = true } },
 	-- (Art: "ours" (Thick picks its weight), "bold" (the game's ThinBorder2
 	-- corner, tinted as ours) or "ornate" (Adventures' small corner, its own
 	-- colors). GAME_ART below.)
@@ -250,6 +266,7 @@ end
 -- Which style a look's name uses (its list's entry, its tick).
 local STYLE_OF = {
 	rangeLookTrail = "Trail", rangeLookReticle = "Reticle", rangeLookRippleYou = "RippleYou",
+	rangeLookMarch = "March", rangeLookHalo = "Halo",
 	rangeLookBrackets = "Brackets", rangeLookArrows = "Arrows", rangeLookBeacon = "Beacon", rangeLookVignette = "Vignette", rangeLookLetterbox = "Letterbox",
 	rangeLookBreathe = "Breathe", rangeLookLean = "Lean", rangeLookClickLine = "Click",
 	rangeLookClickRing = "ClickRing",
@@ -481,6 +498,22 @@ local GAME_ART = {
 	diamond = { atlas = "gamepad-mapquestlog-cursor-diamond-gold", motion = "spin" },
 	arrow = { atlas = "Adventures-Target-Indicator", motion = "bob" },
 	circle = { atlas = "gamepad-targeting-hostile", motion = "pulse" },
+	-- Under you's (the user's picks, 2026-12-10, run qb958). March's arrows
+	-- pointing ahead (up: the art points right, a quarter turn left by its
+	-- coords; white: the art to use tinted). Halo's rings, flat on the ground
+	-- (motion: "pulse", the ring itself, or "echo", a copy rippling out).
+	tutorial = { atlas = "NPE_ArrowUp" },
+	cursor = { atlas = "gamepad-largecursor", up = true, white = "cursorwhite" },
+	cursorwhite = { atlas = "gamepad-largecursor-white", up = true },
+	waypoint = { atlas = "Navigation-Tracked-Arrow" },
+	pageup = { atlas = "ui-hud-actionbar-pageuparrow-up" },
+	target = { atlas = "gamepad-targeting-up" },
+	select = { atlas = "charactercreate-ring-select", motion = "pulse" },
+	-- (spins: uneven round its ring, so a turn shows: Halo's Spin turns it.)
+	swirl = { atlas = "PowerSwirlAnimation-YellowRing", motion = "echo", spins = true },
+	ping = { file = "Interface\\Minimap\\UI-Minimap-Ping-Expand", motion = "echo" },
+	glow = { file = "Interface\\Cooldown\\ping4", blend = "ADD", motion = "echo" }, -- (black ground: drawn additive)
+	spinner = { atlas = "Spinner_Ring", motion = "pulse", spins = true },
 }
 -- An art's sheet, coords and size, worked out the first time it's asked for
 -- (kept in its entry); false where the client hasn't that atlas (the look
@@ -548,6 +581,22 @@ local function MakeRig(spec)
 	rig.retGlint:SetTexture(ART .. "RangeArt_dot_glow")
 	rig.retGlint:SetBlendMode("ADD")
 	rig.retGlint:SetPoint("CENTER", you, "CENTER", 0, 0)
+	-- March: its arrows (the game's art, no rim). Halo: a frame of its own,
+	-- the look's alpha on it (so its echo's fade is the animation's alone,
+	-- whatever the game does with an Alpha animation and SetAlpha), its ring
+	-- and the echo. Their motions: animation groups, made the first time.
+	rig.march = {}
+	for i = 1, 4 do rig.march[i] = Clear(you:CreateTexture(nil, "ARTWORK", nil, 1)) end
+	local halo = CreateFrame("Frame", nil, you)
+	halo:SetSize(1, 1)
+	halo:SetPoint("CENTER", you, "CENTER", 0, 0)
+	halo:SetAlpha(0)
+	rig.halo = halo
+	rig.haloRing = halo:CreateTexture(nil, "ARTWORK")
+	rig.haloEcho = halo:CreateTexture(nil, "ARTWORK", nil, -1)
+	rig.haloEcho:Hide()
+	-- (Spin's: its own frame, its OnUpdate set only while the ring turns.)
+	rig.haloSpin = CreateFrame("Frame", nil, halo)
 	-- On the target's nameplate: one holder over its bar, the looks round it.
 	local plate = CreateFrame("Frame", spec.live and "CinematicRangePlateLooks" or nil, spec.plate)
 	plate:SetSize(1, 1)
@@ -678,6 +727,232 @@ local function DrawRipple(rings, left, length, id, start, alpha, r, g, b, flat)
 		else
 			t:SetAlpha(0)
 		end
+	end
+end
+
+-- Plays group while on, stops it (back where it started) when not.
+local function Run(group, on)
+	if on then
+		if not group:IsPlaying() then group:Play() end
+	elseif group:IsPlaying() then
+		group:Stop()
+	end
+end
+-- A look's alpha (the plate's, March's, Halo's): full while out of range;
+-- as you come in, what's left of the flash (flashes) and of its fade back.
+local function LookAlpha(st, id, outNow, flashes)
+	local k = K(st, id)
+	local a = outNow and 1 or (flashes and math.max(0, st.flash / math.max(0.01, st.flashLen)) or 0)
+	if not outNow and k > 0.01 then a = math.max(a, math.min(1, k)) end
+	return a, k
+end
+-- March's and Halo's code, one table (this file's function is at Lua 5.1's
+-- 200 locals: each of these its own local passed it).
+local YouArt = {}
+-- The game's art on t: its sheet, its coords (turned a quarter left for art
+-- that points right, up = true: the 8-number SetTexCoord), its blend.
+function YouArt.Paint(t, art)
+	t:SetTexture(art.sheet)
+	if art.up then
+		t:SetTexCoord(art.r, art.t, art.l, art.t, art.r, art.b, art.l, art.b)
+	else
+		t:SetTexCoord(art.l, art.r, art.t, art.b)
+	end
+	t:SetBlendMode(art.blend or "BLEND")
+end
+
+-- March: the game's arrows going up ahead of you, one going per step that
+-- reaches (as the trail's pips), and a wave running forward through them
+-- while out of range: each arrow pokes ahead a little, the nearest first.
+-- (Each arrow's own animation group, the same length, its start later by
+-- its place: started together, they stay in step.)
+-- (px: its longest side at Size 100%; up: how far each pokes ahead; s: the
+-- poke, the way back, each one's lag behind the one before, the rest.)
+local MARCH = { px = 30, up = 5, go = 0.16, back = 0.26, lag = 0.12, rest = 0.7 }
+function YouArt.MarchMotion(t, i)
+	if t.march then return t.march end
+	local group = t:CreateAnimationGroup()
+	group:SetLooping("REPEAT")
+	local go = group:CreateAnimation("Translation")
+	go:SetOffset(0, MARCH.up)
+	go:SetDuration(MARCH.go)
+	go:SetOrder(1)
+	go:SetSmoothing("OUT")
+	go:SetStartDelay((i - 1) * MARCH.lag)
+	local back = group:CreateAnimation("Translation")
+	back:SetOffset(0, -MARCH.up)
+	back:SetDuration(MARCH.back)
+	back:SetOrder(2)
+	back:SetSmoothing("IN_OUT")
+	back:SetEndDelay(MARCH.rest + (4 - i) * MARCH.lag)
+	t.march = group
+	return group
+end
+function YouArt.March(rig, st, alpha, r, g, b, on)
+	local arrows = rig.march
+	if not on then
+		for _, t in ipairs(arrows) do
+			t:SetAlpha(0)
+			if t.march then Run(t.march, false) end
+		end
+		return
+	end
+	local tint = S("March", "Tint")
+	local art = GameArt(tostring(S("March", "Art") or "tutorial")) or GameArt("tutorial")
+	if art and tint and art.white then art = GameArt(art.white) or art end
+	if art and rig.marchArt ~= art then -- (only when it changes)
+		for _, t in ipairs(arrows) do YouArt.Paint(t, art) end
+		rig.marchArt = art
+	end
+	local k = K(st, "March")
+	local size = MARCH.px * Num("March", "Size", 0.3, 3)
+	local w, h = size, size
+	if art and art.w > 0 and art.h > 0 then
+		local aw, ah = art.w, art.h
+		if art.up then aw, ah = ah, aw end
+		local s = size / math.max(aw, ah)
+		w, h = aw * s, ah * s
+	end
+	local spacing, rise, most = Num("March", "Spacing", 4, 60), Num("March", "Rise", -80, 160), Num("March", "Most", 1, 4)
+	local cr, cg, cb = 1, 1, 1
+	if tint then cr, cg, cb = LookColor("March", r, g, b) end
+	local opacity = Num("March", "Alpha", 0, 1)
+	local moving = art and alpha > 0 and k > 0.01 and S("March", "Motion") and true or false
+	for i, t in ipairs(arrows) do
+		-- (Arrow i shows while more than i-1 steps are left: the far ones go first.)
+		local a = art and i <= most and Clamp01(k - (i - 1)) or 0
+		if a > 0 then
+			t:ClearAllPoints()
+			t:SetSize(w, h)
+			t:SetPoint("CENTER", rig.you, "CENTER", 0, rise + (i - 1) * spacing)
+			t:SetVertexColor(cr, cg, cb)
+		end
+		t:SetAlpha(a * alpha * opacity * (1 - (i - 1) * 0.15))
+		Run(YouArt.MarchMotion(t, i), moving)
+	end
+end
+
+-- Halo: a ring flat on the ground at your feet (squashed to read as lying
+-- there), wider a step further out, a flash bigger as you come in. Its
+-- motion as its art suits: the ring pulses, or an echo ripples out of it.
+-- (An animation group's turn would spin the squashed picture on the screen,
+-- not the ring on the ground: it turns the texture's corners. So Spin turns
+-- the art inside its box instead, its coords round its middle each frame,
+-- the box still squashed; a round mask the box's size hides its corners,
+-- where the turned coords reach past the art into the sheet's next one.
+-- Only the rings uneven round (art.spins): an even one's turn can't be seen.
+-- Turning, the spinner doesn't pulse.)
+local HALO = { px = 110, flat = 0.4, turn = 2 * math.pi * 0.4 } -- (its width at Size 100%; its height's share of it; radians a second)
+local HALO_MASK = "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask" -- (a round mask every client has: QuestItemButton.lua)
+-- The ring's art turned by angle (radians) inside its box: each corner's
+-- coords round the art's middle (UL, LL, UR, LR).
+function YouArt.Turn(t, art, angle)
+	local c, s = math.cos(angle), math.sin(angle)
+	local cu, cv, hu, hv = (art.l + art.r) / 2, (art.t + art.b) / 2, (art.r - art.l) / 2, (art.b - art.t) / 2
+	t:SetTexCoord(cu + (-c + s) * hu, cv + (-s - c) * hv, cu + (-c - s) * hu, cv + (-s + c) * hv,
+		cu + (c + s) * hu, cv + (s - c) * hv, cu + (c - s) * hu, cv + (s + c) * hv)
+end
+function YouArt.Spin(rig, on)
+	local frame, ring = rig.haloSpin, rig.haloRing
+	if on == (rig.haloSpinning == true) then return end
+	rig.haloSpinning = on
+	if on then
+		if not rig.haloMask and rig.halo.CreateMaskTexture then
+			rig.haloMask = rig.halo:CreateMaskTexture()
+			rig.haloMask:SetTexture(HALO_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+		end
+		if rig.haloMask then
+			rig.haloMask:ClearAllPoints()
+			rig.haloMask:SetAllPoints(ring)
+			ring:AddMaskTexture(rig.haloMask)
+		end
+		rig.haloAngle = rig.haloAngle or 0
+		rig.haloTurn = rig.haloTurn or function(_, elapsed) -- (made once a rig: no garbage each start)
+			local art = rig.haloArt
+			if not art then return end
+			rig.haloAngle = (rig.haloAngle + elapsed * HALO.turn) % (2 * math.pi)
+			YouArt.Turn(ring, art, -rig.haloAngle) -- (clockwise, seen from above)
+		end
+		ns.SetOnUpdate(frame, rig.haloTurn)
+	else
+		ns.SetOnUpdate(frame, nil)
+		if rig.haloMask then ring:RemoveMaskTexture(rig.haloMask) end
+		if rig.haloArt then YouArt.Paint(ring, rig.haloArt) end
+	end
+end
+function YouArt.HaloMotion(t, kind)
+	t.motions = t.motions or {}
+	local group = t.motions[kind]
+	if group then return group end
+	group = t:CreateAnimationGroup()
+	if kind == "echo" then
+		group:SetLooping("REPEAT")
+		local grow = group:CreateAnimation("Scale")
+		if grow.SetScaleTo then grow:SetScaleTo(1.7, 1.7) else grow:SetScale(1.7, 1.7) end
+		grow:SetDuration(1.0)
+		grow:SetSmoothing("OUT")
+		grow:SetOrigin("CENTER", 0, 0)
+		local fade = group:CreateAnimation("Alpha")
+		fade:SetFromAlpha(0.8)
+		fade:SetToAlpha(0)
+		fade:SetDuration(1.0)
+		fade:SetSmoothing("OUT")
+		fade:SetEndDelay(0.35)
+	else -- pulse
+		group:SetLooping("BOUNCE")
+		local pulse = group:CreateAnimation("Scale")
+		if pulse.SetScaleTo then pulse:SetScaleTo(1.12, 1.12) else pulse:SetScale(1.12, 1.12) end
+		pulse:SetDuration(0.6)
+		pulse:SetSmoothing("IN_OUT")
+		pulse:SetOrigin("CENTER", 0, 0)
+	end
+	t.motions[kind] = group
+	return group
+end
+function YouArt.StopHalo(rig)
+	for _, t in ipairs({ rig.haloRing, rig.haloEcho }) do
+		for _, group in pairs(t.motions or NONE) do Run(group, false) end
+	end
+	rig.haloEcho:Hide()
+	YouArt.Spin(rig, false)
+end
+function YouArt.Halo(rig, st, alpha, r, g, b, outNow, on)
+	local ring, echo = rig.haloRing, rig.haloEcho
+	if not on then
+		rig.halo:SetAlpha(0)
+		YouArt.StopHalo(rig)
+		return
+	end
+	local art = GameArt(tostring(S("Halo", "Art") or "select")) or GameArt("select")
+	local a, k = LookAlpha(st, "Halo", outNow, S("Halo", "Flash"))
+	if not art then a = 0 end
+	if art and rig.haloArt ~= art then
+		YouArt.StopHalo(rig)
+		YouArt.Paint(ring, art)
+		YouArt.Paint(echo, art)
+		rig.haloArt = art
+	end
+	local flash = outNow and 0 or math.max(0, st.flash / math.max(0.01, st.flashLen))
+	local w = (HALO.px * Num("Halo", "Size", 0.3, 3) + k * Num("Halo", "Grow", 0, 40)) * (1 + 0.25 * flash)
+	local rise = Num("Halo", "Rise", -80, 80)
+	local cr, cg, cb = 1, 1, 1
+	if S("Halo", "Tint") then cr, cg, cb = LookColor("Halo", r, g, b) end
+	for _, t in ipairs({ ring, echo }) do
+		t:ClearAllPoints()
+		t:SetSize(w, w * HALO.flat)
+		t:SetPoint("CENTER", rig.halo, "CENTER", 0, rise)
+		t:SetVertexColor(cr, cg, cb)
+	end
+	rig.halo:SetAlpha(a * alpha * Num("Halo", "Alpha", 0, 1))
+	local out = art and outNow and a > 0 and alpha > 0 and true or false
+	local moving = out and S("Halo", "Motion") and true or false
+	local spinning = out and art.spins and S("Halo", "Spin") and true or false
+	YouArt.Spin(rig, spinning)
+	if art and art.motion == "echo" then
+		echo:SetShown(moving)
+		Run(YouArt.HaloMotion(echo, "echo"), moving)
+	elseif art then
+		Run(YouArt.HaloMotion(ring, "pulse"), moving and not spinning)
 	end
 end
 
@@ -813,6 +1088,16 @@ local function DrawYou(rig, st, want, alpha, r, g, b)
 		rig.retLit = false
 		HideReticle(rig)
 	end
+	local march = want("rangeLookMarch")
+	if march or rig.marchLit then
+		rig.marchLit = march
+		YouArt.March(rig, st, alpha, r, g, b, march)
+	end
+	local halo = want("rangeLookHalo")
+	if halo or rig.haloLit then
+		rig.haloLit = halo
+		YouArt.Halo(rig, st, alpha, r, g, b, st.target > 0, halo)
+	end
 	if st.rippleYou > 0 and want("rangeLookRippleYou") then
 		local rr, rg, rb = LookColor("RippleYou", r, g, b)
 		DrawRipple(rig.ringYou, st.rippleYou, st.rippleYouLen, "RippleYou", 40, alpha, rr, rg, rb, 0.32)
@@ -821,6 +1106,12 @@ local function DrawYou(rig, st, want, alpha, r, g, b)
 		rig.ringYouLit = false
 		for _, t in ipairs(rig.ringYou) do t:SetAlpha(0) end
 	end
+end
+-- (March and Halo gone at once, their motions stopped: the looks cleared.)
+function YouArt.Hide(rig)
+	YouArt.March(rig, nil, 0, 1, 1, 1, false)
+	YouArt.Halo(rig, nil, 0, 1, 1, 1, false, false)
+	rig.marchLit, rig.haloLit = false, false
 end
 
 -- (Each corner: its spot (point, x and y signs). Its coords: the art's own,
@@ -926,29 +1217,12 @@ local function BeaconMotion(t, kind)
 	t.motions[kind] = group
 	return group
 end
--- Plays group while on, stops it (back where it started) when not.
-local function Run(group, on)
-	if on then
-		if not group:IsPlaying() then group:Play() end
-	elseif group:IsPlaying() then
-		group:Stop()
-	end
-end
 -- (Every motion stopped: the arrows and beacon off, or the plate let go.)
 local function StopMotions(rig)
 	for _, t in ipairs(rig.ends) do
 		if t.nudge then Run(t.nudge, false) end
 	end
 	for _, group in pairs(rig.beacon.motions or NONE) do Run(group, false) end
-end
-
--- A look's alpha on the plate: full while out of range; as you come in,
--- what's left of the flash (shut) and of its fade back.
-local function PlateAlpha(st, id, outNow, flashes)
-	local k = K(st, id)
-	local a = outNow and 1 or (flashes and math.max(0, st.flash / math.max(0.01, st.flashLen)) or 0)
-	if not outNow and k > 0.01 then a = math.max(a, math.min(1, k)) end
-	return a, k
 end
 
 -- Arrows: > bar <, a step closer for each spell that reaches, snapped against
@@ -963,7 +1237,7 @@ local function DrawArrows(rig, st, alpha, r, g, b, outNow, on)
 		return
 	end
 	local art = GameArt(tostring(S("Arrows", "Art") or "arrows")) or GameArt("arrows") or GameArt("pointers")
-	local a, k = PlateAlpha(st, "Arrows", outNow, S("Arrows", "Shut"))
+	local a, k = LookAlpha(st, "Arrows", outNow, S("Arrows", "Shut"))
 	if not art then a = 0 end
 	local tint = S("Arrows", "Tint")
 	local cr, cg, cb = 1, 1, 1
@@ -1007,7 +1281,7 @@ local function DrawBeacon(rig, st, alpha, r, g, b, outNow, on)
 	end
 	local art = GameArt(tostring(S("Beacon", "Art") or "ring")) or GameArt("ring")
 	local land = S("Beacon", "Land")
-	local a = PlateAlpha(st, "Beacon", outNow, land)
+	local a = LookAlpha(st, "Beacon", outNow, land)
 	if not art then a = 0 end
 	if art and rig.beaconArt ~= art then
 		t:SetTexture(art.sheet)
@@ -1047,7 +1321,7 @@ local function DrawPlate(rig, st, want, alpha, r, g, b, outNow)
 		local bracketA = 0
 		local kb = K(st, "Brackets")
 		if brackets then
-			bracketA = PlateAlpha(st, "Brackets", outNow, S("Brackets", "Shut"))
+			bracketA = LookAlpha(st, "Brackets", outNow, S("Brackets", "Shut"))
 			PlaceCorners(rig, kb * Num("Brackets", "Gap", 0))
 		end
 		local cr, cg, cb = LookColor("Brackets", r, g, b)
@@ -1811,7 +2085,7 @@ local Wake
 -- (The arrows: a step closer per spell that reaches, as the brackets. The
 -- beacon: only in or out.)
 local SHOWS_STEPS = { rangeLookTrail = true, rangeLookBrackets = true, rangeLookArrows = true, rangeLookVignette = true,
-	rangeLookLetterbox = true, rangeLookRippleYou = true }
+	rangeLookLetterbox = true, rangeLookRippleYou = true, rangeLookMarch = true, rangeLookHalo = true }
 local PLATE_LOOKS = { "rangeLookBrackets", "rangeLookArrows", "rangeLookBeacon" }
 local anyActive, needSteps, plateActive = false, false, false
 -- (Gives whether any look turned on or off: RangeLooksSettingsTick kicks the
@@ -1860,8 +2134,10 @@ local function WalkSteps(t)
 	return nil
 end
 local demoAt -- (GetTime() it started, or nil)
+local demoHold -- (the kit test's: the steps it's held at, or nil)
 local function DemoSteps()
 	if not demoAt then return nil end
+	if demoHold then return demoHold end
 	local steps = WalkSteps(GetTime() - demoAt)
 	if steps == nil then demoAt = nil end -- (over)
 	return steps
@@ -1971,6 +2247,7 @@ local function ClearLooks()
 		if rig.clickBeams then HideBeam(rig) end
 		rig.click = nil
 		HideReticle(rig)
+		YouArt.Hide(rig)
 		rig.trailLit, rig.ringYouLit, rig.clickLit, rig.retLit = false, false, false, false
 		live.retTop, live.retLock, live.retLockV, live.retGlow = 0, 0, 0, 0
 	end
@@ -2018,6 +2295,7 @@ function Wake()
 			for _, t in ipairs(rig.pips) do t:SetAlpha(0) end
 			for _, t in ipairs(rig.ringYou) do t:SetAlpha(0) end
 			HideReticle(rig)
+			YouArt.Hide(rig)
 			rig.trailLit, rig.ringYouLit, rig.retLit = false, false, false
 		end
 		wipe(live.kOf)
@@ -2335,6 +2613,7 @@ ns.RangeLooks = {
 		local all = { clickBeams = r.clickBeams, clickHead = r.clickHead, clickRays = r.clickRays,
 			clickFlash = r.clickFlash, clickHit = r.clickHit, you = r.you, pips = r.pips, ringYou = r.ringYou[1], ringsYou = r.ringYou, plate = r.plate,
 			corners = r.corners, ends = r.ends, beacon = r.beacon, edge = r.edge, vignette = r.vignette,
+			march = r.march, halo = r.halo, haloRing = r.haloRing, haloEcho = r.haloEcho, haloSpin = r.haloSpin,
 			barTop = r.barTop, barBottom = r.barBottom,
 			featherTop = r.featherTop, featherBottom = r.featherBottom,
 			clickRing = r.clickRing, clickLayer = r.clickLayer,
@@ -2370,8 +2649,11 @@ ns.RangeLooks = {
 	On = On,
 	-- The Settings tab's Test: plays the walk in (DEMO), or stops it (Test()
 	-- again or Test(false)); Testing() says whether it runs (its button reads Stop).
-	Test = function(on)
+	-- (hold: the kit test's, the walk held at that many steps till Test(false),
+	-- for a shot of that moment: a shot takes a second or two, q29e4.)
+	Test = function(on, hold)
 		if on == nil then on = not demoAt end
+		demoHold = on and hold or nil
 		if on then
 			demoAt, live.wasIn = GetTime(), false
 			Kick()

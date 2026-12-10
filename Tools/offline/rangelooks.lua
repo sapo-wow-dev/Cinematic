@@ -146,7 +146,7 @@ end
 do
 	local lists = {}
 	for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do lists[c.key] = table.concat(c.list, ",") end
-	Check(lists.rangeLookYou == "none,spell,trail:dots,trail:chevrons,reticle,ripple",
+	Check(lists.rangeLookYou == "none,spell,trail:dots,trail:chevrons,reticle,ripple,march,halo",
 		"Under you's choices: " .. tostring(lists.rangeLookYou))
 	Check(lists.rangeLookEdge == "none,vignette,letterbox", "Screen edge's choices: " .. tostring(lists.rangeLookEdge))
 	Check(lists.rangeLookClick == "none,tracer,bolt,lightning", "Click's line choices: " .. tostring(lists.rangeLookClick))
@@ -400,6 +400,88 @@ do
 	Pick("rangeLookBeaconArt", nil)
 	Pick("rangeLookPlate", "brackets")
 	Check(A(c1) > 0.5 and A(b) == 0, "brackets back: the beacon gone")
+	-- Under you's March and Halo (2026-12-10, the user's picks, run qb958):
+	-- March's arrows, one per step out (two here), a wave playing; Halo's
+	-- ring flat at your feet, pulsing, or an echo rippling out of it.
+	local m = F.march
+	for _, t in ipairs(m) do Keep(t) end
+	Keep(F.haloRing)
+	Keep(F.haloEcho)
+	Track(F.halo)
+	local sizeOf = {}
+	for _, t in ipairs({ F.haloRing, F.haloEcho }) do
+		saved[t][5] = t.SetSize
+		t.SetSize = function(self, w, h) sizeOf[self] = { w, h } end
+	end
+	Pick("rangeLookYou", "march")
+	for i, t in ipairs(m) do
+		if t.march then t.march.Play = function() plays["march" .. i] = true end end
+	end
+	RL.Wake()
+	Run(0.3)
+	Check(A(m[1]) > 0.3 and A(m[2]) > 0.3 and A(m[3]) == 0 and A(F.pips[1]) == 0,
+		("March: two arrows two steps out, the third gone, no trail (%.2f %.2f %.2f)"):format(A(m[1]), A(m[2]), A(m[3])))
+	Check(m[1]._tex == 1000 + #"NPE_ArrowUp" and m[1]._l == 0.1 and m[1]._vc[1] == 1,
+		("March: the tutorial arrow, as the art is, its own gold (%s, %s)"):format(tostring(m[1]._tex), tostring(m[1]._l)))
+	Check(m[2]._pt and m[1]._pt and m[2]._pt[5] > m[1]._pt[5], "March: the second arrow further ahead than the first")
+	Check(plays.march1 and plays.march2 and plays.march4, "March: the wave plays on every arrow, all started together")
+	Pick("rangeLookMarchArt", "cursor")
+	Pick("rangeLookMarchTint", true)
+	Check(m[1]._tex == 1000 + #"gamepad-largecursor-white" and m[1]._l == 0.3 and m[1]._r == 0.5 and m[1]._vc[1] ~= 1,
+		("March cursor, tinted: the white cursor, turned to point up (coords %s %s), tinted (%s)"):format(
+		tostring(m[1]._l), tostring(m[1]._r), tostring(m[1]._vc[1])))
+	Pick("rangeLookMarchTint", nil)
+	Pick("rangeLookMarchArt", nil)
+	Pick("rangeLookYou", "halo")
+	local ring, echo = F.haloRing, F.haloEcho
+	local pulse = ring.motions and ring.motions.pulse
+	if pulse then pulse.Play = function() plays.pulse = true end end
+	RL.Wake()
+	Run(0.3)
+	local sz = sizeOf[ring]
+	Check(A(F.halo) > 0.5 and A(m[1]) == 0 and ring._tex == 1000 + #"charactercreate-ring-select",
+		("Halo: lit at your feet, March gone (%.2f, %s)"):format(A(F.halo), tostring(ring._tex)))
+	Check(sz and sz[1] > 110 and math.abs(sz[2] / sz[1] - 0.4) < 0.01,
+		("Halo: flat (height 0.4 of width), wider two steps out (%s x %s)"):format(tostring(sz and sz[1]), tostring(sz and sz[2])))
+	Check(pulse ~= nil and plays.pulse == true, "Halo: the bright ring's pulse plays while out of range")
+	Pick("rangeLookHaloArt", "ping")
+	local echoGroup = echo.motions and echo.motions.echo
+	if echoGroup then echoGroup.Play = function() plays.echo = true end end
+	RL.Wake()
+	Run(0.3)
+	Check(echo._tex == "Interface\\Minimap\\UI-Minimap-Ping-Expand" and echo:IsShown() and plays.echo == true,
+		("Halo ping: an echo of the minimap ping rippling out (%s, shown %s)"):format(tostring(echo._tex), tostring(echo:IsShown())))
+	-- Spin (2026-12-10, the user: "can the rings under you rotate?"): the
+	-- spinner turns inside its box (its coords, the box still flat), its own
+	-- frame's OnUpdate set only while it turns, no pulse; an even ring doesn't.
+	Pick("rangeLookHaloArt", "spinner")
+	local spinArt = ns.RangeLookGameArt("spinner")
+	plays.pulse = nil
+	if ring.motions and ring.motions.pulse then ring.motions.pulse.Play = function() plays.pulse = true end end
+	RL.Wake()
+	Run(0.3)
+	local spinTurn = F.haloSpin:GetScript("OnUpdate")
+	Check(spinTurn ~= nil and plays.pulse == nil, ("Halo spinner, Spin on: its turn running, no pulse (turn %s, pulse %s)"):format(
+		tostring(spinTurn ~= nil), tostring(plays.pulse)))
+	local l0 = ring._l
+	if spinTurn then spinTurn(F.haloSpin, 0.5) end
+	local midU = spinArt and (spinArt.l + spinArt.r) / 2
+	Check(spinTurn ~= nil and ring._l ~= l0 and midU and math.abs(ring._l - midU) <= math.abs(spinArt.r - spinArt.l),
+		("Halo spinner: half a second turns its coords round the art's middle (%s to %s, middle %s)"):format(
+		tostring(l0), tostring(ring._l), tostring(midU)))
+	local sz2 = sizeOf[ring]
+	Check(sz2 and math.abs(sz2[2] / sz2[1] - 0.4) < 0.01, "Halo spinner: its box still flat as it turns")
+	Pick("rangeLookHaloSpin", false)
+	Check(F.haloSpin:GetScript("OnUpdate") == nil and plays.pulse == true and spinArt and ring._l == spinArt.l,
+		("Halo spinner, Spin off: no turn, it pulses, its art back square (%s)"):format(tostring(ring._l)))
+	Pick("rangeLookHaloSpin", nil)
+	Pick("rangeLookHaloArt", "select")
+	Check(F.haloSpin:GetScript("OnUpdate") == nil, "Halo's bright ring (even round): no turn")
+	Check(not echo:IsShown(), "Halo back to the bright ring: no echo")
+	Pick("rangeLookHaloArt", nil)
+	Pick("rangeLookYou", "trail:chevrons")
+	Check(A(F.halo) == 0 and A(m[1]) == 0, "trail back: March and Halo gone")
+	for t, sz2 in pairs(saved) do if sz2[5] then t.SetSize = sz2[5] end end
 	C_Texture.GetAtlasInfo = atlasKept -- luacheck: ignore 122
 	for t, m in pairs(saved) do t.SetTexture, t.SetTexCoord, t.SetVertexColor, t.SetPoint = m[1], m[2], m[3], m[4] end
 	collectgarbage("collect") -- (its own garbage out of the way of the garbage checks below)
@@ -1688,10 +1770,10 @@ do
 	end
 	-- (Spell icon its own choice since 2026-12-03, the user: "split mark and
 	-- spell into 2 different options"; Mark and Arc of dots gone, Ripple in,
-	-- 2026-12-05.)
+	-- 2026-12-05; March and Halo, the game's art, 2026-12-10.)
 	local got = Names(ListOf(1))
-	Check(got == "None, Spell icon, Trail of dots, Trail of chevrons, Reticle, Ripple",
-		"Under you's list: None, Spell icon, the trails, Reticle, Ripple (" .. got .. ")")
+	Check(got == "None, Spell icon, Trail of dots, Trail of chevrons, Reticle, Ripple, March, Halo",
+		"Under you's list: None, Spell icon, the trails, Reticle, Ripple, March, Halo (" .. got .. ")")
 	got = Names(ListOf(3))
 	Check(got == "None, Vignette, Letterbox squeeze", "Screen edge's list: None, Vignette, Letterbox squeeze (" .. got .. ")")
 	-- Each palette lit once its list has a look picked, as the kit test's
