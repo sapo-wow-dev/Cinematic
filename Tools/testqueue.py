@@ -293,13 +293,15 @@ def blocked_problem(test, words, steps, user_asked=""):
     return ""
 
 
-def solo_problem(words, steps, no_solo="", test=None):
+def solo_problem(words, steps, no_solo="", test=None, ahead=0):
     """Why a run is refused for leaving out its test's solo step, or "" when fine. A test with a step keyed "solo"
     (its addon loaded alone with Cinematic, a Reload) run as picked steps without it starts in whatever addon list
     the last run left: 2026-12-09, "flareui tracker" ran with only CinematicDev loaded and skipped, a wasted run.
-    No words, "full" or "steps" run every step, solo too. --no-solo "<why>" lets it through."""
+    No words, "full" or "steps" run every step, solo too. --no-solo "<why>" lets it through, unless other runs not
+    run yet wait ahead of it (ahead: how many): they change the addon list first (2026-12-10, q9584 queued
+    --no-solo "FlareUI already alone" behind an Interface Style run, which changed the list: 2 SKIPs)."""
     # (addonkit's words are addon names, its solo stage its own: 2026-12-10 "addonkit FlareUI" was refused.)
-    if (no_solo or "").strip() or test in NAMES_TAKEN:
+    if test in NAMES_TAKEN:
         return ""
     keys = [s.get("key") for s in steps]
     if "solo" not in keys or not words or "full" in words or "steps" in words:
@@ -308,9 +310,22 @@ def solo_problem(words, steps, no_solo="", test=None):
     if "solo" in words or number in words:
         return ""
     after = [k for k in ("back", "done") if k in keys and k not in words and str(keys.index(k) + 1) not in words]
+    queue_it = "Queue \"solo %s%s\"" % (" ".join(words), (" " + " ".join(after)) if after else "")
+    if (no_solo or "").strip():
+        if ahead:
+            return ("--no-solo can't hold with %d run(s) not run yet ahead of it in the queue: they can change the "
+                    "addon list first. %s." % (ahead, queue_it))
+        return ""
     return ("its solo step (the addon loaded alone with Cinematic, a Reload) is left out, so the run takes whatever "
-            "addons are loaded then. Queue \"solo %s%s\", or say why not with --no-solo \"...\"."
-            % (" ".join(words), (" " + " ".join(after)) if after else ""))
+            "addons are loaded then. %s, or say why not with --no-solo \"...\"." % queue_it)
+
+
+def runs_ahead(entries, client, done):
+    """How many entries of the queue not run yet (no result saved under their id: done) the game would run before
+    a new one for this client: one for any client, or for the same one."""
+    def fits(c):
+        return c in ("", "either", "both") or client in ("", "either", "both") or c == client
+    return sum(1 for e in entries if e.get("id") not in done and fits(e.get("client", "")))
 
 
 def tidy(entries):
@@ -826,7 +841,16 @@ def _selftest(fails, sweep):
               and solo_problem(["tracker"], flare, "FlareUI is in your list already") == ""
               and solo_problem(["FlareUI"], flare + [{"key": "FlareUI"}], test="addonkit") == "",
               solo_problem(["tracker"], flare))
-        turn = "a busy spot with 20+ nameplates up (any city), out of a fight"
+        line = [{"id": "q1", "client": "forever"}, {"id": "q2", "client": "retail"}, {"id": "q3", "client": ""},
+                {"id": "q4", "client": "forever"}]
+        check("solo: --no-solo refused with runs not run yet ahead (2026-12-10, q9584 behind an Interface Style "
+              "run: 2 SKIPs); none ahead, or ahead only for the other client or already run, fine",
+              "solo self back done" in solo_problem(["self"], flare, "FlareUI is in your list already", ahead=2)
+              and solo_problem(["self"], flare, "FlareUI is in your list already", ahead=0) == ""
+              and runs_ahead(line, "forever", {"q4"}) == 2 and runs_ahead(line, "retail", set()) == 2
+              and runs_ahead(line, "", set()) == 4 and runs_ahead([], "forever", set()) == 0,
+              runs_ahead(line, "forever", {"q4"}))
+        turn ="a busy spot with 20+ nameplates up (any city), out of a fight"
         check("pin: a zone or class the test's needs don't name is refused; named, or with a why, is fine",
               "--zone 'Stormwind City'" in pin_problem(turn, "Stormwind City", "")
               and "--class 'mage'" in pin_problem(turn, "", "mage") and pin_problem(turn, "", "") == ""
@@ -952,7 +976,10 @@ def main():
         if why:
             print("testqueue: not queued, " + why)
             return 1
-        why = solo_problem(o.args, info.get("steps") or [], o.no_solo, o.test)
+        ahead = 0
+        if (o.no_solo or "").strip():
+            ahead = runs_ahead(read(QUEUE), "" if o.client == "either" else o.client, set(results()))
+        why = solo_problem(o.args, info.get("steps") or [], o.no_solo, o.test, ahead)
         if why:
             print("testqueue: not queued, " + why)
             return 1

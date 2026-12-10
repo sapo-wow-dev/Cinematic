@@ -538,6 +538,28 @@ function Run:Require(ok, text)
 	if ok then return self:Verdict(true, text) end
 	self:Abort("needed, not so: " .. tostring(text))
 end
+-- A feature the step needs playing where you are. A pause by place is the
+-- feature's own rule, not a fail (2026-12-10, qbe46: the Shoulder Cam paused
+-- "indoors" in Stormwind, so the step's clicks "failed"). fn() returns on,
+-- why. On: a line, and on. Not on: the box says why and waits for it to come
+-- on (you go where it plays), with the box's Skip step, Later and Requeue.
+function Run:NeedsOn(what, fn)
+	local function Read()
+		local ok, on, why = pcall(fn)
+		if not ok then return false, "error: " .. tostring(on) end
+		return on and true or false, why
+	end
+	local on, why = Read()
+	if on then
+		Say(self, ("  needs %s: on"):format(tostring(what)))
+		return true
+	end
+	Say(self, ("  needs %s: not on here (%s)"):format(tostring(what), tostring(why)))
+	self:WaitFor(("%s isn't on here (%s). Go where it plays, or press Later or Requeue."):format(tostring(what),
+		tostring(why)), { check = function() return (Read()) or nil end })
+	Say(self, ("  needs %s: on now"):format(tostring(what)))
+	return true
+end
 function Run:Skip(why)
 	self.skip = self.skip + 1
 	local line = ("SKIP %s: %s"):format(self.step and self.step.key or "run", tostring(why))
@@ -1424,9 +1446,27 @@ function Run:WaitFor(text, opts)
 		end)
 	end
 	if opts.check then
+		-- An ask whose check is already true as it asks would end before the
+		-- player did anything (2026-12-10, qbe46: "you selected" was true
+		-- from the step before, the step judged no click at all). So it waits
+		-- for the check to go false and then true again, with a line saying
+		-- so. Hands-off waits read the game's state: true at once is fine.
+		local stale = false
+		if text and not opts.handsOff then
+			local ok, value = pcall(opts.check)
+			if ok and value then
+				stale = true
+				Say(self, ("  wait: its check was already true as it asked (%s): waiting for it to change"):format(
+					Shown(value)))
+			end
+		end
 		ticker = C_Timer.NewTicker(0.2, function()
 			local ok, value = pcall(opts.check)
-			if ok and value then Done(value) end
+			if stale then
+				if ok and not value then stale = false end
+			elseif ok and value then
+				Done(value)
+			end
 		end)
 	end
 	self.waiting = { frame = waiter, ticker = ticker, answer = Done }

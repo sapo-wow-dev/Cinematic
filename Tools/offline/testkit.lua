@@ -465,10 +465,16 @@ local function RunClient(client)
 			stepErr.count = stepErr.count + 3
 			r:WaitFor("Waiting for the game", { handsOff = true, check = function() return true end })
 			modes.wait = r.mode
-			r:WaitFor("Hit a mob once", { check = function() return true end })
+			-- (Asks done after they're asked: a check true as it asks waits for
+			-- a change since 2026-12-10, the kitstale step below.)
+			local function After()
+				local asked = 0
+				return function() asked = asked + 1 return asked > 1 end
+			end
+			r:WaitFor("Hit a mob once", { check = After() })
 			modes.ask = r.mode
 			-- (An ask, then hands off: your turn till it's done, 2026-11-30.)
-			r:WaitFor("TARGET a friendly PLAYER in a crowd. Then HANDS OFF.", { check = function() return true end })
+			r:WaitFor("TARGET a friendly PLAYER in a crowd. Then HANDS OFF.", { check = After() })
 			modes.thenOff = r.mode
 			r:WaitFor("Hands off: checking.", { handsOff = true, check = function() return true end })
 			modes.checking = r.mode
@@ -564,6 +570,54 @@ local function RunClient(client)
 	Check("kit: a secure button's own preClick runs", ownRan and Has(CinematicDB.kitPreTestLog, "clicked: padui") ~= nil,
 		tostring(ownRan))
 	_G.InputUtil = oldInput
+
+	-- An ask whose check is already true as it asks waits for it to go false
+	-- and true again, with a line (2026-12-10, qbe46: "you selected" true from
+	-- the step before, the step ended before the click); hands off, at once.
+	local truth, past = true, {}
+	ns.TestKit.Define({ name = "kitstale", key = "kitStaleTest", title = "Kit stale ask", steps = {
+		{ key = "one", run = function(r)
+			r:WaitFor("Hands off: checking.", { handsOff = true, check = function() return truth end })
+			past.off = true
+			r:WaitFor("Click your frame", { check = function() return truth end })
+			past.ask = true
+		end } } })
+	ns.HandleSlash("debug kitstale")
+	Advance(2)
+	local tlog = CinematicDB.kitStaleTestLog
+	Check("stale: a hands-off wait true at once goes on", past.off == true)
+	Check("stale: an ask already true keeps waiting, with its line", not past.ask
+		and Has(tlog, "wait: its check was already true as it asked") ~= nil, Has(tlog, "wait:"))
+	truth = false
+	Advance(1)
+	Check("stale: false meanwhile, still waiting", not past.ask)
+	truth = true
+	Advance(1)
+	Check("stale: then true: done", past.ask == true)
+
+	-- r:NeedsOn: on, a line and on; not on, the box says why and waits till
+	-- it's on (2026-12-10, qbe46: the Shoulder Cam paused indoors).
+	local playing, steps = true, {}
+	ns.TestKit.Define({ name = "kitneeds", key = "kitNeedsTest", title = "Kit needs on", steps = {
+		{ key = "one", run = function(r)
+			r:NeedsOn("Shoulder Cam", function() return playing, playing and "on" or "paused: indoors" end)
+			steps.one = true
+			playing = false
+		end },
+		{ key = "two", run = function(r)
+			r:NeedsOn("Shoulder Cam", function() return playing, playing and "on" or "paused: indoors" end)
+			steps.two = true
+		end } } })
+	ns.HandleSlash("debug kitneeds")
+	Advance(2)
+	local nlog = CinematicDB.kitNeedsTestLog
+	Check("needs: on, the step goes on", steps.one == true and Has(nlog, "needs Shoulder Cam: on") ~= nil)
+	Check("needs: not on, waits with why", not steps.two and Has(nlog, "asked: Shoulder Cam isn't on here %(paused: indoors%)") ~= nil,
+		Has(nlog, "needs Shoulder Cam: not on"))
+	playing = true
+	Advance(1)
+	Check("needs: on again, the step goes on", steps.two == true and Has(nlog, "needs Shoulder Cam: on now") ~= nil)
+	Check("needs: no FAIL for a pause", not Has(nlog, "verdict FAIL"))
 end
 
 RunClient("forever")
