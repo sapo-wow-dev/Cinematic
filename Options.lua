@@ -18606,18 +18606,8 @@ local function CreateQuestTrackerPanel()
 			L["Keeps the quest tracker's timers up while one is running."])
 	end
 	timer:SetPoint("TOPLEFT", questCollapse, "BOTTOMLEFT", -QUEST_INDENT, -2)
-	local lastQuest = timer
-
-	-- The durability figure (with the page on, as the rest).
-	local durability = Check(content, "durabilityShow", L["Damaged gear"],
-		L["Shows the damaged gear figure while your gear needs repair."])
-	durability:SetPoint("TOPLEFT", lastQuest, "BOTTOMLEFT", 0, -16)
-	durability:HookScript("OnClick", Refresh) -- grey out / enable the option below
-
-	local durabilityCam = Check(content, "durabilityHideInCam", L["Hide in camera modes"],
-		L["Hides the damaged gear figure during camera modes."])
-	durabilityCam:SetPoint("TOPLEFT", durability, "BOTTOMLEFT", QUEST_INDENT, -2)
-	GreyUnless(durabilityCam, function(db) return db.durabilityShow end)
+	-- (The damaged gear figure's two: Menus & Info's Show Advanced since
+	-- 2026-12-10, ns.CreateInfoBarsPanel; a player looked for them there.)
 
 	AdoptTab(switch) -- (everything above onto the Settings tab)
 
@@ -18642,15 +18632,15 @@ function ns.CreateInfoBarsPanel()
 	title:SetPoint("TOPLEFT", outer, "BOTTOMLEFT", 8, -14)
 
 	local subtitle = PageIntro(content, title,
-		L["CineMode hides the XP and reputation bars: pick what brings them back."])
+		L["CineMode hides the XP and reputation bars and the damaged gear figure: pick what brings them back."])
 
 	local xpPeek = Check(content, "xpPeek", L["Show the XP bar every few percent"],
 		L["Each time your experience crosses the step below, the XP bar shows for a moment."])
 	local switch = PageSwitch(content, "handleInfoBars", L["Enable Page"],
-		L["Turns this page's XP and reputation bar settings on or off."], subtitle)
+		L["Turns this page's XP bar, reputation bar and damaged gear settings on or off."], subtitle)
 
 	local tabHosts, PickPart, TabsShown, AdoptTab = ns.PageTabsBelow(content, switch, {
-		{ L["Show Advanced"], L["What brings the hidden XP and reputation bars up for a while."] },
+		{ L["Show Advanced"], L["What brings the hidden XP and reputation bars and the damaged gear figure up."] },
 	}, "Info bars/page", nil, nil, 1, nil, true)
 	ns.ShowInParts(canvas, content, title, "interface", PickPart, ShowOuter, { label = "Menus & Info",
 		icon = "Interface\\Icons\\INV_Misc_Bag_07", titles = { L["Show Advanced"] }, switchLabel = "Show Advanced" })
@@ -18686,8 +18676,18 @@ function ns.CreateInfoBarsPanel()
 	repTime:SetPoint("TOPLEFT", repStep, "BOTTOMLEFT", 0, -34)
 	Tooltip(repTime, L["How long the reputation bar stays up each time."])
 	GreyUnless(repTime, function(db) return db.repPeek end)
+
+	-- The damaged gear figure (Quest tracker's page till 2026-12-10).
+	local durability = Check(content, "durabilityShow", L["Damaged gear"],
+		L["Shows the damaged gear figure while your gear needs repair."])
+	durability:SetPoint("TOPLEFT", repTime, "BOTTOMLEFT", -INDENT - 4, -24)
+	durability:HookScript("OnClick", Refresh) -- grey out / enable the option below
+	local durabilityCam = Check(content, "durabilityHideInCam", L["Hide in camera modes"],
+		L["Hides the damaged gear figure during camera modes."])
+	durabilityCam:SetPoint("TOPLEFT", durability, "BOTTOMLEFT", INDENT, -2)
+	GreyUnless(durabilityCam, function(db) return db.durabilityShow end)
 	-- (For the in-game test's overlap check: Dev/XpRepBarsTest.lua.)
-	ns.infoBarsControls = { root = content, xpPeek, xpStep, xpTime, repPeek, repStep, repTime }
+	ns.infoBarsControls = { root = content, xpPeek, xpStep, xpTime, repPeek, repStep, repTime, durability, durabilityCam }
 
 	AdoptTab(switch) -- (everything above onto the Show Advanced tab)
 

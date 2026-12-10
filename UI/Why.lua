@@ -342,9 +342,9 @@ local function AdvancedNow(entry, n, out)
 		Add(out, "block", L["Works in (Reveal tab) leaves it down here: no reveal or ping brings it up"],
 			"Minimap", "row:" .. ns.MINIMAP_REVEAL_ROW)
 	end
-	if entry.group == "misc" and ns.PageOn("handleQuests") and db.durabilityShow and db.durabilityHideInCam and ns.activeCam
+	if entry.group == "misc" and ns.PageOn("handleInfoBars") and db.durabilityShow and db.durabilityHideInCam and ns.activeCam
 		and ns.HasDurabilityAlert and ns.HasDurabilityAlert() then
-		Add(out, "block", L["Your gear is damaged, but a camera mode is running (Hide in camera modes)"], "Quest tracker",
+		Add(out, "block", L["Your gear is damaged, but a camera mode is running (Hide in camera modes)"], "Info bars",
 			"durabilityHideInCam")
 	end
 end
@@ -369,9 +369,10 @@ local function AdvancedWaiting(entry, n, out)
 			and (group == "questtimer" or (group == "quests" and entry.frame == _G.ObjectiveTrackerFrame and ns.isRetail)) then
 			Add(out, "off", L["Shows while a quest timer is running"], "Quest tracker", "questTimerShow")
 		end
-		if group == "misc" and ns.PageOn("handleQuests") and db.durabilityShow and not (ns.HasDurabilityAlert and ns.HasDurabilityAlert()) then
-			Add(out, "off", L["Shows when your gear is damaged"], "Quest tracker", "durabilityShow")
-		end
+	end
+	-- (Menus & Info's Show Advanced since 2026-12-10, Quest tracker's before.)
+	if group == "misc" and ns.PageOn("handleInfoBars") and db.durabilityShow and not (ns.HasDurabilityAlert and ns.HasDurabilityAlert()) then
+		Add(out, "off", L["Shows when your gear is damaged"], "Info bars", "durabilityShow")
 	end
 	if entry.name == "PetFrame" and ns.Setting("petUnhappyShow") and not n.petUnhappyUp then
 		Add(out, "off", L["Shows when your pet isn't happy"], "Hunter", "petUnhappyShow")
@@ -763,7 +764,7 @@ local function Explain(entry)
 		elseif entry.group == "questtimer" and n.questTimerUp then
 			Add(out, "on", L["A quest timer is running"], "Quest tracker", "questTimerShow")
 		elseif entry.group == "misc" and n.durabilityUp then
-			Add(out, "on", L["Your gear is damaged (durability alert)"], "Quest tracker", "durabilityShow")
+			Add(out, "on", L["Your gear is damaged (durability alert)"], "Info bars", "durabilityShow")
 		elseif entry.name == "PetFrame" and n.petUnhappyUp then
 			Add(out, "on", L["Your pet is unhappy"], "Hunter", "petUnhappyShow")
 		end
