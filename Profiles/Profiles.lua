@@ -506,6 +506,11 @@ local function SettingsChanged(oneSetting)
 	-- (Audit 2026-11-25: the style editor's Undo/Redo were the settings left's.)
 	if ns.Studio and ns.Studio.ClearHistory then ns.Guard(ns.Studio.ClearHistory) end
 	if ns.RestartTimers then ns.RestartTimers(oneSetting == true) end
+	-- (Holiday moods on or off with the profile: the calendar read or the
+	-- holiday dropped at once, not at the next /reload. Before RefreshTint,
+	-- whose page check then sees nothing new: one read, not two. Audit
+	-- 2026-12-10, Tools/audits/2026-12-10-holiday-moods-profile-switch.md.)
+	if ns.RefreshHolidays then ns.RefreshHolidays() end
 	if ns.RefreshTint then ns.RefreshTint() end
 	if ns.RefreshLowHealth then ns.RefreshLowHealth() end -- (Vitals: asleep with secret health, its edges stayed up. Audit 2026-11-25)
 	if ns.BuildManagedList then ns.BuildManagedList() end
