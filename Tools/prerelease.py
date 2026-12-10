@@ -261,6 +261,30 @@ def saved_files(client, name):
     return sorted(glob.glob(pattern))
 
 
+def stop_tree(proc):
+    """Stops a process and everything it started. On Windows proc.kill() stops only the one process: a check's
+    own child (simcoverage.lua's io.popen of coverage.lua --stubs) kept running for 8 hours after its check
+    was stopped at the time limit (2026-12-10). taskkill /T takes the whole tree."""
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True, timeout=30)
+    if proc.poll() is None:
+        proc.kill()
+    proc.wait()
+
+
+def process_alive(pid):
+    """Whether a process id is running (Windows: tasklist; os.kill(pid, 0) there would stop it)."""
+    if os.name == "nt":
+        out = subprocess.run(["tasklist", "/FI", "PID eq %d" % pid, "/NH", "/FO", "CSV"],
+                             capture_output=True, text=True).stdout
+        return '"%d"' % pid in out
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
 class Job:
     """One check as a process: its name, command, how to read its output, and how many cores it keeps busy
     (a check that runs its own side by side, like the audit kit's matrices). Started by run_jobs."""
@@ -283,8 +307,7 @@ class Job:
                 return False
             # (A check that never ends held the whole run: profilerpages.lua
             # looping on a half-done change, 2026-11-30.)
-            self.proc.kill()
-            self.proc.wait()
+            stop_tree(self.proc)
             self.seconds = time.time() - self.started
             self.log.seek(0)
             tail = self.log.read().strip().splitlines()[-4:]
@@ -582,6 +605,29 @@ def selftest():
     failed += 0 if good else 1
     print("%s a check past its time limit is stopped and FAILs (one that never ends held a whole run)" % (
         "PASS" if good else "FAIL"))
+    # Its children go too: a check's own child process (simcoverage.lua's io.popen, through cmd /c as there)
+    # outlived its stopped check by 8 hours (2026-12-10).
+    pidfile = os.path.join(folder, "grandchild.pid")
+    sleeper = [sys.executable, "-c", "import time; time.sleep(60)"]
+    if os.name == "nt":
+        sleeper = 'cmd /c ""%s" -c "import time; time.sleep(60)""' % sys.executable  # (cmd drops the outer pair)
+    spawn = ("import subprocess, sys, time; p = subprocess.Popen(%r);"
+             " open(sys.argv[1], 'w').write(str(p.pid)); time.sleep(60)") % (sleeper,)
+    parent = Job("stuck parent", [PY, "-c", spawn, pidfile])
+    run_jobs([parent], 2, folder, {parent: 3})
+    try:
+        with open(pidfile) as f:
+            child = int(f.read())
+    except (OSError, ValueError):
+        child = None
+    left = child is not None and process_alive(child)
+    good = child is not None and not left and not parent.ok
+    failed += 0 if good else 1
+    print("%s a stopped check's own child processes are stopped with it%s" % (
+        "PASS" if good else "FAIL", "" if good else " (child %s, still running %s)" % (child, left)))
+    if left:
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(child)] if os.name == "nt" else ["kill", str(child)],
+                       capture_output=True)
     good = (limit_for(stuck, {}) == 900 and limit_for(stuck, {"stuck": 3}) == 180
             and limit_for(stuck, {"stuck": 100}) == 400 and limit_for(stuck, {"stuck": 1152}) == 1200)
     failed += 0 if good else 1
