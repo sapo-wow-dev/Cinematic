@@ -3628,7 +3628,7 @@ end
 -- General: each step a link, the hub's a list of its pages, the page shown
 -- in white, its favorite star after it); at the right a search icon (the
 -- page's search box in its place while open) and "..." (the page menu: Add
--- to or Remove from Favorites, Reset page...). The old Reset page button
+-- to or Remove from Favorites, Reset page). The old Reset page button
 -- stays made, never shown (its click still the reset: the tests'). Made once
 -- a page or hub; menu.MakePageBar(parent, box, opts) gives the bar (bar:Paint()
 -- as the page shown changes). opts: anchor { point, relativeTo, relativePoint,
@@ -3799,11 +3799,13 @@ function menu.MakePageBar(parent, box, opts)
 	local bar = { parent = parent, box = box, opts = opts, crumbs = {} }
 	local GOLD, WHITE, DIM = { 1, 0.82, 0 }, { 1, 1, 1 }, { 0.55, 0.55, 0.55 }
 	local more = ns.PanelButton(parent)
-	more:SetSize(28, 22)
 	more:SetPoint(unpack(opts.anchor))
-	more:SetText("...")
+	-- (opts.moreText, opts.moreTip: the button's own words, as wide as they
+	-- need: the Cinematic page's "Reset...".)
+	more:SetText(opts.moreText or "...")
+	more:SetSize(opts.moreText and math.max(28, math.ceil(more:GetTextWidth() or 0) + 24) or 28, 22)
 	more.searchSkip = true
-	Tooltip(more, L["This page: add it to your favorites, or reset it."])
+	Tooltip(more, opts.moreTip or L["This page: add it to your favorites, or reset it."])
 	bar.more = more
 	local find = ns.PanelButton(parent)
 	find:SetSize(28, 22)
@@ -3915,7 +3917,9 @@ function menu.MakePageBar(parent, box, opts)
 		end
 		local content = opts.reset and opts.reset()
 		if content then
-			items[#items + 1] = { L["Reset page..."], function()
+			-- (No "..." on the menu's entries since 2026-12-10, the user: "we
+			-- dont need the ... in the dropdown options".)
+			items[#items + 1] = { L["Reset page"], function()
 				ns.ShowPopup("CINEMATIC_RESET_PAGE", nil, nil, content)
 			end, red = true }
 		end
@@ -6423,7 +6427,7 @@ local function CreateRevealPanel()
 	-- step more, to keep the change small.)
 	local function MakeBody()
 	-- The header, the old main page's: Cinematic, its "?" and version, and
-	-- at the right the active profile and Reset addon.
+	-- at the right the CineMode block, the search and Reset addon.
 	local HEADER_H = 34
 	local brand = Label(content, "GameFontNormalLarge", "Cinematic")
 	brand:SetPoint("TOPLEFT", 16, -16)
@@ -6658,28 +6662,40 @@ local function CreateRevealPanel()
 	-- (Search over all of Cinematic's settings. Since 2026-12-06 (the user's
 	-- "same search as the newly made one") the other pages' top right: a
 	-- search icon, the box in its place while open, and "..." (Favorites,
-	-- Reset page on the Settings tab, Reset addon: its button gone, the
-	-- user's), the profile's name left of them; no longer a box on the tab
-	-- row, under the CineMode banner. Fields on canvas, not locals: MakeBody
-	-- is near Lua's 200.)
+	-- Reset page on the Settings tab, Reset addon), the profile's name left
+	-- of them; no longer a box on the tab row, under the CineMode banner.
+	-- Since 2026-12-10 "..." reads "Reset..." here, with Reset page (every
+	-- tab) and Reset addon in it (the user: "this should be one ... with both
+	-- options in it, also lets relable ... to Reset..."). Fields on canvas,
+	-- not locals: MakeBody is near Lua's 200.)
 	local searchBox = CreateSearch(canvas, content)
 	ns.mainSearchBox = searchBox -- (Tools/offline/lazysearch.lua)
 	searchBox:SetWidth(200)
 	canvas.pageBar = menu.MakePageBar(content, searchBox, { anchor = { "TOPRIGHT", content, "TOPRIGHT", -16, -12 },
 		reset = function()
-			return picked == SETTINGS_TAB and not canvas.noReset and pageKeys[content] ~= nil and content or nil
+			return not canvas.noReset and pageKeys[content] ~= nil and content or nil
 		end, left = 16, top = -19, searchMoved = function() canvas.placeHeader() end,
+		moreText = L["Reset..."], moreTip = L["Reset this page's settings, or all of Cinematic."],
 		more = function()
-			return { { L["Reset addon"] .. "...", function() ns.ShowResetPopup() end, red = true } }
+			-- (ADDON in capitals, the user 2026-12-10.)
+			return { { L["Reset ADDON"], function() ns.ShowResetPopup() end, red = true } }
 		end })
-	-- (The CineMode block left of the icon, or of the box while it's open. The
-	-- Reset addon button made, never shown: its click is the menu's.)
+	-- (The CineMode block left of the search icon, or of the box while it's
+	-- open. The Reset addon button made, never shown: its click is the menu's.)
 	canvas.resetAddon, canvas.cineBlock, canvas.versionLabel = resetAddon, banner, versionLabel -- (the tests')
 	resetAddon:Hide()
+	-- (The box narrower while the block would still reach the version, to 120
+	-- at least. Cost: on the search opening or shutting only.)
 	function canvas.placeHeader()
 		local open = searchBox:IsShown()
 		banner:ClearAllPoints()
 		banner:SetPoint("RIGHT", open and (searchBox.Left or searchBox) or canvas.pageBar.find, "LEFT", open and -14 or -10, 0)
+		searchBox:SetWidth(200)
+		if not open then return end
+		local left, after = banner:GetLeft(), versionLabel:GetRight()
+		if left and after and left < after + 12 then
+			searchBox:SetWidth(math.max(120, 200 - (after + 12 - left)))
+		end
 	end
 	canvas.placeHeader()
 	-- (The Reset page button never shown: its click is the menu's.)

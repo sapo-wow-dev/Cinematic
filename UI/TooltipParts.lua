@@ -1701,6 +1701,7 @@ function ns.TestPrompt(msg, seconds)
 			fill:SetPoint("BOTTOMRIGHT", promptFrame.text, "BOTTOMRIGHT", 16, -12)
 			fill:SetColorTexture(0, 0, 0, 0.92)
 			promptFrame.panel = fill
+			ns.testPromptFrame = promptFrame -- (the test kit's shots keep it out)
 		end
 		-- (Over windows too: WorldFrame's children draw under the whole UI, so
 		-- the settings window hid a step's words, 2026-11-22. On UIParent while

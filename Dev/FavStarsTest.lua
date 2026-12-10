@@ -3,7 +3,7 @@
 -- top row", Options.lua menu.MakePageBar): no hub icon row; a hub page's top
 -- line has its path (Cinematic > Interface v > ... > the page), every page a
 -- search icon and "..." (the page menu: Add to / Remove from Favorites,
--- Reset page...); the star drawn only while the page is a favorite, after
+-- Reset page); the star drawn only while the page is a favorite, after
 -- the page's name in a hub's path, else left of the search icon. It opens
 -- each page and hub icon in turn by itself (settings closed first, CineMode
 -- off; pauses in a fight; words: only pages whose names have one), a page

@@ -3,7 +3,7 @@
 -- 2026-12-05, the user: "build it" (the Design mock's Clean board): no hub
 -- icon row; a hub's top line has its path (Cinematic > Interface v > ...,
 -- the hub's step a list of its pages), a search icon (the box in its place
--- while open) and "..." (Add to / Remove from Favorites, Reset page...).
+-- while open) and "..." (Add to / Remove from Favorites, Reset page).
 -- Pages in no hub: the search icon and "..." at the top right. The old Reset
 -- page button and the off star never drawn. Says PASS or FAIL per check;
 -- exit 1 on any FAIL.
@@ -152,7 +152,7 @@ if bar then
 	if ns.FavoriteStarsPaint then ns.FavoriteStarsPaint() end
 	local items = Items(bar)
 	Check(Has(items, ns.L and ns.L["Add to Favorites"] or "Add to Favorites"), "its menu: " .. table.concat(items, ", "))
-	local reset = Has(items, "Reset page...")
+	local reset = Has(items, "Reset page") -- (no "..." since 2026-12-10)
 	Check(reset, "Unit Frames has Reset page in its menu")
 	local star = bar.box.favoriteStar
 	-- (The stand-in's GetAlpha is always 1: the star's own on, set as it's
@@ -435,6 +435,11 @@ if cineBar then
 		if region.GetText and region:GetText() == note then notes = notes + 1 end
 	end
 	Check(notes == 0, ("no hub note over the Interface tab's list (%d)"):format(notes))
+	-- (Since 2026-12-10 "..." reads "Reset..." here, Reset page (every tab) and
+	-- Reset addon in it, the user: "this should be one ... with both options
+	-- in it, also lets relable ... to Reset...". No Reset addon button; the
+	-- search icon and its box left of "Reset...", the CineMode block left of
+	-- them.)
 	local rel
 	local keptPoint = cine.cineBlock.SetPoint
 	cine.cineBlock.SetPoint = function(self, point, to, ...)
@@ -444,15 +449,32 @@ if cineBar then
 	local keptShown = ns.ShownOptionsPage
 	ns.ShownOptionsPage = function() return "CineMode" end
 	cine.placeHeader()
-	local resetAddon = L["Reset addon"] .. "..."
-	Check(cineBar.find:IsShown() and not box:IsShown() and box == cineBar.box,
-		"its search: the icon, the box (all settings) put away")
-	Check(rel == cineBar.find and cine.cineBlock:IsShown(), "the CineMode block left of the search icon")
-	Check(not cine.resetButton:IsShown() and not cine.resetAddon:IsShown(), "no Reset page or Reset addon button")
-	local items = Items(cineBar)
-	Check(Has(items, resetAddon) and not Has(items, L["Add to Favorites"]) and not Has(items, L["Reset page..."]),
-		"the first tab's menu: Reset addon, no Add to Favorites, no Reset page: " .. table.concat(items, ", "))
-	-- (Its click: the reset popup, as the button's was.)
+	-- (The menu's words: no "...", ADDON in capitals, the user 2026-12-10.)
+	local resetAddon = L["Reset ADDON"]
+	local function Header(where)
+		local items = Items(cineBar)
+		Check(not cine.resetAddon:IsShown() and cineBar.more:IsShown() and cineBar.more:GetText() == L["Reset..."]
+			and not cine.resetButton:IsShown() and Has(items, L["Reset page"]) and Has(items, resetAddon)
+			and not table.concat(items, ", "):find("...", 1, true)
+			and not Has(items, L["Add to Favorites"]),
+			("%s: Reset addon button %s (none wanted), the menu's button %s %q, Reset page button %s (none wanted), menu: %s (Reset page, Reset addon wanted)"):format(where,
+				tostring(cine.resetAddon:IsShown()), tostring(cineBar.more:IsShown()), tostring(cineBar.more:GetText()),
+				tostring(cine.resetButton:IsShown()), table.concat(items, ", ")))
+	end
+	Header("first tab")
+	Check(cineBar.find:IsShown() and not box:IsShown() and rel == cineBar.find and cine.cineBlock:IsShown(),
+		"first tab: the search icon shown, the box put away, the CineMode block left of the icon")	-- (Reset page picked: its popup, for this page's settings.)
+	local popup, popupData
+	local keptPopup = ns.ShowPopup
+	ns.ShowPopup = function(name, _, _, data) popup, popupData = name, data end
+	for _, item in ipairs(cineBar.MenuItems()) do
+		if item[1] == L["Reset page"] then item[2]() end
+	end
+	ns.ShowPopup = keptPopup
+	Check(popup == "CINEMATIC_RESET_PAGE" and popupData == cine.content,
+		("Reset page picked: %s for %s (the page's reset popup wanted)"):format(tostring(popup),
+			popupData == cine.content and "this page" or tostring(popupData)))
+	-- (Reset addon picked: its popup.)
 	local asked
 	local keptReset = ns.ShowResetPopup
 	ns.ShowResetPopup = function() asked = true end
@@ -462,17 +484,15 @@ if cineBar then
 	ns.ShowResetPopup = keptReset
 	Check(asked == true, "Reset addon picked: the reset popup asked")
 	ns.ShowKeybindsTab()
-	items = Items(cineBar)
-	Check(Has(items, L["Reset page..."]) and Has(items, resetAddon) and not Has(items, L["Add to Favorites"])
-		and not cine.resetButton:IsShown(),
-		"the Settings tab's menu: Reset page, Reset addon, no Add to Favorites, still no button: " .. table.concat(items, ", "))
+	Header("Settings tab")
 	cineBar.OpenSearch()
 	Check(box:IsShown() and not cineBar.find:IsShown() and (rel == box or rel == box.Left) and cine.cineBlock:IsShown(),
 		"search opened: the box in the icon's place, the CineMode block left of it")
 	box:SetText("")
 	cineBar.ShutSearch()
-	Check(not box:IsShown() and cineBar.find:IsShown() and rel == cineBar.find and not cine.resetAddon:IsShown(),
-		"shut: the icon back, the CineMode block beside it, still no Reset addon button")
+	Check(not box:IsShown() and cineBar.find:IsShown() and rel == cineBar.find and cine.cineBlock:IsShown(),
+		"shut: the icon back, the CineMode block beside it")
+	Header("after the search shut")
 	cine.cineBlock.SetPoint = keptPoint
 	ns.ShownOptionsPage = keptShown
 end

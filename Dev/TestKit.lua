@@ -1402,19 +1402,39 @@ function Run:Shot(label, opts)
 	local behind = opts.behind
 	if behind and type(behind) ~= "table" or (behind and behind.GetObjectType) then behind = { behind } end
 	local backed = behind and ShowBacks(behind, opts.pad or 12, opts.color or BACK_COLOR) or 0
-	-- (Out of the shot: the test queue's panel and the red error window.)
+	-- (Out of the shot: the test queue's panel and the red error window. The
+	-- test's own box and its button rows too, hidden, not faded, since
+	-- 2026-12-10: they covered the Cinematic page's header in q8dad's shots,
+	-- and the queue's panel, only faded then, was still in them.)
 	if Kit.onShot then pcall(Kit.onShot, true) end
 	if ns.DevErrorWindowHide then pcall(ns.DevErrorWindowHide) end
+	local out, outNames = {}, {}
+	for _, each in ipairs({ { ns.padTestBox, "box" }, { holder, "buttons" }, { bigHolder, "big buttons" } }) do
+		if each[1] and each[1]:IsShown() then
+			each[1]:Hide()
+			out[#out + 1] = each[1]
+			outNames[#outNames + 1] = each[2]
+		end
+	end
+	-- (ns.TestPrompt's banner, the login's SOLO line over the Cinematic page's
+	-- header in q7bbd's shot: hidden and not shown again, its own timer hides
+	-- it, so shown again after it ran it would stay; its words are in chat.)
+	local banner = ns.testPromptFrame
+	if banner and banner:IsShown() then
+		banner:Hide()
+		outNames[#outNames + 1] = "notice"
+	end
 	local format = LosslessShots()
 	-- (opts.before: seconds to wait first, for something brief on screen: the
 	-- usual 1.5 s let the game's 1.9 s combat texts fade before the shot,
 	-- selftextstyle gamematch, qb2b9. One shot a second still: SHOT_AFTER.)
 	self:Sleep(tonumber(opts.before) or SHOT_BEFORE)
 	local ok = pcall(function() Screenshot() end)
-	Say(self, ("  screenshot %s: WoWScrnShot_%s%s%s [%s]"):format(tostring(label), date("%m%d%y_%H%M%S"),
+	Say(self, ("  screenshot %s: WoWScrnShot_%s%s%s [%s]%s"):format(tostring(label), date("%m%d%y_%H%M%S"),
 		ok and "" or " (failed)", behind and (" (background behind %d of %d frame(s))"):format(backed, #behind) or "",
-		format))
+		format, #outNames > 0 and (" (kept out: " .. table.concat(outNames, ", ") .. ")") or ""))
 	self:Sleep(SHOT_AFTER)
+	for _, frame in ipairs(out) do frame:Show() end
 	if Kit.onShot then pcall(Kit.onShot, false) end
 	if behind then HideBacks() end
 end

@@ -367,6 +367,9 @@ function Methods:GetValue() return self._value or 0 end
 function Methods:SetValue(value) self._value = value end
 function Methods:GetMinMaxValues() return 0, 1 end
 function Methods:GetStringWidth() return 50 end
+-- (A button's label width, as the game's Button:GetTextWidth; the stub's
+-- table before broke the Cinematic page's Reset addon sizing, 2026-12-10.)
+function Methods:GetTextWidth() return 50 end
 -- (The stub's table before: Style General's theme strip's name fitting compared it
 -- to a number, StyleThemes.lua:1843, on Style > Pages' offline check 2026-12-06.)
 function Methods:GetUnboundedStringWidth() return 50 end

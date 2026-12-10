@@ -37,12 +37,13 @@
 --               open (PASS/FAIL); the first tab opened: the Favorites tab
 --               gone (PASS/FAIL); Audio's menu: no list, no left line,
 --               blocked +0 (PASS/FAIL)
---   10 cinepage the Cinematic page (2026-12-06): search icon and "..." at its
---               top right, the profile left of them, no overlaps, no box on
---               the tab row, no Reset page or Reset addon button; "..."
---               clicked: a menu, Reset addon in it, no Add to Favorites;
---               Reset page on the Settings tab; the icon clicked: the box in
---               its place; emptied: back (PASS/FAIL)
+--   10 cinepage the Cinematic page (2026-12-10): "Reset..." at its top
+--               right (no Reset addon button), the search icon and CineMode
+--               block left of it, no overlaps, on the first tab and the
+--               Settings tab; "Reset..." clicked: a menu with Reset page and
+--               Reset addon, Reset addon picked asks its popup (held back,
+--               nothing reset); the icon
+--               clicked: the box in its place; emptied: back (PASS/FAIL)
 -- Steps 2 on build on the ones before: run them in order. Your own favorites
 -- put back at the end (the kit's putBack, a /reload too). Dev copy only.
 local _, ns = ...
@@ -143,12 +144,6 @@ local function MenuFavorites()
 		if item.sub then return item end
 	end
 	return nil, "no Favorites submenu"
-end
--- A page menu's entries, joined.
-local function ItemNames(bar)
-	local out = {}
-	for _, item in ipairs(bar.MenuItems()) do out[#out + 1] = item[1] end
-	return table.concat(out, ", ")
 end
 -- The Cinematic page's header drawn over itself: each pair of its parts shown
 -- (version, CineMode block, Theme, Reset addon, search icon or box, "...")
@@ -631,16 +626,11 @@ ns.TestKit.Define({
 					menuItem and ("STILL: " .. SubNames(menuItem)) or why, LeftLine() and "THERE" or "none", Blocked() - blocked0))
 			r:Sleep(1)
 		end },
-		-- The Cinematic page's top line (2026-12-06, the user's "same search as
-		-- the newly made one"): the search icon and "..." at its top right, the
-		-- CineMode block left of them (the profile's name till 2026-12-06),
-		-- nothing drawn over another; no box on the
-		-- tab row, no Reset page or Reset addon button. Its "..." clicked: a menu
-		-- opens (with no favorites it was empty, nothing opened: the user's
-		-- "this button does nothing"), Reset addon in it, no Add to Favorites;
-		-- Reset page on the Settings tab. The icon clicked: the box in its
-		-- place; emptied and left: the icon back.
-		{ key = "cinepage", title = "the Cinematic page: search icon and \"...\"", run = function(r)
+		-- The Cinematic page's top right: just Reset addon since 2026-12-10 (the
+		-- user: "i want the top right of this page to just be the reset addon
+		-- button"), on the first tab and the Settings tab; its click asks the
+		-- reset popup (held back here: nothing reset).
+		{ key = "cinepage", title = "the Cinematic page: \"Reset...\" (Reset page, Reset addon), the search kept", run = function(r)
 			if Missing(r) then return end
 			local blocked0 = Blocked()
 			pcall(ns.OpenCineModeOverview)
@@ -648,53 +638,69 @@ ns.TestKit.Define({
 			local cine = ns.settingsCanvases and ns.settingsCanvases.CineMode
 			local bar = cine and cine.pageBar
 			if not bar then return r:Verdict(false, "the Cinematic page has no top line") end
-			local box = bar.box
-			Shot(r, "10 cinematic")
-			local over = HeaderOverlaps(cine, bar)
-			local resetAddon = ns.L["Reset addon"] .. "..."
-			r:Verdict(bar.find:IsVisible() and bar.more:IsVisible() and not box:IsShown() and not cine.resetButton:IsShown()
-				and not cine.resetAddon:IsShown() and cine.cineBlock:IsVisible() and #over == 0,
-				("first tab: icon %s, \"...\" %s, box %s (put away wanted), Reset page button %s, Reset addon button %s (none wanted), CineMode block %s, overlaps %s"):format(
-					bar.find:IsVisible() and "shown" or "HIDDEN", bar.more:IsVisible() and "shown" or "HIDDEN",
-					box:IsShown() and "SHOWN" or "put away", cine.resetButton:IsShown() and "SHOWN" or "none",
-					cine.resetAddon:IsShown() and "SHOWN" or "none",
-					cine.cineBlock:IsVisible() and "shown" or "HIDDEN", #over == 0 and "none" or table.concat(over, "; ")))
-			-- ("..." clicked as you would: its menu opens; shut again after the shot)
+			-- (open: the search box open in the icon's place.)
+			local function Header(where, open)
+				local over = HeaderOverlaps(cine, bar)
+				local searchOk = open and (bar.box:IsVisible() and not bar.find:IsVisible())
+					or (not open and bar.find:IsVisible() and not bar.box:IsVisible())
+				-- (Right to left: "Reset...", the search icon or box; "Reset..." as
+				-- wide as its words, wider than the 28 px "...".)
+				local order = (bar.more:GetLeft() or 0) >= ((open and bar.box or bar.find):GetRight() or 1e9) - 1
+				local label = bar.more:GetText()
+				r:Verdict(not cine.resetAddon:IsVisible() and bar.more:IsVisible() and label == ns.L["Reset..."]
+					and (bar.more:GetWidth() or 0) > 28 and searchOk and cine.cineBlock:IsVisible()
+					and not cine.resetButton:IsVisible() and #over == 0 and order,
+					("%s: Reset addon button %s (none wanted), the menu's button %s %q %d px, order %s, search icon %s, box %s (%s wanted), CineMode block %s, Reset page %s, overlaps %s"):format(
+						where, cine.resetAddon:IsVisible() and "SHOWN" or "none", bar.more:IsVisible() and "shown" or "HIDDEN",
+						tostring(label), math.floor(bar.more:GetWidth() or 0), order and "search, \"Reset...\"" or "WRONG",
+						bar.find:IsVisible() and "shown" or "hidden", bar.box:IsVisible() and "shown" or "hidden",
+						open and "box" or "icon", cine.cineBlock:IsVisible() and "shown" or "HIDDEN",
+						cine.resetButton:IsVisible() and "SHOWN" or "none", #over == 0 and "none" or table.concat(over, "; ")))
+			end
+			-- (The kit's paced r:Shot, not Shot: a bare Screenshot() is taken at
+			-- the frame's end, after the next line's tab switch or the step's
+			-- end, and under the test's own box: qc999's two shots showed the
+			-- Settings tab, then no window.)
+			r:Shot("10 cinematic")
+			Header("first tab")
+			-- ("Reset..." clicked as you would: its menu, Reset page and Reset
+			-- addon in it; shut again after the shot. Reset addon picked from
+			-- it, its popup held back: nothing reset.)
 			bar.menu = nil
 			bar.more:Click()
 			r:Sleep(1)
-			Shot(r, "10 menu")
+			r:Shot("10 menu")
 			local opened = bar.menu and bar.menu.IsShown and bar.menu:IsShown()
-			local items = ItemNames(bar)
+			local names = {}
+			local asked
+			local keptReset = ns.ShowResetPopup
+			ns.ShowResetPopup = function() asked = true end
+			for _, item in ipairs(bar.MenuItems()) do
+				names[#names + 1] = item[1]
+				if item[1] == ns.L["Reset ADDON"] then item[2]() end
+			end
+			ns.ShowResetPopup = keptReset
+			names = table.concat(names, ", ")
 			pcall(function() Menu.GetManager():CloseMenus() end)
-			r:Verdict(opened and items:find(resetAddon, 1, true) and not items:find(ns.L["Add to Favorites"], 1, true)
-				and not items:find(ns.L["Reset page..."], 1, true),
-				("first tab's \"...\" clicked: menu %s, %q (Reset addon, no Add to Favorites, no Reset page wanted)"):format(
-					opened and "open" or "NOT OPEN", items))
+			-- (Whole entries: no "..." on them, ADDON in capitals, the user 2026-12-10.)
+			local list = "\n" .. names:gsub(", ", "\n") .. "\n"
+			r:Verdict(opened and list:find("\n" .. ns.L["Reset page"] .. "\n", 1, true)
+				and list:find("\n" .. ns.L["Reset ADDON"] .. "\n", 1, true) and not names:find("...", 1, true) and asked == true,
+				("\"Reset...\" clicked: menu %s, %q (Reset page, Reset ADDON, no \"...\" wanted), Reset ADDON picked: popup %s"):format(
+					opened and "open" or "NOT OPEN", names, asked and "asked" or "NOT ASKED"))
 			ns.ShowKeybindsTab()
 			r:Sleep(1)
-			items = ItemNames(bar)
-			r:Verdict(items:find(ns.L["Reset page..."], 1, true) and items:find(resetAddon, 1, true)
-				and not items:find(ns.L["Add to Favorites"], 1, true) and not cine.resetButton:IsShown(),
-				("Settings tab's \"...\": %q (Reset page, Reset addon, no Add to Favorites wanted), Reset page button %s"):format(items,
-					cine.resetButton:IsShown() and "SHOWN" or "none"))
+			Header("Settings tab")
+			-- (The search icon clicked as you would: the box in its place.)
 			bar.find:Click()
 			r:Sleep(1)
-			Shot(r, "10 search open")
-			over = HeaderOverlaps(cine, bar)
-			r:Verdict(box:IsVisible() and box:HasFocus() and not bar.find:IsShown() and cine.cineBlock:IsVisible()
-				and #over == 0,
-				("icon clicked: box %s, typing %s, icon %s (hidden wanted), CineMode block %s (left of the box), overlaps %s"):format(
-					box:IsVisible() and "shown" or "NOT SHOWN", box:HasFocus() and "yes" or "NO",
-					bar.find:IsShown() and "STILL" or "hidden", cine.cineBlock:IsVisible() and "shown" or "HIDDEN",
-					#over == 0 and "none" or table.concat(over, "; ")))
-			box:SetText("")
-			box:ClearFocus()
+			r:Shot("10 search open")
+			Header("search open", true)
+			bar.box:SetText("")
+			bar.box:ClearFocus()
 			r:Sleep(1)
-			r:Verdict(not box:IsShown() and bar.find:IsVisible() and cine.cineBlock:IsVisible() and Blocked() == blocked0,
-				("emptied and left: box %s, icon %s, CineMode block %s, blocked +%d"):format(box:IsShown() and "STILL" or "put away",
-					bar.find:IsVisible() and "back" or "HIDDEN", cine.cineBlock:IsVisible() and "back" or "HIDDEN",
-					Blocked() - blocked0))
+			Header("search emptied and left")
+			r:Verdict(Blocked() == blocked0, ("blocked +%d"):format(Blocked() - blocked0))
 		end },
 	},
 })

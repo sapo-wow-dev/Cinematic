@@ -1823,8 +1823,17 @@ function Q.HideTracker()
 end
 
 -- Out of every screenshot a test takes; back after.
+-- (Hidden, not faded, since 2026-12-10: faded to 0 it was still in q8dad's
+-- two shots.)
 Kit.onShot = function(hide)
-	if tracker and tracker:IsShown() then tracker:SetAlpha(hide and 0 or 1) end
+	if not tracker then return end
+	if hide then
+		tracker.outForShot = tracker:IsShown()
+		if tracker.outForShot then tracker:Hide() end
+	elseif tracker.outForShot then
+		tracker.outForShot = nil
+		tracker:Show()
+	end
 end
 -- Your turn / hands off: the panel at once, not at its next tick.
 Kit.onMode = function()
