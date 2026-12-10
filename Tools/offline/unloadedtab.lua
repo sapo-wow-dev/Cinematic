@@ -25,7 +25,8 @@ if not saved then
 		end
 		if text:find("FAIL", 1, true) or not text:find("PASS", 1, true) then failed = true end
 	end
-	print(failed and "unloadedtab: FAILED" or "unloadedtab: ok")
+	-- (An all-passed end prerelease.py's judge reads; "ok" alone wasn't one, checkup 2026-12-09.)
+	print(failed and "unloadedtab: FAILED" or "unloadedtab: all passed")
 	os.exit(failed and 1 or 0)
 end
 

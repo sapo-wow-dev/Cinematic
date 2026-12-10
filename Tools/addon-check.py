@@ -208,7 +208,12 @@ def sources(folders):
                 if f.lower().endswith((".lua", ".xml")):
                     path = os.path.join(root, f)
                     rel = name + "/" + os.path.relpath(path, folder).replace("\\", "/")
-                    out.append((rel, read(path)))
+                    # (A file gone between the walk and the read: an addon updated mid-run,
+                    # DaylightUI_UnitFrames/Auras.lua 2026-12-09. Skipped, said once.)
+                    try:
+                        out.append((rel, read(path)))
+                    except FileNotFoundError:
+                        print("  (skipped %s: gone while read, the addon updating?)" % rel)
     return out
 
 

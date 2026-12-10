@@ -3,8 +3,8 @@
 --   python -I Tools/offline/run.py Tools/offline/kitbatch8.lua [forever|retail] < /dev/null
 -- Each command is a kit test, its key no other test's, and its old start
 -- function is gone. The ones that run on the stand-in reach DONE with no Lua
--- error (loose, checks: 0 FAIL; blockedline, favstars, fadedemo: the
--- stand-in has no blocked-line function, layout or demo, so some verdicts
+-- error (loose, checks: 0 FAIL; blockedline, favstars: the
+-- stand-in has no blocked-line function or layout, so some verdicts
 -- FAIL, the run still ends; totemhit: no shaman, each step a SKIP); the ones
 -- that need you or the game (a fight, a target, other players, a reload)
 -- start their first step and stop cleanly when typed again. Started through /cine debug <cmd> (the kit's own
@@ -88,8 +88,9 @@ local TESTS = {
 	{ cmd = "favstars", fn = "FavStarsTest", key = "favStarsTest", words = "chat", standIn = true },
 	{ cmd = "euiswing", fn = "EuiSwingTest", key = "euiSwingTest", asks = true },
 	{ cmd = "offhold", fn = "OffscreenHoldTest", key = "offHold", asks = true },
-	-- (No demo plays on the stand-in: its verdicts FAIL here, the run must still end.)
-	{ cmd = "fadedemo", fn = "FadeDemoTest", key = "fadedemoTest", standIn = true },
+	-- (Only for the old welcome window: on Forever and retail, the new one's, it
+	-- refuses at its start (r:Require), stopped cleanly; checkup 2026-12-09.)
+	{ cmd = "fadedemo", fn = "FadeDemoTest", key = "fadedemoTest", refused = "the old welcome window" },
 }
 
 -- Each key its own (WhoseHitTest writes combatTextLog; totemhit doesn't).
@@ -112,7 +113,11 @@ for _, t in ipairs(TESTS) do
 		local log = CinematicDB[t.key .. "Log"]
 		local lua = Has(log, "Lua error")
 		Check(t.cmd .. ": no Lua error", lua == nil, lua)
-		if t.asks then
+		if t.refused then
+			local said = Has(log, "needed, not so: " .. t.refused)
+			Check(t.cmd .. ": refused at its start (" .. t.refused .. ")", said ~= nil and not Kit.Running(),
+				log and log[#log])
+		elseif t.asks then
 			local asked = Has(log, "%d step 1 ")
 			Check(t.cmd .. ": its first step starts", asked ~= nil, log and log[#log])
 			Slash(t.cmd) -- (typed again: stops)
