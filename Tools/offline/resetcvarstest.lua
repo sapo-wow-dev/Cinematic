@@ -5,6 +5,9 @@
 -- (CinematicDB, CinematicCharDB) and the game's settings, as the game does.
 -- Checks the test's own verdicts all pass, that your setup comes back (a
 -- profile and a setting of yours made before it), and that the copy is gone.
+-- Steps as the test has them since c4027c24: qol (a Reload loading Quality of
+-- Life), setup, twoheld (your change while two sets hold Damage numbers),
+-- reset, after, back: three reloads in all.
 -- PASS or FAIL per check.
 -- luacheck: ignore 111 112 113 121 122 212 431
 
@@ -18,6 +21,13 @@ local function Has(log, pattern)
 	for _, line in ipairs(log or {}) do
 		if line:find(pattern) then return line end
 	end
+end
+local function Count(log, pattern)
+	local n = 0
+	for _, line in ipairs(log or {}) do
+		if line:find(pattern) then n = n + 1 end
+	end
+	return n
 end
 
 local cvars = { floatingCombatTextCombatDamage_v2 = "1", floatingCombatTextCombatDamage = "1",
@@ -37,6 +47,21 @@ local function Load()
 		}
 		SetCVar = function(name, value) return C_CVar.SetCVar(name, value) end
 		GetCVar = function(name) return cvars[name] end
+		-- (Core's SetCVar hooks run, as the game's do, so step twoheld's change
+		-- reaches CheckHeldCVar: the same stand-in as cvarholdersmatrix.lua.)
+		hooksecurefunc = function(a, b, c)
+			local tbl, name, fn = a, b, c
+			if type(a) == "string" then tbl, name, fn = _G, a, b end
+			local orig = tbl[name]
+			if type(orig) ~= "function" then return end
+			tbl[name] = function(...)
+				local r = { orig(...) }
+				fn(...)
+				return unpack(r)
+			end
+		end
+		-- (Your change: from the game's options, not the addon.)
+		debugstack = function() return "Interface/AddOns/Blizzard_Settings/Options.lua:1: in function 'SetValue'" end
 		GetTime = function() return now end
 		C_Timer.After = function(delay, fn) timers[#timers + 1] = { at = now + delay, fn = fn } end
 		C_Timer.NewTicker = function(every, fn)
@@ -53,6 +78,9 @@ local function Load()
 	ns.PadTestBoxHide = function() end
 	return ns, wow
 end
+local CineSet
+-- The addon as loaded now (each Reload swaps it), for CineMode's stand-in.
+local current
 local function Advance(seconds)
 	local stop = now + seconds
 	while now < stop do
@@ -68,9 +96,17 @@ local function Advance(seconds)
 				pcall(t.fn, t)
 			end
 		end
+		-- CineMode's loop, stood in (the stand-in has none): its Hide combat
+		-- text set held while CineMode is on with the setting on, let go
+		-- otherwise, as CineMode's own pass does.
+		local set = current and current.cvarSets and CineSet(current)
+		if set then
+			local want = (cine and current.Setting("hideCombatText")) and true or false
+			if (set.active and true or false) ~= want then current.ApplyCVarSet(set, want) end
+		end
 	end
 end
-local function CineSet(ns)
+function CineSet(ns)
 	for _, set in ipairs(ns.cvarSets) do
 		if set.label == "Combat text off" then return set end
 	end
@@ -98,16 +134,33 @@ local profile = ns.ActiveProfile()
 local profiles = 0
 for _ in pairs(CinematicDB.profiles or {}) do profiles = profiles + 1 end
 
+current = ns
 ns.HandleSlash("debug resetcvars full")
 Advance(1)
--- Step 1 waits for CineMode: on, its set holding Damage numbers (the stand-in
--- has no CineMode loop: its set taken by hand, as CineMode's would).
+-- Step qol: Quality of Life (Hide combat text is in it) is left out of a new
+-- install, so the step loads it and asks for the Reload.
+Check("step qol: asks for the Reload", ns.ModuleLoaded("qol") or Has(CinematicDB.resetCvarsTestLog,
+	"asked: Click Reload: CineMode's Hide combat text") ~= nil)
+ns, wow = Reload(ns, wow)
+current = ns
+Advance(1)
+Check("step qol: Quality of Life loaded", ns.ModuleLoaded("qol"))
+-- Step setup waits for CineMode: on (the stand-in loop in Advance takes its
+-- set), then step twoheld runs by itself: your change, CineMode's let go,
+-- Combat Text Style's let go.
 cine = true
-ns.ApplyCVarSet(CineSet(ns), true)
-ns.RefreshCombatTextStyle()
-Advance(3)
+Advance(10)
 local log = CinematicDB.resetCvarsTestLog
+-- (Check names "step 1/2/3" kept from the four-step flow: 1 = setup, 2 =
+-- reset, 3 = after.)
 Check("step 1: both hold", Has(log, "verdict PASS .*both hold Damage numbers") ~= nil, Has(log, "both hold"))
+Check("step twoheld: no FAIL", Has(log, "verdict FAIL twoheld") == nil, Has(log, "verdict FAIL twoheld"))
+Check("step twoheld: written back, yours kept", Has(log, "verdict PASS .*after your change: 0, yours 1") ~= nil,
+	Has(log, "after your change"))
+Check("step twoheld: 0 with CineMode's let go", Has(log, "verdict PASS .*with CineMode's let go: 0, yours 1") ~= nil,
+	Has(log, "with CineMode's let go"))
+Check("step twoheld: yours with both let go", Has(log, "verdict PASS .*with both let go: 1") ~= nil,
+	Has(log, "with both let go"))
 Check("step 2: the reset ran", Has(log, "verdict PASS .*Reset Settings ran") ~= nil, Has(log, "Reset Settings ran"))
 Check("step 2: yours right after", Has(log, "verdict FAIL .*right after the reset") == nil, Has(log, "right after"))
 Check("step 2: every set let go", Has(log, "verdict PASS .*every set let go") ~= nil, Has(log, "every set let go"))
@@ -115,18 +168,22 @@ Check("step 2: nothing saved", Has(log, "verdict PASS .*nothing of yours left sa
 Check("step 2: your copy rides in what the reset kept", type(CinematicDB.resetCvarsTestBackup) == "table")
 Check("step 2: the kept table isn't yours yet", CinematicDB.mineMark == nil, CinematicDB.mineMark)
 
--- Reload 1: Cinematic as the reset left it.
+-- Reload 2: Cinematic as the reset left it (reload 1 was step qol's).
 ns, wow = Reload(ns, wow)
+current = ns
 Advance(4)
 log = CinematicDB.resetCvarsTestLog
 Check("step 3: picked up after the reload", Has(log, "after the reload: picked up") ~= nil)
+Check("step 3: picked up after the reset's reload too", Count(log, "after the reload: picked up") >= 2,
+	Count(log, "after the reload: picked up"))
 Check("step 3: Damage numbers yours", Has(log, "verdict FAIL .*after the reload: yours") == nil
 	and Has(log, "verdict PASS .*after the reload: yours") ~= nil, Has(log, "after the reload: yours"))
 Check("step 3: copy put back", Has(log, "verdict PASS .*your saved settings copy put back") ~= nil)
 Check("step 3: the saved settings are yours again", CinematicDB.mineMark == "yours", CinematicDB.mineMark)
 
--- Reload 2: your setup.
+-- Reload 3: your setup.
 ns = Reload(ns, wow)
+current = ns
 Advance(10)
 log = CinematicDB.resetCvarsTestLog
 local done = Has(log, "DONE: ")
