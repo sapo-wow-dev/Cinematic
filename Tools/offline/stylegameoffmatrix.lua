@@ -229,6 +229,13 @@ Matrix.Run({
 		{ "page=combatTextStyle path=deleted", "switch=off dressed=no" },
 		-- (The update with Enable Style off: as the update, once it's on.)
 		{ "look=changed path=styleoff", "switch=on dressed=yes" },
+		-- (Nameplates "at the game's look" on Cinema, whose base shows your
+		-- target's arrow Always: the page draws it, so it stays on. The user
+		-- 2026-12-10, card 2026-12-10-style-game-off-plate-marks.md.)
+		{ "page=handlePlateStyle look=game path=update", "switch=on dressed=no" },
+		{ "page=handlePlateStyle look=game path=themegame", "switch=on dressed=no" },
+		{ "page=handlePlateStyle look=game path=pointbuiltin", "switch=on dressed=no" },
+		{ "page=handlePlateStyle look=game path=styleoff", "switch=on dressed=no" },
 	},
 })
 -- luacheck: pop

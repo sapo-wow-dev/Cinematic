@@ -289,6 +289,27 @@ ns.styleChanges.cdmStyle = function()
 	end
 	return false
 end
+-- (Smart's marks show by their Show in row, platemark:show (PlateIcons.lua's
+-- ns.PlateIconWanted): its Always (targetArrowAlways) or any of its ticks or a
+-- rule, and the Nameplates page's Style tab on. Marks, Also colors, opacity,
+-- size and looks all wait on it (PlateParts.lua's RefreshTargetArrow). Before:
+-- the old grid's plate*PartTargetArrow keys, read by nothing since the rows.)
+local MARK_ROW = "platemark:show"
+local function MarksShow()
+	if ns.PlateStyleTabOff and ns.PlateStyleTabOff() then return false end
+	return ns.RowOnAnywhere(MARK_ROW, ns.IsCineShowOn(MARK_ROW))
+end
+-- (A row shown that draws something on its plates: a mark, an Also color, an
+-- opacity or a size, as PlateParts.lua's PlateLook and OthersOn read it.)
+local function RowDraws(kind)
+	local Get, Also = ns.TargetMarkSetting, ns.TargetMarkAlso
+	if not Get("Show", kind) then return false end
+	local sizes = ns.plateSizes or {}
+	return Get("Style", kind) ~= "none" or Also("ColorName", kind) or Also("ColorBar", kind)
+		or Also("ColorBorder", kind) or (Get("Alpha", kind) or 1) < 1
+		or sizes.width and math.abs((Get("PlateWidth", kind) or 1) - 1) > 0.001
+		or sizes.height and math.abs((Get("PlateHeight", kind) or 1) - 1) > 0.001 or false
+end
 -- Nameplates: everything under its switch (Quick, Layout, Smart's marks,
 -- each kind's colors, its bars and cast bars), each as its own code asks.
 -- (A part's check not there, its file not loaded: counted as changed.)
@@ -321,18 +342,21 @@ ns.styleChanges.handlePlateStyle = function()
 			end
 		end
 	end
-	-- (Smart's marks: the target arrow on in any row, or a row with a look of its own.)
+	-- (Smart's marks: a row with a look of its own; or, while the marks show at
+	-- all, a shown row that draws something.)
 	if ns.StyleOn("plateMarks") then
-		for key, value in pairs(db) do
-			if value == true and type(key) == "string" and key:sub(1, 5) == "plate" and key:sub(-15) == "PartTargetArrow" then
-				return true
-			end
-		end
 		if ns.PlateRowHasLook then
 			for _, kind in ipairs(ns.TargetMarkOrder and ns.TargetMarkOrder() or {}) do
 				if ns.PlateRowHasLook(kind) then return true end
 			end
 			if ns.PlateRowHasLook("others") then return true end
+		end
+		if not (ns.RowOnAnywhere and ns.TargetMarkSetting and ns.TargetMarkAlso and ns.TargetMarkOrder) then return true end
+		if MarksShow() then
+			for _, kind in ipairs(ns.TargetMarkOrder()) do
+				if RowDraws(kind) then return true end
+			end
+			if RowDraws("others") then return true end
 		end
 	end
 	return false
@@ -348,8 +372,8 @@ end
 -- Default (Options.lua's ResetPage) and the welcome window's Cinematic
 -- layout off (only the pages it turned on, Welcome.lua).
 -- Cost: on those only, never per frame: a settings bump and each page's
--- own check (a few dozen settings; Nameplates' marks walk the saved
--- settings once, about 8000 keys, no garbage but the layouts' small list).
+-- own check (a few dozen settings; Nameplates' marks a dozen rows' few
+-- settings each, no garbage but the layouts' small list).
 function ns.SettleStyleToGame(reason, only)
 	local db = ns.db
 	if not db or db.styleGeneral == false or not ns.StyleOn(nil, db) then return false end
