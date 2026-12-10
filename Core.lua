@@ -3088,6 +3088,7 @@ local CITY_AREA_IDS = {
 	13862,       -- Valdrakken
 	14771,       -- Dornogal
 }
+ns.CITY_AREA_IDS = CITY_AREA_IDS -- (Dev/EventFactsTest.lua's capitals step reads them)
 
 -- A capital (2026-12-10): never in a dungeon, raid, scenario, battleground or
 -- arena (IsInInstance: a capital's name lags a loading screen into one, rule
@@ -3102,6 +3103,13 @@ local CITY_AREA_IDS = {
 -- (Enum.UIMapType Dungeon 4, Micro 5, Orphan 6: the game's own docs, Forever's
 -- export MapConstantsDocumentation.lua; Zone is 3.)
 local SUB_MAP = { [4] = true, [5] = true, [6] = true }
+-- Capitals with no zone map of their name (retail 12.1.7, run q6290): their maps
+-- are floors (Dungeon) under another zone or a continent. Dalaran: Northrend's
+-- 125, 126 (under Crystalsong Forest), the Broken Isles' 626-629; Oribos
+-- 1670-1673 (under The Shadowlands). Same-name maps of unknown use stay out
+-- (Dalaran 41, 501, 502, 2305-2307). The zone's name still gates first.
+local CITY_MAPS = { [125] = true, [126] = true, [626] = true, [627] = true, [628] = true, [629] = true,
+	[1670] = true, [1671] = true, [1672] = true, [1673] = true }
 ns.cityByMap = {}
 local function CityNames()
 	if not ns.cityNames then
@@ -3147,7 +3155,7 @@ function ns.IsInCity()
 	end
 	local city = ns.cityByMap[mapID]
 	if city == nil then
-		city = names[ns.CityMapZone(mapID) or ""] or false
+		city = CITY_MAPS[mapID] or names[ns.CityMapZone(mapID) or ""] or false
 		ns.cityByMap[mapID] = city
 	end
 	return city

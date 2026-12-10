@@ -371,5 +371,75 @@ ns.TestKit.Define({
 				#bad > 0 and table.concat(bad, ", ") or "none"))
 			StopRecorder()
 		end },
+		-- (ns.IsInCity, eefc923c: a capital is its zone's name AND the map's zone,
+		-- climbed from its floors (ns.CityMapZone), by that zone's name. Checkup
+		-- 2026-12-10: each capital's area name against its map's, no travel:
+		-- C_Map.GetMapInfo answers for any map. Not covered: GetRealZoneText
+		-- standing there, the other half of the check.)
+		{ key = "capitals", title = "each capital's area name against its maps' (no travel)", handsOff = true, seconds = 8,
+			proven = "q6290 2026-12-10 retail: 12 capitals have a zone map of their name; Dalaran and Oribos only floors (now Core.lua's CITY_MAPS); same-name orphans elsewhere (Tools/tests/city-capitals.md)",
+			run = function(r)
+			if not (ns.CITY_AREA_IDS and C_Map and C_Map.GetMapInfo and C_Map.GetAreaInfo and ns.CityMapZone) then
+				return r:Skip("no capital list or map API here")
+			end
+			-- Every map by name (the ids in use reach about 2,600 on retail today).
+			local byName, count = {}, 0
+			for id = 1, 4000 do
+				local info = C_Map.GetMapInfo(id)
+				if info and info.name then
+					count = count + 1
+					local list = byName[info.name] or {}
+					byName[info.name] = list
+					list[#list + 1] = { mapID = id, mapType = info.mapType, parentMapID = info.parentMapID }
+				end
+			end
+			r:Log(("maps read: %d"):format(count))
+			local SUB = { [4] = true, [5] = true, [6] = true } -- (Dungeon, Micro, Orphan: Core.lua's SUB_MAP)
+			for _, area in ipairs(ns.CITY_AREA_IDS) do
+				local name = C_Map.GetAreaInfo(area)
+				if type(name) ~= "string" then
+					r:Log(("area %d: not on this client (%s)"):format(area, type(name)))
+				else
+					local zones, others = {}, {}
+					for _, info in ipairs(byName[name] or {}) do
+						local line = ("%s type %s parent %s"):format(info.mapID, tostring(info.mapType), tostring(info.parentMapID))
+						if info.mapType == 3 then zones[#zones + 1] = info else others[#others + 1] = line end
+					end
+					r:Log(("area %d %q: zone maps %d, other maps of its name: %s"):format(area, name, #zones,
+						#others > 0 and table.concat(others, "; ") or "none"))
+					-- (Each zone map's floors climb back to its name: what IsInCity asks standing there.)
+					local wrong = {}
+					for _, zone in ipairs(zones) do
+						local kids = C_Map.GetMapChildrenInfo and C_Map.GetMapChildrenInfo(zone.mapID, nil, true) or {}
+						local floors = 0
+						for _, kid in ipairs(kids) do
+							if SUB[kid.mapType] then
+								floors = floors + 1
+								local climbed, at = ns.CityMapZone(kid.mapID)
+								if climbed ~= name then
+									wrong[#wrong + 1] = ("%d %q climbs to %s %s"):format(kid.mapID, tostring(kid.name), tostring(at), tostring(climbed))
+								end
+							elseif kid.mapType == 3 then
+								-- (A zone inside it: standing there, the map's zone is that one, not the capital.)
+								r:Log(("  zone map %d has a zone map inside: %d %q (IsInCity there: %s)"):format(zone.mapID,
+									kid.mapID, tostring(kid.name), kid.name == name and "yes" or "no, by its own name"))
+							end
+						end
+						r:Log(("  zone map %d (parent %s): %d floors and rooms"):format(zone.mapID, tostring(zone.parentMapID), floors))
+					end
+					-- (A sub-map of the capital's name that isn't under a zone of that name.)
+					for _, info in ipairs(byName[name] or {}) do
+						if SUB[info.mapType] then
+							local climbed, at = ns.CityMapZone(info.mapID)
+							if climbed ~= name then
+								wrong[#wrong + 1] = ("%d (its own name) climbs to %s %s"):format(info.mapID, tostring(at), tostring(climbed))
+							end
+						end
+					end
+					r:Verdict(#zones > 0 and #wrong == 0, ("%s: a zone map of its name (%d), every floor climbs to it%s"):format(
+						name, #zones, #wrong > 0 and (": no, " .. table.concat(wrong, "; ")) or ""))
+				end
+			end
+		end },
 	},
 })
