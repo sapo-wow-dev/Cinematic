@@ -35,7 +35,7 @@ local function Key(kind, key)
 	return kind == "target" and "targetArrow" .. key or kind .. "Mark" .. key
 end
 local ROW_KEYS = { "Show", "Style", "Alpha", "PlateWidth", "PlateHeight", "PlateColor", "ColorName", "ColorBar",
-	"ColorBorder", "LookTextSize" }
+	"ColorBorder", "LookTextSize", "LookOutline" }
 local function Kinds()
 	local kinds = {}
 	for _, kind in ipairs(ns.TargetMarkOrder()) do kinds[#kinds + 1] = kind end
@@ -68,7 +68,7 @@ Matrix.Run({
 		{ "tick", { "none", "enemy", "world" } },
 		{ "rows", { "new", "target", "plain", "alpha", "width", "tint" } },
 		{ "tab", { "on", "off" } },
-		{ "look", { "none", "row" } },
+		{ "look", { "none", "row", "default" } },
 	},
 	cell = function(c)
 		pcall(ns.SetProfile, "Cinema")
@@ -97,6 +97,9 @@ Matrix.Run({
 		if c.rows == "width" then db.targetArrowPlateWidth = 0.8 end
 		if c.rows == "tint" then db.targetArrowPlateColor, db.targetColorBar = "same", true end
 		if c.look == "row" then db.targetArrowLookTextSize = 1.3 end
+		-- (Default's Look, under every row: its outline. Not its text size, which
+		-- Nameplate Quick's theme reads too: an edited theme, counted on its own.)
+		if c.look == "default" then db.othersMarkLookOutline = 1 end
 		ns.BumpSettings()
 		ns.SettleStyleToGame("update")
 		return "switch=" .. (ns.StyleOn("handlePlateStyle") and "on" or "off")
@@ -118,8 +121,19 @@ Matrix.Run({
 		{ "tick=world tab=on rows=alpha", "switch=on" },
 		{ "tick=world tab=on rows=width", "switch=on" },
 		{ "tick=world tab=on rows=tint", "switch=on" },
-		-- (A row with a Look of its own: on, as before (kept, not judged here).)
-		{ "look=row", "switch=on" },
+		-- (Your target's row with a Look of its own, or Default's Look under every
+		-- row: on only while the marks show and a row is shown for it to reach,
+		-- PlateParts.lua's FittingRow. Here the rows shown but drawing nothing.
+		-- Before: on with the marks shown nowhere too; the user 2026-12-10, "Count
+		-- it only while shown". Fix card 2026-12-10-style-game-off-row-look.md.)
+		{ "always=on tab=on rows=plain look=row", "switch=on" },
+		{ "tick=enemy tab=on rows=plain look=row", "switch=on" },
+		{ "tick=world tab=on rows=plain look=row", "switch=on" },
+		-- (Default's own row is shown as a new install has it: its Look reaches
+		-- every plate no other row fits, rows=new too.)
+		{ "always=on tab=on look=default", "switch=on" },
+		{ "tick=enemy tab=on look=default", "switch=on" },
+		{ "tick=world tab=on look=default", "switch=on" },
 	},
 })
 -- luacheck: pop

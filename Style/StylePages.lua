@@ -348,18 +348,20 @@ ns.styleChanges.handlePlateStyle = function()
 		-- (Name Style's All names outline or shadow: drawn on the plates' names
 		-- by Smart's pass, PlateRowLook.lua's NamesLayer, so gone with the page.)
 		if not ns.PlateNamesLayerOn or ns.PlateNamesLayerOn() then return true end
-		if ns.PlateRowHasLook then
-			for _, kind in ipairs(ns.TargetMarkOrder and ns.TargetMarkOrder() or {}) do
-				if ns.PlateRowHasLook(kind) then return true end
-			end
-			if ns.PlateRowHasLook("others") then return true end
-		end
-		if not (ns.RowOnAnywhere and ns.TargetMarkSetting and ns.TargetMarkAlso and ns.TargetMarkOrder) then return true end
+		if not (ns.RowOnAnywhere and ns.TargetMarkSetting and ns.TargetMarkAlso and ns.TargetMarkOrder
+			and ns.PlateRowHasLook) then return true end
 		if MarksShow() then
+			-- (A row's Look reaches only the plates a shown row fits, and only while
+			-- the marks show: PlateParts.lua's FittingRow, from ShownMarkRows. Its
+			-- own Look, or Default's under it. Before: counted with the marks shown
+			-- nowhere too, the user's call 2026-12-10: only while shown.)
+			local defaultLook = ns.PlateRowHasLook("others")
 			for _, kind in ipairs(ns.TargetMarkOrder()) do
 				if RowDraws(kind) then return true end
+				if ns.TargetMarkSetting("Show", kind) and (defaultLook or ns.PlateRowHasLook(kind)) then return true end
 			end
 			if RowDraws("others") then return true end
+			if defaultLook and ns.TargetMarkSetting("Show", "others") then return true end
 		end
 	end
 	return false
