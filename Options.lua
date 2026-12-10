@@ -18761,7 +18761,12 @@ function ns.PageTabsBelow(content, anchor, list, id, linksTab, groupKey, adoptTa
 	-- parts have their switches, Health & Resources', the Minimap's.)
 	for i, tab in ipairs((id and not hidden) and tabFrames or {}) do
 		-- (noSwitch: a tab with no settings of its own, Settings > Unloaded)
-		if not list[i].noSwitch then ns.TabContainer(tab, hosts[i], ("tabOn:%s:%d"):format(id, i), pageKey) end
+		-- (switchId: its switch's own name in place of its place, so a tab put
+		-- in before others leaves their saved switches as they were: the
+		-- Shoulder Cam's Turning tab, 2026-12-09.)
+		if not list[i].noSwitch then
+			ns.TabContainer(tab, hosts[i], ("tabOn:%s:%s"):format(id, tostring(list[i].switchId or i)), pageKey)
+		end
 	end
 	local adopt = Adopt
 	Adopt = function(...)

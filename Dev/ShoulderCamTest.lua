@@ -10078,3 +10078,289 @@ do
 		},
 	})
 end
+
+-- /cine debug shoulderpage: the Shoulder Cam page as rebuilt on 2026-12-09
+-- (the user: offsets first, Turning its own tab, "changing the offset doesnt
+-- seem to always work right away"). Nothing to do: it runs and says DONE.
+--   1 setup    the Shoulder Cam on everywhere, not paused, settled
+--   2 lag      the old way (the setting saved alone): how long the offset
+--              took to be written; the slider now: written the same frame,
+--              for Horizontal offset and Vertical offset both
+--   3 page     the Shoulder Cam tab: Horizontal and Vertical offset the
+--              first two rows, the little screen beside them, your portrait
+--              moving side with Left shoulder; nothing over any; a shot
+--   4 turning  the Turning tab: the turn settings on it, none left on the
+--              first tab, each tab's switch by its old name; a shot
+--   5 pause    Vertical offset 100%, the Shoulder Cam paused by its Show in
+--              row (a rule with nothing ticked) and back: each frame's tilt,
+--              pad and offset. The tilt eases out with the offset and is
+--              turned off only once the offset's all the way out, its last
+--              pad the tilt-off pad for the zoom (the checkup of a606a8f4:
+--              given back at once before); back in from that pad. Then you
+--              say if you slid down and up smoothly (one click).
+-- Settings, the row's rule and the camera's CVars put back after. Offline:
+-- Tools/offline/shoulderpage.lua, Tools/offline/shoulderheight.lua.
+if ns.TestKit then
+	local OFFSET, PITCH, PAD = "test_cameraOverShoulder", "test_cameraDynamicPitch", "test_cameraDynamicPitchBaseFovPad"
+	local function Debug() return ns.GetShoulderCamDebug and ns.GetShoulderCamDebug() or {} end
+	local function Find(root, key)
+		local function Walk(frame, depth)
+			if depth > 30 then return nil end
+			if frame.settingKey == key then return frame end
+			for _, child in ipairs({ frame:GetChildren() }) do
+				local hit = Walk(child, depth + 1)
+				if hit then return hit end
+			end
+		end
+		return root and Walk(root, 0)
+	end
+	local function Top(f) return math.floor((f:GetTop() or 0) + 0.5) end
+	local function Open(r, tab)
+		local ok, err = pcall(ns.OpenOptions, "Shoulder Cam")
+		r:Sleep(0.6)
+		local page = ns.shoulderCamPage
+		if not (ok and page) then
+			r:Fail("the Shoulder Cam page didn't open: " .. Text(err or "no ns.shoulderCamPage"))
+			return nil
+		end
+		page.Pick(tab)
+		r:Sleep(0.4)
+		return page, page.hosts[tab]
+	end
+	-- Frames until the CVar reads other than before (nil: not within seconds).
+	local function Until(r, cvar, before, seconds)
+		local from, frames = GetTime(), 0
+		while GetCVar(cvar) == before and GetTime() - from < seconds do
+			r:Sleep(0)
+			frames = frames + 1
+		end
+		if GetCVar(cvar) == before then return nil end
+		return GetTime() - from, frames
+	end
+	local FIRST_TAB = { "shoulderCamSpot", "shoulderCamHeight", "shoulderCamSide", "shoulderCamSpotFar",
+		"shoulderCamSpotFarAt", "shoulderCamSwapTime", "shoulderCamPauseTime", "shoulderCamBackAfter",
+		"shoulderCamFakeSelf", "shoulderCamSelfTime" }
+	local TURNING = { "shoulderCamEscTarget", "shoulderCamTalkIn", "shoulderCamTalkOut", "shoulderCamTalkTime",
+		"shoulderCamTargetBack", "shoulderCamSoftGlide" }
+	local SHOULDER_ROW = "shoulder:cam" -- (ShoulderCam.lua's ROW_KEY, its Show in row)
+	-- Each frame for seconds: the tilt, its pad, the offset, how far in.
+	local function Record(r, seconds)
+		local rows, from = {}, GetTime()
+		while GetTime() - from < seconds do
+			rows[#rows + 1] = { t = GetTime() - from, pitch = GetCVar(PITCH), pad = GetCVar(PAD),
+				offset = tonumber(GetCVar(OFFSET)) or 0, share = ns.ShoulderBlendShare and ns.ShoulderBlendShare() or -1 }
+			r:Sleep(0)
+		end
+		return rows
+	end
+	local function Shown(rows)
+		local out, every = {}, math.max(1, math.floor(#rows / 16))
+		for i = 1, #rows, every do
+			local row = rows[i]
+			out[#out + 1] = ("%.2f:%s/%s/%.2f/%.2f"):format(row.t, row.pitch, row.pad, row.offset, row.share)
+		end
+		return table.concat(out, " ")
+	end
+
+	ns.TestKit.Define({ name = "shoulderpage", key = "shoulderPageTest", title = "Shoulder Cam page: offsets first, Turning tab",
+		about = "the rebuilt Shoulder Cam page and its offsets applied as you drag, nothing to do",
+		needs = "on foot, out of a fight", gamepad = false,
+		files = { "Camera/ShoulderCam.lua", "Options.lua" },
+		cvars = { OFFSET, PITCH, PAD, "CameraKeepCharacterCentered", "CameraReduceUnexpectedMovement" },
+		settings = { "shoulderCam", "shoulderCamAlways", "shoulderCamSpot", "shoulderCamHeight", "shoulderCamSide" },
+		context = function()
+			local d = Debug()
+			return ("shoulder %s applied %s paused %s | spot %s height %s side %s | %s %s, pad %s"):format(
+				Text(d.setting), Text(d.applied), Text(d.paused), Text(ns.db.shoulderCamSpot),
+				Text(ns.db.shoulderCamHeight), Text(ns.db.shoulderCamSide), OFFSET, Text(GetCVar(OFFSET)), Text(GetCVar(PAD)))
+		end,
+		putBack = function(extra)
+			if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+			-- (The Show in row's rule the pause step set: yours back. "<nil>": the kit's mark for none.)
+			local rule = extra and extra["rule:" .. SHOULDER_ROW]
+			if rule ~= nil then
+				ns.db.frameRules = ns.db.frameRules or {}
+				ns.db.frameRules[SHOULDER_ROW] = rule ~= "<nil>" and rule or nil
+			end
+			if ns.ApplyShoulderCam then pcall(ns.ApplyShoulderCam) end
+			return "the settings closed, the row's rule back, the Shoulder Cam applied again"
+		end,
+		steps = {
+			{ key = "setup", title = "the Shoulder Cam on everywhere, not paused, settled", handsOff = true, run = function(r)
+				if not (ns.ShoulderCamUnlocked and ns.ShoulderCamUnlocked()) then
+					return r:Skip("the Shoulder Cam isn't unlocked on this client (its experimental agree)")
+				end
+				if InCombatLockdown() then r:WaitFor("Leave the fight first.", { events = { "PLAYER_REGEN_ENABLED" } }) end
+				r:Set("shoulderCam", true)
+				r:Set("shoulderCamAlways", true)
+				r:Set("shoulderCamSide", "right")
+				r:Set("shoulderCamSpot", 0.2)
+				r:Set("shoulderCamHeight", 0)
+				ns.ApplyShoulderCam()
+				r:Sleep(2.5) -- (eased in and settled: the driver rests)
+				local d = Debug()
+				r:Verdict(d.applied and d.paused == "no", ("on and not paused (applied %s, paused %s, %s %s)"):format(
+					Text(d.applied), Text(d.paused), OFFSET, Text(GetCVar(OFFSET))))
+			end },
+			{ key = "lag", title = "the offset saved alone (as before) against the slider (now)", handsOff = true, run = function(r)
+				if Debug().paused ~= "no" then return r:Fail("paused: " .. Text(Debug().paused)) end
+				-- The old way: the setting saved, nothing else, as the slider did.
+				local before = GetCVar(OFFSET)
+				ns.db.shoulderCamSpot = 0.3
+				local took, frames = Until(r, OFFSET, before, 2)
+				r:Log(("ANSWER old way (saved alone): %s written after %s s (%s frames), %s -> %s"):format(OFFSET,
+					took and ("%.3f"):format(took) or "never in 2", Text(frames), before, GetCVar(OFFSET)))
+				r:Verdict(took ~= nil, "the old way: the driver's own look still writes it in the end")
+				r:Sleep(2.5)
+				-- The page's slider (its OnValueChanged, onChange = OffsetChanged).
+				local page, host = Open(r, 1)
+				if not page then return end
+				local spot, height = Find(host, "shoulderCamSpot"), Find(host, "shoulderCamHeight")
+				if not (spot and height) then return r:Fail("no Horizontal or Vertical offset slider on the first tab") end
+				r:Sleep(2.5) -- (settled again after the page opened)
+				before = GetCVar(OFFSET)
+				spot:SetValue(20) -- (20%, back from 30)
+				local now = GetCVar(OFFSET)
+				r:Verdict(now ~= before and math.abs(ns.db.shoulderCamSpot - 0.2) < 0.001,
+					("Horizontal offset: written the same frame (%s -> %s, setting %s)"):format(before, now,
+					Text(ns.db.shoulderCamSpot)))
+				local pitch, pad = GetCVar(PITCH), GetCVar(PAD)
+				height:SetValue(50)
+				r:Verdict(GetCVar(PITCH) == "1" and GetCVar(PAD) == "0.30",
+					("Vertical offset 50%%: the tilt written the same frame (%s %s -> %s, pad %s -> %s)"):format(PITCH,
+					Text(pitch), Text(GetCVar(PITCH)), Text(pad), Text(GetCVar(PAD))))
+				height:SetValue(0)
+				r:Verdict(GetCVar(PAD) ~= "0.30", ("Vertical offset 0%%: the tilt given back the same frame (pad %s)"):format(
+					Text(GetCVar(PAD))))
+			end },
+			{ key = "page", title = "the Shoulder Cam tab: offsets first, the little screen, nothing over them", handsOff = true,
+				run = function(r)
+				local page, host = Open(r, 1)
+				if not page then return end
+				local found, tops = {}, {}
+				for _, key in ipairs(FIRST_TAB) do
+					found[key] = Find(host, key)
+					if not (found[key] and found[key]:IsVisible()) then return r:Fail("not shown on the first tab: " .. key) end
+					tops[#tops + 1] = ("%s %d"):format(key:gsub("^shoulderCam", ""), Top(found[key]))
+				end
+				r:Log("tops: " .. table.concat(tops, ", "))
+				local spot, height = found.shoulderCamSpot, found.shoulderCamHeight
+				local first = true
+				for key, control in pairs(found) do
+					if key ~= "shoulderCamSpot" and key ~= "shoulderCamHeight" and Top(control) >= Top(height) then first = false end
+				end
+				r:Verdict(Top(spot) > Top(height) and first, "Horizontal offset first, Vertical offset second, every other row under them")
+				local panel = SettingsPanel or UIParent
+				local preview = page.preview
+				local clear, hit = 0, {}
+				for _, control in ipairs({ spot, height, found.shoulderCamSide, found.shoulderCamSpotFar, preview }) do
+					local hits = control and r:Overlaps(control, panel) or { "missing" }
+					if #hits == 0 then clear = clear + 1 else hit[#hit + 1] = table.concat(hits, ", ") end
+				end
+				r:Verdict(clear == 5, ("offsets, Left shoulder, zoomed out, little screen: %d of 5 with nothing over them %s"):format(
+					clear, table.concat(hit, " | ")))
+				r:Verdict(preview and preview:IsVisible() and preview:GetRight() <= panel:GetRight(),
+					"the little screen shown, inside the settings window")
+				local function X() local _, _, _, x = preview.you:GetPoint(1) return tonumber(x) or 0 end
+				local right = X()
+				found.shoulderCamSide:Click()
+				r:Sleep(0.2)
+				local left = X()
+				found.shoulderCamSide:Click()
+				r:Sleep(0.2)
+				r:Verdict(right < 0 and left > 0 and ns.db.shoulderCamSide == "right",
+					("your portrait sits left over the right shoulder (%.1f) and right over the left (%.1f)"):format(right, left))
+				r:Shot("Shoulder Cam tab: offsets first", { behind = panel })
+			end },
+			{ key = "turning", title = "the Turning tab and each tab's switch", handsOff = true, run = function(r)
+				local page, host = Open(r, ns.shoulderCamPage and ns.shoulderCamPage.TURNING_TAB or 2)
+				if not page then return end
+				local panel = SettingsPanel or UIParent
+				local shown, clear, misplaced = 0, 0, {}
+				for _, key in ipairs(TURNING) do
+					local control = Find(host, key)
+					if control and control:IsVisible() then
+						shown = shown + 1
+						if #r:Overlaps(control, panel) == 0 then clear = clear + 1 end
+					end
+					if Find(page.hosts[1], key) then misplaced[#misplaced + 1] = key end
+				end
+				r:Verdict(shown == #TURNING and clear == shown, ("Turning tab: %d of %d turn settings shown, %d with nothing over them"):format(
+					shown, #TURNING, clear))
+				r:Verdict(#misplaced == 0, "none left on the first tab " .. table.concat(misplaced, ", "))
+				local function Under(key) return Text(ns.PageSwitchOf(key)) end
+				r:Log(("switches: TalkIn under %s, AllowVista under %s, Spot under %s"):format(Under("shoulderCamTalkIn"),
+					Under("shoulderCamAllowVista"), Under("shoulderCamSpot")))
+				r:Verdict(Under("shoulderCamTalkIn") == "tabOn:Shoulder Cam/page:turning"
+					and Under("shoulderCamAllowVista") == "tabOn:Shoulder Cam/page:3"
+					and Under("shoulderCamSpot") == "tabOn:Shoulder Cam/page:1",
+					"each tab's switch keeps its old name (Cameras page:3, first page:1), Turning its own")
+				r:Shot("Turning tab", { behind = panel })
+			end },
+			{ key = "pause", title = "Vertical offset 100%: paused by Show in and back, the tilt eased with the offset",
+				run = function(r)
+				if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+				local tilt = ns.ShoulderTilt
+				if not tilt then return r:Fail("no ns.ShoulderTilt: the tilt's ease isn't in this build") end
+				r:Set("shoulderCam", true)
+				r:Set("shoulderCamAlways", true)
+				r:Set("shoulderCamHeight", 1)
+				ns.ApplyShoulderCam()
+				r:Sleep(3)
+				local zoom = GetCameraZoom and GetCameraZoom() or 8
+				local offPad = tilt.OffPad(zoom)
+				r:Verdict(GetCVar(PITCH) == "1" and GetCVar(PAD) == "0.20" and Debug().paused == "no",
+					("on at 100%%: tilt %s pad %s, paused %s (zoom %.1f, its off pad %.3f)"):format(Text(GetCVar(PITCH)),
+					Text(GetCVar(PAD)), Text(Debug().paused), zoom, offPad))
+				-- Paused by its row: Always off, a rule with nothing ticked.
+				ns.db.frameRules = ns.db.frameRules or {}
+				r:Keep("rule:" .. SHOULDER_ROW, ns.db.frameRules[SHOULDER_ROW])
+				ns.db.frameRules[SHOULDER_ROW] = ""
+				r:Set("shoulderCamAlways", false)
+				ns.ApplyShoulderCam()
+				local out = Record(r, (tonumber(ns.db.shoulderCamPauseTime) or 1.5) + 1.5)
+				r:Log(("pause reason %s | going out (t:pitch/pad/offset/share): %s"):format(Text(Debug().paused), Shown(out)))
+				local offAt, lastPad, early, rising = nil, nil, false, true
+				for i, row in ipairs(out) do
+					if row.pitch ~= "1" and not offAt then
+						offAt = row.t
+						if math.abs(row.offset) > 0.02 then early = true end
+					end
+					if row.pitch == "1" then
+						local pad = tonumber(row.pad) or 0
+						if lastPad and pad < lastPad - 1e-6 then rising = false end
+						lastPad = pad
+					end
+					if i == 1 and row.pitch ~= "1" then early = true end
+				end
+				r:Verdict(Debug().paused == "show in", "paused by its Show in row (" .. Text(Debug().paused) .. ")")
+				r:Verdict(offAt ~= nil and not early, ("the tilt off only once the offset's all the way out (off at %s s)")
+					:format(offAt and ("%.2f"):format(offAt) or "never"))
+				r:Verdict(rising and lastPad and math.abs(lastPad - offPad) < 0.011,
+					("its pad only rose, last %.2f before off, the off pad %.3f"):format(lastPad or -1, offPad))
+				-- Back: Always on again.
+				r:Set("shoulderCamAlways", true)
+				ns.ApplyShoulderCam()
+				local back = Record(r, (tonumber(ns.db.shoulderCamPauseTime) or 1.5) + 1.5)
+				r:Log(("coming back (t:pitch/pad/offset/share): %s"):format(Shown(back)))
+				local firstPad, falling, prev = nil, true, nil
+				for _, row in ipairs(back) do
+					if row.pitch == "1" then
+						local pad = tonumber(row.pad) or 0
+						firstPad = firstPad or pad
+						if prev and pad > prev + 1e-6 then falling = false end
+						prev = pad
+					end
+				end
+				r:Verdict(firstPad and math.abs(firstPad - offPad) < 0.03 and falling and GetCVar(PAD) == "0.20",
+					("back in: on at pad %s (off pad %.3f), only falling, ending at %s"):format(Text(firstPad), offPad,
+					Text(GetCVar(PAD))))
+				local _, answer = r:WaitFor("That was the Shoulder Cam pausing and coming back: did you slide up and "
+					.. "down smoothly with the side offset, with no jump at the start or the end?",
+					{ buttons = { "Smooth", "Jumped going out", "Jumped coming back", "Didn't see" } })
+				r:Log("you saw: " .. Text(answer))
+				r:Verdict(answer == "Smooth", "you saw it smooth (" .. Text(answer) .. ")")
+			end },
+		},
+	})
+end

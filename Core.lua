@@ -555,7 +555,7 @@ local DEFAULTS = {
 	-- Shoulder Cam (ShoulderCam.lua): the camera sits over your right shoulder (a Blizzard experimental setting)
 	shoulderCam = false,
 	shoulderCamSpot = 0.2,     -- ...how far off the middle you sit (share of the way to the edge), held as you zoom
-	shoulderCamSpotFar = false, -- ...the spot zoomed out (eased to from 5 yards away; never past the offset's cap); false: Side on screen's
+	shoulderCamSpotFar = false, -- ...the spot zoomed out (eased to from 5 yards away; never past the offset's cap); false: Horizontal offset's
 	shoulderCamSpotFarAt = 15, -- ...yards away where you sit at shoulderCamSpotFar
 	shoulderCamHeight = 0,     -- (2026-12-09, a player's wish) ...how much lower you sit (0 off; 1: the game's tilt, test_cameraDynamicPitch, at pad 0.2)
 	shoulderCamSide = "right", -- ..."right" or "left" (the swap key flips it)

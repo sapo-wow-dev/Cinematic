@@ -12,9 +12,15 @@ local taxi = false
 -- call's amount, out +, in -.)
 local KEYS = { CAMERAZOOMIN = { "MOUSEWHEELUP", "PAGEUP" }, CAMERAZOOMOUT = { "SHIFT-MOUSEWHEELDOWN" } }
 local overrides, zooms = {}, {}
+-- (A clock moved by Settle: the tilt eases in and out with the offset since
+-- 2026-12-09, over the offset's blend.)
+local now = 100
+local zoomNow = 8
 
 local function Install()
 	-- luacheck: push ignore 111 112 113 121 122
+	GetTime = function() return now end
+	GetCameraZoom = function() return zoomNow end
 	GetCVar = function(name) return cvars[name] or "0" end
 	SetCVar = function(name, value) cvars[name] = tostring(value) end
 	InCombatLockdown = function() return false end
@@ -41,6 +47,10 @@ local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", Install)
 ns.db.shoulderCamNoticed = true
 ns.db.cameraModes = true -- (Cameras > General's Enable Cameras: a fresh install's is off)
 ns.db.shoulderCamAlways = true -- (no Show in rule to pause it on the stand-in)
+-- (You're not moving the camera: the stand-in's mouse reads as on it, and
+-- the way back in waits for you then. As shoulderdrivematrix.lua has it.)
+ns.IsMouseOnCamera = function() return false end
+ns.GetLastCameraInput = function() return -1000 end
 
 local P, PAD = "test_cameraDynamicPitch", "test_cameraDynamicPitchBaseFovPad"
 local YOURS_P, YOURS_PAD = "0", "0.4"
@@ -55,6 +65,17 @@ local function Apply(on, height)
 	ns.db.shoulderCamHeight = height
 	ns.ApplyShoulderCam()
 end
+-- Applied every 0.2 s (the driver's POLL) for seconds: the ease run out.
+-- Gives each pad written, in order.
+local function Settle(seconds)
+	local pads = {}
+	for _ = 1, math.floor((seconds or 4) / 0.2) do
+		now = now + 0.2
+		ns.ApplyShoulderCam()
+		pads[#pads + 1] = cvars[PAD]
+	end
+	return pads
+end
 
 cvars[P], cvars[PAD] = YOURS_P, YOURS_PAD
 Apply(true, 0)
@@ -63,6 +84,17 @@ Check(p == 0 and pad == 0.4, ("default 0%%: the tilt untouched (%s, %s)"):format
 Check((ns.db.shoulderCamYours or {})[P] == nil, "default 0%: nothing of yours kept for the tilt")
 Check(ns.DEFAULTS.shoulderCamHeight == 0, "the default is 0 (off)")
 
+-- (Turned on fresh, the offset eases in, and the tilt with it: from the pad
+-- that sits you where the tilt off would (0.62 at 8 yards), to its own.)
+Apply(true, 1)
+p, pad = Tilt()
+Check(p == 1 and math.abs(pad - ns.ShoulderTilt.OffPad(8)) < 0.006, ("fresh on at 8 yards: the tilt on at the off pad, "
+	.. "nothing moved (%s, %s, off pad %.3f)"):format(tostring(p), tostring(pad), ns.ShoulderTilt.OffPad(8)))
+local pads = Settle(3)
+local down = true
+for i = 2, #pads do if tonumber(pads[i]) > tonumber(pads[i - 1]) + 1e-9 then down = false end end
+Check(down and tonumber(pads[#pads]) == 0.2 and #pads > 3, ("easing in: the pad only goes down, to 0.20 (%s)")
+	:format(table.concat(pads, " ")))
 for _, case in ipairs({ { 1, 0.2 }, { 0.5, 0.3 }, { 0.05, 0.39 }, { 2, 0.2 } }) do
 	Apply(true, case[1])
 	p, pad = Tilt()
@@ -82,19 +114,45 @@ Apply(false, 1)
 p, pad = Tilt()
 Check(p == 0 and pad == 0.4, ("Shoulder Cam off at 100%%: yours again (%s, %s)"):format(tostring(p), tostring(pad)))
 
--- (Paused, here on a flight path (Flight camera unticked, its default): yours
--- back at once, and the tilt again when it's back.)
+-- (Paused, here on a flight path (Flight camera unticked, its default): the
+-- tilt eases out with the offset, the pad up to the off pad, then yours back;
+-- the checkup of a606a8f4 had it given back at once, a 0.2 s jump. And the
+-- tilt eases in again when it's back.)
 Apply(true, 1)
+Settle(3)
 taxi = true
 Apply(true, 1)
 local why = ns.ShoulderPauseReason()
 p, pad = Tilt()
-Check(why ~= nil and p == 0 and pad == 0.4, ("paused (%s): yours again (%s, %s)"):format(tostring(why), tostring(p),
-	tostring(pad)))
+Check(why ~= nil and p == 1, ("paused (%s): the tilt still on as it starts easing out (%s, %s)"):format(tostring(why),
+	tostring(p), tostring(pad)))
+pads = Settle(7) -- (a flight path's own time out: shoulderCamTimeFlight, 5 s)
+local up, last = true, nil
+for i = 2, #pads do
+	local a, b = tonumber(pads[i - 1]), tonumber(pads[i])
+	if b < a - 1e-9 and b ~= 0.4 then up = false end
+	if b ~= 0.4 then last = b end
+end
+-- (Within a hundredth, the pad's step: the last write before k reaches 0.)
+Check(up and last and math.abs(last - ns.ShoulderTilt.OffPad(8)) < 0.011, ("easing out: the pad only goes up, to the off "
+	.. "pad %.2f before it's given back (%s)"):format(ns.ShoulderTilt.OffPad(8), table.concat(pads, " ")))
+p, pad = Tilt()
+Check(p == 0 and pad == 0.4, ("paused, all the way out: yours again (%s, %s)"):format(tostring(p), tostring(pad)))
 taxi = false
 Apply(true, 1)
 p, pad = Tilt()
-Check(p == 1 and pad == 0.2, ("back from the pause: tilt again (%s, %s)"):format(tostring(p), tostring(pad)))
+Check(p == 1 and math.abs(pad - ns.ShoulderTilt.OffPad(8)) < 0.006, ("back from the pause: the tilt on at the off pad "
+	.. "(%s, %s)"):format(tostring(p), tostring(pad)))
+Settle(7)
+p, pad = Tilt()
+Check(p == 1 and pad == 0.2, ("back from the pause, eased in: 0.20 again (%s, %s)"):format(tostring(p), tostring(pad)))
+-- (The off pad by zoom: the rule's three heights, straight between, held past.)
+local off = ns.ShoulderTilt.OffPad
+Check(math.abs(off(4) - 0.298) < 1e-9 and math.abs(off(8) - 0.616) < 1e-9 and math.abs(off(15) - 0.787) < 1e-9
+	and off(2) == off(4) and off(30) == off(15) and math.abs(off(6) - 0.457) < 1e-9,
+	("off pads: 4 yd %.3f, 6 %.3f, 8 %.3f, 15 %.3f, 2 %.3f, 30 %.3f"):format(off(4), off(6), off(8), off(15), off(2), off(30)))
+Check(ns.ShoulderTilt.Pad(0.5, 1, 8) == ns.ShoulderTilt.Pad(0.5, 1, 8) and rawequal(ns.ShoulderTilt.Pad(0.5, 1, 8), "0.30"),
+	"the pad's words kept, one string per hundredth")
 
 -- (A player who had the tilt on themselves: theirs back, not the game's default.)
 Apply(false, 0)
@@ -186,10 +244,14 @@ Apply(true, 0)
 armed = ns.SmoothZoomState()
 Check(not armed and next(overrides) == nil, "back to 0%: the wheel the game's again")
 Apply(true, 1)
+Settle(3)
 taxi = true
 Apply(true, 1)
 armed = ns.SmoothZoomState()
-Check(not armed, "paused (a flight path): the wheel the game's")
+Check(armed == "wheel", "pausing (a flight path), the tilt easing out: the wheel still slides")
+Settle(7)
+armed = ns.SmoothZoomState()
+Check(not armed, "paused (a flight path), all the way out: the wheel the game's")
 taxi = false
 Apply(true, 1)
 Apply(false, 1)

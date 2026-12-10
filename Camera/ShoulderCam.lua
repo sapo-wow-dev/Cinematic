@@ -768,6 +768,42 @@ end
 -- (How far in the offset is, 0 to 1: the sim skips the ease's samples.)
 function ns.ShoulderBlendShare() return blend end
 
+-- The tilt's pad that sits you where the tilt off would, at a zoom: no pad
+-- is "off" (0 is, but 0.1 sits lowest of all, rule forever.dynamicpitch.
+-- pad-curve), so the way out eases the pad to this, then turns the tilt off
+-- with nothing left to move. Worked out from that rule's heights (Night Elf
+-- female, on foot): at 4 yards off sits between pad 0.2 and 0.4 (0.298), at
+-- 8 between 0.4 and 0.7 (0.616), at 15 past 0.7 (0.787, carried on from 0.4
+-- and 0.7: no pad over 0.7 measured). Straight lines between, held past the
+-- ends. (On the driver's table: the file's main chunk is at Lua's 200 locals.)
+drive.tilt = { OFF = { { 4, 0.298 }, { 8, 0.616 }, { 15, 0.787 } }, words = {} }
+function drive.tilt.OffPad(zoom)
+	local OFF = drive.tilt.OFF
+	zoom = tonumber(zoom) or 8
+	if zoom <= OFF[1][1] then return OFF[1][2] end
+	for i = 2, #OFF do
+		local a, b = OFF[i - 1], OFF[i]
+		if zoom <= b[1] then return a[2] + (b[2] - a[2]) * (zoom - a[1]) / (b[1] - a[1]) end
+	end
+	return OFF[#OFF][2]
+end
+-- The pad written: Vertical offset's (0.4 at 0%, 0.2 at 100%) at k = 1, the
+-- tilt-off pad at 0, eased between; its words kept per hundredth (made once
+-- each: the checkup's nit, a string a call before).
+function drive.tilt.Pad(height, k, zoom)
+	local tilt = drive.tilt
+	local want = 0.4 - 0.2 * math.min(1, height)
+	local off = tilt.OffPad(zoom)
+	local n = math.floor((off + (want - off) * math.max(0, math.min(1, k))) * 100 + 0.5)
+	local words = tilt.words[n]
+	if not words then
+		words = ("%.2f"):format(n / 100)
+		tilt.words[n] = words
+	end
+	return words
+end
+ns.ShoulderTilt = drive.tilt -- (Tools/offline/shoulderheight.lua)
+
 -- Swapping shoulders: the side as -1 (left) to 1 (right), crossing over
 -- shoulderCamSwapTime seconds, eased at both ends. At 0 it's the new side at
 -- once, and the game's own ease takes it across (about 0.3 s). Started
@@ -3655,20 +3691,31 @@ function ns.ApplyShoulderCam()
 				Write(yours, "CameraReduceUnexpectedMovement", "0")
 			end
 			Write(yours, "test_cameraOverShoulder", ShoulderValue())
-			-- Height on screen (shoulderCamHeight): the game's tilt, its pad
+			-- Vertical offset (shoulderCamHeight): the game's tilt, its pad
 			-- from 0.4 (the game's) down to 0.2, the lowest it put you (rule
 			-- forever.dynamicpitch.pad-curve: 19% of the screen lower at 15
-			-- yards, 13% at 8, 3% at 4). Given back while paused or at 0.
+			-- yards, 13% at 8, 3% at 4). Given back at 0.
+			-- In and out with the sideways offset since 2026-12-09 (the
+			-- checkup of a606a8f4: given back at once on a pause, it slid you
+			-- up in the game's 0.2 s while the offset took Off and on again
+			-- takes): the pad eased by the same share (blend) from the pad
+			-- that sits you where the tilt off would (tilt.OffPad), and the
+			-- tilt off only once all the way out. Written each POLL while it
+			-- eases (ApplyShoulderCam), each write a glide of the game's own
+			-- (rule forever.dynamicpitch.write-glide). Cost: a table look for
+			-- the pad's words, no string made per call.
 			local height = ns.db.shoulderCamHeight or 0
-			if height > 0 and not paused then
+			local k = blend * blend * (3 - 2 * blend)
+			if height > 0 and (k > 0 or not paused) then
+				local pad = drive.tilt.Pad(height, k, Zoom())
 				Write(yours, "test_cameraDynamicPitch", "1")
-				Write(yours, "test_cameraDynamicPitchBaseFovPad", ("%.2f"):format(0.4 - 0.2 * math.min(1, height)))
+				Write(yours, "test_cameraDynamicPitchBaseFovPad", pad, k < 1)
 			else
 				GiveBack(yours, "test_cameraDynamicPitch", "test_cameraDynamicPitchBaseFovPad")
 			end
 			-- (And the wheel's zoom spread over frames while the tilt's on: it
 			-- jumps to each notch's end at once otherwise. Core.lua.)
-			if ns.WantSmoothZoom then ns.WantSmoothZoom(height > 0 and not paused) end
+			if ns.WantSmoothZoom then ns.WantSmoothZoom(height > 0 and (k > 0 or not paused)) end
 			-- (The strengths at 0 before the focus goes on, so it can't snap.)
 			if TalkOn() then
 				SetTalkShare(yours, talk.share)
@@ -5037,8 +5084,11 @@ function ns.CreateShoulderCamPanel(kit)
 	-- moved onto the first tab (Adopt, below), the frames that follow you, and
 	-- which of our cameras it stays on through.)
 	-- (A fourth on Forever, which has a gamepad UI: why it's not for that yet.)
+	-- (Turning its own tab since 2026-12-09, the user: "i want turning in its
+	-- own tab". Each tab's switch keeps the name it had by its old place
+	-- (switchId): put in second, Turning would have taken Follow HUD's.)
 	local tabList = {
-		{ L["Shoulder Cam"], L["Where the camera sits, when it turns, and when it steps back behind you."] },
+		{ L["Shoulder Cam"], L["Where you sit on the screen, and when the camera steps back behind you."] },
 		{ L["Follow HUD"], L["Which frames slide with you while the camera is over your shoulder."],
 			flip = "shoulderCamFrames" }, -- (a right-click: Frames follow you)
 		{ L["Cameras"], L["Which of Cinematic's cameras keep the Shoulder Cam on while they play."] },
@@ -5048,9 +5098,146 @@ function ns.CreateShoulderCamPanel(kit)
 	end
 	-- (Last: measuring your race, sex and form, ShoulderCalibrate.lua.)
 	tabList[#tabList + 1] = { L["Calibrate"], L["Measure where you sit for your race, sex and form, and share it."] }
+	for i, tab in ipairs(tabList) do tab.switchId = i end
+	table.insert(tabList, 2, { L["Turning"], L["When the camera turns toward an NPC you talk to or the enemy you target."],
+		switchId = "turning" })
+	local TURNING_TAB, FOLLOW_TAB, CAMERAS_TAB = 2, 3, 4
+	local padTab = not ns.isRetail and 5 or nil
 	local calibrateTab = #tabList
-	local tabHosts, _, TabsShown, Adopt = ns.PageTabsBelow(content, switch, tabList, "Shoulder Cam/page", nil, nil, 1)
+	local tabHosts, PickTab, TabsShown, Adopt = ns.PageTabsBelow(content, switch, tabList, "Shoulder Cam/page", nil, nil, 1)
+	-- (For Dev/ShoulderCamTest.lua's shoulderpage: the tabs and the little screen.)
+	ns.shoulderCamPage = { hosts = tabHosts, Pick = PickTab, TURNING_TAB = TURNING_TAB }
 	local stack = kit.Stack(switch, "check", true)
+
+	-- Position first (the user, 2026-12-09: "the 1st two things a person sees
+	-- is vertical offset and horizontal offset"), Show in under it.
+	-- (Horizontal offset: Side on screen till 2026-12-09, Spot before that;
+	-- Vertical offset: Height on screen. The settings keep their names.)
+	-- Each applies as it's dragged (ns.ApplyShoulderCam: the driver woken, the
+	-- offset written now). Before, the slider only saved it, and the driver
+	-- read it at its next look, up to REST_POLL (0.5 s) later while settled.
+	-- Cost: a drag step only, one ApplyShoulderCam (a few CVar reads and
+	-- writes, your size worked out again: ~0.03 ms), no tables.
+	local preview -- (the little screen beside them, below)
+	local function OffsetChanged()
+		ns.ApplyShoulderCam()
+		if preview then preview:Paint() end
+	end
+	stack:Header(content, L["Position"])
+	local spot = stack:Add(kit.Slider(content, "shoulderCamSpot", L["Horizontal offset"], 5, 40, 1, "%d%%", 100,
+		OffsetChanged), "slider")
+	kit.Tooltip(spot, L["How far from the middle of the screen you sit."])
+	kit.GreyUnless(spot, IfOn)
+	-- (User 2026-12-09: a player's "a little lower".)
+	local heightSlider = stack:Add(kit.Slider(content, "shoulderCamHeight", L["Vertical offset"], 0, 100, 5, "%d%%", 100,
+		OffsetChanged), "slider")
+	kit.Tooltip(heightSlider, L["Tilts the camera so you sit lower on the screen and see more of the sky ahead. Strongest zoomed out."])
+	kit.GreyUnless(heightSlider, IfOn)
+	-- (One tick for the side, user 2026-11-15: ticked over the left shoulder.)
+	local left = kit.Check(content, "shoulderCamSide", L["Left shoulder"],
+		L["Puts the camera over your left shoulder instead of your right."], function(value)
+			ns.GetDB().shoulderCamSide = value and "left" or "right"
+			OffsetChanged()
+		end)
+	left.Refresh = function(self) self:SetChecked(ns.GetDB().shoulderCamSide == "left") end
+	kit.GreyUnless(stack:Add(left, "check"), IfOn)
+	-- (The swap key on the tick's line, user 2026-11-15.)
+	local key = kit.CreateKeybindButton(content, SWAP_ACTION, 1)
+	key:SetPoint("LEFT", left, "LEFT", 200, 0)
+	-- The on/off key (user 2026-11-16), the same binding as the Keybinds page's
+	-- row: an inline row, its button in the sliders' column. Never greyed: it's
+	-- how the camera comes on.
+	local toggleKey = kit.CreateKeybindButton(content, TOGGLE_ACTION, 1)
+	toggleKey.inlineName = L["Toggle Shoulder Cam"]
+	stack:Add(toggleKey, "dropdown")
+
+	-- The little screen (2026-12-09, the user's "i need it to look nicer"):
+	-- where you sit at 8 yards, your portrait on a sky and ground, moved as
+	-- the sliders are. Sideways: the share of the screen's width the offset
+	-- keeps there (ns.ShoulderSpotAt, held by SPOT_HOLD as SpotYards holds
+	-- it). Down: the tilt's, rule forever.dynamicpitch.pad-curve at 8 yards,
+	-- 12.5% of half the screen at the pad's 0.4 to 25.6% at 0.2, none at 0.
+	-- Cost: painted as the page refreshes or a slider moves, two SetPoints.
+	do
+		-- (Past the sliders' values (room for "100%"), as wide as the page has
+		-- room for, 96 to 160: at 176 wide it ran past the page's edge in
+		-- English and German, and at the page's right edge Russian's values
+		-- sat on it, their names push the sliders right. The Menu Lab, 2026-12-09.)
+		local W, H, ZOOM, MOST, LEAST, EDGE = 160, 90, 8, 160, 96, 24
+		preview = CreateFrame("Frame", nil, content)
+		preview:SetSize(W + 2, H + 2)
+		preview:SetPoint("TOPLEFT", spot, "TOPRIGHT", 58, 6)
+		local edge = preview:CreateTexture(nil, "BACKGROUND")
+		edge:SetAllPoints()
+		edge:SetColorTexture(0.35, 0.3, 0.18, 1)
+		local sky = preview:CreateTexture(nil, "BORDER")
+		sky:SetPoint("TOPLEFT", 1, -1)
+		sky:SetPoint("BOTTOMRIGHT", -1, 1)
+		sky:SetColorTexture(0.16, 0.22, 0.29, 1)
+		local ground = preview:CreateTexture(nil, "ARTWORK")
+		ground:SetPoint("BOTTOMLEFT", 1, 1)
+		ground:SetPoint("BOTTOMRIGHT", -1, 1)
+		ground:SetHeight(H * 0.42)
+		ground:SetColorTexture(0.22, 0.27, 0.16, 1)
+		local across = preview:CreateTexture(nil, "ARTWORK", nil, 1)
+		across:SetColorTexture(1, 1, 1, 0.18)
+		across:SetPoint("LEFT", 1, 0)
+		across:SetPoint("RIGHT", -1, 0)
+		across:SetHeight(1)
+		local down = preview:CreateTexture(nil, "ARTWORK", nil, 1)
+		down:SetColorTexture(1, 1, 1, 0.18)
+		down:SetPoint("TOP", 0, -1)
+		down:SetPoint("BOTTOM", 0, 1)
+		down:SetWidth(1)
+		local you = preview:CreateTexture(nil, "OVERLAY")
+		you:SetSize(24, 24)
+		preview.you = you
+		ns.shoulderCamPage.preview = preview
+		local caption = kit.Label(content, "GameFontDisableSmall", L["Where you sit at 8 yards."])
+		caption:SetPoint("TOP", preview, "BOTTOM", 0, -4)
+		caption.searchSkip = true
+		function preview.Paint()
+			local left, right = preview:GetLeft(), content:GetRight()
+			if left and right then
+				W = math.floor(math.max(LEAST, math.min(MOST, right - EDGE - left)))
+				H = math.floor(W * 9 / 16 + 0.5)
+				preview:SetSize(W + 2, H + 2)
+				ground:SetHeight(H * 0.42)
+			end
+			local db = ns.GetDB()
+			local near = tonumber(db.shoulderCamSpot) or 0.2
+			local share = math.min(ns.ShoulderSpotAt(ZOOM), near * SPOT_HOLD / ZOOM)
+			local side = db.shoulderCamSide == "left" and 1 or -1 -- (over the right shoulder: you sit left)
+			local height = tonumber(db.shoulderCamHeight) or 0
+			local lower = height > 0 and (0.125 + 0.131 * math.min(1, height)) or 0
+			you:ClearAllPoints()
+			you:SetPoint("CENTER", preview, "CENTER", side * share * W, -lower * H / 2)
+			SetPortraitTexture(you, "player")
+		end
+		preview.Refresh = preview.Paint
+		function preview.SetEnabled(self, enabled)
+			self:SetAlpha(enabled and 1 or 0.45)
+			caption:SetAlpha(enabled and 1 or 0.45)
+		end
+		kit.AddControl(preview)
+		kit.GreyUnless(preview, IfOn)
+	end
+
+	-- Zoomed out: nearer the middle far out, where walls catch the camera
+	-- (user 2026-11-17). Unset, false: it follows Horizontal offset, so one
+	-- moved there stays as it was zoomed out too.
+	stack:Header(content, L["Zoomed out"])
+	stack:Note(content, L["Sit nearer the middle zoomed out, so walls catch the camera less."], 440)
+	local spotFar = stack:Add(kit.Slider(content, { key = "shoulderCamSpotFar",
+		get = function() return ns.db.shoulderCamSpotFar or ns.db.shoulderCamSpot or 0.2 end,
+		set = function(value) ns.db.shoulderCamSpotFar = value end }, L["Horizontal offset zoomed out"], 0, 40, 1,
+		"%d%%", 100, OffsetChanged), "slider")
+	kit.Tooltip(spotFar, L["How far from the middle you sit when zoomed out. Set it lower than Horizontal offset to keep the camera from catching on walls, which only happens zoomed out."])
+	kit.GreyUnless(spotFar, IfOn)
+	local spotFarAt = stack:Add(kit.Slider(content, "shoulderCamSpotFarAt", L["Zoomed out at"], 8, 30, 1,
+		L["%d yards"], nil, OffsetChanged), "slider")
+	kit.Tooltip(spotFarAt, L["The camera distance where you reach Horizontal offset zoomed out. Between 5 yards and this distance, you slide from Horizontal offset to Horizontal offset zoomed out."])
+	kit.GreyUnless(spotFarAt, IfOn)
 
 	local header = stack:Header(content, L["Show in"])
 	local lastRow = ns.ShowTable(content, header, {
@@ -5063,53 +5250,24 @@ function ns.CreateShoulderCamPanel(kit)
 	}, L["Shoulder Cam"])
 	stack:Continue(lastRow, "label")
 
-	stack:Header(content, L["Shoulder"])
-	-- The on/off key (user 2026-11-16), the same binding as the Keybinds page's
-	-- row: an inline row, its button in the sliders' column. Never greyed: it's
-	-- how the camera comes on.
-	local toggleKey = kit.CreateKeybindButton(content, TOGGLE_ACTION, 1)
-	toggleKey.inlineName = L["Toggle Shoulder Cam"]
-	stack:Add(toggleKey, "dropdown")
-	-- (One tick for the side, user 2026-11-15: ticked over the left shoulder.)
-	local left = kit.Check(content, "shoulderCamSide", L["Left shoulder"],
-		L["Puts the camera over your left shoulder instead of your right."], function(value)
-			ns.GetDB().shoulderCamSide = value and "left" or "right"
-			ns.ApplyShoulderCam()
-		end)
-	left.Refresh = function(self) self:SetChecked(ns.GetDB().shoulderCamSide == "left") end
-	kit.GreyUnless(stack:Add(left, "check"), IfOn)
-	-- (The swap key on the tick's line, user 2026-11-15.)
-	local key = kit.CreateKeybindButton(content, SWAP_ACTION, 1)
-	key:SetPoint("LEFT", left, "LEFT", 200, 0)
-	-- (Side on screen and Side zoomed out: "Spot ..." till 2026-12-09, renamed
-	-- by the user beside Height on screen.)
-	local spot = stack:Add(kit.Slider(content, "shoulderCamSpot", L["Side on screen"], 5, 40, 1, "%d%%", 100),
-		"slider")
-	kit.Tooltip(spot, L["How far from the middle of the screen you sit."])
-	kit.GreyUnless(spot, IfOn)
-	-- (Scale with zoom, user 2026-11-17: nearer the middle zoomed out, where walls catch the camera.)
-	-- (Unset, false: it follows Side on screen, so one moved there stays as it was zoomed out too.)
-	local spotFar = stack:Add(kit.Slider(content, { key = "shoulderCamSpotFar",
-		get = function() return ns.db.shoulderCamSpotFar or ns.db.shoulderCamSpot or 0.2 end,
-		set = function(value) ns.db.shoulderCamSpotFar = value end }, L["Side zoomed out"], 0, 40, 1, "%d%%", 100),
-		"slider")
-	kit.Tooltip(spotFar, L["How far from the middle you sit when zoomed out. Set it lower than Side on screen to keep the camera from catching on walls, which only happens zoomed out."])
-	kit.GreyUnless(spotFar, IfOn)
-	local spotFarAt = stack:Add(kit.Slider(content, "shoulderCamSpotFarAt", L["Zoomed out at"], 8, 30, 1,
-		L["%d yards"]), "slider")
-	kit.Tooltip(spotFarAt, L["The camera distance where you reach Side zoomed out. Between 5 yards and this distance, you slide from Side on screen to Side zoomed out."])
-	kit.GreyUnless(spotFarAt, IfOn)
-	-- (After the side's three, user 2026-12-09: a player's "a little lower".)
-	local heightSlider = stack:Add(kit.Slider(content, "shoulderCamHeight", L["Height on screen"], 0, 100, 5, "%d%%", 100),
-		"slider")
-	kit.Tooltip(heightSlider, L["Tilts the camera so you sit lower on the screen and see more of the sky ahead. Strongest zoomed out."])
-	kit.GreyUnless(heightSlider, IfOn)
+	stack:Header(content, L["Timing"])
 	local swapTime = stack:Add(kit.Slider(content, "shoulderCamSwapTime", L["Swap takes"], 0, 3, 0.1,
 		L["%.1f sec"]), "slider")
 	kit.Tooltip(swapTime, L["How long the camera takes to swap to your other shoulder."])
 	kit.GreyUnless(swapTime, IfOn)
+	local pauseTime = stack:Add(kit.Slider(content, "shoulderCamPauseTime", L["Off and on again takes"], 0, 3,
+		0.1, L["%.1f sec"]), "slider")
+	kit.Tooltip(pauseTime, L["How long the camera takes to move behind you when the Shoulder Cam pauses, and back."])
+	kit.GreyUnless(pauseTime, IfOn)
+	-- (A wait before coming back in, user 2026-11-17: straight back on stepping outside was jarring.)
+	local backAfter = stack:Add(kit.Slider(content, "shoulderCamBackAfter", L["Back after"], 0, 10, 0.5,
+		L["%.1f sec"]), "slider")
+	kit.Tooltip(backAfter, L["How long the Shoulder Cam waits to come back over your shoulder after you step outside or get off your mount. Going back in or mounting again during the wait starts it over."])
+	kit.GreyUnless(backAfter, IfOn)
+
 	-- (Above its slider, user 2026-11-20. On retail too since its tests there:
 	-- the party frames, the stand-in, its buffs, 2026-11-20.)
+	stack:Header(content, L["Selecting yourself"])
 	do
 		local fakeSelf = stack:Add(kit.Check(content, "shoulderCamFakeSelf", L["Keep the shoulder when selecting yourself"],
 			L["Selecting yourself clears your target instead, so the camera stays over your shoulder. Heals and buffs still land on you."]),
@@ -5134,23 +5292,26 @@ function ns.CreateShoulderCamPanel(kit)
 		0.1, L["%.1f sec"]), "slider")
 	kit.Tooltip(selfTime, L["How long the camera takes to go back over your shoulder after you stop targeting yourself."])
 	kit.GreyUnless(selfTime, IfOn)
-	local pauseTime = stack:Add(kit.Slider(content, "shoulderCamPauseTime", L["Off and on again takes"], 0, 3,
-		0.1, L["%.1f sec"]), "slider")
-	kit.Tooltip(pauseTime, L["How long the camera takes to move behind you when the Shoulder Cam pauses, and back."])
-	kit.GreyUnless(pauseTime, IfOn)
-	-- (A wait before coming back in, user 2026-11-17: straight back on stepping outside was jarring.)
-	local backAfter = stack:Add(kit.Slider(content, "shoulderCamBackAfter", L["Back after"], 0, 10, 0.5,
-		L["%.1f sec"]), "slider")
-	kit.Tooltip(backAfter, L["How long the Shoulder Cam waits to come back over your shoulder after you step outside or get off your mount. Going back in or mounting again during the wait starts it over."])
-	kit.GreyUnless(backAfter, IfOn)
 
-	-- Turn to NPCs and Turn to your target: Show in rows, each one's box before
-	-- the name (on at all), Combat and the places after (where it turns). (Turn
-	-- to NPCs a plain tick till 2026-11-16: user, "turning inside can be a bit much".)
-	local turningHeader = stack:Header(content, L["Turning"])
+	Adopt(switch) -- (all of the above onto the first tab)
+
+	-- The Turning tab (its own since 2026-12-09, a section of the first tab
+	-- before): Turn to NPCs and Turn to enemy, each under its own header.
+	-- Show in rows, each one's box before the name (on at all), Combat and the
+	-- places after (where it turns). (Turn to NPCs a plain tick till
+	-- 2026-11-16: user, "turning inside can be a bit much".)
+	local turning = tabHosts[TURNING_TAB]
+	local turningTop = CreateFrame("Frame", nil, turning)
+	turningTop:SetSize(1, 1)
+	turningTop:SetPoint("TOPLEFT", turning, "TOPLEFT", 0, 1)
+	local tstack = kit.Stack(turningTop, "check", true)
+	local TURN_LABEL_WIDTH = 270
+	local talkHeader = tstack:Header(turning, L["NPCs you talk to"])
 	local function IfTalk() return ns.PageSetting("shoulderCam") and ns.GetDB().shoulderCamTalkTurn end
-	local talkRow = ns.ShowTable(content, turningHeader, {
-		opts = { anyFight = true }, underHeader = true, layout = ns.GRID_PLACE_COMBAT_EDIT_LAYOUT,
+	local talkRow = ns.ShowTable(turning, talkHeader, {
+		-- (Names wider than a table's usual: in Russian both rows' names were
+		-- cut and the header ran into Always, the Menu Lab, 2026-12-09.)
+		opts = { anyFight = true }, underHeader = true, layout = ns.GRID_PLACE_COMBAT_EDIT_LAYOUT, labelWidth = TURN_LABEL_WIDTH,
 		{ key = ns.SHOULDER_TALK_ROW, label = L["Turn to NPCs you talk to"], showKey = "shoulderCamTalkTurn",
 			alwaysKey = "shoulderCamTalkTurnAlways",
 			alwaysOn = function() return ns.GetDB().shoulderCamTalkTurnAlways end,
@@ -5161,35 +5322,39 @@ function ns.CreateShoulderCamPanel(kit)
 			apply = function() talkRead.at = -1 end,
 			tip = L["Where the camera turns toward who you talk to."] },
 	}, "Shoulder Cam")
-	stack:Continue(talkRow, "label")
+	tstack:Continue(talkRow, "label")
 	-- (Under it, indented: Escape in a talk window, the game's or Cinematic's own, 2026-11-15.)
-	local escTarget = stack:Add(kit.Check(content, "shoulderCamEscTarget", L["Clear target on Esc while interacting with an NPC"],
+	local escTarget = tstack:Add(kit.Check(turning, "shoulderCamEscTarget", L["Clear target on Esc while interacting with an NPC"],
 		L["Escape clears your target and closes an NPC's window in one press."]), "check", 16)
 	kit.GreyUnless(escTarget, IfTalk)
 	-- (Dev copy only, a test: MultiQuestFix.lua, user 2026-11-15.)
 	if ns.isDev then
-		local multiQuest = stack:Add(kit.Check(content, "shoulderCamMultiQuestFix", L["Multi Quest fix"],
+		local multiQuest = tstack:Add(kit.Check(turning, "shoulderCamMultiQuestFix", L["Multi Quest fix"],
 			L["Dev test: at a quest giver with more quests, Accept clears your target first."]), "check", 16)
 		kit.GreyUnless(multiQuest, IfTalk)
 	end
 	-- (The NPC turn's times with it, under its ticks: under Turn to enemy till
 	-- 2026-11-16, they read as its own.)
-	local talkIn = stack:Add(kit.Slider(content, "shoulderCamTalkIn", L["NPC turn takes"], 0.5, 4, 0.5,
+	local talkIn = tstack:Add(kit.Slider(turning, "shoulderCamTalkIn", L["NPC turn takes"], 0.5, 4, 0.5,
 		L["%.1f sec"]), "slider")
 	kit.Tooltip(talkIn, L["How long the turn toward who you talk to takes as the window opens."])
 	kit.GreyUnless(talkIn, IfTalk)
-	local talkOut = stack:Add(kit.Slider(content, "shoulderCamTalkOut", L["NPC turn back takes"], 0.5, 4, 0.5,
+	local talkOut = tstack:Add(kit.Slider(turning, "shoulderCamTalkOut", L["NPC turn back takes"], 0.5, 4, 0.5,
 		L["%.1f sec"]), "slider")
 	kit.Tooltip(talkOut, L["How long the camera takes to glide back over your shoulder after you close the window."])
 	kit.GreyUnless(talkOut, IfTalk)
-	-- Turn to enemy, under them: its own table, back out at the header's
-	-- edge, with no column headings of its own (the NPC row's above say them).
-	local turnTop = CreateFrame("Frame", nil, content)
-	turnTop:SetSize(1, 1)
-	turnTop:SetPoint("LEFT", turningHeader, "LEFT")
-	turnTop:SetPoint("TOP", stack.last.stackSpot or stack.last, "BOTTOM", 0, (ns.GRID_KIT.headingHeight or 24) - 4)
-	local turnRow = ns.ShowTable(content, turnTop, {
-		opts = { anyFight = true }, underHeader = true, noHeadings = true, layout = ns.GRID_PLACE_COMBAT_EDIT_LAYOUT,
+	-- Turn to enemy: its own header and table under the NPC turn's, back out
+	-- at the first header's edge (the stack carries on from the NPC row's
+	-- name, set in from it: the Menu Lab drew it 16 px in).
+	local above = tstack.last.stackSpot or tstack.last
+	local turnHeader = tstack:Header(turning, L["Your enemy"])
+	turnHeader:ClearAllPoints()
+	turnHeader:SetPoint("LEFT", talkHeader, "LEFT")
+	turnHeader:SetPoint("TOP", above, "BOTTOM", 0, -18)
+	local turnRow = ns.ShowTable(turning, turnHeader, {
+		-- (Names wider than a table's usual: in Russian both rows' names were
+		-- cut and the header ran into Always, the Menu Lab, 2026-12-09.)
+		opts = { anyFight = true }, underHeader = true, layout = ns.GRID_PLACE_COMBAT_EDIT_LAYOUT, labelWidth = TURN_LABEL_WIDTH,
 		{ key = ns.SHOULDER_TURN_ROW, label = L["Turn to enemy"], showKey = "shoulderCamTargetTurn",
 			alwaysKey = "shoulderCamTargetTurnAlways",
 			alwaysOn = function() return ns.GetDB().shoulderCamTargetTurnAlways end,
@@ -5200,25 +5365,23 @@ function ns.CreateShoulderCamPanel(kit)
 			apply = function() turnRead.at = -1 end,
 			tip = L["Where the camera turns toward your target."] },
 	}, "Shoulder Cam")
-	stack:Continue(turnRow, "label")
-	local talkTime = stack:Add(kit.Slider(content, "shoulderCamTalkTime", L["Enemy turn takes"], 0.5, 4, 0.5,
+	tstack:Continue(turnRow, "label")
+	local talkTime = tstack:Add(kit.Slider(turning, "shoulderCamTalkTime", L["Enemy turn takes"], 0.5, 4, 0.5,
 		L["%.1f sec"]), "slider")
 	kit.Tooltip(talkTime, L["How long the turn toward your target takes."])
 	local function IfTurn() return ns.PageSetting("shoulderCam") and ns.GetDB().shoulderCamTargetTurn end
 	kit.GreyUnless(talkTime, IfTurn)
-	local turnBack = stack:Add(kit.Slider(content, "shoulderCamTargetBack", L["Enemy turn back takes"], 0.5, 4, 0.5,
+	local turnBack = tstack:Add(kit.Slider(turning, "shoulderCamTargetBack", L["Enemy turn back takes"], 0.5, 4, 0.5,
 		L["%.1f sec"]), "slider")
 	kit.Tooltip(turnBack, L["How long the camera takes to glide back after you clear your target."])
 	kit.GreyUnless(turnBack, IfTurn)
 	-- (The soft target trick, SoftHold: its own box so it can be turned off. User, 2026-11-16.)
-	local softGlide = stack:Add(kit.Check(content, "shoulderCamSoftGlide", L["Glide back when you clear your target"],
+	local softGlide = tstack:Add(kit.Check(turning, "shoulderCamSoftGlide", L["Glide back when you clear your target"],
 		L["Glides back instead of snapping when you clear your target, briefly using soft enemy targeting."]), "check", 16)
 	kit.GreyUnless(softGlide, IfTurn)
 
-	Adopt(switch) -- (all of the above onto the first tab)
-
 	-- The Frames tab: built on its own frame, from its top.
-	local frames = tabHosts[2]
+	local frames = tabHosts[FOLLOW_TAB]
 	local top = CreateFrame("Frame", nil, frames)
 	top:SetSize(1, 1)
 	top:SetPoint("TOPLEFT", frames, "TOPLEFT", 0, 1)
@@ -5229,7 +5392,7 @@ function ns.CreateShoulderCamPanel(kit)
 		L["The ticked frames slide over to where you are on the screen."], SaveThen("shoulderCamFrames", UpdateFollow)), "check")
 	kit.GreyUnless(followCheck, IfOn)
 	local function IfFollow() return ns.PageSetting("shoulderCam") and ns.GetDB().shoulderCamFrames end
-	-- (Under it, indented: it adds to it, with Turn to enemy on the first tab. Beside it till
+	-- (Under it, indented: it adds to it, with Turn to enemy on the Turning tab. Beside it till
 	-- 2026-11-15, it read as a choice between the two: user.)
 	local turnFollow = kit.Check(frames, "shoulderCamTargetFollow", L["Frames follow the turn"],
 		L["Your cast bar and Personal Resource Display slide along as the camera turns to your target."], SaveThen("shoulderCamTargetFollow", UpdateFollow))
@@ -5348,7 +5511,7 @@ function ns.CreateShoulderCamPanel(kit)
 	end
 
 	-- The Cameras tab: a tick each for the cameras it stays on through (ALLOW_OF).
-	local cams = tabHosts[3]
+	local cams = tabHosts[CAMERAS_TAB]
 	local camTop = CreateFrame("Frame", nil, cams)
 	camTop:SetSize(1, 1)
 	camTop:SetPoint("TOPLEFT", cams, "TOPLEFT", 0, 1)
@@ -5393,8 +5556,8 @@ function ns.CreateShoulderCamPanel(kit)
 	-- pauses then (PauseReason, "gamepad").
 	if ns.BuildShoulderCalibrateTab then ns.BuildShoulderCalibrateTab(tabHosts[calibrateTab], kit) end
 
-	if tabHosts[4] and calibrateTab ~= 4 then
-		local pad = tabHosts[4]
+	if padTab and tabHosts[padTab] then
+		local pad = tabHosts[padTab]
 		local padTop = CreateFrame("Frame", nil, pad)
 		padTop:SetSize(1, 1)
 		padTop:SetPoint("TOPLEFT", pad, "TOPLEFT", 0, 1)
