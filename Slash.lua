@@ -2044,7 +2044,16 @@ local function HandleSlash(msg)
 		ns.Print(("zone=%s place=%s resting=%s instance=%s/%s"):format(
 			tostring(GetRealZoneText()), tostring(ns.GetPlaceType()), tostring(IsResting()),
 			tostring(inInstance), tostring(instanceType)))
-		ns.IsInCity() -- make sure the city list is built
+		local city = ns.IsInCity() -- (also builds the city list)
+		-- (The map the capital check goes by: its number, kind and zone.)
+		local okMap, mapID = pcall(C_Map.GetBestMapForUnit, "player")
+		mapID = okMap and type(mapID) == "number" and mapID or nil
+		local info = mapID and C_Map.GetMapInfo(mapID)
+		local zoneName, zoneID = nil, nil
+		if mapID then zoneName, zoneID = ns.CityMapZone(mapID) end
+		ns.Print(("map=%s kind=%s name=%s, its zone=%s (%s), capital=%s"):format(tostring(mapID),
+			tostring(info and info.mapType), tostring(info and info.name), tostring(zoneName), tostring(zoneID),
+			tostring(city)))
 		local names = {}
 		for name in pairs(ns.cityNames) do names[#names + 1] = name end
 		table.sort(names)

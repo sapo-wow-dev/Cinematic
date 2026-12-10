@@ -3084,7 +3084,21 @@ local CITY_AREA_IDS = {
 	14771,       -- Dornogal
 }
 
-function ns.IsInCity()
+-- A capital (2026-12-10): never in a dungeon, raid, scenario, battleground or
+-- arena (IsInInstance: a capital's name lags a loading screen into one, rule
+-- forever.zone.stale-name-after-instance, and a dungeon can be named like a
+-- capital, WoW Forever's City of Dalaran). Else the zone's name is a capital's
+-- AND the map you're on says so: up from it through its sub-maps (a city's
+-- floors and rooms: the Dungeon, Micro and Orphan kinds) to its zone, whose
+-- name is on the list. The map is a number (C_Map.GetBestMapForUnit: no
+-- garbage), each map's answer kept (ns.cityByMap): the tint asks every pass.
+-- Forever's Stormwind is map 1453, a zone (q-logs 2026-12-09). No map (none
+-- for this client or place): the name alone, as before.
+-- (Enum.UIMapType Dungeon 4, Micro 5, Orphan 6: the game's own docs, Forever's
+-- export MapConstantsDocumentation.lua; Zone is 3.)
+local SUB_MAP = { [4] = true, [5] = true, [6] = true }
+ns.cityByMap = {}
+local function CityNames()
 	if not ns.cityNames then
 		ns.cityNames = {}
 		for _, areaID in ipairs(CITY_AREA_IDS) do
@@ -3094,7 +3108,44 @@ function ns.IsInCity()
 			end
 		end
 	end
-	return ns.cityNames[GetRealZoneText() or ""] or false
+	return ns.cityNames
+end
+-- The zone a map sits in (itself when it's one), its name and map id.
+function ns.CityMapZone(mapID)
+	local info = C_Map.GetMapInfo(mapID)
+	for _ = 1, 8 do -- (a few floors deep at most; never a loop)
+		if not info or not SUB_MAP[info.mapType] or not info.parentMapID or info.parentMapID == 0 then break end
+		local parent = C_Map.GetMapInfo(info.parentMapID)
+		if not parent then break end
+		info = parent
+	end
+	return info and info.name, info and info.mapID
+end
+function ns.IsInCity()
+	local inInstance, kind = IsInInstance()
+	if inInstance and (kind == "party" or kind == "raid" or kind == "scenario" or kind == "pvp" or kind == "arena") then
+		return false
+	end
+	-- (The name first: a capital's name, then the map says whether it's really
+	-- one. Elsewhere the map isn't asked: Tools/offline/valuewords.lua pins it
+	-- unasked unless a rule names a zone.)
+	local names = CityNames()
+	if not names[GetRealZoneText() or ""] then
+		return false
+	end
+	local ok, mapID = false, nil
+	if C_Map and C_Map.GetBestMapForUnit and C_Map.GetMapInfo then
+		ok, mapID = pcall(C_Map.GetBestMapForUnit, "player")
+	end
+	if not ok or type(mapID) ~= "number" or (issecretvalue and issecretvalue(mapID)) then
+		return true
+	end
+	local city = ns.cityByMap[mapID]
+	if city == nil then
+		city = names[ns.CityMapZone(mapID) or ""] or false
+		ns.cityByMap[mapID] = city
+	end
+	return city
 end
 
 -- What kind of place the player is in, for the per-place options: "city",

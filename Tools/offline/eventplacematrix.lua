@@ -46,6 +46,26 @@ end
 local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", Install)
 ns.cityNames = { ["Stormwind City"] = true }
 ns.OnTaxi = function() return taxi end
+-- The map you're on (ns.IsInCity goes by it since 2026-12-10): Forever's
+-- numbers, Stormwind 1453 a zone (logged 2026-12-09). With lag the map says
+-- the capital in an instance as well (the worst case, not yet measured).
+local MAPS = {
+	[1429] = { mapID = 1429, name = "Elwynn Forest", mapType = 3, parentMapID = 1415 },
+	[1453] = { mapID = 1453, name = "Stormwind City", mapType = 3, parentMapID = 1415 },
+	[9001] = { mapID = 9001, name = "The Mage Quarter", mapType = 5, parentMapID = 1453 },
+	[2959] = { mapID = 2959, name = "City of Dalaran", mapType = 4, parentMapID = 1416 },
+	[1416] = { mapID = 1416, name = "Alterac Mountains", mapType = 3, parentMapID = 1415 },
+	[9002] = { mapID = 9002, name = "The Stockade", mapType = 4, parentMapID = 1453 },
+}
+local mapNow -- (set by the city-map matrix; nil = by place)
+-- luacheck: push ignore 122
+C_Map.GetBestMapForUnit = function()
+	if mapNow ~= nil then return mapNow or nil end
+	if where == "city" or (lag and INSTANCE[where]) then return 1453 end
+	return INSTANCE[where] and 2959 or 1429
+end
+C_Map.GetMapInfo = function(id) return MAPS[id] end
+-- luacheck: pop
 
 -- The game's events for a move between two places.
 local function Events(from, to)
@@ -114,5 +134,46 @@ Matrix.Run({
 		{ "change=none start=dungeon lag=yes", "after=dungeon later=dungeon right=true polled=no" },
 		{ "change=none start=raid lag=yes", "after=raid later=raid right=true polled=no" },
 		{ "change=none start=pvp lag=yes", "after=pvp later=pvp right=true polled=no" },
+	},
+})
+
+-- The capital check itself (ns.IsInCity: the tint asks it every pass, the
+-- place on each event). Each cell: where you stand, by the map the game
+-- gives or with no map (the zone's name then). City of Dalaran is put on the
+-- names list here on purpose: a dungeon named like a capital. Right: a capital
+-- only in Stormwind or a room of it, never in an instance, whatever its name.
+local SPOTS = {
+	-- spot = { where, map, zone name }
+	world = { "world", 1429, "Elwynn Forest" },
+	city = { "city", 1453, "Stormwind City" },
+	cityroom = { "city", 9001, "Stormwind City" },
+	dalaran = { "dungeon", 2959, "City of Dalaran" },
+	stockade = { "dungeon", 9002, "Stormwind City" },
+	laggedin = { "dungeon", 1453, "Stormwind City" },
+}
+local zoneNow
+GetRealZoneText = function() return zoneNow end -- luacheck: ignore 111 121 122
+ns.cityNames = { ["Stormwind City"] = true, ["City of Dalaran"] = true }
+Matrix.Run({
+	name = "city-map",
+	fixed = { client = client },
+	dims = {
+		{ "spot", { "world", "city", "cityroom", "dalaran", "stockade", "laggedin" } },
+		{ "map", { "yes", "none" } },
+	},
+	cell = function(c)
+		local spot = SPOTS[c.spot]
+		where, lag, zoneNow = spot[1], false, spot[3]
+		ns.cityByMap = {}
+		mapNow = c.map == "yes" and spot[2] or false
+		local first = ns.IsInCity()
+		local again = ns.IsInCity() -- (kept per map: the same)
+		mapNow = nil
+		return ("capital=%s again=%s"):format(tostring(first), tostring(again))
+	end,
+	pins = {
+		{ "", "capital=false again=false" },
+		{ "spot=city", "capital=true again=true" },
+		{ "spot=cityroom", "capital=true again=true" },
 	},
 })

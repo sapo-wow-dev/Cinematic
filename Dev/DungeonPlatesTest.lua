@@ -524,6 +524,69 @@ ns.TestKit.Define({
 			r:Verdict(Cine() and not notHeld and not On(PLAYERS) and not PetsOn() and not On("nameplateShowFriendlyNPCs"),
 				"CineMode on, all three Hidden held off, no friendly plate setting on: " .. State())
 		end },
+		-- Out of a real dungeon into the world (into Ironforge from The Hall of
+		-- Thanes: a capital). The capital check goes by the map since 2026-12-10
+		-- (ns.IsInCity): does the map number lag a loading screen as the zone's
+		-- name does, what are the map's number and kind inside and out, and does
+		-- the check call a capital one. Logs map, kind, its zone, the zone's
+		-- name, capital and place at each event and every second for 15 s.
+		{ key = "realexit", title = "Out of a real dungeon, the capital check by map",
+			proven = "qe764 (frFR, The Hall of Thanes into Ironforge): inside no map at all; at PLAYER_ENTERING_WORLD map "
+				.. "1415 (Eastern Kingdoms, a continent), the dungeon's name; +1 s map 1455 Ironforge, a zone, capital "
+				.. "by map and name in the same second", run = function(r)
+			Dungeon(false); Group(false)
+			local function MapLine()
+				local ok, mapID = pcall(C_Map.GetBestMapForUnit, "player")
+				mapID = ok and type(mapID) == "number" and mapID or nil
+				local info = mapID and C_Map.GetMapInfo(mapID)
+				local zoneName, zoneID
+				if mapID then zoneName, zoneID = ns.CityMapZone(mapID) end
+				return ("map %s kind %s (%s), its zone %s (%s), zone name %s, in instance %s %s, capital %s, place %s"):format(
+					tostring(mapID), tostring(info and info.mapType), tostring(info and info.name), tostring(zoneName),
+					tostring(zoneID), tostring(GetRealZoneText()), tostring(IsInInstance()), tostring(select(2, IsInInstance())),
+					tostring(ns.IsInCity()), tostring(ns.GetPlaceType()))
+			end
+			if not RealInstance() then
+				r:WaitFor("GO INTO a dungeon (The Hall of Thanes in Ironforge is best: you come out in a capital). Or Skip step.",
+					{ check = RealInstance })
+			end
+			r:Sleep(2)
+			r:Log("inside: " .. MapLine())
+			r:Verdict(not ns.IsInCity(), "inside a dungeon, never a capital: " .. MapLine())
+			local watch = CreateFrame("Frame")
+			for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS" }) do
+				watch:RegisterEvent(event)
+			end
+			-- (A frame after each event: inside it the place can still be the kept one, q506e.)
+			watch:SetScript("OnEvent", function(_, event)
+				C_Timer.After(0, function() r:Log(event .. " (+1 frame): " .. MapLine()) end)
+			end)
+			r:WaitFor("Now LEAVE the dungeon (out of the door), and stand still outside.",
+				{ check = function() return not RealInstance() end })
+			r:Prompt("Outside: hands off, measuring for 15 s.", nil, nil, nil, true)
+			local cityByName, cityByMap
+			for second = 1, 15 do
+				r:Sleep(1)
+				local byName = ns.cityNames and ns.cityNames[GetRealZoneText() or ""] or false
+				local byMap = ns.IsInCity()
+				cityByName = cityByName or (byName and second) or nil
+				cityByMap = cityByMap or (byMap and second) or nil
+				r:Log(("+%ds: %s"):format(second, MapLine()))
+			end
+			watch:UnregisterAllEvents()
+			r:Log(("first second a capital: by the zone's name %s, by the map %s"):format(tostring(cityByName),
+				tostring(cityByMap)))
+			r:Shot("out of the dungeon, 15 s in")
+			-- (Out in a capital by its name: the map must say so too, no later.)
+			if cityByName then
+				r:Verdict(cityByMap ~= nil and cityByMap <= cityByName,
+					("out in a capital, the map check says so no later than the name: map %s s, name %s s; %s"):format(
+						tostring(cityByMap), tostring(cityByName), MapLine()))
+				r:Verdict(ns.GetPlaceType() == "city", "out in a capital, the place reads city at the end: " .. MapLine())
+			else
+				r:Verdict(not cityByMap, "out in the world, not a capital by name or map: " .. MapLine())
+			end
+		end },
 		{ key = "back", title = "Open world, CineMode off", handsOff = true, run = Step({
 			key = "back",
 			cine = false,
