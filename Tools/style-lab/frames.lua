@@ -532,9 +532,15 @@ function F.Install(wow)
 	Set("SetWordWrap", function(self, on) self._wrap = on end)
 	Set("SetSpacing", function(self, n) self._spacing = n end)
 	Set("SetMaxLines", function(self, n) self._maxLines = n end)
-	Set("GetStringWidth", function(self) return TextWidth(rawget(self, "_text"), rawget(self, "_fontSize") or 12) end)
+	-- (Text scale: widths follow it, as the game's GetStringWidth does (engine
+	-- rule all.fontstring.scale-steps-by-font-size). 2026-12-10.)
+	Set("SetTextScale", function(self, scale) self._textScale = scale end)
+	Set("GetTextScale", function(self) return rawget(self, "_textScale") or 1 end)
+	Set("GetStringWidth", function(self)
+		return TextWidth(rawget(self, "_text"), rawget(self, "_fontSize") or 12) * (rawget(self, "_textScale") or 1)
+	end)
 	Set("GetUnboundedStringWidth", function(self)
-		return TextWidth(rawget(self, "_text"), rawget(self, "_fontSize") or 12)
+		return TextWidth(rawget(self, "_text"), rawget(self, "_fontSize") or 12) * (rawget(self, "_textScale") or 1)
 	end)
 	Set("GetStringHeight", function(self) return TextHeight(self) end)
 	Set("GetLineHeight", function(self) return (rawget(self, "_fontSize") or 12) + 1 end)
@@ -745,7 +751,7 @@ function F.Dump(root)
 			item.k = "text"
 			item.text = tostring(text)
 			item.font = get("_font") or FRIZ
-			item.size = (get("_fontSize") or 12) * Scale(region)
+			item.size = (get("_fontSize") or 12) * Scale(region) * (get("_textScale") or 1)
 			item.flags = get("_fontFlags") or ""
 			item.color = get("_textColor") or { 1, 1, 1, 1 }
 			item.shadow = get("_shadow")

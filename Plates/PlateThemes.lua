@@ -172,6 +172,16 @@ end
 -- a little bar, or a name in its font and colors. kit: the page's;
 -- changed() after a pick. Gives the strip, its Refresh for the page.
 local TILE_W, TILE_H, GAP, ACROSS = 112, 40, 6, 4
+-- A tile's text kept inside it: too wide for room, made smaller to fit,
+-- down to least (Menu Lab, 2026-12-10: Russian's "Основная тема" cut, and
+-- its sample name "Гнолл-громила" ran into the next tile). As text is set:
+-- the strip's making and its Refresh, never per frame.
+local function FitWords(text, room, least)
+	if not text.SetTextScale then return end
+	text:SetTextScale(1)
+	local wide = text.GetUnboundedStringWidth and text:GetUnboundedStringWidth() or text:GetStringWidth()
+	if type(wide) == "number" and wide > room then text:SetTextScale(math.max(least, room / wide)) end
+end
 function ns.MakePartThemeStrip(kit, parent, kind, changed)
 	local key = kind == "plate" and "plateTheme" or "nameTheme"
 	local function Themes()
@@ -202,6 +212,7 @@ function ns.MakePartThemeStrip(kit, parent, kind, changed)
 		tile.words:SetJustifyH("LEFT")
 		tile.words:SetWordWrap(false)
 		tile.words:SetText(theme.key == "main" and theme.name or L[theme.name])
+		FitWords(tile.words, TILE_W - 14, 0.75)
 		tile.searchLabel = theme.key == "main" and theme.name or L[theme.name]
 		-- (What it gives: a little bar for plates, a name for names.)
 		if kind == "plate" then
@@ -354,6 +365,7 @@ function ns.MakePartThemeStrip(kit, parent, kind, changed)
 					tile.sample:SetTextColor(1, 0.25, 0.2)
 				end
 				tile.sample:SetText(L["Gnoll Brute"])
+				FitWords(tile.sample, TILE_W - 18, 0.6)
 			end
 		end
 	end
