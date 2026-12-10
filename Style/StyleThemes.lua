@@ -1286,6 +1286,12 @@ function ns.StyleSnapshot()
 			if kept[each] == nil then kept[each] = ns.DEFAULTS[each] end
 		end
 	end
+	-- (And the Interface pages The game's pick can turn off at the game's look,
+	-- ns.SettleStyleToGame: the Cooldown Manager's is in no theme's settings.)
+	for _, each in ipairs(ns.STYLE_GAME_OFF or {}) do
+		kept[each] = db[each]
+		if kept[each] == nil then kept[each] = ns.DEFAULTS[each] end
+	end
 	return kept
 end
 function ns.RestoreStyleSnapshot(kept)
