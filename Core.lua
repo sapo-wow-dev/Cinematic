@@ -4206,7 +4206,9 @@ do
 	-- Height on screen (the wheel). armed: what the keys are set for now.)
 	local zoomKeys = { owner = nil, armed = false, speed = false, smooth = false, SPLIT = 10, pending = 0, step = 0 }
 	function zoomKeys.Slide()
-		zoomKeys.calls = (zoomKeys.calls or 0) + 1 -- (for the test: run q4b81 saw 0.2 a frame)
+		-- (For the test, the dev copy only: run q4b81 saw 0.2 a frame. The
+		-- checkup of 20c59257: not counted in the player copy.)
+		if ns.isDev then zoomKeys.calls = (zoomKeys.calls or 0) + 1 end
 		local left = zoomKeys.pending
 		if left == 0 then return zoomKeys.slider:Hide() end
 		local d = math.min(math.abs(left), zoomKeys.step)

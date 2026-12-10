@@ -154,6 +154,52 @@ Check(math.abs(off(4) - 0.298) < 1e-9 and math.abs(off(8) - 0.616) < 1e-9 and ma
 Check(ns.ShoulderTilt.Pad(0.5, 1, 8) == ns.ShoulderTilt.Pad(0.5, 1, 8) and rawequal(ns.ShoulderTilt.Pad(0.5, 1, 8), "0.30"),
 	"the pad's words kept, one string per hundredth")
 
+-- (Paused by one of our cameras (the quest camera playing, its Cameras tick
+-- off by default): the tilt given back at once, as before 20c59257, while the
+-- offset still eases out; the checkup of 20c59257. Back in eased as any.)
+Check(ns.db.shoulderCamAllowQuest == nil or ns.db.shoulderCamAllowQuest == false, "the quest camera pauses it (its tick off)")
+local offsetBefore = cvars.test_cameraOverShoulder
+ns.activeCam = "quest"
+Apply(true, 1)
+why = ns.ShoulderPauseReason()
+p, pad = Tilt()
+Check(why == "quest" and p == 0 and pad == 0.4, ("paused by our quest camera (%s): yours at once (%s, %s)")
+	:format(tostring(why), tostring(p), tostring(pad)))
+Check(cvars.test_cameraOverShoulder == offsetBefore and tonumber(offsetBefore) ~= 0,
+	("the offset still eases out, not dropped (%s -> %s)"):format(tostring(offsetBefore),
+	tostring(cvars.test_cameraOverShoulder)))
+pads = Settle(4)
+local stayed = true
+for _, each in ipairs(pads) do if each ~= YOURS_PAD then stayed = false end end
+Check(stayed and cvars[P] == YOURS_P, ("the tilt stays yours through the camera's pause (%s)"):format(table.concat(pads, " ")))
+ns.activeCam = nil
+Apply(true, 1)
+p, pad = Tilt()
+Check(p == 1 and math.abs(pad - ns.ShoulderTilt.OffPad(8)) < 0.006, ("the camera done: the tilt on at the off pad "
+	.. "(%s, %s)"):format(tostring(p), tostring(pad)))
+Settle(7)
+p, pad = Tilt()
+Check(p == 1 and pad == 0.2, ("the camera done, eased in: 0.20 again (%s, %s)"):format(tostring(p), tostring(pad)))
+Check(ns.ShoulderTilt.OurCamera("show in") == false and ns.ShoulderTilt.OurCamera("flight") == false,
+	"a pause that isn't our camera (Show in, a flight path) isn't taken for one")
+-- (A short camera of ours: over with the offset still most of the way in
+-- (run q878e: 84%). The tilt eases in from the off pad over what's left,
+-- not back at pad 0.23 in one write.)
+ns.activeCam = "quest"
+Apply(true, 1)
+Settle(0.4)
+local shareThen = ns.ShoulderBlendShare()
+ns.activeCam = nil
+Apply(true, 1)
+p, pad = Tilt()
+Check(shareThen > 0.5 and shareThen < 1 and p == 1 and math.abs(pad - ns.ShoulderTilt.OffPad(8)) < 0.006,
+	("a short camera done (the offset %.2f in): the tilt on at the off pad (%s, %s)"):format(shareThen, tostring(p),
+	tostring(pad)))
+pads = Settle(4)
+down = true
+for i = 2, #pads do if tonumber(pads[i]) > tonumber(pads[i - 1]) + 1e-9 then down = false end end
+Check(down and pads[#pads] == "0.20" and tonumber(pads[1]) > 0.25, ("then eased down to 0.20 (%s)"):format(table.concat(pads, " ")))
+
 -- (A player who had the tilt on themselves: theirs back, not the game's default.)
 Apply(false, 0)
 cvars[P], cvars[PAD] = "1", "0.25"

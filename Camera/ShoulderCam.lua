@@ -820,6 +820,32 @@ function drive.tilt.Pad(height, k, zoom)
 	end
 	return words
 end
+-- Paused by one of our cameras: PauseReason gave its name, the event's
+-- camera (ns.ActiveEvent) or the one playing (ns.activeCam). Only asked while
+-- paused, each POLL.
+function drive.tilt.OurCamera(reason)
+	if reason == ns.activeCam then return true end
+	return ns.ActiveEvent ~= nil and select(2, ns.ActiveEvent()) == reason
+end
+-- How far in the tilt is, 0 to 1, from the offset's share (blend): the same,
+-- but 0 while one of our cameras pauses it (ours), and after one, from 0 at
+-- the share it came back at up to 1 with the share, so it eases in however
+-- far out the offset got. (from: that share; cut: a camera of ours took it.)
+function drive.tilt.Share(share, ours)
+	local tilt = drive.tilt
+	if ours then
+		tilt.cut, tilt.from = true, nil
+		return 0
+	end
+	if not tilt.cut then return share end
+	-- (Its lowest since: another pause after ours takes the offset further out.)
+	tilt.from = math.min(tilt.from or share, share)
+	if share >= 1 or tilt.from >= 0.999 then
+		tilt.cut, tilt.from = nil, nil
+		return share
+	end
+	return math.max(0, (share - tilt.from) / (1 - tilt.from))
+end
 ns.ShoulderTilt = drive.tilt -- (Tools/offline/shoulderheight.lua)
 
 -- Swapping shoulders: the side as -1 (left) to 1 (right), crossing over
@@ -3722,8 +3748,15 @@ function ns.ApplyShoulderCam()
 			-- eases (ApplyShoulderCam), each write a glide of the game's own
 			-- (rule forever.dynamicpitch.write-glide). Cost: a table look for
 			-- the pad's words, no string made per call.
+			-- (But not for one of our cameras (the checkup of 20c59257): the
+			-- tilt given back at once as it starts, as before, so its opening
+			-- frames aren't tilted. Its end eases back in from the tilt-off pad
+			-- over what's left of the offset's way in (drive.tilt.Share): a
+			-- short camera, the offset 84% in still, came back at pad 0.23 in
+			-- one write, run q878e.)
 			local height = ns.db.shoulderCamHeight or 0
-			local k = blend * blend * (3 - 2 * blend)
+			local k = drive.tilt.Share(blend, paused and drive.tilt.OurCamera(paused))
+			k = k * k * (3 - 2 * k)
 			if height > 0 and (k > 0 or not paused) then
 				local pad = drive.tilt.Pad(height, k, Zoom())
 				Write(yours, "test_cameraDynamicPitch", "1")
