@@ -79,8 +79,9 @@ python -I Tools/release-audit.py areas <start> <R> --out <scratchpad>/checkup
 ```
 
 Committed and uncommitted work, start -> R. Its last line counts the shipped
-lines. Under ~150: read the diffs yourself. Otherwise one subagent per part,
-all in one message, with the release skill's step 4 brief word for word.
+lines. Under ~150: read the diffs yourself. Otherwise subagents, all in one
+message, **at most 3** (several parts each when there are more), with the
+release skill's step 4 brief word for word.
 Check each reported finding yourself in the code before it counts.
 
 ## 4. Player impact (release step 4a, the slice)

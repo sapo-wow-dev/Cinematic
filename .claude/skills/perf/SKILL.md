@@ -75,7 +75,8 @@ Kinds (from the analyzer):
 
 ## 3. Dig (take the time)
 
-One subagent per picked issue, **in parallel, one message**
+One subagent per picked issue, **in parallel, one message, at most 3**
+(user rule: 2-3 things in parallel; more issues = several to a subagent)
 (subagent_type general-purpose). Each brief carries: the issue's report block
 verbatim, the file:line, the run's state line, and this task:
 

@@ -211,7 +211,9 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
    lines. **A small release (under ~150 shipped lines in all): read the
    diffs yourself**, with the same brief as below, while step 3 runs; a
    subagent costs more than it finds there (v2.1.40's dry run: 1 part, +3
-   -1). Otherwise start one subagent per part, all in one message
+   -1). Otherwise start subagents, all in one message, **at most 3**
+   (user rule: 2-3 things in parallel, never more): with more parts than
+   that, give each subagent several parts so the count stays at 3
    (general-purpose; run them while step 3 runs), each told:
    - read its diff file in full, and the code around each hunk (the whole
      function, its callers, the settings it reads) in the working tree;
