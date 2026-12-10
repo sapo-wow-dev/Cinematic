@@ -1920,8 +1920,6 @@ for page, keys in pairs({
 		"cardProfessionOn", "cardQuestOn", "cardClearedOn", "cardRareOn", "cardBattlegroundOn", "cardStreakOn",
 		"cardBossDownOn", "cardFelledOn", "cardRevivedOn", "cardCombatPvpOn", "cardQuestProgressOn", "cardErrorOn" },
 	cameraModes = { "shoulderCam", "skyrideCam" }, -- Cameras > General's Enable Cameras: Shoulder Cam, Skyriding Cam
-	-- The Names icon's Show over its Name Style tab (the layout is the tree; the user, 2026-12-06).
-	handleNames = { "plateNameStyle" },
 	-- Visions > General's Enable Visions over every Vision page's switch: a master,
 	-- as Enable Style is (the user, 2026-11-25: it was a cascade that wrote the
 	-- pages' switches, so one ticked back by hand or a profile ran with it off).
@@ -1930,9 +1928,9 @@ for page, keys in pairs({
 		"handleRangeHint" }, -- (Range Vision, 2026-12-02: Visions/RangeHint.lua)
 	visualEffects = { "letterboxPage", "tintPage", "weatherPage", "screenEffectsPage", "graphicsPlus", "musicInCinematic" }, -- (the Atmosphere hub's pages' switches)
 	-- Style > General's Enable Style: the Style hub's pages' switches.
-	-- (Not Name Style since 2026-12-06: its own feature, a tab on the Names icon,
-	-- so under the Names switch below. Fix card Tools/audits/2026-12-06-name-style-own-feature.md.)
-	styleGeneral = { "ufStyle", "rfStyle", "abStyle", "prdStyle", "tooltipStyle", "handlePlateStyle",
+	-- (Name Style back among them 2026-12-10, a Style page again (the user); its
+	-- own feature 2026-12-06 to 12-10. Fix card Tools/audits/2026-12-10-name-style-back-in-style.md.)
+	styleGeneral = { "ufStyle", "rfStyle", "abStyle", "prdStyle", "tooltipStyle", "handlePlateStyle", "plateNameStyle",
 		"plateCastStyle", "bubblesStyle", "irStyle", "minimapStyle", "combatTextStyle", "cdmStyle",
 		-- (Audit 2026-11-25: the Visions' and Atmosphere's Style pages too, and
 		-- Text on You: off with Enable Style, as ns.StyleOn already read them.)
@@ -2170,18 +2168,24 @@ function ns.MasterOff(key, db)
 	return false
 end
 -- Whether names over heads take Name Style's look (our own text on a plate
--- showing its name alone): its switch, its default when unset, and the Names
--- icon's switch over it. Its own feature since 2026-12-06 (the user): kept
--- with Enable Style off or Style left out (Load Style off), which drew the
--- game's plate text, white for friendly NPCs. Another addon's own look
--- (Addon Conflicts' Theirs) still stands it aside, as ns.StyleOn did.
+-- showing its name alone): a Style page again since 2026-12-10 (the user:
+-- "names should be in style"), so Enable Style on and the Style part loaded
+-- (Load Style), its own switch (its default when unset), and the Names icon's
+-- switch too. Otherwise the game's plate text. Another addon's own look
+-- (Addon Conflicts' Theirs) stands it aside. Fix card
+-- Tools/audits/2026-12-10-name-style-back-in-style.md.
 -- (Per name-only plate as it's laid out: a few table reads, no garbage.)
 function ns.NameStyleOn(db)
 	db = db or ns.db
 	if not db then return false end
+	-- (Enable Style, off with Style left out: StylePages.lua, loaded either way.)
+	if not (ns.StyleOn and ns.StyleOn(nil, db)) then return false end
 	local on = db.plateNameStyle
 	if on == nil then on = DEFAULTS.plateNameStyle end
 	if not on or ns.MasterOff("plateNameStyle", db) then return false end
+	local names = db.handleNames
+	if names == nil then names = DEFAULTS.handleNames end
+	if not names or ns.MasterOff("handleNames", db) then return false end
 	if db == ns.db and ns.StyleSwitchYielded and ns.StyleSwitchYielded("plateNameStyle") then return false end
 	return true
 end

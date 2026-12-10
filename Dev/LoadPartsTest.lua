@@ -47,10 +47,10 @@ local PARTS = {
 		-- (No Style General left out since 2026-12-06: no Style line, its box on
 		-- Settings > Unloaded; the user, "style should not show in the left nav".)
 		generalGone = true,
-		-- (Not Name Style: its own feature since 2026-12-06, kept with Style left out.)
 		-- (Nor the Visions' looks: kept with Style left out, each opened from its
 		-- Vision's palette, 2026-12-06. Fix card Tools/audits/2026-12-06-vision-looks-without-style.md.)
-		pages = { "Style Themes", "Unit Style", "Action Style", "Nameplate Style", "Tooltip Style" },
+		-- (Name Style among them again since 2026-12-10, a Style page: Tools/audits/2026-12-10-name-style-back-in-style.md.)
+		pages = { "Style Themes", "Unit Style", "Action Style", "Nameplate Style", "Name Style", "Tooltip Style" },
 		stays = { "Visions Style", "Vitals Style", "Card Styles", "Damage Vision Look", "Emote Vision Style",
 			"Quest Talk Style", "Quest Item Style", ns.isDev and "Range Hint Style" or nil },
 		-- (Nor the Atmosphere effects' looks: kept with Atmosphere loaded, each a

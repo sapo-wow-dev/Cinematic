@@ -78,12 +78,11 @@ local SPECS = {
 			"from @Style/QuestTalkStyle.lua", "from @Style/QuestItemStyle.lua", "from @Style/RangeHintStyle.lua",
 			"from @Style/Studio/", "from @Style/TintStyle.lua" },
 		pages = { "Style Themes", "Style Overrides", "Interface Recolor", "Unit Style", "Personal Style", "Raid Style",
-			"Action Style", "Combat Text Style", "Nameplate Style", "Bubble Style", "Tooltip Style", "Minimap Style" },
-		-- (Pages that stay while it's left out: Name Style, its own feature since
-		-- 2026-12-06, the Names icon's tab. Tools/audits/2026-12-06-name-style-own-feature.md.
-		-- And the Visions' looks, each reached from its Vision's palette: 2026-12-06,
-		-- Tools/audits/2026-12-06-vision-looks-without-style.md.)
-		stays = { "Name Style" },
+			"Action Style", "Combat Text Style", "Nameplate Style", "Name Style", "Bubble Style", "Tooltip Style",
+			"Minimap Style" }, -- (Name Style a Style page again, 2026-12-10: Tools/audits/2026-12-10-name-style-back-in-style.md)
+		-- (Pages that stay while it's left out: the Visions' looks, each reached
+		-- from its Vision's palette: 2026-12-06, Tools/audits/2026-12-06-vision-looks-without-style.md.)
+		stays = {},
 		staysWithVisions = { "Visions Style", "Vitals Style", "Card Styles", "Damage Vision Look", "Emote Vision Style",
 			"Quest Talk Style", "Quest Item Style" },
 		-- (And the Atmosphere effects' looks, with Atmosphere loaded: 2026-12-06,

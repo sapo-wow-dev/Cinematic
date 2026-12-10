@@ -119,7 +119,7 @@ local BACK = {
 	["Nameplate Style"] = "Nameplates", ["Nameplate Marks"] = "Nameplates", ["Cast Bar Style"] = "Nameplates",
 	["Nameplate Layout"] = "Nameplates", -- (e439474, 2026-11-25: a Style hub icon, its gear to Nameplates)
 	["Nameplate Quick"] = "Nameplates", -- (the Quick tab, PlateQuickPage.lua, 2026-12-01)
-	-- (Name Style: no Style page since 2026-12-06, the Names icon's own tab.)
+	["Name Style"] = "Nameplate Names", -- (a Style page again, 2026-12-10; the Names icon's tab 2026-12-06 to 12-10)
 	["Letterbox Style"] = "Letterbox", ["Tint Style"] = "Tint", ["Weather Style"] = "Weather",
 	["Vitals Style"] = "Vitals Vision", ["Roll Style"] = "Roll Vision",
 	["Quest Talk Style"] = "Quest Vision", ["Quest Item Style"] = "Quest Vision",

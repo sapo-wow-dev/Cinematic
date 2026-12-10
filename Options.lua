@@ -4140,11 +4140,6 @@ do
 			{ "Nameplates", "Interface\\Icons\\Ability_Hunter_SniperShot", label = "Nameplates", section = "Nameplates" },
 			{ "Plate Icons", "Interface\\Icons\\INV_Misc_GroupNeedMore", label = "Icons", section = "Nameplates",
 				tabOf = "Nameplates" }, -- (PlateIcons.lua)
-			-- (Name Style: the Names icon's second tab, its own feature since
-			-- 2026-12-06, no longer a Style page (the user): here with Style
-			-- left out too. Under the Names switch: Core.lua's PAGE_SWITCH.)
-			{ "Name Style", "Interface\\Icons\\INV_Misc_Note_02", label = "Names", section = "Nameplates",
-				tabOf = "Nameplate Names" },
 			{ "Chat", "Interface\\Icons\\INV_Scroll_03", section = "Chat" },
 			-- (The Chat icon's Bubbles and Bubble Style tabs, 2026-11-16.)
 			{ "Chat bubbles", "Interface\\Icons\\Ability_Warrior_BattleShout", label = "Chat Bubbles", section = "Chat",
@@ -4288,6 +4283,11 @@ do
 				section = "Interface", sub = "Nameplates", tabOf = "Nameplate Style" },
 			{ "Cast Bar Style", "Interface\\Icons\\Spell_Nature_Lightning", label = "Cast Bars", section = "Interface",
 				sub = "Nameplates", tabOf = "Nameplate Style" },
+			-- (Name Style: a Style page again, 2026-12-10 (the user: "names should be
+			-- in style"); the Names icon's tab 2026-12-06 to 12-10. Fix card
+			-- Tools/audits/2026-12-10-name-style-back-in-style.md.)
+			{ "Name Style", "Interface\\Icons\\INV_Misc_Note_02", label = "Names", section = "Interface",
+				sub = "Nameplates" },
 			{ "Bubble Style", "Interface\\Icons\\Ability_Warrior_RallyingCry", label = "Chat Bubbles",
 				section = "Interface", sub = "Info" },
 			{ "Tooltip Style", "Interface\\Icons\\INV_Misc_Note_05", label = "Tooltips", section = "Interface",
@@ -13384,9 +13384,9 @@ local function CreatePlatesPanel()
 end
 
 -- The Name Style page: how names look on nameplates showing just the name
--- (CineMode), with a preview of them at the top. PlateParts draws them. The
--- Names icon's second tab: its own feature, not a Style page, since 2026-12-06
--- (made with Style left out too; its name themes only with Style loaded).
+-- (CineMode), with a preview of them at the top. PlateParts draws them. A
+-- Style page (Interface > Nameplates band), none with Style left out; the
+-- Names icon's own tab 2026-12-06 to 12-10, a Style page again since (the user).
 local function CreateNameStylePanel()
 	-- (Each row's Color tab: the colors its names can take, by NAME_ROWS' key;
 	-- a row not here, every one (Default, Your target). Friends / Enemies:
@@ -25413,10 +25413,11 @@ ns.OnLanguage(function()
 	CreateBubblesPanel()
 	Lap("CreateBubblesPanel")
 	-- (their hub, Style, listed after Visions)
-	-- (Name Style: the Names icon's tab, its own feature, made with Style left out too, 2026-12-06.)
-	CreateNameStylePanel()
-	Lap("CreateNameStylePanel")
-	if ns.ModuleLoaded("style") then -- (Nameplate Style's Smart: a Style page, none with it left out, Modules.lua)
+	-- (Name Style, Nameplate Style's Smart: Style pages, none with it left out,
+	-- Modules.lua. Name Style a Style page again 2026-12-10, the user.)
+	if ns.ModuleLoaded("style") then
+		CreateNameStylePanel()
+		Lap("CreateNameStylePanel")
 		CreateTargetArrowPanel()
 		Lap("CreateTargetArrowPanel")
 	end

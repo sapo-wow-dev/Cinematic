@@ -11,10 +11,11 @@
 -- friendly players' names is held (All names in Class colors: HoldClassNames)
 -- and whether the game's plates are held one size (Effects.lua's FarWanted,
 -- Forever).
--- The rule (2026-12-06, the user): Name Style is its own feature, not a Style
--- page: Enable Style and Load Style don't touch it; a tab on the Names icon,
--- so the Names switch off turns it off (a page switch off gates all; the
--- layout is the tree). Unset reads as its default, on.
+-- The rule (2026-12-10, the user: "names should be in style", a full revert
+-- of 2026-12-06's own feature; fix card
+-- Tools/audits/2026-12-10-name-style-back-in-style.md): Name Style is a Style
+-- page: only with Enable Style on and Style loaded, and the Names switch on
+-- too (kept from 12-06). Unset reads as its default, on.
 
 local client = arg and arg[1] or "forever"
 local cvars = { nameplateMinScale = "0.8", nameplateMaxScale = "1", nameplateMaxScaleDistance = "10",
@@ -127,11 +128,11 @@ Matrix.Run({
 	end,
 	pins = client == "retail" and {
 		{ "", "text=game class=no far=no" },
-		{ "nameStyle=on names=on", "text=ours class=held far=no" },
-		{ "nameStyle=unset names=on", "text=ours class=held far=no" },
+		{ "styleGeneral=on module=loaded nameStyle=on names=on", "text=ours class=held far=no" },
+		{ "styleGeneral=on module=loaded nameStyle=unset names=on", "text=ours class=held far=no" },
 	} or {
 		{ "", "text=game class=no far=no" },
-		{ "nameStyle=on names=on", "text=ours class=held far=held" },
-		{ "nameStyle=unset names=on", "text=ours class=held far=held" },
+		{ "styleGeneral=on module=loaded nameStyle=on names=on", "text=ours class=held far=held" },
+		{ "styleGeneral=on module=loaded nameStyle=unset names=on", "text=ours class=held far=held" },
 	},
 })

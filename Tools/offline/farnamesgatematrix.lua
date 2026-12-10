@@ -8,8 +8,9 @@
 -- Name Style on, off or never set, the name jump test's walk without it
 -- (ns.farNamesTestOff). Each cell: whether the set is held after a plate pass.
 -- The rule: held only where our names over heads are drawn (PlateParts styles
--- them on Name Style, its default when unset, under the Names switch:
--- ns.NameStyleOn; till 2026-12-06 on ns.StyleOn() too), every plate on,
+-- them on ns.NameStyleOn: Enable Style on, Style loaded, Name Style (its
+-- default when unset) and the Names switch; 2026-12-06 to 12-10 without
+-- Style's), every plate on,
 -- Forever, the test not holding it off. A page switch off gates all.
 
 local client = arg and arg[1] or "forever"
@@ -72,10 +73,10 @@ Matrix.Run({
 	end,
 	pins = {
 		{ "", "held=false min=0.8" },
-		-- (Name Style its own feature since 2026-12-06 (fix card
-		-- Tools/audits/2026-12-06-name-style-own-feature.md): held whatever
-		-- Enable Style or Load Style say. Till then only with both on.)
-		{ "client=forever cine=on plates=on nameStyle=on testOff=no", "held=true min=1" },
-		{ "client=forever cine=on plates=on nameStyle=unset testOff=no", "held=true min=1" },
+		-- (Name Style a Style page again since 2026-12-10 (fix card
+		-- Tools/audits/2026-12-10-name-style-back-in-style.md): held only with
+		-- Enable Style on and Style loaded, as before 2026-12-06.)
+		{ "client=forever cine=on plates=on styleGeneral=on module=loaded nameStyle=on testOff=no", "held=true min=1" },
+		{ "client=forever cine=on plates=on styleGeneral=on module=loaded nameStyle=unset testOff=no", "held=true min=1" },
 	},
 })

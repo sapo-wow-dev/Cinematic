@@ -942,7 +942,7 @@ local function NameRead(plate, unit)
 end
 local function HoldLine()
 	local set = ns.plates and ns.plates.FAR_NAME_CVARS
-	-- (Name Style's own gate since 2026-12-06: Core.lua's ns.NameStyleOn, not ns.StyleOn.)
+	-- (Core.lua's ns.NameStyleOn: Enable Style and Style loaded again since 2026-12-10.)
 	return ("Name Style styled %s, Style loaded %s, far names wanted %s, held %s, nameplateMinScale %s"):format(
 		tostring(ns.NameStyleOn and ns.NameStyleOn()), tostring(ns.ModuleLoaded("style")),
 		tostring(ns.plates and ns.plates.FarWanted and ns.plates.FarWanted()),
@@ -986,13 +986,12 @@ local function TargetNow(r, label)
 	r:Shot("target, " .. label)
 	return look.name or look.ours or read.line2
 end
--- Step namestyleout (2026-12-06, fix card Tools/audits/2026-12-06-name-style-own-feature.md):
--- Name Style its own feature, so with Style LEFT OUT (Load Style off, as the
--- user plays; no Reload) our names are drawn on name-only plates, not the
--- game's white text: our text drawn, a friendly NPC's not white (engine rule
--- forever.plate.npc-name-white: the game's is 1/1/1), a titled NPC's title
--- line shown, Forever's plates held one size; and the Name Style page made,
--- the Names icon's second tab. Hands off once a name shows alone.
+-- Step namestyleout (2026-12-10, fix card Tools/audits/2026-12-10-name-style-back-in-style.md;
+-- the opposite of 2026-12-06's): Name Style a Style page again, so with Style
+-- LEFT OUT (Load Style off; no Reload) and Name Style on, the game's names
+-- are drawn on name-only plates, none of ours; Forever's plates not held one
+-- size; and no Name Style page (gone with Style), the Names icon's tabs
+-- logged. Hands off once a name shows alone.
 local function TitleOf(plate, unit)
 	local ok, line = pcall(ns.DescribePlateTitle, plate, unit)
 	local title = ok and type(line) == "string" and line:match("^title=(.-) kinds=") or nil
@@ -1008,13 +1007,12 @@ local function NameStyleOut(r)
 	Ensure(r)
 	r:Set("handleNames", true)
 	NameStyleTo(r, true)
-	-- (The page: there with Style left out, a tab of the Names icon.)
+	-- (The page: gone with Style left out, a Style page again.)
 	if ns.MakeLazyPages then pcall(ns.MakeLazyPages, "npcnames namestyleout") end
 	local tabs = {}
 	for _, tab in ipairs(ns.ShowInTabs("names")) do tabs[#tabs + 1] = tab[2] .. "@" .. tostring(ns.PageHub(tab[2])) end
-	r:Verdict(ns.PageMade("Name Style") and ns.PageHub("Name Style") == "UI Manager",
-		("Name Style page made with Style left out: %s, hub %s; Names tabs: %s"):format(tostring(ns.PageMade("Name Style")),
-			tostring(ns.PageHub("Name Style")), table.concat(tabs, ", ")))
+	r:Verdict(not ns.PageMade("Name Style"), ("no Name Style page with Style left out: made %s, hub %s; Names tabs: %s")
+		:format(tostring(ns.PageMade("Name Style")), tostring(ns.PageHub("Name Style")), table.concat(tabs, ", ")))
 	if #NameOnlyPlates() == 0 then
 		r:WaitFor("Walk up to any friendly NPC (a vendor or guard in a town or camp) until you see just its NAME "
 			.. "floating over it, no health bar. Out of a fight, nothing targeted. It goes on by itself once one shows.",
@@ -1022,43 +1020,55 @@ local function NameStyleOut(r)
 		r:Sleep(NAMESTYLE_SETTLE)
 	end
 	local sum = NamesNow(r, "Style left out, Name Style on")
-	-- (Each friendly name of ours: its color; each titled one: its line.)
-	local friendly, white, titled, lines = 0, {}, 0, 0
 	for _, plate in ipairs(NameOnlyPlates()) do
 		local unit = plate.namePlateUnitToken or plate.UnitFrame.unit
-		local ours = ns.PlateNameText and ns.PlateNameText(plate)
-		local reaction = Ask(UnitReaction, unit, "player")
-		if Drawn(ours) and Plain(reaction) and reaction >= 5 and not Ask(UnitIsPlayer, unit) then
-			friendly = friendly + 1
-			local colour = Colour(ours)
-			if colour == "1.00/1.00/1.00" then white[#white + 1] = tostring(Ask(UnitName, unit)) end
-		end
 		local title = TitleOf(plate, unit)
 		if title and title ~= "nil" and title ~= "false" then
-			titled = titled + 1
-			if Drawn(ns.PlateLine2Text and ns.PlateLine2Text(plate)) then lines = lines + 1 end
 			r:Log(("  title: %s %q, line drawn %s"):format(tostring(Ask(UnitName, unit)), title,
 				tostring(Drawn(ns.PlateLine2Text and ns.PlateLine2Text(plate)))))
 		end
 	end
 	if sum.plates == 0 then return r:Skip("NO DATA: no name-only plate to read") end
-	r:Verdict(sum.ours == sum.plates and sum.game == 0, ("ours drawn on %d of %d name-only plates, the game's on %d")
-		:format(sum.ours, sum.plates, sum.game))
-	if friendly > 0 then
-		r:Verdict(#white == 0, ("friendly NPCs' names of ours not white: %d of %d white%s"):format(#white, friendly,
-			#white > 0 and (" (" .. table.concat(white, ", ") .. ")") or ""))
-	else
-		r:Log("no friendly NPC's name of ours among them: color not checked")
-	end
-	if titled > 0 then
-		r:Verdict(lines == titled, ("title lines drawn on %d of %d titled NPCs"):format(lines, titled))
-	else
-		r:Log("no titled NPC among them: title line not checked")
-	end
+	r:Verdict(sum.ours == 0 and sum.game == sum.plates, ("the game's names: ours on %d of %d name-only plates, "
+		.. "the game's on %d"):format(sum.ours, sum.plates, sum.game))
 	if not ns.isRetail then
-		r:Verdict(sum.held and sum.wanted, ("Forever: plates held one size %s (wanted %s), nameplateMinScale %s")
-			:format(tostring(sum.held), tostring(sum.wanted), tostring(GetCVar("nameplateMinScale"))))
+		r:Verdict(not sum.held and not sum.wanted, ("Forever: plates not held one size: held %s (wanted %s), "
+			.. "nameplateMinScale %s"):format(tostring(sum.held), tostring(sum.wanted), tostring(GetCVar("nameplateMinScale"))))
 	end
+end
+-- Step namestylemenu (2026-12-10, fix card Tools/audits/2026-12-10-name-style-back-in-style.md):
+-- with Style loaded, Name Style is a Style page again: in the Style hub, at
+-- Interface > Nameplates (the Style > Interface dropdown's Names, the Style
+-- overview's Names row), opened with its title shown and no off card; the
+-- Names icon (Interface > Nameplates) opened too, its tabs logged. A shot of
+-- each, the settings window in them. Hands off.
+local function NameStyleMenu(r)
+	if not ns.ModuleLoaded("style") then return r:Skip("Style left out: the namestyleload step's Reload didn't happen") end
+	if InCombatLockdown() then
+		r:WaitFor("Leave the fight first.", { check = function() return not InCombatLockdown() end })
+	end
+	r:Set("styleGeneral", true)
+	r:Set("plateNameStyle", true)
+	if ns.MakeLazyPages then pcall(ns.MakeLazyPages, "npcnames namestylemenu") end
+	r:Verdict(ns.PageMade("Name Style") and ns.PageHub("Name Style") == "Style",
+		("Name Style made %s, hub %s"):format(tostring(ns.PageMade("Name Style")), tostring(ns.PageHub("Name Style"))))
+	ns.OpenOptions("Name Style")
+	r:Sleep(1)
+	local canvas = ns.settingsCanvases and ns.settingsCanvases["Name Style"]
+	local off = ns.PageOffCardWanted and ns.PageOffCardWanted("Name Style")
+	r:Verdict(canvas and canvas:IsVisible() and not off, ("Name Style opened: shown %s, off card %s, on screen %s")
+		:format(tostring(canvas and canvas:IsVisible()), tostring(off),
+			tostring(ns.PageOnScreen and ns.PageOnScreen("Name Style"))))
+	r:Shot("Style > Interface > Names", { behind = SettingsPanel })
+	ns.OpenOptions("Nameplate Names")
+	r:Sleep(1)
+	local tabs = {}
+	for _, tab in ipairs(ns.ShowInTabs("names")) do tabs[#tabs + 1] = tab[2] .. "@" .. tostring(ns.PageHub(tab[2])) end
+	r:Log("Names icon's tabs: " .. table.concat(tabs, ", "))
+	r:Verdict(ns.PageOnScreen and ns.PageOnScreen("Nameplate Names"), ("Interface > Nameplates > Names opened: %s")
+		:format(tostring(ns.PageOnScreen and ns.PageOnScreen("Nameplate Names"))))
+	r:Shot("Interface > Nameplates > Names", { behind = SettingsPanel })
+	ns.TestKit.CloseSettings()
 end
 local function NameStyleLoad(r)
 	if ns.ModuleLoaded("style") then return r:Pass("Style loaded already") end
@@ -1328,9 +1338,11 @@ steps[#steps + 1] = { key = "pool", title = "stand close to an NPC whose name sh
 	seconds = 2 * (AWAY + 2 + BACK + 1), run = Pool }
 steps[#steps + 1] = { key = "targetplayer", title = "target a player, an NPC, a player: their plates as they change",
 	seconds = TARGETS, run = TargetPlayer }
-steps[#steps + 1] = { key = "namestyleout", title = "Style left out: our names on name-only plates, Name Style on",
+steps[#steps + 1] = { key = "namestyleout", title = "Style left out: the game's names on name-only plates, Name Style on",
 	run = NameStyleOut }
 steps[#steps + 1] = { key = "namestyleload", title = "Style loaded (one Reload if it's left out)", run = NameStyleLoad }
+steps[#steps + 1] = { key = "namestylemenu", title = "Name Style in Style > Interface > Nameplates, and the Names icon",
+	handsOff = true, run = NameStyleMenu }
 steps[#steps + 1] = { key = "namestyle", title = "names with Name Style on and off; then target an NPC",
 	run = NameStyle }
 steps[#steps + 1] = { key = "markers", title = "near a unit with a raid mark: does the mark fade while its plate stays?",
