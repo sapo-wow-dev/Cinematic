@@ -7132,13 +7132,18 @@ function ns.StyleGameOffForImport(settings)
 end
 -- The live settings' half, at login (Core.lua's PLAYER_LOGIN), once the
 -- character's profile is in: each of those pages on and at the game's look,
--- off. Not in a fight (asked again at the next login), nor before the step
--- above ran (Style left out).
+-- off. Not in a fight, nor with Enable Style off (the settle can't look
+-- then: asked again at the next login, so it's done once Style is on; card
+-- Tools/audits/2026-12-10-style-game-off-style-off.md), nor before the step
+-- above ran (Style left out). Cost: a login, one check while Style is off.
 function ns.StyleGameOffOnce()
 	local db = ns.db
 	if not db or db.styleGameOffV1 or not db.styleGameOffCopiesV1 then return end
 	if InCombatLockdown and InCombatLockdown() then return end
-	if not ns.newInstall and ns.SettleStyleToGame then ns.SettleStyleToGame("update") end
+	if not ns.newInstall then
+		if not (ns.SettleStyleToGame and ns.StyleOn and ns.StyleOn(nil, db)) then return end
+		ns.SettleStyleToGame("update")
+	end
 	db.styleGameOffV1 = true
 end
 

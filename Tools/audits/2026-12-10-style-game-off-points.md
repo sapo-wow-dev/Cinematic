@@ -3,7 +3,7 @@ Fix: a Style Interface page dressed in a reset point, a backup or a deleted prof
 Found by: checkup 2026-12-10
 Code: Migrations.lua: ns.StyleGameOffForOld (the styleGameOffCopiesV1 step)
 Clients: both
-Base: HEAD
+Base: 7910e727^
 
 ## Before / after
 - Before: since the Interface pages (Unit Frames, Personal Resources, Raid Frames, Action Bars, Cooldown Manager, Nameplates, Chat Bubbles, Tooltips, Minimap) start Off (952d39f4), a reset point or a backup saved before the update, which left those switches out because On was the default then, read Off. Reset profile, Restore a backup or bring back a deleted profile, and a page you had dressed there came back Off, its look not drawn.

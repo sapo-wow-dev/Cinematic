@@ -12,7 +12,9 @@
 -- theme picked with the page on, a theme of ours picked, the profile reset,
 -- a reset point saved before then Reset (on a profile of your own and on a
 -- built-in), a backup saved before restored, a deleted profile from before
--- restored (fix card Tools/audits/2026-12-10-style-game-off-points.md).
+-- restored (fix card Tools/audits/2026-12-10-style-game-off-points.md), the
+-- update with Enable Style off then on at the next login (card
+-- 2026-12-10-style-game-off-style-off.md).
 -- Each cell: the page's switch, and whether its own look is drawn (the page on
 -- and the changed setting still there).
 -- The rule (the user, 2026-12-10): a page at the game's look reads Off; a page
@@ -76,7 +78,7 @@ Matrix.Run({
 		{ "page", PAGES },
 		{ "look", { "game", "changed" } },
 		{ "path", { "fresh", "update", "copy", "import", "themegame", "themeours", "reset", "point", "pointbuiltin",
-			"backup", "deleted" } },
+			"backup", "deleted", "styleoff" } },
 	},
 	cell = function(c)
 		n = n + 1
@@ -96,6 +98,19 @@ Matrix.Run({
 			db.styleGameOffV1, db.styleGameOffCopiesV1 = nil, true
 			local was = ns.newInstall
 			ns.newInstall = false
+			if ns.StyleGameOffOnce then ns.StyleGameOffOnce() end
+			ns.newInstall = was
+		elseif c.path == "styleoff" then
+			-- (The update with Enable Style off at that login; turned on, then
+			-- the next login.)
+			db[c.page] = true
+			if changed then db[key] = value end
+			db.styleGameOffV1, db.styleGameOffCopiesV1 = nil, true
+			local was = ns.newInstall
+			ns.newInstall = false
+			db.styleGeneral = false
+			if ns.StyleGameOffOnce then ns.StyleGameOffOnce() end
+			db.styleGeneral = true
 			if ns.StyleGameOffOnce then ns.StyleGameOffOnce() end
 			ns.newInstall = was
 		elseif c.path == "copy" or c.path == "import" then
@@ -212,6 +227,8 @@ Matrix.Run({
 		{ "page=combatTextStyle path=pointbuiltin", "switch=off dressed=no" },
 		{ "page=combatTextStyle path=backup", "switch=off dressed=no" },
 		{ "page=combatTextStyle path=deleted", "switch=off dressed=no" },
+		-- (The update with Enable Style off: as the update, once it's on.)
+		{ "look=changed path=styleoff", "switch=on dressed=yes" },
 	},
 })
 -- luacheck: pop
