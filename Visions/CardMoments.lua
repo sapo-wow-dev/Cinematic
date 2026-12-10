@@ -551,34 +551,65 @@ end
 ns.CardTicked = Ticked -- (for tests)
 local LinesWanted = ns.SettingsGate(function() return Ticked("questProgress") or Ticked("discover")
 	or Ticked("error") end)
+-- (When the last line no card took was written: the frame's Clear wipes
+-- every line on it, so an error's or a count's card clears the frame only
+-- when no other line is still showing, by the frame's own time a line stays
+-- (shown, then fading: 2.5 s, UIErrorsFrame.xml), 5 s if it can't be read.
+-- Else the game's line stays beside its card, and the other line too (a
+-- quest's "5/8" went with a red line's card. Checkup 2026-12-10, card
+-- Tools/audits/2026-12-10-card-line-clear.md.) One GetTime a line.)
+local otherAt = -math.huge
+local function OtherShowing(frame)
+	local since = GetTime() - otherAt
+	if since >= 30 then return false end -- (long gone: the frame not asked)
+	local stays = 5
+	if frame.GetTimeVisible then
+		local ok, shown = pcall(frame.GetTimeVisible, frame)
+		if ok and type(shown) == "number" then
+			stays = shown
+			if frame.GetFadeDuration then
+				local okFade, fade = pcall(frame.GetFadeDuration, frame)
+				if okFade and type(fade) == "number" then stays = stays + fade end
+			end
+		end
+	end
+	return since < stays
+end
+local function Take(frame)
+	if frame.Clear and not OtherShowing(frame) then pcall(frame.Clear, frame) end
+end
 if UIErrorsFrame and UIErrorsFrame.AddMessage then
 	-- (kind: the game's own lines carry it, UIErrorsMixin:TryDisplayMessage;
 	-- one written straight here, as the quest map's, doesn't.)
 	hooksecurefunc(UIErrorsFrame, "AddMessage", function(frame, text, _, g, _, _, kind)
 		-- (Quest progress and Discovered both off: nothing read. A kept answer.)
 		-- (ns.db first: a kept answer from before the settings load would stay.)
-		if not ns.db or not LinesWanted() then return end
+		if not ns.db or not LinesWanted() then otherAt = GetTime() return end
 		-- (Red: an error's, RED_FONT_COLOR. Its own card, or the game's line.)
 		if Plain(g) and g < 0.5 then
-			if ErrorLine(text) and frame.Clear then pcall(frame.Clear, frame) end
+			if ErrorLine(text) then Take(frame) else otherAt = GetTime() end
 			return
 		end
 		if QuestLine(text, MessageKind(kind)) then
-			if frame.Clear then pcall(frame.Clear, frame) end
+			Take(frame)
 			return
 		end
-		if not ns.CardOn("discover") then return end
-		text = Plain(text)
-		if not text then return end
-		for _, pattern in ipairs(DISCOVERED) do
-			local place = text:match(pattern)
-			if place then
-				InfoLine(text)
-				-- (Its card just shown, or shown already for this place.)
-				if Carded(place) and frame.Clear then pcall(frame.Clear, frame) end
-				return
+		local plain = ns.CardOn("discover") and Plain(text)
+		if plain then
+			for _, pattern in ipairs(DISCOVERED) do
+				local place = plain:match(pattern)
+				if place then
+					InfoLine(plain)
+					-- (Its card just shown, or shown already for this place.)
+					if Carded(place) then
+						if frame.Clear then pcall(frame.Clear, frame) end
+						return
+					end
+					break
+				end
 			end
 		end
+		otherAt = GetTime()
 	end)
 end
 -- Zone's and Subzone's cards (ZoneCard.lua) ask first: true if Discovered's
