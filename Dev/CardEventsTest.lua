@@ -674,6 +674,78 @@ ns.TestKit.Define({
 			if ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
 			r.cineAllowed = nil
 		end },
+		-- (The user, 2026-12-10: taking a quest that's done at once showed a
+		-- bare "Objective Complete.", no quest named. Their log: the game's
+		-- nameless done line and the full count 0.05 s apart, both orders
+		-- (15:07:16 bare first, 15:07:33 count first). Now one card, the
+		-- objective's name with Complete, top middle. Offline: questprogress.lua.)
+		{ key = "questtaken", title = "in CineMode: a quest done as you take it shows one card naming its objective, Complete (both orders)", handsOff = true, run = function(r)
+			r:Require(ns.Cards ~= nil, "Visions loaded (Load Visions ticked): Card Vision is part of it")
+			if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+			if not (ns.LetterboxUp and _G.Cinematic_ToggleCineMode and ns.IsCineModeOn) then
+				return r:Skip("no letterbox or CineMode toggle in this build")
+			end
+			r:Set("cards", true)
+			r:Set(STORY_TAB, true)
+			r:Set("cardQuestProgressOn", true)
+			r:Set("cardQuestDoneCenter", true)
+			r:Set("visualEffects", true)
+			r:Set("letterboxPage", true)
+			for _, id in ipairs({ "error", "questProgress", "levelUp", "zone", "subzone", "discover", "combatIn" }) do
+				ns.Cards.Cut(id)
+			end
+			r.cineAllowed = true
+			if not ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
+			local t = GetTime()
+			r:WaitFor(nil, { check = function() return ns.LetterboxUp() or GetTime() - t > 5 end })
+			r:Sleep(1)
+			r:Verdict(ns.IsCineModeOn() and ns.LetterboxUp(), "CineMode on, its letterbox up")
+			-- The game's line written as its frame does (its kind's number).
+			local function Write(kindName, text)
+				local kind = _G["LE_GAME_" .. kindName]
+				if kind and UIErrorsFrame.TryDisplayMessage then
+					UIErrorsFrame:TryDisplayMessage(kind, text, 1, 1, 0)
+				else
+					UIErrorsFrame:AddMessage(text, 1, 1, 0)
+				end
+				r:Log(("the game's line \"%s\" written (kind %s)"):format(text, tostring(kind)))
+				return kind
+			end
+			local bare, count = ERR_QUEST_UNKNOWN_COMPLETE, ERR_QUEST_ADD_ITEM_SII:format("Surplus Crops", 1, 1)
+			local function Spot(spot)
+				local slot = ns.Cards.Spots()[spot]
+				return slot and slot.current
+			end
+			for _, order in ipairs({ "bare first", "count first" }) do
+				local bareKind, countKind
+				if order == "bare first" then
+					bareKind = Write("ERR_QUEST_UNKNOWN_COMPLETE", bare)
+					r:Sleep(0.05)
+					countKind = Write("ERR_QUEST_ADD_ITEM_SII", count)
+				else
+					countKind = Write("ERR_QUEST_ADD_ITEM_SII", count)
+					r:Sleep(0.05)
+					bareKind = Write("ERR_QUEST_UNKNOWN_COMPLETE", bare)
+				end
+				r:Sleep(1.2)
+				local mid, left = Spot("top_center"), Spot("top_left")
+				r:Log(("%s: top middle %s \"%s|%s\"; top left %s \"%s|%s\""):format(order,
+					tostring(mid and mid.id), tostring(mid and mid.name), tostring(mid and mid.sub),
+					tostring(left and left.id), tostring(left and left.name), tostring(left and left.sub)))
+				r:Verdict(mid and mid.id == "questProgress" and mid.name == "Surplus Crops"
+					and mid.sub == ns.L["Complete"], order .. ": one card in the top middle, Surplus Crops, Complete")
+				r:Verdict(not (left and left.id == "questProgress"), order .. ": no count card left in the top left")
+				r:Verdict(not (bareKind and GameLineShown(bare, bareKind))
+					and not (countKind and GameLineShown(count, countKind)), order .. ": both game lines gone")
+				if order == "bare first" then
+					r:Shot("CineMode: quest taken done, one card Surplus Crops Complete", { behind = _G.CinematicCard })
+				end
+				ns.Cards.Cut("questProgress")
+				r:Sleep(1.5)
+			end
+			if ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
+			r.cineAllowed = nil
+		end },
 		-- (A player, 2026-12-10: the Rested card moved to the middle of the
 		-- screen said Rested twice, over and under the place's name. Fixed in
 		-- 5aa4f11a, offline check restedcardlines.lua. In CineMode, the card

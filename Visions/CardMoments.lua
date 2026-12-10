@@ -412,6 +412,16 @@ local function OnScreen(card)
 	return waiting[1] == card and current ~= nil and (current.priority or 0) <= (card.priority or 0)
 end
 local questLast, questLastAt, questShown = nil, -math.huge, false
+-- The game's nameless "Objective Complete." and a full count ("Surplus
+-- Crops: 1/1") come together, either order, within 0.05 s: taking a quest
+-- that's done at once (the user, 2026-12-10: the bare words showed, no
+-- quest named). Folded into one card, the count's name with Complete. The
+-- last full count's name and when; when the bare done card went up.
+local FOLD_WITHIN = 0.5
+local fullName, fullAt, bareAt = nil, -math.huge, -math.huge
+local function Bare(text, kind)
+	return kind == "ERR_QUEST_UNKNOWN_COMPLETE" or text == ERR_QUEST_UNKNOWN_COMPLETE
+end
 -- True if its card has the line now (the game's line can go).
 local function QuestLine(text, kind)
 	text = Plain(text)
@@ -425,11 +435,33 @@ local function QuestLine(text, kind)
 		if kind then questLast, questLastAt, questShown = text, GetTime(), false end
 		return false
 	end
-	questLast, questLastAt = text, GetTime()
+	local now = GetTime()
+	questLast, questLastAt = text, now
+	local folded = false
+	if Bare(text, kind) then
+		if fullName and now - fullAt < FOLD_WITHIN then
+			card = { name = fullName, sub = L["Complete"], look = DoneLook() }
+		else
+			bareAt = now
+		end
+		fullName = nil
+	else
+		-- (A full count: have = need, from its "a/b".)
+		local have, need = card.sub:match("^(%d+)/(%d+)$")
+		if have and have == need then
+			if now - bareAt < FOLD_WITHIN then
+				-- (The bare card's up in the done spot: this one replaces it there.)
+				card, folded, fullName = { name = card.name, sub = L["Complete"], look = DoneLook() }, true, nil
+			else
+				fullName, fullAt = card.name, now
+			end
+			bareAt = -math.huge
+		end
+	end
 	-- (A done card in a spot of its own: the count's card put away first, so
 	-- the two aren't up at once and the done card keeps its sound. Checkup
 	-- 2026-12-10. Same spot: the newer replaces it there, as ever.)
-	if card.look and card.look.combatAlign ~= ns.CardLook("questProgress").combatAlign then
+	if not folded and card.look and card.look.combatAlign ~= ns.CardLook("questProgress").combatAlign then
 		ns.Cards.Cut("questProgress")
 	end
 	questShown = ns.Cards.Fire("questProgress", card) and OnScreen(card) or false
