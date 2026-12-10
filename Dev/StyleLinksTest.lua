@@ -13,6 +13,8 @@
 --   3 forward   each settings page: its palette (ns.StyleIcon) shown,
 --               clicked, its Style page on screen
 --   4 none      Combat Text, Text on You and Style General: no gear
+--   5 cost      each settings page's open timed, to its next frame; the
+--               Minimap page's name measures counted apart (PASS: all < 1 s)
 -- The tables match Tools/offline/stylebacklinks.lua's. Into
 -- CinematicDB.styleLinksTestLog. Dev copy only.
 local _, ns = ...
@@ -99,6 +101,7 @@ ns.TestKit.Define({
 	title = "Style links test",
 	about = "every Style page's gear back to its settings, and each settings page's palette to its Style page",
 	settings = { "letterboxStyle" },
+	gamepad = true, -- (as the run whose Minimap open froze, 2026-12-10: menus are our own window then)
 	context = function()
 		return ("style loaded %s, visions %s, atmosphere %s"):format(tostring(ns.ModuleLoaded and ns.ModuleLoaded("style")),
 			tostring(ns.ModuleLoaded and ns.ModuleLoaded("visions")),
@@ -140,6 +143,63 @@ ns.TestKit.Define({
 					r:Verdict(icon == nil, ("%s: no gear%s"):format(page, icon and (" (one to " .. tostring(icon.linkPage) .. ")") or ""))
 				end
 			end
+		end },
+		-- What each settings page's open costs, in the order step 3 opens
+		-- them. Step 3's Minimap open (after Tooltips) took one 19.4 s frame,
+		-- the game stopping 21 of our loops ("insecure scripts exceeded
+		-- execution limit", queue run 2026-12-10 15:28, gamepad UI on;
+		-- known.lua script-limit-minimap-page). Offline the same open is
+		-- 1.2M Lua instructions, no loop: so it's the game's side. The Dot
+		-- names list measures each known name in a hidden tooltip
+		-- (UI/NodeSweep.lua NameMeasure), counted here apart.
+		{ key = "cost", title = "each settings page's open, timed", handsOff = true, seconds = 40, run = function(r)
+			r:Log(("gamepad UI %s, Minimap page made before: %s"):format(tostring(ns.GamepadUIOn and ns.GamepadUIOn()),
+				tostring(ns.PageMade and ns.PageMade("Minimap"))))
+			local t0 = debugprofilestop()
+			if ns.MakeLazyPages then ns.MakeLazyPages("stylelinks cost") end
+			r:Log(("lazy pages made: %.0f ms"):format(debugprofilestop() - t0))
+			local measured, measureMs = 0, 0
+			local size = ns.DotNameSize
+			if size then
+				ns.DotNameSize = function(text)
+					local s = debugprofilestop()
+					local w, h = size(text)
+					measured, measureMs = measured + 1, measureMs + debugprofilestop() - s
+					return w, h
+				end
+			end
+			local worst, worstPage = 0, nil
+			for _, page in ipairs({ "Tooltips", "Minimap", "Minimap", "Letterbox", "Nameplates", "Chat bubbles",
+				"Tooltips", "Minimap" }) do
+				if ns.PageMade(page) then
+					measured, measureMs = 0, 0
+					-- (The page's own OnShow parts, as /cine debug pages times them:
+					-- Options.lua PageShown fills ns.pageRun's look, refresh, fit
+					-- and slowest controls. Run q2778: the first Minimap open was
+					-- 19399 ms in this call, its name measures 10 ms of it.)
+					local split = { name = page, started = debugprofilestop() }
+					ns.pageRun = split
+					local s = debugprofilestop()
+					ns.OpenOptions(page)
+					local call = debugprofilestop() - s
+					if ns.pageRun == split then ns.pageRun = nil end
+					local n, nMs = measured, measureMs
+					r:Sleep(0) -- (the frame it's drawn in: the game's side of it)
+					local frame = debugprofilestop() - s
+					local inShow = (split.look or 0) + (split.refresh or 0) + (split.fit or 0)
+					r:Log(("%s: open call %.0f ms (%d name(s) measured, %.0f ms), to the next frame %.0f ms"):format(
+						page, call, n, nMs, frame))
+					r:Log(("  its OnShow: look %s, refresh %s (controls %s; slowest: %s), fit %s; outside it %.0f ms"):format(
+						split.look and ("%.0f"):format(split.look) or "-", split.refresh and ("%.0f"):format(split.refresh) or "-",
+						tostring(split.controls), split.slowest ~= "" and tostring(split.slowest) or "-",
+						split.fit and ("%.0f"):format(split.fit) or "-", call - inShow))
+					if frame > worst then worst, worstPage = frame, page end
+					r:Sleep(0.5)
+				end
+			end
+			ns.DotNameSize = size
+			r:Verdict(worst < 1000, ("the slowest open to its next frame: %s, %.0f ms (under 1 s wanted)"):format(
+				tostring(worstPage), worst))
 		end },
 	},
 })

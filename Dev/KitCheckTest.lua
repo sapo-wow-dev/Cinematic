@@ -92,23 +92,26 @@ ns.TestKit.Define({
 		-- The box under a popup with our secure Reload cover: placed at its
 		-- spot, not anchored to it (hung on it, a fight locked the box and
 		-- every countdown resize was blocked, x71 in addon kit run q1eb0).
+		-- (Through ns.ShowPopup, as every popup of ours: with Forever's gamepad
+		-- UI on, the game's StaticPopup_Show from here left the game's bindings
+		-- blamed on us till /reload, SetPreferredGamepadInteractTarget forbidden
+		-- in this step and in the next tests' Settings opens, queue run
+		-- 2026-12-10 15:29; errors/known.lua gamepad-popup-from-test-code.)
 		{ key = "popupbox", title = "the box under a Reload popup, not hung on it", run = function(r)
 			StaticPopupDialogs.CINEMATIC_KITCHECK_POPUP = {
 				text = "Test kit check: a popup like the Reload one (it closes by itself)",
 				button1 = rawget(_G, "OKAY") or "Okay", cineReload = 1, -- (the secure cover laid over it, on Forever)
 				timeout = 0, whileDead = true, hideOnEscape = true,
 			}
-			StaticPopup_Show("CINEMATIC_KITCHECK_POPUP")
+			ns.ShowPopup("CINEMATIC_KITCHECK_POPUP")
 			ns.PadTestBox("Test kit check", "the box under a popup")
 			r:Sleep(0.6) -- (Place runs from its OnUpdate every 0.25 s)
 			local box = ns.padTestBox
-			local popup
-			for i = 1, (_G.STATICPOPUP_NUMDIALOGS or 4) do
-				local dialog = _G["StaticPopup" .. i]
-				if dialog and dialog:IsShown() and dialog.which == "CINEMATIC_KITCHECK_POPUP" then popup = dialog end
-			end
+			local popup = ns.PopupVisible("CINEMATIC_KITCHECK_POPUP")
+			r:Log(("popup: %s (gamepad UI %s)"):format(popup and (popup:GetName() or "a frame") or "none",
+				tostring(ns.GamepadUIOn and ns.GamepadUIOn())))
 			if not (box and popup) then
-				StaticPopup_Hide("CINEMATIC_KITCHECK_POPUP")
+				ns.HidePopup("CINEMATIC_KITCHECK_POPUP")
 				return r:Fail(("no box (%s) or no popup (%s)"):format(tostring(box ~= nil), tostring(popup ~= nil)))
 			end
 			local _, relativeTo = box:GetPoint(1)
@@ -117,7 +120,8 @@ ns.TestKit.Define({
 			r:Log(("box anchored to %s, anchoring restricted %s, popup bottom to box top %.1f px"):format(
 				relativeTo and (relativeTo:GetName() or "a frame") or "nil", tostring(restricted), gap))
 			r:Shot("the box under the popup")
-			StaticPopup_Hide("CINEMATIC_KITCHECK_POPUP")
+			ns.HidePopup("CINEMATIC_KITCHECK_POPUP")
+			r:Verdict(not ns.PopupVisible("CINEMATIC_KITCHECK_POPUP"), "the popup closed")
 			r:Verdict(relativeTo == UIParent, "the box is anchored to the screen, not the popup")
 			r:Verdict(not restricted, "the box's anchoring isn't restricted")
 			r:Verdict(gap > 0 and gap < 40 * box:GetEffectiveScale(), "the box sits just under the popup")

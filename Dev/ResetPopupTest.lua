@@ -67,6 +67,10 @@ end
 ns.TestKit.Define({
 	name = "resetpopup",
 	key = "resetPopupTest",
+	-- (The game's own popups, one shown from here: with the gamepad UI on it'd
+	-- leave the game's bindings blamed on us till /reload, every later test
+	-- too; known.lua gamepad-popup-from-test-code. Ours are our own window then.)
+	gamepad = false,
 	title = "Reset popups open in one spot",
 	about = "the Delete everything confirm opens where Reset Cinematic? was, nothing to do, nothing reset",
 	context = function()
@@ -85,7 +89,7 @@ ns.TestKit.Define({
 			local first = ShowFirst(r)
 			if not first then return r:Fail("Reset Cinematic? didn't open") end
 			local t1, m1, n1 = Place(first)
-			StaticPopup_Show(SECOND)
+			StaticPopup_Show(SECOND) -- dont-ok: gamepad-popup-from-test-code (the game's stacking, on purpose; gamepad = false)
 			r:Sleep(0.3)
 			local second = FindPopup(SECOND)
 			local t2, m2, n2

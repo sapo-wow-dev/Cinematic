@@ -77,7 +77,9 @@ local function Popup(r, pos)
 	if not logFrom then NewErrors() end -- (a run of this step alone: errors from now)
 	local entry = POPUPS[pos]
 	-- (Shown first: some are made only as they're shown, the "Reload now?" one.)
-	if entry.show then entry.show() elseif StaticPopupDialogs[entry.which] then StaticPopup_Show(entry.which) end
+	-- (ns.ShowPopup, as ours are: the game's own from here, with the gamepad UI
+	-- on, left the game's bindings blamed on us; known.lua gamepad-popup-from-test-code.)
+	if entry.show then entry.show() elseif StaticPopupDialogs[entry.which] then ns.ShowPopup(entry.which) end
 	local info = StaticPopupDialogs[entry.which]
 	if not info then return r:Fail(("popup %d %s: not made"):format(pos, entry.which)) end
 	r:Log(("popup %d %s (button %s reloads)"):format(pos, entry.which, tostring(info.cineReload)))

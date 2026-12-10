@@ -358,6 +358,10 @@ end
 ns.TestKit.Define({
 	name = "profileparts",
 	key = "profilePartsTest",
+	-- (The game's own popup, the Edit Mode box shown from here: with the
+	-- gamepad UI on it'd leave the game's bindings blamed on us till /reload,
+	-- every later test too; known.lua gamepad-popup-from-test-code.)
+	gamepad = false,
 	title = "Profiles leave out Visions, Cameras and Style",
 	about = "Auto-Hide UI leaves Visions + Cameras out, Balanced loads them: two clicks on Reload UI",
 	settings = { "fadeUI" },
@@ -583,7 +587,7 @@ ns.TestKit.Define({
 			r:Sleep(0.5)
 			local highTop = WindowHigh()
 			r:Sleep(0.2)
-			StaticPopup_Show("CINEMATIC_LAYOUT_RELOAD")
+			StaticPopup_Show("CINEMATIC_LAYOUT_RELOAD") -- dont-ok: gamepad-popup-from-test-code (the game's own box; gamepad = false)
 			r:Sleep(0.5)
 			local editBox = Popup("CINEMATIC_LAYOUT_RELOAD")
 			r:Verdict(editBox ~= nil, "the Edit Mode box is up")

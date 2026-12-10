@@ -55,7 +55,10 @@ ns.TestKit.Define({
 			secret = secret or MakeSecret()
 			if not secret then return NoSecret(r) end
 			local before = #(ns.db and ns.db.log or {})
-			local fine, err = pcall(ns.ReportError, secret, "test stack", false)
+			-- (An ERROR line in the log on purpose, the one this step looks for:
+			-- known.lua's secreterror-test-on-purpose (accepted) knows it by this
+			-- stack, so the queue's error sweep doesn't claim it.)
+			local fine, err = pcall(ns.ReportError, secret, "test stack: /cine debug secreterror, on purpose", false)
 			local logged
 			for i = before + 1, #(ns.db and ns.db.log or {}) do
 				local line = ns.db.log[i]

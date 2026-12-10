@@ -448,6 +448,8 @@ by [C]: in function 'SetCVar' < [Blizzard_SharedXMLBase/CvarUtil.lua]:13 < ...[C
     match = {
       all = { "SetPreferredGamepadInteractTarget" },
       any = { "StaticPopupGamepad.lua", "StaticPopup_OnHide", "HandlePopupHide" },
+      -- (A test's popup: gamepad-popup-from-test-code.)
+      none = { "/Dev/" },
     },
     why = {
       call = "SetPreferredGamepadInteractTarget in GamepadMainActionBarFrame:UpdateInteractIcons (MainActionBarFrame.lua:373)",
@@ -467,6 +469,104 @@ by [C]: in function 'SetCVar' < [Blizzard_SharedXMLBase/CvarUtil.lua]:13 < ...[C
 [Blizzard_StaticPopup/StaticPopupGamepad.lua]:260: in function <...e/AddOns/Blizzard_StaticPopup/StaticPopupGamepad.lua:226>
 [Blizzard_StaticPopup/StaticPopup.lua]:663: in function 'StaticPopup_OnHide']],
     source = "test queue q97e3 (padclose popup), found asking where else the minimap menu's error could happen",
+  },
+  {
+    id = "gamepad-popup-from-test-code",
+    status = "fixed",
+    title = "Forever gamepad UI: a test's own StaticPopup closed from the test kit, SetPreferredGamepadInteractTarget forbidden, then every later binding change of that session too",
+    match = {
+      all = { "SetPreferredGamepadInteractTarget", "/Dev/" },
+      any = { "StaticPopupGamepad.lua", "StaticPopup_OnHide", "HandlePopupHide" },
+    },
+    why = {
+      call = "SetPreferredGamepadInteractTarget in GamepadMainActionBarFrame:UpdateInteractIcons (MainActionBarFrame.lua:373)",
+      caller = "Dev/KitCheckTest.lua step popupbox: StaticPopup_Hide(\"CINEMATIC_KITCHECK_POPUP\") from the kit's coroutine (TestKit.lua Resume) > StaticPopup_OnHide > FrameControlsManager FrameHidden > DeactivateBindingGroup > RemoveSet",
+      path = "the step showed the game's popup itself (StaticPopup_Show) to check the test box sits under it, with Forever's gamepad UI on: the popup's bindings went on the gamepad stack from our code",
+      rule = "forever.gamepad.staticpopup-from-addon-taints-bindings: the game's popup shown by an addon, with the gamepad UI on, has its close blamed on the addon and leaves currentCoreBindingActive tainted till /reload (gamepad-bindings-blamed-after-taint: the next tests' Settings opens and the spellbook's focus, same session)",
+      pattern = "a Dev/ test calling StaticPopup_Show: gamepad-popup-from-our-code's fix moved the addon to ns.ShowPopup, but its check let Dev/ through, so the tests kept the game's popup",
+    },
+    dont = "In a test, show popups with ns.ShowPopup / ns.HidePopup / ns.PopupVisible, as the addon does. A test that needs the game's own popup (its placement, its reload) declares gamepad = false and marks the line -- dont-ok: gamepad-popup-from-test-code.",
+    check = { pattern = [[StaticPopup_Show\(]], allow = { "QoL/Reload.lua", "Tools/" } },
+    fix = "2026-12-10: KitCheckTest popupbox and ReloadCoverTest show through ns.ShowPopup (our window with the gamepad UI on, the game's otherwise); reloadpaths, resetpopup and profileparts need the game's own popup: gamepad = false, their lines dont-ok. Proven by /cine debug kitcheck popupbox in the queue",
+    engine = { "forever.gamepad.staticpopup-from-addon-taints-bindings" },
+    seen = { "2026-12-10" },
+    example = [[forbidden: CinematicDev: SetPreferredGamepadInteractTarget() (out of combat) [in kitcheck step 6/8 popupbox]
+[Blizzard_GamepadActionBars/MainActionBarFrame.lua]:373: in function 'UpdateInteractIcons'
+[Blizzard_GamepadSharedUtility/InputBindingStack/InputBindingManager.lua]:190: in function 'RemoveSet'
+[Blizzard_GamepadSharedUtility/InputBindingStack/BindingSetFactory.lua]:254: in function 'DeactivateBindingGroup'
+[Blizzard_StaticPopup/StaticPopup.lua]:663: in function 'StaticPopup_OnHide'
+[Blizzard_StaticPopup_Game/GameDialog.lua]:767: in function <AddOns/Blizzard_StaticPopup_Game/GameDialog.lua:766>
+[CinematicDev/Dev/TestKit.lua]:1507: in function 'Resume']],
+    source = "test queue run 2026-12-10 15:29 (Forever), kitcheck step 6 popupbox; claimed by the queue's error sweep",
+  },
+  {
+    id = "gamepad-bindings-blamed-after-taint",
+    status = "fixed",
+    title = "Forever gamepad UI: the game's own binding changes (Settings opening, the spellbook's focus) forbidden SetPreferredGamepadInteractTarget, blamed on Cinematic, after an earlier taint that session",
+    match = {
+      all = { "SetPreferredGamepadInteractTarget" },
+      any = { "function 'ActivateBindingGroup'", "SetUIFocusState" },
+      none = { "StaticPopup_OnHide", "StaticPopupGamepad.lua", "HandlePopupHide", "Blizzard_Menu/Menu.lua" },
+    },
+    why = {
+      call = "SetPreferredGamepadInteractTarget in GamepadMainActionBarFrame:UpdateInteractIcons (MainActionBarFrame.lua:373), on every binding stack change",
+      caller = "none of its own: SettingsPanel:Open > ActivateBindingGroup (a test's Settings open), or FrameControlsManager SetUIFocusState > DeactivateBindingGroup (the spellbook's focus, game code only)",
+      path = "earlier in the same session something of ours put the game's bindings on the gamepad stack (2026-12-10: kitcheck's popup, gamepad-popup-from-test-code, 37 s and 82 s before, no /reload between)",
+      rule = "forever.gamepad.staticpopup-from-addon-taints-bindings: currentCoreBindingActive stays tainted till /reload, so every later stack change is blamed on the addon, whoever makes it",
+      pattern = "a first taint of the gamepad binding stack (the game's popup or menu opened from our code with the gamepad UI on); these are its echoes",
+    },
+    dont = "Don't fix these where they show: find the session's FIRST SetPreferredGamepadInteractTarget forbidden (its stack names our popup or menu) and fix that one; a /reload clears these.",
+    fix = "2026-12-10: nothing of their own; the first taint fixed (gamepad-popup-from-test-code). Seen again = look for an earlier taint in that session",
+    engine = { "forever.gamepad.staticpopup-from-addon-taints-bindings" },
+    seen = { "2026-12-10" },
+    example = [[forbidden: CinematicDev: SetPreferredGamepadInteractTarget() (out of combat) [in selftextpage step 10/16 page]
+[Blizzard_GamepadActionBars/MainActionBarFrame.lua]:373: in function 'UpdateInteractIcons'
+[Blizzard_GamepadSharedUtility/InputBindingStack/InputBindingManager.lua]:164: in function 'AddBindingSet'
+[Blizzard_GamepadSharedUtility/InputBindingStack/BindingSetFactory.lua]:247: in function 'ActivateBindingGroup'
+[Blizzard_Settings_Shared/Blizzard_SettingsPanel.lua]:307: in function 'Open'
+[Blizzard_Settings_Shared/Blizzard_SettingsPanel.lua]:314: in function 'OpenToCategory'
+[CinematicDev/Dev/TestKit.lua]:1507: in function 'Resume']],
+    source = "test queue run 2026-12-10 15:29-15:30 (Forever): selftextpage step page, then bookgroup (FrameControlsManager SetUIFocusState), after kitcheck's popup",
+  },
+  {
+    id = "secreterror-test-on-purpose",
+    status = "accepted",
+    title = "The secreterror test's own ERROR line, \"(error text kept secret by the game)\", made on purpose",
+    match = {
+      all = { "kept secret by the game", "test stack" },
+    },
+    why = {
+      call = "ns.ReportError(secret text, \"test stack...\") in Dev/SecretErrorTest.lua step 3 report",
+      caller = "the test itself: it hands the error catcher a secret string made from your (secret) mana",
+      path = "step 3 checks a secret error is logged under the plain stand-in line, so it makes one; the queue's error sweep reads every ERROR line and claimed it",
+      rule = "an error text can be secret on Forever (another addon's, relayed); the catcher must log a stand-in, never read it",
+      pattern = "a test that writes an error line on purpose to check how it's logged",
+    },
+    dont = "Don't take this line out of the test: it's what step 3 checks. A real secret error has a real stack, never \"test stack\".",
+    fix = "accepted 2026-12-10: on purpose; known by its stack (\"test stack: /cine debug secreterror, on purpose\"), so the sweep skips it",
+    seen = { "2026-12-10" },
+    example = [[ERROR: (error text kept secret by the game)
+test stack: /cine debug secreterror, on purpose]],
+    source = "test queue run 2026-12-10 15:24 (Forever), secreterror step 3; claimed by the queue's error sweep",
+  },
+  {
+    id = "script-limit-minimap-page",
+    status = "open",
+    title = "Forever: \"insecure scripts exceeded execution limit for addon CinematicDev\" at Diagnostics.lua:-1, x21, in one 19 s frame as the Minimap settings page opened",
+    match = {
+      all = { "insecure scripts exceeded execution limit" },
+    },
+    why = {
+      call = "the game's time limit for addon scripts in one frame: once over it, each of our scripts that runs is stopped with this error (21 that frame)",
+      caller = "the stopped ones are our update loops: every ns.SetOnUpdate loop runs in Diagnostics.lua's Protect wrapper, hence \"Diagnostics.lua:-1\"; the frame's time went before them, in the kit's ns.OpenOptions(\"Minimap\") (stylelinks step 3, right after Tooltips; its verdict came after, so that call finished)",
+      path = "stylelinks step 3 forward opens each settings page; Minimap's open was one 19437 ms frame (wiggle freeze line, 15:28:42), the other pages 1-1.3 s each in that session",
+      rule = "not known yet: offline the same open (gamepad UI on) is 1.2M Lua instructions with no loop, so the time is in game calls. Ruled out: the Dot names list's tooltip name measures (q2778: 294 measures, 10 ms of a 19399 ms first open). Reproduced twice (q2778 19.4 s, q529a 14.0 s), first open only (later ones 0.3-0.8 s); a later open's split (q529a) had 25 ms in the page's OnShow and 293 ms outside it",
+      pattern = "not known yet: where outside the page's own OnShow the first open spends it (the Settings window, the game's gamepad navigation over the page's new frames?); Tools/tests/script-limit-minimap.md has the runs and the next probe",
+    },
+    dont = "Don't read the file in this error as the cause: it's whichever loop of ours ran after the frame's time was spent. Look for the long frame (wiggle freeze / profiler) before it.",
+    seen = { "2026-12-10" },
+    example = [[Interface/AddOns/CinematicDev/Diagnostics.lua:-1: insecure scripts exceeded execution limit for addon CinematicDev]],
+    source = "test queue run 2026-12-10 15:28 (Forever), stylelinks step 3 forward; claimed by the queue's error sweep",
   },
   {
     id = "settings-list-tainted-escape-options",

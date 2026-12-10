@@ -161,7 +161,7 @@ local function OldPopup()
 		text = "Reload test: the old popup (OnAccept = ReloadUI).", button1 = RELOADUI or "Reload",
 		OnAccept = ReloadUI, timeout = 0, whileDead = true,
 	}
-	StaticPopup_Show("CINEMATIC_RELOADTEST_OLD")
+	StaticPopup_Show("CINEMATIC_RELOADTEST_OLD") -- dont-ok: gamepad-popup-from-test-code (the game's own, on purpose; gamepad = false)
 end
 
 local STEPS = {
@@ -222,7 +222,7 @@ local STEPS = {
 	end },
 	{ key = "language", title = "the language popup", proven = POPUP_PROVEN, run = function(r)
 		RunPopup(r, "language", "the language popup", "CINEMATIC_LANGUAGE_RELOAD",
-			function() StaticPopup_Show("CINEMATIC_LANGUAGE_RELOAD") end, 1)
+			function() StaticPopup_Show("CINEMATIC_LANGUAGE_RELOAD") end, 1) -- dont-ok: gamepad-popup-from-test-code (gamepad = false)
 	end },
 	{ key = "turnoff", title = "Turn off and reload (kept on for the test)", proven = POPUP_PROVEN, run = function(r)
 		RunPopup(r, "turnoff", "Turn off and reload (kept on for the test)", "CINEMATIC_TURN_OFF",
@@ -230,7 +230,7 @@ local STEPS = {
 	end },
 	{ key = "reset", title = "Reset Cinematic > Reset Settings (nothing reset)", proven = POPUP_PROVEN, run = function(r)
 		RunPopup(r, "reset", "Reset Cinematic > Reset Settings (nothing reset)", "CINEMATIC_ADDON_RESET",
-			function() StaticPopup_Show("CINEMATIC_ADDON_RESET") end, 3, function() ns.Reload() end)
+			function() StaticPopup_Show("CINEMATIC_ADDON_RESET") end, 3, function() ns.Reload() end) -- dont-ok: gamepad-popup-from-test-code (gamepad = false)
 	end },
 	{ key = "ask", title = "the Reload now? popup (solo's)", proven = POPUP_PROVEN, run = function(r)
 		RunPopup(r, "ask", "the Reload now? popup (solo's)", "CINEMATIC_RELOAD_NOW",
@@ -264,6 +264,10 @@ end)
 ns.TestKit.Define({
 	name = "reloadpaths",
 	key = "reloadPaths",
+	-- (The game's own popups, shown from here: with the gamepad UI on they'd
+	-- leave the game's bindings blamed on us till /reload, every later test
+	-- too; known.lua gamepad-popup-from-test-code.)
+	gamepad = false,
 	title = "Reload paths",
 	about = "each of our reloads reloads or is blocked, one reload a step (full: the proven ones too)",
 	files = { "QoL/Reload.lua", "Core.lua" },
