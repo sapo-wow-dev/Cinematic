@@ -447,6 +447,7 @@ Dev\BuffFadeTest.lua
 Dev\BuffPeekDebuffTest.lua
 Dev\SpokenTest.lua
 Dev\ChatRevealTest.lua
+Dev\SpellbookGroupTest.lua
 Dev\ChatDefaultTest.lua
 Dev\ChatTabTest.lua
 Dev\ChatLinesTest.lua

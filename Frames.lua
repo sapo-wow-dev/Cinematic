@@ -3011,6 +3011,34 @@ end
 function ns.SpellbookBarsUp(key)
 	return ns.SPELLBOOK_BARS[key] and ns.SpellbookOpen() or false
 end
+-- Whether a Mouseover group comes up whole with them: one holding an action
+-- bar row above (the Action bars group: the bar art, micro menu, bags and XP
+-- bar with the buttons, as hovering the bars brings them). The frames' pass
+-- brings these groups up; /cine why asks ns.SpellbookRowUp.
+function ns.SpellbookGroup(group)
+	local members = group.members
+	if not members then return false end
+	for i = 1, #members do
+		if ns.SPELLBOOK_BARS[members[i]] then return true end
+	end
+	return false
+end
+-- A row up now for that: an action bar row, or one in such a group (none
+-- with the Mouseover groups page off, as for the mouse).
+function ns.SpellbookRowUp(key, fighting)
+	if not ns.SpellbookOpen() then return false end
+	if ns.SPELLBOOK_BARS[key] then return true end
+	if not ns.PageOn("mouseover") then return false end
+	local offWhen = fighting and "calm" or "combat"
+	for _, group in ipairs(ns.GetHoverGroups()) do
+		if not group.off and group.when ~= offWhen and ns.SpellbookGroup(group) then
+			for _, member in ipairs(group.members) do
+				if member == key then return true end
+			end
+		end
+	end
+	return false
+end
 -- The Standard Frames page's sections (page) for the rows not given one
 -- above. (Kept in the order above within each.)
 local ROW_SECTIONS = {
@@ -16345,6 +16373,21 @@ function ns.UpdateFrames(cinematic, elapsed)
 						tickTables.groupsUp[group] = true
 						if key == "ping" then pinged[member] = true end
 					end
+				end
+			end
+		end
+	end
+	-- (Show while the spellbook is open, Action bars tab: the whole Mouseover
+	-- group of its action bar rows comes up with them, bar art, micro menu,
+	-- bags and XP bar too, as hovering the bars brings it. The user,
+	-- 2026-12-10: on their own Edit Mode layout only the bare buttons came up.
+	-- Only while the window is open: 4 frame reads a pass, nothing made.)
+	if cinematic and #hoverGroups > 0 and ns.SpellbookOpen() then
+		for _, group in ipairs(hoverGroups) do
+			if not group.off and group.when ~= offWhen and ns.SpellbookGroup(group) then
+				tickTables.groupsUp[group] = true
+				for _, member in ipairs(group.members) do
+					triggered[member], auraOnly[member] = true, nil
 				end
 			end
 		end

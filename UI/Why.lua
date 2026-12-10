@@ -399,7 +399,7 @@ function ColumnsOf(key, out, always, anyFight, page)
 	local fighting = Fighting() or calm
 	local facts = ns.RuleFacts(fighting)
 	local text = ns.db.frameRules and ns.db.frameRules[key]
-	if ns.SpellbookBarsUp and ns.SpellbookBarsUp(key) then
+	if ns.SpellbookRowUp and ns.SpellbookRowUp(key, fighting) then
 		Add(out, "on", L["The spellbook or macros window is open (Show while the spellbook is open)"], page)
 	end
 	if ns.RuleTest(key) then
