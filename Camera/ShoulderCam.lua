@@ -822,9 +822,14 @@ function drive.tilt.Pad(height, k, zoom)
 end
 -- Paused by one of our cameras: PauseReason gave its name, the event's
 -- camera (ns.ActiveEvent) or the one playing (ns.activeCam). Only asked while
--- paused, each POLL.
+-- paused, each POLL. A flight path never (it eases, our flight camera on it
+-- or not); you dead with our death camera playing does (the pause says
+-- "dead", the camera "death"): the user, 2026-12-10, "Flight eases, death
+-- cuts". (Cost: two compares more, no garbage.)
 function drive.tilt.OurCamera(reason)
-	if reason == ns.activeCam then return true end
+	if reason == "flight" then return false end
+	local playing = ns.activeCam
+	if reason == playing or (reason == "dead" and playing == "death") then return true end
 	return ns.ActiveEvent ~= nil and select(2, ns.ActiveEvent()) == reason
 end
 -- How far in the tilt is, 0 to 1, from the offset's share (blend): the same,
@@ -3750,7 +3755,9 @@ function ns.ApplyShoulderCam()
 			-- the pad's words, no string made per call.
 			-- (But not for one of our cameras (the checkup of 20c59257): the
 			-- tilt given back at once as it starts, as before, so its opening
-			-- frames aren't tilted. Its end eases back in from the tilt-off pad
+			-- frames aren't tilted; our death camera too, while a flight path
+			-- eases out as any pause, our flight camera on it or not
+			-- (drive.tilt.OurCamera, the user 2026-12-10). Its end eases back in from the tilt-off pad
 			-- over what's left of the offset's way in (drive.tilt.Share): a
 			-- short camera, the offset 84% in still, came back at pad 0.23 in
 			-- one write, run q878e.)
