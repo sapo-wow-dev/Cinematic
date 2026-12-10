@@ -522,8 +522,8 @@ local function PutBack(extra)
 	if Value(extra.cineWas) == false and ns.IsCineModeOn and ns.IsCineModeOn() and Cinematic_ToggleCineMode then
 		pcall(Cinematic_ToggleCineMode)
 	end
-	if extra.pratEnabled and C_AddOns and C_AddOns.DisableAddOn then
-		pcall(C_AddOns.DisableAddOn, "Prat-3.0")
+	if type(extra.addonsEnabled) == "table" and C_AddOns and C_AddOns.DisableAddOn then
+		for _, addon in ipairs(extra.addonsEnabled) do pcall(C_AddOns.DisableAddOn, addon) end
 		if C_AddOns.SaveAddOns then pcall(C_AddOns.SaveAddOns) end
 	end
 	-- (Round I: the main tab's channels back, the spam tab closed.)
@@ -571,24 +571,69 @@ local steps = {
 	-- (prat: Prat-3.0 on for the rounds after it, as a player's /cine log had
 	-- it (2026-12-10). Run qb4d3 ran I without it: it was off for every
 	-- character. Turned on here, one Reload, off again when the test ends.)
-	{ key = "prat", title = "Prat-3.0 loaded", run = function(r)
+	-- (Since 2026-12-10 also the player's other addons that touch chat at
+	-- all: BetterBlizzFrames (chat filters, none on channels) and LFG - How
+	-- It Should Be (whispers only), as their /cine log had them.)
+	{ key = "prat", title = "Prat-3.0 and the player's chat addons loaded", run = function(r)
 		local addons = C_AddOns
 		if not (addons and addons.GetAddOnInfo and addons.EnableAddOn) then
 			return r:Skip("no C_AddOns on this client")
 		end
-		local name, _, _, _, reason = addons.GetAddOnInfo("Prat-3.0")
-		if not name then return r:Skip("Prat-3.0 isn't installed for this client (" .. tostring(reason) .. ")") end
-		if addons.IsAddOnLoaded("Prat-3.0") then
-			return r:Pass("Prat-3.0 loaded: " .. tostring(addons.GetAddOnMetadata and addons.GetAddOnMetadata("Prat-3.0", "Version")))
+		local want = { "Prat-3.0", "BetterBlizzFrames", "LFG - How It Should Be" }
+		local loaded, off, missing = {}, {}, {}
+		for _, addon in ipairs(want) do
+			local name = addons.GetAddOnInfo(addon)
+			if not name then
+				missing[#missing + 1] = addon
+			elseif addons.IsAddOnLoaded(addon) then
+				loaded[#loaded + 1] = addon .. " " .. tostring(addons.GetAddOnMetadata and addons.GetAddOnMetadata(addon, "Version"))
+			else
+				off[#off + 1] = addon
+			end
+		end
+		if #missing > 0 then r:Log("not installed here: " .. table.concat(missing, ", ")) end
+		if #off == 0 then
+			return r:Verdict(#loaded > 0, "loaded: " .. table.concat(loaded, ", "))
 		end
 		-- (No character argument, then SaveAddOns: rule forever.addons.enable-no-character.)
-		addons.EnableAddOn("Prat-3.0")
+		for _, addon in ipairs(off) do addons.EnableAddOn(addon) end
 		if addons.SaveAddOns then pcall(addons.SaveAddOns) end
-		r:Keep("pratEnabled", true)
-		r:WaitFor("Click Reload. Prat-3.0 comes on for this test and goes off again when it ends.",
+		r:Keep("addonsEnabled", off)
+		r:WaitFor(("Click Reload. %s come on for this test and go off again when it ends."):format(table.concat(off, ", ")),
 			{ buttons = { { kind = "reload" } }, check = function() return false end })
 	end },
 	{ key = "I", title = "round I", run = Round("I") },
+	-- (K: each joined channel's row as the game reads it now. Papyrus's and
+	-- our French Channels page showed Général ticked Always with no rule and
+	-- a green dot, while the saved file held ["chan:Général"] = "not city"
+	-- (2026-12-10). Which one decides?)
+	{ key = "K", title = "each channel row's rule, live", run = function(r)
+		local inCity = ns.IsInCity and ns.IsInCity()
+		local values, n, bad = { GetChannelList() }, 0, {}
+		local i = 1
+		while i <= #values do
+			local number, name = values[i], values[i + 1]
+			if type(number) == "number" and type(name) == "string" then
+				n = n + 1
+				local key = ns.ChannelRowKey(name)
+				local rule = ns.db.frameRules[key]
+				local rowName, on = ns.ChatChannelRowNow(number, name, number .. ". " .. name)
+				local test = ns.RuleTest and ns.RuleTest(key)
+				r:Log(("K %d. %s (bytes %s): row %s, key %q, rule %q, compiled %s, ticked %s, on now %s, in a city %s, default rule %q")
+					:format(number, name, (name:gsub(".", function(c) return ("%02x"):format(c:byte()) end)),
+					tostring(rowName), key, tostring(rule), tostring(test ~= nil), tostring(ns.IsChannelPeekOn(name)),
+					tostring(on), tostring(inCity), tostring(ns.RULE_DEFAULTS[key])))
+				-- (A rule that reads, yet the row's on in a city: the page would
+				-- say so too. The point is the pair, logged above.)
+				if type(rule) == "string" and rule:find("city") and inCity and on then bad[#bad + 1] = name end
+				i = i + ((type(values[i + 2]) == "boolean") and 3 or 2)
+			else
+				i = i + 1
+			end
+		end
+		r:Verdict(n > 0 and #bad == 0, ("K: %d channels read; rows on in a city despite a city rule: %s")
+			:format(n, #bad > 0 and table.concat(bad, ", ") or "none"))
+	end },
 	-- (J: the player's "some lines show, some don't" with real chat. Round I's
 	-- spam tab kept selected for 30 seconds in a city; every real line that
 	-- lands in it must come up, as its own line or the window. Needs round I
