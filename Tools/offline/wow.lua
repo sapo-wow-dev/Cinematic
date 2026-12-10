@@ -475,6 +475,19 @@ function M.Install(client)
 		floor = math.floor, ceil = math.ceil, abs = math.abs, max = math.max, min = math.min, sqrt = math.sqrt,
 		random = math.random, fastrandom = math.random,
 		C_Timer = { After = function() end, NewTicker = function() return Stub end, NewTimer = function() return Stub end },
+		-- (The game's calendar with no events today, shaped as the game's:
+		-- Holidays.lua compares GetNumDayEvents' count, and the catch-all stub's
+		-- answer errored the sweep's Holiday moods line, 2026-12-10. Tests with
+		-- holidays put their own in, Tools/offline/holidaymoods.lua.)
+		C_Calendar = {
+			OpenCalendar = function() end,
+			GetMonthInfo = function() return { year = 2026, month = 12, numDays = 31, firstWeekday = 3 } end,
+			GetNumDayEvents = function() return 0 end,
+			GetDayEvent = function() return nil end,
+		},
+		C_DateAndTime = { GetCurrentCalendarTime = function()
+			return { year = 2026, month = 12, monthDay = 15, weekday = 3, hour = 12, minute = 0 }
+		end },
 		C_AddOns = {
 			IsAddOnLoaded = function() return false end,
 			GetAddOnEnableState = function() return 0 end,
