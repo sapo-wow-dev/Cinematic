@@ -864,10 +864,19 @@ drive.tilt.DROP = { { 4, 3.9, -2.9, -9.5 }, { 8, 25.6, 19.1, 12.5 }, { 15, 37.7,
 -- action bars at the bottom, plus Lowest point (shoulderCamFramesFloor, UI
 -- units, + up). A fixed 80 units first: on a 3440x1440 screen at UI scale
 -- 0.64 (2250 units tall) that was 51 px, and the PRD sat over your legs at
--- 25%, run qec03. The bars: the game's and FlareUI's own (7.3.4), shown,
--- their bottom in the screen's lower half (as CenterPanels.lua's rolls).
+-- 25%, run qec03. The bars: the game's, its vehicle bar (OverrideActionBar)
+-- and FlareUI's own (7.3.4), shown, their bottom in the screen's lower half
+-- (as CenterPanels.lua's rolls); and an action bar addon's standing in for
+-- the Main bar and the Bottom left and right bars (BAR_ROWS: the names its
+-- Support file gives those rows, ns.rowStandIns, AddonSupport.lua), so with
+-- Bartender4, ElvUI or EllesmereUI hiding the game's bars the frames stop on
+-- theirs, not at the screen's bottom (audit 2026-12-10). Not the vehicle
+-- leave button's holder those rows name too (NOT_BARS): ElvUI's stays shown.
 drive.tilt.BARS = { "MainActionBar", "MainMenuBar", "MultiBarBottomLeft", "MultiBarBottomRight",
-	"FlareUI_ActionBar1", "FlareUI_ActionBar2", "FlareUI_ActionBar3" }
+	"OverrideActionBar", "FlareUI_ActionBar1", "FlareUI_ActionBar2", "FlareUI_ActionBar3" }
+drive.tilt.BAR_ROWS = { "mainbar", "bottomleft", "bottomright" }
+drive.tilt.NOT_BARS = { BT4BarVehicle = true, VehicleLeaveButtonHolder = true }
+drive.tilt.NO_BARS = {}
 -- A number a frame gives, plain, or nil (secret, restricted, none).
 function drive.tilt.Plain(value)
 	if type(value) ~= "number" or (issecretvalue and issecretvalue(value)) then return nil end
@@ -882,16 +891,28 @@ function drive.tilt.Edge(frame, top)
 	scale = okScale and drive.tilt.Plain(scale)
 	return scale and edge * scale / UIParent:GetEffectiveScale() or nil
 end
+-- top, or the bar's top if it's higher, shown, its bottom under middle.
+function drive.tilt.BarTop(name, top, middle)
+	local tilt, bar = drive.tilt, _G[name]
+	if type(bar) == "table" and bar.GetTop and ns.Flag(bar:IsVisible()) then
+		local barTop, barBottom = tilt.Edge(bar, true), tilt.Edge(bar, false)
+		if barTop and barBottom and barBottom < middle and (not top or barTop > top) then return barTop end
+	end
+	return top
+end
 -- The highest top of the bottom action bars shown (UIParent's units), or 0
--- with none: the screen's bottom.
+-- with none: the screen's bottom. (The name lists as they stand, no table
+-- made: no garbage. DaylightUI's rows name each button: 36 more reads.)
 function drive.tilt.BarsTop()
 	local tilt, top = drive.tilt, nil
 	local middle = UIParent:GetHeight() / 2
-	for _, name in ipairs(tilt.BARS) do
-		local bar = _G[name]
-		if type(bar) == "table" and bar.GetTop and ns.Flag(bar:IsVisible()) then
-			local barTop, barBottom = tilt.Edge(bar, true), tilt.Edge(bar, false)
-			if barTop and barBottom and barBottom < middle and (not top or barTop > top) then top = barTop end
+	for _, name in ipairs(tilt.BARS) do top = tilt.BarTop(name, top, middle) end
+	local standIns = ns.rowStandIns
+	if standIns then
+		for _, row in ipairs(tilt.BAR_ROWS) do
+			for _, name in ipairs(standIns[row] or tilt.NO_BARS) do
+				if not tilt.NOT_BARS[name] then top = tilt.BarTop(name, top, middle) end
+			end
 		end
 	end
 	return top or 0
@@ -904,10 +925,16 @@ end
 -- it'll stay, not sliding down from its own; none readable: 0. (Each
 -- follower look: one edge read per frame and two per bar, no garbage.)
 -- (And which frame: the debug's, Dev/ShoulderCamTest.lua's follow step.)
+-- Only frames that go down with the drop (Carries, by the follower): not one
+-- on a nameplate, as Forever's PRD can be. Room takes the drop already on
+-- them off the lowest's bottom; one that stays put grew the room with the
+-- drop, and the floor never held (audit 2026-12-10).
 function drive.tilt.Lowest(frames, shownOnly)
 	local tilt, lowest, which = drive.tilt, nil, nil
+	local carries = tilt.Carries
 	for frame in pairs(frames) do
-		if not shownOnly or (frame.IsVisible and ns.Flag(frame:IsVisible())) then
+		if (not carries or carries(frame))
+			and (not shownOnly or (frame.IsVisible and ns.Flag(frame:IsVisible()))) then
 			local bottom = tilt.Edge(frame, false)
 			if bottom and (not lowest or bottom < lowest) then lowest, which = bottom, frame end
 		end
@@ -4461,6 +4488,12 @@ local function Mover(frame)
 	end
 	moverSeen[frame] = seen
 	return seen
+end
+-- Whether the frame goes down with Vertical offset's drop: moved itself or
+-- riding on one that is, not on a nameplate (drive.tilt.Lowest). (Hangs:
+-- kept for the look, no garbage.)
+function drive.tilt.Carries(frame)
+	return Hangs(frame) ~= "plate"
 end
 
 -- (shift across, lift up, in UI units. False: not moved, a protected frame in a fight.)
