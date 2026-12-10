@@ -1056,10 +1056,14 @@ function ns.CreateTintStylePanel(kit)
 	local holidayNow = Text(holidays, "GameFontHighlightSmall")
 	holidayNow:SetPoint("TOPLEFT", holidayCheck, "BOTTOMLEFT", 4, -2)
 	holidayNow:SetTextColor(0.66, 0.63, 0.59)
+	-- (Moods count only with the page's look on: ns.HolidayMoodsOn, Enable Style
+	-- and this page's switch. Till 2026-12-10 it read the tick alone: "No holiday
+	-- today." with the page off, the holiday not shown.)
 	local function RefreshHolidays(db)
-		local name = db.holidayMoods and ns.HolidayNow and ns.HolidayNow()
+		local on = db.holidayMoods and (not ns.HolidayMoodsOn or ns.HolidayMoodsOn())
+		local name = on and ns.HolidayNow and ns.HolidayNow()
 		holidayNow:SetText(name and L["On now: %s"]:format(name) or
-			(db.holidayMoods and L["No holiday today."] or L["Off."]))
+			(on and L["No holiday today."] or L["Off."]))
 	end
 
 	-- ── Places you've changed ─────────────────────────────────────────────
