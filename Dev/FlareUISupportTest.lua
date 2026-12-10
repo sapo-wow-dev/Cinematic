@@ -938,6 +938,18 @@ ns.TestKit.Define({
 						r:Verdict(alpha < 0.05, ("%s: FlareUI's %s gryphon hidden out of combat (%.2f)"):format(layout.name, side, alpha))
 					end
 				end
+				-- (Its small bars, missed at first: the stance bar stayed up,
+				-- the user 2026-12-10. Each shown one hidden; the rest logged.)
+				for _, name in ipairs({ "FlareUI_StanceBar", "FlareUI_PetBar", "FlareUI_TotemBar", "FlareUI_PossessBar" }) do
+					local bar = _G[name]
+					if bar and ns.Flag(bar:IsVisible()) then
+						any = true
+						local alpha = bar:GetEffectiveAlpha()
+						r:Verdict(alpha < 0.05, ("%s: %s hidden out of combat (%.2f)"):format(layout.name, name, alpha))
+					else
+						r:Log(("    %s: %s"):format(name, bar and "not shown" or "not made"))
+					end
+				end
 				if not any then r:Log("    no FlareUI bar shown in this layout") end
 				-- (Run q1361: bars and gryphons at 0.00, yet a dark empty box
 				-- stayed where they were, bottom middle, in both layouts.)

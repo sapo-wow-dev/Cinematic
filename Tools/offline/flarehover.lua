@@ -181,6 +181,20 @@ for _, side in ipairs({ "Left", "Right" }) do
 	Check(row == ns.HoverRowFor({ name = "SomeBarArt", group = "barart" }), name .. " hovers as the bar art does", row)
 end
 
+-- Its small bars (stance up in CineMode, the user 2026-12-10): stance, pet
+-- and totem bars in the rows of the game's, hovered as them; the possess bar
+-- (no row of ours, as the game's) in the bars group.
+for _, pair in ipairs({ { "stance", "FlareUI_StanceBar", "bars" }, { "pet", "FlareUI_PetBar", "bars" },
+	{ "totems", "FlareUI_TotemBar", "totems" } }) do
+	local key, name, group = pair[1], pair[2], pair[3]
+	Check(RowLists(key, name), ("%s listed in the %s row"):format(name, key))
+	local row = ns.HoverRowFor({ name = name, group = group })
+	Check(row == key, ("%s hovers as the %s row"):format(name, key), row)
+end
+local possessRow = ns.HoverRowFor({ name = "FlareUI_PossessBar", group = "bars" })
+Check(possessRow == ns.HoverRowFor({ name = "PossessActionBar", group = "bars" }),
+	"FlareUI_PossessBar hovers as the game's possess bar", possessRow)
+
 -- The FlareUI test's sweep of what's still drawn where the bars were
 -- (Dev/FlareUISupportTest.lua BandFrames): q1dae stopped on a restricted
 -- frame's GetRect, qb74c on a frame with no effective alpha. A list with each,

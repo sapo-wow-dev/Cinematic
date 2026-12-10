@@ -83,6 +83,15 @@ local ROWS = {
 	{ "bar7", "bars", "FlareUI_ActionBar7" },
 	{ "bar8", "bars", "FlareUI_ActionBar8" },
 	{ "art", "barart", "FlareUI_GryphonLeft", "FlareUI_GryphonRight" },
+	-- Its small bars beside them (ActionBarsSmall.lua: the game's buttons
+	-- moved into frames of its own, the game's bars parked), missed above:
+	-- the stance bar stayed up in CineMode (the user, 2026-12-10). The
+	-- possess bar has no row of ours (the game's fades with the bars group
+	-- only), so the same here.
+	{ "stance", "bars", "FlareUI_StanceBar" },
+	{ "pet", "bars", "FlareUI_PetBar" },
+	{ "totems", "totems", "FlareUI_TotemBar" },
+	{ false, "bars", "FlareUI_PossessBar" },
 }
 
 -- The game's frames its Show choices and damage meter fade.
