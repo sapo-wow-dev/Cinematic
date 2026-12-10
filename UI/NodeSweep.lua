@@ -2670,7 +2670,13 @@ function cursor.QuestWidths(all)
 	if ns.profiling and ns.ProfileCount and spent > 0 then
 		ns.ProfileCount("Minimap sweep: quest texts measured", spent)
 	end
-	if build.at <= build.n then return questWidths end -- (not whole yet: the list in use)
+	if build.at <= build.n then
+		-- (Not whole yet: the list in use, and the rest built ahead from now, not
+		-- at the next quest or group event: after login a dot's ask found it
+		-- partly built and nothing went on, 2026-12-10.)
+		if not (old or all) and WarmQuestWidths then WarmQuestWidths() end
+		return questWidths
+	end
 	-- (Whole: it becomes the list in use; the old one's tables kept for the next build.)
 	for i = build.count + 1, #list do list[i] = nil end
 	questWidths, build.list = list, questWidths
@@ -2682,10 +2688,18 @@ end
 -- Built ahead, a few texts a frame: a second after the log or group changed
 -- (or a fight ended) and out of fights, once a dot has asked this session (a
 -- player whose sweep never asks pays nothing). One timer at a time.
+-- (Only while the sweep's settings are on: the Minimap page and Nearby Dots' own
+-- tick. Till 2026-12-10 one ask was enough, then built on every quest, group
+-- and zone event with the sweep off. The settings alone, not cursor.On's API
+-- reads: cheap on every event.)
 local warmPending = false
+local function SweepWanted()
+	local db = ns.db
+	return db ~= nil and db.minimapNodesByCursor == true and ns.PageOn("handleMinimap") and true or false
+end
 local function WarmStep()
 	warmPending = false
-	if not questWidthsAsked or (ns.perfOld and ns.perfOld.questWidths) then return end
+	if not questWidthsAsked or not SweepWanted() or (ns.perfOld and ns.perfOld.questWidths) then return end
 	if Fighting() then return end -- (PLAYER_REGEN_ENABLED brings it back)
 	cursor.QuestWidths()
 	if not QuestWidthsCurrent(questWidthsFont) then
@@ -2695,7 +2709,7 @@ local function WarmStep()
 end
 cursor.WARM_WAIT = 1 -- (seconds after the change: a kill's log updates come in a burst)
 WarmQuestWidths = function()
-	if warmPending or not questWidthsAsked then return end
+	if warmPending or not questWidthsAsked or not SweepWanted() then return end
 	warmPending = true
 	C_Timer.After(cursor.WARM_WAIT, WarmStep)
 end

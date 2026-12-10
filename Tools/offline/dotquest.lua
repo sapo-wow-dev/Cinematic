@@ -40,6 +40,10 @@ local ns, wow = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc", 
 end)
 local db = ns.db
 db.minimapDotNames = true
+-- (The sweep's settings on, as a player whose sweep asks: UI Manager, its Minimap
+-- page, Nearby Dots' tick. A new install has UI Manager off; the build ahead runs
+-- only with them on since 2026-12-10, Tools/audits/2026-12-10-quest-warm-gates.md.)
+db.handleFrames, db.showInMinimap, db.handleMinimap, db.minimapNodesByCursor = true, true, true, true
 
 -- The measure tooltip: as wide as its widest line, 5 a letter; the minimap's
 -- dot under the pointer is `under`.
