@@ -117,7 +117,9 @@ local function DoingNow()
 	local moved = doingSince.moved or ns.playerMoving
 	local last = ns.GetLastCameraInput and ns.GetLastCameraInput()
 	local turned = doingSince.turned or doingSince.turnHeld or (IsMouselooking and IsMouselooking())
-		or (ns.IsMouseOnCamera and ns.IsMouseOnCamera()) or (type(last) == "number" and last >= doingSince.at)
+		or (ns.IsMouseOnCamera and ns.IsMouseOnCamera()) or (type(last) == "number" and last > doingSince.at)
+	-- (> not >=: an input noted at the last sample's own time was that sample's,
+	-- already counted; the second after you stop turning read "turning", 2026-12-10.)
 	local doing = (moved and DOING_MOVED or 0) + (turned and DOING_TURNED or 0) + (doingSince.jumped and DOING_JUMPED or 0)
 	doingSince.moved, doingSince.jumped, doingSince.turned, doingSince.at = false, false, false, now
 	return doing
