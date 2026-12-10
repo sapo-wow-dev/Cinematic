@@ -293,6 +293,12 @@ do
 		In("top_left"))
 	Check("...Complete top middle", In("top_center") == "questProgress:Handful of Oats|Complete", In("top_center"))
 	Check("...both game lines gone", #errors.lines == 0, table.concat(errors.lines, ", "))
+	-- (The count is put away as the done card comes: at 0.2 s it's still
+	-- fading out above, then gone; one quest card at a time. Checkup
+	-- 2026-12-10, card Tools/audits/2026-12-10-quest-done-card.md.)
+	Advance(1)
+	Check("...then the count gone, Complete still top middle", In("top_left") == "none"
+		and In("top_center") == "questProgress:Handful of Oats|Complete", In("top_left") .. " / " .. In("top_center"))
 	-- (The top middle's other cards: an error gives way, Entering combat doesn't.)
 	CutAll()
 	ns.Cards.Fire("error", { name = "Ability is not ready yet.", sub = "" }, true)

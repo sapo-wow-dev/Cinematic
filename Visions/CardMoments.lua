@@ -365,10 +365,17 @@ local function DoneLook()
 	if not ns.Setting("cardQuestDoneCenter") then return nil end
 	if not doneLook then
 		local own = ns.CardLook("questProgress")
-		doneLook = setmetatable({ combatAlign = "center" }, { __index = function(_, key)
+		-- (The middle only from the Ticker's left end, Quest progress's own:
+		-- an Align picked on the Cards page, right or center, stays. Checkup
+		-- 2026-12-10, card 2026-12-10-quest-done-card.md.)
+		doneLook = setmetatable({}, { __index = function(_, key)
 			if key == "combatBarScale" or key == "combatSize" then
 				local value = own[key]
 				return value and value * DONE_BIGGER
+			end
+			if key == "combatAlign" then
+				local align = own.combatAlign
+				return align == "left" and "center" or align
 			end
 			return own[key]
 		end })
@@ -416,6 +423,12 @@ local function QuestLine(text, kind)
 		return false
 	end
 	questLast, questLastAt = text, GetTime()
+	-- (A done card in a spot of its own: the count's card put away first, so
+	-- the two aren't up at once and the done card keeps its sound. Checkup
+	-- 2026-12-10. Same spot: the newer replaces it there, as ever.)
+	if card.look and card.look.combatAlign ~= ns.CardLook("questProgress").combatAlign then
+		ns.Cards.Cut("questProgress")
+	end
 	questShown = ns.Cards.Fire("questProgress", card) and OnScreen(card) or false
 	ns.Log("card", ("quest line %q (%s): %s"):format(text, tostring(kind or "words"),
 		questShown and "card shows it, game's line goes" or "no card on screen, game's line stays"))
