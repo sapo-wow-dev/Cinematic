@@ -347,6 +347,10 @@ local function Score(entry, reading, fits)
 	-- one a tab gets, so "profiles" finds it before the Profiler page.)
 	if entry.formerPage and labelHit then total = total + 6 end
 	if not labelHit then total = total - 2 end
+	-- (One choice of a row (a Style page's segments, Your Cast Bar's Cinematic
+	-- theme): below a page its words name too. "cinematic bars" landed on that
+	-- theme over Letterbox, 69f76e9a; checkup 2026-12-09.)
+	if entry.choice then total = total - 2 end
 	if entry.buried then total = total - 1 end
 	if entry.path and entry.path.dev then total = total - 15 end
 	if entry.news then total = total - 25 end

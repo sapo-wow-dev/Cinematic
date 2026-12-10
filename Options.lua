@@ -2279,6 +2279,7 @@ local function BuildSearchIndex(pages)
 				tip = tip and tip:lower(), tipText = tip, rank = rank, edges = edges, order = #entries,
 				news = NEWS_PAGES[page.key], kind = kind, buried = buried or nil,
 				formerPage = frame and frame.searchFormerPage or nil,
+				choice = frame and frame.searchChoice or nil, -- (one choice of a row: UI/Find.lua's Score)
 				settingKey = frame and type(frame.settingKey) == "string" and frame.settingKey or nil }
 		end
 		if named then add(page.name or "Cinematic", nil, 0) end

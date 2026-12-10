@@ -4094,6 +4094,7 @@ function ns.StyleRows(kit, content, stack, changed, switchKey, fieldOf, panel)
 		for _, info in ipairs(list) do
 			local button = CreateFrame("Button", nil, content)
 			button.value = info[1]
+			button.searchChoice = true -- (/cine find: one choice of its row, below a page of its name)
 			local back = button:CreateTexture(nil, "BACKGROUND")
 			back:SetAllPoints()
 			local line = button:CreateTexture(nil, "ARTWORK")
