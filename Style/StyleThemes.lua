@@ -1695,11 +1695,15 @@ end
 
 -- The General page's quick settings. A change turns the Style pages on: with
 -- them off, as on the game's theme, General's settings reach nothing and the
--- pick would seem to do nothing.
+-- pick would seem to do nothing. Only the pages a pick reaches (a part
+-- unticked on the Pages tab is left as it is: Reached), and not the Minimap:
+-- it follows a theme's ring and panel color, none of these.
 local function PagesOn()
 	local db = ns.GetDB()
 	db.styleGeneral = true
-	for _, key in ipairs(SWITCHES) do db[key] = true end
+	for _, key in ipairs(SWITCHES) do
+		if key ~= "minimapStyle" and Reached(key, db) then db[key] = true end
+	end
 end
 
 -- What a setting goes back to (the Style Studio's Reset): the theme's, else its default.
