@@ -758,7 +758,16 @@ function ns.BuildShoulderCalibrateTab(host, kit)
 			if type(c) == "table" then
 				measured = measured + 1
 				local sideOf = mount and type(c.sides) == "table" and c.sides[side]
-				local factor = mount and type(c.sides) == "table" and (sideOf and sideOf.factor) or (not mount and c.factor)
+				-- (A mount measured with sides: your side's, none if it has
+				-- none; a form, or a mount measured before mounts had sides:
+				-- its one factor, as ScaleOf uses. Fix card
+				-- 2026-12-10-calibrate-size-old-mount.md.)
+				local factor
+				if mount and type(c.sides) == "table" then
+					factor = sideOf and sideOf.factor
+				else
+					factor = c.factor
+				end
 				size, sizeOwn = tonumber(factor), true
 				-- (A mount per side: a good side's used even when the other isn't.)
 				local some = type(c.sides) == "table" and ((c.sides.right and c.sides.right.good) or (c.sides.left and c.sides.left.good))
