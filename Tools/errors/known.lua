@@ -487,7 +487,7 @@ by [C]: in function 'SetCVar' < [Blizzard_SharedXMLBase/CvarUtil.lua]:13 < ...[C
     },
     dont = "In a test, show popups with ns.ShowPopup / ns.HidePopup / ns.PopupVisible, as the addon does. A test that needs the game's own popup (its placement, its reload) declares gamepad = false and marks the line -- dont-ok: gamepad-popup-from-test-code.",
     check = { pattern = [[StaticPopup_Show\(]], allow = { "QoL/Reload.lua", "Tools/" } },
-    fix = "2026-12-10: KitCheckTest popupbox and ReloadCoverTest show through ns.ShowPopup (our window with the gamepad UI on, the game's otherwise); reloadpaths, resetpopup and profileparts need the game's own popup: gamepad = false, their lines dont-ok. Proven by /cine debug kitcheck popupbox in the queue",
+    fix = "2026-12-10: KitCheckTest popupbox and ReloadCoverTest show through ns.ShowPopup (our window with the gamepad UI on, the game's otherwise); reloadpaths, resetpopup and profileparts need the game's own popup: gamepad = false, their lines dont-ok. Proven: kitcheck popupbox with the gamepad UI on (q8d2f): our window CinematicPadPopup, the box 10 px under it, 0 blocked, 0 forbidden (qa549 had run with it off, proving nothing)",
     engine = { "forever.gamepad.staticpopup-from-addon-taints-bindings" },
     seen = { "2026-12-10" },
     example = [[forbidden: CinematicDev: SetPreferredGamepadInteractTarget() (out of combat) [in kitcheck step 6/8 popupbox]
