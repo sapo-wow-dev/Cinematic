@@ -1416,5 +1416,41 @@ ns.TestKit.Define({
 			rows.pick(1)
 			if SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 		end, seconds = 20 },
+		-- The Minimap page's first open with the gamepad UI OFF (this test's
+		-- gamepad = false). With it on, that open took 19399 and 13959 ms in
+		-- the call (stylelinks cost, runs q2778 and q529a), later ones 0.3-0.8 s;
+		-- the Dot names list's name measures 10 ms of it. Same order here
+		-- (Tooltips, then Minimap twice), and the page's own split (look,
+		-- refresh, fit: /cine debug pagetimes' CinematicDB.pageTimes) logged.
+		-- Tools/tests/script-limit-minimap.md, known.lua script-limit-minimap-page.
+		{ key = "firstopen", title = "the Minimap page's first open, timed, gamepad UI off", handsOff = true,
+			seconds = 15, run = function(r)
+			local timesWere = CinematicDB.pageTimesOn
+			CinematicDB.pageTimesOn = true
+			local before = CinematicDB.pageTimes and CinematicDB.pageTimes[1]
+			r:Log(("gamepad UI %s, Minimap visits counted before %s"):format(tostring(ns.GamepadUIOn and ns.GamepadUIOn()),
+				tostring(ns.pageVisits and ns.pageVisits["Minimap (from the list)"])))
+			local slowest, calls = 0, {}
+			for _, page in ipairs({ "Tooltips", "Minimap", "Minimap" }) do
+				local s = debugprofilestop()
+				ns.OpenOptions(page)
+				local call = debugprofilestop() - s
+				r:Sleep(0)
+				local frame = debugprofilestop() - s
+				calls[#calls + 1] = ("%s %.0f/%.0f"):format(page, call, frame)
+				r:Log(("%s: open call %.0f ms, to the next frame %.0f ms"):format(page, call, frame))
+				if page == "Minimap" and frame > slowest then slowest = frame end
+				r:Sleep(0.5)
+			end
+			-- (The page's own splits, newest first, made since this step began.)
+			for _, line in ipairs(CinematicDB.pageTimes or {}) do
+				if line == before then break end
+				r:Log("  page split: " .. line)
+			end
+			CinematicDB.pageTimesOn = timesWere
+			if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+			r:Verdict(slowest < 1000, ("the Minimap page's slowest open to its next frame %.0f ms, gamepad UI off (%s)"):format(
+				slowest, table.concat(calls, ", ")))
+		end },
 	},
 })
