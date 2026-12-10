@@ -2119,10 +2119,11 @@ return {
     api = { "Settings.OpenToCategory", "SettingsPanel:ActivateCategory", "SettingsPanel:FocusContainer", "SmartNavigation:EnterFocusGroup", "OnSmartNavSelect", "OnCategorySelected" },
     when = "the gamepad UI on, Settings already open at an addon's page (Cinematic), Settings.OpenToCategory(id) of another line from addon code, out of combat",
     rule = "The game picks the asked line (SelectCategory > SetCurrentCategory, the id found), then the gamepad's SmartNavigation selects the old line's button and its OnSmartNavSelect (Blizzard_CategoryList.lua:196, from SecureHelper.lua:214) fires OnCategorySelected, so SelectCategory runs again on the old line: the window shows the page it was on. A hook on SettingsPanel.SelectCategory doesn't see that second pick (a callback captured at load); the list's SetCurrentCategory does. 7 of 9 opens bounced (Unit Frames, Chat, Letterbox); opening the next frame or with the window shut first bounced too (shut: SelectFirstCategory > Controls, then the asked line, then the old one). Gamepad UI off: no bounce (stylelinks 2026-11-24, 91 PASS). Not known: why 2 of 9 stuck, and which button EnterFocusGroup picks (read from source: with no button given, FindTopLeftButton).",
-    fails = { "Settings.OpenToCategory with the window open", "the same on the next frame", "HideUIPanel first, then OpenToCategory" },
+    fails = { "Settings.OpenToCategory with the window open", "the same on the next frame", "HideUIPanel first, then OpenToCategory",
+      "after the bounce, the line's own OnClick called from addon code: lands every link (42 of 42, run qfd49), but the list's OnSelectionChanged calls SmartNavigation:SelectButton under our taint: refused, about 8 'Interface action failed' lines a link (377 in the run), and 3 more tainted fields in SettingsPanel.CategoryList" },
     status = "tested",
     tested = "2026-12-10",
-    proof = "test queue runs qab3d and q1b74 (stylelinks openprobe: the chain and its stacks), q225b (stylelinks back/forward: 39 of 41 FAILs window still on Cinematic)",
+    proof = "test queue runs qab3d and q1b74 (stylelinks openprobe: the chain and its stacks), q225b (stylelinks back/forward: 39 of 41 FAILs window still on Cinematic), qfd49 (the line click after it: all landed, blocked +377, list taint 373 -> 376; stack CategoryList.lua:251 OnSelectionChanged > SmartNavigation.lua:652 SelectButton > :84 EnsureIsSecure)",
     source = "Dev/StyleLinksTest.lua",
   },
 }
