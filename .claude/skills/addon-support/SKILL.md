@@ -80,7 +80,8 @@ Adding or fixing support for another addon. Two phases: **report**, then **build
 **First, the addon kit** (Tools/addon-kit/README.md): one self-running test that covers everything below and more. Queue it through the test queue, with no command to type:
 
 ```
-python -I Tools/testqueue.py add addonkit <Addon> --session "<name>" --note "addon kit: <Addon> vs the baseline"
+python -I Tools/testqueue.py add addonkit <Addon> --session "<name>" --note "addon kit: <Addon> vs the baseline" --answers "<what this run must settle>"
+(from the session's run 2 on: --why and --changed too, /test skill "The justification")
 ```
 
 The test runs in stages: the baseline with no other addon, then the addon alone, set up by its ready recipe (its own clicks in the box only where code can't), with every probe, then its rows (the addon test, quick), then your addon list back. The user clicks Reload once per stage. A `ready <Addon>: no ready recipe` line, or a ready FAIL, means the recipe is missing or wrong: fix the recipe (and the notes), don't tell the user how to set the addon up in chat. On "check log":

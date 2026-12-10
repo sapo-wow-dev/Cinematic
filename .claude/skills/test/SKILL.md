@@ -225,9 +225,40 @@ user a command, and the user runs them all from one click
 (`Dev/TestQueue.lua`, `Tools/testqueue.py`):
 
 ```
-python -I Tools/testqueue.py add <test> [steps | full] --session "<this session's sidebar title>" --note "<what it checks>" [--needs "<where to be / what to have>"]
+python -I Tools/testqueue.py add <test> [steps | full] --session "<this session's sidebar title>" --note "<what it checks>" --answers "<the open questions this run closes>" [--why <reason> --changed "<what changed since the last run>"] [--ledger Tools/tests/<feature>.md] [--needs "<where to be / what to have>"]
 python -I Tools/testqueue.py wait <id> --timeout 600      (run_in_background)
 ```
+
+**The justification (USER RULE, 2026-12-10: "i often find myself running
+tests 10-20 times easily").** Every add says why the run is worth the user's
+time, and it all goes into `Tools/tests/history.jsonl` (Tools/testhistory.py,
+git-ignored) so the next session and /test-retro can see why runs happened:
+
+- `--answers`: every run, the open questions this run closes (the ledger's
+  Q numbers and words). Can't name one? Don't queue.
+- From the session's run 2 on, `--why` (why the last run couldn't settle it)
+  and `--changed` (the fix, the test change, the setup since). `--why` is one
+  of: `next-build` (the code moved on, expected), `test-bug` (the last run was
+  the test's fault), `setup` (its setup didn't hold), `missed-state` (it left
+  out something knowable before), `new-question` (the log raised it),
+  `user-redo` (Requeue), `confirm` (the full run before the commit). Be
+  honest: `test-bug` and `setup` mark the run before as **wasted**, and that
+  is what the retro learns from.
+- `add` warns when not a byte of the addon's code changed since the session's
+  last run: it will show the same thing unless the game's state changed.
+- **Reevaluation at run 4, 7, 10...** (not a stop: a re-plan). `add` prints
+  the runs so far with their whys and refuses until the ledger (`--ledger`,
+  kept for later runs) has, filled in:
+
+  ```
+  ## Reevaluation before run 4
+  - Broke: <which assumption broke the plan>
+  - Unknown: <EVERYTHING still unknown, not just the next thing>
+  - Covers: <which step answers which; what it can't, and why>
+  ```
+
+  Then widen the run (step 2 and 3) to cover all of "Unknown" and add again.
+  A Requeue (`--why user-redo`, the button's command) needs none.
 
 **`--session` is this session's sidebar title, word for word (USER RULE,
 2026-12-03).** Not a handle you make up, not the `name` the app gave a linked
@@ -389,17 +420,37 @@ Then, in this order:
 
 ## 6. The budget
 
-Count runs per feature in the ledger, whatever the command is called.
+The queue counts the session's runs (`testqueue.py report --session "<title>"`
+lists them with their whys and which were wasted).
 
-- Before run 4: stop. Write in the ledger which assumption broke the plan,
-  tell the user plainly ("this is run 4 because X; it now also checks Y and
-  Z"), and widen the net: more probes, both ways A/B, the states that were
-  missed. Sometimes a fourth run is the right call; it is never a surprise.
+- Run 4, 7, 10: the reevaluation above, written in the ledger before `add`
+  takes it. Tell the user plainly ("this is run 4 because X; it now also
+  checks Y and Z"). Sometimes a fourth run is the right call; it is never a
+  surprise.
+- `wait` prints `WASTED?` for a run that didn't really run (every step
+  skipped, stopped, cut off): find why before the next run and say it in its
+  `--why` (`setup` or `test-bug`), then make the test or the queue catch it
+  next time (a preflight, a setup step, an `add` check).
 - A run wasted by the test (a false FAIL, a step that couldn't happen) counts
   too: that's what step 3 of check log is for.
 
 ## 7. Done
 
-The ledger ends with every question answered and the runs used. The engine
+The ledger ends with every question answered and the runs used.
+
+**Post-mortem past the budget (USER RULE, 2026-12-10).** A session that
+used more than 3 runs writes one when its work is done (`wait` reminds it):
+
+```
+python -I Tools/testqueue.py postmortem --session "<this session's sidebar title>"
+```
+
+It writes `Tools/tests/postmortems/<date>-<session>.md` with the runs filled
+in from the history; fill in what went wrong, what would have caught it
+before the run, the cause, and **the changes made because of it** (kit code,
+a queue check, a preflight, a skill line or an engine rule, with file:line).
+A lesson with no change behind it doesn't count: make the change now, in
+this session, or say what it would need. Commit it with the work.
+/test-retro reads them all. The engine
 rules hold every game fact. A memory note only for a lesson about how to work,
 not for game facts (those live in the rules). Don't commit unless asked.

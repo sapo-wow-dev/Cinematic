@@ -42,3 +42,7 @@ Tools/.cache/
 # Profiler recordings and reports (Tools/perf/analyze.py): game data from this PC
 Tools/perf/history/
 Tools/perf/reports/
+
+# The test queue's history (Tools/testhistory.py): this PC's runs, why each was queued
+Tools/tests/history.jsonl
+Tools/tests/history.jsonl.lock

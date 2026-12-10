@@ -159,7 +159,7 @@ Add or update its line in `Tools/features/requests.md`:
 - **Every build ends with the in-game test handed over**, never "done" without
   it: the offline check's PASS lines, then the kit test queued through the
   test queue (/test skill, "Hand over through the test queue":
-  `Tools/testqueue.py add <name> --session ... --note ... [--needs ...]`,
+  `Tools/testqueue.py add <name> --session ... --note ... --answers ... [--needs ...]`, with its justification,
   `wait <id>` in the background, then end the turn), and the reply "queued as <id>: /reload,
   then Run checked". The /test skill's rules hold: self-running, at most one
   real action. When the wait ends, read `read_log.py testQueue_<id>`, fix and

@@ -228,7 +228,7 @@ def plan(question, asked, found):
         if "moving" in (missing or asked["tags"]):
             note += "; press auto-run after Ready"
         out.append("to record it (one game run, hands off after Ready, anywhere the situation is):")
-        out.append('  python -I Tools/testqueue.py add simhere --session "<this session>" --note "%s"' % note)
+        out.append('  python -I Tools/testqueue.py add simhere --session "<this session>" --note "%s" --answers "record the situation: %s"' % (note, situation))
         out.append("  then: python -I Tools/sim/convert.py --calibration, and ask again")
     return out, chosen, missing
 

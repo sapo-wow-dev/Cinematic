@@ -41,6 +41,7 @@ import errorlog  # noqa: E402
 import savedlogs  # noqa: E402
 sys.path.insert(0, os.path.join(ROOT, "Tools"))
 import testscan  # noqa: E402
+import testhistory  # noqa: E402
 
 HEAD = ("-- The test queue's list (Tools/testqueue.py writes it, Dev/TestQueue.lua runs it). Not kept in git.\n"
         "local _, ns = ...\nns.TestQueueList = {\n")
@@ -52,6 +53,7 @@ CLIENTS = ("forever", "retail")  # (either / both)
 # A client an entry can be for alone: Classic Era too (2026-12-07, the globals list per client; the game side,
 # Dev/TestQueue.lua, already knew it). "both" stays Forever and Retail.
 ONE_CLIENT = CLIENTS + ("classic_era",)
+HISTORY = testhistory.HISTORY  # (the selftest points it at a scratch copy)
 ENTRY = re.compile(r"^\s*\{(.*)\},\s*$")
 FIELD = re.compile(r'(\w+) = "((?:[^"\\]|\\.)*)"')
 ISSUE = re.compile(r'\bissue client=(\S+) id=(\S+) test=(\S+) step=(\S+) msg="((?:[^"\\]|\\.)*)"')
@@ -178,6 +180,13 @@ def requeue_command(entry):
     for key in ("note", "needs", "client", "zone", "class"):
         if entry.get(key):
             parts.append("--%s %s" % (key, lua_str(entry[key])))
+    # (The justification, 2026-12-10: a Requeue is the user's re-do, its answers the run's own.)
+    add = next((r for r in testhistory.load(HISTORY) if r.get("kind") == "add" and r.get("id") == entry.get("id")), {})
+    parts.append("--why user-redo --answers %s --changed %s" % (
+        lua_str(add.get("answers") or entry.get("note") or "the same questions as the run before"),
+        lua_str("nothing: the user's re-do of %s" % entry.get("id", "the last run"))))
+    if add.get("ledger"):
+        parts.append("--ledger %s" % lua_str(add["ledger"]))
     return " ".join(parts)
 
 
@@ -377,7 +386,9 @@ def add(path, test, args, session, note, known=None, needs="", catalog=None, cli
                          "(Dev/TestKitWrap.lua's OLD list)" % test)
     with Lock(path):
         entries = read(path)
-        ids = {e.get("id") for e in entries}
+        # (Never an id used before, 2026-12-10: random ids came back, q3814 for two sessions and q1a4c twice in one,
+        # and a wait read the old run's result. The history holds every id ever queued.)
+        ids = {e.get("id") for e in entries} | {r.get("id") for r in testhistory.load(HISTORY)}
         while True:
             new = "q%04x" % random.randrange(0x10000)
             if new not in ids:
@@ -578,6 +589,7 @@ def wait(path, qid, timeout_min, keep, poll=5.0, found=results, catalog=None, re
                 print("log: python -I .claude/skills/test/read_log.py %s %s" % (r["log"][:-3], client))
         left = owed(entry, got)
         if got and not left:
+            history_notes(qid, got, entry)
             told = reported().get(qid, [])
             for client, step, msg in told:
                 print("ISSUE the user reported (%s, step %s): %s" % (client, step, msg))
@@ -606,6 +618,50 @@ def wait(path, qid, timeout_min, keep, poll=5.0, found=results, catalog=None, re
         time.sleep(poll)
 
 
+def history_notes(qid, got, entry, show=print):
+    """Records the result in the history (Tools/testhistory.py) and prints what it says: a wasted run, the runs so
+    far past the budget, a reevaluation due next."""
+    recs = testhistory.load(HISTORY)
+    new = testhistory.result_records(qid, got, entry, recs)
+    if new:
+        testhistory.append(HISTORY, new, Lock)
+        recs += new
+    session = (entry or {}).get("session") or next(iter(got.values()))[1].get("session", "")
+    for line in testhistory.wait_notes(testhistory.runs_of(recs, session), qid):
+        show(line)
+
+
+def add_problem(session, why, answers, changed, ledger, queued, show=print, history=None):
+    """The justification and reevaluation check of an add: (problem or "", the run number, the add record's
+    extra fields). Prints the runs so far when a reevaluation is due."""
+    recs = testhistory.load(history or HISTORY)
+    runs = testhistory.runs_of(recs, session, queued)
+    n = len(runs) + 1
+    why = why or ("first" if n == 1 else "")
+    problem = testhistory.justify_problem(n, why, answers, changed)
+    if problem:
+        return problem, n, {}
+    ledger = ledger or next((a.get("ledger") for _, a, _ in reversed(runs) if (a or {}).get("ledger")), "")
+    reeval = testhistory.reeval_due(n) and why != "user-redo"
+    if reeval:
+        problem = testhistory.reeval_problem(ledger, n)
+        if problem:
+            show("this is the session's run %d: time to reevaluate before it (not a stop: write it, then add again)."
+                 % n)
+            show("the runs so far:")
+            for line in testhistory.summary(runs):
+                show(line)
+            show("put this in the ledger, filled in:\n" + testhistory.REEVAL_TEMPLATE.format(n=n))
+            return problem, n, {}
+    code = testhistory.fingerprint()
+    last = next((a for _, a, _ in reversed(runs) if a and a.get("code")), None)
+    if last and last["code"] == code and why not in ("user-redo", "setup", "confirm"):
+        show("warning: not a byte of the addon's code changed since run %s (%s); unless the game's state is what "
+             "changed, it will show the same thing." % (last["id"], last.get("at", "")))
+    return "", n, {"why": why, "answers": answers, "changed": changed, "ledger": ledger, "code": code,
+                   "reeval": reeval}
+
+
 def show(path, client=None):
     entries, done, told = read(path), results(), issues()
     if client:
@@ -629,12 +685,15 @@ def show(path, client=None):
 
 def selftest():
     fails = 0
-    global sweep  # (wait's own checks never claim the real saved errors)
+    global sweep, HISTORY  # (wait's own checks never claim the real saved errors, nor write the real history)
     real_sweep, sweep = sweep, (lambda *a, **k: 0)
-    try:
-        return _selftest(fails, real_sweep)
-    finally:
-        sweep = real_sweep
+    real_history = HISTORY
+    with tempfile.TemporaryDirectory() as tmp:
+        HISTORY = os.path.join(tmp, "history.jsonl")
+        try:
+            return _selftest(fails, real_sweep)
+        finally:
+            sweep, HISTORY = real_sweep, real_history
 
 
 def _selftest(fails, sweep):
@@ -752,8 +811,9 @@ def _selftest(fails, sweep):
         f, n = add(path, "hoverplate", "2 3", 'Hover "plate" fix', "a note", known, needs="be in a city",
                    catalog=cat, client="retail")
         cmd = requeue_command(next(e for e in read(path) if e["id"] == f))
-        check("requeue: the same add command back", cmd == 'python -I Tools/testqueue.py add hoverplate 2 3 '
-              '--session "Hover \\"plate\\" fix" --note "a note" --needs "be in a city" --client "retail"', cmd)
+        check("requeue: the same add command back, as the user's re-do", cmd == 'python -I Tools/testqueue.py add '
+              'hoverplate 2 3 --session "Hover \\"plate\\" fix" --note "a note" --needs "be in a city" --client "retail" '
+              '--why user-redo --answers "a note" --changed "nothing: the user\'s re-do of %s"' % f, cmd)
         bad = (time.time(), {"result": "DONE pass=3 fail=1 skip=0", "log": "testQueue_%sLog" % f, "line": ""})
         import io
         import contextlib
@@ -914,8 +974,132 @@ def _selftest(fails, sweep):
             json.dump(stale, f)
         check("sweep: a claim a day old with its error still coming: taken again",
               sweep("Session B", files=[("forever", saved)], show=lambda s: None, claims_path=claims) == 2)
+    fails += _history_selftest(check)
     print("testqueue selftest: %s" % ("all pass" if not fails else "%d FAIL" % fails))
     return 1 if fails else 0
+
+
+def _history_selftest(check):
+    """The history (2026-12-10): a justification on every add, a reevaluation at run 4, 7, 10, wasted runs flagged,
+    the report, the post-mortem stub and the backfill. Checks count through check(); returns 0."""
+    import io
+    import contextlib
+    th = testhistory
+    check("justify: every run says what it answers; run 2 on, why and what changed",
+          th.justify_problem(1, "", "", "") != "" and th.justify_problem(1, "", "does the band fade", "") == ""
+          and "--why" in th.justify_problem(2, "", "does the band fade", "")
+          and "--why" in th.justify_problem(2, "first", "does the band fade", "x y")
+          and "--changed" in th.justify_problem(2, "test-bug", "does the band fade", "")
+          and th.justify_problem(2, "test-bug", "does the band fade", "the probe reads the shown alpha") == "")
+    check("reevaluation due at 4, 7, 10, not 1-3, 5, 6",
+          [n for n in range(1, 12) if th.reeval_due(n)] == [4, 7, 10])
+    check("flags: all skipped, stopped, cut off; a clean or failing run none",
+          th.flags_of("DONE pass=0 fail=0 skip=7 (x)") == ["all-skip"] and th.flags_of("STOPPED pass=1") == ["stopped"]
+          and th.flags_of("CUT-OFF") == ["cut-off"] and th.flags_of("DONE pass=3 fail=1 skip=2") == []
+          and th.flags_of("DONE pass=3 fail=0 skip=0") == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        hist = os.path.join(tmp, "h.jsonl")
+        led = os.path.join(tmp, "ledger.md")
+        said = []
+
+        def run(qid, why, result, session="Make the band fade", at="2026-12-10 10:0"):
+            th.append(hist, [{"kind": "add", "id": qid, "at": at + qid[-1], "session": session, "test": "kitcheck",
+                              "why": why, "answers": "q", "code": "c%s" % qid}], Lock)
+            if result:
+                th.append(hist, [{"kind": "result", "id": qid, "client": "forever", "at": at + qid[-1],
+                                  "session": session, "test": "kitcheck", "result": result,
+                                  "flags": th.flags_of(result)}], Lock)
+        run("q001", "first", "DONE pass=0 fail=0 skip=4")
+        run("q002", "setup", "DONE pass=2 fail=1 skip=0")
+        run("q003", "test-bug", "DONE pass=3 fail=0 skip=0")
+        run("q009", "first", "", session="Other")  # (another session's)
+        th.append(hist, [{"kind": "add", "id": "q00r", "at": "2026-12-10 10:04", "session": "Make the band fade",
+                          "why": "next-build", "answers": "q"}], Lock)  # (replaced before it ran: not a run)
+        runs = th.runs_of(th.load(hist), "Make the band fade")
+        check("runs_of: the session's runs in order; one replaced before it ran left out",
+              [i for i, _, _ in runs] == ["q001", "q002", "q003"], [i for i, _, _ in runs])
+        check("wasted: the all-skip run, and the run a test-bug rerun calls lost",
+              th.wasted(runs) == {"q001": "all-skip", "q002": "test-bug"}, th.wasted(runs))
+        args = ("Make the band fade", "next-build", "does it fade in a fight now", "the fade reads the curve")
+        why, n, _ = add_problem(*args, "", set(), show=said.append, history=hist)
+        check("run 4: refused without a reevaluation, the runs so far and the template shown",
+              n == 4 and "--ledger" in why and any("run 3 q003" in s for s in said)
+              and any("## Reevaluation before run 4" in s for s in said), (why, said))
+        with open(led, "w", encoding="utf-8") as f:
+            f.write("# Fade: test ledger\n\n## Reevaluation before run 4\n- Broke: x\n- Unknown: y\n")
+        why, n, _ = add_problem(*args, led, set(), show=lambda s: None, history=hist)
+        check("run 4: a reevaluation with lines too short or missing is refused, naming them",
+              "Broke:" in why and "Covers:" in why, why)
+        with open(led, "a", encoding="utf-8") as f:
+            f.write("## Reevaluation before run 4\n- Broke: the probe trusted a leftover flag twice\n"
+                    "- Unknown: does the fade follow the curve in a fight\n"
+                    "- **Covers:** step 2 answers it, step 3 checks after the fight\n\n## Runs\n")
+        why, n, extra = add_problem(*args, led, set(), show=lambda s: None, history=hist)
+        check("run 4: with the reevaluation written, queued; the record says it was reevaluated",
+              why == "" and extra.get("reeval") is True and extra.get("ledger") == led, why)
+        why, n, extra = add_problem("Make the band fade", "user-redo", "the same questions again", "nothing: a redo",
+                                    "", set(), show=lambda s: None, history=hist)
+        check("run 4: the user's re-do (Requeue) needs no reevaluation", why == "" and not extra.get("reeval"), why)
+        why, n, _ = add_problem("Brand new work", "", "does the band fade at all", "", "", set(),
+                                show=lambda s: None, history=hist)
+        check("a session's first run: answers alone", why == "" and n == 1, why)
+        why, n, _ = add_problem("Other", "", "does the band fade at all", "", "", {"q009"}, show=lambda s: None,
+                                history=hist)
+        check("a run still waiting in the queue counts", n == 2 and "--why" in why, (n, why))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            text = th.report(th.load(hist), days=3650, now=time.mktime(time.strptime("2026-12-11", "%Y-%m-%d")),
+                             root=tmp)
+        check("report: runs, why, wasted and the sessions over budget",
+              "3 run(s), 1 session(s), 0 over" in text and "wasted: 2 (67%)" in text and "setup 1" in text, text)
+        path, made = th.postmortem(runs, "Make the band fade", root=tmp, now="2026-12-10")
+        body = open(path, encoding="utf-8").read()
+        check("postmortem: a stub with the runs filled in, kept the second time",
+              made and path.endswith("2026-12-10-make-the-band-fade.md") and "run 1 q001" in body
+              and "WASTED (all-skip)" in body and "## Changes made because of it" in body
+              and th.postmortem(runs, "Make the band fade", root=tmp, now="2026-12-10")[1] is False, body[:300])
+        logs = os.path.join(tmp, "logs")
+        os.makedirs(logs)
+        with open(os.path.join(logs, "2026-12-01-forever-testQueueLog-abcdef12.txt"), "w", encoding="utf-8") as f:
+            f.write('2026-12-01 10:00:00 id=qaaa test=kitcheck session="Old work" result=DONE pass=0 fail=0 skip=3 '
+                    '(x) log=testQueue_qaaaLog\n2026-12-01 10:05:00 id=qbbb test=kitcheck session="Old work" '
+                    'result=DONE pass=3 fail=0 skip=0 (x) log=testQueue_qbbbLog\n')
+        n1 = th.backfill(hist, logs, Lock, {"qbbb|Old work": ("test-bug", "the probe was wrong")})
+        n2 = th.backfill(hist, logs, Lock, {"qbbb|Old work": ("test-bug", "the probe was wrong")})
+        old = th.runs_of(th.load(hist), "Old work")
+        check("backfill: archived runs once, with the review's why; the earlier run counted wasted",
+              n1 == 3 and n2 == 0 and [i for i, _, _ in old] == ["qaaa", "qbbb"]
+              and th.wasted(old) == {"qaaa": "all-skip"} and old[1][1]["why"] == "test-bug", (n1, n2, old))
+        global HISTORY
+        real, HISTORY = HISTORY, hist
+        try:
+            said = []
+            got = {"forever": (time.time(), {"result": "DONE pass=0 fail=0 skip=5 (x)", "log": "x", "session": "Other",
+                                             "test": "kitcheck"})}
+            history_notes("q009", got, {"id": "q009", "session": "Other", "test": "kitcheck"}, show=said.append)
+            history_notes("q009", got, {"id": "q009", "session": "Other", "test": "kitcheck"}, show=lambda s: None)
+            recs = [r for r in th.load(hist) if r.get("id") == "q009" and r.get("kind") == "result"]
+            check("wait: the result recorded once, an all-skip run called out",
+                  len(recs) == 1 and any("WASTED? forever run (all-skip)" in s for s in said), said)
+            said = []
+            got = {"forever": (time.time(), {"result": "DONE pass=3 fail=0 skip=0 (x)", "log": "x"})}
+            th.append(hist, [{"kind": "add", "id": "q004", "at": "2026-12-10 10:05", "session": "Make the band fade",
+                              "why": "next-build", "answers": "q"}], Lock)
+            history_notes("q004", got, {"id": "q004", "session": "Make the band fade"}, show=said.append)
+            check("wait: past the budget, the post-mortem command named",
+                  any("postmortem --session \"Make the band fade\"" in s for s in said), said)
+            th.append(hist, [{"kind": "add", "id": "q0001", "session": "Long ago", "why": "first"}], Lock)
+            draws = iter([0x0001, 0x0001, 0x0002])  # (q0001 is in the history already)
+            real_rr, random.randrange = random.randrange, lambda n: next(draws)
+            try:
+                qid, _ = add(os.path.join(tmp, "List.lua"), "kitcheck", "", "Fresh ids", "", {"kitcheck"}, catalog={})
+            finally:
+                random.randrange = real_rr
+            check("add: never an id the history has seen (2026-12-10: q3814 for two sessions, a wait read the old "
+                  "result)", qid == "q0002", qid)
+        finally:
+            HISTORY = real
+    return 0
 
 
 def main():
@@ -933,6 +1117,11 @@ def main():
     a.add_argument("--pin-why", default="", help="why a --zone/--class the test's own needs don't name is needed")
     a.add_argument("--user-asked", default="", help="the user's own words asking for a blocked step (perf reststill)")
     a.add_argument("--no-solo", default="", help="why an addon test's steps are queued without its solo step")
+    a.add_argument("--why", default="", choices=[""] + list(testhistory.WHYS),
+                   help="from run 2 on: why the last run couldn't settle it")
+    a.add_argument("--answers", default="", help="every run: the open questions this run closes")
+    a.add_argument("--changed", default="", help="from run 2 on: what changed since the last run")
+    a.add_argument("--ledger", default="", help="the feature's ledger (Tools/tests/<feature>.md); needed at run 4, 7...")
     w = sub.add_parser("wait")
     w.add_argument("id")
     w.add_argument("--timeout", type=float, default=240)
@@ -944,6 +1133,13 @@ def main():
     r.add_argument("ids", nargs="*")
     r.add_argument("--session")
     sub.add_parser("selftest")
+    rp = sub.add_parser("report")
+    rp.add_argument("--days", type=float, default=14)
+    rp.add_argument("--session")
+    pm = sub.add_parser("postmortem")
+    pm.add_argument("--session", required=True)
+    bf = sub.add_parser("backfill")
+    bf.add_argument("--whys", default="", help="a JSON file of {id: [why, note]} (a transcript review)")
     e = sub.add_parser("errors")
     e.add_argument("--session", required=True)
     e.add_argument("--client", choices=list(ONE_CLIENT))
@@ -984,9 +1180,18 @@ def main():
             print("testqueue: not queued, " + why)
             return 1
         o.args = fixed
+        why, run, extra = add_problem(o.session, o.why, o.answers, o.changed, o.ledger, {e["id"] for e in read(QUEUE)})
+        if why:
+            print("testqueue: not queued, " + why)
+            return 1
         qid, n = add(QUEUE, o.test, " ".join(o.args), o.session, o.note, needs=o.needs,
                      client="" if o.client == "either" else o.client, zone=o.zone, cls=o.cls)
-        print("queued %s: %s %s (%d in the queue). The user: /reload, then Run all." % (qid, o.test, " ".join(o.args), n))
+        rec = {"kind": "add", "id": qid, "at": time.strftime("%Y-%m-%d %H:%M"), "session": o.session, "test": o.test,
+               "args": " ".join(o.args), "run": run}
+        rec.update(extra)
+        testhistory.append(HISTORY, [rec], Lock)
+        print("queued %s: %s %s (%d in the queue), the session's run %d. The user: /reload, then Run all." % (
+            qid, o.test, " ".join(o.args), n, run))
         print("then: python -I Tools/testqueue.py wait %s   (in the background)" % qid)
         return 0
     if o.cmd == "wait":
@@ -1003,6 +1208,26 @@ def main():
         return 0
     if o.cmd == "list":
         show(QUEUE, o.client)
+        return 0
+    if o.cmd == "report":
+        print(testhistory.report(testhistory.load(HISTORY), o.days, o.session))
+        return 0
+    if o.cmd == "postmortem":
+        runs = testhistory.runs_of(testhistory.load(HISTORY), o.session)
+        if not runs:
+            print("testqueue: no runs for %r in the history" % o.session)
+            return 1
+        path, made = testhistory.postmortem(runs, o.session)
+        print("%s %s: fill in every section; \"Changes made\" names the kit, queue, preflight or skill change with "
+              "file:line" % ("wrote" if made else "already there:", os.path.relpath(path, ROOT)))
+        return 0
+    if o.cmd == "backfill":
+        import json
+        whys = {}
+        if o.whys:
+            whys = {k: tuple(v) for k, v in json.load(open(o.whys, encoding="utf-8")).items()}
+        n = testhistory.backfill(HISTORY, os.path.join(ROOT, "Tools", "tests", "logs"), Lock, whys)
+        print("backfill: %d record(s) added to %s" % (n, os.path.relpath(HISTORY, ROOT)))
         return 0
     if o.cmd == "remove":
         if not o.ids and not o.session:
