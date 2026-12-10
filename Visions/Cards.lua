@@ -614,7 +614,10 @@ function ns.CardAllowed(id, edge)
 end
 
 -- A card's moment on the Why window's Recent tab (not a Test button's).
+-- (Kept on the card too, outcome and why, so the one firing it can log what
+-- came of it: the Discovered card's line, CardMoments.lua.)
 local function Note(card, outcome, status, text)
+	card.outcome, card.why = outcome, text
 	if card.forced or not ns.WhyMoment then return end
 	local event = BY_ID[card.id]
 	ns.WhyMoment("card", "card:" .. tostring(card.id), L[event and event.name or "Card"], outcome, status, text, "Card Vision")
@@ -899,6 +902,7 @@ function ns.Cards.Fire(id, card, force)
 			if waiting[i].id == id or (other and other.now) then table.remove(waiting, i) end
 		end
 		table.insert(waiting, 1, card)
+		card.outcome, card.why = "shows next", "the card up now fades out first" -- (for the log)
 		ns.CutCard(screen)
 		return true
 	end

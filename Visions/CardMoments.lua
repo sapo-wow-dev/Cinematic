@@ -222,11 +222,24 @@ local function Discovered(name, sub, whole, from, key)
 	ns.Log("card", "Discovered: " .. name .. (whole and " (a zone)" or "") .. " (" .. (from or "?") .. ")")
 	if ns.AchievementProgress then ns.AchievementProgress.Discovered(name) end
 	if ns.LetterboxOnDiscover then ns.LetterboxOnDiscover() end
-	if not ns.CardOn("discover") then return end
+	if not ns.CardOn("discover") then
+		local _, why = ns.CardAllowed("discover")
+		ns.Log("card", ("Discovered: %s: no card (%s)"):format(name, tostring(why or "Discovered is off")))
+		return
+	end
 	ns.Cards.Cut("zone")
 	ns.Cards.Cut("subzone")
 	local big = whole and ns.CardOn("newZone")
-	if ns.Cards.Fire(big and "newZone" or "discover", big and NewZoneCard(name) or DiscoverCard(name, sub)) then
+	local id = big and "newZone" or "discover"
+	local card = big and NewZoneCard(name) or DiscoverCard(name, sub)
+	local shows = ns.Cards.Fire(id, card)
+	-- (Which card, its style, and what came of it: shown, waiting behind
+	-- another, held through a fight, or why not. 2026-12-10: Riverglades'
+	-- line said only that it was new.)
+	ns.Log("card", ("Discovered: %s: the %s card, %s style: %s%s"):format(name, id, ns.CardBase(id),
+		card.outcome or (shows and "shows" or "not shown"),
+		card.why and (" (" .. tostring(card.why) .. ")") or ""))
+	if shows then
 		shownAt = GetTime()
 		if ns.HideGameDiscovered then ns.HideGameDiscovered() end
 	end

@@ -60,6 +60,19 @@ ns.Cards.Fire = function(id, card, ...)
 	fired[#fired + 1] = id .. " \"" .. tostring(card and card.name) .. "\""
 	return Fire(id, card, ...)
 end
+-- (The card lines logged, to check what each discovery said came of it.)
+local logged = {}
+local Log = ns.Log
+ns.Log = function(cat, text, ...)
+	if cat == "card" then logged[#logged + 1] = tostring(text) end
+	return Log(cat, text, ...)
+end
+local function LoggedFor(place)
+	for i = #logged, 1, -1 do
+		if logged[i]:find("Discovered: " .. place .. ": ", 1, true) then return logged[i] end
+	end
+	return "none"
+end
 local function Fired() return #fired == 0 and "none" or table.concat(fired, ", ") end
 local function Reset()
 	for _, id in ipairs({ "discover", "newZone" }) do pcall(ns.Cards.Cut, id) end
@@ -92,6 +105,12 @@ Check("back over the border 57 s on: no second card", #fired == 0, Fired())
 Reset()
 Enter("Duskwood")
 Check("a new zone entered: one card", #fired == 1 and fired[1] == "discover \"Duskwood\"", Fired())
+-- (Its outcome logged: which card, its style, shown. 2026-12-10: Riverglades'
+-- log said only that it was new.)
+local line = LoggedFor("Duskwood")
+Check("its log names the card, its style and that it showed",
+	(line:find("the discover card, " .. ns.CardBase("discover") .. " style: shown", 1, true)
+		or line:find("the discover card, " .. ns.CardBase("discover") .. " style: shows next (the card up now fades out first)", 1, true)) ~= nil, line)
 Advance(55)
 Reset()
 Line("Duskwood")
@@ -115,6 +134,16 @@ Check("a new subzone's line: its card", fired[1] == "discover \"Darkshire\"", Fi
 local found = ns.chardb.cardSeen.found or {}
 Check("the places had a card saved", found["Redridge Mountains"] and found.Duskwood and found.Darkshire,
 	"found " .. tostring(found["Redridge Mountains"]) .. "/" .. tostring(found.Duskwood) .. "/" .. tostring(found.Darkshire))
+
+-- 6: Card Vision off (the Letterbox tab's bars on a new place still on, so
+-- the place is still looked at): the discovery's log says no card, and why.
+Reset()
+ns.db.cards, ns.db.letterboxOnDiscover = false, true
+Enter("Westfall")
+ns.db.cards, ns.db.letterboxOnDiscover = true, nil
+local off = LoggedFor("Westfall")
+Check("Card Vision off: no card, its log says why", #fired == 0 and off:find(": no card (", 1, true) ~= nil,
+	Fired() .. " / " .. off)
 
 print(fails == 0 and "ALL PASS" or (fails .. " FAIL"))
 if fails > 0 then os.exit(1) end
