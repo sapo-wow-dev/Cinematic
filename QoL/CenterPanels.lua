@@ -763,14 +763,27 @@ local placingRolls = false
 -- the highest of these, shown, in UIParent's units (the game's own margin).
 local ROLLS_LIFT = 15
 local BOTTOM_BARS = { "MainActionBar", "MainMenuBar", "MultiBarBottomLeft", "MultiBarBottomRight" }
-local function BottomBarsTop()
+-- Only bars under the rolls count (checkup 2026-12-10, card
+-- Tools/audits/2026-12-10-rolls-lift-bars-under.md): their bottom in the
+-- screen's lower half, and across from the holder. A bar moved to the top or
+-- up a side isn't under them: counted, it lifted the rolls off the screen.
+local function Across(bar, left, right)
+	if not (left and right and bar.GetLeft) then return true end
+	local toUI = ToUI(bar)
+	local barLeft, barRight = Number(bar:GetLeft()), Number(bar:GetRight())
+	if not (barLeft and barRight) then return true end
+	return barLeft * toUI < right and barRight * toUI > left
+end
+local function BottomBarsTop(left, right, screenHeight)
 	local top
 	for _, name in ipairs(BOTTOM_BARS) do
 		local bar = _G[name]
 		if type(bar) == "table" and bar.GetTop and ns.Flag(bar:IsVisible()) then
+			local toUI = ToUI(bar)
 			local barTop = Number(bar:GetTop())
-			if barTop then
-				barTop = barTop * ToUI(bar)
+			local barBottom = bar.GetBottom and Number(bar:GetBottom())
+			if barTop and (not barBottom or barBottom * toUI < screenHeight / 2) and Across(bar, left, right) then
+				barTop = barTop * toUI
 				top = top and math.max(top, barTop) or barTop
 			end
 		end
@@ -798,11 +811,20 @@ local function PlaceRolls()
 	end
 	if not spot then
 		-- (Drag windows off: the game's spot, unless it's over the bars.)
-		local barsTop, bottom = BottomBarsTop(), RollsBottom(box)
+		local toUI = ToUI(box)
+		local screenHeight = Number(UIParent:GetHeight())
+		if not screenHeight then return end
+		local left, right = Number(box.GetLeft and box:GetLeft()), Number(box.GetRight and box:GetRight())
+		left, right = left and left * toUI, right and right * toUI
+		local barsTop, bottom = BottomBarsTop(left, right, screenHeight), RollsBottom(box)
 		if not (barsTop and bottom) or bottom >= barsTop then
 			return
 		end
-		local toUI = ToUI(box)
+		-- (Never past the screen's top: the game's spot then.)
+		local height = Number(box:GetHeight()) or 0
+		if barsTop + ROLLS_LIFT + height * toUI > screenHeight then
+			return
+		end
 		placingRolls = true
 		box:ClearAllPoints()
 		box:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, (barsTop + ROLLS_LIFT) / toUI)

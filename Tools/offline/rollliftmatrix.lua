@@ -35,6 +35,8 @@ local function Box()
 		return nil
 	end)
 	rawset(f, "GetTop", function(self) local b = self:GetBottom() return b and b + 1 end)
+	rawset(f, "GetLeft", function() return 1305.35 end) -- (centered, 256 wide)
+	rawset(f, "GetRight", function() return 1561.35 end)
 	rawset(f, "GetWidth", function() return 256 end)
 	rawset(f, "GetHeight", function() return 1 end)
 	rawset(f, "IsProtected", function() return false end)
@@ -42,10 +44,22 @@ local function Box()
 	return f
 end
 
+-- Where the bars sit: moved/default low and across the middle; top: moved to
+-- the screen's top; side: up the right edge (checkup 2026-12-10).
+local layout = "moved"
+local SPOTS = {
+	low = function(top) return top, top - 44, 1000, 1866 end,
+	top = function(top) return 1200 - 134 + top, 1200 - 134 + top - 44, 1000, 1866 end,
+	side = function(top) return 300 + top * 4, 300, 2800, 2866 end,
+}
 local function Bar(name, top)
 	local f = CreateFrame("Frame", name, UIParent)
 	f._shown = true
-	rawset(f, "GetTop", function() return top end)
+	local function At(i) return select(i, SPOTS[(layout == "top" or layout == "side") and layout or "low"](top)) end
+	rawset(f, "GetTop", function() return (At(1)) end)
+	rawset(f, "GetBottom", function() return (At(2)) end)
+	rawset(f, "GetLeft", function() return (At(3)) end)
+	rawset(f, "GetRight", function() return (At(4)) end)
 	rawset(f, "IsVisible", function() return true end)
 	return f
 end
@@ -84,6 +98,10 @@ local pins = {
 	-- Drag windows off: the game's spot, lifted only when it's over the bars.
 	{ "drag=off bars=default", "game's spot" },
 	{ "drag=off bars=moved", "BOTTOM UIParent BOTTOM 0 149" },
+	-- Bars moved to the top or up a side aren't under the rolls: the game's
+	-- spot (checkup 2026-12-10: they were lifted off the screen, or beside a side bar's top).
+	{ "drag=off bars=top", "game's spot" },
+	{ "drag=off bars=side", "game's spot" },
 	-- Drag windows on: the dropped spot, else Cinematic's own.
 	{ "drag=on spot=none", LEFT_THIRD },
 	{ "drag=on spot=saved", "TOPLEFT UIParent BOTTOMLEFT 1000 500" },
@@ -95,7 +113,7 @@ Matrix.Run({
 	dims = {
 		{ "drag", { "on", "off" } },
 		{ "spot", { "none", "saved" } },
-		{ "bars", { "moved", "default" } },
+		{ "bars", { "moved", "default", "top", "side" } },
 		{ "fight", { "no", "yes" } },
 	},
 	cell = function(c)
@@ -106,7 +124,8 @@ Matrix.Run({
 		ns.db.centerPanels = false
 		ns.db.panelSpots = c.spot == "saved" and { GroupLootContainer = { "TOPLEFT", "BOTTOMLEFT", 1000, 500 } } or nil
 		fight = c.fight == "yes"
-		holderY = c.bars == "moved" and 35 or 169
+		layout = c.bars
+		holderY = c.bars == "default" and 169 or 35
 		-- (The game shows it, then lays it out on its holder.)
 		box._shown = true
 		local onShow = box:GetScript("OnShow")
