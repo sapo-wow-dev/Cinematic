@@ -226,8 +226,11 @@ Check(math.abs(Offset() - pageOffset * 1.5) < 0.03 and cvars.test_cameraDynamicP
 -- The setter: clamped, rounded to the steps; nil = the page's; an empty entry goes.
 ns.ShoulderFormOffsetSet("Orc-2", "spot", 0.55)
 Check(db.shoulderCamForms["Orc-2"].spot == 0.4, "Horizontal past 40% clamps to 40%: " .. tostring(db.shoulderCamForms["Orc-2"].spot))
+ns.ShoulderFormOffsetSet("Orc-2", "height", 0.272549)
+Check(db.shoulderCamForms["Orc-2"].height == 0.2725, "a typed 27.2549% kept to 4 places (27.25%): "
+	.. tostring(db.shoulderCamForms["Orc-2"].height))
 ns.ShoulderFormOffsetSet("Orc-2", "height", 0.1 + 0.05 + 0.05)
-Check(db.shoulderCamForms["Orc-2"].height == 0.2, "steps add up to a round 20%: " .. tostring(db.shoulderCamForms["Orc-2"].height))
+Check(db.shoulderCamForms["Orc-2"].height == 0.2, "0.1 + 0.05 + 0.05 kept as a round 20%: " .. tostring(db.shoulderCamForms["Orc-2"].height))
 ns.ShoulderFormOffsetSet("Orc-2", "spot", nil)
 Tick(240)
 Check(db.shoulderCamForms["Orc-2"].spot == nil and math.abs(Offset() - pageOffset) < 0.03,

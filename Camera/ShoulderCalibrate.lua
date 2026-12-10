@@ -518,9 +518,9 @@ end
 -- or its typed size ("size"; a mount's per side, "right" and "left": ScaleOf
 -- reads it); value nil: back to the page's, or the measured or built-in size.
 -- An entry left empty goes.
--- ({ least, most, decimals kept }: offsets in 5% steps, so 0.1 + 0.05 + ...
--- doesn't drift; a size to 4 places, as typed.)
-local FORM_RANGE = { spot = { 0.05, 0.4, 2 }, height = { 0, 1, 2 }, size = { 0.05, 10, 4 }, right = { 0.05, 10, 4 },
+-- ({ least, most, decimals kept }: each typed, an offset as a share to 4
+-- places (27.25% = 0.2725), a size to 4 places.)
+local FORM_RANGE = { spot = { 0.05, 0.4, 4 }, height = { 0, 1, 4 }, size = { 0.05, 10, 4 }, right = { 0.05, 10, 4 },
 	left = { 0.05, 10, 4 } }
 function ns.ShoulderFormOffsetSet(key, which, value)
 	local db, range = ns.db, FORM_RANGE[which]
@@ -546,8 +546,8 @@ function ns.BuildShoulderCalibrateTab(host, kit)
 	local stack = kit.Stack(top, "check")
 	stack:Header(host, L["Calibrate"])
 	stack:Note(host, L["If your character sits too far to the side or too close to the middle, calibrate it. Do it on " ..
-		"foot, in each form and on each mount. Share sends us your numbers so everyone gets them. A row's arrows " ..
-		"give that form its own offsets."], 440)
+		"foot, in each form and on each mount. Share sends us your numbers so everyone gets them. Type in a row's " ..
+		"boxes to give that form its own size and offsets."], 440)
 	local now = stack:Add(kit.Label(host, "GameFontNormal", ""), "label")
 	now:SetWidth(440)
 	now:SetJustifyH("LEFT")
@@ -594,46 +594,58 @@ function ns.BuildShoulderCalibrateTab(host, kit)
 	HeadText(L["Horizontal"], COLS.h)
 	HeadText(L["Vertical"], COLS.v)
 	local rows = {}
-	-- A form's own offset: < value >, 5% a click. Grey: the page's slider's
-	-- value, followed; white: this form's own. Right-click the value: back to
-	-- the page's. (Buttons, not a slider: a gamepad clicks them.)
-	local function Stepper(row, x, which)
-		local box = CreateFrame("Frame", nil, row)
-		box:SetSize(86, 18)
+	-- A number with as many decimals as it has, up to 4: 0.87, 1.2346, 2.
+	local function Places(value)
+		local text = ("%.4f"):format(value):gsub("0+$", ""):gsub("%.$", "")
+		return text
+	end
+	-- One kind of box for a row's numbers, the size and both offsets (the
+	-- user, 2026-12-10: "the same edit box as size"): type, then Enter uses
+	-- it; empty and Enter: back to the page's offset, or the measured or
+	-- built-in size; Escape or a click away: shown as saved again. White:
+	-- this form's own (or measured); grey: followed. which: the field, or a
+	-- function giving it (a mount's size: your side's). percent: typed and
+	-- shown as %, kept as a share.
+	local function SizeField(row) return row.sizeWhich end -- ("size", or a mount's "right" or "left")
+	local function NumberBox(row, x, which, least, most, percent, title, tip)
+		local box = CreateFrame("EditBox", nil, row, "InputBoxTemplate")
+		if ns.SkinEditBox then ns.SkinEditBox(box) end
+		box:SetSize(56, 18)
 		box:SetPoint("LEFT", row, "LEFT", x, 0)
-		local function Arrow(text, step, anchor)
-			local b = CreateFrame("Button", nil, box, "UIPanelButtonTemplate")
-			b:SetSize(18, 18)
-			b:SetText(text)
-			if ns.SkinButton then ns.SkinButton(b) end
-			b:SetPoint(anchor, box, anchor, 0, 0)
-			b:SetScript("OnClick", function()
-				ns.ShoulderFormOffsetSet(row.key, which, (box.now or 0) + step)
-			end)
-			return b
-		end
-		box.less = Arrow("<", -0.05, "LEFT")
-		box.more = Arrow(">", 0.05, "RIGHT")
-		box.value = CreateFrame("Button", nil, box)
-		box.value:SetPoint("LEFT", box.less, "RIGHT", 2, 0)
-		box.value:SetPoint("RIGHT", box.more, "LEFT", -2, 0)
-		box.value:SetHeight(18)
-		box.value:RegisterForClicks("RightButtonUp")
-		box.text = box.value:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-		box.text:SetAllPoints()
-		box.value:SetScript("OnClick", function() ns.ShoulderFormOffsetSet(row.key, which, nil) end)
-		box.value:SetScript("OnEnter", function(self)
+		box:SetAutoFocus(false)
+		box:SetMaxLetters(8)
+		box:SetScript("OnEnterPressed", function(self)
+			local text = (self:GetText() or ""):gsub(",", "."):gsub("[%s%%]", "")
+			local value = tonumber(text)
+			local field = type(which) == "function" and which(row) or which
+			if text == "" then
+				ns.ShoulderFormOffsetSet(row.key, field, nil)
+			elseif value and value >= least and value <= most then
+				ns.ShoulderFormOffsetSet(row.key, field, percent and value / 100 or value)
+			else
+				Log(("%s %s %q not taken (%s to %s)"):format(tostring(row.key), tostring(field), text, least, most))
+			end
+			self:ClearFocus()
+		end)
+		box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+		box:SetScript("OnEditFocusLost", Changed) -- (shown as saved again)
+		box:SetScript("OnEnter", function(self)
 			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-			GameTooltip:SetText(box.own and L["This form's own. Right-click: back to the Shoulder Cam page's."]
-				or L["Follows the Shoulder Cam page's slider. Use the arrows to give this form its own."], 1, 1, 1, 1, true)
+			GameTooltip:SetText(title, 1, 0.82, 0)
+			GameTooltip:AddLine(tip, 1, 1, 1, true)
+			if which == SizeField and row.sidesText then GameTooltip:AddLine(row.sidesText, 0.6, 0.6, 0.6, true) end
 			GameTooltip:Show()
 		end)
-		box.value:SetScript("OnLeave", GameTooltip_Hide)
-		-- own: this form's value, or nil (the page's, given).
-		function box.Fill(own, page)
-			box.own, box.now = own ~= nil, own or page
-			box.text:SetFontObject(own and "GameFontHighlight" or "GameFontDisable")
-			box.text:SetText(("%d%%"):format(math.floor(box.now * 100 + 0.5)))
+		box:SetScript("OnLeave", GameTooltip_Hide)
+		-- value: shown (nil: none); own: this form's own or measured (white).
+		-- (Not while you type in it: a form change mid-word keeps your word.)
+		function box.Fill(value, own)
+			box.own = own and true or false
+			if box:HasFocus() then return end
+			box:SetText(value and (percent and Places(value * 100) .. "%" or Places(value)) or "")
+			box:SetCursorPosition(0)
+			local shade = own and 1 or 0.62
+			box:SetTextColor(shade, shade, shade)
 		end
 		return box
 	end
@@ -659,42 +671,17 @@ function ns.BuildShoulderCalibrateTab(host, kit)
 		row.who = Cell(row, COLS.who + 2, COLS.what - COLS.who - 6)
 		row.what = Cell(row, COLS.what, COLS.size - COLS.what - 6)
 		-- The size, typed (the user, 2026-12-10: up to 4 decimals). A mount's
-		-- for the side your camera's on now (R or L before it): its sides
-		-- differ. Enter uses it; empty and Enter: the measured or built-in
-		-- one again; Escape or a click away: as it was.
+		-- for the side your camera's on now (R or L before it): its sides differ.
 		row.side = Cell(row, COLS.size, 12, "GameFontNormalSmall")
-		row.sizeBox = CreateFrame("EditBox", nil, row, "InputBoxTemplate")
-		if ns.SkinEditBox then ns.SkinEditBox(row.sizeBox) end
-		row.sizeBox:SetSize(56, 18)
-		row.sizeBox:SetPoint("LEFT", row, "LEFT", COLS.size + 18, 0)
-		row.sizeBox:SetAutoFocus(false)
-		row.sizeBox:SetMaxLetters(8)
-		row.sizeBox:SetScript("OnEnterPressed", function(self)
-			local text = (self:GetText() or ""):gsub(",", "."):gsub("%s", "")
-			local value = tonumber(text)
-			if text == "" then
-				ns.ShoulderFormOffsetSet(row.key, row.sizeWhich, nil)
-			elseif value and value >= 0.05 and value <= 10 then
-				ns.ShoulderFormOffsetSet(row.key, row.sizeWhich, value)
-			else
-				Log(("%s size %q not taken (0.05 to 10)"):format(tostring(row.key), text))
-			end
-			self:ClearFocus()
-		end)
-		row.sizeBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-		row.sizeBox:SetScript("OnEditFocusLost", Changed) -- (shown as saved again)
-		row.sizeBox:SetScript("OnEnter", function(self)
-			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-			GameTooltip:SetText(L["Size"], 1, 0.82, 0)
-			GameTooltip:AddLine(L["Type a size from 0.05 to 10, up to 4 decimals, then press Enter. Empty: the measured or built-in one again."],
-				1, 1, 1, true)
-			if row.sidesText then GameTooltip:AddLine(row.sidesText, 0.6, 0.6, 0.6, true) end
-			GameTooltip:Show()
-		end)
-		row.sizeBox:SetScript("OnLeave", GameTooltip_Hide)
+		row.sizeBox = NumberBox(row, COLS.size + 18, SizeField, 0.05, 10, false, L["Size"],
+			L["Type a size from 0.05 to 10, up to 4 decimals, then press Enter. Empty: the measured or built-in one again."])
 		row.sure = Cell(row, COLS.sure, COLS.h - COLS.sure - 6, "GameFontHighlightSmall")
-		row.h = Stepper(row, COLS.h, "spot")
-		row.v = Stepper(row, COLS.v, "height")
+		-- (This form's own offsets, as a share of the screen, over the page's
+		-- sliders: the same ranges as theirs.)
+		row.h = NumberBox(row, COLS.h + 6, "spot", 5, 40, true, L["Horizontal"],
+			L["This form's own Horizontal offset, 5 to 40%, then press Enter. Empty: the Shoulder Cam page's again."])
+		row.v = NumberBox(row, COLS.v + 6, "height", 0, 100, true, L["Vertical"],
+			L["This form's own Vertical offset, 0 to 100%, then press Enter. Empty: the Shoulder Cam page's again."])
 		-- (When it was measured: Result's tooltip.)
 		row.sureHit = CreateFrame("Frame", nil, row)
 		row.sureHit:SetPoint("LEFT", row, "LEFT", COLS.sure, 0)
@@ -729,12 +716,6 @@ function ns.BuildShoulderCalibrateTab(host, kit)
 		if from:find("^built in") then return ("|cff9d9d9d%s|r"):format(L["Built in"]) end
 		if from:find("^estimated") then return ("|cff9d9d9d%s|r"):format(L["Estimated"]) end
 		return "|cff9d9d9d-|r"
-	end
-
-	-- A size with as many decimals as it has, up to 4: 0.87, 1.2346, 2.
-	local function Places(value)
-		local text = ("%.4f"):format(value):gsub("0+$", ""):gsub("%.$", "")
-		return text
 	end
 
 	local function Refresh()
@@ -772,13 +753,13 @@ function ns.BuildShoulderCalibrateTab(host, kit)
 			row.sizeWhich = mount and side or "size"
 			row.side:SetText(mount and (side == "left" and L["L"] or L["R"]) or "")
 			local typed = own and tonumber(own[row.sizeWhich])
-			local sizeText, sizeOwn
+			local size, sizeOwn
 			row.sidesText = type(c) == "table" and type(c.sides) == "table" and SidesText(c.sides) or nil
 			if type(c) == "table" then
 				measured = measured + 1
 				local sideOf = mount and type(c.sides) == "table" and c.sides[side]
 				local factor = mount and type(c.sides) == "table" and (sideOf and sideOf.factor) or (not mount and c.factor)
-				sizeText, sizeOwn = factor and Places(factor) or "", true
+				size, sizeOwn = tonumber(factor), true
 				-- (A mount per side: a good side's used even when the other isn't.)
 				local some = type(c.sides) == "table" and ((c.sides.right and c.sides.right.good) or (c.sides.left and c.sides.left.good))
 				row.sure:SetText(c.good and ("|cff60e060%s|r"):format(L["Good"])
@@ -787,29 +768,24 @@ function ns.BuildShoulderCalibrateTab(host, kit)
 				row.when = tostring(c.when or ""):match("^%S+")
 			elseif k == key then
 				-- (Not measured: the size in use now, and where it's from.)
-				sizeText = Places(scale)
+				size = scale
 				row.sure:SetText(FromWord(from))
 				row.when = nil
 			else
 				-- (Not measured and not the form you're in: its size isn't
 				-- worked out here, so none shown.)
-				sizeText = ""
+				size = nil
 				row.sure:SetText("|cff9d9d9d-|r")
 				row.when = nil
 			end
 			if typed then
-				sizeText, sizeOwn = Places(typed), true
+				size, sizeOwn = typed, true
 				row.sure:SetText(("|cffffd040%s|r"):format(L["Edited"]))
 			end
-			-- (Not while you type in it: a form change mid-word keeps your word.)
-			if not row.sizeBox:HasFocus() then
-				row.sizeBox:SetText(sizeText)
-				row.sizeBox:SetCursorPosition(0)
-				local shade = sizeOwn and 1 or 0.62
-				row.sizeBox:SetTextColor(shade, shade, shade)
-			end
-			row.h.Fill(own and tonumber(own.spot), pageSpot)
-			row.v.Fill(own and tonumber(own.height), pageHeight)
+			row.sizeBox.Fill(size, sizeOwn)
+			local ownSpot, ownHeight = own and tonumber(own.spot), own and tonumber(own.height)
+			row.h.Fill(ownSpot or pageSpot, ownSpot ~= nil)
+			row.v.Fill(ownHeight or pageHeight, ownHeight ~= nil)
 			row.reset:SetShown(type(c) == "table" or own ~= nil)
 			row.mark:SetShown(k == key)
 			row:Show()

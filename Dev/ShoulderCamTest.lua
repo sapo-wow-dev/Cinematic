@@ -10331,36 +10331,44 @@ if ns.TestKit then
 				local offset0, pad0 = tonumber(GetCVar(OFFSET)) or 0, GetCVar(PAD)
 				local row = ns.shoulderCalibrateRows and ns.shoulderCalibrateRows[1]
 				if not (row and row:IsVisible() and row.h and row.v) then return r:Fail("no grid row shown on the Calibrate tab") end
-				r:Verdict(row.key == key and row.mark:IsShown() and row.h.text:GetText() == "20%" and not row.h.own
-					and row.v.text:GetText() == "25%" and row.reset:IsShown() == (ns.db.shoulderCalibrations[key] ~= nil),
+				-- (A box typed as a player does: focus, the text, its own Enter.)
+				local function Type(box, text)
+					box:SetFocus()
+					box:SetText(text)
+					box:GetScript("OnEnterPressed")(box)
+				end
+				r:Verdict(row.key == key and row.mark:IsShown() and row.h:GetText() == "20%" and not row.h.own
+					and row.v:GetText() == "25%" and row.reset:IsShown() == (ns.db.shoulderCalibrations[key] ~= nil),
 					("first row: the form you're in (%s, %s), the page's 20%% and 25%% in grey (%s, %s), Reset only if measured (%s)")
-					:format(Text(row.key), Text(key), Text(row.h.text:GetText()), Text(row.v.text:GetText()),
+					:format(Text(row.key), Text(key), Text(row.h:GetText()), Text(row.v:GetText()),
 					Text(row.reset:IsShown())))
 				r:Log(("before: %s %.3f, pad %s"):format(OFFSET, offset0, Text(pad0)))
-				row.h.more:Click()
-				row.h.more:Click()
+				Type(row.h, "30")
 				r:Sleep(2.5)
 				local own = ns.db.shoulderCamForms and ns.db.shoulderCamForms[key]
 				local offset1 = tonumber(GetCVar(OFFSET)) or 0
-				r:Verdict(own and own.spot == 0.3 and row.h.own and row.h.text:GetText() == "30%"
+				r:Verdict(own and own.spot == 0.3 and row.h.own and row.h:GetText() == "30%"
 					and math.abs(offset1 - offset0 * 1.5) < math.max(0.05, offset0 * 0.03),
-					("> twice: Horizontal 30%% its own (%s), the offset %.3f -> %.3f (x1.5 = %.3f)"):format(
-					Text(own and own.spot), offset0, offset1, offset0 * 1.5))
-				row.v.more:Click()
+					("typed 30 in Horizontal: its own (%s, box %s), the offset %.3f -> %.3f (x1.5 = %.3f)"):format(
+					Text(own and own.spot), Text(row.h:GetText()), offset0, offset1, offset0 * 1.5))
+				Type(row.v, "30%")
 				r:Sleep(1)
 				r:Verdict(own and own.height == 0.3 and GetCVar(PAD) ~= pad0,
-					("> on Vertical: 30%% its own (%s), pad %s -> %s"):format(Text(own and own.height), Text(pad0), Text(GetCVar(PAD))))
+					("typed 30%% in Vertical: its own (%s), pad %s -> %s"):format(Text(own and own.height), Text(pad0), Text(GetCVar(PAD))))
+				Type(row.v, "500")
+				r:Verdict(own.height == 0.3 and row.v:GetText() == "30%",
+					("500 in Vertical not taken (past 100%%): still %s, box %s"):format(Text(own.height), Text(row.v:GetText())))
 				r:Shot("Calibrate grid: own offsets", { behind = SettingsPanel or UIParent })
 				local hits = r:Overlaps(row, SettingsPanel or UIParent)
 				r:Verdict(#hits == 0 and row:GetRight() <= (SettingsPanel or UIParent):GetRight(),
 					"the row inside the window, nothing over it " .. table.concat(hits, ", "))
-				row.h.value:Click("RightButton")
+				Type(row.h, "")
 				r:Sleep(2.5)
 				local offset2 = tonumber(GetCVar(OFFSET)) or 0
-				r:Verdict(own.spot == nil and not row.h.own and row.h.text:GetText() == "20%"
+				r:Verdict(own.spot == nil and not row.h.own and row.h:GetText() == "20%"
 					and math.abs(offset2 - offset0) < math.max(0.05, offset0 * 0.03),
-					("right-click: Horizontal back to the page's 20%% (%s), offset %.3f (%.3f)"):format(
-					Text(row.h.text:GetText()), offset2, offset0))
+					("Horizontal emptied: back to the page's 20%% (%s), offset %.3f (%.3f)"):format(
+					Text(row.h:GetText()), offset2, offset0))
 				r:Verdict(row.reset:IsShown(), "Reset shown while Vertical is its own")
 				row.reset:Click()
 				r:Sleep(1)
