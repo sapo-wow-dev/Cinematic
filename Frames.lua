@@ -15842,6 +15842,16 @@ function tickTables.HiddenRow(entry)
 	end
 	return key or entry.row
 end
+-- (The CineMode tab's Opacity while hidden, 0-1: 0 with its Settings switch
+-- off (or a page over it), as its slider greys. Through ns.PageSetting, not
+-- ns.Setting: Allow outside CineMode isn't asked, the floor is CineMode's
+-- own. A row's own value stays with the switch off, the user's pick
+-- 2026-12-10. Offline hiddenalphatabmatrix.lua.)
+function ns.TabHiddenAlpha()
+	local value = ns.db.hiddenAlpha
+	if not value or value <= 0 then return 0 end
+	return ns.PageSetting("hiddenAlpha") or 0
+end
 -- (A row's opacity while hidden, 0-1: its own, the row it follows's, or
 -- the CineMode tab's. For the menus too.)
 function ns.RowHiddenAlpha(key)
@@ -15852,12 +15862,12 @@ function ns.RowHiddenAlpha(key)
 		local leader = ns.FollowKey(key)
 		if leader ~= key then value = own[leader] end
 	end
-	return value or db.hiddenAlpha or 0
+	return value or ns.TabHiddenAlpha()
 end
 function ns.UpdateHiddenFloor(entry, target, allowed)
 	local floor
 	local db = ns.db
-	if allowed and (target < 1 or entry.alpha < 1) and ((db.hiddenAlpha or 0) > 0 or next(db.rowHiddenAlpha) ~= nil)
+	if allowed and (target < 1 or entry.alpha < 1) and (ns.TabHiddenAlpha() > 0 or next(db.rowHiddenAlpha) ~= nil)
 		and not ns.layoutFadeUntil and not ns.previewRows and not entry.shrinkWhenFaded
 		and not entry.manaSecret and not entry.standInSecret
 		and entry.frame ~= personalPower.standIn and entry.frame ~= personalPower.healthStandIn

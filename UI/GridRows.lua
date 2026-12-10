@@ -562,7 +562,7 @@ function ns.GridRow(kit, parent, labelWidth, layout, spec)
 		local key = spec.hiddenAlpha and spec.hiddenAlpha.key()
 		local leader = key and ns.FollowKey and ns.FollowKey(key)
 		if leader and leader ~= key and ns.RowHiddenAlpha then return ns.RowHiddenAlpha(leader) end
-		return ns.GetDB().hiddenAlpha or 0
+		return ns.TabHiddenAlpha and ns.TabHiddenAlpha() or ns.GetDB().hiddenAlpha or 0
 	end
 	-- (Its rule's tooltip: the line for an opacity of its own, or the row
 	-- it follows's when that isn't the CineMode tab's.)
@@ -570,7 +570,7 @@ function ns.GridRow(kit, parent, labelWidth, layout, spec)
 		local value = OwnOpacity()
 		if value == nil and spec.hiddenAlpha and Leader() then
 			value = SameOpacity()
-			if value == (ns.GetDB().hiddenAlpha or 0) then value = nil end
+			if value == (ns.TabHiddenAlpha and ns.TabHiddenAlpha() or ns.GetDB().hiddenAlpha or 0) then value = nil end
 		end
 		if value then
 			GameTooltip:AddLine((L["Opacity while hidden: %d%%"]):format(math.floor(value * 100 + 0.5)), 1, 0.82, 0, true)
