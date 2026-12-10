@@ -39,6 +39,8 @@
 --             (a player, 2026-12-10: twice off the bar); a shot of each;
 --             New pet, Rare and Discovered (words only over the name) in
 --             the bar beside the name, in the middle over it, once each
+--  13 headlinebar CineMode on: the Rested card in Headline's look: one
+--             line inside the top bar, a word to a line in the middle; shots
 -- Settings put back after. Into CinematicDB.cardEventsTestLog. Dev copy only.
 local _, ns = ...
 
@@ -128,7 +130,7 @@ ns.TestKit.Define({
 	about = "the Events tab's type tiles and situation tabs, the Quest progress and Error messages cards, nothing to do",
 	gamepad = false,
 	settings = { "cards", COMBAT_TAB, STORY_TAB, "cardQuestProgressOn", "cardErrorOn", "visualEffects", "letterboxPage",
-		"cardQuestDoneCenter", "loadVisions", PLACES_TAB, "cardRestedOn", "cardPlace_rested" },
+		"cardQuestDoneCenter", "loadVisions", PLACES_TAB, "cardRestedOn", "cardPlace_rested", "cardBase_rested" },
 	putBack = function()
 		-- (Visions left out: no cards to put away. Run qfe27 errored here.)
 		if not ns.Cards then return "Visions left out: no cards to put away" end
@@ -757,6 +759,58 @@ ns.TestKit.Define({
 						r:Sleep(1.2)
 					end
 				end
+			end
+			if ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
+			r.cineAllowed = nil
+		end },
+		-- (2026-12-10, carddrawmatrix.lua: Headline's a word to a line made a
+		-- two-word name two lines tall in a one-line bar, over its edge. In
+		-- CineMode, the Rested card in Headline's look: one line in the top
+		-- bar, inside it; stacked in the middle.)
+		{ key = "headlinebar", title = "in CineMode: a Headline card one line in the top bar, a word to a line in the middle", proven = "queue q32f7, 2026-12-10: 5/5", handsOff = true, run = function(r)
+			r:Require(ns.Cards ~= nil, "Visions loaded (Load Visions ticked): Card Vision is part of it")
+			if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+			if not (ns.LetterboxUp and _G.Cinematic_ToggleCineMode and ns.IsCineModeOn) then
+				return r:Skip("no letterbox or CineMode toggle in this build")
+			end
+			r:Set("cards", true)
+			r:Set(PLACES_TAB, true)
+			r:Set("cardRestedOn", true)
+			r:Set("visualEffects", true)
+			r:Set("letterboxPage", true)
+			r:Set("cardBase_rested", "headline")
+			for _, id in ipairs({ "rested", "zone", "subzone", "discover", "error", "questProgress" }) do ns.Cards.Cut(id) end
+			r.cineAllowed = true
+			if not ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
+			local t = GetTime()
+			r:WaitFor(nil, { check = function() return ns.LetterboxUp() or GetTime() - t > 5 end })
+			r:Sleep(1)
+			r:Verdict(ns.IsCineModeOn() and ns.LetterboxUp(), "CineMode on, its letterbox up")
+			local card = { meta = ns.L["Rested"], name = "Elwynn Forest", sub = "" }
+			for _, place in ipairs({ "top", "screen" }) do
+				r:Set("cardPlace_rested", place)
+				ns.Cards.Fire("rested", card, true)
+				r:Sleep(1.2)
+				local cue
+				for _, slot in pairs(ns.Cards.Spots()) do
+					if slot.current and slot.current.id == "rested" and slot.frame then cue = slot.frame.cue end
+				end
+				local text = cue and cue.text:GetText()
+				local h = cue and cue.text:GetHeight()
+				local bar = cue and cue.barShare and cue.barShare * (cue.over:GetHeight() or 0)
+				local plain = type(text) == "string" and not (issecretvalue and issecretvalue(text))
+				r:Log(("%s: card up %s, words \"%s\", height %s, bar %s, in a bar %s"):format(place, tostring(cue ~= nil),
+					plain and text:gsub("\n", "|") or tostring(text), h and ("%.1f"):format(h) or "?",
+					bar and ("%.1f"):format(bar) or "-", tostring(cue and cue.barSide)))
+				if place == "top" then
+					r:Verdict(plain and cue.barSide ~= nil and not text:find("\n"), "top bar: the name on one line")
+					r:Verdict(h and bar and h <= bar + 0.5, "top bar: the name no taller than the bar")
+				else
+					r:Verdict(plain and text:find("\n") ~= nil, "middle: a word to a line")
+				end
+				r:Shot("Headline card: " .. place, { behind = _G.CinematicCard })
+				ns.Cards.Cut("rested")
+				r:Sleep(1.2)
 			end
 			if ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
 			r.cineAllowed = nil

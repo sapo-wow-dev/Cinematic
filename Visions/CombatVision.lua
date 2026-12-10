@@ -251,11 +251,7 @@ local function Setup(cue, look, enter, width, height, scale, boss)
 	local lines = 1
 	if not secret and type(word) == "string" then
 		if look.combatCaps == true then word = Capitals(word) end
-		if look.combatStack == true then
-			word = word:gsub("^%s+", ""):gsub("%s+$", "")
-			local stacked, breaks = word:gsub("%s+", "\n")
-			word, lines = stacked, breaks + 1
-		end
+		if look.combatStack == true then word = word:gsub("^%s+", ""):gsub("%s+$", "") end
 	end
 	local style, place = look.combatStyle, look.combatPlace
 	-- (A banner: across the middle; a picture always on one, in place of the
@@ -272,6 +268,12 @@ local function Setup(cue, look, enter, width, height, scale, boss)
 		and not (ns.db.letterbox and (scale ~= 1 or ns.lastCinematic)
 		and select(place == "top" and 1 or 2, ns.LetterboxHeight(ns.LetterboxLook(), width, height)) >= 1) then
 		place = fallback
+	end
+	-- (A word to a line, once where it plays is known: never in a bar, one
+	-- line tall (Headline there was two lines over its edge, 2026-12-10).)
+	if look.combatStack == true and not secret and type(word) == "string" and place ~= "top" and place ~= "bottom" then
+		local stacked, breaks = word:gsub("%s+", "\n")
+		word, lines = stacked, breaks + 1
 	end
 	local size = look.combatSize * scale
 	if style == "subtitle" then

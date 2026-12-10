@@ -78,5 +78,18 @@ Check("different words, screen: both", over == "Boss 2" and under == "Elwynn For
 over, under = Lines("top", { name = "Hogger", sub = "" })
 Check("no small words, top bar: no line", over == nil and under == nil, tostring(over) .. " / " .. tostring(under))
 
+-- Headline (a word to a line, Stack): stacked off the bar, one line in a bar
+-- (2026-12-10: two lines over the bar's edge, carddrawmatrix.lua).
+local function NameText(place)
+	local look = setmetatable({ combatPlace = place, combatBarFallback = "bar" },
+		{ __index = ns.CardStyleCardLook("headline", "zone") })
+	local frame = CreateFrame("Frame")
+	ns.PlayCard(frame, look, 1920, 1080, 1, { name = "Elwynn Forest", sub = "Goldshire" })
+	return frame.cue.text:GetText()
+end
+local inBar, offBar = NameText("top"), NameText("screen")
+Check("Headline, top bar: one line", type(inBar) == "string" and not inBar:find("\n"), inBar)
+Check("Headline, screen: a word to a line", type(offBar) == "string" and offBar:find("\n") ~= nil, offBar)
+
 print(fails == 0 and "ALL PASS" or (fails .. " FAIL"))
 os.exit(fails == 0 and 0 or 1)
