@@ -930,7 +930,7 @@ end
 -- The Camera page in two tabs (2026-12-06, the user: "When a player sees this
 -- page they see all this scripts scenes triggers etc and get confused"):
 -- General, the cameras that play by themselves (each tile On, Off or Not
--- used) then the Special Cams' cards; Advanced, the Scenes, Triggers and
+-- used) under the Special Cams' tiles; Advanced, the Scenes, Triggers and
 -- Scripts cards. Each tab as shown: what's on it, nothing overlapping, the
 -- room around the cards, a shot.
 local function CameraTabs(r)
@@ -939,7 +939,10 @@ local function CameraTabs(r)
 	ns.OpenOptions("Cameras")
 	r:Sleep(0.8)
 	local Pick = canvas.PickCameraTab
-	local special = ns.hubCardsMade and ns.hubCardsMade["Camera:Special Cams"]
+	-- (The Special Cams are tiles of the camera grid since 2026-12-10, the
+	-- user: "make shoulder cam an icon like the auto cam section": the grid
+	-- is checked, Special Cams tiles and automatic cameras together.)
+	local special = canvas.cameraGrid
 	local making = ns.hubCardsMade and ns.hubCardsMade["Camera:Cameras"]
 	if not (Pick and special and making) then
 		return r:Fail(("the split isn't there: tabs %s, Special Cams %s, Advanced %s (reload?)"):format(
@@ -1094,7 +1097,12 @@ local function CameraTabs(r)
 	r:Verdict(switch ~= nil and not switch:IsVisible(),
 		"General: the page's own switch stays hidden (the header's shown): " .. tostring(switch and switch:IsVisible()))
 	r:Verdict(special:IsVisible() and not making:IsVisible(),
-		("General: Special Cams' cards %s, Advanced's %s"):format(tostring(special:IsVisible()), tostring(making:IsVisible())))
+		("General: the camera grid %s, Advanced's cards %s"):format(tostring(special:IsVisible()), tostring(making:IsVisible())))
+	local shoulderTile = false
+	for _, tile in ipairs(canvas.specialTiles or {}) do
+		if tile:IsVisible() and tile.page == "Shoulder Cam" then shoulderTile = true end
+	end
+	r:Verdict(shoulderTile, "General: Shoulder Cam is a tile above the automatic cameras: " .. tostring(shoulderTile))
 	Look("General, Special Cams", special)
 	Below("General", special)
 	if kitBox then kitBox:Hide() end
@@ -1103,7 +1111,7 @@ local function CameraTabs(r)
 	Pick(2)
 	r:Sleep(0.4)
 	r:Verdict(making:IsVisible() and not special:IsVisible(),
-		("Advanced: its cards %s, Special Cams' %s"):format(tostring(making:IsVisible()), tostring(special:IsVisible())))
+		("Advanced: its cards %s, the camera grid %s"):format(tostring(making:IsVisible()), tostring(special:IsVisible())))
 	Look("Advanced", making)
 	Below("Advanced", making)
 	BackingCovers("Advanced")

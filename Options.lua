@@ -9388,14 +9388,13 @@ local function CreateCamerasPanel()
 			-- the same day (the user: scripts, scenes and triggers first
 			-- confused players): the Special Cams' over the cameras on
 			-- General, the pages that make cameras (the band Cameras) on the
-			-- Advanced tab. Placed there: CameraManager.lua.)
-			local cards = ns.HubCards(cameraContent, "Camera", "Cameras", 600, { only = "Special Cams" })
+			-- Advanced tab. Placed there: CameraManager.lua. The Special Cams
+			-- are tiles of its grid since 2026-12-10, no cards.)
 			local making = ns.HubCards(cameraContent, "Camera", "Cameras", 600, { only = "Cameras", title = "" })
 			-- (Every camera as an icon, each opening a tab of its own: CameraManager.lua.)
-			ns.CameraManager(ns.lowHealthKit, cameraCanvas, cameraContent, title, subtitle, cameraSwitch, cards, making)
+			ns.CameraManager(ns.lowHealthKit, cameraCanvas, cameraContent, title, subtitle, cameraSwitch, nil, making)
 			cameraCanvas:SetScript("OnShow", PageShown(function()
 				Refresh()
-				if cards then cards.Refresh() end
 				if making then making.Refresh() end
 			end, cameraContent))
 		end)

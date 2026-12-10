@@ -197,7 +197,10 @@ for _, each in ipairs(HUBS) do
 			DotsAsSwitches(hub .. " General", hub, holder)
 		end
 		ChipsOpen(hub .. " General", entries)
-		local want = Want(hub, function(page) return page.name ~= own end)
+		-- (Camera's Special Cams: tiles of its grid, no cards, below.)
+		local want = Want(hub, function(page)
+			return page.name ~= own and not (hub == "Camera" and page.section == "Special Cams")
+		end)
 		-- (Style > Pages: Cast Bars, Names and Quest Item Button too, no icons
 		-- of the hub, for their Theme ticks; where this client made them.)
 		for _, name in ipairs(hub == "Style" and { "Cast Bar Style", "Name Style", "Quest Item Style" } or {}) do
@@ -212,14 +215,33 @@ end
 
 -- The Camera page split (2026-12-06, the user: "When a player sees this page
 -- they see all this scripts scenes triggers etc and get confused"): General
--- has the Special Cams' cards, Advanced the pages that make cameras.
-local special, making = made["Camera:Special Cams"], made["Camera:Cameras"]
+-- has the Special Cams, Advanced the pages that make cameras. (The Special
+-- Cams as tiles of the camera grid since 2026-12-10, the user: "make shoulder
+-- cam an icon like the auto cam section": no cards for them.)
+local making = made["Camera:Cameras"]
 local wantSpecial = client == "retail" and "Shoulder Cam,Skyriding Cam" or "Shoulder Cam"
-Check(Names(Carded(special)) == wantSpecial, "Camera General: Special Cams' cards " .. Names(Carded(special)))
+Check(made["Camera:Special Cams"] == nil, "Camera General: no Special Cams cards (tiles now)")
+local cameraCanvas = ns.settingsCanvases.Cameras
+local special = cameraCanvas and cameraCanvas.cameraGrid
+-- (The tiles shown, by their pages; each click opens its page.)
+local function SpecialTiles()
+	local names, opened = {}, {}
+	local was = ns.OpenOptions
+	ns.OpenOptions = function(page) opened[#opened + 1] = page end
+	for _, tile in ipairs(cameraCanvas and cameraCanvas.specialTiles or {}) do
+		if tile:IsShown() then
+			names[#names + 1] = tile.page
+			tile:GetScript("OnClick")(tile, "LeftButton")
+		end
+	end
+	ns.OpenOptions = was
+	table.sort(names)
+	table.sort(opened)
+	return table.concat(names, ","), table.concat(opened, ",")
+end
 -- (My Shots: no page made on either client, so no card.)
 Check(Names(Carded(making)) == "Camera Scripts,Scenes,Triggers", "Camera Advanced: its cards " .. Names(Carded(making)))
 Check(making and #making.heads == 0, "Camera Advanced: no heading over its cards")
-local cameraCanvas = ns.settingsCanvases.Cameras
 local PickTab = cameraCanvas and cameraCanvas.PickCameraTab
 Check(PickTab ~= nil, "Camera: its tabs can be picked")
 if PickTab and special and making then
@@ -233,6 +255,9 @@ if PickTab and special and making then
 	Check(making:IsShown() and not special:IsShown(), "Camera: Advanced shows its cards, not the Special Cams'")
 	PickTab(1)
 	Check(special:IsShown() and not making:IsShown(), "Camera: General shows the Special Cams', not Advanced's")
+	local shown, opened = SpecialTiles()
+	Check(shown == wantSpecial, "Camera General: Special Cams' tiles " .. shown)
+	Check(opened == wantSpecial, "Camera General: each tile opens its page: " .. opened)
 	local same = true
 	for i, frame in ipairs(heads) do same = same and frame:IsShown() == before[i] end
 	Check(same, "Camera: back on General, its title, intro and switch as they were")

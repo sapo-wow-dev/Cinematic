@@ -1,4 +1,4 @@
--- Shoulder Cam page's Experimental notice (offline, Lua 5.1 via
+-- Shoulder Cam page: its Experimental notice stays gone (offline, Lua 5.1 via
 -- Tools/offline/run.py):
 --   python -I Tools/offline/run.py Tools/offline/shoulderwarn.lua < /dev/null
 -- Added 2026-11-20 at the user's ask: the offset is one of the game's test
@@ -33,9 +33,11 @@ local function Find(text)
 	end
 end
 
+-- (Removed 2026-12-10 at the user's ask: the notice may not come back. Its
+-- "Experimental" title isn't looked for: Cursor Hide and Combat Text Style
+-- keep theirs.)
 local warn = Find("Shoulder Cam uses some experimental Blizzard features, as well as some hacks to fill in the gaps.")
-Check(client .. ": the notice is on the page", warn ~= nil)
-Check(client .. ": its Experimental title too", Find("Experimental") ~= nil)
+Check(client .. ": the notice is gone", warn == nil)
 -- The red "!" after Keep the shoulder when selecting yourself, its tip saying
 -- the target frame of you is our own copy.
 local TIP = "Shows our own copy of your target frame, so it matches only the game's look or a Cinematic theme."

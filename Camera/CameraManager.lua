@@ -118,6 +118,13 @@ local function Tile(parent, kit, onClick)
 	tile:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:SetText(self.name:GetText() or "", 1, 0.82, 0)
+		-- (A Special Cam's tile: its page's first line and where a click goes.)
+		if self.page then
+			if self.tip ~= "" then GameTooltip:AddLine(self.tip, 1, 1, 1, true) end
+			GameTooltip:AddLine(L["Click to open its page."], 0.8, 0.8, 0.8, true)
+			GameTooltip:Show()
+			return
+		end
 		if self.script and self.script.desc then GameTooltip:AddLine(self.script.desc, 1, 1, 1, true) end
 		GameTooltip:AddLine(self.script and L["Click to see its script and the scenes that play it."]
 			or L["A new camera of yours, with a few steps to start from."], 0.8, 0.8, 0.8, true)
@@ -202,8 +209,13 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper, ad
 	else
 		grid:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 8, -14)
 	end
+	-- (The Special Cams first, as tiles like the cameras' (2026-12-10, the
+	-- user: "make shoulder cam an icon like the auto cam section"), in place
+	-- of the hub's cards: a click opens the page.)
+	local specialHead = kit.Label(grid, "GameFontNormal", L["Special Cams"])
+	specialHead:SetPoint("TOPLEFT")
+	local specialTiles = {}
 	local autoHead = kit.Label(grid, "GameFontNormal", L["Automatic cameras"])
-	autoHead:SetPoint("TOPLEFT")
 	local autoHint = kit.Label(grid, "GameFontDisableSmall",
 		L["Each plays by itself when its moment comes. Click one to change it."])
 	autoHint:SetPoint("TOPLEFT", autoHead, "BOTTOMLEFT", 0, -4)
@@ -314,7 +326,36 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper, ad
 			if not INNER[script.id] then table.insert(script.builtin and list or mine, script) end
 		end
 		for _, script in ipairs(mine) do list[#list + 1] = script end
-		local used, y = 0, 20 + math.ceil(autoHint:GetStringHeight() or 12) + 10
+		-- (The Special Cams' tiles: one walk of the Camera hub's pages.)
+		local specials = 0
+		for _, page in ipairs(ns.HubCardPages and ns.HubCardPages("Camera") or {}) do
+			if page.section == "Special Cams" and not page.dev then
+				specials = specials + 1
+				local tile = specialTiles[specials] or Tile(grid, kit, function(self)
+					if self.page then ns.OpenOptions(self.page) end
+				end)
+				specialTiles[specials] = tile
+				tile.page = page.name
+				local line = page.intro or ""
+				tile.tip = line:match("^(.-[%.%!%?])%s") or line
+				tile.icon:SetTexture(page.icon)
+				tile.icon:SetDesaturated(false)
+				tile.name:SetText(page.label)
+				local on = page.on and not page.held
+				tile.count:SetText(page.hasSwitch and (on and L["On"] or L["Off"]) or "")
+				Paint(tile.count, on and ON_COLOR or OFF_COLOR)
+				tile:ClearAllPoints()
+				tile:SetPoint("TOPLEFT", grid, "TOPLEFT", ((specials - 1) % PER_ROW) * (TILE_W + TILE_GAP),
+					-(20 + math.floor((specials - 1) / PER_ROW) * (TILE_H + TILE_GAP)))
+				tile:Show()
+			end
+		end
+		for i = specials + 1, #specialTiles do specialTiles[i]:Hide() end
+		specialHead:SetShown(specials > 0)
+		local top = specials > 0 and (20 + math.ceil(specials / PER_ROW) * (TILE_H + TILE_GAP) + 10) or 0
+		autoHead:ClearAllPoints()
+		autoHead:SetPoint("TOPLEFT", grid, "TOPLEFT", 0, -top)
+		local used, y = 0, top + 20 + math.ceil(autoHint:GetStringHeight() or 12) + 10
 		local function Place(withNew)
 			local count = #list + (withNew and 1 or 0)
 			for i = 1, count do
@@ -541,6 +582,7 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper, ad
 		Fit()
 	end
 	canvas.PickCameraTab = Pick -- (for the checks: FavStarsTest's hubcards, Tools/offline/hubcards.lua)
+	canvas.specialTiles, canvas.cameraGrid = specialTiles, grid -- (the same checks)
 	kit.AddControl(grid) -- (the page's Refresh runs as it's shown too)
 	-- Off to another page (a camera tab's link to Scenes or Scripts, say):
 	-- back here, it's the General tab again, the camera's tab closed.
