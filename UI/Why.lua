@@ -32,7 +32,7 @@ local notes = setmetatable({}, { __mode = "k" })
 local NOTE_FRESH, NOTE_REFRESH = 1, 0.5
 function ns.WhyNote(entry, target, row, cinematic, hovered, triggered, tracking, listShown, fightingShown,
 		chatShowing, typingShown, deathFade, deathKept, immersive, follows, events, keepIndoors,
-		questTimerUp, durabilityUp, petUnhappyUp, hoverGroups, offWhen, combatShown)
+		questTimerUp, petUnhappyUp, hoverGroups, offWhen, combatShown)
 	local note = notes[entry]
 	if not note then
 		note = { triggers = {} }
@@ -43,8 +43,7 @@ function ns.WhyNote(entry, target, row, cinematic, hovered, triggered, tracking,
 	note.listShown, note.fightingShown, note.chatShowing, note.typingShown = listShown, fightingShown,
 		chatShowing, typingShown
 	note.deathFade, note.deathKept, note.immersive = deathFade, deathKept, immersive
-	note.keepIndoors, note.questTimerUp, note.durabilityUp, note.petUnhappyUp = keepIndoors, questTimerUp,
-		durabilityUp, petUnhappyUp
+	note.keepIndoors, note.questTimerUp, note.petUnhappyUp = keepIndoors, questTimerUp, petUnhappyUp
 	note.follows = follows
 	-- (Every event's state this tick, and the Advanced pages' extras: Frames.lua's ns.whyTick.)
 	note.events = note.events or {}
@@ -342,11 +341,6 @@ local function AdvancedNow(entry, n, out)
 		Add(out, "block", L["Works in (Reveal tab) leaves it down here: no reveal or ping brings it up"],
 			"Minimap", "row:" .. ns.MINIMAP_REVEAL_ROW)
 	end
-	if entry.group == "misc" and ns.PageOn("handleInfoBars") and db.durabilityShow and db.durabilityHideInCam and ns.activeCam
-		and ns.HasDurabilityAlert and ns.HasDurabilityAlert() then
-		Add(out, "block", L["Your gear is damaged, but a camera mode is running (Hide in camera modes)"], "Info bars",
-			"durabilityHideInCam")
-	end
 end
 
 -- The Advanced pages' keep-it-up settings that are ticked but not doing it now.
@@ -369,10 +363,6 @@ local function AdvancedWaiting(entry, n, out)
 			and (group == "questtimer" or (group == "quests" and entry.frame == _G.ObjectiveTrackerFrame and ns.isRetail)) then
 			Add(out, "off", L["Shows while a quest timer is running"], "Quest tracker", "questTimerShow")
 		end
-	end
-	-- (Menus & Info's Show Advanced since 2026-12-10, Quest tracker's before.)
-	if group == "misc" and ns.PageOn("handleInfoBars") and db.durabilityShow and not (ns.HasDurabilityAlert and ns.HasDurabilityAlert()) then
-		Add(out, "off", L["Shows when your gear is damaged"], "Info bars", "durabilityShow")
 	end
 	if entry.name == "PetFrame" and ns.Setting("petUnhappyShow") and not n.petUnhappyUp then
 		Add(out, "off", L["Shows when your pet isn't happy"], "Hunter", "petUnhappyShow")
@@ -763,8 +753,6 @@ local function Explain(entry)
 			Add(out, "on", L["Always show the waypoint is on"], nil, "alwaysShowWaypoint")
 		elseif entry.group == "questtimer" and n.questTimerUp then
 			Add(out, "on", L["A quest timer is running"], "Quest tracker", "questTimerShow")
-		elseif entry.group == "misc" and n.durabilityUp then
-			Add(out, "on", L["Your gear is damaged (durability alert)"], "Info bars", "durabilityShow")
 		elseif entry.name == "PetFrame" and n.petUnhappyUp then
 			Add(out, "on", L["Your pet is unhappy"], "Hunter", "petUnhappyShow")
 		end

@@ -181,8 +181,6 @@ local DEFAULTS = {
 	alwaysShowMinimap = false, -- keep the whole minimap group visible in cinematic mode
 	alwaysShowWaypoint = true, -- keep retail's quest waypoint visible in cinematic mode
 	questTimerShow = true,     -- keep the quest timer visible in cinematic mode while one runs (retail: the tracker's timers)
-	durabilityShow = true,     -- keep the durability figure visible in cinematic mode while gear is damaged
-	durabilityHideInCam = true, -- ...except while a camera mode is running
 	petUnhappyShow = false,    -- keep the pet frame visible in cinematic mode while a hunter's pet isn't happy (not retail; Hunter page)
 	petUnhappyHideInCam = true, -- ...except while a camera mode is running
 	-- Swing timer page (not retail), in CineMode and out:
@@ -2381,6 +2379,10 @@ ns.RULE_DEFAULTS = {}
 ns.RULE_DEFAULTS.npcWhen = "combat and elite40"
 -- The Names grid's Service NPCs row: titles up whenever no camera plays.
 ns.RULE_DEFAULTS["name:ServiceNPCs"] = "not camera"
+-- The damaged gear figure's row (2026-12-10, Frames.lua's durability): the
+-- game shows it only while gear needs repair, so up then, but in camera
+-- modes (the old Damaged gear and Hide in camera modes switches' start).
+ns.RULE_DEFAULTS.durability = "not camera"
 -- Heal Vision: two Show in rows (2026-11-20, the user's call), one per tab.
 -- Unit Frames: dungeons and raids, not while you're dead (no healing to
 -- aim). Out in the world it faded healthy party members' frames, which

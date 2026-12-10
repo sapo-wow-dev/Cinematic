@@ -2965,6 +2965,13 @@ ns.COMBAT_SHOW = {
 	{ key = "rep", label = L["Reputation bar"], default = true, notGamepad = true,
 		frames = { "CinematicStatusSlot2" },
 		tip = L["The game's reputation bar, and its honor and other bars."] },
+	-- The figure the game shows only while your gear needs repair (Forever's
+	-- DurabilityFrame:SetAlerts, its numAlerts). A row since 2026-12-10, with
+	-- its own rule to start from, "not camera" (Core.lua's RULE_DEFAULTS): up
+	-- while it's there, but in camera modes, as the Damaged gear and Hide in
+	-- camera modes switches had it (Migrations.lua's durabilityRowV1).
+	{ key = "durability", label = L["Damaged gear figure"], default = false, frames = FRAME_GROUPS.misc,
+		tip = L["The armor figure the game shows while your gear needs repair."] },
 	-- Always ticked to start with (CINE_SHOW_DEFAULT): it's what a quest or fight asks you to press.
 	{ key = "extra", label = L["Extra action and zone ability"], default = false, retail = true,
 		frames = { "ExtraActionBarFrame", "ZoneAbilityFrame" } },
@@ -3061,6 +3068,7 @@ local ROW_SECTIONS = {
 	-- in its frame's band on the Interface hub, 2026-11-16. The chat window's
 	-- row, "chat": its own section, the Chat icon's Show in tab.)
 	quests = "quests", waypoint = "minimap", topcenter = "interface", micro = "interface", bags = "interface", xp = "interface", rep = "interface",
+	durability = "interface",
 	chat = "chat", voice = "interface",
 }
 -- The chat window's parts with frames: its tabs and each button beside it
@@ -3139,7 +3147,7 @@ end
 -- (FRAME_GROUPS) still drive everything else.
 local HOVER_EXTRA_ROWS = {
 	{ key = "totemtimers", label = L["Totem timers (by the portrait)"], frames = { "TotemFrame" } },
-	{ key = "durability", label = L["Durability figure"], frames = { "DurabilityFrame" } },
+	-- (The durability figure: a Show in row of its own now, durability, 2026-12-10.)
 	{ key = "questtimer", label = L["Quest timer"], frames = { "QuestTimerFrame" } },
 	{ key = "waypoint", label = L["Quest waypoint"], frames = { "SuperTrackedFrame" } },
 	-- (The chat menu button: a Show in row of its own now, chatmenu, on the Chat page.)
@@ -9972,7 +9980,8 @@ do
 end
 
 -- Gear damaged (yellow) or broken (red): the game shows the durability
--- figure then, and it stays up in CineMode while it does (durabilityShow).
+-- figure then. (Its row, durability, decides whether CineMode leaves it up
+-- since 2026-12-10; this still wakes the pass when it changes.)
 -- Asked of each equipped slot when durability changes, not every tick. (A
 -- secret status counts as fine.)
 do
@@ -15817,7 +15826,7 @@ ns.framesDirty = { full = 0, partial = 0, walked = 0, left = 0, why = {} }
 -- in InputsMoved's order.)
 tickTables.DIRTY_INPUTS = { "CineMode", "a fight", "own party rows", "the personal resource display", "a chat peek",
 	"typing", "the chat input box", "an unread whisper", "minimap always", "waypoint always", "keep minimap open",
-	"a quest timer", "a tracker timer", "durability", "pet unhappy", "the flash test", "a buff peek", "debuffs only",
+	"a quest timer", "a tracker timer", "pet unhappy", "the flash test", "a buff peek", "debuffs only",
 	"a debuff peek", "a buff peek's time", "a new buff unknown", "a new weapon enchant", "after a fight",
 	"the Calm Timer", "the settings", "the frames found", "the frames walked", "the profile" }
 -- (Whether any of the pass's inputs not kept by row moved since the last
@@ -16167,10 +16176,7 @@ function ns.UpdateFrames(cinematic, elapsed)
 	local questTimerUp = ns.PageOn("handleQuests") and ns.db.questTimerShow and HasQuestTimer()
 	-- (Retail: a timer in the quest tracker keeps just that part up.)
 	local trackerTimerUp = ns.isRetail and ns.PageOn("handleQuests") and ns.db.questTimerShow and ns.HasTrackerTimer()
-	-- (Hide in camera modes: not while one is running, it goes with the rest.
-	-- Menus & Info's Show Advanced page since 2026-12-10, Quest tracker's before.)
-	local durabilityUp = ns.PageOn("handleInfoBars") and ns.db.durabilityShow and not (ns.db.durabilityHideInCam and ns.activeCam)
-		and ns.HasDurabilityAlert()
+	-- (The durability figure: its own Show in row since 2026-12-10, no keep-up here.)
 	local petUnhappyUp = ns.Setting("petUnhappyShow") and not (ns.db.petUnhappyHideInCam and ns.activeCam)
 		and ns.IsPetUnhappy()
 	local questReveal = questRevealUntil > now
@@ -16527,7 +16533,7 @@ function ns.UpdateFrames(cinematic, elapsed)
 	entries = tickTables.DirtyWalk(entries, tickTables.DirtyWhy(cinematic, deathFade or immersive or editingLayout,
 		tickTables.ListMoved(combatShown), tickTables.InputsMoved(cinematic, fighting, ownPartyRows, displayOff,
 			dockPeek, typingWindows, activeEditBox, whisperUnread, minimapAlways, waypointAlways, keepIndoors,
-			questTimerUp, trackerTimerUp, durabilityUp, petUnhappyUp, flashTestUp, events.aura, debuffsOnly,
+			questTimerUp, trackerTimerUp, petUnhappyUp, flashTestUp, events.aura, debuffsOnly,
 			debuffPeekOn, buffPeekUntil > now, ns.newBuffUnknown, ns.newBuffEnchant, portraitAllowed, calm,
 			ns.settingsStamp, ns.managedVersion, #entries, ns.db)), now, ownPartyRows)
 	-- (Each frame's parts timed from the last one's end: one clock read a
@@ -16567,7 +16573,6 @@ function ns.UpdateFrames(cinematic, elapsed)
 			or (waypointAlways and entry.group == "waypoint")
 			or (questTimerUp and entry.group == "questtimer")
 			or (trackerTimerUp and entry.group == "quests" and entry.frame == _G.ObjectiveTrackerFrame)
-			or (durabilityUp and entry.group == "misc")
 			or (petUnhappyUp and entry.name == "PetFrame")
 			or (flashTestUp and ns.COOLDOWN_BAR_GROUPS[entry.name])
 			or (triggered[row] and not (debuffsOnly and auraOnly[row]
@@ -16697,7 +16702,7 @@ function ns.UpdateFrames(cinematic, elapsed)
 		if ns.whyLook and ns.whyLook[entry] then
 			ns.WhyNote(entry, target, row, cinematic, hovered, triggered, tracking, listShown, fightingShown,
 				chatShowing, typingShown, deathFade, deathKept[row], immersive, follows, events, keepIndoors,
-				questTimerUp, durabilityUp, petUnhappyUp, hoverGroups, offWhen, combatShown)
+				questTimerUp, petUnhappyUp, hoverGroups, offWhen, combatShown)
 		end
 		-- (/cine debug minimappulse, Diagnostics.lua: what decided each minimap frame.)
 		if ns.mmRec and (entry.group == "minimap" or entry.frame == Minimap) then

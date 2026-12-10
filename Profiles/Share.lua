@@ -286,6 +286,9 @@ function ns.ReadSharedProfile(text)
 	-- (One from before the XP and rep bars had a row each: the Reputation bar
 	-- row as its Experience and reputation bars row was. Migrations.lua.)
 	if ns.XpRepSplit then ns.XpRepSplit(data.settings) end
+	-- (One from before the damaged gear figure had a row: its two switches as
+	-- the row's rule. Migrations.lua's ns.DurabilityRowRule.)
+	if ns.DurabilityRowRule then ns.DurabilityRowRule(data.settings) end
 	-- (One from before 2026-12-09's defaults: what it left out as equal to the
 	-- old ones, those old ones, as saved profiles got them. Migrations.lua.
 	-- The checkup 2026-12-09.)

@@ -7221,6 +7221,50 @@ function ns.CardsOnForImport(settings)
 	end
 end
 
+-- The damaged gear figure's two switches (Damaged gear, durabilityShow; Hide
+-- in camera modes, durabilityHideInCam; on the Quest tracker page, under its
+-- switches) became its own Show in row on 2026-12-10 (Frames.lua's
+-- durability), its rule to start from "not camera", what they did with both
+-- on. Damaged gear off, or the Quest tracker page off: the rule cleared
+-- ("", nothing ticked: it fades as it did); Hide in camera modes off:
+-- "always". A rule there already stays. The old keys go. On one settings
+-- table: the live one, a saved profile's, a reset point's or a backup's.
+-- (A field: the offline check calls it.)
+function ns.DurabilityRowRule(t)
+	if type(t) ~= "table" then return end
+	local show, cam = t.durabilityShow, t.durabilityHideInCam
+	local rule
+	if show == false or t.handleQuests == false or t.showInQuests == false then
+		rule = ""
+	elseif cam == false then
+		rule = "always"
+	end
+	if rule then
+		if type(t.frameRules) ~= "table" then t.frameRules = {} end
+		if t.frameRules.durability == nil then t.frameRules.durability = rule end
+	end
+	t.durabilityShow, t.durabilityHideInCam = nil, nil
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.durabilityRowV1 then return end
+	if not ns.newInstall then
+		local db = ns.db
+		ns.DurabilityRowRule(db)
+		for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+			for _, saved in pairs(type(list) == "table" and list or {}) do
+				ns.DurabilityRowRule(saved)
+				if type(saved) == "table" then ns.DurabilityRowRule(saved.settings) end
+			end
+		end
+		for _, backups in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do
+			for _, backup in ipairs(type(backups) == "table" and backups or {}) do
+				if type(backup) == "table" then ns.DurabilityRowRule(backup.settings) end
+			end
+		end
+	end
+	ns.db.durabilityRowV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

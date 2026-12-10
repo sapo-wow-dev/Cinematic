@@ -1050,7 +1050,7 @@ local SHOW_IN_TABS = {
 	-- the XP and rep bars' N% reveal, 2026-12-06.)
 	interface = {
 		{ "Show", "HUD:interface", "CineMode hides the XP bar, bags, micro menu and the like: pick when they show." },
-		{ "Show Advanced", "Info bars", "What brings the hidden XP and reputation bars and the damaged gear figure up." },
+		{ "Show Advanced", "Info bars", "What brings the hidden XP and reputation bars up for a while." },
 	},
 	-- (What the pointer brings up, what it shows, then the pointer itself: the
 	-- Hover Groups page (the icon), Tooltips, TooltipStyle.lua's, CursorHide.lua's.)
