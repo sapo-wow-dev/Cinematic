@@ -3007,6 +3007,11 @@ ns.TestKit.Define({
 		-- after one cast. Window closed for the cast (the user cast with it closed).
 		{ key = "prdplace", title = "Cinematic layout + Shoulder Cam: where the PRD goes, before and after a cast",
 			run = function(r)
+			-- (Retail only: elsewhere the PRD lines up under the cast bar from the start, as
+			-- before 78df936d, the user 2026-12-10 (checkup). Offline: no cast to wait for, the
+			-- step never ended; shoulderfollowmatrix's prd-cast-gate covers it there.)
+			if ns.noRealLayout then return r:Skip("offline: no spell to cast") end
+			if not ns.isRetail then return r:Skip("retail only: here the PRD lines up under the cast bar at once") end
 			local w = Window()
 			if not (w and w:IsShown()) then w = OpenWindow(r) if not w then return end end
 			if W().Page() ~= 1 then W().ShowPage(1) end

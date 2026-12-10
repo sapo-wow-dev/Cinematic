@@ -282,7 +282,9 @@ end
 -- The PRD isn't lined up under that spot: it slides with you from its own place
 -- (-410 - 180 = -590), and lines up under the bar (-180) once a cast has shown
 -- it where the game puts it. Before the fix: -1036, the screen's left edge.
-do
+-- (Retail only since 2026-12-10, the user at the checkup: elsewhere the PRD lines
+-- up under the bar from the start, as before 78df936d: prd-cast-gate, below.)
+if client == "retail" then
 	local db = ns.db
 	db.shoulderCam, db.shoulderCamFrames, db.shoulderCamFramesHeight = true, true, 0
 	db.shoulderCamFollowPRD, db.shoulderCamFollowCast = true, true
@@ -310,3 +312,62 @@ do
 		.. "want -590), lined up under the bar after it (%.0f, want -180)"):format(
 		(math.abs(before + 590) < 2 and math.abs(after + 180) < 2) and "PASS" or "FAIL", before, after))
 end
+
+-- The PRD's line-up under a cast bar not shown yet, by client (fix card
+-- Tools/audits/2026-12-10-prd-cast-gate.md). The bar at the screen's top left till
+-- the first cast (retail, run qe142), or where the game put it at load (placed); hidden
+-- either way till that cast.
+-- Each cell: the PRD before the first cast and after it. What's right (the user
+-- 2026-12-10, checkup): retail waits for the cast (its own place slid with you, then
+-- under the bar); elsewhere under the bar from the start, as before 78df936d (a wait
+-- there made the PRD jump in one step at the first cast).
+Matrix.Run({
+	name = "prd-cast-gate",
+	fixed = { client = client },
+	dims = {
+		{ "bar", { "unplaced", "placed" } },
+	},
+	cell = function(c)
+		local db = ns.db
+		db.shoulderCam, db.shoulderCamFrames, db.shoulderCamFramesHeight = true, true, 0
+		db.shoulderCamFollowPRD, db.shoulderCamFollowCast = true, true
+		db.shoulderCamFollowSwing = false
+		cvars.test_cameraOverShoulder = "1.5"
+		local cast, prd = Fake("PlayerCastingBarFrame"), Fake("PersonalResourceDisplayFrame")
+		local unplaced = c.bar == "unplaced"
+		cast.shown, cast.placed = false, not unplaced
+		cast.GetCenter = function(self) return (self.placed and 960 or 104) + (self.pts[1] and self.pts[1][4] or 0), 500 end
+		if unplaced then
+			cast:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, 0)
+		else
+			cast:SetPoint("CENTER", UIParent, "CENTER", 0, -200)
+		end
+		prd:SetPoint("CENTER", UIParent, "CENTER", -410, -250)
+		local self = { Hide = function() end }
+		local function Run(ticks)
+			for _ = 1, ticks do
+				clock = clock + 1 / 60
+				follow(self, 1 / 60)
+			end
+		end
+		Run(300)
+		local before = prd.pts[1][4]
+		cast.placed, cast.shown = true, true
+		cast:ClearAllPoints()
+		cast:SetPoint("CENTER", UIParent, "CENTER", 0, -200)
+		Run(120)
+		local after = prd.pts[1][4]
+		local function Where(x)
+			if math.abs(x + 590) < 2 then return "own place" end
+			if math.abs(x + 180) < 2 then return "under the bar" end
+			return ("%.0f"):format(x)
+		end
+		return ("before a cast %s, after %s"):format(Where(before), Where(after))
+	end,
+	pins = {
+		{ "bar=placed", client == "retail" and "before a cast own place, after under the bar"
+			or "before a cast under the bar, after under the bar" },
+		{ "bar=unplaced", client == "retail" and "before a cast own place, after under the bar"
+			or "before a cast -1036, after under the bar" },
+	},
+})

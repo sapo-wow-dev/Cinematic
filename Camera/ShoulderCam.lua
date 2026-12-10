@@ -4727,7 +4727,10 @@ local FollowStep = ns.Profiled("Shoulder Cam follower", function(_, elapsed)
 		for _, name in ipairs(CAST_BAR_NAMES) do
 			local bar = _G[name]
 			local barEntry = type(bar) == "table" and followed[bar]
-			if barEntry and barEntry.homeX and castShown[bar] and Mover(bar) then
+			-- (Retail only waits for a cast: its bar sits at the screen's top left till the
+			-- first, run qe142. Elsewhere as before 78df936d: no such spot seen, and a wait
+			-- there made the PRD jump in one step at the first cast. Checkup 2026-12-10.)
+			if barEntry and barEntry.homeX and (castShown[bar] or not ns.isRetail) and Mover(bar) then
 				castX = barEntry.homeX
 				break
 			end
