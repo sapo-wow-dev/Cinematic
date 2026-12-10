@@ -490,6 +490,16 @@ local function ErrorLine(text)
 	if ns.errorsHiddenByUs then return false end
 	text = Plain(text)
 	if not (text and text ~= "" and ns.db and ns.CardOn("error")) then return false end
+	-- (In the letterbox's bar only (No letterbox: Don't show), none up: left to
+	-- the game before Fire and its gates, which would say the same. Each red
+	-- line out of CineMode ran them, checkup 2026-12-09. Cards.lua's Fire
+	-- checks the same look.)
+	if ns.LetterboxUp and not ns.LetterboxUp() then
+		local look = ns.CardLook("error")
+		if look.combatBarFallback == "none" and (look.combatPlace == "top" or look.combatPlace == "bottom") then
+			return ErrorLeft(text, "no letterbox up")
+		end
+	end
 	-- (What's up in its spot: the top bar's middle, with CineMode's letterbox
 	-- up; cards elsewhere play alongside it, Cards.lua's spots.)
 	local current, spot = ns.Cards.InSpot("error")
