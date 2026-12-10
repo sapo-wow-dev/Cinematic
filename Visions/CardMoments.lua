@@ -552,7 +552,7 @@ ns.CardTicked = Ticked -- (for tests)
 local LinesWanted = ns.SettingsGate(function() return Ticked("questProgress") or Ticked("discover")
 	or Ticked("error") end)
 -- (When the last line no card took was written: the frame's Clear wipes
--- every line on it, so an error's or a count's card clears the frame only
+-- every line on it, so an error's, a count's or Discovered's card clears the frame only
 -- when no other line is still showing, by the frame's own time a line stays
 -- (shown, then fading: 2.5 s, UIErrorsFrame.xml), 5 s if it can't be read.
 -- Else the game's line stays beside its card, and the other line too (a
@@ -601,8 +601,10 @@ if UIErrorsFrame and UIErrorsFrame.AddMessage then
 				if place then
 					InfoLine(plain)
 					-- (Its card just shown, or shown already for this place.)
+					-- (Cleared as the cards above: only with no other line
+					-- showing. Card 2026-12-10-discover-line-clear.md.)
 					if Carded(place) then
-						if frame.Clear then pcall(frame.Clear, frame) end
+						Take(frame)
 						return
 					end
 					break

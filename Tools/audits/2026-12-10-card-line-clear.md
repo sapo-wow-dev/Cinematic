@@ -3,7 +3,7 @@ Fix: when the Error messages or Quest progress card took its line, the game's li
 Found by: checkup 2026-12-10 (Tools/checkups.md)
 Code: Visions/CardMoments.lua: the UIErrorsFrame AddMessage hook (OtherShowing, Take: new)
 Clients: both
-Base: d66e9659
+Base: 4a3eba95^
 
 ## Before / after
 - Before: Quest progress off, a quest's "Wolf slain: 1/8" shows in the game's line; a second later "Ability is not ready yet." comes and Error messages' card takes it: the frame is cleared, the quest's count gone after one second. The same with "Inventory is full." and a quest count taken by its card.

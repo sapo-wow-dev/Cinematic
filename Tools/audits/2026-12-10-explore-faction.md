@@ -3,7 +3,7 @@ Fix: the account's saved Explore achievement index (CinematicDB.exploreIndex) wa
 Found by: checkup 2026-12-10 (Tools/checkups.md)
 Code: Visions/CardMoments.lua: explore.SavedKey, explore.Save, explore.Load
 Clients: both
-Base: 1245cd99
+Base: 245b7d30^
 
 ## Before / after
 - Before: an Alliance character walks the achievement list once a patch and saves it; a Horde character on the same account then loads it, and Discovered's "new place" answers (ns.PlaceExplored, the zone of a place) come from the Alliance list.

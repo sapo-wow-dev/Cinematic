@@ -25,6 +25,10 @@ local function Install()
 	ERR_QUEST_ADD_PLAYER_KILL_SII = "Players slain: %d/%d"
 	ERR_QUEST_OBJECTIVE_COMPLETE_S = "%s (Complete)"
 	ERR_QUEST_UNKNOWN_COMPLETE = "Objective Complete."
+	ERR_ZONE_EXPLORED = "Discovered: %s"
+	ERR_ZONE_EXPLORED_XP = "Discovered %s: %d experience gained"
+	GetRealZoneText = function() return "Alterac Mountains" end
+	GetSubZoneText = function() return "" end
 	GetGameMessageInfo = function(kind) return KINDS[kind] end
 	-- (Hooks run, as in the game: the stand-in's never do.)
 	hooksecurefunc = function(target, name, post)
@@ -54,7 +58,8 @@ local function Left()
 	local out = {}
 	for _, text in ipairs(errors.lines) do
 		out[#out + 1] = text:match("^Inventory") and "info" or text:match("^Wolf") and "count"
-			or text:match("^Boar") and "count" or text:match("^Not ready") and "error" or text
+			or text:match("^Boar") and "count" or text:match("^Not ready") and "error"
+			or text:match("^Discovered") and "discover" or text
 	end
 	return #out == 0 and "none" or table.concat(out, "+")
 end
@@ -62,16 +67,18 @@ Matrix.Run({
 	name = "card-line-clear",
 	fixed = { client = client },
 	dims = {
-		{ "taker", { "error", "quest" } },
+		{ "taker", { "error", "quest", "discover" } },
 		{ "other", { "none", "info", "count" } },
 		{ "age", { "1s", "10s" } },
 		{ "questRow", { "on", "off" } },
 	},
 	cell = function(c)
 		db.enabled, db.cards = true, true
-		db.cardErrorOn = true
+		db.cardErrorOn, db.cardDiscoverOn = true, true
 		db.cardQuestProgressOn = c.questRow == "on"
-		for _, id in ipairs({ "error", "questProgress" }) do pcall(ns.Cards.Cut, id) end
+		for _, id in ipairs({ "error", "questProgress", "discover", "newZone", "zone", "subzone" }) do
+			pcall(ns.Cards.Cut, id)
+		end
 		now = now + 60
 		errors.lines = {}
 		-- (New words each cell: no repeat check answers for it.)
@@ -85,8 +92,10 @@ Matrix.Run({
 		local ok, err
 		if c.taker == "error" then
 			ok, err = pcall(errors.AddMessage, errors, ("Not ready %d."):format(n), 1, 0.1, 0.1, 1)
-		else
+		elseif c.taker == "quest" then
 			ok, err = pcall(errors.AddMessage, errors, ("Boar %d slain: 2/8"):format(n), 1, 1, 0, 1, 291)
+		else
+			ok, err = pcall(errors.AddMessage, errors, ("Discovered: Hollow %d"):format(n), 1, 1, 0)
 		end
 		if not ok then return "error " .. tostring(err) end
 		return Left()
@@ -110,5 +119,12 @@ Matrix.Run({
 		{ "age=1s other=info taker=error", "info+error" },
 		{ "age=1s other=info taker=quest questRow=on", "info+count" },
 		{ "age=1s other=count questRow=off taker=error", "count+error" },
+		-- (Discovered's card the same way: a new place each cell, its card
+		-- shown. Checkup follow-up 2026-12-10, card 2026-12-10-discover-line-clear.md.)
+		{ "other=none taker=discover", "none" },
+		{ "age=10s other=info taker=discover", "none" },
+		{ "age=10s other=count questRow=off taker=discover", "none" },
+		{ "age=1s other=info taker=discover", "info+discover" },
+		{ "age=1s other=count questRow=off taker=discover", "count+discover" },
 	},
 })
