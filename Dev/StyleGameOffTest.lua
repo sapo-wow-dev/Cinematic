@@ -47,6 +47,56 @@ local function Refresh()
 	if ns.RefreshOutsideCine then pcall(ns.RefreshOutsideCine, true) end
 end
 
+-- The character profile's login (checkup 2026-12-10: 9559bf63 and 8f52606f
+-- not proven offline; 30772cd8's addon bars too, on the same Reload).
+local TEST_PROFILE = "Cinematic login test"
+local NIL = "<nil>" -- (how r:Keep hands back a value that was nil)
+local function Was(v) if v == NIL then return nil end return v end
+local BAR_ADDONS = { "EllesmereUI", "EllesmereUIActionBars" }
+local function Loaded(addon)
+	return C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded(addon) and true or false
+end
+-- Smart's rows as a new install has them, but your target's row shown with
+-- its arrow and the marks' Always on (as the Cinema and Shoulder Cam profiles
+-- have it): the plates otherwise at the game's look.
+local MARK_ROW = "platemark:show"
+local function MarkKey(kind, key)
+	if key == "ColorName" or key == "ColorBar" or key == "ColorBorder" then return kind .. key end
+	return kind == "target" and "targetArrow" .. key or kind .. "Mark" .. key
+end
+local MARK_KEYS = { "Show", "Style", "Alpha", "PlateWidth", "PlateHeight", "PlateColor", "ColorName", "ColorBar",
+	"ColorBorder", "LookTextSize", "LookOutline", "LookShadow", "LookFont", "LookTexture", "LookBorder", "LookLevel",
+	"LookGradient" }
+local function PlatesAtGameButArrow()
+	local db = ns.db
+	local lists = { "cineShow", "combatShow", "enemyShow", "friendlyShow", "quietShow", "camShow", "worldShow" }
+	for _, place in ipairs(ns.PLACE_SHOW or {}) do lists[#lists + 1] = place.list end
+	for _, list in ipairs(lists) do
+		if type(db[list]) == "table" then db[list][MARK_ROW] = nil end
+	end
+	if type(db.frameRules) == "table" then db.frameRules[MARK_ROW] = nil end
+	local kinds = {}
+	for _, kind in ipairs(ns.TargetMarkOrder and ns.TargetMarkOrder() or {}) do kinds[#kinds + 1] = kind end
+	kinds[#kinds + 1] = "others"
+	for _, kind in ipairs(kinds) do
+		for _, key in ipairs(MARK_KEYS) do db[MarkKey(kind, key)] = ns.DEFAULTS[MarkKey(kind, key)] end
+	end
+	db.plateNameOutline, db.plateNameShadow = "inherit", "inherit"
+	db.handlePlateStyle, db.plateMarks = true, true
+	db.targetArrowAlways, db.targetArrowShow = true, true
+	ns.BumpSettings()
+end
+-- The log's lines since a mark (ns.Log's, ns.db.log), the last 300 at most.
+local function LogHas(words)
+	local log = ns.db and ns.db.log
+	if type(log) ~= "table" then return false end
+	for i = #log, math.max(1, #log - 300), -1 do
+		local line = log[i]
+		if type(line) == "string" and line:find(words, 1, true) then return line end
+	end
+	return false
+end
+
 ns.TestKit.Define({
 	name = "stylegameoff",
 	key = "styleGameOffTest",
@@ -192,5 +242,186 @@ ns.TestKit.Define({
 			if was and not row.control.on then row.control:Click() r:Sleep(0.8) end
 			r:Verdict(row.control.on == was, "the switch back as it was (" .. tostring(was) .. ")")
 		end },
+		-- (9559bf63: a character with its own profile, logging in after another
+		-- profile was live: InitProfiles loads it at ADDON_LOADED, the settle runs
+		-- at PLAYER_LOGIN with the frames up. A throwaway profile, a copy of
+		-- yours, at the game's look but a page On and your target's arrow shown;
+		-- your character set to it; EllesmereUI's action bars on for the bars
+		-- step; then Reload. Your profile, character and addons back at the end.)
+		{ key = "charsetup", title = "a character profile at the game's look, an addon bar, then Reload",
+			seconds = 20, proven = "q32fb and qfef5 2026-12-10 Forever: the test profile made, the character's set, Reload",
+			run = function(r)
+			if not (ns.NewProfile and ns.SetProfile and ns.chardb and ns.SettleStyleToGame) then
+				return r:Skip("no profiles or Style here")
+			end
+			r:Require(not InCombatLockdown(), "out of a fight")
+			-- (An earlier step's r:Set values back into your profile first: the kit puts
+			-- them back into whichever profile is live at the end, the test's by then.)
+			local undo = CinematicDB.styleGameOffTestUndo
+			for key, value in pairs(undo and undo.settings or {}) do ns.db[key] = Was(value) end
+			local mine = ns.ActiveProfile()
+			if mine == TEST_PROFILE then return r:Fail("already on " .. TEST_PROFILE .. ": a run cut off before? Stop, then run it again") end
+			r:Keep("loginProfile", mine)
+			r:Keep("loginChar", ns.chardb.profile == nil and NIL or ns.chardb.profile)
+			r:Keep("loginAccount", ns.db.profile == nil and NIL or ns.db.profile)
+			if ns.ProfileExists(TEST_PROFILE) then ns.DeleteProfile(TEST_PROFILE) end
+			r:Verdict(ns.NewProfile(TEST_PROFILE) and ns.ActiveProfile() == TEST_PROFILE, "the test profile made, a copy of " .. tostring(mine))
+			ns.ApplyStyleTheme("game", true)
+			PlatesAtGameButArrow()
+			-- (A page On at the game's look, for the settle to turn Off.)
+			local page
+			for _, key in ipairs(PAGES) do
+				if key ~= "handlePlateStyle" and not page then
+					local was = ns.db[key]
+					ns.db[key] = true
+					ns.BumpSettings()
+					if ns.StyleOn(key) and not ns.StylePageChanges(key) then page = key else ns.db[key] = was end
+				end
+			end
+			ns.BumpSettings()
+			if not page then return r:Fail("no Interface page at the game's look to leave On") end
+			r:Keep("loginPage", page)
+			r:Log(("test profile: %s On at the game's look; Nameplates changes the game's look: %s (your target's arrow, Always)"):format(
+				page, tostring(ns.StylePageChanges("handlePlateStyle"))))
+			r:Verdict(ns.StylePageChanges("handlePlateStyle"), "before: Nameplates counts as changed while it draws your target's arrow")
+			ns.SaveProfile()
+			-- (Back to yours, then your character set to the test profile: logging in,
+			-- the account's live profile isn't the character's.)
+			r:Verdict(ns.SetProfile(mine) and ns.ActiveProfile() == mine, "back on " .. tostring(mine) .. " (live)")
+			ns.chardb.profile = TEST_PROFILE
+			r:Log(("character profile: %s; account's live: %s"):format(tostring(ns.chardb.profile), tostring(ns.db.liveProfile)))
+			-- (EllesmereUI's action bars for the bars step: its core and that part only.)
+			local off = {}
+			if C_AddOns and C_AddOns.EnableAddOn and C_AddOns.GetAddOnInfo then
+				for _, addon in ipairs(BAR_ADDONS) do
+					if C_AddOns.GetAddOnInfo(addon) and not Loaded(addon) then off[#off + 1] = addon end
+				end
+				-- (No character argument, then SaveAddOns: rule forever.addons.enable-no-character.)
+				for _, addon in ipairs(off) do C_AddOns.EnableAddOn(addon) end
+				if C_AddOns.SaveAddOns then pcall(C_AddOns.SaveAddOns) end
+			end
+			r:Keep("loginAddons", off)
+			r:Log("turned on for the bars step: " .. (#off > 0 and table.concat(off, ", ") or "none (loaded already, or not installed)"))
+			r:WaitFor(("Click Reload. Your character logs in on %s (a copy of yours); %s.\nAll of it goes back when the test ends."):format(
+				TEST_PROFILE, #off > 0 and (table.concat(off, " and ") .. " come on for it") or "no addon changes"),
+				{ buttons = { { kind = "reload" } }, check = function() return false end })
+		end },
+		{ key = "charlogin", title = "after the login: the character's profile, its page at the game's look Off, Nameplates On",
+			handsOff = true, seconds = 6,
+			proven = "q32fb and qfef5 2026-12-10 Forever: the character's profile, its page Off, the log line, Nameplates On",
+			run = function(r)
+			local undo = CinematicDB.styleGameOffTestUndo
+			local extra = undo and undo.extra or {}
+			local page = extra.loginPage
+			if not page then return r:Skip("charsetup didn't run (no test profile)") end
+			r:Sleep(1)
+			r:Verdict(ns.ActiveProfile() == TEST_PROFILE, ("logged in on the character's profile: %s"):format(tostring(ns.ActiveProfile())))
+			r:Verdict(ns.settleStyleAtLogin == nil, "the login's settle ran (ns.settleStyleAtLogin used up)")
+			r:Verdict(ns.db[page] == false, ("%s Off after the login (%s)"):format(page, tostring(ns.db[page])))
+			local line = LogHas("style pages at the game's look turned off (profile)")
+			r:Verdict(line and line:find(page, 1, true) ~= nil, "the log says so: " .. tostring(line))
+			r:Verdict(ns.StyleOn("handlePlateStyle"), "Nameplates On: it draws your target's arrow (8f52606f)")
+			r:Log("pages on: " .. OnList())
+		end },
+		{ key = "arrow", title = "your target's arrow on its real plate after the login", seconds = 10,
+			proven = "qfef5 2026-12-10 Forever: Defias Bandit's plate, the arrow made, shown, alpha 1.00, level 1",
+			run = function(r)
+			if ns.ActiveProfile() ~= TEST_PROFILE then return r:Skip("not on the test profile (charsetup, charlogin)") end
+			local function Arrow()
+				local plate = UnitExists("target") and C_NamePlate.GetNamePlateForUnit("target")
+				local mark = plate and ns.PlateMarkFrame and ns.PlateMarkFrame(plate)
+				if mark and mark:IsVisible() and (mark:GetEffectiveAlpha() or 0) > 0.5 then return mark end
+			end
+			-- (What the arrow rests on, logged either way: run q32fb's "No arrow shows" said
+			-- nothing of the target, its plate or the marks' level.)
+			local function Why(when)
+				local plate = UnitExists("target") and C_NamePlate.GetNamePlateForUnit("target")
+				local mark = plate and ns.PlateMarkFrame and ns.PlateMarkFrame(plate)
+				local levels = ns.plateMarkCheck and ns.plateMarkCheck.levels or {}
+				r:Fields("arrow " .. when, {
+					target = function() return UnitExists("target") and (UnitName("target") or "?") or "none" end,
+					plate = function() return plate and "yes" or "none" end,
+					mark = function() return mark and "made" or "none" end,
+					shown = function() return mark and tostring(mark:IsShown()) .. "/" .. tostring(mark:IsVisible()) or "-" end,
+					alpha = function() return mark and ("%.2f"):format(mark:GetEffectiveAlpha() or -1) or "-" end,
+					level = function() return tostring(levels.TargetArrow) end,
+					marksOn = function() return tostring(ns.StyleOn("plateMarks")) end,
+					platesOn = function() return tostring(ns.StyleOn("handlePlateStyle")) end,
+					showIn = function() return tostring(ns.RowOnAnywhere and ns.RowOnAnywhere(MARK_ROW, ns.IsCineShowOn(MARK_ROW))) end,
+					styleTab = function() return tostring(ns.PlateStyleTabOff and ns.PlateStyleTabOff()) .. " (tab off)" end,
+					always = function() return tostring(ns.db.targetArrowAlways) end,
+					targetRow = function() return ("show %s style %s"):format(tostring(ns.TargetMarkSetting("Show", "target")),
+						tostring(ns.TargetMarkSetting("Style", "target"))) end,
+				})
+			end
+			Why("before")
+			local woke, label = r:WaitFor("Target a mob or NPC whose nameplate shows (enemies' plates on).\nIt goes on by itself once the arrow is over its plate.",
+				{ check = Arrow, buttons = { "No arrow shows" } })
+			Why("then")
+			local mark = Arrow()
+			r:Verdict(mark ~= nil and label ~= "No arrow shows", ("the arrow over your target's plate (%s)"):format(
+				mark and "shown" or tostring(label or woke)))
+			-- (No behind: its dark box covered the plate itself, run qfef5.)
+			r:Shot("your target's arrow on its plate, Nameplates otherwise at the game's look")
+		end },
+		{ key = "bars", title = "Shoulder Cam's floor on EllesmereUI's action bars (30772cd8)", handsOff = true, seconds = 6,
+			proven = "q32fb 2026-12-10 Forever: EABBar_MainBar top 46.7, the floor 47.0 (the game's MainActionBar, kept at alpha 0 by EllesmereUI, counted too)",
+			run = function(r)
+			if not Loaded("EllesmereUIActionBars") then return r:Skip("EllesmereUI's action bars aren't loaded") end
+			local tilt = ns.ShoulderTilt
+			if not (tilt and tilt.BarsTop) then return r:Skip("no Shoulder Cam here") end
+			r:Sleep(1)
+			local middle = UIParent:GetHeight() / 2
+			local want, seen, bars = 0, {}, {}
+			for _, row in ipairs({ "mainbar", "bottomleft", "bottomright" }) do
+				for _, name in ipairs(ns.rowStandIns and ns.rowStandIns[row] or {}) do
+					local bar = _G[name]
+					if type(bar) == "table" and bar.GetTop and not (tilt.NOT_BARS and tilt.NOT_BARS[name]) then
+						local visible = ns.Flag(bar:IsVisible())
+						local top, bottom = tilt.Edge(bar, true), tilt.Edge(bar, false)
+						seen[#seen + 1] = ("%s %s top %s bottom %s"):format(name, visible and "shown" or "hidden",
+							top and ("%.1f"):format(top) or "?", bottom and ("%.1f"):format(bottom) or "?")
+						if visible and top and bottom and bottom < middle then
+							want = math.max(want, top)
+							bars[#bars + 1] = bar
+						end
+					end
+				end
+			end
+			for _, line in ipairs(seen) do r:Log("  " .. line) end
+			for _, name in ipairs(tilt.BARS or {}) do
+				local bar = _G[name]
+				if type(bar) == "table" and bar.IsVisible and ns.Flag(bar:IsVisible()) then
+					local top = tilt.Edge(bar, true)
+					r:Log(("  the game's %s shown, top %s"):format(name, top and ("%.1f"):format(top) or "?"))
+					if top and (tilt.Edge(bar, false) or middle) < middle then want = math.max(want, top) end
+				end
+			end
+			local got = tilt.BarsTop()
+			r:Verdict(#bars > 0, ("EllesmereUI's bars shown low on the screen: %d"):format(#bars))
+			r:Verdict(math.abs(got - want) < 0.5 and got > 0, ("the floor at their top: %.1f (the highest shown bar's top %.1f)"):format(got, want))
+			r:Shot("EllesmereUI's action bars: the floor at their top", { behind = #bars > 0 and bars or nil })
+		end },
 	},
+	-- (charsetup's: your profile, character and addons back; the test profile gone.)
+	putBack = function(extra)
+		local said = {}
+		local mine = extra.loginProfile
+		if mine then
+			ns.chardb.profile = Was(extra.loginChar)
+			if ns.ActiveProfile() ~= mine then ns.SetProfile(mine) end
+			ns.db.profile = Was(extra.loginAccount)
+			said[#said + 1] = "profile " .. tostring(ns.ActiveProfile()) .. ", character's " .. tostring(ns.chardb.profile)
+		end
+		if ns.ProfileExists and ns.ProfileExists(TEST_PROFILE) and ns.ActiveProfile() ~= TEST_PROFILE then
+			ns.DeleteProfile(TEST_PROFILE)
+			said[#said + 1] = TEST_PROFILE .. " deleted"
+		end
+		if type(extra.loginAddons) == "table" and #extra.loginAddons > 0 and C_AddOns and C_AddOns.DisableAddOn then
+			for _, addon in ipairs(extra.loginAddons) do C_AddOns.DisableAddOn(addon) end
+			if C_AddOns.SaveAddOns then pcall(C_AddOns.SaveAddOns) end
+			said[#said + 1] = table.concat(extra.loginAddons, ", ") .. " off again (at the next Reload)"
+		end
+		return #said > 0 and table.concat(said, "; ") or nil
+	end,
 })
