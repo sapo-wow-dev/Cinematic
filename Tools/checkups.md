@@ -176,7 +176,7 @@ Checks: 23 FAIL on 7555e4a0, 1 new from a landing (resetcvars, c4027c24); the re
 - [finding fixed a07ecee8] check lazyaudit forever: padEditModeLayout link missing (45a891a4), Shoulder Cam page:4 link stale (231e1733)
 - [finding fixed 5859e7f2 0cc83817 3d4c1950 a97ba0e2] nits: FlareUI AuraNear n^2 walk; Skin PadMenuOn vs ns.GamepadUIOn; Gamepad Settings tip and Edit Mode dropdown on Classic Era (no Edit Mode; the page isn't made on retail); a refused gamepad centering temp now says so once
 - [finding dropped] nits checked and not wrong: Forever Immersion's Ours asking for a reload again after the HUD page comes back on (it is needed); PadBarsWith writing Classic Era's gamepad bar rows (its Gamepad page can exist there); the chat tab What's new not saying Quality of life must be on (every Quality of life entry reads so); Frames.lua RemoveFrame keepAlpha (meant, run q9fc6); a player on their own layout left on Modern after the gamepad UI (the game did that before 45a891a4)
-- [finding open] Locales/esES.lua: no Spanish for the "Forever Immersion support" What's new entry (3a293999) -> write it at release
+- [finding fixed f78e3f54] Locales/esES.lua: no Spanish for the "Forever Immersion support" What's new entry (3a293999) -> write it at release
 - [finding open] check resetcvars (both clients): 12 FAIL since c4027c24 (passes at c4027c24^) -> its session's fix
 - [finding open] check "fix cards' matrices vs the last release": 384 FAIL of 565 (326 at the last checkup); not known how many are this checkup's new cards against v2.1.49
 - [finding open] other addons: DaylightUI v2.8.2 (12 frames not covered), BattleTextForever v1.64.0 -> /addon-support each; touchpoints 383 FAIL (292 before)
