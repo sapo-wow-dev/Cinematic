@@ -388,6 +388,11 @@ end
 -- The card for a line, or nil (not a quest's). kind: the game's name for
 -- it (nil: not known, the line's words decide).
 local function QuestProgressCard(text, kind)
+	-- (The game's bare "Objective Complete." words are only ever a quest's,
+	-- whatever kind it names: taking a quest that's done at once, it came
+	-- with none of the kinds below and was left to the game, the user's log
+	-- 2026-12-10 17:36: no quest line at all.)
+	if text == ERR_QUEST_UNKNOWN_COMPLETE then return { name = text, sub = "", look = DoneLook() } end
 	if kind and not QUEST_KINDS[kind] then return nil end
 	for _, pattern in ipairs(QUEST_COUNTS) do
 		local name, have, need = text:match(pattern)
@@ -424,15 +429,30 @@ local function Bare(text, kind)
 end
 -- True if its card has the line now (the game's line can go).
 local function QuestLine(text, kind)
+	local raw = text
 	text = Plain(text)
-	if not (text and ns.db and ns.CardOn("questProgress")) then return false end
+	if not (text and ns.db and ns.CardOn("questProgress")) then
+		-- (A line we can't read: said, so a quest line left to the game isn't
+		-- a silent mystery. Rare: info lines only.)
+		if raw ~= nil and not text and ns.db and kind and kind:find("QUEST", 1, true) then
+			ns.Log("card", ("quest line (%s): its words are secret, game's line stays"):format(kind))
+		end
+		return false
+	end
 	-- (The same line heard the other way: what the first one did.)
 	if text == questLast and GetTime() - questLastAt < 1 then return questShown end
 	local card = QuestProgressCard(text, kind)
 	if not card then
 		-- (The game's said it's another kind of line: its words heard after
 		-- aren't taken for a quest's.)
-		if kind then questLast, questLastAt, questShown = text, GetTime(), false end
+		if kind then
+			-- (A quest kind we don't take: named in the log once, so the next
+			-- one missed says what it was.)
+			if text ~= questLast and kind:find("QUEST", 1, true) then
+				ns.Log("card", ("quest line %q (%s): not a kind we take, game's line stays"):format(text, kind))
+			end
+			questLast, questLastAt, questShown = text, GetTime(), false
+		end
 		return false
 	end
 	local now = GetTime()

@@ -679,7 +679,7 @@ ns.TestKit.Define({
 		-- nameless done line and the full count 0.05 s apart, both orders
 		-- (15:07:16 bare first, 15:07:33 count first). Now one card, the
 		-- objective's name with Complete, top middle. Offline: questprogress.lua.)
-		{ key = "questtaken", title = "in CineMode: a quest done as you take it shows one card naming its objective, Complete (both orders)", handsOff = true, run = function(r)
+		{ key = "questtaken", title = "in CineMode: a quest done as you take it shows one card naming its objective, Complete (both orders)", proven = "queue q3519, 2026-12-10: 10/10", handsOff = true, run = function(r)
 			r:Require(ns.Cards ~= nil, "Visions loaded (Load Visions ticked): Card Vision is part of it")
 			if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 			if not (ns.LetterboxUp and _G.Cinematic_ToggleCineMode and ns.IsCineModeOn) then
@@ -743,6 +743,19 @@ ns.TestKit.Define({
 				ns.Cards.Cut("questProgress")
 				r:Sleep(1.5)
 			end
+			-- (The user, 2026-12-10 17:36: taking Wheeler's Fleeing Steeds the
+			-- bare words came under a kind we didn't take and stayed, no card,
+			-- nothing in the log. The bare words under another kind now: the
+			-- done card, the game's line gone. Offline: questprogress.lua.)
+			local otherKind = Write("ERR_INV_FULL", bare)
+			r:Sleep(1.2)
+			local mid = Spot("top_center")
+			r:Log(("another kind: top middle %s \"%s\""):format(tostring(mid and mid.id), tostring(mid and mid.name)))
+			r:Verdict(mid and mid.id == "questProgress" and mid.name == bare,
+				"bare words under another kind: the done card in the top middle")
+			r:Verdict(not (otherKind and GameLineShown(bare, otherKind)), "bare words under another kind: the game's line gone")
+			ns.Cards.Cut("questProgress")
+			r:Sleep(1)
 			if ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
 			r.cineAllowed = nil
 		end },

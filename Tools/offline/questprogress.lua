@@ -14,7 +14,7 @@ local now = 100
 local timers = {}
 local KINDS = { [290] = "ERR_QUEST_ADD_ITEM_SII", [291] = "ERR_QUEST_ADD_KILL_SII",
 	[294] = "ERR_QUEST_OBJECTIVE_COMPLETE_S", [295] = "ERR_QUEST_UNKNOWN_COMPLETE", [50] = "ERR_INV_FULL",
-	[60] = "ERR_LOOT_ROLL_STATUS" }
+	[60] = "ERR_LOOT_ROLL_STATUS", [299] = "ERR_QUEST_UNLISTED_TEST" }
 
 -- luacheck: push ignore 111 112 113 121 122 212
 -- (A player from before the card: settings, a saved profile copy, one that
@@ -240,6 +240,36 @@ Advance(1)
 GameFirst(290, "Surplus Crops: 1/1")
 Advance(1)
 Check("full count 1 s after: the count", Shown() == "Surplus Crops|1/1", Shown())
+-- The bare words under a kind we don't list (the user, 2026-12-10 17:36:
+-- taking Wheeler's Fleeing Steeds, the game's "Objective Complete." stayed
+-- and the log had no quest line: dropped by its kind before its words were
+-- read). 299 stands for any such kind; the real one isn't known yet.
+for _, order in ipairs({ "event first", "line first" }) do
+	Reset()
+	local Send = order == "event first" and OursFirst or GameFirst
+	Send(299, "Objective Complete.")
+	Advance(0.2)
+	Check("bare words, a kind we don't list (" .. order .. "): the done card",
+		Playing() == "questProgress" and Shown() == "Objective Complete.|", Shown())
+	Check("...the game's line gone", #errors.lines == 0, table.concat(errors.lines, ", "))
+	Reset()
+	Send(290, "Surplus Crops: 1/1")
+	Advance(0.05)
+	Send(299, "Objective Complete.")
+	Advance(1.5)
+	Check("...with a full count just before (" .. order .. "): one named card",
+		Shown() == "Surplus Crops|Complete", Shown())
+	Check("...both game lines gone", #errors.lines == 0, table.concat(errors.lines, ", "))
+end
+-- (A quest kind we don't take, other words: no card, and the log names it.)
+Reset()
+local logged = #ns.db.log
+OursFirst(299, "Something new: quest words")
+Advance(0.2)
+Check("a quest kind we don't take: no card", Playing() == nil, Shown())
+Check("...the game's line stays", #errors.lines == 1, #errors.lines)
+Check("...the log names its kind", (ns.db.log[logged + 1] or ""):find("ERR_QUEST_UNLISTED_TEST", 1, true) ~= nil,
+	ns.db.log[logged + 1])
 
 -- Not a quest's line: no card, the game's line stays.
 Reset()
