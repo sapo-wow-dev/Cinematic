@@ -36,7 +36,8 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
 - **Keep the conversation small**, so a release doesn't run out of context
   (v2.1.37 and v2.1.38 both did, mid-release): long outputs go to a file in
   the scratchpad and only what matters is read back (FAIL lines, summary
-  lines, a count); subagents report findings only (step 4); whats-new runs
+  lines, a count); subagents report findings only (step 4) and the
+  translators counts only (step 11); whats-new runs
   once over the whole release (step 7a, its question in the review's),
   never again per commit.
 
@@ -62,10 +63,11 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
      `game`. The checkup was this release's phase 1 and its
      review: skip steps 2-9b, no stop (typing /release is the go, as in
      quick). Version: the plan's, unless the latest tag moved past it
-     (then the next one, and say so). Do steps 10 (the plan's What's new
-     entries, into their commit), 5 and 11 (translations: the one part a
-     checkup leaves to the release; a long list of missing keys can take
-     this past 5 minutes, so say how many when you start), 13 (the plan's commits, every one with
+     (then the next one, and say so). Do steps 5 and 11 first
+     (translations: the one part a checkup leaves to the release; start
+     its three subagents at once and say how many keys when you start),
+     10 (the plan's What's new entries, into their commit) and the step 13
+     prep while they run, then 13 (the plan's commits, every one with
      `CINE_QUICK_CHECKS=1` but the last, which runs the full hook), 14 and
      15. If `since` stops saying `unchanged` before step 13 (another
      session), leave the fast path for the changed one below.
@@ -230,6 +232,10 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
      change with the commit that made it; "nothing" is a fine answer. Only
      findings and player changes, one or two lines each, no summary of the
      diff or what was read (the reports land in this conversation).
+   **Use the wait** (v2.1.49: 20 min here, then 19 more on What's new
+   later): while the subagents and step 3 run, do steps 4a's impact scan,
+   5, 7 and 7a yourself, so the review (step 8) is ready the moment their
+   reports land. Only 4a's merge into flags waits for their notes.
    Check each reported finding yourself (read the code) before it goes in
    the review: drop what doesn't hold. A fix the user picks goes through
    the /audit skill (a card, its own commit) when it changes behavior;
@@ -328,7 +334,11 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
 9. If the in-game runs were going at the review, read them first (step 3's
    "Reading results"). A NEW FAIL: show it and ask (fix it first, release
    anyway, or stop) before anything else, and end the turn there.
-   Then apply any fixes they agreed to and re-run step 3 on those files.
+   Then step 9b's check (seconds; its audit, if anything landed, comes
+   first, since its subagents and the translators share the limit of 3),
+   then **start the translators** (step 11) in the background, then apply
+   any fixes they agreed to while they work. No step 3 re-run here: it runs
+   once, after the fixes and translations are all in (step 11a).
 
 9b. **What landed since the review** (other sessions keep working):
    `git log --oneline $(cat <scratchpad>/review-point)..HEAD` and the
@@ -360,15 +370,43 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
     9b's question. Step 7a covers every commit in step 13: never run
     whats-new again per commit.
 
-11. **Translations**: write every missing key into each locale file, in that
-    language, under a comment naming the source file (as the files do now);
-    for a stale key, move its translation onto the new English key (reworded
-    to match) and delete the old line. Keep `%s`/`%d`, `|c...|r` color codes,
-    `\n` and command words (/cine ...) as they are. Row labels on the Game
-    Frames page stay under ~30 characters. Keys used with `..` or tables:
-    check by hand. Re-run the script (`--all`) until it prints nothing missing, then
-    luacheck + luacompile the locale files. They go in the matching topic's
-    commit (they're shared files: split by topic like any other).
+11. **Translations, three subagents at once** (the user, 2026-12-10:
+    written one language after another, ~146 keys x 9 languages was the
+    slowest part and filled the conversation). Started from step 9 (or the
+    fast path), all in one message, in the background, general-purpose,
+    three languages each: **deDE esES frFR**, **itIT koKR ptBR**, **ruRU
+    zhCN zhTW**. Each is told:
+    - edit only its three `Locales/<lang>.lua` files, nothing else (the
+      files are its own: no two agents ever touch the same one);
+    - the missing and stale list: `python -I
+      .claude/skills/release/translations.py --all` (its own languages'
+      sections) and step 5's stale ones, with the hand-checked keys step 5
+      found (`RegisterSubpage` names, `ns.TranslateFields` tables, keys
+      built with `..`);
+    - write every missing key in that language, under a comment naming the
+      source file (as the files do now); for a stale key, move its
+      translation onto the new English key (reworded to match) and delete
+      the old line. Keep `%s`/`%d`, `|c...|r` color codes, `\n` and command
+      words (/cine ...) as they are. Row labels on the Game Frames page stay
+      under ~30 characters. American English is the source; match each
+      file's existing words for the same game terms;
+    - re-run the script until its languages print nothing missing, then
+      luacheck + luacompile its three files;
+    - report only: per language, keys written, stale moved, anything it
+      couldn't place (one line each). No lists of what it wrote.
+    While they run, do step 9's fixes (and 10). When they and the fixes are
+    done: a fix that added `L["..."]` keys leaves a few missing: run
+    `--all` again and write those yourself (no new agents for a handful),
+    then luacheck + luacompile the locale files. They go in the matching
+    topic's commit (they're shared files: split by topic like any other).
+
+11a. **One check re-run**, once the fixes, What's new and translations are
+    all in (skip it when nothing changed since step 3 but the locale files,
+    which step 11 already linted and compiled): first 9a's `--update` when
+    a fix changed defaults (its full run is this re-run), then step 3's
+    prerelease run, in the background. While it runs, prepare step 13: the
+    staged file list per topic and the -U3 patch files for split files
+    (nothing staged yet).
 
 12. (Removed 2026-12-10: the guidebook is no longer part of a release.)
 
