@@ -555,11 +555,25 @@ function ns.GridRow(kit, parent, labelWidth, layout, spec)
 		ns.BumpSettings()
 		Changed()
 	end
-	-- (Its rule's tooltip: the line for an opacity of its own.)
+	-- (What it gets with no value of its own, the editor's "Same": the row it
+	-- follows's own, else the CineMode tab's, as Frames.lua ns.RowHiddenAlpha
+	-- draws it. Never its own. Offline hiddenalphaeditormatrix.lua.)
+	local function SameOpacity()
+		local key = spec.hiddenAlpha and spec.hiddenAlpha.key()
+		local leader = key and ns.FollowKey and ns.FollowKey(key)
+		if leader and leader ~= key and ns.RowHiddenAlpha then return ns.RowHiddenAlpha(leader) end
+		return ns.GetDB().hiddenAlpha or 0
+	end
+	-- (Its rule's tooltip: the line for an opacity of its own, or the row
+	-- it follows's when that isn't the CineMode tab's.)
 	local function AddOpacityLine()
-		local own = OwnOpacity()
-		if own then
-			GameTooltip:AddLine((L["Opacity while hidden: %d%%"]):format(math.floor(own * 100 + 0.5)), 1, 0.82, 0, true)
+		local value = OwnOpacity()
+		if value == nil and spec.hiddenAlpha and Leader() then
+			value = SameOpacity()
+			if value == (ns.GetDB().hiddenAlpha or 0) then value = nil end
+		end
+		if value then
+			GameTooltip:AddLine((L["Opacity while hidden: %d%%"]):format(math.floor(value * 100 + 0.5)), 1, 0.82, 0, true)
 		end
 	end
 
@@ -603,10 +617,11 @@ function ns.GridRow(kit, parent, labelWidth, layout, spec)
 				ResetToGrid = function() SetRule(nil) Changed() end,
 				follow = spec.follow and ns.GRID_MENUS and { key = spec.follow.key(), choices = spec.follow.choices,
 					leader = Leader, set = SetLeader } or nil,
-				-- (Opacity while hidden: its own, or the CineMode tab's. Rows with
-				-- frames CineMode fades only, Frames.lua ns.RowFadesFrames.)
+				-- (Opacity while hidden: its own, or "Same": the row it follows's,
+				-- else the CineMode tab's. Rows with frames CineMode fades only,
+				-- Frames.lua ns.RowFadesFrames.)
 				opacity = spec.hiddenAlpha and ns.RowFadesFrames and ns.RowFadesFrames(spec.hiddenAlpha.key())
-					and { own = OwnOpacity, set = SetOwnOpacity, master = function() return ns.GetDB().hiddenAlpha or 0 end }
+					and { own = OwnOpacity, set = SetOwnOpacity, master = SameOpacity }
 					or nil,
 			}
 		end
