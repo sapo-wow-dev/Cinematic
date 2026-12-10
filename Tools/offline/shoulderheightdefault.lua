@@ -40,6 +40,17 @@ Check("...a built-in's copy (Subtle)", db.profiles.Subtle[K] == 0, tostring(db.p
 Check("...a copy that picked 50% keeps it", db.profiles.Theirs[K] == 0.5, tostring(db.profiles.Theirs[K]))
 Check("...not a reset point", db.profileResetPoints.Mine[K] == nil, tostring(db.profileResetPoints.Mine[K]))
 Check("...not a backup", db.profileBackups.Mine[1].settings[K] == nil, tostring(db.profileBackups.Mine[1].settings[K]))
+-- (The Style hub's Interface pages, on by the old default, are written into
+-- both, unlike this: a page dressed there keeps its look after a Reset or a
+-- restore. Migrations.lua's ns.StyleGameOffForOld, card 2026-12-10-style-game-off-points.md.)
+if ns.DEFAULTS.ufStyle ~= nil then
+	Check("a reset point from before: its Style pages on (Unit Frames)", db.profileResetPoints.Mine.ufStyle == true,
+		tostring(db.profileResetPoints.Mine.ufStyle))
+	Check("...a backup from before too", db.profileBackups.Mine[1].settings.ufStyle == true,
+		tostring(db.profileBackups.Mine[1].settings.ufStyle))
+	Check("...not Combat Text Style (off before too)", db.profileResetPoints.Mine.combatTextStyle == nil
+		and db.profileBackups.Mine[1].settings.combatTextStyle == nil)
+end
 Check("Mine, loaded, is 0", ns.ProfileSettings("Mine")[K] == 0, tostring(ns.ProfileSettings("Mine")[K]))
 Check("the update marked done", db.shoulderHeightOldV1 == true)
 db[K] = 0.25

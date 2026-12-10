@@ -7066,11 +7066,16 @@ end
 -- You's step: a built-in's own off stays. The live settings hold every switch
 -- already (every default is written at login): their pages at the game's look
 -- go off once, at login, after the profile's loaded (ns.StyleGameOffOnce,
--- Core.lua). Not reset points nor backups: a Reset or a restore brings the new
--- defaults where it's silent, as the other steps. Only with Style loaded
--- (ufStyle is its): left out, done once it's back; a new install's never.
--- Cost: once ever, one base worked out per saved profile.
--- Card Tools/audits/2026-12-10-interface-style-game-off.md.
+-- Core.lua). Reset points and backups too (unlike the other default steps):
+-- a Reset or a restore loads them, and a page dressed there would come back
+-- Off, its look gone (the load's settle still turns off those at the game's
+-- look). A reset point is stored as the copy is (against its base); a backup,
+-- a deleted profile's too, against the defaults (Backups.lua), so by the old
+-- defaults alone. Only with Style loaded (ufStyle is its): left out, done once
+-- it's back; a new install's never.
+-- Cost: once ever, one base worked out per saved profile and reset point, and
+-- nine keys looked at per backup.
+-- Cards Tools/audits/2026-12-10-interface-style-game-off.md, 2026-12-10-style-game-off-points.md.
 -- (db: the saved settings; Tools/offline/stylegameoffmatrix.lua hands in pretend ones.)
 function ns.StyleGameOffForOld(db)
 	local old = {}
@@ -7078,16 +7083,33 @@ function ns.StyleGameOffForOld(db)
 		-- (Combat Text Style: off to start before too.)
 		if key ~= "combatTextStyle" and ns.DEFAULTS[key] ~= nil then old[key] = true end
 	end
-	local function Pin(store, name)
+	-- (flat: against the defaults, not a profile's base.)
+	local function Pin(store, name, flat)
 		if type(store) ~= "table" then return end
-		local ok, base = pcall(ns.RawProfileBase, name, old)
-		if not (ok and type(base) == "table") then base = old end
+		local base = old
+		if not flat then
+			local ok, raw = pcall(ns.RawProfileBase, name, old)
+			if ok and type(raw) == "table" then base = raw end
+		end
 		for key in pairs(old) do
 			if store[key] == nil and base[key] == true then store[key] = true end
 		end
 	end
-	for name, copy in pairs(type(db.profiles) == "table" and db.profiles or {}) do
-		Pin(type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy, name)
+	local function Settings(copy)
+		return type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy
+	end
+	for name, copy in pairs(type(db.profiles) == "table" and db.profiles or {}) do Pin(Settings(copy), name) end
+	for name, point in pairs(type(db.profileResetPoints) == "table" and db.profileResetPoints or {}) do
+		Pin(Settings(point), name)
+	end
+	local function PinBackups(list)
+		for _, backup in ipairs(type(list) == "table" and list or {}) do
+			if type(backup) == "table" then Pin(backup.settings, nil, true) end
+		end
+	end
+	for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do PinBackups(list) end
+	for _, entry in ipairs(type(db.deletedProfiles) == "table" and db.deletedProfiles or {}) do
+		if type(entry) == "table" then PinBackups(entry.backups) end
 	end
 end
 STEPS[#STEPS + 1] = function()

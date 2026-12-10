@@ -9,7 +9,10 @@
 -- its own changed, reached each way a player gets there: a fresh install, an
 -- update (the live settings had the page on), a profile copy saved before
 -- (the switch unset there meant on), a shared code from before, The game's
--- theme picked with the page on, a theme of ours picked, the profile reset.
+-- theme picked with the page on, a theme of ours picked, the profile reset,
+-- a reset point saved before then Reset (on a profile of your own and on a
+-- built-in), a backup saved before restored, a deleted profile from before
+-- restored (fix card Tools/audits/2026-12-10-style-game-off-points.md).
 -- Each cell: the page's switch, and whether its own look is drawn (the page on
 -- and the changed setting still there).
 -- The rule (the user, 2026-12-10): a page at the game's look reads Off; a page
@@ -42,6 +45,12 @@ local PAGES = { "ufStyle", "prdStyle", "rfStyle", "abStyle", "cdmStyle", "combat
 
 -- (Combat Text's defaults draw ours: its game's look is every "By" the game's.)
 local GAME = { combatTextDamageBy = "game", combatTextHealBy = "game", combatTextPetBy = "game" }
+-- (A flat copy: the offline stand-in's CopyTable is a stub.)
+local function Copy(t)
+	local copy = {}
+	for k, v in pairs(t) do copy[k] = v end
+	return copy
+end
 -- Every page and its setting back as a fresh install has them (Combat Text's at
 -- the game's), The game's theme. (ns.db each time: a profile load can put in another table.)
 local function Fresh()
@@ -66,7 +75,8 @@ Matrix.Run({
 	dims = {
 		{ "page", PAGES },
 		{ "look", { "game", "changed" } },
-		{ "path", { "fresh", "update", "copy", "import", "themegame", "themeours", "reset" } },
+		{ "path", { "fresh", "update", "copy", "import", "themegame", "themeours", "reset", "point", "pointbuiltin",
+			"backup", "deleted" } },
 	},
 	cell = function(c)
 		n = n + 1
@@ -115,6 +125,45 @@ Matrix.Run({
 			if changed then db.profiles[name][key] = value end
 			pcall(ns.SetProfile, name)
 			ns.ResetProfile()
+		elseif c.path == "point" or c.path == "pointbuiltin" then
+			-- (A reset point saved before: the switch left out, as it equalled
+			-- the old default; since then the look undone and the page turned
+			-- off; then Reset.)
+			for k, v in pairs(GAME) do mine[k] = mine[k] or v end
+			local name = c.path == "point" and "Mine" .. n or "Cinema"
+			db.profiles = db.profiles or {}
+			db.profileResetPoints = db.profileResetPoints or {}
+			if c.path == "point" then db.profiles[name] = Copy(mine) end
+			db.profileResetPoints[name] = Copy(mine)
+			if ns.StyleGameOffForOld then ns.StyleGameOffForOld(db) end
+			pcall(ns.SetProfile, name)
+			db = ns.db
+			db[key], db[c.page] = ns.DEFAULTS[key], false
+			ns.ResetProfile()
+			ns.BumpSettings()
+			db = ns.db
+			local on = ns.StyleOn(c.page) and "on" or "off"
+			local dressed = (ns.StyleOn(c.page) and db[key] == value) and "yes" or "no"
+			ns.ForgetResetPoint(name)
+			return ("switch=%s dressed=%s"):format(on, dressed)
+		elseif c.path == "backup" or c.path == "deleted" then
+			-- (A backup saved before, against the defaults: the switch left out
+			-- as it equalled the old default. Restored as a new profile.)
+			for k, v in pairs(GAME) do mine[k] = mine[k] or v end
+			local name = "Mine" .. n
+			local list = { { time = time(), version = "2.1.49", why = "daily", settings = Copy(mine) } }
+			if c.path == "backup" then
+				db.profiles = db.profiles or {}
+				db.profiles[name] = {}
+				db.profileBackups = db.profileBackups or {}
+				db.profileBackups[name] = list
+			else
+				db.deletedProfiles = db.deletedProfiles or {}
+				table.insert(db.deletedProfiles, 1, { name = name, time = time(), backups = list })
+			end
+			if ns.StyleGameOffForOld then ns.StyleGameOffForOld(db) end
+			local new = c.path == "backup" and ns.RestoreBackup(name, 1) or ns.RestoreDeleted(1)
+			if not new or ns.ActiveProfile() ~= new then return "not restored" end
 		end
 		ns.BumpSettings()
 		db = ns.db
@@ -153,6 +202,16 @@ Matrix.Run({
 		-- without its switch is off, as it was.)
 		{ "page=combatTextStyle path=copy", "switch=off dressed=no" },
 		{ "page=combatTextStyle path=import", "switch=off dressed=no" },
+		-- (A reset point, a backup or a deleted profile saved before: a page
+		-- dressed there comes back on with its look.)
+		{ "look=changed path=point", "switch=on dressed=yes" },
+		{ "look=changed path=pointbuiltin", "switch=on dressed=yes" },
+		{ "look=changed path=backup", "switch=on dressed=yes" },
+		{ "look=changed path=deleted", "switch=on dressed=yes" },
+		{ "page=combatTextStyle path=point", "switch=off dressed=no" },
+		{ "page=combatTextStyle path=pointbuiltin", "switch=off dressed=no" },
+		{ "page=combatTextStyle path=backup", "switch=off dressed=no" },
+		{ "page=combatTextStyle path=deleted", "switch=off dressed=no" },
 	},
 })
 -- luacheck: pop
