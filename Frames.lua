@@ -2648,8 +2648,13 @@ function ns.IsEntryHovered(entry)
 	local rectName = next(ns.HOVER_BY_RECT) and entry.frame.GetName and entry.frame:GetName()
 	if rectName and ns.HOVER_BY_RECT[rectName] then
 		local focus = MouseFocus()
-		return ns.Flag(entry.frame:IsVisible()) and ns.Flag(entry.frame:IsMouseOver())
-			and (not focus or focus == WorldFrame or IsInside(focus, entry.frame))
+		if not (ns.Flag(entry.frame:IsVisible()) and ns.Flag(entry.frame:IsMouseOver())
+			and (not focus or focus == WorldFrame or IsInside(focus, entry.frame))) then
+			return false
+		end
+		local near = ns.HOVER_ICONS[rectName] and ns.HOVER_ICONS[rectName](entry.frame)
+		if near ~= nil then return near end
+		return true
 	end
 	-- (The mouse over the 3D world, as it mostly is in CineMode: none of the
 	-- rest can be hovered, so no need to ask each frame. Except an action
@@ -17684,6 +17689,9 @@ ns.NO_SECRET_ALPHA = {}
 -- its mouse off below 5% alpha): hovered by their rect (ns.IsEntryHovered).
 -- { [name] = true }
 ns.HOVER_BY_RECT = {}
+-- Of those, the ones whose rect is bigger than what they show (FlareUI's aura
+-- grid): fn(frame) says true / false near what's shown, nil for the rect.
+ns.HOVER_ICONS = {}
 function ns.AddPowerBarFrame(name, addon)
 	ns.AddPortraitFrame(name)
 	ns.ADDON_POWER_BARS[name] = addon

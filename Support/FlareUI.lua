@@ -122,6 +122,29 @@ local function LeaveKeptTargetAlone()
 end
 ns.FlareKeptTarget = function() return keptTarget end -- (Dev/FlareUISupportTest.lua)
 
+-- Its buffs or debuffs, the mouse inside their holder: true near a shown icon
+-- (within the buffs' hover pad), false with icons shown but none near, nil
+-- with none to read (its container missing or none shown: the holder's rect
+-- then, as before). Asked only with the mouse inside the holder; no garbage.
+local function AuraNear(padX, padY, ...)
+	local seen
+	for i = 1, select("#", ...) do
+		local icon = select(i, ...)
+		local ok, shown = pcall(icon.IsVisible, icon)
+		if ok and ns.Flag(shown) then
+			local okOver, over = pcall(icon.IsMouseOver, icon, padY, -padY, -padX, padX)
+			if okOver and ns.Flag(over) then return true end
+			seen = false
+		end
+	end
+	return seen
+end
+local function NearShownAura(holder)
+	local box = holder.container
+	if type(box) ~= "table" or not box.GetChildren then return nil end
+	return AuraNear(ns.db.buffHoverPadX or 20, ns.db.buffHoverPadY or 20, box:GetChildren())
+end
+
 -- While its own quest tracker is on, it keeps the game's at alpha 0 (and at a
 -- thousandth of its size outside the Gamepad UI), set on entering the world
 -- and after each fight. We faded the game's with the Quests row like any
@@ -161,6 +184,10 @@ ns.WhenAddonLoads("FlareUI", function()
 	-- came up. Hovered by their rect too.
 	ns.HOVER_BY_RECT.FlareUI_Buffs = true
 	ns.HOVER_BY_RECT.FlareUI_Debuffs = true
+	-- (Their holder is as big as Max Buffs' whole grid: only near a shown icon
+	-- counts, when one can be read. Checkup 2026-12-10.)
+	ns.HOVER_ICONS.FlareUI_Buffs = NearShownAura
+	ns.HOVER_ICONS.FlareUI_Debuffs = NearShownAura
 	-- (A bar set to a Show choice other than Always is stepped towards its
 	-- alpha every frame, so it's faded again every frame, not just each tick.)
 	ns.FollowOwnAlpha(FOLLOWED)
