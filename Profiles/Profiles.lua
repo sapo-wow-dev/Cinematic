@@ -1377,6 +1377,12 @@ function ns.ProfileTableShaped(key, value)
 		for _, group in pairs(value) do
 			if type(group) ~= "table" or (group.members ~= nil and type(group.members) ~= "table") then return false end
 		end
+	elseif key == "rowHiddenAlpha" then
+		-- (Each row's Opacity while hidden: a number, or ns.RowHiddenAlpha errors
+		-- at every fade of that row. 2026-12-10.)
+		for _, alpha in pairs(value) do
+			if type(alpha) ~= "number" then return false end
+		end
 	elseif key == "combatTextSpells" then
 		-- (Each: a spell's name to { school, kind, icon, ticks }.)
 		for name, info in pairs(value) do
