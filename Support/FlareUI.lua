@@ -125,11 +125,16 @@ ns.FlareKeptTarget = function() return keptTarget end -- (Dev/FlareUISupportTest
 -- Its buffs or debuffs, the mouse inside their holder: true near a shown icon
 -- (within the buffs' hover pad), false with icons shown but none near, nil
 -- with none to read (its container missing or none shown: the holder's rect
--- then, as before). Asked only with the mouse inside the holder; no garbage.
-local function AuraNear(padX, padY, ...)
+-- then, as before). Asked only with the mouse inside the holder.
+-- (Its icons kept per container, listed again only when its child count
+-- changes: one pass a look. Till 2026-12-10 select(i, ...) over GetChildren's
+-- returns, a pass per icon: a full Max Buffs grid's 40 made 1600 steps a frame.
+-- Checkup 2026-12-10. Garbage: a list per container per count change.)
+local kidsOf = setmetatable({}, { __mode = "k" })
+local function AuraNear(padX, padY, kids)
 	local seen
-	for i = 1, select("#", ...) do
-		local icon = select(i, ...)
+	for i = 1, kids.n do
+		local icon = kids[i]
 		local ok, shown = pcall(icon.IsVisible, icon)
 		if ok and ns.Flag(shown) then
 			local okOver, over = pcall(icon.IsMouseOver, icon, padY, -padY, -padX, padX)
@@ -142,7 +147,14 @@ end
 local function NearShownAura(holder)
 	local box = holder.container
 	if type(box) ~= "table" or not box.GetChildren then return nil end
-	return AuraNear(ns.db.buffHoverPadX or 20, ns.db.buffHoverPadY or 20, box:GetChildren())
+	local count = box.GetNumChildren and box:GetNumChildren() or -1
+	local kids = kidsOf[box]
+	if not kids or kids.count ~= count or count < 0 then
+		kids = { box:GetChildren() }
+		kids.n, kids.count = #kids, count
+		kidsOf[box] = kids
+	end
+	return AuraNear(ns.db.buffHoverPadX or 20, ns.db.buffHoverPadY or 20, kids)
 end
 
 -- While its own quest tracker is on, it keeps the game's at alpha 0 (and at a
