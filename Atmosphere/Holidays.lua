@@ -35,6 +35,19 @@ local timer
 local logged = {}
 local opened -- OpenCalendar asked for this session
 local heard -- the calendar's data came this session (CALENDAR_UPDATE_EVENT_LIST)
+local pageWas -- the Tint page's gate as RefreshHolidays last read it (nil: not yet, before login)
+
+-- Holiday moods count while the Tint page's look does: the zone's tint reads
+-- them through it (Tint.lua's Look: ns.StyleOn("tintStyle"), under Enable
+-- Style), so the title and the calendar go by the same gate. With the page
+-- off the tint stopped but the title still named the holiday and the
+-- calendar was still read (fix card Tools/audits/2026-12-10-holiday-moods-page-gate.md).
+local function MoodsOn(db)
+	return db and db.holidayMoods and ns.StyleOn("tintStyle", db) and true or false
+end
+function ns.HolidayMoodsOn()
+	return MoodsOn(ns.db)
+end
 
 -- A calendar time as minutes, for ordering (not a real count of days).
 local function Minutes(t)
@@ -73,7 +86,7 @@ Scan = function()
 		return Changed(before)
 	end
 	local db = ns.db
-	if not (db and db.holidayMoods) then
+	if not MoodsOn(db) then
 		current = nil
 		return Changed(before)
 	end
@@ -155,7 +168,8 @@ events:RegisterEvent("PLAYER_ENTERING_WORLD")
 -- data comes with CALENDAR_UPDATE_EVENT_LIST); off, nothing's read.
 function ns.RefreshHolidays()
 	local db = ns.db
-	if db and db.holidayMoods and C_Calendar and C_Calendar.OpenCalendar then
+	pageWas = db and ns.StyleOn("tintStyle", db) and true or false
+	if MoodsOn(db) and C_Calendar and C_Calendar.OpenCalendar then
 		events:RegisterEvent("CALENDAR_UPDATE_EVENT_LIST")
 		if not opened then
 			opened = true
@@ -190,6 +204,16 @@ function ns.RefreshHolidays()
 			Changed(before)
 		end
 	end
+end
+
+-- The Tint page's gate changed: heard through ns.RefreshTint (the page
+-- switch's onChange, Style/TintStyle.lua; a profile switch, Profiles.lua; a
+-- page's Reset, Options.lua). On, the calendar's read again; off, the
+-- holiday goes. (Per RefreshTint: one ns.StyleOn, a few table reads, no garbage.)
+function ns.HolidayPageCheck()
+	if pageWas == nil then return end -- (before login: PLAYER_ENTERING_WORLD's RefreshHolidays reads it)
+	local db = ns.db
+	if (db and ns.StyleOn("tintStyle", db) and true or false) ~= pageWas then ns.RefreshHolidays() end
 end
 
 -- The holiday on now: its name (the game's, in your language), its color

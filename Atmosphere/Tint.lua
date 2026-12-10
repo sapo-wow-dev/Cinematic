@@ -1383,6 +1383,7 @@ ns.RefreshTint = function()
 	tintDirty = true
 	innCheckedAt = 0 -- pick up an inn glow setting change right away
 	weatherCheckedAt = 0 -- ...and a weather one
+	if ns.HolidayPageCheck then ns.HolidayPageCheck() end -- (Holiday moods by the Tint page's gate, Holidays.lua)
 end
 -- For /cine debug weather: what the client reports (unclamped), whether you're
 -- indoors, and the colour aimed for and shown.

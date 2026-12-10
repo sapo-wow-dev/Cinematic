@@ -186,7 +186,8 @@ local function TitleText(showTime)
 	if not showTime then return "" end
 	local _, _, hour = TimeOfDayColor()
 	local text = L[TimeTitleAt(hour)]
-	local holiday = ns.HolidayNow and ns.db and ns.db.holidayMoods and ns.HolidayNow()
+	-- (By the Tint page's gate, as the tint: Holidays.lua's ns.HolidayMoodsOn.)
+	local holiday = ns.HolidayMoodsOn and ns.HolidayMoodsOn() and ns.HolidayNow()
 	if holiday then text = holiday .. " · " .. text end
 	return text
 end
