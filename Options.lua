@@ -3347,12 +3347,17 @@ do
 		if not (label and label.SetTextColor and label.GetTextColor) then return end
 		local line = LineCategory(button)
 		if line == nil then return end -- (not a page's line: a header, left alone)
+		-- (Another addon's or Blizzard's line keeps the color it has, unless this
+		-- pooled button still holds one we set: that one goes back to its font's
+		-- (the font set keeps the color on Forever). Till 2026-12-10 every line
+		-- was set to its font's color, another addon's own color lost.)
+		local mine = menu.ours ~= nil and menu.ours[line] == true
+		if not mine and not button.cineTinted then return end
 		-- (Gold worked out here and now, from the page shown, never kept on the
 		-- button: one reused for another line, or the page moved, before our
 		-- next paint, is right at once. menu.ours: our lines, kept by each paint.)
 		local shown = SettingsPanel and SettingsPanel.GetCurrentCategory and SettingsPanel:GetCurrentCategory()
-		local gold = menu.ours ~= nil and menu.ours[line] == true and shown ~= nil and shown ~= line
-			and menu.GuidePathChild(line, shown) ~= nil
+		local gold = mine and shown ~= nil and shown ~= line and menu.GuidePathChild(line, shown) ~= nil
 		local r, g, b
 		if gold then
 			r, g, b = 1, 0.82, 0
@@ -3375,6 +3380,7 @@ do
 		end
 		label:SetTextColor(r, g, b, 1)
 		button.cineLastGold = gold and true or false
+		button.cineTinted = mine or nil
 	end
 	-- ours: the categories that are ours; shown: the page shown's category.
 	-- category: this line's if it's ours (else its guides go).
