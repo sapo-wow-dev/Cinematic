@@ -1553,11 +1553,23 @@ local orbitFrame = CreateFrame("Frame")
 local orbit -- { startAt, endAt, speed, moving, sent; zoomFrom, zoomBy, aim, lastZoom }
 local restoring = 0 -- (stops whose setting isn't back yet: the lock counts them)
 
-local function StopOrbit()
+-- back: the demo stopped (its Stop, the window closed): the zoom sent back to
+-- where it began, in one move. Not when you took the camera (the camera lock's
+-- letGo, what you did as the first argument) or another camera has it: nothing
+-- that fights yours. (Till 2026-12-10 stopped partway, it stayed up to 4 yd out.)
+local function StopOrbit(_, back)
 	if not orbit then return end
+	local was = orbit
 	orbit = nil
 	ns.SetOnUpdate(orbitFrame, nil)
 	ns.CallCameraFunction("MoveViewRightStop")
+	if back and was.zoomBy then
+		-- (From where the moves sent have it heading, not where it is yet.)
+		local gap = was.zoomFrom - was.aim
+		if math.abs(gap) > ZOOM_DEADBAND then
+			ns.CameraCall(WHO, gap > 0 and "CameraZoomOut" or "CameraZoomIn", math.abs(gap))
+		end
+	end
 	restoring = restoring + 1
 	C_Timer.After(RESTORE_DELAY, function()
 		restoring = restoring - 1
@@ -1716,7 +1728,7 @@ function ns.StopShowMe()
 			ns.letterboxDirty = true
 			if ns.RefreshTint then ns.RefreshTint() end
 		end
-		if run.def.camera then StopOrbit() end
+		if run.def.camera then StopOrbit(nil, true) end
 		if run.def.stop then pcall(run.def.stop) end
 		if run.switched then SwitchesBack() end
 		if run.hidden then Unfade(run.hidden, run.alpha, run.mice) end
