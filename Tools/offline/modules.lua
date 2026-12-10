@@ -148,6 +148,12 @@ local function Dump(value)
 		return "{" .. table.concat(parts, ",") .. "}"
 	elseif type(value) == "string" then
 		return ("%q"):format(value)
+	elseif type(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge
+		and value ~= math.floor(value) then
+		-- (Every digit: tostring keeps 14, so 0xF8 / 255 (the Target row's
+		-- out-of-range plate color) came back a hair off and the off run said
+		-- the profiles' bases differed. 2026-12-10.)
+		return ("%.17g"):format(value)
 	end
 	return tostring(value)
 end
