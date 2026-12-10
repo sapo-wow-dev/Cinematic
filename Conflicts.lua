@@ -28,7 +28,8 @@ local PICK_TIPS = {
 local PAGE = "Addon Conflicts"
 -- Addons with rows (Support/): the page is listed with one of them loaded.
 -- (EllesmereUI: its rows were never on the page with it alone, 2026-11-25.)
-local ADDONS = { "DaylightUI", "DynamicCam", "ElvUI", "EllesmereUI", "FlareUI", "Leatrix_Plus", "NaowhForever_QoL", "RareScanner" }
+local ADDONS = { "DaylightUI", "DynamicCam", "ElvUI", "EllesmereUI", "FlareUI", "ForeverImmersion", "Leatrix_Plus",
+	"NaowhForever_QoL", "RareScanner" }
 
 -- Holding their frames hidden ------------------------------------------------
 
@@ -239,7 +240,10 @@ local function PickButtons(parent, onPick)
 			if not holder.row then return end
 			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 			GameTooltip:SetText(L[PICK_LABELS[pick]], 1, 1, 1)
-			GameTooltip:AddLine(L[PICK_TIPS[pick]]:format(holder.row.addon), nil, nil, nil, true)
+			-- (A row's own words for a pick, row.tips[pick], where the usual ones
+			-- don't fit: ForeverImmersion's Ours ticks its Don't fade.)
+			local tip = holder.row.tips and holder.row.tips[pick]
+			GameTooltip:AddLine(tip and L[tip] or L[PICK_TIPS[pick]]:format(holder.row.addon), nil, nil, nil, true)
 			GameTooltip:Show()
 		end)
 		b:HookScript("OnLeave", function() GameTooltip:Hide() end)

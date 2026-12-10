@@ -867,6 +867,35 @@ local function GroupHandled(group)
 end
 ns.GroupHandled = GroupHandled
 
+-- Game frames another addon fades itself right now, so CineMode leaves them
+-- be (Support/ForeverImmersion.lua: two faders on one frame flickered, each
+-- putting its alpha back every frame). fn(frame) returns the addon's name
+-- while it fades that frame. A frame inside one it fades counts too (a
+-- minimap part, a bar's buttons). Asked as a frame is picked up (rare) and,
+-- for every managed frame, only when ns.frameYieldStamp changes: the support
+-- file bumps it as the addon's state or its row's pick changes, and
+-- SyncSwitches lets go of the frames yielded and picks the rest up again.
+-- (ns.frameYieldOff: the dev test's A/B, the old fight back.)
+ns.FRAME_YIELDS = {}
+function ns.AddFrameYield(fn)
+	table.insert(ns.FRAME_YIELDS, fn)
+end
+function ns.FrameYieldedTo(frame)
+	local yields = ns.FRAME_YIELDS
+	if not yields[1] or ns.frameYieldOff or type(frame) ~= "table" then return nil end
+	local f, depth = frame, 0
+	while f and f ~= UIParent and depth < 12 do
+		for i = 1, #yields do
+			local ok, who = pcall(yields[i], f)
+			if ok and who then return who end
+		end
+		local ok, parent = pcall(f.GetParent, f)
+		f = ok and parent or nil
+		depth = depth + 1
+	end
+	return nil
+end
+
 -- Parts that fade apart from the frame they sit in (the action bar's art, the
 -- cast bars, the minimap's header...) ignore its alpha, but only while
 -- Cinematic is fading something and their page is on. The rest of the time
@@ -953,6 +982,10 @@ local function AddFrame(frame, group)
 	end
 	-- (Its page's master switch off: left alone.)
 	if not GroupHandled(group) then
+		return false
+	end
+	-- (Another addon fading it now: ns.FrameYieldedTo.)
+	if ns.FrameYieldedTo(frame) then
 		return false
 	end
 	seen[frame] = true
@@ -1228,7 +1261,10 @@ function ns.UnparkFullSize(entry)
 end
 end
 
-local function RemoveFrame(frame)
+-- keepAlpha: handed to another addon that fades it (ns.FrameYieldedTo): left
+-- at the alpha it has, for that addon to fade on from. Put back to full, it
+-- came up and faded out again once (run q9fc6, ForeverImmersion: Theirs).
+local function RemoveFrame(frame, keepAlpha)
 	for i, entry in ipairs(ns.managed) do
 		if entry.frame == frame then
 			if alphaHooked[frame] then
@@ -1237,7 +1273,9 @@ local function RemoveFrame(frame)
 			if castBars.entries[frame] then
 				castBars.entries[frame] = false
 			end
-			ns.SetFrameAlpha(frame, frame.cinematicFishingHidden and 0 or entry.baseAlpha or 1)
+			if not keepAlpha then
+				ns.SetFrameAlpha(frame, frame.cinematicFishingHidden and 0 or entry.baseAlpha or 1)
+			end
 			if entry.looseParts then FadeLooseParts(entry, 1) end
 			-- (Let go mid-peek, Just the new one's faded buff pictures and its
 			-- copies would stay till a reload: only the tick over a managed
@@ -12923,6 +12961,12 @@ local function SyncSwitches()
 		changed, turnedOn = true, true
 	end
 	switchesWere.frameForce = force
+	-- (Another addon taking frames over or giving them back: ns.FrameYieldedTo.)
+	local yieldStamp = ns.frameYieldStamp or 0
+	if switchesWere.frameYield ~= nil and switchesWere.frameYield ~= yieldStamp then
+		changed, turnedOn = true, true
+	end
+	switchesWere.frameYield = yieldStamp
 	if not changed then
 		return
 	end
@@ -12930,6 +12974,8 @@ local function SyncSwitches()
 		local entry = ns.managed[i]
 		if not GroupHandled(entry.group) then
 			RemoveFrame(entry.frame)
+		elseif ns.FrameYieldedTo(entry.frame) then
+			RemoveFrame(entry.frame, true)
 		end
 	end
 	if not GroupHandled("cooldowns") or not ns.PageOn("handleCooldowns") then

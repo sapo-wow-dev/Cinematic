@@ -1,0 +1,7 @@
+# ForeverImmersion's named frames that Support/ForeverImmersion.lua doesn't name, each with why it
+# needs no line there (Tools/addon-check.py check 3). A new frame of its that's
+# in neither = a MISS: decide it (a row, a fade, or here with why).
+# One per line: name or glob (*), a space, why. Checked against v1.12.1,
+# 2026-12-10.
+
+ForeverImmersionEditor its /fi edit on-screen editor, a window shown only while you edit (ForeverImmersion.lua:2368)

@@ -1240,7 +1240,9 @@ function ns.ResetAddon(settingsOnly)
 	-- Reset Settings: Edit Mode's side too (your own layout to go back to, the
 	-- action bars a layout of ours switched on), as its layouts stay.
 	local char = CinematicCharDB
-	local keepChar = { cardSeen = true, talkingHeadSeen = true, cooldownTotemSpells = true }
+	-- (fiTicked: Forever Immersion's Don't fade boxes we ticked for Ours, so
+	-- they're still unticked again after a reset: Support/ForeverImmersion.lua.)
+	local keepChar = { cardSeen = true, talkingHeadSeen = true, cooldownTotemSpells = true, fiTicked = true }
 	if settingsOnly then keepChar.layoutOwn, keepChar.layoutBarsOn = true, true end
 	local charKept = {}
 	if type(char) == "table" then

@@ -53,6 +53,7 @@ Support\ThreatPlates.lua
 Support\HorizonSuite.lua
 Support\FlareUI.lua
 Support\FramesForever.lua
+Support\ForeverImmersion.lua
 Support\WeakAuras.lua
 Support\DBM.lua
 Support\BigWigs.lua
@@ -438,6 +439,7 @@ Dev\PlatynatorSupportTest.lua
 Dev\RXPGuidesSupportTest.lua
 Dev\GamepadXIVSupportTest.lua
 Dev\SpellActivationOverlaySupportTest.lua
+Dev\ForeverImmersionSupportTest.lua
 Dev\AddonTest.lua
 Dev\EuiCooldownTest.lua
 Dev\BuffFadeTest.lua

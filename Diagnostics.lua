@@ -22,6 +22,7 @@ local REPEAT_WINDOW = 3      -- ...within this many seconds means it's stuck in 
 -- may overlap with this one. Only noted in the log's summary.
 local OVERLAPPING = {
 	"DynamicCam", "ElvUI", "DaylightUI", "Immersion", "DialogueUI", "ConsolePort", "SexyMap", "Bartender4", "Dominos",
+	"ForeverImmersion",
 	"Plater", "Kui_Nameplates", "TidyPlates_ThreatPlates", "Platynator",
 }
 
