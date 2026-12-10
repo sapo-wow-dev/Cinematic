@@ -4185,6 +4185,17 @@ do
 			-- (In no section, a band of its own at the top: Enable Cameras is the
 			-- hub's master, Shoulder and Skyriding Cam under it too: Core.lua's PAGE_SWITCH.)
 			{ "Cameras", "Interface\\Icons\\INV_Misc_Spyglass_03", label = "General" },
+			-- (Special Cams before Auto Cams, in the left list too (its lines go by
+			-- this order: ns.AddBandShortcuts), as on Camera > General: the user,
+			-- 2026-12-10, "should be shoulder cam first".)
+			-- (Surge Forward's own icon, from the game: SkyrideCam.lua, retail.)
+			{ "Skyriding Cam", function()
+				local get = C_Spell and C_Spell.GetSpellTexture
+				local ok, icon = pcall(get or error, 372608)
+				return ok and icon or "Interface\\Icons\\INV_Misc_Spyglass_02"
+			end, section = "Special Cams" },
+			-- (Special Cams, 2026-11-15: the two that change how the camera follows you as you play.)
+			{ "Shoulder Cam", "Interface\\Icons\\INV_Shoulder_02", section = "Special Cams" }, -- (ShoulderCam.lua)
 			{ "Scenes", "Interface\\Icons\\Spell_Holy_MindVision", section = "Cameras" }, -- (built with Cameras: CreateCamerasPanel)
 			-- (TriggersPage.lua: the list; its other pages tabs on it, or opened from a row)
 			{ "Triggers", "Interface\\Icons\\INV_Misc_PocketWatch_02", section = "Cameras" },
@@ -4194,14 +4205,6 @@ do
 				forget = true }, -- (one trigger's page: not reopened by the icon, Select)
 			{ "Camera Scripts", "Interface\\Icons\\INV_Scroll_05", label = "Scripts", section = "Cameras" }, -- (CameraScriptsPage.lua)
 			{ "My Shots", "Interface\\Icons\\INV_Misc_Spyglass_02", section = "Cameras" }, -- (ShotsPage.lua)
-			-- (Surge Forward's own icon, from the game: SkyrideCam.lua, retail.)
-			{ "Skyriding Cam", function()
-				local get = C_Spell and C_Spell.GetSpellTexture
-				local ok, icon = pcall(get or error, 372608)
-				return ok and icon or "Interface\\Icons\\INV_Misc_Spyglass_02"
-			end, section = "Special Cams" },
-			-- (Special Cams, 2026-11-15: the two that change how the camera follows you as you play.)
-			{ "Shoulder Cam", "Interface\\Icons\\INV_Shoulder_02", section = "Special Cams" }, -- (ShoulderCam.lua)
 			-- (Camera Settings: the Dev hub's since 2026-12-09, so the Camera hub
 			-- shows what players see.)
 		} },

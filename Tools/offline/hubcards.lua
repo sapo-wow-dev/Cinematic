@@ -273,6 +273,16 @@ do
 	local line = ns.TestLineFrame and ns.TestLineFrame("Camera/Cameras")
 	Check(line ~= nil and line.name == L["Auto Cams"], "Camera: its band's line reads " .. tostring(line and line.name))
 end
+-- The left list's Camera lines go by its icons' order (ns.AddBandShortcuts):
+-- Shoulder Cam over Auto Cams' pages, as on Camera > General (2026-12-10,
+-- the user: "should be shoulder cam first").
+do
+	local at = {}
+	for i, icon in ipairs(ns.HubIcons("Camera")) do at[icon.name] = i end
+	Check(at["Shoulder Cam"] and at["Scenes"] and at["Shoulder Cam"] < at["Scenes"],
+		("Camera: Shoulder Cam's line over Auto Cams' (Shoulder Cam %s, Scenes %s)"):format(
+			tostring(at["Shoulder Cam"]), tostring(at["Scenes"])))
+end
 
 -- Every hub folds open in the left list (2026-12-06, the user: "the
 -- cascading options for pages like atmoshere"), Style not (one short line, the
