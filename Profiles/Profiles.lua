@@ -1026,6 +1026,16 @@ do
 	-- When the writes changed the mouse's values of these settings, the gamepad's copy is made again
 	-- from them at the sync (your own gamepad changes kept till then). Nested: the outer one's End counts.
 	local depth = 0
+	-- (A Begin and its End run in one go, one frame. A count still up in a later frame is a
+	-- write that errored before its End: dropped, else every later swap waited on it for the
+	-- session. Checkup 2026-12-10, padvaluesdepthmatrix. Cost: a GetTime per call.)
+	local depthAt
+	local function DropStale()
+		if depth > 0 and depthAt ~= GetTime() then
+			depth = 0
+			ns.Log("state", "gamepad values: a write before ended in an error; its hold dropped")
+		end
+	end
 	local function Same(a, b)
 		for list, rows in pairs(PAD_ROWS) do
 			for _, row in ipairs(rows) do
@@ -1038,6 +1048,8 @@ do
 		return true
 	end
 	function ns.PadValuesBegin()
+		DropStale()
+		if depth == 0 then depthAt = GetTime() end
 		depth = depth + 1
 		if depth > 1 or not ns.db then return nil end
 		ns.PadValuesSwap("mouse")
@@ -1055,6 +1067,7 @@ do
 
 	-- (Not between a Begin and its End, nor while the welcome window writes over a few calls.)
 	function ns.PadValuesSync(quiet)
+		DropStale()
 		if depth > 0 then return false end
 		local changed = ns.PadValuesSwap(ns.GamepadUIOn and ns.GamepadUIOn() and "pad" or "mouse")
 		if changed and not quiet then
