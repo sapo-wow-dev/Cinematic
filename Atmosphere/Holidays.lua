@@ -58,8 +58,17 @@ local function SameDay(a, b)
 	return a.year == b.year and a.month == b.month and a.monthDay == b.monthDay
 end
 
+-- (Every scan builds the holiday's table again: the same holiday is no change,
+-- or each calendar event, timer and refresh wrote a log line and refreshed the
+-- tint and the title. Fix card Tools/audits/2026-12-10-holiday-moods-same-holiday.md.
+-- tint is the HOLIDAYS entry's own table, never changed in place.)
+local function Same(a, b)
+	if a == b then return true end
+	return a ~= nil and b ~= nil and a.id == b.id and a.name == b.name and a.tint == b.tint and a.mix == b.mix
+end
+
 local function Changed(before)
-	if before == current then return end
+	if Same(before, current) then return end
 	ns.Log("holiday", ("holiday mood: %s"):format(current and (current.name .. " (" .. current.id .. ")") or "none"))
 	if ns.RefreshTint then ns.RefreshTint() end
 	if ns.RefreshTimeTitle then ns.RefreshTimeTitle() end -- (Visions/TimeOfDay.lua)
