@@ -1418,10 +1418,16 @@ function ns.PlatePreviewFit(holder, width, height, lift)
 	-- the user 2026-11-25: "the previewer needs to be taller", "why arent they the same size").)
 	local wide, floor = 360, 89.1
 	if holder.oneList then wide = 280 end
+	-- (Both made at the plate's usual size, 237.5 x 85 (MakeGamePlate's): with the game's Size bigger,
+	-- the same room kept round it, else at Huge (304 wide) it filled the stage and the height guide's
+	-- words sat on its bar, run q94c4's shot. Smaller sizes keep these.)
+	local okP, plateW, plateH = pcall(function() return game:GetWidth(), game:GetHeight() end)
+	if game and okP and type(plateW) == "number" and plateW > 237.5 then wide = wide + plateW - 237.5 end
+	if game and okP and type(plateH) == "number" and plateH > 85 then floor = floor + plateH - 85 end
 	-- (Kept: fitted again as it was when the game's plate settings change, PlateCopy.lua's watch.)
 	holder.fitW, holder.fitH, holder.fitLift = width, height, lift
 	-- (A first draw at the size that fits its debuffs, to measure.)
-	local scale = math.max(0.6, math.min(1.6, (room - 8) / 89.1, (width - 12) / wide))
+	local scale = math.max(0.6, math.min(1.6, (room - 8) / floor, (width - 12) / wide))
 	holder.gameShift, holder.gameScale, holder.gameLift = nil, scale, lift
 	holder:Refresh()
 	-- (The Nameplate tabs' guides, laid out after the plate: ns.PlacePlateGuides, above.)

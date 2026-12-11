@@ -1699,6 +1699,59 @@ do
 				Refit()
 				ns.TestKit.CloseSettings()
 			end },
+			{ key = "hugefit", title = "the preview at Huge: the plate inside its stage, the height label clear of the bar", handsOff = true, run = function(r)
+				if ns.isRetail then return r:Skip("retail draws its own preview plate, not the game's copy") end
+				r:Set("styleGeneral", true)
+				r:Set("handlePlateStyle", true)
+				r:Probe("open Nameplate Style", ns.OpenOptions, "Nameplate Style")
+				local holder
+				for _ = 1, 10 do
+					r:Sleep(0.3)
+					for _, each in ipairs(ns.PlateGuideHolders and ns.PlateGuideHolders() or {}) do
+						if each:IsVisible() and each.gamePlate and each.gamePlate.gameCopy then holder = each end
+					end
+					if holder then break end
+				end
+				if not r:Verdict(holder ~= nil, "the Default tab's preview, the game's plate copy") then return end
+				local copy = holder.gamePlate.gameCopy
+				local bar = copy.HealthBarsContainer.healthBar
+				local guidesWere = ns.plateGuidesOn
+				ns.PlateGuidesSet(true) -- (the label checked even if you keep the guides off; yours back below)
+				local function Edge(frame, side)
+					local v = side == "left" and frame:GetLeft() or frame:GetRight()
+					return v and v * frame:GetEffectiveScale()
+				end
+				-- (Yours, then Huge (run q94c4's shot: the "21 px" words on the bar's end), then Small.)
+				for _, size in ipairs({ "game", 5, 1 }) do
+					r:Set("plateGameSize", size)
+					ns.ApplyStyleHolds()
+					r:Sleep(0.6)
+					local label = holder.guides and holder.guides.tallText
+					local stageL, stageR = Edge(holder, "left"), Edge(holder, "right")
+					local barL, barR = Edge(bar, "left"), Edge(bar, "right")
+					r:Log(("size %s: plate %.1f wide, bar %.0f..%.0f, stage %.0f..%.0f, fit %s"):format(tostring(size),
+						holder.gamePlate:GetWidth(), barL or -1, barR or -1, stageL or -1, stageR or -1, tostring(holder.fitWhy)))
+					r:Verdict(barL and stageL and barL >= stageL + 4 and barR <= stageR - 4,
+						("size %s: the bar inside the stage (%.0f..%.0f in %.0f..%.0f)"):format(tostring(size), barL or -1, barR or -1,
+							stageL or -1, stageR or -1))
+					if label and label:IsVisible() then
+						-- (Clear = left of the bar, or above or below it: with no room to its left the guides put the
+						-- words over the line's top (PlaceGuides), beside the bar's corner, not on it. Run qf90d checked
+						-- left-right only and failed two shots that show the label clear.)
+						local e, be = label:GetEffectiveScale(), bar:GetEffectiveScale()
+						local labelR, labelB, labelT = Edge(label, "right"), label:GetBottom() * e, label:GetTop() * e
+						local barB, barT = bar:GetBottom() * be, bar:GetTop() * be
+						local clear = labelR <= barL or labelB >= barT or labelT <= barB
+						r:Verdict(clear, ("size %s: the height label (%s) clear of the bar (label right %.0f, %.0f..%.0f high; bar left %.0f, %.0f..%.0f high)"):format(
+							tostring(size), tostring(label:GetText()), labelR, labelB, labelT, barL or -1, barB, barT))
+					else
+						r:Log(("size %s: the height label not shown (guides off?)"):format(tostring(size)))
+					end
+					r:Shot("preview at size " .. tostring(size), { behind = holder })
+				end
+				ns.PlateGuidesSet(guidesWere)
+				ns.TestKit.CloseSettings()
+			end },
 		},
 	})
 end
