@@ -568,6 +568,18 @@ local DEFAULTS = {
 	shoulderCamFakeSelf = false, -- ...selecting yourself clears your target instead, so it stays over your shoulder
 	shoulderCamPauseTime = 1.5, -- (1.5 since 2026-11-16, user) ...seconds out and back in going indoors, mounting, Show in and the gamepad UI
 	shoulderCamBackAfter = 2,  -- ...seconds its Show in row's on again before it comes back in (2026-11-17)
+	-- Head sway (its own Shoulder Cam tab, 2026-12-11): the game's head
+	-- movement settings, written as Cinematic loads (they do nothing written
+	-- later: rule forever.camera.head-movement-at-load). Forever only for now.
+	headSway = false,
+	headSwayStrength = 2,     -- test_cameraHeadMovementStrength
+	headSwayMoving = 1,       -- ...MovingStrength
+	headSwayStanding = 0.3,   -- ...StandingStrength (the game's)
+	headSwayRange = 20,       -- ...RangeScale (yards; the game's 5 weakens it zoomed out)
+	headSwayDeadZone = 0,     -- ...DeadZone
+	headSwayMovingDamp = 10,  -- ...MovingDampRate (the game's)
+	headSwayStandingDamp = 10, -- ...StandingDampRate (the game's)
+	headSwayFirstDamp = 20,   -- ...FirstPersonDampRate (the game's)
 	-- ...and while one of our cameras that frame you runs, unless allowed (the Cameras tab)
 	shoulderCamAllowVista = false, shoulderCamAllowFish = false, shoulderCamAllowCozy = false,
 	shoulderCamAllowAFK = false, shoulderCamAllowTele = false, shoulderCamAllowFlight = false,
@@ -7233,6 +7245,9 @@ ticker:SetScript("OnEvent", ns.Profiled("Core events", function(self, event, arg
 			ns.blankWorldFont = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Fonts\\Blank.ttf"
 			DAMAGE_TEXT_FONT = ns.blankWorldFont
 		end
+		-- (Head sway: the game reads its settings only as the UI loads, so
+		-- now, with this character's profile in. Camera/ShoulderCam.lua.)
+		if ns.ApplyHeadSwayAtLoad then ns.Guard(ns.ApplyHeadSwayAtLoad) end
 		ns.InitLog()
 		SLASH_CINEMATIC1 = "/cine"
 		SLASH_CINEMATIC2 = "/cinematic"

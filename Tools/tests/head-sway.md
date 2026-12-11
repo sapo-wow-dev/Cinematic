@@ -1,0 +1,70 @@
+# Head sway (the game's head movement settings)
+
+A player's wish (CurseForge, 2026-12-11): head tracking / head sway as in
+DynamicCam. Test: `/cine debug headsway` (Dev/ShoulderCamTest.lua).
+
+DynamicCam (MIT, read 2026-12-11): its Head Tracking only sets the eight
+test_cameraHeadMovement* CVars, no camera movement of its own; its Dead Zone
+option says it needs a /reload to come into effect.
+
+## Runs
+
+- qf975 (Forever, steps 1-2): dance, strength 2 = no change in the bubble's move
+  (0.0006 off and on, spread 0.0005); run by eye "Looked the same" (user wasn't
+  told what to watch).
+- qf711 (Forever, step 2): run at the strongest, told to watch ground and
+  horizon: "Looked the same". Rule forever.camera.head-movement-no-sway.
+- q6901 (Forever, steps 3-4): strongest, then a reload, then measure.
+
+## Reevaluation before run 4
+- Broke: the plan assumed the settings take effect live, as other test_camera
+  settings do; DynamicCam's note says at least one needs a /reload.
+- Unknown: Q3 does it work on Forever after a reload (q6901); Q4 does it work on
+  retail at all, live or after a reload (this run); whether DynamicCam's
+  players see sway on retail.
+- Covers: steps 1-2 answer live on retail, steps 3-4 after a reload on retail;
+  q6901 answers the reload on Forever. Neither can say how sway would feel with
+  our own bob: that's a build question, not this probe's.
+- q6901 (Forever, steps 3-4): TEST BUG. After the reload every head setting was
+  back at its default: the game doesn't keep test_camera settings over a
+  reload. Step 4 set only the strength live; dance 0.0013 a frame (Stormwind,
+  not comparable with qf975's Elwynn), run by eye "Not sure". Fixed: step 3
+  leaves a flag, the settings are written at this addon's ADDON_LOADED (as
+  DynamicCam does), step 4 logs what load wrote.
+- qa6f5 (Forever, steps 3-4): written at ADDON_LOADED, the values held (strength
+  2 read back). Dance 0.0010 a frame, x range 0.20 (Elwynn, as qf975's off
+  0.0005-0.0007, x 0.04-0.13); run by eye "Yes, it swayed". So: works only when
+  written at load. Rule forever.camera.head-movement-at-load.
+
+## Built (2026-12-11)
+
+Head sway tab on the Shoulder Cam page (Forever), its switch and eight
+sliders, written at Core's ADDON_LOADED (ns.ApplyHeadSwayAtLoad), a Reload to
+apply line once changed. Offline Tools/offline/headsway.lua ALL PASS (38),
+shoulderpage both clients ALL PASS, check.lua clean, Menu Lab: no new
+Shoulder Cam findings. In game: headsway steps 5-6 (tab, reload, applied).
+Open: Q1 does Strength above 2 sway more; Q2 does 0 written live turn it off.
+- qe0fe (Forever, steps 5-6): the feature PASSES: every control on the tab,
+  no overlaps, reload owed, shot reviewed (WoWScrnShot_121126_100946: tab,
+  eight sliders, Reload to apply); after the reload all eight written from the
+  tab (Strength 4), no reload owed. Then TEST BUG: Trial's log line formatted
+  a nil value (the feature's own run passes none). Fixed.
+
+## Reevaluation before run 7
+- Broke: nothing in the feature; the test's log line assumed every trial sets
+  a value.
+- Unknown: Q1 does Strength 4 sway more than 2 (the dance read); Q2 does 0
+  written live turn it off without a reload; Q4 retail (q4292, still queued).
+- Covers: steps 5-6 again answer Q1 and Q2 (step 5 must run first: the stopped
+  run put the settings back, and a reload resets the game's values). Q4 is
+  q4292's. How it feels is the user's, by playing with the tab.
+- q5f46 (Forever, steps 5-6): DONE 6/6, 0 errors. Tab as qe0fe (shot
+  WoWScrnShot_121126_101152 reviewed: same layout); all eight written at load;
+  dance at Strength 4 = 0.0029 a frame, x 0.115 (Q1: yes, more than 2's
+  0.0010); 0 written live = 0.0005, x 0.033 (Q2: off at once, no reload).
+  New question: once loaded on, do live raises take effect too (the sliders
+  could then apply as dragged)? Untested.
+- qd360 (Forever, steps 7-8): DONE 1/1, 0 errors. Loaded at Strength 1: as
+  loaded 0.0011, 4 live 0.0008 / 0.0010, 1 live 0.0002 (spread 0.0012); 4 at
+  load was 0.0029 (q5f46). Q6: a live raise does not take effect; the tab's
+  Reload to apply stays. (A live drop to 0 does, q5f46.)

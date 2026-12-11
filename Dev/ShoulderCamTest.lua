@@ -12030,3 +12030,394 @@ do
 		})
 	end
 end
+
+-- /cine debug headsway (2026-12-11, a player's wish for "head tracking" /
+-- head sway, as DynamicCam's Head Tracking): what the game's
+-- test_cameraHeadMovement settings do over the Shoulder Cam as built, on
+-- Forever. Plates can't be measured (memory plate-screen-position), so your
+-- own /say bubble, which tracks your head, is the marker: while you /dance,
+-- how far it moves on screen with head movement off and on (on, the camera
+-- follows your head, so a real effect shows as a different move). Then one
+-- run forward, head off then on, judged by eye (the walk map's recordings
+-- couldn't tell, rule forever.camera.walking-cvars-no-steady).
+do
+	local HEAD = "test_cameraHeadMovementStrength"
+	local HEAD_CVARS = { HEAD, "test_cameraHeadMovementRangeScale", "test_cameraHeadMovementMovingStrength",
+		"test_cameraHeadMovementStandingStrength", "test_cameraHeadMovementMovingDampRate",
+		"test_cameraHeadMovementStandingDampRate", "test_cameraHeadMovementFirstPersonDampRate",
+		"test_cameraHeadMovementDeadZone" }
+	-- The head settings as they were, put back after each step. Kept in
+	-- CinematicDB so the reload step (3) still puts them back after it.
+	local swaySampler
+	local function Hold()
+		if CinematicDB.headSwayHeld then return end
+		local held = {}
+		for _, name in ipairs(HEAD_CVARS) do held[name] = GetCVar(name) end
+		CinematicDB.headSwayHeld = held
+	end
+	local function GiveBackHead()
+		if swaySampler then swaySampler:SetScript("OnUpdate", nil) end
+		local held = CinematicDB.headSwayHeld
+		if not held then return end
+		for name, value in pairs(held) do SetCVar(name, value) end
+		CinematicDB.headSwayHeld = nil
+	end
+	-- The strongest head movement: every knob up, the dead zone gone.
+	local STRONGEST = { [HEAD] = "2", test_cameraHeadMovementMovingStrength = "1",
+		test_cameraHeadMovementStandingStrength = "1", test_cameraHeadMovementRangeScale = "20",
+		test_cameraHeadMovementDeadZone = "0" }
+	local function Stand()
+		if CancelEmote then pcall(CancelEmote) end
+		C_Timer.After(0.5, function() pcall(DoEmote, "STAND") end)
+	end
+	-- One trial: the head setting, then the bubble read every frame for
+	-- `seconds`; its x/y range and mean frame-to-frame move logged.
+	local function Trial(r, label, value, seconds)
+		if value then SetCVar(HEAD, value) end -- (nil: as it is, the feature's own run)
+		r:Sleep(0.6) -- (the camera settles into the new setting)
+		local samples, began = {}, GetTime()
+		swaySampler = swaySampler or CreateFrame("Frame")
+		swaySampler:SetScript("OnUpdate", function()
+			ns.stillSince = GetTime()
+			local x, y = BubbleSpot()
+			if x then samples[#samples + 1] = { GetTime() - began, x, y } end
+		end)
+		r:Sleep(seconds)
+		swaySampler:SetScript("OnUpdate", nil)
+		if #samples < 10 then
+			r:Log(("sway %s: only %d frames read (the bubble went?)"):format(label, #samples))
+			return nil
+		end
+		local lx, hx, ly, hy, step = math.huge, -math.huge, math.huge, -math.huge, 0
+		for i, s in ipairs(samples) do
+			lx, hx, ly, hy = math.min(lx, s[2]), math.max(hx, s[2]), math.min(ly, s[3]), math.max(hy, s[3])
+			if i > 1 then
+				local a = samples[i - 1]
+				step = step + math.abs(s[2] - a[2]) + math.abs(s[3] - a[3])
+			end
+		end
+		step = step / (#samples - 1)
+		r:Log(("ANSWER sway %s (%s %s): %d frames, x range %.3f, y range %.3f, mean frame move %.4f (shares of the screen)")
+			:format(label, HEAD, value or ("as loaded, " .. Text(GetCVar(HEAD))), #samples, hx - lx, hy - ly, step))
+		local line = {}
+		for i, s in ipairs(samples) do
+			line[#line + 1] = ("%.2f:%.3f:%.3f"):format(s[1], s[2], s[3])
+			if #line == 40 or i == #samples then
+				r:Log(("  %s frames (t:x:y) %s"):format(label, table.concat(line, " ")))
+				line = {}
+			end
+		end
+		return { x = hx - lx, y = hy - ly, step = step }
+	end
+	local function Dance(r)
+		local paused = ns.ShoulderPauseReason and ns.ShoulderPauseReason()
+		r:Log(("Shoulder Cam paused: %s, offset %s, centered %s, zoom %.2f"):format(Text(paused),
+			Text(GetCVar(SHOULDER)), Text(GetCVar(CENTERED)), Zoom()))
+		local zoom = Zoom()
+		if math.abs(6 - zoom) > 0.1 then ns.CallCameraFunction(zoom < 6 and "CameraZoomOut" or "CameraZoomIn", math.abs(6 - zoom)) end
+		Hold()
+		SetCVar(HEAD, "0")
+		r:Sleep(1)
+		local got = {}
+		-- Two bubbles, the order flipped in the second, so a drift in the
+		-- dance doesn't read as the setting.
+		for round, order in ipairs({ { { "off", "0" }, { "strong", "2" } }, { { "strong 2nd", "2" }, { "off 2nd", "0" } } }) do
+			r:Click(("Click %s: it says a line in /say and you /dance. Stand still, hands off the mouse and keys.")
+				:format(round == 1 and "Start" or "Say it again"), function()
+				SendLine("sway " .. round)
+				pcall(DoEmote, "DANCE")
+			end, round == 1 and "Start" or "Say it")
+			r:Sleep(0.6)
+			if not BubbleSpot() then
+				Stand()
+				GiveBackHead()
+				return r:Fail("no bubble of yours to read (chat bubbles on?)")
+			end
+			for _, trial in ipairs(order) do got[trial[1]] = Trial(r, trial[1], trial[2], 2.2) end
+			Stand()
+			r:Sleep(1.5)
+		end
+		GiveBackHead()
+		local off = got.off and got["off 2nd"]
+		local on = got.strong and got["strong 2nd"]
+		if not (off and on) then return r:Fail("a trial had no bubble to read") end
+		local offMove = (got.off.step + got["off 2nd"].step) / 2
+		local onMove = (got.strong.step + got["strong 2nd"].step) / 2
+		local spread = math.abs(got.off.step - got["off 2nd"].step) + math.abs(got.strong.step - got["strong 2nd"].step)
+		r:Log(("ANSWER head movement while dancing: mean frame move off %.4f, strong %.4f (same-setting spread %.4f)")
+			:format(offMove, onMove, spread))
+		r:Verdict(true, ("head movement %s what the dance does on screen (off %.4f vs strong %.4f, spread %.4f)")
+			:format(math.abs(onMove - offMove) > spread and "changes" or "does not clearly change", offMove, onMove, spread))
+	end
+	local function Run(r)
+		Hold()
+		SetCVar(HEAD, "0")
+		-- (Run qf975: the user didn't know what to look for. Say it up front:
+		-- the ground and horizon, not your character.)
+		r:WaitFor("Run straight forward on open flat ground (hold W, no mouse) for about 12 seconds; the box says when to stop. "
+			.. "Watch the ground and the horizon, not your character: do they bob or sway with your steps?",
+			{ check = function() return (GetUnitSpeed("player") or 0) > 0 end })
+		r:Prompt("Keep running: head movement OFF", "watch the ground and horizon: this is the steady half", 5)
+		r:Sleep(5)
+		-- (Run qf975's dance showed no change at strength 2 with the knobs at
+		-- their defaults: the on half now pushes the moving knobs too, the
+		-- strongest it can be, to see if it does anything at all.)
+		for name, value in pairs(STRONGEST) do SetCVar(name, value) end
+		r:Prompt("Keep running: head movement ON (strongest)", "do the ground and horizon bob or sway more now?", 5)
+		r:Sleep(5)
+		local speed = GetUnitSpeed("player") or 0
+		GiveBackHead()
+		r:Log(("run: speed at the end %.1f (0 = you stopped before the end)"):format(speed))
+		local _, said = r:WaitFor("Stop. Did the view sway or bob more in the second half (head movement on)?",
+			{ buttons = { "More sway with it on", "Looked the same", "Calmer with it on", "Not sure" } })
+		r:Log(("ANSWER run by eye: %s"):format(Text(said)))
+		r:Verdict(said ~= nil, ("run by eye: %s"):format(Text(said)))
+	end
+	-- Steps 3 and 4 (2026-12-11, after runs qf975 + qf711 saw nothing on
+	-- Forever): DynamicCam's options say its Dead Zone needs a /reload to come
+	-- into effect, so maybe the head settings are read at load only. Set at
+	-- their strongest, reload, then the same bubble read and a run by eye.
+	-- (Run q6901: after the reload every head setting was back at its default:
+	-- the game doesn't keep test_camera settings over a reload. DynamicCam
+	-- writes them as it loads, so step 3 leaves a flag and they're written
+	-- here, at this addon's load, as early as an addon can.)
+	local ADDON = (...)
+	local atLoad = CreateFrame("Frame")
+	atLoad:RegisterEvent("ADDON_LOADED")
+	atLoad:SetScript("OnEvent", function(self, _, name)
+		if name ~= ADDON then return end
+		self:UnregisterAllEvents()
+		if not (CinematicDB and CinematicDB.headSwayAtLoad) then return end
+		for cvar, value in pairs(STRONGEST) do SetCVar(cvar, value) end
+		CinematicDB.headSwayAtLoad = GetCVar(HEAD) -- (what it read back, for step 4's log)
+	end)
+	local function ReloadSet(r)
+		Hold()
+		CinematicDB.headSwayAtLoad = true
+		for name, value in pairs(STRONGEST) do SetCVar(name, value) end
+		local line = {}
+		for _, name in ipairs(HEAD_CVARS) do line[#line + 1] = ("%s=%s"):format(name, Text(GetCVar(name))) end
+		r:Log("set before the reload: " .. table.concat(line, " "))
+		r:WaitFor("Head movement is set to its strongest. Click Reload: the test goes on after it.",
+			{ check = function() return false end, buttons = { { kind = "reload" } } })
+	end
+	local function AfterReload(r)
+		local line = {}
+		for _, name in ipairs(HEAD_CVARS) do line[#line + 1] = ("%s=%s"):format(name, Text(GetCVar(name))) end
+		r:Log("after the reload: " .. table.concat(line, " ") .. (CinematicDB.headSwayHeld and "" or " (nothing held: step 3 didn't run)")
+			.. (", written at load: %s"):format(Text(CinematicDB.headSwayAtLoad)))
+		CinematicDB.headSwayAtLoad = nil
+		-- (Whatever load did, the rest runs at the strongest: a value read
+		-- live then counts too.)
+		for name, value in pairs(STRONGEST) do SetCVar(name, value) end
+		local zoom = Zoom()
+		if math.abs(6 - zoom) > 0.1 then ns.CallCameraFunction(zoom < 6 and "CameraZoomOut" or "CameraZoomIn", math.abs(6 - zoom)) end
+		r:Sleep(1)
+		r:Click("Click Start: it says a line in /say and you /dance. Stand still, hands off the mouse and keys.", function()
+			SendLine("sway reload")
+			pcall(DoEmote, "DANCE")
+		end, "Start")
+		r:Sleep(0.6)
+		local got = BubbleSpot() and Trial(r, "strongest after reload", "2", 4.4)
+		Stand()
+		if got then
+			-- (Run qf975, head off: mean frame move 0.0007 / 0.0005, x range 0.127 / 0.042.)
+			r:Log(("ANSWER dance after the reload, strongest: mean frame move %.4f, x range %.3f, y range %.3f "
+				.. "(head off in run qf975: 0.0005-0.0007, x 0.04-0.13, y 0.02-0.03)"):format(got.step, got.x, got.y))
+		else
+			r:Log("dance after the reload: no bubble to read (chat bubbles on?)")
+		end
+		r:Sleep(1.5)
+		r:WaitFor("Now run straight forward on open flat ground (hold W, no mouse) for about 6 seconds. Watch the ground and "
+			.. "the horizon, not your character.", { check = function() return (GetUnitSpeed("player") or 0) > 0 end })
+		r:Prompt("Keep running: head movement ON (strongest, after a reload)", "do the ground and horizon bob or sway with your steps?", 6)
+		r:Sleep(6)
+		local _, said = r:WaitFor("Stop. Compared with how running normally looks, did the view bob or sway with your steps?",
+			{ buttons = { "Yes, it swayed", "Looked like normal", "Not sure" } })
+		r:Log(("ANSWER run after the reload by eye: %s"):format(Text(said)))
+		GiveBackHead()
+		r:Log("head settings put back")
+		r:Verdict(said ~= nil or got ~= nil, ("after the reload: dance %s, run by eye %s"):format(
+			got and ("%.4f a frame"):format(got.step) or "not read", Text(said)))
+	end
+	-- Steps 5 and 6 (2026-12-11): the Head sway tab as built (Camera/ShoulderCam.lua,
+	-- Tools/head-sway-plan.md). Its settings set, the tab looked at, a reload;
+	-- then the CVars read (written at load from the settings) and the dance
+	-- read at Strength 4 against qa6f5's 2 (0.0010 a frame, x 0.20: does more
+	-- than 2 sway more?), then 0 written live (does it turn off without a
+	-- reload?). (Offline: Tools/offline/headsway.lua.)
+	local function FeatureTab(r)
+		r:Set("cameraModes", true)
+		r:Set("shoulderCam", true)
+		r:Set("tabOn:Shoulder Cam/page:headsway", true)
+		r:Set("headSway", true)
+		for _, pair in ipairs(ns.HEAD_SWAY_CVARS or {}) do r:Set(pair[1], ns.DEFAULTS[pair[1]]) end
+		r:Set("headSwayStrength", 4)
+		local ok, err = pcall(ns.OpenOptions, "Shoulder Cam")
+		r:Sleep(0.6)
+		local page = ns.shoulderCamPage
+		if not (ok and page and page.HEAD_SWAY_TAB) then
+			return r:Fail("the Shoulder Cam page or its Head sway tab didn't open: " .. Text(err or "no tab"))
+		end
+		page.Pick(page.HEAD_SWAY_TAB)
+		r:Sleep(0.4)
+		local host = page.hosts[page.HEAD_SWAY_TAB]
+		local function Find(root, key)
+			local function Walk(frame, depth)
+				if depth > 30 then return nil end
+				if frame.settingKey == key then return frame end
+				for _, child in ipairs({ frame:GetChildren() }) do
+					local hit = Walk(child, depth + 1)
+					if hit then return hit end
+				end
+			end
+			return root and Walk(root, 0)
+		end
+		local panel = SettingsPanel or host
+		local missing, crowded = {}, {}
+		local keys = { "headSway" }
+		for _, pair in ipairs(ns.HEAD_SWAY_CVARS) do keys[#keys + 1] = pair[1] end
+		for _, key in ipairs(keys) do
+			local control = Find(host, key)
+			if not control then
+				missing[#missing + 1] = key
+			elseif not control:IsVisible() then
+				missing[#missing + 1] = key .. " (hidden)"
+			else
+				local hits = r:Overlaps(control, panel)
+				if #hits > 0 then crowded[#crowded + 1] = key .. ": " .. table.concat(hits, ", ") end
+			end
+		end
+		r:Verdict(#missing == 0, "every Head sway control on the tab" .. (#missing > 0 and (": missing " .. table.concat(missing, ", ")) or ""))
+		r:Verdict(#crowded == 0, "nothing on the tab overlaps" .. (#crowded > 0 and (": " .. table.concat(crowded, "; ")) or ""))
+		if ns.ShowHeadSwayOwed then ns.ShowHeadSwayOwed() end
+		r:Verdict(ns.HeadSwayReloadOwed and ns.HeadSwayReloadOwed() == true,
+			("the reload is owed after turning it on (loaded as %s)"):format(Text(ns.HeadSwayLoadedState and ns.HeadSwayLoadedState())))
+		r:Shot("the Head sway tab, on, Strength 4, Reload to apply showing", { behind = host })
+		r:WaitFor("Head sway is on at Strength 4. Click Reload: the test goes on after it.",
+			{ check = function() return false end, buttons = { { kind = "reload" } } })
+	end
+	local function FeatureApplied(r)
+		local wrong, line = {}, {}
+		for _, pair in ipairs(ns.HEAD_SWAY_CVARS or {}) do
+			local now, want = tonumber(GetCVar(pair[2])), tonumber(ns.db[pair[1]])
+			line[#line + 1] = ("%s=%s"):format(pair[2], Text(GetCVar(pair[2])))
+			if not (now and want and math.abs(now - want) < 1e-3) then wrong[#wrong + 1] = pair[1] end
+		end
+		r:Log("after the reload: " .. table.concat(line, " ") .. ", loaded as " .. Text(ns.HeadSwayLoadedState()))
+		r:Verdict(#wrong == 0, "every head movement setting written at load from the tab's settings"
+			.. (#wrong > 0 and (": wrong " .. table.concat(wrong, ", ")) or ""))
+		r:Verdict(ns.HeadSwayReloadOwed() == false, "no reload owed after the reload")
+		local zoom = Zoom()
+		if math.abs(6 - zoom) > 0.1 then ns.CallCameraFunction(zoom < 6 and "CameraZoomOut" or "CameraZoomIn", math.abs(6 - zoom)) end
+		r:Sleep(1)
+		r:Click("Click Start: it says a line in /say and you /dance. Stand still, hands off the mouse and keys.", function()
+			SendLine("sway tab")
+			pcall(DoEmote, "DANCE")
+		end, "Start")
+		r:Sleep(0.6)
+		if not BubbleSpot() then
+			Stand()
+			return r:Fail("no bubble of yours to read (chat bubbles on?)")
+		end
+		local four = Trial(r, "Strength 4 from the tab", nil, 2.2)
+		local zero = Trial(r, "0 written live", "0", 2.2)
+		Stand()
+		if four and zero then
+			r:Log(("ANSWER Strength 4 (at load): mean frame move %.4f, x range %.3f; 2 in run qa6f5: 0.0010, x 0.20; "
+				.. "then 0 written live: %.4f, x %.3f (off in qf975: 0.0005-0.0007, x 0.04-0.13)")
+				:format(four.step, four.x, zero.step, zero.x))
+		end
+		r:Verdict(four ~= nil and zero ~= nil, ("dance read: Strength 4 %s, then 0 live %s"):format(
+			four and ("%.4f"):format(four.step) or "-", zero and ("%.4f"):format(zero.step) or "-"))
+		-- (The test's settings go back at the end; the game keeps what load
+		-- wrote till the next reload.)
+	end
+	-- Steps 7 and 8 (2026-12-11, after q5f46: loaded on, 0 written live took
+	-- effect at once): do live RAISES take effect too, once it's loaded on?
+	-- If so the tab's sliders could apply as dragged. Loaded at Strength 1,
+	-- then 4 written live, then 1 again, read in the dance (two bubbles,
+	-- the order flipped in the second as in step 1).
+	local function LiveSetup(r)
+		r:Set("cameraModes", true)
+		r:Set("shoulderCam", true)
+		r:Set("tabOn:Shoulder Cam/page:headsway", true)
+		r:Set("headSway", true)
+		for _, pair in ipairs(ns.HEAD_SWAY_CVARS or {}) do r:Set(pair[1], ns.DEFAULTS[pair[1]]) end
+		r:Set("headSwayStrength", 1)
+		r:Log(("set: Head sway on at Strength 1, loaded now as %s"):format(Text(ns.HeadSwayLoadedState())))
+		r:WaitFor("Head sway is set on at Strength 1. Click Reload: the test goes on after it.",
+			{ check = function() return false end, buttons = { { kind = "reload" } } })
+	end
+	local function LiveRaise(r)
+		r:Log(("after the reload: %s = %s, loaded as %s"):format(HEAD, Text(GetCVar(HEAD)), Text(ns.HeadSwayLoadedState())))
+		if tonumber(GetCVar(HEAD)) ~= 1 then return r:Fail("not loaded at Strength 1: step 7 didn't run first?") end
+		local zoom = Zoom()
+		if math.abs(6 - zoom) > 0.1 then ns.CallCameraFunction(zoom < 6 and "CameraZoomOut" or "CameraZoomIn", math.abs(6 - zoom)) end
+		r:Sleep(1)
+		local got = {}
+		for round, order in ipairs({ { { "1 as loaded", nil }, { "4 live", "4" } }, { { "4 live 2nd", "4" }, { "1 live", "1" } } }) do
+			r:Click(("Click %s: it says a line in /say and you /dance. Stand still, hands off the mouse and keys.")
+				:format(round == 1 and "Start" or "Say it again"), function()
+				SendLine("live " .. round)
+				pcall(DoEmote, "DANCE")
+			end, round == 1 and "Start" or "Say it")
+			r:Sleep(0.6)
+			if not BubbleSpot() then
+				Stand()
+				return r:Fail("no bubble of yours to read (chat bubbles on?)")
+			end
+			for _, trial in ipairs(order) do got[trial[1]] = Trial(r, trial[1], trial[2], 2.2) end
+			Stand()
+			r:Sleep(1.5)
+		end
+		local one, fourA, fourB, oneLive = got["1 as loaded"], got["4 live"], got["4 live 2nd"], got["1 live"]
+		if not (one and fourA and fourB and oneLive) then return r:Fail("a trial had no bubble to read") end
+		local low = (one.step + oneLive.step) / 2
+		local high = (fourA.step + fourB.step) / 2
+		local spread = math.abs(one.step - oneLive.step) + math.abs(fourA.step - fourB.step)
+		r:Log(("ANSWER live raise, loaded at 1: mean frame move at 1 %.4f (as loaded %.4f, live %.4f), at 4 live %.4f "
+			.. "(%.4f, %.4f), same-setting spread %.4f; 4 at load in q5f46: 0.0029"):format(low, one.step, oneLive.step, high,
+			fourA.step, fourB.step, spread))
+		r:Verdict(true, ("a live raise %s (at 1 %.4f, 4 live %.4f, spread %.4f)"):format(
+			high - low > spread and "takes effect" or "does not clearly take effect", low, high, spread))
+	end
+	if ns.TestKit and ns.TestKit.Define then
+		ns.TestKit.Define({ name = "headsway", key = "headSwayTest", title = "Head movement (head sway)",
+			about = "the game's head movement settings over the Shoulder Cam: dancing (bubble read) and one run by eye",
+			needs = "outdoors, on foot, out of a fight, open flat ground ahead, nothing targeted",
+			gamepad = false, files = { "Camera/ShoulderCam.lua" },
+			cvars = { SHOULDER, CENTERED, REDUCE, "chatBubbles", "cameraFov", HEAD },
+			consoleWords = { "HeadMovement" },
+			settings = { "shoulderCam", "cameraModes", "headSway", "headSwayStrength", "headSwayMoving", "headSwayStanding",
+				"headSwayRange", "headSwayDeadZone", "headSwayMovingDamp", "headSwayStandingDamp", "headSwayFirstDamp",
+				"tabOn:Shoulder Cam/page:headsway" },
+			context = function()
+				return ("zoom %.1f, paused %s"):format(Zoom(), Text(ns.ShoulderPauseReason and ns.ShoulderPauseReason()))
+			end,
+			putBack = function()
+				GiveBackHead()
+				CinematicDB.headSwayAtLoad = nil
+				return "the head movement settings back as they were"
+			end,
+			steps = {
+				{ key = "dance", title = "your bubble while you dance, head movement off and strong",
+					say = "Stand still outdoors, on foot, nothing targeted. Click Start when asked.", run = Dance },
+				{ key = "run", title = "one run forward, head movement off then on, by eye",
+					say = "Open flat ground ahead. Run when asked.", run = Run },
+				{ key = "reload", title = "head movement at its strongest, then a reload",
+					say = "Click Reload when asked.", run = ReloadSet },
+				{ key = "afterreload", title = "after the reload: your bubble while you dance, then a run by eye",
+					say = "Stand still outdoors, on foot, nothing targeted. Click Start when asked.", run = AfterReload },
+				{ key = "tab", title = "the Head sway tab: on, Strength 4, its controls, the reload owed, then Reload",
+					say = "Hands off. Click Reload when asked.", run = FeatureTab },
+				{ key = "applied", title = "after the reload: the settings written at load, your bubble at Strength 4, then 0 live",
+					say = "Stand still outdoors, on foot, nothing targeted. Click Start when asked.", run = FeatureApplied },
+				{ key = "livesetup", title = "Head sway on at Strength 1, then Reload",
+					say = "Hands off. Click Reload when asked.", run = LiveSetup },
+				{ key = "liveraise", title = "loaded at 1: your bubble at 1, then 4 written live, then 1 again",
+					say = "Stand still outdoors, on foot, nothing targeted. Click Start when asked.", run = LiveRaise },
+			},
+		})
+	end
+end

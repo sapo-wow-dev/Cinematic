@@ -48,8 +48,13 @@ for _, key in ipairs({ "shoulderCamEscTarget", "shoulderCamTalkIn", "shoulderCam
 	"shoulderCamTargetBack", "shoulderCamSoftGlide" }) do
 	Check(Find(turning, key) ~= nil and Find(first, key) == nil, "Turning tab: " .. key)
 end
-Check(Find(page.hosts[3], "shoulderCamFrames") ~= nil, "Follow HUD is the third tab")
-Check(Find(page.hosts[4], "shoulderCamAllowVista") ~= nil, "Cameras is the fourth tab")
+-- (Head sway third on Forever since 2026-12-11, no tab on retail yet:
+-- Tools/offline/headsway.lua checks it.)
+local follow = page.HEAD_SWAY_TAB and 4 or 3
+Check(page.HEAD_SWAY_TAB == (client ~= "retail" and 3 or nil), "Head sway is the third tab on Forever, none on retail ("
+	.. tostring(page.HEAD_SWAY_TAB) .. ")")
+Check(Find(page.hosts[follow], "shoulderCamFrames") ~= nil, "Follow HUD is tab " .. follow)
+Check(Find(page.hosts[follow + 1], "shoulderCamAllowVista") ~= nil, "Cameras is tab " .. (follow + 1))
 
 -- The labels.
 local spot, height = Find(first, "shoulderCamSpot"), Find(first, "shoulderCamHeight")

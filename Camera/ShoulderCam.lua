@@ -5526,6 +5526,55 @@ events:SetScript("OnEvent", function(_, event, name)
 	end
 end)
 
+-- Head sway (2026-12-11, a player's wish; Tools/head-sway-plan.md): the
+-- game's head movement settings, so the camera follows your character's head
+-- and bobs with your steps. The game reads them only as the UI loads: written
+-- later they change nothing, and a reload puts them back to its defaults
+-- (rule forever.camera.head-movement-at-load, runs qf975, qf711, q6901,
+-- qa6f5). So Core.lua's ADDON_LOADED calls this once; a change on the page
+-- asks for a reload. Off: nothing written, the game's own defaults stay.
+-- Under the Shoulder Cam page's switch and its tab (a page switch gates all).
+-- DynamicCam about to load: left to its Head Tracking. Forever only till
+-- retail is tested (run q4292).
+-- Cost: once per load, eight SetCVar calls when on; nothing per frame.
+local HEAD_SWAY_CVARS = {
+	{ "headSwayStrength", "test_cameraHeadMovementStrength" },
+	{ "headSwayMoving", "test_cameraHeadMovementMovingStrength" },
+	{ "headSwayStanding", "test_cameraHeadMovementStandingStrength" },
+	{ "headSwayRange", "test_cameraHeadMovementRangeScale" },
+	{ "headSwayDeadZone", "test_cameraHeadMovementDeadZone" },
+	{ "headSwayMovingDamp", "test_cameraHeadMovementMovingDampRate" },
+	{ "headSwayStandingDamp", "test_cameraHeadMovementStandingDampRate" },
+	{ "headSwayFirstDamp", "test_cameraHeadMovementFirstPersonDampRate" },
+}
+ns.HEAD_SWAY_CVARS = HEAD_SWAY_CVARS -- (Dev/ShoulderCamTest.lua, Tools/offline/headsway.lua)
+-- What this load wrote: "off", "dynamiccam", or the values in a line, to
+-- tell the page whether a reload is still owed.
+local headSwayLoaded
+-- The line the settings make now (the page only: a string per call).
+local function HeadSwayWanted()
+	if ns.isRetail then return "off" end
+	if not ns.PageSetting("headSway") then return "off" end
+	if ns.AddonWillLoad and ns.AddonWillLoad("DynamicCam") then return "dynamiccam" end
+	local db, parts = ns.GetDB(), {}
+	for i, pair in ipairs(HEAD_SWAY_CVARS) do parts[i] = tostring(db[pair[1]]) end
+	return table.concat(parts, " ")
+end
+function ns.ApplyHeadSwayAtLoad()
+	headSwayLoaded = HeadSwayWanted()
+	if headSwayLoaded == "off" or headSwayLoaded == "dynamiccam" then return end
+	local db = ns.db
+	for _, pair in ipairs(HEAD_SWAY_CVARS) do
+		local value = tonumber(db[pair[1]])
+		if value then SetCVar(pair[2], value) end
+	end
+end
+-- Whether the page's settings differ from what this load wrote.
+function ns.HeadSwayReloadOwed()
+	return headSwayLoaded ~= nil and HeadSwayWanted() ~= headSwayLoaded
+end
+function ns.HeadSwayLoadedState() return headSwayLoaded end
+
 function ns.CreateShoulderCamPanel(kit)
 	if not ns.ShoulderCamUnlocked() then return end -- (no page: locked, above)
 	-- (A check given its own change function saves nothing itself: this saves, then runs it.)
@@ -5591,11 +5640,22 @@ function ns.CreateShoulderCamPanel(kit)
 	if not ns.isRetail then tabList[#tabList].switchId = 5 end
 	table.insert(tabList, 2, { L["Turning"], L["When the camera turns toward an NPC you talk to or the enemy you target."],
 		switchId = "turning" })
-	local TURNING_TAB, FOLLOW_TAB, CAMERAS_TAB = 2, 3, 4
+	-- (Head sway after Turning, 2026-12-11, the user: its own tab. Forever
+	-- only till retail is tested: no tab there.)
+	local HEAD_SWAY_TAB
+	if not ns.isRetail then
+		table.insert(tabList, 3, { L["Head sway"], L["The camera follows your character's head, so the view bobs with your steps."],
+			switchId = "headsway" })
+		HEAD_SWAY_TAB = 3
+	end
+	local TURNING_TAB = 2
+	local FOLLOW_TAB = HEAD_SWAY_TAB and 4 or 3
+	local CAMERAS_TAB = FOLLOW_TAB + 1
 	local calibrateTab = #tabList
 	local tabHosts, PickTab, TabsShown, Adopt = ns.PageTabsBelow(content, switch, tabList, "Shoulder Cam/page", nil, nil, 1)
 	-- (For Dev/ShoulderCamTest.lua's shoulderpage: the tabs and the little screen.)
-	ns.shoulderCamPage = { hosts = tabHosts, Pick = PickTab, TURNING_TAB = TURNING_TAB, CALIBRATE_TAB = calibrateTab }
+	ns.shoulderCamPage = { hosts = tabHosts, Pick = PickTab, TURNING_TAB = TURNING_TAB, CALIBRATE_TAB = calibrateTab,
+		HEAD_SWAY_TAB = HEAD_SWAY_TAB }
 	local stack = kit.Stack(switch, "check", true)
 
 	-- Show in first (the user, 2026-12-11: "can we put the show in row at the
@@ -5877,6 +5937,71 @@ function ns.CreateShoulderCamPanel(kit)
 	local softGlide = tstack:Add(kit.Check(turning, "shoulderCamSoftGlide", L["Glide back when you clear your target"],
 		L["Glides back instead of snapping when you clear your target, briefly using soft enemy targeting."]), "check", 16)
 	kit.GreyUnless(softGlide, IfTurn)
+
+	-- The Head sway tab (2026-12-11): its switch, then every one of the
+	-- game's head movement settings, for the user to play with (to be trimmed
+	-- before release, Tools/head-sway-plan.md). Each only saves: the game
+	-- takes them at the next reload, so a line with a Reload button shows
+	-- once they differ from what this load wrote. (Cost: a change on the page
+	-- makes one short string, HeadSwayWanted; nothing else.)
+	if HEAD_SWAY_TAB then
+		local sway = tabHosts[HEAD_SWAY_TAB]
+		local swayTop = CreateFrame("Frame", nil, sway)
+		swayTop:SetSize(1, 1)
+		swayTop:SetPoint("TOPLEFT", sway, "TOPLEFT", 0, 1)
+		local hstack = kit.Stack(swayTop, "check", true)
+		local owedLine, owedButton -- (below)
+		local function ShowOwed()
+			if not owedLine then return end
+			local owed = ns.HeadSwayReloadOwed()
+			owedLine:SetShown(owed)
+			owedButton:SetShown(owed)
+		end
+		local function IfSway() return ns.PageSetting("headSway") end
+		hstack:Header(sway, L["Head sway"])
+		local on = hstack:Add(kit.Check(sway, "headSway", L["Head sway"],
+			L["The camera follows your character's head, so the view bobs and sways as you move. Takes effect after a reload."],
+			SaveThen("headSway", ShowOwed)), "check")
+		kit.GreyUnless(on, IfOn)
+		local SLIDERS = {
+			{ "headSwayStrength", L["Strength"], 0, 5, 0.1, "%.1f",
+				L["How strongly the camera follows your head. The game's own strong setting is 2."] },
+			{ "headSwayMoving", L["While moving"], 0, 1, 0.05, "%.2f",
+				L["How much of your head's movement the camera follows while you walk or run."] },
+			{ "headSwayStanding", L["Standing still"], 0, 1, 0.05, "%.2f",
+				L["How much it follows while you stand still."] },
+			{ "headSwayRange", L["Up to"], 0, 50, 1, L["%d yards"],
+				L["Zoomed out past this many yards, it follows your head less."] },
+			{ "headSwayDeadZone", L["Dead zone"], 0, 0.5, 0.005, "%.3f",
+				L["Small head movements inside this are ignored."] },
+			{ "headSwayMovingDamp", L["Smoothing while moving"], 1, 20, 1, "%d",
+				L["How quickly the camera catches up with your head while you move. Lower is softer."] },
+			{ "headSwayStandingDamp", L["Smoothing standing still"], 1, 20, 1, "%d",
+				L["How quickly it catches up while you stand still. Lower is softer."] },
+			{ "headSwayFirstDamp", L["Smoothing in first person"], 1, 20, 1, "%d",
+				L["How quickly it catches up zoomed all the way in. Lower is softer."] },
+		}
+		for _, s in ipairs(SLIDERS) do
+			local slider = hstack:Add(kit.Slider(sway, s[1], s[2], s[3], s[4], s[5], s[6], nil, ShowOwed), "slider", 16)
+			kit.Tooltip(slider, s[7])
+			kit.GreyUnless(slider, IfSway)
+		end
+		-- The reload owed: a line and its button, under the sliders.
+		local below = hstack.last.stackSpot or hstack.last
+		owedLine = kit.Label(sway, "GameFontHighlightSmall",
+			L["Changed: the game takes head sway settings only as it loads."])
+		owedLine:SetPoint("TOPLEFT", below, "BOTTOMLEFT", 0, -18)
+		owedButton = CreateFrame("Button", nil, sway, "UIPanelButtonTemplate")
+		owedButton:SetSize(120, 22)
+		owedButton:SetText(L["Reload to apply"])
+		owedButton:SetPoint("TOPLEFT", owedLine, "BOTTOMLEFT", 0, -6)
+		owedButton:SetScript("OnClick", function()
+			ns.ReloadOrAsk(L["Reload to apply your Head sway settings?"])
+		end)
+		sway:HookScript("OnShow", ShowOwed)
+		ShowOwed()
+		ns.ShowHeadSwayOwed = ShowOwed -- (Dev/ShoulderCamTest.lua: the line read)
+	end
 
 	-- The Frames tab: built on its own frame, from its top.
 	local frames = tabHosts[FOLLOW_TAB]

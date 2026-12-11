@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-11", page = "Shoulder Cam", client = "forever", title = "Head sway",
+		text = "The camera follows your character's head, so the view bobs and sways as you move. " ..
+			"Turn it on in the Shoulder Cam's Head sway tab, then reload." },
 	{ date = "2026-12-11", page = "Style General", title = "Styles on their own pages",
 		text = "Each feature's look is now a Style tab on its own settings page, next to its other settings. " ..
 			"Style > Pages shows every look on one page." },
