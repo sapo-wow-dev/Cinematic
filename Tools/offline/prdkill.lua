@@ -47,6 +47,7 @@ local function Advance(seconds)
 end
 local shots = 0
 Screenshot = function() shots = shots + 1 end
+local dropShots -- (shots by the verdict: the border step after it takes 4 more)
 local cine = false
 ns.IsCineModeOn = function() return cine end
 Cinematic_ToggleCineMode = function() cine = not cine end
@@ -107,6 +108,11 @@ displayAlpha = 1
 Advance(1)
 fight = false
 Advance(45)
+dropShots = shots
+-- (The border step after the verdict, bbdeb76e: its wait for the fade is up
+-- to 30 s, then its shots; the stand-in has no skins, so its own verdicts
+-- FAIL here and only the run's end and clean-up are checked.)
+Advance(45)
 local log = CinematicDB.prdKillTestLog
 local done = Has(log, "DONE: ")
 Check("finished DONE", done ~= nil, done or Has(log, "FAIL Lua") or Has(log, "STOPPED"))
@@ -115,7 +121,7 @@ Check("a BACK line", Has(log, "BACK power bar drawn again") ~= nil)
 Check("your plate added logged", Has(log, "ADDED player %(YOU%) plate NamePlate1") ~= nil, Has(log, "ADDED"))
 Check("the drop's FAIL verdict", Has(log, "FAIL .*power bar dropped at") ~= nil)
 Check("state lines logged", Has(log, "state fight") ~= nil)
-Check("screenshots: before, at the drop, after", shots == 3, shots)
+Check("screenshots: before, at the drop, after", dropShots == 3, dropShots)
 Check("Always put back", ns.IsCineShowOn("prdpower") == alwaysWas)
 Check("CineMode off again", cine == false)
 Check("no sample error", Has(log, "SAMPLE ERROR") == nil, Has(log, "SAMPLE ERROR"))

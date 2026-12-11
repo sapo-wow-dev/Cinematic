@@ -53,6 +53,10 @@ end
 
 ns.db.cards = true
 ns.db.cardDiscoverOn = true
+-- (New zone off, as for players who had Cinematic before 92a8beae: a new zone
+-- then gets the Discovered card, the one this checks. New zone's own big
+-- card on a fresh install: zonecardnewzone.lua.)
+ns.db.cardNewZoneOn = false
 ns.chardb.cardSeen = { zones = { ["Elwynn Forest"] = true }, instances = {} }
 local fired = {}
 local Fire = ns.Cards.Fire
