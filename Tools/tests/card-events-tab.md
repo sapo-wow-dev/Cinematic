@@ -11,8 +11,8 @@ Open: retail not run yet. Offline sweep: the known Card Vision stack overflow (s
 
 | question | status | how |
 | --- | --- | --- |
-| A bar type picked (Top bar, Danger): the panel shows Letterbox scale, then Size, then Font, each row clear of the next, and Size changes the type's cards with no letterbox up (fix card Tools/audits/2026-12-11-card-panel-size.md; offline: cardpanelmatrix.lua, the stand-in keeps no points) | open | the kit test's panel step, a bar type picked, r:Overlaps + shot |
-| A Mac with a camera notch: after a UI scale change, two top center cards up re-lay beside the notch at the new size, not under it (fix card Tools/audits/2026-12-11-notch-row-fallback.md; offline: cardrows.lua 12e2, no real notch) | open | a Mac player's /cine log notch: line, or the user's Mac if one is at hand |
+| A bar type picked (Top bar, Danger): the panel shows Letterbox scale, then Size, then Font, each row clear of the next, and Size changes the type's cards with no letterbox up (fix card Tools/audits/2026-12-11-card-panel-size.md; offline: cardpanelmatrix.lua, the stand-in keeps no points) | Forever YES: the Top bar group and Danger each show Letterbox scale, then Size, then Font (tops 680/650/616 and 658/628/594), every part clear and in view, the 3 shots match; retail open | run q234a (cardevents 3, 14/14, no errors) |
+| A Mac with a camera notch: after a UI scale change, two top center cards up re-lay beside the notch at the new size, not under it (fix card Tools/audits/2026-12-11-notch-row-fallback.md; offline: cardrows.lua 12e2, no real notch) | open: needs a Mac with a camera notch (none run here, 2026-12-11; whether the user has one not known) | a Mac player's /cine log notch: line after a UI scale change, or the user's Mac |
 | Error messages card with Hide error messages ticked for now's state: the game's red line stays hidden and no card shows (fix card Tools/audits/2026-12-09-error-card-hidden.md; offline: errorcardmatrix.lua) | Forever YES: Out of combat box ticked, our hide on (the game's error frame at alpha 0), the red line written, no card; retail open | run qc115 (cardevents 8, 8/8; qfe27, q2a2a, q6591 had Visions or Quality of Life left out) |
 
 ## Card rows (side by side in the letterbox bars, 2026-12-10)
@@ -60,3 +60,4 @@ Broke: nothing; run 8 is the user's new ask: an All card types pick with Font al
 Unknown: the All group placed clear after Banner, the panel Font-only and clear, one font reaching all 10 types in game.
 Covers: the all step (group in view and clear, every tile lit, the list every card, Font alone, one font written to all 10, back to one type) and its shot. Offline cardspots.lua proved the scope, chips and header on both clients.
 | q14e2 | forever | 7/7 | all: All card types after Banner, every tile lit, 35 rows, Font alone, one font set on all 10 types, a tile after: one type, Size back; shot matches |
+| q234a | forever | 14/14 | spots: a bar type's panel (Top bar group, Danger): Letterbox scale, then Size, then Font, in order (new PanelOrder check) and clear; Danger now checked for Size too. Step marked proven |

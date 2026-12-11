@@ -157,6 +157,20 @@ local function CardsOf(styles)
 	return n
 end
 -- The panel's parts clear (nothing over them) and in view; logs any that aren't.
+-- Whether the panel's rows go down the page in this order (each row's top below the one before), logged.
+local function PanelOrder(r, page, names)
+	local tops, last, ok = {}, nil, true
+	for _, name in ipairs(names) do
+		local part = page.parts[name]
+		local top = part and part:IsVisible() and part:GetTop()
+		tops[#tops + 1] = ("%s %s"):format(name, top and ("%.0f"):format(top) or "not shown")
+		if not top or (last and top >= last) then ok = false end
+		last = top or last
+	end
+	r:Log("panel rows, top to bottom: " .. table.concat(tops, ", "))
+	return ok
+end
+
 local function PanelClear(r, page, names)
 	local panel, clear = SettingsPanel or UIParent, 0
 	for _, name in ipairs(names) do
@@ -306,7 +320,8 @@ ns.TestKit.Define({
 		end },
 		-- (2026-12-11: a group's click picks every type in it, the panel then
 		-- changing them all; rebuilt for the mockup's panel and list.)
-		{ key = "spots", title = "the top bar picked and changed at once; the screen center; back to one type", run = function(r)
+		{ key = "spots", title = "the top bar picked and changed at once; the screen center; back to one type",
+			proven = "queue q234a, 2026-12-11: 14/14 (Letterbox scale, Size, Font in order and clear)", run = function(r)
 			r:Set("cards", true)
 			for _, key in ipairs(SPOT_KEYS) do r:Set(key, "default") end
 			r:Set(STREAK_OWN, nil) -- (Kill streak following its type: the own line empty)
@@ -343,6 +358,8 @@ ns.TestKit.Define({
 				"Letterbox scale and Size (used with no letterbox up), no Test or Edit, the note shown")
 			r:Verdict(PanelClear(r, page, { "title", "scope", "sizeName", "scale", "barSizeName", "size", "fontName", "font", "note" }),
 				"the panel's header, Letterbox scale, Size, Font and note clear and in view")
+			r:Verdict(PanelOrder(r, page, { "sizeName", "barSizeName", "fontName" }),
+				"the top bar's rows in order: Letterbox scale, then Size, then Font")
 			local chipsClear = 0
 			for _, chip in ipairs(parts.chips) do
 				if chip:IsVisible() and InView(chip) and #r:Overlaps(chip, panel) == 0 then chipsClear = chipsClear + 1 end
@@ -379,8 +396,13 @@ ns.TestKit.Define({
 				ns.L["· changes this card type only (%d cards)"]:format(#ns.CardStyleUsers("danger"))
 				and parts.test:IsVisible() and parts.edit:IsVisible() and not parts.note:IsVisible(),
 				"Danger's tile: that type only, Test and Edit shown")
-			r:Verdict(PanelClear(r, page, { "title", "scope", "test", "edit", "line", "sizeName", "scale", "fontName", "font" }),
-				"Danger's panel: its parts clear and in view")
+			r:Verdict(parts.scale:IsVisible() and parts.size:IsVisible()
+				and parts.sizeName:GetText() == ns.L["Letterbox scale"] and parts.barSizeName:GetText() == ns.L["Size"],
+				"Danger (a top bar type): Letterbox scale and Size both shown, named so")
+			r:Verdict(PanelClear(r, page, { "title", "scope", "test", "edit", "line", "sizeName", "scale", "barSizeName", "size",
+				"fontName", "font" }), "Danger's panel: its parts clear and in view")
+			r:Verdict(PanelOrder(r, page, { "sizeName", "barSizeName", "fontName" }),
+				"Danger's rows in order: Letterbox scale, then Size, then Font")
 			r:Shot("Danger picked", { behind = panel })
 		end },
 		-- (2026-12-11, the mockup's "Show which": the list cut to the cards
