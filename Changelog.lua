@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-11", page = "Vitals Vision", title = "Live Vision previews",
+		text = "The Vitals, Roll, Quest, Emote, Damage and Duel Vision pages open on a live preview of what each does with your settings. " ..
+			"Point at a setting under it and the part it changes lights up." },
 	{ date = "2026-12-11", page = "Shoulder Cam", client = "forever", title = "Head Sway",
 		text = "The camera follows your character's head, so the view bobs and sways as you move. " ..
 			"Turn it on in the Shoulder Cam's Head Sway tab, then reload." },
@@ -19,7 +22,7 @@ ns.CHANGELOG_FEATURES = {
 			"Style > General > Pages shows every look on one page." },
 	{ date = "2026-12-11", page = "Vitals Vision", title = "Breath under water",
 		text = "Vitals Vision gets a Breath tab: under water, dark water edges close in as your breath runs out, " ..
-			"and the game's breath bar steps aside. Right-click the tab to turn it on." },
+			"and the game's breath bar steps aside. On to start for new installs; if you had Cinematic before, right-click the Breath tab to turn it on." },
 	{ date = "2026-12-11", page = "Addon Support", client = "forever", title = "Controller Forever support",
 		text = "CineMode fades Controller Forever's gamepad bar and its stand-ins (cast bar, crosshair, meters...) " ..
 			"with the rest of your UI, with no flicker, and the Addons page gets a row for each of its parts." },

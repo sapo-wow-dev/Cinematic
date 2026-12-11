@@ -10366,7 +10366,10 @@ L["· changes its one type here (%d cards):"] = "· cambia su único tipo de aqu
 L["· changes this card type only (%d cards)"] = "· cambia solo este tipo de tarjeta (%d tarjetas)"
 -- What's new: Breath under water
 L["Breath under water"] = "Respirar bajo el agua"
-L["Vitals Vision gets a Breath tab: under water, dark water edges close in as your breath runs out, and the game's breath bar steps aside. Right-click the tab to turn it on."] = "Visión vital tiene una pestaña Aliento: bajo el agua, bordes de agua oscura se cierran a medida que se te acaba el aliento, y la barra de aliento del juego se aparta. Haz clic derecho en la pestaña para activarla."
+L["Vitals Vision gets a Breath tab: under water, dark water edges close in as your breath runs out, and the game's breath bar steps aside. On to start for new installs; if you had Cinematic before, right-click the Breath tab to turn it on."] = "Visión vital tiene una pestaña Aliento: bajo el agua, bordes de agua oscura se cierran a medida que se te acaba el aliento, y la barra de aliento del juego se aparta. Activada de entrada en instalaciones nuevas; si ya tenías Cinematic, haz clic derecho en la pestaña Aliento para activarla."
+-- What's new: Live Vision previews
+L["Live Vision previews"] = "Vistas previas en vivo de las Visiones"
+L["The Vitals, Roll, Quest, Emote, Damage and Duel Vision pages open on a live preview of what each does with your settings. Point at a setting under it and the part it changes lights up."] = "Las páginas de Visión vital, de tiradas, de misión, de gestos, de daño y de duelo se abren con una vista previa en vivo de lo que hace cada una con tus opciones. Señala una opción debajo y se ilumina la parte que cambia."
 -- What's new: Styles on their own pages
 L["Styles on their own pages"] = "Estilos en sus propias páginas"
 L["Each feature's look is now a Style tab on its own settings page, next to its other settings. Style > General > Pages shows every look on one page."] = "El aspecto de cada función es ahora una pestaña Estilo en su propia página de opciones, junto a sus otras opciones. Estilo > General > Páginas muestra todos los aspectos en una sola página."
