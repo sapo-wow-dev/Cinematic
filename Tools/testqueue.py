@@ -378,7 +378,10 @@ def step_words(steps, words, test=None):
     for word in words:
         if steps and word in keys:
             i = keys.index(word)
-            out.append(word if steps[i].get("exact") and keys.count(word) == 1 else str(i + 1))
+            # (A key with a space goes as its number: the game splits the run's words at spaces, and qe018's
+            # "service row" became "service" and "row", no step, so only step 1 ran, 2026-12-11.)
+            exact = steps[i].get("exact") and keys.count(word) == 1 and " " not in word
+            out.append(word if exact else str(i + 1))
         # (A key=value word is the test's own, read by it: screenfx's ids=, at=, speed=.)
         elif steps and not (word.isdigit() or word in ("full", "steps") or "=" in word):
             return out, word
@@ -792,6 +795,10 @@ def _selftest(fails, sweep):
         check("a step's key kept as its key (a number moves); a loop-made key as its number; numbers as given",
               words == ["hit", "2", "2", "full"] and bad is None, (words, bad))
         check("a word that's no step: refused", step_words(steps, ["nosuch"])[1] == "nosuch")
+        spaced = [{"key": "place", "exact": True}, {"key": "service row", "exact": True}]
+        check("a key with a space goes as its number (the game splits words at spaces: qe018 ran step 1 alone)",
+              step_words(spaced, ["place", "service row"]) == (["place", "2"], None),
+              step_words(spaced, ["place", "service row"]))
         check("a test's own key=value word kept (screenfx ids=, 2026-12-11: refused as no step)",
               step_words(steps, ["2", "ids=123,175"]) == (["2", "ids=123,175"], None))
         check("addonkit's words are addon names: kept as given, never refused",

@@ -18,6 +18,7 @@
 --   7 page far   CineMode on, the Nameplates and Names pages on (as a fresh
 --                install has them: CineMode's own name-only plates), far
 --   8 page near  the same, near: Service NPCs' titles on Cinematic's plates
+--   9 service row the Nameplates page's Service NPCs row on, then off (2026-12-11)
 -- (Steps 7 and 8 with your own Names and Nameplates rows: their Service NPCs
 -- and Friendly NPCs ones and rules logged at the start. The pages' switches
 -- put back by the kit.)
@@ -33,7 +34,7 @@
 -- part. Into CinematicDB.npcTitleLog. Dev copy only (CinematicDev.toc).
 local _, ns = ...
 
-local SETUP, STEP, SETTLE, CINE_SETTLE = 10, 8, 2, 3 -- seconds
+local STEP, SETTLE, CINE_SETTLE = 8, 2, 3 -- seconds
 local CVARS = { "nameplateShowFriendlyNPCs", "nameplateShowAll", "nameplateMaxDistance",
 	"SoftTargetNameplateInteract", "UnitNameNPC", "UnitNameFriendlySpecialNPCName", "UnitNameInteractiveNPC",
 	"UnitNameHostleNPC" }
@@ -212,18 +213,137 @@ local function RunStep(r, index)
 	end
 end
 
+-- Step 9, service row (2026-12-11): the Nameplates page's Service NPCs row.
+-- CineMode on, both pages on, Friendly NPCs' plate row off and Service NPCs'
+-- Always on, every title kind ticked: each NPC plate with a title of a kind
+-- should have its body (bar and all) up, and a friendly NPC with no title
+-- (a guard) not. Then the row's own Vendors and Repair unticked (the Names
+-- row's ticked): vendors' plates down, the rest still up (own Kinds,
+-- 2026-12-11). Then the row off, same place: the titled ones go down too,
+-- so it's the row that held them. Each plate's title match, body level and
+-- health bar alpha logged; a screenshot each way.
+local TITLE_KINDS = { "Vendor", "Repair", "Trainer", "Profession", "Flight", "Inn", "Bank", "Stable" }
+local function ServicePlates(r, label)
+	local service, serviceUp, plain, plainDown = 0, 0, 0, 0
+	local out, outDown = 0, 0 -- (a title, but of no kind the row's own Kinds tick)
+	for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+		local frame = plate.UnitFrame
+		local unit = plate.namePlateUnitToken or (frame and frame.unit)
+		local guid = unit and Ask(UnitGUID, unit)
+		local npc = unit and not (type(guid) == "string" and guid:find("^Player%-")) and not Ask(UnitPlayerControlled, unit)
+		local friendly = npc and (Ask(UnitReaction, unit, "player") or 0) >= 4
+		if friendly then
+			local match = ns.PlateServiceUnit and ns.PlateServiceUnit(plate, unit) or false
+			local body = ns.PlateBodyLevel and ns.PlateBodyLevel(unit, plate) or -1
+			local okTitle, title = pcall(ns.DescribePlateTitle, plate, unit)
+			if match then
+				service = service + 1
+				if body > 0.9 then serviceUp = serviceUp + 1 end
+			elseif okTitle and tostring(title):find("^title=false") and (Ask(UnitReaction, unit, "player") or 0) >= 5 then
+				-- (No title at all, and friendly: a guard. Not a neutral boar, q8432.)
+				plain = plain + 1
+				if body < 0.1 then plainDown = plainDown + 1 end
+			elseif okTitle and tostring(title):find("^title=<") then
+				out = out + 1
+				if body < 0.1 then outDown = outDown + 1 end
+			end
+			-- (names: the Names row's own Kinds still take it, apart from the plate row's.)
+			local names = ns.PlateServiceMatch and ns.PlateServiceMatch(plate, unit) or false
+			r:Log(("%s %s: service %s (names %s), body %.2f, health bar alpha %s, plate alpha %s; %s"):format(label,
+				tostring(Ask(UnitName, unit)), tostring(match), tostring(names), body, Alpha(frame and frame.healthBar),
+				Alpha(plate), okTitle and tostring(title) or "title unreadable"))
+		end
+	end
+	r:Log(("%s: %d service NPC plates (%d with the body up), %d friendly NPCs with no title (%d with it down),"
+		.. " %d with a title the row's Kinds leave out (%d with it down)"):format(label, service, serviceUp, plain,
+		plainDown, out, outDown))
+	return service, serviceUp, plain, plainDown, out, outDown
+end
+
+local function RunServiceRow(r)
+	if InCombatLockdown() then return r:Skip("in a fight: the game won't change plate settings then") end
+	SetCine(r, false)
+	r:Set("handlePlates", true)
+	r:Set("handleNames", true)
+	r:Set("tabOn:Nameplates:Friendly", true)
+	for _, key in ipairs({ "plateAlwaysFriendlyNPCs", "plateCinematicFriendlyNPCs", "plateInCitiesFriendlyNPCs",
+		"plateGroupFriendlyNPCs" }) do
+		r:Set(key, false)
+	end
+	r:Set("plateAlwaysServiceNPCs", true)
+	-- (The row's own Kinds, plateService<kind>: every title kind ticked.)
+	for _, kind in ipairs(TITLE_KINDS) do r:Set("plateService" .. kind, true) end
+	r:Set("plateServiceClassOnly", false)
+	if ns.ServiceKindsChanged then ns.ServiceKindsChanged() end
+	local rules = ns.db.frameRules or {}
+	r:Log(("rules: plate:FriendlyNPCs '%s', plate:ServiceNPCs '%s'"):format(tostring(rules["plate:FriendlyNPCs"]),
+		tostring(rules["plate:ServiceNPCs"])))
+	if ns.EnsurePlateRows then ns.EnsurePlateRows() end
+	SetCine(r, true)
+	ns.ApplyCVarSet(BASE, true)
+	ns.ApplyCVarSet(NEAR, true)
+	local fade = math.max(ns.FadeInTime and ns.FadeInTime() or 1, ns.FadeOutTime and ns.FadeOutTime() or 1)
+	r:Prompt("Hands off: CineMode ON, the Service NPCs row ON, Friendly NPCs OFF. Stand still.", "Recording.",
+		3 * (CINE_SETTLE + fade + 1), nil, true)
+	r:Sleep(CINE_SETTLE + fade)
+	local service, serviceUp, plain, plainDown = ServicePlates(r, "row on")
+	r:Shot("service row on")
+	if service == 0 then
+		ns.ApplyCVarSet(NEAR, false)
+		return r:Skip(("no NPC plate with a title of a ticked kind near (%d plates up, %d friendly NPCs with no"
+			.. " title)"):format(#(C_NamePlate.GetNamePlates() or {}), plain))
+	end
+	r:Verdict(service > 0 and serviceUp == service, ("row on: %d of %d service NPC plates with the body up (needed:"
+		.. " all, and at least one)"):format(serviceUp, service))
+	if plain > 0 then
+		r:Verdict(plainDown == plain, ("row on: %d of %d friendly NPCs with no title kept down"):format(plainDown, plain))
+	else
+		r:Log("RESULT row on: no friendly NPC without a title near, so none checked staying down")
+	end
+	-- Its own ticks: Vendors and Repair unticked on the plate row only, the
+	-- Names row's ticked. Vendors' plates go down; trainers' and the rest stay.
+	r:Set("plateServiceVendor", false)
+	r:Set("plateServiceRepair", false)
+	r:Set("nameServiceVendor", true)
+	r:Set("nameServiceRepair", true)
+	if ns.ServiceKindsChanged then ns.ServiceKindsChanged() end
+	r:Sleep(fade + 1)
+	local kept, keptUp, _, _, out, outDown = ServicePlates(r, "vendors unticked")
+	r:Shot("service row, vendors unticked")
+	if out > 0 then
+		r:Verdict(outDown == out and keptUp == kept, ("own Kinds: %d of %d vendors' plates down, %d of %d other service"
+			.. " NPCs' still up (needed: all of both)"):format(outDown, out, keptUp, kept))
+	else
+		r:Log("RESULT own Kinds: no vendor near (titles all of other kinds), so none checked going down")
+	end
+	r:Set("plateServiceVendor", true)
+	r:Set("plateServiceRepair", true)
+	if ns.ServiceKindsChanged then ns.ServiceKindsChanged() end
+	r:Set("plateAlwaysServiceNPCs", false)
+	r:Sleep(fade + 1)
+	local offService, offUp = ServicePlates(r, "row off")
+	r:Shot("service row off")
+	r:Verdict(offService > 0 and offUp == 0, ("row off: %d of %d service NPC plates still with the body up (needed:"
+		.. " none)"):format(offUp, offService))
+	ns.ApplyCVarSet(NEAR, false)
+end
+
 ns.TestKit.Define({
 	name = "npctitle",
 	key = "npcTitle",
 	title = "NPC titles up close",
 	about = "NPC titles going away up close, by plate settings, CineMode and the Nameplates and Names pages",
 	needs = "Outdoors, 10 to 15 yards from a trainer or vendor (a title under its name), out of a fight, no target",
-	cineMode = true, -- (steps 5-8 turn it on themselves)
+	cineMode = true, -- (steps 5-9 turn it on themselves)
 	settings = { "handlePlates", "handleNames" },
 	cvars = CVARS,
-	files = { "Core.lua", "Plates/PlateGuild.lua", "Frames.lua" },
-	finish = function() SetCine(nil, false) end,
+	files = { "Core.lua", "Effects.lua", "Plates/PlateGuild.lua", "Frames.lua" },
+	finish = function()
+		SetCine(nil, false)
+		if ns.ServiceKindsChanged then ns.ServiceKindsChanged() end -- (step 9's kind ticks put back)
+	end,
 	putBack = function(extra)
+		if ns.ServiceKindsChanged then ns.ServiceKindsChanged() end
 		for i = #SETS, 1, -1 do ns.ApplyCVarSet(SETS[i], false) end
 		local was = extra and extra.cineWas
 		if was ~= nil and was ~= "<nil>" then SetCine(nil, was) end
@@ -237,10 +357,27 @@ ns.TestKit.Define({
 				"Version")), tostring(Ask(UnitExists, "target") or false), #(C_NamePlate.GetNamePlates() or {})))
 			r:Log("settings at the start:")
 			SetupLines(r)
-			local at = GetTime() + SETUP
-			r:WaitFor("Stand OUTDOORS 10 to 15 yards from a TRAINER or VENDOR (a title under its name), in plain view,"
-				.. " NO target. Then stand still: the test changes the settings itself.",
-				{ seconds = SETUP, buttons = { "Ready" }, check = function() return GetTime() >= at end })
+			-- (Goes on only once a plate with a title is up near you, plates on
+			-- for the wait: q8432 took Ready in an open field, a boar the only
+			-- plate, and step 9 had nothing to check, 2026-12-11.)
+			ns.ApplyCVarSet(NEAR, true)
+			local function TitledNear()
+				for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+					local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+					if unit and (Ask(UnitReaction, unit, "player") or 0) >= 4 and not Ask(UnitPlayerControlled, unit) then
+						local ok, title = pcall(ns.DescribePlateTitle, plate, unit)
+						if ok and tostring(title):find("^title=<") then return true end
+					end
+				end
+				return false
+			end
+			local found = r:WaitFor("Stand OUTDOORS 10 to 15 yards from a TRAINER or VENDOR (a title under its name),"
+				.. " in plain view, NO target. The test goes on by itself once one's plate is up near you.",
+				{ check = TitledNear })
+			r:Log(("a titled NPC's plate near: %s (%d plates up)"):format(tostring(found and true or TitledNear()),
+				#(C_NamePlate.GetNamePlates() or {})))
+			r:Sleep(2) -- (stand still: the rest of the plates come up)
+			ns.ApplyCVarSet(NEAR, false)
 			SetCine(r, false)
 			ns.ApplyCVarSet(BASE, true)
 		end },
@@ -258,5 +395,7 @@ ns.TestKit.Define({
 			seconds = CINE, run = function(r) RunStep(r, 6) end },
 		{ key = "page near", title = "CineMode and the Nameplates and Names pages on, 60 yards", handsOff = true,
 			seconds = CINE, run = function(r) RunStep(r, 7) end },
+		{ key = "service row", title = "the Nameplates page's Service NPCs row on, then off", handsOff = true,
+			seconds = 28, run = RunServiceRow },
 	},
 })

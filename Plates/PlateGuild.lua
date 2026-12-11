@@ -19,6 +19,9 @@ local titles = {}
 local titleTried = {} -- [plate] = when its title was last asked for and not given
 local titleUnit = {} -- [plate] = the GUID its title is for (a plate given a new unit reads it anew)
 local serviceMatch = {} -- [plate] = whether its title fits a Service NPCs kind ticked; nil not worked out yet
+-- [plate] = the same for the Nameplates page's Service NPCs row: the Kinds
+-- ticks as saved, whether the Names tab they sit on is on or not (2026-12-11).
+local servicePlate = {}
 local TITLE_RETRY = 2 -- seconds
 local ServiceIcon -- (below: the Icons tick's icon for a title)
 local titleIcons = {} -- [title] = its Icons tick's icon file, or false for none
@@ -190,7 +193,7 @@ local function PlateTitle(plate, unit)
 		local saved = npc and SavedTitles()
 		local title = saved and saved.titles[npc]
 		if title == nil then title = titleByGuid[guid] end
-		titles[plate], titleTried[plate], serviceMatch[plate] = title, nil, nil
+		titles[plate], titleTried[plate], serviceMatch[plate], servicePlate[plate] = title, nil, nil, nil
 		titleUnit[plate] = guid
 	end
 	if titles[plate] == nil and GetTime() - (titleTried[plate] or -TITLE_RETRY) >= TITLE_RETRY then
@@ -299,6 +302,7 @@ end
 -- From the Kinds menu (and a new language): every plate's match worked out again.
 function ns.ServiceKindsChanged()
 	wipe(serviceMatch)
+	wipe(servicePlate)
 	wipe(titleIcons)
 end
 
@@ -474,9 +478,13 @@ end
 -- The Quest givers kind: whether a plate's NPC has a quest for you, to pick up
 -- or hand in. Asked again every QUEST_EVERY seconds (taking or handing in a
 -- quest changes it), or as the plate gets a new unit.
+-- (forPlates: the Nameplates row's own Use Questie DB, plateServiceQuestie,
+-- read as saved, and its own answers kept: the Names row's tick may differ.)
 local QUEST_EVERY = 1
-local questAt, questIs, questUnit = {}, {}, {}
-local function PlateQuestGiver(plate, unit)
+local questKept = { names = { at = {}, is = {}, unit = {} }, plates = { at = {}, is = {}, unit = {} } }
+local function PlateQuestGiver(plate, unit, forPlates)
+	local kept = forPlates and questKept.plates or questKept.names
+	local questAt, questIs, questUnit = kept.at, kept.is, kept.unit
 	local ok, guid = pcall(UnitGUID, unit)
 	guid = ok and Known(guid) and guid or nil
 	local now = GetTime()
@@ -485,7 +493,13 @@ local function PlateQuestGiver(plate, unit)
 	end
 	questUnit[plate], questAt[plate] = guid, now
 	local giver = false
-	local questie = KindOn("nameServiceQuestie") == true and ns.QuestieGiverNames -- (Audit 2026-11-25) and ns.AddonUp("Questie")
+	local useQuestie
+	if forPlates then
+		useQuestie = ns.db.plateServiceQuestie == true
+	else
+		useQuestie = KindOn("nameServiceQuestie") == true -- (Audit 2026-11-25)
+	end
+	local questie = useQuestie and ns.QuestieGiverNames -- and ns.AddonUp("Questie")
 		and ns.QuestieGiverNames()
 	if questie then
 		-- (Questie's own settings decide: its level filter, for one.)
@@ -538,6 +552,35 @@ function ns.PlateServiceMatch(plate, unit)
 		return true, true
 	end
 	return false
+end
+
+-- Whether a plate's NPC is one the Nameplates page's Service NPCs row keeps
+-- up (Effects' InUnitRow, friendly and neutral NPCs): as PlateServiceMatch,
+-- by the row's own Kinds ticks (plateService<kind>, Your class only, Use
+-- Questie DB, under it on Nameplates > Friendly: the user chose own ticks,
+-- 2026-12-11), read as saved. Kept per plate till its unit or the ticks
+-- change: a few table reads a plate after the first.
+function ns.PlateServiceUnit(plate, unit)
+	if not (plate and unit and ns.db) then
+		return false
+	end
+	local title = PlateTitle(plate, unit)
+	local match = servicePlate[plate]
+	if match == nil and title then
+		match = false
+		local otherClass = ns.db.plateServiceClassOnly and OtherClassTitle(title)
+		for key in pairs(ns.TitleKinds(title)) do
+			if ns.db["plateService" .. key] and not (key == "Trainer" and otherClass) then
+				match = true
+				break
+			end
+		end
+		servicePlate[plate] = match
+	end
+	if match then
+		return true
+	end
+	return ns.db.plateServiceQuest and PlateQuestGiver(plate, unit, true) or false
 end
 
 -- Which kind of service NPC a plate's unit is, for its Name Style row
@@ -783,6 +826,7 @@ watcher:SetScript("OnEvent", function(_, event, unit)
 	-- (A plate given a new unit, or let go of: its title read afresh.)
 	if event ~= "UNIT_NAME_UPDATE" then
 		titles[plate], titleTried[plate], serviceMatch[plate], titleUnit[plate] = nil, nil, nil, nil
+		servicePlate[plate] = nil
 	end
 	if event == "NAME_PLATE_UNIT_REMOVED" then
 		shares[plate] = nil

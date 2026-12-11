@@ -1819,7 +1819,12 @@ ns.PLATE_TARGET_ROWS = { "MyEnemyPlayerTarget", "MyEnemyNPCTarget", "MyNeutralPl
 -- says. Always to start (fresh installs and Reset; Migrations keeps it off
 -- for setups from before, 2026-11-25). No yards to set: a number box
 -- promised distances only a few spells can tell (the user, 2026-11-25).
-ns.PLATE_UNIT_ROWS = { "MyPet", "GroupMembers", "GroupMinions", "YourTarget", "YourMouseover", "NearbyEnemies" }
+-- ServiceNPCs: Service NPCs, under Friendly NPCs in the friendly grid:
+-- friendly and neutral NPCs whose title fits a kind ticked on Names >
+-- Friendly NPCs (Kinds: one list for both), whatever their kind's row says.
+-- Off to start (2026-12-11).
+ns.PLATE_UNIT_ROWS = { "MyPet", "GroupMembers", "GroupMinions", "YourTarget", "YourMouseover", "NearbyEnemies",
+	"ServiceNPCs" }
 for _, row in ipairs(ns.PLATE_UNIT_ROWS) do
 	for _, prefix in ipairs({ "plateAlways", "plateCombat", "plateCombatPvP", "plateCinematic", "plateGroup" }) do
 		DEFAULTS[prefix .. row] = false
@@ -2403,6 +2408,18 @@ for _, kind in ipairs({ "Flight", "Inn", "Bank", "Stable", "Other", "Quest" }) d
 end
 -- Quest givers by Questie's "!" and "?" rather than the game's quest cursor.
 DEFAULTS.nameServiceQuestie = false
+-- The Nameplates grid's Service NPCs row has Kinds of its own, the same list
+-- (plateService<kind>, plateServiceClassOnly, plateServiceQuestie: the user
+-- chose own ticks, 2026-12-11), so a vendor's title can show by Names with
+-- no plate. Same defaults; Migrations copies a setup's Names ticks over once.
+DEFAULTS.plateServiceClassOnly = true
+for _, kind in ipairs({ "Vendor", "Repair", "Trainer", "Profession" }) do
+	DEFAULTS["plateService" .. kind] = true
+end
+for _, kind in ipairs({ "Flight", "Inn", "Bank", "Stable", "Other", "Quest" }) do
+	DEFAULTS["plateService" .. kind] = false
+end
+DEFAULTS.plateServiceQuestie = false
 DEFAULTS.nameInPvPEnemies = true
 DEFAULTS.nameInPvPEnemyMinions = true
 DEFAULTS.nameInBGsEnemies = true

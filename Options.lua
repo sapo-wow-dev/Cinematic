@@ -13196,15 +13196,19 @@ function PageMakers.CreatePlatesPanel()
 
 		-- Two grids: friendly units, then enemy and neutral ones (below Friendly
 		-- Plates in Dungeons and Raids). Rows for particular units (your pet first,
-		-- your group last) only add to the game's own nameplate options' rows:
+		-- your group after friendly players) only add to the game's own nameplate options' rows:
 		-- ns.PLATE_UNIT_ROWS; group members have no use for Grouped.
 		local FRIENDLY_KINDS = {
 			{ "MyPet", L["Your pet"] },
 			{ "Friends", L["Friendly players"] },
 			{ "FriendlyMinions", L["Minions"], true },
-			{ "FriendlyNPCs", L["Friendly NPCs"] },
+			-- (Group members over the NPCs, the players' rows together, the
+			-- NPCs' and Service NPCs' Kinds at the foot: the user, 2026-12-11.)
 			{ "GroupMembers", L["Group members"], nil, true },
 			{ "GroupMinions", L["Minions"], true, true },
+			{ "FriendlyNPCs", L["Friendly NPCs"] },
+			-- (A unit row: friendly and neutral NPCs of its own Kinds, under it.)
+			{ "ServiceNPCs", L["Service NPCs"], true },
 		}
 		local ENEMY_KINDS = {
 			-- (A unit row: enemies near you, by your spell nearest 30 yards.
@@ -13225,14 +13229,141 @@ function PageMakers.CreatePlatesPanel()
 			MyPet = L[" Your pet's nameplate, whatever the Minions rows say, grouped or not."],
 			GroupMembers = L[" Your party or raid members' nameplates, whatever Friendly players says."],
 			GroupMinions = L[" Your party or raid members' pets, whatever the Minions rows say."],
+			ServiceNPCs = L[" Vendors, trainers and other NPCs of the kinds ticked on Names > Friendly NPCs, whatever Friendly NPCs says."],
 			NearbyEnemies = L[" Hostile NPCs and enemy players within about 30 yards (your spell nearest 30 yards), whatever their rows say."],
 		}
 		-- Friendly rows: in dungeons and raids, Friendly Plates in Dungeons and
 		-- Raids decides (below the Nameplates grid), so they have no Instances box.
 		local INSTANCE_LOCKED = {
 			Friends = true, FriendlyMinions = true, FriendlyNPCs = true, MyPet = true, GroupMembers = true,
-			GroupMinions = true,
+			GroupMinions = true, ServiceNPCs = true,
 		}
+		-- Service NPCs' Kinds: a box per kind of title (ns.SERVICE_KINDS),
+		-- Trainers' Your class only under it, and Use Questie DB, by a label
+		-- (kindsLabel), its boxes GRID_LABEL + 26 past it. prefix: whose
+		-- settings, "nameService" (Names > Friendly NPCs) or "plateService" (its
+		-- own copy under Nameplates > Friendly's Service NPCs row, 2026-12-11).
+		-- leftX: how far right of the rows' left the label sits (the room to the
+		-- tab's box); its boxes start at the same place from the rows' left
+		-- either way (GRID_LABEL + 26), so both copies line up alike in two
+		-- columns. Gives the last box (the column's lowest) and its height.
+		local function ServiceKinds(prefix, kindsLabel, leftX)
+			-- (Quest givers: by the game's quest cursor, or Questie's icons. Hidden on
+			-- a client with neither.)
+			local questiePossible = ns.QuestieMinimapPossible and ns.QuestieMinimapPossible()
+			local questPossible = (ns.QuestGiversPossible and ns.QuestGiversPossible()) or questiePossible
+			local kindChecks = {}
+			for _, kind in ipairs(ns.SERVICE_KINDS) do
+				if kind.key ~= "Quest" or questPossible then
+					local key = prefix .. kind.key
+					local tip
+					if kind.key == "Other" then
+						tip = L["Any other title, lore titles too (<Ranger-General of Silvermoon>)."]
+					elseif kind.key == "Quest" then
+						tip = L["NPCs with a quest for you to pick up or hand in."]
+					else
+						tip = L["NPCs whose title has one of these words in it: %s."]:format(((kind.words .. (kind.moreWords and "," .. kind.moreWords or "")):gsub(",", ", ")))
+					end
+					local check = Check(content, key, kind.label, tip, function(value)
+						ns.GetDB()[key] = value
+						if ns.ServiceKindsChanged then ns.ServiceKindsChanged() end
+						if ns.RefreshAllPlates then ns.RefreshAllPlates() end
+						-- (Trainers greys out its Your class only.)
+						if kind.key == "Trainer" then Refresh() end
+					end)
+					kindChecks[#kindChecks + 1] = { check = check, label = kind.label, tip = tip }
+					-- Trainers' sub-option, indented under it: your class's trainers
+					-- only (PlateGuild's OtherClassTitle). Greyed out while Trainers is
+					-- unticked.
+					if kind.key == "Trainer" then
+						local classTip = L["Leaves out other classes' trainers."]
+						local classKey = prefix .. "ClassOnly"
+						local classOnly = Check(content, classKey, L["Your class only"], classTip, function(value)
+							ns.GetDB()[classKey] = value
+							if ns.ServiceKindsChanged then ns.ServiceKindsChanged() end
+							if ns.RefreshAllPlates then ns.RefreshAllPlates() end
+						end)
+						classOnly:SetPoint("TOPLEFT", check, "BOTTOMLEFT", 20, 0)
+						GreyUnless(classOnly, function(db) return db[prefix .. "Trainer"] end)
+						kindChecks[#kindChecks].sub = { check = classOnly, label = L["Your class only"], tip = classTip, indent = 20 }
+					end
+				end
+			end
+			-- Two columns while their words fit (2026-12-11: French's "Banquiers et
+			-- commissaires-priseurs" ran over the second column and its second
+			-- column past the box), the second as far right as the first's widest
+			-- label needs (200 at least); else one. The room: to the tab's box, its
+			-- right edge SECTION_WIDTH + 12 past the rows' left (the panel's corner
+			-- on foot), less 4, from where the boxes start. A label still too wide
+			-- for its room ends in "..." and its tooltip says it in full. (Measured
+			-- once, as the page is made.)
+			local KIND_X = GRID_LABEL + 26 - (prefix == "plateService" and leftX or 0)
+			local kindRoom = SECTION_WIDTH + 12 - (leftX or 0) - KIND_X - 4
+			local function Need(each) return (each.indent or 0) + 28 + ((each.check.labelText or each.check.Text or each.check.text):GetStringWidth() or 0) end
+			-- (Each check's cell; the row under Trainers is its Your class only's own.)
+			local function Cells(columns)
+				local cell, subRow = 0, nil
+				for _, each in ipairs(kindChecks) do
+					if math.floor(cell / columns) == subRow then cell = cell + columns end
+					each.column, each.row = cell % columns, math.floor(cell / columns)
+					cell = cell + 1
+					if each.sub then
+						subRow = each.row + 1
+						each.sub.column, each.sub.row = each.column, subRow
+					end
+				end
+				if subRow and math.ceil(cell / columns) <= subRow then cell = (subRow + 1) * columns end
+				return cell
+			end
+			local columns, cell = 2, Cells(2)
+			local secondX
+			do
+				local first, second = 0, 0
+				for _, each in ipairs(kindChecks) do
+					for _, one in ipairs({ each, each.sub }) do
+						if one.column == 0 then first = math.max(first, Need(one)) else second = math.max(second, Need(one)) end
+					end
+				end
+				secondX = math.max(200, math.ceil(first) + 14)
+				if secondX + second > kindRoom then columns, cell = 1, Cells(1) end
+			end
+			local lastKind, lastRow = kindsLabel, -1
+			for _, each in ipairs(kindChecks) do
+				local x = each.column == 1 and secondX or 0
+				each.check:SetPoint("TOPLEFT", kindsLabel, "TOPLEFT", KIND_X + x, 6 - each.row * 26)
+				for _, one in ipairs({ each, each.sub }) do
+					local room = (columns == 2 and one.column == 0 and secondX - 14 or kindRoom - x) - (one.indent or 0) - 28
+					local text = one.check.labelText or one.check.Text or one.check.text
+					if text:GetStringWidth() > room then
+						text:SetWidth(room)
+						text:SetWordWrap(false)
+						Tooltip(one.check, one.label .. "\n\n" .. one.tip)
+					end
+					if one.column == 0 and one.row > lastRow then lastKind, lastRow = one.check, one.row end
+				end
+			end
+			local height = math.ceil(cell / columns) * 26
+			-- Use Questie DB (Support/QuestieMinimap.lua's ns.QuestieGiverNames): Quest
+			-- givers by Questie's icons. Greyed out while Questie isn't loaded;
+			-- hidden on retail, which Questie never runs on.
+			if questiePossible then
+				local questieKey = prefix .. "Questie"
+				local questieLabel = Label(content, "GameFontHighlight", L["Questie"])
+				questieLabel:SetPoint("TOPLEFT", kindsLabel, "TOPLEFT", 0, -height - 6)
+				local questie = Check(content, questieKey, L["Quest NPCs (Use Questie DB)"],
+					L["Uses Questie's quest marks to find quest givers instead of the game's quest cursor."] .. (ns.QuestieLoaded() and "" or ("\n\n" .. L["Needs Questie: it isn't loaded."])),
+					function(value)
+						ns.GetDB()[questieKey] = value
+						if ns.RefreshAllPlates then ns.RefreshAllPlates() end
+					end)
+				questie:SetPoint("TOPLEFT", questieLabel, "TOPLEFT", KIND_X, 6)
+				GreyUnless(questie, function() return ns.QuestieLoaded() end)
+				lastKind = questie
+				height = height + 26
+			end
+			return lastKind, height
+		end
+
 		local lastLabel
 		local function AddPlateRow(top, r, kind)
 			-- A setting changed: ticked, its nameplates on in the game's options.
@@ -13340,9 +13471,10 @@ function PageMakers.CreatePlatesPanel()
 				local db = ns.GetDB() or {} -- (none yet while the page is first built)
 				for _, block in ipairs(blocks) do
 					local open = block.parts and SectionState.Restore(block.state) and true or false
+					if block.fixed then open = true end -- (Service NPCs' Kinds: always under its row)
 					local custom = db["plateOwnParts" .. block.kind] and true or false
 					block.box:SetShown(open)
-					block.box:SetHeight(open and (ROW_HEIGHT + (custom and block.parts * ROW_HEIGHT or 0) + 4) or 0.001)
+					block.box:SetHeight(block.fixed or open and (ROW_HEIGHT + (custom and block.parts * ROW_HEIGHT or 0) + 4) or 0.001)
 					if block.parts then
 						block.rowsBox:SetShown(custom)
 						block.usingDefault:SetShown(not custom)
@@ -13374,6 +13506,21 @@ function PageMakers.CreatePlatesPanel()
 				box:Hide()
 				local block = { kind = kind[1], box = box, state = { id = "Nameplates/kind/" .. kind[1], open = false } }
 				blocks[i], after = block, box
+				-- Service NPCs: its own Kinds under it, as Names > Friendly NPCs has
+				-- them (the user chose own ticks, 2026-12-11), always shown.
+				if kind[1] == "ServiceNPCs" then
+					local before = Widgets()
+					local labelX = TOGGLE_W + (kind[3] and 18 or 0) + 10
+					local kindsLabel = Label(content, "GameFontHighlight", L["Kinds"])
+					kindsLabel:SetPoint("TOPLEFT", box, "TOPLEFT", labelX, -8)
+					local _, height = ServiceKinds("plateService", kindsLabel, labelX)
+					for object in pairs(Widgets()) do
+						if not before[object] then object:SetParent(box) end
+					end
+					kindsLabel:SetParent(box)
+					block.fixed = height + 10
+					ns.plateServiceKindsBox = box -- (for the tests: its boxes' place)
+				end
 				if OWN_KIND[kind[1]] then
 					local function Toggle()
 						SectionState.Save(block.state, not block.state.open)
@@ -13702,115 +13849,7 @@ function PageMakers.CreatePlatesPanel()
 		local serviceIconsLabel = serviceLookLabel -- (the next row goes under it)
 		local serviceKindsLabel = Label(content, "GameFontHighlight", L["Kinds"])
 		serviceKindsLabel:SetPoint("TOPLEFT", serviceIconsLabel, "BOTTOMLEFT", 0, -22)
-		-- (Quest givers: by the game's quest cursor, or Questie's icons. Hidden on
-		-- a client with neither.)
-		local questiePossible = ns.QuestieMinimapPossible and ns.QuestieMinimapPossible()
-		local questPossible = (ns.QuestGiversPossible and ns.QuestGiversPossible()) or questiePossible
-		local kindChecks = {}
-		for _, kind in ipairs(ns.SERVICE_KINDS) do
-			if kind.key ~= "Quest" or questPossible then
-				local key = "nameService" .. kind.key
-				local tip
-				if kind.key == "Other" then
-					tip = L["Any other title, lore titles too (<Ranger-General of Silvermoon>)."]
-				elseif kind.key == "Quest" then
-					tip = L["NPCs with a quest for you to pick up or hand in."]
-				else
-					tip = L["NPCs whose title has one of these words in it: %s."]:format(((kind.words .. (kind.moreWords and "," .. kind.moreWords or "")):gsub(",", ", ")))
-				end
-				local check = Check(content, key, kind.label, tip, function(value)
-					ns.GetDB()[key] = value
-					if ns.ServiceKindsChanged then ns.ServiceKindsChanged() end
-					if ns.RefreshAllPlates then ns.RefreshAllPlates() end
-					-- (Trainers greys out its Your class only.)
-					if kind.key == "Trainer" then Refresh() end
-				end)
-				kindChecks[#kindChecks + 1] = { check = check, label = kind.label, tip = tip }
-				-- Trainers' sub-option, indented under it: your class's trainers
-				-- only (PlateGuild's OtherClassTitle). Greyed out while Trainers is
-				-- unticked.
-				if kind.key == "Trainer" then
-					local classTip = L["Leaves out other classes' trainers."]
-					local classOnly = Check(content, "nameServiceClassOnly", L["Your class only"], classTip, function(value)
-						ns.GetDB().nameServiceClassOnly = value
-						if ns.ServiceKindsChanged then ns.ServiceKindsChanged() end
-						if ns.RefreshAllPlates then ns.RefreshAllPlates() end
-					end)
-					classOnly:SetPoint("TOPLEFT", check, "BOTTOMLEFT", 20, 0)
-					GreyUnless(classOnly, function(db) return db.nameServiceTrainer end)
-					kindChecks[#kindChecks].sub = { check = classOnly, label = L["Your class only"], tip = classTip, indent = 20 }
-				end
-			end
-		end
-		-- Two columns while their words fit (2026-12-11: French's "Banquiers et
-		-- commissaires-priseurs" ran over the second column and its second
-		-- column past the box), the second as far right as the first's widest
-		-- label needs (200 at least); else one. The room: to the tab's box, its
-		-- right edge SECTION_WIDTH + 12 past the rows' left (the panel's corner
-		-- on foot), less 4, from where the boxes start. A label still too wide
-		-- for its room ends in "..." and its tooltip says it in full. (Measured
-		-- once, as the page is made.)
-		local KIND_X = GRID_LABEL + 26
-		local kindRoom = SECTION_WIDTH + 12 - (lastLabel.indentX or 0) - KIND_X - 4
-		local function Need(each) return (each.indent or 0) + 28 + ((each.check.labelText or each.check.Text or each.check.text):GetStringWidth() or 0) end
-		-- (Each check's cell; the row under Trainers is its Your class only's own.)
-		local function Cells(columns)
-			local cell, subRow = 0, nil
-			for _, each in ipairs(kindChecks) do
-				if math.floor(cell / columns) == subRow then cell = cell + columns end
-				each.column, each.row = cell % columns, math.floor(cell / columns)
-				cell = cell + 1
-				if each.sub then
-					subRow = each.row + 1
-					each.sub.column, each.sub.row = each.column, subRow
-				end
-			end
-			if subRow and math.ceil(cell / columns) <= subRow then cell = (subRow + 1) * columns end
-			return cell
-		end
-		local columns, cell = 2, Cells(2)
-		local secondX
-		do
-			local first, second = 0, 0
-			for _, each in ipairs(kindChecks) do
-				for _, one in ipairs({ each, each.sub }) do
-					if one.column == 0 then first = math.max(first, Need(one)) else second = math.max(second, Need(one)) end
-				end
-			end
-			secondX = math.max(200, math.ceil(first) + 14)
-			if secondX + second > kindRoom then columns, cell = 1, Cells(1) end
-		end
-		local lastServiceKind, lastRow = serviceKindsLabel, -1
-		for _, each in ipairs(kindChecks) do
-			local x = each.column == 1 and secondX or 0
-			each.check:SetPoint("TOPLEFT", serviceKindsLabel, "TOPLEFT", KIND_X + x, 6 - each.row * 26)
-			for _, one in ipairs({ each, each.sub }) do
-				local room = (columns == 2 and one.column == 0 and secondX - 14 or kindRoom - x) - (one.indent or 0) - 28
-				local text = one.check.labelText or one.check.Text or one.check.text
-				if text:GetStringWidth() > room then
-					text:SetWidth(room)
-					text:SetWordWrap(false)
-					Tooltip(one.check, one.label .. "\n\n" .. one.tip)
-				end
-				if one.column == 0 and one.row > lastRow then lastServiceKind, lastRow = one.check, one.row end
-			end
-		end
-		-- Use Questie DB (Support/QuestieMinimap.lua's ns.QuestieGiverNames): Quest
-		-- givers by Questie's icons. Greyed out while Questie isn't loaded;
-		-- hidden on retail, which Questie never runs on.
-		if questiePossible then
-			local questieLabel = Label(content, "GameFontHighlight", L["Questie"])
-			questieLabel:SetPoint("TOPLEFT", serviceKindsLabel, "TOPLEFT", 0, -math.ceil(cell / columns) * 26 - 6)
-			local questie = Check(content, "nameServiceQuestie", L["Quest NPCs (Use Questie DB)"],
-				L["Uses Questie's quest marks to find quest givers instead of the game's quest cursor."] .. (ns.QuestieLoaded() and "" or ("\n\n" .. L["Needs Questie: it isn't loaded."])),
-				function(value)
-					ns.GetDB().nameServiceQuestie = value
-					if ns.RefreshAllPlates then ns.RefreshAllPlates() end
-				end)
-			questie:SetPoint("TOPLEFT", questieLabel, "TOPLEFT", GRID_LABEL + 26, 6)
-			GreyUnless(questie, function() return ns.QuestieLoaded() end)
-			lastServiceKind = questie
-		end
+		local lastServiceKind = ServiceKinds("nameService", serviceKindsLabel, lastLabel.indentX)
 		EndSection(serviceSection, lastServiceKind)
 		-- (Extras after Service NPCs in the tabs: made before it, its raid marker row's code first.)
 		for i, each in ipairs(sections) do

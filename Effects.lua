@@ -166,7 +166,8 @@ do
 		"NeutralMinor" }) do
 		plateTab[row] = TAB .. "Enemy"
 	end
-	for _, row in ipairs({ "MyPet", "Friends", "FriendlyMinions", "FriendlyNPCs", "GroupMembers", "GroupMinions" }) do
+	for _, row in ipairs({ "MyPet", "Friends", "FriendlyMinions", "FriendlyNPCs", "ServiceNPCs", "GroupMembers",
+		"GroupMinions" }) do
 		plateTab[row] = TAB .. "Friendly"
 	end
 	-- (Parts: the Default parts tab's, and a kind's own on its kind's tab.)
@@ -1719,14 +1720,25 @@ local function UnitRowActive(row)
 	if row == "MyPet" then
 		return Ask(UnitExists, "pet")
 	end
-	if row == "NearbyEnemies" then
-		return true -- (who's near: InUnitRow, per plate)
+	if row == "NearbyEnemies" or row == "ServiceNPCs" then
+		return true -- (who's near, who's a service NPC: InUnitRow, per plate)
 	end
 	return ns.InGroup()
 end
 
 -- Whether a plate's unit is the one (or one of those) a unit row covers.
-local function InUnitRow(row, unit, kind)
+-- (plate: the unit's plate, when the caller has it; Service NPCs keeps its
+-- answer per plate, and looks it up otherwise.)
+local function InUnitRow(row, unit, kind, plate)
+	-- (Service NPCs: a friendly or neutral NPC whose title fits a Kinds tick,
+	-- PlateGuild's ns.PlateServiceUnit.)
+	if row == "ServiceNPCs" then
+		if kind ~= "FriendlyNPCs" and kind ~= "NeutralNPCs" or not ns.PlateServiceUnit then
+			return false
+		end
+		plate = plate or (C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit(unit))
+		return plate ~= nil and ns.PlateServiceUnit(plate, unit) == true
+	end
 	if row == "MyPet" then
 		return kind == "FriendlyMinions" and Ask(UnitIsUnit, unit, "pet")
 	end
@@ -1755,9 +1767,10 @@ local function InUnitRow(row, unit, kind)
 end
 
 -- How far each unit row holds its plates up, faded like keptLevel. row -> 0 to 1.
-local unitRowLevel = { MyPet = 0, GroupMembers = 0, GroupMinions = 0, QuestMobs = 0, NearbyEnemies = 0 }
+local unitRowLevel = { MyPet = 0, GroupMembers = 0, GroupMinions = 0, QuestMobs = 0, NearbyEnemies = 0,
+	ServiceNPCs = 0 }
 
-local function UnitRowAlpha(unit, kind)
+local function UnitRowAlpha(unit, kind, plate)
 	local alpha = 0
 	local questPlates = ns.QuestMobsShow("plate")
 	for row, level in pairs(unitRowLevel) do
@@ -1766,7 +1779,7 @@ local function UnitRowAlpha(unit, kind)
 			-- popped: ns.plates.NearUpdate keeps its level.)
 			level = level * (ns.plates.nearLevels[unit] or 0)
 			if level > alpha then alpha = level end
-		elseif level > alpha and (questPlates or row ~= "QuestMobs") and InUnitRow(row, unit, kind) then
+		elseif level > alpha and (questPlates or row ~= "QuestMobs") and InUnitRow(row, unit, kind, plate) then
 			alpha = level
 		end
 	end
@@ -3672,10 +3685,10 @@ local function MemoKind(unit)
 	if memo.on and memo.unit == unit then memo.kind, memo.kindAsked = kind, true end
 	return kind
 end
-local function KindAlpha(unit)
+local function KindAlpha(unit, plate)
 	local kind = unit and MemoKind(unit)
 	if kind then
-		return math.max(ns.plates.KindLevel(kind), UnitRowAlpha(unit, kind))
+		return math.max(ns.plates.KindLevel(kind), UnitRowAlpha(unit, kind, plate))
 	end
 	return ns.plates.level
 end
@@ -3726,7 +3739,7 @@ local function PlateAlpha(unit, plate, besidesHeal)
 	if ns.SoftPlateHidden(unit) then
 		return 0 -- (a plate only Quest Vision's soft targeting gave it: see QuestGlow)
 	end
-	local alpha = KindAlpha(unit)
+	local alpha = KindAlpha(unit, plate)
 	-- (Heal Vision's Nameplates tick: a friendly player's or minion's plate it
 	-- fades stays up whole, its own fade showing the hurt. Its Don't fade
 	-- parts, the name to start with, are given the level the plate has
@@ -3749,7 +3762,7 @@ local function PlateAlpha(unit, plate, besidesHeal)
 		-- it up when Your target's rule leaves its kind out, your imp included.)
 		local kind = unit and MemoKind(unit)
 		if kind then
-			alpha = math.max(alpha, UnitRowAlpha(unit, kind))
+			alpha = math.max(alpha, UnitRowAlpha(unit, kind, plate))
 		end
 	end
 	-- (A duelist's plate stays up whole even as your target: Your Target
@@ -3917,6 +3930,11 @@ end
 function ns.PlateNameLevel(unit, plate)
 	local alpha, _, name, _, text = PlateAlphas(unit, plate)
 	return alpha * name, text
+end
+-- (For tests: how much of a plate's body (its bar and the rest) shows now, 0 to 1.)
+function ns.PlateBodyLevel(unit, plate)
+	local alpha, body = PlateAlphas(unit, plate)
+	return (alpha or 0) * (body or 0)
 end
 -- (For tests: a Names row's own fade level, 0 to 1: ServiceNPCs, YourTarget...)
 function ns.NameRowLevel(key)
@@ -4689,8 +4707,8 @@ function ns.PlatesReport()
 					end
 					local who = UnitName(unit)
 					Add(("  %s (%s): plate %s, name %s | row %s, unit rows %s (%s), target %s, duel %s"):format(
-						Known(who) and tostring(who) or "?", kind, Level(body), Level(name), Level(KindAlpha(unit)),
-						#rows > 0 and table.concat(rows, ",") or "none", Level(UnitRowAlpha(unit, kind)),
+						Known(who) and tostring(who) or "?", kind, Level(body), Level(name), Level(KindAlpha(unit, plate)),
+						#rows > 0 and table.concat(rows, ",") or "none", Level(UnitRowAlpha(unit, kind, plate)),
 						Level(TargetPlateLevel(plate)), Level(duels.Level(plate))))
 				end
 			end
@@ -4748,7 +4766,7 @@ function ns.PlatesWhy()
 	if target then Add("on", L["Your target's plate stays up (Your target row)"]) end
 	local rowLabels = { MyPet = "Your pet's plate", GroupMembers = "Group members' plates",
 		GroupMinions = "Group members' minions' plates", QuestMobs = "Quest mobs' plates",
-		NearbyEnemies = "Plates of enemies within ~30 yd" }
+		NearbyEnemies = "Plates of enemies within ~30 yd", ServiceNPCs = "Service NPCs' plates" }
 	for row, level in pairs(unitRowLevel) do
 		if level > 0.5 and rowLabels[row] then
 			Add("on", L["%s stay up (their own row)"]:format(L[rowLabels[row]]), row == "QuestMobs" and "Quest Vision" or page)
@@ -4808,7 +4826,7 @@ function ns.PlateItemsWhy()
 		EnemyMinor = "Minor hostile NPCs", NeutralNPCs = "Neutral NPCs", NeutralMinor = "Minor neutral NPCs",
 		Friends = "Friendly players", FriendlyMinions = "Friendly minions", FriendlyNPCs = "Friendly NPCs" }
 	local unitRowLabels = { MyPet = "Your pet", GroupMembers = "Group members", GroupMinions = "Group members' minions",
-		NearbyEnemies = "Enemies in ~30 yd" }
+		NearbyEnemies = "Enemies in ~30 yd", ServiceNPCs = "Service NPCs" }
 	local placeLabels = { Cities = "Cities", Instances = "Dungeons and raids", PvP = "PvP", BGs = "Battlegrounds" }
 	local nameLabels = ns.plates.NAME_ROW_LABELS
 	local fighting, lingering = InCombatLockdown(), FightLingering()
@@ -4868,8 +4886,8 @@ function ns.PlateItemsWhy()
 						Add(body > 0.05 and "off" or "block", L["Its row, %s, has nothing ticked that applies right now"]
 							:format(kindLabel))
 					end
-					for _, row in ipairs({ "MyPet", "GroupMembers", "GroupMinions", "NearbyEnemies" }) do
-						if unitRowLevel[row] > 0.05 and InUnitRow(row, unit, kind) then
+					for _, row in ipairs({ "MyPet", "GroupMembers", "GroupMinions", "NearbyEnemies", "ServiceNPCs" }) do
+						if unitRowLevel[row] > 0.05 and InUnitRow(row, unit, kind, plate) then
 							Add("on", L["The %s row keeps it up, whatever its kind's row says: %s"]:format(L[unitRowLabels[row]],
 								Ticks(row, fighting)))
 						end
@@ -5177,7 +5195,7 @@ local PLATE_ROW_PARENT = { EnemyMinions = "Enemies", EnemyMinor = "EnemyNPCs", N
 	FriendlyMinions = "Friends" }
 -- The unit rows go by their units' kinds (your target's could be any: none).
 local UNIT_ROW_KIND = { MyPet = "FriendlyMinions", GroupMembers = "Friends", GroupMinions = "FriendlyMinions",
-	NearbyEnemies = "EnemyNPCs" } -- (enemy players' too: EnablePlateRow)
+	NearbyEnemies = "EnemyNPCs", ServiceNPCs = "FriendlyNPCs" } -- (enemy players' too: EnablePlateRow)
 local pendingPlateRows = {}
 
 -- The Game Settings page: the HUD row that sets your own value of a name or
