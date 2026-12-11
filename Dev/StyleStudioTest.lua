@@ -502,6 +502,16 @@ local function LookD(r, name, frameId, host, page, preview, holder, box, n)
 		end
 		r:Verdict(#tight == 0, ("%s: every row 10+ inside the card's left edge, in its units (%s)"):format(name,
 			#tight > 0 and table.concat(tight, ", ") or "all"))
+		-- (The "why it isn't showing" line inside the card's right edge: made at the full width, the body
+		-- moved in by Inset left it running past the card on Layout, release audit v2.1.52.)
+		local st = host.body.status
+		if st and st:IsVisible() then
+			local _, _, sr = box(st)
+			r:Verdict(sr and kr and sr <= kr + 1, ("%s: the status line inside the card's right edge (%d, card %d)"):format(name,
+				n(sr), n(kr)))
+		else
+			r:Log(name .. ": no status line shown")
+		end
 	end
 	-- (The picked part's box unlit while nothing points at it: on the cast bar it read as its frame.)
 	-- (A spot or its tab under the real mouse is lit by design (pointing lights it): left out and logged. Run

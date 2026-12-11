@@ -1386,6 +1386,8 @@ function ns.StyleEditorPage(kit, content, stack, frameId, opts)
 			body:SetPoint(h[1], h[2], h[3], (h[4] or 0) + inL, h[5] or 0)
 			body.width = WIDTH - inL - inR
 			body:SetWidth(body.width)
+			-- (The status line too: made at the full width, it ran past the card's side on Layout.)
+			body.status:SetWidth(body.width)
 		end
 	end
 	function host:Redraw()
