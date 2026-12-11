@@ -4865,8 +4865,8 @@ do
 		end
 		hub.current = tile
 		Light(Lit(tile), true)
-		-- (The tab last open under each icon: its icon and left list line open
-		-- that one again, not the first (ns.LastHubTab), after a reload too:
+		-- (The tab last open under each icon: its icon opens that one again
+		-- (ns.LastHubTab; its left list line the first since 2026-12-11), after a reload too:
 		-- db.hubLastTab, the account's. 2026-11-17. A logout forgets them:
 		-- Core.lua's PLAYER_ENTERING_WORLD, 2026-11-20.)
 		local db = ns.db
@@ -4910,15 +4910,11 @@ do
 		if menu.MarkLine then menu.MarkLine(hub.name, tile.english, tile.tabOf) end
 	end
 
-	-- The tab last open under an icon (db.hubLastTab, Select), or the icon's
-	-- first tab; a saved tab no longer under it (renamed, moved) ignored.
-	-- (First tab: its Show in list's (icon.showIn, ns.ShowInTabs) first under it, the user
-	-- 2026-12-03: Style > Nameplates in the left list opened Default, Quick is first. Else
-	-- the icon's own page. Only on a click, no saved tab: one small list then.)
-	function ns.LastHubTab(icon)
-		local saved = ns.db and ns.db.hubLastTab and ns.db.hubLastTab[icon.english]
-		local tab = saved and byName[saved]
-		if tab and Lit(tab) == icon then return tab end
+	-- An icon's first tab: its Show in list's (icon.showIn, ns.ShowInTabs) first under it, the
+	-- user 2026-12-03: Style > Nameplates in the left list opened Default, Quick is first. Else
+	-- the icon's own page. (The left list's lines and the path's lists open this one, the user
+	-- 2026-12-11: Action Bars opened on Style, the tab last open there. One small list per click.)
+	function ns.FirstHubTab(icon)
 		if icon.showIn and ns.ShowInTabs then
 			for _, each in ipairs(ns.ShowInTabs(icon.showIn)) do
 				local first = byName[each[2]]
@@ -4926,6 +4922,15 @@ do
 			end
 		end
 		return icon
+	end
+	-- The tab last open under an icon (db.hubLastTab, Select), or its first tab
+	-- (ns.FirstHubTab); a saved tab no longer under it (renamed, moved) ignored.
+	-- (The icon row's click: the left list's lines open the first tab.)
+	function ns.LastHubTab(icon)
+		local saved = ns.db and ns.db.hubLastTab and ns.db.hubLastTab[icon.english]
+		local tab = saved and byName[saved]
+		if tab and Lit(tab) == icon then return tab end
+		return ns.FirstHubTab(icon)
 	end
 
 	-- (made when its first page comes, so it's listed where that page would be)
@@ -5532,9 +5537,9 @@ do
 			-- it, a band's line staying lit.)
 			local was = menu.selecting
 			menu.selecting = true
-			-- (At the tab last open under that icon: ns.LastHubTab.)
+			-- (At that icon's first tab: ns.FirstHubTab, the user 2026-12-11.)
 			local tile = byName[target]
-			if tile then Select(ns.LastHubTab(tile)) end
+			if tile then Select(ns.FirstHubTab(tile)) end
 			menu.selecting = was
 		end)
 		frame:SetScript("OnHide", function(self)
@@ -5589,7 +5594,7 @@ do
 	-- Loaded, then Addons clicked, and Loaded stayed): after the game's own
 	-- click, the line's page picked: a hub's
 	-- own line its first icon, a band's or icon's line its target, each at the
-	-- tab last open under it (ns.LastHubTab), as its line's OnShow picks it
+	-- first tab under it (ns.FirstHubTab), as its line's OnShow picks it
 	-- (menu.PaintArrows' PostClick hook, after the game's OnClick).
 	-- A hub's own line picked again showed whatever icon was picked last (its
 	-- OnShow picks the first only while none is). Per click, a walk of the
@@ -5605,7 +5610,7 @@ do
 						if hub.name == key and hub.tiles then tile = hub.tiles[1] end
 					end
 				end
-				if tile then Select(ns.LastHubTab(tile)) end
+				if tile then Select(ns.FirstHubTab(tile)) end
 				return tile
 			end
 		end
@@ -5811,7 +5816,7 @@ do
 			band = section
 			local text = L[tile.label or tile.english]
 			if tile.dev then text = text .. " |cffff4040(dev only)|r" end
-			local item = { text, function() Select(ns.LastHubTab(tile)) end, here = tile == lit or nil,
+			local item = { text, function() Select(ns.FirstHubTab(tile)) end, here = tile == lit or nil,
 				page = tile.english }
 			if group then
 				group.items[#group.items + 1] = item

@@ -86,6 +86,21 @@ if plateIcon then
 	end
 	Open("Nameplate Quick")
 	Check(Opens() == "Nameplate Quick", "Quick picked: it opens Quick next time (" .. tostring(Opens()) .. ")")
+	-- Its left list line opens its first tab, Show, whatever was open last (the user
+	-- 2026-12-11: Action Bars' line opened on Style, the tab last open there). The
+	-- line's own OnShow, as the game shows it; Select saves the tab it opened.
+	local first = ns.FirstHubTab and ns.FirstHubTab(plateIcon)
+	Check(first and first.english == "Nameplates", "its first tab is Show (" .. tostring(first and first.english) .. ")")
+	local line = ns.TestLineFrame and ns.TestLineFrame("UI Manager/Nameplates/Nameplates")
+	Check(line ~= nil, "the Nameplates line is there")
+	if line then
+		Open("Nameplate Style")
+		-- (Its OnShow called: the stub's Show fires none for a frame with no parent.)
+		line:GetScript("OnShow")(line)
+		Check(Last("Nameplates") == "Nameplates", "Style open last: its line opens Show ("
+			.. tostring(Last("Nameplates")) .. ")")
+		line:GetScript("OnHide")(line)
+	end
 end
 
 print(failed == 0 and "ALL PASS" or (failed .. " FAILED"))
