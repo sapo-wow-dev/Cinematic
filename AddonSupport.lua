@@ -543,7 +543,7 @@ end
 -- not in a module: it answers with Quality of life or Visions left out. Its
 -- bars: the game's bottom rows, the stance, pet and vehicle bars, FlareUI's
 -- rows and every addon's stand-ins for the Main and Bottom rows
--- (ns.rowStandIns); a bar counts when it's shown, its bottom in the screen's
+-- (ns.rowStandIns); a bar counts when it's shown and not faded out, its bottom in the screen's
 -- lower half (a bar moved to the top isn't under anything) and it's across
 -- from the window (a bar up a side isn't under it). Runs per placing (a
 -- window shown or laid out), never per frame: a constant list, no garbage.
@@ -566,10 +566,19 @@ local function ToUI(frame)
 	return scale and uiScale and scale > 0 and uiScale > 0 and scale / uiScale or 1
 end
 
+-- A bar faded out (CineMode's fade, its parent's, another addon's) is shown
+-- but not seen: it doesn't count (card Tools/audits/2026-12-10-bars-faded-
+-- dont-count.md). Below this, a fade's last frames too. A secret alpha
+-- can't be read: it counts.
+local BAR_SEEN = 0.05
+ns.BAR_SEEN = BAR_SEEN -- (Frames.lua's fades: a bar crossing it places the windows again)
+
 -- top, or this bar's top if it counts and is higher.
 local function BarTop(name, top, left, right, middle)
 	local bar = _G[name]
 	if type(bar) ~= "table" or not bar.GetTop or not ns.Flag(bar:IsVisible()) then return top end
+	local alpha = bar.GetEffectiveAlpha and Plain(bar:GetEffectiveAlpha())
+	if alpha and alpha < BAR_SEEN then return top end
 	local toUI = ToUI(bar)
 	local barTop = Plain(bar:GetTop())
 	if not barTop then return top end
