@@ -416,6 +416,15 @@ local function PlaceSpot()
 	spot:SetPoint("BOTTOMLEFT", holder, "BOTTOMLEFT", left, bottom)
 end
 
+-- (The bottom bars faded in or out: the spot worked out again, as it's placed
+-- once. A spot the player dropped stays where it is (PlaceSpot keeps it).
+-- Card Tools/audits/2026-12-10-bars-fade-replace.md. Per fade, never per frame.)
+if ns.OnBottomBarsSeen then
+	ns.OnBottomBarsSeen(function()
+		if holder and spot then PlaceSpot() end
+	end)
+end
+
 local function Holder()
 	if not holder then
 		holder = CreateFrame("Frame", nil, UIParent)

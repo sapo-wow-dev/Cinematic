@@ -123,7 +123,13 @@ local function BarsTopUnder(left, right)
 	local middle = UIParent:GetHeight() / 2
 	for _, name in ipairs(RULE_BARS) do
 		local bar = _G[name]
-		if type(bar) == "table" and bar.IsVisible and ns.Flag(bar:IsVisible()) then
+		-- (A bar faded out doesn't count, as in the rule (AddonSupport.lua's
+		-- ns.BAR_SEEN): with CineMode's bars faded the windows sit low on
+		-- purpose. A secret alpha counts. Checkup 2026-12-10, the user's pick.)
+		local alpha = type(bar) == "table" and bar.GetEffectiveAlpha and bar:GetEffectiveAlpha()
+		local faded = type(alpha) == "number" and not (issecretvalue and issecretvalue(alpha))
+			and alpha < (ns.BAR_SEEN or 0.05)
+		if type(bar) == "table" and bar.IsVisible and ns.Flag(bar:IsVisible()) and not faded then
 			local l, r, b, t = Rect(bar)
 			if l and b < middle and l < right and r > left then top = math.max(top or t, t) end
 		end

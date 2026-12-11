@@ -459,6 +459,15 @@ local function ApplyAlpha(entry)
 		if ns.profiling then
 			ns.ProfileCount("SetAlpha on faded frames")
 		end
+		-- (Seen or not as the bottom bar rule reads it, ns.BAR_SEEN: crossing
+		-- it, the windows that rule placed are placed again (AddonSupport.lua's
+		-- ns.BarSeenChanged keeps only the bars and what holds them). A compare
+		-- per write; the call once per crossing. Card
+		-- Tools/audits/2026-12-10-bars-fade-replace.md.)
+		if ns.BAR_SEEN and (entry.applied >= ns.BAR_SEEN) ~= (entry.barSeen ~= false) then
+			entry.barSeen = entry.applied >= ns.BAR_SEEN
+			ns.BarSeenChanged(entry.frame)
+		end
 	end
 	if LOOSE_PART_GROUPS[entry.group] then
 		FadeLooseParts(entry, visual)

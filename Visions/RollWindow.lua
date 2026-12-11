@@ -1248,6 +1248,20 @@ local function Place()
 	window:SetPoint("LEFT", UIParent, "CENTER", 240, 80)
 end
 
+-- (The bottom bars faded in or out, Quality of life left out: our panels by
+-- the game's frames placed again, clear of bars come back or back by the
+-- game's frames with them gone. With it, CenterPanels moves both. A spot the
+-- player dropped (OwnSpot) or a drag: Place keeps it. Card
+-- Tools/audits/2026-12-10-bars-fade-replace.md. Per fade, never per frame.)
+if ns.OnBottomBarsSeen then
+	ns.OnBottomBarsSeen(function()
+		if window and window:IsShown() and not ns.LiftRolls then
+			window.placedX = nil
+			Place()
+		end
+	end)
+end
+
 -- Our panels' bottom in UIParent's units, and their left and right, while
 -- they follow the game's roll frames: Popup location Down (under them), Right
 -- or Left (beside them, tops level: taller than the game's frames, they reach

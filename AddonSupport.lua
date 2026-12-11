@@ -613,6 +613,58 @@ function ns.BottomBarsTop(left, right)
 	return top
 end
 
+-- Windows placed by this rule placed again when a bottom bar fades in or out
+-- across BAR_SEEN (card Tools/audits/2026-12-10-bars-fade-replace.md): each
+-- caller's fn (ns.OnBottomBarsSeen) re-places only what Cinematic placed
+-- itself, never a spot the player dropped. Told by Cinematic's own fades
+-- (Frames.lua's ApplyAlpha: once per frame crossing the line, never per
+-- frame drawn), for a counted bar or a frame holding one (a parent faded
+-- for its bars). Every crossing in one frame: one call, the next frame.
+local barsSeenFns, barsSeenDue = {}, false
+function ns.OnBottomBarsSeen(fn)
+	barsSeenFns[#barsSeenFns + 1] = fn
+end
+local function RunBarsSeen()
+	barsSeenDue = false
+	for _, fn in ipairs(barsSeenFns) do
+		local ok, err = pcall(fn)
+		if not ok and ns.Log then ns.Log("error", "bars faded, a window placed again: " .. tostring(err)) end
+	end
+end
+-- (Whether frame is the bar named, or holds it.)
+local function Holds(frame, name)
+	local object = _G[name]
+	local depth = 0
+	while type(object) == "table" and depth < 8 do
+		if object == frame then return true end
+		if object == UIParent or not object.GetParent then return false end
+		object, depth = object:GetParent(), depth + 1
+	end
+	return false
+end
+function ns.BarSeenChanged(frame)
+	if barsSeenDue or not barsSeenFns[1] or type(frame) ~= "table" then return end
+	local counted = false
+	for _, name in ipairs(BOTTOM_BARS) do
+		if Holds(frame, name) then counted = true break end
+	end
+	local standIns = not counted and ns.rowStandIns
+	if standIns then
+		for _, row in ipairs(BAR_ROWS) do
+			local names = standIns[row]
+			if names then
+				for _, name in ipairs(names) do
+					if not NOT_BARS[name] and Holds(frame, name) then counted = true break end
+				end
+			end
+			if counted then break end
+		end
+	end
+	if not counted then return end
+	barsSeenDue = true
+	C_Timer.After(0, RunBarsSeen)
+end
+
 -- How far up (UIParent's units) a box must go for its bottom to sit gap
 -- (ns.BARS_GAP) over the bars under it, or on the screen's bottom with no
 -- bars under it: 0 when it's clear already, and 0 when that would take its

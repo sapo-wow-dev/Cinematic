@@ -754,6 +754,10 @@ end
 local ROLLS_X = 0.26
 local ROLLS_TOP = 0.32
 local placingRolls = false
+-- (The game's own spot for its holder, as its last SetPoint left it, and
+-- whether ours lifted it off that since: so bars fading out can put it back
+-- there. Card Tools/audits/2026-12-10-bars-fade-replace.md.)
+local rollsGameSpot, rollsLifted = {}, false
 
 -- Forever stacks the roll frames above the action bars it counts, and it
 -- counts only bars in their Edit Mode default spot: with them moved (any of
@@ -826,6 +830,7 @@ local function PlaceRolls()
 		box:ClearAllPoints()
 		box:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, target / toUI)
 		placingRolls = false
+		rollsLifted = true
 		return
 	end
 	placingRolls = true
@@ -846,7 +851,37 @@ local function HookRollsPoint()
 		return
 	end
 	pointHooked = true
-	hooksecurefunc(box, "SetPoint", PlaceRolls)
+	hooksecurefunc(box, "SetPoint", function()
+		-- (The game's own call, not ours: its spot kept, no lift on it yet.)
+		if not placingRolls then
+			local spot = rollsGameSpot
+			spot[1], spot[2], spot[3], spot[4], spot[5] = box:GetPoint(1)
+			rollsLifted = false
+		end
+		PlaceRolls()
+	end)
+end
+
+-- (The bottom bars faded in or out across the rule's line: the holder placed
+-- again while it's up: back to the game's spot if ours lifted it, then lifted
+-- clear of the bars seen now. A spot the player dropped: PlaceRolls keeps it.
+-- Per fade, never per frame.)
+if ns.OnBottomBarsSeen then
+	ns.OnBottomBarsSeen(function()
+		local box = GroupLootContainer
+		if not (box and box.GetPoint and ns.Flag(box:IsShown())) or Held(box) or Locked(box) then
+			return
+		end
+		local spot = rollsGameSpot
+		if rollsLifted and spot[1] then
+			placingRolls = true
+			box:ClearAllPoints()
+			box:SetPoint(spot[1], spot[2], spot[3], spot[4] or 0, spot[5] or 0)
+			placingRolls = false
+			rollsLifted = false
+		end
+		PlaceRolls()
+	end)
 end
 
 local function HookRolls()

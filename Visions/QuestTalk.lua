@@ -1881,6 +1881,18 @@ local function FinishPanel()
 	KeepClear() -- (now it's shown, at its height)
 end
 
+-- (The bottom bars faded in or out: the bubble Cinematic placed (not dragged,
+-- not over a head) and the list in its own spot (not dragged) placed again,
+-- up clear of bars come back or down to their spot with the bars gone. Card
+-- Tools/audits/2026-12-10-bars-fade-replace.md. Per fade, never per frame.)
+if ns.OnBottomBarsSeen then
+	ns.OnBottomBarsSeen(function()
+		if not (bubble and panel and ns.db) then return end
+		if bubble:IsShown() and bubble.free and not bubble.dragged then Place() end
+		if panel:IsShown() and not panel.following and type(ns.db.questTalkSpot) ~= "table" then PlacePanel() end
+	end)
+end
+
 ---------------------------------------------------------------------------
 -- Quests in a list (gossip and greeting).
 ---------------------------------------------------------------------------
