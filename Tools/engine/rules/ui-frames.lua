@@ -2192,4 +2192,17 @@ return {
     proof = "/cine debug addonclash, queue q3b44 (steps 1-3) and q203b (step 1): CinematicStandInAddon named in 2.5 s and 2.6 s, errors +0, blocked +0",
     source = "Dev/AddonClashTest.lua, Tools/tests/addon-clash.md",
   },
+  {
+    id = "forever.mirrortimer.breath-readable",
+    area = "unitframes",
+    clients = { "forever" },
+    api = { "MIRROR_TIMER_START", "MIRROR_TIMER_STOP", "GetMirrorTimerInfo", "GetMirrorTimerProgress", "MirrorTimerContainer:GetActiveTimer", "IsSubmerged" },
+    when = "out of a fight, a level 38 druid diving in open water (Riverglades)",
+    rule = "The breath timer reads plain (nothing secret): diving fires MIRROR_TIMER_START(\"BREATH\", 60000, 60000, -1, 0, \"Breath\") (value and max in ms, scale -1 = drains 1 ms per ms; 60 s of breath). GetMirrorTimerInfo(2) returned it (index 2, not 1), and GetMirrorTimerProgress(\"BREATH\") counts down in ms, matching value + scale * elapsed. Coming up fires a second MIRROR_TIMER_START with the breath left (39140) and scale 10 (refills 10x); Progress then runs PAST max (77450 of 60000 at the STOP), so clamp it. MIRROR_TIMER_STOP came 3.8 s after coming up; no PAUSE fired. IsSubmerged flickers at the surface (true/false within 1 s). The bar is MirrorTimerContainer:GetActiveTimer(\"BREATH\"); SetAlpha(0) on it held 2 s under water with no error or blocked line. Not tested: in a fight (secret?), water breathing (pause?), Fatigue, retail, Classic Era.",
+    works = { "MIRROR_TIMER_START payload or GetMirrorTimerProgress for breath left", "MirrorTimerContainer:GetActiveTimer(\"BREATH\"):SetAlpha(0)" },
+    status = "tested",
+    tested = "2026-12-11",
+    proof = "/cine debug manavision breath, queue q8597: 5 pass, errors +0, blocked +0",
+    source = "Dev/ManaVisionTest.lua (step breath), Tools/features/requests.md",
+  },
 }

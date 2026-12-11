@@ -7,10 +7,13 @@
 --             then clears
 --   3 real    Starts at 99%, so one spell shows it: the game's alpha from your
 --             real (secret on Forever) mana through the curve, no error
+--   4 breath  probe for a breath vision: the game's breath timer read while
+--             you dive and come up (its own real action; queue it alone)
 -- Settings put back at the end. Into CinematicDB.manaVisionTestLog. Dev copy only.
 local _, ns = ...
 
 local function Tab() return ns.VITALS_MANA_TAB end
+local stopBreathProbe -- (the breath step's watcher and ticker, stopped by putBack too)
 
 -- A page's canvas, opened, and the section (tab body) a control sits in.
 local function Open(r, page)
@@ -91,6 +94,7 @@ ns.TestKit.Define({
 	end,
 	putBack = function()
 		if ns.StopManaVisionTest then ns.StopManaVisionTest() end
+		if stopBreathProbe then stopBreathProbe() end
 		if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 		return "mana test stopped, settings closed"
 	end,
@@ -176,6 +180,99 @@ ns.TestKit.Define({
 			r:Verdict(s.curve, "the curve API is there")
 			r:Verdict(s.error == nil, "the game took the curve's alpha: " .. tostring(s.error))
 			r:Shot("your mana, a spell down: clearly drained (Starts 99%, Full 90%)")
+		end },
+		-- Probe for a breath vision (Tools/features/requests.md, 2026-12-11):
+		-- the game's breath timer as an addon reads it, before any of it is
+		-- built. Every MIRROR_TIMER_* event with its payload (secret or not),
+		-- GetMirrorTimerInfo / GetMirrorTimerProgress twice a second while one
+		-- runs, under water or not, and the game's bar frame: found, and
+		-- whether a plain SetAlpha(0) on it holds with no error (the stand-in
+		-- for hiding it while the edge shows). One real action: dive, come up.
+		{ key = "breath", title = "probe: the game's breath timer, read while you dive", run = function(r)
+			local function Plain(v)
+				if issecretvalue and issecretvalue(v) then return "SECRET" end
+				return tostring(v)
+			end
+			local function BreathFrame()
+				local box = _G.MirrorTimerContainer
+				if box and box.GetActiveTimer then
+					local ok, f = pcall(box.GetActiveTimer, box, "BREATH")
+					if ok and f then return f, "MirrorTimerContainer:GetActiveTimer" end
+				end
+				for i = 1, 3 do
+					local f = _G["MirrorTimer" .. i]
+					if f and f.timer == "BREATH" then return f, "MirrorTimer" .. i end
+				end
+			end
+			local function Sample(label)
+				local parts = {}
+				for i = 1, 3 do
+					local ok, name, value, max, scale, paused, text, spell = pcall(GetMirrorTimerInfo, i)
+					if ok and name and name ~= "UNKNOWN" then
+						parts[#parts + 1] = ("%d=%s v%s max%s scale%s paused%s label%s spell%s"):format(i, Plain(name),
+							Plain(value), Plain(max), Plain(scale), Plain(paused), Plain(text), Plain(spell))
+					elseif not ok then
+						parts[#parts + 1] = ("%d=ERR %s"):format(i, tostring(name))
+					end
+				end
+				local okP, progress = pcall(GetMirrorTimerProgress, "BREATH")
+				local f, how = BreathFrame()
+				r:Log(("breath %s: t=%.2f info[%s] progress=%s submerged=%s swimming=%s fight=%s frame=%s shown=%s alpha=%s"):format(
+					label, GetTime(), table.concat(parts, "; "), okP and Plain(progress) or ("ERR " .. tostring(progress)),
+					Plain(IsSubmerged and IsSubmerged()), Plain(IsSwimming()), tostring(InCombatLockdown()),
+					tostring(how), f and Plain(f:IsShown()) or "-", f and Plain(f:GetAlpha()) or "-"))
+			end
+			local watcher = CreateFrame("Frame")
+			for _, e in ipairs({ "MIRROR_TIMER_START", "MIRROR_TIMER_STOP", "MIRROR_TIMER_PAUSE" }) do watcher:RegisterEvent(e) end
+			watcher:SetScript("OnEvent", function(_, event, ...)
+				local args = {}
+				for i = 1, select("#", ...) do args[#args + 1] = Plain((select(i, ...))) end
+				r:Log(("breath event %s t=%.2f: %s"):format(event, GetTime(), table.concat(args, ", ")))
+			end)
+			local ticker = C_Timer.NewTicker(0.5, function() Sample("tick") end)
+			local function Done()
+				watcher:UnregisterAllEvents()
+				ticker:Cancel()
+				stopBreathProbe = nil
+			end
+			stopBreathProbe = Done
+			Sample("before")
+			local how = r:WaitFor("Dive under water and stay under for about 10 seconds", {
+				events = { "MIRROR_TIMER_START" },
+				filter = function(_, name) return name == "BREATH" end,
+				buttons = { "No water near me" },
+			})
+			if how == "button" then
+				Done()
+				r:Skip("you said no water near you")
+				return
+			end
+			r:Sleep(3)
+			local f, where = BreathFrame()
+			r:Verdict(f ~= nil, "the game's breath bar found: " .. tostring(where))
+			r:Shot("under water: the game's breath bar as it is")
+			if f then
+				local ok, err = pcall(f.SetAlpha, f, 0)
+				Sample("after SetAlpha(0)")
+				r:Verdict(ok, "SetAlpha(0) on the breath bar took: " .. tostring(err))
+				r:Sleep(2)
+				Sample("2 s later")
+				r:Verdict(not (issecretvalue and issecretvalue(f:GetAlpha())) and f:GetAlpha() < 0.05,
+					"the bar stays hidden: alpha " .. Plain(f:GetAlpha()))
+				pcall(f.SetAlpha, f, 1)
+			end
+			local okP, progress = pcall(GetMirrorTimerProgress, "BREATH")
+			r:Verdict(okP and type(progress) == "number" and not (issecretvalue and issecretvalue(progress)),
+				"GetMirrorTimerProgress reads plain under water: " .. (okP and Plain(progress) or tostring(progress)))
+			r:WaitFor("Come up for air and wait till the breath bar fills and goes", {
+				events = { "MIRROR_TIMER_STOP" },
+				filter = function(_, name) return name == "BREATH" end,
+				buttons = { "It's gone" },
+			})
+			Sample("after")
+			Done()
+			local back = BreathFrame()
+			r:Verdict(not back or back:GetAlpha() > 0.95, "the bar's alpha put back")
 		end },
 	},
 })
