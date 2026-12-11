@@ -30,7 +30,10 @@ local LINES = { "ZoneTextString", "PVPInfoTextString", "PVPArenaTextString", "Su
 -- line has come 3.3 sec late (Forever, 2026-11-12), so a new place waits 5.
 local KNOWN_WAIT, NEW_WAIT = 0.5, 5
 
-local function On() return ns.CardOn("zone") end
+-- (Cinematic stopped for the session, /cine stop or a safety stop: its
+-- message says it put your UI back, so the game's zone text shows. Audit
+-- 2026-12-11 finding 4.)
+local function On() return ns.CardOn("zone") and not ns.IsSuspended() end
 -- (Discovered's card playing for the place: the game's lines go for that
 -- showing too, Zone's card on or not. Asked again as the game next shows.)
 local discovered = false
@@ -41,7 +44,9 @@ local discovered = false
 -- zone text on every flight ("it is set to default", a player, 2026-11-23;
 -- the user's call, fix card 2026-11-23-zone-card-hide-again.md).)
 local standing = false
-local function Hiding() return not standing and (On() or discovered) end
+-- (Discovered's card on screen for the place: the game's go, even for a
+-- showing whose Zone card was kept away here (standing).)
+local function Hiding() return discovered or (not standing and On()) end
 -- The game's territory lines ("Contested Territory", "Sanctuary") go with
 -- the rest while a card plays, its Territory tick on or off: shown under or
 -- over the card's own words otherwise (release review 2026-11-22). The
@@ -136,12 +141,19 @@ local function Card(zone, subzone, newArea)
 	-- the name, at Darrowmere Lake's border, 2026-11-23.)
 	if last and GetTime() - last.played < (tonumber(ns.db.storyZoneGap) or 0) then return true end
 	local card = ns.ZoneCardText(zone, subzone, nil, newArea, meta)
-	if card then
-		card.newArea = newArea
-		Play(card)
-		return true
+	if not card then return false end
+	-- (Kept away here by its Show in row, or its look's letterbox bar with
+	-- none up: off here, like off, the game's own name shows (the user,
+	-- 2026-12-11, audit finding 4, card 2026-12-11-zone-card-refused.md).)
+	local id = newArea and "zone" or "subzone"
+	local why = ns.Cards.Refusal(id, card)
+	if why then
+		ns.Log("card", ("%s: no %s card here (%s): the game's own name"):format(card.name, id, tostring(why)))
+		return false
 	end
-	return false
+	card.newArea = newArea
+	Play(card)
+	return true
 end
 -- No card for this showing: the game's lines back. (Not while the last card
 -- is still on screen, whatever kept a new one away: it covers them, or a
@@ -246,6 +258,14 @@ function Decide(newArea, sub)
 			return Card(zone, subzone, newArea)
 		end
 		local new = ns.PlaceIsNew(zone, place)
+		-- (No card of its own can show here: the game's name now, not after
+		-- the wait. Discovered's card, if its line comes, still hides it.)
+		local id = newArea and "zone" or "subzone"
+		local why = ns.Cards.Refusal(id)
+		if why then
+			ns.Log("card", ("%s shown: no %s card here (%s): the game's own name"):format(place, id, tostring(why)))
+			return false
+		end
 		ns.Log("card", ("%s shown (%s): Zone card waits for a Discovered line"):format(place, new and "new here" or "known"))
 		Hold(place, new and NEW_WAIT or KNOWN_WAIT, zone, subzone, newArea)
 		return true

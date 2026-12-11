@@ -3,7 +3,7 @@ Fix: ns.Cards.Fire says true for a card shown and for one only waiting (behind a
 Found by: audit 2026-12-11 finding 2 (the user: "Fix 1, 3, 5", then this one; fight hold: "A: hide now, card after")
 Code: Visions/CardMoments.lua: Discovered(), ns.DiscoverHasIt, ns.DiscoverShowing (new), ns.DiscoverPlace; Visions/ZoneCard.lua: Shows, Decide
 Clients: both
-Base: 9a970174
+Base: 8f596afe^
 
 ## Before / after
 - Before: you find Goldshire while Level up's card is up. Discovered's card waits behind it; the game's yellow "Discovered: Goldshire" and its subzone text go at once. Level up's card plays on past 6 s: Discovered's is dropped, and Goldshire's name never showed. Its line again later: gone too (kept as "shown").

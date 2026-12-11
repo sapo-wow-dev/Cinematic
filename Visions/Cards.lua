@@ -1105,6 +1105,28 @@ function ns.AddCardWait(fn)
 	cardWaits[#cardWaits + 1] = fn
 end
 
+-- Its look in a letterbox bar, with No letterbox: Don't show, and no
+-- letterbox up: no card.
+local function NoBar(id, card)
+	local look = card and card.look or ns.CardLook(id)
+	return look.combatBarFallback == "none" and (look.combatPlace == "top" or look.combatPlace == "bottom")
+		and not (ns.LetterboxUp and ns.LetterboxUp()) or false
+end
+-- Why an event's card can't show here and now, or nil: Cinematic stopped for
+-- the session, its row or Show in row, its look's letterbox bar with none up.
+-- Fire's own refusals, asked before firing (ZoneCard.lua: the game's zone
+-- name shows in place of a card kept away here. Not a fight's In a fight
+-- row, nor another addon's wait: Fire's alone).
+function ns.Cards.Refusal(id, card)
+	if ns.IsSuspended() then return L["Cinematic is stopped for this session: /cine resume starts it again."] end
+	local allowed, why = ns.CardAllowed(id)
+	if not allowed then return why or L["Its Show in row says not here and now"] end
+	if NoBar(id, card) then
+		return L["It goes in the letterbox's bar, and no letterbox is up (No letterbox: Don't show)"]
+	end
+	return nil
+end
+
 -- An event's card: card { name, sub, meta, picture..., sound = function()
 -- played with it, delay = seconds before it fires, edge and cine for a
 -- fight's }. force: whatever the page says (a Test, or already asked:
@@ -1167,13 +1189,9 @@ function ns.Cards.Fire(id, card, force)
 		end
 	end
 	-- (In a bar, No letterbox: Don't show, and no letterbox up: none.)
-	if not force then
-		local look = card.look or ns.CardLook(id)
-		if look.combatBarFallback == "none" and (look.combatPlace == "top" or look.combatPlace == "bottom")
-			and not (ns.LetterboxUp and ns.LetterboxUp()) then
-			Note(card, L["skipped"], "off", L["It goes in the letterbox's bar, and no letterbox is up (No letterbox: Don't show)"])
-			return false
-		end
+	if not force and NoBar(id, card) then
+		Note(card, L["skipped"], "off", L["It goes in the letterbox's bar, and no letterbox is up (No letterbox: Don't show)"])
+		return false
 	end
 	-- (In a fight or just out of one: shown now, held till after, or not at all.)
 	local inFight = not force and not card.afterFight and event.inFight and ns.db["cardFight_" .. id]
