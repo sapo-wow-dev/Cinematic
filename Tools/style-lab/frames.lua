@@ -31,6 +31,13 @@ local FONTS = {
 local gen = 0 -- (layout changed: every worked-out rect is stale)
 local function Dirty() gen = gen + 1 end
 
+-- Another UI size (UIParent's, the screen's): 1366 x 768 is UI scale 1 at
+-- 16:9. Back with F.SetUISize(1920, 1080).
+function F.SetUISize(w, h)
+	UI_W, UI_H = w, h
+	Dirty()
+end
+
 -- How wide text is, near enough, without its font. (Measured in game on
 -- Forever, FRIZQT, CDM grid run 25, 2026-11-22: "Open world" 63.3 at 10, 70 at
 -- 12; 10 M 109.2/125.8; 10 i 34.2/35. The old flat guess ran ~20% short, so
