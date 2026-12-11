@@ -94,16 +94,38 @@ local function Judge(r, entry, state, before, label)
 	end
 	r:Verdict(#errs == 0, ("%s: its icons and tabs picked: no error%s"):format(label,
 		#errs > 0 and (" (" .. table.concat(errs, "; ") .. ")") or ""))
-	-- (Shown in the settings: the note where the player reads it.)
-	ns.OpenOptions(entry.name)
+end
+-- Shown in the settings: the note where the player reads it. Opened by name
+-- with the settings closed: opened from our code with them open, Forever's
+-- gamepad UI puts the old page back (rule forever.gamepad.opentocategory-
+-- bounces-back; q199a 2026-12-11: both pages "not open", the shots on Profiles).
+local OPEN_AS = { HUD = "Standard Frames" }
+local function Shown(r, name)
+	local entry
+	for _, each in ipairs(ns.lazySettingsPages or {}) do
+		if each.name == name then entry = each end
+	end
+	if not (entry and entry.failed) then r:Skip(tostring(name) .. ": not stopped in this run") return end
+	ns.TestKit.CloseSettings()
 	r:Sleep(1)
-	r:Verdict(entry.canvas:IsVisible() and true or false, label .. ": the page opens")
-	if note then
+	-- (The HUD page's lazy name isn't its page name: RegisterSubpage's "Standard Frames".)
+	ns.OpenOptions(OPEN_AS[name] or name)
+	local waited = 0
+	while not entry.canvas:IsVisible() and waited < 5 do
+		r:Sleep(0.5)
+		waited = waited + 0.5
+	end
+	r:Log(("%s: visible after %.1f s: %s; settings open: %s"):format(name, waited,
+		tostring(entry.canvas:IsVisible()), tostring(_G.SettingsPanel and _G.SettingsPanel:IsShown())))
+	r:Verdict(entry.canvas:IsVisible() and true or false, name .. ": the page opens by name, settings closed first")
+	local note = entry.canvas.buildFailedNote
+	if note and entry.canvas:IsVisible() then
+		r:Verdict(note:IsVisible() and true or false, name .. ": the note shows on the open page")
 		local hits = r:Overlaps(note, entry.canvas)
-		r:Verdict(#hits == 0, ("%s: the note covers nothing on the page%s"):format(label,
+		r:Verdict(#hits == 0, ("%s: the note covers nothing on the page%s"):format(name,
 			#hits > 0 and (" (" .. table.concat(hits, "; ") .. ")") or ""))
 	end
-	r:Shot(label .. ": the page put back, the /reload note on it", { behind = _G.SettingsPanel })
+	r:Shot(name .. ": the page put back, the /reload note on it", { behind = _G.SettingsPanel })
 end
 
 ns.TestKit.Define({
@@ -171,7 +193,13 @@ ns.TestKit.Define({
 			r:Log(("made ahead over %d frames, %d ms of work"):format(job.steps or 0, job.work or 0))
 			Judge(r, entry, state, before, picked[2])
 		end },
-		{ key = "cost", title = "what a build's snapshot costs (hands off)", run = function(r)
+		{ key = "shown", title = "each stopped page opened, its /reload note on it (hands off)", seconds = 30,
+			run = function(r)
+			if InCombatLockdown() then r:Skip("in a fight: the settings can't open") return end
+			for _, name in ipairs(picked) do Shown(r, name) end
+		end },
+		{ key = "cost", title = "what a build's snapshot costs (hands off)",
+			proven = "lazypagefail run 1 (q199a): 0.72 ms a build, 3,980 ns keys", run = function(r)
 			-- (The same work as lazyPages.Snapshot's: ns copied into a kept table,
 			-- then that table checked against ns. Twenty times, the mean.)
 			local keys, n = {}, 0
