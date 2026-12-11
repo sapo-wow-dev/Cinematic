@@ -839,6 +839,7 @@ end
 -- straight there, the rest sliding. strict: fresh must fit beside the others,
 -- else nothing moves and it's false. Lines that don't fit are put away
 -- (blocked) before any card is.
+local alone = {} -- (Arrange's one card laid out by itself)
 local function Arrange(row, fresh, strict)
 	local list = row.list
 	wipe(list)
@@ -886,8 +887,14 @@ local function Arrange(row, fresh, strict)
 	end
 	if not fits then
 		if strict then return false end
-		-- (Cards already up that no longer fit: each where it'd be alone.)
-		for i = 1, #list do list[i].shift = 0 end
+		-- (Cards already up that no longer fit: each where it'd be alone, so
+		-- beside a notch too, not back under it (shift 0 was: the release
+		-- review 2026-12-11). One table kept for it: rare, no garbage.)
+		for i = 1, #list do
+			alone[1] = list[i]
+			if not Lay(row, alone) then list[i].shift = 0 end
+		end
+		alone[1] = nil
 	end
 	for _, lane in ipairs(row.lanes) do
 		if lane.left then

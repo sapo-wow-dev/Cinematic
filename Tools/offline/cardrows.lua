@@ -427,6 +427,43 @@ Check("notch on, two cards: apart", Apart("combatIn", "error"))
 ns.Cards.Cut("error")
 Advance(1)
 Check("notch on, one gone: the other still clear", Clear("combatIn"))
+-- 12e2. Two cards up beside the notch, then the row laid out again with no
+-- room either side for both (a wider notch: the UI's scale changed): each
+-- where it'd be alone, beside the notch, never back under it (the release
+-- review 2026-12-11: they went to shift 0, under the camera and on each
+-- other). The audit kit's matrix; fix card Tools/audits/2026-12-11-notch-row-fallback.md.
+do
+	local Matrix = dofile("Tools/offline/matrix.lua")
+	local WIDE_L, WIDE_R = 600, 1320 -- (552 either side: one card's 300 fits, two's 648 don't)
+	Matrix.Run({
+		name = "notch-row-fallback",
+		fixed = { client = "forever" },
+		dims = { { "notch", { "as was", "wider" } } },
+		cell = function(c)
+			CutAll()
+			ns.notchFake = { left = NOTCH_L, right = NOTCH_R, bottom = 32 }
+			ns.Cards.Fire("combatIn", { name = "Entering Combat" }, true)
+			Advance(0.2)
+			Red("Not enough rage")
+			Advance(0.2)
+			if c.notch == "wider" then ns.notchFake = { left = WIDE_L, right = WIDE_R, bottom = 32 } end
+			ns.Cards.RowJoin("testLine", true) -- (a row change: the row laid out again, not strict)
+			Advance(0.1)
+			ns.Cards.RowJoin("testLine", false)
+			Advance(0.1)
+			local l, r = ns.notchFake.left, ns.notchFake.right
+			local out = {}
+			for _, id in ipairs({ "combatIn", "error" }) do
+				local a, b = Box(id)
+				out[#out + 1] = id .. "=" .. (not a and "gone"
+					or (b <= l - ROOM + 0.5 or a >= r + ROOM - 0.5) and "clear" or "under")
+			end
+			ns.notchFake = { left = NOTCH_L, right = NOTCH_R, bottom = 32 }
+			return table.concat(out, " ")
+		end,
+		pins = { { "", "combatIn=clear error=clear" } },
+	})
+end
 -- 12f. A left card away from the notch: not moved.
 CutAll()
 db.cardAlign_rested = "left"

@@ -7082,6 +7082,14 @@ do
 	ns.notchWatch:RegisterEvent("UI_SCALE_CHANGED")
 	ns.notchWatch:RegisterEvent("CVAR_UPDATE")
 	pcall(ns.notchWatch.RegisterEvent, ns.notchWatch, "NOTCHED_DISPLAY_MODE_CHANGED") -- (whichever client has it)
+	-- (A frame after the screen or scale changed: the notch read again, as the
+	-- game moves UIParent then; a card row laid out in between kept the old
+	-- size. The release review, 2026-12-11.)
+	ns.NotchForget = function() ns.notchKept = nil end
+	ns.NotchRefitLater = function()
+		ns.notchKept = nil
+		ns.RefitWorldCovers()
+	end
 	ns.notchWatch:SetScript("OnEvent", function(_, event, name)
 		-- (A setting written: only the UI's scale or the notch's own move the
 		-- covers, and only one shown needs fitting now: a hidden one is fitted
@@ -7096,12 +7104,15 @@ do
 			for frame in pairs(ns.worldCovers) do
 				if frame:IsShown() then shown = true break end
 			end
-			if not shown then return end
+			if not shown then
+				C_Timer.After(0, ns.NotchForget)
+				return
+			end
 		else
 			ns.notchKept = nil
 		end
 		ns.RefitWorldCovers()
 		-- (Again a frame later: the game moves UIParent after these events.)
-		C_Timer.After(0, ns.RefitWorldCovers)
+		C_Timer.After(0, ns.NotchRefitLater)
 	end)
 end
