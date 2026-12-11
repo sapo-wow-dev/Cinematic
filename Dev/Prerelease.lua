@@ -467,6 +467,21 @@ Smoke("plates: a held setting given back at logout stays held", function()
 	return ok and "pass" or "fail", detail
 end)
 
+-- Why Is It Showing? with raid-style party frames up: the Raid frames section
+-- is named for party frames, so a search for "party" finds them (a player
+-- found only the other party frames' row, "not on screen", 2026-12-11). Read
+-- only: the game's frames as they are; skips outside a party with them.
+Smoke("why: raid-style party frames found by \"party\"", function()
+	if not (ns.why and ns.WhyRaidSectionLabel) then return "skip", "no ns.WhyRaidSectionLabel" end
+	local _, first = ns.why.RowEntries()
+	local info = first.raidplayers
+	if not (info and info.onScreen and info.entry.rspGroup) then
+		return "skip", "no raid-style party frame on screen (join a party with raid-style party frames)"
+	end
+	local label = ns.WhyRaidSectionLabel(first)
+	return label:lower():find("party", 1, true) and "pass" or "fail", label
+end)
+
 -- A style theme's box (plate, bridge, shadow, ring) goes with its frame's Frame
 -- art: hidden while the Art part is, by its row or override (it stayed drawn
 -- with the row unticked, 2026-11-20). Read only: your settings as they are.

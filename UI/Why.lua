@@ -71,15 +71,19 @@ function ns.WhyNote(entry, target, row, cinematic, hovered, triggered, tracking,
 end
 
 -- The Standard Frames (or Advanced Frames) row a frame goes with, and its key.
+-- (The raid-style party frames with "Same as raid frames" unticked: their own
+-- rows (rspGroup), as Frames.lua's ownPartyRows decides for them, not the raid
+-- frames'. Before 2026-12-11 the list and its reasons were the raid frames' rows'.)
 local function RowItem(entry)
 	for _, item in ipairs(ns.COMBAT_SHOW) do
 		for _, name in ipairs(item.frames or NONE) do
 			if name == entry.name then return item end
 		end
 	end
+	local own = entry.rspGroup and ns.db.raidStylePartySame == false and entry.rspGroup or entry.group
 	for _, item in ipairs(ns.COMBAT_SHOW) do
 		for _, group in ipairs(item.groups or NONE) do
-			if group == entry.group then return item end
+			if group == own then return item end
 		end
 	end
 end

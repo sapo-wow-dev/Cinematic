@@ -77,6 +77,39 @@ if arg[1] and not update then
 			for _, gap in ipairs(gaps) do print("problem\tWhy window: " .. gap) end
 		end
 	end
+	-- The raid-style party frames in Why Is It Showing? (support case
+	-- 2026-12-11): their members' row is the raid frames' Players with "Same as
+	-- raid frames" ticked and their own Players row with it unticked (as
+	-- Frames.lua decides for them), and the Raid frames section is named for
+	-- party frames while theirs are what's on screen, so "party" finds it.
+	do
+		local member = { group = "raidplayers", rspGroup = "rspartyplayers" }
+		local raidMember = { group = "raidplayers" }
+		local function KeyOf(entry)
+			local item = ns.why.RowItem(entry)
+			return item and item.key
+		end
+		local was = ns.db.raidStylePartySame
+		local function Expect(what, got, want)
+			if got ~= want then
+				print(("problem\tWhy, raid-style party: %s is %s, not %s"):format(what, tostring(got), tostring(want)))
+			end
+		end
+		ns.db.raidStylePartySame = true
+		Expect("a member's row, Same as raid frames ticked", KeyOf(member), "raidplayers")
+		ns.db.raidStylePartySame = false
+		Expect("a member's row, Same as raid frames unticked", KeyOf(member), "rspartyplayers")
+		Expect("a raid member's row, Same as raid frames unticked", KeyOf(raidMember), "raidplayers")
+		ns.db.raidStylePartySame = was
+		local label = ns.WhyRaidSectionLabel
+		local partyLabel = label({ raidplayers = { entry = member, onScreen = true } })
+		Expect("the section with party frames on screen has \"party\"", partyLabel:lower():find("party", 1, true) ~= nil, true)
+		Expect("the section with raid frames on screen", label({ raidplayers = { entry = raidMember, onScreen = true } }),
+			label({}))
+		Expect("the section with party frames off screen", label({ raidplayers = { entry = member, onScreen = false } }),
+			label({}))
+		Expect("the plain section has no \"party\"", label({}):lower():find("party", 1, true) == nil, true)
+	end
 	-- Update loops in a file that draws over the screen (ns.AddOverlay,
 	-- ns.CoverWorld) give a clean-up (ns.SetOnUpdate's / ns.FeatureLoop's
 	-- clear), run if the loop's breaker turns it off or on a safety stop: a

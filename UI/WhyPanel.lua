@@ -309,10 +309,26 @@ local function IdleCause(key)
 	end
 end
 
+-- The Raid frames section's name: while the raid-style party frames are the
+-- ones on screen under its rows ("Same as raid frames" ticked: their members
+-- go by the raid frames' rows), it says they're your party frames, so a search
+-- for "party" finds them. (A player on 2026-12-11 searched "party", found only
+-- the other party frames' row saying "not on screen", while theirs showed.)
+-- first: why.RowEntries()'s. Once a list, a few table reads.
+local function RaidSectionLabel(first)
+	local info = first and first.raidplayers
+	if info and info.onScreen and info.entry.rspGroup then
+		return L["Party frames (raid-style, set by the Raid frames rows)"]
+	end
+	return L[SECTION_LABEL.raid]
+end
+ns.WhyRaidSectionLabel = RaidSectionLabel -- (for the offline checks)
+
 local function InterfaceTops()
 	local order, first = why.RowEntries()
 	why.LookAtRows(order, first)
 	local byKey, tops = {}, {}
+	local raidLabel = RaidSectionLabel(first)
 	for _, key in ipairs(order) do
 		local info = first[key]
 		local ok, title, status, reasons = pcall(why.Explain, info.entry)
@@ -336,7 +352,7 @@ local function InterfaceTops()
 			end
 			local section, at, parent = RowPlace(key)
 			byKey[key] = { key = key, entry = info.entry, title = tostring(title), status = status, kind = Kind(status),
-				reasons = reasons, main = MainReason(reasons), section = section, sectionLabel = L[SECTION_LABEL[section]],
+				reasons = reasons, main = MainReason(reasons), section = section, sectionLabel = section == "raid" and raidLabel or L[SECTION_LABEL[section]],
 				at = at, parentKey = parent }
 		end
 	end
