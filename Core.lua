@@ -2107,16 +2107,15 @@ local LOOK_FEATURE = {
 	plateNameStyle = "handleNames",
 }
 ns.LOOK_FEATURE = LOOK_FEATURE
--- (One feature switch: off, or held off by one it's under.)
+-- (One feature switch: off, its own switch only. Not the switches over it: the
+-- user, checkup 2026-12-11, "Feature's own switch only": with the HUD's
+-- Standard Frames off every Interface look went back to the game's (813c496b).
+-- Fix card Tools/audits/2026-12-11-look-feature-own-switch.md. Cost: no walk.)
 local function OneHeld(db, feature, outside)
-	local steps = 0
-	while feature and steps < 10 do
-		if db[feature] == false or LEFT_OUT[feature] or outside and OutsideBlocked(db, feature) then return true end
-		feature, steps = MasterOf(feature), steps + 1
-	end
+	if db[feature] == false or LEFT_OUT[feature] or outside and OutsideBlocked(db, feature) then return true end
 	return false
 end
--- Whether node's feature (LOOK_FEATURE) is off, or held off by one it's under.
+-- Whether node's feature (LOOK_FEATURE) is off (its own switch).
 -- (outside: Allow outside CineMode asked too, as ns.Setting does.)
 local function FeatureHeld(db, node, outside)
 	local feature = LOOK_FEATURE[node]
