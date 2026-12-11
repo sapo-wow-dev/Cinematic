@@ -104,6 +104,110 @@ local function Visible(o)
 end
 F.Alpha, F.Visible, F.Scale = Alpha, Visible, Scale
 
+-- The animation groups playing (Play to Stop), and the lab's clock for them.
+F.anims = {}
+local function OrderSpans(group)
+	-- Each order's start and length (its longest delay + duration + end delay).
+	local spans, orders = {}, {}
+	for _, anim in ipairs(group._anims) do
+		local o = anim._order or 1
+		local len = (anim._delay or 0) + (anim._dur or 0) + (anim._endDelay or 0)
+		if not spans[o] then
+			spans[o] = 0
+			orders[#orders + 1] = o
+		end
+		spans[o] = math.max(spans[o], len)
+	end
+	table.sort(orders)
+	local starts, total = {}, 0
+	for _, o in ipairs(orders) do
+		starts[o] = total
+		total = total + spans[o]
+	end
+	return starts, total
+end
+-- Moves every playing group on by dt seconds. A group that ends (NONE) stops
+-- and its OnFinished runs.
+function F.StepAnimations(dt)
+	local done = {}
+	for group in pairs(F.anims) do
+		if not rawget(group, "_paused") then
+			local _, total = OrderSpans(group)
+			group._t = (group._t or 0) + dt
+			if (group._loop or "NONE") == "NONE" and group._t >= total then done[#done + 1] = group end
+		end
+	end
+	for _, group in ipairs(done) do
+		F.anims[group] = nil
+		group._t = 0
+		local fn = group._scripts and group._scripts.OnFinished
+		if fn then pcall(fn, group) end
+	end
+end
+local function Smoothed(p, how)
+	if how == "IN" then return p * p end
+	if how == "OUT" then return 1 - (1 - p) * (1 - p) end
+	if how == "IN_OUT" then return p < 0.5 and 2 * p * p or 1 - 2 * (1 - p) * (1 - p) end
+	return p
+end
+-- What o's playing groups do to it now: x, y offset (its own units), x, y
+-- scale, degrees turned, alpha times, the scale's origin ({ point, x, y });
+-- nil if none plays.
+-- (Only with F.playAnimations on, the Range Vision lab's: the Style and
+-- Menu Labs never step the clock, and drew what's under an animation as it
+-- rests; their shots and baselines stay as they were.)
+F.playAnimations = false
+function F.AnimOf(o)
+	if not F.playAnimations then return nil end
+	local groups = rawget(o, "_groups")
+	if not groups then return nil end
+	local tx, ty, sx, sy, deg, am, origin, any = 0, 0, 1, 1, 0, 1, nil, false
+	for _, group in ipairs(groups) do
+		if F.anims[group] then
+			any = true
+			local starts, total = OrderSpans(group)
+			local t = group._t or 0
+			if total > 0 then
+				if group._loop == "REPEAT" then
+					t = t % total
+				elseif group._loop == "BOUNCE" then
+					t = t % (2 * total)
+					if t > total then t = 2 * total - t end
+				else
+					t = math.min(t, total)
+				end
+			end
+			for _, anim in ipairs(group._anims) do
+				local from = starts[anim._order or 1] + (anim._delay or 0)
+				local dur = anim._dur or 0
+				local p = dur > 0 and math.max(0, math.min(1, (t - from) / dur)) or (t >= from and 1 or 0)
+				local s = Smoothed(p, anim._smooth)
+				local kind = anim._type
+				if kind == "Translation" then
+					tx, ty = tx + (anim._dx or 0) * s, ty + (anim._dy or 0) * s
+				elseif kind == "Scale" then
+					local a, b = anim._fromS or { 1, 1 }, anim._toS
+					if anim._byS then a, b = { 1, 1 }, anim._byS end
+					b = b or { 1, 1 }
+					sx = sx * (a[1] + (b[1] - a[1]) * s)
+					sy = sy * (a[2] + (b[2] - a[2]) * s)
+					origin = origin or anim._origin
+				elseif kind == "Rotation" then
+					deg = deg + (anim._deg or 0) * s
+					origin = origin or anim._origin
+				elseif kind == "Alpha" and t >= from then
+					-- (The latest started one says it: a later Alpha sets, not times.)
+					local a0 = anim._fromA or 1
+					local a1 = anim._toA or (a0 + (anim._changeA or 0))
+					am = a0 + (a1 - a0) * s
+				end
+			end
+		end
+	end
+	if not any then return nil end
+	return tx, ty, sx, sy, deg, am, origin
+end
+
 local Rect
 
 local function TextHeight(o)
@@ -666,6 +770,88 @@ function F.Install(wow)
 		return c[1], c[2], c[3], c[4]
 	end)
 
+	-- Lines (CreateLine): two ends, each a point of a frame, and a thickness.
+	-- Dump draws them as a "line" item. (The Range Vision lab's click line.)
+	local function LineEnd(self, key, point, relative, x, y)
+		if type(relative) == "number" then relative, x, y = rawget(self, "_parent"), relative, x end
+		self[key] = { tostring(point):upper(), relative or rawget(self, "_parent"), tonumber(x) or 0, tonumber(y) or 0 }
+	end
+	Set("SetStartPoint", function(self, point, relative, x, y) LineEnd(self, "_lineA", point, relative, x, y) end)
+	Set("SetEndPoint", function(self, point, relative, x, y) LineEnd(self, "_lineB", point, relative, x, y) end)
+	Set("SetThickness", function(self, px) self._thick = px end)
+	Set("GetThickness", function(self) return rawget(self, "_thick") or 1 end)
+
+	-- Animation groups, played on the lab's clock (F.StepAnimations): their
+	-- Translation, Scale, Rotation and Alpha, in order, with delays, smoothing
+	-- and looping as the game's do. What a group does now is read by Dump
+	-- (F.AnimOf), drawn over the region's own place: like the game, it never
+	-- moves the layout. Off the clock (no F.StepAnimations), nothing moves.
+	local function Kind(self) return rawget(self, "_kind") end
+	Set("CreateAnimationGroup", function(self)
+		local group = NewObject("AnimationGroup", nil, self)
+		group._owner, group._anims, group._loop, group._t, group._dir = self, {}, "NONE", 0, 1
+		local list = rawget(self, "_groups")
+		if not list then
+			list = {}
+			self._groups = list
+		end
+		list[#list + 1] = group
+		return group
+	end)
+	local frameSetScale, frameCreateAnimation = M.SetScale, M.CreateAnimation
+	Set("CreateAnimation", function(self, kind)
+		if Kind(self) ~= "AnimationGroup" then return frameCreateAnimation(self, kind) end
+		local anim = NewObject("Animation", nil, self)
+		anim._type, anim._dur, anim._order, anim._delay, anim._endDelay = tostring(kind), 0, 1, 0, 0
+		anim._group = self
+		self._anims[#self._anims + 1] = anim
+		return anim
+	end)
+	Set("SetLooping", function(self, how) self._loop = how or "NONE" end)
+	Set("GetLooping", function(self) return rawget(self, "_loop") or "NONE" end)
+	Set("Play", function(self)
+		if Kind(self) ~= "AnimationGroup" then return end
+		if not F.anims[self] then
+			self._t, self._dir = 0, 1
+			F.anims[self] = true
+		end
+		self._paused = nil
+	end)
+	Set("Stop", function(self)
+		if Kind(self) ~= "AnimationGroup" then return end
+		F.anims[self] = nil
+		self._t, self._paused = 0, nil
+	end)
+	Set("Pause", function(self) self._paused = true end)
+	Set("Finish", function(self) F.anims[self] = nil end)
+	Set("IsPlaying", function(self) return F.anims[self] == true and not rawget(self, "_paused") end)
+	Set("IsPaused", function(self) return rawget(self, "_paused") == true end)
+	Set("GetAnimations", function(self) return unpack(rawget(self, "_anims") or {}) end)
+	Set("SetDuration", function(self, s) self._dur = s end)
+	Set("GetDuration", function(self) return rawget(self, "_dur") or 0 end)
+	Set("SetOrder", function(self, n) self._order = n end)
+	Set("SetStartDelay", function(self, s) self._delay = s end)
+	Set("SetEndDelay", function(self, s) self._endDelay = s end)
+	Set("SetSmoothing", function(self, how) self._smooth = how end)
+	Set("SetOffset", function(self, x, y) self._dx, self._dy = x, y end)
+	Set("SetDegrees", function(self, d) self._deg = d end)
+	Set("SetRadians", function(self, r) self._deg = math.deg(r) end)
+	Set("SetOrigin", function(self, point, x, y) self._origin = { tostring(point):upper(), x or 0, y or 0 } end)
+	Set("SetFromAlpha", function(self, a) self._fromA = a end)
+	Set("SetToAlpha", function(self, a) self._toA = a end)
+	Set("SetChange", function(self, a) self._changeA = a end)
+	Set("SetScaleTo", function(self, x, y) self._toS = { x, y or x } end)
+	Set("SetScaleFrom", function(self, x, y) self._fromS = { x, y or x } end)
+	Set("SetFromScale", function(self, x, y) self._fromS = { x, y or x } end)
+	Set("SetToScale", function(self, x, y) self._toS = { x, y or x } end)
+	Set("SetScale", function(self, x, y)
+		if Kind(self) == "Animation" then
+			self._byS = { x, y or x }
+			return
+		end
+		return frameSetScale(self, x)
+	end)
+
 	-- Font objects and the things the stand-in's stub would swallow.
 	for name, info in pairs(FONTS) do
 		local object = NewObject("Font", name)
@@ -741,16 +927,67 @@ function F.Dump(root)
 		end
 		return box
 	end
-	local function Emit(region, clip, strata, level)
+	-- (Each region's id, the same from dump to dump: the Range Vision lab
+	-- follows a piece from frame to frame. tag: a name the caller gave it.)
+	local function Ident(region, item)
+		local id = rawget(region, "_labId")
+		if not id then
+			F.lastId = (F.lastId or 0) + 1
+			id = F.lastId
+			region._labId = id
+		end
+		item.id = id
+		item.tag = rawget(region, "_labTag")
+	end
+	-- A point of a frame, from the dump's root's top left, y down.
+	local function PointOf(frame, point, x, y)
+		local l, b, w, h = Rect(frame)
+		if not l then return nil end
+		local s = Scale(frame)
+		return l + w * PX[point] + x * s - rl, Top(b + h * PY[point] + y * s)
+	end
+	local function Emit(region, clip, strata, level, move)
 		if rawget(region, "_isMask") or region._layer == "HIGHLIGHT" then return end
 		if rawget(region, "_shown") == false then return end
+		if rawget(region, "_isLine") then
+			local A, B = rawget(region, "_lineA"), rawget(region, "_lineB")
+			local alpha = Alpha(region) * (move and move[3] or 1)
+			if not (A and B) or alpha <= 0.002 then return end
+			local x1, y1 = PointOf(A[2], A[1], A[3], A[4])
+			local x2, y2 = PointOf(B[2], B[1], B[3], B[4])
+			if not (x1 and x2) then return end
+			seq = seq + 1
+			local item = { k = "line", x1 = x1, y1 = y1, x2 = x2, y2 = y2, thick = (rawget(region, "_thick") or 1) * Scale(region),
+				a = alpha, clip = clip, file = rawget(region, "_file"), vc = rawget(region, "_vc"), blend = rawget(region, "_blend"),
+				x = math.min(x1, x2), y = math.min(y1, y2), w = math.abs(x2 - x1), h = math.abs(y2 - y1),
+				z = { strata, level, LAYER[region._layer] or 3, region._sub or 0, seq } }
+			Ident(region, item)
+			items[#items + 1] = item
+			return
+		end
 		local l, b, w, h = Rect(region)
 		if not l or w <= 0 or h <= 0 then return end
 		local alpha = Alpha(region)
-		if alpha <= 0.002 then return end
+		-- (Its animations, and its frames': drawn moved, as the game draws them.)
+		local s = Scale(region)
+		if move then
+			l, b = l + move[1] * s, b + move[2] * s
+			alpha = alpha * move[3]
+		end
+		local tx, ty, sx, sy, deg, am, origin = F.AnimOf(region)
+		if tx then
+			local o = origin or { "CENTER", 0, 0 }
+			local ox, oy = l + w * PX[o[1]] + o[2] * s, b + h * PY[o[1]] + o[3] * s
+			l, b, w, h = ox + (l - ox) * sx, oy + (b - oy) * sy, w * sx, h * sy
+			l, b = l + tx * s, b + ty * s
+			alpha = alpha * am
+		end
+		if alpha <= 0.002 or w <= 0 or h <= 0 then return end
 		seq = seq + 1
 		local item = { x = l - rl, y = Top(b + h), w = w, h = h, a = alpha, clip = clip,
 			z = { strata, level, LAYER[region._layer] or 3, region._sub or 0, seq } }
+		Ident(region, item)
+		if deg and deg ~= 0 then item.turn = math.rad(deg) end
 		local get = function(key) return rawget(region, key) end
 		if region._kind == "FontString" then
 			local text = get("_text")
@@ -807,8 +1044,11 @@ function F.Dump(root)
 		items[#items + 1] = item
 	end
 	local SKIP = { Texture = true, FontString = true, AnimationGroup = true, Animation = true }
-	local function Walk(frame, clip, strata, level)
+	local function Walk(frame, clip, strata, level, move)
 		if rawget(frame, "_shown") == false or rawget(frame, "_alpha") == 0 then return end
+		-- (A frame's own animations move all it holds: its offset and alpha.)
+		local tx, ty, _, _, _, am = F.AnimOf(frame)
+		if tx then move = { (move and move[1] or 0) + tx, (move and move[2] or 0) + ty, (move and move[3] or 1) * am } end
 		strata = STRATA[rawget(frame, "_strata") or ""] or strata
 		-- (The frame's own level, as the game works it out: one set by
 		-- SetFrameLevel(parent:GetFrameLevel()) was compared with levels
@@ -827,9 +1067,9 @@ function F.Dump(root)
 					z = { strata, level, 0, 0, seq } }
 			end
 		end
-		for _, region in ipairs(frame._regions or {}) do Emit(region, inner, strata, level) end
+		for _, region in ipairs(frame._regions or {}) do Emit(region, inner, strata, level, move) end
 		for _, child in ipairs(frame._children or {}) do
-			if not SKIP[child._kind] then Walk(child, inner, strata, level) end
+			if not SKIP[child._kind] then Walk(child, inner, strata, level, move) end
 		end
 	end
 	Walk(root, nil, 3, 0)

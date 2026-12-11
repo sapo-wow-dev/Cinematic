@@ -108,3 +108,44 @@ What it can't show:
 - The window's art is a plain stand-in, and the left list is drawn from the categories, not the game's list.
 - Clicks, scrolling, drop-downs, hover and anything in a fight are the game's. Card Settings doesn't open by its own
   name (it's a tab of Card Vision, drawn there).
+
+## The Range Vision lab
+
+Range Vision's looks played over time, offline: every look, and each of its art choices, run by its own preview code
+(`ns.RangeLookPreview`, the same draws as the live looks) through scenes, 60 frames a second, with their animation
+groups played. A player page shows each scene (play, slow motion, frame steps, a motion trail, each piece's place,
+size, opacity and turn over time), and a check reports what's hard to see by eye.
+
+```bash
+python Tools/style-lab/build.py forever --range            # every look
+python Tools/style-lab/build.py forever --range beacon     # only the looks whose id has "beacon"
+```
+
+That writes `Tools/style-lab/out/range-lab.html` (~17 MB: serve it with the `style-lab` server; a one-look build is
+small enough to open as a file). `#look=<id>&scene=<id>&t=<seconds>` links a moment.
+
+Scenes: Walk in (3, 2, 1 steps, in range), Leave and come back, Flicker at the edge (in and out within 0.2 s, as the
+range answer does at the edge), and for the click looks One click, Three quick clicks, Click then in range. The nameplate
+beacon also runs on a live plate's layout (lifted by its name's height + 3, as Hang reads a real plate's name).
+
+The check, per piece, frame to frame:
+
+- **pop**: opacity jumps over 0.3 in one frame (pops in, cuts out).
+- **jump**: moves far more in one frame than it was moving.
+- **size**, **turn**: grows or shrinks over 20%, or turns over 25 degrees, in one frame.
+- **restart**: goes back the way it came; at a later click, the one in flight started over.
+- **overlap**: a nameplate look over the bar or the name.
+- **seam**: a looping animation that doesn't end where it starts (it jumps each time round).
+- **Coming into range**: what each piece does from the moment you come in (cut at once, a fade, motion).
+
+`build.py --range` compares the findings (look, scene, kind, part: no times) with `range-baseline-<client>.txt` and
+exits 1 on a new one; `--update` saves this run's.
+
+How it works: `frames.lua` plays animation groups on the lab's clock (`F.StepAnimations`, order, delays, smoothing,
+REPEAT and BOUNCE; drawn over the piece's own place, as the game does) and draws Lines; only with
+`F.playAnimations` on, so the Style and Menu Labs are as before. `range_dump.lua` drives the preview through
+`stage:LabDrive(walk)` and `stage:LabClick()`, tags the rig's pieces by name and runs the check.
+
+What it can't show: the game's art is a drawn stand-in (`range_art` in `build.py`), its shape and rough color, not
+its padding or exact size (atlases read 64 x 64 here), so overlaps of the game's art are near, not exact. Smoothing
+curves are near the game's. The camera's looks (Breathe, Lean) and Self highlight are the game's own drawing.

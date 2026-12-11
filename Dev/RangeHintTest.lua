@@ -3185,24 +3185,52 @@ ns.TestKit.Define({
 						("%s: the Test draws a beam on its way (%d pieces lit, its core up to %.1f px)"):format(shape, Lit(), most))
 				end
 				r:Shot("Click line, " .. shape .. ": on its way to you (held at 0.2 s)")
-				if shape ~= "tracer" then
-					pinAt = 0.35 + 0.12
-					r:Sleep(0.15)
-					local hit, flash = F.clickHit:GetAlpha(), F.clickFlash:GetAlpha()
-					-- (Run q4eec: alpha alone passed while the ring was ~40 px and the
-					-- flash lost on bright ground: its size checked too, UI pixels.)
-					local hitW, flashW = F.clickHit:GetWidth(), F.clickFlash:GetWidth()
-					r:Verdict(hit > 0.3 and flash > 0.2 and hitW >= 70 and flashW >= 120,
-						("%s: lands under you, a ring and a flash big enough to see (ring %.2f at %.0f px, flash %.2f at %.0f px)")
-						:format(shape, hit, hitW, flash, flashW))
-					r:Shot("Click line, " .. shape .. ": landing under you (held)")
-				end
+				-- (Every shape lands since 2026-12-11, the tracer too at 0.6 the
+				-- size: its head went out at once, the user "some dont have a good
+				-- landing".)
+				pinAt = 0.35 + 0.12
+				r:Sleep(0.15)
+				local hit, flash = F.clickHit:GetAlpha(), F.clickFlash:GetAlpha()
+				-- (Run q4eec: alpha alone passed while the ring was ~40 px and the
+				-- flash lost on bright ground: its size checked too, UI pixels.)
+				local hitW, flashW = F.clickHit:GetWidth(), F.clickFlash:GetWidth()
+				local small = shape == "tracer" and 0.6 or 1
+				r:Verdict(hit > 0.3 and flash > 0.2 and hitW >= 70 * small and flashW >= 120 * small,
+					("%s: lands under you, a ring and a flash big enough to see (ring %.2f at %.0f px, flash %.2f at %.0f px)")
+					:format(shape, hit, hitW, flash, flashW))
+				r:Shot("Click line, " .. shape .. ": landing under you (held)")
 				pinAt = nil
 				r:Sleep(1.2)
 				r:Verdict(RL.ClickState() == nil and Left() == 0, ("%s: all of it gone after (%d parts left on)"):format(
 					shape, Left()))
 			end
 			pin:SetScript("OnUpdate", nil)
+			-- Each click its own line (the user 2026-12-11: "multiple clicks
+			-- restart the animation", "Own line each click"): three Tests 0.12 s
+			-- apart, three lines at once on the screen, the first flying on.
+			r:Set("rangeLookClick", "tracer")
+			if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
+			RL.ClickTest()
+			r:Sleep(0.12)
+			local first = RL.ClickState()
+			local firstAge = first and first.age or -1
+			RL.ClickTest()
+			r:Sleep(0.12)
+			RL.ClickTest()
+			r:Sleep(0.05)
+			local more = RL.Rig().clickMore
+			local otherLit = 0
+			for _, slot in ipairs(more or {}) do
+				for _, seg in ipairs(slot.clickBeams or {}) do
+					if seg.core:IsVisible() and seg.core:GetAlpha() > 0.3 then otherLit = otherLit + 1 break end
+				end
+			end
+			r:Verdict(RL.ClicksInFlight() == 3 and RL.ClickState() == first and first and first.age > firstAge and otherLit == 2,
+				("three quick clicks: three lines on the screen, the first flying on (%d in flight, %d other lines lit, first age %.2f from %.2f)")
+				:format(RL.ClicksInFlight(), otherLit, first and first.age or -1, firstAge))
+			r:Shot("Click line, tracer: three quick clicks, three lines")
+			r:Sleep(1.4)
+			r:Verdict(RL.ClicksInFlight() == 0, ("three lines: all gone after (%d in flight)"):format(RL.ClicksInFlight()))
 		end },
 		{ key = "clickdead", title = "Click line: clicking a dead mob draws no line", run = function(r)
 			local RL = ns.RangeLooks
@@ -4253,11 +4281,14 @@ ns.TestKit.Define({
 			if not (RL and ns.RangeLookPreview and ns.RangeLookGameArt) then return r:Skip("Range Vision not loaded (Visions left out)") end
 			local function Ready()
 				local plate = C_NamePlate.GetNamePlateForUnit("target")
+				-- (A mob, not fighting: run q430a took a PvP player mid-fight with
+				-- a viper, lost at the 3rd look of 9.)
 				return UnitExists("target") and UnitCanAttack("player", "target") and not UnitIsDead("target")
+					and not UnitIsPlayer("target") and not UnitAffectingCombat("target")
 					and not (UnitIsTapDenied and UnitIsTapDenied("target"))
 					and plate ~= nil and (not ns.Reachable or ns.Reachable(plate)) and "ok"
 			end
-			r:WaitFor("Target a living enemy nobody else is fighting (don't attack), with its nameplate on screen. About a minute of shots follows, nothing more to do.",
+			r:WaitFor("Target a living enemy MOB (not a player) nobody is fighting (don't attack), with its nameplate on screen. About a minute of shots follows, nothing more to do.",
 				{ handsOff = Ready() and true or nil, check = Ready })
 			local guid = UnitGUID("target")
 			r:Set("handleRangeHint", true)
@@ -4296,6 +4327,13 @@ ns.TestKit.Define({
 				end
 				r:Verdict(lit and moving ~= "false", ("%s, Art %s: lit on the plate (alpha %.2f, texture %s), motion playing %s"):format(
 					id, art, tex:GetAlpha(), tostring(tex:GetTexture()), moving))
+				if id == "Beacon" and art == "ring" then
+					-- (Over the plate's name since 2026-12-11: the name's height + 3,
+					-- read in Hang; 0 = the name not read, sitting on the bar's top.
+					-- The user: "the beacon ring overlaps the nameplate a bit".)
+					local lift = RL.Rig() and RL.Rig().beaconLift or -1
+					r:Verdict(lift > 3, ("Beacon: lifted over the plate's name (%s px; 0 = the name not read)"):format(tostring(lift)))
+				end
 				r:Shot(("plate look %s %s, 3 steps out"):format(id, art))
 				-- (Into range: the walk's last stop, 4.2 s to 6.8 s. Shut (the
 				-- flash), landed, faded: gone before the walk ends. Run qc4e3

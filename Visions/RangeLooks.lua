@@ -392,6 +392,7 @@ local function NewState()
 	-- halo's, Under you's arrival; flash: the plate's.)
 	return { target = 0, kOf = {}, maxSteps = 1, wasIn = nil, rippleYou = 0, flash = 0, flashYou = 0, pulseIn = 0,
 		rippleYouLen = RIPPLE_TIME, flashLen = FLASH_TIME, reticle = 0, reticleLen = 1, has = true, shownK = 1,
+		rippleQueued = false,
 		retTop = 0, retLock = 0, retLockV = 0, retGlow = 0 }
 end
 local live = NewState()
@@ -495,6 +496,11 @@ local function Advance(st, elapsed, ids)
 		end
 	end
 	st.rippleYou = math.max(0, st.rippleYou - elapsed)
+	if st.rippleQueued and st.rippleYou == 0 then -- (the arrival's ring, after the pulse's: Arrive)
+		st.rippleQueued = false
+		st.rippleYou = st.rippleYouLen
+		moving = true
+	end
 	st.pulseIn = math.max(0, st.pulseIn - elapsed)
 	st.flash = math.max(0, st.flash - elapsed)
 	st.flashYou = math.max(0, st.flashYou - elapsed)
@@ -513,13 +519,24 @@ end
 local function Arrive(st, place)
 	st.flashLen = FLASH_TIME * oneShotScale
 	if place == nil or place == "You" then
-		st.rippleYouLen = Num("RippleYou", "Length", 0.2) * oneShotScale
-		st.rippleYou, st.flashYou = st.rippleYouLen, st.flashLen
+		-- (A pulse's ring still going out: past its first half, the arrival's
+		-- ring waits for it (Advance starts it); in its first half, it is the
+		-- arrival's. Started over, it snapped back small: Range Vision lab
+		-- 2026-12-11, scene leave.)
+		local len = Num("RippleYou", "Length", 0.2) * oneShotScale
+		if st.rippleYou > 0 then
+			st.rippleQueued = st.rippleYou < st.rippleYouLen * 0.5
+		else
+			st.rippleYouLen, st.rippleYou = len, len
+		end
+		-- (A flash still running (in, out and in again at the edge): it runs on,
+		-- not started over: its swell dropped back in one frame, the lab's scene edge.)
+		if st.flashYou <= 0 then st.flashYou = st.flashLen end
 		st.pulseIn = 0
 		st.reticleLen = ReticleLen()
 		st.reticle = st.reticleLen
 	end
-	if place == nil or place == "Plate" then st.flash = st.flashLen end
+	if (place == nil or place == "Plate") and st.flash <= 0 then st.flash = st.flashLen end
 end
 -- The ripple while out of range (the user 2026-12-05: "pulse while out, once
 -- in"): a ring each time the last is done and its gap has passed, the gap
@@ -788,7 +805,8 @@ local function DrawRipple(rings, left, length, id, start, alpha, r, g, b, flat)
 			local w = start + p * Num(id, "Size", 20)
 			t:SetSize(w, w * flat)
 			t:SetVertexColor(r, g, b)
-			t:SetAlpha((1 - p) * alpha * Num(id, "Alpha", 0, 1))
+			-- (In over its first 8%: it popped in at full, Range Vision lab 2026-12-11.)
+			t:SetAlpha(math.min(1, p / 0.08) * (1 - p) * alpha * Num(id, "Alpha", 0, 1))
 		else
 			t:SetAlpha(0)
 		end
@@ -805,16 +823,37 @@ local function Run(group, on)
 end
 -- A look's alpha (the plate's, March's, Halo's): full while out of range;
 -- as you come in, what's left of the flash (flashes) and of its fade back.
+-- (Out of range: up with its steps' easing over its Fade, never at once. It
+-- popped in, 0 to full in one frame, each time you left range: Range Vision
+-- lab, scene leave, 2026-12-11.)
 local function LookAlpha(st, id, outNow, flashes)
 	local k = K(st, id)
 	local flash = id == "Halo" and st.flashYou or st.flash
-	local a = outNow and 1 or (flashes and math.max(0, flash / math.max(0.01, st.flashLen)) or 0)
+	-- (What's left of the arrival's flash stays under it either way: out again
+	-- right after coming in, it dropped from the flash's to the steps' in one
+	-- frame, the lab's scene edge.)
+	local left = flashes and math.max(0, flash / math.max(0.01, st.flashLen)) or 0
+	local a = outNow and math.max(math.min(1, k), left) or left
 	if not outNow and k > 0.01 then a = math.max(a, math.min(1, k)) end
 	return a, k
 end
 -- March's and Halo's code, one table (this file's function is at Lua 5.1's
 -- 200 locals: each of these its own local passed it).
 local YouArt = {}
+-- The arrival flash's swell (0 to 1): 0 as you come in, its most a quarter
+-- of the way through, 0 again at its end. (Was 1 at once and down from
+-- there: the arrows and the halo grew a quarter in one frame, Range Vision
+-- lab 2026-12-11.)
+function YouArt.Swell(flash, len)
+	if flash <= 0 then return 0 end
+	return math.sin(math.pi * math.sqrt(Clamp01(1 - flash / math.max(0.01, len))))
+end
+-- Steps eased (k) as a place: each step's move smoothed at both ends, not
+-- started and stopped at full speed (the arrows' and brackets' gap).
+function YouArt.Eased(k)
+	local whole = math.floor(k)
+	return whole + Smooth(k - whole)
+end
 -- The game's art on t: its sheet, its coords (turned a quarter left for art
 -- that points right, up = true: the 8-number SetTexCoord), its blend.
 function YouArt.Paint(t, art)
@@ -957,18 +996,27 @@ function YouArt.HaloMotion(t, kind)
 	if group then return group end
 	group = t:CreateAnimationGroup()
 	if kind == "echo" then
+		-- (In on the ring first, then out from it: it popped in at full each
+		-- time round, Range Vision lab 2026-12-11.)
 		group:SetLooping("REPEAT")
+		local show = group:CreateAnimation("Alpha")
+		show:SetFromAlpha(0)
+		show:SetToAlpha(0.8)
+		show:SetDuration(0.12)
+		show:SetOrder(1)
 		local grow = group:CreateAnimation("Scale")
 		if grow.SetScaleTo then grow:SetScaleTo(1.7, 1.7) else grow:SetScale(1.7, 1.7) end
 		grow:SetDuration(1.0)
 		grow:SetSmoothing("OUT")
 		grow:SetOrigin("CENTER", 0, 0)
+		grow:SetOrder(2)
 		local fade = group:CreateAnimation("Alpha")
 		fade:SetFromAlpha(0.8)
 		fade:SetToAlpha(0)
 		fade:SetDuration(1.0)
 		fade:SetSmoothing("OUT")
 		fade:SetEndDelay(0.35)
+		fade:SetOrder(2)
 	else -- pulse
 		group:SetLooping("BOUNCE")
 		local pulse = group:CreateAnimation("Scale")
@@ -1003,7 +1051,7 @@ function YouArt.Halo(rig, st, alpha, r, g, b, outNow, on)
 		YouArt.Paint(echo, art)
 		rig.haloArt = art
 	end
-	local flash = outNow and 0 or math.max(0, st.flashYou / math.max(0.01, st.flashLen))
+	local flash = YouArt.Swell(st.flashYou, st.flashLen) -- (out again mid-swell: it runs out, no drop)
 	local w = (HALO.px * Num("Halo", "Size", 0.3, 3) + k * Num("Halo", "Grow", 0, 40)) * (1 + 0.25 * flash)
 	local rise = Num("Halo", "Rise", -80, 80)
 	local cr, cg, cb = 1, 1, 1
@@ -1015,7 +1063,9 @@ function YouArt.Halo(rig, st, alpha, r, g, b, outNow, on)
 		t:SetVertexColor(cr, cg, cb)
 	end
 	rig.halo:SetAlpha(a * alpha * Num("Halo", "Alpha", 0, 1))
-	local out = art and outNow and a > 0 and alpha > 0 and true or false
+	-- (Its motion plays on while it fades as you come in, stopped once it's
+	-- gone: stopped at once it snapped back, Range Vision lab 2026-12-11.)
+	local out = art and a > 0 and alpha > 0 and true or false
 	local moving = out and S("Halo", "Motion") and true or false
 	local spinning = out and art.spins and S("Halo", "Spin") and true or false
 	YouArt.Spin(rig, spinning)
@@ -1264,17 +1314,20 @@ local function BeaconMotion(t, kind)
 		turn:SetDuration(4)
 		turn:SetOrigin("CENTER", 0, 0)
 	elseif kind == "spin" then
-		-- (Turned on its upright: squeezed thin and back, as if it spun.)
+		-- (Turned on its upright: squeezed thin and back, as if it spun. As a
+		-- turn shows it: slow at its widest, quick through its edge (IN out,
+		-- the bounce back the same mirrored). It eased at both ends before and
+		-- hung thin, the user 2026-12-11 "looks odd", Range Vision lab.)
 		group:SetLooping("BOUNCE")
 		local spin = group:CreateAnimation("Scale")
-		if spin.SetScaleTo then spin:SetScaleTo(0.12, 1) else spin:SetScale(0.12, 1) end
-		spin:SetDuration(0.7)
-		spin:SetSmoothing("IN_OUT")
+		if spin.SetScaleTo then spin:SetScaleTo(0.04, 1) else spin:SetScale(0.04, 1) end
+		spin:SetDuration(0.55)
+		spin:SetSmoothing("IN")
 		spin:SetOrigin("CENTER", 0, 0)
 	elseif kind == "bob" then
 		group:SetLooping("BOUNCE")
 		local bob = group:CreateAnimation("Translation")
-		bob:SetOffset(0, -5)
+		bob:SetOffset(0, 5) -- (up from where it sits: down, it dipped into the name, Range Vision lab 2026-12-11)
 		bob:SetDuration(0.45)
 		bob:SetSmoothing("IN_OUT")
 	else -- pulse
@@ -1283,7 +1336,7 @@ local function BeaconMotion(t, kind)
 		if pulse.SetScaleTo then pulse:SetScaleTo(1.25, 1.25) else pulse:SetScale(1.25, 1.25) end
 		pulse:SetDuration(0.5)
 		pulse:SetSmoothing("IN_OUT")
-		pulse:SetOrigin("CENTER", 0, 0)
+		pulse:SetOrigin("BOTTOM", 0, 0) -- (grows up from its foot: from its middle it reached into the name)
 	end
 	t.motions[kind] = group
 	return group
@@ -1316,10 +1369,14 @@ local function DrawArrows(rig, st, alpha, r, g, b, outNow, on)
 	local h = (rig.barH or 12) + 16
 	h = h * Num("Arrows", "Size", 0.3, 3) * (art and art.scale or 1)
 	local w = art and h * art.w / math.max(1, art.h) or h
-	-- (Snapping shut: a little bigger for the flash, back as it fades.)
-	local grow = outNow and 1 or 1 + 0.25 * math.max(0, st.flash / math.max(0.01, st.flashLen))
-	local out = 2 + k * Num("Arrows", "Gap", 0)
-	local nudge = outNow and a > 0 and alpha > 0 and S("Arrows", "Nudge") and true or false
+	-- (Snapping shut: a little bigger for the flash, swelling and back as it
+	-- fades. Each step's move eased at both ends. The nudge plays on while
+	-- they fade, stopped once gone: Range Vision lab 2026-12-11.)
+	local grow = 1 + 0.25 * YouArt.Swell(st.flash, st.flashLen) -- (out again mid-swell: it runs out, no drop)
+	-- (The swell grows outward, away from the bar: from its middle it reached
+	-- 2 px into the bar and name, the lab's scene walk.)
+	local out = 2 + YouArt.Eased(k) * Num("Arrows", "Gap", 0) + (grow - 1) * w * 0.5
+	local nudge = a > 0 and alpha > 0 and S("Arrows", "Nudge") and true or false
 	for i, t in ipairs(ends) do
 		local sx = i == 1 and -1 or 1
 		if art and rig.endsArt ~= art then
@@ -1366,9 +1423,11 @@ local function DrawBeacon(rig, st, alpha, r, g, b, outNow, on)
 		local s = size / math.max(art.w, art.h)
 		w, h = art.w * s, art.h * s
 	end
-	-- (Landing: from its Rise down onto the plate's top as the flash runs out.)
+	-- (Landing: from its Rise down onto the plate's top as the flash runs out,
+	-- eased. It went a quarter of its height into the bar, over the plate,
+	-- Range Vision lab 2026-12-11.)
 	local rise = Num("Beacon", "Rise", -20, 80)
-	if not outNow and land then rise = rise * math.max(0, st.flash / math.max(0.01, st.flashLen)) - 0.25 * h * (1 - math.max(0, st.flash / math.max(0.01, st.flashLen))) end
+	if not outNow and land then rise = rise * Smooth(Clamp01(st.flash / math.max(0.01, st.flashLen))) end
 	t:ClearAllPoints()
 	t:SetSize(w, h)
 	t:SetPoint("BOTTOM", rig.plate, "TOP", 0, rise + (rig.beaconLift or 0))
@@ -1376,8 +1435,11 @@ local function DrawBeacon(rig, st, alpha, r, g, b, outNow, on)
 	if S("Beacon", "Tint") then cr, cg, cb = LookColor("Beacon", r, g, b) end
 	t:SetVertexColor(cr, cg, cb)
 	t:SetAlpha(a * alpha * Num("Beacon", "Alpha", 0, 1))
+	-- (Its motion plays on while it lands and fades, stopped once it's gone:
+	-- stopped at once the ring turned back and the diamond sprang wide in one
+	-- frame, Range Vision lab 2026-12-11.)
 	if art and art.motion then
-		Run(BeaconMotion(t, art.motion), outNow and a > 0 and alpha > 0 and S("Beacon", "Motion") and true or false)
+		Run(BeaconMotion(t, art.motion), a > 0 and alpha > 0 and S("Beacon", "Motion") and true or false)
 	end
 end
 
@@ -1393,7 +1455,7 @@ function DrawPlate(rig, st, want, alpha, r, g, b, outNow)
 		local kb = K(st, "Brackets")
 		if brackets then
 			bracketA = LookAlpha(st, "Brackets", outNow, S("Brackets", "Shut"))
-			PlaceCorners(rig, kb * Num("Brackets", "Gap", 0))
+			PlaceCorners(rig, YouArt.Eased(kb) * Num("Brackets", "Gap", 0)) -- (each step eased at both ends)
 		end
 		local cr, cg, cb = LookColor("Brackets", r, g, b)
 		local _, own = BracketArt()
@@ -1732,7 +1794,9 @@ local function DrawBeam(rig, click, shape, on, speed, tail, x0, y0, dx, dy, angl
 			ray:SetAlpha(0)
 		end
 	end
-	Land(rig, click, on and shape == "bolt", speed, x0 + dx, y0 + dy, size, a, cr, cg, cb)
+	-- (The tracer lands too, smaller: its head went out at once as it reached
+	-- you, the user 2026-12-11 "some dont have a good landing", Range Vision lab.)
+	Land(rig, click, on, speed, x0 + dx, y0 + dy, shape == "bolt" and size or size * 0.6, a, cr, cg, cb)
 end
 
 -- The lightning (rebuilt 2026-12-05, the user: "would like to make this one
@@ -1873,7 +1937,10 @@ local function DrawLightning(rig, click, on, speed, x0, y0, dx, dy, size, a, cr,
 	rig.clickRays[2]:SetAlpha(0)
 	Land(rig, click, on, speed, x0 + dx, y0 + dy, size, a, cr, cg, cb)
 end
-local function DrawClick(rig, st, want, alpha, r, g, b)
+-- One click's line and ring. rig: the rig itself (the first click) or one of
+-- its rig.clickMore (each with the rig's layer, you and live, and its own
+-- pieces: ClickBeam makes them on it).
+local function DrawClickOne(rig, st, want, alpha, r, g, b)
 	local click = rig.click
 	if not click and not rig.clickLit then return end -- (nothing flying, nothing left to clear)
 	local speed, tail = Num("Click", "Speed", 0.1, 2), Num("Click", "Tail", 0.05, 1)
@@ -1887,7 +1954,7 @@ local function DrawClick(rig, st, want, alpha, r, g, b)
 	-- page shows a line to style.)
 	if not rig.live and not BEAM_SEGS[shape] then shape = "tracer" end
 	if not (BEAM_SEGS[shape] and ClickBeam(rig)) then wantLine = false end
-	local lands = wantLine and (shape == "bolt" or shape == "lightning")
+	local lands = wantLine and BEAM_SEGS[shape] ~= nil -- (every shape lands, the tracer too since 2026-12-11)
 	local done = math.max(wantLine and speed * (1 + tail) + 0.08 or 0, lands and speed + HIT_FOR + 0.08 or 0,
 		wantRing and ringFor + 0.08 or 0)
 	if not click or not (wantRing or wantLine) or click.age >= done then
@@ -1972,6 +2039,93 @@ local function DrawClick(rig, st, want, alpha, r, g, b)
 	ring:SetSize(w, w)
 	ring:SetVertexColor(rr, rg, rb)
 	ring:SetAlpha(alpha * Num("ClickRing", "Alpha", 0, 1) * (1 - p))
+end
+
+-- Each click its own line and ring (the user 2026-12-11: "multiple clicks
+-- restart the animation"; picked "own line each click"; Range Vision lab,
+-- Tools/style-lab/range_dump.lua scene clicks). The first on the rig itself
+-- (rig.click, as before: the tests read its pieces), up to CLICKS_MOST - 1
+-- more in rig.clickMore, made the first time two fly at once. All of them
+-- busy: the oldest gives way.
+-- Cost: per click, one table (as before); per frame while any flies, the
+-- same draw per click in flight; at rest nothing.
+local CLICKS_MOST = 3
+local function AddClick(rig, click)
+	if not rig.click then
+		rig.click = click
+		return
+	end
+	local more = rig.clickMore
+	if not more then
+		more = {}
+		rig.clickMore = more
+	end
+	local oldest, oldestAge = rig, rig.click.age
+	for i = 1, CLICKS_MOST - 1 do
+		local slot = more[i]
+		if not slot then
+			slot = { clickLayer = rig.clickLayer, you = rig.you, live = rig.live }
+			slot.clickRing = Pair(rig.clickLayer:CreateTexture(nil, "OVERLAY"))
+			slot.clickRing:SetTexture(RING.bold)
+			slot.clickRing:SetAlpha(0)
+			more[i] = slot
+		end
+		if not slot.click then
+			slot.click = click
+			return
+		end
+		if slot.click.age > oldestAge then oldest, oldestAge = slot, slot.click.age end
+	end
+	oldest.click = click
+end
+-- Every click in flight on by elapsed; whether any flies.
+local function ClicksAge(rig, elapsed)
+	local any = false
+	if rig.click then
+		rig.click.age = rig.click.age + elapsed
+		any = true
+	end
+	local more = rig.clickMore
+	if more then
+		for i = 1, #more do
+			local c = more[i].click
+			if c then
+				c.age = c.age + elapsed
+				any = true
+			end
+		end
+	end
+	return any
+end
+local function ClicksFlying(rig)
+	if rig.click then return true end
+	local more = rig.clickMore
+	if more then
+		for i = 1, #more do
+			if more[i].click then return true end
+		end
+	end
+	return false
+end
+-- None in flight; hide: every piece cleared now (else the next draw clears them).
+local function ClicksOff(rig, hide)
+	rig.click = nil
+	for _, slot in ipairs(rig.clickMore or NONE) do slot.click = nil end
+	if not hide then return end
+	local more = rig.clickMore or NONE
+	for i = 0, #more do
+		local slot = i == 0 and rig or more[i]
+		slot.clickRing:SetAlpha(0)
+		if slot.clickBeams then HideBeam(slot) end
+		slot.clickLit = false
+	end
+end
+local function DrawClick(rig, st, want, alpha, r, g, b)
+	DrawClickOne(rig, st, want, alpha, r, g, b)
+	local more = rig.clickMore
+	if more then
+		for i = 1, #more do DrawClickOne(more[i], st, want, alpha, r, g, b) end
+	end
 end
 
 -- The screen's rig: under Range Vision's mark, on the target's plate, the
@@ -2060,6 +2214,20 @@ local function Hang()
 		return false
 	end
 	plateOf, boxOf = plate, box
+	-- (The beacon over the plate's name, as the preview has it (its 14 px
+	-- lift): on the bar's top it sat on the name, the user 2026-12-11 "the
+	-- beacon ring overlaps the nameplate a bit", Range Vision lab
+	-- beacon-*-live. The name's height read once per hang: a size can be read
+	-- (rule forever.plate.health-fill-look); hidden, secret or none: none.)
+	local lift = 0
+	local name = plate.UnitFrame and plate.UnitFrame.name
+	if name and name.GetStringHeight then
+		local okS, shown = pcall(name.IsVisible, name)
+		local okH, h = pcall(name.GetStringHeight, name)
+		local secret = issecretvalue and ((okS and issecretvalue(shown)) or (okH and issecretvalue(h)))
+		if okS and okH and not secret and shown and type(h) == "number" and h > 0 then lift = h + 3 end
+	end
+	rig.beaconLift = lift
 	return true
 end
 
@@ -2358,14 +2526,14 @@ local function Draw(elapsed)
 		StopMotions(rg)
 	end
 	DrawEdges(rg, live, Act, edgeA, r, g, b)
-	if rg.click then rg.click.age = rg.click.age + elapsed end
+	ClicksAge(rg, elapsed)
 	DrawClick(rg, live, Act, clickA, r, g, b)
 	Breathe(cameraOut and cameraA > 0 and foe)
 	-- (Its own row: its own answer and Show in. The Test's walk in shows it too.)
 	SelfHighlight(live.targetOf.Self > 0 and selfA > 0 and (foe or demo ~= nil))
 	local leaning = Lean(cameraOut and cameraA > 0 and foe, elapsed)
 	return moving or leaning or demoAt ~= nil or live.rippleYou > 0 or live.flash > 0 or live.flashYou > 0
-		or rg.click ~= nil -- (the reticle's lock: Advance's moving, ReticleStep)
+		or ClicksFlying(rg) -- (the reticle's lock: Advance's moving, ReticleStep)
 end
 
 -- Each frame only while something moves (a fade, a ripple, the flash, the
@@ -2419,9 +2587,7 @@ local function ClearLooks()
 		for _, list in ipairs({ rig.pips, rig.ringYou }) do
 			for _, t in ipairs(list) do t:SetAlpha(0) end
 		end
-		rig.clickRing:SetAlpha(0)
-		if rig.clickBeams then HideBeam(rig) end
-		rig.click = nil
+		ClicksOff(rig, true)
 		HideReticle(rig)
 		YouArt.Hide(rig)
 		rig.trailLit, rig.ringYouLit, rig.clickLit, rig.retLit = false, false, false, false
@@ -2580,7 +2746,7 @@ local function TargetClicked()
 	if not (fresh and not whyNot and UnitExists("target") and ClickLooksOn()) then
 		return
 	end
-	Rig().click = { x = lastDown.x, y = lastDown.y, age = 0, facing = Facing() }
+	AddClick(Rig(), { x = lastDown.x, y = lastDown.y, age = 0, facing = Facing() })
 	lastDown.drawn = true
 	ns.rangeClickProbe.drawn = true
 	Kick()
@@ -2599,7 +2765,7 @@ local function TargetReclicked(button)
 	if age > CLICK_WINDOW or moved > CLICK_SLOP or whyNot or not UnitExists("target") or not ClickLooksOn() then
 		return
 	end
-	Rig().click = { x = press.x, y = press.y, age = 0, facing = Facing() }
+	AddClick(Rig(), { x = press.x, y = press.y, age = 0, facing = Facing() })
 	press.drawn = true
 	probe.drawn = true
 	probe.count = (probe.count or 0) + 1
@@ -2717,6 +2883,9 @@ function ns.RangeLookPreview(parent, width, look)
 	-- (Its own clock, the walk's place: moved by the frames, or by Seek.)
 	local clock = 0
 	local CLICK_AT = 0.3 -- (each walk in, its bar clicked this far in: the click line's preview)
+	-- (The Range Vision lab's walk, Tools/style-lab/range_dump.lua: steps out
+	-- by its clock, nil in game. Its clicks come from LabClick, not CLICK_AT.)
+	local labWalk
 	local function Update(elapsed)
 		-- (A preview shows a setting as it's changed: read afresh, never kept.)
 		local kept = caching
@@ -2724,12 +2893,11 @@ function ns.RangeLookPreview(parent, width, look)
 		local before = clock % DEMO_TIME
 		clock = clock + elapsed
 		local now = clock % DEMO_TIME
-		if clicks and (now >= CLICK_AT and (before < CLICK_AT or now < before)) then
-			pr.click = { from = bar, age = now - CLICK_AT }
-		elseif pr.click then
-			pr.click.age = pr.click.age + elapsed
+		ClicksAge(pr, elapsed)
+		if clicks and not labWalk and (now >= CLICK_AT and (before < CLICK_AT or now < before)) then
+			AddClick(pr, { from = bar, age = now - CLICK_AT })
 		end
-		local steps = WalkSteps(clock % DEMO_TIME) or 0
+		local steps = labWalk and labWalk(clock) or WalkSteps(clock % DEMO_TIME) or 0
 		st.target = steps
 		Advance(st, elapsed)
 		if steps == 0 and st.wasIn == false then Arrive(st) end
@@ -2750,7 +2918,7 @@ function ns.RangeLookPreview(parent, width, look)
 	-- at once, so fades and one-shots are where they'd be. (The kit test: two
 	-- moments a look, not 7 s of watching, the user 2026-12-02.)
 	function stage:Seek(t)
-		pr.click = nil
+		ClicksOff(pr)
 		st = NewState()
 		st.maxSteps = 3
 		clock = math.max(0, t - 1.5)
@@ -2760,6 +2928,16 @@ function ns.RangeLookPreview(parent, width, look)
 		local steps = math.floor((t - clock) / 0.05 + 0.5)
 		for _ = 1, steps do Update(0.05) end
 	end
+	-- The lab: its own walk from now (walk(seconds) gives the steps out), a
+	-- fresh state; and a click on the plate now, as a press in game makes one.
+	function stage:LabDrive(walk)
+		labWalk, clock = walk, 0
+		ClicksOff(pr)
+		st = NewState()
+		st.maxSteps = 3
+		st.wasIn = walk and walk(0) == 0 or nil
+	end
+	function stage:LabClick() AddClick(pr, { from = bar, age = 0 }) end
 	stage.walkIn = 4.2 -- (when the walk comes into range)
 	stage.clickAt = CLICK_AT
 	function stage:SetLook(new)
@@ -3144,7 +3322,7 @@ function ns.MakeRangeVisionPreview(parent, get)
 	function p:Seek(t)
 		clock, pending, dist, camK, selfK, markA = 0, 0, 3, 0, 0, 0
 		dirty, still = true, false
-		rig.click = nil
+		ClicksOff(rig)
 		for key, value in pairs(NewState()) do st[key] = value end
 		wipe(st.wasInOf)
 		for _, place in ipairs(RANGED_PLACES) do
@@ -3237,10 +3415,19 @@ ns.RangeLooks = {
 	end }),
 	-- (Offline and the kit test: a click at x, y (screen pixels) as the target changes.)
 	Click = function(x, y)
-		Rig().click = { x = x, y = y, age = 0, facing = Facing() }
+		AddClick(Rig(), { x = x, y = y, age = 0, facing = Facing() })
 		Kick()
 	end,
 	ClickState = function() return rig and rig.click end,
+	-- (How many clicks fly at once, each its own line: CLICKS_MOST at most.)
+	ClicksInFlight = function()
+		if not rig then return 0 end
+		local n = rig.click and 1 or 0
+		for _, slot in ipairs(rig.clickMore or NONE) do
+			if slot.click then n = n + 1 end
+		end
+		return n
+	end,
 	-- The Click tab's Test: one pretend click up and to the right of you,
 	-- then its ring and line as a real click draws them. Its ticks and tab
 	-- still decide (as each tab's Test plays only what's picked). Gives
@@ -3251,7 +3438,7 @@ ns.RangeLooks = {
 		if not (On("rangeLookClickLine") or On("rangeLookClickRing")) then return false end
 		local scale = UIParent:GetEffectiveScale()
 		local x, y = UIParent:GetWidth() * 0.62 * scale, UIParent:GetHeight() * 0.62 * scale
-		Rig().click = { x = x, y = y, age = 0, facing = Facing() }
+		AddClick(Rig(), { x = x, y = y, age = 0, facing = Facing() })
 		Kick()
 		return true
 	end,

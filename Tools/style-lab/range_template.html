@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Range Vision lab</title>
+<style>
+:root { --bg: #15161a; --panel: #1e2026; --line: #30333b; --text: #e6e6e6; --dim: #9a9ca3; --gold: #f0c050;
+  --pop: #ff8a5c; --jump: #ff5c8a; --size: #c78aff; --turn: #5cc8ff; --restart: #ff4040; --overlap: #ffd24a; --seam: #7cff8a; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.4 system-ui, Segoe UI, sans-serif; display: flex; height: 100vh; }
+#side { width: 230px; overflow: auto; border-right: 1px solid var(--line); background: var(--panel); }
+#side h1 { font-size: 14px; margin: 10px 12px 4px; color: var(--gold); }
+#side .meta { color: var(--dim); font-size: 11px; margin: 0 12px 8px; }
+#side .group { color: var(--dim); font-size: 11px; text-transform: uppercase; margin: 10px 12px 2px; letter-spacing: .05em; }
+#side a { display: flex; justify-content: space-between; padding: 3px 12px; color: var(--text); text-decoration: none; cursor: pointer; }
+#side a:hover { background: #2a2d35; }
+#side a.on { background: #3a3320; color: var(--gold); }
+#side .n { color: var(--dim); font-size: 11px; }
+#side .n.bad { color: var(--pop); }
+#main { flex: 1; overflow: auto; padding: 12px 16px; }
+#scenes button, .ctl button, .ctl select { background: #2a2d35; color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 4px 9px; cursor: pointer; font: inherit; }
+#scenes button.on { border-color: var(--gold); color: var(--gold); }
+#scenes { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+#stageWrap { position: relative; display: inline-block; border: 1px solid var(--line); background: #0d0e10; }
+canvas { display: block; }
+.ctl { display: flex; align-items: center; gap: 8px; margin: 8px 0; flex-wrap: wrap; }
+.ctl label { color: var(--dim); display: flex; align-items: center; gap: 4px; }
+#time { font-variant-numeric: tabular-nums; min-width: 92px; }
+#timeline { cursor: pointer; border: 1px solid var(--line); background: var(--panel); }
+.cols { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; margin-top: 10px; }
+.box { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; min-width: 300px; max-width: 640px; }
+.box h3 { margin: 0 0 6px; font-size: 12px; color: var(--gold); font-weight: 600; }
+.finding { display: flex; gap: 8px; padding: 2px 4px; cursor: pointer; border-radius: 3px; }
+.finding:hover { background: #2a2d35; }
+.finding .t { color: var(--dim); font-variant-numeric: tabular-nums; min-width: 40px; }
+.kind { font-size: 10px; padding: 1px 5px; border-radius: 3px; color: #111; font-weight: 600; height: fit-content; }
+.land { padding: 1px 4px; }
+.land b { color: var(--gold); font-weight: 500; }
+.note { color: var(--dim); font-size: 11px; margin-top: 6px; max-width: 900px; }
+#graph { border: 1px solid var(--line); background: var(--panel); }
+.legend span { margin-right: 10px; font-size: 11px; }
+</style>
+</head>
+<body>
+<div id="side"></div>
+<div id="main">
+  <div id="scenes"></div>
+  <div id="stageWrap"><canvas id="stage"></canvas></div>
+  <div class="ctl">
+    <button id="play" title="Space">▶</button>
+    <button id="back" title="Left arrow">◀ frame</button>
+    <button id="fwd" title="Right arrow">frame ▶</button>
+    <span id="time"></span>
+    <label>speed <select id="speed"><option>1</option><option>0.5</option><option selected>0.25</option><option>0.1</option></select></label>
+    <label>zoom <select id="zoom"><option>1</option><option selected>2</option><option>3</option></select></label>
+    <label><input type="checkbox" id="trail"> motion trail</label>
+    <label><input type="checkbox" id="boxes"> piece boxes</label>
+    <label><input type="checkbox" id="loop" checked> loop</label>
+  </div>
+  <canvas id="timeline" height="46"></canvas>
+  <div class="cols">
+    <div class="box" id="findBox"><h3>What the check found</h3><div id="findings"></div></div>
+    <div class="box" id="landBox"><h3>Coming into range: each piece</h3><div id="landing"></div></div>
+  </div>
+  <div class="cols">
+    <div class="box" style="max-width:none">
+      <h3>A piece over time <select id="piece"></select></h3>
+      <canvas id="graph" height="170"></canvas>
+      <div class="legend" id="legend"></div>
+    </div>
+  </div>
+  <div class="note" id="note"></div>
+</div>
+<script>
+const DATA = /*DATA*/null;
+const KIND_COLOR = { pop: "--pop", jump: "--jump", size: "--size", turn: "--turn", restart: "--restart", overlap: "--overlap", seam: "--seam" };
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const PAD = { l: 40, t: 70, r: 40, b: 40 }; // (room round the stage: what spills over it shows)
+const STAGE_W = 480, STAGE_H = 170;
+const $ = id => document.getElementById(id);
+
+// ---- Images: the addon's own, the game's as drawn stand-ins (build.py).
+const images = {};
+for (const [name, url] of Object.entries(DATA.assets)) { const im = new Image(); im.src = url; images[name] = im; }
+const tinted = new Map();
+function tint(name, r, g, b) {
+  const im = images[name];
+  if (!im || !im.complete || !im.naturalWidth) return null;
+  if (r > 0.99 && g > 0.99 && b > 0.99) return im;
+  const key = name + "|" + r.toFixed(2) + g.toFixed(2) + b.toFixed(2);
+  let c = tinted.get(key);
+  if (c) return c;
+  c = document.createElement("canvas");
+  c.width = im.naturalWidth; c.height = im.naturalHeight;
+  const x = c.getContext("2d");
+  x.drawImage(im, 0, 0);
+  x.globalCompositeOperation = "multiply";
+  x.fillStyle = `rgb(${r * 255},${g * 255},${b * 255})`;
+  x.fillRect(0, 0, c.width, c.height);
+  x.globalCompositeOperation = "destination-in";
+  x.drawImage(im, 0, 0);
+  tinted.set(key, c);
+  return c;
+}
+function rgba(c, a) { return `rgba(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)},${a})`; }
+
+// The texture's corners' coords: UL, LL, UR, LR (4 numbers: l, r, t, b).
+function corners(coord) {
+  if (!coord || coord.length < 4) return [[0, 0], [0, 1], [1, 0], [1, 1]];
+  if (coord.length >= 8) return [[coord[0], coord[1]], [coord[2], coord[3]], [coord[4], coord[5]], [coord[6], coord[7]]];
+  const [l, r, t, b] = coord;
+  return [[l, t], [l, b], [r, t], [r, b]];
+}
+
+function drawTex(ctx, it, alphaMul) {
+  const a = it.a * alphaMul;
+  if (a <= 0.003) return;
+  const name = it.file || it.atlas;
+  const vc = it.vc || [1, 1, 1, 1];
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, a * (vc[3] ?? 1));
+  if (it.blend === "ADD") ctx.globalCompositeOperation = "lighter";
+  const angle = (it.rot || 0) + (it.turn || 0);
+  ctx.translate(it.x + it.w / 2, it.y + it.h / 2);
+  if (angle) ctx.rotate(-angle);
+  ctx.translate(-it.w / 2, -it.h / 2);
+  ctx.beginPath();
+  if (it.mask) ctx.ellipse(it.w / 2, it.h / 2, it.w / 2, it.h / 2, 0, 0, Math.PI * 2);
+  else ctx.rect(0, 0, it.w, it.h);
+  ctx.clip();
+  if (!name) {
+    if (it.grad) {
+      const [orient, c1, c2] = it.grad;
+      const g = orient === "VERTICAL" ? ctx.createLinearGradient(0, it.h, 0, 0) : ctx.createLinearGradient(0, 0, it.w, 0);
+      g.addColorStop(0, rgba([c1[0] * vc[0], c1[1] * vc[1], c1[2] * vc[2]], c1[3] ?? 1));
+      g.addColorStop(1, rgba([c2[0] * vc[0], c2[1] * vc[1], c2[2] * vc[2]], c2[3] ?? 1));
+      ctx.fillStyle = g;
+    } else {
+      const c = it.color || [1, 1, 1, 1];
+      ctx.fillStyle = rgba([c[0] * vc[0], c[1] * vc[1], c[2] * vc[2]], c[3] ?? 1);
+    }
+    ctx.fillRect(0, 0, it.w, it.h);
+    ctx.restore();
+    return;
+  }
+  let r = vc[0], g = vc[1], b = vc[2];
+  if (it.grad) { // (a gradient on a file: its middle's color and strength)
+    const [, c1, c2] = it.grad;
+    r *= (c1[0] + c2[0]) / 2; g *= (c1[1] + c2[1]) / 2; b *= (c1[2] + c2[2]) / 2;
+    ctx.globalAlpha *= ((c1[3] ?? 1) + (c2[3] ?? 1)) / 2;
+  }
+  const im = tint(name, r, g, b);
+  if (!im) {
+    ctx.strokeStyle = "rgba(255,0,255,.8)"; ctx.setLineDash([3, 3]); ctx.strokeRect(0.5, 0.5, it.w - 1, it.h - 1);
+    ctx.restore();
+    return;
+  }
+  const iw = im.width || im.naturalWidth, ih = im.height || im.naturalHeight;
+  const [UL, LL, UR] = corners(it.coord);
+  const p0 = [UL[0] * iw, UL[1] * ih], p1 = [UR[0] * iw, UR[1] * ih], p2 = [LL[0] * iw, LL[1] * ih];
+  const s00 = p1[0] - p0[0], s10 = p1[1] - p0[1], s01 = p2[0] - p0[0], s11 = p2[1] - p0[1];
+  const det = s00 * s11 - s01 * s10;
+  if (Math.abs(det) > 1e-9) {
+    // A maps the picture's coords onto the box: UL to (0,0), UR to (w,0), LL to (0,h).
+    const i00 = s11 / det, i01 = -s01 / det, i10 = -s10 / det, i11 = s00 / det;
+    const a0 = it.w * i00, c0 = it.w * i01, b0 = it.h * i10, d0 = it.h * i11;
+    const e0 = -(a0 * p0[0] + c0 * p0[1]), f0 = -(b0 * p0[0] + d0 * p0[1]);
+    ctx.transform(a0, b0, c0, d0, e0, f0);
+    ctx.drawImage(im, 0, 0);
+  }
+  ctx.restore();
+}
+function drawLine(ctx, it, alphaMul) {
+  const a = it.a * alphaMul;
+  if (a <= 0.003) return;
+  const vc = it.vc || [1, 1, 1, 1];
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, a);
+  if (it.blend === "ADD") ctx.globalCompositeOperation = "lighter";
+  ctx.strokeStyle = rgba(vc, 1);
+  ctx.lineWidth = Math.max(0.5, it.thick);
+  ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(it.x1, it.y1); ctx.lineTo(it.x2, it.y2); ctx.stroke();
+  ctx.restore();
+}
+function drawText(ctx, it, alphaMul) {
+  const c = it.color || [1, 1, 1, 1];
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, it.a * alphaMul * (c[3] ?? 1));
+  ctx.fillStyle = rgba(c, 1);
+  ctx.font = `${Math.max(6, it.size || 12)}px "Friz Quadrata", Georgia, serif`;
+  ctx.textBaseline = "middle";
+  let x = it.x;
+  if (it.justH === "CENTER" || !it.justH) { ctx.textAlign = "center"; x = it.x + it.w / 2; }
+  else if (it.justH === "RIGHT") { ctx.textAlign = "right"; x = it.x + it.w; }
+  else ctx.textAlign = "left";
+  ctx.fillText(it.text, x, it.y + it.h / 2);
+  ctx.restore();
+}
+function drawItems(ctx, items, alphaMul, onlyTagged) {
+  for (const it of items) {
+    if (onlyTagged && !it.tag) continue;
+    if (it.k === "tex") drawTex(ctx, it, alphaMul);
+    else if (it.k === "line") drawLine(ctx, it, alphaMul);
+    else if (it.k === "text") drawText(ctx, it, alphaMul);
+    else if (it.k === "backdrop" && it.bgColor) {
+      ctx.save(); ctx.globalAlpha = it.a * alphaMul; ctx.fillStyle = rgba(it.bgColor, it.bgColor[3] ?? 1);
+      ctx.fillRect(it.x, it.y, it.w, it.h); ctx.restore();
+    }
+  }
+}
+
+// ---- State.
+const looks = DATA.looks;
+const state = { look: looks[0].id, scene: null, f: 0, playing: false, acc: 0, piece: "" };
+function lookOf(id) { return looks.find(l => l.id === id); }
+function sceneMeta(id) { return DATA.scenes.find(s => s.id === id); }
+function cur() { return lookOf(state.look).scenes[state.scene]; }
+
+function side() {
+  const groups = { "Under you": /^(trail|reticle|ripple|march|halo)/, "Nameplate": /^(brackets|arrows|beacon)/,
+    "Screen edge": /^(vignette|letterbox)/, "Click": /^click/ };
+  let html = `<h1>Range Vision lab</h1><div class="meta">${DATA.client}, built ${DATA.built}<br>${DATA.total} findings, ${DATA.newCount} new</div>`;
+  for (const [g, re] of Object.entries(groups)) {
+    html += `<div class="group">${g}</div>`;
+    for (const l of looks.filter(l => re.test(l.id))) {
+      const n = Object.values(l.scenes).reduce((s, sc) => s + sc.findings.length, 0);
+      html += `<a data-look="${l.id}" class="${l.id === state.look ? "on" : ""}">${l.name}<span class="n ${n ? "bad" : ""}">${n}</span></a>`;
+    }
+  }
+  $("side").innerHTML = html;
+  for (const a of $("side").querySelectorAll("a")) a.onclick = () => pick(a.dataset.look, state.scene);
+}
+function pick(lookId, sceneId, t) {
+  state.look = lookId;
+  const l = lookOf(lookId);
+  const ids = DATA.scenes.map(s => s.id).filter(id => l.scenes[id]);
+  state.scene = ids.includes(sceneId) ? sceneId : ids[0];
+  state.f = t != null ? Math.round(t / DATA.dt) : 0;
+  side();
+  $("scenes").innerHTML = ids.map(id => `<button data-s="${id}" class="${id === state.scene ? "on" : ""}">${sceneMeta(id).name}` +
+    ` <span style="color:var(--dim)">${l.scenes[id].findings.length}</span></button>`).join("");
+  for (const b of $("scenes").querySelectorAll("button")) b.onclick = () => pick(state.look, b.dataset.s);
+  // Pieces of this scene, for the graph.
+  const tags = new Set();
+  for (const fr of cur().frames) for (const it of fr) if (it.tag && !/\.rim$/.test(it.tag)) tags.add(it.tag);
+  const list = [...tags].sort();
+  if (!list.includes(state.piece)) state.piece = list[0] || "";
+  $("piece").innerHTML = list.map(t => `<option ${t === state.piece ? "selected" : ""}>${t}</option>`).join("");
+  findings(); landing(); hash(); draw();
+}
+$("piece").onchange = e => { state.piece = e.target.value; graph(); };
+
+function findings() {
+  const fs = cur().findings;
+  $("findings").innerHTML = fs.length ? fs.map((f, i) => `<div class="finding" data-i="${i}"><span class="t">${f.t.toFixed(2)}s</span>` +
+    `<span class="kind" style="background:var(${KIND_COLOR[f.kind] || "--dim"})">${f.kind}</span><span>${f.text}</span></div>`).join("")
+    : `<div style="color:var(--dim)">Nothing.</div>`;
+  for (const el of $("findings").querySelectorAll(".finding")) el.onclick = () => {
+    const f = fs[+el.dataset.i];
+    state.playing = false;
+    state.f = Math.max(0, Math.round((f.t - 0.1) / DATA.dt));
+    if (f.tag) { state.piece = f.tag.replace(/\.rim$/, ""); $("piece").value = state.piece; }
+    draw();
+  };
+}
+function landing() {
+  const ls = cur().landing;
+  $("landBox").style.display = ls ? "" : "none";
+  if (ls) $("landing").innerHTML = ls.filter(x => !/\.rim$/.test(x.tag)).map(x => `<div class="land"><b>${x.tag}</b>: ${x.text}</div>`).join("") ||
+    `<div style="color:var(--dim)">Nothing showed just before.</div>`;
+}
+function hash() { history.replaceState(null, "", `#look=${state.look}&scene=${state.scene}&t=${(state.f * DATA.dt).toFixed(2)}`); }
+
+// ---- Drawing.
+function draw() {
+  const sc = cur(), frames = sc.frames;
+  state.f = Math.max(0, Math.min(frames.length - 1, state.f));
+  const z = +$("zoom").value;
+  const cv = $("stage"), W = STAGE_W + PAD.l + PAD.r, H = STAGE_H + PAD.t + PAD.b;
+  cv.width = W * z; cv.height = H * z;
+  const ctx = cv.getContext("2d");
+  ctx.setTransform(z, 0, 0, z, 0, 0);
+  ctx.fillStyle = "#0d0e10"; ctx.fillRect(0, 0, W, H);
+  ctx.translate(PAD.l, PAD.t);
+  // (The stage is clipped in game; out here it isn't, so what spills shows. The live
+  // screen has no edge there: the dimmed band is only the preview's.)
+  const items = frames[state.f];
+  if ($("trail").checked) for (let k = 6; k >= 1; k--) if (state.f - k * 2 >= 0) drawItems(ctx, frames[state.f - k * 2], 0.12 * (7 - k) / 6, true);
+  drawItems(ctx, items, 1, false);
+  ctx.save(); ctx.fillStyle = "rgba(13,14,16,.55)";
+  ctx.fillRect(-PAD.l, -PAD.t, W, PAD.t); ctx.fillRect(-PAD.l, STAGE_H, W, PAD.b);
+  ctx.fillRect(-PAD.l, 0, PAD.l, STAGE_H); ctx.fillRect(STAGE_W, 0, PAD.r, STAGE_H);
+  ctx.strokeStyle = "#444"; ctx.lineWidth = 1 / z; ctx.strokeRect(0, 0, STAGE_W, STAGE_H); ctx.restore();
+  if ($("boxes").checked) {
+    ctx.save(); ctx.lineWidth = 1 / z; ctx.font = `${9}px system-ui`;
+    for (const it of items) if (it.tag && !/\.rim$/.test(it.tag)) {
+      ctx.strokeStyle = it.tag === state.piece ? "#f0c050" : "rgba(120,200,255,.6)";
+      if (it.k === "line") { ctx.beginPath(); ctx.moveTo(it.x1, it.y1); ctx.lineTo(it.x2, it.y2); ctx.stroke(); }
+      else ctx.strokeRect(it.x, it.y, it.w, it.h);
+      if (it.tag === state.piece) { ctx.fillStyle = "#f0c050"; ctx.fillText(it.tag, it.x, it.y - 2); }
+    }
+    ctx.restore();
+  }
+  const t = state.f * DATA.dt;
+  $("time").textContent = `${t.toFixed(2)} s · ${state.f + 1}/${frames.length}`;
+  $("play").textContent = state.playing ? "❚❚" : "▶";
+  timeline(); graph();
+}
+function timeline() {
+  const cv = $("timeline"), W = cv.width = Math.min(960, $("main").clientWidth - 40), H = cv.height;
+  const ctx = cv.getContext("2d"), sc = cur(), meta = sceneMeta(state.scene), len = meta.len;
+  const X = t => 6 + (W - 12) * t / len;
+  ctx.clearRect(0, 0, W, H);
+  ctx.strokeStyle = "#444"; ctx.beginPath(); ctx.moveTo(6, 30); ctx.lineTo(W - 6, 30); ctx.stroke();
+  ctx.font = "10px system-ui"; ctx.fillStyle = "#9a9ca3";
+  for (const [t, label] of meta.marks || []) {
+    ctx.strokeStyle = "#777"; ctx.beginPath(); ctx.moveTo(X(t), 18); ctx.lineTo(X(t), 42); ctx.stroke();
+    ctx.fillText(label, X(t) + 3, 14);
+  }
+  for (const f of sc.findings) {
+    ctx.fillStyle = css(KIND_COLOR[f.kind] || "--dim");
+    ctx.beginPath(); ctx.arc(X(f.t), 30, 3.5, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.strokeStyle = "#f0c050"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(X(state.f * DATA.dt), 20); ctx.lineTo(X(state.f * DATA.dt), 44); ctx.stroke(); ctx.lineWidth = 1;
+  cv.onclick = e => { const r = cv.getBoundingClientRect(); state.f = Math.round(((e.clientX - r.left - 6) / (W - 12) * len) / DATA.dt); draw(); hash(); };
+}
+// The picked piece's place, size, opacity and turn over the scene, each on its own scale.
+const SERIES = [["x", "#5cc8ff"], ["y", "#7cff8a"], ["w", "#c78aff"], ["h", "#ff8ad0"], ["a", "#f0c050"], ["turn", "#ff8a5c"]];
+function graph() {
+  const cv = $("graph"), W = cv.width = Math.min(960, $("main").clientWidth - 40), H = cv.height;
+  const ctx = cv.getContext("2d"), frames = cur().frames;
+  ctx.clearRect(0, 0, W, H);
+  const vals = SERIES.map(([k]) => frames.map(fr => {
+    const it = fr.find(i => i.tag === state.piece);
+    if (!it) return null;
+    if (k === "turn") return (it.turn || 0) + (it.rot || 0);
+    if (it.k === "line") return k === "x" ? (it.x1 + it.x2) / 2 : k === "y" ? (it.y1 + it.y2) / 2 : k === "w" ? Math.hypot(it.x2 - it.x1, it.y2 - it.y1) : k === "h" ? it.thick : it.a;
+    return k === "x" ? it.x + it.w / 2 : k === "y" ? it.y + it.h / 2 : it[k];
+  }));
+  const X = i => 6 + (W - 12) * i / Math.max(1, frames.length - 1);
+  const legend = [];
+  vals.forEach((list, s) => {
+    const nums = list.filter(v => v != null);
+    if (!nums.length) return;
+    let lo = Math.min(...nums), hi = Math.max(...nums);
+    // (Each line on its own scale, but never finer than its least real move:
+    // 4 px, an opacity's 0..1, a tenth of a turn. Rounding isn't motion.)
+    const key = SERIES[s][0];
+    if (key === "a") { lo = 0; hi = Math.max(1, hi); }
+    const least = key === "turn" ? 0.6 : 4;
+    if (key !== "a" && hi - lo < least) { const mid = (hi + lo) / 2; lo = mid - least / 2; hi = mid + least / 2; }
+    const Y = v => H - 8 - (H - 16) * (v - lo) / (hi - lo);
+    ctx.strokeStyle = SERIES[s][1]; ctx.beginPath();
+    let on = false;
+    list.forEach((v, i) => { if (v == null) { on = false; return; } if (on) ctx.lineTo(X(i), Y(v)); else ctx.moveTo(X(i), Y(v)); on = true; });
+    ctx.stroke();
+    legend.push(`<span style="color:${SERIES[s][1]}">${SERIES[s][0]} ${lo.toFixed(1)} – ${hi.toFixed(1)}</span>`);
+  });
+  ctx.strokeStyle = "#f0c050"; ctx.beginPath(); ctx.moveTo(X(state.f), 0); ctx.lineTo(X(state.f), H); ctx.stroke();
+  $("legend").innerHTML = legend.join("") + ` <span style="color:var(--dim)">(each line on its own scale; frames 30 a second)</span>`;
+  cv.onclick = e => { const r = cv.getBoundingClientRect(); state.f = Math.round((e.clientX - r.left - 6) / (W - 12) * (frames.length - 1)); draw(); };
+}
+
+// ---- Playback.
+let last = null;
+function tick(now) {
+  if (state.playing) {
+    if (last != null) {
+      state.acc += (now - last) / 1000 * +$("speed").value;
+      const frames = cur().frames;
+      while (state.acc >= DATA.dt) {
+        state.acc -= DATA.dt; state.f++;
+        if (state.f >= frames.length) { if ($("loop").checked) state.f = 0; else { state.f = frames.length - 1; state.playing = false; } }
+      }
+      draw();
+    }
+    last = now;
+  } else last = null;
+  requestAnimationFrame(tick);
+}
+$("play").onclick = () => { state.playing = !state.playing; draw(); };
+$("back").onclick = () => { state.playing = false; state.f--; draw(); hash(); };
+$("fwd").onclick = () => { state.playing = false; state.f++; draw(); hash(); };
+for (const id of ["zoom", "trail", "boxes"]) $(id).onchange = draw;
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "SELECT") return;
+  if (e.key === " ") { e.preventDefault(); $("play").click(); }
+  else if (e.key === "ArrowLeft") $("back").click();
+  else if (e.key === "ArrowRight") $("fwd").click();
+});
+$("note").innerHTML = DATA.note;
+const h = Object.fromEntries(location.hash.slice(1).split("&").filter(Boolean).map(p => p.split("=")));
+pick(lookOf(h.look) ? h.look : looks[0].id, h.scene, h.t != null ? +h.t : null);
+Promise.all(Object.values(images).map(im => im.decode().catch(() => null))).then(() => { tinted.clear(); draw(); });
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>

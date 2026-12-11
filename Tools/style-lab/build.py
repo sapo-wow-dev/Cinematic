@@ -216,10 +216,153 @@ def menu(client, state, update):
     return new
 
 
+# The Range Vision lab's stand-ins for the game's art its looks can pick
+# (RangeLooks.lua's GAME_ART): the same shape and rough color, drawn here,
+# never the game's picture. Each in a 128 px box, pointing as the art does
+# (src L: the left one, pointing right; the beacon's arrow points down).
+def range_art(name):
+    low = name.lower()
+    S = 128
+    im = Image.new("RGBA", (S * 2, S * 2), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    gold, white, red = (240, 196, 80, 255), (255, 255, 255, 255), (220, 60, 50, 255)
+
+    def ring(width, color, gap=None, uneven=False):
+        for i in range(0, 360, 3):
+            if gap and gap[0] <= i < gap[1]:
+                continue
+            w = width * (1.8 if uneven and 30 <= i < 150 else 1)
+            d.arc((24, 24, S * 2 - 24, S * 2 - 24), i, i + 4, fill=color, width=int(w))
+
+    def chevron(color, pointing="right", box=(40, 40, 216, 216)):
+        l, t, r, b = box
+        mx, my = (l + r) / 2, (t + b) / 2
+        pts = {"right": [(l, t), (r, my), (l, b), (l + (r - l) * 0.35, my)],
+               "up": [(l, b), (mx, t), (r, b), (mx, b - (b - t) * 0.35)],
+               "down": [(l, t), (mx, b), (r, t), (mx, t + (b - t) * 0.35)]}[pointing]
+        d.polygon(pts, fill=color)
+
+    if low == "gamepad-largecursor":
+        chevron(gold)
+    elif low == "gamepad-largecursor-white":
+        chevron(white)
+    elif low == "radial_wheel_select_pointer":
+        d.polygon([(150, 100), (200, 128), (150, 156)], fill=gold)  # (a small sliver of its square: scale 2)
+    elif low == "gamepad-targeting-overlay":
+        ring(10, gold)
+        for x0, y0, x1, y1 in ((128, 24, 128, 70), (128, 186, 128, 232), (24, 128, 70, 128), (186, 128, 232, 128)):
+            d.line((x0, y0, x1, y1), fill=gold, width=12)
+    elif low == "gamepad-mapquestlog-cursor-diamond-gold":
+        d.polygon([(128, 20), (236, 128), (128, 236), (20, 128)], fill=gold)
+        d.polygon([(128, 20), (128, 236), (20, 128)], fill=(255, 230, 150, 255))  # (its left lit: a squeeze shows)
+    elif low == "adventures-target-indicator":
+        chevron(gold, "down")
+    elif low == "gamepad-targeting-hostile":
+        ring(14, red)
+    elif low in ("npe_arrowup", "navigation-tracked-arrow"):
+        d.polygon([(128, 24), (220, 130), (160, 130), (160, 232), (96, 232), (96, 130), (36, 130)], fill=gold)
+    elif low in ("ui-hud-actionbar-pageuparrow-up", "gamepad-targeting-up"):
+        chevron(gold, "up")
+    elif low == "charactercreate-ring-select":
+        ring(8, gold)
+    elif low == "powerswirlanimation-yellowring":
+        ring(12, (255, 220, 90, 255), uneven=True)
+    elif low == "spinner_ring":
+        ring(14, (230, 230, 230, 255), gap=(300, 360))
+    elif "ui-minimap-ping-expand" in low:
+        ring(16, (255, 255, 200, 200))
+    elif low.endswith("\\ping4"):
+        return disc(S)
+    elif "corner" in low:
+        d.rectangle((16, 16, 240, 56), fill=gold)
+        d.rectangle((16, 16, 56, 240), fill=gold)
+    else:
+        return None
+    return im.resize((S, S), Image.LANCZOS)
+
+
+def range_lab(client, update, only=None):
+    """The Range Vision lab: range_dump.lua's looks over time into
+    out/range-lab.html, its findings checked against range-baseline-<client>.txt."""
+    dump = os.path.join(OUT, "range.json")
+    cmd = [sys.executable, "-I", "Tools/offline/run.py", "Tools/style-lab/range_dump.lua", client, dump.replace("\\", "/")]
+    if only:
+        cmd.append(only)
+    run = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                         stdin=subprocess.DEVNULL)
+    print(run.stdout.strip())
+    if run.returncode != 0:
+        sys.exit(run.stderr or "range_dump.lua failed")
+    data = json.load(open(dump, encoding="utf-8"))
+    names = set()
+    for look in data["looks"]:
+        for scene in look["scenes"].values():
+            for frame in scene["frames"]:
+                for item in frame:
+                    for key in ("file", "atlas", "mask"):
+                        if isinstance(item.get(key), str):
+                            names.add(item[key])
+    assets, missing = {}, []
+    for name in sorted(names):
+        im = ours(name) or range_art(name) or standin(name)
+        if im is None:
+            missing.append(name)
+        else:
+            assets[name] = png(im)
+    data["assets"] = assets
+    data["built"] = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
+    # (A finding's line for the baseline: no times or numbers, so a small change
+    # in timing doesn't count as new.)
+    def line(look, scene, f):
+        # (clickBeams[3].core#2 -> clickBeams#2: a second click's own part.)
+        part = re.sub(r"\.\w+(?=#|$)", "", re.sub(r"\[\w+\]", "", f.get("tag") or "")).split(".")[0]
+        return "%s %s: %s %s" % (look["id"], scene, f["kind"], part)
+    lines = sorted({line(l, s, f) for l in data["looks"] for s, sc in l["scenes"].items() for f in sc["findings"]})
+    data["total"] = sum(len(sc["findings"]) for l in data["looks"] for sc in l["scenes"].values())
+    base_path = os.path.join(HERE, "range-baseline-%s.txt" % client)
+    new = []
+    if update or not os.path.isfile(base_path):
+        if not only:
+            open(base_path, "w", encoding="utf-8").write("".join(x + "\n" for x in lines))
+            print("baseline saved: %d findings in %s" % (len(lines), os.path.relpath(base_path, ROOT)))
+    else:
+        base = set(open(base_path, encoding="utf-8").read().splitlines())
+        new = [x for x in lines if x not in base]
+        gone = sorted(x for x in base if x and x not in set(lines) and (not only or only in x))
+        print("%d finding lines: %d new, %d gone since the baseline" % (len(lines), len(new), len(gone)))
+        for x in new:
+            print("  NEW " + x)
+        for x in gone[:40]:
+            print("  gone " + x)
+    data["newCount"] = len(new)
+    data["note"] = ("Drawn by the looks' own preview code (Visions/RangeLooks.lua, ns.RangeLookPreview: the live looks' "
+                    "draws) on the offline stand-in, 60 frames a second, animation groups played (frames.lua). "
+                    "The game's art is a drawn stand-in (build.py range_art): its shape and rough color, not its "
+                    "padding or exact size (atlas sizes read 64 x 64 here), so overlaps of the game's art are near, not "
+                    "exact. The camera's looks (Breathe, Lean) and Self highlight are the game's own drawing: not here. "
+                    "Left out (no stand-in): %s." % (", ".join(missing) or "nothing"))
+    template = open(os.path.join(HERE, "range_template.html"), encoding="utf-8").read()
+    blob = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    html = template.replace("/*DATA*/null", blob)
+    path = os.path.join(OUT, "range-lab.html")
+    open(path, "w", encoding="utf-8").write(html)
+    print("%s, %.1f MB, %d assets, left out: %s" % (path, len(html) / 1e6, len(assets), ", ".join(missing) or "none"))
+    return new
+
+
 def main():
     # (Page names in Russian or Chinese: the Windows console's code page can't print them.)
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    # (--range: the Range Vision lab, range_dump.lua. A second word: only the
+    # looks whose id has it (beacon, click-ring). Exit 1 on a finding the
+    # baseline doesn't have; --update saves this run's as the baseline.)
+    if "--range" in sys.argv:
+        os.makedirs(OUT, exist_ok=True)
+        new = range_lab(args[0] if args else "forever", "--update" in sys.argv, args[1] if len(args) > 1 else None)
+        if new:
+            sys.exit("Range Vision lab: %d new findings (look at them; --update if they're meant)" % len(new))
+        return
     # (--menu: the Menu Lab, every settings page and tab (menu_dump.lua). A
     # state after the client (lang=deDE,gamepad,cine,only=words); --menu-all
     # runs MENU_STATES. Exit 1 on a finding the baseline doesn't have;

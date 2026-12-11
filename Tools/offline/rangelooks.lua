@@ -760,6 +760,7 @@ F.clickLayer.GetWidth = function() return 1920 end
 -- placed at all since 2026-12-03.)
 ns.db.rangeLookClickRing = true
 if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
+Run(1.5) -- (the click above landed and gone: this one's the first line, F.clickRing, not a second's)
 RL.Click(900, 700)
 local where = {}
 F.clickRing.SetPoint = function(_, _, _, _, x) where.x = x end
@@ -773,8 +774,8 @@ ns.db.rangeLookClickRing = nil
 if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
 Run(0.1)
 Check(Lit() >= 4, "the tracer on its way: its beam's pieces lit mid-flight (" .. Lit() .. " of 6)")
-Run(0.6)
-Check(Lit(0) == 0 and RL.ClickState() == nil, "gone once its tail reaches you (0.35 s, tail 0.35)")
+Run(0.8) -- (its landing after it since 2026-12-11: 0.35 + 0.45 s)
+Check(Lit(0) == 0 and RL.ClickState() == nil, "gone once its tail reaches you and it's landed (0.35 s, tail 0.35, landing 0.45)")
 -- Tab: no press just before.
 clock2 = clock2 + 5
 target.exists = false
@@ -1025,6 +1026,9 @@ do
 	local keptHeadPoint = F.clickHead.SetPoint
 	F.clickHead.SetPoint = function(_, _, _, _, x) headX = x end
 	local headAt = {}
+	local hitW
+	local keptHitSize = F.clickHit.SetSize
+	F.clickHit.SetSize = function(self, w, h) hitW = w return keptHitSize(self, w, h) end
 	for _, shape in ipairs({ "tracer", "bolt" }) do
 		ns.db.rangeLookClick = shape
 		if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
@@ -1037,17 +1041,47 @@ do
 		local rays = A(F.clickRays[1]) > 0.3 and A(F.clickRays[2]) > 0.3
 		Check(rays == (shape == "bolt"), ("%s: flare rays on its head only for the bolt (%s)"):format(shape, tostring(rays)))
 		Run(0.35) -- (0.5 s: its head at you 0.35 s in, the landing playing)
+		-- (Since 2026-12-11 the tracer lands too, smaller: its head went out
+		-- at once as it reached you, the user "some dont have a good landing".)
 		local lands = A(F.clickHit) > 0.1 and A(F.clickFlash) > 0.1
-		Check(lands == (shape ~= "tracer"), ("%s: %s (ring %.2f, flash %.2f)"):format(shape,
-			shape == "tracer" and "no landing" or "lands under you with a ring and a flash", A(F.clickHit), A(F.clickFlash)))
+		headAt[shape .. "Hit"] = hitW
+		Check(lands, ("%s: lands under you with a ring and a flash (ring %.2f, flash %.2f)"):format(shape,
+			A(F.clickHit), A(F.clickFlash)))
 		Run(1.5)
 		Check(RL.ClickState() == nil and BeamLeft() == 0, ("%s: all of it gone after (%d parts left on)"):format(shape, BeamLeft()))
 	end
+	Check((headAt.tracerHit or 0) > 0 and headAt.tracerHit < (headAt.boltHit or 0),
+		("tracer: its landing smaller than the bolt's (%s, %s)"):format(tostring(headAt.tracerHit), tostring(headAt.boltHit)))
+	-- Each click its own line (the user 2026-12-11: "multiple clicks restart
+	-- the animation", "Own line each click"): three quick clicks, three lines;
+	-- the first one's not started over; a fourth replaces the oldest.
+	ns.db.rangeLookClick = "tracer"
+	if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
+	ClickNow()
+	Run(0.1)
+	local firstClick, firstAge = RL.ClickState(), RL.ClickState() and RL.ClickState().age
+	local firstHead = headX
+	RL.Click(800, 500)
+	Run(0.05)
+	RL.Click(820, 520)
+	Run(0.05)
+	Check(RL.ClicksInFlight() == 3 and RL.ClickState() == firstClick and firstClick.age > firstAge,
+		("three quick clicks: three lines, the first flying on (%d in flight, first age %.2f from %.2f)"):format(
+		RL.ClicksInFlight(), firstClick and firstClick.age or -1, firstAge or -1))
+	Check(firstHead and headX and RL.Rig().clickMore and RL.Rig().clickMore[1].clickRing ~= F.clickRing,
+		"the second and third lines: their own pieces, not the first's")
+	RL.Click(840, 540)
+	Run(0.02)
+	Check(RL.ClicksInFlight() == 3 and RL.ClickState() ~= firstClick,
+		("a fourth: the oldest's slot taken, still 3 (%d)"):format(RL.ClicksInFlight()))
+	Run(1.5)
+	Check(RL.ClicksInFlight() == 0 and BeamLeft() == 0, ("three lines: all gone after (%d parts left on)"):format(BeamLeft()))
 	-- (The bolt speeds up: 0.15 s in it's further back than the tracer.)
 	Check(headAt.bolt and headAt.tracer and headAt.bolt > headAt.tracer + 20,
 		("bolt: speeds up as it flies (0.15 s in, its head at x %s, the tracer's %s, from 900 to 600)"):format(
 		tostring(headAt.bolt), tostring(headAt.tracer)))
 	F.clickHead.SetPoint = keptHeadPoint
+	F.clickHit.SetSize = keptHitSize
 	-- The lightning (rebuilt 2026-12-05, the user: "looks a bit fake"), its
 	-- stages at Speed 0.35: a faint leader part of the way before Speed, no
 	-- flash yet; at Speed the first stroke, its 8 pieces and both forks lit,
@@ -1142,7 +1176,8 @@ do
 	ns.db.rangeLookClick = "tracer"
 	ns.RangeLooksRefresh()
 	Frame(0.01)
-	Check(Stray(7, 12) == 0 and Lit() >= 1 and A(F.clickFlash) == 0 and A(F.clickHit) == 0,
+	-- (Its landing on is the tracer's own: it lands too since 2026-12-11.)
+	Check(Stray(7, 12) == 0 and Lit() >= 1,
 		("lightning to tracer mid-flight: no stray pieces (%d of 7-12 on, %d of the tracer's lit, landing %.2f)"):format(
 		Stray(7, 12), Lit(), A(F.clickHit)))
 	Run(1.5)
