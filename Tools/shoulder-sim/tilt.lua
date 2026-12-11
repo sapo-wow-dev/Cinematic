@@ -11,7 +11,8 @@
 --
 -- camall: every camera world.lua can play (M.CAMERAS), each in a fresh world
 -- at Vertical offset 100%, 25% and 0, its whole movement and way back: jitter
--- (M.Jitter: turns, stops, roughness) with the tilt against without.
+-- (M.Jitter: turns, stops, roughness) with the tilt against without; fails a
+-- camera whose tilt adds more than M.TILT_ROUGH / M.TILT_TURNS or a jump.
 -- camstart[-retail][+hundredths]: the real ShoulderCam.lua and the real
 -- camera scripts on Tools/camera-sim/world.lua's stand-in game (forever
 -- unless -retail): a fresh turn-on, the idle camera (the Stand still
@@ -66,6 +67,12 @@ M.DROP = { { 4, 10.7, 7.1, 3.9, -2.9, -9.5, -12.4 }, { 8, 31.9, 28.7, 25.6, 19.1
 -- on the 1440 screen) a tick counts as not moving; a stop longer than STOP
 -- seconds in an ease, with a move of a pixel or more after it, is a stutter.
 M.JUMP, M.STILL, M.STOP, M.PIXEL = 0.04, 3, 0.15, 1
+-- camall's check: what the tilt may add to Vertical offset 0's height
+-- jitter, per camera, during and on the way back. (2026-12-10, after our
+-- cameras' zooms were asked every frame and the pad written each frame: at
+-- most +4.6 px/s (the Hearthstone's fast zoom in), +3 turns; before, the idle
+-- camera's way back +28 px/s and +43 turns.)
+M.TILT_ROUGH, M.TILT_TURNS = 5, 3
 
 local function Lerp(rows, x, col)
 	col = col or 2
@@ -96,7 +103,13 @@ function M.New(pad, on)
 	return { pad = pad or 0.4, on = on and 1 or 0, wantPad = pad or 0.4, wantOn = on and 1 or 0 }
 end
 function M.Step(s, dt, pad, on, goal, zoom)
-	-- (The glide starts the tick after the write: what was read last tick.)
+	-- (The glide starts the tick after the write: what was read last tick.
+	-- With the tilt all the way off the pad is taken as written, no glide:
+	-- run qdaeb/q80c4, the tilt on with a new pad in one frame moved you just
+	-- as with that pad there first, both 90% by 0.31 s (rule forever.
+	-- dynamicpitch.tilt-and-pad-one-frame; the model glided it from the old
+	-- one before, 2026-12-10, and showed a dip the game hasn't).)
+	if s.on == 0 then s.pad = s.wantPad end
 	local d = s.wantPad - s.pad
 	local v = math.max(-M.GLIDE_CAP, math.min(M.GLIDE_CAP, d / M.GLIDE_TAU))
 	s.pad = math.abs(v * dt) >= math.abs(d) and s.wantPad or s.pad + v * dt
@@ -113,7 +126,10 @@ end
 -- (rule forever.dynamicpitch.write-glide): each one's 90% time, measured and
 -- the model's; ok within 0.03 s.
 M.GLIDES = { { "pad 0.4 -> 0.2", 0.4, true, 0.2, true, 0.32 }, { "pad 0.2 -> 0.4", 0.2, true, 0.4, true, 0.33 },
-	{ "tilt off", 0.4, true, 0.4, false, 0.20 }, { "tilt on", 0.4, false, 0.4, true, 0.33 } }
+	{ "tilt off", 0.4, true, 0.4, false, 0.20 }, { "tilt on", 0.4, false, 0.4, true, 0.33 },
+	-- (Run q80c4 at 8 yards: the tilt on with pad 0.616 written in the same
+	-- frame, from 0.4; and with 0.616 there first.)
+	{ "on + pad 1 frame", 0.4, false, 0.616, true, 0.31, "q80c4" }, { "on, pad there", 0.616, false, 0.616, true, 0.31, "q80c4" } }
 function M.GlideCheck()
 	local out = {}
 	for _, g in ipairs(M.GLIDES) do
@@ -127,7 +143,8 @@ function M.GlideCheck()
 		for i, y in ipairs(ys) do
 			if not at90 and math.abs(y - y0) >= 0.9 * math.abs(y1 - y0) then at90 = i * dt end
 		end
-		out[#out + 1] = { name = g[1], measured = g[6], model = at90, ok = at90 and math.abs(at90 - g[6]) <= 0.03 }
+		out[#out + 1] = { name = g[1], measured = g[6], model = at90, ok = at90 and math.abs(at90 - g[6]) <= 0.03,
+			run = g[7] or "qf653" }
 	end
 	return out
 end
@@ -135,8 +152,8 @@ function M.PrintGlides(out)
 	local all = true
 	for _, g in ipairs(M.GlideCheck()) do
 		all = all and g.ok
-		print(("  %s glide %-15s 90%% by %.2f s, the game's %.2f s (run qf653)"):format(g.ok and "ok  " or "FAIL", g.name,
-			g.model or -1, g.measured))
+		print(("  %s glide %-16s 90%% by %.2f s, the game's %.2f s (run %s)"):format(g.ok and "ok  " or "FAIL", g.name,
+			g.model or -1, g.measured, g.run))
 		if out then out.checks[#out.checks + 1] = { name = "glide " .. g.name, ok = g.ok,
 			detail = ("90%% by %.2f s, the game's %.2f"):format(g.model or -1, g.measured) } end
 	end
@@ -496,7 +513,7 @@ M.CAMERAS = {
 		stop = function(W) W.Taxi(false) end },
 	{ name = "Quest", log = "Quest camera", secs = 10, start = function(W) W.Quest("QUEST_DETAIL") end,
 		stop = function(W) W.Quest("accept") end },
-	{ name = "Death (cuts by design)", log = "Death camera", secs = 20,
+	{ name = "Death (cuts by design)", log = "Death camera", secs = 20, cuts = true,
 		start = function(W) W.me.dead = true W.Fire("PLAYER_DEAD") end,
 		stop = function(W) W.me.dead = false W.Fire("PLAYER_ALIVE") W.Fire("PLAYER_UNGHOST") end },
 }
@@ -541,6 +558,14 @@ function M.Camall(variant, outPath)
 				local still = W.ns.PlayingCameraScript and W.ns.PlayingCameraScript()
 				results[key][height] = { started = startAt and (startAt - asked) or nil, ended = not still,
 					during = M.Jitter(rows, startAt or asked, endAt), back = M.Jitter(rows, endAt, endAt + 8) }
+				-- (Our zoom asked only in fiftieths with the tilt on: the game lands
+				-- others off (rule forever.camera.zoom-ask-fiftieths, run qdaeb).)
+				if height > 0 then
+					local off = W.cam.offGrid or 0
+					local name = ("Zoom asked in fiftieths: %s at %d%%"):format(c.name, height * 100)
+					out.checks[#out.checks + 1] = { name = name, ok = off == 0, detail = ("%d ask(s) off them"):format(off) }
+					if off > 0 then print(("  FAIL %s: %d ask(s) off them"):format(name, off)) end
+				end
 				-- (One camera picked (camall:<name>): its rows kept, per height, every tick.)
 				if only then
 					local kept = {}
@@ -581,6 +606,24 @@ function M.Camall(variant, outPath)
 				print(("  -> with the tilt (100%%) vs none: height rough %.1f vs %.1f px/s, turns %d vs %d, stops %d vs %d: %s"):format(
 					on.y.rough, off.y.rough, on.y.turns or 0, off.y.turns or 0, on.y.stops, off.y.stops,
 					more and "MORE jitter with the tilt" or "no more jitter"))
+			end
+			-- The check: the tilt adds at most TILT_ROUGH px/s of the height's
+			-- roughness and TILT_TURNS reversals to the 0's, and no tick past
+			-- JUMP (the death camera's cut aside, by design), during and back.
+			for _, height in ipairs({ 1, 0.25 }) do
+				for _, part in ipairs({ "during", "back" }) do
+					local a, b = per[height] and per[height][part], per[0] and per[0][part]
+					if a and b and (part == "during" or per[height].ended) then
+						local half = M.SCREEN.h / 2
+						local ok = a.y.rough <= b.y.rough + M.TILT_ROUGH and (a.y.turns or 0) <= (b.y.turns or 0) + M.TILT_TURNS
+							and (a.y.biggest <= M.JUMP or (c.cuts and part == "during"))
+						local detail = ("rough %.1f vs %.1f px/s, turns %d vs %d, biggest %.1f vs %.1f px"):format(a.y.rough,
+							b.y.rough, a.y.turns or 0, b.y.turns or 0, a.y.biggest * half, b.y.biggest * half)
+						local name = ("Tilt adds no jitter: %s %s at %d%%"):format(c.name, part, height * 100)
+						out.checks[#out.checks + 1] = { name = name, ok = ok, detail = detail }
+						print(("  %s %s: %s"):format(ok and "ok  " or "FAIL", name, detail))
+					end
+				end
 			end
 			out.cameras[#out.cameras + 1] = cam
 		end

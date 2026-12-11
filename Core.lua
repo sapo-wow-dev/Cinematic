@@ -4418,6 +4418,28 @@ do
 		zoomKeys.smooth = want
 		if CameraZoomIn and CameraZoomOut and GetBindingKey and SetOverrideBindingClick then SyncZoomKeys() end
 	end
+	-- Our cameras' own zooms while the tilt's on (CameraScripts.lua's and
+	-- QuestCam.lua's steered zooms): each zoom asked moves your height at once
+	-- (rule forever.dynamicpitch.zoom-snap), so one ask every 0.1 s, 0.25 s
+	-- ahead of the path, made a step each time and the pad's glide the other
+	-- way between (the Shoulder Cam sim's camall, 2026-12-10: the idle
+	-- camera's way back 43 reversals, 32 px/s rough against 3.7 with the tilt
+	-- at 0; the Hearthstone's cancel 94 px in one 0.02 s tick). Asked every
+	-- frame instead, the path's own step (no lead), in whole ZOOM_ASK_STEPs:
+	-- the part under one waits for the next frame, unless it's all that's
+	-- left of the zoom. (Hundredths: whole tenths still made a 1 px staircase
+	-- at 14 yards, ~7 at 5.) In fiftieths: asks a frame land as asked only in
+	-- them (rule forever.camera.zoom-ask-fiftieths, run qdaeb: 0.02 and 0.1
+	-- exact, 0.01 went 0.02, 0.05 went 0.04), so what's left under one goes
+	-- as a whole one or none. (Cost: a compare and a floor per steered zoom's
+	-- frame; a CameraZoomIn/Out a frame while one moves; no garbage.)
+	ns.ZOOM_ASK_STEP = 0.02
+	function ns.SmoothZoomOn() return zoomKeys.smooth end
+	function ns.ZoomAsk(ask, left)
+		local step = ns.ZOOM_ASK_STEP
+		if left < step then return left >= step / 2 and step or 0 end
+		return math.floor(ask / step + 1e-6) * step
+	end
 	-- (For the test: what the keys are set for, and a scroll as the wheel's.)
 	function ns.SmoothZoomState() return zoomKeys.armed, zoomKeys.smooth, zoomKeys.pending, zoomKeys.slider, zoomKeys.calls or 0 end
 	function ns.SmoothZoomClick(name) ZoomKeyClick(name, 1) end

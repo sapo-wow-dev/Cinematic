@@ -2234,7 +2234,21 @@ local function StepZoom(elapsed)
 	end
 	-- (Never asking past the path from where the commands sent already have
 	-- it heading: they add up in the game.)
-	if now - zoomer.sentAt >= ZOOM_SEND_EVERY then
+	-- (Vertical offset's tilt on: every frame, the path's own step since the
+	-- last ask, ns.ZoomAsk. Once the path's over with the camera still short
+	-- (a step that landed short), what's asked counts from where it is, so
+	-- the rest is asked.)
+	if ns.SmoothZoomOn and ns.SmoothZoomOn() then
+		if t >= T and still then zoomer.asked = zoom - zoomer.from end
+		local point = zoomer.from + (zoomer.goal - zoomer.from) * EaseProgress(math.min(T, t), T, zoomer.ease)
+		local ahead = point - (zoomer.from + zoomer.asked)
+		local ask = ns.ZoomAsk(math.abs(ahead), math.abs(zoomer.goal - zoomer.from - zoomer.asked))
+		if ask > 0 and (t < T or math.abs(zoomer.goal - zoom) > ZOOM_DONE) then
+			zoomer.sentAt = now
+			Send(ahead < 0 and "CameraZoomIn" or "CameraZoomOut", ask)
+			zoomer.asked = zoomer.asked + (ahead < 0 and -ask or ask)
+		end
+	elseif now - zoomer.sentAt >= ZOOM_SEND_EVERY then
 		local point = zoomer.from + (zoomer.goal - zoomer.from) * EaseProgress(math.min(T, t + ZOOM_LEAD), T, zoomer.ease)
 		local miss = point - zoom
 		local ahead = point - (zoomer.from + zoomer.asked)

@@ -164,10 +164,23 @@ return function(client, opts)
 	MoveViewRightStart, MoveViewRightStop = Axis("yaw", -1, true, "MoveViewRightStart"), Axis("yaw", -1, false)
 	MoveViewDownStart, MoveViewDownStop = Axis("pitch", 1, true, "MoveViewDownStart"), Axis("pitch", 1, false)
 	MoveViewUpStart, MoveViewUpStop = Axis("pitch", -1, true, "MoveViewUpStart"), Axis("pitch", -1, false)
-	cam.zoomSends, cam.zoomWhileYours = 0, 0
+	cam.zoomSends, cam.zoomWhileYours, cam.offGrid = 0, 0, 0
+	-- (What an ask lands as: rule forever.camera.zoom-ask-fiftieths, run
+	-- qdaeb: 0.02 and 0.1 a frame as asked, 0.01 went 0.02, 0.05 went 0.04.
+	-- Other asks off the fiftieths: NOT KNOWN, landed as asked and counted in
+	-- cam.offGrid while the smooth zoom's on, so the camall check catches ours.)
+	local LANDS = { [1] = 0.02, [5] = 0.04 }
+	local function Lands(yards)
+		local fiftieths = yards / 0.02
+		if math.abs(fiftieths - math.floor(fiftieths + 0.5)) < 1e-6 then return yards end
+		local hundredths = math.floor(yards * 100 + 0.5)
+		if math.abs(yards * 100 - hundredths) < 1e-6 and LANDS[hundredths] then return LANDS[hundredths] end
+		if W.ns and W.ns.SmoothZoomOn and W.ns.SmoothZoomOn() then cam.offGrid = cam.offGrid + 1 end
+		return yards
+	end
 	local function ZoomBy(sign, name)
 		return function(yards)
-			yards = type(yards) == "number" and yards or 1
+			yards = Lands(type(yards) == "number" and yards or 1)
 			if not W.playerCalling then
 				cam.zoomSends = cam.zoomSends + 1
 				local who = W.sender or "direct"

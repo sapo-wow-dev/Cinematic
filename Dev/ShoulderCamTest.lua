@@ -10161,18 +10161,112 @@ if ns.TestKit then
 		local rows, from = {}, GetTime()
 		while GetTime() - from < seconds do
 			rows[#rows + 1] = { t = GetTime() - from, pitch = GetCVar(PITCH), pad = GetCVar(PAD),
-				offset = tonumber(GetCVar(OFFSET)) or 0, share = ns.ShoulderBlendShare and ns.ShoulderBlendShare() or -1 }
+				offset = tonumber(GetCVar(OFFSET)) or 0, share = ns.ShoulderBlendShare and ns.ShoulderBlendShare() or -1,
+				zoom = GetCameraZoom and GetCameraZoom() or -1 }
 			r:Sleep(0)
 		end
 		return rows
 	end
+	-- (Zoom too since run qc39d: "jumped as it started" with the pad moving
+	-- 0.001-0.005 a write; a zoom moves the tilt at once, rule
+	-- forever.dynamicpitch.zoom-snap.)
 	local function Shown(rows)
 		local out, every = {}, math.max(1, math.floor(#rows / 16))
 		for i = 1, #rows, every do
 			local row = rows[i]
-			out[#out + 1] = ("%.2f:%s/%s/%.2f/%.2f"):format(row.t, row.pitch, row.pad, row.offset, row.share)
+			out[#out + 1] = ("%.2f:%s/%s/%.2f/%.2f/z%.2f"):format(row.t, row.pitch, row.pad, row.offset, row.share,
+				row.zoom or -1)
 		end
 		return table.concat(out, " ")
+	end
+	-- The biggest frame-to-frame change of each column in rows[from..to]
+	-- (every frame, not Shown's sample: a one-frame jump hides between those).
+	local function Biggest(rows, from, to)
+		local big = { pad = 0, offset = 0, zoom = 0 }
+		local at = {}
+		for i = math.max(2, from or 2), math.min(#rows, to or #rows) do
+			local a, b = rows[i - 1], rows[i]
+			for _, key in ipairs({ "pad", "offset", "zoom" }) do
+				local d = math.abs((tonumber(b[key]) or 0) - (tonumber(a[key]) or 0))
+				if d > big[key] then big[key], at[key] = d, b.t end
+			end
+		end
+		return ("biggest one-frame change: pad %.3f at %s, offset %.3f at %s, zoom %.3f at %s"):format(big.pad,
+			at.pad and ("%.2f"):format(at.pad) or "-", big.offset, at.offset and ("%.2f"):format(at.offset) or "-",
+			big.zoom, at.zoom and ("%.2f"):format(at.zoom) or "-")
+	end
+	-- Our cameras' zoom asks, counted while asks.on (hooked once: the
+	-- 2026-12-10 fix asks every frame, in hundredths, while the tilt's on,
+	-- Core.lua ns.ZoomAsk; before, one bigger ask each 0.1 s).
+	local asks = { on = false, n = 0, yards = 0, most = 0 }
+	local function CountAsk(n)
+		if not asks.on then return end
+		n = tonumber(n) or 1
+		asks.n, asks.yards, asks.most = asks.n + 1, asks.yards + n, math.max(asks.most, n)
+	end
+	local function CountAsks(on)
+		if not asks.hooked then
+			asks.hooked = true
+			hooksecurefunc("CameraZoomIn", CountAsk)
+			hooksecurefunc("CameraZoomOut", CountAsk)
+		end
+		if on then asks.n, asks.yards, asks.most = 0, 0, 0 end
+		asks.on = on
+		return ("%d zoom asks, %.2f yards in all, the biggest %.3f"):format(asks.n, asks.yards, asks.most)
+	end
+	-- (Run q7ecd, 2026-12-10: in Stormwind, outdoors by the game's word, the
+	-- Shoulder Cam was paused "indoors" (under a roof) for the camera step's
+	-- first two passes; every check failed on a camera that never had the
+	-- tilt, and the user pressed Show again twice. Each tilt step now waits,
+	-- asking, till nothing pauses it.)
+	local function WaitUnpaused(r)
+		ns.ApplyShoulderCam()
+		r:Sleep(0.5)
+		local paused = Debug().paused
+		if paused == "no" then return end
+		r:Log(("the Shoulder Cam paused here (%s): asked to move"):format(Text(paused)))
+		r:WaitFor(("The Shoulder Cam is paused here (%s). Step out from under any roof, into the open, "
+			.. "then stand still."):format(Text(paused)), { check = function() return Debug().paused == "no" end })
+		r:Sleep(1)
+	end
+	-- Your bubble's height each frame for seconds after fn(): the frames
+	-- logged (t:y), and the move: total, the furthest the other way (a dip
+	-- and back), the time to 90%. (The Shoulder Cam's writes held by the caller.)
+	local function Trace(r, label, fn, seconds)
+		local samples, began = {}, GetTime()
+		hzSampler = hzSampler or CreateFrame("Frame")
+		hzSampler:SetScript("OnUpdate", function()
+			ns.stillSince = GetTime()
+			-- (Only a number: run q80c4's bubble faded mid-probe and BubbleSpot's
+			-- "no bubble of yours up" went into the sums.)
+			local x, y = BubbleSpot()
+			if x then samples[#samples + 1] = { GetTime() - began, y } end
+		end)
+		local bx, before = BubbleSpot()
+		if not bx then before = nil end
+		fn()
+		r:Sleep(seconds or 1.2)
+		hzSampler:SetScript("OnUpdate", nil)
+		local last = samples[#samples]
+		local total = (last and before) and last[2] - before or 0
+		local against, at90 = 0, nil
+		for _, s in ipairs(samples) do
+			local d = s[2] - (before or s[2])
+			if total ~= 0 and d * total < 0 then against = math.max(against, math.abs(d)) end
+			if math.abs(total) > 0.005 and d / total >= 0.9 and not at90 then at90 = s[1] end
+		end
+		local line = {}
+		for i, s in ipairs(samples) do
+			line[#line + 1] = ("%.3f:%.3f"):format(s[1], s[2])
+			if #line == 40 or i == #samples then
+				r:Log(("  %s frames (t:y) %s"):format(label, table.concat(line, " ")))
+				line = {}
+			end
+		end
+		local text = ("%s: %+.3f, %.3f the other way first, 90%% by %s s (%d frames, before %s)"):format(label, total, against,
+			at90 and ("%.2f"):format(at90) or "-", #samples, Text(before))
+		r:Log("trace " .. text)
+		return { total = total, against = against, at90 = at90, frames = #samples, text = text }
 	end
 
 	ns.TestKit.Define({ name = "shoulderpage", key = "shoulderPageTest", title = "Shoulder Cam page: offsets first, Turning tab",
@@ -10478,119 +10572,403 @@ if ns.TestKit then
 				r:Log("you saw: " .. Text(answer))
 				r:Verdict(answer == "Smooth", "you saw it smooth (" .. Text(answer) .. ")")
 			end },
-			-- (The checkup of 20c59257: one of our cameras pausing it gives the
-			-- tilt back at once, as before, so the camera's opening isn't tilted;
-			-- the offset still eases out. The idle camera, as a player gets it:
+			-- (One of our cameras pausing it eases the tilt out with the offset
+			-- over the camera's time (the user, 2026-12-10: "when starting a cam
+			-- the new vertical offset is not smooth"; the checkup of 20c59257 had
+			-- it given back at once; only the death camera still does,
+			-- drive.tilt.Cuts). The idle camera, as a player gets it:
 			-- CineMode on, standing still past Stand still's delay (3 s for the
 			-- step), its Cameras tick off. Run q292c played the run camera by
 			-- hand instead: Run on its page isn't "one of ours" (PlayingCameraKey
 			-- counts a trigger's only), so it never paused.)
-			{ key = "camera", title = "Vertical offset 100%: the idle camera pauses it, the tilt given back at once",
-				handsOff = true, run = function(r)
+			{ key = "camera", title = "Vertical offset 100%: the idle camera pauses it, the tilt eased out with the offset",
+				proven = "shoulderpage q7ecd (2026-12-10, the per-frame pad): pass 3's checks all PASS, the pad 0.20 -> 0.208 "
+					.. "in thousandths and back, you saw it Smooth",
+				run = function(r)
 				if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
-				if not (ns.ShoulderTilt and ns.ShoulderTilt.OurCamera) then
-					return r:Fail("no ns.ShoulderTilt.OurCamera: the fix isn't in this build")
+				if not (ns.ShoulderTilt and ns.ShoulderTilt.Cuts) then
+					return r:Fail("no ns.ShoulderTilt.Cuts: the fix isn't in this build")
 				end
+				-- (Show again, the user 2026-12-10: "add a button to rerun the
+				-- movement, sometimes I miss it". The whole camera start and end
+				-- again, checked each time; 5 times at most.)
+				for pass = 1, 5 do
+					if pass > 1 then r:Log(("shown again (%d)"):format(pass)) end
+					r:Set("shoulderCam", true)
+					r:Set("shoulderCamAlways", true)
+					r:Set("shoulderCamHeight", 1)
+					r:Set("shoulderCamAllowAFK", false)
+					r:Set("idleOrbitDelay", 3)
+					-- (Stand still plays no camera to start with (Camera.lua's EVENTS): the
+					-- idle one picked for the step, as a player picks it on its row. Run
+					-- q8f2d left it at none and nothing came.)
+					r:Set("eventStillCamera", "afk")
+					if ns.CameraRowsChanged then ns.CameraRowsChanged() end
+					WaitUnpaused(r)
+					-- (Till the way in's done, 8 s at most: the step before left it off,
+					-- and run q5c34's fixed 3 s caught it at pad 0.54, still easing in.)
+					local inFrom = GetTime()
+					repeat r:Sleep(0.25) until GetCVar(PAD) == "0.20" or GetTime() - inFrom > 8
+					r:Log(("all the way in after %.1f s"):format(GetTime() - inFrom))
+					local zoom = GetCameraZoom and GetCameraZoom() or 8
+					local offPad = ns.ShoulderTilt.OffPad(zoom)
+					r:Verdict(GetCVar(PITCH) == "1" and GetCVar(PAD) == "0.20" and Debug().paused == "no",
+						("on at 100%%: tilt %s pad %s, paused %s"):format(Text(GetCVar(PITCH)), Text(GetCVar(PAD)),
+						Text(Debug().paused)))
+					r.def.cineMode = true
+					-- (The kit keeps the standing-still timer fresh each second so no
+					-- AFK camera starts in a test (TestKit.lua KeepCineOff): let go for
+					-- this step, which wants it. Runs q8f2d, qaeda and qfd59 found it
+					-- held under 1 s.)
+					r.afkAllowed = true
+					if not (ns.IsCineModeOn and ns.IsCineModeOn()) and Cinematic_ToggleCineMode then pcall(Cinematic_ToggleCineMode) end
+					r:Log(("CineMode %s; Stand still's camera %s, runs the idle camera %s, it's off here %s"):format(
+						Text(ns.IsCineModeOn and ns.IsCineModeOn()), Text(ns.TriggerSetting and ns.TriggerSetting("Still", "camera")),
+						Text(ns.StillRunsAFK and ns.StillRunsAFK()),
+						Text(ns.IsCameraOffHere and ns.IsCameraOffHere("idle"))))
+					-- (The delay changed while the director may rest on a timer set from
+					-- the old one: woken, as a settings change does, Director.lua.)
+					if ns.DirectorSettingsChanged then ns.DirectorSettingsChanged() end
+					-- Each frame till the idle camera's on and 1.5 s more (12 s at most).
+					-- (On: the scene event's camera, "script:afk" in the dev copy, where
+					-- ns.activeCam stays nil: offline probe 2026-12-10. And once a second,
+					-- what holds the standing-still timer: runs q8f2d and qaeda never
+					-- started it and said nothing of why.)
+					local rows, from, camAt, said = {}, GetTime(), nil, -1
+					while GetTime() - from < 12 and not (camAt and GetTime() - camAt > 1.5) do
+						local t = GetTime() - from
+						local event, camera = nil, nil
+						if ns.ActiveEvent then event, camera = ns.ActiveEvent() end
+						rows[#rows + 1] = { t = t, pitch = GetCVar(PITCH), pad = GetCVar(PAD), cam = camera,
+							offset = tonumber(GetCVar(OFFSET)) or 0, share = ns.ShoulderBlendShare and ns.ShoulderBlendShare() or -1,
+							zoom = GetCameraZoom and GetCameraZoom() or -1 }
+						if not camAt and camera then camAt = GetTime() end
+						if math.floor(t) > said then
+							said = math.floor(t)
+							local script = ns.PlayingCameraScript and ns.PlayingCameraScript()
+							r:Log(("  %d s: still for %s (held by %s), event %s/%s, playing %s, activeCam %s, windows hold %s, "
+								.. "moving %s, Shoulder Cam paused %s"):format(said,
+								ns.stillSince and ("%.1f s"):format(GetTime() - ns.stillSince) or "none", Text(ns.stillPausedBy),
+								Text(event), Text(camera), Text(script and script.id), Text(ns.activeCam),
+								Text(ns.WindowPausesCams and ns.WindowPausesCams()), Text(ns.playerMoving), Text(Debug().paused)))
+						end
+						r:Sleep(0)
+					end
+					local reason = Debug().paused
+					local start
+					for i, row in ipairs(rows) do if row.cam then start = i break end end
+					local window = {}
+					for i = math.max(1, (start or 1) - 3), #rows do window[#window + 1] = rows[i] end
+					r:Log(("pause reason %s, playing %s, the idle camera from %s s | (t:pitch/pad/offset/share/zoom): %s"):format(
+						Text(reason), Text(ns.activeCam), start and ("%.2f"):format(rows[start].t) or "never", Shown(window)))
+					if not start then
+						if ns.IsCineModeOn and ns.IsCineModeOn() and Cinematic_ToggleCineMode then pcall(Cinematic_ToggleCineMode) end
+						r.def.cineMode = nil
+						return r:Fail("the idle camera never came on in 12 s (the line above says why it may not)")
+					end
+					r:Log("camera start, " .. Biggest(rows, start - 3, #rows))
+					-- (Eased: the pad only rises while the tilt's on, in several steps,
+					-- and it goes off, if it does in the window, only with the offset
+					-- nearly out.)
+					local offAt, offsetThen, rising, steps, prevPad = nil, nil, true, 0, nil
+					for i = start, #rows do
+						local row = rows[i]
+						if row.pitch == "1" and not offAt then
+							local pad = tonumber(row.pad) or 0
+							if prevPad and pad < prevPad - 1e-6 then rising = false end
+							if prevPad and pad > prevPad + 1e-6 then steps = steps + 1 end
+							prevPad = pad
+						end
+						if row.pitch ~= "1" and not offAt then offAt, offsetThen = row.t - rows[start].t, row.offset end
+					end
+					r:Verdict(reason ~= "no" and not ns.ShoulderTilt.Cuts(reason), ("paused by our camera (%s), not one that cuts")
+						:format(Text(reason)))
+					-- (2 steps: the idle camera's own time is long, run q5c34 had the
+					-- offset 87% in 1.5 s after it started, the pad 0.20 -> 0.22.)
+					r:Verdict(rising and steps >= 2 and (not offAt or offAt > 0.35), ("the tilt eased out: the pad rose in %d "
+						.. "steps to %s, off %s s after the camera"):format(steps, Text(prevPad),
+						offAt and ("%.2f"):format(offAt) or "not yet"))
+					r:Verdict(not offAt or math.abs(offsetThen or 1) < 0.3, ("off only with the offset nearly out (%s)")
+						:format(Text(offsetThen)))
+					-- (Thousandths since run qbef3's "small steps": the game keeps
+					-- them as written, and the pad moves between hundredths.)
+					local fine = nil
+					for i = start, #rows do
+						local text = rows[i].pad
+						if type(text) == "string" and text:match("^%d%.%d%d%d$") then fine = text break end
+					end
+					r:Verdict(fine ~= nil, ("the pad read back in thousandths while easing (%s)"):format(Text(fine)))
+					-- The camera ended: CineMode off (as the kit has it), the delay back.
+					if ns.IsCineModeOn and ns.IsCineModeOn() and Cinematic_ToggleCineMode then pcall(Cinematic_ToggleCineMode) end
+					r.def.cineMode = nil
+					-- (The standing-still timer held fresh again, so a Show again
+					-- starts the camera after its 3 s, not at once.)
+					r.afkAllowed = nil
+					if ns.StopCameraScript then ns.StopCameraScript() end
+					r:Set("eventStillCamera", "none")
+					r:Set("idleOrbitDelay", 120)
+					if ns.CameraRowsChanged then ns.CameraRowsChanged() end
+					local back = Record(r, (tonumber(ns.db.shoulderCamPauseTime) or 1.5) + 3)
+					r:Log(("camera done (t:pitch/pad/offset/share/zoom): %s"):format(Shown(back)))
+					r:Log("camera done, " .. Biggest(back))
+					-- (A hundredth up is the pad's step, the zoom coming back as the
+					-- camera ends: run qe773, 0.23 then 0.24 at the same share, then down.)
+					local firstPad, falling, prev = nil, true, nil
+					for _, row in ipairs(back) do
+						if row.pitch == "1" then
+							local pad = tonumber(row.pad) or 0
+							firstPad = firstPad or pad
+							if prev and pad > prev + 0.015 then falling = false end
+							prev = pad
+						end
+					end
+					-- (Not cut, so back in from where the ease out got to (the last pad
+					-- with the camera on), not from the off pad: run q5c34, 0.22 then.)
+					r:Verdict(firstPad and prevPad and math.abs(firstPad - prevPad) < 0.03 and falling and GetCVar(PAD) == "0.20",
+						("the camera done: back in from pad %s (%s as it ended; off pad %.3f), only falling, ending at %s"):format(
+						Text(firstPad), Text(prevPad), offPad, Text(GetCVar(PAD))))
+					-- (Asked once CineMode's off, so the question shows. Show again
+					-- replaces Didn't see: missed it, watch it once more.)
+					-- (Start, during and end apart since 2026-12-10's jitter fixes: the
+					-- user's "jumped as it started" (qc39d, q942a) and "a lot more
+					-- jittery" with Vertical offset on.)
+					local _, answer = r:WaitFor("That was the idle camera starting and ending: did you slide up and down "
+						.. "smoothly with the side offset, as it started, while it played and as it ended?",
+						{ buttons = { "Smooth", "Jumped as it started", "Jittery while it played", "Jumped as it ended",
+							"Show again" } })
+					r:Log("you saw: " .. Text(answer))
+					if answer ~= "Show again" or pass == 5 then
+						r:Verdict(answer == "Smooth", "you saw it smooth (" .. Text(answer) .. ")")
+						break
+					end
+				end
+			end },
+			-- (2026-12-10, "the cameras feel a lot more jittery with Vertical
+			-- offset on": in the Shoulder Cam sim (camall) our cameras' zoom,
+			-- asked in steps 0.1 s apart, moved the tilt at once each time (rule
+			-- forever.dynamicpitch.zoom-snap) and the pad, written each 0.2 s,
+			-- glided back: a sawtooth on the way back. Now asked every frame in
+			-- hundredths while the tilt's on (Core.lua ns.ZoomAsk), the pad
+			-- written each frame as it eases, and kept at the tilt-off pad while
+			-- paused. /sit's Vista camera, ended by walking (its zoom back): the
+			-- one real action.)
+			{ key = "vista", title = "Vertical offset 100%: /sit's Vista camera, walked out of: its zoom back each frame",
+				proven = "shoulderpage q80c4 (2026-12-10): you saw it Smooth; the zoom back asked in all 218 frames, 0.09 at most, "
+					.. "back to 4.97 from 4.97; its 'back in' check failed only on the 7 s window (pad 0.247 still falling), since waited for",
+				needs = "on foot, out of a fight, room to sit", run = function(r)
+				if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+				if not (ns.ZoomAsk and ns.SmoothZoomOn) then return r:Fail("no ns.ZoomAsk: the fix isn't in this build") end
 				r:Set("shoulderCam", true)
 				r:Set("shoulderCamAlways", true)
 				r:Set("shoulderCamHeight", 1)
-				r:Set("shoulderCamAllowAFK", false)
-				r:Set("idleOrbitDelay", 3)
-				-- (Stand still plays no camera to start with (Camera.lua's EVENTS): the
-				-- idle one picked for the step, as a player picks it on its row. Run
-				-- q8f2d left it at none and nothing came.)
-				r:Set("eventStillCamera", "afk")
+				r:Set("eventSitCamera", "vista")
+				r:Set("shoulderCamAllowVista", false)
 				if ns.CameraRowsChanged then ns.CameraRowsChanged() end
-				ns.ApplyShoulderCam()
-				r:Sleep(3)
-				local zoom = GetCameraZoom and GetCameraZoom() or 8
-				local offPad = ns.ShoulderTilt.OffPad(zoom)
-				r:Verdict(GetCVar(PITCH) == "1" and GetCVar(PAD) == "0.20" and Debug().paused == "no",
-					("on at 100%%: tilt %s pad %s, paused %s"):format(Text(GetCVar(PITCH)), Text(GetCVar(PAD)),
-					Text(Debug().paused)))
+				WaitUnpaused(r)
+				local inFrom = GetTime()
+				repeat r:Sleep(0.25) until GetCVar(PAD) == "0.20" or GetTime() - inFrom > 8
+				local zoomBefore = Zoom()
 				r.def.cineMode = true
-				-- (The kit keeps the standing-still timer fresh each second so no
-				-- AFK camera starts in a test (TestKit.lua KeepCineOff): let go for
-				-- this step, which wants it. Runs q8f2d, qaeda and qfd59 found it
-				-- held under 1 s.)
-				r.afkAllowed = true
 				if not (ns.IsCineModeOn and ns.IsCineModeOn()) and Cinematic_ToggleCineMode then pcall(Cinematic_ToggleCineMode) end
-				r:Log(("CineMode %s; Stand still's camera %s, runs the idle camera %s, it's off here %s"):format(
-					Text(ns.IsCineModeOn and ns.IsCineModeOn()), Text(ns.TriggerSetting and ns.TriggerSetting("Still", "camera")),
-					Text(ns.StillRunsAFK and ns.StillRunsAFK()),
-					Text(ns.IsCameraOffHere and ns.IsCameraOffHere("idle"))))
-				-- (The delay changed while the director may rest on a timer set from
-				-- the old one: woken, as a settings change does, Director.lua.)
-				if ns.DirectorSettingsChanged then ns.DirectorSettingsChanged() end
-				-- Each frame till the idle camera's on and 1.5 s more (12 s at most).
-				-- (On: the scene event's camera, "script:afk" in the dev copy, where
-				-- ns.activeCam stays nil: offline probe 2026-12-10. And once a second,
-				-- what holds the standing-still timer: runs q8f2d and qaeda never
-				-- started it and said nothing of why.)
-				local rows, from, camAt, said = {}, GetTime(), nil, -1
-				while GetTime() - from < 12 and not (camAt and GetTime() - camAt > 1.5) do
-					local t = GetTime() - from
-					local event, camera = nil, nil
-					if ns.ActiveEvent then event, camera = ns.ActiveEvent() end
-					rows[#rows + 1] = { t = t, pitch = GetCVar(PITCH), pad = GetCVar(PAD), cam = camera,
-						offset = tonumber(GetCVar(OFFSET)) or 0, share = ns.ShoulderBlendShare and ns.ShoulderBlendShare() or -1 }
-					if not camAt and camera then camAt = GetTime() end
-					if math.floor(t) > said then
-						said = math.floor(t)
-						local script = ns.PlayingCameraScript and ns.PlayingCameraScript()
-						r:Log(("  %d s: still for %s (held by %s), event %s/%s, playing %s, activeCam %s, windows hold %s, "
-							.. "moving %s, Shoulder Cam paused %s"):format(said,
-							ns.stillSince and ("%.1f s"):format(GetTime() - ns.stillSince) or "none", Text(ns.stillPausedBy),
-							Text(event), Text(camera), Text(script and script.id), Text(ns.activeCam),
-							Text(ns.WindowPausesCams and ns.WindowPausesCams()), Text(ns.playerMoving), Text(Debug().paused)))
-					end
-					r:Sleep(0)
+				-- Rows each frame: the tilt, pad, offset, share, zoom, and whether
+				-- the zoom's asked each frame (s) and our camera's on (c).
+				local rows, from = {}, GetTime()
+				-- (A row before each check: run q7ecd's Vista camera started in the
+				-- frame /sit went, so the first check stopped it with no row taken.)
+				local function Take(seconds, stop)
+					local t0 = GetTime()
+					repeat
+						local _, camera = nil, nil
+						if ns.ActiveEvent then _, camera = ns.ActiveEvent() end
+						rows[#rows + 1] = { t = GetTime() - from, pitch = GetCVar(PITCH), pad = GetCVar(PAD),
+							offset = tonumber(GetCVar(OFFSET)) or 0, share = ns.ShoulderBlendShare and ns.ShoulderBlendShare() or -1,
+							zoom = Zoom(), cam = camera, smooth = ns.SmoothZoomOn() and true or false, paused = Debug().paused }
+						if stop and stop() then return end
+						r:Sleep(0)
+					until GetTime() - t0 >= seconds
 				end
-				local reason = Debug().paused
-				local start
-				for i, row in ipairs(rows) do if row.cam then start = i break end end
-				local window = {}
-				for i = math.max(1, (start or 1) - 3), #rows do window[#window + 1] = rows[i] end
-				r:Log(("pause reason %s, playing %s, the idle camera from %s s | (t:pitch/pad/offset/share): %s"):format(
-					Text(reason), Text(ns.activeCam), start and ("%.2f"):format(rows[start].t) or "never", Shown(window)))
-				if not start then
+				local function On() return Debug().paused ~= "no" end
+				Take(0.3) -- (a few rows before the camera)
+				local ok, err = pcall(DoEmote, "SIT")
+				Take(3, On)
+				if not On() then
+					r:Log(("DoEmote from the step: %s %s; asked by a click"):format(Text(ok), Text(err)))
+					r:Click("Click Sit: you sit down and the Vista camera starts. Then hands off till asked.",
+						function() DoEmote("SIT") end, "Sit")
+					Take(3, On)
+				end
+				local startAt = #rows
+				for i, row in ipairs(rows) do
+					if row.paused ~= "no" then startAt = i break end
+				end
+				if not On() then
 					if ns.IsCineModeOn and ns.IsCineModeOn() and Cinematic_ToggleCineMode then pcall(Cinematic_ToggleCineMode) end
 					r.def.cineMode = nil
-					return r:Fail("the idle camera never came on in 12 s (the line above says why it may not)")
+					return r:Fail(("the Vista camera never paused the Shoulder Cam (paused %s, camera %s)"):format(
+						Text(Debug().paused), Text(rows[#rows] and rows[#rows].cam)))
 				end
-				local offAt, offsetThen, padUp = nil, nil, false
-				for i = start, #rows do
-					local row = rows[i]
-					if row.pitch == "1" and (tonumber(row.pad) or 0) > 0.205 then padUp = true end
-					if row.pitch ~= "1" and not offAt then offAt, offsetThen = row.t - rows[start].t, row.offset end
+				Take(5)
+				local playedTo = #rows
+				r:Log(("Vista on (paused %s, camera %s) | the start and while it played (t:pitch/pad/offset/share/zoom): %s")
+					:format(Text(rows[startAt].paused), Text(rows[startAt].cam), Shown(rows)))
+				r:Log("Vista start and while it played, " .. Biggest(rows, math.max(1, startAt - 3), playedTo))
+				CountAsks(true)
+				r:WaitFor("Walk forward one step (W), then stand still: the Vista camera ends and goes back.",
+					{ events = { "PLAYER_STARTED_MOVING" } })
+				local walkedAt = #rows + 1
+				-- (Till the way back's done, 15 s at most: run q80c4's 7 s caught
+				-- it at pad 0.247, still falling to 0.20 with the offset coming in.)
+				Take(15, function() return GetCVar(PAD) == "0.20" and Debug().paused == "no" end)
+				local counted = CountAsks(false)
+				local back = {}
+				for i = walkedAt, #rows do back[#back + 1] = rows[i] end
+				local smoothRows, firstOn = 0, nil
+				for i, row in ipairs(back) do
+					if row.smooth then smoothRows = smoothRows + 1 end
+					if row.pitch == "1" and not firstOn then firstOn = i end
 				end
-				r:Verdict(reason ~= "no" and ns.ShoulderTilt.OurCamera(reason), ("paused by our camera (%s)"):format(Text(reason)))
-				r:Verdict(offAt and offAt < 0.35 and not padUp, ("the tilt given back at once (off %s s after the camera, "
-					.. "no ease up first)"):format(offAt and ("%.2f"):format(offAt) or "never"))
-				r:Verdict(offsetThen and math.abs(offsetThen) > 0.3, ("the offset still easing out then (%s), not dropped")
-					:format(Text(offsetThen)))
-				-- The camera ended: CineMode off (as the kit has it), the delay back.
-				if ns.IsCineModeOn and ns.IsCineModeOn() and Cinematic_ToggleCineMode then pcall(Cinematic_ToggleCineMode) end
-				r.def.cineMode = nil
-				if ns.StopCameraScript then ns.StopCameraScript() end
-				r:Set("eventStillCamera", "none")
-				r:Set("idleOrbitDelay", 120)
-				if ns.CameraRowsChanged then ns.CameraRowsChanged() end
-				local back = Record(r, (tonumber(ns.db.shoulderCamPauseTime) or 1.5) + 3)
-				r:Log(("camera done (t:pitch/pad/offset/share): %s"):format(Shown(back)))
-				local firstPad, falling, prev = nil, true, nil
-				for _, row in ipairs(back) do
-					if row.pitch == "1" then
-						local pad = tonumber(row.pad) or 0
-						firstPad = firstPad or pad
-						if prev and pad > prev + 1e-6 then falling = false end
-						prev = pad
+				r:Log(("the way back (t:pitch/pad/offset/share/zoom): %s"):format(Shown(back)))
+				r:Log(("the way back: %s; the zoom asked each frame (tilt on) in %d of %d frames; %s"):format(
+					Biggest(back), smoothRows, #back, counted))
+				-- (Every frame's zoom, for the sim's replay: t:zoom.)
+				local zline = {}
+				for i, row in ipairs(back) do
+					zline[#zline + 1] = ("%.3f:%.3f"):format(row.t, row.zoom)
+					if #zline == 40 or i == #back then
+						r:Log("  way back zoom frames (t:zoom) " .. table.concat(zline, " "))
+						zline = {}
 					end
 				end
-				r:Verdict(firstPad and math.abs(firstPad - ns.ShoulderTilt.OffPad(GetCameraZoom and GetCameraZoom() or zoom)) < 0.06
-					and falling and GetCVar(PAD) == "0.20",
-					("the camera done: back in at pad %s (off pad %.3f before), only falling, ending at %s"):format(
-					Text(firstPad), offPad, Text(GetCVar(PAD))))
+				if ns.IsCineModeOn and ns.IsCineModeOn() and Cinematic_ToggleCineMode then pcall(Cinematic_ToggleCineMode) end
+				r.def.cineMode = nil
+				r:Verdict(rows[startAt].paused ~= "no" and not ns.ShoulderTilt.Cuts(rows[startAt].paused),
+					("paused by the Vista camera (%s), not one that cuts"):format(Text(rows[startAt].paused)))
+				r:Verdict(Debug().paused == "no" and GetCVar(PITCH) == "1" and GetCVar(PAD) == "0.20",
+					("back in after it: paused %s, tilt %s, pad %s"):format(Text(Debug().paused), Text(GetCVar(PITCH)),
+					Text(GetCVar(PAD))))
+				-- (Its zoom back: within 0.3 of where it started, and never short
+				-- of it by a stalled ask (a hundredth that landed short).)
+				r:Verdict(math.abs(Zoom() - zoomBefore) < 0.3, ("the zoom back where it was: %.2f (before %.2f)")
+					:format(Zoom(), zoomBefore))
+				r:Verdict(asks.n == 0 or asks.most <= 0.25, ("the zoom asked in small steps on the way back (%s)"):format(counted))
+				local _, answer = r:WaitFor("That was the Vista camera starting, playing and going back as you walked: did "
+					.. "you move smoothly up and down?", { buttons = { "Smooth", "Jumped as it started",
+					"Jittery while it played", "Jittery going back", "Didn't see" } })
+				r:Log("you saw: " .. Text(answer))
+				r:Verdict(answer == "Smooth", "you saw it smooth (" .. Text(answer) .. ")")
+			end },
+			-- (The Shoulder Cam sim's open questions, 2026-12-10, at a still 8
+			-- yards, Cinematic's writes held, your bubble read each frame: does
+			-- the pad move you with the tilt off (the pause keeps it at the
+			-- tilt-off pad now)? Does a pad written in the frame the tilt comes
+			-- on glide from the one before (the sim's 40-76 px dip; C in the
+			-- ledger)? Does the tilt add to the camera's own pitch? And do our
+			-- zoom asks in hundredths a frame land in full (rule split-zoom-
+			-- smooth: a single 0.05 came up 0.04)?)
+			{ key = "tiltprobe", title = "the tilt's open questions: the pad with the tilt off, tilt and pad together, the pitch, hundredth zooms",
+				proven = "shoulderpage q80c4 + qdaeb (2026-12-10): rules forever.dynamicpitch.pad-inert-tilt-off, "
+					.. "tilt-and-pad-one-frame, follows-pitch, forever.camera.zoom-ask-fiftieths",
+				run = function(r)
+				if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+				r:Set("shoulderCam", true)
+				r:Set("shoulderCamAlways", true)
+				r:Set("shoulderCamHeight", 0)
+				SetCVar("chatBubbles", "1")
+				WaitUnpaused(r)
+				local zoom = Zoom()
+				if math.abs(8 - zoom) > 0.1 then ns.CallCameraFunction(zoom < 8 and "CameraZoomOut" or "CameraZoomIn", math.abs(8 - zoom)) end
+				r:Sleep(1.5)
+				local offPad = ("%.3f"):format(ns.ShoulderTilt.OffPad(Zoom()))
+				ns.shoulderTestHold = true
+				r:Keep("hold", true)
+				SetCVar(PITCH, "0")
+				SetCVar(PAD, "0.4")
+				r:Sleep(1)
+				-- (Your bubble lasts about 12 s: run q80c4's faded before the last
+				-- trace. Said again by a click when it's gone.)
+				local said = 0
+				local function Bubble(text)
+					if BubbleSpot() then return true end
+					said = said + 1
+					r:Click(text or "Click Say again: your line faded. Then hands off.",
+						function() SendLine("tilt probe") end, said == 1 and "Start" or "Say again")
+					r:Sleep(0.6)
+					return BubbleSpot() and true or false
+				end
+				if not Bubble("Click Start: it says a line in /say, then moves the camera on its own for about 20 seconds. "
+					.. "Stand still, hands off.") then
+					ns.shoulderTestHold = nil
+					return r:Fail("no bubble of yours to read (chat bubbles on?)")
+				end
+				r:Log(("zoom %.2f, its tilt-off pad %s, cameraPitchMoveSpeed %s, cameraZoomSpeed %s"):format(Zoom(), offPad,
+					Text(GetCVar("cameraPitchMoveSpeed")), Text(GetCVar("cameraZoomSpeed"))))
+				local traced = {}
+				if not r:Proven("q80c4: the pad with the tilt off moved you 0.000; the tilt on with the pad in one frame "
+					.. "+0.042 in 0.31 s, the pad there first +0.038 in 0.31 s (rules pad-inert-tilt-off, tilt-and-pad-one-frame)") then
+					-- 1. The pad with the tilt off.
+					local a = Trace(r, "tilt off, pad 0.4 -> 0.2", function() SetCVar(PAD, "0.2") end)
+					r:Log(("ANSWER the pad moves you with the tilt off: %s (%+.3f of half the screen)"):format(
+						math.abs(a.total) > 0.01 and "YES" or "no", a.total))
+					-- 2. The tilt on with the pad in the same frame, from 0.4.
+					SetCVar(PAD, "0.4")
+					r:Sleep(1.2)
+					local b = Trace(r, "tilt on + pad " .. offPad .. " in one frame, from 0.4", function()
+						SetCVar(PITCH, "1")
+						SetCVar(PAD, offPad)
+					end)
+					-- 3. The same with the pad there first (the pause's kept pad).
+					SetCVar(PITCH, "0")
+					r:Sleep(1.2)
+					Bubble()
+					local c = Trace(r, "tilt on, the pad " .. offPad .. " there already", function() SetCVar(PITCH, "1") end)
+					r:Log(("ANSWER a pad written with the tilt on glides from the one before: %s (from 0.4: %.3f the other way, "
+						.. "%+.3f in all; pad there first: %.3f, %+.3f)"):format(b.against > math.max(0.01, c.against * 2) and "YES"
+						or "no", b.against, b.total, c.against, c.total))
+					traced[#traced + 1], traced[#traced + 2], traced[#traced + 3] = a, b, c
+				end
+				-- 4. The pitch: 0.5 s down, then back up, with the tilt on (pad 0.2) and off.
+				local pitch = {}
+				for _, tilt in ipairs({ "1", "0" }) do
+					SetCVar(PITCH, tilt)
+					SetCVar(PAD, "0.2")
+					r:Sleep(0.8)
+					Bubble()
+					pitch[tilt] = Trace(r, "pitch down 0.5 s, tilt " .. tilt, function()
+						ns.CallCameraFunction("MoveViewDownStart", 0.5)
+						C_Timer.After(0.5, function() ns.CallCameraFunction("MoveViewDownStop") end)
+					end, 1.5)
+					ns.CallCameraFunction("MoveViewUpStart", 0.5)
+					r:Sleep(0.5)
+					ns.CallCameraFunction("MoveViewUpStop")
+					r:Sleep(0.6)
+					traced[#traced + 1] = pitch[tilt]
+				end
+				r:Log(("ANSWER the tilt adds to the camera's pitch: %s (moved %+.3f with the tilt on, %+.3f off)"):format(
+					math.abs(pitch["1"].total - pitch["0"].total) > 0.02 and "YES" or "no", pitch["1"].total, pitch["0"].total))
+				KIT_STOPS.heightzoom()
+				r:Keep("hold", nil)
+				ns.ApplyShoulderCam()
+				-- 5. Zoom asks a frame: 50 x 0.02, 20 x 0.05, 100 x 0.01, 10 x 0.1 out, and back in alike.
+				local landed = {}
+				for _, each in ipairs({ { 0.02, 50 }, { 0.05, 20 }, { 0.01, 100 }, { 0.1, 10 } }) do
+					for _, way in ipairs({ "CameraZoomOut", "CameraZoomIn" }) do
+						local z0 = Zoom()
+						for _ = 1, each[2] do
+							ns.CallCameraFunction(way, each[1])
+							r:Sleep(0)
+						end
+						r:Sleep(1.2)
+						landed[#landed + 1] = ("%s %d x %.2f: %+.3f (want %+.2f)"):format(way == "CameraZoomOut" and "out" or "in",
+							each[2], each[1], Zoom() - z0, (way == "CameraZoomOut" and 1 or -1) * each[1] * each[2])
+					end
+				end
+				r:Log("ANSWER zoom asks a frame landed: " .. table.concat(landed, "; "))
+				local enough, texts = true, {}
+				for _, t in ipairs(traced) do
+					enough = enough and t.frames > 20
+					texts[#texts + 1] = t.text
+				end
+				r:Verdict(enough, "traced: " .. table.concat(texts, " | "))
 			end },
 			-- (2026-12-10, the user: the Follow HUD's 330 was set with no tilt,
 			-- "follow, with floor": Frames follow you takes the frames down with

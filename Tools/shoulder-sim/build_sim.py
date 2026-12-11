@@ -3,7 +3,8 @@ made-up session, offline) for each session and puts them into sim_template.html.
 Also runs the check-only sessions (no page): "sweep" (the test commands),
 "camstart" and "camstart+hundredths" (Vertical offset's tilt through the real
 idle camera's start and end, tilt.lua), "camall" (every camera's whole movement
-and way back at Vertical offset 100%, 25% and 0: jitter, shown, only errors fail),
+and way back at Vertical offset 100%, 25% and 0: fails when the tilt adds more
+jitter than tilt.lua's TILT_ROUGH / TILT_TURNS to the 0's, or a jump),
 and "replay" (the camera step's runs
 q5c34, qbef3, qc39d and q942a through the tilt model, when their logs are in
 Tools/tests/logs: they're not in git). One run at a time.
@@ -20,17 +21,20 @@ CHECK_ONLY = ("sweep", "camstart", "camstart+hundredths", "camall")
 REPLAY_RUNS = ("q5c34", "qbef3", "qc39d", "q942a")
 # Checks expected to fail until Phase 1 of Tools/shoulder-test-plan.md fixes them.
 KNOWN = {("fight", "Cast bar back on its place"),
-         ("fight", "PRD back on its place")}
-# Your height as our camera ends after a pause that went all the way out: the
-# tilt goes on and its pad is written the same frame, and tilt.lua glides the
-# pad from yours (0.4) while the tilt comes on, a dip of ~40 px before the
-# sideways offset's first write. Whether the game does that is not known
-# (2026-12-10, the shoulder-sim session's questions): flagged, not failed.
-KNOWN |= {(s, "Your height smooth: It ends") for s in SESSIONS}
-# (mounted: the standing-still camera's start, your height still 0.16 s while
-# the sideways slide has begun, the pad's first new thousandth coming late in
-# the eased start; at the check's 0.15 s edge. 2026-12-10.)
-KNOWN |= {("mounted", "Your height smooth: Standing-still camera")}
+         ("fight", "PRD back on its place"),
+         # (Accepted by the user 2026-12-11: on Tele's slow end the zoom path
+         # moves under 0.02 yd a frame, so its asks go 0.02, nothing, 0.02: a
+         # ~1.5 px 25 Hz flutter, rough 18.6 vs 9.6 px/s. 0.02 is the finest
+         # ask the game lands as asked (rule forever.camera.zoom-ask-fiftieths);
+         # a floor of one step a frame would speed slow zooms at high frame
+         # rates. Any other camera failing it is still a fail.)
+         ("camall", "Tilt adds no jitter: Tele (Hearthstone) during at 100%"),
+         ("camall", "Tilt adds no jitter: Tele (Hearthstone) during at 25%")}
+# (Till 2026-12-10 also every session's "Your height smooth: It ends" (the
+# pad given back during a pause, so the way back glided it from yours: a ~40
+# px dip in tilt.lua) and mounted's "Standing-still camera" (a 0.16 s still
+# start, the pad written only each POLL). Both pass since the pad's kept at
+# the tilt-off pad while paused and written each frame as it eases.)
 
 runs, failed = {}, []
 replay_logs = []

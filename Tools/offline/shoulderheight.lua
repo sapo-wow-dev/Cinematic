@@ -7,7 +7,7 @@
 
 local client = arg and arg[1] or "forever"
 local cvars = {}
-local taxi = false
+local taxi, dead = false, false
 -- (The wheel: the zoom keys and what Cinematic binds over them; every zoom
 -- call's amount, out +, in -.)
 local KEYS = { CAMERAZOOMIN = { "MOUSEWHEELUP", "PAGEUP" }, CAMERAZOOMOUT = { "SHIFT-MOUSEWHEELDOWN" } }
@@ -29,7 +29,7 @@ local function Install()
 	-- shoulderdrivematrix.lua has them: standing outdoors, nothing targeted.)
 	IsMounted = function() return false end
 	UnitOnTaxi = function() return taxi end
-	UnitIsDead = function() return false end
+	UnitIsDead = function() return dead end
 	UnitIsDeadOrGhost = function() return false end
 	UnitExists = function() return false end
 	UnitIsUnit = function(a, b) return a == b end
@@ -66,16 +66,20 @@ local function Apply(on, height)
 	ns.ApplyShoulderCam()
 end
 -- Applied every 0.2 s (the driver's POLL) for seconds: the ease run out.
--- Gives each pad written, in order.
+-- Gives each pad written, in order, and the tilt (on/off) at each.
 local function Settle(seconds)
-	local pads = {}
+	local pads, tilts = {}, {}
 	for _ = 1, math.floor((seconds or 4) / 0.2) do
 		now = now + 0.2
 		ns.ApplyShoulderCam()
-		pads[#pads + 1] = cvars[PAD]
+		pads[#pads + 1], tilts[#tilts + 1] = cvars[PAD], cvars[P]
 	end
-	return pads
+	return pads, tilts
 end
+-- (Paused all the way out, the pad's kept at the off pad for the zoom, not
+-- given back, so the way back eases from there: the Shoulder Cam sim's dip
+-- from yours, 2026-12-10.)
+local function OffPadNow() return tonumber(ns.ShoulderTilt.Pad(1, 0, zoomNow)) end
 
 cvars[P], cvars[PAD] = YOURS_P, YOURS_PAD
 Apply(true, 0)
@@ -126,7 +130,8 @@ local why = ns.ShoulderPauseReason()
 p, pad = Tilt()
 Check(why ~= nil and p == 1, ("paused (%s): the tilt still on as it starts easing out (%s, %s)"):format(tostring(why),
 	tostring(p), tostring(pad)))
-pads = Settle(7) -- (a flight path's own time out: shoulderCamTimeFlight, 5 s)
+local tilts
+pads, tilts = Settle(7) -- (a flight path's own time out: shoulderCamTimeFlight, 5 s)
 local up, last = true, nil
 for i = 2, #pads do
 	local a, b = tonumber(pads[i - 1]), tonumber(pads[i])
@@ -136,8 +141,28 @@ end
 -- (Within a hundredth, the pad's step: the last write before k reaches 0.)
 Check(up and last and math.abs(last - ns.ShoulderTilt.OffPad(8)) < 0.011, ("easing out: the pad only goes up, to the off "
 	.. "pad %.2f before it's given back (%s)"):format(ns.ShoulderTilt.OffPad(8), table.concat(pads, " ")))
+-- (No stalls: every POLL's write a new pad till it's out, in thousandths.
+-- Hundredths left 0.3-0.6 s gaps on a slow ease, each write a 0.3 s glide:
+-- "small steps", the user, run qbef3, 2026-12-10. Counted while the tilt's
+-- on: once it's off, the pad's kept at the off pad.)
+local stalls, fine = 0, false
+for i = 2, #pads do
+	if pads[i] ~= "0.4" and pads[i] == pads[i - 1] and tilts[i] == "1" then stalls = stalls + 1 end
+	if pads[i] ~= "0.4" and #pads[i] == 5 then fine = true end
+end
+Check(stalls == 0 and fine, ("easing out: a new pad every write (%d stalls), thousandths written (%s)")
+	:format(stalls, tostring(fine)))
 p, pad = Tilt()
-Check(p == 0 and pad == 0.4, ("paused, all the way out: yours again (%s, %s)"):format(tostring(p), tostring(pad)))
+Check(p == 0 and pad == OffPadNow(), ("paused, all the way out: the tilt yours, the pad kept at the off pad %.3f "
+	.. "(%s, %s)"):format(OffPadNow(), tostring(p), tostring(pad)))
+-- (The camera's zoom moving meanwhile: the kept pad follows it.)
+zoomNow = 12
+Settle(0.4)
+p, pad = Tilt()
+Check(p == 0 and pad == OffPadNow(), ("...the zoom out to 12 meanwhile: the pad kept at its off pad %.3f (%s, %s)")
+	:format(OffPadNow(), tostring(p), tostring(pad)))
+zoomNow = 8
+Settle(0.2)
 taxi = false
 Apply(true, 1)
 p, pad = Tilt()
@@ -155,23 +180,35 @@ Check(ns.ShoulderTilt.Pad(0.5, 1, 8) == ns.ShoulderTilt.Pad(0.5, 1, 8) and raweq
 	"the pad's words kept, one string per hundredth")
 
 -- (Paused by one of our cameras (the quest camera playing, its Cameras tick
--- off by default): the tilt given back at once, as before 20c59257, while the
--- offset still eases out; the checkup of 20c59257. Back in eased as any.)
+-- off by default): the tilt eases out with the offset over the camera's
+-- time, as a flight path's does (the user, 2026-12-10: "when starting a cam
+-- the new vertical offset is not smooth"; 839a635d gave it back at once).)
 Check(ns.db.shoulderCamAllowQuest == nil or ns.db.shoulderCamAllowQuest == false, "the quest camera pauses it (its tick off)")
 local offsetBefore = cvars.test_cameraOverShoulder
 ns.activeCam = "quest"
 Apply(true, 1)
 why = ns.ShoulderPauseReason()
 p, pad = Tilt()
-Check(why == "quest" and p == 0 and pad == 0.4, ("paused by our quest camera (%s): yours at once (%s, %s)")
-	:format(tostring(why), tostring(p), tostring(pad)))
+Check(why == "quest" and p == 1 and pad and pad < 0.25, ("paused by our quest camera (%s): the tilt still on as it "
+	.. "starts easing out, no jump (%s, %s)"):format(tostring(why), tostring(p), tostring(pad)))
 Check(cvars.test_cameraOverShoulder == offsetBefore and tonumber(offsetBefore) ~= 0,
-	("the offset still eases out, not dropped (%s -> %s)"):format(tostring(offsetBefore),
+	("the offset eases out too, not dropped (%s -> %s)"):format(tostring(offsetBefore),
 	tostring(cvars.test_cameraOverShoulder)))
 pads = Settle(4)
-local stayed = true
-for _, each in ipairs(pads) do if each ~= YOURS_PAD then stayed = false end end
-Check(stayed and cvars[P] == YOURS_P, ("the tilt stays yours through the camera's pause (%s)"):format(table.concat(pads, " ")))
+up, last = true, nil
+local steps = 0
+for i = 2, #pads do
+	local a, b = tonumber(pads[i - 1]), tonumber(pads[i])
+	if b < a - 1e-9 and b ~= 0.4 then up = false end
+	if b ~= 0.4 then last = b end
+	if b ~= a then steps = steps + 1 end
+end
+-- (Within 0.03: its 0.9 s blend steps further per POLL than a flight path's 5 s.)
+Check(up and steps > 2 and last and math.abs(last - ns.ShoulderTilt.OffPad(8)) < 0.03, ("the quest camera: the pad "
+	.. "goes up in steps to the off pad %.2f, and stays (%s)"):format(ns.ShoulderTilt.OffPad(8), table.concat(pads, " ")))
+p, pad = Tilt()
+Check(p == 0 and pad == OffPadNow(), ("the quest camera, all the way out: the tilt yours, the pad kept at the off pad "
+	.. "(%s, %s)"):format(tostring(p), tostring(pad)))
 ns.activeCam = nil
 Apply(true, 1)
 p, pad = Tilt()
@@ -180,20 +217,51 @@ Check(p == 1 and math.abs(pad - ns.ShoulderTilt.OffPad(8)) < 0.006, ("the camera
 Settle(7)
 p, pad = Tilt()
 Check(p == 1 and pad == 0.2, ("the camera done, eased in: 0.20 again (%s, %s)"):format(tostring(p), tostring(pad)))
-Check(ns.ShoulderTilt.OurCamera("show in") == false and ns.ShoulderTilt.OurCamera("flight") == false,
-	"a pause that isn't our camera (Show in, a flight path) isn't taken for one")
--- (A short camera of ours: over with the offset still most of the way in
--- (run q878e: 84%). The tilt eases in from the off pad over what's left,
--- not back at pad 0.23 in one write.)
+local Cuts = ns.ShoulderTilt.Cuts
 ns.activeCam = "quest"
+local questCuts = Cuts("quest")
+ns.activeCam = "death"
+local deathCuts, flightCuts = Cuts("dead"), Cuts("flight")
+ns.activeCam = nil
+Check(Cuts("show in") == false and Cuts("dead") == false and questCuts == false and flightCuts == false
+	and deathCuts == true, "only you dead with our death camera playing cuts the tilt")
+
+-- (Our death camera: the tilt given back at once, while the offset still
+-- eases out ("Flight eases, death cuts", the user, 2026-12-10). Back in eased
+-- as any.)
+ns.db.shoulderCamAllowDeath = false
+offsetBefore = cvars.test_cameraOverShoulder
+dead, ns.activeCam = true, "death"
+Apply(true, 1)
+why = ns.ShoulderPauseReason()
+p, pad = Tilt()
+Check(why == "dead" and p == 0 and pad == OffPadNow(), ("dead with our death camera (%s): the tilt yours at once, the "
+	.. "pad kept at the off pad (%s, %s)"):format(tostring(why), tostring(p), tostring(pad)))
+Check(cvars.test_cameraOverShoulder == offsetBefore and tonumber(offsetBefore) ~= 0,
+	("the offset still eases out, not dropped (%s -> %s)"):format(tostring(offsetBefore),
+	tostring(cvars.test_cameraOverShoulder)))
+pads, tilts = Settle(4)
+local stayed = true
+for i, each in ipairs(pads) do if tonumber(each) ~= OffPadNow() or tilts[i] ~= YOURS_P then stayed = false end end
+Check(stayed, ("the tilt stays yours through the death camera, the pad at the off pad (%s)"):format(table.concat(pads, " ")))
+dead, ns.activeCam = false, nil
+Apply(true, 1)
+p, pad = Tilt()
+Check(p == 1 and math.abs(pad - ns.ShoulderTilt.OffPad(8)) < 0.006, ("the death camera done: the tilt on at the off "
+	.. "pad (%s, %s)"):format(tostring(p), tostring(pad)))
+Settle(7)
+-- (A short one: over with the offset still most of the way in (run q878e:
+-- 84%). The tilt eases in from the off pad over what's left, not back at pad
+-- 0.23 in one write.)
+dead, ns.activeCam = true, "death"
 Apply(true, 1)
 Settle(0.4)
 local shareThen = ns.ShoulderBlendShare()
-ns.activeCam = nil
+dead, ns.activeCam = false, nil
 Apply(true, 1)
 p, pad = Tilt()
 Check(shareThen > 0.5 and shareThen < 1 and p == 1 and math.abs(pad - ns.ShoulderTilt.OffPad(8)) < 0.006,
-	("a short camera done (the offset %.2f in): the tilt on at the off pad (%s, %s)"):format(shareThen, tostring(p),
+	("a short death camera done (the offset %.2f in): the tilt on at the off pad (%s, %s)"):format(shareThen, tostring(p),
 	tostring(pad)))
 pads = Settle(4)
 down = true
@@ -280,7 +348,10 @@ Settle(7)
 Check(T.k == 1 and T.height == 0.5, ("the tilt all the way in at 50%%: kept k %s, height %s"):format(tostring(T.k), tostring(T.height)))
 ns.activeCam = "quest"
 Apply(true, 0.5)
-Check(T.k == 0, ("paused by our camera: k 0, the frames' drop off with the tilt (%s)"):format(tostring(T.k)))
+local kStart = T.k
+Settle(4)
+Check(kStart > 0.9 and T.k == 0, ("paused by our camera: k eases from %s to 0, the frames' drop with the tilt (%s)")
+	:format(tostring(kStart), tostring(T.k)))
 ns.activeCam = nil
 Apply(false, 0.5)
 Check(T.k == 0, ("Shoulder Cam off: k 0 (%s)"):format(tostring(T.k)))

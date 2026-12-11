@@ -848,44 +848,51 @@ function drive.tilt.OffPad(zoom)
 	return OFF[#OFF][2]
 end
 -- The pad written: Vertical offset's (0.4 at 0%, 0.2 at 100%) at k = 1, the
--- tilt-off pad at 0, eased between; its words kept per hundredth (made once
--- each: the checkup's nit, a string a call before).
+-- tilt-off pad at 0, eased between; its words kept per thousandth (made once
+-- each: the checkup's nit, a string a call before). Thousandths, not
+-- hundredths (the user, 2026-12-10, run qbef3: the idle camera's start "not
+-- really a jump but wasn't smooth", small steps): a slow ease (the idle
+-- camera's) wrote a new hundredth only every 0.3-0.6 s, each a ~0.3 s glide
+-- of the game's (rule forever.dynamicpitch.write-glide), so you moved, stopped
+-- and moved. In thousandths each POLL's write differs and the glides run into
+-- each other. A whole hundredth keeps its two-place words ("0.20", as before).
+-- (Cost: at most ~800 short strings, once each, ~350 in use; a write each
+-- POLL only while it eases, as the offset already is.)
 function drive.tilt.Pad(height, k, zoom)
 	local tilt = drive.tilt
 	local want = 0.4 - 0.2 * math.min(1, height)
 	local off = tilt.OffPad(zoom)
-	local n = math.floor((off + (want - off) * math.max(0, math.min(1, k))) * 100 + 0.5)
+	local n = math.floor((off + (want - off) * math.max(0, math.min(1, k))) * 1000 + 0.5)
 	local words = tilt.words[n]
 	if not words then
-		words = ("%.2f"):format(n / 100)
+		words = n % 10 == 0 and ("%.2f"):format(n / 1000) or ("%.3f"):format(n / 1000)
 		tilt.words[n] = words
 	end
 	return words
 end
--- Paused by one of our cameras: PauseReason gave its name, the event's
--- camera (ns.ActiveEvent) or the one playing (ns.activeCam). Only asked while
--- paused, each POLL. A flight path never (it eases, our flight camera on it
--- or not); you dead with our death camera playing does (the pause says
+-- Whether the pause turns the tilt off at once instead of easing it out with
+-- the offset: only you dead with our death camera playing (the pause says
 -- "dead", the camera "death"): the user, 2026-12-10, "Flight eases, death
--- cuts". (Cost: two compares more, no garbage.)
-function drive.tilt.OurCamera(reason)
-	if reason == "flight" then return false end
-	local playing = ns.activeCam
-	if reason == playing or (reason == "dead" and playing == "death") then return true end
-	return ns.ActiveEvent ~= nil and select(2, ns.ActiveEvent()) == reason
+-- cuts". Every other camera of ours eases it out over its own time, as the
+-- side offset (the user, 2026-12-10: "when starting a cam the new vertical
+-- offset is not smooth"; 839a635d had them all cut it). Only asked while
+-- paused, each POLL. (Cost: two compares, no garbage; the event's camera no
+-- longer read here.)
+function drive.tilt.Cuts(reason)
+	return reason == "dead" and ns.activeCam == "death"
 end
 -- How far in the tilt is, 0 to 1, from the offset's share (blend): the same,
--- but 0 while one of our cameras pauses it (ours), and after one, from 0 at
--- the share it came back at up to 1 with the share, so it eases in however
--- far out the offset got. (from: that share; cut: a camera of ours took it.)
-function drive.tilt.Share(share, ours)
+-- but 0 while a pause cuts it (cuts: our death camera, drive.tilt.Cuts), and
+-- after one, from 0 at the share it came back at up to 1 with the share, so
+-- it eases in however far out the offset got. (from: that share; cut: it was.)
+function drive.tilt.Share(share, cuts)
 	local tilt = drive.tilt
-	if ours then
+	if cuts then
 		tilt.cut, tilt.from = true, nil
 		return 0
 	end
 	if not tilt.cut then return share end
-	-- (Its lowest since: another pause after ours takes the offset further out.)
+	-- (Its lowest since: another pause after it takes the offset further out.)
 	tilt.from = math.min(tilt.from or share, share)
 	if share >= 1 or tilt.from >= 0.999 then
 		tilt.cut, tilt.from = nil, nil
@@ -1165,6 +1172,40 @@ local function Write(yours, cvar, value, quiet)
 	end
 end
 
+-- Vertical offset's tilt's pad (ns.ApplyShoulderCam each POLL, and
+-- drive.tilt.Step each awake frame in between): for k (how far in, 0 to 1,
+-- drive.tilt.Share smoothed) at this zoom; k 0 is the pad that sits you
+-- where the tilt off would (drive.tilt.OffPad). (wrote: the words last
+-- written, so a frame that changes nothing reads no CVar; forgotten each
+-- POLL, which reads it back, so a write from outside is caught.)
+function drive.tilt.WritePad(yours, height, k)
+	local tilt = drive.tilt
+	local pad = tilt.Pad(height, k, Zoom())
+	if pad ~= tilt.wrote then
+		tilt.wrote = pad
+		Write(yours, "test_cameraDynamicPitchBaseFovPad", pad, k < 1)
+	end
+end
+-- Each awake frame between the POLLs while the tilt eases in or out (k under
+-- 1, over 0): the pad for this frame's share and zoom, as the offset is.
+-- Written only each POLL, each write a glide of the game's ran 0.2 s apart
+-- against our cameras' zoom moving you the other way: a sawtooth on their
+-- way back (the sim's camall, 2026-12-10: the idle camera's 43 reversals).
+-- (Cost: a few compares and a table look a frame while it eases; a
+-- GetCVar + SetCVar only for a new thousandth; no garbage.)
+function drive.tilt.Step(yours)
+	local tilt = drive.tilt
+	-- (While the tilt's ours and not all the way in: from k 0 too, as the
+	-- Shoulder Cam turns on (the POLL saw the share at 0, and the sim's turn-on
+	-- held the pad 0.2 s then dropped it 0.065 in one write). k kept each frame,
+	-- so it stops at 1. Cost: a Share and a compare a frame while it eases.)
+	if not (tilt.ours and (tilt.k or 0) < 1) then return end
+	local k = tilt.Share(blend, paused and tilt.Cuts(paused))
+	k = k * k * (3 - 2 * k)
+	tilt.k = k
+	if k > 0 then tilt.WritePad(yours, tilt.height, k) end
+end
+
 local UpdateFollow -- (below: the frames that follow you)
 
 -- The game's warning kept quiet (since WoW 12.1 its event goes through
@@ -1358,6 +1399,28 @@ local function GiveBack(yours, ...)
 			end
 			yours[cvar] = nil
 		end
+	end
+end
+-- Vertical offset's tilt all the way out (ns.ApplyShoulderCam): the tilt
+-- given back. Paused (one of our cameras, a flight path...), the pad stays
+-- ours, kept at the pad that sits you where the tilt off would at this zoom
+-- (k 0), so the way back eases from there, not from yours: written in the
+-- frame the tilt comes back on, the pad may glide from the one before (rule
+-- forever.dynamicpitch.write-glide), and from yours (0.4) the Shoulder Cam
+-- sim dips you 40-76 px and back as our cameras' way back starts, and 6-11
+-- px as the way out ends (yours given back under the tilt's glide off),
+-- 2026-12-10. NOT KNOWN whether the game glides it so; nor whether the pad
+-- moves you with the tilt off (the camera step's pitch probe asks both).
+-- Yours both back when not paused (0%, the Shoulder Cam off: as before), or
+-- when the tilt's on with it given back (yours had it on: your pad shows).
+-- (Cost: each POLL while paused all the way out, a table look and a
+-- GetCVar; a SetCVar for a new thousandth as the zoom moves.)
+function drive.tilt.GiveBack(yours, height)
+	GiveBack(yours, "test_cameraDynamicPitch")
+	if paused and height > 0 and GetCVar("test_cameraDynamicPitch") == "0" then
+		drive.tilt.WritePad(yours, height, 0)
+	else
+		GiveBack(yours, "test_cameraDynamicPitchBaseFovPad")
 	end
 end
 
@@ -4016,7 +4079,7 @@ function ns.ApplyShoulderCam()
 		sizes.Forget()
 	end
 	local yours = ns.db.shoulderCamYours
-	drive.tilt.k = 0 -- (no tilt written below: none for Frames follow you either)
+	drive.tilt.k, drive.tilt.ours = 0, nil -- (no tilt written below: none for Frames follow you either)
 	if ShoulderOn() and not ns.db.shoulderCamNoticed then
 		AskNotice() -- (nothing written till it's answered)
 	elseif ShoulderOn() then
@@ -4049,29 +4112,31 @@ function ns.ApplyShoulderCam()
 			-- eases (ApplyShoulderCam), each write a glide of the game's own
 			-- (rule forever.dynamicpitch.write-glide). Cost: a table look for
 			-- the pad's words, no string made per call.
-			-- (But not for one of our cameras (the checkup of 20c59257): the
-			-- tilt given back at once as it starts, as before, so its opening
-			-- frames aren't tilted; our death camera too, while a flight path
-			-- eases out as any pause, our flight camera on it or not
-			-- (drive.tilt.OurCamera, the user 2026-12-10). Its end eases back in from the tilt-off pad
-			-- over what's left of the offset's way in (drive.tilt.Share): a
-			-- short camera, the offset 84% in still, came back at pad 0.23 in
-			-- one write, run q878e.)
+			-- (Our cameras ease it out with the offset over their own time
+			-- too (the user, 2026-12-10: "when starting a cam the new vertical
+			-- offset is not smooth"); only our death camera gives it back at
+			-- once (drive.tilt.Cuts, "Flight eases, death cuts"). After that
+			-- one, it eases back in from the tilt-off pad over what's left of
+			-- the offset's way in (drive.tilt.Share): a short camera, the
+			-- offset 84% in still, came back at pad 0.23 in one write, run q878e.)
 			local height = ns.ShoulderFormOffsets().height -- (your form's own, or the page's)
 			-- (The welcome window's demo with the Shoulder Cam off shows the
 			-- default's 25%, not a 0 of yours from before it: the user,
 			-- 2026-12-10. On anyway: yours, as its side. Cost: none past a demo.)
 			if demo and not ns.Setting("shoulderCam") then height = ns.DEFAULTS.shoulderCamHeight or 0 end
-			local k = drive.tilt.Share(blend, paused and drive.tilt.OurCamera(paused))
+			local k = drive.tilt.Share(blend, paused and drive.tilt.Cuts(paused))
 			k = k * k * (3 - 2 * k)
 			-- (k and height kept for Frames follow you's drop, drive.tilt.Lift.)
 			drive.tilt.k, drive.tilt.height = k, height
-			if height > 0 and (k > 0 or not paused) then
-				local pad = drive.tilt.Pad(height, k, Zoom())
+			-- (wrote forgotten: each POLL reads the pad back, as before, so a
+			-- write from outside is caught.)
+			drive.tilt.wrote = nil
+			drive.tilt.ours = height > 0 and (k > 0 or not paused)
+			if drive.tilt.ours then
 				Write(yours, "test_cameraDynamicPitch", "1")
-				Write(yours, "test_cameraDynamicPitchBaseFovPad", pad, k < 1)
+				drive.tilt.WritePad(yours, height, k)
 			else
-				GiveBack(yours, "test_cameraDynamicPitch", "test_cameraDynamicPitchBaseFovPad")
+				drive.tilt.GiveBack(yours, height) -- (paused: the pad kept at the off pad)
 			end
 			-- (And the wheel's zoom spread over frames while the tilt's on: it
 			-- jumps to each notch's end at once otherwise. Core.lua.)
@@ -4234,6 +4299,7 @@ local function OffsetStep(elapsed)
 	if math.abs((tonumber(OffsetSetting()) or 0) - tonumber(value)) >= OFFSET_STEP then
 		Write(yours, OFFSET_CVAR, value)
 	end
+	drive.tilt.Step(yours)
 end
 
 -- The swap shoulders key: a button its key binding clicks, bound on the

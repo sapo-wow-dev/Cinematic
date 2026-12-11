@@ -6,18 +6,18 @@
 -- The pause's reason (PauseReason: a flight path, you dead, casting a mount,
 -- a Show in pause, an event's camera, a playing camera, none), the camera
 -- playing (ns.activeCam) and the event's camera (ns.ActiveEvent). Each cell:
--- what ApplyShoulderCam asks (paused and drive.tilt.OurCamera(paused)): "cut"
--- = the tilt off at once (one of Cinematic's cameras paused it), "eases" =
--- out with the offset, "none" = not paused.
--- The rule (the user, 2026-12-10, "Flight eases, death cuts"): a camera of
--- ours that's playing cuts it; a flight path always eases (839a635d's subject:
--- "a flight path ... still ease it out"), even with our flight camera on it;
--- you dead with our death camera playing (ns.activeCam "death", the reason
--- "dead") cuts, as the other cameras.
+-- what ApplyShoulderCam asks (paused and drive.tilt.Cuts(paused)): "cut"
+-- = the tilt off at once, "eases" = out with the offset, "none" = not paused.
+-- The rule (the user, 2026-12-10, "Flight eases, death cuts", then "when
+-- starting a cam the new vertical offset is not smooth"): only you dead with
+-- our death camera playing (ns.activeCam "death", the reason "dead") cuts;
+-- every other pause eases, our cameras' and a flight path's alike.
 
 local client = arg and arg[1] or "forever"
 local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
-local OurCamera = ns.ShoulderTilt.OurCamera
+-- (The base's name for it, before 2026-12-10's Cuts: audit.py diff runs
+-- this on the old code too.)
+local Cuts = ns.ShoulderTilt.Cuts or ns.ShoulderTilt.OurCamera
 local ActiveEvent = ns.ActiveEvent
 
 local Matrix = dofile("Tools/offline/matrix.lua")
@@ -34,7 +34,7 @@ Matrix.Run({
 		ns.activeCam = c.playing ~= "none" and c.playing or nil
 		local camera = c.event ~= "none" and c.event or nil
 		ns.ActiveEvent = function() if camera then return "Event", camera end end
-		local ok, ours = pcall(function() return reason and OurCamera(reason) end)
+		local ok, ours = pcall(function() return reason and Cuts(reason) end)
 		ns.activeCam, ns.ActiveEvent = nil, ActiveEvent
 		if not ok then return "error: " .. tostring(ours) end
 		return not reason and "none" or ours and "cut" or "eases"
@@ -43,13 +43,12 @@ Matrix.Run({
 		-- (Not one of ours playing it: eases out with the offset.)
 		{ "", "eases" },
 		{ "reason=none", "none" },
-		-- (Our camera playing, or the event's, by the name the pause gave.)
-		{ "reason=quest playing=quest", "cut" },
-		{ "reason=cozy playing=cozy", "cut" },
-		{ "reason=cozy event=cozy", "cut" },
-		-- (Our death camera: the pause says "dead", the camera "death".)
+		-- (Our cameras ease it out with the offset, playing or the event's.)
+		{ "reason=quest playing=quest", "eases" },
+		{ "reason=cozy playing=cozy", "eases" },
+		{ "reason=cozy event=cozy", "eases" },
+		{ "reason=flight playing=flight", "eases" },
+		-- (Our death camera alone cuts: the pause says "dead", the camera "death".)
 		{ "reason=dead playing=death", "cut" },
-		-- (A flight path eases, our flight camera on it or not: the pins above
-		-- give it "eases" already; nothing names reason=flight as cut.)
 	},
 })

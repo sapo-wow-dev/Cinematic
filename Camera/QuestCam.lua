@@ -741,7 +741,19 @@ local function StepZoom(elapsed)
 	-- more on (47 asking +46.6 yards for +5.4 moved), and it all went at once
 	-- when your speed came back. So never ask past the path from where the
 	-- commands so far already have it heading.
-	if now - zoomer.sentAt >= ZOOM_SEND_EVERY then
+	-- (Vertical offset's tilt on: every frame, the path's own step since the
+	-- last ask, ns.ZoomAsk (Core.lua); once the path's over with the camera
+	-- still short, what's asked counts from where it is, so the rest is asked.)
+	if ns.SmoothZoomOn and ns.SmoothZoomOn() then
+		if t >= T and still then zoomer.asked = zoom - zoomer.from end
+		local ahead = ZoomPath(math.min(T, t)) - (zoomer.from + (zoomer.asked or 0))
+		local ask = ns.ZoomAsk(math.abs(ahead), math.abs(zoomer.goal - zoomer.from - (zoomer.asked or 0)))
+		if ask > 0 and (t < T or math.abs(zoomer.goal - zoom) > ZOOM_DONE) then
+			zoomer.sentAt = now
+			Send(ahead < 0 and "CameraZoomIn" or "CameraZoomOut", ask)
+			zoomer.sends, zoomer.asked = (zoomer.sends or 0) + 1, (zoomer.asked or 0) + (ahead < 0 and -ask or ask)
+		end
+	elseif now - zoomer.sentAt >= ZOOM_SEND_EVERY then
 		local point = ZoomPath(math.min(T, t + ZOOM_LEAD * rate))
 		local miss = point - zoom -- (positive: further out)
 		local ahead = point - (zoomer.from + (zoomer.asked or 0)) -- (what's left past the commands sent)
