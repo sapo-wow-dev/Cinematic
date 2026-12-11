@@ -129,10 +129,49 @@ local function HeldOff(frame)
 	if okOff and off then return LABEL end
 	return nil
 end
+-- The names it holds at 0 now, kept: our frames are gone over again (a
+-- whole rebuild) only when they change. Its XP Ring asks on every XP gain and
+-- its party hide on every roster change, each a rebuild before (audit
+-- 2026-12-11). Only the names it can hold: its Off list
+-- (ControllerForeverDB.gameWindowsOff), the XP bar and your frame
+-- (Layout.lua:4659 isOff). No garbage: two tables swapped, wiped.
+local offNow, offWas, askOff, offPrimed = {}, {}, nil, false
+local function AskOff(name)
+	if type(name) ~= "string" or offNow[name] then return end
+	local ok, off = pcall(askOff, name)
+	if ok and off then offNow[name] = true end
+end
 local function OffChanged()
+	local layout = Part("Layout")
+	askOff = layout and rawget(layout, "gameWindowOff")
+	if type(askOff) ~= "function" then return end
+	wipe(offNow)
+	local db = rawget(_G, "ControllerForeverDB")
+	local list = type(db) == "table" and rawget(db, "gameWindowsOff")
+	if type(list) == "table" then
+		for name in pairs(list) do AskOff(name) end
+	end
+	AskOff(rawget(layout, "RING_HIDE_FRAME"))
+	AskOff(rawget(layout, "GROUP_HIDE_FRAME"))
+	local same = true
+	for name in pairs(offNow) do
+		if not offWas[name] then same = false break end
+	end
+	if same then
+		for name in pairs(offWas) do
+			if not offNow[name] then same = false break end
+		end
+	end
+	offNow, offWas = offWas, offNow
+	-- (The first look, as it loads: what the frames pass asks anyway.)
+	if same or not offPrimed then
+		offPrimed = true
+		return
+	end
 	ns.frameYieldStamp = (ns.frameYieldStamp or 0) + 1
 	ns.framesWake = "Controller Forever window off"
 	if ns.WakeTick then ns.WakeTick("Controller Forever window off") end
+	ns.Log("support", "Controller Forever: the frames it holds at 0 changed: ours gone over again")
 end
 
 -- Frames with no name: its totem range covers over its totem bar's slots
@@ -235,9 +274,36 @@ ns.WhenAddonLoads(ADDON, function()
 			if type(layout[fn]) == "function" then hooksecurefunc(layout, fn, OffChanged) end
 		end
 	end
+	-- (Edit Layout's Off / On calls a local of its own, never gameWindowToggle
+	-- (Layout.lua:4627, 5043); it tells its Split Frames each time, after the
+	-- list is changed (:4654), as Hide Your Frame in a Party does on a change.)
+	local split = Part("SplitFrames")
+	if split and type(split.playerFrameChanged) == "function" then
+		hooksecurefunc(split, "playerFrameChanged", OffChanged)
+	end
+	OffChanged()
 
-	ns.AddFeatureYield("questTalk", TalkBoxOn)
-	ns.AddFeatureYield("shoulderCam", CameraViewOn)
+	-- Its talk box and camera views: a row each on Addons > Conflicts, Theirs
+	-- to start with (theirs plays: Quest talk and the Shoulder Cam stand aside
+	-- while it's on, as before). Ours: Quest talk plays and its talk box is
+	-- held hidden; the Shoulder Cam plays. (ours reads off while standing
+	-- aside, so an unpicked row is never asked about in the login window:
+	-- Theirs, as before, till you pick.)
+	ns.AddFeatureYield("questTalk", TalkBoxOn, { addon = LABEL, label = "Quest talk", group = "quest",
+		about = "Talking to an NPC: Quest talk's bubble, or Controller Forever's talk box",
+		-- (Off in gamepad mode with questTalkPadGame, as QuestTalk.lua's Setting.)
+		ours = function()
+			local db = ns.db
+			if not db or (db.questTalkPadGame and ns.IsGamePadOn and ns.IsGamePadOn()) then return false end
+			return ns.QuestVisionSetting("questTalk") and true or false
+		end,
+		hide = { "ControllerForeverTalkBox", "ControllerForeverDialogueBand", "ControllerForeverDialogueBanner" } })
+	ns.AddFeatureYield("shoulderCam", CameraViewOn, { addon = LABEL, label = "Shoulder Cam", group = "scenes",
+		about = "Your camera off to the side: the Shoulder Cam, or Controller Forever's camera views",
+		ours = function()
+			return ns.db and ns.Setting("shoulderCam") and not ns.FeatureYieldedTo("shoulderCam") and true or false
+		end,
+		onPick = function() if ns.ApplyShoulderCam then ns.Guard(ns.ApplyShoulderCam) end end })
 	if ns.ApplyShoulderCam then ns.Guard(ns.ApplyShoulderCam) end
 end)
 

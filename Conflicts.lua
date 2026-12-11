@@ -28,8 +28,9 @@ local PICK_TIPS = {
 local PAGE = "Addon Conflicts"
 -- Addons with rows (Support/): the page is listed with one of them loaded.
 -- (EllesmereUI: its rows were never on the page with it alone, 2026-11-25.)
-local ADDONS = { "DaylightUI", "DynamicCam", "ElvUI", "EllesmereUI", "FlareUI", "ForeverImmersion", "Leatrix_Plus",
-	"NaowhForever_QoL", "RareScanner" }
+-- (ControllerForever: its Loot roll, Quest talk and Shoulder Cam rows, checkup 2026-12-11.)
+local ADDONS = { "ControllerForever", "DaylightUI", "DynamicCam", "ElvUI", "EllesmereUI", "FlareUI", "ForeverImmersion",
+	"Leatrix_Plus", "NaowhForever_QoL", "RareScanner" }
 
 -- Holding their frames hidden ------------------------------------------------
 

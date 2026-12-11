@@ -4227,8 +4227,12 @@ local DEMO_IN, DEMO_SWAP_AT, DEMO_OUT_AT = 0.9, 2.2, 5.2 -- seconds from the sta
 function ns.ShoulderCamDemoBlocked()
 	if ns.IsSuspended() then return L["Cinematic is stopped for this session: /cine resume starts it again."] end
 	if InCombatLockdown() then return L["Not in a fight: try it once the fight ends."] end
-	if ns.FeatureYieldedTo and ns.FeatureYieldedTo("shoulderCam") then
+	local who = ns.FeatureYieldedTo and ns.FeatureYieldedTo("shoulderCam")
+	if who == "DynamicCam" then
 		return L["Another addon (DynamicCam) is running a shoulder camera, so the Shoulder Cam stays off."]
+	elseif who then
+		-- (Controller Forever's camera views: a row on Addons > Conflicts.)
+		return L["%s's camera view is on, so the Shoulder Cam stays off. Addons > Conflicts can change that."]:format(who)
 	end
 end
 function ns.ShoulderCamDemo()

@@ -18,6 +18,12 @@
 --             and they come back when the row's let go (hands off)
 --   talk      talk to any NPC: its talk box has the conversation, Quest talk
 --             stays away (your one action)
+--   off       its Edit Layout Off on the minimap (gameWindowToggle reaches
+--             the same local toggleOff as its X): left to it, then On: ours
+--             again; your Edit Layout as it was (hands off; audit 2026-12-11)
+--   rows      its Quest talk and Shoulder Cam rows on Addons > Conflicts:
+--             listed, Ours stops each standing aside, your picks back
+--             (hands off; audit 2026-12-11)
 --   back      your addon list and its settings back (a Reload)
 -- Into CinematicDB.cfSupportTestLog. Dev copy only.
 local _, ns = ...
@@ -464,6 +470,51 @@ ns.TestKit.Define({
 			r:Verdict(up ~= nil, "its talk box is up for the talk")
 			r:Verdict(not (ours and ns.Flag(ours:IsShown())), "Quest talk stays away: no window of ours over its box")
 			r:Shot("talking: its talk box only")
+		end },
+		{ key = "off", title = "its Edit Layout Off on the minimap, then On (hands off)", run = function(r)
+			local layout, cluster, map = Part("Layout"), rawget(_G, "MinimapCluster"), rawget(_G, "Minimap")
+			if not (layout and type(layout.gameWindowToggle) == "function" and cluster) then
+				return r:Fail("its Layout or the minimap not found")
+			end
+			local db = DB()
+			if db and type(db.gameWindowsOff) == "table" and db.gameWindowsOff.MinimapCluster then
+				return r:Skip("the minimap is Off in its Edit Layout already: left as you set it")
+			end
+			local function Ours() return ns.IsFaded(cluster) or (map and ns.IsFaded(map)) or false end
+			if not Ours() then return r:Skip("CineMode isn't fading the minimap (its page off?)") end
+			-- (Off and back On before any verdict: your Edit Layout as it was.)
+			pcall(layout.gameWindowToggle, cluster)
+			r:Sleep(1)
+			local offWho, offOurs, offAlpha = ns.FrameYieldedTo(map or cluster), Ours(), cluster:GetAlpha()
+			pcall(layout.gameWindowToggle, cluster)
+			r:Sleep(1.5)
+			local onWho, onOurs = ns.FrameYieldedTo(map or cluster), Ours()
+			r:Log(("Off: left to %s, ours %s, alpha %s; On: left to %s, ours %s"):format(tostring(offWho),
+				tostring(offOurs), tostring(offAlpha), tostring(onWho), tostring(onOurs)))
+			r:Verdict(offWho == LABEL and not offOurs, "Off: the minimap left to it, not faded by us")
+			r:Verdict(onWho == nil and onOurs, "On: the minimap ours again")
+		end },
+		{ key = "rows", title = "its Quest talk and Shoulder Cam rows on Addons > Conflicts (hands off)", run = function(r)
+			local rows = {}
+			for _, row in ipairs(ns.CONFLICTS or {}) do
+				if row.addon == LABEL then rows[row.key] = row end
+			end
+			r:Verdict(rows.questTalk ~= nil and rows.shoulderCam ~= nil, "Quest talk and Shoulder Cam rows listed")
+			for _, key in ipairs({ "questTalk", "shoulderCam" }) do
+				local row = rows[key]
+				if row then
+					local was = ns.GetDB().conflictPicks[row.id]
+					local pick, picked = ns.ConflictPick(row)
+					r:Log(("%s: pick %s (%s), its version on %s, asked at login %s"):format(key, tostring(pick),
+						picked and "picked" or "not picked", tostring(ns.ConflictTheirsOn(row)),
+						tostring(ns.ConflictUndecided(row))))
+					r:Verdict(picked or not ns.ConflictUndecided(row), key .. ": an unpicked row isn't asked at login")
+					ns.SetConflictPick(row, "ours")
+					local yielded = ns.FeatureYieldedTo(key)
+					ns.SetConflictPick(row, was)
+					r:Verdict(yielded == nil, key .. ": Ours, it doesn't stand aside (" .. tostring(yielded) .. ")")
+				end
+			end
 		end },
 		{ key = "back", title = "your addon list back", run = function(r)
 			local undo = CinematicDB.cfSupportTestUndo
