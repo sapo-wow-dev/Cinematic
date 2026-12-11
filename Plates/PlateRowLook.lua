@@ -1410,6 +1410,10 @@ end
 
 function ns.PlatePreviewFit(holder, width, height, lift)
 	local game = holder.gamePlate
+	-- (Its copy built or its settings taken again first (GamePlateReady, as holder:Refresh below does):
+	-- the game's Size changed while the page was closed, its size read below was the old one, Huge
+	-- back to edge to edge till the next draw. Fix card Tools/audits/2026-12-11-plate-fit-size.md.)
+	if game then ns.GamePlateReady(game) end
 	local copy = game and game.gameCopy
 	local room = height - lift
 	-- (holder.oneList, the Nameplate tabs' stage: the plate as big as the stage is wide (280: at
