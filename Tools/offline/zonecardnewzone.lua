@@ -2,8 +2,9 @@
 --   python -I Tools/offline/run.py Tools/offline/zonecardnewzone.lua < /dev/null
 -- The game step for the New zone card off by default (2026-11-23, "DUN
 -- MOROGH" slammed big): run through the kit with pretend time, on Forever then
--- retail. Its checks all pass on the fix, it doesn't pass by accident (a
--- player with New zone still on in a profile: FAIL), and it puts New zone,
+-- retail. Its checks all pass with New zone off (a player from before) or on
+-- (a new install, 2026-12-10's default), it doesn't pass by accident (the old
+-- default, off: FAIL; Headline's old look: FAIL), and it puts New zone,
 -- Discovered and the seen zones back as they were. PASS or FAIL per check.
 -- luacheck: push ignore 111 112 113 121 122 212 431
 local fails = 0
@@ -15,11 +16,6 @@ local function Has(log, pattern)
 	for _, line in ipairs(log or {}) do
 		if line:find(pattern) then return line end
 	end
-end
-local function Count(log, pattern)
-	local n = 0
-	for _, line in ipairs(log or {}) do if line:find(pattern) then n = n + 1 end end
-	return n
 end
 
 local function RunClient(client)
@@ -72,13 +68,15 @@ local function RunClient(client)
 		return log, done
 	end
 
-	-- 1: a player after the update, as it leaves them.
+	-- 1: a player from before, New zone off (as the 11-23 update left them).
 	ns.db.newZoneOffV1, ns.db.cardNewZoneOn, ns.db.cardDiscoverOn = true, false, nil
 	ns.chardb.cardSeen = { zones = { ["Elwynn Forest"] = true }, instances = {} }
-	local log, done = Run("after the update")
+	local log, done = Run("a player from before")
 	Check("finished", done ~= nil, done)
 	Check("no FAIL", done and done:find(" 0 fail", 1, true) ~= nil, done)
-	Check("9 checks pass", done and done:find("9 pass", 1, true) ~= nil, done)
+	Check("5 checks pass", done and done:find("5 pass", 1, true) ~= nil, done)
+	Check("New zone on to start with", Has(log, "verdict PASS newzoneoff: New zone on to start with") ~= nil,
+		Has(log, "New zone on to start with"))
 	Check("the big card matches the others' look", Has(log, "verdict PASS newzoneoff: New zone's font, color and outline match") ~= nil,
 		Has(log, "New zone's font"))
 	Check("the small card for a new zone", Has(log, "verdict PASS newzoneoff: New zone off, a new zone: discover") ~= nil,
@@ -92,23 +90,22 @@ local function RunClient(client)
 		and not ns.chardb.cardSeen.zones["Cinematic Test Heights"])
 	Check("the player's own seen zones kept", ns.chardb.cardSeen.zones["Elwynn Forest"] == true)
 
-	-- 2: can't pass by accident: New zone still on in a saved profile.
-	ns.db.profiles = ns.db.profiles or {}
-	ns.db.profiles.TestStillOn = { cardNewZoneOn = true }
-	log = Run("a profile still on")
-	Check("a profile with New zone on: FAIL names it", Has(log, "verdict FAIL newzoneoff: no saved profile .*TestStillOn") ~= nil,
-		Has(log, "no saved profile"))
-	ns.db.profiles.TestStillOn = nil
-
-	-- 3: can't pass by accident: New zone still on in your settings.
+	-- 2: a new player, New zone on as it starts: the step unticks it for the
+	-- small card itself, all pass, and it's put back on.
 	ns.db.cardNewZoneOn = true
-	log = Run("still on")
-	Check("New zone on in your settings: FAIL", Has(log, "verdict FAIL newzoneoff: New zone off in your settings") ~= nil,
-		Has(log, "New zone off in your settings"))
-	Check("...and the new zone gets the big card: FAIL", Count(log, "verdict FAIL newzoneoff: New zone off, a new zone: newZone") == 1,
+	log, done = Run("New zone on")
+	Check("New zone on: no FAIL", done and done:find(" 0 fail", 1, true) ~= nil, done)
+	Check("...the small card with it unticked", Has(log, "verdict PASS newzoneoff: New zone off, a new zone: discover") ~= nil,
 		Has(log, "New zone off, a new zone"))
 	Check("put back on as it was", ns.db.cardNewZoneOn == true)
 	ns.db.cardNewZoneOn = false
+
+	-- 3: can't pass by accident: New zone off to start with again (the old default).
+	ns.DEFAULTS.cardNewZoneOn = false
+	log = Run("the old default")
+	Check("New zone off to start with: FAIL", Has(log, "verdict FAIL newzoneoff: New zone on to start with") ~= nil,
+		Has(log, "New zone on to start with"))
+	ns.DEFAULTS.cardNewZoneOn = true
 
 	-- 4: can't pass by accident: Headline's old look (white Outfit Bold, no outline).
 	local old = { Font = "outfitbold", R = 0.96, G = 0.96, B = 0.94, Outline = 0 }

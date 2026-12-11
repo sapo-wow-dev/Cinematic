@@ -3,8 +3,9 @@
 -- 2026-12-10, the user's screenshot: after the new Welcome every card row on
 -- the Cards page was unticked, so turning Card Vision on (off to start with)
 -- showed almost nothing. Now every row is on for a new install and a Reset
--- (not New zone: off by choice, newZoneOffV1); a player from before keeps each
--- as it was (Migrations.lua cardsOnNewV1, as discoverOnNewV1). On the
+-- (New zone too, by its own step newZoneOnNewV1: left out of v2.1.50's); a
+-- player from before keeps each as it was (Migrations.lua cardsOnNewV1, as
+-- discoverOnNewV1). On the
 -- stand-in: the defaults, the update on a player from before (their settings,
 -- their own profile's copy off where unset, a copy that had a row on kept, a
 -- built-in's copy off only where its own modules left it off, a backup off,
@@ -39,21 +40,32 @@ local db = ns.db
 local KEYS = ns.CARDS_ON_NEW or {}
 Check("the rows' list is there", #KEYS >= 24, #KEYS)
 
--- 1: every row of the Cards page on to start with, New zone aside.
+-- 1: every row of the Cards page on to start with, New zone too.
 local rows = 0
 for _, event in ipairs(ns.CARD_EVENTS or {}) do
 	local key = event.on
-	if key and event.has ~= false and ns.DEFAULTS[key] ~= nil and key ~= "cardNewZoneOn" then
+	if key and event.has ~= false and ns.DEFAULTS[key] ~= nil then
 		rows = rows + 1
 		Check(event.id .. " row on to start with (" .. key .. ")", ns.DEFAULTS[key] == true, tostring(ns.DEFAULTS[key]))
 	end
 end
 Check("the Cards page's rows found", rows >= 30, rows)
-Check("New zone still off to start with", ns.DEFAULTS.cardNewZoneOn == false, tostring(ns.DEFAULTS.cardNewZoneOn))
+Check("New zone on to start with", ns.DEFAULTS.cardNewZoneOn == true, tostring(ns.DEFAULTS.cardNewZoneOn))
 
 -- 2: the update, on a player from before.
 Check("not taken for a new install", ns.newInstall ~= true, tostring(ns.newInstall))
 Check("the update marked done", db.cardsOnNewV1 == true)
+-- (New zone: its own step, the same way. A player from before has it off
+-- in their live settings already (newZoneOffV1 wrote it); their own
+-- profile's copy and a backup without it are pinned off.)
+Check("New zone update marked done", db.newZoneOnNewV1 == true)
+Check("New zone: player from before keeps it off", db.cardNewZoneOn == false, tostring(db.cardNewZoneOn))
+Check("New zone: ...in their own profile's copy", db.profiles.Mine.cardNewZoneOn == false,
+	tostring(db.profiles.Mine.cardNewZoneOn))
+Check("New zone: ...in a backup", db.profileBackups.Mine[1].settings.cardNewZoneOn == false,
+	tostring(db.profileBackups.Mine[1].settings.cardNewZoneOn))
+Check("New zone: ...not in a reset point", db.profileResetPoints.Mine.cardNewZoneOn == nil,
+	tostring(db.profileResetPoints.Mine.cardNewZoneOn))
 for _, key in ipairs(KEYS) do
 	Check(key .. ": player from before keeps it off", db[key] == false, tostring(db[key]))
 	Check(key .. ": ...in their own profile's copy", db.profiles.Mine[key] == false, tostring(db.profiles.Mine[key]))
@@ -80,6 +92,7 @@ ns.ResetProfile()
 for _, key in ipairs(KEYS) do
 	Check(key .. ": Reset: on", ns.Setting(key) == true, tostring(ns.Setting(key)))
 end
+Check("New zone: Reset: on", ns.Setting("cardNewZoneOn") == true, tostring(ns.Setting("cardNewZoneOn")))
 
 -- 4: the built-ins. Blank Slate (the new Welcome's default, the user's
 -- case): Card Vision's page off, its rows on, so turning it on shows them.
@@ -100,6 +113,10 @@ Check("share code from before: rows off", code.cardRestedOn == false and code.co
 local mine = { cardRestedOn = true }
 ns.CardsOnForImport(mine)
 Check("share code from before: its own on kept", mine.cardRestedOn == true)
+-- (New zone: a code from before 20261211 left it out as off.)
+local zoneCode = {}
+ns.CardsOnForImport(zoneCode, ns.NEW_ZONE_ON_NEW)
+Check("share code from before: New zone off", zoneCode.cardNewZoneOn == false, tostring(zoneCode.cardNewZoneOn))
 
 -- 6: Card Vision turned on: each row's card on.
 db.cards = true

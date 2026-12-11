@@ -5924,6 +5924,8 @@ function ns.NewZoneCardOff(t)
 end
 STEPS[#STEPS + 1] = function()
 	if ns.db.newZoneOffV1 then return end
+	-- (A new install starts with New zone on since 2026-12-10: nothing to turn off.)
+	if ns.newInstall then ns.db.newZoneOffV1 = true return end
 	ns.NewZoneCardOff(ns.db)
 	for _, list in ipairs({ ns.db.profiles or false, ns.db.profileResetPoints or false }) do
 		for _, saved in pairs(type(list) == "table" and list or {}) do ns.NewZoneCardOff(saved) end
@@ -7159,8 +7161,8 @@ end
 
 -- Every Cards page row on to start with since 2026-12-10 (the user: the Card
 -- Vision switch starts off, so turning it on should show every card; the new
--- Welcome left them all unticked). Not New zone (off by choice, newZoneOffV1).
--- New installs and a Reset only, as discoverOnNewV1: a player from before
+-- Welcome left them all unticked). New zone too, by its own step below
+-- (newZoneOnNewV1): it was left out of this one in v2.1.50. New installs and a Reset only, as discoverOnNewV1: a player from before
 -- keeps each row as it was. The live settings hold every key already (every
 -- default is written at login); a saved profile copy holds only what differed
 -- from its base, so one unset there followed its base: off where that base by
@@ -7172,9 +7174,9 @@ ns.CARDS_ON_NEW = { "cardLevelUpOn", "cardDepartureOn", "cardArrivalOn", "cardRe
 	"cardExploreOn", "cardAlmostOn", "cardStepOn", "cardReputationOn", "cardCollectOn", "cardProfessionOn",
 	"cardQuestOn", "cardClearedOn", "cardRareOn", "cardBattlegroundOn", "cardStreakOn", "cardBossDownOn",
 	"cardFelledOn", "cardRevivedOn", "combatOnEnter", "combatOnLeave", "cardBossOn", "cardDeathOn", "cardDuelOn" }
-function ns.CardsOnForNewOnly(db)
+function ns.CardsOnForNewOnly(db, keys)
 	local old = {}
-	for _, key in ipairs(ns.CARDS_ON_NEW) do
+	for _, key in ipairs(keys or ns.CARDS_ON_NEW) do
 		if ns.DEFAULTS[key] ~= nil then old[key] = false end
 	end
 	local function Pin(store, name, flat)
@@ -7211,12 +7213,27 @@ STEPS[#STEPS + 1] = function()
 	end
 	ns.db.cardsOnNewV1 = true
 end
+-- New zone on to start with too (2026-12-10, the user: "turn them all on"):
+-- left out of cardsOnNewV1, which shipped in v2.1.50. The same way: new
+-- installs and a Reset get it, a player from before keeps theirs (their
+-- live setting already holds New zone off; a profile copy without it is
+-- pinned off where its base had it off). Cost: once ever.
+ns.NEW_ZONE_ON_NEW = { "cardNewZoneOn" }
+STEPS[#STEPS + 1] = function()
+	if ns.db.newZoneOnNewV1 then return end
+	if not ns.newInstall then
+		if ns.DEFAULTS.cardNewZoneOn == nil then return end -- (Visions left out: once it's back)
+		ns.CardsOnForNewOnly(ns.db, ns.NEW_ZONE_ON_NEW)
+	end
+	ns.db.newZoneOnNewV1 = true
+end
 -- A shared profile code from before (Share.lua's defaultsSince under
--- 20261210) left those rows out while off: off where it has none (its
--- settings are against the defaults). Cost: once per import, two dozen keys.
-function ns.CardsOnForImport(settings)
+-- 20261210, or 20261211 for New zone) left those rows out while off: off
+-- where it has none (its settings are against the defaults). Cost: once per
+-- import, two dozen keys.
+function ns.CardsOnForImport(settings, keys)
 	if type(settings) ~= "table" then return end
-	for _, key in ipairs(ns.CARDS_ON_NEW) do
+	for _, key in ipairs(keys or ns.CARDS_ON_NEW) do
 		if settings[key] == nil and ns.DEFAULTS[key] ~= nil then settings[key] = false end
 	end
 end

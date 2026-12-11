@@ -1,12 +1,15 @@
--- New zone card off by default (dev tool, offline, Lua 5.1 via Tools/offline/run.py):
+-- New zone card's default (dev tool, offline, Lua 5.1 via Tools/offline/run.py):
 --   python -I Tools/offline/run.py Tools/offline/newzonedefault.lua < /dev/null
 -- 2026-11-23, the user's screenshot: Dun Morogh new to a character, with
 -- Discovered ticked, slammed the big New zone card ("DUN MOROGH") where the
--- small Discovered card was wanted. New zone is off to start with now, and
--- turned off once for everyone (Migrations.lua newZoneOffV1). On the
--- stand-in: a fresh install's new zone gets Discovered's card; the update
--- turns New zone off here and in saved profiles and reset points, once; ticked
--- again it stays on, and the big card comes back. PASS or FAIL per check.
+-- small Discovered card was wanted: New zone off, and turned off once for
+-- players then (Migrations.lua newZoneOffV1). 2026-12-10, the user: every
+-- Cards row on to start with, New zone too: on for a new install (newZoneOffV1
+-- leaves a new install alone). On the stand-in: a fresh install's New zone on
+-- and its new zone gets the big card; unticked, Discovered's small one; the
+-- 11-23 update on a player from before still turns it off here and in saved
+-- profiles and reset points, once; ticked again it stays on, and the big card
+-- comes back. PASS or FAIL per check.
 -- (Optional first argument: another .toc to load, to run it on older code.)
 local now = 100
 local timers = {}
@@ -50,9 +53,11 @@ local function Check(name, ok, detail)
 	print((ok and "PASS " or "FAIL ") .. name .. (detail and (" (" .. tostring(detail) .. ")") or ""))
 end
 
--- 1: a fresh install: New zone off.
-Check("New zone off to start with (DEFAULTS)", ns.DEFAULTS.cardNewZoneOn == false, tostring(ns.DEFAULTS.cardNewZoneOn))
-Check("New zone off in a fresh install's settings", not ns.db.cardNewZoneOn, tostring(ns.db.cardNewZoneOn))
+-- 1: a fresh install: New zone on, the 11-23 update not turning it off.
+Check("a fresh install on the stand-in", ns.newInstall == true, tostring(ns.newInstall))
+Check("New zone on to start with (DEFAULTS)", ns.DEFAULTS.cardNewZoneOn == true, tostring(ns.DEFAULTS.cardNewZoneOn))
+Check("New zone on in a fresh install's settings", ns.db.cardNewZoneOn == true, tostring(ns.db.cardNewZoneOn))
+Check("...the 11-23 update marked done without turning it off", ns.db.newZoneOffV1 == true)
 
 local fired = {}
 local Fire = ns.Cards.Fire
@@ -70,14 +75,20 @@ local function NewZone(name)
 	Advance(5)
 end
 
--- 2: Discovered ticked, a whole new zone: Discovered's small card.
+-- 2: Discovered ticked, a whole new zone: as it starts, the big New zone
+-- card; New zone unticked, Discovered's small card.
 ns.db.cards = true
 ns.db.cardDiscoverOn = true
 ns.chardb.cardSeen = { zones = { ["Coldridge Valley"] = true }, instances = {} }
+NewZone("Wetlands")
+Check("a new zone as it starts: the big New zone card", fired[1] == "newZone \"Wetlands\"", Fired())
+ns.db.cardNewZoneOn = false
 NewZone("Dun Morogh")
 Check("a new zone with New zone off: Discovered's card", fired[1] == "discover \"Dun Morogh\"", Fired())
 
--- 3: the update, on a player who had it on (here, a profile, a reset point).
+-- 3: the 11-23 update, on a player from before who had it on (here, a
+-- profile, a reset point).
+ns.newInstall = false
 ns.db.cardNewZoneOn, ns.db.newZoneOffV1 = true, nil
 ns.db.profiles = ns.db.profiles or {}
 ns.db.profiles.TestNewZone = { cardNewZoneOn = true }

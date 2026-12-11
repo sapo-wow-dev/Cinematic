@@ -531,9 +531,10 @@ ns.TestKit.Define({
 			if card then ns.Cards.Cut(card.id) r:Sleep(1.5) end
 		end },
 		-- 10 (2026-11-23, "DUN MOROGH" slammed big on a new character): New
-		-- zone off to start with and turned off once by the update
-		-- (Migrations.lua newZoneOffV1), everywhere it's saved; a new zone
-		-- gets Discovered's small card; ticked again, the big one's back.
+		-- zone unticked, a new zone gets Discovered's small card; ticked, the
+		-- big one. (2026-12-10: on to start with again for new installs and a
+		-- Reset, the user's "turn them all on"; a player from before keeps
+		-- theirs: Tools/offline/newzonedefault.lua, cardsondefault.lua.)
 		{ key = "newzoneoff", title = "New zone off: a new zone gets the small Discovered card",
 		proven = "zonecard run 2026-11-23 (Forever, queue q607a): 8 PASS, small card with New zone off, big once ticked",
 		run = function(r)
@@ -541,33 +542,19 @@ ns.TestKit.Define({
 			if ns.ModuleLoaded and not ns.ModuleLoaded("visions") then
 				return r:Skip("Visions aren't loaded (Load Visions off): no Discovered card")
 			end
-			local db = ns.db
-			-- (Yours as the update left them, before the test changes anything.)
-			r:Verdict(ns.DEFAULTS.cardNewZoneOn == false,
-				"New zone off to start with (DEFAULTS): " .. tostring(ns.DEFAULTS.cardNewZoneOn))
-			r:Verdict(db.newZoneOffV1 == true, "the once-only update ran (newZoneOffV1): " .. tostring(db.newZoneOffV1))
-			r:Verdict(not db.cardNewZoneOn, "New zone off in your settings now: " .. tostring(db.cardNewZoneOn))
-			r:Verdict(not ns.CardOn("newZone"), "New zone's card not on (ns.CardOn): " .. tostring(ns.CardOn("newZone")))
-			local onIn = {}
-			for _, list in ipairs({ { "profile", db.profiles }, { "reset point", db.profileResetPoints } }) do
-				for name, saved in pairs(type(list[2]) == "table" and list[2] or {}) do
-					if type(saved) == "table" and saved.cardNewZoneOn == true then
-						onIn[#onIn + 1] = list[1] .. " " .. tostring(name)
-					end
-				end
-			end
-			r:Verdict(#onIn == 0, "no saved profile or reset point with New zone on" ..
-				(#onIn > 0 and (": " .. table.concat(onIn, ", ")) or ""))
+			r:Verdict(ns.DEFAULTS.cardNewZoneOn == true,
+				"New zone on to start with (DEFAULTS): " .. tostring(ns.DEFAULTS.cardNewZoneOn))
 			local reads, seen = ns.CardReads, ns.chardb and ns.chardb.cardSeen
 			if not (reads and seen and ns.DiscoverHasIt) then return r:Skip("no ns.CardReads or cardSeen") end
 			r:Set("cards", true)
 			r:Set("cardDiscoverOn", true)
+			r:Set("cardNewZoneOn", false)
 			local current = ns.Cards.Current()
 			if current then ns.Cards.Cut(current.id) end
 			local allowed, why = ns.CardAllowed("discover")
 			r:Log(("Discovered card allowed now: %s%s"):format(tostring(allowed), why and (" (" .. tostring(why) .. ")") or ""))
 			if not allowed then return r:Skip("no Discovered card can play here and now: " .. tostring(why)) end
-			-- (A made-up new zone, entered with New zone as it is (off), then
+			-- (A made-up new zone, entered with New zone unticked, then
 			-- ticked: the reads and what's counted as seen back after each.)
 			local saved = { zone = reads.zone, instance = reads.instance, instanceInfo = reads.instanceInfo,
 				explored = reads.explored }
@@ -626,7 +613,7 @@ ns.TestKit.Define({
 			r:Shot("the big New zone card (ticked again)", { behind = _G.CinematicCard })
 			if card then ns.Cards.Cut(card.id) end
 			Gone("after the big card")
-			-- (Put back at the end by the kit: New zone off again.)
+			-- (Put back at the end by the kit: New zone as it was.)
 		end },
 		-- 2026-12-09, the user's screenshots: Cinematic reset, only Card Vision
 		-- turned on, and the game's yellow "Discovered: Crushridge Hold" and its
