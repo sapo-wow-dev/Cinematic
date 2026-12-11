@@ -90,20 +90,23 @@ setmetatable(ns, {
 local listed = (ns.LAZY_PAGE_DEFAULTS or {})[client] or {}
 for key in pairs(listed) do rawset(ns.DEFAULTS, key, nil) end
 -- ns.DEFAULTS: new keys (a setting's default made by a page's build: missing from profiles and Reset till then).
-do
-	local defaults = rawget(ns, "DEFAULTS")
-	if type(defaults) == "table" and getmetatable(defaults) == nil then
-		setmetatable(defaults, { __newindex = function(t, k, v)
-			if recording then
-				local p = Piece(current)
-				p.defaults[k] = Caller()
-				p.defaultValues = p.defaultValues or {}
-				p.defaultValues[k] = v
-			end
-			rawset(t, k, v)
-		end })
+-- (Modules.lua's RunModules sets its own watcher on DEFAULTS per part and then clears it, taking this one
+-- off: put back by WatchDefaults before the waiting pages are made, else none of their defaults are seen.)
+local defaultsWatch = { __newindex = function(t, k, v)
+	if recording then
+		local p = Piece(current)
+		p.defaults[k] = Caller()
+		p.defaultValues = p.defaultValues or {}
+		p.defaultValues[k] = v
 	end
+	rawset(t, k, v)
+end }
+local function WatchDefaults()
+	local defaults = rawget(ns, "DEFAULTS")
+	if type(defaults) == "table" and getmetatable(defaults) == nil then setmetatable(defaults, defaultsWatch) end
+	return type(defaults) == "table" and getmetatable(defaults) == defaultsWatch
 end
+WatchDefaults()
 -- _G: new globals.
 local gmeta = getmetatable(_G)
 local gIndex = gmeta and gmeta.__index
@@ -161,6 +164,10 @@ end
 recording = true
 current = "(start of the build)"
 Piece(current)
+-- (A player's saved settings there, none turning a part off: every part loaded. With none, a new install,
+-- Quality of Life is left out (Modules.lua's OFF_FOR_NEW) and its pages' defaults and links, Keybinds'
+-- Wheels tab's, read as stale: --write dropped them for every player who has it.)
+if _G.CinematicDB == nil then _G.CinematicDB = {} end
 wow.Fire("ADDON_LOADED", addonName)
 recording = false
 pieces[current] = nil
@@ -259,8 +266,27 @@ do
 	end
 end
 -- The waiting pages made, each its own piece.
+if not WatchDefaults() then
+	print("FAIL DEFAULTS can't be watched (another metatable on it): the pages' defaults can't be checked")
+	os.exit(1)
+end
 recording = true
-for _, entry in ipairs(waiting) do
+-- (A page's build can add pages of its own made on first open, Keybinds' body in its tab: made too, after,
+-- till none waits. Before, they were left unmade and their defaults and links read as stale.)
+local queued = {}
+for _, entry in ipairs(waiting) do queued[entry] = true end
+local function MoreWaiting()
+	for _, entry in ipairs(ns.lazySettingsPages or {}) do
+		if not entry.made and not queued[entry] then
+			queued[entry] = true
+			waiting[#waiting + 1] = entry
+		end
+	end
+end
+local at = 0
+while at < #waiting or (MoreWaiting() or at < #waiting) do
+	at = at + 1
+	local entry = waiting[at]
 	current = "lazy: " .. tostring(entry.name)
 	local p = Piece(current)
 	p.firstFrame = #wow.frames + 1
@@ -354,6 +380,12 @@ for _, name in ipairs(order) do
 		for key, value in pairs(pieces[name].defaultValues or {}) do made[key] = value end
 	end
 end
+-- (None made at all: the DEFAULTS watcher lost, not pages with none. --write would empty the list, as it
+-- did from 2026-12-04 till 2026-12-11, Modules.lua's per-part watcher taking it off.)
+if next(made) == nil then
+	print("FAIL no page made on first open made a default: the DEFAULTS watcher saw nothing (not written)")
+	os.exit(1)
+end
 if write then
 	local path = "LazyPageDefaults.lua"
 	local f = assert(io.open(path, "rb"))
@@ -378,6 +410,8 @@ if write then
 	assert(s, "no " .. client .. " links block in " .. path)
 	text = text:sub(1, s - 1) .. block .. text:sub(e + 1)
 	print(("wrote %d switch links for %s into %s"):format(#linkLines, client, path))
+	-- (The new blocks' lines end as the file's do: CRLF in a Windows checkout, else a mix.)
+	if text:find("\r\n", 1, true) then text = text:gsub("\r?\n", "\r\n") end
 	f = assert(io.open(path, "wb"))
 	f:write(text)
 	f:close()
@@ -403,8 +437,8 @@ end
 for key in pairs(listedLinks) do
 	if linksMade[key] == nil then
 		problems = problems + 1
-		print(("FAIL %s is in LazyPageDefaults.lua's links but no page made on first open links it: run with --write")
-			:format(key))
+		print(("FAIL %s is in LazyPageDefaults.lua's links but no page made on first open links it (under %s without it, as listed: %s): run with --write")
+			:format(key, tostring(ns.PageSwitchOf(key)), tostring(listedLinks[key])))
 	end
 end
 for key in pairs(listed) do

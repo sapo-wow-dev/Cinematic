@@ -1149,7 +1149,13 @@ end
 -- by a pick: its settings aren't written, Reapply and the "with your
 -- changes" line ignore them, and plates and names keep the theme they had.
 ns.THEME_PARTS = { "Frames", "Panels", "Bars", "Plates", "Names", "Casts", "Visions" }
-for _, part in ipairs(ns.THEME_PARTS) do ns.DEFAULTS["styleThemeReach" .. part] = true end
+-- (Under Style's General switch from login, as they've been since v2.1.40: through the Pages tab's own
+-- switches till 2026-12-06, then through LazyPageDefaults.lua's stale links to those. Fix card
+-- Tools/audits/2026-12-11-lazy-defaults-stale.md.)
+for _, part in ipairs(ns.THEME_PARTS) do
+	ns.DEFAULTS["styleThemeReach" .. part] = true
+	ns.SetPageMaster({ "styleThemeReach" .. part }, "styleGeneral")
+end
 -- (A setting's part by its key; nil: General's own, always reached.)
 local PART_PATTERNS = {
 	{ "^uf", "Frames" }, { "^rf", "Frames" }, { "^prd", "Frames" }, { "^styleOver_unitPart", "Frames" },
