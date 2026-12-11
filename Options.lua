@@ -2471,9 +2471,16 @@ local function ShowMatch(entry, onPage)
 	-- OnHide, canvas.HideHubIn), so /cine find prdBack stopped on the Style
 	-- tab's overview, the user's 2026-12-10. Opened again, the line is the
 	-- current one: no bounce. Tools/offline/findcheck.lua's @pad.)
-	local reopened = false
+	-- (Seen shown once since Open(): never again. The player shutting the
+	-- window during the looks (3 s) had it open again, checkup 2026-12-10,
+	-- card Tools/audits/2026-12-10-find-reopen-shut.md.)
+	local reopened, seen = false, false
 	local function Shown()
-		if reopened or InCombatLockdown() or ns.Flag(canvas:IsVisible()) then return false end
+		if reopened or seen or InCombatLockdown() then return false end
+		if ns.Flag(canvas:IsVisible()) then
+			seen = true
+			return false
+		end
 		reopened = true
 		Open()
 		return true
@@ -2568,7 +2575,10 @@ local function ShowMatch(entry, onPage)
 		local control = entry.edges.top
 		local object = control:GetParent()
 		box = nil
-		while object and object ~= canvas.scroll do
+		-- (Never past the page's own canvas: a control outside its scroll
+		-- walked on up into the Settings window's frames, and could scroll a
+		-- ScrollFrame of the game's there. Checkup 2026-12-10, the same card.)
+		while object and object ~= canvas.scroll and object ~= canvas do
 			if object.GetObjectType and object:GetObjectType() == "ScrollFrame" and object.GetScrollChild then
 				-- (Only as far as it takes to show it whole: moved to the list's
 				-- top, a short tab's first rows went out of sight over an empty
