@@ -2174,7 +2174,7 @@ return {
       "after the bounce, the line's own OnClick called from addon code: lands every link (42 of 42, run qfd49), but the list's OnSelectionChanged calls SmartNavigation:SelectButton under our taint: refused, about 8 'Interface action failed' lines a link (377 in the run), and 3 more tainted fields in SettingsPanel.CategoryList" },
     status = "tested",
     tested = "2026-12-10",
-    proof = "test queue runs qab3d and q1b74 (stylelinks openprobe: the chain and its stacks), q225b (stylelinks back/forward: 39 of 41 FAILs window still on Cinematic), qfd49 (the line click after it: all landed, blocked +377, list taint 373 -> 376; stack CategoryList.lua:251 OnSelectionChanged > SmartNavigation.lua:652 SelectButton > :84 EnsureIsSecure)",
+    proof = "test queue runs qab3d and q1b74 (stylelinks openprobe: the chain and its stacks), qd02d (lazypagefail shown, 2026-12-11: HUD and Nameplates opened by ns.OpenOptions with the window shut first, both still on the Cinematic page after 5 s), q225b (stylelinks back/forward: 39 of 41 FAILs window still on Cinematic), qfd49 (the line click after it: all landed, blocked +377, list taint 373 -> 376; stack CategoryList.lua:251 OnSelectionChanged > SmartNavigation.lua:652 SelectButton > :84 EnsureIsSecure)",
     source = "Dev/StyleLinksTest.lua",
   },
   {

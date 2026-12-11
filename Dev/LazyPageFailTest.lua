@@ -95,10 +95,10 @@ local function Judge(r, entry, state, before, label)
 	r:Verdict(#errs == 0, ("%s: its icons and tabs picked: no error%s"):format(label,
 		#errs > 0 and (" (" .. table.concat(errs, "; ") .. ")") or ""))
 end
--- Shown in the settings: the note where the player reads it. Opened by name
--- with the settings closed: opened from our code with them open, Forever's
--- gamepad UI puts the old page back (rule forever.gamepad.opentocategory-
--- bounces-back; q199a 2026-12-11: both pages "not open", the shots on Profiles).
+-- Shown in the settings: the note where the player reads it, opened by name.
+-- Only with the gamepad UI off (lazypagenote): with it on, Forever puts the old
+-- page back, the window open or shut first (rule forever.gamepad.opentocategory-
+-- bounces-back; q199a and qd02d 2026-12-11: both pages never shown).
 local OPEN_AS = { HUD = "Standard Frames" }
 local function Shown(r, name)
 	local entry
@@ -110,6 +110,9 @@ local function Shown(r, name)
 	r:Sleep(1)
 	-- (The HUD page's lazy name isn't its page name: RegisterSubpage's "Standard Frames".)
 	ns.OpenOptions(OPEN_AS[name] or name)
+	-- (Shown at first and then put back, or never: which one, if it fails again.)
+	r:Sleep(0.1)
+	r:Log(("%s: visible 0.1 s after the open: %s"):format(name, tostring(entry.canvas:IsVisible())))
 	local waited = 0
 	while not entry.canvas:IsVisible() and waited < 5 do
 		r:Sleep(0.5)
@@ -144,7 +147,8 @@ ns.TestKit.Define({
 		return "pages not made yet (of the guarded ones): " .. (#waiting > 0 and table.concat(waiting, ", ") or "none")
 	end,
 	steps = {
-		{ key = "pick", title = "two pages not made yet (hands off)", run = function(r)
+		{ key = "pick", title = "two pages not made yet (hands off)",
+			proven = "lazypagefail runs 1-2 (q199a, qd02d): HUD, Nameplates picked", run = function(r)
 			picked = {}
 			for _, name in ipairs(PREFER) do
 				if Waiting(name) then picked[#picked + 1] = name end
@@ -154,7 +158,7 @@ ns.TestKit.Define({
 			r:Verdict(#picked == 2, "two guarded pages still waiting to be made (a /reload makes them wait again)")
 		end },
 		{ key = "opened", title = "made at once, settings open, stopped partway (hands off)", seconds = 15,
-			run = function(r)
+			proven = "lazypagefail runs 1-2 (q199a, qd02d): HUD put back, 0 errors", run = function(r)
 			local entry = picked[1] and Waiting(picked[1])
 			if not entry then r:Skip("no page picked in step pick") return end
 			if InCombatLockdown() then r:Skip("in a fight: the settings can't open") return end
@@ -172,8 +176,8 @@ ns.TestKit.Define({
 			r:Verdict(made == false, ("Make says the page isn't usable (%s)"):format(tostring(made)))
 			Judge(r, entry, state, before, picked[1])
 		end },
-		{ key = "ahead", title = "made ahead, stopped partway, then opened (hands off)", seconds = 30,
-			run = function(r)
+		{ key = "ahead", title = "made ahead, stopped partway (hands off)", seconds = 30,
+			proven = "lazypagefail runs 1-2 (q199a, qd02d): Nameplates put back, 0 errors", run = function(r)
 			local entry = picked[2] and Waiting(picked[2])
 			if not entry then r:Skip("no second page picked in step pick") return end
 			ns.TestKit.CloseSettings()
@@ -193,11 +197,6 @@ ns.TestKit.Define({
 			r:Log(("made ahead over %d frames, %d ms of work"):format(job.steps or 0, job.work or 0))
 			Judge(r, entry, state, before, picked[2])
 		end },
-		{ key = "shown", title = "each stopped page opened, its /reload note on it (hands off)", seconds = 30,
-			run = function(r)
-			if InCombatLockdown() then r:Skip("in a fight: the settings can't open") return end
-			for _, name in ipairs(picked) do Shown(r, name) end
-		end },
 		{ key = "cost", title = "what a build's snapshot costs (hands off)",
 			proven = "lazypagefail run 1 (q199a): 0.72 ms a build, 3,980 ns keys", run = function(r)
 			-- (The same work as lazyPages.Snapshot's: ns copied into a kept table,
@@ -215,6 +214,42 @@ ns.TestKit.Define({
 			r:Log(("snapshot: %d ns keys, %.2f ms a build (two walks)"):format(n, ms))
 			r:Verdict(ms < 16, ("a build's snapshot takes under a frame (%.2f ms)"):format(ms))
 			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+		end },
+	},
+})
+
+-- The /reload note on the page, as the player sees it (Q2): the gamepad UI off,
+-- where a page opens by name (see Shown). Two pages stopped at once again (the
+-- stop itself proven by lazypagefail, gamepad UI on), then each opened.
+ns.TestKit.Define({
+	name = "lazypagenote",
+	key = "lazyPageNoteTest",
+	title = "Settings page stopped partway: its note",
+	about = "two settings pages stopped partway, each opened: the /reload note on it, covering nothing."
+		.. " Hands off; the pages stay unusable till the /reload at the end",
+	gamepad = false,
+	files = { "Options.lua" },
+	steps = {
+		{ key = "stop", title = "two pages stopped partway (hands off)", run = function(r)
+			picked = {}
+			for _, name in ipairs(PREFER) do
+				local entry = Waiting(name)
+				if entry and #picked < 2 then
+					local state = Armed(entry, false)
+					local ok, made = pcall(entry.Make, "lazypagenote test")
+					state.Disarm()
+					r:Verdict(ok and made == false and entry.failed == true,
+						("%s: stopped partway and put back (%s, %d steps)"):format(name, tostring(made), state.calls))
+					picked[#picked + 1] = name
+				end
+			end
+			r:Verdict(#picked == 2, "two guarded pages stopped (a /reload makes them wait again)")
+		end },
+		{ key = "shown", title = "each stopped page opened, its /reload note on it (hands off)", seconds = 30,
+			run = function(r)
+			if InCombatLockdown() then r:Skip("in a fight: the settings can't open") return end
+			for _, name in ipairs(picked) do Shown(r, name) end
+			ns.TestKit.CloseSettings()
 		end },
 	},
 })
