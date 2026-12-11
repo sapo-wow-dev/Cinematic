@@ -881,6 +881,9 @@ function ns.PageTabs(content, list, picked, noPalette)
 			subTabs[i] = { each[1], each[3], quietOff = true,
 				off = function() return ns.PageSwitchOff and ns.PageSwitchOff(each[2]) or false end }
 		end
+		-- (Look C: Nameplate Style's tabs as pills here too, under Interface > Nameplates > Style,
+		-- the user 2026-12-11 "pills there too".)
+		subTabs.pills = content.mockChrome or nil
 		local currentLook = subPicked
 		local subPanel, subFrames, ShowSubTab, subBase = ns.FolderTabs(content, subTabs, function(i)
 			if i ~= currentLook then ns.ShowHubPage(looks[i][2]) end
