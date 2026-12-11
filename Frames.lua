@@ -2862,6 +2862,8 @@ ns.COMBAT_SHOW = {
 		morePage = "Quest tracker" },
 	-- Retail's quest waypoint: its Always tick is the Minimap page's "Always
 	-- show the quest waypoint" (CINE_SHOW_SETTING).
+	-- (Retail only: WoW Forever draws no in-world waypoint marker and has no
+	-- showInGameNavigation setting, rule forever.navigation.no-showingamenavigation-cvar.)
 	{ key = "waypoint", label = L["Quest waypoint"], default = false, retail = true, groups = { "waypoint" },
 		morePage = "Minimap" },
 	-- Follows the quest tracker's ticks until set too.
