@@ -289,6 +289,10 @@ function ns.ReadSharedProfile(text)
 	-- (One from before the damaged gear figure had a row: its two switches as
 	-- the row's rule. Migrations.lua's ns.DurabilityRowRule.)
 	if ns.DurabilityRowRule then ns.DurabilityRowRule(data.settings) end
+	-- (One from before Card Vision's Events tab lost its situation tabs: a tab
+	-- off as its cards unticked, the tab's key gone, not skipped as unknown.
+	-- Migrations.lua's ns.CardTabsToTicks. Release review, 2026-12-11.)
+	if ns.CardTabsToTicks then ns.CardTabsToTicks(data.settings) end
 	-- (One from before 2026-12-09's defaults: what it left out as equal to the
 	-- old ones, those old ones, as saved profiles got them. Migrations.lua.
 	-- The checkup 2026-12-09.)
