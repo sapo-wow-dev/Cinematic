@@ -22254,7 +22254,7 @@ function PageMakers.CreateVisionPanel()
 					ns.GetDB().rollPlace = choice.value
 					PlacePicked()
 				end), "check")
-				check.Refresh = function(self) self:SetChecked((ns.GetDB().rollPlace or "down") == choice.value) end
+				check.Refresh = function(self) self:SetChecked((ns.GetDB().rollPlace or "right") == choice.value) end
 				GreyUnless(check, RollsOn)
 			end
 		end

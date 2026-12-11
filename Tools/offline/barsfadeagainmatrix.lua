@@ -144,9 +144,11 @@ Matrix.Run({
 		-- (Bars gone: the game's spot (35), the speech lines' floor 10.)
 		{ "fade=out window=rolls", "bottom 35" },
 		{ "fade=out window=speech", "bottom 10" },
-		-- (Roll Vision's panels under the game's frames at 35 reach past the
-		-- screen's bottom: lifted onto it, the rule's floor with no bars.)
-		{ "fade=out window=rollpanel", "bottom 0" },
+		-- (Roll Vision on: since 2026-12-11 the game's rolls open in the top-left
+		-- area (ns.RollsTopLeft, the user's pick), its panels under them, far
+		-- above the bars either way: the fade doesn't move them. Were 119 in,
+		-- 0 out, under the game's low spot.)
+		{ "window=rollpanel", "bottom 770" },
 	},
 })
 -- luacheck: pop

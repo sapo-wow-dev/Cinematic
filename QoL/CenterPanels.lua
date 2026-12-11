@@ -748,11 +748,18 @@ end
 -- game lays out with its other frames above the action bars whenever one of
 -- them shows or hides. Dragging any roll moves the whole stack, and it's put
 -- back where it was dropped each time the game lays it out again. Never
--- dropped, it sits left of the middle, a third of the way down (ROLLS_X,
--- ROLLS_TOP: its top centre, shares of the screen's width and height), clear
--- of your character and of the action bars.
-local ROLLS_X = 0.26
-local ROLLS_TOP = 0.32
+-- dropped, it sits up in the top-left area, a quarter across and an eighth
+-- down (ROLLS_X, ROLLS_TOP: its top centre, shares of the screen's width and
+-- height): clear of your character, the action bars and the party frames at
+-- the left edge, with room right of it for Roll Vision's panels (Popup
+-- location Right, the default for new installs). Was 0.26 / 0.32, a third
+-- down, where Roll Vision's panels under it reached the middle-bottom
+-- (2026-12-11, the user's pick). The dev test reads them (ns.ROLLS_SPOT).
+-- Roll Vision on puts them there too, without Drag windows or Quality of
+-- Life (PlaceRolls, ns.RollsTopLeft); a dropped spot still wins.
+local ROLLS_X = 0.25
+local ROLLS_TOP = 0.12
+ns.ROLLS_SPOT = { x = ROLLS_X, top = ROLLS_TOP }
 local placingRolls = false
 -- (The game's own spot for its holder, as its last SetPoint left it, and
 -- whether ours lifted it off that since: so bars fading out can put it back
@@ -782,7 +789,11 @@ local function PlaceRolls()
 		return
 	end
 	local spot = Spot(box)
-	if not spot and ns.Setting("dragPanels") then
+	-- (Cinematic's own spot with Drag windows on, or with Roll Vision on
+	-- (ns.RollsTopLeft, RollWindow.lua): then with Quality of Life left out or
+	-- Drag windows off too, the user's pick 2026-12-11; this file loads either
+	-- way. Run qdbc6: QoL left out, the rolls sat in the game's low-middle spot.)
+	if not spot and (ns.Setting("dragPanels") or ns.RollsTopLeft and ns.RollsTopLeft()) then
 		local width, height = Number(UIParent:GetWidth()), Number(UIParent:GetHeight())
 		if width and height then
 			spot = { "TOP", "TOPLEFT", width * ROLLS_X, -height * ROLLS_TOP }

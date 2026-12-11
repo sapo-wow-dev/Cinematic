@@ -5,8 +5,16 @@
 -- container out with its other bottom frames above the action bars
 -- (BottomManagedFrameTemplate). Cinematic (QoL/CenterPanels.lua PlaceRolls),
 -- with Drag windows on, puts it back where it was dropped each time the game
--- lays it out, or left of the middle a third of the way down (ROLLS_X 0.26,
--- ROLLS_TOP 0.32) if never dropped; with Drag windows off it leaves it be.
+-- lays it out, or up in the top-left area (ns.ROLLS_SPOT: 0.25 across, 0.12
+-- down since 2026-12-11; was 0.26 / 0.32) if never dropped; with Drag
+-- windows off it leaves it be.
+--   7 look   what a player sees, Drag windows on (the default): a stand-in
+--            for the game's roll frame (it won't show without a real roll:
+--            GroupLootFrame_OnShow takes it off with no item) where the game
+--            draws it in the holder, and Roll Vision's test drops at Popup
+--            location Down, then Right (the new default): a shot of each,
+--            on the screen, clear of the bars, the screen's middle and the
+--            game's frames around it
 -- A kit test (Dev/TestKit.lua), hands off, out of a fight:
 --   1 state  the switches, the saved spots, the container's anchors, whether
 --            it's protected, the action bars' top
@@ -166,6 +174,197 @@ local function PanelsAt(r, place)
 		("%s: our panels' bottom %s, the bars' top under them %s (room: %s)"):format(place, R(b), R(barsTop), tostring(roomy)))
 end
 
+-- The look step's stand-in for the game's first roll frame (made once, on
+-- the step): a dark box with a gold edge and a label, the size of
+-- GroupLootFrame1, where GroupLootContainer_Update puts a first roll: its
+-- centre half a reservedSize (100) up from the holder's bottom, the holder
+-- 100 tall.
+local standIn
+local function StandIn()
+	if standIn then return standIn end
+	local f = CreateFrame("Frame", nil, UIParent)
+	f:SetFrameStrata("DIALOG")
+	local fill = f:CreateTexture(nil, "BACKGROUND")
+	fill:SetAllPoints()
+	fill:SetColorTexture(0.05, 0.05, 0.08, 0.85)
+	for _, side in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" }, { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
+		local edge = f:CreateTexture(nil, "BORDER")
+		edge:SetColorTexture(1, 0.82, 0, 1)
+		edge:SetPoint(side[1])
+		edge:SetPoint(side[2])
+		if side[1] == "TOPLEFT" and side[2] == "BOTTOMLEFT" or side[1] == "TOPRIGHT" then edge:SetWidth(2) else edge:SetHeight(2) end
+	end
+	local text = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	text:SetPoint("CENTER")
+	text:SetText("game's roll frame (stand-in)")
+	standIn = f
+	return f
+end
+
+-- Frames a roll spot shouldn't cover, when shown.
+local AROUND = { "PlayerFrame", "TargetFrame", "FocusFrame", "PartyFrame", "CompactPartyFrame", "CompactRaidFrameContainer",
+	"MinimapCluster", "BuffFrame", "DebuffFrame", "ObjectiveTrackerFrame", "QuestWatchFrame", "ChatFrame1",
+	"UIWidgetTopCenterContainerFrame", "PersonalResourceDisplayFrame" }
+
+-- The game's roll frame (the stand-in) and Roll Vision's test drops at a
+-- Popup location, Drag windows on: shot and judged.
+local function LookAt(r, place, box)
+	r:Set("rollPlace", place)
+	box:SetHeight(box.reservedSize or 100) -- (one roll: the game's own height for it)
+	box:Show()
+	local first = _G.GroupLootFrame1
+	local w, h = first and first:GetWidth() or 0, first and first:GetHeight() or 0
+	local f = StandIn()
+	f:SetScale(box:GetEffectiveScale() / UIParent:GetEffectiveScale())
+	f:SetSize(w > 0 and w or 243, h > 0 and h or 84)
+	f:ClearAllPoints()
+	f:SetPoint("CENTER", box, "BOTTOM", 0, (box.reservedSize or 100) * 0.5)
+	f:Show()
+	r:Keep("lookStandIn", true)
+	ns.rollFramesStandIn = f -- (Roll Vision places by it as by a real roll frame: RollFramesBox)
+	ns.TestRollWindow(true)
+	r:Sleep(0.8) -- (our panel follows the holder a frame later)
+	local window = _G.CinematicRolls
+	local wl, wr, wb, wt = Rect(window)
+	local sl, sr, sb, st = Rect(f)
+	r:Fields("look " .. place, {
+		holder = function() return RectText(box) end,
+		holderPoints = function() return Points(box) end,
+		standIn = function() return RectText(f) end,
+		rollVision = function() return RectText(window) end,
+		screen = function() return ("%s x %s"):format(R(UIParent:GetWidth()), R(UIParent:GetHeight())) end,
+	})
+	r:Shot(("Look: the game's roll frame (gold, stand-in) and Roll Vision, Popup location %s"):format(place))
+	-- (The holder on Cinematic's own spot, unless a dropped one is read.)
+	local own = ns.ROLLS_SPOT
+	local dropped = ns.Setting("dragPanels") and ns.PanelSpot and ns.PanelSpot("GroupLootContainer")
+	if own and not dropped then
+		local bl, br, _, bt = Rect(box)
+		local wantX, wantTop = UIParent:GetWidth() * own.x, UIParent:GetHeight() * (1 - own.top)
+		r:Verdict(bl and math.abs((bl + br) / 2 - wantX) < 2 and math.abs(bt - wantTop) < 2,
+			("%s: the holder's top centre %s, %s; Cinematic's spot %s, %s"):format(place, R(bl and (bl + br) / 2), R(bt), R(wantX), R(wantTop)))
+	end
+	-- (Judged with both up, then closed.)
+	local W, H = UIParent:GetWidth(), UIParent:GetHeight()
+	local covered = {}
+	for _, name in ipairs(AROUND) do
+		local other = _G[name]
+		if type(other) == "table" and other.IsVisible and ns.Flag(other:IsVisible()) then
+			local ol, orr, ob, ot = Rect(other)
+			for _, rect in ipairs({ { sl, sr, sb, st }, { wl, wr, wb, wt } }) do
+				local l, rr, b, t = rect[1], rect[2], rect[3], rect[4]
+				if ol and l and l < orr - 1 and rr > ol + 1 and b < ot - 1 and t > ob + 1 then
+					covered[#covered + 1] = ("%s %s"):format(name, RectText(other))
+					break
+				end
+			end
+		end
+	end
+	if ns.CloseRollWindow then ns.CloseRollWindow() end
+	ns.rollFramesStandIn = nil
+	f:Hide()
+	box:SetHeight(1)
+	box:Hide()
+	if not (wl and sl) then return r:Fail(place .. ": no rect for the stand-in or Roll Vision") end
+	local left, right, bottom, top = math.min(sl, wl), math.max(sr, wr), math.min(sb, wb), math.max(st, wt)
+	r:Verdict(left >= -0.5 and right <= W + 0.5 and bottom >= -0.5 and top <= H + 0.5,
+		("%s: both on the screen (%s-%s x %s-%s)"):format(place, R(left), R(right), R(bottom), R(top)))
+	local barsTop = BarsTopUnder(left, right)
+	r:Verdict(not barsTop or bottom >= barsTop - 0.5, ("%s: their bottom %s, the bars' top under them %s"):format(place, R(bottom), R(barsTop)))
+	-- (Your character: the screen's middle fifth, across and down.)
+	local mid = left < W * 0.6 and right > W * 0.4 and bottom < H * 0.6 and top > H * 0.4
+	r:Verdict(not mid, ("%s: clear of the screen's middle (where your character stands)"):format(place))
+	r:Log(("%s: shown frames they cover: %s"):format(place, #covered > 0 and table.concat(covered, ", ") or "none"))
+	if place == "right" then
+		r:Verdict(#covered == 0, "right (the new default): covers none of the game's frames around it")
+	end
+end
+
+-- Roll Vision's top panel's dock button (RollWindow.lua DockButton), found
+-- among its panels: the one shown.
+local function DockButtonShown(window)
+	for _, card in ipairs({ window:GetChildren() }) do
+		if card.dock and card:IsShown() and card.dock:IsShown() then return card.dock, card end
+	end
+end
+
+-- The dock step: Right, the stand-in up, the button clicked to Detach, then
+-- to Dock; each state shot and judged.
+local function DockClicks(r, box)
+	r:Set("rollWindow", true)
+	r:Set("rollPlace", "right")
+	r:Set("rollSpot", ns.db and ns.db.rollSpot) -- (Detach writes it: put back after)
+	box:SetHeight(box.reservedSize or 100)
+	box:Show()
+	local first = _G.GroupLootFrame1
+	local f = StandIn()
+	f:SetScale(box:GetEffectiveScale() / UIParent:GetEffectiveScale())
+	f:SetSize(first and first:GetWidth() > 0 and first:GetWidth() or 243, first and first:GetHeight() > 0 and first:GetHeight() or 84)
+	f:ClearAllPoints()
+	f:SetPoint("CENTER", box, "BOTTOM", 0, (box.reservedSize or 100) * 0.5)
+	f:Show()
+	r:Keep("lookStandIn", true)
+	ns.rollFramesStandIn = f
+	ns.TestRollWindow(true)
+	r:Sleep(0.8)
+	local window = _G.CinematicRolls
+	-- (not "window and DockButtonShown(window)": "and" keeps only the first value)
+	local dock, card
+	if window then dock, card = DockButtonShown(window) end
+	local function Done()
+		if ns.CloseRollWindow then ns.CloseRollWindow() end
+		ns.rollFramesStandIn = nil
+		f:Hide()
+		box:SetHeight(1)
+		box:Hide()
+	end
+	if not dock then
+		Done()
+		return r:Fail("no dock button shown on Roll Vision's top panel")
+	end
+	local _, sr, _, st = Rect(f)
+	local function State(label)
+		local wl, _, _, wt = Rect(window)
+		r:Fields(label, {
+			rollPlace = function() return tostring(ns.db.rollPlace) end,
+			docked = function() return tostring(dock.docked) end,
+			window = function() return RectText(window) end,
+			button = function() return RectText(dock) end,
+			itemRightGap = function()
+				-- (a FontString has no GetEffectiveScale: its panel's)
+				local ir = card.item:GetRight()
+				ir = type(ir) == "number" and ir * card:GetEffectiveScale() / UIParent:GetEffectiveScale()
+				local bl = Rect(dock)
+				return ir and bl and R(bl - ir)
+			end,
+		})
+		return wl, wt
+	end
+	-- Docked (Right): beside the stand-in, the button says Detach.
+	local wl, wt = State("docked")
+	r:Verdict(dock.docked == true and wl and math.abs(wl - (sr + 8)) < 3 and math.abs(wt - st) < 3,
+		("docked: Roll Vision's left %s beside the roll frame's right %s, tops %s / %s"):format(R(wl), R(sr), R(wt), R(st)))
+	r:Shot("Roll Vision's top panel: the dock button (Detach), left of its x", { behind = card, pad = 12 })
+	-- Detach: Separate, kept where it was.
+	dock:Click()
+	r:Sleep(0.5)
+	local dl, dt = State("detached")
+	r:Verdict(ns.db.rollPlace == "separate" and dock.docked == false, "Detach: Popup location Separate, the button now says Dock")
+	r:Verdict(dl and wl and math.abs(dl - wl) < 1.5 and math.abs(dt - wt) < 1.5,
+		("Detach: the window stays put (%s, %s; was %s, %s)"):format(R(dl), R(dt), R(wl), R(wt)))
+	r:Verdict(type(ns.db.rollSpot) == "table", "Detach: its spot saved (rollSpot)")
+	r:Shot("Detached: the dock button (Dock)", { behind = card, pad = 12 })
+	-- Dock again: Right, beside the roll frame.
+	dock:Click()
+	r:Sleep(0.5)
+	local bl, bt = State("docked again")
+	r:Verdict(ns.db.rollPlace == "right" and dock.docked == true, "Dock: Popup location Right, the button says Detach again")
+	r:Verdict(bl and math.abs(bl - (sr + 8)) < 3 and math.abs(bt - st) < 3,
+		("Dock: back beside the roll frame (%s, %s)"):format(R(bl), R(bt)))
+	r:Shot("Docked again: Roll Vision beside the game's roll frame (stand-in)")
+	Done()
+end
+
 ns.TestKit.Define({
 	name = "rollspot",
 	key = "rollSpotTest",
@@ -173,6 +372,20 @@ ns.TestKit.Define({
 	about = "where the game's roll frames come up and who put them there (the game's layout or Cinematic's Drag windows spot)",
 	files = { "QoL/CenterPanels.lua", "Visions/RollWindow.lua" },
 	gamepad = false, -- (the gamepad UI lists rolls in its own list: forever.gamepad.roll-list)
+	-- (Stopped mid look step: the stand-in off and the holder back to the
+	-- game's empty height, unless a real roll's up.)
+	putBack = function(extra)
+		if not extra.lookStandIn then return nil end
+		ns.rollFramesStandIn = nil
+		if standIn then standIn:Hide() end
+		local box = GroupLootContainer
+		if box and not (_G.GroupLootFrame1 and _G.GroupLootFrame1:IsShown()) then
+			box:SetHeight(1)
+			box:Hide()
+		end
+		if ns.CloseRollWindow then ns.CloseRollWindow() end
+		return "roll stand-in hidden"
+	end,
 	steps = {
 		{ key = "state", title = "switches and anchors", handsOff = true, run = function(r)
 			local box = GroupLootContainer
@@ -304,9 +517,10 @@ ns.TestKit.Define({
 				wantLeft, wantTop = spot[3], spot[4]
 				r:Log(("saved spot: %s %s %s %s"):format(tostring(spot[1]), tostring(spot[2]), tostring(Round(spot[3])), tostring(Round(spot[4]))))
 			else
-				wantLeft = UIParent:GetWidth() * 0.26 - (width or 0) / 2
-				wantTop = UIParent:GetHeight() * (1 - 0.32)
-				r:Log("no saved spot: Cinematic's own (left of the middle, a third down)")
+				local own = ns.ROLLS_SPOT or { x = 0.25, top = 0.12 }
+				wantLeft = UIParent:GetWidth() * own.x - (width or 0) / 2
+				wantTop = UIParent:GetHeight() * (1 - own.top)
+				r:Log(("no saved spot: Cinematic's own (%s across, %s down)"):format(tostring(own.x), tostring(own.top)))
 			end
 			local near = left and top and math.abs(left - wantLeft) < 2 and math.abs(top - wantTop) < 2
 			r:Verdict(near, ("Cinematic's spot: want %s, %s, is %s, %s; last move %s"):format(tostring(Round(wantLeft)), tostring(Round(wantTop)),
@@ -453,6 +667,61 @@ ns.TestKit.Define({
 			r:Shot("the holder and the bars")
 			box:Hide()
 			r:Log(("Q10: shown frames the holder covers: %s"):format(#covered > 0 and table.concat(covered, ", ") or "none"))
+		end },
+		-- (2026-12-11, the user: loot to roll on is hard to get, so a run they
+		-- can watch: the new top-left spot with Roll Vision beside it, and the
+		-- old Down for a side by side.)
+		{ key = "look", title = "what you see: the roll frame and Roll Vision (Down, then Right)", handsOff = true, seconds = 6,
+			run = function(r)
+			local box = GroupLootContainer
+			if not box then return r:Skip("no GroupLootContainer on this client") end
+			if not ns.TestRollWindow then return r:Skip("Roll Vision isn't loaded (loadVisions)") end
+			if InCombatLockdown() then
+				r:WaitFor("Waiting for the fight to end (hands off)", { handsOff = true, check = function() return not InCombatLockdown() end })
+			end
+			if ns.Flag(box:IsShown()) then
+				return r:Skip("a roll is up: not touching the game's roll frames")
+			end
+			-- (q4da6: Drag windows read off with dragPanels true saved: a switch
+			-- over it was off. Each logged as saved, then all on for the look:
+			-- Drag windows is under Quality of life's page switch, handleQuality.)
+			local db = ns.db or {}
+			r:Fields("gates before", {
+				handleQuality = function() return tostring(db.handleQuality) end,
+				centerPanels = function() return tostring(db.centerPanels) end,
+				dragPanels = function() return tostring(db.dragPanels) end,
+				dragPanelsAsRead = function() return tostring(ns.Setting("dragPanels")) end,
+				qolLoaded = function() return tostring(ns.ModuleLoaded and ns.ModuleLoaded("qol")) end,
+			})
+			-- (qdbc6: Quality of Life left out, so Drag windows read off. Since
+			-- then Roll Vision on puts the rolls top-left itself (ns.RollsTopLeft):
+			-- the switches left as they are, the player's own path.)
+			r:Set("rollWindow", true)
+			r:Log(("Roll Vision places the rolls: %s; Drag windows as read: %s"):format(
+				tostring(ns.RollsTopLeft and ns.RollsTopLeft()), tostring(ns.Setting("dragPanels"))))
+			if not (ns.RollsTopLeft and ns.RollsTopLeft()) then
+				return r:Fail("Roll Vision reads off with rollWindow on (a switch over it: outside CineMode?)")
+			end
+			local spot = ns.Setting("dragPanels") and ns.PanelSpot and ns.PanelSpot("GroupLootContainer")
+			r:Log(spot and ("your dropped spot is used, not the default: %s %s %s %s"):format(tostring(spot[1]), tostring(spot[2]), R(spot[3]), R(spot[4]))
+				or "no dropped spot: Cinematic's own")
+			LookAt(r, "down", box)
+			LookAt(r, "right", box)
+		end },
+		-- (2026-12-11, the user: dock / detach buttons on Roll Vision. Clicked
+		-- by the step: the button's own OnClick, both ways.)
+		{ key = "dock", title = "Roll Vision's dock button: Detach, then Dock", handsOff = true, seconds = 5,
+			run = function(r)
+			local box = GroupLootContainer
+			if not box then return r:Skip("no GroupLootContainer on this client") end
+			if not ns.TestRollWindow then return r:Skip("Roll Vision isn't loaded (loadVisions)") end
+			if InCombatLockdown() then
+				r:WaitFor("Waiting for the fight to end (hands off)", { handsOff = true, check = function() return not InCombatLockdown() end })
+			end
+			if ns.Flag(box:IsShown()) then
+				return r:Skip("a roll is up: not touching the game's roll frames")
+			end
+			DockClicks(r, box)
 		end },
 	},
 })

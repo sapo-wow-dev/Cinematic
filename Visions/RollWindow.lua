@@ -10,7 +10,7 @@
 -- The rolls come from the game's loot history (C_LootHistory, what /loot
 -- shows): the server tells the whole group everyone's choice and number.
 -- Clients without it get nothing here (the options hide).
-local _, ns = ...
+local ADDON_NAME, ns = ...
 local CreateFrame, _, C_Timer = ns.TimedFile("Visions/RollWindow.lua")
 -- (Whether this client can have it: as the files load, for the vision wheel's slots.)
 local History = C_LootHistory
@@ -42,6 +42,15 @@ local TRANSMOG_ATLAS = "lootroll-toast-icon-transmog-up"
 
 local function Enabled()
 	return ns.Setting("rollWindow")
+end
+
+-- Roll Vision on: the game's roll frames open in the top-left area
+-- (QoL/CenterPanels.lua PlaceRolls, ns.ROLLS_SPOT), with Quality of Life left
+-- out or Drag windows off too, so its panels (Popup location Right by
+-- default) come up beside them there, not in the game's low-middle spot (the
+-- user, 2026-12-11). Asked each time the game places them, not per frame.
+function ns.RollsTopLeft()
+	return Enabled() and true or false
 end
 
 -- Its look: the Style hub's Roll Vision page (rollStyle: on; off, these
@@ -95,7 +104,7 @@ end
 -- "right" or "left" beside them, or "separate", where last dropped.
 local function RollPlace()
 	local place = ns.Setting("rollPlace")
-	return type(place) == "string" and place or "down"
+	return type(place) == "string" and place or "right"
 end
 
 local function Secret(value)
@@ -533,6 +542,44 @@ local function CloseButton(parent, onClick)
 	return close
 end
 
+-- Beside the top panel's x: Detach (its own window, dragged anywhere:
+-- Popup location Separate) or Dock (back beside the game's roll frames,
+-- Right). The Style preview's dock / undock line icons (Textures/
+-- PreviewIcons, cells 2 and 7), grey like the x, white on hover. The user,
+-- 2026-12-11. Made once per panel; does nothing till clicked.
+local ICONS = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\PreviewIcons"
+local function DockIcon(texture, docked)
+	local cell = docked and 7 or 2 -- (docked: shows "undock"; detached: "dock")
+	local col, row = cell % 4, math.floor(cell / 4)
+	texture:SetTexCoord(col / 4, (col + 1) / 4, row / 2, (row + 1) / 2)
+end
+local function DockTip(docked)
+	return docked and L["Detach: drag the window anywhere."] or L["Dock: back beside the game's roll frames."]
+end
+local function DockButton(card, close)
+	local dock = CreateFrame("Button", nil, card)
+	dock:SetSize(22, 22)
+	dock:SetPoint("RIGHT", close, "LEFT", -1, 0)
+	dock.glyph = dock:CreateTexture(nil, "ARTWORK")
+	dock.glyph:SetSize(16, 16)
+	dock.glyph:SetPoint("CENTER")
+	dock.glyph:SetTexture(ICONS)
+	dock.glyph:SetVertexColor(0.6, 0.6, 0.6, 1)
+	dock:SetScript("OnEnter", function(self)
+		self.glyph:SetVertexColor(1, 1, 1, 1)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:SetText(DockTip(self.docked), 1, 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	dock:SetScript("OnLeave", function(self)
+		self.glyph:SetVertexColor(0.6, 0.6, 0.6, 1)
+		GameTooltip:Hide()
+	end)
+	dock:SetScript("OnClick", function() if ns.RollDockToggle then ns.RollDockToggle() end end)
+	dock:Hide()
+	return dock
+end
+
 local function NewRow(card)
 	local row = CreateFrame("Frame", nil, card)
 	row:SetSize(CARD_W - 2 * INSET + 4, ROW)
@@ -681,8 +728,11 @@ local function NewCard(index, parent)
 		RemoveDrop(key)
 	end)
 	-- Its own x: don't care about this one, away it goes. Dragging any moves them all.
-	CloseButton(card, function() DismissCard(card) end)
-	if not parent then DragStack(card) end
+	local close = CloseButton(card, function() DismissCard(card) end)
+	if not parent then
+		DragStack(card)
+		card.dock = DockButton(card, close) -- (shown on the top panel only: Layout)
+	end
 	card.rows = {}
 	-- Hovering the icon shows the item; shift-click links it, as the game's item buttons do.
 	card.hover = CreateFrame("Button", nil, card)
@@ -903,7 +953,7 @@ local function FillCard(card, drop)
 	else
 		card.status:SetPoint("TOPLEFT", card.item, "BOTTOMLEFT", 0, -5)
 	end
-	card.status:SetPoint("RIGHT", card, "RIGHT", -(INSET + 20), 0)
+	card.status:SetPoint("RIGHT", card, "RIGHT", -(INSET + (card.dockTop and 44 or 20)), 0) -- (clear of the x, and the dock button on the top panel)
 	card.item:SetText(ItemText(info.itemHyperlink) or "")
 	card.itemSmall:SetText(ItemText(info.itemHyperlink) or "")
 	card.frame:SetColorTexture(r, g, b, 0.9)
@@ -1106,6 +1156,22 @@ Layout = function()
 				drop.appeared = true
 				card.fade:Play()
 			end
+			-- (The dock button on the top panel only; its item name kept clear of
+			-- it. Set only as it changes: Layout runs ten times a second in a roll.)
+			if card.dock then
+				local top, docked = i == 1, RollPlace() ~= "separate"
+				if card.dockTop ~= top then
+					card.dockTop = top
+					card.dock:SetShown(top)
+					local inset = -(INSET + (top and 44 or 20))
+					card.item:SetPoint("RIGHT", card, "RIGHT", inset, 0)
+					card.itemSmall:SetPoint("RIGHT", card, "RIGHT", inset, 0)
+				end
+				if top and card.dock.docked ~= docked then
+					card.dock.docked = docked
+					DockIcon(card.dock.glyph, docked)
+				end
+			end
 			card:Show()
 			y = y - card:GetHeight() - GAP
 			lowest = math.min(lowest, y)
@@ -1154,8 +1220,10 @@ end
 local function RollFramesBox()
 	local uiScale = UIParent:GetEffectiveScale()
 	local left, right, top, bottom
-	for i = 1, 10 do
-		local frame = _G["GroupLootFrame" .. i]
+	-- (i 0: the dev test's stand-in for a roll frame, Dev/RollSpotTest.lua
+	-- look: the game's own won't show without a real roll. Nil for players.)
+	for i = ns.rollFramesStandIn and 0 or 1, 10 do
+		local frame = i == 0 and ns.rollFramesStandIn or _G["GroupLootFrame" .. i]
 		if not frame then
 			break
 		end
@@ -1297,6 +1365,30 @@ local function Place()
 	window.placedX = nil
 	window:ClearAllPoints()
 	window:SetPoint("LEFT", UIParent, "CENTER", 240, 80)
+end
+
+-- The top panel's dock button (DockButton): docked (Down, Right, Left) ->
+-- Separate, kept where it is now (rollSpot, as a drop saves it) so it can be
+-- dragged from there; Separate -> Right, beside the game's roll frames again.
+-- Per click.
+function ns.RollDockToggle()
+	if not (ns.db and window) then return end
+	if RollPlace() == "separate" then
+		ns.db.rollPlace = "right"
+	else
+		local left, top = Number(window:GetLeft()), Number(window:GetTop())
+		if left and top and ns.SpotShares then
+			ns.db.rollSpot = ns.SpotShares(window, left, top, window:GetWidth(), window:GetHeight())
+		end
+		ns.db.rollPlace = "separate"
+	end
+	if ns.RefreshRollWindow then ns.RefreshRollWindow() end
+	window.placedX = nil
+	Place()
+	Layout()
+	-- (The tooltip under the mouse says the new state.)
+	local dock = cards[1] and cards[1].dock
+	if dock and dock:IsMouseOver() and dock:GetScript("OnEnter") then dock:GetScript("OnEnter")(dock) end
 end
 
 -- (The bottom bars faded in or out, Quality of life left out: our panels by

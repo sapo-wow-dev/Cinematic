@@ -100,7 +100,9 @@ end
 local function Round(v) return type(v) == "number" and math.floor(v * 10 + 0.5) / 10 or v end
 
 local Matrix = dofile("Tools/offline/matrix.lua")
-local LEFT_THIRD = "TOP UIParent TOPLEFT 745.3 -384" -- (Cinematic's own: 0.26 across, 0.32 down)
+-- (Cinematic's own: 0.25 across, 0.12 down, the top-left area since
+-- 2026-12-11; was 0.26 / 0.32, "TOP UIParent TOPLEFT 745.3 -384")
+local LEFT_THIRD = "TOP UIParent TOPLEFT 716.7 -144"
 local pins = {
 	-- Drag windows off: the game's spot, lifted only when it's over the bars.
 	{ "drag=off bars=default", "game's spot" },
@@ -127,6 +129,12 @@ local pins = {
 	{ "drag=off bars=side panel=down", "BOTTOM UIParent BOTTOM 0 120" },
 	{ "drag=off bars=top panel=huge", "BOTTOM UIParent BOTTOM 0 1100" },
 	{ "drag=off bars=side panel=huge", "BOTTOM UIParent BOTTOM 0 1100" },
+	-- Roll Vision on (ns.RollsTopLeft): Cinematic's own top-left spot with
+	-- Drag windows off or Quality of Life left out too (the user, 2026-12-11;
+	-- run qdbc6: QoL left out, the rolls sat low in the game's spot). A spot
+	-- dropped with Drag windows on still wins; with it off a drop isn't read.
+	{ "vision=on spot=none", LEFT_THIRD },
+	{ "vision=on drag=off spot=saved", LEFT_THIRD },
 }
 
 Matrix.Run({
@@ -138,6 +146,7 @@ Matrix.Run({
 		{ "bars", { "moved", "default", "top", "side" } },
 		{ "fight", { "no", "yes" } },
 		{ "panel", { "none", "down", "huge" } },
+		{ "vision", { "off", "on" } },
 	},
 	cell = function(c)
 		qol = c.drag == "on"
@@ -150,6 +159,7 @@ Matrix.Run({
 			local b = box:GetBottom()
 			return b and b - depth
 		end or function() return nil end
+		ns.RollsTopLeft = function() return c.vision == "on" end
 		ns.db.panelSpots = c.spot == "saved" and { GroupLootContainer = { "TOPLEFT", "BOTTOMLEFT", 1000, 500 } } or nil
 		fight = c.fight == "yes"
 		layout = c.bars

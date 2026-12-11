@@ -74,7 +74,7 @@ ns.BarsLift, ns.KeepAboveBars) runs per placing, never per frame.
 
 | Window | File: placer | Spot (self-placed) | Player places it? | Reach before | Rule now |
 |---|---|---|---|---|---|
-| Game's roll holder | QoL/CenterPanels.lua PlaceRolls (SetPoint hook) | game's spot; Drag windows on: 0.26 W, 0.32 down | panelSpots.GroupLootContainer | yes (fixed 427c61f3, 86c21d91, e9aeb66d) | ns.BottomBarsTop (bars under it and under Roll Vision's panels); no bars under: the screen's bottom |
+| Game's roll holder | QoL/CenterPanels.lua PlaceRolls (SetPoint hook) | game's spot; Drag windows on: 0.25 W, 0.12 down (was 0.26 / 0.32 till 2026-12-11) | panelSpots.GroupLootContainer | yes (fixed 427c61f3, 86c21d91, e9aeb66d) | ns.BottomBarsTop (bars under it and under Roll Vision's panels); no bars under: the screen's bottom |
 | Roll Vision, Down | Visions/RollWindow.lua Place / RollsTop | 8 under the game's roll frames | no (drags the rolls) | yes (e9aeb66d fixed it, Drag windows off) | ns.RollPanelBottom -> PlaceRolls lift; QoL left out: ns.KeepAboveBars(window) |
 | Roll Vision, Right / Left | same, BesideShift | beside the game's frames, tops level, 272 tall | no | YES (sweep: over 37, over 71 with stance/pet) | ns.RollPanelBottom now answers (bottom, left, right) |
 | Roll Vision, Separate never dropped | same, OwnSpot nil | as Down | rollSpot once dropped | yes (sweep: over 105 with three rows) | as Down |
