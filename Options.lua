@@ -470,6 +470,7 @@ local function Check(parent, key, label, tip, onChange)
 		text = cb:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 		text:SetPoint("LEFT", cb, "RIGHT", 2, 0)
 	end
+	cb.labelText = text -- (its label, whichever made it: the template's or ours. Checkup 2026-12-11)
 	text:SetFontObject("GameFontHighlight")
 	text:SetText(label)
 	if tip then Tooltip(cb, tip) end
@@ -13705,7 +13706,7 @@ function PageMakers.CreatePlatesPanel()
 		-- once, as the page is made.)
 		local KIND_X = GRID_LABEL + 26
 		local kindRoom = SECTION_WIDTH + 12 - (lastLabel.indentX or 0) - KIND_X - 4
-		local function Need(each) return (each.indent or 0) + 28 + ((each.check.Text or each.check.text):GetStringWidth() or 0) end
+		local function Need(each) return (each.indent or 0) + 28 + ((each.check.labelText or each.check.Text or each.check.text):GetStringWidth() or 0) end
 		-- (Each check's cell; the row under Trainers is its Your class only's own.)
 		local function Cells(columns)
 			local cell, subRow = 0, nil
@@ -13739,7 +13740,7 @@ function PageMakers.CreatePlatesPanel()
 			each.check:SetPoint("TOPLEFT", serviceKindsLabel, "TOPLEFT", KIND_X + x, 6 - each.row * 26)
 			for _, one in ipairs({ each, each.sub }) do
 				local room = (columns == 2 and one.column == 0 and secondX - 14 or kindRoom - x) - (one.indent or 0) - 28
-				local text = one.check.Text or one.check.text
+				local text = one.check.labelText or one.check.Text or one.check.text
 				if text:GetStringWidth() > room then
 					text:SetWidth(room)
 					text:SetWordWrap(false)
