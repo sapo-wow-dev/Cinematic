@@ -289,7 +289,9 @@ do
 		Advance(2)
 		return Spot("questProgress") == "none"
 	end)())
-	-- (Same spot: Entering combat in the top middle; the error is left to the game.)
+	-- (Same spot, no room beside it (the stand-in's cards are all 100 wide, its
+	-- screen too): Entering combat in the top middle, the error left to the
+	-- game. With room: side by side, cardrows.lua.)
 	CutAll()
 	ns.Cards.Fire("combatIn", { name = "Combat" }, true)
 	Advance(0.2)

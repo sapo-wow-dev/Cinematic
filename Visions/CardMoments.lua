@@ -559,19 +559,18 @@ local function ErrorLine(text)
 	-- up; cards elsewhere play alongside it, Cards.lua's spots.)
 	local current, spot = ns.Cards.InSpot("error")
 	if current and current == errorCard and current.name == text then return true end
-	-- (A bigger card in its spot: it would wait behind it. Left to the game.)
-	if current and current.id ~= "error" and (current.priority or 0) > ns.CARD_BY_ID.error.priority then
-		return ErrorLeft(text, "a bigger card is in its spot (" .. spot .. ")", current)
-	end
-	-- (Its priority's the lowest, and a bigger card's turned away above: so
-	-- it shows now, or cuts in on the card it replaces, never waits.)
+	-- (Its priority's the lowest: it shows now, beside the cards up in its
+	-- row if it fits (Cards.lua's rows, 2026-12-10: it was left to the game
+	-- whenever a bigger card held its spot), or cuts in on the card it
+	-- replaces; with a bigger card up and no room, Fire says no: never waits.)
 	local card = { name = text, sub = "" }
 	if not ns.Cards.Fire("error", card) then
 		-- (Fire's own reasons, asked again only here, on a line it refused.)
 		local allowed, why = ns.CardAllowed("error")
 		if allowed then
 			why = (ns.LetterboxUp and not ns.LetterboxUp()) and "no letterbox up"
-				or "Fire said no (stopped, a bigger card up, or another addon's title on screen: it never waits)"
+				or ("Fire said no (stopped, a bigger card up in %s with no room beside it, or another addon's"
+					.. " title on screen: it never waits)"):format(tostring(spot))
 		end
 		return ErrorLeft(text, tostring(why), (ns.Cards.InSpot("error")))
 	end

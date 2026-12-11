@@ -355,15 +355,51 @@ local function Style(barHeight)
 end
 
 -- Its place: the middle of the top bar while the letterbox is up, else just
--- inside the top of the screen.
+-- inside the top of the screen. In the bar it's in the middle's row with the
+-- cards (Cards.lua's rows, 2026-12-10: the Rested card drew over it): moved
+-- aside beside them (shiftNow, sliding), or put away while there's no room.
+local ROW_KEY, ROW_SPOT = "sleepBag", "top_center"
+local inBar, inRow, shiftNow, placedY, rowWidth = false, false, 0, 0, 0
+local function Anchor()
+	frame:ClearAllPoints()
+	frame:SetPoint("CENTER", UIParent, "TOP", shiftNow, -placedY)
+end
 local function Place()
 	local side = ns.letterbox and ns.letterbox:IsShown() and ns.letterbox.top
 	local bar = side and side:GetHeight()
 	bar = bar and bar >= 8 and bar or nil
 	Style(bar)
-	local y = bar and bar / 2 or UIParent:GetHeight() * LOW
-	frame:ClearAllPoints()
-	frame:SetPoint("CENTER", UIParent, "TOP", 0, -y)
+	placedY, inBar = bar and bar / 2 or UIParent:GetHeight() * LOW, bar ~= nil
+	Anchor()
+end
+-- Its left and right on the screen as if not moved aside (nil: not up).
+local function Span()
+	if not frame:IsShown() then return nil end
+	local w = frame:GetWidth()
+	local left = (UIParent:GetWidth() - w) / 2
+	return left, left + w
+end
+-- In the row or out of it (told to Cards.lua on a change only).
+local function Join(on)
+	on = on and ns.Cards ~= nil and ns.Cards.RowJoin ~= nil
+	if on == inRow then return end
+	if on and ns.Cards.RowMember then ns.Cards.RowMember(ROW_KEY, ROW_SPOT, Span) end
+	inRow = on
+	if ns.Cards and ns.Cards.RowJoin then ns.Cards.RowJoin(ROW_KEY, on) end
+end
+-- Where the row puts it, and whether it's put away for now.
+local function RowShift()
+	if not inRow then return 0, false end
+	return ns.Cards.RowShift(ROW_KEY)
+end
+local SLIDE = 9 -- moving aside: share of the way each second, about (the cards' own pace)
+local function Slide(elapsed, seen)
+	local target = RowShift()
+	if target == shiftNow then return end
+	-- (Still faded out: straight there, no slide to see.)
+	local gap = target - shiftNow
+	shiftNow = (not seen or math.abs(gap) < 0.5) and target or shiftNow + gap * math.min(1, elapsed * SLIDE)
+	Anchor()
 end
 
 -- What the line says now: its words, how full its bar is and in how many
@@ -424,6 +460,11 @@ local function Draw()
 	local gap = size * GAP
 	local width = label:GetStringWidth() + gap + barW
 	frame:SetSize(width, size)
+	-- (New words a new size: its row laid out again. Seldom: a stack, a minute.)
+	if inRow and math.abs(width - rowWidth) > 1 then
+		rowWidth = width
+		ns.Cards.RowChanged(ROW_KEY)
+	end
 	label:ClearAllPoints()
 	label:SetPoint("LEFT", frame, "CENTER", -width / 2, 0)
 	bar:ClearAllPoints()
@@ -453,12 +494,25 @@ local function Update(_, elapsed)
 		local ok, yes = pcall(Wanted)
 		wanted = ok and yes or false
 		if wanted then Place() end
+		-- (In the bar: in its middle's row, put away while the cards leave no
+		-- room. No bar: it gives way to a card in a top bar of its own there.)
+		Join(wanted and inBar)
+		if wanted then
+			local _, blocked = RowShift()
+			if blocked or (not inBar and ns.Cards and ns.Cards.TopMiddleCard and ns.Cards.TopMiddleCard()) then
+				wanted = false
+			end
+		end
 	end
+	Slide(elapsed, alpha > 0.05)
 	alpha = ns.Approach(alpha, wanted and 1 or 0, elapsed, FADE)
 	if alpha <= 0 and not wanted then
 		frame:SetAlpha(0)
 		if test and GetTime() - test.start > TestLength() then test = nil end
-		if not (test or state.inBag or camp.since) then frame:Hide() end
+		if not (test or state.inBag or camp.since) then
+			Join(false)
+			frame:Hide()
+		end
 		return
 	end
 	frame:SetAlpha(alpha)
@@ -469,6 +523,8 @@ end
 local function Clear()
 	test, pulseAt = nil, nil
 	alpha, wanted, sinceCheck = 0, false, CHECK
+	Join(false)
+	shiftNow = 0
 	frame:SetAlpha(0)
 	frame:Hide()
 end
@@ -551,7 +607,8 @@ function ns.SleepBagState()
 	return { inBag = state.inBag, stacks = state.stacks, unread = state.unread, fullAt = fullAt,
 		savedID = ns.db and ns.db.sleepBagRestingID, learning = learn ~= nil, shown = frame:IsShown(),
 		alpha = frame:GetAlpha(), wanted = wanted, allowed = allowed, why = why, text = label:GetText(),
-		frame = frame, share = drawn.share, parts = drawn.parts, refreshWait = refreshWait == true }
+		frame = frame, share = drawn.share, parts = drawn.parts, refreshWait = refreshWait == true,
+		inBar = inBar, inRow = inRow, shift = shiftNow, blocked = select(2, RowShift()) }
 end
 
 -- Camp Benefits' minute by the fire: watched every half second from the

@@ -634,7 +634,8 @@ end
 -- Discovered never together. No letterbox: every card in the main spot, as
 -- before, since a card in a bar draws its own bar then and two would stack.
 -- In a spot, as ever: a more important card cuts in, a less important one
--- waits, the same replaces.
+-- waits, the same replaces; but a bar's places hold a row of cards side by
+-- side where they fit (Rows, below, 2026-12-10).
 -- (slot: { spot, frame, current, waiting }; each made the first time a card
 -- needs it, its frame with it.)
 local slots = {}
@@ -688,39 +689,256 @@ local function OthersUp(slot)
 	return false
 end
 
-local Show
--- The card done (or cut short): the next one waiting in its spot, if not
--- waiting too long (one held through a fight waits its turn however long).
-local function Next(slot)
-	slot.current = nil
-	local waiting = slot.waiting
-	while #waiting > 0 do
-		local card = table.remove(waiting, 1)
-		-- (A now card: only the quick cut it cut in on, never longer than the
-		-- game's own line stays, 2 s.)
-		local event = BY_ID[card.id]
-		local maxWait = event and event.now and NOW_MAX or WAIT_MAX
-		if card.afterFight or GetTime() - card.at <= maxWait then
-			Show(slot, card)
-			return
-		end
-		Note(card, L["dropped"], "off", L["It waited too long behind other cards"])
+-- Rows (the user, 2026-12-10: "multiple cards side by side if needed"; the
+-- Rested card drew over the Sleeping bag line, and an error had to give way
+-- to Entering combat). With the letterbox up, each bar's place holds a row:
+-- a card coming to a busy place plays beside the ones up (its lanes: <spot>,
+-- <spot>_2, <spot>_3) in place of cutting in or waiting, if the row still
+-- fits on the screen and clear of the bar's other places. The middle's row
+-- spreads evenly round the middle, the left's grows to the right, the
+-- right's to the left, the oldest card first from the side it grows from.
+-- When one goes the rest slide back. One that doesn't fit: the rules as ever
+-- (cut in, wait, or an error left to the game), against its own event's card
+-- in the row, else the least important one. A row's waiting cards are its
+-- first lane's. Lines that aren't cards join a row too (the Sleeping bag
+-- line: ns.Cards.RowMember): moved with it, put away while there's no room
+-- (cards first). Worked out only as a card shows or goes, never a frame.
+local LANES = 3          -- cards a row holds at most
+local ROW_GAP = 0.025    -- the room between cards in a row, a share of the screen's width...
+local ROW_GAP_MIN = 24   -- ...this much at least
+local ROW_EDGE = 16      -- a row keeps this far in from the screen's sides
+local rows = {}          -- spot -> { spot, align, side, lanes = { slot... }, members = { member... }, list = {} }
+local members = {}       -- key -> member (ns.Cards.RowMember)
+local function RowOf(spot)
+	if spot == "main" then return nil end
+	local row = rows[spot]
+	if not row then
+		local side, align = spot:match("^(%a+)_(%a+)$")
+		row = { spot = spot, side = side, align = align, lanes = { Slot(spot) }, members = {}, list = {} }
+		row.lanes[1].row = row
+		rows[spot] = row
 	end
+	return row
 end
-function Show(slot, card)
-	slot.current = card
-	Note(card, L["shown"], "on", card.afterFight and L["Held through a fight, shown once it was over"]
-		or (card.queuedAt and L["Waited for the card before it to finish"]) or L["Its moment came"])
+-- A lane with no card in it (a new one made, up to LANES), or nil.
+local function FreeLane(row)
+	for _, lane in ipairs(row.lanes) do
+		if not lane.current then return lane end
+	end
+	if #row.lanes >= LANES then return nil end
+	local lane = Slot(row.spot .. "_" .. (#row.lanes + 1))
+	lane.row = row
+	row.lanes[#row.lanes + 1] = lane
+	return lane
+end
+local function RowBusy(row)
+	for _, lane in ipairs(row.lanes) do
+		if lane.current then return true end
+	end
+	return false
+end
+-- Whether left to right (with gap round it) would touch a card or line of
+-- another row in the same bar.
+local function Crowds(row, left, right, gap)
+	for _, other in pairs(rows) do
+		if other ~= row and other.side == row.side then
+			for _, lane in ipairs(other.lanes) do
+				if lane.current and lane.left then
+					local shift = lane.shift or 0
+					if lane.left + shift < right + gap and lane.right + shift > left - gap then return true end
+				end
+			end
+			for _, member in ipairs(other.members) do
+				if member.on and not member.blocked and member.left then
+					if member.left + member.shift < right + gap and member.right + member.shift > left - gap then
+						return true
+					end
+				end
+			end
+		end
+	end
+	return false
+end
+-- (Oldest first; at the same moment, a line before a card: it was there.)
+local function BySince(a, b)
+	if a.since ~= b.since then return a.since < b.since end
+	return (a.Span and 0 or 1) < (b.Span and 0 or 1)
+end
+-- Lays out row.list's entries (each with left, right: as if unmoved; since):
+-- each one's shift, or false if they don't fit (one alone always does,
+-- where it'd be by itself).
+local function Lay(row, list)
+	local n = #list
+	if n == 0 then return true end
+	if n == 1 then
+		list[1].shift = 0
+		return true
+	end
+	table.sort(list, BySince)
+	local width = UIParent:GetWidth()
+	local gap = math.max(ROW_GAP_MIN, width * ROW_GAP)
+	local total = -gap
+	for i = 1, n do total = total + (list[i].right - list[i].left) + gap end
+	local start
+	if row.align == "left" then
+		start = list[1].left
+	elseif row.align == "right" then
+		start = list[1].right - total
+	else
+		start = (width - total) / 2
+	end
+	if start < ROW_EDGE or start + total > width - ROW_EDGE or Crowds(row, start, start + total, gap) then
+		return false
+	end
+	-- (The right's row from its right end: its oldest card there.)
+	local x = start
+	for i = 1, n do
+		local entry = row.align == "right" and list[n + 1 - i] or list[i]
+		entry.shift = x - entry.left
+		x = x + (entry.right - entry.left) + gap
+	end
+	return true
+end
+-- Each card and line of row put in its place: fresh (a card just starting)
+-- straight there, the rest sliding. strict: fresh must fit beside the others,
+-- else nothing moves and it's false. Lines that don't fit are put away
+-- (blocked) before any card is.
+local function Arrange(row, fresh, strict)
+	local list = row.list
+	wipe(list)
+	for _, lane in ipairs(row.lanes) do
+		lane.left, lane.right = nil, nil
+		if lane.current and lane.frame then
+			local left, right = ns.CardSpan(lane.frame)
+			if left then
+				lane.left, lane.right = left, right
+				list[#list + 1] = lane
+			elseif strict then
+				-- (A card up whose size can't be read (a secret name in a fight):
+				-- nothing goes beside it.)
+				return false
+			end
+		end
+	end
+	local cards = #list
+	for _, member in ipairs(row.members) do
+		member.left, member.right = nil, nil
+		if member.on then
+			local left, right = member.Span()
+			if left then
+				member.left, member.right = left, right
+				list[#list + 1] = member
+			end
+		end
+	end
+	local fits = Lay(row, list)
+	if not fits and #list > cards then
+		-- (No room for the lines: the cards alone.)
+		for i = #list, cards + 1, -1 do list[i] = nil end
+		fits = Lay(row, list)
+	end
+	if not fits then
+		if strict then return false end
+		-- (Cards already up that no longer fit: each where it'd be alone.)
+		for i = 1, #list do list[i].shift = 0 end
+	end
+	for _, lane in ipairs(row.lanes) do
+		if lane.left then
+			ns.ShiftCard(lane.frame, lane.shift or 0, lane == fresh)
+		else
+			lane.shift = 0
+		end
+	end
+	-- (A line placed in the list; one up but left out is put away.)
+	local placed = fits and #list > cards
+	for _, member in ipairs(row.members) do
+		if member.on and member.left and not placed then
+			member.blocked, member.shift = true, 0
+		elseif not (member.on and member.left) then
+			member.blocked, member.shift = false, 0
+		else
+			member.blocked = false
+		end
+	end
+	return true
+end
+
+local Show, Next
+-- A card started in slot (drawn, still faded out), its "next" made once.
+local function Start(slot, card)
+	slot.current, slot.since = card, GetTime()
+	card.spot = slot.spot
 	local look = card.look or ns.CardLook(card.id) -- (look: the Card Types tab's Test, a style's)
-	-- (Each spot's own "next", made once with it.)
 	slot.next = slot.next or function() Next(slot) end
 	ns.PlayCard(Screen(slot), look, UIParent:GetWidth(), UIParent:GetHeight(), 1, card, slot.next)
+end
+-- ...and said: Inspect's note, and its sound.
+local function Announce(slot, card)
+	Note(card, L["shown"], "on", card.afterFight and L["Held through a fight, shown once it was over"]
+		or (card.queuedAt and L["Waited for the card before it to finish"]) or L["Its moment came"])
 	-- (Its own sound, or its event's rules on the Sounds tab: CombatSoundRules.lua.)
 	-- (Not with its Sounds tab off, nor with another spot's card up: the
 	-- first one's sound only, so a fight's burst of cards doesn't stack them.)
 	if not ns.CardPartOff(card.id, "sounds") and not OthersUp(slot) then
 		if card.sound then pcall(card.sound) elseif ns.PlayCardCueSound then pcall(ns.PlayCardCueSound, card.id) end
 	end
+end
+function Show(slot, card)
+	Start(slot, card)
+	if slot.row then Arrange(slot.row, slot) end
+	Announce(slot, card)
+end
+-- card beside the ones up in row, in lane (free) if it fits: true. Else put
+-- away unseen, nothing moved: false.
+local function Beside(row, lane, card)
+	Start(lane, card)
+	local fits = Arrange(row, lane, true)
+	-- (Each try in the log, its row's spans: why one did or didn't go beside.
+	-- Once per card that comes to a busy place.)
+	local spans = ""
+	for _, other in ipairs(row.list) do
+		spans = spans .. (" %s %.0f-%.0f"):format(other.current and other.current.id or other.key or "?",
+			other.left or -1, other.right or -1)
+	end
+	ns.Log("card", ("%s beside the cards up in %s: %s;%s, screen %.0f"):format(card.id, row.spot,
+		fits and "fits" or "no room", spans, UIParent:GetWidth()))
+	if fits then
+		Announce(lane, card)
+		return true
+	end
+	lane.current, card.spot = nil, row.spot
+	if lane.frame and ns.ClearCard then ns.ClearCard(lane.frame) end
+	return false
+end
+-- The card done (or cut short): the next one waiting in its spot, if not
+-- waiting too long (one held through a fight waits its turn however long).
+-- In a row: beside the cards still up if it fits, else it waits on for the
+-- next to go; the rest slide back.
+function Next(slot)
+	slot.current = nil
+	local row = slot.row
+	local waiting = row and row.lanes[1].waiting or slot.waiting
+	while #waiting > 0 do
+		local card = waiting[1]
+		-- (A now card: only the quick cut it cut in on, never longer than the
+		-- game's own line stays, 2 s.)
+		local event = BY_ID[card.id]
+		local maxWait = event and event.now and NOW_MAX or WAIT_MAX
+		if card.afterFight or GetTime() - card.at <= maxWait then
+			if row and RowBusy(row) then
+				table.remove(waiting, 1)
+				if Beside(row, slot, card) then return end
+				table.insert(waiting, 1, card)
+				break
+			end
+			table.remove(waiting, 1)
+			Show(slot, card)
+			return
+		end
+		table.remove(waiting, 1)
+		Note(card, L["dropped"], "off", L["It waited too long behind other cards"])
+	end
+	if row then Arrange(row) end
 end
 
 -- Cards held through a fight (its In a fight: Wait till after), the newest
@@ -880,7 +1098,29 @@ function ns.Cards.Fire(id, card, force)
 	-- (Its spot: what's playing there is all it waits for or cuts in on.)
 	local slot = Slot(SpotOf(id, card))
 	card.spot = slot.spot
-	local current, waiting, screen = slot.current, slot.waiting, slot.frame
+	local row = RowOf(slot.spot)
+	if row then
+		-- (A bar's row: its own event's card up there is the one it replaces;
+		-- else beside the cards up if it fits; else the least important one
+		-- up is the one it cuts in on or waits for.)
+		local same, least
+		for _, lane in ipairs(row.lanes) do
+			local up = lane.current
+			if up and up.id == id then same = lane break end
+			if up and (not least or up.priority < least.current.priority) then least = lane end
+		end
+		if not (same or least) then
+			Show(row.lanes[1], card)
+			return true
+		end
+		if not same then
+			local free = FreeLane(row)
+			if free and Beside(row, free, card) then return true end
+		end
+		slot = same or least
+		card.spot = slot.spot
+	end
+	local current, waiting, screen = slot.current, row and row.lanes[1].waiting or slot.waiting, slot.frame
 	-- (A more important one playing, or this one held through a fight: it
 	-- waits, in place of one of its own.)
 	if current and (current.priority > card.priority or card.afterFight) then
@@ -923,7 +1163,8 @@ end
 -- still up"). card: that card's own spot's instead. (Don't change them.)
 function ns.Cards.Queue(card)
 	local slot = card and card.spot and slots[card.spot] or main
-	return slot.current, slot.waiting
+	-- (A bar's row keeps its waiting cards in its first lane.)
+	return slot.current, slot.row and slot.row.lanes[1].waiting or slot.waiting
 end
 
 -- Each spot with a card up or waiting: { spot = { current, waiting } }, the
@@ -945,6 +1186,17 @@ end
 local NO_CARD = {}
 function ns.Cards.InSpot(id, card)
 	local spot = SpotOf(id, card or NO_CARD)
+	local row = rows[spot]
+	if row then
+		-- (A row: its own event's card up there, else its least important one.)
+		local least
+		for _, lane in ipairs(row.lanes) do
+			local up = lane.current
+			if up and up.id == id then return up, spot end
+			if up and (not least or up.priority < least.priority) then least = up end
+		end
+		return least, spot
+	end
 	local slot = slots[spot]
 	return slot and slot.current, spot
 end
@@ -973,15 +1225,57 @@ end
 ns.OnSafetyStop(function()
 	for _, slot in pairs(slots) do
 		wipe(slot.waiting)
-		slot.current = nil
+		slot.current, slot.shift = nil, 0
 		if slot.frame and ns.ClearCard then ns.ClearCard(slot.frame) end
 	end
+	for _, member in pairs(members) do member.shift, member.blocked = 0, false end
 end)
 
 -- The main spot's card playing now ({ id, name... }), for Inspect (Why.lua).
 -- The bars' spots: ns.Cards.Spots, ns.Cards.Playing.
 function ns.Cards.Current()
 	return main.current
+end
+
+-- A line of another file's that sits in a bar's place with the cards (the
+-- Sleeping bag line), joining its row: key, the row's spot ("top_center"),
+-- and span() giving its left and right on the screen as if unmoved (nil:
+-- not drawn yet). Made once.
+function ns.Cards.RowMember(key, spot, span)
+	if members[key] then return end
+	local member = { key = key, spot = spot, Span = span, on = false, since = 0, shift = 0, blocked = false }
+	members[key] = member
+	local row = RowOf(spot)
+	row.members[#row.members + 1] = member
+end
+-- The line up in its place (on), or not: the row laid out again on a change.
+function ns.Cards.RowJoin(key, on)
+	local member = members[key]
+	on = on and true or false
+	if not member or member.on == on then return end
+	member.on, member.since = on, GetTime()
+	if not on then member.shift, member.blocked = 0, false end
+	Arrange(RowOf(member.spot))
+end
+-- Its size changed (new words): the row laid out again.
+function ns.Cards.RowChanged(key)
+	local member = members[key]
+	if member and member.on then Arrange(RowOf(member.spot)) end
+end
+-- Where the line goes: its shift aside, and whether it's put away for now
+-- (no room beside the cards).
+function ns.Cards.RowShift(key)
+	local member = members[key]
+	if not member then return 0, false end
+	return member.shift, member.blocked
+end
+-- Whether the main spot's card plays in a top bar of its own, in its middle
+-- (no letterbox up): a line in the top middle gives way to it.
+function ns.Cards.TopMiddleCard()
+	local cue = main.current and main.frame and main.frame.cue
+	if not (cue and cue.barSide == "TOP" and cue.look) then return false end
+	local align = cue.look.combatAlign
+	return align ~= "left" and align ~= "right"
 end
 
 -- Each event's made-up card, for the Test buttons and the previews: each

@@ -47,6 +47,7 @@ local FONT_MAX = 120               -- the game's tallest font (tested, Forever)
 local SLAM_DRIFT = 0               -- ...then growing this much more till they've gone (0 since 2026-11-18: they stay still once landed; it read as growing)
 local PULSE_PEAK, PULSE_GONE = 0.12, 0.9
 local CUT_OUT = 0.25               -- a cue cut short (the fight's other edge came first) fades this fast
+local SHIFT_SLIDE = 9              -- a card moving aside in its row (Cards.lua's): share of the way each second, about
 local TOAST_GAP = 12               -- a card pushed under Blizzard's toast: this far under its bottom
 local TOAST_SLIDE = 6              -- ...sliding there this fast (share of the way each second, about)
 local TOAST_GUESS = 0.32           -- ...its bottom this far down the screen when it can't be read
@@ -296,6 +297,9 @@ local function Setup(cue, look, enter, width, height, scale, boss)
 	cue.clearChat, cue.chatLift = scale == 1 and cue.third and ns.db.cardClearChat, 0
 	cue.over:ClearAllPoints()
 	cue.over:SetAllPoints()
+	-- (Moved aside in a row of cards: Cards.lua's, ns.ShiftCard. Each card
+	-- starts where it'd be on its own.)
+	cue.shiftNow, cue.shiftTo, cue.shiftAt = 0, 0, 0
 	local x, y, point, relative = 0, 0, "CENTER", "CENTER"
 	-- (Moved by its own offsets: shares of the screen, so any size reads the same.)
 	local dx, dy = (tonumber(look.combatOffsetX) or 0) * width, (tonumber(look.combatOffsetY) or 0) * height
@@ -592,6 +596,24 @@ local function Setup(cue, look, enter, width, height, scale, boss)
 			icon:SetPoint("RIGHT", before and subText ~= "" and sub or text, "LEFT", -size * 0.35, 0)
 		end
 	end
+	-- Its left and right in a bar, as if not moved aside, for a row of cards
+	-- (ns.CardSpan): worked out from its words' widths and where they're put.
+	-- (Read off the screen in the frame they're set, places were the last
+	-- card's: a long name read 56 wide, an error went beside it, run qa6a2.)
+	cue.spanLeft, cue.spanRight = nil, nil
+	if cue.barSide and style ~= "none" then
+		local wordsWidth, subWidth = text:GetStringWidth(), subText ~= "" and sub:GetStringWidth() or 0
+		if not (issecretvalue and (issecretvalue(wordsWidth) or issecretvalue(subWidth))) then
+			local pair = wordsWidth * cue.textBoost + (subText ~= "" and size * 0.8 + subWidth or 0)
+			local left = point == "LEFT" and x or point == "RIGHT" and width + x - pair or width / 2 + x - pair / 2
+			local right = left + pair
+			if showIcon then left = left - size * 1.45 end
+			if cue.lineWidth then
+				left, right = math.min(left, width / 2 + dx - cue.lineWidth / 2), math.max(right, width / 2 + dx + cue.lineWidth / 2)
+			end
+			cue.spanLeft, cue.spanRight = left, right
+		end
+	end
 	for side, edge in pairs(cue.pulse.edges) do
 		local thick = (side == "TOP" or side == "BOTTOM") and height * 0.2 or width * 0.12
 		if side == "TOP" or side == "BOTTOM" then edge:SetHeight(thick) else edge:SetWidth(thick) end
@@ -658,6 +680,16 @@ local function Shown(cue, age)
 	return math.max(a, 0), fadeIn + hold + fadeOut
 end
 
+-- The words' frame where cue says: aside in a row of cards (shiftNow), down
+-- under Blizzard's toast (pushNow), up over the chat (chatLift).
+local function AnchorOver(cue)
+	local frame = cue.over:GetParent()
+	local x, y = cue.shiftNow or 0, (cue.chatLift or 0) - (cue.pushNow or 0)
+	cue.over:ClearAllPoints()
+	cue.over:SetPoint("TOPLEFT", frame, "TOPLEFT", x, y)
+	cue.over:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", x, y)
+end
+
 -- Retail's big toast in the top middle (EventToastManagerFrame: a Renown
 -- level, a campaign's title...): how far its bottom is under frame's top,
 -- in frame's units; nil when it isn't up.
@@ -704,9 +736,7 @@ local function DodgeToast(cue, age)
 	cue.pushAge = age
 	if cue.toastPush - cue.pushNow < 0.5 then return end
 	cue.pushNow = cue.pushNow + (cue.toastPush - cue.pushNow) * step
-	cue.over:ClearAllPoints()
-	cue.over:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -cue.pushNow)
-	cue.over:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, -cue.pushNow)
+	AnchorOver(cue)
 end
 
 -- Whether every value given is a plain number (a frame's place can be
@@ -817,11 +847,8 @@ local function ClearChat(cue)
 	local fits = lift <= cue.height * CHAT_LIFT_MOST and box.top + lift <= cue.height
 	if Trace then Trace(("lift wanted %.1f, %s"):format(lift, fits and "used" or "too big: stays put")) end
 	if lift <= 0 or not fits then return end
-	local frame = cue.over:GetParent()
 	cue.chatLift = lift
-	cue.over:ClearAllPoints()
-	cue.over:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, lift)
-	cue.over:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, lift)
+	AnchorOver(cue)
 end
 
 -- Draws cue whole seconds in. Gives false once it's over (and hidden). Cut
@@ -851,6 +878,15 @@ local function Draw(cue, whole)
 	cue.over:Show()
 	cue.over:SetAlpha(a)
 	if cue.toastable then DodgeToast(cue, age) end
+	-- (Its row moved: sliding there. A compare a frame while it's still. Run
+	-- q8312: put inside the lower third's chat check, it never ran.)
+	if cue.shiftTo ~= cue.shiftNow then
+		local step = math.min(1, math.max(0, whole - cue.shiftAt) * SHIFT_SLIDE)
+		local gap = cue.shiftTo - cue.shiftNow
+		cue.shiftNow = math.abs(gap) < 0.5 and cue.shiftTo or cue.shiftNow + gap * step
+		AnchorOver(cue)
+	end
+	cue.shiftAt = whole
 	if cue.clearChat and age == 0 then
 		-- (Before the small lines start low for their rise: from where they end up.)
 		local ok, why = pcall(ClearChat, cue)
@@ -1077,6 +1113,27 @@ end
 function ns.CutCard(frame)
 	local cue = frame and frame.cue
 	if cue and cue.cut and frame:GetScript("OnUpdate") then cue.cut() end
+end
+
+-- The card on frame moved x aside (its row's place, Cards.lua): sliding
+-- there, or at once (now: a card just starting, still faded out).
+function ns.ShiftCard(frame, x, now)
+	local cue = frame and frame.cue
+	if not cue then return end
+	cue.shiftTo = x
+	if now and cue.shiftNow ~= x then
+		cue.shiftNow = x
+		AnchorOver(cue)
+	end
+end
+
+-- The card on frame's left and right in its bar as if it weren't moved aside,
+-- in its frame's units (Setup's sum of its parts); nil if they can't be read
+-- (a secret name's width is secret in a fight) or it isn't in a bar.
+function ns.CardSpan(frame)
+	local cue = frame and frame.cue
+	if not (cue and cue.spanLeft) then return nil end
+	return cue.spanLeft, cue.spanRight
 end
 
 -- Going into a fight and coming out of it: Entering and Leaving combat's

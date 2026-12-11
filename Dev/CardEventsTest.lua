@@ -41,6 +41,12 @@
 --             the bar beside the name, in the middle over it, once each
 --  13 headlinebar CineMode on: the Rested card in Headline's look: one
 --             line inside the top bar, a word to a line in the middle; shots
+--  14 rows    CineMode on: Entering combat and an error side by side in the
+--             top bar's middle (the user, 2026-12-10), the two spread round
+--             the middle, apart; the error gone, Entering combat back in the
+--             middle; the Sleeping bag line (its Test) and a Rested card side
+--             by side; a long name with no room: the error left to the game;
+--             shots
 -- Settings put back after. Into CinematicDB.cardEventsTestLog. Dev copy only.
 local _, ns = ...
 
@@ -130,7 +136,8 @@ ns.TestKit.Define({
 	about = "the Events tab's type tiles and situation tabs, the Quest progress and Error messages cards, nothing to do",
 	gamepad = false,
 	settings = { "cards", COMBAT_TAB, STORY_TAB, "cardQuestProgressOn", "cardErrorOn", "visualEffects", "letterboxPage",
-		"cardQuestDoneCenter", "loadVisions", PLACES_TAB, "cardRestedOn", "cardPlace_rested", "cardBase_rested" },
+		"cardQuestDoneCenter", "loadVisions", PLACES_TAB, "cardRestedOn", "cardPlace_rested", "cardBase_rested",
+		"cardAlign_rested" },
 	putBack = function()
 		-- (Visions left out: no cards to put away. Run qfe27 errored here.)
 		if not ns.Cards then return "Visions left out: no cards to put away" end
@@ -538,9 +545,11 @@ ns.TestKit.Define({
 			r:Sleep(0.3)
 			r:Log(("same spot: entering combat %s, error %s; game's line shown %s"):format(Spot("combatIn"),
 				Spot("error"), tostring(kind and GameLineShown(text, kind))))
-			r:Verdict(Spot("combatIn") == "top_center" and Spot("error") == "none"
-				and (not kind or GameLineShown(text, kind)),
-				"same spot: Entering combat stays, the error is the game's red line")
+			-- (Since rows, 2026-12-10, the user: "you could have a combat and
+			-- error message card happen at the same time": beside it now.)
+			r:Verdict(Spot("combatIn") ~= "none" and Spot("error") ~= "none" and Spot("error") ~= Spot("combatIn")
+				and not (kind and GameLineShown(text, kind)),
+				"same place: Entering combat stays, the error card beside it, the game's red line gone")
 			ns.Cards.Cut("combatIn")
 			-- (The user, 2026-12-08: "Spell is not ready yet." on the card with
 			-- the spell ready. The error card waited in the queue and showed
@@ -560,18 +569,31 @@ ns.TestKit.Define({
 			Line(text, kind)
 			r:Sleep(0.3)
 			local first = ns.Cards.Playing("error")
-			-- (A newer error cuts in on the first, then Entering combat cuts in
-			-- on that cut, in the same frame.)
-			Line(_G.ERR_OUT_OF_RANGE or "Out of range.", _G.LE_GAME_ERR_OUT_OF_RANGE)
+			-- (A newer error cuts in on the first, then Entering combat comes in
+			-- the same frame. Since rows (2026-12-10) Entering combat goes
+			-- beside it, cutting nothing: the newer error shows once the first's
+			-- quick fade is done, the first never again. Run qa6a2 read the
+			-- newer one's 0.25 s wait as "late".)
+			local newer = _G.ERR_OUT_OF_RANGE or "Out of range."
+			Line(newer, _G.LE_GAME_ERR_OUT_OF_RANGE)
 			ns.Cards.Fire("combatIn", ns.CardSample("combatIn") or { name = "Combat" }, true)
 			local queued = QueuedErrors(first and first.spot or "top_center")
-			r:Log(("error up %s, then a newer error and Entering combat: errors waiting %d, playing %s"):format(
-				tostring(first and first.name), queued, Spot("combatIn")))
-			r:Verdict(first and queued == 0, "a bigger card cut in on the error's cut: no error left waiting to show late")
-			r:Sleep(0.8)
+			r:Sleep(0.5)
+			local now = ns.Cards.Playing("error")
+			r:Log(("error up %s, then a newer error and Entering combat: errors waiting %d at once; 0.5 s on: error %s, combat %s"):format(
+				tostring(first and first.name), queued, tostring(now and now.name), Spot("combatIn")))
+			r:Verdict(first and queued <= 1 and now and now.name == newer and Spot("combatIn") ~= "none",
+				"a newer error and Entering combat together: the newer error up within 0.5 s, beside Entering combat")
+			for _ = 1, 30 do
+				r:Sleep(0.1)
+				local up = ns.Cards.Playing("error")
+				if up and up.name ~= newer then break end
+			end
+			local stale = ns.Cards.Playing("error")
+			r:Verdict(not (stale and stale.name ~= newer), "the first error never shows again: " .. tostring(stale and stale.name))
 			ns.Cards.Cut("combatIn")
-			r:Sleep(0.6)
-			r:Verdict(not ns.Cards.Playing("error"), "Entering combat over: no old error card shows after it")
+			ns.Cards.Cut("error")
+			r:Sleep(1)
 			-- (Another addon's title on screen: the error doesn't wait for it.)
 			if not ns.errorWaitProbe then
 				ns.errorWaitProbe = true
@@ -896,6 +918,177 @@ ns.TestKit.Define({
 				r:Shot("Headline card: " .. place, { behind = _G.CinematicCard })
 				ns.Cards.Cut("rested")
 				r:Sleep(1.2)
+			end
+			if ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
+			r.cineAllowed = nil
+		end },
+		-- (Rows, 2026-12-10: the user's Rested card over the Sleeping bag line,
+		-- and "you could have a combat and error message card happen at the
+		-- same time". Boxes read off the game's own text regions, in screen
+		-- pixels, not from the row's own math.)
+		{ key = "rows", title = "in CineMode: Entering combat and an error side by side; the Sleeping bag line and a Rested card side by side", proven = "queue qd9bf, 2026-12-10: 13/13", handsOff = true, run = function(r)
+			r:Require(ns.Cards ~= nil, "Visions loaded (Load Visions ticked): Card Vision is part of it")
+			if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+			if not (ns.LetterboxUp and _G.Cinematic_ToggleCineMode and ns.IsCineModeOn) then
+				return r:Skip("no letterbox or CineMode toggle in this build")
+			end
+			r:Set("cards", true)
+			r:Set(COMBAT_TAB, true)
+			r:Set(PLACES_TAB, true)
+			r:Set("cardErrorOn", true)
+			r:Set("cardRestedOn", true)
+			r:Set("cardPlace_rested", "top")
+			r:Set("cardAlign_rested", "center")
+			r:Set("cardBase_rested", "ticker")
+			r:Set("visualEffects", true)
+			r:Set("letterboxPage", true)
+			for _, id in ipairs({ "rested", "zone", "error", "questProgress", "combatIn", "combatOut" }) do ns.Cards.Cut(id) end
+			r.cineAllowed = true
+			if not ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
+			local t = GetTime()
+			r:WaitFor(nil, { check = function() return ns.LetterboxUp() or GetTime() - t > 5 end })
+			r:Sleep(1)
+			r:Verdict(ns.IsCineModeOn() and ns.LetterboxUp(), "CineMode on, its letterbox up")
+			local screenW = UIParent:GetWidth() * UIParent:GetEffectiveScale()
+			-- A region's left and right in screen pixels (nil: hidden or unread).
+			local function Edges(region)
+				if not (region and ns.Flag(region:IsVisible())) then return nil end
+				local l, rt, s = region:GetLeft(), region:GetRight(), region:GetEffectiveScale()
+				if type(l) ~= "number" or type(rt) ~= "number" or (issecretvalue and (issecretvalue(l) or issecretvalue(rt))) then
+					return nil
+				end
+				return l * s, rt * s
+			end
+			-- A playing card's box: its words, the line beside them, its icon.
+			local function CardEdges(id)
+				for _, slot in pairs(ns.Cards.Spots()) do
+					local cue = slot.current and slot.current.id == id and slot.frame and slot.frame.cue
+					if cue then
+						local left, right
+						for _, part in ipairs({ cue.text, cue.sub, cue.icon }) do
+							local l, rt = Edges(part)
+							if l then left, right = math.min(left or l, l), math.max(right or rt, rt) end
+						end
+						return left, right, slot
+					end
+				end
+			end
+			local function Box(name, l, rt)
+				return l and ("%s %.0f-%.0f"):format(name, l, rt) or (name .. " none")
+			end
+			local function Apart(al, ar, bl, br)
+				return al and bl and (ar + 10 <= bl or br + 10 <= al) or false
+			end
+			local onEvent = UIErrorsFrame:GetScript("OnEvent")
+			local text, kind = _G.ERR_OUT_OF_RANGE or "Out of range.", _G.LE_GAME_ERR_OUT_OF_RANGE
+			local function Line()
+				if kind and onEvent then onEvent(UIErrorsFrame, "UI_ERROR_MESSAGE", kind, text)
+				else UIErrorsFrame:AddMessage(text, _G.RED_FONT_COLOR:GetRGB()) end
+			end
+			-- 1. Entering combat, then an error: side by side. (Held 4 s more
+			-- than its look says, for the read and the shot: the user's holds
+			-- under 1 s, gone by the shot in q9f75. Read first, shot after.)
+			local combat = ns.CardSample("combatIn") or { name = "Combat" }
+			combat.holdExtra = 4
+			ns.Cards.Fire("combatIn", combat, true)
+			r:Sleep(0.4)
+			Line()
+			r:Sleep(0.5)
+			local cl, cr, cslot = CardEdges("combatIn")
+			local el, er, eslot = CardEdges("error")
+			r:Shot("Entering combat and an error side by side")
+			r:Log(("combat then error: %s (%s), %s (%s); game's line shown %s; screen %.0f wide"):format(Box("combat", cl, cr),
+				cslot and cslot.spot or "-", Box("error", el, er), eslot and eslot.spot or "-",
+				tostring(kind and GameLineShown(text, kind)), screenW))
+			-- (The row's own sums beside the game's boxes: where they differ, it's
+			-- the sums that are off.)
+			for _, pair in ipairs({ { "combat", cslot }, { "error", eslot } }) do
+				local slot = pair[2]
+				local sl, sr
+				if slot then sl, sr = ns.CardSpan(slot.frame) end
+				local cue, k = slot and slot.frame.cue, UIParent:GetEffectiveScale()
+				r:Log(("%s: row's sum %s, moved %s (to %s), alpha %.2f, words \"%s\""):format(pair[1],
+					sl and ("%.0f-%.0f"):format(sl * k, sr * k) or "none",
+					cue and ("%.0f"):format((cue.shiftNow or 0) * k) or "-", cue and ("%.0f"):format((cue.shiftTo or 0) * k) or "-",
+					cue and cue.over:GetAlpha() or -1, tostring(cue and cue.text:GetText())))
+			end
+			r:Verdict(cl and el and Apart(cl, cr, el, er), "Entering combat and the error both up, apart")
+			r:Verdict(not (kind and GameLineShown(text, kind)), "the game's red line gone")
+			r:Verdict(cl and el and cl < el, "Entering combat (first) on the left")
+			r:Verdict(cl and el and math.abs((math.min(cl, el) + math.max(cr, er)) / 2 - screenW / 2) < screenW * 0.02,
+				"the two spread round the middle")
+			r:Verdict(cl and el and math.min(cl, el) >= 0 and math.max(cr, er) <= screenW, "both on the screen")
+			-- 2. The error goes: Entering combat slides back to the middle.
+			ns.Cards.Cut("error")
+			r:Sleep(1.2)
+			cl, cr = CardEdges("combatIn")
+			r:Log("error gone: " .. Box("combat", cl, cr))
+			r:Verdict(cl and math.abs((cl + cr) / 2 - screenW / 2) < screenW * 0.02 or not cl,
+				"the error gone: Entering combat back in the middle (or over already)")
+			ns.Cards.Cut("combatIn")
+			r:Sleep(1.5)
+			-- 3. No room: a name as long as the bar, then an error: left to the game.
+			-- (Wider than the screen whatever its size: q9f75's 8 times fit the
+			-- user's ultrawide, 2867 wide, beside the error.)
+			ns.Cards.Fire("combatIn", { name = string.rep("Entering Combat ", 30), holdExtra = 2 }, true)
+			r:Sleep(0.4)
+			-- (Run q8312: an error went beside this. Every lane, its card, its
+			-- sum and the words' own width, before and after the error.)
+			local function Lanes(when)
+				local parts = {}
+				for spot, slot in pairs(ns.Cards.Spots()) do
+					if slot.current and spot:find("^top_center") then
+						local sl, sr = ns.CardSpan(slot.frame)
+						local cue = slot.frame.cue
+						parts[#parts + 1] = ("%s=%s (%d letters, sum %s, words %.0f, shown %s, alpha %.2f)"):format(spot,
+							slot.current.id, #tostring(slot.current.name), sl and ("%.0f-%.0f"):format(sl, sr) or "none",
+							cue and cue.text:GetStringWidth() or -1, tostring(cue and ns.Flag(cue.text:IsVisible())),
+							cue and cue.over:GetAlpha() or -1)
+					end
+				end
+				r:Log(when .. ": " .. (#parts > 0 and table.concat(parts, "; ") or "no cards") ..
+					(" (screen %.0f)"):format(UIParent:GetWidth()))
+			end
+			Lanes("long name up")
+			Line()
+			r:Sleep(0.5)
+			Lanes("after the error")
+			r:Log(("long name then error: error card %s; game's line shown %s"):format(
+				tostring(ns.Cards.Playing("error") ~= nil), tostring(kind and GameLineShown(text, kind))))
+			r:Verdict(not ns.Cards.Playing("error") and (not kind or GameLineShown(text, kind)),
+				"no room beside a long name: no error card, the game's red line stays")
+			ns.Cards.Cut("combatIn")
+			r:Sleep(1.5)
+			-- 4. The Sleeping bag line (its Test) and a Rested card: side by side.
+			if not (ns.SleepBagTest and ns.SleepBagState) then
+				r:Log("no Sleeping bag line in this build (retail): its part skipped")
+			else
+				if ns.SleepBagTestRunning() then ns.SleepBagTest() r:Sleep(1) end
+				ns.SleepBagTest()
+				r:Sleep(1.5)
+				local line = ns.SleepBagState().frame
+				local ll, lr = Edges(line)
+				r:Log(("Sleeping bag line alone: %s, alpha %.2f"):format(Box("line", ll, lr), line:GetAlpha()))
+				ns.Cards.Fire("rested", ns.CardSample("rested"), true)
+				r:Sleep(1.2)
+				local state = ns.SleepBagState()
+				ll, lr = Edges(line)
+				local rl, rr, rslot = CardEdges("rested")
+				r:Log(("with Rested: %s (shift %.0f, blocked %s, alpha %.2f), %s (%s)"):format(Box("line", ll, lr),
+					state.shift or 0, tostring(state.blocked), line:GetAlpha(), Box("rested", rl, rr),
+					rslot and rslot.spot or "-"))
+				r:Verdict(state.inRow and not state.blocked and line:GetAlpha() > 0.5, "the Sleeping bag line still up, in the row")
+				r:Verdict(ll and rl and Apart(ll, lr, rl, rr), "the Sleeping bag line and the Rested card apart")
+				r:Verdict(ll and rl and ll < rl, "the line (first) on the left")
+				r:Shot("Sleeping bag line and a Rested card side by side")
+				ns.Cards.Cut("rested")
+				r:Sleep(1.2)
+				ll, lr = Edges(line)
+				r:Log("Rested gone: " .. Box("line", ll, lr))
+				r:Verdict(ll and math.abs((ll + lr) / 2 - screenW / 2) < screenW * 0.02,
+					"Rested gone: the line back in the middle")
+				if ns.SleepBagTestRunning() then ns.SleepBagTest() end
+				r:Sleep(1)
 			end
 			if ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
 			r.cineAllowed = nil
