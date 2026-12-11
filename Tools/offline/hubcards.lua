@@ -800,7 +800,13 @@ for _, id in ipairs(bandIds) do
 		Check(ns.TestLineOf(hub, id) == id, id .. ": its band's line lit while it shows")
 		if line then
 			ns.OpenOptions(hub == "Help" and "Help" or ns.HubIcons(hub)[1].name) -- (elsewhere first)
+			-- (A moment later, as a line shows in game: the stand-in's clock stands
+			-- still, so the page just asked by name (52bb78dd's menu.askedTile, kept
+			-- for that moment only) read as asked now and won over the line's own.)
+			local clock = GetTime
+			GetTime = function() return clock() + 1 end
 			line:GetScript("OnShow")(line)
+			GetTime = clock
 			Check(page.bandShown == id and page:IsShown(), id .. ": shown from its line")
 			local onHide = line:GetScript("OnHide")
 			if onHide then onHide(line) end

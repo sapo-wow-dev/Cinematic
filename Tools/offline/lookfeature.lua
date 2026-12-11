@@ -265,4 +265,6 @@ do
 end
 
 print(("%s: %d passed, %d failed"):format(client, passes, fails))
+-- (The all-passed end Tools/prerelease.py reads: this test prints only its FAILs.)
+if fails == 0 then print("ALL PASS") end
 os.exit(fails > 0 and 1 or 0)
