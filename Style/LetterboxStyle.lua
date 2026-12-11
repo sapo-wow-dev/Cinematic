@@ -53,12 +53,19 @@ local PREVIEW_SECONDS = 8 -- (a button's; a slider's move shows ns.EFFECT_PREVIE
 function ns.EffectPreviewButton(kit, parent, anchor, text, width, tip, usable, Running, Start, Stop)
 	local button = ns.PanelButton(parent)
 	button:SetSize(width, 20)
+	button:SetText(text)
 	if anchor.GetObjectType and anchor:GetObjectType() == "Slider" then
-		button:SetPoint("LEFT", anchor, "RIGHT", 58, 0) -- (past the value, "100%")
+		-- (Past the value, as wide as its widest words, measured once: 58 had
+		-- room for "100%", Spanish's and Italian's Off ran under the button,
+		-- the Menu Lab 2026-12-11. An inline row's slider then makes room for
+		-- it: Options.lua's stack:FitInline.)
+		local gap = math.max(58, 20 + math.ceil(anchor.WidestValue and anchor.WidestValue() or 0))
+		button:SetPoint("LEFT", anchor, "RIGHT", gap, 0)
+		anchor.trailing = gap + button:GetWidth()
+		if anchor.FitInline then anchor.FitInline() end
 	else
 		button:SetPoint("LEFT", anchor, "RIGHT", 4, 0)
 	end
-	button:SetText(text)
 	button.searchSkip = true
 	kit.Tooltip(button, tip)
 	button:SetScript("OnClick", function()

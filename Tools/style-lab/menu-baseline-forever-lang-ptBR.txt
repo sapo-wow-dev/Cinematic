@@ -7,7 +7,6 @@ Bate-papo: didn't show
 Botão do item de missão: didn't show
 Bônus/penalidades: didn't show
 Card Vision: cut: · Combate
-CineMode > Configurações > Atalhos > Quadros: clash: Redefinir teclas de quadros ao recarrega / De volta às linhas Mostrar em deles
 CineMode > Configurações > Atalhos > Quadros: cut: Barra de ações 1, Barra de ações 2 (
 CineMode > Configurações > Atalhos > Quadros: cut: Barra de ações 4 (direita), Barra de a
 CineMode > Configurações > Atalhos > Quadros: cut: Barra de ações 6, Barra de ações 7, 
@@ -21,7 +20,6 @@ CineMode > Configurações > Atalhos > Quadros: cut: Minimapa, Cabeçalho do min
 CineMode > Configurações > Atalhos > Quadros: cut: Quadro do jogador, Quadro do ajudante, C
 CineMode > Configurações > Atalhos > Quadros: cut: Quadros de grupo, Ícones de função, N
 CineMode > Configurações > Atalhos > Quadros: cut: Recargas essenciais, Recargas utilitári
-CineMode > Configurações > Atalhos > Quadros: over: Redefinir teclas de quadros ao recarrega / De volta às linhas Mostrar em deles
 CineMode > Configurações > Perfis: cut: A partir das suas configurações atuais
 CineMode > Configurações > Perfis: cut: A sua interface some e volta quando voc
 CineMode > Configurações > Perfis: cut: Cinema, com a câmera sobre seu ombro.
@@ -35,10 +33,7 @@ CineMode > Configurações > Perfis: cut: Só a sua interface se ocultando. Sem 
 CineMode > Configurações > Perfis: cut: Tudo desativado. Ative só as partes que
 CineMode > Configurações > Perfis: cut: Um toque leve. Sua interface só esmaece
 CineMode > Interface: cut: Carregados
-Clima: clash: Desativado / Pré-visualização
 Clima: didn't show
-Clima: over: Desativado / Pré-visualização
-Clima: past: Pré-visualização (+29)
 Configurações de câmera > Aconchegante: past: Câmera de bate-papo (+556)
 Configurações de câmera > Aconchegante: past: Câmera de corrida automática (+197)
 Configurações de câmera > Aconchegante: past: Câmera de missão (+424)
@@ -151,8 +146,6 @@ Editor de módulos: cut: Quase sempre
 Editor de módulos: cut: Retail Inspired
 Editor de módulos: cut: Sem música
 Editor de módulos: cut: Voos, teleportes e ausência
-Efeitos de tela: clash: Desativado / Pré-visualização
-Efeitos de tela: over: Desativado / Pré-visualização
 Emote Vision: cut: Agradecer, Reverenciar, Comemorar
 Emote Vision: cut: O mesmo de volta, Acenar, Sorrir
 Emote Vision: cut: Parabenizar, Comemorar, Aplaudir

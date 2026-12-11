@@ -5842,12 +5842,16 @@ function ns.CreateShoulderCamPanel(kit)
 		local caption = kit.Label(content, "GameFontDisableSmall", L["Where you sit at 8 yards."])
 		caption:SetPoint("TOP", preview, "BOTTOM", 0, -4)
 		caption.searchSkip = true
+		-- (No wider than the screen, on two lines if need be: Spanish's ran
+		-- left onto the sliders' values, the Menu Lab 2026-12-11.)
+		caption:SetWidth(W + 2)
 		function preview.Paint()
 			local left, right = preview:GetLeft(), content:GetRight()
 			if left and right then
 				W = math.floor(math.max(LEAST, math.min(MOST, right - EDGE - left)))
 				H = math.floor(W * 9 / 16 + 0.5)
 				preview:SetSize(W + 2, H + 2)
+				caption:SetWidth(W + 2)
 				ground:SetHeight(H * 0.42)
 			end
 			local db = ns.GetDB()

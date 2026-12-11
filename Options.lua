@@ -394,11 +394,29 @@ local function Stack(anchor, kind, inline)
 		control.rowX = STACK_X[controlKind] -- (a slider's bar sits 2 right of where it's put)
 		self.rows[#self.rows + 1] = { row = row, control = control }
 		self.nameWidth = math.max(self.nameWidth or 0, name:GetStringWidth())
-		for _, each in ipairs(self.rows) do
-			each.control:ClearAllPoints()
-			each.control:SetPoint("LEFT", each.row, "LEFT", self.nameWidth + 20 + each.control.rowX, 0)
-		end
+		control.FitInline = function() self:FitInline() end
+		self:FitInline()
 		return row
+	end
+	-- Each inline control just right of the longest name. A slider with
+	-- something past its value (control.trailing: its width, a Preview button's
+	-- LetterboxStyle.lua) is made shorter, 100 at least, to keep that on the
+	-- page: Spanish's Weather page ran Preview past the page's edge, its long
+	-- names pushing the sliders right (the Menu Lab, 2026-12-11). Run as rows
+	-- are added, as a page is made.
+	function stack:FitInline()
+		for _, each in ipairs(self.rows) do
+			local control = each.control
+			local x = self.nameWidth + 20 + control.rowX
+			control:ClearAllPoints()
+			control:SetPoint("LEFT", each.row, "LEFT", x, 0)
+			if control.trailing then
+				local left, right = each.row:GetLeft(), control:GetParent():GetRight()
+				if left and right then
+					control:SetWidth(math.max(100, math.min(180, math.floor(right - 16 - left - x - control.trailing))))
+				end
+			end
+		end
 	end
 	function stack:Header(parent, text)
 		SetSection(parent, text)
@@ -546,6 +564,25 @@ local function Slider(parent, key, label, minV, maxV, step, fmt, scale, onChange
 		title:SetText((label == "" or slider.valueOnly) and shown or label .. ": " .. shown)
 	end
 	slider.title = title
+	-- The widest its value can read (its words at each step, 200 at most), in
+	-- its value's font: for what goes past it to make room (LetterboxStyle.lua's
+	-- Preview buttons: 58 had room for "100%", Spanish's "Desactivado" ran under
+	-- them, the Menu Lab 2026-12-11). Asked once, as a page is made.
+	function slider.WidestValue()
+		local saved, widest = title:GetText(), 0
+		local count = math.min(math.floor((maxV - minV) / step + 0.5), 200)
+		for i = 0, count do
+			local value = math.min(maxV, minV + i * step)
+			local ok, text
+			if type(fmt) == "function" then ok, text = pcall(fmt, value) else ok, text = pcall(string.format, fmt, value) end
+			if ok and text then
+				title:SetText(tostring(text))
+				widest = math.max(widest, title:GetStringWidth() or 0)
+			end
+		end
+		title:SetText(saved)
+		return widest
+	end
 
 	slider:SetScript("OnValueChanged", function(self, value)
 		value = math.floor((value - offset) / step + 0.5) * step
@@ -20444,7 +20481,6 @@ function PageMakers.CreateRangeHintPanel()
 				local function MakeSpell(n)
 					local b = CreateFrame("Button", nil, host)
 					b:SetSize(SPELL - 4, SPELL - 4)
-					b:SetPoint("TOPLEFT", strip, "TOPLEFT", ((n - 1) % PER_STRIP) * SPELL, -math.floor((n - 1) / PER_STRIP) * SPELL)
 					b.icon = b:CreateTexture(nil, "ARTWORK")
 					b.icon:SetPoint("TOPLEFT", 1, -1)
 					b.icon:SetPoint("BOTTOMRIGHT", -1, 1)
@@ -20483,12 +20519,21 @@ function PageMakers.CreateRangeHintPanel()
 					if picked == nil then picked = "auto" end
 					local on = AlertsOn(db) and PlaceUsed(place)
 					local pickedText
+					-- (Each icon in a cell as wide as the word on it, SPELL at
+					-- least, a new line once the strip's full: Spanish's
+					-- "Automático" ran into "Melee", the Menu Lab 2026-12-11.)
+					local cellX, cellY = 0, 0
 					for n, entry in ipairs(list) do
 						local b = self.buttons[n] or MakeSpell(n)
 						b.entry = entry
 						b.icon:SetTexture(SpellIcon(entry.spell)
 							or entry.value == "melee" and ICON .. "INV_Sword_04" or ICON .. "INV_Misc_QuestionMark")
 						b.tag:SetText(entry.value == "auto" and L["Auto"] or entry.value == "melee" and L["Melee"] or "")
+						local cell = math.max(SPELL, math.ceil(b.tag:GetStringWidth() or 0) + 8)
+						if cellX > 0 and cellX + cell > SPELL * PER_STRIP then cellX, cellY = 0, cellY + SPELL end
+						b:ClearAllPoints()
+						b:SetPoint("TOPLEFT", strip, "TOPLEFT", cellX + math.floor((cell - SPELL) / 2), -cellY)
+						cellX = cellX + cell
 						b.liveTip = entry.text
 						local is = tostring(entry.value) == tostring(picked)
 						for _, edge in ipairs(b.ring) do edge:SetShown(is) end
@@ -20497,7 +20542,7 @@ function PageMakers.CreateRangeHintPanel()
 						b:Show()
 					end
 					for n = #list + 1, #self.buttons do self.buttons[n]:Hide() end
-					self:SetHeight(math.max(1, math.ceil(#list / PER_STRIP)) * SPELL)
+					self:SetHeight(cellY + SPELL)
 					said:SetText(pickedText or "")
 				end
 				controls[#controls + 1] = strip
@@ -22009,7 +22054,12 @@ function PageMakers.CreateVisionPanel()
 		-- Nameplates' (ns.HEAL_VISION_PLATE_ROW, a rule only). Each as the
 		-- Standard Frames page's (GridRows.lua), its headings over it, in one
 		-- holder shown with its tab.
-		local NAME_WIDTH = 90
+		-- (90, or "Works in" and a gap if wider: French's "Fonctionne dans" ran
+		-- into the rule beside it, the Menu Lab 2026-12-11. Measured once.)
+		local worksIn = Label(content, "GameFontHighlight", L["Works in"])
+		local NAME_WIDTH = math.max(90, math.ceil(worksIn:GetStringWidth() or 0) + 10)
+		worksIn.searchSkip = true
+		worksIn:Hide()
 		local LAYOUT = { edit = true }
 		local SHOW_IN_H = FRAME_HEADING_HEIGHT + 4 + 24
 		local function ShowInRow()
@@ -24459,12 +24509,24 @@ function ns.MakeKeybindsTab(host, page)
 			local clear = ns.PanelButton(body)
 			clear:SetSize(200, 22)
 			clear:SetText(L["Back to their Show in rows"])
-			-- (Beside the tick, over the key columns.)
+			-- (Beside the tick, over the key columns; under it, at the same
+			-- spot, when the tick's words reach the button: every translation's
+			-- did, the Menu Lab 2026-12-11. Measured once, as the page is made.)
 			clear:SetWidth(266)
-			clear:SetPoint("LEFT", reset, "LEFT", SECTION_WIDTH - 12 - 2 - 22 - 4 - 266 + 4, 0)
+			local clearX = SECTION_WIDTH - 12 - 2 - 22 - 4 - 266 + 4
+			local resetText = reset.Text or reset.text
+			local above = reset
+			if resetText and 28 + (resetText:GetStringWidth() or 0) + 10 > clearX then
+				clear:SetPoint("TOPLEFT", reset, "BOTTOMLEFT", clearX, 0)
+				above = CreateFrame("Frame", nil, body)
+				above:SetSize(1, 1)
+				above:SetPoint("TOPLEFT", clear, "BOTTOMLEFT", -clearX, 0)
+			else
+				clear:SetPoint("LEFT", reset, "LEFT", clearX, 0)
+			end
 			clear:SetScript("OnClick", function() ns.ShowAllFrameKeys() end)
 			Tooltip(clear, L["Frames you've shown or hidden with their keys below go back to what their Show in row says."])
-			section.last = BuildKeyGroups(body, reset)
+			section.last = BuildKeyGroups(body, above)
 		end
 		-- (A heading over a group of rows: the Frames tab's, by the Standard Frames page's tabs.)
 		if bind.heading and (not bind.show or bind.show()) then
@@ -26230,7 +26292,6 @@ function PageMakers.CreateMouseoverPanel()
 					Tooltip(button, L["When this group works: any time, in combat or out of combat."])
 					return button
 				end)
-				At(when, LEFT + 224, -1)
 				Raise(when)
 				when:SetText(group.when == "calm" and L["Only out of combat"]
 					or group.when == "combat" and L["Only in combat"] or L["Any time"])
@@ -26247,9 +26308,7 @@ function PageMakers.CreateMouseoverPanel()
 					Tooltip(button, L["Turns this group on or off."])
 					return button
 				end)
-				At(onOff, LEFT + 372, -1)
 				Raise(onOff)
-				onOff:SetAlpha(1)
 				onOff:SetText(group.off and L["Off"] or L["On"])
 				onOff:SetScript("OnClick", function()
 					local editable = Writable()[index]
@@ -26265,7 +26324,18 @@ function PageMakers.CreateMouseoverPanel()
 					Tooltip(button, L["Its frames come up on their own again (or with their other groups)."])
 					return button
 				end)
-				At(delete, LEFT + WIDTH - 100, -1)
+				-- (Right to left from the band's end, each button as wide as
+				-- PanelButton made it for its words; the name box gives up
+				-- what they need: French's "Supprimer le groupe" ran past the
+				-- band, the Menu Lab 2026-12-11. As the page lays out.)
+				local deleteX = LEFT + WIDTH - delete:GetWidth()
+				local onOffX = math.min(LEFT + 372, deleteX - 8 - onOff:GetWidth())
+				local whenX = math.min(LEFT + 224, onOffX - 8 - when:GetWidth())
+				nameBox:SetWidth(math.min(170, whenX - 14 - (LEFT + 40)))
+				At(when, whenX, -1)
+				At(onOff, onOffX, -1)
+				onOff:SetAlpha(1)
+				At(delete, deleteX, -1)
 				Raise(delete)
 				delete:SetAlpha(1)
 				delete:SetScript("OnClick", function()

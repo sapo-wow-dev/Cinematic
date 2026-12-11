@@ -9,7 +9,6 @@ Barre dei nomi: didn't show
 Barre delle azioni: didn't show
 Barre di lancio: didn't show
 Barre informative: didn't show
-Card Vision: cut: Scorrimento 10
 Card Vision: cut: · Combattimento
 Chat: didn't show
 CineMode > Impostazioni > Profili: cut: Cinema, con la telecamera sopra la tua s
@@ -24,7 +23,6 @@ CineMode > Impostazioni > Profili: cut: Meno interfaccia possibile; in combattim
 CineMode > Impostazioni > Profili: cut: Solo l'interfaccia che si nasconde. Nien
 CineMode > Impostazioni > Profili: cut: Tra i combattimenti, e i combattimenti r
 CineMode > Impostazioni > Profili: cut: Tutto disattivato. Attiva solo le parti 
-CineMode > Impostazioni > Tasti > Riquadri: clash: Ripristina i tasti dei riquadri dopo ave / Tornano alle loro righe Mostra in
 CineMode > Impostazioni > Tasti > Riquadri: cut: Barra della salute personale, Barra dell
 CineMode > Impostazioni > Tasti > Riquadri: cut: Barra delle azioni 1, Barra delle azioni
 CineMode > Impostazioni > Tasti > Riquadri: cut: Barra delle azioni 4 (destra), Barra del
@@ -38,7 +36,6 @@ CineMode > Impostazioni > Tasti > Riquadri: cut: Minimappa, Intestazione della m
 CineMode > Impostazioni > Tasti > Riquadri: cut: Riquadri del gruppo, Icone del ruolo, No
 CineMode > Impostazioni > Tasti > Riquadri: cut: Riquadro del giocatore, Riquadro del fam
 CineMode > Impostazioni > Tasti > Riquadri: cut: Tempi di recupero essenziali, Tempi di r
-CineMode > Impostazioni > Tasti > Riquadri: over: Ripristina i tasti dei riquadri dopo ave / Tornano alle loro righe Mostra in
 CineMode > Interfaccia: cut: Caricati
 Collegamenti > Links: cut: Barre di salute e potere
 Collegamenti > Links: cut: Effetti benefici e penalizzanti
@@ -67,8 +64,6 @@ Editor dei moduli: cut: Quella di WoW Forever
 Editor dei moduli: cut: Tra i combattimenti
 Editor dei moduli: cut: Voli, teletrasporti e AFK
 Effetti benefici/penalizzanti: didn't show
-Effetti sullo schermo: clash: Disattivato / Anteprima
-Effetti sullo schermo: over: Disattivato / Anteprima
 Elenco missioni: didn't show
 Emote Vision: cut: Ciao, Salutare con la mano, Ringraziare
 Emote Vision: cut: Congratularsi, Esultare, Applaudire
@@ -189,13 +184,10 @@ Interruttori barre: cut: Enemy + neutral NPCs
 Interruttori barre: cut: Friendly pets, totems
 Interruttori barre: cut: Open world
 Interruttori barre: cut: Outside CineMode
-Meteo: clash: Disattivato / Anteprima
 Meteo: didn't show
-Meteo: over: Disattivato / Anteprima
 Minimappa: didn't show
 Nascondi cursore: didn't show
 Nomi: didn't show
-Passaggio del mouse: clash: Button 576x26 in Frame / Elimina gruppo
 Perché è visibile?: cut: Quindi Cinematic non sta nascondendo nul
 Pulsante oggetto: didn't show
 Registro attivatori: cut: Ancora nulla. Fai qualcosa che uno dei t

@@ -24,9 +24,6 @@ Cadres standard > Minimap: cut: Cases d'objectif (sous la minicarte)
 Cadres standard > Timers: cut: Mètre de dégâts (celui du jeu)
 Cadres standard > Unit Frames > Cadres d'unité: cut: Cible de la cible de la focalisation
 Cadres standard > Unit Frames > Surbrillance: cut: Surbrillance perso: Désactivé
-Card Vision: clash: Bandeau défilant 10 / Triomphe 1
-Card Vision: clash: Répit 1 / Bandeau défilant 10
-Card Vision: cut: Bandeau défilant 10
 Card Vision: cut: · Combat
 Chat: didn't show
 CineMode > Interface: cut: Chargés
@@ -40,7 +37,6 @@ CineMode > Options > Profils: cut: Tout désactivé. N'activez que les part
 CineMode > Options > Profils: cut: UI mini, caméras + effets
 CineMode > Options > Profils: cut: Une touche légère. Votre interface ne 
 CineMode > Options > Profils: cut: Votre interface reste telle que le jeu l
-CineMode > Options > Raccourcis > Cadres: clash: Réinitialiser les touches de cadres au  / Retour à leurs lignes Afficher dans
 CineMode > Options > Raccourcis > Cadres: cut: Améliorations & affaibl., Bouton de rep
 CineMode > Options > Raccourcis > Cadres: cut: Barre d'action 1, Barre d'action 2 (bas 
 CineMode > Options > Raccourcis > Cadres: cut: Barre d'action 4 (droite), Barre d'actio
@@ -53,7 +49,6 @@ CineMode > Options > Raccourcis > Cadres: cut: Fenêtre de chat, Onglets du chat
 CineMode > Options > Raccourcis > Cadres: cut: Joueurs, Familiers, Icônes de rôle, Su
 CineMode > Options > Raccourcis > Cadres: cut: Minicarte, En-tête de la minicarte, Bou
 CineMode > Options > Raccourcis > Cadres: cut: Recharges essentielles, Recharges utilit
-CineMode > Options > Raccourcis > Cadres: over: Réinitialiser les touches de cadres au  / Retour à leurs lignes Afficher dans
 Dialogue: didn't show
 Disposition: didn't show
 Déclencheurs: cut: Donneurs de quêtes
@@ -77,11 +72,6 @@ Général > Pages: cut: Bouton d'objet de quête
 Général > Pages: cut: Gestionnaire de recharges
 Général > Pages: cut: Ressources personnelles
 Général > Pages: cut: Votre barre d'incantation
-Heal Vision > Barres de nom: over: Fonctionne dans / not city and not dead
-Heal Vision > Cadres d'unité > Défaut: over: Fonctionne dans / (dungeon or raid) and not dead
-Heal Vision > Cadres d'unité > Dégâts: over: Fonctionne dans / (dungeon or raid) and not dead
-Heal Vision > Cadres d'unité > Soigneur: over: Fonctionne dans / (dungeon or raid) and not dead
-Heal Vision > Cadres d'unité > Tank: over: Fonctionne dans / (dungeon or raid) and not dead
 Icônes: didn't show
 Infobulles: didn't show
 Interrupteurs des barres: cut: Battlegrounds
@@ -124,8 +114,6 @@ Paramètres du jeu: cut: Noms des gardiens ennemis
 Paramètres du jeu: cut: Page Barres de nom : barres hors écran
 Paramètres du jeu: past: DropdownButton 130x26 in Paramètres du jeu (+59)
 Portée: didn't show
-Profiler: clash: Démarrer maintenant / Copier le rapport
-Profiler: over: Démarrer maintenant / Copier le rapport
 Ressources personnelles: didn't show
 Réglages des caméras > Caméra AFK: past: Caméra de course auto (+166)
 Réglages des caméras > Caméra AFK: past: Caméra de discussion (+513)
@@ -210,7 +198,6 @@ Réglages du jeu retenus: cut: floatingCombatTextCombatHealing_v2
 Réglages du jeu retenus: cut: floatingCombatTextPetMeleeDamage
 Scripts > Script: cut: Balancement dans les 45° autour de son 
 Suivi des quêtes: didn't show
-Survol: clash: Button 576x26 in Frame / Supprimer le groupe
 Teinte: didn't show
 Texte sur vous > Aspect: past: Dernier combat aucun pour l'instant (+125)
 Texte sur vous > Général: cut: Réinitialiser

@@ -1277,6 +1277,20 @@ function ns.CreateProfilerPanel(kit)
 	copy:SetPoint("TOP", record, "TOP")
 	status = Text(content, "GameFontHighlight", record, 0, -12)
 	status:SetPoint("RIGHT", content, "RIGHT", -16, 0)
+	-- (The row too wide for the page, French's "Démarrer maintenant" running
+	-- under Copy report (the Menu Lab, 2026-12-11): Start now under Detailed,
+	-- the status under them. Its words measured once, as the page is made.)
+	local function Words(check) return (check.Text or check.text) and (check.Text or check.text):GetStringWidth() or 0 end
+	local row = record:GetWidth() + 10 + length:GetWidth() + 12 + detailed:GetWidth() + 2 + Words(detailed)
+		+ 16 + startNow:GetWidth() + 2 + Words(startNow) + 12 + copy:GetWidth()
+	local pageWidth = content:GetWidth() or 0
+	if pageWidth > 0 and row > pageWidth - 32 then
+		startNow:ClearAllPoints()
+		startNow:SetPoint("TOPLEFT", detailed, "BOTTOMLEFT", 0, 4)
+		status:ClearAllPoints()
+		status:SetPoint("TOPLEFT", record, "BOTTOMLEFT", 0, -12 - 22)
+		status:SetPoint("RIGHT", content, "RIGHT", -16, 0)
+	end
 	-- The recording's figures in tiles, like the graph's.
 	local RECORD_TILE = 138
 	local measuredTile = Tile(L["Cinematic, timed"], nil, status, L["What the addon's timers measured: ms a " ..

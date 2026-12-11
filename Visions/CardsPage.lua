@@ -1853,9 +1853,30 @@ function ns.CreateCardsPanel(kit)
 					local cards = 0
 					for _, section in ipairs(list) do cards = cards + #section.ids end
 					PaintGroup(group, key, spot == key or spot == "all", cards)
+					-- (Each tile as wide as its name and count, TILE_W at least:
+					-- French's "Bandeau défilant 10" ran into Triomphe's and
+					-- Répit's, the Menu Lab 2026-12-11. Measured as the tiles are
+					-- painted, with the page's refresh.)
+					local tileX = GROUP_PAD
+					for _, section in ipairs(list) do
+						placed = placed + 1
+						local tile = tiles[placed] or TypeTile(tileBox, function(style) Pick(style) end)
+						tiles[placed] = tile
+						-- (In its group: drawn over it, and the group's no control
+						-- beside it, the kit's r:Overlaps.)
+						tile:SetParent(group)
+						tile:SetFrameLevel(level + 3)
+						PaintTile(tile, section.key, not spot and section.key == picked, #section.ids, spot == key or spot == "all")
+						local tileW = math.max(TILE_W, math.ceil((tile.name:GetStringWidth() or 0) + 8))
+						tile:SetWidth(tileW)
+						tile:ClearAllPoints()
+						tile:SetPoint("TOPLEFT", group, "TOPLEFT", tileX, -GROUP_HEAD)
+						tile:Show()
+						tileX = tileX + tileW + TILE_GAP
+					end
 					-- (As wide as its tiles, or its icon and name if wider: Lower
 					-- third's one tile ran its name into Banner, the Menu Lab.)
-					local w = math.max(#list * (TILE_W + TILE_GAP) - TILE_GAP + 2 * GROUP_PAD,
+					local w = math.max(tileX - TILE_GAP + GROUP_PAD,
 						math.ceil(GROUP_PAD + 1 + ICON_W + 6 + (group.name:GetStringWidth() or 0) + GROUP_PAD + 2))
 					local h = GROUP_HEAD + TILE_H + GROUP_PAD
 					if x > 0 and x + w > GROUPS_W then
@@ -1867,19 +1888,6 @@ function ns.CreateCardsPanel(kit)
 					group:SetPoint("TOPLEFT", tileBox, "TOPLEFT", x, -y)
 					group:SetSize(w, h)
 					group:Show()
-					for i, section in ipairs(list) do
-						placed = placed + 1
-						local tile = tiles[placed] or TypeTile(tileBox, function(style) Pick(style) end)
-						tiles[placed] = tile
-						-- (In its group: drawn over it, and the group's no control
-						-- beside it, the kit's r:Overlaps.)
-						tile:SetParent(group)
-						tile:SetFrameLevel(level + 3)
-						tile:ClearAllPoints()
-						tile:SetPoint("TOPLEFT", group, "TOPLEFT", GROUP_PAD + (i - 1) * (TILE_W + TILE_GAP), -GROUP_HEAD)
-						PaintTile(tile, section.key, not spot and section.key == picked, #section.ids, spot == key or spot == "all")
-						tile:Show()
-					end
 					x = x + w + GROUP_GAP
 					rowH = math.max(rowH, h)
 				end

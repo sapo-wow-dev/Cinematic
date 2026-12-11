@@ -21,7 +21,6 @@ CineMode > Einstellungen > Tastenbelegungen > Rahmen: cut: Schlachtzugsrahmen-Ma
 CineMode > Einstellungen > Tastenbelegungen > Rahmen: cut: Spieler, Begleiter, Rollensymbole, Bedro
 CineMode > Einstellungen > Tastenbelegungen > Rahmen: cut: Spielerrahmen, Begleiterrahmen, Totem-Ti
 CineMode > Einstellungen > Tastenbelegungen > Rahmen: cut: Stärkungs-/Schwächungszauber, Knopf zu
-CineMode > Einstellungen > Tastenbelegungen > Rahmen: over: Rahmentasten nach einem Neuladen zurück / Zurück zu ihren Zeilen Zeigen in
 Gehaltene Spieleinstellungen: cut: 172 more
 Gehaltene Spieleinstellungen: cut: State |TInterface\Buttons\Arrow-Up-Up:10
 Gehaltene Spieleinstellungen: cut: enableFloatingCombatText

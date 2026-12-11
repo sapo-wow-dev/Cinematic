@@ -100,7 +100,6 @@ CineMode > Opciones > Perfiles: cut: Todo desactivado. Activa solo las partes
 CineMode > Opciones > Perfiles: cut: Tu interfaz se desvanece y vuelve cuando
 CineMode > Opciones > Perfiles: cut: Tu interfaz se queda como la tiene el ju
 CineMode > Opciones > Perfiles: cut: Un toque ligero. Tu interfaz solo se ate
-CineMode > Opciones > Teclas > Marcos: clash: Restablecer teclas de marcos al recargar / Vuelven a sus filas Mostrar en
 CineMode > Opciones > Teclas > Marcos: cut: Barra de acción 1, Barra de acción 2 (
 CineMode > Opciones > Teclas > Marcos: cut: Barra de acción 4 (derecha), Barra de a
 CineMode > Opciones > Teclas > Marcos: cut: Barra de acción 6, Barra de acción 7, 
@@ -115,12 +114,7 @@ CineMode > Opciones > Teclas > Marcos: cut: Minimapa, Cabecera del minimapa, Bot
 CineMode > Opciones > Teclas > Marcos: cut: Objetivo, Obj. del objetivo, Foco
 CineMode > Opciones > Teclas > Marcos: cut: Reutilizaciones esenciales, Reutilizacio
 CineMode > Opciones > Teclas > Marcos: cut: Ventana de chat, Pestañas de chat, Bot
-CineMode > Opciones > Teclas > Marcos: over: Restablecer teclas de marcos al recargar / Vuelven a sus filas Mostrar en
-Clima: clash: Desactivado / Vista previa
 Clima: didn't show
-Clima: over: Desactivado / Vista previa
-Clima: past: Vista previa (+6)
-Cámara al hombro > Cámara al hombro: over: Dónde te colocas a 8 metros. / +0
 Disposición: didn't show
 Diálogo: didn't show
 Editor de módulos: cut: 23 more
@@ -137,8 +131,6 @@ Editor de módulos: cut: Música en las cámaras
 Editor de módulos: cut: Retail Inspired
 Editor de módulos: cut: También General y Comercio
 Editor de módulos: cut: Vuelos, teletransportes y ausente
-Efectos de pantalla: clash: Desactivado / Vista previa
-Efectos de pantalla: over: Desactivado / Vista previa
 Estilo de tarjetas: cut: Capítulo
 Estilo de tarjetas: cut: Subtítulo
 Franjas: cut: Fuera de combate
@@ -222,7 +214,6 @@ Tipos de tarjeta: cut: Capítulo
 Tipos de tarjeta: cut: Subtítulo
 Tirada: didn't show
 Tooltips: didn't show
-Visión de alcance > Alertas: clash: Automático / Melee
 Visión de alcance > Alertas: cut: Automático
 Visión de tarjetas: cut: · Combate
 Vitales: didn't show
