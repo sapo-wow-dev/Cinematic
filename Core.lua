@@ -3789,6 +3789,14 @@ local function CheckHeldCVar(name)
 			end
 		end
 		ns.Log("cvar", ("%s changed to %s outside the addon: left as is (by %s)"):format(held.name, tostring(now), by))
+		-- (A hold that is one of our own settings, a Style page's "The game's" or a pick (the game's
+		-- nameplate settings: PlateHealthStyle.lua): that setting turns to The game's, so the next
+		-- login doesn't take the hold again over the player's change.)
+		local set = held.set
+		if set and set.onPlayerChange then
+			local ok, err = pcall(set.onPlayerChange, held.name, now)
+			if not ok then ns.Log("cvar", "a hold's player-change step failed: " .. tostring(err)) end
+		end
 	end
 end
 
@@ -3989,7 +3997,7 @@ function ns.ApplyCVarSet(set, want)
 				ns.NoteOwnSpeed(cvar, value)
 				if not SameCVar(cvar, value) then WriteCVar(cvar, value) end
 				if set.playerWins then
-					heldCVars[cvar:lower()] = { name = cvar, value = value, keep = set.keep }
+					heldCVars[cvar:lower()] = { name = cvar, value = value, keep = set.keep, set = set }
 				end
 			end
 		elseif other and yoursNow[cvar] then
@@ -4006,7 +4014,7 @@ function ns.ApplyCVarSet(set, want)
 					tostring(other.label)))
 				if not SameCVar(cvar, theirs) then WriteCVar(cvar, theirs) end
 				if other.playerWins then
-					heldCVars[cvar:lower()] = { name = cvar, value = theirs, keep = other.keep }
+					heldCVars[cvar:lower()] = { name = cvar, value = theirs, keep = other.keep, set = other }
 				end
 			end
 		else
@@ -4072,7 +4080,7 @@ function ns.UseOurCVar(cvar)
 			WriteCVar(cvar, ours)
 		end
 		if set.playerWins then
-			heldCVars[cvar:lower()] = { name = cvar, value = ours, keep = set.keep }
+			heldCVars[cvar:lower()] = { name = cvar, value = ours, keep = set.keep, set = set }
 		end
 	end
 	if ns.ApplyProfileSwitches then ns.ApplyProfileSwitches() end

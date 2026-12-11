@@ -58,6 +58,18 @@ function ns.GamePlateStyleChoices(keep)
 	return list
 end
 
+-- (The player changed a held setting in the game's own Options: theirs wins, and our setting turns to
+-- The game's, so the next login doesn't take the hold over it again. Core's CheckHeldCVar calls it.)
+local function TurnToGames(key)
+	return function(cvar, now)
+		if not ns.db or ns.db[key] == "game" then return end
+		ns.db[key] = "game"
+		ns.Log("cvar", ("%s: you changed it in the game's options (%s): %s is The game's now"):format(cvar,
+			tostring(now), key))
+		if ns.BumpSettings then ns.BumpSettings() end
+	end
+end
+STYLE_SET.onPlayerChange = TurnToGames("stylePlate")
 
 local function HoldPlateStyle()
 	local db = ns.db
