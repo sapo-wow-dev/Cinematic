@@ -248,6 +248,66 @@ page.tiles[1]:GetScript("OnClick")(page.tiles[1]) -- (the stand-in's Click runs 
 Check("a tile clicked: that type, no spot", page.Spot() == nil and page.Picked() == page.tiles[1].style,
 	tostring(page.Spot()) .. " " .. tostring(page.Picked()))
 
+-- The card type dropdowns (a row's right-click menu, its Style drawer,
+-- Starts from): the types under their spot's name, in the groups' order,
+-- each type once and under its own spot (2026-12-11, the user: "group by
+-- sections"); a subzone's "Follows" first, over every heading.
+local SPOT_ORDER = { top = 1, bottom = 2, screen = 3, third = 4, banner = 5 }
+local function CheckChoices(label, list)
+	local seen, under, lastOrder, wrong, count = {}, nil, 0, {}, 0
+	for i, choice in ipairs(list) do
+		if choice.title then
+			under = nil
+			for key, name in pairs({ top = "Top bar", bottom = "Bottom bar", screen = "Screen center", third = "Lower third",
+				banner = "Banner" }) do
+				if choice.title == L[name] then under = key end
+			end
+			if not under or SPOT_ORDER[under] <= lastOrder then wrong[#wrong + 1] = "heading " .. tostring(choice.title) end
+			lastOrder = under and SPOT_ORDER[under] or lastOrder
+			if not list[i + 1] or list[i + 1].title then wrong[#wrong + 1] = "empty " .. tostring(choice.title) end
+		elseif choice.value == "follow" then
+			if i ~= 1 then wrong[#wrong + 1] = "Follows not first" end
+		else
+			count = count + 1
+			if seen[choice.value] then wrong[#wrong + 1] = "twice " .. choice.value end
+			seen[choice.value] = true
+			if page.SpotOf(choice.value) ~= under then wrong[#wrong + 1] = choice.value .. " under " .. tostring(under) end
+		end
+	end
+	Check(label .. ": every type once, under its spot, spots in order", #wrong == 0 and count == #ns.CARD_STYLES,
+		#wrong > 0 and table.concat(wrong, "; ") or count .. " of " .. #ns.CARD_STYLES)
+end
+CheckChoices("danger's types", page.StyleChoices("danger"))
+local child
+for id, event in pairs(ns.CARD_BY_ID) do
+	if event.parent then child = id break end
+end
+if child then
+	local list = page.StyleChoices(child)
+	Check(child .. ": Follows first", list[1] and list[1].value == "follow", list[1] and list[1].text)
+	CheckChoices(child .. "'s types", list)
+end
+-- (The right-click menu as built: a heading row per spot, a radio per type.)
+local menuItem = page.items[1]
+if menuItem and menuItem.menu then
+	local rows = {}
+	local root = { padMenu = true,
+		CreateTitle = function(_, text) rows[#rows + 1] = { title = text } end,
+		CreateRadio = function(_, text) rows[#rows + 1] = { text = text } return {} end }
+	local was = ns.ContextMenu
+	ns.ContextMenu = function(_, build) build(nil, root) end
+	menuItem.menu({})
+	ns.ContextMenu = was
+	local want = page.StyleChoices(menuItem.id)
+	local same = #rows == #want
+	for i = 1, #want do
+		if not rows[i] or (rows[i].title or rows[i].text) ~= (want[i].title or want[i].text) then same = false end
+	end
+	Check("a row's right-click menu: the headings and types as the list", same, #rows .. " rows vs " .. #want)
+else
+	print("(No right-click menu here: no MenuUtil.CreateContextMenu stand-in)")
+end
+
 for _, key in pairs(keys) do db[key] = "default" end
 print(fails == 0 and "ALL PASS" or (fails .. " FAIL"))
 if fails > 0 then os.exit(1) end

@@ -502,6 +502,57 @@ ns.TestKit.Define({
 			r:Shot("type arrow hovered", { behind = SettingsPanel })
 			arrow:UnlockHighlight()
 		end },
+		-- (The user, 2026-12-11: "can we make this dropdown better? group by
+		-- sections". The row's type menu: each spot's name over its types.)
+		{ key = "typemenu", title = "a row's type menu opened: the types under Top bar, Screen center, Lower third, Banner", run = function(r)
+			local page = Open(r)
+			if not page then return r:Fail("no ns.cardEventsPage") end
+			if not page.StyleChoices then return r:Fail("no page.StyleChoices (an old CardsPage.lua?)") end
+			page.Pick("danger")
+			r:Sleep(0.3)
+			local row = page.list.rows[1]
+			local arrow = row and row.menuArrow
+			if not arrow then return r:Fail("no type arrow on the first row") end
+			ScrollTo(arrow)
+			r:Sleep(0.3)
+			-- (What the menu builds, caught on the way: the headings and radios
+			-- in order, and the menu frame the game hands back.)
+			local built, menu = {}, nil
+			local wasMenu, wasTitle = ns.ContextMenu, ns.MenuTitle
+			ns.MenuTitle = function(root, text, ...)
+				built[#built + 1] = "# " .. tostring(text)
+				return wasTitle(root, text, ...)
+			end
+			ns.ContextMenu = function(owner, generator)
+				menu = wasMenu(owner, function(o, root, ...)
+					local radio = root.CreateRadio
+					root.CreateRadio = function(self, text, ...)
+						built[#built + 1] = tostring(text)
+						return radio(self, text, ...)
+					end
+					generator(o, root, ...)
+					root.CreateRadio = radio -- (back as it was)
+				end)
+				return menu
+			end
+			local ok, err = pcall(arrow.Click, arrow)
+			ns.ContextMenu, ns.MenuTitle = wasMenu, wasTitle
+			if not ok then return r:Fail("the arrow's click errored: " .. tostring(err)) end
+			r:Sleep(0.4)
+			r:Log("menu rows: " .. table.concat(built, " | "))
+			-- (The first row may follow another card: "Follows ..." first, one row more.)
+			local follows = built[1] and built[1]:find(ns.L["Follows %s"]:format(""), 1, true) == 1
+			local want = #page.StyleChoices("danger") + (follows and 1 or 0)
+			local headings = 0
+			for _, text in ipairs(built) do if text:sub(1, 2) == "# " then headings = headings + 1 end end
+			local first = built[follows and 2 or 1] or ""
+			r:Verdict(headings >= 4 and first:sub(1, 2) == "# ", headings .. " spot headings, the types opening with one")
+			r:Verdict(#built == want, ("%d menu rows, the page's list has %d"):format(#built, want))
+			r:Verdict(menu ~= nil and menu.IsShown and menu:IsShown(), "the menu is open on screen")
+			r:Shot("a row's type menu, grouped by spot", { behind = SettingsPanel })
+			if menu and menu.Close then menu:Close()
+			elseif _G.Menu and _G.Menu.GetManager then _G.Menu.GetManager():CloseMenus() end
+		end },
 		-- (2026-12-11: no tabs; a card of another type found picks its type.)
 		{ key = "find", title = "a card of another type found: its type picked, its row shown", run = function(r)
 			local page = Open(r)

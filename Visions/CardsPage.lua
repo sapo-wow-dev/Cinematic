@@ -884,19 +884,6 @@ local function BaseName(id)
 	return style and L[style.name] or L["Lower third"]
 end
 
-
--- The styles an event can start from, for a dropdown: the ready-made ones,
--- and for a subzone its zone's first.
-local function StyleChoices(id)
-	local list = {}
-	local event = ns.CARD_BY_ID[id]
-	if event and event.parent then
-		list[#list + 1] = { value = "follow", text = L["Follows %s"]:format(L[ns.CARD_BY_ID[event.parent].name]),
-			tip = L["Whatever card type that event starts from."] }
-	end
-	for _, style in ipairs(ns.CARD_STYLES) do list[#list + 1] = { value = style.id, text = L[style.name] } end
-	return list
-end
 -- An event's starting style as a setting, for a dropdown.
 local function BaseField(id)
 	local key = "cardBase_" .. id
@@ -1072,6 +1059,33 @@ local function SpotName(key)
 		if spot[1] == key then return L[spot[2]] end
 	end
 	return key
+end
+-- The styles an event can start from, for a dropdown: for a subzone its
+-- zone's first, then the ready-made ones under their spot's name (a
+-- { title = } row), in SPOTS' order as the tiles' groups (2026-12-11: one
+-- flat list of 20 was hard to find a type in). Built when a menu opens.
+local function StyleChoices(id)
+	local list = {}
+	local event = ns.CARD_BY_ID[id]
+	if event and event.parent then
+		list[#list + 1] = { value = "follow", text = L["Follows %s"]:format(L[ns.CARD_BY_ID[event.parent].name]),
+			tip = L["Whatever card type that event starts from."] }
+	end
+	local bySpot = {}
+	for _, style in ipairs(ns.CARD_STYLES) do
+		local spot = SpotOf(style.id)
+		bySpot[spot] = bySpot[spot] or {}
+		local into = bySpot[spot]
+		into[#into + 1] = { value = style.id, text = L[style.name] }
+	end
+	for _, spot in ipairs(SPOTS) do
+		local styles = bySpot[spot[1]]
+		if styles then
+			list[#list + 1] = { title = L[spot[2]] }
+			for _, choice in ipairs(styles) do list[#list + 1] = choice end
+		end
+	end
+	return list
 end
 -- (Its words' color a touch lighter: the dark red of Death reads on the dark tile.)
 local function Lift(value)
@@ -1354,8 +1368,12 @@ function ns.CreateCardsPanel(kit)
 				menu = MenuUtil and MenuUtil.CreateContextMenu and function(button)
 					ns.ContextMenu(button, function(_, root)
 						for _, choice in ipairs(StyleChoices(id)) do
-							root:CreateRadio(choice.text, function() return ns.GetDB()["cardBase_" .. id] == choice.value end,
-								function() SetBase(id, choice.value) end)
+							if choice.title then
+								ns.MenuTitle(root, choice.title) -- (each spot's name over its types: StyleChoices)
+							else
+								root:CreateRadio(choice.text, function() return ns.GetDB()["cardBase_" .. id] == choice.value end,
+									function() SetBase(id, choice.value) end)
+							end
 						end
 					end)
 				end or nil,
@@ -1900,7 +1918,7 @@ function ns.CreateCardsPanel(kit)
 		ns.cardEventsPage = { tiles = tiles, list = rowList, items = items, groups = groups,
 			Pick = function(style) Pick(style) end, Picked = function() return picked end,
 			spotGroups = spotGroups, PickSpot = function(key) PickSpot(key) end, Spot = function() return spot end,
-			SpotOf = SpotOf, panel = panel, OwnOnly = function() return ownOnly end,
+			SpotOf = SpotOf, StyleChoices = StyleChoices, panel = panel, OwnOnly = function() return ownOnly end,
 			Shown = function(id) return InScope(ns.CardBase(id)) and (not ownOnly or ownSet[id] == true) end,
 			-- (What the panel's Font dropdown does with a font picked: tests.)
 			SetAll = function(field, value) SetAll(field, value) Changed() end,
