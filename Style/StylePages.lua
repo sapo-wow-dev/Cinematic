@@ -753,11 +753,72 @@ function ns.PageTabs(content, list, picked, noPalette)
 			if each[2] == "Nameplate Style" then content.mockChrome = true end
 		end
 	end
+	-- (The Style tab of a row of looks stands for all of them, as an icon over
+	-- tabs with switches of their own (ns.FlipPageSwitch's group path): off only
+	-- with every look off; a right-click turns those on off (kept, db.groupKept),
+	-- or back on. Was the first look's alone: Quest Vision's greyed with Quest
+	-- Item Style on, its right-click flipping Quest Talk Style only. Checkup
+	-- 2026-12-11, card Tools/audits/2026-12-11-style-tab-group.md. Per hover or
+	-- right-click: a short list of page names.)
+	local function LookSwitches()
+		local pages = {}
+		for _, look in ipairs(looks or {}) do
+			if ns.HasPageSwitch and ns.HasPageSwitch(look[2]) then pages[#pages + 1] = look[2] end
+		end
+		return pages
+	end
+	local function LooksOff()
+		local any = false
+		for _, page in ipairs(LookSwitches()) do
+			any = true
+			if not ns.PageSwitchOff(page) then return false end
+		end
+		return any
+	end
+	local function FlipLooks()
+		local db = ns.GetDB and ns.GetDB()
+		if not db then return end
+		local key = "looks:" .. tostring(lookKey)
+		db.groupKept = db.groupKept or {}
+		local turnOn, kept = LooksOff(), db.groupKept[key]
+		local keep = {}
+		for _, page in ipairs(LookSwitches()) do
+			local on = not ns.PageSwitchOff(page)
+			if not turnOn and on then
+				keep[page] = true
+				ns.FlipPageSwitch(page)
+			elseif turnOn and not on and kept and kept[page] then
+				ns.FlipPageSwitch(page)
+			end
+		end
+		-- (On with none kept: one at a time, in order, till one's on. A look
+		-- under another (Unit Cast Style under Unit Style) comes back as its
+		-- own switch says, not turned on over the player's pick.)
+		if turnOn and not (kept and next(kept)) then
+			for _, page in ipairs(LookSwitches()) do
+				if not LooksOff() then break end
+				if ns.PageSwitchOff(page) then ns.FlipPageSwitch(page) end
+			end
+		end
+		db.groupKept[key] = (not turnOn) and keep or nil
+	end
+	local function LooksTip(owner)
+		if not (GameTooltip:IsOwned(owner) and #LookSwitches() > 0) then return end
+		if LooksOff() then
+			GameTooltip:AddLine(ns.L["Off. Right-click to turn all its tabs on."], 1, 0.25, 0.25, true)
+		else
+			GameTooltip:AddLine(ns.L["On. Right-click to turn all its tabs off."], 0.25, 1, 0.25, true)
+		end
+		GameTooltip:Show()
+	end
 	local tabs = {}
 	-- (off: its page's switch off, its name greyed; quietOff: the tip's line is ns.PageSwitchTip's.)
 	for i, each in ipairs(list) do
 		tabs[i] = { each[1], each[3], quietOff = true,
-			off = function() return ns.PageSwitchOff and ns.PageSwitchOff(each[2]) or false end }
+			off = function()
+				if each.styleRow then return LooksOff() end
+				return ns.PageSwitchOff and ns.PageSwitchOff(each[2]) or false
+			end }
 	end
 	-- (Look C, 2026-12-11: the Nameplate Style tabs rounded, in the welcome window's look.)
 	tabs.pills = content.mockChrome or nil
@@ -782,7 +843,9 @@ function ns.PageTabs(content, list, picked, noPalette)
 		elseif i ~= current or list[i][4] then
 			ns.ShowHubPage(list[i][2])
 		end
-	end, nil, nil, function(i) ns.FlipPageSwitch(list[i][2]) end)
+	end, nil, nil, function(i)
+		if list[i].styleRow then FlipLooks() else ns.FlipPageSwitch(list[i][2]) end
+	end)
 	local function ShowAt(i)
 		current = i
 		ShowTab(i)
@@ -797,7 +860,9 @@ function ns.PageTabs(content, list, picked, noPalette)
 	-- (A right-click flips that tab's page switch: on or off on its tip.)
 	for i, tab in ipairs(tabFrames) do
 		tab.switchPage = list[i][2] -- (/cine debug sweep: its page must have a switch)
-		tab:HookScript("OnEnter", function(self) ns.PageSwitchTip(self, list[i][2]) end)
+		tab:HookScript("OnEnter", function(self)
+			if list[i].styleRow then LooksTip(self) else ns.PageSwitchTip(self, list[i][2]) end
+		end)
 	end
 	base:SetPoint("TOPLEFT", content, "TOPLEFT", 8, -(ns.FOLDER_TAB_HEIGHT + 16))
 	-- (the panel: just its top edge, a line across the page under the tabs)
