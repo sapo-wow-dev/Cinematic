@@ -516,3 +516,4 @@ Dev\TestQueueList.lua
 Dev\TestQueue.lua
 Dev\WorldViewTest.lua
 Dev\LazyPageFailTest.lua
+Dev\SearchSpeedTest.lua

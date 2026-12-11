@@ -226,9 +226,13 @@ function ns.CreateSelfTextStylePanel(kit)
 	-- login: Options.lua's lazyPages, Tools/lazy-pages-plan.md. Not indented
 	-- a step more, to keep the change small.)
 	local function MakeBody()
+	-- (Named spots and stops, its made line's slowest stretch: 120 ms in one frame from its start to
+	-- its first widget, run qa8f3, which part unknown.)
+	local Mark, Step = ns.PageBuildMark or function() end, ns.PageBuildStep or function() end
 	local stack = kit.Stack(switch, "check")
 	local rows = ns.StyleRows(kit, content, stack, Changed, "selfTextStyle", nil, { pictures = true,
 		default = function(key) return ns.DEFAULTS[key] end })
+	Mark("self text: style rows") Step(true)
 	local function PageOn() return rows.On(DB()) end
 	local function Ours() return PageOn() and (DB().selfTextBy or "ours") == "ours" end
 	page.Ours = Ours
@@ -302,11 +306,13 @@ function ns.CreateSelfTextStylePanel(kit)
 			apply = Changed },
 	}, L["Text on You"])
 	stack:Continue(lastRow, "label")
+	Mark("self text: chips and Show in") Step(true)
 
 	-- The preview -----------------------------------------------------------------
 	local preview = CreateFrame("Frame", nil, content)
 	preview:SetSize(PREVIEW_W, PREVIEW_H)
 	if ns.StyleScene then ns.StyleScene(preview) end
+	Mark("self text: preview scene") Step(true)
 	if preview.SetClipsChildren then preview:SetClipsChildren(true) end
 	stack:Add(preview, "label")
 	-- (Every control the kit holds has a Refresh: it calls them all, and a
@@ -324,6 +330,7 @@ function ns.CreateSelfTextStylePanel(kit)
 	pcall(model.SetUnit, model, "player")
 	pcall(model.SetFacing, model, math.pi)
 	page.model = model
+	Mark("self text: player model") Step(true)
 	-- (A model draws on through its page faded to 0: the off card fades the
 	-- page, and you stood under it, 2026-11-21. Hidden while anything over it
 	-- is faded out; a frame of its own watches, the model's own OnUpdate stops

@@ -1,6 +1,20 @@
 -- Frames, fonts, textures, CVars, minimap, chat frames, tooltips, Edit Mode, Settings, gamepad, files and /reload, Lua 5.1 traps, which client is which.
 return {
   {
+    id = "forever.editbox.settext-ontextchanged-next-frame",
+    area = "frames",
+    clients = { "forever" },
+    api = { "EditBox:SetText", "OnTextChanged", "SearchBoxTemplate" },
+    when = "code sets an edit box's text (a test typing for the player)",
+    rule = "EditBox:SetText on a shown SearchBoxTemplate box runs its OnTextChanged scripts (HookScript ones too) once, on the next frame, not inside the SetText call: a read straight after SetText still sees the state before. On a box hidden at the time (the settings' main search box behind its icon), SetText started nothing that a hook saw.",
+    works = { "read what the box's OnTextChanged does a frame or more after SetText (r:Sleep, a WaitFor check)" },
+    fails = { "box:SetText(x) then reading its search's state the same frame", "SetText on the hidden box: open it as the player does first (its icon's click)" },
+    status = "tested",
+    tested = "2026-12-11",
+    proof = "/cine debug searchspeed, queue q8474 (Forever 71346): OnTextChanged 0 times right after SetText, 1 time on frame 1; q3982 read the same frame (not searching); qa073 set it while hidden (no search)",
+    source = "test logs testQueue_q8474, q3982, qa073",
+  },
+  {
     id = "all.frame.onshow-children-first",
     area = "frames",
     clients = { "forever" },

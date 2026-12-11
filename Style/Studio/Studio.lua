@@ -395,7 +395,12 @@ function Studio.Body(parent, width, host)
 			y = y + (h or frame:GetHeight()) + (gap or 4)
 		end
 		-- Status: why it isn't showing.
+		-- (Named spots and stops for a page's build, its made line's slowest stretch: the editor's
+		-- 90-120 ms frame lay between its tool bar and first row, run q8474. Outside a build: return at once.)
+		local Mark, Step = ns.PageBuildMark, ns.PageBuildStep
+		if Mark then Mark("draw start") end
 		local text, kind, label, fn = Studio.Status(f, variant, part and part.id)
+		if Mark then Mark("status read") Step(true) end
 		if text then
 			self.status.text:SetText(text)
 			local red = kind == "off"
@@ -491,6 +496,7 @@ function Studio.Body(parent, width, host)
 		end
 		row.twoLines = twoLines
 		if hasVariants or (hasParts and not partTabs) then Place(row, twoLines and 52 or 22, 10) else row:Hide() end
+		if Mark then Mark("part picker") Step(true) end
 		-- The parts as tabs (the mock): each name, the picked one underlined gold; on a
 		-- variant past the first (a Smart row), a dot: green while it sets something in that
 		-- part, grey while it sets nothing there; on the first, a gold dot for your changes.
@@ -521,6 +527,8 @@ function Studio.Body(parent, width, host)
 			local DOWN = 12 -- (how far the picked tab reaches into the card)
 			local function Spot(btn) return self.host and self.host.spots and btn.part and self.host.spots[btn.part] end
 			for i, p in ipairs(parts) do
+				-- (Nameplate Style: its part cards 94 ms in one frame, run qa8f3: a stop and a spot per card.)
+				if Step then Step() Mark("a part card") end
 				local card = self.cards[i]
 				if not card then
 					card = CreateFrame("Button", nil, self)
@@ -722,6 +730,7 @@ function Studio.Body(parent, width, host)
 			local x = 0
 			local onFirst = variant == Studio.FirstVariant(f)
 			for i, p in ipairs(parts) do
+				if Step then Step() Mark("a part tab") end
 				local t = self.tabs[i]
 				if not t then
 					-- (Folder tabs, as the page's own (Options.lua's FolderTabs), the user 2026-11-25:
@@ -848,6 +857,7 @@ function Studio.Body(parent, width, host)
 			self.variantNote:Hide()
 			y = y + 6
 		end
+		if Mark then Mark("part cards and title") Step(true) end
 		-- The part's rows, by recipe: a group's name only where the part has more than one.
 		for _, r in pairs(self.rows) do r:Hide() end
 		for _, h in pairs(self.heads) do h:Hide() end
@@ -913,6 +923,11 @@ function Studio.Body(parent, width, host)
 							local r = self.rows[prop]
 							if r then r:Hide() end
 						else
+						-- (A settings page made ahead or for a search: may stop here till the next frame.
+						-- Its rows were one step of 108-151 ms on Nameplate Quick, Nameplate Auras and Cast
+						-- Bar Style, from their tool bar to the end, the user's log 2026-12-11. Outside a
+						-- build: returns at once.)
+						if Step then Step() Mark("a row") end
 						local row = self.rows[prop]
 						if not row or row.builtFor ~= f then
 							row = MakeRow(self, { prop = prop, part = part, group = group })
@@ -1288,10 +1303,13 @@ function ns.StyleEditorPage(kit, content, stack, frameId, opts)
 	host.resetB = Tool(2, L["Reset"], nil, L["Back to what each setting follows: pick how much."], function(self) host:ResetMenu(self) end, true)
 	-- (No way into the Studio window from a page: the user, 2026-11-25, "hide links to the
 	-- studio". The window's code stays; nothing opens it.)
+	local Mark, Step = ns.PageBuildMark or function() end, ns.PageBuildStep or function() end
+	Mark("tool bar made")
 	host.badge = C.Text(holder, "GameFontNormalSmall", C.AMBER)
 	host.badge:SetPoint("BOTTOMRIGHT", bar, "TOPRIGHT", 0, 4)
 	host.badge:Hide()
 	host.body = Studio.Body(holder, WIDTH, host)
+	Mark("body made") Step(true)
 	host.body:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -12)
 	-- (f.pickers, the nameplate editor (the mock, 2026-11-25): no Looks or Reset ("it's
 	-- complicated, remove copy features and reset features"); Undo and Redo as words under
@@ -1490,7 +1508,9 @@ function ns.StyleEditorPage(kit, content, stack, frameId, opts)
 			end
 		end)
 	end
+	Mark("before page keys") Step(true)
 	for _, each in ipairs(Studio.Props(f)) do
+		Step()
 		for _, v in ipairs(Studio.Variants(f)) do
 			if not onlyVariant or v.id == opts.variant then
 				local key = Studio.KeyOf(each.prop, v.id)
@@ -1506,6 +1526,7 @@ function ns.StyleEditorPage(kit, content, stack, frameId, opts)
 	-- draws only the picked part. Finding one picks its part and flashes its row.
 	-- (The editor's own words (headers, part and variant buttons, its tool bar) are left
 	-- out of the search: the markers stand for its settings, one each.)
+	Mark("page keys recorded") Step(true)
 	host.body.searchSkip, bar.searchSkip = true, true
 	-- (A drawer's editor (opts.free): none of its own; the page's editor has them.)
 	local markers = CreateFrame("Frame", nil, holder)
@@ -1516,6 +1537,7 @@ function ns.StyleEditorPage(kit, content, stack, frameId, opts)
 	markers.searchMarkers = true -- (hidden by design: the find checks look at what holds them, findcheck.lua)
 	local firstVariant = onlyVariant and opts.variant or Studio.FirstVariant(f)
 	for _, each in ipairs(Studio.Props(f)) do
+		Step()
 		local prop = each.prop
 		local key = prop.kind ~= "button" and prop.kind ~= "text" and Studio.KeyOf(prop, firstVariant)
 		local id = type(key) == "string" and key or (type(key) == "table" and type(key.key) == "string" and key.key) or nil
@@ -1545,7 +1567,11 @@ function ns.StyleEditorPage(kit, content, stack, frameId, opts)
 	else
 		stack:Add(holder, "label")
 	end
-	ns.Guard(host.Redraw, host) -- (an error drawing it: logged, the page and the ones after it still made)
+	-- (an error drawing it: logged, the page and the ones after it still made; GuardBuild: a page
+	-- made ahead or for a search may stop between its rows, Studio.Body's Draw)
+	Mark("search markers made, placed") Step(true)
+	;(ns.GuardBuild or ns.Guard)(host.Redraw, host)
+	Mark("first draw done")
 	return host
 end
 

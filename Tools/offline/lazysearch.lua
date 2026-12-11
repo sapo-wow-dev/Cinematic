@@ -19,6 +19,10 @@ local function Load(which)
 	local ns, wow = dofile("Tools/offline/load.lua")(which, "Cinematic.toc")
 	-- (Time moves 0.4 ms a call: builds stop at their budget and go on next frame.)
 	debugprofilestop = function() clock = clock + 0.4 return clock end
+	-- (And GetTime a frame's 16 ms a Tick, not the stand-in's 0: the search box reads its pages again
+	-- at most every 0.25 s while they're made.)
+	local frames = 0
+	GetTime = function() return frames * 0.016 end
 	-- (Only the frames whose update loop started after Mark(): the build's own, not the whole addon's.)
 	local before, list, sinceScan = {}, {}, 0
 	local function Mark()
@@ -30,6 +34,7 @@ local function Load(which)
 		sinceScan = 999
 	end
 	local function Tick()
+		frames = frames + 1
 		sinceScan = sinceScan + 1
 		if sinceScan > 25 then
 			sinceScan, list = 0, {}
@@ -69,8 +74,11 @@ end
 -- One phase in its own Lua state: prints "key=value" lines.
 if phase then
 	local ns, wow, Tick, Mark = Load(client)
-	if phase == "search" or phase == "searchAll" then
+	if phase == "search" or phase == "searchAll" or phase == "searchSlow" then
 		if phase == "searchAll" then ns.MakeLazyPages("test") end
+		-- (searchSlow: no rush, 3 ms a frame and one page a frame, as before 2026-12-11: the frames it
+		-- takes, against search's.)
+		if phase == "searchSlow" then ns.lazyRush = nil end
 		-- (The main search box is on the CineMode page, made on first open too
 		-- since 2026-12-03: made first, as opening the settings does.)
 		ns.MakeLazyPages("test", { { canvas = ns.settingsCanvases.CineMode } })
@@ -81,17 +89,41 @@ if phase then
 		Mark()
 		box:SetText("nameplate")
 		box._scripts.OnTextChanged(box)
-		print("searchingShown=" .. #Texts(wow, "Searching%.%.%."))
+		-- ("Searching N more pages..." since 2026-12-11, "Searching..." before.)
+		print("searchingShown=" .. #Texts(wow, "Searching"))
+		print("searchingCount=" .. #Texts(wow, "Searching %d+ more pages"))
 		print("waitingAfterFirst=" .. Waiting(ns))
-		local ticks = 0
+		-- (What's made already searched at once: matches shown while pages still wait.)
+		print("matchesAtFirst=" .. #Texts(wow, "|cffffd100.-:|r"))
+		-- (Changed: the rows shown aren't the same as before (12 at most: a count stays 12).)
+		local function Shown()
+			local texts = Texts(wow, "|cffffd100.-:|r")
+			table.sort(texts)
+			return table.concat(texts, ";")
+		end
+		local ticks, grew, last = 0, 0, Shown()
 		while ticks < 20000 do
 			Tick()
 			ticks = ticks + 1
-			if Waiting(ns) == 0 and ticks % 10 == 0 and #Texts(wow, "Searching%.%.%.") == 0 then break end
+			if ticks % 10 == 0 then
+				if Waiting(ns) > 0 then
+					local now = Shown()
+					if now ~= last then grew, last = grew + 1, now end
+				end
+				if Waiting(ns) == 0 and #Texts(wow, "Searching") == 0 then break end
+			end
 		end
 		print("ticks=" .. ticks)
+		print("grew=" .. grew)
 		print("waitingEnd=" .. Waiting(ns))
-		print("searchingEnd=" .. #Texts(wow, "Searching%.%.%."))
+		print("searchingEnd=" .. #Texts(wow, "Searching"))
+		-- (The Style editor's first draw, a guarded call: stops inside it, ns.GuardBuild.)
+		local inner = {}
+		for _, entry in ipairs(ns.lazySettingsPages or {}) do
+			if entry.job and (entry.job.innerStops or 0) > 0 then inner[#inner + 1] = entry.name end
+		end
+		table.sort(inner)
+		print("innerStops=" .. table.concat(inner, ","))
 		-- (Every match, the list scrolled through: it shows SEARCH_ROWS (12) at
 		-- once, in the order pages were made, so with more matches the first
 		-- 12 differ between pages made as needed and all made first. Retail's
@@ -197,12 +229,24 @@ end
 
 for _, each in ipairs({ "forever", "retail" }) do
 	print("== " .. each)
-	local s, all = Run("search", each), Run("searchAll", each)
+	local s, all, slow = Run("search", each), Run("searchAll", each), Run("searchSlow", each)
 	Check("the search box is there", s.box == "true")
 	Check("pages wait at the start", tonumber(s.waitingBefore or 0) > 1, s.waitingBefore)
 	Check("Searching... while they're made", tonumber(s.searchingShown or 0) == 1, s.searchingShown)
+	Check("it says how many pages are left", tonumber(s.searchingCount or 0) == 1, s.searchingCount)
 	Check("not all made in the first frame", tonumber(s.waitingAfterFirst or 0) > 0, s.waitingAfterFirst)
+	Check("matches shown at once, pages still waiting", tonumber(s.matchesAtFirst or 0) > 0, s.matchesAtFirst)
+	Check("matches added as pages are made", tonumber(s.grew or 0) > 0, s.grew)
 	Check("made over several frames", tonumber(s.ticks or 0) > 2, s.ticks)
+	-- (12 ms a frame and as many pages as fit, against 3 ms and one page: the frames waited at most
+	-- half. 2026-12-11: 560 frames, 9 s, in the user's log.)
+	Check("made in half the frames or fewer while searched", tonumber(s.ticks or 0) * 2 <= tonumber(slow.ticks or 0),
+		("%s frames, %s without the rush"):format(tostring(s.ticks), tostring(slow.ticks)))
+	Check("the same matches without the rush", slow.matchList == all.matchList)
+	-- (Nameplate Quick, Nameplate Auras, Cast Bar Style: their Style editor's rows were one 108-151 ms step
+	-- in the game, the user's log 2026-12-11. Offline they're quick, so fewer stop: at 3 ms a frame, some.)
+	Check("the Style editor's draw stops between its rows", (s.innerStops or "") ~= "" or (slow.innerStops or "") ~= "",
+		("%s; without the rush %s"):format(tostring(s.innerStops), tostring(slow.innerStops)))
 	Check("all made, Searching... gone", s.waitingEnd == "0" and s.searchingEnd == "0",
 		("%s waiting, %s shown"):format(tostring(s.waitingEnd), tostring(s.searchingEnd)))
 	Check("matches shown", tonumber(s.matches or 0) > 0, s.matches)

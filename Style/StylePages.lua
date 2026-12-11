@@ -5456,7 +5456,9 @@ function ns.StyleRows(kit, content, stack, changed, switchKey, fieldOf, panel)
 			summary:SetWordWrap(false)
 		end
 
+		if ns.PageBuildMark then ns.PageBuildMark("look panel's frame and footer") end
 		local look = not tabbed and ns.StyleRows(kit, pop, popStack, changed, switchKey, fieldOf)
+		if ns.PageBuildMark then ns.PageBuildMark("look rows kit") end
 		-- (spec.groups: tabs of the part's own in place of LOOK_GROUPS', in the
 		-- same shape. Name Style's rows: Name, Second line, Behind. 2026-11-17.)
 		for _, group in ipairs(spec.groups or LOOK_GROUPS) do
@@ -5531,6 +5533,10 @@ function ns.StyleRows(kit, content, stack, changed, switchKey, fieldOf, panel)
 					popStack:Add(kit.Label(pop, "GameFontNormal", ns.L[group[1]]), "header")
 				end
 				for _, option in ipairs(group[2]) do
+					-- (A settings page made ahead or for a search: may stop before each option, and its made
+					-- line names the slowest one. Tooltip, Bubble, Action Style: 32-84 ms in one frame from
+					-- the footer's Reset all to their first box, run qa8f3. Outside a build: return at once.)
+					if ns.PageBuildStep then ns.PageBuildStep() end
 					local made = spec[option[1]]
 					if type(made) == "function" then
 						made(lookNow)
@@ -5542,6 +5548,7 @@ function ns.StyleRows(kit, content, stack, changed, switchKey, fieldOf, panel)
 						missing:SetHeight(22)
 						missing:SetTextColor(1, 0.25, 0.25)
 					end
+					if ns.PageBuildMark then ns.PageBuildMark(option[1]) end
 				end
 			end
 		end

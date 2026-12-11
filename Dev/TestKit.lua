@@ -1315,6 +1315,34 @@ function Run:Click(text, fn, label)
 	return unpack(results)
 end
 
+-- Text put in an edit box as typing would, and back once its OnTextChanged
+-- has run: SetText's runs on the next frame, not in the call (rule
+-- forever.editbox.settext-ontextchanged-next-frame), and a box hidden then
+-- (a search box behind its icon) started nothing. Hidden: a FAIL that says
+-- so, open it as the player does first. Returns true once its OnTextChanged
+-- ran (2 s at most), false with a FAIL. (Search performance post-mortem,
+-- 2026-12-11: two runs lost to a hidden box and a same-frame read.)
+function Run:Type(box, text, label)
+	label = label or "the edit box"
+	if not (box and box.SetText) then return self:Fail(label .. ": no edit box to type in") and false end
+	if not box:IsVisible() then
+		self:Fail(label .. " is hidden: open it as the player does first (its icon, its tab), then type")
+		return false
+	end
+	box.kitTyped = 0
+	if not box.kitTypeHooked then
+		box.kitTypeHooked = true
+		box:HookScript("OnTextChanged", function(typed) if typed.kitTyped then typed.kitTyped = typed.kitTyped + 1 end end)
+	end
+	box:SetText(text)
+	local by = GetTime() + 2
+	self:WaitFor(nil, { check = function() return (box.kitTyped > 0 or GetTime() >= by) and true or nil end })
+	local ran = box.kitTyped > 0
+	box.kitTyped = nil
+	if not ran then self:Fail(("%s: %q typed, its OnTextChanged never ran in 2 s"):format(label, tostring(text))) end
+	return ran
+end
+
 -- Skip step: the step's wait or sleep dropped, a SKIP, on to the next one.
 function Run:SkipStep()
 	if self.stopped or not self.step then return end

@@ -2035,6 +2035,11 @@ ns.lazySettingsPages = lazyPages.waiting -- (each { name, made, Make }: /cine de
 -- widget makers) once BUDGET ms are spent, resumed the next frame. Opened,
 -- searched or read meanwhile: finished there and then. (Waits out fights.)
 lazyPages.BUDGET = 3
+-- While a search waits on them, the settings open: 12 ms a frame and as many
+-- pages as fit (ns.MakeLazyPagesSoon's rush). At 3 ms, one page a frame, the
+-- 96 a search needed took 9 s of "Searching..." for 3.1 s of work (560
+-- frames, the user's log, 2026-12-11).
+lazyPages.RUSH = 12
 -- Time and garbage between a build's steps, for the profiler: a timed call
 -- around a stop would count the frames between as its own (Profiler.lua).
 lazyPages.pause = { ms = 0, kb = 0 }
@@ -2042,9 +2047,12 @@ ns.pageBuildPause = lazyPages.pause
 -- (now: stop whatever was spent, for a heavy part next: a builder's own body.)
 function ns.PageBuildStep(now)
 	local job = lazyPages.job
-	if not job or job.finishing or coroutine.running() ~= job.co then return end
+	if not job or job.finishing then return end
+	local running = coroutine.running()
+	if running ~= job.co and (not running or running ~= job.inner) then return end
 	local spent = debugprofilestop() - job.resumed
-	if spent < (now and 0.5 or lazyPages.BUDGET) then return end
+	-- (frameBudget: what's left of a rush's frame, MakeLazyPagesSoon.)
+	if spent < (now and 0.5 or lazyPages.frameBudget or lazyPages.BUDGET) then return end
 	-- (Only with no C between here and the build: in Lua 5.1 a yield across a
 	-- pcall, an OnShow or a sort errors. Such a spot: the next few skip the look.)
 	if job.skipLooks > 0 and not now then
@@ -2063,6 +2071,51 @@ function ns.PageBuildStep(now)
 	end
 	job.stopAt = lazyPages.Where(stack)
 	coroutine.yield()
+end
+-- A named spot in a page's build, for its made line: the slowest stretch
+-- between two spots (or a resume and a spot) without a stop between. Not in
+-- a build: returns at once. (Spots in the Style editor, 2026-12-11: its 90-120
+-- ms frame lay between its tool bar and first row, which part unknown.)
+function ns.PageBuildMark(label)
+	local job = lazyPages.job
+	if not job then return end
+	local running = coroutine.running()
+	if running ~= job.co and (not running or running ~= job.inner) then return end
+	local now = debugprofilestop()
+	if job.markAt then
+		local gap = now - job.markAt
+		if gap > (job.markGap or 0) then job.markGap, job.markFrom, job.markTo = gap, job.markLabel, label end
+	end
+	job.markAt, job.markLabel = now, label
+end
+-- ns.Guard(fn, ...), but a page build may still stop inside fn: a pcall in
+-- between is C, so a stop there was always skipped (the Style editor's first
+-- draw, ns.StyleEditorPage: 108-151 ms in one frame, 2026-12-11). In a build:
+-- fn in a coroutine of its own (its errors caught by resume, as Guard's), the
+-- build stopping each time it does. Not in one: ns.Guard. (One coroutine per
+-- call in a build, ~1 KB; outside, nothing more than Guard.)
+function ns.GuardBuild(fn, ...)
+	local job = lazyPages.job
+	if not fn then return end
+	if not job or job.finishing or job.inner or coroutine.running() ~= job.co then return ns.Guard(fn, ...) end
+	-- (Its own yield below crosses what's between here and the build: no C
+	-- there (a pcall, an OnShow), as PageBuildStep's look; else Guard's way.)
+	local stack = (debugstack and ns.Stack(2, 100, 100))
+		or (debug and debug.traceback and debug.traceback()) or "[C]"
+	if stack == "" or stack:find("[C]", 1, true) then return ns.Guard(fn, ...) end
+	local co = coroutine.create(fn)
+	job.inner = co
+	local ok, err = coroutine.resume(co, ...)
+	while ok and coroutine.status(co) ~= "dead" do
+		job.innerStops = (job.innerStops or 0) + 1 -- (the log's made line, lazysearch.lua)
+		coroutine.yield() -- (the build's own stop: the next frame, or at once if finishing)
+		ok, err = coroutine.resume(co)
+	end
+	job.inner = nil
+	if not ok then
+		local okStack, stack = pcall(debugstack, co, 0, 30, 30)
+		pcall(ns.ReportError, err, okStack and stack or nil, true)
+	end
 end
 -- Where a build stopped, for the log: its first few file:line spots, the
 -- innermost first (the profiler's own wrappers left out).
@@ -2116,6 +2169,7 @@ function lazyPages.Run(job, finishing)
 		end
 		local from = job.stopAt or "the start"
 		job.resumed = debugprofilestop()
+		job.markAt, job.markLabel = job.resumed, "resumed" -- (ns.PageBuildMark: no stretch across frames)
 		local ok, err = lazyPages.OffNav(job.canvas, coroutine.resume, job.co)
 		local spent = debugprofilestop() - job.resumed
 		job.work, job.steps = job.work + spent, job.steps + 1
@@ -2139,7 +2193,11 @@ function lazyPages.Run(job, finishing)
 						job.finishing and ", finished at once" or "", job.longest,
 						tostring(job.longestFrom), tostring(job.longestTo),
 						job.blocked > 0 and (", %d stops skipped (C in the way, first at %s)")
-							:format(job.blocked, tostring(job.blockedAt)) or ""))
+							:format(job.blocked, tostring(job.blockedAt)) or "")
+					.. (job.innerStops and (", %d stops in guarded draws"):format(job.innerStops) or "")
+					.. (job.markGap and (", slowest marked stretch %.1f ms (%s to %s)"):format(job.markGap,
+						tostring(job.markFrom), tostring(job.markTo)) or "")
+					.. (lazyPages.rushing and ", rushed" or ""))
 			end
 			return true
 		end
@@ -2156,8 +2214,9 @@ function lazyPages.Start(name, build, why, canvas)
 	-- under it, Profiler.lua.)
 	-- (Waits while /cine debug loops measures: its own time, 0.25 ms a frame
 	-- over the 20 seconds, swamped the loops it was measuring, 2026-11-20.)
+	-- (A rush runs it from its own frame, MakeLazyPagesSoon: not twice a frame.)
 	local function Step()
-		if InCombatLockdown() or ns.loopAudit then return end
+		if InCombatLockdown() or ns.loopAudit or lazyPages.rushing then return end
 		lazyPages.Run(job)
 	end
 	ns.SetOnUpdate(lazyPages.stepper, ns.Profiled and ns.Profiled("Settings page made ahead", Step) or Step)
@@ -2422,45 +2481,93 @@ end
 -- Makes them a few ms a frame (no one long freeze, 2026-11-22: the search with
 -- most pages made on first open), then done(), and returns true. With nothing
 -- waiting, or in a fight (made at once): false, and done isn't called (go on).
+-- opts.rush: ms a frame, as many pages as fit (someone waits: the search);
+-- opts.progress(entry): each page made, as it's done.
 local soon = { calls = {} }
-function ns.MakeLazyPagesSoon(why, pages, done)
+-- (The page a call started, made now: told. Its job still running: not yet.)
+function soon.Progress(call)
+	local entry = call.current
+	if not entry or (entry.job and lazyPages.job == entry.job) then return end
+	call.current = nil
+	if call.progress then ns.Guard(call.progress, entry) end
+end
+-- (Once a frame while calls wait: the first call's pages, one at a time.)
+function soon.Step()
+	local call = soon.calls[1]
+	if not call then
+		lazyPages.rushing = nil
+		ns.SetOnUpdate(soon.frame, nil)
+		return
+	end
+	local fight = InCombatLockdown()
+	local rush = not fight and not ns.loopAudit and call.rush or nil
+	lazyPages.rushing = rush and true or nil
+	local start = debugprofilestop()
+	repeat
+		local job = lazyPages.job
+		if job then
+			if fight then
+				lazyPages.Run(job, true) -- (a fight: finished at once)
+			elseif rush then
+				local left = rush - (debugprofilestop() - start)
+				if left < 1 then return end
+				lazyPages.frameBudget = left
+				local ok, err = pcall(lazyPages.Run, job)
+				lazyPages.frameBudget = nil
+				if not ok then error(err, 0) end
+				if lazyPages.job == job then return end -- (stopped at the frame's end: on next frame)
+			else
+				return -- (one at a time: lazyPages.stepper runs it)
+			end
+		end
+		soon.Progress(call)
+		local nextOne = lazyPages.Waiting(call.pages)[1]
+		if not nextOne then
+			table.remove(soon.calls, 1)
+			if call.done then ns.Guard(call.done) end
+			return
+		end
+		call.current = nextOne
+		if fight then nextOne.Make(call.why) else nextOne.Make(call.why, true) end
+	until not rush or debugprofilestop() - start >= rush
+end
+function ns.MakeLazyPagesSoon(why, pages, done, opts)
 	if #lazyPages.Waiting(pages) == 0 and not lazyPages.job then return false end
 	if InCombatLockdown() then
 		ns.MakeLazyPages(why, pages)
 		return false
 	end
-	soon.calls[#soon.calls + 1] = { why = why, pages = pages, done = done }
+	soon.calls[#soon.calls + 1] = { why = why, pages = pages, done = done,
+		rush = opts and opts.rush, progress = opts and opts.progress }
 	soon.frame = soon.frame or CreateFrame("Frame")
-	ns.SetOnUpdate(soon.frame, function()
-		if lazyPages.job then -- (one at a time: lazyPages.stepper runs it; a fight: finished at once)
-			if InCombatLockdown() then lazyPages.Run(lazyPages.job, true) end
-			return
-		end
-		local call = soon.calls[1]
-		if not call then
-			ns.SetOnUpdate(soon.frame, nil)
-			return
-		end
-		local nextOne = lazyPages.Waiting(call.pages)[1]
-		if nextOne then
-			if InCombatLockdown() then nextOne.Make(call.why) else nextOne.Make(call.why, true) end
-			return
-		end
-		table.remove(soon.calls, 1)
-		if call.done then ns.Guard(call.done) end
-	end)
+	soon.run = soon.run or (ns.Profiled and ns.Profiled("Settings pages made for a search", soon.Step)) or soon.Step
+	ns.SetOnUpdate(soon.frame, soon.run)
 	return true
 end
-ns.searchPrepare[#ns.searchPrepare + 1] = function(pages) ns.MakeLazyPages("search", pages) end
+-- (The pages still waiting for pages (all: nil), for the search's "Searching N more pages".)
+function ns.LazyPagesWaiting(pages) return #lazyPages.Waiting(pages) end
+ns.lazyRush = lazyPages.RUSH
+-- (Left out of a partial index, BuildSearchIndex's opts.partial: the search
+-- shows what's made so far while the rest is made.)
+lazyPages.searchPrepare = function(pages) ns.MakeLazyPages("search", pages) end
+ns.searchPrepare[#ns.searchPrepare + 1] = lazyPages.searchPrepare
 -- What's new pages (WhatsNew.lua): their notes name every feature, so a match
 -- there comes after every other (/cine find heal vision opened New Features
 -- on its "Heal Vision" line, 2026-11-23).
 local NEWS_PAGES = { ["New features"] = true, ["All changes"] = true }
-local function BuildSearchIndex(pages)
-	Refresh() -- (slider titles and some rows are only filled in on refresh)
-	for _, prepare in ipairs(ns.searchPrepare) do prepare(pages) end
+-- opts.partial: no page made for it, only what's made read (the search box
+-- while they're made); opts.quick: no refresh or prepare (a page just made,
+-- read again); opts.named: page names count (default: more than one page).
+local function BuildSearchIndex(pages, opts)
+	if not (opts and opts.quick) then
+		Refresh() -- (slider titles and some rows are only filled in on refresh)
+		for _, prepare in ipairs(ns.searchPrepare) do
+			if not (opts and opts.partial and prepare == lazyPages.searchPrepare) then prepare(pages) end
+		end
+	end
 	local entries, keyed = {}, {}
 	local named = not pages or #pages > 1 -- (pages to pick among: their names count too)
+	if opts and opts.named ~= nil then named = opts.named end
 	for _, page in ipairs(pages or searchPages) do
 		local seen = {}
 		-- (frame: the control the text is on, for its kind and setting in the
@@ -2542,7 +2649,8 @@ local function BuildSearchIndex(pages)
 				walk(child, buried)
 			end
 		end
-		walk(page.canvas.content)
+		-- (A page not made yet may have no content: a partial index.)
+		if page.canvas.content then walk(page.canvas.content) end
 		-- Every id on the page, shown or not (another tab's, a closed block's,
 		-- a row's inside a labeled line, a part's own switch): /cine find
 		-- reaches them all and opens what holds them (ShowMatch). Before, 278
@@ -2578,7 +2686,7 @@ local function BuildSearchIndex(pages)
 			end
 			for _, child in ipairs({ frame:GetChildren() }) do keyWalk(child) end
 		end
-		keyWalk(page.canvas.content)
+		if page.canvas.content then keyWalk(page.canvas.content) end
 		-- (The page's Enable switch: its checkbox is hidden, the switch drawn
 		-- in the page's header (RegisterPageSwitch), so the walk above never
 		-- reaches it and /cine find handleSwing found nothing, 2026-11-16.)
@@ -2946,6 +3054,11 @@ local function CreateSearch(canvas, parent, pages)
 
 	local rows, matches, index = {}, {}, nil
 	local searching = false -- (pages still being made for it: ns.MakeLazyPagesSoon)
+	-- (Meanwhile: the index of what's made, its matches shown at once and again
+	-- as pages are made. { byPage = page's entries, entries, left = pages to
+	-- make, dirty = pages made since, at = when last read }. 2026-12-11: 9 s of
+	-- "Searching..." with nothing shown, the user's log.)
+	local partial
 	local function Row(i)
 		if rows[i] then return rows[i] end
 		local row = CreateFrame("Button", nil, list)
@@ -2984,11 +3097,15 @@ local function CreateSearch(canvas, parent, pages)
 		end
 		local lines = shown
 		local below = #matches - offset - shown
-		if #matches == 0 or below > 0 then
+		if #matches == 0 or below > 0 or searching then
 			lines = lines + 1
 			local row = Row(lines)
 			row.entry = nil
-			row.text:SetText(searching and L["|cff808080Searching...|r"] or #matches == 0 and L["|cff808080Nothing found|r"] or
+			-- (Pages still being made: what's found so far above, more coming.)
+			row.text:SetText(searching and (partial and partial.left > 0
+					and ("|cff808080" .. L["Searching %d more pages..."]:format(partial.left) .. "|r")
+					or L["|cff808080Searching...|r"])
+				or #matches == 0 and L["|cff808080Nothing found|r"] or
 				("|cff808080" .. L["Scroll for %d more"]:format(below) .. "|r"))
 			row:Show()
 		end
@@ -3001,21 +3118,86 @@ local function CreateSearch(canvas, parent, pages)
 		Draw()
 	end)
 
-	local function Update()
+	-- The partial index's pages put together again, in the pages' order (a
+	-- new table: SearchRank prepares each index once).
+	local function Combine()
+		local entries = {}
+		for _, each in ipairs(pages or searchPages) do
+			for _, entry in ipairs(partial.byPage[each] or {}) do
+				entry.order = #entries
+				entries[#entries + 1] = entry
+			end
+		end
+		partial.entries = entries
+	end
+	-- (Read again: the pages given, or every page; each page's entries apart.)
+	local function ReadPages(list, opts)
+		for _, each in ipairs(list) do partial.byPage[each] = nil end
+		for _, entry in ipairs((BuildSearchIndex(list, opts))) do
+			local own = partial.byPage[entry.page]
+			if not own then
+				own = {}
+				partial.byPage[entry.page] = own
+			end
+			own[#own + 1] = entry
+		end
+		Combine()
+		partial.at = GetTime()
+	end
+	-- (Which search page a made page is on: its canvas, or one it's inside, a tab's.)
+	local function PageFor(made)
+		while made do
+			for _, each in ipairs(pages or searchPages) do
+				if each.canvas == made then return each end
+			end
+			made = made.GetParent and made:GetParent() or nil
+		end
+	end
+	local Update
+	-- A page made: read again, at most every quarter second (the rest at the
+	-- next, or the full index at the end).
+	local function Progressed(entry)
+		if not partial then return end
+		partial.left = ns.LazyPagesWaiting(pages)
+		local page = PageFor(entry.canvas)
+		if page then partial.dirty[page] = true end
+		if not list:IsShown() or GetTime() - partial.at < 0.25 then
+			if list:IsShown() then Draw() end -- (the count)
+			return
+		end
+		local dirty = {}
+		for each in pairs(partial.dirty) do dirty[#dirty + 1] = each end
+		partial.dirty = {}
+		if #dirty > 0 then ReadPages(dirty, { partial = true, quick = true, named = named }) end
+		Update()
+	end
+	local enterWhenDone = false
+	local Enter
+	function Update()
 		local query = (box:GetText() or ""):match("^%s*(.-)%s*$")
 		if query == "" then
 			list:Hide()
 			return
 		end
 		if not index and not searching then
-			-- (Pages made on first open: made first, a few ms a frame, "Searching..." meanwhile.)
+			-- (Pages made on first open: made first, 12 ms a frame; what's made
+			-- searched meanwhile, "Searching N more pages..." under it.)
 			searching = ns.MakeLazyPagesSoon("search", pages, function()
-				searching = false
+				searching, partial = false, nil
 				if list:IsShown() then Update() end
-			end)
+				if enterWhenDone then
+					enterWhenDone = false
+					Enter()
+				end
+			end, { rush = ns.lazyRush, progress = Progressed })
+			if searching then
+				partial = { byPage = {}, dirty = {}, left = ns.LazyPagesWaiting(pages), at = 0 }
+				ReadPages(pages or searchPages, { partial = true, named = named })
+			end
 		end
 		if searching then
-			matches, offset = {}, 0
+			matches = SearchMatches(partial.entries, query)
+			offset = 0
 			Draw()
 			list:Show()
 			return
@@ -3034,11 +3216,15 @@ local function CreateSearch(canvas, parent, pages)
 		index = nil
 		Update()
 	end)
-	box:HookScript("OnEnterPressed", function(self)
-		self:ClearFocus()
-		-- (The main box: every match in the results window, UI/Find.lua, to
-		-- pick from. A page's or hub's own box: its best, as before.)
-		local query = (self:GetText() or ""):match("^%s*(.-)%s*$")
+	-- (The main box: every match in the results window, UI/Find.lua, to
+	-- pick from. A page's or hub's own box: its best, as before. Pages still
+	-- being made: once they are, on every page.)
+	function Enter()
+		local query = (box:GetText() or ""):match("^%s*(.-)%s*$")
+		if searching and query ~= "" then
+			enterWhenDone = true
+			return
+		end
 		if not page and query ~= "" and ns.ShowFindResults and index then
 			list:Hide()
 			ns.ShowFindResults(query, matches)
@@ -3046,12 +3232,22 @@ local function CreateSearch(canvas, parent, pages)
 			list:Hide()
 			ShowMatch(matches[1], page)
 		end
+	end
+	box:HookScript("OnEnterPressed", function(self)
+		self:ClearFocus()
+		Enter()
 	end)
 	box:HookScript("OnEscapePressed", function(self)
 		self:SetText("")
 		self:ClearFocus()
 	end)
 	canvas:HookScript("OnHide", function() list:Hide() end)
+	-- (For Dev/SearchSpeedTest.lua: still making pages, matches shown, pages
+	-- left, the best match's text, the list. No table made.)
+	box.SearchState = function()
+		local best = matches[1]
+		return searching, #matches, partial and partial.left or 0, best and (best.title or best.text), list
+	end
 	return box
 end
 
