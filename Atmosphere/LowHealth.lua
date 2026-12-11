@@ -4220,7 +4220,9 @@ function ns.CreateVitalsVisionPanel(kit)
 		tabbed.Finish(breathTab)
 		local n = #order + 1
 		order[n], keys[n], masters[n] = breathTab, ns.VITALS_BREATH_TAB, "lowHealth"
-		list[n] = { L["Breath"], L["Under water, as your breath runs out, the edges close in. Right-click the tab to turn it on."] }
+		-- (No "Right-click the tab to turn it on": on for new installs since 9dcde1e9;
+		-- the tab's own On/Off line says what a right-click does. Checkup 2026-12-11.)
+		list[n] = { L["Breath"], L["Under water, as your breath runs out, the edges close in."] }
 		modes[breathTab] = "breath"
 	end
 	-- (The preview's mode follows the tab picked: Layout runs on each pick.)
