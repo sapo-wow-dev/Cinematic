@@ -1234,12 +1234,16 @@ local function Answered(yes)
 		ns.db.shoulderCam = false
 	end
 	ns.ApplyShoulderCam()
+	-- (Head Sway waits on the notice: accepted, it owes a reload now.)
+	if ns.CheckHeadSwayReload then ns.CheckHeadSwayReload() end
 	if ns.RefreshOptions then ns.RefreshOptions() end
 end
 -- The question answered yes without it: the welcome window's Shoulder Cam
 -- card and its See it first test say why on themselves (Welcome.lua).
 function ns.ShoulderCamAgree()
 	if ns.db then ns.db.shoulderCamNoticed = true end
+	-- (Head Sway waits on the notice: accepted, it owes a reload now.)
+	if ns.CheckHeadSwayReload then ns.CheckHeadSwayReload() end
 	if asking then
 		if ns.HidePopup then ns.HidePopup("CINEMATIC_SHOULDER_NOTICE") end
 		asking = nil
@@ -6059,6 +6063,11 @@ function ns.CreateShoulderCamPanel(kit)
 				text = L["1 setting changed: it applies after a reload or your next login."]
 			elseif type(how) == "number" then
 				text = L["%d settings changed: they apply after a reload or your next login."]:format(how)
+			elseif not owed and not ns.db.shoulderCamNoticed and ns.PageSetting(HEAD_SWAY_TAB_KEY) then
+				-- (Nothing written till the Shoulder Cam's notice is accepted: say
+				-- so, not "changes apply after a reload". Checkup 2026-12-11, card
+				-- Tools/audits/2026-12-11-head-sway-notice-line.md.)
+				text = L["Head Sway starts once you accept the Shoulder Cam's notice."]
 			elseif not owed and HeadSwayWanted() == "dynamiccam" then
 				-- (Nothing written: say why, not "changes apply after a
 				-- reload", which they never would. Review 2026-12-11.)
