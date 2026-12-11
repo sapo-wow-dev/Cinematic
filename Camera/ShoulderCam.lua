@@ -5584,8 +5584,19 @@ function ns.CreateShoulderCamPanel(kit)
 	ns.shoulderCamPage = { hosts = tabHosts, Pick = PickTab, TURNING_TAB = TURNING_TAB, CALIBRATE_TAB = calibrateTab }
 	local stack = kit.Stack(switch, "check", true)
 
-	-- Position first (the user, 2026-12-09: "the 1st two things a person sees
-	-- is vertical offset and horizontal offset"), Show in under it.
+	-- Show in first (the user, 2026-12-11: "can we put the show in row at the
+	-- top?"), then Position (2026-12-09: "the 1st two things a person sees is
+	-- vertical offset and horizontal offset").
+	local header = stack:Header(content, L["Show in"])
+	local lastRow = ns.ShowTable(content, header, {
+		opts = { quiet = true, cam = true, anyFight = true }, underHeader = true,
+		{ key = ROW_KEY, label = L["Shoulder Cam"], alwaysKey = "shoulderCamAlways",
+			alwaysOn = function() return ns.GetDB().shoulderCamAlways end,
+			setAlways = function(value) ns.GetDB().shoulderCamAlways = value ns.ApplyShoulderCam() end,
+			alwaysTip = L["Over your shoulder everywhere, so the other columns don't matter."],
+			apply = ns.ApplyShoulderCam },
+	}, L["Shoulder Cam"])
+	stack:Continue(lastRow, "label")
 	-- (Horizontal offset: Side on screen till 2026-12-09, Spot before that;
 	-- Vertical offset: Height on screen. The settings keep their names.)
 	-- Each applies as it's dragged (ns.ApplyShoulderCam: the driver woken, the
@@ -5713,17 +5724,6 @@ function ns.CreateShoulderCamPanel(kit)
 		L["%d yards"], nil, OffsetChanged), "slider")
 	kit.Tooltip(spotFarAt, L["The camera distance where you reach Horizontal offset zoomed out. Between 5 yards and this distance, you slide from Horizontal offset to Horizontal offset zoomed out."])
 	kit.GreyUnless(spotFarAt, IfOn)
-
-	local header = stack:Header(content, L["Show in"])
-	local lastRow = ns.ShowTable(content, header, {
-		opts = { quiet = true, cam = true, anyFight = true }, underHeader = true,
-		{ key = ROW_KEY, label = L["Shoulder Cam"], alwaysKey = "shoulderCamAlways",
-			alwaysOn = function() return ns.GetDB().shoulderCamAlways end,
-			setAlways = function(value) ns.GetDB().shoulderCamAlways = value ns.ApplyShoulderCam() end,
-			alwaysTip = L["Over your shoulder everywhere, so the other columns don't matter."],
-			apply = ns.ApplyShoulderCam },
-	}, L["Shoulder Cam"])
-	stack:Continue(lastRow, "label")
 
 	stack:Header(content, L["Timing"])
 	local swapTime = stack:Add(kit.Slider(content, "shoulderCamSwapTime", L["Swap takes"], 0, 3, 0.1,
