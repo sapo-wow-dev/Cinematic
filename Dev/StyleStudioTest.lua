@@ -914,6 +914,30 @@ ns.TestKit.Define({
 					else
 						r:Log(name .. ": its tab row not found from the editor")
 					end
+					-- (The first row (Show, Icons, Style) folder tabs as on every other page, only the row
+					-- of looks pills; and no solid ground of its own under the page: the user 2026-12-11
+					-- "i dont like that the tab on this page is different", "why does this page have a
+					-- background?" ... "remove both". A folder tab has its top line (tab.top).)
+					if page and page.lookTabs and page.pageTabs then
+						local inLooks, notFolder, firstRow = {}, {}, 0
+						for _, each in ipairs(page.lookTabs) do inLooks[each] = true end
+						for _, each in ipairs(page.pageTabs.frames or {}) do
+							if not inLooks[each] and each:IsVisible() then
+								firstRow = firstRow + 1
+								if not each.top or each.themeSliceCorner then
+									notFolder[#notFolder + 1] = tostring(each.GetText and each:GetText() or "?")
+								end
+							end
+						end
+						r:Verdict(firstRow > 0 and #notFolder == 0, ("%s: Show, Icons and Style as folder tabs (%d shown%s)")
+							:format(name, firstRow, #notFolder > 0 and (", pills: " .. table.concat(notFolder, ", ")) or ""))
+						local pageCanvas = page:GetParent() and page:GetParent():GetParent()
+						r:Verdict(not (pageCanvas and pageCanvas.mockSolid) and not (page.pageTabs.panel and page.pageTabs.panel.mockSolid),
+							name .. ": no solid ground of its own under the page (the game's window shows)")
+						-- (Shot with no backing (no behind=: that draws a dark box of its own), the one
+						-- the user looks at for the background, once: Layout's, their screenshot's tab.)
+						if frameId == "platelayout" then r:Shot("Nameplates > Style > Layout, no backing") end
+					end
 					r:Verdict(pl and cl and (pr - pl) >= (cr - cl) - 60, ("%s: the stage across the page (%d of %d wide)")
 						:format(name, N(pr and pr - pl), N(cr and cr - cl)))
 					r:Verdict(pt and math.abs((pt - pb) / preview:GetEffectiveScale() - ns.LOOK_C_STAGE_H) <= 2,
