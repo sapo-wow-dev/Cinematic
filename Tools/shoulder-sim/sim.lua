@@ -14,13 +14,31 @@
 -- everything hung off the PRD on the screen's bottom, the portraits too, so
 -- protected in fights).
 --
+-- Vertical offset's tilt (dynamic pitch) since 2026-12-10, from the engine
+-- rules (tilt.lua): your height on screen, each sample's last column, and
+-- checks for a stutter or a jump in it as you turn it on, one of our cameras
+-- starts and ends, and a flight path. Two runs of tilt.lua's own:
+--   camstart[-retail][+hundredths] <out.json> [ShoulderCam.lua]: the real idle
+--     camera (camera-sim's world.lua) starting and ending, a flight path, a
+--     fresh turn-on; +hundredths: the pad as runs q5c34/qbef3 wrote it.
+--   replay <out.json> <log>...: a test log's pad and offset through the model.
+--
 -- GUESSES, each to be replaced by a measured number (Tools/shoulder-test-plan.md):
 -- GAME.mountScale and GAME.tallScale. Measured (Run 3): the ease, and that the
 -- screen shift goes as offset / distance at the field of view.
--- Not modelled: walls, the pivot, head movement, dynamic pitch.
+-- Not modelled: walls, the pivot, head movement; the tilt's own (tilt.lua's header).
 -- luacheck: ignore 111 121 122 (it stands in for the game's functions on purpose)
 local variant, outPath, savedPath = ...
 variant = variant or "page"
+if variant:find("^camall") then
+	return dofile("Tools/shoulder-sim/tilt.lua").Camall(variant, outPath)
+elseif variant:find("^camstart") then
+	return dofile("Tools/shoulder-sim/tilt.lua").Camstart(variant, outPath, savedPath)
+elseif variant == "replay" then
+	local logs = { savedPath, select(4, ...) }
+	return dofile("Tools/shoulder-sim/tilt.lua").Replay(outPath, logs)
+end
+local Tilt = dofile("Tools/shoulder-sim/tilt.lua")
 
 package.path = "Tools/offline/?.lua;" .. package.path
 local wow = dofile("Tools/offline/wow.lua")
@@ -41,7 +59,8 @@ local UI_WIDTH, UI_HEIGHT = 1707, 960
 GetTime = function() return now end
 local timers = {}
 C_Timer.After = function(secs, fn) timers[#timers + 1] = { at = now + secs, fn = fn } end
-local cvars = { [SHOULDER] = "0.000000", [CENTERED] = "1", CameraReduceUnexpectedMovement = "1", cameraFov = "90", test_cameraHeadMovementStrength = "0" }
+local cvars = { [SHOULDER] = "0.000000", [CENTERED] = "1", CameraReduceUnexpectedMovement = "1", cameraFov = "90", test_cameraHeadMovementStrength = "0",
+	test_cameraDynamicPitch = "0", test_cameraDynamicPitchBaseFovPad = "0.400000" }
 local writes = { total = 0, popups = 0 }
 local accepted, stopped = false, false
 local notices = 0
@@ -87,7 +106,7 @@ debugstack = debugstack or function() return "" end
 -- The camera: distance, and the offset the game eases to. It goes by the
 -- setting scaled by what you're standing as or riding (GAME), and is ignored
 -- while Keep Character Centered is on.
-local cam = { zoom = 12, goal = 12, offset = 0 }
+local cam = { zoom = 12, goal = 12, offset = 0, tilt = Tilt.New(0.4, false), height = 0, lift = 0 }
 GetCameraZoom = function() return cam.zoom end
 CameraZoomIn = function(yards) cam.goal = cam.goal - (yards or 0) end
 CameraZoomOut = function(yards) cam.goal = cam.goal + (yards or 0) end
@@ -105,6 +124,11 @@ local function MoveCamera(dt)
 	-- (cams: a flight path's mount is a model too, its factor a guess like a mount's.)
 	if me.taxi and variant:find("^cams") then want = want * GAME.mountScale end
 	cam.offset = cam.offset + (want - cam.offset) * math.min(1, dt * GAME.ease)
+	-- Your height on screen: the game's tilt (tilt.lua, from the engine rules),
+	-- each write gliding, a zoom moving it at once. (lift: the tilt's own part.)
+	cam.height = Tilt.Step(cam.tilt, dt, tonumber(cvars.test_cameraDynamicPitchBaseFovPad) or 0.4,
+		(tonumber(cvars.test_cameraDynamicPitch) or 0) ~= 0, cam.goal, cam.zoom)
+	cam.lift = cam.height - Tilt.OffHeight(cam.zoom)
 end
 -- Where you really are on screen: -1 left edge, 1 right edge.
 local function YouOnScreen()
@@ -322,7 +346,8 @@ local function Tick()
 		if off > hud.worst then hud.worst, hud.worstName = off, f.name end
 	end
 	samples[#samples + 1] = { now - 100, tonumber(cvars[SHOULDER]) or 0, cam.offset, cam.zoom, YouOnScreen(),
-		Share(bar, home.bar), Share(prd, home.prd), me.mounted and 1 or 0, ns.ShoulderBlendShare and ns.ShoulderBlendShare() or 1 }
+		Share(bar, home.bar), Share(prd, home.prd), me.mounted and 1 or 0, ns.ShoulderBlendShare and ns.ShoulderBlendShare() or 1,
+		cam.height, cam.lift }
 end
 
 local function Wait(secs)
@@ -729,6 +754,27 @@ if variant == "hud" then
 	Check("Swing timers and cooldowns moved with it", hud.worst < 0.01,
 		("%.2f UI units off at worst (%s)"):format(hud.worst, hud.worstName))
 end
+-- Vertical offset's tilt: your height on screen with no stutter (a stop of
+-- over 0.15 s in an ease, then a move) and no jump (a tick past 0.04 of half
+-- the screen), tilt.lua's check, through the turn-on, our camera's pause and
+-- its end, and a flight path. (The stand-in camera here; camstart plays the
+-- real idle camera.)
+if variant ~= "sweep" and not variant:find("^cams") then
+	local rows = {}
+	for _, row in ipairs(samples) do rows[#rows + 1] = { t = row[1], x = row[5], y = row[10] } end
+	local function At(label)
+		for i, s in ipairs(segments) do
+			if s.label == label then return s.t, segments[i + 1] and segments[i + 1].t end
+		end
+	end
+	for _, label in ipairs({ "Turned on", "Standing-still camera", "It ends", "Flight path" }) do
+		local t0, t1 = At(label)
+		if t0 then
+			local r = Tilt.Smoothness(rows, t0, t1 or t0 + 3)
+			Check("Your height smooth: " .. label, r and not r.jump and not r.stutter, Tilt.Describe(r))
+		end
+	end
+end
 local errors = 0
 for _, e in ipairs(events) do if e.kind == "error" then errors = errors + 1 end end
 Check("No errors", errors == 0, errors .. " errors")
@@ -780,7 +826,7 @@ end
 local out = { variant = variant, tick = TICK, events = events, segments = segments, samples = samples, checks = checks,
 	writes = writes.total, popups = writes.popups, missMean = count > 0 and sum / count or 0, missWorst = worst,
 	missWorstAt = worstAt, guesses = GAME, spot = ns.db.shoulderCamSpot, side = ns.db.shoulderCamSide,
-	columns = { "t", "setting", "offset", "zoom", "you", "bar", "prd", "mounted" }, cams = camStats }
+	columns = { "t", "setting", "offset", "zoom", "you", "bar", "prd", "mounted", "blend", "height", "lift" }, cams = camStats }
 local file = assert(io.open(outPath or ("shoulder-sim-" .. variant .. ".json"), "wb"))
 file:write(Encode(out))
 file:close()

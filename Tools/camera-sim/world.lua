@@ -267,7 +267,10 @@ return function(client, opts)
 	for line in io.lines(toc) do
 		line = line:gsub(string.char(13), "")
 		if line ~= "" and not line:find("^#") then
-			local chunk, err = loadfile((line:gsub("\\", "/")))
+			-- (opts.files: a file loaded from elsewhere in its place, as
+			-- Tools/shoulder-sim's tilt runs load an older ShoulderCam.lua.)
+			local path = line:gsub("\\", "/")
+			local chunk, err = loadfile(opts.files and opts.files[path] or path)
 			if chunk then
 				local ok, runErr = pcall(chunk, addon, ns)
 				if not ok then W.Error("load " .. line, runErr) end

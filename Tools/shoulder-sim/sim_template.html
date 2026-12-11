@@ -101,6 +101,7 @@ dd { margin: 0; font: 500 13px var(--mono); font-variant-numeric: tabular-nums; 
         <dt>Game's offset</dt><dd id="r-off"></dd>
         <dt>Distance</dt><dd id="r-zoom"></dd>
         <dt>You on screen</dt><dd id="r-you"></dd>
+        <dt>Tilt's height</dt><dd id="r-lift"></dd>
         <dt>Cast bar</dt><dd id="r-bar"></dd>
       </dl>
     </div>
@@ -113,6 +114,7 @@ dd { margin: 0; font: 500 13px var(--mono); font-variant-numeric: tabular-nums; 
       <span><i style="border-color:var(--accent)"></i>You on screen</span>
       <span><i style="border-color:var(--frames)"></i>Cast bar</span>
       <span><i style="border-color:var(--muted);border-top-style:dashed"></i>Setting (yards, 2 = top)</span>
+      <span><i style="border-color:var(--ok);border-top-style:dotted"></i>Vertical offset's tilt (your height, + up)</span>
     </div>
   </section>
 
@@ -185,7 +187,8 @@ function shot(c, s) {
   g.setLineDash([]);
   // You: a plain figure, smaller with distance.
   const x = (s.you / 2 + .5) * w, size = Math.max(.1, Math.min(.95, 3.4 / Math.max(2, s.zoom))) * h * (s.scale || 1);
-  const feet = horizon + (h - horizon) * .62;
+  // (lift: the tilt's share of half the screen's height, + up.)
+  const feet = horizon + (h - horizon) * .62 - (s.lift || 0) * h / 2;
   g.fillStyle = css("--figure");
   g.beginPath(); g.ellipse(x, feet - size * .9, size * .1, size * .11, 0, 0, 7); g.fill();
   g.beginPath(); g.roundRect(x - size * .17, feet - size * .78, size * .34, size * .78, size * .1); g.fill();
@@ -230,6 +233,7 @@ function traces() {
     g.stroke(); g.setLineDash([]);
   };
   line(1, css("--muted"), [4, 4], .125); line(5, css("--frames"), []); line(4, css("--accent"), []);
+  if (rows[0].length > 10) line(10, css("--ok"), [2, 3]);
   const t = rows[at][0];
   g.strokeStyle = css("--ink"); g.lineWidth = 1; g.beginPath(); g.moveTo(X(t), T - 8); g.lineTo(X(t), h - B); g.stroke();
 }
@@ -237,7 +241,7 @@ function traces() {
 const pct = v => (v >= 0 ? "+" : "") + (v * 50).toFixed(1) + "%";
 function draw() {
   const r = run.samples[at], t = r[0];
-  shot($("shot"), { you: r[4], bar: r[5], prd: r[6], zoom: r[3], mounted: r[7] });
+  shot($("shot"), { you: r[4], bar: r[5], prd: r[6], zoom: r[3], mounted: r[7], lift: r[10] });
   plan($("plan"), { off: r[2], zoom: r[3] });
   traces();
   let seg = ""; for (const s of run.segments) if (s.t <= t + .01) seg = s.label;
@@ -246,6 +250,7 @@ function draw() {
   $("r-off").textContent = r[2].toFixed(2) + " yd";
   $("r-zoom").textContent = r[3].toFixed(1) + " yd";
   $("r-you").textContent = pct(r[4]);
+  $("r-lift").textContent = r[10] === undefined ? "-" : pct(r[10]);
   $("r-bar").textContent = pct(r[5]);
   $("clock").textContent = t.toFixed(1) + " s";
   $("scrub").value = Math.round(at / (run.samples.length - 1) * 1000);
