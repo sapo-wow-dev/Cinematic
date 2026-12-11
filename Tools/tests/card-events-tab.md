@@ -27,3 +27,18 @@ Open: retail not run yet. Offline sweep: the known Card Vision stack overflow (s
 Broke: qa6a2 a real bug (stale screen reads) and test assumptions; q8312 a real bug (slide never ran) the offline check didn't see because it checked the target, not the move (now checks cue.shiftNow); q9f75 a test bug: the "too long" name was sized for a 1920 screen, not the user's ultrawide (2867 UI units), and the Entering combat card (user's hold under 1 s) was gone by the shot.
 Unknown: none about the rows; the shot timing on the user's hold settings (fixed by a test card with holdExtra 4).
 Covers: combat + error side by side and apart, centered, the first on the left, slide back after; a newer error and combat together; another addon's title; no room (a name wider than the screen, whatever its size); Sleeping bag line + Rested side by side and back.
+
+## Spot groups, panel and one list (the mockup, 2026-12-11)
+
+| run | client | result | notes |
+| --- | --- | --- | --- |
+| q3370 | forever | 0/3 | login error from another session's half-saved Options.lua: no page built |
+| q4dcc | forever | 17/17 | spot groups worked; shots: tabs jumped 27 between a spot and a type, Font dropdown cut at 160 |
+| q88cf | forever | 11/11 | fixed both; the user then: "this doesnt really look like your mock up" |
+
+## Reevaluation before run 4 (spot groups)
+
+Broke: the plan, not the runs. All three runs passed what they checked, but they checked my build against my own description, never against the mockup. The user saw a narrow settings column beside a preview and the six situation tabs kept, where the mockup had a full-width panel and one list. Rebuilt to the mockup ("Drop the preview"; the situation switches dropped, cards of a switched-off tab unticked by Migrations.lua).
+Unknown: do the groups sit in the mockup's rows in the game's fonts (offline: 590 of 600)? Does the panel's header, chips and slider row lay out clear in game? Does the list hold only the scope's cards, each row's situation clear of its chips? Does Show which cut the list to Kill streak? Does a row of another type, flashed or found by /cine find, pick its type?
+Covers: layout (rows, tiles in groups, panel as wide as the groups, list under it, overlaps), pick (each type: panel words and list rows; row situations clear of chips), spots (top bar chips, count, list, Mixed to 70%, screen center Size, back to Danger, part overlaps), which (own count, Show which and Show all, the Own: chip), find (flash and /cine find pick its type). Shots of each are checked against the mockup this time.
+| q7d6c | forever | 25/26 | layout, pick, spots, find all pass; 8 shots match the mockup. FAIL: Kill streak's row chip read "Ticker" alone: the test set its own Letterbox scale with the page open and never refreshed the rows (a player sets it on the Card Style tab; coming back refreshes). Test now calls the kit's Refresh first |

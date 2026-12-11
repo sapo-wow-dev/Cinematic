@@ -256,7 +256,8 @@ ns.TestKit.Define({
 			{ "holidayMoods", "Tint, Zones tab, Holidays" },
 			{ "aggroMarkAlpha", "Nameplate Style, Aggro on you row's drawer open" },
 			{ "othersMarkAlpha", "Nameplate Style, the editor's Opacity row flashed" },
-			{ "tabOn:Card Vision/events:2", "Card Vision, Bosses and rares tab's switch" },
+			-- (Card Vision's Bosses and rares tab's switch was one: the tabs are
+			-- gone, 2026-12-11.)
 			-- (A part's switch and an icon's switch: both FAIL in q17b2, fixed,
 			-- PASS in q1773.)
 			{ "showInHighlight", "HUD, Unit Frames icon, Highlight tab's switch" },

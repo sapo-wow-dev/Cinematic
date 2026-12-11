@@ -1039,8 +1039,39 @@ end
 -- The Events tab's card type tiles (2026-11-23, the user's pick from three
 -- mockups): each type a small screen with a mark where its words go, in their
 -- color, its name and how many cards use it. A click picks it.
-local TILE_W, TILE_H, TILE_GAP, TILE_COLS = 112, 60, 6, 5
-local SCREEN_W, SCREEN_H = 64, 36
+-- (Grouped by spot since 2026-12-11, as the mockup: narrow enough that the
+-- top bar's four and the screen center's three sit side by side: 590 of
+-- the 600, Tools/offline/cardspots.lua. 78 made 604, the center wrapped.)
+local TILE_W, TILE_H, TILE_GAP = 76, 56, 6
+local SCREEN_W, SCREEN_H = 60, 34
+-- The tiles' groups, one for each spot on the screen a type's words go
+-- (2026-12-11, the user's pick of the mockups: "if i want to change all
+-- cards that appear in letterbox its a bit hard"): a click on a group's
+-- name picks every type in it, and the panel under them changes them all
+-- at once. Each group as wide as its tiles; groups go side by side in this
+-- order (the mockup's), a new row once one doesn't fit.
+local SPOTS = {
+	{ "top", "Top bar" }, { "bottom", "Bottom bar" }, { "screen", "Screen center" },
+	{ "third", "Lower third" }, { "banner", "Banner" },
+}
+local GROUP_PAD, GROUP_HEAD, GROUP_GAP, GROUP_ROW_GAP = 5, 24, 8, 8
+local GROUPS_W = 600 -- (the page's width for them, the list's rows' and the panel's too)
+local ICON_W, ICON_H = 20, 12 -- (a group's small screen, its spot marked)
+-- Which spot a type's words go in (its look as the cards draw it: a banner
+-- across the screen whatever its place, else its place).
+local function SpotOf(style)
+	local look = ns.CardStyleLook(style)
+	if look.combatStyle == "banner" then return "banner" end
+	local place = look.combatPlace
+	if place == "top" or place == "bottom" or place == "third" then return place end
+	return "screen"
+end
+local function SpotName(key)
+	for _, spot in ipairs(SPOTS) do
+		if spot[1] == key then return L[spot[2]] end
+	end
+	return key
+end
 -- (Its words' color a touch lighter: the dark red of Death reads on the dark tile.)
 local function Lift(value)
 	value = tonumber(value) or 1
@@ -1137,11 +1168,14 @@ local function TypeTile(parent, onClick)
 	tile:SetScript("OnLeave", GameTooltip_Hide)
 	return tile
 end
-local function PaintTile(tile, style, on, count)
-	tile.style = style
+-- (inSpot: its group picked, the tile edged in a dimmer gold.)
+local function PaintTile(tile, style, on, count, inSpot)
+	tile.style, tile.on, tile.count, tile.inSpot = style, on, count, inSpot
 	if on then tile.back:SetColorTexture(0.3, 0.25, 0.05, 0.9) else tile.back:SetColorTexture(0.08, 0.08, 0.09, 0.9) end
 	for _, edge in ipairs(tile.edges) do
-		if on then edge:SetColorTexture(1, 0.82, 0, 1) else edge:SetColorTexture(0.25, 0.25, 0.25, 1) end
+		if on then edge:SetColorTexture(1, 0.82, 0, 1)
+		elseif inSpot then edge:SetColorTexture(0.62, 0.5, 0.18, 1)
+		else edge:SetColorTexture(0.25, 0.25, 0.25, 1) end
 	end
 	local info = ns.CARD_STYLE_BY_ID[style]
 	tile.name:SetText(("%s |cff999999%d|r"):format(info and L[info.name] or tostring(style), count))
@@ -1155,19 +1189,96 @@ local function PaintTile(tile, style, on, count)
 	tile.mark:SetSize(math.max(1, w * SCREEN_W), math.max(1, h * SCREEN_H))
 	tile.mark:SetColorTexture(TypeColor(style))
 end
-
--- Events (2026-11-23): the card type tiles, the preview turned to the one
--- picked with its Size, Test and Edit under it, then a folder tab for each
--- situation (Cards.lua's groups: Combat, Places and travel...), each a
--- container (right-click: its cards off), a row for each event on it as the
--- Scenes page's: its tick, name and chips (its card type in that type's
--- color, its own settings over the type, and where it shows when not
--- everywhere), an arrow to give it another type, and its settings in a
--- drawer under it (When: its Show in row; Style: the one it starts from,
--- Style, Sounds and Test). The picked type's cards are lit gold, and each
--- tab says how many of them it holds. (Before: a section per card type.)
-local LIST_W_RIGHT = 500 -- (a tab's frame's width, past its rows' edge)
-local PREVIEW_W, TYPE_BOX_W = 300, 260 -- (the preview's screen, and the picked type's settings right of it)
+-- A spot's group round its tiles: a panel with its name and card count at
+-- the top; a click on it (not on a tile) picks the spot.
+local function SpotGroup(parent, onClick)
+	local group = CreateFrame("Button", nil, parent)
+	group.back = group:CreateTexture(nil, "BACKGROUND")
+	group.back:SetAllPoints()
+	local hover = group:CreateTexture(nil, "HIGHLIGHT")
+	hover:SetPoint("TOPLEFT")
+	hover:SetPoint("TOPRIGHT")
+	hover:SetHeight(GROUP_HEAD)
+	hover:SetColorTexture(1, 1, 1, 0.06)
+	group.edges = {}
+	for n, side in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" },
+		{ "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
+		local edge = group:CreateTexture(nil, "BORDER")
+		edge:SetPoint(side[1])
+		edge:SetPoint(side[2])
+		if n <= 2 then edge:SetHeight(1) else edge:SetWidth(1) end
+		group.edges[n] = edge
+	end
+	-- (Its small screen, the spot marked gold: the mockup's.)
+	group.icon = group:CreateTexture(nil, "ARTWORK")
+	group.icon:SetSize(ICON_W, ICON_H)
+	group.icon:SetPoint("TOPLEFT", group, "TOPLEFT", GROUP_PAD + 1, -6)
+	group.icon:SetColorTexture(0.32, 0.35, 0.4, 1)
+	group.mark = group:CreateTexture(nil, "OVERLAY")
+	group.name = group:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	group.name:SetPoint("LEFT", group.icon, "RIGHT", 6, 0)
+	group.name.searchSkip = true
+	group:SetScript("OnClick", function(self) onClick(self.spot) end)
+	group:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:SetText(SpotName(self.spot), 1, 1, 1)
+		GameTooltip:AddLine(L["Picks every card type here, to change them all at once."], 0.8, 0.8, 0.8, true)
+		GameTooltip:Show()
+	end)
+	group:SetScript("OnLeave", GameTooltip_Hide)
+	return group
+end
+local function PaintGroup(group, spot, on, count)
+	group.spot = spot
+	group.back:SetColorTexture(on and 0.2 or 0.05, on and 0.16 or 0.05, on and 0.03 or 0.06, 0.85)
+	for _, edge in ipairs(group.edges) do
+		if on then edge:SetColorTexture(1, 0.82, 0, 1) else edge:SetColorTexture(0.2, 0.2, 0.22, 1) end
+	end
+	group.name:SetText(("%s |cff999999%d|r"):format(SpotName(spot), count))
+	if on then group.name:SetTextColor(1, 0.82, 0) else group.name:SetTextColor(0.9, 0.9, 0.9) end
+	-- (The mark: a bar along the top or bottom, a line low down for the
+	-- lower third, a band across for a banner, a dash in the middle else.)
+	local mark = group.mark
+	mark:ClearAllPoints()
+	mark:SetColorTexture(1, 0.82, 0, 1)
+	if spot == "top" or spot == "bottom" then
+		mark:SetPoint(spot == "top" and "TOPLEFT" or "BOTTOMLEFT", group.icon)
+		mark:SetPoint(spot == "top" and "TOPRIGHT" or "BOTTOMRIGHT", group.icon)
+		mark:SetHeight(3)
+	elseif spot == "third" then
+		mark:SetPoint("BOTTOMLEFT", group.icon, "BOTTOMLEFT", 2, 2)
+		mark:SetSize(8, 2)
+	elseif spot == "banner" then
+		mark:SetPoint("LEFT", group.icon, "LEFT", 0, 0)
+		mark:SetPoint("RIGHT", group.icon, "RIGHT", 0, 0)
+		mark:SetHeight(3)
+	else
+		mark:SetPoint("CENTER", group.icon, "CENTER", 0, 0)
+		mark:SetSize(8, 3)
+	end
+end
+-- A type's name as a chip in its color (the panel's line of them).
+local function TypeChipFrame(parent)
+	local chip = CreateFrame("Frame", nil, parent)
+	chip:SetHeight(18)
+	chip.back = chip:CreateTexture(nil, "BACKGROUND")
+	chip.back:SetAllPoints()
+	chip.back:SetColorTexture(0.1, 0.1, 0.11, 0.95)
+	chip.text = chip:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	chip.text:SetPoint("CENTER")
+	chip.text.searchSkip = true
+	return chip
+end
+-- Events (2026-11-23; as the mockup the user picked, 2026-12-11): the card
+-- type tiles in their spots' groups, a panel under them with what the
+-- picked type's or spot's settings change, then one list of their cards, a
+-- row for each as the Scenes page's: its tick, name and situation, and
+-- chips (its card type in that type's color, its own settings over the
+-- type, and where it shows when not everywhere), an arrow to give it
+-- another type, and its settings in a drawer under it (When: its Show in
+-- row; Style: the one it starts from, Style, Sounds and Test). (Before: a
+-- preview, and a folder tab for each situation, each a switch for its
+-- cards; before that, a section per card type.)
 function ns.CreateCardsPanel(kit)
 	local canvas, content = kit.CreateScrollPage()
 	local title = kit.Label(content, "GameFontNormalLarge", L["Card Vision"])
@@ -1184,15 +1295,19 @@ function ns.CreateCardsPanel(kit)
 		stack:Header(content, L["Card Types"])
 		local grid = ns.GRID_KIT
 		local columns = ns.FRAME_COLUMNS
-		-- (Each situation's events, a folder tab each; tabOf: an event's tab.)
-		local groups, tabOf, lists = {}, {}, {}
-		local PickTab, tabFrames
-		local Repaint -- (the tiles, the tabs' counts and the rows lit, after a type's picked or given)
-		-- (An event given another type: the tiles and lights follow, its row flashed.)
+		-- (Every event, in the situations' order (Cards.lua's groups), each
+		-- row's name followed by its situation's: one list since 2026-12-11,
+		-- showing the picked type's or spot's. groups: each situation's.)
+		local groups, items = {}, {}
+		local rowList -- (the list of the picked type's or spot's cards)
+		local Repaint -- (the tiles, the panel and the list, after a type's picked or given)
+		local Reveal -- (an event's row brought into the list: its type picked)
+		-- (An event given another type: the tiles and list follow, its row
+		-- flashed, its new type picked if the list held its old one only.)
 		local function Moved(id)
 			kit.Refresh()
 			Repaint()
-			if tabOf[id] and lists[tabOf[id]] then lists[tabOf[id]]:Flash(id) end
+			if rowList then rowList:Flash(id) end -- (its type picked first if need be: Reveal)
 		end
 		local function SetBase(id, value)
 			ns.GetDB()["cardBase_" .. id] = value
@@ -1204,7 +1319,6 @@ function ns.CreateCardsPanel(kit)
 				group = { name = event.group, items = {} }
 				groups[#groups + 1] = group
 			end
-			tabOf[event.id] = #groups
 			local id, key, alwaysKey = event.id, "card:" .. event.id, "cardAlways_" .. event.id
 			local opts = event.fight and FIGHT_OPTS or STORY_OPTS
 			local function Key() return key end
@@ -1217,8 +1331,8 @@ function ns.CreateCardsPanel(kit)
 				kit.RecordKey(content, list)
 				grid.RecordRow(content, list, key)
 			end
-			group.items[#group.items + 1] = {
-				id = id, label = L[event.name], on = event.on,
+			local item = {
+				id = id, label = L[event.name], on = event.on, suffix = L[event.group],
 				-- (Its own settings over its type named in its tip: the "+2 own" chip's meaning.)
 				tip = function()
 					local own, tip = OwnNames(id), L[TIPS[id]]
@@ -1242,16 +1356,21 @@ function ns.CreateCardsPanel(kit)
 				end or nil,
 				chips = function()
 					local db = ns.GetDB()
-					local own = #OwnNames(id)
+					local own = OwnNames(id)
 					-- (Its card type first, in the type's color; then for a follower
-					-- whose it follows, and its own settings over the type.)
+					-- whose it follows, and its own settings over the type, named:
+					-- "Own: Size, Font", the mockup's, 2026-12-11.)
 					local base = ns.CardBase(id)
 					local style = ns.CARD_STYLE_BY_ID[base]
 					local list = { { style and L[style.name] or L["Lower third"], TypeChip(base) } }
 					if event.parent and (db["cardBase_" .. id] or "follow") == "follow" then
 						list[#list + 1] = { BaseName(id), ns.ROW_CHIP.plain }
 					end
-					if own > 0 then list[#list + 1] = { L["+%d own"]:format(own), ns.ROW_CHIP.gold } end
+					if #own > 0 then
+						-- (Two named at most, so the chip fits: its tip names them all.)
+						local words = #own > 2 and ("%s, %s +%d"):format(own[1], own[2], #own - 2) or table.concat(own, ", ")
+						list[#list + 1] = { L["Own: %s"]:format(words), ns.ROW_CHIP.gold }
+					end
 					local rule = db.frameRules and db.frameRules[key]
 					if type(rule) == "string" and rule:find("%S") then
 						list[#list + 1] = { rule, ns.ROW_CHIP.when }
@@ -1316,165 +1435,327 @@ function ns.CreateCardsPanel(kit)
 					end },
 				},
 			}
+			group.items[#group.items + 1] = item
+			items[#items + 1] = item
 		end
-		-- The card type tiles, a row of five at a time (TypeTile); the one
-		-- picked is kept while the game runs (CARD.pick).
+		-- The card type tiles (TypeTile) in their spots' groups (SpotGroup),
+		-- a panel under them saying what the picked type's or spot's settings
+		-- change, then one list of their cards: the mockup the user picked,
+		-- 2026-12-11. The type picked, or a whole spot (then picked is its
+		-- first type), kept while the game runs (CARD.pick, CARD.spot).
 		local picked = CARD.pick or "danger"
-		local tiles = {}
+		local spot = CARD.spot
+		local ownOnly = false -- ("Show which": the list cut to the cards keeping their own)
+		local ownSet = {} -- (those cards, by id: RefreshPanel)
+		local tiles, spotGroups = {}, {}
 		local tileBox = CreateFrame("Frame", nil, content)
-		tileBox:SetSize(TILE_COLS * (TILE_W + TILE_GAP) - TILE_GAP, TILE_H)
+		tileBox:SetSize(GROUPS_W, TILE_H)
 		tileBox.pageSwitch = false
 		stack:Add(tileBox, "label")
-		local Pick
-		-- The jumbotron under them (2026-11-18): one big screen with each card
-		-- type's card, as the Style hub's General page's (GeneralStyle.lua's
-		-- ns.MakeStyleJumbotron), its arrows and lock with it. Held on the type
-		-- picked (2026-11-23): its arrows pick the next; unlocked, it turns
-		-- through them and the picked type follows. Zoomed in on the card as it
-		-- comes (up to 6 times, till it's 70% of the screen), so a Size changed
-		-- shows bigger or smaller.
-		local jumbo
-		local cells, screens = {}, {}
-		for _, section in ipairs(TypeSections()) do
-			local style = section.key
-			cells[#cells + 1] = { section.title, key = style, sized = true, make = function(parent, width, height)
-				screens[#screens + 1] = ns.MakeCardPreview(parent, width, height, function() return TypeSample(style) end,
-					function() return ns.CardStyleLook(style, TypeSample(style)) end,
-					JumboOpts(function() return CardSizeShare(style) end))
-				return screens[#screens]
-			end }
+		local Pick, PickSpot
+		-- (What the list and the panel follow: the picked type, or every type
+		-- in the picked spot.)
+		local spotOf = {} -- (each listed type's spot, as Repaint last read them)
+		local function InScope(style)
+			if spot then return (spotOf[style] or SpotOf(style)) == spot end
+			return style == picked
 		end
-		-- (A small screen, PREVIEW_W wide, the picked type's settings beside it:
-		-- the user, 2026-11-23, its full width pushed every row below the window.)
-		-- (Style left out, Load Style unticked: no jumbotron (GeneralStyle.lua
-		-- isn't loaded), an empty stand-in in its place so the type's settings
-		-- still sit where they go. It was a Lua error building this page since
-		-- v2.1.30: release review 2026-11-24, Tools/offline/stylebacklinks.lua nostyle.)
-		if ns.MakeStyleJumbotron then
-			jumbo = ns.MakeStyleJumbotron(kit, content, stack, 480, cells, PREVIEW_W)
-		else
-			jumbo = CreateFrame("Frame", nil, content)
-			jumbo:SetSize(1, 1)
-			jumbo.headHeight = 0
-			local function Nothing() end
-			jumbo.SetLocked, jumbo.Jump, jumbo.Refresh = Nothing, Nothing, Nothing
-			stack:Add(jumbo, "label")
+		-- (No preview since 2026-12-11, the user: "Drop the preview". Before,
+		-- a jumbotron of each type's card beside the picked type's settings.)
+		-- The panel under the tiles (the mockup's), as wide as them: its header
+		-- names what its settings change, "changes this card type only" or
+		-- "changes all 4 types here" with the types as chips (the user, of the
+		-- mockups: "settings and if it just for that one type card or not" was
+		-- the confusing part). In a bar the words' size is the bar's share
+		-- (Letterbox scale: CombatVision.lua sizes them off the bar, Size only
+		-- counting with the letterbox 0 tall), else Size; then Font. A setting
+		-- the spot's types differ in says Mixed till it's moved. Each writes
+		-- each type's own setting, as the Card Types tab does: nothing new is
+		-- saved. Under them how many cards keep their own, "Show which" cutting
+		-- the list to them. (Its controls have no setting of their own: left
+		-- out of /cine find and the page search; the Card Types tab's are found.)
+		local PAD, NAME_W = 10, 120
+		local scopeTypes = {} -- (the picked type, or the spot's types in the tiles' order: Repaint)
+		local RefreshPanel, RetouchTiles
+		local function Bar()
+			local where = spot or spotOf[picked] or SpotOf(picked)
+			return where == "top" or where == "bottom"
 		end
-		jumbo.pageSwitch = false
-		jumbo:SetLocked(true)
-		jumbo.onStep = function(style)
-			if style and style ~= picked then
-				picked = style
-				CARD.pick = style
-				Repaint()
+		local function Mixed(field)
+			local first
+			for n, style in ipairs(scopeTypes) do
+				local value = tostring(ns.CardStyleRaw(style, field))
+				if n == 1 then first = value elseif value ~= first then return true end
 			end
+			return false
 		end
-		local function Show(style)
-			if not jumbo then return end
-			jumbo:Jump(style)
-			jumbo:Refresh()
+		local function SetAll(field, value)
+			local db = ns.GetDB()
+			for _, style in ipairs(scopeTypes) do db[ns.CardStyleKey(field, style)] = value end
 		end
-		-- Each type's header: its line, saying where it shows; Test, Edit and
-		-- its Size (the Card Types tab's Size, 2026-11-18: in place of the one
-		-- Card size for all).
-		local HEADER_H = 110
-		local function TypeHeader(style, header)
-			local sizeKey = ns.CardStyleKey("Size", style)
-			kit.RecordKey(content, sizeKey)
-			local line = kit.Label(header, "GameFontHighlightSmall", L[TYPE_LINES[style] or "A ready-made card type."])
-			line:SetPoint("TOPLEFT", header, "TOPLEFT", 0, -2)
-			line:SetPoint("TOPRIGHT", header, "TOPRIGHT", 0, -2)
-			line:SetJustifyH("LEFT")
-			line.searchSkip = true
-			local test = ns.PanelButton(header)
-			test:SetSize(70, 22)
-			test:SetText(L["Test"])
-			test:SetPoint("TOPLEFT", line, "BOTTOMLEFT", 0, -10)
-			kit.Tooltip(test, L["Plays a card of this type on your screen."])
-			test:SetScript("OnClick", function()
-				Show(style)
-				local id = TypeSample(style)
-				local card = ns.CardSample(id)
-				if id == "zone" and not card.name then card.name = GetRealZoneText and GetRealZoneText() or "Darkshore" end
-				card.look = ns.CardStyleLook(style, id)
-				ns.Cards.Fire(id, card, true)
-			end)
-			local edit = ns.PanelButton(header)
-			edit:SetSize(130, 22)
-			edit:SetText(L["Edit card type"])
-			edit:SetPoint("LEFT", test, "RIGHT", 6, 0)
-			kit.Tooltip(edit, L["Opens the Card Types tab with this type picked."])
-			edit:SetScript("OnClick", function()
-				CARD.style = style
-				-- (In the Style hub since 2026-11-17: ShowHubPage stays in this one.)
-				ns.OpenOptions("Card Styles")
-			end)
-			local size = kit.Slider(header, {
-				key = sizeKey, -- (its id for /cine find: the type's Size)
-				get = function() return tonumber(ns.CardStyleRaw(style, "Size")) or 36 end,
-				set = function(value) ns.GetDB()[sizeKey] = value end,
-			}, L["Size"], 14, 140, 1, "%d", 1, function() Show(style) end)
-			size:SetPoint("TOPLEFT", test, "BOTTOMLEFT", 2, -24)
-			kit.Tooltip(size, L["How big the words are on every card of this type."])
+		-- (A slider moved or a font picked: the panel's words and the tiles'
+		-- marks again, not the list: it says nothing of a type's look.)
+		local function Changed()
+			RefreshPanel()
+			RetouchTiles()
 		end
-		-- The picked type's line, Test, Edit and Size, right of the preview's
-		-- screen: each type's on a frame of its own, the picked one's shown.
-		-- (Found by page search: that type picked.) As tall as the screen, or
-		-- its settings if taller; kept so while the preview's docked away, the
-		-- tabs under it staying put. (Anchored to the preview: docked, what
-		-- held to it holds to its slot left on the page.)
-		local headers = {}
-		local typeBox = CreateFrame("Frame", nil, content)
-		typeBox:SetSize(TYPE_BOX_W, HEADER_H)
-		typeBox:SetPoint("TOPLEFT", jumbo, "TOPRIGHT", 16, -jumbo.headHeight)
-		local function FitTypeBox()
-			if jumbo:GetParent() ~= content then return end
-			typeBox:SetHeight(math.max(HEADER_H, jumbo:GetHeight() - jumbo.headHeight))
+		local panel = CreateFrame("Frame", nil, content)
+		panel:SetSize(GROUPS_W, 120)
+		panel.pageSwitch = false
+		local panelBack = panel:CreateTexture(nil, "BACKGROUND")
+		panelBack:SetAllPoints()
+		panelBack:SetColorTexture(0.1, 0.08, 0.03, 0.75)
+		for n, side in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" },
+			{ "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
+			local edge = panel:CreateTexture(nil, "BORDER")
+			edge:SetPoint(side[1])
+			edge:SetPoint(side[2])
+			if n <= 2 then edge:SetHeight(1) else edge:SetWidth(1) end
+			edge:SetColorTexture(0.45, 0.37, 0.12, 1)
 		end
-		jumbo:HookScript("OnSizeChanged", FitTypeBox)
-		FitTypeBox()
-		local under = CreateFrame("Frame", nil, content)
-		under:SetSize(1, 1)
-		under:SetPoint("TOP", typeBox, "BOTTOM")
-		under:SetPoint("LEFT", jumbo, "LEFT")
-		-- (Made for each type listed now, and for one an event takes later.)
-		local function HeaderOf(style)
-			if headers[style] then return end
-			local header = CreateFrame("Frame", nil, typeBox)
-			header:SetAllPoints()
-			TypeHeader(style, header)
-			header.searchAlways = true
-			header.openSection = function() Pick(style) end
-			header:Hide()
-			headers[style] = header
+		stack:Add(panel, "label")
+		local title = kit.Label(panel, "GameFontNormal", "")
+		title:SetPoint("TOPLEFT", panel, "TOPLEFT", PAD, -PAD - 2)
+		title.searchSkip = true
+		local scope = kit.Label(panel, "GameFontDisableSmall", "")
+		scope:SetPoint("LEFT", title, "RIGHT", 6, 0)
+		scope.searchSkip = true
+		local chips = {}
+		local line = kit.Label(panel, "GameFontHighlightSmall", "") -- (a type's line, saying where it shows)
+		line:SetWidth(GROUPS_W - 2 * PAD)
+		line:SetJustifyH("LEFT")
+		line.searchSkip = true
+		-- (A type picked: Test and Edit card type at the header's right.)
+		local edit = ns.PanelButton(panel)
+		edit:SetSize(130, 22)
+		edit:SetText(L["Edit card type"])
+		edit:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -PAD, -PAD + 2)
+		kit.Tooltip(edit, L["Opens the Card Types tab with this type picked."])
+		edit:SetScript("OnClick", function()
+			CARD.style = picked
+			-- (In the Style hub since 2026-11-17: ShowHubPage stays in this one.)
+			ns.OpenOptions("Card Styles")
+		end)
+		local test = ns.PanelButton(panel)
+		test:SetSize(70, 22)
+		test:SetText(L["Test"])
+		test:SetPoint("RIGHT", edit, "LEFT", -6, 0)
+		kit.Tooltip(test, L["Plays a card of this type on your screen."])
+		test:SetScript("OnClick", function()
+			local id = TypeSample(picked)
+			local card = ns.CardSample(id)
+			if id == "zone" and not card.name then card.name = GetRealZoneText and GetRealZoneText() or "Darkshore" end
+			card.look = ns.CardStyleLook(picked, id)
+			ns.Cards.Fire(id, card, true)
+		end)
+		-- Its rows: a name at the left, the control after it.
+		local function RowName(text)
+			local name = kit.Label(panel, "GameFontHighlight", text)
+			name.searchSkip = true
+			return name
 		end
-		for _, section in ipairs(TypeSections()) do HeaderOf(section.key) end
+		local function PanelSlider(field, minV, maxV, scale, fmt, tip)
+			local slider = kit.Slider(panel, {
+				get = function() return tonumber(scopeTypes[1] and ns.CardStyleRaw(scopeTypes[1], field)) or minV / scale end,
+				set = function(value) SetAll(field, value) end,
+			}, "", minV, maxV, 1, function(value)
+				return Mixed(field) and L["Mixed"] or fmt:format(value)
+			end, scale, Changed)
+			slider.valueOnly = true
+			slider:SetWidth(300)
+			slider.title:ClearAllPoints()
+			slider.title:SetPoint("LEFT", slider, "RIGHT", 12, 0)
+			slider.searchLabel, slider.searchEdges = nil, nil
+			slider.title.searchSkip = true
+			kit.Tooltip(slider, tip)
+			return slider
+		end
+		local sizeName = RowName("")
+		local scaleSlider = PanelSlider("BarScale", 20, 100, 100, "%d%%",
+			L["The words' size, as a share of the letterbox bar's height."])
+		local sizeSlider = PanelSlider("Size", 14, 140, 1, "%d", L["How big the words are."])
+		local fontName = RowName(L["Font"])
+		-- (The fonts as the Card Types tab lists them: General's, then each.
+		-- Style left out, no font list: no Font here.)
+		local fontDrop = ns.StyleFontChoices and kit.Dropdown(panel, {
+			get = function()
+				if Mixed("Font") then return "mixed" end
+				return scopeTypes[1] and ns.CardStyleRaw(scopeTypes[1], "Font")
+			end,
+			set = function(value) if value ~= "mixed" then SetAll("Font", value) end end,
+		}, function()
+			local list = {}
+			if Mixed("Font") then list[1] = { value = "mixed", text = L["Mixed"] } end
+			local general = ns.GeneralStyleValue and ns.GeneralStyleValue("cardFont")
+			if general ~= nil then
+				list[#list + 1] = { value = "general", text = ns.SharedStyleSource("cardFont") .. " (" .. ns.StyleFontName(general) .. ")" }
+			end
+			for _, choice in ipairs(ns.StyleFontChoices()) do list[#list + 1] = choice end
+			return list
+		end, 220, Changed) -- (160 cut "Visions Style (The game's)" short: q4dcc's shots)
+		if fontDrop then
+			kit.Tooltip(fontDrop, L["The words' font."])
+		else
+			fontName:Hide()
+		end
+		local own = kit.Label(panel, "GameFontHighlightSmall", "")
+		own:SetTextColor(0.9, 0.78, 0.48)
+		own.searchSkip = true
+		-- ("Show which": the list cut to the cards keeping their own; again, all.)
+		local which = CreateFrame("Button", nil, panel)
+		which:SetHeight(16)
+		which.text = which:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		which.text:SetPoint("LEFT")
+		which.text:SetTextColor(0.45, 0.72, 1)
+		which.text.searchSkip = true
+		which.searchSkip = true
+		which:SetScript("OnClick", function()
+			ownOnly = not ownOnly
+			RefreshPanel()
+			if rowList then rowList.Refresh() end
+		end)
+		kit.Tooltip(which, L["Shows only the cards keeping their own settings below, or all of them again."])
+		local note = kit.Label(panel, "GameFontDisableSmall",
+			L["Same as changing each type's own settings: picking one type shows the new value too."])
+		note:SetWidth(GROUPS_W - 2 * PAD)
+		note:SetJustifyH("LEFT")
+		note.searchSkip = true
+		-- (Laid out top down, each part at its height: its words decide them.)
+		local function At(region, x, top)
+			region:ClearAllPoints()
+			region:SetPoint("TOPLEFT", panel, "TOPLEFT", x, -top)
+		end
+		local function Height(region, least)
+			return math.max(least, math.ceil(region:GetStringHeight() or 0))
+		end
+		function RefreshPanel()
+			local cards = 0
+			for _, style in ipairs(scopeTypes) do cards = cards + #ns.CardStyleUsers(style) end
+			local info = not spot and ns.CARD_STYLE_BY_ID[picked]
+			title:SetText(spot and SpotName(spot) or (info and L[info.name] or tostring(picked)))
+			if not spot then
+				scope:SetText(L["· changes this card type only (%d cards)"]:format(cards))
+			elseif #scopeTypes == 1 then
+				scope:SetText(L["· changes its one type here (%d cards):"]:format(cards))
+			else
+				scope:SetText(L["· changes all %d types here (%d cards):"]:format(#scopeTypes, cards))
+			end
+			test:SetShown(not spot)
+			edit:SetShown(not spot)
+			-- (The spot's types as chips after the header, a new line once
+			-- one doesn't fit.)
+			local top = PAD
+			local x = PAD + math.ceil(title:GetStringWidth() or 0) + 6 + math.ceil(scope:GetStringWidth() or 0) + 8
+			for c, style in ipairs(spot and scopeTypes or {}) do
+				local chip = chips[c] or TypeChipFrame(panel)
+				chips[c] = chip
+				local kind = ns.CARD_STYLE_BY_ID[style]
+				chip.text:SetText(kind and L[kind.name] or tostring(style))
+				chip.text:SetTextColor(TypeColor(style))
+				local w = math.ceil(chip.text:GetStringWidth() or 0) + 12
+				if x + w > GROUPS_W - PAD then x, top = PAD, top + 22 end
+				chip:SetWidth(w)
+				At(chip, x, top)
+				chip:Show()
+				x = x + w + 4
+			end
+			for c = (spot and #scopeTypes or 0) + 1, #chips do chips[c]:Hide() end
+			top = top + 26
+			-- (A type's line, where it shows: a type picked.)
+			line:SetShown(not spot)
+			if not spot then
+				line:SetText(L[TYPE_LINES[picked] or "A ready-made card type."])
+				At(line, PAD, top)
+				top = top + Height(line, 12) + 10
+			end
+			-- Size (or Letterbox scale, in a bar), then Font.
+			local bar = Bar()
+			local slider = bar and scaleSlider or sizeSlider
+			scaleSlider:SetShown(bar)
+			sizeSlider:SetShown(not bar)
+			sizeName:SetText(bar and L["Letterbox scale"] or L["Size"])
+			At(sizeName, PAD, top + 2)
+			slider:ClearAllPoints()
+			slider:SetPoint("LEFT", sizeName, "LEFT", NAME_W, 0)
+			slider:Refresh()
+			top = top + 30
+			if fontDrop then
+				At(fontName, PAD, top + 6)
+				fontDrop:ClearAllPoints()
+				fontDrop:SetPoint("LEFT", fontName, "LEFT", NAME_W - 16, 0)
+				if fontDrop.Refresh then fontDrop:Refresh() end
+				top = top + 34
+			end
+			-- How many cards keep their own (of these two), and Show which.
+			for id in pairs(ownSet) do ownSet[id] = nil end
+			local parts = {}
+			for _, field in ipairs({ { bar and "BarScale" or "Size", bar and L["Letterbox scale"] or L["Size"] }, { "Font", L["Font"] } }) do
+				local n = 0
+				for _, event in ipairs(ns.CardEventsGrouped()) do
+					if InScope(ns.CardBase(event.id)) and ns.CardIsOwn(event.id, field[1]) then
+						n = n + 1
+						ownSet[event.id] = true
+					end
+				end
+				if n > 0 then parts[#parts + 1] = L["%d keep their own %s"]:format(n, field[2]) end
+			end
+			if #parts == 0 then ownOnly = false end
+			own:SetShown(#parts > 0)
+			which:SetShown(#parts > 0)
+			if #parts > 0 then
+				own:SetText(table.concat(parts, ", ") .. ".")
+				At(own, PAD, top)
+				which.text:SetText(ownOnly and L["Show all"] or L["Show which"])
+				which:SetWidth(math.ceil(which.text:GetStringWidth() or 0) + 4)
+				which:ClearAllPoints()
+				which:SetPoint("LEFT", own, "RIGHT", 8, 0)
+				top = top + 20
+			end
+			-- (Same as each type's own: a spot picked.)
+			note:SetShown(spot ~= nil)
+			if spot then
+				At(note, PAD, top + 2)
+				top = top + Height(note, 12) + 6
+			end
+			panel:SetHeight(top + PAD)
+		end
+
 		function Pick(style)
 			if not style then return end
-			picked = style
-			CARD.pick = style
-			Show(style)
+			picked, spot, ownOnly = style, nil, false
+			CARD.pick, CARD.spot = style, nil
+			Repaint()
+		end
+		-- (picked: the spot's first type.)
+		function PickSpot(key)
+			local first
+			for _, section in ipairs(TypeSections()) do
+				if SpotOf(section.key) == key then first = section.key break end
+			end
+			if not first then return end
+			picked, spot, ownOnly = first, key, false
+			CARD.pick, CARD.spot = first, key
 			Repaint()
 		end
 
-		-- The situation tabs under it, each a container (ns.PageTabsBelow:
-		-- right-click turns all its cards off), a row list on each.
-		local tabList = {}
-		for g, group in ipairs(groups) do
-			tabList[g] = { L[group.name], L["Its cards on or off, and where each shows."] }
-		end
-		local current = 1
-		local hosts, TabPick, TabsShown, _, _, _, frames = ns.PageTabsBelow(content, under, tabList,
-			"Card Vision/events", nil, nil, nil, function(i) current = i end)
-		PickTab, tabFrames = TabPick, frames
-		for g, group in ipairs(groups) do
-			local host = hosts[g]
-			host:SetSize(LIST_W_RIGHT + 90, 1)
-			local list = ns.RowList(kit, host, group.items, { fitTo = content,
-				reveal = function() if current ~= g then PickTab(g) end end,
-				highlight = function(id) return ns.CardBase(id) == picked end })
-			list:SetPoint("TOPLEFT", host, "TOPLEFT", 0, 0)
-			lists[g] = list
+		-- The list under the panel: every event, the picked type's or spot's
+		-- shown (in the situation tabs' place, 2026-12-11), each row's
+		-- situation after its name. A row found or flashed of another type
+		-- picks that type first; one Show which hides, shows all again.
+		rowList = ns.RowList(kit, content, items, { fitTo = content,
+			shown = function(id) return InScope(ns.CardBase(id)) and (not ownOnly or ownSet[id] == true) end,
+			reveal = function(id) Reveal(id) end })
+		rowList.pageSwitch = false
+		stack:Add(rowList, "label")
+		function Reveal(id)
+			if not id then return end
+			local base = ns.CardBase(id)
+			if not InScope(base) then
+				Pick(base)
+			elseif ownOnly and not ownSet[id] then
+				ownOnly = false
+				Repaint()
+			end
 		end
 
 		function Repaint()
@@ -1487,47 +1768,103 @@ function ns.CreateCardsPanel(kit)
 				picked = sections[1].key
 				CARD.pick = picked
 			end
-			for n, section in ipairs(sections) do
-				local tile = tiles[n] or TypeTile(tileBox, function(style) Pick(style) end)
-				tiles[n] = tile
-				tile:ClearAllPoints()
-				tile:SetPoint("TOPLEFT", tileBox, "TOPLEFT", ((n - 1) % TILE_COLS) * (TILE_W + TILE_GAP),
-					-math.floor((n - 1) / TILE_COLS) * (TILE_H + TILE_GAP))
-				PaintTile(tile, section.key, section.key == picked, #section.ids)
-				tile:Show()
+			-- Each type in its spot's group (a type moved to another place on the
+			-- Card Types tab goes with it), the groups side by side in SPOTS'
+			-- order, a new row once one doesn't fit.
+			local bySpot = {}
+			for _, section in ipairs(sections) do
+				local key = SpotOf(section.key)
+				spotOf[section.key] = key
+				bySpot[key] = bySpot[key] or {}
+				table.insert(bySpot[key], section)
 			end
-			for n = #sections + 1, #tiles do tiles[n]:Hide() end
-			tileBox:SetHeight(math.max(1, math.ceil(#sections / TILE_COLS) * (TILE_H + TILE_GAP) - TILE_GAP))
-			HeaderOf(picked)
-			for style, header in pairs(headers) do header:SetShown(style == picked) end
-			-- (Each tab's name with how many of the picked type's cards it holds.)
-			for g, tab in ipairs(tabFrames or {}) do
-				local n = 0
-				for _, item in ipairs(groups[g].items) do
-					if ns.CardBase(item.id) == picked then n = n + 1 end
+			if spot and not bySpot[spot] then -- (no type there any more: back to the one picked)
+				spot = nil
+				CARD.spot = nil
+			end
+			local level = tileBox:GetFrameLevel()
+			local x, y, rowH, placed, shownGroups = 0, 0, 0, 0, {}
+			for _, each in ipairs(SPOTS) do
+				local key, list = each[1], bySpot[each[1]]
+				if list then
+					local group = spotGroups[key] or SpotGroup(tileBox, function(which) PickSpot(which) end)
+					spotGroups[key] = group
+					shownGroups[key] = true
+					local cards = 0
+					for _, section in ipairs(list) do cards = cards + #section.ids end
+					PaintGroup(group, key, spot == key, cards)
+					-- (As wide as its tiles, or its icon and name if wider: Lower
+					-- third's one tile ran its name into Banner, the Menu Lab.)
+					local w = math.max(#list * (TILE_W + TILE_GAP) - TILE_GAP + 2 * GROUP_PAD,
+						math.ceil(GROUP_PAD + 1 + ICON_W + 6 + (group.name:GetStringWidth() or 0) + GROUP_PAD + 2))
+					local h = GROUP_HEAD + TILE_H + GROUP_PAD
+					if x > 0 and x + w > GROUPS_W then
+						x, y = 0, y + rowH + GROUP_ROW_GAP
+						rowH = 0
+					end
+					group:SetFrameLevel(level + 1)
+					group:ClearAllPoints()
+					group:SetPoint("TOPLEFT", tileBox, "TOPLEFT", x, -y)
+					group:SetSize(w, h)
+					group:Show()
+					for i, section in ipairs(list) do
+						placed = placed + 1
+						local tile = tiles[placed] or TypeTile(tileBox, function(style) Pick(style) end)
+						tiles[placed] = tile
+						-- (In its group: drawn over it, and the group's no control
+						-- beside it, the kit's r:Overlaps.)
+						tile:SetParent(group)
+						tile:SetFrameLevel(level + 3)
+						tile:ClearAllPoints()
+						tile:SetPoint("TOPLEFT", group, "TOPLEFT", GROUP_PAD + (i - 1) * (TILE_W + TILE_GAP), -GROUP_HEAD)
+						PaintTile(tile, section.key, not spot and section.key == picked, #section.ids, spot == key)
+						tile:Show()
+					end
+					x = x + w + GROUP_GAP
+					rowH = math.max(rowH, h)
 				end
-				tab:SetText(n > 0 and ("%s |cffffd100(%d)|r"):format(L[groups[g].name], n) or L[groups[g].name])
 			end
-			for _, list in ipairs(lists) do list.Refresh() end
-			if PickTab then PickTab(current) end -- (the tabs measured and laid out again for their new names)
+			for m = placed + 1, #tiles do tiles[m]:Hide() end
+			for key, group in pairs(spotGroups) do
+				if not shownGroups[key] then group:Hide() end
+			end
+			tileBox:SetHeight(math.max(1, y + rowH))
+			-- The panel: the picked type, or the picked spot's types.
+			for i = #scopeTypes, 1, -1 do scopeTypes[i] = nil end
+			if spot then
+				for _, section in ipairs(bySpot[spot]) do scopeTypes[#scopeTypes + 1] = section.key end
+			else
+				scopeTypes[1] = picked
+			end
+			RefreshPanel()
+			if rowList then rowList.Refresh() end
 		end
-		-- (An event's row shown on its tab, opened, scrolled to and flashed:
-		-- Dev/PvpCardTest.lua, Dev/CardPageTest.lua.)
+		-- (The tiles' marks again, a type's Size changed: no new layout.)
+		function RetouchTiles()
+			for _, tile in ipairs(tiles) do
+				if tile:IsShown() then PaintTile(tile, tile.style, tile.on, tile.count, tile.inSpot) end
+			end
+		end
+		-- (An event's row shown, opened, scrolled to and flashed, its type
+		-- picked first if need be: Dev/PvpCardTest.lua, Dev/CardPageTest.lua.)
 		function ns.CardEventFlash(id)
-			if tabOf[id] then lists[tabOf[id]]:Flash(id) end
+			rowList:Flash(id)
 		end
-		-- (What the page test reads: the tiles, tabs, lists and the type picked.)
-		ns.cardEventsPage = { tiles = tiles, tabs = frames, lists = lists, groups = groups, tabOf = tabOf,
-			jumbo = jumbo, typeBox = typeBox, Pick = function(style) Pick(style) end,
-			Picked = function() return picked end, Current = function() return current end }
+		-- (What the page test reads: the tiles, the list, the type or spot
+		-- picked and the panel's parts.)
+		ns.cardEventsPage = { tiles = tiles, list = rowList, items = items, groups = groups,
+			Pick = function(style) Pick(style) end, Picked = function() return picked end,
+			spotGroups = spotGroups, PickSpot = function(key) PickSpot(key) end, Spot = function() return spot end,
+			SpotOf = SpotOf, panel = panel, OwnOnly = function() return ownOnly end,
+			Shown = function(id) return InScope(ns.CardBase(id)) and (not ownOnly or ownSet[id] == true) end,
+			parts = { title = title, scope = scope, chips = chips, line = line, sizeName = sizeName, scale = scaleSlider,
+				size = sizeSlider, fontName = fontName, font = fontDrop, own = own, which = which, note = note,
+				test = test, edit = edit } }
 
 		canvas:SetScript("OnShow", kit.PageShown(function()
 			kit.Refresh()
-			TabsShown()
 			Repaint()
 		end, content))
-		TabsShown()
-		Show(picked)
 		Repaint()
 
 		-- (/cine debug cardpage: its height, the scroll, and the lowest shown
@@ -1562,17 +1899,11 @@ function ns.CreateCardsPanel(kit)
 			for _, region in ipairs({ content:GetRegions() }) do Consider(region, Named(region)) end
 			table.sort(found, function(a, b) return a[1] > b[1] end)
 			local scroll = content:GetParent()
-			local pin = jumbo and jumbo.pin
-			Say(("Card Vision: content %.0f tall, list %.0f, scroll %s of %s, view %s; jumbotron on %s %.0fx%.0f, held %s; %d shown")
-				:format(content:GetHeight(), lists[current] and lists[current]:GetHeight() or 0,
+			Say(("Card Vision: content %.0f tall, list %.0f, panel %.0f, scroll %s of %s, view %s; %d shown")
+				:format(content:GetHeight(), rowList:GetHeight(), panel:GetHeight(),
 				scroll.GetVerticalScroll and ("%.0f"):format(scroll:GetVerticalScroll()) or "-",
 				scroll.GetVerticalScrollRange and ("%.0f"):format(scroll:GetVerticalScrollRange()) or "-",
-				scroll.GetHeight and ("%.0f"):format(scroll:GetHeight()) or "-",
-				jumbo and jumbo:GetParent() == content and "page" or "hub", jumbo and jumbo:GetWidth() or 0,
-				jumbo and jumbo:GetHeight() or 0, tostring(pin and pin.on), #found))
-			for _, screen in ipairs(screens) do
-				if screen:IsShown() then Say("  screen: " .. screen.LensState()) end
-			end
+				scroll.GetHeight and ("%.0f"):format(scroll:GetHeight()) or "-", #found))
 			for i = 1, math.min(10, #found) do
 				local f = found[i]
 				local w, h = f[3]:GetSize()
@@ -2266,13 +2597,13 @@ function ns.CreateCardGeneralPanel(kit)
 		local stack = kit.Stack(switch, "check")
 		stack:Add(kit.Check(content, "cardClearChat", L["Move cards clear of the chat"],
 			L["Moves lower third cards up so they don't cover the chat."]), "check")
-		-- (Only on a computer with a notched screen: hidden, not greyed, else.
-		-- Cards.lua's rows; the user, 2026-12-11.)
-		if ns.NotchPresent and ns.NotchPresent() then
-			stack:Add(kit.Check(content, "cardNotchClear", L["Keep cards clear of the camera notch"],
-				L["Moves top bar cards beside a Mac's camera notch when the game's Notch Mode lets the screen run under it."]),
-				"check")
-		end
+		-- (Shown everywhere, greyed without a notched screen: the user,
+		-- 2026-12-11, "show the setting even without a notch but make it look
+		-- disabled". Cards.lua's rows.)
+		local notch = stack:Add(kit.Check(content, "cardNotchClear", L["Keep cards clear of the camera notch"],
+			L["Moves top bar cards beside a Mac's camera notch when the game's Notch Mode lets the screen run under it. " ..
+				"Only on a screen with a camera notch."]), "check")
+		kit.GreyUnless(notch, function() return ns.NotchPresent and ns.NotchPresent() end)
 		canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
 	end)
 	canvas:Hide()

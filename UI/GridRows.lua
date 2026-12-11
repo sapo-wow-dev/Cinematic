@@ -1093,6 +1093,11 @@ end
 -- list (its folder tab) before a row is opened, found or flashed. fitTo: the
 -- page's content, when parent is a tab's frame on it (its height fitted, and
 -- Flash's scroll read off it). item.tip may be a function giving the tip.
+-- shown(id): false leaves that row out of the list (Card Vision's one list
+-- of the picked type's or spot's cards, 2026-12-11; read at each layout);
+-- reveal is then given the row's id, to bring it in before it's opened,
+-- found or flashed. item.suffix: small grey words after its name (its
+-- situation there).
 ns.ROW_CHIP = {
 	plain = { 0.18, 0.18, 0.18, 0.8, 0.8, 0.8 },     -- (back r, g, b, then text r, g, b)
 	when = { 0.08, 0.2, 0.35, 0.55, 0.8, 1 },
@@ -1119,9 +1124,11 @@ function ns.RowList(kit, parent, items, opts)
 		if not opts.sections then
 			local lastGroup
 			for i, item in ipairs(items) do
-				local starts = item.group and item.group ~= lastGroup
-				lastGroup = item.group or lastGroup
-				order[#order + 1] = { i = i, title = starts and item.group or nil }
+				if not opts.shown or opts.shown(item.id) then
+					local starts = item.group and item.group ~= lastGroup
+					lastGroup = item.group or lastGroup
+					order[#order + 1] = { i = i, title = starts and item.group or nil }
+				end
 			end
 			return order
 		end
@@ -1210,9 +1217,10 @@ function ns.RowList(kit, parent, items, opts)
 	end
 	function Layout()
 		local y, g, band, e = 0, 0, 0, 0
-		local usedHeaders = {}
+		local usedHeaders, placedRows = {}, {}
 		for _, spot in ipairs(Order()) do
 			local i = spot.i
+			if i then placedRows[i] = true end
 			local item, row, drawer = i and items[i], i and rows[i], i and drawers[i]
 			local shut = Folded(spot.section)
 			if item then sectionOf[item.id] = spot.section end
@@ -1287,6 +1295,15 @@ function ns.RowList(kit, parent, items, opts)
 		end
 		for t = g + 1, #titles do titles[t]:Hide() end
 		for n = e + 1, #empties do empties[n]:Hide() end
+		-- (Rows opts.shown leaves out: hidden, their drawers too.)
+		if opts.shown then
+			for i, row in ipairs(rows) do
+				if not placedRows[i] then
+					row:Hide()
+					drawers[i]:Hide()
+				end
+			end
+		end
 		for _, header in pairs(headers) do
 			if not usedHeaders[header] then header:Hide() end
 		end
@@ -1296,8 +1313,8 @@ function ns.RowList(kit, parent, items, opts)
 		local fit = ns.GRID_KIT and ns.GRID_KIT.FitContentHeight
 		if fit and list:IsVisible() then fit(opts.fitTo or parent) end
 	end
-	local function Reveal()
-		if opts.reveal then opts.reveal() end
+	local function Reveal(id)
+		if opts.reveal then opts.reveal(id) end
 	end
 	-- A section folded open (by its key; nothing without opts.collapsible).
 	function list:OpenSection(key)
@@ -1343,6 +1360,18 @@ function ns.RowList(kit, parent, items, opts)
 		name:SetJustifyH("LEFT")
 		name:SetWordWrap(false)
 		name.searchSkip = true
+		if item.suffix then
+			-- (Its name as wide as its words, the suffix after it in what's left.)
+			local nameW = math.min(LIST_NAME_W, math.ceil(name:GetStringWidth()) + 2)
+			name:SetWidth(nameW)
+			local suffix = kit.Label(row, "GameFontDisableSmall", "· " .. item.suffix)
+			suffix:SetPoint("LEFT", name, "RIGHT", 4, 0)
+			suffix:SetWidth(math.max(1, LIST_CHIPS_X - LIST_NAME_X - nameW - 10))
+			suffix:SetJustifyH("LEFT")
+			suffix:SetWordWrap(false)
+			suffix.searchSkip = true
+			row.suffix = suffix
+		end
 		local chips = Place(CreateFrame("Frame", nil, row), LIST_CHIPS_X)
 		local chipsW = item.menu and LIST_CHIPS_W - 24 or LIST_CHIPS_W
 		chips:SetSize(chipsW, 16)
@@ -1417,7 +1446,7 @@ function ns.RowList(kit, parent, items, opts)
 		drawer:SetSize(LIST_ROW_W - LIST_DRAWER_X, #lines * LIST_LINE_H + 8)
 		drawer:Hide()
 		drawer.openSection = function()
-			Reveal()
+			Reveal(item.id)
 			opened[item.id] = true
 			if sectionOf[item.id] then folded[sectionOf[item.id]] = false end
 			Layout()
@@ -1425,7 +1454,7 @@ function ns.RowList(kit, parent, items, opts)
 		drawers[i] = drawer
 		-- (Its tick found by page search: its section folded open first.)
 		rows[i].openSection = function()
-			Reveal()
+			Reveal(item.id)
 			if sectionOf[item.id] then folded[sectionOf[item.id]] = false end
 			Layout()
 		end
@@ -1444,10 +1473,11 @@ function ns.RowList(kit, parent, items, opts)
 		end
 	end
 	list.pageSwitch = false
+	list.rows = rows -- (in items' order: page tests read them)
 	list.Refresh = function() Layout() end
 	kit.AddControl(list)
 	function list:Open(id)
-		Reveal()
+		Reveal(id)
 		opened[id] = true
 		if sectionOf[id] then folded[sectionOf[id]] = false end
 		Layout()
@@ -1457,7 +1487,7 @@ function ns.RowList(kit, parent, items, opts)
 	function list:Flash(id)
 		local row = rows[indexOf[id] or 0]
 		if not row then return end
-		Reveal()
+		Reveal(id)
 		Layout()
 		if sectionOf[id] and Folded(sectionOf[id]) then
 			folded[sectionOf[id]] = false

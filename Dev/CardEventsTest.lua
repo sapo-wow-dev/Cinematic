@@ -1,21 +1,26 @@
--- /cine debug cardevents: Card Vision's Events tab as rebuilt 2026-11-23 (the
--- user's pick of three mockups): the card type tiles over the preview, the
--- picked type's Size, Test and Edit under it, and a folder tab for each
--- situation (Combat, Places and travel...) with its cards' rows. Nothing to
--- do: every step runs by itself.
---   1 layout  the page open: every tile and tab on the page, inside its view,
---             nothing over them, no off card; a screenshot
---   2 pick    each tile clicked: it's the type picked, the preview and the
---             Size line turn to it, the rows lit are its cards (as many as
---             the tabs' counts say); a screenshot of two
---   3 tabs    each tab clicked: only its rows shown, all of its group, the
---             page as long as they are; a screenshot of each
---   4 taboff  Combat's tab switched off by its right-click: greyed, its cards
---             off with the tab named as why (/cine why), Places' still on;
---             back on after; a screenshot
---   5 find    a card on another tab (Reputation, on Progress): its row
---             flashed and /cine find cardReputationOn both show its tab
---             and the row in view
+-- /cine debug cardevents: Card Vision's Events tab as the mockup the user
+-- picked (2026-12-11, "Drop the preview"): the card type tiles in a group
+-- per spot, a panel under them saying what its settings change, then one
+-- list of the picked type's or spot's cards (no situation tabs, no
+-- preview). Nothing to do: every step runs by itself.
+--   1 layout  the page open: the groups in the mockup's rows (Top bar and
+--             Screen center, then Lower third and Banner), every tile inside
+--             its group and the view, the panel as wide as the groups, the
+--             list under it, nothing over any, no off card; a screenshot
+--   2 pick    each tile clicked: it's the type picked, the panel says "this
+--             card type only" with its count, the list holds its cards only,
+--             each row's situation after its name, clear of its chips; shots
+--     spots   the Top bar's group clicked: the panel names its 4 types as
+--             chips and its cards, the list holds them, Letterbox scale says
+--             Mixed then moved to 70% for all four; Screen center's: Size;
+--             Danger's tile: that type only; nothing over the panel's parts;
+--             shots
+--     which   Kill streak given its own Letterbox scale: the top bar's panel
+--             counts it, Show which cuts the list to its row, Show all back;
+--             a shot
+--   5 find    a card of another type (Reputation): its row flashed picks its
+--             type, the row in the list; /cine find cardReputationOn shows
+--             the row in view
 --   6 pageoff Card Vision switched off: the page's off card shows
 --   7 questline the game's own yellow quest line ("Handful of Oats: 5/8",
 --             through its line frame as the game writes it): the Quest
@@ -47,7 +52,7 @@
 --             middle; the Sleeping bag line (its Test) and a Rested card side
 --             by side; a long name with no room: the error left to the game;
 --             shots
---  15 notch   CineMode on, a stand-in camera notch in the top bar's middle
+--  15 notch   no notch: the Settings tab's row shown greyed; CineMode on, a stand-in camera notch in the top bar's middle
 --             (2026-12-11, a Mac player's error card under the camera): Keep
 --             cards clear of the camera notch shown on the Settings tab and
 --             ticked by its click; off, the error card under the notch; on,
@@ -57,9 +62,7 @@
 local _, ns = ...
 
 local PAGE = "Card Vision"
-local COMBAT_TAB = "tabOn:Card Vision/events:1"
-local STORY_TAB = "tabOn:Card Vision/events:4"
-local PLACES_TAB = "tabOn:Card Vision/events:3"
+local STREAK_OWN = "cardBarScale_streak" -- (Kill streak's own Letterbox scale: the which step)
 
 -- A part of the card on screen: its box in screen pixels (nil: not shown,
 -- or unread).
@@ -125,25 +128,59 @@ local function ScrollTo(frame)
 	scroll:SetVerticalScroll(math.max(0, math.min(range, top - frameTop - 40)))
 end
 
-local function LitCount(page)
-	local n = 0
-	for _, group in ipairs(page.groups) do
-		for _, item in ipairs(group.items) do
-			if ns.CardBase(item.id) == page.Picked() then n = n + 1 end
+-- (What the spots step changes: the top bar's types' Letterbox scale, the
+-- screen center's Size. Put back at the end.)
+local SPOT_KEYS = {}
+for _, style in ipairs({ "danger", "respite", "ticker", "triumph", "milestone", "rare", "headline" }) do
+	SPOT_KEYS[#SPOT_KEYS + 1] = "cardLookBarScale_" .. style
+	SPOT_KEYS[#SPOT_KEYS + 1] = "cardLookSize_" .. style
+	SPOT_KEYS[#SPOT_KEYS + 1] = "cardLookFont_" .. style
+end
+
+-- The list's rows shown, and how many; each shown row's id must pass want(id).
+local function ListRows(page, want)
+	local n, wrong = 0, {}
+	for i, row in ipairs(page.list.rows) do
+		if row:IsShown() then
+			n = n + 1
+			local id = page.items[i].id
+			if want and not want(id) then wrong[#wrong + 1] = id end
 		end
 	end
+	return n, wrong
+end
+-- The cards using some types.
+local function CardsOf(styles)
+	local n = 0
+	for _, style in ipairs(styles) do n = n + #ns.CardStyleUsers(style) end
 	return n
+end
+-- The panel's parts clear (nothing over them) and in view; logs any that aren't.
+local function PanelClear(r, page, names)
+	local panel, clear = SettingsPanel or UIParent, 0
+	for _, name in ipairs(names) do
+		local part = page.parts[name]
+		if part and part:IsVisible() then
+			local hits = r:Overlaps(part, panel)
+			if #hits == 0 and InView(part) then clear = clear + 1
+			else r:Log(("%s: covers %s, in view %s"):format(name, #hits > 0 and table.concat(hits, ", ") or "nothing",
+				tostring(InView(part)))) end
+		else
+			r:Log(name .. " not shown")
+		end
+	end
+	return clear == #names
 end
 
 ns.TestKit.Define({
 	name = "cardevents",
 	key = "cardEventsTest",
 	title = "Card Vision Events tab",
-	about = "the Events tab's type tiles and situation tabs, the Quest progress and Error messages cards, nothing to do",
+	about = "the Events tab's type tiles, panel and list, the Quest progress and Error messages cards, nothing to do",
 	gamepad = false,
-	settings = { "cards", COMBAT_TAB, STORY_TAB, "cardQuestProgressOn", "cardErrorOn", "visualEffects", "letterboxPage",
-		"cardQuestDoneCenter", "loadVisions", PLACES_TAB, "cardRestedOn", "cardPlace_rested", "cardBase_rested",
-		"cardAlign_rested" },
+	settings = { "cards", "cardQuestProgressOn", "cardErrorOn", "visualEffects", "letterboxPage",
+		"cardQuestDoneCenter", "loadVisions", "cardRestedOn", "cardPlace_rested", "cardBase_rested",
+		"cardAlign_rested", "cardNotchClear", STREAK_OWN, unpack(SPOT_KEYS) },
 	putBack = function()
 		ns.notchFake, ns.notchKept = nil, nil -- (the notch step's stand-in notch)
 		-- (Visions left out: no cards to put away. Run qfe27 errored here.)
@@ -153,53 +190,68 @@ ns.TestKit.Define({
 		return "Quest progress and Error messages cards put away"
 	end,
 	context = function()
-		return ("cards %s, Combat tab %s, picked %s"):format(tostring(ns.db.cards), tostring(ns.db[COMBAT_TAB]),
-			tostring(ns.cardEventsPage and ns.cardEventsPage.Picked()))
+		return ("cards %s, picked %s, spot %s"):format(tostring(ns.db.cards),
+			tostring(ns.cardEventsPage and ns.cardEventsPage.Picked()), tostring(ns.cardEventsPage and ns.cardEventsPage.Spot()))
 	end,
 	steps = {
-		{ key = "layout", title = "the tiles and tabs on the page", proven = "queue qcb80, 2026-11-23: 6/6", run = function(r)
+		-- (Rebuilt 2026-12-11 for the mockup's page: no preview or tabs.)
+		{ key = "layout", title = "the tile groups, the panel and the list on the page", run = function(r)
 			r:Set("cards", true)
 			local page = Open(r)
 			if not page then return r:Fail("no ns.cardEventsPage: the Events tab wasn't built") end
+			if not page.panel then return r:Fail("no panel on the page (an old CardsPage.lua?)") end
 			local panel = SettingsPanel or UIParent
+			page.Pick("danger")
 			ScrollTo(page.tiles[1]) -- (the page at its top, as it opens)
-			r:Sleep(0.3)
+			r:Sleep(0.4)
 			r:Verdict(ns.PageOffCardWanted(PAGE) == false, "no off card over the page")
-			local shown, inside, clear = 0, 0, 0
-			for n, tile in ipairs(page.tiles) do
+			-- Every tile inside its group and the view, nothing over it.
+			local shown, good = 0, 0
+			for _, tile in ipairs(page.tiles) do
 				if tile:IsVisible() then
 					shown = shown + 1
-					if InView(tile) then inside = inside + 1 else r:Log(("tile %d (%s) runs out of the view"):format(n, tostring(tile.style))) end
+					local group = tile:GetParent()
+					local l, rt, t, b = tile:GetLeft(), tile:GetRight(), tile:GetTop(), tile:GetBottom()
+					local gl, gr, gt, gb = group:GetLeft(), group:GetRight(), group:GetTop(), group:GetBottom()
+					local inside = l and gl and l >= gl - 0.5 and rt <= gr + 0.5 and t <= gt + 0.5 and b >= gb - 0.5
 					local hits = r:Overlaps(tile, panel)
-					if #hits == 0 then clear = clear + 1
-					else r:Log(("tile %s covers: %s"):format(tostring(tile.style), table.concat(hits, ", "))) end
+					if inside and InView(tile) and #hits == 0 then good = good + 1
+					else r:Log(("tile %s: inside its group %s, in view %s, covers %s"):format(tostring(tile.style),
+						tostring(inside), tostring(InView(tile)), table.concat(hits, ", "))) end
 				end
 			end
-			r:Log(("tiles: %d shown, %d inside the view, %d with nothing over them"):format(shown, inside, clear))
-			r:Verdict(shown >= 10 and inside == shown and clear == shown, "every card type's tile shown, inside, uncovered")
-			local tabsIn = 0
-			for i, tab in ipairs(page.tabs) do
-				if tab:IsVisible() and InView(tab) then tabsIn = tabsIn + 1
-				else r:Log(("tab %d (%s) not seen inside the view"):format(i, tostring(tab:GetText()))) end
+			r:Verdict(shown >= 10 and good == shown, ("%d of %d tiles inside their group and the view, nothing over them"):format(good, shown))
+			-- The groups in the mockup's rows.
+			local g = page.spotGroups
+			local function Top(key) return g[key] and g[key]:IsVisible() and g[key]:GetTop() end
+			r:Log(("groups' tops: top bar %s, screen center %s, lower third %s, banner %s"):format(tostring(Top("top")),
+				tostring(Top("screen")), tostring(Top("third")), tostring(Top("banner"))))
+			r:Verdict(Top("top") and Top("screen") and math.abs(Top("top") - Top("screen")) < 1 and Top("third")
+				and Top("third") < Top("top") - 10 and Top("banner") and math.abs(Top("third") - Top("banner")) < 1,
+				"Top bar and Screen center side by side, Lower third and Banner under them")
+			local groupsClear = 0
+			for key, group in pairs(g) do
+				if group:IsVisible() then
+					local hits = r:Overlaps(group, panel)
+					if #hits == 0 and InView(group) then groupsClear = groupsClear + 1
+					else r:Log(("group %s covers %s, in view %s"):format(key, table.concat(hits, ", "), tostring(InView(group)))) end
+				end
 			end
-			r:Verdict(tabsIn == #page.groups, ("all %d situation tabs inside the view"):format(#page.groups))
-			local hits = r:Overlaps(page.typeBox, panel)
-			if #hits > 0 then r:Log("the picked type's Size, Test and Edit cover: " .. table.concat(hits, ", ")) end
-			r:Verdict(#hits == 0 and InView(page.typeBox), "the picked type's Size, Test and Edit beside the preview, nothing over them")
-			-- (Compact, run 2: the preview small, its settings beside it, so the
-			-- tabs and the first rows are on the page's first screen.)
-			local jl, jr = page.jumbo:GetLeft(), page.jumbo:GetRight()
-			local bl = page.typeBox:GetLeft()
-			r:Log(("preview %.0f wide, %.0f tall; its settings from x %.0f (preview's right %.0f), %.0f tall"):format(
-				page.jumbo:GetWidth(), page.jumbo:GetHeight(), bl or 0, jr or 0, page.typeBox:GetHeight()))
-			r:Verdict(jl and jr and bl and bl >= jr, "the type's settings right of the preview, not under it")
-			local first = page.lists[page.Current()]
-			r:Verdict(InView(page.tabs[1], true), "the tabs on the first screen, no scrolling")
-			r:Log(("first rows: list top %s, view bottom %s"):format(tostring(first and first:GetTop()),
-				tostring(panel:GetBottom())))
+			r:Verdict(groupsClear >= 4, groupsClear .. " groups in view, nothing over them")
+			-- The panel under them, as wide; the list under it.
+			local p = page.panel
+			local hits = r:Overlaps(p, panel)
+			if #hits > 0 then r:Log("the panel covers: " .. table.concat(hits, ", ")) end
+			local tl, tr = g.top:GetLeft(), (g.screen:GetRight() or 0)
+			r:Log(("panel %.0f to %.0f (groups %.0f to %.0f), %.0f tall; list top %.0f, panel bottom %.0f"):format(
+				p:GetLeft() or 0, p:GetRight() or 0, tl or 0, tr, p:GetHeight(), page.list:GetTop() or 0, p:GetBottom() or 0))
+			r:Verdict(#hits == 0 and InView(p) and math.abs((p:GetLeft() or 0) - (tl or -99)) < 1 and (p:GetRight() or 0) >= tr - 1,
+				"the panel under the groups, as wide as them, nothing over it")
+			r:Verdict(page.list:GetTop() and page.list:GetTop() <= (p:GetBottom() or 0) and InView(page.list),
+				"the list under the panel, in view")
 			r:Shot("Card Vision Events tab", { behind = panel })
 		end },
-		{ key = "pick", title = "each card type picked", proven = "run 1, 2026-11-23: 10/10", run = function(r)
+		{ key = "pick", title = "each card type picked: the panel says this type only, the list holds its cards", run = function(r)
 			local page = Open(r)
 			if not page then return r:Fail("no ns.cardEventsPage") end
 			local good, tried = 0, 0
@@ -210,95 +262,188 @@ ns.TestKit.Define({
 					tile:Click()
 					r:Sleep(0.3)
 					local users = #ns.CardStyleUsers(style)
-					local badges = 0
-					for _, tab in ipairs(page.tabs) do
-						local n = tostring(tab:GetText()):match("%((%d+)%)")
-						badges = badges + (tonumber(n) or 0)
-					end
-					local lit = LitCount(page)
-					local ok = page.Picked() == style and lit == users and badges == users
-					r:Log(("%s: picked %s, %d cards use it, %d rows lit, tabs count %d"):format(style, tostring(page.Picked()),
-						users, lit, badges))
+					local n, wrong = ListRows(page, function(id) return ns.CardBase(id) == style end)
+					local scope = page.parts.scope:GetText()
+					local ok = page.Picked() == style and page.Spot() == nil and n == users and #wrong == 0
+						and scope == ns.L["· changes this card type only (%d cards)"]:format(users)
+					r:Log(("%s: picked %s, %d cards use it, %d rows shown%s; panel \"%s %s\""):format(style,
+						tostring(page.Picked()), users, n, #wrong > 0 and (", not its: " .. table.concat(wrong, ", ")) or "",
+						tostring(page.parts.title:GetText()), tostring(scope)))
 					if ok then good = good + 1 end
 					if style == "danger" or style == "ticker" then
 						r:Shot("picked " .. style, { behind = SettingsPanel })
 					end
 				end
 			end
-			r:Verdict(tried > 0 and good == tried, ("%d of %d types: picked, lit and counted right"):format(good, tried))
+			r:Verdict(tried > 0 and good == tried, ("%d of %d types: picked, the panel and the list right"):format(good, tried))
+			-- Each shown row's situation after its name, clear of its chips.
 			page.Pick("danger")
-		end },
-		{ key = "tabs", title = "each situation tab", proven = "queue qcb80, 2026-11-23: 12/12", run = function(r)
-			local page = Open(r)
-			if not page then return r:Fail("no ns.cardEventsPage") end
-			for g, tab in ipairs(page.tabs) do
-				tab:Click()
-				r:Sleep(0.4)
-				local others = 0
-				for n, list in ipairs(page.lists) do
-					if n ~= g and list:IsVisible() then others = others + 1 end
+			r:Sleep(0.3)
+			local rows, clear = 0, 0
+			for i, row in ipairs(page.list.rows) do
+				if row:IsVisible() then
+					rows = rows + 1
+					local suffix = row.suffix
+					local text = suffix and suffix:GetText() or ""
+					local right = suffix and suffix:GetLeft() and suffix:GetLeft() + suffix:GetStringWidth()
+					local chipsLeft = row:GetLeft() and row:GetLeft() + 256
+					if text:find(page.items[i].suffix or "?", 1, true) and right and chipsLeft and right <= chipsLeft then
+						clear = clear + 1
+					else
+						r:Log(("%s: situation \"%s\", ends %s, chips from %s"):format(page.items[i].id, text, tostring(right),
+							tostring(chipsLeft)))
+					end
 				end
-				local list = page.lists[g]
-				local want = #page.groups[g].items
-				local _, height = list:GetSize()
-				r:Log(("tab %d %s: current %d, list shown %s, %d rows, %.0f tall, other lists shown %d"):format(g,
-					tostring(tab:GetText()), page.Current(), tostring(list:IsVisible()), want, height or 0, others))
-				r:Verdict(page.Current() == g and list:IsVisible() and others == 0 and (height or 0) >= want * 28 - 1,
-					("tab %d: its %d rows, only its"):format(g, want))
-				-- (Scrolled to the tabs: they and the tab's rows in view, nothing
-				-- over the tab, the preview docked at the top included.)
-				ScrollTo(tab)
-				r:Sleep(0.4)
-				local hits = r:Overlaps(tab, SettingsPanel)
-				if #hits > 0 then r:Log(("tab %d covers: %s"):format(g, table.concat(hits, ", "))) end
-				r:Verdict(InView(tab, true) and #hits == 0, ("tab %d in view once scrolled to, nothing over it"):format(g))
-				r:Shot("tab " .. g, { behind = SettingsPanel })
 			end
-			page.tabs[1]:Click()
+			r:Verdict(rows > 0 and clear == rows, ("%d of %d rows: their situation after the name, clear of the chips"):format(clear, rows))
 		end },
-		{ key = "taboff", title = "Combat's tab switched off", proven = "queue qcb80, 2026-11-23: 5/5", run = function(r)
-			local page = Open(r)
-			if not page then return r:Fail("no ns.cardEventsPage") end
+		-- (2026-12-11: a group's click picks every type in it, the panel then
+		-- changing them all; rebuilt for the mockup's panel and list.)
+		{ key = "spots", title = "the top bar picked and changed at once; the screen center; back to one type", run = function(r)
 			r:Set("cards", true)
-			r:Set(COMBAT_TAB, true)
-			ns.FlipSettingKey(COMBAT_TAB) -- (as its right-click does)
-			r:Sleep(0.4)
-			local tab = page.tabs[1]
-			local _, why = ns.CardAllowed("combatIn")
-			local zoneOk, zoneWhy = ns.CardAllowed("zone")
-			r:Log(("Combat tab %s, greyed %s; combatIn: %s; zone: %s %s"):format(tostring(ns.db[COMBAT_TAB]),
-				tostring(tab.IsOff and tab.IsOff()), tostring(why), tostring(zoneOk), tostring(zoneWhy)))
-			ScrollTo(tab) -- (the greyed tab in the shot)
-			r:Sleep(0.3)
-			r:Verdict(ns.db[COMBAT_TAB] == false and tab.IsOff and tab.IsOff(), "right-click turned it off, greyed")
-			r:Verdict(not ns.CardOn("combatIn") and not ns.CardOn("death"), "its cards off (Entering combat, Death)")
-			r:Verdict(type(why) == "string" and why:find(ns.L["Events"], 1, true) ~= nil, "/cine why names its tab")
-			r:Verdict(not (type(zoneWhy) == "string" and zoneWhy:find(ns.L["Events"], 1, true)), "Places' cards not held by it")
-			r:Shot("Combat tab off", { behind = SettingsPanel })
-			ns.FlipSettingKey(COMBAT_TAB)
-			r:Sleep(0.3)
-			r:Verdict(ns.db[COMBAT_TAB] == true and ns.Setting("combatOnEnter") == (ns.db.combatOnEnter and true or false),
-				"back on: its cards follow their ticks again")
-		end },
-		{ key = "find", title = "a card on another tab found", proven = "run 1, 2026-11-23: 2/2", run = function(r)
+			for _, key in ipairs(SPOT_KEYS) do r:Set(key, "default") end
+			r:Set(STREAK_OWN, nil) -- (Kill streak following its type: the own line empty)
 			local page = Open(r)
 			if not page then return r:Fail("no ns.cardEventsPage") end
-			page.tabs[1]:Click()
+			if not page.panel then return r:Fail("no panel on the page (an old CardsPage.lua?)") end
+			local panel = SettingsPanel or UIParent
+			page.Pick("danger")
+			ScrollTo(page.spotGroups.top)
+			r:Sleep(0.4)
+			r:Verdict(page.SpotOf("danger") == "top" and page.SpotOf("ticker") == "top" and page.SpotOf("place") == "third"
+				and page.SpotOf("milestone") == "screen" and page.SpotOf("victory") == "banner", "each type in its spot")
+			-- The top bar's group clicked.
+			page.spotGroups.top:Click()
+			r:Sleep(0.4)
+			local parts = page.parts
+			local TOP = { "danger", "respite", "ticker", "triumph" }
+			local cards = CardsOf(TOP)
+			local chips = {}
+			for _, chip in ipairs(parts.chips) do
+				if chip:IsVisible() then chips[#chips + 1] = chip.text:GetText() end
+			end
+			r:Log(("panel: \"%s %s\" chips %s"):format(tostring(parts.title:GetText()), tostring(parts.scope:GetText()),
+				table.concat(chips, ", ")))
+			r:Verdict(page.Spot() == "top" and parts.scope:GetText() == ns.L["· changes all %d types here (%d cards):"]:format(4, cards)
+				and #chips == 4, "the top bar's group: the panel says all 4 types and their cards, the types as chips")
+			local n, wrong = ListRows(page, function(id)
+				local base = ns.CardBase(id)
+				return base == "danger" or base == "respite" or base == "ticker" or base == "triumph"
+			end)
+			r:Log(("list: %d rows of %d cards%s"):format(n, cards, #wrong > 0 and (", others: " .. table.concat(wrong, ", ")) or ""))
+			r:Verdict(n == cards and #wrong == 0, "the list holds the top bar's cards, no others")
+			r:Verdict(parts.scale:IsVisible() and not parts.size:IsVisible() and not parts.test:IsVisible() and parts.note:IsVisible(),
+				"Letterbox scale (no Size in a bar), no Test or Edit, the note shown")
+			r:Verdict(PanelClear(r, page, { "title", "scope", "sizeName", "scale", "fontName", "font", "note" }),
+				"the panel's header, Letterbox scale, Font and note clear and in view")
+			local chipsClear = 0
+			for _, chip in ipairs(parts.chips) do
+				if chip:IsVisible() and InView(chip) and #r:Overlaps(chip, panel) == 0 then chipsClear = chipsClear + 1 end
+			end
+			r:Verdict(chipsClear == 4, chipsClear .. " of 4 type chips clear and in view")
+			parts.scale:Refresh()
+			local before = tostring(parts.scale.title:GetText())
+			r:Shot("top bar picked", { behind = panel })
+			parts.scale:SetValue(70)
+			r:Sleep(0.3)
+			local all = true
+			for _, style in ipairs({ "danger", "respite", "ticker", "triumph" }) do
+				local value = tonumber(ns.db[ns.CardStyleKey("BarScale", style)])
+				if not (value and math.abs(value - 0.7) < 1e-6) then all = false end
+			end
+			local after = tostring(parts.scale.title:GetText())
+			r:Log(("Letterbox scale: before %s, after %s; Milestone's %s"):format(before, after,
+				tostring(ns.db[ns.CardStyleKey("BarScale", "milestone")])))
+			r:Verdict(before:find(ns.L["Mixed"], 1, true) ~= nil, "as they come (Ticker 55%, Danger 62%): Mixed")
+			r:Verdict(all and not after:find(ns.L["Mixed"], 1, true), "moved to 70%: every top bar type at 70%, no longer Mixed")
+			-- The screen center: Size, not Letterbox scale.
+			page.spotGroups.screen:Click()
+			r:Sleep(0.4)
+			r:Verdict(page.Spot() == "screen" and parts.size:IsVisible() and not parts.scale:IsVisible(),
+				"the screen center's group: Size, no Letterbox scale")
+			r:Shot("screen center picked", { behind = panel })
+			-- A tile: back to that one type, the panel saying so.
+			for _, tile in ipairs(page.tiles) do
+				if tile.style == "danger" then tile:Click() end
+			end
+			r:Sleep(0.4)
+			r:Log("Danger's panel: " .. tostring(parts.scope:GetText()))
+			r:Verdict(page.Spot() == nil and parts.scope:GetText() ==
+				ns.L["· changes this card type only (%d cards)"]:format(#ns.CardStyleUsers("danger"))
+				and parts.test:IsVisible() and parts.edit:IsVisible() and not parts.note:IsVisible(),
+				"Danger's tile: that type only, Test and Edit shown")
+			r:Verdict(PanelClear(r, page, { "title", "scope", "test", "edit", "line", "sizeName", "scale", "fontName", "font" }),
+				"Danger's panel: its parts clear and in view")
+			r:Shot("Danger picked", { behind = panel })
+		end },
+		-- (2026-12-11, the mockup's "Show which": the list cut to the cards
+		-- keeping their own.)
+		{ key = "which", title = "a card keeping its own Letterbox scale: counted, Show which lists it alone", run = function(r)
+			r:Set("cards", true)
+			r:Set(STREAK_OWN, 0.8)
+			local page = Open(r)
+			if not page then return r:Fail("no ns.cardEventsPage") end
+			if not page.panel then return r:Fail("no panel on the page (an old CardsPage.lua?)") end
+			-- (Set with the page already open: its rows' chips read again, as
+			-- coming back from the Card Style tab, where a player sets it, does.
+			-- Run q7d6c read them stale: "Ticker" alone.)
+			ns.lowHealthKit.Refresh()
+			page.PickSpot("top")
+			ScrollTo(page.spotGroups.top)
+			r:Sleep(0.4)
+			local parts = page.parts
+			local own = tostring(parts.own:GetText())
+			r:Log(("own line \"%s\", link \"%s\""):format(own, tostring(parts.which.text:GetText())))
+			r:Verdict(parts.own:IsVisible() and own:find(ns.L["%d keep their own %s"]:format(1, ns.L["Letterbox scale"]), 1, true)
+				and parts.which:IsVisible(), "the panel counts Kill streak's own Letterbox scale, Show which beside it")
+			r:Verdict(PanelClear(r, page, { "own", "which", "note" }), "the own line, Show which and the note clear and in view")
+			parts.which:Click()
+			r:Sleep(0.4)
+			local n, wrong = ListRows(page, function(id) return id == "streak" end)
+			r:Log(("Show which: %d rows%s, link now \"%s\""):format(n, #wrong > 0 and (" (" .. table.concat(wrong, ", ") .. ")") or "",
+				tostring(parts.which.text:GetText())))
+			r:Verdict(n == 1 and #wrong == 0 and parts.which.text:GetText() == ns.L["Show all"],
+				"Show which: Kill streak's row alone, the link says Show all")
+			local rowIndex
+			for i, item in ipairs(page.items) do if item.id == "streak" then rowIndex = i end end
+			local chipText = ""
+			local row = rowIndex and page.list.rows[rowIndex]
+			for _, chip in ipairs(row and row.chipList or {}) do chipText = chipText .. chip[1] .. "; " end
+			r:Log("Kill streak's chips: " .. chipText)
+			r:Verdict(chipText:find(ns.L["Own: %s"]:format(ns.L["Letterbox scale"]), 1, true) ~= nil,
+				"its row's chip says Own: Letterbox scale")
+			r:Shot("Show which: Kill streak", { behind = SettingsPanel })
+			parts.which:Click()
+			r:Sleep(0.3)
+			n = ListRows(page)
+			r:Verdict(n == CardsOf({ "danger", "respite", "ticker", "triumph" }) and parts.which.text:GetText() == ns.L["Show which"],
+				"Show all: every top bar card again")
+			r:Set(STREAK_OWN, nil)
+		end },
+		-- (2026-12-11: no tabs; a card of another type found picks its type.)
+		{ key = "find", title = "a card of another type found: its type picked, its row shown", run = function(r)
+			local page = Open(r)
+			if not page then return r:Fail("no ns.cardEventsPage") end
+			if not page.panel then return r:Fail("no panel on the page (an old CardsPage.lua?)") end
+			local base = ns.CardBase("reputation")
+			page.Pick(base == "danger" and "ticker" or "danger")
 			r:Sleep(0.3)
 			ns.CardEventFlash("reputation")
 			r:Sleep(0.8)
-			local g = page.tabOf.reputation
-			r:Verdict(page.Current() == g, "its row's flash picked its tab (" .. tostring(page.groups[g].name) .. ")")
-			page.tabs[1]:Click()
+			r:Log(("Reputation's type %s; picked now %s, spot %s, its row shown %s"):format(tostring(base),
+				tostring(page.Picked()), tostring(page.Spot()), tostring(page.Shown("reputation"))))
+			r:Verdict(page.Picked() == base and page.Spot() == nil and page.Shown("reputation"),
+				"its row's flash picked its type, the row in the list")
+			page.Pick(base == "danger" and "ticker" or "danger")
 			if SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 			r:Sleep(0.5)
 			local said = ns.FindSetting("cardReputationOn")
 			r:Sleep(3.2) -- (the search looks till the row stays put)
 			local entry = ns.FindEntryOf("cardReputationOn")
 			local tick = entry and entry.edges and entry.edges.top
-			r:Log(("/cine find cardReputationOn: said %s, tab now %d, tick shown %s"):format(tostring(said),
-				page.Current(), tostring(tick and tick:IsVisible())))
-			r:Verdict(page.Current() == g and tick and tick:IsVisible() and InView(tick, true), "/cine find shows its tab and row")
+			r:Log(("/cine find cardReputationOn: said %s, picked now %s, tick shown %s"):format(tostring(said),
+				tostring(page.Picked()), tostring(tick and tick:IsVisible())))
+			r:Verdict(page.Picked() == base and tick and tick:IsVisible() and InView(tick, true), "/cine find picks its type and shows its row")
 			r:Shot("/cine find cardReputationOn", { behind = SettingsPanel })
 		end },
 		{ key = "pageoff", title = "Card Vision switched off", proven = "run 1, 2026-11-23: 1/1", run = function(r)
@@ -316,7 +461,6 @@ ns.TestKit.Define({
 			r:Require(ns.Cards ~= nil, "Visions loaded (Load Visions ticked): Card Vision is part of it")
 			if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 			r:Set("cards", true)
-			r:Set(STORY_TAB, true)
 			r:Set("cardQuestProgressOn", true)
 			for _, id in ipairs({ "questProgress", "levelUp", "zone", "subzone", "discover" }) do ns.Cards.Cut(id) end
 			r:Sleep(1)
@@ -357,7 +501,6 @@ ns.TestKit.Define({
 				return r:Skip("Atmosphere left out (Modules.lua): no letterbox to test")
 			end
 			r:Set("cards", true)
-			r:Set(COMBAT_TAB, true)
 			r:Set("cardErrorOn", true)
 			r:Set("visualEffects", true)
 			r:Set("letterboxPage", true)
@@ -476,7 +619,6 @@ ns.TestKit.Define({
 				return r:Skip("no letterbox or CineMode toggle in this build")
 			end
 			r:Set("cards", true)
-			r:Set(COMBAT_TAB, true)
 			r:Set("cardErrorOn", true)
 			r:Set("visualEffects", true)
 			r:Set("letterboxPage", true)
@@ -644,7 +786,6 @@ ns.TestKit.Define({
 				return r:Skip("no letterbox or CineMode toggle in this build")
 			end
 			r:Set("cards", true)
-			r:Set(STORY_TAB, true)
 			r:Set("cardQuestProgressOn", true)
 			-- (Off for a player from before it, as the user is: questDoneCenterOffV1.)
 			r:Set("cardQuestDoneCenter", true)
@@ -715,7 +856,6 @@ ns.TestKit.Define({
 				return r:Skip("no letterbox or CineMode toggle in this build")
 			end
 			r:Set("cards", true)
-			r:Set(STORY_TAB, true)
 			r:Set("cardQuestProgressOn", true)
 			r:Set("cardQuestDoneCenter", true)
 			r:Set("visualEffects", true)
@@ -800,7 +940,6 @@ ns.TestKit.Define({
 				return r:Skip("no letterbox or CineMode toggle in this build")
 			end
 			r:Set("cards", true)
-			r:Set(PLACES_TAB, true)
 			r:Set("cardRestedOn", true)
 			r:Set("visualEffects", true)
 			r:Set("letterboxPage", true)
@@ -888,7 +1027,6 @@ ns.TestKit.Define({
 				return r:Skip("no letterbox or CineMode toggle in this build")
 			end
 			r:Set("cards", true)
-			r:Set(PLACES_TAB, true)
 			r:Set("cardRestedOn", true)
 			r:Set("visualEffects", true)
 			r:Set("letterboxPage", true)
@@ -940,12 +1078,10 @@ ns.TestKit.Define({
 				return r:Skip("no letterbox or CineMode toggle in this build")
 			end
 			r:Set("cards", true)
-			r:Set(COMBAT_TAB, true)
-			r:Set(PLACES_TAB, true)
 			r:Set("cardErrorOn", true)
 			r:Set("cardRestedOn", true)
 			r:Set("cardPlace_rested", "top")
-			r:Set("cardAlign_rested", "cardNotchClear", "center")
+			r:Set("cardAlign_rested", "center")
 			r:Set("cardBase_rested", "ticker")
 			r:Set("visualEffects", true)
 			r:Set("letterboxPage", true)
@@ -1111,16 +1247,31 @@ ns.TestKit.Define({
 				return r:Skip("no letterbox, CineMode toggle or notch reading in this build")
 			end
 			local W, k = UIParent:GetWidth(), UIParent:GetEffectiveScale()
-			ns.notchFake = { left = W / 2 - 120, right = W / 2 + 120, bottom = UIParent:GetHeight() * 0.3 }
-			local notchL, notchR = ns.notchFake.left * k, ns.notchFake.right * k
 			r:Set("cards", true)
 			r:Set("cardErrorOn", true)
 			r:Set("cardNotchClear", false)
 			r:Set("visualEffects", true)
 			r:Set("letterboxPage", true)
-			-- The row on the Settings tab (shown: a notch now), ticked by its click.
+			-- No notch (this PC): the row shown, greyed, its click doing nothing
+			-- (the user, 2026-12-11: "show the setting even without a notch but
+			-- make it look disabled").
+			ns.notchFake, ns.notchKept = nil, nil
+			local realNotch = ns.NotchPresent()
 			ns.OpenOptions("Card General")
 			r:Sleep(0.8)
+			if realNotch then
+				r:Log("this screen has a real notch: the greyed row can't be shown here")
+			else
+				local clicked = ns.FlipSettingKey("cardNotchClear")
+				r:Shot("Card Vision's Settings tab, no notch: Keep cards clear of the camera notch greyed")
+				r:Verdict(not clicked and ns.db.cardNotchClear == false,
+					"no notch: Keep cards clear of the camera notch shown greyed, its click does nothing")
+			end
+			-- A stand-in notch: the row comes alive, ticked by its click.
+			ns.notchFake = { left = W / 2 - 120, right = W / 2 + 120, bottom = UIParent:GetHeight() * 0.3 }
+			local notchL, notchR = ns.notchFake.left * k, ns.notchFake.right * k
+			ns.RefreshOptions()
+			r:Sleep(0.3)
 			local flipped = ns.FlipSettingKey("cardNotchClear")
 			r:Shot("Card Vision's Settings tab with Keep cards clear of the camera notch")
 			r:Verdict(flipped and ns.db.cardNotchClear == true, "Keep cards clear of the camera notch shown on the Settings tab, ticked by its click")

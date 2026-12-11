@@ -7282,6 +7282,50 @@ STEPS[#STEPS + 1] = function()
 	ns.db.durabilityRowV1 = true
 end
 
+-- Card Vision's Events tab lost its situation tabs (Combat, Bosses and rares,
+-- Places and travel, Your story, Progress, Player vs. player) on 2026-12-11:
+-- one list of the picked card type's or spot's cards in their place, the
+-- user's pick of the mockups, "Drop them". Each tab was also a switch, its
+-- cards off while it was. A player with one switched off gets its cards
+-- unticked instead, so nothing they turned off comes back; the switch is
+-- gone. Their settings and saved profile copies. Each card's tick, as the
+-- tabs held them (LazyPageDefaults.lua's links, written out: no Visions code
+-- needed, so it runs with Visions left out too).
+-- Cost: once, 40 keys at most per profile.
+-- (db: the saved settings; Tools/offline/cardtabsgone.lua hands in pretend ones.)
+local CARD_TAB_TICKS = {
+	["tabOn:Card Vision/events:1"] = { "combatOnEnter", "cardCombatPvpOn", "combatOnLeave", "cardErrorOn", "chatAttackAlert",
+		"cardStreakOn", "cardDeathOn", "cardRevivedOn" },
+	["tabOn:Card Vision/events:2"] = { "cardBossOn", "cardBossDownOn", "cardClearedOn", "cardRareOn", "cardFelledOn" },
+	["tabOn:Card Vision/events:3"] = { "storyZoneCard", "storyZoneSubzones", "cardDiscoverOn", "cardNewZoneOn",
+		"cardDepartureOn", "cardArrivalOn", "cardRestedOn", "cardSleepBagOn" },
+	["tabOn:Card Vision/events:4"] = { "storyRecap", "timeOfDayChange", "cardQuestOn", "cardQuestProgressOn" },
+	["tabOn:Card Vision/events:5"] = { "cardLevelUpOn", "cardAchievementOn", "cardExploreOn", "cardAlmostOn", "cardStepOn",
+		"cardReputationOn", "cardCollectOn", "cardProfessionOn" },
+	["tabOn:Card Vision/events:6"] = { "cardDuelOn", "cardBattlegroundOn" },
+}
+function ns.CardTabsToTicks(db)
+	local function Follow(store)
+		if type(store) ~= "table" then return end
+		for tab, ticks in pairs(CARD_TAB_TICKS) do
+			if store[tab] == false then
+				for _, key in ipairs(ticks) do store[key] = false end
+			end
+			store[tab] = nil
+		end
+		if type(store.sectionsOpen) == "table" then store.sectionsOpen["Card Vision/events"] = nil end
+	end
+	Follow(db)
+	for _, copy in pairs(type(db.profiles) == "table" and db.profiles or {}) do
+		Follow(type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy)
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.cardTabsGoneV1 then return end
+	if not ns.newInstall then ns.CardTabsToTicks(ns.db) end
+	ns.db.cardTabsGoneV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only
