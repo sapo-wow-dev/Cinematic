@@ -427,6 +427,9 @@ local TOP_TABS = {
 	{ "General", "Style General", "The switch for every Style page, the preview and the theme you're using." },
 	{ "Pages", "Style Pages", "Every Style page: whether a theme picked changes it, and whether it's on." },
 	{ "Themes", "Style Themes", "The theme, your changes to it, the game's interface in its color, and overrides." },
+	-- (The look every Vision shares (VisionsStyle.lua), 2026-12-11: Visions General's Style
+	-- tab that morning, the user: "i dont think i like it here". Only with Visions loaded.)
+	{ "All Visions", "Visions Style", "The look every Vision shares.", visions = true },
 }
 local THEMES_AT = 3 -- (TOP_TABS' Themes)
 local THEME_TABS = {
@@ -446,7 +449,11 @@ local function StyleTabs(content, title, page)
 	if sub then top = THEMES_AT end
 	-- (Themes opens its page even from one of its own tabs: [4].)
 	local list = {}
-	for i, each in ipairs(TOP_TABS) do list[i] = { L[each[1]], each[2], L[each[3]], i == THEMES_AT or nil } end
+	for i, each in ipairs(TOP_TABS) do
+		if not each.visions or ns.ModuleLoaded("visions") then
+			list[#list + 1] = { L[each[1]], each[2], L[each[3]], i == THEMES_AT or nil }
+		end
+	end
 	local panel, TopShow = ns.PageTabs(content, list, top)
 	local below = panel
 	local Show = TopShow or function() end
@@ -511,7 +518,7 @@ local GALLERY = {
 		{ "Bubble Style", "HUD:chat" }, { "Tooltip Style", "Mouseover groups" }, { "Minimap Style", "HUD:minimap" },
 	} },
 	{ "Visions", {
-		{ "Visions Style", "Visions General" }, { "Damage Vision Look", "Damage Vision" }, { "Vitals Style", "Vitals Vision" },
+		{ "Visions Style", "Style General" }, { "Damage Vision Look", "Damage Vision" }, { "Vitals Style", "Vitals Vision" },
 		{ "Range Hint Style", "Range Vision" }, { "Quest Talk Style", "Quest Vision" }, { "Quest Item Style", "Quest Vision" },
 		{ "Roll Style", "Roll Vision" }, { "Emote Vision Style", "Emote Vision" }, { "Card Styles", "Card Vision" },
 	} },
@@ -530,7 +537,9 @@ local function MakeGallery(parent, width, opts)
 		for _, each in ipairs(group[2]) do
 			local look, home = each[1], each[2]
 			if ns.PageMade(look) then
-				local where = home and (L[group[1]] .. " > " .. ns.PageTileLabel(home)) or L[group[1]]
+				-- (All Visions lives in this hub: "Style > General", not its group's name.)
+				local where = home and ((ns.PageHub(home) == "Style" and L["Style"] or L[group[1]]) .. " > "
+					.. ns.PageTileLabel(home)) or L[group[1]]
 				entries[#entries + 1] = { label = each[3] and L[each[3]] or ns.PageTileLabel(look),
 					texture = ns.PagePath(look).icon, open = look, note = where, tabs = {},
 					state = not ns.PageSwitchOff(look) }

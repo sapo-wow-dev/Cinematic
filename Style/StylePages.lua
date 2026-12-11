@@ -708,7 +708,8 @@ function ns.PageTabs(content, list, picked, noPalette)
 	-- tab, and on their pages a row of them under it (looks[], subAt: a list index
 	-- to its tab there). A list of only looks (Combat Text's) stays as it is.)
 	local looks, subAt, lookKey
-	do
+	-- (Not in the Style hub: All Visions, a tab of Style General's since 2026-12-11, keeps its name.)
+	if hub ~= "Style" then
 		local first, count = nil, 0
 		for i, each in ipairs(list) do
 			if ns.STYLE_PAGES[each[2]] then
@@ -937,7 +938,8 @@ function ns.PageTabs(content, list, picked, noPalette)
 	-- (A look's page: "All styles" at the top row's right end, to Style General's Pages tab,
 	-- every look's card (the mock, 2026-12-11). Made once with the page; Style's, so only
 	-- with it loaded. Not a link icon: those are the palettes and gears, gone.)
-	if ns.STYLE_PAGES[shownPage] and ns.ModuleLoaded("style") and not content.allStylesLink then
+	-- (None on All Visions, in the Style hub: Pages is a tab beside it.)
+	if ns.STYLE_PAGES[shownPage] and ns.ModuleLoaded("style") and hub ~= "Style" and not content.allStylesLink then
 		local link = CreateFrame("Button", nil, content)
 		local text = link:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 		text:SetText(ns.L["All styles"] .. " »")
@@ -1369,9 +1371,9 @@ function ns.VisionTabs(content, title, vision, style, picked, visionTip, styleTi
 	return panel
 end
 
--- The Visions hub's General page's two tabs (2026-12-11, the user's pick for the
--- look every Vision shares): General (every Vision as a card) and Style (Visions
--- Style), picked 1 or 2. title: the page's, put under them.
+-- The Visions hub's General page's two tabs, with Style left out (Style General's
+-- All Visions tab otherwise, 2026-12-11): General (every Vision as a card) and
+-- Style (Visions Style), picked 1 or 2. title: the page's, put under them.
 function ns.VisionsGeneralTabs(content, title, picked)
 	local L = ns.L
 	local panel = ns.PageTabs(content, {

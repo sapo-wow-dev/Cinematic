@@ -661,7 +661,11 @@ do
 		local text = tab.text or tab.label or tab.Text
 		labels[#labels + 1] = tostring(text and text.GetText and text:GetText() or tab.GetText and tab:GetText())
 	end
-	Check(table.concat(labels, ",") == table.concat({ L["General"], L["Pages"], L["Themes"] }, ","),
+	-- (All Visions last, the look every Vision shares: Visions General's Style tab till
+	-- 2026-12-11, the user's pick.)
+	local want = { L["General"], L["Pages"], L["Themes"] }
+	if ns.ModuleLoaded("visions") then want[#want + 1] = L["All Visions"] end
+	Check(table.concat(labels, ",") == table.concat(want, ","),
 		"Style General: its tabs " .. table.concat(labels, ","))
 	-- (The stand-in's IsVisible is the frame's own: its part's frame asked.)
 	local part = styleCards and styleCards:GetParent()

@@ -38,7 +38,7 @@ local BACK = {
 	{ "Vitals Style", "Vitals Vision" }, { "Roll Style", "Roll Vision" },
 	{ "Quest Talk Style", "Quest Vision" }, { "Quest Item Style", "Quest Vision" },
 	{ "Damage Vision Look", "Damage Vision" }, { "Emote Vision Style", "Emote Vision" },
-	{ "Card Styles", "Card Vision" }, { "Visions Style", "Visions General" },
+	{ "Card Styles", "Card Vision" },
 }
 -- Settings page = its palette's Style page.
 local FORWARD = {
@@ -46,11 +46,12 @@ local FORWARD = {
 	{ "Vitals Vision", "Vitals Style" }, { "Roll Vision", "Roll Style" }, { "Quest Vision", "Quest Talk Style" },
 	{ "Damage Vision", "Damage Vision Look" }, { "Emote Vision", "Emote Vision Style" },
 	-- (Nameplates' palette opens the first Nameplate tab, Quick since 2026-12-02.)
-	{ "Card Vision", "Card Styles" }, { "Visions General", "Visions Style" }, { "Nameplates", "Nameplate Quick" },
+	{ "Card Vision", "Card Styles" }, { "Nameplates", "Nameplate Quick" },
 	{ "Nameplate Names", "Name Style" }, { "Chat bubbles", "Bubble Style" }, { "Tooltips", "Tooltip Style" },
 	{ "Minimap", "Minimap Style" },
 }
-local NONE = { "Combat Text Style", "Self Text Style", "Style General" }
+-- (All Visions: Style General's tab since 2026-12-11, the user; no way back to Visions General.)
+local NONE = { "Combat Text Style", "Self Text Style", "Style General", "Visions Style" }
 
 local function Panel() return _G.SettingsPanel or _G.InterfaceOptionsFrame or UIParent end
 
@@ -337,6 +338,35 @@ ns.TestKit.Define({
 					r:Verdict(shown == 0, ("%s: no palette or gear (%d shown)"):format(page, shown))
 				end
 			end
+		end },
+		-- All Visions (Visions Style): Style General's tab since 2026-12-11, the user ("i dont
+		-- think i like it here. should just be per vision", of Visions General's Style tab).
+		{ key = "allvisions", title = "All Visions on Style > General, not Visions > General", handsOff = true,
+			seconds = 6, run = function(r)
+			if not (ns.ModuleLoaded("style") and ns.PageMade("Visions Style")) then
+				return r:Skip("Style or Visions not loaded")
+			end
+			ns.OpenOptions("Visions General")
+			r:Sleep(0.8)
+			local general = ns.PageCanvas("Visions General")
+			local tabs = general and general.content and general.content.pageTabs
+			r:Verdict(ns.PageOnScreen("Visions General") and tabs == nil,
+				("Visions General on screen %s, no tab row (%s)"):format(tostring(ns.PageOnScreen("Visions General")),
+				tostring(tabs == nil)))
+			r:Shot("Visions General, no Style tab", { behind = Panel() })
+			ns.OpenOptions("Style General")
+			r:Sleep(0.8)
+			local tab = ShownLink(nil, "Visions Style", "Style General")
+			local label = tab and tab.label and tab.label:GetText()
+			local hits = tab and r:Overlaps(tab, Panel()) or {}
+			r:Verdict(tab ~= nil and label == ns.L["All Visions"] and #hits == 0,
+				("Style General: an All Visions tab shown (%s), covers %s"):format(tostring(label),
+				#hits == 0 and "nothing" or table.concat(hits, ", ")))
+			if not tab then return end
+			tab:Click()
+			r:Sleep(0.8)
+			r:Verdict(ns.PageOnScreen("Visions Style"), "its click opens All Visions; " .. ScreenNow())
+			r:Shot("Style General > All Visions", { behind = Panel() })
 		end },
 		-- What each settings page's open costs, in the order step 3 opens
 		-- them. Step 3's Minimap open (after Tooltips) took one 19.4 s frame,

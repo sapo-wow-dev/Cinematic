@@ -130,7 +130,7 @@ local BACK = {
 	["Vitals Style"] = "Vitals Vision", ["Roll Style"] = "Roll Vision",
 	["Quest Talk Style"] = "Quest Vision", ["Quest Item Style"] = "Quest Vision",
 	["Damage Vision Look"] = "Damage Vision", ["Emote Vision Style"] = "Emote Vision",
-	["Card Styles"] = "Card Vision", ["Visions Style"] = "Visions General",
+	["Card Styles"] = "Card Vision",
 	["Range Hint Style"] = "Range Vision", -- (dev copy only)
 }
 -- Those going to a HUD icon with sub-tabs: the one each opens at (another picked first:
@@ -139,14 +139,14 @@ local SECTION = { ["Unit Style"] = "units", ["Unit Cast Style"] = "units", ["Pla
 -- Style pages with no feature page of their own: Combat Text (an icon of its own),
 -- Style's own.
 local NONE = { "Combat Text Style", "Self Text Style", "Style General", "Style Themes", "Style Overrides",
-	"Interface Recolor" }
+	"Interface Recolor", "Visions Style" } -- (All Visions: Style General's tab since 2026-12-11, the user)
 -- Settings pages = the look its Style tab opens first (a row of looks: its first).
 local FORWARD = {
 	["Letterbox"] = "Letterbox Style", ["Tint"] = "Tint Style", ["Weather"] = "Weather Style",
 	["Vitals Vision"] = "Vitals Style", ["Roll Vision"] = "Roll Style", ["Quest Vision"] = "Quest Talk Style",
 	["Damage Vision"] = "Damage Vision Look", ["Emote Vision"] = "Emote Vision Style", ["Card Vision"] = "Card Styles",
 	-- (Nameplates' palette opens the first Nameplate tab, Quick since 2026-12-02: the user, "quick first in the tab".)
-	["Visions General"] = "Visions Style", ["Nameplates"] = "Nameplate Quick", ["Nameplate Names"] = "Name Style",
+	["Nameplates"] = "Nameplate Quick", ["Nameplate Names"] = "Name Style",
 	["Chat bubbles"] = "Bubble Style", ["Tooltips"] = "Tooltip Style", ["Minimap"] = "Minimap Style",
 }
 

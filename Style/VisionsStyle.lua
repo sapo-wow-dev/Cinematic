@@ -74,7 +74,13 @@ function ns.CreateVisionsStylePanel(kit)
 	local canvas, content = kit.CreateScrollPage()
 	local title = kit.Label(content, "GameFontNormalLarge", L["Visions Style"])
 	title:SetPoint("TOPLEFT", 16, -16)
-	ns.VisionsGeneralTabs(content, title, 2) -- (Visions General's Style tab since 2026-12-11)
+	-- (Style General's All Visions tab, the user 2026-12-11 (Visions General's Style tab that
+	-- morning); that one still with Style left out, Style General gone: Options.lua's PageGroups.)
+	if ns.ModuleLoaded("style") and ns.StyleTabs then
+		ns.StyleTabs(content, title, "Visions Style")
+	else
+		ns.VisionsGeneralTabs(content, title, 2)
+	end
 	local intro = kit.PageIntro(content, title,
 		L["The look every Vision shares."])
 

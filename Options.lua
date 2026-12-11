@@ -1169,11 +1169,11 @@ end
 -- A page's frames' Style page, by the page's id: a palette by its switch
 -- (ns.StyleIcon): pages without tabs. Tabbed pages: after their tabs (ns.PageTabs);
 -- the HUD's sections: SECTION_STYLES.
--- (Empty since 2026-12-11: every look a Style tab on its page, Visions General's too.)
+-- (Empty since 2026-12-11: every look a Style tab on its page, All Visions Style General's.)
 local PAGE_STYLES = {}
 -- The way back, a gear by the switch (ns.SettingsIcon), on a Style page without
 -- tabs: the rest go back by theirs (ns.PageTabs). 2026-11-24. (Empty since
--- 2026-12-11: Visions Style a tab of Visions General's.)
+-- 2026-12-11: no gears left.)
 local PAGE_BACKS = {}
 ns.PAGE_BACKS = PAGE_BACKS -- (Tools/offline/stylebacklinks.lua)
 local function MakeHeaderSwitch(content, switch)
@@ -4398,6 +4398,10 @@ do
 			{ "Style Themes", "Interface\\Icons\\INV_Misc_Gear_08", tabOf = "Style General" }, -- (GeneralStyle.lua: the theme + Quick Settings)
 			{ "Style Overrides", "Interface\\Icons\\INV_Misc_Gear_08", tabOf = "Style General" }, -- (StyleOverrides.lua)
 			{ "Interface Recolor", "Interface\\Icons\\INV_Misc_Gem_01", tabOf = "Style General" }, -- (InterfaceRecolor.lua: the Themes tab's last)
+			-- (All Visions, the look every Vision shares (VisionsStyle.lua): a tab of Style General's
+			-- since 2026-12-11, the user ("i dont think i like it here. should just be per vision"):
+			-- Visions General's Style tab that morning. With Style left out: still there, PageGroups.)
+			{ "Visions Style", "Interface\\Icons\\INV_Misc_Book_11", label = "All Visions", tabOf = "Style General" },
 			-- (Every frame's, Vision's and effect's look: a Style tab on its own page since
 			-- 2026-12-11, the user ("style per page, a master page that shows all the
 			-- styles"): each in its feature's hub below, tabOf its page; ns.STYLE_PAGES.
@@ -4441,9 +4445,8 @@ do
 			{ "Card Sounds", "Interface\\Icons\\INV_Misc_Book_09", tabOf = "Card Vision", forget = true },
 			{ "Wind Guide", "Interface\\Icons\\Spell_Nature_Cyclone", dev = true },
 			-- (Each Vision's look: a Style tab on its page since 2026-12-11 (the Style hub's
-			-- till then, here only with Style left out), tabOf the Vision. All Visions':
-			-- Visions General's Style tab, the user's pick. Ids kept.)
-			{ "Visions Style", "Interface\\Icons\\INV_Misc_Book_11", label = "All Visions", tabOf = "Visions General" },
+			-- till then, here only with Style left out), tabOf the Vision. Ids kept. All Visions:
+			-- Style General's tab, in the Style hub above.)
 			{ "Damage Vision Look", "Interface\\Icons\\Ability_Warrior_Rampage", label = "Damage", tabOf = "Damage Vision" },
 			{ "Vitals Style", "Interface\\Icons\\Spell_Shadow_LifeDrain02", label = "Vitals", tabOf = "Vitals Vision" },
 			{ "Range Hint Style", "Interface\\Icons\\INV_Misc_Spyglass_03", label = "Range", tabOf = "Range Vision", dev = true },
@@ -4523,7 +4526,22 @@ do
 		if groupsDone then return end
 		groupsDone = true
 		-- (The Visions' and Atmosphere effects' looks moved into their hubs here with
-		-- Style left out (2026-12-06): in them for good since 2026-12-11, HUBS above.)
+		-- Style left out (2026-12-06): in them for good since 2026-12-11, HUBS above.
+		-- All Visions, a tab of Style General's: Visions General's with Style left out,
+		-- made with Visions (ns.KeptLookPage). Once, before the first page comes in.)
+		if not ns.ModuleLoaded("style") and ns.ModuleLoaded("visions") then
+			local styleHub, visionsHub
+			for _, hub in ipairs(HUBS) do
+				if hub.name == "Style" then styleHub = hub elseif hub.name == "Visions" then visionsHub = hub end
+			end
+			for i = #(styleHub and styleHub.pages or {}), 1, -1 do
+				local page = styleHub.pages[i]
+				if page[1] == "Visions Style" and visionsHub then
+					table.remove(styleHub.pages, i)
+					table.insert(visionsHub.pages, { page[1], page[2], tabOf = "Visions General", label = page.label })
+				end
+			end
+		end
 		for _, group in ipairs(PAGE_GROUPS) do
 			local have = {}
 			for _, each in ipairs(group.pages) do
@@ -19463,8 +19481,9 @@ function ns.CreateVisionsGeneralPanel()
 	title:SetPoint("TOPLEFT", 16, -16)
 	-- (Visions left out, Modules.lua: only the Load Visions box, no switch or cards.)
 	local loadedNow = ns.ModuleLoaded("visions")
-	-- (General and Style, the look every Vision shares, since 2026-12-11.)
-	if loadedNow then ns.VisionsGeneralTabs(content, title, 1) end
+	-- (General and Style, the look every Vision shares: only with Style left out, since
+	-- 2026-12-11 (a tab of Style General's otherwise, the user's pick).)
+	if loadedNow and not ns.ModuleLoaded("style") then ns.VisionsGeneralTabs(content, title, 1) end
 	local intro = PageIntro(content, title, loadedNow and L["Every Vision at a glance; click a card to open it."]
 		or L["Visions aren't loaded: none of them run, and their pages are gone."])
 	-- (Its switch: a master over every Vision page's, as Enable Style is over its
