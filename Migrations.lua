@@ -7486,36 +7486,6 @@ STEPS[#STEPS + 1] = function()
 	ns.db.breathOffV1 = true
 end
 
--- The Nameplates page's Service NPCs row's own Kinds (plateService<kind>,
--- 2026-12-11): they start as the Names page's ticks were, in the settings,
--- saved profiles and reset points, so the row keeps the NPCs it kept before
--- they were its own. A tick left at its default stays so (same defaults).
--- Once. (db: the saved settings; Tools/offline/plateservicerow.lua hands in old ones.)
-ns.PLATE_SERVICE_COPIED = { "Vendor", "Repair", "Trainer", "Profession", "Flight", "Inn", "Bank", "Stable", "Other",
-	"Quest", "ClassOnly", "Questie" }
-function ns.PlateServiceKindsFromNames(db)
-	local function Copy(store)
-		if type(store) ~= "table" then return end
-		for _, key in ipairs(ns.PLATE_SERVICE_COPIED) do
-			if store["plateService" .. key] == nil and store["nameService" .. key] ~= nil then
-				store["plateService" .. key] = store["nameService" .. key]
-			end
-		end
-	end
-	Copy(db)
-	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
-		for _, saved in pairs(type(list) == "table" and list or {}) do
-			Copy(saved)
-			if type(saved) == "table" then Copy(saved.settings) end
-		end
-	end
-end
-STEPS[#STEPS + 1] = function()
-	if ns.db.plateServiceKindsV1 then return end
-	ns.PlateServiceKindsFromNames(ns.db)
-	ns.db.plateServiceKindsV1 = true
-end
-
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

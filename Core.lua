@@ -2411,12 +2411,12 @@ DEFAULTS.nameServiceQuestie = false
 -- The Nameplates grid's Service NPCs row has Kinds of its own, the same list
 -- (plateService<kind>, plateServiceClassOnly, plateServiceQuestie: the user
 -- chose own ticks, 2026-12-11), so a vendor's title can show by Names with
--- no plate. Same defaults; Migrations copies a setup's Names ticks over once.
+-- no plate. Every kind starts unticked, a setup's Names ticks not copied:
+-- titles show by Names, plates only for the kinds a player ticks (the user,
+-- 2026-12-11).
 DEFAULTS.plateServiceClassOnly = true
-for _, kind in ipairs({ "Vendor", "Repair", "Trainer", "Profession" }) do
-	DEFAULTS["plateService" .. kind] = true
-end
-for _, kind in ipairs({ "Flight", "Inn", "Bank", "Stable", "Other", "Quest" }) do
+for _, kind in ipairs({ "Vendor", "Repair", "Trainer", "Profession", "Flight", "Inn", "Bank", "Stable", "Other",
+	"Quest" }) do
 	DEFAULTS["plateService" .. kind] = false
 end
 DEFAULTS.plateServiceQuestie = false

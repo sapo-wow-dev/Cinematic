@@ -107,10 +107,18 @@ local function RunClient(client, toc)
 	end
 	-- (Its own Kinds, plateService<kind>: the Names ticks set the other way
 	-- round, to show they don't count here.)
-	Check("own Kinds: same defaults as Names'", ns.DEFAULTS.plateServiceVendor == ns.DEFAULTS.nameServiceVendor
-		and ns.DEFAULTS.plateServiceInn == ns.DEFAULTS.nameServiceInn
-		and ns.DEFAULTS.plateServiceClassOnly == ns.DEFAULTS.nameServiceClassOnly
-		and ns.DEFAULTS.plateServiceQuestie == ns.DEFAULTS.nameServiceQuestie)
+	-- (Every plate kind starts unticked while Names' Vendors, Repair, Trainers
+	-- and Professions start ticked: titles by Names, plates only by choice,
+	-- the user, 2026-12-11.)
+	local kindsOff, namesOn = {}, 0
+	for _, kind in ipairs({ "Vendor", "Repair", "Trainer", "Profession", "Flight", "Inn", "Bank", "Stable", "Other",
+		"Quest", "Questie" }) do
+		if ns.DEFAULTS["plateService" .. kind] ~= false then kindsOff[#kindsOff + 1] = kind end
+		if ns.DEFAULTS["nameService" .. kind] == true then namesOn = namesOn + 1 end
+	end
+	Check("own Kinds: every one off to start, Names' four on", #kindsOff == 0 and namesOn == 4,
+		("not off: %s; Names on: %d"):format(table.concat(kindsOff, " "), namesOn))
+	Check("no copy from Names' ticks (an old setup starts unticked too)", ns.PlateServiceKindsFromNames == nil)
 	ns.db.plateServiceRepair, ns.db.plateServiceVendor, ns.db.plateServiceTrainer = true, true, true
 	ns.db.plateServiceInn, ns.db.plateServiceQuest, ns.db.plateServiceClassOnly = true, false, true
 	ns.db.nameServiceRepair, ns.db.nameServiceVendor, ns.db.nameServiceTrainer = false, false, false
@@ -139,18 +147,6 @@ local function RunClient(client, toc)
 	Check("the Names tab off: still yes (its own ticks, read as saved)",
 		ns.PlateServiceUnit(plates.nameplate1, "nameplate1") == true)
 	ns.db["tabOn:Nameplates:NamesService"] = true
-
-	-- Setups from before: its Kinds copied from the Names ones, once -----------
-	local old = { nameServiceVendor = false, nameServiceInn = true, nameServiceClassOnly = false,
-		profiles = { A = { nameServiceTrainer = false }, B = { nameServiceVendor = true, plateServiceVendor = false } },
-		profileResetPoints = { R = { settings = { nameServiceQuestie = true } } } }
-	ns.PlateServiceKindsFromNames(old)
-	Check("copied: the settings' Vendors off, Innkeepers on, Your class only off",
-		old.plateServiceVendor == false and old.plateServiceInn == true and old.plateServiceClassOnly == false)
-	Check("a tick left at its default stays unset (the same default)", old.plateServiceRepair == nil)
-	Check("copied in a profile and a reset point", old.profiles.A.plateServiceTrainer == false
-		and old.profileResetPoints.R.settings.plateServiceQuestie == true)
-	Check("a profile's own tick kept", old.profiles.B.plateServiceVendor == false)
 
 	-- A plate's alpha with the row up -----------------------------------------
 	local PlateAlphas = Find(ns.DescribePlateNameKept, "PlateAlphas")
