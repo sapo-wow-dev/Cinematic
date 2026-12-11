@@ -1236,7 +1236,7 @@ do
 				R.GameNumber("plateGameAuraScale", R.GameWord("UNIT_NAMEPLATES_DEBUFF_SCALE", L["Scale"]), scales, { tip = GAME }),
 				R.GameNumber("plateGameDebuffPadding", R.GameWord("UNIT_NAMEPLATES_DEBUFF_PADDING", L["Padding"]), paddings,
 					{ tip = GAME })),
-			Part("place", L["Place"], L["Where the auras sit: Cinematic's own, as Quick's Parts rows."], unpack(ours)),
+			Part("place", L["Place"], L["Where the auras sit: Quick's Parts rows, on and off with Quick's switch."], unpack(ours)),
 		},
 	})
 end
@@ -1257,7 +1257,7 @@ function ns.CreatePlateAurasPage(kit)
 		kit.Refresh()
 	end
 	local switch = kit.PageSwitch(content, "plateAuras", L["Enable Page"],
-		L["Turns this tab's settings on or off. Off, the game's own aura settings are yours again."], intro, Changed)
+		L["Turns this tab's game aura settings on or off. Off, they're yours again. Place is Quick's: Quick's switch turns it on or off."], intro, Changed)
 	ns.MockPageHeader(content, AURAS_PAGE, title, intro, switch)
 	local function MakeBody()
 		local stack = kit.Stack(switch, "check")
