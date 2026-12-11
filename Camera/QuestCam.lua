@@ -748,6 +748,10 @@ local function StepZoom(elapsed)
 		if t >= T and still then zoomer.asked = zoom - zoomer.from end
 		local ahead = ZoomPath(math.min(T, t)) - (zoomer.from + (zoomer.asked or 0))
 		local ask = ns.ZoomAsk(math.abs(ahead), math.abs(zoomer.goal - zoomer.from - (zoomer.asked or 0)))
+		-- (Never the other way while the path runs: the smooth zoom turned on
+		-- mid-zoom, the old path's asks, ZOOM_LEAD ahead, can be past it;
+		-- asked back, a dip. The path catches them up. Audit 2026-12-11.)
+		if t < T and (ahead > 0) ~= (zoomer.goal > zoomer.from) then ask = 0 end
 		if ask > 0 and (t < T or math.abs(zoomer.goal - zoom) > ZOOM_DONE) then
 			zoomer.sentAt = now
 			Send(ahead < 0 and "CameraZoomIn" or "CameraZoomOut", ask)
