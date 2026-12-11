@@ -2210,8 +2210,10 @@ function lazyPages.PutBack(snap, name)
 	end
 	Walk(snap.canvas)
 	local note = snap.canvas:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	note:SetPoint("TOPLEFT", 16, -60)
-	note:SetPoint("RIGHT", -16, 0)
+	-- (Mid-page: the parts made before the body (a hub's row of tabs, the
+	-- title) stay at its top.)
+	note:SetPoint("LEFT", 40, 0)
+	note:SetPoint("RIGHT", -40, 0)
 	note:SetJustifyH("LEFT")
 	note:SetText(L["This page couldn't finish loading: the game stopped it partway. Type /reload to load it again."])
 	note:Show()

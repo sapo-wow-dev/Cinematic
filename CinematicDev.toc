@@ -513,3 +513,4 @@ Dev\RollSpotTest.lua
 Dev\TestQueueList.lua
 Dev\TestQueue.lua
 Dev\WorldViewTest.lua
+Dev\LazyPageFailTest.lua
