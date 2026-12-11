@@ -75,7 +75,14 @@ local function Fight(frame, entry, who, times)
 end
 
 -- 0. Whose stack.
-Check("owner: their folder", ns.ClashOwnerOf(OURS .. GAME .. THEM) == "OtherFader")
+-- (Our own code the nearest caller, a Show hook putting the fade back: no
+-- one, not the addon under it. Was "OtherFader" till the audit 2026-12-10,
+-- the user's OK: card Tools/audits/2026-12-10-clash-owner-ours.md.)
+Check("owner: ours above the game and theirs names no one", ns.ClashOwnerOf(OURS .. GAME .. THEM) == nil)
+local HOOK = "Interface/AddOns/Cinematic/Checks.lua:50: in function 'Stack'\n"
+	.. "Interface/AddOns/Cinematic/Conflicts.lua:395: in function <Interface/AddOns/Cinematic/Conflicts.lua:380>\n"
+	.. "[C]: in function 'SetAlpha'\n"
+Check("owner: their folder past our hook's lines and the game's", ns.ClashOwnerOf(HOOK .. GAME .. THEM) == "OtherFader")
 Check("owner: backslashes", ns.ClashOwnerOf("Interface\\AddOns\\OtherFader\\x.lua:1") == "OtherFader")
 Check("owner: the game's and ours named no one", ns.ClashOwnerOf(OURS .. GAME) == nil)
 

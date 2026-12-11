@@ -2146,7 +2146,7 @@ return {
     clients = { "forever" },
     api = { "hooksecurefunc", "PlayerFrame:SetAlpha", "debugstack" },
     when = "out of a fight, CineMode fading PlayerFrame, taintLog 0",
-    rule = "hooksecurefunc(PlayerFrame, \"SetAlpha\", fn) is safe (no errors, nothing blocked over two runs), and debugstack() in the hook names the Lua caller's file: an addon's AddOns\\<folder>\\ path shows in the stack (a function made with loadstring under a made-up addon's @-path is named as that addon). The clash finder (Conflicts.lua) reads the first folder that isn't Cinematic's or a Blizzard_ one. Not tested in a fight; retail not tested.",
+    rule = "hooksecurefunc(PlayerFrame, \"SetAlpha\", fn) is safe (no errors, nothing blocked over two runs), and debugstack() in the hook names the Lua caller's file: an addon's AddOns\\<folder>\\ path shows in the stack (a function made with loadstring under a made-up addon's @-path is named as that addon). The clash finder (Conflicts.lua) passes over its hook's own lines (Checks.lua, Conflicts.lua, Profiler.lua, Modules.lua) and Blizzard_ folders; the first folder left names the caller, and Cinematic's own there names no one. Not tested in a fight; retail not tested.",
     works = { "hooksecurefunc on PlayerFrame's SetAlpha", "ns.Stack(1, 20, 0) inside it, matching AddOns[\\\\/](folder)" },
     status = "tested",
     tested = "2026-12-10",

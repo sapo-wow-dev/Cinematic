@@ -293,10 +293,23 @@ local judged = setmetatable({}, { __mode = "k" }) -- frame -> true: listened to 
 local listening = setmetatable({}, { __mode = "k" }) -- frame -> { name =, ends =, calls =, named = {} }
 local listenHooked = setmetatable({}, { __mode = "k" })
 
--- The first addon folder in a stack that isn't ours or the game's.
+-- Who called SetAlpha: the first addon folder in the stack past the hook's
+-- own lines (ns.Stack's, OnListenedAlpha's, ns.Profiled's wrapper and its
+-- Run, the TimedHook wrapper's) and the game's (Blizzard_). Ours there (a
+-- Show hook of ours putting the fade back, Frames.lua) names no one: before,
+-- the addon whose Show set it off further down was blamed, the frame left to
+-- it for good (audit 2026-12-10, card 2026-12-10-clash-owner-ours.md).
+local HOOK_FILES = { ["Checks.lua"] = true, ["Conflicts.lua"] = true, ["Profiler.lua"] = true, ["Modules.lua"] = true }
 local function OwnerOf(stack)
-	for folder in stack:gmatch("AddOns[\\/]([^\\/]+)[\\/]") do
-		if not OWN_FOLDERS[folder] and not folder:find("^Blizzard_") then return folder end
+	local leading = true
+	for folder, file in stack:gmatch("AddOns[\\/]([^\\/]+)[\\/]([^:\n]+):") do
+		if not (leading and OWN_FOLDERS[folder] and HOOK_FILES[file]) then
+			leading = false
+			if not folder:find("^Blizzard_") then
+				if OWN_FOLDERS[folder] then return nil end
+				return folder
+			end
+		end
 	end
 	return nil
 end
