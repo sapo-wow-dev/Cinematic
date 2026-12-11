@@ -1330,6 +1330,19 @@ PlaceGuides = function(holder)
 	-- (The plate over the lines behind it: they show only round it.)
 	if game then game:SetFrameLevel(math.max(game:GetFrameLevel(), g.behind:GetFrameLevel() + 2)) end
 	local lift = holder.plateLift or 38
+	-- (Look D: Guides a chip as the band's quick switches, StylePages.lua's ns.LookDChip; a square button
+	-- by round ones read as a stray, the user's shot 2026-12-11. Swapped once; its click and tip kept.)
+	if g.button and holder.lookD and not g.button.isChip and ns.LookDChip then
+		local chip = ns.LookDChip(g.over, ns.L["Guides"])
+		if chip then
+			chip:SetScript("OnClick", g.button:GetScript("OnClick"))
+			if ns.Studio.C.Tip then
+				ns.Studio.C.Tip(chip, ns.L["Lines behind the plate where the game anchors it on its unit, and its health bar's width under it and height beside it."])
+			end
+			g.button:Hide()
+			g.button = chip
+		end
+	end
 	if g.button then
 		g.button:ClearAllPoints()
 		if holder.lookD then

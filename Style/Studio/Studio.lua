@@ -511,7 +511,11 @@ function Studio.Body(parent, width, host)
 			-- at the part there does.)
 			local GAP = 6
 			local n = #parts
-			local w = math.floor((self.width - GAP * (n - 1)) / n)
+			-- (The row as wide as the settings card under it, its edges the stage's (host.edgeL/edgeR, set by
+			-- Redraw): the tabs 14 in from the card's sides, the card past the stage's, read as three edges,
+			-- the user's shot 2026-12-11.)
+			local eL, eR = self.host and self.host.edgeL or 0, self.host and self.host.edgeR or 0
+			local w = math.floor((self.width + eL + eR - GAP * (n - 1)) / n)
 			local K = ns.LOOK_C
 			local BACK = { 0.075, 0.075, 0.085 }
 			local DOWN = 12 -- (how far the picked tab reaches into the card)
@@ -527,6 +531,37 @@ function Studio.Body(parent, width, host)
 					card.patch:SetPoint("BOTTOMRIGHT", 0, 0)
 					card.patch:SetHeight(DOWN + 1)
 					card.patch:SetVertexColor(K.RAISED[1], K.RAISED[2], K.RAISED[3], 1)
+					-- (Square bottoms: a tab behind ends on the card's top edge, its rounded bottom corners
+					-- left dark notches on that line (the user's crop 2026-12-11). Its bottom 8 covered in its
+					-- color, its sides drawn down straight, its bottom row left for the card's line.)
+					-- (Its own bottom line left under the cover: the art draws its line ~1 in from a frame's
+					-- edge, so the tab's and the card's ran as two lines 2 apart (run qdbd2, enlarged). The
+					-- tab's color down to the card's line instead, 1 past its bottom, its sides meeting it.)
+					card.cover = card:CreateTexture(nil, "ARTWORK", nil, -1)
+					card.cover:SetTexture(FLAT)
+					card.cover:SetPoint("BOTTOMLEFT", 1, -1)
+					card.cover:SetPoint("BOTTOMRIGHT", -1, -1)
+					card.cover:SetHeight(9)
+					card.sideL, card.sideR = card:CreateTexture(nil, "ARTWORK"), card:CreateTexture(nil, "ARTWORK")
+					for _, t in ipairs({ card.sideL, card.sideR }) do t:SetTexture(FLAT) t:SetSize(1, 11) end
+					-- (1 in, on the art's own side line: at 0 they jogged ~1 off it, run q110d's 8x shot.)
+					card.sideL:SetPoint("BOTTOMLEFT", 1, -2)
+					card.sideR:SetPoint("BOTTOMRIGHT", -1, -2)
+					-- (Under the first or last tab behind: the card's top line carried out to its squared
+					-- corner, which covered its curve.)
+					card.legLine = card:CreateTexture(nil, "ARTWORK", nil, 1)
+					card.legLine:SetTexture(FLAT)
+					card.legLine:SetSize(12, 1)
+					-- (The first and last tab sit on the card's sides: there the card's rounded top corner
+					-- broke its edge under the tab, a gap in the line (the user's crop). Squared: the corner
+					-- filled the card's color, its side drawn up into the tab.)
+					card.leg = card:CreateTexture(nil, "ARTWORK", nil, 1)
+					card.leg:SetTexture(FLAT)
+					card.leg:SetWidth(1)
+					card.legFill = card:CreateTexture(nil, "ARTWORK", nil, -2)
+					card.legFill:SetTexture(FLAT)
+					card.legFill:SetSize(11, 11)
+					card.legFill:SetVertexColor(K.RAISED[1], K.RAISED[2], K.RAISED[3], 1)
 					card.top = card:CreateTexture(nil, "ARTWORK")
 					card.top:SetTexture(FLAT)
 					card.top:SetHeight(2)
@@ -562,7 +597,15 @@ function Studio.Body(parent, width, host)
 					end)
 					function card.Paint(btn)
 						local on = btn.picked
-						ns.RoundBox(btn, on and K.RAISED or btn.over and K.HOVER or BACK, btn.over and not on and K.HOVER_EDGE or K.EDGE, 8)
+						local fill, edge = on and K.RAISED or btn.over and K.HOVER or BACK, btn.over and not on and K.HOVER_EDGE or K.EDGE
+						ns.RoundBox(btn, fill, edge, 8)
+						btn.cover:SetVertexColor(fill[1], fill[2], fill[3], fill[4] or 1)
+						for _, t in ipairs({ btn.sideL, btn.sideR }) do t:SetVertexColor(edge[1], edge[2], edge[3], edge[4] or 1) end
+						btn.cover:SetShown(not on)
+						btn.sideL:SetShown(not on)
+						btn.sideR:SetShown(not on)
+						btn.leg:SetVertexColor(K.EDGE[1], K.EDGE[2], K.EDGE[3], K.EDGE[4] or 1)
+						btn.legLine:SetVertexColor(K.EDGE[1], K.EDGE[2], K.EDGE[3], K.EDGE[4] or 1)
 						btn.patch:SetShown(on and true or false)
 						btn.top:SetShown(on and true or false)
 						local c = on and K.GOLD or btn.over and { 1, 1, 1 } or { 0.8, 0.78, 0.74 }
@@ -582,6 +625,36 @@ function Studio.Body(parent, width, host)
 					if card.sum:GetStringWidth() > room then card.sum:SetText(second) end
 				end
 				if card.sum:GetStringWidth() > room then card.sum:SetText("") end
+				-- (No words: a part of colors alone, its colors as small squares in the line's place, the
+				-- Colors card's empty second line, the user's shot 2026-12-11.)
+				card.colors = card.colors or {}
+				local shades = (first == "" and not second) and Studio.PartSwatches(p, variant, card.colors, 6) or 0
+				card.squares = card.squares or {}
+				for k = 1, math.max(shades, #card.squares) do
+					local sq = card.squares[k]
+					if k <= shades then
+						if not sq then
+							sq = card:CreateTexture(nil, "ARTWORK")
+							sq:SetTexture(FLAT)
+							sq:SetSize(12, 8)
+							sq.edge = card:CreateTexture(nil, "ARTWORK", nil, -2)
+							sq.edge:SetTexture(FLAT)
+							sq.edge:SetPoint("TOPLEFT", sq, "TOPLEFT", -1, 1)
+							sq.edge:SetPoint("BOTTOMRIGHT", sq, "BOTTOMRIGHT", 1, -1)
+							sq.edge:SetVertexColor(0, 0, 0, 0.8)
+							card.squares[k] = sq
+						end
+						local c = card.colors[k]
+						sq:SetVertexColor(c[1], c[2], c[3], 1)
+						sq:ClearAllPoints()
+						sq:SetPoint("TOPLEFT", card.name, "BOTTOMLEFT", (k - 1) * 16 + 1, -6)
+						sq:Show()
+						sq.edge:Show()
+					elseif sq then
+						sq:Hide()
+						sq.edge:Hide()
+					end
+				end
 				-- (Your changes in it: a gold dot on Default, green/grey on a Smart row, as the tabs had.)
 				local mine = #Studio.Changed(f, variant, p.id) > 0
 				local onFirst = variant == Studio.FirstVariant(f)
@@ -594,6 +667,9 @@ function Studio.Body(parent, width, host)
 				-- (Narrow (a Smart row's drawer): the name alone, a shorter card.)
 				local compact = w < 110
 				card.sum:SetShown(not compact)
+				if compact then
+					for _, sq in ipairs(card.squares) do sq:Hide() sq.edge:Hide() end
+				end
 				-- (The picked one from the row's top down into the card; the rest 6 lower, ending on its top edge.)
 				local H = compact and 30 or 50
 				card:SetHeight(card.picked and (H + DOWN) or (H - 6))
@@ -608,9 +684,30 @@ function Studio.Body(parent, width, host)
 				-- the small font, never cut.)
 				card.name:SetFontObject("GameFontNormal")
 				if card.name:GetStringWidth() > w - 26 then card.name:SetFontObject("GameFontNormalSmall") end
-				card:SetWidth(w)
+				-- (The last one takes what rounding left, ending on the card's right edge: 2 short, run qdf5b.)
+				card:SetWidth(i == n and (self.width + eL + eR - (n - 1) * (w + GAP)) or w)
 				card:ClearAllPoints()
-				card:SetPoint("TOPLEFT", self, "TOPLEFT", (i - 1) * (w + GAP), -(y + (card.picked and 0 or 6)))
+				card:SetPoint("TOPLEFT", self, "TOPLEFT", -eL + (i - 1) * (w + GAP), -(y + (card.picked and 0 or 6)))
+				-- (The first and last on the card's sides (eL/eR past the column): their side of the card squared
+				-- under them, from inside the tab down past the card's corner. up: the card's top edge over the
+				-- tab's bottom (the picked one reaches DOWN into the card).)
+				local up = card.picked and DOWN or 0
+				local side = (i == 1 and eL > 0) and "LEFT" or (i == n and eR > 0) and "RIGHT" or nil
+				card.leg:SetShown(side ~= nil)
+				card.legFill:SetShown(side ~= nil)
+				card.legLine:SetShown(side ~= nil and not card.picked)
+				if side then
+					-- (On the card's line, ~1 under its top: the art's.)
+					card.legLine:ClearAllPoints()
+					card.legLine:SetPoint("TOP" .. side, card, "BOTTOM" .. side, 0, -1)
+				end
+				if side then
+					card.leg:ClearAllPoints()
+					card.leg:SetPoint("TOP" .. side, card, "BOTTOM" .. side, side == "LEFT" and 1 or -1, up + 8)
+					card.leg:SetHeight(20)
+					card.legFill:ClearAllPoints()
+					card.legFill:SetPoint("TOP" .. side, card, "BOTTOM" .. side, side == "LEFT" and 1 or -1, up - 1)
+				end
 				-- (Over the card's box, which is drawn under this column: StyleEditorPage's.)
 				card:SetFrameLevel(self:GetFrameLevel() + 2)
 				card:Paint()
@@ -1071,6 +1168,12 @@ function Studio.TestButton(button, frameOf)
 end
 
 -- Hotspots: each part with a region on the preview, clickable.
+-- (The picked part's box: lit, but on look C's stage only while pointed at. The part tabs say which is
+-- picked; a gold box always round the cast bar read as the bar's own frame, the user's shot 2026-12-11.)
+local function Lit(host, part)
+	if host.partId ~= part.id or host.lookC then return 0 end
+	return 0.95
+end
 function Studio.Hotspots(host, holder)
 	host.spots = host.spots or {}
 	for _, spot in pairs(host.spots) do spot:Hide() end
@@ -1087,7 +1190,7 @@ function Studio.Hotspots(host, holder)
 				spot.name:SetPoint("BOTTOMLEFT", spot, "TOPLEFT", 0, 2)
 				spot:SetScript("OnEnter", function(self) self.edge.Paint(C.Role("accent"), 0.8) self.name:SetText(part.label) end)
 				spot:SetScript("OnLeave", function(self)
-					self.edge.Paint(C.Role("accent"), host.partId == part.id and 0.95 or 0)
+					self.edge.Paint(C.Role("accent"), Lit(host, part))
 					self.name:SetText("")
 				end)
 				spot:SetScript("OnClick", function() host:Pick(part.id) end)
@@ -1098,7 +1201,7 @@ function Studio.Hotspots(host, holder)
 			spot:ClearAllPoints()
 			spot:SetPoint("TOPLEFT", region, "TOPLEFT", -2, 2)
 			spot:SetPoint("BOTTOMRIGHT", region, "BOTTOMRIGHT", 2, -2)
-			spot.edge.Paint(C.Role("accent"), host.partId == part.id and 0.95 or 0)
+			spot.edge.Paint(C.Role("accent"), Lit(host, part))
 			spot:Show()
 		end
 	end
@@ -1237,7 +1340,56 @@ function ns.StyleEditorPage(kit, content, stack, frameId, opts)
 		host.idle:SetText(L["Nothing changed here"])
 		host.idle.searchSkip = true
 	end
+	-- (Look C's settings card and part tabs: their sides the page's own stage's, measured (the stage is
+	-- placed by the page, the column under it 590 wide); the card's margin where there's none to measure
+	-- (a drawer, the stage popped out or not laid out yet). Asked by Redraw and as the stage is sized or
+	-- shown: never per frame.)
+	function host:StageEdges()
+		local m = self.box and self.box.margin or 14
+		local p = self.preview
+		if opts.free or not (p and p:IsVisible() and holder:IsVisible()) then return m, m end
+		if ns.StylePreviewIsPopped and ns.StylePreviewIsPopped(p) then return m, m end
+		local pl, pr, hl, hr = p:GetLeft(), p:GetRight(), holder:GetLeft(), holder:GetRight()
+		if not (pl and pr and hl and hr) then return m, m end
+		local ps, hs = p:GetEffectiveScale(), holder:GetEffectiveScale()
+		local l, r = (hl * hs - pl * ps) / hs, (pr * ps - hr * hs) / hs
+		-- (Outside 0-40: the stage moved off its spot (pinned while scrolling): the margin.)
+		if l < 0 or l > 40 or r < 0 or r > 40 then return m, m end
+		return math.floor(l + 0.5), math.floor(r + 0.5)
+	end
+	if opts.lookC and not opts.free and opts.preview then
+		local function Again()
+			if not holder:IsVisible() then return end
+			local l, r = host:StageEdges()
+			if l ~= host.stageL or r ~= host.stageR then ns.Guard(host.Redraw, host) end
+		end
+		opts.preview:HookScript("OnSizeChanged", Again)
+		-- (Shown: laid out a frame later, measured then.)
+		holder:HookScript("OnShow", function() if C_Timer and C_Timer.After then C_Timer.After(0, Again) end end)
+	end
+	-- (The card's sides on the stage's (stageL/R: how far the stage reaches past the holder); the rows kept
+	-- the card's margin inside it, the body moved in where the stage doesn't reach that far past the holder:
+	-- Layout's stage starts where its holder does, and its rows sat on the card's edge, run q2abf's shot.
+	-- edgeL/R: the stage's edges from the body, where the part tabs reach.)
+	local function Inset(self)
+		local m = self.box.margin or 14
+		local l0, r0 = self:StageEdges()
+		self.stageL, self.stageR = l0, r0
+		local inL, inR = math.max(0, m - l0), math.max(0, m - r0)
+		self.edgeL, self.edgeR = l0 + inL, r0 + inR
+		local body = self.body
+		if not body.home then body.home = { body:GetPoint(1) } end
+		local h = body.home
+		if h[1] and (inL ~= body.inL or inR ~= body.inR) then
+			body.inL, body.inR = inL, inR
+			body:ClearAllPoints()
+			body:SetPoint(h[1], h[2], h[3], (h[4] or 0) + inL, h[5] or 0)
+			body.width = WIDTH - inL - inR
+			body:SetWidth(body.width)
+		end
+	end
 	function host:Redraw()
+		if self.lookC and self.box then Inset(self) end
 		self.body:Draw(self.f, self.variant, self.partId)
 		self.partId = self.body.part and self.body.part.id
 		-- (The settings' box from the line under the part tabs down: behind the tabs it made a
@@ -1247,10 +1399,13 @@ function ns.StyleEditorPage(kit, content, stack, frameId, opts)
 			self.box:ClearAllPoints()
 			if self.lookC then
 				-- (from under the part cards, a margin round the rows)
-				local m = self.box.margin or 14
-				-- (Look D: its top edge where the part tabs end, the picked one opening into it.)
-				self.box:SetPoint("TOPLEFT", holder, "TOPLEFT", -m, -(self.body.cardsBottom or 0))
-				self.box:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", m, -10)
+				-- (Look D: its top edge where the part tabs end, the picked one opening into it; its sides
+				-- the stage's, StageEdges.)
+				-- (No part tabs (Layout: a Part list): a margin over the rows, its top edge ran along Layout
+				-- for's list, run qdcc0's shot.)
+				local cb = self.body.cardsBottom
+				self.box:SetPoint("TOPLEFT", holder, "TOPLEFT", -(self.stageL or 14), cb and -cb or 10)
+				self.box:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", self.stageR or 14, -10)
 			elseif base and base:IsShown() then
 				self.box:SetPoint("TOPLEFT", base, "TOPLEFT", 0, 0)
 			else

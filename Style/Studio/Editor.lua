@@ -422,6 +422,28 @@ function Studio.PartSummary(_, part, variant)
 	end
 	return first or "", nil
 end
+-- (A part of colors alone (Cast Bars' Colors): no words to show, its shown swatches' colors in their
+-- place, up to max, into out (the card's own table, reused). Asked as PartSummary is.)
+function Studio.PartSwatches(part, variant, out, max)
+	local db = ns.GetDB() or {}
+	local n = 0
+	for _, group in ipairs(part.groups or {}) do
+		for _, prop in ipairs(group.props) do
+			if n >= max then break end
+			if prop.kind == "swatch" and Studio.Shown(prop, db, variant) then
+				local r, g, b = Studio.RGBValues(prop, variant)
+				if r then
+					n = n + 1
+					local c = out[n] or {}
+					c[1], c[2], c[3] = r, g, b
+					out[n] = c
+				end
+			end
+		end
+	end
+	for i = n + 1, #out do out[i] = nil end
+	return n
+end
 
 local function Replay(step, which)
 	local f = step.f and frames[step.f]

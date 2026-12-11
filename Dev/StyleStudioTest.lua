@@ -350,6 +350,20 @@ local function LookD(r, name, frameId, host, page, preview, holder, box, n)
 			("%s: Guides at the stage's bottom right (%d..%d, stage %d..%d, bottom %d of %d)"):format(name, n(bl), n(br), n(pl), n(pr), n(bb), n(pb)))
 	end
 	r:Log(("%s: guides %s"):format(name, ns.plateGuidesOn and "on" or "off"))
+	-- (Guides a chip as the switches beside it, on their line: a square button by round ones, the user's
+	-- shot 2026-12-11.)
+	if guidesButton then
+		local _, gb, _, gt = box(guidesButton)
+		local chip1 = preview.lookDChips and preview.lookDChips[1]
+		local cb, ct
+		if chip1 and chip1:IsVisible() then
+			local _, b1, _, t1 = box(chip1) -- (not "x and box()": an and keeps only its first value)
+			cb, ct = b1, t1
+		end
+		r:Verdict(guidesButton.isChip and (not cb or (math.abs(gb - cb) <= 1 and math.abs(gt - ct) <= 1)),
+			("%s: Guides a chip on the switches' line (chip %s, %d..%d, switches %s..%s)"):format(name, tostring(guidesButton.isChip),
+				n(gb), n(gt), tostring(cb and n(cb)), tostring(ct and n(ct))))
+	end
 	-- The quick chips.
 	local ids = ns.LOOK_D_CHIPS and ns.LOOK_D_CHIPS[frameId]
 	local chips = preview.lookDChips
@@ -409,6 +423,24 @@ local function LookD(r, name, frameId, host, page, preview, holder, box, n)
 			end
 		end
 	end
+	-- (Square bottoms on the tabs behind, the card's corners squared under the first and last: the user's crops
+	-- 2026-12-11, dark notches on the line and a gap in the card's side under the picked first tab.)
+	do
+		local shownTabs, bad = {}, {}
+		for _, each in ipairs(host.body.cards or {}) do if each:IsVisible() then shownTabs[#shownTabs + 1] = each end end
+		for k, each in ipairs(shownTabs) do
+			if not each.picked and not (each.cover and each.cover:IsVisible() and each.sideL:IsVisible() and each.sideR:IsVisible()) then
+				bad[#bad + 1] = tostring(each.partId) .. " round"
+			end
+			local edgeTab = k == 1 or k == #shownTabs
+			if edgeTab ~= (each.leg and each.leg:IsVisible() or false) then bad[#bad + 1] = tostring(each.partId) .. " corner" end
+			-- (behind, on the card's side: the card's top line carried to its corner; run qdbd2's enlarged shot)
+			if edgeTab and not each.picked and not (each.legLine and each.legLine:IsVisible()) then
+				bad[#bad + 1] = tostring(each.partId) .. " top line"
+			end
+		end
+		r:Verdict(#bad == 0, ("%s: tabs square at the card (%s)"):format(name, #bad > 0 and table.concat(bad, ", ") or "all"))
+	end
 	-- (A heading named as the picked tab: gone.)
 	if pickedCard then
 		local twice = false
@@ -433,6 +465,109 @@ local function LookD(r, name, frameId, host, page, preview, holder, box, n)
 		end
 	end
 	if not lit then r:Log(name .. ": no tab with a spot on the stage to hover") end
+	-- (The user's shot 2026-12-11: the tabs, the settings card and the stage each started and ended at their
+	-- own x. The card's sides the stage's; the first tab's left the card's, the last's right.)
+	local kl, _, kr = box(card)
+	local first, last
+	for _, each in ipairs(host.body.cards or {}) do
+		if each:IsVisible() then first = first or each last = each end
+	end
+	if first and kl and pl then
+		local fl = box(first)
+		local _, _, lr = box(last)
+		r:Verdict(math.abs(kl - pl) <= 2 and math.abs(kr - pr) <= 2 and math.abs(fl - kl) <= 1 and math.abs(lr - kr) <= 1,
+			("%s: tabs, card and stage on one pair of edges (stage %d..%d, card %d..%d, tabs %d..%d)"):format(name,
+				n(pl), n(pr), n(kl), n(kr), n(fl), n(lr)))
+	end
+	-- (The rows inside the card's margin: Layout's "Layout for" sat on its left edge once the card took the
+	-- stage's, run q2abf's shot.)
+	if kl then
+		-- (In the card's own units: box() is left * the frame's effective scale, screen units; 14 read 9 (run
+		-- qdcc0), and over UIParent's scale still 9 (run qdbd2): its own effective scale undoes it.)
+		local s = card:GetEffectiveScale()
+		local tight = {}
+		for _, row in ipairs(host.body.shownRows or {}) do
+			if row:IsVisible() then
+				local rl = box(row)
+				if rl and (rl - kl) / s < 10 then tight[#tight + 1] = ("%s %d"):format(tostring(row.prop and row.prop.label), n((rl - kl) / s)) end
+			end
+		end
+		local top = host.body.pickRow
+		if top and top:IsVisible() then
+			local tl, _, _, tt = box(top)
+			if tl and (tl - kl) / s < 10 then tight[#tight + 1] = ("pickers %d"):format(n((tl - kl) / s)) end
+			-- (and under the card's top edge, Layout's (no tabs): its list ran along it)
+			local _, _, _, kt = box(card)
+			r:Verdict(not tt or (kt - tt) / s >= 6, ("%s: the pickers under the card's top edge (%d)"):format(name, n(tt and (kt - tt) / s)))
+		end
+		r:Verdict(#tight == 0, ("%s: every row 10+ inside the card's left edge, in its units (%s)"):format(name,
+			#tight > 0 and table.concat(tight, ", ") or "all"))
+	end
+	-- (The picked part's box unlit while nothing points at it: on the cast bar it read as its frame.)
+	-- (A spot or its tab under the real mouse is lit by design (pointing lights it): left out and logged. Run
+	-- q3f34's Default had the Name tab in its hover look, the test hovering only Bar.)
+	local litBox = {}
+	local tabOf = {}
+	for _, each in ipairs(host.body.cards or {}) do if each.part then tabOf[each.part] = each end end
+	for part, spot in pairs(host.spots or {}) do
+		if spot:IsShown() and spot.edge and select(4, spot.edge[1]:GetVertexColor()) > 0.05 then
+			local tab = tabOf[part]
+			if spot:IsMouseOver() or (tab and tab:IsVisible() and tab:IsMouseOver()) then
+				r:Log(("%s: part %s lit, the mouse on it or its tab (left out)"):format(name, tostring(part.id)))
+			else
+				litBox[#litBox + 1] = tostring(part.id)
+			end
+		end
+	end
+	r:Verdict(#litBox == 0, ("%s: no part box lit on the stage while nothing's pointed at (%s)"):format(name,
+		#litBox > 0 and table.concat(litBox, ", ") or "none"))
+	-- (A part of colors alone: its colors as squares, the Colors card's empty line.)
+	for _, each in ipairs(host.body.cards or {}) do
+		if each:IsVisible() and each.partId == "colors" then
+			local squares = 0
+			for _, sq in ipairs(each.squares or {}) do if sq:IsVisible() then squares = squares + 1 end end
+			-- (Squares only where there are no words: Default's Colors says "The game's · None", run qdf5b.)
+			local words = each.sum:GetText()
+			local wordless = words == nil or words == ""
+			r:Verdict(wordless == (squares >= 1), ("%s: the Colors card shows its words or its colors (%d squares, line %q)"):format(name,
+				squares, tostring(words)))
+		end
+	end
+	-- (Probes, the cast bar's: what draws gold round the spell's icon, and the bar's light grey ground with
+	-- the game's fill. Not known from the code; logged for the fix.)
+	if frameId == "cast" then
+		local copy = holder and holder.gamePlate and holder.gamePlate.gameCopy
+		local bar = copy and copy.CastBarsContainer and copy.CastBarsContainer.castBar
+		local icon = bar and bar.Icon
+		if icon and icon:IsVisible() then
+			local il, ib, ir, it = box(icon)
+			r:Log(("%s: probe icon %d..%d x %d..%d"):format(name, n(il), n(ir), n(ib), n(it)))
+			local function Near(f, depth)
+				if depth > 3 then return end
+				for _, region in ipairs({ f:GetRegions() }) do
+					if region ~= icon and region:IsVisible() and region.GetTexture then
+						local l, b, rr, t = box(region)
+						if l and l <= il + 3 and rr >= ir - 3 and b <= ib + 3 and t >= it - 3 and rr - l <= (ir - il) + 16 then
+							local cr, cg, cb, ca = region:GetVertexColor()
+							r:Log(("%s: probe round the icon: %s %s atlas %s tex %s color %.2f %.2f %.2f %.2f, %d..%d x %d..%d"):format(name,
+								tostring(region:GetDebugName()), region:GetDrawLayer(), tostring(region.GetAtlas and region:GetAtlas()),
+								tostring(region:GetTexture()), cr, cg, cb, ca, n(l), n(rr), n(b), n(t)))
+						end
+					end
+				end
+				for _, kid in ipairs({ f:GetChildren() }) do if kid:IsVisible() then Near(kid, depth + 1) end end
+			end
+			Near(bar, 0)
+			if preview:GetParent() then Near(holder, 2) end
+		end
+		local ground = bar and bar.Background
+		if ground then
+			local cr, cg, cb, ca = ground:GetVertexColor()
+			r:Log(("%s: probe cast ground shown %s atlas %s tex %s color %.2f %.2f %.2f %.2f"):format(name, tostring(ground:IsVisible()),
+				tostring(ground.GetAtlas and ground:GetAtlas()), tostring(ground:GetTexture()), cr, cg, cb, ca))
+		end
+		r:Shot(name .. " cast bar, nothing pointed at", { behind = SettingsPanel })
+	end
 end
 
 -- A preview still while nothing changes (the user 2026-11-25: "the preview shakes"): its height,

@@ -734,9 +734,19 @@ function ns.CreatePlateLayoutPage(kit)
 	local guideBox, allBox
 	-- (On or off for every Nameplate tab at once: the shared guides' switch, PlateRowLook.lua. They redraw
 	-- this page's own marks by holder.onGuides.)
-	guideBox = Flat(overlay, L["Guides"], 64, function()
+	local function FlipGuides()
 		if ns.PlateGuidesSet then ns.PlateGuidesSet(not ns.plateGuidesOn) else guides = not guides RedrawOverlay() end
-	end)
+	end
+	-- (Look D: a chip, as every other tab's Guides (StylePages.lua's ns.LookDChip): plain words here by the
+	-- others' chips, run qdf5b's Layout shot.)
+	guideBox = holder.lookD and ns.LookDChip and ns.LookDChip(overlay, L["Guides"]) or nil
+	if guideBox then
+		guideBox:SetFrameLevel(overlay:GetFrameLevel() + 2)
+		guideBox:SetScript("OnClick", FlipGuides)
+		function guideBox:SetOn(on) self:Paint(on and "on" or nil) end
+	else
+		guideBox = Flat(overlay, L["Guides"], 64, FlipGuides)
+	end
 	holder.onGuides = function()
 		guides = ns.plateGuidesOn ~= false
 		guideBox:SetOn(guides)
@@ -747,6 +757,7 @@ function ns.CreatePlateLayoutPage(kit)
 	kit.Tooltip(guideBox, L["Lines behind the plate. White: where the game anchors the plate on its unit, across " ..
 		"and down. Blue (with Balanced or Custom): the middle of what's showing. The line at the top says how far " ..
 		"off it is."])
+	if guideBox.HookHover then guideBox:HookHover() end -- (after Tooltip's SetScript)
 	allBox = Flat(overlay, L["All parts up"], 92, function()
 		-- (On: every part up, to lay them all out; off: just the cast.)
 		local states = ns.PlatePreviewStates and ns.PlatePreviewStates(holder) or {}

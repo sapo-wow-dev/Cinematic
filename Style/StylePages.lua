@@ -1160,28 +1160,66 @@ local STAGE_CHIPS = {
 ns.LOOK_D_CHIPS = STAGE_CHIPS -- (the tests read it)
 local chipStages = {}
 local chipsHeard = false
+-- One chip painted: lit gold while on, dim while off, brighter hovered. (Also the stage's Guides button,
+-- PlateRowLook.lua's PlaceGuides: one look for every round button in the band.)
+local function PaintChip(chip, on)
+	chip.on = on and true or false
+	local K = ns.LOOK_C
+	if on then
+		ns.RoundBox(chip, { 0.23, 0.19, 0.08, 0.95 }, { 1, 0.82, 0, 0.55 }, 12)
+		chip.text:SetTextColor(1, 0.82, 0)
+		chip.light:SetVertexColor(1, 0.82, 0, 1)
+	else
+		ns.RoundBox(chip, { 0.04, 0.04, 0.05, chip.over and 0.95 or 0.78 },
+			chip.over and K.HOVER_EDGE or { 1, 1, 1, 0.12 }, 12)
+		chip.text:SetTextColor(chip.over and 1 or 0.78, chip.over and 1 or 0.78, chip.over and 1 or 0.78)
+		chip.light:SetVertexColor(0.45, 0.45, 0.47, 1)
+	end
+end
+-- A chip: its light, its words, as wide as they are. Made once per chip.
+local function MakeChip(parent, label)
+	local chip = CreateFrame("Button", nil, parent)
+	chip.zoomSkip = true
+	chip:SetHeight(24)
+	chip.light = chip:CreateTexture(nil, "OVERLAY")
+	chip.light:SetTexture("Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\ActionRoundMask")
+	chip.light:SetSize(8, 8)
+	chip.light:SetPoint("LEFT", 9, 0)
+	chip.text = chip:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	chip.text:SetPoint("LEFT", chip.light, "RIGHT", 6, 0)
+	chip.text:SetText(label)
+	chip.text.searchSkip = true
+	chip:SetWidth(math.ceil(chip.text:GetStringWidth()) + 33)
+	return chip
+end
+-- (The stage's Guides as a chip, PlateRowLook.lua: Paint("on") as its old button's.)
+function ns.LookDChip(parent, label)
+	if not ns.RoundBox then return nil end
+	local chip = MakeChip(parent, label)
+	chip.isChip = true
+	function chip:Paint(state) PaintChip(self, state == "on") end
+	-- (Its hover look hooked again after a caller's SetScript tooltip (the settings kit's Tooltip sets
+	-- OnEnter, dropping hooks made before: Layout's Guides).)
+	function chip:HookHover()
+		self:HookScript("OnEnter", function(c) c.over = true c:Paint(c.on and "on" or nil) end)
+		self:HookScript("OnLeave", function(c) c.over = nil c:Paint(c.on and "on" or nil) end)
+	end
+	chip:HookHover()
+	return chip
+end
 local function PaintChips(stage)
 	for _, chip in ipairs(stage.lookDChips or {}) do
-		local on = ns.PlateQuickState and ns.PlateQuickState(chip.id) == "on"
-		chip.on = on
-		local K = ns.LOOK_C
-		if on then
-			ns.RoundBox(chip, { 0.23, 0.19, 0.08, 0.95 }, { 1, 0.82, 0, 0.55 }, 12)
-			chip.text:SetTextColor(1, 0.82, 0)
-			chip.light:SetVertexColor(1, 0.82, 0, 1)
-		else
-			ns.RoundBox(chip, { 0.04, 0.04, 0.05, chip.over and 0.95 or 0.78 },
-				chip.over and K.HOVER_EDGE or { 1, 1, 1, 0.12 }, 12)
-			chip.text:SetTextColor(chip.over and 1 or 0.78, chip.over and 1 or 0.78, chip.over and 1 or 0.78)
-			chip.light:SetVertexColor(0.45, 0.45, 0.47, 1)
-		end
+		PaintChip(chip, ns.PlateQuickState and ns.PlateQuickState(chip.id) == "on")
 	end
 end
 -- Placed in the band between the Preview list and Guides: one that'd reach Guides is hidden.
 local function PlaceChips(stage)
 	local chips = stage.lookDChips
 	if not chips then return end
-	local right = (stage:GetWidth() or 0) - 90
+	-- (Clear of Guides, as wide as its words in this language: PlateRowLook.lua's chip.)
+	local inner = stage.lookPreview
+	local guides = inner and inner.guides and inner.guides.button
+	local right = (stage:GetWidth() or 0) - 8 - 6 - (guides and guides:GetWidth() or 82)
 	local x = 6 + LIST_W + 12
 	for _, chip in ipairs(chips) do
 		chip:ClearAllPoints()
@@ -1203,19 +1241,9 @@ function ns.LookDChips(stage, frameId)
 		local sw
 		for _, each in ipairs(ns.PLATE_QUICK_SWITCHES or {}) do if each.id == id then sw = each end end
 		if sw then
-			local chip = CreateFrame("Button", nil, stage)
+			local chip = MakeChip(stage, sw.label)
 			chip:SetFrameLevel(stage:GetFrameLevel() + 45)
-			chip.id, chip.zoomSkip = id, true
-			chip:SetHeight(24)
-			chip.light = chip:CreateTexture(nil, "OVERLAY")
-			chip.light:SetTexture("Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\ActionRoundMask")
-			chip.light:SetSize(8, 8)
-			chip.light:SetPoint("LEFT", 9, 0)
-			chip.text = chip:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-			chip.text:SetPoint("LEFT", chip.light, "RIGHT", 6, 0)
-			chip.text:SetText(sw.label)
-			chip.text.searchSkip = true
-			chip:SetWidth(math.ceil(chip.text:GetStringWidth()) + 33)
+			chip.id = id
 			chip.shownHere = not ns.PlateQuickShown or ns.PlateQuickShown(id)
 			chip:SetScript("OnClick", function(self)
 				local writes = ns.PlateQuickWrites(id, not self.on)
