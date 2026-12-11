@@ -31,6 +31,10 @@
 --                  card under it, through ns.KeepAboveBars(bubble, nil, card)
 -- (The quest rows go through the shared rule, not Quest Talk's own code: it
 -- needs a quest window up. Their spots are Quest Talk's own numbers.)
+--   card-subtitle  a card in the subtitle style in the middle of the screen
+--                  (ns.PlayCard, the real screen), a line under its name;
+--                  -768: on a 1366 x 768 UI (UI scale 1 at 16:9), where its
+--                  0.16 of the height sat on the bars before 2026-12-10
 -- Each cell: "clear", "over N" (its bottom N under the bars' top, the bars
 -- under it), or "off" (past the screen's edge). All pinned "clear", save
 -- what can't: see the pins.
@@ -200,13 +204,36 @@ local function Quest(c)
 	return Verdict(l, l + 440, b, t)
 end
 
+local cardFrame
+local function Card(c)
+	if not ns.PlayCard then return "no cards" end
+	local small = c.window == "card-subtitle-768"
+	if small then F.SetUISize(1366, 768) end
+	cardFrame = cardFrame or CreateFrame("Frame", nil, UIParent)
+	cardFrame:SetAllPoints(UIParent)
+	local look = setmetatable({ combatPlace = "screen", combatStyle = "subtitle", combatOffsetX = 0, combatOffsetY = 0,
+		combatAnim = "fade" }, { __index = ns.CardLook("zone") })
+	local w, h = UIParent:GetWidth(), UIParent:GetHeight()
+	ns.PlayCard(cardFrame, look, w, h, 1, { name = "Goldshire", sub = "Elwynn Forest" })
+	local cue = cardFrame.cue
+	local l, r, b, t = Box(cue.text)
+	if l and cue.sub:IsShown() then
+		local sl, sr, sb = Box(cue.sub)
+		if sl then l, r, b = math.min(l, sl), math.max(r, sr), math.min(b, sb) end
+	end
+	local verdict = Verdict(l, r, b, t)
+	if ns.ClearCard then ns.ClearCard(cardFrame) end
+	if small then F.SetUISize(UI_W, UI_H) end
+	return verdict
+end
+
 local Matrix = dofile("Tools/offline/matrix.lua")
 Matrix.Run({
 	name = "windows-clear-bars",
 	fixed = { client = client, qol = tostring(qol) },
 	dims = {
 		{ "window", { "rolls-holder", "rolls-down", "rolls-right", "rolls-left", "rolls-separate",
-			"speech-chat", "speech-none", "quest-list", "quest-card" } },
+			"speech-chat", "speech-none", "quest-list", "quest-card", "card-subtitle", "card-subtitle-768" } },
 		{ "bars", { "default", "moved", "top", "side", "three", "stance" } },
 		{ "drag", { "off", "on" } },
 	},
@@ -214,6 +241,7 @@ Matrix.Run({
 		Layout(c.bars)
 		if c.window:find("^rolls") then return Rolls(c) end
 		if c.window:find("^speech") then return Speech(c) end
+		if c.window:find("^card") then return Card(c) end
 		return Quest(c)
 	end,
 	pins = {

@@ -653,6 +653,29 @@ local function Setup(cue, look, enter, width, height, scale, boss)
 		end
 	end
 	cue.picture:SetShown(picture and true or false)
+	-- (A subtitle on the real screen: up just over the action bars under it,
+	-- with its line under too (ns.BarsLift, the shared rule; at UI scale 1
+	-- its 0.16 of the height sat on them). Moved by its own offsets: where
+	-- they put it, as Edit Mode does for the lower third.)
+	if style == "subtitle" and scale == 1 and not cue.barSide and not cue.third and dy == 0 and ns.BarsLift then
+		local k = cue.over:GetEffectiveScale() / UIParent:GetEffectiveScale()
+		local wordsWidth = text:GetStringWidth()
+		if issecretvalue and issecretvalue(wordsWidth) then wordsWidth = width * 0.3 end
+		wordsWidth = wordsWidth * cue.textBoost
+		local bottom = y
+		if subText ~= "" then
+			local subHeight = sub:GetStringHeight()
+			if issecretvalue and issecretvalue(subHeight) then subHeight = size end
+			bottom = y - gap * 0.25 - subHeight
+		end
+		local middle = width / 2 + x
+		local lift = ns.BarsLift((middle - wordsWidth / 2) * k, (middle + wordsWidth / 2) * k, bottom * k,
+			(y + size * lines) * k)
+		if lift > 0 then
+			text:ClearAllPoints()
+			text:SetPoint(point, cue.over, relative, x, y + lift / k)
+		end
+	end
 	cue.look, cue.enter, cue.width, cue.height, cue.scale = look, enter, width, height, scale
 	cue.barLook = cue.barSide and setmetatable({ letterboxSizeBy = "height", letterboxSize = cue.barShare,
 		letterboxLinked = true, letterboxMotion = "slide" }, { __index = ns.LetterboxLook() })

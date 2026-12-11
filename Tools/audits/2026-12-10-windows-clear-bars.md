@@ -37,6 +37,9 @@ Test: Tools/offline/rollliftmatrix.lua retail
 | windows-clear-bars | window=speech-none | * | clear |
 | windows-clear-bars | window=quest-list | * | clear |
 | windows-clear-bars | window=quest-card | * | clear |
+| windows-clear-bars | window=card-subtitle | * | clear |
+
+(The card-subtitle rows came later, fix card 2026-12-10-subtitle-cards-clear-bars.md; its 768 rows can't run on this card's base, no F.SetUISize there: that card covers them.)
 | roll-lift | drag=off bars=top panel=down | game's spot | BOTTOM UIParent BOTTOM 0 120 |
 | roll-lift | drag=off bars=side panel=down | game's spot | BOTTOM UIParent BOTTOM 0 120 |
 | roll-lift | drag=off bars=top panel=huge | game's spot | BOTTOM UIParent BOTTOM 0 1100 |

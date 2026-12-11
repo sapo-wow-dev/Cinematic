@@ -101,3 +101,22 @@ ns.BarsLift, ns.KeepAboveBars) runs per placing, never per frame.
 | Swing timers, cast bars | Profiles/Layouts.lua presets | Edit Mode layouts | Edit Mode | no (layout presets) | none needed |
 
 Sweep: Tools/offline/windowsclearbars.lua (both clients, qol and noqol).
+
+## Left alone: where each lands (2026-12-10, worked from the code)
+Bars' tops in UI units, as the sweep's stand-ins: two rows 104, stance/pet
+138, three rows 152 (the user's own setup, run qca50: 134). UI height 768 =
+UI scale 1 at 16:9; 1080 = the style lab's.
+
+| Window | Its bottom | UI 1080 | UI 768 |
+|---|---|---|---|
+| Card, subtitle style (CombatVision.lua 335) | 0.16 H, across the middle, its line under it | the sweep: over 7 with three rows | the sweep: over 9 (two rows, stance), 57 (three rows). FIXED: lifted by ns.BarsLift (fix card 2026-12-10-subtitle-cards-clear-bars.md) |
+| Card, lower third (cardThirdY 0.22, x 0.07 W) | 0.22 H, from the left | 238: clear | 169: clear of three rows by 17 (and lifted over a chat it lands on) |
+| Card, own bottom bar (place bottom, no letterbox up) | the screen's bottom, bar 54 tall at size 36 | over the main bar, by design | same |
+| Chat Cam subtitles (ChatCamSubtitles.lua Place) | at least 12 up, in the bottom bar | over the main bar if the bars show | same |
+| Flight line, bottom (FlightLine.lua LOW) | 0.012 H, or the letterbox bar's middle | 13: over the main bar if the bars show | 9: same |
+| Campfire button | under the cursor | no spot of its own | - |
+| Cast bar pushed down (PersonalMana.lua PlaceCastBar) | 6 under our mana bar, only where the two overlap | depends on where the player's resource display sits | - |
+
+Not known: whether the action bars show while each of these plays (the
+flight line shows only with the UI faded, FlightLine.lua header; Chat Cam's
+Ultra and the cards depend on CineMode and its Show in rows).
