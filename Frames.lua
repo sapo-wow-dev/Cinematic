@@ -17686,10 +17686,22 @@ end
 -- Game frames whose alpha the addon sets: followed (checked, never hooked).
 -- hook: their SetAlpha followed at once, as an addon's own frames' (a clash
 -- picked Ours, Conflicts.lua); off: that undone (only for names set so here).
+-- off given (true or false) is the clash row's own follow: marked "clash" so
+-- its off clears only what it set, never a support file's (true, off nil),
+-- which stays for good. (Switching a row from Ours back to Theirs cleared a
+-- support file's follow till a /reload: audit 2026-12-10.)
 function ns.FollowOwnAlpha(names, hook, off)
 	for _, name in ipairs(names) do
-		ownAlphaNames[name] = (not off) or nil
-		if hook then hookedNames[name] = (not off) or nil end
+		if off == nil then
+			ownAlphaNames[name] = true
+			if hook then hookedNames[name] = true end
+		elseif off then
+			if ownAlphaNames[name] == "clash" then ownAlphaNames[name] = nil end
+			if hookedNames[name] == "clash" then hookedNames[name] = nil end
+		else
+			ownAlphaNames[name] = ownAlphaNames[name] or "clash"
+			if hook then hookedNames[name] = hookedNames[name] or "clash" end
+		end
 		LetGo(name)
 	end
 end
