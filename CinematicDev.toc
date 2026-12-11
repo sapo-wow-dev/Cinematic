@@ -168,6 +168,7 @@ Atmosphere\LowHealthThemes.lua
 Atmosphere\LowHealth.lua
 Atmosphere\VitalsSound.lua
 Atmosphere\ManaVision.lua
+Atmosphere\BreathVision.lua
 Atmosphere\TeleportVision.lua
 Dev\PortalScout.lua
 Dev\ScreenEffectScout.lua

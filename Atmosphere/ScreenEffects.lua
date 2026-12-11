@@ -50,6 +50,13 @@ ns.SCREEN_EFFECT_EDGES = {
 	[137] = 1803988, -- (its shape is the fake depth of field's texture, not an edge)
 }
 
+-- Effects seen drawn whole on WoW Forever (screenfx try=1's shots, queue
+-- q99f8 and qc27e, 2026-12-11: in their colour, no missing-file green; 233
+-- came out green whatever colour it was given). Engine rule
+-- forever.screeneffect.files.
+local FOREVER_SEEN = { [175] = true, [234] = true }
+ns.SCREEN_EFFECT_FOREVER_SEEN = FOREVER_SEEN
+
 local byId
 function ns.ScreenEffectById(id)
 	if not ns.SCREEN_EFFECTS then return nil end
@@ -61,10 +68,14 @@ function ns.ScreenEffectById(id)
 end
 
 -- Whether this client has a file: Classic's SetTexture can't tell (a missing
--- file still "loads", bright green), and has none of these.
+-- file still "loads", bright green), so off retail only the effects seen
+-- drawn there (FOREVER_SEEN) count.
 local probe
+local anyClient -- (the effect being set is one seen drawn off retail: Set)
 local function Has(file)
-	if not ns.isRetail then return false end
+	-- (ns.screenEffectTryClassic: the dev copy's screenfx try=1 draws them off
+	-- retail anyway, to see in a shot whether the client has the file.)
+	if not ns.isRetail and not anyClient and not ns.screenEffectTryClassic then return false end
 	if not probe then
 		local holder = CreateFrame("Frame", nil, UIParent)
 		holder:Hide()
@@ -131,7 +142,7 @@ end
 -- caller fades it with SetAlpha and grows it past the screen's edges.
 -- :Set(fx, opts) sets it up for an effect (opts: tile, speed, alpha (the
 -- moving layers), tint (the colour wash), noMask, swap (layer 2 as the shape),
--- edge (a file to use as the shape), skip), and says whether there's anything to draw, why not, and the files
+-- edge (a file to use as the shape), color { r, g, b }, skip), and says whether there's anything to draw, why not, and the files
 -- this client hasn't; :Step(elapsed) moves its layers.
 function ns.NewScreenEffect(parent)
 	local e = {}
@@ -182,8 +193,17 @@ function ns.NewScreenEffect(parent)
 	function e:Set(fx, options)
 		opts = options or {}
 		time = 0
+		anyClient = not ns.isClassicEra and FOREVER_SEEN[fx.id] or false -- (Forever only: Classic Era unchecked)
 		local missing = {}
 		local r, g, b, glow, darkness, blurOnly, white = ns.ScreenEffectLook(fx)
+		-- (opts.color { r, g, b }: ours in place of the data's, on every piece,
+		-- the coloured overlays too; pale ones dimmed as the data's are.)
+		local color = opts.color
+		if color then
+			r, g, b = color[1], color[2], color[3]
+			glow = math.min(r, g, b) > 0.6 and 0.35 or 1
+			white = false
+		end
 		local skip = opts.skip or blurOnly and "blur or depth of field only: no UI can do that" or nil
 		-- (The shape: layer 1, or 2 with swap; the others move inside it.)
 		local shape = fx.layers[1]
@@ -224,7 +244,7 @@ function ns.NewScreenEffect(parent)
 			-- (A coloured one in its own colours: tinted, Cosmic void's stars came
 			-- out dark blue and all but gone, next to the real one. Grey ones
 			-- tinted. At full strength the white effects' still glared: 0.6.)
-			if OWN_COLORS[fx.overlay] then
+			if OWN_COLORS[fx.overlay] and not color then
 				overlay:SetVertexColor(1, 1, 1, white and 0.6 or glow)
 			else
 				overlay:SetVertexColor(r, g, b, white and 0.6 or glow)

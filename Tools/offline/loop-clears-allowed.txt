@@ -5,6 +5,9 @@
 # ns.FeatureLoop's 5th) that hides what it draws and resets its state, or is
 # listed here with why. Audit 2026-11-25 (a player's teleport filter frozen
 # on screen till Alt+F4).
+BreathVision.lua: ns.SetOnUpdate(button, function(self, elapsed) | a settings page button's label
+BreathVision.lua: ns.SetOnUpdate(preview, function(self, elapsed) | a settings page preview
+BreathVision.lua: ns.SetOnUpdate(testButton, function(self, elapsed) | a settings page button's label
 Camera.lua: ns.FeatureLoop(recastWatcher, ns.Profiled("Right-click cast watch", function() | watches casts, draws nothing
 Camera.lua: ns.WakeSeatWatch = ns.FeatureLoop(seatWatcher, ns.Profiled("Seat watch", function() | watches sitting, draws nothing
 DamageVision.lua: ns.SetOnUpdate(button, function(self) | a settings page button's label

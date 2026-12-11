@@ -245,7 +245,7 @@ local function RunClient(client)
 	local before = {}
 	for _, key in ipairs({ TAB, "lowHealth", "lowManaVisionStart", "lowManaAlways" }) do before[key] = db[key] end
 	mana = 1000
-	ns.HandleSlash("debug manavision")
+	ns.HandleSlash("debug manavision 1 2 3") -- (not 4, breath: a dive it waits for)
 	Advance(40) -- (to the spell's wait: the pages' shots, the 10 s test)
 	mana = 980 -- (the spell)
 	wow.Fire("UNIT_POWER_UPDATE", "player", "MANA")

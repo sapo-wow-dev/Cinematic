@@ -372,7 +372,8 @@ def step_words(steps, words, test=None):
         if steps and word in keys:
             i = keys.index(word)
             out.append(word if steps[i].get("exact") and keys.count(word) == 1 else str(i + 1))
-        elif steps and not (word.isdigit() or word in ("full", "steps")):
+        # (A key=value word is the test's own, read by it: screenfx's ids=, at=, speed=.)
+        elif steps and not (word.isdigit() or word in ("full", "steps") or "=" in word):
             return out, word
         else:
             out.append(word)
@@ -771,6 +772,8 @@ def _selftest(fails, sweep):
         check("a step's key kept as its key (a number moves); a loop-made key as its number; numbers as given",
               words == ["hit", "2", "2", "full"] and bad is None, (words, bad))
         check("a word that's no step: refused", step_words(steps, ["nosuch"])[1] == "nosuch")
+        check("a test's own key=value word kept (screenfx ids=, 2026-12-11: refused as no step)",
+              step_words(steps, ["2", "ids=123,175"]) == (["2", "ids=123,175"], None))
         check("addonkit's words are addon names: kept as given, never refused",
               step_words(steps, ["OneMoreQuest", "hit"], "addonkit") == (["OneMoreQuest", "hit"], None))
         perf_steps = [{"key": "idlekeepers"}, {"key": "reststill", "exact": True}, {"key": "chathover"}]

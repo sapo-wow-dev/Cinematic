@@ -14,7 +14,9 @@
 -- /cine debug screenfx 1 browses only, /cine debug screenfx 2 shoots only.
 -- Words (key=value, since a plain number is a step number to the kit):
 --   at=N (list number), id=N (effect id), find=word, speed=N, tile=N,
---   from=N (shots from list number N).
+--   from=N (shots from list number N), ids=N,N (shots of only those ids),
+--   try=1 (draw them off retail too, to see whether the client has the files).
+--   color=rrggbb (one color in place of the effect's own, every piece).
 -- The effects hidden again at the end (the kit's putBack).
 
 local _, ns = ...
@@ -36,6 +38,7 @@ ns.SCREEN_EFFECT_FIXES = FIXES
 local scout, effect
 local at = 0
 local speed, tile = 1, 1
+local color -- (color=rrggbb: { r, g, b } in place of the effect's own; nil = its own)
 local shooting = false
 local SHOT_WAIT = 2.5 -- (seconds on each before its screenshot: past the fade-in, moving)
 local Move -- (below: Space / Backspace call it)
@@ -102,7 +105,7 @@ local function Show(index)
 	scout.fx, scout.time = fx, 0
 	effect:Place(scout:GetSize())
 	local _, skip, missing = effect:Set(fx, { tile = tile * (fix.tile or 1), speed = speed * (fix.speed or 1),
-		alpha = fix.alpha, tint = fix.tint, noMask = fix.noMask, swap = fix.swap, skip = fix.skip })
+		alpha = fix.alpha, tint = fix.tint, noMask = fix.noMask, swap = fix.swap, skip = fix.skip, color = color })
 	effect:SetAlpha(0)
 	local mul = fx.multiply
 	local files = {}
@@ -122,7 +125,8 @@ local function Show(index)
 			fx.saturation, fx.blur))
 	scout.lines[4]:SetText((#missing > 0 and ("|cffff6060not on this client: %s|r   |   "):format(table.concat(missing, ", "))
 		or "") .. (#fixed > 0 and ("|cff60ff60fixed: %s|r   |   "):format(table.concat(fixed, " ")) or "")
-		.. ("speed %s, tile %s   |   Space: next, Backspace: back"):format(speed, tile))
+		.. ("speed %s, tile %s, color %s   |   Space: next, Backspace: back"):format(speed, tile,
+			color and ("%.2f %.2f %.2f"):format(color[1], color[2], color[3]) or "its own"))
 	scout:Show()
 	return ("%d of %d: effect %d %s%s%s"):format(at, #list, fx.id, tostring(fx.name),
 		#fixed > 0 and (", fixed " .. table.concat(fixed, " ")) or "",
@@ -141,6 +145,11 @@ local function StartAt(words)
 	local list = ns.SCREEN_EFFECTS
 	if tonumber(words.speed) then speed = tonumber(words.speed) end
 	if tonumber(words.tile) then tile = tonumber(words.tile) end
+	color = nil
+	local hex = words.color and words.color:match("^#?(%x%x%x%x%x%x)$")
+	if hex then
+		color = { tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255 }
+	end
 	if tonumber(words.at) then return math.floor(tonumber(words.at)) end
 	if tonumber(words.id) then
 		for i, fx in ipairs(list) do
@@ -159,7 +168,7 @@ ns.TestKit.Define({
 	name = "screenfx",
 	key = "screenfxTest",
 	title = "Screen effects",
-	about = "the game's full-screen effects one at a time (1: browse, 2: a screenshot of each; at= id= find= speed= tile= from=)",
+	about = "the game's full-screen effects one at a time (1: browse, 2: a screenshot of each; at= id= find= speed= tile= from= ids= try= color=)",
 	files = { "Atmosphere/ScreenEffects.lua", "Atmosphere/ScreenEffectsData.lua" },
 	context = function()
 		return ("screen effects in the data: %s"):format(ns.SCREEN_EFFECTS and #ns.SCREEN_EFFECTS or "none")
@@ -167,6 +176,7 @@ ns.TestKit.Define({
 	putBack = function()
 		Move = nil
 		shooting = false
+		ns.screenEffectTryClassic = nil
 		if scout then scout:Hide() end
 		if ActionStatus then ActionStatus:SetAlpha(1) end
 		return "the effects hidden"
@@ -176,7 +186,12 @@ ns.TestKit.Define({
 			local list = ns.SCREEN_EFFECTS
 			if not list then return r:Fail("no screen effects data here (ScreenEffectsData.lua)") end
 			if not scout then Create() end
-			r:Log(Show(StartAt(Words(r.arg))))
+			local words = Words(r.arg)
+			if words.try == "1" and not ns.isRetail then
+				ns.screenEffectTryClassic = true
+				r:Log("try=1: drawn off retail anyway; bright green or nothing = this client hasn't the file")
+			end
+			r:Log(Show(StartAt(words)))
 			local seen = 1
 			Move = function(step)
 				seen = seen + 1
@@ -195,13 +210,31 @@ ns.TestKit.Define({
 			local words = Words(r.arg)
 			local from = math.max(math.floor(tonumber(words.from) or 1), 1)
 			StartAt(words) -- (speed and tile)
-			local total = (#list - from + 1) * SHOT_WAIT
-			r:Prompt(("A screenshot of each effect from %d: hands off, %d:%02d in all."):format(from,
+			-- (try=1: draw them off retail too, where the drawer won't: a missing
+			-- file can't be told apart there, it draws bright green in the shot.)
+			if words.try == "1" and not ns.isRetail then
+				ns.screenEffectTryClassic = true
+				r:Log("try=1: drawn off retail anyway; in the shots, bright green or nothing = this client hasn't the file")
+			end
+			-- (ids=1,2,3: only those effects, by id, in that order.)
+			local order = {}
+			if words.ids then
+				for id in words.ids:gmatch("%d+") do
+					for i, fx in ipairs(list) do
+						if fx.id == tonumber(id) then order[#order + 1] = i break end
+					end
+				end
+				if #order == 0 then return r:Fail("none of ids=" .. words.ids .. " is in the data") end
+			else
+				for i = from, #list do order[#order + 1] = i end
+			end
+			local total = #order * SHOT_WAIT
+			r:Prompt(("A screenshot of %d effect(s): hands off, %d:%02d in all."):format(#order,
 				math.floor(total / 60), total % 60), nil, total, nil, true)
 			shooting = true
 			if ActionStatus then ActionStatus:SetAlpha(0) end
 			local shots = 0
-			for i = from, #list do
+			for _, i in ipairs(order) do
 				local line = Show(i)
 				r:Sleep(SHOT_WAIT)
 				-- (The screenshot is taken at the end of the frame it's asked in, so
@@ -215,8 +248,7 @@ ns.TestKit.Define({
 			end
 			shooting = false
 			if ActionStatus then ActionStatus:SetAlpha(1) end
-			r:Verdict(shots == #list - from + 1, ("%d of %d screenshot(s) taken (Screenshots folder)"):format(shots,
-				#list - from + 1))
+			r:Verdict(shots == #order, ("%d of %d screenshot(s) taken (Screenshots folder)"):format(shots, #order))
 		end },
 	},
 })

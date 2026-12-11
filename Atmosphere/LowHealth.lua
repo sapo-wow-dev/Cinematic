@@ -1848,6 +1848,7 @@ ns.RefreshLowHealth = function()
 	HoldGameFlash()
 	Wake()
 	if ns.RefreshManaVision then ns.RefreshManaVision() end -- (low mana: the same pages)
+	if ns.RefreshBreathVision then ns.RefreshBreathVision() end -- (low breath: the same pages)
 end
 
 -- The page's test: health from one share to another over seconds (then a
@@ -3666,6 +3667,13 @@ function ns.CreateVitalsStylePanel(kit)
 		ns.ManaVisionStyleRows(kit, content, stack, rows)
 		tabbed.Finish(manaTab)
 	end
+	-- Breath: low breath's look (BreathVision.lua), its own section.
+	local breathTab
+	if ns.BreathVisionStyleRows then
+		breathTab = tabbed.Begin()
+		ns.BreathVisionStyleRows(kit, content, stack, rows)
+		tabbed.Finish(breathTab)
+	end
 	do
 		local order = { general, theirs, ours, swirlTab }
 		local list = {
@@ -3687,6 +3695,11 @@ function ns.CreateVitalsStylePanel(kit)
 			order[#order + 1] = manaTab
 			list[#list + 1] = { L["Mana"], L["How the screen looks as your mana runs out."] }
 			keys[#keys + 1], masters[#masters + 1] = T.mana, ns.VITALS_MANA_TAB -- (off with the Vision tab's Mana)
+		end
+		if breathTab then
+			order[#order + 1] = breathTab
+			list[#list + 1] = { L["Breath"], L["How the screen looks as your breath runs out under water."] }
+			keys[#keys + 1], masters[#masters + 1] = T.breath, ns.VITALS_BREATH_TAB -- (off with the Vision tab's Breath)
 		end
 		tabbed.Tabs(order, list, keys, masters)
 	end
@@ -3780,8 +3793,8 @@ function ns.CreateVitalsVisionPanel(kit)
 	end
 
 	local function Edges(d) return d.lowHealthEdges end
-	-- Two folder tabs, each a container (the user's pick, 2026-11-23): Health
-	-- (all below) and Mana (ManaVision.lua's rows).
+	-- Folder tabs, each a container (the user's pick, 2026-11-23): Health
+	-- (all below), Mana (ManaVision.lua's rows) and Breath (BreathVision.lua's).
 	local tabbed = ns.VitalsTabbed(kit, content, stack, 480)
 	local healthTab = tabbed.Begin()
 	-- Where and when the edges close in: a Show in row as the Cards page's rows.
@@ -3864,6 +3877,15 @@ function ns.CreateVitalsVisionPanel(kit)
 		tabbed.Finish(manaTab)
 		order[2], keys[2], masters[2] = manaTab, ns.VITALS_MANA_TAB, "lowHealth"
 		list[2] = { L["Mana"], L["As your mana runs out, the screen drains. Right-click the tab to turn it on."] }
+	end
+	-- Breath: low breath under water (BreathVision.lua), off to start (its tab's right-click).
+	if ns.BreathVisionRows then
+		local breathTab = tabbed.Begin()
+		ns.BreathVisionRows(kit, content, stack, Changed)
+		tabbed.Finish(breathTab)
+		local n = #order + 1
+		order[n], keys[n], masters[n] = breathTab, ns.VITALS_BREATH_TAB, "lowHealth"
+		list[n] = { L["Breath"], L["Under water, as your breath runs out, the edges close in. Right-click the tab to turn it on."] }
 	end
 	tabbed.Tabs(order, list, keys, masters)
 

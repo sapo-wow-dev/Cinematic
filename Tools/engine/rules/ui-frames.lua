@@ -2205,4 +2205,17 @@ return {
     proof = "/cine debug manavision breath, queue q8597: 5 pass, errors +0, blocked +0",
     source = "Dev/ManaVisionTest.lua (step breath), Tools/features/requests.md",
   },
+  {
+    id = "forever.screeneffect.files",
+    area = "ui",
+    clients = { "forever" },
+    api = { "Texture:SetTexture", "ScreenEffectsData.lua", "ns.NewScreenEffect" },
+    when = "out of a fight, Stormwind, drawn by ScreenEffects.lua with its retail-only check lifted (screenfx try=1)",
+    rule = "Some of retail's full-screen effect art IS on Forever. Effects 175 (Storms / Water, cyan: a clear middle, so its shape file loaded) and 234 (Hallowfall Itchy Water) drew whole; 234 given a blue colour came out all blue, so the green it shows by default is its own colour, not a missing file. 123 drew a faint shaped amber edge (probably present). 233 (Sonic, files 62xxxxx) washed the screen teal-green whatever colour it was given: most likely the green a missing file draws on Classic (SetTexture can't tell a missing file there). So off retail a file can't be checked: only effects seen whole (ScreenEffects.lua's FOREVER_SEEN) may draw. Not tested: Classic Era, the other 120-odd effects.",
+    works = { "ScreenEffects.lua FOREVER_SEEN = { [175] = true, [234] = true }" },
+    status = "tested",
+    tested = "2026-12-11",
+    proof = "/cine debug screenfx 2 ids=123,175,234 try=1 (queue qc27e) and ids=233,234 try=1 color=2a6fd6 (q99f8): shots reviewed, errors +0",
+    source = "Dev/ScreenEffectScout.lua, Atmosphere/ScreenEffects.lua",
+  },
 }

@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-11", page = "Vitals Vision", title = "Breath under water",
+		text = "Vitals Vision gets a Breath tab: under water, dark water edges close in as your breath runs out, " ..
+			"and the game's breath bar steps aside. Right-click the tab to turn it on." },
 	{ date = "2026-12-11", page = "Addon Support", client = "forever", title = "Controller Forever support",
 		text = "CineMode fades Controller Forever's gamepad bar and its stand-ins (cast bar, crosshair, meters...) " ..
 			"with the rest of your UI, with no flicker, and the Addons page gets a row for each of its parts." },

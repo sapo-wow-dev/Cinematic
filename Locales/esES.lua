@@ -10364,3 +10364,6 @@ L["· changes all %d types here (%d cards):"] = "· cambia los %d tipos de aquí
 L["· changes every card type (%d types, %d cards)"] = "· cambia todos los tipos de tarjeta (%d tipos, %d tarjetas)"
 L["· changes its one type here (%d cards):"] = "· cambia su único tipo de aquí (%d tarjetas):"
 L["· changes this card type only (%d cards)"] = "· cambia solo este tipo de tarjeta (%d tarjetas)"
+-- What's new: Breath under water
+L["Breath under water"] = "Respirar bajo el agua"
+L["Vitals Vision gets a Breath tab: under water, dark water edges close in as your breath runs out, and the game's breath bar steps aside. Right-click the tab to turn it on."] = "Visión vital tiene una pestaña Aliento: bajo el agua, bordes de agua oscura se cierran a medida que se te acaba el aliento, y la barra de aliento del juego se aparta. Haz clic derecho en la pestaña para activarla."

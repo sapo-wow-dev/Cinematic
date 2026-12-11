@@ -9,10 +9,19 @@
 --             real (secret on Forever) mana through the curve, no error
 --   4 breath  probe for a breath vision: the game's breath timer read while
 --             you dive and come up (its own real action; queue it alone)
+-- Breath Vision (Atmosphere/BreathVision.lua), its own steps:
+--   5 breathpages  the Vision page's Breath tab and the Style page's: each
+--             opened, controls clear, a shot behind the panel
+--   6 breathtest   the page's Test: the edges close in on their own, the
+--             water drawn, then clear
+--   7 dive    Starts at 99%, Full 90%: dive and it shows at once, the game's
+--             bar hidden, the water drawn; come up and the bar is back
+--             (one real action: dive, come up)
 -- Settings put back at the end. Into CinematicDB.manaVisionTestLog. Dev copy only.
 local _, ns = ...
 
 local function Tab() return ns.VITALS_MANA_TAB end
+local BREATH_TAB = "tabOn:VitalsVision:breath"
 local stopBreathProbe -- (the breath step's watcher and ticker, stopped by putBack too)
 
 -- A page's canvas, opened, and the section (tab body) a control sits in.
@@ -84,7 +93,9 @@ ns.TestKit.Define({
 	about = "the screen draining as your mana runs out: the pages' tabs, the Test, and your real mana through the curve",
 	needs = "A character that uses mana",
 	settings = { "lowHealth", "tabOn:VitalsVision:mana", "tabOn:VitalsVision:health", "tabOn:Vitals:mana",
-		"lowManaAlways", "lowManaVisionStart", "lowManaVisionFull", "lowManaVisionStrength", "lowManaVisionEdges" },
+		"lowManaAlways", "lowManaVisionStart", "lowManaVisionFull", "lowManaVisionStrength", "lowManaVisionEdges",
+		BREATH_TAB, "tabOn:Vitals:breath", "lowBreathAlways", "lowBreathStart", "lowBreathFull", "lowBreathHideBar",
+		"lowBreathWater", "lowBreathEdges" },
 	context = function()
 		local max = UnitPowerMax("player", 0)
 		return ("mana max %s, power type %s, curve API %s, ManaVision loaded %s"):format(
@@ -94,6 +105,7 @@ ns.TestKit.Define({
 	end,
 	putBack = function()
 		if ns.StopManaVisionTest then ns.StopManaVisionTest() end
+		if ns.StopBreathVisionTest then ns.StopBreathVisionTest() end
 		if stopBreathProbe then stopBreathProbe() end
 		if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 		return "mana test stopped, settings closed"
@@ -273,6 +285,81 @@ ns.TestKit.Define({
 			Done()
 			local back = BreathFrame()
 			r:Verdict(not back or back:GetAlpha() > 0.95, "the bar's alpha put back")
+		end },
+		{ key = "breathpages", title = "Breath Vision: the Breath tabs", run = function(r)
+			if not ns.BreathVisionState then r:Fail("Breath Vision isn't loaded (a game restart: a new file)") return end
+			r:Set("lowHealth", true)
+			r:Set(BREATH_TAB, true)
+			Open(r, "Vitals Vision")
+			local button = ns.breathVisionTestButton
+			local section = ShowSection(r, button)
+			r:Verdict(section ~= nil, "the Breath Test button is on a tab of its own")
+			CheckClear(r, "Breath tab's Test button", button, "Vitals Vision")
+			r:Shot("Vitals Vision, Breath tab", { behind = SettingsPanel })
+			Open(r, "Vitals Style")
+			local preview = ns.breathVisionPreview
+			ShowSection(r, preview)
+			ScrollTo(r, "Vitals Style", preview)
+			CheckClear(r, "Style's Breath preview", preview, "Vitals Style")
+			r:Sleep(1) -- (the preview's water moving)
+			r:Shot("Vitals Style, Breath tab: look and its preview", { behind = SettingsPanel })
+			if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+		end },
+		{ key = "breathtest", title = "Breath Vision: the page's Test", run = function(r)
+			if not ns.TestBreathVision then r:Skip("not loaded") return end
+			ns.TestBreathVision()
+			r:Sleep(7)
+			local s = ns.BreathVisionState()
+			r:Log(("test, 7 s in: shown %s mode %s level %s alpha %s water %s waterSet %s"):format(tostring(s.shown),
+				tostring(s.mode), tostring(s.level), tostring(s.alpha), tostring(s.water), tostring(s.waterSet)))
+			r:Verdict(s.shown and s.mode == "test", "the test shows it: " .. tostring(s.mode))
+			r:Verdict(type(s.level) == "number" and s.level > 0.3, "closed in part way or more: " .. tostring(s.level))
+			r:Verdict(s.water, "the water art drawn (effect 234)")
+			r:Shot("the test: breath near empty, water edges in")
+			r:Sleep(6)
+			r:Verdict(ns.BreathVisionTestLeft() == nil and not ns.BreathVisionState().shown, "the test ended, cleared")
+		end },
+		{ key = "dive", title = "Breath Vision: a real dive", run = function(r)
+			if not ns.BreathVisionState then r:Fail("Breath Vision isn't loaded (a game restart: a new file)") return end
+			r:Set("lowHealth", true)
+			r:Set(BREATH_TAB, true)
+			r:Set("lowBreathAlways", true)
+			r:Set("lowBreathHideBar", true)
+			r:Set("lowBreathWater", true)
+			r:Set("lowBreathStart", 0.99)
+			r:Set("lowBreathFull", 0.9) -- (all the way in 6 s under)
+			if ns.RefreshBreathVision then ns.RefreshBreathVision() end
+			local how = r:WaitFor("Dive under water and stay under till the test says so", {
+				events = { "MIRROR_TIMER_START" },
+				filter = function(_, name) return name == "BREATH" end,
+				buttons = { "No water near me" },
+			})
+			if how == "button" then
+				r:Skip("you said no water near you")
+				return
+			end
+			r:Sleep(8)
+			local s = ns.BreathVisionState()
+			local barAlpha = s.bar and s.bar:GetAlpha()
+			r:Log(("under 8 s: shown %s mode %s level %s left %s max %s scale %s water %s barHidden %s bar alpha %s"):format(
+				tostring(s.shown), tostring(s.mode), tostring(s.level), tostring(s.left), tostring(s.max),
+				tostring(s.scale), tostring(s.water), tostring(s.barHidden), tostring(barAlpha)))
+			r:Verdict(s.timer and s.mode == "game" and s.shown, "shown on your breath: " .. tostring(s.mode))
+			r:Verdict(type(s.left) == "number" and s.left > 40000 and s.left < 58000, "breath left worked out: " .. tostring(s.left))
+			r:Verdict(s.level and s.level > 0.9, "all the way in (Full 90%): " .. tostring(s.level))
+			r:Verdict(s.water, "the water art drawn")
+			r:Verdict(s.bar ~= nil and barAlpha == 0, "the game's breath bar hidden: " .. tostring(barAlpha))
+			r:Shot("under water: water edges in, no breath bar")
+			r:WaitFor("Come up for air and wait till the breath fills (the test goes on by itself)", {
+				events = { "MIRROR_TIMER_STOP" },
+				filter = function(_, name) return name == "BREATH" end,
+				buttons = { "It's full" },
+			})
+			r:Sleep(0.5)
+			s = ns.BreathVisionState()
+			r:Verdict(not s.shown and not s.barHidden, "up: cleared, the bar no longer ours to hide")
+			local bar = s.bar
+			r:Verdict(not bar or bar:GetAlpha() > 0.95, "the bar's alpha put back")
 		end },
 	},
 })

@@ -30,6 +30,7 @@ local SPECS = {
 		label = "Visions",
 		-- (Every Vision's code: Visions/, and in Atmosphere/ and Dev/ the ones there.)
 		files = { "@Visions/", "Atmosphere/LowHealth", "Atmosphere/VitalsSound.lua", "Atmosphere/ManaVision.lua",
+			"Atmosphere/BreathVision.lua",
 			"Atmosphere/TeleportVision.lua",
 			"Atmosphere/DeathVision.lua", "Dev/WindGuide.lua" },
 		-- (Its one frame loaded either way: the ambience volume put back after a

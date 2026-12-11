@@ -224,6 +224,7 @@ read_globals = {
 	"IsSubmerged",
 	"GetMirrorTimerInfo",
 	"GetMirrorTimerProgress",
+	"MirrorTimerContainer",
 	"C_PetBattles",
 	"HasFullControl",
 	"IsFlying",
