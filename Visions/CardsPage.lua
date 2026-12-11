@@ -1177,7 +1177,7 @@ local function TypeTile(parent, onClick)
 		local names = {}
 		for _, event in ipairs(ns.CardStyleUsers(self.style)) do names[#names + 1] = L[event.name] end
 		if #names > 0 then GameTooltip:AddLine(table.concat(names, ", "), 1, 0.82, 0, true) end
-		GameTooltip:AddLine(L["Click to preview it and light up its cards below."], 0.6, 0.6, 0.6, true)
+		GameTooltip:AddLine(L["Click to show its cards below and change its look."], 0.6, 0.6, 0.6, true)
 		GameTooltip:Show()
 	end)
 	tile:SetScript("OnLeave", GameTooltip_Hide)
@@ -1597,7 +1597,14 @@ function ns.CreateCardsPanel(kit)
 		local sizeName = RowName("")
 		local scaleSlider = PanelSlider("BarScale", 20, 100, 100, "%d%%",
 			L["The words' size, as a share of the letterbox bar's height."])
-		local sizeSlider = PanelSlider("Size", 14, 140, 1, "%d", L["How big the words are."])
+		local sizeSlider = PanelSlider("Size", 14, 140, 1, "%d",
+			L["How big the words are (a bar's cards: with no letterbox up)."])
+		local barSizeName = RowName(L["Size"])
+		-- (Card Vision's Reset puts back what this panel changes, each type's;
+		-- the Card Types tab records them for its own page too.)
+		for _, field in ipairs({ "Size", "BarScale", "Font" }) do
+			for _, style in ipairs(ns.CARD_STYLES) do kit.RecordKey(content, ns.CardStyleKey(field, style.id)) end
+		end
 		local fontName = RowName(L["Font"])
 		-- (The fonts as the Card Types tab lists them: General's, then each.
 		-- Style left out, no font list: no Font here.)
@@ -1700,12 +1707,16 @@ function ns.CreateCardsPanel(kit)
 			-- (Every type picked: Font alone. Bars size by Letterbox scale, the
 			-- rest by Size: no one size setting for all, the user 2026-12-11:
 			-- "if anything just to change font".)
+			-- (A bar's types: Letterbox scale, then Size too, what they use with
+			-- no letterbox up: in the lower third or screen center, or a bar of
+			-- their own, CombatVision.lua. The release review, 2026-12-11.)
 			local all = spot == "all"
 			local bar = Bar()
 			local slider = bar and scaleSlider or sizeSlider
 			scaleSlider:SetShown(bar and not all)
-			sizeSlider:SetShown(not bar and not all)
+			sizeSlider:SetShown(not all)
 			sizeName:SetShown(not all)
+			barSizeName:SetShown(bar and not all)
 			if not all then
 				sizeName:SetText(bar and L["Letterbox scale"] or L["Size"])
 				At(sizeName, PAD, top + 2)
@@ -1713,6 +1724,13 @@ function ns.CreateCardsPanel(kit)
 				slider:SetPoint("LEFT", sizeName, "LEFT", NAME_W, 0)
 				slider:Refresh()
 				top = top + 30
+				if bar then
+					At(barSizeName, PAD, top + 2)
+					sizeSlider:ClearAllPoints()
+					sizeSlider:SetPoint("LEFT", barSizeName, "LEFT", NAME_W, 0)
+					sizeSlider:Refresh()
+					top = top + 30
+				end
 			end
 			if fontDrop then
 				At(fontName, PAD, top + 6)
@@ -1725,11 +1743,15 @@ function ns.CreateCardsPanel(kit)
 			for id in pairs(ownSet) do ownSet[id] = nil end
 			local parts = {}
 			local fontField = { "Font", L["Font"] }
+			local sizeField = { "Size", L["Size"] }
 			local fields = all and { fontField } -- (no size row: Font's own alone)
-				or { { bar and "BarScale" or "Size", bar and L["Letterbox scale"] or L["Size"] }, fontField }
+				or bar and { { "BarScale", L["Letterbox scale"] }, sizeField, fontField }
+				or { sizeField, fontField }
+			-- (One list for every field: a slider's drag repaints the panel.)
+			local grouped = ns.CardEventsGrouped()
 			for _, field in ipairs(fields) do
 				local n = 0
-				for _, event in ipairs(ns.CardEventsGrouped()) do
+				for _, event in ipairs(grouped) do
 					if InScope(ns.CardBase(event.id)) and ns.CardIsOwn(event.id, field[1]) then
 						n = n + 1
 						ownSet[event.id] = true
@@ -1922,7 +1944,8 @@ function ns.CreateCardsPanel(kit)
 			Shown = function(id) return InScope(ns.CardBase(id)) and (not ownOnly or ownSet[id] == true) end,
 			-- (What the panel's Font dropdown does with a font picked: tests.)
 			SetAll = function(field, value) SetAll(field, value) Changed() end,
-			parts = { title = title, scope = scope, chips = chips, line = line, sizeName = sizeName, scale = scaleSlider,
+			parts = { title = title, scope = scope, chips = chips, line = line, sizeName = sizeName, barSizeName = barSizeName,
+				scale = scaleSlider,
 				size = sizeSlider, fontName = fontName, font = fontDrop, own = own, which = which, note = note,
 				test = test, edit = edit } }
 
@@ -2666,8 +2689,7 @@ function ns.CreateCardGeneralPanel(kit)
 		-- 2026-12-11, "show the setting even without a notch but make it look
 		-- disabled". Cards.lua's rows.)
 		local notch = stack:Add(kit.Check(content, "cardNotchClear", L["Keep cards clear of the camera notch"],
-			L["Moves top bar cards beside a Mac's camera notch when the game's Notch Mode lets the screen run under it. " ..
-				"Only on a screen with a camera notch."]), "check")
+			L["Moves top bar cards beside a Mac's camera notch when the game's Notch Mode lets the screen run under it. Only on a screen with a camera notch."]), "check")
 		kit.GreyUnless(notch, function() return ns.NotchPresent and ns.NotchPresent() end)
 		canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
 	end)

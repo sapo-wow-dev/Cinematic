@@ -114,7 +114,9 @@ Check("Danger: the panel's header", parts.title:GetText() == L["Danger"] and par
 	L["· changes this card type only (%d cards)"]:format(#ns.CardStyleUsers("danger")),
 	tostring(parts.title:GetText()) .. " " .. tostring(parts.scope:GetText()))
 Check("Danger: no chips, Test and Edit shown", #Chips() == 0 and Shown(parts.test) and Shown(parts.edit))
-Check("Danger (top bar): Letterbox scale, not Size", Shown(parts.scale) and not Shown(parts.size)
+-- (A bar's types: Letterbox scale, then Size too, used with no letterbox up.
+-- Was Size hidden; the user's OK, 2026-12-11, fix card 2026-12-11-card-panel-size.md.)
+Check("Danger (top bar): Letterbox scale, then Size", Shown(parts.scale) and Shown(parts.size)
 	and parts.sizeName:GetText() == L["Letterbox scale"], parts.sizeName:GetText())
 Check("Danger: its line shown, the spot's note not", Shown(parts.line) and not Shown(parts.note))
 local n, h = Rows()
@@ -139,7 +141,7 @@ Check("top bar: the panel's header", parts.title:GetText() == L["Top bar"] and p
 local chips = table.concat(Chips(), ",")
 Check("top bar: its types as chips", chips == table.concat({ L["Danger"], L["Respite"], L["Ticker"], L["Triumph"] }, ","), chips)
 Check("top bar: no Test or Edit, the note shown", not Shown(parts.test) and not Shown(parts.edit) and Shown(parts.note))
-Check("top bar: Letterbox scale shown, Size hidden", Shown(parts.scale) and not Shown(parts.size))
+Check("top bar: Letterbox scale and Size shown", Shown(parts.scale) and Shown(parts.size))
 n, h = Rows()
 Check("top bar: the list holds its cards", n == Cards("top") and math.abs(h - 28 * n) < 1, n .. " rows, " .. h .. " tall")
 

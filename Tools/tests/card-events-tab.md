@@ -11,6 +11,8 @@ Open: retail not run yet. Offline sweep: the known Card Vision stack overflow (s
 
 | question | status | how |
 | --- | --- | --- |
+| A bar type picked (Top bar, Danger): the panel shows Letterbox scale, then Size, then Font, each row clear of the next, and Size changes the type's cards with no letterbox up (fix card Tools/audits/2026-12-11-card-panel-size.md; offline: cardpanelmatrix.lua, the stand-in keeps no points) | open | the kit test's panel step, a bar type picked, r:Overlaps + shot |
+| A Mac with a camera notch: after a UI scale change, two top center cards up re-lay beside the notch at the new size, not under it (fix card Tools/audits/2026-12-11-notch-row-fallback.md; offline: cardrows.lua 12e2, no real notch) | open | a Mac player's /cine log notch: line, or the user's Mac if one is at hand |
 | Error messages card with Hide error messages ticked for now's state: the game's red line stays hidden and no card shows (fix card Tools/audits/2026-12-09-error-card-hidden.md; offline: errorcardmatrix.lua) | Forever YES: Out of combat box ticked, our hide on (the game's error frame at alpha 0), the red line written, no card; retail open | run qc115 (cardevents 8, 8/8; qfe27, q2a2a, q6591 had Visions or Quality of Life left out) |
 
 ## Card rows (side by side in the letterbox bars, 2026-12-10)

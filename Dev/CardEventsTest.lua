@@ -339,10 +339,10 @@ ns.TestKit.Define({
 			end)
 			r:Log(("list: %d rows of %d cards%s"):format(n, cards, #wrong > 0 and (", others: " .. table.concat(wrong, ", ")) or ""))
 			r:Verdict(n == cards and #wrong == 0, "the list holds the top bar's cards, no others")
-			r:Verdict(parts.scale:IsVisible() and not parts.size:IsVisible() and not parts.test:IsVisible() and parts.note:IsVisible(),
-				"Letterbox scale (no Size in a bar), no Test or Edit, the note shown")
-			r:Verdict(PanelClear(r, page, { "title", "scope", "sizeName", "scale", "fontName", "font", "note" }),
-				"the panel's header, Letterbox scale, Font and note clear and in view")
+			r:Verdict(parts.scale:IsVisible() and parts.size:IsVisible() and not parts.test:IsVisible() and parts.note:IsVisible(),
+				"Letterbox scale and Size (used with no letterbox up), no Test or Edit, the note shown")
+			r:Verdict(PanelClear(r, page, { "title", "scope", "sizeName", "scale", "barSizeName", "size", "fontName", "font", "note" }),
+				"the panel's header, Letterbox scale, Size, Font and note clear and in view")
 			local chipsClear = 0
 			for _, chip in ipairs(parts.chips) do
 				if chip:IsVisible() and InView(chip) and #r:Overlaps(chip, panel) == 0 then chipsClear = chipsClear + 1 end
