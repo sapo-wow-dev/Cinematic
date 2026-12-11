@@ -226,6 +226,8 @@ local function Discovered(name, sub, whole, from, key)
 			ns.Log("card", ("Discovered: %s again (%s): skipped, %s"):format(name, from or "?",
 				shown and "its card was had before, its line goes" or "kept before with no card shown, game's line stays"))
 			if shown then againPlace, againAt = name, GetTime() end
+			-- (A Zone card waiting on this line: now, ZoneCard.lua.)
+			if from == "game's line" and ns.ZoneCardLineCame then ns.ZoneCardLineCame(name) end
 			return
 		end
 		seen.found[key] = true

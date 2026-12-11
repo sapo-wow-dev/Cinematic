@@ -158,18 +158,30 @@ end
 -- for a zone you're already in.
 local zoneShown, subShown, waiting = false, false, false
 local lastZone -- (the zone the last Zone card was for)
--- The card waiting to see if Discovered's has the place, as { place }.
+-- The card waiting to see if Discovered's has the place, as { place, and
+-- what its card shows }.
 local holding
 local function Hold(place, seconds, zone, subzone, newArea)
-	local hold = { place = place }
+	local hold = { place = place, zone = zone, subzone = subzone, newArea = newArea }
 	holding = hold
 	C_Timer.After(seconds, function()
-		if holding ~= hold then return end -- (you've moved on)
+		if holding ~= hold then return end -- (you've moved on, or its line came)
 		holding = nil
 		if ns.DiscoverHasIt() then return end
 		ns.Log("card", ("no Discovered line for %s after %.1f sec: its Zone card plays"):format(place, seconds))
 		if not Card(zone, subzone, newArea) then Uncover() end
 	end)
+end
+-- CardMoments.lua: the game's "Discovered:" line came for a place had before
+-- (skipped: no Discovered card for it now). A card waiting on that line plays
+-- now, not at its wait's end (2026-12-11, Dun Morogh: the line at 0.4 s, its
+-- Zone card 5 s on; audit card 2026-12-11-zone-card-line-came.md).
+function ns.ZoneCardLineCame(place)
+	local hold = holding
+	if not (hold and hold.place == place) then return end
+	holding = nil
+	ns.Log("card", ("Discovered line for %s, had before: its Zone card plays now"):format(place))
+	if not Card(hold.zone, hold.subzone, hold.newArea) then Uncover() end
 end
 local Decide
 local function Shows()
