@@ -1409,6 +1409,7 @@ function ns.RowList(kit, parent, items, opts)
 			local dim = item.dim and item.dim() and 0.5 or 1
 			name:SetAlpha(dim)
 			chips:SetAlpha(dim)
+			if row.suffix then row.suffix:SetAlpha(dim) end -- (its situation words dimmed with its name)
 		end
 		kit.AddControl(chips)
 		row:SetScript("OnEnter", function(self)
