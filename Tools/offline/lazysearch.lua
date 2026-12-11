@@ -166,6 +166,40 @@ if phase then
 		for _, line in ipairs(CinematicDB.log or {}) do
 			if type(line) == "string" and (line:find("error") or line:find("ERROR")) then print("logError=" .. line:sub(1, 300)) end
 		end
+	elseif phase == "scroll" then
+		-- (The list scrolled down while pages are still made: it stays there as the list is read again
+		-- and once every page is made; new text typed starts at the top. 2026-12-11.)
+		ns.MakeLazyPages("test", { { canvas = ns.settingsCanvases.CineMode } })
+		local box = ns.mainSearchBox
+		Mark()
+		box:SetText("nameplate")
+		box._scripts.OnTextChanged(box, true)
+		local _, count, _, _, list = box.SearchState()
+		-- (Retail starts with one match: on till there's more than the 12 shown and 3 to scroll.)
+		for _ = 1, 20000 do
+			if count >= 15 or not box.SearchState() then break end
+			Tick()
+			count = select(2, box.SearchState())
+		end
+		print("scrollMatches=" .. count)
+		for _ = 1, 3 do list._scripts.OnMouseWheel(list, -1) end
+		local function Offset() return (select(6, box.SearchState())) end
+		print("scrolled=" .. Offset())
+		local lowest, refreshes, last, ticks = Offset(), 0, count, 0
+		while ticks < 20000 and box.SearchState() do
+			Tick()
+			ticks = ticks + 1
+			local _, now = box.SearchState()
+			if now ~= last then refreshes, last = refreshes + 1, now end
+			lowest = math.min(lowest, Offset())
+		end
+		print("scrollRefreshes=" .. refreshes)
+		print("scrollLowest=" .. lowest)
+		print("scrollEnd=" .. Offset())
+		box:SetText("nameplates")
+		box._scripts.OnTextChanged(box, true)
+		print("scrollTyped=" .. Offset())
+		print("waitingEnd=" .. Waiting(ns))
 	elseif phase == "hub" or phase == "hubAll" then
 		if phase == "hubAll" then ns.MakeLazyPages("test") end
 		local db = ns.GetDB()
@@ -252,6 +286,13 @@ for _, each in ipairs({ "forever", "retail" }) do
 	Check("matches shown", tonumber(s.matches or 0) > 0, s.matches)
 	Check("the same matches as with every page made first", s.matchList == all.matchList,
 		("%s vs %s"):format(tostring(s.matches), tostring(all.matches)))
+	local w = Run("scroll", each)
+	Check("the list scrolls while pages are made", w.scrolled == "3", ("%s of %s matches"):format(tostring(w.scrolled),
+		tostring(w.scrollMatches)))
+	Check("it's read again meanwhile", tonumber(w.scrollRefreshes or 0) > 0, w.scrollRefreshes)
+	Check("and stays where it was scrolled", w.scrollLowest == "3" and w.scrollEnd == "3",
+		("lowest %s, at the end %s"):format(tostring(w.scrollLowest), tostring(w.scrollEnd)))
+	Check("new text starts at the top", w.scrollTyped == "0", w.scrollTyped)
 	local h, hAll = Run("hub", each), Run("hubAll", each)
 	Check("a hub's switch makes some of its pages", h.made ~= nil and h.made ~= "", h.made)
 	Check("and not every page", tonumber(h.waitingEnd or 0) > 0, h.waitingEnd)

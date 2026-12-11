@@ -3169,11 +3169,13 @@ local function CreateSearch(canvas, parent, pages)
 		for each in pairs(partial.dirty) do dirty[#dirty + 1] = each end
 		partial.dirty = {}
 		if #dirty > 0 then ReadPages(dirty, { partial = true, quick = true, named = named }) end
-		Update()
+		Update(true)
 	end
 	local enterWhenDone = false
 	local Enter
-	function Update()
+	-- (keep: the same words read again as pages are made, the list left where
+	-- it's scrolled to. Else, new words: from the top.)
+	function Update(keep)
 		local query = (box:GetText() or ""):match("^%s*(.-)%s*$")
 		if query == "" then
 			list:Hide()
@@ -3184,7 +3186,7 @@ local function CreateSearch(canvas, parent, pages)
 			-- searched meanwhile, "Searching N more pages..." under it.)
 			searching = ns.MakeLazyPagesSoon("search", pages, function()
 				searching, partial = false, nil
-				if list:IsShown() then Update() end
+				if list:IsShown() then Update(true) end
 				if enterWhenDone then
 					enterWhenDone = false
 					Enter()
@@ -3197,19 +3199,19 @@ local function CreateSearch(canvas, parent, pages)
 		end
 		if searching then
 			matches = SearchMatches(partial.entries, query)
-			offset = 0
+			offset = keep and math.max(0, math.min(offset, #matches - SEARCH_ROWS)) or 0
 			Draw()
 			list:Show()
 			return
 		end
 		index = index or BuildSearchIndex(pages)
 		matches = SearchMatches(index, query)
-		offset = 0
+		offset = keep and math.max(0, math.min(offset, #matches - SEARCH_ROWS)) or 0
 		Draw()
 		list:Show()
 	end
 
-	box:HookScript("OnTextChanged", Update)
+	box:HookScript("OnTextChanged", function() Update() end) -- (not Update itself: the box would be its keep)
 	-- A fresh look at the pages each time you start searching, and the
 	-- matches back for what's still typed there.
 	box:HookScript("OnEditFocusGained", function()
@@ -3243,10 +3245,11 @@ local function CreateSearch(canvas, parent, pages)
 	end)
 	canvas:HookScript("OnHide", function() list:Hide() end)
 	-- (For Dev/SearchSpeedTest.lua: still making pages, matches shown, pages
-	-- left, the best match's text, the list. No table made.)
+	-- left, the best match's text, the list, how far it's scrolled. No table
+	-- made.)
 	box.SearchState = function()
 		local best = matches[1]
-		return searching, #matches, partial and partial.left or 0, best and (best.title or best.text), list
+		return searching, #matches, partial and partial.left or 0, best and (best.title or best.text), list, offset
 	end
 	return box
 end
