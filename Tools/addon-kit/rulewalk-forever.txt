@@ -11,6 +11,18 @@ CELL addon:bt4Bar2 none=----- always=+++++ combat=-+--- enemy=---+- friendly=---
 CELL addon:bt4Bar7 none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:bt4Bar8 none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:bt4Bar9 none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:cfBuffRadar none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:cfBuffRadar2 none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:cfBuffRadar3 none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:cfBuffsUp none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:cfDispelRadar none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:cfEnemyList none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:cfFlightTimer none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:cfGatherList none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:cfMissingBuffs none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:cfPetAbilities none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:cfProcAlerts none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:cfRezRadar none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:cmcBuffs none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:cmcEssential none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:cmcOverlays none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
@@ -168,6 +180,8 @@ CELL addon:titanTop none=----- always=+++++ combat=-+--- enemy=---+- friendly=--
 CELL addon:titanTop2 none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:tomtomArrow none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:tomtomCoords none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:trp3TargetBar none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:trp3Toolbar none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:weakauras none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:weakaurasMouse none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:weakaurasPRD none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
