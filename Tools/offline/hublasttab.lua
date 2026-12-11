@@ -103,5 +103,25 @@ if plateIcon then
 	end
 end
 
+-- A page's own row of tabs (ns.PageTabsBelow, db.sectionsOpen) opens at its first too from
+-- its left list line (the user 2026-12-11: Shoulder Cam's line opened Head sway, open last).
+do
+	local page = ns.shoulderCamPage
+	-- (Retail: under the Special Cams band; Forever: the band of one page, a line of its own.)
+	local line = ns.TestLineFrame and (ns.TestLineFrame("Camera/Shoulder Cam")
+		or ns.TestLineFrame("Camera/Special Cams/Shoulder Cam"))
+	Check(page ~= nil and line ~= nil, "Shoulder Cam's page and its line are there")
+	if page and line then
+		local function Tab() return ns.db.sectionsOpen and ns.db.sectionsOpen["Shoulder Cam/page"] end
+		Open("Shoulder Cam")
+		page.Pick(page.TURNING_TAB)
+		Check(Tab() == page.TURNING_TAB, "Turning picked is saved (" .. tostring(Tab()) .. ")")
+		line:GetScript("OnShow")(line)
+		Check(Tab() == 1, "Turning open last: its line opens the first tab (" .. tostring(Tab()) .. ")")
+		Check(page.hosts[1]:IsShown() and not page.hosts[page.TURNING_TAB]:IsShown(), "the first tab's frame shows")
+		line:GetScript("OnHide")(line)
+	end
+end
+
 print(failed == 0 and "ALL PASS" or (failed .. " FAILED"))
 if failed > 0 then os.exit(1) end

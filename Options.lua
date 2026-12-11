@@ -4943,6 +4943,14 @@ do
 		end
 		return icon
 	end
+	-- An icon's first tab picked, and the page's own rows of tabs (ns.PageTabsBelow:
+	-- Shoulder Cam's) at their first too: the left list's lines and the path's lists.
+	function ns.OpenFirstTabs(icon)
+		local tab = ns.FirstHubTab(icon)
+		Select(tab)
+		local rows = tab.canvas and tab.canvas.content and tab.canvas.content.firstTabs
+		for i = 1, rows and #rows or 0 do rows[i]() end
+	end
 	-- The tab last open under an icon (db.hubLastTab, Select), or its first tab
 	-- (ns.FirstHubTab); a saved tab no longer under it (renamed, moved) ignored.
 	-- (The icon row's click: the left list's lines open the first tab.)
@@ -5565,7 +5573,7 @@ do
 			menu.selecting = true
 			-- (At that icon's first tab: ns.FirstHubTab, the user 2026-12-11.)
 			local tile = byName[target]
-			if tile then Select(ns.FirstHubTab(tile)) end
+			if tile then ns.OpenFirstTabs(tile) end
 			menu.selecting = was
 		end)
 		frame:SetScript("OnHide", function(self)
@@ -5636,7 +5644,7 @@ do
 						if hub.name == key and hub.tiles then tile = hub.tiles[1] end
 					end
 				end
-				if tile then Select(ns.FirstHubTab(tile)) end
+				if tile then ns.OpenFirstTabs(tile) end
 				return tile
 			end
 		end
@@ -5842,7 +5850,7 @@ do
 			band = section
 			local text = L[tile.label or tile.english]
 			if tile.dev then text = text .. " |cffff4040(dev only)|r" end
-			local item = { text, function() Select(ns.FirstHubTab(tile)) end, here = tile == lit or nil,
+			local item = { text, function() ns.OpenFirstTabs(tile) end, here = tile == lit or nil,
 				page = tile.english }
 			if group then
 				group.items[#group.items + 1] = item
@@ -19063,6 +19071,13 @@ function ns.PageTabsBelow(content, anchor, list, id, linksTab, groupKey, adoptTa
 		if onPick then onPick(i) end
 		FitContentHeight(content)
 		C_Timer.After(0, function() FitContentHeight(content) end)
+	end
+	-- (Its first tab picked as the left list opens its page: ns.OpenFirstTabs, the user
+	-- 2026-12-11: Shoulder Cam's line opened Head sway, the tab last open. Not a row the
+	-- icons pick (hidden): their part is the icon's. Made once per row, at its page's making.)
+	if not hidden then
+		content.firstTabs = content.firstTabs or {}
+		content.firstTabs[#content.firstTabs + 1] = function() Pick(1) end
 	end
 	-- (Every tab a container: its own switch over all on its frame, under the
 	-- page's (anchor's, its switch), 2026-11-17. Its settings mapped under it
