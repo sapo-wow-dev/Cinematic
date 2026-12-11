@@ -246,6 +246,94 @@ end
 local CVARS = { "nameplateShowSelf", "NameplatePersonalShowAlways", "NameplatePersonalShowInCombat",
 	"NameplatePersonalShowWithTarget", "NameplatePersonalHideDelaySeconds", "nameplateShowAll" }
 
+-- Step "border" (a player's report, 2026-12-10, v2.1.49 Forever): with the
+-- Personal Resource Style page's custom border, the bars faded out of a fight
+-- in CineMode but their dark backdrop and outline (our skin: PersonalStyle.lua
+-- MakeSkin, a child frame of each bar) stayed drawn. Their look, set here.
+local THEIR_LOOK = {
+	prdStyle = true, prdBorder = "custom", prdTexture = "castbar", prdGradient = "shade",
+	prdPowerGradient = "shade", prdHealthWidth = 0.75, prdPowerWidth = 0.75, prdPowerHeight = 0.5,
+}
+
+-- Our skins on a bar: its child frames with our skin's back and border.
+local function Skins(bar)
+	local list = {}
+	if type(bar) ~= "table" or not bar.GetChildren then return list end
+	for _, child in ipairs({ bar:GetChildren() }) do
+		if type(child) == "table" and child.back and child.border then list[#list + 1] = child end
+	end
+	return list
+end
+
+-- One frame's alpha line: own, effective, ignore parent, shown, drawn.
+local function AlphaLine(frame)
+	return ("shown %s vis %s alpha %s eff %s ignore %s"):format(Method(frame, "IsShown"), Method(frame, "IsVisible"),
+		Method(frame, "GetAlpha"), Method(frame, "GetEffectiveAlpha"), Method(frame, "IsIgnoringParentAlpha"))
+end
+
+-- The bars, their holder and each skin (with its back and border), logged.
+local function LogBars(r, label)
+	local display = _G.PersonalResourceDisplayFrame
+	if type(display) ~= "table" then return r:Log(label .. ": no PersonalResourceDisplayFrame") end
+	r:Log(("%s: display %s"):format(label, AlphaLine(display)))
+	local holder = display.HealthBarsContainer
+	local health = holder and holder.healthBar or display.healthbar or display.healthBar
+	for _, item in ipairs({ { "holder", holder }, { "health", health }, { "power", display.PowerBar } }) do
+		local name, bar = item[1], item[2]
+		if type(bar) == "table" then
+			r:Log(("  %s %s (parent %s)"):format(name, AlphaLine(bar), Id(select(2, pcall(bar.GetParent, bar)))))
+			local fill = bar.GetStatusBarTexture and bar:GetStatusBarTexture()
+			if fill then r:Log(("    fill alpha %s"):format(Method(fill, "GetAlpha"))) end
+			for i, skin in ipairs(Skins(bar)) do
+				r:Log(("    skin%d %s; back alpha %s shown %s; border %s"):format(i, AlphaLine(skin),
+					Method(skin.back, "GetAlpha"), Method(skin.back, "IsShown"), AlphaLine(skin.border)))
+			end
+		end
+	end
+	r:Log(("  entries: display %s, health stand-in %s, power stand-in %s"):format(EntryAlpha("PersonalResourceDisplayFrame"),
+		EntryAlpha("CinematicPersonalResource"), EntryAlpha("CinematicPersonalPower")))
+	if ns.DescribePersonalPower then r:Log("  ours: " .. tostring(select(2, pcall(ns.DescribePersonalPower)))) end
+end
+
+-- A probe of the engine: does a parent's alpha from the game's secret
+-- health curve (0 at full health) reach a child FRAME, or only the parent's
+-- own textures? Red square: the parent's texture; blue: a child frame's.
+local probe
+local function SecretFadeProbe(r, how)
+	if not probe then
+		probe = CreateFrame("Frame", nil, UIParent)
+		probe:SetSize(60, 60)
+		-- (Low left, clear of full-screen panels: q5f92's probe at the middle was
+		-- under Controller Forever's welcome window in every shot.)
+		probe:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 80, 260)
+		probe:SetFrameStrata("TOOLTIP")
+		local red = probe:CreateTexture(nil, "ARTWORK")
+		red:SetPoint("LEFT")
+		red:SetSize(28, 60)
+		red:SetColorTexture(1, 0, 0, 1)
+		probe.child = CreateFrame("Frame", nil, probe)
+		probe.child:SetPoint("RIGHT")
+		probe.child:SetSize(28, 60)
+		local blue = probe.child:CreateTexture(nil, "ARTWORK")
+		blue:SetAllPoints()
+		blue:SetColorTexture(0, 0.4, 1, 1)
+	end
+	probe:Show()
+	if how == "secret" then
+		local curve = C_CurveUtil and C_CurveUtil.CreateCurve and C_CurveUtil.CreateCurve()
+		if not curve then return r:Log("probe: no C_CurveUtil.CreateCurve on this client") end
+		curve:SetType(Enum.LuaCurveType.Linear)
+		curve:AddPoint(0, 0)
+		curve:AddPoint(1, 0)
+		local ok, err = pcall(function() probe:SetAlpha(UnitHealthPercent("player", true, curve)) end)
+		r:Log(("probe secret SetAlpha: ok %s %s; parent %s; child %s"):format(tostring(ok), ok and "" or tostring(err),
+			AlphaLine(probe), AlphaLine(probe.child)))
+	else
+		probe:SetAlpha(0)
+		r:Log(("probe plain SetAlpha(0): parent %s; child %s"):format(AlphaLine(probe), AlphaLine(probe.child)))
+	end
+end
+
 ns.TestKit.Define({
 	name = "prdkill",
 	key = "prdKillTest",
@@ -256,6 +344,7 @@ ns.TestKit.Define({
 		"prPowerPrd", "prPowerPrdLinkCalm", "prPowerPrdLinkAlways", "prPowerPrdAlways", "fightWaitPull" },
 	cvars = CVARS,
 	cineMode = true,
+	gamepad = false,
 	context = function()
 		return ("Always on Personal resource bar was %s, on Personal health bar %s, In combat on it %s, enemy %s, "
 			.. "calmTime %s, fightWaitPull %s, "
@@ -388,6 +477,46 @@ ns.TestKit.Define({
 					drop.follows and ", let go: fading with the display frame" or "", drop.line))
 			end
 			StopWatch()
+		end },
+		{ key = "border", title = "custom border: does the backdrop fade with the bars in CineMode", run = function(r)
+			ns.debugNoCopyWindow = true
+			r:Set("personalResources", true)
+			for key, value in pairs(THEIR_LOOK) do r:Set(key, value) end
+			if ns.RefreshPersonalStyle then ns.RefreshPersonalStyle() end
+			local selfOn = GetCVar("nameplateShowSelf")
+			r:Require(selfOn ~= "0", "the game's Personal Resource Display is on (nameplateShowSelf " .. tostring(selfOn) .. ")")
+			r:Require(not Fighting(), "out of a fight")
+			r:Sleep(1)
+			local display = _G.PersonalResourceDisplayFrame
+			local holder = display and display.HealthBarsContainer
+			local health = holder and holder.healthBar
+			r:Verdict(#Skins(health) > 0 and #Skins(display and display.PowerBar) > 0,
+				("our skin on both bars (health %d, power %d)"):format(#Skins(health), #Skins(display and display.PowerBar)))
+			LogBars(r, "CineMode off")
+			r:Shot("bars up, custom border, CineMode off")
+			-- (CineMode on, the state the player plays in: the row fades at rest.)
+			r.cineAllowed = true
+			if not ns.IsCineModeOn() then Cinematic_ToggleCineMode() end
+			local waitStart = GetTime()
+			r:WaitFor("Hands off: stand still out of a fight while the bars fade", { handsOff = true, seconds = 30,
+				check = function()
+					local e = Entry("PersonalResourceDisplayFrame")
+					if e and type(e.alpha) == "number" and e.alpha < 0.05 then return "faded" end
+					return GetTime() - waitStart > 30 and "not faded after 30 s"
+				end })
+			r:Sleep(2) -- (the fade's tail)
+			local entry = Entry("PersonalResourceDisplayFrame")
+			r:Verdict(entry and (entry.alpha or 1) < 0.05, "the display's row faded out: " .. EntryAlpha("PersonalResourceDisplayFrame"))
+			LogBars(r, "CineMode on, faded")
+			r:Shot("faded: the bars' dark backdrop and outline should be gone too")
+			-- (The engine: does a secret-curve alpha reach a child frame?)
+			SecretFadeProbe(r, "secret")
+			r:Shot("probe, secret alpha 0: red = the parent's texture, blue = a child frame's (gone = faded)")
+			SecretFadeProbe(r, "plain")
+			r:Shot("probe, plain alpha 0: both should be gone")
+			if probe then probe:Hide() end
+			if ns.IsCineModeOn() then Cinematic_ToggleCineMode() end
+			r.cineAllowed = nil
 		end },
 	},
 })
