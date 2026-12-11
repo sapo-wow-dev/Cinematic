@@ -1,11 +1,11 @@
--- Head sway (offline, Lua 5.1 via run.py):
+-- Head Sway (offline, Lua 5.1 via run.py):
 --   python -I Tools/offline/run.py Tools/offline/headsway.lua < /dev/null
 -- The game's head movement settings work only written as the UI loads (rule
 -- forever.camera.head-movement-at-load), so Cinematic writes them once, at
 -- its ADDON_LOADED (Core.lua -> ns.ApplyHeadSwayAtLoad, Camera/ShoulderCam.lua):
--- the saved values when Head sway is on, under the Shoulder Cam page's switch
+-- the saved values when Head Sway is on, under the Shoulder Cam page's switch
 -- and its tab; nothing when off, the page or the tab off, DynamicCam about to
--- load, or on retail. Then the page: the Head sway tab with its switch and
+-- load, or on retail. Then the page: the Head Sway tab with its switch and
 -- sliders, and "Reload to apply" owed only once a setting differs from what
 -- the load wrote. In game: /cine debug headsway (Dev/ShoulderCamTest.lua).
 -- Says PASS or FAIL per check.
@@ -61,7 +61,7 @@ end
 
 -- A fresh install: off, nothing written.
 local ns, _, count = Load("forever", nil)
-Check(ns.DEFAULTS[TAB] == false and ns.db[TAB] == false, "a fresh install has the Head sway tab's switch off (" .. tostring(ns.db[TAB]) .. ")")
+Check(ns.DEFAULTS[TAB] == false and ns.db[TAB] == false, "a fresh install has the Head Sway tab's switch off (" .. tostring(ns.db[TAB]) .. ")")
 Check(count == 0, "...and writes no head movement setting (" .. count .. ")")
 Check(ns.HeadSwayLoadedState() == "off", "...its load state is off (" .. tostring(ns.HeadSwayLoadedState()) .. ")")
 
@@ -105,7 +105,7 @@ local BOX = ns.MODULES_RELOAD_POPUP
 ns.db.headSwayStrength = 4
 ns.CheckHeadSwayReload(true)
 Check(shown[BOX] == nil, "a change: no box yet (" .. tostring(shown[BOX]) .. ")")
-Check(ns.ReloadReasons() == "Reload now to apply your Head sway settings",
+Check(ns.ReloadReasons() == "Reload now to apply your Head Sway settings",
 	"...its reason filed (" .. tostring(ns.ReloadReasons()) .. ")")
 Check(ns.SettingsClosedAsk() == true and shown[BOX] ~= nil, "the settings closed: the box comes up")
 Check(shown.CINEMATIC_RELOAD_NOW == nil, "...not the old popup of its own")
@@ -137,7 +137,7 @@ ns.db.headSwayStrength = 4
 ns.CheckHeadSwayReload(true)
 ns.AskReload("bars", "show this layout's action bars", "bars box")
 local reasons = tostring(ns.ReloadReasons())
-Check(reasons:find("action bars", 1, true) and reasons:find("Head sway", 1, true) and shown[BOX] ~= nil
+Check(reasons:find("action bars", 1, true) and reasons:find("Head Sway", 1, true) and shown[BOX] ~= nil
 	and shown.CINEMATIC_RELOAD_NOW == nil, "with another reason: one box, both in it (" .. reasons .. ")")
 ns.DropReloadReason("bars")
 shown[BOX] = nil
@@ -192,7 +192,7 @@ Check(count == 0, "its tab off: nothing written (" .. count .. ")")
 local old = Copy(ON, { headSway = true })
 old[TAB] = nil
 _, _, count = Load("forever", old)
-Check(count == 0, "the old Head sway box saved on, the tab's switch never set: nothing written (" .. count .. ")")
+Check(count == 0, "the old Head Sway box saved on, the tab's switch never set: nothing written (" .. count .. ")")
 
 -- DynamicCam about to load: left to its Head Tracking.
 ns, _, count = Load("forever", Copy(ON), true)
@@ -210,7 +210,7 @@ Check(canvas ~= nil, "the Shoulder Cam page is made")
 if canvas then
 	ns.MakeLazyPages("test", { { canvas = canvas } })
 	local page = ns.shoulderCamPage
-	Check(page and page.HEAD_SWAY_TAB == 3, "Head sway is the third tab (" .. tostring(page and page.HEAD_SWAY_TAB) .. ")")
+	Check(page and page.HEAD_SWAY_TAB == 3, "Head Sway is the third tab (" .. tostring(page and page.HEAD_SWAY_TAB) .. ")")
 	local host = page and page.HEAD_SWAY_TAB and page.hosts[page.HEAD_SWAY_TAB]
 	local function Find(root, key)
 		local function Walk(frame, depth)
@@ -223,7 +223,7 @@ if canvas then
 		end
 		return root and Walk(root, 0)
 	end
-	Check(Find(host, "headSway") == nil, "...no Head sway box on it (the tab's switch is its on/off)")
+	Check(Find(host, "headSway") == nil, "...no Head Sway box on it (the tab's switch is its on/off)")
 	for _, pair in ipairs(ns.HEAD_SWAY_CVARS) do Check(Find(host, pair[1]) ~= nil, "...its slider: " .. pair[1]) end
 	ns.MapTabContainers()
 	Check(tostring(ns.PageSwitchOf("headSwayStrength")) == "tabOn:Shoulder Cam/page:headsway",
@@ -279,7 +279,7 @@ if canvas then
 		local flipped = ns.FlipSettingKey(TAB)
 		Check(flipped == true and ns.db[TAB] == false, ("the tab's right-click turns it off (%s, %s)"):format(
 			tostring(flipped), tostring(ns.db[TAB])))
-		Check(ns.HeadSwayReloadOwed() == true and tab.line:GetText() == "Head sway turns off after a reload or your next login."
+		Check(ns.HeadSwayReloadOwed() == true and tab.line:GetText() == "Head Sway turns off after a reload or your next login."
 			and tab.button:IsShown(), ("...a reload owed, the line says it turns off, with its button (%s)"):format(
 			tostring(tab.line:GetText())))
 		ns.FlipSettingKey(TAB)
@@ -307,7 +307,7 @@ ns = Load("retail", Copy(ON))
 canvas = ns.settingsCanvases and ns.settingsCanvases["Shoulder Cam"]
 if canvas then
 	ns.MakeLazyPages("test", { { canvas = canvas } })
-	Check(ns.shoulderCamPage and ns.shoulderCamPage.HEAD_SWAY_TAB == nil, "retail: no Head sway tab")
+	Check(ns.shoulderCamPage and ns.shoulderCamPage.HEAD_SWAY_TAB == nil, "retail: no Head Sway tab")
 end
 
 print(failed == 0 and "ALL PASS" or (failed .. " FAILED"))

@@ -12240,7 +12240,7 @@ do
 		r:Verdict(said ~= nil or got ~= nil, ("after the reload: dance %s, run by eye %s"):format(
 			got and ("%.4f a frame"):format(got.step) or "not read", Text(said)))
 	end
-	-- Steps 5 and 6 (2026-12-11): the Head sway tab as built (Camera/ShoulderCam.lua,
+	-- Steps 5 and 6 (2026-12-11): the Head Sway tab as built (Camera/ShoulderCam.lua,
 	-- Tools/head-sway-plan.md). Its settings set, the tab looked at, a reload;
 	-- then the CVars read (written at load from the settings) and the dance
 	-- read at Strength 4 against qa6f5's 2 (0.0010 a frame, x 0.20: does more
@@ -12258,7 +12258,7 @@ do
 		r:Sleep(0.6)
 		local page = ns.shoulderCamPage
 		if not (ok and page and page.HEAD_SWAY_TAB) then
-			return r:Fail("the Shoulder Cam page or its Head sway tab didn't open: " .. Text(err or "no tab"))
+			return r:Fail("the Shoulder Cam page or its Head Sway tab didn't open: " .. Text(err or "no tab"))
 		end
 		page.Pick(page.HEAD_SWAY_TAB)
 		r:Sleep(0.4)
@@ -12295,7 +12295,7 @@ do
 		local panel = SettingsPanel or host
 		local missing, crowded = {}, {}
 		local keys = {}
-		r:Verdict(Find(host, "headSway") == nil, "no Head sway box on the tab (the tab's switch is its on/off)")
+		r:Verdict(Find(host, "headSway") == nil, "no Head Sway box on the tab (the tab's switch is its on/off)")
 		for _, pair in ipairs(ns.HEAD_SWAY_CVARS) do keys[#keys + 1] = pair[1] end
 		for _, key in ipairs(keys) do
 			local control = Find(host, key)
@@ -12326,13 +12326,13 @@ do
 				end
 			end
 		end
-		r:Verdict(#missing == 0, "every Head sway control on the tab" .. (#missing > 0 and (": missing " .. table.concat(missing, ", ")) or ""))
+		r:Verdict(#missing == 0, "every Head Sway control on the tab" .. (#missing > 0 and (": missing " .. table.concat(missing, ", ")) or ""))
 		r:Verdict(#crowded == 0, "nothing on the tab overlaps" .. (#crowded > 0 and (": " .. table.concat(crowded, "; ")) or ""))
 		if ns.ShowHeadSwayOwed then ns.ShowHeadSwayOwed() end
 		r:Verdict(ns.HeadSwayReloadOwed and ns.HeadSwayReloadOwed() == true,
 			("the reload is owed after turning it on (loaded as %s)"):format(Text(ns.HeadSwayLoadedState and ns.HeadSwayLoadedState())))
-		r:Shot("the Head sway tab, on, Strength 4, Reload to apply showing", { behind = host })
-		r:WaitFor("Head sway is on at Strength 4. Click Reload: the test goes on after it.",
+		r:Shot("the Head Sway tab, on, Strength 4, Reload to apply showing", { behind = host })
+		r:WaitFor("Head Sway is on at Strength 4. Click Reload: the test goes on after it.",
 			{ check = function() return false end, buttons = { { kind = "reload" } } })
 	end
 	local function FeatureApplied(r)
@@ -12376,7 +12376,7 @@ do
 	-- If so the tab's sliders could apply as dragged. Loaded at Strength 1,
 	-- then 4 written live, then 1 again, read in the dance (two bubbles,
 	-- the order flipped in the second as in step 1).
-	-- (A setup step: Head sway on at `strength`, then Reload. Steps 7 and 9.)
+	-- (A setup step: Head Sway on at `strength`, then Reload. Steps 7 and 9.)
 	local function LoadAt(strength)
 		return function(r)
 			r:Set("cameraModes", true)
@@ -12384,8 +12384,8 @@ do
 			r:Set("tabOn:Shoulder Cam/page:headsway", true)
 			for _, pair in ipairs(ns.HEAD_SWAY_CVARS or {}) do r:Set(pair[1], ns.DEFAULTS[pair[1]]) end
 			r:Set("headSwayStrength", strength)
-			r:Log(("set: Head sway on at Strength %d, loaded now as %s"):format(strength, Text(ns.HeadSwayLoadedState())))
-			r:WaitFor(("Head sway is set on at Strength %d. Click Reload: the test goes on after it."):format(strength),
+			r:Log(("set: Head Sway on at Strength %d, loaded now as %s"):format(strength, Text(ns.HeadSwayLoadedState())))
+			r:WaitFor(("Head Sway is set on at Strength %d. Click Reload: the test goes on after it."):format(strength),
 				{ check = function() return false end, buttons = { { kind = "reload" } } })
 		end
 	end
@@ -12423,7 +12423,7 @@ do
 		r:Verdict(true, ("a live raise %s (at 1 %.4f, 4 live %.4f, spread %.4f)"):format(
 			high - low > spread and "takes effect" or "does not clearly take effect", low, high, spread))
 	end
-	-- Steps 9 and 10 (2026-12-11, for a Show in row on the Head sway tab):
+	-- Steps 9 and 10 (2026-12-11, for a Show in row on the Head Sway tab):
 	-- loaded on at 4, 0 written live turns it off (q5f46), but does the
 	-- loaded value written back live turn it ON again? A Show in row needs
 	-- both. Two bubbles, the order flipped in the second: 4 as loaded then 0
@@ -12481,7 +12481,7 @@ do
 		r:Sleep(0.6)
 		local page = ns.shoulderCamPage
 		if not (ok and page and page.HEAD_SWAY_TAB) then
-			return r:Fail("the Shoulder Cam page or its Head sway tab didn't open: " .. Text(err or "no tab"))
+			return r:Fail("the Shoulder Cam page or its Head Sway tab didn't open: " .. Text(err or "no tab"))
 		end
 		page.Pick(page.HEAD_SWAY_TAB)
 		r:Sleep(0.4)
@@ -12517,7 +12517,7 @@ do
 		else
 			r:Set("tabOn:Shoulder Cam/page:headsway", false)
 			ns.FlipSettingKey(ns.HEAD_SWAY_TAB_KEY)
-			want = "Head sway turns on after a reload or your next login."
+			want = "Head Sway turns on after a reload or your next login."
 		end
 		r:Sleep(0.3)
 		local text = tab.line:GetText()
@@ -12539,7 +12539,7 @@ do
 			end
 		end
 		r:Verdict(#crowded == 0, "the line, button and note overlap nothing" .. (#crowded > 0 and (": " .. table.concat(crowded, "; ")) or ""))
-		r:Shot("the Head sway tab with a change waiting: line, button, dot, in use", { behind = host })
+		r:Shot("the Head Sway tab with a change waiting: line, button, dot, in use", { behind = host })
 		-- Its button: our one box.
 		tab.button:Click()
 		r:Sleep(0.4)
@@ -12605,15 +12605,15 @@ do
 					say = "Click Reload when asked.", run = ReloadSet },
 				{ key = "afterreload", title = "after the reload: your bubble while you dance, then a run by eye",
 					say = "Stand still outdoors, on foot, nothing targeted. Click Start when asked.", run = AfterReload },
-				{ key = "tab", title = "the Head sway tab: on, Strength 4, its controls, the reload owed, then Reload",
+				{ key = "tab", title = "the Head Sway tab: on, Strength 4, its controls, the reload owed, then Reload",
 					say = "Hands off. Click Reload when asked.", run = FeatureTab },
 				{ key = "applied", title = "after the reload: the settings written at load, your bubble at Strength 4, then 0 live",
 					say = "Stand still outdoors, on foot, nothing targeted. Click Start when asked.", run = FeatureApplied },
-				{ key = "livesetup", title = "Head sway on at Strength 1, then Reload",
+				{ key = "livesetup", title = "Head Sway on at Strength 1, then Reload",
 					say = "Hands off. Click Reload when asked.", run = LiveSetup },
 				{ key = "liveraise", title = "loaded at 1: your bubble at 1, then 4 written live, then 1 again",
 					say = "Stand still outdoors, on foot, nothing targeted. Click Start when asked.", run = LiveRaise },
-				{ key = "backsetup", title = "Head sway on at Strength 4, then Reload",
+				{ key = "backsetup", title = "Head Sway on at Strength 4, then Reload",
 					say = "Hands off. Click Reload when asked.", run = BackSetup },
 				{ key = "backon", title = "loaded at 4: your bubble at 4, then 0 live, then 4 written back live",
 					say = "Stand still outdoors, on foot, nothing targeted. Click Start when asked.", run = BackOn },

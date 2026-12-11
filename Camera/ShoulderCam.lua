@@ -5526,7 +5526,7 @@ events:SetScript("OnEvent", function(_, event, name)
 	end
 end)
 
--- Head sway (2026-12-11, a player's wish; Tools/head-sway-plan.md): the
+-- Head Sway (2026-12-11, a player's wish; Tools/head-sway-plan.md): the
 -- game's head movement settings, so the camera follows your character's head
 -- and bobs with your steps. The game reads them only as the UI loads: written
 -- later they change nothing, and a reload puts them back to its defaults
@@ -5548,7 +5548,7 @@ local HEAD_SWAY_CVARS = {
 	{ "headSwayFirstDamp", "test_cameraHeadMovementFirstPersonDampRate" },
 }
 ns.HEAD_SWAY_CVARS = HEAD_SWAY_CVARS -- (Dev/ShoulderCamTest.lua, Tools/offline/headsway.lua)
--- Its on/off: the Head sway tab's own switch (its right-click), off to start
+-- Its on/off: the Head Sway tab's own switch (its right-click), off to start
 -- (Core.lua's DEFAULTS). A box on the tab till 2026-12-11 (headSway), the
 -- user: "why the top head sway toggle button?": two switches for one thing.
 local HEAD_SWAY_TAB_KEY = "tabOn:Shoulder Cam/page:headsway"
@@ -5617,7 +5617,7 @@ function ns.CheckHeadSwayReload(changed)
 	local owed, how = ns.HeadSwayReloadOwed()
 	if owed then
 		if ns.NoteReload then
-			ns.NoteReload("headsway", L["apply your Head sway settings"], nil, changed == true or how ~= lastHow)
+			ns.NoteReload("headsway", L["apply your Head Sway settings"], nil, changed == true or how ~= lastHow)
 		end
 	elseif ns.DropReloadReason then
 		ns.DropReloadReason("headsway")
@@ -5696,12 +5696,12 @@ function ns.CreateShoulderCamPanel(kit)
 	if not ns.isRetail then tabList[#tabList].switchId = 5 end
 	table.insert(tabList, 2, { L["Turning"], L["When the camera turns toward an NPC you talk to or the enemy you target."],
 		switchId = "turning" })
-	-- (Head sway after Turning, 2026-12-11, the user: its own tab. Forever
+	-- (Head Sway after Turning, 2026-12-11, the user: its own tab. Forever
 	-- only till retail is tested: no tab there.)
 	local HEAD_SWAY_TAB
 	if not ns.isRetail then
 		-- (Its tip says a reload's needed before any change: the user, 2026-12-11.)
-		table.insert(tabList, 3, { L["Head sway"],
+		table.insert(tabList, 3, { L["Head Sway"],
 			L["The camera follows your character's head, so the view bobs with your steps. Changes here apply after a reload or your next login."],
 			switchId = "headsway" })
 		HEAD_SWAY_TAB = 3
@@ -5996,7 +5996,7 @@ function ns.CreateShoulderCamPanel(kit)
 		L["Glides back instead of snapping when you clear your target, briefly using soft enemy targeting."]), "check", 16)
 	kit.GreyUnless(softGlide, IfTurn)
 
-	-- The Head sway tab (2026-12-11): the reload line, then the
+	-- The Head Sway tab (2026-12-11): the reload line, then the
 	-- game's head movement settings in three sections: Sway (what players
 	-- need), Fine tuning and Smoothing (for the user to play with, to be
 	-- trimmed before release, Tools/head-sway-plan.md). It's turned on and off
@@ -6037,9 +6037,9 @@ function ns.CreateShoulderCamPanel(kit)
 		ShowHeadSwayOwed = function(owed, how)
 			local text = NO_RELOAD
 			if how == "on" then
-				text = L["Head sway turns on after a reload or your next login."]
+				text = L["Head Sway turns on after a reload or your next login."]
 			elseif how == "off" then
-				text = L["Head sway turns off after a reload or your next login."]
+				text = L["Head Sway turns off after a reload or your next login."]
 			elseif how == 1 then
 				text = L["1 setting changed: it applies after a reload or your next login."]
 			elseif type(how) == "number" then
