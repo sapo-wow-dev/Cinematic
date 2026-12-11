@@ -502,6 +502,14 @@ function M.Install(client)
 		SlashCmdList = {},
 		Settings = Stub,
 		C_GamePad = client ~= "retail" and Stub or nil,
+		-- (Keyboard and mouse, as the game without Forever's gamepad UI: 0,
+		-- Enum.InputDeviceInterfaceType.Mkb. The catch-all stub's answer
+		-- equaled the stub Enum's Gamepad, so every Forever check ran in the
+		-- gamepad UI, and since 231e1733 the Shoulder Cam's centering went
+		-- through a temp the stand-in doesn't keep: shoulderoffmatrix and
+		-- suspendcamsmatrix failed 16 cells, 2026-12-10. A test of the gamepad
+		-- UI puts its own in, Tools/offline/shoulderpad.lua.)
+		C_InputInterfaceStyle = { GetCurrentStyle = function() return 0 end },
 		MenuUtil = Stub,
 		BackdropTemplateMixin = Stub,
 		CinematicPersonalPower = nil,
