@@ -10266,7 +10266,18 @@ if ns.TestKit then
 		local text = ("%s: %+.3f, %.3f the other way first, 90%% by %s s (%d frames, before %s)"):format(label, total, against,
 			at90 and ("%.2f"):format(at90) or "-", #samples, Text(before))
 		r:Log("trace " .. text)
-		return { total = total, against = against, at90 = at90, frames = #samples, text = text }
+		-- (snap: the first frame's move; biggest: the biggest frame-to-frame
+		-- move after it. Run qdaeb's pitch with the tilt on: 0.124 -> 0.446 in
+		-- its first frame, then ~0.003 a frame: tiltpitch asks whether every
+		-- move's start does that.)
+		-- (samples[1] is read in fn's own frame, before anything moved: the
+		-- move's first frame is samples[2]. Run q89ff compared samples[1] and
+		-- read +0.000 for every one.)
+		local snap = (samples[2] and samples[1]) and samples[2][2] - samples[1][2] or 0
+		local biggest = 0
+		for i = 2, #samples do biggest = math.max(biggest, math.abs(samples[i][2] - samples[i - 1][2])) end
+		return { total = total, against = against, at90 = at90, frames = #samples, text = text, samples = samples,
+			before = before, snap = snap, biggest = biggest, lastAt = last and last[1] or 0 }
 	end
 
 	ns.TestKit.Define({ name = "shoulderpage", key = "shoulderPageTest", title = "Shoulder Cam page: offsets first, Turning tab",
@@ -10292,8 +10303,15 @@ if ns.TestKit then
 				ns.db.frameRules = ns.db.frameRules or {}
 				ns.db.frameRules[SHOULDER_ROW] = rule ~= "<nil>" and rule or nil
 			end
+			-- (zoomglide's held zoom speed, if it was stopped midway: yours back.)
+			if ns.ReleaseSpeed then pcall(ns.ReleaseSpeed, "test:zoomglide", "cameraZoomSpeed") end
+			-- (The camera speeds tiltpitch set: yours back.)
+			for _, name in ipairs({ "cameraPitchMoveSpeed", "cameraYawMoveSpeed" }) do
+				local was = extra and extra["cvar:" .. name]
+				if was ~= nil and was ~= "<nil>" then SetCVar(name, was) end
+			end
 			if ns.ApplyShoulderCam then pcall(ns.ApplyShoulderCam) end
-			return "the settings closed, the row's rule back, the Shoulder Cam applied again"
+			return "the settings closed, the row's rule back, the camera speeds back, the Shoulder Cam applied again"
 		end,
 		steps = {
 			{ key = "setup", title = "the Shoulder Cam on everywhere, not paused, settled", handsOff = true, run = function(r)
@@ -10969,6 +10987,453 @@ if ns.TestKit then
 					texts[#texts + 1] = t.text
 				end
 				r:Verdict(enough, "traced: " .. table.concat(texts, " | "))
+			end },
+			-- (2026-12-11, the Shoulder Cam sim's pitch term: run qdaeb measured one
+			-- pitch move (0.5 s down at 8 yards, pad 0.2): +0.425 with the tilt on,
+			-- -0.174 off, and with the tilt on 0.32 of it in the move's first frame.
+			-- How it scales with the angle, the pad and the zoom, and whether every
+			-- move's start snaps like that (a turn too, an eased start, a speed
+			-- change mid-move: our cameras restart a move up to 20 times a second,
+			-- Camera.lua MoveAxis) is what this step reads. Your bubble each frame,
+			-- Cinematic's writes held, speeds set to 50 a second (yours back after).)
+			{ key = "tiltpitch", title = "the tilt and the camera's pitch: angles, pads, zooms, a turn, eased starts",
+				run = function(r)
+				if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+				r:Set("shoulderCam", true)
+				r:Set("shoulderCamAlways", true)
+				r:Set("shoulderCamHeight", 0)
+				SetCVar("chatBubbles", "1")
+				WaitUnpaused(r)
+				local zoomWas = Zoom()
+				local speedsWere = {}
+				for _, name in ipairs({ "cameraPitchMoveSpeed", "cameraYawMoveSpeed" }) do
+					speedsWere[name] = GetCVar(name)
+					r:Keep("cvar:" .. name, speedsWere[name])
+					SetCVar(name, "50")
+				end
+				r:Log(("zoom %.2f, speeds were pitch %s yaw %s, set 50"):format(zoomWas, Text(speedsWere.cameraPitchMoveSpeed),
+					Text(speedsWere.cameraYawMoveSpeed)))
+				ns.shoulderTestHold = true
+				r:Keep("hold", true)
+				local function ToZoom(want)
+					local z = Zoom()
+					if math.abs(want - z) > 0.1 then
+						ns.CallCameraFunction(z < want and "CameraZoomOut" or "CameraZoomIn", math.abs(want - z))
+					end
+					r:Sleep(1.8)
+					return Zoom()
+				end
+				-- Your bubble, said again by a click when it's gone or won't last the
+				-- next need seconds (it lasts ~12 s: run q80c4; 10 kept as safe).
+				local said, saidAt, lives = 0, nil, {}
+				local function Fresh(need)
+					local up = BubbleSpot() ~= nil
+					if up and saidAt and GetTime() - saidAt + need <= 10 then return true end
+					if not up and saidAt then lives[#lives + 1] = ("%.1f"):format(GetTime() - saidAt) end
+					said = said + 1
+					r:Click(said == 1 and "Click Start: it says a line in /say, then moves the camera on its own for about two "
+						.. "minutes, asking you to click Say again now and then. Stand still, hands off the mouse."
+						or "Click Say again: your line is fading. Then hands off.",
+						function() SendLine("tilt pitch " .. said) end, said == 1 and "Start" or "Say again")
+					r:Sleep(0.6)
+					saidAt = GetTime() - 0.6
+					return BubbleSpot() ~= nil
+				end
+				-- One move: a start (and a stop after secs) on its axis at 25 a second.
+				local function Plain(start, stop, secs)
+					return function()
+						ns.CallCameraFunction(start, 0.5)
+						C_Timer.After(secs, function() ns.CallCameraFunction(stop) end)
+					end
+				end
+				-- Eased as our cameras do (Camera.lua MoveAxis): a sin^2 swell over
+				-- secs, peak 25 a second, the start called again each 0.05 s.
+				local function Eased(start, stop, secs)
+					return function()
+						local began = GetTime()
+						local ticker
+						ticker = C_Timer.NewTicker(0.05, function()
+							local t = GetTime() - began
+							if t >= secs then
+								ticker:Cancel()
+								ns.CallCameraFunction(stop)
+								return
+							end
+							ns.CallCameraFunction(start, math.max(0.01, 0.5 * math.sin(math.pi * t / secs) ^ 2))
+						end)
+						ns.CallCameraFunction(start, 0.01)
+					end
+				end
+				-- A speed change mid-move: 12.5 a second, then 25 from 0.25 s, no stop.
+				local function Restart(start, stop)
+					return function()
+						ns.CallCameraFunction(start, 0.25)
+						C_Timer.After(0.25, function() ns.CallCameraFunction(start, 0.5) end)
+						C_Timer.After(0.5, function() ns.CallCameraFunction(stop) end)
+					end
+				end
+				local D, U = { "MoveViewDownStart", "MoveViewDownStop" }, { "MoveViewUpStart", "MoveViewUpStop" }
+				local L, R = { "MoveViewLeftStart", "MoveViewLeftStop" }, { "MoveViewRightStart", "MoveViewRightStop" }
+				-- Each: label, the move, its trace's seconds. Each pair goes and comes back.
+				local MOVES = {
+					{ "down 3.75 deg", Plain(D[1], D[2], 0.15), 0.7 }, { "up 3.75 deg", Plain(U[1], U[2], 0.15), 0.7 },
+					{ "down 12.5 deg", Plain(D[1], D[2], 0.5), 1.0 }, { "up 12.5 deg", Plain(U[1], U[2], 0.5), 1.0 },
+					{ "down eased ~10 deg", Eased(D[1], D[2], 0.8), 1.3 }, { "up 10 deg", Plain(U[1], U[2], 0.4), 0.9 },
+					{ "down 9.4 deg, speed changed", Restart(D[1], D[2]), 1.0 }, { "up 9.4 deg", Plain(U[1], U[2], 0.375), 0.9 },
+					{ "turn left eased ~10 deg", Eased(L[1], L[2], 0.8), 1.3 }, { "turn right 10 deg", Plain(R[1], R[2], 0.4), 0.9 },
+				}
+				local MODES = { { "tilt off", "0", "0.2" }, { "pad 0.2", "1", "0.2" }, { "pad 0.4", "1", "0.4" } }
+				local results, enough = {}, true
+				local function One(zoomLabel, mode, move)
+					if not Fresh(move[3] + 0.5) then return end
+					-- (Run q89ff: you had to move mid-run, and a trace taken while you
+					-- walked is your walk, not the tilt. Read each frame, marked, left out.)
+					local walked = false
+					local watch = C_Timer.NewTicker(0.05, function()
+						if (GetUnitSpeed and (GetUnitSpeed("player") or 0) > 0) or (IsFalling and IsFalling()) then walked = true end
+					end)
+					local t = Trace(r, ("%s, %s: %s"):format(zoomLabel, mode[1], move[1]), move[2], move[3])
+					watch:Cancel()
+					if walked then
+						r:Log("  MOVED: you moved during this one: left out")
+						enough = false
+						r:Sleep(0.4)
+						return
+					end
+					-- (Cut short by the bubble going: not traced again, as the move went
+					-- and the next one brings it back; counted, so the verdict says so.)
+					local cut = t.lastAt < move[3] - 0.15
+					if cut then r:Log(("  cut at %.2f s: the bubble went"):format(t.lastAt)) end
+					enough = enough and t.frames > 20 and not cut
+					local line = ("%s | %s | %s: total %+.3f, first frame %+.3f, biggest frame after %.3f, before %s"):format(
+						zoomLabel, mode[1], move[1], t.total, t.snap, t.biggest, Text(t.before))
+					results[#results + 1] = line
+					r:Log("PITCH " .. line)
+					r:Sleep(0.4)
+				end
+				-- First run qdaeb's own again (8 yards, pad 0.2, 12.5 down and back).
+				local z8 = ("zoom %.2f"):format(ToZoom(8))
+				SetCVar(PITCH, "1")
+				SetCVar(PAD, "0.2")
+				r:Sleep(0.8)
+				One(z8, MODES[2], MOVES[3])
+				One(z8, MODES[2], MOVES[4])
+				for _, want in ipairs({ 5, 15 }) do
+					local zl = ("zoom %.2f"):format(ToZoom(want))
+					for _, mode in ipairs(MODES) do
+						SetCVar(PITCH, mode[2])
+						SetCVar(PAD, mode[3])
+						r:Sleep(0.8)
+						for _, move in ipairs(MOVES) do One(zl, mode, move) end
+					end
+				end
+				KIT_STOPS.heightzoom()
+				r:Keep("hold", nil)
+				ToZoom(zoomWas)
+				for name, was in pairs(speedsWere) do if was then SetCVar(name, was) end end
+				ns.ApplyShoulderCam()
+				r:Log(("bubble lasted (s): %s; said %d time(s)"):format(#lives > 0 and table.concat(lives, " ") or "-", said))
+				r:Verdict(enough and #results == 2 + 2 * #MODES * #MOVES,
+					("traced %d of %d moves, each over 20 frames: %s"):format(#results, 2 + 2 * #MODES * #MOVES, tostring(enough)))
+			end },
+			-- (2026-12-11, the Shoulder Cam sim's camall: the Hearthstone's Tele
+			-- camera with Vertical offset on, its zoom asked a fiftieth a frame
+			-- with the zoom speed 1.3x the path's + 0.3, landed each fiftieth in a
+			-- frame and stood still between: a 1.4 px 25 Hz stair as it slowed.
+			-- A try, the speed at the path's own so the camera glides through them,
+			-- ran as run qafb4: GetCameraZoom still moved whole fiftieths in one
+			-- frame at 0.3-0.6 yd/s (26% still frames), so it was taken out. Not
+			-- known: whether that's the camera or GetCameraZoom showing the goal.
+			-- Played by hand, hands off, from 8 yards: the zoom each frame, how
+			-- often it stands still while the path still moves, and your eye.)
+			{ key = "telezoom", title = "Vertical offset 100%: the Tele camera's zoom in glides, no stair as it slows",
+				run = function(r)
+				if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+				if not (ns.PlayCameraScript and ns.SmoothZoomOn) then return r:Fail("no ns.PlayCameraScript / ns.SmoothZoomOn") end
+				r:Set("shoulderCam", true)
+				r:Set("shoulderCamAlways", true)
+				r:Set("shoulderCamHeight", 1)
+				r:Set("teleZoom", true)
+				r:Set("teleZoomClose", 4)
+				WaitUnpaused(r)
+				local zoom = Zoom()
+				if math.abs(8 - zoom) > 0.1 then ns.CallCameraFunction(zoom < 8 and "CameraZoomOut" or "CameraZoomIn", math.abs(8 - zoom)) end
+				local inFrom = GetTime()
+				repeat r:Sleep(0.25) until (GetCVar(PAD) == "0.20" and Debug().paused == "no") or GetTime() - inFrom > 8
+				r:Sleep(1)
+				-- (The script itself, as our cameras get it: run q21da passed its
+				-- name, "script:tele", and PlayCameraScript's Start indexed nil.)
+				local tele = ns.CameraScriptToPlay and ns.CameraScriptToPlay("tele")
+				if not tele then return r:Fail("no Tele camera script (ns.CameraScriptToPlay)") end
+				local played, why = ns.PlayCameraScript(tele)
+				if not played then return r:Fail("the Tele camera didn't play: " .. Text(why)) end
+				local rows, from = {}, GetTime()
+				repeat
+					rows[#rows + 1] = { GetTime() - from, Zoom(), tonumber(GetCVar("cameraZoomSpeed")) or -1,
+						ns.SmoothZoomOn() and 1 or 0, GetCVar(PITCH) }
+					r:Sleep(0)
+				until GetTime() - from >= 10.5
+				-- (Its end: stopped as you'd end it, the camera's way back.)
+				if ns.StopCameraScript then ns.StopCameraScript() end
+				local line = {}
+				for i, row in ipairs(rows) do
+					line[#line + 1] = ("%.3f:%.3f/%.2f/%d/%s"):format(row[1], row[2], row[3], row[4], row[5])
+					if #line == 30 or i == #rows then
+						r:Log("  tele frames (t:zoom/zoom speed/asked a frame/tilt) " .. table.concat(line, " "))
+						line = {}
+					end
+				end
+				-- From 3 s to its end (the zoom slowing, the sim's stair): frames the
+				-- camera stood still between two that moved, with the tilt on and asks a frame.
+				local stood, moving, biggest = 0, 0, 0
+				for i = 2, #rows - 1 do
+					local a, b, c = rows[i - 1], rows[i], rows[i + 1]
+					if b[1] >= 3 and b[4] == 1 and b[5] == "1" then
+						local d = math.abs(b[2] - a[2])
+						biggest = math.max(biggest, d)
+						if d < 0.001 and math.abs(c[2] - b[2]) >= 0.001 and i > 2 and math.abs(a[2] - rows[i - 2][2]) >= 0.001 then
+							stood = stood + 1
+						elseif d >= 0.001 then
+							moving = moving + 1
+						end
+					end
+				end
+				r:Log(("ANSWER the Tele zoom from 3 s, tilt on: moved in %d frames, stood still between moves in %d, "
+					.. "biggest frame %.3f yd, ended at %.2f"):format(moving, stood, biggest, rows[#rows][2]))
+				-- (The sim's stand-in, played the same way: 49% still before the fix,
+				-- 9% with it; 25% between them.)
+				r:Verdict(moving > 20 and stood <= (moving + stood) * 0.25,
+					("the zoom glides as it slows: still between moves in %d of %d frames (25%% allowed; the sim: 49%% "
+					.. "before the fix, 9%% with it)"):format(stood, moving + stood))
+				r:Sleep(2)
+				local _, said = r:WaitFor("That was the Tele camera's zoom in, with Vertical offset on: did you slide "
+					.. "smoothly, or jitter or step as it slowed?", { buttons = { "Smooth", "Jittery as it slowed", "Show again" } })
+				if said == "Show again" then
+					-- (Run qafb4: "nothing happened this time", and nothing logged why.
+					-- From 8 yards again, as the first play, and what it says.)
+					local z = Zoom()
+					if math.abs(8 - z) > 0.1 then ns.CallCameraFunction(z < 8 and "CameraZoomOut" or "CameraZoomIn", math.abs(8 - z)) end
+					r:Sleep(2)
+					local again, whyNot = ns.PlayCameraScript(ns.CameraScriptToPlay("tele"))
+					r:Log(("Show again: played %s (%s), zoom %.2f, playing now %s"):format(Text(again), Text(whyNot), Zoom(),
+						Text(ns.PlayingCameraScript and ns.PlayingCameraScript())))
+					r:Sleep(10.5)
+					if ns.StopCameraScript then ns.StopCameraScript() end
+					r:Sleep(2)
+					_, said = r:WaitFor("And this time?", { buttons = { "Smooth", "Jittery as it slowed" } })
+				end
+				r:Log("you saw: " .. Text(said))
+				r:Verdict(said == "Smooth", ("you saw it smooth (%s)"):format(Text(said)))
+			end },
+			-- (2026-12-11, run qafb4: with cameraZoomSpeed held at 0.3-0.6,
+			-- GetCameraZoom still moved each 0.02 ask in one frame. Is that the
+			-- camera landing it at once, or GetCameraZoom showing the goal while
+			-- the camera glides? Your bubble's height (the camera's own place:
+			-- the tilt OFF here, so the tilt's snap to the goal, rule zoom-snap,
+			-- isn't in it) and GetCameraZoom each frame, at 5-6 yards where 0.1
+			-- yd is ~4 px: one 1.0 ask and ten 0.1 asks 0.2 s apart, each at
+			-- zoom speed 0.5 and 20. Hands off but one click to say the line.)
+			{ key = "zoomglide", title = "zoom asks: does the camera glide at the zoom speed, or only GetCameraZoom step?",
+				run = function(r)
+				if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+				if not (ns.SetHeldSpeed and ns.ReleaseSpeed) then return r:Fail("no ns.SetHeldSpeed / ns.ReleaseSpeed") end
+				r:Set("shoulderCam", true)
+				r:Set("shoulderCamAlways", true)
+				r:Set("shoulderCamHeight", 0)
+				SetCVar("chatBubbles", "1")
+				WaitUnpaused(r)
+				local zoomWas = Zoom()
+				ns.shoulderTestHold = true
+				r:Keep("hold", true)
+				SetCVar(PITCH, "0")
+				local WHO, SPEED = "test:zoomglide", "cameraZoomSpeed"
+				local function ToZoom(want)
+					ns.SetHeldSpeed(WHO, SPEED, 20)
+					local z = Zoom()
+					if math.abs(want - z) > 0.05 then
+						ns.CallCameraFunction(z < want and "CameraZoomOut" or "CameraZoomIn", math.abs(want - z))
+					end
+					r:Sleep(1.2)
+				end
+				ToZoom(6)
+				local said, saidAt = 0, nil
+				local function Fresh(need)
+					if BubbleSpot() and saidAt and GetTime() - saidAt + need <= 10 then return true end
+					said = said + 1
+					r:Click(said == 1 and "Click Start: it says a line in /say, then zooms the camera in and out on its own "
+						.. "for about 15 seconds. Stand still, hands off." or "Click Say again: your line is fading. Then hands off.",
+						function() SendLine("zoom glide " .. said) end, said == 1 and "Start" or "Say again")
+					r:Sleep(0.6)
+					saidAt = GetTime() - 0.6
+					return BubbleSpot() ~= nil
+				end
+				-- One trace: the speed held, then asks (n of size, every gap s, way),
+				-- your bubble's y, GetCameraZoom and the speed read back each frame.
+				local found = {}
+				local function Glide(label, speed, n, size, gap, way, secs)
+					if not Fresh(secs + 0.5) then return r:Log(label .. ": no bubble to read") end
+					ns.SetHeldSpeed(WHO, SPEED, speed)
+					r:Sleep(0.3)
+					local rows, began, asked = {}, GetTime(), 0
+					local sampler = CreateFrame("Frame")
+					sampler:SetScript("OnUpdate", function()
+						local t = GetTime() - began
+						if asked < n and t >= asked * gap then
+							asked = asked + 1
+							ns.CallCameraFunction(way, size)
+						end
+						local _, y = BubbleSpot()
+						if type(y) == "number" then rows[#rows + 1] = { t, y, Zoom(), tonumber(GetCVar(SPEED)) or -1 } end
+					end)
+					r:Sleep(secs)
+					sampler:SetScript("OnUpdate", nil)
+					local line = {}
+					for i, row in ipairs(rows) do
+						line[#line + 1] = ("%.3f:%.4f/%.3f/%.2f"):format(row[1], row[2], row[3], row[4])
+						if #line == 30 or i == #rows then
+							r:Log(("  %s frames (t:y/zoom/speed) %s"):format(label, table.concat(line, " ")))
+							line = {}
+						end
+					end
+					-- Each: when 90% of its move was there, and in how many frames it
+					-- moved (y: a pixel's worth, 1/720; zoom: a thousandth).
+					local function Read(col, still)
+						if #rows < 3 then return nil end
+						local total = rows[#rows][col] - rows[1][col]
+						local at90, movedIn = nil, 0
+						for i = 2, #rows do
+							if not at90 and math.abs(total) > 1e-6 and (rows[i][col] - rows[1][col]) / total >= 0.9 then at90 = rows[i][1] end
+							if math.abs(rows[i][col] - rows[i - 1][col]) >= still then movedIn = movedIn + 1 end
+						end
+						return { total = total, at90 = at90, movedIn = movedIn }
+					end
+					local y, z = Read(2, 1 / 720), Read(3, 0.001)
+					local text = ("%s: %d frames; your height %+.4f, 90%% by %s s, moved in %s frames | GetCameraZoom %+.3f, "
+						.. "90%% by %s s, moved in %s frames"):format(label, #rows, y and y.total or 0,
+						y and y.at90 and ("%.2f"):format(y.at90) or "-", y and y.movedIn or "-", z and z.total or 0,
+						z and z.at90 and ("%.2f"):format(z.at90) or "-", z and z.movedIn or "-")
+					r:Log("GLIDE " .. text)
+					found[#found + 1] = { label = label, y = y, z = z, frames = #rows }
+					r:Sleep(0.4)
+				end
+				Glide("one 1.0 in, speed 0.5", 0.5, 1, 1.0, 0, "CameraZoomIn", 2.8)
+				Glide("ten 0.1 out 0.2 s apart, speed 0.5", 0.5, 10, 0.1, 0.2, "CameraZoomOut", 2.6)
+				Glide("ten 0.1 in 0.2 s apart, speed 20", 20, 10, 0.1, 0.2, "CameraZoomIn", 2.6)
+				Glide("one 1.0 out, speed 20", 20, 1, 1.0, 0, "CameraZoomOut", 1.2)
+				ns.ReleaseSpeed(WHO, SPEED)
+				r:Keep("hold", nil)
+				ns.shoulderTestHold = nil
+				local z = Zoom()
+				if math.abs(zoomWas - z) > 0.1 then ns.CallCameraFunction(z < zoomWas and "CameraZoomOut" or "CameraZoomIn", math.abs(zoomWas - z)) end
+				ns.ApplyShoulderCam()
+				-- The answer, from the one 1.0 ask at 0.5 (a 2 s glide if the speed holds):
+				local one = found[1]
+				if one and one.y and one.z and one.y.at90 and one.z.at90 then
+					local glides = one.y.at90 > 1.0
+					r:Log(("ANSWER at zoom speed 0.5, one 1.0 ask: your height 90%% by %.2f s, GetCameraZoom by %.2f s: the camera "
+						.. "%s; GetCameraZoom %s"):format(one.y.at90, one.z.at90, glides and "GLIDES at the speed" or "lands it at once",
+						math.abs(one.z.at90 - one.y.at90) < 0.2 and "follows the camera" or "does NOT follow the camera (the goal?)"))
+				end
+				local enough = #found == 4
+				for _, f in ipairs(found) do enough = enough and f.frames > 20 end
+				r:Verdict(enough, ("traced %d of 4 zooms, each over 20 frames"):format(#found))
+			end },
+			-- (2026-12-11, run q2a1d: a 0.1 zoom ask lands at once whatever
+			-- cameraZoomSpeed, a 1.0 at 0.5 glides (rule forever.camera.small-zoom-
+			-- lands-at-once). Where does gliding start, by size or by the time the
+			-- speed would take? And an ask made mid-glide: at once, or joined to
+			-- the glide? GetCameraZoom each frame (it follows the camera, q2a1d):
+			-- single asks at speed 0.5 and 2, back and forth round 6 yards.)
+			{ key = "zoomsize", title = "zoom asks: from what size the camera glides, and an ask mid-glide",
+				handsOff = true, run = function(r)
+				if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+				if not (ns.SetHeldSpeed and ns.ReleaseSpeed) then return r:Fail("no ns.SetHeldSpeed / ns.ReleaseSpeed") end
+				r:Set("shoulderCam", true)
+				r:Set("shoulderCamAlways", true)
+				r:Set("shoulderCamHeight", 0)
+				WaitUnpaused(r)
+				local zoomWas = Zoom()
+				ns.shoulderTestHold = true
+				r:Keep("hold", true)
+				local WHO, SPEED = "test:zoomglide", "cameraZoomSpeed" -- (putBack lets this one go)
+				ns.SetHeldSpeed(WHO, SPEED, 20)
+				do
+					local z = Zoom()
+					if math.abs(6 - z) > 0.05 then ns.CallCameraFunction(z < 6 and "CameraZoomOut" or "CameraZoomIn", math.abs(6 - z)) end
+					r:Sleep(1)
+				end
+				local results, way = {}, "CameraZoomIn"
+				-- One ask (and an extra one at extraAt s, if given), GetCameraZoom each
+				-- frame till it's been still 0.3 s (5 s at most).
+				local function One(speed, size, extraAt, extra)
+					ns.SetHeldSpeed(WHO, SPEED, speed)
+					r:Sleep(0.3)
+					local rows, began, extraSent = {}, GetTime(), false
+					local z0 = Zoom()
+					ns.CallCameraFunction(way, size)
+					local sampler = CreateFrame("Frame")
+					sampler:SetScript("OnUpdate", function()
+						local t = GetTime() - began
+						if extraAt and not extraSent and t >= extraAt then
+							extraSent = true
+							rows.extraFrom = #rows + 1
+							ns.CallCameraFunction(way, extra)
+						end
+						rows[#rows + 1] = { t, Zoom() }
+					end)
+					local stillSince = GetTime()
+					local last = Zoom()
+					repeat
+						r:Sleep(0)
+						local z = Zoom()
+						if math.abs(z - last) > 0.0005 then stillSince, last = GetTime(), z end
+					until (GetTime() - stillSince >= 0.3 and (not extraAt or extraSent)) or GetTime() - began > 5
+					sampler:SetScript("OnUpdate", nil)
+					local total = math.abs(rows[#rows][2] - z0)
+					local biggest, moved, at90, prev = 0, 0, nil, z0
+					for _, row in ipairs(rows) do
+						local d = math.abs(row[2] - prev)
+						if d > 0.0005 then moved = moved + 1 end
+						biggest = math.max(biggest, d)
+						if not at90 and total > 0 and math.abs(row[2] - z0) >= 0.9 * total then at90 = row[1] end
+						prev = row[2]
+					end
+					-- (The extra ask mid-glide: the biggest one-frame move from its frame on.)
+					local extraJump = 0
+					if rows.extraFrom then
+						for i = math.max(2, rows.extraFrom), math.min(#rows, rows.extraFrom + 3) do
+							extraJump = math.max(extraJump, math.abs(rows[i][2] - rows[i - 1][2]))
+						end
+					end
+					local line = {}
+					for i, row in ipairs(rows) do
+						if i % 2 == 1 or i == #rows then line[#line + 1] = ("%.3f:%.3f"):format(row[1], row[2]) end
+					end
+					local label = ("speed %.1f, ask %.2f%s"):format(speed, size, extraAt and (" + %.2f at %.1f s"):format(extra, extraAt) or "")
+					r:Log(("  %s frames (t:zoom, every 2nd) %s"):format(label, table.concat(line, " ")))
+					local atOnce = biggest >= 0.9 * size
+					local text = ("%s: moved %.3f in %d frames, biggest frame %.3f (%s), 90%% by %s s%s"):format(label, total, moved,
+						biggest, atOnce and "AT ONCE" or "glides", at90 and ("%.2f"):format(at90) or "-",
+						extraAt and (", the extra's biggest frame %.3f (%s)"):format(extraJump, extraJump >= 0.9 * extra and "at once"
+						or "joined the glide") or "")
+					r:Log("SIZE " .. text)
+					results[#results + 1] = { frames = #rows, text = text }
+					way = way == "CameraZoomIn" and "CameraZoomOut" or "CameraZoomIn"
+					r:Sleep(0.3)
+				end
+				for _, size in ipairs({ 0.12, 0.16, 0.2, 0.3, 0.5, 0.7 }) do One(0.5, size) end
+				for _, size in ipairs({ 0.2, 0.5, 1.0, 2.0 }) do One(2, size) end
+				One(0.5, 1.0, 0.5, 0.1)
+				One(0.5, 1.0)
+				ns.ReleaseSpeed(WHO, SPEED)
+				r:Keep("hold", nil)
+				ns.shoulderTestHold = nil
+				local z = Zoom()
+				if math.abs(zoomWas - z) > 0.1 then ns.CallCameraFunction(z < zoomWas and "CameraZoomOut" or "CameraZoomIn", math.abs(zoomWas - z)) end
+				ns.ApplyShoulderCam()
+				local enough = #results == 12
+				for _, res in ipairs(results) do enough = enough and res.frames > 5 end
+				r:Verdict(enough, ("traced %d of 12 asks"):format(#results))
 			end },
 			-- (2026-12-10, the user: the Follow HUD's 330 was set with no tilt,
 			-- "follow, with floor": Frames follow you takes the frames down with

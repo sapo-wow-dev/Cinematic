@@ -189,8 +189,17 @@ return function(client, opts)
 				if W.Holding() then cam.zoomWhileYours = cam.zoomWhileYours + 1 end
 			end
 			cam.goal = cam.goal + sign * yards
+			-- (An ask of SNAP_ASK or less lands at once, whatever cameraZoomSpeed:
+			-- run q2a1d (2026-12-11, Forever), ten 0.1 asks at speed 0.5 each moved
+			-- GetCameraZoom in one frame, as at 20, while one 1.0 ask at 0.5 glided
+			-- (90% by 1.29 s); qafb4's 0.02 asks at 0.3-0.6 the same. Bigger asks
+			-- glide here, but run qf433 had most of them land at once too (0.12-0.7
+			-- at 0.5, the same 1.0 at 0.5 that glided in q2a1d, 2.0 at 2), only a
+			-- 1.0 at 2 gliding: what decides is NOT KNOWN, so they're left gliding.)
+			if yards <= W.SNAP_ASK then cam.zoom = cam.zoom + sign * yards end
 		end
 	end
+	W.SNAP_ASK = 0.1 + 1e-6
 	CameraZoomIn, CameraZoomOut = ZoomBy(-1, "CameraZoomIn"), ZoomBy(1, "CameraZoomOut")
 	GetCameraZoom = function() return cam.zoom end
 	SetView = function() end

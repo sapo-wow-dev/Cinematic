@@ -38,8 +38,15 @@
 --   forever.dynamicpitch.zoom: the tilt-off height per zoom (pad-curve's "off").
 -- Height: share of half the screen's height, + up (the rules' unit).
 -- Sideways: share of half the screen's width, as sim.lua's YouOnScreen.
--- NOT modelled: the game's own pitch (MoveViewUp/Down turns the view, not
--- where you sit; unknown whether it moves you with the tilt on), model sizes
+-- NOT modelled: the camera's own pitch (rule forever.dynamicpitch.follows-
+-- pitch). It does move you, more or the other way with the tilt on, but runs
+-- qdaeb and q89ff (2026-12-11) gave no fit: a plain pitch start jumps in its
+-- first frame with the tilt OFF too (up to 1.1 of half the screen at 5 yd),
+-- the size doesn't follow the angle, and a move and its way back don't land
+-- in the same place. Eased starts, as our cameras start, move ~0.1-0.14 per
+-- ~10 deg at 5 yd (tilt off -0.124, pad 0.2 +0.143) and ~0.01-0.04 at 15 yd,
+-- one sample each. A turn (yaw) never moved your height (18 traces, tilt off
+-- and on, 5 and 15 yd): the sim's no-term is right for turns. Model sizes
 -- (Night Elf and Human measured; the pad-curve's tables are theirs), mounts,
 -- retail (no rule measured there: the Forever numbers are used), anything
 -- the screen does around you (the world turning, CineMode's fade).
@@ -498,8 +505,8 @@ end
 -- movement and the way back, at Vertical offset 100%, 25% (the default) and
 -- 0, so a difference is the tilt's. Your sideways place doesn't depend on
 -- the camera's turn or tilt here (an orbit round you); your height follows
--- its zoom (the tilt's part at once, by the goal). Unknown, so not
--- modelled: whether the tilt follows the camera's own pitch.
+-- its zoom (the tilt's part at once, by the goal). Not modelled: how the
+-- camera's own pitch moves you (no fit yet, see the top); a turn doesn't.
 M.CAMERAS = {
 	{ name = "AFK", log = "AFK camera", secs = 30, start = function(W) W.AFK(true) end, stop = function(W) W.AFK(false) end },
 	{ name = "Vista (/sit)", log = "Vista camera", secs = 25, start = function(W) W.Emote("SIT") end,
