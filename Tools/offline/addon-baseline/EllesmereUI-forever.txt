@@ -1,4 +1,4 @@
-# version 9.9.4
+# version 10.1
 EnableMouse(false or a variable) in EllesmereUI/EUI_SpecOverrides_Session.lua
 EnableMouse(false or a variable) in EllesmereUI/EUI_UnlockMode_PointPicker.lua
 EnableMouse(false or a variable) in EllesmereUI/EUI_UnlockMode_PointVisuals.lua
@@ -7,10 +7,12 @@ EnableMouse(false or a variable) in EllesmereUI/EllesmereUI.lua
 EnableMouse(false or a variable) in EllesmereUI/EllesmereUI_AuraKit.lua
 EnableMouse(false or a variable) in EllesmereUI/EllesmereUI_GlobalSearch.lua
 EnableMouse(false or a variable) in EllesmereUI/EllesmereUI_Kick.lua
+EnableMouse(false or a variable) in EllesmereUI/EllesmereUI_Motion.lua
 EnableMouse(false or a variable) in EllesmereUI/EllesmereUI_Panel.lua
 EnableMouse(false or a variable) in EllesmereUI/EllesmereUI_PartyMode.lua
 EnableMouse(false or a variable) in EllesmereUI/EllesmereUI_PixelPerfect.lua
 EnableMouse(false or a variable) in EllesmereUI/EllesmereUI_RoundedCorners.lua
+EnableMouse(false or a variable) in EllesmereUI/EllesmereUI_SetupWizard.lua
 EnableMouse(false or a variable) in EllesmereUI/EllesmereUI_SharedHelpers.lua
 EnableMouse(false or a variable) in EllesmereUI/EllesmereUI_SignupHelpers.lua
 EnableMouse(false or a variable) in EllesmereUI/EllesmereUI_UICore.lua
@@ -22,6 +24,7 @@ EnableMouse(false or a variable) in EllesmereUIActionBars/EUI_ActionBars_Forever
 EnableMouse(false or a variable) in EllesmereUIActionBars/EUI_ActionBars_Init.lua
 EnableMouse(false or a variable) in EllesmereUIActionBars/EUI_ActionBars_PopulatePicker.lua
 EnableMouse(false or a variable) in EllesmereUIActionBars/EUI_ActionBars_QuickKeybind.lua
+EnableMouse(false or a variable) in EllesmereUIActionBars/EUI_ActionBars_RetailBags.lua
 EnableMouse(false or a variable) in EllesmereUIActionBars/EUI_ActionBars_XPBar.lua
 EnableMouse(false or a variable) in EllesmereUIActionBars/EllesmereUIActionBars.lua
 EnableMouse(false or a variable) in EllesmereUIAuraBuffReminders/EUI_AuraBuffReminders_Beacon.lua
@@ -29,14 +32,16 @@ EnableMouse(false or a variable) in EllesmereUIAuraBuffReminders/EUI_AuraBuffRem
 EnableMouse(false or a variable) in EllesmereUIAuraBuffReminders/EUI_AuraBuffReminders_Lifecycle.lua
 EnableMouse(false or a variable) in EllesmereUIAuraBuffReminders/EllesmereUIABR_BeaconMPlus.lua
 EnableMouse(false or a variable) in EllesmereUIAuraBuffReminders/EllesmereUIABR_TalentReminders.lua
-EnableMouse(false or a variable) in EllesmereUIBlizzardSkin/EUI_BlizzardSkin_TooltipAnchor.lua
-EnableMouse(false or a variable) in EllesmereUIBlizzardSkin/EUI_BlizzardSkin_TooltipSkin.lua
-EnableMouse(false or a variable) in EllesmereUIBlizzardSkin/EllesmereUIBlizzardSkin_BagBarForever.lua
-EnableMouse(false or a variable) in EllesmereUIBlizzardSkin/EllesmereUIBlizzardSkin_CharacterSheet.lua
-EnableMouse(false or a variable) in EllesmereUIBlizzardSkin/EllesmereUIBlizzardSkin_ChatBubbles.lua
-EnableMouse(false or a variable) in EllesmereUIBlizzardSkin/EllesmereUIBlizzardSkin_DragonRiding.lua
-EnableMouse(false or a variable) in EllesmereUIBlizzardSkin/EllesmereUIBlizzardSkin_GroupFinderForever.lua
-EnableMouse(false or a variable) in EllesmereUIBlizzardSkin/EllesmereUIBlizzardSkin_InspectSheet.lua
+EnableMouse(false or a variable) in EllesmereUIBlizzardSkin/Frames/EUI_BlizzardSkin_ShardTransfer.lua
+EnableMouse(false or a variable) in EllesmereUIBlizzardSkin/Frames/Unmigrated/EUI_BlizzardSkin_TooltipAnchor.lua
+EnableMouse(false or a variable) in EllesmereUIBlizzardSkin/Frames/Unmigrated/EUI_BlizzardSkin_TooltipSkin.lua
+EnableMouse(false or a variable) in EllesmereUIBlizzardSkin/Frames/Unmigrated/EllesmereUIBlizzardSkin_BagBarForever.lua
+EnableMouse(false or a variable) in EllesmereUIBlizzardSkin/Frames/Unmigrated/EllesmereUIBlizzardSkin_CharacterSheet.lua
+EnableMouse(false or a variable) in EllesmereUIBlizzardSkin/Frames/Unmigrated/EllesmereUIBlizzardSkin_CharacterSheetForever.lua
+EnableMouse(false or a variable) in EllesmereUIBlizzardSkin/Frames/Unmigrated/EllesmereUIBlizzardSkin_ChatBubbles.lua
+EnableMouse(false or a variable) in EllesmereUIBlizzardSkin/Frames/Unmigrated/EllesmereUIBlizzardSkin_DragonRiding.lua
+EnableMouse(false or a variable) in EllesmereUIBlizzardSkin/Frames/Unmigrated/EllesmereUIBlizzardSkin_GroupFinderForever.lua
+EnableMouse(false or a variable) in EllesmereUIBlizzardSkin/Frames/Unmigrated/EllesmereUIBlizzardSkin_InspectSheet.lua
 EnableMouse(false or a variable) in EllesmereUIChat/EUI_Chat_Init.lua
 EnableMouse(false or a variable) in EllesmereUIChat/EUI_Chat_Position.lua
 EnableMouse(false or a variable) in EllesmereUIChat/EUI_Chat_Sidebar.lua
@@ -48,21 +53,26 @@ EnableMouse(false or a variable) in EllesmereUIChat/EllesmereUIChat_Engine.lua
 EnableMouse(false or a variable) in EllesmereUIChat/EllesmereUIChat_SidebarStock.lua
 EnableMouse(false or a variable) in EllesmereUIChat/EllesmereUIChat_Tabs.lua
 EnableMouse(false or a variable) in EllesmereUICooldownManager/EUI_CDM_AuraIcons.lua
+EnableMouse(false or a variable) in EllesmereUICooldownManager/EUI_CDM_BarGlowStackGate.lua
 EnableMouse(false or a variable) in EllesmereUICooldownManager/EUI_CDM_Bars.lua
 EnableMouse(false or a variable) in EllesmereUICooldownManager/EUI_CDM_Blizzard.lua
 EnableMouse(false or a variable) in EllesmereUICooldownManager/EUI_CDM_BuffBarCooldown.lua
 EnableMouse(false or a variable) in EllesmereUICooldownManager/EUI_CDM_BuffBarFrames.lua
+EnableMouse(false or a variable) in EllesmereUICooldownManager/EUI_CDM_ForeverFrigidPower.lua
 EnableMouse(false or a variable) in EllesmereUICooldownManager/EUI_CDM_ForeverSwingSweep.lua
 EnableMouse(false or a variable) in EllesmereUICooldownManager/EUI_CDM_Glows.lua
 EnableMouse(false or a variable) in EllesmereUICooldownManager/EUI_CDM_HookCustomBuffs.lua
 EnableMouse(false or a variable) in EllesmereUICooldownManager/EUI_CDM_HookDecorate.lua
 EnableMouse(false or a variable) in EllesmereUICooldownManager/EUI_CDM_HookIconStyle.lua
+EnableMouse(false or a variable) in EllesmereUICooldownManager/EUI_CDM_HookIconWatch.lua
 EnableMouse(false or a variable) in EllesmereUICooldownManager/EUI_CDM_HookPresetFrames.lua
 EnableMouse(false or a variable) in EllesmereUICooldownManager/EUI_CDM_HookReanchor.lua
 EnableMouse(false or a variable) in EllesmereUICooldownManager/EUI_CDM_HookTrinkets.lua
 EnableMouse(false or a variable) in EllesmereUICooldownManager/EUI_CDM_HookViewers.lua
 EnableMouse(false or a variable) in EllesmereUICooldownManager/EUI_CDM_Icons.lua
+EnableMouse(false or a variable) in EllesmereUICooldownManager/EUI_CDM_OwnDrawn.lua
 EnableMouse(false or a variable) in EllesmereUICooldownManager/EUI_CDM_Rebuild.lua
+EnableMouse(false or a variable) in EllesmereUICooldownManager/EUI_CDM_StackGlowTwin.lua
 EnableMouse(false or a variable) in EllesmereUICooldownManager/EllesmereUICdmBarGlows.lua
 EnableMouse(false or a variable) in EllesmereUICooldownManager/EllesmereUICdmHooks.lua
 EnableMouse(false or a variable) in EllesmereUICooldownManager/EllesmereUICdmRotationIcon.lua
@@ -92,13 +102,19 @@ EnableMouse(false or a variable) in EllesmereUINameplates/EUI_Nameplates_Layout.
 EnableMouse(false or a variable) in EllesmereUINameplates/EUI_Nameplates_Styles.lua
 EnableMouse(false or a variable) in EllesmereUINameplates/EllesmereUINameplates_CastOverlay.lua
 EnableMouse(false or a variable) in EllesmereUINameplates/EllesmereUINameplates_DebuffColors.lua
+EnableMouse(false or a variable) in EllesmereUINameplates/EllesmereUINameplates_MarkerOverlay.lua
 EnableMouse(false or a variable) in EllesmereUIQoL/EllesmereUIQoL.lua
 EnableMouse(false or a variable) in EllesmereUIQoL/EllesmereUIQoL_Alerts.lua
+EnableMouse(false or a variable) in EllesmereUIQoL/EllesmereUIQoL_BattleRes.lua
 EnableMouse(false or a variable) in EllesmereUIQoL/EllesmereUIQoL_Cursor.lua
 EnableMouse(false or a variable) in EllesmereUIQoL/EllesmereUIQoL_DialogKeys.lua
 EnableMouse(false or a variable) in EllesmereUIQoL/EllesmereUIQoL_Keys.lua
+EnableMouse(false or a variable) in EllesmereUIQoL/EllesmereUIQoL_LevelUp.lua
+EnableMouse(false or a variable) in EllesmereUIQoL/EllesmereUIQoL_LootRolls.lua
 EnableMouse(false or a variable) in EllesmereUIQoL/EllesmereUIQoL_RaidTools.lua
 EnableMouse(false or a variable) in EllesmereUIQoL/EllesmereUIQoL_Shifter.lua
+EnableMouse(false or a variable) in EllesmereUIQuestTracker/EllesmereUIQuestTracker.lua
+EnableMouse(false or a variable) in EllesmereUIQuestTracker/EllesmereUIQuestTracker_Custom.lua
 EnableMouse(false or a variable) in EllesmereUIQuestTracker/EllesmereUIQuestTracker_QoL.lua
 EnableMouse(false or a variable) in EllesmereUIQuestTracker/EllesmereUIQuestTracker_Skin.lua
 EnableMouse(false or a variable) in EllesmereUIRaidFrames/EUI_RaidFrames_AuraContainers.lua
@@ -108,6 +124,7 @@ EnableMouse(false or a variable) in EllesmereUIRaidFrames/EUI_RaidFrames_DebuffM
 EnableMouse(false or a variable) in EllesmereUIRaidFrames/EUI_RaidFrames_ForeverMissingBuffs.lua
 EnableMouse(false or a variable) in EllesmereUIRaidFrames/EUI_RaidFrames_Portrait.lua
 EnableMouse(false or a variable) in EllesmereUIRaidFrames/EUI_RaidFrames_Stock.lua
+EnableMouse(false or a variable) in EllesmereUIRaidFrames/EUI_RaidFrames_Style.lua
 EnableMouse(false or a variable) in EllesmereUIRaidFrames/EUI_RaidFrames_Update.lua
 EnableMouse(false or a variable) in EllesmereUIResourceBars/EUI_ResourceBars_Anchors.lua
 EnableMouse(false or a variable) in EllesmereUIResourceBars/EUI_ResourceBars_CallTotemBar.lua
@@ -126,13 +143,13 @@ EnableMouse(false or a variable) in EllesmereUIUnitFrames/EUI_UnitFrames_StockSt
 EnableMouse(false or a variable) in EllesmereUIUnitFrames/EllesmereUIUnitFrames.lua
 EnableMouse(false or a variable) in EllesmereUIUnitFrames/EllesmereUIUnitFrames_PlayerAuraBars.lua
 SetAlpha hook in EllesmereUI/EUI_UnlockMode_Session.lua
-SetAlpha hook in EllesmereUI/EllesmereUI.lua
 SetAlpha hook in EllesmereUI/EllesmereUI_SharedHelpers.lua
 SetAlpha hook in EllesmereUIActionBars/EUI_ActionBars_ButtonArt.lua
-SetAlpha hook in EllesmereUIBlizzardSkin/EUI_BlizzardSkin_Dialogs.lua
-SetAlpha hook in EllesmereUIBlizzardSkin/EUI_BlizzardSkin_TooltipSkin.lua
-SetAlpha hook in EllesmereUIBlizzardSkin/EllesmereUIBlizzardSkin_GroupFinder.lua
-SetAlpha hook in EllesmereUIBlizzardSkin/EllesmereUIBlizzardSkin_WindowPacks.lua
+SetAlpha hook in EllesmereUIBlizzardSkin/Frames/Unmigrated/EUI_BlizzardSkin_Dialogs.lua
+SetAlpha hook in EllesmereUIBlizzardSkin/Frames/Unmigrated/EUI_BlizzardSkin_TooltipSkin.lua
+SetAlpha hook in EllesmereUIBlizzardSkin/Frames/Unmigrated/EllesmereUIBlizzardSkin_GroupFinder.lua
+SetAlpha hook in EllesmereUIBlizzardSkin/Frames/Unmigrated/EllesmereUIBlizzardSkin_WindowPacks.lua
+SetAlpha hook in EllesmereUICooldownManager/EUI_CDM_OwnDrawn.lua
 SetAlpha hook in EllesmereUINameplates/EUI_Nameplates_Plate.lua
 SetAlpha hook in EllesmereUINameplates/EllesmereUINameplatesFriendly.lua
 SetAlpha hook in EllesmereUIQoL/EllesmereUIQoL.lua
@@ -140,8 +157,8 @@ SetAlpha hook in EllesmereUIQuestTracker/EllesmereUIQuestTracker_Custom.lua
 SetAlpha hook in EllesmereUIQuestTracker/EllesmereUIQuestTracker_Skin.lua
 SetAlphaFromBoolean (secret alpha) in EllesmereUI/EllesmereUI_AbsorbGlow.lua
 SetAlphaFromBoolean (secret alpha) in EllesmereUIActionBars/EUI_ActionBars_Events.lua
-SetAlphaFromBoolean (secret alpha) in EllesmereUIBlizzardSkin/EllesmereUIBlizzardSkin_GroupFinder.lua
-SetAlphaFromBoolean (secret alpha) in EllesmereUIBlizzardSkin/EllesmereUIBlizzardSkin_WindowPacks.lua
+SetAlphaFromBoolean (secret alpha) in EllesmereUIBlizzardSkin/Frames/Unmigrated/EllesmereUIBlizzardSkin_GroupFinder.lua
+SetAlphaFromBoolean (secret alpha) in EllesmereUIBlizzardSkin/Frames/Unmigrated/EllesmereUIBlizzardSkin_WindowPacks.lua
 SetAlphaFromBoolean (secret alpha) in EllesmereUIMythicTimer/EUI_MythicTimer_TargetFocusBars.lua
 SetAlphaFromBoolean (secret alpha) in EllesmereUIMythicTimer/EUI_MythicTimer_TargetedSpellBars.lua
 SetAlphaFromBoolean (secret alpha) in EllesmereUINameplates/EUI_Nameplates_Cast.lua
@@ -154,8 +171,10 @@ SetAlphaFromBoolean (secret alpha) in EllesmereUIRaidFrames/EUI_RaidFrames_Portr
 SetAlphaFromBoolean (secret alpha) in EllesmereUIRaidFrames/EUI_RaidFrames_Visibility.lua
 SetAlphaFromBoolean (secret alpha) in EllesmereUIUnitFrames/EUI_UnitFrames_Castbar.lua
 SetAlphaFromBoolean (secret alpha) in EllesmereUIUnitFrames/EUI_UnitFrames_Lifecycle.lua
+SetAlphaFromBoolean (secret alpha) in EllesmereUIUnitFrames/EUI_UnitFrames_Portrait.lua
 SetIgnoreParentAlpha(true) in EllesmereUI/EllesmereUI.lua
 SetIgnoreParentAlpha(true) in EllesmereUIChat/EllesmereUIChat_Tabs.lua
+SetIgnoreParentAlpha(true) in EllesmereUIQuestTracker/EllesmereUIQuestTracker_Skin.lua
 SetIgnoreParentAlpha(true) in EllesmereUIRaidFrames/EUI_RaidFrames_PetFrames.lua
 UIFrameFadeIn/Out in EllesmereUIActionBars/EUI_ActionBars_QuickKeybind.lua
 frame EABActionButtonController
@@ -278,12 +297,14 @@ frame EUI_InspectSheet_TextOverlay
 frame EUI_MerchantHandler
 frame EUI_MerchantItem
 frame EUI_MerchantItem*
+frame EUI_MerchantListFunds
 frame EUI_MerchantPage*
 frame EUI_MouseLookBtn
 frame EUI_MovementAlertFrame
 frame EUI_NoRightClickState
 frame EUI_QuestDetails
 frame EUI_QuestItemHotkeyBtn
+frame EUI_QuestTrackerProbeButton
 frame EUI_RepairTopUp
 frame EUI_RepairWatcher
 frame EUI_SecondaryStats
@@ -363,6 +384,8 @@ frame EllesmereUI_GameMenuButton
 frame EllesmereUI_HouseVisitFrame
 frame EllesmereUI_MenuFallbackDock
 frame EllesmereUI_PadOverlayLayer
+frame EllesmereUI_ReloadMenuButton
+frame EllesmereUI_ShardTransferAnchor
 frame EllesmereUI_TooltipCursorAnchor
 frame EllesmereUI_TooltipFixedAnchor
 frame EllesmereUI_UnlockMenuButton
@@ -371,6 +394,7 @@ frame WSkinMerchantScrollChild
 frame WSkinMerchantScrollFrame
 hooks AchievementFrameSummary_UpdateAchievements
 hooks AchievementObjectives_DisplayCriteria
+hooks ActionButton1:SetShowGrid
 hooks ActionButtonDown
 hooks ActionButtonSpellAlertManager:HideAlert
 hooks ActionButtonSpellAlertManager:ShowAlert
@@ -393,6 +417,7 @@ hooks CharacterFrame:SetPoint
 hooks CharacterFrame:SetPortraitToSpecIcon
 hooks CharacterFrame:UpdatePortrait
 hooks ClassTrainerFrame_Update
+hooks CollectionsJournal_SetTab_Internal
 hooks CompactRaidFrameManager_UpdateShown
 hooks CompactUnitFrame_SetUpFrame
 hooks ConfirmLootRoll
@@ -413,6 +438,7 @@ hooks EllesmereUI:SelectPage
 hooks EllesmereUI:SetBorderStyleColor
 hooks EllesmereUI_StartPartyMode
 hooks EllesmereUI_StopPartyMode
+hooks EquipmentFlyoutPopoutButton_RefreshVisualState
 hooks EquipmentFlyout_UpdateItems
 hooks ExtraAbilityContainer:AddFrame
 hooks ExtraAbilityContainer:ApplySystemAnchor
@@ -425,6 +451,7 @@ hooks GameMenuFrame:InitButtons
 hooks GameMenuFrame:Layout
 hooks GameTooltip:FadeOut
 hooks GameTooltip:SetAction
+hooks GameTooltip:SetBuybackItem
 hooks GameTooltip:SetOwner
 hooks GameTooltip:SetPetAction
 hooks GameTooltip:SetPoint
@@ -442,9 +469,11 @@ hooks HelpPlateTooltip:Init
 hooks HelpTip:Show
 hooks InboxFrame_Update
 hooks InspectFrame:SetPoint
+hooks InspectPaperDollItemSlotButton_Update
 hooks InspectSwitchTabs
 hooks InspectUnit
 hooks ItemSocketingFrame_Update
+hooks ItemUtil:DisplayEquipSlotTooltip
 hooks LFGBrowseSearchEntry_Update
 hooks LFGListApplicationDialog_UpdateRoles
 hooks LFGListCategorySelectionButton_OnClick
@@ -452,16 +481,20 @@ hooks LFGListCategorySelection_AddButton
 hooks LFGListSearchEntry_OnClick
 hooks LFGRewardsFrame_UpdateFrame
 hooks MailFrameTab_OnClick
+hooks MainActionBar_InitializeMKB
 hooks MainMenuMicroButton_ShowAlert
 hooks MenuStyle1Mixin:Generate
 hooks MenuStyle2Mixin:Generate
 hooks MerchantFrame_Update
+hooks MerchantFrame_UpdateCurrencies
 hooks MerchantFrame_UpdateItemQualityBorders
+hooks MerchantFrame_UpdateRepairButtons
 hooks MerchantItemButton_OnModifiedClick
 hooks Minimap:SetParent
 hooks Minimap:SetPoint
 hooks MinimapCluster:SetEditModeScale
 hooks MinimapCluster:SetIconScale
+hooks MoneyFrame_Update
 hooks MountJournal_InitMountButton
 hooks MultiActionButtonDown
 hooks MultiActionButtonUp
@@ -485,16 +518,26 @@ hooks PVPQueueFrame_ShowFrame
 hooks PanelTemplates_SetTab
 hooks PanelTemplates_UpdateTabs
 hooks PaperDollEquipmentManagerPane_InitButton
+hooks PaperDollEquipmentManagerPane_SetButtonSelected
 hooks PaperDollEquipmentManagerPane_Update
+hooks PaperDollFrame_SetLevel
+hooks PaperDollFrame_SetPetLevel
+hooks PaperDollFrame_UpdateSidebarTabLayout
 hooks PaperDollFrame_UpdateSidebarTabs
 hooks PaperDollItemSlotButton_Update
 hooks PetJournal_InitPetButton
 hooks ProfessionsBookFrame_Update
 hooks QuestFrameGreetingPanel_OnShow
 hooks QuestFrameProgressItems_Update
+hooks QuestFrame_SetupGamepad
+hooks QuestFrame_ShowQuestPortrait
+hooks QuestInfoItem_OnClick
 hooks QuestInfo_Display
+hooks QuestInfo_ShowRewards
 hooks QuestLogQuests_Update
+hooks QuestMapFrame_ShowQuestDetails
 hooks RaidFinderQueueFrameRewards_UpdateFrame
+hooks RollOnLoot
 hooks SetItemButtonQuality
 hooks SetItemButtonTexture
 hooks SetItemRef
@@ -521,6 +564,7 @@ hooks TurnOrActionStop
 hooks UIParent:SetAlpha
 hooks UnitFrameManaBar_UpdateTypeOld
 hooks UnitPopup_OpenMenu
+hooks UpdateContainerFrameAnchors
 hooks UpdateMicroButtons
 hooks _EABR_RequestRefresh
 hooks _EAB_Apply
@@ -533,14 +577,20 @@ partial mouse handling in EllesmereUIActionBars/EUI_ActionBars_Bars.lua
 partial mouse handling in EllesmereUIActionBars/EUI_ActionBars_QuickKeybind.lua
 partial mouse handling in EllesmereUIActionBars/EllesmereUIActionBars.lua
 partial mouse handling in EllesmereUIAuraBuffReminders/EUI_AuraBuffReminders_Icons.lua
+partial mouse handling in EllesmereUIBlizzardSkin/Frames/Unmigrated/EllesmereUIBlizzardSkin_CharacterSheetForever.lua
+partial mouse handling in EllesmereUIBlizzardSkin/Frames/Unmigrated/EllesmereUIBlizzardSkin_WindowPacks.lua
 partial mouse handling in EllesmereUIChat/EUI_Chat_Init.lua
+partial mouse handling in EllesmereUIChat/EUI_Chat_SidebarIcons.lua
 partial mouse handling in EllesmereUIChat/EUI_Chat_Visibility.lua
 partial mouse handling in EllesmereUIChat/EllesmereUIChat_Engine.lua
 partial mouse handling in EllesmereUIChat/EllesmereUIChat_Tabs.lua
 partial mouse handling in EllesmereUICooldownManager/EUI_CDM_AuraIcons.lua
+partial mouse handling in EllesmereUICooldownManager/EUI_CDM_BarGlowStackGate.lua
 partial mouse handling in EllesmereUICooldownManager/EUI_CDM_HookPresetFrames.lua
 partial mouse handling in EllesmereUICooldownManager/EUI_CDM_HookReanchor.lua
 partial mouse handling in EllesmereUICooldownManager/EUI_CDM_HookTrinkets.lua
+partial mouse handling in EllesmereUICooldownManager/EUI_CDM_OwnDrawn.lua
+partial mouse handling in EllesmereUICooldownManager/EUI_CDM_StackGlowTwin.lua
 partial mouse handling in EllesmereUICooldownManager/EllesmereUICdmFakeActive.lua
 partial mouse handling in EllesmereUICooldownManager/EllesmereUICdmTbbDecimals.lua
 partial mouse handling in EllesmereUIDamageMeters/EUI_DamageMeters_Window.lua
@@ -559,6 +609,7 @@ partial mouse handling in EllesmereUIQuestTracker/EllesmereUIQuestTracker_Skin.l
 partial mouse handling in EllesmereUIRaidFrames/EUI_RaidFrames_AuraContainers.lua
 partial mouse handling in EllesmereUIRaidFrames/EUI_RaidFrames_BuffManager.lua
 partial mouse handling in EllesmereUIRaidFrames/EUI_RaidFrames_DebuffManager.lua
+partial mouse handling in EllesmereUIRaidFrames/EUI_RaidFrames_Style.lua
 partial mouse handling in EllesmereUIResourceBars/EUI_ResourceBars_ArcaneSoul.lua
 partial mouse handling in EllesmereUIResourceBars/EUI_ResourceBars_BlizzClassArt.lua
 partial mouse handling in EllesmereUIResourceBars/EUI_ResourceBars_EbonMight121.lua
@@ -596,6 +647,7 @@ sets CVar nameplateShowFriendlyNPCs
 sets CVar nameplateShowFriendlyNpcs
 sets CVar nameplateShowFriendlyPets
 sets CVar nameplateShowFriendlyPlayerMinions
+sets CVar nameplateShowFriendlyRealmName
 sets CVar nameplateShowOnlyNameForFriendlyPlayerUnits
 sets CVar nameplateSize
 sets CVar nameplateTargetBehindMaxDistance

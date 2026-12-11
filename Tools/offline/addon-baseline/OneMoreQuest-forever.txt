@@ -1,4 +1,4 @@
-# version 0.21.0
+# version 0.21.1
 EnableMouse(false or a variable) in OneMoreQuest/Gamepad/GamepadLook.lua
 EnableMouse(false or a variable) in OneMoreQuest/Log/PicturePreload.lua
 EnableMouse(false or a variable) in OneMoreQuest/Log/TabRow.lua

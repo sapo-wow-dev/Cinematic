@@ -1,0 +1,13 @@
+# version 3.9.119
+EnableMouse(false or a variable) in Prat-3.0/modules/Editbox.lua
+UIFrameFadeIn/Out in Prat-3.0/modules/ChatTabs.lua
+frame ChatFrame
+frame PratCCFrame
+frame PratCCFrameScroll
+frame PratCCFrameScrollText
+frame Prat_PopupFrame
+hooks C_ChatInfo:SwapChatChannelsByChannelIndex
+hooks ChatFrameUtil:AddCommunitiesChannel
+hooks ChatFrameUtil:RemoveCommunitiesChannel
+hooks ChatFrame_AddCommunitiesChannel
+hooks ChatFrame_RemoveCommunitiesChannel

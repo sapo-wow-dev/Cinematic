@@ -1,4 +1,4 @@
-# version 3.1.2
+# version 3.1.4
 EnableMouse(false or a variable) in SpellActivationOverlay/components/auracontainer.lua
 frame OptionSubValues_
 frame SAOAuraButtonTemplate

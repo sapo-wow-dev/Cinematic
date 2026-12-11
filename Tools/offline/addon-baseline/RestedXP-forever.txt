@@ -1,4 +1,4 @@
-# version v4.11.40
+# version v4.11.43
 EnableMouse(false or a variable) in RXPGuides/GuideWindow.lua
 EnableMouse(false or a variable) in RXPGuides/InventoryManager.lua
 EnableMouse(false or a variable) in RXPGuides/LevelingTracker.lua
@@ -45,6 +45,7 @@ frame RXPTargetFrame_EnemyButton
 frame RXPTargetFrame_EnemyButton*
 frame RXPTargetFrame_FriendlyButton
 frame RXPTargetFrame_FriendlyButton*
+frame RXPV2GuideNameTooltip
 frame RXPV2ScrollBarTemplate
 frame RXPV2ScrollDownButtonTemplate
 frame RXPV2ScrollUpButtonTemplate
@@ -74,6 +75,7 @@ hooks WorldMapFrame:OnCanvasScaleChanged
 hooks WorldMapFrame:OnMapChanged
 partial mouse handling in RXPGuides/GuideWindow.lua
 partial mouse handling in RXPGuides/InventoryManager.lua
+partial mouse handling in RXPGuides/UI/V2/Core.lua
 partial mouse handling in RXPGuides/map.lua
 sets CVar OutlineEngineMode
 sets CVar RAIDOutlineEngineMode

@@ -1,4 +1,4 @@
-# version v0.1.28
+# version v0.1.38
 EnableMouse(false or a variable) in GamepadXIV/ChatBox.lua
 EnableMouse(false or a variable) in GamepadXIV/Crosshair.lua
 EnableMouse(false or a variable) in GamepadXIV/Input.lua
@@ -6,6 +6,7 @@ EnableMouse(false or a variable) in GamepadXIV/LfgFilter.lua
 EnableMouse(false or a variable) in GamepadXIV/Tutorial.lua
 SetAlpha hook in GamepadXIV/LfgFilter.lua
 SetIgnoreParentAlpha(true) in GamepadXIV/Input.lua
+frame GamepadXIVAnswerPicker
 frame GamepadXIVAssignPanel
 frame GamepadXIVBtn
 frame GamepadXIVBtn*
@@ -28,8 +29,10 @@ frame GamepadXIVCrossAttack
 frame GamepadXIVCrossShoot
 frame GamepadXIVDriver
 frame GamepadXIVEditor
+frame GamepadXIVFlyoutAnchor
 frame GamepadXIVFlyoutPanel
 frame GamepadXIVFrame
+frame GamepadXIVGroundTicker
 frame GamepadXIVHoldTicker
 frame GamepadXIVInviteRole
 frame GamepadXIVInviteRole*

@@ -1,4 +1,4 @@
-# version 7.0.16
+# version 7.3.5
 EnableMouse(false or a variable) in FlareUI/EditModeOverlays.lua
 EnableMouse(false or a variable) in FlareUI/Modules/ActionBars.lua
 EnableMouse(false or a variable) in FlareUI/Modules/Bags.lua
@@ -7,6 +7,7 @@ EnableMouse(false or a variable) in FlareUI/Modules/Chat.lua
 EnableMouse(false or a variable) in FlareUI/Modules/CooldownManager.lua
 EnableMouse(false or a variable) in FlareUI/Modules/DamageMeter.lua
 EnableMouse(false or a variable) in FlareUI/Modules/LootRolls.lua
+EnableMouse(false or a variable) in FlareUI/Modules/LootWindow.lua
 EnableMouse(false or a variable) in FlareUI/Modules/Minimap.lua
 EnableMouse(false or a variable) in FlareUI/Modules/MinimapBag.lua
 EnableMouse(false or a variable) in FlareUI/Modules/MinimapDurability.lua
@@ -50,11 +51,12 @@ frame FlareUIPadGroupWatch
 frame FlareUIPadTrackerWatch
 frame FlareUIQuestPick
 frame FlareUIReagentBackpackClick
-frame FlareUIReagentProbeSlot
-frame FlareUIReagentProbeSlot*
 frame FlareUIVehicleExit
 frame FlareUI_
 frame FlareUI_*
+frame FlareUI_ActionBar
+frame FlareUI_ActionBar*
+frame FlareUI_ActionBar*Grid
 frame FlareUI_BagBarToggle
 frame FlareUI_BagButton
 frame FlareUI_BagButton*
@@ -65,6 +67,8 @@ frame FlareUI_Boss*
 frame FlareUI_BuffReminder
 frame FlareUI_BuffReminder*
 frame FlareUI_BuffReminders
+frame FlareUI_BuffRemindersCombat
+frame FlareUI_BuffRemindersNative
 frame FlareUI_ColorPickerWindow
 frame FlareUI_CopyChat
 frame FlareUI_CopyLink
@@ -74,12 +78,15 @@ frame FlareUI_FishingCast
 frame FlareUI_FlagCarrier
 frame FlareUI_FlagCarrier*
 frame FlareUI_FlagCarriers
+frame FlareUI_Gryphon
+frame FlareUI_Gryphon*
 frame FlareUI_HiddenBarParent
 frame FlareUI_ImportPicker
 frame FlareUI_LootFeed
 frame FlareUI_LootRolls
 frame FlareUI_LootWindow
 frame FlareUI_LootWindowHolder
+frame FlareUI_MicroMenuToggle
 frame FlareUI_MinimapBag
 frame FlareUI_MinimapMenu
 frame FlareUI_ObjectiveTracker
@@ -98,8 +105,8 @@ frame FlareUI_Raid
 frame FlareUI_RaidTanks
 frame FlareUI_ReloadParent
 frame FlareUI_SettingsPanel
-frame FlareUI_SettingsReload
 frame FlareUI_ThreatMeter
+frame FlareUI_TotemBarParked
 frame FlareUI_Totems
 frame FlareUI_TourReload
 frame FlareUI_TrackerItem
@@ -111,7 +118,11 @@ frame FlareUI_XPBar
 frame MerchantItem
 hooks ActionButtonDown
 hooks ActionButtonUp
+hooks ActionButtonUtil:SetAllQuickKeybindButtonHighlights
+hooks C_CVar:SetCVar
 hooks C_ChatInfo:UncensorChatLine
+hooks C_GossipInfo:SelectOption
+hooks C_GossipInfo:SelectOptionByIndex
 hooks ClassTrainerFrame_Update
 hooks Cluster:SetEditModeScale
 hooks Cluster:SetHeaderUnderneath
@@ -122,6 +133,7 @@ hooks Cluster:UpdateMinimapConfig
 hooks CompactRaidFrameManager_UpdateShown
 hooks CompactRaidGroup_InitializeForGroup
 hooks CompactUnitFrame_SetUpdateAllOnUpdate
+hooks CompactUnitFrame_UpdateName
 hooks CompactUnitFrame_UpdateUnitEvents
 hooks ConfirmLootRoll
 hooks EditModeManagerFrame:SelectSystem
@@ -131,6 +143,8 @@ hooks FCF_Tab_OnClick
 hooks GameTime_UpdateTooltip
 hooks GameTooltip_SetDefaultAnchor
 hooks HelpTip:Show
+hooks LBG:ShowOverlayGlow
+hooks LootFrame:RegisterEvent
 hooks MerchantFrame_UpdateBuybackInfo
 hooks MerchantFrame_UpdateMerchantInfo
 hooks MerchantItemButton_OnModifiedClick
@@ -141,11 +155,17 @@ hooks MinimapFrame:SetMaskTexture
 hooks MinimapFrame:SetMouseClickEnabled
 hooks MinimapFrame:SetParent
 hooks MinimapFrame:SetZoom
+hooks MultiActionBar_Update
 hooks MultiActionButtonDown
 hooks MultiActionButtonUp
+hooks MultiCastActionBarFrame_Update
+hooks MultiCastFlyoutFrameOpenButton_Show
+hooks MultiCastFlyoutFrame_ToggleFlyout
 hooks PetHitIndicator:Show
 hooks QuickJoinToastButton:ShowToast
+hooks RollOnLoot
 hooks SendMailFrame_SendMail
+hooks SetCVar
 hooks SetItemButtonDesaturated
 hooks SharedTooltip_SetBackdropStyle
 hooks SpellBookItemMixin:UpdateActionBarAnim
@@ -154,7 +174,6 @@ hooks TakeTaxiNode
 hooks TaxiNodeOnButtonEnter
 hooks TaxiRequestEarlyLanding
 hooks TimeManagerClockButton_Update
-hooks ToggleBackpack_Combined
 hooks ToggleMinimap
 hooks UpdateContainerFrameAnchors
 hooks UpdateUIPanelPositions
@@ -162,6 +181,7 @@ partial mouse handling in FlareUI/Modules/Auras.lua
 partial mouse handling in FlareUI/Modules/Bags.lua
 partial mouse handling in FlareUI/Modules/Minimap.lua
 partial mouse handling in FlareUI/Modules/MinimapBag.lua
+partial mouse handling in FlareUI/Modules/Nameplates.lua
 partial mouse handling in FlareUI/Modules/PartyFrames.lua
 partial mouse handling in FlareUI/Modules/UnitFrames.lua
 sets CVar AutoPushSpellToActionBar
@@ -175,11 +195,15 @@ sets CVar uiscale
 sets CVar useUiScale
 state driver in FlareUI/Dialog.lua
 state driver in FlareUI/Modules/ActionBars.lua
+state driver in FlareUI/Modules/ActionBarsOwn.lua
+state driver in FlareUI/Modules/ActionBarsPaging.lua
+state driver in FlareUI/Modules/ActionBarsSmall.lua
 state driver in FlareUI/Modules/Bags.lua
 state driver in FlareUI/Modules/BossFrames.lua
 state driver in FlareUI/Modules/BuffReminders.lua
 state driver in FlareUI/Modules/Fishing.lua
 state driver in FlareUI/Modules/MinimapVehicle.lua
+state driver in FlareUI/Modules/PadGroupTargeting.lua
 state driver in FlareUI/Modules/PartyFrames.lua
 state driver in FlareUI/Modules/RaidFrames.lua
 state driver in FlareUI/Modules/UnitFrames.lua

@@ -1,21 +1,25 @@
-# version 12.14.0
+# version 12.19.1
+EnableMouse(false or a variable) in Questie/Modules/Journey/Window/JourneyPanes.lua
+EnableMouse(false or a variable) in Questie/Modules/Journey/tabs/Quests/JourneyTabBar.lua
 EnableMouse(false or a variable) in Questie/Modules/Options/QuestieOptionsControls.lua
 EnableMouse(false or a variable) in Questie/Modules/QuestieNameplate.lua
 EnableMouse(false or a variable) in Questie/Modules/Tracker/TrackerBaseFrame.lua
 EnableMouse(false or a variable) in Questie/Modules/Tracker/TrackerQuestFrame.lua
+frame $parent_Button
 frame $parent_Tab_
-frame $tabButton_
 frame QuestieDBMIntegration
 frame QuestieFrame
 frame QuestieFrame*
 frame QuestieFrameGroup
 frame QuestieGamepadMapTooltip
+frame QuestieJourneyItemTooltip
+frame QuestieJourneyItemTooltip*
+frame QuestieJourneyMapButtonTemplate
+frame QuestieJourneyMeasuringTooltip
 frame QuestieOptionsTab_
 frame QuestieOptionsTab_*_*
 frame QuestieProfilerFrame
 frame QuestieProfilerIndicator
-frame QuestieScanningTooltip
-frame QuestieStandaloneSettings
 frame QuestieTrackerQuestTooltip
 frame QuestieTutorialChooseObjectiveType
 frame QuestieTutorialShowRunes
@@ -24,6 +28,7 @@ frame QuestieWorldMapButtonTemplate
 frame Questie_AutoComplete_Frame
 frame Questie_BaseFrame
 frame Questie_HeaderFrame
+frame Questie_QuestLogButton
 frame Questie_Sizer
 frame TrackedQuests
 frame TrackedQuestsScrollChildFrame
@@ -38,6 +43,8 @@ hooks AddQuestWatch
 hooks AutoQuestWatch_Insert
 hooks C_QuestLog:AddQuestWatch
 hooks C_QuestLog:RemoveQuestWatch
+hooks ChatEdit_InsertLink
+hooks ChatFrameUtil:InsertLink
 hooks ChatFrame_OnHyperlinkShow
 hooks DeleteCursorItem
 hooks ManageFramePositions
@@ -47,6 +54,8 @@ hooks RemoveQuestWatch
 hooks ScrollFrame_OnScrollRangeChanged
 hooks StaticPopup_Show
 hooks UIParent_ManageFramePositions
+partial mouse handling in Questie/Modules/Tracker/LinePool/TrackerQuestLogButton.lua
 sets CVar calendarShowDarkmoon
 sets CVar instantQuestText
 sets CVar questPOI
+state driver in Questie/Modules/Tracker/LinePool/TrackerQuestLogButton.lua
