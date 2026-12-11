@@ -2711,7 +2711,8 @@ local function SweepWanted()
 	return db ~= nil and db.minimapNodesByCursor == true and ns.PageOn("handleMinimap") and true or false
 end
 local function WarmWanted()
-	return (questWidthsAsked or ns.CanCursorSweepMinimap()) and SweepWanted()
+	-- (The settings first: the sweep off skips the client's API check on every listed event.)
+	return SweepWanted() and (questWidthsAsked or ns.CanCursorSweepMinimap())
 end
 local function WarmStep()
 	warmPending = false
