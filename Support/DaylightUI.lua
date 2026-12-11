@@ -535,13 +535,19 @@ end
 -- (Asked once, as this file loads: its enable state, nothing of its code.
 -- Without it, nothing's registered, so nothing here runs: noaddons.lua.)
 if ns.AddonWillLoad("DaylightUI_Chat") then
-	ns.AddPageGone("Bubble Style", function() return true end)
+	-- (Its Addon Support box: the saved settings aren't in yet as our files
+	-- load, so AddonWillLoad couldn't read it. Read as asked (the page is made
+	-- and the look asked once they're in): unticked, ours as with no
+	-- DaylightUI. Card Tools/audits/2026-12-10-daylight-chat-box-off.md.)
+	local function SupportOn() return not ns.AddonSupportOffAtLoad("DaylightUI_Chat") end
+	ns.AddPageGone("Bubble Style", SupportOn)
 	-- (2026-11-26: its own Chat bubbles toggle off (DaylightUI_Chat/Options.lua's
 	-- "bubbles", read live as its Bubbles.lua does), it draws none: our look
 	-- applies, as before c65bdfc. Not loaded yet or not read yet (its module
 	-- comes on at login): aside. The page can't follow: it's made as we load,
 	-- before its saved settings are there. Tools/offline/dlbubblesmatrix.lua.)
 	ns.AddStyleYield("bubblesStyle", function()
+		if not SupportOn() then return nil end
 		local dui = DUI()
 		if dui and dui.Get and dui:Get("Chat", "bubbles") == false then return nil end
 		return LABEL
