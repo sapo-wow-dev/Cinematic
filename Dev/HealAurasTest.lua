@@ -174,12 +174,48 @@ local function Shot(r, label)
 	r:Shot(label, holder and { behind = holder } or nil)
 end
 
+-- Heal Vision on here, healthy members (your target too) hidden fully, faded
+-- whole (raid-style). Shared by the group and outline steps.
+local function HealOn(r)
+	r:Set("handleHealVision", true)
+	r:Set("healVision", true) -- (its row's Always)
+	-- (Its row's rule decides over the ticks: "(dungeon or raid) and not
+	-- dead" to start with. Anywhere for the run, put back after.)
+	ns.db.frameRules = ns.db.frameRules or {}
+	r:Keep("rule", ns.db.frameRules.healVision) -- (the first one kept wins: the player's)
+	ns.db.frameRules.healVision = "not dead"
+	r:Log("Unit Frames row's rule for the run: not dead")
+	for _, key in pairs(ns.HEAL_VISION_TABS) do
+		if key ~= ns.HEAL_VISION_TABS.PLATES then r:Set(key, true) end
+	end
+	for _, role in ipairs(ROLES) do r:Set("healVisionOwn_" .. role, false) end
+	for key, value in pairs(HIDE) do r:Set(key, value) end
+	r:Set("healVisionKeepAuras", false)
+	Apply(r)
+end
+
+-- The member frame of your target, Heal Vision's, or nil.
+local function TargetMember()
+	for _, entry in ipairs(Members()) do
+		local ok, same = pcall(UnitIsUnit, entry.member.unit, "target")
+		if ok and not Secret(same) and same then return entry end
+	end
+end
+
+-- CineMode's entry for a frame (Inspect's card is made from one), or nil.
+local function ManagedEntry(frame)
+	for _, entry in ipairs(ns.managed or {}) do
+		if entry.frame == frame and not entry.removed then return entry end
+	end
+end
+
 ns.TestKit.Define({
 	name = "healauras",
 	key = "healAurasTest",
 	title = "Heal Vision: keep auras shown",
 	about = "Heal Vision fading raid frames by parts so debuff icons and the dispel glow stay at full",
 	needs = "A group with raid-style frames (a follower dungeon) and a mob to pull",
+	gamepad = false, -- (the outline step targets a member by a click)
 	settings = SETTINGS,
 	cvars = { "useCompactPartyFrames", "raidFramesDisplayDebuffs", "raidFramesDisplayOnlyDispellableDebuffs" },
 	context = function()
@@ -212,21 +248,7 @@ ns.TestKit.Define({
 			r:Set("handleHealVision", false)
 			Apply(r)
 			Shot(r, "the game's own: Heal Vision off, every icon the game draws")
-			r:Set("handleHealVision", true)
-			r:Set("healVision", true) -- (its row's Always)
-			-- (Its row's rule decides over the ticks: "(dungeon or raid) and not
-			-- dead" to start with. Anywhere for the run, put back after.)
-			ns.db.frameRules = ns.db.frameRules or {}
-			r:Keep("rule", ns.db.frameRules.healVision)
-			ns.db.frameRules.healVision = "not dead"
-			r:Log("Unit Frames row's rule for the run: not dead")
-			for _, key in pairs(ns.HEAL_VISION_TABS) do
-				if key ~= ns.HEAL_VISION_TABS.PLATES then r:Set(key, true) end
-			end
-			for _, role in ipairs(ROLES) do r:Set("healVisionOwn_" .. role, false) end
-			for key, value in pairs(HIDE) do r:Set(key, value) end
-			r:Set("healVisionKeepAuras", false)
-			Apply(r)
+			HealOn(r)
 			r:Probe("ns.HealVisionHere", ns.HealVisionHere, ns.db)
 			local list, whole = LogMembers(r, "picked up")
 			r:Verdict(#list > 0, #list .. " member frame(s) under Heal Vision")
@@ -289,6 +311,117 @@ ns.TestKit.Define({
 			r:Sleep(3)
 			LogMembers(r, "fight, later", true)
 			Shot(r, "in a fight, a few seconds on")
+		end },
+		-- (A player, 2026-12-11: targeting a hidden party member left the
+		-- target's gold outline up alone, an empty box: CompactUnitFrame's
+		-- selectionHighlight ignores its frame's alpha (the game's XML).
+		-- HealVisionFrames.lua's Outline gives it the member's alpha now, and
+		-- Inspect's card says what Heal Vision does (UI/Why.lua).)
+		{ key = "outline", title = "your target hidden: its outline too, and Inspect says why", run = function(r)
+			if not ns.HealVisionWhy then
+				r:Fail("Visions isn't loaded (left out on the Profiles page?): nothing to test")
+				return
+			end
+			if not Holder() then
+				r:WaitFor("Join a group with raid-style party frames (a follower dungeon works)",
+					{ check = function() return Holder() and true end })
+			end
+			HealOn(r)
+			if not TargetMember() then
+				r:WaitFor("Target a party member at full health (click them, or their frame)",
+					{ check = function() return TargetMember() and true end })
+				r:Sleep(SETTLE)
+			end
+			local entry = TargetMember()
+			if not r:Require(entry ~= nil, "your target is a member Heal Vision fades") then return end
+			local frame, member = entry.frame, entry.member
+			-- (Retail's outline: not checked on disk (no UI export). One that
+			-- follows its frame's alpha is one of the parts instead: logged so.)
+			local outline = member.outline
+			local asPart = false
+			if not outline then
+				local field = rawget(frame, "selectionHighlight")
+				for _, part in ipairs(member.parts) do
+					if part == field then asPart, outline = true, field end
+				end
+				r:Log(("selectionHighlight %s: %s"):format(field and "found" or "missing",
+					asPart and "follows its frame's alpha here, faded as a part" or "not among the parts either"))
+			end
+			r:Fields(entry.name, {
+				unit = function() return member.unit end,
+				whole = function() return member.whole and true or false end,
+				health = function() return UnitHealthPercent and UnitHealthPercent(member.unit) end,
+				ours = function() return member.alpha end,
+				frameAlpha = function() return frame:GetAlpha() end,
+				outlineShown = function() return outline and outline:IsShown() end,
+				outlineAlpha = function() return outline and outline:GetAlpha() end,
+			})
+			if not r:Require(outline ~= nil, "the member's target outline found (ignores its frame's alpha)") then return end
+			local ours = member.alpha
+			if Secret(ours) or type(ours) ~= "number" then
+				r:Log("its alpha is secret here (health curve): compared by effective alpha only")
+			else
+				r:Verdict(ours == 0, ("the member is hidden (alpha %s, 0 wanted: at full health)"):format(Show(ours)))
+				local okAlpha, alpha = pcall(outline.GetAlpha, outline)
+				if asPart then okAlpha, alpha = pcall(frame.GetAlpha, frame) end -- (whole: the frame carries it)
+				r:Verdict(okAlpha and not Secret(alpha) and math.abs(alpha - ours) < 0.01,
+					("the outline has the member's alpha: %s (wanted %s)"):format(Show(alpha), Show(ours)))
+			end
+			-- (A texture has no GetEffectiveAlpha (rule forever.texture.no-effective-
+			-- alpha, retail too: run q1151). Drawn alpha: its own, as it ignores its
+			-- parent's; secret under a health curve, so the shot shows it then.)
+			local okOwn, own = pcall(outline.GetAlpha, outline)
+			if asPart then
+				local okFrame, frameAlpha = pcall(frame.GetAlpha, frame)
+				if okOwn and okFrame and not Secret(own) and not Secret(frameAlpha) then
+					own = own * frameAlpha
+				else
+					own = frameAlpha
+				end
+			end
+			if okOwn and not Secret(own) and type(own) == "number" then
+				r:Verdict(own < 0.05, ("the outline isn't drawn on the hidden member: %s (under 0.05 wanted)"):format(Show(own)))
+			else
+				r:Log("the outline's drawn alpha is secret (health curve): the next shot shows whether it's drawn")
+			end
+			Shot(r, "your target hidden: no gold box where its frame was")
+			-- Inspect: what Heal Vision says of the frame, and of the outline.
+			r:Probe("ns.HealVisionWhy(frame)", ns.HealVisionWhy, frame)
+			r:Probe("ns.HealVisionWhy(outline)", ns.HealVisionWhy, outline)
+			local rule = ns.HealVisionWhy(outline)
+			r:Verdict(rule ~= nil, "Heal Vision owns the outline too: rule " .. tostring(rule))
+			for _, each in ipairs({ { frame, "member frame" }, { outline, "outline" } }) do
+				local managed = ManagedEntry(each[1])
+				if managed and ns.WhyExplainForTest then
+					local title, status, reasons = ns.WhyExplainForTest(managed)
+					local said
+					for _, reason in ipairs(reasons or {}) do
+						r:Log(("    %s card: [%s] %s"):format(each[2], tostring(reason.state), tostring(reason.text)))
+						if tostring(reason.text):find("Heal Vision", 1, true) then said = reason end
+					end
+					r:Verdict(said ~= nil, ("Inspect's card for the %s (%s) names Heal Vision"):format(each[2], tostring(title)))
+					if not Secret(ours) and ours == 0 then
+						r:Verdict(status == "hidden", ("its status: %s (hidden wanted)"):format(tostring(status)))
+					end
+				else
+					r:Log(("    %s: no CineMode entry, so Inspect can't pick it (managed list: %d)"):format(
+						each[2], #(ns.managed or {})))
+				end
+			end
+			-- Heal Vision off: the outline back to full (as the game has it).
+			r:Set("handleHealVision", false)
+			Apply(r)
+			-- (Its GetAlpha stays secret once a secret alpha was set, even after
+			-- the plain SetAlpha(1): rule forever.alpha.secret-sticks, retail too,
+			-- run q1151. So: Heal Vision let it go, and the shot shows it back.)
+			r:Verdict(ns.HealVisionWhy(outline) == nil, "Heal Vision off: it no longer holds the outline")
+			local okBack, back = pcall(outline.GetAlpha, outline)
+			if okBack and not Secret(back) then
+				r:Verdict(back >= 0.99, ("Heal Vision off: the outline back at %s (1 wanted)"):format(Show(back)))
+			else
+				r:Log("the outline's alpha reads secret (it once took a secret one): the next shot shows it back")
+			end
+			Shot(r, "Heal Vision off: your target's frame and outline back")
 		end },
 	},
 })

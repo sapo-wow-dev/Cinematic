@@ -2138,7 +2138,7 @@ return {
   {
     id = "forever.texture.no-effective-alpha",
     area = "frames",
-    clients = { "forever" },
+    clients = { "forever", "retail" }, -- (retail too: healauras outline q1151, 2026-12-11, a party frame's selectionHighlight: "attempt to call a nil value")
     api = { "Texture:GetEffectiveAlpha", "Texture:GetAlpha", "Frame:GetEffectiveAlpha" },
     when = "always",
     rule = "A Texture has no GetEffectiveAlpha on Forever either (as forever.fontstring.no-effective-alpha): pcall(icon.GetEffectiveAlpha, icon) on a plate's RaidTargetFrame.RaidTargetIcon fails. Its alpha on screen: its parent frame's GetEffectiveAlpha() times its own GetAlpha() (1 if it ignores its parent's alpha: its own alone).",

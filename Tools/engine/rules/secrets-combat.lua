@@ -504,7 +504,7 @@ return {
   {
     id = "forever.alpha.secret-sticks",
     area = "secrets",
-    clients = { "forever" },
+    clients = { "forever", "retail" }, -- (retail too: healauras outline q1151, 2026-12-11, a texture back from a secret alpha to SetAlpha(1) still read secret)
     api = { "SetAlpha", "GetAlpha", "UnitPowerPercent", "HasSecretAspect" },
     when = "always",
     rule = "Once a frame's alpha is set from a secret value (a curve's UnitPowerPercent answer), its GetAlpha reads secret from then on, even after a plain SetAlpha(0.5). A fresh frame reads plain 1. HasSecretAspect needs an argument (called bare it errors with its usage line). So keep your own plain copy of any alpha you set yourself; never compare GetAlpha on a frame the game has set.",

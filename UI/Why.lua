@@ -582,10 +582,55 @@ local function ExplainOwn(entry)
 	return entry.name, "shown", out, "page:" .. entry.page
 end
 
+-- Heal Vision fading a party or raid member's frame, or a part of it (the
+-- target outline too), on top of CineMode (Visions/HealVisionFrames.lua's
+-- ns.HealVisionWhy): its line, and the status as it really is (a player,
+-- 2026-12-11: Inspect said nothing of it on a member it had hidden). The
+-- status only ever goes down from CineMode's: Heal Vision fades, never shows.
+local HEAL_RULES = {
+	target = { "on", "Heal Vision shows it: it's your target" },
+	offline = { "block", "Heal Vision fades it: they're offline (Offline opacity)" },
+	dead = { "block", "Heal Vision fades it: they're dead (Dead opacity)" },
+	far = { "block", "Heal Vision fades it: they're far away (Far away opacity)" },
+	shown = { "on", "Heal Vision keeps it up: a tank" },
+	all = { "on", "Heal Vision shows everyone while the mouse is on the group's frames" },
+}
+local function HealVisionWhy(entry, out, status)
+	if not ns.HealVisionWhy then return status end
+	local rule, alpha, held = ns.HealVisionWhy(entry.frame)
+	if not rule then return status end
+	if held then
+		Add(out, "off", L["Heal Vision leaves it to CineMode while CineMode fades it"], "Heal Vision")
+		return status
+	end
+	local line = HEAL_RULES[rule]
+	if line then
+		Add(out, line[1], L[line[2]], "Heal Vision")
+	elseif alpha == nil then
+		Add(out, "on", L["Heal Vision shows it while they're hurt, hides it at full health (the game won't say " ..
+			"their health now)"], "Heal Vision")
+	elseif alpha >= 1 then
+		Add(out, "on", L["Heal Vision shows it: they're hurt"], "Heal Vision")
+	else
+		Add(out, "block", L["Heal Vision hides it: they're at full health"], "Heal Vision")
+	end
+	if alpha == nil then
+		if rule == "health" and status == "shown" then return "game" end
+	elseif alpha <= 0 then
+		return "hidden"
+	elseif alpha < 1 and status == "shown" then
+		return "partly"
+	end
+	return status
+end
+
 -- Title, status ("shown", "hidden", "partly", "game" (its opacity set by the
 -- game's health or power curve, unreadable), "unmanaged" or "unknown"),
 -- what decides it.
-local function Explain(entry)
+local Explain
+-- (Tests: Inspect's card for an entry, as it would read now. Dev/HealAurasTest.lua.)
+function ns.WhyExplainForTest(entry) return Explain(entry) end
+function Explain(entry)
 	if entry.tooltip then
 		return ExplainTooltip()
 	elseif entry.own then
@@ -649,7 +694,8 @@ local function Explain(entry)
 		else
 			Add(out, "off", L["Checking..."], "CineMode")
 		end
-		return title, "unknown", out, key
+		-- (Heal Vision fades without CineMode: said here too.)
+		return title, HealVisionWhy(entry, out, "unknown"), out, key
 	end
 	local status = n.target >= 1 and "shown" or n.target > 0 and "partly" or "hidden"
 	-- (Faded out by us, but under a Show below share the game won't say: the
@@ -681,6 +727,7 @@ local function Explain(entry)
 			local text, page = ns.CineOffReason()
 			Add(out, "on", text, page)
 		end
+		status = HealVisionWhy(entry, out, status)
 		return title, status, out, key
 	end
 	-- What's keeping it hidden, over anything else.
@@ -816,6 +863,7 @@ local function Explain(entry)
 		if reason.state == "off" then out[#out + 1] = reason end
 	end
 	AdvancedWaiting(entry, n, out)
+	status = HealVisionWhy(entry, out, status)
 	-- Hidden with nothing above doing it: CineMode itself is, as nothing ticked applies.
 	if status == "hidden" then
 		local doing = false

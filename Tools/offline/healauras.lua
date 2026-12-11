@@ -89,7 +89,23 @@ local function RunClient(client)
 		member.debuffFrames = { icon }
 		local locked = CreateFrame("Frame", nil, member)
 		locked.IsForbidden = function() return true end
-		members[i] = { frame = member, icon = icon, locked = locked }
+		-- (Your target's outline: ignores its frame's alpha, the game's XML.)
+		local outline = member:CreateTexture()
+		outline.IsIgnoringParentAlpha = function() return true end
+		-- (No GetEffectiveAlpha on a texture, either client: rule
+		-- forever.texture.no-effective-alpha; run q1151 called it.)
+		outline.GetEffectiveAlpha = function() error("attempt to call a nil value") end
+		outline:Show()
+		member.selectionHighlight = outline
+		members[i] = { frame = member, icon = icon, locked = locked, outline = outline }
+	end
+	-- (The effective alpha as the game works it out: a part that ignores its
+	-- parent's alpha has its own.)
+	wow.Methods.GetEffectiveAlpha = function(self)
+		local alpha = self:GetAlpha()
+		if self:IsIgnoringParentAlpha() then return alpha end
+		local parent = self.GetParent and self:GetParent()
+		return parent and parent.GetEffectiveAlpha and alpha * parent:GetEffectiveAlpha() or alpha
 	end
 
 	local function State()
@@ -136,7 +152,32 @@ local function RunClient(client)
 	Check("off: both members picked up", n == 2, n)
 	Check("off: faded whole", whole == 2, whole)
 	Check("off: the frame itself faded", members[1].frame:GetAlpha() == 0, members[1].frame:GetAlpha())
-	local m1
+	local m1 = select(3, State())[members[1].frame]
+	-- (A player, 2026-12-11: the target's outline stayed up alone on a hidden member.)
+	Check("whole: the outline found", m1 and m1.outline == members[1].outline)
+	Check("whole: the outline not among the parts", m1 and not InParts(m1, members[1].outline))
+	Check("whole: the outline at the member's alpha", members[1].outline:GetAlpha() == 0, members[1].outline:GetAlpha())
+	local rule1, alpha1, held1 = ns.HealVisionWhy(members[1].outline)
+	Check("Inspect: Heal Vision owns the outline (health rule, alpha 0, not held)",
+		rule1 == "health" and alpha1 == 0 and held1 == false, ("%s %s %s"):format(tostring(rule1), tostring(alpha1),
+		tostring(held1)))
+	Check("Inspect: nothing said of a frame not its own", ns.HealVisionWhy(holder) == nil)
+	-- Inspect's card (no CineMode note here, as with CineMode resting): the
+	-- line, and the status hidden.
+	local okCard, _, status, reasons = pcall(ns.WhyExplainForTest,
+		{ frame = members[1].outline, name = "CompactPartyFrameMember1SelectionHighlight", group = "raidtarget" })
+	local said
+	for _, reason in ipairs(okCard and reasons or {}) do
+		if tostring(reason.text):find("Heal Vision hides it", 1, true) then said = reason end
+	end
+	Check("Inspect card: names Heal Vision on the outline", said ~= nil and said.state == "block",
+		okCard and tostring(said and said.text) or status)
+	Check("Inspect card: status hidden", okCard and status == "hidden", tostring(status))
+	Set("handleHealVision", false)
+	ns.ApplyHealVisionFrames()
+	Check("Heal Vision off: the outline back to 1", members[1].outline:GetAlpha() == 1, members[1].outline:GetAlpha())
+	Set("handleHealVision", true)
+	ns.ApplyHealVisionFrames()
 
 	Set("healVisionKeepAuras", true)
 	ns.ApplyHealVisionFrames() -- (the frame faded whole before: put back to 1 here)
@@ -182,6 +223,14 @@ local function RunClient(client)
 	combat = true
 	wow.Fire("PLAYER_REGEN_DISABLED")
 	Advance(30)
+	-- (The outline step: party1 targeted, as the player clicks them.)
+	combat = false
+	UnitIsUnit = function(a, b)
+		if b == "target" then return a == "party1" end
+		return a == b
+	end
+	wow.Fire("PLAYER_TARGET_CHANGED")
+	Advance(30)
 	local log = CinematicDB.healAurasTestLog
 	local done = Has(log, "DONE: ")
 	Check("test finished DONE", done ~= nil, done or (log and log[#log]))
@@ -190,6 +239,15 @@ local function RunClient(client)
 	Check("test: the page's tick found and clicked", Has(log, "PASS parts: its click ticks it: true") ~= nil,
 		Has(log, "parts: the tick") or Has(log, "its click"))
 	Check("test: the aura field logged", Has(log, "debuffFrames: list of 1, 1 reachable") ~= nil)
+	Check("test: outline step at the member's alpha", Has(log, "PASS outline: the outline has the member's alpha") ~= nil,
+		Has(log, "outline: the outline"))
+	Check("test: outline step put back", Has(log, "PASS outline: Heal Vision off: the outline back") ~= nil,
+		Has(log, "Heal Vision off: the outline"))
+	Check("test: outline step let go", Has(log, "PASS outline: Heal Vision off: it no longer holds the outline") ~= nil)
+	Check("test: outline drawn alpha read without GetEffectiveAlpha",
+		Has(log, "PASS outline: the outline isn't drawn on the hidden member") ~= nil,
+		Has(log, "isn't drawn"))
+	UnitIsUnit = function(a, b) return a == b end
 	Check("put back the row's rule", db.frameRules.healVision == rule, db.frameRules.healVision)
 	for key, value in pairs(before) do
 		Check("put back " .. key, db[key] == value, tostring(db[key]) .. " vs " .. tostring(value))

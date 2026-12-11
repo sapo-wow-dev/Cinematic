@@ -17,8 +17,9 @@
 -- the game's own setting is followed straight away by ours (script hooks, as
 -- Frames.lua does for the party frames). The plain party frames keep their
 -- own alpha: the fade goes on their parts. Either way, parts that ignore the
--- frame's alpha (your target's outline) are skipped, and so is anything
--- CineMode is fading right now (a row unticked), so nothing fights.
+-- frame's alpha are skipped (your target's outline gets the member's alpha
+-- itself: Outline), and so is anything CineMode is fading right now (a row
+-- unticked), so nothing fights.
 local _, ns = ...
 local CreateFrame, hooksecurefunc, C_Timer = ns.TimedFile("Visions/HealVisionFrames.lua")
 ns.Module("visions", function() -- (the rest of this file: only with Visions loaded, Modules.lua)
@@ -432,7 +433,14 @@ local function AddMember(frame, kind, found, whole)
 	-- (mark: its ready check mark, raid-style frames: see ReadyMark.)
 	local mark = whole and ns.RaidReadyCheckIcon and ns.RaidReadyCheckIcon(frame)
 	if mark and (Forbidden(mark) or not mark.SetAlpha) then mark = nil end
-	found[frame] = { unit = unit, parts = Parts(frame), whole = whole, beside = beside, mark = mark or nil }
+	-- (outline: your target's outline, raid-style frames: see Outline.)
+	local outline = rawget(frame, "selectionHighlight")
+	if outline and (Forbidden(outline) or not outline.SetAlpha or not outline.IsIgnoringParentAlpha
+		or Plain(outline:IsIgnoringParentAlpha()) ~= true) then
+		outline = nil -- (one that follows its frame's alpha is one of the parts already)
+	end
+	found[frame] = { unit = unit, parts = Parts(frame), whole = whole, beside = beside, mark = mark or nil,
+		outline = outline or nil }
 	if whole then Hook(frame) end
 	HookEnter(frame)
 end
@@ -515,6 +523,7 @@ local function Scan()
 		if member.whole then still[frame] = true end
 		for _, part in ipairs(member.parts) do still[part] = true end
 		if member.mark then still[member.mark] = true end
+		if member.outline then still[member.outline] = true end
 	end
 	for _, title in ipairs(foundTitles) do still[title] = true end
 	settingPart = true -- (not put back by ReassertPart)
@@ -761,6 +770,19 @@ local function ReadyMark(member, alpha)
 	end
 end
 
+-- Your target's outline (CompactUnitFrame's selectionHighlight, the game's
+-- XML: ignoreParentAlpha): it ignores its frame's alpha, so a member faded
+-- out left it up alone, an empty gold box where the frame was (a player,
+-- 2026-12-11). It gets the member's alpha itself; the game only shows,
+-- hides and colors it, so nothing sets it back. (Not while CineMode's Target
+-- highlight row is fading it: Free.)
+local function Outline(member, alpha)
+	local outline = member.outline
+	if not outline or not Free(outline) then return end
+	if not pcall(outline.SetAlpha, outline, alpha) then pcall(outline.SetAlpha, outline, 1) end
+	touched[outline] = true
+end
+
 local function Update(frame)
 	local member = members[frame]
 	if not member then return end
@@ -815,6 +837,7 @@ local function Update(frame)
 		end
 		settingPart = false
 	end
+	Outline(member, alpha)
 end
 
 local function UpdateAll()
@@ -847,6 +870,26 @@ end
 -- The members faded now (frame -> { unit, parts, whole, alpha }), for tests.
 function ns.HealVisionMembers()
 	return members
+end
+
+-- Inspect (UI/Why.lua): what Heal Vision does to a frame, a member's or one
+-- of its parts (its target outline too), or nil when it isn't fading it.
+-- Returns its rule (as Rule has it: target, offline, dead, far, shown,
+-- health; "all" while the mouse fade shows everyone), the opacity it gives
+-- (nil: unreadable, a secret health curve) and whether CineMode holds this
+-- frame (Free: Heal Vision leaves it alone then). Only while Inspect's card
+-- is up, 4 times a second: two table lookups and a GetParent, no tables.
+function ns.HealVisionWhy(frame)
+	if type(frame) ~= "table" then return nil end
+	local member = members[frame]
+	if not member and frame.GetParent then
+		local ok, parent = pcall(frame.GetParent, frame)
+		member = ok and parent and members[parent]
+	end
+	if not member then return nil end
+	local rule = "all"
+	if revealStep < STEPS and UnitExists(member.unit) then rule = Rule(member.unit, member.beside) end
+	return rule, Plain(member.alpha), not Free(frame)
 end
 
 local applyPending = false
