@@ -104,7 +104,9 @@ local function Follow(frame)
 	local ok, name = pcall(frame.GetName, frame)
 	if not ok or type(name) ~= "string" or followed[name] or name:find("^ControllerForever") then return end
 	followed[name] = true
-	ns.FollowOwnAlpha({ name }, true)
+	-- (Let go at the alpha it just set: put back to the one ours faded from,
+	-- your first opacity change each session snapped back. Audit 2026-12-11.)
+	ns.FollowOwnAlpha({ name }, true, nil, true)
 	ns.Log("support", ("Controller Forever: %s's alpha set by its skin: followed"):format(name))
 end
 ns.ControllerForeverFollowed = followed -- (the support test)

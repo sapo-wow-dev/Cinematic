@@ -17657,11 +17657,11 @@ end
 
 -- For supported addons' setups (Support/), which run only once their addon
 -- has loaded. A frame already faded is let go, to be picked up again by the
--- next scan the new way.
-local function LetGo(name)
+-- next scan the new way. keepAlpha: left at the alpha it has (RemoveFrame).
+local function LetGo(name, keepAlpha)
 	local frame = _G[name]
 	if frame and seen[frame] then
-		RemoveFrame(frame)
+		RemoveFrame(frame, keepAlpha)
 	end
 end
 
@@ -17705,7 +17705,12 @@ end
 -- its off clears only what it set, never a support file's (true, off nil),
 -- which stays for good. (Switching a row from Ours back to Theirs cleared a
 -- support file's follow till a /reload: audit 2026-12-10.)
-function ns.FollowOwnAlpha(names, hook, off)
+-- keepAlpha: a frame already faded is let go at the alpha it has, not put
+-- back to the one it had when faded: a follow that starts as the addon sets
+-- it (Controller Forever's skins: your first opacity change of a session
+-- snapped back, audit 2026-12-11). Fights: nothing more to give back then
+-- (a fight's start gave every faded bar its clicks back, fightWatch).
+function ns.FollowOwnAlpha(names, hook, off, keepAlpha)
 	for _, name in ipairs(names) do
 		if off == nil then
 			ownAlphaNames[name] = true
@@ -17717,7 +17722,7 @@ function ns.FollowOwnAlpha(names, hook, off)
 			ownAlphaNames[name] = ownAlphaNames[name] or "clash"
 			if hook then hookedNames[name] = hookedNames[name] or "clash" end
 		end
-		LetGo(name)
+		LetGo(name, keepAlpha)
 	end
 end
 
