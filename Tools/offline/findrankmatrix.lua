@@ -133,16 +133,23 @@ local PINS = {
 	-- (was Show hidden tooltips [Keybinds]: the stand-in reads a button's text through GetFontString now, so
 	-- Cursor Hide's Tooltips button ranks first; OK'd by the user 2026-12-03)
 	{ "query=hide_tooltip", "Tooltips [Cursor Hide]" },
-	{ "query=nameplate_size", "Size [Plate Icons]" },
-	{ "query=zone_card", "Zone [Card Vision]" }, -- (was Card Settings; OK'd by the user 2026-11-26)
+	-- (was Size [Plate Icons]: the game's own Nameplate size row on Nameplate Style since c5331d43; OK'd by
+	-- the user 2026-12-11, Tools/audits/2026-12-11-find-plate-game-rows.md)
+	{ "query=nameplate_size", "Nameplate size [Game settings]" },
+	-- (Card Vision until 6f72f48d's Events tab re-layout, 2026-12-11: Card Settings
+	-- again, meant: OK'd by the user 2026-12-11. Before that, Card Settings ->
+	-- Card Vision, OK'd 2026-11-26.)
+	{ "query=zone_card", "Zone [Card Settings]" },
 	{ "query=mana", "Cooldown Manager [Cooldown Manager] (page)" },
 	{ "query=nameplate_color", "Color [Nameplate Style]" }, -- (was the Nameplates page; OK'd by the user 2026-11-26)
 	{ "query=tooltips_in_combat", "Combat [Tooltips]" },
 	{ "query=heal", "Heal Vision [Heal Vision] (page)" },
 	{ "query=visions", "General [Visions General] (page)" },
 	{ "query=card", "Card Vision [Card Vision] (page)" },
-	{ "query=aura", "Buffs/Debuffs [Buffs/debuffs] (page)" },
-	{ "query=auras", "Buffs/Debuffs [Buffs/debuffs] (page)" },
+	-- (was Buffs/Debuffs [Buffs/debuffs] (page): Nameplate Style's Auras tab since c5331d43; OK'd by the
+	-- user 2026-12-11, the same card)
+	{ "query=aura", "Auras [Nameplate Auras] (page)" },
+	{ "query=auras", "Auras [Nameplate Auras] (page)" },
 	{ "query=binding", "Keybinds [CineMode]" },
 	{ "query=bindings", "Keybinds [CineMode]" },
 	{ "query=black_bars", "Letterbox [Letterbox] (page)" },
