@@ -828,7 +828,7 @@ function ns.CreateAddonLinksPage(kit)
 	end
 	local MakeLinks -- (below)
 	local function ShowPart(i)
-		MakeLinks("a part picked")
+		if not MakeLinks("a part picked") then return end -- (its build stopped partway)
 		FitTabs(i)
 		current = i
 		for n, host in ipairs(hosts) do host:SetShown(n == i) end

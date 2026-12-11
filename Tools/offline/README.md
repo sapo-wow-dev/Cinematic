@@ -23,6 +23,9 @@ looks for `lua5.1`. (Don't put a `lua5.1` stand-in on PATH: Windows asks what to
 - `lazyaudit.lua [forever|retail] [piece ...]`: what making a settings page on first open would break: per piece
   of the login build, the ns keys other files read, globals, events, hooks and timers; then every event,
   update, Why tab and Refresh with the waiting pages unbuilt (Tools/lazy-pages-plan.md). Exit 1 on a problem.
+- `lazypagefailmatrix.lua [forever|retail]`: a settings page whose build stops partway (an error, or the game's
+  "script ran too long") is put back: its ns calls as before, the /reload note shown, its icons and tabs doing
+  nothing, and another page made meanwhile kept. HUD, Nameplates, Nameplate Style; made when opened and ahead.
 - `lazysearch.lua`: settings pages made on first open, both clients: the main search shows Searching... and makes
   the waiting pages over frames, then the same matches as with every page made; a hub's General switch makes
   only its hub's pages, with the same page switches as with every page made.

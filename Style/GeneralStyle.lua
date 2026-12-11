@@ -712,8 +712,7 @@ function ns.CreateGeneralStylePanel(kit)
 	-- Each part a hub tile, Pages hidden under General's (tabOf), opened by its
 	-- name too (own: ns.OpenOptions("Style Pages")), picked by the top row.
 	local function PickTab(i)
-		MakeGeneral("its tab picked")
-		if PickPart then PickPart(i) end
+		if MakeGeneral("its tab picked") and PickPart then PickPart(i) end -- (false: its build stopped partway)
 	end
 	canvas.hubTabs = {
 		{ name = "Style General", icon = "Interface\\Icons\\INV_Misc_Gear_08", label = "General",
@@ -869,8 +868,7 @@ function ns.CreateStyleThemesPanel(kit)
 	end
 	local MakeThemes = ns.LazyPageBody(canvas, "Style Themes", MakeBody)
 	local function Pick(i)
-		MakeThemes("its tab picked")
-		if ShowPart then ShowPart(i) end
+		if MakeThemes("its tab picked") and ShowPart then ShowPart(i) end -- (false: its build stopped partway)
 	end
 	canvas.hubTabs = {
 		{ name = "Style Themes", icon = "Interface\\Icons\\INV_Misc_Gear_08", label = "Themes",
