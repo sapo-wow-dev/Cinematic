@@ -388,8 +388,10 @@ local function Keep(value, max, scale, paused)
 		breath = nil
 		return
 	end
-	breath = { value = value, max = max, scale = tonumber(scale) or -1, paused = paused and paused ~= 0 or false,
-		at = GetTime() }
+	-- (A secret paused flag: never compared (that errors), taken as running. Card
+	-- Tools/audits/2026-12-11-breath-secret-read.md.)
+	breath = { value = value, max = max, scale = tonumber(scale) or -1,
+		paused = not Secret(paused) and paused and paused ~= 0 or false, at = GetTime() }
 end
 
 -- One already running (a /reload under water): read from the game.
@@ -397,7 +399,9 @@ local function ReadRunning()
 	if not GetMirrorTimerInfo then return end
 	for i = 1, 3 do
 		local name, _, max, scale, paused = GetMirrorTimerInfo(i)
-		if name == BREATH then
+		-- (A secret name: never compared (that errors), taken as breath, as the
+		-- events take it below. Checkup 2026-12-11.)
+		if Secret(name) or name == BREATH then
 			local value = GetMirrorTimerProgress and GetMirrorTimerProgress(BREATH)
 			Keep(value, max, scale, paused)
 			return
@@ -453,7 +457,9 @@ events:SetScript("OnEvent", ns.Profiled("Breath Vision events", function(_, even
 		-- (Its args: the name and paused. Folded in where it stands now.)
 		if breath then
 			breath.value = BreathLeft(GetTime())
-			breath.at, breath.paused = GetTime(), value and value ~= 0 or false
+			-- (A secret paused flag can't be read: the state it had stays.)
+			if not Secret(value) then breath.paused = value and value ~= 0 or false end
+			breath.at = GetTime()
 		end
 	elseif event == "MIRROR_TIMER_STOP" then
 		breath = nil
