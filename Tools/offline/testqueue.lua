@@ -558,6 +558,25 @@ local function RunClient(client)
 	Check("kept: qg's copy-free done mark", (CinematicDB.testQueueDone or {}).qg == true)
 	ns.HandleSlash("debug testqueue clear")
 	Check("clear: nothing waiting", #Q.Pending() == 0 and (Result("qh") or ""):find("CLEARED", 1, true) ~= nil)
+
+	-- The last step's own Reload (your addons back after a solo): the run
+	-- ended, DONE with its tallies, not CUT-OFF (three TRP3 runs, 2026-12-10).
+	ns.TestQueueList = { { id = "qx", test = "kitcheck", args = "", session = "S" } }
+	Q.Start()
+	Advance(4)
+	local last = Kit.Running()
+	if last then
+		last.index = #last.steps -- (on its last step: none left after the Reload)
+		last:SaveResume()
+		last.stopped = true
+	end
+	Login(false, true)
+	Advance(6)
+	Check("last step's Reload: DONE, not CUT-OFF", (Result("qx") or ""):find("result=DONE pass=%d+ fail=%d+ skip=%d+ %(ended at its last step's Reload%)") ~= nil,
+		Result("qx"))
+	Check("last step's Reload: the kit's note cleared", CinematicDB.testKitEndedAtReload == nil)
+	Q.Close()
+	ns.HandleSlash("debug testqueue clear")
 	-- An older test (no end signal): the strip's Done copies its log, goes on.
 	Kit.extraOld[1] = { cmd = "fakeold", file = "FakeOld.lua", log = "fakeOldLog" }
 	local oldRuns = 0

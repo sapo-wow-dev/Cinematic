@@ -174,6 +174,14 @@ local function RunClient(client)
 	Check("the answers and Edit Mode are big, in their own row", table.concat(ns.TestKit.bigLabels or {}, ",") == "No,Open Edit Mode,Yes"
 		and yes:GetParent() ~= stop:GetParent(), -- (the stand-in's sizes are all one)
 		table.concat(ns.TestKit.bigLabels or {}, ","))
+	-- (A give-up answer is small, up top: "Can't do it" in the big spot read
+	-- as the Reload that was there a moment before, the user, 2026-12-10.)
+	local stopParent = stop:GetParent()
+	run:Buttons({ "Done", "Can't do it" })
+	Check("Can't do it: small, up top, not in Reload's big spot", table.concat(ns.TestKit.bigLabels or {}, ",") == "Done"
+		and run.buttons["Can't do it"] and run.buttons["Can't do it"]:GetParent() == stopParent,
+		table.concat(ns.TestKit.bigLabels or {}, ","))
+	run:Buttons({ "Yes", "No", { kind = "editmode" } })
 	Check("the box names them, YOUR TURN", (box or ""):find("Your turn: click No, Open Edit Mode or Yes below.", 1, true) ~= nil
 		and (box or ""):find("YOUR TURN", 1, true) ~= nil, box)
 	Click(run.buttons.Yes)

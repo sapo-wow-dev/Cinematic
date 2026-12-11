@@ -353,6 +353,7 @@ local DEFAULTS = {
 	nameKeepGroupMembers = false, -- (on plates only: the game has no setting for them)
 	nameKeepGroupMinions = false,
 	nameKeepRecentAllies = false, -- (Recent allies, WoW Forever: on plates only, Always ticked below)
+	nameKeepTRP3Players = false, -- (TRP3 players, with Total RP 3: on plates only, off by default)
 	nameKeepFriendlyMinions = false,
 	nameKeepEnemies = false,
 	nameKeepEnemyMinions = false,
@@ -2258,7 +2259,8 @@ for _, part in ipairs(ns.PLATE_ICONS_ALWAYS) do
 end
 -- Names likewise (the groups are in Effects): kept up in fights, and in each place.
 for _, key in ipairs({ "Self", "HostileNPCs", "NeutralNPCs", "FriendlyNPCs", "ServiceNPCs", "Critters", "Friends",
-	"GroupMembers", "GroupMinions", "RecentAllies", "FriendlyMinions", "Enemies", "EnemyMinions", "Guild", "AllNames" }) do
+	"GroupMembers", "GroupMinions", "RecentAllies", "TRP3Players", "FriendlyMinions", "Enemies", "EnemyMinions", "Guild",
+	"AllNames" }) do
 	DEFAULTS["nameCombat" .. key], DEFAULTS["nameCombatPvP" .. key] = false, false
 	for _, suffix in ipairs(ns.PLATE_PLACES) do
 		DEFAULTS["nameIn" .. suffix .. key] = false
@@ -2313,7 +2315,8 @@ for _, kind in ipairs(ns.PLATE_KINDS) do
 	DEFAULTS["plateAlways" .. kind] = false
 end
 for _, key in ipairs({ "Self", "HostileNPCs", "NeutralNPCs", "FriendlyNPCs", "ServiceNPCs", "Critters", "Friends",
-	"GroupMembers", "GroupMinions", "RecentAllies", "FriendlyMinions", "Enemies", "EnemyMinions", "Guild", "AllNames" }) do
+	"GroupMembers", "GroupMinions", "RecentAllies", "TRP3Players", "FriendlyMinions", "Enemies", "EnemyMinions", "Guild",
+	"AllNames" }) do
 	DEFAULTS["nameGroup" .. key] = false
 	DEFAULTS["nameAlways" .. key] = false
 end

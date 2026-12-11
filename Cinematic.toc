@@ -84,6 +84,7 @@ Support\LeatrixPlus.lua
 Support\HealBot.lua
 Support\TitanPanel.lua
 Support\TomTom.lua
+Support\TotalRP3.lua
 Support\ShamanPower.lua
 Support\SpellActivationOverlay.lua
 Frames.lua

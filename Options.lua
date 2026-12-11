@@ -13155,7 +13155,8 @@ local function CreatePlatesPanel()
 		end
 		-- Each group's rows in its section (which: players, npcs, service, extras).
 		local GROUP_SECTION = { Self = "players", Friends = "players", FriendlyMinions = "players",
-			GroupMembers = "players", GroupMinions = "players", RecentAllies = "players", Enemies = "players",
+			GroupMembers = "players", GroupMinions = "players", RecentAllies = "players", TRP3Players = "players",
+			Enemies = "players",
 			EnemyMinions = "players",
 			HostileNPCs = "npcs", NeutralNPCs = "npcs", Critters = "npcs",
 			-- (Friendly NPCs with Service NPCs on the Friendly NPCs tab, 2026-11-16.)

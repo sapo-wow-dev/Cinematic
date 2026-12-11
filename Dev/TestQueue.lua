@@ -1882,8 +1882,18 @@ function Q.Login()
 			Note(("after a reload, older test still going: id=%s (%d/%d)"):format(entry.id, state.index or 0, #state.ids))
 			return
 		end
-		if entry then Record(entry, "CUT-OFF (a /reload mid-test)") end
-		Note("queue cut off by a /reload")
+		-- (Its last step's own Reload, no steps left: the run ended, its
+		-- tallies kept by the kit's SaveResume. Not CUT-OFF, 2026-12-10.)
+		local ended = CinematicDB.testKitEndedAtReload
+		CinematicDB.testKitEndedAtReload = nil
+		if entry and type(ended) == "table" and ended.test == entry.test then
+			Record(entry, ("DONE pass=%d fail=%d skip=%d (ended at its last step's Reload)"):format(tonumber(ended.pass) or 0,
+				tonumber(ended.fail) or 0, tonumber(ended.skip) or 0))
+			Note("the run ended at its last step's Reload")
+		else
+			if entry then Record(entry, "CUT-OFF (a /reload mid-test)") end
+			Note("queue cut off by a /reload")
+		end
 		CinematicDB.testQueueRun = nil
 		Hook(false)
 	end

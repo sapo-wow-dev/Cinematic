@@ -30,6 +30,7 @@ KNOWN_REPOS = {
     "flareui": "malkkav/FlareUI",
     "glass": "mixxorz/Glass",
     "guidelime": "max-ri/Guidelime",
+    "totalrp3": "Total-RP/Total-RP-3",
     "questie": "Questie/Questie",
     "rxpguides": "RestedXP/RXPGuides",
     "spellactivationoverlay": "ennvina/spellactivationoverlay",

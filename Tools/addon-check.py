@@ -55,6 +55,8 @@ EXTRA_PREFIXES = {
     # (Folder RXPGuides, frames RXPFrame, RXPG_ARROW...: without it the check
     # saw none of them, till 2026-11-19.)
     "RXPGuides": ["RXP"],
+    # (Folder totalRP3, frames TRP3_ToolbarFrame, TRP3_TargetFrame...)
+    "totalRP3": ["TRP3_"],
 }
 # Names a Support file mentions that are built in ways a text search can't
 # find (left out of check 1): "<Support file>": {names}.

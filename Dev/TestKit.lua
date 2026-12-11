@@ -1152,6 +1152,10 @@ function Kit.Clock(run)
 end
 
 -- The run's row: the prompt's own buttons, then Skip step and Stop.
+-- (Answers that give up on the step: in the small row up top, never the big
+-- spot under the box where the button you're asked to click goes.)
+Kit.GIVE_UP = { ["Can't do it"] = true }
+
 function Run:Buttons(extra)
 	local run, entries = self, {}
 	self.lastButtons = extra -- (drawn again once the test queue hooks in after a reload: TestQueue's Q.Login)
@@ -1159,8 +1163,10 @@ function Run:Buttons(extra)
 		if type(entry) == "string" then entry = { label = entry, answer = entry } end
 		local mine = {}
 		for k, v in pairs(entry) do mine[k] = v end
-		-- (What the prompt asks you to click: big, under the box.)
-		if mine.answer or mine.click or mine.kind then mine.big = true end
+		-- (What the prompt asks you to click: big, under the box. A give-up
+		-- isn't: "Can't do it" took the big spot Reload had a moment before,
+		-- after a solo reload, and read as Reload (the user, 2026-12-10).)
+		if (mine.answer or mine.click or mine.kind) and not Kit.GIVE_UP[mine.label] then mine.big = true end
 		if mine.answer then
 			mine.fn = function()
 				Say(run, "  clicked: " .. mine.answer)
@@ -1314,6 +1320,11 @@ function Run:SaveResume()
 	CinematicDB[self.def.key .. "Resume"] = { steps = table.concat(rest, " "), pass = self.pass, fail = self.fail,
 		skip = self.skip, verdicts = self.verdicts, full = self.full or nil, midRun = (self.index or 0) > 0 or nil }
 	Say(self, ("  reload clicked: picks up at login with step(s) %s"):format(#rest > 0 and table.concat(rest, " ") or "none"))
+	-- (The last step's own Reload (your addons back after a solo): the run
+	-- ended there, not cut off. The test queue records it DONE at login from
+	-- this; it said CUT-OFF for three whole TRP3 runs, 2026-12-10.)
+	CinematicDB.testKitEndedAtReload = #rest == 0 and { test = self.def.name, pass = self.pass, fail = self.fail,
+		skip = self.skip } or nil
 end
 
 -- Waits (yields) the step's coroutine; the C_Timer resumes it.
@@ -2051,8 +2062,12 @@ do
 			elseif CinematicDB[UndoKey(def)] then
 				local said = PutBack(def)
 				local log = CinematicDB[def.key .. "Log"]
-				if log then log[#log + 1] = date("%H:%M:%S") .. " login: the run was cut off (a /reload?): " .. said end
-				ns.Print(def.title .. " was cut off: " .. said)
+				local ended = type(resume) == "table" and resume.steps == ""
+				if log then
+					log[#log + 1] = date("%H:%M:%S") .. (ended and " login: the run ended at its last step's Reload: "
+						or " login: the run was cut off (a /reload?): ") .. said
+				end
+				ns.Print(def.title .. (ended and " done: " or " was cut off: ") .. said)
 			end
 		end
 	end)
