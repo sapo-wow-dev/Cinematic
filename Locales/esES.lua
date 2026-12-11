@@ -10369,7 +10369,7 @@ L["Breath under water"] = "Respirar bajo el agua"
 L["Vitals Vision gets a Breath tab: under water, dark water edges close in as your breath runs out, and the game's breath bar steps aside. Right-click the tab to turn it on."] = "Visión vital tiene una pestaña Aliento: bajo el agua, bordes de agua oscura se cierran a medida que se te acaba el aliento, y la barra de aliento del juego se aparta. Haz clic derecho en la pestaña para activarla."
 -- What's new: Styles on their own pages
 L["Styles on their own pages"] = "Estilos en sus propias páginas"
-L["Each feature's look is now a Style tab on its own settings page, next to its other settings. Style > Pages shows every look on one page."] = "El aspecto de cada función es ahora una pestaña Estilo en su propia página de opciones, junto a sus otras opciones. Estilo > Páginas muestra todos los aspectos en una sola página."
+L["Each feature's look is now a Style tab on its own settings page, next to its other settings. Style > General > Pages shows every look on one page."] = "El aspecto de cada función es ahora una pestaña Estilo en su propia página de opciones, junto a sus otras opciones. Estilo > General > Páginas muestra todos los aspectos en una sola página."
 -- What's new: Head sway
 L["Head sway"] = "Balanceo de cabeza"
 L["The camera follows your character's head, so the view bobs and sways as you move. Turn it on in the Shoulder Cam's Head sway tab, then reload."] = "La cámara sigue la cabeza de tu personaje, así que la vista se mece y se balancea al moverte. Actívalo en la pestaña Balanceo de cabeza de la Cámara al hombro y luego recarga."
