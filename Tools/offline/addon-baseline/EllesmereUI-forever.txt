@@ -1,4 +1,4 @@
-# version 10.1
+# version 10.1.2
 EnableMouse(false or a variable) in EllesmereUI/EUI_SpecOverrides_Session.lua
 EnableMouse(false or a variable) in EllesmereUI/EUI_UnlockMode_PointPicker.lua
 EnableMouse(false or a variable) in EllesmereUI/EUI_UnlockMode_PointVisuals.lua

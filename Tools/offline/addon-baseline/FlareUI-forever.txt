@@ -1,4 +1,4 @@
-# version 7.3.5
+# version 7.3.7
 EnableMouse(false or a variable) in FlareUI/EditModeOverlays.lua
 EnableMouse(false or a variable) in FlareUI/Modules/ActionBars.lua
 EnableMouse(false or a variable) in FlareUI/Modules/Bags.lua
@@ -104,6 +104,8 @@ frame FlareUI_RadialWheel
 frame FlareUI_Raid
 frame FlareUI_RaidTanks
 frame FlareUI_ReloadParent
+frame FlareUI_ScrollingText_
+frame FlareUI_ScrollingText_*
 frame FlareUI_SettingsPanel
 frame FlareUI_ThreatMeter
 frame FlareUI_TotemBarParked

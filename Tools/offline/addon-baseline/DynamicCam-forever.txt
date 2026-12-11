@@ -1,0 +1,20 @@
+# version 2.22.1
+EnableMouse(false or a variable) in DynamicCam/Options/DetachFrame.lua
+EnableMouse(false or a variable) in DynamicCam/Options/Widgets.lua
+SetAlpha hook in DynamicCam/Core.lua
+SetIgnoreParentAlpha(true) in DynamicCam/Core.lua
+frame DynamicCamEscProxy
+frame DynamicCamTooltipProbe
+frame DynamicCamfadeUIEscapeHandlerFrame
+hooks AlertFrame_ShowNewAlert
+hooks C_CVar:RemoveTempCVar
+hooks C_CVar:SetTempCVar
+hooks Minimap:SetIgnoreParentAlpha
+hooks MinimapCluster:SetIgnoreParentAlpha
+hooks ResetView
+hooks SaveView
+hooks SetCVar
+hooks SetView
+hooks ToggleGameMenu
+hooks UIParent:SetAlpha
+sets CVar cameraView

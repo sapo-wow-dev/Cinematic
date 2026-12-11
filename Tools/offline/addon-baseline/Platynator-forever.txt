@@ -1,4 +1,4 @@
-# version 554
+# version 555
 SetAlphaFromBoolean (secret alpha) in Platynator/Display/CannotInterruptMarker.lua
 SetAlphaFromBoolean (secret alpha) in Platynator/Display/FactionMarker.lua
 frame PlatynatorCustomiseDialog
