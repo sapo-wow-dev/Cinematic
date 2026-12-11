@@ -648,11 +648,15 @@ local function PaintName(text, unit, own, row)
 	end
 end
 
+-- (Names' fonts, to SetNameFont. In a do block, its helpers out of the main
+-- chunk: it's at Lua's 200 locals. Tools/local-room.py.)
+local Outlined, SetNameFont
+do
 local OUTLINES = { [0] = "", "OUTLINE", "THICKOUTLINE" }
 
 -- (Flag by flag: a font's own can come back spaced, "MONOCHROME, OUTLINE",
 -- and SetFont won't take a blank one between commas.)
-local function Outlined(flags, outline)
+function Outlined(flags, outline)
 	local kept = {}
 	for flag in tostring(flags or ""):gmatch("[^,%s]+") do
 		if flag ~= "OUTLINE" and flag ~= "THICKOUTLINE" then kept[#kept + 1] = flag end
@@ -754,7 +758,7 @@ ns.PlateNameFamily = NameFamily
 -- (Without families, a client whose letters aren't roman keeps the game's
 -- file: ours would show its names as boxes.)
 local ROMAN = not ({ ruRU = true, koKR = true, zhCN = true, zhTW = true })[GetLocale and GetLocale() or ""]
-local function SetNameFont(text, object, file, size, scale, flags)
+function SetNameFont(text, object, file, size, scale, flags)
 	-- (What's on it as we first size it, kept while ours stays on: ns.PlateNameOwnFont.)
 	if not ns.PlateNameOursOn(text) then
 		local okO, nowObject = pcall(function() return text.GetFontObject and text:GetFontObject() end)
@@ -801,6 +805,7 @@ local function SetNameFont(text, object, file, size, scale, flags)
 	end
 end
 ns.SetPlateNameFont = SetNameFont
+end
 
 -- Further in, bigger: the game's names over heads are drawn in the world, so
 -- they shrink with their distance from the camera. WoW Forever's plates
@@ -1991,6 +1996,10 @@ end
 -- dragon, the raid marker): the quest mark goes left of any showing there.
 local SIDE_ICONS = { "ClassificationFrame", "classificationIndicator", "RaidTargetFrame" }
 
+-- (The quest mark's spot, to PlaceQuestIcon. In a do block, its helpers out
+-- of the main chunk: it's at Lua's 200 locals. Tools/local-room.py.)
+local PlaceQuestIcon
+do
 -- The quest mark's middle from the bar's middle, left of the bar and of any
 -- side icon showing in its way (x, the start, is left of the bar alone).
 -- Where the game won't say where things are (retail's plates: sizes, but no
@@ -2117,7 +2126,7 @@ end
 
 -- Puts a quest mark in its spot. (Where the game won't say where things
 -- are: anchored to them, so it jumps between them.)
-local function PlaceQuestIcon(icon, plate, body, kept, shown, mark)
+function PlaceQuestIcon(icon, plate, body, kept, shown, mark)
 	local x, y = QuestIconSpot(icon, plate, body, kept, shown, mark)
 	local anchor
 	if x then
@@ -2153,6 +2162,7 @@ local function PlaceQuestIcon(icon, plate, body, kept, shown, mark)
 	else
 		icon:SetPoint("CENTER", anchor, "CENTER", x, y)
 	end
+end
 end
 
 -- Whether the game's own icon shows over the unit: soft targeting's (speech
@@ -3766,10 +3776,15 @@ function ns.PlateWidthNow(plate) return plate and nows.width[plate] or 1 end
 local function Number(ok, value)
 	return ok and type(value) == "number" and Known(value) and value or nil
 end
+-- (Plates' size and opacity, to SetPlateSize, SetPlateOpacity and
+-- ForgetPlateLook. In a do block, its helpers out of the main chunk: it's
+-- at Lua's 200 locals. Tools/local-room.py.)
+local sizeSkipped, settled, SetPlateSize, SetPlateOpacity, ForgetPlateLook
+do
 -- (reanchoring: while we lay it out, our UpdateAnchors hook leaves it be.)
 local reanchoring, reanchorHooked = false, {}
 -- (Why a plate isn't sized, for /cine debug marks: [plate] = reason.)
-local sizeSkipped = {}
+sizeSkipped = {}
 local function SetInset(cast, unitFrame, inset)
 	pcall(cast.ClearAllPoints, cast)
 	pcall(cast.SetPoint, cast, "BOTTOMLEFT", unitFrame, "BOTTOMLEFT", inset, 0)
@@ -3889,7 +3904,7 @@ end
 -- camera turned from the elite and back). A plate just come starts at its
 -- own (settled: [plate] = true once it has).
 local goals = { opacity = {}, width = {}, height = {} }
-local settled = {}
+settled = {}
 -- The When check's view of each plate: the rows that fit it as it last
 -- looked (sig[plate] = { kinds..., n = how many }), and a count of every
 -- refresh of the plate's mark from anywhere (stamp[plate]), so a refresh
@@ -3937,7 +3952,7 @@ local function MoveTo(what, plate, now, goal, jump)
 	goals[what][plate] = goal
 	easer:Show()
 end
-local function SetPlateSize(plate, size, level, jump)
+function SetPlateSize(plate, size, level, jump)
 	if not (ns.plateSizes.width or ns.plateSizes.height) then
 		return
 	end
@@ -3946,15 +3961,16 @@ local function SetPlateSize(plate, size, level, jump)
 		MoveTo(what, plate, list[plate] or 1, goal and level > 0 and 1 - level * (1 - goal) or 1, jump)
 	end
 end
-local function SetPlateOpacity(plate, opacity, level, jump)
+function SetPlateOpacity(plate, opacity, level, jump)
 	MoveTo("opacity", plate, opacities[plate] or 1, opacity and level > 0 and 1 - level * (1 - opacity) or 1, jump)
 end
 -- (A plate gone: its own size back, nothing left moving.)
-local function ForgetPlateLook(plate)
+function ForgetPlateLook(plate)
 	goals.opacity[plate], goals.width[plate], goals.height[plate], settled[plate] = nil, nil, nil, nil
 	nows.width[plate], nows.height[plate] = nil, nil
 	ApplySize(plate)
 	opacities[plate] = nil
+end
 end
 
 -- The mouse leaving a unit has no event: while a plate has the mouseover
@@ -4805,6 +4821,7 @@ do
 	end)
 end
 
+do -- (Its locals out of the main chunk: it's at Lua's 200 locals. Tools/local-room.py.)
 -- /cine debug names: every 0.1 s, each player's plate's name state, logged
 -- when it changes, to see why a name blinks on and off.
 local namesTicker
@@ -4937,6 +4954,7 @@ function ns.ToggleNamesDebug()
 		end
 	end)
 	return true
+end
 end
 
 local QUEST_ICONS_EVERY = 0.5
@@ -5111,6 +5129,7 @@ function ns.UpdatePlateParts(active, elapsed, cinematic)
 	return changed or iconsChanged
 end
 
+do -- (Its locals out of the main chunk: it's at Lua's 200 locals. Tools/local-room.py.)
 -- For /cine debug plates: which of each part's frames the plate has, then
 -- every frame and text on it, for finding parts a client names otherwise.
 -- One frame or texture for the debug listing: its type, whether it's shown,
@@ -5299,6 +5318,7 @@ function ns.DescribePlateParts(unitFrame)
 	end
 	healthFields = #healthFields > 0 and table.concat(healthFields, " | ") or "NONE"
 	return table.concat(found, ", "), ListFields(unitFrame), healthFields
+end
 end
 
 -- /cine debug range: what the game says about how far a unit is, for sizing

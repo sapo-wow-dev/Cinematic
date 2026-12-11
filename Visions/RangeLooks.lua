@@ -774,6 +774,11 @@ function YouArt.Paint(t, art)
 	t:SetBlendMode(art.blend or "BLEND")
 end
 
+-- (The looks drawn on you and on plates, to HideReticle, DrawYou,
+-- StopMotions and DrawPlate. In a do block, their helpers out of the
+-- module's function: it's at Lua's 200 locals. Tools/local-room.py.)
+local HideReticle, DrawYou, StopMotions, DrawPlate
+do
 -- March: the game's arrows going up ahead of you, one going per step that
 -- reaches (as the trail's pips), and a wave running forward through them
 -- while out of range: each arrow pokes ahead a little, the nearest first.
@@ -1017,7 +1022,7 @@ for weight in pairs(RET_WEIGHTS) do
 	for i = 1, 4 do RET_ROWS[weight][i] = Art("reticlerow" .. i .. "_" .. weight) end
 end
 local RET_FALL, RET_LOCK = 9, 4 -- (px at Size 100%: how far a row falls; how far the hooks close in)
-local function HideReticle(rig)
+function HideReticle(rig)
 	rig.retHooks[1]:SetAlpha(0)
 	rig.retHooks[2]:SetAlpha(0)
 	rig.retDot:SetAlpha(0)
@@ -1087,7 +1092,7 @@ local function DrawReticle(rig, st, alpha, r, g, b)
 		t:SetAlpha(Smooth(p) * whole)
 	end
 end
-local function DrawYou(rig, st, want, alpha, r, g, b)
+function DrawYou(rig, st, want, alpha, r, g, b)
 	local trail = want("rangeLookTrail")
 	if trail or rig.trailLit then
 		rig.trailLit = trail
@@ -1231,7 +1236,7 @@ local function BeaconMotion(t, kind)
 	return group
 end
 -- (Every motion stopped: the arrows and beacon off, or the plate let go.)
-local function StopMotions(rig)
+function StopMotions(rig)
 	for _, t in ipairs(rig.ends) do
 		if t.nudge then Run(t.nudge, false) end
 	end
@@ -1324,7 +1329,7 @@ local function DrawBeacon(rig, st, alpha, r, g, b, outNow, on)
 end
 
 -- On the target's nameplate (the rig's holder already placed on it).
-local function DrawPlate(rig, st, want, alpha, r, g, b, outNow)
+function DrawPlate(rig, st, want, alpha, r, g, b, outNow)
 	-- Brackets: wide apart far, a step in per spell that reaches; shut and
 	-- gone in range (they flash as they close, if Shut is on).
 	-- (Each part drawn while its look is on, and once as it goes off: rig.<part>Lit.)
@@ -1355,6 +1360,7 @@ local function DrawPlate(rig, st, want, alpha, r, g, b, outNow)
 		rig.beaconLit = beacon
 		DrawBeacon(rig, st, alpha, r, g, b, outNow, beacon)
 	end
+end
 end
 
 -- (A texture given a gradient keeps its alpha at 1 on Forever: SetAlpha(0)

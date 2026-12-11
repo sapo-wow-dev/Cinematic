@@ -11,6 +11,10 @@ ns.HELP_DISC = "Interface\\AddOns\\" .. (...) .. "\\Textures\\HelpDisc"
 local panel, category, extrasPanel, chatPanel
 local mainCanvas
 local controls = {}   -- widgets that mirror a db key, refreshed on show
+-- The pages' builders the login build calls once each (PageMakers.CreateXPanel):
+-- on a table, not locals, as this file's main chunk is at Lua's 200 locals
+-- (Tools/local-room.py). Once per login: the table lookup costs nothing.
+local PageMakers = {}
 -- The settings each page's controls show (page content frame -> key -> true),
 -- for its "Reset page" button.
 local pageKeys = {}
@@ -2868,7 +2872,7 @@ end
 -- General), then moved onto the landing page's Settings > General tab
 -- (CreateRevealPanel). mainSettingsTop: the first of them, the rest hung under it.
 local mainSettingsTop
-local function CreatePanel()
+function PageMakers.CreatePanel()
 	panel = CreateFrame("Frame")
 	panel:Hide()
 	panel:SetSize(600, 1)
@@ -6550,7 +6554,7 @@ end
 
 -- The landing page (Cinematic, 2026-11-17; the CineMode page before):
 -- every part's pages with when they work, and CineMode's own settings.
-local function CreateRevealPanel()
+function PageMakers.CreateRevealPanel()
 	local canvas, content = CreateScrollPage()
 	mainCanvas = canvas
 	canvas.name = "Cinematic"
@@ -7635,7 +7639,7 @@ local function CreateRevealPanel()
 end
 
 -- Sub-page: your buffs and debuffs, shown when you gain one and on hover.
-local function CreateBuffsPanel()
+function PageMakers.CreateBuffsPanel()
 	local canvas, content = CreateScrollPage()
 
 	-- (The Buffs & Debuffs icon's Reveal and links tabs, its Show in the HUD
@@ -8754,7 +8758,7 @@ local function CreateTelePanel()
 end
 
 -- The Camera Settings page, with a section for each camera.
-local function CreateCameraSettingsPanel()
+function PageMakers.CreateCameraSettingsPanel()
 	local canvas, content = CreateScrollPage(true) -- (each section has its own Reset)
 	cameraSettingsContent = content
 	local title = Label(content, "GameFontNormalLarge", L["Camera Settings"])
@@ -8963,7 +8967,7 @@ local function VisualEffectsSwitch(content, anchor)
 	return master
 end
 
-local function CreateEffectsPanel()
+function PageMakers.CreateEffectsPanel()
 	local canvas, content = CreateScrollPage()
 
 	local title = Label(content, "GameFontNormalLarge", L["Visual Effects"])
@@ -9017,7 +9021,7 @@ end
 -- Sub-page: Screen Effects (2026-12-06, out of the hub's General page): the
 -- vignette, inn glow and camera haze, their Show in rows and strengths.
 -- (Made with Atmosphere loaded only: CreateOptionsPanels.)
-local function CreateScreenEffectsPanel()
+function PageMakers.CreateScreenEffectsPanel()
 	local canvas, content = CreateScrollPage()
 	local title = Label(content, "GameFontNormalLarge", L["Screen Effects"])
 	title:SetPoint("TOPLEFT", 16, -16)
@@ -9173,7 +9177,7 @@ end
 
 -- Sub-page: Graphics+, the game's graphics settings past its menu's most
 -- (Graphics.lua). Each slider only on clients that have its setting.
-local function CreateGraphicsPanel()
+function PageMakers.CreateGraphicsPanel()
 	local canvas, content = CreateScrollPage()
 
 	local title = Label(content, "GameFontNormalLarge", L["Graphics Boost"])
@@ -9385,7 +9389,7 @@ local function CreateGraphicsPanel()
 end
 
 -- Sub-page for audio: music during cinematic mode.
-local function CreateAudioPanel()
+function PageMakers.CreateAudioPanel()
 	local canvas, content = CreateScrollPage()
 
 	local title = Label(content, "GameFontNormalLarge", L["Audio"])
@@ -9517,7 +9521,7 @@ ns.GRID_KIT = { controls = controls, Label = Label, Tooltip = Tooltip,
 -- seat words, a wait). A copy gives a trigger a second camera somewhere
 -- else: a trigger's rows are tried top to bottom, the first whose When fits
 -- picks the camera.
-local function CreateCamerasPanel()
+function PageMakers.CreateCamerasPanel()
 	local canvas, content = CreateScrollPage()
 
 	local title = Label(content, "GameFontNormalLarge", L["General"]) -- (the Camera hub's first page)
@@ -10727,7 +10731,7 @@ function ns.UnitHasPart(unit, parts, part)
 end
 
 -- Sub-page for combat: staying cinematic in fights, and what to show then.
-local function CreateCombatPanel()
+function PageMakers.CreateCombatPanel()
 	local canvas, content = CreateScrollPage()
 
 	local title = Label(content, "GameFontNormalLarge", L["HUD"])
@@ -11580,7 +11584,7 @@ local function CreateCombatPanel()
 end
 
 -- Sub-page: chat bubbles (where they show; how they look: BubbleStyle.lua).
-local function CreateBubblesPanel()
+function PageMakers.CreateBubblesPanel()
 	local canvas, content = CreateScrollPage()
 
 	local title = Label(content, "GameFontNormalLarge", L["Chat Bubbles"])
@@ -11651,7 +11655,7 @@ end
 
 -- Sub-page: quality of life, small helpers grouped by section (General, ...).
 -- Sections and options only for one client show only there.
-local function CreateQualityPanel()
+function PageMakers.CreateQualityPanel()
 	local canvas, content, title, switch
 	-- (Quality of Life left out, Modules.lua, 2026-12-05: its General, Hunter
 	-- and Druid pages aren't made; Addon Support's, the Addons hub's, is.)
@@ -11983,7 +11987,7 @@ local function CreateQualityPanel()
 end
 
 -- Sub-page: fishing (casting with right-click or a gamepad button, the cast bar).
-local function CreateFishingPanel()
+function PageMakers.CreateFishingPanel()
 	local canvas, content = CreateScrollPage()
 
 	local title = Label(content, "GameFontNormalLarge", L["Fishing"])
@@ -12136,7 +12140,7 @@ end
 
 -- Sub-page for WoW Forever's gamepad mode: its action bars and button hints,
 -- with the Standard Frames page's columns.
-local function CreateGamepadPanel()
+function PageMakers.CreateGamepadPanel()
 	local canvas, content = CreateScrollPage()
 
 	-- (An icon of its own in the Combat group since 2026-11-17, its parts on
@@ -12590,7 +12594,7 @@ end
 
 -- Sub-page: which nameplates show (mobs, your faction, the other faction),
 -- which stay up in cinematic mode, and how far away they show.
-local function CreatePlatesPanel()
+function PageMakers.CreatePlatesPanel()
 	local canvas, content = CreateScrollPage()
 
 	local title = Label(content, "GameFontNormalLarge", L["Nameplates"])
@@ -13561,7 +13565,7 @@ end
 -- (CineMode), with a preview of them at the top. PlateParts draws them. A
 -- Style page (Interface > Nameplates band), none with Style left out; the
 -- Names icon's own tab 2026-12-06 to 12-10, a Style page again since (the user).
-local function CreateNameStylePanel()
+function PageMakers.CreateNameStylePanel()
 	-- (Each row's Color tab: the colors its names can take, by NAME_ROWS' key;
 	-- a row not here, every one (Default, Your target). Friends / Enemies:
 	-- the players' segments; Hostile, Neutral, Friendly: the NPC reactions';
@@ -17848,7 +17852,7 @@ local function BuildDotNamesTab(content, host)
 	end }
 end
 
-local function CreateMinimapPanel()
+function PageMakers.CreateMinimapPanel()
 	local canvas, content = CreateScrollPage()
 
 	-- (The Minimap icon's Reveal and Frame Links tabs, its Show in the HUD
@@ -18670,7 +18674,7 @@ end
 
 -- Sub-page: the quest tracker in CineMode: the quest timer, and a look at
 -- the tracker when you accept a quest.
-local function CreateQuestTrackerPanel()
+function PageMakers.CreateQuestTrackerPanel()
 	local canvas, content = CreateScrollPage()
 
 	-- (The Quest Tracker icon's Reveal and Frame Links tabs, its Show in the
@@ -19504,7 +19508,7 @@ end
 
 -- Sub-page: Classic's swing timer bars: only the weapons in use, and the
 -- off-hand's hidden. (Applies in CineMode and out.)
-local function CreateSwingPanel()
+function PageMakers.CreateSwingPanel()
 	local canvas, content = CreateScrollPage()
 
 	local title = Label(content, "GameFontNormalLarge", L["Swing Timer"])
@@ -19565,7 +19569,7 @@ end
 
 -- Sub-page: Range Hint (Visions/RangeHint.lua): a mark under your character while
 -- your target is out of reach of a spell, per class. Its spot: Edit Mode.
-local function CreateRangeHintPanel()
+function PageMakers.CreateRangeHintPanel()
 	local canvas, content = CreateScrollPage()
 
 	local title = Label(content, "GameFontNormalLarge", L["Range Vision"])
@@ -19847,7 +19851,7 @@ local function CreateRangeHintPanel()
 end
 
 -- Sub-page: the Cooldown Manager (the game's, or Forever Enhanced Cooldown Manager).
-local function CreateCooldownPanel()
+function PageMakers.CreateCooldownPanel()
 	local canvas, content = CreateScrollPage()
 
 	local title = Label(content, "GameFontNormalLarge", L["Cooldown Manager"])
@@ -20435,7 +20439,7 @@ end
 -- of the group's loot rolls (RollWindow.lua). Heal Vision: the party and raid frames show only who
 -- needs healing (HealVisionFrames.lua). Quest Vision: what you still need for
 -- your quests (QuestMobs.lua, QuestGlow.lua).
-local function CreateVisionPanel()
+function PageMakers.CreateVisionPanel()
 	local canvas, content, title, note
 
 	-- Quest Vision: mobs and NPCs you still need for a quest objective (see
@@ -21683,7 +21687,7 @@ end
 -- Sub-page: tooltips. In CineMode, world tooltips and unit frames' hide by
 -- kind out of combat, enemies, friendlies or everything else (the UI's too) in combat,
 -- and all of them in the camera modes ticked.
-local function CreateTooltipPanel()
+function PageMakers.CreateTooltipPanel()
 	local canvas, content = CreateScrollPage()
 
 	local title = Label(content, "GameFontNormalLarge", L["Tooltips"])
@@ -22058,7 +22062,7 @@ local function CreateTooltipPanel()
 	RegisterSubpage(canvas, "Tooltips")
 end
 
-local function CreateExtrasPanel()
+function PageMakers.CreateExtrasPanel()
 	local canvas, content = CreateScrollPage()
 	extrasPanel = content
 
@@ -24668,7 +24672,7 @@ function ns.MakeProfilesTab(host, page, canvas)
 	ns.MakeProfilesBody = lazyPages.Add(host, "Profiles", MakeBody) -- (tests: made without showing)
 end
 
-local function CreateMouseoverPanel()
+function PageMakers.CreateMouseoverPanel()
 	local canvas, content = CreateScrollPage()
 	local LEFT, WIDTH, ROW = 16, 560, 22
 	local RESULTS_SHOWN = 8
@@ -25541,14 +25545,14 @@ ns.OnLanguage(function()
 	}
 
 	Lap("(texts and popups)")
-	CreatePanel()
+	PageMakers.CreatePanel()
 	Lap("CreatePanel")
 	-- Sub-pages in the order they're listed: what fades and shows, then the look
 	-- and sound, then the camera modes (their shared page and events first),
 	-- keybinds. (Their place in the left list: menu.order.)
-	CreateRevealPanel()
+	PageMakers.CreateRevealPanel()
 	Lap("CreateRevealPanel")
-	CreateCombatPanel()
+	PageMakers.CreateCombatPanel()
 	Lap("CreateCombatPanel")
 	if ns.CreatePersonalResourcesPanel then -- (PersonalResources.lua)
 		ns.CreatePersonalResourcesPanel(ns.lowHealthKit)
@@ -25560,43 +25564,43 @@ ns.OnLanguage(function()
 	end
 	-- WoW Forever's gamepad mode (retail's has no frames of its own).
 	if C_GamePad and not ns.isRetail then
-		CreateGamepadPanel()
+		PageMakers.CreateGamepadPanel()
 		Lap("CreateGamepadPanel")
 	end
-	CreateExtrasPanel()
+	PageMakers.CreateExtrasPanel()
 	Lap("CreateExtrasPanel")
-	CreateMouseoverPanel()
+	PageMakers.CreateMouseoverPanel()
 	Lap("CreateMouseoverPanel")
-	CreateMinimapPanel()
+	PageMakers.CreateMinimapPanel()
 	Lap("CreateMinimapPanel")
-	CreateQuestTrackerPanel()
+	PageMakers.CreateQuestTrackerPanel()
 	Lap("CreateQuestTrackerPanel")
 	ns.CreateInfoBarsPanel()
 	Lap("CreateInfoBarsPanel")
 	-- (Classic clients' own swing timer.)
 	if not ns.isRetail then
-		CreateSwingPanel()
+		PageMakers.CreateSwingPanel()
 		Lap("CreateSwingPanel")
 	end
 	-- (Dev copy only, Visions/RangeHint.lua: the player copy hasn't it.)
 	if ns.RangeHintChoices then
-		CreateRangeHintPanel()
+		PageMakers.CreateRangeHintPanel()
 		Lap("CreateRangeHintPanel")
 	end
 	-- (Only with a Cooldown Manager: the game's, on clients that have it, or the addon.
 	-- ProfileModules.lua.)
 	if ns.HasCooldownManager() then
-		CreateCooldownPanel()
+		PageMakers.CreateCooldownPanel()
 		Lap("CreateCooldownPanel")
 	end
 	-- (The Addons hub's Links page: FrameLinks.lua.)
 	ns.CreateAddonLinksPage(ns.lowHealthKit)
 	Lap("CreateAddonLinksPage")
-	CreateTooltipPanel()
+	PageMakers.CreateTooltipPanel()
 	Lap("CreateTooltipPanel")
 	-- (its hub listed after UI Manager's)
 	if ns.ModuleLoaded("visions") then -- (Quest, Roll, Duel, Heal Vision: none with Visions left out, Modules.lua)
-		CreateVisionPanel()
+		PageMakers.CreateVisionPanel()
 		Lap("CreateVisionPanel")
 	end
 	if ns.CreateVitalsVisionPanel then -- (LowHealth.lua)
@@ -25645,9 +25649,9 @@ ns.OnLanguage(function()
 		ns.CreateEmoteVisionStylePanel(ns.lowHealthKit) -- (a Style hub page, a Vision's look: made with Style left out too, its palette the way in)
 		Lap("CreateEmoteVisionStylePanel")
 	end
-	CreateBuffsPanel()
+	PageMakers.CreateBuffsPanel()
 	Lap("CreateBuffsPanel")
-	CreatePlatesPanel()
+	PageMakers.CreatePlatesPanel()
 	Lap("CreatePlatesPanel")
 	if ns.CreatePlateIconsPage then -- (PlateIcons.lua: the Nameplates hub's Icons page)
 		ns.CreatePlateIconsPage(ns.lowHealthKit)
@@ -25655,13 +25659,13 @@ ns.OnLanguage(function()
 	end
 	CreateChatPanel()
 	Lap("CreateChatPanel")
-	CreateBubblesPanel()
+	PageMakers.CreateBubblesPanel()
 	Lap("CreateBubblesPanel")
 	-- (their hub, Style, listed after Visions)
 	-- (Name Style, Nameplate Style's Smart: Style pages, none with it left out,
 	-- Modules.lua. Name Style a Style page again 2026-12-10, the user.)
 	if ns.ModuleLoaded("style") then
-		CreateNameStylePanel()
+		PageMakers.CreateNameStylePanel()
 		Lap("CreateNameStylePanel")
 		CreateTargetArrowPanel()
 		Lap("CreateTargetArrowPanel")
@@ -25780,7 +25784,7 @@ ns.OnLanguage(function()
 		ns.CreatePlateAurasPage(ns.lowHealthKit)
 		Lap("CreatePlateAurasPage")
 	end
-	CreateEffectsPanel()
+	PageMakers.CreateEffectsPanel()
 	Lap("CreateEffectsPanel")
 	-- (The Atmosphere hub's other pages, and the Style hub's Tint page: none
 	-- with Atmosphere left out, Modules.lua. Its General page has the box.)
@@ -25789,7 +25793,7 @@ ns.OnLanguage(function()
 		Lap("CreateEffectPanel")
 		ns.CreateEffectPanel(ns.lowHealthKit, "weather") -- (and the weather's, its strength and view distance)
 		Lap("CreateEffectPanel")
-		CreateScreenEffectsPanel() -- (the vignette's, glow's and haze's rows and strengths)
+		PageMakers.CreateScreenEffectsPanel() -- (the vignette's, glow's and haze's rows and strengths)
 		Lap("CreateScreenEffectsPanel")
 		if ns.CreateWeatherStylePanel then -- (LetterboxStyle.lua; an effect's look: made with Style left out too)
 			ns.CreateWeatherStylePanel(ns.lowHealthKit)
@@ -25799,12 +25803,12 @@ ns.OnLanguage(function()
 			ns.CreateTintStylePanel(ns.lowHealthKit)
 			Lap("CreateTintStylePanel")
 		end
-		CreateGraphicsPanel()
+		PageMakers.CreateGraphicsPanel()
 		Lap("CreateGraphicsPanel")
-		CreateAudioPanel()
+		PageMakers.CreateAudioPanel()
 		Lap("CreateAudioPanel")
 	end
-	CreateCamerasPanel()
+	PageMakers.CreateCamerasPanel()
 	Lap("CreateCamerasPanel")
 	if ns.CreateTriggersPanels then -- (TriggersPage.lua)
 		ns.CreateTriggersPanels(ns.lowHealthKit)
@@ -25812,7 +25816,7 @@ ns.OnLanguage(function()
 	end
 	-- Each camera's own settings, in a section apiece.
 	if ns.ModuleLoaded("cameras") then -- (a camera page: none with Cameras left out, Modules.lua)
-		CreateCameraSettingsPanel()
+		PageMakers.CreateCameraSettingsPanel()
 		Lap("CreateCameraSettingsPanel")
 	end
 	if ns.CreateMyShotsPanel and not ns.SHOTS_RETIRED then -- (ShotsPage.lua; retired in the dev copy)
@@ -25838,10 +25842,10 @@ ns.OnLanguage(function()
 	-- (its code is Camera.lua's: none with Cameras left out. Audit 2026-11-25. A
 	-- Quality of Life page: none with that left out either, 2026-12-05.)
 	if ns.ModuleLoaded("cameras") and ns.ModuleLoaded("qol") then
-		CreateFishingPanel()
+		PageMakers.CreateFishingPanel()
 		Lap("CreateFishingPanel")
 	end
-	CreateQualityPanel()
+	PageMakers.CreateQualityPanel()
 	Lap("CreateQualityPanel")
 	if ns.CreateKeyboardMapPage then -- (KeyboardMap.lua)
 		ns.CreateKeyboardMapPage(ns.lowHealthKit)

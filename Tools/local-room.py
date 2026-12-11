@@ -8,6 +8,8 @@ whole addon fails to load; luacheck doesn't see it). From the repo root:
 
 Measured by adding locals at the end of a copy of each file until it no longer
 compiles, so a do ... end block's locals (gone by the end) aren't counted.
+A file wrapped in ns.Module(function() ... end) is measured inside the
+wrapper too (just before its last top-level "end)"): the smaller one shows.
 Always exits 0 unless a file doesn't compile as it is (Tools/prerelease.py
 shows the tight ones). Uses lupa (pip install lupa), else luac5.1.
 
@@ -15,6 +17,7 @@ The fix for a tight file: put a group of its locals in a table
 (local Plate = {} ... Plate.x) or a do ... end block, as the file is touched.
 """
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -52,18 +55,32 @@ def lua_files():
             and os.path.exists(os.path.join(ROOT, f))]
 
 
-def room(compiles, source):
-    if not compiles(source):
-        return None
+def room_at(compiles, head, tail):
     low, high = 0, CAP
     while low < high:
         mid = (low + high + 1) // 2
         extra = "\n" + "\n".join("local cineRoom%d" % i for i in range(mid)) + "\n"
-        if compiles(source + extra):
+        if compiles(head + extra + tail):
             low = mid
         else:
             high = mid - 1
     return low
+
+
+def room(compiles, source):
+    if not compiles(source):
+        return None
+    spare = room_at(compiles, source, "")
+    # (A file wrapped in ns.Module(function() ... end) keeps its locals in
+    # that function, not the main chunk: measured again just before the
+    # wrapper's closing top-level "end)". Over the cap there, the game says
+    # "function at line N has more than 200 local variables", 2026-12-11.)
+    if re.search(r"^ns\.Module\(", source, re.M):
+        closes = [m.start() for m in re.finditer(r"^end\)", source, re.M)]
+        if closes:
+            at = closes[-1]
+            spare = min(spare, room_at(compiles, source[:at], source[at:]))
+    return spare
 
 
 def main():

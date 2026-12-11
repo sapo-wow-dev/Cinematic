@@ -213,6 +213,11 @@ ns.CAMERA_SCRIPT_ADDABLE = {}
 for _, group in ipairs(ns.CAMERA_SCRIPT_ADD_GROUPS) do
 	for _, kind in ipairs(group.kinds) do ns.CAMERA_SCRIPT_ADDABLE[#ns.CAMERA_SCRIPT_ADDABLE + 1] = kind end
 end
+-- (Steps and scripts cleaned, to StepEase, CleanName and S. In a do block,
+-- their helpers out of the module's function: it's at Lua's 200 locals.
+-- Tools/local-room.py.)
+local StepEase, CleanName, S
+do
 local KINDS = ns.CAMERA_SCRIPT_KINDS
 
 -- The stop rules: each event's actions (the first is its default).
@@ -267,7 +272,7 @@ ns.UpgradeCameraScriptStep = TakeOldEase
 
 -- How a step's move speeds up and slows down: { speeding up, slowing down }
 -- shares (Speed up and Slow down), or a sway's one Ease.
-local function StepEase(step)
+function StepEase(step)
 	if step.speedUp ~= nil or step.slowDown ~= nil then
 		return { RAMP[step.speedUp] or RAMP.long, RAMP[step.slowDown] or RAMP.long }
 	end
@@ -387,7 +392,7 @@ local function CleanSteps(list, depth, budget, keepSet, paths, prefix)
 	return out
 end
 
-local function CleanName(text)
+function CleanName(text)
 	if type(text) ~= "string" then return nil end
 	text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|", ""):gsub("%c", " "):match("^%s*(.-)%s*$")
 	if #text > 40 then text = text:sub(1, 40):gsub("[\192-\255][\128-\191]*$", "") end
@@ -450,7 +455,7 @@ end
 -- The scripts: the built-in examples and yours
 -- ---------------------------------------------------------------------------
 
-local function S(kind, fields)
+function S(kind, fields)
 	local raw = { k = kind }
 	for k, v in pairs(fields or {}) do raw[k] = v end
 	raw = Unfold(raw)
@@ -458,6 +463,7 @@ local function S(kind, fields)
 	if raw.ease ~= nil and HasRamps(raw.k) then step.speedUp, step.slowDown = nil, nil end
 	for k, v in pairs(raw) do step[k] = v end
 	return TakeOldEase(step)
+end
 end
 
 local RestCamera, MovingCamera -- (below)
@@ -882,6 +888,11 @@ local BUILT_IN = {
 	end },
 }
 
+-- (Your scripts and the built-ins' edits, to EndMusicIn and ns. In a do
+-- block, their helpers out of the module's function: it's at Lua's 200
+-- locals. Tools/local-room.py.)
+local EndMusicIn
+do
 -- Your first script, there to start from (and change): a slow orbit, added
 -- to yours the first time they're looked at (seeded: not again, even if you
 -- delete it).
@@ -1037,7 +1048,7 @@ end
 
 -- The seconds of the first End music step in a list of steps (groups too,
 -- not ones switched off), or nil.
-local function EndMusicIn(list)
+function EndMusicIn(list)
 	for _, step in ipairs(type(list) == "table" and list or {}) do
 		if type(step) == "table" and not step.off then
 			if step.k == "endMusic" then return tonumber(step.secs) or 0 end
@@ -1114,6 +1125,7 @@ end
 -- names follow.
 function ns.CameraScriptChanged()
 	ns.SyncScriptCameras()
+end
 end
 
 -- ---------------------------------------------------------------------------
@@ -3006,6 +3018,11 @@ local function Act(event)
 	return true
 end
 
+-- (What's going on (talk, skyriding) and the trigger it makes, to
+-- TriggerNow. In a do block, its helpers out of the module's function: it's
+-- at Lua's 200 locals. Tools/local-room.py.)
+local TriggerNow
+do
 -- NPCs talking (Chat Cam's rows, as ChatCam.lua takes its lines): the last
 -- line heard (text, name, at), and the conversation going (its trigger,
 -- since, lastAt). A line from an NPC you're talking to (a gossip or quest
@@ -3155,7 +3172,7 @@ end
 -- trigger's (or your own's, or a cast's), else a flight's, death's, walking's,
 -- running's, a quest giver's or chat's.
 local OWN_CAM = { "flight", "death", "walk", "run", "quest", "chatcam" } -- (TriggerNow's own list, in order)
-local function TriggerNow()
+function TriggerNow()
 	if not ns.db or not ns.db.enabled or not ns.ActiveEvent then return nil end
 	-- (A window open keeps them all from triggering, but those a window starts.)
 	local held = ns.WindowPausesCams()
@@ -3218,6 +3235,7 @@ local function TriggerNow()
 			if IsScript(camera) then return each, camera end
 		end
 	end
+end
 end
 -- (Not one held to CineMode while it's off: Outside CineMode's Cameras
 -- unticked, its scene not bringing CineMode on. Core.lua's ns.SceneHeldToCine.
