@@ -244,3 +244,35 @@ Checks: 21 FAIL on 8e048f13 (not re-run after the fixes); 17 open before (below)
 - [finding fixed 319bf221] What's new: Style > General > Pages
 - [finding open] nits: Range page's Test button raw OnUpdate (Options.lua:19849, dev-only page); Range LookSet repaints twice; BreathVision.lua:582 a string a frame on its Style preview; Forever effects 175/234 now draw for any custom Vitals theme (ScreenEffects.lua:204); the Style tab's "All styles" link not kept over a page's off card (StylePages.lua:877); HealVisionFrames.lua's second preview (Tick) also a raw OnUpdate (another session's, uncommitted at the time)
 - still open, seen again: inert forever, platematch, kitbatch8 favstars, loadparts, perftest, simbench, simcalibrate, simcoverage, simgarbage, simturn, simturnchurn, talknames/fishingloop/camerapagesout matrices (368 FAIL of 630 in all), other addons (7), touchpoints (503, was 419)
+
+## 2026-12-11 8e048f13..e5a63485
+Read: read point b8ef32a2 (start..R), then the landings to 2f6f3a56 (+852 -145, 3 agents) and to e5a63485 (6 commits, 1 agent); 71 commits + uncommitted
+Checks: 20 FAIL on e5a63485 (43 at R, 29 at 2f6f3a56); all open before, below; matrices 474 FAIL of 660 (991 at 2f6f3a56): 23 open before (0 changed since v2.1.51), the rest changes since the tag no card declares against it
+- [flag decided: feature's own switch only] Interface looks follow their feature's own switch, not the Show in rows above it (813c496b) -> 3e764180
+- [flag decided: ship it, all three sections] Head Sway (Forever) ships with Sway, Fine tuning and Smoothing; the "to be trimmed before release" note no longer applies
+- [flag decided: add + reword] What's new: Live Vision previews entry, Breath entry reworded for new vs existing installs (267da31d); Breath tab tip (1049606d)
+- [flag decided: meant] upgrade check: the 5 dropped settings named and meant (tabOn:Shoulder Cam/page:4, the Style General pages 1/2, the Immersive profile's camAlways*); lowBreath* NEW ON decided at the last checkup
+- [flag decided: leave to its session] Nameplate Style's new look (b729bfa3): scene backdrop gone on its stages, Guides off every session, icons-only tabs show no name; its session is still on it, the release says so
+- [finding fixed 3e764180] Core.lua OneHeld: a look held by any Show in row above its feature (813c496b); look chain matrix
+- [finding fixed dd5cb7da] Head Sway's "in use" note compared floats exactly; within 1e-6 now
+- [finding fixed afa4a1ac] Breath Vision read the timer name and pause flag before checking they were secret
+- [finding fixed db328388] Vision previews kept running behind a page's off card; Emote preview's band watch
+- [finding fixed 7d68b589] nits: Enable Style line first in HeldLine, FlipLooks with no looks, "greyed" -> "grayed", DamageVision Create clamp
+- [finding fixed 5f9658cf] checks hubcards (52bb78dd's frozen clock), lookfeature and styletabs print ALL PASS
+- [finding fixed 3537d7f1] PLAYER_DEAD read the dead state (492e605c): a secret read left the Calm Timer shut after a resurrect
+- [finding fixed 8f596afe] a Discovered card only queued saved the place "shown" (d43364fb); fixed by its session
+- [finding fixed 94162220] Friendly NPCs Kinds read a checkbox label with no nil check (8d9a8964)
+- [finding fixed 0826ed9c] Head Sway's tab said "Changes apply after a reload" while the Shoulder Cam's notice was waiting
+- [finding fixed 659bfba8] Duel Vision preview: Won/Fled touched the next duelist's name (9a970174); spacing from Menu Lab's boxes, the ended state not drawn offline
+- [finding fixed c3a12ff4 0283de9f] 16 plate/look checks and matrices read every look off: the stand-in's fresh install has each feature's own switch off since 813c496b (setup lines)
+- [finding fixed ec0e8155] findshow read /cine find's window shut: its stand-in window ran no OnShow, and since 5a57ca8b Action Style sits under the Interface hub (test only)
+- [finding fixed 6a34ea30] matrix pins updated to commits since v2.1.51, OK'd by the user: platepartsidle, platestyletab (813c496b), visionlooksgate (8e5c7a42), platefitsize (6801ad7d), stylenamesdot (5a57ca8b)
+- [finding fixed 889d3177] the Service NPCs row's tip named Names' Kinds ticks; the row reads its own, all off to start (e97c5326, fcbaade0)
+- [flag decided: meant and told] landed during the checkup: Range Vision a row per place with Look/Range/When popups, up to 3 click lines, eased looks (c617e965 c6362f8b); Service NPCs row, off to start (e97c5326 fcbaade0); "You come back to life" scene no longer at every Forever login (385c18c5); long translations fit on eight pages (c7dd4e2a)
+- [finding open] not known, from the landings: c7dd4e2a FitInline only shortens a slider when positions exist at build time (Spanish Weather sliders); Service NPCs on neutral NPCs with the game's neutral plates off; Range beacon lift read once per hang
+- [flag ask] matrices vs v2.1.51: meant changes with no card row against the tag: platepartsidle, platestyletab, lookchain (813c496b/3e764180), visionlooksgate (8e5c7a42), platefitsize (6801ad7d), stylenamesdot (5a57ca8b), discoverwait, zonecardhold (d43364fb 8f596afe 91fc773d), shoulderfollow, shoulderdrive (a3f7ad37), visionpreviewgate (db328388), headswaynotice (Head Sway new since the tag); pins already today's -> declare in cards, or accept at the release
+- [finding open] check offline sweep retail: TREE WARN "swing (UI Manager hub): no switch of its own (page Swing timer)", failing since 813c496b made tree warnings fail -> the Swing timer switch's place (the user's call)
+- [finding open] lazyaudit prints "hit a Lua error" while building every page (at HEAD before this checkup's fixes too; the check passes) -> trace it
+- [finding open] translations: the 9 reworded tooltip strings (1cb14810), Head Sway and the new notice line, "grayed" keys: release step
+- [finding open] nits: FolderTabs PaintTab gold-on-hover branch dead (b729bfa3); StylePages.lua bar.stale unused; per-hover color tables (Studio.lua:565, StylePages.lua:600); Frames.lua UnitHealthMax read twice; CardMoments double "again" log; PlaceChips 218 px gap on retail's Cast Bars stage
+- still open, seen again: inert forever, gameplate (274), platematch, findrank, kitbatch8 favstars, loadparts, perftest, simbench, simcalibrate, simcoverage, simgarbage, simturn, simturnchurn, fadecheap (red mid-run before), talknames/fishingloop/camerapagesout matrices, other addons (7), touchpoints (610, was 503)
