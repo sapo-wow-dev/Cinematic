@@ -230,7 +230,8 @@ ns.TestKit.Define({
 	gamepad = false,
 	files = { "Options.lua" },
 	steps = {
-		{ key = "stop", title = "two pages stopped partway (hands off)", run = function(r)
+		{ key = "stop", title = "two pages stopped partway (hands off)",
+			proven = "lazypagenote run 1 (q575b): HUD, Nameplates stopped", run = function(r)
 			picked = {}
 			for _, name in ipairs(PREFER) do
 				local entry = Waiting(name)
@@ -246,6 +247,7 @@ ns.TestKit.Define({
 			r:Verdict(#picked == 2, "two guarded pages stopped (a /reload makes them wait again)")
 		end },
 		{ key = "shown", title = "each stopped page opened, its /reload note on it (hands off)", seconds = 30,
+			proven = "lazypagenote run 1 (q575b): note mid-page, covers nothing, shots",
 			run = function(r)
 			if InCombatLockdown() then r:Skip("in a fight: the settings can't open") return end
 			for _, name in ipairs(picked) do Shown(r, name) end
