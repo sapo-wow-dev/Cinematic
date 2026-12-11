@@ -32,10 +32,20 @@ local function StandInSettings(wow)
 	end
 	local function Select(category)
 		if category == current then return end
-		if current then current.frame:Hide() end
+		-- (OnHide and OnShow run as the game's window runs them: a hub's
+		-- shortcut line takes the hub's frame in its OnShow, Options.lua's
+		-- AddBandShortcuts. Since 5a57ca8b Action Style sits under the Interface
+		-- hub, and without them its page read hidden. Checkup 2026-12-11.)
+		if current then
+			current.frame:Hide()
+			local onHide = current.frame:GetScript("OnHide")
+			if onHide then onHide(current.frame) end
+		end
 		current = category
 		category.frame:SetParent(settingsCanvas)
 		category.frame:Show()
+		local onShow = category.frame:GetScript("OnShow")
+		if onShow then onShow(category.frame) end
 	end
 	local firstLine
 	Bounce = function()
