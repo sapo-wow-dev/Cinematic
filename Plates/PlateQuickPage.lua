@@ -895,6 +895,11 @@ local function Shown(sw)
 		return true
 	end
 end
+-- (Whether a switch shows on this client, as its row does: look D's stage chips, StylePages.lua.)
+ns.PlateQuickShown = function(id)
+	for _, sw in ipairs(SWITCHES) do if sw.id == id then return Shown(sw)() end end
+	return false
+end
 -- (Where the game's own nameplate options already hide that part, the row says so (the user 2026-12-02:
 -- "take a look at the nameplate options blizzard has and maybe making sure ours dont overlap"; a tab of ours
 -- setting the game's options declined: the rule against mirroring them). Each: the game's setting, its flag

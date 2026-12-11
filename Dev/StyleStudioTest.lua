@@ -270,6 +270,171 @@ function ns.StyleStudioButtonChecks(real)
 	return out
 end
 
+-- Look D on one Nameplate section (2026-12-11, the plan the user OK'd): the section bar (one rounded
+-- ground, its tabs inside it in a row, an icon each, the picked one lit, each dot as its section's changes
+-- say), the stage (rounded, no square line, Guides at its bottom right and off to start), the quick chips
+-- (inside the stage's bottom band, over nothing; one clicked flips its switch and back), the part tabs
+-- joined to the settings card (the picked one reaching into it with its gold line, the rest ending on
+-- its top edge), the hover on a tab lighting its part on the stage, and no heading named as its tab.
+-- box(o): its screen box; n(v): rounded.
+local function LookD(r, name, frameId, host, page, preview, holder, box, n)
+	-- The section bar.
+	local looks = page and page.lookTabs
+	local bar = looks and looks.segBar
+	if r:Verdict(bar ~= nil and bar:IsVisible(), name .. ": the sections as one bar (look D)") then
+		local gl, gb, gr, gt = box(bar)
+		local widths, outside, iconless, picked = {}, {}, {}, nil
+		for i, tab in ipairs(looks) do
+			if tab:IsVisible() then
+				local l, b, rr, t = box(tab)
+				if not (l and l >= gl - 1 and rr <= gr + 1 and b >= gb - 1 and t <= gt + 1) then
+					outside[#outside + 1] = tostring(tab:GetText())
+				end
+				widths[#widths + 1] = n(rr - l)
+				if not (tab.icon and tab.icon:IsVisible()) then iconless[#iconless + 1] = tostring(tab:GetText()) end
+				if looks.picked == i then picked = tab end
+			end
+		end
+		r:Verdict(#outside == 0, ("%s: every section inside the bar (%s)"):format(name, #outside > 0 and table.concat(outside, ", ") or "all"))
+		-- (In the plan's order: run q38f0 had Smart before Cast Bars.)
+		local order, want = {}, {}
+		for _, tab in ipairs(looks) do if tab:IsVisible() then order[#order + 1] = tostring(tab:GetText()) end end
+		for _, each in ipairs({ "Quick", "Default", "Layout", "Auras", "Cast Bars", "Smart" }) do
+			for _, got in ipairs(order) do if got == ns.L[each] then want[#want + 1] = got end end
+		end
+		r:Verdict(table.concat(order, ",") == table.concat(want, ","), ("%s: sections in order (%s)"):format(name, table.concat(order, ", ")))
+		local same = true
+		for _, w in ipairs(widths) do same = same and math.abs(w - widths[1]) <= 1 end
+		r:Verdict(same and #widths >= 4, ("%s: %d sections, one width each (%s)"):format(name, #widths, table.concat(widths, " ")))
+		r:Verdict(#iconless == 0, ("%s: each section its icon (%s)"):format(name, #iconless > 0 and table.concat(iconless, ", ") or "all"))
+		if picked then
+			local cr, cg, cb = picked.label:GetTextColor()
+			r:Verdict(picked.label:GetText() == name or picked.label:GetText() == ns.L[name],
+				("%s: its own section picked (%s)"):format(name, tostring(picked.label:GetText())))
+			r:Verdict(cr > 0.9 and cg > 0.7 and cb < 0.2 and picked.label:GetAlpha() > 0.5 or picked.label:GetAlpha() == 0,
+				("%s: the picked section's name gold (%.2f %.2f %.2f)"):format(name, cr, cg, cb))
+		end
+		-- (Each dot as its section's settings of yours say: the same answer worked out here.)
+		local wrong = {}
+		for _, tab in ipairs(looks) do
+			if tab.dot and tab.Changed then
+				local ok, mine = pcall(tab.Changed)
+				if (ok and mine and true or false) ~= tab.dot:IsShown() then wrong[#wrong + 1] = tostring(tab:GetText()) end
+			end
+		end
+		r:Verdict(#wrong == 0, ("%s: each section's dot as its changes say (%s)"):format(name, #wrong > 0 and ("wrong: " .. table.concat(wrong, ", ")) or "all right"))
+	end
+	-- The stage.
+	r:Verdict(preview.lookDStage and preview.themeSliceCorner == 14, ("%s: the stage rounded (corner %s)"):format(name, tostring(preview.themeSliceCorner)))
+	r:Verdict(not (preview.softEdgeFrame and preview.softEdgeFrame:IsVisible()), name .. ": no square line round the stage")
+	local pl, pb, pr = box(preview)
+	-- (Any Guides button on the stage, the shared one or Layout's own: run q38f0's Layout shot had its
+	-- own alone over the Preview list at the left, and this check read only the shared one.)
+	local guidesButton
+	local function Find(f, depth)
+		if guidesButton or depth > 6 then return end
+		for _, kid in ipairs({ f:GetChildren() }) do
+			if kid:IsVisible() and kid.GetText and kid:GetText() == ns.L["Guides"] then guidesButton = kid return end
+			for _, region in ipairs({ kid:GetRegions() }) do
+				if not guidesButton and region:IsVisible() and region.GetText and region:GetText() == ns.L["Guides"] then guidesButton = kid end
+			end
+			Find(kid, depth + 1)
+		end
+	end
+	-- (The stage itself where a tab sets no lookPreview (Quick, Auras, Layout): run q9153 found none there.)
+	Find(holder or preview, 0)
+	r:Verdict(guidesButton ~= nil, ("%s: a Guides button on the stage"):format(name))
+	if guidesButton then
+		local bl, bb, br = box(guidesButton)
+		r:Verdict(br <= pr - 2 and br >= pr - 20 and bb >= pb and bb <= pb + 14,
+			("%s: Guides at the stage's bottom right (%d..%d, stage %d..%d, bottom %d of %d)"):format(name, n(bl), n(br), n(pl), n(pr), n(bb), n(pb)))
+	end
+	r:Log(("%s: guides %s"):format(name, ns.plateGuidesOn and "on" or "off"))
+	-- The quick chips.
+	local ids = ns.LOOK_D_CHIPS and ns.LOOK_D_CHIPS[frameId]
+	local chips = preview.lookDChips
+	if ids then
+		local shown, wanted = {}, 0
+		for _, id in ipairs(ids) do if not ns.PlateQuickShown or ns.PlateQuickShown(id) then wanted = wanted + 1 end end
+		for _, chip in ipairs(chips or {}) do
+			if chip:IsVisible() then
+				shown[#shown + 1] = chip
+				local cl, cb, cr, ct = box(chip)
+				r:Verdict(cl >= pl and cr <= pr and cb >= pb and ct <= pb + 36,
+					("%s: chip %s in the stage's bottom band"):format(name, chip.id))
+				local drop = holder and holder.unitDropdown
+				local hits = r:Overlaps(chip, preview, { chip.text })
+				r:Verdict(#hits == 0, ("%s: chip %s over nothing (%s)"):format(name, chip.id, table.concat(hits, ", ")))
+				if drop and drop:IsVisible() then
+					local _, _, dr = box(drop)
+					r:Verdict(cl >= dr, ("%s: chip %s right of the Preview list"):format(name, chip.id))
+				end
+				r:Verdict(not chip.text:IsTruncated(), ("%s: chip %s's name whole"):format(name, chip.id))
+			end
+		end
+		r:Log(("%s: %d of %d chips this client shows fit the band"):format(name, #shown, wanted))
+		r:Verdict(#shown >= 1 or wanted == 0, ("%s: its quick switches on the stage (%d)"):format(name, #shown))
+		-- (One clicked: its switch flips as the Quick tab's would, the chip with it; clicked again: back.)
+		local chip = shown[#shown]
+		if chip then
+			local before = ns.PlateQuickState(chip.id)
+			chip:Click()
+			r:Sleep(0.3)
+			local after = ns.PlateQuickState(chip.id)
+			r:Verdict(after ~= before and chip.on == (after == "on"),
+				("%s: chip %s clicked: %s -> %s, lit %s"):format(name, chip.id, tostring(before), tostring(after), tostring(chip.on)))
+			r:Shot(name .. " chip " .. chip.id .. " flipped", { behind = SettingsPanel })
+			chip:Click()
+			r:Sleep(0.3)
+			r:Verdict(ns.PlateQuickState(chip.id) == before, ("%s: chip %s clicked again: back to %s (%s)"):format(name, chip.id,
+				tostring(before), tostring(ns.PlateQuickState(chip.id))))
+		end
+	else
+		r:Verdict(not (chips and #chips > 0), ("%s: no quick chips (none of its own)"):format(name))
+	end
+	-- The part tabs joined to the settings card.
+	local card = host.box
+	local _, _, _, xt = box(card)
+	local pickedCard
+	for _, each in ipairs(host.body.cards or {}) do
+		if each:IsVisible() then
+			local _, kb = box(each)
+			if each.picked then
+				pickedCard = each
+				r:Verdict(kb < xt - 4 and each.top:IsVisible() and each.patch:IsVisible(),
+					("%s: tab %s picked, reaching into the card (bottom %d, card top %d), its gold line on"):format(name, tostring(each.partId), n(kb), n(xt)))
+			else
+				r:Verdict(math.abs(kb - xt) <= 2 and not each.top:IsVisible(),
+					("%s: tab %s ending on the card's top edge (bottom %d, card top %d)"):format(name, tostring(each.partId), n(kb), n(xt)))
+			end
+		end
+	end
+	-- (A heading named as the picked tab: gone.)
+	if pickedCard then
+		local twice = false
+		for _, head in pairs(host.body.heads or {}) do
+			if head:IsVisible() and head.text and head.text:GetText() == pickedCard.name:GetText() then twice = true end
+		end
+		r:Verdict(not twice, ("%s: no heading named %s under its tab"):format(name, tostring(pickedCard.name:GetText())))
+	end
+	-- (Hovering a tab whose part has a spot on the stage lights it there, its name over it; leaving, not.)
+	local lit
+	for _, each in ipairs(host.body.cards or {}) do
+		local spot = each:IsVisible() and host.spots and each.part and host.spots[each.part]
+		if spot and spot:IsShown() and not lit then
+			lit = each
+			each:GetScript("OnEnter")(each)
+			local on = spot.name:GetText()
+			r:Shot(name .. " hovering tab " .. tostring(each.partId), { behind = SettingsPanel })
+			each:GetScript("OnLeave")(each)
+			local off = spot.name:GetText()
+			r:Verdict(on == each.part.label and (off == nil or off == ""),
+				("%s: hovering tab %s lights its part on the stage (%q, then %q)"):format(name, tostring(each.partId), tostring(on), tostring(off)))
+		end
+	end
+	if not lit then r:Log(name .. ": no tab with a spot on the stage to hover") end
+end
+
 -- A preview still while nothing changes (the user 2026-11-25: "the preview shakes"): its height,
 -- its top and its plate's place sampled 15 times a tenth of a second apart. (lookc's; mockplates
 -- keeps its own copy.)
@@ -1045,7 +1210,8 @@ ns.TestKit.Define({
 								tostring(row.prop and row.prop.label), N(rr), N(xr))) end
 						end
 					end
-					Steady(r, name, preview, holder and function()
+					LookD(r, name, frameId, host, page, preview, holder, Box, N) -- (look D, 2026-12-11: the plan the user OK'd)
+						Steady(r, name, preview, holder and function()
 						return copy and copy.HealthBarsContainer
 					end)
 					r:Shot(name .. " tab", { behind = SettingsPanel })

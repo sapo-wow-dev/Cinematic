@@ -504,15 +504,35 @@ function Studio.Body(parent, width, host)
 			-- (Look C, 2026-12-11: the parts as cards in a row, each its name and a line of what's set
 			-- (its first two settings' values), the picked one gold. Measured as it's drawn: a draw is a
 			-- change or a pick, never a frame.)
-			local GAP = 10
+			-- (Look D, 2026-12-11, the user: "this also does not feel connected": the cards are the settings
+			-- card's folder tabs. The picked one its color, reaching down into it, its bottom covered by a
+			-- patch of that color so the two read as one shape, a gold line along its top; the rest a shade
+			-- darker and lower, behind. Hovering one lights its part on the stage (its hotspot), as pointing
+			-- at the part there does.)
+			local GAP = 6
 			local n = #parts
 			local w = math.floor((self.width - GAP * (n - 1)) / n)
 			local K = ns.LOOK_C
+			local BACK = { 0.075, 0.075, 0.085 }
+			local DOWN = 12 -- (how far the picked tab reaches into the card)
+			local function Spot(btn) return self.host and self.host.spots and btn.part and self.host.spots[btn.part] end
 			for i, p in ipairs(parts) do
 				local card = self.cards[i]
 				if not card then
 					card = CreateFrame("Button", nil, self)
 					card:SetHeight(50)
+					card.patch = card:CreateTexture(nil, "ARTWORK", nil, -1)
+					card.patch:SetTexture(FLAT)
+					card.patch:SetPoint("BOTTOMLEFT", 0, 0)
+					card.patch:SetPoint("BOTTOMRIGHT", 0, 0)
+					card.patch:SetHeight(DOWN + 1)
+					card.patch:SetVertexColor(K.RAISED[1], K.RAISED[2], K.RAISED[3], 1)
+					card.top = card:CreateTexture(nil, "ARTWORK")
+					card.top:SetTexture(FLAT)
+					card.top:SetHeight(2)
+					card.top:SetPoint("TOPLEFT", 8, -1)
+					card.top:SetPoint("TOPRIGHT", -8, -1)
+					card.top:SetVertexColor(K.GOLD[1], K.GOLD[2], K.GOLD[3], 1)
 					card.name = C.Text(card, "GameFontNormal")
 					card.name:SetPoint("TOPLEFT", 12, -9)
 					card.name:SetPoint("RIGHT", -10, 0)
@@ -525,21 +545,32 @@ function Studio.Body(parent, width, host)
 					card.sum:SetWordWrap(false)
 					card.dot = card:CreateTexture(nil, "ARTWORK")
 					card.dot:SetSize(6, 6)
-					card.dot:SetTexture(FLAT)
+					card.dot:SetTexture(ns.TEXTURES and (ns.TEXTURES .. "ActionRoundMask") or FLAT)
 					card.dot:SetPoint("TOPRIGHT", -10, -12)
 					card:SetScript("OnClick", function(btn) self.host:Pick(btn.partId) end)
-					card:SetScript("OnEnter", function(btn) btn.over = true btn:Paint() end)
-					card:SetScript("OnLeave", function(btn) btn.over = nil btn:Paint() end)
+					card:SetScript("OnEnter", function(btn)
+						btn.over = true
+						btn:Paint()
+						local spot = Spot(btn)
+						if spot and spot:GetScript("OnEnter") then spot:GetScript("OnEnter")(spot) end
+					end)
+					card:SetScript("OnLeave", function(btn)
+						btn.over = nil
+						btn:Paint()
+						local spot = Spot(btn)
+						if spot and spot:GetScript("OnLeave") then spot:GetScript("OnLeave")(spot) end
+					end)
 					function card.Paint(btn)
 						local on = btn.picked
-						ns.RoundBox(btn, on and K.PICK or btn.over and K.HOVER or K.RAISED,
-							on and K.PICK_EDGE or btn.over and K.HOVER_EDGE or K.EDGE, 8)
-						local c = on and K.GOLD or { 0.92, 0.9, 0.86 }
+						ns.RoundBox(btn, on and K.RAISED or btn.over and K.HOVER or BACK, btn.over and not on and K.HOVER_EDGE or K.EDGE, 8)
+						btn.patch:SetShown(on and true or false)
+						btn.top:SetShown(on and true or false)
+						local c = on and K.GOLD or btn.over and { 1, 1, 1 } or { 0.8, 0.78, 0.74 }
 						btn.name:SetTextColor(c[1], c[2], c[3])
 					end
 					self.cards[i] = card
 				end
-				card.partId = p.id
+				card.partId, card.part = p.id, p
 				card.picked = part and part.id == p.id
 				card.name:SetText(p.label)
 				-- (What fits the card whole: both values, else the first, else the second; never cut.)
@@ -563,7 +594,9 @@ function Studio.Body(parent, width, host)
 				-- (Narrow (a Smart row's drawer): the name alone, a shorter card.)
 				local compact = w < 110
 				card.sum:SetShown(not compact)
-				card:SetHeight(compact and 30 or 50)
+				-- (The picked one from the row's top down into the card; the rest 6 lower, ending on its top edge.)
+				local H = compact and 30 or 50
+				card:SetHeight(card.picked and (H + DOWN) or (H - 6))
 				card.name:ClearAllPoints()
 				if compact then
 					card.name:SetPoint("LEFT", 10, 0)
@@ -577,12 +610,17 @@ function Studio.Body(parent, width, host)
 				if card.name:GetStringWidth() > w - 26 then card.name:SetFontObject("GameFontNormalSmall") end
 				card:SetWidth(w)
 				card:ClearAllPoints()
-				card:SetPoint("TOPLEFT", self, "TOPLEFT", (i - 1) * (w + GAP), -y)
+				card:SetPoint("TOPLEFT", self, "TOPLEFT", (i - 1) * (w + GAP), -(y + (card.picked and 0 or 6)))
+				-- (Over the card's box, which is drawn under this column: StyleEditorPage's.)
+				card:SetFrameLevel(self:GetFrameLevel() + 2)
 				card:Paint()
 				card:Show()
 			end
-			y = y + ((w < 110) and 30 or 50) + 14
-			self.cardsBottom = y
+			local H = (w < 110) and 30 or 50
+			-- (cardsBottom: where the settings card's top edge runs, the tabs' bottom; its rows start under
+			-- the picked tab's reach.)
+			self.cardsBottom = y + H
+			y = y + H + DOWN + 6
 		elseif partTabs then
 			local x = 0
 			local onFirst = variant == Studio.FirstVariant(f)
@@ -746,7 +784,11 @@ function Studio.Body(parent, width, host)
 				if any then
 					-- (The part's own group, "Look", needs no name: the part's is the heading.
 					-- pickers: every group named, as the tabs carry the part's.)
-					if (groupsShown > 1 or pickers) and (group.recipe ~= "Look" or pickers) then
+					-- (Look D: a group named as its part needs no heading, the picked tab over it says it: "Bar"
+					-- under the Bar tab twice, the user's "this also does not feel connected".)
+					local headText = (group.label and L[group.label]) or L[group.recipe] or group.recipe
+					local sameAsTab = lookC and headText == part.label
+					if (groupsShown > 1 or pickers) and (group.recipe ~= "Look" or pickers) and not sameAsTab then
 						local hk = part.id .. ":" .. gi
 						local head = self.heads[hk] or Header(self, "")
 						self.heads[hk] = head
@@ -1076,6 +1118,8 @@ function ns.StyleEditorPage(kit, content, stack, frameId, opts)
 	if not opts.free then f.pageCanvas = opts.canvas or content end -- (a drawer's editor isn't its page)
 	local host = setmetatable({ f = f, variant = opts.variant ~= nil and opts.variant or Studio.FirstVariant(f), partId = nil,
 		preview = opts.preview, kit = kit, only = opts.only, pickers = opts.pickers, lookC = opts.lookC }, { __index = Host })
+	-- (Look D: the section's quick switches on its stage, StylePages.lua's LookDChips; a page's own stage only.)
+	if opts.lookC and not opts.free and opts.preview and ns.LookDChips then ns.LookDChips(opts.preview, frameId) end
 	-- (opts.side: the editor right of the page's preview, not under it (the mock,
 	-- 2026-11-25); the preview's fixedWidth (268) on its left, the settings in the rest.)
 	local side = opts.side and opts.preview
@@ -1204,7 +1248,8 @@ function ns.StyleEditorPage(kit, content, stack, frameId, opts)
 			if self.lookC then
 				-- (from under the part cards, a margin round the rows)
 				local m = self.box.margin or 14
-				self.box:SetPoint("TOPLEFT", holder, "TOPLEFT", -m, -((self.body.cardsBottom or 0) - 4))
+				-- (Look D: its top edge where the part tabs end, the picked one opening into it.)
+				self.box:SetPoint("TOPLEFT", holder, "TOPLEFT", -m, -(self.body.cardsBottom or 0))
 				self.box:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", m, -10)
 			elseif base and base:IsShown() then
 				self.box:SetPoint("TOPLEFT", base, "TOPLEFT", 0, 0)

@@ -1237,11 +1237,18 @@ function ns.LookCStage(preview, holder, keepUnits)
 	if not ns.LOOK_C then return false end
 	preview.fixedWidth = nil
 	preview.fixedHeight = ns.LOOK_C_STAGE_H
+	-- (Look D, 2026-12-11: a rounded stage, its backdrop drawn by ns.LookDStage, the scenes behind it clear
+	-- (StyleScene reads lookD), its controls in its bottom band: the user's "previewer still being a hard
+	-- rectangle shape seems off".)
+	preview.lookD = true
 	if holder then
 		holder.maxScale = 2.4
 		holder.stageH = ns.LOOK_C_STAGE_H
+		holder.lookD = true
 		if not keepUnits then holder.hideUnits = true end
+		if ns.LookDControls then ns.LookDControls(holder) end
 	end
+	if ns.LookDStage then ns.LookDStage(preview) end
 	return true
 end
 -- The bar you see on a preview's copy (healthBar: Classic draws it inside a wider frame) in the plate's
@@ -1273,7 +1280,8 @@ end
 -- unit, named Unit's middle (Layout's own, PlateLayoutPage.lua: holder.ownGuides there, its button driving
 -- these); under the plate, never across it, a line the bar you see wide with its width in the plate's own
 -- units, the Size list's number. On or off for every tab at once.
-ns.plateGuidesOn = true
+-- (Off to start since look D, 2026-12-11: the lines and numbers only when asked for, the plan the user OK'd.)
+ns.plateGuidesOn = false
 local guideHolders = setmetatable({}, { __mode = "k" })
 local PlaceGuides
 function ns.PlateGuidesSet(on)
@@ -1324,7 +1332,11 @@ PlaceGuides = function(holder)
 	local lift = holder.plateLift or 38
 	if g.button then
 		g.button:ClearAllPoints()
-		if holder.unitDropdown then
+		if holder.lookD then
+			-- (Look D: at the right end of the stage's bottom band, the Preview list at its left, the quick
+			-- switches between: StylePages.lua's LookDControls.)
+			g.button:SetPoint("BOTTOMRIGHT", g.over, "BOTTOMRIGHT", -8, 7)
+		elseif holder.unitDropdown then
 			g.button:SetPoint("BOTTOMLEFT", holder.unitDropdown, "TOPLEFT", 0, 4)
 		else
 			g.button:SetPoint("BOTTOMLEFT", g.over, "BOTTOMLEFT", 6, lift + 3)

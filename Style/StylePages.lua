@@ -500,6 +500,12 @@ function ns.StyleScene(frame, focus, shade)
 		frame:HookScript("OnSizeChanged", ns.RecutStyleScene)
 	end
 	shade = shade or 1
+	-- (Look D's stage (frame.lookD, ns.LookCStage): clear, ns.LookDStage's rounded backdrop shows through.
+	-- A square scene here was the hard rectangle.)
+	if frame.lookD then
+		scene:SetColorTexture(0, 0, 0, 0)
+		return scene
+	end
 	-- (The plain dark panel, by default since 2026-11-17: light at its top. The
 	-- painted scene is the preview's own pick, stylePreviewBack, toned down.)
 	if not (ns.db and ns.db.stylePreviewBack == "scene") then
@@ -658,6 +664,45 @@ end
 -- (The look last picked in each row of looks, by its first page: the Style tab opens
 -- it again. This session only, a table per row, made as a row is first drawn.)
 local lastLook = {}
+-- Look D's section bar (Nameplate Style's row of looks, 2026-12-11): each look's icon (Media/make_section_icons.py)
+-- and the Studio frame whose settings of yours light its dot: a variant's (Default: the first; Cast Bars: the
+-- plates'), the frame's other variants (Smart: its rows), or all of it.
+local SECTIONS = {
+	["Nameplate Quick"] = { icon = "SectionQuick", frame = "platequick" },
+	["Nameplate Style"] = { icon = "SectionDefault", frame = "plates", first = true },
+	["Nameplate Layout"] = { icon = "SectionLayout", frame = "platelayout" },
+	["Nameplate Auras"] = { icon = "SectionAuras", frame = "plateauras" },
+	["Nameplate Marks"] = { icon = "SectionSmart", frame = "plates", rows = true },
+	["Cast Bar Style"] = { icon = "SectionCast", frame = "cast", variant = "PLATE" },
+}
+ns.LOOK_SECTIONS = SECTIONS -- (the tests read it)
+-- Whether a section holds settings of yours. Asked as its bar is laid out or a setting changes, never per
+-- frame or hover: a frame's props walked once (Studio.Changed), a few dozen.
+local function SectionChanged(section)
+	local Studio = ns.Studio
+	local f = Studio and Studio.frames and Studio.frames[section.frame]
+	if not (f and Studio.Changed) then return false end
+	if section.variant then return #Studio.Changed(f, section.variant) > 0 end
+	if section.first or section.rows then
+		local first = #Studio.Changed(f, Studio.FirstVariant(f))
+		if section.first then return first > 0 end
+		return Studio.ChangedCount(f) > first
+	end
+	return Studio.ChangedCount(f) > 0
+end
+-- (Every section bar made, its dots painted again on a change: one Studio listener for all.)
+local sectionBars = {}
+local sectionsHeard = false
+local function HearSections()
+	if sectionsHeard or not (ns.Studio and ns.Studio.OnChange) then return end
+	sectionsHeard = true
+	ns.Studio.OnChange(function()
+		for _, bar in ipairs(sectionBars) do
+			local shown = bar[1] and bar[1]:IsVisible()
+			if shown then bar.Repaint() else bar.stale = true end
+		end
+	end)
+end
 
 -- Folder tabs at the top of a page split into pages (Vitals Vision's Vision
 -- and Style, each its own hub page with one icon: tabOf in Options.lua's
@@ -881,11 +926,14 @@ function ns.PageTabs(content, list, picked, noPalette)
 	if subPicked then
 		local subTabs = {}
 		for i, each in ipairs(looks) do
+			local section = SECTIONS[each[2]]
 			subTabs[i] = { each[1], each[3], quietOff = true,
-				off = function() return ns.PageSwitchOff and ns.PageSwitchOff(each[2]) or false end }
+				off = function() return ns.PageSwitchOff and ns.PageSwitchOff(each[2]) or false end,
+				icon = section and ns.TEXTURES and ns.TEXTURES .. section.icon or nil,
+				changed = section and function() return SectionChanged(section) end or nil }
 		end
 		-- (Look C: Nameplate Style's tabs as pills here too, under Interface > Nameplates > Style,
-		-- the user 2026-12-11 "pills there too".)
+		-- the user 2026-12-11 "pills there too". Look D: one segmented bar, FolderTabs.)
 		subTabs.pills = content.mockChrome or nil
 		local currentLook = subPicked
 		local subPanel, subFrames, ShowSubTab, subBase = ns.FolderTabs(content, subTabs, function(i)
@@ -896,7 +944,13 @@ function ns.PageTabs(content, list, picked, noPalette)
 			tab.switchPage = looks[i][2]
 			tab:HookScript("OnEnter", function(self) ns.PageSwitchTip(self, looks[i][2]) end)
 		end
-		subBase:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 0, -(ns.FOLDER_TAB_HEIGHT + 12))
+		-- (Its dots painted again after a change: one listener for every bar, Studio's.)
+		if subFrames.Repaint then
+			sectionBars[#sectionBars + 1] = subFrames
+			HearSections()
+		end
+		-- (Look D's bar is taller than a row of tabs: 12 more under the first row's line.)
+		subBase:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 0, -(ns.FOLDER_TAB_HEIGHT + (subFrames.segBar and 24 or 12)))
 		subPanel:SetPoint("TOPLEFT", subBase)
 		subPanel:SetPoint("RIGHT", content, "RIGHT", -8, 0)
 		subPanel:SetHeight(1)
@@ -967,7 +1021,7 @@ function ns.PageTabs(content, list, picked, noPalette)
 	end
 	-- (kept on screen over the page's off card, to reach the other tabs; two rows: both)
 	content.pageTabs = { panel = panel, frames = allFrames, extra = topPanel,
-		height = subPicked and (2 * ns.FOLDER_TAB_HEIGHT + 34) or nil }
+		height = subPicked and (2 * ns.FOLDER_TAB_HEIGHT + 34 + (content.lookTabs and content.lookTabs.segBar and 26 or 0)) or nil }
 	-- A page under tabs has no title, "?" or On/Off of its own (2026-11-16):
 	-- the tab names it, its tip says what it's for, a right-click on it flips
 	-- its switch. Gone as the page first shows, its parts made by then;
@@ -1065,10 +1119,155 @@ function ns.MockPageChrome(content, panel, page)
 	content.MockSetPage(page)
 end
 
+-- Look D's stage (2026-12-11, the user: "previewer still being a hard rectangle shape seems off"): the
+-- preview a rounded box, cool dark, a soft light behind the plate; the scenes behind it clear (StyleScene
+-- reads lookD), no square line round it. Made once, as ns.LookCStage sets a stage up: nothing per frame.
+local STAGE_FILL, STAGE_EDGE = { 0.085, 0.1, 0.115 }, { 1, 1, 1, 0.07 }
+local GLOW = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\SoftGlow"
+function ns.LookDStage(preview)
+	if not preview or preview.lookDStage then return end
+	preview.lookDStage = true
+	if preview.styleScene then preview.styleScene:SetColorTexture(0, 0, 0, 0) end
+	if preview.softEdgeFrame then preview.softEdgeFrame:Hide() end
+	if ns.RoundBox then ns.RoundBox(preview, STAGE_FILL, STAGE_EDGE, 14) end
+	local glow = preview:CreateTexture(nil, "BACKGROUND", nil, 2)
+	glow:SetTexture(GLOW)
+	glow:SetPoint("TOPLEFT", preview, "TOPLEFT", 60, -6)
+	glow:SetPoint("BOTTOMRIGHT", preview, "BOTTOMRIGHT", -60, 34)
+	glow:SetVertexColor(0.45, 0.58, 0.66, 0.32)
+	preview.lookDGlow = glow
+end
+
+-- Its bottom band (the Preview list's row, kept under the plate: holder.plateLift): the Preview list
+-- narrowed to its left, the quick switches (ns.LookDChips) after it, Guides at its right (PlateRowLook.lua's
+-- PlaceGuides). The plate's own top reaches near the stage's top, so nothing goes up there.
+local LIST_W = 200
+function ns.LookDControls(holder)
+	local drop = holder and holder.unitDropdown
+	if drop then drop:SetWidth(LIST_W) end
+end
+
+-- The quick switches on a section's stage (look D, the user's pick 2026-12-11): Nameplate Quick's own
+-- switches (PlateQuickPage.lua), each a round chip, lit while on; a click flips it as the Quick tab does
+-- (one step, Undo-able). Only those this client shows (ns.PlateQuickShown); one that doesn't fit the
+-- band is left off, never cut (the Quick tab holds them all). Painted as the stage shows and after a
+-- change, never per frame.
+local STAGE_CHIPS = {
+	plates = { "nameIn", "levelBox" },
+	cast = { "noCastBar", "castTarget", "castTimer", "castShield" },
+	plateauras = { "auraNumbers" },
+}
+ns.LOOK_D_CHIPS = STAGE_CHIPS -- (the tests read it)
+local chipStages = {}
+local chipsHeard = false
+local function PaintChips(stage)
+	for _, chip in ipairs(stage.lookDChips or {}) do
+		local on = ns.PlateQuickState and ns.PlateQuickState(chip.id) == "on"
+		chip.on = on
+		local K = ns.LOOK_C
+		if on then
+			ns.RoundBox(chip, { 0.23, 0.19, 0.08, 0.95 }, { 1, 0.82, 0, 0.55 }, 12)
+			chip.text:SetTextColor(1, 0.82, 0)
+			chip.light:SetVertexColor(1, 0.82, 0, 1)
+		else
+			ns.RoundBox(chip, { 0.04, 0.04, 0.05, chip.over and 0.95 or 0.78 },
+				chip.over and K.HOVER_EDGE or { 1, 1, 1, 0.12 }, 12)
+			chip.text:SetTextColor(chip.over and 1 or 0.78, chip.over and 1 or 0.78, chip.over and 1 or 0.78)
+			chip.light:SetVertexColor(0.45, 0.45, 0.47, 1)
+		end
+	end
+end
+-- Placed in the band between the Preview list and Guides: one that'd reach Guides is hidden.
+local function PlaceChips(stage)
+	local chips = stage.lookDChips
+	if not chips then return end
+	local right = (stage:GetWidth() or 0) - 90
+	local x = 6 + LIST_W + 12
+	for _, chip in ipairs(chips) do
+		chip:ClearAllPoints()
+		local fits = chip.shownHere and x + chip:GetWidth() <= right
+		if fits then
+			chip:SetPoint("BOTTOMLEFT", stage, "BOTTOMLEFT", x, 7)
+			x = x + chip:GetWidth() + 6
+		end
+		chip:SetShown(fits and true or false)
+	end
+end
+ns.LookDPlaceChips = PlaceChips
+function ns.LookDChips(stage, frameId)
+	local ids = STAGE_CHIPS[frameId]
+	if not (stage and stage.lookD and ids and ns.PlateQuickWrites and ns.RoundBox) or stage.lookDChips then return end
+	local Studio = ns.Studio
+	stage.lookDChips = {}
+	for _, id in ipairs(ids) do
+		local sw
+		for _, each in ipairs(ns.PLATE_QUICK_SWITCHES or {}) do if each.id == id then sw = each end end
+		if sw then
+			local chip = CreateFrame("Button", nil, stage)
+			chip:SetFrameLevel(stage:GetFrameLevel() + 45)
+			chip.id, chip.zoomSkip = id, true
+			chip:SetHeight(24)
+			chip.light = chip:CreateTexture(nil, "OVERLAY")
+			chip.light:SetTexture("Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\ActionRoundMask")
+			chip.light:SetSize(8, 8)
+			chip.light:SetPoint("LEFT", 9, 0)
+			chip.text = chip:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+			chip.text:SetPoint("LEFT", chip.light, "RIGHT", 6, 0)
+			chip.text:SetText(sw.label)
+			chip.text.searchSkip = true
+			chip:SetWidth(math.ceil(chip.text:GetStringWidth()) + 33)
+			chip.shownHere = not ns.PlateQuickShown or ns.PlateQuickShown(id)
+			chip:SetScript("OnClick", function(self)
+				local writes = ns.PlateQuickWrites(id, not self.on)
+				local f = Studio and Studio.frames and Studio.frames.platequick
+				if Studio and Studio.Apply and f then
+					Studio.Apply(f, sw.label, writes)
+				else
+					for _, w in ipairs(writes or {}) do ns.StyleKeyPut(w[1], w[2]) end
+				end
+				if stage.Refresh then ns.Guard(stage.Refresh, stage) end
+				PaintChips(stage)
+			end)
+			chip:SetScript("OnEnter", function(self)
+				self.over = true
+				PaintChips(stage)
+				GameTooltip:SetOwner(self, "ANCHOR_TOP")
+				GameTooltip:SetText(sw.label, 1, 0.82, 0)
+				if sw.tip then GameTooltip:AddLine(sw.tip, 1, 1, 1, true) end
+				GameTooltip:AddLine(ns.L["One of the Quick tab's switches."], 0.6, 0.6, 0.6, true)
+				GameTooltip:Show()
+			end)
+			chip:SetScript("OnLeave", function(self)
+				self.over = nil
+				PaintChips(stage)
+				GameTooltip:Hide()
+			end)
+			stage.lookDChips[#stage.lookDChips + 1] = chip
+		end
+	end
+	chipStages[#chipStages + 1] = stage
+	stage:HookScript("OnShow", function(self)
+		PlaceChips(self)
+		PaintChips(self)
+	end)
+	stage:HookScript("OnSizeChanged", PlaceChips)
+	PlaceChips(stage)
+	PaintChips(stage)
+	-- (Flipped elsewhere, the Quick tab's or a theme: the shown stages painted again.)
+	if not chipsHeard and Studio and Studio.OnChange then
+		chipsHeard = true
+		Studio.OnChange(function()
+			for _, each in ipairs(chipStages) do
+				if each:IsVisible() then PaintChips(each) end
+			end
+		end)
+	end
+end
+
 -- A thin soft line round a preview's rectangle (the Nameplate tabs' stages, the user 2026-11-26:
 -- "try adding a thin line around the preview rectangle. soft color"). Once per frame.
 function ns.SoftEdge(frame)
-	if not frame or frame.softEdge then return end
+	if not frame or frame.softEdge or frame.lookD then return end -- (look D's stage: rounded, its own edge)
 	frame.softEdge = {}
 	-- (on a frame of its own over the preview: on the preview itself, the stage's backdrop, a
 	-- child's, covered it)
@@ -1248,8 +1447,10 @@ local SHOW_IN_TABS = {
 		-- (Which plates show auras, and where they sit: the game's own settings held while picked, and
 		-- ours. PlateQuickPage.lua's CreatePlateAurasPage, 2026-12-10.)
 		{ "Auras", "Nameplate Auras", "Which plates show buffs and debuffs, and where they sit." },
-		{ "Smart", "Nameplate Marks", "Rows that mark and color plates, like your target, focus and aggro." },
+		-- (Cast Bars before Smart, the look D plan the user OK'd 2026-12-11: the parts of a plate first,
+		-- then Smart's rows over them all.)
 		{ "Cast Bars", "Cast Bar Style", "How the nameplates' cast bars look." },
+		{ "Smart", "Nameplate Marks", "Rows that mark and color plates, like your target, focus and aggro." },
 	},
 	names = {
 		{ "Show", "Nameplate Names", "CineMode hides names over heads: pick which show, and when." },

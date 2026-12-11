@@ -4,6 +4,8 @@ local L = ns.L
 -- (The disc behind the pages' "?" help icons, soft-edged at its size: Media/make_help_disc.py.
 -- On ns, not a local: this file is near Lua's 200-local cap.)
 ns.HELP_DISC = "Interface\\AddOns\\" .. (...) .. "\\Textures\\HelpDisc"
+-- (Our textures' folder, for art named by the pages: the section bar's icons and dots, FolderTabs.)
+ns.TEXTURES = "Interface\\AddOns\\" .. (...) .. "\\Textures\\"
 
 -- Each page is a canvas (registered with the Settings panel) holding a scroll
 -- frame; the panel/extrasPanel variables are the scrolling content
@@ -12483,6 +12485,23 @@ function ns.FolderTabs(parent, list, onClick, width, maxWidth, onRightClick)
 		PANEL_BG, EDGE = { 0, 0, 0, 0 }, { 0, 0, 0, 0 }
 		TAB_GAP = 6
 	end
+	-- (Look D, 2026-12-11: the pills one segmented bar across the page, the user's "the buttons have no life
+	-- to them": a rounded ground under them all, each the same width with its icon (each.icon) and a gold
+	-- dot while its page holds changes of yours (each.changed()); the picked one a warm fill. Nameplate
+	-- Style's sections. Made once; painted again on a pick, a hover or a change, never per frame.)
+	local SEG_H, SEG_PAD = 30, 4
+	local segBar
+	if pills then
+		segBar = CreateFrame("Frame", nil, parent)
+		segBar:SetFrameLevel(parent:GetFrameLevel() + 1)
+		segBar.searchSkip, segBar.zoomSkip = true, true
+		ns.RoundBox(segBar, C.GROUND, C.EDGE, 10)
+	end
+	local SEG_FILL, SEG_EDGE, CLEAR = { 0.23, 0.19, 0.08 }, { 1, 0.82, 0, 0.35 }, { 0, 0, 0, 0 }
+	if segBar then
+		list.allIcons = #list > 0
+		for _, each in ipairs(list) do if not each.icon then list.allIcons = false end end
+	end
 	local panel = CreateFrame("Frame", nil, parent)
 	panel:SetFrameLevel(parent:GetFrameLevel()) -- (under the settings on it)
 	-- (A framed box around the tab's settings: what's in it must stay in it,
@@ -12530,15 +12549,20 @@ function ns.FolderTabs(parent, list, onClick, width, maxWidth, onRightClick)
 	panel:HookScript("OnShow", EdgeThickness)
 	local function PaintTab(tab, on)
 		if pills then
-			-- (One height for all; the picked one gold, one under the mouse a shade lighter.)
-			tab:SetHeight(TAB_H + 4)
+			-- (One height for all, inside the bar: the picked one a warm fill, one under the mouse a shade
+			-- lighter, the rest clear on the bar's ground.)
+			tab:SetHeight(SEG_H)
+			tab:SetFrameLevel(segBar:GetFrameLevel() + 1)
 			local over = tab:IsMouseOver() and not on
-			ns.RoundBox(tab, on and C.PICK or over and C.HOVER or C.RAISED, on and C.PICK_EDGE or over and C.HOVER_EDGE or C.EDGE, 6)
+			ns.RoundBox(tab, on and SEG_FILL or over and C.HOVER or CLEAR, on and SEG_EDGE or CLEAR, 8)
 			local r, g, b = C.SOFT[1], C.SOFT[2], C.SOFT[3]
-			if on then r, g, b = C.GOLD[1], C.GOLD[2], C.GOLD[3] end
+			if on or over then r, g, b = C.GOLD[1], C.GOLD[2], C.GOLD[3] end
+			if over and not on then r, g, b = 1, 1, 1 end
 			if tab.IsOff and tab.IsOff() then r, g, b = 0.45, 0.45, 0.45 end
 			tab.label:SetTextColor(r, g, b)
 			tab.label:SetVertexColor(r, g, b)
+			if tab.icon then tab.icon:SetVertexColor(r, g, b) end
+			if tab.dot then tab.dot:SetShown(tab.dotOn or false) end -- (worked out by Dots: a hover only paints)
 			return
 		end
 		tab:SetHeight(on and TAB_H + 4 or TAB_H)
@@ -12569,6 +12593,26 @@ function ns.FolderTabs(parent, list, onClick, width, maxWidth, onRightClick)
 		tab:SetFontString(tab.label)
 		tab:SetText(each[1])
 		tab:SetSize(width or math.max(40, math.ceil(tab.label:GetStringWidth()) + 12), TAB_H)
+		if pills then
+			-- (Its icon left of its name, the two centered together; its dot after the name.)
+			if each.icon then
+				tab.icon = tab:CreateTexture(nil, "ARTWORK")
+				tab.icon:SetTexture(each.icon)
+				tab.icon:SetSize(14, 14)
+				tab.icon:SetPoint("RIGHT", tab.label, "LEFT", -6, 0)
+				tab.label:ClearAllPoints()
+				tab.label:SetPoint("CENTER", 10, 0)
+			end
+			if each.changed then
+				tab.Changed = each.changed
+				tab.dot = tab:CreateTexture(nil, "OVERLAY")
+				tab.dot:SetTexture(ns.TEXTURES .. "ActionRoundMask")
+				tab.dot:SetVertexColor(C.GOLD[1], C.GOLD[2], C.GOLD[3])
+				tab.dot:SetSize(6, 6)
+				tab.dot:SetPoint("LEFT", tab.label, "RIGHT", 5, 0)
+				tab.dot:Hide()
+			end
+		end
 		if not pills then
 		tab.bg = tab:CreateTexture(nil, "BACKGROUND")
 		tab.bg:SetAllPoints()
@@ -12659,6 +12703,49 @@ function ns.FolderTabs(parent, list, onClick, width, maxWidth, onRightClick)
 	-- fit (tab.row: its row's number).
 	local rows
 	local function Rows()
+		-- (Look D's bar: one row, each tab an equal share of the bar's width (the page's, less its margins),
+		-- at least its words and icon wide. Measured again each time it's laid out.)
+		if segBar then
+			local shown, need = 0, 0
+			for _, tab in ipairs(tabs) do
+				if tab:IsShown() then
+					shown = shown + 1
+					need = math.max(need, math.ceil(tab.label:GetStringWidth()) + (tab.icon and 20 or 0) + (tab.dot and 11 or 0) + 16)
+				end
+			end
+			local room = (parent:GetWidth() or 0) - 16
+			local each = shown > 0 and math.floor((room - 2 * SEG_PAD - (shown - 1) * 2) / shown) or 0
+			-- (Too narrow for every name (a small window, a long language): the icons alone, centered, each name
+			-- on its tip. Never cut, never past the bar.)
+			local iconsOnly = room > 0 and each < need and list.allIcons or false
+			if not iconsOnly then each = math.max(each, need) end
+			rows = { {} }
+			for _, tab in ipairs(tabs) do
+				if tab:IsShown() then
+					tab.label:SetAlpha(iconsOnly and 0 or 1)
+					if tab.icon then
+						tab.icon:ClearAllPoints()
+						if iconsOnly then
+							tab.icon:SetPoint("CENTER", -2, 0)
+						else
+							tab.icon:SetPoint("RIGHT", tab.label, "LEFT", -6, 0)
+						end
+					end
+					if tab.dot then
+						tab.dot:ClearAllPoints()
+						if iconsOnly then
+							tab.dot:SetPoint("LEFT", tab.icon, "RIGHT", 4, 0)
+						else
+							tab.dot:SetPoint("LEFT", tab.label, "RIGHT", 5, 0)
+						end
+					end
+					tab:SetWidth(each)
+					tab.row = 1
+					rows[1][#rows[1] + 1] = tab
+				end
+			end
+			return
+		end
 		-- (Fitted to their text: measured again each time, and when they'd
 		-- run past maxWidth their padding shrinks first, so they keep to one
 		-- row while the words fit.)
@@ -12703,6 +12790,25 @@ function ns.FolderTabs(parent, list, onClick, width, maxWidth, onRightClick)
 		tabs.picked = picked
 		if ns.FavoriteStarsPaint then ns.FavoriteStarsPaint() end -- (Favorites.lua: where you are changed)
 		Rows()
+		if segBar then
+			-- (Look D's bar: the tabs in a row inside its ground, from the base's top left.)
+			local x = 8 + SEG_PAD
+			for _, tab in ipairs(rows[1]) do
+				tab:ClearAllPoints()
+				tab:SetPoint("BOTTOMLEFT", base, "TOPLEFT", x, SEG_PAD)
+				x = x + tab:GetWidth() + 2
+			end
+			segBar:ClearAllPoints()
+			segBar:SetPoint("BOTTOMLEFT", base, "TOPLEFT", 8, 0)
+			segBar:SetSize(math.max(1, x - 2 + SEG_PAD - 8), SEG_H + 2 * SEG_PAD)
+			tabs.height = SEG_H + 2 * SEG_PAD
+			if tabs.Repaint then tabs.Repaint() else
+				for i, tab in ipairs(tabs) do PaintTab(tab, i == picked) end
+			end
+			topLeft:Hide()
+			topRight:Hide()
+			return
+		end
 		tabs.height = #rows * (TAB_H + 4) -- (how high they reach now: their rows can change as they're measured again)
 		-- (The picked one's row at the bottom, the rest above it in order.
 		-- Each row up clears the picked tab's extra height.)
@@ -12746,6 +12852,23 @@ function ns.FolderTabs(parent, list, onClick, width, maxWidth, onRightClick)
 		topRight:SetShown(open)
 	end
 	Show(1)
+	if segBar then
+		-- (Laid out again as the page's width changes: made before it has one. A repaint for its dots,
+		-- tabs.Repaint, called on a change: StylePages.lua.)
+		parent:HookScript("OnSizeChanged", function() if tabs.picked then Show(tabs.picked) end end)
+		function tabs.Repaint()
+			for i, tab in ipairs(tabs) do
+				if tab.Changed then
+					local ok, mine = pcall(tab.Changed)
+					tab.dotOn = ok and mine and true or false
+				end
+				PaintTab(tab, i == tabs.picked)
+			end
+		end
+		-- (Its dots asked again each time the page shows: a change made on another page.)
+		segBar:SetScript("OnShow", function() if tabs.picked then tabs.Repaint() end end)
+		tabs.segBar = segBar -- (the tests and the Menu Lab read it)
+	end
 	-- (Every row of tabs, its lit one (tabs.picked) and what a click on one
 	-- does: a favorite keeps the tab open in each row shown and clicks them
 	-- open again, Favorites.lua.)

@@ -767,7 +767,11 @@ function ns.CreatePlateLayoutPage(kit)
 	-- pop-out button.)
 	-- (On the Preview list itself, not at a guessed height: there it sat a gap above it, the user
 	-- 2026-11-26 "guides should sit above dropdown".)
-	if holder.unitDropdown then
+	-- (Look D, 2026-12-11: at the stage's bottom right as every Nameplate tab's (PlateRowLook.lua's
+	-- PlaceGuides); run q38f0's shot had it alone over the Preview list at the left.)
+	if holder.lookD then
+		guideBox:SetPoint("BOTTOMRIGHT", overlay, "BOTTOMRIGHT", -8, 7)
+	elseif holder.unitDropdown then
 		guideBox:SetPoint("BOTTOMLEFT", holder.unitDropdown, "TOPLEFT", 0, 4)
 	else
 		guideBox:SetPoint("BOTTOMLEFT", overlay, "BOTTOMLEFT", 6, (holder.plateLift or 38) + 3)
