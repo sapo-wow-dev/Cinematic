@@ -301,6 +301,103 @@ local function Steady(r, label, frame, plateOf)
 	r:Verdict(still, label .. ": the preview holds still (" .. table.concat(words, ", ") .. ")")
 end
 
+-- A sticky preview held as you scroll (StylePages.lua's PinSpot, 2026-12-11:
+-- since the path bar, 2026-12-05, no Style page held at all, 44 px over the
+-- page): held, at a size you can see (0.3 or more), its card right under the
+-- hub's top line inside the page's view, the preview inside its card, no
+-- page frame drawn over the card, and the page's room left at the card's
+-- height (the rows under it start at its bottom edge). Shared with Heal
+-- Vision's hvpreview scroll step (Dev/HealAurasTest.lua).
+function ns.DevPinHeld(r, preview, label)
+	local pin = preview and preview.pin
+	if not pin then return r:Fail(label .. ": no sticky pin on its preview") end
+	r:Verdict(pin.target == true and pin.on == true and pin.t == 1, ("%s: held (target %s, on %s, t %s)"):format(label,
+		tostring(pin.target), tostring(pin.on), tostring(pin.t)))
+	if not pin.on then return end
+	local scale, _, _, over = ns.StylePinSpot(preview)
+	r:Verdict(scale and scale >= 0.3 and math.abs(preview:GetScale() - scale) < 0.01,
+		("%s: at %.2f (0.3 or more), its scale %.2f, %s"):format(label, scale or -1, preview:GetScale(),
+		over and "over the page's view" or "in the hub's corner"))
+	local function Box(f)
+		local s, l, b, w, h = f:GetEffectiveScale(), f:GetRect()
+		if not (l and w) then return end
+		return l * s, (l + w) * s, b * s, (b + h) * s
+	end
+	local bl, br, bb, bt = Box(pin.band)
+	local vl, vr, vb, vt = Box(pin.scroll)
+	local pl, pr, pb, pt = Box(preview)
+	if not (bl and vl and pl) then return r:Fail(label .. ": no rect for the card, view or preview") end
+	r:Verdict(pin.band:IsVisible() and pin.band:GetAlpha() > 0.99, label .. ": its card shown")
+	if over then
+		r:Verdict(math.abs(bt - vt) <= 1 and bl >= vl - 1 and br <= vr + 1 and bb >= vb,
+			("%s: its card at the view's top, inside it (card %d-%d x %d-%d, view %d-%d x %d-%d)"):format(label,
+			bl, br, bb, bt, vl, vr, vb, vt))
+	end
+	r:Verdict(pl >= bl - 1 and pr <= br + 1 and pb >= bb - 1 and pt <= bt + 1,
+		("%s: the preview inside its card (%d-%d x %d-%d in %d-%d x %d-%d)"):format(label, pl, pr, pb, pt, bl, br, bb, bt))
+	-- (Nothing on the page drawn over the card: every shown frame crossing it
+	-- lower, or in a lower strata.)
+	local STRATA = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6,
+		FULLSCREEN_DIALOG = 7, TOOLTIP = 8 }
+	local bandStrata, bandLevel = STRATA[pin.band:GetFrameStrata()] or 3, pin.band:GetFrameLevel()
+	local above, checked = {}, 0
+	local function Walk(f, depth)
+		if depth > 30 or not f:IsVisible() then return end
+		local l, rr, b, t = Box(f)
+		if l and math.min(rr, br) - math.max(l, bl) > 2 and math.min(t, bt) - math.max(b, bb) > 2 then
+			checked = checked + 1
+			local st = STRATA[f:GetFrameStrata()] or 3
+			if st > bandStrata or (st == bandStrata and f:GetFrameLevel() >= bandLevel) then
+				if #above < 5 then
+					above[#above + 1] = ("%s %s level %d"):format(f:GetObjectType(), tostring(f:GetName()), f:GetFrameLevel())
+				end
+			end
+		end
+		for _, child in ipairs({ f:GetChildren() }) do Walk(child, depth + 1) end
+	end
+	local child = pin.scroll:GetScrollChild()
+	if child then pcall(Walk, child, 0) end
+	r:Verdict(#above == 0, ("%s: no page frame over its card (%d crossing it, card level %d): %s"):format(label,
+		checked, bandLevel, #above > 0 and table.concat(above, "; ") or "none"))
+	local spot = preview.stackSpot
+	if over and spot and not spot.keepRoom then
+		r:Verdict(math.abs(spot:GetHeight() - pin.band:GetHeight()) <= 1,
+			("%s: its room on the page the card's height (%.0f, card %.0f): the rows start at its bottom"):format(label,
+			spot:GetHeight(), pin.band:GetHeight()))
+	end
+end
+
+-- Waits (up to 3 s) till no sticky preview is still on its way (StylePages.lua's
+-- ns.StickyPreviewMoving), then a frame more. Run qa33f: Personal Style's
+-- was at t 0.51 after a fixed 0.4 s wait (a heavy page, slow frames), a
+-- FAIL; it was back a moment later.
+function ns.DevPinSettled(r)
+	r:Sleep(0.1)
+	for _ = 1, 30 do
+		if not (ns.StickyPreviewMoving and ns.StickyPreviewMoving()) then break end
+		r:Sleep(0.1)
+	end
+	r:Sleep(0.05)
+end
+
+-- Back on its page once scrolled to the top again: not held, full size, in its
+-- spot, and the page as long as before (range: its scroll range before it was
+-- held). Run q7773 (2026-12-11): Unit Style's 149 came back 2090, the room
+-- closed twice over (the preview's OnSizeChanged and Place disagreeing).
+function ns.DevPinBack(r, preview, label, range)
+	local pin, spot = preview.pin, preview.stackSpot
+	if range and pin then
+		local now = pin.scroll:GetVerticalScrollRange() or 0
+		-- (1 px at most: run q7102 lost 1-3 px a hold on most pages, a drift, fixed
+		-- in StylePages.lua's SetRoom; shown to two decimals so a part-pixel shows.)
+		r:Verdict(math.abs(now - range) <= 1, ("%s: the page as long as before (scroll range %.2f, %.2f before)"):format(
+			label, now, range))
+	end
+	r:Verdict(pin and not pin.on and preview:GetScale() == 1 and spot and preview:GetParent() == pin.home
+		and math.abs((preview:GetTop() or 0) - (spot:GetTop() or 0)) <= 1,
+		("%s: back on its page (on %s, scale %.2f)"):format(label, tostring(pin and pin.on), preview:GetScale()))
+end
+
 ns.TestKit.Define({
 	name = "stylestudio",
 	key = "styleStudioTest",
@@ -342,22 +439,45 @@ ns.TestKit.Define({
 					seen[page] = true
 					r:Probe("open " .. page, ns.OpenOptions, page)
 					r:Sleep(0.3)
-					local preview
+					-- (A shown preview with no pin is a FAIL, not "none showing": run
+					-- q7377 passed while Nameplate Quick/Auras/Layout/Cast Bar showed
+					-- previews with no pin, the "Nameplates style redesign" session's
+					-- qe06e, 2026-12-11. Popped out: none expected.)
+					local preview, unpinned
 					for _, each in ipairs(ns.STYLE_PREVIEWS or {}) do
-						if each:IsVisible() and each.pin then preview = each end
+						if each:IsVisible() then
+							if each.pin then preview = each else unpinned = each end
+						end
 					end
-					if not preview then
+					if unpinned and not preview and ns.StylePreviewDebug() ~= unpinned then
+						r:Fail(("%s: a preview shows but has no sticky pin (stackSpot %s, in a scroll view %s)"):format(page,
+							tostring(unpinned.stackSpot ~= nil), tostring(unpinned.stackSpot and unpinned.stackSpot:GetParent()
+							and unpinned.stackSpot:GetParent():GetObjectType())))
+					elseif not preview then
 						r:Log(page .. ": no preview showing (its page off, or none)")
 					else
 						local scroll = preview.pin.scroll
 						local range = scroll:GetVerticalScrollRange() or 0
 						scroll:SetVerticalScroll(math.min(range, 400))
-						r:Sleep(0.4)
-						r:Verdict(range < 60 or preview.pin.target == true,
-							("%s: preview held at the top, scrolled %d of %d"):format(page, math.min(range, 400), range))
-						if not shot and range >= 60 then r:Shot(page .. " scrolled") shot = true end
+						ns.DevPinSettled(r)
+						-- (Held where it fits, 2026-12-11: under the hub's top line, over
+						-- the page's view; ns.DevPinHeld checks where and how big. Held
+						-- exactly when its spot's gone past the view's top: run qa33f,
+						-- Nameplate Auras scrolled 61, its spot still in view, read as a
+						-- FAIL by the old "scrolls 60 or more" guess.)
+						local spotTop, viewTop = preview.stackSpot:GetTop(), scroll:GetTop()
+						local past = spotTop and viewTop and spotTop > viewTop + 1
+						if not past then
+							r:Verdict(not preview.pin.on, ("%s: scrolls %d, its spot still in view (%s over its top): not held (on %s)")
+								:format(page, range, spotTop and viewTop and ("%.0f"):format(spotTop - viewTop) or "?",
+								tostring(preview.pin.on)))
+						else
+							ns.DevPinHeld(r, preview, ("%s (scrolled %d of %d)"):format(page, math.min(range, 400), range))
+							if not shot then r:Shot(page .. " scrolled", { behind = SettingsPanel }) shot = true end
+						end
 						scroll:SetVerticalScroll(0)
-						r:Sleep(0.2)
+						ns.DevPinSettled(r)
+						if past then ns.DevPinBack(r, preview, page, range) end
 					end
 				end
 			end

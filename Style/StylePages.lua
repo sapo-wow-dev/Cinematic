@@ -1814,14 +1814,54 @@ local function PinParts(preview)
 	return pin
 end
 
--- How small it goes in the hub's corner: what fits over the page's view,
--- left of the search box.
-local function CornerScale(preview, pin)
-	local hub, viewTop = pin.hub, pin.scroll:GetTop()
-	local hubTop, hubLeft, searchLeft = hub:GetTop(), hub:GetLeft(), hub.hubSearch:GetLeft()
-	local roomH = (hubTop and viewTop) and hubTop - viewTop - STICKY_PAD * 2 - 4 - STICKY_BAR or 0
-	local roomW = (searchLeft and hubLeft) and searchLeft - hubLeft - STICKY_PAD * 4 or 0
-	return math.min(1, roomH / math.max(preview:GetHeight(), 1), roomW / math.max(preview:GetWidth(), 1))
+-- Where it's held and how small: its scale, then its card's top left from
+-- the hub's (the preview inside it, STICKY_PAD * 2 in and STICKY_PAD down).
+-- The hub's corner, over its icons, left of the search box, when there's a
+-- usable room there (PIN_CORNER_MIN). Else right under the hub's top line,
+-- over the top of the page's view, the settings scrolling under it, at half
+-- size or less, no more than PIN_VIEW of the view's height (2026-12-11, the
+-- user's pick: since the path bar, 2026-12-05, the hub had 44 px over the
+-- page, a 244 tall preview 0.06 there, and no Style page held at all).
+-- Cost: a few GetTop/GetLeft reads, no garbage; per scroll event and per
+-- frame of its 0.22 s move, as CornerScale was.
+local PIN_CORNER_MIN, PIN_MAX, PIN_VIEW = 0.25, 0.5, 0.4
+local function PinSpot(preview, pin)
+	local hub, scroll = pin.hub, pin.scroll
+	local hubTop, hubLeft, viewTop, viewLeft = hub:GetTop(), hub:GetLeft(), scroll:GetTop(), scroll:GetLeft()
+	if not (hubTop and hubLeft and viewTop and viewLeft) then return 0, 0, -STICKY_PAD end
+	local w, h = math.max(preview:GetWidth(), 1), math.max(preview:GetHeight(), 1)
+	local searchLeft = hub.hubSearch:GetLeft()
+	local corner = math.min(1, (hubTop - viewTop - STICKY_PAD * 2 - 4 - STICKY_BAR) / h,
+		searchLeft and (searchLeft - hubLeft - STICKY_PAD * 4) / w or 0)
+	if corner >= PIN_CORNER_MIN then return corner, 0, -STICKY_PAD end
+	local s = math.min(PIN_MAX, ((scroll:GetHeight() or 0) * PIN_VIEW - STICKY_PAD - 4 - STICKY_BAR) / h,
+		((scroll:GetWidth() or 0) - STICKY_PAD * 4) / w)
+	return s, viewLeft - hubLeft, viewTop - hubTop, true
+end
+-- Its spot's room on the page at e (0: on its page, 1: held), for a preview
+-- height tall. Held over the page's view it closes to its card's height, not
+-- to nothing, so the settings under it come up to the card's bottom edge, not
+-- in under it; in the hub's corner, to nothing. One answer for Place and the
+-- preview's OnSizeChanged (scale, under: PinSpot's, when already read).
+local function HeldRoom(preview, pin, height, e, scale, under)
+	if scale == nil then
+		local s, _, _, u = PinSpot(preview, pin)
+		scale, under = s, u
+	end
+	local keep = under and height * scale + STICKY_PAD + 4 + STICKY_BAR or 1
+	return math.max(1, height + (keep - height) * e)
+end
+-- (The tests' and /cine debug's: its scale, card spot, and under = held over the page's view.)
+function ns.StylePinSpot(preview)
+	if preview and preview.pin then return PinSpot(preview, preview.pin) end
+end
+
+-- Its card at x, y from the hub's top left, as wide as the preview at scale s.
+local function PlaceBand(pin, x, y, width)
+	local band = pin.band
+	band:ClearAllPoints()
+	band:SetPoint("TOPLEFT", pin.hub, "TOPLEFT", x, y)
+	band:SetWidth(width + STICKY_PAD * 4)
 end
 
 -- Its move between its page and the hub's corner, eased (2026-11-17): it
@@ -1839,7 +1879,14 @@ local function SetRoom(pin, spot, height)
 	local before = spot:GetHeight()
 	spot:SetHeight(height)
 	local child = pin.scroll:GetScrollChild()
-	if child and math.abs(height - before) > 0.01 then
+	if not child then return end
+	-- (From the page's length as it was lifted (Lift: childBase, spotBase), not
+	-- added up a step at a time: the spot's height reads back rounded, and the
+	-- steps lost a pixel or three each hold, run q7102 2026-12-11, Action
+	-- Style's 127 came back 124.)
+	if pin.childBase then
+		child:SetHeight(math.max(1, pin.childBase + height - pin.spotBase))
+	elseif math.abs(height - before) > 0.01 then
 		child:SetHeight(math.max(1, child:GetHeight() + height - before))
 	end
 end
@@ -1848,6 +1895,8 @@ end
 -- the page, from its spot while it's away.
 local function Lift(preview, pin)
 	local spot = preview.stackSpot
+	local child = pin.scroll:GetScrollChild()
+	pin.childBase, pin.spotBase = child and child:GetHeight(), spot:GetHeight()
 	pin.moved = Repoint(spot:GetParent(), preview, spot)
 	preview:SetParent(pin.hub)
 	pin.raise = pin.hub:GetFrameLevel() + PIN_RAISE - preview:GetFrameLevel()
@@ -1867,7 +1916,7 @@ local function Drop(preview, pin)
 	Repoint(spot:GetParent(), spot, preview, pin.moved)
 	SetRoom(pin, spot, preview:GetHeight())
 	if pin.floor then pin.floor:Hide() end -- (a short page's: its room's back)
-	pin.moved, pin.on = nil, false
+	pin.moved, pin.on, pin.childBase, pin.spotBase = nil, false, nil, nil
 	if ns.PreviewTrace then ns.PreviewTrace("sticky drop", preview) end
 end
 
@@ -1877,14 +1926,16 @@ local function Place(preview, pin, e)
 	local spot, hub, band = preview.stackSpot, pin.hub, pin.band
 	local width, height = preview:GetWidth(), preview:GetHeight()
 	local sx, sy = (spot:GetLeft() or 0) - (hub:GetLeft() or 0), (spot:GetTop() or 0) - (hub:GetTop() or 0)
-	local s = 1 + (CornerScale(preview, pin) - 1) * e
-	local x, y = sx + (STICKY_PAD * 2 - sx) * e, sy + (-STICKY_PAD * 2 - sy) * e
+	local scale, bx, by, under = PinSpot(preview, pin)
+	local s = 1 + (scale - 1) * e
+	local px, py = bx + STICKY_PAD * 2, by - STICKY_PAD
+	local x, y = sx + (px - sx) * e, sy + (py - sy) * e
 	-- (Its offsets are in its own scale: where it goes the same on screen.)
 	preview:SetScale(s)
 	preview:ClearAllPoints()
 	preview:SetPoint("TOPLEFT", hub, "TOPLEFT", x / s, y / s)
-	SetRoom(pin, spot, math.max(1, height * (1 - e)))
-	band:SetWidth(width * s + STICKY_PAD * 4)
+	SetRoom(pin, spot, HeldRoom(preview, pin, height, e, scale, under))
+	PlaceBand(pin, bx, by, width * s)
 	band:SetHeight(height * s + STICKY_PAD + 4 + STICKY_BAR)
 	band:SetAlpha(e)
 end
@@ -1910,8 +1961,8 @@ UpdateSticky = function(preview, off, snap)
 	local spot, scroll, band, bar = preview.stackSpot, pin.scroll, pin.band, pin.bar
 	local spotTop, viewTop = spot:GetTop(), scroll:GetTop()
 	local over = (spotTop and viewTop) and spotTop - viewTop or 0
-	local can = not off and popped ~= preview and spot:IsVisible() and over > 0
-		and CornerScale(preview, pin) > 0.1
+	local scale, bx, by = PinSpot(preview, pin)
+	local can = not off and popped ~= preview and spot:IsVisible() and over > 0 and scale > 0.1
 	-- (A page too short to scroll past its spot once its room is gone:
 	-- closing the room would pull the scroll back up over its spot and put it
 	-- back. Asked of the page, not of where it's scrolled to: one scrolled
@@ -1962,7 +2013,7 @@ UpdateSticky = function(preview, off, snap)
 	SetIconCell(bar.glyph, pin.on and "fold" or "unfold")
 	if not pin.on and can then
 		band:SetAlpha(1)
-		band:SetWidth(preview:GetWidth() * CornerScale(preview, pin) + STICKY_PAD * 4)
+		PlaceBand(pin, bx, by, preview:GetWidth() * scale)
 		band:SetHeight(STICKY_BAR + 4)
 	end
 end
@@ -2382,7 +2433,13 @@ local function WidePreview(preview)
 	preview:HookScript("OnSizeChanged", function(self, width, height)
 		if popped ~= self then
 			local pin = self.pin
-			spot:SetSize(width, pin and pin.on and math.max(1, height * (1 - (pin.t or 0))) or height)
+			-- (Held: the room Place leaves (HeldRoom). Run q7773, 2026-12-11: this
+			-- still closed it to 1 px as the corner pin did, under SetRoom's
+			-- feet, so every move frame after added the card's height to the
+			-- page's length: Unit Style's scroll 149, then 2090.)
+			local t = pin and pin.on and pin.t or 0
+			spot:SetSize(width, pin and pin.on and not spot.keepRoom
+				and HeldRoom(self, pin, height, t * t * (3 - 2 * t)) or height)
 		end
 	end)
 	FitPreview(preview)
@@ -2633,12 +2690,22 @@ function ns.StylePopout(preview, _, title)
 	HoverControls(preview)
 	HideCaption(preview)
 	-- (Held at its page's top as you scroll: once it's on a page in view.)
-	preview:HookScript("OnShow", function(self)
-		HideCaption(self) -- (some pages write theirs after this)
+	-- (The pin made at once, not only a frame later: it reads parents only.
+	-- And made for one built as its page first shows, with no OnShow to come
+	-- (below): Nameplate Quick, Auras, Layout and Cast Bar Style's tabs, made
+	-- as they're opened, had none, the "Nameplates style redesign" session's
+	-- q073c, 2026-12-11. Cost: once per show, a walk up its parents.)
+	local function TryPin(self)
+		if not self.pin then PinParts(self) end
 		C_Timer.After(0, function()
 			if self:IsVisible() and PinParts(self) then UpdateSticky(self) end
 		end)
+	end
+	preview:HookScript("OnShow", function(self)
+		HideCaption(self) -- (some pages write theirs after this)
+		TryPin(self)
 	end)
+	if preview:IsVisible() then TryPin(preview) end
 	preview:HookScript("OnHide", function(self) UpdateSticky(self, true) end)
 	-- (Popped as its page shows once you've popped one out (stylePreviewOut);
 	-- a frame later, once the page is laid out and the preview fitted to it.)

@@ -398,6 +398,15 @@ local function Measure(canvas)
 		if frame.stackSpot then
 			local l, b, w, h = frame:GetRect()
 			local scale = frame:GetEffectiveScale() / math.max(root:GetEffectiveScale(), 0.01)
+			-- (One held over the top of the page's view, settled at its size there
+			-- (StylePages.lua's PinSpot, 2026-12-11: since the path bar there's no
+			-- room over the page): the rows scroll under it by design, not
+			-- counted. One held that size anywhere else, or bigger, still is.)
+			local pin = frame.pin
+			if pin and pin.on and pin.t == 1 and ns.StylePinSpot then
+				local want, _, _, over = ns.StylePinSpot(frame)
+				if over and math.abs((frame:GetScale() or 1) - want) < 0.01 then return end
+			end
 			if l and w and w > 0 and h > 0 then
 				previews[#previews + 1] = { frame = frame, l = l * scale, b = b * scale, r = (l + w) * scale, t = (b + h) * scale }
 			end

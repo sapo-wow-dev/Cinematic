@@ -542,7 +542,7 @@ ns.TestKit.Define({
 			ns.DevPinHeld(r, preview, "Heal Vision")
 			r:Shot("scrolled down: the preview held under the path bar", { behind = SettingsPanel })
 			ScrollTo(r, 0)
-			r:Sleep(0.5)
+			if ns.DevPinSettled then ns.DevPinSettled(r) else r:Sleep(0.5) end
 			ns.DevPinBack(r, preview, "Heal Vision", range)
 		end },
 		-- (Run 3: why no pin in qfb85 and qe400 (pin nil both times, the
