@@ -17,9 +17,10 @@
 --             10 s), CineMode on, 4 chat lines: 20 s watched, who set the
 --             chat's alpha counted; your Chat Skin back after
 --   layoutfade ControllerForever's menu closed, the bar's saved clash cleared,
---             Layout Opacity 50, CineMode on: 15 s for the clash finder to
---             name ControllerForever, 8 s more with no flicker, then CineMode
---             off 6 s; the bar's SetAlpha callers and hand-offs each time
+--             Layout Opacity 50, CineMode on: 15 s with no flicker and no
+--             clash needed (its support follows the bar's alpha; run 7 needed
+--             the clash finder), 8 s more, then CineMode off 6 s; the bar's
+--             SetAlpha callers and hand-offs each time
 --   back      your profile, Quality of Life and addon list back
 -- Into CinematicDB.cfFlickerTestLog.
 local _, ns = ...
@@ -262,6 +263,8 @@ local function Watch(r, label, seconds, prompt)
 		samples, moved, cineFlips, tostring(ns.IsCineModeOn and ns.IsCineModeOn())))
 	return bad, cineFlips
 end
+-- (Dev/ControllerForeverSupportTest.lua watches the same way.)
+ns.CFWatch, ns.CFWatchSetters = Watch, WatchSetters
 
 ns.TestKit.Define({
 	name = "cfflicker",
@@ -484,9 +487,18 @@ ns.TestKit.Define({
 			r:Log(("  first window: bar alpha now %.2f; flicker %s; SetAlpha by: %s"):format(bar:GetAlpha(),
 				#badFirst == 0 and "none" or table.concat(badFirst, ", "), #by > 0 and table.concat(by, ", ") or "none"))
 			r:Log(("  bar hand-offs %d; first calls: %s"):format(handoffs, table.concat(order, " ")))
+			-- (Run 7 needed the clash finder: 8 s of flicker, then the bar left to
+			-- ControllerForever. Support/ControllerForever.lua now follows the
+			-- bar's alpha from the start: no flicker, no clash, the bar faded.)
 			local named = (ns.db.clashesFound or {})[BAR]
-			r:Verdict(named == "ControllerForever", ("the clash finder named %s for the bar%s"):format(tostring(named),
+			r:Verdict(named == nil, ("no clash needed for the bar (%s named%s)"):format(tostring(named),
 				foundAfter and (", %.1f s after CineMode came on"):format(foundAfter) or ""))
+			r:Verdict(#badFirst == 0, "CineMode on, from the start: no flicker (" ..
+				(#badFirst == 0 and "none" or table.concat(badFirst, ", ")) .. ")")
+			local barSeen = bar:GetEffectiveAlpha()
+			r:Verdict(not ns.IsCineModeOn() or (type(barSeen) == "number" and barSeen < 0.05)
+				or not ns.IsFaded(bar), ("the bar faded by CineMode on top of its 50%% (seen %.2f, faded %s)"):format(
+				type(barSeen) == "number" and barSeen or -1, tostring(ns.IsFaded(bar))))
 			-- (Second window, CineMode still on: after the finder, no flicker.)
 			WatchSetters(BAR, true)
 			local badOn = Watch(r, "Layout Opacity 50, CineMode on, after the finder", 8)
@@ -496,8 +508,13 @@ ns.TestKit.Define({
 				#by1 > 0 and table.concat(by1, ", ") or "none"))
 			r:Log(("  bar hand-offs %d; first calls: %s"):format(handoffs1, table.concat(order1, " ")))
 			r:Shot("Layout Opacity 50, CineMode on, after the finder")
-			r:Verdict(#badOn == 0 and handoffs1 < 2, ("CineMode on after the finder: no flicker (%s), %d hand-offs on the bar"):format(
-				#badOn == 0 and "none" or table.concat(badOn, ", "), handoffs1))
+			-- (Judged by what's drawn, not hand-offs: the support follows its
+			-- SetAlpha with a hook, ours inside its own call, so its 0.50 and
+			-- our 0.00 swap every time and the bar is never drawn between.
+			-- Run qf674: 209 hand-offs, no flicker, the bar at 0.00.)
+			local onAlpha = bar:GetAlpha()
+			r:Verdict(#badOn == 0 and onAlpha < 0.05, ("CineMode on after the finder: no flicker (%s), the bar at %.2f (%d hand-offs)"):format(
+				#badOn == 0 and "none" or table.concat(badOn, ", "), onAlpha, handoffs1))
 			CineOff(r)
 			WatchSetters("GamepadMainActionBarFrame", true)
 			local badOff = Watch(r, "Layout Opacity 50, CineMode off", 6)
@@ -505,8 +522,9 @@ ns.TestKit.Define({
 			r:Log(("  CineMode off: bar alpha now %.2f; SetAlpha by: %s"):format(bar:GetAlpha(),
 				#by2 > 0 and table.concat(by2, ", ") or "none"))
 			r:Log(("  bar hand-offs %d; first calls: %s"):format(handoffs2, table.concat(order2, " ")))
-			r:Verdict(#badOff == 0 and handoffs2 < 4, ("CineMode off: no flicker (%s), %d hand-offs on the bar"):format(
-				#badOff == 0 and "none" or table.concat(badOff, ", "), handoffs2))
+			local offAlpha = bar:GetAlpha()
+			r:Verdict(#badOff == 0 and math.abs(offAlpha - 0.5) < 0.05, ("CineMode off: no flicker (%s), the bar at its own %.2f (%d hand-offs)"):format(
+				#badOff == 0 and "none" or table.concat(badOff, ", "), offAlpha, handoffs2))
 			-- (Your Layout Opacity back now, not only at the end.)
 			local undo = CinematicDB.cfFlickerTestUndo
 			r:Log("put back: " .. tostring(PutBack({ cfBarOpacity = undo and undo.extra and undo.extra.cfBarOpacity })))

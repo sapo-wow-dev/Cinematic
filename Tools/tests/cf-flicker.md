@@ -114,3 +114,27 @@ Shot: the Conflicts picker ("Two versions of the same thing", Theirs / Ours,
 "Decide later") was open mid-screen over the game with CineMode on, worded
 "its own version of 1 things". The commit names a chat line, not a window.
 Not known: whether the picker opening here is meant.
+
+## Support build (Support/ControllerForever.lua), runs q9206 to q6c32, 2026-12-10/11
+
+- qf674 (cfflicker layoutfade on the support): the player's case FIXED with no
+  clash: no flicker from the first second, bar 0.00 with CineMode on, its own
+  0.50 off. Two hand-off verdicts failed: hand-offs are inside its own
+  SetAlpha call (our hook), never drawn. Verdicts now judge what's drawn.
+- q8b7e (cfsupport): Show on Press 50%, Chat Skin, talk box all PASS.
+- q9206 / q6dd5 (addon kit): stance chip and bag counter NOT COVERED (groups
+  "stance"/"bags" don't exist: now "bars"); 10 post-hooks declared. q6dd5: 0 FAIL.
+- q4441, q8576: "its buttons stay at 0 after a login with our row hidden" -
+  a WRONG reading. q6c32's probe: it keeps LB, RB, L3, R3, ST, SE at 0 itself
+  (its Layout fade at 1, no row of ours on them); the missing-buffs row is at
+  its own 0 too. The fix built on that reading (its Layout look forced while we
+  fade) was taken out: it would have brought those buttons up.
+
+### Reevaluation at run 7
+
+Wasted: q4441 and q8576 (2 runs) judged buttons by "the first shown
+shoulder" and a frame's alpha without asking whose it was. Should have been
+one run with the Probe line (its state + ours per frame) from the start.
+Changed: Probe() logs both sides on every judged frame; the veil and rows
+checks judge only frames it has up by its own write. Next: one confirming
+run of cfsupport (rows veil afterveil), then stop.

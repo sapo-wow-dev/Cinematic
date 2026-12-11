@@ -17667,6 +17667,12 @@ function ns.FadeWithRow(rowKey, group, names, own, hook)
 			row = item
 		end
 	end
+	-- (A group that isn't one fades nothing, silently: kept for the checks.
+	-- Run q9206: Controller Forever's stance chip given "stance", not "bars".)
+	if group and not FRAME_GROUPS[group] and not personalPower.GROUPS[group] then
+		ns.fadeGroupMisses = ns.fadeGroupMisses or {}
+		table.insert(ns.fadeGroupMisses, rowKey .. " / " .. tostring(group))
+	end
 	for _, name in ipairs(names) do
 		if group and FRAME_GROUPS[group] then AddName(FRAME_GROUPS[group], name) end
 		if group and personalPower.GROUPS[group] then personalPower.addonNames[name] = true end

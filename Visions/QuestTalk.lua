@@ -314,6 +314,10 @@ end
 -- opening at all needs no check: ours only open over an open window.
 local competed = {}
 local function Competing(frame)
+	-- (An addon whose own talk box has every conversation, hiding the game's
+	-- windows in a way we can't see: Controller Forever's, with an animation.
+	-- Asked as a window opens or is listed, not each frame.)
+	if ns.FeatureYieldedTo("questTalk") then return true end
 	return ns.db and Setting("questTalkFade") and (TuckedAway(frame) or competed[frame] == true) or false
 end
 
