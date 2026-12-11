@@ -35,7 +35,18 @@
 --  11 defaults (/cine debug zonecard 11) Card Vision on, Discovered and Zone
 --              at their defaults (on since 2026-12-09): the game's own yellow
 --              "Discovered:" line goes for our card (PASS/FAIL)
--- The places in 3-6 and 11 are made up ("Cinematic Test Glade 1"...), so nothing of
+--  12-16 the 2026-12-11 audit's five fixes, hands off, no walking (queue them
+--         as /cine debug zonecard 12 13 14 15 16):
+--  12 again    a "Discovered:" line for a place had with its card: no card,
+--              the line goes; kept with no card: the line stays (PASS/FAIL)
+--  13 keeps    a line written just before a Discovered card stays (PASS/FAIL)
+--  14 linecame a new zone had before: its Zone card plays as its line comes
+--              (0.3 s), not at its 5 s wait's end (PASS/FAIL)
+--  15 waiting  Discovered's card waiting behind a Level up card: the game's
+--              line stays, then the card plays (PASS/FAIL)
+--  16 refused  the Zone card's Show in row says no here, then Cinematic
+--              stopped a moment: the game's own zone name shows (PASS/FAIL)
+-- The places in 3-6 and 11-16 are made up ("Cinematic Test Glade 1"...), so nothing of
 -- yours is counted as discovered. Into CinematicDB.zoneCardTestLog. Dev copy
 -- only.
 local _, ns = ...
@@ -90,6 +101,93 @@ local function Place()
 	return place
 end
 local function LineFor(place) return (ERR_ZONE_EXPLORED or "Discovered: %s"):format(place) end
+
+-- The game's yellow line written as the game writes it (our AddMessage hook
+-- hears it), then its UI_INFO_MESSAGE as our event handler would.
+local function WriteLine(text)
+	if MESSAGE and UIErrorsFrame.TryDisplayMessage then
+		UIErrorsFrame:TryDisplayMessage(MESSAGE, text, 1, 1, 0)
+	else
+		UIErrorsFrame:AddMessage(text, 1, 1, 0)
+	end
+	if ns.CardInfoLine then ns.CardInfoLine(text) end
+end
+-- A line on the game's line frame now: by its kind where the frame has that
+-- (retail), else by its words among the frame's shown lines (Forever has no
+-- GetFontStringByID: q527b).
+local function LineUp(text, kind)
+	local line = kind and UIErrorsFrame.GetFontStringByID and UIErrorsFrame:GetFontStringByID(kind)
+	if line then return ns.Flag(line:IsShown()) and line:GetText() == text end
+	for _, region in ipairs({ UIErrorsFrame:GetRegions() }) do
+		if region.GetObjectType and region:GetObjectType() == "FontString" and ns.Flag(region:IsShown())
+			and Plain(region:GetText()) and region:GetText() == text then
+			return true
+		end
+	end
+	return false
+end
+-- The game's zone frame shown on a made-up zone name, as its own
+-- ZONE_CHANGED_NEW_AREA shows it (the Zone card's hook hears it).
+local function ShowZoneName(name)
+	_G.ZoneTextString:SetText(name)
+	if _G.SubZoneTextString then _G.SubZoneTextString:SetText("") end
+	if _G.PVPInfoTextString then _G.PVPInfoTextString:SetText("") end
+	if FadingFrame_Show then FadingFrame_Show(_G.ZoneTextFrame) else _G.ZoneTextFrame:Show() end
+end
+-- The game's zone line on screen (not see-through: our hiding sets its alpha 0).
+local function ZoneNameUp()
+	local alpha = _G.ZoneTextString:GetAlpha()
+	return Plain(alpha) and alpha > 0.05
+end
+-- Every card off the screen, so a step starts clear.
+local function ClearCards(r)
+	for _ = 1, 3 do
+		local current = ns.Cards.Current()
+		if not current then return end
+		ns.Cards.Cut(current.id)
+		r:Sleep(1.5)
+	end
+end
+local function CardIs(id, name)
+	local card = ns.Cards.Current()
+	return card and card.id == id and card.name == name, ("%s \"%s\""):format(tostring(card and card.id),
+		tostring(card and card.name))
+end
+-- The game's zone lines back to where you are.
+local function ZoneLinesBack()
+	_G.ZoneTextString:SetText(GetZoneText and GetZoneText() or "")
+	if _G.SubZoneTextString then _G.SubZoneTextString:SetText(GetSubZoneText and GetSubZoneText() or "") end
+end
+-- Steps 12-16 (the 2026-12-11 audit's five fixes): Visions loaded, the
+-- cards' rows on, and Discovered's card allowed here and now.
+local function AuditReady(r)
+	if ns.ModuleLoaded and not ns.ModuleLoaded("visions") then
+		r:Skip("Visions aren't loaded (Load Visions off): no cards")
+		return false
+	end
+	local seen = ns.chardb and ns.chardb.cardSeen
+	if not seen then
+		r:Skip("no cardSeen kept for this character")
+		return false
+	end
+	seen.found = seen.found or {}
+	r:Set("cards", true)
+	r:Set("cardDiscoverOn", true)
+	r:Set("cardNewZoneOn", false)
+	r:Set("storyZoneCard", true)
+	r:Set("storyZoneGap", 0)
+	r:Set("storyZoneNotFlying", true)
+	local allowed, why = ns.CardAllowed("discover")
+	if not allowed then
+		r:Skip("no Discovered card can play here and now: " .. tostring(why))
+		return false
+	end
+	ClearCards(r)
+	-- (Earlier lines off the game's line frame: one still showing keeps it
+	-- from being cleared, OtherShowing.)
+	r:Sleep(3)
+	return true
+end
 
 -- The game's line arriving: DaylightUI's handlers (its own event runner),
 -- then ours, as the event reaches both.
@@ -672,6 +770,189 @@ ns.TestKit.Define({
 			end
 			r:Shot("defaults: our card, no game line", { behind = _G.CinematicCard })
 			if card then ns.Cards.Cut(card.id) end
+		end },
+		-- The 2026-12-11 audit's five fixes, steps 12-16, all hands off: made-up
+		-- places, the game's own line frame and zone frame.
+		-- 12 (d43364fb, card 2026-12-11-discover-again-line.md): a place kept as
+		-- "shown" gets the game's line again (after a /reload): no card, and the
+		-- line goes. A place kept with no card (true): no card, the line stays.
+		{ key = "again", title = "a line again: had with its card goes, kept with none stays",
+		proven = "zonecard run q0267 2026-12-11 (Forever): 4 PASS, the line gone / kept, shots checked",
+		run = function(r)
+			if not AuditReady(r) then return end
+			local seen = ns.chardb.cardSeen
+			local had, kept = Place(), Place()
+			seen.found[had], seen.found[kept] = "shown", true
+			local text = LineFor(had)
+			WriteLine(text)
+			r:Sleep(0.4)
+			local card, what = CardIs("discover", had)
+			r:Verdict(not card, "had with its card: no card again: " .. what)
+			r:Verdict(not LineUp(text, MESSAGE), "had with its card: the game's line gone")
+			r:Shot("had before: no line, no card", { behind = UIErrorsFrame })
+			r:Sleep(3) -- (that line's time on the frame over)
+			text = LineFor(kept)
+			WriteLine(text)
+			r:Sleep(0.4)
+			card, what = CardIs("discover", kept)
+			r:Verdict(not card, "kept with no card: no card now either: " .. what)
+			r:Verdict(LineUp(text, MESSAGE), "kept with no card: the game's line stays")
+			r:Shot("kept with no card: the game's line", { behind = UIErrorsFrame })
+			for _, place in ipairs({ had, kept }) do ns.ForgetDiscovered(place) end
+		end },
+		-- 13 (d4b48bc4, card 2026-12-11-discover-keeps-lines.md): another line
+		-- written just before a Discovered card: it stays (the card cleared the
+		-- whole frame a frame later).
+		{ key = "keeps", title = "a line just before a Discovered card stays", run = function(r)
+			if not AuditReady(r) then return end
+			local other = "Cinematic test: a line written just before"
+			UIErrorsFrame:AddMessage(other, 1, 1, 1)
+			r:Sleep(0.5)
+			local place = Place()
+			local text = LineFor(place)
+			WriteLine(text)
+			r:Sleep(0.4)
+			local card, what = CardIs("discover", place)
+			r:Verdict(card, "our Discovered card for it: " .. what)
+			-- (The old clear came a frame later: 0.4 s is well past it. The shot
+			-- at once: run q0267's, 2.5 s on, came after both lines had faded.)
+			r:Verdict(LineUp(other), "the line written just before still up")
+			r:Log("its own \"Discovered:\" line up: " .. tostring(LineUp(text, MESSAGE))
+				.. " (stays with another line showing: card 2026-12-10-discover-line-clear.md)")
+			r:Shot("the line before kept, our card", { behind = { UIErrorsFrame, _G.CinematicCard } })
+			ns.Cards.Cut("discover")
+			ns.ForgetDiscovered(place)
+		end },
+		-- 14 (91fc773d, card 2026-12-11-zone-card-line-came.md): a zone new
+		-- here, had before with its card: its Zone card waits for a
+		-- "Discovered:" line (5 s). The line comes 0.3 s on: it plays then.
+		{ key = "linecame", title = "a Zone card plays as a had-before line comes, not at 5 s",
+		proven = "zonecard run q0267 2026-12-11 (Forever): its Zone card at 0.3 s, 3 PASS, shot checked",
+		run = function(r)
+			if not AuditReady(r) then return end
+			local allowed, why = ns.CardAllowed("zone")
+			if not allowed then return r:Skip("no Zone card can play here and now: " .. tostring(why)) end
+			local place = Place()
+			ns.chardb.cardSeen.found[place] = "shown"
+			local started = GetTime()
+			ShowZoneName(place)
+			r:Sleep(0.3)
+			local text = LineFor(place)
+			WriteLine(text)
+			local at
+			for _ = 1, 70 do
+				if CardIs("zone", place) then at = GetTime() - started break end
+				r:Sleep(0.1)
+			end
+			r:Verdict(at ~= nil and at < 2, ("its Zone card %s"):format(at and ("at %.1f s"):format(at) or "never in 7 s"))
+			r:Verdict(not LineUp(text, MESSAGE), "the game's line for it gone (had with its card)")
+			r:Verdict(not ZoneNameUp(), "the game's zone name hidden under our card")
+			r:Shot("Zone card as the line came", { behind = { _G.CinematicCard, _G.ZoneTextFrame } })
+			ClearCards(r)
+			ns.ForgetDiscovered(place)
+			ZoneLinesBack()
+		end },
+		-- 15 (audit finding 2, card 2026-12-11-discover-wait-line.md): a
+		-- Discovered card that has to wait behind a bigger card (a Level up
+		-- card, as its Test shows it) leaves the game's line, and the place
+		-- isn't kept as shown; it plays once the bigger one's gone. (Held
+		-- through a fight: offline only, discoverwaitmatrix.lua.)
+		{ key = "waiting", title = "a Discovered card waiting behind a bigger one leaves the game's line",
+		proven = "zonecard run q0267 2026-12-11 (Forever): 4 PASS, the game's line beside Level up's card, shot checked",
+		run = function(r)
+			if not AuditReady(r) then return end
+			ns.Cards.Fire("levelUp", { name = "Cinematic Test Level", sub = "" }, true)
+			r:Sleep(0.3)
+			local playing = ns.Cards.InSpot("discover")
+			if not (playing and playing.id == "levelUp") then
+				ClearCards(r)
+				return r:Skip(("Level up's card isn't in Discovered's spot (there: %s): nothing to wait behind"):format(
+					tostring(playing and playing.id)))
+			end
+			local place = Place()
+			local text = LineFor(place)
+			WriteLine(text)
+			r:Sleep(0.4)
+			local card, what = CardIs("discover", place)
+			r:Verdict(not card, "our Discovered card waits behind Level up's: up now " .. what)
+			r:Verdict(LineUp(text, MESSAGE), "the game's line stays while it waits")
+			r:Verdict(ns.chardb.cardSeen.found[place] == true, "kept with no card yet: "
+				.. tostring(ns.chardb.cardSeen.found[place]))
+			r:Shot("waiting: the game's line, Level up's card", { behind = { UIErrorsFrame, _G.CinematicCard } })
+			ns.Cards.Cut("levelUp")
+			local shown
+			for _ = 1, 40 do
+				if CardIs("discover", place) then shown = true break end
+				r:Sleep(0.1)
+			end
+			r:Verdict(shown, "our Discovered card plays once Level up's is gone")
+			ClearCards(r)
+			ns.ForgetDiscovered(place)
+		end },
+		-- 16 (audit finding 4, card 2026-12-11-zone-card-refused.md): the Zone
+		-- card kept away by its Show in row (Always off, as "In CineMode" only
+		-- reads out of CineMode): the game's own zone name shows. Then
+		-- Cinematic stopped for the session (quietly, as a test pause): the
+		-- same. (The letterbox-bar look: offline only, zonerefusedmatrix.lua.)
+		{ key = "refused", title = "Zone card kept away here or stopped: the game's zone name shows",
+		proven = "zonecard run q0267 2026-12-11 (Forever): 7 PASS, the game's name at alpha 1 refused and stopped, shot checked",
+		run = function(r)
+			if not AuditReady(r) then return end
+			-- (Its Always tick, a setting of its own: ns.CINE_SHOW_SETTING.)
+			local was = { ns.db.cardAlways_zone, ns.db.cardAlways_subzone }
+			local function PutRowBack()
+				r:Set("cardAlways_zone", was[1])
+				r:Set("cardAlways_subzone", was[2])
+			end
+			r:Set("cardAlways_zone", false)
+			r:Set("cardAlways_subzone", false)
+			local allowed, why = ns.CardAllowed("zone")
+			r:Log(("Zone card's Show in row Always off: allowed %s (%s)"):format(tostring(allowed), tostring(why)))
+			if allowed then
+				PutRowBack()
+				return r:Skip("its Show in row still says yes here (a place or target column ticked): " .. tostring(why))
+			end
+			-- (Discovered on, the default: the made-up zone's no count, so it
+			-- would wait for a line: not with no card of its own to show.)
+			local place = Place()
+			ShowZoneName(place)
+			r:Sleep(0.5)
+			local card, what = CardIs("zone", place)
+			r:Verdict(not card, "no Zone card here: " .. what)
+			r:Verdict(ZoneNameUp(), ("the game's own \"%s\" shows: alpha %s"):format(place, Num(_G.ZoneTextString:GetAlpha())))
+			r:Shot("Show in row says no: the game's name", { behind = _G.ZoneTextFrame })
+			-- (Discovered off: the card itself asked.)
+			r:Set("cardDiscoverOn", false)
+			local second = Place()
+			ShowZoneName(second)
+			r:Sleep(0.5)
+			r:Verdict(ZoneNameUp(), ("Discovered off, the game's own \"%s\" shows: alpha %s"):format(second,
+				Num(_G.ZoneTextString:GetAlpha())))
+			PutRowBack()
+			r:Set("cardDiscoverOn", true)
+			r:Sleep(2.5) -- (the game's zone frame faded)
+			-- Stopped for the session (ns.suspendQuiet: a test line, no red
+			-- chat line), then resumed.
+			allowed, why = ns.CardAllowed("zone")
+			r:Log(("Show in row back: Zone card allowed %s (%s)"):format(tostring(allowed), tostring(why)))
+			ns.suspendQuiet = true
+			ns.Suspend("zonecard test: stopped a moment")
+			ns.suspendQuiet = nil
+			local third = Place()
+			ShowZoneName(third)
+			r:Sleep(0.5)
+			local stopped = ns.IsSuspended()
+			card, what = CardIs("zone", third)
+			local up, alpha = ZoneNameUp(), _G.ZoneTextString:GetAlpha()
+			ns.suspendQuiet = true
+			ns.Resume()
+			ns.suspendQuiet = nil
+			r:Verdict(stopped, "Cinematic stopped while the name showed")
+			r:Verdict(not card, "stopped: no Zone card: " .. what)
+			r:Verdict(up, ("stopped: the game's own \"%s\" shows: alpha %s"):format(third, Num(alpha)))
+			r:Verdict(not ns.IsSuspended(), "running again after")
+			for _, name in ipairs({ place, second, third }) do ns.ForgetDiscovered(name) end
+			ZoneLinesBack()
 		end },
 	},
 })
