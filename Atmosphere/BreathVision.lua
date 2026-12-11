@@ -441,8 +441,8 @@ events:SetScript("OnEvent", ns.Profiled("Breath Vision events", function(_, even
 	elseif event == "PLAYER_DEAD" then
 		breath = nil
 		PutBarBack()
-	elseif name ~= BREATH and not Secret(name) then
-		return -- (fatigue, feign death: not ours)
+	elseif not Secret(name) and name ~= BREATH then
+		return -- (fatigue, feign death: not ours; a secret name, never compared (that errors), taken as breath)
 	elseif event == "MIRROR_TIMER_START" then
 		Keep(value, max, scale, paused)
 	elseif event == "MIRROR_TIMER_PAUSE" then
