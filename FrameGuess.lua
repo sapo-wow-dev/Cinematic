@@ -589,8 +589,9 @@ end
 function ns.AdoptFoundFrame(name)
 	-- (Not one holding a HUD row's frames: faded, it would hide them.)
 	local frame = _G[name]
-	if frame and ns.HeldBuiltIn and ns.HeldBuiltIn(frame) then
-		ns.Print(ns.L["%s holds frames that fade with a row on the HUD page: set them there."]:format(name))
+	local held = frame and ns.HeldBuiltIn and ns.HeldBuiltIn(frame)
+	if held then
+		ns.Print(ns.HeldRowMessage(name, held))
 		return
 	end
 	ns.db.extraFrames[name] = true

@@ -2043,6 +2043,21 @@ function ns.HeldBuiltIn(holder)
 	end
 end
 
+-- What to tell a player whose pick holds a row's frames (held: what
+-- ns.HeldBuiltIn said), by /cine add and the Find frames tab's Load: the row
+-- by name when it's known. (Load said only "a row": a player with
+-- Chattynator, whose windows hold the game's chat buttons, couldn't tell
+-- which, 2026-12-11.)
+function ns.HeldRowMessage(name, held)
+	local label
+	local key = type(held) == "table" and ns.HoverRowFor and ns.HoverRowFor(held)
+	for _, row in ipairs(ns.HOVER_ROWS or {}) do
+		if row.key == key then label = row.label end
+	end
+	return label and L["%s holds frames that fade with the %s row on the HUD page: set it there."]:format(name, label)
+		or L["%s holds frames that fade with a row on the HUD page: set them there."]:format(name)
+end
+
 local function SyncAllOwnAlpha()
 	for _, entry in ipairs(ns.managed) do
 		if entry.ownAlpha then
@@ -17466,14 +17481,7 @@ function ns.AddUnderMouse(name)
 	-- would hide them whatever their row says.)
 	local held = ns.HeldBuiltIn(frame)
 	if held then
-		local label
-		local key = type(held) == "table" and ns.HoverRowFor and ns.HoverRowFor(held)
-		for _, row in ipairs(ns.HOVER_ROWS or {}) do
-			if row.key == key then label = row.label end
-		end
-		ns.Print(label and L["%s holds frames that fade with the %s row on the HUD page: set it there."]
-			:format(name, label)
-			or L["%s holds frames that fade with a row on the HUD page: set them there."]:format(name))
+		ns.Print(ns.HeldRowMessage(name, held))
 		return
 	end
 	ns.db.ignoredFrames[name] = nil

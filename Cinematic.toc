@@ -77,6 +77,7 @@ Support\LoreForever.lua
 Support\DynamicCam.lua
 Support\RareScanner.lua
 Support\Glass.lua
+Support\Chattynator.lua
 Support\GamepadXIV.lua
 Support\ControllerForever.lua
 Support\Prat.lua

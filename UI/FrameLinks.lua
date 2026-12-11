@@ -93,6 +93,7 @@ end
 ns.chatLinkRole = {} -- [frame] = "tabs" or "buttons": up with a docked window's peek where the Chat page ticks it
 ns.chatLinkBackdrop = {} -- [frame] = its backdrop's regions: faded as the Chat page's Background says
 ns.chatPanelOwner = {} -- [frame] = the chat window it draws the lines of
+ns.chatPanelAtBottom = {} -- [frame] = fn(frame): whether its own lines are scrolled to the bottom (info.atBottom)
 
 -- part -> addon -> { [frame] = info }. info.window: the chat window it's the
 -- panel of; info.backdrop: its regions that are the backdrop.
@@ -177,6 +178,13 @@ local APPLY = {
 			end
 		end
 		if info.backdrop then ns.chatLinkBackdrop[frame] = info.backdrop end
+		-- (A panel that scrolls its own lines, the window's AtBottom never
+		-- moving: info.atBottom(frame) says, for the scrolled-up hold, UI/Chat.lua.)
+		if info.atBottom then ns.chatPanelAtBottom[frame] = info.atBottom end
+		-- (The input box it carries: typing marks the panel as its holder, so
+		-- the panel comes up with the box. Chattynator copies its window's
+		-- alpha onto the game's box: faded, the box typed in was invisible.)
+		if info.input then ns.chatPeekPanels[info.input] = frame end
 	end,
 	chattabs = function(frame) ns.chatLinkRole[frame] = "tabs" end,
 	chatbuttons = function(frame) ns.chatLinkRole[frame] = "buttons" end,
@@ -192,6 +200,7 @@ function ns.ApplyFrameLinks()
 	wipe(ns.chatLinkRole)
 	wipe(ns.chatLinkBackdrop)
 	wipe(ns.chatPanelOwner)
+	wipe(ns.chatPanelAtBottom)
 	for part, apply in pairs(APPLY) do
 		local addon = ns.LinkResolve(part)
 		local name = ns.LinkPickedName(addon)

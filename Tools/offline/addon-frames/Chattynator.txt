@@ -1,0 +1,14 @@
+# Chattynator's named frames that Support/Chattynator.lua doesn't name, each
+# with why it needs no line there (Tools/addon-check.py check 3). A new frame of
+# its that's in neither = a MISS: decide it (a row, a fade, or here with why).
+# One per line: name or glob (*), a space, why. Checked against v247 on
+# Forever, 2026-12-11 (from reading its code; the run is noted in
+# Tools/addon-kit/addons/Chattynator.md).
+
+ChattynatorCustomiseDialog* its options window, opened by the player (/chatty): a window, never faded (CustomiseDialog/Main.lua:1171)
+ChattynatorCustomiseTabDialog* its tab filter window, opened by the player: a window (CustomiseDialog/Filtering.lua:336)
+ChattynatorCopyChatDialog its /copy window, opened by the player: a window (Core/Initialize.lua:192)
+BaganatorCustomiseDialogImportDialog its settings import box, opened by the player: a window (CustomiseDialog/ImportDialog.lua:9)
+ChattynatorHyperlinkHandler the holder of its chat windows, kept at alpha 0 by it; the windows ignore its alpha, so each is faded on its own by our scanner (Core/HyperlinkHandler.xml:3, Display/Main.lua:13,26)
+ChattynatorChatFrameBackground* a window's backing in its Blizzard look, a child of the window: fades with it, and is the window's backdrop when it's the first (Skins/Blizzard.lua:68)
+ChattynatorBlizzardTabStyle* a tab's art in its Blizzard look, a child of the tab: fades with it (Skins/Blizzard.lua:90)

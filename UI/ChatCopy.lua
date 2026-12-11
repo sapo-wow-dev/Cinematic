@@ -14,6 +14,12 @@ local BUTTON_SIZE = 16
 local ICON = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\Quill" -- (Media/make_quill.py)
 local PORTRAIT = "Interface\\Icons\\INV_Misc_Note_01"
 local CHECK_INTERVAL = 0.1
+-- Copy chat button and Keep chat history, each off while another addon's
+-- own version plays instead (its Addon Conflicts row, ns.FeatureYieldedTo):
+-- Chattynator keeps its own log and copy box, the game's windows hidden.
+local function FeatureOn(key)
+	return ns.Setting(key) and not (ns.FeatureYieldedTo and ns.FeatureYieldedTo(key)) and true or false
+end
 local buttons = {} -- [chat frame] = its copy button
 local window
 local rawView -- /cine debug chatcopy: the window shows each line's codes as text
@@ -461,7 +467,7 @@ end
 -- (For the dev copy's tests, Dev/GlassSupportTest.lua: each window's button
 -- and one look now, as the loop below takes.)
 ns.chatCopyButtons = buttons
-function ns.ChatCopyCheck() Update(ns.Setting("chatCopyButton")) end
+function ns.ChatCopyCheck() Update(FeatureOn("chatCopyButton")) end
 
 -- When to look (2026-12-03, the rest sleep; it looked 10 times a second
 -- whenever the button was on, run qa976). Chat windows take no mouse
@@ -507,7 +513,7 @@ local function HookHover()
 end
 
 local function Wanted()
-	if ns.db and ns.Setting("chatCopyButton") then
+	if ns.db and FeatureOn("chatCopyButton") then
 		HookHover()
 		-- (A client without the game's fade-in: looking all the time, as before.)
 		if not hooked or (ns.perfOld and ns.perfOld.chatCopyButton) or next(hoveredBy) then return true end
@@ -527,7 +533,7 @@ end
 ns.ChatCopyWanted = Wanted
 
 ns.FeatureLoop(watcher, ns.Profiled("Chat copy button", function()
-	Update(ns.Setting("chatCopyButton"))
+	Update(FeatureOn("chatCopyButton"))
 end), Wanted, CHECK_INTERVAL)
 
 -- Chat history (chatHistory): each chat window's newest lines, by character
@@ -548,7 +554,7 @@ local function HistoryText(text)
 end
 
 local function SaveLine(index, text, r, g, b, id)
-	if not ns.Setting("chatHistory") or not Readable(text) or text == "" or #text > HISTORY_LONGEST then
+	if not FeatureOn("chatHistory") or not Readable(text) or text == "" or #text > HISTORY_LONGEST then
 		return
 	end
 	local history = ns.chardb.chatHistory
@@ -621,7 +627,7 @@ end
 -- 2026-12-03, Tools/inert-plan.md.
 local historyHooked = false
 local function HookHistory()
-	if historyHooked or not ns.Setting("chatHistory") then return end
+	if historyHooked or not FeatureOn("chatHistory") then return end
 	historyHooked = true
 	for index = 1, NUM_CHAT_WINDOWS or 10 do
 		local chatFrame = _G["ChatFrame" .. index]
@@ -640,7 +646,7 @@ historyLoader:SetScript("OnEvent", function()
 	-- (Its tick off: nothing stays on disk. Its page off, the tick still on:
 	-- kept as saved, not shown or added to, till the page is on again. It
 	-- was wiped by the page too, and shown with it off. Audit 2026-11-25.)
-	local on = ns.Setting("chatHistory")
+	local on = FeatureOn("chatHistory")
 	if ns.db and not ns.db.chatHistory then
 		ns.chardb.chatHistory = nil
 	end
@@ -662,7 +668,7 @@ end)
 function ns.ChatHistoryReport()
 	local history = ns.chardb and ns.chardb.chatHistory
 	ns.Print(("Chat history: setting %s, %d lines a window, %d hours"):format(
-		tostring(ns.Setting("chatHistory")), HISTORY_LINES, HISTORY_AGE / 3600))
+		tostring(FeatureOn("chatHistory")), HISTORY_LINES, HISTORY_AGE / 3600))
 	local total = 0
 	for index, lines in pairs(history or {}) do
 		local bytes = 0

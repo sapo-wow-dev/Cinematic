@@ -10238,6 +10238,10 @@ L["Open Addons"] = "Abrir Addons"
 L["Controller Forever support"] = "Compatibilidad con Controller Forever"
 L["CineMode fades Controller Forever's gamepad bar and its stand-ins (cast bar, crosshair, meters...) with the rest of your UI, with no flicker, and the Addons page gets a row for each of its parts."] = "El CineMode atenúa la barra de mando de Controller Forever y sus sustitutos (barra de lanzamiento, punto de mira, medidores...) con el resto de tu interfaz, sin parpadeos, y la página de Addons tiene una fila para cada una de sus partes."
 
+-- What's new: Chattynator support (Changelog.lua, 2026-12-11)
+L["Chattynator support"] = "Compatibilidad con Chattynator"
+L["Chattynator's chat windows fade with the Chat window row and come up when the Chat page lets a message through, while you scroll up and while you type. Its own chat log and copy box take over from Keep chat history and the Copy chat button (Addon Conflicts page)."] = "Las ventanas de chat de Chattynator se desvanecen con la fila Ventana de chat y aparecen cuando la página de Chat deja pasar un mensaje, mientras te desplazas hacia arriba y mientras escribes. Su propio historial de chat y su cuadro de copia sustituyen a Conservar el historial del chat y al Botón de copiar chat (página Conflictos de addons)."
+
 -- What's new: the game's nameplate settings (Changelog.lua, 2026-12-11)
 L["The game's nameplate settings"] = "Los ajustes de placas del juego"
 L["Nameplate Style's tabs now hold the game's own nameplate settings too, from plate size to which plates show auras, with a new Auras tab. Yours are left alone until you pick one, and come back when you turn it off."] = "Las pestañas de Estilo de placas ahora también tienen los ajustes de placas del propio juego, del tamaño de la placa a qué placas muestran auras, con una nueva pestaña Auras. Los tuyos no se tocan hasta que eliges uno, y vuelven cuando lo desactivas."

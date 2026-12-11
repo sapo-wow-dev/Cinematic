@@ -982,12 +982,18 @@ function ns.HoldScrolledChat(now)
 	for i = 1, NUM_CHAT_WINDOWS or 10 do
 		local chatFrame = _G["ChatFrame" .. i]
 		local atBottom
-		if chatFrame and chatFrame.AtBottom and ns.Flag(chatFrame:IsShown()) then
+		local panel = chatFrame and ns.chatPeekPanels[chatFrame]
+		local panelAtBottom = panel and ns.chatPanelAtBottom[panel]
+		if panelAtBottom and ns.ChatWindowShown(chatFrame) then
+			-- (An addon whose panel scrolls its own lines says where it is:
+			-- Chattynator, its window hidden but still "shown".)
+			local ok, bottom = pcall(panelAtBottom, panel)
+			if ok then atBottom = bottom end
+		elseif chatFrame and chatFrame.AtBottom and ns.Flag(chatFrame:IsShown()) then
 			atBottom = chatFrame:AtBottom()
 		elseif chatFrame and ns.ChatWindowShown(chatFrame) then
 			-- (Glass keeps the window hidden and scrolls its own frame, the
 			-- window's panel: its state says whether it's at the bottom.)
-			local panel = ns.chatPeekPanels[chatFrame]
 			local state = panel and rawget(panel, "state")
 			if type(state) == "table" then atBottom = state.scrollAtBottom end
 		end
@@ -1270,6 +1276,30 @@ local ChatStaysUp = ns.SettingsGate(function()
 	return true
 end)
 
+-- An addon that replaces the chat runs the filters with a frame of its own,
+-- not a chat window (Chattynator: its message frame, the game's windows
+-- hidden and deaf). A support file adds a finder: fn(frame) returns the chat
+-- window that frame stands for, or nil. Asked once per frame the filters
+-- see (kept, weak): one table lookup a line after that.
+local filterWindow = setmetatable({}, { __mode = "k" }) -- [frame] = window, or false
+local filterFinders = {}
+function ns.AddChatFilterFinder(fn)
+	filterFinders[#filterFinders + 1] = fn
+	wipe(filterWindow) -- (frames seen before it: asked again)
+end
+local function FilterWindow(frame)
+	local window = filterWindow[frame]
+	if window == nil then
+		window = false
+		for i = 1, #filterFinders do
+			local ok, found = pcall(filterFinders[i], frame)
+			if ok and type(found) == "table" then window = found break end
+		end
+		filterWindow[frame] = window
+	end
+	return window or frame
+end
+
 -- Message filters run once per chat window that gets the message, which tells
 -- us which window to reveal (a channel's line: every window, see ShowsChannel).
 -- Never filters anything out.
@@ -1279,6 +1309,7 @@ local function ChatPeekFilter(chatFrame, event, text, author, _, channelString, 
 	if ns.chatFilterWatch then ns.chatFilterWatch(chatFrame, event, text) end
 	-- (WIM runs the filters with its own table, not a chat window: nothing to peek.)
 	if type(chatFrame) ~= "table" or not chatFrame.IsShown then return false end
+	chatFrame = FilterWindow(chatFrame)
 	if not ns.db.chatPeek or not ns.PageOn("handleChat") or ChatStaysUp() then
 		if BUBBLE_SPEECH[event] then SpeechTrace("\"Show chat when a message arrives\" or the Chat page is off, or chat is up at Always") end
 		return false

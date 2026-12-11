@@ -1,0 +1,37 @@
+# version 247
+SetIgnoreParentAlpha(true) in Chattynator/Display/Main.lua
+SetIgnoreParentAlpha(true) in Chattynator/Skins/Dark.lua
+frame BaganatorCustomiseDialogImportDialog
+frame ChattynatorBlizzardTabStyle
+frame ChattynatorBlizzardTabStyle*
+frame ChattynatorChatFrameBackground
+frame ChattynatorChatFrameBackground*
+frame ChattynatorCopyChatDialog
+frame ChattynatorCustomiseDialog
+frame ChattynatorCustomiseDialog*
+frame ChattynatorCustomiseTabDialog
+frame ChattynatorCustomiseTabDialog*
+frame ChattynatorHyperlinkHandler
+hooks C_ChatInfo:SwapChatChannelsByChannelIndex
+hooks C_ChatInfo:UncensorChatLine
+hooks ChatChannelDropdown_Show
+hooks ChatEdit_ActivateChat
+hooks ChatEdit_DeactivateChat
+hooks ChatEdit_UpdateHeader
+hooks ChatFrame1EditBox:AddHistoryLine
+hooks ChatFrame1EditBox:UpdateHeader
+hooks ChatFrameUtil:ActivateChat
+hooks ChatFrameUtil:AddCommunitiesChannel
+hooks ChatFrameUtil:DeactivateChat
+hooks ChatFrameUtil:RemoveCommunitiesChannel
+hooks ChatFrameUtil:ShowChatChannelContextMenu
+hooks ChatFrame_AddCommunitiesChannel
+hooks ChatFrame_RemoveCommunitiesChannel
+hooks DEFAULT_CHAT_FRAME:AddMessage
+hooks FriendsMicroButton:SetPoint
+hooks GeneralDockManager:SetScript
+hooks QuickJoinToastButton:SetPoint
+hooks SlashCmdList:JOIN
+hooks UnitPopupPopoutChatButtonMixin:GetText
+partial mouse handling in Chattynator/Display/ScrollingMessages.lua
+sets CVar whisperMode

@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-11", page = "Addon Support", title = "Chattynator support",
+		text = "Chattynator's chat windows fade with the Chat window row and come up when the Chat page lets a message through, " ..
+			"while you scroll up and while you type. Its own chat log and copy box take over from Keep chat history and the Copy chat button (Addon Conflicts page)." },
 	{ date = "2026-12-11", page = "Vitals Vision", title = "Live Vision previews",
 		text = "The Vitals, Roll, Quest, Emote, Damage and Duel Vision pages open on a live preview of what each does with your settings. " ..
 			"Point at a setting under it and the part it changes lights up." },

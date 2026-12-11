@@ -72,6 +72,7 @@ Support\LoreForever.lua
 Support\DynamicCam.lua
 Support\RareScanner.lua
 Support\Glass.lua
+Support\Chattynator.lua
 Support\GamepadXIV.lua
 Support\ControllerForever.lua
 Support\Prat.lua
@@ -432,6 +433,7 @@ Dev\ElvFishBarTest.lua
 Dev\FlareUISupportTest.lua
 Dev\QuestieSupportTest.lua
 Dev\GlassSupportTest.lua
+Dev\ChattynatorSupportTest.lua
 Dev\GuidelimeSupportTest.lua
 Dev\OneMoreQuestSupportTest.lua
 Dev\BattleTextForeverSupportTest.lua
