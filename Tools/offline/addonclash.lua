@@ -104,6 +104,25 @@ end
 Check("found: a Frames row on Conflicts", row and row.group == "frames" and row.addon == "OtherFader")
 Check("found: picked Theirs, saved", row and select(2, ns.ConflictPick(row)) and ns.ConflictPick(row) == "theirs")
 Check("found: not asked at login", row and not ns.ConflictUndecided(row))
+-- (Run q22e5: a found row with no pick at a reload opened the window over
+-- the game. A found row is never asked, pick or none.)
+do
+	local saved = row and ns.db.conflictPicks[row.id]
+	if row then ns.db.conflictPicks[row.id] = nil end
+	Check("found: not asked at login with its pick gone", row and not ns.ConflictUndecided(row))
+	if row then ns.db.conflictPicks[row.id] = saved end
+end
+-- (The window's line for one row: "1 thing", not "1 things", run q22e5.)
+do
+	local okShow, shown = pcall(ns.ShowConflicts, true)
+	local win = rawget(_G, "CinematicConflicts")
+	local text = win and win.sub and win.sub.GetText and win.sub:GetText() or ""
+	local one = 0
+	for _, each in ipairs(ns.CONFLICTS) do if each.addon then one = one + 1 end end
+	Check("window: one row reads \"1 thing\"", okShow and shown and (one ~= 1 or (text:find("1 thing ", 1, true)
+		and not text:find("things", 1, true))), not okShow and shown or (one .. " row(s): " .. text))
+	if win then win:Hide() end
+end
 Check("found: one chat line naming both", #printed == 1 and printed[1]:find("OtherFader", 1, true)
 	and printed[1]:find("ClashTestFrame", 1, true), printed[1])
 Check("Theirs: the frame is yielded to them", ns.FrameYieldedTo(frame) == "OtherFader")

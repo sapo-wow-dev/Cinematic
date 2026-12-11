@@ -186,8 +186,12 @@ local function Ordered(only)
 end
 
 -- The ones the window asks about: no pick yet, and both versions on (with
--- Cinematic's off there's nothing to pick between).
+-- Cinematic's off there's nothing to pick between). A clash the finder made
+-- (row.found) never is: it picked Theirs and said so in chat, and its row is
+-- on the page to change. (Run q22e5: its row had no pick at a reload and
+-- the window opened over the game, CineMode on; why it had none isn't known.)
 function ns.ConflictUndecided(row)
+	if row.found then return false end
 	local _, picked = ns.ConflictPick(row)
 	return not picked and ns.ConflictTheirsOn(row) and ns.ConflictOursOn(row)
 end
@@ -776,8 +780,13 @@ function ns.ShowConflicts(all)
 			addons[#addons + 1] = row.addon
 		end
 	end
-	window.sub:SetText(L["%s has its own version of %d things Cinematic does. Pick whose plays. You can " ..
-		"change it any time on Addons > Conflicts."]:format(table.concat(addons, ", "), #rows))
+	-- (One row: "1 thing", not "1 things": run q22e5's shot.)
+	local who = table.concat(addons, ", ")
+	window.sub:SetText(#rows == 1
+		and L["%s has its own version of 1 thing Cinematic does. Pick whose plays. You can change it any " ..
+			"time on Addons > Conflicts."]:format(who)
+		or L["%s has its own version of %d things Cinematic does. Pick whose plays. You can " ..
+			"change it any time on Addons > Conflicts."]:format(who, #rows))
 	window:Show()
 	ShowCards()
 	return true
