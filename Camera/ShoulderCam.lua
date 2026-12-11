@@ -1066,18 +1066,11 @@ local function Wake()
 	end
 end
 
--- You're moving the camera: a mouse button held on it, or camera input under
--- YOURS_QUIET ago (Core.lua's PLAYER_HOLD).
--- (Your camera always wins: the way back in after the quest cam slid the view
--- sideways under a drag, "my mouse and the addon moving the camera were
--- competing", user 2026-11-15. So it waits where it got to till you let go.)
-local YOURS_QUIET = 0.5
-local heldForYou -- (the way back in waiting for you, for the log)
-local function YouMoveCamera()
-	if ns.IsMouseOnCamera and ns.IsMouseOnCamera() then return true end
-	local last = ns.GetLastCameraInput and ns.GetLastCameraInput() or -math.huge
-	return GetTime() - last < YOURS_QUIET
-end
+-- (The way back in never waits for your mouse: from 2026-11-15 it waited
+-- where it got to while you moved the camera after one of our cameras ("my
+-- mouse and the addon moving the camera were competing"); the user,
+-- 2026-12-10: "if a camera is fully done we should bring back shoulder cam
+-- all the way". Indoors and the rest stopped waiting that morning.)
 
 local function ShoulderValue(again)
 	if not again then
@@ -1089,8 +1082,7 @@ local function ShoulderValue(again)
 		end
 	end
 	-- (A pause's time is kept as it ends, for the way back in.)
-	-- (And which pause it was, drive.backFrom: the way back in waits for you
-	-- only after one of our cameras, below.)
+	-- (And which pause it was, drive.backFrom, for /cine debug's shoulder line.)
 	if paused then
 		blendTime = PauseTime(paused)
 		drive.backFrom = paused
@@ -1098,22 +1090,9 @@ local function ShoulderValue(again)
 		blendTime = BLEND_TIME
 		drive.backFrom = nil
 	end
+	-- (Back in all the way once the pause is over, your mouse on the camera
+	-- or not: no stop on the way, after indoors or one of our cameras alike.)
 	local toward = paused and 0 or 1
-	-- (Only the way back in waits: easing out for a pause goes on. And only
-	-- after one of our cameras (the quest camera's slide under your drag, user
-	-- 2026-11-15), not after indoors, a mount, Back after's wait and the rest
-	-- (NOT_A_CAMERA): walking out a door turning the view it stopped and went
-	-- on up to three times, "return but then pause then continue returning",
-	-- log 2026-12-10 11:44:31-37. Turned on fresh (no pause): no wait either.
-	-- Cost: one table look per POLL while coming back in, no garbage.)
-	local wait = toward > blend and not NOT_A_CAMERA[drive.backFrom or "waiting"] and YouMoveCamera()
-	if wait ~= (heldForYou or false) then
-		heldForYou = wait or nil
-		ns.Log("shoulder", wait and ("coming back in waits: you're moving the camera (%d%% in)"):format(blend * 100)
-			or (paused and "coming back in stopped: paused again (%d%% in)"
-				or "you've let go of the camera: coming back in from %d%%"):format(blend * 100))
-	end
-	if wait then toward = blend end
 	local k = Blend(toward)
 	if k <= 0 then
 		return "0"
@@ -4914,8 +4893,8 @@ local function Settled()
 	if ns.perfOld and ns.perfOld.shoulder then return false end
 	if drive.offset then
 		if demo or ns.shoulderTestHold or (ns.DialogueUICameraOn and ns.DialogueUICameraOn()) then return false end
-		-- (The offset: all the way in or out, not waiting for you, no form swap or push.)
-		if blend ~= (paused and 0 or 1) or heldForYou or swapBy or boostUntil or GetTime() < pushOver then
+		-- (The offset: all the way in or out, no form swap or push.)
+		if blend ~= (paused and 0 or 1) or swapBy or boostUntil or GetTime() < pushOver then
 			return false
 		end
 		if not paused then
@@ -5267,8 +5246,8 @@ function ns.GetShoulderCamDebug()
 		spotNow = db and ns.ShoulderSpotAt(GetCameraZoom and GetCameraZoom() or 8),
 		backAfter = db and db.shoulderCamBackAfter,
 		backIn = backIn.from and math.max(0, (tonumber(db and db.shoulderCamBackAfter) or 0) - (GetTime() - backIn.from)) or nil,
-		-- (The way back in held for you, and the pause it's coming back from.)
-		heldForYou = heldForYou or false, backFrom = drive.backFrom,
+		-- (The pause it's coming back from.)
+		backFrom = drive.backFrom,
 		-- (Your side's: a mount's sides differ.)
 		scale = (ns.ShoulderModelScale(db and db.shoulderCamSide == "left" and "left" or "right")),
 		scaleFrom = select(2, ns.ShoulderModelScale(db and db.shoulderCamSide == "left" and "left" or "right")),

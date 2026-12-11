@@ -10731,25 +10731,34 @@ if ns.TestKit then
 				local backAfter = math.max(0, tonumber(ns.db.shoulderCamBackAfter) or 0)
 				r:Prompt("Keep HOLDING and turning slowly: it's coming back over your shoulder.", nil,
 					backAfter + pauseTime + 2)
-				local from, rows, held, turned, inAt, inTurning, cameFrom = GetTime(), 0, 0, 0, nil, nil, nil
+				-- (stop: the longest time the share sat still once moving and
+				-- before all the way in, read off the share itself, 2026-12-10:
+				-- the hold for your mouse, and its debug field, are gone. Over
+				-- the driver's 0.2 s POLL is a stop.)
+				local from, rows, turned, inAt, inTurning, cameFrom = GetTime(), 0, 0, nil, nil, nil
+				local lastShare, stillFrom, stop = nil, nil, 0
 				while GetTime() - from < backAfter + pauseTime + 2 do
 					r:Sleep(0)
 					rows = rows + 1
-					local d, turning = Debug(), Turning()
+					local d, turning, share = Debug(), Turning(), ns.ShoulderBlendShare() or 0
 					cameFrom = d.backFrom or cameFrom
 					if turning then turned = turned + 1 end
-					if d.heldForYou then held = held + 1 end
-					if not inAt and (ns.ShoulderBlendShare() or 0) >= 0.999 then
+					if not inAt and share >= 0.999 then
 						inAt, inTurning = GetTime() - from, turning
 					end
+					if not inAt and share > 0 then
+						if share ~= lastShare then stillFrom = GetTime() end
+						stop = math.max(stop, GetTime() - (stillFrom or GetTime()))
+					end
+					lastShare = share
 				end
 				r:Prompt("Let go now.", nil, 2, nil, true)
-				r:Log(("back in: %d frames, you turning in %d, held for you in %d, all the way in at %s s (Back after %.1f, "
-					.. "Pause time %.1f), you turning then %s, came back from %s"):format(rows, turned, held,
+				r:Log(("back in: %d frames, you turning in %d, longest stop on the way %.2f s, all the way in at %s s (Back "
+					.. "after %.1f, Pause time %.1f), you turning then %s, came back from %s"):format(rows, turned, stop,
 					inAt and ("%.2f"):format(inAt) or "never", backAfter, pauseTime, Text(inTurning), Text(cameFrom)))
 				r:Require(turned >= rows * 0.8, ("you turned the camera through the way back in (%d of %d frames)"):format(turned,
 					rows))
-				r:Verdict(held == 0, ("the way back in never waited for you (%d frames held)"):format(held))
+				r:Verdict(stop <= 0.3, ("the way back in never stopped for you (longest still %.2f s)"):format(stop))
 				r:Verdict(inAt and inAt <= backAfter + pauseTime + 1 and inTurning,
 					("all the way in while you turned, by Back after + Pause time + 1 s (%s s)"):format(inAt
 					and ("%.2f"):format(inAt) or "never"))
