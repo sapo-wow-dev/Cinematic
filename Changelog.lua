@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-11", page = "Addon Support", client = "forever", title = "Controller Forever support",
+		text = "CineMode fades Controller Forever's gamepad bar and its stand-ins (cast bar, crosshair, meters...) " ..
+			"with the rest of your UI, with no flicker, and the Addons page gets a row for each of its parts." },
 	{ date = "2026-12-11", page = "Nameplate Style", title = "The game's nameplate settings",
 		text = "Nameplate Style's tabs now hold the game's own nameplate settings too, from plate size to which plates " ..
 			"show auras, with a new Auras tab. Yours are left alone until you pick one, and come back when you turn it off." },
