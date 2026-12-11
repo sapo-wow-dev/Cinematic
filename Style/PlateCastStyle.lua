@@ -3151,6 +3151,7 @@ local function BuildCastPage(kit, spec)
 		-- "real plate"; the drawn health bar over the game's cast bar wasn't as wide as it). Its
 		-- cast bar dressed by StylePlateCast as every plate's is; the drawn plates stay where
 		-- the game's plate can't be built (retail).)
+		local lookC = false
 		local inner = not ns.isRetail and ns.MakeGamePlate and ns.MakePlateRowLookPreview
 			and ns.MakePlateRowLookPreview(preview, PREVIEW_W, "others", { oneList = true }) or nil
 		-- (Its copy is built as it first shows (GamePlateReady): the stage switches over then.
@@ -3160,6 +3161,7 @@ local function BuildCastPage(kit, spec)
 			inner:SetAllPoints(preview)
 			inner.zoomSkip = true
 			inner:Hide()
+			lookC = ns.LookCStage and ns.LookCStage(preview, inner) or false -- (look C: the wide stage over the settings)
 			if not ns.PlatePreviewStates(inner).casting then ns.TogglePlatePreviewState("casting", inner) end
 			local drawnRefresh = preview.Refresh
 			local function CastBar()
@@ -3177,8 +3179,10 @@ local function BuildCastPage(kit, spec)
 				preview.samples = { castBar } -- (the editor's parts: its bar, icon and spell name)
 				preview.lookPreview = inner -- (the tests read it)
 				-- (Popped out: fitted to the window's own height and width, as the Default tab's.)
-				inner.fitToHeight = ns.StylePreviewIsPopped and ns.StylePreviewIsPopped(preview) or nil
-				local w = inner.fitToHeight and preview:GetWidth() or PREVIEW_W
+				-- (Look C: fitted to the tabs' one stage height too, which stays put: grown to the plate, the
+				-- stage ran over the part cards under it in Russian and Chinese, Menu Lab 2026-12-11.)
+				inner.fitToHeight = ns.StylePreviewIsPopped and ns.StylePreviewIsPopped(preview) or lookC or nil
+				local w = (inner.fitToHeight or lookC) and preview:GetWidth() or PREVIEW_W
 				ns.PlatePreviewFit(inner, w, preview:GetHeight() or 170, inner.plateLift or 38)
 				if ns.StylePlateCast then ns.StylePlateCast(inner.gamePlate) end
 				if not inner.fitToHeight and inner.fitHeight and math.abs(inner.fitHeight - (preview.fixedHeight or 0)) > 1.5 then -- (not for a pixel: run q85bc)
@@ -3193,8 +3197,10 @@ local function BuildCastPage(kit, spec)
 			inner.onStates = function() preview:Refresh() end
 			preview:HookScript("OnShow", function() C_Timer.After(0, function() preview:Refresh() end) end)
 		end
+		-- (Where the game's plate can't be built (retail): the drawn plates on the same wide stage.)
+		if not lookC then lookC = ns.LookCStage and ns.LookCStage(preview) or false end
 		local editor = ns.StyleEditorPage(kit, content, stack, "cast", { preview = preview, canvas = canvas, variant = "PLATE",
-			only = true, side = true, pickers = true })
+			only = true, side = not lookC, pickers = true, lookC = lookC or nil, width = lookC and 590 or nil })
 		-- (Its variant the one the cast frame's lists and tests read: Look from's choices.)
 		if ns.StudioPageHost then ns.StudioPageHost("cast", editor) end
 		canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))

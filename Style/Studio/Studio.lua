@@ -84,7 +84,8 @@ local function MakeRow(body, entry)
 	local LABEL_W = Studio.Pickers(body) and 124 or LABEL_W
 	local prop = entry.prop
 	local row = CreateFrame("Frame", nil, body.inner)
-	row:SetSize(body.width, 24)
+	local ROW_W = body.rowWidth or body.width -- (look C: a column's, two side by side)
+	row:SetSize(ROW_W, 24)
 	row.prop, row.part, row.group = prop, entry.part, entry.group
 	row.mark = Mark(row)
 	row.mark:SetPoint("LEFT", 0, 0)
@@ -115,7 +116,7 @@ local function MakeRow(body, entry)
 	row.reset:SetScript("OnClick", function()
 		Studio.Reset("prop", body.f, body.variant, row.part.id, prop, L["Reset"] .. " " .. (prop.label or ""))
 	end)
-	local controlW = body.width - LABEL_W - 18
+	local controlW = ROW_W - LABEL_W - 18
 	local f = body.f
 	local pickers = Studio.Pickers(body)
 	local function Variant() return body.variant end
@@ -241,13 +242,27 @@ local function MakeRow(body, entry)
 		row.label:SetText("")
 	elseif kind == "text" then
 		control = C.Text(row, "GameFontHighlightSmall", C.DIM)
-		control:SetWidth(body.width - 16)
+		control:SetWidth(ROW_W - 16)
 		control:SetWordWrap(true)
 		row.label:SetText("")
 	end
 	if control then
 		control:SetPoint("LEFT", row, "LEFT", ((kind == "button" and not pickers) or kind == "text") and 14 or LABEL_W, 0)
 		row.control = control
+	end
+	-- (Look C, 2026-12-11: the preview follows the line you're on. prop.previewKind (a Colors
+	-- line's kind of unit): pointing at its name or its control shows that kind on the stage,
+	-- in place of a Unit pick on the preview (the user: "too many color types to support").
+	-- Its own draw only when the kind changes: a few a hover at most, nothing per frame.)
+	if prop.previewKind then
+		local function Follow()
+			local stage = body.host and body.host:Preview()
+			local look = stage and stage.lookPreview
+			if look and look.ShowKind then look.ShowKind(prop.previewKind) end
+		end
+		hit:HookScript("OnEnter", Follow)
+		if control and control.HookScript then control:HookScript("OnEnter", Follow) end
+		row.followPreview = Follow -- (the tests point at it)
 	end
 	-- (prop.tag(db, variant): a short word after the control, nil for none: Nameplate Quick's
 	-- "Custom", a switch whose settings were changed on another tab. PlateQuickPage.lua.)
@@ -311,7 +326,7 @@ local function Header(body, text)
 	-- (As the old Look panels' sections (StylePages.lua's rows.Section): the name in white
 	-- over a thin line. The user, 2026-11-25: "revert the looks".)
 	local h = CreateFrame("Frame", nil, body.inner)
-	h:SetSize(body.width, 22)
+	h:SetSize(body.rowWidth or body.width, 22)
 	h.text = C.Text(h, "GameFontHighlight", { 1, 1, 1 })
 	h.text:SetPoint("BOTTOMLEFT", 0, 5)
 	h.text:SetText(text or "")
@@ -371,10 +386,11 @@ function Studio.Body(parent, width, host)
 		for _, p in ipairs(parts) do if p.id == partId then part = p end end
 		part = part or parts[1]
 		self.part = part
-		local y = 0
+		local y, cx = 0, 0
+		local lookC = self.host and self.host.lookC
 		local function Place(frame, h, gap)
 			frame:ClearAllPoints()
-			frame:SetPoint("TOPLEFT", self, "TOPLEFT", 0, -y)
+			frame:SetPoint("TOPLEFT", self, "TOPLEFT", cx, -y)
 			frame:Show()
 			y = y + (h or frame:GetHeight()) + (gap or 4)
 		end
@@ -481,7 +497,93 @@ function Studio.Body(parent, width, host)
 		self.tabs = self.tabs or {}
 		for _, t in ipairs(self.tabs) do t:Hide() end
 		if self.tabBase then self.tabBase:Hide() end
-		if partTabs then
+		self.cards = self.cards or {}
+		for _, card in ipairs(self.cards) do card:Hide() end
+		self.cardsBottom = nil
+		if partTabs and lookC then
+			-- (Look C, 2026-12-11: the parts as cards in a row, each its name and a line of what's set
+			-- (its first two settings' values), the picked one gold. Measured as it's drawn: a draw is a
+			-- change or a pick, never a frame.)
+			local GAP = 10
+			local n = #parts
+			local w = math.floor((self.width - GAP * (n - 1)) / n)
+			local K = ns.LOOK_C
+			for i, p in ipairs(parts) do
+				local card = self.cards[i]
+				if not card then
+					card = CreateFrame("Button", nil, self)
+					card:SetHeight(50)
+					card.name = C.Text(card, "GameFontNormal")
+					card.name:SetPoint("TOPLEFT", 12, -9)
+					card.name:SetPoint("RIGHT", -10, 0)
+					card.name:SetJustifyH("LEFT")
+					card.name:SetWordWrap(false)
+					card.sum = C.Text(card, "GameFontHighlightSmall", C.DIM)
+					card.sum:SetPoint("TOPLEFT", card.name, "BOTTOMLEFT", 0, -4)
+					card.sum:SetPoint("RIGHT", -10, 0)
+					card.sum:SetJustifyH("LEFT")
+					card.sum:SetWordWrap(false)
+					card.dot = card:CreateTexture(nil, "ARTWORK")
+					card.dot:SetSize(6, 6)
+					card.dot:SetTexture(FLAT)
+					card.dot:SetPoint("TOPRIGHT", -10, -12)
+					card:SetScript("OnClick", function(btn) self.host:Pick(btn.partId) end)
+					card:SetScript("OnEnter", function(btn) btn.over = true btn:Paint() end)
+					card:SetScript("OnLeave", function(btn) btn.over = nil btn:Paint() end)
+					function card.Paint(btn)
+						local on = btn.picked
+						ns.RoundBox(btn, on and K.PICK or btn.over and K.HOVER or K.RAISED,
+							on and K.PICK_EDGE or btn.over and K.HOVER_EDGE or K.EDGE, 8)
+						local c = on and K.GOLD or { 0.92, 0.9, 0.86 }
+						btn.name:SetTextColor(c[1], c[2], c[3])
+					end
+					self.cards[i] = card
+				end
+				card.partId = p.id
+				card.picked = part and part.id == p.id
+				card.name:SetText(p.label)
+				-- (What fits the card whole: both values, else the first, else the second; never cut.)
+				local first, second = Studio.PartSummary(f, p, variant)
+				local room = w - 22
+				card.sum:SetText(second and (first .. " · " .. second) or first)
+				if second and card.sum:GetStringWidth() > room then
+					card.sum:SetText(first)
+					if card.sum:GetStringWidth() > room then card.sum:SetText(second) end
+				end
+				if card.sum:GetStringWidth() > room then card.sum:SetText("") end
+				-- (Your changes in it: a gold dot on Default, green/grey on a Smart row, as the tabs had.)
+				local mine = #Studio.Changed(f, variant, p.id) > 0
+				local onFirst = variant == Studio.FirstVariant(f)
+				card.dot:SetShown(mine or not onFirst)
+				if not onFirst then
+					if mine then card.dot:SetVertexColor(0.29, 0.75, 0.29) else card.dot:SetVertexColor(0.29, 0.27, 0.24) end
+				else
+					card.dot:SetVertexColor(K.GOLD[1], K.GOLD[2], K.GOLD[3])
+				end
+				-- (Narrow (a Smart row's drawer): the name alone, a shorter card.)
+				local compact = w < 110
+				card.sum:SetShown(not compact)
+				card:SetHeight(compact and 30 or 50)
+				card.name:ClearAllPoints()
+				if compact then
+					card.name:SetPoint("LEFT", 10, 0)
+				else
+					card.name:SetPoint("TOPLEFT", 12, -9)
+				end
+				card.name:SetPoint("RIGHT", -14, 0)
+				-- (A name wider than its card (Auras' five: "Enemy players" at 110, Menu Lab 2026-12-11):
+				-- the small font, never cut.)
+				card.name:SetFontObject("GameFontNormal")
+				if card.name:GetStringWidth() > w - 26 then card.name:SetFontObject("GameFontNormalSmall") end
+				card:SetWidth(w)
+				card:ClearAllPoints()
+				card:SetPoint("TOPLEFT", self, "TOPLEFT", (i - 1) * (w + GAP), -y)
+				card:Paint()
+				card:Show()
+			end
+			y = y + ((w < 110) and 30 or 50) + 14
+			self.cardsBottom = y
+		elseif partTabs then
 			local x = 0
 			local onFirst = variant == Studio.FirstVariant(f)
 			for i, p in ipairs(parts) do
@@ -615,6 +717,13 @@ function Studio.Body(parent, width, host)
 		for _, r in pairs(self.rows) do r:Hide() end
 		for _, h in pairs(self.heads) do h:Hide() end
 		self.shownRows = {}
+		-- (Look C at a page's full width: the groups in two columns, each into the shorter one, only
+		-- where a column keeps the lists their room (at the page's 590 they cut "General (The game's)",
+		-- Menu Lab 2026-12-11); else one column, its rows no wider than 480 (a 450 list read as empty).)
+		local cols = lookC and self.width >= 700
+		local colW = cols and math.floor((self.width - 28) / 2) or (lookC and math.min(self.width, 480)) or self.width
+		self.rowWidth = colW
+		local colY, colX = { y, y }, { 0, colW + 28 }
 		if part then
 			local db = ns.GetDB() or {}
 			local groupsShown = 0
@@ -629,6 +738,11 @@ function Studio.Body(parent, width, host)
 			for gi, group in ipairs(part.groups) do
 				local any = false
 				for _, prop in ipairs(group.props) do if Drawn(prop) then any = true end end
+				local col
+				if any and cols then
+					col = colY[1] <= colY[2] and 1 or 2
+					y, cx = colY[col], colX[col]
+				end
 				if any then
 					-- (The part's own group, "Look", needs no name: the part's is the heading.
 					-- pickers: every group named, as the tabs carry the part's.)
@@ -673,7 +787,9 @@ function Studio.Body(parent, width, host)
 						end
 					end
 				end
+				if col then colY[col] = y end
 			end
+			if cols then y, cx = math.max(colY[1], colY[2]), 0 end
 		end
 		self.height = y
 		self:SetHeight(math.max(10, y))
@@ -959,7 +1075,7 @@ function ns.StyleEditorPage(kit, content, stack, frameId, opts)
 	assert(f, "no Style frame " .. tostring(frameId))
 	if not opts.free then f.pageCanvas = opts.canvas or content end -- (a drawer's editor isn't its page)
 	local host = setmetatable({ f = f, variant = opts.variant ~= nil and opts.variant or Studio.FirstVariant(f), partId = nil,
-		preview = opts.preview, kit = kit, only = opts.only, pickers = opts.pickers }, { __index = Host })
+		preview = opts.preview, kit = kit, only = opts.only, pickers = opts.pickers, lookC = opts.lookC }, { __index = Host })
 	-- (opts.side: the editor right of the page's preview, not under it (the mock,
 	-- 2026-11-25); the preview's fixedWidth (268) on its left, the settings in the rest.)
 	local side = opts.side and opts.preview
@@ -1048,7 +1164,18 @@ function ns.StyleEditorPage(kit, content, stack, frameId, opts)
 		-- didn't stand apart, the user 2026-11-25 "no background difference?".)
 		-- (opts.free too, a Smart row's drawer: its rectangle left open there, the user 2026-11-26
 		-- "finish this rectangle")
-		if side or opts.free then
+		if opts.lookC and ns.RoundBox then
+			-- (Look C, 2026-12-11: the settings on one rounded card under the part cards, the welcome
+			-- window's: its art made once, placed again by Redraw.)
+			local box = CreateFrame("Frame", nil, holder)
+			box:SetFrameLevel(holder:GetFrameLevel())
+			box.searchSkip, box.zoomSkip = true, true
+			ns.RoundBox(box, ns.LOOK_C.RAISED, ns.LOOK_C.EDGE, 10)
+			host.box = box
+			-- (In a Smart row's drawer: a small margin. 14 put the card's right edge 7 px past the
+			-- drawer's, run qb86d's shot.)
+			box.margin = opts.free and 4 or 14
+		elseif side or opts.free then
 			local box = holder:CreateTexture(nil, "BACKGROUND", nil, -6)
 			box:SetPoint("TOPLEFT", holder, "TOPLEFT", -8, 6)
 			box:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", 6, -8)
@@ -1074,12 +1201,17 @@ function ns.StyleEditorPage(kit, content, stack, frameId, opts)
 		if self.box then
 			local base = self.body.tabBase
 			self.box:ClearAllPoints()
-			if base and base:IsShown() then
+			if self.lookC then
+				-- (from under the part cards, a margin round the rows)
+				local m = self.box.margin or 14
+				self.box:SetPoint("TOPLEFT", holder, "TOPLEFT", -m, -((self.body.cardsBottom or 0) - 4))
+				self.box:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", m, -10)
+			elseif base and base:IsShown() then
 				self.box:SetPoint("TOPLEFT", base, "TOPLEFT", 0, 0)
 			else
 				self.box:SetPoint("TOPLEFT", holder, "TOPLEFT", -8, 6)
 			end
-			self.box:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", 6, -8)
+			if not self.lookC then self.box:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", 6, -8) end
 		end
 		self.undoB:SetEnabled(Studio.CanUndo() ~= nil)
 		self.redoB:SetEnabled(Studio.CanRedo() ~= nil)

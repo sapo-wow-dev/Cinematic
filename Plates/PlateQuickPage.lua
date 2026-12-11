@@ -1278,6 +1278,7 @@ function ns.CreatePlateAurasPage(kit)
 		holder.zoomSkip, holder.noAutoFit = true, true
 		holder.plainStage = true
 		if holder.sceneButton then holder.sceneButton:Hide() end
+		local lookC = ns.LookCStage and ns.LookCStage(preview, holder) -- (look C: the wide stage over the settings)
 		Redraw = function()
 			if not holder:IsVisible() then return end
 			holder.fitToHeight = true
@@ -1285,7 +1286,7 @@ function ns.CreatePlateAurasPage(kit)
 		end
 		holder.onStates = Redraw
 		local editor = ns.StyleEditorPage(kit, content, stack, "plateauras", { preview = preview, canvas = canvas,
-			side = true, only = true, pickers = true })
+			side = not lookC, only = true, pickers = true, lookC = lookC or nil, width = lookC and 590 or nil })
 		ns.plateAurasPage = { canvas = canvas, content = content, preview = preview, holder = holder, editor = editor,
 			Redraw = function() if Redraw then Redraw() end end }
 		canvas:SetScript("OnShow", kit.PageShown(function()
@@ -1338,6 +1339,7 @@ function ns.CreatePlateQuickPage(kit)
 	holder.plainStage = true -- (the Nameplate tabs' plain stage)
 	holder.iconRows = true -- (its stand-in class icon as Class icon's rows say: PlateLayout.lua's CopyClassIcon)
 	if holder.sceneButton then holder.sceneButton:Hide() end
+	local lookC = ns.LookCStage and ns.LookCStage(preview, holder) -- (look C: the wide stage over the settings)
 	if ns.PlatePreviewStates and not ns.PlatePreviewStates(holder).casting and ns.TogglePlatePreviewState then
 		ns.TogglePlatePreviewState("casting", holder)
 	end
@@ -1354,7 +1356,7 @@ function ns.CreatePlateQuickPage(kit)
 
 	-- The switches: the Style Studio's editor beside the preview, its parts as sub-tabs.
 	local editor = ns.StyleEditorPage(kit, content, stack, "platequick", { preview = preview, canvas = canvas,
-		side = true, only = true, pickers = true })
+		side = not lookC, only = true, pickers = true, lookC = lookC or nil, width = lookC and 590 or nil })
 
 	ns.plateQuickPage = { canvas = canvas, content = content, preview = preview, holder = holder, editor = editor,
 		Redraw = function() if Redraw then Redraw() end end, Refresh = function() kit.Refresh() end }

@@ -170,3 +170,36 @@ All through the game's own code (read in the Forever export), each as your game 
 ## Runs
 | Run | Date | Command | Answered | Still open |
 |-----|------|---------|----------|------------|
+
+## Look C (2026-12-11): every tab's stage across the page, part cards, settings card; Smart rows as cards
+Code: Style/StyleThemes.lua (ns.LOOK_C, ns.RoundBox), Style/Studio/Studio.lua (part cards, lookC box, one column
+<700), Style/Studio/Editor.lua (ValueText, PartSummary), Plates/PlateRowLook.lua (ns.LookCStage, ShowKind),
+Plates/PlateQuickPage.lua, Plates/PlateLayoutPage.lua, Style/PlateCastStyle.lua, Options.lua (Default tab, Smart
+rows/drawers, pill FolderTabs), Style/StylePages.lua.
+Offline: Menu Lab forever/retail/gamepad/deDE/ruRU/zhCN: 0 new findings on these tabs vs main (PageShots now reads
+scaled frames in page units). Not on the stand-in: real sizes, the game plate copy, the sticky pin.
+
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| L1 | Each tab's stage across the page, 274 tall, the plate's bar inside it? | forever | YES (382-386 of 426 wide, 274 on all 5) | run qb86d |
+| L2 | Part cards and the settings card under the stage, over nothing, inside the page, names whole? | forever | YES on Default/Quick/Auras/Cast Bars; Layout keeps its Part list (no cards, by design) | run qb86d |
+| L3 | The stage held at the top when scrolled (sticky) on each tab? | forever | YES since qcb51 (TryPin): every tab pinned at once; Layout and Cast Bars held at 0.5 under the path line, the rest never pass the top. Before: NO: never held (Auras, Layout, Cast Bars scrolled 107-339; trace only "release"). From the code: since 42e35940 (2026-12-05, icon row gone) the hub's corner over the view is ~6 px tall, CornerScale < 0.1, so no Style page holds. Numbers logged next run | run qb86d |
+| L4 | Default popped out: the plate inside the window? | forever | YES | run qb86d |
+| L5 | Colors lines move the stage to their kind? Not your kill: no sample (known, stays put) | forever | offline yes, tapped stays | offline run |
+| L6 | Smart: rows rounded cards, one gold; a row's drawer opens rounded, its editor in look C inside it, names whole? | forever | YES, but the drawer's settings card 7 px past its right edge (shot): margin 14 -> 4 in a drawer, checked next run | run qb86d |
+| L7 | Each tab holds still (no shake)? | forever | YES | run qb86d |
+| L8 | The Nameplate Style tabs as pills under Interface > Nameplates > Style (the row of looks)? | forever | YES on all five | qe06e, qcb51 |
+mockplates (the side-preview checks) skips under look C: lookc replaces it.
+
+| Run | Date | Command | Answered | Still open, and why this run couldn't |
+|-----|------|---------|----------|---------------------------------------|
+| qb86d | 2026-12-11 | stylestudio lookc | L1 L2 L4 L5 L6 L7 | L3 sticky: never held, a design call (where to hold it now the icon row is gone); test fixed: Layout's Part list, drawer card edge, sticky numbers |
+| qd1fb | 2026-12-11 | stylestudio lookc | L6 drawer card inside (862 in 863); Layout Part list | L3: Default held at 0.5 over the page's view; Quick/Auras/Layout/Cast Bars had NO pin (the other session's StylePages PinSpot work, changed again mid-run). The page also now sits under Interface > Nameplates > Style with square folder tabs (another session's move): pills not applied there. The "no pin" line now FAILs |
+| qe06e | 2026-12-11 | stylestudio lookc | L8 pills under Interface > Nameplates > Style: YES on all five | L3: Quick/Auras/Layout/Cast Bars still no pin after a 1 s wait (Default has one). q7377 (sticky session, 0 fail) logs "no preview showing" for a page without a pin, never fails: these tabs unproven there too |
+
+## Reevaluation before run 4
+- Broke: "the pin is made a frame after show" (the sticky session's word) didn't hold here: no pin a second later, on 4 of 5 tabs, opened by ns.OpenOptions under Interface > Nameplates > Style; Default got one the same way.
+- Unknown: which of PinParts' needs fails (stackSpot, a ScrollFrame above it, a hubSearch hub above that, visible at its OnShow); whether a fresh OnShow makes the pin (then: OnShow never fired as shown, the tab switch); whether it then holds under the path line at 0.5, nothing over it, back after; whether anything differs when opened from the Style hub instead.
+- Covers: run 4's lookc logs every PinParts need per tab, shows the preview again and logs if a pin came; if one did, the scroll check runs on it (held, under the path line, shot). Not covered: the Style hub route (OpenOptions picks the page's hub itself).
+| q073c | 2026-12-11 | stylestudio lookc | L3 cause: Quick/Auras/Layout/Cast Bars have every PinParts need (stackSpot, ScrollFrame, hubSearch hub, visible, shown) but no pin until the preview is hidden and shown: its OnShow hook never ran as the tab came up. Shown again: pinned; Layout and Cast Bars held at 0.5 under the path line (top 613, view 617, shots). Auras's FAIL was the test (range 61, stage still in view): now "held once past the top" | the OnShow gap: the sticky session's StylePages.lua fix |
+| qcb51 | 2026-12-11 | stylestudio lookc | all: 112 pass 0 fail; pins made at once (no probe lines), Layout/Cast Bars held under the path line; shots reviewed | none |

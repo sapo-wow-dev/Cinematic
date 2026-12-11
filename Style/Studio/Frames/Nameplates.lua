@@ -223,7 +223,7 @@ local function KindColorProp(kind, label, players)
 		list[#list + 1] = { value = "theme", text = L["Theme's accent"] }
 		list[#list + 1] = { value = "custom", text = L["My own"], sub = L["From the palette"] }
 		return list
-	end, { key .. "R", key .. "G", key .. "B" }, "custom", { shown = OnlyDefault,
+	end, { key .. "R", key .. "G", key .. "B" }, "custom", { shown = OnlyDefault, previewKind = kind,
 		tip = L["This kind of unit's plate color, under every Smart row."] })
 end
 local function KindFadeProp(kind, label)
@@ -233,7 +233,7 @@ local function KindFadeProp(kind, label)
 		{ value = "darker", text = L["Darker"], sub = L["Fades to a darker shade of its color"] },
 		{ value = "lighter", text = L["Lighter"], sub = L["Fades to a lighter shade of its color"] },
 		{ value = "custom", text = L["Into a color"], sub = L["Fades into a color from the palette"] } },
-		{ key .. "R", key .. "G", key .. "B" }, "custom", { shown = OnlyDefault,
+		{ key .. "R", key .. "G", key .. "B" }, "custom", { shown = OnlyDefault, previewKind = kind,
 		tip = L["How this kind's bar color runs along it, left to right."] })
 end
 local defaultColors, defaultFades = {}, {}

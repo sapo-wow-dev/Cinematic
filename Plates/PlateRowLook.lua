@@ -1168,6 +1168,21 @@ function ns.MakePlateRowLookPreview(parent, width, startKind, opts)
 	holder.plate = game or plate
 	holder.gamePlate, holder.drawnPlate = game, plate
 	function holder.SampleKind() return (SAMPLES[holder.sample] or SAMPLES[1])[1] end
+	-- (Look C: the stage shows a kind of unit by its Colors key (Nameplates.lua's PLATE_KINDS),
+	-- the line you're on. False with no sample for it ("tapped": Not your kill). Drawn again
+	-- only on a change: its page's draw (onStates) else its own.)
+	function holder.ShowKind(kindKey)
+		for i, sample in ipairs(SAMPLES) do
+			if sample.kindKey == kindKey and sample[2] then
+				if holder.sample ~= i then
+					holder.sample = i
+					if holder.onStates then holder.onStates() else holder:Refresh() end
+				end
+				return true
+			end
+		end
+		return false
+	end
 	return holder
 end
 
@@ -1213,6 +1228,22 @@ local function Span(holder, frame)
 end
 ns.PlatePreviewSpan = Span -- (the tests read it)
 ns.PLATE_STAGE_H = 230 -- (every Nameplate tab's stage, Layout's too: one height)
+-- Look C (the Style pages' standard, 2026-12-11): every Nameplate tab's stage across the page over
+-- its settings, one height, the plate up to 2.4 (38 + 89 x 2.4 + 22: Default's, fitted to the width,
+-- comes out this tall too). ns.LookCStage(preview, holder, keepUnits): sets a tab's stage so, and
+-- leaves the holder's Unit list out unless keepUnits (Layout's, its Layout for); true if it did.
+ns.LOOK_C_STAGE_H = 274
+function ns.LookCStage(preview, holder, keepUnits)
+	if not ns.LOOK_C then return false end
+	preview.fixedWidth = nil
+	preview.fixedHeight = ns.LOOK_C_STAGE_H
+	if holder then
+		holder.maxScale = 2.4
+		holder.stageH = ns.LOOK_C_STAGE_H
+		if not keepUnits then holder.hideUnits = true end
+	end
+	return true
+end
 -- The bar you see on a preview's copy (healthBar: Classic draws it inside a wider frame) in the plate's
 -- own units, how much narrower it is than its frame (which Width sizes), and the frame's. nil: not drawn.
 function ns.PlateSeenWidth(copy)
@@ -1496,7 +1527,7 @@ function ns.PlatePreviewFit(holder, width, height, lift)
 	-- (Steady as debuffs come and go: never sized for less than the plate with its debuffs.)
 	local tall = math.max(high - low, floor)
 	if holder.oneList then
-		scale = math.min(1.6, (width - 12) / wide)
+		scale = math.min(holder.maxScale or 1.6, (width - 12) / wide) -- (holder.maxScale: look C's wide stage, 2.4)
 		-- (Every part inside: centered on its bar while that fits; else moved over (gameShift, plate
 		-- units) by as little as keeps both sides in, and smaller only if the two can't fit at all.)
 		local span = most - least

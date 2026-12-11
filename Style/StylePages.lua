@@ -691,6 +691,8 @@ function ns.PageTabs(content, list, picked, noPalette)
 		tabs[i] = { each[1], each[3], quietOff = true,
 			off = function() return ns.PageSwitchOff and ns.PageSwitchOff(each[2]) or false end }
 	end
+	-- (Look C, 2026-12-11: the Nameplate Style tabs rounded, in the welcome window's look.)
+	tabs.pills = content.mockChrome or nil
 	-- (current: the tab shown now, picked or set by Show since: a page that's
 	-- more than one tab, Party & Raid's HUD page at Raid, opens Party from it)
 	local current = picked
@@ -782,12 +784,15 @@ function ns.MockPageChrome(content, panel, page)
 		canvas.mockSolid:SetAllPoints()
 		-- (a neutral dark: in the window's brown it read as a brown band behind the tabs, the user
 		-- 2026-11-26 "get rid of the brown background")
-		canvas.mockSolid:SetColorTexture(0.075, 0.075, 0.08, 1)
+		local g = ns.LOOK_C and ns.LOOK_C.GROUND or { 0.075, 0.075, 0.08 }
+		canvas.mockSolid:SetColorTexture(g[1], g[2], g[3], 1)
 	end
 	if panel and not panel.mockSolid then
 		panel.mockSolid = panel:CreateTexture(nil, "BACKGROUND", nil, -8)
 		panel.mockSolid:SetAllPoints()
-		panel.mockSolid:SetColorTexture(0.118, 0.118, 0.125, 1)
+		-- (Look C: the page's own ground, no box round it: its cards are the boxes.)
+		local g = ns.LOOK_C and ns.LOOK_C.GROUND
+		if g then panel.mockSolid:SetColorTexture(g[1], g[2], g[3], 1) else panel.mockSolid:SetColorTexture(0.118, 0.118, 0.125, 1) end
 	end
 	if content.mockHead then
 		content.MockSetPage(page)
@@ -799,7 +804,8 @@ function ns.MockPageChrome(content, panel, page)
 	head:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, -8)
 	head:SetPoint("RIGHT", panel, "RIGHT", -6, 0)
 	head.searchSkip = true
-	head.title = head:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	-- (Look C: the title as the welcome window's card titles, big and gold.)
+	head.title = head:CreateFontString(nil, "OVERLAY", ns.LOOK_C and "GameFontNormalLarge" or "GameFontNormal")
 	head.title:SetPoint("LEFT", 0, 0)
 	-- (The CineMode page's switch, no words: the user 2026-11-26, one look for every switch.)
 	local sw = CreateFrame("Button", nil, head)

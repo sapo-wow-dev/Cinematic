@@ -270,6 +270,37 @@ function ns.StyleStudioButtonChecks(real)
 	return out
 end
 
+-- A preview still while nothing changes (the user 2026-11-25: "the preview shakes"): its height,
+-- its top and its plate's place sampled 15 times a tenth of a second apart. (lookc's; mockplates
+-- keeps its own copy.)
+local function Steady(r, label, frame, plateOf)
+	if not frame then return end
+	local seen = { h = {}, t = {}, px = {}, py = {} }
+	for _ = 1, 15 do
+		local okH, h = pcall(frame.GetHeight, frame)
+		local okT, t = pcall(frame.GetTop, frame)
+		if okH and h then seen.h[#seen.h + 1] = h end
+		if okT and t then seen.t[#seen.t + 1] = t end
+		local plate = plateOf and plateOf()
+		if plate then
+			local okP, l, b = pcall(function() return plate:GetLeft(), plate:GetBottom() end)
+			if okP and l then seen.px[#seen.px + 1] = l * plate:GetEffectiveScale() end
+			if okP and b then seen.py[#seen.py + 1] = b * plate:GetEffectiveScale() end
+		end
+		r:Sleep(0.1)
+	end
+	local words, still = {}, true
+	for _, k in ipairs({ "h", "t", "px", "py" }) do
+		local lo, hi = math.huge, -math.huge
+		for _, v in ipairs(seen[k]) do lo, hi = math.min(lo, v), math.max(hi, v) end
+		if #seen[k] > 0 then
+			words[#words + 1] = ("%s %.1f-%.1f"):format(k, lo, hi)
+			if hi - lo > 0.5 then still = false end
+		end
+	end
+	r:Verdict(still, label .. ": the preview holds still (" .. table.concat(words, ", ") .. ")")
+end
+
 ns.TestKit.Define({
 	name = "stylestudio",
 	key = "styleStudioTest",
@@ -691,8 +722,295 @@ ns.TestKit.Define({
 		-- preview beside the settings, parts as tabs (Bar, Colors, Name), pickers, no Looks or
 		-- Reset; Default's colors per kind of unit reach the preview; a Smart row's Colors;
 		-- Layout's parts with Shown; the Show in row on the Nameplates page's Style tab.)
+		-- (Look C, 2026-12-11, the user: "queue a test of the nameplate style tabs". Every tab with an
+		-- editor: the stage across the page at one height, the plate inside it, the part cards and
+		-- the settings card under it, over nothing and inside the page, still while nothing changes,
+		-- held at the top as you scroll; Default popped out; Colors lines moving the stage to their
+		-- kind; Smart's rows as cards and an opened row's drawer.)
+		{ key = "lookc", title = "Nameplate Style's tabs in look C: stage, cards, settings, Smart's drawer", handsOff = true,
+			run = function(r)
+			if not ns.LOOK_C then return r:Skip("look C isn't in this copy (ns.LOOK_C nil)") end
+			local Studio = ns.Studio
+			for _, key in ipairs({ "styleGeneral", "handlePlateStyle", "plateAuras", "plateCastStyle", "plateLayout", "plateMarks" }) do
+				r:Set(key, true)
+			end
+			r:Set("stylePreviewOut", nil)
+			r:Set("stylePreviewFolded", nil)
+			local function Host(frameId)
+				local f = Studio.frames[frameId]
+				for h in pairs(ns.StylePageHosts and ns.StylePageHosts() or {}) do
+					if h.f == f and h:IsVisible() then return h end
+				end
+			end
+			-- (In screen units: the plate is scaled up, its own units aren't the page's.)
+			local function Box(o)
+				local ok, l, b, w, h = pcall(function() return o:GetLeft(), o:GetBottom(), o:GetWidth(), o:GetHeight() end)
+				local s = o.GetEffectiveScale and o:GetEffectiveScale()
+				if not (ok and l and b and w and h and s) then return nil end
+				return l * s, b * s, (l + w) * s, (b + h) * s
+			end
+			local function N(v) return v and math.floor(v + 0.5) or -1 end
+			local heights = {}
+			local TABS = {
+				{ "Nameplate Style", "plates", "Default" },
+				{ "Nameplate Quick", "platequick", "Quick" },
+				{ "Nameplate Auras", "plateauras", "Auras" },
+				{ "Nameplate Layout", "platelayout", "Layout" },
+				{ "Cast Bar Style", "cast", "Cast Bars" },
+			}
+			for _, tab in ipairs(TABS) do
+				local page, frameId, name = tab[1], tab[2], tab[3]
+				r:Probe("open " .. page, ns.OpenOptions, page)
+				local host
+				for _ = 1, 10 do
+					r:Sleep(0.3)
+					host = Host(frameId)
+					if host then break end
+				end
+				if r:Verdict(host ~= nil and host.lookC == true, name .. ": its editor shows, in look C") then
+					local preview, canvas = host.preview, host.f.pageCanvas
+					local holder = preview and preview.lookPreview
+					r:Sleep(0.6) -- (the stage fitted a frame after it shows)
+					local pl, pb, pr, pt = Box(preview)
+					local cl, _, cr = Box(canvas)
+					heights[#heights + 1] = ("%s %d"):format(name, N(pt and pt - pb))
+					-- (The tabs over it as pills (ns.RoundBox: themeSliceCorner), the row of looks under
+					-- Interface > Nameplates > Style too: square there in run qd1fb's shot.)
+					local page = host.holder
+					for _ = 1, 12 do
+						if not page or page.lookTabs or page.pageTabs then break end
+						page = page:GetParent()
+					end
+					local rows = page and (page.lookTabs or page.pageTabs and page.pageTabs.frames)
+					if rows then
+						local square = {}
+						for _, each in ipairs(rows) do
+							if each:IsVisible() and not each.themeSliceCorner then
+								square[#square + 1] = tostring(each.GetText and each:GetText() or "?")
+							end
+						end
+						r:Verdict(#square == 0, ("%s: its tabs as pills%s (%s)"):format(name, page.lookTabs and ", under Nameplates > Style" or "",
+							#square > 0 and ("square: " .. table.concat(square, ", ")) or "all rounded"))
+					else
+						r:Log(name .. ": its tab row not found from the editor")
+					end
+					r:Verdict(pl and cl and (pr - pl) >= (cr - cl) - 60, ("%s: the stage across the page (%d of %d wide)")
+						:format(name, N(pr and pr - pl), N(cr and cr - cl)))
+					r:Verdict(pt and math.abs((pt - pb) / preview:GetEffectiveScale() - ns.LOOK_C_STAGE_H) <= 2,
+						("%s: the stage %d tall (every tab's %d)"):format(name, N(pt and (pt - pb) / preview:GetEffectiveScale()), ns.LOOK_C_STAGE_H))
+					-- (the plate inside its stage: its health bar, the game's copy's or the drawn one's)
+					local copy = holder and holder.gamePlate and holder.gamePlate.gameCopy
+					local bar = copy and copy.HealthBarsContainer and copy.HealthBarsContainer.healthBar
+					if frameId == "cast" then bar = copy and copy.CastBarsContainer and copy.CastBarsContainer.castBar end
+					if bar and bar:IsVisible() then
+						local bl, bb, br, bt = Box(bar)
+						r:Verdict(bl >= pl + 2 and br <= pr - 2 and bb >= pb + 2 and bt <= pt - 2,
+							("%s: the plate's bar inside the stage (%d..%d x %d..%d in %d..%d x %d..%d)"):format(name,
+								N(bl), N(br), N(bb), N(bt), N(pl), N(pr), N(pb), N(pt)))
+					else
+						r:Log(name .. ": no game plate copy on the stage (drawn plates)")
+					end
+					-- (the part cards under the stage, each over nothing and inside the page)
+					local cards = 0
+					for _, card in ipairs(host.body.cards or {}) do
+						if card:IsVisible() then
+							cards = cards + 1
+							local hits = r:Overlaps(card, canvas, { card.name, card.sum })
+							r:Verdict(#hits == 0, ("%s: card %s over nothing (%s)"):format(name, tostring(card.partId), table.concat(hits, ", ")))
+							local _, _, kr, kt = Box(card)
+							r:Verdict(kt <= pb + 1 and kr <= cr + 1, ("%s: card %s under the stage, inside the page"):format(name, tostring(card.partId)))
+							r:Verdict(not card.name:IsTruncated(), ("%s: card %s's name whole (%s)"):format(name, tostring(card.partId),
+								tostring(card.name:GetText())))
+						end
+					end
+					-- (Layout: its parts a Part list, by design (Layout for + Part pick what it edits); run qb86d
+					-- failed it for no cards.)
+					if frameId == "platelayout" then
+						r:Verdict(cards == 0, ("%s: its parts as its Part list, no cards (%d)"):format(name, cards))
+					else
+						r:Verdict(cards >= 2, ("%s: %d part cards"):format(name, cards))
+					end
+					-- (the settings card: rounded, under the cards, inside the page)
+					local box = host.box
+					local _, _, xr, xt = Box(box)
+					r:Verdict(box and box:IsVisible() and box.themeSliceCorner and xt and xt <= pb and xr <= cr + 1,
+						("%s: the settings on a rounded card under the stage (top %d, stage bottom %d, right %d, page %d)")
+							:format(name, N(xt), N(pb), N(xr), N(cr)))
+					for _, row in ipairs(host.body.shownRows or {}) do
+						if row:IsVisible() then
+							local _, _, rr = Box(row)
+							if rr and xr and rr > xr + 1 then r:Fail(("%s: row %s past its card (%d > %d)"):format(name,
+								tostring(row.prop and row.prop.label), N(rr), N(xr))) end
+						end
+					end
+					Steady(r, name, preview, holder and function()
+						return copy and copy.HealthBarsContainer
+					end)
+					r:Shot(name .. " tab", { behind = SettingsPanel })
+					-- (held at the top as you scroll down. Its pin is made a frame after the preview shows
+					-- (StylePages' OnShow hook, C_Timer.After(0)): waited for, up to a second.)
+					for _ = 1, 10 do
+						if preview.pin then break end
+						r:Sleep(0.1)
+					end
+					-- (No pin after a second (run qe06e: Quick, Auras, Layout, Cast Bars): what PinParts
+					-- needs, read here, then the preview shown again to see if its OnShow makes one.)
+					if not preview.pin then
+						local scroll, hub, each = nil, nil, preview:GetParent()
+						while each and each ~= UIParent do
+							if not scroll and each.GetObjectType and each:GetObjectType() == "ScrollFrame" then scroll = each end
+							if scroll and not hub and each.hubSearch then hub = each end
+							each = each:GetParent()
+						end
+						local listed = false
+						for _, p in ipairs(ns.STYLE_PREVIEWS or {}) do listed = listed or p == preview end
+						r:Log(("%s pin parts: stackSpot %s, scroll %s, hub %s, visible %s, shown %s, noPin %s, in STYLE_PREVIEWS %s")
+							:format(name, tostring(preview.stackSpot ~= nil), tostring(scroll ~= nil), tostring(hub ~= nil),
+							tostring(preview:IsVisible()), tostring(preview:IsShown()), tostring(preview.noPin),
+							tostring(listed)))
+						preview:Hide()
+						preview:Show()
+						for _ = 1, 10 do
+							if preview.pin then break end
+							r:Sleep(0.1)
+						end
+						r:Log(("%s pin after the preview shown again: %s"):format(name, tostring(preview.pin ~= nil)))
+					end
+					local pin = preview.pin
+					if pin and pin.scroll then
+						local range = pin.scroll:GetVerticalScrollRange() or 0
+						pin.scroll:SetVerticalScroll(math.min(range, 400))
+						r:Sleep(0.8)
+						-- (Where it's held, as StylePages' PinSpot says: the hub's corner, or under the path line
+						-- over the page's view since 2026-12-11. Run qb86d: never held, the corner 6 px tall.)
+						local scale, under
+						if ns.StylePinSpot then scale, _, _, under = ns.StylePinSpot(preview) end -- (not "a and f()": one value)
+						r:Log(("%s sticky: scale %s, %s; target %s, on %s"):format(name, tostring(scale and math.floor(scale * 100) / 100),
+							under and "over the page's view" or "in the hub's corner", tostring(pin.target), tostring(pin.on)))
+						if pin.on then
+							local _, _, _, ht = Box(preview)
+							local _, _, _, vt = Box(pin.scroll)
+							r:Verdict(ht and vt and ht <= vt + 2, ("%s: held under the path line (top %d, view top %d)"):format(name, N(ht), N(vt)))
+						end
+						-- (Held once its spot has gone past the view's top: run q073c's Auras scrolled 61 with its
+						-- stage still wholly in view, failed by the old "range under 60" rule.)
+						local spotNow = preview.stackSpot and preview.stackSpot:GetTop()
+						local past = spotNow and pin.scroll:GetTop() and spotNow > pin.scroll:GetTop() + 1
+						r:Verdict(not past or pin.target == true, ("%s: the stage held once past the top (scrolled %d of %d, past %s, held %s)")
+							:format(name, math.min(range, 400), N(range), tostring(past), tostring(pin.target)))
+						if range >= 60 then r:Shot(name .. " scrolled, stage held", { behind = SettingsPanel }) end
+						pin.scroll:SetVerticalScroll(0)
+						r:Sleep(0.8)
+					else
+						-- (No pin = it never holds: a FAIL, not a note. Run qd1fb passed four tabs on this line.)
+						r:Fail(name .. ": no sticky pin on its stage (it can't be held as you scroll)")
+					end
+					if frameId == "plates" then
+						-- (Colors: a line pointed at moves the stage to its kind; Not your kill has none.)
+						host:Pick("colors")
+						r:Sleep(0.4)
+						local moved, rows = {}, 0
+						for _, row in ipairs(host.body.shownRows or {}) do
+							local kind = row.prop and row.prop.previewKind
+							if row:IsVisible() and kind and row.followPreview then
+								rows = rows + 1
+								local was = holder and holder.sample
+								row.followPreview()
+								r:Sleep(0.3)
+								local now = holder and holder.sample
+								moved[#moved + 1] = ("%s %s->%s"):format(kind, tostring(was), tostring(now))
+							end
+						end
+						-- (tapped: Not your kill has no sample yet, its stage stays put: known, 2026-12-11)
+						r:Log("Colors lines pointed at (kind was->now): " .. table.concat(moved, ", "))
+						r:Verdict(rows >= 5, ("Default: %d Colors lines move the stage"):format(rows))
+						r:Shot("Default, Colors", { behind = SettingsPanel })
+						-- (popped out: the plate inside the window)
+						if preview.popButton then
+							preview.popButton:Click()
+							r:Sleep(0.8)
+							local wl, wb, wr, wt = Box(preview)
+							local bl, bb, br, bt = Box(copy and copy.HealthBarsContainer or preview)
+							r:Verdict(ns.StylePreviewIsPopped(preview) and bl >= wl and br <= wr and bb >= wb and bt <= wt,
+								("Default popped out: the plate inside the window (%d..%d x %d..%d in %d..%d x %d..%d)"):format(
+									N(bl), N(br), N(bb), N(bt), N(wl), N(wr), N(wb), N(wt)))
+							r:Shot("Default popped out")
+							if ns.StylePreviewIsPopped(preview) then preview.popButton:Click() end
+							r:Sleep(0.6)
+						end
+					end
+				end
+			end
+			r:Log("stage heights: " .. table.concat(heights, ", "))
+			-- Smart: each row a rounded card; one opened, its drawer a card with its own stage and editor.
+			r:Probe("open Nameplate Marks", ns.OpenOptions, "Nameplate Marks")
+			-- (Its page's content keeps it as markGrid: found under the Settings window, up to 3 s.)
+			local grid
+			local function Find(frame, depth)
+				if depth > 14 or grid then return end
+				if frame.markGrid and frame.markGrid:IsVisible() then grid = frame.markGrid return end
+				for _, kid in ipairs({ frame:GetChildren() }) do Find(kid, depth + 1) end
+			end
+			for _ = 1, 10 do
+				r:Sleep(0.3)
+				if SettingsPanel then Find(SettingsPanel, 0) end
+				if grid then break end
+			end
+			if r:Verdict(grid ~= nil, "Smart: its rows grid shows") then
+				local rows, picked = {}, 0
+				for _, kid in ipairs({ grid:GetChildren() }) do
+					if kid:IsVisible() and kid.PaintCard then
+						rows[#rows + 1] = kid
+						if kid.isPicked then picked = picked + 1 end
+					end
+				end
+				r:Verdict(#rows >= 1 and rows[1].themeSliceCorner ~= nil, ("Smart: %d rows as rounded cards"):format(#rows))
+				r:Verdict(picked == 1, ("Smart: %d row gold (the one on the preview)"):format(picked))
+				local row = rows[1]
+				if row then
+					local before = {}
+					for _, kid in ipairs({ grid:GetChildren() }) do before[kid] = kid:IsVisible() end
+					row:Click("RightButton") -- (opens its drawer, the preview left on its pick)
+					r:Sleep(1.2)
+					local drawer
+					for _, kid in ipairs({ grid:GetChildren() }) do
+						if kid:IsVisible() and not before[kid] then drawer = kid end
+					end
+					if r:Verdict(drawer ~= nil, "Smart: a row's drawer opened") then
+						local editor = drawer.rowEditor
+						r:Verdict(drawer.themeSliceCorner ~= nil, "Smart: the drawer a rounded card")
+						r:Verdict(editor and editor.holder:IsVisible() and editor.lookC == true, "Smart: the drawer's editor, in look C")
+						local _, _, dr = Box(drawer)
+						local er
+						if editor then _, _, er = Box(editor.holder) end -- (not "editor and Box()": that keeps one value)
+						r:Verdict(er and dr and er <= dr + 1, ("Smart: the drawer's editor inside it (%d, %d)"):format(N(er), N(dr)))
+						-- (its settings card inside it too: 7 px past its right edge in run qb86d's shot)
+						if editor and editor.box then
+							local _, _, br = Box(editor.box)
+							r:Verdict(br and dr and br <= dr + 1, ("Smart: the drawer's settings card inside it (%d, %d)"):format(N(br), N(dr)))
+						end
+						for _, card in ipairs(editor and editor.body.cards or {}) do
+							if card:IsVisible() then
+								r:Verdict(not card.name:IsTruncated(), ("Smart drawer: card %s's name whole (%s)"):format(
+									tostring(card.partId), tostring(card.name:GetText())))
+							end
+						end
+						if editor then
+							local hits = r:Overlaps(editor.holder, drawer)
+							r:Log("Smart drawer's editor overlaps: " .. table.concat(hits, ", "))
+						end
+						r:Shot("Smart, a row's drawer open", { behind = SettingsPanel })
+						row:Click("RightButton")
+						r:Sleep(0.5)
+					end
+				end
+			end
+			ns.TestKit.CloseSettings()
+		end },
 		{ key = "mockplates", title = "Nameplate Style as the mock: side preview, tabs, colors per kind", handsOff = true,
 			run = function(r)
+			-- (The side preview and folder tabs this checks are gone in look C: lookc checks that page.)
+			if ns.LOOK_C then return r:Skip("look C: the lookc step checks this page now") end
 			local Studio = ns.Studio
 			local f = Studio.frames.plates
 			-- (Still while nothing changes, the user 2026-11-25: "the preview shakes". Its height,

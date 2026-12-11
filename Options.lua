@@ -12333,6 +12333,14 @@ function ns.FolderTabs(parent, list, onClick, width, maxWidth, onRightClick)
 	local TAB_H, TAB_GAP = ns.FOLDER_TAB_HEIGHT, 3
 	local PANEL_BG, TAB_BG = { 0.12, 0.12, 0.13, 0.9 }, { 0.04, 0.04, 0.05, 0.9 }
 	local EDGE, DIM_EDGE = { 0.42, 0.42, 0.42, 1 }, { 0.22, 0.22, 0.22, 1 }
+	-- (list.pills: look C's rounded tabs (ns.RoundBox), a gap between them and no frame round the
+	-- page, 2026-12-11. The panel's lines and ground drawn clear: what places and sizes it is kept.)
+	local pills = list.pills and ns.RoundBox and true or false
+	local C = ns.LOOK_C
+	if pills then
+		PANEL_BG, EDGE = { 0, 0, 0, 0 }, { 0, 0, 0, 0 }
+		TAB_GAP = 6
+	end
 	local panel = CreateFrame("Frame", nil, parent)
 	panel:SetFrameLevel(parent:GetFrameLevel()) -- (under the settings on it)
 	-- (A framed box around the tab's settings: what's in it must stay in it,
@@ -12379,6 +12387,18 @@ function ns.FolderTabs(parent, list, onClick, width, maxWidth, onRightClick)
 	EdgeThickness()
 	panel:HookScript("OnShow", EdgeThickness)
 	local function PaintTab(tab, on)
+		if pills then
+			-- (One height for all; the picked one gold, one under the mouse a shade lighter.)
+			tab:SetHeight(TAB_H + 4)
+			local over = tab:IsMouseOver() and not on
+			ns.RoundBox(tab, on and C.PICK or over and C.HOVER or C.RAISED, on and C.PICK_EDGE or over and C.HOVER_EDGE or C.EDGE, 6)
+			local r, g, b = C.SOFT[1], C.SOFT[2], C.SOFT[3]
+			if on then r, g, b = C.GOLD[1], C.GOLD[2], C.GOLD[3] end
+			if tab.IsOff and tab.IsOff() then r, g, b = 0.45, 0.45, 0.45 end
+			tab.label:SetTextColor(r, g, b)
+			tab.label:SetVertexColor(r, g, b)
+			return
+		end
 		tab:SetHeight(on and TAB_H + 4 or TAB_H)
 		tab.bg:SetColorTexture(unpack(on and PANEL_BG or TAB_BG))
 		for _, side in ipairs({ tab.left, tab.right, tab.top }) do
@@ -12407,6 +12427,7 @@ function ns.FolderTabs(parent, list, onClick, width, maxWidth, onRightClick)
 		tab:SetFontString(tab.label)
 		tab:SetText(each[1])
 		tab:SetSize(width or math.max(40, math.ceil(tab.label:GetStringWidth()) + 12), TAB_H)
+		if not pills then
 		tab.bg = tab:CreateTexture(nil, "BACKGROUND")
 		tab.bg:SetAllPoints()
 		tab.left, tab.right, tab.top = Line(tab, EDGE), Line(tab, EDGE), Line(tab, EDGE)
@@ -12421,6 +12442,7 @@ function ns.FolderTabs(parent, list, onClick, width, maxWidth, onRightClick)
 		local hover = tab:CreateTexture(nil, "HIGHLIGHT")
 		hover:SetAllPoints()
 		hover:SetColorTexture(1, 1, 1, 0.06)
+		end
 		if each[2] then Tooltip(tab, each[2]) end
 		-- (each.flip: the tick (its key) that turns the tab's feature on and
 		-- off, flipped by a right-click; each.off(): whether it's off, for one
@@ -12506,14 +12528,14 @@ function ns.FolderTabs(parent, list, onClick, width, maxWidth, onRightClick)
 					shown, textWidth = shown + 1, textWidth + tab.textWidth
 				end
 			end
-			local pad = 12
+			local pad = pills and 24 or 12
 			if maxWidth and shown > 0 then
 				local room = maxWidth - 8 - (shown - 1) * TAB_GAP - textWidth
-				pad = math.max(4, math.min(12, math.floor(room / shown)))
+				pad = math.max(4, math.min(pills and 24 or 12, math.floor(room / shown)))
 			end
 			for _, tab in ipairs(tabs) do
 				if tab:IsShown() then
-					tab:SetWidth((pad < 12 and tab.textWidth + pad or math.max(40, tab.textWidth + pad)))
+					tab:SetWidth((pad < (pills and 24 or 12) and tab.textWidth + pad or math.max(40, tab.textWidth + pad)))
 				end
 			end
 		end
@@ -14707,7 +14729,10 @@ do
 			preview.minHeight = gameCapable and 210 or nil
 			-- (Beside the settings, not over them (the mock, 2026-11-25: the first setting sat at
 			-- the page's bottom edge): a fixed narrow stage, the editor on its right.)
-			preview.fixedWidth = 268
+			-- (Look C, 2026-12-11: the stage across the page over the settings, as the page is wide,
+			-- the plate grown to 2.4 (maxScale below); 268 beside them before.)
+			local lookC = ns.LOOK_C ~= nil
+			preview.fixedWidth = not lookC and 268 or nil
 			preview.minHeight = nil -- (its height: what shows on it, fixedHeight below)
 			stack:Add(preview, "label")
 			ns.StylePopout(preview, Tooltip) -- (StylePages.lua)
@@ -14737,6 +14762,9 @@ do
 				inner:Hide()
 				-- (A state ticked: placed again by what it shows, debuffs or not.)
 				inner.onStates = function() preview:Refresh() end
+				-- (Look C: the plate as big as the wide stage lets it, and no Unit list: the stage shows
+				-- the kind of unit whose Colors line you're on, Studio.lua's previewKind.)
+				if lookC and ns.LookCStage then ns.LookCStage(preview, inner) end
 				-- (Its own Scene pill: the pop-out's backdrop button would sit on its Unit list.)
 				if preview.backButton then preview.backButton:Hide() end
 				preview.backButton = nil
@@ -15020,7 +15048,8 @@ do
 					-- heights before, and no layout: the debuffs sat on the name.)
 					self.noAutoFit = true
 					inner.kind, inner.hoverTheme = previewed, self.hoverTheme
-					inner.fitToHeight = ns.StylePreviewIsPopped and ns.StylePreviewIsPopped(self) or nil
+					-- (Look C: fitted to the tabs' one stage height, which stays put, as Cast Bars'.)
+					inner.fitToHeight = ns.StylePreviewIsPopped and ns.StylePreviewIsPopped(self) or lookC or nil
 					ns.PlatePreviewFit(inner, width, height, inner.plateLift or 38)
 					-- (The stage as tall as what shows (the mock): the fitter sized again. Not while
 					-- popped out: the window keeps its own height, the plate fitted to it.)
@@ -15129,7 +15158,8 @@ do
 			RecordKey(content, "plateTheme")
 			if ns.PlateStudioVariants then ns.PlateStudioVariants() end
 			content.plateEditor = ns.StyleEditorPage(ns.lowHealthKit, content, stack, "plates",
-				{ preview = preview, canvas = canvas, side = true, only = true }) -- (Default's own: rows are on Smart)
+				{ preview = preview, canvas = canvas, side = not lookC, only = true, -- (Default's own: rows are on Smart)
+					lookC = lookC or nil, width = lookC and 590 or nil })
 			do
 				local editor = content.plateEditor
 				local pickEditor = editor.Pick
@@ -15453,9 +15483,13 @@ do
 						row.pickedBar:SetWidth(2)
 						row.pickedBar:SetColorTexture(1, 0.82, 0, 0.9)
 					end
-					row.picked:SetShown(id == previewed)
-					row.pickedBar:SetShown(id == previewed)
-					y = y + ROW_H
+					row.picked:SetShown(id == previewed and not row.PaintCard)
+					row.pickedBar:SetShown(id == previewed and not row.PaintCard)
+					if row.PaintCard then
+						row.isPicked = id == previewed
+						row:PaintCard()
+					end
+					y = y + ROW_H + (row.PaintCard and 4 or 0) -- (look C: a gap between the cards)
 					if moves[id] then
 						-- (the grip while there's another row of its group to move past)
 						local others = false
@@ -16083,7 +16117,7 @@ do
 					look:SetPoint("TOPLEFT", drawer, "TOPLEFT", 6, -top)
 					look.kind = kind
 					local host = ns.StyleEditorPage(nil, drawer, nil, "plates", { free = true, variant = kind, only = true,
-						preview = look, width = width - PREVIEW_W - 24 })
+						preview = look, width = width - PREVIEW_W - 24, lookC = ns.LOOK_C and true or nil })
 					host.holder:SetPoint("TOPLEFT", look, "TOPRIGHT", 12, 0)
 					drawer.rowEditor, drawer.rowPreview = host, look
 					-- (Its plate fitted as the Default tab's: as big as the stage is wide with its
@@ -16194,6 +16228,21 @@ do
 				line:SetPoint("BOTTOMRIGHT")
 				line:SetHeight(1)
 				line:SetColorTexture(1, 1, 1, 0.08)
+				-- (Look C, 2026-12-11: each row a rounded card, gold while it's the one on the preview,
+				-- a shade lighter under the mouse; painted on a pick or a hover, its art made once.)
+				if ns.LOOK_C and ns.RoundBox then
+					line:Hide()
+					hover:SetColorTexture(1, 1, 1, 0)
+					function row.PaintCard(self)
+						local K = ns.LOOK_C
+						local on, over = self.isPicked, self:IsMouseOver()
+						ns.RoundBox(self, on and K.PICK or over and K.HOVER or K.RAISED,
+							on and K.PICK_EDGE or over and K.HOVER_EDGE or K.EDGE, 8)
+					end
+					row:HookScript("OnEnter", row.PaintCard)
+					row:HookScript("OnLeave", row.PaintCard)
+					row:PaintCard()
+				end
 				row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 				row:SetScript("OnClick", function(_, button) Toggle(kind, button) end)
 				local function Place(control, x, dy)
@@ -16460,6 +16509,11 @@ do
 				local drawerBack = drawer:CreateTexture(nil, "BACKGROUND")
 				drawerBack:SetAllPoints()
 				drawerBack:SetColorTexture(0, 0, 0, 0.3)
+				-- (Look C: the open row's drawer a rounded card of its own, darker than the rows.)
+				if ns.LOOK_C and ns.RoundBox then
+					drawerBack:Hide()
+					ns.RoundBox(drawer, ns.LOOK_C.GROUND, ns.LOOK_C.EDGE, 8)
+				end
 				local function At(line, control, x, dy)
 					if not lineAt[line] then
 						-- (a line gone to the row's editor: its control kept out of sight)

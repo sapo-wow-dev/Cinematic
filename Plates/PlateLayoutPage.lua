@@ -220,6 +220,8 @@ function ns.CreatePlateLayoutPage(kit)
 	-- the rest, the user 2026-12-02: "lets standardize the guide".)
 	holder.ownGuides = true
 	if holder.sceneButton then holder.sceneButton:Hide() end
+	-- (Look C: the wide stage over the settings; its Unit list kept, Layout for's.)
+	local lookC = ns.LookCStage and ns.LookCStage(preview, holder, true)
 	-- (Its bottom row, the user 2026-11-25: "not in the bottom left nice and neat",
 	-- Scene "randomly offset". The Unit list only with All plates: a single kind's
 	-- layout shows that kind (Edit picks it), the two never disagreeing. State at the
@@ -787,7 +789,7 @@ function ns.CreatePlateLayoutPage(kit)
 	-- The editor (Style/Studio/Frames/Nameplates.lua): its variant is Layout for, its
 	-- part the one picked on the stage (and back), its Looks the presets.
 	editor = ns.StyleEditorPage(kit, content, stack, "platelayout", { preview = preview, canvas = canvas, variant = editKey,
-		side = true })
+		side = not lookC, lookC = lookC or nil, width = lookC and 590 or nil })
 	partsPanel = editor.holder -- (the arrow keys nudge with the mouse over it too)
 	editor.partId = selected
 	local pickEditor = editor.Pick

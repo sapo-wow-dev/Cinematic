@@ -238,21 +238,26 @@ local function Measure(canvas)
 		-- (layoutSkip: drawn over the page on purpose, moving, not laid out:
 		-- Combat Text Style's sample numbers.)
 		if frame.layoutSkip then return end
+		-- (Each box below in the page's own units, as the clip box (clipN): a frame scaled up has its
+		-- rect in its own, and look C's cast plate at 1.4 read its bar and spell name 30% too far up
+		-- and left, on a part card it's nowhere near, Menu Lab 2026-12-11.)
+		local fs = (tonumber(frame:GetEffectiveScale()) or rootScale) / rootScale
+		local fclip = clipN
 		if frame.layoutCover then
 			local l, b, w, h = frame:GetRect()
-			if l and w then covers[#covers + 1] = { frame = frame, l = l, b = b, r = l + w, t = b + h } end
+			if l and w then covers[#covers + 1] = { frame = frame, l = l * fs, b = b * fs, r = (l + w) * fs, t = (b + h) * fs } end
 		end
 		local isButton = frame.GetObjectType and frame:GetObjectType() == "Button"
 		if frame.GetObjectType and frame:GetObjectType() == "StatusBar" and Seen(frame) then
 			local l, b, w, h = frame:GetRect()
 			if l and w and w > 0 and h > 0 then
-				local bar = { frame = frame, l = l, b = b, r = l + w, t = b + h, preview = PreviewOf(frame) }
+				local bar = { frame = frame, l = l * fs, b = b * fs, r = (l + w) * fs, t = (b + h) * fs, preview = PreviewOf(frame) }
 				-- (Only the part its clip shows, as a text's: a preview's unit bars
 				-- hanging past its bottom read as over the theme strip under it,
 				-- Style General 2026-12-06, drawn nowhere.)
-				if clip then
-					bar.l, bar.r = math.max(bar.l, clip.l), math.min(bar.r, clip.r)
-					bar.b, bar.t = math.max(bar.b, clip.b), math.min(bar.t, clip.t)
+				if fclip then
+					bar.l, bar.r = math.max(bar.l, fclip.l), math.min(bar.r, fclip.r)
+					bar.b, bar.t = math.max(bar.b, fclip.b), math.min(bar.t, fclip.t)
 				end
 				if bar.r - bar.l > 1 and bar.t - bar.b > 1 then bars[#bars + 1] = bar end
 			end
@@ -267,15 +272,16 @@ local function Measure(canvas)
 					local wide = isButton and region:GetStringWidth() > frame:GetWidth() + 1
 					if wide or ns.Flag(region:IsTruncated()) then Add(cut, words) end
 					local l, b, w, h = region:GetRect()
+					if l and w then l, b, w, h = l * fs, b * fs, w * fs, h * fs end
 					local inView = not (viewBottom and viewTop) or (l and b + h > viewBottom + 2 and b < viewTop - 2)
 					if l and w and w > 0 and h > 0 and inView and Seen(frame, region) then
-						local text = { words = words, l = l, b = b, r = l + math.min(w, region:GetStringWidth()), t = b + h,
+						local text = { words = words, l = l, b = b, r = l + math.min(w, region:GetStringWidth() * fs), t = b + h,
 							frame = frame, preview = PreviewOf(frame) }
 						-- (In a clipping box (a list scrolling in its own box): only
 						-- the part it shows; one wholly outside it isn't drawn.)
-						if clip then
-							text.l, text.r = math.max(text.l, clip.l), math.min(text.r, clip.r)
-							text.b, text.t = math.max(text.b, clip.b), math.min(text.t, clip.t)
+						if fclip then
+							text.l, text.r = math.max(text.l, fclip.l), math.min(text.r, fclip.r)
+							text.b, text.t = math.max(text.b, fclip.b), math.min(text.t, fclip.t)
 						end
 						-- (And to the page's view: a line half scrolled out of it
 						-- is drawn only inside. 2026-11-18: Name Style's, 4 px over

@@ -977,6 +977,33 @@ function ns.DressThemeSlice(frame, r, g, b, a, er, eg, eb, ea, shape)
 	return true
 end
 
+-- Look C (the Style pages' standard, 2026-12-11, from the welcome window's look): its colors,
+-- and a rounded box in them. ns.RoundBox(frame, fill, edge, corner): the Round panel art
+-- (corner px, 8 as the welcome window's cards), a flat box where it can't be drawn. The art's
+-- 18 textures made at the first call, colors set again after: nothing per frame.
+ns.LOOK_C = {
+	GROUND = { 0.07, 0.07, 0.08 }, RAISED = { 0.11, 0.11, 0.12 }, EDGE = { 0.24, 0.24, 0.26, 0.8 },
+	HOVER = { 0.14, 0.14, 0.15 }, HOVER_EDGE = { 0.36, 0.36, 0.38, 0.9 },
+	PICK = { 0.24, 0.2, 0.06 }, PICK_EDGE = { 1, 0.82, 0, 0.55 },
+	GOLD = { 1, 0.82, 0 }, SOFT = { 0.78, 0.78, 0.78 }, DIM = { 0.5, 0.5, 0.52 },
+}
+function ns.RoundBox(frame, fill, edge, corner)
+	frame.themeSliceCorner = frame.themeSliceCorner or corner or 8
+	if ns.DressThemeSlice(frame, fill[1], fill[2], fill[3], fill[4] or 1, edge[1], edge[2], edge[3], edge[4] or 1, "round") then
+		if frame.roundFlat then frame.roundFlat:Hide() end
+		return true
+	end
+	local flat = frame.roundFlat
+	if not flat then
+		flat = frame:CreateTexture(nil, "BACKGROUND", nil, -6)
+		flat:SetAllPoints()
+		frame.roundFlat = flat
+	end
+	flat:SetColorTexture(fill[1], fill[2], fill[3], fill[4] or 1)
+	flat:Show()
+	return false
+end
+
 -- A thin bar's shape: a mask over its fill and its dark back, stretched with
 -- the bar. Gives whether it's shaped (a straight border can't follow it: the
 -- caller leaves that off). skip: this bar keeps its corners (a raid tile, too

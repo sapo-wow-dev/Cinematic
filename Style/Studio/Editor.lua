@@ -379,6 +379,50 @@ function Studio.Describe(f, prop, variant, part, value)
 	return table.concat(where, " · ") .. (shown ~= nil and (" > " .. tostring(shown)) or "")
 end
 
+-- Look C's part cards (2026-12-11): a setting's value in words, as its list names it ("Thin",
+-- "Main theme (Gilded Codex)", "100%"); nil when it has none to show. And a part's line: its
+-- first two shown settings' words (the second nil when there's one). Asked as the editor draws (a change or a pick), never a frame.
+function Studio.ValueText(prop, variant)
+	if prop.kind == "text" or prop.kind == "button" or prop.kind == "swatch" then return nil end
+	local key = Studio.KeyOf(prop, variant)
+	if key == nil then return nil end
+	local value = Get(key)
+	if value == nil then value = Studio.DefaultOf(prop, key) end
+	if value == nil then return nil end
+	if prop.kind == "slider" then
+		if type(value) ~= "number" then return nil end
+		return ("%g%s"):format(math.floor(value * (prop.scale or 1) + 0.5), prop.unit == "%" and "%" or "")
+	end
+	if type(value) == "boolean" then return value and L["On"] or L["Off"] end
+	local options = prop.options
+	if type(options) == "function" then
+		local ok, list = pcall(options, variant)
+		options = ok and list or nil
+	end
+	for _, o in ipairs(type(options) == "table" and options or {}) do
+		local v = o.value
+		if v == nil then v = o[1] end
+		if v == value then return o.short or o.text or o[2] end
+	end
+	return nil
+end
+function Studio.PartSummary(_, part, variant)
+	local db = ns.GetDB() or {}
+	local first, second
+	for _, group in ipairs(part.groups or {}) do
+		for _, prop in ipairs(group.props) do
+			if Studio.Shown(prop, db, variant) then
+				local words = Studio.ValueText(prop, variant)
+				if words and words ~= "" then
+					if not first then first = words elseif words ~= first then second = words end
+				end
+			end
+			if second then return first, second end
+		end
+	end
+	return first or "", nil
+end
+
 local function Replay(step, which)
 	local f = step.f and frames[step.f]
 	for i = (which == "before" and #step.changes or 1), (which == "before" and 1 or #step.changes),
