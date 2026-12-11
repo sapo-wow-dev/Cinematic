@@ -29,6 +29,17 @@ local ns, wow = dofile("Tools/offline/load.lua")("forever", arg and arg[1], func
 	ERR_ZONE_EXPLORED_XP = "Discovered %s: %d experience gained"
 	GetRealZoneText = function() return "Alterac Mountains" end
 	GetSubZoneText = function() return "" end
+	-- (Hooks run, as in the game: the stand-in's never do. Without them only
+	-- Discovered's second Clear took the line here, card 2026-12-11-discover-keeps-lines.md.)
+	hooksecurefunc = function(target, name, post)
+		if type(target) == "string" then target, name, post = _G, target, name end
+		local old = target[name]
+		rawset(target, name, function(...)
+			local a, b, c, d = old(...)
+			post(...)
+			return a, b, c, d
+		end)
+	end
 	-- The game's line frame: the lines on it now.
 	local errors = CreateFrame("Frame", "UIErrorsFrame", UIParent)
 	errors.lines = {}

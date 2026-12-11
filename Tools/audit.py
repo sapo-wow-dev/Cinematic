@@ -144,6 +144,13 @@ def with_harness(code, test, harness_from):
     return code
 
 
+# (oldtests: a test that takes a client as its first argument; one that ran at
+# all (a PASS line, or a matrix's cells); one that errored.)
+CLIENT_ARG_RE = re.compile(r"client\s*=\s*arg\s+and\s+arg\[1\]")
+RAN_RE = re.compile(r"^(PASS |CELL |ALL PASS|all checks passed)", re.M | re.I)
+TRACEBACK_RE = re.compile(r"^stack traceback:", re.M)
+
+
 def run_lua(code, test, args, nopins=False):
     env = dict(os.environ)
     if nopins:
@@ -744,11 +751,19 @@ def cmd_oldtests(base_ref, new, tests):
             if old.returncode != 0:
                 print("NOTE %s: not in %s (a new test)" % (parts[0], base_ref))
                 continue
-            for client in (parts[1:] and [parts[1:]] or [["forever"], ["retail"]]):
+            # (A test whose first argument isn't a client (discoverdefault.lua's is
+            # a .toc to load) gets none: "forever" there crashed it at load, no
+            # FAIL line, read as "every old check holds" (2026-12-11).)
+            clients = [["forever"], ["retail"]] if CLIENT_ARG_RE.search(old.stdout) else [[]]
+            for client in (parts[1:] and [parts[1:]] or clients):
                 with open(os.path.join(copy, parts[0]), "w", encoding="utf-8", newline="") as f:
                     f.write(old.stdout)
                 _, out = run_lua(copy, parts[0], client)
                 bad = [l.strip() for l in out.splitlines() if l.startswith("FAIL ")]
+                # (A run that errored, or said nothing passed, didn't check anything.)
+                if not bad and (TRACEBACK_RE.search(out) or not RAN_RE.search(out)):
+                    first = next((l for l in out.splitlines() if l.strip()), "no output")
+                    bad = ["FAIL did not run: " + first.strip()]
                 fails += len(bad)
                 print("%s %s %s (its %s version on the new code): %s" % (
                     "FAIL" if bad else "PASS", parts[0], " ".join(client), base_ref,

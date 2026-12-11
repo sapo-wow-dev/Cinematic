@@ -267,15 +267,14 @@ else
 	end
 end
 
--- CardMoments.lua, as Discovered's card plays: the game's own lines for the
--- place go (its zone text, and its yellow "Discovered:" line in the middle
--- of the screen, a frame later so the game has added it).
+-- CardMoments.lua, as Discovered's card plays: the game's zone text for the
+-- place goes. (Its yellow "Discovered:" line is CardMoments.lua's line hook's
+-- (Carded, Take): cleared only with no other line showing. A Clear here a
+-- frame later wiped those too, "Inventory is full." with it: audit
+-- 2026-12-11, card 2026-12-11-discover-keeps-lines.md.)
 function ns.HideGameDiscovered()
 	discovered = true
 	HideGame()
-	C_Timer.After(0, function()
-		if UIErrorsFrame and UIErrorsFrame.Clear then pcall(UIErrorsFrame.Clear, UIErrorsFrame) end
-	end)
 end
 
 -- Core.lua at login (and the Last time Test): the time of day goes on the

@@ -10,15 +10,19 @@
 -- or off. The frame's Clear wipes every line on it, so the card's line is
 -- cleared only when no other line was written in the frame's visible time
 -- (5 s when it can't be read: this stand-in has none). Each cell: the lines
--- still on the frame after ("none": cleared).
+-- still on the frame after ("none": cleared), the next frame's timers run
+-- (the stand-in's own never do: Discovered's second Clear, a frame after its
+-- card, went unseen here till 2026-12-11, card 2026-12-11-discover-keeps-lines.md).
 local client = arg and arg[1] or "forever"
 local now = 100
+local timers = {}
 local KINDS = { [291] = "ERR_QUEST_ADD_KILL_SII", [50] = "ERR_INV_FULL" }
 local function Install()
 	-- luacheck: push ignore 111 112 113 121 122 212
 	CinematicDB = CinematicDB or {}
 	CinematicDB.loadVisions = true
 	GetTime = function() return now end
+	C_Timer.After = function(seconds, fn) timers[#timers + 1] = { at = now + (seconds or 0), fn = fn } end
 	ERR_QUEST_ADD_ITEM_SII = "%s: %d/%d"
 	ERR_QUEST_ADD_KILL_SII = "%s slain: %d/%d"
 	ERR_QUEST_ADD_FOUND_SII = "%s: %d/%d"
@@ -80,6 +84,7 @@ Matrix.Run({
 			pcall(ns.Cards.Cut, id)
 		end
 		now = now + 60
+		timers = {} -- (the last cell's, long gone)
 		errors.lines = {}
 		-- (New words each cell: no repeat check answers for it.)
 		n = n + 1
@@ -98,6 +103,18 @@ Matrix.Run({
 			ok, err = pcall(errors.AddMessage, errors, ("Discovered: Hollow %d"):format(n), 1, 1, 0)
 		end
 		if not ok then return "error " .. tostring(err) end
+		-- (The next frame: what's due now runs, the clock still.)
+		for _ = 1, 5 do
+			local due = {}
+			for i = #timers, 1, -1 do
+				if timers[i].at <= now then
+					due[#due + 1] = timers[i].fn
+					table.remove(timers, i)
+				end
+			end
+			if #due == 0 then break end
+			for _, fn in ipairs(due) do pcall(fn) end
+		end
 		return Left()
 	end,
 	pins = {
