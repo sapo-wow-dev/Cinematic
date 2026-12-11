@@ -5548,13 +5548,18 @@ local HEAD_SWAY_CVARS = {
 	{ "headSwayFirstDamp", "test_cameraHeadMovementFirstPersonDampRate" },
 }
 ns.HEAD_SWAY_CVARS = HEAD_SWAY_CVARS -- (Dev/ShoulderCamTest.lua, Tools/offline/headsway.lua)
+-- Its on/off: the Head sway tab's own switch (its right-click), off to start
+-- (Core.lua's DEFAULTS). A box on the tab till 2026-12-11 (headSway), the
+-- user: "why the top head sway toggle button?": two switches for one thing.
+local HEAD_SWAY_TAB_KEY = "tabOn:Shoulder Cam/page:headsway"
+ns.HEAD_SWAY_TAB_KEY = HEAD_SWAY_TAB_KEY
 -- What this load wrote: "off", "dynamiccam", or the values in a line, to
 -- tell the page whether a reload is still owed.
 local headSwayLoaded
 -- The line the settings make now (the page only: a string per call).
 local function HeadSwayWanted()
 	if ns.isRetail then return "off" end
-	if not ns.PageSetting("headSway") then return "off" end
+	if not ns.PageSetting(HEAD_SWAY_TAB_KEY) then return "off" end
 	if ns.AddonWillLoad and ns.AddonWillLoad("DynamicCam") then return "dynamiccam" end
 	local db, parts = ns.GetDB(), {}
 	for i, pair in ipairs(HEAD_SWAY_CVARS) do parts[i] = tostring(db[pair[1]]) end
@@ -5938,11 +5943,13 @@ function ns.CreateShoulderCamPanel(kit)
 		L["Glides back instead of snapping when you clear your target, briefly using soft enemy targeting."]), "check", 16)
 	kit.GreyUnless(softGlide, IfTurn)
 
-	-- The Head sway tab (2026-12-11): its switch, the reload line, then the
+	-- The Head sway tab (2026-12-11): the reload line, then the
 	-- game's head movement settings in three sections: Sway (what players
 	-- need), Fine tuning and Smoothing (for the user to play with, to be
-	-- trimmed before release, Tools/head-sway-plan.md). Each only saves: the
-	-- game takes them at the next reload, so the line under the switch turns
+	-- trimmed before release, Tools/head-sway-plan.md). It's turned on and off
+	-- by the tab's own switch (its right-click, HEAD_SWAY_TAB_KEY above), no
+	-- box of its own. Each only saves: the
+	-- game takes them at the next reload, so the line at the top turns
 	-- gold with a Reload button once they differ from what this load wrote.
 	-- The line is always there (grey till then), so nothing under it moves.
 	-- No Show in row (the user, 2026-12-11): off written live can't be turned
@@ -5963,12 +5970,10 @@ function ns.CreateShoulderCamPanel(kit)
 			owedLine:SetText(owed and L["Changed: takes effect after a reload."] or L["Takes effect after a reload."])
 			owedButton:SetShown(owed)
 		end
-		local function IfSway() return ns.PageSetting("headSway") end
-		local on = hstack:Add(kit.Check(sway, "headSway", L["Head sway"],
-			L["The camera follows your character's head, so the view bobs and sways as you move."],
-			SaveThen("headSway", ShowOwed)), "check")
-		kit.GreyUnless(on, IfOn)
-		-- The reload line, under the switch: its text, the button after it.
+		local function IfSway() return ns.PageSetting(HEAD_SWAY_TAB_KEY) end
+		-- (The tab's switch flipped: the line says whether a reload's owed now.)
+		ns.tabSwitchHooks[HEAD_SWAY_TAB_KEY] = function() ShowOwed() end
+		-- The reload line, at the top: its text, the button after it.
 		local slot = CreateFrame("Frame", nil, sway)
 		slot:SetSize(420, 22)
 		owedLine = kit.Label(slot, "GameFontDisableSmall", L["Takes effect after a reload."])
@@ -5980,7 +5985,7 @@ function ns.CreateShoulderCamPanel(kit)
 		owedButton:SetScript("OnClick", function()
 			ns.ReloadOrAsk(L["Reload to apply your Head sway settings?"])
 		end)
-		hstack:Add(slot, "label", 16)
+		hstack:Add(slot, "label")
 		local SECTIONS = {
 			{ L["Sway"],
 				{ "headSwayStrength", L["Strength"], 0, 5, 0.1, "%.1f",

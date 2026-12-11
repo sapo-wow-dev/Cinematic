@@ -251,7 +251,6 @@ ns.LAZY_PAGE_SWITCHES = {
 		["graphicsPlusViolenceOn"] = "tabOn:Graphics+/tab:3",
 		["graphicsPlusVolumeFogOn"] = "tabOn:Graphics+/tab:2",
 		["graphicsPlusZoomMaxOn"] = "tabOn:Graphics+/tab:5",
-		["headSway"] = "tabOn:Shoulder Cam/page:headsway",
 		["headSwayDeadZone"] = "tabOn:Shoulder Cam/page:headsway",
 		["headSwayFirstDamp"] = "tabOn:Shoulder Cam/page:headsway",
 		["headSwayMoving"] = "tabOn:Shoulder Cam/page:headsway",

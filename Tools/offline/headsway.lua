@@ -38,7 +38,8 @@ local function Load(client, saved, dynamicCam)
 	return ns, writes, count
 end
 
-local ON = { cameraModes = true, shoulderCam = true, headSway = true, headSwayStrength = 3.5, headSwayMoving = 0.8, headSwayStanding = 0.2,
+local TAB = "tabOn:Shoulder Cam/page:headsway" -- (its on/off: the tab's own switch, off to start)
+local ON = { cameraModes = true, shoulderCam = true, [TAB] = true, headSwayStrength = 3.5, headSwayMoving = 0.8, headSwayStanding = 0.2,
 	headSwayRange = 25, headSwayDeadZone = 0.01, headSwayMovingDamp = 6, headSwayStandingDamp = 7, headSwayFirstDamp = 15 }
 local function Copy(t, extra)
 	local out = {}
@@ -49,7 +50,7 @@ end
 
 -- A fresh install: off, nothing written.
 local ns, _, count = Load("forever", nil)
-Check(ns.db.headSway == false, "a fresh install has Head sway off (" .. tostring(ns.db.headSway) .. ")")
+Check(ns.DEFAULTS[TAB] == false and ns.db[TAB] == false, "a fresh install has the Head sway tab's switch off (" .. tostring(ns.db[TAB]) .. ")")
 Check(count == 0, "...and writes no head movement setting (" .. count .. ")")
 Check(ns.HeadSwayLoadedState() == "off", "...its load state is off (" .. tostring(ns.HeadSwayLoadedState()) .. ")")
 
@@ -66,7 +67,7 @@ ns.db.headSwayStrength = 4
 Check(ns.HeadSwayReloadOwed() == true, "a setting changed after the load: a reload owed")
 ns.db.headSwayStrength = 3.5
 Check(ns.HeadSwayReloadOwed() == false, "...changed back: none owed")
-ns.db.headSway = false
+ns.db[TAB] = false
 Check(ns.HeadSwayReloadOwed() == true, "turned off after the load: a reload owed")
 
 -- The page switch and the tab gate it (a page switch gates all).
@@ -76,8 +77,12 @@ _, _, count = Load("forever", Copy(ON, { shoulderCam = false }))
 Check(count == 0, "Shoulder Cam page off: nothing written (" .. count .. ")")
 _, _, count = Load("forever", Copy(ON, { ["tabOn:Shoulder Cam/page:headsway"] = false }))
 Check(count == 0, "its tab off: nothing written (" .. count .. ")")
-_, _, count = Load("forever", Copy(ON, { headSway = false }))
-Check(count == 0, "Head sway off: nothing written (" .. count .. ")")
+-- (The tab's box, headSway, went 2026-12-11: a saved one alone, the tab's
+-- switch never set, turns nothing on.)
+local old = Copy(ON, { headSway = true })
+old[TAB] = nil
+_, _, count = Load("forever", old)
+Check(count == 0, "the old Head sway box saved on, the tab's switch never set: nothing written (" .. count .. ")")
 
 -- DynamicCam about to load: left to its Head Tracking.
 ns, _, count = Load("forever", Copy(ON), true)
@@ -108,7 +113,7 @@ if canvas then
 		end
 		return root and Walk(root, 0)
 	end
-	Check(Find(host, "headSway") ~= nil, "...its switch is on it")
+	Check(Find(host, "headSway") == nil, "...no Head sway box on it (the tab's switch is its on/off)")
 	for _, pair in ipairs(ns.HEAD_SWAY_CVARS) do Check(Find(host, pair[1]) ~= nil, "...its slider: " .. pair[1]) end
 	ns.MapTabContainers()
 	Check(tostring(ns.PageSwitchOf("headSwayStrength")) == "tabOn:Shoulder Cam/page:headsway",
@@ -141,6 +146,15 @@ if canvas then
 			("not owed: the line stays, grey text, no button (%s, %s)"):format(tostring(tab.line:GetText()),
 			tostring(tab.button:IsShown())))
 		Check(tab.slot:IsShown(), "...the line's slot is still there, so nothing under it moves")
+		-- The tab's right-click (ns.FlipSettingKey, as Options.lua's tab does):
+		-- off after loading on owes a reload, and the line says so at once.
+		local flipped = ns.FlipSettingKey(TAB)
+		Check(flipped == true and ns.db[TAB] == false, ("the tab's right-click turns it off (%s, %s)"):format(
+			tostring(flipped), tostring(ns.db[TAB])))
+		Check(ns.HeadSwayReloadOwed() == true and tab.line:GetText() == "Changed: takes effect after a reload."
+			and tab.button:IsShown(), ("...a reload owed, the line gold with its button (%s)"):format(tostring(tab.line:GetText())))
+		ns.FlipSettingKey(TAB)
+		Check(ns.db[TAB] == true and not tab.button:IsShown(), "...right-clicked on again: none owed, no button")
 	end
 	local function HasShowIn(frame, depth)
 		if depth > 30 then return false end

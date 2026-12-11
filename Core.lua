@@ -571,7 +571,9 @@ local DEFAULTS = {
 	-- Head sway (its own Shoulder Cam tab, 2026-12-11): the game's head
 	-- movement settings, written as Cinematic loads (they do nothing written
 	-- later: rule forever.camera.head-movement-at-load). Forever only for now.
-	headSway = false,
+	-- Its tab's own switch is its on/off, off to start (the user, 2026-12-11:
+	-- the tab's box removed; a tab's switch is on to start unless set here).
+	["tabOn:Shoulder Cam/page:headsway"] = false,
 	headSwayStrength = 2,     -- test_cameraHeadMovementStrength
 	headSwayMoving = 1,       -- ...MovingStrength
 	headSwayStanding = 0.3,   -- ...StandingStrength (the game's)

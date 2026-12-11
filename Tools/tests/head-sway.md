@@ -82,3 +82,13 @@ Open: Q1 does Strength above 2 sway more; Q2 does 0 written live turn it off.
 - qf26b (Forever, step tab): DONE 3/3, 0 errors: every control, the reload
   line, its button and the three headers found, no overlaps, reload owed.
   Shot WoWScrnShot_121126_104813 reviewed: the layout as planned.
+- Box removed (2026-12-11, the user: "why the top head sway toggle button?"):
+  the tab's own switch (right-click) is its on/off, off to start (Core.lua
+  DEFAULTS), headSway no longer read; LazyPageDefaults rewritten (lazyaudit
+  --write). Offline headsway.lua ALL PASS, sweep forever 0 new FAIL, Menu Lab
+  clean.
+- q2edf (Forever, step tab): DONE 7/7, 0 errors: the line follows the tab's
+  switch off and on (FlipSettingKey, the right-click's path), no box, no
+  overlaps, reload owed (loaded as 5 1 0.3 ...). Shot
+  WoWScrnShot_121126_112402 reviewed: tab opens on the gold reload line, then
+  Sway / Fine tuning / Smoothing, no box.

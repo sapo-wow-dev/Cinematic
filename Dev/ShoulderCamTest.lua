@@ -12249,8 +12249,9 @@ do
 	local function FeatureTab(r)
 		r:Set("cameraModes", true)
 		r:Set("shoulderCam", true)
-		r:Set("tabOn:Shoulder Cam/page:headsway", true)
-		r:Set("headSway", true)
+		-- (Off to start: turned on below as a right-click on the tab does,
+		-- since its box went, 2026-12-11.)
+		r:Set("tabOn:Shoulder Cam/page:headsway", false)
 		for _, pair in ipairs(ns.HEAD_SWAY_CVARS or {}) do r:Set(pair[1], ns.DEFAULTS[pair[1]]) end
 		r:Set("headSwayStrength", 4)
 		local ok, err = pcall(ns.OpenOptions, "Shoulder Cam")
@@ -12262,6 +12263,23 @@ do
 		page.Pick(page.HEAD_SWAY_TAB)
 		r:Sleep(0.4)
 		local host = page.hosts[page.HEAD_SWAY_TAB]
+		-- The tab's switch is its on/off (no box): the reload line follows it,
+		-- off then on by the right-click's own path (ns.FlipSettingKey).
+		local function LineFollows(when)
+			local tab, owed = ns.headSwayTab, ns.HeadSwayReloadOwed()
+			local text = tab and tab.line:GetText()
+			local want = owed and "Changed: takes effect after a reload." or "Takes effect after a reload."
+			r:Verdict(tab ~= nil and text == want and tab.button:IsShown() == owed,
+				("%s: the reload line follows (owed %s, line \"%s\", button %s)"):format(when, Text(owed), Text(text),
+				Text(tab and tab.button:IsShown())))
+		end
+		LineFollows("tab off")
+		local flipped = ns.FlipSettingKey(ns.HEAD_SWAY_TAB_KEY)
+		r:Sleep(0.2)
+		r:Verdict(flipped == true and ns.GetDB()[ns.HEAD_SWAY_TAB_KEY] == true,
+			("the tab's right-click path turns it on (flipped %s, now %s)"):format(Text(flipped),
+			Text(ns.GetDB()[ns.HEAD_SWAY_TAB_KEY])))
+		LineFollows("tab on")
 		local function Find(root, key)
 			local function Walk(frame, depth)
 				if depth > 30 then return nil end
@@ -12275,7 +12293,8 @@ do
 		end
 		local panel = SettingsPanel or host
 		local missing, crowded = {}, {}
-		local keys = { "headSway" }
+		local keys = {}
+		r:Verdict(Find(host, "headSway") == nil, "no Head sway box on the tab (the tab's switch is its on/off)")
 		for _, pair in ipairs(ns.HEAD_SWAY_CVARS) do keys[#keys + 1] = pair[1] end
 		for _, key in ipairs(keys) do
 			local control = Find(host, key)
@@ -12362,7 +12381,6 @@ do
 			r:Set("cameraModes", true)
 			r:Set("shoulderCam", true)
 			r:Set("tabOn:Shoulder Cam/page:headsway", true)
-			r:Set("headSway", true)
 			for _, pair in ipairs(ns.HEAD_SWAY_CVARS or {}) do r:Set(pair[1], ns.DEFAULTS[pair[1]]) end
 			r:Set("headSwayStrength", strength)
 			r:Log(("set: Head sway on at Strength %d, loaded now as %s"):format(strength, Text(ns.HeadSwayLoadedState())))
@@ -12452,7 +12470,7 @@ do
 			gamepad = false, files = { "Camera/ShoulderCam.lua" },
 			cvars = { SHOULDER, CENTERED, REDUCE, "chatBubbles", "cameraFov", HEAD },
 			consoleWords = { "HeadMovement" },
-			settings = { "shoulderCam", "cameraModes", "headSway", "headSwayStrength", "headSwayMoving", "headSwayStanding",
+			settings = { "shoulderCam", "cameraModes", "headSwayStrength", "headSwayMoving", "headSwayStanding",
 				"headSwayRange", "headSwayDeadZone", "headSwayMovingDamp", "headSwayStandingDamp", "headSwayFirstDamp",
 				"tabOn:Shoulder Cam/page:headsway" },
 			context = function()
