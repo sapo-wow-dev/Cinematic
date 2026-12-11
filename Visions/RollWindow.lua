@@ -2316,6 +2316,9 @@ function ns.MakeRollVisionPreview(parent, get)
 		end
 		for e = from + 1, to do Event(e) end
 	end
+	-- (How far the cards are slid up: the card pointed at shown whole. Run
+	-- qf22c's shot: Rare's card lit at the board's foot, its title only.)
+	local shift = 0
 	local function Fill()
 		local y = 0
 		for i, card in ipairs(cards) do
@@ -2323,8 +2326,9 @@ function ns.MakeRollVisionPreview(parent, get)
 			if drop then
 				drop.info.startTime = GetTime() - T -- (TimeGone: its time as the scene's)
 				if drop.reveal then wipe(drop.reveal) end
+				card.y = y
 				card:ClearAllPoints()
-				card:SetPoint("TOPLEFT", board, "TOPLEFT", 0, y)
+				card:SetPoint("TOPLEFT", board, "TOPLEFT", 0, y + shift)
 				card:SetHeight(FillCard(card, drop))
 				y = y - card:GetHeight() - GAP
 				card.drop = drop
@@ -2387,9 +2391,22 @@ function ns.MakeRollVisionPreview(parent, get)
 			asking = nil
 			if not ok then geterrorhandler()(err) end
 			local width = math.max(1, (CARD_W - 2 * INSET - 2) * (1 - math.min(T / DURATION, 1)))
+			local want, room = 0, board:GetHeight()
 			for _, card in ipairs(cards) do
 				if card.drop and card.bar:IsShown() then card.bar:SetWidth(width) end
-				ns.VisionPreviewLight(card.light, Covers(card, self.hover))
+				local lit = Covers(card, self.hover)
+				ns.VisionPreviewLight(card.light, lit)
+				-- (The first card lit, if its foot is past the board's: slid up to show it.)
+				if lit and want == 0 and card.y then
+					local foot = card:GetHeight() - card.y
+					if foot > room then want = math.min(foot - room, -card.y) end
+				end
+			end
+			if want ~= shift then
+				shift = want
+				for _, card in ipairs(cards) do
+					if card.drop and card.y then card:SetPoint("TOPLEFT", board, "TOPLEFT", 0, card.y + shift) end
+				end
 			end
 			if #list ~= shownN then
 				shownN = #list

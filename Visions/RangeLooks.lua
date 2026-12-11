@@ -2909,6 +2909,10 @@ function ns.MakeRangeVisionPreview(parent, get)
 	rig.beaconLift = 14 -- (over the name, as Range Look Style's preview)
 	-- Under you's spell icon (Range Hint's own mark, its own drawing).
 	local markHolder = CreateFrame("Frame", nil, world)
+	-- (Sized as the live mark starts (RangeHint.lua: RangeHintDraw sizes it as
+	-- it draws): unsized, with the spell icon look off, it had no spot on
+	-- screen; runs qfe9a/qf22c logged it, world's 8th part.)
+	markHolder:SetSize(140, 40)
 	markHolder:SetPoint("CENTER", feet, "CENTER", 0, 0)
 	markHolder:SetAlpha(0)
 	local markParts = ns.RangeHintMakeParts and ns.RangeHintMakeParts(markHolder)

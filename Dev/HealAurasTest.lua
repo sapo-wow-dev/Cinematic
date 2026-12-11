@@ -658,6 +658,38 @@ ns.TestKit.Define({
 -- (true when the part that id covers is lit), optional }.
 local VP = {}
 
+-- What's lowest on a page's scroll child (Options.lua's ContentDepth reads the
+-- same objects): its height, the preview's and its spot's, the 4 lowest.
+local function VpLowest(content, preview)
+	local list = {}
+	local function Add(object, depth)
+		if object:IsShown() and not object.depthSkip then
+			local bottom = object:GetBottom()
+			if bottom then list[#list + 1] = { bottom, object, depth } end
+		end
+	end
+	for _, child in ipairs({ content:GetChildren() }) do
+		Add(child, 1)
+		if child:IsShown() and not child.depthSkip then
+			for _, each in ipairs({ child:GetChildren() }) do Add(each, 2) end
+			for _, each in ipairs({ child:GetRegions() }) do Add(each, 2) end
+		end
+	end
+	for _, each in ipairs({ content:GetRegions() }) do Add(each, 1) end
+	table.sort(list, function(a, b) return a[1] < b[1] end)
+	local top, said = content:GetTop() or 0, {}
+	for i = 1, math.min(4, #list) do
+		local object = list[i][2]
+		local text = object.GetText and object:GetText()
+		said[i] = ("%s%s%s %.1f deep (depth %d)"):format(object:GetObjectType(),
+			object == preview and " (the preview)" or object == preview.stackSpot and " (its spot)" or "",
+			type(text) == "string" and (" %q"):format(text:sub(1, 24)) or "", top - list[i][1], list[i][3])
+	end
+	local spot = preview.stackSpot
+	return ("content %s tall, the preview %s, its spot %s; lowest: %s"):format(tostring(content:GetHeight()),
+		tostring(preview:GetHeight()), tostring(spot and spot:GetHeight()), table.concat(said, ", "))
+end
+
 -- ==== VITALS ====
 -- Vitals Vision (LowHealth.lua's ns.MakeVitalsVisionPreview): a small screen
 -- whose edges close in as a made-up health (Health tab: big hits of 12% from
@@ -837,35 +869,7 @@ VP.vitals = {
 		local scroll = pin and pin.scroll
 		local content = scroll and scroll:GetScrollChild()
 		if content and ns.DevPinSettled then
-			local function Lowest()
-				local list = {}
-				local function Add(object, depth)
-					if object:IsShown() and not object.depthSkip then
-						local bottom = object:GetBottom()
-						if bottom then list[#list + 1] = { bottom, object, depth } end
-					end
-				end
-				for _, child in ipairs({ content:GetChildren() }) do
-					Add(child, 1)
-					if child:IsShown() and not child.depthSkip then
-						for _, each in ipairs({ child:GetChildren() }) do Add(each, 2) end
-						for _, each in ipairs({ child:GetRegions() }) do Add(each, 2) end
-					end
-				end
-				for _, each in ipairs({ content:GetRegions() }) do Add(each, 1) end
-				table.sort(list, function(a, b) return a[1] < b[1] end)
-				local top, said = content:GetTop() or 0, {}
-				for i = 1, math.min(4, #list) do
-					local object = list[i][2]
-					local text = object.GetText and object:GetText()
-					said[i] = ("%s%s%s %.1f deep (depth %d)"):format(object:GetObjectType(),
-						object == preview and " (the preview)" or object == preview.stackSpot and " (its spot)" or "",
-						type(text) == "string" and (" %q"):format(text:sub(1, 24)) or "", top - list[i][1], list[i][3])
-				end
-				local spot = preview.stackSpot
-				return ("content %s tall, the preview %s, its spot %s; lowest: %s"):format(tostring(content:GetHeight()),
-					tostring(preview:GetHeight()), tostring(spot and spot:GetHeight()), table.concat(said, ", "))
-			end
+			local function Lowest() return VpLowest(content, preview) end
 			scroll:SetVerticalScroll(0)
 			ns.DevPinSettled(r)
 			local before = scroll:GetVerticalScrollRange() or 0
@@ -988,7 +992,18 @@ VP.roll = {
 		preview:SetMode("Party")
 		At(5)
 		preview:ForcePoint("Rare")
+		r:Sleep(0.25)
 		r:Verdict(preview:Lit(), "roll: pointing at Rare lights its card")
+		-- (Shown whole on the stage: run qf22c's shot had Rare's card lit at the
+		-- board's foot, its title only.)
+		local lit = preview:Drop("Rare")
+		local stage = preview.stage
+		local cb, ct = lit and lit:GetBottom(), lit and lit:GetTop()
+		local sb, st = stage:GetBottom(), stage:GetTop()
+		local k = lit and lit:GetEffectiveScale() / stage:GetEffectiveScale() or 1
+		r:Verdict(cb and sb and cb * k >= sb - 1 and ct * k <= st + 1, ("roll: Rare's card pointed at, whole on the stage (%s-%s in %s-%s)")
+			:format(tostring(cb and math.floor(cb * k)), tostring(ct and math.floor(ct * k)), tostring(sb and math.floor(sb)),
+			tostring(st and math.floor(st))))
 		preview:ForcePoint(nil)
 	end,
 	Lit = function(preview) return preview:Lit() end,
@@ -1240,14 +1255,14 @@ VP.emote = {
 				points = function()
 					local function Points(f, what)
 						local out = {}
-						for i = 1, f:GetNumPoints() do
+						for i = 1, ns.NumPoints(f) do
 							local point, rel, relPoint, x, y = f:GetPoint(i)
 							local name = rel == holder and "holder" or rel == preview and "preview" or rel == stage and "stage"
 								or rel == card and "card" or (rel and rel.GetName and rel:GetName()) or tostring(rel)
 							out[#out + 1] = ("%s->%s.%s(%.0f,%.0f)"):format(tostring(point), tostring(name), tostring(relPoint),
 								x or 0, y or 0)
 						end
-						return what .. " " .. f:GetNumPoints() .. ": " .. table.concat(out, " ")
+						return what .. " " .. ns.NumPoints(f) .. ": " .. table.concat(out, " ")
 					end
 					return Points(card, "card") .. "; " .. Points(holder, "holder") .. "; parents card "
 						.. tostring(card:GetParent() == holder and "holder" or card:GetParent()) .. ", holder "
@@ -1586,6 +1601,27 @@ local function VpStep(r, id)
 		local hits = r:Overlaps(preview, canvas)
 		r:Verdict(#hits == 0, id .. ": the preview overlaps nothing: " .. (#hits > 0 and table.concat(hits, ", ") or "clear"))
 	end
+	-- (Every part of its stage shown has a spot on screen, 3 levels down: run
+	-- q737f's Range stage drew nothing and every check passed. Fixes the
+	-- preview made itself, and Emote's card guard, logged on their own: the
+	-- run's fields line cut "guard fired" off.)
+	r:Sleep(0.6) -- (a settings read: the stage mended once if it needs it)
+	local lost = {}
+	local function Walk(frame, depth, path)
+		for i, child in ipairs({ frame:GetChildren() }) do
+			if child:IsShown() and ns.NumPoints(child) > 0 then
+				if not child:GetLeft() then lost[#lost + 1] = path .. "." .. i .. " " .. child:GetObjectType() end
+				if depth < 3 then Walk(child, depth + 1, path .. "." .. i) end
+			end
+		end
+	end
+	if not preview.stage:GetLeft() then lost[#lost + 1] = "stage itself" end
+	Walk(preview.stage, 1, "stage")
+	r:Log(("%s: the stage itself set again %d (placed %s); its parts %d (the last one placed %s); Emote card guard %d")
+		:format(id, preview.stageFixes or 0, tostring(preview.stageFixedOk), preview.rectFixes or 0,
+		tostring(preview.rectFixedOk), preview.emoteGuard or 0))
+	r:Verdict(#lost == 0, ("%s: every stage part shown has a spot on screen (%d without: %s)"):format(id, #lost,
+		#lost > 0 and table.concat(lost, ", ") or "none"))
 	r:Shot(id .. ": the preview on its page", { behind = SettingsPanel })
 	-- (Called straight, not in a pcall: Rules sleep (r:Sleep yields), and a
 	-- pcall can't be yielded across in 5.1. Run q682c: Vitals' and Emote's
@@ -1611,7 +1647,10 @@ local function VpStep(r, id)
 		preview:ForcePoint(pid)
 		r:Sleep(0.25)
 		local said = tostring(preview.say:GetText())
-		r:Verdict(said ~= plain and said ~= "", ("%s: pointing at %s: %s"):format(id, pid, said))
+		-- (Words naming the part, or new ones: run qcab2, Range's words with
+		-- nothing pointed at already told of its Nameplate, its first one on.)
+		r:Verdict(said ~= "" and (said ~= plain or said:find(label, 1, true) ~= nil),
+			("%s: pointing at %s: %s"):format(id, pid, said))
 		if spec.Lit then r:Verdict(spec.Lit(preview, pid), id .. ": " .. pid .. "'s part lit") end
 		if i == 1 then r:Shot(id .. ": pointing at " .. pid, { behind = SettingsPanel }) end
 		preview:ForcePoint(nil)
@@ -1657,8 +1696,27 @@ ns.TestKit.Define({
 				elseif not preview.pin then
 					r:Verdict(not ns.StylePopout, id .. ": a Style pin made for the preview")
 				else
-					local scroll = canvas.scroll
-					local range = scroll:GetVerticalScrollRange() or 0
+					-- (The pin's own scroll, the one DevPinBack reads after: run qcab2's
+					-- before came from the page canvas's, on tabbed Vitals maybe another.)
+					local scroll = preview.pin.scroll or canvas.scroll
+					r:Log(("%s: the pin's scroll %s the page canvas's"):format(id,
+						preview.pin.scroll == canvas.scroll and "is" or "is not"))
+					-- (Steady first: run qcab2 took Vitals' 537.79 as the page, just
+					-- opened, still laid itself out; 81 in its own step, 484.44 after.)
+					local range, was = scroll:GetVerticalScrollRange() or 0, -1
+					for _ = 1, 20 do
+						if math.abs(range - was) < 0.5 then break end
+						r:Sleep(0.1)
+						was, range = range, scroll:GetVerticalScrollRange() or 0
+					end
+					r:Log(("%s: scroll range %.2f, steady"):format(id, range))
+					-- (Which length is the page's: run q737f, Vitals 545.41 before, 457.17
+					-- after; the shot held shows blank space under its last rows.)
+					local content = scroll:GetScrollChild()
+					local tall = content and content:GetHeight() or 0
+					if content then
+						r:Log(("%s: before (view %.1f): %s"):format(id, scroll:GetHeight() or 0, VpLowest(content, preview)))
+					end
 					scroll:SetVerticalScroll(math.min(range, 500))
 					ns.DevPinSettled(r)
 					local spotTop, viewTop = preview.stackSpot:GetTop(), scroll:GetTop()
@@ -1672,7 +1730,16 @@ ns.TestKit.Define({
 					end
 					scroll:SetVerticalScroll(0)
 					ns.DevPinSettled(r)
-					if past then ns.DevPinBack(r, preview, id, range) end
+					-- (The page's length is its scroll child's height: run qfe9a, Vitals'
+					-- content 634 before and after, the scroll range 545.76 then 451.07, the
+					-- view's own height read off it. Range and view height logged.)
+					if content then
+						r:Log(("%s: after (range %.2f, view %.1f): %s"):format(id, scroll:GetVerticalScrollRange() or 0,
+							scroll:GetHeight() or 0, VpLowest(content, preview)))
+						r:Verdict(math.abs(content:GetHeight() - tall) <= 1, ("%s: the page as long as before (%.2f tall, %.2f before)")
+							:format(id, content:GetHeight(), tall))
+					end
+					if past then ns.DevPinBack(r, preview, id, nil) end
 				end
 			end
 		end },

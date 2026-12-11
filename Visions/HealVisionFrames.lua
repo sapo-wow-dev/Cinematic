@@ -2419,7 +2419,7 @@ function ns.MakeVisionPreview(parent, get, spec)
 	back:SetColorTexture(0.05, 0.06, 0.055, 0.92)
 	preview.back = back
 	local stage = CreateFrame("Frame", nil, preview)
-	stage:SetAllPoints()
+	stage:SetAllPoints(preview) -- (named: Mend sets it again the same way)
 	stage.zoomSkip = true
 	preview.stage = stage
 	preview.set = {} -- key -> the setting, read twice a second
@@ -2473,7 +2473,40 @@ function ns.MakeVisionPreview(parent, get, spec)
 	end
 	-- (true unless the setting is false or nil: a tick's state)
 	function preview:On(key) return set[key] and true or false end
+	-- (A stage part shown, with its points, but no spot on screen: its points
+	-- set again, counted. Runs q682c/qcab2 had Emote's card so, q737f Range's
+	-- whole scene, each after another came up fine; why is not known. Read
+	-- twice a second: a GetLeft a part, its list kept till the count changes.)
+	-- (Run qfe9a: parts on the preview came back so, parts on the stage did not
+	-- (Roll's, Duel's): the stage itself had lost its spot. It first.)
+	local parts, partCount = NONE, -1
+	local function Mend()
+		if preview:GetLeft() and not stage:GetLeft() then
+			stage:ClearAllPoints()
+			stage:SetAllPoints(preview)
+			preview.stageFixes = (preview.stageFixes or 0) + 1
+			preview.stageFixedOk = stage:GetLeft() ~= nil
+		end
+		local count = stage:GetNumChildren()
+		if count ~= partCount then partCount, parts = count, { stage:GetChildren() } end
+		for i = 1, #parts do
+			local part = parts[i]
+			local n = ns.NumPoints(part)
+			if n > 0 and part:IsShown() and not part:GetLeft() then
+				local points = {}
+				for j = 1, n do points[j] = { part:GetPoint(j) } end
+				part:ClearAllPoints()
+				for j = 1, n do
+					local each = points[j]
+					part:SetPoint(each[1], each[2] or stage, each[3], each[4], each[5])
+				end
+				preview.rectFixes = (preview.rectFixes or 0) + 1
+				preview.rectFixedOk = part:GetLeft() ~= nil
+			end
+		end
+	end
 	local function Read()
+		Mend()
 		for _, key in ipairs(spec.keys or NONE) do
 			local value = get(key, preview.mode)
 			if value == nil then value = ns.DEFAULTS[key] end
