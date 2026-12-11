@@ -2825,22 +2825,25 @@ do
 			{ over = 6.2, color = 2, winner = "Sylvanas", loser = "Thrall" },
 		}
 		local SIDES = {
-			{ duel = 1, top = -34, name = "Varian", class = "WARRIOR",
+			-- (48 apart in a duel: the winner's Won or Fled under its bar, 15 px down
+			-- and 11 tall, clears the other's name, 4 px over its bar; 40 had them
+			-- touching, Menu Lab's boxes. Checkup 2026-12-11.)
+			{ duel = 1, top = -30, name = "Varian", class = "WARRIOR",
 				health = { { 0, 1 }, { 2.6, 1 }, { 3.6, 0.64 }, { 5.8, 0.64 }, { 6.4, 0.52 } },
 				instants = { { 1.8, 100, "Interface\\Icons\\Ability_Warrior_Charge" },
 					{ 3.0, 1715, "Interface\\Icons\\Ability_ShockWave" },
 					{ 7.3, 12294, "Interface\\Icons\\Ability_Warrior_SavageBlow" } } },
-			{ duel = 1, top = -74, name = "Jaina", class = "MAGE",
+			{ duel = 1, top = -78, name = "Jaina", class = "MAGE",
 				health = { { 0, 1 }, { 1.9, 1 }, { 3.3, 0.7 }, { 7.3, 0.7 }, { 8.5, 0.04 } },
 				instants = { { 2.6, 122, "Interface\\Icons\\Spell_Frost_FrostNova" },
 					{ 3.5, 1953, "Interface\\Icons\\Spell_Arcane_Blink" },
 					{ 6.0, 2136, "Interface\\Icons\\Spell_Fire_Fireball" } } },
-			{ duel = 2, top = -128, name = "Thrall", class = "SHAMAN",
+			{ duel = 2, top = -126, name = "Thrall", class = "SHAMAN",
 				health = { { 0, 1 }, { 1.4, 1 }, { 2.6, 0.62 }, { 4.4, 0.48 }, { 6.1, 0.03 } },
 				instants = { { 1.0, 8042, "Interface\\Icons\\Spell_Nature_EarthShock" },
 					{ 3.4, 57994, "Interface\\Icons\\Spell_Nature_Cyclone" },
 					{ 4.6, 8050, "Interface\\Icons\\Spell_Fire_FlameShock" } } },
-			{ duel = 2, top = -168, name = "Sylvanas", class = "HUNTER",
+			{ duel = 2, top = -174, name = "Sylvanas", class = "HUNTER",
 				health = { { 0, 1 }, { 1.9, 1 }, { 3.0, 0.74 }, { 4.8, 0.74 }, { 5.2, 0.6 } },
 				instants = { { 1.4, 5116, "Interface\\Icons\\Spell_Frost_Stun" },
 					{ 2.8, 781, "Interface\\Icons\\Ability_Rogue_Feint" },
