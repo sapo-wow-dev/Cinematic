@@ -1590,9 +1590,10 @@ function ns.plateLayoutWatch.Fresh()
 	if watch.on then return end
 	local okS, style = pcall(GetCVar, "nameplateStyle")
 	local okZ, size = pcall(GetCVar, "nameplateSize")
-	style, size = okS and style or nil, okZ and size or nil
-	if style == watch.style and size == watch.size then return end
-	watch.style, watch.size = style, size
+	local okP, padding = pcall(GetCVar, "nameplateDebuffPadding")
+	style, size, padding = okS and style or nil, okZ and size or nil, okP and padding or nil
+	if style == watch.style and size == watch.size and padding == watch.padding then return end
+	watch.style, watch.size, watch.padding = style, size, padding
 	if recipe or measurePlate then
 		recipe, measurePlate = nil, nil
 		version = version + 1
@@ -1633,9 +1634,10 @@ events:SetScript("OnEvent", function(self, event, name)
 			ApplyPlate(plate)
 		end
 	elseif event == "CVAR_UPDATE" then
-		-- (The plate style or size: the game lays plates out anew; the recipe and
-		-- the measures go with it.)
-		if type(name) == "string" and (name:lower() == "nameplatestyle" or name:lower() == "nameplatesize") then
+		-- (The plate style, size or debuff padding: the game lays plates out anew; the recipe and
+		-- the measures go with it. Padding: the debuff row's anchor, its UpdateAnchors, 2026-12-11.)
+		local low = type(name) == "string" and name:lower()
+		if low == "nameplatestyle" or low == "nameplatesize" or low == "nameplatedebuffpadding" then
 			recipe, measurePlate = nil, nil
 			version = version + 1
 		end

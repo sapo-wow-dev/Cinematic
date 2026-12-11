@@ -708,7 +708,7 @@ ns.TestKit.Define({
 						end
 						inner.PickSample(1)
 						-- (Each state: the previewer's own, proven in the preview step; full runs them here too.)
-						if not r:Proven("each state on the page's plate: the same previewer as the preview step's") then
+						if not r:Proven("each state on the page's plate: the same previewer as the preview step's (platematch run 10 and the full run, 2026-11-23)") then
 							for _, state in ipairs(copy and ns.GAME_PLATE_STATES or {}) do
 								Only({ state })
 								page:Refresh()

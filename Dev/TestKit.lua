@@ -1853,6 +1853,14 @@ end
 -- full, so the caller leaves it out; false when it should run.
 function Run:Proven(what)
 	if self.full then return false end
+	-- (Proven only by a run that showed it: the text names it ("run 4", "runs 1-5", a queue id
+	-- "q94c4"). With none named it's checked: plategameholds gated its shots on a bare label, so a
+	-- plain run took none and its padding check passed unseen, run q2a48, post-mortem 2026-12-11.)
+	local text = tostring(what)
+	if not (text:find("runs? ?%d") or text:find("q%x%x%x%x")) then
+		Say(self, "  not proven, no run named in it, checked: " .. text)
+		return false
+	end
 	Say(self, "  proven, not checked again: " .. tostring(what))
 	return true
 end

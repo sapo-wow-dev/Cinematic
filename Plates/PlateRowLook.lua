@@ -1418,6 +1418,8 @@ function ns.PlatePreviewFit(holder, width, height, lift)
 	-- the user 2026-11-25: "the previewer needs to be taller", "why arent they the same size").)
 	local wide, floor = 360, 89.1
 	if holder.oneList then wide = 280 end
+	-- (Kept: fitted again as it was when the game's plate settings change, PlateCopy.lua's watch.)
+	holder.fitW, holder.fitH, holder.fitLift = width, height, lift
 	-- (A first draw at the size that fits its debuffs, to measure.)
 	local scale = math.max(0.6, math.min(1.6, (room - 8) / 89.1, (width - 12) / wide))
 	holder.gameShift, holder.gameScale, holder.gameLift = nil, scale, lift

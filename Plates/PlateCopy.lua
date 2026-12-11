@@ -44,6 +44,34 @@ local function EmptyAuras()
 	return util.CreatePriorityTable(AuraUtil.DefaultAuraCompare, util.Constants.AssociativePriorityTable)
 end
 
+-- The game's plate settings the copy takes: its size, its options (fonts, heights, the debuff row's
+-- padding: ApplyFrameOptions ends in UpdateAnchors), its cast bar ticks, its scale and its aura scale.
+-- At the build, and again after one of them changes (ns.GamePlateOptionsChanged, below): as the game's
+-- own plates do on its CVar callbacks (Blizzard_NamePlateUnitFrame's UpdateScale / UpdateAnchors,
+-- Blizzard_NamePlateAuras' UpdateAuraScale), read in its code, 2026-12-11.
+local function ApplyOptions(plate, copy)
+	local okSize, w, h = pcall(C_NamePlate.GetNamePlateSize)
+	if okSize and type(w) == "number" and w > 1 then plate:SetSize(w, h) end
+	copy:ApplyFrameOptions(_G.NamePlateSetupOptions, _G.NamePlateEnemyFrameOptions)
+	local castBar = copy.CastBarsContainer.castBar
+	-- (What OnUnitSet does that needs no unit; the whole calls end on a unit read.)
+	castBar:SetNameTextShown(Bit("SpellName"))
+	castBar:SetIconShown(Bit("SpellIcon"))
+	castBar:SetTargetNameTextShown(Bit("SpellTarget"))
+	castBar:SetHighlightImportantCasts(Bit("HighlightImportantCasts"))
+	-- (Its setter reads the unit (PlayerIsSpellTarget): the flag the game keeps,
+	-- set as the setter would. Without it, "Casting at you" never glowed: run 11.)
+	castBar.highlightWhenCastTarget = Bit("HighlightWhenCastTarget")
+	local scale = copy:GetScaleData()
+	for _, piece in ipairs({ copy.aggroHighlightBase, copy.aggroHighlightAdditive, copy.aggroHighlightMask }) do
+		piece:SetScale(scale.aggroHighlight)
+	end
+	local auras = copy.AurasFrame
+	auras.scaleFromSize = scale.aura
+	auras:UpdateAuraScale()
+	copy.ClassificationFrame:SetOptions(copy.optionTable)
+end
+
 -- The copy, laid out (nil when the template or its layout fails).
 local function Build(parent)
 	local copy = CreateFrame("Button", nil, parent, "NamePlateUnitFrameTemplate")
@@ -60,29 +88,14 @@ local function Build(parent)
 	stand.ClearAllHitTestPoints = stand.ClearAllHitTestPoints or function() end
 	stand.SetHitTestPoints = stand.SetHitTestPoints or function() end
 	copy:SetNamePlateFrame(stand)
-	copy:ApplyFrameOptions(_G.NamePlateSetupOptions, _G.NamePlateEnemyFrameOptions)
-	-- (What OnUnitSet does that needs no unit; the whole calls end on a unit read.)
-	castBar:SetNameTextShown(Bit("SpellName"))
-	castBar:SetIconShown(Bit("SpellIcon"))
-	castBar:SetTargetNameTextShown(Bit("SpellTarget"))
-	castBar:SetHighlightImportantCasts(Bit("HighlightImportantCasts"))
-	-- (Its setter reads the unit (PlayerIsSpellTarget): the flag the game keeps,
-	-- set as the setter would. Without it, "Casting at you" never glowed: run 11.)
-	castBar.highlightWhenCastTarget = Bit("HighlightWhenCastTarget")
 	castBar.showShield = true -- (only its SetUnit sets it)
-	local scale = copy:GetScaleData()
-	for _, piece in ipairs({ copy.aggroHighlightBase, copy.aggroHighlightAdditive, copy.aggroHighlightMask }) do
-		piece:SetScale(scale.aggroHighlight)
-	end
 	local auras = copy.AurasFrame
 	-- (The loss of control slot hidden first: its refresh asks the game about
 	-- the plate's unit, and there is none: confirm run 5's error.)
 	if auras.LossOfControlFrame then auras.LossOfControlFrame:Hide() end
-	auras.scaleFromSize = scale.aura
 	auras.explicitAuraList = EmptyAuras()
-	auras:UpdateAuraScale()
+	ApplyOptions(parent, copy)
 	auras.unitToken = "player" -- (its lists show only with a unit; no events: SetUnit isn't called)
-	copy.ClassificationFrame:SetOptions(copy.optionTable)
 	copy.ClassificationFrame.unitToken = "player"
 	copy.RaidTargetFrame:UpdateShownState()
 	copy.SoftTargetFrame.Icon:Hide()
@@ -206,7 +219,10 @@ end
 -- in the log, once per reason): the caller shows its drawn plate.
 function ns.GamePlateReady(plate)
 	if not plate then return false end
-	if plate.gameCopy then return true end
+	if plate.gameCopy then
+		if plate.optionsStale then ns.GamePlateRetake(plate) end
+		return true
+	end
 	if plate.failed or not OptionsReady() then return false end
 	local ok, copy, why = pcall(Build, plate)
 	if not (ok and copy) then
@@ -221,7 +237,66 @@ function ns.GamePlateReady(plate)
 	end
 	-- (gameCopy is ours; UnitFrame, as on a real plate, for the code that dresses plates.)
 	plate.gameCopy, plate.UnitFrame = copy, copy
+	ns.WatchGamePlateOptions(plate)
 	return true
+end
+
+-- The game's plate settings changed (yours in its Options, or one Nameplate Style holds): every copy
+-- takes them again, and the previews showing one are drawn again. The next frame, so the game's own
+-- CVAR_UPDATE listeners (CVarCallbackRegistry's kept values, NamePlateDriverFrame's options and plate
+-- size) have run first. A copy not seen takes them as it's next drawn (GamePlateReady's callers).
+-- Cost: CVAR_UPDATE heard once a copy is made, a name lookup each; the work per change, never per frame.
+local copies = setmetatable({}, { __mode = "k" })
+local watched -- (lowercased names: the plate settings the copy or a preview reads)
+local flushing = false
+local watch = CreateFrame("Frame")
+local function Watched()
+	if watched then return watched end
+	watched = { nameplatesize = true, nameplatestyle = true, nameplateaurascale = true, nameplatedebuffpadding = true }
+	local constants = _G.NamePlateConstants
+	if constants and type(constants.CAST_BAR_DISPLAY_CVAR) == "string" then watched[constants.CAST_BAR_DISPLAY_CVAR:lower()] = true end
+	for _, entry in ipairs(ns.GAME_PLATE_SETTINGS or {}) do
+		if type(entry.cvar) == "string" then watched[entry.cvar:lower()] = true end
+	end
+	return watched
+end
+local function Retake(plate)
+	plate.optionsStale = nil
+	local copy = plate.gameCopy
+	if not copy then return end
+	local ok, err = pcall(ApplyOptions, plate, copy)
+	if not ok then ns.Log("plates", "game plate copy: its settings not taken again: " .. tostring(err)) end
+	plate.castKey = nil -- (the cast played again, with its ticks as they are now)
+end
+local function Flush()
+	flushing = false
+	for plate in pairs(copies) do
+		if plate.optionsStale and not plate.measuring and plate:IsVisible() then
+			Retake(plate)
+			local holder = plate:GetParent()
+			if holder and holder.fitW and ns.PlatePreviewFit then
+				ns.PlatePreviewFit(holder, holder.fitW, holder.fitH, holder.fitLift)
+			elseif holder and holder.Refresh then
+				holder:Refresh()
+			end
+		end
+	end
+end
+watch:SetScript("OnEvent", function(_, _, name)
+	if type(name) ~= "string" or not Watched()[name:lower()] then return end
+	for plate in pairs(copies) do plate.optionsStale = true end
+	if not flushing then
+		flushing = true
+		C_Timer.After(0, Flush)
+	end
+end)
+function ns.WatchGamePlateOptions(plate)
+	if next(copies) == nil then watch:RegisterEvent("CVAR_UPDATE") end
+	copies[plate] = true
+end
+-- (A copy drawn after a change it missed while hidden: its settings taken again first.)
+function ns.GamePlateRetake(plate)
+	if plate and plate.optionsStale then Retake(plate) end
 end
 
 -- The sample unit: kind "hostile" / "neutral" / "friendly" / "player", its

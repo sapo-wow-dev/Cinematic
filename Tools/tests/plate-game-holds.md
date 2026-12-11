@@ -14,6 +14,7 @@ Test: /cine debug plategameholds (in Dev/StyleStudioTest.lua)
 | Q6 | Each tab's new rows drawn, inside the page, over nothing? | forever | YES on every tab (Cast Bars and Layout after the renames; Smart scrolled into view). Smart's first choice now says the game's value too, after this run: text only | q43fd, qa68c step 5 + shots |
 | Q7 | Which of these settings are fight-locked (secure) and account-wide? | forever | Size, AuraScale, DebuffPadding, SimplifiedTypes, Style: account,secure; the other tick settings: account only | Tools/engine/api/forever-cvars.txt (2026-11-30) |
 | Q8 | An addon's SetCVar fires CVAR_UPDATE | forever | yes | rule forever.cvar.cvar-update-on-change |
+| Q9 | Does the Default tab's preview (the game's plate copy) follow each game setting picked, and go back when let go? | forever | YES for all 11: size 237.5x85 -> 304x108.8, aura scale 1.25 -> 1.75, padding gap 0.91 -> 30.08, cast highlights, aggro bar and flash, health 72%, rarity, creature buffs and debuffs; each back to yours when let go; shots reviewed. At Huge the plate fills the stage and its height label sits on the bar's end | q2a48, q94c4 step 6 |
 
 ## Plan tree
 Q1 yes: the event catches your change at once; no: the second way catches it at the next settings change, login, fight end or loading screen (both built). Q2 no: the logout give-back doesn't save; then the login sweep (savedCVars, savedCVarBits) must put yours back at the next login, a change to Core's RestoreSavedCVars. Q3 yes: ignore changes in the first seconds after login. Q4 no: the list falls back to six; read the menu at the menu's open only, or load order fix. Q6 fails: fix layout from the shots.
@@ -23,3 +24,10 @@ Q1 yes: the event catches your change at once; no: the second way catches it at 
 |-----|------|---------|----------|---------------------------------------|
 | 1 (q43fd) | 2026-12-11 | /cine debug plategameholds | Q1-Q5; Q6 for Default, Quick, Auras | Q6 Cast Bars and Layout (renamed after the shots), Smart (out of view: the test didn't scroll) |
 | 2 (qa68c) | 2026-12-11 | /cine debug plategameholds (rows only) | Q6: 51 pass, 0 fail, shots reviewed | none |
+| 3 (q2a48) | 2026-12-11 | /cine debug plategameholds (step 6 preview) | Q9: size, aura scale, cast ticks, aggro, health text, rarity, creature auras follow and go back (23 pass) | Padding: its verdict passed by accident (read the first anchor's offset, 1 -> 0 for 30); no shots (the test's r:Proven gate skipped them outside a full run): test-bug |
+
+## Reevaluation before run 4
+- Broke: the preview step's own checks. Padding read the row's first anchor offset, which the preview's lift sets, not the gap you see; the shot gate used r:Proven, which is true outside a full run, so no shot was taken.
+- Unknown: whether the preview shows Debuff Padding at all (the layout pass may put back an anchor kept from before the change, PlateLayout.lua's Watch/PutBack); what each change looks like (no shots yet). Everything else in Q9 is settled by q2a48's reads.
+- Covers: step 6 again, padding read as the gap between the row's bottom and the name's top with every anchor logged, a shot for every setting. Nothing else is open.
+| 4 (q94c4) | 2026-12-11 | /cine debug plategameholds (step 6 preview) | Q9 closed: padding gap 0.91 -> 30.08 -> 0.91; 11 shots reviewed (23 pass) | none |

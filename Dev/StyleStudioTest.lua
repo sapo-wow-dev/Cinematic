@@ -1555,7 +1555,7 @@ do
 				r:Verdict(Bit(NPC, 1) == not kept.buffs, "creatures' buffs held again: " .. tostring(Bit(NPC, 1)))
 				CinematicDB.plateGameHoldsYours = nil
 			end },
-			{ key = "rows", title = "each tab's new rows: drawn, inside, over nothing", handsOff = true, run = function(r)
+			{ key = "rows", proven = "plategameholds run qa68c: every tab's rows drawn, inside, over nothing; shots reviewed", title = "each tab's new rows: drawn, inside, over nothing", handsOff = true, run = function(r)
 				r:Set("styleGeneral", true)
 				r:Set("handlePlateStyle", true)
 				r:Set("plateAuras", true)
@@ -1598,6 +1598,105 @@ do
 				r:Probe("open Style Themes", ns.OpenOptions, "Style Themes")
 				r:Sleep(0.6)
 				r:Shot("Style Themes", { behind = SettingsPanel })
+				ns.TestKit.CloseSettings()
+			end },
+			{ key = "preview", proven = "plategameholds run q94c4: all 11 settings shown and given back; padding as the gap; shots reviewed", title = "the preview follows each game setting, picked and let go", handsOff = true, run = function(r)
+				if ns.isRetail then return r:Skip("retail draws its own preview plate, not the game's copy") end
+				for _, key in ipairs({ "styleGeneral", "handlePlateStyle", "plateAuras", "plateCastStyle", "plateMarks" }) do
+					r:Set(key, true)
+				end
+				r:Set("plateLayout", false) -- (yours could move the debuff row: Padding read where the game puts it)
+				r:Probe("open Nameplate Style", ns.OpenOptions, "Nameplate Style")
+				local holder
+				for _ = 1, 10 do
+					r:Sleep(0.3)
+					for _, each in ipairs(ns.PlateGuideHolders and ns.PlateGuideHolders() or {}) do
+						if each:IsVisible() and each.gamePlate and each.gamePlate.gameCopy then holder = each end
+					end
+					if holder then break end
+				end
+				if not r:Verdict(holder ~= nil, "the Default tab's preview, the game's plate copy") then return end
+				local plate = holder.gamePlate
+				local copy = plate.gameCopy
+				local bar, castBar, auras = copy.HealthBarsContainer.healthBar, copy.CastBarsContainer.castBar, copy.AurasFrame
+				local function Number(v) return v and math.floor(v * 100 + 0.5) / 100 end
+				local function Refit()
+					if holder.fitW then ns.PlatePreviewFit(holder, holder.fitW, holder.fitH, holder.fitLift) else holder:Refresh() end
+				end
+				local function Texts()
+					local out = {}
+					for _, text in ipairs({ bar.Text, bar.LeftText, bar.RightText }) do
+						if text and text:IsVisible() and (text:GetText() or "") ~= "" then out[#out + 1] = text:GetText() end
+					end
+					return #out > 0 and table.concat(out, "|") or "none"
+				end
+				-- { key, its states, what's read, a value other than now's (numbers; ticks turn the other way) }
+				local CASES = {
+					{ "plateGameSize", {}, function() return ("%s x %s"):format(Number(plate:GetWidth()), Number(plate:GetHeight())) end,
+						function() return tonumber(GetCVar("nameplateSize")) == 5 and 2 or 5 end },
+					{ "plateGameAuraScale", { debuffs = true }, function() return tostring(Number(auras.auraItemScale)) end,
+						function() return (tonumber(GetCVar("nameplateAuraScale")) or 1) >= 1.25 and 0.8 or 1.4 end },
+					-- (The gap you see, the debuff row's bottom over the name's top in the plate's own units, and every
+					-- anchor the row has: run q2a48 read only its first point's offset, 1 -> 0 for a pick of 30, which
+					-- the preview's own lift (PlatePreviewFit's debuffLift) may have set, so it proved nothing.)
+					{ "plateGameDebuffPadding", { debuffs = true }, function()
+						local row = auras.DebuffListFrame
+						local points = {}
+						for i = 1, row:GetNumPoints() do
+							local point, rel, relPoint, x, y = row:GetPoint(i)
+							points[#points + 1] = ("%s>%s.%s %s,%s"):format(tostring(point), rel == copy.name and "name"
+								or rel == bar and "bar" or tostring(rel and rel.GetName and rel:GetName() or rel), tostring(relPoint),
+								tostring(Number(x)), tostring(Number(y)))
+						end
+						r:Log("debuff row anchors: " .. table.concat(points, "; ") .. " lift " .. tostring(holder.debuffLift))
+						local bottom, top, scale = row:GetBottom(), copy.name:GetTop(), row:GetEffectiveScale() / copy.name:GetEffectiveScale()
+						return tostring(bottom and top and Number(bottom * scale - top) or "unread")
+					end, function() return (tonumber(GetCVar("nameplateDebuffPadding")) or 0) >= 20 and 0 or 30 end },
+					{ "plateGameCastImportant", { casting = true, important = true }, function() return tostring(castBar.highlightImportantCasts) end },
+					{ "plateGameCastAtYou", { casting = true, atyou = true }, function() return tostring(castBar.highlightWhenCastTarget) end },
+					{ "plateGameThreatBar", { aggro = true }, function() return tostring(copy.displayThreatHealthBarColor) end },
+					{ "plateGameThreatFlash", { aggro = true }, function() return tostring(copy.displayAggroFlash) end },
+					{ "plateGameInfoPercent", {}, Texts },
+					{ "plateGameInfoRarity", { elite = true }, function() return tostring(copy.ClassificationFrame:IsShown()) end },
+					{ "plateGameNpcDebuffs", { debuffs = true }, function() return tostring(auras.DebuffListFrame:IsShown()) end },
+					{ "plateGameNpcBuffs", { buffs = true }, function() return tostring(auras.BuffListFrame:IsShown()) end },
+				}
+				local entryOf = {}
+				for _, entry in ipairs(ns.GAME_PLATE_SETTINGS or {}) do
+					for _, tick in ipairs(entry.ticks or {}) do entryOf[tick[2]] = { entry.cvar, tick[1] } end
+				end
+				local keptStates, keptSample = holder.states, holder.sample
+				for _, case in ipairs(CASES) do
+					local key, states, Read, Other = case[1], case[2], case[3], case[4]
+					holder.states, holder.sample = {}, 1 -- (the hostile creature)
+					for state, on in pairs(states) do holder.states[state] = on end
+					Refit()
+					r:Sleep(0.4)
+					local before = Read()
+					local want
+					if Other then
+						want = Other()
+					else
+						local tick = entryOf[key]
+						want = tick and ns.GamePlateTick(tick[1], tick[2]) and "off" or "on"
+					end
+					-- (Picked as its row does: our setting, then the holds; the preview isn't told: the
+					-- copy's watch hears the game's setting change and draws it again the next frame.)
+					r:Set(key, want)
+					ns.ApplyStyleHolds()
+					r:Sleep(0.5)
+					local picked = Read()
+					r:Verdict(picked ~= before, ("%s picked %s: the preview shows it (%s -> %s)"):format(key, tostring(want),
+						tostring(before), tostring(picked)))
+					r:Shot("preview " .. key, { behind = holder })
+					r:Set(key, "game")
+					ns.ApplyStyleHolds()
+					r:Sleep(0.5)
+					local back = Read()
+					r:Verdict(back == before, ("%s let go: the preview back to yours (%s)"):format(key, tostring(back)))
+				end
+				holder.states, holder.sample = keptStates, keptSample
+				Refit()
 				ns.TestKit.CloseSettings()
 			end },
 		},

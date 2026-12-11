@@ -291,6 +291,22 @@ local function RunClient(client)
 	pLog = CinematicDB.kitProvenTestLog
 	Check("full: the proven step runs", ranProven == true and Has(pLog, "full run") ~= nil)
 	Check("full: the proven check runs", checked == true and Has(pLog, "DONE: 2 pass") ~= nil, Has(pLog, "DONE"))
+	-- A proof that names no run (no "run N", no queue id) is checked anyway, and says so: plategameholds'
+	-- shots gated on a bare label were never taken, run q2a48, 2026-12-11.
+	local bare, named
+	ns.TestKit.Define({ name = "kitbare", key = "kitBareTest", title = "Kit bare proof", steps = {
+		{ key = "one", title = "two checks", run = function(r)
+			bare = not r:Proven("the preview shots")
+			named = not r:Proven("the preview seen right in q94c4")
+			r:Pass("ran")
+		end },
+	} })
+	ns.HandleSlash("debug kitbare")
+	Advance(3)
+	local bLog = CinematicDB.kitBareTestLog
+	Check("proven: a proof naming no run is checked", bare == true and Has(bLog, "no run named in it, checked") ~= nil,
+		Has(bLog, "proven"))
+	Check("proven: a queue id is a run named", named == false and Has(bLog, "not checked again: the preview seen") ~= nil)
 
 	-- The console (2026-11-23): its lines and CVar changes logged live in the
 	-- step they came in, an error / warning named, repeats counted not logged,
