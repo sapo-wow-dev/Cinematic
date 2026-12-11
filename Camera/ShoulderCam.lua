@@ -5938,12 +5938,17 @@ function ns.CreateShoulderCamPanel(kit)
 		L["Glides back instead of snapping when you clear your target, briefly using soft enemy targeting."]), "check", 16)
 	kit.GreyUnless(softGlide, IfTurn)
 
-	-- The Head sway tab (2026-12-11): its switch, then every one of the
-	-- game's head movement settings, for the user to play with (to be trimmed
-	-- before release, Tools/head-sway-plan.md). Each only saves: the game
-	-- takes them at the next reload, so a line with a Reload button shows
-	-- once they differ from what this load wrote. (Cost: a change on the page
-	-- makes one short string, HeadSwayWanted; nothing else.)
+	-- The Head sway tab (2026-12-11): its switch, the reload line, then the
+	-- game's head movement settings in three sections: Sway (what players
+	-- need), Fine tuning and Smoothing (for the user to play with, to be
+	-- trimmed before release, Tools/head-sway-plan.md). Each only saves: the
+	-- game takes them at the next reload, so the line under the switch turns
+	-- gold with a Reload button once they differ from what this load wrote.
+	-- The line is always there (grey till then), so nothing under it moves.
+	-- No Show in row (the user, 2026-12-11): off written live can't be turned
+	-- back on without a reload (run q24dd), so a row could only turn it off.
+	-- (Cost: a change on the page makes one short string, HeadSwayWanted, and
+	-- sets the line's font and text; nothing per frame.)
 	if HEAD_SWAY_TAB then
 		local sway = tabHosts[HEAD_SWAY_TAB]
 		local swayTop = CreateFrame("Frame", nil, sway)
@@ -5954,53 +5959,64 @@ function ns.CreateShoulderCamPanel(kit)
 		local function ShowOwed()
 			if not owedLine then return end
 			local owed = ns.HeadSwayReloadOwed()
-			owedLine:SetShown(owed)
+			owedLine:SetFontObject(owed and "GameFontNormalSmall" or "GameFontDisableSmall")
+			owedLine:SetText(owed and L["Changed: takes effect after a reload."] or L["Takes effect after a reload."])
 			owedButton:SetShown(owed)
 		end
 		local function IfSway() return ns.PageSetting("headSway") end
-		hstack:Header(sway, L["Head sway"])
 		local on = hstack:Add(kit.Check(sway, "headSway", L["Head sway"],
-			L["The camera follows your character's head, so the view bobs and sways as you move. Takes effect after a reload."],
+			L["The camera follows your character's head, so the view bobs and sways as you move."],
 			SaveThen("headSway", ShowOwed)), "check")
 		kit.GreyUnless(on, IfOn)
-		local SLIDERS = {
-			{ "headSwayStrength", L["Strength"], 0, 5, 0.1, "%.1f",
-				L["How strongly the camera follows your head. The game's own strong setting is 2."] },
-			{ "headSwayMoving", L["While moving"], 0, 1, 0.05, "%.2f",
-				L["How much of your head's movement the camera follows while you walk or run."] },
-			{ "headSwayStanding", L["Standing still"], 0, 1, 0.05, "%.2f",
-				L["How much it follows while you stand still."] },
-			{ "headSwayRange", L["Up to"], 0, 50, 1, L["%d yards"],
-				L["Zoomed out past this many yards, it follows your head less."] },
-			{ "headSwayDeadZone", L["Dead zone"], 0, 0.5, 0.005, "%.3f",
-				L["Small head movements inside this are ignored."] },
-			{ "headSwayMovingDamp", L["Smoothing while moving"], 1, 20, 1, "%d",
-				L["How quickly the camera catches up with your head while you move. Lower is softer."] },
-			{ "headSwayStandingDamp", L["Smoothing standing still"], 1, 20, 1, "%d",
-				L["How quickly it catches up while you stand still. Lower is softer."] },
-			{ "headSwayFirstDamp", L["Smoothing in first person"], 1, 20, 1, "%d",
-				L["How quickly it catches up zoomed all the way in. Lower is softer."] },
-		}
-		for _, s in ipairs(SLIDERS) do
-			local slider = hstack:Add(kit.Slider(sway, s[1], s[2], s[3], s[4], s[5], s[6], nil, ShowOwed), "slider", 16)
-			kit.Tooltip(slider, s[7])
-			kit.GreyUnless(slider, IfSway)
-		end
-		-- The reload owed: a line and its button, under the sliders.
-		local below = hstack.last.stackSpot or hstack.last
-		owedLine = kit.Label(sway, "GameFontHighlightSmall",
-			L["Changed: the game takes head sway settings only as it loads."])
-		owedLine:SetPoint("TOPLEFT", below, "BOTTOMLEFT", 0, -18)
-		owedButton = CreateFrame("Button", nil, sway, "UIPanelButtonTemplate")
+		-- The reload line, under the switch: its text, the button after it.
+		local slot = CreateFrame("Frame", nil, sway)
+		slot:SetSize(420, 22)
+		owedLine = kit.Label(slot, "GameFontDisableSmall", L["Takes effect after a reload."])
+		owedLine:SetPoint("LEFT", slot, "LEFT", 0, 0)
+		owedButton = CreateFrame("Button", nil, slot, "UIPanelButtonTemplate")
 		owedButton:SetSize(120, 22)
 		owedButton:SetText(L["Reload to apply"])
-		owedButton:SetPoint("TOPLEFT", owedLine, "BOTTOMLEFT", 0, -6)
+		owedButton:SetPoint("LEFT", owedLine, "RIGHT", 12, 0)
 		owedButton:SetScript("OnClick", function()
 			ns.ReloadOrAsk(L["Reload to apply your Head sway settings?"])
 		end)
+		hstack:Add(slot, "label", 16)
+		local SECTIONS = {
+			{ L["Sway"],
+				{ "headSwayStrength", L["Strength"], 0, 5, 0.1, "%.1f",
+					L["How strongly the camera follows your head. The game's own strong setting is 2."] },
+				{ "headSwayMoving", L["While moving"], 0, 1, 0.05, "%.2f",
+					L["How much of your head's movement the camera follows while you walk or run."] },
+				{ "headSwayStanding", L["Standing still"], 0, 1, 0.05, "%.2f",
+					L["How much it follows while you stand still."] } },
+			{ L["Fine tuning"],
+				{ "headSwayRange", L["Up to"], 0, 50, 1, L["%d yards"],
+					L["Zoomed out past this many yards, it follows your head less."] },
+				{ "headSwayDeadZone", L["Dead zone"], 0, 0.5, 0.005, "%.3f",
+					L["Small head movements inside this are ignored."] } },
+			{ L["Smoothing"],
+				{ "headSwayMovingDamp", L["While moving"], 1, 20, 1, "%d",
+					L["How quickly the camera catches up with your head while you move. Lower is softer."] },
+				{ "headSwayStandingDamp", L["Standing still"], 1, 20, 1, "%d",
+					L["How quickly it catches up while you stand still. Lower is softer."] },
+				{ "headSwayFirstDamp", L["In first person"], 1, 20, 1, "%d",
+					L["How quickly it catches up zoomed all the way in. Lower is softer."] } },
+		}
+		local headers = {}
+		for _, section in ipairs(SECTIONS) do
+			headers[#headers + 1] = hstack:Header(sway, section[1])
+			for i = 2, #section do
+				local s = section[i]
+				local slider = hstack:Add(kit.Slider(sway, s[1], s[2], s[3], s[4], s[5], s[6], nil, ShowOwed), "slider")
+				kit.Tooltip(slider, s[7])
+				kit.GreyUnless(slider, IfSway)
+			end
+		end
 		sway:HookScript("OnShow", ShowOwed)
 		ShowOwed()
 		ns.ShowHeadSwayOwed = ShowOwed -- (Dev/ShoulderCamTest.lua: the line read)
+		-- (For Tools/offline/headsway.lua and the kit's tab step.)
+		ns.headSwayTab = { line = owedLine, button = owedButton, slot = slot, headers = headers }
 	end
 
 	-- The Frames tab: built on its own frame, from its top.

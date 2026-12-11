@@ -12288,6 +12288,24 @@ do
 				if #hits > 0 then crowded[#crowded + 1] = key .. ": " .. table.concat(hits, ", ") end
 			end
 		end
+		-- (The 2026-12-11 look: the reload line and its button under the
+		-- switch, and the three section headers, checked as the controls are.)
+		local tab = ns.headSwayTab
+		if ns.ShowHeadSwayOwed then ns.ShowHeadSwayOwed() end -- (owed here: the button shows)
+		if not tab then
+			missing[#missing + 1] = "ns.headSwayTab"
+		else
+			local parts = { ["reload line"] = tab.line, ["Reload button"] = tab.button }
+			for _, header in ipairs(tab.headers) do parts[header:GetText() .. " header"] = header end
+			for name, part in pairs(parts) do
+				if not part:IsVisible() then
+					missing[#missing + 1] = name .. " (hidden)"
+				else
+					local hits = r:Overlaps(part, panel)
+					if #hits > 0 then crowded[#crowded + 1] = name .. ": " .. table.concat(hits, ", ") end
+				end
+			end
+		end
 		r:Verdict(#missing == 0, "every Head sway control on the tab" .. (#missing > 0 and (": missing " .. table.concat(missing, ", ")) or ""))
 		r:Verdict(#crowded == 0, "nothing on the tab overlaps" .. (#crowded > 0 and (": " .. table.concat(crowded, "; ")) or ""))
 		if ns.ShowHeadSwayOwed then ns.ShowHeadSwayOwed() end
@@ -12338,17 +12356,21 @@ do
 	-- If so the tab's sliders could apply as dragged. Loaded at Strength 1,
 	-- then 4 written live, then 1 again, read in the dance (two bubbles,
 	-- the order flipped in the second as in step 1).
-	local function LiveSetup(r)
-		r:Set("cameraModes", true)
-		r:Set("shoulderCam", true)
-		r:Set("tabOn:Shoulder Cam/page:headsway", true)
-		r:Set("headSway", true)
-		for _, pair in ipairs(ns.HEAD_SWAY_CVARS or {}) do r:Set(pair[1], ns.DEFAULTS[pair[1]]) end
-		r:Set("headSwayStrength", 1)
-		r:Log(("set: Head sway on at Strength 1, loaded now as %s"):format(Text(ns.HeadSwayLoadedState())))
-		r:WaitFor("Head sway is set on at Strength 1. Click Reload: the test goes on after it.",
-			{ check = function() return false end, buttons = { { kind = "reload" } } })
+	-- (A setup step: Head sway on at `strength`, then Reload. Steps 7 and 9.)
+	local function LoadAt(strength)
+		return function(r)
+			r:Set("cameraModes", true)
+			r:Set("shoulderCam", true)
+			r:Set("tabOn:Shoulder Cam/page:headsway", true)
+			r:Set("headSway", true)
+			for _, pair in ipairs(ns.HEAD_SWAY_CVARS or {}) do r:Set(pair[1], ns.DEFAULTS[pair[1]]) end
+			r:Set("headSwayStrength", strength)
+			r:Log(("set: Head sway on at Strength %d, loaded now as %s"):format(strength, Text(ns.HeadSwayLoadedState())))
+			r:WaitFor(("Head sway is set on at Strength %d. Click Reload: the test goes on after it."):format(strength),
+				{ check = function() return false end, buttons = { { kind = "reload" } } })
+		end
 	end
+	local LiveSetup = LoadAt(1)
 	local function LiveRaise(r)
 		r:Log(("after the reload: %s = %s, loaded as %s"):format(HEAD, Text(GetCVar(HEAD)), Text(ns.HeadSwayLoadedState())))
 		if tonumber(GetCVar(HEAD)) ~= 1 then return r:Fail("not loaded at Strength 1: step 7 didn't run first?") end
@@ -12381,6 +12403,47 @@ do
 			fourA.step, fourB.step, spread))
 		r:Verdict(true, ("a live raise %s (at 1 %.4f, 4 live %.4f, spread %.4f)"):format(
 			high - low > spread and "takes effect" or "does not clearly take effect", low, high, spread))
+	end
+	-- Steps 9 and 10 (2026-12-11, for a Show in row on the Head sway tab):
+	-- loaded on at 4, 0 written live turns it off (q5f46), but does the
+	-- loaded value written back live turn it ON again? A Show in row needs
+	-- both. Two bubbles, the order flipped in the second: 4 as loaded then 0
+	-- live; then 0 live again then 4 written back live.
+	local BackSetup = LoadAt(4)
+	local function BackOn(r)
+		r:Log(("after the reload: %s = %s, loaded as %s"):format(HEAD, Text(GetCVar(HEAD)), Text(ns.HeadSwayLoadedState())))
+		if tonumber(GetCVar(HEAD)) ~= 4 then return r:Fail("not loaded at Strength 4: step backsetup didn't run first?") end
+		local zoom = Zoom()
+		if math.abs(6 - zoom) > 0.1 then ns.CallCameraFunction(zoom < 6 and "CameraZoomOut" or "CameraZoomIn", math.abs(6 - zoom)) end
+		r:Sleep(1)
+		local got = {}
+		for round, order in ipairs({ { { "4 as loaded", nil }, { "0 live", "0" } }, { { "0 live 2nd", "0" }, { "4 back live", "4" } } }) do
+			r:Click(("Click %s: it says a line in /say and you /dance. Stand still, hands off the mouse and keys.")
+				:format(round == 1 and "Start" or "Say it again"), function()
+				SendLine("back " .. round)
+				pcall(DoEmote, "DANCE")
+			end, round == 1 and "Start" or "Say it")
+			r:Sleep(0.6)
+			if not BubbleSpot() then
+				Stand()
+				return r:Fail("no bubble of yours to read (chat bubbles on?)")
+			end
+			for _, trial in ipairs(order) do got[trial[1]] = Trial(r, trial[1], trial[2], 2.2) end
+			Stand()
+			r:Sleep(1.5)
+		end
+		local loaded, zeroA, zeroB, back = got["4 as loaded"], got["0 live"], got["0 live 2nd"], got["4 back live"]
+		if not (loaded and zeroA and zeroB and back) then return r:Fail("a trial had no bubble to read") end
+		local zero = (zeroA.step + zeroB.step) / 2
+		local spread = math.abs(zeroA.step - zeroB.step)
+		-- Back on = clearly over off (more than the off pair's spread) and at
+		-- least half the way to as loaded.
+		local on = back.step - zero > spread and back.step - zero >= (loaded.step - zero) / 2
+		r:Log(("ANSWER back on live, loaded at 4: as loaded %.4f (x %.3f), 0 live %.4f / %.4f (x %.3f / %.3f), "
+			.. "4 written back live %.4f (x %.3f), off spread %.4f; 4 at load in q5f46: 0.0029, off 0.0005-0.0007")
+			:format(loaded.step, loaded.x, zeroA.step, zeroB.step, zeroA.x, zeroB.x, back.step, back.x, spread))
+		r:Verdict(true, ("the loaded value written back live %s (as loaded %.4f, off %.4f, back %.4f)"):format(
+			on and "turns it back on" or "does not clearly turn it back on", loaded.step, zero, back.step))
 	end
 	if ns.TestKit and ns.TestKit.Define then
 		ns.TestKit.Define({ name = "headsway", key = "headSwayTest", title = "Head movement (head sway)",
@@ -12417,6 +12480,10 @@ do
 					say = "Hands off. Click Reload when asked.", run = LiveSetup },
 				{ key = "liveraise", title = "loaded at 1: your bubble at 1, then 4 written live, then 1 again",
 					say = "Stand still outdoors, on foot, nothing targeted. Click Start when asked.", run = LiveRaise },
+				{ key = "backsetup", title = "Head sway on at Strength 4, then Reload",
+					say = "Hands off. Click Reload when asked.", run = BackSetup },
+				{ key = "backon", title = "loaded at 4: your bubble at 4, then 0 live, then 4 written back live",
+					say = "Stand still outdoors, on foot, nothing targeted. Click Start when asked.", run = BackOn },
 			},
 		})
 	end

@@ -121,6 +121,39 @@ if canvas then
 	if script then script(slider, 4.5) end
 	Check(ns.db.headSwayStrength == 4.5, "Strength slider saves (" .. tostring(ns.db.headSwayStrength) .. ")")
 	Check(ns.HeadSwayReloadOwed() == true, "...and a reload is owed")
+	-- The look (2026-12-11 redesign): the reload line under the switch,
+	-- always there, grey till a change, gold with its button after; then
+	-- Sway, Fine tuning, Smoothing. No Show in row (run q24dd: off live can't
+	-- come back on without a reload).
+	local tab = ns.headSwayTab
+	Check(tab ~= nil, "the tab's parts are kept (ns.headSwayTab)")
+	if tab then
+		local names = {}
+		for i, header in ipairs(tab.headers) do names[i] = header:GetText() end
+		Check(table.concat(names, ",") == "Sway,Fine tuning,Smoothing",
+			"its sections: Sway, Fine tuning, Smoothing (" .. table.concat(names, ",") .. ")")
+		Check(tab.line:GetText() == "Changed: takes effect after a reload." and tab.button:IsShown(),
+			("owed: the line says Changed and its Reload button shows (%s, %s)"):format(tostring(tab.line:GetText()),
+			tostring(tab.button:IsShown())))
+		if script then script(slider, 3.5) end
+		Check(ns.HeadSwayReloadOwed() == false, "...set back: none owed")
+		Check(tab.line:GetText() == "Takes effect after a reload." and not tab.button:IsShown(),
+			("not owed: the line stays, grey text, no button (%s, %s)"):format(tostring(tab.line:GetText()),
+			tostring(tab.button:IsShown())))
+		Check(tab.slot:IsShown(), "...the line's slot is still there, so nothing under it moves")
+	end
+	local function HasShowIn(frame, depth)
+		if depth > 30 then return false end
+		if frame.GetText and frame:GetText() == "Show in" then return true end
+		for _, child in ipairs({ frame:GetChildren() }) do
+			if HasShowIn(child, depth + 1) then return true end
+		end
+		for _, region in ipairs({ frame:GetRegions() }) do
+			if region.GetText and region:GetText() == "Show in" then return true end
+		end
+		return false
+	end
+	Check(not HasShowIn(host, 0), "no Show in row on the tab")
 end
 
 -- The setting can't reach retail's page either.

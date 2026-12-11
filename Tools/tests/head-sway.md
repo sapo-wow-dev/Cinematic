@@ -68,3 +68,17 @@ Open: Q1 does Strength above 2 sway more; Q2 does 0 written live turn it off.
   loaded 0.0011, 4 live 0.0008 / 0.0010, 1 live 0.0002 (spread 0.0012); 4 at
   load was 0.0029 (q5f46). Q6: a live raise does not take effect; the tab's
   Reload to apply stays. (A live drop to 0 does, q5f46.)
+- q24dd (Forever, steps backsetup + backon, Elwynn): DONE 1/1, 0 errors. Loaded
+  at 4: as loaded 0.0012 a frame (x 0.141); 0 live 0.0002 / 0.0006 (x 0.023 /
+  0.125); 4 written back live 0.0003 (x 0.015). Q7: once 0 is written live,
+  writing the loaded value back does NOT turn sway on again; only a reload
+  does. So a Show in row could only turn it off till the next reload. (The
+  as-loaded read was under q5f46's 0.0029 at 4, but still 2-4 times off's.)
+- Redesign built (2026-12-11, the user picked no Show in row): the switch, an
+  always-there reload line under it, then Sway / Fine tuning / Smoothing.
+  Offline headsway.lua ALL PASS (sections, line grey/gold, button only when
+  owed, no Show in row); Menu Lab Shoulder Cam clean (forever, deDE, ruRU,
+  gamepad, retail; ruRU's two findings on other tabs are there at HEAD too).
+- qf26b (Forever, step tab): DONE 3/3, 0 errors: every control, the reload
+  line, its button and the three headers found, no overlaps, reload owed.
+  Shot WoWScrnShot_121126_104813 reviewed: the layout as planned.
