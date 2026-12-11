@@ -39,6 +39,9 @@ db.targetArrowShow, db.mouseoverMarkShow, db.focusMarkShow = true, true, true
 db.mouseoverWhen = true
 -- (The marks drawn: Enable Style, Nameplate Style and its Smart page on, as targetmarksgatematrix.lua.)
 db.enabled, db.styleGeneral, db.handlePlateStyle, db.plateMarks = true, true, true, true
+-- (Nameplates' own switch, the plate looks' feature since 813c496b: off on a fresh
+-- install till a profile's picked.)
+db.handlePlates = true
 
 -- The units: can attack (true, false or SECRET), aggro on you, tapped.
 local units = {}

@@ -44,6 +44,9 @@ end
 
 local db = ns.db
 db.styleGeneral, db.plateCastStyle, db.plateCastFill = true, true, "flat"
+-- (Nameplates' own switch, the plate looks' feature since 813c496b: off on a fresh
+-- install till a profile's picked.)
+db.handlePlates = true
 local switch = "plateCastStyle"
 while switch do
 	db[switch] = true

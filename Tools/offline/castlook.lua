@@ -46,6 +46,9 @@ for _, key in ipairs({ "unitCastStyle", "playerCastStyle", "plateCastStyle" }) d
 		switch = ns.PageSwitchOf(switch)
 	end
 end
+-- (And the features over the looks, Core.lua's LOOK_FEATURE since 813c496b:
+-- Nameplates' own switch, off on a fresh install till a profile's picked.)
+db.handlePlates, db.showInUnits = true, true
 local function Points(region)
 	local list = {}
 	for i = 1, region:GetNumPoints() do

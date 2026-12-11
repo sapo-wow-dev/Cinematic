@@ -48,6 +48,9 @@ end
 local NPC = cvars.nameplateEnemyNpcAuraDisplay
 local function Bits() return (NPC[1] and "1" or "0") .. (NPC[2] and "1" or "0") .. (NPC[3] and "1" or "0") end
 db.styleGeneral, db.handlePlateStyle, db.plateAuras = true, true, true
+-- (Nameplates' own switch, the plate looks' feature since 813c496b: off on a fresh
+-- install till a profile's picked.)
+db.handlePlates = true
 
 -- 0. All The game's: nothing written.
 writes = 0

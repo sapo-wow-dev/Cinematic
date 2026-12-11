@@ -33,6 +33,9 @@ end
 
 local db = ns.db
 db.styleGeneral, db.plateCastStyle, db.plateCastTimer = true, true, true
+-- (Nameplates' own switch, the plate looks' feature since 813c496b: off on a fresh
+-- install till a profile's picked.)
+db.handlePlates = true
 db.plateCastFill = "flat" -- (a look not the game's: the bar is ours)
 local switch = "plateCastStyle" -- (every page switch over it on, as a fresh install has them)
 while switch do
