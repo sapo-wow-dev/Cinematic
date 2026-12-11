@@ -142,6 +142,20 @@ for _, page in ipairs(made) do
 			Check(content.lookTabs ~= nil and #labels == want, page .. ": its row of looks (" .. table.concat(labels, ", ")
 				.. ", want " .. want .. ")")
 			Check(tabs.height ~= nil and tabs.panel ~= nil, page .. ": both rows kept over the page's off card")
+			-- (The first row folder tabs on every page, Nameplates' too: its Show, Icons and
+			-- Style were pills, the user 2026-12-11 "i dont like that the tab on this page is
+			-- different". A folder tab has its top line (tab.top), a pill none.)
+			local inLooks, pills = {}, {}
+			for _, tab in ipairs(content.lookTabs or {}) do inLooks[tab] = true end
+			for _, tab in ipairs(tabs.frames or {}) do
+				if not inLooks[tab] and not tab.top then pills[#pills + 1] = tab.label and tab.label:GetText() or "?" end
+			end
+			Check(#pills == 0, page .. ": first row folder tabs (pills: " .. table.concat(pills, ", ") .. ")")
+			-- (No solid backing under the page or its panel: Nameplate Style's two (mockSolid) went,
+			-- the user 2026-12-11 "why does this page have a background?" ... "remove both".)
+			local canvas = content:GetParent() and content:GetParent():GetParent()
+			Check(not (canvas and canvas.mockSolid) and not (tabs.panel and tabs.panel.mockSolid),
+				page .. ": no solid backing under the page")
 		else
 			Check(content.lookTabs == nil, page .. ": no row of looks")
 		end

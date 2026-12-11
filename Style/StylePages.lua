@@ -821,8 +821,9 @@ function ns.PageTabs(content, list, picked, noPalette)
 				return ns.PageSwitchOff and ns.PageSwitchOff(each[2]) or false
 			end }
 	end
-	-- (Look C, 2026-12-11: the Nameplate Style tabs rounded, in the welcome window's look.)
-	tabs.pills = content.mockChrome or nil
+	-- (The first row (Show, Icons, Style) stays folder tabs, as on every other page; only
+	-- the row of looks under it is pills (subTabs.pills, below). The user 2026-12-11: "i dont
+	-- like that the tab on this page is different".)
 	-- (current: the tab shown now, picked or set by Show since: a page that's
 	-- more than one tab, Party & Raid's HUD page at Raid, opens Party from it)
 	local current = picked
@@ -992,26 +993,10 @@ end
 local MOCK_TITLES = { ["Nameplate Marks"] = "Smart Style", ["Nameplate Quick"] = "Quick Settings", ["Nameplate Auras"] = "Auras" }
 function ns.MockPageChrome(content, panel, page)
 	local L = ns.L
-	local canvas = content:GetParent() and content:GetParent():GetParent()
-	-- (Solid under the tabs and the page: the window lets the world through a little, and
-	-- nameplates behind it showed through the tabs and the panel as stray words and bars,
-	-- the user 2026-11-25: "tabs ... look broken". In the window's own colors, the panel's
-	-- grey inside it.)
-	if canvas and not canvas.mockSolid then
-		canvas.mockSolid = canvas:CreateTexture(nil, "BACKGROUND", nil, -8)
-		canvas.mockSolid:SetAllPoints()
-		-- (a neutral dark: in the window's brown it read as a brown band behind the tabs, the user
-		-- 2026-11-26 "get rid of the brown background")
-		local g = ns.LOOK_C and ns.LOOK_C.GROUND or { 0.075, 0.075, 0.08 }
-		canvas.mockSolid:SetColorTexture(g[1], g[2], g[3], 1)
-	end
-	if panel and not panel.mockSolid then
-		panel.mockSolid = panel:CreateTexture(nil, "BACKGROUND", nil, -8)
-		panel.mockSolid:SetAllPoints()
-		-- (Look C: the page's own ground, no box round it: its cards are the boxes.)
-		local g = ns.LOOK_C and ns.LOOK_C.GROUND
-		if g then panel.mockSolid:SetColorTexture(g[1], g[2], g[3], 1) else panel.mockSolid:SetColorTexture(0.118, 0.118, 0.125, 1) end
-	end
+	-- (No solid ground under the page or its panel: it sits on the game's own window, as every
+	-- other page (no backing since 2026-12-10). Its two solids (canvas.mockSolid, panel.mockSolid)
+	-- removed, the user 2026-12-11: "why does this page have a background?" ... "remove both".
+	-- Its cards keep their own boxes.)
 	if content.mockHead then
 		content.MockSetPage(page)
 		return

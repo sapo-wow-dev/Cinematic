@@ -1286,9 +1286,10 @@ ns.TestKit.Define({
 			local root = canvas
 			for _ = 1, 3 do if root and root:GetParent() then root = root:GetParent() end end
 			if root then Walk(root, 0) end
-			-- (and the world doesn't show through them: nameplates behind the window did)
-			r:Verdict(canvas and canvas.mockSolid and canvas.mockSolid:IsVisible() and tabPanel and tabPanel.mockSolid
-				and tabPanel.mockSolid:IsVisible(), "solid under the tabs and the panel: no world through them")
+			-- (No solid under the tabs or the panel: the page on the game's own window, as every
+			-- other page. Was a check FOR the solids; the user 2026-12-11 "remove both".)
+			r:Verdict(not (canvas and canvas.mockSolid) and not (tabPanel and tabPanel.mockSolid),
+				"no solid backing under the tabs or the panel (the game's window shows, as on every page)")
 			r:Verdict(#under == 0, "nothing behind the tabs: " .. (#under > 0 and table.concat(under, "; ") or "none"))
 			-- (The settings on a box of their own, a shade off the panel: the user 2026-11-25.)
 			r:Verdict(host.box and host.box:IsVisible() and host.box:GetRight() <= (tabPanel and tabPanel:GetRight() or 0) - 1,
