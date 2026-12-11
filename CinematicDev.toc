@@ -441,6 +441,7 @@ Dev\RXPGuidesSupportTest.lua
 Dev\GamepadXIVSupportTest.lua
 Dev\SpellActivationOverlaySupportTest.lua
 Dev\ForeverImmersionSupportTest.lua
+Dev\AddonClashTest.lua
 Dev\AddonTest.lua
 Dev\EuiCooldownTest.lua
 Dev\BuffFadeTest.lua

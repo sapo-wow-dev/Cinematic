@@ -6599,6 +6599,7 @@ function ns.EnsureTables()
 	ns.db.addonFrames = ns.db.addonFrames or {} -- Advanced Frames page: key -> false when switched off
 	ns.db.addonSupportOff = ns.db.addonSupportOff or {} -- the same, a supported addon's support: addon -> true (the account's)
 	ns.db.conflictPicks = ns.db.conflictPicks or {} -- Addon Conflicts: row id -> "theirs", "ours" or "both" (the account's)
+	ns.db.clashesFound = ns.db.clashesFound or {} -- Addon Conflicts: frame name -> addon folder found fighting its fade (Conflicts.lua)
 	-- Keybinds page, Frames tab: rows hidden by their key, row key -> "hide" (the account's; Frames.lua)
 	ns.db.frameForce = ns.db.frameForce or {}
 	-- (Key groups on that tab: id, name and rows, keys "CLICK CinematicFrameKey:g<id>"; Frames.lua.)

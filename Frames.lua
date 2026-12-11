@@ -487,7 +487,27 @@ local function ReapplyIfChanged(entry)
 	end
 	local alpha = entry.frame:GetAlpha()
 	if (issecretvalue and issecretvalue(alpha)) or math.abs(alpha - (entry.applied or -1)) > ALPHA_SLACK then
-		if not (issecretvalue and issecretvalue(alpha)) then ns.framesResetWatch[entry] = true end
+		if not (issecretvalue and issecretvalue(alpha)) then
+			ns.framesResetWatch[entry] = true
+			-- (Counted: put back CLASH_PUTBACKS times in CLASH_WINDOW s, the
+			-- frame is fought over, Conflicts.lua finds who by. Two numbers on
+			-- the entry, no garbage; ns.clashOff: the dev test's A/B.)
+			local now = GetTime()
+			if now - (entry.clashSince or -99) > ns.CLASH_WINDOW then
+				entry.clashSince, entry.clashN = now, 0
+			end
+			entry.clashN = entry.clashN + 1
+			if entry.clashN == ns.CLASH_PUTBACKS and ns.OnFrameFought and not ns.clashOff then
+				ns.OnFrameFought(entry)
+			end
+			-- (The dev test's cost count, Conflicts.lua: put-backs counted, by frame.)
+			local stats = ns.clashStats
+			if stats then
+				stats.counted = stats.counted + 1
+				local key = entry.name or entry.group
+				stats.byFrame[key] = (stats.byFrame[key] or 0) + 1
+			end
+		end
 		-- (Profiling: a faded frame the game had put back, found by a pass that
 		-- came by its timer alone: Core.lua's ns.framesPassWhy.)
 		if ns.profiling and ns.framesPassWhy == "its timer" then
@@ -17664,9 +17684,12 @@ function ns.FadeWithRow(rowKey, group, names, own, hook)
 end
 
 -- Game frames whose alpha the addon sets: followed (checked, never hooked).
-function ns.FollowOwnAlpha(names)
+-- hook: their SetAlpha followed at once, as an addon's own frames' (a clash
+-- picked Ours, Conflicts.lua); off: that undone (only for names set so here).
+function ns.FollowOwnAlpha(names, hook, off)
 	for _, name in ipairs(names) do
-		ownAlphaNames[name] = true
+		ownAlphaNames[name] = (not off) or nil
+		if hook then hookedNames[name] = (not off) or nil end
 		LetGo(name)
 	end
 end

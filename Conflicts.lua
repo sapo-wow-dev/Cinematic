@@ -262,12 +262,219 @@ local function PickButtons(parent, onPick)
 	return holder
 end
 
+-- Clashes found ----------------------------------------------------------------
+-- Another addon setting a frame's alpha back while CineMode fades it: the two
+-- put their own back in turn and the frame flashes (many players' "flashing
+-- with my other addons"). Frames.lua counts our put-backs (ReapplyIfChanged):
+-- CLASH_PUTBACKS in CLASH_WINDOW s calls ns.OnFrameFought. Then, once per frame
+-- a session, a hook on its SetAlpha listens a while and reads the callers'
+-- stacks (LISTEN_CALLS at most: a string each) for the first addon folder
+-- that isn't ours or the game's. Named twice: a row in the Frames group here,
+-- picked Theirs (CineMode lets the frame go, a frame yield), one chat line,
+-- saved (db.clashesFound, the account's) so the row is back at each login
+-- while that addon loads. Ours: CineMode keeps fading it and follows their
+-- SetAlpha at once (the same hook), fading relative to what they set, so
+-- nothing shows between. No name (the game's own code, an animation, a secret
+-- stack): only a log line. (Alpha only: a frame shown again and again isn't
+-- counted.)
+ns.CLASH_PUTBACKS, ns.CLASH_WINDOW = 6, 10
+local LISTEN_FOR, LISTEN_CALLS, NAMED_TWICE = 15, 12, 2
+local OWN_FOLDERS = { Cinematic = true, CinematicDev = true, CinematicCalibration = true, CinematicRecorder = true }
+local clashes = {} -- frame name -> { name =, folder =, row =, live = }
+local clashOf = setmetatable({}, { __mode = "k" }) -- frame -> its clash
+local judged = setmetatable({}, { __mode = "k" }) -- frame -> true: listened to this session
+local listening = setmetatable({}, { __mode = "k" }) -- frame -> { name =, ends =, calls =, named = {} }
+local listenHooked = setmetatable({}, { __mode = "k" })
+
+-- The first addon folder in a stack that isn't ours or the game's.
+local function OwnerOf(stack)
+	for folder in stack:gmatch("AddOns[\\/]([^\\/]+)[\\/]") do
+		if not OWN_FOLDERS[folder] and not folder:find("^Blizzard_") then return folder end
+	end
+	return nil
+end
+ns.ClashOwnerOf = OwnerOf -- (the offline check)
+
+local function ClashPick(clash)
+	return (ns.ConflictPick(clash.row))
+end
+-- Still saved (not forgotten: ns.ForgetClash, the dev test's clean-up).
+local function Active(clash)
+	local found = ns.db and ns.db.clashesFound
+	return type(found) == "table" and found[clash.name] == clash.folder
+end
+
+-- Its pick put to work: Theirs lets the frame go (the yield below), Ours
+-- follows their SetAlpha at once.
+local function ApplyClash(clash)
+	local ours = Active(clash) and ClashPick(clash) == "ours"
+	if ours ~= clash.following then
+		ns.FollowOwnAlpha({ clash.name }, true, not ours)
+		clash.following = ours
+	end
+	ns.frameYieldStamp = (ns.frameYieldStamp or 0) + 1
+	-- (The frames pass at once, Core.lua: its SyncSwitches lets the frame go
+	-- or picks it up. Without it, it waited for the pass's timer, up to 5 s,
+	-- still flashing: run q3b44.)
+	ns.framesWake = "addon clash"
+	if ns.WakeTick then ns.WakeTick("addon clash") end
+end
+
+local function ClashRow(name, folder)
+	local clash = clashes[name]
+	if clash and clash.folder == folder then return clash end
+	clash = { name = name, folder = folder, following = false }
+	clash.row = ns.AddConflict({ key = "clash:" .. name, addon = folder, label = name, group = "frames",
+		noBoth = true, found = true,
+		about = ("%s sets this frame's fade too. With both fading it, it flashed"):format(folder),
+		theirs = function() return clash.live or ns.AddOnLoaded(folder) end,
+		tips = {
+			theirs = ("%s fades this frame, and CineMode leaves it alone."):format(folder),
+			ours = ("CineMode fades this frame, on top of what %s sets, so it doesn't flash."):format(folder),
+		},
+		onPick = function() ApplyClash(clash) end })
+	clashes[name] = clash
+	local frame = _G[name]
+	if type(frame) == "table" then clashOf[frame] = clash end
+	return clash
+end
+
+ns.AddFrameYield(function(frame)
+	local clash = clashOf[frame]
+	if clash and Active(clash) and ClashPick(clash) == "theirs" then return clash.folder end
+	return nil
+end)
+
+local function Found(frame, name, folder)
+	local db = ns.GetDB()
+	db.clashesFound[name] = folder
+	db.conflictPicks[folder .. ":clash:" .. name] = "theirs"
+	local clash = ClashRow(name, folder)
+	clash.live = true
+	clashOf[frame] = clash
+	ApplyClash(clash)
+	ns.Log("support", ("Clash: %s sets %s's alpha against CineMode's fade: left to it (Theirs)"):format(folder, name))
+	ns.Print(L["%s also fades %s, and with both fading it, it flashed. Cinematic left it to %s. To change " ..
+		"that: Addons > Conflicts%s."]:format(folder, name, folder,
+		ns.conflictsPageMade and "" or L[" (after a /reload)"]))
+	if ns.ConflictsChanged then ns.ConflictsChanged() end
+end
+
+local function StopListening(frame, l, why)
+	listening[frame] = nil
+	ns.Log("support", ("Clash: %s put back %d times in %d s, %s"):format(l.name, ns.CLASH_PUTBACKS,
+		ns.CLASH_WINDOW, why))
+end
+
+-- (ns.clashStats: the dev test's cost count, nil in play: idle hook calls,
+-- listened calls and the ms their stacks took, frames flagged.)
+local OnListenedAlpha = ns.Profiled("Clash finder hook", function(frame)
+	local l = listening[frame]
+	local stats = ns.clashStats
+	if not l then
+		if stats then stats.idle = stats.idle + 1 end
+		return
+	end
+	if GetTime() > l.ends then
+		StopListening(frame, l, "no addon named (the game's own code, an animation or a secret stack)")
+		return
+	end
+	l.calls = l.calls + 1
+	local t0 = stats and debugprofilestop()
+	local folder = OwnerOf(ns.Stack(1, 20, 0))
+	if stats then
+		stats.listened = stats.listened + 1
+		stats.listenMs = stats.listenMs + debugprofilestop() - t0
+	end
+	if folder then
+		l.named[folder] = (l.named[folder] or 0) + 1
+		if l.named[folder] >= NAMED_TWICE then
+			listening[frame] = nil
+			Found(frame, l.name, folder)
+			return
+		end
+	end
+	if l.calls >= LISTEN_CALLS then
+		StopListening(frame, l, "no addon named twice in " .. LISTEN_CALLS .. " calls")
+	end
+end)
+
+-- Frames.lua: a faded frame put back CLASH_PUTBACKS times in CLASH_WINDOW s.
+function ns.OnFrameFought(entry)
+	local frame, name = entry.frame, entry.name
+	if judged[frame] or entry.ownAlpha or not name or (clashes[name] and Active(clashes[name]))
+		or ns.FrameYieldedTo(frame) then
+		return
+	end
+	judged[frame] = true
+	local stats = ns.clashStats
+	if stats then stats.flagged[#stats.flagged + 1] = name end
+	listening[frame] = { name = name, ends = GetTime() + LISTEN_FOR, calls = 0, named = {} }
+	if not listenHooked[frame] then
+		listenHooked[frame] = true
+		ns.TimedHook("Conflicts.lua", frame, "SetAlpha", OnListenedAlpha)
+	end
+end
+
+-- The rows saved before, for addons loaded now; their picks put to work.
+local function RestoreClashes()
+	local db = ns.db
+	if not (db and type(db.clashesFound) == "table") then return end
+	for name, folder in pairs(db.clashesFound) do
+		if type(name) == "string" and type(folder) == "string" and ns.AddOnLoaded(folder) then
+			ApplyClash(ClashRow(name, folder))
+		end
+	end
+end
+-- (Their frames may be made after login: matched by name again as you enter
+-- the world.)
+local clashWatcher = CreateFrame("Frame")
+clashWatcher:RegisterEvent("PLAYER_LOGIN")
+clashWatcher:RegisterEvent("PLAYER_ENTERING_WORLD")
+clashWatcher:SetScript("OnEvent", function(_, event)
+	if event == "PLAYER_LOGIN" then
+		RestoreClashes()
+		return
+	end
+	for name, clash in pairs(clashes) do
+		local frame = _G[name]
+		if type(frame) == "table" and not clashOf[frame] then
+			clashOf[frame] = clash
+			ns.frameYieldStamp = (ns.frameYieldStamp or 0) + 1
+		end
+	end
+end)
+
+-- A clash forgotten (the dev test's clean-up; its row stays on the page till
+-- a /reload): CineMode fades the frame again, and it can be found again.
+function ns.ForgetClash(name)
+	local clash = clashes[name]
+	local db = ns.db
+	if clash and type(db.clashesFound) == "table" and db.clashesFound[name] == clash.folder then
+		db.clashesFound[name] = nil
+		db.conflictPicks[clash.row.id] = nil
+	end
+	local frame = _G[name]
+	if type(frame) == "table" then judged[frame], listening[frame] = nil, nil end
+	if clash then ApplyClash(clash) end
+end
+
 -- The settings page ------------------------------------------------------------
 
+local function SavedClashLoads()
+	local found = ns.db and ns.db.clashesFound
+	if type(found) ~= "table" then return false end
+	for _, folder in pairs(found) do
+		if type(folder) == "string" and ns.AddOnWillLoad(folder) then return true end
+	end
+	return false
+end
+
 function ns.CreateConflictsPanel(kit)
-	local any = false
+	local any = SavedClashLoads()
 	for _, addon in ipairs(ADDONS) do any = any or ns.AddOnWillLoad(addon) end
 	if not any then return end
+	ns.conflictsPageMade = true
 	local F = ns.FlatStyle
 	local canvas, content = kit.CreateScrollPage()
 	local title = kit.Label(content, "GameFontNormalLarge", L["Addon Conflicts"])

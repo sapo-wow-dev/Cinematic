@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-10", page = "Addon Conflicts", title = "Addon clash finder",
+		text = "When another addon keeps fading a frame Cinematic fades too, and it flashes, Cinematic spots it, " ..
+			"names the addon in chat and lets that addon have the frame. You can change that on Addons > Conflicts." },
 	{ date = "2026-12-10", page = "Shoulder Cam", title = "Your own size per form",
 		text = "The Shoulder Cam's Calibrate tab now lists Your forms, the one you're in first. Give a form or mount " ..
 			"its own Horizontal and Vertical offsets, or type its size, over the page's sliders." },
