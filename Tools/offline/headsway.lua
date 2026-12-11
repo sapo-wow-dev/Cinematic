@@ -15,13 +15,24 @@ local function Check(ok, text)
 	if not ok then failed = failed + 1 end
 end
 
+-- The boxes shown (our popups go through StaticPopup_Show off the gamepad UI).
+local shown = {}
 -- One load: the saved settings given, every SetCVar kept.
 local function Load(client, saved, dynamicCam)
 	-- luacheck: push ignore 111 112 113
 	CinematicDB = saved
 	-- luacheck: pop
 	local writes = {}
+	for k in pairs(shown) do shown[k] = nil end
 	local ns = dofile("Tools/offline/load.lua")(client, nil, function()
+		-- luacheck: push ignore 111 112 113 121 122
+		StaticPopup_Show = function(which, text) shown[which] = text or true end
+		StaticPopup_Hide = function(which) shown[which] = nil end
+		StaticPopup_Visible = function(which) if shown[which] ~= nil then return which, {} end end
+		-- (A profile switch asks Edit Mode's layouts: none here.)
+		C_EditMode = { GetLayouts = function() return { layouts = {}, activeLayout = 1 } end,
+			SetActiveLayout = function() end }
+		-- luacheck: pop
 		local real = _G.SetCVar
 		_G.SetCVar = function(name, value)
 			if tostring(name):find("^test_cameraHeadMovement") then writes[name] = value end
@@ -62,13 +73,112 @@ for _, pair in ipairs(ns.HEAD_SWAY_CVARS) do
 	Check(tonumber(writes[pair[2]]) == ON[pair[1]], ("...%s = %s from %s (%s)"):format(pair[2], tostring(ON[pair[1]]),
 		pair[1], tostring(writes[pair[2]])))
 end
+Check(ns.HeadSwayLoadedState() == "on", "...its load state is on (" .. tostring(ns.HeadSwayLoadedState()) .. ")")
 Check(ns.HeadSwayReloadOwed() == false, "...no reload owed right after the load")
 ns.db.headSwayStrength = 4
-Check(ns.HeadSwayReloadOwed() == true, "a setting changed after the load: a reload owed")
-ns.db.headSwayStrength = 3.5
+local owed, how = ns.HeadSwayReloadOwed()
+Check(owed == true and how == 1, ("a setting changed after the load: a reload owed, 1 setting (%s, %s)"):format(
+	tostring(owed), tostring(how)))
+ns.db.headSwayRange = 30
+_, how = ns.HeadSwayReloadOwed()
+Check(how == 2, "...two changed: 2 (" .. tostring(how) .. ")")
+ns.db.headSwayStrength, ns.db.headSwayRange = 3.5, 25
 Check(ns.HeadSwayReloadOwed() == false, "...changed back: none owed")
 ns.db[TAB] = false
-Check(ns.HeadSwayReloadOwed() == true, "turned off after the load: a reload owed")
+owed, how = ns.HeadSwayReloadOwed()
+Check(owed == true and how == "off", ("turned off after the load: a reload owed, off (%s)"):format(tostring(how)))
+-- (Loaded off, then left to DynamicCam: neither writes anything, no reload.)
+ns = Load("forever", Copy(ON, { [TAB] = false }))
+ns.db[TAB] = true
+ns.AddonWillLoad = function(name) return name == "DynamicCam" end
+Check(ns.HeadSwayReloadOwed() == false, "loaded off, now left to DynamicCam: no reload owed")
+ns.AddonWillLoad = function() return false end
+owed, how = ns.HeadSwayReloadOwed()
+Check(owed == true and how == "on", ("loaded off, turned on: a reload owed, on (%s)"):format(tostring(how)))
+
+-- Our one Reload box (Modules.lua), the user 2026-12-11: "on Reload or close".
+-- A change files the reason quietly; the box comes up as the settings close,
+-- once; a new change asks again; set back, the reason's gone; never the old
+-- popup of its own (CINEMATIC_RELOAD_NOW).
+ns = Load("forever", Copy(ON))
+local BOX = ns.MODULES_RELOAD_POPUP
+ns.db.headSwayStrength = 4
+ns.CheckHeadSwayReload(true)
+Check(shown[BOX] == nil, "a change: no box yet (" .. tostring(shown[BOX]) .. ")")
+Check(ns.ReloadReasons() == "Reload now to apply your Head sway settings",
+	"...its reason filed (" .. tostring(ns.ReloadReasons()) .. ")")
+Check(ns.SettingsClosedAsk() == true and shown[BOX] ~= nil, "the settings closed: the box comes up")
+Check(shown.CINEMATIC_RELOAD_NOW == nil, "...not the old popup of its own")
+shown[BOX] = nil -- (Later)
+Check(ns.SettingsClosedAsk() == false and shown[BOX] == nil, "closed again with no new change: not asked twice")
+ns.db.headSwayStrength = 4.5
+ns.CheckHeadSwayReload(true)
+Check(ns.SettingsClosedAsk() == true and shown[BOX] ~= nil, "changed again after a Later: closing asks again")
+shown[BOX] = nil
+ns.db.headSwayStrength = 3.5
+ns.CheckHeadSwayReload(true)
+Check(ns.ReloadReasons() == nil, "set back: the reason's gone (" .. tostring(ns.ReloadReasons()) .. ")")
+Check(ns.SettingsClosedAsk() == false and shown[BOX] == nil, "...closing asks nothing")
+-- Changed by a page Reset or a profile, not on the tab: the close hook files it.
+ns.db.headSwayMoving = 0.5
+Check(ns.SettingsClosedAsk() == true and shown[BOX] ~= nil, "changed off the tab (a Reset): closing still asks")
+shown[BOX] = nil
+ns.db.headSwayMoving = 0.8
+ns.CheckHeadSwayReload()
+-- A profile switch (Profiles.lua's ns.SettingsChanged) files it too.
+ns.db.headSwayStanding = 0.5
+ns.SettingsChanged()
+Check(ns.ReloadReasons() ~= nil, "a profile switch changing it: its reason filed (" .. tostring(ns.ReloadReasons()) .. ")")
+ns.db.headSwayStanding = 0.2
+ns.SettingsChanged()
+Check(ns.ReloadReasons() == nil, "...a profile switch putting it back: gone")
+-- With a part's Load changed too: one box, both reasons in it.
+ns.db.headSwayStrength = 4
+ns.CheckHeadSwayReload(true)
+ns.AskReload("bars", "show this layout's action bars", "bars box")
+local reasons = tostring(ns.ReloadReasons())
+Check(reasons:find("action bars", 1, true) and reasons:find("Head sway", 1, true) and shown[BOX] ~= nil
+	and shown.CINEMATIC_RELOAD_NOW == nil, "with another reason: one box, both in it (" .. reasons .. ")")
+ns.DropReloadReason("bars")
+shown[BOX] = nil
+ns.db.headSwayStrength = 3.5
+ns.CheckHeadSwayReload(true)
+-- The settings window's close (Options.lua's ns.WatchSettingsCanvas): a frame
+-- on, none of our pages shown, the close asks; one page swapped for another
+-- (one hides, the next shows before the frame's out) doesn't.
+do
+	local later = {}
+	local realAfter = C_Timer.After
+	C_Timer.After = function(_, fn) later[#later + 1] = fn end -- luacheck: ignore 122
+	local a, b = CreateFrame("Frame", nil, UIParent), CreateFrame("Frame", nil, UIParent)
+	-- (The stub's Show and Hide run no scripts: as the game's do, here.)
+	local function Set(frame, on)
+		if on then frame:Show() else frame:Hide() end
+		local fn = frame:GetScript(on and "OnShow" or "OnHide")
+		if fn then fn(frame) end
+	end
+	ns.WatchSettingsCanvas(a)
+	ns.WatchSettingsCanvas(b)
+	for k in pairs(ns.shownSettingsCanvases) do ns.shownSettingsCanvases[k] = nil end
+	Set(a, true)
+	ns.db.headSwayStrength = 4
+	ns.CheckHeadSwayReload(true)
+	Set(a, false) Set(b, true)
+	Check(#later == 1, "a page hidden, none left a moment: a look a frame on (" .. #later .. ")")
+	for _, fn in ipairs(later) do fn() end
+	Check(shown[BOX] == nil, "one of our pages swapped for another: no box (" .. tostring(shown[BOX]) .. ")")
+	later = {}
+	Set(b, false)
+	for _, fn in ipairs(later) do fn() end
+	Check(shown[BOX] ~= nil, "the settings window closed: the box comes up")
+	C_Timer.After = realAfter -- luacheck: ignore 122
+	shown[BOX] = nil
+	ns.db.headSwayStrength = 3.5
+	ns.CheckHeadSwayReload(true)
+end
+-- A reload (a new load) clears it: the reason and what's owed start anew.
+ns = Load("forever", Copy(ON, { headSwayStrength = 4 }))
+Check(ns.HeadSwayReloadOwed() == false and ns.ReloadReasons() == nil, "after a reload with the change: nothing owed")
 
 -- The page switch and the tab gate it (a page switch gates all).
 _, _, count = Load("forever", Copy(ON, { cameraModes = false }))
@@ -137,13 +247,31 @@ if canvas then
 		for i, header in ipairs(tab.headers) do names[i] = header:GetText() end
 		Check(table.concat(names, ",") == "Sway,Fine tuning,Smoothing",
 			"its sections: Sway, Fine tuning, Smoothing (" .. table.concat(names, ",") .. ")")
-		Check(tab.line:GetText() == "Changed: takes effect after a reload." and tab.button:IsShown(),
-			("owed: the line says Changed and its Reload button shows (%s, %s)"):format(tostring(tab.line:GetText()),
+		local ONE = "1 setting changed: it applies after a reload or your next login."
+		Check(tab.line:GetText() == ONE and tab.button:IsShown(),
+			("owed: the line says what changed and its Reload button shows (%s, %s)"):format(tostring(tab.line:GetText()),
 			tostring(tab.button:IsShown())))
+		Check(tab.dot and tab.dot:IsShown(), "...the tab's name has its gold dot")
+		Check(shown[ns.MODULES_RELOAD_POPUP] == nil, "...no box at the slider step")
+		-- (The changed slider says the value the game uses now; the others nothing.)
+		local function Note(key)
+			for _, note in ipairs(tab.notes) do
+				if note[1] == key then return note[2]:IsShown() and note[2]:GetText() or nil end
+			end
+		end
+		Check(Note("headSwayStrength") == "in use: 3.5" and Note("headSwayMoving") == nil,
+			("...Strength says in use: 3.5, While moving nothing (%s, %s)"):format(tostring(Note("headSwayStrength")),
+			tostring(Note("headSwayMoving"))))
+		-- The button: our one box, at once.
+		tab.button:GetScript("OnClick")(tab.button)
+		Check(shown[ns.MODULES_RELOAD_POPUP] ~= nil and shown.CINEMATIC_RELOAD_NOW == nil,
+			"Reload to apply: our one Reload box, not a popup of its own")
+		shown[ns.MODULES_RELOAD_POPUP] = nil
 		if script then script(slider, 3.5) end
 		Check(ns.HeadSwayReloadOwed() == false, "...set back: none owed")
-		Check(tab.line:GetText() == "Takes effect after a reload." and not tab.button:IsShown(),
-			("not owed: the line stays, grey text, no button (%s, %s)"):format(tostring(tab.line:GetText()),
+		Check(tab.line:GetText() == "Changes here apply after a reload or your next login." and not tab.button:IsShown()
+			and not tab.dot:IsShown() and Note("headSwayStrength") == nil,
+			("not owed: the line stays, grey text, no button, dot or note (%s, %s)"):format(tostring(tab.line:GetText()),
 			tostring(tab.button:IsShown())))
 		Check(tab.slot:IsShown(), "...the line's slot is still there, so nothing under it moves")
 		-- The tab's right-click (ns.FlipSettingKey, as Options.lua's tab does):
@@ -151,10 +279,14 @@ if canvas then
 		local flipped = ns.FlipSettingKey(TAB)
 		Check(flipped == true and ns.db[TAB] == false, ("the tab's right-click turns it off (%s, %s)"):format(
 			tostring(flipped), tostring(ns.db[TAB])))
-		Check(ns.HeadSwayReloadOwed() == true and tab.line:GetText() == "Changed: takes effect after a reload."
-			and tab.button:IsShown(), ("...a reload owed, the line gold with its button (%s)"):format(tostring(tab.line:GetText())))
+		Check(ns.HeadSwayReloadOwed() == true and tab.line:GetText() == "Head sway turns off after a reload or your next login."
+			and tab.button:IsShown(), ("...a reload owed, the line says it turns off, with its button (%s)"):format(
+			tostring(tab.line:GetText())))
 		ns.FlipSettingKey(TAB)
 		Check(ns.db[TAB] == true and not tab.button:IsShown(), "...right-clicked on again: none owed, no button")
+		-- The tab's tip says a reload's needed before any change.
+		Check(tostring(tab.tip):find("after a reload or your next login", 1, true) ~= nil,
+			"the tab's tip says changes apply after a reload (" .. tostring(tab.tip) .. ")")
 	end
 	local function HasShowIn(frame, depth)
 		if depth > 30 then return false end

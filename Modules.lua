@@ -294,6 +294,10 @@ local ASK_NAMES = { visions = "Visions", cameras = "Cameras", style = "Style", a
 	qol = "Quality of Life" }
 ns.MODULES_RELOAD_POPUP = "CINEMATIC_LOAD_PARTS"
 local reasons, reasonOrder = {}, {} -- key -> { phrase, alone }; keys in the order asked
+-- (A quiet reason filed since the box last showed: the box comes up as our
+-- settings close, ns.SettingsClosedAsk. Head sway, the user 2026-12-11: "on
+-- Reload or close", not a box at every slider step.)
+local closeAsk = false
 local function PartsPhrases(L)
 	local load, unload = {}, {}
 	for _, part in ipairs(ASK_ORDER) do
@@ -337,6 +341,7 @@ local function ShowReloadBox()
 	ns.HidePopup(which) -- (its text anew, or gone)
 	local text = ns.ReloadBoxText()
 	if not text then return false end
+	closeAsk = false -- (asked now: closing the settings doesn't ask again till another change)
 	StaticPopupDialogs[which] = {
 		text = "%s", button1 = RELOADUI or L["Reload"], button2 = L["Later"],
 		OnAccept = function() ns.Reload() end,
@@ -356,6 +361,32 @@ end
 function ns.AskReload(key, phrase, alone)
 	if not reasons[key] then reasonOrder[#reasonOrder + 1] = key end
 	reasons[key] = { phrase = phrase, alone = alone }
+	return ShowReloadBox()
+end
+-- The same, filed with no box now: the box comes up when our settings close
+-- (ns.SettingsClosedAsk) or something asks (ns.AskModulesReload: a Reload
+-- button). again: changed anew, so closing asks again even after a Later;
+-- without it, a reason already filed doesn't ask twice.
+function ns.NoteReload(key, phrase, alone, again)
+	local old = reasons[key]
+	if not old then reasonOrder[#reasonOrder + 1] = key end
+	if again or not old then closeAsk = true end
+	if old and old.phrase == phrase and old.alone == alone then return end
+	reasons[key] = { phrase = phrase, alone = alone }
+	-- (The box up already: its words anew.)
+	if ns.PopupVisible and ns.PopupVisible(ns.MODULES_RELOAD_POPUP) then ShowReloadBox() end
+end
+-- Our settings closed (Options.lua's ns.WatchSettingsCanvas): the box, if a
+-- quiet reason came since it last showed. hook: run first, to file one
+-- (Head sway's settings changed by a page Reset). True: the box is up.
+ns.settingsClosedHooks = {}
+function ns.SettingsClosedAsk()
+	for _, fn in ipairs(ns.settingsClosedHooks) do fn() end
+	if not closeAsk then return false end
+	if ns.PopupVisible and ns.PopupVisible(ns.MODULES_RELOAD_POPUP) then
+		closeAsk = false
+		return true
+	end
 	return ShowReloadBox()
 end
 -- A reason no longer true (a newer profile's layout needs no reload): out

@@ -5553,32 +5553,83 @@ ns.HEAD_SWAY_CVARS = HEAD_SWAY_CVARS -- (Dev/ShoulderCamTest.lua, Tools/offline/
 -- user: "why the top head sway toggle button?": two switches for one thing.
 local HEAD_SWAY_TAB_KEY = "tabOn:Shoulder Cam/page:headsway"
 ns.HEAD_SWAY_TAB_KEY = HEAD_SWAY_TAB_KEY
--- What this load wrote: "off", "dynamiccam", or the values in a line, to
--- tell the page whether a reload is still owed.
+-- What this load did: "off", "dynamiccam" or "on", and on, each value it
+-- wrote (by setting), to tell whether a reload is still owed. Set at every
+-- load, so a reload, a logout or a login clears what was owed.
+-- (One string of all eight till 2026-12-11: a string per change, and it
+-- couldn't say which changed. The user: "track if they have reloaded better".)
 local headSwayLoaded
--- The line the settings make now (the page only: a string per call).
+local headSwayLoadedValues = {} -- setting -> the number this load wrote
 local function HeadSwayWanted()
 	if ns.isRetail then return "off" end
 	if not ns.PageSetting(HEAD_SWAY_TAB_KEY) then return "off" end
 	if ns.AddonWillLoad and ns.AddonWillLoad("DynamicCam") then return "dynamiccam" end
-	local db, parts = ns.GetDB(), {}
-	for i, pair in ipairs(HEAD_SWAY_CVARS) do parts[i] = tostring(db[pair[1]]) end
-	return table.concat(parts, " ")
+	return "on"
 end
 function ns.ApplyHeadSwayAtLoad()
 	headSwayLoaded = HeadSwayWanted()
-	if headSwayLoaded == "off" or headSwayLoaded == "dynamiccam" then return end
+	if headSwayLoaded ~= "on" then return end
 	local db = ns.db
 	for _, pair in ipairs(HEAD_SWAY_CVARS) do
 		local value = tonumber(db[pair[1]])
+		headSwayLoadedValues[pair[1]] = value
 		if value then SetCVar(pair[2], value) end
 	end
 end
--- Whether the page's settings differ from what this load wrote.
+-- The number this load wrote for a setting (nil: none written).
+function ns.HeadSwayLoadedValue(key)
+	return headSwayLoaded == "on" and headSwayLoadedValues[key] or nil
+end
+-- Whether a setting differs from what this load wrote (on, both times).
+local function SwayValueChanged(key)
+	return tonumber(ns.GetDB()[key]) ~= headSwayLoadedValues[key]
+end
+-- Whether the page's settings differ from what this load did, and how:
+-- "on" (turned on), "off" (turned off or left to DynamicCam), or the number
+-- of settings changed. (Off and left to DynamicCam both write nothing: no
+-- reload between them.) Cost: 8 number compares, no tables or strings.
 function ns.HeadSwayReloadOwed()
-	return headSwayLoaded ~= nil and HeadSwayWanted() ~= headSwayLoaded
+	if headSwayLoaded == nil then return false end
+	local want = HeadSwayWanted()
+	if want ~= headSwayLoaded then
+		if want ~= "on" and headSwayLoaded ~= "on" then return false end
+		return true, want == "on" and "on" or "off"
+	end
+	if want ~= "on" then return false end
+	local changed = 0
+	for _, pair in ipairs(HEAD_SWAY_CVARS) do
+		if SwayValueChanged(pair[1]) then changed = changed + 1 end
+	end
+	if changed == 0 then return false end
+	return true, changed
 end
 function ns.HeadSwayLoadedState() return headSwayLoaded end
+-- The reload owed, or none, into our one Reload box (Modules.lua): quiet, so
+-- the box comes up on the tab's Reload button or as the settings close, not
+-- at each slider step. Then the tab's line, if it's made. Called on every
+-- change on the tab, its switch, a page Reset, a profile switch and as the
+-- settings close. changed: the player changed one on the tab just now, so
+-- closing the settings asks again even after a Later (otherwise only once
+-- what's owed differs: a profile switch). Returns what HeadSwayReloadOwed does.
+local ShowHeadSwayOwed -- (the tab's, once made)
+local lastHow
+function ns.CheckHeadSwayReload(changed)
+	local owed, how = ns.HeadSwayReloadOwed()
+	if owed then
+		if ns.NoteReload then
+			ns.NoteReload("headsway", L["apply your Head sway settings"], nil, changed == true or how ~= lastHow)
+		end
+	elseif ns.DropReloadReason then
+		ns.DropReloadReason("headsway")
+	end
+	lastHow = owed and how or nil
+	if ShowHeadSwayOwed then ShowHeadSwayOwed(owed, how) end
+	return owed, how
+end
+local function HeadSwayChanged() ns.CheckHeadSwayReload(true) end
+if ns.settingsClosedHooks then
+	table.insert(ns.settingsClosedHooks, function() ns.CheckHeadSwayReload() end)
+end
 
 function ns.CreateShoulderCamPanel(kit)
 	if not ns.ShoulderCamUnlocked() then return end -- (no page: locked, above)
@@ -5649,7 +5700,9 @@ function ns.CreateShoulderCamPanel(kit)
 	-- only till retail is tested: no tab there.)
 	local HEAD_SWAY_TAB
 	if not ns.isRetail then
-		table.insert(tabList, 3, { L["Head sway"], L["The camera follows your character's head, so the view bobs with your steps."],
+		-- (Its tip says a reload's needed before any change: the user, 2026-12-11.)
+		table.insert(tabList, 3, { L["Head sway"],
+			L["The camera follows your character's head, so the view bobs with your steps. Changes here apply after a reload or your next login."],
 			switchId = "headsway" })
 		HEAD_SWAY_TAB = 3
 	end
@@ -5657,7 +5710,7 @@ function ns.CreateShoulderCamPanel(kit)
 	local FOLLOW_TAB = HEAD_SWAY_TAB and 4 or 3
 	local CAMERAS_TAB = FOLLOW_TAB + 1
 	local calibrateTab = #tabList
-	local tabHosts, PickTab, TabsShown, Adopt = ns.PageTabsBelow(content, switch, tabList, "Shoulder Cam/page", nil, nil, 1)
+	local tabHosts, PickTab, TabsShown, Adopt, _, _, tabFrames = ns.PageTabsBelow(content, switch, tabList, "Shoulder Cam/page", nil, nil, 1)
 	-- (For Dev/ShoulderCamTest.lua's shoulderpage: the tabs and the little screen.)
 	ns.shoulderCamPage = { hosts = tabHosts, Pick = PickTab, TURNING_TAB = TURNING_TAB, CALIBRATE_TAB = calibrateTab,
 		HEAD_SWAY_TAB = HEAD_SWAY_TAB }
@@ -5949,13 +6002,19 @@ function ns.CreateShoulderCamPanel(kit)
 	-- trimmed before release, Tools/head-sway-plan.md). It's turned on and off
 	-- by the tab's own switch (its right-click, HEAD_SWAY_TAB_KEY above), no
 	-- box of its own. Each only saves: the
-	-- game takes them at the next reload, so the line at the top turns
-	-- gold with a Reload button once they differ from what this load wrote.
+	-- game takes them at the next reload, so once they differ from what this
+	-- load did (ns.CheckHeadSwayReload, above) the line at the top turns gold
+	-- and says what's waiting (turned on, off, or how many settings changed),
+	-- with a Reload button; each changed slider says the value in use, and the
+	-- tab's name gets a gold dot. The reload goes into our one Reload box,
+	-- quietly: it comes up on the button or as the settings close (the user,
+	-- 2026-12-11: "on Reload or close"). Its own popup till then, which could
+	-- show beside the parts' box.
 	-- The line is always there (grey till then), so nothing under it moves.
 	-- No Show in row (the user, 2026-12-11): off written live can't be turned
 	-- back on without a reload (run q24dd), so a row could only turn it off.
-	-- (Cost: a change on the page makes one short string, HeadSwayWanted, and
-	-- sets the line's font and text; nothing per frame.)
+	-- (Cost: a change on the tab: 8 number compares and the line's, the dot's
+	-- and 8 notes' SetText/SetShown; no tables, nothing per frame.)
 	if HEAD_SWAY_TAB then
 		local sway = tabHosts[HEAD_SWAY_TAB]
 		local swayTop = CreateFrame("Frame", nil, sway)
@@ -5963,27 +6022,59 @@ function ns.CreateShoulderCamPanel(kit)
 		swayTop:SetPoint("TOPLEFT", sway, "TOPLEFT", 0, 1)
 		local hstack = kit.Stack(swayTop, "check", true)
 		local owedLine, owedButton -- (below)
-		local function ShowOwed()
-			if not owedLine then return end
-			local owed = ns.HeadSwayReloadOwed()
+		local notes = {} -- { slider's setting, its "in use" text, its format }
+		-- The tab's name: a gold dot at its corner while a reload's owed, seen
+		-- from the page's other tabs too.
+		local tabFrame = tabFrames and tabFrames[HEAD_SWAY_TAB]
+		local dot = tabFrame and tabFrame:CreateTexture(nil, "OVERLAY")
+		if dot then
+			dot:SetSize(5, 5)
+			dot:SetPoint("TOPRIGHT", tabFrame, "TOPRIGHT", -3, -3)
+			dot:SetColorTexture(1, 0.82, 0, 1)
+			dot:Hide()
+		end
+		local NO_RELOAD = L["Changes here apply after a reload or your next login."]
+		ShowHeadSwayOwed = function(owed, how)
+			local text = NO_RELOAD
+			if how == "on" then
+				text = L["Head sway turns on after a reload or your next login."]
+			elseif how == "off" then
+				text = L["Head sway turns off after a reload or your next login."]
+			elseif how == 1 then
+				text = L["1 setting changed: it applies after a reload or your next login."]
+			elseif type(how) == "number" then
+				text = L["%d settings changed: they apply after a reload or your next login."]:format(how)
+			end
 			owedLine:SetFontObject(owed and "GameFontNormalSmall" or "GameFontDisableSmall")
-			owedLine:SetText(owed and L["Changed: takes effect after a reload."] or L["Takes effect after a reload."])
-			owedButton:SetShown(owed)
+			owedLine:SetText(text)
+			owedButton:SetShown(owed and true or false)
+			if dot then dot:SetShown(owed and true or false) end
+			-- (Each changed slider: the value the game uses now. Only with
+			-- settings changed: turned on or off, every value waits.)
+			for _, note in ipairs(notes) do
+				local loaded = type(how) == "number" and ns.HeadSwayLoadedValue(note[1])
+				local show = loaded and SwayValueChanged(note[1])
+				if show then note[2]:SetText(L["in use: %s"]:format(note[3]:format(loaded))) end
+				note[2]:SetShown(show and true or false)
+			end
 		end
 		local function IfSway() return ns.PageSetting(HEAD_SWAY_TAB_KEY) end
 		-- (The tab's switch flipped: the line says whether a reload's owed now.)
-		ns.tabSwitchHooks[HEAD_SWAY_TAB_KEY] = function() ShowOwed() end
+		ns.tabSwitchHooks[HEAD_SWAY_TAB_KEY] = HeadSwayChanged
 		-- The reload line, at the top: its text, the button after it.
 		local slot = CreateFrame("Frame", nil, sway)
-		slot:SetSize(420, 22)
-		owedLine = kit.Label(slot, "GameFontDisableSmall", L["Takes effect after a reload."])
+		slot:SetSize(560, 22)
+		owedLine = kit.Label(slot, "GameFontDisableSmall", NO_RELOAD)
 		owedLine:SetPoint("LEFT", slot, "LEFT", 0, 0)
 		owedButton = CreateFrame("Button", nil, slot, "UIPanelButtonTemplate")
 		owedButton:SetSize(120, 22)
 		owedButton:SetText(L["Reload to apply"])
 		owedButton:SetPoint("LEFT", owedLine, "RIGHT", 12, 0)
+		-- (Our one box, every reason in it: on Forever only its secure button
+		-- can reload.)
 		owedButton:SetScript("OnClick", function()
-			ns.ReloadOrAsk(L["Reload to apply your Head sway settings?"])
+			ns.CheckHeadSwayReload()
+			ns.AskModulesReload()
 		end)
 		hstack:Add(slot, "label")
 		local SECTIONS = {
@@ -6012,16 +6103,24 @@ function ns.CreateShoulderCamPanel(kit)
 			headers[#headers + 1] = hstack:Header(sway, section[1])
 			for i = 2, #section do
 				local s = section[i]
-				local slider = hstack:Add(kit.Slider(sway, s[1], s[2], s[3], s[4], s[5], s[6], nil, ShowOwed), "slider")
+				local slider = hstack:Add(kit.Slider(sway, s[1], s[2], s[3], s[4], s[5], s[6], nil,
+					HeadSwayChanged), "slider")
 				kit.Tooltip(slider, s[7])
 				kit.GreyUnless(slider, IfSway)
+				-- (After its value: "in use: 2.0" while it differs from the load's.)
+				local note = kit.Label(sway, "GameFontDisableSmall", "")
+				note:SetPoint("LEFT", slider.title, "RIGHT", 10, 0)
+				note.searchSkip = true
+				note:Hide()
+				notes[#notes + 1] = { s[1], note, s[6] }
 			end
 		end
-		sway:HookScript("OnShow", ShowOwed)
-		ShowOwed()
-		ns.ShowHeadSwayOwed = ShowOwed -- (Dev/ShoulderCamTest.lua: the line read)
+		sway:HookScript("OnShow", function() ns.CheckHeadSwayReload() end)
+		ns.CheckHeadSwayReload()
+		ns.ShowHeadSwayOwed = function() ns.CheckHeadSwayReload() end -- (Dev/ShoulderCamTest.lua: the line read)
 		-- (For Tools/offline/headsway.lua and the kit's tab step.)
-		ns.headSwayTab = { line = owedLine, button = owedButton, slot = slot, headers = headers }
+		ns.headSwayTab = { line = owedLine, button = owedButton, slot = slot, headers = headers, dot = dot, notes = notes,
+			tip = tabList[HEAD_SWAY_TAB][2] }
 	end
 
 	-- The Frames tab: built on its own frame, from its top.

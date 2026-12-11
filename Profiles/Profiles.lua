@@ -527,6 +527,10 @@ local function SettingsChanged(oneSetting)
 	if ns.RefreshInterfaceRecolor then ns.RefreshInterfaceRecolor() end
 	if ns.SwitchProfileLayout then ns.SwitchProfileLayout() end
 	if ns.ApplyShoulderCam then ns.ApplyShoulderCam() end
+	-- (Head sway's settings, read by the game only as the UI loads: a profile
+	-- with others files a reload into our box, asked as the settings close.
+	-- 8 number compares.)
+	if ns.CheckHeadSwayReload then ns.CheckHeadSwayReload() end
 	if ns.ApplyWheelSwitches then ns.ApplyWheelSwitches() end -- (MarkerWheel.lua: the Wheels pages' switches)
 	if ns.ApplyFrameLinks then ns.ApplyFrameLinks() end -- (FrameLinks.lua: the Links page tabs' switches)
 	-- (Audit 2026-11-25: a profile with these off put them back only at the next reload:

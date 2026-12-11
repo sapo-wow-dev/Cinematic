@@ -1673,6 +1673,7 @@ local function ResetPage(content, only)
 	if ns.RefreshQuestTrackerStyle then ns.RefreshQuestTrackerStyle() end
 	if ns.RefreshInterfaceRecolor then ns.RefreshInterfaceRecolor() end
 	if ns.ApplyGraphicsPlus then ns.ApplyGraphicsPlus() end
+	if ns.CheckHeadSwayReload then ns.CheckHeadSwayReload() end -- (its line and our Reload box: ShoulderCam.lua)
 	-- (A Style Interface page back at the game's look: its switch off, as it
 	-- starts. StylePages.lua's ns.SettleStyleToGame, 2026-12-10.)
 	local own = pageSwitches[content]
@@ -1933,6 +1934,10 @@ ns.shownSettingsCanvases = {}
 -- out 2026-12-10, the user: "i dont think i like it". Our pages sit on the
 -- game's own 80% window, as its pages do; what's behind shows through there
 -- too.)
+do -- (a block: this file's main chunk is near Lua's 200 locals)
+local function ClosedLater() -- (one function, no closure per close)
+	if not next(ns.shownSettingsCanvases) then ns.SettingsClosedAsk() end
+end
 function ns.WatchSettingsCanvas(canvas)
 	local shown = ns.shownSettingsCanvases
 	canvas:HookScript("OnShow", function(self) shown[self] = true end)
@@ -1941,12 +1946,17 @@ function ns.WatchSettingsCanvas(canvas)
 		-- (Closed: every ns.SettingsGate asks again, Core.lua. One asked only
 		-- while it was shut would keep its answer from before.)
 		if not next(shown) and ns.BumpSettings then ns.BumpSettings() end
+		-- (Still none a frame on: closed, or another addon's page, not one of
+		-- ours swapped for another. Then the Reload box for a change that
+		-- waits for it: Modules.lua's ns.SettingsClosedAsk, Head sway's.)
+		if not next(shown) and ns.SettingsClosedAsk then C_Timer.After(0, ClosedLater) end
 	end)
 	-- (Not one with no parent yet: not in the settings window, and left
 	-- shown it would count as open till first shown and hidden there.)
 	if canvas:GetParent() and canvas:IsVisible() then
 		shown[canvas] = true
 	end
+end
 end
 
 -- Text as shown, without colour codes; nil if it has no words.

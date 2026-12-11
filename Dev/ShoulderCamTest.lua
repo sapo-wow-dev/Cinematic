@@ -12268,8 +12268,9 @@ do
 		local function LineFollows(when)
 			local tab, owed = ns.headSwayTab, ns.HeadSwayReloadOwed()
 			local text = tab and tab.line:GetText()
-			local want = owed and "Changed: takes effect after a reload." or "Takes effect after a reload."
-			r:Verdict(tab ~= nil and text == want and tab.button:IsShown() == owed,
+			-- (Owed: what waits, said; not: the grey line. 2026-12-11 words.)
+			local quiet = "Changes here apply after a reload or your next login."
+			r:Verdict(tab ~= nil and (owed and text ~= quiet or not owed and text == quiet) and tab.button:IsShown() == owed,
 				("%s: the reload line follows (owed %s, line \"%s\", button %s)"):format(when, Text(owed), Text(text),
 				Text(tab and tab.button:IsShown())))
 		end
@@ -12463,6 +12464,120 @@ do
 		r:Verdict(true, ("the loaded value written back live %s (as loaded %.4f, off %.4f, back %.4f)"):format(
 			on and "turns it back on" or "does not clearly turn it back on", loaded.step, zero, back.step))
 	end
+	-- The reload ask (2026-12-11, the user: "let people know it will require
+	-- a reload better", the box "on Reload or close"): a change on the tab
+	-- shows what waits (the line, the tab's gold dot, the slider's "in use"),
+	-- no box at the change; its Reload button opens our one box (not a popup
+	-- of its own); the settings closed with a change waiting bring the box up,
+	-- once. Hands off, no reload. (Offline: Tools/offline/headsway.lua.)
+	local function ReloadAsk(r)
+		r:Set("cameraModes", true)
+		r:Set("shoulderCam", true)
+		local BOX = ns.MODULES_RELOAD_POPUP
+		local loaded = ns.HeadSwayLoadedState and ns.HeadSwayLoadedState()
+		if loaded == "dynamiccam" then return r:Skip("DynamicCam has head sway this load: nothing to ask") end
+		if not ns.HeadSwayReloadOwed then return r:Fail("no ns.HeadSwayReloadOwed in this build") end
+		local ok, err = pcall(ns.OpenOptions, "Shoulder Cam")
+		r:Sleep(0.6)
+		local page = ns.shoulderCamPage
+		if not (ok and page and page.HEAD_SWAY_TAB) then
+			return r:Fail("the Shoulder Cam page or its Head sway tab didn't open: " .. Text(err or "no tab"))
+		end
+		page.Pick(page.HEAD_SWAY_TAB)
+		r:Sleep(0.4)
+		local host, tab = page.hosts[page.HEAD_SWAY_TAB], ns.headSwayTab
+		if not (tab and tab.dot and tab.notes) then return r:Fail("the tab's line, dot or notes weren't made") end
+		if ns.PopupVisible(BOX) then ns.HidePopup(BOX) end
+		-- One change: Strength a step from what this load wrote (on), or the tab
+		-- turned on (loaded off). Through the slider, as a drag is.
+		local strength
+		for _, note in ipairs(tab.notes) do
+			if note[1] == "headSwayStrength" then strength = note[2] end
+		end
+		local function Slider(key)
+			local function Walk(frame, depth)
+				if depth > 30 then return nil end
+				if frame.settingKey == key then return frame end
+				for _, child in ipairs({ frame:GetChildren() }) do
+					local hit = Walk(child, depth + 1)
+					if hit then return hit end
+				end
+			end
+			return Walk(host, 0)
+		end
+		local want
+		if loaded == "on" then
+			r:Set("tabOn:Shoulder Cam/page:headsway", true)
+			local slider = Slider("headSwayStrength")
+			local was = ns.HeadSwayLoadedValue("headSwayStrength") or 2
+			if not slider then return r:Fail("no Strength slider on the tab") end
+			r:Set("headSwayStrength", was) -- (kept to put back)
+			slider:SetValue(was >= 4.5 and was - 0.5 or was + 0.5)
+			want = "1 setting changed: it applies after a reload or your next login."
+		else
+			r:Set("tabOn:Shoulder Cam/page:headsway", false)
+			ns.FlipSettingKey(ns.HEAD_SWAY_TAB_KEY)
+			want = "Head sway turns on after a reload or your next login."
+		end
+		r:Sleep(0.3)
+		local text = tab.line:GetText()
+		r:Log(("loaded as %s; line \"%s\"; button %s, dot %s, Strength note %s; reasons %s"):format(Text(loaded), Text(text),
+			Text(tab.button:IsShown()), Text(tab.dot:IsShown()), Text(strength and strength:IsShown() and strength:GetText()),
+			Text(ns.ReloadReasons())))
+		r:Verdict(text == want and tab.button:IsShown() and tab.dot:IsShown(),
+			("a change: the line says what waits, its button and the tab's dot show (\"%s\")"):format(Text(text)))
+		if loaded == "on" then
+			r:Verdict(strength and strength:IsShown() and (strength:GetText() or ""):find("^in use: ") ~= nil,
+				"...Strength says the value in use: " .. Text(strength and strength:GetText()))
+		end
+		r:Verdict(not ns.PopupVisible(BOX) and not ns.PopupVisible("CINEMATIC_RELOAD_NOW"), "...no box at the change")
+		local crowded = {}
+		for name, part in pairs({ line = tab.line, button = tab.button, note = strength }) do
+			if part:IsVisible() then
+				local hits = r:Overlaps(part, SettingsPanel or host)
+				if #hits > 0 then crowded[#crowded + 1] = name .. ": " .. table.concat(hits, ", ") end
+			end
+		end
+		r:Verdict(#crowded == 0, "the line, button and note overlap nothing" .. (#crowded > 0 and (": " .. table.concat(crowded, "; ")) or ""))
+		r:Shot("the Head sway tab with a change waiting: line, button, dot, in use", { behind = host })
+		-- Its button: our one box.
+		tab.button:Click()
+		r:Sleep(0.4)
+		r:Verdict(ns.PopupVisible(BOX) and not ns.PopupVisible("CINEMATIC_RELOAD_NOW"),
+			"Reload to apply: our one Reload box, not a popup of its own")
+		r:Shot("the box after Reload to apply")
+		ns.HidePopup(BOX) -- (Later)
+		r:Sleep(0.3)
+		-- Another change, then the settings closed: the box.
+		if loaded == "on" then
+			local slider = Slider("headSwayStrength")
+			if slider then slider:SetValue(slider:GetValue() + (slider:GetValue() >= 4.5 and -0.2 or 0.2)) end
+		else
+			ns.FlipSettingKey(ns.HEAD_SWAY_TAB_KEY) -- (off: nothing owed)
+			r:Sleep(0.2)
+			ns.FlipSettingKey(ns.HEAD_SWAY_TAB_KEY) -- (on again: owed anew)
+		end
+		r:Sleep(0.3)
+		ns.TestKit.CloseSettings()
+		r:Sleep(0.6)
+		r:Verdict(ns.PopupVisible(BOX) ~= nil, "the settings closed with a change waiting: the box comes up")
+		r:Shot("the box as the settings closed")
+		ns.HidePopup(BOX)
+		r:Sleep(0.3)
+		-- Opened and closed again with nothing new: not asked twice.
+		pcall(ns.OpenOptions, "Shoulder Cam")
+		r:Sleep(0.6)
+		ns.TestKit.CloseSettings()
+		r:Sleep(0.6)
+		r:Verdict(not ns.PopupVisible(BOX), "closed again with nothing new: no box")
+		-- Put back: nothing owed, the reason gone.
+		r:Set("tabOn:Shoulder Cam/page:headsway", loaded == "on")
+		if loaded == "on" then r:Set("headSwayStrength", ns.HeadSwayLoadedValue("headSwayStrength")) end
+		ns.CheckHeadSwayReload()
+		r:Verdict(ns.HeadSwayReloadOwed() == false and ns.ReloadReasons() == nil,
+			"put back as loaded: nothing owed, no reason left (" .. Text(ns.ReloadReasons()) .. ")")
+		if ns.PopupVisible(BOX) then ns.HidePopup(BOX) end
+	end
 	if ns.TestKit and ns.TestKit.Define then
 		ns.TestKit.Define({ name = "headsway", key = "headSwayTest", title = "Head movement (head sway)",
 			about = "the game's head movement settings over the Shoulder Cam: dancing (bubble read) and one run by eye",
@@ -12502,6 +12617,8 @@ do
 					say = "Hands off. Click Reload when asked.", run = BackSetup },
 				{ key = "backon", title = "loaded at 4: your bubble at 4, then 0 live, then 4 written back live",
 					say = "Stand still outdoors, on foot, nothing targeted. Click Start when asked.", run = BackOn },
+				{ key = "reloadask", title = "the reload ask: a change's line, dot and in use, its button's box, the box as the settings close",
+					say = "Hands off.", handsOff = true, run = ReloadAsk },
 			},
 		})
 	end
