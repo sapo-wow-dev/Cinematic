@@ -174,6 +174,8 @@ end
 -- the first time. A new zone's beats the subzone found with it.
 local DISCOVERED = { Pattern(ERR_ZONE_EXPLORED), Pattern(ERR_ZONE_EXPLORED_XP) }
 local zoneFoundAt, lastFound, lastFoundAt, shownAt = 0, nil, 0, 0
+-- (A place whose card was had before, as its "Discovered:" line came again.)
+local againPlace, againAt = nil, -math.huge
 -- The dungeon or raid you were last in. Just out of one, the game's zone
 -- name is still the instance's for a few seconds (2026-11-23: out of the
 -- Stockade, "Stormwind Stockade" outside for 6 s took for a new zone, the
@@ -215,8 +217,15 @@ local function Discovered(name, sub, whole, from, key)
 	local seen = Seen()
 	if seen then
 		seen.found = seen.found or {}
-		if seen.found[key] then
-			ns.Log("card", ("Discovered: %s again (%s): skipped, its card was had before"):format(name, from or "?"))
+		local had = seen.found[key]
+		if had then
+			-- (Its card shown then: its line goes too, Carded. Kept without one
+			-- (the card off, its Show in row, saved before 2026-12-11): the
+			-- game's line stays, as no card ever said it.)
+			local shown = had == "shown"
+			ns.Log("card", ("Discovered: %s again (%s): skipped, %s"):format(name, from or "?",
+				shown and "its card was had before, its line goes" or "kept before with no card shown, game's line stays"))
+			if shown then againPlace, againAt = name, GetTime() end
 			return
 		end
 		seen.found[key] = true
@@ -245,6 +254,7 @@ local function Discovered(name, sub, whole, from, key)
 		card.why and (" (" .. tostring(card.why) .. ")") or ""))
 	if shows then
 		shownAt = GetTime()
+		if seen then seen.found[key] = "shown" end -- (a repeat line for it goes: above)
 		if ns.HideGameDiscovered then ns.HideGameDiscovered() end
 	end
 end
@@ -300,9 +310,13 @@ local function ZoneEntered()
 end
 -- True if Discovered's card has this place: one just shown, or shown for it
 -- already (its card can come seconds before the game's line).
+-- Or one whose card was had before, its line just skipped again: that line
+-- goes too (2026-12-11: Dun Morogh's card on crossing in, a /reload, then the
+-- game's own "Discovered: Dun Morogh" 49 s on, left on screen).
 local function Carded(place)
 	return GetTime() - shownAt < 5
 		or (place == lastFound and shownAt >= lastFoundAt and GetTime() - shownAt < 30)
+		or (place == againPlace and GetTime() - againAt < 5)
 end
 -- Other addons drawing the game's "Discovered:" line in a frame of their own
 -- (DaylightUI's error text, Support/DaylightUI.lua), not the game's: each

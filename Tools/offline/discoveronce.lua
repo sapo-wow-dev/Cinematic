@@ -26,6 +26,21 @@ local ns, wow = dofile("Tools/offline/load.lua")("forever", arg and arg[1], func
 	C_Map = { GetBestMapForUnit = function() return 49 end }
 	-- (One area explored: the zone counts as new to you.)
 	C_MapExplorationInfo = { GetExploredMapTextures = function() return { 1 } end }
+	-- (Hooks run, as in the game: the stand-in's never do.)
+	hooksecurefunc = function(target, name, post)
+		if type(target) == "string" then target, name, post = _G, target, name end
+		local old = target[name]
+		rawset(target, name, function(...)
+			local a, b, c, d = old(...)
+			post(...)
+			return a, b, c, d
+		end)
+	end
+	-- The game's line frame: the lines on it now.
+	local errors = CreateFrame("Frame", "UIErrorsFrame", UIParent)
+	errors.lines = {}
+	rawset(errors, "AddMessage", function(self, text) self.lines[#self.lines + 1] = text end)
+	rawset(errors, "Clear", function(self) self.lines = {} end)
 end)
 -- luacheck: pop
 
@@ -88,10 +103,15 @@ local function Enter(place)
 	wow.Fire("ZONE_CHANGED_NEW_AREA")
 	Advance(2)
 end
+-- (As the game does: the line written on its frame, and its event.)
+local errors = _G.UIErrorsFrame
 local function Line(place)
+	errors.lines = {}
+	errors:AddMessage("Discovered: " .. place, 1, 1, 0)
 	wow.Fire("UI_INFO_MESSAGE", 372, "Discovered: " .. place)
 	Advance(2)
 end
+local function OnScreen() return #errors.lines == 0 and "none" or table.concat(errors.lines, ", ") end
 Check("Discovered card allowed on the stand-in", ns.CardAllowed("discover"))
 
 -- 1: the game's line first (Redridge), then out over the border and back 57 s on.
@@ -119,6 +139,9 @@ Advance(55)
 Reset()
 Line("Duskwood")
 Check("its line 57 s on: no second card", #fired == 0, Fired())
+-- (2026-12-11, the user's log: Dun Morogh's card, a /reload, then the game's
+-- line 49 s on, skipped as had before, and left on screen.)
+Check("its line 57 s on: the game's line gone too", #errors.lines == 0, OnScreen())
 
 -- 3: the map says new, the game's Exploration achievement says discovered.
 Reset()
@@ -133,6 +156,14 @@ Reset()
 zone = "Duskwood"
 Line("Darkshire")
 Check("a new subzone's line: its card", fired[1] == "discover \"Darkshire\"", Fired())
+Check("a new subzone's line: the game's line gone", #errors.lines == 0, OnScreen())
+-- (A line for a place never carded, with the Discovered card off: the game's stays.)
+Reset()
+ns.db.cardDiscoverOn = false
+Line("Raven Hill")
+ns.db.cardDiscoverOn = true
+Check("Discovered card off: the game's line stays", #fired == 0 and errors.lines[1] == "Discovered: Raven Hill",
+	Fired() .. " / " .. OnScreen())
 
 -- 5: kept per character: the places had a card are saved.
 local found = ns.chardb.cardSeen.found or {}
