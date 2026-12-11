@@ -13659,7 +13659,7 @@ function PageMakers.CreatePlatesPanel()
 		-- a client with neither.)
 		local questiePossible = ns.QuestieMinimapPossible and ns.QuestieMinimapPossible()
 		local questPossible = (ns.QuestGiversPossible and ns.QuestGiversPossible()) or questiePossible
-		local cell, subRow, lastServiceKind = 0, nil, serviceKindsLabel
+		local kindChecks = {}
 		for _, kind in ipairs(ns.SERVICE_KINDS) do
 			if kind.key ~= "Quest" or questPossible then
 				local key = "nameService" .. kind.key
@@ -13678,36 +13678,82 @@ function PageMakers.CreatePlatesPanel()
 					-- (Trainers greys out its Your class only.)
 					if kind.key == "Trainer" then Refresh() end
 				end)
-				-- (The row under Trainers is its Your class only's own.)
-				if math.floor(cell / 2) == subRow then cell = cell + 2 end
-				local column, row = cell % 2, math.floor(cell / 2)
-				cell = cell + 1
-				check:SetPoint("TOPLEFT", serviceKindsLabel, "TOPLEFT", GRID_LABEL + 26 + column * 200, 6 - row * 26)
-				if column == 0 then lastServiceKind = check end
+				kindChecks[#kindChecks + 1] = { check = check, label = kind.label, tip = tip }
 				-- Trainers' sub-option, indented under it: your class's trainers
 				-- only (PlateGuild's OtherClassTitle). Greyed out while Trainers is
 				-- unticked.
 				if kind.key == "Trainer" then
-					local classOnly = Check(content, "nameServiceClassOnly", L["Your class only"],
-						L["Leaves out other classes' trainers."], function(value)
+					local classTip = L["Leaves out other classes' trainers."]
+					local classOnly = Check(content, "nameServiceClassOnly", L["Your class only"], classTip, function(value)
 						ns.GetDB().nameServiceClassOnly = value
 						if ns.ServiceKindsChanged then ns.ServiceKindsChanged() end
 						if ns.RefreshAllPlates then ns.RefreshAllPlates() end
 					end)
 					classOnly:SetPoint("TOPLEFT", check, "BOTTOMLEFT", 20, 0)
 					GreyUnless(classOnly, function(db) return db.nameServiceTrainer end)
-					subRow = row + 1
-					if column == 0 then lastServiceKind = classOnly end
+					kindChecks[#kindChecks].sub = { check = classOnly, label = L["Your class only"], tip = classTip, indent = 20 }
 				end
 			end
 		end
-		if subRow and math.ceil(cell / 2) <= subRow then cell = (subRow + 1) * 2 end
+		-- Two columns while their words fit (2026-12-11: French's "Banquiers et
+		-- commissaires-priseurs" ran over the second column and its second
+		-- column past the box), the second as far right as the first's widest
+		-- label needs (200 at least); else one. The room: to the tab's box, its
+		-- right edge SECTION_WIDTH + 12 past the rows' left (the panel's corner
+		-- on foot), less 4, from where the boxes start. A label still too wide
+		-- for its room ends in "..." and its tooltip says it in full. (Measured
+		-- once, as the page is made.)
+		local KIND_X = GRID_LABEL + 26
+		local kindRoom = SECTION_WIDTH + 12 - (lastLabel.indentX or 0) - KIND_X - 4
+		local function Need(each) return (each.indent or 0) + 28 + ((each.check.Text or each.check.text):GetStringWidth() or 0) end
+		-- (Each check's cell; the row under Trainers is its Your class only's own.)
+		local function Cells(columns)
+			local cell, subRow = 0, nil
+			for _, each in ipairs(kindChecks) do
+				if math.floor(cell / columns) == subRow then cell = cell + columns end
+				each.column, each.row = cell % columns, math.floor(cell / columns)
+				cell = cell + 1
+				if each.sub then
+					subRow = each.row + 1
+					each.sub.column, each.sub.row = each.column, subRow
+				end
+			end
+			if subRow and math.ceil(cell / columns) <= subRow then cell = (subRow + 1) * columns end
+			return cell
+		end
+		local columns, cell = 2, Cells(2)
+		local secondX
+		do
+			local first, second = 0, 0
+			for _, each in ipairs(kindChecks) do
+				for _, one in ipairs({ each, each.sub }) do
+					if one.column == 0 then first = math.max(first, Need(one)) else second = math.max(second, Need(one)) end
+				end
+			end
+			secondX = math.max(200, math.ceil(first) + 14)
+			if secondX + second > kindRoom then columns, cell = 1, Cells(1) end
+		end
+		local lastServiceKind, lastRow = serviceKindsLabel, -1
+		for _, each in ipairs(kindChecks) do
+			local x = each.column == 1 and secondX or 0
+			each.check:SetPoint("TOPLEFT", serviceKindsLabel, "TOPLEFT", KIND_X + x, 6 - each.row * 26)
+			for _, one in ipairs({ each, each.sub }) do
+				local room = (columns == 2 and one.column == 0 and secondX - 14 or kindRoom - x) - (one.indent or 0) - 28
+				local text = one.check.Text or one.check.text
+				if text:GetStringWidth() > room then
+					text:SetWidth(room)
+					text:SetWordWrap(false)
+					Tooltip(one.check, one.label .. "\n\n" .. one.tip)
+				end
+				if one.column == 0 and one.row > lastRow then lastServiceKind, lastRow = one.check, one.row end
+			end
+		end
 		-- Use Questie DB (Support/QuestieMinimap.lua's ns.QuestieGiverNames): Quest
 		-- givers by Questie's icons. Greyed out while Questie isn't loaded;
 		-- hidden on retail, which Questie never runs on.
 		if questiePossible then
 			local questieLabel = Label(content, "GameFontHighlight", L["Questie"])
-			questieLabel:SetPoint("TOPLEFT", serviceKindsLabel, "TOPLEFT", 0, -math.ceil(cell / 2) * 26 - 6)
+			questieLabel:SetPoint("TOPLEFT", serviceKindsLabel, "TOPLEFT", 0, -math.ceil(cell / columns) * 26 - 6)
 			local questie = Check(content, "nameServiceQuestie", L["Quest NPCs (Use Questie DB)"],
 				L["Uses Questie's quest marks to find quest givers instead of the game's quest cursor."] .. (ns.QuestieLoaded() and "" or ("\n\n" .. L["Needs Questie: it isn't loaded."])),
 				function(value)

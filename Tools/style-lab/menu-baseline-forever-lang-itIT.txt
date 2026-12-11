@@ -1,0 +1,239 @@
+Attivatori: cut: You sit by a fire from its card or fire 
+Bande nere: cut: Fuori dal combattimento
+Barre dei nomi > Amici: cut: In combattimento PvP
+Barre dei nomi > Nemici: cut: In combattimento PvP
+Barre dei nomi > Parti predefinite: cut: Evidenziazione del bersaglio
+Barre dei nomi > Parti predefinite: cut: Icone missioni/elementi
+Barre dei nomi > Stile: cut: Stile delle barre dei nomi
+Barre dei nomi: didn't show
+Barre delle azioni: didn't show
+Barre di lancio: didn't show
+Barre informative: didn't show
+Card Vision: cut: Scorrimento 10
+Card Vision: cut: · Combattimento
+Chat: didn't show
+CineMode > Impostazioni > Profili: cut: Cinema, con la telecamera sopra la tua s
+CineMode > Impostazioni > Profili: cut: Dalle tue impostazioni attuali
+CineMode > Impostazioni > Profili: cut: Dissolvenza auto. interfaccia
+CineMode > Impostazioni > Profili: cut: Gruppi al passaggio del mouse
+CineMode > Impostazioni > Profili: cut: L'interfaccia resta com'è nel gioco, a 
+CineMode > Impostazioni > Profili: cut: L'interfaccia si dissolve, e torna quand
+CineMode > Impostazioni > Profili: cut: Lieve: l'UI sfuma in viaggio
+CineMode > Impostazioni > Profili: cut: Meno interfaccia possibile, con ogni tel
+CineMode > Impostazioni > Profili: cut: Meno interfaccia possibile; in combattim
+CineMode > Impostazioni > Profili: cut: Solo l'interfaccia che si nasconde. Nien
+CineMode > Impostazioni > Profili: cut: Tra i combattimenti, e i combattimenti r
+CineMode > Impostazioni > Profili: cut: Tutto disattivato. Attiva solo le parti 
+CineMode > Impostazioni > Tasti > Riquadri: clash: Ripristina i tasti dei riquadri dopo ave / Tornano alle loro righe Mostra in
+CineMode > Impostazioni > Tasti > Riquadri: cut: Barra della salute personale, Barra dell
+CineMode > Impostazioni > Tasti > Riquadri: cut: Barra delle azioni 1, Barra delle azioni
+CineMode > Impostazioni > Tasti > Riquadri: cut: Barra delle azioni 4 (destra), Barra del
+CineMode > Impostazioni > Tasti > Riquadri: cut: Barra delle azioni 6, Barra delle azioni
+CineMode > Impostazioni > Tasti > Riquadri: cut: Bersaglio, Bers. del bersaglio, Focus
+CineMode > Impostazioni > Tasti > Riquadri: cut: Effetti benefici e penalizzanti, Pulsant
+CineMode > Impostazioni > Tasti > Riquadri: cut: Finestra della chat, Schede della chat, 
+CineMode > Impostazioni > Tasti > Riquadri: cut: Gestore dei riquadri d'incursione
+CineMode > Impostazioni > Tasti > Riquadri: cut: Giocatori, Famigli, Icone del ruolo, Evi
+CineMode > Impostazioni > Tasti > Riquadri: cut: Minimappa, Intestazione della minimappa,
+CineMode > Impostazioni > Tasti > Riquadri: cut: Riquadri del gruppo, Icone del ruolo, No
+CineMode > Impostazioni > Tasti > Riquadri: cut: Riquadro del giocatore, Riquadro del fam
+CineMode > Impostazioni > Tasti > Riquadri: cut: Tempi di recupero essenziali, Tempi di r
+CineMode > Impostazioni > Tasti > Riquadri: over: Ripristina i tasti dei riquadri dopo ave / Tornano alle loro righe Mostra in
+CineMode > Interfaccia: cut: Caricati
+Collegamenti > Links: cut: Barre di salute e potere
+Collegamenti > Links: cut: Effetti benefici e penalizzanti
+Collegamenti > Links: cut: Effetti benefici seguiti
+Collegamenti > Links: cut: Gestore tempi di recupero
+Collegamenti > Links: past: Gestore tempi di recupero (+25)
+Collegamenti > Links: past: Timer dei colpi (+121)
+Collegamenti: cut: Barre di salute e potere
+Collegamenti: past: Gestore tempi di recupero (+25)
+Collegamenti: past: Timer dei colpi (+121)
+Dialogo: didn't show
+Disposizione: didn't show
+Distanza: didn't show
+Editor dei moduli: cut: 23 more
+Editor dei moduli: cut: Anche Generale e Commercio
+Editor dei moduli: cut: Bande nere e tinta
+Editor dei moduli: cut: Dialoghi dei PNG
+Editor dei moduli: cut: Disposizione
+Editor dei moduli: cut: Dissolvenza auto. interfaccia
+Editor dei moduli: cut: Gruppi al passaggio del mouse
+Editor dei moduli: cut: Gruppo Classic
+Editor dei moduli: cut: In CineMode
+Editor dei moduli: cut: Musica con le telecamere
+Editor dei moduli: cut: Niente musica
+Editor dei moduli: cut: Quella di WoW Forever
+Editor dei moduli: cut: Tra i combattimenti
+Editor dei moduli: cut: Voli, teletrasporti e AFK
+Effetti benefici/penalizzanti: didn't show
+Effetti sullo schermo: clash: Disattivato / Anteprima
+Effetti sullo schermo: over: Disattivato / Anteprima
+Elenco missioni: didn't show
+Emote Vision: cut: Ciao, Salutare con la mano, Ringraziare
+Emote Vision: cut: Congratularsi, Esultare, Applaudire
+Emote Vision: cut: Dare il benvenuto, Salutare con la mano,
+Emote Vision: cut: Ricambia, Salutare con la mano, Sorrider
+Emote Vision: cut: Salutare con la mano, Fare l'occhiolino,
+Fumetti della chat: didn't show
+Generale > Generale: cut: + Nuova telecamera
+Generale > Generale: cut: Cam. accogliente
+Generale > Generale: cut: Corsa automatica
+Generale > Generale: cut: Passeggiata GdR
+Generale > Generale: cut: Telecamera delle missioni
+Generale > Generale: cut: Telecamera di morte
+Generale > Generale: cut: Telecamera di pesca
+Generale > Generale: cut: Telecamera di teletrasporto
+Generale > Generale: cut: Telecamera di volo
+Generale > Generale: cut: Telecamera panoramica
+Generale > Pages: cut: Gestore tempi di recupero
+Generale > Pages: cut: Testo di combattimento
+Gestore tempi di recupero: didn't show
+Icone: didn't show
+Impostazioni attivatore > Finisce: cut: Come dice il codice della sua telecamera
+Impostazioni di gioco trattenute: cut: 159 more
+Impostazioni di gioco trattenute: cut: Floating combat text on
+Impostazioni di gioco trattenute: cut: Game's damage numbers off
+Impostazioni di gioco trattenute: cut: Game's heal numbers off
+Impostazioni di gioco trattenute: cut: Game's low health flash off
+Impostazioni di gioco trattenute: cut: Game's pet numbers off
+Impostazioni di gioco trattenute: cut: doNotFlashLowHealthWarning
+Impostazioni di gioco trattenute: cut: enableFloatingCombatText
+Impostazioni di gioco trattenute: cut: floatingCombatTextCombatDamage
+Impostazioni di gioco trattenute: cut: floatingCombatTextCombatDamage_v2
+Impostazioni di gioco trattenute: cut: floatingCombatTextCombatHealing
+Impostazioni di gioco trattenute: cut: floatingCombatTextCombatHealing_v2
+Impostazioni di gioco trattenute: cut: floatingCombatTextPetMeleeDamage
+Impostazioni di gioco: cut: 12 more
+Impostazioni di gioco: cut: Barre dissolte non cliccabili, CineMode 
+Impostazioni di gioco: cut: Barre dissolte non cliccabili, Duel Visi
+Impostazioni di gioco: cut: CineMode in spedizioni e incursioni, Cin
+Impostazioni di gioco: cut: Colori di classe per i nomi amici
+Impostazioni di gioco: cut: Duel Vision, CineMode sfuma le barre
+Impostazioni di gioco: cut: Mostra sempre i nomi sulle barre
+Impostazioni di gioco: cut: Nameplate Style: buff and debuff padding
+Impostazioni di gioco: cut: Nameplate Style: buff and debuff scale
+Impostazioni di gioco: cut: Nameplate Style: plate size
+Impostazioni di gioco: cut: Nameplate buff and debuff scale
+Impostazioni di gioco: past: DropdownButton 130x26 in Impostazioni di gioco (+8)
+Impostazioni telecamere > Cam. accogliente: past: Chat Cam (+661)
+Impostazioni telecamere > Cam. accogliente: past: Rotazione col mouse (+788)
+Impostazioni telecamere > Cam. accogliente: past: Telecamera corsa automatica (+311)
+Impostazioni telecamere > Cam. accogliente: past: Telecamera delle missioni (+591)
+Impostazioni telecamere > Cam. accogliente: past: Telecamera di morte (+436)
+Impostazioni telecamere > Cam. accogliente: past: Telecamera passeggiata GdR (+139)
+Impostazioni telecamere > Chat Cam: past: Chat Cam (+661)
+Impostazioni telecamere > Chat Cam: past: Rotazione col mouse (+788)
+Impostazioni telecamere > Chat Cam: past: Telecamera corsa automatica (+311)
+Impostazioni telecamere > Chat Cam: past: Telecamera delle missioni (+591)
+Impostazioni telecamere > Chat Cam: past: Telecamera di morte (+436)
+Impostazioni telecamere > Chat Cam: past: Telecamera passeggiata GdR (+139)
+Impostazioni telecamere > Rotazione col mouse: past: Chat Cam (+661)
+Impostazioni telecamere > Rotazione col mouse: past: Rotazione col mouse (+788)
+Impostazioni telecamere > Rotazione col mouse: past: Telecamera corsa automatica (+311)
+Impostazioni telecamere > Rotazione col mouse: past: Telecamera delle missioni (+591)
+Impostazioni telecamere > Rotazione col mouse: past: Telecamera di morte (+436)
+Impostazioni telecamere > Rotazione col mouse: past: Telecamera passeggiata GdR (+139)
+Impostazioni telecamere > Telecamera AFK: past: Chat Cam (+661)
+Impostazioni telecamere > Telecamera AFK: past: Rotazione col mouse (+788)
+Impostazioni telecamere > Telecamera AFK: past: Telecamera corsa automatica (+311)
+Impostazioni telecamere > Telecamera AFK: past: Telecamera delle missioni (+591)
+Impostazioni telecamere > Telecamera AFK: past: Telecamera di morte (+436)
+Impostazioni telecamere > Telecamera AFK: past: Telecamera passeggiata GdR (+139)
+Impostazioni telecamere > Telecamera corsa automatica: past: Chat Cam (+661)
+Impostazioni telecamere > Telecamera corsa automatica: past: Rotazione col mouse (+788)
+Impostazioni telecamere > Telecamera corsa automatica: past: Telecamera corsa automatica (+311)
+Impostazioni telecamere > Telecamera corsa automatica: past: Telecamera delle missioni (+591)
+Impostazioni telecamere > Telecamera corsa automatica: past: Telecamera di morte (+436)
+Impostazioni telecamere > Telecamera corsa automatica: past: Telecamera passeggiata GdR (+139)
+Impostazioni telecamere > Telecamera delle missioni: past: Chat Cam (+661)
+Impostazioni telecamere > Telecamera delle missioni: past: Rotazione col mouse (+788)
+Impostazioni telecamere > Telecamera delle missioni: past: Telecamera corsa automatica (+311)
+Impostazioni telecamere > Telecamera delle missioni: past: Telecamera delle missioni (+591)
+Impostazioni telecamere > Telecamera delle missioni: past: Telecamera di morte (+436)
+Impostazioni telecamere > Telecamera delle missioni: past: Telecamera passeggiata GdR (+139)
+Impostazioni telecamere > Telecamera di morte: past: Chat Cam (+661)
+Impostazioni telecamere > Telecamera di morte: past: Rotazione col mouse (+788)
+Impostazioni telecamere > Telecamera di morte: past: Telecamera corsa automatica (+311)
+Impostazioni telecamere > Telecamera di morte: past: Telecamera delle missioni (+591)
+Impostazioni telecamere > Telecamera di morte: past: Telecamera di morte (+436)
+Impostazioni telecamere > Telecamera di morte: past: Telecamera passeggiata GdR (+139)
+Impostazioni telecamere > Telecamera di pesca: past: Chat Cam (+661)
+Impostazioni telecamere > Telecamera di pesca: past: Rotazione col mouse (+788)
+Impostazioni telecamere > Telecamera di pesca: past: Telecamera corsa automatica (+311)
+Impostazioni telecamere > Telecamera di pesca: past: Telecamera delle missioni (+591)
+Impostazioni telecamere > Telecamera di pesca: past: Telecamera di morte (+436)
+Impostazioni telecamere > Telecamera di pesca: past: Telecamera passeggiata GdR (+139)
+Impostazioni telecamere > Telecamera di volo: past: Chat Cam (+661)
+Impostazioni telecamere > Telecamera di volo: past: Rotazione col mouse (+788)
+Impostazioni telecamere > Telecamera di volo: past: Telecamera corsa automatica (+311)
+Impostazioni telecamere > Telecamera di volo: past: Telecamera delle missioni (+591)
+Impostazioni telecamere > Telecamera di volo: past: Telecamera di morte (+436)
+Impostazioni telecamere > Telecamera di volo: past: Telecamera passeggiata GdR (+139)
+Impostazioni telecamere > Telecamera panoramica: past: Chat Cam (+661)
+Impostazioni telecamere > Telecamera panoramica: past: Rotazione col mouse (+788)
+Impostazioni telecamere > Telecamera panoramica: past: Telecamera corsa automatica (+311)
+Impostazioni telecamere > Telecamera panoramica: past: Telecamera delle missioni (+591)
+Impostazioni telecamere > Telecamera panoramica: past: Telecamera di morte (+436)
+Impostazioni telecamere > Telecamera panoramica: past: Telecamera passeggiata GdR (+139)
+Impostazioni telecamere > Telecamera passeggiata GdR: past: Chat Cam (+661)
+Impostazioni telecamere > Telecamera passeggiata GdR: past: Rotazione col mouse (+788)
+Impostazioni telecamere > Telecamera passeggiata GdR: past: Telecamera corsa automatica (+311)
+Impostazioni telecamere > Telecamera passeggiata GdR: past: Telecamera delle missioni (+591)
+Impostazioni telecamere > Telecamera passeggiata GdR: past: Telecamera di morte (+436)
+Impostazioni telecamere > Telecamera passeggiata GdR: past: Telecamera passeggiata GdR (+139)
+Interruttori barre: cut: Battlegrounds
+Interruttori barre: cut: Critters, minor mobs
+Interruttori barre: cut: Dungeons, raids
+Interruttori barre: cut: Enemy + neutral NPCs
+Interruttori barre: cut: Friendly pets, totems
+Interruttori barre: cut: Open world
+Interruttori barre: cut: Outside CineMode
+Meteo: clash: Disattivato / Anteprima
+Meteo: didn't show
+Meteo: over: Disattivato / Anteprima
+Minimappa: didn't show
+Nascondi cursore: didn't show
+Nomi: didn't show
+Passaggio del mouse: clash: Button 576x26 in Frame / Elimina gruppo
+Perché è visibile?: cut: Quindi Cinematic non sta nascondendo nul
+Pulsante oggetto: didn't show
+Registro attivatori: cut: Ancora nulla. Fai qualcosa che uno dei t
+Richiede CineMode o barre dei nomi visibili: cut: Congratularsi, Esultare, Applaudire
+Richiede CineMode o barre dei nomi visibili: cut: Ringraziare, Inchinarsi, Salutare
+Richiede CineMode o barre dei nomi visibili: cut: Salutare con la mano, Salve, Abbracciare
+Richiede CineMode o barre dei nomi visibili: cut: Salutare con la mano, Salve, Salutare
+Riquadri avanzati > Not running: cut: 170 more
+Riquadri avanzati > Not running: cut: Controller Forever missing buffs
+Riquadri avanzati > Not running: cut: La sua barra di avanzamento del volo (Sh
+Riquadri avanzati > Not running: cut: La sua indicazione del pulsante su ciò 
+Riquadri avanzati > Not running: cut: Nemico mirato
+Riquadri avanzati > Not running: cut: On the personal resource display
+Riquadri d'incursione: didn't show
+Riquadri delle unità: didn't show
+Riquadri standard > Action Bars: cut: Barra delle azioni 2 (in basso a sx)
+Riquadri standard > Action Bars: cut: Barra delle azioni 3 (in basso a dx)
+Riquadri standard > Action Bars: cut: Barra delle azioni 5 (destra 2)
+Riquadri standard > Buffs & Debuffs: cut: Effetti benefici e penalizzanti
+Riquadri standard > Chat: cut: Pulsante disattiva audio vocale
+Riquadri standard > Menus & Info: cut: Indicatore equip. danneggiato
+Riquadri standard > Menus & Info: cut: Riquadri degli eventi (in cima allo sche
+Riquadri standard > Minimap: cut: Intestazione della minimappa
+Riquadri standard > Minimap: cut: Riquadri degli obiettivi (sotto la minim
+Riquadri standard > Party & Raid: cut: Evidenziazione della minaccia
+Riquadri standard > Party & Raid: cut: Gestore dei riquadri d'incursione
+Riquadri standard > Timers: cut: Misuratore di danni (quello del gioco)
+Riquadri standard > Unit Frames > Evidenziazione: cut: Evidenziazione di te stesso: Disattivato
+Riquadri standard > Unit Frames > Riquadri delle unità: cut: Bersaglio del bersaglio del focus
+Risorse personali: didn't show
+Stile della scheda: cut: Terzo basso
+Testo su di te > Aspetto: past: Ultimo combattimento ancora nessuno (+130)
+Testo su di te > Generale: cut: Ripristina
+Testo su di te > Generale: past: Ultimo combattimento ancora nessuno (+130)
+Testo su di te > Tipi: past: Ultimo combattimento ancora nessuno (+130)
+Timer dei colpi: didn't show
+Tinta: didn't show
+Tipi di schede: cut: Terzo basso
+Tiro: didn't show
+Tooltip: didn't show
+Vitalità: didn't show

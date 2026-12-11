@@ -1,0 +1,238 @@
+Activadores: cut: Personajes de misión
+Activadores: cut: Ponerte ausente (AFK)
+Activadores: cut: You sit by a fire from its card or fire 
+Ajustes de cámara > Cámara AFK: past: Cámara de autocarrera (+183)
+Ajustes de cámara > Cámara AFK: past: Cámara de charla (+523)
+Ajustes de cámara > Cámara AFK: past: Cámara de misión (+413)
+Ajustes de cámara > Cámara AFK: past: Cámara de muerte (+298)
+Ajustes de cámara > Cámara AFK: past: Cámara de paseo RP (+44)
+Ajustes de cámara > Cámara AFK: past: Giro con ratón (+617)
+Ajustes de cámara > Cámara acogedora: past: Cámara de autocarrera (+183)
+Ajustes de cámara > Cámara acogedora: past: Cámara de charla (+523)
+Ajustes de cámara > Cámara acogedora: past: Cámara de misión (+413)
+Ajustes de cámara > Cámara acogedora: past: Cámara de muerte (+298)
+Ajustes de cámara > Cámara acogedora: past: Cámara de paseo RP (+44)
+Ajustes de cámara > Cámara acogedora: past: Giro con ratón (+617)
+Ajustes de cámara > Cámara de autocarrera: past: Cámara de autocarrera (+183)
+Ajustes de cámara > Cámara de autocarrera: past: Cámara de charla (+523)
+Ajustes de cámara > Cámara de autocarrera: past: Cámara de misión (+413)
+Ajustes de cámara > Cámara de autocarrera: past: Cámara de muerte (+298)
+Ajustes de cámara > Cámara de autocarrera: past: Cámara de paseo RP (+44)
+Ajustes de cámara > Cámara de autocarrera: past: Giro con ratón (+617)
+Ajustes de cámara > Cámara de charla: past: Cámara de autocarrera (+183)
+Ajustes de cámara > Cámara de charla: past: Cámara de charla (+523)
+Ajustes de cámara > Cámara de charla: past: Cámara de misión (+413)
+Ajustes de cámara > Cámara de charla: past: Cámara de muerte (+298)
+Ajustes de cámara > Cámara de charla: past: Cámara de paseo RP (+44)
+Ajustes de cámara > Cámara de charla: past: Giro con ratón (+617)
+Ajustes de cámara > Cámara de misión: past: Cámara de autocarrera (+183)
+Ajustes de cámara > Cámara de misión: past: Cámara de charla (+523)
+Ajustes de cámara > Cámara de misión: past: Cámara de misión (+413)
+Ajustes de cámara > Cámara de misión: past: Cámara de muerte (+298)
+Ajustes de cámara > Cámara de misión: past: Cámara de paseo RP (+44)
+Ajustes de cámara > Cámara de misión: past: Giro con ratón (+617)
+Ajustes de cámara > Cámara de muerte: past: Cámara de autocarrera (+183)
+Ajustes de cámara > Cámara de muerte: past: Cámara de charla (+523)
+Ajustes de cámara > Cámara de muerte: past: Cámara de misión (+413)
+Ajustes de cámara > Cámara de muerte: past: Cámara de muerte (+298)
+Ajustes de cámara > Cámara de muerte: past: Cámara de paseo RP (+44)
+Ajustes de cámara > Cámara de muerte: past: Giro con ratón (+617)
+Ajustes de cámara > Cámara de paseo RP: past: Cámara de autocarrera (+183)
+Ajustes de cámara > Cámara de paseo RP: past: Cámara de charla (+523)
+Ajustes de cámara > Cámara de paseo RP: past: Cámara de misión (+413)
+Ajustes de cámara > Cámara de paseo RP: past: Cámara de muerte (+298)
+Ajustes de cámara > Cámara de paseo RP: past: Cámara de paseo RP (+44)
+Ajustes de cámara > Cámara de paseo RP: past: Giro con ratón (+617)
+Ajustes de cámara > Cámara de pesca: past: Cámara de autocarrera (+183)
+Ajustes de cámara > Cámara de pesca: past: Cámara de charla (+523)
+Ajustes de cámara > Cámara de pesca: past: Cámara de misión (+413)
+Ajustes de cámara > Cámara de pesca: past: Cámara de muerte (+298)
+Ajustes de cámara > Cámara de pesca: past: Cámara de paseo RP (+44)
+Ajustes de cámara > Cámara de pesca: past: Giro con ratón (+617)
+Ajustes de cámara > Cámara de vuelo: past: Cámara de autocarrera (+183)
+Ajustes de cámara > Cámara de vuelo: past: Cámara de charla (+523)
+Ajustes de cámara > Cámara de vuelo: past: Cámara de misión (+413)
+Ajustes de cámara > Cámara de vuelo: past: Cámara de muerte (+298)
+Ajustes de cámara > Cámara de vuelo: past: Cámara de paseo RP (+44)
+Ajustes de cámara > Cámara de vuelo: past: Giro con ratón (+617)
+Ajustes de cámara > Cámara panorámica: past: Cámara de autocarrera (+183)
+Ajustes de cámara > Cámara panorámica: past: Cámara de charla (+523)
+Ajustes de cámara > Cámara panorámica: past: Cámara de misión (+413)
+Ajustes de cámara > Cámara panorámica: past: Cámara de muerte (+298)
+Ajustes de cámara > Cámara panorámica: past: Cámara de paseo RP (+44)
+Ajustes de cámara > Cámara panorámica: past: Giro con ratón (+617)
+Ajustes de cámara > Giro con ratón: past: Cámara de autocarrera (+183)
+Ajustes de cámara > Giro con ratón: past: Cámara de charla (+523)
+Ajustes de cámara > Giro con ratón: past: Cámara de misión (+413)
+Ajustes de cámara > Giro con ratón: past: Cámara de muerte (+298)
+Ajustes de cámara > Giro con ratón: past: Cámara de paseo RP (+44)
+Ajustes de cámara > Giro con ratón: past: Giro con ratón (+617)
+Ajustes del activador > Termina: cut: Según diga el código de su cámara, po
+Ajustes del juego retenidos: cut: 159 more
+Ajustes del juego retenidos: cut: Floating combat text on
+Ajustes del juego retenidos: cut: Game's damage numbers off
+Ajustes del juego retenidos: cut: Game's heal numbers off
+Ajustes del juego retenidos: cut: Game's low health flash off
+Ajustes del juego retenidos: cut: Game's pet numbers off
+Ajustes del juego retenidos: cut: doNotFlashLowHealthWarning
+Ajustes del juego retenidos: cut: enableFloatingCombatText
+Ajustes del juego retenidos: cut: floatingCombatTextCombatDamage
+Ajustes del juego retenidos: cut: floatingCombatTextCombatDamage_v2
+Ajustes del juego retenidos: cut: floatingCombatTextCombatHealing
+Ajustes del juego retenidos: cut: floatingCombatTextCombatHealing_v2
+Ajustes del juego retenidos: cut: floatingCombatTextPetMeleeDamage
+Alcance: didn't show
+Barras de acción: didn't show
+Barras de info: didn't show
+Barras de lanzamiento: didn't show
+Beneficios/perjuicios: didn't show
+Bocadillos de chat: didn't show
+Botón de objeto: didn't show
+Chat: didn't show
+CineMode > Interfaz: cut: Cargados
+CineMode > Opciones > Perfiles: cut: Cine, con la cámara sobre tu hombro.
+CineMode > Opciones > Perfiles: cut: Entre combates, y los combates traen men
+CineMode > Opciones > Perfiles: cut: Grupos al pasar el ratón
+CineMode > Opciones > Perfiles: cut: La menor interfaz posible, con todas las
+CineMode > Opciones > Perfiles: cut: La menor interfaz posible; tu pantalla d
+CineMode > Opciones > Perfiles: cut: Solo se oculta tu interfaz. Sin funcione
+CineMode > Opciones > Perfiles: cut: Todo desactivado. Activa solo las partes
+CineMode > Opciones > Perfiles: cut: Tu interfaz se desvanece y vuelve cuando
+CineMode > Opciones > Perfiles: cut: Tu interfaz se queda como la tiene el ju
+CineMode > Opciones > Perfiles: cut: Un toque ligero. Tu interfaz solo se ate
+CineMode > Opciones > Teclas > Marcos: clash: Restablecer teclas de marcos al recargar / Vuelven a sus filas Mostrar en
+CineMode > Opciones > Teclas > Marcos: cut: Barra de acción 1, Barra de acción 2 (
+CineMode > Opciones > Teclas > Marcos: cut: Barra de acción 4 (derecha), Barra de a
+CineMode > Opciones > Teclas > Marcos: cut: Barra de acción 6, Barra de acción 7, 
+CineMode > Opciones > Teclas > Marcos: cut: Barra de salud personal, Barra de recurs
+CineMode > Opciones > Teclas > Marcos: cut: Barras de acción del mando
+CineMode > Opciones > Teclas > Marcos: cut: Beneficios y perjuicios, Botón de plega
+CineMode > Opciones > Teclas > Marcos: cut: Gestor de marcos de banda
+CineMode > Opciones > Teclas > Marcos: cut: Jugadores, Mascotas, Iconos de rol, Resa
+CineMode > Opciones > Teclas > Marcos: cut: Marco del jugador, Marco de la mascota, 
+CineMode > Opciones > Teclas > Marcos: cut: Marcos de grupo, Iconos de rol, Nombres,
+CineMode > Opciones > Teclas > Marcos: cut: Minimapa, Cabecera del minimapa, Botón 
+CineMode > Opciones > Teclas > Marcos: cut: Objetivo, Obj. del objetivo, Foco
+CineMode > Opciones > Teclas > Marcos: cut: Reutilizaciones esenciales, Reutilizacio
+CineMode > Opciones > Teclas > Marcos: cut: Ventana de chat, Pestañas de chat, Bot
+CineMode > Opciones > Teclas > Marcos: over: Restablecer teclas de marcos al recargar / Vuelven a sus filas Mostrar en
+Clima: clash: Desactivado / Vista previa
+Clima: didn't show
+Clima: over: Desactivado / Vista previa
+Clima: past: Vista previa (+6)
+Cámara al hombro > Cámara al hombro: over: Dónde te colocas a 8 metros. / +0
+Disposición: didn't show
+Diálogo: didn't show
+Editor de módulos: cut: 23 more
+Editor de módulos: cut: Atenuar interfaz auto.
+Editor de módulos: cut: Casi siempre
+Editor de módulos: cut: En modo cine
+Editor de módulos: cut: Entre combates
+Editor de módulos: cut: Franjas y tinte
+Editor de módulos: cut: Grupo clásico
+Editor de módulos: cut: Grupos al pasar el ratón
+Editor de módulos: cut: La de WoW Forever
+Editor de módulos: cut: Lo que dicen los PNJ
+Editor de módulos: cut: Música en las cámaras
+Editor de módulos: cut: Retail Inspired
+Editor de módulos: cut: También General y Comercio
+Editor de módulos: cut: Vuelos, teletransportes y ausente
+Efectos de pantalla: clash: Desactivado / Vista previa
+Efectos de pantalla: over: Desactivado / Vista previa
+Estilo de tarjetas: cut: Capítulo
+Estilo de tarjetas: cut: Subtítulo
+Franjas: cut: Fuera de combate
+General > General: cut: Cámara acogedora
+General > General: cut: Cámara al hombro
+General > General: cut: Cámara de autocarrera
+General > General: cut: Cámara de charla
+General > General: cut: Cámara de misiones
+General > General: cut: Cámara de muerte
+General > General: cut: Cámara de paseo RP
+General > General: cut: Cámara de pesca
+General > General: cut: Cámara de teletransporte
+General > General: cut: Cámara de vuelo
+General > General: cut: Cámara panorámica
+General > Pages: cut: Gestor de reutilización
+General > Pages: cut: Tu barra de lanzamiento
+Gestor de reutilización: didn't show
+Guiones > Guion: cut: Balancearse a menos de 45° de donde emp
+Iconos: didn't show
+Interruptores de placas: cut: Battlegrounds
+Interruptores de placas: cut: Critters, minor mobs
+Interruptores de placas: cut: Dungeons, raids
+Interruptores de placas: cut: Enemy + neutral NPCs
+Interruptores de placas: cut: Friendly pets, totems
+Interruptores de placas: cut: Open world
+Interruptores de placas: cut: Outside CineMode
+Marcos avanzados > Not running: cut: 170 more
+Marcos avanzados > Not running: cut: Controller Forever missing buffs
+Marcos avanzados > Not running: cut: Enemigo fijado
+Marcos avanzados > Not running: cut: On the personal resource display
+Marcos avanzados > Not running: cut: Su barra de progreso de vuelo (Show flig
+Marcos avanzados > Not running: cut: Su indicación de botón sobre lo que pu
+Marcos de banda: didn't show
+Marcos de unidad: didn't show
+Marcos estándar > Action Bars: cut: Barra de acción 2 (abajo izq.)
+Marcos estándar > Action Bars: cut: Barra de acción 3 (abajo der.)
+Marcos estándar > Action Bars: cut: Barra de acción 5 (derecha 2)
+Marcos estándar > Menus & Info: cut: Quién habla en el chat de voz
+Marcos estándar > Menus & Info: cut: Recuadros de evento (arriba de la pantal
+Marcos estándar > Minimap: cut: Recuadros de objetivo (bajo el minimapa)
+Marcos estándar > Timers: cut: Medidor de daño (el del juego)
+Marcos estándar > Unit Frames > Marcos de unidad: cut: Objetivo del objetivo del foco
+Marcos estándar > Unit Frames > Resaltado: cut: Resaltado propio: Desactivado
+Minimapa: didn't show
+Nombres: didn't show
+Ocultar cursor: didn't show
+Opciones del juego: cut: 32 more
+Opciones del juego: cut: CineMode atenúa las placas
+Opciones del juego: cut: CineMode en mazmorras y bandas, CineMode
+Opciones del juego: cut: Colores de clase en nombres amistosos
+Opciones del juego: cut: Las placas atenuadas no se pueden clicar
+Opciones del juego: cut: Moderno
+Opciones del juego: cut: Mostrar siempre nombres en las placas
+Opciones del juego: cut: Nameplate Style: buff and debuff padding
+Opciones del juego: cut: Nameplate Style: buff and debuff scale
+Opciones del juego: cut: Nameplate Style: plate size
+Opciones del juego: cut: Nameplate buff and debuff scale
+Opciones del juego: cut: Nombres de PNJ interactivos
+Opciones del juego: cut: Nombres de alimañas y mascotas
+Opciones del juego: past: DropdownButton 130x26 in Opciones del juego (+31)
+Placas de nombre > Amistosos: cut: En combate JcJ
+Placas de nombre > Amistosos: cut: Jugadores amistosos
+Placas de nombre > Enemigos: cut: En combate JcJ
+Placas de nombre > Estilo: cut: Estilo de placas de nombre
+Placas de nombre > Names > Objetivo: cut: Nombres al pasar el ratón
+Placas de nombre > Partes predeterminadas: cut: Iconos de misión/widgets
+Placas de nombre: didn't show
+Recursos personales: didn't show
+Registro de activadores: cut: Nada todavía. Haz algo que vigile uno d
+Requiere CineMode o Placas visibles: cut: Agradecer, Reverencia, Saludo militar
+Requiere CineMode o Placas visibles: cut: Saludar, Hola, Abrazar
+Requiere CineMode o Placas visibles: cut: Saludar, Hola, Saludo militar
+Seguimiento de misiones: didn't show
+Temporizador de golpes: didn't show
+Texto sobre ti > Aspecto: past: Último combate ninguno todavía (+172)
+Texto sobre ti > General: cut: Restablecer
+Texto sobre ti > General: past: Último combate ninguno todavía (+172)
+Texto sobre ti > Tipos: past: Último combate ninguno todavía (+172)
+Tinte: didn't show
+Tipos de tarjeta: cut: Capítulo
+Tipos de tarjeta: cut: Subtítulo
+Tirada: didn't show
+Tooltips: didn't show
+Visión de alcance > Alertas: clash: Automático / Melee
+Visión de alcance > Alertas: cut: Automático
+Visión de tarjetas: cut: · Combate
+Vitales: didn't show
+Vínculos > Links: cut: Barra de recursos personal
+Vínculos > Links: cut: Barras de salud y poder
+Vínculos > Links: cut: Seguimiento de misiones
+Vínculos > Links: cut: Temporizador de golpes
+Vínculos > Links: past: Gestor de reutilización (+24)
+Vínculos > Links: past: Temporizador de golpes (+168)
+Vínculos: cut: Barra de recursos personal
+Vínculos: cut: Barras de salud y poder
+Vínculos: past: Gestor de reutilización (+24)
+Vínculos: past: Temporizador de golpes (+168)

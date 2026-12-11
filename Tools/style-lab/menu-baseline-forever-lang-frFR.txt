@@ -1,0 +1,233 @@
+Améliorations/affaiblissements: didn't show
+Barres d'action: didn't show
+Barres d'incantation: didn't show
+Barres d'infos: didn't show
+Barres de nom > Amical: cut: En combat JcJ
+Barres de nom > Ennemi: cut: En combat JcJ
+Barres de nom > Style: cut: Style des barres de nom
+Barres de nom > Éléments par défaut: cut: Icônes de quête/widget
+Barres de nom: didn't show
+Bouton d'objet de quête: didn't show
+Bulles de discussion: didn't show
+Cadres avancés > Not running: cut: Controller Forever missing buffs
+Cadres avancés > Not running: cut: Forever Enhanced Cooldown Manager (2)
+Cadres avancés > Not running: cut: On the personal resource display
+Cadres avancés > Not running: cut: Sa barre de progression de vol (Show fli
+Cadres avancés > Not running: cut: Son invite de bouton sur ce à quoi vous
+Cadres d'unité: didn't show
+Cadres de raid: didn't show
+Cadres standard > Action Bars: cut: Barre d'action 2 (bas gauche)
+Cadres standard > Chat: cut: Bouton Rejoindre rapidement
+Cadres standard > Menus & Info: cut: Cases d'événement (haut de l'écran)
+Cadres standard > Menus & Info: cut: Silhouette d'équipement abîmé
+Cadres standard > Minimap: cut: Cases d'objectif (sous la minicarte)
+Cadres standard > Timers: cut: Mètre de dégâts (celui du jeu)
+Cadres standard > Unit Frames > Cadres d'unité: cut: Cible de la cible de la focalisation
+Cadres standard > Unit Frames > Surbrillance: cut: Surbrillance perso: Désactivé
+Card Vision: clash: Bandeau défilant 10 / Triomphe 1
+Card Vision: clash: Répit 1 / Bandeau défilant 10
+Card Vision: cut: Bandeau défilant 10
+Card Vision: cut: · Combat
+Chat: didn't show
+CineMode > Interface: cut: Chargés
+CineMode > Options > Profils: cut: Cinema, avec la caméra par-dessus votre
+CineMode > Options > Profils: cut: D'après vos réglages actuels
+CineMode > Options > Profils: cut: Entre les combats, et les combats en ram
+CineMode > Options > Profils: cut: Fondu auto de l'interface
+CineMode > Options > Profils: cut: Le moins d'interface possible ; votre af
+CineMode > Options > Profils: cut: Seulement masquer votre interface. Aucun
+CineMode > Options > Profils: cut: Tout désactivé. N'activez que les part
+CineMode > Options > Profils: cut: UI mini, caméras + effets
+CineMode > Options > Profils: cut: Une touche légère. Votre interface ne 
+CineMode > Options > Profils: cut: Votre interface reste telle que le jeu l
+CineMode > Options > Raccourcis > Cadres: clash: Réinitialiser les touches de cadres au  / Retour à leurs lignes Afficher dans
+CineMode > Options > Raccourcis > Cadres: cut: Améliorations & affaibl., Bouton de rep
+CineMode > Options > Raccourcis > Cadres: cut: Barre d'action 1, Barre d'action 2 (bas 
+CineMode > Options > Raccourcis > Cadres: cut: Barre d'action 4 (droite), Barre d'actio
+CineMode > Options > Raccourcis > Cadres: cut: Barre d'action 6, Barre d'action 7, Barr
+CineMode > Options > Raccourcis > Cadres: cut: Barre de vie perso, Barre de ressource p
+CineMode > Options > Raccourcis > Cadres: cut: Cadre du joueur, Cadre du familier, Minu
+CineMode > Options > Raccourcis > Cadres: cut: Cadres de groupe, Icônes de rôle, Noms
+CineMode > Options > Raccourcis > Cadres: cut: Cible, Cible de la cible, Focalisation
+CineMode > Options > Raccourcis > Cadres: cut: Fenêtre de chat, Onglets du chat, Bouto
+CineMode > Options > Raccourcis > Cadres: cut: Joueurs, Familiers, Icônes de rôle, Su
+CineMode > Options > Raccourcis > Cadres: cut: Minicarte, En-tête de la minicarte, Bou
+CineMode > Options > Raccourcis > Cadres: cut: Recharges essentielles, Recharges utilit
+CineMode > Options > Raccourcis > Cadres: over: Réinitialiser les touches de cadres au  / Retour à leurs lignes Afficher dans
+Dialogue: didn't show
+Disposition: didn't show
+Déclencheurs: cut: Donneurs de quêtes
+Déclencheurs: cut: You sit by a fire from its card or fire 
+Emote Vision: cut: Au revoir, Saluer de la main, Remercier
+Emote Vision: cut: Bienvenue, Saluer de la main, Bonjour
+Emote Vision: cut: Féliciter, Acclamer, Applaudir
+Emote Vision: cut: Pareil en retour, Saluer de la main, Sou
+Gestionnaire de recharges: didn't show
+Général > Général: cut: + Nouvelle caméra
+Général > Général: cut: Caméra d'épaule
+Général > Général: cut: Caméra de course auto
+Général > Général: cut: Caméra de discussion
+Général > Général: cut: Caméra de marche RP
+Général > Général: cut: Caméra de pêche
+Général > Général: cut: Caméra de quête
+Général > Général: cut: Caméra de téléportation
+Général > Général: cut: Caméra douillette
+Général > Général: cut: Caméra panorama
+Général > Pages: cut: Bouton d'objet de quête
+Général > Pages: cut: Gestionnaire de recharges
+Général > Pages: cut: Ressources personnelles
+Général > Pages: cut: Votre barre d'incantation
+Heal Vision > Barres de nom: over: Fonctionne dans / not city and not dead
+Heal Vision > Cadres d'unité > Défaut: over: Fonctionne dans / (dungeon or raid) and not dead
+Heal Vision > Cadres d'unité > Dégâts: over: Fonctionne dans / (dungeon or raid) and not dead
+Heal Vision > Cadres d'unité > Soigneur: over: Fonctionne dans / (dungeon or raid) and not dead
+Heal Vision > Cadres d'unité > Tank: over: Fonctionne dans / (dungeon or raid) and not dead
+Icônes: didn't show
+Infobulles: didn't show
+Interrupteurs des barres: cut: Battlegrounds
+Interrupteurs des barres: cut: Critters, minor mobs
+Interrupteurs des barres: cut: Dungeons, raids
+Interrupteurs des barres: cut: Enemy + neutral NPCs
+Interrupteurs des barres: cut: Friendly pets, totems
+Interrupteurs des barres: cut: Open world
+Interrupteurs des barres: cut: Outside CineMode
+Jet: didn't show
+Journal des déclencheurs: cut: Rien pour l'instant. Faites quelque chos
+Liens > Links: cut: Affichage ressources perso
+Liens > Links: cut: Améliorations & affaibl.
+Liens > Links: cut: Améliorations suivies
+Liens > Links: cut: Barres de vie et de puissance
+Liens > Links: cut: Gestionnaire de recharges
+Liens > Links: past: Gestionnaire de recharges (+39)
+Liens > Links: past: Minuteur d'attaque (+158)
+Liens: cut: Affichage ressources perso
+Liens: cut: Barres de vie et de puissance
+Liens: past: Gestionnaire de recharges (+39)
+Liens: past: Minuteur d'attaque (+158)
+Masquer le curseur: didn't show
+Minicarte: didn't show
+Minuteur d'attaque: didn't show
+Météo: didn't show
+Noms: didn't show
+Nécessite le CineMode ou des barres de nom visibles: cut: Saluer de la main, Bonjour, Câlin
+Paramètres du jeu: cut: 23 more
+Paramètres du jeu: cut: Afficher les barres hors écran
+Paramètres du jeu: cut: Barres de nom des PNJ alliés
+Paramètres du jeu: cut: Barres de nom des gardiens alliés
+Paramètres du jeu: cut: Barres de nom des joueurs ennemis
+Paramètres du jeu: cut: Barres estompées non cliquables, CineMo
+Paramètres du jeu: cut: Barres estompées non cliquables, Duel V
+Paramètres du jeu: cut: Barres estompées non cliquables, Fondu 
+Paramètres du jeu: cut: CineMode en donjons et raids, Fondu Cine
+Paramètres du jeu: cut: Noms des familiers ennemis
+Paramètres du jeu: cut: Noms des gardiens ennemis
+Paramètres du jeu: cut: Page Barres de nom : barres hors écran
+Paramètres du jeu: past: DropdownButton 130x26 in Paramètres du jeu (+59)
+Portée: didn't show
+Profiler: clash: Démarrer maintenant / Copier le rapport
+Profiler: over: Démarrer maintenant / Copier le rapport
+Ressources personnelles: didn't show
+Réglages des caméras > Caméra AFK: past: Caméra de course auto (+166)
+Réglages des caméras > Caméra AFK: past: Caméra de discussion (+513)
+Réglages des caméras > Caméra AFK: past: Caméra de marche RP (+26)
+Réglages des caméras > Caméra AFK: past: Caméra de mort (+269)
+Réglages des caméras > Caméra AFK: past: Caméra de quête (+378)
+Réglages des caméras > Caméra AFK: past: Rotation à la souris (+635)
+Réglages des caméras > Caméra de course auto: past: Caméra de course auto (+166)
+Réglages des caméras > Caméra de course auto: past: Caméra de discussion (+513)
+Réglages des caméras > Caméra de course auto: past: Caméra de marche RP (+26)
+Réglages des caméras > Caméra de course auto: past: Caméra de mort (+269)
+Réglages des caméras > Caméra de course auto: past: Caméra de quête (+378)
+Réglages des caméras > Caméra de course auto: past: Rotation à la souris (+635)
+Réglages des caméras > Caméra de discussion: past: Caméra de course auto (+166)
+Réglages des caméras > Caméra de discussion: past: Caméra de discussion (+513)
+Réglages des caméras > Caméra de discussion: past: Caméra de marche RP (+26)
+Réglages des caméras > Caméra de discussion: past: Caméra de mort (+269)
+Réglages des caméras > Caméra de discussion: past: Caméra de quête (+378)
+Réglages des caméras > Caméra de discussion: past: Rotation à la souris (+635)
+Réglages des caméras > Caméra de marche RP: past: Caméra de course auto (+166)
+Réglages des caméras > Caméra de marche RP: past: Caméra de discussion (+513)
+Réglages des caméras > Caméra de marche RP: past: Caméra de marche RP (+26)
+Réglages des caméras > Caméra de marche RP: past: Caméra de mort (+269)
+Réglages des caméras > Caméra de marche RP: past: Caméra de quête (+378)
+Réglages des caméras > Caméra de marche RP: past: Rotation à la souris (+635)
+Réglages des caméras > Caméra de mort: past: Caméra de course auto (+166)
+Réglages des caméras > Caméra de mort: past: Caméra de discussion (+513)
+Réglages des caméras > Caméra de mort: past: Caméra de marche RP (+26)
+Réglages des caméras > Caméra de mort: past: Caméra de mort (+269)
+Réglages des caméras > Caméra de mort: past: Caméra de quête (+378)
+Réglages des caméras > Caméra de mort: past: Rotation à la souris (+635)
+Réglages des caméras > Caméra de pêche: past: Caméra de course auto (+166)
+Réglages des caméras > Caméra de pêche: past: Caméra de discussion (+513)
+Réglages des caméras > Caméra de pêche: past: Caméra de marche RP (+26)
+Réglages des caméras > Caméra de pêche: past: Caméra de mort (+269)
+Réglages des caméras > Caméra de pêche: past: Caméra de quête (+378)
+Réglages des caméras > Caméra de pêche: past: Rotation à la souris (+635)
+Réglages des caméras > Caméra de quête: past: Caméra de course auto (+166)
+Réglages des caméras > Caméra de quête: past: Caméra de discussion (+513)
+Réglages des caméras > Caméra de quête: past: Caméra de marche RP (+26)
+Réglages des caméras > Caméra de quête: past: Caméra de mort (+269)
+Réglages des caméras > Caméra de quête: past: Caméra de quête (+378)
+Réglages des caméras > Caméra de quête: past: Rotation à la souris (+635)
+Réglages des caméras > Caméra de vol: past: Caméra de course auto (+166)
+Réglages des caméras > Caméra de vol: past: Caméra de discussion (+513)
+Réglages des caméras > Caméra de vol: past: Caméra de marche RP (+26)
+Réglages des caméras > Caméra de vol: past: Caméra de mort (+269)
+Réglages des caméras > Caméra de vol: past: Caméra de quête (+378)
+Réglages des caméras > Caméra de vol: past: Rotation à la souris (+635)
+Réglages des caméras > Caméra douillette: past: Caméra de course auto (+166)
+Réglages des caméras > Caméra douillette: past: Caméra de discussion (+513)
+Réglages des caméras > Caméra douillette: past: Caméra de marche RP (+26)
+Réglages des caméras > Caméra douillette: past: Caméra de mort (+269)
+Réglages des caméras > Caméra douillette: past: Caméra de quête (+378)
+Réglages des caméras > Caméra douillette: past: Rotation à la souris (+635)
+Réglages des caméras > Caméra panorama: past: Caméra de course auto (+166)
+Réglages des caméras > Caméra panorama: past: Caméra de discussion (+513)
+Réglages des caméras > Caméra panorama: past: Caméra de marche RP (+26)
+Réglages des caméras > Caméra panorama: past: Caméra de mort (+269)
+Réglages des caméras > Caméra panorama: past: Caméra de quête (+378)
+Réglages des caméras > Caméra panorama: past: Rotation à la souris (+635)
+Réglages des caméras > Rotation à la souris: past: Caméra de course auto (+166)
+Réglages des caméras > Rotation à la souris: past: Caméra de discussion (+513)
+Réglages des caméras > Rotation à la souris: past: Caméra de marche RP (+26)
+Réglages des caméras > Rotation à la souris: past: Caméra de mort (+269)
+Réglages des caméras > Rotation à la souris: past: Caméra de quête (+378)
+Réglages des caméras > Rotation à la souris: past: Rotation à la souris (+635)
+Réglages du déclencheur > Fin: cut: Selon le code de sa caméra, pour l'inst
+Réglages du déclencheur > Timing: cut: Attente avant de démarrer
+Réglages du jeu retenus: cut: 159 more
+Réglages du jeu retenus: cut: Floating combat text on
+Réglages du jeu retenus: cut: Game's damage numbers off
+Réglages du jeu retenus: cut: Game's heal numbers off
+Réglages du jeu retenus: cut: Game's low health flash off
+Réglages du jeu retenus: cut: Game's pet numbers off
+Réglages du jeu retenus: cut: doNotFlashLowHealthWarning
+Réglages du jeu retenus: cut: enableFloatingCombatText
+Réglages du jeu retenus: cut: floatingCombatTextCombatDamage
+Réglages du jeu retenus: cut: floatingCombatTextCombatDamage_v2
+Réglages du jeu retenus: cut: floatingCombatTextCombatHealing
+Réglages du jeu retenus: cut: floatingCombatTextCombatHealing_v2
+Réglages du jeu retenus: cut: floatingCombatTextPetMeleeDamage
+Scripts > Script: cut: Balancement dans les 45° autour de son 
+Suivi des quêtes: didn't show
+Survol: clash: Button 576x26 in Frame / Supprimer le groupe
+Teinte: didn't show
+Texte sur vous > Aspect: past: Dernier combat aucun pour l'instant (+125)
+Texte sur vous > Général: cut: Réinitialiser
+Texte sur vous > Général: past: Dernier combat aucun pour l'instant (+125)
+Texte sur vous > Types: past: Dernier combat aucun pour l'instant (+125)
+Vitalité: didn't show
+Éditeur de modules: cut: 25 more
+Éditeur de modules: cut: Bandes et teinte
+Éditeur de modules: cut: Celle de WoW Forever
+Éditeur de modules: cut: En CineMode
+Éditeur de modules: cut: Entre les combats
+Éditeur de modules: cut: Fondu auto de l'interface
+Éditeur de modules: cut: Groupe classique
+Éditeur de modules: cut: Groupes de survol
+Éditeur de modules: cut: Général et Commerce aussi
+Éditeur de modules: cut: Musique avec les caméras
+Éditeur de modules: cut: Paroles de PNJ
+Éditeur de modules: cut: Pas de musique
+Éditeur de modules: cut: Retail Inspired
+Éditeur de modules: cut: Vols, téléportations et AFK

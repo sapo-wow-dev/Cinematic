@@ -1,0 +1,230 @@
+Alcance: didn't show
+Balões de fala: didn't show
+Barras de ações: didn't show
+Barras de informação: didn't show
+Barras de lançamento: didn't show
+Bate-papo: didn't show
+Botão do item de missão: didn't show
+Bônus/penalidades: didn't show
+Card Vision: cut: · Combate
+CineMode > Configurações > Atalhos > Quadros: clash: Redefinir teclas de quadros ao recarrega / De volta às linhas Mostrar em deles
+CineMode > Configurações > Atalhos > Quadros: cut: Barra de ações 1, Barra de ações 2 (
+CineMode > Configurações > Atalhos > Quadros: cut: Barra de ações 4 (direita), Barra de a
+CineMode > Configurações > Atalhos > Quadros: cut: Barra de ações 6, Barra de ações 7, 
+CineMode > Configurações > Atalhos > Quadros: cut: Barra de vida pessoal, Barra de recurso 
+CineMode > Configurações > Atalhos > Quadros: cut: Barras de ações do controle
+CineMode > Configurações > Atalhos > Quadros: cut: Bônus e penalidades, Botão de recolher
+CineMode > Configurações > Atalhos > Quadros: cut: Gerenciador de quadros de raide
+CineMode > Configurações > Atalhos > Quadros: cut: Janela de bate-papo, Abas do bate-papo, 
+CineMode > Configurações > Atalhos > Quadros: cut: Jogadores, Ajudantes, Ícones de funçã
+CineMode > Configurações > Atalhos > Quadros: cut: Minimapa, Cabeçalho do minimapa, Botão
+CineMode > Configurações > Atalhos > Quadros: cut: Quadro do jogador, Quadro do ajudante, C
+CineMode > Configurações > Atalhos > Quadros: cut: Quadros de grupo, Ícones de função, N
+CineMode > Configurações > Atalhos > Quadros: cut: Recargas essenciais, Recargas utilitári
+CineMode > Configurações > Atalhos > Quadros: over: Redefinir teclas de quadros ao recarrega / De volta às linhas Mostrar em deles
+CineMode > Configurações > Perfis: cut: A partir das suas configurações atuais
+CineMode > Configurações > Perfis: cut: A sua interface some e volta quando voc
+CineMode > Configurações > Perfis: cut: Cinema, com a câmera sobre seu ombro.
+CineMode > Configurações > Perfis: cut: Entre lutas, e as lutas trazem menos: se
+CineMode > Configurações > Perfis: cut: Esmaecer interface automaticamente
+CineMode > Configurações > Perfis: cut: Grupos ao passar o mouse
+CineMode > Configurações > Perfis: cut: O mínimo de interface possível, com to
+CineMode > Configurações > Perfis: cut: O mínimo de interface possível; sua ex
+CineMode > Configurações > Perfis: cut: Sua interface fica como no jogo, a não 
+CineMode > Configurações > Perfis: cut: Só a sua interface se ocultando. Sem re
+CineMode > Configurações > Perfis: cut: Tudo desativado. Ative só as partes que
+CineMode > Configurações > Perfis: cut: Um toque leve. Sua interface só esmaece
+CineMode > Interface: cut: Carregados
+Clima: clash: Desativado / Pré-visualização
+Clima: didn't show
+Clima: over: Desativado / Pré-visualização
+Clima: past: Pré-visualização (+29)
+Configurações de câmera > Aconchegante: past: Câmera de bate-papo (+556)
+Configurações de câmera > Aconchegante: past: Câmera de corrida automática (+197)
+Configurações de câmera > Aconchegante: past: Câmera de missão (+424)
+Configurações de câmera > Aconchegante: past: Câmera de morte (+306)
+Configurações de câmera > Aconchegante: past: Câmera de passeio RP (+17)
+Configurações de câmera > Aconchegante: past: Giro com o mouse (+670)
+Configurações de câmera > Câmera LDT: past: Câmera de bate-papo (+556)
+Configurações de câmera > Câmera LDT: past: Câmera de corrida automática (+197)
+Configurações de câmera > Câmera LDT: past: Câmera de missão (+424)
+Configurações de câmera > Câmera LDT: past: Câmera de morte (+306)
+Configurações de câmera > Câmera LDT: past: Câmera de passeio RP (+17)
+Configurações de câmera > Câmera LDT: past: Giro com o mouse (+670)
+Configurações de câmera > Câmera de bate-papo: past: Câmera de bate-papo (+556)
+Configurações de câmera > Câmera de bate-papo: past: Câmera de corrida automática (+197)
+Configurações de câmera > Câmera de bate-papo: past: Câmera de missão (+424)
+Configurações de câmera > Câmera de bate-papo: past: Câmera de morte (+306)
+Configurações de câmera > Câmera de bate-papo: past: Câmera de passeio RP (+17)
+Configurações de câmera > Câmera de bate-papo: past: Giro com o mouse (+670)
+Configurações de câmera > Câmera de corrida automática: past: Câmera de bate-papo (+556)
+Configurações de câmera > Câmera de corrida automática: past: Câmera de corrida automática (+197)
+Configurações de câmera > Câmera de corrida automática: past: Câmera de missão (+424)
+Configurações de câmera > Câmera de corrida automática: past: Câmera de morte (+306)
+Configurações de câmera > Câmera de corrida automática: past: Câmera de passeio RP (+17)
+Configurações de câmera > Câmera de corrida automática: past: Giro com o mouse (+670)
+Configurações de câmera > Câmera de missão: past: Câmera de bate-papo (+556)
+Configurações de câmera > Câmera de missão: past: Câmera de corrida automática (+197)
+Configurações de câmera > Câmera de missão: past: Câmera de missão (+424)
+Configurações de câmera > Câmera de missão: past: Câmera de morte (+306)
+Configurações de câmera > Câmera de missão: past: Câmera de passeio RP (+17)
+Configurações de câmera > Câmera de missão: past: Giro com o mouse (+670)
+Configurações de câmera > Câmera de morte: past: Câmera de bate-papo (+556)
+Configurações de câmera > Câmera de morte: past: Câmera de corrida automática (+197)
+Configurações de câmera > Câmera de morte: past: Câmera de missão (+424)
+Configurações de câmera > Câmera de morte: past: Câmera de morte (+306)
+Configurações de câmera > Câmera de morte: past: Câmera de passeio RP (+17)
+Configurações de câmera > Câmera de morte: past: Giro com o mouse (+670)
+Configurações de câmera > Câmera de passeio RP: past: Câmera de bate-papo (+556)
+Configurações de câmera > Câmera de passeio RP: past: Câmera de corrida automática (+197)
+Configurações de câmera > Câmera de passeio RP: past: Câmera de missão (+424)
+Configurações de câmera > Câmera de passeio RP: past: Câmera de morte (+306)
+Configurações de câmera > Câmera de passeio RP: past: Câmera de passeio RP (+17)
+Configurações de câmera > Câmera de passeio RP: past: Giro com o mouse (+670)
+Configurações de câmera > Câmera de pesca: past: Câmera de bate-papo (+556)
+Configurações de câmera > Câmera de pesca: past: Câmera de corrida automática (+197)
+Configurações de câmera > Câmera de pesca: past: Câmera de missão (+424)
+Configurações de câmera > Câmera de pesca: past: Câmera de morte (+306)
+Configurações de câmera > Câmera de pesca: past: Câmera de passeio RP (+17)
+Configurações de câmera > Câmera de pesca: past: Giro com o mouse (+670)
+Configurações de câmera > Câmera de voo: past: Câmera de bate-papo (+556)
+Configurações de câmera > Câmera de voo: past: Câmera de corrida automática (+197)
+Configurações de câmera > Câmera de voo: past: Câmera de missão (+424)
+Configurações de câmera > Câmera de voo: past: Câmera de morte (+306)
+Configurações de câmera > Câmera de voo: past: Câmera de passeio RP (+17)
+Configurações de câmera > Câmera de voo: past: Giro com o mouse (+670)
+Configurações de câmera > Câmera panorâmica: past: Câmera de bate-papo (+556)
+Configurações de câmera > Câmera panorâmica: past: Câmera de corrida automática (+197)
+Configurações de câmera > Câmera panorâmica: past: Câmera de missão (+424)
+Configurações de câmera > Câmera panorâmica: past: Câmera de morte (+306)
+Configurações de câmera > Câmera panorâmica: past: Câmera de passeio RP (+17)
+Configurações de câmera > Câmera panorâmica: past: Giro com o mouse (+670)
+Configurações de câmera > Giro com o mouse: past: Câmera de bate-papo (+556)
+Configurações de câmera > Giro com o mouse: past: Câmera de corrida automática (+197)
+Configurações de câmera > Giro com o mouse: past: Câmera de missão (+424)
+Configurações de câmera > Giro com o mouse: past: Câmera de morte (+306)
+Configurações de câmera > Giro com o mouse: past: Câmera de passeio RP (+17)
+Configurações de câmera > Giro com o mouse: past: Giro com o mouse (+670)
+Configurações do gatilho > Termina: cut: Como o código da câmera dele mandar, p
+Configurações do jogo retidas: cut: 159 more
+Configurações do jogo retidas: cut: Floating combat text on
+Configurações do jogo retidas: cut: Game's damage numbers off
+Configurações do jogo retidas: cut: Game's heal numbers off
+Configurações do jogo retidas: cut: Game's low health flash off
+Configurações do jogo retidas: cut: Game's pet numbers off
+Configurações do jogo retidas: cut: doNotFlashLowHealthWarning
+Configurações do jogo retidas: cut: enableFloatingCombatText
+Configurações do jogo retidas: cut: floatingCombatTextCombatDamage
+Configurações do jogo retidas: cut: floatingCombatTextCombatDamage_v2
+Configurações do jogo retidas: cut: floatingCombatTextCombatHealing
+Configurações do jogo retidas: cut: floatingCombatTextCombatHealing_v2
+Configurações do jogo retidas: cut: floatingCombatTextPetMeleeDamage
+Configurações do jogo: cut: 34 more
+Configurações do jogo: cut: CineMode em masmorras e raides, CineMode
+Configurações do jogo: cut: CineMode: placas somem
+Configurações do jogo: cut: Exibição pessoal de recursos
+Configurações do jogo: cut: Moderno
+Configurações do jogo: cut: Nameplate Style: buff and debuff padding
+Configurações do jogo: cut: Nameplate Style: buff and debuff scale
+Configurações do jogo: cut: Nameplate Style: plate size
+Configurações do jogo: cut: Nameplate buff and debuff scale
+Configurações do jogo: cut: Nomes de lacaios amistosos
+Configurações do jogo: cut: Perfil: exibição pessoal de recursos
+Configurações do jogo: cut: Placas de guardiões amistosos
+Configurações do jogo: cut: Placas esmaecidas não são clicáveis, 
+Configurações do jogo: cut: Página Placas: placas fora da tela
+Configurações do jogo: past: DropdownButton 130x26 in Configurações do jogo (+26)
+Cronômetro de golpes: didn't show
+Dicas: didn't show
+Diálogo: didn't show
+Editor de módulos: cut: 23 more
+Editor de módulos: cut: Esmaecer interface automaticamente
+Editor de módulos: cut: Faixas e tonalidade
+Editor de módulos: cut: Falas de PNJ
+Editor de módulos: cut: Geral e Comércio também
+Editor de módulos: cut: Grupo Classic
+Editor de módulos: cut: Grupos ao passar o mouse
+Editor de módulos: cut: Música nas câmeras
+Editor de módulos: cut: No CineMode
+Editor de módulos: cut: O do WoW Forever
+Editor de módulos: cut: Quase sempre
+Editor de módulos: cut: Retail Inspired
+Editor de módulos: cut: Sem música
+Editor de módulos: cut: Voos, teleportes e ausência
+Efeitos de tela: clash: Desativado / Pré-visualização
+Efeitos de tela: over: Desativado / Pré-visualização
+Emote Vision: cut: Agradecer, Reverenciar, Comemorar
+Emote Vision: cut: O mesmo de volta, Acenar, Sorrir
+Emote Vision: cut: Parabenizar, Comemorar, Aplaudir
+Estilo do cartão: cut: Capítulo
+Gatilhos: cut: Corrida automática
+Gatilhos: cut: Doadores de missão
+Gatilhos: cut: Ficar ausente (LDT)
+Gatilhos: cut: You sit by a fire from its card or fire 
+Geral > Geral: cut: Câm. autocorrida
+Geral > Geral: cut: Câmera de bate-papo
+Geral > Geral: cut: Câmera de missão
+Geral > Geral: cut: Câmera de morte
+Geral > Geral: cut: Câmera de ombro
+Geral > Geral: cut: Câmera de passeio RP
+Geral > Geral: cut: Câmera de pesca
+Geral > Geral: cut: Câmera de teleporte
+Geral > Geral: cut: Câmera panorâmica
+Geral > Pages: cut: Botão do item de missão
+Geral > Pages: cut: Gerenciador de recargas
+Geral > Pages: cut: Sua barra de lançamento
+Gerenciador de recargas: didn't show
+Interruptores das placas: cut: Battlegrounds
+Interruptores das placas: cut: Critters, minor mobs
+Interruptores das placas: cut: Dungeons, raids
+Interruptores das placas: cut: Enemy + neutral NPCs
+Interruptores das placas: cut: Friendly pets, totems
+Interruptores das placas: cut: Open world
+Interruptores das placas: cut: Outside CineMode
+Layout: didn't show
+Minimapa: didn't show
+Nomes: didn't show
+Ocultar cursor: didn't show
+Placas de nome > Amistoso: cut: Em combate JxJ
+Placas de nome > Amistoso: cut: Jogadores amistosos
+Placas de nome > Estilo: cut: Estilo das placas
+Placas de nome > Inimigo: cut: Em combate JxJ
+Placas de nome > Partes padrão: cut: Ícones de missão/widget
+Placas de nome: didn't show
+Quadros avançados > Not running: cut: A barra de progresso de voo dele (Show f
+Quadros avançados > Not running: cut: Controller Forever missing buffs
+Quadros avançados > Not running: cut: Forever Enhanced Cooldown Manager (2)
+Quadros avançados > Not running: cut: O aviso de botão dele sobre o que você
+Quadros avançados > Not running: cut: On the personal resource display
+Quadros de raide: didn't show
+Quadros de unidade: didn't show
+Quadros padrão > Chat: cut: Botão do menu de bate-papo
+Quadros padrão > Menus & Info: cut: Caixas de evento (topo da tela)
+Quadros padrão > Menus & Info: cut: Falantes do bate-papo de voz
+Quadros padrão > Menus & Info: cut: Indicador de equip. danificado
+Quadros padrão > Minimap: cut: Caixas de objetivo (abaixo do minimapa)
+Quadros padrão > Party & Raid: cut: Gerenciador de quadros de raide
+Quadros padrão > Unit Frames > Destaque: cut: Destaque próprio: Desativado
+Rastreador de missões: didn't show
+Recursos pessoais: didn't show
+Registro de gatilhos: cut: Nada ainda. Faça algo que um dos seus g
+Requer CineMode ou Placas visíveis: cut: Acenar, Olá, Prestar continência
+Requer CineMode ou Placas visíveis: cut: Agradecer, Reverenciar, Prestar continê
+Requer CineMode ou Placas visíveis: cut: Parabenizar, Comemorar, Aplaudir
+Rolagem: didn't show
+Texto sobre você > Aparência: past: Última luta nenhum ainda (+101)
+Texto sobre você > Geral: past: Última luta nenhum ainda (+101)
+Texto sobre você > Tipos: past: Última luta nenhum ainda (+101)
+Tipos de cartão: cut: Capítulo
+Tonalidade: didn't show
+Vitais: didn't show
+Vínculos > Links: cut: Barras de vida e poder
+Vínculos > Links: cut: Exibição pessoal de recursos
+Vínculos > Links: cut: Gerenciador de recargas
+Vínculos > Links: past: Cronômetro de golpes (+181)
+Vínculos > Links: past: Gerenciador de recargas (+45)
+Vínculos: cut: Barras de vida e poder
+Vínculos: cut: Exibição pessoal de recursos
+Vínculos: past: Cronômetro de golpes (+181)
+Vínculos: past: Gerenciador de recargas (+45)
+Ícones: didn't show
