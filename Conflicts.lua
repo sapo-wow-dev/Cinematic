@@ -198,7 +198,9 @@ end
 local Undecided = ns.ConflictUndecided
 
 -- The row's line for the page and window: what it is, and what Ours does.
+-- (row.translated: its about is in the player's words already, a found clash's.)
 local function About(row)
+	if row.translated and row.about then return row.about .. "." end
 	return L[row.about or row.label] .. "."
 end
 
@@ -247,7 +249,8 @@ local function PickButtons(parent, onPick)
 			-- (A row's own words for a pick, row.tips[pick], where the usual ones
 			-- don't fit: ForeverImmersion's Ours ticks its Don't fade.)
 			local tip = holder.row.tips and holder.row.tips[pick]
-			GameTooltip:AddLine(tip and L[tip] or L[PICK_TIPS[pick]]:format(holder.row.addon), nil, nil, nil, true)
+			if tip and not holder.row.translated then tip = L[tip] end
+			GameTooltip:AddLine(tip or L[PICK_TIPS[pick]]:format(holder.row.addon), nil, nil, nil, true)
 			GameTooltip:Show()
 		end)
 		b:HookScript("OnLeave", function() GameTooltip:Hide() end)
@@ -330,11 +333,14 @@ local function ClashRow(name, folder)
 	clash = { name = name, folder = folder, following = false }
 	clash.row = ns.AddConflict({ key = "clash:" .. name, addon = folder, label = name, group = "frames",
 		noBoth = true, found = true,
-		about = ("%s sets this frame's fade too. With both fading it, it flashed"):format(folder),
+		-- (Translated here, with the addon's name in: translated says the
+		-- page and window show about and tips as they are, no L[] again.)
+		translated = true,
+		about = L["%s sets this frame's fade too. With both fading it, it flashed"]:format(folder),
 		theirs = function() return clash.live or ns.AddOnLoaded(folder) end,
 		tips = {
-			theirs = ("%s fades this frame, and CineMode leaves it alone."):format(folder),
-			ours = ("CineMode fades this frame, on top of what %s sets, so it doesn't flash."):format(folder),
+			theirs = L["%s fades this frame, and CineMode leaves it alone."]:format(folder),
+			ours = L["CineMode fades this frame, on top of what %s sets, so it doesn't flash."]:format(folder),
 		},
 		onPick = function() ApplyClash(clash) end })
 	clashes[name] = clash
