@@ -57,7 +57,35 @@ end
 measures = 0
 wow.Fire("QUEST_LOG_UPDATE")
 Pump(5)
-print((measures == 0 and "PASS " or "FAIL ") .. "no dot asked yet: nothing built on an event (" .. measures .. ")")
+print((measures == 0 and "PASS " or "FAIL ") .. "no dot asked yet, the sweep's settings off: nothing built on an event (" .. measures .. ")")
+-- (The sweep's settings on, no dot asked yet: built at login where this client
+-- sweeps with the cursor, so the first dot after a login finds it whole. Run
+-- q48af 2026-12-11: "quest widths in use 0" then, a quest's arrow heard as a
+-- dot that brought the minimap up. Elsewhere still nothing.)
+do
+	local saved = { db.handleFrames, db.showInMinimap, db.handleMinimap, db.minimapNodesByCursor }
+	db.handleFrames, db.showInMinimap, db.handleMinimap, db.minimapNodesByCursor = true, true, true, true
+	-- (Whether this client sweeps with the cursor, both ways: the stub has no
+	-- Forever minimap, so it's said here.)
+	local can = ns.CanCursorSweepMinimap
+	for round, cursorSweep in ipairs({ false, true }) do
+		ns.CanCursorSweepMinimap = function() return cursorSweep end
+		for i, quest in ipairs(QUESTS) do quest.title = ("Login %d quest %d"):format(round, i) end
+		ns.DotQuestReset()
+		measures = 0
+		-- (The log's first update at login: PLAYER_ENTERING_WORLD here would run
+		-- every other file's login, not this stub's to carry.)
+		wow.Fire("QUEST_LOG_UPDATE")
+		Pump(5)
+		local built = measures
+		local want = cursorSweep and 8 or 0
+		print((built == want and "PASS " or "FAIL ")
+			.. ("login, no dot asked, settings on, cursor sweep %s: %d measured (want %d)"):format(
+				tostring(cursorSweep), built, want))
+	end
+	ns.CanCursorSweepMinimap = can
+	db.handleFrames, db.showInMinimap, db.handleMinimap, db.minimapNodesByCursor = saved[1], saved[2], saved[3], saved[4]
+end
 local round = 0
 local Matrix = dofile("Tools/offline/matrix.lua")
 Matrix.Run({

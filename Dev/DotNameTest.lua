@@ -219,6 +219,43 @@ local function DotsRow(r, on)
 	r:Set("frameRules", rules)
 end
 
+-- Each way of writing your quests (title, title + an objective line...)
+-- measured, the six nearest to a width heard: which one the game draws.
+-- (Run qb175: the area measured 1184.6 wide, two rows, and no text tried
+-- fit.) questarea and questarrow steps.
+local function NearestQuestTexts(r, w)
+	local tries = {}
+	local function Try(form, text)
+		local tw = ns.DotNameSize(text)
+		if tw then tries[#tries + 1] = { gap = math.abs(tw - w), arrowGap = math.abs(tw + 120 - w), form = form, text = text, w = tw } end
+	end
+	for i = 1, C_QuestLog.GetNumQuestLogEntries() do
+		local info = C_QuestLog.GetInfo(i)
+		if info and not info.isHeader and info.title then
+			Try("title", info.title)
+			for _, o in ipairs(C_QuestLog.GetQuestObjectives(info.questID) or {}) do
+				local raw = tostring(o.text)
+				local bare = raw:gsub(":%s*%d+%s*/%s*%d+%s*$", "")
+				local count = ("%s/%s"):format(tostring(o.numFulfilled), tostring(o.numRequired))
+				for form, line in pairs({ ["- raw"] = "- " .. raw, raw = raw, ["- n/m name"] = "- " .. count .. " " .. bare,
+					["n/m name"] = count .. " " .. bare, ["  - raw"] = "  - " .. raw, ["- name: n/m"] = "- " .. bare .. ": " .. count,
+					[" - n/m name"] = " - " .. count .. " " .. bare }) do
+					Try("title + " .. form, info.title .. "\n" .. line)
+					Try(form .. " alone", line)
+				end
+			end
+		end
+	end
+	table.sort(tries, function(a, b) return math.min(a.gap, a.arrowGap) < math.min(b.gap, b.arrowGap) end)
+	for i = 1, math.min(6, #tries) do
+		local t = tries[i]
+		r:Log(("  near %.1f: %s %.1f (gap %.2f, with arrow %.2f): %q"):format(w, t.form, t.w, t.gap, t.arrowGap, t.text))
+	end
+	local _, one = ns.DotNameSize("Ag")
+	local _, two = ns.DotNameSize("Ag\nAg")
+	r:Log(("  heights: one row %s, two rows %s"):format(tostring(one), tostring(two)))
+end
+
 ns.TestKit.Define({
 	name = "dotname",
 	key = "dotNameTest",
@@ -1014,38 +1051,7 @@ ns.TestKit.Define({
 				-- (Run qb175: the area measured 1184.6 wide, two rows, and no
 				-- text tried fit. Each way of writing your quests, the nearest
 				-- to each width heard: which one the game draws.)
-				for _, w in ipairs(names and ns.dotQuestProbe.widths or {}) do
-					local tries = {}
-					local function Try(form, text)
-						local tw = ns.DotNameSize(text)
-						if tw then tries[#tries + 1] = { gap = math.abs(tw - w), arrowGap = math.abs(tw + 120 - w), form = form, text = text, w = tw } end
-					end
-					for i = 1, C_QuestLog.GetNumQuestLogEntries() do
-						local info = C_QuestLog.GetInfo(i)
-						if info and not info.isHeader and info.title then
-							Try("title", info.title)
-							for _, o in ipairs(C_QuestLog.GetQuestObjectives(info.questID) or {}) do
-								local raw = tostring(o.text)
-								local bare = raw:gsub(":%s*%d+%s*/%s*%d+%s*$", "")
-								local count = ("%s/%s"):format(tostring(o.numFulfilled), tostring(o.numRequired))
-								for form, line in pairs({ ["- raw"] = "- " .. raw, raw = raw, ["- n/m name"] = "- " .. count .. " " .. bare,
-									["n/m name"] = count .. " " .. bare, ["  - raw"] = "  - " .. raw, ["- name: n/m"] = "- " .. bare .. ": " .. count,
-									[" - n/m name"] = " - " .. count .. " " .. bare }) do
-									Try("title + " .. form, info.title .. "\n" .. line)
-									Try(form .. " alone", line)
-								end
-							end
-						end
-					end
-					table.sort(tries, function(a, b) return math.min(a.gap, a.arrowGap) < math.min(b.gap, b.arrowGap) end)
-					for i = 1, math.min(6, #tries) do
-						local t = tries[i]
-						r:Log(("  near %.1f: %s %.1f (gap %.2f, with arrow %.2f): %q"):format(w, t.form, t.w, t.gap, t.arrowGap, t.text))
-					end
-					local _, one = ns.DotNameSize("Ag")
-					local _, two = ns.DotNameSize("Ag\nAg")
-					r:Log(("  heights: one row %s, two rows %s"):format(tostring(one), tostring(two)))
-				end
+				for _, w in ipairs(names and ns.dotQuestProbe.widths or {}) do NearestQuestTexts(r, w) end
 				ns.dotQuestProbe = nil
 				if not (dots and dots.reach) then
 					r.cineAllowed = nil
@@ -1124,6 +1130,218 @@ ns.TestKit.Define({
 			else
 				r:Verdict(pings == 0 and byDot == nil, ("no ping and no reveal by a dot in your quest's area (pings %d, by %s)"):format(
 					pings, tostring(byDot)))
+			end
+			if ns.IsCineModeOn and ns.IsCineModeOn() and _G.Cinematic_ToggleCineMode then _G.Cinematic_ToggleCineMode() end
+			r.cineAllowed = nil
+		end },
+		{ key = "questarrow", title = "a quest's arrow on the minimap's rim: left out, not a dot that brings the minimap up", run = function(r)
+			-- (The user 2026-12-11: the Why window said the minimap was up for
+			-- "a dot on the minimap" with only Gnoll Infestation's arrow on its
+			-- rim. cursor.QuestDot matches a secret dot's width to your quests'
+			-- titles; this one wasn't matched, cause not known. The old sweep
+			-- told an arrow by where it is, OnlyAtRim; the cursor sweep doesn't.)
+			-- Your quests on this map, by the game's own quest spots, past the
+			-- minimap's view: their areas are off it, so their arrows are on its rim.
+			local function Arrows()
+				local mapID = C_Map.GetBestMapForUnit("player")
+				local pos = mapID and C_Map.GetPlayerMapPosition(mapID, "player")
+				if not pos then return nil, "no place on the map" end
+				local _, here = C_Map.GetWorldPosFromMapPos(mapID, pos)
+				local okR, radius = pcall(C_Minimap.GetViewRadius)
+				local quests = C_QuestLog.GetQuestsOnMap and C_QuestLog.GetQuestsOnMap(mapID)
+				if not (here and okR and type(radius) == "number" and type(quests) == "table") then return nil, "no quests here" end
+				local far, near = {}, {}
+				for _, quest in ipairs(quests) do
+					local _, there = C_Map.GetWorldPosFromMapPos(mapID, CreateVector2D(quest.x, quest.y))
+					if there then
+						local yards = math.sqrt((here.x - there.x) ^ 2 + (here.y - there.y) ^ 2)
+						local text = ("%s %.0f yd"):format(tostring(C_QuestLog.GetTitleForQuestID(quest.questID)), yards)
+						if yards > radius + 25 then far[#far + 1] = text else near[#near + 1] = text end
+					end
+				end
+				if #far == 0 then return nil, ("no quest of yours past the minimap's view (%.0f yd)"):format(radius) end
+				return ("off the minimap (arrows): %s; on it: %s; view %.0f yd"):format(table.concat(far, ", "),
+					#near > 0 and table.concat(near, ", ") or "none", radius)
+			end
+			-- (Run q48af: "quest widths in use 0" at the start, right after the
+			-- queue's reload; built only once a dot asked. Since 2026-12-11 built at
+			-- login with the sweep's settings on. Read without asking, first thing.)
+			-- (Run q462a: "a dot asked true" at the start proved nothing, the build
+			-- ahead's own call counted as an ask. Now the times: first whole before
+			-- a dot's first ask is the login build working.)
+			local n0, current0, asked0, times = ns.DotQuestWidthsState()
+			local function Since(t) return t and ("%.1f s"):format(t - times.loaded) or "never" end
+			r:Log(("at the start: quest widths in use %d, up to date %s, a dot asked %s; after load: first whole %s, a dot's first ask %s"):format(
+				n0, tostring(current0), tostring(asked0), Since(times.whole), Since(times.asked)))
+			local waitAt = GetTime()
+			r:WaitFor("Hands off: the quest widths built after login (15 s at most)", { handsOff = true, seconds = 15,
+				check = function()
+					local _, current = ns.DotQuestWidthsState()
+					return current or GetTime() - waitAt >= 15
+				end })
+			local n1, current1, asked1 = ns.DotQuestWidthsState()
+			r:Log(("after %.1f s: quest widths in use %d, up to date %s, a dot asked %s"):format(GetTime() - waitAt, n1,
+				tostring(current1), tostring(asked1)))
+			r:Log(("after load: first whole %s, a dot's first ask %s"):format(Since(times.whole), Since(times.asked)))
+			r:Verdict(current1 and n1 > 0 and times.whole ~= nil and (times.asked == nil or times.whole <= times.asked),
+				("after login the quest widths are whole (%d) before a dot first asks (whole %s, asked %s after load)"):format(
+				n1, Since(times.whole), Since(times.asked)))
+			local arrows = Arrows()
+			if not arrows then
+				arrows = r:WaitFor("Stand where one of your quests' arrows is on the minimap's rim (its area off the minimap), then stop", {
+					check = function() return (Arrows()) end })
+			end
+			r:Log("quests: " .. tostring(arrows))
+			r:Log(("minimapDotNames %s (yours, kept for the first part), tracking on (ore/herb/treasure): %s"):format(
+				tostring(ns.db.minimapDotNames), tostring(ns.IsGatheringTrackingOn and ns.IsGatheringTrackingOn())))
+			-- The widths a dot is matched against now (as a live sweep gets them),
+			-- before anything here builds the whole list.
+			local function WidthsNow(label)
+				local list, current = ns.DotQuestWidthsNow()
+				local parts = {}
+				for i, each in ipairs(list or {}) do
+					if i <= 16 then parts[#parts + 1] = ("%s %.1f"):format(each.title, each.w) end
+				end
+				r:Log(("%s: quest widths in use %d, up to date %s: %s"):format(label, #(list or {}), tostring(current),
+					table.concat(parts, "; ")))
+			end
+			WidthsNow("before")
+			local titles = {}
+			for i = 1, C_QuestLog.GetNumQuestLogEntries() do
+				local info = C_QuestLog.GetInfo(i)
+				if info and not info.isHeader and info.title then
+					local w = ns.DotNameSize(info.title)
+					titles[#titles + 1] = ("%s %s"):format(info.title, w and ("%.1f"):format(w) or "?")
+				end
+			end
+			r:Log(("your quest log (%d), each title's width: %s"):format(#titles, table.concat(titles, "; ")))
+			-- 1. As you play: CineMode on, every reveal but Nearby Dots off, your
+			-- own names setting. Does the minimap fade, or does a dot hold it up?
+			r.cineAllowed = true
+			DotsRow(r, true)
+			for _, key in ipairs({ "minimapRevealTurnIns", "minimapRevealAreas", "minimapRevealIcons",
+				"minimapRevealMapPin", "minimapQuestGivers", "minimapQuestie", "minimapRevealOnPing", "minimapIndoors",
+				"minimapKeepQuest", "minimapKeepOre", "minimapKeepHerbs", "minimapKeepTreasure", "minimapKeepHumanoids",
+				"minimapKeepFish", "minimapKeepBeasts", "minimapKeepDemons", "minimapKeepUndead", "minimapKeepDragonkin",
+				"minimapKeepElementals", "minimapKeepGiants", "minimapKeepHidden" }) do
+				if ns.db[key] then r:Set(key, false) end
+			end
+			if (ns.db.minimapKeepZones or "") ~= "" then r:Set("minimapKeepZones", "") end
+			if not (ns.IsCineModeOn and ns.IsCineModeOn()) and _G.Cinematic_ToggleCineMode then
+				_G.Cinematic_ToggleCineMode()
+				r:Log("CineMode turned ON by the test")
+			end
+			local started, logged, byDot = GetTime(), -math.huge, nil
+			r:WaitFor("Hands off: watching the minimap 25 s, mouse over the open world", { handsOff = true, seconds = 25,
+				check = function()
+					local now = GetTime()
+					local okWhy, up, by, _, kind = pcall(ns.MinimapRevealWhy, now)
+					if okWhy and up and tostring(by):find("dot") then byDot = byDot or ("%s (%s)"):format(tostring(by), tostring(kind)) end
+					if now - logged >= 5 then
+						logged = now
+						r:Log(("%.0f s: alpha %.2f, up %s by %s (%s), sweep: %s"):format(now - started, Minimap:GetEffectiveAlpha(),
+							okWhy and tostring(up) or "error", tostring(by), tostring(kind),
+							tostring(ns.CursorSweepNoted and ns.CursorSweepNoted())))
+					end
+					return now - started >= 25
+				end })
+			WidthsNow("after 25 s")
+			r:Shot("the minimap with your quest's arrow on its rim", { behind = Minimap })
+			r:Verdict(byDot == nil, ("as you play: the minimap isn't held up by a dot with only quest arrows on it (by %s)"):format(
+				tostring(byDot)))
+			-- 2. One whole sweep each way (names on and off): every point's name
+			-- and how far from the middle, each width heard drawn line by line.
+			local DOT = ns.CURSOR_DOT_NAMES.dot
+			local RIM = 24 -- (NodeSweep.lua RIM_BAND: the old sweep's rim)
+			-- (Run q462a: a Redridge Mystic pulled you and the sweeps couldn't run.)
+			if InCombatLockdown() or UnitAffectingCombat("player") then
+				r:WaitFor("Out of the fight first: kill it or run off, then stand still", {
+					check = function() return not (InCombatLockdown() or UnitAffectingCombat("player")) end })
+			end
+			for _, names in ipairs({ true, false }) do
+				r:Set("minimapDotNames", names)
+				ns.dotQuestProbe = {}
+				local got
+				for try = 1, 8 do
+					got = nil
+					function ns.MapPinSweepDone(verdict, dots) ns.MapPinSweepDone = nil got = { verdict, dots } end
+					local ok, err = pcall(ns.CursorSweepTest, "mappin")
+					if not ok then
+						ns.MapPinSweepDone, ns.dotQuestProbe = nil, nil
+						return r:Fail("sweep error: " .. tostring(err))
+					end
+					r:WaitFor("Hands off: rest the mouse over the open world, don't move", { handsOff = true, seconds = 60,
+						check = function() return got end })
+					if got and got[2] and got[2].reach then break end
+					r:Log(("try %d: %s"):format(try, tostring(got and got[1])))
+					-- (Run q462a: "a sweep is running" ended it: the live sweep's turn.)
+					local said = tostring(got and got[1])
+					if not (said:find("can't now") or said:find("a sweep is running")) then break end
+					r:Sleep(1)
+				end
+				for _, line in ipairs(ns.dotQuestProbe) do r:Log("  drawn: " .. line) end
+				for _, w in ipairs(names and ns.dotQuestProbe.widths or {}) do
+					NearestQuestTexts(r, w)
+					-- (Run q462a: a dot 942.1 wide fit no quest (nearest 0.83 off,
+					-- NAME_FIT 0.5). A creature tracked (a druid's Track Humanoids)?
+					-- Every name near you measured: your target, mouseover, soft
+					-- targets, each plate.)
+					local seen, near = {}, {}
+					local function TryUnit(unit)
+						local name = UnitExists(unit) and UnitName(unit)
+						if type(name) ~= "string" or (issecretvalue and issecretvalue(name)) or seen[name] then return end
+						seen[name] = true
+						local okW, tw = pcall(ns.DotNameSize, name)
+						tw = okW and tw or nil
+						if tw then near[#near + 1] = { name = name, gap = math.min(math.abs(tw - w), math.abs(tw + 120 - w)), w = tw } end
+					end
+					for _, unit in ipairs({ "target", "mouseover", "softenemy", "softfriend", "focus" }) do TryUnit(unit) end
+					for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+						if plate.namePlateUnitToken then TryUnit(plate.namePlateUnitToken) end
+					end
+					table.sort(near, function(a, b) return a.gap < b.gap end)
+					local parts = {}
+					for i = 1, math.min(5, #near) do parts[i] = ("%s %.1f (gap %.2f)"):format(near[i].name, near[i].w, near[i].gap) end
+					r:Log(("  near %.1f, names around you (%d): %s"):format(w, #near, #parts > 0 and table.concat(parts, "; ") or "none"))
+				end
+				-- (What the minimap tracks: a creature kind's dots carry the creature's name.)
+				local tracking = {}
+				if C_Minimap and C_Minimap.GetNumTrackingTypes then
+					for i = 1, C_Minimap.GetNumTrackingTypes() do
+						local info = C_Minimap.GetTrackingInfo(i)
+						if type(info) == "table" and info.active then tracking[#tracking + 1] = tostring(info.name) end
+					end
+				end
+				r:Log("  tracking on: " .. (#tracking > 0 and table.concat(tracking, ", ") or "none read"))
+				ns.dotQuestProbe = nil
+				local dots = got and got[2]
+				if not (dots and dots.reach) then
+					r.cineAllowed = nil
+					return r:Skip("the test's own sweep didn't run: " .. tostring(got and got[1]))
+				end
+				local half = (Minimap:GetWidth() or 0) / 2
+				local by = {}
+				for _, point in ipairs(dots) do
+					local each = by[point.name] or { n = 0, rim = 0, lo = math.huge, hi = 0, at = {} }
+					by[point.name] = each
+					local d = point.x and math.sqrt(point.x ^ 2 + point.y ^ 2)
+					each.n = each.n + 1
+					if d then
+						if d >= half - RIM then each.rim = each.rim + 1 end
+						each.lo, each.hi = math.min(each.lo, d), math.max(each.hi, d)
+						if #each.at < 12 then each.at[#each.at + 1] = ("%.0f,%.0f"):format(point.x, point.y) end
+					end
+				end
+				local parts = {}
+				for name, each in pairs(by) do
+					parts[#parts + 1] = ("%s x%d (%d at the rim, %.0f to %.0f from the middle of %.0f; at %s)"):format(name,
+						each.n, each.rim, each.lo, each.hi, half, table.concat(each.at, " "))
+				end
+				table.sort(parts)
+				r:Log(("names %s: %s"):format(names and "on" or "off", #parts > 0 and table.concat(parts, "; ") or "nothing heard"))
+				local dot = by[DOT]
+				r:Verdict(not (dot and dot.rim > 0), ("names %s: nothing at the rim heard as %q (%d points there)"):format(
+					names and "on" or "off", DOT, dot and dot.rim or 0))
 			end
 			if ns.IsCineModeOn and ns.IsCineModeOn() and _G.Cinematic_ToggleCineMode then _G.Cinematic_ToggleCineMode() end
 			r.cineAllowed = nil

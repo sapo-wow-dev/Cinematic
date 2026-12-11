@@ -2609,6 +2609,11 @@ cursor.QUEST_MEASURES = 3
 local questWidthsReads, questWidthsFont -- (what questWidths was built for)
 local questBuild = { texts = {}, titles = {}, n = 0, at = 1, list = {}, count = 0 } -- (the one being built)
 local questWidthsAsked = false -- (a dot asked once this session: built ahead from then on)
+-- (warming: the build ahead's own call, not a dot's ask. questTimes: when a dot
+-- first asked and when the list was first whole, GetTime, for the questarrow
+-- step: whole before the first ask is the login build working.)
+local warming = false
+local questTimes = { loaded = GetTime() }
 local function Fighting()
 	return InCombatLockdown() or ns.Flag(UnitAffectingCombat("player"))
 end
@@ -2622,7 +2627,10 @@ end
 -- all: the whole list now, whatever it costs (/cine debug dotname's step).
 function cursor.QuestWidths(all)
 	local old = ns.perfOld and ns.perfOld.questWidths
-	if not all then questWidthsAsked = true end
+	if not (all or warming) and not questWidthsAsked then
+		questWidthsAsked = true
+		questTimes.asked = GetTime()
+	end
 	if not (old or all) and Fighting() then
 		if not QuestWidthsCurrent(questWidthsFont) and ns.profiling and ns.ProfileCount then
 			ns.ProfileCount("Minimap sweep: quest widths held (fight)")
@@ -2683,11 +2691,16 @@ function cursor.QuestWidths(all)
 	-- (After the sizes: NameSize may have just started over for a new font.)
 	questWidthsReads, questWidthsFont = questLogReads, FontKey()
 	build.reads = nil
+	questTimes.whole = questTimes.whole or GetTime()
 	return questWidths
 end
 -- Built ahead, a few texts a frame: a second after the log or group changed
--- (or a fight ended) and out of fights, once a dot has asked this session (a
--- player whose sweep never asks pays nothing). One timer at a time.
+-- (or a fight ended, or you logged in) and out of fights, where this client
+-- sweeps with the cursor or once a dot has asked this session. One timer at a time.
+-- (Till 2026-12-11 only once a dot had asked: after a login the list was
+-- empty for that first dot and the ones after it while it was built, so a
+-- quest's arrow on the minimap was "a dot on the minimap" and brought it up,
+-- the user's Why window; run q48af: "quest widths in use 0" at the start.)
 -- (Only while the sweep's settings are on: the Minimap page and Nearby Dots' own
 -- tick. Till 2026-12-10 one ask was enough, then built on every quest, group
 -- and zone event with the sweep off. The settings alone, not cursor.On's API
@@ -2697,15 +2710,24 @@ local function SweepWanted()
 	local db = ns.db
 	return db ~= nil and db.minimapNodesByCursor == true and ns.PageOn("handleMinimap") and true or false
 end
+local function WarmWanted()
+	return (questWidthsAsked or ns.CanCursorSweepMinimap()) and SweepWanted()
+end
 local function WarmStep()
 	warmPending = false
-	if not questWidthsAsked or not SweepWanted() or (ns.perfOld and ns.perfOld.questWidths) then return end
+	if not WarmWanted() or (ns.perfOld and ns.perfOld.questWidths) then return end
 	if Fighting() then return end -- (PLAYER_REGEN_ENABLED brings it back)
 	-- (Pending while it asks: the ask, the list not whole yet, would queue a
 	-- second timer beside this one's next step, one more chain a step: up to
 	-- 20 waiting on a 60-text log, checkup 2026-12-10, questwarmtimersmatrix.)
 	warmPending = true
-	cursor.QuestWidths()
+	warming = true
+	local ok, err = pcall(cursor.QuestWidths)
+	warming = false
+	if not ok then
+		warmPending = false
+		return ns.Log("nodes", "quest widths build ahead: " .. tostring(err))
+	end
 	if QuestWidthsCurrent(questWidthsFont) then
 		warmPending = false
 	else
@@ -2714,7 +2736,7 @@ local function WarmStep()
 end
 cursor.WARM_WAIT = 1 -- (seconds after the change: a kill's log updates come in a burst)
 WarmQuestWidths = function()
-	if warmPending or not questWidthsAsked or not SweepWanted() then return end
+	if warmPending or not WarmWanted() then return end
 	warmPending = true
 	C_Timer.After(cursor.WARM_WAIT, WarmStep)
 end
@@ -2813,6 +2835,12 @@ ns.DotQuest = function(result) return cursor.QuestDot(result) end
 ns.DotQuestLines = function(id) return table.concat(cursor.QuestLines(id), "|") end
 ns.DotQuestReset = function() listsChanged = true end
 ns.DotQuestWidths = function() return cursor.QuestWidths(true) end -- (whole, now: Dev/DotNameTest.lua)
+-- (Dev/DotNameTest.lua questarrow: the list in use, up to date, and whether a
+-- dot has asked yet, read without asking; and when (questTimes: loaded,
+-- asked, whole, GetTime).)
+ns.DotQuestWidthsState = function()
+	return #questWidths, QuestWidthsCurrent(questWidthsFont), questWidthsAsked, questTimes
+end
 -- (Tools/offline/dotquest.lua: the list in use, as a dot would get it now, and
 -- whether it's up to date.)
 ns.DotQuestWidthsNow = function()
@@ -3524,7 +3552,8 @@ function ns.CursorSweepTest(arg)
 					local list = found[name].list or {}
 					for i = 1, #list, 2 do
 						local x, y = list[i], list[i + 1]
-						points[#points + 1] = { name = name,
+						-- (x, y: minimap units from the middle, for the questarrow step's rim.)
+						points[#points + 1] = { name = name, x = x, y = y,
 							north = (sin * x + cos * y) * perUnit, west = (-cos * x + sin * y) * perUnit }
 					end
 				end
