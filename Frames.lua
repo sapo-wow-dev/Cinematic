@@ -6980,8 +6980,15 @@ do
 	resurrectWatcher:RegisterEvent("PLAYER_DEAD")
 	resurrectWatcher:RegisterEvent("PLAYER_ENTERING_WORLD")
 	resurrectWatcher:SetScript("OnEvent", function(_, event)
+		-- (PLAYER_DEAD is a death whatever the read says: a secret or lagging read
+		-- left the Calm Timer shut after the resurrect. Checkup 2026-12-11, card
+		-- Tools/audits/2026-12-11-resurrect-dead-event.md. One read fewer there.)
+		if event == "PLAYER_DEAD" then
+			died = true
+			return
+		end
 		local dead = ns.Flag(UnitIsDeadOrGhost("player"))
-		if event == "PLAYER_DEAD" or event == "PLAYER_ENTERING_WORLD" then
+		if event == "PLAYER_ENTERING_WORLD" then
 			died = died or dead or false
 		elseif not dead and died then
 			died = false
