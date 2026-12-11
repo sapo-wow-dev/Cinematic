@@ -570,6 +570,14 @@ function ns.BuildShoulderCalibrateTab(host, kit)
 		if line and ns.ShowCameraShare then ns.ShowCameraShare(line, L["Your Shoulder Cam measurements"]) end
 	end)
 	kit.Tooltip(share, L["Your measurements on one line: copy it and paste it to us on Discord or GitHub."])
+	-- (Follow strength: a calibration of where you are on screen, so here, by the
+	-- measuring: on the Follow HUD tab till mock C, the user 2026-12-11. Above Your
+	-- forms, whose rows grow as forms are measured.)
+	stack:Header(host, L["Frames follow you"])
+	local strength = stack:Add(kit.Slider(host, "shoulderCamFramesStrength", L["Follow strength"], 0, 200, 5,
+		"%d%%", 100, function() if ns.ShoulderFollowWake then ns.ShoulderFollowWake() end end), "slider")
+	kit.Tooltip(strength, L["How far the frames slide; adjust it if they land short of you or past you."])
+	kit.GreyUnless(strength, function() return ns.PageSetting("shoulderCam") and ns.GetDB().shoulderCamFrames end)
 
 	stack:Header(host, L["Your forms"])
 	-- (A table: who, form, size, how sure, its own Horizontal and Vertical

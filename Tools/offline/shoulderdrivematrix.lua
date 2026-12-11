@@ -193,6 +193,7 @@ local function Setup(follow)
 	db.shoulderCamTargetTurn, db.shoulderCamTargetTurnAlways = true, true
 	db.shoulderCamFrames, db.shoulderCamFollowCast, db.shoulderCamFramesHeight = follow, true, 0
 	db.shoulderCamFramesStrength, db.shoulderCamBackAfter = 1, 0
+	db.shoulderCamFollowCastAcross = 0
 	cast:ClearAllPoints()
 	cast:SetPoint("CENTER", UIParent, "CENTER", 0, -200)
 	wow.Fire("PLAYER_TARGET_CHANGED")
@@ -216,6 +217,14 @@ local CHANGES = {
 	enemy = function()
 		target = "enemy"
 		wow.Fire("PLAYER_TARGET_CHANGED")
+	end,
+	-- (A Follow HUD row's own Left/right changed, as its slider or a test's r:Set does:
+	-- no event, the driver resting. Run qcba4, 2026-12-11: nothing moved in 4 s.)
+	setting = function() db.shoulderCamFollowCastAcross = 50 end,
+	-- (The same through the row's slider, which wakes the follower: ns.ShoulderFollowWake.)
+	slider = function()
+		db.shoulderCamFollowCastAcross = 50
+		ns.ShoulderFollowWake()
 	end,
 	editmode = function()
 		editOpen = true
@@ -257,7 +266,7 @@ Matrix.Run({
 	name = "shoulder-drive",
 	fixed = { client = client },
 	dims = { { "change", { "still", "zoom", "swap", "self", "outsideevent", "outsidesilent", "talk", "enemy",
-		"editmode" } }, { "frames", { "follow", "none" } } },
+		"editmode", "setting", "slider" } }, { "frames", { "follow", "none" } } },
 	cell = Cell,
 	-- (Every cell as the two loops before 2026-12-02 gave it, read and found
 	-- right: the offset holds or glides, the turns glide in and back, the cast
@@ -290,6 +299,13 @@ Matrix.Run({
 		{ "change=enemy frames=none", "1:1.50/0.00/0.00/0 2:1.50/0.00/0.00/0 5:1.50/0.00/0.00/0 15:1.50/0.00/0.01/0 30:1.50/0.00/0.04/0 60:1.50/0.00/0.13/0 120:1.50/0.00/0.37/0 240:1.50/0.00/0.50/0 480:1.50/0.00/0.00/0" },
 		{ "change=editmode frames=follow", "1:1.50/0.00/0.00/0 2:1.50/0.00/0.00/0 5:1.50/0.00/0.00/0 15:1.50/0.00/0.00/0 30:1.50/0.00/0.00/0 60:1.50/0.00/0.00/-36 120:1.50/0.00/0.00/-180 240:1.50/0.00/0.00/-180 480:1.50/0.00/0.00/-180" },
 		{ "change=editmode frames=none", "1:1.50/0.00/0.00/0 2:1.50/0.00/0.00/0 5:1.50/0.00/0.00/0 15:1.50/0.00/0.00/0 30:1.50/0.00/0.00/0 60:1.50/0.00/0.00/0 120:1.50/0.00/0.00/0 240:1.50/0.00/0.00/0 480:1.50/0.00/0.00/0" },
+		-- (2026-12-11: a row's Left/right +50 set with no wake is taken up at the resting
+		-- driver's next look (by frame 60 here; in game run qcba4 saw none in 4 s, not
+		-- known why: its DRIVE lines next run); through the slider, the next frame.)
+		{ "change=setting frames=follow", "1:1.50/0.00/0.00/-180 2:1.50/0.00/0.00/-180 5:1.50/0.00/0.00/-180 15:1.50/0.00/0.00/-180 30:1.50/0.00/0.00/-180 60:1.50/0.00/0.00/-130 120:1.50/0.00/0.00/-130 240:1.50/0.00/0.00/-130 480:1.50/0.00/0.00/-130" },
+		{ "change=setting frames=none", "1:1.50/0.00/0.00/0 2:1.50/0.00/0.00/0 5:1.50/0.00/0.00/0 15:1.50/0.00/0.00/0 30:1.50/0.00/0.00/0 60:1.50/0.00/0.00/0 120:1.50/0.00/0.00/0 240:1.50/0.00/0.00/0 480:1.50/0.00/0.00/0" },
+		{ "change=slider frames=follow", "1:1.50/0.00/0.00/-130 2:1.50/0.00/0.00/-130 5:1.50/0.00/0.00/-130 15:1.50/0.00/0.00/-130 30:1.50/0.00/0.00/-130 60:1.50/0.00/0.00/-130 120:1.50/0.00/0.00/-130 240:1.50/0.00/0.00/-130 480:1.50/0.00/0.00/-130" },
+		{ "change=slider frames=none", "1:1.50/0.00/0.00/0 2:1.50/0.00/0.00/0 5:1.50/0.00/0.00/0 15:1.50/0.00/0.00/0 30:1.50/0.00/0.00/0 60:1.50/0.00/0.00/0 120:1.50/0.00/0.00/0 240:1.50/0.00/0.00/0 480:1.50/0.00/0.00/0" },
 	},
 })
 

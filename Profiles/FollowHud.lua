@@ -237,10 +237,12 @@ local PIECE_TEXT = {
 	portraits = { "Portraits each side", "Your player and target frames each side of the stack (with the player " ..
 		"frame picked above, the target frame alone). They don't slide with you: the game locks them in fights." },
 	prdOn = { "Personal Resource Display on", "Turns on the game's Personal Resource Display, the stack's root." },
-	fights = { "Up in fights", "Your health and power (picked above) come up in fights, and stay up while your " ..
+	-- (Under "Shows up" since mock C, the user 2026-12-11: "Up in fights", "Up with an
+	-- enemy targeted" and "Hide portrait while it's up" before.)
+	fights = { "In fights", "Your health and power (picked above) come up in fights, and stay up while your " ..
 		"health or power isn't full with the player frame picked." },
-	enemy = { "Up with an enemy targeted", "Your health and power (picked above) come up with an enemy targeted." },
-	noPortrait = { "Hide portrait while it's up", "Your portrait stays down in fights and with an enemy targeted, " ..
+	enemy = { "With an enemy targeted", "Your health and power (picked above) come up with an enemy targeted." },
+	noPortrait = { "Portrait hidden while they're up", "Your portrait stays down in fights and with an enemy targeted, " ..
 		"and the Personal Resource Display stays up while your health or power isn't full." },
 }
 
@@ -256,16 +258,17 @@ function ns.BuildFollowHudSetup(parent, stack, kit)
 		return wanted
 	end
 	-- (Its header with a "?" holding what it does, and where it stands beside them.)
-	local header = stack:Header(parent, L["Set Up"])
+	-- (Mock C, the user 2026-12-11: named for what it makes, its picks first under
+	-- headings, its buttons after them.)
+	local header = stack:Header(parent, L["Follow HUD layout"])
 	stack:Help(parent, L["Puts the frames that follow you on this profile; Undo takes them off again."])
 	local status = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	status:SetJustifyH("LEFT")
 	status:SetPoint("LEFT", header, "RIGHT", 32, 0)
 
-	-- (The buttons on one row.)
+	-- (The buttons on one row, under the pieces: added to the stack after them.)
 	local row = CreateFrame("Frame", nil, parent)
 	row:SetSize(1, 24)
-	stack:Add(row, "label")
 	local pieces -- (the box the pieces sit in, below)
 	local function Button(label, tip, onClick)
 		local button = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
@@ -335,7 +338,13 @@ function ns.BuildFollowHudSetup(parent, stack, kit)
 	for _, piece in ipairs(SETTING_PIECES) do
 		if not AUTO_PIECES[piece.key] then table.insert(columns[2], piece.key) end
 	end
-	local ROW_H, COLUMN_X, TOP = 28, 280, -32
+	local ROW_H, COLUMN_X, TOP = 28, 280, -54
+	-- (Each column named: what goes in the layout, when it comes up.)
+	for c, text in ipairs({ L["In the layout"], L["Shows up"] }) do
+		local heading = pieces:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+		heading:SetPoint("TOPLEFT", pieces, "TOPLEFT", (c - 1) * COLUMN_X, TOP + 18)
+		heading:SetText(text)
+	end
 	local rows = 0
 	for c, column in ipairs(columns) do
 		for r, piece in ipairs(column) do
@@ -358,6 +367,7 @@ function ns.BuildFollowHudSetup(parent, stack, kit)
 		end
 	end
 	local OPEN_H = -TOP + rows * ROW_H - 4
+	stack:Add(row, "label")
 
 	row.Refresh = function()
 		local picks = ns.FollowHudPicks()

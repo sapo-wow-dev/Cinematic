@@ -3011,7 +3011,7 @@ ns.TestKit.Define({
 			-- before 78df936d, the user 2026-12-10 (checkup). Offline: no cast to wait for, the
 			-- step never ended; shoulderfollowmatrix's prd-cast-gate covers it there.)
 			if ns.noRealLayout then return r:Skip("offline: no spell to cast") end
-			if not ns.isRetail then return r:Skip("retail only: here the PRD lines up under the cast bar at once") end
+			if not ns.isRetail then return r:Skip("retail only: the cast bar placed late is retail's") end
 			local w = Window()
 			if not (w and w:IsShown()) then w = OpenWindow(r) if not w then return end end
 			if W().Page() ~= 1 then W().ShowPage(1) end
@@ -3042,8 +3042,8 @@ ns.TestKit.Define({
 				r:Log(when .. ": " .. Frame("PersonalResourceDisplayFrame"))
 				r:Log(when .. ": " .. Frame("PlayerCastingBarFrame"))
 				if ns.ShoulderFollowDebug then
-					local lines, shift, align = ns.ShoulderFollowDebug()
-					r:Log(("%s: follower shift %.1f align %.2f, %d followed"):format(when, shift or 0, align or 0, #lines))
+					local lines, shift, mirror = ns.ShoulderFollowDebug()
+					r:Log(("%s: follower shift %.1f mirror %.2f, %d followed"):format(when, shift or 0, mirror or 0, #lines))
 					for _, line in ipairs(lines) do r:Log(when .. ":   " .. line) end
 				end
 			end
@@ -3096,8 +3096,11 @@ ns.TestKit.Define({
 			r:Verdict(homeX ~= nil and before ~= nil and slide ~= nil and math.abs(before - (homeX + slide)) < 20,
 				("before a cast: the PRD at its own place slid with you (%s, want %s)"):format(tostring(before),
 				tostring(homeX and slide and homeX + slide)))
-			r:Verdict(after ~= nil and barX ~= nil and math.abs(after - barX) < 20,
-				("after a cast: the PRD under the cast bar (%s, the bar %s)"):format(tostring(after), tostring(barX)))
+			-- (After: still its own place, not under the bar: the user 2026-12-11, each frame
+			-- from its own place. Till then it lined up under the bar.)
+			r:Verdict(after ~= nil and before ~= nil and math.abs(after - before) < 20,
+				("after a cast: the PRD still on its own place (%s, before %s; the bar %s)"):format(tostring(after),
+				tostring(before), tostring(barX)))
 			-- (Back as you had them.)
 			w = OpenWindow(r)
 			if w then

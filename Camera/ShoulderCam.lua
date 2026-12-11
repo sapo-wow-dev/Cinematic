@@ -4401,11 +4401,23 @@ local followShift = 0      -- the slide now (UIParent units, + right), easing to
 -- together, each with its own on top (<key>Height), while the camera's over
 -- your shoulder; share eases 0 to 1 and back with it. A frame riding along on
 -- another gets only its own (the one it rides on brings the rest).
--- (align: the PRD lined up with the cast bar, 0-1, eased: on while Frames
--- follow you is, paused too: user, 2026-11-15, "it's switching back" on a mount.)
+-- Each frame also has its own Left/right (<key>Across, UI units, + right on the
+-- right shoulder): mirrored with the side (mirror, -1 left to 1 right, eased
+-- as the camera swaps), so a layout holds on both shoulders (user, 2026-12-11).
+-- Every frame goes from its own place, never another's (user, 2026-12-11:
+-- "all elements should be based off a default anchor point not each other"):
+-- one riding on another gets that one's own Height and Left/right taken back
+-- off (ridesOn), and the PRD no longer lines up under the cast bar (it did
+-- from 2026-11-15).
 -- (tilt: Vertical offset's drop, UI units, eased to drive.tilt.Lift; with
 -- the master height, so on the frames that move, not those riding along.)
-local followLift = { share = 0, align = 0, tilt = 0 }
+local followLift = { share = 0, tilt = 0, mirror = 1 }
+-- (Each group's own setting names, made once: a look read them by joining
+-- strings, a frame each.)
+local HEIGHT_KEY, ACROSS_KEY = {}, {}
+for _, group in ipairs(FOLLOW_GROUPS) do
+	HEIGHT_KEY[group.key], ACROSS_KEY[group.key] = group.key .. "Height", group.key .. "Across"
+end
 -- Resting while steady: with every frame at its place, nothing easing and the
 -- camera's offset, zoom and your target as the last full look saw them, the
 -- follower looks again only REST_LOOK apart (settings, your model's size). A
@@ -4615,18 +4627,25 @@ end
 -- along with another of ours that moves.
 -- (Kept for the look too, with hangsSeen: the cast bar's asked twice.)
 local moverSeen = {}
+-- (ridesOn: the picked frame this one is carried by when that one is moved,
+-- for its own Height and Left/right to be taken back off; false: none. Kept
+-- with moverSeen, set by Mover.)
+local ridesOn = {}
 local function Mover(frame)
 	local seen = moverSeen[frame]
 	if seen ~= nil then return seen end
 	local hangs = Hangs(frame)
+	local rides = false
 	if hangs == "plate" then
 		seen = false
 	elseif hangs then
-		seen = not (Hangs(hangs) ~= "plate" and HasPoints(hangs))
+		local placed = HasPoints(hangs)
+		seen = not (Hangs(hangs) ~= "plate" and placed)
+		if placed then rides = hangs end
 	else
 		seen = true
 	end
-	moverSeen[frame] = seen
+	moverSeen[frame], ridesOn[frame] = seen, rides
 	return seen
 end
 -- Whether the frame goes down with Vertical offset's drop: moved itself or
@@ -4682,7 +4701,7 @@ local function PutBack(keep)
 			followed[frame] = nil
 		end
 	end
-	if not keep then followShift, followLift.share, followLift.align, followLift.tilt = 0, 0, 0, 0 end
+	if not keep then followShift, followLift.share, followLift.tilt = 0, 0, 0 end
 end
 
 -- How wide the view is: the tangent of half the field of view across the
@@ -4755,15 +4774,6 @@ function ns.ShoulderYouShift()
 	return math.max(-most, math.min(most, shift))
 end
 
-local CAST_BAR_NAMES ={ "PlayerCastingBarFrame", "CastingBarFrame", "GamepadPlayerCastingBarFrame" }
-local CAST_BAR_SET = {}
-for _, name in ipairs(CAST_BAR_NAMES) do CAST_BAR_SET[name] = true end
--- A cast bar seen shown since the load: only then is its place the game's.
--- Retail's sits at UIParent's top left (0, 0) till your first cast puts it on
--- the bottom container; the PRD lined up under that went to the screen's left
--- edge (run qe142, the user 2026-12-10). Till then the PRD slides alone.
--- Cost: one IsShown a look per cast bar until it's been seen, none after.
-local castShown = setmetatable({}, { __mode = "k" })
 -- The frames' part of the driver (below), a frame at a time: its own update
 -- loop till 2026-12-02. (Timed: 2026-11-28 profiler audit; a part of the
 -- driver's time since. /cine debug perf 9 times it alone: ns.ShoulderFollowStep.)
@@ -4805,6 +4815,17 @@ local FollowStep = ns.Profiled("Shoulder Cam follower", function(_, elapsed)
 	followLift.tilt = followLift.tilt + (tiltTo - followLift.tilt) * math.min(1, elapsed * FOLLOW_EASE)
 	if math.abs(tiltTo - followLift.tilt) < 0.25 then followLift.tilt = tiltTo end
 	local master = (db and db.shoulderCamFramesHeight or 0) + followLift.tilt
+	-- (Left/right's mirror: the side as the camera's swap has it (sideNow,
+	-- eased as SideFactor eases it), else the side set; at once while nothing's out.)
+	local mirror = ((demo and demo.side) or (db and db.shoulderCamSide)) == "left" and -1 or 1
+	if sideNow and followLift.share > 0 then
+		local p = (math.max(-1, math.min(1, sideNow)) + 1) / 2
+		mirror = 2 * p * p * (3 - 2 * p) - 1
+	end
+	followLift.mirror = mirror
+	-- (All frames' Left/right, mirrored and eased in as the heights are: on the
+	-- frames that move, as the master height, not those riding along.)
+	local masterAcross = (db and db.shoulderCamFramesAcross or 0) * mirror * followLift.share
 	PickFollows()
 	-- (What hangs on what, and which move: kept from the last look unless a
 	-- hook saw a frame of theirs moved, or the picks changed: looking on hooks.)
@@ -4812,31 +4833,10 @@ local FollowStep = ns.Profiled("Shoulder Cam follower", function(_, elapsed)
 		followRest.rewalk = false
 		for frame in pairs(hangsSeen) do hangsSeen[frame] = nil end
 		for frame in pairs(moverSeen) do moverSeen[frame] = nil end
+		for frame in pairs(ridesOn) do ridesOn[frame] = nil end
 	end
 	-- (No longer picked: back on its place.)
 	PutBack(FOLLOWS)
-	-- The cast bar's own place across (moved by itself, not riding on the
-	-- PRD): the PRD lines up under it, wherever the layout has the PRD
-	-- across (retail's own layout: 410 UI units to the left, 2026-11-15:
-	-- "it should be in line with the cast bar"). Kept while Frames follow
-	-- you is on, the camera behind you too (followLift.align).
-	local alignTo = db and ShoulderOn() and db.shoulderCamFrames and 1 or 0
-	followLift.align = followLift.align + (alignTo - followLift.align) * math.min(1, elapsed * FOLLOW_EASE)
-	if math.abs(alignTo - followLift.align) < 0.01 then followLift.align = alignTo end
-	local castX
-	if FOLLOWS.PlayerCastingBarFrame or FOLLOWS.CastingBarFrame then
-		for _, name in ipairs(CAST_BAR_NAMES) do
-			local bar = _G[name]
-			local barEntry = type(bar) == "table" and followed[bar]
-			-- (Retail only waits for a cast: its bar sits at the screen's top left till the
-			-- first, run qe142. Elsewhere as before 78df936d: no such spot seen, and a wait
-			-- there made the PRD jump in one step at the first cast. Checkup 2026-12-10.)
-			if barEntry and barEntry.homeX and (castShown[bar] or not ns.isRetail) and Mover(bar) then
-				castX = barEntry.homeX
-				break
-			end
-		end
-	end
 	for name, key in pairs(FOLLOWS) do
 		local frame = _G[name]
 		if type(frame) == "table" and frame.GetPoint then
@@ -4863,25 +4863,24 @@ local FollowStep = ns.Profiled("Shoulder Cam follower", function(_, elapsed)
 					followRest.rewalk = true
 				end
 			end
-			-- (A cast bar shown: placed by the game, its points read above;
-			-- the PRD lines up under it from the next look. castShown.)
-			if not castShown[frame] and CAST_BAR_SET[name] and frame.IsShown and ns.Flag(frame:IsShown()) then
-				castShown[frame] = true
-				followRest.moved = true -- (a look next frame, not REST_LOOK on)
-			end
-			-- (Riding along with another, or on a plate: only its own height;
-			-- none: back on its own place, kept till it can go if protected in a fight.)
+			-- (Riding along with another, or on a plate: only its own Height and
+			-- Left/right, less the one it rides on's (ridesOn: each from its own
+			-- place); none: back on its own place, kept till it can go if protected in a fight.)
 			local mover = Mover(frame)
-			local own = db and db[key .. "Height"] or 0
-			local shift = mover and followShift or 0
-			if mover and castX and key == "shoulderCamFollowPRD" and entry and entry.homeX then
-				shift = shift + (castX - entry.homeX) * followLift.align
+			local up = db and db[HEIGHT_KEY[key]] or 0
+			local across = db and db[ACROSS_KEY[key]] or 0
+			local carrier = ridesOn[frame]
+			local carrierKey = carrier and FOLLOWS[NameOf(carrier)]
+			if carrierKey then
+				up = up - (db[HEIGHT_KEY[carrierKey]] or 0)
+				across = across - (db[ACROSS_KEY[carrierKey]] or 0)
 			end
-			local lift = ((mover and master or 0) + own) * followLift.share
+			local shift = (mover and followShift + masterAcross or 0) + across * mirror * followLift.share
+			local lift = ((mover and master or 0) + up) * followLift.share
 			-- (Kept while home: forgotten, it was read afresh into a new entry
 			-- every frame, a swing timer riding on another, 2026-11-30. PutBack
 			-- lets it go once it's no longer picked, or all stop.)
-			if entry and not mover and math.abs(lift) < 0.5 then
+			if entry and not mover and math.abs(lift) < 0.5 and math.abs(shift) < 0.5 then
 				if not Home(entry) then Place(frame, entry, 0, 0) placed = true end
 				entry = nil
 			end
@@ -4894,14 +4893,18 @@ local FollowStep = ns.Profiled("Shoulder Cam follower", function(_, elapsed)
 	-- (Steady: every frame at its place, nothing easing, the target where it
 	-- was last look. Rest till REST_LOOK, or till something changes.)
 	followRest.steady = not placed and target == followShift and followLift.share == over
-		and followLift.align == alignTo and followLift.tilt == tiltTo and followRest.target ~= nil and math.abs(target - followRest.target) < 0.01
+		and followLift.tilt == tiltTo and followRest.target ~= nil and math.abs(target - followRest.target) < 0.01
 	followRest.target = target
 	if followRest.steady then
 		followRest.Note()
 		followRest.nextLook = GetTime() + followRest.REST_LOOK
 	end
 	-- (Back home and nothing more wanted: stop; not while one is still out.)
-	if target == 0 and followShift == 0 and followLift.share == 0 and followLift.align == 0 then
+	-- (Not while Frames follow you is on: only ApplyShoulderCam wakes it again,
+	-- so stopped behind you it stayed stopped once back over your shoulder. The
+	-- PRD's line-up kept it awake till 2026-12-11; resting costs a look in 0.25 s.)
+	local wanted = db and ShoulderOn() and db.shoulderCamFrames
+	if not wanted and target == 0 and followShift == 0 and followLift.share == 0 then
 		PutBack()
 		if not next(followed) then
 			drive.follow = false
@@ -4926,7 +4929,7 @@ function ns.ShoulderFollowDebug()
 			tostring(CenterX(frame) and ("%.1f"):format(CenterX(frame))))
 	end
 	table.sort(lines)
-	return lines, followShift, followLift.align
+	return lines, followShift, followLift.mirror
 end
 -- (Frames moved by Frames follow you now: the hover probe's boxes can't be
 -- trusted while they are, Frames.lua's ns.HoverProbe. Resting at their
@@ -5175,8 +5178,18 @@ end
 -- (How the driver is now, for /cine debug perf 12 and the offline tests.)
 function ns.ShoulderDriveState()
 	-- (shown: on, its frame shown or resting on its timer; asleep: the latter.)
+	-- (dueAt, nextLook, steady, restLooked: the rest timer's next look and the
+	-- follower's, for run qcba4's stall (4 s with no look after r:Set, 2026-12-11).)
 	return { offset = drive.offset, follow = drive.follow, resting = drive.resting,
-		shown = poller:IsShown() or drive.asleep, asleep = drive.asleep }
+		shown = poller:IsShown() or drive.asleep, asleep = drive.asleep, dueAt = drive.dueAt, now = GetTime(),
+		nextLook = followRest.nextLook, steady = followRest.steady, restLooked = drive.restLooked,
+		zoomSame = drive.zoom == (GetCameraZoom and GetCameraZoom() or 8), padOn = drive.padOn }
+end
+-- (A Follow HUD slider moved: the frames' look on the next frame, as a hook's
+-- move does, not at the resting driver's next look. Cost: a drag step only.)
+function ns.ShoulderFollowWake()
+	followRest.moved = true
+	ns.ShoulderRestWake()
 end
 -- (Resting this frame, no table made: /cine debug perf 16 reads it each frame.)
 function ns.ShoulderDriveResting() return drive.resting and (poller:IsShown() or drive.asleep) end
@@ -5207,7 +5220,8 @@ do
 		local db = ns.db
 		if not (db and db.shoulderCamFrames and db.shoulderCamFollowCombatText) or EditModeOpen() then return 0, 0 end
 		local lift = ((db.shoulderCamFramesHeight or 0) + (db.shoulderCamFollowCombatTextHeight or 0)) * followLift.share
-		return followShift, lift
+		local across = (db.shoulderCamFramesAcross or 0) + (db.shoulderCamFollowCombatTextAcross or 0)
+		return followShift + across * followLift.mirror * followLift.share, lift
 	end
 	local function Secret(v) return issecretvalue and issecretvalue(v) end
 	local function AnchorName(to)
@@ -5597,6 +5611,7 @@ function ns.CreateShoulderCamPanel(kit)
 			apply = ns.ApplyShoulderCam },
 	}, L["Shoulder Cam"])
 	stack:Continue(lastRow, "label")
+
 	-- (Horizontal offset: Side on screen till 2026-12-09, Spot before that;
 	-- Vertical offset: Height on screen. The settings keep their names.)
 	-- Each applies as it's dragged (ns.ApplyShoulderCam: the driver woken, the
@@ -5619,6 +5634,14 @@ function ns.CreateShoulderCamPanel(kit)
 		OffsetChanged), "slider")
 	kit.Tooltip(heightSlider, L["Tilts the camera so you sit lower on the screen and see more of the sky ahead. Strongest zoomed out."])
 	kit.GreyUnless(heightSlider, IfOn)
+	-- (The floor for Vertical offset's drop, drive.tilt.Room: the user, 2026-12-10.
+	-- Under it, indented, since mock C (the user, 2026-12-11): on the Follow HUD tab
+	-- till then, where what it bounds wasn't.)
+	local floor = stack:Add(kit.Slider(content, "shoulderCamFramesFloor", L["Lowest point"], -100, 400, 5, "%+d", nil,
+		function() if ns.ShoulderFollowWake then ns.ShoulderFollowWake() end end),
+		"slider", 16)
+	kit.Tooltip(floor, L["How low the frames that follow you can go as Vertical offset sits you lower: this far above the top of your action bars."])
+	kit.GreyUnless(floor, function() return IfOn() and ns.GetDB().shoulderCamFrames end)
 	-- (One tick for the side, user 2026-11-15: ticked over the left shoulder.)
 	local left = kit.Check(content, "shoulderCamSide", L["Left shoulder"],
 		L["Puts the camera over your left shoulder instead of your right."], function(value)
@@ -5890,21 +5913,56 @@ function ns.CreateShoulderCamPanel(kit)
 		shoulderCamFollowLossOfControl = L["Loss of control"],
 		shoulderCamFollowCombatText = L["Floating combat text"],
 	}
-	local height = fstack:Add(kit.Slider(frames, "shoulderCamFramesHeight", L["Height (all)"], -200, 200, 5, "%+d"),
-		"slider")
-	kit.Tooltip(height, L["Raises or lowers all the ticked frames while the camera is over your shoulder."])
-	kit.GreyUnless(height, IfFollow)
-	-- (Its own line under Height (all), each with its name: user, 2026-11-15.)
-	local strength = fstack:Add(kit.Slider(frames, "shoulderCamFramesStrength", L["Follow strength"], 0, 200, 5,
-		"%d%%", 100), "slider")
-	kit.Tooltip(strength, L["How far the frames slide; adjust it if they land short of you or past you."])
-	kit.GreyUnless(strength, IfFollow)
-	-- (The floor for Vertical offset's drop, drive.tilt.Room: the user, 2026-12-10.)
-	local floor = fstack:Add(kit.Slider(frames, "shoulderCamFramesFloor", L["Lowest point"], -100, 400, 5, "%+d"),
-		"slider")
-	kit.Tooltip(floor, L["How low the frames can go as Vertical offset sits you lower: this far above the top of your action bars."])
-	kit.GreyUnless(floor, IfFollow)
-	local OWN_TIP = L["This frame's own height, added to Height (all)."]
+	-- (Greyed till Turn to enemy's on: why, beside it. Mock C, the user 2026-12-11.)
+	local turnWhy = CreateFrame("Frame", nil, frames)
+	turnWhy:SetSize(1, 1)
+	turnWhy:SetPoint("LEFT", turnFollow, "LEFT", 250, 0)
+	local turnWhyText = turnWhy:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+	turnWhyText:SetPoint("LEFT")
+	turnWhyText:SetText(L["Needs Turn to enemy (Turning tab)"])
+	turnWhy.Refresh = function() turnWhy:SetShown(not ns.GetDB().shoulderCamTargetTurn) end
+	kit.AddControl(turnWhy)
+	-- One table (mock C, the user 2026-12-11): Frame | Up/down | Left/right; its
+	-- first row All frames (Height (all) and its Left/right), each frame's own
+	-- on top. (Follow strength went to the Calibrate tab, Lowest point under
+	-- Vertical offset on the Shoulder Cam tab, the same day.)
+	local OWN_TIP = L["This frame's own height, added to All frames."]
+	local ACROSS_TIP = L["This frame's own place left or right, added to All frames. It flips when you swap shoulders."]
+	local UP_X, ACROSS_X, OWN_W, NAME_X = 250, 430, 120, 42
+	local head = CreateFrame("Frame", nil, frames)
+	head:SetSize(ACROSS_X + OWN_W + 16, 14)
+	fstack:Add(head, "label")
+	local frameHead = head:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+	frameHead:SetPoint("BOTTOMLEFT", head, "BOTTOMLEFT", NAME_X, 0)
+	frameHead:SetText(L["Frame"])
+	for _, column in ipairs({ { UP_X, L["Up/down"] }, { ACROSS_X, L["Left/right"] } }) do
+		local text = head:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+		text:SetPoint("BOTTOM", head, "BOTTOMLEFT", 16 + column[1] + OWN_W / 2, 0)
+		text:SetText(column[2])
+	end
+	-- (at: the row's frame and how far its left is from a tick row's.)
+	local function OwnSlider(at, shift, settingKey, x, tip, least, most, IfUsable)
+		local own = kit.Slider(frames, settingKey, "", least, most, 5, "%+d", nil, ns.ShoulderFollowWake)
+		own:SetWidth(OWN_W)
+		own:SetPoint("LEFT", at, "LEFT", shift + x, 0)
+		own.title:ClearAllPoints()
+		own.title:SetPoint("LEFT", own, "RIGHT", 8, 0)
+		kit.Tooltip(own, tip)
+		kit.GreyUnless(own, IfUsable)
+		return own
+	end
+	local allRow = CreateFrame("Frame", nil, frames)
+	allRow:SetSize(ACROSS_X + OWN_W + 16, 22)
+	fstack:Add(allRow, "label")
+	local allName = allRow:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	allName:SetPoint("LEFT", allRow, "LEFT", NAME_X, 0)
+	allName:SetText(L["All frames"])
+	-- (14: a label row sits 14 left of a tick row; Menu Lab had 16 two past the rows'.)
+	OwnSlider(allRow, 14, "shoulderCamFramesHeight", UP_X,
+		L["Raises or lowers all the ticked frames while the camera is over your shoulder."], -200, 200, IfFollow)
+	OwnSlider(allRow, 14, "shoulderCamFramesAcross", ACROSS_X,
+		L["Moves all the ticked frames left or right while the camera is over your shoulder. It flips when you swap shoulders."],
+		-200, 200, IfFollow)
 	-- (Which rows: RowShown, above the body.)
 	for _, group in ipairs(FOLLOW_GROUPS) do
 		local key = group.key
@@ -5915,15 +5973,11 @@ function ns.CreateShoulderCamPanel(kit)
 				kit.Refresh() -- (its height slider greys out or back)
 			end)), "check", 16)
 		kit.GreyUnless(check, IfFollow)
-		-- (Its own height, on its row: the value to the slider's right.)
+		-- (Its own height and Left/right, on its row: each value to its slider's right.)
 		-- (±300 since 2026-11-25, ±100 before: the user, Range hint at +100 still sat low.)
-		local own = kit.Slider(frames, key .. "Height", "", -300, 300, 5, "%+d")
-		own:SetWidth(120)
-		own:SetPoint("LEFT", check, "LEFT", 250, 0)
-		own.title:ClearAllPoints()
-		own.title:SetPoint("LEFT", own, "RIGHT", 8, 0)
-		kit.Tooltip(own, OWN_TIP)
-		kit.GreyUnless(own, function() return IfFollow() and ns.GetDB()[key] end)
+		local function IfRow() return IfFollow() and ns.GetDB()[key] end
+		OwnSlider(check, 0, HEIGHT_KEY[key], UP_X, OWN_TIP, -300, 300, IfRow)
+		OwnSlider(check, 0, ACROSS_KEY[key], ACROSS_X, ACROSS_TIP, -300, 300, IfRow)
 		end
 	end
 

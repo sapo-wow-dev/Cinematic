@@ -10288,7 +10288,9 @@ if ns.TestKit then
 		settings = { "shoulderCam", "shoulderCamAlways", "shoulderCamSpot", "shoulderCamHeight", "shoulderCamSide",
 			"shoulderCamSpotFar", "shoulderCamForms", "shoulderCalibrations", "shoulderCamScales",
 			"shoulderCamAllowAFK", "idleOrbitDelay", "eventStillCamera", "shoulderCamFrames", "shoulderCamFollowCast",
-			"shoulderCamFramesHeight", "shoulderCamFramesStrength", "shoulderCamFramesFloor" },
+			"shoulderCamFramesHeight", "shoulderCamFramesStrength", "shoulderCamFramesFloor", "shoulderCamFollowPRD",
+			"shoulderCamFollowCastAcross", "shoulderCamFollowCastHeight", "shoulderCamFollowPRDAcross", "shoulderCamFollowPRDHeight",
+			"shoulderCamFramesAcross" },
 		context = function()
 			local d = Debug()
 			return ("shoulder %s applied %s paused %s | spot %s height %s side %s | %s %s, pad %s"):format(
@@ -11541,15 +11543,185 @@ if ns.TestKit then
 				local _, _, low, floorY = Look(1, 100, "Vertical offset 100%, Lowest point +100")
 				r:Verdict(low and (low >= floorY - 2), ("Lowest point +100: the lowest frame %s, at or over %.1f"):format(Text(low),
 					floorY))
-				-- Its slider on the Follow HUD tab, under Follow strength, nothing over it.
+				-- Its slider on the Shoulder Cam tab, under Vertical offset (mock C, 2026-12-11:
+				-- on the Follow HUD tab under Follow strength before), nothing over it.
+				local page, host = Open(r, 1)
+				if not page then return end
+				local slider, vertical = Find(host, "shoulderCamFramesFloor"), Find(host, "shoulderCamHeight")
+				local panel = SettingsPanel or UIParent
+				r:Verdict(slider and slider:IsVisible() and vertical and Top(slider) < Top(vertical)
+					and #r:Overlaps(slider, panel) == 0, ("Lowest point shown under Vertical offset, nothing over it (%s)")
+					:format(slider and table.concat(r:Overlaps(slider, panel), ", ") or "not found"))
+				r:Shot("Shoulder Cam tab: Lowest point under Vertical offset", { behind = panel })
+				ns.TestKit.CloseSettings()
+			end },
+			-- (2026-12-11, the user picked mock A: each Follow HUD row has its own
+			-- Up/down and Left/right; Left/right flips with the shoulder; "all elements
+			-- should be based off a default anchor point not each other": a frame's
+			-- own values move only it, and the PRD no longer lines up under the cast
+			-- bar. Offline: shoulderfollowmatrix.lua's own-place cells. Here: the real
+			-- cast bar and PRD, whatever hangs on what on this client, then the row.)
+			{ key = "ownplace", title = "Follow HUD rows: each frame's own Up/down and Left/right, from its own place",
+				handsOff = true, run = function(r)
+				if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+				local function First(names)
+					for _, name in ipairs(names) do
+						local f = _G[name]
+						if type(f) == "table" and f.GetCenter and f.GetNumPoints and f:GetNumPoints() > 0 then return f, name end
+					end
+				end
+				local bar, barName = First({ "PlayerCastingBarFrame", "CastingBarFrame", "GamepadPlayerCastingBarFrame" })
+				local prd, prdName = First({ "PersonalResourceDisplayFrame", "CinematicPersonalResource" })
+				if not bar then return r:Fail("no cast bar with a place on this client") end
+				for _, key in ipairs({ "shoulderCamFollowCastAcross", "shoulderCamFollowCastHeight", "shoulderCamFollowPRDAcross",
+					"shoulderCamFollowPRDHeight" }) do r:Set(key, 0) end
+				r:Set("shoulderCam", true)
+				r:Set("shoulderCamAlways", true)
+				r:Set("shoulderCamFrames", true)
+				r:Set("shoulderCamFollowCast", true)
+				r:Set("shoulderCamFollowPRD", true)
+				r:Set("shoulderCamFramesHeight", 0)
+				r:Set("shoulderCamFramesStrength", 1)
+				r:Set("shoulderCamHeight", 0) -- (no Vertical offset drop: the heights are the rows' alone)
+				r:Set("shoulderCamSide", "right")
+				ns.ApplyShoulderCam()
+				r:Sleep(3)
+				-- (Middles in UIParent's units, from the screen's middle across.)
+				local function At(f)
+					if not f then return nil end
+					local x, y = f:GetCenter()
+					if type(x) ~= "number" or (issecretvalue and (issecretvalue(x) or issecretvalue(y))) then return nil end
+					local s = f:GetEffectiveScale() / UIParent:GetEffectiveScale()
+					return x * s - UIParent:GetWidth() / 2, y * s
+				end
+				local function Say(label)
+					local bx, by = At(bar)
+					local px, py = At(prd)
+					r:Log(("ANSWER %s: %s at %s,%s; %s at %s,%s"):format(label, barName, Text(bx), Text(by), Text(prdName),
+						Text(px), Text(py)))
+					if ns.ShoulderFollowDebug then
+						for _, line in ipairs((ns.ShoulderFollowDebug())) do r:Log(label .. ":   " .. line) end
+					end
+					return bx, by, px, py
+				end
+				local function Near(a, b, want) return a and b and math.abs((a - b) - want) < 3 end
+				-- (The driver's rest, for run qcba4's stall: 4 s with no look after r:Set while settled.)
+				local function Drive(label)
+					local s = ns.ShoulderDriveState and ns.ShoulderDriveState()
+					if not s then return r:Log("DRIVE " .. label .. ": no ns.ShoulderDriveState") end
+					r:Log(("DRIVE %s: follow %s resting %s asleep %s shown %s dueAt-now %s nextLook-now %s steady %s restLooked %s "
+						.. "zoomSame %s padOn %s"):format(label, Text(s.follow), Text(s.resting), Text(s.asleep), Text(s.shown),
+						Text(s.dueAt and s.dueAt - s.now), Text(s.nextLook and s.nextLook - s.now), Text(s.steady),
+						Text(s.restLooked), Text(s.zoomSame), Text(s.padOn)))
+				end
+				-- (Moved as a player does: the row's slider on the Follow HUD tab, its own
+				-- change script and all (it wakes the follower since qcba4), the window then
+				-- closed. least: the slider's lowest, its own scale running from 0.)
+				local function Slide(moves)
+					local page, host = Open(r, 3)
+					if not page then return false end
+					for _, move in ipairs(moves) do
+						local control = Find(host, move[1])
+						if not control then
+							ns.TestKit.CloseSettings()
+							r:Fail("no slider for " .. move[1] .. " on the Follow HUD tab")
+							return false
+						end
+						control:SetValue(move[2] - move[3])
+					end
+					ns.TestKit.CloseSettings()
+					return true
+				end
+				-- Probe (log only): a row changed with no wake, settled, the driver's rest every half second.
+				Drive("settled, before")
+				local probeAt = At(bar)
+				r:Set("shoulderCamFollowCastAcross", 100)
+				local lookedAt
+				for i = 1, 6 do
+					r:Sleep(0.5)
+					Drive(("r:Set +100, %.1f s"):format(i * 0.5))
+					local x = At(bar)
+					if not lookedAt and x and probeAt and math.abs(x - probeAt) > 1 then lookedAt = i * 0.5 end
+				end
+				r:Log(("ANSWER probe: a row set with no wake moved the cast bar %s"):format(lookedAt and ("after %.1f s"):format(lookedAt)
+					or "not in 3 s"))
+				if not Slide({ { "shoulderCamFollowCastAcross", 0, -300 } }) then return end
+				r:Sleep(1.5)
+				local bx0, by0, px0, py0 = Say("right shoulder, all 0")
+				-- The cast bar's own Left/right +100 and Up/down +40: it alone moves.
+				if not Slide({ { "shoulderCamFollowCastAcross", 100, -300 }, { "shoulderCamFollowCastHeight", 40, -300 } }) then return end
+				r:Sleep(1.5)
+				local bx1, by1, px1, py1 = Say("cast bar +100 across, +40 up")
+				r:Verdict(Near(bx1, bx0, 100) and Near(by1, by0, 40), ("the cast bar 100 right and 40 up (%s, %s)")
+					:format(Text(bx1 and bx0 and bx1 - bx0), Text(by1 and by0 and by1 - by0)))
+				if prd then
+					r:Verdict(Near(px1, px0, 0) and Near(py1, py0, 0), ("the PRD stays on its own place (%s, %s)")
+						:format(Text(px1 and px0 and px1 - px0), Text(py1 and py0 and py1 - py0)))
+					-- The PRD's own Left/right -60: it alone moves; the cast bar stays.
+					if not Slide({ { "shoulderCamFollowPRDAcross", -60, -300 } }) then return end
+					r:Sleep(1.5)
+					local bx2, by2, px2 = Say("PRD -60 across")
+					r:Verdict(Near(px2, px1, -60), ("the PRD 60 left (%s)"):format(Text(px2 and px1 and px2 - px1)))
+					r:Verdict(Near(bx2, bx1, 0) and Near(by2, by1, 0), ("the cast bar stays where its own values put it (%s, %s)")
+						:format(Text(bx2 and bx1 and bx2 - bx1), Text(by2 and by1 and by2 - by1)))
+					-- All frames' Left/right +30 (mock C, 2026-12-11): every frame 30 right, once
+					-- (one hung on another gets it through that one, not twice).
+					if not Slide({ { "shoulderCamFramesAcross", 30, -200 } }) then return end
+					r:Sleep(1.5)
+					local bx3, _, px3 = Say("All frames +30 across")
+					r:Verdict(Near(bx3, bx2, 30) and Near(px3, px2, 30), ("All frames: the cast bar and the PRD each 30 right (%s, %s)")
+						:format(Text(bx3 and bx2 and bx3 - bx2), Text(px3 and px2 and px3 - px2)))
+					if not Slide({ { "shoulderCamFramesAcross", 0, -200 } }) then return end
+				else
+					r:Log("no PRD with a place here: its checks left out")
+				end
+				-- Left shoulder: the cast bar's Left/right +100 is 100 LEFT of its place there.
+				r:Set("shoulderCamSide", "left")
+				ns.ApplyShoulderCam()
+				r:Sleep(3.5) -- (the swap, 1.5 s by default, and the ease after)
+				local bxL1 = Say("left shoulder, cast bar +100")
+				-- (Through the slider too: r:Set here, no wake, moved nothing in 1.5 s in
+				-- run q8ec9 while the probe's r:Set moved in 0.5 s: the resting driver's
+				-- pick-up of an unwoken change varies, not known why.)
+				if not Slide({ { "shoulderCamFollowCastAcross", 0, -300 } }) then return end
+				r:Sleep(1.5)
+				local bxL0 = Say("left shoulder, cast bar 0")
+				r:Verdict(Near(bxL1, bxL0, -100), ("left shoulder: Left/right +100 is 100 to the left (%s)")
+					:format(Text(bxL1 and bxL0 and bxL1 - bxL0)))
+				r:Set("shoulderCamSide", "right")
+				ns.ApplyShoulderCam()
+				-- The row on the Follow HUD tab: Up/down and Left/right side by side, named over them.
 				local page, host = Open(r, 3)
 				if not page then return end
-				local slider, strength = Find(host, "shoulderCamFramesFloor"), Find(host, "shoulderCamFramesStrength")
+				local up, across = Find(host, "shoulderCamFollowCastHeight"), Find(host, "shoulderCamFollowCastAcross")
 				local panel = SettingsPanel or UIParent
-				r:Verdict(slider and slider:IsVisible() and strength and Top(slider) < Top(strength)
-					and #r:Overlaps(slider, panel) == 0, ("Lowest point shown under Follow strength, nothing over it (%s)")
-					:format(slider and table.concat(r:Overlaps(slider, panel), ", ") or "not found"))
-				r:Shot("Follow HUD tab: Lowest point", { behind = panel })
+				local sideBySide = up and across and up:IsVisible() and across:IsVisible()
+					and math.abs(Top(up) - Top(across)) < 3 and across:GetLeft() > up:GetRight() + 30
+				r:Verdict(sideBySide and #r:Overlaps(across, panel) == 0 and #r:Overlaps(up, panel) == 0,
+					("Cast bar's Up/down and Left/right side by side, nothing over them (%s / %s)"):format(
+					up and table.concat(r:Overlaps(up, panel), ", ") or "Up/down not found",
+					across and table.concat(r:Overlaps(across, panel), ", ") or "Left/right not found"))
+				-- (Mock C: All frames first in the table, its sliders in the rows' columns; no
+				-- Follow strength or Lowest point left on this tab.)
+				local allUp, allAcross = Find(host, "shoulderCamFramesHeight"), Find(host, "shoulderCamFramesAcross")
+				r:Verdict(allUp and allAcross and allUp:IsVisible() and allAcross:IsVisible() and Top(allUp) > Top(up)
+					and math.abs(allUp:GetLeft() - up:GetLeft()) < 2 and math.abs(allAcross:GetLeft() - across:GetLeft()) < 2,
+					("All frames over the rows, its sliders in their columns (lefts %s/%s against %s/%s)"):format(
+					Text(allUp and allUp:GetLeft()), Text(allAcross and allAcross:GetLeft()), Text(up and up:GetLeft()),
+					Text(across and across:GetLeft())))
+				local strayStrength, strayFloor = Find(host, "shoulderCamFramesStrength"), Find(host, "shoulderCamFramesFloor")
+				r:Verdict(not (strayStrength and strayStrength:IsVisible()) and not (strayFloor and strayFloor:IsVisible()),
+					"Follow strength and Lowest point no longer on the Follow HUD tab")
+				r:Shot("Follow HUD tab: Up/down and Left/right", { behind = panel })
+				-- Follow strength on the Calibrate tab, nothing over it.
+				local calPage, calHost = Open(r, ns.shoulderCamPage and ns.shoulderCamPage.CALIBRATE_TAB or 5)
+				if calPage then
+					local strength = Find(calHost, "shoulderCamFramesStrength")
+					r:Verdict(strength and strength:IsVisible() and #r:Overlaps(strength, panel) == 0,
+						("Follow strength on the Calibrate tab, nothing over it (%s)"):format(
+						strength and table.concat(r:Overlaps(strength, panel), ", ") or "not found"))
+					r:Shot("Calibrate tab: Follow strength", { behind = panel })
+				end
 				ns.TestKit.CloseSettings()
 			end },
 			-- (The user, 2026-12-10, "Fix 1": walking out a door turning the

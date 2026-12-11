@@ -5,7 +5,8 @@
 -- The addon loaded offline; the follower's own function taken as it's given
 -- to ns.Profiled ("Shoulder Cam follower"), run as its OnUpdate would be.
 -- Stand-in frames with real anchor points under the followed names: the cast
--- bar, the PRD (lined up under it), the swing timers (the off hand chained
+-- bar, the PRD (410 to the left, on its own place: no longer lined up under
+-- the bar since 2026-12-11), the swing timers (the off hand chained
 -- under the main hand) and the Cooldown Manager's essential row. The game
 -- leaves them still, or moves the essential row every frame (moving); the
 -- camera is behind you or over your shoulder (1.5 yards); the frames' height 0
@@ -165,31 +166,33 @@ Matrix.Run({
 	dims = { { "game", { "still", "moving" } }, { "camera", { "behind", "over" } }, { "height", { 0, 20 } },
 		{ "then", { "none", "swing off", "all off" } } },
 	cell = Cell,
-	-- (Every frame where the code before 2026-11-30 put it; no garbage.)
+	-- (Every frame where the code before 2026-11-30 put it, but the PRD on its own
+	-- place, slid with you (2026-12-11, the user: each frame from its own place);
+	-- no garbage.)
 	pins = {
-		{ "game=still camera=behind height=0 then=none", "PlayerCastingBar CENTER UI 0 -200, PersonalResourceDisplay CENTER UI 0 -250, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI 0 -350; garbage none" },
-		{ "game=still camera=behind height=0 then=swing off", "PlayerCastingBar CENTER UI 0 -200, PersonalResourceDisplay CENTER UI 0 -250, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI 0 -350; garbage none" },
+		{ "game=still camera=behind height=0 then=none", "PlayerCastingBar CENTER UI 0 -200, PersonalResourceDisplay CENTER UI -410 -250, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI 0 -350; garbage none" },
+		{ "game=still camera=behind height=0 then=swing off", "PlayerCastingBar CENTER UI 0 -200, PersonalResourceDisplay CENTER UI -410 -250, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI 0 -350; garbage none" },
 		{ "game=still camera=behind height=0 then=all off", "PlayerCastingBar CENTER UI 0 -200, PersonalResourceDisplay CENTER UI -410 -250, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI 0 -350; garbage none" },
-		{ "game=still camera=behind height=20 then=none", "PlayerCastingBar CENTER UI 0 -200, PersonalResourceDisplay CENTER UI 0 -250, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI 0 -350; garbage none" },
-		{ "game=still camera=behind height=20 then=swing off", "PlayerCastingBar CENTER UI 0 -200, PersonalResourceDisplay CENTER UI 0 -250, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI 0 -350; garbage none" },
+		{ "game=still camera=behind height=20 then=none", "PlayerCastingBar CENTER UI 0 -200, PersonalResourceDisplay CENTER UI -410 -250, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI 0 -350; garbage none" },
+		{ "game=still camera=behind height=20 then=swing off", "PlayerCastingBar CENTER UI 0 -200, PersonalResourceDisplay CENTER UI -410 -250, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI 0 -350; garbage none" },
 		{ "game=still camera=behind height=20 then=all off", "PlayerCastingBar CENTER UI 0 -200, PersonalResourceDisplay CENTER UI -410 -250, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI 0 -350; garbage none" },
-		{ "game=still camera=over height=0 then=none", "PlayerCastingBar CENTER UI -180 -200, PersonalResourceDisplay CENTER UI -180 -250, SwingTimerMainHand CENTER UI -180 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI -180 -350; garbage none" },
-		{ "game=still camera=over height=0 then=swing off", "PlayerCastingBar CENTER UI -180 -200, PersonalResourceDisplay CENTER UI -180 -250, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI -180 -350; garbage none" },
+		{ "game=still camera=over height=0 then=none", "PlayerCastingBar CENTER UI -180 -200, PersonalResourceDisplay CENTER UI -590 -250, SwingTimerMainHand CENTER UI -180 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI -180 -350; garbage none" },
+		{ "game=still camera=over height=0 then=swing off", "PlayerCastingBar CENTER UI -180 -200, PersonalResourceDisplay CENTER UI -590 -250, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI -180 -350; garbage none" },
 		{ "game=still camera=over height=0 then=all off", "PlayerCastingBar CENTER UI 0 -200, PersonalResourceDisplay CENTER UI -410 -250, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI 0 -350; garbage none" },
-		{ "game=still camera=over height=20 then=none", "PlayerCastingBar CENTER UI -180 -180, PersonalResourceDisplay CENTER UI -180 -230, SwingTimerMainHand CENTER UI -180 -280, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI -180 -330; garbage none" },
-		{ "game=still camera=over height=20 then=swing off", "PlayerCastingBar CENTER UI -180 -180, PersonalResourceDisplay CENTER UI -180 -230, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI -180 -330; garbage none" },
+		{ "game=still camera=over height=20 then=none", "PlayerCastingBar CENTER UI -180 -180, PersonalResourceDisplay CENTER UI -590 -230, SwingTimerMainHand CENTER UI -180 -280, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI -180 -330; garbage none" },
+		{ "game=still camera=over height=20 then=swing off", "PlayerCastingBar CENTER UI -180 -180, PersonalResourceDisplay CENTER UI -590 -230, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI -180 -330; garbage none" },
 		{ "game=still camera=over height=20 then=all off", "PlayerCastingBar CENTER UI 0 -200, PersonalResourceDisplay CENTER UI -410 -250, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI 0 -350; garbage none" },
-		{ "game=moving camera=behind height=0 then=none", "PlayerCastingBar CENTER UI 0 -200, PersonalResourceDisplay CENTER UI 0 -250, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI 0 -350; garbage none" },
-		{ "game=moving camera=behind height=0 then=swing off", "PlayerCastingBar CENTER UI 0 -200, PersonalResourceDisplay CENTER UI 0 -250, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI 0 -350; garbage none" },
+		{ "game=moving camera=behind height=0 then=none", "PlayerCastingBar CENTER UI 0 -200, PersonalResourceDisplay CENTER UI -410 -250, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI 0 -350; garbage none" },
+		{ "game=moving camera=behind height=0 then=swing off", "PlayerCastingBar CENTER UI 0 -200, PersonalResourceDisplay CENTER UI -410 -250, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI 0 -350; garbage none" },
 		{ "game=moving camera=behind height=0 then=all off", "PlayerCastingBar CENTER UI 0 -200, PersonalResourceDisplay CENTER UI -410 -250, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI 0 -350; garbage none" },
-		{ "game=moving camera=behind height=20 then=none", "PlayerCastingBar CENTER UI 0 -200, PersonalResourceDisplay CENTER UI 0 -250, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI 0 -350; garbage none" },
-		{ "game=moving camera=behind height=20 then=swing off", "PlayerCastingBar CENTER UI 0 -200, PersonalResourceDisplay CENTER UI 0 -250, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI 0 -350; garbage none" },
+		{ "game=moving camera=behind height=20 then=none", "PlayerCastingBar CENTER UI 0 -200, PersonalResourceDisplay CENTER UI -410 -250, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI 0 -350; garbage none" },
+		{ "game=moving camera=behind height=20 then=swing off", "PlayerCastingBar CENTER UI 0 -200, PersonalResourceDisplay CENTER UI -410 -250, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI 0 -350; garbage none" },
 		{ "game=moving camera=behind height=20 then=all off", "PlayerCastingBar CENTER UI 0 -200, PersonalResourceDisplay CENTER UI -410 -250, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI 0 -350; garbage none" },
-		{ "game=moving camera=over height=0 then=none", "PlayerCastingBar CENTER UI -180 -200, PersonalResourceDisplay CENTER UI -180 -250, SwingTimerMainHand CENTER UI -180 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI -180 -350; garbage none" },
-		{ "game=moving camera=over height=0 then=swing off", "PlayerCastingBar CENTER UI -180 -200, PersonalResourceDisplay CENTER UI -180 -250, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI -180 -350; garbage none" },
+		{ "game=moving camera=over height=0 then=none", "PlayerCastingBar CENTER UI -180 -200, PersonalResourceDisplay CENTER UI -590 -250, SwingTimerMainHand CENTER UI -180 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI -180 -350; garbage none" },
+		{ "game=moving camera=over height=0 then=swing off", "PlayerCastingBar CENTER UI -180 -200, PersonalResourceDisplay CENTER UI -590 -250, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI -180 -350; garbage none" },
 		{ "game=moving camera=over height=0 then=all off", "PlayerCastingBar CENTER UI 0 -200, PersonalResourceDisplay CENTER UI -410 -250, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI 0 -350; garbage none" },
-		{ "game=moving camera=over height=20 then=none", "PlayerCastingBar CENTER UI -180 -180, PersonalResourceDisplay CENTER UI -180 -230, SwingTimerMainHand CENTER UI -180 -280, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI -180 -330; garbage none" },
-		{ "game=moving camera=over height=20 then=swing off", "PlayerCastingBar CENTER UI -180 -180, PersonalResourceDisplay CENTER UI -180 -230, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI -180 -330; garbage none" },
+		{ "game=moving camera=over height=20 then=none", "PlayerCastingBar CENTER UI -180 -180, PersonalResourceDisplay CENTER UI -590 -230, SwingTimerMainHand CENTER UI -180 -280, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI -180 -330; garbage none" },
+		{ "game=moving camera=over height=20 then=swing off", "PlayerCastingBar CENTER UI -180 -180, PersonalResourceDisplay CENTER UI -590 -230, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI -180 -330; garbage none" },
 		{ "game=moving camera=over height=20 then=all off", "PlayerCastingBar CENTER UI 0 -200, PersonalResourceDisplay CENTER UI -410 -250, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI 0 -350; garbage none" },
 	},
 })
@@ -277,50 +280,15 @@ do
 		(alone < -100 and math.abs(riding) < 1 and again < -100) and "PASS" or "FAIL", alone, riding, again))
 end
 
--- A cast bar the game hasn't placed yet (run qe142, retail 2026-12-10: hidden at
--- UIParent's top left, 0 0, till the first cast puts it on the bottom container).
--- The PRD isn't lined up under that spot: it slides with you from its own place
--- (-410 - 180 = -590), and lines up under the bar (-180) once a cast has shown
--- it where the game puts it. Before the fix: -1036, the screen's left edge.
--- (Retail only since 2026-12-10, the user at the checkup: elsewhere the PRD lines
--- up under the bar from the start, as before 78df936d: prd-cast-gate, below.)
-if client == "retail" then
-	local db = ns.db
-	db.shoulderCam, db.shoulderCamFrames, db.shoulderCamFramesHeight = true, true, 0
-	db.shoulderCamFollowPRD, db.shoulderCamFollowCast = true, true
-	cvars.test_cameraOverShoulder = "1.5"
-	local cast, prd = Fake("PlayerCastingBarFrame"), Fake("PersonalResourceDisplayFrame")
-	cast.shown = false
-	cast.GetCenter = function(self) return (self.placed and 960 or 104) + (self.pts[1] and self.pts[1][4] or 0), 500 end
-	cast:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, 0)
-	prd:SetPoint("CENTER", UIParent, "CENTER", -410, -250)
-	local self = { Hide = function() end }
-	local function Run(ticks)
-		for _ = 1, ticks do
-			clock = clock + 1 / 60
-			follow(self, 1 / 60)
-		end
-	end
-	Run(300)
-	local before = prd.pts[1][4]
-	cast.placed, cast.shown = true, true
-	cast:ClearAllPoints()
-	cast:SetPoint("CENTER", UIParent, "CENTER", 0, -200)
-	Run(60)
-	local after = prd.pts[1][4]
-	print(("%s shoulder-follow unplaced cast bar: the PRD slides from its own place before the first cast (%.0f, "
-		.. "want -590), lined up under the bar after it (%.0f, want -180)"):format(
-		(math.abs(before + 590) < 2 and math.abs(after + 180) < 2) and "PASS" or "FAIL", before, after))
-end
-
--- The PRD's line-up under a cast bar not shown yet, by client (fix card
+-- The PRD and a cast bar the game hasn't placed yet, by client (fix card
 -- Tools/audits/2026-12-10-prd-cast-gate.md). The bar at the screen's top left till
 -- the first cast (retail, run qe142), or where the game put it at load (placed); hidden
 -- either way till that cast.
--- Each cell: the PRD before the first cast and after it. What's right (the user
--- 2026-12-10, checkup): retail waits for the cast (its own place slid with you, then
--- under the bar); elsewhere under the bar from the start, as before 78df936d (a wait
--- there made the PRD jump in one step at the first cast).
+-- Each cell: the PRD before the first cast and after it. Since 2026-12-11 (the user:
+-- "all elements should be based off a default anchor point not each other") the PRD
+-- no longer lines up under the bar: its own place slid with you (-590) on every
+-- client, before and after the cast. (Till then: retail waited for the cast and
+-- went under the bar, elsewhere under the bar at once; -1036 before qe142's fix.)
 Matrix.Run({
 	name = "prd-cast-gate",
 	fixed = { client = client },
@@ -365,9 +333,68 @@ Matrix.Run({
 		return ("before a cast %s, after %s"):format(Where(before), Where(after))
 	end,
 	pins = {
-		{ "bar=placed", client == "retail" and "before a cast own place, after under the bar"
-			or "before a cast under the bar, after under the bar" },
-		{ "bar=unplaced", client == "retail" and "before a cast own place, after under the bar"
-			or "before a cast -1036, after under the bar" },
+		{ "bar=placed", "before a cast own place, after own place" },
+		{ "bar=unplaced", "before a cast own place, after own place" },
+	},
+})
+
+-- Each frame's own place (2026-12-11, mock A): its Up/down (<key>Height) and
+-- Left/right (<key>Across) move only that frame. Left/right is + right on the right
+-- shoulder and mirrored on the left. A frame hung on another of ours (Forever's cast
+-- bar under the PRD) gets that one's own values taken back off, so it sits from its
+-- own place too. Settings: the cast bar Left/right +50, Up/down +30; the PRD
+-- Left/right -40. The camera 1.5 yards over your shoulder slides all 180 toward you.
+-- Each cell: where each frame's middle is across (from the screen's middle) and its
+-- point's height, settled.
+-- Right: cast -180 +50 = -130 up 30; PRD -410 -180 -40 = -630. Left (slide +180,
+-- Left/right mirrored): cast 180 -50 = 130; PRD -410 +180 +40 = -190. Hung on the
+-- PRD (its own place the PRD's, -410): right -410 -180 +50 = -540, left -280.
+Matrix.Run({
+	name = "own-place",
+	fixed = { client = client },
+	dims = {
+		{ "side", { "right", "left" } },
+		{ "cast", { "alone", "on PRD" } },
+		-- (All frames' Left/right (shoulderCamFramesAcross), 2026-12-11: +20 on every frame
+		-- that moves, mirrored; one hung on another gets it once, through that one.)
+		{ "all", { 0, 20 } },
+	},
+	cell = function(c)
+		local db = ns.db
+		db.shoulderCam, db.shoulderCamFrames, db.shoulderCamFramesHeight = true, true, 0
+		db.shoulderCamFollowPRD, db.shoulderCamFollowCast = true, true
+		db.shoulderCamFollowSwing = false
+		db.shoulderCamSide = c.side
+		db.shoulderCamFollowCastAcross, db.shoulderCamFollowCastHeight = 50, 30
+		db.shoulderCamFollowPRDAcross, db.shoulderCamFollowPRDHeight = -40, 0
+		db.shoulderCamFramesAcross = c.all
+		cvars.test_cameraOverShoulder = c.side == "left" and "-1.5" or "1.5"
+		local cast, prd = Fake("PlayerCastingBarFrame"), Fake("PersonalResourceDisplayFrame")
+		prd:SetPoint("CENTER", UIParent, "CENTER", -410, -250)
+		if c.cast == "on PRD" then
+			cast:SetPoint("TOP", prd, "BOTTOM", 0, -4)
+		else
+			cast:SetPoint("CENTER", UIParent, "CENTER", 0, -200)
+		end
+		local self = { Hide = function() end }
+		for _ = 1, 300 do
+			clock = clock + 1 / 60
+			follow(self, 1 / 60)
+		end
+		local castX, prdX = cast:GetCenter() - 960, prd:GetCenter() - 960
+		db.shoulderCamFollowCastAcross, db.shoulderCamFollowCastHeight, db.shoulderCamFollowPRDAcross = 0, 0, 0
+		db.shoulderCamFramesAcross, db.shoulderCamSide = 0, "right"
+		return ("cast %.0f up %.0f, PRD %.0f"):format(castX, cast.pts[1][5] - (c.cast == "on PRD" and -4 or -200), prdX)
+	end,
+	pins = {
+		{ "side=right cast=alone all=0", "cast -130 up 30, PRD -630" },
+		{ "side=left cast=alone all=0", "cast 130 up 30, PRD -190" },
+		{ "side=right cast=on PRD all=0", "cast -540 up 30, PRD -630" },
+		{ "side=left cast=on PRD all=0", "cast -280 up 30, PRD -190" },
+		-- (All frames +20: 20 more toward the right on the right shoulder, the left on the left.)
+		{ "side=right cast=alone all=20", "cast -110 up 30, PRD -610" },
+		{ "side=left cast=alone all=20", "cast 110 up 30, PRD -210" },
+		{ "side=right cast=on PRD all=20", "cast -520 up 30, PRD -610" },
+		{ "side=left cast=on PRD all=20", "cast -300 up 30, PRD -210" },
 	},
 })
