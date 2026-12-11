@@ -76,6 +76,11 @@ local function HoldPlateStyle()
 	-- (Stopped for the session: let go, not held again till /cine resume.)
 	if ns.IsSuspended and ns.IsSuspended() then return end
 	if not (db and ns.GamePlateStyles()) then return end
+	-- (In a fight the game won't change it: left as held, worked out again at its end (the watcher's
+	-- PLAYER_REGEN_ENABLED, heard while held or picked: Rewatch). A pick changed meanwhile went into
+	-- STYLE_SET.values with the write refused, so its end found nothing to do and the old one stayed.
+	-- Checkup 2026-12-11, fix card Tools/audits/2026-12-11-plate-holds-fight-change.md.)
+	if STYLE_SET.secure and InCombatLockdown() then return end
 	local value = db.styleGeneral and db.stylePlate ~= "game" and tostring(db.stylePlate) or nil
 	if STYLE_SET.active and value ~= STYLE_SET.values.nameplateStyle then ns.ApplyCVarSet(STYLE_SET, false) end
 	if value then STYLE_SET.values.nameplateStyle = value end
@@ -286,10 +291,20 @@ do
 			else
 				local want = Wanted(entry, entry.key)
 				local set = entry.set
-				if set.active and want ~= set.values[entry.cvar] then ns.ApplyCVarSet(set, false) end
-				if want then set.values[entry.cvar] = want end
-				if not (set.active and not want) then ns.ApplyCVarSet(set, want ~= nil) end
-				if (want ~= nil) ~= (set.active or false) then pending = true end
+				if set.secure and InCombatLockdown() then
+					-- (In a fight: left as held, its values too, and done at its end. A pick changed
+					-- meanwhile went into set.values with the write refused, so its end found nothing to
+					-- do and the old one stayed. Checkup 2026-12-11, fix card
+					-- Tools/audits/2026-12-11-plate-holds-fight-change.md.)
+					if (want ~= nil) ~= (set.active or false) or (want and want ~= set.values[entry.cvar]) then
+						pending = true
+					end
+				else
+					if set.active and want ~= set.values[entry.cvar] then ns.ApplyCVarSet(set, false) end
+					if want then set.values[entry.cvar] = want end
+					if not (set.active and not want) then ns.ApplyCVarSet(set, want ~= nil) end
+					if (want ~= nil) ~= (set.active or false) then pending = true end
+				end
 			end
 		end
 		Rewatch()
