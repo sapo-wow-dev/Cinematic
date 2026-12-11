@@ -41,19 +41,58 @@ ns.RANGE_VISION_ROW = ROW_KEY
 ns.CINE_SHOW_SETTING[ROW_KEY] = "rangeVisionAlways"
 ns.LIST_DEFAULTS.combatShow[ROW_KEY] = true
 DEFAULTS.rangeVisionAlways = false
-local hereAt, hereNow = -1, true
+
+-- The places (Tools/range-vision-alerts-plan.md, the user 2026-12-11): one row
+-- each on the page, one look each ("you cant have 2 under yous"), and each its
+-- own range check (melee or any attack on your bars), its own When and its own
+-- Show in row, Always ticked to start with. Click asks no range: it plays on
+-- a click. (The one row above, range:vision: kept for Migrations.lua.)
+-- (Self: the game's Self highlight, a row of its own since 2026-12-11, the
+-- user: "why isnt self highlight its own row?"; before, a tick on Under you,
+-- its spell, When and Show in Under you's.)
+local PLACES = { "You", "Self", "Plate", "Edge", "Camera", "Click" }
+local RANGED = { "You", "Self", "Plate", "Edge", "Camera" }
+ns.RANGE_PLACES, ns.RANGE_RANGED_PLACES = PLACES, RANGED
+local PLACE_ROW, PLACE_BIT = {}, {}
+ns.RANGE_PLACE_ROW = PLACE_ROW
+for i, place in ipairs(PLACES) do
+	local key = "range:" .. place:lower()
+	PLACE_ROW[place], PLACE_BIT[place] = key, 2 ^ (i - 1)
+	ns.CINE_SHOW_SETTING[key] = "rangePlaceAlways" .. place
+	DEFAULTS["rangePlaceAlways" .. place] = true
+end
+-- When a place shows: "out" (while out of range), "in" (while in range),
+-- "arrive" (as you come into range, held ARRIVE_HOLD s), "leave" (as you go out).
+local ARRIVE_HOLD = 1.5
+ns.RANGE_WHEN = { "out", "in", "arrive", "leave" }
+for _, place in ipairs(RANGED) do DEFAULTS["rangePlaceWhen" .. place] = "out" end
+local WHEN_KEY = {}
+for _, place in ipairs(RANGED) do WHEN_KEY[place] = "rangePlaceWhen" .. place end
+
+local hereAt, hereNow = {}, {}
 local Testing -- (below: a Test or Edit Mode running)
-function ns.RangeVisionHere()
+-- Whether a place's Show in row says here now (nil: Under you's).
+function ns.RangeVisionHere(place)
 	if Testing and Testing() then return true end
 	if not (ns.IsCineModeOn and ns.IsCineModeOn()) then return true end
+	place = place or "You"
 	local now = GetTime()
-	if now - hereAt >= 0.25 then -- (asked a few times a second, not each frame)
-		hereAt = now
-		local ok, here = pcall(ns.RowOnNow, ROW_KEY, nil, true)
-		hereNow = ok and here and true or false
+	if now - (hereAt[place] or -1) >= 0.25 then -- (asked a few times a second, not each frame)
+		hereAt[place] = now
+		local ok, here = pcall(ns.RowOnNow, PLACE_ROW[place] or ROW_KEY, nil, true)
+		hereNow[place] = ok and here and true or false
 	end
-	return hereNow
+	return hereNow[place]
 end
+-- Every place's here as one number (a bit each): one compare to see a change.
+local function HereMask()
+	local mask = 0
+	for _, place in ipairs(PLACES) do
+		if ns.RangeVisionHere(place) then mask = mask + PLACE_BIT[place] end
+	end
+	return mask
+end
+local function HereNow() wipe(hereAt) end -- (asked again at once: a fight started)
 -- (Its first spot is where you stand, in and out of Shoulder Cam (the user,
 -- 2026-12-02: "the default location for under you effects should be right
 -- where the player is"); over your shoulder, Frames follow you slides it
@@ -67,6 +106,7 @@ local CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "DEATHKNIGH
 	"WARLOCK", "MONK", "DRUID", "DEMONHUNTER", "EVOKER" }
 for _, class in ipairs(CLASSES) do
 	DEFAULTS["rangeHintSpell" .. class] = "auto"
+	for _, place in ipairs(RANGED) do DEFAULTS["rangePlaceSpell" .. place .. class] = "auto" end
 end
 
 local CHECK_EVERY = 0.1 -- seconds between range checks
@@ -212,9 +252,18 @@ local function Plain(value)
 	return not (issecretvalue and issecretvalue(value))
 end
 
-local function SpellKey()
+-- A place's spell setting, per class (nil place: Under you's). Joined once per
+-- place: asked each check, a join each time was garbage.
+local spellKeyOf = {}
+local function SpellKey(place)
+	place = place or "You"
+	local key = spellKeyOf[place]
+	if key then return key end
 	local _, class = UnitClass("player")
-	return "rangeHintSpell" .. (class or "WARRIOR")
+	if not class then return "rangePlaceSpell" .. place .. "WARRIOR" end -- (not kept: no class yet)
+	key = "rangePlaceSpell" .. place .. class
+	spellKeyOf[place] = key
+	return key
 end
 
 -- ---------------------------------------------------------------------------
@@ -316,9 +365,9 @@ local function Scan()
 end
 
 -- The spell it asks now: the picked one, or the longest attack on your bars.
-local function ChosenSpell()
+local function ChosenSpell(place)
 	local db = ns.GetDB()
-	local picked = db and db[SpellKey()]
+	local picked = db and db[SpellKey(place)]
 	if type(picked) == "number" then return picked end
 	if not scanned then Scan() end
 	if picked == "melee" then return meleeSpells[1] end
@@ -353,7 +402,7 @@ end
 
 -- The Settings tab's Spell dropdown: Auto, then each attack on your bars,
 -- the one picked kept in the list even off your bars now.
-function ns.RangeHintChoices()
+function ns.RangeHintChoices(place)
 	Scan()
 	local auto = autoSpell
 	local list = { { value = "auto", text = auto and L["Auto (%s)"]:format(SpellName(auto) or "?")
@@ -368,13 +417,19 @@ function ns.RangeHintChoices()
 		list[#list + 1] = { value = id, text = ("%s (%d yd)"):format(SpellName(id) or tostring(id), barYards[id]) }
 	end
 	local db = ns.GetDB()
-	local picked = db and db[SpellKey()]
+	local picked = db and db[SpellKey(place)]
 	if type(picked) == "number" and not seen[picked] then
 		list[#list + 1] = { value = picked, text = SpellName(picked) or tostring(picked) }
 	end
 	return list
 end
 ns.RangeHintSpellKey = SpellKey
+-- A spell picked for one place, or for every place (place nil): the tests.
+function ns.RangeHintPickSpell(value, place)
+	local db = ns.GetDB()
+	if place then db[SpellKey(place)] = value return end
+	for _, each in ipairs(RANGED) do db[SpellKey(each)] = value end
+end
 
 -- ---------------------------------------------------------------------------
 -- The mark. CinematicRangeHint is the HUD row's frame (CineMode fades it as
@@ -718,6 +773,18 @@ end
 -- alive and attackable. Every part of Range Vision that draws on or for the
 -- target reads this and nothing else (never UnitExists("target") alone).
 local state = { out = false, spell = nil, reaches = nil, why = "off", steps = 0, stepsMax = 0, foe = false }
+-- Each place's own answer (the plan's per-place alerts), kept tables refilled
+-- at each check: spell, reaches, why, steps, stepsMax; show (its When says
+-- it's up), want (what its looks ease toward: steps while out, 1 for the other
+-- Whens while they show); wasIn and heldUntil for coming in / going out.
+-- state above stays Under you's (the spell-icon mark and the tests read it).
+local places = {}
+for _, place in ipairs(RANGED) do
+	places[place] = { spell = nil, reaches = nil, why = "off", steps = 0, stepsMax = 0, show = false, want = 0,
+		wasIn = nil, heldUntil = 0, on = false }
+end
+state.places = places
+local HoldOver -- (below: a coming-in or going-out hold ran out, asked again)
 local Steps -- (below Motion: the looks' step count)
 local wanted, editing = 0, false
 local reachForTest -- (the kit test's stand-in for the game's answer: true, false or "nil")
@@ -773,18 +840,38 @@ function ns.RangeTargetOK() return state.foe end
 
 -- Whether the mark should be up now, and why (for the log and the test).
 -- whyNot: the gate's answer, asked first so the Test and Edit Mode keep it too.
-local function Evaluate(whyNot)
-	if GetTime() < demoUntil then return true, "test", ChosenSpell(), false end
-	if not ns.Setting("handleRangeHint") then return false, "off", nil, nil end
-	if whyNot then return false, whyNot, nil, nil end
-	local spell = ChosenSpell()
-	if not spell then return false, "no spell", nil, nil end
+-- The game's answer for a spell, asked once per check however many places use
+-- it (reachSerial: the check it was asked in). reachForTest: the tests' stand-in
+-- (a table: [spell] = answer, for two places with two answers).
+local checkSerial = 0
+local reachAt, reachOf = {}, {}
+local NO_ANSWER = {} -- (a kept nil)
+local function Reach(spell)
+	if reachAt[spell] == checkSerial then
+		local got = reachOf[spell]
+		if got == NO_ANSWER then return nil end
+		return got
+	end
 	local reaches
-	if reachForTest ~= nil then
-		if reachForTest ~= "nil" then reaches = reachForTest end
+	local fake = reachForTest
+	if type(fake) == "table" then fake = fake[spell] end
+	if fake ~= nil then
+		if fake ~= "nil" then reaches = fake end
 	else
 		reaches = ns.SpellReachesUnit and ns.SpellReachesUnit(spell, "target")
 	end
+	reachAt[spell] = checkSerial
+	if reaches == nil then reachOf[spell] = NO_ANSWER else reachOf[spell] = reaches end
+	return reaches
+end
+
+local function Evaluate(whyNot, place)
+	if GetTime() < demoUntil then return true, "test", ChosenSpell(place), false end
+	if not ns.Setting("handleRangeHint") then return false, "off", nil, nil end
+	if whyNot then return false, whyNot, nil, nil end
+	local spell = ChosenSpell(place)
+	if not spell then return false, "no spell", nil, nil end
+	local reaches = Reach(spell)
 	if reaches == false then
 		return true, TooClose(spell) and "too close" or "out of range", spell, reaches
 	end
@@ -880,7 +967,7 @@ end
 -- at MAX_STEPS. Stand-in answers (Fake) give 0 in range, else FakeSteps or 1.
 local MAX_STEPS = 4
 local stepsForTest
-function Steps(spell, reaches)
+function Steps(spell, reaches, place)
 	if not spell or reaches == nil then return 0, 0 end
 	if reachForTest ~= nil and reachForTest ~= "nil" then
 		if reaches then return 0, stepsForTest and stepsForTest[2] or 1 end
@@ -900,12 +987,13 @@ function Steps(spell, reaches)
 	local mine = barYards[spell]
 	if not mine then return 1, 1 end -- (a spell not on your bars: just it)
 	-- (No look shows steps: the other spells aren't asked at all.)
-	if ns.RangeLooksNeedSteps and not ns.RangeLooksNeedSteps() then return 1, 1 end
+	-- (This place's look shows no steps: the other spells aren't asked for it.)
+	if ns.RangeLooksNeedSteps and not ns.RangeLooksNeedSteps(place) then return 1, 1 end
 	local out, asked = 0, 0
 	for _, id in ipairs(barSpells) do
 		-- (Not Hunter's Mark or Soothe: no one fights from there, the user 2026-12-04.)
 		if (barYards[id] or 0) >= mine and (id == spell or not skipped[id]) then
-			local reach = ns.SpellReachesUnit and ns.SpellReachesUnit(id, "target")
+			local reach = Reach(id) -- (once a check, whichever places ask)
 			if reach ~= nil then
 				asked = asked + 1
 				if reach == false then out = out + 1 end
@@ -962,17 +1050,23 @@ end
 -- The game's range checks on for the spell asked and, while a look shows
 -- steps (ns.RangeLooksNeedSteps), each longer attack on your bars; off for
 -- the rest of ours.
-local function SyncChecks(spell)
+-- (Every place's: on, and its target one it answers for; usable false: none.)
+local NONE = {}
+local function SyncChecks(usable)
 	if not eventMode then return end
 	wipe(wantChecks)
-	if spell then
-		wantChecks[spell] = true
-		if ns.RangeLooksNeedSteps and ns.RangeLooksNeedSteps() then
-			if not scanned then Scan() end
-			local mine = barYards[spell]
-			if mine then
-				for _, id in ipairs(barSpells) do
-					if (barYards[id] or 0) >= mine and not skipped[id] then wantChecks[id] = true end
+	for _, place in ipairs(usable and RANGED or NONE) do
+		local pl = places[place]
+		local spell = pl.on and pl.spell
+		if spell then
+			wantChecks[spell] = true
+			if ns.RangeLooksNeedSteps and ns.RangeLooksNeedSteps(place) then
+				if not scanned then Scan() end
+				local mine = barYards[spell]
+				if mine then
+					for _, id in ipairs(barSpells) do
+						if (barYards[id] or 0) >= mine and not skipped[id] then wantChecks[id] = true end
+					end
 				end
 			end
 		end
@@ -993,22 +1087,88 @@ end
 
 -- Asks the game again and keeps the answer (state). Gives whether the mark
 -- changed (shown, its spell, why) and whether anything the looks read did.
+-- A place in use: its look picked or its tick on (Visions/RangeLooks.lua's
+-- ns.RangePlaceOn). Without the looks: Under you only (the mark).
+local function PlaceOn(place)
+	if ns.RangePlaceOn then return ns.RangePlaceOn(place) end
+	return place == "You"
+end
+local function WhenOf(place)
+	local db = ns.db
+	local when = db and db[WHEN_KEY[place]]
+	if when == nil then when = DEFAULTS[WHEN_KEY[place]] end
+	return when
+end
+
+-- One place's answer: its spell asked (once a check, Reach), its When applied.
+-- Gives whether it changed, and whether its mark (Under you's) did.
+local function CheckPlace(place, whyNot, foe, now)
+	local pl = places[place]
+	-- (Under you's spell asked for the click line too: its color says in or
+	-- out of range, Click's row has no spell of its own. Its looks off: shown
+	-- nowhere, the mark hidden as Spell icon isn't picked.)
+	local on = PlaceOn(place) or (place == "You" and (editing or PlaceOn("Click")))
+	local out, why, spell, reaches = false, "place off", nil, nil
+	if on then out, why, spell, reaches = Evaluate(whyNot, place) end
+	if editing and place == "You" then out, why = true, "edit mode" end
+	local steps, stepsMax = 0, 0
+	if on then steps, stepsMax = Steps(spell, reaches, place) end
+	local when = on and WhenOf(place) or "out"
+	local special = why == "test" or why == "edit mode"
+	-- Coming in, going out: a live enemy's answer turned (never the Test's).
+	if foe and reaches ~= nil and not special then
+		local isIn = reaches == true
+		if pl.wasIn ~= nil and isIn ~= pl.wasIn
+			and ((when == "arrive" and isIn) or (when == "leave" and not isIn)) then
+			pl.heldUntil = now + ARRIVE_HOLD
+			C_Timer.After(ARRIVE_HOLD + 0.02, HoldOver)
+		end
+		pl.wasIn = isIn
+	elseif not foe then
+		pl.wasIn, pl.heldUntil = nil, 0
+	end
+	local show, want
+	if when == "out" or special then
+		show = out
+		want = (out and why ~= "too close") and steps or 0
+	elseif when == "in" then
+		show = foe and reaches == true or false
+		want = show and 1 or 0
+	else -- (arrive, leave)
+		show = foe and now < pl.heldUntil or false
+		want = show and 1 or 0
+	end
+	local changed = show ~= pl.show or spell ~= pl.spell or why ~= pl.why
+	local moved = changed or on ~= pl.on or reaches ~= pl.reaches or steps ~= pl.steps
+		or stepsMax ~= pl.stepsMax or want ~= pl.want
+	pl.on, pl.show, pl.want, pl.why, pl.spell, pl.reaches = on, show, want, why, spell, reaches
+	pl.steps, pl.stepsMax = steps, stepsMax
+	return changed, moved
+end
+
+-- Asks the game again and keeps the answers (state, places). Gives whether
+-- the mark changed (shown, its spell, why) and whether anything the looks read did.
 local function Check()
 	stats.checks = stats.checks + 1
+	checkSerial = checkSerial + 1
 	local whyNot = TargetWhyNot()
 	local foe = whyNot == nil and ns.RangeHintOn()
-	local out, why, spell, reaches = Evaluate(whyNot)
-	if editing then out, why = true, "edit mode" end
-	local changed = out ~= state.out or spell ~= state.spell or why ~= state.why
-	if changed then
-		ns.Log("range", ("%s: %s (%s)"):format(out and "shown" or "hidden", why,
-			tostring(SpellName(spell) or spell)))
+	local now = GetTime()
+	local changed, moved = false, foe ~= state.foe
+	for _, place in ipairs(RANGED) do
+		local placeChanged, placeMoved = CheckPlace(place, whyNot, foe, now)
+		if placeMoved then moved = true end
+		if placeChanged and place == "You" then changed = true end
+		if placeChanged then
+			local pl = places[place]
+			ns.Log("range", ("%s %s: %s (%s)"):format(place, pl.show and "shown" or "hidden", pl.why,
+				tostring(SpellName(pl.spell) or pl.spell)))
+		end
 	end
-	local steps, stepsMax = Steps(spell, reaches)
-	local moved = changed or foe ~= state.foe or reaches ~= state.reaches or steps ~= state.steps
-		or stepsMax ~= state.stepsMax
-	state.out, state.why, state.spell, state.reaches = out, why, spell, reaches
-	state.steps, state.stepsMax, state.foe = steps, stepsMax, foe
+	-- (Under you's, for the mark and the tests.)
+	local you = places.You
+	state.out, state.why, state.spell, state.reaches = you.show, you.why, you.spell, you.reaches
+	state.steps, state.stepsMax, state.foe = you.steps, you.stepsMax, foe
 	return changed, moved
 end
 
@@ -1030,7 +1190,7 @@ local function OnUpdate(_, elapsed)
 		end
 		-- (The looks rest between changes: woken by a new answer, the Show in
 		-- row, and a setting, as the event mode's slow watch does.)
-		local here = ns.RangeVisionHere()
+		local here = HereMask() -- (every place's row)
 		if moved or here ~= lastHere then
 			lastHere = here
 			if ns.RangeLooksKick then ns.RangeLooksKick() end
@@ -1099,9 +1259,21 @@ end
 
 -- A target it can answer for: an enemy (Evaluate asks the game), alive, a
 -- spell picked, and the spell gives an answer.
+-- (Any place's: each asks its own spell.)
 local function Usable()
-	local why = state.why
-	return why == "out of range" or why == "in range" or why == "too close"
+	for _, place in ipairs(RANGED) do
+		local why = places[place].why
+		if why == "out of range" or why == "in range" or why == "too close" then return true end
+	end
+	return false
+end
+-- Any place's spell with a least range (the too-close check has no event).
+local function NeedsPoll()
+	for _, place in ipairs(RANGED) do
+		local pl = places[place]
+		if pl.on and pl.spell and LeastRange(pl.spell) > 0 then return true end
+	end
+	return false
 end
 
 local Watching -- (below: starts or stops the slow watch)
@@ -1120,7 +1292,7 @@ local function Tick()
 		if not Usable() then return Watching() end
 	end
 	-- Its Show in row (asked a few times a second as before, ns.RangeVisionHere).
-	local here = ns.RangeVisionHere()
+	local here = HereMask() -- (every place's row)
 	if here ~= lastHere then
 		lastHere = here
 		Kick()
@@ -1141,10 +1313,9 @@ end
 local unitEvents = CreateFrame("Frame")
 function Watching()
 	local usable = eventMode and not asleep and Usable() and not Settling()
-	local spell = state.spell
 	-- (The game's range checks: only for a target it answers for.)
-	SyncChecks(usable and spell or nil)
-	needsPoll = usable and spell and LeastRange(spell) > 0 or false
+	SyncChecks(usable)
+	needsPoll = usable and NeedsPoll() or false
 	local every = needsPoll and POLL_EVERY or WATCH_EVERY
 	if usable then
 		if not watch or watchEvery ~= every then
@@ -1180,6 +1351,8 @@ local function CheckSoon()
 	checkQueued = true
 	C_Timer.After(0, QueuedCheck)
 end
+-- (A coming-in or going-out hold ran out: asked again, so its place goes.)
+HoldOver = CheckSoon
 unitEvents:SetScript("OnEvent", function(_, event)
 	stats.unitEvents = stats.unitEvents + 1
 	if event == "UNIT_HEALTH" then
@@ -1219,6 +1392,11 @@ function Wake()
 		StopMotion()
 		editing, demoUntil, wanted, alpha = false, 0, 0, 0
 		state.out, state.why, state.spell, state.reaches, state.foe = false, "off", nil, nil, false
+		for _, place in ipairs(RANGED) do
+			local pl = places[place]
+			pl.on, pl.show, pl.want, pl.why, pl.spell, pl.reaches = false, false, 0, "off", nil, nil
+			pl.steps, pl.stepsMax, pl.wasIn, pl.heldUntil = 0, 0, nil, 0
+		end
 		SetMarkAlpha(0)
 		Listen(false)
 		Watching()
@@ -1249,7 +1427,7 @@ function Wake()
 		end
 		Check()
 		Redraw()
-		lastHere = ns.RangeVisionHere()
+		lastHere = HereMask()
 		Kick()
 		Watching()
 	end
@@ -1289,8 +1467,8 @@ events:SetScript("OnEvent", function(_, event, id)
 		-- at once, not on the next quarter-second tick past a kept answer up
 		-- to 0.25 s old (the user, 2026-12-05, in CineMode: "the letterbox
 		-- transition took a sec to start after clicking an enemy").
-		hereAt = -1
-		local here = ns.RangeVisionHere()
+		HereNow()
+		local here = HereMask()
 		if here ~= lastHere then
 			lastHere = here
 			Kick()
@@ -1394,6 +1572,9 @@ ns.RangeHint = {
 	end,
 	-- The state itself, read only (the looks read it each frame they draw: no copy, no garbage).
 	Live = function() return state end,
+	-- (Each place's answer, read only: state.places, the looks read it each frame.)
+	Places = function() return places end,
+	ARRIVE_HOLD = ARRIVE_HOLD,
 	motionFrame = motion, -- (event mode's per-frame motion: its OnUpdate runs while shown)
 	-- (The perf test: checks, safety catches, watch ticks, events, motion frames.)
 	stats = stats,

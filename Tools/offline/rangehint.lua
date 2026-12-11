@@ -94,7 +94,8 @@ for _, c in ipairs({ "forever", "retail" }) do
 	Check(file ~= nil and #writes == 0, ("%s: no built-in profile turns it on%s"):format(c,
 		#writes > 0 and (": " .. table.concat(writes, ", ")) or ""))
 end
-Check(ns.DEFAULTS.rangeHintSpellMAGE == "auto", "each class asks Auto to start with")
+Check(ns.DEFAULTS.rangePlaceSpellYouMAGE == "auto" and ns.DEFAULTS.rangePlaceSpellPlateMAGE == "auto",
+	"each class asks Auto to start with, in every place")
 
 -- Runs the frame's watcher for a while (as the game's frames would).
 local function Run(seconds)
@@ -172,13 +173,13 @@ Check(not s.out and s.why == "target dead", "a dead target: nothing shows")
 
 -- A picked spell wins over Auto.
 target.dead = false
-ns.db.rangeHintSpellMAGE = 2136
+ns.RangeHintPickSpell(2136)
 answer[2136] = false
 ns.RangeHintRefresh()
 Run(1)
 s = RH.State()
 Check(s.spell == 2136 and s.out and s.name == "Fire Blast", "a picked spell (Fire Blast) is the one asked")
-ns.db.rangeHintSpellMAGE = "auto"
+ns.RangeHintPickSpell("auto")
 
 -- The dropdown's list: Auto first, then the attacks by range.
 local choices = ns.RangeHintChoices()
@@ -208,9 +209,9 @@ for _, c in ipairs(ns.RangeHintChoices()) do markIds[#markIds + 1] = tostring(c.
 Check(table.concat(markIds, ","):find("1130,2908,116", 1, true) ~= nil
 	and ns.RangeHintChoices()[1].text:find("Frostbolt"),
 	"they're still in the list to pick, Auto says Frostbolt (" .. table.concat(markIds, ",") .. ")")
-ns.db.rangeHintSpellMAGE = 2908
+ns.RangeHintPickSpell(2908)
 Check(RH.Chosen() == 2908, "picked, Soothe Animal is the one asked")
-ns.db.rangeHintSpellMAGE = "auto"
+ns.RangeHintPickSpell("auto")
 -- Nor are they steps (the user 2026-12-04): Frostbolt out of range with both
 -- also out is 1 of 1, not 3 of 3; in range, 0 of 1.
 local needSteps = ns.RangeLooksNeedSteps
@@ -345,8 +346,16 @@ Check(not s.out and s.alpha == 0, "and the sample mark (no target)")
 local row
 for _, item in ipairs(ns.COMBAT_SHOW or {}) do if item.key == "rangehint" then row = item end end
 Check(row == nil and ns.SHOW_IN_SWITCH.rangehint == nil, "no HUD row any more (a Vision's own row instead)")
-Check(ns.RANGE_VISION_ROW == "range:vision" and ns.LIST_DEFAULTS.combatShow["range:vision"] == true
-	and ns.CINE_SHOW_SETTING["range:vision"] == "rangeVisionAlways", "its own Show in row, In combat ticked")
+-- (A Show in row per place since 2026-12-11, Tools/range-vision-alerts-plan.md:
+-- Always ticked to start with, the user's "default show in row should just be always".)
+local rowsOk = true
+for _, place in ipairs(ns.RANGE_PLACES) do
+	local key = "range:" .. place:lower()
+	if ns.RANGE_PLACE_ROW[place] ~= key or ns.CINE_SHOW_SETTING[key] ~= "rangePlaceAlways" .. place
+		or ns.DEFAULTS["rangePlaceAlways" .. place] ~= true then rowsOk = false end
+end
+Check(#ns.RANGE_PLACES == 6 and ns.RANGE_PLACE_ROW.Self == "range:self" and rowsOk,
+	"a Show in row per place (Self highlight's too), Always ticked to start with")
 Check(ns.PageSwitchOf and ns.PageSwitchOf("handleRangeHint") == "visionsAll", "its switch under Enable Visions ("
 	.. tostring(ns.PageSwitchOf and ns.PageSwitchOf("handleRangeHint")) .. ")")
 local tabs = ns.RangeVisionTabs and ns.RangeVisionTabs() or {}
@@ -366,7 +375,7 @@ ns.IsCineModeOn = function() return cineOn end
 local clock = 100
 GetTime = function() clock = clock + 0.05 return clock end -- luacheck: ignore 121
 local rowSays = false
-ns.RowOnNow = function(key) return key == "range:vision" and rowSays end
+ns.RowOnNow = function(key) return key == "range:you" and rowSays end
 Run(1.5)
 Check(RH.State().out and RH.mark:GetAlpha() > 0, "CineMode off: it shows wherever it's on")
 cineOn = true
@@ -399,9 +408,9 @@ local meleeText
 for _, c in ipairs(meleeChoices) do if c.value == "melee" then meleeText = c.text end end
 Check(meleeText ~= nil and meleeText:find("Claw", 1, true) ~= nil, "the list has Melee range (" .. tostring(meleeText) .. ")")
 Check(meleeChoices[2] and meleeChoices[2].value == "melee", "right after Auto")
-ns.db.rangeHintSpellMAGE = "melee"
+ns.RangeHintPickSpell("melee")
 Check(RH.Chosen() == 1082, "Melee range picked: it asks Claw (" .. tostring(RH.Chosen()) .. ")")
-ns.db.rangeHintSpellMAGE = nil
+ns.RangeHintPickSpell(nil)
 local _, _, melee = RH.Spells()
 local auto = false
 for _, id in ipairs(melee) do if id == 6603 then auto = true end end

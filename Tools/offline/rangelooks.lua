@@ -206,7 +206,7 @@ local function Target(exists)
 end
 
 ns.db.handleRangeHint, ns.db.handleFrames = true, true
-ns.db.rangeHintSpellMAGE = 116 -- (Frostbolt 30: Fireball 35 counts too, Fire Blast 20 doesn't)
+ns.RangeHintPickSpell(116) -- (Frostbolt 30: Fireball 35 counts too, Fire Blast 20 doesn't)
 RH.frame:Show()
 ns.db.rangeLookYou, ns.db.rangeLookPlate, ns.db.rangeLookEdge = "trail:dots", "brackets", "vignette"
 -- (The trail's Most marks: 1 to start with since 2026-12-05; 4 here, through
@@ -528,13 +528,14 @@ Run(1)
 Check(A(RH.mark) == 0 and Count(F.pips) == 2, "Trail of chevrons picked: the mark hidden, the chevrons up")
 Set("rangeLookTrail", true, "dots")
 
--- A tab off: everything on it off.
-ns.db["tabOn:Range Hint/looks:2"] = false
+-- A place set to None: nothing of it. (Its tab's switch till the tabs went, 2026-12-11.)
+local plateWas = ns.db.rangeLookPlate
+ns.db.rangeLookPlate = "none"
 Run(0.5)
-Check(not F.plate:IsShown(), "Nameplate tab off: nothing on the plate")
-ns.db["tabOn:Range Hint/looks:2"] = nil
+Check(not F.plate:IsShown(), "Nameplate row set to None: nothing on the plate")
+ns.db.rangeLookPlate = plateWas
 Run(0.5)
-Check(F.plate:IsShown(), "Nameplate tab on again: back")
+Check(F.plate:IsShown(), "Nameplate row's look picked again: back")
 
 -- No plate: the nameplate looks skip, the rest go on.
 hasPlate = false
@@ -923,9 +924,10 @@ do
 end
 -- Its own tab (the fifth, 2026-12-03): that tab off, no line; its Test draws
 -- one pretend click, only with the tick and tab on.
-local CLICK_TAB = ("tabOn:%s:%d"):format(ns.RANGE_LOOK_TABS, 5)
-ns.db[CLICK_TAB] = false
-Check(not RL.On("rangeLookClickLine"), "Click line tab off: the look off")
+-- (Its row set to None since the tabs went, 2026-12-11: the line none, the ring off.)
+local clickWas, ringWas = ns.db.rangeLookClick, ns.db.rangeLookClickRing
+ns.db.rangeLookClick, ns.db.rangeLookClickRing = "none", false
+Check(not RL.On("rangeLookClickLine"), "Click row set to None: the look off")
 clock2 = clock2 + 5
 target.exists = false
 wow.Fire("PLAYER_TARGET_CHANGED")
@@ -933,10 +935,10 @@ wow.Fire("GLOBAL_MOUSE_DOWN", "LeftButton")
 clock2 = clock2 + 0.1
 target.exists = true
 wow.Fire("PLAYER_TARGET_CHANGED")
-Check(RL.ClickState() == nil, "Click line tab off: a click draws no line")
-Check(RL.ClickTest() == false and RL.ClickState() == nil, "Click line tab off: its Test draws nothing")
-ns.db[CLICK_TAB] = nil
-Check(RL.On("rangeLookClickLine"), "Click line tab on again: the look on")
+Check(RL.ClickState() == nil, "Click row set to None: a click draws no line")
+Check(RL.ClickTest() == false and RL.ClickState() == nil, "Click row set to None: its Test draws nothing")
+ns.db.rangeLookClick, ns.db.rangeLookClickRing = clickWas, ringWas
+Check(RL.On("rangeLookClickLine"), "Click row's line picked again: the look on")
 -- (Its Test never measures the target's nameplate: the game refuses it,
 -- rule forever.plate.region-restricted, run q9c83. A plate that throws as
 -- the game's does, up for the target.)
@@ -1730,63 +1732,83 @@ Check(not RL.On("rangeLookTrail"), "Range Hint off: every look off")
 if ns.MakeLazyPages and ns.SettingsPageCanvas then
 	ns.MakeLazyPages("rangelooks test", { { canvas = ns.SettingsPageCanvas("Range Vision") } })
 end
+-- (The page since 2026-12-11, Tools/range-vision-alerts-plan.md: a row per
+-- place, its Look, Range and When; its Show in rows; the picked row's looks
+-- as tiles, each art its own, its tick, Test and palette. The tabs gone.)
 do
-	local heads = ns.rangeLookHeadings or {}
-	local tickOf = {}
-	for _, host in ipairs(ns.rangeLookTabs and ns.rangeLookTabs.hosts or {}) do
-		for _, child in ipairs({ host:GetChildren() }) do
-			if rawget(child, "settingKey") then tickOf[child.settingKey] = child end
-		end
-	end
-	local hosts = ns.rangeLookTabs and ns.rangeLookTabs.hosts or {}
-	Check(#hosts == 5 and ns.RANGE_LOOK_TAB_COUNT == 5, ("five look tabs (%d)"):format(#hosts))
-	-- Each tab's list (its dropdown) and its entries' names.
-	local function ListOf(i)
-		if not hosts[i] then return nil end
-		-- (Not "hosts[i] and hosts[i]:GetChildren()": an and keeps one value only.)
-		for _, child in ipairs({ hosts[i]:GetChildren() }) do
-			if rawget(child, "rangeLookChoice") then return child end
-		end
-	end
+	local rows, tiles = ns.rangePlaceRows or {}, ns.rangePlaceTiles or {}
+	local places = ns.RANGE_PLACES or {}
+	local count = 0
+	for _ in pairs(rows) do count = count + 1 end
+	-- (Self highlight its own row since 2026-12-11, under Under you.)
+	Check(count == 6 and #places == 6 and places[2] == "Self", ("a row per place (%d), Self highlight second"):format(count))
+	Check(ns.rangeLookTabs == nil, "no look tabs any more")
 	local function Names(list)
 		local names = {}
 		for _, item in ipairs(list and rawget(list, "rangeLookItems") or {}) do names[#names + 1] = item.text end
 		return table.concat(names, ", ")
 	end
-	-- (Click: the Line list at the top, its label "Line", then the ring's tick.)
-	local line = ListOf(5)
-	local label = line and anchorOf[line]
-	local ringTick = tickOf.rangeLookClickRing
-	Check(line and rawget(line, "rangeLookChoice") == "rangeLookClick" and label and label.GetText
-		and label:GetText() == "Line" and anchorOf[label] == hosts[5],
-		("Click tab: the Line list first, at the top of its own tab (%s)"):format(tostring(label and label.GetText
-		and label:GetText())))
-	Check(ringTick and ringTick:GetParent() == hosts[5] and anchorOf[ringTick] == line, "Click tab: the Click ring tick under it")
-	Check(tickOf.rangeLookClickLine == nil and tickOf.rangeLookRippleYou == nil and tickOf.rangeLookEdgeFlash == nil,
-		"no Line, Ripple or One edge flash tick left")
-	Check(Names(line) == "None, Tracer, Bolt, Lightning", "Click's Line list: " .. Names(line))
-	Check(ns.rangeLookTabs.buttons[5] and ns.rangeLookTabs.buttons[5]:GetText() == "Click",
-		"the tab reads Click (" .. tostring(ns.rangeLookTabs.buttons[5] and ns.rangeLookTabs.buttons[5]:GetText()) .. ")")
-	Check(ns.rangeLookTests and ns.rangeLookTests[5] ~= nil, "Click tab: its Test button")
-	for i = 1, 5 do
-		local count = 0
-		for _ in pairs(heads[i] or {}) do count = count + 1 end
-		Check(count == 0, ("tab %d: no section headings (%d)"):format(i, count))
+	local rangeOk, clickOk = true, rows.Click and rows.Click.range == nil and rows.Click.when == nil
+	for _, place in ipairs({ "You", "Self", "Plate", "Edge", "Camera" }) do
+		local row = rows[place] or {}
+		if not (row.look and row.range and row.when) then rangeOk = false end
 	end
-	-- (Spell icon its own choice since 2026-12-03, the user: "split mark and
-	-- spell into 2 different options"; Mark and Arc of dots gone, Ripple in,
-	-- 2026-12-05; March and Halo, the game's art, 2026-12-10.)
-	local got = Names(ListOf(1))
-	Check(got == "None, Spell icon, Trail of dots, Trail of chevrons, Reticle, Ripple, March, Halo",
-		"Under you's list: None, Spell icon, the trails, Reticle, Ripple, March, Halo (" .. got .. ")")
-	got = Names(ListOf(3))
+	Check(rangeOk, "each ranged row: its Look, Range and When")
+	Check(clickOk, "Click's row: its Look only (it plays on a click)")
+	-- (Spell icon its own choice since 2026-12-03; March and Halo, the game's
+	-- art, 2026-12-10; each art its own entry since 2026-12-11.)
+	local got = Names(rows.You and rows.You.look)
+	Check(got:find("^None, Spell icon, Trail of dots, Trail of chevrons, Reticle, Ripple, March: Gold chevrons, ") ~= nil
+		and got:find("Halo: Spinner$") ~= nil, "Under you's list: each art its own (" .. got .. ")")
+	got = Names(rows.Plate and rows.Plate.look)
+	Check(got:find("Arrows, Arrows: Pointers", 1, true) ~= nil and got:find("Beacon: Diamond", 1, true) ~= nil,
+		"Nameplate's list: Pointers and the beacon's marks in it, none hid on Style (" .. got .. ")")
+	got = Names(rows.Edge and rows.Edge.look)
 	Check(got == "None, Vignette, Letterbox squeeze", "Screen edge's list: None, Vignette, Letterbox squeeze (" .. got .. ")")
+	Check(Names(rows.Click and rows.Click.look) == "None, Tracer, Bolt, Lightning", "Click's list: None, Tracer, Bolt, Lightning")
+	got = Names(rows.Self and rows.Self.look)
+	Check(got == "None, Circle, Outline, Icon, Circle and outline, Circle and icon, Outline and icon, Circle, outline and icon",
+		"Self highlight's list: the game's parts, each mix its own (" .. got .. ")")
+	-- Its tiles: Circle and icon switches it on with those parts; None off, parts kept.
+	local selfItems = rows.Self and rows.Self.look.rangeLookItems or {}
+	local function SelfTile(text)
+		for n, item in ipairs(selfItems) do if item.text == text then return tiles.Self[n] end end
+	end
+	local was = { ns.db.rangeLookSelfHighlight, ns.db.rangeLookSelfHighlightCircle, ns.db.rangeLookSelfHighlightOutline,
+		ns.db.rangeLookSelfHighlightIcon }
+	ns.db.handleRangeHint = true
+	local tile = SelfTile("Circle and icon")
+	if tile and tile:GetScript("OnClick") then tile:GetScript("OnClick")(tile) end
+	Check(ns.db.rangeLookSelfHighlight == true and ns.db.rangeLookSelfHighlightCircle == true
+		and ns.db.rangeLookSelfHighlightOutline == false and ns.db.rangeLookSelfHighlightIcon == true
+		and ns.RangePlaceOn("Self"), "Self highlight's Circle and icon tile: on, its parts Circle and Icon, its row asked")
+	tile = SelfTile("None")
+	if tile and tile:GetScript("OnClick") then tile:GetScript("OnClick")(tile) end
+	Check(ns.db.rangeLookSelfHighlight == false and ns.db.rangeLookSelfHighlightIcon == true and not ns.RangePlaceOn("Self"),
+		"Self highlight's None tile: off (its parts kept), its row not asked")
+	ns.db.rangeLookSelfHighlight, ns.db.rangeLookSelfHighlightCircle, ns.db.rangeLookSelfHighlightOutline,
+		ns.db.rangeLookSelfHighlightIcon = was[1], was[2], was[3], was[4]
+	-- The tiles: as many as the row's list; a tile picks its look and its art.
+	Check(tiles.Plate and #tiles.Plate == #(rows.Plate.look.rangeLookItems or {}), "a tile per Nameplate look")
+	ns.db.handleRangeHint = true
+	ns.rangePlaceSelect("Plate")
+	Check(ns.rangePlacePicked == "Plate" and tiles.Plate[1]:IsShown() ~= false, "a row picked: its looks shown")
+	local pointers
+	for n, item in ipairs(rows.Plate.look.rangeLookItems) do if item.text == "Arrows: Pointers" then pointers = tiles.Plate[n] end end
+	local clicked = pointers and pointers:GetScript("OnClick")
+	if clicked then clicked(pointers) end
+	Check(ns.db.rangeLookPlate == "arrows" and ns.db.rangeLookArrowsArt == "pointers",
+		("the Pointers tile: Arrows picked, its art Pointers (%s, %s)"):format(tostring(ns.db.rangeLookPlate),
+		tostring(ns.db.rangeLookArrowsArt)))
+	ns.db.rangeLookArrowsArt = nil
+	ns.rangePlaceSelect("You")
+	Check(ns.rangeLookTests and #ns.rangeLookTests == 6, "a Test per row's looks")
 	-- Each palette lit once its list has a look picked, as the kit test's
 	-- lookstyles clicks them (runs q80dc, qda23: greyed in game but Nameplate's).
 	ns.db.handleRangeHint = true
 	local PICK = { { "rangeLookYou", "trail:dots" }, { "rangeLookYou", "ripple" }, { "rangeLookPlate", "brackets" },
 		{ "rangeLookEdge", "vignette" }, { "rangeLookCamera", "lean" }, { "rangeLookClick", "lightning" },
-		{ "rangeLookClickRing", true }, { "rangeLookSelfHighlight", true } }
+		{ "rangeLookClickRing", true } } -- (Self highlight: no palette since its own row, its parts its list)
 	for _, each in ipairs(PICK) do
 		ns.db[each[1]] = each[2]
 		if ns.RefreshOptions then ns.RefreshOptions() end
@@ -1801,12 +1823,20 @@ do
 	-- cause of qda23's 16 fails: the player's tabs off. The palette's greying
 	-- with it is the kit test's: this stand-in's menu refreshes only pages on
 	-- screen, none here.)
+	-- (The tabs' switches gone, 2026-12-11: one left off from before reads as
+	-- nothing now; Migrations.lua set that place's looks to None.)
 	local tabKey = ("tabOn:%s:%d"):format(ns.RANGE_LOOK_TABS, 1)
 	ns.db.rangeLookYou = "trail:dots"
 	ns.db[tabKey] = false
-	Check(not RL.On("rangeLookTrail"), "Under you tab off: the trail off")
-	ns.db[tabKey] = true
-	Check(RL.On("rangeLookTrail"), "Under you tab on again: the trail on")
+	Check(RL.On("rangeLookTrail"), "an old Under you tab switch left off no longer hides the trail")
+	ns.db[tabKey] = nil
+	local shWas = ns.db.rangeLookSelfHighlight
+	-- (Self highlight on: its own row asked, Under you's not.)
+	ns.db.rangeLookYou, ns.db.rangeLookSelfHighlight = "none", true
+	Check(not RL.On("rangeLookTrail") and not ns.RangePlaceOn("You") and ns.RangePlaceOn("Self"),
+		"Under you set to None, Self highlight on: the trail off, Under you not asked, Self highlight's row asked")
+	ns.db.rangeLookYou, ns.db.rangeLookSelfHighlight = "trail:dots", shWas
+	Check(RL.On("rangeLookTrail") and ns.RangePlaceOn("You"), "Under you's trail picked again: on, the place asked")
 end
 
 -- Self highlight (Under you's tick, 2026-12-10, the user: "maybe we could
@@ -1825,12 +1855,11 @@ do
 			tostring(cvars.findYourselfModeIcon), tostring(ns.RangeSelfHighlightHeld()))
 	end
 	ns.db.handleRangeHint = true
-	ns.db[("tabOn:%s:%d"):format(ns.RANGE_LOOK_TABS, 1)] = true
 	ns.db.rangeHintStyle = false -- (its style as it starts: Circle only)
 	ns.db.rangeLookSelfHighlight = true
 	Check(ns.DEFAULTS.rangeLookSelfHighlight == false and ns.DEFAULTS.rangeLookSelfHighlightCircle == true
-		and ns.DEFAULTS.rangeLookSelfHighlightOutline == false and ns.RangeLookTab("rangeLookSelfHighlight") == 1,
-		"Self highlight: a tick on Under you, off to start with, its style Circle only")
+		and ns.DEFAULTS.rangeLookSelfHighlightOutline == false and ns.RangeLookTab("rangeLookSelfHighlight") == 6,
+		"Self highlight: its own row (tab 6), off to start with, Circle only")
 	-- (CineMode's off holding it first, as in CineMode with the HUD row hiding it.)
 	ns.ApplyCVarSet(ns.selfHighlightCVars, true)
 	Check(cvars.findYourselfAnywhere == "0" and cvars.findYourselfInRaid == "0",

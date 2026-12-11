@@ -19,7 +19,10 @@ Check("picker list there", type(ns.RangeLookPickList) == "function")
 if type(ns.RangeLookPickList) ~= "function" then os.exit(1) end
 
 local L = ns.L
-local TABS = { L["Under you"], L["Nameplate"], L["Screen edge"], L["Camera"], L["Click"] }
+-- (By tab number; Self highlight tab 6 since its own row, 2026-12-11, listed
+-- second as its row sits under Under you's.)
+local TABS = { L["Under you"], L["Nameplate"], L["Screen edge"], L["Camera"], L["Click"], L["Self highlight"] }
+local ORDER = { TABS[1], TABS[6], TABS[2], TABS[3], TABS[4], TABS[5] }
 local list = ns.RangeLookPickList()
 local heads, tab, seen, order = {}, nil, {}, {}
 local LOOK_TAB = { spell = 1 }
@@ -38,7 +41,7 @@ for i, entry in ipairs(list) do
 		order[#order + 1] = entry.value
 	end
 end
-Check("headings: the five tabs, in order", table.concat(heads, "|") == table.concat(TABS, "|"), table.concat(heads, "|"))
+Check("headings: the six rows, in the page's order", table.concat(heads, "|") == table.concat(ORDER, "|"), table.concat(heads, "|"))
 for _, each in ipairs(ns.RANGE_LOOK_ORDER) do Check(each[2] .. " listed", seen[each[1]]) end
 -- (The Mark gone from Under you 2026-12-05: the spell icon first.)
 Check("Spell icon first", order[1] == "spell", order[1])

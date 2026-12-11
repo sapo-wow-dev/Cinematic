@@ -19632,7 +19632,7 @@ function PageMakers.CreateRangeHintPanel()
 	title:SetPoint("TOPLEFT", tabs, "BOTTOMLEFT", 8, -14)
 
 	local subtitle = PageIntro(content, title,
-		L["Shows how far your target is while it's out of your spell's range. Pick the looks below, any mix."])
+		L["Shows how far your target is. A row per place: its look, the spell whose range it checks, and when it shows."])
 
 	local function Woken()
 		if ns.RangeHintRefresh then ns.RangeHintRefresh() end
@@ -19641,59 +19641,30 @@ function PageMakers.CreateRangeHintPanel()
 	local handleCheck = PageSwitch(content, "handleRangeHint", L["Enable Page"],
 		L["Turns Range Vision on or off."], subtitle, Woken)
 
-	-- Where: its own Show in row, a Vision's (Damage Vision's way), In combat
-	-- ticked to start with. Out of CineMode it shows wherever it's on.
-	local showHeader = Header(content, L["Show in"], handleCheck, -18)
-	showHeader:SetPoint("TOPLEFT", handleCheck, "BOTTOMLEFT", 2, -18)
-	local showRow = ns.ShowTable(content, showHeader, {
-		opts = { anyFight = true }, underHeader = true,
-		{ key = ns.RANGE_VISION_ROW, label = L["Range Vision"], alwaysKey = "rangeVisionAlways",
-			alwaysOn = function() return ns.GetDB().rangeVisionAlways end,
-			setAlways = function(value) ns.GetDB().rangeVisionAlways = value Woken() end,
-			alwaysTip = L["Shows wherever your target is out of range, so the other columns don't matter."],
-			apply = Woken },
-	}, L["Range Vision"])
-
-	local hosts, _, TabsShown = ns.PageTabsBelow(content, showRow or showHeader, {
-		{ L["Settings"], L["Which spell's range it checks."] },
-	}, "Range hint/page", nil, nil, nil, nil, true)
-	local settings = hosts[1]
-
+	-- The places (Tools/range-vision-alerts-plan.md, the user 2026-12-11: "a
+	-- person would never look to go to style", "we need all different visuals
+	-- easily visible", "maybe you want one for frost shock and lightning bolt and
+	-- melee"): a row per place (Under you, Nameplate, Screen edge, Camera,
+	-- Click), its look, the spell whose range it checks and when it shows; then
+	-- the places' Show in rows, Always ticked to start with; then the picked
+	-- row's looks as tiles, each art its own, none left to find on Style. One
+	-- look a place (the user: "you cant have 2 under yous"). The folder tabs,
+	-- the one spell and the one Show in row: gone. (Built on the alerts branch.)
 	-- (Everything below is made the first time the page is needed, not at
-	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Not indented a
-	-- step more, to keep the change small.)
+	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md.)
 	local function MakeBody()
-	-- (Per class: your current one's.)
-	local className = UnitClass("player")
-	local spellLabel = Label(settings, "GameFontHighlight", L["Spell for %s"]:format(className))
-	spellLabel:SetPoint("TOPLEFT", settings, "TOPLEFT", 0, 0)
-	local spell = Dropdown(settings, ns.RangeHintSpellKey(), ns.RangeHintChoices, 240, function()
-		if ns.RangeHintRefresh then ns.RangeHintRefresh() end
-	end)
-	if spell then
-		spell:SetPoint("TOPLEFT", spellLabel, "BOTTOMLEFT", 0, -6)
-		Tooltip(spell, L["The mark shows while your target is out of this spell's range. Auto uses the longest-range attack on your bars."])
-		GreyUnless(spell, function(db) return db.handleRangeHint end)
-	end
-	-- (A sound as it came up: built 2026-11-25, removed the same day, the user.)
-	-- (Move it in Edit Mode: on the Under you tab, the only looks it moves.
-	-- With the looks left out, here.)
-	if not ns.RANGE_LOOKS then
-		local where = Label(settings, "GameFontDisableSmall", L["Move it in Edit Mode."])
-		where:SetPoint("TOPLEFT", spell or spellLabel, "BOTTOMLEFT", 0, -10)
-	end
-
-	-- The looks (Visions/RangeLooks.lua, Tools/range-looks-plan.md): folder tabs by
-	-- where they show, each tab a switch, a tick per look, any mix at once
-	-- (the user, 2026-12-02: build them all, keep what lands).
 	if ns.RANGE_LOOKS then
 		local function Changed()
-			if ns.RangeHintRefresh then ns.RangeHintRefresh() end
-			if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
+			Woken()
+			Refresh()
 		end
-		-- (One look at a time in each place, the user 2026-12-02: each tab's
-		-- out-of-range look one list; the one that plays as you come into range
-		-- a tick of its own.)
+		-- (Self highlight: only on a client with the game's Self Highlight.)
+		local PLACES = {}
+		for _, place in ipairs(ns.RANGE_PLACES) do
+			if place ~= "Self" or GetCVar("findYourselfAnywhere") ~= nil then PLACES[#PLACES + 1] = place end
+		end
+		local PLACE_TEXT = { You = L["Under you"], Self = L["Self highlight"], Plate = L["Nameplate"],
+			Edge = L["Screen edge"], Camera = L["Camera"], Click = L["Click"] }
 		local CHOICE_TEXT = {
 			-- ("spell", the mark as the spell's icon, a choice of its own since
 			-- 2026-12-03. Mark, Arc of dots, Warm edge, Focus pull, Top edge: gone
@@ -19708,58 +19679,112 @@ function PageMakers.CreateRangeHintPanel()
 			tracer = L["Tracer"], bolt = L["Bolt"], lightning = L["Lightning"],
 		}
 		local CHOICE_TIPS = {
-			L["What shows under you while your target is out of range. Gone in range."],
-			L["What shows on your target's nameplate while it's out of range."],
-			L["What shows round the screen's edges while your target is out of range."],
-			L["What the camera does while your target is out of range. Back in range."],
-			L["Click a nameplate: a line from your click to you, for a moment. Bolt and Lightning land with a flash."],
+			You = L["What shows under you."],
+			Self = L["The game's Self Highlight while this row shows: its parts picked here. Yours after."],
+			Plate = L["What shows on your target's nameplate."],
+			Edge = L["What shows round the screen's edges."],
+			Camera = L["What the camera does."],
+			Click = L["Click a nameplate: a line from your click to you, for a moment. Bolt and Lightning land with a flash."],
 		}
-		local CHOICE_LABEL = { Line = L["Line"] }
 		local TICK_TEXT = {
 			rangeLookClickRing = { L["Click ring"], L["Click a nameplate: a ring where you clicked, for a moment."] },
-			rangeLookSelfHighlight = { L["Self highlight"],
-				L["The game's Self Highlight while your target is out of range: a ring under you, its arrow where you face. Yours back in range."] },
 		}
-		local lookTabs = {
-			{ L["Under you"], L["Looks under your character."] },
-			{ L["Nameplate"], L["Looks on your target's nameplate."] },
-			{ L["Screen edge"], L["Looks round the edges of the screen."] },
-			{ L["Camera"], L["The camera shows how far you are."] },
-			-- (Its own tab, the user 2026-12-03: it runs from the nameplate to you.
-			-- Click, its ring and its line two ticks: "some people just wanting a
-			-- click but not maybe a line".)
-			{ L["Click"], L["Looks as you click a nameplate."] },
-		}
-		local lookHosts = {}
-		local ShowLook
-		local panel, buttons, show, base = ns.FolderTabs(settings, lookTabs, function(i)
-			for j, host in ipairs(lookHosts) do host:SetShown(i == j) end
-			ShowLook(i)
-			FitContentHeight(content)
-		end)
-		ShowLook = show
-		base:SetPoint("TOPLEFT", spell or spellLabel, "BOTTOMLEFT", 0, -(ns.FOLDER_TAB_HEIGHT + 22))
-		panel:SetPoint("TOPLEFT", base)
-		panel:SetPoint("RIGHT", content, "RIGHT", -8, 0)
-		panel:SetHeight(1)
-		ns.rangeLookTabs = { base = base, buttons = buttons, hosts = lookHosts } -- (the kit test's overlap check)
-		for i = 1, #lookTabs do
-			local host = CreateFrame("Frame", nil, settings)
-			host:SetSize(1, 1)
-			host:SetPoint("TOPLEFT", base, "TOPLEFT", 0, -14)
-			host.searchAlways = true
-			host.openSection = function()
-				for j, other in ipairs(lookHosts) do other:SetShown(i == j) end
-				ShowLook(i)
-			end
-			host:SetShown(i == 1)
-			lookHosts[i] = host
-			ns.TabContainer(buttons[i], host, ("tabOn:%s:%d"):format(ns.RANGE_LOOK_TABS, i))
+		-- Self highlight's row: the game's parts, each mix its own entry. Its
+		-- switch (rangeLookSelfHighlight) and parts (its style keys) set together.
+		-- (Circle: the ring on the ground, an arrow on it where you face.)
+		local SELF_KEY = "rangeLookSelfHighlight"
+		local SELF_PARTS = { "Circle", "Outline", "Icon" }
+		local SELF_LIST = { { value = "none", text = L["None"] },
+			{ value = "100", text = L["Circle"] }, { value = "010", text = L["Outline"] }, { value = "001", text = L["Icon"] },
+			{ value = "110", text = L["Circle and outline"] }, { value = "101", text = L["Circle and icon"] },
+			{ value = "011", text = L["Outline and icon"] }, { value = "111", text = L["Circle, outline and icon"] } }
+		local function Saved(key)
+			local db = ns.GetDB()
+			local value = db and db[key]
+			if value == nil then value = ns.DEFAULTS[key] end
+			return value
 		end
-		-- Each look's style: a palette by its list (the look picked there) and by
-		-- each in-range tick, opening Range Look Style on that look (the user,
-		-- 2026-12-02: "each setting gets its own style page with an easy link").
-		-- None picked: greyed. With Style left out: hidden (no page).
+		-- Each look's art, a tile and a list entry of its own (they hid on Range
+		-- Look Style's Art lists: Arrows > Pointers, the user 2026-12-11). Its
+		-- setting: the look's Art key (Style/Studio/Frames/RangeLooks.lua's).
+		local ARTS = {
+			march = { "rangeLookMarchArt", { { "tutorial", L["Gold chevrons"] }, { "cursor", L["Sharp chevrons"] },
+				{ "waypoint", L["Triangles"] }, { "pageup", L["Outlined chevrons"] }, { "target", L["Target rings"] } } },
+			halo = { "rangeLookHaloArt", { { "select", L["Bright ring"] }, { "swirl", L["Soft ring"] },
+				{ "ping", L["Thin ring"] }, { "glow", L["Glow ring"] }, { "spinner", L["Spinner"] } } },
+			brackets = { "rangeLookBracketsArt", { { "ours", L["Ours"] }, { "bold", L["Bold"] }, { "ornate", L["Ornate"] } } },
+			arrows = { "rangeLookArrowsArt", { { "arrows", L["Arrows"] }, { "pointers", L["Pointers"] } } },
+			beacon = { "rangeLookBeaconArt", { { "ring", L["Ring"] }, { "diamond", L["Diamond"] },
+				{ "arrow", L["Arrow"] }, { "circle", L["Circle"] } } },
+		}
+		local CHOICE_OF, TICK_OF = {}, {}
+		for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do CHOICE_OF[ns.RANGE_PLACE_OF_TAB[c.tab]] = c end
+		for _, t in ipairs(ns.RANGE_LOOK_TICKS) do
+			-- (A tick needing a game setting this client lacks: not shown. Self
+			-- highlight's: its row's look, not a tick.)
+			if t.key ~= SELF_KEY and (not t.need or GetCVar(t.need) ~= nil) then TICK_OF[ns.RANGE_PLACE_OF_TAB[t.tab]] = t end
+		end
+		CHOICE_OF.Self = { key = SELF_KEY, list = {} }
+		-- A place's looks, each art its own entry ("arrows|pointers"), made once.
+		local LOOK_LISTS = { Self = SELF_LIST }
+		for _, place in ipairs(PLACES) do
+			local list = {}
+			for _, value in ipairs(CHOICE_OF[place].list) do
+				local text = CHOICE_TEXT[value] or value
+				local art = ARTS[value]
+				if art then
+					for _, each in ipairs(art[2]) do
+						list[#list + 1] = { value = value .. "|" .. each[1], look = value, art = each[1],
+							text = each[2] == text and text or ("%s: %s"):format(text, each[2]) }
+					end
+				else
+					list[#list + 1] = { value = value, look = value, text = text }
+				end
+			end
+			LOOK_LISTS[place] = LOOK_LISTS[place] or list -- (Self's: its own, above)
+		end
+		-- The place's look now, as its list's value (with its art), and picking one.
+		local function LookGet(place)
+			if place == "Self" then
+				if not Saved(SELF_KEY) then return "none" end
+				local parts = ""
+				for _, part in ipairs(SELF_PARTS) do parts = parts .. (Saved(SELF_KEY .. part) and "1" or "0") end
+				return parts == "000" and "none" or parts
+			end
+			local key, db = CHOICE_OF[place].key, ns.GetDB()
+			local value = db and db[key]
+			if value == nil then value = ns.DEFAULTS[key] end
+			value = tostring(value)
+			local art = ARTS[value]
+			if not art then return value end
+			local picked = db and db[art[1]]
+			if picked == nil then picked = ns.DEFAULTS[art[1]] end
+			return value .. "|" .. tostring(picked)
+		end
+		local function LookSet(place, value)
+			local db = ns.GetDB()
+			if place == "Self" then
+				value = tostring(value)
+				db[SELF_KEY] = value ~= "none"
+				if value ~= "none" then
+					for n, part in ipairs(SELF_PARTS) do db[SELF_KEY .. part] = value:sub(n, n) == "1" end
+				end
+				Changed()
+				return
+			end
+			local look, art = tostring(value):match("^([^|]+)|?(.*)$")
+			db[CHOICE_OF[place].key] = look
+			if art ~= "" and ARTS[look] then db[ARTS[look][1]] = art end
+			Changed()
+		end
+		local WHEN_LIST = {
+			{ value = "out", text = L["While out of range"] }, { value = "in", text = L["While in range"] },
+			{ value = "arrive", text = L["Coming into range"] }, { value = "leave", text = L["Going out of range"] },
+		}
+		-- Each look's style: a palette by the picked row's look and by its tick,
+		-- opening Range Look Style on that look (the user, 2026-12-02: "each
+		-- setting gets its own style page with an easy link"). None picked:
+		-- greyed. With Style left out: hidden (no page).
 		local LOOK_OF = { spell = "spell", reticle = "rangeLookReticle", ripple = "rangeLookRippleYou",
 			march = "rangeLookMarch", halo = "rangeLookHalo",
 			brackets = "rangeLookBrackets", arrows = "rangeLookArrows", beacon = "rangeLookBeacon",
@@ -19790,113 +19815,208 @@ function PageMakers.CreateRangeHintPanel()
 			ns.rangeLookPalettes[key] = icon
 			return icon
 		end
-		local last = {}
-		for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do
-			local host = lookHosts[c.tab]
-			local label = Label(host, "GameFontHighlight", CHOICE_LABEL[c.label] or L["Out of range"])
-			label:SetPoint("TOPLEFT", host, "TOPLEFT", 0, 0)
-			local list = {}
-			for _, value in ipairs(c.list) do list[#list + 1] = { value = value, text = CHOICE_TEXT[value] or value } end
-			local drop = Dropdown(host, c.key, list, 200, function()
-				Changed()
-				Refresh()
-			end)
-			if drop then
-				drop:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -6)
-				Tooltip(drop, CHOICE_TIPS[c.tab])
-				drop.rangeLookChoice = c.key -- (the kit test: the list it finds)
-				drop.rangeLookItems = list -- (and its entries' names, Tools/offline/rangelooks.lua)
-				Palette(host, drop, c.key, function()
-					local db = ns.GetDB()
-					local value = db and db[c.key]
-					if value == nil then value = ns.DEFAULTS[c.key] end
-					return LookOf(value)
-				end)
-			end
-			last[c.tab] = { frame = drop or label, x = 0, gap = -10 }
+		local function PlaceUsed(place) return ns.RangePlaceOn and ns.RangePlaceOn(place) or false end
+
+		-- Alerts: a row per place. Its name picks it (its looks below).
+		local alertsHeader = Header(content, L["Alerts"], handleCheck, -18)
+		alertsHeader:SetPoint("TOPLEFT", handleCheck, "BOTTOMLEFT", 2, -18)
+		-- (The page's room: about 620 px from the header, Menu Lab.)
+		local COL_LOOK, COL_RANGE, COL_WHEN, ROW_H = 104, 270, 456, 30
+		for _, head in ipairs({ { L["Look"], COL_LOOK }, { L["Range"], COL_RANGE }, { L["When"], COL_WHEN } }) do
+			local text = Label(content, "GameFontNormalSmall", head[1])
+			text:SetPoint("TOPLEFT", alertsHeader, "BOTTOMLEFT", head[2] + 4, -6)
+			text.searchSkip = true
 		end
-		-- Each tick under its section's heading, as Out of range over the list
-		-- (the user, 2026-12-03): Coming into range (plays once as you cross).
-		-- Headings, not inner tabs: one tick each. (The click line: its own
-		-- tab since, no heading; On click was its heading for a day.)
-		local SECTION_TEXT = { into = L["Coming into range"] }
-		local sectionOf = {}
-		ns.rangeLookHeadings = {} -- (the kit test: [tab][section] = its heading)
-		for _, t in ipairs(ns.RANGE_LOOK_TICKS) do
-			-- (A tick needing a game setting this client lacks: not shown.)
-			if not t.need or GetCVar(t.need) ~= nil then
-			local host = lookHosts[t.tab]
-			local text = TICK_TEXT[t.key] or { t.key }
-			local cb = Check(host, t.key, text[1], text[2], function(value)
-				KeyPut(t.key, value)
-				Changed()
-			end)
-			if t.section and t.section ~= sectionOf[t.tab] then
-				sectionOf[t.tab] = t.section
-				local before = last[t.tab]
-				local heading = Label(host, "GameFontHighlight", SECTION_TEXT[t.section] or t.section)
-				heading:SetPoint("TOPLEFT", before and before.frame or host, before and "BOTTOMLEFT" or "TOPLEFT",
-					0, before and -14 or 0)
-				ns.rangeLookHeadings[t.tab] = ns.rangeLookHeadings[t.tab] or {}
-				ns.rangeLookHeadings[t.tab][t.section] = heading
-				last[t.tab] = { frame = heading, x = 0, gap = -6 }
+		local Select
+		local nameOf = {}
+		ns.rangePlaceRows = {} -- (the kit test: [place] = { name, look, range, when })
+		local lastName
+		for i, place in ipairs(PLACES) do
+			local y = -24 - (i - 1) * ROW_H
+			local name = CreateFrame("Button", nil, content)
+			name:SetSize(COL_LOOK - 6, 24)
+			name:SetPoint("TOPLEFT", alertsHeader, "BOTTOMLEFT", 0, y)
+			local back = name:CreateTexture(nil, "BACKGROUND")
+			back:SetAllPoints()
+			back:SetColorTexture(1, 0.82, 0, 0.14)
+			back:Hide()
+			name.back = back
+			local words = name:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+			words:SetPoint("LEFT", name, "LEFT", 4, 0)
+			words:SetText(PLACE_TEXT[place])
+			name.words = words
+			name:SetScript("OnClick", function() Select(place) end)
+			Tooltip(name, L["Shows this row's looks below."])
+			nameOf[place] = name
+			local row = { name = name }
+			local look = Dropdown(content, { get = function() return LookGet(place) end,
+				set = function(value) LookSet(place, value) end }, LOOK_LISTS[place], 160)
+			if look then
+				look:SetPoint("TOPLEFT", alertsHeader, "BOTTOMLEFT", COL_LOOK, y)
+				Tooltip(look, CHOICE_TIPS[place])
+				look.rangeLookChoice = CHOICE_OF[place].key -- (the kit test: the list it finds)
+				look.rangeLookItems = LOOK_LISTS[place]
+				GreyUnless(look, function(db) return db.handleRangeHint end)
+				row.look = look
 			end
-			local prev = last[t.tab]
-			cb:SetPoint("TOPLEFT", prev and prev.frame or host, prev and "BOTTOMLEFT" or "TOPLEFT",
-				prev and prev.x or 0, prev and prev.gap or 0)
-			last[t.tab] = { frame = cb, x = 0, gap = -2 }
-			-- (Hung on the tick, then put after its words: a FontString has no frame
-			-- level, and StyleIcon asks its anchor for one, the user's error 2026-12-02.)
-			local icon = Palette(host, cb, t.key, function() return t.style or t.key end)
-			local words = cb.Text or cb.text
-			if icon and words then
-				icon:ClearAllPoints()
-				icon:SetPoint("LEFT", words, "RIGHT", 6, 0)
+			if place ~= "Click" then
+				-- (Per class: your current one's. Melee, or any attack on your bars.)
+				local range = Dropdown(content, ns.RangeHintSpellKey(place),
+					function() return ns.RangeHintChoices(place) end, 180, Changed)
+				if range then
+					range:SetPoint("TOPLEFT", alertsHeader, "BOTTOMLEFT", COL_RANGE, y)
+					Tooltip(range, L["The spell whose range this row checks. Auto: the longest-range attack on your bars."])
+					GreyUnless(range, function(db) return db.handleRangeHint and PlaceUsed(place) end)
+					row.range = range
+				end
+				local when = Dropdown(content, "rangePlaceWhen" .. place, WHEN_LIST, 150, Changed)
+				if when then
+					when:SetPoint("TOPLEFT", alertsHeader, "BOTTOMLEFT", COL_WHEN, y)
+					Tooltip(when, L["When this row's look shows. Coming in and going out: for a moment as you cross."])
+					GreyUnless(when, function(db) return db.handleRangeHint and PlaceUsed(place) end)
+					row.when = when
+				end
+			else
+				local onClick = Label(content, "GameFontDisable", L["As you click a nameplate"])
+				onClick:SetPoint("TOPLEFT", alertsHeader, "BOTTOMLEFT", COL_RANGE + 4, y - 5)
 			end
-			end
+			ns.rangePlaceRows[place] = row
+			lastName = name
 		end
-		-- Each tab's foot: Test (a walk in on your screen now: three steps out,
-		-- two, one, then in range), and on Under you where to move it.
+
+		-- Show in: a row per place, Always ticked to start with (the user: "default
+		-- show in row should just be always"). Out of CineMode: wherever it's on.
+		local showHeader = Header(content, L["Show in"], lastName, -18)
+		showHeader:SetPoint("TOPLEFT", lastName, "BOTTOMLEFT", 0, -18)
+		local rows = { opts = { anyFight = true }, underHeader = true }
+		for _, place in ipairs(PLACES) do
+			local alwaysKey = "rangePlaceAlways" .. place
+			rows[#rows + 1] = { key = ns.RANGE_PLACE_ROW[place], label = PLACE_TEXT[place], alwaysKey = alwaysKey,
+				alwaysOn = function()
+					local value = ns.GetDB()[alwaysKey]
+					if value == nil then value = ns.DEFAULTS[alwaysKey] end
+					return value
+				end,
+				setAlways = function(value) ns.GetDB()[alwaysKey] = value Changed() end,
+				alwaysTip = L["Shows wherever its When says, so the other columns don't matter."],
+				apply = Changed }
+		end
+		local showLast = ns.ShowTable(content, showHeader, rows, L["Range Vision"]) or showHeader
+
+		-- The picked row's looks: a tile each, every art its own; its tick (Self
+		-- highlight, Click ring); Test and the look's palette.
+		local galleryTitle = Label(content, "GameFontNormal", "")
+		galleryTitle:SetPoint("TOPLEFT", showLast, "BOTTOMLEFT", 0, -24)
+		local TILE_W, TILE_H, PER_ROW = 200, 24, 3 -- (3 a row: "Lock-on brackets: Ornate" fits)
 		local WALK = L["Plays a walk in to your target: three steps out, two, one, then in range."]
-		local TEST_TIPS = { WALK, WALK .. " " .. L["Needs a target with a nameplate."], WALK,
-			WALK .. " " .. L["Needs a target."],
-			L["Plays one click, up and to the right of you."] }
-		ns.rangeLookTests = {} -- (the kit test's overlap check and click)
-		for i, host in ipairs(lookHosts) do
-			local prev = last[i]
-			local clickTab = i == #lookTabs -- (Click's Test: one pretend click, not the walk in)
+		local hostOf = {}
+		ns.rangeLookTests, ns.rangePlaceTiles = {}, {} -- (the kit test's overlap check and clicks)
+		for _, place in ipairs(PLACES) do
+			local host = CreateFrame("Frame", nil, content)
+			host:SetSize(1, 1)
+			host:SetPoint("TOPLEFT", galleryTitle, "BOTTOMLEFT", 0, -8)
+			host.searchAlways = true
+			host:Hide()
+			hostOf[place] = host
+			local tiles = {}
+			for n, item in ipairs(LOOK_LISTS[place]) do
+				local tile = ns.PanelButton(host)
+				tile:SetSize(TILE_W - 4, TILE_H)
+				tile:SetText(item.text)
+				tile:SetPoint("TOPLEFT", host, "TOPLEFT", ((n - 1) % PER_ROW) * TILE_W,
+					-math.floor((n - 1) / PER_ROW) * (TILE_H + 4))
+				tile:SetScript("OnClick", function() LookSet(place, item.value) end)
+				Tooltip(tile, CHOICE_TIPS[place])
+				tile.Refresh = function(self)
+					local on = LookGet(place) == item.value
+					if on then self:LockHighlight() else self:UnlockHighlight() end
+					local text = self:GetFontString()
+					if text then text:SetTextColor(on and 1 or 0.9, on and 0.82 or 0.9, on and 0 or 0.9) end
+					self:SetEnabled(ns.GetDB().handleRangeHint and true or false)
+				end
+				controls[#controls + 1] = tile
+				tiles[#tiles + 1] = tile
+			end
+			ns.rangePlaceTiles[place] = tiles
+			local below = tiles[#tiles]
+			local belowX = -((#tiles - 1) % PER_ROW) * TILE_W
+			local tick = TICK_OF[place]
 			local test = ns.PanelButton(host)
 			test:SetSize(100, 22)
 			test:SetText(L["Test"])
-			test:SetPoint("TOPLEFT", prev and prev.frame or host, prev and "BOTTOMLEFT" or "TOPLEFT",
-				prev and prev.x or 0, prev and (prev.gap - 10) or 0)
-			Tooltip(test, TEST_TIPS[i])
+			if tick then
+				local text = TICK_TEXT[tick.key] or { tick.key }
+				local cb = Check(host, tick.key, text[1], text[2], function(value)
+					KeyPut(tick.key, value)
+					Changed()
+				end)
+				cb:SetPoint("TOPLEFT", below, "BOTTOMLEFT", belowX - 2, -10)
+				-- (Hung on the tick, then put after its words: a FontString has no frame
+				-- level, and StyleIcon asks its anchor for one, the user's error 2026-12-02.)
+				local icon = Palette(host, cb, tick.key, function() return tick.style or tick.key end)
+				local words = cb.Text or cb.text
+				if icon and words then
+					icon:ClearAllPoints()
+					icon:SetPoint("LEFT", words, "RIGHT", 6, 0)
+				end
+				test:SetPoint("TOPLEFT", cb, "BOTTOMLEFT", 2, -10)
+			else
+				test:SetPoint("TOPLEFT", below, "BOTTOMLEFT", belowX, -14)
+			end
+			-- (Click's Test: one pretend click, not the walk in.)
+			local clickTest = place == "Click"
+			Tooltip(test, clickTest and L["Plays one click, up and to the right of you."]
+				or place == "Plate" and WALK .. " " .. L["Needs a target with a nameplate."]
+				or place == "Camera" and WALK .. " " .. L["Needs a target."] or WALK)
 			-- (Test / Stop: Stop while the walk in plays, back to Test by itself at
-			-- its end, running-button rule. Click line's: Test, the line half a
-			-- second, nothing to stop.)
+			-- its end, running-button rule. Click's: Test, nothing to stop.)
 			test:SetScript("OnClick", function()
 				if not ns.RangeLooks then return end
-				if clickTab then ns.RangeLooks.ClickTest() else ns.RangeLooks.Test() end
+				if clickTest then ns.RangeLooks.ClickTest() else ns.RangeLooks.Test() end
 			end)
 			test:SetScript("OnUpdate", function(self)
-				local running = not clickTab and ns.RangeLooks and ns.RangeLooks.Testing() or false
+				local running = not clickTest and ns.RangeLooks and ns.RangeLooks.Testing() or false
 				if running ~= self.running then
 					self.running = running
 					self:SetText(running and L["Stop"] or L["Test"])
 				end
 			end)
 			GreyUnless(test, function(db) return db.handleRangeHint end)
-			ns.rangeLookTests[i] = test
-			if i == 1 then
+			ns.rangeLookTests[#ns.rangeLookTests + 1] = test
+			-- (The picked look's style, by Test.)
+			-- (Self highlight: none, the game draws it; its parts are its list.)
+			local key = CHOICE_OF[place].key
+			local palette = place ~= "Self" and Palette(host, test, key, function()
+				local db = ns.GetDB()
+				local value = db and db[key]
+				if value == nil then value = ns.DEFAULTS[key] end
+				return LookOf(value)
+			end)
+			if palette then
+				palette:ClearAllPoints()
+				palette:SetPoint("LEFT", test, "RIGHT", 8, 0)
+			end
+			if place == "You" then
 				local where = Label(host, "GameFontDisableSmall", L["Move it in Edit Mode."])
-				where:SetPoint("LEFT", test, "RIGHT", 12, 0)
+				where:SetPoint("LEFT", palette or test, "RIGHT", 12, 0)
 			end
 		end
+		-- (The picked row: its name lit, its looks shown. Under you to start with.)
+		function Select(place)
+			for each, host in pairs(hostOf) do
+				host:SetShown(each == place)
+				nameOf[each].back:SetShown(each == place)
+			end
+			galleryTitle:SetText(L["%s looks"]:format(PLACE_TEXT[place]))
+			ns.rangePlacePicked = place
+			FitContentHeight(content)
+		end
+		ns.rangePlaceSelect = Select
+		Select("You")
 	end
 
 	canvas:SetScript("OnShow", PageShown(function()
 		Refresh()
-		TabsShown()
 	end, content))
 	end
 	lazyPages.Add(canvas, "Range hint", MakeBody)

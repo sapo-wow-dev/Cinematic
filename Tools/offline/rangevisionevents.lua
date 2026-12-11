@@ -30,7 +30,7 @@ env.EventMode()
 Check(S().eventMode, "the game's range event used")
 local cineOn, rowSays = false, true
 ns.IsCineModeOn = function() return cineOn end
-ns.RowOnNow = function(key) return key == "range:vision" and rowSays end
+ns.RowOnNow = function(key) return key:sub(1, 6) == "range:" and rowSays end -- (every place's row)
 local settingsOpen = false
 ns.OurSettingsShown = function() return settingsOpen end
 

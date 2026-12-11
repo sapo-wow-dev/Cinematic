@@ -67,7 +67,7 @@ clock.Watch(wow, { "Visions/RangeHint.lua", "Visions/RangeLooks.lua" })
 local RL, RH = ns.RangeLooks, ns.RangeHint
 local db = ns.db
 db.handleRangeHint, db.handleFrames = true, true
-db.rangeHintSpellMAGE = 116
+ns.RangeHintPickSpell(116)
 db.styleGeneral, db.rangeHintStyle = true, true
 -- (The vignette: the edge look since 2026-12-05, the warm edge gone.)
 db.rangeLookYou, db.rangeLookPlate, db.rangeLookEdge = "none", "none", "vignette"

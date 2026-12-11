@@ -64,10 +64,13 @@ local CHOICES = {
 -- could have a range vision tab for self highlight?", picked "its own tick":
 -- the game's own, drawn on the ground, so it can show with Under you's look.
 -- need: the game setting it writes; a client without it: no tick.)
-local TICKS = { { tab = 1, key = "rangeLookSelfHighlight", need = "findYourselfAnywhere" },
+-- (Its own row since 2026-12-11, the user: "why isnt self highlight its own
+-- row?": tab 6, the Self place, its own spell, When and Show in. Still a
+-- switch: the row's Look list is it and its parts, Options.lua.)
+local TICKS = { { tab = 6, key = "rangeLookSelfHighlight", need = "findYourselfAnywhere" },
 	{ tab = 5, key = "rangeLookClickRing" } }
 -- (Each its own style page since 2026-12-03, the user: Click ring, Line.)
-local TAB_COUNT = 5 -- Under you, Nameplate, Screen edge, Camera, Click
+local TAB_COUNT = 6 -- Under you, Nameplate, Screen edge, Camera, Click, Self highlight
 ns.RANGE_LOOK_TAB_COUNT = TAB_COUNT
 -- Each look's name in the code, and the choice that is it ("trail": any
 -- trail; "any": anything but none, the click's line).
@@ -118,17 +121,16 @@ local function TrailShape()
 	return value:match("^trail:(%a+)$") or "dots"
 end
 
--- (Each tab's switch key, built once: it was a format at every ask.)
-local TAB_KEY = {}
-for tab = 1, TAB_COUNT do TAB_KEY[tab] = ("tabOn:%s:%d"):format(ns.RANGE_LOOK_TABS, tab) end
 
--- A look's on: Range Vision on, its tab on, its choice picked (or its tick on).
+-- A look's on: Range Vision on, its choice picked (or its tick on). (Its
+-- tab's switch: gone with the folder tabs, 2026-12-11, the place rows; a tab
+-- left off had its looks set to none, Migrations.lua.)
 local function On(key)
 	if not (ns.RangeHintOn and ns.RangeHintOn()) then return false end
 	local db = ns.db
 	if not db then return false end
 	local tab = TAB_OF[key]
-	if not tab or db[TAB_KEY[tab]] == false then return false end
+	if not tab then return false end
 	local is = LOOK_IS[key]
 	if is then
 		local value = tostring(Choice(is[1]))
@@ -140,6 +142,32 @@ local function On(key)
 	return Choice(key) and true or false
 end
 ns.RangeLookOn = On
+
+-- The places, a tab each (Under you, Nameplate, Screen edge, Camera, Click,
+-- Self highlight: the tabs' numbers, not the page's order, ns.RANGE_PLACES),
+-- and each look's place.
+local PLACE_OF_TAB = { "You", "Plate", "Edge", "Camera", "Click", "Self" }
+ns.RANGE_PLACE_OF_TAB = PLACE_OF_TAB
+local PLACE_LOOKS = {} -- [place] = its looks' names (choices and ticks)
+for look in pairs(LOOK_IS) do
+	local place = PLACE_OF_TAB[TAB_OF[look]]
+	PLACE_LOOKS[place] = PLACE_LOOKS[place] or {}
+	table.insert(PLACE_LOOKS[place], look)
+end
+for _, t in ipairs(TICKS) do
+	local place = PLACE_OF_TAB[t.tab]
+	PLACE_LOOKS[place] = PLACE_LOOKS[place] or {}
+	table.insert(PLACE_LOOKS[place], t.key)
+end
+-- A place in use: any of its looks on (Range Hint asks its spell only then).
+function ns.RangePlaceOn(place)
+	local looks = PLACE_LOOKS[place]
+	if not looks then return false end
+	for i = 1, #looks do
+		if On(looks[i]) then return true end
+	end
+	return false
+end
 
 -- Turns one look on or off as its tab's list or tick would (the tests).
 -- On: its choice picked (a trail: its shape kept, or dots; the click's line:
@@ -182,10 +210,11 @@ end
 
 -- Where the looks show: as Range Vision's own mark does (its Show in row,
 -- Visions/RangeHint.lua's ns.RangeVisionHere), and only with the screen's UI up.
-local function Shown()
+-- (place: its own Show in row, the place rows 2026-12-11; nil: Under you's.)
+local function Shown(place)
 	local f = _G.CinematicRangeHint
 	if not f or not f:IsVisible() then return 0 end
-	return ns.RangeVisionHere and not ns.RangeVisionHere() and 0 or 1
+	return ns.RangeVisionHere and not ns.RangeVisionHere(place) and 0 or 1
 end
 
 -- ---------------------------------------------------------------------------
@@ -285,6 +314,10 @@ local STYLE_OF = {
 	rangeLookClickRing = "ClickRing", rangeLookSelfHighlight = "SelfHighlight",
 }
 ns.RANGE_LOOK_STYLE_OF = STYLE_OF
+-- Each style's place (its look's tab): the live looks ease toward that
+-- place's own answer.
+local PLACE_OF_STYLE = {}
+for look, id in pairs(STYLE_OF) do PLACE_OF_STYLE[id] = PLACE_OF_TAB[TAB_OF[look]] end
 
 -- Each setting's key, joined once ("rangeLook" .. id .. field).
 local KEY = setmetatable({}, { __index = function(keys, id)
@@ -354,12 +387,25 @@ local oneShotScale = 1 -- (the kit test slows the ripples and flash so a paced s
 local GONE_TIME = 0.2
 local function NewState()
 	-- (pulseIn: seconds till the ripple's next ring while out of range.)
-	return { target = 0, kOf = {}, maxSteps = 1, wasIn = nil, rippleYou = 0, flash = 0, pulseIn = 0,
+	-- (targetOf / maxStepsOf / wasInOf: each place's own, the live looks'; a
+	-- preview's state has none and reads target / maxSteps. flashYou: the
+	-- halo's, Under you's arrival; flash: the plate's.)
+	return { target = 0, kOf = {}, maxSteps = 1, wasIn = nil, rippleYou = 0, flash = 0, flashYou = 0, pulseIn = 0,
 		rippleYouLen = RIPPLE_TIME, flashLen = FLASH_TIME, reticle = 0, reticleLen = 1, has = true, shownK = 1,
 		retTop = 0, retLock = 0, retLockV = 0, retGlow = 0 }
 end
 local live = NewState()
+local RANGED_PLACES = ns.RANGE_RANGED_PLACES or { "You", "Plate", "Edge", "Camera" }
+live.targetOf, live.maxStepsOf, live.wasInOf = {}, {}, {}
+for _, place in ipairs(RANGED_PLACES) do live.targetOf[place], live.maxStepsOf[place] = 0, 1 end
 local function K(st, id) return st.kOf[id] or 0 end
+-- (The live state: the look's own place's target; a preview's: target.)
+local function TargetOf(st, id)
+	local of = st.targetOf
+	local t = of and of[PLACE_OF_STYLE[id]]
+	if t == nil then return st.target end
+	return t
+end
 local reticleOn = false -- (the live reticle on: ComputeActive, below)
 local function Clamp01(v) return v < 0 and 0 or v > 1 and 1 or v end
 local function Smooth(t) return t * t * (3 - 2 * t) end
@@ -428,8 +474,8 @@ end
 -- up when you go in range and show top down when you leave it". Its rows were
 -- the steps, so they went one by one as you walked closer, before range.)
 local function WantOf(st, id)
-	if id == "Reticle" then return st.target > 0 and RetRows() or 0 end
-	return st.target
+	if id == "Reticle" then return TargetOf(st, id) > 0 and RetRows() or 0 end
+	return TargetOf(st, id)
 end
 local function Advance(st, elapsed, ids)
 	local moving = false
@@ -451,6 +497,7 @@ local function Advance(st, elapsed, ids)
 	st.rippleYou = math.max(0, st.rippleYou - elapsed)
 	st.pulseIn = math.max(0, st.pulseIn - elapsed)
 	st.flash = math.max(0, st.flash - elapsed)
+	st.flashYou = math.max(0, st.flashYou - elapsed)
 	st.reticle = math.max(0, st.reticle - elapsed)
 	-- (Only with the reticle drawn, the live one or a preview: no frames for it else.)
 	if (not ids or reticleOn) and ReticleStep(st, elapsed) then moving = true end
@@ -461,13 +508,18 @@ local function ReticleLen()
 end
 -- Coming into range: the one-shots (the ripple its own Length; the flash,
 -- the brackets' as they shut, its own time since the edge flash went).
-local function Arrive(st)
-	st.rippleYouLen = Num("RippleYou", "Length", 0.2) * oneShotScale
+-- place: the place that came into range ("You": the ripple, the reticle's
+-- lock, the halo's flash; "Plate": the plate's flash), nil: all (a preview).
+local function Arrive(st, place)
 	st.flashLen = FLASH_TIME * oneShotScale
-	st.rippleYou, st.flash = st.rippleYouLen, st.flashLen
-	st.pulseIn = 0
-	st.reticleLen = ReticleLen()
-	st.reticle = st.reticleLen
+	if place == nil or place == "You" then
+		st.rippleYouLen = Num("RippleYou", "Length", 0.2) * oneShotScale
+		st.rippleYou, st.flashYou = st.rippleYouLen, st.flashLen
+		st.pulseIn = 0
+		st.reticleLen = ReticleLen()
+		st.reticle = st.reticleLen
+	end
+	if place == nil or place == "Plate" then st.flash = st.flashLen end
 end
 -- The ripple while out of range (the user 2026-12-05: "pulse while out, once
 -- in"): a ring each time the last is done and its gap has passed, the gap
@@ -755,7 +807,8 @@ end
 -- as you come in, what's left of the flash (flashes) and of its fade back.
 local function LookAlpha(st, id, outNow, flashes)
 	local k = K(st, id)
-	local a = outNow and 1 or (flashes and math.max(0, st.flash / math.max(0.01, st.flashLen)) or 0)
+	local flash = id == "Halo" and st.flashYou or st.flash
+	local a = outNow and 1 or (flashes and math.max(0, flash / math.max(0.01, st.flashLen)) or 0)
 	if not outNow and k > 0.01 then a = math.max(a, math.min(1, k)) end
 	return a, k
 end
@@ -950,7 +1003,7 @@ function YouArt.Halo(rig, st, alpha, r, g, b, outNow, on)
 		YouArt.Paint(echo, art)
 		rig.haloArt = art
 	end
-	local flash = outNow and 0 or math.max(0, st.flash / math.max(0.01, st.flashLen))
+	local flash = outNow and 0 or math.max(0, st.flashYou / math.max(0.01, st.flashLen))
 	local w = (HALO.px * Num("Halo", "Size", 0.3, 3) + k * Num("Halo", "Grow", 0, 40)) * (1 + 0.25 * flash)
 	local rise = Num("Halo", "Rise", -80, 80)
 	local cr, cg, cb = 1, 1, 1
@@ -1418,7 +1471,11 @@ local function GradientShown(t, vertical, r, g, b, a, fromStart)
 	t:Show()
 end
 -- A look's share of the way from in range to the farthest (its steps eased).
-local function Share(st, id) return st.maxSteps > 0 and math.min(1, K(st, id) / st.maxSteps) or 0 end
+local function Share(st, id)
+	local of = st.maxStepsOf
+	local most = of and of[PLACE_OF_STYLE[id]] or st.maxSteps
+	return most > 0 and math.min(1, K(st, id) / most) or 0
+end
 
 -- (Each part drawn while its look is on, and once as it goes off: rig.<part>Lit.)
 local function DrawEdges(rig, st, want, alpha, r, g, b)
@@ -2109,8 +2166,17 @@ local highlightHeld, highlightParts = false, nil
 local PARTS = { "Circle", "Outline", "Icon" }
 local PART_CVAR = { Circle = "findYourselfModeCircle", Outline = "findYourselfModeOutline", Icon = "findYourselfModeIcon" }
 -- Its parts now, one string ("100": Circle only), or nil for none picked.
+-- (Read as saved, not through Range Look Style's switch: since 2026-12-11 its
+-- row's Look list picks them, and a part picked there draws whatever that
+-- switch says. Its style page edits the same keys.)
+local function Part(field)
+	local db = ns.db
+	local value = db and db["rangeLookSelfHighlight" .. field]
+	if value == nil then value = DEFAULTS["rangeLookSelfHighlight" .. field] end
+	return value and true or false
+end
 local function HighlightParts()
-	local c, o, i = S("SelfHighlight", "Circle"), S("SelfHighlight", "Outline"), S("SelfHighlight", "Icon")
+	local c, o, i = Part("Circle"), Part("Outline"), Part("Icon")
 	if not (c or o or i) then return nil end
 	return (c and "1" or "0") .. (o and "1" or "0") .. (i and "1" or "0")
 end
@@ -2153,6 +2219,7 @@ local SHOWS_STEPS = { rangeLookTrail = true, rangeLookBrackets = true, rangeLook
 	rangeLookLetterbox = true, rangeLookRippleYou = true, rangeLookMarch = true, rangeLookHalo = true }
 local PLATE_LOOKS = { "rangeLookBrackets", "rangeLookArrows", "rangeLookBeacon" }
 local anyActive, needSteps, plateActive = false, false, false
+local needStepsOf = {} -- [place] = a look of that place's shows steps
 -- (Gives whether any look turned on or off: RangeLooksSettingsTick kicks the
 -- looks only then. 2026-12-03.)
 local function ComputeActive()
@@ -2160,6 +2227,7 @@ local function ComputeActive()
 	local changed = false
 	anyActive, needSteps, plateActive = false, false, false
 	wipe(activeIds)
+	wipe(needStepsOf)
 	for _, look in ipairs(LOOKS) do
 		-- (The spell icon: Range Hint's own mark, Visions/RangeHint.lua.)
 		local on = look ~= "rangeLookSpell" and On(look) or false
@@ -2168,13 +2236,16 @@ local function ComputeActive()
 		active[look] = on
 		if on then
 			anyActive = true
-			if SHOWS_STEPS[look] then needSteps = true end
+			if SHOWS_STEPS[look] then
+				needSteps = true
+				needStepsOf[PLACE_OF_TAB[TAB_OF[look]]] = true
+			end
 			local id = STYLE_OF[look]
 			if id then
 				activeIds[#activeIds + 1] = id
 				-- (Turned on with others already running: at its place, as when
 				-- every look eased whether on or not.)
-				if not was and had then live.kOf[id] = live.target end
+				if not was and had then live.kOf[id] = TargetOf(live, id) end
 			end
 		end
 	end
@@ -2184,7 +2255,11 @@ local function ComputeActive()
 	reticleOn = active.rangeLookReticle == true
 	return changed
 end
-function ns.RangeLooksNeedSteps() return needSteps end
+-- (place: that place's looks; nil: any.)
+function ns.RangeLooksNeedSteps(place)
+	if place then return needStepsOf[place] == true end
+	return needSteps
+end
 
 -- The Settings tab's Test: a walk in, as stand-in steps over time, no target
 -- needed (the nameplate looks still want one: they hang on its plate). Each
@@ -2210,7 +2285,6 @@ end
 
 -- One frame of the looks: what Range Hint says now (its state itself, read
 -- only: no copy), eased, drawn. Gives whether anything still moves.
-local demoState = {} -- (the Test's stand-in answer, one table)
 local NO_STATE = {}
 local function Draw(elapsed)
 	local st = ns.RangeHint and ns.RangeHint.Live and ns.RangeHint.Live() or NO_STATE
@@ -2218,44 +2292,79 @@ local function Draw(elapsed)
 	-- the looks for the target. A friend, a corpse, none: as no target.)
 	local foe = st.foe == true
 	local hasTarget = foe
-	local steps = (hasTarget and st.out and st.why ~= "too close") and (st.steps or 1) or 0
-	if hasTarget and (st.stepsMax or 0) > 0 then live.maxSteps = st.stepsMax end
+	local places = st.places
 	local demo = DemoSteps()
-	if demo then
-		hasTarget, steps, live.maxSteps = true, demo, 3
-		demoState.reaches = demo == 0
-		st = demoState
+	if demo then hasTarget = true end
+	-- Each place its own answer (Visions/RangeHint.lua's places: its spell, its
+	-- When): what its looks ease toward, its most steps, its coming in. The
+	-- Test: every place the walk in.
+	for i = 1, #RANGED_PLACES do
+		local place = RANGED_PLACES[i]
+		local pl = places and places[place]
+		local target = 0
+		if demo then
+			target = demo
+			live.maxStepsOf[place] = 3
+		elseif foe and pl then
+			target = pl.want or 0
+			if (pl.stepsMax or 0) > 0 then live.maxStepsOf[place] = pl.stepsMax end
+		end
+		live.targetOf[place] = target
 	end
-	live.target = steps
+	-- (Under you's, for what's read as one: the reticle, the ripple's pulse,
+	-- the halo, the click line's in-range color, the tests.)
+	live.target = live.targetOf.You
+	live.maxSteps = live.maxStepsOf.You or live.maxSteps
 	live.has = hasTarget
 	local moving = Advance(live, elapsed, activeIds)
-	local isIn = hasTarget and st.reaches == true or nil
-	if hasTarget and st.reaches ~= nil then
-		if isIn and live.wasIn == false then Arrive(live) end
-		live.wasIn = isIn and true or false
-	elseif not hasTarget then
-		live.wasIn = nil
+	-- Coming into range, each place by its own answer: after the frame's easing,
+	-- as before (the one-shots start full this frame, rangelookssnap.lua).
+	for i = 1, #RANGED_PLACES do
+		local place = RANGED_PLACES[i]
+		local pl = places and places[place]
+		local isIn
+		if demo then
+			isIn = demo == 0
+		elseif foe and pl and pl.reaches ~= nil then
+			isIn = pl.reaches == true
+		end
+		if isIn ~= nil then
+			if isIn and live.wasInOf[place] == false then Arrive(live, place) end
+			live.wasInOf[place] = isIn
+		elseif not hasTarget then
+			live.wasInOf[place] = nil
+		end
 	end
+	live.wasIn = live.wasInOf.You
 	local r, g, b = Color()
-	local alpha = demo and 1 or Shown()
-	local outNow = steps > 0
-	Pulse(live, active.rangeLookRippleYou and outNow and alpha > 0)
+	-- (Each place's Show in row: its own alpha. The Test: all.)
+	local youA = demo and 1 or Shown("You")
+	local plateA = demo and 1 or Shown("Plate")
+	local edgeA = demo and 1 or Shown("Edge")
+	local cameraA = demo and 1 or Shown("Camera")
+	local clickA = demo and 1 or Shown("Click")
+	local selfA = demo and 1 or Shown("Self")
+	local youOut = live.targetOf.You > 0
+	local plateOut = live.targetOf.Plate > 0
+	local cameraOut = live.targetOf.Camera > 0
+	Pulse(live, active.rangeLookRippleYou and youOut and youA > 0)
 	local rg = Rig()
-	DrawYou(rg, live, Act, alpha, r, g, b)
+	DrawYou(rg, live, Act, youA, r, g, b)
 	if plateActive and foe and Hang() then -- (the Test too: never on a friend's plate)
 		rg.plate:Show()
-		DrawPlate(rg, live, Act, alpha, r, g, b, outNow)
+		DrawPlate(rg, live, Act, plateA, r, g, b, plateOut)
 	elseif rg.plate:IsShown() then
 		rg.plate:Hide()
 		StopMotions(rg)
 	end
-	DrawEdges(rg, live, Act, alpha, r, g, b)
+	DrawEdges(rg, live, Act, edgeA, r, g, b)
 	if rg.click then rg.click.age = rg.click.age + elapsed end
-	DrawClick(rg, live, Act, alpha, r, g, b)
-	Breathe(outNow and alpha > 0 and foe)
-	SelfHighlight(outNow and alpha > 0 and (foe or demo ~= nil)) -- (the Test's walk in shows it too)
-	local leaning = Lean(outNow and alpha > 0 and foe, elapsed)
-	return moving or leaning or demoAt ~= nil or live.rippleYou > 0 or live.flash > 0
+	DrawClick(rg, live, Act, clickA, r, g, b)
+	Breathe(cameraOut and cameraA > 0 and foe)
+	-- (Its own row: its own answer and Show in. The Test's walk in shows it too.)
+	SelfHighlight(live.targetOf.Self > 0 and selfA > 0 and (foe or demo ~= nil))
+	local leaning = Lean(cameraOut and cameraA > 0 and foe, elapsed)
+	return moving or leaning or demoAt ~= nil or live.rippleYou > 0 or live.flash > 0 or live.flashYou > 0
 		or rg.click ~= nil -- (the reticle's lock: Advance's moving, ReticleStep)
 end
 
@@ -2367,6 +2476,8 @@ function Wake()
 			rig.trailLit, rig.ringYouLit, rig.retLit = false, false, false
 		end
 		wipe(live.kOf)
+		wipe(live.wasInOf)
+		live.flashYou = 0
 		live.wasIn, live.reticle, live.rippleYou, live.pulseIn = nil, 0, 0, 0
 		live.retTop, live.retLock, live.retLockV, live.retGlow = 0, 0, 0, 0
 		return
@@ -2666,6 +2777,7 @@ ns.RangeLooks = {
 		local still = 0
 		for _, v in pairs(live.kOf) do still = math.max(still, v) end
 		return { k = still, kOf = live.kOf, maxSteps = live.maxSteps, wasIn = live.wasIn, rippleYou = live.rippleYou,
+			targetOf = live.targetOf, flashYou = live.flashYou, -- (each place's, read only)
 			pulseIn = live.pulseIn, pulseAt = pulseAt,
 			flash = live.flash, reticle = live.reticle, reticleLen = live.reticleLen, shownK = live.shownK,
 			retTop = live.retTop, retLock = live.retLock, retGlow = live.retGlow, plateShown = rig and rig.plate:IsShown() or false,

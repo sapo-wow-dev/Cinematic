@@ -243,7 +243,7 @@ SetCVar = function(name, value) cvars[name] = tostring(value) end
 UIParent.GetHeight = function() return 768 end -- luacheck: ignore 122
 env.RH, env.RL = ns.RangeHint, ns.RangeLooks
 ns.db.handleRangeHint, ns.db.handleFrames = true, true
-ns.db.rangeHintSpellMAGE = 116 -- (Frostbolt 30: Fireball 35 counts as a step, Fire Blast 20 doesn't)
+ns.RangeHintPickSpell(116) -- (Frostbolt 30: Fireball 35 counts as a step, Fire Blast 20 doesn't)
 if env.RH then env.RH.frame:Show() end
 
 -- The game's range checks and their event (event mode): which spells have
@@ -359,7 +359,7 @@ end
 function env.Only(...)
 	local db = ns.db
 	db.rangeLookYou, db.rangeLookPlate, db.rangeLookEdge, db.rangeLookCamera = "none", "none", "none", "none"
-	db.rangeLookClick, db.rangeLookClickRing = "none", false
+	db.rangeLookClick, db.rangeLookClickRing, db.rangeLookSelfHighlight = "none", false, false
 	for _, name in ipairs({ ... }) do
 		local look, shape = name:match("^([^:]+):?(.*)$")
 		ns.RangeLookSet(look, true, shape ~= "" and shape or nil)

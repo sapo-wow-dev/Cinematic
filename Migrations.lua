@@ -6588,6 +6588,125 @@ STEPS[#STEPS + 1] = function()
 	ns.db.rangeLooksTrimV1 = true
 end
 
+-- Range Vision's places (2026-12-11, Tools/range-vision-alerts-plan.md): a row
+-- per place, each its own spell, When and Show in row, the folder tabs gone.
+-- Saved, so nothing a player sees changes: the one spell (rangeHintSpell<CLASS>)
+-- each place's; the one row (range:vision) each place's row, its Always and its
+-- ticks (In combat as its list started, when never set); a tab left off: its
+-- looks None. Only where Range Vision was ever turned on (else the new
+-- defaults: Always). In the settings and the saved profile copies. Once.
+-- (db: the saved settings; Tools/offline/rangeplaces.lua hands in pretend ones.)
+local RANGE_PLACES = { "You", "Plate", "Edge", "Camera", "Click" }
+local RANGE_TAB_LOOKS = { -- [tab] = its choice key, its ticks
+	{ "rangeLookYou", "rangeLookSelfHighlight" }, { "rangeLookPlate" }, { "rangeLookEdge" },
+	{ "rangeLookCamera" }, { "rangeLookClick", "rangeLookClickRing" },
+}
+function ns.RangePlacesMove(db)
+	local function Move(store)
+		if type(store) ~= "table" then return end
+		-- (A tab left off: its looks None. Whether or not it was ever on.)
+		for tab, keys in ipairs(RANGE_TAB_LOOKS) do
+			local tabKey = "tabOn:Range Hint/looks:" .. tab
+			if store[tabKey] == false then
+				store[keys[1]] = "none"
+				if keys[2] then store[keys[2]] = false end
+			end
+			store[tabKey] = nil
+		end
+		if store.handleRangeHint ~= true then return end
+		-- The spell: each class's, every ranged place's (Click asks none).
+		local spells
+		for key, value in pairs(store) do
+			local class = type(key) == "string" and key:match("^rangeHintSpell(%u+)$")
+			if class then
+				spells = spells or {}
+				spells[class] = value
+			end
+		end
+		for class, value in pairs(spells or {}) do
+			for i = 1, 4 do
+				local key = "rangePlaceSpell" .. RANGE_PLACES[i] .. class
+				if store[key] == nil then store[key] = value end
+			end
+		end
+		-- The row: its Always, and every list it was ticked in.
+		local always = store.rangeVisionAlways == true
+		local lists
+		for name, list in pairs(store) do
+			if type(list) == "table" and list["range:vision"] ~= nil then
+				lists = lists or {}
+				lists[name] = list["range:vision"]
+			end
+		end
+		-- (In combat as its list started: ticked, ns.LIST_DEFAULTS.)
+		if not (lists and lists.combatShow ~= nil) then
+			lists = lists or {}
+			lists.combatShow = true
+		end
+		for _, place in ipairs(RANGE_PLACES) do
+			local alwaysKey = "rangePlaceAlways" .. place
+			if store[alwaysKey] == nil then store[alwaysKey] = always end
+			local row = "range:" .. place:lower()
+			for name, value in pairs(lists) do
+				store[name] = type(store[name]) == "table" and store[name] or {}
+				if store[name][row] == nil then store[name][row] = value end
+			end
+		end
+	end
+	Move(db)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for _, saved in pairs(type(list) == "table" and list or {}) do
+			Move(saved)
+			if type(saved) == "table" then Move(saved.settings) end
+		end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.rangePlacesV1 then return end
+	if not ns.newInstall then ns.RangePlacesMove(ns.db) end
+	ns.db.rangePlacesV1 = true
+end
+
+-- Self highlight's own row (2026-12-11, the user: "why isnt self highlight its
+-- own row?"): before, a tick on Under you, Under you's spell, When and Show in
+-- its own. Its row starts as Under you's (each class's spell, When, Always,
+-- every list its row's ticked in), so nothing a player sees changes; one
+-- already set stays. On or off: off, its row still reads as its neighbors' when
+-- it's picked (run qe9b1: In combat on every row but its). After RangePlacesMove (Under you's filled
+-- from the one row). In the settings and the saved profile copies. Once.
+-- (db: the saved settings; Tools/offline/rangeplaces.lua hands in pretend ones.)
+function ns.RangeSelfRowMove(db)
+	local function Move(store)
+		if type(store) ~= "table" then return end
+		local copies = {}
+		for key, value in pairs(store) do
+			local class = type(key) == "string" and key:match("^rangePlaceSpellYou(%u+)$")
+			if class then copies["rangePlaceSpellSelf" .. class] = value end
+			if type(value) == "table" and value["range:you"] ~= nil and value["range:self"] == nil then
+				value["range:self"] = value["range:you"]
+			end
+		end
+		copies.rangePlaceWhenSelf, copies.rangePlaceAlwaysSelf = store.rangePlaceWhenYou, store.rangePlaceAlwaysYou
+		for key, value in pairs(copies) do
+			if store[key] == nil then store[key] = value end
+		end
+	end
+	Move(db)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for _, saved in pairs(type(list) == "table" and list or {}) do
+			Move(saved)
+			if type(saved) == "table" then Move(saved.settings) end
+		end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	-- (V2: V1 copied only with the tick on, run qe9b1. Unreleased; V1's flag cleared.)
+	ns.db.rangeSelfRowV1 = nil
+	if ns.db.rangeSelfRowV2 then return end
+	if not ns.newInstall then ns.RangeSelfRowMove(ns.db) end
+	ns.db.rangeSelfRowV2 = true
+end
+
 -- Range Hint Style's Shape and Line gone (2026-12-05, the user: the mark is
 -- the spell's icon now, Under you's Mark gone): a Shape of None ("Just the
 -- words") switches the Mark part off, so it stays words only; both keys

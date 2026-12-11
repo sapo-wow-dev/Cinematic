@@ -1,0 +1,171 @@
+-- /cine debug rangehint rows tworows (Dev/RangeHintTest.lua) run on the
+-- stand-in with pretend time, before it goes in game (offline, Lua 5.1):
+--   python -I Tools/offline/run.py Tools/offline/rangerowskit.lua [forever|retail] < /dev/null
+--   (a second word, nomelee: a low mage's bars, two ranged spells)
+-- Range Vision's rows page (2026-12-11, Tools/range-vision-alerts-plan.md):
+-- the two steps written for it must reach DONE with no Lua error and put
+-- their settings back. The stand-in has no real layout, so the page's
+-- overlap verdicts aren't judged here (Menu Lab checks the layout); the
+-- tworows step's own verdicts are, on a stand-in enemy with stand-in spells.
+-- Its log is printed with KIT_LOG=1.
+-- luacheck: push ignore 111 112 113 121 122 212 431
+local client = arg and arg[1] or "forever"
+local fails = 0
+local function Check(name, ok, detail)
+	if not ok then fails = fails + 1 end
+	print((ok and "PASS " or "FAIL ") .. name .. (detail and (" (" .. tostring(detail) .. ")") or ""))
+end
+local function Has(log, pattern)
+	for _, line in ipairs(log or {}) do
+		if line:find(pattern) then return line end
+	end
+end
+
+local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
+local now = 100
+local timers, tickers = {}, {}
+-- (Range Vision's frames run a frame each tick, only while shown, as in the
+-- game: its check, its motion and the looks' drawing.)
+local pumped = {}
+local function Pump(dt)
+	for _, frame in ipairs(pumped) do
+		local fn = frame:IsShown() and frame:GetScript("OnUpdate")
+		if fn then fn(frame, dt) end
+	end
+end
+GetTime = function() return now end
+-- (The game's settings keep what's written, as in the game: the shared
+-- stand-in's always say "0", and tworows reads Self highlight's ring back.)
+local cvars = {}
+local function GetCVarKept(name) return cvars[name] or "0" end
+local function SetCVarKept(name, value) cvars[name] = tostring(value) return true end
+GetCVar, SetCVar = GetCVarKept, SetCVarKept
+if C_CVar then C_CVar.GetCVar, C_CVar.SetCVar = GetCVarKept, SetCVarKept end
+C_Timer.After = function(delay, fn) timers[#timers + 1] = { at = now + delay, fn = fn } end
+C_Timer.NewTicker = function(every, fn)
+	local t = { every = every, next = now + every, fn = fn, Cancel = function(self) self.cancelled = true end }
+	tickers[#tickers + 1] = t
+	return t
+end
+local function Advance(seconds)
+	local stop = now + seconds
+	while now < stop do
+		now = now + 0.1
+		local due = {}
+		for i = #timers, 1, -1 do
+			if timers[i].at <= now then due[#due + 1] = table.remove(timers, i) end
+		end
+		for i = #due, 1, -1 do due[i].fn() end
+		Pump(0.1)
+		for i = #tickers, 1, -1 do
+			local t = tickers[i]
+			if t.cancelled then
+				table.remove(tickers, i)
+			elseif t.next <= now then
+				t.next = now + t.every
+				t.fn(t)
+			end
+		end
+	end
+end
+InCombatLockdown = function() return false end
+Screenshot = function() end
+ns.IsCineModeOn = function() return false end
+ns.PadTestBox = function() end
+ns.PadTestBoxHide = function() end
+ns.noRealLayout = true -- (the stand-in's frames all sit alike: r:Overlaps can't judge them)
+-- An enemy targeted (any distance: the step's answers are stand-ins).
+UnitExists = function(unit) return unit == "target" or unit == "player" end
+UnitCanAttack = function(_, unit) return unit == "target" end
+UnitIsDeadOrGhost = function() return false end
+UnitIsFriend = function(_, unit) return unit ~= "target" end
+-- (Range Vision's spells: a warrior's melee attack and a ranged one, as the
+-- tworows step needs. The game's answers stood in by the step itself.)
+local SPELLS = { [78] = { name = "Heroic Strike", range = 5 }, [57755] = { name = "Heroic Throw", range = 30 },
+	[133] = { name = "Fireball", range = 35 }, [2136] = { name = "Fire Blast", range = 20 } }
+local bars = { [1] = 78, [2] = 57755 }
+-- (nomelee: a low mage's bars, no melee attack: tworows on its two ranged
+-- spells, q23a9's case.)
+local noMelee = arg and arg[2] == "nomelee"
+if noMelee then bars = { [1] = 133, [2] = 2136 } end
+GetActionInfo = function(slot) if bars[slot] then return "spell", bars[slot] end end
+C_Spell = C_Spell or {}
+C_Spell.GetSpellInfo = function(id)
+	local spell = SPELLS[id]
+	if spell then return { name = spell.name, maxRange = spell.range, minRange = 0 } end
+end
+C_Spell.GetSpellName = function(id) return SPELLS[id] and SPELLS[id].name end
+C_Spell.IsSpellHarmful = function(id) return SPELLS[id] ~= nil end
+C_Spell.IsSpellInRange = function() return nil end
+C_Spell.EnableSpellRangeCheck = function() end
+local RH = ns.RangeHint
+Check("Range Vision loaded", RH ~= nil and ns.RANGE_PLACES ~= nil)
+if not RH then os.exit(1) end
+-- (The looks' driver too: without it a look drawn from a place's answer, the
+-- game's ring of Self highlight's row, never caught up, 2026-12-11.)
+pumped = { RH.frame, RH.motionFrame, ns.RangeLooks and ns.RangeLooks.driver or nil }
+if ns.RangeLooks and ns.RangeLooks.frames then
+	for _, frame in pairs(ns.RangeLooks.frames) do
+		if type(frame) == "table" and frame.GetScript and frame.IsShown then pumped[#pumped + 1] = frame end
+	end
+end
+wow.Fire("ACTIONBAR_SLOT_CHANGED") -- (the bars looked at again: the two spells)
+wow.Fire("PLAYER_TARGET_CHANGED")
+-- (The page made, as on first open: the stand-in's OpenOptions makes none.)
+if ns.MakeLazyPages and ns.SettingsPageCanvas then
+	ns.MakeLazyPages("rangerowskit", { { canvas = ns.SettingsPageCanvas("Range Vision") } })
+end
+Check("the page made", ns.rangePlaceRows ~= nil)
+-- (The stand-in's Click runs no OnClick: the page's buttons given the game's
+-- Click, an enabled button's OnClick.)
+local function RealClick(self)
+	local fn = self:GetScript("OnClick")
+	if fn and (not self.IsEnabled or self:IsEnabled()) then fn(self, "LeftButton") end
+end
+for _, row in pairs(ns.rangePlaceRows or {}) do if row.name then row.name.Click = RealClick end end
+for _, list in pairs(ns.rangePlaceTiles or {}) do for _, tile in ipairs(list) do tile.Click = RealClick end end
+for _, test in ipairs(ns.rangeLookTests or {}) do test.Click = RealClick end
+
+local before = { handleRangeHint = ns.db.handleRangeHint, rangeLookYou = ns.db.rangeLookYou,
+	rangeLookPlate = ns.db.rangeLookPlate, whenPlate = ns.db.rangePlaceWhenPlate }
+Check("a kit test", ns.TestKit.Has("rangehint") ~= nil)
+ns.TestKitRun("rangehint rows tworows")
+Advance(90)
+local log = CinematicDB.rangeHintTestLog
+local lua = Has(log, "Lua error")
+Check("no Lua error", lua == nil, lua)
+local done = Has(log, "DONE: ")
+Check("DONE", done ~= nil and not ns.TestKit.Running(), done or (log and log[#log]))
+Check("undo cleared", CinematicDB.rangeHintTestUndo == nil)
+Check("settings put back", ns.db.handleRangeHint == before.handleRangeHint and ns.db.rangeLookYou == before.rangeLookYou
+	and ns.db.rangeLookPlate == before.rangeLookPlate and ns.db.rangePlaceWhenPlate == before.whenPlate)
+-- (Each step ran, not skipped as unloaded: its own lines in the log.)
+Check("rows ran", Has(log, "row") ~= nil and Has(log, "Range Vision's rows not loaded") == nil
+	and Has(log, "RangeLooks.lua not loaded") == nil)
+Check("tworows ran, not skipped", Has(log, "each row asks its own spell") ~= nil and Has(log, "SKIP tworows") == nil,
+	Has(log, "tworows"))
+if noMelee then
+	Check("no melee: the shorter spell under you", Has(log, "under you: Fire Blast") ~= nil, Has(log, "under you:"))
+end
+-- Every verdict passed but those the stand-in can't judge: where a control
+-- sits (no layout) and the line fading out (the looks' drawing frame isn't
+-- run here). Judged in game.
+local NOT_HERE = { "under its look buttons", "its Test under the ring tick", "Line None: the Test draws the ring alone" }
+local missed = {}
+for _, line in ipairs(log or {}) do
+	if line:find("verdict FAIL") then
+		local known = false
+		for _, words in ipairs(NOT_HERE) do if line:find(words, 1, true) then known = true end end
+		if not known then missed[#missed + 1] = line:match("verdict FAIL (.*)$") end
+	end
+end
+Check("every verdict the stand-in can judge passed", #missed == 0, table.concat(missed, " | "))
+local passes = 0
+for _, line in ipairs(log or {}) do if line:find("verdict PASS") then passes = passes + 1 end end
+Check("enough judged", passes >= 20, passes .. " passed")
+if os.getenv("KIT_LOG") or fails > 0 then
+	for _, line in ipairs(log or {}) do print("  log: " .. line) end
+end
+print(fails == 0 and "ALL PASS" or ("FAILED " .. fails))
+-- luacheck: pop
+if fails > 0 then os.exit(1) end

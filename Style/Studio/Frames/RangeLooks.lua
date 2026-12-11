@@ -264,7 +264,9 @@ end
 -- indicator for what category these are"), tabs in Range Vision's order.
 -- Made once, when the page is first opened.
 -- (The tabs' own names, Options.lua's lookTabs: one name each.)
-local TAB_NAMES = { L["Under you"], L["Nameplate"], L["Screen edge"], L["Camera"], L["Click"] }
+local TAB_NAMES = { L["Under you"], L["Nameplate"], L["Screen edge"], L["Camera"], L["Click"], L["Self highlight"] }
+-- (Range Vision's rows' order: Self highlight's row, tab 6, under Under you's.)
+local TAB_ORDER = { 1, 6, 2, 3, 4, 5 }
 function ns.RangeLookPickList()
 	-- (The Mark: gone from Under you 2026-12-05; the spell icon keeps the mark's editor.)
 	local byTab = { { { value = "spell", text = L["Spell icon"] } } }
@@ -275,7 +277,7 @@ function ns.RangeLookPickList()
 		list[#list + 1] = { value = each[1], text = each[2] }
 	end
 	local out = {}
-	for tab = 1, #TAB_NAMES do
+	for _, tab in ipairs(TAB_ORDER) do
 		if byTab[tab] then
 			out[#out + 1] = { title = TAB_NAMES[tab] }
 			for _, choice in ipairs(byTab[tab]) do out[#out + 1] = choice end
