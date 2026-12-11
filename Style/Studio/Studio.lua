@@ -1179,6 +1179,7 @@ function ns.StyleEditorPage(kit, content, stack, frameId, opts)
 	markers:SetAllPoints(host.body)
 	markers:Hide()
 	markers.searchAlways = true
+	markers.searchMarkers = true -- (hidden by design: the find checks look at what holds them, findcheck.lua)
 	local firstVariant = onlyVariant and opts.variant or Studio.FirstVariant(f)
 	for _, each in ipairs(Studio.Props(f)) do
 		local prop = each.prop

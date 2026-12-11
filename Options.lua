@@ -2292,7 +2292,7 @@ local function BuildSearchIndex(pages)
 			-- pages that aren't open)
 			-- (A closed section's settings count: finding one opens it.)
 			if frame.searchSkip or not (frame:IsShown() or frame.searchAlways) then return end
-			buried = buried or frame.openSection ~= nil or not frame:IsShown()
+			buried = buried or (frame.openSection ~= nil and not frame.openWhenHidden) or not frame:IsShown()
 			-- (A dropdown of ticks, TickDropdown: each tick's name and setting,
 			-- landing on the dropdown; not the ticked names it shows.)
 			if frame.searchKeys then
@@ -2444,18 +2444,40 @@ local function ShowMatch(entry, onPage)
 	-- the tab below had picked the Names icon (a Names row, on the Nameplates
 	-- page's canvas) that took it back to the Nameplates icon, the row hidden.
 	-- /cine debug findtabs, 2026-11-20.)
-	if not onPage then ns.OpenOptions(entry.page.key) end
-	HubTab(entry.page.key) -- (a hub's page: its tab picked)
-	-- In a closed section of the Camera Settings page: opened first.
+	local canvas = entry.page.canvas
+	-- Whatever holds it opened (a closed section, a folder tab, a Look box's
+	-- tab: openSection), every one up from it, the outermost first. (Only
+	-- the nearest till 2026-12-10: a Look box's Size tab inside a page's own
+	-- tab, /cine find prdPowerHeight, had one more over it. Per find, a walk
+	-- up ~10 parents, no table past the few holders.)
+	local holders
 	local object = entry.edges and entry.edges.top
 	while object do
 		if object.openSection then
-			object.openSection()
-			break
+			holders = holders or {}
+			holders[#holders + 1] = object.openSection
 		end
 		object = object:GetParent()
 	end
-	local canvas = entry.page.canvas
+	local function Open()
+		if not onPage then ns.OpenOptions(entry.page.key) end
+		HubTab(entry.page.key) -- (a hub's page: its tab picked)
+		for i = #(holders or {}), 1, -1 do holders[i]() end
+	end
+	Open()
+	-- (Not shown once opened: opened again, once. Forever's gamepad UI, the
+	-- window shut: the game shows its first line before ours, then ours, and
+	-- the Cinematic page hidden on the way put the Style hub away (its
+	-- OnHide, canvas.HideHubIn), so /cine find prdBack stopped on the Style
+	-- tab's overview, the user's 2026-12-10. Opened again, the line is the
+	-- current one: no bounce. Tools/offline/findcheck.lua's @pad.)
+	local reopened = false
+	local function Shown()
+		if reopened or InCombatLockdown() or ns.Flag(canvas:IsVisible()) then return false end
+		reopened = true
+		Open()
+		return true
+	end
 	-- (A page's Enable switch, in its header: made as the page shows, so
 	-- looked up once it has.)
 	if entry.pageSwitch then
@@ -2471,31 +2493,50 @@ local function ShowMatch(entry, onPage)
 				end
 			end
 			hostTab = TabFor(canvas)
-			if not (ns.ShowHubTileOfSwitch and ns.ShowHubTileOfSwitch(host)) then
-				if hostTab then
-					hostTab:Click()
-				else
-					local object = host
-					while object do
-						if object.openSection then
-							object.openSection()
-							break
-						end
-						object = object:GetParent()
-					end
+		end
+		local function PickHost()
+			if not host then return end
+			-- (Its icon picked, and still not shown: a group icon's sub-tab
+			-- (Unit Frames' Highlight), its tab clicked too. /cine find
+			-- showInHighlight stayed on the Unit frames tab, q17b2 2026-12-10.)
+			local picked = ns.ShowHubTileOfSwitch and ns.ShowHubTileOfSwitch(host)
+			if picked and hostTab and not ns.Flag(host:IsVisible()) then
+				hostTab:Click()
+			elseif not picked and hostTab then
+				hostTab:Click()
+			end
+			-- (Still not shown: what holds it opened, every one up from it, the
+			-- outermost first, as below. Clicking a Settings sub-tab left the
+			-- Cinematic page's Settings tab shut: tabOn:CineMode/settings:1 and
+			-- tabOn:Keybinds:3 glowed nothing, the findcheck sweep 2026-12-10.)
+			if not ns.Flag(host:IsVisible()) then
+				local opens, object = {}, host
+				while object and object ~= canvas do
+					if object.openSection then opens[#opens + 1] = object.openSection end
+					object = object:GetParent()
 				end
+				for i = #opens, 1, -1 do opens[i]() end
 			end
 		end
+		PickHost()
 		C_Timer.After(0.1, function()
+			if Shown() then PickHost() end
 			local header = entry.pageSwitch.header
 			if hostTab and hostTab:IsVisible() then header = hostTab end
 			canvas.scroll:SetVerticalScroll(0)
 			-- (A page under tabs has no header switch, ns.DropPageHeader: it's on
 			-- its tab, right-click, StylePages.lua's tab.switchPage. The glow sat
 			-- where the hidden header was, past the tabs, 2026-11-18.)
-			if header and not header:IsVisible() then
+			-- (Or none at all, or its page shared by two icons: the tab whose page's
+			-- switch it is. /cine find handleNames glowed nothing on the Names
+			-- icon, q17b2 2026-12-10.)
+			if not (header and header:IsVisible()) then
+				local key = entry.pageSwitch.key
 				local function TabOf(frame)
-					if frame.switchPage == entry.page.key and frame:IsVisible() then return frame end
+					if frame.switchPage and frame:IsVisible() and (frame.switchPage == entry.page.key
+						or (ns.PageSwitchKey and ns.PageSwitchKey(frame.switchPage) == key)) then
+						return frame
+					end
 					for _, child in ipairs({ frame:GetChildren() }) do
 						local found = TabOf(child)
 						if found then return found end
@@ -2503,7 +2544,11 @@ local function ShowMatch(entry, onPage)
 				end
 				header = TabOf(canvas.content) or header
 			end
+			-- (Still none in sight, the part's own frame shown: it glows.
+			-- showInHighlight's went on a hidden section's header, offline.)
+			if not (header and header:IsVisible()) and host and host:IsVisible() then header = host end
 			if header then Highlight(canvas, { top = header, bottom = header, left = header, right = header }) end
+			ns.findSettledAt = GetTime() -- (for /cine debug findtabs, as below)
 		end)
 		return
 	end
@@ -2514,10 +2559,56 @@ local function ShowMatch(entry, onPage)
 	-- /cine debug pvpcard 2026-11-23. Each look scrolls to where it is now,
 	-- till it's stayed put for three looks: a page made on first open takes
 	-- longer than half a second to settle, run 6.)
+	-- (A list that scrolls inside the page (a Look box's pages, between its
+	-- tabs and its footer): scrolled first, just enough to show it. Before,
+	-- /cine find prdBack glowed at the box's bottom edge, the slider cut off
+	-- under it, 2026-12-10. Per look, a walk up ~10 parents.)
+	local box -- (what holds the outermost such list: a Look box, Place shows its top)
+	local function PlaceInner()
+		local control = entry.edges.top
+		local object = control:GetParent()
+		box = nil
+		while object and object ~= canvas.scroll do
+			if object.GetObjectType and object:GetObjectType() == "ScrollFrame" and object.GetScrollChild then
+				-- (Only as far as it takes to show it whole: moved to the list's
+				-- top, a short tab's first rows went out of sight over an empty
+				-- list, q9791's shot of prdPowerHeight.)
+				-- (Its whole span: a slider's title on top, the bar under it,
+				-- entry.edges.bottom. By the title alone the bar stayed under the
+				-- box's footer, q930d's shot of prdBack.)
+				local top, bottom = control:GetTop(), entry.edges.bottom:GetBottom()
+				local viewTop, viewBottom = object:GetTop(), object:GetBottom()
+				local range, now = object:GetVerticalScrollRange(), object:GetVerticalScroll()
+				if top and bottom and viewTop and viewBottom and range and not (issecretvalue and issecretvalue(range)) then
+					local offset = now
+					if top > viewTop then
+						offset = now - (top - viewTop) - 8
+					elseif bottom < viewBottom then
+						offset = now + (viewBottom - bottom) + 8
+					end
+					offset = math.max(0, math.min(offset, range))
+					if math.abs(offset - now) >= 1 then
+						object:SetVerticalScroll(offset)
+						if object.Thumb then object.Thumb() end -- (a Look box's bar)
+					end
+				end
+				box = object:GetParent()
+			end
+			object = object:GetParent()
+		end
+	end
 	local function Place()
+		PlaceInner()
 		local content, scroll = canvas.content, canvas.scroll
 		local top, contentTop = entry.edges.top:GetTop(), content:GetTop()
 		if not top or not contentTop then return nil end
+		-- (In a box's list: the box's top, its tabs, in sight too while the
+		-- control still fits. By the control's own top a Look box's Bar / Size /
+		-- Border tabs went over the page's top, q1773's shot of prdPowerHeight.)
+		local boxTop, bottom, viewTop, viewBottom = box and box:GetTop(), entry.edges.bottom:GetBottom(), scroll:GetTop(), scroll:GetBottom()
+		if boxTop and bottom and viewTop and viewBottom and boxTop > top and boxTop - bottom < viewTop - viewBottom - 60 then
+			top = boxTop
+		end
 		local offset = contentTop - top - 40
 		local range = scroll:GetVerticalScrollRange()
 		if issecretvalue and issecretvalue(range) then return nil end
@@ -2528,11 +2619,15 @@ local function ShowMatch(entry, onPage)
 	local looks, still, last = 0, 0, nil
 	local function Look()
 		looks = looks + 1
+		Shown()
 		local offset = Place()
 		still = (offset and last and math.abs(offset - last) < 1) and still + 1 or 0
 		last = offset
 		if still >= 3 or looks >= 30 then -- (settled, or 3 s at most)
 			Highlight(canvas, entry.edges)
+			-- (When, for /cine debug findtabs: it checks once it's settled. A
+			-- fixed 1.5 s checked a gamepad find mid-scroll, qc9a0 2026-12-10.)
+			ns.findSettledAt = GetTime()
 			return
 		end
 		C_Timer.After(0.1, Look)
@@ -2558,11 +2653,16 @@ function ns.FindSetting(query, quiet)
 	-- A setting's id (/cine find nfHealthPlayer), or a Show in row's
 	-- (/cine find row:player): straight to its control.
 	-- (A game setting's row on Help > Game Settings too: /cine find cvar:nameplateStyle.)
+	-- (A tab's own switch too, tabOn:<its tab>, spaces and all: they fell to
+	-- the word search, the findcheck sweep 2026-12-10.)
 	local id = type(query) == "string" and (query:match("^%s*([%w_]+)%s*$") or query:match("^%s*(row:%S+)%s*$")
-		or query:match("^%s*(cvar:%S+)%s*$"))
+		or query:match("^%s*(cvar:%S+)%s*$") or query:match("^%s*(tabOn:.-)%s*$"))
 	-- (A Nameplates row's setting too, as customMark1Size: ns.MarkRowDefault.)
-	if id and (ns.DEFAULTS[id] ~= nil or id:find("^row:") or id:find("^cvar:")
-		or (ns.MarkRowDefault and ns.MarkRowDefault(id) ~= nil))
+	-- (A setting with no default but under a page's switch too: Combat Text
+	-- Style's own words, ct_missParry_Word (empty = the game's). They fell to
+	-- the word search, the findcheck sweep 2026-12-10. A table read.)
+	if id and (ns.DEFAULTS[id] ~= nil or id:find("^row:") or id:find("^cvar:") or id:find("^tabOn:")
+		or (ns.MarkRowDefault and ns.MarkRowDefault(id) ~= nil) or (ns.PageSwitchOf and ns.PageSwitchOf(id)))
 		and ns.OpenSettingByKey then
 		local text, pageName = ns.OpenSettingByKey(id)
 		if text then return text, pageName end
@@ -12119,6 +12219,15 @@ local function CreateGamepadPanel()
 		ShowList()
 		FitContentHeight(content)
 	end)
+	-- (/cine find gamepadPressButtons: the list opened, as the + would. It
+	-- stayed closed, the button hidden, the findcheck sweep 2026-12-10.)
+	list.openSection = function()
+		if listOpen then return end
+		listOpen = true
+		ShowList()
+		FitContentHeight(content)
+	end
+	list.openWhenHidden = true
 
 	-- The action bars' own fade times (every time they show, not just for presses).
 	-- (From the list, which sits 26 right of the column edge: the press
@@ -16344,6 +16453,11 @@ do
 						control:SetParent(grid.sink)
 						control:ClearAllPoints()
 						control:SetPoint("TOPLEFT", grid.sink, "TOPLEFT")
+						-- (/cine find on its setting: the row's drawer opened and
+						-- glowing, its editor holding the setting now. It glowed
+						-- this hidden control: /cine find aggroMarkAlpha, the
+						-- findcheck sweep 2026-12-10. One table a control, made once.)
+						control.searchEdges = { top = drawer, bottom = drawer, left = drawer, right = drawer }
 						return control
 					end
 					control:SetPoint("LEFT", drawer, "TOPLEFT", x, -4 - LINE_H * (lineAt[line] - 0.5) + (dy or 0))

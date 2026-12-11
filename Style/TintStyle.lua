@@ -1432,6 +1432,20 @@ function ns.CreateTintStylePanel(kit)
 
 	-- Above the tabs: the preview and the tabs; then each tab's own.
 	sections = { preview, tabBar, looks, editor, strength, place, holidays, places, day }
+	-- (/cine find on a setting in a tab's section: that tab picked first,
+	-- Options.lua's ShowMatch. /cine find holidayMoods glowed the Zones tab's
+	-- hidden row: the findcheck sweep, 2026-12-10.)
+	for _, section in ipairs(sections) do
+		if section.tab then
+			section.openSection = function()
+				if tab == section.tab then return end
+				tab = section.tab
+				draft, hoverKey = nil, nil
+				kit.Refresh()
+			end
+			section.openWhenHidden = true
+		end
+	end
 
 	RefreshAll = function()
 		local db = ns.GetDB()

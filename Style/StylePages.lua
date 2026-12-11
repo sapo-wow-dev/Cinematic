@@ -4248,6 +4248,10 @@ function ns.StyleRows(kit, content, stack, changed, switchKey, fieldOf, panel)
 			setting = false
 			head:Set(Shown(value))
 		end
+		-- (/cine find: its heading and the bar under it, glowed and scrolled
+		-- to as one. By the heading alone the bar stayed under a Look box's
+		-- footer, q930d's shot of prdBack, 2026-12-10.)
+		if not first then head.searchEdges = { top = head, bottom = holder, left = head, right = head } end
 		kit.GreyUnless(slider, test or On)
 		local refresh = slider.Refresh
 		slider.Refresh = function(self)
@@ -4976,6 +4980,13 @@ function ns.StyleRows(kit, content, stack, changed, switchKey, fieldOf, panel)
 						pane.Thumb()
 						PaintTabs()
 					end)
+					-- (/cine find on a row here: its tab picked first, Options.lua's
+					-- ShowMatch. Before, /cine find prdPowerHeight left the Size tab's
+					-- slider hidden under the Bar tab, q4297 2026-12-10.)
+					page.openSection = function()
+						if current ~= index or not page:IsShown() then tab:Click() end
+					end
+					page.openWhenHidden = true -- (its rows aren't buried while its tab shows)
 					tabs[#tabs + 1] = tab
 				else
 					popStack:Add(kit.Label(pop, "GameFontNormal", ns.L[group[1]]), "header")
