@@ -2053,7 +2053,16 @@ local function SetRoom(pin, spot, height)
 	-- steps lost a pixel or three each hold, run q7102 2026-12-11, Action
 	-- Style's 127 came back 124.)
 	if pin.childBase then
-		child:SetHeight(math.max(1, pin.childBase + height - pin.spotBase))
+		-- (The page's own length changed while held (a part card picked, a
+		-- Smart drawer opened: the Studio refits it): from that length now,
+		-- or the next scroll undid it, rows cut off. A pixel's rounding of
+		-- our own write isn't a change.)
+		local now = child:GetHeight()
+		if pin.childSet and math.abs(now - pin.childSet) > 1.5 then
+			pin.childBase = pin.childBase + now - pin.childSet
+		end
+		pin.childSet = math.max(1, pin.childBase + height - pin.spotBase)
+		child:SetHeight(pin.childSet)
 	elseif math.abs(height - before) > 0.01 then
 		child:SetHeight(math.max(1, child:GetHeight() + height - before))
 	end
@@ -2084,7 +2093,7 @@ local function Drop(preview, pin)
 	Repoint(spot:GetParent(), spot, preview, pin.moved)
 	SetRoom(pin, spot, preview:GetHeight())
 	if pin.floor then pin.floor:Hide() end -- (a short page's: its room's back)
-	pin.moved, pin.on, pin.childBase, pin.spotBase = nil, false, nil, nil
+	pin.moved, pin.on, pin.childBase, pin.spotBase, pin.childSet = nil, false, nil, nil, nil
 	if ns.PreviewTrace then ns.PreviewTrace("sticky drop", preview) end
 end
 
