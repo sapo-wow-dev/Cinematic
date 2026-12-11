@@ -259,6 +259,14 @@ ns.TestKit.Define({
 				ns.db.frameRules[row] = kept ~= "<nil>" and kept or nil
 			end
 		end
+		-- (And its Target highlight and Ready check ticks.)
+		for _, row in ipairs({ "raidtarget", "raidready" }) do
+			local kept = extra["show:" .. row]
+			if kept ~= nil and ns.db and ns.db.cineShow then
+				-- (Not "x and kept or nil": a kept false (unticked) would come back nil, ticked.)
+				if kept == "<nil>" then ns.db.cineShow[row] = nil else ns.db.cineShow[row] = kept end
+			end
+		end
 		if ns.BumpSettings then ns.BumpSettings() end
 		if ns.ApplyHealVisionFrames then ns.ApplyHealVisionFrames() end
 		return "Unit Frames row's rule put back, Heal Vision applied again"
@@ -475,6 +483,14 @@ ns.TestKit.Define({
 				r:Keep("rule:" .. row, ns.db.frameRules[row])
 				ns.db.frameRules[row] = "dead"
 			end
+			-- Target highlight and Ready check Always ticked for the run: unticked
+			-- (run q1820's character), their own rows hide them whatever the
+			-- Players row does, and the step proves nothing.
+			ns.db.cineShow = ns.db.cineShow or {}
+			for _, row in ipairs({ "raidtarget", "raidready" }) do
+				r:Keep("show:" .. row, ns.db.cineShow[row])
+				ns.db.cineShow[row] = true
+			end
 			r:Log(("Players rows' rule for the run: dead; Same as raid frames %s, Target highlight Always %s"):format(
 				tostring(ns.db.raidStylePartySame), tostring(ns.IsCineShowOn and ns.IsCineShowOn("raidtarget"))))
 			if ns.BumpSettings then ns.BumpSettings() end
@@ -511,10 +527,18 @@ ns.TestKit.Define({
 			Shot(r, "CineMode hides the party, Heal Vision off: no gold box where your target's frame was")
 			-- Inspect on the outline: it says it goes with the Players row.
 			if line and ns.WhyExplainForTest then
+				-- (A note older than 1 s is dropped (Why.lua NOTE_FRESH), and the
+				-- pass at rest is slower than that: run q1820 slept 2 s and read
+				-- "Checking...". Asked again each check (each ask wakes a pass)
+				-- until a note is in, 8 s at most.)
 				ns.whyLook = { [line] = true }
-				ns.WhyExplainForTest(line) -- (asks the frames pass for a fresh note)
-				r:Sleep(SETTLE)
-				local _, status, reasons = ns.WhyExplainForTest(line)
+				local status, reasons
+				local untilAt = GetTime() + 8
+				r:WaitFor(nil, { handsOff = true, check = function()
+					local _
+					_, status, reasons = ns.WhyExplainForTest(line)
+					return status ~= "unknown" or GetTime() >= untilAt
+				end })
 				local said
 				for _, reason in ipairs(reasons or {}) do
 					r:Log(("    outline card: [%s] %s"):format(tostring(reason.state), tostring(reason.text)))
