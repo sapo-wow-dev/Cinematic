@@ -1067,6 +1067,7 @@ local function SpotOf(style)
 	return "screen"
 end
 local function SpotName(key)
+	if key == "all" then return L["All card types"] end -- (every type picked at once: the All button)
 	for _, spot in ipairs(SPOTS) do
 		if spot[1] == key then return L[spot[2]] end
 	end
@@ -1222,7 +1223,8 @@ local function SpotGroup(parent, onClick)
 	group:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
 		GameTooltip:SetText(SpotName(self.spot), 1, 1, 1)
-		GameTooltip:AddLine(L["Picks every card type here, to change them all at once."], 0.8, 0.8, 0.8, true)
+		GameTooltip:AddLine(self.spot == "all" and L["Picks every card type, to change their font at once."]
+			or L["Picks every card type here, to change them all at once."], 0.8, 0.8, 0.8, true)
 		GameTooltip:Show()
 	end)
 	group:SetScript("OnLeave", GameTooltip_Hide)
@@ -1252,6 +1254,9 @@ local function PaintGroup(group, spot, on, count)
 		mark:SetPoint("LEFT", group.icon, "LEFT", 0, 0)
 		mark:SetPoint("RIGHT", group.icon, "RIGHT", 0, 0)
 		mark:SetHeight(3)
+	elseif spot == "all" then -- (every spot: the whole small screen gold)
+		mark:SetPoint("TOPLEFT", group.icon, "TOPLEFT", 2, -2)
+		mark:SetPoint("BOTTOMRIGHT", group.icon, "BOTTOMRIGHT", -2, 2)
 	else
 		mark:SetPoint("CENTER", group.icon, "CENTER", 0, 0)
 		mark:SetSize(8, 3)
@@ -1457,6 +1462,7 @@ function ns.CreateCardsPanel(kit)
 		-- in the picked spot.)
 		local spotOf = {} -- (each listed type's spot, as Repaint last read them)
 		local function InScope(style)
+			if spot == "all" then return true end
 			if spot then return (spotOf[style] or SpotOf(style)) == spot end
 			return style == picked
 		end
@@ -1502,16 +1508,16 @@ function ns.CreateCardsPanel(kit)
 		local panel = CreateFrame("Frame", nil, content)
 		panel:SetSize(GROUPS_W, 120)
 		panel.pageSwitch = false
-		local panelBack = panel:CreateTexture(nil, "BACKGROUND")
-		panelBack:SetAllPoints()
-		panelBack:SetColorTexture(0.1, 0.08, 0.03, 0.75)
+		-- (No fill: it sits on the game's own window as the page does, a thin
+		-- grey edge round it. The user, 2026-12-11, of its brown fill and gold
+		-- edge: "i dont like this background color".)
 		for n, side in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" },
 			{ "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
 			local edge = panel:CreateTexture(nil, "BORDER")
 			edge:SetPoint(side[1])
 			edge:SetPoint(side[2])
 			if n <= 2 then edge:SetHeight(1) else edge:SetWidth(1) end
-			edge:SetColorTexture(0.45, 0.37, 0.12, 1)
+			edge:SetColorTexture(0.3, 0.3, 0.32, 1)
 		end
 		stack:Add(panel, "label")
 		local title = kit.Label(panel, "GameFontNormal", "")
@@ -1635,6 +1641,8 @@ function ns.CreateCardsPanel(kit)
 			title:SetText(spot and SpotName(spot) or (info and L[info.name] or tostring(picked)))
 			if not spot then
 				scope:SetText(L["· changes this card type only (%d cards)"]:format(cards))
+			elseif spot == "all" then
+				scope:SetText(L["· changes every card type (%d types, %d cards)"]:format(#scopeTypes, cards))
 			elseif #scopeTypes == 1 then
 				scope:SetText(L["· changes its one type here (%d cards):"]:format(cards))
 			else
@@ -1646,7 +1654,9 @@ function ns.CreateCardsPanel(kit)
 			-- one doesn't fit.)
 			local top = PAD
 			local x = PAD + math.ceil(title:GetStringWidth() or 0) + 6 + math.ceil(scope:GetStringWidth() or 0) + 8
-			for c, style in ipairs(spot and scopeTypes or {}) do
+			-- (Every type picked: no chips, the tiles all lit say which.)
+			local chipped = spot and spot ~= "all"
+			for c, style in ipairs(chipped and scopeTypes or {}) do
 				local chip = chips[c] or TypeChipFrame(panel)
 				chips[c] = chip
 				local kind = ns.CARD_STYLE_BY_ID[style]
@@ -1659,7 +1669,7 @@ function ns.CreateCardsPanel(kit)
 				chip:Show()
 				x = x + w + 4
 			end
-			for c = (spot and #scopeTypes or 0) + 1, #chips do chips[c]:Hide() end
+			for c = (chipped and #scopeTypes or 0) + 1, #chips do chips[c]:Hide() end
 			top = top + 26
 			-- (A type's line, where it shows: a type picked.)
 			line:SetShown(not spot)
@@ -1669,16 +1679,23 @@ function ns.CreateCardsPanel(kit)
 				top = top + Height(line, 12) + 10
 			end
 			-- Size (or Letterbox scale, in a bar), then Font.
+			-- (Every type picked: Font alone. Bars size by Letterbox scale, the
+			-- rest by Size: no one size setting for all, the user 2026-12-11:
+			-- "if anything just to change font".)
+			local all = spot == "all"
 			local bar = Bar()
 			local slider = bar and scaleSlider or sizeSlider
-			scaleSlider:SetShown(bar)
-			sizeSlider:SetShown(not bar)
-			sizeName:SetText(bar and L["Letterbox scale"] or L["Size"])
-			At(sizeName, PAD, top + 2)
-			slider:ClearAllPoints()
-			slider:SetPoint("LEFT", sizeName, "LEFT", NAME_W, 0)
-			slider:Refresh()
-			top = top + 30
+			scaleSlider:SetShown(bar and not all)
+			sizeSlider:SetShown(not bar and not all)
+			sizeName:SetShown(not all)
+			if not all then
+				sizeName:SetText(bar and L["Letterbox scale"] or L["Size"])
+				At(sizeName, PAD, top + 2)
+				slider:ClearAllPoints()
+				slider:SetPoint("LEFT", sizeName, "LEFT", NAME_W, 0)
+				slider:Refresh()
+				top = top + 30
+			end
 			if fontDrop then
 				At(fontName, PAD, top + 6)
 				fontDrop:ClearAllPoints()
@@ -1689,7 +1706,10 @@ function ns.CreateCardsPanel(kit)
 			-- How many cards keep their own (of these two), and Show which.
 			for id in pairs(ownSet) do ownSet[id] = nil end
 			local parts = {}
-			for _, field in ipairs({ { bar and "BarScale" or "Size", bar and L["Letterbox scale"] or L["Size"] }, { "Font", L["Font"] } }) do
+			local fontField = { "Font", L["Font"] }
+			local fields = all and { fontField } -- (no size row: Font's own alone)
+				or { { bar and "BarScale" or "Size", bar and L["Letterbox scale"] or L["Size"] }, fontField }
+			for _, field in ipairs(fields) do
 				local n = 0
 				for _, event in ipairs(ns.CardEventsGrouped()) do
 					if InScope(ns.CardBase(event.id)) and ns.CardIsOwn(event.id, field[1]) then
@@ -1730,7 +1750,7 @@ function ns.CreateCardsPanel(kit)
 		function PickSpot(key)
 			local first
 			for _, section in ipairs(TypeSections()) do
-				if SpotOf(section.key) == key then first = section.key break end
+				if key == "all" or SpotOf(section.key) == key then first = section.key break end
 			end
 			if not first then return end
 			picked, spot, ownOnly = first, key, false
@@ -1778,7 +1798,7 @@ function ns.CreateCardsPanel(kit)
 				bySpot[key] = bySpot[key] or {}
 				table.insert(bySpot[key], section)
 			end
-			if spot and not bySpot[spot] then -- (no type there any more: back to the one picked)
+			if spot and spot ~= "all" and not bySpot[spot] then -- (no type there any more: back to the one picked)
 				spot = nil
 				CARD.spot = nil
 			end
@@ -1792,7 +1812,7 @@ function ns.CreateCardsPanel(kit)
 					shownGroups[key] = true
 					local cards = 0
 					for _, section in ipairs(list) do cards = cards + #section.ids end
-					PaintGroup(group, key, spot == key, cards)
+					PaintGroup(group, key, spot == key or spot == "all", cards)
 					-- (As wide as its tiles, or its icon and name if wider: Lower
 					-- third's one tile ran its name into Banner, the Menu Lab.)
 					local w = math.max(#list * (TILE_W + TILE_GAP) - TILE_GAP + 2 * GROUP_PAD,
@@ -1817,7 +1837,7 @@ function ns.CreateCardsPanel(kit)
 						tile:SetFrameLevel(level + 3)
 						tile:ClearAllPoints()
 						tile:SetPoint("TOPLEFT", group, "TOPLEFT", GROUP_PAD + (i - 1) * (TILE_W + TILE_GAP), -GROUP_HEAD)
-						PaintTile(tile, section.key, not spot and section.key == picked, #section.ids, spot == key)
+						PaintTile(tile, section.key, not spot and section.key == picked, #section.ids, spot == key or spot == "all")
 						tile:Show()
 					end
 					x = x + w + GROUP_GAP
@@ -1828,10 +1848,35 @@ function ns.CreateCardsPanel(kit)
 			for key, group in pairs(spotGroups) do
 				if not shownGroups[key] then group:Hide() end
 			end
+			-- (All card types: a group's header alone, after the groups; every
+			-- type picked at once, for one Font. The user, 2026-12-11.)
+			local allGroup = spotGroups.all or SpotGroup(tileBox, function(which) PickSpot(which) end)
+			spotGroups.all = allGroup
+			local total = 0
+			for _, section in ipairs(sections) do total = total + #section.ids end
+			PaintGroup(allGroup, "all", spot == "all", total)
+			local allW = math.ceil(GROUP_PAD + 1 + ICON_W + 6 + (allGroup.name:GetStringWidth() or 0) + GROUP_PAD + 2)
+			if x > 0 and x + allW > GROUPS_W then
+				x, y = 0, y + rowH + GROUP_ROW_GAP
+				rowH = 0
+			end
+			allGroup:SetFrameLevel(level + 1)
+			allGroup:ClearAllPoints()
+			allGroup:SetPoint("TOPLEFT", tileBox, "TOPLEFT", x, -y)
+			allGroup:SetSize(allW, GROUP_HEAD)
+			allGroup:Show()
+			rowH = math.max(rowH, GROUP_HEAD)
 			tileBox:SetHeight(math.max(1, y + rowH))
-			-- The panel: the picked type, or the picked spot's types.
+			-- The panel: the picked type, the picked spot's types, or all.
 			for i = #scopeTypes, 1, -1 do scopeTypes[i] = nil end
-			if spot then
+			if spot == "all" then
+				for _, each in ipairs(SPOTS) do
+					local list = bySpot[each[1]]
+					if list then
+						for _, section in ipairs(list) do scopeTypes[#scopeTypes + 1] = section.key end
+					end
+				end
+			elseif spot then
 				for _, section in ipairs(bySpot[spot]) do scopeTypes[#scopeTypes + 1] = section.key end
 			else
 				scopeTypes[1] = picked
@@ -1857,6 +1902,8 @@ function ns.CreateCardsPanel(kit)
 			spotGroups = spotGroups, PickSpot = function(key) PickSpot(key) end, Spot = function() return spot end,
 			SpotOf = SpotOf, panel = panel, OwnOnly = function() return ownOnly end,
 			Shown = function(id) return InScope(ns.CardBase(id)) and (not ownOnly or ownSet[id] == true) end,
+			-- (What the panel's Font dropdown does with a font picked: tests.)
+			SetAll = function(field, value) SetAll(field, value) Changed() end,
 			parts = { title = title, scope = scope, chips = chips, line = line, sizeName = sizeName, scale = scaleSlider,
 				size = sizeSlider, fontName = fontName, font = fontDrop, own = own, which = which, note = note,
 				test = test, edit = edit } }

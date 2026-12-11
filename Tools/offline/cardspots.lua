@@ -206,6 +206,29 @@ Check("screen center: Size shown, Letterbox scale hidden", Shown(parts.size) and
 n = Rows()
 Check("screen center: the list holds its cards", n == Cards("screen"), n .. " vs " .. Cards("screen"))
 
+-- All card types (the user, 2026-12-11: "select all ... if anything just to
+-- change font"): every type in scope, Font alone, no chips, every tile lit.
+local allGroup = page.spotGroups.all
+Check("an All card types group shown after the others", Shown(allGroup))
+page.PickSpot("all")
+local types = 0
+for _, tile in ipairs(page.tiles) do if Shown(tile) then types = types + 1 end end
+local allCards = 0
+for _, item in ipairs(page.items) do if item.id then allCards = allCards + 1 end end
+Check("all: every type picked", page.Spot() == "all", tostring(page.Spot()))
+Check("all: Font shown, no size row", Shown(parts.font) and not Shown(parts.scale) and not Shown(parts.size)
+	and not Shown(parts.sizeName))
+local chipsShown = 0
+for _, chip in ipairs(parts.chips) do if Shown(chip) then chipsShown = chipsShown + 1 end end
+Check("all: no type chips", chipsShown == 0, chipsShown .. " shown")
+local lit = 0
+for _, tile in ipairs(page.tiles) do if Shown(tile) and tile.inSpot then lit = lit + 1 end end
+Check("all: every tile lit", lit == types, lit .. " of " .. types)
+n = Rows()
+Check("all: the list holds every card", n == allCards, n .. " vs " .. allCards)
+local scopeText = parts.scope:GetText() or ""
+Check("all: the header says every card type", scopeText:find(tostring(types), 1, true) ~= nil, scopeText)
+
 -- A type moved to the top bar on the Card Types tab goes into its group.
 -- (The groups follow the look as the cards draw it: Card Vision's look
 -- under Enable Style, so that on here.)

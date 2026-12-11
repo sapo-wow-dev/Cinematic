@@ -1434,7 +1434,12 @@ function ns.RowList(kit, parent, items, opts)
 			arrow:SetSize(18, 18)
 			arrow:SetNormalTexture("Interface\\Buttons\\Arrow-Down-Up")
 			arrow:SetPushedTexture("Interface\\Buttons\\Arrow-Down-Down")
-			arrow:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+			-- (Hovered: the arrow itself brightened. The game's round glow sat as
+			-- a blue box under it, the arrow filling only its top: the user,
+			-- 2026-12-11.)
+			arrow:SetHighlightTexture("Interface\\Buttons\\Arrow-Down-Up", "ADD")
+			local glow = arrow:GetHighlightTexture()
+			if glow then glow:SetAlpha(0.5) end
 			arrow:SetScript("OnClick", function(self) item.menu(self) end)
 			kit.Tooltip(arrow, item.menuTip)
 			row.menuArrow = arrow

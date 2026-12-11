@@ -131,7 +131,8 @@ end
 -- (What the spots step changes: the top bar's types' Letterbox scale, the
 -- screen center's Size. Put back at the end.)
 local SPOT_KEYS = {}
-for _, style in ipairs({ "danger", "respite", "ticker", "triumph", "milestone", "rare", "headline" }) do
+local ALL_TYPES = { "danger", "respite", "ticker", "triumph", "milestone", "rare", "headline", "place", "victory", "death" }
+for _, style in ipairs(ALL_TYPES) do
 	SPOT_KEYS[#SPOT_KEYS + 1] = "cardLookBarScale_" .. style
 	SPOT_KEYS[#SPOT_KEYS + 1] = "cardLookSize_" .. style
 	SPOT_KEYS[#SPOT_KEYS + 1] = "cardLookFont_" .. style
@@ -249,6 +250,12 @@ ns.TestKit.Define({
 				"the panel under the groups, as wide as them, nothing over it")
 			r:Verdict(page.list:GetTop() and page.list:GetTop() <= (p:GetBottom() or 0) and InView(page.list),
 				"the list under the panel, in view")
+			-- (The user, 2026-12-11: no fill behind the panel, a thin edge only.)
+			local fills = 0
+			for _, region in ipairs({ p:GetRegions() }) do
+				if region.GetDrawLayer and region:IsShown() and region:GetDrawLayer() == "BACKGROUND" then fills = fills + 1 end
+			end
+			r:Verdict(fills == 0, ("no fill behind the panel (%d background textures)"):format(fills))
 			r:Shot("Card Vision Events tab", { behind = panel })
 		end },
 		{ key = "pick", title = "each card type picked: the panel says this type only, the list holds its cards", run = function(r)
@@ -378,6 +385,60 @@ ns.TestKit.Define({
 		end },
 		-- (2026-12-11, the mockup's "Show which": the list cut to the cards
 		-- keeping their own.)
+		-- (The user, 2026-12-11: "select all with a settings box for it? if
+		-- anything just to change font".)
+		{ key = "all", title = "All card types clicked: every type lit, Font alone, one font reaching all 10 types", run = function(r)
+			r:Set("cards", true)
+			for _, key in ipairs(SPOT_KEYS) do r:Set(key, "default") end
+			r:Set(STREAK_OWN, nil)
+			local page = Open(r)
+			if not page then return r:Fail("no ns.cardEventsPage") end
+			local allGroup = page.spotGroups.all
+			if not allGroup or not page.SetAll then return r:Fail("no All card types group (an old CardsPage.lua?)") end
+			local panel = SettingsPanel or UIParent
+			page.Pick("danger")
+			ScrollTo(allGroup)
+			r:Sleep(0.3)
+			r:Verdict(allGroup:IsVisible() and InView(allGroup) and #r:Overlaps(allGroup, panel) == 0,
+				"the All card types group shown, in view, nothing over it")
+			allGroup:Click()
+			r:Sleep(0.4)
+			local parts = page.parts
+			local lit, shown = 0, 0
+			for _, tile in ipairs(page.tiles) do
+				if tile:IsVisible() then
+					shown = shown + 1
+					if tile.inSpot then lit = lit + 1 end
+				end
+			end
+			local cards = CardsOf(ALL_TYPES)
+			local n = ListRows(page, function() return true end)
+			r:Log(("panel: \"%s %s\"; %d of %d tiles lit; list %d rows of %d cards"):format(tostring(parts.title:GetText()),
+				tostring(parts.scope:GetText()), lit, shown, n, cards))
+			r:Verdict(page.Spot() == "all" and lit == shown and shown == #ALL_TYPES, "every type picked, every tile lit")
+			r:Verdict(n == cards, "the list holds every card")
+			local chipsShown = 0
+			for _, chip in ipairs(parts.chips) do if chip:IsVisible() then chipsShown = chipsShown + 1 end end
+			r:Verdict(parts.font:IsVisible() and not parts.scale:IsVisible() and not parts.size:IsVisible()
+				and not parts.sizeName:IsVisible() and chipsShown == 0 and not parts.test:IsVisible(),
+				"Font alone: no size row, no chips, no Test")
+			r:Verdict(PanelClear(r, page, { "title", "scope", "fontName", "font", "note" }),
+				"the header, Font and the note clear and in view")
+			r:Shot("All card types picked", { behind = panel })
+			-- One font for all: every type's own Font key.
+			local font = ns.CardStyleRaw("danger", "Font")
+			local pickFont = "Friz Quadrata TT"
+			page.SetAll("Font", pickFont)
+			local db, missed = ns.GetDB(), {}
+			for _, style in ipairs(ALL_TYPES) do
+				if db[ns.CardStyleKey("Font", style)] ~= pickFont then missed[#missed + 1] = style end
+			end
+			r:Log(("font was %s; types not set: %s"):format(tostring(font), #missed > 0 and table.concat(missed, ", ") or "none"))
+			r:Verdict(#missed == 0, "one font set reaches all " .. #ALL_TYPES .. " types")
+			page.Pick("milestone")
+			r:Sleep(0.2)
+			r:Verdict(parts.size:IsVisible() and page.Spot() == nil, "a tile clicked after: one type again, its Size back")
+		end },
 		{ key = "which", title = "a card keeping its own Letterbox scale: counted, Show which lists it alone", run = function(r)
 			r:Set("cards", true)
 			r:Set(STREAK_OWN, 0.8)
@@ -419,6 +480,27 @@ ns.TestKit.Define({
 			r:Verdict(n == CardsOf({ "danger", "respite", "ticker", "triumph" }) and parts.which.text:GetText() == ns.L["Show which"],
 				"Show all: every top bar card again")
 			r:Set(STREAK_OWN, nil)
+		end },
+		-- (The user, 2026-12-11: a blue box under the row's arrow on hover, the
+		-- game's round glow wider than the arrow. Now the arrow brightens.)
+		{ key = "arrowhover", title = "a row's type arrow hovered: the arrow brightens, no blue box", run = function(r)
+			local page = Open(r)
+			if not page then return r:Fail("no ns.cardEventsPage") end
+			page.Pick("danger")
+			r:Sleep(0.3)
+			local arrow = page.list.rows[1] and page.list.rows[1].menuArrow
+			if not arrow then return r:Fail("no type arrow on the first row") end
+			local normal, glow = arrow:GetNormalTexture(), arrow:GetHighlightTexture()
+			local nt, gt = normal and normal:GetTexture(), glow and glow:GetTexture()
+			r:Log(("arrow's texture %s, its hover texture %s (blend %s, alpha %.2f)"):format(tostring(nt), tostring(gt),
+				tostring(glow and glow:GetBlendMode()), glow and glow:GetAlpha() or -1))
+			r:Verdict(nt ~= nil and gt == nt and glow:GetBlendMode() == "ADD",
+				"the hover texture is the arrow itself, added over it")
+			ScrollTo(arrow)
+			arrow:LockHighlight() -- (hovered, as the mouse over it shows it)
+			r:Sleep(0.3)
+			r:Shot("type arrow hovered", { behind = SettingsPanel })
+			arrow:UnlockHighlight()
 		end },
 		-- (2026-12-11: no tabs; a card of another type found picks its type.)
 		{ key = "find", title = "a card of another type found: its type picked, its row shown", run = function(r)
