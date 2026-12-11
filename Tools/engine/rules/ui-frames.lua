@@ -678,6 +678,18 @@ return {
     source = "memory: graphics-cvars-menu",
   },
   {
+    id = "forever.cvar.graphics-plus-no-gxrestart",
+    area = "cvars",
+    clients = { "forever" },
+    api = { "gxRestart", "GX_RESTARTED", "ConsoleExec", "horizonStart", "groundEffectDensity", "shadowTextureSize", "reflectionMode", "volumeFog", "skyCloudLod" },
+    when = "SetCVar on Graphics Boost's settings (Graphics.lua ns.GRAPHICS_PLUS), no HDR ones",
+    rule = "Writing any of them (21 on Forever; horizonfarclip doesn't exist there) never fires GX_RESTARTED, each reads back at once, and horizonStart's (far sky and hills), groundEffectDensity's (grass), shadowTextureSize's (soft or crisp edges) and the sharpening's changes show on screen at once, the same after a restart. ConsoleExec('gxRestart') from addon code works, fires GX_RESTARTED once in 3-4 s, and changes no value read back. The restart itself brightens the picture for a while, with no setting changed (+18% 3 s after, +11% at 12 s, still fading): never compare shots taken just after one. Blizzard's own menu flags GxRestart only on triple buffering, graphics API, GPU adapter and the compatibility switches. Fog, reflections, particles and glow low: nothing seen beyond that brightening. NOT settled: HDR's, and clouds' and reflections' own look (no water or clouds in view).",
+    status = "tested",
+    tested = "2026-12-11",
+    proof = "/cine debug gfxlive, queue q9519, qcde3, q7443 (pixel diffs of their shots); Blizzard_SettingsDefinitions_Shared/Graphics.lua:1269/1398/1455/1643",
+    source = "Tools/tests/graphics-restart.md",
+  },
+  {
     id = "forever.cvar.graphics-levels-rewrite",
     area = "cvars",
     clients = { "forever" },

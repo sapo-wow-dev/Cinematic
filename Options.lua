@@ -9754,18 +9754,6 @@ function PageMakers.CreateGraphicsPanel()
 	for _, row in ipairs(rows) do
 		row.slider:SetPoint("LEFT", row.check, "LEFT", 26 + labelWidth + 20, 0)
 	end
-	-- Restarts the graphics engine without leaving the game (gxRestart), for
-	-- settings that need it: level with the title, on every tab.
-	if ConsoleExec then
-		local restart = ns.PanelButton(content)
-		restart:SetText(L["Restart graphics"])
-		restart:SetSize(restart:GetFontString():GetStringWidth() + 24, 22)
-		restart:SetScript("OnClick", function() ConsoleExec("gxRestart") end)
-		Tooltip(restart, L["Restarts the game's graphics without leaving the game; the screen goes black for a moment."])
-		-- (The page's switch is a hidden tick, its pill drawn by the title:
-		-- the button sits at the title row's right end instead.)
-		restart:SetPoint("TOPRIGHT", content, "TOPRIGHT", -24, -12)
-	end
 	-- (Reset page: those marked so go back to the game's default, before the rest are put back.)
 	resetHooks[content] = ns.GraphicsPlusResetDefaults
 

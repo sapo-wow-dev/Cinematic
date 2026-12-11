@@ -376,3 +376,265 @@ ns.TestKit.Define({
 		end },
 	},
 })
+
+-- /cine debug gfxlive: do Graphics Boost's settings (Graphics.lua's
+-- ns.GRAPHICS_PLUS) show on screen as soon as they're written, or only after
+-- a graphics restart (gxRestart)? Decided whether the page's Restart graphics
+-- button was needed: no, removed 2026-12-11 (ledger
+-- Tools/tests/graphics-restart.md). Hands off: stand still with the camera
+-- still, outdoors, grass, water, far land and buildings in view. In this file,
+-- not its own, so a /reload loads it (a new .toc line needs a game restart).
+--   1 setup    Graphics+ on through its real path (Atmosphere loaded, its
+--              switches ticked), GX_RESTARTED / CVAR_UPDATE counted from here
+--   2 live     each setting written low then high by Graphics+ itself
+--              (ns.ApplyGraphicsPlus), a shot after each, NO gxRestart,
+--              then back to as it stood before the next one:
+--              read back, whether the game restarted graphics by itself.
+--              HDR's left out (needs an HDR display; its own comment: the
+--              picture can go dark); four show nowhere a still shot sees
+--              (written and read back only)
+--   3 restart  every one high: a shot, gxRestart, a shot; every one low:
+--              the same. A pair that matches = nothing waited for a restart.
+--   4 control  qcde3's lit ground got ~15% brighter after the all-low
+--              restart: a setting that waited, or the restart itself? Yours
+--              untouched: a shot, gxRestart, shots 3 s and 12 s later, twice;
+--              every one low: a shot, 12 s more and a shot (time alone), then
+--              the same restart; then each setting that could change the whole
+--              picture low on its own: a shot, gxRestart, a shot.
+-- The shots are compared offline (pixel diffs). At the end your Graphics+
+-- settings are put back and applied, and the graphics restarted once more
+-- if step 3 ran. Into CinematicDB.gfxLiveTestLog. Dev copy only.
+do
+	local SKIP_GROUP = { HDR = "needs an HDR display; Graphics.lua: the picture can go dark" }
+	-- (Written and read back, no shot: nothing a still shot from here shows.)
+	local NO_SHOT = {
+		nameplateMaxDistance = "shows only with a far mob's nameplate",
+		cameraDistanceMaxZoomFactor = "shows only zooming out",
+		ffxDeath = "shows only while dead",
+		violenceLevel = "shows only in a fight",
+	}
+	local function Ends(setting)
+		local values = setting.values
+		if values then return values[1], values[#values] end
+		return setting.min, setting.max
+	end
+	local function Tested()
+		local list = {}
+		for _, setting in ipairs(ns.GRAPHICS_PLUS or {}) do
+			if not SKIP_GROUP[setting.group] and GetCVar(setting.cvar) ~= nil then list[#list + 1] = setting end
+		end
+		return list
+	end
+	local counts = { gx = 0, cvar = 0 }
+	local watcher
+	local function Write(r, setting, value)
+		r:Set(setting.key, value)
+		r:Set(setting.key .. "On", true)
+	end
+	local function ReadAll(list)
+		local parts = {}
+		for _, setting in ipairs(list) do parts[#parts + 1] = setting.cvar .. "=" .. tostring(GetCVar(setting.cvar)) end
+		return table.concat(parts, " ")
+	end
+	-- Standing still outdoors before a pair of shots: q9519's run moved
+	-- (7.1 yd/s) through 5 pairs and ended indoors, where these settings barely
+	-- show: those pairs told nothing. Waits (YOUR TURN) only when not so.
+	local function Still(r)
+		local function Ok()
+			local speed = GetUnitSpeed("player")
+			return speed == 0 and not IsIndoors() and not IsFalling()
+		end
+		if Ok() then return true end
+		r:Log(("waited: moving %s, indoors %s"):format(tostring(GetUnitSpeed("player") ~= 0), tostring(IsIndoors())))
+		r:WaitFor("Stand still outdoors, camera still (the shots compare one setting)", { check = Ok })
+		r:Sleep(1.5)
+	end
+	-- A shot taken again if you moved or jumped during it (qcde3's shadow pair
+	-- had a jump in it, speed 0: nothing to compare).
+	local function StillShot(r, label)
+		for try = 1, 3 do
+			Still(r)
+			r:Shot(label .. (try > 1 and (" (again, try " .. try .. ")") or ""))
+			if GetUnitSpeed("player") == 0 and not IsFalling() then return end
+			r:Log("moved during that shot")
+		end
+	end
+	-- gxRestart, waited for; false when no GX_RESTARTED came in 20 s.
+	local function Restart(r)
+		local gx = counts.gx
+		r:Keep("gfxRestarted", true)
+		r:Log("gxRestart: " .. tostring(pcall(ConsoleExec, "gxRestart")))
+		local at = GetTime() + 20
+		r:WaitFor("Restarting graphics (hands off)", { handsOff = true,
+			check = function() return counts.gx > gx or GetTime() > at end })
+		return counts.gx > gx
+	end
+	-- What could change the light or color of the whole picture.
+	local WHOLE = { shadowTextureSize = true, skyCloudLod = true, volumeFog = true, reflectionMode = true,
+		particleMTDensity = true, ffxGlow = true, ResampleAlwaysSharpen = true }
+	-- Every one to its low or high end, a shot, gxRestart, a shot.
+	local function Pair(r, list, high)
+		Still(r)
+		local word = high and "high" or "low"
+		for _, setting in ipairs(list) do
+			local low, top = Ends(setting)
+			Write(r, setting, high and top or low)
+		end
+		ns.ApplyGraphicsPlus()
+		r:Sleep(3) -- (far land streaming in)
+		local before = ReadAll(list)
+		r:Log("all " .. word .. " read back: " .. before)
+		r:Shot("all " .. word .. ", no restart")
+		local gx = counts.gx
+		r:Keep("gfxRestarted", true)
+		r:Log("gxRestart: " .. tostring(pcall(ConsoleExec, "gxRestart")))
+		local at = GetTime() + 20
+		local woke = r:WaitFor("Restarting graphics (hands off)", { handsOff = true,
+			check = function() return counts.gx > gx and "GX_RESTARTED" or GetTime() > at and "no GX_RESTARTED in 20 s" end })
+		r:Log("after gxRestart: " .. tostring(woke))
+		r:Sleep(3)
+		local after = ReadAll(list)
+		r:Verdict(after == before, "the settings read back the same after the restart" ..
+			(after == before and "" or (": " .. after)))
+		r:Shot("all " .. word .. ", after gxRestart")
+	end
+
+	ns.TestKit.Define({
+		name = "gfxlive",
+		key = "gfxLiveTest",
+		title = "Graphics Boost: live or after a restart",
+		about = "each Graphics Boost setting written low/high with a shot, no restart; then gxRestart pairs",
+		needs = "Out of fights, outdoors: grass, water, far land and buildings in view; stand still, camera still (~5 min)",
+		settings = { "visualEffects", "graphicsPlus" },
+		cvars = { "gxApi", "gxMaxFrameLatency" },
+		context = function()
+			return ("Atmosphere %s, Graphics+ %s; %s"):format(tostring(ns.ApplyGraphicsPlus ~= nil),
+				tostring(ns.Setting and ns.Setting("graphicsPlus")), ReadAll(Tested()))
+		end,
+		putBack = function(extra)
+			if ns.ApplyGraphicsPlus then ns.ApplyGraphicsPlus() end
+			local said = "Graphics+ applied with your settings"
+			if extra.gfxRestarted and ConsoleExec then
+				pcall(ConsoleExec, "gxRestart")
+				said = said .. ", graphics restarted"
+			end
+			if watcher then watcher:UnregisterAllEvents() end
+			return said
+		end,
+		steps = {
+			{ key = "setup", title = "Graphics+ on, events counted", run = function(r)
+				r:Require(ns.ApplyGraphicsPlus ~= nil and ns.GRAPHICS_PLUS ~= nil, "Graphics+ loaded (Load Atmosphere ticked)")
+				r:Require(not InCombatLockdown(), "out of a fight")
+				for _, setting in ipairs(ns.GRAPHICS_PLUS) do
+					if SKIP_GROUP[setting.group] then
+						r:Log(("left out: %s (%s): %s"):format(setting.cvar, setting.group, SKIP_GROUP[setting.group]))
+					elseif GetCVar(setting.cvar) == nil then
+						r:Log("left out: " .. setting.cvar .. " (not on this client)")
+					end
+					-- (Every key the run writes, undo saved first.)
+					r:Set(setting.key, ns.db[setting.key])
+					r:Set(setting.key .. "On", ns.db[setting.key .. "On"])
+				end
+				r:Set("visualEffects", true)
+				r:Set("graphicsPlus", true)
+				r:Require(ns.Setting("graphicsPlus") and true or false, "Graphics+'s switch reads on (ns.Setting)")
+				counts.gx, counts.cvar = 0, 0
+				watcher = watcher or CreateFrame("Frame")
+				watcher:UnregisterAllEvents()
+				r:Probe("register GX_RESTARTED", watcher.RegisterEvent, watcher, "GX_RESTARTED")
+				watcher:RegisterEvent("CVAR_UPDATE")
+				watcher:SetScript("OnEvent", function(_, event)
+					if event == "GX_RESTARTED" then counts.gx = counts.gx + 1 else counts.cvar = counts.cvar + 1 end
+				end)
+				Still(r)
+				r:Shot("as you had it")
+				-- (Nothing changed: how much two shots differ by themselves, grass
+				-- and water moving. q9519 had none, so small diffs read nothing.)
+				r:Shot("as you had it, again (noise floor)")
+			end },
+			{ key = "live", title = "each setting low, then high, no restart", seconds = 240,
+				proven = "qcde3 2026-12-11: all read back at once, no GX_RESTARTED; grass density and view distance show live", handsOff = true,
+				say = "Writing each graphics setting low, then high (hands off, camera still)", run = function(r)
+				local list = Tested()
+				for i, setting in ipairs(list) do
+					local low, high = Ends(setting)
+					local gx = counts.gx
+					local own = tonumber(GetCVar(setting.cvar))
+					local reads = {}
+					if not NO_SHOT[setting.cvar] then Still(r) end
+					for _, value in ipairs({ low, high }) do
+						Write(r, setting, value)
+						ns.ApplyGraphicsPlus()
+						r:Sleep(setting.cvar == "horizonStart" and 3 or 1)
+						reads[#reads + 1] = tostring(GetCVar(setting.cvar))
+						if not NO_SHOT[setting.cvar] then
+							r:Shot(("%d %s=%s"):format(i, setting.cvar, tostring(value)))
+						end
+					end
+					r:Verdict(reads[1] ~= reads[2], ("%s written live: low %s read %s, high %s read %s%s"):format(setting.cvar,
+						tostring(low), reads[1], tostring(high), reads[2],
+						NO_SHOT[setting.cvar] and (" (no shot: " .. NO_SHOT[setting.cvar] .. ")") or ""))
+					r:Log(("  %s: graphics restarted by the game meanwhile: %s"):format(setting.cvar, tostring(counts.gx > gx)))
+					-- (Back to as it stood, so the next one's shots differ by it alone
+					-- and far land isn't cut off for the rest by horizonStart's low end.)
+					Write(r, setting, own)
+					ns.ApplyGraphicsPlus()
+				end
+				r:Log(("CVAR_UPDATE events: %d, GX_RESTARTED: %d"):format(counts.cvar, counts.gx))
+			end },
+			{ key = "restart", title = "gxRestart pairs: all high, all low", seconds = 90,
+				proven = "qcde3 2026-12-11: values kept, the event once each; the light shift is the restart's own, step 4", handsOff = true,
+				say = "A shot, graphics restart, a shot: twice (hands off; the screen goes black)", run = function(r)
+				local list = Tested()
+				Pair(r, list, true)
+				Pair(r, list, false)
+				r:Log(("GX_RESTARTED events in the run: %d (2 expected)"):format(counts.gx))
+				r:Verdict(counts.gx == 2, "each gxRestart fired GX_RESTARTED once")
+			end },
+			{ key = "control", title = "is it the setting or the restart itself", seconds = 240,
+				proven = "q7443 2026-12-11: the restart itself brightens the picture ~18%, fading, yours untouched too", handsOff = true,
+				say = "Shots around graphics restarts (hands off, camera still; the screen goes black 10 times)", run = function(r)
+				local list, came, asked = Tested(), 0, 0
+				local function Again(label, late)
+					asked = asked + 1
+					if Restart(r) then came = came + 1 end
+					r:Sleep(3)
+					StillShot(r, label .. ", restarted 3 s ago")
+					if late then
+						r:Sleep(7)
+						StillShot(r, label .. ", restarted 12 s ago")
+					end
+				end
+				local own = {}
+				for _, setting in ipairs(list) do own[setting] = tonumber(GetCVar(setting.cvar)) end
+				for pass = 1, 2 do
+					StillShot(r, "yours " .. pass .. ", before")
+					Again("yours " .. pass, true)
+				end
+				for _, setting in ipairs(list) do Write(r, setting, (Ends(setting))) end
+				ns.ApplyGraphicsPlus()
+				r:Sleep(3)
+				StillShot(r, "all low, written 3 s ago")
+				r:Sleep(9)
+				StillShot(r, "all low, written 12 s ago")
+				Again("all low", true)
+				for _, setting in ipairs(list) do Write(r, setting, own[setting]) end
+				ns.ApplyGraphicsPlus()
+				for _, setting in ipairs(list) do
+					if WHOLE[setting.cvar] then
+						local low = Ends(setting)
+						r:Log(("%s: yours %s, low %s"):format(setting.cvar, tostring(own[setting]), tostring(low)))
+						Write(r, setting, low)
+						ns.ApplyGraphicsPlus()
+						r:Sleep(1)
+						StillShot(r, setting.cvar .. " low, no restart")
+						Again(setting.cvar .. " low")
+						Write(r, setting, own[setting])
+						ns.ApplyGraphicsPlus()
+					end
+				end
+				r:Verdict(came == asked, ("GX_RESTARTED came for %d of %d restarts"):format(came, asked))
+			end },
+		},
+	})
+end

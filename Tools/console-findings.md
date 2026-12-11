@@ -70,7 +70,7 @@ Tags: **[seen]** means read on this PC today. **[rule]** means an engine rule or
 | `cvar_reset` | Back to first-login settings, every CVar | [old] | [addonstudio](https://addonstudio.org/wiki/WoW:Console_variables) |
 | `cvarlist` | Lists every CVar with its value and default | [old] | same |
 | `reloadui` | Reloads the UI | [wiki] | MACRO console |
-| `gxRestart` | Restarts graphics without a UI reload; Cinematic's Graphics page already has the button (`Options.lua:7784`) | [wiki], in our code | MACRO console |
+| `gxRestart` | Restarts graphics without a UI reload; no Graphics Boost setting tested needs it, its button removed 2026-12-11 (Tools/tests/graphics-restart.md) | [wiki], **[rule]** forever.cvar.graphics-plus-no-gxrestart | MACRO console |
 | `ActionCam <word>` | Our tested words and what each sets | **[rule]** forever.actioncam.console-words; never `ActionCam default` (forever.actioncam.default-garbage) | `Tools/engine/rules` |
 | `taintLog 0-5,11` | 1 = blocked actions, 2 = global reads/writes, 3 upvalues / 4 table fields (12.0.0), 5 secret writes (12.0.1); writes `Logs\taint.log` | [wiki], **[rule]** forever.taintlog.* (taintLog 2 makes hooksecurefunc throw nil errors on Forever) | [CVar taintLog](https://warcraft.wiki.gg/wiki/CVar_taintLog) |
 | `scriptErrors 1` | Lua error popup | [wiki] | [CVar scriptErrors](https://warcraft.wiki.gg/wiki/CVar_scriptErrors) |
@@ -97,7 +97,7 @@ Taken from Forever's /api dump and the export [seen], plus our rules:
 
 - **`ConsoleExec(command, addToHistory)`**
   - Flagged `SecretArguments=AllowedWhenUntainted` only, not `IsProtectedFunction`, so it runs from addon code.
-  - We use it for ActionCam [rule] and gxRestart.
+  - We use it for ActionCam [rule] (and gxRestart in /cine debug gfxlive).
   - Its effect is limited by what the command does: secure CVars set this way in combat fire ADDON_ACTION_BLOCKED
     ([wiki](https://warcraft.wiki.gg/wiki/API_C_CVar.SetCVar)).
   - `exportInterfaceFiles` isn't reachable (glue screen and console window only).
