@@ -22,6 +22,9 @@ local serviceMatch = {} -- [plate] = whether its title fits a Service NPCs kind 
 -- [plate] = the same for the Nameplates page's Service NPCs row: the Kinds
 -- ticks as saved, whether the Names tab they sit on is on or not (2026-12-11).
 local servicePlate = {}
+-- [plate] = whether its NPC, one with no title, is an auctioneer by its name;
+-- nil not worked out yet (PlateAuctioneer).
+local auctioneers = {}
 local TITLE_RETRY = 2 -- seconds
 local ServiceIcon -- (below: the Icons tick's icon for a title)
 local titleIcons = {} -- [title] = its Icons tick's icon file, or false for none
@@ -194,6 +197,7 @@ local function PlateTitle(plate, unit)
 		local title = saved and saved.titles[npc]
 		if title == nil then title = titleByGuid[guid] end
 		titles[plate], titleTried[plate], serviceMatch[plate], servicePlate[plate] = title, nil, nil, nil
+		auctioneers[plate] = nil
 		titleUnit[plate] = guid
 	end
 	if titles[plate] == nil and GetTime() - (titleTried[plate] or -TITLE_RETRY) >= TITLE_RETRY then
@@ -213,6 +217,41 @@ local function PlateTitle(plate, unit)
 		end
 	end
 	return titles[plate] or nil
+end
+
+-- Whether a plate's NPC is an auctioneer, by its name: they have no title, the
+-- word's in the name ("Auctioneer Tolon", run qf223), so Bankers and
+-- auctioneers missed them (a player, 2026-12-11). Asked after PlateTitle, and
+-- only for an NPC known to have no title; kept till the plate's unit changes.
+-- Not the Bank kind's other words: "bank" is in surnames too (Coldbank). The
+-- English word counts in every language: the game left a few untranslated.
+-- (Translators: the word as auctioneers' names have it, comma separated.)
+local auctionWords
+local function PlateAuctioneer(plate, unit)
+	if titles[plate] ~= false then return false end
+	local is = auctioneers[plate]
+	if is == nil then
+		local ok, name = pcall(UnitName, unit)
+		if not ok or not Known(name) or type(name) ~= "string" or name == _G.UNKNOWNOBJECT then
+			return false -- (not known yet: asked again)
+		end
+		if not auctionWords then
+			auctionWords = { "auctioneer" }
+			for word in L["auctioneer"]:gmatch("[^,]+") do
+				auctionWords[#auctionWords + 1] = word:lower()
+			end
+		end
+		is = false
+		local lower = name:lower()
+		for _, word in ipairs(auctionWords) do
+			if lower:find(word, 1, true) then
+				is = true
+				break
+			end
+		end
+		auctioneers[plate] = is
+	end
+	return is
 end
 
 -- The line under a plate's name: its player's guild or its NPC's title, and
@@ -287,7 +326,7 @@ function ns.DescribePlateTitle(plate, unit)
 		questie and tostring(inQuestie) .. (KindOn("nameServiceQuestie") and "(used)" or "(not used)") or "n/a")
 	local title = PlateTitle(plate, unit)
 	if not title then
-		return "title=" .. tostring(titles[plate]) .. " " .. quest
+		return ("title=%s auctioneer=%s %s"):format(tostring(titles[plate]), tostring(PlateAuctioneer(plate, unit)), quest)
 	end
 	local kinds, fits = {}, ns.TitleKinds(title)
 	for _, kind in ipairs(ns.SERVICE_KINDS) do
@@ -304,6 +343,7 @@ function ns.ServiceKindsChanged()
 	wipe(serviceMatch)
 	wipe(servicePlate)
 	wipe(titleIcons)
+	wipe(auctioneers)
 end
 
 ns.OnLanguage(function()
@@ -311,6 +351,7 @@ ns.OnLanguage(function()
 	for _, kind in ipairs(ns.SERVICE_KINDS) do
 		kind.list = nil -- (read again in the new language)
 	end
+	auctionWords = nil
 	ns.ServiceKindsChanged()
 end)
 
@@ -548,6 +589,10 @@ function ns.PlateServiceMatch(plate, unit)
 		end
 		return true, false
 	end
+	-- (An auctioneer: no title to show, so its name.)
+	if not title and PlateAuctioneer(plate, unit) and KindOn("nameServiceBank") then
+		return true, true
+	end
 	if KindOn("nameServiceQuest") and PlateQuestGiver(plate, unit) then
 		return true, true
 	end
@@ -580,6 +625,9 @@ function ns.PlateServiceUnit(plate, unit)
 	if match then
 		return true
 	end
+	if not title and ns.db.plateServiceBank and PlateAuctioneer(plate, unit) then
+		return true
+	end
 	return ns.db.plateServiceQuest and PlateQuestGiver(plate, unit, true) or false
 end
 
@@ -598,6 +646,7 @@ function ns.PlateServiceKind(plate, unit)
 			end
 		end
 	end
+	if not title and PlateAuctioneer(plate, unit) and KindOn("nameServiceBank") then return "Bank" end
 	if KindOn("nameServiceQuest") and PlateQuestGiver(plate, unit) then return "Quest" end
 	return nil
 end
@@ -826,7 +875,7 @@ watcher:SetScript("OnEvent", function(_, event, unit)
 	-- (A plate given a new unit, or let go of: its title read afresh.)
 	if event ~= "UNIT_NAME_UPDATE" then
 		titles[plate], titleTried[plate], serviceMatch[plate], titleUnit[plate] = nil, nil, nil, nil
-		servicePlate[plate] = nil
+		servicePlate[plate], auctioneers[plate] = nil, nil
 	end
 	if event == "NAME_PLATE_UNIT_REMOVED" then
 		shares[plate] = nil

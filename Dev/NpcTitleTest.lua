@@ -19,6 +19,7 @@
 --                install has them: CineMode's own name-only plates), far
 --   8 page near  the same, near: Service NPCs' titles on Cinematic's plates
 --   9 service row the Nameplates page's Service NPCs row on, then off (2026-12-11)
+--  10 auctioneer in an auction house: an auctioneer by its name, in the three rows (2026-12-11)
 -- (Steps 7 and 8 with your own Names and Nameplates rows: their Service NPCs
 -- and Friendly NPCs ones and rules logged at the start. The pages' switches
 -- put back by the kit.)
@@ -328,13 +329,146 @@ local function RunServiceRow(r)
 	ns.ApplyCVarSet(NEAR, false)
 end
 
+-- Step 10, auctioneer (2026-12-11, a French player: the auctioneer's name
+-- isn't showing with "Bankers and auctioneers" ticked, bankers' are). Run
+-- qf223: an auctioneer has no title, the word's in its name ("Auctioneer
+-- Tolon"), so PlateGuild goes by the name for them now. His ticks, Titles
+-- only, CineMode on, the player's way: the Names row ticked (its name up, no
+-- bar), Bankers and auctioneers unticked (nothing), the Nameplates page's row
+-- ticked instead (the whole plate up). Each friendly NPC's tooltip, match,
+-- levels and Name Style row logged; NPCs with no title that aren't
+-- auctioneers stay down throughout.
+local function UnitOf(plate)
+	return plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+end
+local function FriendlyNPC(unit)
+	local guid = unit and Ask(UnitGUID, unit)
+	return unit and not (type(guid) == "string" and guid:find("^Player%-")) and not Ask(UnitPlayerControlled, unit)
+		and (Ask(UnitReaction, unit, "player") or 0) >= 4
+end
+local function TipLines(unit)
+	local data = Ask(C_TooltipInfo and C_TooltipInfo.GetUnit, unit)
+	local out = {}
+	for i, line in ipairs(type(data) == "table" and data.lines or {}) do
+		local text = line.leftText
+		out[i] = i .. "=" .. ((issecretvalue and issecretvalue(text)) and "(secret)" or tostring(text))
+	end
+	return out, table.concat(out, " | ")
+end
+local function IsAuctioneer(unit)
+	local name = Ask(UnitName, unit)
+	local lines = TipLines(unit)
+	local text = (tostring(name) .. " " .. tostring(lines[2])):lower()
+	return text:find("auction", 1, true) ~= nil
+end
+local function Auctioneers(r, label)
+	local out = { found = 0, named = 0, body = 0, style = 0, plain = 0, plainUp = 0 }
+	for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+		local unit = UnitOf(plate)
+		if FriendlyNPC(unit) then
+			local okTitle, title = pcall(ns.DescribePlateTitle, plate, unit)
+			title = okTitle and tostring(title) or "title unreadable"
+			local okMatch, match, byName = pcall(ns.PlateServiceMatch, plate, unit)
+			local level, text = ns.PlateNameLevel(unit, plate)
+			local body = ns.PlateBodyLevel(unit, plate)
+			local kind = ns.PlateServiceKind(plate, unit)
+			local auction = IsAuctioneer(unit)
+			if auction then
+				out.found = out.found + 1
+				if level > 0.9 and text > 0.9 then out.named = out.named + 1 end
+				if body > 0.9 then out.body = out.body + 1 end
+				if kind == "Bank" then out.style = out.style + 1 end
+			elseif title:find("^title=false") then
+				out.plain = out.plain + 1
+				if level > 0.1 or body > 0.1 then out.plainUp = out.plainUp + 1 end
+			end
+			local _, lines = TipLines(unit)
+			r:Log(("%s %s%s: tooltip %s; %s; match %s by name %s; name level %.2f (its own text %.2f), body %.2f,"
+				.. " Name Style kind %s"):format(label, auction and "AUCTIONEER " or "", tostring(Ask(UnitName, unit)), lines,
+				title, okMatch and tostring(match) or "error", tostring(byName), level, text, body, tostring(kind)))
+		end
+	end
+	r:Log(("%s: %d auctioneers, %d with the name up, %d with the whole plate up, %d on Name Style's Bank row; %d others"
+		.. " with no title, %d of them up"):format(label, out.found, out.named, out.body, out.style, out.plain, out.plainUp))
+	return out
+end
+
+local function RunAuctioneer(r)
+	if InCombatLockdown() then return r:Skip("in a fight: the game won't change plate settings then") end
+	r:Keep("cineWas", CineOn())
+	SetupLines(r)
+	ns.ApplyCVarSet(BASE, true)
+	ns.ApplyCVarSet(NEAR, true)
+	r:WaitFor("Stand INSIDE AN AUCTION HOUSE, 5 to 20 yards from an auctioneer, NO target."
+		.. " It goes on by itself once an auctioneer's plate is up.", { check = function()
+		for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+			local unit = UnitOf(plate)
+			if FriendlyNPC(unit) and IsAuctioneer(unit) then return true end
+		end
+		return false
+	end })
+	SetCine(r, false)
+	for _, key in ipairs({ "handlePlates", "handleNames", "tabOn:Nameplates:Friendly", "tabOn:Nameplates:NamesService",
+		"nameAlwaysServiceNPCs", "nameServiceVendor", "nameServiceRepair", "nameServiceFlight", "nameServiceBank",
+		"nameServiceOther", "plateServiceBank" }) do
+		r:Set(key, true)
+	end
+	for _, key in ipairs({ "nameAlwaysFriendlyNPCs", "nameGroupFriendlyNPCs", "nameInCitiesFriendlyNPCs",
+		"nameServiceTrainer", "nameServiceProfession", "nameServiceInn", "nameServiceStable", "nameServiceQuest",
+		"nameServiceIcons", "plateAlwaysFriendlyNPCs", "plateCinematicFriendlyNPCs", "plateInCitiesFriendlyNPCs",
+		"plateGroupFriendlyNPCs", "plateAlwaysServiceNPCs", "plateServiceQuest" }) do
+		r:Set(key, false)
+	end
+	r:Set("nameServiceShow", "title")
+	ns.ServiceKindsChanged()
+	if ns.EnsurePlateRows then ns.EnsurePlateRows() end
+	SetCine(r, true)
+	local fade = math.max(ns.FadeInTime and ns.FadeInTime() or 1, ns.FadeOutTime and ns.FadeOutTime() or 1)
+	r:Prompt("Hands off: CineMode ON, Service NPCs' rows on and off. Stand still.", "Recording.", 3 * (fade + 6), nil, true)
+	r:Sleep(CINE_SETTLE + fade)
+	local row = ns.NameRowLevel("ServiceNPCs")
+	r:Log(("Service NPCs row level %s, Friendly NPCs row level %s"):format(tostring(row),
+		tostring(ns.NameRowLevel("FriendlyNPCs"))))
+	if row < 0.9 then return r:Skip("the Names page's Service NPCs row isn't up here (level " .. tostring(row) .. ")") end
+	local on = Auctioneers(r, "names ticked")
+	r:Shot("auctioneer, the Names row ticked")
+	r:Verdict(on.found > 0 and on.named == on.found and on.body == 0, ("Names row ticked: %d of %d auctioneers' names up,"
+		.. " %d with the bar too (needed: all, none)"):format(on.named, on.found, on.body))
+	r:Verdict(on.found > 0 and on.style == on.found, ("Name Style: %d of %d auctioneers on the Bankers and auctioneers"
+		.. " row"):format(on.style, on.found))
+	r:Set("nameServiceBank", false)
+	ns.ServiceKindsChanged()
+	r:Sleep(fade + 1)
+	local off = Auctioneers(r, "names unticked")
+	r:Shot("auctioneer, unticked")
+	r:Verdict(off.found > 0 and off.named == 0 and off.body == 0, ("unticked: %d of %d auctioneers still up (needed:"
+		.. " none)"):format(math.max(off.named, off.body), off.found))
+	r:Set("plateAlwaysServiceNPCs", true)
+	if ns.EnsurePlateRows then ns.EnsurePlateRows() end
+	SetCine(r, false) -- (off and on, as step 9: the row applied afresh)
+	SetCine(r, true)
+	r:Sleep(CINE_SETTLE + fade)
+	local plates = Auctioneers(r, "nameplates ticked")
+	r:Shot("auctioneer, the Nameplates row ticked")
+	r:Verdict(plates.found > 0 and plates.body == plates.found, ("Nameplates row ticked: %d of %d auctioneers' whole plates"
+		.. " up (needed: all)"):format(plates.body, plates.found))
+	local plain, up = on.plain + off.plain + plates.plain, on.plainUp + off.plainUp + plates.plainUp
+	if plain > 0 then
+		r:Verdict(up == 0, ("others with no title: up %d times of %d (needed: none)"):format(up, plain))
+	else
+		r:Log("RESULT others with no title: none near, so none checked staying down (proven offline)")
+	end
+	ns.ApplyCVarSet(NEAR, false)
+end
+
 ns.TestKit.Define({
 	name = "npctitle",
 	key = "npcTitle",
 	title = "NPC titles up close",
 	about = "NPC titles going away up close, by plate settings, CineMode and the Nameplates and Names pages",
 	needs = "Outdoors, 10 to 15 yards from a trainer or vendor (a title under its name), out of a fight, no target",
-	cineMode = true, -- (steps 5-9 turn it on themselves)
+	gamepad = false,
+	cineMode = true, -- (steps 5-10 turn it on themselves)
 	settings = { "handlePlates", "handleNames" },
 	cvars = CVARS,
 	files = { "Core.lua", "Effects.lua", "Plates/PlateGuild.lua", "Frames.lua" },
@@ -397,5 +531,7 @@ ns.TestKit.Define({
 			seconds = CINE, run = function(r) RunStep(r, 7) end },
 		{ key = "service row", title = "the Nameplates page's Service NPCs row on, then off", handsOff = true,
 			seconds = 28, run = RunServiceRow },
+		{ key = "auctioneer", title = "an auctioneer's name with Bankers and auctioneers ticked",
+			proven = "q54bf 2026-12-11 5/5", run = RunAuctioneer },
 	},
 })
