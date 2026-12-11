@@ -17,9 +17,16 @@
 -- (ae2cda8 release review 2026-11-22: the 2-s refresh undid the stop, and
 -- resume left them the game's till a reload.)
 
+-- (2026-12-11, fix card Tools/audits/2026-12-11-plate-holds-resume.md: two more, the Nameplate
+-- Style tabs' game settings (PlateHealthStyle.lua's ns.GAME_PLATE_SETTINGS): Plate size, a number
+-- through ns.ApplyCVarSet, and creatures' Buffs, one tick of a tick setting. Their refresh is
+-- ns.ApplyStyleHolds, run on a settings change, login, a fight's end, a loading screen. Resume
+-- didn't run it: they stayed yours till one of those.)
+
 local client = arg and arg[1] or "forever"
 local cvars = {}
-local OWN = { floatingCombatTextCombatDamage = "1", enableFloatingCombatText = "0", nameplateStyle = "0" }
+local OWN = { floatingCombatTextCombatDamage = "1", enableFloatingCombatText = "0", nameplateStyle = "0",
+	nameplateSize = "1", nameplateEnemyNpcAuraDisplay = "110" }
 local function Install()
 	-- luacheck: push ignore 111 112 113 121 122
 	for name, value in pairs(OWN) do cvars[name] = value end
@@ -27,6 +34,16 @@ local function Install()
 	SetCVar = function(name, value) cvars[name] = tostring(value) end
 	GetCVarBool = function(name) return cvars[name] == "1" end
 	C_CVar.GetCVar, C_CVar.SetCVar = GetCVar, SetCVar
+	-- (A tick setting: its value's text, one character a tick.)
+	C_CVar.GetCVarBitfield = function(name, index)
+		local v = cvars[name]
+		if type(v) ~= "string" or #v < index then return nil end
+		return v:sub(index, index) == "1"
+	end
+	C_CVar.SetCVarBitfield = function(name, index, on)
+		local v = cvars[name]
+		cvars[name] = v:sub(1, index - 1) .. (on and "1" or "0") .. v:sub(index + 1)
+	end
 	InCombatLockdown = function() return false end
 	-- luacheck: pop
 end
@@ -46,6 +63,16 @@ local STYLES = {
 		set = function(on)
 			db.stylePlate = on and 2 or "game"
 		end },
+	size = { cvar = "nameplateSize", ours = "3", refresh = "ApplyStyleHolds",
+		set = function(on)
+			db.handlePlateStyle = true
+			db.plateGameSize = on and 3 or "game"
+		end },
+	tick = { cvar = "nameplateEnemyNpcAuraDisplay", ours = "010", refresh = "ApplyStyleHolds",
+		set = function(on)
+			db.handlePlateStyle, db.plateAuras = true, true
+			db.plateGameNpcBuffs = on and "off" or "game"
+		end },
 }
 local function Refresh(style)
 	if ns[style.refresh] then ns[style.refresh]() end
@@ -57,7 +84,7 @@ Matrix.Run({
 	name = "resume-styles",
 	fixed = { client = client },
 	dims = {
-		{ "style", { "combat", "self", "plate" } },
+		{ "style", { "combat", "self", "plate", "size", "tick" } },
 		{ "setting", { "ours", "game" } },
 		{ "step", { "running", "stopped", "stoppedRefresh", "resumed", "resumedRefresh" } },
 	},

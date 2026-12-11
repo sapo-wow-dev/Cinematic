@@ -6353,8 +6353,11 @@ function ns.Resume()
 	-- (The game settings a safety stop let go (RestoreEverything, every set
 	-- held) and that are written only as a setting changes: written again
 	-- now, or combat text, Text on You and the plate style stayed the game's
-	-- till a reload. Release review 2026-11-22.)
-	for _, name in ipairs({ "RefreshCombatTextStyle", "RefreshSelfTextStyle", "RefreshPlateHealthStyle" }) do
+	-- till a reload. Release review 2026-11-22.) And the Nameplate Style tabs' game settings (Plate size,
+	-- the aura, cast, aggro, info, stacking ticks: ns.ApplyStyleHolds), worked out only on a settings change,
+	-- login, a fight's end or a loading screen: they stayed yours till one of those. Checkup 2026-12-11, fix
+	-- card Tools/audits/2026-12-11-plate-holds-resume.md.
+	for _, name in ipairs({ "RefreshCombatTextStyle", "RefreshSelfTextStyle", "RefreshPlateHealthStyle", "ApplyStyleHolds" }) do
 		if ns[name] then ns.Guard(ns[name]) end
 	end
 	if started then
