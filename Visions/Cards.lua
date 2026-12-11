@@ -836,8 +836,19 @@ local function Arrange(row, fresh, strict)
 	end
 	local fits = Lay(row, list)
 	if not fits and #list > cards then
-		-- (No room for the lines: the cards alone.)
-		for i = #list, cards + 1, -1 do list[i] = nil end
+		-- (No room for the lines: the cards alone. Lay sorted the list by age,
+		-- so the lines are picked out, not the last ones: an older line was
+		-- kept and the newest card dropped, going beside with no room.
+		-- Checkup 2026-12-10.)
+		local kept = 0
+		for i = 1, #list do
+			local entry = list[i]
+			list[i] = nil
+			if not entry.Span then
+				kept = kept + 1
+				list[kept] = entry
+			end
+		end
 		fits = Lay(row, list)
 	end
 	if not fits then
