@@ -10305,13 +10305,16 @@ if ns.TestKit then
 			end
 			-- (zoomglide's held zoom speed, if it was stopped midway: yours back.)
 			if ns.ReleaseSpeed then pcall(ns.ReleaseSpeed, "test:zoomglide", "cameraZoomSpeed") end
-			-- (The camera speeds tiltpitch set: yours back.)
-			for _, name in ipairs({ "cameraPitchMoveSpeed", "cameraYawMoveSpeed" }) do
+			-- (The camera speeds tiltpitch set, and the chat bubbles tiltprobe,
+			-- tiltpitch and zoomglide turned on: yours back.)
+			for _, name in ipairs({ "cameraPitchMoveSpeed", "cameraYawMoveSpeed", "chatBubbles" }) do
 				local was = extra and extra["cvar:" .. name]
 				if was ~= nil and was ~= "<nil>" then SetCVar(name, was) end
 			end
+			-- (A tilt step stopped midway left its hold on until /reload.)
+			if extra and extra.hold ~= nil then ns.shoulderTestHold = nil end
 			if ns.ApplyShoulderCam then pcall(ns.ApplyShoulderCam) end
-			return "the settings closed, the row's rule back, the camera speeds back, the Shoulder Cam applied again"
+			return "the settings closed, the row's rule back, the camera speeds and chat bubbles back, the Shoulder Cam applied again"
 		end,
 		steps = {
 			{ key = "setup", title = "the Shoulder Cam on everywhere, not paused, settled", handsOff = true, run = function(r)
@@ -10891,6 +10894,7 @@ if ns.TestKit then
 				r:Set("shoulderCam", true)
 				r:Set("shoulderCamAlways", true)
 				r:Set("shoulderCamHeight", 0)
+				r:Keep("cvar:chatBubbles", GetCVar("chatBubbles")) -- (yours back: putBack)
 				SetCVar("chatBubbles", "1")
 				WaitUnpaused(r)
 				local zoom = Zoom()
@@ -11002,6 +11006,7 @@ if ns.TestKit then
 				r:Set("shoulderCam", true)
 				r:Set("shoulderCamAlways", true)
 				r:Set("shoulderCamHeight", 0)
+				r:Keep("cvar:chatBubbles", GetCVar("chatBubbles")) -- (yours back: putBack)
 				SetCVar("chatBubbles", "1")
 				WaitUnpaused(r)
 				local zoomWas = Zoom()
@@ -11240,6 +11245,7 @@ if ns.TestKit then
 				r:Set("shoulderCam", true)
 				r:Set("shoulderCamAlways", true)
 				r:Set("shoulderCamHeight", 0)
+				r:Keep("cvar:chatBubbles", GetCVar("chatBubbles")) -- (yours back: putBack)
 				SetCVar("chatBubbles", "1")
 				WaitUnpaused(r)
 				local zoomWas = Zoom()
