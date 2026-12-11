@@ -60,6 +60,9 @@ local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", fun
 end)
 -- luacheck: pop
 local db = ns.db
+-- (Nameplates' own switch, the plate looks' feature since 813c496b: off on a fresh
+-- install till a profile's picked.)
+db.handlePlates = true
 
 -- The plate: the game's template's parts, its cast bar given a fill as the health bar's.
 local GAME_CAST, GAME_HEALTH = "ui-castingbar-filling-standard", "game-health"

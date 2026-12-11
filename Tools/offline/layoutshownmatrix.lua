@@ -20,6 +20,9 @@ local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
 local Studio = ns.Studio
 local C = Studio.C
 local db = ns.db
+-- (Nameplates' own switch, the plate looks' feature since 813c496b: off on a fresh
+-- install till a profile's picked.)
+db.handlePlates = true
 
 local KEY = "styleOver_platePartLevel"
 local TAB = "tabOn:Style Overrides:4"

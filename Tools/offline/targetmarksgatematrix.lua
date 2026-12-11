@@ -11,6 +11,9 @@
 local client = arg and arg[1] or "forever"
 local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
 local db = ns.db
+-- (Nameplates' own switch, the plate looks' feature since 813c496b: off on a fresh
+-- install till a profile's picked.)
+db.handlePlates = true
 db.enabled = true
 
 local Matrix = dofile("Tools/offline/matrix.lua")

@@ -49,6 +49,9 @@ local function Install()
 end
 local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", Install)
 local db = ns.db
+-- (Nameplates' own switch, the plate looks' feature since 813c496b: off on a fresh
+-- install till a profile's picked.)
+db.handlePlates = true
 
 local STYLES = {
 	combat = { cvar = "floatingCombatTextCombatDamage", ours = "0", refresh = "RefreshCombatTextStyle",

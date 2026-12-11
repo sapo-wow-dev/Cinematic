@@ -36,6 +36,9 @@ local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function
 end)
 -- luacheck: pop
 local db = ns.db
+-- (Nameplates' own switch, the plate looks' feature since 813c496b: off on a fresh
+-- install till a profile's picked.)
+db.handlePlates = true
 for _, key in ipairs({ "handlePlateStyle" }) do
 	local switch = key
 	while switch do

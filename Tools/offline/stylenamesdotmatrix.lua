@@ -22,6 +22,9 @@ if ns.MakeLazyPages then ns.MakeLazyPages("stylenamesdot test") end
 ns.OpenOptions("Style General")
 local holder = (ns.hubCardsMade or {})["Style"]
 local db = ns.db
+-- (Nameplates' own switch, the plate looks' feature since 813c496b: off on a fresh
+-- install till a profile's picked.)
+db.handlePlates, db.handleNames = true, true
 -- (The stand-in keeps no texture: each dot's last one noted as it's set.)
 for _, card in ipairs(holder and holder.cards or {}) do
 	local dot = card.dot

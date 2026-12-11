@@ -54,6 +54,9 @@ local function Install()
 end
 local ns, W = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", Install)
 local db = ns.db
+-- (Nameplates' own switch, the plate looks' feature since 813c496b: off on a fresh
+-- install till a profile's picked.)
+db.handlePlates = true
 local function RunTimers()
 	for _ = 1, 5 do
 		local now = timers

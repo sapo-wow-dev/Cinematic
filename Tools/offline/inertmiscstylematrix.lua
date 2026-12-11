@@ -194,6 +194,8 @@ local function Login(settings)
 	return ns, wow
 end
 saved = Login().db
+-- (Tooltip Style's feature, mouseover, since 813c496b: off on a fresh install.)
+saved.mouseover = true
 
 local function Flush()
 	for _ = 1, 6 do
