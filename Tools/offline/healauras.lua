@@ -228,7 +228,9 @@ local function RunClient(client)
 	-- (The page's body made on first open since 2026-12-03, lazyPages: the game's
 	-- OnShow makes it as the test opens it; the stand-in's Show runs no scripts.)
 	ns.MakeLazyPages("test", { { canvas = ns.settingsCanvases["Heal Vision"] } })
-	ns.HandleSlash("debug healauras")
+	-- (Not cineoutline: CineMode's frames pass over the party frames is
+	-- Tools/offline/raidoutline.lua's, which this stand-in doesn't run.)
+	ns.HandleSlash("debug healauras group whole parts fight outline")
 	Advance(20)
 	combat = true
 	wow.Fire("PLAYER_REGEN_DISABLED")

@@ -202,6 +202,28 @@ local function TargetMember()
 	end
 end
 
+-- The raid-style party member frame of your target (any, Heal Vision's or
+-- not), or nil.
+local function TargetFrame()
+	local holder = Holder()
+	if not holder then return nil end
+	local function Find(parent, depth)
+		for _, child in ipairs({ parent:GetChildren() }) do
+			if Reached(child) then
+				local unit = rawget(child, "displayedUnit") or rawget(child, "unit")
+				if type(unit) == "string" and not Secret(unit) then
+					local ok, same = pcall(UnitIsUnit, unit, "target")
+					if ok and not Secret(same) and same then return child end
+				elseif depth > 0 then
+					local hit = Find(child, depth - 1)
+					if hit then return hit end
+				end
+			end
+		end
+	end
+	return Find(holder, 1)
+end
+
 -- CineMode's entry for a frame (Inspect's card is made from one), or nil.
 local function ManagedEntry(frame)
 	for _, entry in ipairs(ns.managed or {}) do
@@ -229,6 +251,15 @@ ns.TestKit.Define({
 			ns.db.frameRules = ns.db.frameRules or {}
 			ns.db.frameRules.healVision = extra.rule ~= "<nil>" and extra.rule or nil
 		end
+		-- (The cineoutline step's Players rows' rules.)
+		for _, row in ipairs({ "raidplayers", "rspartyplayers" }) do
+			local kept = extra["rule:" .. row]
+			if kept ~= nil and ns.db then
+				ns.db.frameRules = ns.db.frameRules or {}
+				ns.db.frameRules[row] = kept ~= "<nil>" and kept or nil
+			end
+		end
+		if ns.BumpSettings then ns.BumpSettings() end
 		if ns.ApplyHealVisionFrames then ns.ApplyHealVisionFrames() end
 		return "Unit Frames row's rule put back, Heal Vision applied again"
 	end,
@@ -422,6 +453,87 @@ ns.TestKit.Define({
 				r:Log("the outline's alpha reads secret (it once took a secret one): the next shot shows it back")
 			end
 			Shot(r, "Heal Vision off: your target's frame and outline back")
+		end },
+		-- (The same player, 2026-12-11: "I had it disabled though". With Heal
+		-- Vision off, CineMode hiding the party's Players row left the outline
+		-- up alone: it ignores its frame's alpha and its own row (Target
+		-- highlight) is Always ticked, so the Players fade never reached it.
+		-- Frames.lua's followsRow now ties it (and the ready check mark) to
+		-- its frame's row. Offline: Tools/offline/raidoutline.lua, old and new.)
+		{ key = "cineoutline", title = "Heal Vision off, CineMode hides the party: no outline left", run = function(r)
+			if not Holder() then
+				r:WaitFor("Join a group with raid-style party frames (a follower dungeon works)",
+					{ check = function() return Holder() and true end })
+			end
+			r:Set("handleHealVision", false)
+			if ns.ApplyHealVisionFrames then ns.ApplyHealVisionFrames() end
+			-- The Players rows hidden in CineMode: a rule that's false while
+			-- you're alive (rules decide over the ticks: Grouped keeps them up
+			-- to start with). Both: raid frames' and the party's own rows.
+			ns.db.frameRules = ns.db.frameRules or {}
+			for _, row in ipairs({ "raidplayers", "rspartyplayers" }) do
+				r:Keep("rule:" .. row, ns.db.frameRules[row])
+				ns.db.frameRules[row] = "dead"
+			end
+			r:Log(("Players rows' rule for the run: dead; Same as raid frames %s, Target highlight Always %s"):format(
+				tostring(ns.db.raidStylePartySame), tostring(ns.IsCineShowOn and ns.IsCineShowOn("raidtarget"))))
+			if ns.BumpSettings then ns.BumpSettings() end
+			r.cineAllowed = true
+			if not ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
+			if not TargetFrame() then
+				r:WaitFor("Target a party member: click them in the world (keep the mouse off the party frames)",
+					{ check = function() return TargetFrame() and true end })
+			end
+			r:Sleep(SETTLE)
+			local frame = TargetFrame()
+			if not r:Require(frame ~= nil, "your target is a raid-style party member") then return end
+			local outline = rawget(frame, "selectionHighlight")
+			local mark = ns.RaidReadyCheckIcon and ns.RaidReadyCheckIcon(frame)
+			local member, line, markEntry = ManagedEntry(frame), outline and ManagedEntry(outline), mark and ManagedEntry(mark)
+			-- (CineMode's own alpha for each (entry.alpha): GetAlpha can read
+			-- secret here, rule forever.alpha.secret-sticks.)
+			r:Fields("target's frame", {
+				name = function() return frame:GetName() end,
+				memberRow = function() return member and member.row end,
+				memberAlpha = function() return member and member.alpha end,
+				outlineShown = function() return outline and outline:IsShown() end,
+				outlineRow = function() return line and line.row end,
+				outlineAlpha = function() return line and line.alpha end,
+				markAlpha = function() return markEntry and markEntry.alpha end,
+			})
+			r:Verdict(member ~= nil and member.alpha == 0, ("CineMode hides the member's frame: alpha %s (0 wanted)"):format(
+				tostring(member and member.alpha)))
+			r:Verdict(line ~= nil and line.alpha == 0, ("its outline goes with it: alpha %s (0 wanted)"):format(
+				tostring(line and line.alpha)))
+			if markEntry then
+				r:Verdict(markEntry.alpha == 0, ("its ready check mark too: alpha %s (0 wanted)"):format(tostring(markEntry.alpha)))
+			end
+			Shot(r, "CineMode hides the party, Heal Vision off: no gold box where your target's frame was")
+			-- Inspect on the outline: it says it goes with the Players row.
+			if line and ns.WhyExplainForTest then
+				ns.whyLook = { [line] = true }
+				ns.WhyExplainForTest(line) -- (asks the frames pass for a fresh note)
+				r:Sleep(SETTLE)
+				local _, status, reasons = ns.WhyExplainForTest(line)
+				local said
+				for _, reason in ipairs(reasons or {}) do
+					r:Log(("    outline card: [%s] %s"):format(tostring(reason.state), tostring(reason.text)))
+					if tostring(reason.text):find("goes with", 1, true) then said = true end
+				end
+				ns.whyLook = nil
+				r:Verdict(status == "hidden" and said, ("Inspect: the outline hidden, going with its row (%s)"):format(
+					tostring(status)))
+			end
+			-- Players back up (their rules put back): the outline with them.
+			for _, row in ipairs({ "raidplayers", "rspartyplayers" }) do ns.db.frameRules[row] = "not dead" end
+			if ns.BumpSettings then ns.BumpSettings() end
+			r:Sleep(SETTLE)
+			r:Verdict(member and member.alpha == 1 and line and line.alpha == 1,
+				("Players up: frame %s, outline %s (1 and 1 wanted)"):format(tostring(member and member.alpha),
+					tostring(line and line.alpha)))
+			Shot(r, "Players up: your target's frame and outline back")
+			if ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
+			r.cineAllowed = nil
 		end },
 	},
 })

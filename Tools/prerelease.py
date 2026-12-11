@@ -82,6 +82,10 @@ HOME = os.path.expanduser("~")
 # Offline tests of one fixed bug each, PASS/FAIL per check (any FAIL line fails it).
 OFFLINE_TESTS = [
     ("left list: a line with lines under it opens on every click", "Tools/offline/listclick.lua"),
+    ("raid frames: the target outline and ready check mark go with their hidden frame, forever",
+     "Tools/offline/raidoutlinematrix.lua", "forever"),
+    ("raid frames: the target outline and ready check mark go with their hidden frame, retail",
+     "Tools/offline/raidoutlinematrix.lua", "retail"),
     ("page layout rules: past its box, controls on controls, empty box, grid column off its heading, forever",
      "Tools/offline/layoutrules.lua", "forever"),
     ("page layout rules: past its box, controls on controls, empty box, grid column off its heading, retail",

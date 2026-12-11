@@ -13180,7 +13180,9 @@ do
 		local ownParty = db.raidStylePartySame == false
 		for _, entry in ipairs(ns.managed) do
 			local follows = followsRow[entry.frame]
-			if follows and ownParty and entry.rspGroup then follows = ns.RAID_STYLE_PARTY[follows] or follows end
+			if follows and ownParty and (entry.rspGroup or entry.rsParty) then
+				follows = ns.RAID_STYLE_PARTY[follows] or follows
+			end
 			for _, set in ipairs(up) do
 				if not Covered(set, entry, ownParty) or (follows and not set.groups[follows]) then return true end
 			end
@@ -16686,7 +16688,7 @@ function ns.UpdateFrames(cinematic, elapsed)
 			target = 0
 		end
 		local follows = followsRow[entry.frame]
-		if follows and ownPartyRows and entry.rspGroup then
+		if follows and ownPartyRows and (entry.rspGroup or entry.rsParty) then
 			follows = ns.RAID_STYLE_PARTY[follows] or follows
 		end
 		if follows and cinematic and not hovered[follows] and not triggered[follows]
@@ -17910,6 +17912,7 @@ do
 				if entry.frame == part then
 					if entry.group == group then
 						entry.rspGroup = sortingParty and ns.RAID_STYLE_PARTY[group] or nil
+						entry.rsParty = sortingParty or nil
 						return
 					end
 					RemoveFrame(part) -- (sorted again below)
@@ -17918,7 +17921,11 @@ do
 			end
 		end
 		if AddFrame(part, group) then
-			ns.managed[#ns.managed].rspGroup = sortingParty and ns.RAID_STYLE_PARTY[group] or nil
+			local entry = ns.managed[#ns.managed]
+			entry.rspGroup = sortingParty and ns.RAID_STYLE_PARTY[group] or nil
+			-- (In the raid-style party: the row it follows is the party's own
+			-- with Same as raid frames unticked, though it has none itself.)
+			entry.rsParty = sortingParty or nil
 		end
 	end
 
@@ -17942,8 +17949,17 @@ do
 		-- (The game only shows and hides it, never sets its alpha.)
 		SortRaidPart(frame.aggroHighlight, "raidthreat")
 		-- (The white outline round your target's frame: shown and hidden too.)
-		SortRaidPart(frame.selectionHighlight, "raidtarget")
-		SortRaidPart(ns.RaidReadyCheckIcon(frame), "raidready")
+		-- It and the ready check mark ignore their frame's alpha (the game's
+		-- XML) and have rows of their own, so FadeLooseParts leaves them:
+		-- they go only while their frame's row is up too (followsRow), as
+		-- their rows' Always tip says. Else a hidden member left its outline
+		-- alone on screen, an empty gold box (a player, 2026-12-11).
+		local frameRow = isPet and "raidpets" or "raidplayers"
+		local outline, ready = frame.selectionHighlight, ns.RaidReadyCheckIcon(frame)
+		SortRaidPart(outline, "raidtarget")
+		SortRaidPart(ready, "raidready")
+		if outline then followsRow[outline] = frameRow end
+		if ready then followsRow[ready] = frameRow end
 		SortRaidPart(frame.name, isPet and "raidpetnames" or "raidnames")
 		-- (No tables made: an empty list and a pair of lists a frame each scan
 		-- were garbage, every 5 s, 2026-12-04. tickTables.NONE: never written.)
