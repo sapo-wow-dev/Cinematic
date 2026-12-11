@@ -6115,6 +6115,8 @@ local function RestoreEverything()
 	Try(ns.StopCombatMusicNow)
 	Try(ns.ShowPlatesNow)
 	Try(ns.plates and ns.plates.Release)
+	-- (The Style pages' holds of the game's nameplate tick settings: not sets, so the loop below misses them.)
+	if ns.ReleaseStyleHolds then Try(ns.ReleaseStyleHolds, "stopped") end
 	if ns.FLIGHT_CVARS then -- (none with Cameras left out, Modules.lua)
 		Try(ns.ApplyCVarSet, ns.FLIGHT_CVARS, false)
 		Try(ns.ApplyCVarSet, ns.RECENTER_CVARS, false)
@@ -7486,6 +7488,10 @@ ticker:SetScript("OnEvent", ns.Profiled("Core events", function(self, event, arg
 		-- login. So removing Cinematic never leaves them: Effects.lua, Profiles.lua.)
 		Guard(ns.GiveBackOwnCVars)
 		Guard(ns.GiveBackProfileSwitches)
+		-- (The Style pages' holds of the game's nameplate settings (its Style, Size, ticks): yours back
+		-- as the game saves them, taken again at login (PlateHealthStyle.lua). The game keeps some for
+		-- the whole account: held, one character's pick reached its alts, and stayed with Cinematic gone.)
+		if ns.ReleaseStyleHolds then Guard(ns.ReleaseStyleHolds, "logging out") end
 		Guard(function()
 			ns.MusicTrace(("LOGOUT done volume %s music %s"):format(GetCVar("Sound_MusicVolume"), GetCVar("Sound_EnableMusic")))
 		end)

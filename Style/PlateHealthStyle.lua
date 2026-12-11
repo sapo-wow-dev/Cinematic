@@ -82,6 +82,14 @@ local function HoldPlateStyle()
 	if not (STYLE_SET.active and not value) then ns.ApplyCVarSet(STYLE_SET, value ~= nil) end
 end
 
+-- Yours back, the nameplate Style's hold (logout, /cine stop): Core.lua. (The game saves what it has at
+-- logout, so a held Style stayed in its saved settings after Cinematic was gone: fix card
+-- Tools/audits/2026-12-11-plate-style-logout.md.)
+function ns.ReleaseStyleHolds(why)
+	if STYLE_SET.active then ns.ApplyCVarSet(STYLE_SET, false) end
+	ns.LogDetail("cvar", "the nameplate Style let go: " .. tostring(why))
+end
+
 local states = setmetatable({}, { __mode = "k" }) -- [bar] = { game's fill, our edges, on }
 local hooked = setmetatable({}, { __mode = "k" })
 local busy = false -- (while we set the fill: not the game setting its own)
