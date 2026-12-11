@@ -3,7 +3,7 @@
 -- On both clients' stand-ins, the game's breath timer fired as Forever's
 -- probe saw it (queue q8597, 2026-12-11: START 60000/60000 at -1 diving,
 -- START with what's left at 10 coming up, STOP):
---   * the switches: Breath tab off to start, under the page; Style's under it;
+--   * the switches: Breath tab on to start, under the page; Style's under it;
 --   * the level: none above Starts, full at Full, eased between;
 --   * shown only with the page and the Breath tab on, the timer running,
 --     alive and its Show in row on; nothing on land;
@@ -123,7 +123,15 @@ local function RunClient(client)
 
 	local db = ns.db
 	local TAB = ns.VITALS_BREATH_TAB
-	Check("Breath tab off to start", ns.DEFAULTS[TAB] == false and db[TAB] == false, tostring(db[TAB]))
+	Check("Breath tab on to start", ns.DEFAULTS[TAB] == true and db[TAB] == true, tostring(db[TAB]))
+	-- Setups from before keep it off (Migrations.lua's BreathOffForOld): unset
+	-- goes off, in profiles and reset points too; a choice already made stays.
+	Check("migration step ran", db.breathOffV1 == true, tostring(db.breathOffV1))
+	local old = { profiles = { Mine = { settings = {} }, Set = { [TAB] = true } }, profileResetPoints = { { } } }
+	ns.BreathOffForOld(old)
+	Check("old setup: Breath off", old[TAB] == false and old.profiles.Mine.settings[TAB] == false
+		and old.profileResetPoints[1][TAB] == false, tostring(old[TAB]))
+	Check("old setup: a set choice kept", old.profiles.Set[TAB] == true, tostring(old.profiles.Set[TAB]))
 	Check("Breath tab under the page", ns.PageSwitchOf(TAB) == "lowHealth", ns.PageSwitchOf(TAB))
 	Check("Style's Breath tab under the Vision's", ns.PageSwitchOf(ns.VITALS_TABS.breath) == TAB,
 		ns.PageSwitchOf(ns.VITALS_TABS.breath))

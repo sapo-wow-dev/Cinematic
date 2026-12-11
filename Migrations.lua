@@ -7445,6 +7445,30 @@ STEPS[#STEPS + 1] = function()
 	ns.db.cardTabsGoneV1 = true
 end
 
+-- Vitals Vision's Breath tab (BreathVision.lua, 2026-12-11): on to start for
+-- fresh installs and Reset; off for setups from before (the user: "existing
+-- players should not get this"). In the settings, saved profiles and reset
+-- points, unless set already. (The key as a string: data only, runs with
+-- Visions left out too.) Once.
+function ns.BreathOffForOld(db)
+	local TAB = "tabOn:VitalsVision:breath"
+	local function Off(store)
+		if type(store) == "table" and store[TAB] == nil then store[TAB] = false end
+	end
+	Off(db)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for _, saved in pairs(type(list) == "table" and list or {}) do
+			Off(saved)
+			if type(saved) == "table" then Off(saved.settings) end
+		end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.breathOffV1 then return end
+	if not ns.newInstall then ns.BreathOffForOld(ns.db) end
+	ns.db.breathOffV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

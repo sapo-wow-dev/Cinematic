@@ -10,7 +10,7 @@
 -- forever.mirrortimer.breath-readable), so its share is worked out from the
 -- last event, no call per frame. Nothing runs on land: the loop only while
 -- the timer runs (or the page's test).
--- The Vision tab's Breath tab is its switch (off to start); the Style tab's
+-- The Vision tab's Breath tab is its switch (on to start, with the page); the Style tab's
 -- Breath tab its look. Both pages build their rows from here (LowHealth.lua's
 -- panels call ns.BreathVisionRows and ns.BreathVisionStyleRows).
 
@@ -27,8 +27,9 @@ ns.Module("visions", function() -- (only with Visions loaded, Modules.lua)
 local L = ns.L
 
 local DEFAULTS = ns.DEFAULTS
-local TAB = ns.VITALS_BREATH_TAB -- the Vision tab's Breath tab: low breath at all (off to start)
-DEFAULTS[TAB] = false
+local TAB = ns.VITALS_BREATH_TAB -- the Vision tab's Breath tab: low breath at all (on to start, the user's call 2026-12-11;
+-- setups from before keep it off: Migrations.lua's BreathOffForOld)
+DEFAULTS[TAB] = true
 DEFAULTS.lowBreathAlways = true      -- its Show in row's Always (the rest: ROW_KEY's ticks and rule)
 DEFAULTS.lowBreathStart = 0.7        -- breath (0-1) it starts creeping in below (a thin rim at first)
 DEFAULTS.lowBreathFull = 0.1         -- ...and is all the way in at

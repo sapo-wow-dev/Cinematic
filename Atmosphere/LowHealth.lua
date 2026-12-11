@@ -3878,7 +3878,7 @@ function ns.CreateVitalsVisionPanel(kit)
 		order[2], keys[2], masters[2] = manaTab, ns.VITALS_MANA_TAB, "lowHealth"
 		list[2] = { L["Mana"], L["As your mana runs out, the screen drains. Right-click the tab to turn it on."] }
 	end
-	-- Breath: low breath under water (BreathVision.lua), off to start (its tab's right-click).
+	-- Breath: low breath under water (BreathVision.lua), on to start (its tab's right-click).
 	if ns.BreathVisionRows then
 		local breathTab = tabbed.Begin()
 		ns.BreathVisionRows(kit, content, stack, Changed)
