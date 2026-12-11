@@ -616,6 +616,82 @@ local function Explore(page, entry, visited, path)
 	end
 end
 
+-- Range Vision's pickers (Options.lua, 2026-12-11, Tools/range-vision-row-
+-- pickers-plan.md): each opens a popup on UIParent, not in the window, so the
+-- page's own looks never see it. Each place's three opened in turn, drawn as
+-- a state of their own and checked: inside the window, the buttons' boxes
+-- clear of each other, their words not cut.
+local function RangePopups(entry)
+	if not (ns.rangePlaceOpen and ns.RANGE_PLACES) then return end
+	if ns.rangeVisionPickTab then
+		pcall(ns.rangeVisionPickTab, 1)
+		Flush(panel, SETTLE)
+	end
+	local wl, wb, ww, wh = F.Rect(panel)
+	for _, place in ipairs(ns.RANGE_PLACES) do
+		for _, part in ipairs({ "look", "range", "when" }) do
+			local ok, pop = pcall(ns.rangePlaceOpen, place, part)
+			Flush(panel, SETTLE)
+			if ok and pop and pop:IsShown() then
+				local findings = {}
+				local l, b, w, h = F.Rect(pop)
+				if l and wl and (l < wl - 1 or b < wb - 1 or l + w > wl + ww + 1 or b + h > wb + wh + 1) then
+					findings[#findings + 1] = ("past: the popup past the window (%.0f,%.0f %.0fx%.0f in %.0f,%.0f %.0fx%.0f)")
+						:format(l, b, w, h, wl, wb, ww, wh)
+				end
+				-- (Above the page's scroll view's bottom: over the window's Close
+				-- button otherwise, run q825a's shot.)
+				local canvas = ns.SettingsPageCanvas and ns.SettingsPageCanvas("Range Vision")
+				local vb
+				if canvas and canvas.scroll then
+					local _, bottom = F.Rect(canvas.scroll)
+					vb = bottom
+				end
+				if b and vb and b < vb - 1 then
+					findings[#findings + 1] = ("past: the popup below the page's bottom (%.0f under %.0f)"):format(b, vb)
+				end
+				local buttons = {}
+				local function Collect(frame)
+					for _, child in ipairs({ frame:GetChildren() }) do
+						if child:IsShown() then
+							if child:GetObjectType() == "Button" then buttons[#buttons + 1] = child else Collect(child) end
+						end
+					end
+				end
+				Collect(pop.pane or pop)
+				local boxes = {}
+				for n, button in ipairs(buttons) do
+					local bl, bb, bw, bh = F.Rect(button)
+					boxes[n] = bl and { bl, bb, bw, bh } or false
+					local words = rawget(button, "words") or rawget(button, "tag")
+					local text = words and Text(words)
+					if text and words:IsTruncated() then findings[#findings + 1] = ("cut: %q in its button"):format(text) end
+					if text and rawget(button, "tag") and (words:GetStringWidth() or 0) > (bw or 0) - 2 then
+						findings[#findings + 1] = ("past: %q past its icon"):format(text)
+					end
+				end
+				for i = 1, #buttons do
+					for j = i + 1, #buttons do
+						local a, c = boxes[i], boxes[j]
+						if a and c and a[1] < c[1] + c[3] - 1 and c[1] < a[1] + a[3] - 1
+							and a[2] < c[2] + c[4] - 1 and c[2] < a[2] + a[4] - 1 then
+							findings[#findings + 1] = ("over: %s over %s"):format(Text(buttons[i]) or ("button " .. i),
+								Text(buttons[j]) or ("button " .. j))
+						end
+					end
+				end
+				table.sort(findings)
+				local window = {}
+				window.items, window.w, window.h = F.Dump(pop)
+				entry.states[#entry.states + 1] = { tabs = ("Alerts > %s's %s popup"):format(place, part),
+					findings = findings, window = window, full = window }
+			end
+			pcall(ns.rangePlaceClose)
+		end
+	end
+	Flush(panel, SETTLE)
+end
+
 -- After login: the timers it left, the pages' made-ahead job; CineMode as asked.
 Flush()
 if state.cine and ns.db then
@@ -647,6 +723,7 @@ for index, page in ipairs(pages) do
 			Flush(panel, SETTLE)
 			local clock = os.clock()
 			Explore(page, entry, {}, "")
+			if page.key == "Range Vision" then RangePopups(entry) end
 			-- (The page's other icons on its canvas (canvas.hubTabs), each a
 			-- page of its own there.)
 			for _, part in ipairs(page.canvas.hubTabs or {}) do

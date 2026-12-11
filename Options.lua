@@ -1844,6 +1844,15 @@ local function FitContentHeight(content)
 	end
 end
 
+-- The options window a page's frame is in: the frame under UIParent it's in
+-- (the Cooldown page's docking, Range Vision's popup).
+function ns.OptionsWindowOf(frame)
+	while frame and frame.GetParent and frame:GetParent() and frame:GetParent() ~= UIParent do
+		frame = frame:GetParent()
+	end
+	return frame
+end
+
 -- OnShow for a page: refresh, then fit the scroll height (again next frame,
 -- once text and anchors have settled).
 local function PageShown(refresh, content)
@@ -20307,73 +20316,434 @@ function PageMakers.CreateRangeHintPanel()
 			return true
 		end
 		local WHEN_SHORT = { out = L["While out"], ["in"] = L["While in"], arrive = L["Coming in"], leave = L["Going out"] }
-		local WHEN_TEXT = {}
-		for _, each in ipairs(WHEN_LIST) do WHEN_TEXT[each.value] = each.text end
-		local SEP = "  |cff707070/|r  "
-		local function LookText(place)
-			local look = LookGet(place)
-			for _, item in ipairs(LOOK_LISTS[place]) do
-				if item.value == look then return item.text end
+		-- The rows (the user, 2026-12-11, Tools/range-vision-row-pickers-plan.md:
+		-- "they are still easily visible you just have to click a button and you
+		-- see them all"): a row per place, its Look, Range and When as picker
+		-- buttons, each opening one shared popup: the place's look tiles, its
+		-- spell icons or its four When buttons. Made once (the popup's parts on
+		-- their first open); a click or the page's refresh sets words and colors:
+		-- nothing per frame, but the walk Test's poll (one, as before).
+		-- One tile per look: a look with arts (ARTS) shows its saved art's
+		-- picture, its arts as swatches under the tiles once it's picked.
+		local TILE_LISTS = { Self = SELF_LIST }
+		for _, place in ipairs(PLACES) do
+			if place ~= "Self" then
+				local list = {}
+				for _, value in ipairs(CHOICE_OF[place].list) do
+					list[#list + 1] = { value = value, look = value, text = CHOICE_TEXT[value] or value }
+				end
+				TILE_LISTS[place] = list
 			end
-			return look
 		end
-		-- A card's line: its look, its spell, its When (or Off).
-		local function Summary(place)
-			if LookGet(place) == "none" then
-				return place == "Click" and L["Off. Pick a look below: it plays as you click a nameplate."]
-					or L["Off. Pick a look below to turn it on."], false
+		local function SavedArt(look)
+			local art = ARTS[look]
+			return art and tostring(Saved(art[1])) or nil
+		end
+		-- The place's look now as its list's item (with its art), nil for None.
+		local function LookItem(place)
+			local look = LookGet(place)
+			if look == "none" then return nil end
+			for _, item in ipairs(LOOK_LISTS[place]) do
+				if item.value == look then return item end
 			end
-			if place == "Click" then return LookText(place) .. SEP .. L["As you click a nameplate"], true end
+		end
+		-- (The Range picker's words: as the card's line said them.)
+		local function SpellText(place)
 			local db = ns.GetDB()
-			local key = ns.RangeHintSpellKey(place)
-			local picked = db and db[key]
+			local picked = db and db[ns.RangeHintSpellKey(place)]
 			local spell = SpellNameOf(ns.RangeHintChosenSpell and ns.RangeHintChosenSpell(place)) or L["no spell"]
-			if picked == "melee" then spell = L["Melee"] .. " (" .. spell .. ")"
-			elseif type(picked) ~= "number" then spell = L["Auto"] .. " (" .. spell .. ")" end
-			return LookText(place) .. SEP .. spell .. SEP .. (WHEN_TEXT[Saved("rangePlaceWhen" .. place)] or ""), true
+			if picked == "melee" then return L["Melee"] .. " (" .. spell .. ")", picked end
+			if type(picked) ~= "number" then return L["Auto"] .. " (" .. spell .. ")", picked end
+			return spell, picked
 		end
 
-		-- The cards: a place each, the picked one gold; a click opens its looks below.
-		local CARD_W, CARD_H = 600, 28
-		local Select
-		ns.rangePlaceRows = {} -- (the kit test: [place] = { name = its card, look, range, when })
-		local cardOf, lastCard = {}, nil
+		-- The layout: the name column past the longest name (the card's rule:
+		-- "Eigene Hervorhebung" ran into a fixed 124, Menu Lab's deDE and ruRU),
+		-- then Look, Range, When and the look's palette in the 600 px.
+		local ROW_H, ROW_GAP, HEAD_H, GAP, PAL_W = 26, 4, 24, 6, 22
+		ns.rangePlaceRows = {} -- (the kit test: [place] = { name, look, range, when }; Click: ring, test)
+		local nameOf, nameW = {}, 0
 		for i, place in ipairs(PLACES) do
-			local card = BoxButton(alerts, CARD_W, CARD_H, "GameFontHighlight")
-			card:SetPoint("TOPLEFT", alerts, "TOPLEFT", 0, -(i - 1) * (CARD_H + 4))
-			card.words:ClearAllPoints()
-			card.words:SetPoint("LEFT", card, "LEFT", 10, 0)
-			card:SetText(PLACE_TEXT[place])
-			local line = card:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-			line:SetPoint("LEFT", card, "LEFT", 124, 0)
-			line:SetPoint("RIGHT", card, "RIGHT", -10, 0)
-			line:SetJustifyH("LEFT")
-			line:SetWordWrap(false)
-			card.line = line
-			card:SetScript("OnClick", function() Select(place) end)
-			Tooltip(card, L["Shows this place's looks, spell and When below."])
-			Lit(card)
-			card.Refresh = function(self)
-				self.picked = ns.rangePlacePicked == place
+			local name = CreateFrame("Button", nil, alerts)
+			name:SetSize(120, ROW_H)
+			name:SetPoint("TOPLEFT", alerts, "TOPLEFT", 0, -HEAD_H - (i - 1) * (ROW_H + ROW_GAP))
+			local words = name:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+			words:SetPoint("LEFT", name, "LEFT", 4, 0)
+			words:SetText(PLACE_TEXT[place])
+			name.words = words
+			Tooltip(name, L["A place a look can show. Point at it to see it in the preview."])
+			nameOf[place] = name
+			nameW = math.max(nameW, words:GetStringWidth() or 0)
+			ns.rangePlaceRows[place] = { name = name }
+		end
+		local NAME_COL = math.max(124, math.ceil(nameW) + 24)
+		for _, name in pairs(nameOf) do name:SetWidth(NAME_COL - GAP) end
+		local free = 600 - NAME_COL - PAL_W - 3 * GAP
+		local LOOK_W = math.floor(free * 0.40)
+		local RANGE_W = math.floor(free * 0.34)
+		local WHEN_W = free - LOOK_W - RANGE_W
+		local LOOK_X = NAME_COL
+		local RANGE_X = LOOK_X + LOOK_W + GAP
+		local WHEN_X = RANGE_X + RANGE_W + GAP
+		for _, head in ipairs({ { L["Look"], LOOK_X }, { L["Range"], RANGE_X }, { L["When"], WHEN_X } }) do
+			local label = Label(alerts, "GameFontNormalSmall", head[1])
+			label:SetPoint("BOTTOMLEFT", alerts, "TOPLEFT", head[2] + 4, -HEAD_H + 6)
+		end
+
+		-- The popup: one frame on UIParent (made inside the Settings window,
+		-- each CreateFrame set Forever's gamepad UI scanning the whole window,
+		-- the audit; and no clipping at the scroll's edge), over the window,
+		-- under the picker that opened it (over it near the window's bottom).
+		-- Closed by: that picker again, a click elsewhere, Esc (kept from the
+		-- window behind, ColorPalette's way), a fight starting, its picker
+		-- hidden or scrolled out of the page's view. Events and its OnUpdate
+		-- only while open.
+		local pop
+		local paneOf = {}
+		local Build
+		local function Paint()
+			if not pop then return end
+			if ns.RoundBox then
+				ns.RoundBox(pop, { 0.08, 0.08, 0.09 }, C.PICK_EDGE, 8)
+			else
+				if not pop.flatBox then
+					pop.flatBox = pop:CreateTexture(nil, "BACKGROUND", nil, -6)
+					pop.flatBox:SetAllPoints()
+				end
+				pop.flatBox:SetColorTexture(0.08, 0.08, 0.09, 0.97)
+			end
+		end
+		-- (Its size from its shown part's: a look with arts picked adds a row.)
+		local function Fit()
+			local pane = pop and pop.pane
+			if not pane then return end
+			pop:SetSize(pane:GetWidth() + 16, pane:GetHeight() + 16)
+			Paint()
+		end
+		local function InView(anchor)
+			if not anchor:IsVisible() then return false end
+			local top, bottom = anchor:GetTop(), anchor:GetBottom()
+			local viewTop, viewBottom = canvas.scroll:GetTop(), canvas.scroll:GetBottom()
+			if not (top and bottom and viewTop and viewBottom) then return true end
+			return bottom >= viewBottom - 1 and top <= viewTop + 1
+		end
+		local function Pop()
+			if pop then return pop end
+			pop = CreateFrame("Frame", "CinematicRangePicker", UIParent)
+			pop:SetFrameStrata("FULLSCREEN_DIALOG")
+			pop:SetClampedToScreen(true)
+			pop:EnableMouse(true)
+			pop:Hide()
+			pop.searchSkip = true
+			pop:SetScript("OnEvent", function(self, event)
+				if event == "PLAYER_REGEN_DISABLED" then return self:Hide() end
+				if self:IsMouseOver() then return end
+				if self.anchor and self.anchor:IsMouseOver() then return end -- (its picker toggles it)
+				self:Hide()
+			end)
+			pop:SetScript("OnKeyDown", function(self, key)
+				if InCombatLockdown() then return end
+				local esc = key == "ESCAPE"
+				pcall(self.SetPropagateKeyboardInput, self, not esc)
+				if esc then self:Hide() end
+			end)
+			pop:SetScript("OnShow", function(self)
+				self:RegisterEvent("GLOBAL_MOUSE_DOWN")
+				self:RegisterEvent("PLAYER_REGEN_DISABLED")
+				if not InCombatLockdown() then
+					pcall(self.EnableKeyboard, self, true)
+					pcall(self.SetPropagateKeyboardInput, self, true)
+				end
+			end)
+			pop:SetScript("OnHide", function(self)
+				self:UnregisterEvent("GLOBAL_MOUSE_DOWN")
+				self:UnregisterEvent("PLAYER_REGEN_DISABLED")
+				if not InCombatLockdown() then pcall(self.EnableKeyboard, self, false) end
+				local anchor = self.anchor
+				self.anchor = nil
+				if self.pane then self.pane:Hide() end
+				self.pane = nil
+				if anchor then
+					anchor.picked = false
+					Box(anchor)
+				end
+			end)
+			pop:SetScript("OnUpdate", function(self)
+				local anchor = self.anchor
+				if not (anchor and InView(anchor)) then self:Hide() end
+			end)
+			ns.rangePlacePopup = pop -- (the kit test)
+			return pop
+		end
+		-- Opens place's part ("look", "range", "when") under anchor; the same
+		-- anchor again closes it. Gives the popup, or nil (closed, or none).
+		local function Open(place, part, anchor)
+			local p = Pop()
+			if p:IsShown() and p.anchor == anchor then
+				p:Hide()
+				return nil
+			end
+			p:Hide()
+			local pane = Build(place, part)
+			if not pane then return nil end
+			p.anchor, p.pane = anchor, pane
+			anchor.picked = true
+			Box(anchor)
+			pane:Show()
+			p:ClearAllPoints()
+			p:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
+			p:Show()
+			p:Raise()
+			Refresh() -- (its tiles as the settings are, its size after)
+			Fit()
+			-- (Past the window's bottom: over its picker instead. Past its right
+			-- edge (the When buttons from the last column, the 610 px look tiles,
+			-- Menu Lab): slid left just enough, never past its left edge.)
+			-- (The bottom: the page's scroll view's, not the window's: Click's
+			-- popup covered the window's Close button, q825a's shot.)
+			local window = ns.OptionsWindowOf and ns.OptionsWindowOf(canvas)
+			local left, bottom, right = p:GetLeft(), p:GetBottom(), p:GetRight()
+			local wLeft, wRight = window and window:GetLeft(), window and window:GetRight()
+			local view = canvas.scroll or window
+			local wBottom = view and view:GetBottom()
+			if left and bottom and right and wLeft and wBottom and wRight then
+				local mine, theirs = p:GetEffectiveScale(), window:GetEffectiveScale()
+				local above = bottom * mine < wBottom * view:GetEffectiveScale()
+				local over = right * mine - (wRight * theirs - 4)
+				local dx = 0
+				if over > 0 then dx = math.max(-over, wLeft * theirs + 4 - left * mine) / mine end
+				if above or dx ~= 0 then
+					p:ClearAllPoints()
+					if above then
+						p:SetPoint("BOTTOMLEFT", anchor, "TOPLEFT", dx, 2)
+					else
+						p:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", dx, -2)
+					end
+				end
+			end
+			return p
+		end
+		ns.rangePlaceOpen = function(place, part)
+			local row = ns.rangePlaceRows[place]
+			local anchor = row and row[part]
+			if not anchor or not anchor:IsEnabled() then return nil end
+			if pop and pop:IsShown() and pop.anchor == anchor then return pop end
+			return Open(place, part, anchor)
+		end
+		ns.rangePlaceClose = function() if pop then pop:Hide() end end
+
+		-- A picker: its picture, its words (cut with "..." when long; the whole
+		-- of them over its tip) and an arrow.
+		local ARROW = "Interface\\Buttons\\UI-ScrollBar-ScrollDownButton-Up"
+		local function PicShown(b, shown)
+			b.pic:SetShown(shown)
+			b.words:SetPoint("LEFT", b, "LEFT", shown and 30 or 8, 0)
+		end
+		local function Picker(place, part, x, w, tip)
+			local b = BoxButton(alerts, w, ROW_H, "GameFontHighlightSmall")
+			b:SetPoint("LEFT", nameOf[place], "LEFT", x, 0)
+			local pic = b:CreateTexture(nil, "ARTWORK")
+			pic:SetSize(18, 18)
+			pic:SetPoint("LEFT", b, "LEFT", 6, 0)
+			if ns.RangeArtPair then ns.RangeArtPair(pic) end
+			b.pic = pic
+			local arrow = b:CreateTexture(nil, "ARTWORK")
+			arrow:SetSize(16, 16)
+			arrow:SetPoint("RIGHT", b, "RIGHT", -3, 0)
+			arrow:SetTexture(ARROW)
+			arrow:SetTexCoord(0.2, 0.8, 0.25, 0.75)
+			b.words:ClearAllPoints()
+			b.words:SetPoint("RIGHT", arrow, "LEFT", -2, 0)
+			b.words:SetJustifyH("LEFT")
+			b.words:SetWordWrap(false)
+			b.words.cutByDesign = true -- (the layout check's: cut with "...", whole over its tip)
+			-- (Out of search: its words are what's picked now, and search keeps a
+			-- text's first match, so "Arrows: Pointers" picked landed here, not on
+			-- its stand-in that opens the popup, q825a. The stand-ins hold them all.)
+			b.searchSkip = true
+			PicShown(b, false)
+			Tooltip(b, tip)
+			b.fullLabel = b.words
+			Lit(b)
+			b:SetScript("OnClick", function(self) Open(place, part, self) end)
+			b.pickerPart = part
+			controls[#controls + 1] = b
+			ns.rangePlaceRows[place][part] = b
+			return b
+		end
+		local function UsedTest(place)
+			return function(db) return AlertsOn(db) and PlaceUsed(place) end
+		end
+		local function SpellPic(tex, place, picked)
+			tex:SetTexture(SpellIcon(ns.RangeHintChosenSpell and ns.RangeHintChosenSpell(place))
+				or picked == "melee" and ICON .. "INV_Sword_04" or ICON .. "INV_Misc_QuestionMark")
+			tex:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+			tex:SetVertexColor(1, 1, 1)
+		end
+		local LOOK_TIP = L["Click to see every look."]
+		local walkTest, clickTest
+		for _, place in ipairs(PLACES) do
+			local look = Picker(place, "look", LOOK_X, LOOK_W, CHOICE_TIPS[place] .. "\n" .. LOOK_TIP)
+			look.rangeLookChoice = CHOICE_OF[place].key -- (the kit test: the list it picks from)
+			look.rangeLookItems = LOOK_LISTS[place]
+			look.tileItems = TILE_LISTS[place]
+			look.Refresh = function(self)
+				local item = LookItem(place)
+				if item then
+					PicShown(self, SetPic(self.pic, item, place))
+					self:SetText(item.text)
+				else
+					PicShown(self, false)
+					self:SetText(L["None"])
+				end
+				self.picked = pop ~= nil and pop.anchor == self
 				Box(self)
 				Gold(self.words, self.picked)
-				local text, on = Summary(place)
-				line:SetText(text)
-				if on then line:SetTextColor(0.85, 0.85, 0.85) else line:SetTextColor(0.5, 0.5, 0.52) end
 			end
-			controls[#controls + 1] = card
-			cardOf[place] = card
-			ns.rangePlaceRows[place] = { name = card }
-			lastCard = card
+			GreyUnless(look, AlertsOn)
+			if place ~= "Click" then
+				local range = Picker(place, "range", RANGE_X, RANGE_W,
+					L["The spell whose range it checks. Click to pick another, or Melee."])
+				range.Refresh = function(self)
+					if LookGet(place) == "none" then
+						PicShown(self, false)
+						self:SetText("-")
+					else
+						local text, picked = SpellText(place)
+						SpellPic(self.pic, place, picked)
+						PicShown(self, true)
+						self:SetText(text)
+					end
+					self.picked = pop ~= nil and pop.anchor == self
+					Box(self)
+					Gold(self.words, self.picked)
+				end
+				GreyUnless(range, UsedTest(place))
+				local whenKey = "rangePlaceWhen" .. place
+				local when = Picker(place, "when", WHEN_X, WHEN_W, L["When it shows. Click to pick."])
+				when.Refresh = function(self)
+					self:SetText(LookGet(place) == "none" and "-" or WHEN_SHORT[Saved(whenKey)] or "-")
+					self.picked = pop ~= nil and pop.anchor == self
+					Box(self)
+					Gold(self.words, self.picked)
+				end
+				GreyUnless(when, UsedTest(place))
+			else
+				-- Click: no spell or When (it plays as you click a nameplate): its
+				-- Click ring tick (and that tick's style) under Range, its own Test
+				-- (one pretend click) under When.
+				local tick = TICK_OF.Click
+				local row = ns.rangePlaceRows.Click
+				if tick then
+					local text = TICK_TEXT[tick.key] or { tick.key }
+					local cb = Check(alerts, tick.key, text[1], text[2], function(value)
+						KeyPut(tick.key, value)
+						Changed()
+					end)
+					cb:SetPoint("LEFT", look, "RIGHT", GAP - 2, 0)
+					local icon = Palette(alerts, cb, tick.key, function() return tick.style or tick.key end)
+					local words = cb.Text or cb.text
+					if icon and words then
+						icon:ClearAllPoints()
+						icon:SetPoint("LEFT", words, "RIGHT", 6, 0)
+					end
+					row.ring = cb
+				end
+				clickTest = ns.PanelButton(alerts)
+				clickTest:SetSize(WHEN_W, 22)
+				clickTest:SetPoint("LEFT", nameOf.Click, "LEFT", WHEN_X, 0)
+				clickTest:SetText(L["Test"])
+				Tooltip(clickTest, L["Plays one click, up and to the right of you."])
+				clickTest:SetScript("OnClick", function()
+					if ns.RangeLooks then ns.RangeLooks.ClickTest() end
+				end)
+				GreyUnless(clickTest, function(db) return db.handleRangeHint end)
+				row.test = clickTest
+			end
+			-- (The picked look's style, after the row. Self highlight: none, the game draws it.)
+			local key = CHOICE_OF[place].key
+			local palette = place ~= "Self" and Palette(alerts, look, key, function()
+				local db = ns.GetDB()
+				local value = db and db[key]
+				if value == nil then value = ns.DEFAULTS[key] end
+				return LookOf(value)
+			end)
+			if palette then
+				palette:ClearAllPoints()
+				palette:SetPoint("LEFT", nameOf[place], "LEFT", WHEN_X + WHEN_W + 4, 0)
+			end
+			if preview then
+				preview:Watch(nameOf[place], place)
+				for _, part in ipairs({ "look", "range", "when" }) do
+					local picker = ns.rangePlaceRows[place][part]
+					if picker then preview:Watch(picker, place) end
+				end
+			end
 		end
-		-- (Each card's line past the longest name: "Eigene Hervorhebung" ran
-		-- into it at a fixed 124, Menu Lab's deDE and ruRU.)
-		local nameW = 0
-		for _, card in pairs(cardOf) do nameW = math.max(nameW, card.words:GetStringWidth() or 0) end
-		for _, card in pairs(cardOf) do
-			card.line:ClearAllPoints()
-			card.line:SetPoint("LEFT", card, "LEFT", math.max(124, math.ceil(nameW) + 24), 0)
-			card.line:SetPoint("RIGHT", card, "RIGHT", -10, 0)
+		-- The walk in's Test, by the column heads: one walk plays every place's
+		-- look at once (RangeLooks.Test takes no place, the audit), so one button,
+		-- not one a row. Test / Stop: Stop while it plays, Test by itself at its
+		-- end, running-button rule.
+		local WALK = L["Plays a walk in to your target: three steps out, two, one, then in range."]
+		walkTest = ns.PanelButton(alerts)
+		walkTest:SetSize(80, 20)
+		walkTest:SetPoint("TOPRIGHT", alerts, "TOPLEFT", 600, 0)
+		walkTest:SetText(L["Test"])
+		Tooltip(walkTest, WALK .. " " .. L["Every place's look plays at once. Nameplate and Camera need a target."])
+		walkTest:SetScript("OnClick", function()
+			if ns.RangeLooks then ns.RangeLooks.Test() end
+		end)
+		walkTest:SetScript("OnUpdate", function(self)
+			local running = ns.RangeLooks and ns.RangeLooks.Testing() or false
+			if running ~= self.running then
+				self.running = running
+				self:SetText(running and L["Stop"] or L["Test"])
+			end
+		end)
+		GreyUnless(walkTest, function(db) return db.handleRangeHint end)
+		ns.rangeLookTests = { walkTest, clickTest } -- (the kit test's: the walk's, then Click's)
+
+		-- Search: it walks the page only, so each picker gets a hidden stand-in
+		-- over it holding its popup's words (every look and art, Auto, Melee, the
+		-- When words); a match opens that popup once the page has settled.
+		local function StandIn(place, part, texts)
+			local anchor = ns.rangePlaceRows[place][part]
+			local stand = CreateFrame("Frame", nil, alerts)
+			stand:SetAllPoints(anchor)
+			stand:Hide()
+			stand.searchAlways = true
+			stand.openSection = function()
+				local tries = 0
+				local function Try()
+					tries = tries + 1
+					if anchor:IsVisible() and anchor:IsEnabled() then
+						if not (pop and pop:IsShown() and pop.anchor == anchor) then Open(place, part, anchor) end
+					elseif tries < 8 then
+						C_Timer.After(0.2, Try)
+					end
+				end
+				C_Timer.After(0.3, Try)
+			end
+			for _, text in ipairs(texts) do
+				local words = stand:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+				words:SetAllPoints(stand)
+				words:SetText(text)
+			end
+		end
+		do
+			local whenTexts = {}
+			for _, each in ipairs(WHEN_LIST) do whenTexts[#whenTexts + 1] = each.text end
+			for _, place in ipairs(PLACES) do
+				local texts = {}
+				for _, item in ipairs(LOOK_LISTS[place]) do texts[#texts + 1] = item.text end
+				for _, item in ipairs(TILE_LISTS[place]) do texts[#texts + 1] = item.text end
+				if place == "You" then texts[#texts + 1] = L["Move it in Edit Mode."] end
+				StandIn(place, "look", texts)
+				if place ~= "Click" then
+					StandIn(place, "range", { L["Auto"], L["Melee"] })
+					StandIn(place, "when", whenTexts)
+				end
+			end
 		end
 
 		-- Show in: a row per place, Always ticked to start with (the user: "they
@@ -20396,90 +20766,178 @@ function PageMakers.CreateRangeHintPanel()
 		end
 		ns.ShowTable(showTab, showHeader, rows, L["Range Vision"])
 
-		-- The picked card's editor, under the cards: its looks as picture tiles
-		-- (every art its own), its spells as icons (Melee, Auto, each attack on
-		-- your bars), its When as four buttons; its tick (Click ring), Test and
-		-- the look's palette.
-		local TILE_W, TILE_H, PER_ROW = 150, 52, 4 -- (4 a row: the cards' 600)
+		-- The popup's parts, a place's each, made on their first open and kept:
+		-- its look tiles (one per look; a look with arts, its swatches under
+		-- them once picked), its spell icons, its four When buttons.
+		-- (150: the editor's tiles' width, Menu Lab's deDE "Zielerfassungsklammern"
+		-- and "Kinobalken-Stauchung" cut at 126.)
+		local TILE_W, TILE_H, PER_ROW = 150, 48, 4
 		-- (38 px icons: "Melee" ran past a 32 px one onto the next, run q449a's shots.)
-		local SPELL, PER_STRIP = 42, 14
-		local WALK = L["Plays a walk in to your target: three steps out, two, one, then in range."]
-		local hostOf = {}
-		ns.rangeLookTests, ns.rangePlaceTiles = {}, {} -- (the kit test's overlap check and clicks)
-		local function Section(host, text, anchor, y)
-			local label = Label(host, "GameFontNormal", text)
-			if anchor then label:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, y) else label:SetPoint("TOPLEFT", host, "TOPLEFT", 0, 0) end
-			return label
-		end
-		for _, place in ipairs(PLACES) do
-			local host = CreateFrame("Frame", nil, alerts)
-			host:SetSize(1, 1)
-			host:SetPoint("TOPLEFT", lastCard, "BOTTOMLEFT", 0, -16)
-			host.searchAlways = true
-			host:Hide()
-			hostOf[place] = host
-			local row = ns.rangePlaceRows[place]
-			-- Look: the tiles (on the host itself: a row not picked hides them).
-			local lookLabel = Section(host, L["Look"])
-			local lookBox = CreateFrame("Frame", nil, host)
-			lookBox:SetPoint("TOPLEFT", lookLabel, "BOTTOMLEFT", 0, -6)
-			lookBox:SetSize(TILE_W * PER_ROW, math.ceil(#LOOK_LISTS[place] / PER_ROW) * (TILE_H + 6) - 6)
-			lookBox.rangeLookChoice = CHOICE_OF[place].key -- (the kit test: the list it finds)
-			lookBox.rangeLookItems = LOOK_LISTS[place]
-			row.look = lookBox
-			local tiles = {}
-			for n, item in ipairs(LOOK_LISTS[place]) do
-				local tile = BoxButton(host, TILE_W - 6, TILE_H, "GameFontHighlightSmall")
-				tile:SetPoint("TOPLEFT", lookBox, "TOPLEFT", ((n - 1) % PER_ROW) * TILE_W,
-					-math.floor((n - 1) / PER_ROW) * (TILE_H + 6))
-				local pic = tile:CreateTexture(nil, "ARTWORK")
-				pic:SetSize(20, 20)
-				pic:SetPoint("TOP", tile, "TOP", 0, -4)
-				if ns.RangeArtPair then ns.RangeArtPair(pic) end
-				tile.pic = pic
-				tile.words:ClearAllPoints()
-				-- (Two lines under the picture: "March: Outlined chevrons" and longer
-				-- words in other languages cut on one, Menu Lab.)
-				tile.words:SetWidth(TILE_W - 14)
-				tile.words:SetHeight(24)
-				tile.words:SetWordWrap(true)
-				tile.words:SetJustifyV("MIDDLE")
-				if SetPic(pic, item, place) then
-					tile.words:SetPoint("BOTTOM", tile, "BOTTOM", 0, 3)
-				else
-					pic:Hide()
-					tile.words:SetPoint("CENTER", tile, "CENTER", 0, 0)
-				end
-				tile:SetText(item.tile or item.text)
-				tile.lookItem = item
-				tile:SetScript("OnClick", function() LookSet(place, item.value) end)
-				Tooltip(tile, item.text .. "\n" .. CHOICE_TIPS[place])
-				Lit(tile)
-				tile.Refresh = function(self)
-					self.picked = LookGet(place) == item.value
-					Box(self)
-					Gold(self.words, self.picked)
-					if item.look == "spell" then SetPic(self.pic, item, place) end
-				end
-				GreyUnless(tile, AlertsOn)
-				controls[#controls + 1] = tile
-				tiles[#tiles + 1] = tile
+		local SPELL, PER_STRIP = 42, 10
+		local SWATCH, PILL = 32, 108
+		ns.rangePlaceTiles, ns.rangePlaceSwatches, ns.rangePlaceSpells, ns.rangePlaceWhens = {}, {}, {}, {}
+		function Build(place, part)
+			if place == "Click" and part ~= "look" then return nil end
+			local id = place .. ":" .. part
+			if paneOf[id] then return paneOf[id] end
+			local p = Pop()
+			local pane = CreateFrame("Frame", nil, p)
+			pane:SetPoint("TOPLEFT", p, "TOPLEFT", 8, -8)
+			pane:SetSize(1, 1)
+			pane:Hide()
+			paneOf[id] = pane
+			local picker = ns.rangePlaceRows[place][part]
+			-- (Greyed with its picker's page switch too, Enable Visions: the popup
+			-- isn't under the page, so the walk up to its switch can't find it.)
+			local function Own(control, test)
+				control.pageSwitch = SwitchOf(picker)
+				if test then GreyUnless(control, test) end
+				controls[#controls + 1] = control
+				if preview then preview:Watch(control, place) end
 			end
-			ns.rangePlaceTiles[place] = tiles
-			local below = lookBox
-			if place ~= "Click" then
+			-- (Its new size, the popup's after it while it's the one shown.)
+			local function Size(w, h)
+				pane:SetSize(w, h)
+				if p.pane == pane then Fit() end
+			end
+			if part == "look" then
+				local items = TILE_LISTS[place]
+				local tiles = {}
+				for n, item in ipairs(items) do
+					local tile = BoxButton(pane, TILE_W - 6, TILE_H, "GameFontHighlightSmall")
+					tile:SetPoint("TOPLEFT", pane, "TOPLEFT", ((n - 1) % PER_ROW) * TILE_W,
+						-math.floor((n - 1) / PER_ROW) * (TILE_H + 6))
+					local pic = tile:CreateTexture(nil, "ARTWORK")
+					pic:SetSize(20, 20)
+					pic:SetPoint("TOP", tile, "TOP", 0, -4)
+					if ns.RangeArtPair then ns.RangeArtPair(pic) end
+					tile.pic = pic
+					-- (Two lines under the picture: longer words in other languages
+					-- cut on one, Menu Lab.)
+					tile.words:SetWidth(TILE_W - 14)
+					tile.words:SetHeight(24)
+					tile.words:SetWordWrap(true)
+					tile.words:SetJustifyV("MIDDLE")
+					tile:SetText(item.text)
+					tile.lookItem, tile.lookValue = item, item.value
+					-- (A look with arts drawn as its saved art: one kept table, its
+					-- art set as it's drawn.)
+					local drawn = ARTS[item.look] and { look = item.look } or item
+					local function Draw()
+						if drawn ~= item then drawn.art = SavedArt(item.look) end
+						local shown = SetPic(pic, drawn, place)
+						pic:SetShown(shown)
+						tile.words:ClearAllPoints()
+						if shown then
+							tile.words:SetPoint("BOTTOM", tile, "BOTTOM", 0, 3)
+						else
+							tile.words:SetPoint("CENTER", tile, "CENTER", 0, 0)
+						end
+					end
+					Draw()
+					tile:SetScript("OnClick", function()
+						LookSet(place, item.value)
+						-- (A look with arts: left open, its swatches under the tiles.)
+						if not ARTS[item.look] then p:Hide() end
+					end)
+					Tooltip(tile, item.text .. "\n" .. CHOICE_TIPS[place])
+					Lit(tile)
+					tile.Refresh = function(self)
+						local now = LookGet(place)
+						self.picked = now == item.value or now:match("^[^|]+") == item.value
+						Box(self)
+						Gold(self.words, self.picked)
+						Draw()
+					end
+					Own(tile, AlertsOn)
+					tiles[n] = tile
+				end
+				ns.rangePlaceTiles[place] = tiles
+				local gridH = math.ceil(#items / PER_ROW) * (TILE_H + 6) - 6
+				local width = PER_ROW * TILE_W - 6
+				-- The arts: a row of swatches a look, shown while it's the one picked.
+				local strips, swatchesOf = {}, {}
+				ns.rangePlaceSwatches[place] = swatchesOf
+				for _, item in ipairs(items) do
+					local art = ARTS[item.look]
+					if art then
+						local strip = CreateFrame("Frame", nil, pane)
+						strip:SetPoint("TOPLEFT", pane, "TOPLEFT", 0, -gridH - 8)
+						strip:SetSize(width, SWATCH)
+						strip:Hide()
+						local name = strip:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+						name:SetPoint("LEFT", strip, "LEFT", #art[2] * (SWATCH + 4) + 6, 0)
+						name:SetPoint("RIGHT", strip, "RIGHT", 0, 0)
+						name:SetJustifyH("LEFT")
+						name:SetWordWrap(false)
+						local list = {}
+						for n, each in ipairs(art[2]) do
+							local swatch = BoxButton(strip, SWATCH, SWATCH, "GameFontHighlightSmall")
+							swatch:SetPoint("TOPLEFT", strip, "TOPLEFT", (n - 1) * (SWATCH + 4), 0)
+							local spic = swatch:CreateTexture(nil, "ARTWORK")
+							spic:SetSize(22, 22)
+							spic:SetPoint("CENTER", swatch, "CENTER", 0, 0)
+							if ns.RangeArtPair then ns.RangeArtPair(spic) end
+							swatch.pic = spic
+							SetPic(spic, { look = item.look, art = each[1] }, place)
+							swatch.value, swatch.artName = item.look .. "|" .. each[1], each[2]
+							swatch:SetScript("OnClick", function(self)
+								LookSet(place, self.value)
+								p:Hide()
+							end)
+							Tooltip(swatch, each[2])
+							Lit(swatch)
+							swatch.Refresh = function(self)
+								self.picked = LookGet(place) == self.value
+								Box(self)
+								if self.picked then name:SetText(self.artName) end
+							end
+							Own(swatch, AlertsOn)
+							list[n] = swatch
+						end
+						swatchesOf[item.look] = list
+						strips[item.look] = strip
+					end
+				end
+				-- Under you: where to move it, under the rest.
+				local foot
+				if place == "You" then
+					foot = pane:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+					foot:SetText(L["Move it in Edit Mode."])
+				end
+				-- (The picked look's swatches shown, the popup as tall as that.)
+				local layout = { owner = pane }
+				layout.Refresh = function()
+					local now = LookGet(place):match("^[^|]+")
+					local h = gridH
+					for look, strip in pairs(strips) do
+						local on = look == now
+						strip:SetShown(on)
+						if on then h = h + 8 + SWATCH end
+					end
+					if foot then
+						foot:ClearAllPoints()
+						foot:SetPoint("TOPLEFT", pane, "TOPLEFT", 2, -h - 8)
+						h = h + 8 + 12
+					end
+					Size(width, h)
+				end
+				controls[#controls + 1] = layout
+				layout.Refresh()
+			elseif part == "range" then
 				-- Range: Auto, Melee, then each attack on your bars, as icons
 				-- (RangeHint.lua's ns.RangeHintChoices); the picked one ringed in
 				-- gold, its words under them. Made as many as needed, kept.
-				local rangeLabel = Section(host, L["Range"], lookBox, -14)
-				local strip = CreateFrame("Frame", nil, host)
-				strip:SetPoint("TOPLEFT", rangeLabel, "BOTTOMLEFT", 0, -6)
+				local strip = CreateFrame("Frame", nil, pane)
+				strip:SetPoint("TOPLEFT", pane, "TOPLEFT", 0, 0)
 				strip:SetSize(SPELL * PER_STRIP, SPELL)
 				strip.buttons = {}
-				local said = Label(host, "GameFontHighlightSmall", "")
+				ns.rangePlaceSpells[place] = strip
+				local said = pane:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 				said:SetPoint("TOPLEFT", strip, "BOTTOMLEFT", 0, -4)
+				said:SetJustifyH("LEFT")
 				local function MakeSpell(n)
-					local b = CreateFrame("Button", nil, host)
+					local b = CreateFrame("Button", nil, pane)
 					b:SetSize(SPELL - 4, SPELL - 4)
 					b.icon = b:CreateTexture(nil, "ARTWORK")
 					b.icon:SetPoint("TOPLEFT", 1, -1)
@@ -20503,6 +20961,7 @@ function PageMakers.CreateRangeHintPanel()
 						if not self.entry then return end
 						ns.GetDB()[ns.RangeHintSpellKey(place)] = self.entry.value
 						Changed()
+						p:Hide()
 					end)
 					b:SetScript("OnEnable", function(self) self.icon:SetDesaturated(false) self:SetAlpha(1) end)
 					b:SetScript("OnDisable", function(self) self.icon:SetDesaturated(true) self:SetAlpha(0.5) end)
@@ -20510,8 +20969,8 @@ function PageMakers.CreateRangeHintPanel()
 					if preview then preview:Watch(b, place) end
 					return b
 				end
-				-- (Asked again only as the page refreshes with this card picked: a
-				-- page not shown, or another card, asks nothing.)
+				-- (Asked again only as the page refreshes with this popup open:
+				-- closed, it asks nothing.)
 				strip.Refresh = function(self)
 					local list = ns.RangeHintChoices(place)
 					local db = ns.GetDB()
@@ -20544,18 +21003,17 @@ function PageMakers.CreateRangeHintPanel()
 					for n = #list + 1, #self.buttons do self.buttons[n]:Hide() end
 					self:SetHeight(cellY + SPELL)
 					said:SetText(pickedText or "")
+					local wide = cellY > 0 and SPELL * PER_STRIP or cellX
+					Size(math.max(wide, math.ceil(said:GetStringWidth() or 0), 120), cellY + SPELL + 4 + 14)
 				end
 				controls[#controls + 1] = strip
-				row.range = strip
+			else
 				-- When: four buttons, the short words; the long ones their tips.
-				local whenLabel = Section(host, L["When"], said, -14)
-				local whenBox = CreateFrame("Frame", nil, host)
-				whenBox:SetPoint("TOPLEFT", whenLabel, "BOTTOMLEFT", 0, -6)
-				whenBox:SetSize(4 * TILE_W, 26)
 				local whenKey = "rangePlaceWhen" .. place
+				local pills = {}
 				for n, each in ipairs(WHEN_LIST) do
-					local pill = BoxButton(host, TILE_W - 6, 26, "GameFontHighlightSmall")
-					pill:SetPoint("TOPLEFT", whenBox, "TOPLEFT", (n - 1) * TILE_W, 0)
+					local pill = BoxButton(pane, PILL - 6, 26, "GameFontHighlightSmall")
+					pill:SetPoint("TOPLEFT", pane, "TOPLEFT", (n - 1) * PILL, 0)
 					pill:SetText(WHEN_SHORT[each.value] or each.text)
 					pill.whenValue = each.value
 					Tooltip(pill, each.text .. "\n" .. L["When this place's look shows. Coming in and going out: for a moment as you cross."])
@@ -20563,99 +21021,22 @@ function PageMakers.CreateRangeHintPanel()
 					pill:SetScript("OnClick", function()
 						ns.GetDB()[whenKey] = each.value
 						Changed()
+						p:Hide()
 					end)
 					pill.Refresh = function(self)
 						self.picked = Saved(whenKey) == each.value
 						Box(self)
 						Gold(self.words, self.picked)
 					end
-					GreyUnless(pill, function(db) return AlertsOn(db) and PlaceUsed(place) end)
-					controls[#controls + 1] = pill
-					if preview then preview:Watch(pill, place) end
+					Own(pill, UsedTest(place))
+					pills[n] = pill
 				end
-				row.when = whenBox
-				below = whenBox
+				ns.rangePlaceWhens[place] = pills
+				pane:SetSize(#WHEN_LIST * PILL - 6, 26)
 			end
-			local tick = TICK_OF[place]
-			local test = ns.PanelButton(host)
-			test:SetSize(100, 22)
-			test:SetText(L["Test"])
-			if tick then
-				local text = TICK_TEXT[tick.key] or { tick.key }
-				local cb = Check(host, tick.key, text[1], text[2], function(value)
-					KeyPut(tick.key, value)
-					Changed()
-				end)
-				cb:SetPoint("TOPLEFT", below, "BOTTOMLEFT", -2, -12)
-				-- (Hung on the tick, then put after its words: a FontString has no frame
-				-- level, and StyleIcon asks its anchor for one, the user's error 2026-12-02.)
-				local icon = Palette(host, cb, tick.key, function() return tick.style or tick.key end)
-				local words = cb.Text or cb.text
-				if icon and words then
-					icon:ClearAllPoints()
-					icon:SetPoint("LEFT", words, "RIGHT", 6, 0)
-				end
-				test:SetPoint("TOPLEFT", cb, "BOTTOMLEFT", 2, -10)
-			else
-				test:SetPoint("TOPLEFT", below, "BOTTOMLEFT", 0, -14)
-			end
-			-- (Click's Test: one pretend click, not the walk in.)
-			local clickTest = place == "Click"
-			Tooltip(test, clickTest and L["Plays one click, up and to the right of you."]
-				or place == "Plate" and WALK .. " " .. L["Needs a target with a nameplate."]
-				or place == "Camera" and WALK .. " " .. L["Needs a target."] or WALK)
-			-- (Test / Stop: Stop while the walk in plays, back to Test by itself at
-			-- its end, running-button rule. Click's: Test, nothing to stop.)
-			test:SetScript("OnClick", function()
-				if not ns.RangeLooks then return end
-				if clickTest then ns.RangeLooks.ClickTest() else ns.RangeLooks.Test() end
-			end)
-			test:SetScript("OnUpdate", function(self)
-				local running = not clickTest and ns.RangeLooks and ns.RangeLooks.Testing() or false
-				if running ~= self.running then
-					self.running = running
-					self:SetText(running and L["Stop"] or L["Test"])
-				end
-			end)
-			GreyUnless(test, function(db) return db.handleRangeHint end)
-			ns.rangeLookTests[#ns.rangeLookTests + 1] = test
-			-- (The picked look's style, by Test.)
-			-- (Self highlight: none, the game draws it; its parts are its list.)
-			local key = CHOICE_OF[place].key
-			local palette = place ~= "Self" and Palette(host, test, key, function()
-				local db = ns.GetDB()
-				local value = db and db[key]
-				if value == nil then value = ns.DEFAULTS[key] end
-				return LookOf(value)
-			end)
-			if palette then
-				palette:ClearAllPoints()
-				palette:SetPoint("LEFT", test, "RIGHT", 8, 0)
-			end
-			if place == "You" then
-				local where = Label(host, "GameFontDisableSmall", L["Move it in Edit Mode."])
-				where:SetPoint("LEFT", palette or test, "RIGHT", 12, 0)
-			end
+			return pane
 		end
-		-- (The picked card: lit gold, its editor shown. Under you to start with.
-		-- Its controls refreshed as they show: a hidden part isn't.)
-		function Select(place)
-			ns.rangePlacePicked = place
-			for each, host in pairs(hostOf) do
-				host:SetShown(each == place)
-				cardOf[each]:Refresh()
-			end
-			if ns.GetDB() then Refresh() end
-			FitContentHeight(content)
-		end
-		ns.rangePlaceSelect = Select
-		Select("You")
-		-- (Each place's card and tiles, pointed at, light its place in the preview.)
 		if preview then
-			for place, card in pairs(cardOf) do
-				preview:Watch(card, place)
-				for _, tile in ipairs(ns.rangePlaceTiles[place] or {}) do preview:Watch(tile, place) end
-			end
 			ns.RegisterVisionPreview("range", { preview = preview, page = "Range Vision", Main = function() end })
 		end
 	end
@@ -20805,13 +21186,7 @@ function PageMakers.CreateCooldownPanel()
 			hooksecurefunc(frame, "StartMoving", function() dock.saved = nil end)
 		end
 	end
-	local function OptionsWindow()
-		local frame = canvas
-		while frame and frame.GetParent and frame:GetParent() and frame:GetParent() ~= UIParent do
-			frame = frame:GetParent()
-		end
-		return frame
-	end
+	local function OptionsWindow() return ns.OptionsWindowOf(canvas) end
 	gameCDM:SetScript("OnClick", function()
 		local frame = GameCDMFrame()
 		if not frame then return end

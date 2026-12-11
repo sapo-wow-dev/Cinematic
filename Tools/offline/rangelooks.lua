@@ -1771,7 +1771,7 @@ end
 -- place, its Look, Range and When; its Show in rows; the picked row's looks
 -- as tiles, each art its own, its tick, Test and palette. The tabs gone.)
 do
-	local rows, tiles = ns.rangePlaceRows or {}, ns.rangePlaceTiles or {}
+	local rows = ns.rangePlaceRows or {}
 	local places = ns.RANGE_PLACES or {}
 	local count = 0
 	for _ in pairs(rows) do count = count + 1 end
@@ -1805,9 +1805,11 @@ do
 	Check(got == "None, Circle, Outline, Icon, Circle and outline, Circle and icon, Outline and icon, Circle, outline and icon",
 		"Self highlight's list: the game's parts, each mix its own (" .. got .. ")")
 	-- Its tiles: Circle and icon switches it on with those parts; None off, parts kept.
-	local selfItems = rows.Self and rows.Self.look.rangeLookItems or {}
+	-- (The popup's tiles made on its first open, since 2026-12-11's pickers.)
+	Check(ns.rangePlaceOpen ~= nil and ns.rangePlaceOpen("Self", "look") ~= nil, "Self highlight's Look picker opens its popup")
+	local tiles = ns.rangePlaceTiles or {}
 	local function SelfTile(text)
-		for n, item in ipairs(selfItems) do if item.text == text then return tiles.Self[n] end end
+		for _, tile in ipairs(tiles.Self or {}) do if tile.lookItem and tile.lookItem.text == text then return tile end end
 	end
 	local was = { ns.db.rangeLookSelfHighlight, ns.db.rangeLookSelfHighlightCircle, ns.db.rangeLookSelfHighlightOutline,
 		ns.db.rangeLookSelfHighlightIcon }
@@ -1823,55 +1825,108 @@ do
 		"Self highlight's None tile: off (its parts kept), its row not asked")
 	ns.db.rangeLookSelfHighlight, ns.db.rangeLookSelfHighlightCircle, ns.db.rangeLookSelfHighlightOutline,
 		ns.db.rangeLookSelfHighlightIcon = was[1], was[2], was[3], was[4]
-	-- The tiles: as many as the row's list; a tile picks its look and its art.
-	Check(tiles.Plate and #tiles.Plate == #(rows.Plate.look.rangeLookItems or {}), "a tile per Nameplate look")
+	-- The tiles: one per look (since 2026-12-11's pickers), the arts as
+	-- swatches; the Arrows tile leaves the popup open, its Pointers swatch
+	-- picks the art and closes it.
 	ns.db.handleRangeHint = true
-	ns.rangePlaceSelect("Plate")
-	Check(ns.rangePlacePicked == "Plate" and tiles.Plate[1]:IsShown() ~= false, "a row picked: its looks shown")
+	local function Click(frame)
+		local fn = frame and frame:GetScript("OnClick")
+		if fn then fn(frame, "LeftButton") end
+	end
+	Click(rows.Plate.look)
+	local pop = ns.rangePlacePopup
+	Check(pop ~= nil and pop:IsShown() and pop.anchor == rows.Plate.look, "the plate's Look picker: its popup open on it")
+	tiles = ns.rangePlaceTiles or {}
+	Check(tiles.Plate and #tiles.Plate == #(rows.Plate.look.tileItems or {})
+		and #tiles.Plate < #(rows.Plate.look.rangeLookItems or {}), ("a tile per Nameplate look, not per art (%d tiles, %d entries)")
+		:format(tiles.Plate and #tiles.Plate or 0, #(rows.Plate.look.rangeLookItems or {})))
+	local arrows
+	for _, tile in ipairs(tiles.Plate or {}) do if tile.lookValue == "arrows" then arrows = tile end end
+	Click(arrows)
+	Check(ns.db.rangeLookPlate == "arrows" and pop:IsShown(), "the Arrows tile: Arrows picked, the popup still open")
 	local pointers
-	for n, item in ipairs(rows.Plate.look.rangeLookItems) do if item.text == "Arrows: Pointers" then pointers = tiles.Plate[n] end end
-	local clicked = pointers and pointers:GetScript("OnClick")
-	if clicked then clicked(pointers) end
-	Check(ns.db.rangeLookPlate == "arrows" and ns.db.rangeLookArrowsArt == "pointers",
-		("the Pointers tile: Arrows picked, its art Pointers (%s, %s)"):format(tostring(ns.db.rangeLookPlate),
+	for _, swatch in ipairs(ns.rangePlaceSwatches and ns.rangePlaceSwatches.Plate and ns.rangePlaceSwatches.Plate.arrows or {}) do
+		if swatch.value == "arrows|pointers" then pointers = swatch end
+	end
+	Click(pointers)
+	Check(ns.db.rangeLookPlate == "arrows" and ns.db.rangeLookArrowsArt == "pointers" and not pop:IsShown(),
+		("the Pointers swatch: its art Pointers, the popup closed (%s, %s)"):format(tostring(ns.db.rangeLookPlate),
 		tostring(ns.db.rangeLookArrowsArt)))
+	-- The same picker clicked twice: open, then closed.
+	Click(rows.Plate.look)
+	local opened = pop:IsShown()
+	Click(rows.Plate.look)
+	Check(opened and not pop:IsShown(), "the same picker again closes its popup")
+	-- Esc closes it (the window's own Esc kept from it).
+	Click(rows.Plate.look)
+	local key = pop:GetScript("OnKeyDown")
+	if key then key(pop, "ESCAPE") end
+	Check(not pop:IsShown(), "Esc closes the popup")
+	-- A click elsewhere closes it.
+	Click(rows.Plate.look)
+	local event = pop:GetScript("OnEvent")
+	pop.IsMouseOver = function() return false end
+	rows.Plate.look.IsMouseOver = function() return false end
+	if event then event(pop, "GLOBAL_MOUSE_DOWN", "LeftButton") end
+	Check(not pop:IsShown(), "a click elsewhere closes the popup")
 	-- No dropdowns since 2026-12-11 (the user: "all the dropdowns are kind of
-	-- ugly"): Alerts and Show in tabs; a card per place saying what it does;
-	-- the picked card's spells as icons and its When as four buttons.
+	-- ugly"): Alerts and Show in tabs; a row per place, its pickers saying
+	-- what's picked; their popups the spells as icons, the When as four buttons.
 	do
 		Check(ns.rangeVisionPickTab ~= nil, "Alerts and Show in: the page's two tabs")
-		local card = rows.Plate.name
-		card:Refresh()
-		local said = card.line and card.line:GetText() or ""
-		Check(said:find("Arrows: Pointers", 1, true) ~= nil and said:find("While out of range", 1, true) ~= nil,
-			"Nameplate's card says its look and When (" .. said .. ")")
+		rows.Plate.look:Refresh()
+		local said = rows.Plate.look:GetText() or ""
+		Check(said == "Arrows: Pointers", "Nameplate's Look picker says its look (" .. said .. ")")
+		-- Search, the look picked: the match lands on its stand-in (an
+		-- openSection over it), not on the picker saying the same words (q825a:
+		-- search keeps a text's first match, the popup never opened).
+		if ns.BuildSearchIndex then
+			local entries = ns.BuildSearchIndex({ { canvas = ns.SettingsPageCanvas("Range Vision"), key = "Range Vision",
+				name = "Range Vision" } }) or {}
+			local hit, holder
+			for _, entry in ipairs(entries) do if entry.text == "Arrows: Pointers" then hit = entry end end
+			local object = hit and hit.edges and hit.edges.top
+			while object and not holder do
+				if rawget(object, "openSection") then holder = object end
+				object = object:GetParent()
+			end
+			Check(holder ~= nil and rows.Plate.look.searchSkip == true,
+				("search, Arrows: Pointers picked: found %s, on a stand-in that opens its popup %s"):format(tostring(hit ~= nil),
+				tostring(holder ~= nil)))
+		end
+		rows.Plate.when:Refresh()
+		said = rows.Plate.when:GetText() or ""
+		Check(said == "While out", "Nameplate's When picker says While out (" .. said .. ")")
 		ns.db.rangeLookEdge = "none"
-		rows.Edge.name:Refresh()
-		said = rows.Edge.name.line:GetText() or ""
-		Check(said:find("^Off") ~= nil, "a place with no look: its card says Off (" .. said .. ")")
-		-- When: four buttons, a click picks it.
-		local pills = {}
-		for _, child in ipairs({ rows.Plate.when:GetParent():GetChildren() }) do
-			if rawget(child, "whenValue") then pills[#pills + 1] = child end
-		end
-		Check(#pills == 4, ("Nameplate's When: four buttons (%d)"):format(#pills))
+		rows.Edge.look:Refresh()
+		rows.Edge.range:Refresh()
+		Check(rows.Edge.look:GetText() == "None" and rows.Edge.range:GetText() == "-",
+			("a place with no look: None, its Range \"-\" (%s, %s)"):format(tostring(rows.Edge.look:GetText()),
+			tostring(rows.Edge.range:GetText())))
+		-- When: four buttons, a click picks it and closes.
+		Click(rows.Plate.when)
+		local pills = ns.rangePlaceWhens and ns.rangePlaceWhens.Plate or {}
+		Check(#pills == 4 and pop:IsShown(), ("Nameplate's When: four buttons in the popup (%d)"):format(#pills))
 		for _, pill in ipairs(pills) do
-			if pill.whenValue == "arrive" and pill:GetScript("OnClick") then pill:GetScript("OnClick")(pill) end
+			if pill.whenValue == "arrive" then Click(pill) end
 		end
-		Check(ns.db.rangePlaceWhenPlate == "arrive", "the Coming in button: Nameplate's When Coming into range ("
-			.. tostring(ns.db.rangePlaceWhenPlate) .. ")")
+		Check(ns.db.rangePlaceWhenPlate == "arrive" and not pop:IsShown(),
+			"the Coming in button: Nameplate's When Coming into range, closed (" .. tostring(ns.db.rangePlaceWhenPlate) .. ")")
 		ns.db.rangePlaceWhenPlate = nil
 		-- Range: Auto, Melee, then the bars' attacks, as buttons; a click picks one.
-		local strip = rows.Plate.range
-		strip:Refresh()
-		local buttons = rawget(strip, "buttons") or {}
+		Click(rows.Plate.range)
+		local strip = ns.rangePlaceSpells and ns.rangePlaceSpells.Plate
+		if strip then strip:Refresh() end
+		local buttons = strip and rawget(strip, "buttons") or {}
 		local first, second = buttons[1], buttons[2]
 		Check(first and first.entry and first.entry.value == "auto" and second and second.entry
 			and second.entry.value == "melee", "Nameplate's Range: Auto, then Melee, as buttons")
 		if second and second:GetScript("OnClick") then second:GetScript("OnClick")(second) end
 		Check(ns.db[ns.RangeHintSpellKey("Plate")] == "melee", "the Melee button: Nameplate checks melee range")
 		ns.db[ns.RangeHintSpellKey("Plate")] = nil
-		Check(rows.Click.range == nil and rows.Click.when == nil, "Click's editor: no Range, no When")
+		Check(rows.Click.range == nil and rows.Click.when == nil and ns.rangePlaceOpen("Click", "range") == nil,
+			"Click's row: no Range, no When, no popup for them")
+		Check(rows.Click.ring ~= nil and rows.Click.test ~= nil, "Click's row: its ring tick and its Test")
 		-- The Alerts tab off: every look off, as the page's switch.
 		local tabKey = "tabOn:" .. ns.RANGE_ALERTS_TABS .. ":1"
 		ns.db.handleRangeHint = true
@@ -1881,8 +1936,10 @@ do
 		Check(ns.RangeHintOn(), "the Alerts tab on: back")
 	end
 	ns.db.rangeLookArrowsArt = nil
-	ns.rangePlaceSelect("You")
-	Check(ns.rangeLookTests and #ns.rangeLookTests == 6, "a Test per row's looks")
+	if ns.rangePlaceClose then ns.rangePlaceClose() end
+	-- (One walk Test, Click's own: RangeLooks.Test takes no place, the audit.)
+	Check(ns.rangeLookTests and #ns.rangeLookTests == 2 and ns.rangeLookTests[2] == rows.Click.test,
+		"two Tests: the walk's, then Click's")
 	-- Each palette lit once its list has a look picked, as the kit test's
 	-- lookstyles clicks them (runs q80dc, qda23: greyed in game but Nameplate's).
 	ns.db.handleRangeHint = true

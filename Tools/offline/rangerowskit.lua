@@ -122,18 +122,33 @@ local function RealClick(self)
 	local fn = self:GetScript("OnClick")
 	if fn and (not self.IsEnabled or self:IsEnabled()) then fn(self, "LeftButton") end
 end
-for _, row in pairs(ns.rangePlaceRows or {}) do if row.name then row.name.Click = RealClick end end
-for _, list in pairs(ns.rangePlaceTiles or {}) do for _, tile in ipairs(list) do tile.Click = RealClick end end
-for _, test in ipairs(ns.rangeLookTests or {}) do test.Click = RealClick end
--- (The editors' When buttons and spell icons, since 2026-12-11: the icons made
--- at their first refresh, kept after, so made here first.)
-for _, row in pairs(ns.rangePlaceRows or {}) do
-	if row.range and row.range.Refresh then row.range:Refresh() end
-	for _, b in ipairs(row.range and rawget(row.range, "buttons") or {}) do b.Click = RealClick end
-	for _, child in ipairs(row.when and { row.when:GetParent():GetChildren() } or {}) do
-		if rawget(child, "whenValue") then child.Click = RealClick end
+-- (Since 2026-12-11's pickers: each row's pickers, and their popups' tiles,
+-- swatches, spell icons and When buttons, made on a popup's first open: each
+-- opened once here first, then closed.)
+ns.db.handleRangeHint = true
+for _, place in ipairs(ns.RANGE_PLACES or {}) do
+	for _, part in ipairs({ "look", "range", "when" }) do
+		if ns.rangePlaceOpen and ns.rangePlaceOpen(place, part) then
+			local strip = ns.rangePlaceSpells and ns.rangePlaceSpells[place]
+			if part == "range" and strip and strip.Refresh then strip:Refresh() end
+		end
+		if ns.rangePlaceClose then ns.rangePlaceClose() end
 	end
 end
+for _, row in pairs(ns.rangePlaceRows or {}) do
+	for _, part in ipairs({ "name", "look", "range", "when", "ring", "test" }) do
+		if row[part] then row[part].Click = RealClick end
+	end
+end
+for _, test in ipairs(ns.rangeLookTests or {}) do test.Click = RealClick end
+for _, list in pairs(ns.rangePlaceTiles or {}) do for _, tile in ipairs(list) do tile.Click = RealClick end end
+for _, byLook in pairs(ns.rangePlaceSwatches or {}) do
+	for _, list in pairs(byLook) do for _, swatch in ipairs(list) do swatch.Click = RealClick end end
+end
+for _, strip in pairs(ns.rangePlaceSpells or {}) do
+	for _, b in ipairs(rawget(strip, "buttons") or {}) do b.Click = RealClick end
+end
+for _, pills in pairs(ns.rangePlaceWhens or {}) do for _, pill in ipairs(pills) do pill.Click = RealClick end end
 
 local before = { handleRangeHint = ns.db.handleRangeHint, rangeLookYou = ns.db.rangeLookYou,
 	rangeLookPlate = ns.db.rangeLookPlate, whenPlate = ns.db.rangePlaceWhenPlate }
@@ -160,8 +175,11 @@ end
 -- sits (no layout) and the line fading out (the looks' drawing frame isn't
 -- run here), and the tiles' pictures (a stand-in texture keeps no file).
 -- Judged in game.
-local NOT_HERE = { "under its look buttons", "its Test under the ring tick", "Line None: the Test draws the ring alone",
-	"pictures drawn", "When buttons: words placed" }
+-- (Since 2026-12-11's pickers: search opening its popup waits for the page to
+-- show, which the stand-in's never does; the popup closing with its picker's
+-- tab is its OnUpdate asking IsVisible, which the stand-in answers without
+-- the parents.)
+local NOT_HERE = { "Line None: the Test draws the ring alone", "pictures drawn", "search: ", "closed by the Show in tab" }
 local missed = {}
 for _, line in ipairs(log or {}) do
 	if line:find("verdict FAIL") then

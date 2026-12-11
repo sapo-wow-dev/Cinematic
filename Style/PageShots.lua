@@ -270,7 +270,9 @@ local function Measure(canvas)
 				-- cut labels on Addons > Not running, none drawn, 2026-12-06.)
 				if words and Seen(frame, region) then
 					local wide = isButton and region:GetStringWidth() > frame:GetWidth() + 1
-					if wide or ns.Flag(region:IsTruncated()) then Add(cut, words) end
+					-- (cutByDesign: a text meant to end in "...", its whole words over
+					-- its tip: Range Vision's pickers, 2026-12-11.)
+					if not region.cutByDesign and (wide or ns.Flag(region:IsTruncated())) then Add(cut, words) end
 					local l, b, w, h = region:GetRect()
 					if l and w then l, b, w, h = l * fs, b * fs, w * fs, h * fs end
 					local inView = not (viewBottom and viewTop) or (l and b + h > viewBottom + 2 and b < viewTop - 2)
