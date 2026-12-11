@@ -520,3 +520,211 @@ ns.TestKit.Define({
 		end },
 	},
 })
+
+-- /cine debug prdlogin: the PRD's Keep up right after a login (the user's
+-- report 2026-12-11: on login the PRD stayed up out of combat, though its
+-- rows' Out of combat columns were Off; In combat Always, In Calm Timer
+-- < 100%). Suspects (code, Frames.lua ns.AfterFightCause): the Calm Timer
+-- window open at login - PLAYER_ALIVE at login setting resurrectRecovering
+-- (held till health AND mana are full), or a "health"/"fall"/"lifetap"
+-- stamp - so the In Calm Timer column (< 100%) keeps a not-full bar up.
+-- Ledger: Tools/tests/prd-login.md. One thing to do: log out and back in.
+-- Steps:
+--   1 setup   the rows as in the report (put back after), the logins
+--             recorded so far, now's reasons per PRD frame, then a Log out
+--             button; log back in on this character
+--   2 login   what the login did: every login-time event with its time and
+--             the Calm Timer's cause then; each PRD frame's Keep up answer
+--             and reasons at +0.5/+3/+10/+30 s; CineMode on, a shot.
+--             FAIL when a PRD row is kept up out of combat by the Calm
+--             Timer with no fight, fall or death before the login.
+-- Into CinematicDB.prdLoginTestLog. Dev copy only.
+local PRD_NAMES = { "PersonalResourceDisplayFrame", "CinematicPersonalResource", "CinematicPersonalPower",
+	"CinematicPersonalMana" }
+-- The report's rows: In combat Always, In Calm Timer < 100% (not full),
+-- Out of combat Off, columns unlinked; Fade to Off; Wait at pull on.
+local REPORT = {
+	prHealthPrd = 1, prHealthPrdCalm = 0.99, prHealthPrdAlways = 0,
+	prHealthPrdLinkCalm = false, prHealthPrdLinkAlways = false, prHealthPrdFade = 0,
+	prPowerPrd = 1, prPowerPrdCalm = 0.99, prPowerPrdAlways = 0,
+	prPowerPrdLinkCalm = false, prPowerPrdLinkAlways = false,
+	fightWaitPull = true,
+}
+local SNAP_AT = { 0.5, 3, 10, 30 }
+
+-- Every load's first 30 s, recorded from the file's load (before the kit's
+-- run picks up after the login, 2 s in): the events that can open the Calm
+-- Timer, with its cause at each. Rare events, 30 s only: next to no cost.
+-- (CinematicDB.prdLoginTrace: the last 4 loads.)
+local trace
+local function Now() return trace and ("+%.1f"):format(GetTime() - trace.loadAt) or "?" end
+local function Cause()
+	if not ns.AfterFightCause then return "no AfterFightCause" end
+	local ok, cause, ago = pcall(ns.AfterFightCause)
+	if not ok then return "error " .. tostring(cause) end
+	return tostring(cause) .. (ago and (" %.1fs ago"):format(ago) or "")
+end
+local function Num(value)
+	if issecretvalue and issecretvalue(value) then return "secret" end
+	return tostring(value)
+end
+local function Vitals()
+	return ("health %s/%s mana %s/%s power %s/%s dead %s combat %s fallCause %s calmTime %s"):format(
+		Num(UnitHealth("player")), Num(UnitHealthMax("player")), Num(UnitPower("player", 0)), Num(UnitPowerMax("player", 0)),
+		Num(UnitPower("player")), Num(UnitPowerMax("player")), Num(UnitIsDeadOrGhost("player")),
+		tostring(InCombatLockdown()), tostring(ns.lastFallDamageCause), tostring(ns.db and ns.db.calmTime))
+end
+-- Each PRD frame: its alpha, its Keep up answer now and the reasons.
+local function Frames()
+	local out = {}
+	local fighting = InCombatLockdown() or ns.Flag(UnitAffectingCombat("player"))
+	local afterFight = not fighting and ns.AfterFightCause ~= nil and ns.AfterFightCause() ~= nil
+	for _, name in ipairs(PRD_NAMES) do
+		for _, entry in ipairs(ns.managed or {}) do
+			if entry.name == name then
+				local ok, up = pcall(ns.KeepYourFrameUp, "prdWhenNotFull", entry, afterFight, fighting)
+				local why = {}
+				if ns.YourFrameWhy then
+					pcall(ns.YourFrameWhy, "prdWhenNotFull", entry, afterFight, fighting, function(status, text)
+						why[#why + 1] = tostring(status) .. ": " .. tostring(text)
+					end)
+				end
+				out[#out + 1] = ("%s [%s] alpha %s, kept up %s (afterFight %s) | %s"):format(name, tostring(entry.group),
+					Num(entry.alpha), ok and tostring(up) or ("error " .. tostring(up)), tostring(afterFight),
+					table.concat(why, " / "))
+			end
+		end
+	end
+	if #out == 0 then out[1] = "no PRD frame in ns.managed" end
+	return out
+end
+local function Add(text)
+	if not trace then return end
+	local lines = trace.lines
+	if #lines < 200 then lines[#lines + 1] = Now() .. " " .. text end
+end
+do
+	local recorder = CreateFrame("Frame")
+	for _, event in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_ALIVE", "PLAYER_UNGHOST", "PLAYER_DEAD",
+		"PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do
+		recorder:RegisterEvent(event)
+	end
+	recorder:RegisterUnitEvent("UNIT_HEALTH", "player")
+	recorder:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
+	local lastHealthCause
+	recorder:SetScript("OnEvent", function(self, event, a, b, c)
+		if not trace then
+			trace = { loadAt = GetTime(), at = date("%H:%M:%S"), lines = {} }
+		end
+		if event == "PLAYER_LOGIN" then
+			-- (Saved variables are in by now: kept from here.)
+			if not CinematicDB then return end
+			CinematicDB.prdLoginTrace = CinematicDB.prdLoginTrace or {}
+			local list = CinematicDB.prdLoginTrace
+			table.insert(list, 1, trace)
+			while #list > 4 do table.remove(list) end
+			for _, at in ipairs(SNAP_AT) do
+				C_Timer.After(at, function()
+					Add(("snapshot +%ss: calm cause %s; %s"):format(at, Cause(), Vitals()))
+					for _, line in ipairs(Frames()) do Add("  " .. line) end
+					if at == SNAP_AT[#SNAP_AT] then self:UnregisterAllEvents() end
+				end)
+			end
+		end
+		if event == "UNIT_HEALTH" then
+			-- (Only when the cause changes: health ticks are many.)
+			local cause = Cause()
+			if cause:match("^%a+") ~= lastHealthCause then
+				lastHealthCause = cause:match("^%a+")
+				Add(("UNIT_HEALTH: calm cause %s; %s"):format(cause, Vitals()))
+			end
+			return
+		end
+		if event == "UNIT_SPELLCAST_SUCCEEDED" then
+			Add(("cast %s: calm cause %s"):format(tostring(c), Cause()))
+			return
+		end
+		if event == "PLAYER_ENTERING_WORLD" then
+			Add(("PLAYER_ENTERING_WORLD login %s reload %s: calm cause %s; %s"):format(tostring(a), tostring(b), Cause(), Vitals()))
+			return
+		end
+		Add(("%s: calm cause %s; %s"):format(event, Cause(), Vitals()))
+	end)
+end
+
+local function LogTrace(r, entry, label)
+	r:Log(("%s: load at %s, %d lines"):format(label, tostring(entry.at), #entry.lines))
+	for _, line in ipairs(entry.lines) do r:Log("  " .. line) end
+end
+
+ns.TestKit.Define({
+	name = "prdlogin",
+	key = "prdLoginTest",
+	title = "PRD Keep up at login",
+	about = "the PRD's Keep up rows right after a login: Out of combat Off should leave it faded",
+	needs = "Log out and back in on the same character when the box asks",
+	gamepad = false,
+	settings = (function()
+		local keys = {}
+		for key in pairs(REPORT) do keys[#keys + 1] = key end
+		table.sort(keys)
+		return keys
+	end)(),
+	context = function()
+		return ("prdKeepUp %s, calmTime %s, class %s"):format(tostring(ns.db.prdKeepUp), tostring(ns.db.calmTime),
+			tostring(select(2, UnitClass("player"))))
+	end,
+	steps = {
+		{ key = "setup", title = "the report's rows, then log out and back in", run = function(r)
+			for key, value in pairs(REPORT) do r:Set(key, value) end
+			for i, entry in ipairs(CinematicDB.prdLoginTrace or {}) do
+				LogTrace(r, entry, ("load %d back"):format(i - 1))
+			end
+			r:Log(("now: calm cause %s; %s"):format(Cause(), Vitals()))
+			for _, line in ipairs(Frames()) do r:Log("  " .. line) end
+			r:WaitFor("Click Log out, then log back in on this character (the test picks up by itself)",
+				{ buttons = { { kind = "logout" } } })
+		end },
+		{ key = "login", title = "what the login did, the PRD in CineMode", run = function(r)
+			-- (The trace's 30 s snapshot: wait for it.)
+			local entry = CinematicDB.prdLoginTrace and CinematicDB.prdLoginTrace[1]
+			r:WaitFor("Hands off: recording the first 30 s after the login", { handsOff = true, seconds = 30,
+				check = function() return (not entry or GetTime() - entry.loadAt >= SNAP_AT[#SNAP_AT] + 1) and "done" end })
+			if not entry then return r:Fail("no login recorded (the recorder didn't run)") end
+			LogTrace(r, entry, "this login")
+			-- (The verdict: a PRD frame kept up in the first snapshots, out of
+			-- combat, with the Calm Timer open by no fight before it.)
+			local kept, cause
+			for _, line in ipairs(entry.lines) do
+				local c = line:match("^%S+ snapshot %+[%d.]+s: calm cause (%S+)")
+				if c then cause = c end
+				if line:find("kept up true") and cause and cause ~= "nil" and cause ~= "fight" then
+					kept = kept or ("%s (calm cause %s)"):format(line:match("^%S+%s+(%S+)") or "?", cause)
+				end
+			end
+			r:Verdict(not kept, kept and ("a PRD frame kept up after the login by the Calm Timer: " .. kept)
+				or "no PRD frame kept up by the Calm Timer after the login")
+			-- (CineMode on, the state the player plays in: the shot shows it.)
+			r.cineAllowed = true
+			if ns.IsCineModeOn and not ns.IsCineModeOn() and _G.Cinematic_ToggleCineMode then _G.Cinematic_ToggleCineMode() end
+			r:Sleep(2)
+			r:Log(("CineMode on, now: calm cause %s; %s"):format(Cause(), Vitals()))
+			local keptNow
+			for _, line in ipairs(Frames()) do
+				r:Log("  " .. line)
+				if line:find("kept up true") then keptNow = keptNow or line:match("^(%S+)") end
+			end
+			-- (In CineMode, out of combat, a minute and more from any fight:
+			-- the Out of combat column (Off) is what goes, nothing up. q4a39
+			-- had the power bar up here, at alpha 1, cause resurrect.)
+			-- (Cause() is text: "nil" when the window is shut. q492d checked
+			-- it against nil and failed a passing run.)
+			r:Verdict(Cause() == "nil" and not keptNow, ("CineMode on after the login: calm cause %s, kept up %s"):format(
+				Cause(), tostring(keptNow or "none")))
+			-- (No behind=: its panel shows even with the bar faded.)
+			r:Shot("CineMode on after the login: the PRD should be faded")
+			if ns.IsCineModeOn and ns.IsCineModeOn() and _G.Cinematic_ToggleCineMode then _G.Cinematic_ToggleCineMode() end
+			r.cineAllowed = nil
+		end },
+	},
+})

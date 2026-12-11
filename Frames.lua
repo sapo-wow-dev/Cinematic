@@ -6966,14 +6966,25 @@ local lastFallDamageAt = -math.huge
 -- "lifetap" or "health". Not a local: the file is near Lua's local cap.)
 
 -- Coming back to life does too, until health and power are full (however
--- long that takes).
+-- long that takes). Only after a death seen: dead or a ghost at a login,
+-- or PLAYER_DEAD since. (WoW Forever fires PLAYER_ALIVE at every fresh
+-- login, alive, not at a /reload: the Calm Timer opened at each login and
+-- kept the PRD up out of combat till your mana was full. Run q4a39,
+-- 2026-12-11, rule forever.events.player-alive-at-login.)
 local resurrectRecovering = false
 do
+	local died = false
 	local resurrectWatcher = ns.TimedFrame("Frames.lua")
 	resurrectWatcher:RegisterEvent("PLAYER_ALIVE") -- (also as you release to a ghost)
 	resurrectWatcher:RegisterEvent("PLAYER_UNGHOST")
-	resurrectWatcher:SetScript("OnEvent", function()
-		if not ns.Flag(UnitIsDeadOrGhost("player")) then
+	resurrectWatcher:RegisterEvent("PLAYER_DEAD")
+	resurrectWatcher:RegisterEvent("PLAYER_ENTERING_WORLD")
+	resurrectWatcher:SetScript("OnEvent", function(_, event)
+		local dead = ns.Flag(UnitIsDeadOrGhost("player"))
+		if event == "PLAYER_DEAD" or event == "PLAYER_ENTERING_WORLD" then
+			died = died or dead or false
+		elseif not dead and died then
+			died = false
 			resurrectRecovering = true
 		end
 	end)
@@ -8860,6 +8871,8 @@ do
 	vitalsWatcher:RegisterUnitEvent("UNIT_HEALTH", "player")
 	vitalsWatcher:RegisterUnitEvent("UNIT_POWER_UPDATE", "player")
 	vitalsWatcher:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
+	-- (Your max health at the last UNIT_HEALTH: a change of it isn't a fall.)
+	local lastMaxHealth
 	-- Spells of yours that cost health (any rank, by name): Life Tap, Health
 	-- Funnel. Casting one counts like fall damage, as where health is secret
 	-- the loss itself can't be seen. (In ns: Frames.lua is at the 200-local cap.)
@@ -8899,7 +8912,14 @@ do
 			return
 		end
 		if event == "UNIT_HEALTH" then
-			if ns.Flag(IsFalling()) or now - lastFallingAt <= FALL_LANDING_GRACE then
+			-- (Not when your max health changed: the login's own health
+			-- update (648 to 828 max, 1.5 s in) came while the game still
+			-- had you falling, and opened the Calm Timer. Run q4a39.)
+			-- (The first after a load counts as a change: nothing to compare.)
+			local maxNow = UnitHealthMax("player")
+			local maxChanged = not IsSecretValue(maxNow) and maxNow ~= lastMaxHealth
+			if not IsSecretValue(maxNow) then lastMaxHealth = maxNow end
+			if not maxChanged and (ns.Flag(IsFalling()) or now - lastFallingAt <= FALL_LANDING_GRACE) then
 				lastFallDamageAt, ns.lastFallDamageCause = now, "fall"
 			end
 			-- Where health can be read, any loss outside a fight counts too

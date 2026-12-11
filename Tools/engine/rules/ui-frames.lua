@@ -2230,4 +2230,18 @@ return {
     proof = "/cine debug screenfx 2 ids=123,175,234 try=1 (queue qc27e) and ids=233,234 try=1 color=2a6fd6 (q99f8): shots reviewed, errors +0",
     source = "Dev/ScreenEffectScout.lua, Atmosphere/ScreenEffects.lua",
   },
+  {
+    id = "forever.events.player-alive-at-login",
+    area = "ui",
+    clients = { "forever" },
+    api = { "PLAYER_ALIVE", "PLAYER_ENTERING_WORLD", "PLAYER_LOGIN", "UNIT_HEALTH", "IsFalling", "UnitHealthMax" },
+    when = "a fresh login (log out, back in), alive, out of a fight",
+    rule = "A fresh login fires PLAYER_LOGIN, then PLAYER_ENTERING_WORLD(true, false), then PLAYER_ALIVE, all at +0.0 s, with UnitIsDeadOrGhost false: PLAYER_ALIVE at a login is NOT a resurrection. A /reload fires PLAYER_LOGIN and PLAYER_ENTERING_WORLD(false, true) and no PLAYER_ALIVE (three reloads). About 1.5 s into the login the first UNIT_HEALTH came with max health going 648 to 828 (the login's own update, health secret), and the falling check (IsFalling or its landing grace) was true then: a fall-damage stamp on it is a false one.",
+    works = { "a resurrection counted only after PLAYER_DEAD or dead/ghost at PLAYER_ENTERING_WORLD", "a UNIT_HEALTH whose max health changed (or the first after a load) not counted as fall damage" },
+    fails = { "PLAYER_ALIVE with UnitIsDeadOrGhost false = came back to life" },
+    status = "tested",
+    tested = "2026-12-11",
+    proof = "/cine debug prdlogin, queue q4a39 (Forever 71346, level 14 warlock, Ironforge): this login's trace and three reloads' traces",
+    source = "Dev/PrdKillTest.lua (prdlogin's recorder), Frames.lua resurrectWatcher and vitalsWatcher, Tools/tests/prd-login.md",
+  },
 }

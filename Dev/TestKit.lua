@@ -901,6 +901,7 @@ end
 -- the player's click does through a secure button, so nothing is tainted:
 --   { kind = "editmode" }  opens Edit Mode (/editmode as a macro)
 --   { kind = "reload" }    /reload; the run picks up again at the next step
+--   { kind = "logout" }    /logout; picks up at the next step at the next login
 --   { kind = "targetself" } targets you (/target player; TargetUnit is protected)
 -- Secure buttons are made, shown and hidden out of fights only (protected).
 local BAR_Y, GAP = -78, 8
@@ -908,6 +909,9 @@ local holder, plain, secure = nil, {}, {}
 local SECURE = {
 	editmode = { label = "Open Edit Mode", macro = "/editmode" },
 	reload = { label = "Reload", macro = "/reload" },
+	-- (Log out: the run picks up at the next step when you log back in on
+	-- this character, as after a Reload. prdlogin, 2026-12-11.)
+	logout = { label = "Log out", macro = "/logout" },
 	targetself = { label = "Target yourself", macro = "/target player" },
 	-- (The gamepad gate's buttons: /console from a click on our secure
 	-- button turns the gamepad UI on, 0 blocked, the UI reloads by itself:
@@ -1194,7 +1198,7 @@ function Run:Buttons(extra)
 				if not results[1] then Say(run, "  its call failed: " .. tostring(results[2])) end
 				if run.waiting and run.waiting.answer then run.waiting.answer("button", mine.label, results) end
 			end
-		elseif mine.kind == "reload" then
+		elseif mine.kind == "reload" or mine.kind == "logout" then
 			mine.preClick = function() run:SaveResume() end
 		elseif mine.kind then
 			-- (An entry's own preClick runs too: a probe marks when it was clicked.)
