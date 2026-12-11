@@ -3791,11 +3791,19 @@ local function CheckHeldCVar(name)
 		ns.Log("cvar", ("%s changed to %s outside the addon: left as is (by %s)"):format(held.name, tostring(now), by))
 		-- (A hold that is one of our own settings, a Style page's "The game's" or a pick (the game's
 		-- nameplate settings: PlateHealthStyle.lua): that setting turns to The game's, so the next
-		-- login doesn't take the hold again over the player's change.)
+		-- login doesn't take the hold again over the player's change. Only a change made in the game's
+		-- own Settings window (its code, Blizzard_Settings_Shared / Blizzard_SettingsDefinitions_*, in
+		-- the stack): another addon, a /run, the console or other game code only let the hold go for
+		-- the session, as before b5bb7995 (any of them turned the pick to The game's for good). The
+		-- user, checkup 2026-12-11; fix card Tools/audits/2026-12-11-plate-holds-settings-only.md.)
 		local set = held.set
 		if set and set.onPlayerChange then
-			local ok, err = pcall(set.onPlayerChange, held.name, now)
-			if not ok then ns.Log("cvar", "a hold's player-change step failed: " .. tostring(err)) end
+			if ns.Stack(2, 40, 0):gsub("\\", "/"):find("AddOns/Blizzard_Settings", 1, true) then
+				local ok, err = pcall(set.onPlayerChange, held.name, now)
+				if not ok then ns.Log("cvar", "a hold's player-change step failed: " .. tostring(err)) end
+			else
+				ns.Log("cvar", ("%s: not the game's Settings window: ours let go for this session only"):format(held.name))
+			end
 		end
 	end
 end
