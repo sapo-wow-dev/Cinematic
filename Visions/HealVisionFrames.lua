@@ -877,19 +877,32 @@ end
 -- Returns its rule (as Rule has it: target, offline, dead, far, shown,
 -- health; "all" while the mouse fade shows everyone), the opacity it gives
 -- (nil: unreadable, a secret health curve) and whether CineMode holds this
--- frame (Free: Heal Vision leaves it alone then). Only while Inspect's card
--- is up, 4 times a second: two table lookups and a GetParent, no tables.
+-- frame or its member (Free: Heal Vision leaves it alone then). Only the
+-- frames it really fades (release audit, 2026-12-11: any child was claimed,
+-- so a debuff icon kept up by Keep auras read "hidden"): the member frame,
+-- a part (partOf), the outline, the ready check mark with Ready check
+-- unticked, or a child of a whole member that follows its alpha. Only while
+-- Inspect's card is up, 4 times a second: a few lookups, a GetParent and
+-- Rule (its distance and zone reads), no tables.
+local function Claims(frame, owner, member)
+	if frame == owner or partOf[frame] == owner or frame == member.outline then return true end
+	if frame == member.mark then return Setting("healVisionReadyCheck") == false end
+	if not member.whole then return false end -- (by parts: partOf has them all)
+	local ok, ignoring = pcall(frame.IsIgnoringParentAlpha, frame)
+	return not (frame.IsIgnoringParentAlpha and ok and (Secret(ignoring) or ignoring))
+end
 function ns.HealVisionWhy(frame)
 	if type(frame) ~= "table" then return nil end
-	local member = members[frame]
+	local owner, member = frame, members[frame]
 	if not member and frame.GetParent then
 		local ok, parent = pcall(frame.GetParent, frame)
-		member = ok and parent and members[parent]
+		if ok and parent then owner, member = parent, members[parent] end
 	end
-	if not member then return nil end
+	if not member or not Claims(frame, owner, member) then return nil end
 	local rule = "all"
 	if revealStep < STEPS and UnitExists(member.unit) then rule = Rule(member.unit, member.beside) end
-	return rule, Plain(member.alpha), not Free(frame)
+	local held = not Free(frame) or (member.whole and not Free(owner)) or false
+	return rule, Plain(member.alpha), held
 end
 
 local applyPending = false

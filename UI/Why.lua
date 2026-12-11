@@ -587,32 +587,44 @@ end
 -- ns.HealVisionWhy): its line, and the status as it really is (a player,
 -- 2026-12-11: Inspect said nothing of it on a member it had hidden). The
 -- status only ever goes down from CineMode's: Heal Vision fades, never shows.
-local HEAL_RULES = {
-	target = { "on", "Heal Vision shows it: it's your target" },
-	offline = { "block", "Heal Vision fades it: they're offline (Offline opacity)" },
-	dead = { "block", "Heal Vision fades it: they're dead (Dead opacity)" },
-	far = { "block", "Heal Vision fades it: they're far away (Far away opacity)" },
-	shown = { "on", "Heal Vision keeps it up: a tank" },
-	all = { "on", "Heal Vision shows everyone while the mouse is on the group's frames" },
-}
+-- (Each line a literal L[...] for Tools/translations.py, looked up as it's
+-- said (the language is picked after this file loads). Faded or not by the
+-- opacity it gives, not the rule: a slider at 100% fades nothing; release
+-- audit, 2026-12-11.)
 local function HealVisionWhy(entry, out, status)
 	if not ns.HealVisionWhy then return status end
 	local rule, alpha, held = ns.HealVisionWhy(entry.frame)
 	if not rule then return status end
+	local page = "Heal Vision"
 	if held then
-		Add(out, "off", L["Heal Vision leaves it to CineMode while CineMode fades it"], "Heal Vision")
+		Add(out, "off", L["Heal Vision leaves it to CineMode while CineMode fades it"], page)
 		return status
 	end
-	local line = HEAL_RULES[rule]
-	if line then
-		Add(out, line[1], L[line[2]], "Heal Vision")
+	local faded = alpha ~= nil and alpha < 1
+	local state = faded and "block" or "on"
+	if rule == "target" then
+		Add(out, "on", L["Heal Vision shows it: it's your target"], page)
+	elseif rule == "shown" then
+		Add(out, "on", L["Heal Vision keeps it up: a tank"], page)
+	elseif rule == "all" then
+		Add(out, "on", L["Heal Vision shows everyone while the mouse is on the group's frames"], page)
+	elseif rule == "offline" then
+		Add(out, state, faded and L["Heal Vision fades it: they're offline (Offline opacity)"]
+			or L["Heal Vision leaves it up: they're offline (Offline opacity at 100%)"], page)
+	elseif rule == "dead" then
+		Add(out, state, faded and L["Heal Vision fades it: they're dead (Dead opacity)"]
+			or L["Heal Vision leaves it up: they're dead (Dead opacity at 100%)"], page)
+	elseif rule == "far" then
+		Add(out, state, faded and L["Heal Vision fades it: they're far away (Far away opacity)"]
+			or L["Heal Vision leaves it up: they're far away (Far away opacity at 100%)"], page)
 	elseif alpha == nil then
-		Add(out, "on", L["Heal Vision shows it while they're hurt, hides it at full health (the game won't say " ..
-			"their health now)"], "Heal Vision")
+		-- luacheck: push ignore 631
+		Add(out, "on", L["Heal Vision shows it while they're hurt, hides it at full health (the game won't say their health now)"], page)
+		-- luacheck: pop
 	elseif alpha >= 1 then
-		Add(out, "on", L["Heal Vision shows it: they're hurt"], "Heal Vision")
+		Add(out, "on", L["Heal Vision shows it: they're hurt"], page)
 	else
-		Add(out, "block", L["Heal Vision hides it: they're at full health"], "Heal Vision")
+		Add(out, "block", L["Heal Vision hides it: they're at full health"], page)
 	end
 	if alpha == nil then
 		if rule == "health" and status == "shown" then return "game" end

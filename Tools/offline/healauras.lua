@@ -162,6 +162,11 @@ local function RunClient(client)
 		rule1 == "health" and alpha1 == 0 and held1 == false, ("%s %s %s"):format(tostring(rule1), tostring(alpha1),
 		tostring(held1)))
 	Check("Inspect: nothing said of a frame not its own", ns.HealVisionWhy(holder) == nil)
+	-- (A child of a whole member that ignores its alpha isn't faded: not claimed.)
+	local loose = CreateFrame("Frame", nil, members[1].frame)
+	loose.IsIgnoringParentAlpha = function() return true end
+	Check("Inspect: a child ignoring its member's alpha isn't Heal Vision's", ns.HealVisionWhy(loose) == nil)
+	Check("Inspect: a child following it is", ns.HealVisionWhy(members[1].frame.healthBar) == "health")
 	-- Inspect's card (no CineMode note here, as with CineMode resting): the
 	-- line, and the status hidden.
 	local okCard, _, status, reasons = pcall(ns.WhyExplainForTest,
@@ -196,6 +201,11 @@ local function RunClient(client)
 	Check("on: background at the curve's alpha", members[1].frame.background:GetAlpha() == 0,
 		members[1].frame.background:GetAlpha())
 	Check("on: debuff icon at full", members[1].icon:GetAlpha() == 1, members[1].icon:GetAlpha())
+	-- (Release audit 2026-12-11: Inspect claimed every child, so a debuff icon
+	-- kept up read "Heal Vision hides it".)
+	Check("Inspect: a kept-up debuff icon isn't Heal Vision's", ns.HealVisionWhy(members[1].icon) == nil,
+		tostring(ns.HealVisionWhy(members[1].icon)))
+	Check("Inspect: a faded part is", ns.HealVisionWhy(members[1].frame.background) == "health")
 	for key, value in pairs(saved) do db[key] = value[1] end
 	db.frameRules.healVision = rule
 	members[1].frame:SetAlpha(1)
