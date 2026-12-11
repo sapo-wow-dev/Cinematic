@@ -212,7 +212,11 @@ end
 
 -- noReload: the addon list set, no reload asked (the addon kit's test asks
 -- with its own Reload button, Dev/AddonKitTest.lua).
-function ns.SoloAddons(words, noReload)
+-- parts: { "Addon_Part", ... } to keep only these of the wanted addons'
+-- parts (a player's own pick, cfflicker 2026-12-10); the rest are left off,
+-- listed in soloAddons.partsOff so the login check doesn't call them split.
+-- A kept addon's dependency still comes.
+function ns.SoloAddons(words, noReload, parts)
 	local db = CinematicDB
 	local ReloadOrAsk = noReload and function() end or ns.ReloadOrAsk
 	if words == "" then
@@ -274,6 +278,19 @@ function ns.SoloAddons(words, noReload)
 		wanted[#wanted + 1] = name
 	end
 	local all = AddOns()
+	local only
+	if type(parts) == "table" then
+		only = {}
+		for _, part in ipairs(parts) do only[part] = true end
+	end
+	-- A wanted addon's part left out by the parts list.
+	local function LeftOut(partName)
+		if not only or only[partName] then return false end
+		for _, name in ipairs(wanted) do
+			if partName ~= name and Belongs(partName, name) then return true end
+		end
+		return false
+	end
 	-- Its parts (folders starting with its name) that were on, and what each
 	-- kept one needs to load (and the libraries it can use), all the way down.
 	-- An addon that was off itself brings every part of it: its parts were off
@@ -286,7 +303,9 @@ function ns.SoloAddons(words, noReload)
 			if each.name == name then wasOn = each.enabled end
 		end
 		for _, each in ipairs(all) do
-			if (each.enabled or not wasOn) and Belongs(each.name, name) then keep[each.name] = true end
+			if (each.enabled or not wasOn) and Belongs(each.name, name) and not LeftOut(each.name) then
+				keep[each.name] = true
+			end
 		end
 	end
 	local changed = true
@@ -306,7 +325,7 @@ function ns.SoloAddons(words, noReload)
 			-- without it Questie errored at load, 2026-11-25.)
 			if not IsLib(name) then
 				for _, each in ipairs(all) do
-					if not keep[each.name] and Belongs(each.name, name) then
+					if not keep[each.name] and Belongs(each.name, name) and not LeftOut(each.name) then
 						ns.Print(("solo: %s comes with %s (its part)"):format(each.name, name))
 						keep[each.name], changed = true, true
 					end
@@ -333,8 +352,15 @@ function ns.SoloAddons(words, noReload)
 	local kept = {}
 	for name in pairs(keep) do kept[#kept + 1] = name end
 	table.sort(kept)
+	local partsOff
+	for _, each in ipairs(all) do
+		if not keep[each.name] and LeftOut(each.name) then
+			partsOff = partsOff or {}
+			partsOff[each.name] = true
+		end
+	end
 	db.soloAddons = { keep = kept, turnedOff = turnedOff, turnedOn = turnedOn, at = date("%Y-%m-%d %H:%M"),
-		unconfirmed = #unconfirmed > 0 and unconfirmed or nil }
+		unconfirmed = #unconfirmed > 0 and unconfirmed or nil, partsOff = partsOff }
 	-- (This solo decides the list now: a solo off just before it, as the addon
 	-- kit does between its stages, no longer expects its list back at login.
 	-- Its "NOT BACK: Guidelime is still off" in run qcbb3 was this one turning
@@ -383,6 +409,8 @@ function ns.SoloCheck(solo, back)
 	if type(solo) == "table" then
 		for name in pairs(solo.turnedOff or {}) do
 			local part = byName[name]
+			-- (A part the solo's parts list left off on purpose isn't a split.)
+			if solo.partsOff and solo.partsOff[name] then part = nil end
 			for _, each in ipairs(all) do
 				if part and not part.enabled and each.loaded and each.name ~= name and not IsLib(each.name)
 					and Belongs(name, each.name) then

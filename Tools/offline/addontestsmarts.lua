@@ -25,6 +25,9 @@ local ns, wow = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc", 
 	A.EnableAddOn = function(name) local a = Find(name) if a then a.state = 2 end end
 	A.DisableAddOn = function(name) local a = Find(name) if a then a.state = 0 end end
 	A.SaveAddOns = function() end
+	-- (No dependencies: the stand-in answers a table, which solo would keep.)
+	A.GetAddOnDependencies = function() end
+	A.GetAddOnOptionalDependencies = function() end
 end)
 
 local fails = 0
@@ -159,6 +162,30 @@ Check("any login: an erroring addon with a part off is a SPLIT, fixed by turning
 	and table.concat(fix2.enable, ",") == "QuestieDB", table.concat(lines, " / "))
 entries[1] = nil
 Check("any login: no errors, nothing (a part off on purpose is left alone)", #ns.SoloCheck(nil, nil) == 0)
+-- Solo with a parts list (cfflicker, 2026-12-10: the player ran 5 of
+-- ControllerForever's 14 parts, run qed8e loaded all of ours): only the
+-- listed parts kept, the rest left off and not called a split after.
+local saved = {}
+for i, a in ipairs(addons) do saved[i] = a end
+for i = #addons, 1, -1 do addons[i] = nil end
+addons[1] = { name = "ControllerForever", state = 2, loaded = true }
+addons[2] = { name = "ControllerForever_Meter", state = 2, loaded = true }
+addons[3] = { name = "ControllerForever_Bags", state = 2, loaded = true }
+addons[4] = { name = "ControllerForever_Totems", state = 0, loaded = false }
+addons[5] = { name = "Auctionator", state = 2, loaded = true }
+CinematicDB.soloAddons, CinematicDB.soloBack = nil, nil
+ns.SoloAddons("ControllerForever", true, { "ControllerForever_Meter" })
+local cfSolo = CinematicDB.soloAddons or {}
+Check("solo parts: the listed part on, the others off, other addons off",
+	addons[1].state == 2 and addons[2].state == 2 and addons[3].state == 0 and addons[4].state == 0 and addons[5].state == 0,
+	("%d %d %d %d %d"):format(addons[1].state, addons[2].state, addons[3].state, addons[4].state, addons[5].state))
+Check("solo parts: the left-out parts are listed as partsOff", cfSolo.partsOff and cfSolo.partsOff.ControllerForever_Bags
+	and cfSolo.partsOff.ControllerForever_Totems and not cfSolo.partsOff.Auctionator, tostring(cfSolo.partsOff))
+addons[3].loaded, addons[5].loaded = false, false -- (after the reload)
+Check("solo parts: a part left off on purpose isn't a SPLIT", #ns.SoloCheck(cfSolo) == 0, table.concat(ns.SoloCheck(cfSolo), " / "))
+CinematicDB.soloAddons = nil
+for i = #addons, 1, -1 do addons[i] = nil end
+for i, a in ipairs(saved) do addons[i] = a end
 ns.DevErrorEntries = nil
 
 -- Row fades: while the rows run, both fades take ns.testFadeTime (0.2 s, not

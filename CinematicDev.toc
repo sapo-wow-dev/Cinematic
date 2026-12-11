@@ -444,6 +444,7 @@ Dev\SpellActivationOverlaySupportTest.lua
 Dev\ForeverImmersionSupportTest.lua
 Dev\TotalRP3SupportTest.lua
 Dev\AddonClashTest.lua
+Dev\ControllerForeverFlickerTest.lua
 Dev\AddonTest.lua
 Dev\EuiCooldownTest.lua
 Dev\BuffFadeTest.lua
