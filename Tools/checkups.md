@@ -224,3 +224,23 @@ Checks: prerelease re-run on b8dded56: 53 FAIL, of them 35 red only while other 
 - [finding open] 29f74bc2 (sim only): a small zoom ask isn't clamped to 1..39 in Tools/camera-sim/world.lua
 - [finding open] the Why Is It Showing? page's live list is searched as made (lines differ by when it was made); left out of lazysearch
 - still open, seen again: inert forever, lazyaudit, platematch, kitbatch8 favstars (Dev/FavStarsTest.lua:408), loadparts, perftest, simbench, simcalibrate, simcoverage, simgarbage, simturn, simturnchurn, talknames/fishingloop/camerapagesout matrices, other addons (7), touchpoints; fadecheap, framesdirty and 33 others red only while other sessions edited mid-run, pass alone
+
+## 2026-12-11 v2.1.51..8e048f13
+Read: 7 parts, +2641 -615 shipped lines; 15 commits + uncommitted (read point 8e048f13, on 5a57ca8b). Ended at the read point on the user's word ("commit what we have and move on"): what other sessions landed after it (8 commits by 11:10 then more, +2867 -186 at 10:20, still moving) is NOT read; /release reads it (since 8e048f13: changed).
+Checks: 21 FAIL on 8e048f13 (not re-run after the fixes); 17 open before (below), 4 new
+- [finding open] check stylebacklinks (both clients): Visions Style <-> Visions General no tab (5a57ca8b; another session's uncommitted All Visions work was changing it) -> settle with that work
+- [finding open] check styletabs (both): its checks pass (346/323) but it prints no PASS lines, so prerelease reads it as failed; Visions Style "one Style tab" fails on the uncommitted All Visions work -> print PASS lines
+- [finding open] check findrank: Atmosphere: Letterbox, Weather, Tint share a title (probably 5a57ca8b, not bisected) -> page titles
+- [finding open] check gameplate: "the stage the tabs' one height (274)" (probably 6801ad7d, not bisected) -> check or code
+- [flag decided: keep, tell in the release's commit text] Nameplate Style previews lost their Unit pick (6801ad7d); Quest Vision tabs renamed Dialogue / Quest Item Button, palette and gear icons gone, Combat Text its own icon (5a57ca8b); the frames follower looks every 0.25 s while Frames follow you is on (a3f7ad37)
+- [flag decided: meant and told] looks as Style tabs on their pages (5a57ca8b); PRD back to its own place (a3f7ad37); Breath tab (3bc77e4e 502adfbf); Heal Vision preview (8b4e7e08); Follow HUD rework; upgrade NEW ON lowBreath* sub-switches (the Breath tab over them)
+- [flag ask] Head sway: the user chose to leave it out of the release, but another session committed it (dc968005, 00d75f0e): revert or gate before /release
+- [flag ask] 9dcde1e9 Breath tab on for new installs; What's new still says "Right-click the tab to turn it on" (true for existing players only)
+- [flag ask] upgrade check: "5 dropped settings" not identified (its detail file was overwritten by a later run)
+- [finding fixed 04c44995] Breath Vision compared the timer name before checking it was secret (BreathVision.lua:444)
+- [finding fixed 3ace1151] Heal Vision's page preview ticked from a raw OnUpdate, a bad setting erroring every tick
+- [finding fixed c82cf552] a held Style preview set the page back to its length at the lift (02a0071f)
+- [finding fixed a2a01b2b] the merged Style tab greyed and right-clicked by its first look (Quest Vision); Unit Frames was right already (cast looks under Unit Style)
+- [finding fixed 319bf221] What's new: Style > General > Pages
+- [finding open] nits: Range page's Test button raw OnUpdate (Options.lua:19849, dev-only page); Range LookSet repaints twice; BreathVision.lua:582 a string a frame on its Style preview; Forever effects 175/234 now draw for any custom Vitals theme (ScreenEffects.lua:204); the Style tab's "All styles" link not kept over a page's off card (StylePages.lua:877); HealVisionFrames.lua's second preview (Tick) also a raw OnUpdate (another session's, uncommitted at the time)
+- still open, seen again: inert forever, platematch, kitbatch8 favstars, loadparts, perftest, simbench, simcalibrate, simcoverage, simgarbage, simturn, simturnchurn, talknames/fishingloop/camerapagesout matrices (368 FAIL of 630 in all), other addons (7), touchpoints (503, was 419)
