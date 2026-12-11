@@ -121,6 +121,41 @@ do
 	for _, each in ipairs(ns.CONFLICTS) do if each.addon then one = one + 1 end end
 	Check("window: one row reads \"1 thing\"", okShow and shown and (one ~= 1 or (text:find("1 thing ", 1, true)
 		and not text:find("things", 1, true))), not okShow and shown or (one .. " row(s): " .. text))
+	-- (It pops up at login over the game: it names Cinematic, user 2026-12-10.)
+	local brand = win and win.brand and win.brand.GetText and win.brand:GetText()
+	Check("window: says Cinematic on it", brand == "Cinematic", tostring(brand))
+	-- (Only Cinematic is gold; the title under it white, the user 2026-12-10.)
+	local function Rgb(s)
+		if not (s and s.GetTextColor) then return end
+		local r, g, b = s:GetTextColor()
+		return r and ("%.2f %.2f %.2f"):format(r, g, b)
+	end
+	local brandRgb, titleRgb = Rgb(win and win.brand), Rgb(win and win.title)
+	-- (The stand-in may say white whatever was set: tell colors only where it sticks.)
+	local swatch = win and win.CreateFontString and win:CreateFontString()
+	if swatch and swatch.SetTextColor then pcall(swatch.SetTextColor, swatch, 0.25, 0.5, 0.75) end
+	if Rgb(swatch) ~= "0.25 0.50 0.75" then brandRgb = nil end
+	if brandRgb and titleRgb then
+		Check("window: Cinematic gold, the title under it white", brandRgb == "1.00 0.82 0.00"
+			and titleRgb == "1.00 1.00 1.00", brandRgb .. " / " .. titleRgb)
+	else
+		print("SKIP window: colors (no text colors offline)")
+	end
+	-- (In the welcome window's title font: bigger than our own title.)
+	-- (GetFont's size is its 2nd value: an "a and b:GetFont()" keeps only the 1st.)
+	local brandSize, titleSize
+	if win and win.brand and win.brand.GetFont then brandSize = select(2, win.brand:GetFont()) end
+	if win and win.title and win.title.GetFont then titleSize = select(2, win.title:GetFont()) end
+	-- (The shared stand-in's GetFont always says 12, whatever SetFont set:
+	-- the size can be told only where SetFont sticks.)
+	local probe = win and win.CreateFontString and win:CreateFontString()
+	local sticks = probe and probe.SetFont and (pcall(probe.SetFont, probe, "Fonts\\FRIZQT__.TTF", 31))
+		and select(2, probe:GetFont()) == 31
+	if brandSize and titleSize and sticks then
+		Check("window: Cinematic as big as the welcome's title", brandSize > titleSize, brandSize .. " vs " .. titleSize)
+	else
+		print("SKIP window: Cinematic's size (no fonts offline)")
+	end
 	if win then win:Hide() end
 end
 Check("found: one chat line naming both", #printed == 1 and printed[1]:find("OtherFader", 1, true)
