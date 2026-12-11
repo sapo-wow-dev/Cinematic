@@ -403,6 +403,33 @@ def add(path, test, args, session, note, known=None, needs="", catalog=None, cli
     return new, len(entries)
 
 
+def syntax_problem():
+    """A changed .lua file in the checkout that doesn't parse (luacheck's E0 codes): the game would stop loading the
+    addon at that file, and every test fails at login. q3370 (2026-12-11) ran on another session's half-saved
+    Options.lua: 0/3, a wasted run. Only the changed files, so it takes a second or two; None if luacheck or git
+    isn't there."""
+    import shutil
+    import subprocess
+    exe = shutil.which("luacheck") or os.path.join(os.path.expanduser("~"), "bin", "luacheck.exe")
+    if not os.path.exists(exe):
+        return None
+    try:
+        out = subprocess.run(["git", "diff", "--name-only", "HEAD", "--", "*.lua"], cwd=ROOT, capture_output=True,
+                             text=True, timeout=30).stdout.split()
+        files = [f for f in out if os.path.exists(os.path.join(ROOT, f))]
+        if not files:
+            return None
+        res = subprocess.run([exe, "--codes", "--no-color"] + files, cwd=ROOT, capture_output=True, text=True,
+                             timeout=120).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    broken = [line.strip() for line in res.splitlines() if re.search(r"\(E0\d\d\)", line)]
+    if broken:
+        return ("a changed file doesn't parse (another session saving it halfway?): " + "; ".join(broken[:3]) +
+                ". Wait for it, then queue again.")
+    return None
+
+
 def remove(path, ids=(), session=None, catalog=None):
     with Lock(path):
         entries = read(path)
@@ -1162,6 +1189,10 @@ def main():
         why = needs_problem(o.needs)
         if why:
             print("testqueue: not queued, a hands-off --needs: " + why)
+            return 1
+        why = syntax_problem()
+        if why:
+            print("testqueue: not queued, " + why)
             return 1
         fixed, bad = step_words(info.get("steps") or [], o.args, o.test)
         if bad:

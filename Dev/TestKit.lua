@@ -604,6 +604,7 @@ function Run:Fields(label, readers)
 end
 
 -- A setting changed for the run: its value before saved in the undo first.
+local refreshQueued -- (one Settings refresh a frame, however many sets)
 function Run:Set(key, value)
 	local undo = CinematicDB[UndoKey(self.def)]
 	undo.settings = undo.settings or {}
@@ -613,6 +614,17 @@ function Run:Set(key, value)
 	end
 	ns.db[key] = value
 	if ns.BumpSettings then ns.BumpSettings() end -- (every ns.SettingsGate asks again: Core.lua)
+	-- (Settings open: its controls read again, once, the next frame, as a
+	-- player coming back to the page sees them. q7d6c set a card's own
+	-- Letterbox scale with the Events tab open and read its row's chip
+	-- stale: a wasted run, the post-mortem 2026-12-11.)
+	if not refreshQueued and SettingsPanel and SettingsPanel:IsShown() and ns.lowHealthKit and ns.lowHealthKit.Refresh then
+		refreshQueued = true
+		C_Timer.After(0, function()
+			refreshQueued = false
+			ns.lowHealthKit.Refresh()
+		end)
+	end
 	Say(self, ("  set %s = %s"):format(key, Shown(value)))
 end
 
