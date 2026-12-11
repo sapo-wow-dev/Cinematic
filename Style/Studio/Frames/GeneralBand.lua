@@ -75,11 +75,13 @@ ns.StyleFrame("general", {
 					{ "game", L["The game's"] }, { "square", L["Square"] }, { "round", L["Round"] } },
 					{ default = FieldReset, tip = L["The shape of the action buttons."] }),
 				-- (The game's own nameplate Style, retail's Options > Nameplates: held while
-				-- one's picked, PlateHealthStyle.lua. Only where the client has it.)
+				-- one's picked, PlateHealthStyle.lua. Only where the client has it. The styles this
+				-- client's own Options offer, in its words: audit 2026-12-10.)
 				R.Drop("stylePlate", L["Nameplate style"], function()
 					local list = { { value = "game", text = L["The game's"], tip = L["Whatever the game's own Options have."] } }
-					for i, name in ipairs(ns.GamePlateStyles and ns.GamePlateStyles() or {}) do
-						list[#list + 1] = { value = i - 1, text = L[name] }
+					local db = ns.GetDB and ns.GetDB() or ns.db
+					for _, choice in ipairs(ns.GamePlateStyleChoices and ns.GamePlateStyleChoices(db and db.stylePlate) or {}) do
+						list[#list + 1] = choice
 					end
 					return list
 				end, { tip = L["The size and shape of the game's nameplates."],

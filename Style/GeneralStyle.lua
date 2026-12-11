@@ -759,7 +759,7 @@ function ns.CreateStyleThemesPanel(kit)
 	if styles then
 		rows.Dropdown(L["Nameplate style:"], "stylePlate", function()
 			local list = { { value = "game", text = L["The game's"], tip = L["Whatever the game's own Options have."] } }
-			for i, name in ipairs(styles) do list[#list + 1] = { value = i - 1, text = L[name] } end
+			for _, choice in ipairs(ns.GamePlateStyleChoices(ns.db and ns.db.stylePlate) or {}) do list[#list + 1] = choice end
 			return list
 		end, L["The size and shape of the game's nameplates."])
 	end

@@ -26,6 +26,38 @@ function ns.GamePlateStyles()
 	local ok, value = pcall(GetCVar, "nameplateStyle")
 	if ok and STYLE_NAMES[(tonumber(value) or -1) + 1] then return STYLE_NAMES end
 end
+-- The styles this client's own Options offer, in its order and its words: { { value =, text = } }
+-- (Blizzard_SettingsDefinitions_Frame's NameplatesOverrides: Forever's is Thin, Modern, Block and Cast
+-- Focus, retail's all six but Classic). Our fixed list offered Forever two its menu doesn't (Clean
+-- Health, Legacy Red: audit 2026-12-10). Its own list where that can't be read. A pick of the old list
+-- this client doesn't offer stays, named as before (keep: the value saved). Made on each menu open.
+function ns.GamePlateStyleChoices(keep)
+	if not ns.GamePlateStyles() then return nil end
+	local list, seen = {}, {}
+	local overrides = _G.NameplatesOverrides
+	local ok, data = pcall(function() return overrides.GetNameplateStyleOptions() end)
+	if ok and type(data) == "table" then
+		for _, entry in ipairs(data) do
+			local value, text = tonumber(entry.value), entry.text or entry.label
+			if value and type(text) == "string" and not seen[value] then
+				seen[value] = true
+				list[#list + 1] = { value = value, text = text }
+			end
+		end
+	end
+	if #list == 0 then
+		for i, name in ipairs(STYLE_NAMES) do
+			seen[i - 1] = true
+			list[#list + 1] = { value = i - 1, text = ns.L[name] }
+		end
+	end
+	keep = tonumber(keep)
+	if keep and not seen[keep] and STYLE_NAMES[keep + 1] then
+		list[#list + 1] = { value = keep, text = ns.L[STYLE_NAMES[keep + 1]] }
+	end
+	return list
+end
+
 
 local function HoldPlateStyle()
 	local db = ns.db

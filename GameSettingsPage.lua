@@ -120,9 +120,10 @@ local function Shown(cvar, value)
 	end
 	value = tostring(value)
 	if cvar == "nameplateStyle" then
-		local names = ns.GamePlateStyles and ns.GamePlateStyles()
-		local name = names and names[(tonumber(value) or -1) + 1]
-		if name then return name end
+		-- (The client's own names for its styles: PlateHealthStyle.lua.)
+		for _, choice in ipairs(ns.GamePlateStyleChoices and ns.GamePlateStyleChoices(value) or {}) do
+			if choice.value == tonumber(value) then return choice.text end
+		end
 	elseif value == "0" then
 		return L["Off"]
 	elseif value == "1" then
@@ -541,8 +542,9 @@ function ns.CreateGameSettingsPage(kit)
 			style:SetWidth(110)
 			style.searchSkip, style.noSettingId = true, true
 			style:SetupMenu(function(_, root)
-				for at, name in ipairs(ns.GamePlateStyles and ns.GamePlateStyles() or {}) do
-					local value = tostring(at - 1)
+				for _, choice in ipairs(ns.GamePlateStyleChoices
+					and ns.GamePlateStyleChoices(line.row and line.row.yours) or {}) do
+					local value, name = tostring(choice.value), choice.text
 					root:CreateRadio(name, function() return line.row and Same(line.row.yours, value) end, function()
 						if line.row then SetYours(line.row, value) end
 						Refresh()
