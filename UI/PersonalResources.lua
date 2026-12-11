@@ -1118,12 +1118,12 @@ function ns.CreatePersonalResourcesPanel(kit)
 	-- (/cine find on a row: its icon picked first, Options.lua's ShowMatch.
 	-- /cine find prHealthPrd left the PRD's grid hidden under the Unit
 	-- Frames icon: Tools/offline/findcheck.lua's sweep, 2026-12-10.)
-	unitGrid.openSection = function() ns.ShowHubPage("Personal Resources") end
+	unitGrid.openSection = function() if ns.ShowHubPage then ns.ShowHubPage("Personal Resources") end end
 	unitGrid.openWhenHidden = true
 	if #prdRows > 0 then
 		prdGrid = BuildGrid(prdRows)
 		prdGrid:Hide()
-		prdGrid.openSection = function() ns.ShowHubPage("PRD Keep Up") end
+		prdGrid.openSection = function() if ns.ShowHubPage then ns.ShowHubPage("PRD Keep Up") end end
 		prdGrid.openWhenHidden = true
 	end
 	holder:SetHeight(unitGrid:GetHeight())
@@ -1175,7 +1175,7 @@ function ns.CreatePersonalResourcesPanel(kit)
 				prdParts[#prdParts + 1] = object
 				object:Hide()
 				-- (Search finding it from the Unit Frames icon: the PRD's picked.)
-				object.openSection = function() ns.ShowHubPage("PRD Keep Up") end
+				object.openSection = function() if ns.ShowHubPage then ns.ShowHubPage("PRD Keep Up") end end
 			end
 		end
 	end
