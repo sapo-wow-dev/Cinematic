@@ -761,35 +761,10 @@ local placingRolls = false
 -- up over the bars (runs q7da5, qd4b7, Tools/tests/roll-spot.md). Then, never
 -- dropped anywhere, they go just above the bars: their bottom ROLLS_LIFT over
 -- the highest of these, shown, in UIParent's units (the game's own margin).
-local ROLLS_LIFT = 15
-local BOTTOM_BARS = { "MainActionBar", "MainMenuBar", "MultiBarBottomLeft", "MultiBarBottomRight" }
--- Only bars under the rolls count (checkup 2026-12-10, card
--- Tools/audits/2026-12-10-rolls-lift-bars-under.md): their bottom in the
--- screen's lower half, and across from the holder. A bar moved to the top or
--- up a side isn't under them: counted, it lifted the rolls off the screen.
-local function Across(bar, left, right)
-	if not (left and right and bar.GetLeft) then return true end
-	local toUI = ToUI(bar)
-	local barLeft, barRight = Number(bar:GetLeft()), Number(bar:GetRight())
-	if not (barLeft and barRight) then return true end
-	return barLeft * toUI < right and barRight * toUI > left
-end
-local function BottomBarsTop(left, right, screenHeight)
-	local top
-	for _, name in ipairs(BOTTOM_BARS) do
-		local bar = _G[name]
-		if type(bar) == "table" and bar.GetTop and ns.Flag(bar:IsVisible()) then
-			local toUI = ToUI(bar)
-			local barTop = Number(bar:GetTop())
-			local barBottom = bar.GetBottom and Number(bar:GetBottom())
-			if barTop and (not barBottom or barBottom * toUI < screenHeight / 2) and Across(bar, left, right) then
-				barTop = barTop * toUI
-				top = top and math.max(top, barTop) or barTop
-			end
-		end
-	end
-	return top
-end
+-- Which bars count (shown, under the rolls, across from them) is the shared
+-- rule, ns.BottomBarsTop (AddonSupport.lua; card
+-- Tools/audits/2026-12-10-windows-clear-bars.md): one for every window.
+local ROLLS_LIFT = ns.BARS_GAP or 15
 
 -- The holder's bottom as the game placed it (UIParent's units), or nil.
 local function RollsBottom(box)
@@ -816,26 +791,34 @@ local function PlaceRolls()
 		if not screenHeight then return end
 		local left, right = Number(box.GetLeft and box:GetLeft()), Number(box.GetRight and box:GetRight())
 		left, right = left and left * toUI, right and right * toUI
-		local barsTop, bottom = BottomBarsTop(left, right, screenHeight), RollsBottom(box)
-		if not (barsTop and bottom) then
+		-- (Roll Vision's panels under them or beside them, any Popup location
+		-- that follows the game's frames: they clear the bars too, so the bars
+		-- under them count as well. A player's shot: bars unmoved, the game's
+		-- frames just above them, ours hanging over the bars. Cards
+		-- Tools/audits/2026-12-10-rolls-lift-roll-vision.md and
+		-- 2026-12-10-windows-clear-bars.md.)
+		local panel, panelLeft, panelRight
+		if ns.RollPanelBottom then panel, panelLeft, panelRight = ns.RollPanelBottom() end
+		if panel and left and right and panelLeft and panelRight then
+			left, right = math.min(left, panelLeft), math.max(right, panelRight)
+		end
+		-- (No bars under them, the bars at the top or up a side: the screen's
+		-- bottom is the floor, no margin, so our panels don't hang off it.)
+		local barsTop, bottom = ns.BottomBarsTop(left, right), RollsBottom(box)
+		if not bottom then
 			return
 		end
-		-- (Roll Vision's panels under them, Popup location Down: they clear the
-		-- bars too. A player's shot: bars unmoved, the game's frames just above
-		-- them, ours hanging over the bars. Card
-		-- Tools/audits/2026-12-10-rolls-lift-roll-vision.md.)
-		local panel = ns.RollPanelBottom and ns.RollPanelBottom()
 		local lowest = panel and panel < bottom and panel or bottom
-		if lowest >= barsTop then
+		if lowest >= (barsTop or 0) then
 			return
 		end
-		local target = barsTop + ROLLS_LIFT + (bottom - lowest)
+		local target = (barsTop and barsTop + ROLLS_LIFT or 0) + (bottom - lowest)
 		-- (Never past the screen's top: then the game's frames alone clear the
 		-- bars, else the game's spot.)
 		local height = (Number(box:GetHeight()) or 0) * toUI
 		if target + height > screenHeight then
-			target = barsTop + ROLLS_LIFT
-			if bottom >= barsTop or target + height > screenHeight then
+			target = barsTop and barsTop + ROLLS_LIFT or 0
+			if bottom >= (barsTop or 0) or target + height > screenHeight then
 				return
 			end
 		end

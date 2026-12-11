@@ -17,6 +17,14 @@
 --   3 vision Drag windows off, Popup location Down: the container shown with
 --            Roll Vision's test drops under it; our panel's bottom against
 --            the bars' top (PASS: clear of them); both closed again
+--   4 beside Popup location Right, then Left: the same, our panels beside the
+--            game's frames (272 tall, tops level): clear of the bars under
+--            them and on the screen (card 2026-12-10-windows-clear-bars)
+--   5 speech the speech-from-behind Move box and the lowest its lines sink
+--            to, against the bars under them (never dropped: the rule)
+--   6 bars   Q9/Q10: every bottom bar the shared rule reads (shown, edges,
+--            counted under the rolls or not), and the lifted holder against
+--            the extra action button, the alt power bar and the talking head
 -- A real roll isn't needed: the game lays the container out as it shows,
 -- rolls or not. Into CinematicDB.rollSpotTestLog. Dev copy only.
 local _, ns = ...
@@ -84,6 +92,72 @@ local function BarsTop()
 		end
 	end
 	return top
+end
+
+local function R(v) return tostring(Round(v)) end
+
+-- Every bar the shared rule (ns.BottomBarsTop, AddonSupport.lua) reads, and
+-- the game's frames over the bars the lifted rolls could cover (Q10).
+local RULE_BARS = { "MainActionBar", "MainMenuBar", "MultiBarBottomLeft", "MultiBarBottomRight", "OverrideActionBar",
+	"StanceBar", "PetActionBar", "PossessActionBar", "StanceBarFrame", "PetActionBarFrame" }
+local OVER_BARS = { "ExtraAbilityContainer", "ExtraActionBarFrame", "PlayerPowerBarAlt", "UIWidgetPowerBarContainerFrame",
+	"TalkingHeadFrame" }
+
+-- A frame's rect in UIParent's units (left, right, bottom, top), or nil.
+local function Rect(frame)
+	if type(frame) ~= "table" or not frame.GetLeft then return nil end
+	local l, r, b, t = frame:GetLeft(), frame:GetRight(), frame:GetBottom(), frame:GetTop()
+	if type(l) ~= "number" or type(r) ~= "number" or type(b) ~= "number" or type(t) ~= "number" then return nil end
+	local s = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
+	return l * s, r * s, b * s, t * s
+end
+local function RectText(frame)
+	local l, r, b, t = Rect(frame)
+	return l and ("%s-%s x %s-%s"):format(R(l), R(r), R(b), R(t)) or "no rect"
+end
+
+-- The highest top of a shown bottom bar (its bottom in the lower half) across
+-- left..right, measured here apart from the rule: nil with none.
+local function BarsTopUnder(left, right)
+	local top
+	local middle = UIParent:GetHeight() / 2
+	for _, name in ipairs(RULE_BARS) do
+		local bar = _G[name]
+		if type(bar) == "table" and bar.IsVisible and ns.Flag(bar:IsVisible()) then
+			local l, r, b, t = Rect(bar)
+			if l and b < middle and l < right and r > left then top = math.max(top or t, t) end
+		end
+	end
+	return top
+end
+
+-- Our panels (Roll Vision's test drops) by the game's holder at a Popup
+-- location, Drag windows off: clear of the bars under them, on the screen.
+local function PanelsAt(r, place)
+	local box = GroupLootContainer
+	r:Set("dragPanels", false)
+	r:Set("rollPlace", place)
+	box:Show()
+	ns.TestRollWindow(true)
+	r:Sleep(0.6) -- (our panel follows the holder a frame later, then the lift)
+	local window = _G.CinematicRolls
+	local l, rr, b, t = Rect(window)
+	local barsTop = l and BarsTopUnder(l, rr)
+	r:Fields(place, {
+		window = function() return RectText(window) end,
+		holder = function() return RectText(box) end,
+		barsTopUnder = function() return Round(barsTop) end,
+		panelBottom = function() return Round((ns.RollPanelBottom())) end,
+		screen = function() return Round(UIParent:GetHeight()) end,
+	})
+	r:Shot("Roll Vision's panels, Popup location " .. place)
+	if ns.CloseRollWindow then ns.CloseRollWindow() end
+	box:Hide()
+	if not l then return r:Fail(place .. ": no rect for our panels") end
+	local roomy = (barsTop or 0) + 15 + (t - b) + 8 < UIParent:GetHeight()
+	r:Verdict(b >= -0.5 and t <= UIParent:GetHeight() + 0.5, ("%s: on the screen (%s-%s)"):format(place, R(b), R(t)))
+	r:Verdict(not roomy or not barsTop or b >= barsTop - 0.5,
+		("%s: our panels' bottom %s, the bars' top under them %s (room: %s)"):format(place, R(b), R(barsTop), tostring(roomy)))
 end
 
 ns.TestKit.Define({
@@ -288,6 +362,91 @@ ns.TestKit.Define({
 			r:Verdict(not roomy or windowBottom >= barsTop - 0.5,
 				("our panel's bottom %s, the bars' top %s (at or above wanted; room under the screen's top: %s)"):format(
 					tostring(Round(windowBottom)), tostring(Round(barsTop)), tostring(roomy)))
+		end },
+		-- (Card Tools/audits/2026-12-10-windows-clear-bars.md: Right and Left
+		-- reached the bars, read from code and the sweep
+		-- Tools/offline/windowsclearbars.lua; here, in game.)
+		{ key = "beside", title = "Roll Vision's panels beside the rolls", handsOff = true,
+			run = function(r)
+			local box = GroupLootContainer
+			if not box then return r:Skip("no GroupLootContainer on this client") end
+			if not (ns.TestRollWindow and ns.RollPanelBottom) then
+				return r:Skip("Roll Vision isn't loaded (loadVisions)")
+			end
+			if InCombatLockdown() then
+				r:WaitFor("Waiting for the fight to end (hands off)", { handsOff = true, check = function() return not InCombatLockdown() end })
+			end
+			if ns.Flag(box:IsShown()) then
+				return r:Skip("a roll is up: not touching the game's roll frames")
+			end
+			PanelsAt(r, "right")
+			PanelsAt(r, "left")
+		end },
+		{ key = "speech", title = "the speech box and its sinking lines", handsOff = true,
+			run = function(r)
+			if not ns.SpeechBehindSpot then return r:Skip("no speech from behind (UI/Speech.lua)") end
+			local db = ns.db or {}
+			if db.speechBehindX and db.speechBehindY then
+				r:Log("the Move box was dropped: the player's spot, not the rule's")
+			end
+			local left, bottom, width, height, floor = ns.SpeechBehindSpot()
+			if type(left) ~= "number" then return r:Fail("no spot") end
+			local barsTop = BarsTopUnder(left, left + width)
+			r:Fields("speech", {
+				box = function() return ("%s-%s x %s-%s"):format(R(left), R(left + width), R(bottom), R(bottom + height)) end,
+				sinkFloor = function() return Round(floor) end,
+				chat = function() return RectText(_G.ChatFrame1) end,
+				barsTopUnder = function() return Round(barsTop) end,
+			})
+			if db.speechBehindX and db.speechBehindY then return end
+			r:Verdict(not barsTop or bottom >= barsTop - 0.5, ("the box's bottom %s, the bars' top under it %s"):format(R(bottom), R(barsTop)))
+			r:Verdict(not barsTop or (floor or 0) >= barsTop - 0.5, ("the lines sink no lower than %s, the bars' top %s"):format(R(floor), R(barsTop)))
+		end },
+		-- Q9: the real bars' edges as the rule reads them (counted: shown,
+		-- bottom in the lower half, across from the holder). Q10: the lifted
+		-- holder against the game's frames stacked over the bars.
+		{ key = "bars", title = "the bars the rule reads, and the frames over them", handsOff = true,
+			run = function(r)
+			local box = GroupLootContainer
+			if not box then return r:Skip("no GroupLootContainer on this client") end
+			if InCombatLockdown() then
+				r:WaitFor("Waiting for the fight to end (hands off)", { handsOff = true, check = function() return not InCombatLockdown() end })
+			end
+			if ns.Flag(box:IsShown()) then
+				return r:Skip("a roll is up: not touching the game's roll frames")
+			end
+			r:Set("dragPanels", false)
+			box:Show()
+			r:Sleep(0.5)
+			local hl, hr, hb, ht = Rect(box)
+			r:Log(("holder %s; rule's bars' top under it %s; measured here %s"):format(RectText(box),
+				tostring(Round(ns.BottomBarsTop and hl and ns.BottomBarsTop(hl, hr))), tostring(Round(hl and BarsTopUnder(hl, hr)))))
+			local middle = UIParent:GetHeight() / 2
+			for _, name in ipairs(RULE_BARS) do
+				local bar = _G[name]
+				if type(bar) == "table" and bar.IsVisible then
+					local l, rr, b = Rect(bar)
+					local counted = ns.Flag(bar:IsVisible()) and l and b < middle and hl and l < hr and rr > hl
+					r:Log(("bar %s: shown %s, %s, counted under the rolls %s"):format(name, tostring(ns.Flag(bar:IsVisible())),
+						RectText(bar), tostring(counted and true or false)))
+				end
+			end
+			local covered = {}
+			for _, name in ipairs(OVER_BARS) do
+				local frame = _G[name]
+				if type(frame) == "table" and frame.IsVisible then
+					local l, rr, b, t = Rect(frame)
+					local over = l and hl and l < hr and rr > hl and b < ht and t > hb
+					r:Log(("over-bars frame %s: shown %s, %s, overlaps the holder %s"):format(name, tostring(ns.Flag(frame:IsVisible())),
+						RectText(frame), tostring(over and true or false)))
+					if over and ns.Flag(frame:IsVisible()) then covered[#covered + 1] = name end
+				else
+					r:Log("over-bars frame " .. name .. ": none")
+				end
+			end
+			r:Shot("the holder and the bars")
+			box:Hide()
+			r:Log(("Q10: shown frames the holder covers: %s"):format(#covered > 0 and table.concat(covered, ", ") or "none"))
 		end },
 	},
 })

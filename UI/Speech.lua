@@ -36,6 +36,11 @@ local BESIDE_CHAT_X, BESIDE_CHAT_Y = 12, -30 -- the box's corner from the chat w
 -- (side) as it's on the left, middle or right of the screen.
 local holder, spot
 local side, spotBottom, spotLeft = "LEFT", 0, 0
+-- The lowest a sinking line's bottom goes (holder's units): SINK_FLOOR, or
+-- with the Move box never dropped, just over the action bars under it (the
+-- shared rule, ns.BottomBarsTop; card Tools/audits/2026-12-10-windows-clear-
+-- bars.md). Worked out per placing (PlaceSpot), read per frame.
+local spotFloor = SINK_FLOOR
 local ANCHOR = { LEFT = "BOTTOMLEFT", CENTER = "BOTTOM", RIGHT = "BOTTOMRIGHT" }
 local lines = {} -- newest first: { frame, text, born, life, y }
 local spare = {}
@@ -296,7 +301,7 @@ local function OnUpdate(_, elapsed)
 	-- so lower always reads as older. Without it, newer lines come in at the
 	-- bottom and push the older ones up.)
 	local sink = Styled().speechBehindSink
-	local floor = SINK_FLOOR - spotBottom -- (the lowest a line's bottom goes)
+	local floor = spotFloor - spotBottom -- (the lowest a line's bottom goes)
 	if lines[1] and sink then
 		y = -math.min((now - lines[1].born) * SINK_SPEED, SINK_DROP, math.max(0, -floor))
 	end
@@ -371,7 +376,8 @@ local function PlaceSpot()
 	db.speechBehindLeft, db.speechBehindBottom = nil, nil
 	local left, bottom
 	local x, y = tonumber(db.speechBehindX), tonumber(db.speechBehindY)
-	if x and y then
+	local dropped = x and y
+	if dropped then
 		left, bottom = x * width - BOX_W / 2, y * height
 	else
 		local chatLeft, chatRight, chatTop
@@ -388,6 +394,14 @@ local function PlaceSpot()
 		else
 			left, bottom = (width - BOX_W) / 2, 170
 		end
+	end
+	-- (Never dropped: the box and the lines sinking under it clear of the
+	-- bars, never over them; a box on them goes up. Dropped: where it was put.)
+	spotFloor = SINK_FLOOR
+	if not dropped and ns.BottomBarsTop then
+		bottom = bottom + ns.BarsLift(left, left + BOX_W, bottom, bottom + BOX_H)
+		local barsTop = ns.BottomBarsTop(left, left + BOX_W)
+		if barsTop and barsTop + ns.BARS_GAP > spotFloor then spotFloor = barsTop + ns.BARS_GAP end
 	end
 	local middle = left + BOX_W / 2
 	side = middle < width / 3 and "LEFT" or middle > width * 2 / 3 and "RIGHT" or "CENTER"
@@ -421,7 +435,7 @@ end
 -- the Move box's left and bottom in UIParent's units, its width and height.
 function ns.SpeechBehindSpot()
 	Holder()
-	return spotLeft, spotBottom, BOX_W, BOX_H
+	return spotLeft, spotBottom, BOX_W, BOX_H, spotFloor -- (spotFloor: the lowest a sinking line goes)
 end
 
 -- The Style hub's Chat bubbles page's Move button: a box standing in for the lines, dragged to

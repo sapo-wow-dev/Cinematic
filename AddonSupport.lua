@@ -536,6 +536,123 @@ function ns.FadeWithRows(rows)
 	end
 end
 
+-- Windows clear of the bottom action bars (plan Tools/features/windows-clear-
+-- bars.md, card Tools/audits/2026-12-10-windows-clear-bars.md): ONE rule for
+-- every window Cinematic places itself near the bottom (Roll Vision, the
+-- game's roll frames' lift, Emote Vision, Quest Talk, Time of day...). Here,
+-- not in a module: it answers with Quality of life or Visions left out. Its
+-- bars: the game's bottom rows, the stance, pet and vehicle bars, FlareUI's
+-- rows and every addon's stand-ins for the Main and Bottom rows
+-- (ns.rowStandIns); a bar counts when it's shown, its bottom in the screen's
+-- lower half (a bar moved to the top isn't under anything) and it's across
+-- from the window (a bar up a side isn't under it). Runs per placing (a
+-- window shown or laid out), never per frame: a constant list, no garbage.
+ns.BARS_GAP = 15 -- (the game's own margin over its bars, UIParent's units)
+local BOTTOM_BARS = { "MainActionBar", "MainMenuBar", "MultiBarBottomLeft", "MultiBarBottomRight",
+	"OverrideActionBar", "StanceBar", "PetActionBar", "PossessActionBar", "StanceBarFrame", "PetActionBarFrame",
+	"FlareUI_ActionBar1", "FlareUI_ActionBar2", "FlareUI_ActionBar3" }
+local BAR_ROWS = { "mainbar", "bottomleft", "bottomright" }
+local NOT_BARS = { BT4BarVehicle = true, VehicleLeaveButtonHolder = true } -- (leave buttons' holders, shown with no bar)
+
+local function Plain(value)
+	if type(value) ~= "number" or (issecretvalue and issecretvalue(value)) then return nil end
+	return value
+end
+
+-- How a frame's units turn into UIParent's.
+local function ToUI(frame)
+	local scale = frame.GetEffectiveScale and Plain(frame:GetEffectiveScale())
+	local uiScale = Plain(UIParent:GetEffectiveScale())
+	return scale and uiScale and scale > 0 and uiScale > 0 and scale / uiScale or 1
+end
+
+-- top, or this bar's top if it counts and is higher.
+local function BarTop(name, top, left, right, middle)
+	local bar = _G[name]
+	if type(bar) ~= "table" or not bar.GetTop or not ns.Flag(bar:IsVisible()) then return top end
+	local toUI = ToUI(bar)
+	local barTop = Plain(bar:GetTop())
+	if not barTop then return top end
+	local barBottom = bar.GetBottom and Plain(bar:GetBottom())
+	if barBottom and barBottom * toUI >= middle then return top end
+	if left and right and bar.GetLeft then
+		local barLeft, barRight = Plain(bar:GetLeft()), Plain(bar:GetRight())
+		if barLeft and barRight and not (barLeft * toUI < right and barRight * toUI > left) then return top end
+	end
+	barTop = barTop * toUI
+	return (top and top > barTop) and top or barTop
+end
+
+-- The highest top of the bottom bars under left..right (UIParent's units; nil
+-- for any across), or nil with none.
+function ns.BottomBarsTop(left, right)
+	local height = Plain(UIParent:GetHeight())
+	if not height then return nil end
+	local middle, top = height / 2, nil
+	for _, name in ipairs(BOTTOM_BARS) do top = BarTop(name, top, left, right, middle) end
+	local standIns = ns.rowStandIns
+	if standIns then
+		for _, row in ipairs(BAR_ROWS) do
+			local names = standIns[row]
+			if names then
+				for _, name in ipairs(names) do
+					if not NOT_BARS[name] then top = BarTop(name, top, left, right, middle) end
+				end
+			end
+		end
+	end
+	return top
+end
+
+-- How far up (UIParent's units) a box must go for its bottom to sit gap
+-- (ns.BARS_GAP) over the bars under it, or on the screen's bottom with no
+-- bars under it: 0 when it's clear already, and 0 when that would take its
+-- top past the screen's top (then it stays: better on the bars than off the
+-- screen).
+function ns.BarsLift(left, right, bottom, top, gap)
+	if not bottom then return 0 end
+	local barsTop = ns.BottomBarsTop(left, right)
+	local floor = barsTop and barsTop + (gap or ns.BARS_GAP) or 0
+	if bottom >= (barsTop or 0) then return 0 end
+	local lift = floor - bottom
+	local height = Plain(UIParent:GetHeight())
+	if top and height and top + lift > height then return 0 end
+	return lift
+end
+
+-- A window that just placed itself (never one the player dropped: the
+-- caller's call) moved up clear of the bars, if it's on them. Its one anchor
+-- moved by the lift (or all of them, AdjustPointsOffset). Returns the lift,
+-- in UIParent's units (0: left as it was). lowest: a frame that hangs from it
+-- (a card under a bubble), shown: its bottom and width count too.
+function ns.KeepAboveBars(frame, gap, lowest)
+	if type(frame) ~= "table" or not frame.GetBottom then return 0 end
+	if InCombatLockdown() and frame.IsProtected and frame:IsProtected() then return 0 end
+	local toUI = ToUI(frame)
+	local bottom, top = Plain(frame:GetBottom()), Plain(frame:GetTop())
+	if not bottom then return 0 end
+	local left, right = Plain(frame:GetLeft()), Plain(frame:GetRight())
+	bottom, left, right, top = bottom * toUI, left and left * toUI, right and right * toUI, top and top * toUI
+	if type(lowest) == "table" and lowest.GetBottom and ns.Flag(lowest:IsShown()) then
+		local under = ToUI(lowest)
+		local b, l, r = Plain(lowest:GetBottom()), Plain(lowest:GetLeft()), Plain(lowest:GetRight())
+		if b and b * under < bottom then bottom = b * under end
+		if l and left and l * under < left then left = l * under end
+		if r and right and r * under > right then right = r * under end
+	end
+	local lift = ns.BarsLift(left, right, bottom, top, gap)
+	if lift <= 0 then return 0 end
+	if ns.NumPoints(frame) == 1 then
+		local point, rel, relPoint, x, y = frame:GetPoint(1)
+		frame:SetPoint(point, rel, relPoint, x or 0, (y or 0) + lift / toUI)
+	elseif frame.AdjustPointsOffset then
+		frame:AdjustPointsOffset(0, lift / toUI)
+	else
+		return 0
+	end
+	return lift
+end
+
 -- Its named frames that fade in a group found by scans, not names (the raid
 -- frames' Players and Pets): picked up by each scan once they exist. Its own
 -- frames, so hooked.

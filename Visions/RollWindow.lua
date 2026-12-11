@@ -1078,9 +1078,13 @@ Layout = function()
 	-- (Just shown or a new height: the game's frames lifted again if ours now
 	-- reach the bars, ns.RollPanelBottom. Not every tick: Layout runs ten
 	-- times a second while a roll's on.)
-	if window.liftHeight ~= height and window:IsShown() and ns.LiftRolls then
+	if window.liftHeight ~= height and window:IsShown() then
 		window.liftHeight = height
-		ns.LiftRolls()
+		if ns.LiftRolls then
+			ns.LiftRolls()
+		else
+			window.placedX = nil -- (placed again next tick, and kept clear of the bars: Place)
+		end
 	end
 end
 
@@ -1221,6 +1225,7 @@ local function Place()
 	local x, top
 	if ns.rollDemoSpot then x, top = ns.rollDemoSpot(window) end
 	if not x then x, top = OwnSpot() end
+	local follows = not x
 	if not x then
 		x, top = RollsTop()
 	end
@@ -1228,6 +1233,12 @@ local function Place()
 		window.placedX, window.placedTop = x, top
 		window:ClearAllPoints()
 		window:SetPoint("TOP", UIParent, "BOTTOMLEFT", x, top)
+		-- (By the game's frames with Quality of life left out: nothing lifts
+		-- them, so ours keep clear of the bars on their own, the shared rule.
+		-- With it, CenterPanels lifts both, ns.RollPanelBottom.)
+		if follows and not ns.LiftRolls and ns.KeepAboveBars then
+			ns.KeepAboveBars(window)
+		end
 		return
 	elseif x then
 		return
@@ -1237,27 +1248,40 @@ local function Place()
 	window:SetPoint("LEFT", UIParent, "CENTER", 240, 80)
 end
 
--- Our panels' bottom with Popup location Down, in UIParent's units: under the
--- game's roll frames, else in their place once they've gone (RollsTop). Nil
--- when not shown there. CenterPanels lifts the game's frames until this
--- clears the bottom action bars too (a player's shot: with bars unmoved the
--- game put its frames just above them, and ours hung over the bars).
+-- Our panels' bottom in UIParent's units, and their left and right, while
+-- they follow the game's roll frames: Popup location Down (under them), Right
+-- or Left (beside them, tops level: taller than the game's frames, they reach
+-- lower), or Separate never dropped (under them, as Down). Placed by the
+-- game's frames, else in their place once they've gone (RollsTop). Nil when
+-- not shown there. CenterPanels lifts the game's frames until this clears the
+-- bottom action bars too (a player's shot: with bars unmoved the game put its
+-- frames just above them, and ours hung over the bars; cards
+-- Tools/audits/2026-12-10-rolls-lift-roll-vision.md, 2026-12-10-windows-clear-bars.md).
 function ns.RollPanelBottom()
-	if not (window and window:IsShown()) or RollPlace() ~= "down" or ownDrag or ns.rollDemoSpot then
+	if not (window and window:IsShown()) or ownDrag or ns.rollDemoSpot or OwnSpot() then
 		return nil
 	end
-	local height = Number(window:GetHeight())
-	if not height then
+	local height, width = Number(window:GetHeight()), Number(window:GetWidth())
+	if not (height and width) then
 		return nil
 	end
 	local uiScale = UIParent:GetEffectiveScale()
-	height = height * window:GetEffectiveScale() / (uiScale > 0 and uiScale or 1)
-	local _, _, _, bottom = RollFramesBox()
-	if bottom then
-		return bottom - GAP - height
+	local scale = window:GetEffectiveScale() / (uiScale > 0 and uiScale or 1)
+	height, width = height * scale, width * scale
+	local beside = BesideShift() ~= 0
+	local x, top
+	local left, right, framesTop, framesBottom = RollFramesBox()
+	if left then
+		x, top = (left + right) / 2, beside and framesTop or framesBottom - GAP
+	else
+		local boxX, boxTop = ContainerTop()
+		if not boxX then
+			return nil
+		end
+		x, top = boxX + offsetX, boxTop + offsetY
 	end
-	local _, boxTop = ContainerTop()
-	return boxTop and boxTop + offsetY - height
+	x = x + BesideShift()
+	return top - height, x - width / 2, x + width / 2
 end
 
 local function Close()

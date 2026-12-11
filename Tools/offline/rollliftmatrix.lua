@@ -119,6 +119,14 @@ local pins = {
 	-- No room under the screen's top: the game's frames alone, as before.
 	{ "drag=off bars=default panel=huge", "game's spot" },
 	{ "drag=off bars=moved panel=huge", "BOTTOM UIParent BOTTOM 0 149" },
+	-- Bars at the top or up a side (none under the rolls): the screen's
+	-- bottom is the floor, so the panels stay on the screen; before, they hung
+	-- off it and the clamp pushed them onto the game's rolls (card
+	-- Tools/audits/2026-12-10-windows-clear-bars.md, OK'd by the user 2026-12-10).
+	{ "drag=off bars=top panel=down", "BOTTOM UIParent BOTTOM 0 120" },
+	{ "drag=off bars=side panel=down", "BOTTOM UIParent BOTTOM 0 120" },
+	{ "drag=off bars=top panel=huge", "BOTTOM UIParent BOTTOM 0 1100" },
+	{ "drag=off bars=side panel=huge", "BOTTOM UIParent BOTTOM 0 1100" },
 }
 
 Matrix.Run({

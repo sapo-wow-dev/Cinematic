@@ -276,6 +276,21 @@ function ns.QuestTalkEscapeSync()
 end
 local Place -- (below)
 
+-- Clear of the bottom action bars (the shared rule, ns.KeepAboveBars; card
+-- Tools/audits/2026-12-10-windows-clear-bars.md): the bubble Cinematic placed
+-- (never one dragged, never over a head), with the card hanging under it
+-- counted; else the list in its own spot, never dragged. Per placing only.
+local function KeepClear()
+	if not (ns.KeepAboveBars and bubble and panel) then return end
+	if panel.following then
+		if bubble.free and not bubble.dragged and bubble:IsShown() then
+			ns.KeepAboveBars(bubble, nil, panel)
+		end
+	elseif panel:IsShown() and type(ns.db.questTalkSpot) ~= "table" then
+		ns.KeepAboveBars(panel)
+	end
+end
+
 ---------------------------------------------------------------------------
 -- The game's windows, parked off the screen while ours show.
 ---------------------------------------------------------------------------
@@ -791,6 +806,7 @@ function Place()
 	-- (onPlate: the plate it's over. waiting: kept off it while the camera
 	-- moves, questTalkCamMove "wait".)
 	bubble.onPlate = nil
+	bubble.dragged = nil
 	-- (Or about to: a quest giver's camera waits a moment before it starts.)
 	bubble.waiting = plate and MoveMode() == "wait"
 		and (CameraMoving() or ns.QuestCamPending and ns.QuestCamPending()) or nil
@@ -814,6 +830,7 @@ function Place()
 	-- be dragged (bubble.free).
 	local spot = ns.db.questTalkBubbleSpot
 	local dragged = type(spot) == "table" and type(spot.x) == "number" and type(spot.bottom) == "number"
+	bubble.dragged = dragged
 	bubble.free = true
 	bubble.follow = not separate
 	SetTail(false)
@@ -822,6 +839,7 @@ function Place()
 		-- (Its top left on the window's; its portrait, over that corner, kept on the screen.)
 		local left, top = Home()
 		bubble:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", math.max(left / scale, PORTRAIT / 2), top / scale)
+		KeepClear()
 		return
 	end
 	local x, bottom = OPPOSITE_X, NO_NPC_Y
@@ -839,6 +857,7 @@ function Place()
 	end
 	bubble:SetPoint("BOTTOM", UIParent, "BOTTOMLEFT", x * width / scale, bottom * height / scale)
 	bubble.side = mode == "opposite" and (x > 0.5 and "right" or "left") or nil
+	KeepClear()
 end
 
 -- The quest window's own page: its background's art where the client's
@@ -1692,6 +1711,7 @@ local function PlacePanel()
 	else
 		-- (Its top edge up the screen, till it's dragged: db.questTalkListY, a share of its height.)
 		panel:SetPoint("TOP", UIParent, "BOTTOM", 0, height * (tonumber(ns.db.questTalkListY) or 0.46) / toUI)
+		KeepClear()
 	end
 end
 
@@ -1854,6 +1874,7 @@ local function FinishPanel()
 	end
 	PlacePanel()
 	panel:Show()
+	KeepClear() -- (now it's shown, at its height)
 end
 
 ---------------------------------------------------------------------------
