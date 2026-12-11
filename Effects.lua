@@ -2801,7 +2801,8 @@ do
 
 	-- Duel Vision page's preview (the user, 2026-12-11: a live "what it does"
 	-- on each Vision's main tab, HealVisionFrames.lua's ns.MakeVisionPreview):
-	-- two plates in a made-up duel, drawn as ShowOverlay dresses a duelist's
+	-- two made-up duels at once (four plates, each duel its own color, the
+	-- second ending first), drawn as ShowOverlay dresses a duelist's
 	-- (the duel's colored border, the class badge, the crowd control icon left
 	-- of it, the instant spells right of the bar), each part by its tick, then
 	-- the winner's crown and the loser's cross (or Fled) for RESULT_TIME, and
@@ -2817,17 +2818,33 @@ do
 		local OVER, CC_FROM, CC_FOR = 8.6, 4, 3
 		local LOOP = OVER + RESULT_TIME + 1.5
 		local CC_SPELL, CC_ICON = 118, "Interface\\Icons\\Spell_Nature_Polymorph"
+		-- (Two duels at once, as the real one shows them: each its own color, ending
+		-- on its own. The second ends first, so it's over while the first goes on.)
+		local DUELS = {
+			{ over = OVER, color = 1, winner = "Varian", loser = "Jaina", flees = true },
+			{ over = 6.2, color = 2, winner = "Sylvanas", loser = "Thrall" },
+		}
 		local SIDES = {
-			{ name = "Varian", class = "WARRIOR",
+			{ duel = 1, top = -34, name = "Varian", class = "WARRIOR",
 				health = { { 0, 1 }, { 2.6, 1 }, { 3.6, 0.64 }, { 5.8, 0.64 }, { 6.4, 0.52 } },
 				instants = { { 1.8, 100, "Interface\\Icons\\Ability_Warrior_Charge" },
 					{ 3.0, 1715, "Interface\\Icons\\Ability_ShockWave" },
 					{ 7.3, 12294, "Interface\\Icons\\Ability_Warrior_SavageBlow" } } },
-			{ name = "Jaina", class = "MAGE",
+			{ duel = 1, top = -74, name = "Jaina", class = "MAGE",
 				health = { { 0, 1 }, { 1.9, 1 }, { 3.3, 0.7 }, { 7.3, 0.7 }, { 8.5, 0.04 } },
 				instants = { { 2.6, 122, "Interface\\Icons\\Spell_Frost_FrostNova" },
 					{ 3.5, 1953, "Interface\\Icons\\Spell_Arcane_Blink" },
 					{ 6.0, 2136, "Interface\\Icons\\Spell_Fire_Fireball" } } },
+			{ duel = 2, top = -128, name = "Thrall", class = "SHAMAN",
+				health = { { 0, 1 }, { 1.4, 1 }, { 2.6, 0.62 }, { 4.4, 0.48 }, { 6.1, 0.03 } },
+				instants = { { 1.0, 8042, "Interface\\Icons\\Spell_Nature_EarthShock" },
+					{ 3.4, 57994, "Interface\\Icons\\Spell_Nature_Cyclone" },
+					{ 4.6, 8050, "Interface\\Icons\\Spell_Fire_FlameShock" } } },
+			{ duel = 2, top = -168, name = "Sylvanas", class = "HUNTER",
+				health = { { 0, 1 }, { 1.9, 1 }, { 3.0, 0.74 }, { 4.8, 0.74 }, { 5.2, 0.6 } },
+				instants = { { 1.4, 5116, "Interface\\Icons\\Spell_Frost_Stun" },
+					{ 2.8, 781, "Interface\\Icons\\Ability_Rogue_Feint" },
+					{ 5.9, 53351, "Interface\\Icons\\Ability_Hunter_Assassinate2" } } },
 		}
 		local CC_VICTIM = 1 -- (Varian polymorphed)
 		local BAR_W, BAR_H, LEFT = 130, 12, 74
@@ -2849,8 +2866,10 @@ do
 
 		function ns.MakeDuelVisionPreview(parent, get)
 			local plates, T, fled, loops = {}, 0, false, 0
-			local pair = { color = 1, winner = SIDES[1].name, loser = SIDES[2].name }
-			local r, g, b = unpack(COLORS[1])
+			local duelPairs = {}
+			for d, duel in ipairs(DUELS) do
+				duelPairs[d] ={ color = duel.color, winner = duel.winner, loser = duel.loser }
+			end
 			local WORDS = { won = L["Won"], lost = L["Lost"], fled = L["Fled"] }
 			local status = {}
 			local p = ns.MakeVisionPreview(parent, get, {
@@ -2865,20 +2884,22 @@ do
 				end,
 				Paint = function(self)
 					local set, t = self.set, T
-					local over = t >= OVER
-					pair.endedAt, pair.fled = over and 1 or nil, fled
-					-- (In over the game's fade-in time, out over its fade-out once the result's shown;
-					-- gone while you duel with Hide other duels, pointed at.)
-					local alpha = math.min(t / math.max(ns.FadeInTime(), 0.05), 1)
-					local outAt = OVER + RESULT_TIME
-					if t > outAt then alpha = math.max(0, 1 - (t - outAt) / math.max(ns.FadeOutTime(), 0.05)) end
-					if self.hover == "hide" and set.duelHideOthers then alpha = 0.12 end
+					local fadeIn = math.min(t / math.max(ns.FadeInTime(), 0.05), 1)
+					local fadeOut = math.max(ns.FadeOutTime(), 0.05)
+					local hidden = self.hover == "hide" and set.duelHideOthers
 					for i, side in ipairs(SIDES) do
-						local plate = plates[i]
+						local plate, duel, pair = plates[i], DUELS[side.duel], duelPairs[side.duel]
+						local over = t >= duel.over
+						pair.endedAt, pair.fled = over and 1 or nil, duel.flees and fled
+						-- (In over the game's fade-in time, out over its fade-out once its duel's
+						-- result's shown; gone while you duel with Hide other duels, pointed at.)
+						local alpha, outAt = fadeIn, duel.over + RESULT_TIME
+						if t > outAt then alpha = math.max(0, 1 - (t - outAt) / fadeOut) end
+						if hidden then alpha = 0.12 end
 						plate:SetAlpha(alpha)
 						plate.health:SetValue(HealthAt(side.health, t))
 						local result = DuelResult(pair, side.name) or "class"
-						if result == "lost" and fled then result = "fled" end
+						if result == "lost" and pair.fled then result = "fled" end
 						if plate.state ~= result then
 							plate.state = result
 							local badge = plate.badge
@@ -2958,10 +2979,11 @@ do
 						ns.VisionPreviewLight(plate.lights.names, hover == "names")
 						ns.VisionPreviewLight(plate.lights.plate, hover == "hide")
 					end
-					local now = over and (fled and "fled" or "won") or "duel"
+					local now = t >= OVER and (fled and "fled" or "won") or t >= DUELS[2].over and "one" or "duel"
 					if status.now ~= now then
 						status.now = now
-						self:SetStatus(now == "duel" and L["Varian and Jaina dueling"]
+						self:SetStatus(now == "duel" and L["Two duels near you"]
+							or now == "one" and L["Sylvanas won, Varian and Jaina go on"]
 							or now == "fled" and L["Jaina fled: Varian won"] or L["Varian won"])
 					end
 				end,
@@ -2981,13 +3003,14 @@ do
 						return set.duelHideOthers and L["While you're in a duel yourself, other players' duels aren't shown: these plates go."]
 							or L["Other players' duels still show while you're in one yourself."]
 					end
-					return L["In CineMode, two players dueling near you get their plates back: a border in the duel's color and each one's class beside it. When it ends, the winner gets a crown and the loser a cross for a few seconds. Point at a setting to see its part."]
+					return L["In CineMode, players dueling near you get their plates back, however many duels there are: each duel's border in its own color and each player's class beside it. When a duel ends, its winner gets a crown and its loser a cross for a few seconds. Point at a setting to see its part."]
 				end,
 			})
 			for i, side in ipairs(SIDES) do
 				local plate = CreateFrame("Frame", nil, p.stage)
 				plate:SetSize(BAR_W, BAR_H)
-				plate:SetPoint("TOPLEFT", p.stage, "TOPLEFT", LEFT, -56 - (i - 1) * 92)
+				plate:SetPoint("TOPLEFT", p.stage, "TOPLEFT", LEFT, side.top)
+				local r, g, b = unpack(COLORS[DUELS[side.duel].color])
 				plate.name = plate:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 				plate.name:SetPoint("BOTTOM", plate, "TOP", 0, 4)
 				plate.name:SetText(L[side.name])

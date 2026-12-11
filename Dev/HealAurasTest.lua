@@ -1445,7 +1445,9 @@ VP.damage = {
 -- made-up duel, ShowOverlay's parts by their ticks. Varian polymorphed 4-7 s;
 -- instants: Varian 1.8, 3.0, 7.3 s, Jaina 2.6, 3.5, 6.0 s (each 4.5 s, the
 -- last 3); over at 8.6 s, Varian wins (Jaina flees every other round), the
--- result 6 s, then the plates fade.
+-- result 6 s, then the plates fade. A second duel at once (plates 3, 4:
+-- Thrall and Sylvanas, its own color) ends at 6.2 s, Sylvanas the winner,
+-- never fled, no crowd control; its plates fade at 12.2 s.
 VP.duel = {
 	page = "Duel Vision",
 	settings = { duelCC = true, duelInstants = true, duelInstantNames = true, duelHideOthers = true },
@@ -1510,6 +1512,29 @@ VP.duel = {
 		At(16)
 		local a16 = select(6, Plate(1))
 		r:Verdict(a14 > 0.99 and a16 < a14, ("duel: plates held through the result (14 s %.2f), fading after (16 s %.2f)"):format(a14, a16))
+		-- The second duel: there from the start, no crowd control, over on its own
+		-- (at 7 s Sylvanas won, Thrall lost, Varian and Jaina still dueling), faded
+		-- first, and never Fled (only the first duel's loser flees).
+		At(1)
+		local s3, s4 = Plate(3), Plate(4)
+		r:Verdict(s3 == "class" and s4 == "class", ("duel: second duel shown at 1 s with class badges, got %s/%s"):format(tostring(s3), tostring(s4)))
+		At(5, { duelCC = true })
+		local _, _, cc3 = Plate(3)
+		local _, _, cc4 = Plate(4)
+		r:Verdict(not cc3 and not cc4, ("duel: 5 s: no crowd control in the second duel, got %s / %s"):format(tostring(cc3), tostring(cc4)))
+		At(7)
+		local v1, v2 = Plate(1), Plate(2)
+		local w3, x3 = Plate(3)
+		local w4, x4, _, i4 = Plate(4)
+		r:Verdict(w4 == "won" and x4 == L["Won"] and w3 == "lost" and x3 == L["Lost"] and i4 == 0 and v1 == "class" and v2 == "class",
+			("duel: 7 s: second duel over (Sylvanas %s %s, Thrall %s %s, instants %d) while the first goes on (%s/%s)"):format(tostring(w4),
+				tostring(x4), tostring(w3), tostring(x3), i4, tostring(v1), tostring(v2)))
+		At(7, nil, true)
+		w3 = Plate(3)
+		r:Verdict(w3 == "lost", ("duel: fled round: the second duel's loser still Lost, got %s"):format(tostring(w3)))
+		At(13)
+		local f1, f3 = select(6, Plate(1)), select(6, Plate(3))
+		r:Verdict(f1 > 0.99 and f3 < 1, ("duel: 13 s: second duel fading (%.2f), first held (%.2f)"):format(f3, f1))
 		At(5)
 	end,
 	Lit = function(preview, id) return preview:Lit(id) end,

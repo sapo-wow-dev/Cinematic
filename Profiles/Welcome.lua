@@ -627,7 +627,7 @@ local SHELF_LINKS = {
 	{ page = "Quest Vision", label = "Quest Vision", group = "vis",
 		tip = "Quest mobs keep their nameplates, with a quest mark." },
 	{ page = "Duel Vision", label = "Duel Vision", group = "vis",
-		tip = "In CineMode, the nameplates of two players dueling near you show." },
+		tip = "In CineMode, the nameplates of players dueling near you show, every duel at once." },
 	{ page = "Tooltips", label = "Tooltips", group = "ui", tip = "Which parts of a tooltip show, and where it sits." },
 	{ page = "Cursor Hide", label = "Cursor Hide", group = "ui", tip = "Hides the mouse cursor when you aren't using it." },
 	{ page = "Your wheels", label = "Wheels", group = "qol",
