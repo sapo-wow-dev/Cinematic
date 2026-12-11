@@ -17,8 +17,8 @@ Base: HEAD
 
 ## States (the matrix)
 The page not opened since login (the page made is the page's own code, as before): each of the six Events tabs, Card Vision on or off, the tab's switch as saved on or off, a card on it ticked; the client.
-Test: Tools/offline/cardtabsmatrix.lua forever
-Test: Tools/offline/cardtabsmatrix.lua retail
+Retired 2026-12-11: the six Events tabs and their switches are gone (6f72f48d; a switched-off tab's cards unticked by
+Migrations.lua), and with them Tools/offline/cardtabsmatrix.lua. Its Test lines taken out (the user's OK, 2026-12-11).
 
 ## Meant to change
 | Matrix | Cell | Before | After |
