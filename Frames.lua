@@ -373,21 +373,104 @@ end
 -- Those parts follow the fade too, back to their own alpha once it's over.
 -- (Not ones with a row of their own, like the threat highlight: they fade as
 -- that, and may have been found before they got it.)
-local function FadeLooseParts(entry, alpha)
-	entry.looseParts = entry.looseParts or LooseParts(entry.frame, 2)
-	for _, part in ipairs(entry.looseParts) do
-		if seen[part] then
-			part.cinematicAlpha = nil
-		elseif alpha < 1 then
-			if not part.cinematicAlpha then
-				local own = part:GetAlpha()
-				part.cinematicAlpha = (issecretvalue and issecretvalue(own)) and 1 or own
-			end
-			part:SetAlpha(alpha * part.cinematicAlpha)
-		elseif part.cinematicAlpha then
-			part:SetAlpha(part.cinematicAlpha)
-			part.cinematicAlpha = nil
+-- Another addon's writes are caught too (the grey box over a hidden party
+-- frame: BetterBlizzFrames' solid background, KeepRangeBackgroundSolid,
+-- detached and set to 1 at each range update, two players 2026-12-11):
+-- a part it sets while its tile is faded keeps that as its own alpha, with
+-- the fade put back on top at once; one it detaches inside a faded tile after
+-- the list was made (a member who joined while hidden) joins the list then,
+-- by FadeDetached.lua's SetIgnoreParentAlpha hook (ns.LoosePartDetached).
+-- Offline: Tools/offline/looseparttile.lua.
+-- (In a do block: this file is at the 200 locals cap.)
+local FadeLooseParts
+do
+	local fadedTiles = {} -- a faded raid tile -> its entry
+	local partEntry = setmetatable({}, { __mode = "k" })
+	local hooked = setmetatable({}, { __mode = "k" })
+	local busy = false
+
+	local function Fade(part, alpha)
+		busy = true
+		part:SetAlpha(alpha)
+		busy = false
+	end
+
+	local function OnPartAlpha(part, alpha)
+		if busy then return end
+		local entry = partEntry[part]
+		if not entry or not part.cinematicAlpha or fadedTiles[entry.frame] ~= entry then return end
+		-- (SetAlphaFromBoolean, or a secret value: the last own alpha stands.)
+		if type(alpha) == "number" and not (issecretvalue and issecretvalue(alpha)) then
+			part.cinematicAlpha = alpha
 		end
+		Fade(part, entry.looseAlpha * part.cinematicAlpha)
+	end
+	local function OnPartBool(part)
+		return OnPartAlpha(part, nil)
+	end
+
+	-- (Hooked once per part, the first time a fade takes it; idle while its
+	-- tile is up: cinematicAlpha is nil then.)
+	local function Hold(part, entry)
+		partEntry[part] = entry
+		if hooked[part] then return end
+		hooked[part] = true
+		hooksecurefunc(part, "SetAlpha", OnPartAlpha)
+		if type(part.SetAlphaFromBoolean) == "function" then
+			hooksecurefunc(part, "SetAlphaFromBoolean", OnPartBool)
+		end
+	end
+
+	local function Own(part)
+		local own = part:GetAlpha()
+		return (issecretvalue and issecretvalue(own)) and 1 or own
+	end
+
+	function FadeLooseParts(entry, alpha)
+		entry.looseParts = entry.looseParts or LooseParts(entry.frame, 2)
+		entry.looseAlpha = alpha
+		fadedTiles[entry.frame] = alpha < 1 and entry or nil
+		for _, part in ipairs(entry.looseParts) do
+			if seen[part] then
+				part.cinematicAlpha = nil
+			elseif alpha < 1 then
+				if not part.cinematicAlpha then part.cinematicAlpha = Own(part) end
+				Hold(part, entry)
+				Fade(part, alpha * part.cinematicAlpha)
+			elseif part.cinematicAlpha then
+				local own = part.cinematicAlpha
+				part.cinematicAlpha = nil
+				Fade(part, own)
+			end
+		end
+	end
+
+	-- A part just set to ignore its parent's alpha: one inside a faded raid
+	-- tile (its regions, its children's and theirs, as LooseParts looks) is
+	-- taken into that tile's list and faded at once. True when it was.
+	-- (Every widget's SetIgnoreParentAlpha calls this: with no tile faded, one
+	-- next(); else up to three parents looked up.)
+	function ns.LoosePartDetached(region)
+		if not next(fadedTiles) or not ns.Reachable(region) then return false end
+		local parent = region:GetParent()
+		for _ = 1, 3 do
+			if not parent then return false end
+			local entry = fadedTiles[parent]
+			if entry then
+				if seen[region] then return false end
+				if not region.cinematicAlpha then
+					local list = entry.looseParts
+					list[#list + 1] = region
+					region.cinematicAlpha = Own(region)
+				end
+				Hold(region, entry)
+				Fade(region, entry.looseAlpha * region.cinematicAlpha)
+				return true
+			end
+			if not ns.Reachable(parent) then return false end
+			parent = parent:GetParent()
+		end
+		return false
 	end
 end
 

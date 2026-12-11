@@ -482,6 +482,10 @@ end
 local function OnIgnore(region, on)
 	if busy or type(region) ~= "table" or (issecretvalue and issecretvalue(on)) then return end
 	if on then
+		-- (Inside a faded raid tile: its list takes it, Frames.lua's
+		-- FadeLooseParts. Before the resting check: a tile hidden by its row
+		-- may be all that's faded. The grey box, 2026-12-11.)
+		if ns.LoosePartDetached and ns.LoosePartDetached(region) then return end
 		-- (Nothing of ours faded and the frames resting, no row able to fade
 		-- one (Frames.lua's ns.FramesPassWanted): no root to take it into, so
 		-- who did it isn't read: the stack was read on every call of every

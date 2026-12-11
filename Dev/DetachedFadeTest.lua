@@ -18,6 +18,19 @@
 --                 (secret or not), no Cinematic error, each member's
 --                 background logged. Needs a group with raid-style
 --                 party frames; skipped without BetterBlizzFrames or one.
+--   bbfon         BetterBlizzFrames not loaded: solo with it (every other
+--                 addon off), one Reload
+--   (bbfhide, below)
+--   bbfback       solo off: your addon list back at the queue's Reload
+--   bbfhide       the grey box (a player, 2026-12-11, Papyrus's /fstack:
+--                 CompactPartyFrameMember2Background under a hidden party
+--                 frame). Its solid background on, the Players row forced
+--                 hidden as a right-click does: each member's background
+--                 read (does it ignore its frame, readable or secret, in
+--                 FadeLooseParts' list, its own and on-screen alpha), then
+--                 its range update run while hidden (it sets the background
+--                 back to 1), read again at once and a second later. Each
+--                 background must be at 0 on screen; the row put back after.
 -- Into CinematicDB.detachedFadeTestLog. Dev copy only.
 local _, ns = ...
 
@@ -129,7 +142,9 @@ ns.TestKit.Define({
 	title = "Detached parts test",
 	about = "parts that ignore their frame's alpha follow our fade; BetterBlizzFrames' party range fade without errors",
 	needs = "Step 4: in a group (a follower dungeon works) with raid-style party frames and BetterBlizzFrames on",
-	files = { "FadeDetached.lua", "Checks.lua" },
+	files = { "FadeDetached.lua", "Checks.lua", "Frames.lua" },
+	-- (Mouse mode: the party frames come back while the mouse is over them.)
+	gamepad = false,
 	settings = { "styleGeneral", "styleOverrides", "tabOn:Style Overrides:5", "styleOver_barArt" },
 	context = function()
 		local bbf = C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("BetterBlizzFrames")
@@ -148,6 +163,21 @@ ns.TestKit.Define({
 			end
 		end
 		if ns.ApplyBarArtOverride then ns.ApplyBarArtOverride() end
+		-- (The Players row's forced state, as the bbfhide step found it.)
+		local force = extra["force:raidplayers"]
+		if force ~= nil and ns.db and ns.db.frameForce then
+			ns.db.frameForce.raidplayers = force ~= "<nil>" and force or nil
+			if ns.db.frameForceAt then ns.db.frameForceAt.raidplayers = nil end
+			if ns.RefreshFrameForce then ns.RefreshFrameForce() end
+			said[#said + 1] = "Players row " .. tostring(force)
+		end
+		-- (The bbfon step's solo, if the run stopped before bbfback: your
+		-- addon list back from the next reload.)
+		if CinematicDB.detachedBbfSolo and ns.SoloAddons then
+			CinematicDB.detachedBbfSolo = nil
+			ns.SoloAddons("off", true)
+			said[#said + 1] = "your addon list (solo off, from the next reload)"
+		end
 		local db = _G.BetterBlizzFramesDB
 		if type(db) == "table" then
 			for _, key in ipairs(BBF_KEYS) do
@@ -309,6 +339,238 @@ ns.TestKit.Define({
 					Describe(frame.background)))
 			end
 			r:Shot("party frames with BetterBlizzFrames' range fade", { behind = _G.CompactPartyFrame })
+		end },
+		-- (BetterBlizzFrames off for this character: q09e1 skipped the whole run
+		-- on it, 2026-12-11. qdc6a turned it on for the character alone and it
+		-- still didn't load (engine rule forever.addons.enable-no-character).
+		-- So solo, as the addon kit does: BetterBlizzFrames alone with
+		-- Cinematic, one Reload; bbfback puts your list back.)
+		{ key = "bbfon", title = "BetterBlizzFrames alone with Cinematic", run = function(r)
+			if C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("BetterBlizzFrames") then
+				return r:Log("BetterBlizzFrames is already loaded")
+			end
+			if not ns.SoloAddons then return r:Fail("no solo here (Dev/AddonTest.lua)") end
+			local other = CinematicDB.soloAddons
+			if type(other) == "table" then
+				-- (Another test's solo: never ours to take over or turn off.)
+				return r:Fail("another solo is on (" .. table.concat(other.keep or {}, ", ") ..
+					"): finish that test, or /cine debug solo off, then run this again")
+			end
+			ns.SoloAddons("BetterBlizzFrames", true)
+			if type(CinematicDB.soloAddons) ~= "table" then return r:Fail("solo didn't take: nothing switched") end
+			CinematicDB.detachedBbfSolo = true
+			r:Log("  solo on: " .. table.concat(CinematicDB.soloAddons.keep or {}, ", "))
+			r:WaitFor("Reload, to load BetterBlizzFrames alone with Cinematic (your addons come back after)",
+				{ check = function() return false end, buttons = { { kind = "reload" } } })
+		end },
+		{ key = "bbfhide", title = "Players row hidden: BetterBlizzFrames' solid party backgrounds", seconds = 8,
+			run = function(r)
+			if not (C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("BetterBlizzFrames")) then
+				return r:Skip("BetterBlizzFrames isn't loaded")
+			end
+			local db, bbf = _G.BetterBlizzFramesDB, _G.BBF
+			if type(db) ~= "table" or type(bbf) ~= "table" or type(bbf.HookAndUpdatePartyFrameRangeAlpha) ~= "function" then
+				return r:Fail("BetterBlizzFrames loaded but its DB or BBF.HookAndUpdatePartyFrameRangeAlpha isn't there (version changed?)")
+			end
+			if not (ns.db and ns.db.frameForce and ns.RefreshFrameForce) then
+				return r:Fail("ns.db.frameForce or ns.RefreshFrameForce missing: the row can't be forced")
+			end
+			if #Members() == 0 then
+				r:WaitFor("Join a group (a follower dungeon works) with raid-style party frames on. It goes on by itself.",
+					{ check = function() return #Members() > 0 end, buttons = { "Can't do it" } })
+				if #Members() == 0 then return r:Skip("no raid-style party frames on screen") end
+			end
+			-- Its two options on, as the player had them (both its defaults).
+			for _, key in ipairs(BBF_KEYS) do
+				r:Keep("bbf:" .. key, db[key])
+				db[key] = true
+			end
+			local ok, err = pcall(bbf.HookAndUpdatePartyFrameRangeAlpha, true)
+			r:Verdict(ok, "its setup call ran (each member's background detached and set to 1): " .. tostring(ok and "ok" or err))
+			-- Each member's entry in our frame list, and what we know of its background.
+			local function EntryOf(frame)
+				for _, entry in ipairs(ns.managed or {}) do
+					if entry.frame == frame then return entry end
+				end
+			end
+			local function InList(list, part)
+				for _, each in ipairs(list or {}) do
+					if each == part then return true end
+				end
+				return false
+			end
+			local function Ignores(part)
+				local on = part.IsIgnoringParentAlpha and part:IsIgnoringParentAlpha()
+				if issecretvalue and issecretvalue(on) then return "secret" end
+				return tostring(on)
+			end
+			local function Report(when)
+				for _, frame in ipairs(Members()) do
+					local entry, bg = EntryOf(frame), frame.background
+					r:Log(("  %s %s (%s): row group %s, entry alpha %s | background ignores frame %s, in loose list %s, cinematicAlpha %s | %s | frame %s"):format(
+						when, frame:GetName() or "?", tostring(frame.displayedUnit), tostring(entry and entry.group),
+						tostring(entry and entry.alpha), Ignores(bg),
+						entry and (entry.looseParts and tostring(InList(entry.looseParts, bg)) or "no list yet") or "no entry",
+						tostring(bg.cinematicAlpha), Describe(bg), Describe(frame)))
+				end
+			end
+			-- (On Forever a background's alpha reads secret and a Texture has no
+			-- GetEffectiveAlpha: q4fa0 errored on it, 2026-12-11. So each
+			-- background's and frame's alpha is told by its last SetAlpha, hooked:
+			-- the value given (ours 0, its solid 1), or "bool" for a
+			-- SetAlphaFromBoolean (its range fade: 1 or 0.55, never 0). A
+			-- background ignores its frame, so its own last value is what shows.)
+			local last, sets = {}, {}
+			local function Watch(region)
+				if not region or last[region] ~= nil then return end
+				last[region] = "none yet"
+				sets[region] = { zero = 0, up = 0, bool = 0 }
+				hooksecurefunc(region, "SetAlpha", function(self, value)
+					value = Plain(value)
+					last[self] = value == nil and "secret" or value
+					local s = sets[self]
+					if value == 0 then s.zero = s.zero + 1 else s.up = s.up + 1 end
+				end)
+				if region.SetAlphaFromBoolean then
+					hooksecurefunc(region, "SetAlphaFromBoolean", function(self)
+						last[self] = "bool"
+						sets[self].bool = sets[self].bool + 1
+					end)
+				end
+			end
+			for _, frame in ipairs(Members()) do
+				Watch(frame)
+				Watch(frame.background)
+			end
+			local function Up(region)
+				local value = last[region]
+				-- ("none yet" once hidden: our fade never set it, so it's as it was, up.)
+				return value == "bool" or value == "secret" or value == "none yet"
+					or (type(value) == "number" and value > 0)
+			end
+			local function SetsLine(region)
+				local s = sets[region]
+				return ("last %s (0 x%d, up x%d, bool x%d)"):format(tostring(last[region]), s.zero, s.up, s.bool)
+			end
+			local function ResetCounts()
+				for _, s in pairs(sets) do s.zero, s.up, s.bool = 0, 0, 0 end
+			end
+			-- Members whose background (or frame) was last set up, not down.
+			local function Lit(when)
+				local lit = {}
+				for _, frame in ipairs(Members()) do
+					local name = frame:GetName() or "?"
+					r:Log(("  %s %s: background %s | frame %s"):format(when, name, SetsLine(frame.background), SetsLine(frame)))
+					-- (Only a detached background shows on its own: one that follows
+					-- its frame is hidden with it, never set. q874c counted those
+					-- "none yet" as up: a false FAIL, 2026-12-11.)
+					if Ignores(frame.background) ~= "false" and Up(frame.background) then lit[#lit + 1] = name .. " background" end
+					if Up(frame) then lit[#lit + 1] = name .. " frame" end
+				end
+				return lit
+			end
+			Report("before")
+			-- Where each member is on screen, and the frames over it with their
+			-- alpha (does a part that ignores its frame ignore those too?).
+			-- (q911d's one shot showed no box and no party frames: with no shot of
+			-- them up first, where to look wasn't known. 2026-12-11.)
+			for _, frame in ipairs(Members()) do
+				local left, bottom, width, height = frame:GetRect()
+				local chain, parent, depth = {}, frame:GetParent(), 0
+				while parent and depth < 6 do
+					chain[#chain + 1] = ("%s alpha %s shown %s"):format(parent.GetDebugName and parent:GetDebugName() or "?",
+						tostring(Plain(parent:GetAlpha())), tostring(Plain(parent:IsShown())))
+					parent, depth = parent:GetParent(), depth + 1
+				end
+				r:Log(("  place %s: left %s bottom %s width %s height %s (scale %s) | over it: %s"):format(
+					frame:GetName() or "?", tostring(Plain(left)), tostring(Plain(bottom)), tostring(Plain(width)),
+					tostring(Plain(height)), tostring(Plain(frame:GetEffectiveScale())), table.concat(chain, " < ")))
+			end
+			r:Shot("party frames up, before hiding")
+			-- Its backgrounds as a member's who joined while the row was hidden:
+			-- not detached yet, and our list for the tile made without them.
+			-- (The order that left the box: our list was made once, at the
+			-- tile's first fade, and BetterBlizzFrames detaches at its first
+			-- range update. q911d/qb022 detached first, so never saw it.
+			-- Offline: Tools/offline/looseparttile.lua. 2026-12-11.)
+			for _, frame in ipairs(Members()) do
+				frame.background:SetIgnoreParentAlpha(false)
+				local entry = EntryOf(frame)
+				if entry then entry.looseParts = nil end
+			end
+			Report("not detached yet")
+			-- The Players row hidden, as its right-click Hide does.
+			local wasForced = ns.db.frameForce.raidplayers
+			r:Keep("force:raidplayers", wasForced)
+			r:Log("  Players row was forced: " .. tostring(ns.db.frameForce.raidplayers))
+			ns.db.frameForce.raidplayers = "hide"
+			if ns.db.frameForceAt then ns.db.frameForceAt.raidplayers = GetTime() end
+			ns.RefreshFrameForce()
+			-- (WaitFor's seconds only shows on the box: the check ends the wait.)
+			local hiddenAt = GetTime() + 3
+			r:WaitFor("Hands off, mouse away from the party frames: hiding them", { handsOff = true, seconds = 3,
+				check = function() return GetTime() >= hiddenAt or nil end })
+			Report("hidden")
+			-- (The counts over those 3 s: the game's own range checks run its hook.)
+			local lit = Lit("hidden 3 s")
+			r:Verdict(#lit == 0, "each member's background and frame last set down while hidden" ..
+				(#lit > 0 and (" (last set up: " .. table.concat(lit, ", ") .. ")") or ""))
+			-- Its range update while they're hidden: it detaches each background
+			-- and sets it to 1. Taken into the tile's list and set down at once.
+			ResetCounts()
+			pcall(bbf.HookAndUpdatePartyFrameRangeAlpha, true)
+			Lit("its update, at once")
+			Report("its update, at once")
+			-- (Judged by our list, not by the last SetAlpha: our hook, put on at
+			-- an earlier fade, sets it down INSIDE its 1, before this test's
+			-- hook, put on later, records the 1: q874c's log read "last 1" while
+			-- the screen showed nothing, 2026-12-11. In the tile's list, held:
+			-- the fix's promise; the shot shows the screen.)
+			local missed = {}
+			for _, frame in ipairs(Members()) do
+				local entry, bg = EntryOf(frame), frame.background
+				if not (entry and InList(entry.looseParts, bg) and bg.cinematicAlpha) then
+					missed[#missed + 1] = frame:GetName() or "?"
+				end
+			end
+			r:Verdict(#missed == 0, "detached while hidden: each background taken into its tile's list at once" ..
+				(#missed > 0 and (" (not taken: " .. table.concat(missed, ", ") .. ")") or ""))
+			r:Shot("Players row hidden, right after its range update")
+			r:Sleep(1)
+			Report("its update, 1 s on")
+			lit = Lit("its update, 1 s on")
+			r:Verdict(#lit == 0, "a second after its range update: background and frame set down again" ..
+				(#lit > 0 and (" (last set up: " .. table.concat(lit, ", ") .. ")") or ""))
+			-- (No behind= panel: it draws a dark box where the frame is, the very thing looked for.)
+			r:Shot("Players row hidden: no party backgrounds left")
+			-- Back as it was.
+			ns.db.frameForce.raidplayers = wasForced
+			if ns.db.frameForceAt then ns.db.frameForceAt.raidplayers = nil end
+			ns.RefreshFrameForce()
+			r:Sleep(2)
+			Report("back")
+			-- (Only members whose frame is back: the row's own rule may still hide
+			-- them. Told by the last SetAlpha, as above.)
+			Lit("back")
+			local shown, up = 0, 0
+			for _, frame in ipairs(Members()) do
+				if Up(frame) then
+					shown = shown + 1
+					if Up(frame.background) then up = up + 1 end
+				end
+			end
+			if shown == 0 then
+				r:Skip("the row back, but its own rule keeps the party frames hidden: backgrounds not checked")
+			else
+				r:Verdict(up == shown, ("the row back: backgrounds up with their frames (%d of %d)"):format(up, shown))
+			end
+		end },
+		{ key = "bbfback", title = "your addon list back", run = function(r)
+			if not CinematicDB.detachedBbfSolo then return r:Log("solo wasn't set by this test") end
+			CinematicDB.detachedBbfSolo = nil
+			ns.SoloAddons("off", true)
+			-- (No reload of its own: the queue's Reload at the end loads your list.)
+			r:Log("addon list put back: your addons load at the next reload (the queue's Reload)")
 		end },
 	},
 })
