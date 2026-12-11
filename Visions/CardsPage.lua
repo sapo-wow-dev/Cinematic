@@ -2296,12 +2296,13 @@ function ns.CreateCardStylesPanel(kit)
 	barLine:SetWidth(320)
 	barLine:SetJustifyH("LEFT")
 	barLine:SetWordWrap(false)
+	-- (Under their spot's names, as the Events tab's (2026-12-11). Built when
+	-- the menu opens; ns.cardStylesPicker is what Tools/offline/cardspots.lua
+	-- reads.)
+	local function PickerChoices() return StyleChoices() end
+	ns.cardStylesPicker = PickerChoices
 	local picker = kit.Dropdown(content, { get = function() return CARD.style end,
-		set = function(id) CARD.style = id end }, function()
-			local list = {}
-			for _, style in ipairs(ns.CARD_STYLES) do list[#list + 1] = { value = style.id, text = L[style.name] } end
-			return list
-		end, 200, function() kit.Refresh() end)
+		set = function(id) CARD.style = id end }, PickerChoices, 200, function() kit.Refresh() end)
 	if picker then
 		picker:SetPoint("LEFT", editing, "RIGHT", 12, 0)
 		picker:SetFrameLevel(bar:GetFrameLevel() + 3)

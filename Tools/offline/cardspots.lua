@@ -309,6 +309,17 @@ if menuItem and menuItem.menu then
 else
 	print("(No right-click menu here: no MenuUtil.CreateContextMenu stand-in)")
 end
+-- The Style tab's Editing dropdown: the same groups (2026-12-11, the user:
+-- "update the dropdown in style to have groups"), no Follows.
+ns.OpenOptions("Card Styles")
+RunTimers()
+if ns.cardStylesPicker then
+	local list = ns.cardStylesPicker()
+	Check("the Style tab's dropdown: no Follows", list[1] and list[1].title ~= nil, list[1] and (list[1].title or list[1].value))
+	CheckChoices("the Style tab's dropdown", list)
+else
+	Check("the Style tab built", false, "no ns.cardStylesPicker")
+end
 
 for _, key in pairs(keys) do db[key] = "default" end
 print(fails == 0 and "ALL PASS" or (fails .. " FAIL"))
