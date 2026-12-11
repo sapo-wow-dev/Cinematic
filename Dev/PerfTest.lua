@@ -8270,7 +8270,14 @@ ns.TestKit.Define({
 --          changed on a tick in either window, and fewer guard runs a second now.
 --   walk   ONE action: walk with a movement key (or the left stick) about 7 s, then stop. 3 s the old way,
 --          3 s now, the same measures. PASS as above.
+--   questtalk (2026-12-10) ONE action: talk to a quest giver with a quest for you and leave its window open,
+--          hands off, about 8 s. PASS: the Quest row's script starts while the window's still up, with no
+--          quest window event in the last 0.5 s before it (the director's own slow step, not a window,
+--          started it). Before the fix ns.QuestCamBusy was defined twice in QuestCam.lua and the director
+--          rested through the wait: the script started only at the next window, or never (Sapo-Druid,
+--          22:05:56: 9 s open, nothing).
 do
+	local questWindows -- (questtalk's watch of the quest giver's window events: made once)
 	local OLD = { directorRestPoll = true, directorWalkTimer = true, directorFightTimer = true,
 		directorOrbitBackup = true, directorPadAwake = true }
 	local TICK_COUNT = "director: camera changed on a tick"
@@ -8361,6 +8368,58 @@ do
 					end
 					Verdicts(r, "walking", old, new)
 					r:WaitFor(nil, { handsOff = true, check = function() return not ns.playerMoving end })
+				end },
+			{ key = "questtalk", title = "a quest giver's window left open: its script starts on its own",
+				say = "Talk to a quest giver with a quest for you (to take or hand in); leave its window open, hands off, about 8 s.",
+				run = function(r)
+					local why = Ready(r)
+					if why then return r:Skip(why) end
+					local camera = ns.TriggerSetting and ns.TriggerSetting("Quest", "camera")
+					r:Log(("Quest row camera %s, questCamDelay %s, questCamGossipDelay %s, Calm Timer over %s"):format(
+						tostring(camera), tostring(ns.db.questCamDelay), tostring(ns.db.questCamGossipDelay),
+						tostring(ns.CombatWaitOver and ns.CombatWaitOver("quest", GetTime()))))
+					if not (ns.IsScriptCamera and ns.IsScriptCamera(camera)) then
+						return r:Skip("the Quest row doesn't play a script here (" .. tostring(camera) .. ")")
+					end
+					-- (Every quest giver window event, timed: a start right after one was a window's wake.)
+					questWindows = questWindows or CreateFrame("Frame")
+					local seen = { n = 0, at = -math.huge }
+					for _, event in ipairs({ "GOSSIP_SHOW", "GOSSIP_CLOSED", "QUEST_GREETING", "QUEST_DETAIL",
+						"QUEST_PROGRESS", "QUEST_COMPLETE", "QUEST_FINISHED" }) do
+						questWindows:RegisterEvent(event)
+					end
+					questWindows:SetScript("OnEvent", function(_, event)
+						seen.n, seen.at, seen.last = seen.n + 1, GetTime(), event
+					end)
+					local function WindowUp()
+						local gossip, quest = _G.GossipFrame, _G.QuestFrame
+						return (gossip and gossip:IsShown()) or (quest and quest:IsShown()) or false
+					end
+					r:WaitFor("Talk to a quest giver with a quest for you (to take or hand in). Leave its window open, "
+						.. "hands off, about 8 seconds.", { check = function()
+							return ns.QuestTalkBusy ~= nil and ns.QuestTalkBusy() and WindowUp()
+						end })
+					local openAt = GetTime()
+					r:Prompt("Hands off: leave the window open about 8 s.", nil, 8, nil, true)
+					local startedAt, windowAtStart, whyAtStart, lastEventGap, upAtStart
+					while GetTime() - openAt < 8 and not startedAt do
+						r:Sleep(0.05)
+						if ns.CameraScriptRunning("Quest") then
+							startedAt, upAtStart = GetTime(), WindowUp()
+							windowAtStart, lastEventGap = seen.last, GetTime() - seen.at
+							whyAtStart = ns.directorStats and ns.directorStats.lastWhy
+						end
+					end
+					questWindows:UnregisterAllEvents()
+					r:Log(("window events %d (last %s); script started %s after the window opened; window up then %s; "
+						.. "last window event %s before; the director's decision for %s"):format(seen.n,
+						tostring(windowAtStart or seen.last), startedAt and ("%.2f s"):format(startedAt - openAt) or "never",
+						tostring(upAtStart), lastEventGap and ("%.2f s"):format(lastEventGap) or "-", tostring(whyAtStart)))
+					r:Verdict(startedAt ~= nil and upAtStart == true,
+						"the Quest script started with the quest giver's window still open")
+					r:Verdict(startedAt ~= nil and lastEventGap ~= nil and lastEventGap >= 0.5,
+						"no window event in the 0.5 s before it: the director's own step started it")
+					r:WaitFor("Done: close the window (or take the quest).", { check = function() return not WindowUp() end })
 				end },
 		}
 	end

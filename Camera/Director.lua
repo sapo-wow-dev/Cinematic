@@ -405,7 +405,7 @@ local RulePoll -- (below: the rule words' looks)
 --   a camera row's or trigger's rule words with no event (RulePoll).
 local function Watched(pace, now)
 	local wait = math.huge
-	if ns.QuestCamBusy and ns.QuestCamBusy() then wait = REST_STEP end
+	if ns.QuestTalkBusy and ns.QuestTalkBusy() then wait = REST_STEP end
 	if ns.SkyrideCamOn and ns.SkyrideCamOn() and ((pace and pace.moving) or (ns.GlidingSpeed and ns.GlidingSpeed())) then
 		wait = REST_STEP
 	end

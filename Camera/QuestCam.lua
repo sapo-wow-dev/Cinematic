@@ -1623,8 +1623,10 @@ end
 
 -- A quest giver's conversation under way (its window open or closing, the quest cam or its script on,
 -- held for the next giver): the camera director keeps its slow steps for it, as what changes the scene
--- here (its wait, its close grace, its ease back) has no wake of its own (Director.lua).
-function ns.QuestCamBusy()
+-- here (its wait, its close grace, its ease back, walking off from a hold) has no wake of its own
+-- (Director.lua). (Named ns.QuestCamBusy till 2026-12-10, which the Chat Cam's own below replaced: the
+-- director rested through the wait, and a quest script started only at the next window, or never.)
+function ns.QuestTalkBusy()
 	return cam.since ~= nil or cam.active or cam.held ~= nil or ScriptOn(cam.event) and true or false
 end
 

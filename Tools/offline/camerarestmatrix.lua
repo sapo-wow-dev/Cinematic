@@ -40,6 +40,8 @@ local function RunMode(mode)
 	local driverFrames = {}
 	local mouseHeld, looking = false, false
 	local inFight = false -- (UnitAffectingCombat: step 19's fight)
+	local gossipQuests, px, py = 0, 0, 0 -- (steps 22b-22c: the quest giver's quests, where you stand)
+	local questFrames = {} -- (QuestCam.lua's loop frame: its wait, close grace and hold; the script watcher's)
 	local timerFires = {}
 	local function Source()
 		for level = 3, 12 do
@@ -112,6 +114,16 @@ local function RunMode(mode)
 		end
 		-- (The sheathe key: the director's rest hooks it.)
 		rawset(_G, "ToggleSheath", function() end)
+		-- (A quest giver, steps 22b-22c: its quests on offer, taking one (QuestCam.lua hooks it as a step
+		-- on), where you stand. The rest of C_GossipInfo stays the do-anything stand-in.)
+		local stub = C_GossipInfo
+		C_GossipInfo = setmetatable({ GetNumAvailableQuests = function() return gossipQuests end,
+			GetNumActiveQuests = function() return 0 end, GetOptions = function() return {} end,
+			GetAvailableQuests = function() return {} end, GetActiveQuests = function() return {} end },
+			{ __index = function() return stub end })
+		UnitIsPlayer = function() return false end
+		UnitPosition = function() return py, px, 0, 0 end
+		rawset(_G, "AcceptQuest", function() end)
 		rawset(_G, "CameraZoomIn", function(n) zoom = math.max(0, zoom - (n or 1)) end)
 		rawset(_G, "CameraZoomOut", function(n) zoom = zoom + (n or 1) end)
 		-- (Real hooks: run after the function or method, as the game's.)
@@ -156,6 +168,13 @@ local function RunMode(mode)
 			elseif k == "SetOnUpdate" then
 				rawset(t, k, function(frame, fn, ...)
 					if fn and named[fn] == "Shoulder Cam driver" then driverFrames[#driverFrames + 1] = frame end
+					return v(frame, fn, ...)
+				end)
+			elseif k == "FeatureLoop" then
+				rawset(t, k, function(frame, fn, ...)
+					if fn and (named[fn] == "Quest cam" or named[fn] == "Camera script watcher") then
+						questFrames[#questFrames + 1] = frame
+					end
 					return v(frame, fn, ...)
 				end)
 			else
@@ -236,6 +255,7 @@ local function RunMode(mode)
 	-- The frame loop: due timers (in time order), then the loops' frames.
 	local loopFrames = { ns.directorFrame, ns.orbitFrame }
 	for _, f in ipairs(driverFrames) do loopFrames[#loopFrames + 1] = f end
+	assert(#questFrames == 2, "the Quest cam and script watcher loop frames not both found")
 	local timerErrors, timerErrorList = 0, {}
 	local function Tick()
 		clock = clock + DT
@@ -1096,6 +1116,63 @@ local function RunMode(mode)
 	ns.ChatCamActive, db.chatCamera = chatOn, chatCamWas
 	ns.SetCameraRowOn("Chat", chatRowOn)
 	Run(1)
+	-- 22b. A quest giver's window, the Quest row's camera played as its script (ns.QuestTalkNow): the
+	-- window stays up past its wait (questCamDelay) with no other event; the frame the script starts.
+	-- (2026-12-10: ns.QuestCamBusy was defined twice in QuestCam.lua, the later one (the Chat Cam's) won,
+	-- so the director rested through the wait: the script started only at the next window, or never.)
+	-- (Their loops ticked from here only: the steps before were measured without them.)
+	local loopsWere = #loopFrames
+	for _, f in ipairs(questFrames) do loopFrames[#loopFrames + 1] = f end
+	-- (The new run's fights (19, 20) leave the Calm Timer holding the quest and chat cameras: none here.)
+	local talkCalmWas = db.calmTime
+	db.calmTime = 0
+	local giverNear = ns.QuestGiverNear
+	ns.QuestGiverNear = function() return true end -- (another quest giver near: held on after, 22c)
+	local function QuestScriptOn() return ns.CameraScriptRunning("Quest") and true or false end
+	gossipQuests = 1
+	ns.stillSince = clock
+	Run(1)
+	gossip:Show()
+	wow.Fire("GOSSIP_SHOW")
+	Note("questWait.at", SeenAt(8 * FPS, QuestScriptOn))
+	-- 22c. Held on for the next quest giver: a quest taken, the window closed, its close grace over. Then
+	-- walking 12 yards off in 1.5 s (past ZOOM_OUT_DISTANCE, 10): the frame the script ends (QuestCam.lua's
+	-- StepHold, no event of its own).
+	AcceptQuest()
+	gossip:Hide()
+	wow.Fire("GOSSIP_CLOSED")
+	Run(4)
+	Note("questHeld.held", tostring(QuestScriptOn()))
+	wow.Fire("PLAYER_STARTED_MOVING")
+	local heldEnd
+	for i = 1, 4 * FPS do
+		if i <= 1.5 * FPS then px = px + 12 / (1.5 * FPS) end
+		Tick()
+		if not heldEnd and not QuestScriptOn() then heldEnd = i end
+	end
+	Note("questHeld.endAt", heldEnd or "never")
+	wow.Fire("PLAYER_STOPPED_MOVING")
+	Run(1)
+	gossipQuests, ns.QuestGiverNear = 0, giverNear
+	-- 22d. An NPC's line, the Chat row's camera played as its script (the default: "chat" plays as
+	-- script:chat). CameraScripts.lua takes the line once its bubble's up, a frame later (ns.WhenBubble,
+	-- stood in: next frame): the frame the script starts; then quiet past chatCamQuiet: the frame it's over.
+	local whenBubble = ns.WhenBubble
+	ns.WhenBubble = function(_, callback) C_Timer.After(0, function() callback(true) end) end
+	local chatRowWas = ns.CameraRowOn("Chat")
+	ns.SetCameraRowOn("Chat", true)
+	Note("chatScript.camera", tostring(ns.TriggerSetting("Chat", "camera")))
+	ns.stillSince = clock
+	Run(1.2)
+	wow.Fire("CHAT_MSG_MONSTER_PARTY", "Well met, traveler.", "Guard")
+	local function ChatScriptOn() return ns.CameraScriptRunning("Chat") and true or false end
+	Note("chatScript.at", SeenAt(3 * FPS, ChatScriptOn))
+	Note("chatScript.endAt", SeenAt(((db.chatCamQuiet or 20) + 3) * FPS, function() return not ChatScriptOn() end))
+	ns.WhenBubble = whenBubble
+	ns.SetCameraRowOn("Chat", chatRowWas)
+	Run(1)
+	for i = #loopFrames, loopsWere + 1, -1 do loopFrames[i] = nil end
+	db.calmTime = talkCalmWas
 	-- 23. A safety stop (ns.Suspend: the orbit and the director off together) and /cine resume: the first
 	-- decision after it, the frame.
 	ns.suspendQuiet = true
@@ -1536,6 +1613,20 @@ Check("Chat Cam's conversation starting: seen on its first frame (new)", new["ch
 Same("Chat Cam: the same scene", "chat.scene")
 NoLater("Chat Cam's conversation over: let go no later", "chat.endAt")
 Same("Chat Cam over: the same scene", "chat.after")
+Check("set up: the Quest row's script starts after its wait (old)", type(old["questWait.at"]) == "number",
+	Both("questWait.at"))
+NoLater("a quest giver's window up past its wait, no other event: the Quest script starts no later", "questWait.at")
+Check("set up: held on for the next quest giver once the window closed, both", old["questHeld.held"] == "true"
+	and new["questHeld.held"] == "true", Both("questHeld.held"))
+Check("set up: walking 12 yards off ends the held Quest script (old)", type(old["questHeld.endAt"]) == "number",
+	Both("questHeld.endAt"))
+NoLater("walking off from a held Quest script: it ends no later", "questHeld.endAt")
+Check("set up: the Chat row plays as its script, both", old["chatScript.camera"] == "script:chat"
+	and new["chatScript.camera"] == "script:chat", Both("chatScript.camera"))
+Check("set up: an NPC's line starts the Chat script (old)", type(old["chatScript.at"]) == "number",
+	Both("chatScript.at"))
+NoLater("an NPC's line, the Chat row a script: the script starts no later", "chatScript.at")
+NoLater("the Chat script's conversation gone quiet: over no later", "chatScript.endAt")
 Check("a safety stop: the director off, both", old["suspend.running"] == "false" and new["suspend.running"] == "false",
 	Both("suspend.running"))
 NoLater("/cine resume after it: decided no later", "resume.decidedAt")

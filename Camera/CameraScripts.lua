@@ -3083,7 +3083,13 @@ heardFrame:SetScript("OnEvent", function(_, event, text, name)
 			elseif now - (talk.stillSince or now) < Db("chatNearbyDelay", 3) then
 				return
 			end
-			if ScriptRow(key) then convo = { key = key, lastAt = now } end
+			if ScriptRow(key) then
+				convo = { key = key, lastAt = now }
+				-- (The camera director decides now: its line comes a frame or more after the event, and
+				-- nothing else wakes it standing still. Since its rest of 2026-12-09 the script started only
+				-- at the next wake, or never. 2026-12-10.)
+				if ns.WakeDirector and ns.DirectorLive and ns.DirectorLive() then ns.WakeDirector("chat line") end
+			end
 		end)
 	end
 end)
