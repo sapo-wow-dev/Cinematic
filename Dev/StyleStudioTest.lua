@@ -880,12 +880,70 @@ ns.TestKit.Define({
 			}
 			for _, tab in ipairs(TABS) do
 				local page, frameId, name = tab[1], tab[2], tab[3]
+				-- (The window's state before the open: run q6d7b's Default, the first opened, had its
+				-- page canvas hidden; offline the same calls show it.)
+				local panelBefore = SettingsPanel and SettingsPanel:IsShown()
 				r:Probe("open " .. page, ns.OpenOptions, page)
 				local host
-				for _ = 1, 10 do
+				-- (Up to 6 s, the wait logged: run q4133's Default, the first tab opened, had no
+				-- editor after 3 s; the other four tabs had theirs.)
+				local waited = 0
+				for _ = 1, 20 do
 					r:Sleep(0.3)
+					waited = waited + 0.3
 					host = Host(frameId)
 					if host then break end
+				end
+				r:Log(("%s: editor %s after %.1f s"):format(name, host and "showing" or "NOT showing", waited))
+				if not host then
+					-- (What was there instead: every Style editor host, its frame, shown/visible, look C,
+					-- and the page made at all. One line each, only on a miss.)
+					r:Log(("%s: page made %s, Studio frame %s, LOOK_C %s"):format(name,
+						tostring(ns.PageMade and ns.PageMade(page)), tostring(Studio.frames[frameId] ~= nil), tostring(ns.LOOK_C ~= nil)))
+					-- (A host is a table, not a frame (Style/Studio/Studio.lua): its frame is h.holder;
+					-- h:IsShown crashed run q082c. For one not visible: its first hidden parent, up
+					-- the chain, with what it is, so the hiding frame is named.)
+					for h in pairs(ns.StylePageHosts and ns.StylePageHosts() or {}) do
+						local id
+						for k, f in pairs(Studio.frames) do if f == h.f then id = k end end
+						local holder = h.holder
+						local hidden = "-"
+						if holder and not holder:IsVisible() then
+							local at, depth = holder, 0
+							while at and at:IsShown() and depth < 20 do
+								at, depth = at:GetParent(), depth + 1
+							end
+							if at then
+								local tags = {}
+								for _, k in ipairs({ "lookTabs", "pageTabs", "tabbedPage", "mockHead", "plateEditor", "canvas", "content" }) do
+									if at[k] ~= nil then tags[#tags + 1] = k end
+								end
+								hidden = ("%d up: %s %s %dx%d [%s]"):format(depth, at:GetObjectType(), tostring(at:GetName()),
+									math.floor(at:GetWidth() or 0), math.floor(at:GetHeight() or 0), table.concat(tags, ","))
+							end
+						end
+						r:Log(("  host %s: holder shown %s, visible %s, lookC %s, first hidden parent %s"):format(tostring(id),
+							tostring(holder and holder:IsShown()), tostring(holder and holder:IsVisible()), tostring(h.lookC), hidden))
+						-- (This page's own: its canvas (4 up, the hub's tile canvas: ns.HubTileShowing
+						-- answers for it), what the hub holds as current there, and each visible frame
+						-- beside it under the same parent, by the tile the hub says shows on it.)
+						if id == frameId and holder then
+							local canvas = holder
+							for _ = 1, 4 do canvas = canvas and canvas:GetParent() end
+							r:Log(("  %s: window open before %s, now %s; its canvas visible %s, hub's tile on it %s"):format(name,
+								tostring(panelBefore), tostring(SettingsPanel and SettingsPanel:IsShown()),
+								tostring(canvas and canvas:IsVisible()), tostring((canvas and ns.HubTileShowing and ns.HubTileShowing(canvas)))))
+							local parent = canvas and canvas:GetParent()
+							for _, kid in ipairs(parent and { parent:GetChildren() } or {}) do
+								if kid ~= canvas and kid:IsVisible() then
+									r:Log(("    beside it, visible: %s %dx%d, hub's tile %s%s"):format(kid:GetObjectType(),
+										math.floor(kid:GetWidth() or 0), math.floor(kid:GetHeight() or 0),
+										tostring((ns.HubTileShowing and ns.HubTileShowing(kid))), kid.content and " [content]" or ""))
+								end
+							end
+							r:Shot(name .. " missing: what shows instead") -- (no behind=: its own dark box would hide it)
+						end
+					end
 				end
 				if r:Verdict(host ~= nil and host.lookC == true, name .. ": its editor shows, in look C") then
 					local preview, canvas = host.preview, host.f.pageCanvas

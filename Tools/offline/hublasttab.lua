@@ -6,6 +6,12 @@
 -- FAIL per check.
 local client = arg and arg[1] or "forever"
 local ns, wow = dofile("Tools/offline/load.lua")(client)
+-- (A clock: the stub's GetTime is always 0. A left list click comes a moment after a page
+-- was opened (Later); the window opening to a page asked for by name is the same moment
+-- (menu.askedTile, Options.lua's HubTab: run qd36d, Nameplate Style opened on Show).)
+local clock = 0
+GetTime = function() return clock end -- luacheck: ignore 121
+local function Later() clock = clock + 1 end
 local failed = 0
 local function Check(ok, text)
 	print((ok and "PASS " or "FAIL ") .. text)
@@ -95,9 +101,30 @@ if plateIcon then
 	Check(line ~= nil, "the Nameplates line is there")
 	if line then
 		Open("Nameplate Style")
+		Later() -- (the line clicked: a later moment than the open)
 		-- (Its OnShow called: the stub's Show fires none for a frame with no parent.)
 		line:GetScript("OnShow")(line)
 		Check(Last("Nameplates") == "Nameplates", "Style open last: its line opens Show ("
+			.. tostring(Last("Nameplates")) .. ")")
+		line:GetScript("OnHide")(line)
+		-- The window opened to a page by name (a link, search, favorite, /cine find; the
+		-- window closed): its line shows in that same moment and keeps that page, not the
+		-- icon's first tab. Run qd36d: Nameplate Style opened at Nameplates > Show.
+		for _, page in ipairs({ "Nameplate Style", "Nameplate Layout", "Nameplate Auras" }) do
+			-- (Only the client's pages: Layout is Forever's alone.)
+			if ns.IsHubPage(page) then
+			Later()
+			ns.OpenOptions(page)
+			line:GetScript("OnShow")(line)
+			Check(Last("Nameplates") == page, "opened by name: " .. page .. " kept as its line shows ("
+				.. tostring(Last("Nameplates")) .. ")")
+			line:GetScript("OnHide")(line)
+			end
+		end
+		-- (and only that moment: the line shown again later opens Show)
+		Later()
+		line:GetScript("OnShow")(line)
+		Check(Last("Nameplates") == "Nameplates", "a moment later its line opens Show again ("
 			.. tostring(Last("Nameplates")) .. ")")
 		line:GetScript("OnHide")(line)
 	end
@@ -116,6 +143,7 @@ do
 		Open("Shoulder Cam")
 		page.Pick(page.TURNING_TAB)
 		Check(Tab() == page.TURNING_TAB, "Turning picked is saved (" .. tostring(Tab()) .. ")")
+		Later() -- (the line clicked: a later moment than the open)
 		line:GetScript("OnShow")(line)
 		Check(Tab() == 1, "Turning open last: its line opens the first tab (" .. tostring(Tab()) .. ")")
 		Check(page.hosts[1]:IsShown() and not page.hosts[page.TURNING_TAB]:IsShown(), "the first tab's frame shows")

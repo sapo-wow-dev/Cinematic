@@ -203,3 +203,20 @@ mockplates (the side-preview checks) skips under look C: lookc replaces it.
 - Covers: run 4's lookc logs every PinParts need per tab, shows the preview again and logs if a pin came; if one did, the scroll check runs on it (held, under the path line, shot). Not covered: the Style hub route (OpenOptions picks the page's hub itself).
 | q073c | 2026-12-11 | stylestudio lookc | L3 cause: Quick/Auras/Layout/Cast Bars have every PinParts need (stackSpot, ScrollFrame, hubSearch hub, visible, shown) but no pin until the preview is hidden and shown: its OnShow hook never ran as the tab came up. Shown again: pinned; Layout and Cast Bars held at 0.5 under the path line (top 613, view 617, shots). Auras's FAIL was the test (range 61, stage still in view): now "held once past the top" | the OnShow gap: the sticky session's StylePages.lua fix |
 | qcb51 | 2026-12-11 | stylestudio lookc | all: 112 pass 0 fail; pins made at once (no probe lines), Layout/Cast Bars held under the path line; shots reviewed | none |
+
+## Page tab styling session (2026-12-11): Nameplates' first row folder tabs, no backing; Default's editor missing
+L9: Show, Icons and Style folder tabs, only the looks row pills; no solid ground under the page (mockSolid gone): YES on Quick, Auras, Layout, Cast Bars (q4133, shots reviewed; committed 9ec7c16e, 5c4761dc).
+L10: Default's editor missing after ns.OpenOptions("Nameplate Style") (passed in qcb51 09:32): open.
+
+| Run | Date | Command | Answered | Still open, and why this run couldn't |
+|-----|------|---------|----------|---------------------------------------|
+| q4133 | 2026-12-11 | stylestudio lookc | L9 YES on 4 tabs | L10: Default "its editor shows" FAIL, no detail logged |
+| q082c | 2026-12-11 | stylestudio lookc | L10: not slowness (none after 6 s); page made, Studio frame, LOOK_C all true | crashed in the probe: a host is a table (h.holder is the frame), h:IsShown nil. Wasted (test-bug) |
+| q6d7b | 2026-12-11 | stylestudio lookc | L10: the plates host's holder shown, not visible; first hidden parent 4 up, a 665x560 frame with .content (Default's page canvas) | which page shows instead; offline the hub picks Default's canvas after Layout, Nameplates or Quick (scratch run): not reproduced there |
+
+## Reevaluation before run 4 (Page tab styling session)
+- Broke: "ns.OpenOptions(page) shows that page" didn't hold in game for "Nameplate Style" (Default): its canvas stays hidden, though offline the hub's current tile is Default's after the same calls.
+- Unknown: which hub tile and canvas are current right after the open in game, and the settings window's state before it (shown or not, which category); whether HubTab's "already on that page at another tab" skip is what keeps it; what the player sees (no shot of that moment yet); whether any player path hits it (links, search) or only the test's by-name open.
+- Covers: run 4 logs, before and right after the open, SettingsPanel shown, ns.HubTileShowing on Default's canvas, and each Nameplates-area canvas's IsVisible with its tile name, then one shot with no backing of what's on screen. Not covered: why the game and the stand-in differ, if the log shows a plain wrong tile, a code read follows.
+| qd36d | 2026-12-11 | stylestudio lookc | L10 cause: window closed before; after ns.OpenOptions("Nameplate Style") the Nameplates canvas shows at its Show tab (shot), Default's canvas hidden. Code: OpenOptions' HubTab picks Default, then ns.OpenSettingsCategory shows the left-list line, whose OnShow (menu.HubLine) runs ns.OpenFirstTabs (61dadea3 10:35, 7e096bd8 11:10): the icon's first tab over the page asked for. The stand-in fires no OnShow there: why offline showed Default | fix (OK pending): the line's OnShow keeps the page OpenOptions asked for |
+| qacfa | 2026-12-11 | stylestudio lookc | L10 fixed: Default's editor shows after 0.3 s from a closed window (HubTab keeps the asked page, menu.HubLine's OnShow picks it); 122 pass 0 fail; all 12 shots reviewed | none |

@@ -5581,9 +5581,18 @@ do
 			-- it, a band's line staying lit.)
 			local was = menu.selecting
 			menu.selecting = true
-			-- (At that icon's first tab: ns.FirstHubTab, the user 2026-12-11.)
+			-- (At that icon's first tab: ns.FirstHubTab, the user 2026-12-11. Not when
+			-- ns.OpenOptions just asked for a page of this hub by name (menu.askedTile, this
+			-- moment only): that page, or it opened on the first tab instead, Nameplate Style
+			-- at Nameplates > Show from a closed window, run qd36d.)
 			local tile = byName[target]
-			if tile then ns.OpenFirstTabs(tile) end
+			local asked = menu.askedTile
+			if asked and menu.askedAt == GetTime() and tile and asked.hub == tile.hub then
+				menu.askedTile = nil
+				Select(asked)
+			elseif tile then
+				ns.OpenFirstTabs(tile)
+			end
 			menu.selecting = was
 		end)
 		frame:SetScript("OnHide", function(self)
@@ -5998,6 +6007,9 @@ do
 		if not (current and current.canvas == tile.canvas and tile.english ~= name) then
 			Select(tile)
 		end
+		-- (Kept for this moment: the hub's line, shown next as the window opens (menu.HubLine's
+		-- OnShow), picks it over the icon's first tab. Run qd36d. Two fields, no table.)
+		menu.askedTile, menu.askedAt = tile.hub.current or tile, GetTime()
 		return tile.hub.name
 	end
 
