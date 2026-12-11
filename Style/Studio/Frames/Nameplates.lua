@@ -369,6 +369,11 @@ local plateParts = {
 				tip = L["Whether this row's plates show their level box. Every plate's is on the Layout tab."] })),
 		-- (Groups are sorted by recipe (Editor.lua): "Place" keeps Size after Bar.)
 		Group("Place", "Size", L["Next to the game's plate."],
+			-- (The game's own Size, held while picked: the whole plate, its click area, name, bars and
+			-- auras; Width and Height are the bar's on top of it. PlateHealthStyle.lua, 2026-12-10.)
+			R.GameNumber("plateGameSize", L["Plate size"], {
+				{ 1, L["Small"] }, { 2, L["Medium"] }, { 3, L["Large"] }, { 4, L["Extra large"] }, { 5, L["Huge"] } },
+				{ shown = OnlyDefault, tip = L["The game's own nameplate Size: the whole plate, its click area, name, bars and auras. Width and Height below are the bar's, on top of it."] }),
 			R.Slider(function(v) v = Note(v) return v == FIRST and "plateStyleWidth" or RowKey(v, "PlateWidth") end,
 				L["Width"], 25, 300, 5, "%", { scale = 100, shown = function() return (ns.plateSizes or {}).width and true or false end,
 					tip = L["The health bar's width: every plate's on Default, times that on a row's plates."] }),
@@ -701,6 +706,30 @@ layoutParts[#layoutParts + 1] = { id = "smartMarks", label = L["Smart marks"], g
 		R.Slider("targetArrowBareY", L["Down/up without a plate"], -40, 40, 1, "px",
 			{ tip = L["Moves the marks up or down while the plate is hidden."] })),
 } }
+-- The game's own stacking and simplified plates, held while picked (PlateHealthStyle.lua, the plan
+-- 2026-12-10), last: every plate's, so on All plates only. The game's plate Style is one setting,
+-- on the Style hub (Nameplate style): a link to it here, not a second control.
+do
+	local function AllOnly(_, v) return v == nil or v == "all" end
+	local GAME = L["The game's own setting (Options, Nameplates)."]
+	-- (Our own names: the game's (Enemy Units, Minor) say nothing of stacking or simplifying here, where
+	-- the notes are tooltips: run q43fd's shot.)
+	local function Tick(key, _, label) return R.GameTick(key, label, { shown = AllOnly, tip = GAME }) end
+	layoutParts[#layoutParts + 1] = { id = "gameStacking", label = L["Stacking"], groups = {
+		R.Group("Place",
+			R.Note(L["Plates that move apart so they don't overlap: the game's own setting."], { shown = AllOnly }),
+			Tick("plateGameStackEnemy", "UNIT_NAMEPLATES_STACK_ENEMY_UNITS", L["Stack enemies"]),
+			Tick("plateGameStackFriendly", "UNIT_NAMEPLATES_STACK_FRIENDLY_UNITS", L["Stack friends"]),
+			R.Note(L["Small plates for lesser units: the game shows only their bar till you target one."], { shown = AllOnly }),
+			Tick("plateGameSimpleMinion", "UNIT_NAMEPLATES_SIMPLIFIED_MINIONS", L["Simplify minions"]),
+			Tick("plateGameSimpleMinor", "UNIT_NAMEPLATES_SIMPLIFIED_MINUS_MOBS", L["Simplify minor units"]),
+			Tick("plateGameSimpleFriendPlayer", "UNIT_NAMEPLATES_SIMPLIFIED_FRIENDLY_PLAYERS", L["Simplify friendly players"]),
+			Tick("plateGameSimpleFriendNpc", "UNIT_NAMEPLATES_SIMPLIFIED_FRIENDLY_NPCS", L["Simplify friendly NPCs"]),
+			R.Button(L["Open Nameplate style"], function() ns.OpenStylePage("Style Themes") end, {
+				shown = function(_, v) return AllOnly(nil, v) and ns.GamePlateStyles and ns.GamePlateStyles() ~= nil end,
+				tip = L["The game's plate Style is set on the Style hub's Themes page: Nameplate style."] })),
+	} }
+end
 
 -- The presets as Looks: each one Undo step (the Studio counts the fields before and after).
 local function Preset(which, label, tip)

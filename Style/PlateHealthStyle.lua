@@ -82,12 +82,241 @@ local function HoldPlateStyle()
 	if not (STYLE_SET.active and not value) then ns.ApplyCVarSet(STYLE_SET, value ~= nil) end
 end
 
--- Yours back, the nameplate Style's hold (logout, /cine stop): Core.lua. (The game saves what it has at
--- logout, so a held Style stayed in its saved settings after Cinematic was gone: fix card
--- Tools/audits/2026-12-11-plate-style-logout.md.)
-function ns.ReleaseStyleHolds(why)
-	if STYLE_SET.active then ns.ApplyCVarSet(STYLE_SET, false) end
-	ns.LogDetail("cvar", "the nameplate Style let go: " .. tostring(why))
+-- The game's own nameplate settings the Nameplate Style pages let you pick ("respect" versions, the user
+-- 2026-12-10: "we cant create respect versions of these settings?"): each one of our settings, "game"
+-- (left alone, the default) or a pick held while its page and tab are on (ns.MasterOff), yours saved
+-- and put back as it lets go, at logout and at /cine stop, taken again at login. A change of yours in
+-- the game's Options wins, and ours turns to The game's (TurnToGames). Plate and aura settings can't be
+-- held in a fight (our name rule, Core's SecureCVar): tried again as it ends.
+-- Numbers go through ns.ApplyCVarSet as every hold does. The tick settings (several switches packed in
+-- one setting, Blizzard_NamePlateConstants' Enum.NamePlate*) are one of our settings per tick ("game",
+-- "on" or "off"), held one tick at a time (C_CVar.SetCVarBitfield, the game's own call, not
+-- CVarCallbackRegistry: that's the Options panel's and ours would taint it): yours per tick in
+-- db.savedCVarBits, so a tick left to the game stays yours, and putting back writes only ours.
+-- (Cost: worked out on a settings change, login, a fight's end and a loading screen; CVAR_UPDATE
+-- heard only while a tick is held. No plate, no frame.)
+do
+	-- (master: the page or tab switch it's under, ns.SetPageMaster, so ns.MasterOff finds it.)
+	ns.GAME_PLATE_SETTINGS = {
+		{ key = "plateGameSize", cvar = "nameplateSize", master = "handlePlateStyle" },
+		{ key = "plateGameAuraScale", cvar = "nameplateAuraScale", master = "plateAuras" },
+		{ key = "plateGameDebuffPadding", cvar = "nameplateDebuffPadding", master = "plateAuras" },
+		{ cvar = "nameplateEnemyNpcAuraDisplay", master = "plateAuras", ticks = {
+			{ 1, "plateGameNpcBuffs" }, { 2, "plateGameNpcDebuffs" }, { 3, "plateGameNpcCrowd" } } },
+		{ cvar = "nameplateEnemyPlayerAuraDisplay", master = "plateAuras", ticks = {
+			{ 1, "plateGameEnemyBuffs" }, { 2, "plateGameEnemyDebuffs" }, { 3, "plateGameEnemyBig" } } },
+		{ cvar = "nameplateFriendlyPlayerAuraDisplay", master = "plateAuras", ticks = {
+			{ 1, "plateGameFriendBuffs" }, { 2, "plateGameFriendDebuffs" }, { 3, "plateGameFriendBig" } } },
+		{ cvar = "nameplateCastBarDisplay", master = "plateCastStyle", ticks = {
+			{ 4, "plateGameCastImportant" }, { 5, "plateGameCastAtYou" } } },
+		{ cvar = "nameplateThreatDisplay", master = "plateMarks", ticks = {
+			{ 1, "plateGameThreatProgressive" }, { 2, "plateGameThreatFlash" }, { 3, "plateGameThreatBar" } } },
+		{ cvar = "nameplateInfoDisplay", master = "handlePlateStyle", ticks = {
+			{ 1, "plateGameInfoPercent" }, { 2, "plateGameInfoValue" }, { 3, "plateGameInfoRarity" } } },
+		{ cvar = "nameplateStackingTypes", master = "plateLayout", ticks = {
+			{ 1, "plateGameStackEnemy" }, { 2, "plateGameStackFriendly" } } },
+		{ cvar = "nameplateSimplifiedTypes", master = "plateLayout", ticks = {
+			{ 1, "plateGameSimpleMinion" }, { 2, "plateGameSimpleMinor" }, { 3, "plateGameSimpleFriendPlayer" },
+			{ 4, "plateGameSimpleFriendNpc" } } },
+	}
+	local byKey = {}
+	for _, entry in ipairs(ns.GAME_PLATE_SETTINGS) do
+		local keys = {}
+		if entry.ticks then
+			for _, tick in ipairs(entry.ticks) do keys[#keys + 1] = tick[2] byKey[tick[2]] = entry end
+		else
+			keys[1] = entry.key
+			byKey[entry.key] = entry
+			entry.set = ns.CVarSet("Nameplates: " .. entry.cvar, "Nameplate Style: the game's setting picked there",
+				{ secure = true, playerWins = true, values = { [entry.cvar] = "0" } })
+			entry.set.onPlayerChange = TurnToGames(entry.key)
+		end
+		for _, key in ipairs(keys) do ns.DEFAULTS[key] = "game" end
+		ns.SetPageMaster(keys, entry.master)
+	end
+	ns.GamePlateSetting = function(key) return byKey[key] end
+	-- (Each as the game loaded it, before any hold of this session: what the last logout saved, so
+	-- the give-back at logout can be told saved (Dev/PlateGameHoldsTest.lua). Once, at load.)
+	ns.gamePlateAtLoad = {}
+	for _, entry in ipairs(ns.GAME_PLATE_SETTINGS) do
+		local ok, value = pcall(GetCVar, entry.cvar)
+		if ok then ns.gamePlateAtLoad[entry.cvar] = value end
+	end
+	do
+		local ok, value = pcall(GetCVar, "nameplateStyle")
+		if ok then ns.gamePlateAtLoad.nameplateStyle = value end
+	end
+
+	-- (The client has it: GetCVar nil where it doesn't, as on the classic clients.)
+	local function Has(entry)
+		local ok, value = pcall(GetCVar, entry.cvar)
+		return ok and value ~= nil
+	end
+	-- A setting's pick now: nil for left alone (The game's, its page or tab off, stopped, the client
+	-- without it); a number's text, or a tick's true/false.
+	local function Wanted(entry, key)
+		local db = ns.db
+		local value = db and db[key]
+		if value == nil or value == "game" then return nil end
+		if (ns.IsSuspended and ns.IsSuspended()) or not ns.StyleOn(nil) or ns.MasterOff(key) or not Has(entry) then
+			return nil
+		end
+		if entry.ticks then
+			if value == "on" then return true elseif value == "off" then return false end
+			return nil
+		end
+		return tonumber(value) and tostring(value) or nil
+	end
+	ns.GamePlateWanted = function(key) local entry = byKey[key] return entry and Wanted(entry, key) end
+	-- A tick of the game's setting as it is now (true/false; nil: can't be read).
+	local function Tick(cvar, index)
+		local ok, on = pcall(C_CVar.GetCVarBitfield, cvar, index)
+		if not ok or on == nil then return nil end
+		return on and true or false
+	end
+	ns.GamePlateTick = Tick
+
+	local heldTicks = {} -- [key] = the tick held now, true/false
+	local writing = false
+	local pending = false -- (a hold or let-go waiting for a fight's end)
+	local events = CreateFrame("Frame")
+	-- Yours per tick, kept till put back: db.savedCVarBits[cvar][index] (make: made if missing; else
+	-- nil, nothing made on a read).
+	local function Saved(cvar, make)
+		local db = ns.db
+		local all = db.savedCVarBits
+		if not all then
+			if not make then return nil end
+			all = {}
+			db.savedCVarBits = all
+		end
+		local bits = all[cvar]
+		if not bits and make then
+			bits = {}
+			all[cvar] = bits
+		end
+		return bits
+	end
+	local function WriteTick(cvar, index, on)
+		writing = true
+		local ok, err = pcall(C_CVar.SetCVarBitfield, cvar, index, on)
+		writing = false
+		if not ok then ns.Log("cvar", ("%s tick %d: not written (%s)"):format(cvar, index, tostring(err))) end
+		return ok
+	end
+	-- One tick held at want (true/false) or let go (nil): yours saved first, put back as it lets go.
+	-- Also puts back one of yours left over (a logout in a fight couldn't). False: wait for a fight's end.
+	local function HoldTick(entry, index, key, want)
+		local cvar = entry.cvar
+		if want == nil then
+			local saved = Saved(cvar)
+			local theirs = saved and saved[index]
+			if theirs == nil then
+				heldTicks[key] = nil
+				return true
+			end
+			if InCombatLockdown() then return false end
+			if Tick(cvar, index) ~= theirs then WriteTick(cvar, index, theirs) end
+			saved[index] = nil
+			heldTicks[key] = nil
+			ns.LogDetail("cvar", ("%s tick %d: yours back (%s)"):format(cvar, index, tostring(theirs)))
+			return true
+		end
+		if heldTicks[key] == want then
+			-- (Held, but the game reads it otherwise: changed outside us with no CVAR_UPDATE heard (whether
+			-- SetCVarBitfield sends one is what the in-game run checks). Yours: as Changed does.)
+			local now = Tick(cvar, index)
+			if now ~= nil and now ~= want and not InCombatLockdown() then
+				local saved = Saved(cvar)
+				if saved then saved[index] = nil end
+				heldTicks[key] = nil
+				TurnToGames(key)(cvar .. " tick " .. index, tostring(now))
+			end
+			return true
+		end
+		if InCombatLockdown() then return false end
+		local now = Tick(cvar, index)
+		if now == nil then return true end
+		local saved = Saved(cvar, true)
+		if saved[index] == nil then saved[index] = now end
+		if now ~= want then WriteTick(cvar, index, want) end
+		heldTicks[key] = want
+		ns.LogDetail("cvar", ("%s tick %d: ours held (%s, yours %s)"):format(cvar, index, tostring(want),
+			tostring(saved[index])))
+		return true
+	end
+	-- A held tick changed by someone else (the game's Options, a /run, another addon): yours now. Ours
+	-- let go (yours kept, nothing written) and turned to The game's. (Our own writes: the flag inside
+	-- the call, else the tick still as held.) Only the ticks that changed: the others stay held.
+	local function Changed(name)
+		if writing or type(name) ~= "string" then return end
+		name = name:lower()
+		for _, entry in ipairs(ns.GAME_PLATE_SETTINGS) do
+			if entry.ticks and entry.cvar:lower() == name then
+				for _, tick in ipairs(entry.ticks) do
+					local index, key = tick[1], tick[2]
+					local held = heldTicks[key]
+					if held ~= nil then
+						local now = Tick(entry.cvar, index)
+						if now ~= nil and now ~= held then
+							local saved = Saved(entry.cvar)
+							if saved then saved[index] = nil end
+							heldTicks[key] = nil
+							TurnToGames(key)(entry.cvar .. " tick " .. index, tostring(now))
+						end
+					end
+				end
+			end
+		end
+	end
+	local function Rewatch()
+		local any = next(heldTicks) ~= nil
+		pcall(any and events.RegisterEvent or events.UnregisterEvent, events, "CVAR_UPDATE")
+		pcall(pending and events.RegisterEvent or events.UnregisterEvent, events, "PLAYER_REGEN_ENABLED")
+	end
+	-- Every one as its setting says now (a settings change, login, a fight's end, a loading screen).
+	function ns.ApplyStyleHolds()
+		if not ns.db then return end
+		pending = false
+		for _, entry in ipairs(ns.GAME_PLATE_SETTINGS) do
+			if entry.ticks then
+				for _, tick in ipairs(entry.ticks) do
+					if not HoldTick(entry, tick[1], tick[2], Wanted(entry, tick[2])) then pending = true end
+				end
+			else
+				local want = Wanted(entry, entry.key)
+				local set = entry.set
+				if set.active and want ~= set.values[entry.cvar] then ns.ApplyCVarSet(set, false) end
+				if want then set.values[entry.cvar] = want end
+				if not (set.active and not want) then ns.ApplyCVarSet(set, want ~= nil) end
+				if (want ~= nil) ~= (set.active or false) then pending = true end
+			end
+		end
+		Rewatch()
+	end
+	-- Yours back, every hold of these and the nameplate Style (logout, /cine stop): Core.lua.
+	function ns.ReleaseStyleHolds(why)
+		for _, entry in ipairs(ns.GAME_PLATE_SETTINGS) do
+			if entry.ticks then
+				for _, tick in ipairs(entry.ticks) do HoldTick(entry, tick[1], tick[2], nil) end
+			elseif entry.set.active then
+				ns.ApplyCVarSet(entry.set, false)
+			end
+		end
+		if STYLE_SET.active then ns.ApplyCVarSet(STYLE_SET, false) end
+		ns.LogDetail("cvar", "the Style pages' game settings let go: " .. tostring(why))
+		Rewatch()
+	end
+	events:RegisterEvent("PLAYER_LOGIN")
+	events:RegisterEvent("PLAYER_ENTERING_WORLD")
+	events:SetScript("OnEvent", function(_, event, name)
+		if event == "CVAR_UPDATE" then
+			Changed(name)
+		else
+			ns.ApplyStyleHolds()
+		end
+	end)
+	ns.Listen("SETTINGS_CHANGED", function() ns.ApplyStyleHolds() end)
 end
 
 local states = setmetatable({}, { __mode = "k" }) -- [bar] = { game's fill, our edges, on }

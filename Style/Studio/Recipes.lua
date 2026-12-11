@@ -177,6 +177,60 @@ function R.Shown(rowKey, opts)
 		options = { { "row", L["As its page says"] }, { "hide", L["Hidden"] }, { "show", L["Shown"] } } }, opts)
 end
 
+-- The game's own nameplate settings, held while picked (PlateHealthStyle.lua's ns.GAME_PLATE_SETTINGS:
+-- the user 2026-12-10, "respect" versions). Shown only where this client has the setting.
+-- (own: the row's own shown, asked after.)
+local function GameHas(key, own)
+	return function(...)
+		local entry = ns.GamePlateSetting and ns.GamePlateSetting(key)
+		if not entry then return false end
+		local ok, value = pcall(GetCVar, entry.cvar)
+		if not (ok and value ~= nil) then return false end
+		if own then return own(...) and true or false end
+		return true
+	end
+end
+-- The game's word for it where it has one (its Options' own string), else ours.
+local function GameWord(global, fallback)
+	local word = global and _G[global]
+	return type(word) == "string" and word ~= "" and word or fallback
+end
+R.GameWord = GameWord
+-- One tick of a game tick setting: The game's (left alone, with what the game has now: "The game's
+-- (on)"), On or Off. A list, not segments: read as it opens, so it says the game's value now (the
+-- segments were made once, and with the value beside them ran past the box: Menu Lab 2026-12-11).
+function R.GameTick(key, label, opts)
+	opts = opts or {}
+	opts.shown = GameHas(key, opts.shown)
+	local function GameNow()
+		local entry = ns.GamePlateSetting and ns.GamePlateSetting(key)
+		if not (entry and ns.GamePlateTick) then return nil end
+		for _, tick in ipairs(entry.ticks or {}) do
+			if tick[2] == key then return ns.GamePlateTick(entry.cvar, tick[1]) end
+		end
+	end
+	return R.Drop(key, label, function()
+		local on = GameNow()
+		local game = on == true and L["The game's (on)"] or on == false and L["The game's (off)"] or L["The game's"]
+		return { { value = "game", text = game, tip = L["Whatever the game's own Options have."] },
+			{ value = "on", text = L["On"] }, { value = "off", text = L["Off"] } }
+	end, opts)
+end
+-- A game number setting: The game's (left alone), then options ({ value, text }).
+function R.GameNumber(key, label, options, opts)
+	opts = opts or {}
+	opts.shown = GameHas(key, opts.shown)
+	-- (No tag: on a drop row it stands in for the picked value. The tip says it's the game's.)
+	return R.Drop(key, label, function()
+		local list = { { value = "game", text = L["The game's"], tip = L["Whatever the game's own Options have."] } }
+		for _, option in ipairs(options) do list[#list + 1] = { value = option[1], text = option[2] } end
+		return list
+	end, opts)
+end
+-- (A change on any Style page: the holds as the settings say now, PlateHealthStyle.lua. Our settings
+-- window open sends no settings bump, so asked here.)
+Studio.OnChange(function() if ns.ApplyStyleHolds then ns.ApplyStyleHolds() end end)
+
 -- A group: { recipe = name, props = { ... } } (Border's three spread in with R.Group).
 function R.Group(recipe, ...)
 	local props = {}

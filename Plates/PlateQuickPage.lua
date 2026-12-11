@@ -1130,6 +1130,16 @@ for _, part in ipairs(PARTS) do
 			end
 		end
 	end
+	if part.id == "parts" then
+		-- (The game's own Nameplate Information ticks, held while picked: PlateHealthStyle.lua, 2026-12-10.)
+		local GAME = L["The game's own setting (Options, Nameplates, Nameplate Information)."]
+		props[#props + 1] = R.GameTick("plateGameInfoPercent", R.GameWord("UNIT_NAMEPLATES_INFO_DISPLAY_CURRENT_HEALTH_PERCENT",
+			L["Health percent"]), { tip = GAME })
+		props[#props + 1] = R.GameTick("plateGameInfoValue", R.GameWord("UNIT_NAMEPLATES_INFO_DISPLAY_CURRENT_HEALTH_VALUE",
+			L["Health value"]), { tip = GAME })
+		props[#props + 1] = R.GameTick("plateGameInfoRarity", R.GameWord("UNIT_NAMEPLATES_INFO_DISPLAY_RARITY_ICON",
+			L["Rarity icon"]), { tip = GAME })
+	end
 	local group = R.Group("Look", unpack(props))
 	group.label, group.tip = part.label, part.tip
 	parts[#parts + 1] = { id = part.id, label = part.label, groups = { group } }
@@ -1155,6 +1165,137 @@ ns.StyleFrame("platequick", {
 	end,
 	parts = parts,
 })
+
+-- Nameplate Style's Auras tab (the plan and mock 2026-12-10): the game's own aura settings, which kinds of
+-- plate show buffs, debuffs and the big ones, their scale and padding, held while picked
+-- (PlateHealthStyle.lua), then ours: where buffs, debuffs and crowd control sit, and debuff numbers (the
+-- same settings as Quick's Parts rows, one field each). Its own switch, plateAuras, under Default's.
+local AURAS_PAGE = "Nameplate Auras"
+do
+	local GAME = L["The game's own setting (Options, Nameplates)."]
+	local function Tick(key, global, fallback) return R.GameTick(key, R.GameWord(global, fallback), { tip = GAME }) end
+	local scales, paddings = {}, {}
+	for at = 7, 14 do scales[#scales + 1] = { at / 10, ("%d%%"):format(at * 10) } end
+	for _, at in ipairs({ 0, 2, 4, 6, 8, 10, 15, 20, 30, 40, 50 }) do paddings[#paddings + 1] = { at, tostring(at) } end
+	local ours = {}
+	for _, sw in ipairs(SWITCHES) do
+		if sw.id == "buffs" or sw.id == "debuffSide" or sw.id == "crowd" or sw.id == "auraNumbers" then
+			local opts = { tip = sw.tip, shown = Shown(sw), tag = Tag(sw) }
+			if sw.choices then
+				local function options()
+					local list = {}
+					for _, choice in ipairs(sw.choices) do
+						local layoutOnly = false
+						for _, line in ipairs(choice[3]) do if type(line[1]) == "table" and line[1].layout then layoutOnly = true end end
+						if (not sw.offer or sw.offer(choice[1])) and not (layoutOnly and ns.isRetail) and not choice.hidden then
+							list[#list + 1] = { choice[1], choice[2] }
+						end
+					end
+					return list
+				end
+				ours[#ours + 1] = R.Drop(FieldOf(sw), sw.label, options, opts)
+			else
+				ours[#ours + 1] = R.Switch(FieldOf(sw), sw.label, opts)
+			end
+		end
+	end
+	local function Part(id, label, tip, ...)
+		local group = R.Group("Look", ...)
+		group.label, group.tip = label, tip
+		return { id = id, label = label, groups = { group } }
+	end
+	ns.StyleFrame("plateauras", {
+		label = L["Auras"], band = "Interface", sub = "Nameplates", subRank = 1, page = AURAS_PAGE,
+		switch = "plateAuras",
+		pickers = true,
+		refresh = function()
+			if ns.PlateLayoutChanged then ns.PlateLayoutChanged() end
+			if ns.RefreshPlateAuraLooks then ns.RefreshPlateAuraLooks() end
+			local page = ns.plateAurasPage
+			if page and page.Redraw then page.Redraw() end
+		end,
+		preview = function(parent, width)
+			return ns.MakePlateRowLookPreview(parent, width, "others")
+		end,
+		parts = {
+			-- (One part per kind of plate, so each row's name is short: the Menu Lab found the long
+			-- names cut and the game's on/off past the box, 2026-12-11.)
+			Part("creatures", L["Creatures"], L["Which auras enemy creatures' plates show: the game's own setting."],
+				Tick("plateGameNpcBuffs", "UNIT_NAMEPLATES_ENEMY_NPC_AURA_DISPLAY_BUFFS", L["Buffs"]),
+				Tick("plateGameNpcDebuffs", "UNIT_NAMEPLATES_ENEMY_NPC_AURA_DISPLAY_DEBUFFS", L["Debuffs"]),
+				Tick("plateGameNpcCrowd", "UNIT_NAMEPLATES_ENEMY_NPC_AURA_DISPLAY_CROWD_CONTROL", L["Crowd control"])),
+			Part("enemies", L["Enemy players"], L["Which auras enemy players' plates show: the game's own setting."],
+				Tick("plateGameEnemyBuffs", "UNIT_NAMEPLATES_ENEMY_PLAYER_AURA_DISPLAY_BUFFS", L["Buffs"]),
+				Tick("plateGameEnemyDebuffs", "UNIT_NAMEPLATES_ENEMY_PLAYER_AURA_DISPLAY_DEBUFFS", L["Debuffs"]),
+				Tick("plateGameEnemyBig", "UNIT_NAMEPLATES_ENEMY_PLAYER_AURA_DISPLAY_BIG_DEBUFF", L["Big debuffs"])),
+			Part("friends", L["Friends"], L["Which friendly players' plates show auras: the game's own setting."],
+				Tick("plateGameFriendBuffs", "UNIT_NAMEPLATES_FRIENDLY_PLAYER_AURA_DISPLAY_BUFFS", L["Buffs"]),
+				Tick("plateGameFriendDebuffs", "UNIT_NAMEPLATES_FRIENDLY_PLAYER_AURA_DISPLAY_DEBUFFS", L["Debuffs"]),
+				Tick("plateGameFriendBig", "UNIT_NAMEPLATES_FRIENDLY_PLAYER_AURA_DISPLAY_BIG_DEBUFF", L["Big debuffs"])),
+			Part("size", L["Size"], L["The auras' size and spacing: the game's own settings."],
+				R.GameNumber("plateGameAuraScale", R.GameWord("UNIT_NAMEPLATES_DEBUFF_SCALE", L["Scale"]), scales, { tip = GAME }),
+				R.GameNumber("plateGameDebuffPadding", R.GameWord("UNIT_NAMEPLATES_DEBUFF_PADDING", L["Padding"]), paddings,
+					{ tip = GAME })),
+			Part("place", L["Place"], L["Where the auras sit: Cinematic's own, as Quick's Parts rows."], unpack(ours)),
+		},
+	})
+end
+
+-- The Auras tab's page, as Quick's (below): header, switch, preview, the editor beside it.
+function ns.CreatePlateAurasPage(kit)
+	local canvas, content = kit.CreateScrollPage()
+	canvas:Hide()
+	local title = kit.Label(content, "GameFontNormalLarge", L["Auras"])
+	local tabs = ns.PageTabs(content, ns.ShowInTabs("plates"), ns.ShowInIndex("plates", AURAS_PAGE))
+	title:SetPoint("TOPLEFT", tabs, "BOTTOMLEFT", 8, -14)
+	local intro = kit.PageIntro(content, title,
+		L["Which plates show buffs and debuffs, and where they sit. The game's own settings are left as they are until you pick one."])
+	local function Changed()
+		local f = Studio.frames.plateauras
+		if f and f.refresh then f.refresh() end
+		if ns.ApplyStyleHolds then ns.ApplyStyleHolds() end
+		kit.Refresh()
+	end
+	local switch = kit.PageSwitch(content, "plateAuras", L["Enable Page"],
+		L["Turns this tab's settings on or off. Off, the game's own aura settings are yours again."], intro, Changed)
+	ns.MockPageHeader(content, AURAS_PAGE, title, intro, switch)
+	local function MakeBody()
+		local stack = kit.Stack(switch, "check")
+		local WIDTH = 268
+		local preview = CreateFrame("Frame", nil, content)
+		preview:SetSize(WIDTH, 190)
+		preview.fixedHeight = ns.PLATE_STAGE_H or 230
+		preview.fixedWidth = WIDTH
+		stack:Add(preview, "label")
+		if preview.SetClipsChildren then preview:SetClipsChildren(true) end
+		local Redraw
+		preview.Refresh = function() if Redraw then Redraw() end end
+		ns.StylePopout(preview, kit.Tooltip, L["Auras"])
+		if ns.SoftEdge then ns.SoftEdge(preview) end
+		local holder = ns.MakePlateRowLookPreview(preview, WIDTH, "others", { oneList = true })
+		holder:ClearAllPoints()
+		holder:SetAllPoints(preview)
+		holder.zoomSkip, holder.noAutoFit = true, true
+		holder.plainStage = true
+		if holder.sceneButton then holder.sceneButton:Hide() end
+		Redraw = function()
+			if not holder:IsVisible() then return end
+			holder.fitToHeight = true
+			ns.PlatePreviewFit(holder, preview:GetWidth() or WIDTH, preview:GetHeight() or 230, holder.plateLift or 38)
+		end
+		holder.onStates = Redraw
+		local editor = ns.StyleEditorPage(kit, content, stack, "plateauras", { preview = preview, canvas = canvas,
+			side = true, only = true, pickers = true })
+		ns.plateAurasPage = { canvas = canvas, content = content, preview = preview, holder = holder, editor = editor,
+			Redraw = function() if Redraw then Redraw() end end }
+		canvas:SetScript("OnShow", kit.PageShown(function()
+			kit.Refresh()
+			C_Timer.After(0, function() if Redraw then Redraw() end end)
+		end, content))
+	end
+	ns.LazyPageBody(canvas, AURAS_PAGE, MakeBody)
+	kit.RegisterSubpage(canvas, AURAS_PAGE, L["Auras"])
+end
 
 function ns.CreatePlateQuickPage(kit)
 	local canvas, content = kit.CreateScrollPage()

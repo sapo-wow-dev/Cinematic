@@ -1373,3 +1373,233 @@ ns.TestKit.Define({
 		end },
 	},
 })
+
+-- /cine debug plategameholds (here, not a file of its own: a new file in CinematicDev.toc may need a game
+-- restart, not known; this one loads already): the game's own nameplate settings picked on Nameplate Style's tabs
+-- (Style/PlateHealthStyle.lua's ns.GAME_PLATE_SETTINGS, the plan 2026-12-10: "respect" versions).
+-- Ledger: Tools/tests/plate-game-holds.md. Hands off but one Reload click.
+--   1 probe: the game's row names, its style menu (NameplatesOverrides), our list from it, each
+--     setting's flags and value.
+--   2 hold: a tick and Plate size held; whether our tick write fires CVAR_UPDATE (and with what
+--     name); a tick changed outside us (as the game's Options would) turns ours to The game's.
+--   3 reload: held over a /reload.
+--   4 after: what the game loaded (= what the logout saved: yours?), ours still picked (the game
+--     didn't rewrite them at login), held again.
+--   5 rows: each tab's new rows drawn, inside the page, over nothing; a shot each.
+do
+
+	local KEYS = {
+		"styleGeneral", "handlePlateStyle", "plateAuras", "plateLayout", "plateMarks", "plateCastStyle", "stylePlate",
+	}
+	for _, entry in ipairs(ns.GAME_PLATE_SETTINGS or {}) do
+		if entry.ticks then
+			for _, tick in ipairs(entry.ticks) do KEYS[#KEYS + 1] = tick[2] end
+		else
+			KEYS[#KEYS + 1] = entry.key
+		end
+	end
+	local GLOBALS = {
+		"UNIT_NAMEPLATES_INFO_DISPLAY_CURRENT_HEALTH_PERCENT", "UNIT_NAMEPLATES_INFO_DISPLAY_CURRENT_HEALTH_VALUE",
+		"UNIT_NAMEPLATES_INFO_DISPLAY_RARITY_ICON", "UNIT_NAMEPLATES_CAST_BAR_DISPLAY_HIGHLIGHT_IMPORTANT_CASTS",
+		"UNIT_NAMEPLATES_CAST_BAR_DISPLAY_HIGHLIGHT_WHEN_CAST_TARGET", "UNIT_NAMEPLATES_THREAT_DISPLAY",
+		"UNIT_NAMEPLATES_THREAT_DISPLAY_PROGRESSIVE", "UNIT_NAMEPLATES_THREAT_DISPLAY_FLASH",
+		"UNIT_NAMEPLATES_THREAT_DISPLAY_HEALTHBAR_COLOR", "UNIT_NAMEPLATES_ENEMY_NPC_AURA_DISPLAY_BUFFS",
+		"UNIT_NAMEPLATES_ENEMY_PLAYER_AURA_DISPLAY_BIG_DEBUFF", "UNIT_NAMEPLATES_DEBUFF_SCALE", "UNIT_NAMEPLATES_DEBUFF_PADDING",
+		"UNIT_NAMEPLATES_STACK_ENEMY_UNITS", "UNIT_NAMEPLATES_SIMPLIFIED_MINUS_MOBS",
+	}
+
+	local function Bit(cvar, index)
+		local ok, on = pcall(C_CVar.GetCVarBitfield, cvar, index)
+		return ok and on
+	end
+	local function Host(frameId)
+		local f = ns.Studio and ns.Studio.frames[frameId]
+		for h in pairs(ns.StylePageHosts and ns.StylePageHosts() or {}) do
+			if h.f == f and h:IsVisible() then return h end
+		end
+	end
+	-- A page's new rows: opened, its part picked, each row there, shown, inside the page, over nothing.
+	local function Rows(r, page, frameId, partId, keys, variant)
+		r:Probe("open " .. page, ns.OpenOptions, page)
+		local host
+		for _ = 1, 10 do -- (a page made the first time it's needed: up to 3 s)
+			r:Sleep(0.3)
+			host = Host(frameId)
+			if host then break end
+		end
+		if not r:Verdict(host ~= nil, page .. ": its editor shows") then return end
+		host:Pick(partId, variant)
+		r:Sleep(0.4)
+		local canvas = host.f.pageCanvas
+		for _, key in ipairs(keys) do
+			local row
+			for prop, each in pairs(host.body.rows or {}) do
+				if prop.key == key then row = each end
+			end
+			if r:Verdict(row ~= nil and row:IsVisible(), ("%s: %s row drawn"):format(page, key)) then
+				local text = row.label and row.label.GetText and row.label:GetText()
+				r:Log(("%s: %s reads %q"):format(page, key, tostring(text)))
+				local hits = r:Overlaps(row, canvas, row.label and { row.label } or nil)
+				r:Verdict(#hits == 0, ("%s: %s over nothing (%s)"):format(page, key, table.concat(hits, ", ")))
+				local right, edge = row:GetRight(), canvas and canvas:GetRight()
+				r:Verdict(right and edge and right <= edge + 1, ("%s: %s inside the page (%s, %s)"):format(page, key,
+					tostring(right and math.floor(right)), tostring(edge and math.floor(edge))))
+			end
+		end
+		r:Shot(page .. " " .. partId, { behind = SettingsPanel })
+	end
+
+	ns.TestKit.Define({
+		name = "plategameholds",
+		key = "plateGameHoldsTest",
+		title = "Game nameplate settings held",
+		about = "the game's own nameplate settings picked on Nameplate Style's tabs: held, given back, rows; one Reload click",
+		settings = KEYS,
+		gamepad = false,
+		files = { "Style/PlateHealthStyle.lua", "Style/Studio/Recipes.lua", "Plates/PlateQuickPage.lua" },
+		context = function()
+			local parts = {}
+			for _, entry in ipairs(ns.GAME_PLATE_SETTINGS or {}) do
+				parts[#parts + 1] = ("%s=%s"):format(entry.cvar, tostring(GetCVar(entry.cvar)))
+			end
+			return table.concat(parts, " ")
+		end,
+		steps = {
+			{ key = "probe", proven = "plategameholds run q43fd: the game's names read, Forever's menu read, our list its 4", title = "the game's names, its style menu, each setting's flags", handsOff = true, run = function(r)
+				for _, name in ipairs(GLOBALS) do r:Probe(name, function() return _G[name] end) end
+				r:Probe("NameplatesOverrides", function() return type(_G.NameplatesOverrides) end)
+				r:Probe("its style menu", function()
+					local data = _G.NameplatesOverrides.GetNameplateStyleOptions()
+					local out = {}
+					for _, each in ipairs(data) do out[#out + 1] = tostring(each.value) .. ":" .. tostring(each.label or each.text) end
+					return table.concat(out, ", ")
+				end)
+				local list = ns.GamePlateStyleChoices and ns.GamePlateStyleChoices(ns.db.stylePlate) or {}
+				local values = {}
+				for _, choice in ipairs(list) do values[#values + 1] = choice.value .. ":" .. choice.text end
+				r:Log("our Nameplate style list: " .. table.concat(values, ", "))
+				if not ns.isRetail then
+					r:Verdict(#list == 4, ("our list is Forever's menu, 4 styles (%d)"):format(#list))
+				end
+				for _, entry in ipairs(ns.GAME_PLATE_SETTINGS) do
+					r:Fields(entry.cvar, {
+						value = function() return GetCVar(entry.cvar) end,
+						default = function() return GetCVarDefault(entry.cvar) end,
+						secure = function() return select(5, C_CVar.GetCVarInfo(entry.cvar)) end,
+					})
+				end
+			end },
+			{ key = "hold", proven = "plategameholds run q43fd: tick and size held, CVAR_UPDATE heard, outside change turned ours to The game's", title = "a tick and Plate size held; a tick changed outside Cinematic", handsOff = true, run = function(r)
+				r:Set("styleGeneral", true)
+				r:Set("handlePlateStyle", true)
+				r:Set("plateAuras", true)
+				local NPC = "nameplateEnemyNpcAuraDisplay"
+				local buffs, debuffs = Bit(NPC, 1), Bit(NPC, 2)
+				r:Log(("yours: creatures' buffs %s debuffs %s, size %s"):format(tostring(buffs), tostring(debuffs),
+					tostring(GetCVar("nameplateSize"))))
+				-- (Each picked the other way round from yours, so a write happens.)
+				local updates = {}
+				local watch = CreateFrame("Frame")
+				watch:RegisterEvent("CVAR_UPDATE")
+				watch:SetScript("OnEvent", function(_, _, name, value) updates[#updates + 1] = tostring(name) .. "=" .. tostring(value) end)
+				local size = tonumber(GetCVar("nameplateSize")) == 5 and 4 or 5
+				r:Set("plateGameNpcBuffs", buffs and "off" or "on")
+				r:Set("plateGameSize", size)
+				ns.ApplyStyleHolds()
+				r:Sleep(0.5)
+				r:Verdict(Bit(NPC, 1) == not buffs, "creatures' buffs as picked: " .. tostring(Bit(NPC, 1)))
+				r:Verdict(Bit(NPC, 2) == debuffs, "your debuffs tick left alone: " .. tostring(Bit(NPC, 2)))
+				r:Verdict(tonumber(GetCVar("nameplateSize")) == size, "size held: " .. tostring(GetCVar("nameplateSize")))
+				r:Log("CVAR_UPDATE after our writes: " .. (#updates > 0 and table.concat(updates, "; ") or "none"))
+				r:Probe("CVAR_UPDATE from our tick write", function()
+					for _, each in ipairs(updates) do if each:lower():find(NPC:lower(), 1, true) then return each end end
+					return "none"
+				end)
+				-- A tick changed outside Cinematic (as the game's Options do: the same call).
+				r:Set("plateGameNpcDebuffs", debuffs and "off" or "on")
+				ns.ApplyStyleHolds()
+				r:Sleep(0.3)
+				wipe(updates)
+				C_CVar.SetCVarBitfield(NPC, 2, debuffs and true or false)
+				r:Sleep(0.6)
+				r:Log("CVAR_UPDATE after the outside write: " .. (#updates > 0 and table.concat(updates, "; ") or "none"))
+				r:Verdict(ns.db.plateGameNpcDebuffs == "game", "the outside change turned ours to The game's: "
+					.. tostring(ns.db.plateGameNpcDebuffs))
+				r:Verdict(Bit(NPC, 2) == debuffs, "the outside change stands: " .. tostring(Bit(NPC, 2)))
+				r:Verdict(Bit(NPC, 1) == not buffs, "the other held tick still held: " .. tostring(Bit(NPC, 1)))
+				watch:UnregisterAllEvents()
+				CinematicDB.plateGameHoldsYours = { buffs = buffs, size = GetCVar("nameplateSize") ~= nil
+					and ns.db.savedCVars and ns.db.savedCVars.nameplateSize or nil, heldSize = size }
+				r:Log(("kept for after the reload: yours buffs %s size %s, held size %s"):format(tostring(buffs),
+					tostring(CinematicDB.plateGameHoldsYours.size), tostring(size)))
+			end },
+			{ key = "reload", proven = "plategameholds run q43fd: reload picked up", title = "held over a /reload", run = function(r)
+				r:WaitFor("Reload: Cinematic gives yours back at logout and takes its picks again at login",
+					{ check = function() return false end, buttons = { { kind = "reload" } } })
+			end },
+			{ key = "after", proven = "plategameholds run q43fd: logout saved yours (size 3), ours still picked, held again", title = "what the logout saved; ours still picked and held again", handsOff = true, run = function(r)
+				local kept = CinematicDB.plateGameHoldsYours
+				if not kept then return r:Skip("step 2 didn't run before the reload") end
+				local NPC = "nameplateEnemyNpcAuraDisplay"
+				local at = ns.gamePlateAtLoad or {}
+				r:Log(("as the game loaded them: size %s, %s %s"):format(tostring(at.nameplateSize), NPC, tostring(at[NPC])))
+				if kept.size ~= nil then
+					r:Verdict(tostring(at.nameplateSize) == tostring(kept.size), ("the logout saved your size (%s, yours %s)"):format(
+						tostring(at.nameplateSize), tostring(kept.size)))
+				end
+				r:Verdict(ns.db.plateGameSize ~= "game" and ns.db.plateGameNpcBuffs ~= "game",
+					("ours still picked after login (size %s, buffs %s)"):format(tostring(ns.db.plateGameSize),
+						tostring(ns.db.plateGameNpcBuffs)))
+				r:Sleep(1)
+				r:Verdict(tonumber(GetCVar("nameplateSize")) == kept.heldSize, "size held again: " .. tostring(GetCVar("nameplateSize")))
+				r:Verdict(Bit(NPC, 1) == not kept.buffs, "creatures' buffs held again: " .. tostring(Bit(NPC, 1)))
+				CinematicDB.plateGameHoldsYours = nil
+			end },
+			{ key = "rows", title = "each tab's new rows: drawn, inside, over nothing", handsOff = true, run = function(r)
+				r:Set("styleGeneral", true)
+				r:Set("handlePlateStyle", true)
+				r:Set("plateAuras", true)
+				r:Set("plateCastStyle", true)
+				r:Set("plateLayout", true)
+				r:Set("plateMarks", true)
+				Rows(r, "Nameplate Style", "plates", "bar", { "plateGameSize" })
+				Rows(r, "Nameplate Quick", "platequick", "parts",
+					{ "plateGameInfoPercent", "plateGameInfoValue", "plateGameInfoRarity" })
+				Rows(r, "Nameplate Auras", "plateauras", "creatures", { "plateGameNpcBuffs", "plateGameNpcDebuffs", "plateGameNpcCrowd" })
+				Rows(r, "Nameplate Auras", "plateauras", "size", { "plateGameAuraScale", "plateGameDebuffPadding" })
+				Rows(r, "Cast Bar Style", "cast", "icon", { "plateGameCastImportant", "plateGameCastAtYou" }, "PLATE")
+				if not ns.isRetail then
+					Rows(r, "Nameplate Layout", "platelayout", "gameStacking", { "plateGameStackEnemy", "plateGameSimpleMinor" }, "all")
+				end
+				r:Probe("open Nameplate Marks", ns.OpenOptions, "Nameplate Marks")
+				r:Sleep(0.8)
+				local drops = ns.plateThreatDrops or {}
+				-- (In view first: below the rows grid, out of run q43fd's shot. Checked against the page's
+				-- scroll area: their parent is Smart's 1x1 holder, whose edge run q43fd measured.)
+				local first = drops.plateGameThreatProgressive
+				local scroll = first and first:GetParent()
+				while scroll and not scroll.SetVerticalScroll do scroll = scroll:GetParent() end
+				if first and scroll then
+					local content = scroll.GetScrollChild and scroll:GetScrollChild()
+					local top, frameTop = content and content:GetTop(), first:GetTop()
+					if top and frameTop then
+						scroll:SetVerticalScroll(math.max(0, math.min(scroll:GetVerticalScrollRange() or 0, top - frameTop - 120)))
+					end
+					r:Sleep(0.3)
+				end
+				for _, key in ipairs({ "plateGameThreatProgressive", "plateGameThreatFlash", "plateGameThreatBar" }) do
+					local drop = drops[key]
+					if r:Verdict(drop and drop:IsVisible(), "Smart: " .. key .. " drawn") then
+						local hits = r:Overlaps(drop, scroll or drop:GetParent())
+						r:Verdict(#hits == 0, ("Smart: %s over nothing (%s)"):format(key, table.concat(hits, ", ")))
+					end
+				end
+				r:Shot("Nameplate Marks aggro rows", { behind = SettingsPanel })
+				r:Probe("open Style Themes", ns.OpenOptions, "Style Themes")
+				r:Sleep(0.6)
+				r:Shot("Style Themes", { behind = SettingsPanel })
+				ns.TestKit.CloseSettings()
+			end },
+		},
+	})
+end

@@ -52,6 +52,8 @@ local NAMES = {
 	nameplateShowOffscreen = "Show offscreen nameplates", nameplateStyle = "Nameplate style",
 	nameplateUseClassColorForFriendlyPlayerUnitNames = "Class colors for friendly names",
 	nameplateShowSelf = "Personal resource display",
+	nameplateSize = "Nameplate size", nameplateAuraScale = "Nameplate buff and debuff scale",
+	nameplateDebuffPadding = "Nameplate debuff padding",
 	enableFloatingCombatText = "Floating combat text", floatingCombatTextCombatDamage = "Damage numbers",
 	floatingCombatTextCombatHealing = "Healing numbers", floatingCombatTextPetMeleeDamage = "Pet melee damage",
 	floatingCombatTextPetSpellDamage = "Pet spell damage",
@@ -85,6 +87,11 @@ local PURPOSES = {
 	{ "^Game's damage numbers off$", "Combat Text Style" },
 	{ "^Nameplate style$", "Style: nameplate style", "handlePlateStyle" },
 	{ "^Class color names$", "Name Style: class colors" },
+	-- (The game's nameplate size, buff and debuff scale and padding, picked on Nameplate Style's
+	-- tabs: PlateHealthStyle.lua.)
+	{ "^Nameplates: nameplateSize$", "Nameplate Style: plate size", "plateGameSize" },
+	{ "^Nameplates: nameplateAuraScale$", "Nameplate Style: buff and debuff scale", "plateGameAuraScale" },
+	{ "^Nameplates: nameplateDebuffPadding$", "Nameplate Style: buff and debuff padding", "plateGameDebuffPadding" },
 }
 local SWITCH_PURPOSES = {
 	cooldownViewerEnabled = "Profile: Cooldown Manager", nameplateShowSelf = "Profile: personal resource display",

@@ -1493,6 +1493,8 @@ end
 -- on import and backup restores, 2026-11-18.)
 local WORD_OR_NUMBER = {
 	stylePlate = true, -- (PlateHealthStyle.lua: "game" or the style's number)
+	-- (PlateHealthStyle.lua's game nameplate settings: "game" or the number picked.)
+	plateGameSize = true, plateGameAuraScale = true, plateGameDebuffPadding = true,
 	lowHealthSound = true, lowHealthGamePattern = true, lowHealthGamePattern2 = true, lowHealthGameMask = true, -- (LowHealth.lua)
 }
 

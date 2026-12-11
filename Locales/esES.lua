@@ -10255,3 +10255,7 @@ L["Checking..."] = "Comprobando..."
 L["Another addon's frames?"] = "¿Marcos de otro addon?"
 L["How other addons' frames fade, their links and conflicts are under Interface > Addons."] = "Cómo se desvanecen los marcos de otros addons, sus vínculos y conflictos están en Interfaz > Addons."
 L["Open Addons"] = "Abrir Addons"
+
+-- What's new: the game's nameplate settings (Changelog.lua, 2026-12-11)
+L["The game's nameplate settings"] = "Los ajustes de placas del juego"
+L["Nameplate Style's tabs now hold the game's own nameplate settings too, from plate size to which plates show auras, with a new Auras tab. Yours are left alone until you pick one, and come back when you turn it off."] = "Las pestañas de Estilo de placas ahora también tienen los ajustes de placas del propio juego, del tamaño de la placa a qué placas muestran auras, con una nueva pestaña Auras. Los tuyos no se tocan hasta que eliges uno, y vuelven cuando lo desactivas."

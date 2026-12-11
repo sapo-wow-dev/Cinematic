@@ -769,7 +769,7 @@ end
 -- round the whole page (the user 2026-11-25, "like the screenshot"), and under the tabs its title with an On switch at the right (the
 -- page's own switch: ns.PageSwitchOff / ns.FlipPageSwitch). content.MockSetPage(page):
 -- another page's title and switch, Default and Smart sharing one canvas.
-local MOCK_TITLES = { ["Nameplate Marks"] = "Smart Style", ["Nameplate Quick"] = "Quick Settings" }
+local MOCK_TITLES = { ["Nameplate Marks"] = "Smart Style", ["Nameplate Quick"] = "Quick Settings", ["Nameplate Auras"] = "Auras" }
 function ns.MockPageChrome(content, panel, page)
 	local L = ns.L
 	local canvas = content:GetParent() and content:GetParent():GetParent()
@@ -1034,6 +1034,9 @@ local SHOW_IN_TABS = {
 		{ "Layout", "Nameplate Layout", "Where each part of the nameplates sits, and the plate's balance.",
 			has = function() return not ns.isRetail and ns.CreatePlateLayoutPage ~= nil end },
 		-- (Nameplate Style's rows, its second part: Options.lua's CreateTargetArrowPanel)
+		-- (Which plates show auras, and where they sit: the game's own settings held while picked, and
+		-- ours. PlateQuickPage.lua's CreatePlateAurasPage, 2026-12-10.)
+		{ "Auras", "Nameplate Auras", "Which plates show buffs and debuffs, and where they sit." },
 		{ "Smart", "Nameplate Marks", "Rows that mark and color plates, like your target, focus and aggro." },
 		{ "Cast Bars", "Cast Bar Style", "How the nameplates' cast bars look." },
 	},

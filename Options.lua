@@ -4381,6 +4381,9 @@ do
 			-- (Quick: one switch each for the looks players ask for most, PlateQuickPage.lua.)
 			{ "Nameplate Quick", "Interface\\Icons\\Ability_Marksmanship", label = "Quick",
 				section = "Interface", sub = "Nameplates", tabOf = "Nameplate Style" },
+			-- (Auras: which plates show buffs and debuffs, and where: PlateQuickPage.lua.)
+			{ "Nameplate Auras", "Interface\\Icons\\Spell_Holy_InnerFire", label = "Auras",
+				section = "Interface", sub = "Nameplates", tabOf = "Nameplate Style" },
 			-- (Layout: where each plate part sits, PlateLayoutPage.lua; Forever only for now: no
 			-- page on retail, as Self Text Style's.)
 			{ "Nameplate Layout", "Interface\\Icons\\INV_Misc_Spyglass_03", label = "Layout",
@@ -16971,6 +16974,40 @@ do
 					L["Moves the marks up or down while the plate is hidden."], Changed)
 			end
 
+			-- (The game's own Aggro display ticks, held while picked: PlateHealthStyle.lua, the plan
+			-- 2026-12-10. Ours above (the Aggro rows) read the threat themselves, so these only add the
+			-- game's own marks. Only where the client has the setting.)
+			local threatEntry = ns.GamePlateSetting and ns.GamePlateSetting("plateGameThreatFlash")
+			if threatEntry and GetCVar(threatEntry.cvar) ~= nil then
+				stack:Header(content, _G.UNIT_NAMEPLATES_THREAT_DISPLAY or L["The game's aggro display"])
+				-- (The game's value now in its first choice, as the Style tabs' (Recipes.lua's R.GameTick):
+				-- read as the list opens.)
+				local function GameTick(index)
+					return function()
+						local on = ns.GamePlateTick and ns.GamePlateTick(threatEntry.cvar, index)
+						local game = on == true and L["The game's (on)"] or on == false and L["The game's (off)"] or L["The game's"]
+						return { { value = "game", text = game, tip = L["Whatever the game's own Options have."] },
+							{ value = "on", text = L["On"] }, { value = "off", text = L["Off"] } }
+					end
+				end
+				local function Applied() if ns.ApplyStyleHolds then ns.ApplyStyleHolds() end Changed() end
+				for index, tick in ipairs({
+					{ "plateGameThreatProgressive", "UNIT_NAMEPLATES_THREAT_DISPLAY_PROGRESSIVE", L["Progressive"] },
+					{ "plateGameThreatFlash", "UNIT_NAMEPLATES_THREAT_DISPLAY_FLASH", L["Flash"] },
+					{ "plateGameThreatBar", "UNIT_NAMEPLATES_THREAT_DISPLAY_HEALTHBAR_COLOR", L["Health bar color"] },
+				}) do
+					local word = _G[tick[2]]
+					local drop = Dropdown(content, tick[1], GameTick(index), 160, Applied)
+					if drop then
+						ns.plateThreatDrops = ns.plateThreatDrops or {} -- (the tests find them here)
+						ns.plateThreatDrops[tick[1]] = drop
+						drop.inlineName = type(word) == "string" and word ~= "" and word or tick[3]
+						stack:Add(drop, "dropdown")
+						Tooltip(drop, L["The game's own setting (Options, Nameplates, Aggro display): kept as it is on The game's."])
+					end
+				end
+			end
+
 			-- The two parts on frames of their own, each at the top where Show in
 			-- was; the preview (and its spot) on the page, shown with both.
 			ns.PageBuildStep(true) -- (made ahead: the next frame from here)
@@ -25728,6 +25765,10 @@ ns.OnLanguage(function()
 	if ns.CreatePlateQuickPage then -- (PlateQuickPage.lua: Nameplate Style's Quick tab)
 		ns.CreatePlateQuickPage(ns.lowHealthKit)
 		Lap("CreatePlateQuickPage")
+	end
+	if ns.CreatePlateAurasPage then -- (PlateQuickPage.lua: Nameplate Style's Auras tab)
+		ns.CreatePlateAurasPage(ns.lowHealthKit)
+		Lap("CreatePlateAurasPage")
 	end
 	CreateEffectsPanel()
 	Lap("CreateEffectsPanel")

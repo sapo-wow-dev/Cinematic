@@ -502,6 +502,16 @@ local function CastOwn(db, v)
 	return ns.CastActive and ns.CastActive(id, db) and db["plateCastOwn_" .. id] and true or false
 end
 local CastTest = ByVariant("cast", CastOwn)
+-- (The nameplates' cast bar only: the game's own Cast Bar Information ticks, and the parts its ticks
+-- hide whatever ours say (Blizzard_NamePlateUnitFrame's UpdateCastBarDisplay): "Game: off" on ours
+-- then, as Nameplate Quick's rows say it. 1 spell name, 2 icon, 3 target. Read while shown.)
+local function OnPlates(_, v) return CastId(v) == "PLATE" end
+local function GameCastOff(index)
+	return function(_, v)
+		if CastId(v) ~= "PLATE" or not ns.GamePlateTick then return nil end
+		if ns.GamePlateTick("nameplateCastBarDisplay", index) == false then return L["Game: off"] end
+	end
+end
 local function CastWith(fn) return ByVariant("cast", function(db, v) return CastOwn(db, v) and fn(db, v) end) end
 local CastFilled = CastWith(function(_, v) return ns.CastFillOurs and ns.CastFillOurs(Studio.Get(CK("plateCastFill")(v))) end)
 local castLookFields = {}
@@ -619,7 +629,8 @@ ns.StyleFrame("cast", {
 		} },
 		{ id = "text", label = L["Spell name"], region = function(p) local s = CastSample(p) return s and s.Text end, groups = {
 			R.Group("Text",
-				R.Switch(CK("plateCastText"), L["Shown"], { test = CastTest, tip = L["The spell's name."] }),
+				R.Switch(CK("plateCastText"), L["Shown"], { test = CastTest, tip = L["The spell's name."],
+					tag = GameCastOff(1) }),
 				R.Font(CK("plateCastFont"), { test = CastTest }),
 				R.Slider(CK("plateCastTextSize"), L["Size"], 50, 300, 10, "%", { scale = 100, test = CastTest,
 					tip = L["Its size, next to the game's."] }),
@@ -633,7 +644,8 @@ ns.StyleFrame("cast", {
 		} },
 		{ id = "icon", label = L["Icon"], region = function(p) local s = CastSample(p) return s and s.Icon end, groups = {
 			R.Group("Icon",
-				R.Switch(CK("plateCastIcon"), L["Shown"], { test = CastTest, tip = L["The spell's icon."] }),
+				R.Switch(CK("plateCastIcon"), L["Shown"], { test = CastTest, tip = L["The spell's icon."],
+					tag = GameCastOff(2) }),
 				R.Slider(CK("plateCastIconSize"), L["Size"], 50, 300, 10, "%", { scale = 100,
 					test = CastWith(function(_, v) return Studio.Get(CK("plateCastIcon")(v)) end),
 					tip = L["The icon's size compared to the game's."] }),
@@ -642,7 +654,14 @@ ns.StyleFrame("cast", {
 				R.Switch(CK("plateCastImportant"), L["Important mark"], { test = CastTest,
 					tip = L["The game's mark on casts it counts as important, ones worth interrupting or getting out of."] }),
 				R.Switch(CK("plateCastTarget"), L["Who it's cast at"], { test = CastTest,
-					tip = L["The game's mark and name for who the spell is cast at."] })),
+					tip = L["The game's mark and name for who the spell is cast at."], tag = GameCastOff(3) }),
+				-- (The game's own two highlight ticks, held while picked: PlateHealthStyle.lua.)
+				-- (Our short names: the game's, "Highlight Important Casts" and "Flash When Targeted By
+				-- Enemy", were cut on the row, run q43fd's shot. The tips name the game's setting.)
+				R.GameTick("plateGameCastImportant", L["Important glow"], { shown = OnPlates, test = CastTest,
+					tip = L["The game's own setting (Options, Nameplates, Cast Bar Information: Highlight Important Casts): a glow on casts it counts as important."] }),
+				R.GameTick("plateGameCastAtYou", L["Glow at you"], { shown = OnPlates, test = CastTest,
+					tip = L["The game's own setting (Options, Nameplates, Cast Bar Information: Flash When Targeted By Enemy): a flash on casts at you."] })),
 		} },
 	},
 })

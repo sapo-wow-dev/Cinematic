@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-11", page = "Nameplate Style", title = "The game's nameplate settings",
+		text = "Nameplate Style's tabs now hold the game's own nameplate settings too, from plate size to which plates " ..
+			"show auras, with a new Auras tab. Yours are left alone until you pick one, and come back when you turn it off." },
 	{ date = "2026-12-10", page = "Addon Conflicts", title = "Addon clash finder",
 		text = "When another addon keeps fading a frame Cinematic fades too, and it flashes, Cinematic spots it, " ..
 			"names the addon in chat and lets that addon have the frame. You can change that on Addons > Conflicts." },
