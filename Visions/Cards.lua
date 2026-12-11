@@ -766,30 +766,72 @@ local function BySince(a, b)
 	if a.since ~= b.since then return a.since < b.since end
 	return (a.Span and 0 or 1) < (b.Span and 0 or 1)
 end
--- Lays out row.list's entries (each with left, right: as if unmoved; since):
--- each one's shift, or false if they don't fit (one alone always does,
--- where it'd be by itself). dry: only whether they fit, nothing set.
+-- A Mac's camera notch in the top bar's way (Keep cards clear of the camera
+-- notch ticked; the game drawing the UI under it, ns.NotchRect): its left and
+-- right with gap round them, if any of list's words start above its bottom
+-- (a line, whose top isn't known, counts). Else nil. (The user, 2026-12-11: a
+-- player's error card read "You ... now.", its middle under the camera.)
+local function NotchInWay(row, list, gap)
+	if row.side ~= "top" or not (ns.db and ns.db.cardNotchClear and ns.NotchRect) then return nil end
+	local left, right, bottom = ns.NotchRect()
+	if not left then return nil end
+	for i = 1, #list do
+		local top = list[i].top
+		if not top or top < bottom then return left - gap, right + gap end
+	end
+	return nil
+end
+-- Where a row from start, total wide, goes clear of the notch: just left or
+-- just right of it, the nearer first, on the screen and off the bar's other
+-- rows; nil if neither fits.
+local function BesideNotch(row, start, total, notchLeft, notchRight, gap, width)
+	local first, second = notchLeft - total, notchRight
+	if math.abs(second - start) < math.abs(first - start) then first, second = second, first end
+	if first >= ROW_EDGE and first + total <= width - ROW_EDGE and not Crowds(row, first, first + total, gap) then
+		return first
+	end
+	if second >= ROW_EDGE and second + total <= width - ROW_EDGE and not Crowds(row, second, second + total, gap) then
+		return second
+	end
+	return nil
+end
+-- Lays out row.list's entries (each with left, right: as if unmoved; top:
+-- where its words start, the top bar's; since): each one's shift, or false if
+-- they don't fit (one alone always does, where it'd be by itself, or beside
+-- the notch if it's in the way and there's room). dry: only whether they fit,
+-- nothing set.
 local function Lay(row, list, dry)
 	local n = #list
 	if n == 0 then return true end
-	if n == 1 then
+	local width = UIParent:GetWidth()
+	local gap = math.max(ROW_GAP_MIN, width * ROW_GAP)
+	local notchLeft, notchRight = NotchInWay(row, list, gap)
+	if n == 1 and not notchLeft then
 		if not dry then list[1].shift = 0 end
 		return true
 	end
-	table.sort(list, BySince)
-	local width = UIParent:GetWidth()
-	local gap = math.max(ROW_GAP_MIN, width * ROW_GAP)
+	if n > 1 then table.sort(list, BySince) end
 	local total = -gap
 	for i = 1, n do total = total + (list[i].right - list[i].left) + gap end
 	local start
-	if row.align == "left" then
+	if n == 1 then
+		start = list[1].left
+	elseif row.align == "left" then
 		start = list[1].left
 	elseif row.align == "right" then
 		start = list[1].right - total
 	else
 		start = (width - total) / 2
 	end
-	if start < ROW_EDGE or start + total > width - ROW_EDGE or Crowds(row, start, start + total, gap) then
+	if notchLeft and start < notchRight and start + total > notchLeft then
+		start = BesideNotch(row, start, total, notchLeft, notchRight, gap, width)
+		if not start then
+			-- (No room either side: a row doesn't fit; one alone stays where
+			-- it'd be by itself.)
+			if n > 1 then return false end
+			start = list[1].left
+		end
+	elseif n > 1 and (start < ROW_EDGE or start + total > width - ROW_EDGE or Crowds(row, start, start + total, gap)) then
 		return false
 	end
 	if dry then return true end
@@ -810,11 +852,11 @@ local function Arrange(row, fresh, strict)
 	local list = row.list
 	wipe(list)
 	for _, lane in ipairs(row.lanes) do
-		lane.left, lane.right = nil, nil
+		lane.left, lane.right, lane.top = nil, nil, nil
 		if lane.current and lane.frame then
-			local left, right = ns.CardSpan(lane.frame)
+			local left, right, top = ns.CardSpan(lane.frame)
 			if left then
-				lane.left, lane.right = left, right
+				lane.left, lane.right, lane.top = left, right, top
 				list[#list + 1] = lane
 			elseif strict then
 				-- (A card up whose size can't be read (a secret name in a fight):
@@ -885,9 +927,9 @@ local function FitsWithout(row, skip)
 	wipe(list)
 	for _, lane in ipairs(row.lanes) do
 		if lane ~= skip and lane.current and lane.frame then
-			local left, right = ns.CardSpan(lane.frame)
+			local left, right, top = ns.CardSpan(lane.frame)
 			if not left then return false end
-			lane.left, lane.right = left, right
+			lane.left, lane.right, lane.top = left, right, top
 			list[#list + 1] = lane
 		end
 	end

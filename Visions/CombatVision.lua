@@ -31,6 +31,7 @@ DEFAULTS.combatBossCount = true        -- "Boss 2 of 3" over it, where the Journ
 DEFAULTS.cardThirdX = 0.07             -- the lower third's spot: its words' left edge, a share of the screen's width
 DEFAULTS.cardThirdY = 0.22             -- ...and their bottom, a share of its height up (moved in Edit Mode)
 DEFAULTS.cardClearChat = true          -- a lower third card that'd land on a chat window you can see moves up off it
+DEFAULTS.cardNotchClear = true         -- a top bar card under a Mac's camera notch moves beside it (Cards.lua's rows; acts only with a notch in the UI's way, ns.NotchRect)
 
 local FADE_IN, FADE_OUT = 0.35, 0.5
 local BAR_IN, BAR_OUT = 0.3, 0.3      -- a card's own bar: all in before its words start, going once they've gone
@@ -600,7 +601,10 @@ local function Setup(cue, look, enter, width, height, scale, boss)
 	-- (ns.CardSpan): worked out from its words' widths and where they're put.
 	-- (Read off the screen in the frame they're set, places were the last
 	-- card's: a long name read 56 wide, an error went beside it, run qa6a2.)
-	cue.spanLeft, cue.spanRight = nil, nil
+	-- (spanTop: how far under the top its words start, in the top bar: a
+	-- Mac's camera notch is only in their way above that. Its size, round the
+	-- words' middle y.)
+	cue.spanLeft, cue.spanRight, cue.spanTop = nil, nil, nil
 	if cue.barSide and style ~= "none" then
 		local wordsWidth, subWidth = text:GetStringWidth(), subText ~= "" and sub:GetStringWidth() or 0
 		if not (issecretvalue and (issecretvalue(wordsWidth) or issecretvalue(subWidth))) then
@@ -612,6 +616,7 @@ local function Setup(cue, look, enter, width, height, scale, boss)
 				left, right = math.min(left, width / 2 + dx - cue.lineWidth / 2), math.max(right, width / 2 + dx + cue.lineWidth / 2)
 			end
 			cue.spanLeft, cue.spanRight = left, right
+			if cue.barSide == "TOP" then cue.spanTop = -y - size / 2 end
 		end
 	end
 	for side, edge in pairs(cue.pulse.edges) do
@@ -1152,11 +1157,12 @@ end
 
 -- The card on frame's left and right in its bar as if it weren't moved aside,
 -- in its frame's units (Setup's sum of its parts); nil if they can't be read
--- (a secret name's width is secret in a fight) or it isn't in a bar.
+-- (a secret name's width is secret in a fight) or it isn't in a bar. Third:
+-- how far under the top its words start, in the top bar (nil in the bottom's).
 function ns.CardSpan(frame)
 	local cue = frame and frame.cue
 	if not (cue and cue.spanLeft) then return nil end
-	return cue.spanLeft, cue.spanRight
+	return cue.spanLeft, cue.spanRight, cue.spanTop
 end
 
 -- Going into a fight and coming out of it: Entering and Leaving combat's

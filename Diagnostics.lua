@@ -823,6 +823,24 @@ local function Summary()
 	if ScreenSize then width, height = ScreenSize() end
 	add(("client: %s, %d fps now, screen %sx%s, ui scale %.2f"):format(tostring(ns.CLIENT),
 		math.floor((GetFramerate() or 0) + 0.5), tostring(width), tostring(height), UIParent:GetEffectiveScale()))
+	-- (A Mac's camera notch: the game's Notch Mode, its calls' raw answers and
+	-- where Card Vision reads it, ns.NotchRect. Only with a notched screen.)
+	if ns.NotchPresent and ns.NotchPresent() then
+		local ui = _G.C_UI or {}
+		local function Raw(fn)
+			if not fn then return "none" end
+			local answer = { pcall(fn) }
+			if not answer[1] then return "error" end
+			for i = 2, #answer do answer[i - 1] = tostring(answer[i]) end
+			answer[#answer] = nil
+			return table.concat(answer, " ")
+		end
+		local left, right, bottom = ns.NotchRect()
+		add(("notch: mode %s, ui moved below it %s, left part %s, right part %s, in the way %s"):format(
+			tostring(GetCVar("NotchedDisplayMode")), Raw(ui.ShouldUIParentAvoidNotch), Raw(ui.GetTopLeftNotchSafeRegion),
+			Raw(ui.GetTopRightNotchSafeRegion),
+			left and ("%.0f-%.0f, %.0f high"):format(left, right, bottom) or "no"))
+	end
 	local ok, mode = pcall(ns.CameraMode)
 	add(("state: %s%s, camera mode %s"):format(ns.db.enabled and "on" or "off",
 		ns.IsSuspended() and " (STOPPED after an error)" or "", ok and tostring(mode or "none") or "?"))

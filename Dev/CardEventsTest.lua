@@ -47,6 +47,12 @@
 --             middle; the Sleeping bag line (its Test) and a Rested card side
 --             by side; a long name with no room: the error left to the game;
 --             shots
+--  15 notch   CineMode on, a stand-in camera notch in the top bar's middle
+--             (2026-12-11, a Mac player's error card under the camera): Keep
+--             cards clear of the camera notch shown on the Settings tab and
+--             ticked by its click; off, the error card under the notch; on,
+--             beside it; Entering combat and an error both beside it, apart;
+--             shots
 -- Settings put back after. Into CinematicDB.cardEventsTestLog. Dev copy only.
 local _, ns = ...
 
@@ -139,6 +145,7 @@ ns.TestKit.Define({
 		"cardQuestDoneCenter", "loadVisions", PLACES_TAB, "cardRestedOn", "cardPlace_rested", "cardBase_rested",
 		"cardAlign_rested" },
 	putBack = function()
+		ns.notchFake, ns.notchKept = nil, nil -- (the notch step's stand-in notch)
 		-- (Visions left out: no cards to put away. Run qfe27 errored here.)
 		if not ns.Cards then return "Visions left out: no cards to put away" end
 		ns.Cards.Cut("questProgress")
@@ -938,7 +945,7 @@ ns.TestKit.Define({
 			r:Set("cardErrorOn", true)
 			r:Set("cardRestedOn", true)
 			r:Set("cardPlace_rested", "top")
-			r:Set("cardAlign_rested", "center")
+			r:Set("cardAlign_rested", "cardNotchClear", "center")
 			r:Set("cardBase_rested", "ticker")
 			r:Set("visualEffects", true)
 			r:Set("letterboxPage", true)
@@ -1090,6 +1097,110 @@ ns.TestKit.Define({
 				if ns.SleepBagTestRunning() then ns.SleepBagTest() end
 				r:Sleep(1)
 			end
+			if ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
+			r.cineAllowed = nil
+		end },
+		-- (A Mac's camera notch, 2026-12-11: a player's error card read "You ...
+		-- now.", its middle under the camera. No Mac here: a stand-in notch,
+		-- ns.notchFake, 240 wide in the top bar's middle, as tall as the bar;
+		-- the switch ticked through its row on the Settings tab as a player
+		-- would. Boxes off the game's own text regions, in screen pixels.)
+		{ key = "notch", title = "in CineMode, a stand-in camera notch: Keep cards clear of the camera notch on its Settings tab; the error card under it, then beside it once ticked; Entering combat and an error both beside it", handsOff = true, run = function(r)
+			r:Require(ns.Cards ~= nil, "Visions loaded (Load Visions ticked): Card Vision is part of it")
+			if not (ns.LetterboxUp and _G.Cinematic_ToggleCineMode and ns.IsCineModeOn and ns.NotchRect) then
+				return r:Skip("no letterbox, CineMode toggle or notch reading in this build")
+			end
+			local W, k = UIParent:GetWidth(), UIParent:GetEffectiveScale()
+			ns.notchFake = { left = W / 2 - 120, right = W / 2 + 120, bottom = UIParent:GetHeight() * 0.3 }
+			local notchL, notchR = ns.notchFake.left * k, ns.notchFake.right * k
+			r:Set("cards", true)
+			r:Set("cardErrorOn", true)
+			r:Set("cardNotchClear", false)
+			r:Set("visualEffects", true)
+			r:Set("letterboxPage", true)
+			-- The row on the Settings tab (shown: a notch now), ticked by its click.
+			ns.OpenOptions("Card General")
+			r:Sleep(0.8)
+			local flipped = ns.FlipSettingKey("cardNotchClear")
+			r:Shot("Card Vision's Settings tab with Keep cards clear of the camera notch")
+			r:Verdict(flipped and ns.db.cardNotchClear == true, "Keep cards clear of the camera notch shown on the Settings tab, ticked by its click")
+			ns.TestKit.CloseSettings()
+			r:Sleep(0.5)
+			for _, id in ipairs({ "error", "combatIn", "combatOut", "zone", "rested", "questProgress" }) do ns.Cards.Cut(id) end
+			r.cineAllowed = true
+			if not ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
+			local t = GetTime()
+			r:WaitFor(nil, { check = function() return ns.LetterboxUp() or GetTime() - t > 5 end })
+			r:Sleep(1)
+			r:Verdict(ns.IsCineModeOn() and ns.LetterboxUp(), "CineMode on, its letterbox up")
+			local function Edges(region)
+				if not (region and ns.Flag(region:IsVisible())) then return nil end
+				local l, rt, s = region:GetLeft(), region:GetRight(), region:GetEffectiveScale()
+				if type(l) ~= "number" or type(rt) ~= "number" or (issecretvalue and (issecretvalue(l) or issecretvalue(rt))) then
+					return nil
+				end
+				return l * s, rt * s
+			end
+			local function CardEdges(id)
+				for _, slot in pairs(ns.Cards.Spots()) do
+					local cue = slot.current and slot.current.id == id and slot.frame and slot.frame.cue
+					if cue then
+						local left, right
+						for _, part in ipairs({ cue.text, cue.sub, cue.icon }) do
+							local l, rt = Edges(part)
+							if l then left, right = math.min(left or l, l), math.max(right or rt, rt) end
+						end
+						return left, right, slot
+					end
+				end
+			end
+			local function Clear(l, rt) return l and (rt <= notchL or l >= notchR) or false end
+			local function Box(name, l, rt)
+				return l and ("%s %.0f-%.0f"):format(name, l, rt) or (name .. " none")
+			end
+			local onEvent = UIErrorsFrame:GetScript("OnEvent")
+			local text, kind = _G.ERR_OUT_OF_RANGE or "Out of range.", _G.LE_GAME_ERR_OUT_OF_RANGE
+			local function Line()
+				if kind and onEvent then onEvent(UIErrorsFrame, "UI_ERROR_MESSAGE", kind, text)
+				else UIErrorsFrame:AddMessage(text, _G.RED_FONT_COLOR:GetRGB()) end
+			end
+			r:Log(("stand-in notch %.0f-%.0f (screen pixels), screen %.0f wide"):format(notchL, notchR, W * k))
+			-- 1. Switch off: the error under the notch (where it was for the player).
+			r:Set("cardNotchClear", false)
+			Line()
+			r:Sleep(0.5)
+			local el, er = CardEdges("error")
+			r:Log("switch off: " .. Box("error", el, er))
+			r:Verdict(el and not Clear(el, er), "switch off: the error card under the notch, as before")
+			ns.Cards.Cut("error")
+			r:Sleep(1.2)
+			-- 2. Switch on: the error beside it.
+			r:Set("cardNotchClear", true)
+			Line()
+			r:Sleep(0.5)
+			el, er = CardEdges("error")
+			r:Log("switch on: " .. Box("error", el, er))
+			r:Shot("the error card beside the stand-in notch")
+			r:Verdict(Clear(el, er), "switch on: the error card beside the notch")
+			r:Verdict(el and el >= 0 and er <= W * k, "...on the screen")
+			ns.Cards.Cut("error")
+			r:Sleep(1.2)
+			-- 3. Entering combat, then an error: both beside it, apart.
+			local combat = ns.CardSample("combatIn") or { name = "Combat" }
+			combat.holdExtra = 4
+			ns.Cards.Fire("combatIn", combat, true)
+			r:Sleep(0.4)
+			Line()
+			r:Sleep(0.5)
+			local cl, cr = CardEdges("combatIn")
+			el, er = CardEdges("error")
+			r:Log(("combat then error: %s, %s"):format(Box("combat", cl, cr), Box("error", el, er)))
+			r:Shot("Entering combat and an error beside the stand-in notch")
+			r:Verdict(Clear(cl, cr) and Clear(el, er), "Entering combat and the error both beside the notch")
+			r:Verdict(cl and el and (cr + 10 <= el or er + 10 <= cl), "...apart")
+			for _, id in ipairs({ "error", "combatIn" }) do ns.Cards.Cut(id) end
+			r:Sleep(1)
+			ns.notchFake, ns.notchKept = nil, nil
 			if ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
 			r.cineAllowed = nil
 		end },

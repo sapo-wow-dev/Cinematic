@@ -95,6 +95,70 @@ for _, file in ipairs({ "Atmosphere/Tint.lua", "Atmosphere/DeathVision.lua", "At
 	Check(file .. " covers the notch", covers >= want, covers)
 end
 
+-- Where the notch is when the game draws the UI under it (ns.NotchRect, for
+-- Card Vision's Keep cards clear of the camera notch): a stand-in Mac screen
+-- 3024x1964 pixels, the notch 1312-1712, 74 high; UIParent 1512x982.
+do
+	local mode, avoid, present = "0", false, true
+	local leftPart, rightPart = { 0, 1312, 0, 74 }, { 1712, 3024, 0, 74 }
+	local wasUI, wasCVar, wasSize = _G.C_UI, _G.GetCVar, _G.GetPhysicalScreenSize
+	_G.C_UI = {
+		DoesAnyDisplayHaveNotch = function() return present end,
+		ShouldUIParentAvoidNotch = function() return avoid end,
+		GetTopLeftNotchSafeRegion = function() return unpack(leftPart) end,
+		GetTopRightNotchSafeRegion = function() return unpack(rightPart) end,
+	}
+	_G.GetCVar = function(name) if name == "NotchedDisplayMode" then return mode end return wasCVar and wasCVar(name) end
+	_G.GetPhysicalScreenSize = function() return 3024, 1964 end
+	local wasW, wasH = UI.GetWidth, UI.GetHeight
+	UI.GetWidth = function() return 1512 end
+	UI.GetHeight = function() return 982 end
+	local function Read()
+		ns.notchKept = nil
+		return ns.NotchRect()
+	end
+	local l, r, b = Read()
+	Check("notch rect, Do nothing: in UIParent's units", l and math.abs(l - 656) < 0.01 and math.abs(r - 856) < 0.01
+		and math.abs(b - 37) < 0.01, ("%s %s %s"):format(tostring(l), tostring(r), tostring(b)))
+	Check("notch present", ns.NotchPresent() == true)
+	mode, avoid = "1", true
+	Check("notch rect, Shift UI down: none in the way", Read() == nil)
+	mode, avoid = "2", false
+	Check("notch rect, Shift everything down: none in the way", Read() == nil)
+	mode, avoid = nil, false
+	Check("notch rect, no mode setting, UI not moved: read", Read() ~= nil)
+	mode = "0"
+	leftPart, rightPart = { 0, 0, 0, 0 }, { 0, 0, 0, 0 }
+	Check("notch rect, zeros (game on another screen): none", Read() == nil)
+	leftPart, rightPart = { 0, 1312, 0, 74 }, { 1712, 3024, 0, 74 }
+	present = false
+	Check("notch rect, no notch: none", Read() == nil)
+	Check("no notch: not present", ns.NotchPresent() == false)
+	present = true
+	-- (Kept: a second read calls nothing; the mode's event clears it.)
+	Read()
+	local calls = 0
+	_G.C_UI.GetTopLeftNotchSafeRegion = function() calls = calls + 1 return unpack(leftPart) end
+	ns.NotchRect()
+	Check("notch rect kept between reads", calls == 0, calls)
+	if ns.notchWatch and ns.notchWatch._scripts and ns.notchWatch._scripts.OnEvent then
+		ns.notchWatch._scripts.OnEvent(ns.notchWatch, "NOTCHED_DISPLAY_MODE_CHANGED")
+		ns.NotchRect()
+		Check("notch mode changed: read again", calls == 1, calls)
+		ns.notchWatch._scripts.OnEvent(ns.notchWatch, "CVAR_UPDATE", "cameraYawMoveSpeed")
+		ns.NotchRect()
+		Check("another setting written: still kept", calls == 1, calls)
+	else
+		Check("notch watch's OnEvent readable", false)
+	end
+	-- (No calls at all: an older client.)
+	_G.C_UI = nil
+	Check("no C_UI: none, not present", Read() == nil and ns.NotchPresent() == false)
+	_G.C_UI, _G.GetCVar, _G.GetPhysicalScreenSize = wasUI, wasCVar, wasSize
+	UI.GetWidth, UI.GetHeight = wasW, wasH
+	ns.notchKept = nil
+end
+
 if fails > 0 then
 	os.exit(1)
 end

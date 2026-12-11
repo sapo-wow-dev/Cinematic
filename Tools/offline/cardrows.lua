@@ -46,6 +46,7 @@ rawset(UIParent, "GetHeight", function() return 1080 end)
 
 -- Each card's box: as wide as its words, where it'd be alone in its place.
 local secretName = {}
+local spanTop = {} -- name -> where its words start under the top (nil: not known)
 local realSpan = ns.CardSpan
 local function SlotOf(frame)
 	for _, slot in pairs(ns.Cards.Spots()) do
@@ -58,9 +59,10 @@ ns.CardSpan = function(frame)
 	if not card or secretName[card.name] then return nil end
 	local w = 20 * #tostring(card.name) + (card.sub and card.sub ~= "" and 12 * #card.sub or 0)
 	local align = slot.spot:match("^%a+_(%a+)")
-	if align == "left" then return 40, 40 + w end
-	if align == "right" then return WIDTH - 40 - w, WIDTH - 40 end
-	return (WIDTH - w) / 2, (WIDTH + w) / 2
+	local top = spanTop[card.name]
+	if align == "left" then return 40, 40 + w, top end
+	if align == "right" then return WIDTH - 40 - w, WIDTH - 40, top end
+	return (WIDTH - w) / 2, (WIDTH + w) / 2, top
 end
 local shifts = {} -- frame -> { to, now }
 local realShift = ns.ShiftCard
@@ -354,6 +356,119 @@ do
 		l and ("%.1f-%.1f"):format(l, rt))
 	ns.CardSpan = stub
 end
+
+-- 12. A Mac's camera notch (the user, 2026-12-11: a player's error card read
+-- "You ... now.", its middle under the camera). A stand-in notch 860-1060,
+-- 32 high (ns.notchFake), the row's gap 48 round it.
+local NOTCH_L, NOTCH_R, ROOM = 860, 1060, 48
+local function Clear(id)
+	local l, r = Box(id)
+	if not l then return false, "not up" end
+	return r <= NOTCH_L - ROOM + 0.5 or l >= NOTCH_R + ROOM - 0.5, ("%.0f-%.0f"):format(l, r)
+end
+local function Shift(id)
+	local slot = Lane(id)
+	return slot and shifts[slot.frame] and shifts[slot.frame].to or 0
+end
+ns.notchFake = { left = NOTCH_L, right = NOTCH_R, bottom = 32 }
+-- 12a. On by default (the user, 2026-12-11: it acts only with a notch in the
+-- way); switched off: nothing moves.
+CutAll()
+Check("notch, switch on by default", ns.DEFAULTS.cardNotchClear == true and db.cardNotchClear == true)
+Check("notch on, no notch in the way (none on this screen): the error stays in the middle", (function()
+	ns.notchFake = nil
+	ns.notchKept = {}
+	Red("Not enough rage")
+	Advance(0.2)
+	local ok = Spot("error") == "top_center" and Shift("error") == 0
+	CutAll()
+	ns.notchKept = nil
+	ns.notchFake = { left = NOTCH_L, right = NOTCH_R, bottom = 32 }
+	return ok
+end)())
+db.cardNotchClear = false
+Red("Not enough rage")
+Advance(0.2)
+Check("notch, switch off: the error stays in the middle", Spot("error") == "top_center" and Shift("error") == 0,
+	tostring(Shift("error")))
+-- 12b. On: the error alone moves beside the notch, at once (it starts there).
+CutAll()
+db.cardNotchClear = true
+Red("Not enough rage")
+Advance(0.2)
+Check("notch on: the error beside the camera", Clear("error"))
+Check("notch on: the game's red line gone", #errors.lines == 0)
+do
+	local slot = Lane("error")
+	local cue = slot and slot.frame.cue
+	Check("notch on: started there, no slide", cue and shifts[slot.frame] and cue.shiftNow == shifts[slot.frame].to,
+		cue and tostring(cue.shiftNow))
+end
+-- 12c. Words that start under the notch's bottom: left where they are.
+CutAll()
+spanTop["Not enough rage"] = 40
+Red("Not enough rage")
+Advance(0.2)
+Check("notch on, words below it: not moved", Spot("error") == "top_center" and Shift("error") == 0,
+	tostring(Shift("error")))
+spanTop["Not enough rage"] = 10
+-- 12d. Two cards: the row beside the notch, apart.
+CutAll()
+ns.Cards.Fire("combatIn", { name = "Entering Combat" }, true)
+Advance(0.2)
+Red("Not enough rage")
+Advance(0.2)
+Check("notch on, two cards: both up", Spot("combatIn") == "top_center" and Spot("error") == "top_center_2",
+	Spot("combatIn") .. " " .. Spot("error"))
+Check("notch on, two cards: Entering combat clear", Clear("combatIn"))
+Check("notch on, two cards: the error clear", Clear("error"))
+Check("notch on, two cards: apart", Apart("combatIn", "error"))
+-- 12e. The error goes: Entering combat stays clear of the notch.
+ns.Cards.Cut("error")
+Advance(1)
+Check("notch on, one gone: the other still clear", Clear("combatIn"))
+-- 12f. A left card away from the notch: not moved.
+CutAll()
+db.cardAlign_rested = "left"
+ns.Cards.Fire("rested", { meta = "Rested", name = "Goldshire", sub = "" }, true)
+Advance(0.2)
+Check("notch on: a left card not moved", Spot("rested") == "top_left" and Shift("rested") == 0,
+	tostring(Shift("rested")))
+-- 12g. The bottom bar: no notch there.
+CutAll()
+db.cardPlace_error = "bottom"
+Red("Not enough rage")
+Advance(0.2)
+Check("notch on: a bottom bar card not moved", Spot("error") == "bottom_center" and Shift("error") == 0,
+	Spot("error") .. " " .. tostring(Shift("error")))
+db.cardPlace_error = nil
+-- 12h. No notch in the way (ns.NotchRect nil): not moved.
+CutAll()
+ns.notchFake = nil
+ns.notchKept = { }
+Red("Not enough rage")
+Advance(0.2)
+Check("no notch in the way: not moved", Spot("error") == "top_center" and Shift("error") == 0,
+	tostring(Shift("error")))
+ns.notchKept = nil
+db.cardNotchClear = false
+spanTop["Not enough rage"] = nil
+-- 12i. The real span's top (CombatVision.lua's Setup): a top bar card's words
+-- start inside the 60 high bar, round its middle less half their size.
+CutAll()
+do
+	local stub = ns.CardSpan
+	ns.CardSpan = realSpan
+	ns.Cards.Fire("combatIn", { name = "Entering Combat" }, true)
+	Advance(0.2)
+	local slot = Lane("combatIn")
+	local _, _, top = realSpan(slot and slot.frame)
+	local size = 60 * ns.CardLook("combatIn").combatBarScale
+	Check("real span: a top card's words start in the bar", top and math.abs(top - (30 - size / 2)) < 0.01,
+		tostring(top))
+	ns.CardSpan = stub
+end
+
 CutAll()
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 if fails > 0 then os.exit(1) end

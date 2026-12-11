@@ -6991,6 +6991,59 @@ function ns.NotchGap()
 	return gap > 0.5 and gap or 0
 end
 
+-- Whether this computer has a screen with a camera notch (a Mac's): Card
+-- Vision's Keep cards clear of the camera notch row is shown only then.
+-- (ns.notchFake: a test's stand-in notch.)
+function ns.NotchPresent()
+	if ns.notchFake then return true end
+	local ui = _G.C_UI
+	if not (ui and ui.DoesAnyDisplayHaveNotch) then return false end
+	local ok, has = pcall(ui.DoesAnyDisplayHaveNotch)
+	return ok and has == true
+end
+
+-- The camera notch where the game draws its UI under it (its Notch Mode on
+-- Do nothing, NotchedDisplayMode 0): its left, right and bottom, UIParent's
+-- units from the top left; nil with none in the way (no notch, the UI moved
+-- down below it, a client without the calls). The game's calls give the
+-- screen's parts left and right of the notch in pixels, the left one's
+-- bottom the notch's height (as UIParentUtil.lua reads it). Kept till the
+-- screen, the UI's scale or the notch's mode changes (ns.notchWatch, below):
+-- read once a card row is laid out, never a frame. ns.notchFake: a test's
+-- { left, right, bottom }.
+function ns.NotchRect()
+	local fake = ns.notchFake
+	if fake then return fake.left, fake.right, fake.bottom end
+	local kept = ns.notchKept
+	if not kept then
+		kept = {}
+		ns.notchKept = kept
+		local ui = _G.C_UI
+		local ScreenSize = _G.GetPhysicalScreenSize
+		if ns.NotchPresent() and ui.GetTopLeftNotchSafeRegion and ui.GetTopRightNotchSafeRegion and ScreenSize then
+			local mode = tonumber(GetCVar("NotchedDisplayMode"))
+			local avoids = true
+			if ui.ShouldUIParentAvoidNotch then
+				local ok, value = pcall(ui.ShouldUIParentAvoidNotch)
+				avoids = not ok or value ~= false
+			end
+			if mode == 0 or (mode == nil and not avoids) then
+				local okLeft, _, left, _, bottom = pcall(ui.GetTopLeftNotchSafeRegion)
+				local okRight, right = pcall(ui.GetTopRightNotchSafeRegion)
+				local pixelsWide, pixelsHigh = ScreenSize()
+				local wide, high = UIParent:GetWidth(), UIParent:GetHeight()
+				if okLeft and okRight and type(left) == "number" and type(right) == "number" and type(bottom) == "number"
+					and type(pixelsWide) == "number" and type(pixelsHigh) == "number" and pixelsWide > 0 and pixelsHigh > 0
+					and left > 0 and right > left and bottom > 0 then
+					kept.left, kept.right = left / pixelsWide * wide, right / pixelsWide * wide
+					kept.bottom = bottom / pixelsHigh * high
+				end
+			end
+		end
+	end
+	return kept.left, kept.right, kept.bottom
+end
+
 -- A full-screen effect (tint edges, washes, the letterbox) covers UIParent and
 -- the notch strip above it, so it reaches the screen's top edge. Fitted again
 -- when shown and when the screen or UI scale changes.
@@ -7038,11 +7091,14 @@ do
 		if event == "CVAR_UPDATE" then
 			local key = type(name) == "string" and not (issecretvalue and issecretvalue(name)) and name:lower() or ""
 			if not (key:find("scale", 1, true) or key:find("notch", 1, true)) then return end
+			ns.notchKept = nil
 			local shown = false
 			for frame in pairs(ns.worldCovers) do
 				if frame:IsShown() then shown = true break end
 			end
 			if not shown then return end
+		else
+			ns.notchKept = nil
 		end
 		ns.RefitWorldCovers()
 		-- (Again a frame later: the game moves UIParent after these events.)

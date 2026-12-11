@@ -2266,6 +2266,13 @@ function ns.CreateCardGeneralPanel(kit)
 		local stack = kit.Stack(switch, "check")
 		stack:Add(kit.Check(content, "cardClearChat", L["Move cards clear of the chat"],
 			L["Moves lower third cards up so they don't cover the chat."]), "check")
+		-- (Only on a computer with a notched screen: hidden, not greyed, else.
+		-- Cards.lua's rows; the user, 2026-12-11.)
+		if ns.NotchPresent and ns.NotchPresent() then
+			stack:Add(kit.Check(content, "cardNotchClear", L["Keep cards clear of the camera notch"],
+				L["Moves top bar cards beside a Mac's camera notch when the game's Notch Mode lets the screen run under it."]),
+				"check")
+		end
 		canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
 	end)
 	canvas:Hide()
