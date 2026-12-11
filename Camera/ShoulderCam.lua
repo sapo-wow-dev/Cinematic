@@ -5590,8 +5590,14 @@ function ns.HeadSwayLoadedValue(key)
 	return headSwayLoaded == "on" and headSwayLoadedValues[key] or nil
 end
 -- Whether a setting differs from what this load wrote (on, both times).
+-- (Within a hair: a slider saves floor(v / step + 0.5) * step, so 0.3 dragged
+-- away and back is 0.30000000000000004, owing a reload for nothing. Checkup
+-- 2026-12-11, card Tools/audits/2026-12-11-head-sway-compare.md. Per call: a
+-- subtraction, no garbage.)
 local function SwayValueChanged(key)
-	return tonumber(ns.GetDB()[key]) ~= headSwayLoadedValues[key]
+	local now, was = tonumber(ns.GetDB()[key]), headSwayLoadedValues[key]
+	if now == nil or was == nil then return now ~= was end
+	return math.abs(now - was) > 1e-6
 end
 -- Whether the page's settings differ from what this load did, and how:
 -- "on" (turned on), "off" (turned off or left to DynamicCam), or the number
