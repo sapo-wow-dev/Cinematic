@@ -276,3 +276,10 @@ Checks: 20 FAIL on e5a63485 (43 at R, 29 at 2f6f3a56); all open before, below; m
 - [finding open] translations: the 9 reworded tooltip strings (1cb14810), Head Sway and the new notice line, "grayed" keys: release step
 - [finding open] nits: FolderTabs PaintTab gold-on-hover branch dead (b729bfa3); StylePages.lua bar.stale unused; per-hover color tables (Studio.lua:565, StylePages.lua:600); Frames.lua UnitHealthMax read twice; CardMoments double "again" log; PlaceChips 218 px gap on retail's Cast Bars stage
 - still open, seen again: inert forever, gameplate (274), platematch, findrank, kitbatch8 favstars, loadparts, perftest, simbench, simcalibrate, simcoverage, simgarbage, simturn, simturnchurn, fadecheap (red mid-run before), talknames/fishingloop/camerapagesout matrices, other addons (7), touchpoints (610, was 503)
+
+## Release v2.1.52 (2026-12-11), decisions on the checkup's open items
+- [flag decided: meant, accepted at the release] matrices vs v2.1.51: the 12 matrices' meant changes (platepartsidle, platestyletab, lookchain, visionlooksgate, platefitsize, stylenamesdot, discoverwait, zonecardhold, shoulderfollow, shoulderdrive, visionpreviewgate, headswaynotice), no card rows; v2.1.52 is the next base
+- [flag decided: leave it] 385c18c5's subject says WoW Forever; the alive-moment change applies on every client
+- [finding fixed 1dc21e2e] HealVisionWhy claimed any child of a member (a kept-up debuff icon read HIDDEN)
+- [finding fixed, this release] Style Studio Inset: the status line kept the full width and ran past the card on Layout (Studio.lua); verdict added to Dev/StyleStudioTest.lua's LookD, not yet run in game
+- [finding fixed, this release] translations: all nine languages caught up (281 keys, 38 stale)
