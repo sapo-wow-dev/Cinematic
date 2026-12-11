@@ -13229,7 +13229,7 @@ function PageMakers.CreatePlatesPanel()
 			MyPet = L[" Your pet's nameplate, whatever the Minions rows say, grouped or not."],
 			GroupMembers = L[" Your party or raid members' nameplates, whatever Friendly players says."],
 			GroupMinions = L[" Your party or raid members' pets, whatever the Minions rows say."],
-			ServiceNPCs = L[" Vendors, trainers and other NPCs of the kinds ticked on Names > Friendly NPCs, whatever Friendly NPCs says."],
+			ServiceNPCs = L[" Vendors, trainers and other NPCs of the Kinds ticked under this row, whatever Friendly NPCs says."],
 			NearbyEnemies = L[" Hostile NPCs and enemy players within about 30 yards (your spell nearest 30 yards), whatever their rows say."],
 		}
 		-- Friendly rows: in dungeons and raids, Friendly Plates in Dungeons and

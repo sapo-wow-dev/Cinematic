@@ -1820,8 +1820,9 @@ ns.PLATE_TARGET_ROWS = { "MyEnemyPlayerTarget", "MyEnemyNPCTarget", "MyNeutralPl
 -- for setups from before, 2026-11-25). No yards to set: a number box
 -- promised distances only a few spells can tell (the user, 2026-11-25).
 -- ServiceNPCs: Service NPCs, under Friendly NPCs in the friendly grid:
--- friendly and neutral NPCs whose title fits a kind ticked on Names >
--- Friendly NPCs (Kinds: one list for both), whatever their kind's row says.
+-- friendly and neutral NPCs whose title fits a kind ticked under this row
+-- (its own plateService<kind> ticks, all off to start since fcbaade0),
+-- whatever their kind's row says.
 -- Off to start (2026-12-11).
 ns.PLATE_UNIT_ROWS = { "MyPet", "GroupMembers", "GroupMinions", "YourTarget", "YourMouseover", "NearbyEnemies",
 	"ServiceNPCs" }
