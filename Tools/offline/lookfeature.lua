@@ -13,6 +13,9 @@
 --    options' Refresh refreshes the looks by it).
 -- 5. The options' "Off with ..." line names the page's switch for a look held by its
 --    feature, the General page's for one held by Enable Style.
+-- 7. Every look's switch is under Enable Style (styleGeneral): with it off, held and its
+--    tab greyed, as ns.StyleOn already reads it (Range Vision's was missed 2026-12-02 to
+--    12-11: its look went off, its tab stayed on). Card Styles' switch is Card Vision's own.
 -- Exit 1 on any FAIL.
 local client = arg and arg[1] or "forever"
 local timers = {}
@@ -164,6 +167,32 @@ do
 	Check(ns.HeldSwitchLine("abStyle") == L["Off with the General page's switch."],
 		"Action Style held by Enable Style: the General page's line")
 	Put(all, was)
+end
+
+-- 7. (Before the kit's step, 6, which swaps the clock.)
+do
+	local ownSwitch = { cards = true } -- (Card Styles: Card Vision's own switch, under Enable Visions)
+	local seen = {}
+	for page in pairs(ns.STYLE_PAGES) do
+		local key = (not ns.PageMade or ns.PageMade(page)) and ns.PageSwitchKey(page) or nil
+		if key and not ownSwitch[key] and not seen[key] then
+			seen[key] = true
+			local under, m = false, key
+			for _ = 1, 10 do
+				m = ns.PageSwitchOf(m)
+				if not m then break end
+				if m == "styleGeneral" then under = true break end
+			end
+			Check(under, ("%s (%s): under Enable Style (styleGeneral)"):format(page, key))
+			local all = Chain({ key })
+			local was = Set(all, true)
+			db.styleGeneral = false
+			Check(ns.MasterOff(key) and ns.PageSwitchOff(page) and not ns.StyleOn(key),
+				("%s (%s): Enable Style off: held %s, greyed %s, StyleOn %s"):format(page, key,
+				tostring(ns.MasterOff(key)), tostring(ns.PageSwitchOff(page)), tostring(ns.StyleOn(key))))
+			Put(all, was)
+		end
+	end
 end
 
 -- 5b. Vitals Style stays on with Vitals Vision off (its theme read through its look:

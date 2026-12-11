@@ -1966,6 +1966,9 @@ for page, keys in pairs({
 		-- Text on You: off with Enable Style, as ns.StyleOn already read them.)
 		"selfTextStyle", "damageVisionLook", "lowHealthStyle", "questTalkStyled", "questItemStyle", "rollStyle",
 		"emoteStyle", "tintStyle", "letterboxStyle", "weatherStyle",
+		-- (Range Vision's too, 2026-12-11: missed when it came, 2026-12-02. Its look went
+		-- off with Enable Style (ns.StyleOn) but its tab stayed on, not greyed.)
+		"rangeHintStyle",
 		-- (And the Overrides tab and Visions Style: their masters were set in
 		-- Style's part, so lost with it left out. Audit 2026-11-25.)
 		"styleOverrides", "visionsStyle" },
