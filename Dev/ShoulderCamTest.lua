@@ -10461,17 +10461,22 @@ if ns.TestKit then
 					box:SetText(text)
 					box:GetScript("OnEnterPressed")(box)
 				end
-				r:Verdict(row.key == key and row.mark:IsShown() and row.h:GetText() == "20%" and not row.h.own
-					and row.v:GetText() == "25%" and row.reset:IsShown() == (ns.db.shoulderCalibrations[key] ~= nil),
-					("first row: the form you're in (%s, %s), the page's 20%% and 25%% in grey (%s, %s), Reset only if measured (%s)")
+				r:Verdict(row.key == key and row.mark:IsShown() and row.h:GetText() == "20" and not row.h.own
+					and row.v:GetText() == "25" and row.reset:IsShown() == (ns.db.shoulderCalibrations[key] ~= nil),
+					("first row: the form you're in (%s, %s), the page's 20 and 25 in grey (%s, %s), Reset only if measured (%s)")
 					:format(Text(row.key), Text(key), Text(row.h:GetText()), Text(row.v:GetText()),
 					Text(row.reset:IsShown())))
+				-- (The "%" beside each offset box, not in it: the user, 2026-12-11.)
+				r:Verdict(row.h.unit and row.h.unit:IsVisible() and row.h.unit:GetText() == "%"
+					and row.v.unit and row.v.unit:IsVisible() and row.h.unit:GetLeft() >= row.h:GetRight()
+					and row.v.unit:GetRight() <= row.reset:GetLeft(),
+					"a % label after each offset box, before Reset")
 				r:Log(("before: %s %.3f, pad %s"):format(OFFSET, offset0, Text(pad0)))
 				Type(row.h, "30")
 				r:Sleep(2.5)
 				local own = ns.db.shoulderCamForms and ns.db.shoulderCamForms[key]
 				local offset1 = tonumber(GetCVar(OFFSET)) or 0
-				r:Verdict(own and own.spot == 0.3 and row.h.own and row.h:GetText() == "30%"
+				r:Verdict(own and own.spot == 0.3 and row.h.own and row.h:GetText() == "30"
 					and math.abs(offset1 - offset0 * 1.5) < math.max(0.05, offset0 * 0.03),
 					("typed 30 in Horizontal: its own (%s, box %s), the offset %.3f -> %.3f (x1.5 = %.3f)"):format(
 					Text(own and own.spot), Text(row.h:GetText()), offset0, offset1, offset0 * 1.5))
@@ -10480,7 +10485,7 @@ if ns.TestKit then
 				r:Verdict(own and own.height == 0.3 and GetCVar(PAD) ~= pad0,
 					("typed 30%% in Vertical: its own (%s), pad %s -> %s"):format(Text(own and own.height), Text(pad0), Text(GetCVar(PAD))))
 				Type(row.v, "500")
-				r:Verdict(own.height == 0.3 and row.v:GetText() == "30%",
+				r:Verdict(own.height == 0.3 and row.v:GetText() == "30",
 					("500 in Vertical not taken (past 100%%): still %s, box %s"):format(Text(own.height), Text(row.v:GetText())))
 				r:Shot("Calibrate grid: own offsets", { behind = SettingsPanel or UIParent })
 				local hits = r:Overlaps(row, SettingsPanel or UIParent)
@@ -10489,7 +10494,7 @@ if ns.TestKit then
 				Type(row.h, "")
 				r:Sleep(2.5)
 				local offset2 = tonumber(GetCVar(OFFSET)) or 0
-				r:Verdict(own.spot == nil and not row.h.own and row.h:GetText() == "20%"
+				r:Verdict(own.spot == nil and not row.h.own and row.h:GetText() == "20"
 					and math.abs(offset2 - offset0) < math.max(0.05, offset0 * 0.03),
 					("Horizontal emptied: back to the page's 20%% (%s), offset %.3f (%.3f)"):format(
 					Text(row.h:GetText()), offset2, offset0))

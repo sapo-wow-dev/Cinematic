@@ -75,3 +75,21 @@ Matrix.Run({
 		{ "kind=mountleft side=left", "size=1.02" },
 	},
 })
+
+-- The offset boxes show the bare number, the "%" a label beside them (the
+-- user, 2026-12-11: "the % should not be in the boxes"); typed "30%" still taken.
+do
+	db.shoulderCalibrations = {}
+	db.shoulderCamForms = {}
+	db.shoulderCamSpot, db.shoulderCamHeight = 0.21, 0.25
+	local visible, focus = wow.Methods.IsVisible, wow.Methods.HasFocus
+	wow.Methods.IsVisible, wow.Methods.HasFocus = function() return true end, function() return false end
+	pcall(ns.ShoulderCalibrateChanged)
+	wow.Methods.IsVisible, wow.Methods.HasFocus = visible, focus
+	local row = ns.shoulderCalibrateRows and ns.shoulderCalibrateRows[1]
+	local h, v = row and row.h:GetText(), row and row.v:GetText()
+	local unit = row and row.h.unit and row.h.unit:GetText()
+	local ok = h == "21" and v == "25" and unit == "%" and row.v.unit and row.v.unit:GetText() == "%"
+	print(("%s calibrate-offset-boxes: h=%s v=%s unit=%s"):format(ok and "PASS" or "FAIL",
+		tostring(h), tostring(v), tostring(unit)))
+end

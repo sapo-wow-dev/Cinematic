@@ -605,7 +605,8 @@ function ns.BuildShoulderCalibrateTab(host, kit)
 	-- built-in size; Escape or a click away: shown as saved again. White:
 	-- this form's own (or measured); grey: followed. which: the field, or a
 	-- function giving it (a mount's size: your side's). percent: typed and
-	-- shown as %, kept as a share.
+	-- shown as a percent, kept as a share; the "%" a label after the box, not
+	-- in it (the user, 2026-12-11).
 	local function SizeField(row) return row.sizeWhich end -- ("size", or a mount's "right" or "left")
 	local function NumberBox(row, x, which, least, most, percent, title, tip)
 		local box = CreateFrame("EditBox", nil, row, "InputBoxTemplate")
@@ -627,6 +628,11 @@ function ns.BuildShoulderCalibrateTab(host, kit)
 			end
 			self:ClearFocus()
 		end)
+		if percent then
+			box.unit = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+			box.unit:SetPoint("LEFT", box, "RIGHT", 3, 0)
+			box.unit:SetText("%")
+		end
 		box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
 		box:SetScript("OnEditFocusLost", Changed) -- (shown as saved again)
 		box:SetScript("OnEnter", function(self)
@@ -642,7 +648,7 @@ function ns.BuildShoulderCalibrateTab(host, kit)
 		function box.Fill(value, own)
 			box.own = own and true or false
 			if box:HasFocus() then return end
-			box:SetText(value and (percent and Places(value * 100) .. "%" or Places(value)) or "")
+			box:SetText(value and Places(percent and value * 100 or value) or "")
 			box:SetCursorPosition(0)
 			local shade = own and 1 or 0.62
 			box:SetTextColor(shade, shade, shade)
