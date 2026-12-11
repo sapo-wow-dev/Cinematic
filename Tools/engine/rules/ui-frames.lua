@@ -963,6 +963,18 @@ return {
     source = "Tools/tests/quest-area-reveal.md",
   },
   {
+    id = "forever.navigation.no-showingamenavigation-cvar",
+    area = "quest waypoint",
+    clients = { "forever" },
+    api = { "GetCVar", "C_Navigation.GetFrame", "SuperTrackedFrame" },
+    when = "any time (read out of combat, Elwynn Forest, nothing super tracked)",
+    rule = "GetCVar(\"showInGameNavigation\") returns nil on WoW Forever 1.60.1 (71346): the client has no such setting, so nothing can turn the quest waypoint marker on through it (SetCVar on an unknown name does nothing; Core.lua's ns.ApplyCVarSet skips a setting that reads nil). Forever's UI code only adds its Settings checkbox when C_CVar.GetCVar returns something (Blizzard_SettingsDefinitions_Frame/Interface.lua:21), and its Camelot override is empty anyway. SuperTrackedFrame exists (Blizzard_QuestNavigation loads); with nothing super tracked it was hidden, C_Navigation.GetFrame nil, GetTargetState 0. Run q2918 (Elwynn, level 9 paladin): /console showInGameNavigation 1 from a click on our secure macro button (as the gamepad UI's /console works) gave the game's own console error \"Unknown console command (showInGameNavigation 1)\", still nil after. With The Jasperlode Mine super tracked (736 yd): C_Navigation.GetFrame returned a frame and SuperTrackedFrame was shown, but GetTargetState stayed 0 (Invalid) and its alpha 0, and no marker showed in the four screenshots (WoWScrnShot_121126_114159.._114214). Forever's whole console variable list (Tools/engine/api/forever-cvars.txt, 1878 names, build 71139) has no showInGameNavigation either; its nearest names are SmartNavigation* (the gamepad cursor) and superTrackerDist. So Forever draws no in-world quest waypoint marker, and neither an addon nor the player can turn one on. Run qd2b5 (navcvar step) settled it: GetCVar, GetCVarBool, C_CVar.GetCVar, C_CVar.GetCVarBool, GetCVarDefault, C_CVar.GetCVarDefault all nil, C_CVar.GetCVarInfo empty, and C_CVar.SetCVar(name, \"1\") returned without error but it still read nil, while rotateMinimap read \"0\" the same way.",
+    status = "tested",
+    tested = "2026-12-11",
+    proof = "/cine debug questarea runs qe059 (waypoint before line) and qd2b5 (navcvar probes; and q2918 (navconsole + waypoint); logs Tools/tests/logs/2026-12-11-forever-testQueue_qe059Log-98214dd7.txt, -qd2b5Log-bf3cd353.txt)",
+    source = "Tools/tests/quest-waypoint-row.md",
+  },
+  {
     id = "forever.minimap.cursor-sweep-real-pointer",
     area = "minimap",
     clients = { "forever" },
