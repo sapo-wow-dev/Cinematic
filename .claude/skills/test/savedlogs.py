@@ -27,8 +27,13 @@ def saved_files():
     found = []
     for folder, client in CLIENTS.items():
         for path in glob.glob(os.path.join(WOW, folder, "WTF", "Account", "*", "SavedVariables", "CinematicDev.lua")):
-            found.append((client, path))
-    return sorted(found, key=lambda f: -os.path.getmtime(f[1]))
+            # (Gone between the glob and here: the game rewriting it as it saves. Left out this
+            # time; a testqueue wait crashed on it, 2026-12-11.)
+            try:
+                found.append((-os.path.getmtime(path), client, path))
+            except OSError:
+                pass
+    return [(client, path) for _, client, path in sorted(found)]
 
 
 def log_tables(path):

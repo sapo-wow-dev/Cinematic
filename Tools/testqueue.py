@@ -160,10 +160,17 @@ def results():
     """{id: {client: (saved time, result line fields)}} from each client's saved file (its last line per id)."""
     out = {}
     for client, path in savedlogs.saved_files():
-        for line in savedlogs.log_tables(path).get("testQueueLog", []):
+        # (The game deletes and rewrites its saved file as it saves: gone for a moment, a wait
+        # crashed on it (FileNotFoundError, 2026-12-11, q acfa). Skipped this round: wait reads again.)
+        try:
+            saved = os.path.getmtime(path)
+            tables = savedlogs.log_tables(path)
+        except OSError:
+            continue
+        for line in tables.get("testQueueLog", []):
             m = RESULT.search(line)
             if m:
-                out.setdefault(m.group(1), {})[client] = (os.path.getmtime(path), {
+                out.setdefault(m.group(1), {})[client] = (saved, {
                     "test": m.group(2), "session": unlua(m.group(3)), "result": m.group(4), "log": m.group(5),
                     "line": line})
     return out
@@ -730,6 +737,19 @@ def _selftest(fails, sweep):
         nonlocal fails
         fails += 0 if ok else 1
         print("%s %s%s" % ("PASS" if ok else "FAIL", name, (" (%s)" % (detail,)) if detail else ""))
+
+    # (A saved file gone as it's read, the game rewriting it: skipped, no crash. A wait died on
+    # FileNotFoundError, 2026-12-11.)
+    real_files = savedlogs.saved_files
+    with tempfile.TemporaryDirectory() as gone_dir:
+        savedlogs.saved_files = lambda: [("forever", os.path.join(gone_dir, "CinematicDev.lua"))]
+        try:
+            got, err = results(), ""
+        except OSError as e:
+            got, err = None, repr(e)
+        finally:
+            savedlogs.saved_files = real_files
+    check("a saved file gone mid-read is skipped, not a crash", got == {}, err)
 
     known = {"kitcheck", "hoverplate"}
     with tempfile.TemporaryDirectory() as tmp:
