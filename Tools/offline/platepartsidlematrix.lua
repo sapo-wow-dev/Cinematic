@@ -78,10 +78,12 @@ Matrix.Run({
 		{ "page=on override=hide custom=one arrow=on", "health=0.00 arrow=1.00 calls=18" },
 		{ "page=on override=hide custom=one arrow=off", "health=0.00 arrow=0.00 calls=18" },
 		-- (Page off, an override set: the loops run.)
-		{ "page=off override=hide arrow=on", "health=0.00 arrow=1.00 calls=19" },
+		-- (813c496b: with Nameplates off the target arrow reads off too. Pin
+		-- updated at the checkup of 2026-12-11, OK'd by the user.)
+		{ "page=off override=hide arrow=on", "health=0.00 arrow=0.00 calls=19" },
 		{ "page=off override=hide arrow=off", "health=0.00 arrow=0.00 calls=19" },
 		-- (Page off, nothing overriding, settled: only the checks.)
-		{ "page=off override=none arrow=on", "health=1.00 arrow=1.00 calls=12" },
+		{ "page=off override=none arrow=on", "health=1.00 arrow=0.00 calls=12" },
 		{ "page=off override=none arrow=off", "health=1.00 arrow=0.00 calls=12" },
 	},
 })

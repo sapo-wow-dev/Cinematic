@@ -101,6 +101,9 @@ Matrix.Run({
 		{ "tab=on style=on smart=on", "smart=1.00 bar=-" },
 		{ "tab=on style=on default=set", "smart=0.00 bar=kind@1.00" },
 		{ "tab=on style=on smart=on default=set", "smart=1.00 bar=kind@1.00" },
+		-- (813c496b: with Nameplates off its looks are off too, Smart and the
+		-- bar both. Pin updated at the checkup of 2026-12-11, OK'd by the user.)
+		{ "tab=on page=off", "smart=0.00 bar=-" },
 		-- (The tab off: neither, whatever the rest says.)
 		{ "tab=off", "smart=0.00 bar=-" },
 	},

@@ -130,12 +130,14 @@ Matrix.Run({
 	-- (The stand-in's frames read 100 x 20: the scale is the fit's floor on the tabs' 100-wide stand-in
 	-- stage, and the stage its 230 (150 in a drawer). The width read is what's checked: the size now.)
 	pins = {
-		{ "", "read=237.5 scale=0.60 fit=230 stage=-" },
-		{ "size=huge", "read=304 scale=0.60 fit=230 stage=-" },
-		{ "page=cast", "read=237.5 scale=0.91 fit=230 stage=230" },
-		{ "page=cast size=huge", "read=304 scale=0.74 fit=230 stage=230" },
-		{ "page=look", "read=237.5 scale=0.60 fit=230 stage=230" },
-		{ "page=look size=huge", "read=304 scale=0.60 fit=230 stage=230" },
+		-- (6801ad7d: the stage went from 230 to 274 tall, and Cast Bars' scale is
+		-- the 0.60 floor too. Pins updated at the checkup of 2026-12-11, OK'd by the user.)
+		{ "", "read=237.5 scale=0.60 fit=274 stage=-" },
+		{ "size=huge", "read=304 scale=0.60 fit=274 stage=-" },
+		{ "page=cast", "read=237.5 scale=0.60 fit=274 stage=274" },
+		{ "page=cast size=huge", "read=304 scale=0.60 fit=274 stage=274" },
+		{ "page=look", "read=237.5 scale=0.60 fit=274 stage=274" },
+		{ "page=look size=huge", "read=304 scale=0.60 fit=274 stage=274" },
 		-- (A drawer: its first fit measures the plate, the copy built first.)
 		{ "page=drawer", "read=237.5 scale=0.78 fit=150 stage=-" },
 		{ "page=drawer size=huge", "read=304 scale=0.63 fit=150 stage=-" },

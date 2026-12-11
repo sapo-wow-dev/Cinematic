@@ -149,10 +149,13 @@ Matrix.Run({
 		-- (Range Hint Style's switch is under no other (Visions/RangeHint.lua):
 		-- its page greys and its look goes by its own switch alone, loaded or not;
 		-- Enable Visions off turns Range Vision itself off.)
+		-- (8e5c7a42: Range Style greys with Enable Style off; left out with
+		-- Visions off, its look is the default. Pins updated at the checkup of
+		-- 2026-12-11, OK'd by the user.)
 		for _, rule in ipairs({
-			{ "module=loaded styleGeneral=off look=on", "default", "on", "-", "1" },
-			{ "module=out look=on visions=off visionsStyle=on", "saved", "on", "-", "1.2" },
-			{ "module=out look=on visions=off visionsStyle=off", "saved", "on", "-", "1" },
+			{ "module=loaded styleGeneral=off look=on", "default", "grey", "-", "1" },
+			{ "module=out look=on visions=off visionsStyle=on", "default", "grey", "-", "1.2" },
+			{ "module=out look=on visions=off visionsStyle=off", "default", "grey", "-", "1" },
 		}) do
 			rule.only = "range"
 			rules[#rules + 1] = rule

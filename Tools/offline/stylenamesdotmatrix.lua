@@ -68,7 +68,9 @@ Matrix.Run({
 	pins = {
 		{ "card=Names", "1 card(s): Off" },
 		{ "card=Names switch=on style=on", "1 card(s): On" },
-		{ "card=Cast Bars", "1 card(s): no dot" },
+		-- (5a57ca8b: the Cast Bars card shows an "Off" dot on a fresh install.
+		-- Pin updated at the checkup of 2026-12-11, OK'd by the user.)
+		{ "card=Cast Bars", "1 card(s): Off" },
 	},
 })
 -- luacheck: pop
