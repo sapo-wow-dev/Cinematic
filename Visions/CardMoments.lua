@@ -173,7 +173,9 @@ end
 -- you discovered ("Discovered: Goldshire"), a dungeon or raid you're in for
 -- the first time. A new zone's beats the subzone found with it.
 local DISCOVERED = { Pattern(ERR_ZONE_EXPLORED), Pattern(ERR_ZONE_EXPLORED_XP) }
-local zoneFoundAt, lastFound, lastFoundAt, shownAt = 0, nil, 0, 0
+-- (firedAt: its card fired, shown or to show: Zone's card stands aside.
+-- shownAt: on screen, or held through a fight: the game's lines go.)
+local zoneFoundAt, lastFound, lastFoundAt, shownAt, firedAt = 0, nil, 0, 0, 0
 -- (A place whose card was had before, as its "Discovered:" line came again.)
 local againPlace, againAt = nil, -math.huge
 -- The dungeon or raid you were last in. Just out of one, the game's zone
@@ -254,11 +256,19 @@ local function Discovered(name, sub, whole, from, key)
 	ns.Log("card", ("Discovered: %s: the %s card, %s style: %s%s"):format(name, id, ns.CardBase(id),
 		card.outcome or (shows and "shows" or "not shown"),
 		card.why and (" (" .. tostring(card.why) .. ")") or ""))
-	if shows then
-		shownAt = GetTime()
-		if seen then seen.found[key] = "shown" end -- (a repeat line for it goes: above)
-		if ns.HideGameDiscovered then ns.HideGameDiscovered() end
-	end
+	if not shows then return end
+	firedAt = GetTime()
+	-- (On screen, or cutting in on the one that is; or held through a fight:
+	-- the game's line and zone text go now, its card after the fight (the
+	-- user, 2026-12-11). Only waiting, behind a bigger card or another
+	-- addon's title: the game's stay, so the name's never lost, and the place
+	-- is kept as had with no card (audit 2026-12-11 finding 2, card
+	-- Tools/audits/2026-12-11-discover-wait-line.md).)
+	local outcome = card.outcome
+	if not (outcome == L["shown"] or outcome == "shows next" or card.heldAt) then return end
+	shownAt = GetTime()
+	if seen then seen.found[key] = "shown" end -- (a repeat line for it goes: above)
+	if ns.HideGameDiscovered then ns.HideGameDiscovered() end
 end
 -- (The game's own exploration where it has it: a zone with at most the one
 -- area you just found explored is new to you. Else, ours: a zone not seen
@@ -691,6 +701,11 @@ end
 function ns.DiscoverHasIt()
 	if not ns.CardOn("discover") then return false end
 	ZoneEntered()
+	return GetTime() - firedAt < 5
+end
+-- ...and its card's on screen (or held through a fight): the game's zone
+-- text goes. Fired but only waiting: it stays.
+function ns.DiscoverShowing()
 	return GetTime() - shownAt < 5
 end
 -- True the first time this character's shown a place (a zone's subzone, or
@@ -856,7 +871,7 @@ end
 function ns.DiscoverPlace(place, zone)
 	if not ns.CardOn("discover") then return false end
 	Discovered(place, zone ~= place and zone or "", place == zone and not ns.Flag(IsInInstance()), "explore count")
-	return GetTime() - shownAt < 1
+	return GetTime() - firedAt < 1
 end
 -- The tests: their made-up places out of what's had a card, so a run after
 -- a reload (the same names again) gets its cards.

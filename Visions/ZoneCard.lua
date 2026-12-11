@@ -188,8 +188,9 @@ local function Shows()
 	waiting = false
 	local newArea, sub = zoneShown, subShown
 	zoneShown, subShown = false, false
-	-- (A place new to you, Discovered's card has it: none of the game's.)
-	discovered = ns.DiscoverHasIt and ns.CardOn("discover") and ns.DiscoverHasIt() or false
+	-- (A place new to you, Discovered's card on screen for it: none of the
+	-- game's. Its card only waiting: the game's stay, Decide.)
+	discovered = ns.DiscoverHasIt and ns.CardOn("discover") and ns.DiscoverHasIt() and ns.DiscoverShowing() or false
 	HideGame()
 	if not On() then return end
 	if not Decide(newArea, sub) then Uncover() end
@@ -224,8 +225,10 @@ function Decide(newArea, sub)
 	if newArea then lastZone = zone end
 	-- (A place new to you: Discovered's card in place of this one, so this
 	-- one waits, as the game's "Discovered:" line comes after its name.)
+	-- (Its card only waiting, behind a bigger card or another addon's title:
+	-- no Zone card, the game's lines back. Audit 2026-12-11 finding 2.)
 	if ns.DiscoverHasIt and ns.CardOn("discover") then
-		if ns.DiscoverHasIt() then return true end
+		if ns.DiscoverHasIt() then return ns.DiscoverShowing() end
 		-- (The game's own count first, its Exploration achievements: not yet
 		-- discovered, Discovered's card now; discovered, this one now.)
 		local explored = ns.PlaceExplored(place)
@@ -234,9 +237,9 @@ function Decide(newArea, sub)
 		if explored == false then
 			ns.PlaceIsNew(zone, place)
 			if ns.DiscoverPlace(place, zone) then
-				discovered = true
+				discovered = ns.DiscoverShowing()
 				HideGame()
-				return true
+				return discovered
 			end
 		elseif explored then
 			ns.PlaceIsNew(zone, place)
