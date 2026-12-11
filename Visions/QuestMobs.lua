@@ -1008,6 +1008,17 @@ function ns.SetQuestMark(texture, unit)
 	end
 end
 
+-- (Quest Vision's page preview: a mark painted as a kind of unit's would be,
+-- "normal", "enemy" or "passive", with no unit to ask. Kept with the rest, so
+-- a new pick repaints it too.)
+function ns.PaintQuestMarkAs(texture, kind)
+	if marks[texture] == kind then
+		return
+	end
+	marks[texture] = kind
+	PaintMark(texture)
+end
+
 -- Every mark painted again (the models setting or questMarkStyle changed).
 function ns.RepaintQuestMarks()
 	for mark in pairs(marks) do
@@ -1197,5 +1208,349 @@ function ns.DescribeQuestSpent(unit)
 	return ("guid=%s, item used on it=%s, by name for %s, last done: %s (%s)"):format(tostring(guid),
 		tostring(guid and spent[guid] ~= nil), untilTime and ("%.0f more sec"):format(math.max(0, untilTime - GetTime()))
 		or "no", tostring(lastSpent and lastSpent.name), tostring(lastSpent and lastSpent.guid))
+end
+
+-- ---------------------------------------------------------------------------
+-- Quest Vision's page preview (its top, on HealVisionFrames.lua's
+-- ns.MakeVisionPreview; the user 2026-12-11: "helps people understand it
+-- better"). In CineMode: a farmer you still need to talk to, a boar you still
+-- need to kill (your target) and a crate to pick up. Each part shows as the
+-- Vision's own answers say (read twice a second from the real calls:
+-- ns.QuestMobsShow, ns.QuestVisionSetting, ns.OwnSoftIconShows,
+-- ns.TalkWindowPlace), placed as PlateParts places the mark (left of the bar,
+-- left of a name shown alone, else alone where the plate is). The crate's
+-- light: QuestGlow's times. Then you talk to the farmer: the bubble at its
+-- Bubble position (Quest talk's own preview, small), or the game's window.
+-- Cost: its 0.1 s tick while the page shows sets only what changed; nothing made.
+-- ---------------------------------------------------------------------------
+local SCENE_TIME, TALK_AT = 10, 5 -- (the crate in front of you, then the talk)
+
+function ns.MakeQuestVisionPreview(parent, get)
+	if not ns.MakeVisionPreview then return nil end
+	local L = ns.L
+	local SHOW_TEXT = { { "questMobsMark", L["Quest mark (!)"] }, { "questMobsPlate", L["Nameplate"] },
+		{ "questMobsName", L["Name"] }, { "targetQuestIcon", L["Unit frame"] } }
+	local now = { } -- (the Vision's answers, read twice a second)
+	local state = {} -- (what shows now, for the test: preview:State())
+	local clock = 0
+	local p
+	p = ns.MakeVisionPreview(parent, get, {
+		width = 560, height = 220, textLeft = 330,
+		keys = { "questVision", "questMobsMark", "questMobsPlate", "questMobsName", "targetQuestIcon",
+			"plateAlwaysPartQuestIcon", "handlePlates", "questObjectGlow", "hideObjectIcons", "questTalk",
+			"questTalkPadGame", "questTalkPlace" },
+		Step = function(_, dt) clock = (clock + dt) % SCENE_TIME end,
+		Paint = function(self) self:Draw() end,
+		OnRead = function(self) self:ReadVision() end,
+		Explain = function(self, hover) return self:Words(hover) end,
+	})
+	local stage = p.stage
+	local scene = CreateFrame("Frame", nil, stage)
+	scene:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
+	scene:SetPoint("BOTTOMRIGHT", p, "BOTTOMLEFT", 318, 0)
+	if scene.SetClipsChildren then scene:SetClipsChildren(true) end
+	scene.searchSkip = true -- (the settings search goes by the page's rows: not the talk's words here)
+
+	-- The ground they stand on (the stage's lower part).
+	local ground = scene:CreateTexture(nil, "BACKGROUND", nil, 1)
+	ground:SetColorTexture(0.16, 0.2, 0.11, 0.55)
+	ground:SetPoint("BOTTOMLEFT", scene, "BOTTOMLEFT", 0, 0)
+	ground:SetPoint("BOTTOMRIGHT", scene, "BOTTOMRIGHT", 0, 0)
+	ground:SetHeight(120)
+	-- A unit: its portrait standing there, its plate's bar and name over it
+	-- (where the game's plate is), and its mark.
+	local function Unit(x, y, size, art, barR, barG, barB, words, kind)
+		local u = {}
+		u.body = ns.VisionPreviewUnit(scene, art, size, barR, barG, barB)
+		u.body:SetPoint("BOTTOM", scene, "BOTTOMLEFT", x, y)
+		u.bar = CreateFrame("Frame", nil, scene)
+		u.bar:SetSize(62, 6)
+		u.bar:SetPoint("BOTTOM", u.body, "TOP", 0, 8)
+		local barBack = u.bar:CreateTexture(nil, "BACKGROUND")
+		barBack:SetPoint("TOPLEFT", u.bar, "TOPLEFT", -1, 1)
+		barBack:SetPoint("BOTTOMRIGHT", u.bar, "BOTTOMRIGHT", 1, -1)
+		barBack:SetColorTexture(0, 0, 0, 0.8)
+		local fill = u.bar:CreateTexture(nil, "ARTWORK")
+		fill:SetAllPoints()
+		fill:SetColorTexture(barR, barG, barB, 1)
+		u.bar:Hide()
+		u.name = ns.VisionPreviewText(scene, "GameFontHighlightSmall")
+		u.name:SetPoint("BOTTOM", u.bar, "TOP", 0, 3)
+		u.name:SetText(words)
+		u.name:SetTextColor(barR, barG, barB)
+		u.name:Hide()
+		u.mark = scene:CreateTexture(nil, "OVERLAY")
+		u.mark:SetSize(18, 18)
+		u.mark:Hide()
+		if ns.PaintQuestMarkAs then ns.PaintQuestMarkAs(u.mark, kind) end
+		local box = CreateFrame("Frame", nil, scene)
+		box:SetPoint("TOPLEFT", u.bar, "TOPLEFT", -26, 20)
+		box:SetPoint("BOTTOMRIGHT", u.body, "BOTTOMRIGHT", (62 - size) / 2 + 8, -6) -- (the unit too)
+		u.lit = ns.VisionPreviewOutline(box)
+		u.markLit = ns.VisionPreviewOutline(CreateFrame("Frame", nil, scene))
+		local markBox = u.markLit[1]:GetParent()
+		markBox:SetPoint("TOPLEFT", u.mark, "TOPLEFT", -3, 3)
+		markBox:SetPoint("BOTTOMRIGHT", u.mark, "BOTTOMRIGHT", 3, -3)
+		return u
+	end
+	local farmer = Unit(66, 56, 40, "Interface\\Icons\\INV_Misc_Head_Human_01", 0.25, 0.85, 0.3, L["Farmer Brennick"], "normal")
+	local boar = Unit(244, 80, 34, "Interface\\Icons\\Ability_Hunter_Pet_Boar", 0.85, 0.2, 0.2, L["Thistle Boar"], "enemy")
+	-- You (your own portrait), the crate in front of you: the game's icon over
+	-- it, the glow's light and mark.
+	local you = ns.VisionPreviewUnit(scene, "player", 40, 0.35, 0.6, 1)
+	you:SetPoint("BOTTOM", scene, "BOTTOMLEFT", 145, 10)
+	local youWords = ns.VisionPreviewText(scene, "GameFontNormalSmall")
+	youWords:SetPoint("RIGHT", you, "LEFT", -4, 0)
+	youWords:SetText(L["You"])
+	local crate = scene:CreateTexture(nil, "ARTWORK")
+	crate:SetTexture("Interface\\Icons\\INV_Crate_01")
+	crate:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	crate:SetSize(26, 26)
+	crate:SetPoint("BOTTOM", scene, "BOTTOMLEFT", 145, 74)
+	local light = scene:CreateTexture(nil, "BORDER")
+	light:SetTexture("Interface\\Cooldown\\star4")
+	light:SetBlendMode("ADD")
+	light:SetVertexColor(1, 0.82, 0.2)
+	light:SetSize(76, 76)
+	light:SetPoint("CENTER", crate, "CENTER", 0, 0)
+	light:SetAlpha(0)
+	local glowMark = scene:CreateTexture(nil, "OVERLAY")
+	glowMark:SetSize(16, 16)
+	glowMark:SetPoint("BOTTOM", crate, "TOP", 0, 4)
+	glowMark:Hide()
+	if ns.PaintQuestMarkAs then ns.PaintQuestMarkAs(glowMark, "normal") end
+	local gear = scene:CreateTexture(nil, "OVERLAY")
+	gear:SetTexture("Interface\\Icons\\Trade_Engineering")
+	gear:SetSize(14, 14)
+	gear:SetPoint("BOTTOM", crate, "TOP", 0, 22)
+	gear:Hide()
+	local crateBox = CreateFrame("Frame", nil, scene)
+	crateBox:SetPoint("TOPLEFT", crate, "TOPLEFT", -22, 44)
+	crateBox:SetPoint("BOTTOMRIGHT", crate, "BOTTOMRIGHT", 22, -8)
+	local crateLit = ns.VisionPreviewOutline(crateBox)
+	-- Your target frame (the boar): its bar, the mark left of it.
+	local tf = CreateFrame("Frame", nil, scene)
+	tf:SetSize(124, 34)
+	tf:SetPoint("BOTTOMRIGHT", scene, "BOTTOMRIGHT", -4, 8)
+	local tfBack = tf:CreateTexture(nil, "BACKGROUND")
+	tfBack:SetAllPoints()
+	tfBack:SetColorTexture(0, 0, 0, 0.55)
+	local portrait = ns.VisionPreviewUnit(tf, "Interface\\Icons\\Ability_Hunter_Pet_Boar", 30, 0.85, 0.2, 0.2)
+	portrait.shadow:Hide() -- (a frame's portrait: no ground)
+	portrait:SetPoint("RIGHT", tf, "RIGHT", -2, 0)
+	local tfBar = tf:CreateTexture(nil, "ARTWORK")
+	tfBar:SetColorTexture(0.1, 0.75, 0.1, 1)
+	tfBar:SetSize(84, 9)
+	tfBar:SetPoint("BOTTOMLEFT", tf, "BOTTOMLEFT", 4, 5)
+	local tfName = ns.VisionPreviewText(tf, "GameFontNormalSmall")
+	tfName:SetPoint("TOPLEFT", tf, "TOPLEFT", 4, -4)
+	tfName:SetText(L["Thistle Boar"])
+	local tfMark = scene:CreateTexture(nil, "OVERLAY")
+	tfMark:SetSize(18, 18)
+	tfMark:SetPoint("RIGHT", tfBar, "LEFT", -4, 0)
+	tfMark:Hide()
+	if ns.PaintQuestMarkAs then ns.PaintQuestMarkAs(tfMark, "enemy") end
+	local tfLit = ns.VisionPreviewOutline(tf)
+	-- The talk: Quest talk's own preview (bubble and replies), small; or the
+	-- game's window, a stand-in.
+	local talk = ns.MakeQuestTalkPreview and ns.MakeQuestTalkPreview(scene, 300)
+	local function DressTalk()
+		if not talk then return end
+		talk:Refresh()
+		-- (Its caption and backdrop: the page's own Dialogue tab shows them.)
+		for _, region in ipairs({ talk:GetRegions() }) do region:Hide() end
+	end
+	if talk then
+		talk:SetScale(0.27)
+		DressTalk()
+		talk:Hide()
+	end
+	local window = CreateFrame("Frame", nil, scene)
+	window:SetSize(66, 82)
+	local windowBack = window:CreateTexture(nil, "BACKGROUND")
+	windowBack:SetAllPoints()
+	windowBack:SetColorTexture(0.78, 0.68, 0.5, 0.95)
+	local windowTop = window:CreateTexture(nil, "ARTWORK")
+	windowTop:SetColorTexture(0.2, 0.15, 0.1, 1)
+	windowTop:SetPoint("TOPLEFT")
+	windowTop:SetPoint("TOPRIGHT")
+	windowTop:SetHeight(12)
+	local windowWords = ns.VisionPreviewText(window, "GameFontHighlightSmall", 8)
+	windowWords:SetPoint("TOPLEFT", window, "TOPLEFT", 3, -2)
+	windowWords:SetText(L["Farmer Brennick"])
+	window:Hide()
+	local tail = scene:CreateTexture(nil, "ARTWORK")
+	tail:SetColorTexture(0.9, 0.85, 0.7, 0.8)
+	tail:SetSize(2, 10)
+	tail:SetPoint("TOP", farmer.name, "TOP", 0, 14)
+	tail:Hide()
+	local talkBox = CreateFrame("Frame", nil, scene)
+	local talkLit = ns.VisionPreviewOutline(talkBox)
+	p.parts = { farmer = farmer, boar = boar, light = light, glowMark = glowMark, gear = gear, tfMark = tfMark,
+		talk = talk, window = window, crateLit = crateLit, tfLit = tfLit, talkLit = talkLit }
+
+	-- The Vision's answers (the real calls), twice a second.
+	function p:ReadVision()
+		local db = ns.GetDB and ns.GetDB() or ns.db
+		now.on = ns.Setting("questVision") and true or false
+		now.plates = db and db.handlePlates and true or false
+		now.mark = ns.QuestMobsShow("mark")
+		now.plate = ns.QuestMobsShow("plate")
+		now.name = ns.QuestMobsShow("name")
+		now.target = ns.QuestVisionSetting("targetQuestIcon") and true or false
+		-- (The Quest Icon row: none with the Nameplates page off or Quest Vision off, PlateParts.)
+		now.iconRow = now.plates and now.on and db and db.plateAlwaysPartQuestIcon and true or false
+		now.glow = ns.QuestVisionSetting("questObjectGlow") and true or false
+		-- (The game's icon over the object: only where the game has one; as your own settings show it.)
+		now.gear = GetCVar("SoftTargetIconGameObject") ~= nil and ns.OwnSoftIconShows ~= nil
+			and ns.OwnSoftIconShows(true) and true or false
+		-- (Quest talk's own Setting: off in gamepad mode with Game's window with a controller.)
+		now.ours = ns.QuestVisionSetting("questTalk") and not (db and db.questTalkPadGame and ns.IsGamePadOn
+			and ns.IsGamePadOn()) and true or false
+		local place = db and db.questTalkPlace
+		now.place = (place == "head" or place == "fixed" or place == "opposite") and place or "opposite"
+		now.windowPlace = ns.TalkWindowPlace and ns.TalkWindowPlace() or nil
+	end
+
+	-- A unit's parts as PlateParts shows them: the plate (Nameplate), the name
+	-- alone (Name), the mark (Quest mark, else the Quest Icon row's while a
+	-- plate or name shows): left of the bar, left of the name, else alone.
+	local function PaintUnit(u, key)
+		local up = now.on and now.plates
+		local plate = up and now.plate
+		local name = up and (now.plate or now.name)
+		local mark = up and (now.mark or (now.iconRow and name)) or false
+		u.bar:SetShown(plate and true or false)
+		u.name:SetShown(name and true or false)
+		local spot = mark and (plate and "bar" or name and "name" or "alone") or nil
+		if spot ~= u.spot then
+			u.spot = spot
+			u.mark:ClearAllPoints()
+			if spot == "bar" then
+				u.mark:SetPoint("RIGHT", u.bar, "LEFT", -2, 0)
+			elseif spot == "name" then
+				u.mark:SetPoint("RIGHT", u.name, "LEFT", -2, 0)
+			elseif spot then
+				u.mark:SetPoint("CENTER", u.bar, "CENTER", 0, 0)
+			end
+		end
+		u.mark:SetShown(mark and true or false)
+		local s = state[key]
+		s.plate, s.name, s.mark = plate and true or false, name and true or false, spot
+	end
+	state.farmer, state.boar = {}, {}
+	function p:Draw()
+		PaintUnit(farmer, "farmer")
+		PaintUnit(boar, "boar")
+		-- The target frame's icon: your target, the boar, is a quest mob.
+		tfMark:SetShown(now.target)
+		state.targetIcon = now.target
+		-- The crate in front of you: lit LIGHT_TIME, fading over LIGHT_FADE, its mark staying.
+		local t = clock
+		local facing = t < TALK_AT
+		local glow = facing and now.glow
+		local lightTime, lightFade = ns.QUEST_GLOW_LIGHT_TIME or 2.5, ns.QUEST_GLOW_LIGHT_FADE or 1
+		local a = glow and math.max(0, math.min(1, (lightTime + lightFade - t) / lightFade)) or 0
+		if light:GetAlpha() ~= a then light:SetAlpha(a) end
+		glowMark:SetShown(glow)
+		gear:SetShown(facing and now.gear)
+		state.light, state.glowMark, state.gear = a, glow, facing and now.gear
+		-- Then the talk: ours at its Bubble position, or the game's window.
+		local talking = t >= TALK_AT
+		local mode = talking and (now.ours and talk and "ours" or "game") or nil
+		local spot = mode == "ours" and now.place or mode == "game" and (now.windowPlace or "fixed") or nil
+		if mode ~= state.talk or spot ~= state.talkSpot then
+			state.talk, state.talkSpot = mode, spot
+			local shown = mode == "ours" and talk or window
+			if talk then talk:SetShown(mode == "ours") end
+			window:SetShown(mode == "game")
+			tail:SetShown(mode == "ours" and spot == "head")
+			if mode then
+				shown:ClearAllPoints()
+				local s = shown:GetEffectiveScale() / scene:GetEffectiveScale()
+				if spot == "head" then
+					shown:SetPoint("BOTTOM", farmer.name, "TOP", 0, 14 / s)
+				elseif spot == "opposite" then
+					-- (The farmer's on the left half: the bubble opens on the right, Opposite clicked.)
+					shown:SetPoint("TOP", scene, "TOPLEFT", 0.7 * 318 / s, -6 / s)
+				else
+					shown:SetPoint("TOPLEFT", scene, "TOPLEFT", 6 / s, -6 / s)
+				end
+				talkBox:ClearAllPoints()
+				talkBox:SetAllPoints(shown)
+			end
+		end
+		-- Pointed at: what that row covers.
+		local hover = self.hover
+		local units = hover == "shows"
+		ns.VisionPreviewLight(farmer.lit, units)
+		ns.VisionPreviewLight(boar.lit, units)
+		ns.VisionPreviewLight(tfLit, units)
+		local marks = hover == "icon" or hover == "markicon"
+		ns.VisionPreviewLight(farmer.markLit, marks and farmer.mark:IsShown())
+		ns.VisionPreviewLight(boar.markLit, marks and boar.mark:IsShown())
+		ns.VisionPreviewLight(crateLit, hover == "glow" or hover == "objicons")
+		ns.VisionPreviewLight(talkLit, (hover == "talk" or hover == "place") and mode ~= nil)
+		self:SetStatus(not now.on and L["Quest Vision is off"] or talking and L["Talking to the farmer"]
+			or L["The crate in front of you"])
+	end
+	-- (The test's: the scene at t seconds, 0 to 10: the crate till 5, the talk after.)
+	function p:SetScene(t)
+		clock = t % SCENE_TIME
+		self:Draw()
+	end
+	function p:State() return state end
+	p.talkAt = TALK_AT
+	-- (Its look as the Dialogue tab has it: dressed again as the page shows.)
+	p:HookScript("OnShow", function()
+		DressTalk()
+		you:Face() -- (your portrait as you look now)
+	end)
+
+	function p:Words(hover)
+		if not now.on then return L["Quest Vision is off: none of this shows. Turn it on above."] end
+		if hover == "shows" then
+			local list = self.showList or {}
+			self.showList = list
+			wipe(list)
+			for _, each in ipairs(SHOW_TEXT) do
+				if ns.Setting(each[1]) then list[#list + 1] = each[2] end
+			end
+			local words = L["In CineMode, what stays up of quest mobs and NPCs you still need, fights included, whatever the Nameplates page's rows say. Ticked: %s."]
+				:format(#list > 0 and table.concat(list, ", ") or L["None"])
+			if not now.plates then
+				words = words .. " " .. L["The Nameplates page is off: only the unit frame's icon shows."]
+			end
+			return words
+		elseif hover == "icon" then
+			return L["A gold ! beside a quest mob's nameplate or name, while one shows. Greyed while Quest mark (!) is ticked: that shows it already."]
+		elseif hover == "markicon" then
+			return L["The farmer's mark is the Friendly one, the boar's the Enemy one. The crate's glow uses the Friendly one."]
+		elseif hover == "glow" then
+			if not now.glow then return L["Glow on quest objects is off: the crate gets nothing."] end
+			return L["The quest object your interact key would use glows gold for a moment, then the light fades and its mark stays."]
+		elseif hover == "objicons" then
+			return L["The game's icon over the object you'd use (the gear here): hidden while this is ticked."]
+		elseif hover == "talk" then
+			if now.ours then
+				return L["Talking to the farmer: their words in a bubble and a list of replies, in the Dialogue tab's look, not the game's window."]
+			end
+			return L["Custom dialogue frames off (or a controller with Game's window with a controller): the game's own window opens."]
+		elseif hover == "place" then
+			if not now.ours then
+				if now.place == "head" then
+					return L["Over the head needs Custom dialogue frames: the game's window opens where it does."]
+				end
+				return L["Where the game's window opens: Default, or Opposite clicked (across from where you clicked)."]
+			end
+			if now.place == "head" then return L["Over the head: the bubble sits over the farmer's nameplate."] end
+			if now.place == "opposite" then
+				return L["Opposite clicked: you clicked the farmer on the left, so the bubble opens on the right."]
+			end
+			return L["Default: the bubble opens where the game's quest window would, or where you last dragged it."]
+		end
+		return L["In CineMode: a farmer you still need to talk to, a boar you still need to kill (your target) and a crate to pick up. What's ticked shows on them, then you talk to the farmer.\n\nPoint at a setting to see what it covers."]
+	end
+	return p
 end
 end) -- (ns.Module "visions")

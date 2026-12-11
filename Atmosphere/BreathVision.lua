@@ -268,6 +268,9 @@ local function Draw(d, share, draining, elapsed)
 	d.frame:Show()
 	return true, level, urgent
 end
+-- (Vitals Vision page's preview, LowHealth.lua's ns.MakeVitalsVisionPreview:
+-- its own drawer, painted and drawn by the same Paint and Draw.)
+ns.BreathVisionParts = { New = NewDrawer, Paint = Paint, Draw = Draw, URGENT = URGENT }
 
 local function Fighting()
 	return InCombatLockdown() or ns.Flag(UnitAffectingCombat("player"))
@@ -462,7 +465,8 @@ end))
 
 -- The Vision tab's Breath tab: where it shows, from how low, and a test.
 -- (LowHealth.lua's CreateVitalsVisionPanel, inside the tab's section.)
-function ns.BreathVisionRows(kit, content, stack, Changed)
+-- (preview: the page's, ns.MakeVitalsVisionPreview's: its rows watched on the Breath tab.)
+function ns.BreathVisionRows(kit, content, stack, Changed, preview)
 	local function Apply()
 		Changed()
 		ns.RefreshBreathVision()
@@ -492,11 +496,16 @@ function ns.BreathVisionRows(kit, content, stack, Changed)
 		{ "lowBreathPulse", L["Pulse near the end"], L["In your last seconds of breath, the edges surge in on a quickening beat and the screen darkens."] },
 	}) do
 		local key = tick[1]
-		stack:Add(kit.Check(content, key, tick[2], tick[3], function(value)
+		local check = stack:Add(kit.Check(content, key, tick[2], tick[3], function(value)
 			ns.GetDB()[key] = value
 			Apply()
 			kit.Refresh()
 		end), "check")
+		if preview then preview:Watch(check, key == "lowBreathPulse" and "bpulse" or "bbar", "breath") end
+	end
+	if preview then
+		preview:Watch(line, "bstart", "breath")
+		preview:Watch(calm, "bcalm", "breath")
 	end
 
 	-- Test: on the screen, your breath running out; Stop with the seconds

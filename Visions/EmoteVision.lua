@@ -1341,14 +1341,20 @@ function nameLink.Report(prefix)
 		tostring(nameLink.pad.CanTarget()), nameLink.pad.Report()))
 end
 
-local function Create()
-	card = CreateFrame("Frame", "CinematicEmoteVision", UIParent)
+-- parent: a page preview's own card (ns.MakeEmoteVisionPreview): its parts
+-- only, on parent, made on card for the moment and given back, the real card
+-- put back (nil, made later as ever); none of its scripts, mover or Why.
+local function Create(parent)
+	local real = card
+	card = CreateFrame("Frame", not parent and "CinematicEmoteVision" or nil, parent or UIParent)
 	card:SetSize(WIDTH, 96)
-	card:SetFrameStrata("DIALOG")
-	card:SetClampedToScreen(true)
-	card:EnableMouse(true)
-	card:SetMovable(true)
-	card:RegisterForDrag("LeftButton")
+	if not parent then
+		card:SetFrameStrata("DIALOG")
+		card:SetClampedToScreen(true)
+		card:EnableMouse(true)
+		card:SetMovable(true)
+		card:RegisterForDrag("LeftButton")
+	end
 	card:Hide()
 
 	-- (What's behind the words: a panel, the game's chat bubble, a banner's
@@ -1459,6 +1465,17 @@ local function Create()
 
 	card.bar = front:CreateTexture(nil, "ARTWORK")
 	card.bar:SetHeight(2)
+	if parent then
+		-- (A preview's: its buttons take no clicks, they'd answer the real card's moment.)
+		for i = 1, MAX_EMOTES do
+			card.buttons[i]:EnableMouse(false)
+			card.words[i]:EnableMouse(false)
+		end
+		card.close:EnableMouse(false)
+		local made = card
+		card = real
+		return made
+	end
 
 	-- (Edit Mode's look, as the other boxes it shows (Damage Vision's): the
 	-- card's art faded out under a blue box with its name; the box takes the
@@ -1696,17 +1713,12 @@ local function Rows(buttons, middle, top, room)
 	return #lines * BUTTON_H + (#lines - 1) * ROW_GAP
 end
 
--- The card for moment: its face, name, line and buttons (its emotes as its
--- list says now), in the style picked, laid out to fit. False if it has no
--- buttons to show.
-local function Show(moment)
-	local emotes = EmotesFor(moment.kind, moment.same, moment.emotes)
-	if #emotes == 0 then return false end
-	if not card then Create() end
-	showing = moment
+-- (The card's layout, on card: Show's, and a page preview's own card put on card for
+-- the call, ns.MakeEmoteVisionPreview. Gives whether the face shows and the
+-- buttons. On ns: this file's main chunk is at Lua's 200-local cap.)
+function ns.EmoteVisionLay(moment, emotes)
 	local style, look = LookNow(), Look()
 	Panel(style)
-	Place()
 
 	-- Words: Visions Style's look, then the style's own colors (and font).
 	for _, text in ipairs({ card.name, card.line, card.heading }) do StyleText(text, look, style.outline) end
@@ -1747,9 +1759,6 @@ local function Show(moment)
 	local buttons = EmoteButtons(style, emotes, look)
 	local width = style.width
 	local height
-	-- (A click on their face targets them: only set up out of fights, as its
-	-- secure button can only be then.)
-	card.targetable = nameLink.Wanted(moment) and not InCombatLockdown()
 	for _, text in ipairs({ card.name, card.line, card.heading }) do text:ClearAllPoints() end
 	card.portrait:ClearAllPoints()
 	card.bar:ClearAllPoints()
@@ -1871,6 +1880,22 @@ local function Show(moment)
 	-- (Whole pixels: the bubble's and the letter's tiled edges went crooked, seams
 	-- showing, on a size from the words' heights.)
 	card:SetSize(math.floor(width + 0.5), math.floor(height + 0.5))
+	return face, buttons
+end
+
+-- The card for moment: its face, name, line and buttons (its emotes as its
+-- list says now), in the style picked, laid out to fit. False if it has no
+-- buttons to show.
+local function Show(moment)
+	local emotes = EmotesFor(moment.kind, moment.same, moment.emotes)
+	if #emotes == 0 then return false end
+	if not card then Create() end
+	showing = moment
+	-- (A click on their face targets them: only set up out of fights, as its
+	-- secure button can only be then.)
+	card.targetable = nameLink.Wanted(moment) and not InCombatLockdown()
+	local face, buttons = ns.EmoteVisionLay(moment, emotes)
+	Place()
 	nameLink.Fit(face)
 	nameLink.Arm(moment)
 	nameLink.pad.Bind(buttons)
@@ -4192,6 +4217,7 @@ local function MomentsGrid(kit, content, stack, plates)
 				y = y + 20
 			end
 			local head = Head(i)
+			head.momentId = moment.id -- (the page's preview: its card for the band pointed at)
 			head:ClearAllPoints()
 			head:SetPoint("TOPLEFT", box, "TOPLEFT", 0, -y)
 			head:Show()
@@ -4319,9 +4345,224 @@ local function MomentsGrid(kit, content, stack, plates)
 	box.pageSwitch = false
 	kit.AddControl(box)
 	Rebuild()
+	return heads -- (each moment's band, its momentId: the page's preview watches them)
 end
 
 local LookTiles -- (below, with its pictures)
+
+-- The Vision page's preview (HealVisionFrames.lua's ns.MakeVisionPreview; the
+-- user, 2026-12-11: a live "what it does" preview on each Vision's main tab):
+-- a card of its own, made by Create(parent) from the real card's parts and
+-- laid out by the same ns.EmoteVisionLay (the real card put back after each
+-- call), for a moment's sample (as Test makes it, no one targeted), its
+-- buttons its emote list as saved (EmotesFor: the order, the count, none the
+-- client lacks). Nothing pointed at: the moments of this tab that are on and
+-- have emotes in turn, each fading in, its bar running down over How long it
+-- stays (emoteVisionHold, paused with the mouse on it) and fading out, as the
+-- real card does. A moment's band pointed at: its card held, greyed if it's off.
+-- Cost: a tick (10 a second while the page shows) sets the card's alpha and
+-- bar; it's laid out again only as its moment, emote list, style or face
+-- changes (EmotesFor's list kept per saved list). Nothing made per tick.
+function ns.MakeEmoteVisionPreview(parent)
+	if not ns.MakeVisionPreview then return nil end
+	local AREA_W, AREA_H = 316, 190
+	local p, holder, own, edges, first
+	local samples, lists = {}, {} -- (each moment's sample card; its emotes, by its saved list)
+	local at, age, leaving, held = 0, 0, nil, nil -- (the cycle: which, how old, fading out; the moment shown)
+	local laid = {} -- (what the card was last laid out for)
+	-- (ns.HasCampBenefits asks the game each call while you don't have it:
+	-- asked once a read, twice a second, not each tick.)
+	local camp = ns.HasCampBenefits and ns.HasCampBenefits()
+	local function Here(moment)
+		return not moment.plates and not (moment.camp and not camp)
+	end
+	for _, moment in ipairs(MOMENTS) do
+		if not first and Here(moment) then first = moment end
+	end
+	local function Sample(moment)
+		local made = samples[moment.id]
+		if made then return made end
+		local sample = moment.sample
+		local line = L[sample.line]
+		if sample.spell then line = line:format(L[sample.spell]) elseif sample.level then line = line:format(sample.level) end
+		made = { kind = moment.id, name = L[sample.name], class = sample.class, icon = sample.icon, test = true,
+			line = line, same = sample.same, group = sample.group, atSelf = sample.atSelf }
+		samples[moment.id] = made
+		return made
+	end
+	-- (Its buttons' emotes: EmotesFor's, kept till its saved list changes.)
+	local function Emotes(moment)
+		local saved = DB()[moment.key]
+		local kept = lists[moment.id]
+		if not kept or kept.saved ~= saved then
+			kept = { saved = saved, list = EmotesFor(moment.id, moment.sample.same) }
+			lists[moment.id] = kept
+		end
+		return kept.list
+	end
+	local function Shows(moment)
+		return DB()[moment.on] and #Emotes(moment) > 0
+	end
+	-- The next moment on from the one after i (0: none on).
+	local function NextOn(i)
+		for step = 1, #MOMENTS do
+			local j = (i + step - 1) % #MOMENTS + 1
+			local moment = MOMENTS[j]
+			if Here(moment) and Shows(moment) then return j end
+		end
+		return 0
+	end
+	-- The card laid out for moment (again only when something of it changed).
+	local function Lay(moment)
+		local emotes = Emotes(moment)
+		local style, face, on = ns.EmoteOpt("emoteVisionLook"), ns.EmoteOpt("emoteVisionPortrait"), DB()[moment.on]
+		if laid.id == moment.id and laid.emotes == emotes and laid.style == style and laid.face == face and laid.on == on
+			and not laid.again then
+			return
+		end
+		laid.id, laid.emotes, laid.style, laid.face, laid.on, laid.again = moment.id, emotes, style, face, on, nil
+		local real = card
+		card = own
+		local ok, err, buttons = pcall(ns.EmoteVisionLay, Sample(moment), emotes)
+		card = real
+		laid.buttons = ok and buttons or nil
+		if not ok then geterrorhandler()(err) end
+		-- (Fitted to its room: a wheel or a long list is taller.)
+		local w, h = own:GetSize()
+		own:SetScale(math.min(1, AREA_W / math.max(w, 1), AREA_H / math.max(h, 1)))
+		-- (Its spot set again each layout: run q682c logged the card shown, sized
+		-- 300x102, with no rect, so nowhere on screen. Only when it's laid out.)
+		own:ClearAllPoints()
+		own:SetPoint("CENTER", holder, "CENTER")
+	end
+
+	local function Step(_, dt)
+		if held then return end
+		if leaving then
+			leaving = leaving + dt
+			if leaving >= FADE_OUT then
+				leaving, age = nil, 0
+				at = NextOn(at)
+			end
+			return
+		end
+		if not ns.Flag(own:IsMouseOver()) then age = age + dt end -- (the mouse on it: its time stands still)
+		if age >= (tonumber(ns.EmoteOpt("emoteVisionHold")) or 10) then leaving = 0 end
+	end
+
+	local function Paint(self)
+		local moment = self.hover and MOMENT[self.hover]
+		held = moment
+		if not moment then
+			if at == 0 or not (MOMENTS[at] and Here(MOMENTS[at]) and Shows(MOMENTS[at])) then
+				local was = at
+				at = NextOn(at)
+				if at ~= was then age, leaving = 0, nil end
+			end
+			moment = MOMENTS[at] or first
+		end
+		Lay(moment)
+		-- (No rect on the card: its spot set again and counted, for the test.
+		-- Runs q682c and qcab2 logged it shown with no rect; GetLeft is a read.)
+		if not own:GetLeft() then
+			self.emoteGuard = (self.emoteGuard or 0) + 1
+			holder:ClearAllPoints()
+			holder:SetPoint("TOPLEFT", self, "TOPLEFT", 10, -10)
+			own:ClearAllPoints()
+			own:SetPoint("CENTER", holder, "CENTER")
+		end
+		own:Show()
+		local hold = tonumber(ns.EmoteOpt("emoteVisionHold")) or 10
+		local alpha, left = 1, 1
+		if not held then
+			if at == 0 then
+				alpha = 0.35 -- (none on: the first, greyed)
+			elseif leaving then
+				alpha = self.paused and 1 or 1 - leaving / FADE_OUT
+				left = 0
+			else
+				-- (Paused: shown whole. Its time stands still, so a card paused
+				-- as it came in stayed unseen: run qb077's shot, at 0 s.)
+				alpha = self.paused and 1 or math.min(1, age / FADE_IN)
+				left = 1 - math.min(1, age / hold)
+			end
+		elseif not Shows(moment) then
+			alpha = 0.35 -- (off, or no emotes: no card)
+		end
+		own:SetAlpha(alpha)
+		own.bar:SetWidth(math.max(1, (own.barWidth or 100) * left))
+		ns.VisionPreviewLight(edges, held ~= nil)
+		self.shownId, self.shownOff = moment.id, not Shows(moment)
+	end
+	-- (Twice a second, as the settings are read: how many moments have a card.)
+	local function OnRead(self)
+		-- (Asked every 10th read (5 s), and as the page shows: each ask makes a
+		-- closure in Campfire.lua while you don't have it.)
+		laid.reads = (laid.reads or 0) % 10 + 1
+		if laid.reads == 1 then camp = ns.HasCampBenefits and ns.HasCampBenefits() end
+		local count = 0
+		for _, each in ipairs(MOMENTS) do
+			if Here(each) and Shows(each) then count = count + 1 end
+		end
+		self.onCount = count
+		if self.statusCount ~= count then
+			self.statusCount = count
+			self:SetStatus(L["Moments with a card: %d"]:format(count))
+		end
+	end
+
+	local function Explain(self, hover)
+		local moment = hover and MOMENT[hover]
+		if moment then
+			local name = L[moment.name]
+			if not DB()[moment.on] then return L["%s is off: no card (shown greyed)."]:format(name) end
+			local n = #Emotes(moment)
+			if n == 0 then return L["%s has no emotes, so no card (shown greyed)."]:format(name) end
+			return L["%s: its card, with your %d emotes as buttons, in your order. One click answers."]:format(name, n)
+		end
+		return L["When someone does something for you or at you, a card lets you answer with one click. It stays %d seconds while its bar runs down. Point at a moment to see its card."]
+			:format(tonumber(ns.EmoteOpt("emoteVisionHold")) or 10)
+	end
+
+	p = ns.MakeVisionPreview(parent, function(key) return DB()[key] end, {
+		width = 560, height = 230, textLeft = AREA_W + 30, keys = {}, Step = Step, Paint = Paint, Explain = Explain,
+		OnRead = OnRead,
+		buttons = { { L["Next card"], L["Shows the next moment's card."], function()
+			leaving, age = nil, 0
+			at = NextOn(at)
+		end } },
+	})
+	holder = CreateFrame("Frame", nil, p.stage)
+	holder:SetSize(AREA_W, AREA_H)
+	holder:SetPoint("TOPLEFT", p, "TOPLEFT", 10, -10)
+	edges = ns.VisionPreviewOutline(holder)
+	local real = card
+	local ok, made = pcall(Create, holder)
+	card = real
+	if not ok then
+		geterrorhandler()(made)
+		return nil
+	end
+	own = made
+	own:SetPoint("CENTER", holder, "CENTER")
+	-- (The preview's card stays put: no dragging it off the page.)
+	own:SetMovable(false)
+	own:RegisterForDrag()
+	if own.cover then own.cover:RegisterForDrag() end
+	-- (Shown again: laid out afresh, the Look tab's changes in.)
+	p:HookScript("OnShow", function() laid.again, laid.reads = true, 0 end)
+
+	-- (The test's: Dev/HealAurasTest.lua's EMOTE section.)
+	function p:Card() return own, laid.buttons end
+	function p:Lit() return edges.on == true end
+	function p:Holder() return holder end
+	function p:Advance()
+		leaving, age = nil, 0
+		at = NextOn(at)
+		return MOMENTS[at] and MOMENTS[at].id
+	end
+	return p
+end
 
 -- Vision: turning it on, where (Show in), and the moments and their emotes.
 function ns.CreateEmoteVisionPanel(kit)
@@ -4336,12 +4577,24 @@ function ns.CreateEmoteVisionPanel(kit)
 	-- login: Options.lua's lazyPages, 2026-12-03. Not indented a step more.)
 	local function MakeBody()
 	local stack = kit.Stack(switch, "check")
+	-- The preview (ns.MakeEmoteVisionPreview, above): under the switch, the
+	-- moments under it; a moment's band pointed at shows its card.
+	local preview = ns.MakeEmoteVisionPreview(content)
+	if preview then
+		stack:Add(preview, "label")
+		ns.AttachVisionPreview(preview, L["Emote Vision"])
+	end
 
 	-- (Where each moment shows: its When line, in its section below.)
 	-- (Each moment's own Test is on its band.)
 	stack:Header(content, L["Moments"])
 	stack:Help(content, L["Pick the moments that show a card and the emotes on it."])
-	MomentsGrid(kit, content, stack)
+	local heads = MomentsGrid(kit, content, stack)
+	if preview then
+		for _, head in ipairs(heads) do preview:Watch(head, head.momentId) end
+		-- (/cine debug vispreview: Dev/HealAurasTest.lua's EMOTE section.)
+		ns.RegisterVisionPreview("emote", { preview = preview, page = "Emote Vision" })
+	end
 
 	-- Where it sits: its X and Y (yours, once typed or dragged), Move to drag
 	-- it, Reset to put it back above speech from behind you. (Here, not on

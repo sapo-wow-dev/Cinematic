@@ -2313,4 +2313,283 @@ function ns.MakeHealVisionPreview(parent, width, get)
 	return preview
 end
 end
+
+-- Every other Vision page's preview, on the same frame as Heal Vision's above
+-- (the user, 2026-12-11: a live "what it does" preview on Vitals, Roll, Quest,
+-- Range, Emote, Damage and Duel Vision's main tabs too): a stage on the left
+-- where the made-up scene plays, the words on the right, a status line and the
+-- buttons (Pause first) under them. Each Vision's own file draws the scene:
+--   spec.width, spec.height   its size (its height fixed: StylePages.lua)
+--   spec.textLeft             where the words start (the stage is left of it)
+--   spec.keys                 the settings read (get(key), else ns.DEFAULTS)
+--   spec.Step(p, dt)          moves the scene on (not while paused)
+--   spec.Paint(p)             draws it from p.set, each tick
+--   spec.Explain(p, hover)    the words: for the row pointed at (hover), else
+--                             what the Vision does
+--   spec.OnRead(p), spec.OnMode(p, mode)   optional
+--   spec.buttons              { { text, tip, onClick(p) }, ... } left of Pause
+-- p:Watch(row, id, mode): a page row that, pointed at, sets p.hover = id (only
+-- while p.mode == mode, when it has one). Cost: one OnUpdate while the page
+-- shows (a hidden frame gets none), ten times a second: the rows' IsMouseOver
+-- and the scene's Paint; the settings read and the words checked twice a
+-- second (and when what's pointed at changes), a text set only when it
+-- changed. Nothing made per tick here: each Vision's Paint must keep to that.
+do
+local L = ns.L
+local TICK, READ_EVERY = 0.1, 0.5
+local NONE = {}
+
+-- A font string the settings search skips (it goes by the page's own rows).
+function ns.VisionPreviewText(parent, font, size, layer)
+	local text = parent:CreateFontString(nil, layer or "OVERLAY", font or "GameFontHighlightSmall")
+	if size then
+		local path, _, flags = text:GetFont()
+		if path then text:SetFont(path, size, flags) end
+	end
+	text.searchSkip = true
+	return text
+end
+-- A gold outline round a frame, hidden: ns.VisionPreviewLight(list, on) shows it.
+function ns.VisionPreviewOutline(frame, r, g, b)
+	local list = {}
+	for i, points in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" },
+		{ "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
+		local edge = frame:CreateTexture(nil, "OVERLAY", nil, 7)
+		edge:SetColorTexture(r or 1, g or 0.82, b or 0, 1)
+		edge:SetPoint(points[1], frame, points[1], 0, 0)
+		edge:SetPoint(points[2], frame, points[2], 0, 0)
+		if i <= 2 then edge:SetHeight(2) else edge:SetWidth(2) end
+		edge:Hide()
+		list[i] = edge
+	end
+	return list
+end
+function ns.VisionPreviewLight(list, on)
+	on = on and true or false
+	if list.on == on then return end
+	list.on = on
+	for i = 1, 4 do list[i]:SetShown(on) end
+end
+-- A unit standing on a preview's stage: its round portrait (an icon's art,
+-- or "player": your own), a ring in its reaction color (r, g, b), its shadow
+-- on the ground under it. size: the portrait's. (Made once, as the page is
+-- built: nothing set again after.)
+local ROUND = "Interface\\CharacterFrame\\TempPortraitAlphaMask" -- (a round mask every client has)
+function ns.VisionPreviewUnit(parent, art, size, r, g, b)
+	local unit = CreateFrame("Frame", nil, parent)
+	unit:SetSize(size, size)
+	local shadow = unit:CreateTexture(nil, "BACKGROUND")
+	shadow:SetTexture(ROUND)
+	shadow:SetVertexColor(0, 0, 0, 0.6)
+	shadow:SetSize(size * 1.4, size * 0.4)
+	shadow:SetPoint("CENTER", unit, "BOTTOM", 0, -2)
+	local ring = unit:CreateTexture(nil, "BORDER")
+	ring:SetTexture(ROUND)
+	ring:SetAllPoints()
+	ring:SetVertexColor(r or 1, g or 1, b or 1, 1)
+	local face = unit:CreateTexture(nil, "ARTWORK")
+	face:SetPoint("TOPLEFT", unit, "TOPLEFT", 2, -2)
+	face:SetPoint("BOTTOMRIGHT", unit, "BOTTOMRIGHT", -2, 2)
+	function unit:Face()
+		if art == "player" then
+			pcall(SetPortraitTexture, face, "player")
+		else
+			face:SetTexture(art)
+			face:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+		end
+	end
+	unit:Face()
+	if unit.CreateMaskTexture then
+		local mask = unit:CreateMaskTexture()
+		mask:SetTexture(ROUND, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+		mask:SetAllPoints(face)
+		face:AddMaskTexture(mask)
+	end
+	unit.face, unit.ring, unit.shadow = face, ring, shadow
+	return unit
+end
+
+function ns.MakeVisionPreview(parent, get, spec)
+	local width, height = spec.width or 560, spec.height or 220
+	local preview = CreateFrame("Frame", nil, parent)
+	preview:SetSize(width, height)
+	preview.fixedHeight, preview.noAutoFit = height, true -- (StylePages.lua: its width the page's, its height its own)
+	local back = preview:CreateTexture(nil, "BACKGROUND", nil, -8)
+	back:SetAllPoints()
+	back:SetColorTexture(0.05, 0.06, 0.055, 0.92)
+	preview.back = back
+	local stage = CreateFrame("Frame", nil, preview)
+	stage:SetAllPoints()
+	stage.zoomSkip = true
+	preview.stage = stage
+	preview.set = {} -- key -> the setting, read twice a second
+	preview.paused, preview.hover, preview.mode = false, nil, nil
+	local forced -- (the test's: a row taken as pointed at, preview:ForcePoint)
+	local watch = {} -- { frame, id, mode } rows of the page
+
+	local textLeft = spec.textLeft or math.floor(width * 0.62)
+	local say = ns.VisionPreviewText(preview, "GameFontHighlight")
+	say:SetPoint("TOPLEFT", preview, "TOPLEFT", textLeft, -14)
+	-- (Clear of the pop-out button in the top right corner: Heal Vision's run qfb85.)
+	say:SetPoint("RIGHT", preview, "RIGHT", -36, 0)
+	say:SetJustifyH("LEFT")
+	say:SetJustifyV("TOP")
+	if say.SetWordWrap then say:SetWordWrap(true) end
+	local status = ns.VisionPreviewText(preview, "GameFontNormalSmall")
+	status:SetPoint("BOTTOMLEFT", preview, "BOTTOMLEFT", textLeft, 38)
+	status:SetPoint("RIGHT", preview, "RIGHT", -10, 0)
+	status:SetJustifyH("LEFT")
+	preview.say, preview.status = say, status
+
+	local function Button(text, tip, onClick)
+		local button = CreateFrame("Button", nil, preview, "UIPanelButtonTemplate")
+		button:SetSize(96, 22)
+		button:SetText(text)
+		button.zoomSkip = true
+		button:SetScript("OnClick", function() onClick(preview) end)
+		button:SetScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_TOP")
+			GameTooltip:SetText(tip, 1, 1, 1, 1, true)
+			GameTooltip:Show()
+		end)
+		button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+		return button
+	end
+	local pause = Button(L["Pause"], L["Stops or starts the preview moving."], function(self) self:Pause(not self.paused) end)
+	pause:SetPoint("BOTTOMRIGHT", preview, "BOTTOMRIGHT", -10, 10)
+	preview.pauseButton, preview.buttons = pause, {}
+	local last = pause
+	for i, each in ipairs(spec.buttons or NONE) do
+		local button = Button(each[1], each[2], each[3])
+		button:SetPoint("RIGHT", last, "LEFT", -6, 0)
+		preview.buttons[i], last = button, button
+	end
+
+	local set = preview.set
+	function preview:Num(key, default)
+		local value = tonumber(set[key])
+		if value == nil then return default end
+		return value
+	end
+	-- (true unless the setting is false or nil: a tick's state)
+	function preview:On(key) return set[key] and true or false end
+	local function Read()
+		for _, key in ipairs(spec.keys or NONE) do
+			local value = get(key, preview.mode)
+			if value == nil then value = ns.DEFAULTS[key] end
+			set[key] = value
+		end
+		if spec.OnRead then spec.OnRead(preview) end
+	end
+	local function Say()
+		local words = spec.Explain(preview, preview.hover) or ""
+		if say:GetText() ~= words then say:SetText(words) end
+	end
+	-- (A status line set only when it changed.)
+	function preview:SetStatus(text)
+		if self.statusText ~= text then
+			self.statusText = text
+			status:SetText(text)
+		end
+	end
+
+	local sinceTick, sinceRead = 0, READ_EVERY
+	local function Tick(_, elapsed)
+		sinceTick, sinceRead = sinceTick + elapsed, sinceRead + elapsed
+		if sinceTick < TICK then return end
+		local dt = sinceTick
+		sinceTick = 0
+		local was = preview.hover
+		local hover = forced
+		local mode = preview.mode
+		for _, each in ipairs(forced and NONE or watch) do
+			if (each[3] == nil or each[3] == mode) and each[1]:IsVisible() and each[1]:IsMouseOver() then
+				hover = each[2]
+				break
+			end
+		end
+		preview.hover = hover
+		if sinceRead >= READ_EVERY then
+			sinceRead = 0
+			Read()
+			Say()
+		elseif hover ~= was then
+			Say()
+		end
+		if not preview.paused and spec.Step then spec.Step(preview, dt) end
+		spec.Paint(preview)
+	end
+	preview:SetScript("OnUpdate", Tick)
+
+	-- The page's own: a row that, pointed at, lights what it covers.
+	function preview:Watch(frame, id, onMode)
+		if frame then watch[#watch + 1] = { frame, id, onMode } end
+	end
+	-- A tab's mode (the rows watched and what the scene shows go by it).
+	function preview:SetMode(onMode)
+		self.mode = onMode
+		if spec.OnMode then spec.OnMode(self, onMode) end
+		self:Refresh()
+	end
+	function preview:Refresh()
+		-- (Style's backdrop when it's loaded, the dark panel or the world scene; else ours.)
+		if ns.StyleScene then ns.StyleScene(self, 0.4, 0.85) end
+		back:SetShown(not ns.StyleScene)
+		Read()
+		Say()
+		spec.Paint(self)
+	end
+	-- (The test's: Dev/HealAurasTest.lua's vispreview.)
+	function preview:Pause(on)
+		self.paused = on and true or false
+		pause:SetText(self.paused and L["Play"] or L["Pause"])
+	end
+	function preview:ForcePoint(id)
+		forced = id
+		self.hover = id
+		Say()
+		spec.Paint(self)
+	end
+	function preview:Pointed() return self.hover end
+	-- (The page row watched for an id, the first for the mode showing.)
+	function preview:WatchedRow(id)
+		for _, each in ipairs(watch) do
+			if each[2] == id and (each[3] == nil or each[3] == self.mode) then return each[1] end
+		end
+	end
+	-- (Every page row watched for an id, the mode showing: the test's, made per call.)
+	function preview:WatchedRows(id)
+		local list = {}
+		for _, each in ipairs(watch) do
+			if each[2] == id and (each[3] == nil or each[3] == self.mode) then list[#list + 1] = each[1] end
+		end
+		return list
+	end
+	function preview:Step(dt) if spec.Step then spec.Step(self, dt) end end
+	return preview
+end
+
+-- On its page: a Style page's preview when Style's loaded (pops out, its
+-- backdrop, held under the path bar as you scroll), else it just sits there.
+-- Gives what the page's rows hang under (its spot on the page once pinned).
+function ns.AttachVisionPreview(preview, title)
+	if ns.StylePopout then
+		ns.StylePopout(preview, nil, title)
+		-- (Its OnShow hooks start the pinning: made while the page shows, it
+		-- was already shown, so they never ran. Heal Vision's run qfb85.)
+		if preview:IsShown() then
+			preview:Hide()
+			preview:Show()
+		end
+	end
+	return preview.stackSpot or preview
+end
+
+-- For /cine debug vispreview (Dev/HealAurasTest.lua): id -> { preview, page
+-- (the name ns.OpenOptions takes), Main (picks the tab the preview is for) }.
+ns.visionPreviews = ns.visionPreviews or {}
+function ns.RegisterVisionPreview(id, entry)
+	ns.visionPreviews[id] = entry
+end
+end
 end) -- (ns.Module "visions")

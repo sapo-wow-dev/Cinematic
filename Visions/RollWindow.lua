@@ -190,10 +190,12 @@ end
 
 -- The item's quality (0 poor to 5 legendary...), from its link or the item
 -- cache, or nil if it can't be told yet.
+local TEST_QUALITY = {} -- [a made-up link] = its quality: the Roll Vision page preview's drops (a real link's never in it)
 local function ItemQuality(link)
 	if type(link) ~= "string" or Secret(link) then
 		return nil
 	end
+	if TEST_QUALITY[link] then return TEST_QUALITY[link] end
 	local quality = tonumber(link:match("|cnIQ(%d+):"))
 	if quality then
 		return quality
@@ -212,8 +214,22 @@ local function ItemQuality(link)
 	end
 end
 
+-- (Roll Vision page's preview, while it asks the rules below: { Get = the
+-- page's settings, raid = its tab's group }. Nil otherwise: ns.Setting and
+-- your own group, as ever. MakeRollVisionPreview, at the end.)
+local asking
+local NONE = {} -- (an empty list, never written to)
+local function Get(key)
+	if asking then return asking.Get(key) end
+	return ns.Setting(key)
+end
+local function InRaid()
+	if asking then return asking.raid end
+	return IsInRaid and IsInRaid() or false
+end
+
 local function Panels()
-	return math.max(1, math.min(MAX_CARDS, ns.Setting("rollMaxPanels") or MAX_CARDS))
+	return math.max(1, math.min(MAX_CARDS, Get("rollMaxPanels") or MAX_CARDS))
 end
 
 -- Its tooltip has a line in red (the armour or weapon type you can't wear,
@@ -252,11 +268,11 @@ local function QualityRow(quality)
 		or quality == 4 and "Epic" or "Legendary"
 end
 local function RollGroup(raid)
-	if raid == nil then raid = IsInRaid and IsInRaid() or false end
+	if raid == nil then raid = InRaid() end
 	return raid and "Raid" or "Party"
 end
 local function QualitySetting(rule, quality, raid)
-	return ns.Setting("roll" .. rule .. RollGroup(raid) .. QualityRow(quality))
+	return Get("roll" .. rule .. RollGroup(raid) .. QualityRow(quality))
 end
 local function QualityRule(rule, quality, raid)
 	return QualitySetting(rule, quality, raid) and true or false
@@ -265,7 +281,7 @@ end
 -- Player rows on an item's card: the top few (its group's and quality's Max),
 -- the rest as "and N more".
 local function MaxRows(drop)
-	local raid = IsInRaid and IsInRaid() or false
+	local raid = InRaid()
 	return tonumber(QualitySetting("Max", ItemQuality(drop.info and drop.info.itemHyperlink), raid))
 		or (raid and 3 or 5)
 end
@@ -281,7 +297,7 @@ end
 -- You rolled Need on it (main or off spec), with rollAlwaysNeed on: every
 -- pick shows, whatever its quality's grid says (Show, Usable).
 local function YouNeed(info)
-	if not ns.Setting("rollAlwaysNeed") then
+	if not Get("rollAlwaysNeed") then
 		return false
 	end
 	for _, roll in ipairs(info.rollInfos or {}) do
@@ -304,13 +320,15 @@ local function WinnerOnly(info)
 end
 
 -- Good enough for a panel (its quality's Show and Only items you can use
--- ticks); an item not known yet is.
+-- ticks); an item not known yet is. (testUnusable: the page preview's
+-- made-up drop you can't use; a real one never has it.)
 local function Wanted(info)
 	if not QualityWanted(info) then
 		return false
 	end
 	return YouNeed(info)
-		or not (QualityRule("Usable", ItemQuality(info.itemHyperlink)) and Unusable(info.itemHyperlink))
+		or not (QualityRule("Usable", ItemQuality(info.itemHyperlink))
+			and (info.testUnusable or Unusable(info.itemHyperlink)))
 end
 
 -- The item's quality colour, from its link (either way links colour it), else white.
@@ -332,11 +350,21 @@ local function QualityColor(link)
 	return 1, 1, 1
 end
 
--- A left-to-right fade of one colour.
+-- A left-to-right fade of one colour. (Its two colours made once and set
+-- again each time: each CreateColor is a table of the mixin's methods.)
+local gradientFrom, gradientTo
 local function Gradient(texture, r, g, b, fromAlpha, toAlpha)
 	texture:SetColorTexture(1, 1, 1, 1)
 	if texture.SetGradient and CreateColor then
-		texture:SetGradient("HORIZONTAL", CreateColor(r, g, b, fromAlpha), CreateColor(r, g, b, toAlpha))
+		-- (A colour without SetRGBA, the Menu Lab's stand-in: made new each time, as before.)
+		if not (gradientFrom and gradientFrom.SetRGBA) then
+			gradientFrom, gradientTo = CreateColor(r, g, b, fromAlpha), CreateColor(r, g, b, toAlpha)
+		end
+		if gradientFrom.SetRGBA then
+			gradientFrom:SetRGBA(r, g, b, fromAlpha)
+			gradientTo:SetRGBA(r, g, b, toAlpha)
+		end
+		texture:SetGradient("HORIZONTAL", gradientFrom, gradientTo)
 	elseif texture.SetGradientAlpha then
 		texture:SetGradientAlpha("HORIZONTAL", r, g, b, fromAlpha, r, g, b, toAlpha)
 	else
@@ -752,20 +780,24 @@ end
 
 -- When each number shows: new ones queue up behind those already waiting,
 -- lowest first and the winner last. True while some are still to come.
+-- (One list and one order, kept: Layout runs ten times a second while a
+-- roll's on, the page's preview at each pick; nothing made per call.)
+local fresh = {}
+local function RevealOrder(a, b)
+	if (a.isWinner and true or false) ~= (b.isWinner and true or false) then
+		return b.isWinner and true or false
+	end
+	return a.roll < b.roll
+end
 local function ScheduleReveals(drop, now)
 	drop.reveal = drop.reveal or {}
-	local fresh = {}
-	for _, roll in ipairs(drop.info.rollInfos or {}) do
+	wipe(fresh)
+	for _, roll in ipairs(drop.info.rollInfos or NONE) do
 		if type(roll.roll) == "number" and not drop.reveal[roll.playerName or "?"] then
 			fresh[#fresh + 1] = roll
 		end
 	end
-	table.sort(fresh, function(a, b)
-		if (a.isWinner and true or false) ~= (b.isWinner and true or false) then
-			return b.isWinner and true or false
-		end
-		return a.roll < b.roll
-	end)
+	if #fresh > 1 then table.sort(fresh, RevealOrder) end
 	for _, roll in ipairs(fresh) do
 		local at = drop.instant and 0 or math.max(now, drop.nextReveal or 0)
 		drop.reveal[roll.playerName or "?"] = at
@@ -814,7 +846,34 @@ local function YourChoiceDue(info)
 	return false
 end
 
--- Fills a card from a drop; returns its height.
+-- (FillCard's drop, time and winner while it fills a card: its order and
+-- Revealed read them, no closure made per call.)
+local revealDrop, revealNow, sortWinner
+local function Revealed(roll)
+	local at = type(roll.roll) == "number" and revealDrop.reveal[roll.playerName or "?"]
+	return at and at <= revealNow
+end
+-- (need before greed, as the game decides it; then by the numbers out so
+-- far: rows climb as they come in)
+local function RowOrder(a, b)
+	local wa, wb = sortWinner and a.isWinner or false, sortWinner and b.isWinner or false
+	if wa ~= wb then
+		return wa and true or false
+	end
+	local oa, ob = ORDER[a.state] or 9, ORDER[b.state] or 9
+	if oa ~= ob then
+		return oa < ob
+	end
+	local ra, rb = Revealed(a) and a.roll or -1, Revealed(b) and b.roll or -1
+	if ra ~= rb then
+		return ra > rb
+	end
+	return SortRolls(a, b)
+end
+
+-- Fills a card from a drop; returns its height. (Its lists kept on the card
+-- and wiped, its wash only set when it changes: Layout runs it ten times a
+-- second while a roll's on, and each CreateColor is a table.)
 local function FillCard(card, drop)
 	local info = drop.info
 	local now = GetTime()
@@ -823,10 +882,7 @@ local function FillCard(card, drop)
 		StyleCard(card, look)
 	end
 	local revealing = ScheduleReveals(drop, now)
-	local function Revealed(roll)
-		local at = type(roll.roll) == "number" and drop.reveal[roll.playerName or "?"]
-		return at and at <= now
-	end
+	revealDrop, revealNow = drop, now
 	-- (the winner's only shown once every number is out)
 	local winner = info.winner and not revealing
 	local done = info.allPassed or winner
@@ -852,12 +908,20 @@ local function FillCard(card, drop)
 	card.itemSmall:SetText(ItemText(info.itemHyperlink) or "")
 	card.frame:SetColorTexture(r, g, b, 0.9)
 	BorderColor(card, r, g, b, done and 0.5 or 1)
-	Gradient(card.wash, r, g, b, done and 0.1 or 0.2, 0)
+	local washAlpha = done and 0.1 or 0.2
+	if card.washR ~= r or card.washG ~= g or card.washB ~= b or card.washA ~= washAlpha then
+		card.washR, card.washG, card.washB, card.washA = r, g, b, washAlpha
+		Gradient(card.wash, r, g, b, washAlpha, 0)
+	end
 	BarColor(card, look, r, g, b)
 
-	local rolls, passed = {}, {}
+	card.rollList = card.rollList or {}
+	card.passedList = card.passedList or {}
+	local rolls, passed = card.rollList, card.passedList
+	wipe(rolls)
+	wipe(passed)
 	local chosen, total = 0, 0
-	for _, roll in ipairs(info.rollInfos or {}) do
+	for _, roll in ipairs(info.rollInfos or NONE) do
 		total = total + 1
 		if roll.state ~= NO_ROLL then
 			chosen = chosen + 1
@@ -868,23 +932,8 @@ local function FillCard(card, drop)
 			rolls[#rolls + 1] = roll
 		end
 	end
-	-- (need before greed, as the game decides it; then by the numbers out so
-	-- far: rows climb as they come in)
-	table.sort(rolls, function(a, b)
-		local wa, wb = winner and a.isWinner or false, winner and b.isWinner or false
-		if wa ~= wb then
-			return wa and true or false
-		end
-		local oa, ob = ORDER[a.state] or 9, ORDER[b.state] or 9
-		if oa ~= ob then
-			return oa < ob
-		end
-		local ra, rb = Revealed(a) and a.roll or -1, Revealed(b) and b.roll or -1
-		if ra ~= rb then
-			return ra > rb
-		end
-		return SortRolls(a, b)
-	end)
+	sortWinner = winner
+	table.sort(rolls, RowOrder)
 	-- (Show's Winner: just the winner, once out; no passes or counts. A click
 	-- still lists everyone.)
 	local winnerOnly = not drop.expanded and WinnerOnly(info)
@@ -894,7 +943,7 @@ local function FillCard(card, drop)
 				table.remove(rolls, i)
 			end
 		end
-		passed = {}
+		wipe(passed)
 	end
 	-- (rollBest<Q>: only the best pick anyone's made counts, need over greed:
 	-- the lower ones can't win, so they're only counted; those still choosing stay)
@@ -910,7 +959,7 @@ local function FillCard(card, drop)
 		for i = #rolls, 1, -1 do
 			local roll = rolls[i]
 			if best and roll.state ~= NO_ROLL and (ORDER[roll.state] or 9) > best and not roll.isWinner
-				and not (roll.isSelf and ns.Setting("rollShowSelf")) then
+				and not (roll.isSelf and Get("rollShowSelf")) then
 				table.remove(rolls, i)
 				lower = lower + 1
 			end
@@ -933,7 +982,7 @@ local function FillCard(card, drop)
 	local y = compact and -(INSET + 32) or -(HEAD + 6 + math.max(0, look.rollBarHeight - 3))
 	local maxRows = (drop.expanded or winnerOnly) and #rolls or MaxRows(drop)
 	-- (rollShowSelf: yours always listed, one row more under the few if it's further down)
-	if ns.Setting("rollShowSelf") and maxRows < #rolls then
+	if Get("rollShowSelf") and maxRows < #rolls then
 		for i = maxRows + 1, #rolls do
 			if rolls[i].isSelf then
 				table.insert(rolls, maxRows + 1, table.remove(rolls, i))
@@ -992,7 +1041,9 @@ local function FillCard(card, drop)
 			row:Hide()
 		end
 	end
-	local lines = {}
+	card.lineList = card.lineList or {}
+	local lines = card.lineList
+	wipe(lines)
 	if more > 0 then
 		lines[#lines + 1] = L["and %d more"]:format(more)
 	end
@@ -1011,7 +1062,7 @@ local function FillCard(card, drop)
 			or L["Click to list everyone"]) .. "|r"
 	end
 	-- (the lines can be turned off, in a party or dungeon and in a raid apart; a click still works)
-	if #lines > 0 and ns.Setting("rollFooter" .. RollGroup()) then
+	if #lines > 0 and Get("rollFooter" .. RollGroup()) then
 		card.passed:SetText(table.concat(lines, "\n"))
 		card.passed:ClearAllPoints()
 		card.passed:SetPoint("TOPLEFT", INSET, y - 4)
@@ -1646,6 +1697,31 @@ local function Picks(info)
 end
 RollPicks = Picks
 
+-- Whether a drop not on show gets a panel now (Seen's call; the page's
+-- preview asks it too): "add", or why not: "off" (its quality's Show is Off),
+-- "wait" (Winner: not till it's won), "done" (already over when seen) or
+-- "unusable". waitingFor: it was seen as "wait" before.
+local function NewDropCall(info, waitingFor)
+	if not QualityWanted(info) then
+		-- (a quality set to Off: never, even while yours to pick on; the game's
+		-- own roll frame still asks)
+		return "off"
+	elseif WinnerOnly(info) and not Done(info) then
+		-- (Winner: its panel once it's won, as it's won; not one already won
+		-- before it was seen, as a reload's history)
+		return "wait"
+	elseif Done(info) and not (WinnerOnly(info) and waitingFor and info.winner) then
+		return "done"
+	elseif not Wanted(info) and (WinnerOnly(info) or not YourChoiceDue(info)) then
+		-- (still yours to pick on: shown whatever Only items you can use says,
+		-- so you see the others' picks while you choose; not for Winner)
+		return "unusable"
+	end
+	return "add"
+end
+local WHY = { off = "skipped: quality off", wait = "skipped: waiting for its winner",
+	done = "skipped: already done", unusable = "skipped: unusable", add = "add" }
+
 local function Seen(encounterID, lootListID, info)
 	if testing or type(info) ~= "table" then
 		return
@@ -1665,24 +1741,16 @@ local function Seen(encounterID, lootListID, info)
 		why = "refreshed"
 	elseif dismissed[key] then
 		why = "skipped: closed by hand"
-	elseif not QualityWanted(info) then
-		-- (a quality set to Off: never, even while yours to pick on; the game's
-		-- own roll frame still asks)
-		why = "skipped: quality off"
-	elseif WinnerOnly(info) and not Done(info) then
-		-- (Winner: its panel once it's won, as it's won; not one already won
-		-- before it was seen, as a reload's history)
-		waiting[key] = true
-		why = "skipped: waiting for its winner"
-	elseif Done(info) and not (WinnerOnly(info) and waiting[key] and info.winner) then
-		waiting[key] = nil
-		why = "skipped: already done"
-	elseif not Wanted(info) and (WinnerOnly(info) or not YourChoiceDue(info)) then
-		-- (still yours to pick on: shown whatever Only items you can use says,
-		-- so you see the others' picks while you choose; not for Winner)
-		waiting[key] = nil
-		why = "skipped: unusable"
 	else
+		why = NewDropCall(info, waiting[key])
+		if why == "wait" then
+			waiting[key] = true
+		elseif why ~= "off" then
+			waiting[key] = nil
+		end
+		why = WHY[why]
+	end
+	if why == "add" then
 		waiting[key] = nil
 		table.insert(shown, 1, { key = key, encounterID = encounterID, lootListID = lootListID, info = info,
 			instant = WinnerOnly(info) or nil })
@@ -2061,6 +2129,370 @@ function ns.MakeRollPreview(parent, width)
 		end
 	end)
 	return holder
+end
+
+---------------------------------------------------------------------------
+-- Roll Vision page's preview (the user, 2026-12-11: a live "what it does"
+-- on each Vision's main tab, HealVisionFrames.lua's ns.MakeVisionPreview):
+-- four made-up drops, one for each row of the "Which items" grid, rolled on
+-- by the group of the grid's tab (Party/Dungeon: five, you second; Raid:
+-- eight). At each pick every drop not on show is asked again as Seen asks
+-- it (NewDropCall, its row's Show, Usable, and Always show rolls I need),
+-- added newest first and cut to Items shown at once (Panels); each card is
+-- filled by the window's own FillCard (Max Players, Hide Uncounted, Always
+-- show your roll, the lines under the players), all with the page's settings
+-- and the tab's group (asking). The numbers come at once (the window's
+-- reveal one by one is left out), and the cards go LINGER after the roll.
+-- The cards in one column at 0.8, newest at the top as the window stacks
+-- them, cut at the preview's bottom: two in full, the next peeking under
+-- (0.6 in two columns couldn't be read, run qb077). get(key): the page's
+-- setting. Cost: ten ticks a second while the page shows: the time bars'
+-- widths and the lights set, nothing made. At each pick (about one a second)
+-- and a setting changed: the calls asked and the shown cards filled by
+-- FillCard, which keeps its lists (0 bytes a tick once warm, offline probe).
+do
+local SCALE = 0.8
+local DURATION, ROLL_AT = 7, 6.5
+local GONE_AT = ROLL_AT + LINGER
+local LOOP = GONE_AT + 1
+local QUALITIES = { 2, 3, 4, 5 } -- seen in this order: the last on top
+local ROW_NAMES = { "Uncommon", "Rare", "Epic", "Legendary" } -- (QualityRow's)
+local COLOR = { "ff1eff00", "ff0070dd", "ffa335ee", "ffff8000" }
+local ICONS = { 132662, 135274, 133434, "Interface\\Icons\\INV_Hammer_Unique_Sulfuras" }
+local PLAYERS = { { "Thrall", "SHAMAN" }, false, { "Jaina", "MAGE" }, { "Varian", "WARRIOR" }, { "Tyrande", "PRIEST" },
+	{ "Anduin", "PRIEST" }, { "Malfurion", "DRUID" }, { "Sylvanas", "HUNTER" } } -- (false: you)
+local GROUP_SIZE = { Party = 5, Raid = 8 }
+-- Each player's pick on each drop, in the group's order (false: not on it).
+local PICKS = {
+	{ GREED, NEED, PASS, GREED, PASS, GREED, PASS, GREED },        -- Uncommon: you roll Need
+	{ NEED, GREED, NEED_OFF, GREED, TRANSMOG, NEED, GREED, PASS }, -- Rare: others need, you greed
+	{ GREED, false, NEED, PASS, GREED, NEED, TRANSMOG, GREED },    -- Epic: one you can't use, not yours to roll on
+	{ PASS, NEED, GREED, NEED, PASS, GREED, NEED, PASS },          -- Legendary: you need it too
+}
+local NUMBERS = { 87, 42, 15, 63, 71, 29, 94, 8 }
+local RULES = { "Show", "Usable", "Best", "Max" }
+
+-- One group's drops and the moments something happens: the start, each
+-- pick, the roll, the cards going.
+local function Scene(group, you)
+	local n = GROUP_SIZE[group]
+	local scene = { drops = {}, times = { 0 } }
+	for k = 1, n do scene.times[k + 1] = 0.6 + 0.7 * (k - 1) end
+	scene.times[n + 2], scene.times[n + 3] = ROLL_AT, GONE_AT
+	for d, quality in ipairs(QUALITIES) do
+		local name = _G["ITEM_QUALITY" .. quality .. "_DESC"]
+		local link = "|c" .. COLOR[d] .. "|Hitem:0|h[" .. (name and L["%s test item"]:format(name) or L["Test item"]) .. "]|h|r"
+		TEST_QUALITY[link] = quality
+		local info = { itemHyperlink = link, testIcon = ICONS[d], testClock = true, startTime = 0, duration = DURATION,
+			rollInfos = {}, testUnusable = d == 3 or nil }
+		local drop = { key = "rollpreview" .. d, instant = true, info = info, row = ROW_NAMES[d], quality = quality, d = d }
+		local best
+		for k = 1, n do
+			local pick = PICKS[d][k]
+			if pick then
+				local player = PLAYERS[k] or you
+				local roll = { playerName = player[1], playerClass = player[2], isSelf = not PLAYERS[k] or nil,
+					state = NO_ROLL, pick = pick, pickAt = scene.times[k + 1], number = NUMBERS[(k + d) % 8 + 1] }
+				info.rollInfos[#info.rollInfos + 1] = roll
+				if roll.isSelf then drop.selfRoll = roll end
+				-- (need beats greed whatever the numbers; then the higher number: the test's)
+				if pick ~= PASS and (not best or ORDER[pick] < ORDER[best.pick]
+					or (ORDER[pick] == ORDER[best.pick] and roll.number > best.number)) then
+					best = roll
+				end
+			end
+		end
+		drop.winnerRoll = best
+		scene.drops[d] = drop
+	end
+	return scene
+end
+
+-- Every pick as it is t seconds in.
+local function At(scene, t)
+	local rolled = t >= ROLL_AT
+	for _, drop in ipairs(scene.drops) do
+		local info = drop.info
+		for _, roll in ipairs(info.rollInfos) do
+			roll.state = t >= roll.pickAt and roll.pick or NO_ROLL
+			roll.roll = rolled and roll.state ~= PASS and roll.number or nil
+			roll.isWinner = rolled and roll == drop.winnerRoll or nil
+		end
+		info.winner = rolled and drop.winnerRoll or nil
+		info.allPassed = rolled and not drop.winnerRoll or nil
+		info.playerRollState = drop.selfRoll and drop.selfRoll.state or nil
+	end
+end
+
+function ns.MakeRollVisionPreview(parent, get)
+	local WIDTH_ON_STAGE = CARD_W
+	local textLeft = 10 + math.ceil(WIDTH_ON_STAGE * SCALE) + 14
+	local you = { UnitName("player") or L["You"], select(2, UnitClass("player")) }
+	local scenes = { Party = Scene("Party", you), Raid = Scene("Raid", you) }
+	local keys = { "rollMaxPanels", "rollShowSelf", "rollAlwaysNeed", "rollFooterParty", "rollFooterRaid" }
+	for _, group in ipairs({ "Party", "Raid" }) do
+		for _, row in ipairs(ROW_NAMES) do
+			for _, rule in ipairs(RULES) do keys[#keys + 1] = "roll" .. rule .. group .. row end
+		end
+	end
+	-- (What a row or a cell of the grid covers: its id, the row's name or
+	-- "Rare:Best", Options.lua's.)
+	local IDS = {}
+	for d, row in ipairs(ROW_NAMES) do
+		IDS[row] = { d = d }
+		for _, rule in ipairs(RULES) do IDS[row .. ":" .. rule] = { d = d, rule = rule } end
+	end
+	local HERE = { L["Here you roll Need on it."], L["Here others need it and you greed."],
+		L["Here it's one you can't use, and not yours to roll on."], L["Here you need it too."] }
+	local CALLS = { add = L["It gets a card."], off = L["No card: it shows only in chat."],
+		wait = L["No card till it's won."], unusable = L["No card: you can't use it."], done = L["No card."],
+		cut = L["Its card was pushed out by newer ones (Items shown at once)."],
+		gone = L["Its card went a few seconds after the roll."] }
+	local GROUP_WORDS = { Party = L["Party/Dungeon"], Raid = L["Raid"] }
+
+	local set, last = nil, {}
+	local scene, T, phase, dirty = scenes.Party, 0, 0, true
+	local list = {} -- the drops on show, newest first (the window's shown)
+	local ctx = { Get = function(key) return set[key] end, raid = false }
+	local board, cards = nil, {}
+
+	-- A rule of the window's, asked with the page's settings and the tab's group.
+	local function Ask(fn, a, b)
+		asking = ctx
+		local ok, x = pcall(fn, a, b)
+		asking = nil
+		if not ok then
+			geterrorhandler()(x)
+			return nil
+		end
+		return x
+	end
+	-- Seen, for each drop not on show (one on show is only refreshed).
+	local function SeenAll()
+		for _, drop in ipairs(scene.drops) do
+			if not drop.on then
+				local call = NewDropCall(drop.info, drop.waitingFor)
+				drop.call = call
+				if call == "wait" then
+					drop.waitingFor = true
+				elseif call ~= "off" then
+					drop.waitingFor = nil
+				end
+				if call == "add" then
+					drop.on = true
+					table.insert(list, 1, drop)
+					for i = #list, Panels() + 1, -1 do
+						list[i].on, list[i].call = nil, "cut"
+						list[i] = nil
+					end
+				end
+			end
+		end
+	end
+	local function Event(e)
+		At(scene, scene.times[e])
+		if scene.times[e] >= GONE_AT then -- (settled LINGER ago: each goes)
+			for i = #list, 1, -1 do
+				list[i].on, list[i].call = nil, "gone"
+				list[i] = nil
+			end
+		else
+			SeenAll()
+		end
+	end
+	local function PhaseAt(t)
+		local count = 0
+		for _, at in ipairs(scene.times) do
+			if at <= t then count = count + 1 end
+		end
+		return count
+	end
+	-- The decisions up to now: all again (a setting changed, the tab, round
+	-- again) or the new moments since the last.
+	local function Run(from, to)
+		if from == 0 then
+			wipe(list)
+			for _, drop in ipairs(scene.drops) do drop.on, drop.waitingFor, drop.call = nil, nil, nil end
+		end
+		for e = from + 1, to do Event(e) end
+	end
+	local function Fill()
+		local y = 0
+		for i, card in ipairs(cards) do
+			local drop = list[i]
+			if drop then
+				drop.info.startTime = GetTime() - T -- (TimeGone: its time as the scene's)
+				if drop.reveal then wipe(drop.reveal) end
+				card:ClearAllPoints()
+				card:SetPoint("TOPLEFT", board, "TOPLEFT", 0, y)
+				card:SetHeight(FillCard(card, drop))
+				y = y - card:GetHeight() - GAP
+				card.drop = drop
+				card:Show()
+			else
+				card.drop = nil
+				card:Hide()
+			end
+		end
+	end
+	local function Decide()
+		local now = PhaseAt(T)
+		if dirty or now < phase then
+			dirty = false
+			Run(0, now)
+		elseif now > phase then
+			Run(phase, now)
+		else
+			return false
+		end
+		phase = now
+		Fill()
+		return true
+	end
+	local function Covers(card, hover)
+		local drop = card.drop
+		if not (drop and hover) then return false end
+		local info = IDS[hover]
+		if info then return info.d == drop.d end
+		if hover == "panels" then return true end
+		if hover == "self" then return drop.selfRoll ~= nil end
+		if hover == "need" then return drop.selfRoll ~= nil and (drop.selfRoll.pick == NEED or drop.selfRoll.pick == NEED_OFF) end
+		if hover == "footer" then return card.passed:IsShown() end
+		return false
+	end
+
+	local shownN = -1
+	local p = ns.MakeVisionPreview(parent, get, {
+		width = 560, height = 300, textLeft = textLeft, keys = keys,
+		Step = function(_, dt)
+			T = T + dt
+			if T >= LOOP then T = T - LOOP end
+		end,
+		OnRead = function()
+			for _, key in ipairs(keys) do
+				if last[key] ~= set[key] then
+					last[key] = set[key]
+					dirty = true
+				end
+			end
+		end,
+		OnMode = function(_, mode)
+			scene = scenes[mode] or scenes.Party
+			ctx.raid = mode == "Raid"
+			dirty = true
+		end,
+		Paint = function(self)
+			asking = ctx
+			local ok, err = pcall(Decide)
+			asking = nil
+			if not ok then geterrorhandler()(err) end
+			local width = math.max(1, (CARD_W - 2 * INSET - 2) * (1 - math.min(T / DURATION, 1)))
+			for _, card in ipairs(cards) do
+				if card.drop and card.bar:IsShown() then card.bar:SetWidth(width) end
+				ns.VisionPreviewLight(card.light, Covers(card, self.hover))
+			end
+			if #list ~= shownN then
+				shownN = #list
+				self:SetStatus(L["%d of 4 drops have a card"]:format(shownN))
+			end
+		end,
+		Explain = function(self, hover)
+			local info = hover and IDS[hover]
+			if info then
+				local drop = scene.drops[info.d]
+				local name = L[drop.row]
+				local here = HERE[info.d] .. " " .. (CALLS[drop.on and "add" or drop.call or "add"] or "")
+				if info.rule == "Usable" then
+					return (Ask(QualityRule, "Usable", drop.quality)
+						and L["%s: only items you can use get a card (one still yours to pick on shows while you choose). %s"]
+						or L["%s: items you can't use get a card too. %s"]):format(name, here)
+				elseif info.rule == "Best" then
+					return (Ask(QualityRule, "Best", drop.quality)
+						and L["%s: once someone rolls Need, Greed and Transmog rolls drop off the card and are only counted (yours stays with Always show your roll). %s"]
+						or L["%s: every pick stays on the card. %s"]):format(name, here)
+				elseif info.rule == "Max" then
+					return L["%s: a card lists at most %d players, the rest as \"and N more\". %s"]:format(name,
+						Ask(MaxRows, drop) or 0, here)
+				end
+				local mode = Ask(ShowMode, drop.quality)
+				if mode == "off" then
+					return L["%s: no card, its rolls show only in chat (unless you roll Need, with Always show rolls I need). %s"]:format(name, here)
+				elseif mode == "winner" then
+					return L["%s: a card once it's won, with just the winner. %s"]:format(name, here)
+				end
+				return L["%s: a card as soon as it drops, every pick as it comes in, then the winner. %s"]:format(name, here)
+			end
+			if hover == "panels" then
+				return L["At most %d cards at once, the newest at the top: a new one pushes out the oldest."]:format(Ask(Panels) or 1)
+			elseif hover == "self" then
+				return set.rollShowSelf and L["Your own roll stays on a card when Max Players or Hide Uncounted would cut it. You're second in this group."]
+					or L["Your roll is cut like anyone's by Max Players and Hide Uncounted."]
+			elseif hover == "need" then
+				return set.rollAlwaysNeed and L["Items you roll Need on show every pick, whatever their row says: here the Uncommon, once you need it."]
+					or L["Items you roll Need on go by their row like any other: here the Uncommon stays in chat."]
+			elseif hover == "footer" then
+				local group = self.mode == "Raid" and "Raid" or "Party"
+				return (set["rollFooter" .. group] and L["%s: lines under the players, \"and N more\", the uncounted and who passed."]
+					or L["%s: no lines under the players; the card just ends."]):format(GROUP_WORDS[group])
+			end
+			return L["Your group rolls on four drops, one of each quality. Each gets a card by this tab's row of the grid below, or shows only in chat. Point at a setting to see the cards it decides."]
+		end,
+	})
+	set = p.set
+	board = CreateFrame("Frame", nil, p.stage)
+	board:SetScale(SCALE)
+	board:SetPoint("TOPLEFT", p.stage, "TOPLEFT", 10 / SCALE, -10 / SCALE)
+	board:SetSize(WIDTH_ON_STAGE, (p:GetHeight() - 20) / SCALE)
+	if board.SetClipsChildren then board:SetClipsChildren(true) end
+	for i = 1, #QUALITIES do
+		local card = NewCard(i, board)
+		card:EnableMouse(false)
+		card.hover:EnableMouse(false)
+		card.light = ns.VisionPreviewOutline(card)
+		card:Hide()
+		cards[i] = card
+	end
+
+	-- (The test's: Dev/HealAurasTest.lua's vispreview, ROLL.)
+	function p:SetTime(t)
+		T, dirty = t, true
+		self:Refresh()
+	end
+	function p:Time() return T end
+	function p:Shown() return #list end
+	-- A row's drop: its card (nil: none), its last call, its quality as the window reads it.
+	function p:Drop(row)
+		for d, name in ipairs(ROW_NAMES) do
+			if name == row then
+				local drop = scene.drops[d]
+				for i, card in ipairs(cards) do
+					if list[i] == drop then return card, drop.call, ItemQuality(drop.info.itemHyperlink) end
+				end
+				return nil, drop.call, ItemQuality(drop.info.itemHyperlink)
+			end
+		end
+	end
+	-- The players a card lists (its rows shown), and whether one named name is among them.
+	function p:Listed(card, name)
+		local count, found = 0, false
+		for _, row in ipairs(card and card.rows or {}) do
+			if row:IsShown() then
+				count = count + 1
+				local text = row.name:GetText()
+				if name and text and text:find(name, 1, true) then found = true end
+			end
+		end
+		return count, found
+	end
+	function p:You() return you[1] end
+	function p:Lit()
+		for _, card in ipairs(cards) do
+			if card.light.on then return true end
+		end
+		return false
+	end
+	return p
+end
 end
 
 ---------------------------------------------------------------------------

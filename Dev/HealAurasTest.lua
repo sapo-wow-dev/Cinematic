@@ -637,3 +637,1067 @@ ns.TestKit.Define({
 		end },
 	},
 })
+
+-- /cine debug vispreview: the live "what it does" previews on the main tab of
+-- Vitals, Roll, Quest, Range, Emote, Damage and Duel Vision's pages (the user,
+-- 2026-12-11, after Heal Vision's: "helps people understand it better"),
+-- each on HealVisionFrames.lua's ns.MakeVisionPreview. Runs itself, nothing
+-- to do. One step per Vision (it opens its own page, so any step runs alone):
+--   the preview shown at the top of its page, overlapping nothing, a shot;
+--   its rules (that Vision's section below: the scene set by hand, paused,
+--   checked against the Vision's own rules, PASS/FAIL); each row it watches
+--   is the page's real row (its label), taken as pointed at (ForcePoint) it
+--   changes the words and lights its part; a shot pointing.
+--   scroll   each page scrolled down: held under the path bar, back after
+--   cost     100 ticks of each preview timed, memory before and after
+--            (PASS under 0.2 ms a tick, logged bytes)
+-- Settings put back at the end. Into CinematicDB.visPreviewTestLog. Dev copy only.
+-- Each Vision's section: VP.<id> = { settings = { key = value } (set before
+-- its page opens), points = { { id, label words of its row }, ... },
+-- Rules = function(r, preview, entry) ... end, Lit = function(preview, id)
+-- (true when the part that id covers is lit), optional }.
+local VP = {}
+
+-- ==== VITALS ====
+-- Vitals Vision (LowHealth.lua's ns.MakeVitalsVisionPreview): a small screen
+-- whose edges close in as a made-up health (Health tab: big hits of 12% from
+-- 1 s, small ones of 3% from 5 s, the fight over at 11 s at 16%, eating up
+-- from 13 s), mana (Mana tab: 60% to 0 in a fight over 8 s, then drinking)
+-- or breath (Breath tab: 100% to 0 under water over 12 s) runs down. Checked
+-- against the real rules: LevelAt's Starts, Full and Ramp up (t ^ (1 + 3 x
+-- ramp)), Strength out of combat, a flash on a big hit or hits adding up,
+-- Lift speed easing in; Mana's and Breath's own LevelAt (eased), their
+-- strength out of a fight, Breath's urgent beat and the hidden breath bar.
+VP.vitals = {
+	page = "Vitals Vision",
+	settings = { lowHealth = true, lowHealthEdges = true, lowHealthStart = 0.75, lowHealthFull = 0.15, lowHealthRamp = 0.5,
+		lowHealthCalm = 0.6, lowHealthFollow = 0.1, lowHealthLiftSpeed = 0.4, lowHealthFlashHit = 0.08,
+		lowHealthFlashAdded = 0.2, lowHealthFollowGame = false,
+		lowManaVisionStart = 0.3, lowManaVisionFull = 0.05, lowManaVisionCalm = 0.6,
+		lowBreathStart = 0.7, lowBreathFull = 0.1, lowBreathCalm = 1, lowBreathPulse = true, lowBreathHideBar = true },
+	points = {
+		{ "edges", "Starts", mode = "health" },
+		{ "flash", "A big hit takes", mode = "health" },
+		{ "mstart", "Starts", mode = "mana", Before = function(_, entry) entry.Tab("mana") end },
+		{ "bpulse", "Pulse near the end", mode = "breath", Before = function(_, entry) entry.Tab("breath") end },
+	},
+	Rules = function(r, preview, entry)
+		local function Near(a, b, by) return type(a) == "number" and math.abs(a - b) < (by or 0.002) end
+		-- (LowHealth.lua's LevelAt and Ramped; ManaVision.lua's and BreathVision.lua's Ease.)
+		local function VitalsLevel(share, start, full, ramp)
+			local t = math.max(0, math.min(1, (start - share) / (start - full)))
+			return ramp <= 0 and t or t ^ (1 + 3 * ramp)
+		end
+		local function Ease(t) return t * t * (3 - 2 * t) end
+		local sim, health, mana, breath, barBox = preview:Vitals()
+		-- Health: the level each scene settles at (paused: where it'd settle).
+		entry.Tab("health")
+		preview:SetMode("health")
+		local function At(t)
+			preview:SetScene(t)
+			preview:Refresh()
+			return sim.share, health.level
+		end
+		for _, case in ipairs({ { 0.5, 1 }, { 2, 1 }, { 4.5, 1 }, { 8.6, 1 }, { 12, 0.6 } }) do
+			local share, level = At(case[1])
+			local want = VitalsLevel(share, 0.75, 0.15, 0.5) * case[2]
+			r:Verdict(Near(level, want), ("vitals: health %.2f%s: level %.3f, wanted %.3f (Starts 75, Full 15, Ramp 50%s)")
+				:format(share, case[2] < 1 and " out of a fight" or "", level or -1, want, case[2] < 1 and ", x Strength out of combat 60" or ""))
+		end
+		-- The edges on screen, not just a level (run qb077: no shot showed them).
+		-- At 40% (Starts 75, Ramp 50) the real level is 0.26: drawn, faint; at
+		-- 16% in a fight, near full: a shot to look at.
+		local function EdgeSeen(label, t, darkest)
+			At(t)
+			local piece = health.edges and health.edges.topLeft
+			local alpha, w, h
+			if piece then
+				alpha = select(4, piece:GetVertexColor())
+				w, h = piece:GetSize()
+			end
+			r:Fields("vitals edges " .. label, {
+				share = function() return sim.share end, level = function() return health.level end,
+				layer = function() return ("shown %s visible %s alpha %.2f level %d (screen %d, preview %d)"):format(
+					tostring(health.frame:IsShown()), tostring(health.frame:IsVisible()), health.frame:GetEffectiveAlpha(),
+					health.frame:GetFrameLevel(), preview.stage:GetFrameLevel(), preview:GetFrameLevel()) end,
+				corner = function() return ("visible %s alpha %s size %sx%s"):format(tostring(piece and piece:IsVisible()),
+					tostring(alpha), tostring(w), tostring(h)) end,
+				-- (The theme's look as drawn: a Vitals Style tab off gives its parts 0, ThemeLook.)
+				look = function()
+					local look = preview:DrawnLook()
+					local tabs = ns.VITALS_TABS or {}
+					return ("dark %s blood %s game %s reach %s; tabs general %s cinematic %s blizzard %s; page %s"):format(
+						tostring(look and look.lowHealthDark), tostring(look and look.lowHealthBloodAlpha),
+						tostring(look and look.lowHealthGameAlpha), tostring(look and look.lowHealthReach),
+						tostring(ns.PageOn(tabs.general)), tostring(ns.PageOn(tabs.cinematic)), tostring(ns.PageOn(tabs.blizzard)),
+						tostring(ns.GetDB().lowHealth))
+				end,
+			})
+			local look = preview:DrawnLook()
+			if look and (look.lowHealthDark or 0) <= 0 and (look.lowHealthBloodAlpha or 0) <= 0
+				and (look.lowHealthGameAlpha or 0) <= 0 then
+				-- (ThemeLook: each Vitals Style tab off gives its part 0; all off, the
+				-- real screen draws no edges either. Facts in the fields line above.)
+				return r:Skip(("vitals: %s: no edges to see, the theme's shadow and art all 0 (Vitals Style tabs or page off)")
+					:format(label))
+			end
+			local shadow = piece and piece:IsVisible() and type(alpha) == "number" and alpha > (darkest or 0)
+				and (w or 0) > 1 and (h or 0) > 1
+			-- (A theme with no shadow (Darkness 0): its art is the edges.)
+			local art = (look and (look.lowHealthDark or 0) <= 0) and (health.body:IsVisible() or health.glow:IsVisible()
+				or health.theirs:IsVisible())
+			r:Verdict(shadow or art, ("vitals: %s: the edges drawn: shadow visible %s, alpha %s (over %s wanted), size %sx%s; art %s")
+				:format(label, tostring(piece and piece:IsVisible()), tostring(alpha), tostring(darkest or 0), tostring(w), tostring(h),
+				tostring(art)))
+		end
+		-- (40%, level 0.26, not 64%: at 64% the level is 0.014 and the shadow's
+		-- alpha came to 0 (run q682c), the real screen's as faint.)
+		EdgeSeen("health 40% in a fight", 4.5, 0)
+		EdgeSeen("health 16% in a fight", 8.6, 0.3)
+		r:Shot("vitals: health 16%, the edges in", { behind = SettingsPanel })
+		r:Set("lowHealthRamp", 0)
+		local share, level = At(4.5)
+		r:Verdict(Near(level, VitalsLevel(share, 0.75, 0.15, 0)), ("vitals: Ramp up 0: even, level %.3f at %.2f, wanted %.3f")
+			:format(level, share, VitalsLevel(share, 0.75, 0.15, 0)))
+		r:Set("lowHealthRamp", 0.5)
+		r:Set("lowHealthEdges", false)
+		share, level = At(8.6)
+		r:Verdict(level == 0 and not health.frame:IsShown(), ("vitals: Screen edges off: none at %.2f, level %s shown %s")
+			:format(share, tostring(level), tostring(health.frame:IsShown())))
+		r:Set("lowHealthEdges", true)
+		-- A flash: one 12% hit (A big hit takes 8%), none with it at 20%; small 3% hits adding up to 20%.
+		local function Hit(from, steps, dt)
+			At(from)
+			local before = sim.flashes
+			for _ = 1, steps do
+				preview:Step(dt)
+				preview:Refresh()
+			end
+			return sim.flashes - before
+		end
+		local flashes = Hit(0.95, 1, 0.1)
+		r:Verdict(flashes == 1, ("vitals: a 12%% hit, big hit 8%%: one flash, got %d"):format(flashes))
+		r:Set("lowHealthFlashHit", 0.2)
+		flashes = Hit(0.95, 1, 0.1)
+		r:Verdict(flashes == 0, ("vitals: a 12%% hit, big hit 20%%: no flash, got %d"):format(flashes))
+		r:Set("lowHealthFlashHit", 0.08)
+		flashes = Hit(5.2, 6, 0.5)
+		r:Verdict(flashes == 0, ("vitals: six 3%% hits (18%%), adding up 20%%: no flash yet, got %d"):format(flashes))
+		flashes = Hit(5.2, 7, 0.5)
+		r:Verdict(flashes == 1, ("vitals: seven 3%% hits (21%%), adding up 20%%: one flash, got %d"):format(flashes))
+		-- Lift: healed to full from the fight's end, it eases out (at most Lift speed, speeding up 0.8 a second).
+		At(12)
+		local was = health.level
+		preview:SetScene(17.5)
+		preview:Step(0.1)
+		preview:Refresh()
+		local wantLift = was - math.min(0.4, math.sqrt(2 * 0.8 * was), 0.8 * 0.1) * 0.1
+		r:Verdict(Near(health.level, wantLift), ("vitals: healed to full: eases out, %.4f -> %.4f, wanted %.4f")
+			:format(was, health.level, wantLift))
+		-- Mana: its own eased LevelAt, as the frame's alpha; out of a fight times its strength out of combat.
+		preview:SetMode("mana")
+		for _, t in ipairs({ 4, 6, 7.5 }) do
+			preview:SetScene(t)
+			preview:Refresh()
+			local s = sim.share
+			local want = s >= 0.3 and 0 or s <= 0.05 and 1 or Ease((0.3 - s) / 0.25)
+			r:Verdict(mana and Near(mana.frame:GetAlpha(), want, 0.01) and Near(ns.ManaVisionLevelAt(s), want),
+				("vitals: mana %.2f: alpha %.3f, wanted %.3f"):format(s, mana and mana.frame:GetAlpha() or -1, want))
+		end
+		preview:SetScene(9) preview:Refresh()
+		local fighting = mana and mana.strength
+		preview:SetScene(11) preview:Refresh()
+		local calm = mana and mana.strength
+		r:Verdict(fighting and calm and Near(calm, fighting * 0.6), ("vitals: mana out of a fight: strength %s, wanted %s x 0.6")
+			:format(tostring(calm), tostring(fighting)))
+		-- Breath: its eased LevelAt; the urgent beat under 20% with Pulse on, none off; the bar hidden under water.
+		preview:SetMode("breath")
+		preview:SetScene(6) preview:Refresh()
+		local want = Ease((0.7 - sim.share) / 0.6)
+		r:Verdict(Near(sim.level, want), ("vitals: breath %.2f: level %.3f, wanted %.3f"):format(sim.share, sim.level or -1, want))
+		preview:SetScene(11) preview:Step(0.1) preview:Refresh()
+		r:Verdict(breath and (breath.urgent or 0) > 0 and breath.dark:IsShown(),
+			("vitals: breath %.2f, Pulse on: urgent %s, dark %s"):format(sim.share, tostring(breath and breath.urgent),
+				tostring(breath and breath.dark:IsShown())))
+		r:Verdict(not barBox:IsShown(), "vitals: under water, Hide the game's breath bar: its bar hidden")
+		r:Set("lowBreathPulse", false)
+		preview:SetScene(11) preview:Step(0.1) preview:Refresh()
+		r:Verdict(breath and (breath.urgent or 0) == 0, ("vitals: Pulse off: no urgent beat, got %s"):format(tostring(breath and breath.urgent)))
+		r:Set("lowBreathPulse", true)
+		r:Set("lowBreathHideBar", false)
+		preview:Refresh()
+		r:Verdict(barBox:IsShown(), "vitals: Hide the game's breath bar off: the bar stays")
+		r:Set("lowBreathHideBar", true)
+		entry.Tab("health")
+		preview:SetMode("health")
+		-- Held as the page scrolls and let go: the page as long as before (run
+		-- qb077: 60 px shorter after). What's lowest on the page logged before,
+		-- held and after (Options.lua's ContentDepth reads the same objects).
+		local pin = preview.pin
+		local scroll = pin and pin.scroll
+		local content = scroll and scroll:GetScrollChild()
+		if content and ns.DevPinSettled then
+			local function Lowest()
+				local list = {}
+				local function Add(object, depth)
+					if object:IsShown() and not object.depthSkip then
+						local bottom = object:GetBottom()
+						if bottom then list[#list + 1] = { bottom, object, depth } end
+					end
+				end
+				for _, child in ipairs({ content:GetChildren() }) do
+					Add(child, 1)
+					if child:IsShown() and not child.depthSkip then
+						for _, each in ipairs({ child:GetChildren() }) do Add(each, 2) end
+						for _, each in ipairs({ child:GetRegions() }) do Add(each, 2) end
+					end
+				end
+				for _, each in ipairs({ content:GetRegions() }) do Add(each, 1) end
+				table.sort(list, function(a, b) return a[1] < b[1] end)
+				local top, said = content:GetTop() or 0, {}
+				for i = 1, math.min(4, #list) do
+					local object = list[i][2]
+					local text = object.GetText and object:GetText()
+					said[i] = ("%s%s%s %.1f deep (depth %d)"):format(object:GetObjectType(),
+						object == preview and " (the preview)" or object == preview.stackSpot and " (its spot)" or "",
+						type(text) == "string" and (" %q"):format(text:sub(1, 24)) or "", top - list[i][1], list[i][3])
+				end
+				local spot = preview.stackSpot
+				return ("content %s tall, the preview %s, its spot %s; lowest: %s"):format(tostring(content:GetHeight()),
+					tostring(preview:GetHeight()), tostring(spot and spot:GetHeight()), table.concat(said, ", "))
+			end
+			scroll:SetVerticalScroll(0)
+			ns.DevPinSettled(r)
+			local before = scroll:GetVerticalScrollRange() or 0
+			r:Log("vitals scroll before (range " .. ("%.2f"):format(before) .. "): " .. Lowest())
+			scroll:SetVerticalScroll(math.min(before, 500))
+			ns.DevPinSettled(r)
+			r:Log(("vitals scroll held (on %s, range %.2f): %s"):format(tostring(pin.on), scroll:GetVerticalScrollRange() or 0,
+				Lowest()))
+			scroll:SetVerticalScroll(0)
+			ns.DevPinSettled(r)
+			local after = scroll:GetVerticalScrollRange() or 0
+			r:Log("vitals scroll after (range " .. ("%.2f"):format(after) .. "): " .. Lowest())
+			r:Verdict(math.abs(after - before) <= 1, ("vitals: held and let go, the page as long as before (range %.2f, %.2f before)")
+				:format(after, before))
+		end
+	end,
+	Lit = function(preview, id) return preview:LitPart((id == "flash" or id == "bbar") and "bar" or "screen") end,
+	After = function(_, entry) entry.Tab("health") end,
+}
+-- ==== END VITALS ====
+
+-- ==== ROLL ====
+-- Roll Vision (RollWindow.lua's ns.MakeRollVisionPreview): four made-up
+-- drops, the Party/Dungeon tab's five (Thrall, you, Jaina, Varian, Tyrande;
+-- picks 0.6 s apart from 0.6, the roll at 6.5): Uncommon (you Need), Rare
+-- (Thrall Need, you Greed, Jaina Need off spec, Varian Greed, Tyrande
+-- Transmog), Epic (one you can't use, you're not on it), Legendary (you and
+-- Varian Need; you roll 94 to his 87). Each card's call is the window's own
+-- (NewDropCall, Panels, FillCard) with the page's settings: checked here
+-- against what those rules say for that scene.
+VP.roll = {
+	page = "Roll Vision",
+	settings = { rollMaxPanels = 4, rollShowSelf = true, rollAlwaysNeed = true, rollFooterParty = false,
+		rollShowPartyUncommon = "off", rollShowPartyRare = "all", rollShowPartyEpic = "all", rollShowPartyLegendary = "all",
+		rollUsablePartyEpic = false, rollUsablePartyRare = false, rollUsablePartyLegendary = false,
+		rollBestPartyRare = true, rollBestPartyLegendary = false, rollMaxPartyRare = 5, rollMaxPartyLegendary = 5,
+		rollShowRaidRare = "all", rollBestRaidRare = false, rollMaxRaidRare = 3, rollUsableRaidRare = false },
+	points = {
+		{ "Rare", "Rare", mode = "Party" },
+		{ "Epic", "Epic", mode = "Party" },
+		{ "panels", "Items shown at once" },
+		{ "self", "Always show your roll" },
+	},
+	Rules = function(r, preview)
+		local you = preview:You()
+		local function At(t, set)
+			for key, value in pairs(set or {}) do r:Set(key, value) end
+			preview:SetTime(t)
+		end
+		local function Rows(row, name)
+			local card = preview:Drop(row)
+			return preview:Listed(card, name)
+		end
+		preview:SetMode("Party")
+		local _, _, quality = preview:Drop("Legendary")
+		r:Verdict(quality == 5, ("roll: the window reads the made-up Legendary as quality 5, got %s"):format(tostring(quality)))
+		-- Show Off: no card; Always show rolls I need: once you've needed it (1.3 s), it has one.
+		At(5, { rollAlwaysNeed = false })
+		local card, call = preview:Drop("Uncommon")
+		r:Verdict(card == nil and call == "off", ("roll: Uncommon on Off: no card, got %s (%s), wanted none (off)"):format(tostring(card ~= nil), tostring(call)))
+		At(5, { rollAlwaysNeed = true })
+		card, call = preview:Drop("Uncommon")
+		r:Verdict(card ~= nil, ("roll: Uncommon on Off, you needed it, Always show rolls I need: a card, got %s (%s)"):format(tostring(card ~= nil), tostring(call)))
+		At(1)
+		card, call = preview:Drop("Uncommon")
+		r:Verdict(card == nil and call == "off", ("roll: Uncommon before you pick: no card, got %s (%s)"):format(tostring(card ~= nil), tostring(call)))
+		-- Winner: none while it's rolled on, then just the winner (you, 94).
+		At(5, { rollAlwaysNeed = false, rollShowPartyLegendary = "winner" })
+		card, call = preview:Drop("Legendary")
+		r:Verdict(card == nil and call == "wait", ("roll: Legendary on Winner while rolling: none, got %s (%s), wanted none (wait)"):format(tostring(card ~= nil), tostring(call)))
+		At(7)
+		local n, found = Rows("Legendary", you)
+		r:Verdict(preview:Drop("Legendary") ~= nil and n == 1 and found, ("roll: Legendary on Winner once won: one row, yours, got %d rows (you %s)"):format(n, tostring(found)))
+		At(5, { rollAlwaysNeed = true })
+		r:Verdict(preview:Drop("Legendary") ~= nil, "roll: Legendary on Winner but you needed it, Always show rolls I need: a card while rolling")
+		At(5, { rollShowPartyLegendary = "all" })
+		-- Usable: the Epic you can't use (not yours to pick on) goes.
+		At(5, { rollUsablePartyEpic = true })
+		card, call = preview:Drop("Epic")
+		r:Verdict(card == nil and call == "unusable", ("roll: Epic you can't use, Usable on: none, got %s (%s)"):format(tostring(card ~= nil), tostring(call)))
+		At(5, { rollUsablePartyEpic = false })
+		r:Verdict(preview:Drop("Epic") ~= nil, "roll: Epic you can't use, Usable off: a card")
+		-- Hide Uncounted: Thrall's Need is best; Jaina's off spec Need, the greeds and transmog only counted.
+		n, found = Rows("Rare", you)
+		r:Verdict(n == 2 and found, ("roll: Rare, Hide Uncounted + Always show your roll: Thrall and you, got %d rows (you %s)"):format(n, tostring(found)))
+		At(5, { rollShowSelf = false })
+		n, found = Rows("Rare", you)
+		r:Verdict(n == 1 and not found, ("roll: Rare, Hide Uncounted alone: Thrall only, got %d rows (you %s)"):format(n, tostring(found)))
+		At(5, { rollBestPartyRare = false })
+		n = Rows("Rare")
+		r:Verdict(n == 5, ("roll: Rare, Hide Uncounted off: all five, got %d"):format(n))
+		-- Max Players 2: you (4th or 5th by pick) only with Always show your roll.
+		At(5, { rollMaxPartyRare = 2 })
+		n, found = Rows("Rare", you)
+		r:Verdict(n == 2 and not found, ("roll: Rare, Max 2: two rows, not you, got %d (you %s)"):format(n, tostring(found)))
+		At(5, { rollShowSelf = true })
+		n, found = Rows("Rare", you)
+		r:Verdict(n == 3 and found, ("roll: Rare, Max 2 + Always show your roll: three rows with you, got %d (you %s)"):format(n, tostring(found)))
+		-- The lines under the players (Party/Dungeon's tick): "and N more".
+		At(5, { rollFooterParty = true })
+		card = preview:Drop("Rare")
+		r:Verdict(card and card.passed:IsShown(), ("roll: Rare cut, Show selected count Party on: lines under, got %s"):format(tostring(card and card.passed:GetText())))
+		At(5, { rollFooterParty = false })
+		card = preview:Drop("Rare")
+		r:Verdict(card and not card.passed:IsShown(), "roll: Rare cut, Show selected count Party off: no lines under")
+		-- Items shown at once.
+		At(5, { rollMaxPanels = 2 })
+		r:Verdict(preview:Shown() == 2, ("roll: Items shown at once 2: two cards, got %d"):format(preview:Shown()))
+		At(5, { rollMaxPanels = 4 })
+		r:Verdict(preview:Shown() == 4, ("roll: Items shown at once 4, every drop wanted: four cards, got %d"):format(preview:Shown()))
+		-- The cards go LINGER (3 s) after the roll.
+		At(10)
+		r:Verdict(preview:Shown() == 0, ("roll: 3.5 s after the roll: no cards, got %d"):format(preview:Shown()))
+		-- Raid's tab: its own row (Max 3 of eight).
+		preview:SetMode("Raid")
+		At(6, { rollShowSelf = false })
+		n = Rows("Rare")
+		r:Verdict(n == 3, ("roll: Raid tab, Rare Max 3, eight players: three rows, got %d"):format(n))
+		r:Set("rollShowSelf", true)
+		preview:SetMode("Party")
+		At(5)
+		preview:ForcePoint("Rare")
+		r:Verdict(preview:Lit(), "roll: pointing at Rare lights its card")
+		preview:ForcePoint(nil)
+	end,
+	Lit = function(preview) return preview:Lit() end,
+}
+-- ==== END ROLL ====
+
+-- ==== QUEST ====
+-- Quest Vision (QuestMobs.lua's ns.MakeQuestVisionPreview): each tick set by
+-- hand, the scene checked against the Vision's own answers (ns.QuestMobsShow,
+-- ns.QuestVisionSetting, ns.OwnSoftIconShows, ns.TalkWindowPlace), the
+-- mark's spot as PlateParts' RefreshQuestIcon picks it (left of the bar, left
+-- of a name shown alone, else alone), the crate's light by QuestGlow's times.
+local function QuestCase(r, preview, label, ticks, want)
+	for key, value in pairs(ticks) do r:Set(key, value) end
+	preview:Refresh()
+	preview:SetScene(1)
+	local s = preview:State()
+	for _, unit in ipairs({ "farmer", "boar" }) do
+		local got = s[unit]
+		r:Verdict(got.plate == want.plate and got.name == want.name and got.mark == want.mark,
+			("quest %s, %s: plate %s name %s mark %s (wanted %s %s %s)"):format(label, unit, tostring(got.plate),
+				tostring(got.name), tostring(got.mark), tostring(want.plate), tostring(want.name), tostring(want.mark)))
+	end
+	-- (And as the real calls say: the plate by Nameplate, the name by Nameplate or Name.)
+	local up = ns.Setting("questVision") and ns.db.handlePlates
+	r:Verdict(s.boar.plate == (up and ns.QuestMobsShow("plate") or false)
+		and s.boar.name == (up and (ns.QuestMobsShow("plate") or ns.QuestMobsShow("name")) or false),
+		("quest %s: the boar's plate and name as ns.QuestMobsShow says"):format(label))
+end
+VP.quest = {
+	page = "Quest Vision",
+	settings = { questVision = true, handlePlates = true, questMobsMark = true, questMobsPlate = false,
+		questMobsName = false, targetQuestIcon = true, plateAlwaysPartQuestIcon = false, questObjectGlow = true,
+		hideObjectIcons = false, questTalk = true, questTalkPadGame = true, questTalkPlace = "head" },
+	points = {
+		{ "shows", "Quest mark (!)" },
+		{ "markicon", "Enemy" },
+		{ "glow", "Glow on quest objects", Before = function(preview) preview:SetScene(1) end },
+		{ "talk", "Custom dialogue frames", Before = function(preview) preview:SetScene(7) end },
+	},
+	Rules = function(r, preview)
+		local off = { questMobsMark = false, questMobsPlate = false, questMobsName = false, plateAlwaysPartQuestIcon = false }
+		-- The mark alone: where the plate is, no plate, no name.
+		QuestCase(r, preview, "mark alone", { questMobsMark = true }, { plate = false, name = false, mark = "alone" })
+		-- With the plate: left of its bar.
+		QuestCase(r, preview, "mark + plate", { questMobsPlate = true }, { plate = true, name = true, mark = "bar" })
+		-- With the name alone: left of the name.
+		QuestCase(r, preview, "mark + name", { questMobsPlate = false, questMobsName = true },
+			{ plate = false, name = true, mark = "name" })
+		-- No Quest mark: the Quest Icon row's ! only beside a name or plate shown.
+		QuestCase(r, preview, "name + icon row", { questMobsMark = false, plateAlwaysPartQuestIcon = true },
+			{ plate = false, name = true, mark = "name" })
+		QuestCase(r, preview, "icon row alone", { questMobsName = false }, { plate = false, name = false, mark = nil })
+		QuestCase(r, preview, "plate, no icon", { questMobsPlate = true, plateAlwaysPartQuestIcon = false },
+			{ plate = true, name = true, mark = nil })
+		-- The Nameplates page off: none of it on plates.
+		QuestCase(r, preview, "Nameplates off", { handlePlates = false, questMobsMark = true },
+			{ plate = false, name = false, mark = nil })
+		r:Set("handlePlates", true)
+		-- The target frame's icon: your target (the boar) is a quest mob.
+		for _, on in ipairs({ true, false }) do
+			r:Set("targetQuestIcon", on)
+			preview:Refresh()
+			preview:SetScene(1)
+			r:Verdict(preview:State().targetIcon == (ns.QuestVisionSetting("targetQuestIcon") and true or false)
+				and preview:State().targetIcon == on, "quest: the target frame's icon with Unit frame " .. tostring(on))
+		end
+		-- The crate's glow: lit, fading, gone with its mark staying; off: nothing.
+		r:Set("questObjectGlow", true)
+		preview:Refresh()
+		local lightTime, lightFade = ns.QUEST_GLOW_LIGHT_TIME, ns.QUEST_GLOW_LIGHT_FADE
+		r:Log(("quest: QuestGlow's light %s s, fade %s s"):format(tostring(lightTime), tostring(lightFade)))
+		for _, at in ipairs({ { 1, 1 }, { lightTime + lightFade / 2, 0.5 }, { lightTime + lightFade + 0.5, 0 } }) do
+			preview:SetScene(at[1])
+			local s = preview:State()
+			r:Verdict(math.abs(s.light - at[2]) < 0.02 and s.glowMark == true,
+				("quest: the crate at %.1f s: light %.2f (wanted %.2f), mark %s"):format(at[1], s.light, at[2], tostring(s.glowMark)))
+		end
+		r:Set("questObjectGlow", false)
+		preview:Refresh()
+		preview:SetScene(1)
+		r:Verdict(preview:State().light == 0 and not preview:State().glowMark, "quest: glow off, the crate gets nothing")
+		r:Set("questObjectGlow", true)
+		-- The game's icon over the object: as your own settings show it, gone with Hide object icons.
+		for _, hide in ipairs({ false, true }) do
+			r:Set("hideObjectIcons", hide)
+			preview:Refresh()
+			preview:SetScene(1)
+			local want = GetCVar("SoftTargetIconGameObject") ~= nil and ns.OwnSoftIconShows(true) and true or false
+			r:Verdict(preview:State().gear == want and not (hide and want),
+				("quest: the game's object icon with Hide object icons %s: %s (wanted %s)"):format(tostring(hide),
+					tostring(preview:State().gear), tostring(want)))
+		end
+		-- The talk: ours at its Bubble position, or the game's window where Quest talk puts it.
+		for _, case in ipairs({ { true, "head" }, { true, "opposite" }, { true, "fixed" }, { false, "opposite" }, { false, "head" } }) do
+			r:Set("questTalk", case[1])
+			r:Set("questTalkPlace", case[2])
+			preview:Refresh()
+			preview:SetScene(preview.talkAt + 1)
+			local s = preview:State()
+			local mode = case[1] and "ours" or "game"
+			local spot = case[1] and case[2] or (ns.TalkWindowPlace() or "fixed")
+			r:Verdict(s.talk == mode and s.talkSpot == spot,
+				("quest: talk %s, place %s: %s at %s (wanted %s at %s)"):format(tostring(case[1]), case[2], tostring(s.talk),
+					tostring(s.talkSpot), mode, spot))
+		end
+		-- Quest Vision off: nothing of it.
+		r:Set("questVision", false)
+		preview:Refresh()
+		preview:SetScene(1)
+		local s = preview:State()
+		r:Verdict(not s.boar.mark and not s.farmer.mark and not s.targetIcon and not s.glowMark and s.light == 0,
+			"quest: Quest Vision off, nothing of it shows")
+		-- Back as the points want them.
+		for key in pairs(off) do r:Set(key, false) end
+		r:Set("questVision", true)
+		r:Set("questMobsMark", true)
+		r:Set("targetQuestIcon", true)
+		r:Set("questTalk", true)
+		r:Set("questTalkPlace", "head")
+		preview:Refresh()
+		preview:SetScene(1)
+	end,
+	Lit = function(preview, id)
+		local parts = preview.parts
+		if id == "shows" then return parts.farmer.lit.on and parts.boar.lit.on end
+		if id == "markicon" or id == "icon" then return parts.farmer.markLit.on or parts.boar.markLit.on end
+		if id == "glow" or id == "objicons" then return parts.crateLit.on end
+		if id == "talk" or id == "place" then return parts.talkLit.on end
+	end,
+}
+-- ==== END QUEST ====
+
+-- ==== RANGE ====
+-- Range Vision (dev only; RangeLooks.lua's ns.MakeRangeVisionPreview): the
+-- walk sought to its moments (3 steps out, just come in, in range, just gone
+-- out, a friend), each When checked on Under you's row against what it means,
+-- and the When function itself (RangeHint.lua's ns.RangeWhenShows, the live
+-- CheckPlace's) asked straight. The master gate: on the friend nothing fires,
+-- no plate look, no click. Range Vision off: nothing.
+VP.range = {
+	page = "Range Vision",
+	settings = { handleRangeHint = true, rangeLookYou = "trail:chevrons", rangeLookPlate = "brackets",
+		rangeLookEdge = "vignette", rangeLookCamera = "none", rangeLookClick = "tracer", rangeLookClickRing = false,
+		rangePlaceWhenYou = "out", rangePlaceWhenPlate = "out", rangePlaceWhenEdge = "leave",
+		rangePlaceWhenCamera = "in", rangePlaceWhenSelf = "out" },
+	points = { { "You", "Under you" }, { "Plate", "Nameplate" }, { "Edge", "Screen edge" }, { "Click", "Click" } },
+	Rules = function(r, preview)
+		local at = preview.walkAt
+		-- The When function itself: coming in held ns.RANGE_ARRIVE_HOLD s, then gone; a friend never.
+		local hold = ns.RANGE_ARRIVE_HOLD
+		local pl = { wasIn = nil, heldUntil = 0 }
+		ns.RangeWhenShows(pl, "arrive", false, true, true, "out of range", false, 2, 0)
+		local inNow = ns.RangeWhenShows(pl, "arrive", false, true, false, "in range", true, 0, 0.1)
+		local later = ns.RangeWhenShows(pl, "arrive", false, true, false, "in range", true, 0, 0.1 + hold + 0.1)
+		local friend = ns.RangeWhenShows(pl, "in", false, false, false, "not an enemy", nil, 0, 5)
+		r:Verdict(inNow == true and later == false and friend == false,
+			("range: ns.RangeWhenShows: coming in %s, %.1f s on %s, a friend %s (wanted true, false, false)")
+				:format(tostring(inNow), hold + 0.1, tostring(later), tostring(friend)))
+		-- Each When on Under you's row, at each moment of the walk.
+		local MOMENTS = { "out", "arrive", "inside", "left", "friend" }
+		local WANT = { -- [when] = shown at out, arrive, inside, left, friend
+			out = { true, false, false, true, false }, ["in"] = { false, true, true, false, false },
+			arrive = { false, true, false, false, false }, leave = { false, false, false, true, false },
+		}
+		for _, when in ipairs({ "out", "in", "arrive", "leave" }) do
+			r:Set("rangePlaceWhenYou", when)
+			preview:Refresh()
+			for i, moment in ipairs(MOMENTS) do
+				preview:Seek(at[moment])
+				local steps, isFriend, foe = preview:Walk()
+				local got = preview.whenOf.You.show
+				r:Verdict(got == WANT[when][i], ("range: When %s, %s (%d steps out, friend %s, foe %s): shown %s, wanted %s")
+					:format(when, moment, steps, tostring(isFriend), tostring(foe), tostring(got), tostring(WANT[when][i])))
+			end
+		end
+		r:Set("rangePlaceWhenYou", "out")
+		preview:Refresh()
+		-- The plate's look on the enemy out of range; nothing of it on the friend, no click either.
+		preview:Seek(at.out)
+		r:Verdict(preview.rig.plate:IsShown(), "range: the plate's brackets show on the enemy, out of range")
+		preview:Seek(at.friend)
+		local any = false
+		for _, each in pairs(preview.whenOf) do any = any or each.show end
+		r:Verdict(not any and not preview.rig.plate:IsShown() and preview.rig.click == nil,
+			("range: a friend targeted: nothing fires (any shown %s, plate %s, click %s)"):format(tostring(any),
+				tostring(preview.rig.plate:IsShown()), tostring(preview.rig.click ~= nil)))
+		-- Range Vision off: nothing anywhere.
+		r:Set("handleRangeHint", false)
+		preview:Refresh()
+		preview:Seek(at.out)
+		any = false
+		for _, each in pairs(preview.whenOf) do any = any or each.show end
+		r:Verdict(not any, "range: Range Vision off, nothing shows")
+		r:Set("handleRangeHint", true)
+		preview:Refresh()
+		preview:Seek(at.out)
+	end,
+	Lit = function(preview, id) return preview.outline[id] ~= nil and preview.outline[id].on == true end,
+}
+-- ==== END RANGE ====
+
+-- ==== EMOTE ====
+-- Emote Vision (EmoteVision.lua's ns.MakeEmoteVisionPreview): its own card,
+-- laid out by the real card's ns.EmoteVisionLay, for each moment's sample.
+-- Checked against the real rules: the buttons are the moment's saved list
+-- in order (EmotesFor: none twice, at most six, Same back the one they did,
+-- as ns.EmoteVisionEmotes lists them), a moment switched off greyed and
+-- skipped by the cycle, each card held How long it stays then fading out.
+VP.emote = {
+	page = "Emote Vision",
+	settings = { emoteVisionRes = true, emoteVisionEmote = true, emoteVisionTrade = true, emoteVisionHold = 10,
+		emoteVisionResEmotes = "THANK,KNEEL,CHEER", emoteVisionEmoteEmotes = "SAME,WAVE,SMILE",
+		emoteVisionTradeEmotes = "THANK,BOW", emoteVisionLook = "classic" },
+	points = {
+		{ "Res", "You're brought back to life" },
+		{ "Emote", "Someone emotes at you" },
+		{ "Trade", "A trade goes through" },
+	},
+	Rules = function(r, preview)
+		-- On screen, not just laid out (run qb077: every rule passed, the stage
+		-- empty in both shots): the card shown, its alpha, inside the stage, and
+		-- over the preview's own backdrop (level, strata); each fact logged.
+		local function OnScreen(label, wantAlpha)
+			local card, holder, stage = preview:Card(), preview:Holder(), preview.stage
+			local function Rect(f)
+				local s, l, b, w, h = f:GetEffectiveScale(), f:GetRect()
+				if not (l and w) then return nil end
+				return l * s, (l + w) * s, b * s, (b + h) * s
+			end
+			r:Fields("emote " .. label, {
+				preview = function() return ("level %d %s alpha %.2f"):format(preview:GetFrameLevel(), preview:GetFrameStrata(),
+					preview:GetEffectiveAlpha()) end,
+				holder = function() return ("level %d %s shown %s visible %s alpha %.2f"):format(holder:GetFrameLevel(),
+					holder:GetFrameStrata(), tostring(holder:IsShown()), tostring(holder:IsVisible()), holder:GetEffectiveAlpha()) end,
+				card = function() return ("level %d %s shown %s visible %s alpha %.2f scale %.2f size %dx%d"):format(
+					card:GetFrameLevel(), card:GetFrameStrata(), tostring(card:IsShown()), tostring(card:IsVisible()),
+					card:GetEffectiveAlpha(), card:GetScale(), card:GetWidth(), card:GetHeight()) end,
+				rects = function()
+					local cl, cr, cb, ct = Rect(card)
+					local sl, sr, sb, st = Rect(stage)
+					local hl, hr, hb, ht = Rect(holder)
+					return ("card %s-%s x %s-%s, holder %s-%s x %s-%s, stage %s-%s x %s-%s"):format(tostring(cl), tostring(cr),
+						tostring(cb), tostring(ct), tostring(hl), tostring(hr), tostring(hb), tostring(ht), tostring(sl), tostring(sr),
+						tostring(sb), tostring(st))
+				end,
+				-- (Run qcab2: the card shown, sized, with no rect, after it was set
+				-- on the holder's middle: each one's points, by name.)
+				points = function()
+					local function Points(f, what)
+						local out = {}
+						for i = 1, f:GetNumPoints() do
+							local point, rel, relPoint, x, y = f:GetPoint(i)
+							local name = rel == holder and "holder" or rel == preview and "preview" or rel == stage and "stage"
+								or rel == card and "card" or (rel and rel.GetName and rel:GetName()) or tostring(rel)
+							out[#out + 1] = ("%s->%s.%s(%.0f,%.0f)"):format(tostring(point), tostring(name), tostring(relPoint),
+								x or 0, y or 0)
+						end
+						return what .. " " .. f:GetNumPoints() .. ": " .. table.concat(out, " ")
+					end
+					return Points(card, "card") .. "; " .. Points(holder, "holder") .. "; parents card "
+						.. tostring(card:GetParent() == holder and "holder" or card:GetParent()) .. ", holder "
+						.. tostring(holder:GetParent() == stage and "stage" or holder:GetParent()) .. "; guard fired "
+						.. tostring(preview.emoteGuard or 0)
+				end,
+			})
+			r:Verdict(card:IsVisible() and holder:IsVisible(), ("emote %s: the card shown (card %s, holder %s)"):format(label,
+				tostring(card:IsVisible()), tostring(holder:IsVisible())))
+			local alpha = card:GetEffectiveAlpha()
+			r:Verdict(alpha > wantAlpha, ("emote %s: the card's alpha %.2f (over %.2f wanted)"):format(label, alpha, wantAlpha))
+			local cl, cr, cb, ct = Rect(card)
+			local sl, sr, sb, st = Rect(stage)
+			r:Verdict(cl and sl and cl >= sl - 1 and cr <= sr + 1 and cb >= sb - 1 and ct <= st + 1 and cr - cl > 20,
+				("emote %s: the card inside the stage, not a sliver (card %s-%s x %s-%s, stage %s-%s x %s-%s)"):format(label,
+				tostring(cl), tostring(cr), tostring(cb), tostring(ct), tostring(sl), tostring(sr), tostring(sb), tostring(st)))
+			r:Verdict(holder:GetFrameStrata() == preview:GetFrameStrata() and holder:GetFrameLevel() > preview:GetFrameLevel()
+				and card:GetFrameLevel() > preview:GetFrameLevel(), ("emote %s: drawn over the preview's backdrop (levels: preview %d, holder %d, card %d; strata %s, %s)")
+				:format(label, preview:GetFrameLevel(), holder:GetFrameLevel(), card:GetFrameLevel(), preview:GetFrameStrata(),
+				holder:GetFrameStrata()))
+		end
+		preview:Pause(true)
+		preview:ForcePoint(nil)
+		preview:Refresh()
+		OnScreen("cycling, paused", 0.5)
+		preview:ForcePoint("Res")
+		r:Sleep(0.25)
+		OnScreen("Res pointed at", 0.5)
+		r:Shot("emote: Res pointed at, its card", { behind = SettingsPanel })
+		preview:ForcePoint(nil)
+		local function Tokens(id)
+			preview:ForcePoint(id)
+			local _, buttons = preview:Card()
+			local list = {}
+			for i, button in ipairs(buttons or {}) do list[i] = tostring(button.token) end
+			return table.concat(list, ",")
+		end
+		local function Set(key, value)
+			r:Set(key, value)
+			preview:Refresh()
+		end
+		Set("emoteVisionResEmotes", "BOW,THANK,CHEER,WAVE")
+		local got = Tokens("Res")
+		r:Verdict(got == "BOW,THANK,CHEER,WAVE" and got == table.concat(ns.EmoteVisionEmotes("Res"), ","),
+			("emote: Res's buttons in its saved order: %s, wanted BOW,THANK,CHEER,WAVE (the real list: %s)")
+				:format(got, table.concat(ns.EmoteVisionEmotes("Res"), ",")))
+		Set("emoteVisionResEmotes", "BOW,THANK,CHEER,WAVE,SMILE,HUG,KNEEL")
+		got = Tokens("Res")
+		r:Verdict(got == "BOW,THANK,CHEER,WAVE,SMILE,HUG", ("emote: seven saved, six buttons at most: %s"):format(got))
+		Set("emoteVisionResEmotes", "BOW,BOW,THANK")
+		got = Tokens("Res")
+		r:Verdict(got == "BOW,THANK", ("emote: none twice: %s, wanted BOW,THANK"):format(got))
+		Set("emoteVisionEmoteEmotes", "SAME,SMILE")
+		got = Tokens("Emote")
+		r:Verdict(got == "WAVE,SMILE", ("emote: Same back is the one they did (Pip waves): %s, wanted WAVE,SMILE"):format(got))
+		-- Off: greyed when pointed at, never in the cycle.
+		Set("emoteVisionRes", false)
+		preview:ForcePoint("Res")
+		local card = preview:Card()
+		r:Verdict(preview.shownOff and card:GetAlpha() < 0.5, ("emote: Res off, pointed at: greyed, alpha %.2f"):format(card:GetAlpha()))
+		preview:ForcePoint(nil)
+		local seenRes, seen = false, {}
+		for _ = 1, 40 do
+			local id = preview:Advance()
+			if id == "Res" then seenRes = true end
+			seen[#seen + 1] = tostring(id)
+		end
+		r:Verdict(not seenRes, "emote: Res off: not in the cycle (" .. table.concat(seen, " ", 1, math.min(#seen, 20)) .. ")")
+		Set("emoteVisionRes", true)
+		-- How long it stays 2 s: the same card at 1.5 s, the next once it's held 2 s and faded out (0.4 s).
+		Set("emoteVisionHold", 2)
+		local first = preview:Advance()
+		preview:Refresh()
+		for _ = 1, 15 do preview:Step(0.1) end
+		preview:Refresh()
+		local at15 = preview.shownId
+		for _ = 1, 15 do preview:Step(0.1) end
+		preview:Refresh()
+		r:Verdict(at15 == first and preview.shownId ~= first, ("emote: Hold 2 s: %s at 1.5 s (wanted %s), %s at 3 s (wanted the next)")
+			:format(tostring(at15), tostring(first), tostring(preview.shownId)))
+		Set("emoteVisionHold", 10)
+	end,
+	Lit = function(preview) return preview:Lit() end,
+}
+-- ==== END EMOTE ====
+
+-- ==== DAMAGE ====
+-- Damage Vision (DamageVision.lua's ns.MakeDamageVisionPreview, the dev
+-- copy's page): a copy of the display drawn by the real Draw for made-up
+-- fights of five (you, Mage, Rogue, Hunter, Priest), set by hand here. Checked
+-- against the real rules: your place (#2 of 5, #2, none), the gap bar's full
+-- the one ahead, the crown at #1, Count from's session (SessionType), Boss
+-- fights only and Stays after a fight (Allowed), the ladder's rows (FillRows:
+-- you in the last row with your place when further down).
+VP.damage = {
+	page = "Damage Vision",
+	settings = { damageVisionStyle = "gap", damageVisionPlace = true, damageVisionPlaceOf = true, damageVisionHold = 5,
+		damageVisionDuring = "all", damageVisionFrom = "boss", damageVisionLadderRows = 3,
+		damageVisionLadderNames = false, damageVisionLook = true, damageVisionCrown = true },
+	points = {
+		{ "hold", "Stays after a fight" },
+		{ "place", "Show:" },
+	},
+	Rules = function(r, preview)
+		local copy = preview:Copy()
+		local L = ns.L
+		local behind = { 900, 1000, 500, 400, 100 } -- (you #2, Mage ahead)
+		local ahead = { 1200, 1000, 500, 400, 100 } -- (you #1)
+		local function Fight(totals, fighting, boss, since)
+			preview:Refresh()
+			preview:SetFight(totals, fighting, boss, since)
+		end
+		local function Max(bar) local _, max = bar:GetMinMaxValues() return max end
+		-- Your place, out of how many; the gap bar full at the one ahead (the run's: x3, Count from boss, not a boss).
+		Fight(behind, true, false)
+		r:Verdict(copy.place:GetText() == L["#%d of %d"]:format(2, 5) and copy.place:IsShown(),
+			("damage: #2 of 5, got %q"):format(tostring(copy.place:GetText())))
+		r:Verdict(preview:Counted() == "run" and Max(copy.gap) == 3000, ("damage: Count from boss, not a boss: the run's, gap full at 3000, got %s, %s")
+			:format(preview:Counted(), tostring(Max(copy.gap))))
+		r:Set("damageVisionPlaceOf", false)
+		Fight(behind, true, false)
+		r:Verdict(copy.place:GetText() == "#2", ("damage: Out of how many off: #2, got %q"):format(tostring(copy.place:GetText())))
+		r:Set("damageVisionPlace", false)
+		Fight(behind, true, false)
+		r:Verdict(not copy.place:IsShown(), "damage: Your place off: no place shown")
+		r:Set("damageVisionPlace", true)
+		r:Set("damageVisionPlaceOf", true)
+		-- You lead: #1, the crown, the bar full at yours.
+		Fight(ahead, true, false)
+		r:Verdict(copy.place:GetText() == L["#%d of %d"]:format(1, 5) and copy.crown:IsShown() and Max(copy.gap) == 3600,
+			("damage: leading: %q, crown %s, gap full %s (wanted #1 of 5, shown, 3600)")
+				:format(tostring(copy.place:GetText()), tostring(copy.crown:IsShown()), tostring(Max(copy.gap))))
+		-- Count from: each fight's; a boss's own, during and after it.
+		r:Set("damageVisionFrom", "fight")
+		Fight(ahead, true, false)
+		r:Verdict(preview:Counted() == "fight" and Max(copy.gap) == 1200, ("damage: Each fight: this fight's, got %s, %s")
+			:format(preview:Counted(), tostring(Max(copy.gap))))
+		r:Set("damageVisionFrom", "boss")
+		Fight(ahead, true, true)
+		local during = preview:Counted()
+		Fight(ahead, false, true, 1)
+		r:Verdict(during == "fight" and preview:Counted() == "fight", ("damage: This boss only, a boss: its own during (%s) and after (%s)")
+			:format(during, preview:Counted()))
+		r:Set("damageVisionFrom", "run")
+		Fight(ahead, true, true)
+		r:Verdict(preview:Counted() == "run", "damage: The whole run: the run's in a boss fight too")
+		r:Set("damageVisionFrom", "boss")
+		-- Boss fights only; Stays after a fight.
+		r:Set("damageVisionDuring", "boss")
+		Fight(behind, true, false)
+		local trash = preview:Wanted()
+		Fight(behind, true, true)
+		r:Verdict(not trash and preview:Wanted(), ("damage: Boss fights only: a fight %s, a boss %s (wanted no, yes)")
+			:format(tostring(trash), tostring(preview:Wanted())))
+		r:Set("damageVisionDuring", "all")
+		Fight(behind, false, false, 4)
+		local still = preview:Wanted()
+		Fight(behind, false, false, 6)
+		r:Verdict(still and not preview:Wanted(), ("damage: Stays 5 s: 4 s after %s, 6 s after %s (wanted yes, no)")
+			:format(tostring(still), tostring(preview:Wanted())))
+		-- The ladder: three rows, you 5th in the last with your place (no names).
+		r:Set("damageVisionStyle", "ladder")
+		Fight({ 100, 1000, 900, 800, 700 }, true, false)
+		local rows = copy.ladder.rows
+		r:Verdict(copy.ladder:IsShown() and rows[3]:IsShown() and not rows[4]:IsShown() and rows[3].name:GetText() == "5.",
+			("damage: ladder, Rows 3, you 5th: rows shown %s %s %s, last %q (wanted 5.)"):format(tostring(rows[2]:IsShown()),
+				tostring(rows[3]:IsShown()), tostring(rows[4]:IsShown()), tostring(rows[3].name:GetText())))
+		r:Set("damageVisionStyle", "race")
+		Fight(behind, true, false)
+		r:Verdict(copy.race:IsShown() and not copy.gap:IsShown(), "damage: Race track: the track, not the gap bar")
+		r:Set("damageVisionStyle", "gap")
+		Fight(behind, true, false)
+	end,
+	Lit = function(preview) return preview:Lit() end,
+}
+-- ==== END DAMAGE ====
+
+-- ==== DUEL ====
+-- Duel Vision (Effects.lua's ns.MakeDuelVisionPreview): Varian and Jaina's
+-- made-up duel, ShowOverlay's parts by their ticks. Varian polymorphed 4-7 s;
+-- instants: Varian 1.8, 3.0, 7.3 s, Jaina 2.6, 3.5, 6.0 s (each 4.5 s, the
+-- last 3); over at 8.6 s, Varian wins (Jaina flees every other round), the
+-- result 6 s, then the plates fade.
+VP.duel = {
+	page = "Duel Vision",
+	settings = { duelCC = true, duelInstants = true, duelInstantNames = true, duelHideOthers = true },
+	points = {
+		{ "cc", "Crowd control" },
+		{ "instants", "Instant spells" },
+		{ "names", "Spell names" },
+		{ "hide", "Hide other duels" },
+	},
+	Rules = function(r, preview)
+		local function At(t, set, fled)
+			for key, value in pairs(set or {}) do r:Set(key, value) end
+			preview:SetTime(t, fled)
+		end
+		local function Plate(i) return preview:Plate(i) end
+		At(1)
+		local badge1, _, cc1 = Plate(1)
+		local badge2 = Plate(2)
+		r:Verdict(badge1 == "class" and badge2 == "class" and not cc1, ("duel: 1 s in: class badges, no crowd control, got %s/%s cc %s"):format(tostring(badge1), tostring(badge2), tostring(cc1)))
+		-- Crowd control: with its tick, while held, never once it's over.
+		At(5, { duelCC = true })
+		_, _, cc1 = Plate(1)
+		local _, _, cc2 = Plate(2)
+		r:Verdict(cc1 and math.abs(cc1 - 2) < 0.05 and not cc2, ("duel: 5 s, Crowd control on: Varian's icon, 2 s left, none on Jaina, got %s / %s"):format(tostring(cc1), tostring(cc2)))
+		-- (Run qb077's shot: a dark square. Its icon set, the swipe over 2/3 of it, as the real one's.)
+		local art, ccShown, swipe = preview:CCArt(1)
+		r:Verdict(ccShown and art ~= nil, ("duel: the crowd control icon shown has its texture, got %s (swipe %s)"):format(tostring(art), tostring(swipe)))
+		At(5, { duelCC = false })
+		_, _, cc1 = Plate(1)
+		r:Verdict(not cc1, "duel: 5 s, Crowd control off: no icon")
+		r:Set("duelCC", true)
+		-- Instants: the last 3 used, each while its 4.5 s last; names with their tick.
+		At(3.2, { duelInstants = true, duelInstantNames = true })
+		local _, _, _, n1, name1 = Plate(1)
+		local _, _, _, n2 = Plate(2)
+		r:Verdict(n1 == 2 and n2 == 1 and name1, ("duel: 3.2 s: Varian 2 icons, Jaina 1, a name, got %d/%d name %s"):format(n1, n2, tostring(name1)))
+		At(7.5)
+		_, _, _, n1 = Plate(1)
+		_, _, _, n2 = Plate(2)
+		r:Verdict(n1 == 1 and n2 == 2, ("duel: 7.5 s: Varian 1 (3.0 s one just out), Jaina 2, got %d/%d"):format(n1, n2))
+		At(3.2, { duelInstantNames = false })
+		_, _, _, n1, name1 = Plate(1)
+		r:Verdict(n1 == 2 and not name1, ("duel: Spell names off: icons, no name, got %d name %s"):format(n1, tostring(name1)))
+		At(3.2, { duelInstants = false, duelInstantNames = true })
+		_, _, _, n1, name1 = Plate(1)
+		r:Verdict(n1 == 0 and not name1, ("duel: Instant spells off: no icons, no name, got %d name %s"):format(n1, tostring(name1)))
+		r:Set("duelInstants", true)
+		-- The end: crown and Won, cross and Lost (or Fled); no crowd control or instants.
+		At(9)
+		local b1, t1, c1, i1 = Plate(1)
+		local b2, t2, c2, i2 = Plate(2)
+		local L = ns.L
+		r:Verdict(b1 == "won" and t1 == L["Won"] and b2 == "lost" and t2 == L["Lost"] and not c1 and not c2 and i1 == 0 and i2 == 0,
+			("duel: over: Won / Lost, nothing else, got %s %s / %s %s, cc %s %s, instants %d %d"):format(tostring(b1), tostring(t1),
+				tostring(b2), tostring(t2), tostring(c1), tostring(c2), i1, i2))
+		At(9, nil, true)
+		b2, t2 = Plate(2)
+		r:Verdict(b2 == "fled" and t2 == L["Fled"], ("duel: fled: Jaina's Fled, got %s %s"):format(tostring(b2), tostring(t2)))
+		-- The result held 6 s, then the plates fade.
+		At(14)
+		local a14 = select(6, Plate(1))
+		At(16)
+		local a16 = select(6, Plate(1))
+		r:Verdict(a14 > 0.99 and a16 < a14, ("duel: plates held through the result (14 s %.2f), fading after (16 s %.2f)"):format(a14, a16))
+		At(5)
+	end,
+	Lit = function(preview, id) return preview:Lit(id) end,
+}
+-- ==== END DUEL ====
+
+local VP_ORDER = { "vitals", "roll", "quest", "range", "emote", "damage", "duel" }
+local vpKeys = {}
+do
+	local seen = {}
+	for _, id in ipairs(VP_ORDER) do
+		for key in pairs(VP[id] and VP[id].settings or {}) do
+			if not seen[key] then seen[key] = true vpKeys[#vpKeys + 1] = key end
+		end
+	end
+	for _, key in ipairs({ "stylePreviewOut" }) do
+		if not seen[key] then seen[key] = true vpKeys[#vpKeys + 1] = key end
+	end
+	table.sort(vpKeys)
+end
+
+-- The page's canvas (Options.lua's CreateScrollPage: .scroll and .content).
+local function VpCanvas(preview)
+	local each = preview
+	while each and not (each.scroll and each.content) do each = each:GetParent() end
+	return each
+end
+-- The page open on the preview's tab, settled, scrolled to its top, paused.
+local function VpOpened(r, id)
+	local entry = ns.visionPreviews and ns.visionPreviews[id]
+	if not (entry and entry.preview and entry.preview:IsVisible()) then
+		r:Set("stylePreviewOut", nil) -- (popped out, it's off the page)
+		for key, value in pairs(VP[id] and VP[id].settings or {}) do r:Set(key, value) end
+		ns.TestKit.CloseSettings()
+		local spec = VP[id] or {}
+		ns.OpenOptions(spec.page or (entry and entry.page) or id)
+		r:Sleep(1)
+		entry = ns.visionPreviews and ns.visionPreviews[id]
+	end
+	if not (entry and entry.preview) then return nil end
+	if entry.Main then entry.Main() end
+	r:Sleep(0.3)
+	local canvas = VpCanvas(entry.preview)
+	if canvas and canvas.scroll then canvas.scroll:SetVerticalScroll(0) end
+	r:Sleep(0.2)
+	return entry, canvas
+end
+-- A row's words (its own and its children's, one level down).
+local function VpLabel(row)
+	local words = {}
+	local function Regions(frame)
+		for _, region in ipairs({ frame:GetRegions() }) do
+			if region.GetText and region:IsVisible() then
+				local text = region:GetText()
+				if type(text) == "string" and text ~= "" then words[#words + 1] = text end
+			end
+		end
+	end
+	if row.GetText and row:GetText() then words[#words + 1] = row:GetText() end
+	Regions(row)
+	for _, child in ipairs({ row:GetChildren() }) do Regions(child) end
+	return table.concat(words, " | ")
+end
+
+local function VpStep(r, id)
+	local spec = VP[id]
+	if not spec then return r:Fail(id .. ": no section in the test") end
+	local entry, canvas = VpOpened(r, id)
+	if not entry then return r:Fail(id .. ": no preview on its page (ns.visionPreviews." .. id .. ")") end
+	local preview = entry.preview
+	preview:Pause(true)
+	preview:ForcePoint(nil)
+	-- (A page behind its off card (entry.Gated: why, else nil; Damage Vision's
+	-- with the game's Damage Meter off): the preview hidden with the page's
+	-- rows, not held over the card (run qb077). The game's setting is left as
+	-- the player has it: the kit has no put-back for a game option.)
+	local gated = entry.Gated and entry.Gated()
+	if gated then
+		r:Verdict(not preview:IsShown() and not (preview.pin and preview.pin.on),
+			("%s: %s: the preview hidden with the page (shown %s, held %s)"):format(id, gated, tostring(preview:IsShown()),
+			tostring(preview.pin and preview.pin.on)))
+		r:Shot(id .. ": its page behind the off card, no preview", { behind = SettingsPanel })
+		r:Skip(id .. ": its rules and points: " .. gated .. " on this character (the test doesn't change the game's setting)")
+		return
+	end
+	r:Verdict(preview:IsVisible(), id .. ": the preview shows")
+	r:Log(("%s: preview %.0f x %.0f"):format(id, preview:GetWidth(), preview:GetHeight()))
+	if canvas then
+		local hits = r:Overlaps(preview, canvas)
+		r:Verdict(#hits == 0, id .. ": the preview overlaps nothing: " .. (#hits > 0 and table.concat(hits, ", ") or "clear"))
+	end
+	r:Shot(id .. ": the preview on its page", { behind = SettingsPanel })
+	-- (Called straight, not in a pcall: Rules sleep (r:Sleep yields), and a
+	-- pcall can't be yielded across in 5.1. Run q682c: Vitals' and Emote's
+	-- rules stopped there. The kit catches a step's error itself.)
+	if spec.Rules then spec.Rules(r, preview, entry) end
+	preview:Pause(true)
+	local plain = tostring(preview.say:GetText())
+	r:Log(id .. ": words, nothing pointed at: " .. plain)
+	for i, point in ipairs(spec.points or {}) do
+		local pid, label = point[1], point[2]
+		if point.mode ~= nil and preview.SetMode then preview:SetMode(point.mode) end
+		if point.Before then point.Before(preview, entry) end
+		-- (Any row watched for it whose words carry the label, shown: run q682c,
+		-- Range's place card's first watched part was a When pill, "While out".)
+		local row, words = preview:WatchedRow(pid), ""
+		for _, each in ipairs(preview:WatchedRows(pid)) do
+			local text = VpLabel(each)
+			if each:IsVisible() and text:find(label, 1, true) then row, words = each, text break end
+			if words == "" then words = text end
+		end
+		r:Verdict(row and row:IsVisible() and words:find(label, 1, true) ~= nil,
+			("%s: the row watched for %s is the page's own (%q in %q)"):format(id, pid, label, words))
+		preview:ForcePoint(pid)
+		r:Sleep(0.25)
+		local said = tostring(preview.say:GetText())
+		r:Verdict(said ~= plain and said ~= "", ("%s: pointing at %s: %s"):format(id, pid, said))
+		if spec.Lit then r:Verdict(spec.Lit(preview, pid), id .. ": " .. pid .. "'s part lit") end
+		if i == 1 then r:Shot(id .. ": pointing at " .. pid, { behind = SettingsPanel }) end
+		preview:ForcePoint(nil)
+	end
+	if spec.After then spec.After(preview, entry) end
+	preview:Pause(false)
+end
+
+ns.TestKit.Define({
+	name = "vispreview",
+	key = "visPreviewTest",
+	title = "Vision pages: their previews",
+	about = "the live previews on Vitals, Roll, Quest, Range, Emote, Damage and Duel Vision's pages: placement, rules, pointing, scroll, cost",
+	needs = "nothing: anywhere, out of a fight",
+	gamepad = false,
+	settings = vpKeys,
+	steps = {
+		{ key = "vitals", title = "Vitals Vision's preview", handsOff = true, run = function(r) VpStep(r, "vitals") end },
+		{ key = "roll", title = "Roll Vision's preview", handsOff = true, run = function(r) VpStep(r, "roll") end },
+		{ key = "quest", title = "Quest Vision's preview", handsOff = true, run = function(r) VpStep(r, "quest") end },
+		{ key = "range", title = "Range Vision's preview", handsOff = true, run = function(r) VpStep(r, "range") end },
+		{ key = "emote", title = "Emote Vision's preview", handsOff = true, run = function(r) VpStep(r, "emote") end },
+		{ key = "damage", title = "Damage Vision's preview", handsOff = true, run = function(r) VpStep(r, "damage") end },
+		{ key = "duel", title = "Duel Vision's preview", handsOff = true, run = function(r) VpStep(r, "duel") end },
+		{ key = "scroll", title = "each page scrolled: the preview held, back after", handsOff = true, run = function(r)
+			for _, id in ipairs(VP_ORDER) do
+				local entry, canvas = VpOpened(r, id)
+				local preview = entry and entry.preview
+				local gated = entry and entry.Gated and entry.Gated()
+				if gated then
+					-- (Behind its off card: scrolled, nothing held over the card.)
+					local scroll = canvas and canvas.scroll
+					if scroll then
+						scroll:SetVerticalScroll(math.min(scroll:GetVerticalScrollRange() or 0, 500))
+						ns.DevPinSettled(r)
+					end
+					r:Verdict(not preview:IsShown() and not (preview.pin and preview.pin.on),
+						("%s: %s, scrolled: the preview not held over the card (shown %s, held %s)"):format(id, gated,
+						tostring(preview:IsShown()), tostring(preview.pin and preview.pin.on)))
+					if scroll then scroll:SetVerticalScroll(0) ns.DevPinSettled(r) end
+				elseif not (preview and canvas and canvas.scroll) then
+					r:Fail(id .. ": no preview or page to scroll")
+				elseif not preview.pin then
+					r:Verdict(not ns.StylePopout, id .. ": a Style pin made for the preview")
+				else
+					local scroll = canvas.scroll
+					local range = scroll:GetVerticalScrollRange() or 0
+					scroll:SetVerticalScroll(math.min(range, 500))
+					ns.DevPinSettled(r)
+					local spotTop, viewTop = preview.stackSpot:GetTop(), scroll:GetTop()
+					local past = spotTop and viewTop and spotTop > viewTop + 1
+					if not past then
+						r:Verdict(not preview.pin.on, ("%s: scrolls %d, its spot still in view: not held (on %s)")
+							:format(id, range, tostring(preview.pin.on)))
+					else
+						ns.DevPinHeld(r, preview, ("%s (scrolled %d of %d)"):format(id, math.min(range, 500), range))
+						r:Shot(id .. " scrolled: the preview held", { behind = SettingsPanel })
+					end
+					scroll:SetVerticalScroll(0)
+					ns.DevPinSettled(r)
+					if past then ns.DevPinBack(r, preview, id, range) end
+				end
+			end
+		end },
+		{ key = "cost", title = "each preview's cost", handsOff = true, run = function(r)
+			for _, id in ipairs(VP_ORDER) do
+				local entry = VpOpened(r, id)
+				local preview = entry and entry.preview
+				if not preview then
+					r:Fail(id .. ": no preview")
+				else
+					preview:Pause(false)
+					local tick = preview:GetScript("OnUpdate")
+					-- (A warm-up first: the first reads may make a word table.)
+					for _ = 1, 10 do tick(preview, 0.11) end
+					local before = collectgarbage("count")
+					local start = debugprofilestop()
+					for _ = 1, 100 do tick(preview, 0.11) end
+					local ms = (debugprofilestop() - start) / 100
+					local kb = collectgarbage("count") - before
+					r:Log(("%s: 100 ticks (a read every 5th): %.3f ms a tick, %.1f KB made (%.0f bytes a tick)")
+						:format(id, ms, kb, kb * 1024 / 100))
+					r:Verdict(ms < 0.2, ("%s: %.3f ms a tick (under 0.2 wanted)"):format(id, ms))
+				end
+			end
+			ns.TestKit.CloseSettings()
+		end },
+	},
+})

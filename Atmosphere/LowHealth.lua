@@ -3753,6 +3753,324 @@ function ns.CreateVitalsStylePanel(kit)
 	kit.RegisterSubpage(canvas, "Vitals Style", L["Vitals Vision"])
 end
 
+-- The Vitals Vision page's preview (HealVisionFrames.lua's ns.MakeVisionPreview;
+-- the user, 2026-12-11: a live "what it does" preview on each Vision's main
+-- tabs): a small screen whose edges close in as a made-up health, mana or
+-- breath runs down, by the real code. Health: LevelAt (Starts, Full, Ramp up),
+-- times Strength out of combat out of a fight, closing in over Close in over
+-- and lifting at Lift speed as Update does, a flash on a big hit or hits
+-- adding up as Update finds them, drawn by the Style page's drawer
+-- (NewDrawer, Sparking, Beat, Apply). Mana and Breath: their own files'
+-- drawers and Paint (and Breath's Draw), ns.ManaVisionParts and
+-- ns.BreathVisionParts. Its tab picks the mode: p:SetMode("health", "mana" or
+-- "breath"). Not asked: the page and tab switches, the Show in rows, the
+-- character having mana (it shows what they'd do).
+-- Cost: Paint each tick (10 a second while the page shows): Health's theme
+-- check and Apply (the Style preview's, there every frame), Mana's cached
+-- paint and one SetAlpha, Breath's edges and water step. Nothing made per
+-- tick: the status words kept once made, one per value.
+-- (On ns, its locals its own: this file's main chunk is near Lua's 200.)
+function ns.MakeVitalsVisionPreview(parent)
+	if not ns.MakeVisionPreview then return nil end
+	local SCREEN_W, SCREEN_H = 300, 169
+	local KEYS = { "lowHealthEdges", "lowHealthStart", "lowHealthFull", "lowHealthRamp", "lowHealthCalm",
+		"lowHealthFollow", "lowHealthLiftSpeed", "lowHealthFlashHit", "lowHealthFlashAdded", "lowHealthFollowGame",
+		"lowManaVisionStart", "lowManaVisionFull", "lowManaVisionCalm",
+		"lowBreathStart", "lowBreathFull", "lowBreathCalm", "lowBreathPulse", "lowBreathHideBar" }
+	-- The made-up scenes, a loop each: { seconds, share and in a fight at t }.
+	-- Health: big hits (12% each) to 40%, small ones (3%) to 16%, the fight
+	-- over, eating back up. Mana: casting it dry in a fight, then drinking.
+	-- Breath: under water out of a fight, then coming up for air.
+	local LOOP = { health = 18, mana = 17, breath = 16.5 }
+	local function HealthAt(t)
+		if t < 1 then return 1, true end
+		if t < 5 then return 1 - 0.12 * math.min(5, math.floor((t - 1) / 0.8) + 1), true end
+		if t < 11 then return 0.4 - 0.03 * math.min(8, math.floor((t - 5) / 0.5) + 1), true end
+		if t < 13 then return 0.16, false end
+		if t < 17 then return math.min(1, 0.16 + 0.21 * (t - 13)), false end
+		return 1, false
+	end
+	local function ManaAt(t)
+		if t < 8 then return 0.6 * (1 - t / 8), true end
+		if t < 10 then return 0, true end
+		if t < 16 then return (t - 10) / 6, false end
+		return 1, false
+	end
+	-- (Breath: draining over 12 s, as the page's test; then up, refilling.)
+	local function BreathAt(t)
+		if t < 12 then return 1 - t / 12, true end
+		if t < 13.5 then return 0, true end
+		if t < 16 then return (t - 13.5) / 2.5, false end
+		return 1, false
+	end
+	local SCENES = { health = HealthAt, mana = ManaAt, breath = BreathAt }
+	local sim = { t = 0, share = 1, fight = true, draining = true, pending = 0, last = 1, adding = 0, lift = 0,
+		flashes = 0, level = 0 }
+	local p, screen, health, mana, breath, bar, barBox, barText, screenEdges, barEdges
+	local words = {} -- (status words, kept: one per mode and state, six at most)
+	local function Pct(v) return math.floor((v or 0) * 100 + 0.5) end
+
+	local function Explain(self, hover)
+		local mode = self.mode or "health"
+		if mode == "mana" then
+			local start, full = Pct(self:Num("lowManaVisionStart", 0.3)), Pct(self:Num("lowManaVisionFull", 0.05))
+			if hover == "mstart" then
+				return L["The screen starts to drain below %d%% mana and is fully drained at %d%%, easing in between."]
+					:format(start, full)
+			elseif hover == "mcalm" then
+				return L["Out of a fight it's %d%% as strong. Here that's while you drink, after the fight."]
+					:format(Pct(self:Num("lowManaVisionCalm", 0.6)))
+			end
+			return L["As your mana runs out, the screen drains and dark edges close in: from %d%% mana, all the way at %d%%. Point at a setting to see what it does."]
+				:format(start, full)
+		elseif mode == "breath" then
+			local start, full = Pct(self:Num("lowBreathStart", 0.7)), Pct(self:Num("lowBreathFull", 0.1))
+			if hover == "bstart" then
+				return L["The edges start closing in below %d%% breath (a thin rim at first) and are all the way in at %d%%."]
+					:format(start, full)
+			elseif hover == "bcalm" then
+				return L["Out of a fight it's %d%% as strong. Here you're swimming, out of a fight."]
+					:format(Pct(self:Num("lowBreathCalm", 1)))
+			elseif hover == "bpulse" then
+				if not self:On("lowBreathPulse") then return L["Pulse near the end is off: no beat in your last seconds."] end
+				return L["In your last %d%% of breath the edges surge in on a quickening beat and the screen darkens."]
+					:format(Pct(ns.BreathVisionParts and ns.BreathVisionParts.URGENT or 0.2))
+			elseif hover == "bbar" then
+				if self:On("lowBreathHideBar") then return L["The game's breath bar is hidden while you're under water (here, the bar under the screen)."] end
+				return L["The game's breath bar stays while you're under water."]
+			end
+			return L["Under water, as your breath runs out, dark water closes in from the edges: from %d%% breath, all the way at %d%%. Point at a setting to see what it does."]
+				:format(start, full)
+		end
+		if not db then return "" end
+		local start, full = Thresholds()
+		if not self:On("lowHealthEdges") then
+			return L["Screen edges is off: the edges don't close in."]
+		end
+		if hover == "edges" then
+			return L["The edges start closing in below %d%% health and are all the way in at %d%%."]:format(Pct(start), Pct(full))
+		elseif hover == "calm" then
+			-- (Halfway from Starts to Full: how far in, by the real ramp.)
+			return L["Out of a fight they're %d%% as strong (here once the fight ends, at 16%% health). Ramp up %d%%: halfway down they're %d%% of the way in."]
+				:format(Pct(self:Num("lowHealthCalm", 0.6)), Pct(self:Num("lowHealthRamp", 0.5)), Pct(LevelAt((start + full) / 2)))
+		elseif hover == "speed" then
+			return L["They close in over %.2f s after a drop, and lift at up to %d%% a second as you're healed (here as you eat back up)."]
+				:format(self:Num("lowHealthFollow", 0.1), Pct(self:Num("lowHealthLiftSpeed", 0.4)))
+		elseif hover == "flash" then
+			local look = Look()
+			if not ThemeLook(look, WantedTheme(look)).lowHealthFlash then
+				return L["Flash on big hits is off (Style tab): hits don't flash."]
+			end
+			return L["A hit taking %d%% of your health at once flashes the edges, or smaller ones adding up to %d%%. Here the first hits take 12%% each, then 3%% each."]
+				:format(Pct(self:Num("lowHealthFlashHit", 0.08)), Pct(self:Num("lowHealthFlashAdded", 0.2)))
+		elseif hover == "game" then
+			if GameSaysNoFlash() then
+				return L["The game's Do Not Flash Screen at Low Health is ticked, so the edges don't show while this is ticked."]
+			end
+			return L["If you tick the game's Do Not Flash Screen at Low Health, the edges don't show while this is ticked."]
+		end
+		return L["As your health drops, the edges close in: from %d%% health, all the way in at %d%%. A big hit flashes them. Point at a setting to see what it does."]
+			:format(Pct(start), Pct(full))
+	end
+
+	-- The scene at its time (sim.t): the share and fight, the bar and status.
+	local function Scene(self)
+		local mode = self.mode or "health"
+		local at = SCENES[mode]
+		local share, fight = at(sim.t)
+		sim.draining = mode ~= "breath" or sim.t < 13.5
+		sim.share, sim.fight = share, fight
+		local pct = Pct(share)
+		-- (The status: the mode and its state, six at most, made once each.
+		-- The bar's number formatted by the game (SetFormattedText): no Lua
+		-- string made a tick, run qb077's 65 bytes a tick.)
+		local key = (mode == "health" and 0 or mode == "mana" and 2 or 4)
+			+ ((mode == "breath" and sim.draining or mode ~= "breath" and fight) and 1 or 0)
+		local name = mode == "health" and L["Health"] or mode == "mana" and L["Mana"] or L["Breath"]
+		local state = mode == "breath" and (sim.draining and L["Under water"] or L["Coming up for air"])
+			or (fight and L["In a fight"] or L["Out of a fight"])
+		local said = words[key]
+		if not said then
+			said = ("%s  ·  %s"):format(name, state)
+			words[key] = said
+		end
+		if sim.barPct ~= pct or sim.barSaid ~= said then
+			sim.barPct, sim.barSaid = pct, said
+			bar:SetValue(share)
+			barText:SetFormattedText("%s %d%%  ·  %s", name, pct, state)
+		end
+		self:SetStatus(said)
+	end
+
+	-- (The look drawn here: the theme's own, its sparks left out. Its sparks
+	-- (AnimateSparks, 14 textures moved each frame) were most of run qb077's
+	-- 0.248 ms a tick; at 10 a second they only jumped about. One table,
+	-- pointed at the look each tick: nothing made.)
+	local sparkless = {}
+	local noSparks = setmetatable({ lowHealthSparks = false }, sparkless)
+	-- Health, as Update does it for the screen (e: seconds since the last; 0 paused).
+	local function PaintHealth(self, e)
+		local d = health
+		local look = Look()
+		local wanted = WantedTheme(look)
+		look = ThemeLook(look, wanted)
+		if wanted and wanted ~= d.shown then
+			SyncThemeLook(wanted)
+			UseTheme(d, wanted, look)
+		end
+		sparkless.__index = look
+		look = noSparks
+		local share, fight = sim.share, sim.fight
+		-- (Wanted: Screen edges ticked and the game's no-flash not followed; the
+		-- Health tab and Show in row left out: it shows what they do.)
+		local on = db.lowHealthEdges and not GameSaysNoFlash() and true or false
+		local lostNow, bigHit = 0, false
+		if on and sim.last then
+			lostNow = math.max(0, sim.last - share)
+			bigHit = lostNow >= db.lowHealthFlashHit
+		end
+		sim.adding = on and sim.adding + lostNow or 0
+		local hit = bigHit or sim.adding >= db.lowHealthFlashAdded
+		if hit then
+			sim.adding = 0
+			if look.lowHealthFlash then
+				d.flash = 1
+				sim.flashes = sim.flashes + 1
+			end
+		end
+		Sparking(d, look, e, hit)
+		sim.last = share
+		d.flash = Approach(d.flash, 0, e, look.lowHealthFlashTime or 0.6)
+		local target = on and LevelAt(share) or 0
+		if on and not fight then target = target * db.lowHealthCalm end
+		sim.target = target
+		if e <= 0 and self.paused then
+			d.level, sim.lift = target, 0 -- (paused: where it'd settle, so a setting changed shows)
+		elseif target >= d.level then
+			d.level = Approach(d.level, target, e, db.lowHealthFollow)
+			sim.lift = 0
+		else
+			local wantedSpeed = math.min(db.lowHealthLiftSpeed, math.sqrt(2 * LIFT_EASE * (d.level - target)))
+			sim.lift = math.min(wantedSpeed, sim.lift + LIFT_EASE * e)
+			d.level = math.max(target, d.level - sim.lift * e)
+			if d.level - target < 0.001 then d.level = target end
+		end
+		sim.level = d.level
+		local k, heart = Beat(d, look, e)
+		local shown = k > 0 or d.flash > 0
+		d.frame:SetShown(shown)
+		if shown then Apply(d, look, k, 1, heart, false) else ClearSparks(d) end
+	end
+
+	local function Paint(self)
+		if not db then return end
+		local mode = self.mode or "health"
+		local e = sim.pending
+		sim.pending = 0
+		local hover = self.hover
+		ns.VisionPreviewLight(barEdges, hover == "flash" or hover == "bbar")
+		ns.VisionPreviewLight(screenEdges, hover ~= nil and hover ~= "flash" and hover ~= "bbar")
+		-- (Nothing moved (paused) and nothing read since: drawn as it is.)
+		if e <= 0 and not sim.dirty then return end
+		sim.dirty = false
+		Scene(self)
+		health.frame:SetShown(mode == "health" and health.frame:IsShown())
+		if mana then mana.frame:SetShown(mode == "mana") end
+		if breath then breath.frame:SetShown(mode == "breath" and breath.frame:IsShown()) end
+		-- (The game's breath bar: hidden while you're under, Hide the game's breath bar ticked.)
+		barBox:SetShown(not (mode == "breath" and sim.draining and db.lowBreathHideBar))
+		if mode == "health" then
+			PaintHealth(self, e)
+		elseif mode == "mana" and mana then
+			ns.ManaVisionParts.Paint(mana, not sim.fight, SCREEN_W, SCREEN_H)
+			sim.level = ns.ManaVisionLevelAt(sim.share)
+			mana.frame:SetAlpha(sim.level)
+		elseif mode == "breath" and breath then
+			local parts = ns.BreathVisionParts
+			parts.Paint(breath, not sim.fight, SCREEN_W, SCREEN_H)
+			local _, level = parts.Draw(breath, sim.share, sim.draining, e)
+			sim.level = level
+		end
+	end
+
+	-- (The scene's share is read in Paint, once a tick: not here too.)
+	local function Step(self, dt)
+		local mode = self.mode or "health"
+		sim.t = (sim.t + dt) % LOOP[mode]
+		sim.pending = sim.pending + dt
+	end
+
+	p = ns.MakeVisionPreview(parent, function(key)
+		return db and db[key]
+	end, { width = 560, height = 210, textLeft = SCREEN_W + 30, keys = KEYS, Step = Step, Paint = Paint,
+		Explain = Explain,
+		OnRead = function() sim.dirty = true end, -- (a setting may have changed: drawn again)
+		OnMode = function(self)
+			sim.dirty = true
+			sim.t, sim.pending, sim.last, sim.adding, sim.lift = 0, 0, 1, 0, 0
+			health.level, health.flash = 0, 0
+			local mode = self.mode or "health"
+			bar:SetStatusBarColor(mode == "health" and 0.1 or 0, mode == "health" and 0.8 or mode == "mana" and 0.44 or 0.6,
+				mode == "health" and 0.1 or mode == "mana" and 0.87 or 1)
+		end })
+	-- The screen: a plain made-up world (sky over ground) the edges close in on.
+	screen = CreateFrame("Frame", nil, p.stage)
+	screen:SetSize(SCREEN_W, SCREEN_H)
+	screen:SetPoint("TOPLEFT", p, "TOPLEFT", 14, -14)
+	if screen.SetClipsChildren then screen:SetClipsChildren(true) end
+	local sky = screen:CreateTexture(nil, "BACKGROUND", nil, -8)
+	sky:SetPoint("TOPLEFT")
+	sky:SetPoint("BOTTOMRIGHT", screen, "RIGHT")
+	sky:SetColorTexture(0.42, 0.52, 0.6, 1)
+	local ground = screen:CreateTexture(nil, "BACKGROUND", nil, -8)
+	ground:SetPoint("TOPLEFT", screen, "LEFT")
+	ground:SetPoint("BOTTOMRIGHT")
+	ground:SetColorTexture(0.3, 0.36, 0.22, 1)
+	local function Layer()
+		local layer = CreateFrame("Frame", nil, screen)
+		layer:SetAllPoints()
+		return layer
+	end
+	health = NewDrawer(Layer())
+	health.frame:Hide()
+	-- (No sparks here (noSparks, above): hidden once and the list emptied, so
+	-- Apply's ClearSparks doesn't hide all of them again each tick.)
+	ClearSparks(health)
+	health.sparks = {}
+	if ns.ManaVisionParts then mana = ns.ManaVisionParts.New(Layer()) mana.frame:Hide() end
+	if ns.BreathVisionParts then breath = ns.BreathVisionParts.New(Layer()) breath.frame:Hide() end
+	-- The bar (your health, mana or the game's breath bar), over the edges.
+	barBox = CreateFrame("Frame", nil, screen)
+	barBox:SetSize(150, 14)
+	barBox:SetPoint("BOTTOM", screen, "BOTTOM", 0, 10)
+	barBox:SetFrameLevel(screen:GetFrameLevel() + 20)
+	bar = CreateFrame("StatusBar", nil, barBox)
+	bar:SetAllPoints()
+	bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
+	bar:SetMinMaxValues(0, 1)
+	bar:SetStatusBarColor(0.1, 0.8, 0.1)
+	local back = bar:CreateTexture(nil, "BACKGROUND")
+	back:SetAllPoints()
+	back:SetColorTexture(0, 0, 0, 0.7)
+	barText = ns.VisionPreviewText(bar, "GameFontHighlightSmall", 9)
+	barText:SetPoint("CENTER")
+	barEdges = ns.VisionPreviewOutline(barBox)
+	screenEdges = ns.VisionPreviewOutline(screen)
+
+	-- (The test's: Dev/HealAurasTest.lua's VITALS section.)
+	function p:SetScene(t)
+		sim.t, sim.pending, sim.dirty = t, 0, true
+		Scene(self)
+		sim.last = sim.share -- (a jump to t isn't a hit, nor a flash left over)
+		sim.adding, health.flash = 0, 0
+	end
+	function p:Vitals() return sim, health, mana, breath, barBox end
+	-- (The look last drawn with, as the screen's would be: ThemeLook's.)
+	function p:DrawnLook() return sparkless.__index end
+	function p:LitPart(which) return (which == "bar" and barEdges or screenEdges).on == true end
+	return p
+end
+
 -- The Vitals Vision page (in the Visions hub): its switch, the theme and a
 -- quick test, then when it shows, how fast, its look, the heartbeat and hits,
 -- and the test's settings. Options.lua calls it with the page helpers it shares.
@@ -3771,6 +4089,13 @@ function ns.CreateVitalsVisionPanel(kit)
 	-- login: Options.lua's lazyPages, 2026-12-03. Not indented a step more.)
 	local function MakeBody()
 	local stack = kit.Stack(switch, "check")
+	-- The preview (ns.MakeVitalsVisionPreview, above): under the switch, over
+	-- every tab (each its own mode); the tabs under it.
+	local preview = ns.MakeVitalsVisionPreview(content)
+	if preview then
+		stack:Add(preview, "label")
+		ns.AttachVisionPreview(preview, L["Vitals Vision"])
+	end
 	local function Tick(key, label, tip, enabledBy)
 		local check = stack:Add(kit.Check(content, key, label, tip, function(value)
 			ns.GetDB()[key] = value
@@ -3790,6 +4115,10 @@ function ns.CreateVitalsVisionPanel(kit)
 			if enabledBy then kit.GreyUnless(made, enabledBy) end
 		end
 		return line
+	end
+	-- (A row the preview explains, pointed at on the Health tab.)
+	local function Watch(row, id)
+		if preview then preview:Watch(row, id, "health") end
 	end
 
 	local function Edges(d) return d.lowHealthEdges end
@@ -3822,6 +4151,7 @@ function ns.CreateVitalsVisionPanel(kit)
 			kit.GreyUnless(line:Box(name, (prefix or key) .. suffix, minV, maxV, step or 5, "%d%%", 100, boxTip,
 				Changed), Ticked)
 		end
+		return check, line
 	end
 
 	-- (Its Health bars, the player frame's and PRD's fading in as your health
@@ -3829,20 +4159,23 @@ function ns.CreateVitalsVisionPanel(kit)
 
 	-- The screen's edges closing in.
 	stack:Header(content, L["Screen edges"])
-	TickRow("lowHealthEdges", L["Screen edges"],
+	local edgesCheck, edgesLine = TickRow("lowHealthEdges", L["Screen edges"],
 		L["The screen's edges close in as your health drops."], {
 			{ "Start", L["Starts"], 10, 100, L["The edges start closing in when your health drops below this."] },
 			{ "Full", L["Full"], 0, 90, L["The edges are all the way in when your health drops to this. Keep it below Starts."] },
 		}, "lowHealth")
-	Boxes({ "lowHealthCalm", L["Strength out of combat"], 0, 100, 5, "%d%%", 100,
+	Watch(edgesLine, "edges")
+	Watch(edgesCheck, "edges")
+	Watch(Boxes({ "lowHealthCalm", L["Strength out of combat"], 0, 100, 5, "%d%%", 100,
 		L["How strong the edges are out of a fight."], Edges },
 		{ "lowHealthRamp", L["Ramp up"], 0, 100, 5, "%d%%", 100,
-		L["Higher makes the edges close in slowly at first, then faster."], Edges })
+		L["Higher makes the edges close in slowly at first, then faster."], Edges }), "calm")
 	-- The game's "Do Not Flash Screen at Low Health" (Accessibility): followed
 	-- if ticked, with what it's set to now beside it. (Not on a client without it.)
 	if ns.GameLowHealthFlashOff() ~= nil then
 		local follow = Tick("lowHealthFollowGame", L["Replace game's low health flash setting"],
 			L["When the game's Do Not Flash Screen at Low Health setting is ticked, the edges don't show."], Edges)
+		Watch(follow, "game")
 		local state = kit.Label(content, "GameFontHighlightSmall")
 		state:SetPoint("LEFT", follow.Text or follow.text or follow, "RIGHT", 16, 0) -- (after the label: no overlap)
 		kit.AddControl({ debugName = "game flash setting", owner = content, Refresh = function()
@@ -3855,39 +4188,64 @@ function ns.CreateVitalsVisionPanel(kit)
 	end
 
 	stack:Header(content, L["How fast"])
-	Boxes({ "lowHealthFollow", L["Close in over"], 0, 1, 0.05, "%.2fs", 1,
+	Watch(Boxes({ "lowHealthFollow", L["Close in over"], 0, 1, 0.05, "%.2fs", 1,
 			L["How fast the edges close in when your health drops."], Edges },
 		{ "lowHealthLiftSpeed", L["Lift speed"], 5, 200, 5, L["%d%% a second"], 100,
-			L["How fast the edges lift when you're healed."], Edges })
+			L["How fast the edges lift when you're healed."], Edges }), "speed")
 
 	stack:Header(content, L["Damage taken alert"])
-	Boxes({ "lowHealthFlashHit", L["A big hit takes"], 2, 40, 1, "%d%%", 100,
+	Watch(Boxes({ "lowHealthFlashHit", L["A big hit takes"], 2, 40, 1, "%d%%", 100,
 			L["How much of your health one hit has to take to count as a big hit."], Edges },
 		{ "lowHealthFlashAdded", L["Or hits adding up to"], 5, 60, 1, "%d%%", 100,
-			L["Smaller hits that add up to this much of your health count as a big one."], Edges })
+			L["Smaller hits that add up to this much of your health count as a big one."], Edges }), "flash")
 	tabbed.Finish(healthTab)
 
 	-- Mana: low mana (ManaVision.lua), off to start (its tab's right-click).
 	local order = { healthTab }
 	local list = { { L["Health"], L["As your health drops, the edges of the screen close in."] } }
 	local keys, masters = { ns.VITALS_HEALTH_TAB }, { "lowHealth" }
+	local modes = { [healthTab] = "health" } -- (each tab's preview mode)
 	if ns.ManaVisionRows then
 		local manaTab = tabbed.Begin()
-		ns.ManaVisionRows(kit, content, stack, Changed)
+		ns.ManaVisionRows(kit, content, stack, Changed, preview)
 		tabbed.Finish(manaTab)
 		order[2], keys[2], masters[2] = manaTab, ns.VITALS_MANA_TAB, "lowHealth"
 		list[2] = { L["Mana"], L["As your mana runs out, the screen drains. Right-click the tab to turn it on."] }
+		modes[manaTab] = "mana"
 	end
 	-- Breath: low breath under water (BreathVision.lua), on to start (its tab's right-click).
 	if ns.BreathVisionRows then
 		local breathTab = tabbed.Begin()
-		ns.BreathVisionRows(kit, content, stack, Changed)
+		ns.BreathVisionRows(kit, content, stack, Changed, preview)
 		tabbed.Finish(breathTab)
 		local n = #order + 1
 		order[n], keys[n], masters[n] = breathTab, ns.VITALS_BREATH_TAB, "lowHealth"
 		list[n] = { L["Breath"], L["Under water, as your breath runs out, the edges close in. Right-click the tab to turn it on."] }
+		modes[breathTab] = "breath"
+	end
+	-- (The preview's mode follows the tab picked: Layout runs on each pick.)
+	if preview then
+		local layout = tabbed.Layout
+		tabbed.Layout = function()
+			layout()
+			local mode = modes[tabbed.sections[tabbed.picked]] or "health"
+			if preview.mode ~= mode then preview:SetMode(mode) end
+		end
 	end
 	tabbed.Tabs(order, list, keys, masters)
+	if preview then
+		-- (/cine debug vispreview: Dev/HealAurasTest.lua's VITALS section. Tab(mode) picks that tab.)
+		local function Tab(mode)
+			for i, section in ipairs(order) do
+				if modes[section] == mode then
+					section.body.openSection()
+					return i
+				end
+			end
+		end
+		ns.RegisterVisionPreview("vitals", { preview = preview, page = "Vitals Vision", Tab = Tab,
+			Main = function() Tab("health") end })
+	end
 
 	canvas:SetScript("OnShow", kit.PageShown(function()
 		kit.Refresh()

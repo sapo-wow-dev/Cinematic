@@ -20622,7 +20622,28 @@ function PageMakers.CreateVisionPanel()
 	local questCanvas, questContent = canvas, content
 	lazyPages.Add(canvas, "Quest Vision", function()
 	local canvas, content = questCanvas, questContent
-	local questStack = Stack(questSwitch, "check")
+	-- The preview (QuestMobs.lua's ns.MakeQuestVisionPreview, the user
+	-- 2026-12-11: "helps people understand it better"): a farmer, a boar and a
+	-- crate in CineMode, then a talk, as these settings show them. Under the
+	-- switch, the rows under it (8 px of room, then the stack's own gap).
+	local questPreview, questTop = nil, nil
+	if ns.MakeQuestVisionPreview then
+		questPreview = ns.MakeQuestVisionPreview(content, function(key)
+			local db = ns.GetDB()
+			return db and db[key]
+		end)
+		if questPreview then
+			questPreview:SetPoint("TOPLEFT", questSwitch, "BOTTOMLEFT", 2, -12)
+			questTop = CreateFrame("Frame", nil, content)
+			questTop:SetSize(1, 8)
+			questTop:SetPoint("TOPLEFT", ns.AttachVisionPreview(questPreview, L["Quest Vision"]), "BOTTOMLEFT", 0, 0)
+		end
+	end
+	local questStack = questTop and Stack(questTop, "header") or Stack(questSwitch, "check")
+	-- (Each row it explains, pointed at, lights what it covers.)
+	local function QuestWatch(row, id)
+		if questPreview and row then questPreview:Watch(row, id) end
+	end
 	local function QuestPlatesOn(db) return db.handlePlates end
 	-- Ticks, each its own setting (Unit frame: the target frame's quest icon).
 	local QUEST_SHOWS = {
@@ -20670,6 +20691,7 @@ function PageMakers.CreateVisionPanel()
 		for _, choice in ipairs(QUEST_SHOWS) do RecordKey(content, choice.key) end
 		questStack:Add(questShows, "dropdown")
 		Tooltip(questShows, QUEST_SHOWS_TIP)
+		QuestWatch(questShows, "shows")
 	else
 		for _, choice in ipairs(QUEST_SHOWS) do
 			local check = questStack:Add(Check(content, choice.key, choice.text, QUEST_SHOWS_TIP, function(value)
@@ -20677,12 +20699,14 @@ function PageMakers.CreateVisionPanel()
 				QuestShowTicked(choice.key)
 			end), "check")
 			if choice.key ~= "targetQuestIcon" then GreyUnless(check, QuestPlatesOn) end
+			QuestWatch(check, "shows")
 		end
 	end
 	local questIcon = Check(content, "plateAlwaysPartQuestIcon", L["Quest icon by their nameplates or names"],
 		L["Shows a gold ! beside the nameplates of quest mobs and NPCs."])
 	GreyUnless(questIcon, function(db) return db.handlePlates and not db.questMobsMark end)
 	questStack:Add(questIcon, "check")
+	QuestWatch(questIcon, "icon")
 	questIcon:HookScript("OnClick", Refresh) -- (grey out / enable what needs it)
 	-- (Indented under it, as its sub-option.)
 	-- Questie's own quest icons, where ours would show too (Support/Questie.lua).
@@ -20767,6 +20791,7 @@ function PageMakers.CreateVisionPanel()
 	MarkButton("questMarkStyleEnemy", L["Enemy"],
 		L["The quest mark on enemies; click to pick another."], 140)
 	questStack:Add(markRow, "dropdown")
+	QuestWatch(markRow, "markicon")
 	local questItem = Check(content, "questItemButton", L["Quest item button"],
 		L["A big button for the nearest tracked quest's usable item."]
 		.. L[" You can change its look on the Quest Item Button tab."], function(value)
@@ -20791,6 +20816,7 @@ function PageMakers.CreateVisionPanel()
 			if ns.UpdateQuestGlow then ns.UpdateQuestGlow() end
 		end)
 	questStack:Add(questGlow, "check")
+	QuestWatch(questGlow, "glow")
 	local hideObjectIcons = Check(content, "hideObjectIcons", L["Hide object icons"],
 		L["Hides the game's icon on the object your interact key would use."],
 		function(value)
@@ -20800,6 +20826,7 @@ function PageMakers.CreateVisionPanel()
 	-- (Only where the game has object icons.)
 	if GetCVar("SoftTargetIconGameObject") ~= nil then
 		questStack:Add(hideObjectIcons, "check")
+		QuestWatch(hideObjectIcons, "objicons")
 	else
 		hideObjectIcons:Hide()
 	end
@@ -20827,6 +20854,7 @@ function PageMakers.CreateVisionPanel()
 				ApplyTalk()
 			end), "check")
 		talk:HookScript("OnClick", Refresh) -- (grey out / enable what needs it)
+		QuestWatch(talk, "talk")
 		-- (Indented under it, as its sub-option.)
 		local talkFade = Check(content, "questTalkFade", L["Fade if another addon competes"],
 			L["Hides Cinematic's dialogue when another dialogue addon is running."])
@@ -20854,10 +20882,12 @@ function PageMakers.CreateVisionPanel()
 		if place then
 			questStack:Add(place, "dropdown")
 			Tooltip(place, PLACE_TIP)
+			QuestWatch(place, "place")
 		else
 			for _, choice in ipairs(PLACES) do
 				local check = questStack:Add(Choice(content, "questTalkPlace", choice.value, choice.text, PLACE_TIP),
 					"check")
+				QuestWatch(check, "place")
 				if choice.enabled then
 					GreyUnless(check, choice.enabled)
 				end
@@ -20922,6 +20952,9 @@ function PageMakers.CreateVisionPanel()
 			end,
 		}
 	end
+	if questPreview then
+		ns.RegisterVisionPreview("quest", { preview = questPreview, page = "Quest Vision", Main = function() end })
+	end
 	canvas:SetScript("OnShow", PageShown(Refresh, content))
 	end)
 	canvas:Hide()
@@ -20943,6 +20976,19 @@ function PageMakers.CreateVisionPanel()
 		local canvas, content = rollCanvas, rollContent
 		local stack = Stack(rollSwitch, "check")
 		local function RollsOn(db) return db.rollWindow end
+		-- The preview (RollWindow.lua's ns.MakeRollVisionPreview, the user
+		-- 2026-12-11): made-up drops getting their cards, or not, as the window
+		-- decides with these settings; the grid's tab picks its group. Rows
+		-- watched below (a grid row or cell, and the General rows it covers).
+		local rollPreview
+		if ns.MakeRollVisionPreview and ns.AttachVisionPreview then
+			rollPreview = ns.MakeRollVisionPreview(content, function(key)
+				local db = ns.GetDB()
+				return db and db[key]
+			end)
+			stack:Add(rollPreview, "label")
+			ns.AttachVisionPreview(rollPreview, L["Roll Vision"])
+		end
 		-- Which items get a panel (the grid), then the window's general settings.
 		stack:Header(content, L["Which items"])
 		do
@@ -20988,6 +21034,7 @@ function PageMakers.CreateVisionPanel()
 				picked = i
 				for g, each in ipairs(grids) do each:SetShown(g == i) end
 				if ShowTab then ShowTab(i) end
+				if rollPreview then rollPreview:SetMode(GROUPS[i].key) end -- (its scene the tab's group)
 				Refresh() -- (the shown grid's cells, as their settings are)
 			end
 			for g, group in ipairs(GROUPS) do
@@ -21006,7 +21053,11 @@ function PageMakers.CreateVisionPanel()
 				end
 				for r, row in ipairs(ROWS) do
 					local quality, y = row[1], -HEAD_H - ROW_H * (r - 0.5)
-					local name = Label(grid, "GameFontHighlight", L[quality])
+					-- (The row's line, its name on it: the preview's, pointed at.)
+					local rowHit = CreateFrame("Frame", nil, grid)
+					rowHit:SetPoint("TOPLEFT", grid, "TOPLEFT", 0, -HEAD_H - ROW_H * (r - 1))
+					rowHit:SetSize(GRID_W, ROW_H)
+					local name = Label(rowHit, "GameFontHighlight", L[quality])
 					name:SetPoint("LEFT", grid, "TOPLEFT", 4, y)
 					name.qualityColor = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[row[2]]
 					name.searchSkip = true
@@ -21027,6 +21078,7 @@ function PageMakers.CreateVisionPanel()
 							Tooltip(dropdown, tip)
 							RecordKey(content, key)
 							GreyUnless(dropdown, RollsOn)
+							if rollPreview then rollPreview:Watch(dropdown, quality .. ":" .. column.key, group.key) end
 						elseif column.box then
 							-- (a number: the page's box, alone on its line, centered in its cell)
 							local line = BoxLine(grid)
@@ -21036,6 +21088,7 @@ function PageMakers.CreateVisionPanel()
 							box.searchLabel = search
 							RecordKey(content, key)
 							GreyUnless(box, RowAll)
+							if rollPreview then rollPreview:Watch(line, quality .. ":" .. column.key, group.key) end
 						else
 							-- (Show on a client without the game's menus: a tick, All Rolls or Off)
 							local show = column.key == "Show"
@@ -21056,8 +21109,10 @@ function PageMakers.CreateVisionPanel()
 							RecordKey(content, key)
 							GreyUnless(cb, show and RollsOn
 								or column.key == "Best" and RowAll or RowShown)
+							if rollPreview then rollPreview:Watch(cb, quality .. ":" .. column.key, group.key) end
 						end
 					end
+					if rollPreview then rollPreview:Watch(rowHit, quality, group.key) end
 				end
 			end
 			-- The tabs over a panel holding the picked group's grid; a spacer in
@@ -21091,6 +21146,11 @@ function PageMakers.CreateVisionPanel()
 			controls[#controls + 1] = host
 			for g, grid in ipairs(grids) do grid:SetShown(g == picked) end
 			ShowTab(picked)
+			if rollPreview then
+				rollPreview:SetMode(GROUPS[picked].key)
+				-- (Main: the Party/Dungeon tab, the test's start.)
+				ns.RegisterVisionPreview("roll", { preview = rollPreview, page = "Roll Vision", Main = function() Pick(1) end })
+			end
 		end
 		stack:Header(content, L["General"])
 		-- Where the window comes up (rollPlace).
@@ -21121,11 +21181,16 @@ function PageMakers.CreateVisionPanel()
 				GreyUnless(check, RollsOn)
 			end
 		end
-		GreyUnless(stack:Add(BoxLine(content), "label"):Box(L["Items shown at once"], "rollMaxPanels", 1, 8, 1, "%d",
+		local panelsLine = stack:Add(BoxLine(content), "label")
+		GreyUnless(panelsLine:Box(L["Items shown at once"], "rollMaxPanels", 1, 8, 1, "%d",
 			1, L["How many items the window shows at once; the oldest goes when a new one drops."]), RollsOn)
 		local ownRoll = stack:Add(Check(content, "rollShowSelf", L["Always show your roll"],
 			L["Your own roll always shows on an item's panel."]), "check")
 		GreyUnless(ownRoll, RollsOn)
+		if rollPreview then
+			rollPreview:Watch(panelsLine, "panels")
+			rollPreview:Watch(ownRoll, "self")
+		end
 		local alwaysNeed = stack:Add(Check(content, "rollAlwaysNeed", L["Always show rolls I need"],
 			L["Items you roll Need on always show everyone's rolls."],
 			function(value)
@@ -21133,6 +21198,7 @@ function PageMakers.CreateVisionPanel()
 				ns.RefreshRollWindow()
 			end), "check")
 		GreyUnless(alwaysNeed, RollsOn)
+		if rollPreview then rollPreview:Watch(alwaysNeed, "need") end
 		-- Show selected count: a tick each for Party/Dungeon and Raid
 		-- (rollFooterParty, rollFooterRaid), in one dropdown.
 		local FOOTERS = {
@@ -21175,6 +21241,7 @@ function PageMakers.CreateVisionPanel()
 			stack:Add(footer, "dropdown")
 			Tooltip(footer, FOOTER_TIP)
 			GreyUnless(footer, RollsOn)
+			if rollPreview then rollPreview:Watch(footer, "footer") end
 		else
 			for _, choice in ipairs(FOOTERS) do
 				local check = stack:Add(Check(content, choice.key, L["Show selected count"] .. ": " .. choice.text,
@@ -21183,6 +21250,7 @@ function PageMakers.CreateVisionPanel()
 						ns.RefreshRollWindow()
 					end), "check")
 				GreyUnless(check, RollsOn)
+				if rollPreview then rollPreview:Watch(check, "footer") end
 			end
 		end
 		local rollFade = stack:Add(Check(content, "rollFade", L["Fade if another addon competes"],
@@ -21212,6 +21280,19 @@ function PageMakers.CreateVisionPanel()
 	lazyPages.Add(canvas, "Duel Vision", function()
 	local canvas, content = duelCanvas, duelContent
 	local stack = Stack(duelSwitch, "check")
+	-- The preview (Effects.lua's ns.MakeDuelVisionPreview, the user
+	-- 2026-12-11): two plates in a made-up duel, each part by its tick below.
+	-- (Its base, ns.MakeVisionPreview, only with Visions loaded.)
+	local duelPreview
+	if ns.MakeDuelVisionPreview and ns.MakeVisionPreview and ns.AttachVisionPreview then
+		duelPreview = ns.MakeDuelVisionPreview(content, function(key)
+			local db = ns.GetDB()
+			return db and db[key]
+		end)
+		stack:Add(duelPreview, "label")
+		ns.AttachVisionPreview(duelPreview, L["Duel Vision"])
+		ns.RegisterVisionPreview("duel", { preview = duelPreview, page = "Duel Vision" })
+	end
 	local duelCC = stack:Add(Check(content, "duelCC", L["Crowd control"],
 		L["Shows an icon beside a duelist's nameplate while they're crowd controlled."]), "check")
 	GreyUnless(duelCC, function(db) return db.handlePlates and db.duelPlates end)
@@ -21224,6 +21305,12 @@ function PageMakers.CreateVisionPanel()
 	local duelHide = stack:Add(Check(content, "duelHideOthers", L["Hide other duels while you duel"],
 		L["Hides other players' duels while you're in one."]), "check")
 	GreyUnless(duelHide, function(db) return db.handlePlates and db.duelPlates end)
+	if duelPreview then
+		duelPreview:Watch(duelCC, "cc")
+		duelPreview:Watch(duelInstants, "instants")
+		duelPreview:Watch(duelInstantNames, "names")
+		duelPreview:Watch(duelHide, "hide")
+	end
 	-- Test: pretend duels for 30 seconds (see Effects); Stop with the seconds
 	-- left meanwhile (as the camera tests').
 	local duelTest = ns.PanelButton(content)

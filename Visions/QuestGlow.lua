@@ -316,6 +316,7 @@ end
 -- The light only for LIGHT_TIME seconds per object, then it fades out over
 -- LIGHT_FADE (it hides a small object), the mark staying.
 local LIGHT_TIME, LIGHT_FADE = 2.5, 1
+ns.QUEST_GLOW_LIGHT_TIME, ns.QUEST_GLOW_LIGHT_FADE = LIGHT_TIME, LIGHT_FADE -- (the page's preview)
 local glow = CreateFrame("Frame")
 glow:Hide()
 glow:SetSize(110, 110)

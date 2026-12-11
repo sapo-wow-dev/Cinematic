@@ -146,6 +146,9 @@ local function Paint(d, calm, w, h)
 	p.colors, p.strength, p.edgeAlpha, p.reach, p.width, p.height = colors, strength, edgeAlpha, reach, width, height
 	d.painted = p
 end
+-- (Vitals Vision page's preview, LowHealth.lua's ns.MakeVitalsVisionPreview:
+-- its own drawer, painted by the same Paint.)
+ns.ManaVisionParts = { New = NewDrawer, Paint = Paint }
 
 -- Whether this character has mana at all (a warrior, a rogue: none). Max
 -- mana stays readable (the rule); secret: say yes.
@@ -361,7 +364,8 @@ end))
 
 -- The Vision tab's Mana tab: where it shows, from how low, and a test.
 -- (LowHealth.lua's CreateVitalsVisionPanel, inside the tab's section.)
-function ns.ManaVisionRows(kit, content, stack, Changed)
+-- (preview: the page's, ns.MakeVitalsVisionPreview's: its rows watched on the Mana tab.)
+function ns.ManaVisionRows(kit, content, stack, Changed, preview)
 	local function Apply()
 		Changed()
 		ns.RefreshManaVision()
@@ -386,6 +390,10 @@ function ns.ManaVisionRows(kit, content, stack, Changed)
 	local calm = stack:Add(kit.BoxLine(content), "label")
 	calm:Box(L["Strength out of combat"], "lowManaVisionCalm", 0, 100, 5, "%d%%", 100,
 		L["How strong it is out of a fight."], Apply)
+	if preview then
+		preview:Watch(line, "mstart", "mana")
+		preview:Watch(calm, "mcalm", "mana")
+	end
 
 	-- Test: on the screen, your mana falling to nothing; Stop with the
 	-- seconds left meanwhile.
