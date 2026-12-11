@@ -10367,3 +10367,6 @@ L["· changes this card type only (%d cards)"] = "· cambia solo este tipo de ta
 -- What's new: Breath under water
 L["Breath under water"] = "Respirar bajo el agua"
 L["Vitals Vision gets a Breath tab: under water, dark water edges close in as your breath runs out, and the game's breath bar steps aside. Right-click the tab to turn it on."] = "Visión vital tiene una pestaña Aliento: bajo el agua, bordes de agua oscura se cierran a medida que se te acaba el aliento, y la barra de aliento del juego se aparta. Haz clic derecho en la pestaña para activarla."
+-- What's new: Styles on their own pages
+L["Styles on their own pages"] = "Estilos en sus propias páginas"
+L["Each feature's look is now a Style tab on its own settings page, next to its other settings. Style > Pages shows every look on one page."] = "El aspecto de cada función es ahora una pestaña Estilo en su propia página de opciones, junto a sus otras opciones. Estilo > Páginas muestra todos los aspectos en una sola página."

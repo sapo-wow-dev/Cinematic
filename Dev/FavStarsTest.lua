@@ -1363,17 +1363,20 @@ local function StyleLine(r)
 	-- (An Open » on that overview: the Interface band's page, in the tab.)
 	ns.OpenOptions("Unit Style")
 	r:Sleep(0.8)
-	r:Verdict(ns.HubInPage() == "Style" and (ns.ShownOptionsPage and ns.ShownOptionsPage()) == "Unit Style",
-		("Unit Frames asked for: in the tab again (hub %s, page %s)"):format(tostring(ns.HubInPage()),
-		tostring(ns.ShownOptionsPage and ns.ShownOptionsPage())))
+	-- (A look: its feature's page's Style tab, in its own hub, since 2026-12-11 (the user:
+	-- "a style per page design but a master page that shows all the styles").)
+	r:Verdict(ns.HubInPage() == nil and (ns.ShownOptionsPage and ns.ShownOptionsPage()) == "Unit Style",
+		("Unit Frames' look asked for: on the Interface hub's line, not in the Style tab (hub %s, page %s)"):format(
+		tostring(ns.HubInPage()), tostring(ns.ShownOptionsPage and ns.ShownOptionsPage())))
 	ns.OpenOptions("Combat Text Style")
 	r:Sleep(0.8)
 	local ctBar = BarOf("Combat Text Style")
 	local ctPath = ctBar and PathText(ctBar) or "no top line"
 	-- (In the Style hub again since 2026-12-09, the user; Interface > Info's from 2026-12-05.)
-	local want = ("%s > %s > %s > %s"):format(L["Cinematic"], L["Style"], L["Interface"], L["Combat Text"])
-	r:Verdict(ctPath == want and ns.HubInPage() == "Style",
-		("Combat Text in the Style hub: %s (want %s, hub %s)"):format(ctPath, want, tostring(ns.HubInPage())))
+	-- (An Interface icon in Combat since 2026-12-11, the user.)
+	local want = ("%s > %s > %s > %s"):format(L["Cinematic"], L["Interface"], L["Combat"], L["Combat Text"])
+	r:Verdict(ctPath == want and ns.HubInPage() == nil,
+		("Combat Text in the Interface hub: %s (want %s, hub %s)"):format(ctPath, want, tostring(ns.HubInPage())))
 	local canvas = ns.SettingsPageCanvas and ns.SettingsPageCanvas("Combat Text Style")
 	local tabs = canvas and canvas.content and canvas.content.pageTabs
 	if ns.isRetail then

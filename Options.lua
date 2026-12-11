@@ -1169,13 +1169,12 @@ end
 -- A page's frames' Style page, by the page's id: a palette by its switch
 -- (ns.StyleIcon): pages without tabs. Tabbed pages: after their tabs (ns.PageTabs);
 -- the HUD's sections: SECTION_STYLES.
-local PAGE_STYLES = {
-	["Visions General"] = "Visions Style", ["Vitals Vision"] = "Vitals Style",
-	["Quest Vision"] = "Quest Talk Style", ["Roll Vision"] = "Roll Style",
-}
+-- (Empty since 2026-12-11: every look a Style tab on its page, Visions General's too.)
+local PAGE_STYLES = {}
 -- The way back, a gear by the switch (ns.SettingsIcon), on a Style page without
--- tabs: the rest go back by theirs (ns.PageTabs). 2026-11-24.
-local PAGE_BACKS = { ["Visions Style"] = "Visions General" }
+-- tabs: the rest go back by theirs (ns.PageTabs). 2026-11-24. (Empty since
+-- 2026-12-11: Visions Style a tab of Visions General's.)
+local PAGE_BACKS = {}
 ns.PAGE_BACKS = PAGE_BACKS -- (Tools/offline/stylebacklinks.lua)
 local function MakeHeaderSwitch(content, switch)
 	-- (switch.at: { parent, anchor }, a part of a page with its own switch, by
@@ -4227,6 +4226,8 @@ do
 				["HUD:buffs"] = "Combat", ["HUD:combat"] = "Info", ["HUD:cdm"] = "Combat",
 				-- (Range Hint: in Info 2026-11-25 till it became Range Vision, a Vision, 2026-12-02.)
 				["HUD:swingtimer"] = "Combat", Gamepad = "Combat",
+				-- (Combat Text: its own icon since 2026-12-11, out of the Style hub, the user.)
+				["Combat Text Style"] = "Combat",
 				Nameplates = "Nameplates", ["Nameplate Names"] = "Nameplates" },
 			colors = {
 			["Combat"] = { 0.35, 0.6, 0.9 }, Nameplates = { 0.85, 0.55, 0.25 }, Info = { 0.45, 0.75, 0.45 },
@@ -4285,6 +4286,37 @@ do
 				tabOf = "HUD:cdm" },
 			{ "Swing timer", "Interface\\Icons\\INV_Sword_04", label = "Swing Timer", section = "Swing Timer",
 				tabOf = "HUD:swingtimer" },
+			-- (Each frame's look: a Style tab on its icon's page since 2026-12-11 (the Style
+			-- hub's 2026-11-17 till then), tabOf the icon, the tab's place its SHOW_IN_TABS
+			-- list's (StylePages.lua). Several on one icon: one Style tab, a row of theirs
+			-- under it (ns.PageTabs). Ids kept.)
+			{ "Unit Style", "Interface\\Icons\\INV_Misc_Head_Human_01", label = "Unit Frames", tabOf = "HUD:units" },
+			{ "Unit Cast Style", "Interface\\Icons\\Spell_Nature_Lightning", label = "Cast Bars", tabOf = "HUD:units" },
+			{ "Player Cast Style", "Interface\\Icons\\Spell_Nature_Lightning", label = "Your Cast Bar", tabOf = "HUD:units" },
+			{ "Personal Style", ns.HELP_DISC:gsub("HelpDisc$", "PersonalResources"), label = "Personal Resources",
+				tabOf = "HUD:prd" },
+			{ "Raid Style", "Interface\\Icons\\INV_Misc_GroupNeedMore", label = "Raid Frames", tabOf = "HUD:party" },
+			{ "Action Style", "Interface\\Icons\\Ability_DualWield", label = "Action Bars", tabOf = "HUD:bars" },
+			{ "Cooldown Manager Style", "Interface\\Icons\\Spell_Holy_PowerWordShield", label = "Cooldown Manager",
+				tabOf = "HUD:cdm" },
+			-- (Combat Text: your damage and healing numbers over heads, an icon of its own in
+			-- Combat (the user, 2026-12-11: it has no other page). Text on You, yours beside
+			-- you, its tab: WoW Forever only (SelfTextPage.lua makes no page on retail).)
+			{ "Combat Text Style", "Interface\\Icons\\Ability_Warrior_Riposte", label = "Combat Text" },
+			{ "Self Text Style", "Interface\\Icons\\Spell_Holy_PowerWordShield", label = "Text on You",
+				tabOf = "Combat Text Style" },
+			-- (Nameplates' looks: one Style tab, their row under it. Smart (Nameplate Marks)
+			-- a second icon of Nameplate Style's canvas, tabOf Nameplates too.)
+			{ "Nameplate Style", "Interface\\Icons\\Ability_Marksmanship", label = "Nameplates", tabOf = "Nameplates" },
+			{ "Nameplate Quick", "Interface\\Icons\\Ability_Marksmanship", label = "Quick", tabOf = "Nameplates" },
+			{ "Nameplate Auras", "Interface\\Icons\\Spell_Holy_InnerFire", label = "Auras", tabOf = "Nameplates" },
+			-- (Forever only for now: no page on retail.)
+			{ "Nameplate Layout", "Interface\\Icons\\INV_Misc_Spyglass_03", label = "Layout", tabOf = "Nameplates" },
+			{ "Cast Bar Style", "Interface\\Icons\\Spell_Nature_Lightning", label = "Cast Bars", tabOf = "Nameplates" },
+			{ "Name Style", "Interface\\Icons\\INV_Misc_Note_02", label = "Names", tabOf = "Nameplate Names" },
+			{ "Bubble Style", "Interface\\Icons\\Ability_Warrior_RallyingCry", label = "Chat Bubbles", tabOf = "HUD:chat" },
+			{ "Tooltip Style", "Interface\\Icons\\INV_Misc_Note_05", label = "Tooltips", tabOf = "Mouseover groups" },
+			{ "Minimap Style", "Interface\\Icons\\INV_Misc_Map02", label = "Minimap", tabOf = "HUD:minimap" },
 			-- (Combat Text and Text on You: Info's Combat Text icon 2026-12-05 to
 			-- 2026-12-09, back in the Style hub since, the user's pick.)
 			-- (Addons, the last band: the Addons hub's pages till 2026-12-09. Loaded:
@@ -4340,6 +4372,10 @@ do
 			{ "Screen Effects", "Interface\\Icons\\Spell_Shadow_DetectInvisibility", section = "Visuals" },
 			{ "Graphics+", "Interface\\Icons\\INV_Misc_Gem_Pearl_04", label = "Graphics Boost", section = "Visuals" },
 			{ "Audio", "Interface\\Icons\\INV_Misc_Drum_01", section = "Audio" },
+			-- (The effects' looks: a Style tab on each effect's page since 2026-12-11, tabOf it.)
+			{ "Tint Style", "Interface\\Icons\\INV_Misc_Gem_Variety_02", label = "Tint", tabOf = "Tint" },
+			{ "Letterbox Style", "Interface\\Icons\\Spell_Shadow_ShadesOfDarkness", label = "Letterbox", tabOf = "Letterbox" },
+			{ "Weather Style", "Interface\\Icons\\Spell_Frost_IceStorm", label = "Weather", tabOf = "Weather" },
 		} },
 		-- (Every look in one hub, 2026-11-17: General (Enable Style, the theme,
 		-- the recolor), then a band each for the Interface's frames (as the
@@ -4362,84 +4398,10 @@ do
 			{ "Style Themes", "Interface\\Icons\\INV_Misc_Gear_08", tabOf = "Style General" }, -- (GeneralStyle.lua: the theme + Quick Settings)
 			{ "Style Overrides", "Interface\\Icons\\INV_Misc_Gear_08", tabOf = "Style General" }, -- (StyleOverrides.lua)
 			{ "Interface Recolor", "Interface\\Icons\\INV_Misc_Gem_01", tabOf = "Style General" }, -- (InterfaceRecolor.lua: the Themes tab's last)
-			-- (Labels without "Style", 2026-11-17: you're in the Style hub. Ids kept.)
-			-- (Interface: Unit Frames' two looks on one icon, its cast bars a tab.)
-			{ "Unit Style", "Interface\\Icons\\INV_Misc_Head_Human_01", label = "Unit Frames", section = "Interface",
-				sub = "Combat" },
-			{ "Unit Cast Style", "Interface\\Icons\\Spell_Nature_Lightning", label = "Cast Bars", section = "Interface",
-				sub = "Combat", tabOf = "Unit Style" }, -- (PlateCastStyle.lua's unit frames' page)
-			-- (Your cast bar its own tab, 2026-11-20: PlateCastStyle.lua's player page.)
-			{ "Player Cast Style", "Interface\\Icons\\Spell_Nature_Lightning", label = "Your Cast Bar",
-				section = "Interface", sub = "Combat", tabOf = "Unit Style" },
-			-- (The personal resource display its own icon, as in the Interface hub: 2026-11-17.)
-			{ "Personal Style", ns.HELP_DISC:gsub("HelpDisc$", "PersonalResources"), label = "Personal Resources",
-				section = "Interface", sub = "Combat" },
-			{ "Raid Style", "Interface\\Icons\\INV_Misc_GroupNeedMore", label = "Raid Frames", section = "Interface",
-				sub = "Combat" },
-			{ "Action Style", "Interface\\Icons\\Ability_DualWield", label = "Action Bars", section = "Interface",
-				sub = "Combat" },
-			-- (The drain ring's look, 2026-11-23: Style/CdmStyle.lua.)
-			{ "Cooldown Manager Style", "Interface\\Icons\\Spell_Holy_PowerWordShield", label = "Cooldown Manager",
-				section = "Interface", sub = "Combat" },
-			-- (Combat Text: your damage and healing numbers over heads. Text on You,
-			-- yours beside you, its tab: WoW Forever only (SelfTextPage.lua makes no
-			-- page on retail). Interface > Info's from 2026-12-05, back here
-			-- 2026-12-09, the user: "combat text and text on you should be in style".)
-			{ "Combat Text Style", "Interface\\Icons\\Ability_Warrior_Riposte", label = "Combat Text",
-				section = "Interface", sub = "Combat" },
-			{ "Self Text Style", "Interface\\Icons\\Spell_Holy_PowerWordShield", label = "Text on You",
-				section = "Interface", sub = "Combat", tabOf = "Combat Text Style" },
-			-- (Nameplate Style: its Smart tab a second icon of its page's, hidden under it: canvas.hubTabs.)
-			{ "Nameplate Style", "Interface\\Icons\\Ability_Marksmanship", label = "Nameplates", section = "Interface",
-				sub = "Nameplates" },
-			-- (Quick: one switch each for the looks players ask for most, PlateQuickPage.lua.)
-			{ "Nameplate Quick", "Interface\\Icons\\Ability_Marksmanship", label = "Quick",
-				section = "Interface", sub = "Nameplates", tabOf = "Nameplate Style" },
-			-- (Auras: which plates show buffs and debuffs, and where: PlateQuickPage.lua.)
-			{ "Nameplate Auras", "Interface\\Icons\\Spell_Holy_InnerFire", label = "Auras",
-				section = "Interface", sub = "Nameplates", tabOf = "Nameplate Style" },
-			-- (Layout: where each plate part sits, PlateLayoutPage.lua; Forever only for now: no
-			-- page on retail, as Self Text Style's.)
-			{ "Nameplate Layout", "Interface\\Icons\\INV_Misc_Spyglass_03", label = "Layout",
-				section = "Interface", sub = "Nameplates", tabOf = "Nameplate Style" },
-			{ "Cast Bar Style", "Interface\\Icons\\Spell_Nature_Lightning", label = "Cast Bars", section = "Interface",
-				sub = "Nameplates", tabOf = "Nameplate Style" },
-			-- (Name Style: a Style page again, 2026-12-10 (the user: "names should be
-			-- in style"); the Names icon's tab 2026-12-06 to 12-10. Fix card
-			-- Tools/audits/2026-12-10-name-style-back-in-style.md.)
-			{ "Name Style", "Interface\\Icons\\INV_Misc_Note_02", label = "Names", section = "Interface",
-				sub = "Nameplates" },
-			{ "Bubble Style", "Interface\\Icons\\Ability_Warrior_RallyingCry", label = "Chat Bubbles",
-				section = "Interface", sub = "Info" },
-			{ "Tooltip Style", "Interface\\Icons\\INV_Misc_Note_05", label = "Tooltips", section = "Interface",
-				sub = "Info" },
-			-- (Its own page since 2026-11-23: the square minimap, then Interface Recolor's ring rows. MinimapStyle.lua.)
-			{ "Minimap Style", "Interface\\Icons\\INV_Misc_Map02", label = "Minimap", section = "Interface",
-				sub = "Info" },
-			-- (Visions: the look they share (VisionsStyle.lua), in no group, then each Vision's in its Visions hub group.)
-			-- (The Visions hub's General icon, not Style General's gear: 2026-11-19.)
-			{ "Visions Style", "Interface\\Icons\\INV_Misc_Book_11", label = "All Visions", section = "Visions" },
-			{ "Damage Vision Look", "Interface\\Icons\\Ability_Warrior_Rampage", label = "Damage", section = "Visions",
-				sub = "Combat" },
-			{ "Vitals Style", "Interface\\Icons\\Spell_Shadow_LifeDrain02", label = "Vitals", section = "Visions",
-				sub = "Combat" },
-			-- (Range Vision's look, Style/RangeHintStyle.lua: Range Vision's Look tab. Right after
-			-- Vitals, in Combat's run: placed apart it split the band, 2026-11-25.)
-			{ "Range Hint Style", "Interface\\Icons\\INV_Misc_Spyglass_03", label = "Range", section = "Visions",
-				sub = "Combat", dev = true },
-			{ "Quest Talk Style", "Interface\\Icons\\INV_Scroll_02", label = "Quest", section = "Visions", sub = "World" },
-			{ "Quest Item Style", "Interface\\Icons\\INV_Misc_Key_03", section = "Visions", sub = "World",
-				tabOf = "Quest Talk Style" },
-			{ "Roll Style", "Interface\\Icons\\INV_Misc_Dice_02", label = "Roll", section = "Visions", sub = "World" },
-			{ "Emote Vision Style", "Interface\\Icons\\Spell_Holy_PrayerOfFortitude", label = "Emote",
-				section = "Visions", sub = "Moments" },
-			{ "Card Styles", "Interface\\Icons\\INV_Misc_Book_09", label = "Card Types", section = "Visions",
-				sub = "Moments" }, -- (CardsPage.lua)
-			-- (Atmosphere: the effects' looks.)
-			{ "Tint Style", "Interface\\Icons\\INV_Misc_Gem_Variety_02", label = "Tint", section = "Atmosphere" },
-			{ "Letterbox Style", "Interface\\Icons\\Spell_Shadow_ShadesOfDarkness", label = "Letterbox",
-				section = "Atmosphere" },
-			{ "Weather Style", "Interface\\Icons\\Spell_Frost_IceStorm", label = "Weather", section = "Atmosphere" },
+			-- (Every frame's, Vision's and effect's look: a Style tab on its own page since
+			-- 2026-12-11, the user ("style per page, a master page that shows all the
+			-- styles"): each in its feature's hub below, tabOf its page; ns.STYLE_PAGES.
+			-- This hub keeps what's for everything, and Pages, every look as a card.)
 		} },
 		-- (Everything about nameplates, listed after Interface: which show
 		-- (General: the Nameplates page, its id kept), the icons on them, then
@@ -4478,6 +4440,18 @@ do
 			{ "Card Style", "Interface\\Icons\\INV_Misc_Book_09", tabOf = "Card Vision", forget = true },
 			{ "Card Sounds", "Interface\\Icons\\INV_Misc_Book_09", tabOf = "Card Vision", forget = true },
 			{ "Wind Guide", "Interface\\Icons\\Spell_Nature_Cyclone", dev = true },
+			-- (Each Vision's look: a Style tab on its page since 2026-12-11 (the Style hub's
+			-- till then, here only with Style left out), tabOf the Vision. All Visions':
+			-- Visions General's Style tab, the user's pick. Ids kept.)
+			{ "Visions Style", "Interface\\Icons\\INV_Misc_Book_11", label = "All Visions", tabOf = "Visions General" },
+			{ "Damage Vision Look", "Interface\\Icons\\Ability_Warrior_Rampage", label = "Damage", tabOf = "Damage Vision" },
+			{ "Vitals Style", "Interface\\Icons\\Spell_Shadow_LifeDrain02", label = "Vitals", tabOf = "Vitals Vision" },
+			{ "Range Hint Style", "Interface\\Icons\\INV_Misc_Spyglass_03", label = "Range", tabOf = "Range Vision", dev = true },
+			{ "Quest Talk Style", "Interface\\Icons\\INV_Scroll_02", label = "Dialogue", tabOf = "Quest Vision" },
+			{ "Quest Item Style", "Interface\\Icons\\INV_Misc_Key_03", label = "Quest Item Button", tabOf = "Quest Vision" },
+			{ "Roll Style", "Interface\\Icons\\INV_Misc_Dice_02", label = "Roll", tabOf = "Roll Vision" },
+			{ "Emote Vision Style", "Interface\\Icons\\Spell_Holy_PrayerOfFortitude", label = "Emote", tabOf = "Emote Vision" },
+			{ "Card Styles", "Interface\\Icons\\INV_Misc_Book_09", label = "Card Types", tabOf = "Card Vision" }, -- (CardsPage.lua)
 		} },
 		-- (Wheels: a band of its own here since 2026-12-05, the user, "do the ...
 		-- wheels band": its own hub under this one till then, a second line in
@@ -4548,52 +4522,8 @@ do
 	local function PageGroups()
 		if groupsDone then return end
 		groupsDone = true
-		-- (Style left out, Visions loaded: the Visions' looks, made with Visions,
-		-- go to the Visions hub, each a folder tab on its Vision's page. Style
-		-- has no line then: the user, 2026-12-06, "style should not show in the
-		-- left nav when not loaded". Once, before the first page comes in.)
-		if not ns.ModuleLoaded("style") and ns.ModuleLoaded("visions") then
-			local LOOK_OF = { ["Visions Style"] = "Visions General", ["Damage Vision Look"] = "Damage Vision",
-				["Vitals Style"] = "Vitals Vision", ["Range Hint Style"] = "Range Vision",
-				["Quest Talk Style"] = "Quest Vision", ["Quest Item Style"] = "Quest Vision",
-				["Roll Style"] = "Roll Vision", ["Emote Vision Style"] = "Emote Vision", ["Card Styles"] = "Card Vision" }
-			local styleHub, visionsHub
-			for _, hub in ipairs(HUBS) do
-				if hub.name == "Style" then styleHub = hub elseif hub.name == "Visions" then visionsHub = hub end
-			end
-			if styleHub and visionsHub then
-				for i = #styleHub.pages, 1, -1 do
-					local page = styleHub.pages[i]
-					local vision = LOOK_OF[page[1]]
-					if vision then
-						table.remove(styleHub.pages, i)
-						table.insert(visionsHub.pages, { page[1], page[2], tabOf = vision, label = page.label,
-							dev = page.dev })
-					end
-				end
-			end
-		end
-		-- (The same for the Atmosphere effects' looks, made with Atmosphere: each
-		-- a folder tab on its effect's page in the Atmosphere hub. Fix card
-		-- Tools/audits/2026-12-06-atmosphere-looks-without-style.md.)
-		if not ns.ModuleLoaded("style") and ns.ModuleLoaded("atmosphere") then
-			local EFFECT_OF = { ["Tint Style"] = "Tint", ["Letterbox Style"] = "Letterbox", ["Weather Style"] = "Weather" }
-			local styleHub, atmosphereHub
-			for _, hub in ipairs(HUBS) do
-				if hub.name == "Style" then styleHub = hub elseif hub.name == "Atmosphere" then atmosphereHub = hub end
-			end
-			if styleHub and atmosphereHub then
-				for i = #styleHub.pages, 1, -1 do
-					local page = styleHub.pages[i]
-					local effect = EFFECT_OF[page[1]]
-					if effect then
-						table.remove(styleHub.pages, i)
-						table.insert(atmosphereHub.pages, { page[1], page[2], tabOf = effect, label = page.label,
-							dev = page.dev })
-					end
-				end
-			end
-		end
+		-- (The Visions' and Atmosphere effects' looks moved into their hubs here with
+		-- Style left out (2026-12-06): in them for good since 2026-12-11, HUBS above.)
 		for _, group in ipairs(PAGE_GROUPS) do
 			local have = {}
 			for _, each in ipairs(group.pages) do
@@ -4947,6 +4877,12 @@ do
 			-- (The icon's own page saved too, 2026-12-03: an icon whose first tab isn't its own page
 			-- (Nameplate Style's Quick) would open that one again after you'd picked its own.)
 			db.hubLastTab[Lit(tile).english] = not tile.forget and tile.english or nil
+			-- (A look picked: kept apart, under the same icon, for its Style tab (ns.PageTabs),
+			-- the icon's own page picked after it not losing it. Since 2026-12-11.)
+			if ns.STYLE_PAGES and ns.STYLE_PAGES[tile.english] then
+				db.hubLastLook = db.hubLastLook or {}
+				db.hubLastLook[Lit(tile).english] = tile.english
+			end
 		end
 		-- (A collapsed hub's bands open and close by the page picked: laid out again.)
 		if hub.collapse then Layout(hub) end
@@ -5263,6 +5199,7 @@ do
 		local function KeepTabs(tabs, keep)
 			if not (tabs and tabs.panel.SetIgnoreParentAlpha) then return end
 			tabs.panel:SetIgnoreParentAlpha(keep)
+			if tabs.extra then tabs.extra:SetIgnoreParentAlpha(keep) end -- (two rows: the first's line, ns.PageTabs)
 			for _, tab in ipairs(tabs.frames) do tab:SetIgnoreParentAlpha(keep) end
 		end
 		if card and card.faded then
@@ -5985,6 +5922,11 @@ do
 	-- (Quality of Life's pages aren't even made with it out: by HUBS, not by
 	-- their lines. ns.OpenOptions only: a loop over HUBS, no table made.)
 	function menu.PageLeftOut(name)
+		-- (A look, Style left out: in its feature's hub since 2026-12-11, a loaded one, but
+		-- made with Style, so not there; a Vision's or an effect's made with its own part.)
+		if ns.STYLE_PAGES and ns.STYLE_PAGES[name] and not ns.ModuleLoaded("style") and not ns.KeptLookPage(name) then
+			return true
+		end
 		local hubName = menu.HubOfPage(name) or name
 		for _ = 1, 3 do
 			if menu.hidden[hubName] or menu.LeftOut(hubName) then return true end
@@ -6168,7 +6110,7 @@ do
 	-- (A table on ns, not a local: this block's locals are near Lua's cap.)
 	-- (The links' tabs: the Links page's, FrameLinks.lua, 2026-11-17; in the
 	-- Interface hub's Addons band since 2026-12-09.)
-	ns.PAGE_HUB = { ["Nameplate Marks"] = "Style", ["Nameplate Names"] = "UI Manager",
+	ns.PAGE_HUB = { ["Nameplate Marks"] = "UI Manager", ["Nameplate Names"] = "UI Manager",
 		["Unit Frame Links"] = "UI Manager", ["Chat Links"] = "UI Manager", ["Buffs Links"] = "UI Manager",
 		["Minimap Links"] = "UI Manager", ["Quest Tracker Links"] = "UI Manager", ["Cooldown Links"] = "UI Manager",
 		["Swing Links"] = "UI Manager", ["PRD Keep Up"] = "UI Manager",
@@ -6202,6 +6144,12 @@ do
 		end
 		local canvas = ns.settingsCanvases and ns.settingsCanvases[name]
 		return canvas ~= nil and canvas:IsVisible()
+	end
+	-- The canvas a page is drawn on: its own, or the one whose tab it is (Smart:
+	-- Nameplate Style's). For the checks (Tools/offline/styletabs.lua, stylebacklinks.lua).
+	function ns.PageCanvas(name)
+		local tile = byName[name]
+		return tile and tile.canvas or ns.SettingsPageCanvas(name)
 	end
 	-- A page's name as its icon shows it, its hidden icons' too (Names).
 	function ns.PageTileLabel(name)
@@ -17164,7 +17112,7 @@ do
 			{ name = "Nameplate Style", icon = "Interface\\Icons\\Ability_Marksmanship", label = "Nameplates",
 				showIn = "plates", switchFrame = defaultSwitchFrame, onSelect = function() Pick(1) end },
 			{ name = "Nameplate Marks", icon = "Interface\\Icons\\Ability_Marksmanship", label = "Smart", own = true,
-				tabOf = "Nameplate Style", switchFrame = smartSwitchFrame, switchLabel = "Smart",
+				tabOf = "Nameplates", switchFrame = smartSwitchFrame, switchLabel = "Smart",
 				onSelect = function() Pick(2) end },
 		}
 		canvas:Hide()
@@ -19510,6 +19458,8 @@ function ns.CreateVisionsGeneralPanel()
 	title:SetPoint("TOPLEFT", 16, -16)
 	-- (Visions left out, Modules.lua: only the Load Visions box, no switch or cards.)
 	local loadedNow = ns.ModuleLoaded("visions")
+	-- (General and Style, the look every Vision shares, since 2026-12-11.)
+	if loadedNow then ns.VisionsGeneralTabs(content, title, 1) end
 	local intro = PageIntro(content, title, loadedNow and L["Every Vision at a glance; click a card to open it."]
 		or L["Visions aren't loaded: none of them run, and their pages are gone."])
 	-- (Its switch: a master over every Vision page's, as Enable Style is over its

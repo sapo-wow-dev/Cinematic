@@ -49,9 +49,9 @@ if noStyle then
 	end
 	-- (No Style line since 2026-12-06, the user: "style should not show in the
 	-- left nav when not loaded": the looks are in the Visions hub then, a
-	-- folder tab on each Vision's page that has tabs, no palette; Visions
-	-- General, no tabs, keeps its palette.)
-	for _, pair in ipairs({ { "Visions General", "Visions Style" }, { "Vitals Vision", "Vitals Style", tab = true },
+	-- folder tab on each Vision's page, no palette; Visions General's Style tab
+	-- too since 2026-12-11.)
+	for _, pair in ipairs({ { "Visions General", "Visions Style", tab = true }, { "Vitals Vision", "Vitals Style", tab = true },
 		{ "Quest Vision", "Quest Talk Style", tab = true }, { "Damage Vision", "Damage Vision Look", tab = true },
 		{ "Emote Vision", "Emote Vision Style", tab = true }, { "Card Vision", "Card Styles", tab = true } }) do
 		local canvas, list = Shown(pair[1])
@@ -110,7 +110,12 @@ if noStyle then
 	return
 end
 
--- Style page = where its gear goes back to.
+-- (Since 2026-12-11, the user: "a style per page design but a master page that shows
+-- all the styles": every look a Style tab on its feature's page, in its hub. No
+-- palettes or gears left: the tab row is the way there and back. Each pair below:
+-- the look's page shows a tab to its feature's page, the feature's page a tab to
+-- the look, and neither any link icon.)
+-- Style page = its feature's page, a tab on its row.
 local BACK = {
 	["Unit Style"] = "HUD:units", ["Unit Cast Style"] = "HUD:units", ["Player Cast Style"] = "HUD:units",
 	["Personal Style"] = "HUD:prd", ["Raid Style"] = "HUD:party", ["Action Style"] = "HUD:bars",
@@ -126,14 +131,16 @@ local BACK = {
 	["Quest Talk Style"] = "Quest Vision", ["Quest Item Style"] = "Quest Vision",
 	["Damage Vision Look"] = "Damage Vision", ["Emote Vision Style"] = "Emote Vision",
 	["Card Styles"] = "Card Vision", ["Visions Style"] = "Visions General",
+	["Range Hint Style"] = "Range Vision", -- (dev copy only)
 }
--- Those going to a HUD icon with sub-tabs: the one each opens at.
+-- Those going to a HUD icon with sub-tabs: the one each opens at (another picked first:
+-- the user, 2026-11-24, Your Cast Bar's opened Unit frames; the tab back too, run qdfc4).
 local SECTION = { ["Unit Style"] = "units", ["Unit Cast Style"] = "units", ["Player Cast Style"] = "playercast" }
--- Style pages with no settings page to go back to: no gear.
+-- Style pages with no feature page of their own: Combat Text (an icon of its own),
+-- Style's own.
 local NONE = { "Combat Text Style", "Self Text Style", "Style General", "Style Themes", "Style Overrides",
 	"Interface Recolor" }
--- Settings pages with a palette by their switch or tabs = its Style page
--- (the other way; a page under HUD:… has its palettes by its headings).
+-- Settings pages = the look its Style tab opens first (a row of looks: its first).
 local FORWARD = {
 	["Letterbox"] = "Letterbox Style", ["Tint"] = "Tint Style", ["Weather"] = "Weather Style",
 	["Vitals Vision"] = "Vitals Style", ["Roll Vision"] = "Roll Style", ["Quest Vision"] = "Quest Talk Style",
@@ -148,14 +155,8 @@ local function Open(name)
 	ns.OpenOptions(name)
 	if ns.ShowHubPage then ns.ShowHubPage(name) end
 	RunTimers() -- (a header link made the next frame)
-	local canvas = ns.settingsCanvases and ns.settingsCanvases[name]
+	local canvas = ns.PageCanvas(name)
 	return canvas and canvas.content
-end
--- Its link of that kind (a page with two tab lines has two: Nameplates).
-local function LinkOf(content, kind, page)
-	for _, icon in ipairs(content and content.styleLinkIcons or {}) do
-		if icon.linkKind == kind and (not page or icon.linkPage == page) then return icon end
-	end
 end
 local function Sorted(map)
 	local names = {}
@@ -163,65 +164,71 @@ local function Sorted(map)
 	table.sort(names)
 	return names
 end
+-- Its tab to that page, on either row (a page with two rows: Nameplates' looks).
+local function TabTo(content, page)
+	for _, tab in ipairs(content and content.pageTabs and content.pageTabs.frames or {}) do
+		if tab.switchPage == page then return tab end
+	end
+end
+local function Shown(content)
+	local n = 0
+	for _, icon in ipairs(content and content.styleLinkIcons or {}) do
+		if icon:IsShown() then n = n + 1 end
+	end
+	return n
+end
 
 local opened, missing = 0, {}
-local function LinkCheck(page, kind, want)
-	if not (ns.settingsCanvases and ns.settingsCanvases[page]) then
+local function TabCheck(page, want)
+	if not (ns.settingsCanvases and ns.settingsCanvases[page]) and not ns.IsHubPage(page) then
 		missing[#missing + 1] = page -- (not on this client)
 		return
 	end
 	local content = Open(page)
 	opened = opened + 1
-	local icon = LinkOf(content, kind, want)
-	local any = content and content.styleLinkIcons and content.styleLinkIcons[1]
-	Check(icon ~= nil, ("%s: a %s link to %s (first link: %s to %s)"):format(page, kind, want,
-		tostring(any and any.linkKind), tostring(any and any.linkPage)))
-	if icon and ns.PageMade(want) then
-		-- (A HUD sub-tab: another picked first, so a gear going by the last
-		-- one picked lands wrong. The user, 2026-11-24: Your Cast Bar's opened
-		-- Unit frames.)
-		local section = kind == "settings" and SECTION[page]
+	local tab = TabTo(content, want)
+	Check(tab ~= nil and Shown(content) == 0, ("%s: a tab to %s, no palette or gear (tab %s, %d links)"):format(page, want,
+		tostring(tab ~= nil), Shown(content)))
+	if tab and ns.PageMade(want) then
+		local section = SECTION[page]
 		if section and ns.OpenFramesSection then
 			ns.OpenFramesSection(section == "highlight" and "units" or "highlight")
+			content = Open(page)
+			tab = TabTo(content, want) or tab
 		end
-		local ok, err = pcall(icon:GetScript("OnClick"), icon, "LeftButton")
-		Check(ok, page .. ": its link opens " .. want .. (ok and "" or (" (" .. tostring(err) .. ")")))
+		local ok, err = pcall(tab:GetScript("OnClick"), tab, "LeftButton")
+		RunTimers()
+		-- (A row's Style tab opens the look last picked there: any of the looks, then.)
+		local landed = ns.PageOnScreen(want)
+		if not landed and ns.STYLE_PAGES[want] then
+			for look in pairs(ns.STYLE_PAGES) do landed = landed or ns.PageOnScreen(look) end
+		end
+		Check(ok and landed, page .. ": its tab opens " .. want .. (ok and "" or (" (" .. tostring(err) .. ")")))
 		if section then
 			local now = ns.FramesSectionOpen and ns.FramesSectionOpen()
-			Check(now == section, ("%s: at the %s sub-tab (%s)"):format(page, section, tostring(now)))
+			Check(now == section, ("%s: its tab back at the %s sub-tab (%s)"):format(page, section, tostring(now)))
 		end
 	end
 end
 
-for _, page in ipairs(Sorted(BACK)) do LinkCheck(page, "settings", BACK[page]) end
-for _, page in ipairs(Sorted(FORWARD)) do LinkCheck(page, "style", FORWARD[page]) end
+for _, page in ipairs(Sorted(BACK)) do TabCheck(page, BACK[page]) end
+for _, page in ipairs(Sorted(FORWARD)) do TabCheck(page, FORWARD[page]) end
 for _, page in ipairs(NONE) do
 	if ns.settingsCanvases and ns.settingsCanvases[page] then
 		local content = Open(page)
-		Check(LinkOf(content, "settings") == nil, page .. ": no gear (nowhere to go back to)")
+		Check(Shown(content) == 0, page .. ": no palette or gear")
 	end
 end
--- Visions General's palette there, and its Load button not by it: in the
--- hub's top line since 2026-12-06 (ns.LoadPartButton; it sat under the
--- palette 2026-11-24, then was a box by it).
+-- Visions General's Load button in the hub's top line (ns.LoadPartButton, since 2026-12-06).
 do
 	local content = Open("Visions General")
-	local palette = LinkOf(content, "style", "Visions Style")
-	Check(palette ~= nil and content.loadPart == "visions",
-		("Visions General: its palette %s, its part's Load button in the top line (%s)"):format(
-		tostring(palette ~= nil), tostring(content and content.loadPart)))
+	Check(content and content.loadPart == "visions",
+		("Visions General: its part's Load button in the top line (%s)"):format(tostring(content and content.loadPart)))
 end
--- Every Style hub page is in one of the lists: a new one says where it goes back to.
--- (Its icons, and each icon's tabs.)
-local stylePages = {}
-for _, icon in ipairs(ns.HubIcons("Style")) do
-	if not icon.dev then
-		stylePages[#stylePages + 1] = icon.name
-		for _, tab in ipairs(ns.HubTabsOf("Style", icon.name)) do stylePages[#stylePages + 1] = tab[2] end
-	end
-end
-Check(#stylePages >= 20, ("the Style hub's pages read (%d)"):format(#stylePages))
-for _, page in ipairs(stylePages) do
+-- Every look (ns.STYLE_PAGES) is in one of the lists: a new one says where it lives.
+local looks = Sorted(ns.STYLE_PAGES)
+Check(#looks >= 25, ("the looks read (%d)"):format(#looks))
+for _, page in ipairs(looks) do
 	local known = BACK[page] ~= nil
 	for _, none in ipairs(NONE) do known = known or none == page end
 	Check(known, page .. " is in this test's lists")

@@ -34,11 +34,12 @@ local names = {}
 for _, each in ipairs(tabs) do names[#names + 1] = each[2] end
 local styleTabs = {}
 for _, name in ipairs(names) do
-	if ns.PageHub and ns.PageHub(name) == "Style" then styleTabs[#styleTabs + 1] = name end
+	if ns.STYLE_PAGES[name] then styleTabs[#styleTabs + 1] = name end
 end
--- (First since 2026-12-02, the user: "i think I want quick first in the tab now"; second before.)
+-- (First since 2026-12-02, the user: "i think I want quick first in the tab now"; second before.
+-- The Nameplates icon's row of looks under its Style tab since 2026-12-11.)
 Check(styleTabs[1] == "Nameplate Quick" and styleTabs[2] == "Nameplate Style",
-	"Quick first in Nameplate Style's tabs: " .. table.concat(styleTabs, ", "))
+	"Quick first in Nameplates' row of looks: " .. table.concat(styleTabs, ", "))
 Check(f.pageCanvas ~= nil, "the Quick page built with the editor")
 Check(ns.plateQuickPage ~= nil and ns.plateQuickPage.holder ~= nil, "the Quick page's preview made")
 local PARTS = {}

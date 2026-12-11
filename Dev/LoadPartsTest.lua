@@ -688,7 +688,7 @@ ns.TestKit.Define({
 				-- folder tab on its Vision's page (Quest Vision's Dialogue), or by a
 				-- palette on a page without tabs (Visions General).)
 				for _, pair in ipairs({ { "Quest Vision", "Quest Talk Style", tab = true },
-						{ "Visions General", "Visions Style" } }) do
+						{ "Visions General", "Visions Style", tab = true } }) do -- (its Style tab since 2026-12-11)
 					r:Verdict(ns.PageHub(pair[2]) == "Visions", ("%s in the Visions hub: %s"):format(pair[2],
 						tostring(ns.PageHub(pair[2]))))
 					ns.OpenOptions(pair[1])

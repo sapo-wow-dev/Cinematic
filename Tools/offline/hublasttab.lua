@@ -14,14 +14,17 @@ end
 
 local function Saved() return ns.db.hubLastTab and ns.db.hubLastTab["Card Vision"] end
 
--- (Before any page is made (made when first needed since 2026-12-03): Quick's tab is known already.)
-do
-	local icon
-	for _, each in ipairs(ns.HubIcons and ns.HubIcons("Style") or {}) do
-		if each.name == "Nameplate Style" then icon = each.frame end
+-- (Before any page is made (made when first needed since 2026-12-03): the Nameplates icon's
+-- tabs are known already. Its looks its tabs since 2026-12-11: it opens Show, its own page.)
+local function PlateIcon()
+	for _, each in ipairs(ns.HubIcons and ns.HubIcons("UI Manager") or {}) do
+		if each.name == "Nameplates" then return each.frame end
 	end
+end
+do
+	local icon = PlateIcon()
 	local tab = icon and ns.LastHubTab(icon)
-	Check(tab and tab.english == "Nameplate Quick", "no page made yet: the Nameplates line opens Quick ("
+	Check(tab and tab.english == "Nameplates", "no page made yet: the Nameplates line opens Show ("
 		.. tostring(tab and tab.english) .. ")")
 end
 
@@ -36,6 +39,12 @@ local warned = #wow.warnings
 wow.Fire("PLAYER_ENTERING_WORLD", true, false) -- (a real login)
 for i = warned + 1, #wow.warnings do print("WARN " .. wow.warnings[i]) end
 Check(Saved() == nil, "a real login forgets it (" .. tostring(Saved()) .. ")")
+-- (The look last open under each icon (db.hubLastLook, a row's Style tab, 2026-12-11): the same.)
+ns.db.hubLastLook = { Nameplates = "Nameplate Auras" }
+wow.Fire("PLAYER_ENTERING_WORLD", false, true)
+Check(ns.db.hubLastLook and ns.db.hubLastLook.Nameplates == "Nameplate Auras", "a /reload keeps the look last open")
+wow.Fire("PLAYER_ENTERING_WORLD", true, false)
+Check(ns.db.hubLastLook == nil, "a real login forgets the look last open too")
 
 -- One item's page (forget in HUBS: Card Settings, Card Style, Card Sounds,
 -- Trigger Settings) isn't saved: its icon opens its list page next time.
@@ -59,18 +68,16 @@ Check(Last("Triggers") == "Trigger Priority", "Triggers' Priority tab is saved (
 Open("Trigger Settings")
 Check(Last("Triggers") == nil, "Trigger Settings isn't saved: the list next time (" .. tostring(Last("Triggers")) .. ")")
 
--- Style > Nameplates (its icon, its left list line: ns.LastHubTab) opens Quick, its first tab, with
--- nothing saved (the user 2026-12-03: "when i open it from the nav panel it takes me to default").
--- Default picked is kept: opens Default next time, not Quick again.
-local plateIcon
-for _, each in ipairs(ns.HubIcons and ns.HubIcons("Style") or {}) do
-	if each.name == "Nameplate Style" then plateIcon = each.frame end
-end
-Check(plateIcon ~= nil, "the Style hub has the Nameplate Style icon")
+-- Interface > Nameplates (its icon, its left list line: ns.LastHubTab) opens Show, its first tab,
+-- with nothing saved; a look picked under its Style tab is kept: opens that look next time
+-- (Default, not Quick again: the user 2026-12-03, "when i open it from the nav panel it takes
+-- me to default"). The looks the Nameplates icon's tabs since 2026-12-11, the Style hub's before.
+local plateIcon = PlateIcon()
+Check(plateIcon ~= nil, "the Interface hub has the Nameplates icon")
 if plateIcon then
 	local function Opens() local tab = ns.LastHubTab(plateIcon) return tab and tab.english end
 	ns.db.hubLastTab = {}
-	Check(Opens() == "Nameplate Quick", "nothing saved: the Nameplates line opens Quick (" .. tostring(Opens()) .. ")")
+	Check(Opens() == "Nameplates", "nothing saved: the Nameplates line opens Show (" .. tostring(Opens()) .. ")")
 	Open("Nameplate Style")
 	Check(Opens() == "Nameplate Style", "Default picked: it opens Default next time (" .. tostring(Opens()) .. ")")
 	if not ns.isRetail then -- (no Layout page on retail yet: PlateLayoutPage.lua)

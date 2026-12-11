@@ -32,6 +32,7 @@ local GLOBAL_KEYS = {
 	ruleEditorOpen = true, -- (the old rule editor's lines opened past their +N: cleared as the new one opens)
 	ruleEditorCat = true, ruleEditorUnit = true, -- (UI/RuleEditor.lua: the category and unit last shown)
 	hubLastTab = true, -- (Options.lua's Select: the tab last open under each settings icon)
+	hubLastLook = true, -- (the same: the look last open under each, for its Style tab)
 	peeksLog = true, -- (/cine debug peeks log)
 	addonSupportOff = true, -- (Addons page: supported addons switched off, AddonSupport.lua)
 	conflictPicks = true, -- (Addon Conflicts: whose version plays, AddonSupport.lua)

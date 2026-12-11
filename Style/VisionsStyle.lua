@@ -74,6 +74,7 @@ function ns.CreateVisionsStylePanel(kit)
 	local canvas, content = kit.CreateScrollPage()
 	local title = kit.Label(content, "GameFontNormalLarge", L["Visions Style"])
 	title:SetPoint("TOPLEFT", 16, -16)
+	ns.VisionsGeneralTabs(content, title, 2) -- (Visions General's Style tab since 2026-12-11)
 	local intro = kit.PageIntro(content, title,
 		L["The look every Vision shares."])
 

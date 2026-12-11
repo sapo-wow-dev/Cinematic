@@ -494,6 +494,66 @@ end
 
 ns.StyleTabs = StyleTabs -- (StyleOverrides.lua, InterfaceRecolor.lua)
 
+-- Every look in one place (2026-12-11, the user: "a style per page design but a
+-- master page that shows all the styles"; mock https://claude.ai/artifact/18ERo9ng4AqobT6ebqe3gz):
+-- each look a Style tab on its own page now (ns.STYLE_PAGES), here a card each,
+-- under where it lives, opening that tab. { group, { look, its page } ... } each,
+-- in the hubs' order. Its note: where it lives (Interface > Nameplates).
+local GALLERY = {
+	{ "Interface", {
+		-- ([3]: its card's name, where its tab's (Cast Bars) is another's too)
+		{ "Unit Style", "HUD:units" }, { "Unit Cast Style", "HUD:units", "Unit Frame Cast Bars" },
+		{ "Player Cast Style", "HUD:units" },
+		{ "Personal Style", "HUD:prd" }, { "Raid Style", "HUD:party" }, { "Action Style", "HUD:bars" },
+		{ "Cooldown Manager Style", "HUD:cdm" }, { "Combat Text Style" }, { "Self Text Style", "Combat Text Style" },
+		{ "Nameplate Style", "Nameplates" }, { "Cast Bar Style", "Nameplates", "Nameplate Cast Bars" },
+		{ "Name Style", "Nameplate Names" },
+		{ "Bubble Style", "HUD:chat" }, { "Tooltip Style", "Mouseover groups" }, { "Minimap Style", "HUD:minimap" },
+	} },
+	{ "Visions", {
+		{ "Visions Style", "Visions General" }, { "Damage Vision Look", "Damage Vision" }, { "Vitals Style", "Vitals Vision" },
+		{ "Range Hint Style", "Range Vision" }, { "Quest Talk Style", "Quest Vision" }, { "Quest Item Style", "Quest Vision" },
+		{ "Roll Style", "Roll Vision" }, { "Emote Vision Style", "Emote Vision" }, { "Card Styles", "Card Vision" },
+	} },
+	{ "Atmosphere", {
+		{ "Tint Style", "Tint" }, { "Letterbox Style", "Letterbox" }, { "Weather Style", "Weather" },
+	} },
+}
+-- The gallery's cards (ns.MakeCardList, opts its), made once as the Pages tab is
+-- first made: only the looks this session has (ns.PageMade), their dots by their
+-- switches. Gives the holder, its Refresh painting the dots (as the page shows,
+-- never per frame), or nil with none.
+local function MakeGallery(parent, width, opts)
+	local groups, dots = {}, {}
+	for _, group in ipairs(GALLERY) do
+		local entries = {}
+		for _, each in ipairs(group[2]) do
+			local look, home = each[1], each[2]
+			if ns.PageMade(look) then
+				local where = home and (L[group[1]] .. " > " .. ns.PageTileLabel(home)) or L[group[1]]
+				entries[#entries + 1] = { label = each[3] and L[each[3]] or ns.PageTileLabel(look),
+					texture = ns.PagePath(look).icon, open = look, note = where, tabs = {},
+					state = not ns.PageSwitchOff(look) }
+			end
+		end
+		if #entries > 0 then groups[#groups + 1] = { L[group[1]], entries } end
+	end
+	if #groups == 0 then return end
+	opts.dots = dots
+	local holder
+	opts.onFlip = function() holder.Refresh() end
+	holder = ns.MakeCardList(parent, groups, width, opts)
+	-- (Kept as the Style hub's cards were, for the checks: Tools/offline/hubcards.lua, styletabs.lua.)
+	holder.dots, holder.hub, holder.key = dots, "Style", "Style"
+	ns.hubCardsMade = ns.hubCardsMade or {}
+	ns.hubCardsMade.Style = holder
+	function holder.Refresh()
+		for page, dot in pairs(dots) do dot:SetTexture(ns.HUB_DOTS[not ns.PageSwitchOff(page)]) end
+		holder.PaintHeads()
+	end
+	return holder
+end
+
 -- The General tab: Enable Style, and the pages list: which pages follow the
 -- theme, a tab for each of the hub's bands (Interface, Visions).
 function ns.CreateGeneralStylePanel(kit)
@@ -570,14 +630,8 @@ function ns.CreateGeneralStylePanel(kit)
 		local follows = page.visions and L["Follows Visions Style"] or L["Follows General"]
 		return page.fixed and L[page.fixed] or themed and L["From the theme"] or follows
 	end
-	local cards = ns.HubCards(hosts[2], "Style", "Style General", 524, {
+	local cards = MakeGallery(hosts[2], 524, {
 		columns = 2, leadWidth = TICK_W, rightRoom = BACK_W,
-		extra = { ["Interface/Nameplates"] = {
-			{ label = L["Cast Bars"], texture = "Interface\\Icons\\Spell_Nature_Lightning", open = "Cast Bar Style" },
-			{ label = L["Names"], texture = "Interface\\Icons\\INV_Misc_Note_02", open = "Name Style" },
-		}, ["Visions/World"] = {
-			{ label = L["Quest Item Button"], texture = "Interface\\Icons\\INV_Misc_Key_03", open = "Quest Item Style" },
-		} },
 		-- (Worked out as a card's hovered, not kept: PageStatus reads a few keys.)
 		tip = function(entry)
 			local page = byPage[entry.open]

@@ -182,7 +182,7 @@ local function TaintScan(label, showMax, sayTo)
 	if total > math.min(#found, showMax or SCAN_SHOW) then
 		Say(("    ... and %d more"):format(total - math.min(#found, showMax or SCAN_SHOW)))
 	end
-	return total, groups
+	return total, groups, allPaths -- (allPaths: each tainted field's path, StyleLinksTest's taint step)
 end
 ns.SettingsTaintScan = TaintScan -- (FavLinesTest.lua: the left list's share before and after)
 

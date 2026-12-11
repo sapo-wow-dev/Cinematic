@@ -859,6 +859,10 @@ local function TreeCheck()
 			for _, key in ipairs(roots) do isRoot[key] = true end
 			for j = i, #tabs do
 				local page = tabs[j][2]
+				-- (A look, its feature's Style tab since 2026-12-11: its switch Style General's child,
+				-- not the feature's. Left out here until the user says where it hangs.)
+				if ns.STYLE_PAGES and ns.STYLE_PAGES[page] then page = nil end
+				if page then
 				run.current = { id = "tree", page = ("%s (%s hub)"):format(Plain(list[1][1] and name or name), hub),
 					label = Plain(tabs[j][1]) }
 				local key = KeyOf(page)
@@ -888,6 +892,7 @@ local function TreeCheck()
 							Note("WARN", ("tree: its icon off, but it's %s"):format(stillOn and "still on" or "not greyed"))
 						end
 					end
+				end
 				end
 			end
 		end

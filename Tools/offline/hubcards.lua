@@ -180,6 +180,8 @@ local function DotsAsSwitches(label, hub, holder)
 		local wantState
 		-- (Not "a and false or nil": that gives nil for off.)
 		if page and page.hasSwitch then wantState = page.on and not page.held end
+		-- (Style > Pages: the looks, no icons of the hub since 2026-12-11: on unless greyed off.)
+		if hub == "Style" and ns.STYLE_PAGES[entry.open] then wantState = not ns.PageSwitchOff(entry.open) end
 		Check(entry.state == wantState, ("%s: %s's dot as its switch (%s)"):format(label, entry.open, tostring(wantState)))
 	end
 end
@@ -205,10 +207,16 @@ for _, each in ipairs(HUBS) do
 		-- of the hub, for their Theme ticks; where this client made them.)
 		-- (Only where the page isn't a card of the hub already: Names is a Style page
 		-- again since d6797251, one card, checkup 2026-12-10.)
-		local wanted = {}
-		for _, page in ipairs(want) do wanted[page.name] = true end
-		for _, name in ipairs(hub == "Style" and { "Cast Bar Style", "Name Style", "Quest Item Style" } or {}) do
-			if not wanted[name] and (ns.settingsCanvases[name] or ns.IsHubPage(name)) then want[#want + 1] = { name = name } end
+		-- (Since 2026-12-11 the looks are Style tabs on their feature pages, Style > Pages their
+		-- gallery: a card each look this client made, but Nameplates' other looks (its card
+		-- opens the row).)
+		if hub == "Style" then
+			want = {}
+			local SKIP = { ["Nameplate Quick"] = true, ["Nameplate Layout"] = true, ["Nameplate Auras"] = true,
+				["Nameplate Marks"] = true, ["Range Hint Style"] = true }
+			for name in pairs(ns.STYLE_PAGES) do
+				if not SKIP[name] and ns.PageMade(name) then want[#want + 1] = { name = name } end
+			end
 		end
 		Check(Names(entries) == Names(want) and #entries > 0, ("%s General: a card a page: %s"):format(hub, Names(entries)))
 		local ownCard = false

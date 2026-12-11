@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-11", page = "Style General", title = "Styles on their own pages",
+		text = "Each feature's look is now a Style tab on its own settings page, next to its other settings. " ..
+			"Style > Pages shows every look on one page." },
 	{ date = "2026-12-11", page = "Vitals Vision", title = "Breath under water",
 		text = "Vitals Vision gets a Breath tab: under water, dark water edges close in as your breath runs out, " ..
 			"and the game's breath bar steps aside. Right-click the tab to turn it on." },

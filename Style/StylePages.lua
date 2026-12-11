@@ -635,6 +635,30 @@ function ns.SettingsIcon(parent, anchor, page, Tooltip, section)
 	return button
 end
 
+-- Every look's page (2026-12-11, the user: "a style per page design but a master
+-- page that shows all the styles"): each a tab on its feature's own page, in that
+-- page's hub (Options.lua's HUBS, tabOf), named Style there (ns.PageTabs). Style
+-- General's Pages tab shows them all as cards (GeneralStyle.lua's GALLERY).
+ns.STYLE_PAGES = {
+	["Unit Style"] = true, ["Unit Cast Style"] = true, ["Player Cast Style"] = true, ["Personal Style"] = true,
+	["Raid Style"] = true, ["Action Style"] = true, ["Cooldown Manager Style"] = true,
+	["Combat Text Style"] = true, ["Self Text Style"] = true,
+	["Nameplate Quick"] = true, ["Nameplate Style"] = true, ["Nameplate Layout"] = true, ["Nameplate Auras"] = true,
+	["Nameplate Marks"] = true, ["Cast Bar Style"] = true, ["Name Style"] = true,
+	["Bubble Style"] = true, ["Tooltip Style"] = true, ["Minimap Style"] = true,
+	["Visions Style"] = true, ["Damage Vision Look"] = true, ["Vitals Style"] = true, ["Range Hint Style"] = true,
+	["Quest Talk Style"] = true, ["Quest Item Style"] = true, ["Roll Style"] = true, ["Emote Vision Style"] = true,
+	["Card Styles"] = true, ["Tint Style"] = true, ["Letterbox Style"] = true, ["Weather Style"] = true,
+}
+-- Whether a look's page is made this session: Style loaded, or a look made with its
+-- own part (ns.KeptLookPage). Not one: no tab for it (it'd open nothing).
+local function LookMade(page)
+	return not ns.STYLE_PAGES[page] or ns.ModuleLoaded("style") or ns.KeptLookPage(page)
+end
+-- (The look last picked in each row of looks, by its first page: the Style tab opens
+-- it again. This session only, a table per row, made as a row is first drawn.)
+local lastLook = {}
+
 -- Folder tabs at the top of a page split into pages (Vitals Vision's Vision
 -- and Style, each its own hub page with one icon: tabOf in Options.lua's
 -- HUBS). list: { label, page, tip } each (page: its English name), picked:
@@ -652,11 +676,15 @@ function ns.PageTabs(content, list, picked, noPalette)
 	-- landing tab, or the picked tab's back (SHOW_IN_TABS): a gear, 2026-11-24.)
 	local backPage = hub == "Style" and list[picked].back or nil
 	local backSection = hub == "Style" and list[picked].backSection or nil -- (a HUD sub-tab: ns.SettingsIcon)
+	-- (A look's HUD sub-tab (SHOW_IN_TABS backSection): its Show tab opens the HUD page there, not
+	-- at the sub-tab last picked (Your Cast Bar's at Cast bar). The gear's before 2026-12-11.)
+	local lookSection = list[picked] and list[picked].backSection
 	if hub then
 		local kept = {}
 		for i, each in ipairs(list) do
 			local other = ns.PageHub(each[2])
-			if not other or other == hub then
+			if not LookMade(each[2]) then -- luacheck: ignore 542 (left out: a look not made, Style left out)
+			elseif not other or other == hub then
 				kept[#kept + 1] = each
 				at[i] = #kept
 			-- (Style left out, Modules.lua: only to a Vision's or an Atmosphere
@@ -675,13 +703,53 @@ function ns.PageTabs(content, list, picked, noPalette)
 	else
 		for i in ipairs(list) do at[i] = i end
 	end
+	-- (A feature's looks, 2026-12-11: one tab named Style (the user's word for it on
+	-- every page). Several (Unit Frames', Nameplates', Quest Vision's): one Style
+	-- tab, and on their pages a row of them under it (looks[], subAt: a list index
+	-- to its tab there). A list of only looks (Combat Text's) stays as it is.)
+	local looks, subAt, lookKey
+	do
+		local first, count = nil, 0
+		for i, each in ipairs(list) do
+			if ns.STYLE_PAGES[each[2]] then
+				count = count + 1
+				first = first or i
+			end
+		end
+		if count == 1 and #list > 1 then
+			local only = list[first]
+			list[first] = { ns.L["Style"], only[2], only[3], only[4] }
+		elseif count > 1 and count < #list then
+			looks, subAt = {}, {}
+			lookKey = list[first][2]
+			local merged, top, sub = {}, {}, {}
+			for i, each in ipairs(list) do
+				if ns.STYLE_PAGES[each[2]] then
+					if i == first then
+						merged[#merged + 1] = { ns.L["Style"], each[2], ns.L["How it looks."], styleRow = true }
+					end
+					looks[#looks + 1] = each
+					top[i], sub[i] = #merged, #looks
+				else
+					merged[#merged + 1] = each
+					top[i] = #merged
+				end
+			end
+			for i, k in pairs(at) do
+				at[i], subAt[i] = top[k], sub[k]
+			end
+			list = merged
+		end
+	end
+	local subPicked = subAt and subAt[picked]
 	picked = at[picked] or 1
-	-- (Nameplate Style's four tabs (Default, Layout, Smart, Cast Bars): the mock's chrome,
-	-- Tools/style-studio/page-mock.html, the user 2026-11-25: "i want the mock up we made in
-	-- the default, layout, smart, and cast bar tabs". Flat tabs, a solid page, a title and
-	-- its On switch. Reset page kept: the user 2026-11-25.)
-	if hub == "Style" then
-		for _, each in ipairs(list) do
+	-- (Nameplate Style's tabs (Quick, Default, Layout, Auras, Smart, Cast Bars): the mock's
+	-- chrome, Tools/style-studio/page-mock.html, the user 2026-11-25: "i want the mock up we
+	-- made in the default, layout, smart, and cast bar tabs". A solid page, a title and its
+	-- On switch. Reset page kept: the user 2026-11-25. Its row of looks under the Nameplates
+	-- icon's Style tab since 2026-12-11.)
+	if subPicked then
+		for _, each in ipairs(looks) do
 			if each[2] == "Nameplate Style" then content.mockChrome = true end
 		end
 	end
@@ -697,16 +765,33 @@ function ns.PageTabs(content, list, picked, noPalette)
 	-- more than one tab, Party & Raid's HUD page at Raid, opens Party from it)
 	local current = picked
 	local panel, tabFrames, ShowTab, base = ns.FolderTabs(content, tabs, function(i)
-		-- (list[i][4]: opens its page even while picked, from a page under it)
-		if i ~= current or list[i][4] then ns.ShowHubPage(list[i][2]) end
+		-- (list[i][4]: opens its page even while picked, from a page under it. The
+		-- Style tab of a row of looks: the look last picked there.)
+		if list[i].styleRow then
+			if i ~= current then
+				-- (The icon's look last open, kept by the hub (db.hubLastLook, under the
+				-- icon: the row's first page), when it's one of these looks.)
+				local db = ns.GetDB and ns.GetDB()
+				local saved = db and db.hubLastLook and db.hubLastLook[list[1][2]]
+				local isLook = false
+				for _, look in ipairs(looks or {}) do isLook = isLook or look[2] == saved end
+				ns.ShowHubPage(isLook and saved or lastLook[lookKey] or list[i][2])
+			end
+		elseif lookSection and ns.OpenFramesSection and list[i][2]:find("^HUD:") then
+			ns.OpenFramesSection(lookSection)
+		elseif i ~= current or list[i][4] then
+			ns.ShowHubPage(list[i][2])
+		end
 	end, nil, nil, function(i) ns.FlipPageSwitch(list[i][2]) end)
 	local function ShowAt(i)
 		current = i
 		ShowTab(i)
 	end
+	local ShowLook -- (the row of looks' own, when it's drawn)
 	-- (Show: by the list's index as given; a tab in another hub, none here.)
 	local function Show(i)
 		if at[i] then ShowAt(at[i]) end
+		if ShowLook and subAt[i] then ShowLook(subAt[i]) end
 	end
 	tabFrames.shotSkip = true -- (each its own page: PageShots.lua shoots those on their own)
 	-- (A right-click flips that tab's page switch: on or off on its tip.)
@@ -719,14 +804,53 @@ function ns.PageTabs(content, list, picked, noPalette)
 	panel:SetPoint("TOPLEFT", base)
 	panel:SetPoint("RIGHT", content, "RIGHT", -8, 0)
 	panel:SetHeight(1)
-	-- (Nameplate Style's four tabs: the panel the whole page, a framed box under its folder
+	ShowAt(picked)
+	-- (A row of looks, on one of their pages: under the first row's line, each its
+	-- own page as the tabs over it, a right-click flipping its switch, as Style
+	-- General's Themes row. Made once, as the page is made: nothing per show.)
+	local allFrames, shownPage, topPanel = tabFrames, list[picked][2], nil
+	if subPicked then
+		local subTabs = {}
+		for i, each in ipairs(looks) do
+			subTabs[i] = { each[1], each[3], quietOff = true,
+				off = function() return ns.PageSwitchOff and ns.PageSwitchOff(each[2]) or false end }
+		end
+		local currentLook = subPicked
+		local subPanel, subFrames, ShowSubTab, subBase = ns.FolderTabs(content, subTabs, function(i)
+			if i ~= currentLook then ns.ShowHubPage(looks[i][2]) end
+		end, nil, nil, function(i) ns.FlipPageSwitch(looks[i][2]) end)
+		subFrames.shotSkip = true
+		for i, tab in ipairs(subFrames) do
+			tab.switchPage = looks[i][2]
+			tab:HookScript("OnEnter", function(self) ns.PageSwitchTip(self, looks[i][2]) end)
+		end
+		subBase:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 0, -(ns.FOLDER_TAB_HEIGHT + 12))
+		subPanel:SetPoint("TOPLEFT", subBase)
+		subPanel:SetPoint("RIGHT", content, "RIGHT", -8, 0)
+		subPanel:SetHeight(1)
+		-- (The look last picked kept as it shows, not as it's made: pages are all made at
+		-- once (MakeLazyPages), the last made won. Across a reload: db.hubLastLook, above.)
+		ShowLook = function(i)
+			if not subFrames[i] then return end
+			currentLook = i
+			if content:IsVisible() then lastLook[lookKey] = looks[i][2] end
+			ShowSubTab(i)
+		end
+		ShowLook(subPicked)
+		allFrames = {}
+		for _, tab in ipairs(tabFrames) do allFrames[#allFrames + 1] = tab end
+		for _, tab in ipairs(subFrames) do allFrames[#allFrames + 1] = tab end
+		topPanel = panel -- (the first row's line: pageTabs.extra, kept over the off card too)
+		content.lookTabs = subFrames -- (the checks': Tools/offline/styletabs.lua)
+		panel, tabFrames, shownPage = subPanel, subFrames, looks[subPicked][2]
+	end
+	-- (Nameplate Style's tabs: the panel the whole page, a framed box under its folder
 	-- tabs as the Nameplates page's sections, the user 2026-11-25 ("like the screenshot").)
 	if content.mockChrome then
 		panel:SetPoint("BOTTOM", content, "BOTTOM", 0, 6)
 		panel.depthSkip = true -- (it hangs from the page's bottom: not what sizes it, Options.lua's ContentDepth)
+		ns.MockPageChrome(content, panel, shownPage)
 	end
-	ShowAt(picked)
-	if content.mockChrome then ns.MockPageChrome(content, panel, list[picked][2]) end
 	-- (Its frames' Style page, its tab gone to the Style hub: a palette right
 	-- of the last tab, shown and hidden with it. Not on the HUD page, its
 	-- sections' headings have theirs: content.headingStyleIcons. 2026-11-17.)
@@ -745,8 +869,32 @@ function ns.PageTabs(content, list, picked, noPalette)
 		content.styleLinkIcons = content.styleLinkIcons or {}
 		table.insert(content.styleLinkIcons, made)
 	end
-	-- (kept on screen over the page's off card, to reach the other tabs)
-	content.pageTabs = { panel = panel, frames = tabFrames }
+	-- (A look's page: "All styles" at the top row's right end, to Style General's Pages tab,
+	-- every look's card (the mock, 2026-12-11). Made once with the page; Style's, so only
+	-- with it loaded. Not a link icon: those are the palettes and gears, gone.)
+	if ns.STYLE_PAGES[shownPage] and ns.ModuleLoaded("style") and not content.allStylesLink then
+		local link = CreateFrame("Button", nil, content)
+		local text = link:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+		text:SetText(ns.L["All styles"] .. " »")
+		text:SetPoint("RIGHT")
+		link:SetSize(text:GetStringWidth() + 4, 16)
+		link:SetPoint("BOTTOMRIGHT", topPanel or panel, "TOPRIGHT", -4, 6)
+		link:SetScript("OnClick", function() ns.OpenOptions("Style Pages") end)
+		link:SetScript("OnEnter", function(self)
+			text:SetTextColor(1, 1, 1)
+			GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
+			GameTooltip:SetText(ns.L["Every look in Cinematic, on one page."], 1, 1, 1, 1, true)
+			GameTooltip:Show()
+		end)
+		link:SetScript("OnLeave", function()
+			text:SetTextColor(1, 0.82, 0)
+			GameTooltip:Hide()
+		end)
+		content.allStylesLink = link
+	end
+	-- (kept on screen over the page's off card, to reach the other tabs; two rows: both)
+	content.pageTabs = { panel = panel, frames = allFrames, extra = topPanel,
+		height = subPicked and (2 * ns.FOLDER_TAB_HEIGHT + 34) or nil }
 	-- A page under tabs has no title, "?" or On/Off of its own (2026-11-16):
 	-- the tab names it, its tip says what it's for, a right-click on it flips
 	-- its switch. Gone as the page first shows, its parts made by then;
@@ -1118,7 +1266,13 @@ end
 -- (Its Addon Reveal Link tab, last, gone 2026-11-17: the Addons hub's Links
 -- page, FrameLinks.lua.)
 function ns.ShowInParts(canvas, _, title, key, PickPart, ShowOuter, spec) -- (_: the page's content)
-	local list = SHOW_IN_TABS[key]
+	-- (Its parts: the list past Show in, not its looks, pages of their own (ns.STYLE_PAGES):
+	-- the Minimap's and the CDM's made a hub tab of their Style page's name too, 2026-12-11.)
+	local list = { SHOW_IN_TABS[key][1] }
+	for i = 2, #SHOW_IN_TABS[key] do
+		local each = SHOW_IN_TABS[key][i]
+		if not ns.STYLE_PAGES[each[2]] then list[#list + 1] = each end
+	end
 	local parts = #list - 1
 	local function ShowPart(i)
 		PickPart(i)
@@ -1144,6 +1298,20 @@ function ns.VisionTabs(content, title, vision, style, picked, visionTip, styleTi
 	local panel = ns.PageTabs(content, {
 		{ L["Vision"], vision, visionTip },
 		{ L["Style"], style, styleTip },
+	}, picked)
+	title:ClearAllPoints()
+	title:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 8, -14)
+	return panel
+end
+
+-- The Visions hub's General page's two tabs (2026-12-11, the user's pick for the
+-- look every Vision shares): General (every Vision as a card) and Style (Visions
+-- Style), picked 1 or 2. title: the page's, put under them.
+function ns.VisionsGeneralTabs(content, title, picked)
+	local L = ns.L
+	local panel = ns.PageTabs(content, {
+		{ L["General"], "Visions General", L["Every Vision at a glance; click a card to open it."] },
+		{ L["Style"], "Visions Style", L["The look every Vision shares."] },
 	}, picked)
 	title:ClearAllPoints()
 	title:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 8, -14)

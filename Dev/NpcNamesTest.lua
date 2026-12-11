@@ -1050,7 +1050,8 @@ local function NameStyleMenu(r)
 	r:Set("styleGeneral", true)
 	r:Set("plateNameStyle", true)
 	if ns.MakeLazyPages then pcall(ns.MakeLazyPages, "npcnames namestylemenu") end
-	r:Verdict(ns.PageMade("Name Style") and ns.PageHub("Name Style") == "Style",
+	-- (The Names icon's Style tab since 2026-12-11: in the Interface hub.)
+	r:Verdict(ns.PageMade("Name Style") and ns.PageHub("Name Style") == "UI Manager",
 		("Name Style made %s, hub %s"):format(tostring(ns.PageMade("Name Style")), tostring(ns.PageHub("Name Style"))))
 	ns.OpenOptions("Name Style")
 	r:Sleep(1)

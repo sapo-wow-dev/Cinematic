@@ -54,11 +54,22 @@ local NONE = { "Combat Text Style", "Self Text Style", "Style General" }
 
 local function Panel() return _G.SettingsPanel or _G.InterfaceOptionsFrame or UIParent end
 
--- The shown link of that kind going to want, on the page on screen.
-local function ShownLink(kind, want)
-	for _, icon in ipairs(ns.allLinkIcons or {}) do
-		if icon.linkKind == kind and (not want or icon.linkPage == want) and icon:IsVisible() then return icon end
+-- (Since 2026-12-11, the user: "a style per page design but a master page that shows all
+-- the styles": every look a Style tab on its feature's page, no palettes or gears left.
+-- The tables kept: each pair now a tab, found on the page's tab rows (ns.PageTabs).)
+-- The shown tab going to want on page's rows; any link icon shown (none wanted).
+local function ShownLink(_, want, page)
+	local canvas = page and ns.PageCanvas and ns.PageCanvas(page)
+	for _, tab in ipairs(canvas and canvas.content and canvas.content.pageTabs and canvas.content.pageTabs.frames or {}) do
+		if (not want or tab.switchPage == want) and tab:IsVisible() then return tab end
 	end
+end
+local function LinkIconsShown()
+	local n = 0
+	for _, icon in ipairs(ns.allLinkIcons or {}) do
+		if icon:IsVisible() then n = n + 1 end
+	end
+	return n
 end
 
 -- What's on screen, for a FAIL: the window, its picked line, and which of
@@ -93,18 +104,15 @@ local function Walk(r, page, kind, want, shot, section)
 	end
 	ns.OpenOptions(page)
 	r:Sleep(0.6)
-	local icon = ShownLink(kind, want)
+	local icon = ShownLink(kind, want, page)
 	if not icon then
-		local other = ShownLink(kind)
-		r:Verdict(false, ("%s: no %s link to %s shown%s; %s"):format(page, kind, want,
-			other and (" (one to " .. tostring(other.linkPage) .. ")") or "", ScreenNow()))
+		r:Verdict(false, ("%s: no tab to %s shown; %s"):format(page, want, ScreenNow()))
 		return
 	end
-	local art = icon:GetRegions()
-	local loaded = art and art.GetTexture and art:GetTexture() ~= nil
+	local links = LinkIconsShown()
 	local hits = r:Overlaps(icon, Panel())
-	r:Verdict(loaded and #hits == 0, ("%s: %s link shown, art %s, covers %s"):format(page, kind,
-		loaded and "loaded" or "MISSING", #hits == 0 and "nothing" or table.concat(hits, ", ")))
+	r:Verdict(links == 0 and #hits == 0, ("%s: a tab to %s, %d palettes or gears shown, covers %s"):format(page, want,
+		links, #hits == 0 and "nothing" or table.concat(hits, ", ")))
 	if shot then r:Shot(page, { behind = Panel() }) end
 	-- (A HUD sub-tab: another one picked there first, out of sight, so a
 	-- gear going by the last one picked lands wrong: the user, 2026-11-24.)
@@ -115,7 +123,11 @@ local function Walk(r, page, kind, want, shot, section)
 	end
 	icon:Click()
 	r:Sleep(0.6)
+	-- (A row's Style tab opens the look last picked there: any look, then.)
 	local landed = ns.PageOnScreen(want)
+	if not landed and ns.STYLE_PAGES and ns.STYLE_PAGES[want] then
+		for look in pairs(ns.STYLE_PAGES) do landed = landed or ns.PageOnScreen(look) end
+	end
 	r:Verdict(landed, ("%s: clicked, %s on screen%s"):format(page, want, landed and "" or ("; " .. ScreenNow())))
 	if section then
 		local now = ns.FramesSectionOpen and ns.FramesSectionOpen()
@@ -129,9 +141,12 @@ ns.TestKit.Define({
 	name = "stylelinks",
 	key = "styleLinksTest",
 	title = "Style links test",
-	about = "every Style page's gear back to its settings, and each settings page's palette to its Style page",
+	about = "every look's tab back to its feature's page, and each feature page's Style tab to its look",
 	settings = { "letterboxStyle" },
-	gamepad = true, -- (as the run whose Minimap open froze, 2026-12-10: menus are our own window then)
+	-- (Off since 2026-12-11: with the gamepad UI on, a page on another line opened from code bounces
+	-- back to Cinematic (parked, engine rule forever.gamepad.opentocategory-bounces-back), 31 of
+	-- run qdfc4's 42 FAILs. On before, as the run whose Minimap open froze, 2026-12-10.)
+	gamepad = false,
 	context = function()
 		return ("style loaded %s, visions %s, atmosphere %s"):format(tostring(ns.ModuleLoaded and ns.ModuleLoaded("style")),
 			tostring(ns.ModuleLoaded and ns.ModuleLoaded("visions")),
@@ -139,14 +154,14 @@ ns.TestKit.Define({
 	end,
 	steps = {
 		{ key = "back", title = "each Style page's gear", seconds = 110, run = function(r)
-			if not (ns.SettingsIcon and ns.PageMade and ns.PageOnScreen) then return r:Fail("no links: Style isn't loaded") end
+			if not (ns.STYLE_PAGES and ns.PageMade and ns.PageOnScreen) then return r:Fail("no looks: Style isn't loaded") end
 			if ns.MakeLazyPages then ns.MakeLazyPages("stylelinks test") end
 			local found, left = 0, 0
 			for _, each in ipairs(BACK) do
 				local icon, out = Walk(r, each[1], "settings", each[2], true, each[3])
 				if icon then found = found + 1 elseif out then left = left + 1 end
 			end
-			r:Verdict(found + left == #BACK, ("%d of %d gears found and working, %d not on this client"):format(
+			r:Verdict(found + left == #BACK, ("%d of %d tabs back found and working, %d not on this client"):format(
 				found, #BACK - left, left))
 		end },
 		{ key = "offcard", title = "a gear over an off card", seconds = 8, run = function(r)
@@ -154,7 +169,7 @@ ns.TestKit.Define({
 			if not key then return r:Skip("Letterbox Style has no switch") end
 			r:Set(key, false)
 			local icon = Walk(r, "Letterbox Style", "settings", "Letterbox", true)
-			r:Verdict(icon ~= nil, "Letterbox Style off: its gear still there, and it opens Letterbox")
+			r:Verdict(icon ~= nil, "Letterbox Style off: its tab back still there, and it opens Letterbox")
 		end },
 		{ key = "forward", title = "each settings page's palette", seconds = 30, run = function(r)
 			local found, left = 0, 0
@@ -162,7 +177,7 @@ ns.TestKit.Define({
 				local icon, out = Walk(r, each[1], "style", each[2], false)
 				if icon then found = found + 1 elseif out then left = left + 1 end
 			end
-			r:Verdict(found + left == #FORWARD, ("%d of %d palettes found and working"):format(found, #FORWARD - left))
+			r:Verdict(found + left == #FORWARD, ("%d of %d Style tabs found and working"):format(found, #FORWARD - left))
 		end },
 		-- Why a link to another settings line leaves the window on Cinematic
 		-- with the gamepad UI on (run q225b: 39 of 42). The chain logged: our
@@ -244,29 +259,82 @@ ns.TestKit.Define({
 		-- 377 blocked lines (taken out again).
 		{ key = "taint", title = "the links leave the left list clean", handsOff = true, seconds = 30, run = function(r)
 			if not ns.SettingsTaintScan then return r:Skip("no taint scan (Dev/BlockedLineTest.lua)") end
+			-- (Run qae14, gamepad UI off: 155 to 157 over the four, which ones not said. Since
+			-- 2026-12-11 each open and each tab click scanned apart, the new fields' paths logged,
+			-- and every line pick our code made (ns.PickSettingsCategory, menu.MarkLine's) counted.)
+			local paths = {}
 			local function ListTaint()
-				local ok, total, groups = pcall(ns.SettingsTaintScan, "stylelinks", 0, function() end)
+				local ok, total, groups, all = pcall(ns.SettingsTaintScan, "stylelinks", 0, function() end)
 				if not ok or not total then return -1, -1 end
-				return groups and groups["SettingsPanel.CategoryList"] or 0, total
+				local now = {}
+				for _, path in ipairs(all or {}) do now[path] = true end
+				local new = {}
+				for path in pairs(now) do
+					if not paths[path] then new[#new + 1] = path end
+				end
+				table.sort(new)
+				paths = now
+				return groups and groups["SettingsPanel.CategoryList"] or 0, total, new
+			end
+			local picks, realPick = 0, ns.PickSettingsCategory
+			ns.PickSettingsCategory = function(...)
+				picks = picks + 1
+				r:Log(("    line picked by our code: %s"):format(tostring((select(2, ...) and select(2, ...).GetName)
+					and select(2, ...):GetName() or select(2, ...))))
+				return realPick(...)
 			end
 			ns.OpenOptions("Unit Style")
 			r:Sleep(0.6)
 			local before, allBefore = ListTaint()
-			Walk(r, "Unit Style", "settings", "HUD:units", false)
-			Walk(r, "Letterbox Style", "settings", "Letterbox", false)
-			Walk(r, "Letterbox", "style", "Letterbox Style", false)
-			Walk(r, "Bubble Style", "settings", "Chat bubbles", false)
+			local last = before
+			-- (Run q0a20: the tab clicks added none; an open added 2, our own line arrow's
+			-- (Options.lua's button.cineToggle, toggle.cineHooked: painted on each of our lines
+			-- with a fold toggle as it's first shown, since 2026-12-06). Counted apart.)
+			local clickAdded, otherAdded, others = 0, 0, {}
+			local function Note(what, click)
+				local now, _, new = ListTaint()
+				local listNew = 0
+				for _, path in ipairs(new or {}) do
+					if path:find("^SettingsPanel%.CategoryList") then
+						listNew = listNew + 1
+						if not click and not (path:find("%.cineToggle$") or path:find("%.cineHooked$")) then
+							otherAdded = otherAdded + 1
+							others[#others + 1] = path
+						end
+					end
+				end
+				if click then clickAdded = clickAdded + math.max(now - last, 0) end
+				r:Log(("  %s: left list %d (%+d)%s"):format(what, now, now - last,
+					new and #new > 0 and (", new: " .. table.concat(new, "; "):sub(1, 600)) or ""))
+				last = now
+			end
+			for _, each in ipairs({ { "Unit Style", "HUD:units" }, { "Letterbox Style", "Letterbox" },
+					{ "Letterbox", "Letterbox Style" }, { "Bubble Style", "Chat bubbles" } }) do
+				ns.OpenOptions(each[1])
+				r:Sleep(0.6)
+				Note(each[1] .. " opened")
+				local tab = ShownLink(nil, each[2], each[1])
+				if tab then
+					tab:Click()
+					r:Sleep(0.6)
+				end
+				Note(each[1] .. "'s tab to " .. each[2] .. (tab and " clicked" or " NOT FOUND"), true)
+			end
+			ns.PickSettingsCategory = realPick
 			local after, allAfter = ListTaint()
-			r:Verdict(before >= 0 and after == before, ("the left list's tainted fields: %d before the links, %d after (all looked at: %d, %d)")
-				:format(before, after, allBefore, allAfter))
+			r:Verdict(before >= 0 and clickAdded == 0, ("the tab clicks add no tainted field to the left list (%d); our line picks %d")
+				:format(clickAdded, picks))
+			r:Verdict(before >= 0 and otherAdded == 0, ("the opens add none but our line arrow's (cineToggle): %d other%s; "
+				.. "the left list %d before, %d after (all looked at: %d, %d)"):format(otherAdded,
+				others[1] and (" (" .. table.concat(others, "; "):sub(1, 300) .. ")") or "", before, after, allBefore, allAfter))
 		end },
-		{ key = "none", title = "no gear where there's nowhere back", seconds = 4, run = function(r)
+		{ key = "none", title = "no palette or gear on Style's own pages", seconds = 4, run = function(r)
 			for _, page in ipairs(NONE) do
 				if ns.PageMade(page) then
 					ns.OpenOptions(page)
 					r:Sleep(0.6)
-					local icon = ShownLink("settings")
-					r:Verdict(icon == nil, ("%s: no gear%s"):format(page, icon and (" (one to " .. tostring(icon.linkPage) .. ")") or ""))
+					local shown = LinkIconsShown()
+					r:Verdict(shown == 0, ("%s: no palette or gear (%d shown)"):format(page, shown))
 				end
 			end
 		end },

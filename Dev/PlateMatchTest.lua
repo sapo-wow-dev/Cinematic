@@ -1491,15 +1491,15 @@ ns.TestKit.Define({
 			r:Verdict(page ~= nil and page.canvas:IsVisible(), "the Quick page built and shown")
 			if not page then return end
 			r:Verdict(not (ns.PageOffCardWanted and ns.PageOffCardWanted("Nameplate Quick")), "no off card over the Quick page")
-			-- Its place in the tabs: second, after Default.
-			local frames = page.content.pageTabs and page.content.pageTabs.frames or {}
+			-- Its place in the row of looks (the Nameplates icon's Style tab's, since 2026-12-11).
+			local frames = page.content.lookTabs or {}
 			local labels = {}
 			for i, tab in ipairs(frames) do
 				local okT, text = pcall(function() return tab.text and tab.text:GetText() or tab:GetText() end)
 				labels[i] = okT and tostring(text) or "?"
 			end
 			-- (First since 2026-12-02, the user: "i think I want quick first in the tab now".)
-			r:Verdict(labels[1] == ns.L["Quick"] and labels[2] == ns.L["Default"], "Quick first in the tabs: " .. table.concat(labels, ", "))
+			r:Verdict(labels[1] == ns.L["Quick"] and labels[2] == ns.L["Default"], "Quick first in the row of looks: " .. table.concat(labels, ", "))
 			-- The preview: the game's plate, casting. (Its copy is built as it first shows: 3 s at most.)
 			local holder = page.holder
 			page.Redraw() -- (as its page's OnShow does a frame after)
@@ -4085,17 +4085,19 @@ ns.TestKit.Define({
 		-- (The user 2026-12-03: "when i open it from the nav panel it takes me to default". Style >
 		-- Interface > Nameplates > Nameplates in the left list, as a click opens it: Quick, its first tab,
 		-- with no tab saved; Default once you've picked it. Your saved tab put back after.)
-		{ key = "navline", title = "Style > Nameplates in the left list opens Quick, Default once picked", handsOff = true,
+		-- (The Nameplates icon's looks its Style tab since 2026-12-11: its line opens Show with
+		-- nothing saved, a look once picked. Saved under the Nameplates icon.)
+		{ key = "navline", title = "Interface > Nameplates in the left list opens Show, Default once picked", handsOff = true,
 			run = function(r)
 			if not (ns.OpenOptions and ns.SettingsPageCanvas and ns.HubTileShowing) then return r:Skip(NoStyle()) end
 			local db = ns.GetDB()
 			r:Set("styleGeneral", true)
 			db.hubLastTab = db.hubLastTab or {}
-			local saved = db.hubLastTab["Nameplate Style"]
+			local saved = db.hubLastTab["Nameplates"]
 			r:Log("  your saved Nameplates tab: " .. S(saved))
-			local LINE = "Style/Interface/Nameplates/Nameplate Style"
+			local LINE = "UI Manager/Nameplates/Nameplates"
 			local function Showing()
-				for _, name in ipairs({ "Nameplate Quick", "Nameplate Style", "Nameplate Layout", "Cast Bar Style" }) do
+				for _, name in ipairs({ "Nameplates", "Nameplate Quick", "Nameplate Style", "Nameplate Layout", "Cast Bar Style" }) do
 					local canvas = ns.SettingsPageCanvas(name)
 					local shown = canvas and ns.HubTileShowing(canvas)
 					if shown and canvas:IsVisible() then return shown end
@@ -4113,13 +4115,13 @@ ns.TestKit.Define({
 				r:Verdict(Showing() == wanted, text .. " (" .. S(Showing()) .. ")")
 				r:Shot(text, nil)
 			end
-			db.hubLastTab["Nameplate Style"] = nil
-			FromLine("Nameplate Quick", "no tab saved: the left list's Nameplates line opens Quick")
+			db.hubLastTab["Nameplates"] = nil
+			FromLine("Nameplates", "no tab saved: the left list's Nameplates line opens Show")
 			pcall(ns.OpenOptions, "Nameplate Style")
 			r:Sleep(0.5)
-			r:Verdict(db.hubLastTab["Nameplate Style"] == "Nameplate Style", "Default picked is saved (" .. S(db.hubLastTab["Nameplate Style"]) .. ")")
+			r:Verdict(db.hubLastTab["Nameplates"] == "Nameplate Style", "Default picked is saved (" .. S(db.hubLastTab["Nameplates"]) .. ")")
 			FromLine("Nameplate Style", "Default picked: the line opens Default again")
-			db.hubLastTab["Nameplate Style"] = saved
+			db.hubLastTab["Nameplates"] = saved
 		end },
 		-- (The user 2026-12-04: "i want class icon in quick settings ... i also need to be able to see it in
 		-- previewer". Quick > Parts' Class icon (who: the Icons page's Always ticks) and Class icon side (Layout's
