@@ -13,9 +13,16 @@
 -- spot (Drag windows on) wins; Drag windows on and none dropped, Cinematic's
 -- own spot (left of the middle); Drag windows off, the game's spot unless
 -- it's over the bars, then just above them (the bars' top + 15).
+-- Roll Vision's panels under them (Popup location Down, card
+-- Tools/audits/2026-12-10-rolls-lift-roll-vision.md): the lift counts their
+-- bottom too, so they clear the bars; with no room for that under the
+-- screen's top, the game's frames alone clear them, as before. (The panels'
+-- bottom is a stand-in here, PANEL_DEPTH under the holder's: the kit test
+-- rollspot measures the real one.)
 
 local client = arg and arg[1] or "forever"
 local BARS_TOP = 134
+local PANEL_DEPTH = { down = 120, huge = 1100 }
 local box, holderY
 
 -- The holder's stand-in: its anchor, and its bottom worked out from it.
@@ -105,6 +112,13 @@ local pins = {
 	-- Drag windows on: the dropped spot, else Cinematic's own.
 	{ "drag=on spot=none", LEFT_THIRD },
 	{ "drag=on spot=saved", "TOPLEFT UIParent BOTTOMLEFT 1000 500" },
+	-- Roll Vision's panels 120 under the holder: lifted till they clear the
+	-- bars (134 + 15 + 120), bars unmoved too (the player's shot).
+	{ "drag=off bars=default panel=down", "BOTTOM UIParent BOTTOM 0 269" },
+	{ "drag=off bars=moved panel=down", "BOTTOM UIParent BOTTOM 0 269" },
+	-- No room under the screen's top: the game's frames alone, as before.
+	{ "drag=off bars=default panel=huge", "game's spot" },
+	{ "drag=off bars=moved panel=huge", "BOTTOM UIParent BOTTOM 0 149" },
 }
 
 Matrix.Run({
@@ -115,6 +129,7 @@ Matrix.Run({
 		{ "spot", { "none", "saved" } },
 		{ "bars", { "moved", "default", "top", "side" } },
 		{ "fight", { "no", "yes" } },
+		{ "panel", { "none", "down", "huge" } },
 	},
 	cell = function(c)
 		qol = c.drag == "on"
@@ -122,6 +137,11 @@ Matrix.Run({
 		ns.db.dragPanels = c.drag == "on"
 		ns.db.handleQuality = c.drag == "on" -- (Drag windows sits under the Quality of life page switch)
 		ns.db.centerPanels = false
+		local depth = PANEL_DEPTH[c.panel]
+		ns.RollPanelBottom = depth and function()
+			local b = box:GetBottom()
+			return b and b - depth
+		end or function() return nil end
 		ns.db.panelSpots = c.spot == "saved" and { GroupLootContainer = { "TOPLEFT", "BOTTOMLEFT", 1000, 500 } } or nil
 		fight = c.fight == "yes"
 		layout = c.bars

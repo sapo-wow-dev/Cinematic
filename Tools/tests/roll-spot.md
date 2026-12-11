@@ -18,6 +18,7 @@ Code: QoL/CenterPanels.lua (PlaceRolls, HookRolls, ROLLS_X/ROLLS_TOP), Visions/R
 | Q9 | Fix (card 2026-12-10-rolls-lift-bars-under): a bar moved to the top or up a side no longer counts; do the real bars' GetBottom/GetLeft/GetRight say so in game (bars low: still lifted; bar 2 moved to the top: game's spot)? | forever | open | |
 | Q10 | With the rolls lifted, do they cover the extra action button, the encounter/alt power bar or the talking head (stacked above the holder's old spot in BottomManagedFrameContainer)? | forever | open | |
 | Q11 | On retail, with bars moved in Edit Mode: is the game's spot under the bars too, and does the lift place the rolls right? | retail | open | |
+| Q12 | Fix (card 2026-12-10-rolls-lift-roll-vision): with Popup location Down, Roll Vision's panels hung under the game's roll frames over the bars (a player's shot, bars unmoved). With the lift counting ns.RollPanelBottom, does our panel's bottom clear the bars' top in game, and does the holder's GetBottom answer at once after our SetPoint? | forever | YES: the game put the holder TOP on its spot, CenterPanels lifted it to 149 (the game's frames alone), then to 420 as our 272-tall panel showed; our panel's bottom 149 = the bars' top 134 + 15. GetBottom answered at once (one move each). Not checked: a real roll's GroupLootFrame (made-up holder only); the shot shows the lifted panels over the middle resource bars, not the action bars | run 6 q3f1d |
 
 ## Plan tree
 Q3 the game's spot with Drag windows on -> Cinematic's hook missed the game's layout (HookRolls only runs from Placed); fix: hook at load. Q3 a saved spot low down -> a leftover drop; Put windows back clears it, and no spot over the action bars. Q3 Cinematic's spot -> the screenshot's came in a fight (Q4) or before the hook; check the fight case next.
@@ -25,6 +26,7 @@ Q3 the game's spot with Drag windows on -> Cinematic's hook missed the game's la
 ## Runs
 | Run | Date | Command | Answered | Still open, and why this run couldn't |
 |-----|------|---------|----------|---------------------------------------|
+| 6 | 2026-12-10 | rollspot vision (queue q3f1d) | Q12 | a real roll's frames (RollFramesBox path); Q9-Q11 not asked |
 | 5 | 2026-12-09 | /cine debug rollspot (steps 1, 2: the lift) | Q8 | not checked: a real roll (made-up holder only), a stance/pet bar wider than the gap left of the rolls |
 | 4 | 2026-12-09 | /cine debug rollspot (step 1: IsInDefaultPosition printed as is, EditModeUtil:GetBottomActionBarHeight() asked directly) | Q7 | none |
 | 3 | 2026-12-09 | /cine debug rollspot (steps 1, 3-5: the bar 2 fix) | Q6 NO | the probe's false-as-n/a bug misled Q5; fixed |

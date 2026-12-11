@@ -817,17 +817,31 @@ local function PlaceRolls()
 		local left, right = Number(box.GetLeft and box:GetLeft()), Number(box.GetRight and box:GetRight())
 		left, right = left and left * toUI, right and right * toUI
 		local barsTop, bottom = BottomBarsTop(left, right, screenHeight), RollsBottom(box)
-		if not (barsTop and bottom) or bottom >= barsTop then
+		if not (barsTop and bottom) then
 			return
 		end
-		-- (Never past the screen's top: the game's spot then.)
-		local height = Number(box:GetHeight()) or 0
-		if barsTop + ROLLS_LIFT + height * toUI > screenHeight then
+		-- (Roll Vision's panels under them, Popup location Down: they clear the
+		-- bars too. A player's shot: bars unmoved, the game's frames just above
+		-- them, ours hanging over the bars. Card
+		-- Tools/audits/2026-12-10-rolls-lift-roll-vision.md.)
+		local panel = ns.RollPanelBottom and ns.RollPanelBottom()
+		local lowest = panel and panel < bottom and panel or bottom
+		if lowest >= barsTop then
 			return
+		end
+		local target = barsTop + ROLLS_LIFT + (bottom - lowest)
+		-- (Never past the screen's top: then the game's frames alone clear the
+		-- bars, else the game's spot.)
+		local height = (Number(box:GetHeight()) or 0) * toUI
+		if target + height > screenHeight then
+			target = barsTop + ROLLS_LIFT
+			if bottom >= barsTop or target + height > screenHeight then
+				return
+			end
 		end
 		placingRolls = true
 		box:ClearAllPoints()
-		box:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, (barsTop + ROLLS_LIFT) / toUI)
+		box:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, target / toUI)
 		placingRolls = false
 		return
 	end
@@ -836,6 +850,9 @@ local function PlaceRolls()
 	box:SetPoint(spot[1], UIParent, spot[2], spot[3], spot[4])
 	placingRolls = false
 end
+
+-- Roll Vision's panels grew or showed (RollWindow.lua's Layout): placed again.
+ns.LiftRolls = PlaceRolls
 
 -- Every time the game places the holder: PlaceRolls (with Drag windows off
 -- too, for the lift above the bars). Hooked at load.

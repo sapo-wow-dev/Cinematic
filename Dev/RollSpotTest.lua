@@ -14,6 +14,9 @@
 --            SetPoint on it logged with who called it, then where it ended up
 --            against where Cinematic means it to be (PASS / FAIL), over the
 --            action bars or not; hidden again
+--   3 vision Drag windows off, Popup location Down: the container shown with
+--            Roll Vision's test drops under it; our panel's bottom against
+--            the bars' top (PASS: clear of them); both closed again
 -- A real roll isn't needed: the game lays the container out as it shows,
 -- rolls or not. Into CinematicDB.rollSpotTestLog. Dev copy only.
 local _, ns = ...
@@ -231,6 +234,60 @@ ns.TestKit.Define({
 			if barsTop and bottom then
 				r:Verdict(bottom * toUI > barsTop, ("its bottom %s above the action bars' top %s"):format(tostring(Round(bottom * toUI)), tostring(Round(barsTop))))
 			end
+		end },
+		-- (2026-12-10, a player's shot, bars unmoved: the game's roll frame
+		-- just above the bars, Roll Vision's panel hanging under it over them.
+		-- Card Tools/audits/2026-12-10-rolls-lift-roll-vision.md: with Popup
+		-- location Down the lift counts our panel's bottom too.)
+		{ key = "vision", title = "Roll Vision's panels under the rolls", handsOff = true,
+			run = function(r)
+			local box = GroupLootContainer
+			if not box then return r:Skip("no GroupLootContainer on this client") end
+			if not (ns.TestRollWindow and ns.RollPanelBottom and ns.LiftRolls) then
+				return r:Skip("Roll Vision or Quality of life isn't loaded (loadVisions / loadQoL)")
+			end
+			if InCombatLockdown() then
+				r:WaitFor("Waiting for the fight to end (hands off)", { handsOff = true, check = function() return not InCombatLockdown() end })
+			end
+			if ns.Flag(box:IsShown()) then
+				return r:Skip("a roll is up: not touching the game's roll frames")
+			end
+			r:Set("dragPanels", false)
+			r:Set("rollPlace", "down")
+			Hook(box)
+			wipe(calls)
+			watching = true
+			box:Show() -- (the game lays it out: above unmoved bars, low over moved ones)
+			ns.TestRollWindow(true) -- (three test drops: our panel at its tallest)
+			r:Sleep(0.6) -- (our panel follows the holder a frame later)
+			watching = false
+			for i, line in ipairs(calls) do r:Log(("move %d: %s"):format(i, line)) end
+			local window = _G.CinematicRolls
+			local scale = window and window:GetEffectiveScale() / UIParent:GetEffectiveScale()
+			local windowBottom = window and ns.Flag(window:IsShown()) and window:GetBottom()
+			windowBottom = type(windowBottom) == "number" and windowBottom * scale or nil
+			local toUI = box:GetEffectiveScale() / UIParent:GetEffectiveScale()
+			local boxBottom = box:GetBottom()
+			local barsTop = BarsTop()
+			r:Fields("after", {
+				boxBottom = function() return boxBottom and Round(boxBottom * toUI) end,
+				panelBottom = function() return Round(ns.RollPanelBottom()) end,
+				windowBottom = function() return Round(windowBottom) end,
+				windowHeight = function() return window and Round(window:GetHeight() * scale) end,
+				barsTop = function() return Round(barsTop) end,
+				screen = function() return Round(UIParent:GetHeight()) end,
+			})
+			r:Shot("Roll Vision's panels under the roll holder")
+			if ns.CloseRollWindow then ns.CloseRollWindow() end
+			box:Hide()
+			if not (windowBottom and barsTop) then
+				return r:Fail("no panel bottom or bars' top to compare")
+			end
+			-- (No room under the screen's top: the old rule, the holder alone above the bars.)
+			local roomy = barsTop + 15 + (window:GetHeight() * scale) + 8 < UIParent:GetHeight()
+			r:Verdict(not roomy or windowBottom >= barsTop - 0.5,
+				("our panel's bottom %s, the bars' top %s (at or above wanted; room under the screen's top: %s)"):format(
+					tostring(Round(windowBottom)), tostring(Round(barsTop)), tostring(roomy)))
 		end },
 	},
 })

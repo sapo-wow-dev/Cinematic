@@ -1073,7 +1073,15 @@ Layout = function()
 	if #shown == 0 then
 		lowest = -window.empty:GetHeight()
 	end
-	window:SetHeight(math.max(1, -lowest))
+	local height = math.max(1, -lowest)
+	window:SetHeight(height)
+	-- (Just shown or a new height: the game's frames lifted again if ours now
+	-- reach the bars, ns.RollPanelBottom. Not every tick: Layout runs ten
+	-- times a second while a roll's on.)
+	if window.liftHeight ~= height and window:IsShown() and ns.LiftRolls then
+		window.liftHeight = height
+		ns.LiftRolls()
+	end
 end
 
 -- Where our panels go, in UIParent's units (top centre): just under the
@@ -1229,6 +1237,29 @@ local function Place()
 	window:SetPoint("LEFT", UIParent, "CENTER", 240, 80)
 end
 
+-- Our panels' bottom with Popup location Down, in UIParent's units: under the
+-- game's roll frames, else in their place once they've gone (RollsTop). Nil
+-- when not shown there. CenterPanels lifts the game's frames until this
+-- clears the bottom action bars too (a player's shot: with bars unmoved the
+-- game put its frames just above them, and ours hung over the bars).
+function ns.RollPanelBottom()
+	if not (window and window:IsShown()) or RollPlace() ~= "down" or ownDrag or ns.rollDemoSpot then
+		return nil
+	end
+	local height = Number(window:GetHeight())
+	if not height then
+		return nil
+	end
+	local uiScale = UIParent:GetEffectiveScale()
+	height = height * window:GetEffectiveScale() / (uiScale > 0 and uiScale or 1)
+	local _, _, _, bottom = RollFramesBox()
+	if bottom then
+		return bottom - GAP - height
+	end
+	local _, boxTop = ContainerTop()
+	return boxTop and boxTop + offsetY - height
+end
+
 local function Close()
 	pinned = false
 	testing = nil
@@ -1237,6 +1268,7 @@ local function Close()
 		window.fadeOut:Stop()
 		window:Hide()
 		window:SetAlpha(1)
+		window.liftHeight = nil
 	end
 end
 
@@ -1795,6 +1827,7 @@ function ns.RefreshRollWindow()
 		Close()
 	elseif window then
 		window.placedX = nil -- (put again: under or beside the game's frames)
+		window.liftHeight = nil -- (and the game's frames lifted again for Down, Layout)
 	end
 end
 
