@@ -1,8 +1,9 @@
 # Head sway plan (2026-12-11)
 
 Decided by the user, 2026-12-11: its own Head sway tab on the Shoulder Cam
-page (after Turning); its own switch, not tied to the Shoulder Cam; all the
-sliders for now, trimmed before release.
+page (after Turning); its own switch (the tab's), under the Shoulder Cam
+page's switch (see "Tied to the Shoulder Cam?"); all the sliders for now,
+trimmed before release.
 
 A player asked for head tracking / head sway (CurseForge comment). The user
 wants it built so they can play with it, then trim it for players.
@@ -35,12 +36,16 @@ Option A (recommended): its own **Head sway** tab on the Shoulder Cam page,
 after Turning. A header switch (Head sway on/off) and its sliders.
 Option B: a "Head sway" section on the Shoulder Cam tab, under Position.
 
-## Tied to the Shoulder Cam? (decided: no)
+## Tied to the Shoulder Cam? (decided: yes, its page switch)
 
-Recommended: **no, its own switch.** It can only change at a reload, so it
-can't follow the Shoulder Cam's pauses (indoors, mounted, Show in). It works
-with the camera centered too. The Shoulder Cam page is just where camera feel
-lives. (If you want it tied: it's on at load only when the Shoulder Cam is.)
+Planned as its own switch, not tied. As built it's a tab of the Shoulder Cam
+page, and a page switch gates all: written at load only while the Shoulder Cam
+page and the tab are both on. The user, 2026-12-11, on the review: "i dont
+mind it in shoulder cam. i think it makes sense there". It still can't follow
+the Shoulder Cam's pauses (indoors, mounted, Show in): it changes only at a
+reload. And it's written only once our Shoulder Cam notice is accepted
+(shoulderCamNoticed), with the game's experimental warning quieted first, as
+the Shoulder Cam's own writes are.
 
 ## Settings (ns.DEFAULTS in Core.lua, default off)
 

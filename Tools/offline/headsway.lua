@@ -17,6 +17,9 @@ end
 
 -- The boxes shown (our popups go through StaticPopup_Show off the gamepad UI).
 local shown = {}
+-- What happened at load, in order: "quiet" (the game's experimental warning
+-- unregistered) and each head movement write ("write").
+local order = {}
 -- One load: the saved settings given, every SetCVar kept.
 local function Load(client, saved, dynamicCam)
 	-- luacheck: push ignore 111 112 113
@@ -24,6 +27,7 @@ local function Load(client, saved, dynamicCam)
 	-- luacheck: pop
 	local writes = {}
 	for k in pairs(shown) do shown[k] = nil end
+	for i = #order, 1, -1 do order[i] = nil end
 	local ns = dofile("Tools/offline/load.lua")(client, nil, function()
 		-- luacheck: push ignore 111 112 113 121 122
 		StaticPopup_Show = function(which, text) shown[which] = text or true end
@@ -33,9 +37,15 @@ local function Load(client, saved, dynamicCam)
 		C_EditMode = { GetLayouts = function() return { layouts = {}, activeLayout = 1 } end,
 			SetActiveLayout = function() end }
 		-- luacheck: pop
+		_G.GameEvent = { UnregisterInternalEvent = function(event)
+			if event == "EXPERIMENTAL_CVAR_CONFIRMATION_NEEDED" then order[#order + 1] = "quiet" end
+		end }
 		local real = _G.SetCVar
 		_G.SetCVar = function(name, value)
-			if tostring(name):find("^test_cameraHeadMovement") then writes[name] = value end
+			if tostring(name):find("^test_cameraHeadMovement") then
+				writes[name] = value
+				order[#order + 1] = "write"
+			end
 			return real(name, value)
 		end
 		local addons = _G.C_AddOns
@@ -50,7 +60,7 @@ local function Load(client, saved, dynamicCam)
 end
 
 local TAB = "tabOn:Shoulder Cam/page:headsway" -- (its on/off: the tab's own switch, off to start)
-local ON = { cameraModes = true, shoulderCam = true, [TAB] = true, headSwayStrength = 3.5, headSwayMoving = 0.8, headSwayStanding = 0.2,
+local ON = { cameraModes = true, shoulderCam = true, shoulderCamNoticed = true, [TAB] = true, headSwayStrength = 3.5, headSwayMoving = 0.8, headSwayStanding = 0.2,
 	headSwayRange = 25, headSwayDeadZone = 0.01, headSwayMovingDamp = 6, headSwayStandingDamp = 7, headSwayFirstDamp = 15 }
 local function Copy(t, extra)
 	local out = {}
@@ -73,6 +83,10 @@ for _, pair in ipairs(ns.HEAD_SWAY_CVARS) do
 	Check(tonumber(writes[pair[2]]) == ON[pair[1]], ("...%s = %s from %s (%s)"):format(pair[2], tostring(ON[pair[1]]),
 		pair[1], tostring(writes[pair[2]])))
 end
+-- (Review 2026-12-11: the game's warning quieted before the first write, not
+-- after, at ApplyShoulderCam.)
+Check(order[1] == "quiet" and order[2] == "write", "...the game's experimental warning quieted before the first write ("
+	.. table.concat(order, " ", 1, math.min(#order, 3)) .. ")")
 Check(ns.HeadSwayLoadedState() == "on", "...its load state is on (" .. tostring(ns.HeadSwayLoadedState()) .. ")")
 Check(ns.HeadSwayReloadOwed() == false, "...no reload owed right after the load")
 ns.db.headSwayStrength = 4
@@ -87,6 +101,17 @@ Check(ns.HeadSwayReloadOwed() == false, "...changed back: none owed")
 ns.db[TAB] = false
 owed, how = ns.HeadSwayReloadOwed()
 Check(owed == true and how == "off", ("turned off after the load: a reload owed, off (%s)"):format(tostring(how)))
+
+-- Our Shoulder Cam notice not accepted yet: nothing written, as its offset.
+-- (Review 2026-12-11.)
+ns, _, count = Load("forever", Copy(ON, { shoulderCamNoticed = false }))
+Check(count == 0 and ns.HeadSwayLoadedState() == "off" and #order == 0,
+	("notice not accepted: nothing written, warning untouched (%d, %s, %d)"):format(count,
+	tostring(ns.HeadSwayLoadedState()), #order))
+-- ...accepted later this session: turning on is owed, at the next reload.
+ns.db.shoulderCamNoticed = true
+owed, how = ns.HeadSwayReloadOwed()
+Check(owed == true and how == "on", ("...then accepted: a reload owed, on (%s, %s)"):format(tostring(owed), tostring(how)))
 -- (Loaded off, then left to DynamicCam: neither writes anything, no reload.)
 ns = Load("forever", Copy(ON, { [TAB] = false }))
 ns.db[TAB] = true
@@ -300,6 +325,18 @@ if canvas then
 		return false
 	end
 	Check(not HasShowIn(host, 0), "no Show in row on the tab")
+end
+
+-- DynamicCam about to load: the tab says its Head Tracking is used, not
+-- "changes apply after a reload" (they never would). Review 2026-12-11.
+ns = Load("forever", Copy(ON), true)
+canvas = ns.settingsCanvases and ns.settingsCanvases["Shoulder Cam"]
+if canvas then
+	ns.MakeLazyPages("test", { { canvas = canvas } })
+	local tab = ns.headSwayTab
+	local text = tab and tab.line:GetText()
+	Check(text == "DynamicCam is loaded: its Head Tracking is used instead of these settings." and not tab.button:IsShown(),
+		"DynamicCam on: the tab's line says its Head Tracking is used, no button (" .. tostring(text) .. ")")
 end
 
 -- The setting can't reach retail's page either.

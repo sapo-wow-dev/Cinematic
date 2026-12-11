@@ -92,3 +92,12 @@ Open: Q1 does Strength above 2 sway more; Q2 does 0 written live turn it off.
   overlaps, reload owed (loaded as 5 1 0.3 ...). Shot
   WoWScrnShot_121126_112402 reviewed: tab opens on the gold reload line, then
   Sway / Fine tuning / Smoothing, no box.
+- Review (2026-12-11): stays under the Shoulder Cam page's switch (the user:
+  "makes sense there"). Fixed: written only once our Shoulder Cam notice is
+  accepted, with the game's experimental warning quieted before the first
+  write (it ran later, at ApplyShoulderCam); DynamicCam about to load, the
+  tab's line says its Head Tracking is used. Engine rules
+  forever.camera.smoothing-cvars-standing and walking-cvars-no-steady note their head movement was
+  written live. Offline headsway.lua ALL PASS (+4 checks), shoulderpage ALL
+  PASS, luacheck clean. Not in game: whether these writes alone ever raised
+  the game's warning (the runs all had the notice accepted).

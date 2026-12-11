@@ -5563,12 +5563,21 @@ local headSwayLoadedValues = {} -- setting -> the number this load wrote
 local function HeadSwayWanted()
 	if ns.isRetail then return "off" end
 	if not ns.PageSetting(HEAD_SWAY_TAB_KEY) then return "off" end
+	-- (Experimental settings, as the Shoulder Cam's offset: nothing written
+	-- till our notice is accepted, as its own writes. Review 2026-12-11.)
+	if not ns.db.shoulderCamNoticed then return "off" end
 	if ns.AddonWillLoad and ns.AddonWillLoad("DynamicCam") then return "dynamiccam" end
 	return "on"
 end
+ns.HeadSwayWanted = HeadSwayWanted -- (the tab's DynamicCam line; Tools/offline/headsway.lua)
 function ns.ApplyHeadSwayAtLoad()
 	headSwayLoaded = HeadSwayWanted()
 	if headSwayLoaded ~= "on" then return end
+	-- (The game's experimental warning quieted before the first write, not
+	-- later at ApplyShoulderCam: this runs at ADDON_LOADED, before it. On
+	-- here means the Shoulder Cam is on and its notice accepted, so it's
+	-- quieted then anyway. Review 2026-12-11.)
+	QuietWarning()
 	local db = ns.db
 	for _, pair in ipairs(HEAD_SWAY_CVARS) do
 		local value = tonumber(db[pair[1]])
@@ -6044,6 +6053,10 @@ function ns.CreateShoulderCamPanel(kit)
 				text = L["1 setting changed: it applies after a reload or your next login."]
 			elseif type(how) == "number" then
 				text = L["%d settings changed: they apply after a reload or your next login."]:format(how)
+			elseif not owed and HeadSwayWanted() == "dynamiccam" then
+				-- (Nothing written: say why, not "changes apply after a
+				-- reload", which they never would. Review 2026-12-11.)
+				text = L["DynamicCam is loaded: its Head Tracking is used instead of these settings."]
 			end
 			owedLine:SetFontObject(owed and "GameFontNormalSmall" or "GameFontDisableSmall")
 			owedLine:SetText(text)
