@@ -329,8 +329,7 @@ local function CreateThanksPanel(kit)
 	kit.RegisterSubpage(canvas, "Thanks")
 end
 
--- Help: where to read up and where to report a problem, then how to send
--- your log with it, and the Profiler for a slow game.
+-- Help: where to read up and where to report a problem.
 local HELP_LINKS = {
 	{ name = "Guidebook", url = "https://sapo-wow-dev.github.io/Cinematic/", icon = "Interface\\Icons\\INV_Misc_Book_09",
 		text = "How every page, camera and Vision works." },
@@ -339,7 +338,7 @@ local HELP_LINKS = {
 		text = "Fixes for common problems: start here if something looks wrong." },
 	{ name = "Report a bug", url = "https://github.com/sapo-wow-dev/Cinematic/issues/new?template=bug_report.yml",
 		icon = "Interface\\Icons\\Trade_Engineering",
-		text = "A form on GitHub (it takes a free account). Paste your log into it: see below." },
+		text = "A form on GitHub (it takes a free account). Paste your log into it (type /cine log)." },
 	{ name = "Discord", url = "https://sapo-wow-dev.github.io/Cinematic/discord.html", icon = "Interface\\Icons\\INV_Letter_15",
 		text = "No GitHub account? Post in #bug-reports, with your log as a .txt file." },
 }
@@ -386,24 +385,12 @@ local function CreateHelpPanel(kit)
 		return button
 	end
 
-	local logText = Section(L["Sending your log"],
-		L["1. Type |cffffd100/cine log|r in chat, or click Open the log below.\n" ..
-		"2. The log opens already selected: press Ctrl+C to copy it.\n" ..
-		"3. Paste it into your bug report. On Discord it's too long for a message: paste it into a .txt " ..
-		"file and attach that.\n" ..
-		"It holds the addon's recent history, any Lua errors and a summary of your setup (game version, " ..
-		"changed settings, other addons). It doesn't include your character's name or realm."], last)
-	local openLog = Button(L["Open the log"], logText, function() ns.ShowLog() end)
-
-	local slowText = Section(L["Is Cinematic slowing your game?"],
-		L["Turn on the Profiler page and record some of your usual play, including a fight. Then click " ..
-		"Copy report there and send it with your bug report."], openLog)
-	local profilerButton = Button(L["Open the Profiler"], slowText, function() ns.OpenOptions("Profiler") end)
-
+	-- (The "Sending your log" and "Is Cinematic slowing your game?" sections
+	-- went 2026-12-11, the user: clunky. /cine log and the Profiler page stay.)
 	-- (The addon pages: the Interface hub's Addons band since 2026-12-09, the
 	-- user, so a player who looked for them here finds the way.)
 	local addonsText = Section(L["Another addon's frames?"],
-		L["How other addons' frames fade, their links and conflicts are under Interface > Addons."], profilerButton)
+		L["How other addons' frames fade, their links and conflicts are under Interface > Addons."], last)
 	Button(L["Open Addons"], addonsText, function() ns.OpenOptions("UI Manager/Addons") end)
 
 	canvas:SetScript("OnShow", kit.PageShown(function()
