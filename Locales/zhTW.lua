@@ -9384,13 +9384,11 @@ L["Handful of Oats"] = "一把燕麥"
 
 -- Visions/Cards.lua
 L["%s is ticked, but a switch over it is off"] = "%s 已勾選，但其上方的一個開關已關閉"
-L["%s is ticked, but its tab on Card Vision's Events page is off"] = "%s 已勾選，但它在 Card Vision 事件頁面上的分頁已關閉"
 L["Headline"] = "頭條"
 L["Triumph"] = "凱旋"
 
 -- Visions/CardsPage.lua
 L["A picture in its own colors: red with a dark outline on a flat black band."] = "一幅有自己顏色的圖：紅色加深色描邊，放在平面的黑色色帶上。"
-L["Click to preview it and light up its cards below."] = "點擊以預覽，並點亮下方它的卡片。"
 L["Its cards on or off, and where each shows."] = "它的卡片開啟或關閉，以及每張的顯示位置。"
 L["Its own settings over its card type: %s."] = "它自己的設定優先於其卡片類型：%s。"
 L["Its usual card, in its own look (the Style tab)."] = "它平常的卡片，使用它自己的外觀（樣式分頁）。"
@@ -10102,3 +10100,108 @@ L["Same as CineMode (%s)"] = "與 CineMode 相同（%s）"
 -- WhatsNew.lua
 L["Another addon's frames?"] = "其他插件的框架？"
 L["How other addons' frames fade, their links and conflicts are under Interface > Addons."] = "其他插件框架如何淡出、它們的連結與衝突，都在「介面 > 插件」中。"
+
+-- Conflicts.lua
+L[" (after a /reload)"] = "（/reload 之後）"
+L["%s fades this frame, and CineMode leaves it alone."] = "%s 會淡出此框架，CineMode 不再處理它。"
+L["%s sets this frame's fade too. With both fading it, it flashed"] = "%s 也會設定此框架的淡出。兩者同時淡出時，它會閃爍"
+L["CineMode fades this frame, on top of what %s sets, so it doesn't flash."] = "CineMode 在 %s 的設定之上淡出此框架，所以它不會閃爍。"
+
+-- Effects.lua
+L[" Players with a Total RP 3 profile: their names on their nameplates in CineMode."] = " 擁有 Total RP 3 資料的玩家：在 CineMode 中於其名條上顯示他們的名字。"
+L["TRP3 players"] = "TRP3 玩家"
+
+-- Visions/CardsPage.lua
+L["%d keep their own %s"] = "%d 個保留自己的%s"
+L["All card types"] = "所有卡片類型"
+L["Keep cards clear of the camera notch"] = "卡片避開鏡頭瀏海"
+L["Mixed"] = "不一"
+L["Own: %s"] = "自有：%s"
+L["Picks every card type here, to change them all at once."] = "選取此處所有卡片類型，以便一次全部變更。"
+L["Picks every card type, to change their font at once."] = "選取所有卡片類型，以便一次變更它們的字型。"
+L["Same as changing each type's own settings: picking one type shows the new value too."] = "等同於變更每個類型自己的設定：選取單一類型時也會顯示新值。"
+L["Show which"] = "顯示哪些"
+L["Shows only the cards keeping their own settings below, or all of them again."] = "下方只顯示保留自己設定的卡片，或再次全部顯示。"
+L["The words' font."] = "文字的字型。"
+L["The words' size, as a share of the letterbox bar's height."] = "文字大小，按黑邊高度的比例。"
+L["· changes all %d types here (%d cards):"] = "· 變更此處全部 %d 個類型（%d 張卡片）："
+L["· changes every card type (%d types, %d cards)"] = "· 變更所有卡片類型（%d 個類型，%d 張卡片）"
+L["· changes its one type here (%d cards):"] = "· 變更此處唯一的類型（%d 張卡片）："
+L["· changes this card type only (%d cards)"] = "· 僅變更此卡片類型（%d 張卡片）"
+
+-- Camera/ShoulderCam.lua
+L["%s's camera view is on, so the Shoulder Cam stays off. Addons > Conflicts can change that."] = "%s 的鏡頭視角已開啟，所以肩膀鏡頭保持關閉。可在 插件 > 衝突 中變更。"
+
+-- Plates/PlateQuickPage.lua
+L["Big debuffs"] = "大型減益"
+L["Creatures"] = "生物"
+L["Health percent"] = "生命值百分比"
+L["Health value"] = "生命值數值"
+L["Rarity icon"] = "稀有度圖示"
+L["The auras' size and spacing: the game's own settings."] = "光環的大小與間距：遊戲本身的設定。"
+L["The game's own setting (Options, Nameplates)."] = "遊戲本身的設定（選項，名條）。"
+L["The game's own setting (Options, Nameplates, Nameplate Information)."] = "遊戲本身的設定（選項，名條，名條資訊）。"
+L["Turns this tab's game aura settings on or off. Off, they're yours again. Place is Quick's: Quick's switch turns it on or off."] = "開啟或關閉此分頁的遊戲光環設定。關閉時，它們重新由你掌控。位置屬於「快速」：由「快速」的開關來開啟或關閉。"
+L["Where the auras sit: Quick's Parts rows, on and off with Quick's switch."] = "光環的位置：「快速」的部件列，隨「快速」的開關開啟或關閉。"
+L["Which auras enemy creatures' plates show: the game's own setting."] = "敵方生物的名條顯示哪些光環：遊戲本身的設定。"
+L["Which auras enemy players' plates show: the game's own setting."] = "敵方玩家的名條顯示哪些光環：遊戲本身的設定。"
+L["Which friendly players' plates show auras: the game's own setting."] = "哪些友方玩家的名條顯示光環：遊戲本身的設定。"
+L["Which plates show buffs and debuffs, and where they sit. The game's own settings are left as they are until you pick one."] = "哪些名條顯示增益與減益，以及它們的位置。在你選擇之前，遊戲本身的設定保持不變。"
+
+-- Style/Studio/Frames/Nameplates.lua
+L["Extra large"] = "特大"
+L["Huge"] = "巨大"
+L["Large"] = "大"
+L["Open Nameplate style"] = "開啟名條樣式"
+L["Plate size"] = "名條大小"
+L["Plates that move apart so they don't overlap: the game's own setting."] = "名條互相分開以免重疊：遊戲本身的設定。"
+L["Simplify friendly NPCs"] = "簡化友方 NPC"
+L["Simplify friendly players"] = "簡化友方玩家"
+L["Simplify minions"] = "簡化僕從"
+L["Simplify minor units"] = "簡化次要單位"
+L["Small plates for lesser units: the game shows only their bar till you target one."] = "次要單位使用小名條：在你選取之前，遊戲只顯示它們的條。"
+L["Stack enemies"] = "堆疊敵方"
+L["Stack friends"] = "堆疊友方"
+L["Stacking"] = "堆疊"
+L["The game's own nameplate Size: the whole plate, its click area, name, bars and auras. Width and Height below are the bar's, on top of it."] = "遊戲本身的名條大小：整個名條、其點擊範圍、名字、條與光環。下方的寬度與高度是條的，疊加在此之上。"
+L["The game's plate Style is set on the Style hub's Themes page: Nameplate style."] = "遊戲的名條樣式在樣式中心的主題頁面設定：名條樣式。"
+
+-- Style/Studio/Frames/CombatBand.lua
+L["Glow at you"] = "對你施法發光"
+L["Important glow"] = "重要施法發光"
+L["The game's own setting (Options, Nameplates, Cast Bar Information: Flash When Targeted By Enemy): a flash on casts at you."] = "遊戲本身的設定（選項，名條，施法條資訊：被敵人選為目標時閃爍）：對你施放的法術會閃爍。"
+L["The game's own setting (Options, Nameplates, Cast Bar Information: Highlight Important Casts): a glow on casts it counts as important."] = "遊戲本身的設定（選項，名條，施法條資訊：醒目提示重要施法）：遊戲認為重要的施法會發光。"
+
+-- Options.lua
+L["Health bar color"] = "生命條顏色"
+L["Progressive"] = "漸進"
+L["The game's (off)"] = "遊戲的（關閉）"
+L["The game's (on)"] = "遊戲的（開啟）"
+L["The game's aggro display"] = "遊戲的仇恨顯示"
+L["The game's own setting (Options, Nameplates, Aggro display): kept as it is on The game's."] = "遊戲本身的設定（選項，名條，仇恨顯示）：選擇「遊戲的」時保持原樣。"
+
+-- Visions/Cards.lua
+L["No room for it beside the cards up in its bar"] = "它所在的黑邊中，已顯示的卡片旁沒有空間"
+
+-- Support/TotalRP3.lua
+L["its bar over your target"] = "它在你目標上方的條"
+L["its toolbar"] = "它的工具列"
+
+-- Support/ControllerForever.lua
+L["its bar with where you fly to and the time left, on a flight path"] = "它在飛行路線上顯示目的地與剩餘時間的條"
+L["its icons for the buffs you're missing"] = "它的缺少增益圖示"
+L["its icons for the watched buffs you have, with their time left"] = "它的身上監看增益圖示，附剩餘時間"
+L["its icons when a spell lights up"] = "它在法術發亮時的圖示"
+L["its line for the dead party members you can bring back"] = "它的可復活陣亡隊友列"
+L["its line for the party members missing a buff"] = "它的缺少增益隊友列"
+L["its line for the party members you can dispel"] = "它的可驅散隊友列"
+L["its list of the enemies in your fight, and their letters on the nameplates"] = "它的戰鬥中敵方清單，以及他們名條上的字母"
+L["its list of the herbs and ore near you"] = "它的附近草藥與礦石清單"
+L["its row of your pet's abilities"] = "它的寵物技能列"
+L["its second buff radar line"] = "它的第二條增益雷達列"
+L["its third buff radar line"] = "它的第三條增益雷達列"
+
+-- Visions/CardsPage.lua
+L["Click to show its cards below and change its look."] = "點擊以在下方顯示其卡片並變更其外觀。"
+L["How big the words are (a bar's cards: with no letterbox up)."] = "文字的大小（橫條中的卡片：沒有黑邊時）。"
+L["Moves top bar cards beside a Mac's camera notch when the game's Notch Mode lets the screen run under it. Only on a screen with a camera notch."] = "當遊戲的瀏海模式讓畫面延伸到瀏海下方時，將頂部橫條的卡片移到 Mac 鏡頭瀏海旁邊。僅在有鏡頭瀏海的螢幕上。"

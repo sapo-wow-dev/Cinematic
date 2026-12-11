@@ -9384,13 +9384,11 @@ L["Handful of Oats"] = "Poignée d'avoine"
 
 -- Visions/Cards.lua
 L["%s is ticked, but a switch over it is off"] = "%s est coché, mais un interrupteur au-dessus est désactivé"
-L["%s is ticked, but its tab on Card Vision's Events page is off"] = "%s est coché, mais son onglet sur la page Événements de Card Vision est désactivé"
 L["Headline"] = "Gros titre"
 L["Triumph"] = "Triomphe"
 
 -- Visions/CardsPage.lua
 L["A picture in its own colors: red with a dark outline on a flat black band."] = "Une image dans ses propres couleurs : rouge avec un contour sombre sur un bandeau noir uni."
-L["Click to preview it and light up its cards below."] = "Cliquez pour l'afficher en aperçu et éclairer ses cartes ci-dessous."
 L["Its cards on or off, and where each shows."] = "Ses cartes activées ou non, et où chacune s'affiche."
 L["Its own settings over its card type: %s."] = "Ses propres réglages par-dessus son type de carte : %s."
 L["Its usual card, in its own look (the Style tab)."] = "Sa carte habituelle, avec sa propre apparence (l'onglet Style)."
@@ -10100,3 +10098,106 @@ L["Checking..."] = "Vérification..."
 L["Another addon's frames?"] = "Les cadres d'un autre addon ?"
 L["How other addons' frames fade, their links and conflicts are under Interface > Addons."] = "Le fondu des cadres des autres addons, leurs liens et conflits se trouvent sous Interface > Addons."
 L["Open Addons"] = "Ouvrir Addons"
+
+-- Camera/ShoulderCam.lua
+L["%s's camera view is on, so the Shoulder Cam stays off. Addons > Conflicts can change that."] = "La vue caméra de %s est activée, donc la Caméra d'épaule reste désactivée. Addons > Conflits permet de changer cela."
+
+-- Conflicts.lua
+L[" (after a /reload)"] = " (après un /reload)"
+L["%s fades this frame, and CineMode leaves it alone."] = "%s gère le fondu de ce cadre, et CineMode n'y touche pas."
+L["%s sets this frame's fade too. With both fading it, it flashed"] = "%s règle aussi le fondu de ce cadre. Avec les deux qui le faisaient disparaître, il clignotait"
+L["CineMode fades this frame, on top of what %s sets, so it doesn't flash."] = "CineMode fait disparaître ce cadre en plus de ce que règle %s, pour qu'il ne clignote pas."
+
+-- Effects.lua
+L[" Players with a Total RP 3 profile: their names on their nameplates in CineMode."] = " Les joueurs avec un profil Total RP 3 : leurs noms sur leurs barres de nom en CineMode."
+L["TRP3 players"] = "Joueurs TRP3"
+
+-- Options.lua
+L["Health bar color"] = "Couleur de la barre de vie"
+L["Progressive"] = "Progressif"
+L["The game's (off)"] = "Celui du jeu (désactivé)"
+L["The game's (on)"] = "Celui du jeu (activé)"
+L["The game's aggro display"] = "Affichage de l'aggro du jeu"
+L["The game's own setting (Options, Nameplates, Aggro display): kept as it is on The game's."] = "Le réglage du jeu lui-même (Options, Barres de nom, Affichage de l'aggro) : laissé tel quel sur Celui du jeu."
+
+-- Plates/PlateQuickPage.lua
+L["Big debuffs"] = "Gros affaiblissements"
+L["Creatures"] = "Créatures"
+L["Health percent"] = "Pourcentage de vie"
+L["Health value"] = "Valeur de vie"
+L["Rarity icon"] = "Icône de rareté"
+L["The auras' size and spacing: the game's own settings."] = "La taille et l'espacement des auras : les réglages du jeu lui-même."
+L["The game's own setting (Options, Nameplates)."] = "Le réglage du jeu lui-même (Options, Barres de nom)."
+L["The game's own setting (Options, Nameplates, Nameplate Information)."] = "Le réglage du jeu lui-même (Options, Barres de nom, Informations des barres de nom)."
+L["Turns this tab's game aura settings on or off. Off, they're yours again. Place is Quick's: Quick's switch turns it on or off."] = "Active ou désactive les réglages d'auras du jeu de cet onglet. Désactivés, ce sont de nouveau les vôtres. Lieu dépend de Rapide : l'interrupteur de Rapide l'active ou le désactive."
+L["Where the auras sit: Quick's Parts rows, on and off with Quick's switch."] = "Où se placent les auras : les lignes Éléments de Rapide, activées et désactivées avec l'interrupteur de Rapide."
+L["Which auras enemy creatures' plates show: the game's own setting."] = "Quelles auras affichent les barres des créatures ennemies : le réglage du jeu lui-même."
+L["Which auras enemy players' plates show: the game's own setting."] = "Quelles auras affichent les barres des joueurs ennemis : le réglage du jeu lui-même."
+L["Which friendly players' plates show auras: the game's own setting."] = "Quelles barres de joueurs alliés affichent des auras : le réglage du jeu lui-même."
+L["Which plates show buffs and debuffs, and where they sit. The game's own settings are left as they are until you pick one."] = "Quelles barres affichent les améliorations et affaiblissements, et où ils se placent. Les réglages du jeu lui-même restent tels quels jusqu'à ce que vous en choisissiez un."
+
+-- Style/Studio/Frames/CombatBand.lua
+L["Glow at you"] = "Lueur si vous êtes visé"
+L["Important glow"] = "Lueur si important"
+L["The game's own setting (Options, Nameplates, Cast Bar Information: Flash When Targeted By Enemy): a flash on casts at you."] = "Le réglage du jeu lui-même (Options, Barres de nom, Informations de la barre d'incantation : Flash quand ciblé par un ennemi) : un flash sur les sorts lancés sur vous."
+L["The game's own setting (Options, Nameplates, Cast Bar Information: Highlight Important Casts): a glow on casts it counts as important."] = "Le réglage du jeu lui-même (Options, Barres de nom, Informations de la barre d'incantation : Mettre en évidence les incantations importantes) : une lueur sur les incantations qu'il juge importantes."
+
+-- Style/Studio/Frames/Nameplates.lua
+L["Extra large"] = "Très grande"
+L["Huge"] = "Énorme"
+L["Large"] = "Grande"
+L["Open Nameplate style"] = "Ouvrir Style des barres de nom"
+L["Plate size"] = "Taille des barres"
+L["Plates that move apart so they don't overlap: the game's own setting."] = "Des barres qui s'écartent pour ne pas se chevaucher : le réglage du jeu lui-même."
+L["Simplify friendly NPCs"] = "Simplifier les PNJ alliés"
+L["Simplify friendly players"] = "Simplifier les joueurs alliés"
+L["Simplify minions"] = "Simplifier les serviteurs"
+L["Simplify minor units"] = "Simplifier les unités mineures"
+L["Small plates for lesser units: the game shows only their bar till you target one."] = "Petites barres pour les unités mineures : le jeu n'affiche que leur barre jusqu'à ce que vous en cibliez une."
+L["Stack enemies"] = "Empiler les ennemis"
+L["Stack friends"] = "Empiler les alliés"
+L["Stacking"] = "Empilement"
+L["The game's own nameplate Size: the whole plate, its click area, name, bars and auras. Width and Height below are the bar's, on top of it."] = "La Taille des barres de nom du jeu lui-même : toute la barre, sa zone de clic, son nom, ses barres et ses auras. Largeur et Hauteur, en dessous, sont celles de la barre, en plus."
+L["The game's plate Style is set on the Style hub's Themes page: Nameplate style."] = "Le Style des barres du jeu se règle sur la page Thèmes du centre Style : Style des barres de nom."
+
+-- Support/ControllerForever.lua
+L["its bar with where you fly to and the time left, on a flight path"] = "sa barre avec votre destination et le temps restant, sur une route aérienne"
+L["its icons for the buffs you're missing"] = "ses icônes pour les améliorations qui vous manquent"
+L["its icons for the watched buffs you have, with their time left"] = "ses icônes pour les améliorations surveillées que vous avez, avec leur temps restant"
+L["its icons when a spell lights up"] = "ses icônes quand un sort s'illumine"
+L["its line for the dead party members you can bring back"] = "sa ligne pour les membres du groupe morts que vous pouvez ressusciter"
+L["its line for the party members missing a buff"] = "sa ligne pour les membres du groupe à qui il manque une amélioration"
+L["its line for the party members you can dispel"] = "sa ligne pour les membres du groupe que vous pouvez dissiper"
+L["its list of the enemies in your fight, and their letters on the nameplates"] = "sa liste des ennemis de votre combat, et leurs lettres sur les barres de nom"
+L["its list of the herbs and ore near you"] = "sa liste des herbes et minerais près de vous"
+L["its row of your pet's abilities"] = "sa rangée des techniques de votre familier"
+L["its second buff radar line"] = "sa deuxième ligne de radar d'améliorations"
+L["its third buff radar line"] = "sa troisième ligne de radar d'améliorations"
+
+-- Support/TotalRP3.lua
+L["its bar over your target"] = "sa barre au-dessus de votre cible"
+L["its toolbar"] = "sa barre d'outils"
+
+-- Visions/Cards.lua
+L["No room for it beside the cards up in its bar"] = "Pas de place à côté des cartes déjà dans sa bande"
+
+-- Visions/CardsPage.lua
+L["%d keep their own %s"] = "%d gardent leur propre %s"
+L["All card types"] = "Tous les types de cartes"
+L["Click to show its cards below and change its look."] = "Cliquez pour afficher ses cartes ci-dessous et changer son apparence."
+L["How big the words are (a bar's cards: with no letterbox up)."] = "La taille du texte (cartes d'une bande : sans bandes affichées)."
+L["Moves top bar cards beside a Mac's camera notch when the game's Notch Mode lets the screen run under it. Only on a screen with a camera notch."] = "Place les cartes de la bande du haut à côté de l'encoche caméra d'un Mac quand le mode encoche du jeu fait passer l'écran dessous. Seulement sur un écran avec une encoche caméra."
+L["Keep cards clear of the camera notch"] = "Écarter les cartes de l'encoche caméra"
+L["Mixed"] = "Mixte"
+L["Own: %s"] = "Propre : %s"
+L["Picks every card type here, to change them all at once."] = "Choisit tous les types de cartes ici, pour les changer tous d'un coup."
+L["Picks every card type, to change their font at once."] = "Choisit tous les types de cartes, pour changer leur police d'un coup."
+L["Same as changing each type's own settings: picking one type shows the new value too."] = "Comme changer les réglages propres de chaque type : choisir un type affiche aussi la nouvelle valeur."
+L["Show which"] = "Montrer lesquelles"
+L["Shows only the cards keeping their own settings below, or all of them again."] = "N'affiche ci-dessous que les cartes qui gardent leurs propres réglages, ou de nouveau toutes."
+L["The words' font."] = "La police du texte."
+L["The words' size, as a share of the letterbox bar's height."] = "La taille du texte, en part de la hauteur de la bande."
+L["· changes all %d types here (%d cards):"] = "· change les %d types ici (%d cartes) :"
+L["· changes every card type (%d types, %d cards)"] = "· change tous les types de cartes (%d types, %d cartes)"
+L["· changes its one type here (%d cards):"] = "· change son seul type ici (%d cartes) :"
+L["· changes this card type only (%d cards)"] = "· change seulement ce type de carte (%d cartes)"

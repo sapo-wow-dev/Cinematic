@@ -9385,13 +9385,11 @@ L["Handful of Oats"] = "Горсть овса"
 
 -- Visions/Cards.lua
 L["%s is ticked, but a switch over it is off"] = "%s отмечено, но переключатель над ним выключен"
-L["%s is ticked, but its tab on Card Vision's Events page is off"] = "%s отмечено, но его вкладка на странице «События» Card Vision выключена"
 L["Headline"] = "Заголовок"
 L["Triumph"] = "Триумф"
 
 -- Visions/CardsPage.lua
 L["A picture in its own colors: red with a dark outline on a flat black band."] = "Рисунок в своих цветах: красный с темным контуром на плоской черной ленте."
-L["Click to preview it and light up its cards below."] = "Щелкните, чтобы посмотреть и подсветить его карточки ниже."
 L["Its cards on or off, and where each shows."] = "Его карточки вкл. или выкл. и где видна каждая."
 L["Its own settings over its card type: %s."] = "Свои настройки поверх типа карточки: %s."
 L["Its usual card, in its own look (the Style tab)."] = "Его обычная карточка в своем виде (вкладка «Стиль»)."
@@ -10103,3 +10101,108 @@ L["Same as CineMode (%s)"] = "Как в CineMode (%s)"
 -- WhatsNew.lua
 L["Another addon's frames?"] = "Рамки другого аддона?"
 L["How other addons' frames fade, their links and conflicts are under Interface > Addons."] = "Как тают рамки других аддонов, их связи и конфликты — в Интерфейс > Аддоны."
+
+-- Conflicts.lua
+L[" (after a /reload)"] = " (после /reload)"
+L["%s fades this frame, and CineMode leaves it alone."] = "%s скрывает эту рамку, и CineMode ее не трогает."
+L["%s sets this frame's fade too. With both fading it, it flashed"] = "%s тоже задает скрытие этой рамки. Когда ее скрывали оба, она мигала"
+L["CineMode fades this frame, on top of what %s sets, so it doesn't flash."] = "CineMode скрывает эту рамку поверх настроек %s, поэтому она не мигает."
+
+-- Effects.lua
+L[" Players with a Total RP 3 profile: their names on their nameplates in CineMode."] = " Игроки с профилем Total RP 3: их имена на индикаторах в CineMode."
+L["TRP3 players"] = "Игроки TRP3"
+
+-- Visions/CardsPage.lua
+L["%d keep their own %s"] = "%d сохраняют свой параметр «%s»"
+L["All card types"] = "Все типы карточек"
+L["Keep cards clear of the camera notch"] = "Не закрывать карточками вырез камеры"
+L["Mixed"] = "Разные"
+L["Own: %s"] = "Свое: %s"
+L["Picks every card type here, to change them all at once."] = "Выбирает все типы карточек здесь, чтобы изменить их все сразу."
+L["Picks every card type, to change their font at once."] = "Выбирает все типы карточек, чтобы сразу изменить их шрифт."
+L["Same as changing each type's own settings: picking one type shows the new value too."] = "То же, что изменить настройки каждого типа: при выборе одного типа тоже видно новое значение."
+L["Show which"] = "Показать какие"
+L["Shows only the cards keeping their own settings below, or all of them again."] = "Показывает ниже только карточки со своими настройками или снова все."
+L["The words' font."] = "Шрифт текста."
+L["The words' size, as a share of the letterbox bar's height."] = "Размер текста как доля высоты полосы кадра."
+L["· changes all %d types here (%d cards):"] = "· меняет все %d типов здесь (%d карточек):"
+L["· changes every card type (%d types, %d cards)"] = "· меняет все типы карточек (%d типов, %d карточек)"
+L["· changes its one type here (%d cards):"] = "· меняет его единственный тип здесь (%d карточек):"
+L["· changes this card type only (%d cards)"] = "· меняет только этот тип карточек (%d карточек)"
+
+-- Camera/ShoulderCam.lua
+L["%s's camera view is on, so the Shoulder Cam stays off. Addons > Conflicts can change that."] = "Вид камеры %s включен, поэтому камера из-за плеча остается выключенной. Изменить это можно в Аддоны > Конфликты."
+
+-- Plates/PlateQuickPage.lua
+L["Big debuffs"] = "Крупные дебаффы"
+L["Creatures"] = "Существа"
+L["Health percent"] = "Здоровье в процентах"
+L["Health value"] = "Значение здоровья"
+L["Rarity icon"] = "Значок редкости"
+L["The auras' size and spacing: the game's own settings."] = "Размер аур и расстояние между ними: собственные настройки игры."
+L["The game's own setting (Options, Nameplates)."] = "Собственная настройка игры (Настройки, Индикаторы)."
+L["The game's own setting (Options, Nameplates, Nameplate Information)."] = "Собственная настройка игры (Настройки, Индикаторы, Сведения на индикаторах)."
+L["Turns this tab's game aura settings on or off. Off, they're yours again. Place is Quick's: Quick's switch turns it on or off."] = "Включает или выключает игровые настройки аур этой вкладки. Когда выключено, они снова ваши. Место берется из «Быстрые»: его включает и выключает переключатель «Быстрые»."
+L["Where the auras sit: Quick's Parts rows, on and off with Quick's switch."] = "Где находятся ауры: строки «Части» во вкладке «Быстрые», включаются и выключаются ее переключателем."
+L["Which auras enemy creatures' plates show: the game's own setting."] = "Какие ауры показывают индикаторы вражеских существ: собственная настройка игры."
+L["Which auras enemy players' plates show: the game's own setting."] = "Какие ауры показывают индикаторы вражеских игроков: собственная настройка игры."
+L["Which friendly players' plates show auras: the game's own setting."] = "Индикаторы каких дружественных игроков показывают ауры: собственная настройка игры."
+L["Which plates show buffs and debuffs, and where they sit. The game's own settings are left as they are until you pick one."] = "Какие индикаторы показывают баффы и дебаффы и где они находятся. Собственные настройки игры не меняются, пока вы что-нибудь не выберете."
+
+-- Style/Studio/Frames/Nameplates.lua
+L["Extra large"] = "Очень крупно"
+L["Huge"] = "Огромно"
+L["Large"] = "Крупно"
+L["Open Nameplate style"] = "Открыть «Стиль индикаторов»"
+L["Plate size"] = "Размер индикатора"
+L["Plates that move apart so they don't overlap: the game's own setting."] = "Индикаторы раздвигаются, чтобы не перекрываться: собственная настройка игры."
+L["Simplify friendly NPCs"] = "Упростить дружеств. НИП"
+L["Simplify friendly players"] = "Упростить дружеств. игроков"
+L["Simplify minions"] = "Упростить прислужников"
+L["Simplify minor units"] = "Упростить второстеп. существ"
+L["Small plates for lesser units: the game shows only their bar till you target one."] = "Маленькие индикаторы для второстепенных существ: игра показывает только их полосу, пока вы не выберете одно целью."
+L["Stack enemies"] = "Складывать врагов"
+L["Stack friends"] = "Складывать союзников"
+L["Stacking"] = "Наложение"
+L["The game's own nameplate Size: the whole plate, its click area, name, bars and auras. Width and Height below are the bar's, on top of it."] = "Собственный размер индикаторов игры: весь индикатор, его область нажатия, имя, полосы и ауры. Ширина и высота ниже относятся к полосе, поверх этого."
+L["The game's plate Style is set on the Style hub's Themes page: Nameplate style."] = "Игровой стиль индикаторов задается на странице «Темы» раздела «Стиль»: «Стиль индикаторов»."
+
+-- Style/Studio/Frames/CombatBand.lua
+L["Glow at you"] = "Свечение на вас"
+L["Important glow"] = "Свечение важных"
+L["The game's own setting (Options, Nameplates, Cast Bar Information: Flash When Targeted By Enemy): a flash on casts at you."] = "Собственная настройка игры (Настройки, Индикаторы, Сведения о полосе заклинаний: вспышка, когда противник выбирает вас целью): вспышка на заклинаниях в вас."
+L["The game's own setting (Options, Nameplates, Cast Bar Information: Highlight Important Casts): a glow on casts it counts as important."] = "Собственная настройка игры (Настройки, Индикаторы, Сведения о полосе заклинаний: выделение важных заклинаний): свечение на заклинаниях, которые она считает важными."
+
+-- Options.lua
+L["Health bar color"] = "Цвет полосы здоровья"
+L["Progressive"] = "Постепенно"
+L["The game's (off)"] = "Игровой (выкл.)"
+L["The game's (on)"] = "Игровой (вкл.)"
+L["The game's aggro display"] = "Игровой показ агро"
+L["The game's own setting (Options, Nameplates, Aggro display): kept as it is on The game's."] = "Собственная настройка игры (Настройки, Индикаторы, Показ агро): при «Игровой» остается как есть."
+
+-- Visions/Cards.lua
+L["No room for it beside the cards up in its bar"] = "Рядом с уже показанными карточками в ее полосе нет места"
+
+-- Support/TotalRP3.lua
+L["its bar over your target"] = "его полоса над вашей целью"
+L["its toolbar"] = "его панель инструментов"
+
+-- Support/ControllerForever.lua
+L["its bar with where you fly to and the time left, on a flight path"] = "его полоса с пунктом назначения и оставшимся временем во время полета"
+L["its icons for the buffs you're missing"] = "его значки недостающих баффов"
+L["its icons for the watched buffs you have, with their time left"] = "его значки отслеживаемых баффов на вас с оставшимся временем"
+L["its icons when a spell lights up"] = "его значки, когда заклинание подсвечивается"
+L["its line for the dead party members you can bring back"] = "его строка мертвых членов группы, которых можно воскресить"
+L["its line for the party members missing a buff"] = "его строка членов группы без баффа"
+L["its line for the party members you can dispel"] = "его строка членов группы, с которых можно снять эффект"
+L["its list of the enemies in your fight, and their letters on the nameplates"] = "его список врагов в вашем бою и их буквы на индикаторах"
+L["its list of the herbs and ore near you"] = "его список трав и руды рядом с вами"
+L["its row of your pet's abilities"] = "его ряд способностей вашего питомца"
+L["its second buff radar line"] = "его вторая строка радара баффов"
+L["its third buff radar line"] = "его третья строка радара баффов"
+
+-- Visions/CardsPage.lua
+L["Click to show its cards below and change its look."] = "Нажмите, чтобы показать его карточки ниже и изменить их вид."
+L["How big the words are (a bar's cards: with no letterbox up)."] = "Размер текста (для карточек полосы: когда полосы кадра не показаны)."
+L["Moves top bar cards beside a Mac's camera notch when the game's Notch Mode lets the screen run under it. Only on a screen with a camera notch."] = "Сдвигает карточки верхней полосы в сторону от выреза камеры Mac, когда режим выреза в игре позволяет экрану заходить под него. Только на экране с вырезом камеры."

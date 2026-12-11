@@ -9384,13 +9384,11 @@ L["Handful of Oats"] = "귀리 한 줌"
 
 -- Visions/Cards.lua
 L["%s is ticked, but a switch over it is off"] = "%s은(는) 체크되어 있지만 위쪽 스위치가 꺼져 있음"
-L["%s is ticked, but its tab on Card Vision's Events page is off"] = "%s은(는) 체크되어 있지만 Card Vision 이벤트 페이지의 해당 탭이 꺼져 있음"
 L["Headline"] = "헤드라인"
 L["Triumph"] = "승리"
 
 -- Visions/CardsPage.lua
 L["A picture in its own colors: red with a dark outline on a flat black band."] = "자체 색의 그림: 평평한 검은 띠 위에 어두운 외곽선을 두른 빨강."
-L["Click to preview it and light up its cards below."] = "클릭하면 미리 보고 아래 해당 카드를 밝힙니다."
 L["Its cards on or off, and where each shows."] = "카드 켜기/끄기와 각각 보이는 곳."
 L["Its own settings over its card type: %s."] = "카드 종류 위에 덮어쓴 자체 설정: %s."
 L["Its usual card, in its own look (the Style tab)."] = "평소 카드, 자체 모양으로 (스타일 탭)."
@@ -10098,3 +10096,106 @@ L["Same (%s)"] = "같게 (%s)"
 L["Another addon's frames?"] = "다른 애드온의 창?"
 L["How other addons' frames fade, their links and conflicts are under Interface > Addons."] = "다른 애드온 창이 흐려지는 방식, 연결, 충돌은 인터페이스 > 애드온에 있습니다."
 L["Open Addons"] = "애드온 열기"
+
+-- Camera/ShoulderCam.lua
+L["%s's camera view is on, so the Shoulder Cam stays off. Addons > Conflicts can change that."] = "%s의 카메라 시점이 켜져 있어 어깨 카메라는 꺼진 채로 있습니다. 애드온 > 충돌에서 바꿀 수 있습니다."
+
+-- Conflicts.lua
+L[" (after a /reload)"] = " (/reload 후)"
+L["%s fades this frame, and CineMode leaves it alone."] = "%s이(가) 이 창을 흐리게 하고, CineMode는 손대지 않습니다."
+L["%s sets this frame's fade too. With both fading it, it flashed"] = "%s도 이 창의 흐리기를 설정합니다. 둘 다 흐리게 하니 깜박였습니다"
+L["CineMode fades this frame, on top of what %s sets, so it doesn't flash."] = "%s의 설정 위에 CineMode가 이 창을 흐리게 하므로 깜박이지 않습니다."
+
+-- Effects.lua
+L["TRP3 players"] = "TRP3 플레이어"
+L[" Players with a Total RP 3 profile: their names on their nameplates in CineMode."] = " Total RP 3 프로필이 있는 플레이어: CineMode에서 이름표에 이름을 표시합니다."
+
+-- Options.lua
+L["Health bar color"] = "생명력 바 색상"
+L["Progressive"] = "점진적"
+L["The game's (off)"] = "게임 기본 (꺼짐)"
+L["The game's (on)"] = "게임 기본 (켜짐)"
+L["The game's aggro display"] = "게임의 위협 표시"
+L["The game's own setting (Options, Nameplates, Aggro display): kept as it is on The game's."] = "게임 자체 설정 (옵션, 이름표, 위협 표시): 게임 기본에서는 그대로 둡니다."
+
+-- Plates/PlateQuickPage.lua
+L["Big debuffs"] = "큰 약화 효과"
+L["Creatures"] = "생물"
+L["Health percent"] = "생명력 퍼센트"
+L["Health value"] = "생명력 수치"
+L["Rarity icon"] = "등급 아이콘"
+L["The auras' size and spacing: the game's own settings."] = "효과의 크기와 간격: 게임 자체 설정."
+L["The game's own setting (Options, Nameplates)."] = "게임 자체 설정 (옵션, 이름표)."
+L["The game's own setting (Options, Nameplates, Nameplate Information)."] = "게임 자체 설정 (옵션, 이름표, 이름표 정보)."
+L["Turns this tab's game aura settings on or off. Off, they're yours again. Place is Quick's: Quick's switch turns it on or off."] = "이 탭의 게임 효과 설정을 켜거나 끕니다. 끄면 다시 직접 정할 수 있습니다. 위치는 빠른 설정 것: 빠른 설정 스위치로 켜고 끕니다."
+L["Where the auras sit: Quick's Parts rows, on and off with Quick's switch."] = "효과 위치: 빠른 설정의 구성 요소 줄이며, 빠른 설정 스위치로 켜고 끕니다."
+L["Which auras enemy creatures' plates show: the game's own setting."] = "적 생물 이름표에 보일 효과: 게임 자체 설정."
+L["Which auras enemy players' plates show: the game's own setting."] = "적 플레이어 이름표에 보일 효과: 게임 자체 설정."
+L["Which friendly players' plates show auras: the game's own setting."] = "효과를 보일 아군 플레이어 이름표: 게임 자체 설정."
+L["Which plates show buffs and debuffs, and where they sit. The game's own settings are left as they are until you pick one."] = "강화 효과와 약화 효과를 보일 이름표와 그 위치. 하나를 고르기 전까지 게임 자체 설정은 그대로 둡니다."
+
+-- Style/Studio/Frames/CombatBand.lua
+L["Glow at you"] = "나 대상 빛"
+L["Important glow"] = "중요 시전 빛"
+L["The game's own setting (Options, Nameplates, Cast Bar Information: Flash When Targeted By Enemy): a flash on casts at you."] = "게임 자체 설정 (옵션, 이름표, 시전 바 정보: 적의 대상이 되면 번쩍임): 나를 노린 시전에 번쩍임."
+L["The game's own setting (Options, Nameplates, Cast Bar Information: Highlight Important Casts): a glow on casts it counts as important."] = "게임 자체 설정 (옵션, 이름표, 시전 바 정보: 중요한 시전 강조): 게임이 중요하다고 보는 시전에 빛."
+
+-- Style/Studio/Frames/Nameplates.lua
+L["Extra large"] = "더 크게"
+L["Huge"] = "아주 크게"
+L["Large"] = "크게"
+L["Open Nameplate style"] = "이름표 스타일 열기"
+L["Plate size"] = "이름표 크기"
+L["Plates that move apart so they don't overlap: the game's own setting."] = "겹치지 않게 서로 비켜나는 이름표: 게임 자체 설정."
+L["Simplify friendly NPCs"] = "우호적 NPC 단순화"
+L["Simplify friendly players"] = "아군 플레이어 단순화"
+L["Simplify minions"] = "하수인 단순화"
+L["Simplify minor units"] = "하급 유닛 단순화"
+L["Small plates for lesser units: the game shows only their bar till you target one."] = "하급 유닛용 작은 이름표: 대상으로 잡기 전까지 게임은 바만 보여 줍니다."
+L["Stack enemies"] = "적 쌓기"
+L["Stack friends"] = "아군 쌓기"
+L["Stacking"] = "쌓기"
+L["The game's own nameplate Size: the whole plate, its click area, name, bars and auras. Width and Height below are the bar's, on top of it."] = "게임 자체 이름표 크기: 이름표 전체, 클릭 영역, 이름, 바, 효과. 아래 너비와 높이는 그 위에 더하는 바의 크기입니다."
+L["The game's plate Style is set on the Style hub's Themes page: Nameplate style."] = "게임 이름표 스타일은 스타일 허브의 테마 페이지에서 정합니다: 이름표 스타일."
+
+-- Support/ControllerForever.lua
+L["its bar with where you fly to and the time left, on a flight path"] = "비행 경로에서 목적지와 남은 시간을 보여 주는 바"
+L["its list of the enemies in your fight, and their letters on the nameplates"] = "전투 중인 적 목록과 이름표 위의 글자"
+L["its icons for the buffs you're missing"] = "빠진 강화 효과 아이콘"
+L["its icons for the watched buffs you have, with their time left"] = "지켜보는 강화 효과 중 가진 것과 남은 시간 아이콘"
+L["its row of your pet's abilities"] = "소환수 능력 줄"
+L["its icons when a spell lights up"] = "주문이 빛날 때의 아이콘"
+L["its line for the party members missing a buff"] = "강화 효과가 빠진 파티원 줄"
+L["its second buff radar line"] = "두 번째 강화 효과 레이더 줄"
+L["its third buff radar line"] = "세 번째 강화 효과 레이더 줄"
+L["its line for the party members you can dispel"] = "해제할 수 있는 파티원 줄"
+L["its line for the dead party members you can bring back"] = "되살릴 수 있는 죽은 파티원 줄"
+L["its list of the herbs and ore near you"] = "근처 약초와 광석 목록"
+
+-- Support/TotalRP3.lua
+L["its bar over your target"] = "대상 위의 바"
+L["its toolbar"] = "도구 모음"
+
+-- Visions/Cards.lua
+L["No room for it beside the cards up in its bar"] = "띠에 이미 떠 있는 카드 옆에 자리가 없음"
+
+-- Visions/CardsPage.lua
+L["All card types"] = "모든 카드 종류"
+L["Picks every card type here, to change them all at once."] = "여기의 모든 카드 종류를 골라 한 번에 바꿉니다."
+L["Picks every card type, to change their font at once."] = "모든 카드 종류를 골라 글꼴을 한 번에 바꿉니다."
+L["Same as changing each type's own settings: picking one type shows the new value too."] = "각 종류의 설정을 바꾸는 것과 같습니다: 한 종류를 골라도 새 값이 보입니다."
+L["Mixed"] = "혼합"
+L["Own: %s"] = "자체: %s"
+L["%d keep their own %s"] = "%d개는 자체 %s 유지"
+L["Show which"] = "어느 것인지 보기"
+L["Shows only the cards keeping their own settings below, or all of them again."] = "아래에 자체 설정을 유지하는 카드만 보이거나, 다시 모두 보입니다."
+L["The words' size, as a share of the letterbox bar's height."] = "레터박스 바 높이에 대한 비율로 나타낸 글자 크기."
+L["The words' font."] = "글자의 글꼴."
+L["· changes this card type only (%d cards)"] = "· 이 카드 종류만 바꿈 (카드 %d장)"
+L["· changes every card type (%d types, %d cards)"] = "· 모든 카드 종류를 바꿈 (%d종류, 카드 %d장)"
+L["· changes its one type here (%d cards):"] = "· 여기의 한 종류만 바꿈 (카드 %d장):"
+L["· changes all %d types here (%d cards):"] = "· 여기의 %d종류 모두 바꿈 (카드 %d장):"
+L["Keep cards clear of the camera notch"] = "카메라 노치를 피해 카드 표시"
+L["Moves top bar cards beside a Mac's camera notch when the game's Notch Mode lets the screen run under it. Only on a screen with a camera notch."] = "게임의 노치 모드로 화면이 Mac 카메라 노치 아래까지 이어질 때 위쪽 띠 카드를 노치 옆으로 옮깁니다. 카메라 노치가 있는 화면에서만."
+L["Click to show its cards below and change its look."] = "클릭하면 아래에 해당 카드를 보여 주고 모양을 바꿀 수 있습니다."
+L["How big the words are (a bar's cards: with no letterbox up)."] = "글자의 크기 (띠 카드: 레터박스가 없을 때)."
