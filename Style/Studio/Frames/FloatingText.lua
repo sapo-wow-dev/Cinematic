@@ -91,7 +91,7 @@ local rangeShows = {
 -- (Too close needs the interact distance in fights: blocked on retail, so the choice isn't there.)
 if not ns.isRetail then
 	table.insert(rangeShows, 3, { "farclose", L["Too far / Too close"],
-		L["Too far, or Too close for a spell with a least range, like a hunter's shots up close."] })
+		L["Too far, or Too close for a spell with a minimum range, like a hunter's shots up close."] })
 end
 
 RangeTabs(ns.StyleFrame("range", {
@@ -442,13 +442,13 @@ if CT then
 				local by = db[key]
 				if by == nil or by == "ours" or (key == "combatTextPetBy" and by == "group") then ours = true end
 			end
-			if not ours then return L["The game draws every kind, or none: see Who draws on the General tab."], "warn" end
+			if not ours then return L["The game draws every kind, or none: see Who draws the numbers on the General tab."], "warn" end
 		end,
 		parts = {
 			{ id = "text", label = L["Text"], region = function(p) return p.plate end, groups = {
 				R.Group("Look",
 					R.Switch(function(v) return CT.Key(v or "all", "Show") end, L["Shown"],
-						{ tip = L["Shows it or not; off hides the texts under it too, but crits, which have their own."] })),
+						{ tip = L["Shows or hides it. Turning it off hides the texts under it too, except crits, which have their own."] })),
 				R.Group("Text",
 					R.Font(F("Font"), { first = { "game", L["The game's"] }, tip = L["The font for it."] }),
 					R.Slider(F("Size"), L["Size"], 50, 300, 5, "%", { scale = 100, tip = L["How big it is compared to the game's."] }),

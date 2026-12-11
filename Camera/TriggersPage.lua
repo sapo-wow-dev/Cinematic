@@ -460,7 +460,7 @@ function ns.CreateTriggersPanels(kit)
 				arrow:SetDisabledTexture(tex .. "-Disabled")
 				arrow:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
 				arrow:SetScript("OnClick", function() Move(row.index, dir) end)
-				kit.Tooltip(arrow, dir < 0 and L["Moves it up, so it wins over the one above."] or L["Moves it down, so the one below wins over it."])
+				kit.Tooltip(arrow, dir < 0 and L["Moves it up, so it comes before the one above."] or L["Moves it down, so the one below comes first."])
 				return arrow
 			end
 			row.up, row.down = Arrow(-1, 496), Arrow(1, 520)

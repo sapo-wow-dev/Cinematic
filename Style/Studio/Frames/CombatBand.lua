@@ -190,7 +190,7 @@ local function RaidPartyNote()
 		R.Button(L["Open Raid Style"], function() ns.OpenStylePage("Raid Style", "raid", "PARTY") end, { shown = shown })
 end
 local function UnitFollowsNote()
-	return R.Note(L["Follows Default. Bar's Look from gives it a look of its own."], {
+	return R.Note(L["Follows Default. To give it a look of its own, change Look from in the Bar part."], {
 		shown = ByVariant("unit", function(db, v)
 			return v ~= "default" and not (v == "PARTY" and RaidDrawsParty()) and not db["ufOwn_" .. v]
 		end) })
@@ -355,7 +355,7 @@ local function RaidOwnField(v)
 	return raidOwnFields[v]
 end
 local function RaidFollowsNote()
-	return R.Note(L["Follows Default. Bar's Look from gives it a look of its own."], {
+	return R.Note(L["Follows Default. To give it a look of its own, change Look from in the Bar part."], {
 		shown = ByVariant("raid", function(db, v)
 			return v ~= "default" and not (v == "PARTY" and UnitDrawsParty()) and not db["rfOwn_" .. v]
 		end) })
@@ -578,7 +578,7 @@ ns.StyleFrame("cast", {
 		local v = VariantNow("cast")
 		local switch = CastSwitch(v)
 		if ns.StyleOn(switch, db) then return nil end
-		return L["Off: this cast bar page's Enable Page. Nothing here shows in the game."], "off", L["Turn on"], function()
+		return L["Off: this cast bar page's Enable Page is off, so nothing here shows in the game."], "off", L["Turn on"], function()
 			local writes = {}
 			if not db.styleGeneral then writes[#writes + 1] = { "styleGeneral", true } end
 			if not db[switch] then writes[#writes + 1] = { switch, true } end

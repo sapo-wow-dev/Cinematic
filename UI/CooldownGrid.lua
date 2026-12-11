@@ -721,7 +721,7 @@ function ns.CooldownGrid(parent, opts)
 	grid.IsGroup = IsGroup
 	-- Missing's tip on a row: off you, or off your target for a DoT.
 	function grid.MissingTip(key)
-		if BUFF_TAB[state.tab] then return L["Shows only while the buff is off you, or off your target for a DoT."] end
+		if BUFF_TAB[state.tab] then return L["Shows only while you don't have the buff, or while your target doesn't have your DoT."] end
 		local aura = ns.CooldownSpellAura and ns.CooldownSpellAura(key)
 		if aura == "self" then return L["Shows only while its buff is off you."] end
 		return L["Shows only while it's off your target."]
