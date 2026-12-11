@@ -2075,6 +2075,18 @@ ns.TestKit.Define({
 							end
 						end
 						r:Verdict(pills == 4 and placed == 4, ("%s's When buttons: words placed on %d of %d"):format(place, placed, pills))
+					-- (The Auto and Melee words inside their icon: "Melee" ran onto the
+					-- next icon at 32 px, run q449a's shots; 38 px since.)
+					local spill = {}
+					for _, b in ipairs(row.range and rawget(row.range, "buttons") or {}) do
+						local tag = b:IsShown() and b.tag
+						local text = tag and tag:GetText() or ""
+						if text ~= "" and (tag:GetStringWidth() or 0) > (b:GetWidth() or 0) - 2 then
+							spill[#spill + 1] = ("%s %.0f in %.0f"):format(text, tag:GetStringWidth() or 0, b:GetWidth() or 0)
+						end
+					end
+					r:Verdict(#spill == 0, ("%s's spell icons: Auto and Melee words inside their icon (past it: %s)"):format(place,
+						#spill > 0 and table.concat(spill, ", ") or "none"))
 					end
 					ScrollTo(nil)
 				end
