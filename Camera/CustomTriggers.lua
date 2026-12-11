@@ -92,8 +92,16 @@ local SLOW_LOOK = 1 -- seconds between looks at buffs and places with no event
 -- Moments: their game events (a boss only when the fight was won).
 local MOMENT_EVENTS = {
 	levelup = { "PLAYER_LEVEL_UP" }, achievement = { "ACHIEVEMENT_EARNED" }, quest = { "QUEST_TURNED_IN" },
-	boss = { "ENCOUNTER_END" }, alive = { "PLAYER_UNGHOST", "PLAYER_ALIVE" },
+	boss = { "ENCOUNTER_END" },
+	-- (Coming back counts only after a death seen: PLAYER_DEAD, or dead or a
+	-- ghost as you enter the world. WoW Forever sends PLAYER_ALIVE at every
+	-- fresh login, alive: rule forever.events.player-alive-at-login, card
+	-- Tools/audits/2026-12-11-alive-moment-login.md.)
+	alive = { "PLAYER_UNGHOST", "PLAYER_ALIVE", "PLAYER_DEAD", "PLAYER_ENTERING_WORLD" },
 }
+-- A death seen since the alive moment's events were last registered, and
+-- whether this event is the coming back (set once per event, for every scene).
+local diedSeen, cameBack, watchingDeath = false, false, false
 -- ...and those of Cinematic's own signals (ns.Listen, Core.lua).
 local MOMENT_SIGNALS = { campfire = "CAMPFIRE_REST" }
 local SPELL_EVENTS = { "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_SUCCEEDED",
@@ -537,6 +545,13 @@ local function Watch()
 			for _, event in ipairs(MOMENT_EVENTS[unit.what] or EMPTY) do need[event] = true end
 		end
 	end
+	-- (Not heard while unregistered: start again from the dead read now, so a
+	-- death and coming back while your triggers were off don't linger.)
+	if need.PLAYER_DEAD then
+		local dead = ns.Flag(UnitIsDeadOrGhost("player")) or false
+		diedSeen = watchingDeath and diedSeen or dead
+	end
+	watchingDeath = need.PLAYER_DEAD or false
 	for event in pairs(need) do
 		if event:find("^UNIT_") then
 			pcall(watcher.RegisterUnitEvent, watcher, event, "player")
@@ -550,7 +565,7 @@ local function MomentMatches(unit, event, ...)
 	for _, each in ipairs(MOMENT_EVENTS[unit.what] or EMPTY) do
 		if each == event then
 			if event == "ENCOUNTER_END" then return select(5, ...) == 1 end -- (won)
-			if event == "PLAYER_ALIVE" then return not ns.Flag(UnitIsDeadOrGhost("player")) end
+			if unit.what == "alive" then return cameBack end
 			return true
 		end
 	end
@@ -560,6 +575,19 @@ end
 watcher:SetScript("OnEvent", function(_, event, ...)
 	local isCast = CAST_START[event] or CAST_END[event] or event == "UNIT_SPELLCAST_SUCCEEDED"
 	local now = GetTime()
+	-- (The alive moment: PLAYER_DEAD is a death whatever the read says;
+	-- PLAYER_ALIVE as you release is still dead; PLAYER_UNGHOST is back.)
+	cameBack = false
+	if watchingDeath then
+		if event == "PLAYER_DEAD" then
+			diedSeen = true
+		elseif event == "PLAYER_ENTERING_WORLD" then
+			diedSeen = diedSeen or ns.Flag(UnitIsDeadOrGhost("player")) or false
+		elseif diedSeen and (event == "PLAYER_UNGHOST"
+			or event == "PLAYER_ALIVE" and not ns.Flag(UnitIsDeadOrGhost("player"))) then
+			diedSeen, cameBack = false, true
+		end
+	end
 	for _, unit in ipairs(units) do
 		if unit.kind == "spell" and isCast then
 			if Safe(pcall(ScanSpell, (select(3, ...)), unit.spellID, unit.what)) then
@@ -787,6 +815,7 @@ local function SyncNow(force)
 		Watch()
 	else
 		watcher:UnregisterAllEvents()
+		watchingDeath = false -- (deaths unheard from here: Watch reads the state again)
 		for _, unit in ipairs(units) do
 			unit.pendingAt = nil
 			if unit.on then Stop(unit) end

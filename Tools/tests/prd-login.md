@@ -31,3 +31,10 @@ In Calm Timer < 100%, Out of combat Off (unlinked), Fade to Off, Wait at pull on
   calm cause nil throughout; UNIT_HEALTH at +1.8 (max 648 -> 828) stamped nothing; no PRD frame kept up;
   CineMode on: all three PRD frames alpha 0, shot WoWScrnShot_121126_125619 shows no bar. Fixed.
   Its second verdict FAILed on a test bug (Cause() returns text, compared with nil): fixed in the test.
+
+## Open (in game only): the camera moment "You come back to life" (card 2026-12-11-alive-moment-login.md)
+Camera/CustomTriggers.lua now counts the moment only after a death seen (PLAYER_DEAD, or dead/ghost at
+PLAYER_ENTERING_WORLD), as Frames.lua's resurrect watcher does. Offline: Tools/offline/alivemomentmatrix.lua.
+- Q3 (open): a login or /reload as a ghost: does UnitIsDeadOrGhost read true at PLAYER_ENTERING_WORLD (both
+  clients)? Both this and Frames.lua rely on it; never tested.
+- Q4 (open): does PLAYER_UNGHOST ever come without a death (a login as a ghost before PLAYER_ENTERING_WORLD)?
