@@ -30,15 +30,15 @@ local DEFAULTS = ns.DEFAULTS
 local TAB = ns.VITALS_BREATH_TAB -- the Vision tab's Breath tab: low breath at all (off to start)
 DEFAULTS[TAB] = false
 DEFAULTS.lowBreathAlways = true      -- its Show in row's Always (the rest: ROW_KEY's ticks and rule)
-DEFAULTS.lowBreathStart = 0.5        -- breath (0-1) it starts showing below
+DEFAULTS.lowBreathStart = 0.7        -- breath (0-1) it starts creeping in below (a thin rim at first)
 DEFAULTS.lowBreathFull = 0.1         -- ...and is all the way in at
-DEFAULTS.lowBreathCalm = 0.7         -- strength out of a fight
+DEFAULTS.lowBreathCalm = 1           -- strength out of a fight (drowning is as urgent out of one: 0.7 left it faint, qef97)
 DEFAULTS.lowBreathHideBar = true     -- the game's breath bar hidden while the timer runs
 DEFAULTS.lowBreathPulse = true       -- a slow pulse in the last seconds
 DEFAULTS.lowBreathLook = "deep"      -- a LOOKS key
 DEFAULTS.lowBreathStrength = 0.8     -- how strong the edges and water are at full
 DEFAULTS.lowBreathEdges = true       -- dark edges closing in
-DEFAULTS.lowBreathReach = 0.3        -- share of the screen the edges cover
+DEFAULTS.lowBreathReach = 0.4        -- share of the screen the edges cover
 DEFAULTS.lowBreathWater = true       -- the game's moving water art past the edges
 
 local ROW_KEY = "vision:lowBreath"
@@ -46,17 +46,31 @@ local BREATH = "BREATH"
 -- The looks: the edges' colour and the water art's (the user's pick: effect
 -- 234 in blue, 2026-12-11, queue q99f8).
 local LOOKS = {
-	deep = { edge = { 0, 0.03, 0.1 }, water = { 0.16, 0.44, 0.84 } },
-	cold = { edge = { 0, 0.06, 0.1 }, water = { 0.25, 0.75, 0.88 } },
-	murky = { edge = { 0.03, 0.06, 0.04 }, water = { 0.25, 0.5, 0.35 } },
+	-- (Toned down after the first dive's shot, 2026-12-11, queue q5e92: at full
+	-- the bright blue covered most of the screen and hid the dark edges.)
+	-- (Then too faint, qef97: navy edges hardly showed against dark water.
+	-- Edges near black now, the water between the two runs' blues.)
+	deep = { edge = { 0, 0.01, 0.04 }, water = { 0.12, 0.34, 0.7 } },
+	cold = { edge = { 0, 0.03, 0.05 }, water = { 0.16, 0.55, 0.66 } },
+	murky = { edge = { 0.02, 0.03, 0.01 }, water = { 0.18, 0.34, 0.2 } },
 }
 local WATER_FX = 234      -- the game's screen effect drawn (ScreenEffects.lua; seen whole on Forever)
-local EDGE_MOST = 0.95    -- the edges' darkness at Strength 100%
-local WATER_MOST = 0.9    -- the water art's at Strength 100%
-local WATER_OUT = 0.35    -- how far past the screen the water starts (it closes in to the edges)
-local PULSE_LEFT = 10     -- seconds of breath left the pulse starts at
-local PULSE_DEPTH = 0.25  -- how much it dims on the pulse
-local TEST_TIME, TEST_HOLD = 10, 2 -- the test: breath running out over this, then held
+local EDGE_MOST = 1       -- the edges' darkness at Strength 100%
+local WATER_MOST = 0.7    -- the water art's at Strength 100% (0.9 drowned out the edges, 0.45 hardly showed)
+local WATER_WASH = 0.06   -- its flat colour wash (the effect's own 0.15 made the screen a solid blue)
+local WATER_LAYERS = 0.5  -- its moving layers (the effect's own 0.6)
+local WATER_OUT = 0.7     -- how far past the screen the water starts (only its corners show at first)
+-- Its three stages (the user's ask, 2026-12-11: closer to drowning, more
+-- apparent and urgent): a hint as it starts (a thin, faint rim), the edges
+-- and water closing in down to Full, then the last stretch urgent.
+local HINT_REACH = 0.3    -- the edges' reach as it starts, a share of Reach (all of it at Full)
+local HINT_ALPHA = 0.5    -- ...and their darkness, a share of the full
+local URGENT = 0.2        -- breath left (0-1) the urgent stretch starts at (about 12 s of 60)
+local GASP_REACH = 0.4    -- how far the edges surge in on a beat at the end, a share of their reach
+local GASP_FADE = 0.15    -- how much the water dims between beats
+local DARK_MOST = 0.7     -- the whole screen's darkening at no breath left (blacking out)
+local BEAT_SLOW, BEAT_FAST = 0.7, 2.4 -- beats a second as it starts and at no breath
+local TEST_TIME, TEST_HOLD = 12, 2 -- the test: breath running out over this, then held
 local TEST_MAX = 60000    -- the test's breath (ms): the game's 60 s
 local CHECK_EVERY = 0.25  -- seconds between checks of where it shows (rules aren't cheap)
 
@@ -138,11 +152,22 @@ end
 local function NewDrawer(parent)
 	local d = { frame = CreateFrame("Frame", nil, parent) }
 	d.frame:SetAllPoints(parent)
-	d.edges = ns.CreateVignette(d.frame)
 	if ns.NewScreenEffect and ns.ScreenEffectById then
 		d.water = ns.NewScreenEffect(d.frame)
 		d.water:Hide()
 	end
+	-- (The edges on a frame of their own over the water: on d.frame itself
+	-- the water's frame drew over them and they hardly showed, q5e92.)
+	local over = CreateFrame("Frame", nil, d.frame)
+	over:SetAllPoints(d.frame)
+	if d.water then over:SetFrameLevel(d.water.frame:GetFrameLevel() + 1) end
+	-- (The blacking out: one black wash under the edges, the urgent stretch only.)
+	d.dark = over:CreateTexture(nil, "BACKGROUND")
+	d.dark:SetAllPoints(over)
+	d.dark:SetColorTexture(0, 0, 0, 1)
+	d.dark:Hide()
+	d.edges = ns.CreateVignette(over)
+	d.beat = 0
 	return d
 end
 
@@ -163,14 +188,15 @@ local function Paint(d, calm, w, h)
 		and p.water == water and p.width == width and p.height == height then
 		return
 	end
-	local e = colors.edge
-	ns.SetVignette(d.edges, reach, edgeAlpha, e[1], e[2], e[3], width, height)
+	-- (The edges drawn each step as they close in: Edges, below.)
+	d.edgeColor, d.reach, d.edgeKey = colors.edge, reach, nil
 	d.waterOn = false
 	if d.water then
 		local fx = water and ns.ScreenEffectById(WATER_FX)
 		-- (Set again only for a new colour: it sets every layer's file.)
 		if fx and (not p or p.colors ~= colors or not d.waterSet) then
-			d.waterSet = d.water:Set(fx, { color = colors.water }) and true or false
+			d.waterSet = d.water:Set(fx, { color = colors.water, tint = WATER_WASH, alpha = WATER_LAYERS }) and true
+				or false
 		end
 		d.waterOn = fx and d.waterSet or false
 		if not d.waterOn then d.water:Hide() end
@@ -182,31 +208,64 @@ local function Paint(d, calm, w, h)
 	d.painted = p
 end
 
+-- The edges at a step: from a thin faint rim (level 0) to the full reach and
+-- darkness (1), surging further in on a beat (gasp 0-1). Sized again only
+-- when they've moved: 8 textures.
+local function Edges(d, level, gasp)
+	local reach = d.reach * (HINT_REACH + (1 - HINT_REACH) * level) * (1 + GASP_REACH * gasp)
+	local alpha = d.edgeAlpha * (HINT_ALPHA + (1 - HINT_ALPHA) * level)
+	local key = math.floor(reach * 500 + 0.5) * 1000 + math.floor(alpha * 500 + 0.5)
+	if key == d.edgeKey then return end
+	d.edgeKey, d.edgeReach = key, reach
+	local e = d.edgeColor
+	ns.SetVignette(d.edges, math.min(0.5, reach), alpha, e[1], e[2], e[3], d.width, d.height)
+end
+
 -- The water each frame: closing in from past the screen the lower you are,
--- moving. (level 0-1, alpha the drawer's.)
-local function Water(d, level, elapsed)
+-- moving, dimming between beats at the end.
+local function Water(d, level, gasp, urgent, elapsed)
 	if not d.waterOn then return end
-	if level <= 0 then
-		d.water:Hide()
-		return
-	end
 	local grow = 1 + WATER_OUT * (1 - level)
 	d.water:Place(d.width * grow, d.height * grow, 0)
 	d.water:Step(elapsed)
-	d.water:SetAlpha(math.min(1, d.strength * WATER_MOST))
+	local fade = urgent > 0 and (1 - GASP_FADE * (1 - gasp)) or 1
+	d.water:SetAlpha(math.min(1, d.strength * WATER_MOST * (0.5 + 0.5 * level) * fade))
 	d.water:Show()
 end
 
--- The pulse in the last seconds: 1, dipping on each beat, faster near the end.
-local pulseTime = 0
-local function Pulse(left, elapsed)
-	if not (db.lowBreathPulse and left and left < PULSE_LEFT * 1000) then
-		pulseTime = 0
-		return 1
+-- A drawer at a share of breath left (0-1): hidden above Starts, else the
+-- edges and water closing in, and below URGENT (draining, its tick on) the
+-- beats, faster toward the end, and the screen darkening. Returns whether
+-- it shows, the level and the urgency.
+local function Draw(d, share, draining, elapsed)
+	local level = LevelAt(share)
+	if level <= 0 then
+		d.frame:Hide()
+		d.dark:Hide()
+		d.beat, d.urgent = 0, 0
+		return false, 0, 0
 	end
-	local rate = 0.6 + 1.2 * (1 - left / (PULSE_LEFT * 1000)) -- (beats a second)
-	pulseTime = pulseTime + elapsed * rate
-	return 1 - PULSE_DEPTH * (0.5 - 0.5 * math.cos(pulseTime * 2 * math.pi))
+	local urgent = 0
+	if draining and db.lowBreathPulse and share < URGENT then urgent = math.min(1, (URGENT - share) / URGENT) end
+	local gasp = 0
+	if urgent > 0 then
+		d.beat = d.beat + elapsed * (BEAT_SLOW + (BEAT_FAST - BEAT_SLOW) * urgent)
+		-- (A quick surge and a slower ease back: the peak early in each beat.)
+		local t = d.beat % 1
+		gasp = t < 0.25 and (t / 0.25) or (1 - (t - 0.25) / 0.75)
+		gasp = gasp * gasp
+		d.dark:SetAlpha(DARK_MOST * urgent * (d.strength or 1))
+		d.dark:Show()
+	else
+		d.beat = 0
+		d.dark:Hide()
+	end
+	d.urgent, d.gasp = urgent, gasp
+	Edges(d, level, gasp * urgent)
+	Water(d, level, gasp, urgent, elapsed)
+	d.frame:SetAlpha(1)
+	d.frame:Show()
+	return true, level, urgent
 end
 
 local function Fighting()
@@ -270,17 +329,10 @@ local function Update(elapsed)
 		left, max = BreathLeft(now)
 		if db.lowBreathHideBar then HideBar() else PutBarBack() end
 	end
-	local level = max and max > 0 and LevelAt(left / max) or 0
-	screen.level = level
-	if level <= 0 then
-		screen.frame:Hide()
-		return
-	end
-	-- (The pulse only while it drains: coming up it refills.)
+	-- (Urgent only while it drains: coming up it refills.)
 	local draining = mode == "test" or breath and breath.scale < 0
-	screen.frame:SetAlpha(level * Pulse(draining and left or nil, elapsed or 0))
-	Water(screen, level, elapsed or 0)
-	screen.frame:Show()
+	local _, level = Draw(screen, max and max > 0 and left / max or 1, draining, elapsed or 0)
+	screen.level = level
 end
 
 -- Settings changed (the pages): painted again, checked again.
@@ -315,6 +367,8 @@ function ns.BreathVisionState()
 	return {
 		ready = true, mode = shownMode, shown = screen.frame:IsShown(), alpha = screen.frame:GetAlpha(),
 		level = screen.level, strength = screen.strength, edgeAlpha = screen.edgeAlpha,
+		edgeReach = screen.edgeReach, urgent = screen.urgent or 0, gasp = screen.gasp or 0,
+		dark = screen.dark:IsShown() and screen.dark:GetAlpha() or 0,
 		water = screen.waterOn and screen.water.frame:IsShown() or false, waterSet = screen.waterOn and true or false,
 		on = ns.Setting(TAB) and true or false, timer = breath ~= nil, left = left, max = max,
 		scale = breath and breath.scale, paused = breath and breath.paused,
@@ -434,7 +488,7 @@ function ns.BreathVisionRows(kit, content, stack, Changed)
 		L["How strong it is out of a fight."], Apply)
 	for _, tick in ipairs({
 		{ "lowBreathHideBar", L["Hide the game's breath bar"], L["The game's breath bar is hidden while you're under water."] },
-		{ "lowBreathPulse", L["Pulse near the end"], L["The edges pulse in your last 10 seconds of breath."] },
+		{ "lowBreathPulse", L["Pulse near the end"], L["In your last seconds of breath, the edges surge in on a quickening beat and the screen darkens."] },
 	}) do
 		local key = tick[1]
 		stack:Add(kit.Check(content, key, tick[2], tick[3], function(value)
@@ -517,14 +571,14 @@ function ns.BreathVisionStyleRows(kit, content, stack, rows)
 			paintWait = CHECK_EVERY
 			Paint(d, false, self:GetWidth(), self:GetHeight())
 		end
-		local left = TEST_MAX * 0.15
+		-- (At rest: closing in, a third of your breath left; the test: all
+		-- three stages.)
+		local left = TEST_MAX * 0.3
 		if sim then
 			local t = GetTime() - sim
 			if t > TEST_TIME + TEST_HOLD then sim = nil else left = TestLeftAt(t) end
 		end
-		local level = LevelAt(left / TEST_MAX)
-		d.frame:SetAlpha(level)
-		Water(d, level, elapsed)
+		Draw(d, left / TEST_MAX, true, elapsed)
 		breathText:SetText(("%s %d%%"):format(L["Breath"], math.floor(left / TEST_MAX * 100 + 0.5)))
 	end)
 	preview.pageSwitch = false

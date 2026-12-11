@@ -14,8 +14,9 @@
 --             opened, controls clear, a shot behind the panel
 --   6 breathtest   the page's Test: the edges close in on their own, the
 --             water drawn, then clear
---   7 dive    Starts at 99%, Full 90%: dive and it shows at once, the game's
---             bar hidden, the water drawn; come up and the bar is back
+--   7 dive    the defaults (Starts 70%, Full 10%): dive and stay under
+--             about 50 s: the bar hidden, a shot at the hint (60% left),
+--             closing in (35%) and urgent (12%); come up and the bar is back
 --             (one real action: dive, come up)
 -- Settings put back at the end. Into CinematicDB.manaVisionTestLog. Dev copy only.
 local _, ns = ...
@@ -95,7 +96,7 @@ ns.TestKit.Define({
 	settings = { "lowHealth", "tabOn:VitalsVision:mana", "tabOn:VitalsVision:health", "tabOn:Vitals:mana",
 		"lowManaAlways", "lowManaVisionStart", "lowManaVisionFull", "lowManaVisionStrength", "lowManaVisionEdges",
 		BREATH_TAB, "tabOn:Vitals:breath", "lowBreathAlways", "lowBreathStart", "lowBreathFull", "lowBreathHideBar",
-		"lowBreathWater", "lowBreathEdges" },
+		"lowBreathWater", "lowBreathEdges", "lowBreathPulse" },
 	context = function()
 		local max = UnitPowerMax("player", 0)
 		return ("mana max %s, power type %s, curve API %s, ManaVision loaded %s"):format(
@@ -308,28 +309,66 @@ ns.TestKit.Define({
 		{ key = "breathtest", title = "Breath Vision: the page's Test", run = function(r)
 			if not ns.TestBreathVision then r:Skip("not loaded") return end
 			ns.TestBreathVision()
-			r:Sleep(7)
-			local s = ns.BreathVisionState()
-			r:Log(("test, 7 s in: shown %s mode %s level %s alpha %s water %s waterSet %s"):format(tostring(s.shown),
-				tostring(s.mode), tostring(s.level), tostring(s.alpha), tostring(s.water), tostring(s.waterSet)))
+			local function Log(label)
+				local s = ns.BreathVisionState()
+				r:Log(("%s: shown %s mode %s level %s reach %s urgent %s dark %s water %s"):format(label, tostring(s.shown),
+					tostring(s.mode), tostring(s.level), tostring(s.edgeReach), tostring(s.urgent), tostring(s.dark),
+					tostring(s.water)))
+				return s
+			end
+			-- (Timed by the test's own clock: fixed sleeps drifted past its end
+			-- with the shots between, and run qef97's urgent verdict read a
+			-- finished test's numbers.)
+			local total = ns.BreathVisionTestLeft() or 14
+			local function At(seconds)
+				for _ = 1, 200 do
+					local left = ns.BreathVisionTestLeft()
+					if not left or total - left >= seconds then return end
+					r:Sleep(0.1)
+				end
+			end
+			At(3)
+			local hint = Log("test, 3 s in (the hint)")
+			r:Shot("the test, 3 s in: a thin rim creeping in")
+			At(6)
+			local s = Log("test, 6 s in (closing in)")
 			r:Verdict(s.shown and s.mode == "test", "the test shows it: " .. tostring(s.mode))
 			r:Verdict(type(s.level) == "number" and s.level > 0.3, "closed in part way or more: " .. tostring(s.level))
 			r:Verdict(s.water, "the water art drawn (effect 234)")
-			r:Shot("the test: breath near empty, water edges in")
-			r:Sleep(6)
+			r:Verdict((s.edgeReach or 0) > (hint.edgeReach or 0), "the edges crept further in: " .. tostring(hint.edgeReach)
+				.. " to " .. tostring(s.edgeReach))
+			r:Shot("the test, 6 s in: edges and water closing in")
+			At(10.5)
+			s = Log("test, 10.5 s in (urgent)")
+			r:Verdict(s.shown and s.mode == "test" and (s.urgent or 0) > 0.3 and (s.dark or 0) > 0.1,
+				"urgent, still shown: beating, the screen darkening: "
+				.. tostring(s.urgent) .. ", dark " .. tostring(s.dark))
+			r:Shot("the test, near no breath: urgent, darkening")
+			At(total + 0.5)
 			r:Verdict(ns.BreathVisionTestLeft() == nil and not ns.BreathVisionState().shown, "the test ended, cleared")
 		end },
-		{ key = "dive", title = "Breath Vision: a real dive", run = function(r)
+		{ key = "dive", title = "Breath Vision: a real dive, all three stages", run = function(r)
 			if not ns.BreathVisionState then r:Fail("Breath Vision isn't loaded (a game restart: a new file)") return end
 			r:Set("lowHealth", true)
 			r:Set(BREATH_TAB, true)
 			r:Set("lowBreathAlways", true)
 			r:Set("lowBreathHideBar", true)
 			r:Set("lowBreathWater", true)
-			r:Set("lowBreathStart", 0.99)
-			r:Set("lowBreathFull", 0.9) -- (all the way in 6 s under)
+			r:Set("lowBreathPulse", true)
+			-- (Every one at its default: the stages as a player sees them. Run
+			-- qf3fa dived with the first build's Reach 30% and Strength out of
+			-- combat 70% kept in the saved settings, the look half as strong.)
+			for _, key in ipairs({ "lowBreathStart", "lowBreathFull", "lowBreathCalm", "lowBreathStrength",
+				"lowBreathReach", "lowBreathLook", "lowBreathEdges" }) do
+				r:Set(key, ns.DEFAULTS[key])
+			end
+			r:Set("tabOn:Vitals:breath", true)
 			if ns.RefreshBreathVision then ns.RefreshBreathVision() end
-			local how = r:WaitFor("Dive under water and stay under till the test says so", {
+			r:Log("the look in use: strength " .. tostring(ns.db.lowBreathStrength) .. " x calm "
+				.. tostring(ns.db.lowBreathCalm) .. ", reach " .. tostring(ns.db.lowBreathReach)
+				.. " (defaults " .. tostring(ns.DEFAULTS.lowBreathStrength) .. ", " .. tostring(ns.DEFAULTS.lowBreathCalm)
+				.. ", " .. tostring(ns.DEFAULTS.lowBreathReach) .. ")")
+			local how = r:WaitFor("Dive and stay under till the test says to come up (about 50 seconds)", {
 				events = { "MIRROR_TIMER_START" },
 				filter = function(_, name) return name == "BREATH" end,
 				buttons = { "No water near me" },
@@ -338,19 +377,45 @@ ns.TestKit.Define({
 				r:Skip("you said no water near you")
 				return
 			end
-			r:Sleep(8)
-			local s = ns.BreathVisionState()
-			local barAlpha = s.bar and s.bar:GetAlpha()
-			r:Log(("under 8 s: shown %s mode %s level %s left %s max %s scale %s water %s barHidden %s bar alpha %s"):format(
-				tostring(s.shown), tostring(s.mode), tostring(s.level), tostring(s.left), tostring(s.max),
-				tostring(s.scale), tostring(s.water), tostring(s.barHidden), tostring(barAlpha)))
-			r:Verdict(s.timer and s.mode == "game" and s.shown, "shown on your breath: " .. tostring(s.mode))
-			r:Verdict(type(s.left) == "number" and s.left > 40000 and s.left < 58000, "breath left worked out: " .. tostring(s.left))
-			r:Verdict(s.level and s.level > 0.9, "all the way in (Full 90%): " .. tostring(s.level))
-			r:Verdict(s.water, "the water art drawn")
+			local function Log(label)
+				local s = ns.BreathVisionState()
+				local barAlpha = s.bar and s.bar:GetAlpha()
+				r:Log(("%s: shown %s mode %s level %s left %s max %s reach %s urgent %s dark %s water %s barHidden %s bar alpha %s")
+					:format(label, tostring(s.shown), tostring(s.mode), tostring(s.level), tostring(s.left), tostring(s.max),
+					tostring(s.edgeReach), tostring(s.urgent), tostring(s.dark), tostring(s.water), tostring(s.barHidden),
+					tostring(barAlpha)))
+				return s, barAlpha
+			end
+			-- (Waits till this share of breath is left, by the game's own numbers.)
+			local function Until(share, most)
+				for _ = 1, most * 2 do
+					local s = ns.BreathVisionState()
+					if not s.timer or (s.left and s.max and s.left / s.max <= share) then return s.timer end
+					r:Sleep(0.5)
+				end
+				return true
+			end
+			r:Sleep(2)
+			local s, barAlpha = Log("under 2 s")
+			r:Verdict(s.timer and s.max and s.max > 0, "the timer kept: max " .. tostring(s.max))
+			r:Verdict(not s.shown, "full breath: nothing shown yet")
 			r:Verdict(s.bar ~= nil and barAlpha == 0, "the game's breath bar hidden: " .. tostring(barAlpha))
-			r:Shot("under water: water edges in, no breath bar")
-			r:WaitFor("Come up for air and wait till the breath fills (the test goes on by itself)", {
+			if not Until(0.6, 40) then r:Fail("you came up early") return end
+			local hint = Log("60% left (the hint)")
+			r:Verdict(hint.shown and hint.level > 0 and hint.level < 0.4, "a hint: shown, faint: " .. tostring(hint.level))
+			r:Shot("dive, 60% breath left: the hint")
+			if not Until(0.35, 20) then r:Fail("you came up early") return end
+			s = Log("35% left (closing in)")
+			r:Verdict(s.level > hint.level and (s.edgeReach or 0) > (hint.edgeReach or 0),
+				"closing in: further than the hint: " .. tostring(hint.edgeReach) .. " to " .. tostring(s.edgeReach))
+			r:Verdict(s.water, "the water art drawn")
+			r:Shot("dive, 35% breath left: closing in")
+			if not Until(0.12, 20) then r:Fail("you came up early") return end
+			s = Log("12% left (urgent)")
+			r:Verdict(s.shown and s.urgent > 0.3 and s.dark > 0.1, "urgent, still shown: beating, the screen darkening: " .. tostring(s.urgent)
+				.. ", dark " .. tostring(s.dark))
+			r:Shot("dive, 12% breath left: urgent")
+			r:WaitFor("Come up for air NOW and wait till the breath fills (the test goes on by itself)", {
 				events = { "MIRROR_TIMER_STOP" },
 				filter = function(_, name) return name == "BREATH" end,
 				buttons = { "It's full" },

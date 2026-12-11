@@ -12,7 +12,9 @@
 --     /reload under water; other timers (fatigue) left alone;
 --   * the game's bar hidden while it runs (if ticked) and put back at the
 --     stop, the page's switch off, death;
---   * the pulse in the last 10 s only, off with its tick;
+--   * creeping in: the edges' reach grows as breath drops; the urgent
+--     stretch (under 20% left, draining): the edges surge on a beat and the
+--     screen darkens, more toward the end; none coming up or with its tick off;
 --   * the look: strength, out of combat, edges off, the water art (effect
 --     234, drawn on Forever too) in the look's colour, off with its tick;
 --   * the loop only while the timer runs (or a test);
@@ -127,7 +129,7 @@ local function RunClient(client)
 		ns.PageSwitchOf(ns.VITALS_TABS.breath))
 
 	local L = ns.BreathVisionLevelAt
-	for _, case in ipairs({ { 1, 0 }, { 0.5, 0 }, { 0.1, 1 }, { 0, 1 }, { 0.3, 0.5 } }) do
+	for _, case in ipairs({ { 1, 0 }, { 0.7, 0 }, { 0.1, 1 }, { 0, 1 }, { 0.4, 0.5 } }) do
 		Check(("level at %d%% is %.2f"):format(case[1] * 100, case[2]), Near(L(case[1]), case[2]), L(case[1]))
 	end
 
@@ -146,26 +148,34 @@ local function RunClient(client)
 	Check("dive: the loop on at once", LoopOn(wow))
 	Check("dive, full breath: hidden (above Starts)", not State().shown, State().level)
 	Check("dive: the game's bar hidden", bar._alpha == 0, bar._alpha)
-	Step(40) -- (20 s left: a third)
+	Step(25) -- (35 s left: 58%, the hint)
+	local hint = State()
+	Check("25 s under: shown, a hint (level low)", hint.shown and hint.level > 0 and hint.level < 0.3, hint.level)
+	Step(15) -- (20 s left: a third)
 	local s = State()
 	Check("40 s under: 20 s left", Near(s.left / 1000, 20), s.left)
 	Check("40 s under: shown, part way in", s.shown and s.level > 0.2 and s.level < 1, s.level)
-	Check("40 s under: no pulse yet (alpha is the level)", Near(s.alpha, s.level), s.alpha)
+	Check("creeping in: the edges reach further than at the hint", s.edgeReach > hint.edgeReach * 1.5,
+		("%.3f vs %.3f"):format(s.edgeReach or -1, hint.edgeReach or -1))
+	Check("40 s under: not urgent yet, no darkening", s.urgent == 0 and s.dark == 0, s.urgent)
 	Check("the water art set (effect 234)", s.waterSet)
 	Check("the water art drawn", s.water)
 	Step(45) -- (past 0: drowning)
 	s = State()
 	Check("out of breath: left clamped at 0", s.left == 0, s.left)
 	Check("out of breath: all the way in", Near(s.level, 1), s.level)
-	local dipped = false
+	Check("out of breath: fully urgent, the screen darkened", Near(s.urgent, 1) and s.dark > 0.3, s.dark)
+	local lo, hi = math.huge, 0
 	for _ = 1, 20 do
 		Step(0.1)
-		if State().alpha < 0.95 then dipped = true end
+		local r = State().edgeReach
+		lo, hi = math.min(lo, r), math.max(hi, r)
 	end
-	Check("last seconds: the pulse dims it", dipped)
+	Check("out of breath: the edges surge in on each beat", hi > lo * 1.15, ("%.3f to %.3f"):format(lo, hi))
 	db.lowBreathPulse = false
 	Step(0.5)
-	Check("pulse off: alpha is the level", Near(State().alpha, 1), State().alpha)
+	s = State()
+	Check("tick off: no beat, no darkening", s.urgent == 0 and s.dark == 0, s.dark)
 	db.lowBreathPulse = true
 
 	-- Coming up: refilling at 10x, no pulse, the bar still hidden.
@@ -173,7 +183,7 @@ local function RunClient(client)
 	Step(0.1)
 	local rising = State().left
 	Check("coming up: refilling", rising > 2000, rising)
-	Check("coming up: no pulse", Near(State().alpha, State().level), State().alpha)
+	Check("coming up: not urgent, no darkening", State().urgent == 0 and State().dark == 0, State().dark)
 	Step(10)
 	Check("coming up: clamped at max", State().left == 60000, State().left)
 	Check("refilled: hidden", not State().shown)
@@ -181,6 +191,7 @@ local function RunClient(client)
 	Step(0.2)
 	Check("stop: the bar put back", bar._alpha == 1, bar._alpha)
 	Check("stop: no timer, hidden", not State().timer and not State().shown)
+	Check("stop: the darkening hidden with it (qef97 read a dark of 0.31 on land)", State().dark == 0, State().dark)
 	ns.SyncFeatureLoops()
 	Check("stop: no loop", not LoopOn(wow))
 
@@ -288,7 +299,7 @@ local function RunClient(client)
 	Step(5)
 	local mid = State()
 	Check("test: halfway, part way in", mid.shown and mid.mode == "test" and mid.level > 0.1, mid.level)
-	Step(8)
+	Step(10)
 	Check("test: done, hidden again", not State().shown and ns.BreathVisionTestLeft() == nil)
 	ns.SyncFeatureLoops()
 	Check("test done, tab off: no loop", not LoopOn(wow))
