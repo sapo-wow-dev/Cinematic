@@ -31,7 +31,15 @@ local DEFAULTS = ns.DEFAULTS
 -- Vision's Enable Page, under Visions' own). Nothing of it runs while it's
 -- off: ns.RangeHintOn.
 DEFAULTS.handleRangeHint = false
-function ns.RangeHintOn() return ns.Setting("handleRangeHint") and true or false end
+-- (Its page's Alerts tab, a container like every tab (right-click: off): off,
+-- every place's look off, as the page's switch. Its Show in tab's rows read
+-- off through their own keys. The page's folder tabs: Options.lua's
+-- CreateRangeHintPanel, 2026-12-11.)
+ns.RANGE_ALERTS_TABS = "Range Vision/page"
+local ALERTS_ON = "tabOn:" .. ns.RANGE_ALERTS_TABS .. ":1"
+function ns.RangeHintOn()
+	return ns.Setting("handleRangeHint") and not (ns.db and ns.db[ALERTS_ON] == false) and true or false
+end
 
 -- Where: its own Show in row (as Damage Vision's: a Vision's, not a HUD row),
 -- In combat ticked to start with, as its HUD row had. Out of CineMode it
@@ -373,6 +381,7 @@ local function ChosenSpell(place)
 	if picked == "melee" then return meleeSpells[1] end
 	return autoSpell
 end
+ns.RangeHintChosenSpell = ChosenSpell -- (the page's preview: Under you's spell icon)
 
 -- (Each spell's name and least range noted once, till your spells change:
 -- C_Spell.GetSpellInfo hands back a new table each call, and the mark's
@@ -405,21 +414,22 @@ end
 function ns.RangeHintChoices(place)
 	Scan()
 	local auto = autoSpell
-	local list = { { value = "auto", text = auto and L["Auto (%s)"]:format(SpellName(auto) or "?")
+	-- (spell: the one it checks, for the page's spell buttons' icons.)
+	local list = { { value = "auto", spell = auto, text = auto and L["Auto (%s)"]:format(SpellName(auto) or "?")
 		or L["Auto (no attack spell on your bars)"] } }
 	-- (Melee range: your first melee attack's reach, its name shown.)
 	local melee = meleeSpells[1]
-	list[#list + 1] = { value = "melee", text = melee and L["Melee range (%s)"]:format(SpellName(melee) or "?")
+	list[#list + 1] = { value = "melee", spell = melee, text = melee and L["Melee range (%s)"]:format(SpellName(melee) or "?")
 		or L["Melee range (no melee attack on your bars)"] }
 	local seen = {}
 	for _, id in ipairs(barSpells) do
 		seen[id] = true
-		list[#list + 1] = { value = id, text = ("%s (%d yd)"):format(SpellName(id) or tostring(id), barYards[id]) }
+		list[#list + 1] = { value = id, spell = id, text = ("%s (%d yd)"):format(SpellName(id) or tostring(id), barYards[id]) }
 	end
 	local db = ns.GetDB()
 	local picked = db and db[SpellKey(place)]
 	if type(picked) == "number" and not seen[picked] then
-		list[#list + 1] = { value = picked, text = SpellName(picked) or tostring(picked) }
+		list[#list + 1] = { value = picked, spell = picked, text = SpellName(picked) or tostring(picked) }
 	end
 	return list
 end
@@ -867,7 +877,7 @@ end
 
 local function Evaluate(whyNot, place)
 	if GetTime() < demoUntil then return true, "test", ChosenSpell(place), false end
-	if not ns.Setting("handleRangeHint") then return false, "off", nil, nil end
+	if not ns.RangeHintOn() then return false, "off", nil, nil end
 	if whyNot then return false, whyNot, nil, nil end
 	local spell = ChosenSpell(place)
 	if not spell then return false, "no spell", nil, nil end
@@ -1100,28 +1110,21 @@ local function WhenOf(place)
 	return when
 end
 
--- One place's answer: its spell asked (once a check, Reach), its When applied.
--- Gives whether it changed, and whether its mark (Under you's) did.
-local function CheckPlace(place, whyNot, foe, now)
-	local pl = places[place]
-	-- (Under you's spell asked for the click line too: its color says in or
-	-- out of range, Click's row has no spell of its own. Its looks off: shown
-	-- nowhere, the mark hidden as Spell icon isn't picked.)
-	local on = PlaceOn(place) or (place == "You" and (editing or PlaceOn("Click")))
-	local out, why, spell, reaches = false, "place off", nil, nil
-	if on then out, why, spell, reaches = Evaluate(whyNot, place) end
-	if editing and place == "You" then out, why = true, "edit mode" end
-	local steps, stepsMax = 0, 0
-	if on then steps, stepsMax = Steps(spell, reaches, place) end
-	local when = on and WhenOf(place) or "out"
-	local special = why == "test" or why == "edit mode"
+-- A place's When applied to its answer (CheckPlace's, below; shared with
+-- Range Vision's page preview, RangeLooks.lua's ns.MakeRangeVisionPreview, so
+-- the two can't drift). pl: its kept wasIn and heldUntil (changed here); now:
+-- GetTime(), or the preview's clock. Gives show (its When says it's up), want
+-- (what its looks ease toward) and whether a coming-in or going-out hold just
+-- started (the caller times its end). Nothing made.
+local function WhenShows(pl, when, special, foe, out, why, reaches, steps, now)
+	local held = false
 	-- Coming in, going out: a live enemy's answer turned (never the Test's).
 	if foe and reaches ~= nil and not special then
 		local isIn = reaches == true
 		if pl.wasIn ~= nil and isIn ~= pl.wasIn
 			and ((when == "arrive" and isIn) or (when == "leave" and not isIn)) then
 			pl.heldUntil = now + ARRIVE_HOLD
-			C_Timer.After(ARRIVE_HOLD + 0.02, HoldOver)
+			held = true
 		end
 		pl.wasIn = isIn
 	elseif not foe then
@@ -1138,6 +1141,29 @@ local function CheckPlace(place, whyNot, foe, now)
 		show = foe and now < pl.heldUntil or false
 		want = show and 1 or 0
 	end
+	return show, want, held
+end
+ns.RangeWhenShows = WhenShows
+ns.RANGE_ARRIVE_HOLD = ARRIVE_HOLD
+
+-- One place's answer: its spell asked (once a check, Reach), its When applied.
+-- Gives whether it changed, and whether its mark (Under you's) did.
+local function CheckPlace(place, whyNot, foe, now)
+	local pl = places[place]
+	-- (Under you's spell asked for the click line too: its color says in or
+	-- out of range, Click's row has no spell of its own. Its looks off: shown
+	-- nowhere, the mark hidden as Spell icon isn't picked.)
+	local on = PlaceOn(place) or (place == "You" and (editing or PlaceOn("Click")))
+	local out, why, spell, reaches = false, "place off", nil, nil
+	if on then out, why, spell, reaches = Evaluate(whyNot, place) end
+	if editing and place == "You" then out, why = true, "edit mode" end
+	local steps, stepsMax = 0, 0
+	if on then steps, stepsMax = Steps(spell, reaches, place) end
+	local when = on and WhenOf(place) or "out"
+	local special = why == "test" or why == "edit mode"
+	-- (Its When: WhenShows, above. A hold just started: asked again as it ends.)
+	local show, want, held = WhenShows(pl, when, special, foe, out, why, reaches, steps, now)
+	if held then C_Timer.After(ARRIVE_HOLD + 0.02, HoldOver) end
 	local changed = show ~= pl.show or spell ~= pl.spell or why ~= pl.why
 	local moved = changed or on ~= pl.on or reaches ~= pl.reaches or steps ~= pl.steps
 		or stepsMax ~= pl.stepsMax or want ~= pl.want
@@ -1537,7 +1563,7 @@ do
 	-- Edit Mode from addon code can taint it, rule
 	-- forever.editmode.updatelayoutinfo-taints.)
 	local function EditEnter()
-		if not ns.Setting("handleRangeHint") then return end
+		if not ns.RangeHintOn() then return end
 		editing = true
 		Wake()
 		Mover()

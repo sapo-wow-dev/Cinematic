@@ -6590,11 +6590,10 @@ end
 
 -- Range Vision's places (2026-12-11, Tools/range-vision-alerts-plan.md): a row
 -- per place, each its own spell, When and Show in row, the folder tabs gone.
--- Saved, so nothing a player sees changes: the one spell (rangeHintSpell<CLASS>)
--- each place's; the one row (range:vision) each place's row, its Always and its
--- ticks (In combat as its list started, when never set); a tab left off: its
--- looks None. Only where Range Vision was ever turned on (else the new
--- defaults: Always). In the settings and the saved profile copies. Once.
+-- Saved: the one spell (rangeHintSpell<CLASS>) each place's; a tab left off:
+-- its looks None. The spell only where Range Vision was ever turned on. Each
+-- place's Show in row starts on Always (ns.RangeRowsAlways). In the settings
+-- and the saved profile copies. Once.
 -- (db: the saved settings; Tools/offline/rangeplaces.lua hands in pretend ones.)
 local RANGE_PLACES = { "You", "Plate", "Edge", "Camera", "Click" }
 local RANGE_TAB_LOOKS = { -- [tab] = its choice key, its ticks
@@ -6629,29 +6628,9 @@ function ns.RangePlacesMove(db)
 				if store[key] == nil then store[key] = value end
 			end
 		end
-		-- The row: its Always, and every list it was ticked in.
-		local always = store.rangeVisionAlways == true
-		local lists
-		for name, list in pairs(store) do
-			if type(list) == "table" and list["range:vision"] ~= nil then
-				lists = lists or {}
-				lists[name] = list["range:vision"]
-			end
-		end
-		-- (In combat as its list started: ticked, ns.LIST_DEFAULTS.)
-		if not (lists and lists.combatShow ~= nil) then
-			lists = lists or {}
-			lists.combatShow = true
-		end
-		for _, place in ipairs(RANGE_PLACES) do
-			local alwaysKey = "rangePlaceAlways" .. place
-			if store[alwaysKey] == nil then store[alwaysKey] = always end
-			local row = "range:" .. place:lower()
-			for name, value in pairs(lists) do
-				store[name] = type(store[name]) == "table" and store[name] or {}
-				if store[name][row] == nil then store[name][row] = value end
-			end
-		end
+		-- (The one row's Always and ticks: no longer copied to each place's,
+		-- the user 2026-12-11: "they should all have the same defaults of
+		-- always". ns.RangeRowsAlways, below, clears what an earlier copy wrote.)
 	end
 	Move(db)
 	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
@@ -6705,6 +6684,44 @@ STEPS[#STEPS + 1] = function()
 	if ns.db.rangeSelfRowV2 then return end
 	if not ns.newInstall then ns.RangeSelfRowMove(ns.db) end
 	ns.db.rangeSelfRowV2 = true
+end
+
+-- Every place's Show in row on Always (the user, 2026-12-11: "they should all
+-- have the same defaults of always"): RangePlacesMove used to copy the one old
+-- row's Always (off) and its ticks (In combat) onto each place's, and
+-- RangeSelfRowMove Under you's onto Self highlight's. Each row's Always and its
+-- ticks in every list cleared, so it reads its default, Always. The rows aren't
+-- released (not in v2.1.51): only testers' settings had the copies. In the
+-- settings and the saved profile copies. Once.
+-- (db: the saved settings; Tools/offline/rangeplaces.lua hands in pretend ones.)
+function ns.RangeRowsAlways(db)
+	local ROWS = {}
+	for _, place in ipairs({ "You", "Self", "Plate", "Edge", "Camera", "Click" }) do
+		ROWS[#ROWS + 1] = { "rangePlaceAlways" .. place, "range:" .. place:lower() }
+	end
+	local function Move(store)
+		if type(store) ~= "table" then return end
+		for _, row in ipairs(ROWS) do store[row[1]] = nil end
+		for _, list in pairs(store) do
+			if type(list) == "table" then
+				for _, row in ipairs(ROWS) do
+					if list[row[2]] ~= nil then list[row[2]] = nil end
+				end
+			end
+		end
+	end
+	Move(db)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for _, saved in pairs(type(list) == "table" and list or {}) do
+			Move(saved)
+			if type(saved) == "table" then Move(saved.settings) end
+		end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.rangeRowsAlwaysV1 then return end
+	if not ns.newInstall then ns.RangeRowsAlways(ns.db) end
+	ns.db.rangeRowsAlwaysV1 = true
 end
 
 -- Range Hint Style's Shape and Line gone (2026-12-05, the user: the mark is

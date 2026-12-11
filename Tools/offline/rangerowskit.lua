@@ -125,6 +125,15 @@ end
 for _, row in pairs(ns.rangePlaceRows or {}) do if row.name then row.name.Click = RealClick end end
 for _, list in pairs(ns.rangePlaceTiles or {}) do for _, tile in ipairs(list) do tile.Click = RealClick end end
 for _, test in ipairs(ns.rangeLookTests or {}) do test.Click = RealClick end
+-- (The editors' When buttons and spell icons, since 2026-12-11: the icons made
+-- at their first refresh, kept after, so made here first.)
+for _, row in pairs(ns.rangePlaceRows or {}) do
+	if row.range and row.range.Refresh then row.range:Refresh() end
+	for _, b in ipairs(row.range and rawget(row.range, "buttons") or {}) do b.Click = RealClick end
+	for _, child in ipairs(row.when and { row.when:GetParent():GetChildren() } or {}) do
+		if rawget(child, "whenValue") then child.Click = RealClick end
+	end
+end
 
 local before = { handleRangeHint = ns.db.handleRangeHint, rangeLookYou = ns.db.rangeLookYou,
 	rangeLookPlate = ns.db.rangeLookPlate, whenPlate = ns.db.rangePlaceWhenPlate }
@@ -149,8 +158,10 @@ if noMelee then
 end
 -- Every verdict passed but those the stand-in can't judge: where a control
 -- sits (no layout) and the line fading out (the looks' drawing frame isn't
--- run here). Judged in game.
-local NOT_HERE = { "under its look buttons", "its Test under the ring tick", "Line None: the Test draws the ring alone" }
+-- run here), and the tiles' pictures (a stand-in texture keeps no file).
+-- Judged in game.
+local NOT_HERE = { "under its look buttons", "its Test under the ring tick", "Line None: the Test draws the ring alone",
+	"pictures drawn", "When buttons: words placed" }
 local missed = {}
 for _, line in ipairs(log or {}) do
 	if line:find("verdict FAIL") then

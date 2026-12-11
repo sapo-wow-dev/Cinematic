@@ -21,15 +21,32 @@ do
 	ns.RangePlacesMove(db)
 	Check(db.rangePlaceSpellYouMAGE == 116 and db.rangePlaceSpellCameraMAGE == 116 and db.rangePlaceSpellPlateDRUID == "melee"
 		and db.rangePlaceSpellClickMAGE == nil, "moved: the one spell, every ranged place's, per class (Click none)")
-	Check(db.rangePlaceAlwaysYou == false and db.rangePlaceAlwaysClick == false,
-		"moved: the row's Always (off) every place's")
-	Check(db.combatShow and db.combatShow["range:you"] == true and db.combatShow["range:edge"] == true,
-		"moved: In combat as its list started (never set: ticked)")
-	Check(db.enemyShow["range:plate"] == true and db.enemyShow["range:click"] == true, "moved: a ticked list every place's")
+	-- (The one row's Always and ticks not copied since 2026-12-11, the user:
+	-- "they should all have the same defaults of always".)
+	Check(db.rangePlaceAlwaysYou == nil and db.rangePlaceAlwaysClick == nil
+		and (db.combatShow == nil or db.combatShow["range:you"] == nil) and db.enemyShow["range:plate"] == nil,
+		"moved: the one row's Always and ticks not copied (each place's row its default, Always)")
 	Check(db.rangeLookPlate == "none" and db.rangeLookClick == "none" and db.rangeLookClickRing == false
 		and db["tabOn:Range Hint/looks:2"] == nil, "moved: a tab left off, its looks None, its switch cleared")
 	local other = db.profiles.Other.settings
-	Check(other.rangePlaceAlwaysYou == true and other.rangePlaceSpellEdgeMAGE == 133, "moved: in a saved profile too")
+	Check(other.rangePlaceAlwaysYou == nil and other.rangePlaceSpellEdgeMAGE == 133, "moved: in a saved profile too")
+	-- Every row back to Always (Migrations.lua's ns.RangeRowsAlways): an
+	-- earlier copy's Always off and In combat ticks cleared, other rows' kept,
+	-- in a saved profile too.
+	local copied = { rangePlaceAlwaysYou = false, rangePlaceAlwaysSelf = true, rangePlaceAlwaysClick = false,
+		rangePlaceWhenYou = "in", combatShow = { ["range:you"] = true, ["range:self"] = true, ["hud:minimap"] = true },
+		enemyShow = { ["range:plate"] = false },
+		profiles = { Other = { settings = { rangePlaceAlwaysEdge = false, combatShow = { ["range:edge"] = true } } } } }
+	ns.RangeRowsAlways(copied)
+	Check(copied.rangePlaceAlwaysYou == nil and copied.rangePlaceAlwaysSelf == nil and copied.rangePlaceAlwaysClick == nil
+		and copied.combatShow["range:you"] == nil and copied.combatShow["range:self"] == nil
+		and copied.enemyShow["range:plate"] == nil, "every row's Always and ticks cleared: each reads Always")
+	Check(copied.combatShow["hud:minimap"] == true and copied.rangePlaceWhenYou == "in",
+		"other rows' ticks and the rows' When kept")
+	Check(copied.profiles.Other.settings.rangePlaceAlwaysEdge == nil
+		and copied.profiles.Other.settings.combatShow["range:edge"] == nil, "every row Always: in a saved profile too")
+	Check(ns.DEFAULTS.rangePlaceAlwaysYou == true and ns.DEFAULTS.rangePlaceAlwaysClick == true
+		and ns.DEFAULTS.rangePlaceAlwaysSelf == true, "each row's default: Always")
 	local fresh = { rangeHintSpellMAGE = 116 }
 	ns.RangePlacesMove(fresh)
 	Check(fresh.rangePlaceSpellYouMAGE == nil and fresh.rangePlaceAlwaysYou == nil,

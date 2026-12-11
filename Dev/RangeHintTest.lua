@@ -1956,22 +1956,41 @@ ns.TestKit.Define({
 			r:Sleep(0.8)
 			local panel = _G.SettingsPanel or UIParent
 			local rows, tiles = ns.rangePlaceRows or {}, ns.rangePlaceTiles or {}
-			-- Each row's controls shown and clear; Click has a Look only.
+			-- (Since 2026-12-11, the user: "make tabs for show in and alerts" and
+			-- "all the dropdowns are kind of ugly": Alerts and Show in tabs; a card
+			-- per place; the picked card's looks as picture tiles, its spells as
+			-- icons, its When as four buttons. No dropdown on Alerts.)
+			if ns.rangeVisionPickTab then ns.rangeVisionPickTab(1) end
+			r:Sleep(0.3)
+			-- Each card shown and clear, its line saying what it does.
 			for _, place in ipairs(ns.RANGE_PLACES) do
-				local row = rows[place] or {}
-				local want = place == "Click" and { "name", "look" } or { "name", "look", "range", "when" }
-				local missing, hits = {}, {}
-				for _, part in ipairs(want) do
-					local control = row[part]
-					if not (control and control:IsVisible()) then missing[#missing + 1] = part else
-						for _, hit in ipairs(r:Overlaps(control, panel)) do hits[#hits + 1] = part .. " under " .. hit end
-					end
-				end
-				r:Verdict(#missing == 0 and #hits == 0 and (place ~= "Click" or not row.range),
-					("%s's row: %s shown, clear (missing: %s; over: %s)"):format(place, table.concat(want, ", "),
-					#missing > 0 and table.concat(missing, ", ") or "none", #hits > 0 and table.concat(hits, ", ") or "none"))
+				local card = rows[place] and rows[place].name
+				local hits = card and card:IsVisible() and r:Overlaps(card, panel) or {}
+				local said = card and card.line and card.line:GetText() or "?"
+				r:Verdict(card ~= nil and card:IsVisible() and #hits == 0 and said ~= "",
+					("%s's card: shown, clear, says %q (over: %s)"):format(place, said,
+					#hits > 0 and table.concat(hits, ", ") or "none"))
 			end
-			r:Shot("Range Vision: the rows and Show in", { behind = panel })
+			r:Shot("Range Vision > Alerts: the cards", { behind = panel })
+			-- Show in: its own tab, a row per place, every one on Always (a new player's).
+			if ns.rangeVisionPickTab then
+				ns.rangeVisionPickTab(2)
+				r:Sleep(0.4)
+				-- (Asked of its tab too: the offline stand-in's IsVisible doesn't ask parents.)
+				local card = rows.You and rows.You.name
+				local cardsHidden = card ~= nil and not (card:IsVisible() and card:GetParent():IsShown())
+				local always = 0
+				for _, place in ipairs(ns.RANGE_PLACES) do
+					local value = ns.GetDB()["rangePlaceAlways" .. place]
+					if value == nil then value = ns.DEFAULTS["rangePlaceAlways" .. place] end
+					if value == true then always = always + 1 end
+				end
+				r:Verdict(cardsHidden and always == #ns.RANGE_PLACES, ("the Show in tab: the cards hidden, %d of %d rows on Always"):format(
+					always, #ns.RANGE_PLACES))
+				r:Shot("Range Vision > Show in", { behind = panel })
+				ns.rangeVisionPickTab(1)
+				r:Sleep(0.3)
+			end
 			local function Below(a, b) -- a's top under b's bottom (screen y grows up)
 				local top, bottom = a and a:GetTop(), b and b:GetBottom()
 				return top ~= nil and bottom ~= nil and top <= bottom + 0.5
@@ -2011,6 +2030,54 @@ ns.TestKit.Define({
 				r:Verdict(ns.rangePlacePicked == place and shown == #(tiles[place] or {}) and shown > 0 and clear == shown
 					and others == 0, ("%s picked: its %d look buttons shown, %d clear, %d of other rows shown"):format(
 					place, shown, clear, others))
+				-- Its tiles' pictures: each with a look of art drawn (None and Self
+				-- highlight's parts: words only).
+				do
+					local drawn, want, blank = 0, 0, {}
+					for _, tile in ipairs(tiles[place] or {}) do
+						if tile.pic and tile.pic:IsShown() then
+							want = want + 1
+							if tile.pic:GetTexture() then drawn = drawn + 1 else blank[#blank + 1] = tostring(tile:GetText()) end
+						end
+					end
+					r:Verdict(drawn == want and (place == "Self" or want > 0), ("%s's tiles: %d of %d pictures drawn (blank: %s)"):format(
+						place, drawn, want, #blank > 0 and table.concat(blank, ", ") or "none"))
+				end
+				-- Its Range icons and When buttons shown and clear; Click has neither.
+				do
+					local row, missing, hits = rows[place] or {}, {}, {}
+					local controls = {}
+					for _, b in ipairs(row.range and rawget(row.range, "buttons") or {}) do
+						if b:IsShown() then controls[#controls + 1] = b end
+					end
+					for _, child in ipairs(row.when and { row.when:GetParent():GetChildren() } or {}) do
+						if child.whenValue then controls[#controls + 1] = child end
+					end
+					if place ~= "Click" and #controls < 6 then missing[#missing + 1] = ("%d controls"):format(#controls) end
+					for _, control in ipairs(controls) do
+						ScrollTo(control)
+						r:Sleep(0.05)
+						if not control:IsVisible() then missing[#missing + 1] = tostring(control.whenValue or "spell") end
+						for _, hit in ipairs(r:Overlaps(control, panel)) do hits[#hits + 1] = hit end
+					end
+					r:Verdict(#missing == 0 and #hits == 0 and (place ~= "Click" or #controls == 0),
+						("%s's Range icons and When buttons: %d shown, clear (missing: %s; over: %s)"):format(place, #controls,
+						#missing > 0 and table.concat(missing, ", ") or "none", #hits > 0 and table.concat(hits, ", ") or "none"))
+					-- (Their words placed: in Menu Lab's first drawing the When buttons
+					-- had none, never anchored, and no layout check said so.)
+					if place ~= "Click" then
+						local placed, pills = 0, 0
+						for _, control in ipairs(controls) do
+							if control.whenValue then
+								pills = pills + 1
+								local words = control.words
+								if words and words:GetLeft() and (words:GetText() or "") ~= "" then placed = placed + 1 end
+							end
+						end
+						r:Verdict(pills == 4 and placed == 4, ("%s's When buttons: words placed on %d of %d"):format(place, placed, pills))
+					end
+					ScrollTo(nil)
+				end
 				-- Its Test reachable: scrolled to, shown, clear (qad9d's shots of Under
 				-- you and Nameplate stopped at their last buttons, the Test unseen).
 				local test = ns.rangeLookTests and ns.rangeLookTests[(function()
@@ -2047,6 +2114,28 @@ ns.TestKit.Define({
 				r:Verdict(pointers ~= nil and ns.db.rangeLookPlate == "arrows" and ns.db.rangeLookArrowsArt == "pointers",
 					("the Pointers button: Arrows on the plate, its art Pointers (%s, %s)"):format(
 					tostring(ns.db.rangeLookPlate), tostring(ns.db.rangeLookArrowsArt)))
+				-- Its Coming in button and Melee icon, one click each, its card
+				-- saying so (both put back after: r:Set first).
+				local spellKey = ns.RangeHintSpellKey and ns.RangeHintSpellKey("Plate")
+				r:Set("rangePlaceWhenPlate", "out")
+				if spellKey then r:Set(spellKey, "auto") end
+				if ns.RefreshOptions then ns.RefreshOptions() end
+				local arrive, melee
+				for _, child in ipairs(rows.Plate and rows.Plate.when and { rows.Plate.when:GetParent():GetChildren() } or {}) do
+					if child.whenValue == "arrive" then arrive = child end
+				end
+				for _, b in ipairs(rows.Plate and rows.Plate.range and rawget(rows.Plate.range, "buttons") or {}) do
+					if b.entry and b.entry.value == "melee" then melee = b end
+				end
+				if arrive then arrive:Click() end
+				if melee and melee:IsEnabled() then melee:Click() end
+				r:Sleep(0.2)
+				local said = rows.Plate and rows.Plate.name.line and rows.Plate.name.line:GetText() or "?"
+				r:Verdict(ns.db.rangePlaceWhenPlate == "arrive" and spellKey ~= nil and ns.db[spellKey] == "melee"
+					and said:find("Coming into range", 1, true) ~= nil and said:find("Melee", 1, true) ~= nil,
+					("Nameplate's Coming in button and Melee icon: picked, its card says %q (%s, %s)"):format(said,
+					tostring(ns.db.rangePlaceWhenPlate), tostring(spellKey and ns.db[spellKey])))
+				r:Shot("Range Vision > Nameplate: Coming in, Melee", { behind = panel })
 			end
 			if rows.Click and rows.Click.name then rows.Click.name:Click() end
 			r:Sleep(0.4)

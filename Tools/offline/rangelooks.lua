@@ -1800,6 +1800,51 @@ do
 	Check(ns.db.rangeLookPlate == "arrows" and ns.db.rangeLookArrowsArt == "pointers",
 		("the Pointers tile: Arrows picked, its art Pointers (%s, %s)"):format(tostring(ns.db.rangeLookPlate),
 		tostring(ns.db.rangeLookArrowsArt)))
+	-- No dropdowns since 2026-12-11 (the user: "all the dropdowns are kind of
+	-- ugly"): Alerts and Show in tabs; a card per place saying what it does;
+	-- the picked card's spells as icons and its When as four buttons.
+	do
+		Check(ns.rangeVisionPickTab ~= nil, "Alerts and Show in: the page's two tabs")
+		local card = rows.Plate.name
+		card:Refresh()
+		local said = card.line and card.line:GetText() or ""
+		Check(said:find("Arrows: Pointers", 1, true) ~= nil and said:find("While out of range", 1, true) ~= nil,
+			"Nameplate's card says its look and When (" .. said .. ")")
+		ns.db.rangeLookEdge = "none"
+		rows.Edge.name:Refresh()
+		said = rows.Edge.name.line:GetText() or ""
+		Check(said:find("^Off") ~= nil, "a place with no look: its card says Off (" .. said .. ")")
+		-- When: four buttons, a click picks it.
+		local pills = {}
+		for _, child in ipairs({ rows.Plate.when:GetParent():GetChildren() }) do
+			if rawget(child, "whenValue") then pills[#pills + 1] = child end
+		end
+		Check(#pills == 4, ("Nameplate's When: four buttons (%d)"):format(#pills))
+		for _, pill in ipairs(pills) do
+			if pill.whenValue == "arrive" and pill:GetScript("OnClick") then pill:GetScript("OnClick")(pill) end
+		end
+		Check(ns.db.rangePlaceWhenPlate == "arrive", "the Coming in button: Nameplate's When Coming into range ("
+			.. tostring(ns.db.rangePlaceWhenPlate) .. ")")
+		ns.db.rangePlaceWhenPlate = nil
+		-- Range: Auto, Melee, then the bars' attacks, as buttons; a click picks one.
+		local strip = rows.Plate.range
+		strip:Refresh()
+		local buttons = rawget(strip, "buttons") or {}
+		local first, second = buttons[1], buttons[2]
+		Check(first and first.entry and first.entry.value == "auto" and second and second.entry
+			and second.entry.value == "melee", "Nameplate's Range: Auto, then Melee, as buttons")
+		if second and second:GetScript("OnClick") then second:GetScript("OnClick")(second) end
+		Check(ns.db[ns.RangeHintSpellKey("Plate")] == "melee", "the Melee button: Nameplate checks melee range")
+		ns.db[ns.RangeHintSpellKey("Plate")] = nil
+		Check(rows.Click.range == nil and rows.Click.when == nil, "Click's editor: no Range, no When")
+		-- The Alerts tab off: every look off, as the page's switch.
+		local tabKey = "tabOn:" .. ns.RANGE_ALERTS_TABS .. ":1"
+		ns.db.handleRangeHint = true
+		ns.db[tabKey] = false
+		Check(not ns.RangeHintOn(), "the Alerts tab off: Range Vision off")
+		ns.db[tabKey] = nil
+		Check(ns.RangeHintOn(), "the Alerts tab on: back")
+	end
 	ns.db.rangeLookArrowsArt = nil
 	ns.rangePlaceSelect("You")
 	Check(ns.rangeLookTests and #ns.rangeLookTests == 6, "a Test per row's looks")

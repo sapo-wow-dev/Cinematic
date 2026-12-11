@@ -2771,6 +2771,436 @@ function ns.RangeLookPreview(parent, width, look)
 	return stage
 end
 
+-- ---------------------------------------------------------------------------
+-- Range Vision's page preview (its main tab's top, on HealVisionFrames.lua's
+-- ns.MakeVisionPreview; the user 2026-12-11: "helps people understand it
+-- better"). A walk up to an enemy and away again, then a friend targeted,
+-- every place's look on one stage. Each place is answered as Range Hint's
+-- CheckPlace answers it (on, out, in range, steps) and its When applied by
+-- the same function (RangeHint.lua's ns.RangeWhenShows); then fed and drawn
+-- as the live Draw above does it (each place's target, Advance, Arrive,
+-- Pulse, the rig's draws). The friend: the master gate (state.foe) false,
+-- nothing fires. One walk for every row: a preview has no spell to ask.
+-- Cost: its 0.1 s tick while the page shows: each place answered; the looks
+-- eased and drawn only while something moves or changed (the lit ones' ids,
+-- a place with nothing lit skipped), nothing made; the looks on read twice a
+-- second. (Run qb077: 0.226 ms a tick drawing every look each tick.)
+-- ---------------------------------------------------------------------------
+do
+-- The walk: { steps out (0: in range), seconds, a friend targeted }.
+local WALK = { { 3, 1.6 }, { 2, 1.3 }, { 1, 1.3 }, { 0, 2.6 }, { 1, 1.2 }, { 2, 1.2 }, { 0, 2.6, true } }
+local WALK_TIME = 0
+for _, each in ipairs(WALK) do WALK_TIME = WALK_TIME + each[2] end
+local CLICK_AT = 0.3 -- (the enemy's plate clicked this far into the walk, the friend's as theirs starts)
+local FRIEND_AT = WALK_TIME - WALK[#WALK][2]
+local function WalkAt(t)
+	for _, each in ipairs(WALK) do
+		if t < each[2] then return each[1], each[3] == true end
+		t = t - each[2]
+	end
+	return 0, true
+end
+local PLATE_LOOK = { rangeLookBrackets = true, rangeLookArrows = true, rangeLookBeacon = true }
+
+function ns.MakeRangeVisionPreview(parent, get)
+	if not ns.MakeVisionPreview then return nil end
+	local L = ns.L
+	-- (Words made here, as the page is built: after the language is picked.)
+	local PLACE_TEXT = { You = L["Under you"], Self = L["Self highlight"], Plate = L["Nameplate"],
+		Edge = L["Screen edge"], Camera = L["Camera"], Click = L["Click"] }
+	local LOOK_TEXT = { none = L["None"], spell = L["Spell icon"], ["trail:dots"] = L["Trail of dots"],
+		["trail:chevrons"] = L["Trail of chevrons"], reticle = L["Reticle"], ripple = L["Ripple"], march = L["March"],
+		halo = L["Halo"], brackets = L["Lock-on brackets"], arrows = L["Arrows"], beacon = L["Beacon"],
+		vignette = L["Vignette"], letterbox = L["Letterbox squeeze"], breathe = L["Camera breathes"],
+		lean = L["Camera leans"], tracer = L["Tracer"], bolt = L["Bolt"], lightning = L["Lightning"] }
+	local WHEN_SAY = { out = L["while out of range"], ["in"] = L["while in range"],
+		arrive = L["for a moment as you come into range"], leave = L["for a moment as you go out of range"] }
+	local STATUS = { [0] = L["In range"], L["1 step out"], L["2 steps out"], L["3 steps out"] }
+	local FRIEND_STATUS, OFF_STATUS = L["A friend targeted: nothing shows"], L["Range Vision is off"]
+	local CHOICE_KEY = { You = "rangeLookYou", Plate = "rangeLookPlate", Edge = "rangeLookEdge",
+		Camera = "rangeLookCamera", Click = "rangeLookClick" }
+	local PLACES_ALL = ns.RANGE_PLACES or { "You", "Self", "Plate", "Edge", "Camera", "Click" }
+	local WHEN_KEY, ALWAYS_KEY = {}, {} -- (joined once: read each tick)
+	for _, place in ipairs(PLACES_ALL) do
+		WHEN_KEY[place], ALWAYS_KEY[place] = "rangePlaceWhen" .. place, "rangePlaceAlways" .. place
+	end
+
+	local lit, placeOn = {}, {} -- (read twice a second: each look on, each place in use)
+	local plateActive = false
+	local function Want(name) return lit[name] == true end
+	local st = NewState()
+	st.targetOf, st.maxStepsOf, st.wasInOf = {}, {}, {}
+	local whenOf = {} -- [place] = { wasIn, heldUntil, show, want, reaches }: the When's kept answer
+	for _, place in ipairs(RANGED_PLACES) do
+		st.targetOf[place], st.maxStepsOf[place] = 0, 3
+		whenOf[place] = { wasIn = nil, heldUntil = 0, show = false, want = 0, reaches = nil }
+	end
+	st.maxSteps = 3
+	local clock, pending = 0, 0
+	local steps, friend, foe, on = 3, false, true, false
+	local dist, camK, selfK, markA = 3, 0, 0, 0
+	local click = { from = nil, age = 0 } -- (one table, set again at each click)
+	-- (Drawn only when something moves, as the live driver stops when Draw says
+	-- nothing does: what fed the looks last, whether they'd settled. litIds: the
+	-- lit looks' style ids, the only ones eased, as the live activeIds.)
+	local litIds, lastTarget, lastReach = {}, {}, {}
+	local youLit, edgeLit, youDrawn, edgeDrawn = false, false, true, true
+	local dirty, still, lastFoe, litHover = true, false, nil, false
+
+	local p
+	p = ns.MakeVisionPreview(parent, get, {
+		width = 560, height = 220, textLeft = 330,
+		keys = { "handleRangeHint", "rangePlaceWhenYou", "rangePlaceWhenSelf", "rangePlaceWhenPlate",
+			"rangePlaceWhenEdge", "rangePlaceWhenCamera", "rangePlaceAlwaysYou", "rangePlaceAlwaysSelf",
+			"rangePlaceAlwaysPlate", "rangePlaceAlwaysEdge", "rangePlaceAlwaysCamera", "rangePlaceAlwaysClick" },
+		Step = function(_, dt) pending = pending + dt end,
+		Paint = function(self) self:Draw() end,
+		OnRead = function(self) self:ReadLooks() end,
+		Explain = function(self, hover) return self:Words(hover) end,
+	})
+	local stage = p.stage
+	-- The screen: the stage left of the words (the edges' and the click's layer).
+	local screen = CreateFrame("Frame", nil, stage)
+	screen:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
+	screen:SetPoint("BOTTOMRIGHT", p, "BOTTOMLEFT", 318, 0)
+	if screen.SetClipsChildren then screen:SetClipsChildren(true) end
+	screen.searchSkip = true -- (the settings search goes by the page's rows)
+	-- The world: you and the target (the camera's stand-in scales and slides it).
+	local world = CreateFrame("Frame", nil, screen)
+	world:SetSize(318, 220)
+	world:SetPoint("CENTER", screen, "CENTER", 0, 0)
+	-- (The ground: the stage's lower part.)
+	local ground = world:CreateTexture(nil, "BACKGROUND", nil, 1)
+	ground:SetColorTexture(0.16, 0.2, 0.11, 0.55)
+	ground:SetPoint("BOTTOMLEFT", world, "BOTTOMLEFT", -40, -40)
+	ground:SetPoint("BOTTOMRIGHT", world, "BOTTOMRIGHT", 40, -40)
+	ground:SetHeight(190)
+	-- You (your own portrait), the target (its portrait, its plate over it).
+	local figure = ns.VisionPreviewUnit(world, "player", 40, 0.35, 0.6, 1)
+	figure:SetPoint("BOTTOM", world, "BOTTOMLEFT", 150, 40)
+	local youWords = ns.VisionPreviewText(world, "GameFontNormalSmall")
+	youWords:SetPoint("RIGHT", figure, "LEFT", -6, 0)
+	youWords:SetText(L["You"])
+	local feet = CreateFrame("Frame", nil, world)
+	feet:SetSize(1, 1)
+	feet:SetPoint("CENTER", figure, "BOTTOM", 0, -12)
+	local foeArt = ns.VisionPreviewUnit(world, "Interface\\Icons\\Ability_Hunter_Pet_Bear", 36, 0.85, 0.2, 0.2)
+	local friendArt = ns.VisionPreviewUnit(world, "Interface\\Icons\\Achievement_Character_Human_Male", 36, 0.2, 0.75, 0.25)
+	friendArt:Hide()
+	local mob = CreateFrame("Frame", nil, world) -- (where the target stands: either portrait)
+	mob:SetSize(36, 36)
+	mob:SetPoint("BOTTOM", world, "BOTTOMLEFT", 186 + 24 * dist, 92 + 12 * dist)
+	foeArt:SetPoint("CENTER", mob, "CENTER", 0, 0)
+	friendArt:SetPoint("CENTER", mob, "CENTER", 0, 0)
+	local bar = CreateFrame("Frame", nil, world)
+	bar:SetSize(80, 7)
+	bar:SetPoint("BOTTOM", mob, "TOP", 0, 10)
+	local barBack = bar:CreateTexture(nil, "BACKGROUND")
+	barBack:SetPoint("TOPLEFT", bar, "TOPLEFT", -1, 1)
+	barBack:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 1, -1)
+	barBack:SetColorTexture(0, 0, 0, 0.8)
+	local fill = bar:CreateTexture(nil, "ARTWORK")
+	fill:SetAllPoints()
+	local name = ns.VisionPreviewText(world, "GameFontHighlightSmall")
+	name:SetPoint("BOTTOM", bar, "TOP", 0, 3)
+	local rig = MakeRig({ you = feet, plate = world, edge = screen, height = function() return screen:GetHeight() end,
+		width = function() return screen:GetWidth() end })
+	PlacePlate(rig, bar)
+	rig.beaconLift = 14 -- (over the name, as Range Look Style's preview)
+	-- Under you's spell icon (Range Hint's own mark, its own drawing).
+	local markHolder = CreateFrame("Frame", nil, world)
+	markHolder:SetPoint("CENTER", feet, "CENTER", 0, 0)
+	markHolder:SetAlpha(0)
+	local markParts = ns.RangeHintMakeParts and ns.RangeHintMakeParts(markHolder)
+	-- Self highlight's stand-ins: the game's ring on the ground, the outline
+	-- round you, its icon over you.
+	local selfRing = figure:CreateTexture(nil, "BACKGROUND", nil, 2) -- (over your shadow)
+	selfRing:SetTexture(RING.normal)
+	selfRing:SetSize(46, 16)
+	selfRing:SetPoint("CENTER", feet, "CENTER", 0, 6)
+	selfRing:SetVertexColor(0.55, 0.85, 1)
+	selfRing:SetAlpha(0)
+	local selfOutline = ns.VisionPreviewOutline(CreateFrame("Frame", nil, world), 0.55, 0.85, 1)
+	local outlineFrame = selfOutline[1]:GetParent()
+	outlineFrame:SetPoint("TOPLEFT", figure, "TOPLEFT", -3, 3)
+	outlineFrame:SetPoint("BOTTOMRIGHT", figure, "BOTTOMRIGHT", 3, -3)
+	local selfIcon = world:CreateTexture(nil, "OVERLAY")
+	selfIcon:SetTexture(TEX_CHEVRON)
+	selfIcon:SetSize(18, 18)
+	selfIcon:SetPoint("BOTTOM", figure, "TOP", 0, 4)
+	selfIcon:SetVertexColor(0.55, 0.85, 1)
+	selfIcon:SetAlpha(0)
+	-- The camera's stand-in words (the camera itself can't be drawn on a stage).
+	local camSpot = CreateFrame("Frame", nil, screen)
+	camSpot:SetSize(150, 18)
+	camSpot:SetPoint("TOPLEFT", screen, "TOPLEFT", 6, -6)
+	local camWords = ns.VisionPreviewText(camSpot, "GameFontNormalSmall")
+	camWords:SetPoint("LEFT", camSpot, "LEFT", 4, 0)
+	-- What each row lights (pointed at): its place on the stage.
+	local function Box(anchor, x1, y1, x2, y2)
+		local box = CreateFrame("Frame", nil, screen)
+		box:SetPoint("TOPLEFT", anchor, "TOPLEFT", x1, y1)
+		box:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", x2, y2)
+		return ns.VisionPreviewOutline(box)
+	end
+	local outline = {
+		You = Box(feet, -40, 30, 40, -14), Self = Box(figure, -26, 26, 26, -18), Plate = Box(bar, -24, 22, 24, -8),
+		Edge = Box(screen, 2, -2, -2, 2), Camera = Box(camSpot, 0, 0, 0, 0), Click = Box(bar, -10, 10, 10, -10),
+	}
+	p.outline, p.rig, p.whenOf = outline, rig, whenOf
+
+	-- (The looks now: read twice a second, not each tick.)
+	function p:ReadLooks()
+		local was = on
+		on = ns.RangeHintOn and ns.RangeHintOn() or false
+		if on ~= was then dirty = true end
+		plateActive, youLit, edgeLit = false, false, false
+		wipe(litIds)
+		for _, look in ipairs(LOOKS) do
+			local now = On(look)
+			if (lit[look] or false) ~= now then dirty = true end
+			lit[look] = now
+			if now then
+				local place = PLACE_OF_TAB[TAB_OF[look]]
+				if PLATE_LOOK[look] then plateActive = true end
+				if place == "You" then youLit = true elseif place == "Edge" then edgeLit = true end
+				if STYLE_OF[look] then litIds[#litIds + 1] = STYLE_OF[look] end
+			end
+		end
+		for _, place in ipairs(PLACES_ALL) do
+			local now = ns.RangePlaceOn(place)
+			if placeOn[place] ~= now then dirty = true end
+			placeOn[place] = now
+		end
+		-- (Under you's spell icon laid out as the live mark is: its look, your spell.)
+		if lit.rangeLookSpell and markParts and ns.RangeHintDraw then
+			local info = self.markInfo or {}
+			self.markInfo = info
+			info.spell, info.why = ns.RangeHintChosenSpell and ns.RangeHintChosenSpell("You"), "out of range"
+			ns.RangeHintDraw(markParts, info)
+		end
+	end
+
+	-- One place answered as CheckPlace does (RangeHint.lua): on, out, in range,
+	-- steps, then its When (the same function).
+	local function Answer(place)
+		local pl = whenOf[place]
+		local inUse = placeOn[place] or (place == "You" and placeOn.Click)
+		local out, why, reaches, s = false, "place off", nil, 0
+		if inUse then
+			if not on then
+				why = "off"
+			elseif not foe then
+				why = "not an enemy"
+			else
+				reaches = steps == 0
+				out = not reaches
+				why = out and "out of range" or "in range"
+				s = out and steps or 0
+			end
+		end
+		local when = inUse and (p.set[WHEN_KEY[place]] or "out") or "out"
+		pl.show, pl.want = ns.RangeWhenShows(pl, when, false, foe, out, why, reaches, s, clock)
+		pl.reaches = reaches
+	end
+
+	-- The looks fed and drawn as Draw does: eased, coming in, the draws.
+	local function Looks(dt)
+		st.target = st.targetOf.You
+		st.has = foe
+		local kept, keptRet = caching, reticleOn
+		caching, reticleOn = false, lit.rangeLookReticle == true
+		local moving = Advance(st, dt, litIds)
+		for i = 1, #RANGED_PLACES do
+			local place = RANGED_PLACES[i]
+			local reaches = whenOf[place].reaches
+			if foe and reaches ~= nil then
+				if reaches and st.wasInOf[place] == false then Arrive(st, place) end
+				st.wasInOf[place] = reaches
+			elseif not foe then
+				st.wasInOf[place] = nil
+			end
+		end
+		st.wasIn = st.wasInOf.You
+		Pulse(st, lit.rangeLookRippleYou and st.targetOf.You > 0)
+		local r, g, b = Color()
+		-- (A place with nothing lit: drawn once more to clear, then skipped.)
+		if youLit or youDrawn then
+			DrawYou(rig, st, Want, 1, r, g, b)
+			youDrawn = youLit
+		end
+		if plateActive and foe then
+			rig.plate:Show()
+			DrawPlate(rig, st, Want, 1, r, g, b, st.targetOf.Plate > 0)
+		elseif rig.plate:IsShown() then
+			rig.plate:Hide()
+			StopMotions(rig)
+		end
+		if edgeLit or edgeDrawn then
+			DrawEdges(rig, st, Want, 1, r, g, b)
+			edgeDrawn = edgeLit
+		end
+		DrawClick(rig, st, Want, 1, r, g, b)
+		caching, reticleOn = kept, keptRet
+		still = not (moving or st.rippleYou > 0 or st.pulseIn > 0 or st.flash > 0 or st.flashYou > 0
+			or rig.click ~= nil)
+	end
+
+	-- The walk moved on by dt, every place answered, fed and drawn as Draw does.
+	local function Run(dt)
+		local before = clock % WALK_TIME
+		clock = clock + dt
+		local t = clock % WALK_TIME
+		steps, friend = WalkAt(t)
+		foe = on and not friend
+		for i = 1, #RANGED_PLACES do Answer(RANGED_PLACES[i]) end
+		-- (Clicked: the enemy's plate as the walk starts, the friend's as theirs
+		-- does. The gate: a friend's, no line or ring.)
+		local wrapped = t < before
+		if dt > 0 and (wrapped or before < CLICK_AT) and t >= CLICK_AT and t < FRIEND_AT and foe
+			and (lit.rangeLookClickLine or lit.rangeLookClickRing) then
+			click.from, click.age, click.cr, click.rr, click.turn = bar, 0, nil, nil, nil
+			rig.click = click
+			dirty = true
+		elseif rig.click then
+			rig.click.age = rig.click.age + dt
+		end
+		for i = 1, #RANGED_PLACES do
+			local place = RANGED_PLACES[i]
+			local target, reaches = foe and whenOf[place].want or 0, whenOf[place].reaches
+			if reaches == nil then reaches = 0 end -- (kept, never nil: no key dropped and made again)
+			st.targetOf[place] = target
+			if lastTarget[place] ~= target or lastReach[place] ~= reaches then
+				lastTarget[place], lastReach[place], dirty = target, reaches, true
+			end
+		end
+		if lastFoe ~= foe or dt == 0 then lastFoe, dirty = foe, true end
+		-- (Settled and nothing new: the looks stay as drawn.)
+		if dirty or not still then
+			dirty = false
+			Looks(dt)
+		end
+		-- The spell icon (Range Hint's mark: up while Under you's When says,
+		-- fading at its Motion's speeds).
+		local look = ns.RangeHintLook
+		local markWant = (lit.rangeLookSpell and whenOf.You.show) and 1 or 0
+		if markA ~= markWant then
+			local time = tonumber(look and (markWant > markA and look.rangeHintFadeIn or look.rangeHintFadeOut)) or 0
+			markA = Ease(markA, markWant, dt, math.max(0.01, time))
+			markHolder:SetAlpha(markA * (tonumber(look and look.rangeHintAlpha) or 1))
+		end
+		-- Self highlight: while its row's answer is up, on an enemy (the game's, here a stand-in).
+		local selfWant = (lit.rangeLookSelfHighlight and foe and st.targetOf.Self > 0) and 1 or 0
+		if selfK ~= selfWant or dt == 0 then
+			selfK = Ease(selfK, selfWant, dt, 0.2)
+			selfRing:SetAlpha(Part("Circle") and selfK or 0)
+			ns.VisionPreviewLight(selfOutline, Part("Outline") and selfK > 0.5)
+			selfIcon:SetAlpha(Part("Icon") and selfK or 0)
+		end
+		-- The camera: pulled back (breathes) or turned (leans), a stand-in.
+		local camWant = ((lit.rangeLookBreathe or lit.rangeLookLean) and foe and st.targetOf.Camera > 0) and 1 or 0
+		if camK ~= camWant then
+			camK = Ease(camK, camWant, dt, 0.6)
+			world:SetScale(lit.rangeLookBreathe and (1 - 0.08 * camK) or 1)
+			world:SetPoint("CENTER", screen, "CENTER", lit.rangeLookLean and -14 * camK or 0, 0)
+		end
+		local camText = camK > 0.05 and (lit.rangeLookBreathe and LOOK_TEXT.breathe or LOOK_TEXT.lean) or ""
+		if camWords:GetText() ~= camText then camWords:SetText(camText) end
+		-- The target walking up and away (a friend green, its own name).
+		local d = friend and 0.6 or steps
+		if dist ~= d then
+			dist = Ease(dist, d, dt, 0.6)
+			mob:ClearAllPoints()
+			mob:SetPoint("BOTTOM", world, "BOTTOMLEFT", 186 + 24 * dist, 92 + 12 * dist)
+		end
+		if p.friendShown ~= friend then
+			p.friendShown = friend
+			foeArt:SetShown(not friend)
+			friendArt:SetShown(friend)
+			if friend then
+				fill:SetColorTexture(0.2, 0.75, 0.25, 1)
+				name:SetText(L["Brother Danil"])
+			else
+				fill:SetColorTexture(0.77, 0.16, 0.16, 1)
+				name:SetText(L["Gnarlpine Warrior"])
+			end
+		end
+		p:SetStatus(not on and OFF_STATUS or friend and FRIEND_STATUS or STATUS[steps] or "")
+		if litHover ~= p.hover then
+			litHover = p.hover
+			for place, list in pairs(outline) do ns.VisionPreviewLight(list, p.hover == place) end
+		end
+	end
+	function p:Draw()
+		local dt = pending
+		pending = 0
+		Run(dt)
+	end
+	-- (The test's: the walk played from its start to t seconds, as it would show then.)
+	function p:Seek(t)
+		clock, pending, dist, camK, selfK, markA = 0, 0, 3, 0, 0, 0
+		dirty, still = true, false
+		rig.click = nil
+		for key, value in pairs(NewState()) do st[key] = value end
+		wipe(st.wasInOf)
+		for _, place in ipairs(RANGED_PLACES) do
+			local pl = whenOf[place]
+			pl.wasIn, pl.heldUntil, pl.show, pl.want, pl.reaches = nil, 0, false, 0, nil
+		end
+		st.maxSteps = 3
+		local n = math.floor(t / 0.05 + 0.5)
+		for _ = 1, n do Run(0.05) end
+	end
+	function p:Walk() return steps, friend, foe, clock % WALK_TIME end
+	p.walkAt = { out = 1.0, arrive = 4.6, inside = 6.5, left = 7.3, friend = FRIEND_AT + 1.2, time = WALK_TIME }
+	p:HookScript("OnShow", function() figure:Face() end) -- (your portrait as you look now)
+
+	function p:Words(hover)
+		if not on then return L["Range Vision is off: nothing of it shows. Turn it on above."] end
+		local place = hover and PLACE_TEXT[hover] and hover
+		if not place then
+			return L["A walk up to an enemy and away again, then a friend targeted. Each row's look shows as its When says. Nothing shows on a friend or a corpse.\n\nPoint at a row to see where it shows."]
+		end
+		local words
+		if place == "Self" then
+			if not lit.rangeLookSelfHighlight then
+				words = L["%s: nothing picked, so nothing shows there."]:format(PLACE_TEXT.Self)
+			else
+				words = L["%s: the game's highlight round you (its Circle, Outline or Icon, as picked), %s."]:format(
+					PLACE_TEXT.Self, WHEN_SAY[self.set.rangePlaceWhenSelf] or WHEN_SAY.out)
+			end
+		else
+			local db = ns.GetDB and ns.GetDB()
+			local value = db and db[CHOICE_KEY[place]]
+			if value == nil then value = DEFAULTS[CHOICE_KEY[place]] end
+			value = tostring(value)
+			local text = LOOK_TEXT[value] or value
+			if value == "none" or value == "nil" then
+				if place == "Click" and lit.rangeLookClickRing then
+					words = L["%s: a ring where you click an enemy's nameplate, in its out of range or in range color."]
+						:format(PLACE_TEXT.Click)
+				else
+					words = L["%s: nothing picked, so nothing shows there."]:format(PLACE_TEXT[place])
+				end
+			elseif place == "Click" then
+				words = L["%s: %s, from where you click an enemy's nameplate to you, in its out of range or in range color."]
+					:format(PLACE_TEXT.Click, text)
+			else
+				words = L["%s: %s, %s."]:format(PLACE_TEXT[place], text, WHEN_SAY[self.set[WHEN_KEY[place]]] or WHEN_SAY.out)
+			end
+			if place == "Camera" and value ~= "none" then
+				words = words .. " " .. L["It moves your own camera: here, a stand-in."]
+			end
+		end
+		if self.set[ALWAYS_KEY[place]] == false then
+			words = words .. " " .. L["In CineMode its Show in row decides where."]
+		end
+		return words
+	end
+	return p
+end
+end
+
 -- For the kit test (Dev/RangeHintTest.lua) and the offline check.
 ns.RangeLooks = {
 	State = function()
