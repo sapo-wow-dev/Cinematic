@@ -166,6 +166,11 @@ do
 	db.styleGeneral = false
 	Check(ns.HeldSwitchLine("abStyle") == L["Off with the General page's switch."],
 		"Action Style held by Enable Style: the General page's line")
+	-- (Both off: Enable Style named first, as turning the page on alone leaves the look
+	-- held by it. Checkup 2026-12-11.)
+	db.showInBars = false
+	Check(ns.HeldSwitchLine("abStyle") == L["Off with the General page's switch."],
+		"Action Style held by Enable Style and its feature: the General page's line")
 	Put(all, was)
 end
 

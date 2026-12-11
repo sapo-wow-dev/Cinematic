@@ -779,6 +779,8 @@ function ns.PageTabs(content, list, picked, noPalette)
 	local function FlipLooks()
 		local db = ns.GetDB and ns.GetDB()
 		if not db then return end
+		-- (No looks with a switch: nothing to keep, no empty table saved. Checkup 2026-12-11.)
+		if #LookSwitches() == 0 then return end
 		local key = "looks:" .. tostring(lookKey)
 		db.groupKept = db.groupKept or {}
 		local turnOn, kept = LooksOff(), db.groupKept[key]

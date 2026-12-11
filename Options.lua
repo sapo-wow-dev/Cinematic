@@ -5223,6 +5223,10 @@ do
 	-- Why a held switch is off: a look's feature (Core.lua's LOOK_FEATURE), or the
 	-- General page's (Enable Style, Enable Visions...). (Asked only for a held one.)
 	local function HeldLine(key)
+		-- (Enable Style off says so first: with the feature off too, turning the page
+		-- on left the look greyed by it. Checkup 2026-12-11.)
+		local db = ns.GetDB()
+		if db and db.styleGeneral == false then return L["Off with the General page's switch."] end
 		return key and ns.FeatureHeldOff(key) and L["Off with this page's switch."] or L["Off with the General page's switch."]
 	end
 	ns.HeldSwitchLine = HeldLine

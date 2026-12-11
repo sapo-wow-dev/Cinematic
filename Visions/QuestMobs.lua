@@ -1523,7 +1523,7 @@ function ns.MakeQuestVisionPreview(parent, get)
 			end
 			return words
 		elseif hover == "icon" then
-			return L["A gold ! beside a quest mob's nameplate or name, while one shows. Greyed while Quest mark (!) is ticked: that shows it already."]
+			return L["A gold ! beside a quest mob's nameplate or name, while one shows. Grayed while Quest mark (!) is ticked: that shows it already."]
 		elseif hover == "markicon" then
 			return L["The farmer's mark is the Friendly one, the boar's the Enemy one. The crate's glow uses the Friendly one."]
 		elseif hover == "glow" then

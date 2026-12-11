@@ -4516,9 +4516,9 @@ function ns.MakeEmoteVisionPreview(parent)
 		local moment = hover and MOMENT[hover]
 		if moment then
 			local name = L[moment.name]
-			if not DB()[moment.on] then return L["%s is off: no card (shown greyed)."]:format(name) end
+			if not DB()[moment.on] then return L["%s is off: no card (shown grayed)."]:format(name) end
 			local n = #Emotes(moment)
-			if n == 0 then return L["%s has no emotes, so no card (shown greyed)."]:format(name) end
+			if n == 0 then return L["%s has no emotes, so no card (shown grayed)."]:format(name) end
 			return L["%s: its card, with your %d emotes as buttons, in your order. One click answers."]:format(name, n)
 		end
 		return L["When someone does something for you or at you, a card lets you answer with one click. It stays %d seconds while its bar runs down. Point at a moment to see its card."]

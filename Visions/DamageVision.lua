@@ -548,7 +548,9 @@ end
 -- frame for the moment, the caller puts the real one back.
 local function Create(parent)
 	frame = CreateFrame("Frame", not parent and "CinematicDamageVision" or nil, parent or UIParent)
-	frame:SetClampedToScreen(true) -- (the defaults are near the edges: kept on smaller screens)
+	-- (the defaults are near the edges: kept on smaller screens. Not a page
+	-- preview's copy: clamped, it was pushed off its spot near a screen edge.)
+	if not parent then frame:SetClampedToScreen(true) end
 	frame:SetSize(WIDTH, 40)
 	if not parent then frame:SetFrameStrata("MEDIUM") end
 	frame:EnableMouse(false)
