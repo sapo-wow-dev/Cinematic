@@ -2243,7 +2243,9 @@ function ns.MakeHealVisionPreview(parent, width, get)
 		end
 	end
 	local sinceTick, sinceRead = 0, READ_EVERY
-	preview:SetScript("OnUpdate", function(_, elapsed)
+	-- (ns.SetOnUpdate: a bad setting's error caught and reported, the loop
+	-- stopped if it repeats, not thrown every tick while the page is open.)
+	ns.SetOnUpdate(preview, function(_, elapsed)
 		sinceTick, sinceRead = sinceTick + elapsed, sinceRead + elapsed
 		if sinceTick < TICK then return end
 		sinceTick = 0
