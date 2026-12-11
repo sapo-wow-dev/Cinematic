@@ -10,7 +10,7 @@
 -- the players Total RP 3 knows as roleplayers (a profile of their own, not
 -- its default one), off by default. Its [OOC] mark is its own, on the
 -- nameplate's name: it comes with the name.
-local _, ns = ...
+local ADDON_NAME, ns = ...
 local L = ns.L
 
 for _, known in ipairs({
@@ -28,6 +28,30 @@ end
 -- the row is made or not with the rest; without it, no row (hidden, not
 -- greyed). Asked once: the addon list only changes with a reload.
 ns.TRP3_NAMES_ON = ns.AddonWillLoad("totalRP3")
+-- (Its Addon Support box: the saved settings aren't in yet as our files load,
+-- so that couldn't read it. Read once they are, at our own ADDON_LOADED
+-- (before the menu is ever built): unticked, the row is taken out of the
+-- Names grid and the unit rows, Effects.lua's, hidden, not greyed. Card
+-- Tools/audits/2026-12-10-trp3-row-box-off.md. Once, then let go.)
+if ns.TRP3_NAMES_ON then
+	local boxCheck = CreateFrame("Frame")
+	boxCheck:RegisterEvent("ADDON_LOADED")
+	boxCheck:SetScript("OnEvent", function(self, _, addon)
+		if addon ~= ADDON_NAME then return end
+		self:UnregisterEvent("ADDON_LOADED")
+		self:SetScript("OnEvent", nil)
+		if not ns.AddonSupportOffAtLoad("totalRP3") then return end
+		ns.TRP3_NAMES_ON = false
+		for _, list in ipairs({ ns.NAME_GROUPS or {}, ns.UNIT_NAME_ROWS or {} }) do
+			for i = #list, 1, -1 do
+				local each = list[i]
+				if each == "TRP3Players" or (type(each) == "table" and each.key == "TRP3Players") then
+					table.remove(list, i)
+				end
+			end
+		end
+	end)
+end
 
 -- Whether a unit is a player Total RP 3 knows as a roleplayer, kept by GUID
 -- ([guid] = true/false), so plate passes ask it once per player (its name
