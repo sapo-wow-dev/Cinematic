@@ -4218,6 +4218,7 @@ local function MomentsGrid(kit, content, stack, plates)
 			end
 			local head = Head(i)
 			head.momentId = moment.id -- (the page's preview: its card for the band pointed at)
+			if heads.OnBand then heads.OnBand(head) end -- (a band new since the page was made: watched too)
 			head:ClearAllPoints()
 			head:SetPoint("TOPLEFT", box, "TOPLEFT", 0, -y)
 			head:Show()
@@ -4591,7 +4592,17 @@ function ns.CreateEmoteVisionPanel(kit)
 	stack:Help(content, L["Pick the moments that show a card and the emotes on it."])
 	local heads = MomentsGrid(kit, content, stack)
 	if preview then
-		for _, head in ipairs(heads) do preview:Watch(head, head.momentId) end
+		-- (Each band watched once, as it's first laid out: Camp Benefits' comes
+		-- later, once the game has it (checkup 2026-12-11, card
+		-- Tools/audits/2026-12-11-vision-preview-gate.md). A band keeps its moment:
+		-- Camp Benefits is the last listed, so the ones before never shift.)
+		local watched = {}
+		function heads.OnBand(head)
+			if watched[head] then return end
+			watched[head] = true
+			preview:Watch(head, head.momentId)
+		end
+		for _, head in ipairs(heads) do heads.OnBand(head) end
 		-- (/cine debug vispreview: Dev/HealAurasTest.lua's EMOTE section.)
 		ns.RegisterVisionPreview("emote", { preview = preview, page = "Emote Vision" })
 	end

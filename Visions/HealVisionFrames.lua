@@ -2620,9 +2620,30 @@ end
 
 -- For /cine debug vispreview (Dev/HealAurasTest.lua): id -> { preview, page
 -- (the name ns.OpenOptions takes), Main (picks the tab the preview is for) }.
+-- Each preview hides with its page's off card up (the page off): held at the
+-- page's top as you scroll, it sat over the card (Damage Vision's, run qb077).
+-- Its own Gated if it has one (Damage: the game's Damage Meter too), else the
+-- card's own rule (ns.PageOffCardWanted). One hook for them all, as the page
+-- switches paint (a click, a Refresh): ~8 entries, no garbage. Checkup
+-- 2026-12-11, card Tools/audits/2026-12-11-vision-preview-gate.md.
 ns.visionPreviews = ns.visionPreviews or {}
+local function PreviewGated(entry)
+	if entry.Gated then return entry.Gated() end
+	return entry.page and ns.PageOffCardWanted and ns.PageOffCardWanted(entry.page) and true or nil
+end
+local function FollowGates()
+	for _, entry in pairs(ns.visionPreviews) do
+		if entry.preview then entry.preview:SetShown(not PreviewGated(entry)) end
+	end
+end
+local gateHooked
 function ns.RegisterVisionPreview(id, entry)
 	ns.visionPreviews[id] = entry
+	if not gateHooked and ns.PaintPageSwitches then
+		gateHooked = true
+		hooksecurefunc(ns, "PaintPageSwitches", FollowGates)
+	end
+	if entry.preview then entry.preview:SetShown(not PreviewGated(entry)) end
 end
 end
 end) -- (ns.Module "visions")

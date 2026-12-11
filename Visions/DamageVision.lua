@@ -1763,9 +1763,8 @@ function ns.CreateDamageVisionPanel(kit)
 			local game = ns.GAME_OPTION_PAGES and ns.GAME_OPTION_PAGES["Damage Vision"]
 			if game and GetCVar(game.cvar) == "0" then return "the game's Damage Meter is off" end
 		end
-		local function FollowGate() preview:SetShown(not Gated()) end
-		if ns.PaintPageSwitches then hooksecurefunc(ns, "PaintPageSwitches", FollowGate) end
-		FollowGate()
+		-- (Followed as the page switches paint: ns.RegisterVisionPreview, for
+		-- every Vision's preview since the checkup of 2026-12-11.)
 		-- (/cine debug vispreview: Dev/HealAurasTest.lua's DAMAGE section.)
 		ns.RegisterVisionPreview("damage", { preview = preview, page = "Damage Vision", Gated = Gated })
 	end
