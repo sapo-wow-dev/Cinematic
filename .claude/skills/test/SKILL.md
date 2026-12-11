@@ -122,6 +122,17 @@ that second list goes into *this* run too. Write the tree in the ledger.
   one dungeon): one run covers them all.
 - Ask: "the log is back and every probe answered. Can I finish the feature
   from it with no further facts?" If no, the run is missing something. Add it.
+- Another addon's bug report: read both sides' code to the end first, and
+  write down WHEN each side acts (our list built at the first fade; theirs
+  set at their first update). The test sets things up in the order a player
+  gets them, not the order the setup call makes easy: the grey box took 5
+  runs that detached first, the one order that hides the hole, where 20
+  minutes of reading found it (2026-12-11, Tools/tests/postmortems/
+  2026-12-11-betterblizzplates-addon-support.md).
+- Judge what shows by a shot at a known spot (log the frame's rect first, a
+  shot with it up), never by "the last SetAlpha a hook saw": hooks put on at
+  different times record nested writes out of order (q874c read "last 1"
+  for a part ours had already set to 0 inside that very call).
 
 ## 4. Build the run
 
