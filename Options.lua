@@ -21327,9 +21327,53 @@ function PageMakers.CreateVisionPanel()
 				ns.TabContainer(roleTabs[i], Holder(), ns.HEAL_VISION_TABS[role or "DEFAULT"], ns.HEAL_VISION_TABS.FRAMES)
 			end
 		end
-		panel:SetPoint("TOPLEFT", healSwitch, "BOTTOMLEFT", 2, -10 - NOTE_H - TAB_H - 4)
-		-- (On the switch, not the panel: the panel's bottom hangs on the rows under them.)
-		base:SetPoint("TOPLEFT", healSwitch, "BOTTOMLEFT", 2, -10 - NOTE_H - TAB_H - 4)
+		-- The preview (HealVisionFrames.lua's ns.MakeHealVisionPreview, the user
+		-- 2026-12-11: "helps people understand it better"): what these settings
+		-- do, on a made-up raid (the Nameplates tab: friendly plates), over both
+		-- tabs, the tabs under it. With Style loaded it's a Style page's preview
+		-- (ns.StylePopout: held at the page's top as you scroll, pops out, its
+		-- backdrop), else it just sits there. It reads the settings as the tab
+		-- picked shows them (a role's own key names kept: no strings made).
+		local preview, top = nil, healSwitch
+		if ns.MakeHealVisionPreview then
+			local roleKeys = {}
+			local function PreviewGet(key, plateKey)
+				local db = ns.GetDB()
+				if not db then return nil end
+				if editing and not plateKey then
+					local keys = roleKeys[editing]
+					if not keys then
+						keys = { own = "healVisionOwn_" .. editing }
+						roleKeys[editing] = keys
+					end
+					if db[keys.own] then
+						local roleKey = keys[key]
+						if not roleKey then
+							roleKey = key .. "_" .. editing
+							keys[key] = roleKey
+						end
+						if db[roleKey] ~= nil then return db[roleKey] end
+					end
+				end
+				return db[key]
+			end
+			preview = ns.MakeHealVisionPreview(content, 560, PreviewGet)
+			preview:SetPoint("TOPLEFT", healSwitch, "BOTTOMLEFT", 2, -12)
+			if ns.StylePopout then
+				ns.StylePopout(preview, Tooltip, L["Heal Vision"])
+				-- (Its OnShow hooks start the pinning as you scroll: made while the
+				-- page shows, it was already shown, so they never ran. Run qfb85.)
+				if preview:IsShown() then
+					preview:Hide()
+					preview:Show()
+				end
+			end
+			top = preview.stackSpot or preview
+		end
+		local topGap = -(10 + NOTE_H + TAB_H + 4)
+		panel:SetPoint("TOPLEFT", top, "BOTTOMLEFT", preview and 0 or 2, topGap)
+		-- (On the switch (or the preview), not the panel: the panel's bottom hangs on the rows under them.)
+		base:SetPoint("TOPLEFT", top, "BOTTOMLEFT", preview and 0 or 2, topGap)
 		-- (Each tab's Show in row at its top, up into its headings' empty top as
 		-- ShowTable's underHeader.)
 		-- (14 in: at 8 "Works in" sat against the panel's edge, the user's report 2026-11-20.)
@@ -21491,33 +21535,47 @@ function PageMakers.CreateVisionPanel()
 				Apply()
 			end, grey)
 		end
+		-- (Each row the preview watches: pointed at, it outlines who the row covers.)
+		local function Watch(id, onPlates, row)
+			if preview then preview:Watch(row or lastRow, id, onPlates) end
+		end
 		Kind(ROLE_ICON:format("0:19:22:41"), L["Tanks"], "healVisionTankBelow",
 			L["A tank shows once their health drops below this."],
 			"healVisionTankAlpha", L["How much of a hidden tank still shows."])
+		Watch("tank")
 		Kind(ROLE_ICON:format("20:39:1:20"), L["Healers"], "healVisionHealerBelow",
 			L["A healer shows once their health drops below this."],
 			"healVisionHealerAlpha", L["How much of a hidden healer still shows."])
+		Watch("healer")
 		-- (Anyone without a tank's or healer's role goes by these, and the group titles' opacity.)
 		Kind(ROLE_ICON:format("20:39:22:41"), L["Damage"], "healVisionShowBelow",
 			L["A damage dealer shows once their health drops below this."],
 			"healVisionMinAlpha", L["How much of a hidden damage dealer and the group titles still show."])
+		Watch("dps")
 		Kind(PET_ICON, L["Pets"], "healVisionPetBelow",
 			L["A pet shows once its health drops below this."],
 			"healVisionPetAlpha", L["How much of a hidden pet still shows."])
+		Watch("pet")
 		-- (One for every kind above: how much health over its line they fade in over.)
 		Cell(Row("", L["Fade range"], 12), 1, Field("healVisionFadeRange"), L["Fade range"],
 			L["Members fade in gradually as their health nears the line instead of popping in."])
+		Watch("fade")
 
 		Cell(Row(TARGET_ICON, L["Your target, at least"], 12), 2, Field("healVisionTargetAlpha"),
 			L["Target min opacity"], L["Your target always shows at least this much."])
+		Watch("target")
 		Cell(Row(MOUSE_ICON, L["Mouseover, at least"]), 2, Field("healVisionMouseoverAlpha"),
 			L["Mouseover min opacity"], L["The member under your mouse shows at least this much; 0% turns it off."])
+		Watch("mouse")
 		Cell(Row(SKULL_ICON, L["Dead"], 12), 2, Field("healVisionDeadAlpha"), L["Dead opacity"],
 			L["How much of a dead member still shows."])
+		Watch("dead")
 		Cell(Row(OFFLINE_ICON, L["Offline"]), 2, Field("healVisionOfflineAlpha"), L["Offline opacity"],
 			L["How much of offline members still shows."])
+		Watch("offline")
 		Cell(Row(FAR_ICON, L["Far away"]), 2, Field("healVisionFarAlpha"), L["Far away opacity"],
 			L["How much of members out of your healing range still shows."])
+		Watch("far")
 		-- A row with a Show while hidden tick in the opacity column.
 		local function ShowWhileHidden(key, icon, name, tip, gap)
 			local field = Field(key)
@@ -21628,12 +21686,15 @@ function PageMakers.CreateVisionPanel()
 			PlateKind(GROUP_ICON, L["Your group"], "healVisionPlateGroupBelow",
 				L["A group member's plate shows once their health drops below this."],
 				"healVisionPlateGroupAlpha", L["How much of a hidden group member's plate still shows."])
+			Watch("group", true, plateLast)
 			PlateKind(PLAYER_ICON, L["Other players"], "healVisionPlateOthersBelow",
 				L["Another player's plate shows once their health drops below this."],
 				"healVisionPlateOthersAlpha", L["How much of a hidden player's plate still shows."])
+			Watch("others", true, plateLast)
 			PlateKind(PET_ICON, L["Pets and minions"], "healVisionPlatePetBelow",
 				L["A pet's or minion's plate shows once its health drops below this."],
 				"healVisionPlatePetAlpha", L["How much of a hidden pet's plate still shows."])
+			Watch("pets", true, plateLast)
 			-- (No target, mouseover or dead rows: your target's plate always
 			-- shows, the mouse changes nothing, the dead's stay hidden.)
 		end
@@ -21662,8 +21723,11 @@ function PageMakers.CreateVisionPanel()
 			for _, widget in ipairs(plateWidgets) do widget:SetShown(plates) end
 			ownCheck:SetShown(editing ~= nil and not plates)
 			panel:SetPoint("BOTTOMRIGHT", plates and platesEnd or lastRow, "BOTTOMRIGHT", 12, -12)
+			if preview then preview:SetMode(plates) end
 		end
 		ShowSection()
+		-- (For /cine debug hvpreview, Dev/HealAurasTest.lua: the preview and the tabs it clicks.)
+		ns.healVisionPage = { preview = preview, topTabs = topTabs, roleTabs = roleTabs, canvas = canvas }
 		-- /cine find and the search box: the other tab's set counts too (hidden,
 		-- the search skipped it: /cine find healVisionPlates found nothing,
 		-- 2026-11-19), and finding one picks its tab (ShowMatch's openSection).

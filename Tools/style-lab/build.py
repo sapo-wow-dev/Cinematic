@@ -138,6 +138,11 @@ def assets_of(shots):
                 name = item.get(key)
                 if not name or name in assets or name in missing:
                     continue
+                # (A texture set by its file id, a number: no path to draw it from, a stand-in box.)
+                if not isinstance(name, str):
+                    print(f"menu lab: a texture set by file id {name} on {shot.get('page', '?')}: left as missing")
+                    missing[str(name)] = True
+                    continue
                 im = ours(name) or standin(name)
                 if im is None:
                     missing[name] = True

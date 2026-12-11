@@ -133,23 +133,37 @@ end
 -- LowHealth.lua's curves, proven in game; range 0: a hard switch, Step). The
 -- game works it out with the health it keeps from us, so nothing here reads it.
 -- (below: a share of health, 0-1, as the settings keep it.)
+-- The points themselves, apart from the game's curve (2026-12-11): the page's
+-- preview reads the same ones (ns.HealVisionCurveAt), so it fades as the
+-- frames do. Gives smooth (Linear, else Step), then up to three x, y pairs.
+local function CurvePoints(below, range, shown, hidden)
+	if below >= 1 then return false, 0, shown end -- (100%: always shown, at full health too, on every line)
+	if below <= 0 then return false, 0, hidden end -- (0%: never by health)
+	if range > 0 then return true, 0, shown, below, shown, math.min(below + range, 1), hidden end
+	return false, 0, shown, below, hidden
+end
 local function FadePoints(curve, below, shown, hidden)
-	local range = FadeRange()
+	local smooth, x1, y1, x2, y2, x3, y3 = CurvePoints(below, FadeRange(), shown, hidden)
 	local types = Enum.LuaCurveType
-	local smooth = range > 0 and below < 1 and below > 0 and types.Linear
-	curve:SetType(smooth or types.Step)
-	if below >= 1 then
-		curve:AddPoint(0, shown) -- (100%: always shown, at full health too, on every line)
-	elseif below <= 0 then
-		curve:AddPoint(0, hidden) -- (0%: never by health)
-	elseif smooth then
-		curve:AddPoint(0, shown)
-		curve:AddPoint(below, shown)
-		curve:AddPoint(math.min(below + range, 1), hidden)
-	else
-		curve:AddPoint(0, shown)
-		curve:AddPoint(below, hidden)
+	curve:SetType(smooth and types.Linear or types.Step)
+	curve:AddPoint(x1, y1)
+	if x2 then curve:AddPoint(x2, y2) end
+	if x3 then curve:AddPoint(x3, y3) end
+end
+ns.HealVisionCurvePoints = CurvePoints -- (/cine debug hvpreview: the game's curve from them against ours)
+-- What that curve gives at a health share (0-1), worked out here as the game
+-- does with its own (Step: the last point at or before it; Linear: a straight
+-- blend between points, the last one's past it). For the page's preview only:
+-- the real frames' health is secret, it goes through the game's curve.
+function ns.HealVisionCurveAt(health, below, range, hidden)
+	local smooth, _, y1, x2, y2, x3, y3 = CurvePoints(below, range, 1, hidden)
+	if smooth then
+		if health <= x2 then return y2 end
+		if health >= x3 then return y3 end
+		return y2 + (y3 - y2) * (health - x2) / (x3 - x2)
 	end
+	if x2 and health >= x2 then return y2 end
+	return y1
 end
 
 -- Health percent to alpha: 1 below the kind's health setting; at or above
@@ -1851,5 +1865,450 @@ function ns.PlateFontTest()
 			pcall(ns.PadTestBox, "Test stopped by an error", "say \"check log\"", 1, 0.35, 0.35)
 		end
 	end)
+end
+
+-- The page's preview (Options.lua's Heal Vision page; the user, 2026-12-11:
+-- "helps people understand it better", the mock approved that day): a raid of
+-- made-up members whose health drifts, each faded by the page's settings as
+-- the frames above are (ns.HealVisionCurveAt, the same curve points, and Rule's
+-- order: target, offline, dead, far, tanks at 100%, then health); on the
+-- Nameplates tab a few friendly plates (UpdatePlate's: the dead's hidden, your
+-- target's shown, the mouse changes nothing). Pointing at a row of the page
+-- outlines who it covers and says what it does; pointing at a member tries
+-- Mouseover. Cost: one OnUpdate, only while the page shows (a hidden frame
+-- gets none), ten times a second: 15 bars and alphas, ~30 IsMouseOver checks,
+-- nothing made; the settings read and the texts written twice a second, a
+-- text only when it changed.
+do
+local L = ns.L
+local TICK, READ_EVERY = 0.1, 0.5
+local NONE = {}
+local GROUP_W, TILE_W, TILE_H, TILE_GAP = 116, 110, 34, 4
+local LEFT, TOP = 12, -26
+local FILL = "Interface\\RaidFrame\\Raid-Bar-Hp-Fill"
+-- (Lore names, as the Raid Style preview's: the user's pick 2026-12-08.)
+local MEMBERS = {
+	{ "Varian", "WARRIOR", "tank" }, { "Uther", "PALADIN", "healer" },
+	{ "Jaina", "MAGE", "dps", "target" }, { "Valeera", "ROGUE", "dps" }, { "Sylvanas", "HUNTER", "dps" },
+	{ "Darion", "DEATHKNIGHT", "tank" }, { "Malfurion", "DRUID", "healer" }, { "Thrall", "SHAMAN", "dps" },
+	{ "Gul'dan", "WARLOCK", "dps" }, { "Chen", "MONK", "dps" },
+	{ "Misha", "HUNTER", "pet" }, { "Rexxar", "HUNTER", "dps", "dead" }, { "Khadgar", "MAGE", "dps", "far" },
+	{ "Tyrande", "PRIEST", "healer", "offline" }, { "Garona", "ROGUE", "dps" },
+}
+local START = { 0.92, 0.62, 1, 0.86, 0.74, 0.97, 0.9, 0.55, 1, 0.88, 0.3, 0, 0.8, 0.7, 0.95 }
+local PLATES = {
+	{ "Uther", "PALADIN", "group" }, { "Jaina", "MAGE", "group", "target" }, { "Valeera", "ROGUE", "group" },
+	{ "Tyrande", "PRIEST", "others" }, { "Khadgar", "MAGE", "others" }, { "Misha", "HUNTER", "pets" },
+	{ "Rexxar", "HUNTER", "group", "dead" },
+}
+local PLATE_START = { 0.6, 0.85, 1, 0.45, 0.95, 0.3, 0 }
+-- Each kind's two settings (the page's rows), frames' then plates'.
+local KEYS = {
+	tank = { "healVisionTankBelow", "healVisionTankAlpha" },
+	healer = { "healVisionHealerBelow", "healVisionHealerAlpha" },
+	dps = { "healVisionShowBelow", "healVisionMinAlpha" },
+	pet = { "healVisionPetBelow", "healVisionPetAlpha" },
+	group = { "healVisionPlateGroupBelow", "healVisionPlateGroupAlpha" },
+	others = { "healVisionPlateOthersBelow", "healVisionPlateOthersAlpha" },
+	pets = { "healVisionPlatePetBelow", "healVisionPlatePetAlpha" },
+}
+local READ = { "healVisionTankBelow", "healVisionTankAlpha", "healVisionHealerBelow", "healVisionHealerAlpha",
+	"healVisionShowBelow", "healVisionMinAlpha", "healVisionPetBelow", "healVisionPetAlpha", "healVisionFadeRange",
+	"healVisionTargetAlpha", "healVisionMouseoverAlpha", "healVisionDeadAlpha", "healVisionOfflineAlpha",
+	"healVisionFarAlpha" }
+local PLATE_READ = { "healVisionPlateGroupBelow", "healVisionPlateGroupAlpha", "healVisionPlateOthersBelow",
+	"healVisionPlateOthersAlpha", "healVisionPlatePetBelow", "healVisionPlatePetAlpha", "healVisionPlatesShow" }
+
+local function ClassColor(class)
+	local color = RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+	if color then return color.r, color.g, color.b end
+	return 0, 0.8, 0
+end
+local function Pct(value) return math.floor((value or 0) * 100 + 0.5) end
+local function Text(parent, font, size)
+	local text = parent:CreateFontString(nil, "OVERLAY", font)
+	if size then
+		local path, _, flags = text:GetFont()
+		if path then text:SetFont(path, size, flags) end
+	end
+	text.searchSkip = true -- (the settings search goes by the page's own rows)
+	return text
+end
+-- A gold outline round a frame, hidden: pointing at its row shows it.
+local function Outline(frame)
+	local list = {}
+	for i, points in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" },
+		{ "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
+		local edge = frame:CreateTexture(nil, "OVERLAY", nil, 7)
+		edge:SetColorTexture(1, 0.82, 0, 1)
+		edge:SetPoint(points[1], frame, points[1], 0, 0)
+		edge:SetPoint(points[2], frame, points[2], 0, 0)
+		if i <= 2 then edge:SetHeight(2) else edge:SetWidth(2) end
+		edge:Hide()
+		list[i] = edge
+	end
+	return list
+end
+
+-- get(key): the setting as the page shows it (the role tab picked: Options.lua).
+function ns.MakeHealVisionPreview(parent, width, get)
+	-- (Words made here, as the page is built: after the language is picked, Locales.lua.)
+	local WHO = { tank = L["Tanks"], healer = L["Healers"], dps = L["Damage dealers"], pet = L["Pets"],
+		group = L["Your group's plates"], others = L["Other players' plates"], pets = L["Pets' and minions' plates"] }
+	local preview = CreateFrame("Frame", nil, parent)
+	preview:SetSize(width, 244)
+	preview.fixedHeight, preview.noAutoFit = 244, true -- (StylePages.lua: its width the page's, its height its own)
+	local back = preview:CreateTexture(nil, "BACKGROUND", nil, -8)
+	back:SetAllPoints()
+	back:SetColorTexture(0.05, 0.06, 0.055, 0.92)
+	preview.back = back
+	local plates, paused, hover, mouseAt = false, false, nil, nil
+	local forced -- (the test's: a row taken as pointed at, preview:ForcePoint)
+	local set = {} -- key -> number (or the plates' pick), read twice a second
+	local watch = {} -- { frame, id, plates } rows of the page
+	local health, plateHealth = {}, {}
+	for i, value in ipairs(START) do health[i] = value end
+	for i, value in ipairs(PLATE_START) do plateHealth[i] = value end
+	local looks, states = {}, {} -- (the last tick's, for the test: preview:Look(i))
+
+	local stage = CreateFrame("Frame", nil, preview) -- (the raid)
+	stage:SetAllPoints()
+	stage.zoomSkip = true
+	local tiles = {}
+	for g = 1, 3 do
+		local head = Text(stage, "GameFontDisableSmall")
+		head:SetPoint("TOPLEFT", preview, "TOPLEFT", LEFT + (g - 1) * GROUP_W + 2, -10)
+		head:SetText(L["Group %d"]:format(g))
+	end
+	for i, member in ipairs(MEMBERS) do
+		local g, row = math.floor((i - 1) / 5), (i - 1) % 5
+		local tile = CreateFrame("Frame", nil, stage)
+		tile:SetSize(TILE_W, TILE_H)
+		tile:SetPoint("TOPLEFT", preview, "TOPLEFT", LEFT + g * GROUP_W, TOP - row * (TILE_H + TILE_GAP))
+		local ground = tile:CreateTexture(nil, "BACKGROUND")
+		ground:SetAllPoints()
+		ground:SetColorTexture(0.08, 0.08, 0.08, 0.95)
+		local bar = CreateFrame("StatusBar", nil, tile)
+		bar:SetPoint("TOPLEFT", 1, -1)
+		bar:SetPoint("BOTTOMRIGHT", -1, 1)
+		bar:SetStatusBarTexture(FILL)
+		bar:SetMinMaxValues(0, 1)
+		local gone = member[4] == "dead" or member[4] == "offline"
+		if gone then bar:SetStatusBarColor(0.3, 0.3, 0.3) else bar:SetStatusBarColor(ClassColor(member[2])) end
+		tile.bar = bar
+		local name = Text(bar, "GameFontHighlightSmall")
+		name:SetPoint("TOPLEFT", 4, -3)
+		name:SetText(member[1])
+		tile.value = Text(bar, "GameFontHighlightSmall", 9)
+		tile.value:SetPoint("BOTTOMRIGHT", -3, 3)
+		local tag = member[4] and ({ target = L["Target"], far = L["Far away"], dead = L["Dead"],
+			offline = L["Offline"] })[member[4]]
+		if tag then
+			local text = Text(bar, "GameFontNormalSmall", 9)
+			text:SetPoint("BOTTOMLEFT", 4, 3)
+			text:SetText(tag)
+		end
+		tile.edges = Outline(tile)
+		tiles[i] = tile
+	end
+
+	local plateStage = CreateFrame("Frame", nil, preview) -- (the Nameplates tab's)
+	plateStage:SetAllPoints()
+	plateStage.zoomSkip = true
+	plateStage:Hide()
+	local plateFrames = {}
+	local STAGGER = { 0, 34, 12 }
+	for i, member in ipairs(PLATES) do
+		local row, col = math.floor((i - 1) / 3), (i - 1) % 3
+		local plate = CreateFrame("Frame", nil, plateStage)
+		plate:SetSize(TILE_W - 8, 30)
+		plate:SetPoint("TOPLEFT", preview, "TOPLEFT", LEFT + STAGGER[row + 1] + col * GROUP_W, -20 - row * 66)
+		plate.name = Text(plate, "GameFontNormal")
+		plate.name:SetPoint("TOP", 0, -2)
+		plate.name:SetText(member[1])
+		plate.name:SetTextColor(ClassColor(member[2]))
+		local bar = CreateFrame("StatusBar", nil, plate)
+		bar:SetSize(TILE_W - 8, 8)
+		bar:SetPoint("TOP", plate.name, "BOTTOM", 0, -3)
+		bar:SetStatusBarTexture(FILL)
+		bar:SetStatusBarColor(ClassColor(member[2]))
+		bar:SetMinMaxValues(0, 1)
+		local ground = bar:CreateTexture(nil, "BACKGROUND")
+		ground:SetAllPoints()
+		ground:SetColorTexture(0, 0, 0, 0.8)
+		plate.bar = bar
+		if member[4] then
+			local text = Text(plate, "GameFontNormalSmall", 9)
+			text:SetPoint("TOP", bar, "BOTTOM", 0, -2)
+			text:SetText(member[4] == "dead" and L["Dead"] or L["Target"])
+		end
+		plate.edges = Outline(plate)
+		plateFrames[i] = plate
+	end
+
+	-- What it says (right of the raid), the counts and its two buttons.
+	local textLeft = LEFT + 3 * GROUP_W + 10
+	local say = Text(preview, "GameFontHighlight")
+	say:SetPoint("TOPLEFT", preview, "TOPLEFT", textLeft, -14)
+	-- (Clear of the pop-out button in the top right corner: run qfb85's shot had it over the words.)
+	say:SetPoint("RIGHT", preview, "RIGHT", -36, 0)
+	say:SetJustifyH("LEFT")
+	say:SetJustifyV("TOP")
+	if say.SetWordWrap then say:SetWordWrap(true) end
+	local counts = Text(preview, "GameFontNormalSmall")
+	counts:SetPoint("BOTTOMLEFT", preview, "BOTTOMLEFT", textLeft, 38)
+	counts:SetJustifyH("LEFT")
+	local function Button(text, tip, onClick)
+		local button = CreateFrame("Button", nil, preview, "UIPanelButtonTemplate")
+		button:SetSize(118, 22)
+		button:SetText(text)
+		button.zoomSkip = true
+		button:SetScript("OnClick", onClick)
+		button:SetScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_TOP")
+			GameTooltip:SetText(tip, 1, 1, 1, 1, true)
+			GameTooltip:Show()
+		end)
+		button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+		return button
+	end
+	local hit = Button(L["Group takes a hit"], L["Knocks everyone's health down at once, to watch them show and fade."],
+		function()
+			local list = plates and plateHealth or health
+			local who = plates and PLATES or MEMBERS
+			for i, value in ipairs(list) do
+				local tag = who[i][4]
+				if tag ~= "dead" and tag ~= "offline" then list[i] = math.max(0.05, value - 0.35) end
+			end
+		end)
+	hit:SetPoint("BOTTOMRIGHT", preview, "BOTTOMRIGHT", -10, 10)
+	local pause
+	pause = Button(L["Pause"], L["Stops or starts the health moving."], function()
+		paused = not paused
+		pause:SetText(paused and L["Play"] or L["Pause"])
+	end)
+	pause:SetPoint("RIGHT", hit, "LEFT", -6, 0)
+	preview.pauseButton, preview.hitButton, preview.say, preview.counts = pause, hit, say, counts
+
+	local function Num(key, default)
+		local value = tonumber(set[key])
+		if value == nil then return default end
+		return value
+	end
+	local function Read()
+		for _, key in ipairs(plates and PLATE_READ or READ) do
+			local value = get(key, plates)
+			if value == nil then value = ns.DEFAULTS[key] end
+			set[key] = value
+		end
+		if plates then set.healVisionFadeRange = get("healVisionFadeRange", true) or ns.DEFAULTS.healVisionFadeRange end
+	end
+	local function Range() return math.max(0, math.min(Num("healVisionFadeRange", 0), 1)) end
+	-- A member's alpha and state ("shown", "fading" or "hidden"), Rule's order.
+	local function Look(member, h, mouse)
+		local tag, kind = member[4], member[3]
+		local most = mouse and Num("healVisionMouseoverAlpha", 0) or 0
+		local target = Num("healVisionTargetAlpha", 1)
+		if tag == "target" and target >= 1 then return 1, "shown" end
+		local gone = (tag == "offline" and "healVisionOfflineAlpha") or (tag == "dead" and "healVisionDeadAlpha")
+			or (tag == "far" and Num("healVisionFarAlpha", 1) < 1 and "healVisionFarAlpha")
+		if gone then
+			local alpha = math.max(Num(gone, 0), most)
+			return alpha, alpha >= 1 and "shown" or "hidden"
+		end
+		local below = Num(KEYS[kind][1], 0.95)
+		if kind == "tank" and below >= 1 then return 1, "shown" end
+		local floor = Num(KEYS[kind][2], 0)
+		if tag == "target" then floor = math.max(floor, target) end
+		floor = math.max(0, math.min(math.max(floor, most), 1))
+		local alpha = ns.HealVisionCurveAt(h, below, Range(), floor)
+		return alpha, (alpha >= 0.999 and "shown") or (alpha <= floor + 0.001 and "hidden") or "fading"
+	end
+	local function PlateLook(member, h)
+		if member[4] == "dead" then return 0, "hidden" end
+		if member[4] == "target" then return 1, "shown" end
+		local floor = math.max(0, math.min(Num(KEYS[member[3]][2], 0), 1))
+		local alpha = ns.HealVisionCurveAt(h, Num(KEYS[member[3]][1], 0.5), Range(), floor)
+		return alpha, (alpha >= 0.999 and "shown") or (alpha <= floor + 0.001 and "hidden") or "fading"
+	end
+	-- Whether the row pointed at covers this member.
+	local function Covers(member, i)
+		if not hover then return false end
+		local tag = member[4]
+		if hover == tag then return true end
+		if hover == "mouse" then return i == mouseAt end
+		local plain = not tag or tag == "target"
+		if hover == "fade" then return plain end
+		return hover == member[3] and plain
+	end
+	local function Explain()
+		if hover and KEYS[hover] then
+			local below, alpha = Num(KEYS[hover][1], 0.95), Num(KEYS[hover][2], 0)
+			if below >= 1 then return L["%s always show, at full health too."]:format(WHO[hover]) end
+			if below <= 0 then return L["%s never show by their health: they stay at %d%%."]:format(WHO[hover], Pct(alpha)) end
+			if Range() > 0 then
+				return L["%s show below %d%% health, fade out over the next %d%%, and stay at %d%% above that."]:format(
+					WHO[hover], Pct(below), Pct(Range()), Pct(alpha))
+			end
+			return L["%s show below %d%% health and drop to %d%% above it."]:format(WHO[hover], Pct(below), Pct(alpha))
+		end
+		if hover == "fade" then
+			if Range() > 0 then
+				return L["Fade range %d%%: members fade out over the %d%% of health above their line instead of popping out at it."]
+					:format(Pct(Range()), Pct(Range()))
+			end
+			return L["Fade range 0%: members pop in and out right at their line."]
+		end
+		if hover == "target" then
+			local value = Num("healVisionTargetAlpha", 1)
+			if value >= 1 then return L["Your target always shows. Here that's Jaina."] end
+			return L["Your target shows at least %d%%. Here that's Jaina."]:format(Pct(value))
+		end
+		if hover == "mouse" then
+			local value = Num("healVisionMouseoverAlpha", 0)
+			if value <= 0 then return L["Mouseover 0%: the mouse changes nothing. Raise it, then point at a member."] end
+			return L["The member under your mouse shows at least %d%%. Point at one to try it."]:format(Pct(value))
+		end
+		if hover == "dead" then return L["Dead members stay at %d%%. Here that's Rexxar."]:format(Pct(Num("healVisionDeadAlpha", 0))) end
+		if hover == "offline" then
+			return L["Offline members stay at %d%%. Here that's Tyrande."]:format(Pct(Num("healVisionOfflineAlpha", 0)))
+		end
+		if hover == "far" then
+			local value = Num("healVisionFarAlpha", 1)
+			if value >= 1 then return L["Far away 100%: members out of healing range go by their health. Here that's Khadgar."] end
+			return L["Members out of your healing range stay at %d%%. Here that's Khadgar."]:format(Pct(value))
+		end
+		if plates then
+			return L["Friendly players' plates show when they're hurt and fade when they're not. Your target's always shows; the dead's stay hidden."]
+		end
+		return L["Each frame shows when that member needs healing and fades when they don't. Point at a setting to see who it covers, or at a member to try Mouseover."]
+	end
+
+	local shownN, fadingN, hiddenN = -1, -1, -1
+	local function Paint()
+		local nShown, nFading, nHidden = 0, 0, 0
+		if plates then
+			local names = set.healVisionPlatesShow == "names"
+			for i, plate in ipairs(plateFrames) do
+				local alpha, state = PlateLook(PLATES[i], plateHealth[i])
+				looks[i], states[i] = alpha, state
+				plate.bar:SetValue(plateHealth[i])
+				plate.bar:SetShown(not names)
+				plate:SetAlpha(alpha)
+				local on = Covers(PLATES[i], i)
+				for _, edge in ipairs(plate.edges) do edge:SetShown(on) end
+				if state == "shown" then nShown = nShown + 1 elseif state == "fading" then nFading = nFading + 1
+				else nHidden = nHidden + 1 end
+			end
+		else
+			for i, tile in ipairs(tiles) do
+				local member = MEMBERS[i]
+				local alpha, state = Look(member, health[i], i == mouseAt)
+				looks[i], states[i] = alpha, state
+				local gone = member[4] == "dead" or member[4] == "offline"
+				tile.bar:SetValue(gone and 1 or health[i])
+				local pct = gone and -1 or Pct(health[i])
+				if tile.pct ~= pct then
+					tile.pct = pct
+					tile.value:SetText(pct >= 0 and pct .. "%" or "")
+				end
+				tile:SetAlpha(alpha)
+				local on = Covers(member, i)
+				for _, edge in ipairs(tile.edges) do edge:SetShown(on) end
+				if state == "shown" then nShown = nShown + 1 elseif state == "fading" then nFading = nFading + 1
+				else nHidden = nHidden + 1 end
+			end
+		end
+		if nShown ~= shownN or nFading ~= fadingN or nHidden ~= hiddenN then
+			shownN, fadingN, hiddenN = nShown, nFading, nHidden
+			counts:SetText(L["Shown %d  ·  Fading %d  ·  Hidden %d"]:format(nShown, nFading, nHidden))
+		end
+	end
+	local function Say()
+		local words = Explain()
+		if say:GetText() ~= words then say:SetText(words) end
+	end
+	-- Health drifting: a little back each tick, now and then a hit (tanks more often).
+	local function Drift()
+		local list, who = plates and plateHealth or health, plates and PLATES or MEMBERS
+		for i, value in ipairs(list) do
+			local member = who[i]
+			if member[4] ~= "dead" and member[4] ~= "offline" then
+				value = value + 0.003
+				if math.random() < (member[3] == "tank" and 0.035 or 0.015) then
+					value = value - 0.08 - math.random() * 0.25
+				end
+				list[i] = math.max(0.06, math.min(1, value))
+			end
+		end
+	end
+	local sinceTick, sinceRead = 0, READ_EVERY
+	preview:SetScript("OnUpdate", function(_, elapsed)
+		sinceTick, sinceRead = sinceTick + elapsed, sinceRead + elapsed
+		if sinceTick < TICK then return end
+		sinceTick = 0
+		-- What's pointed at: a row of the page, then a member.
+		local was, wasMouse = hover, mouseAt
+		hover = forced
+		for _, each in ipairs(forced and NONE or watch) do
+			if each[3] == plates and each[1]:IsVisible() and each[1]:IsMouseOver() then hover = each[2] break end
+		end
+		mouseAt = nil
+		if not plates then
+			for i, tile in ipairs(tiles) do
+				if tile:IsMouseOver() then mouseAt = i break end
+			end
+		end
+		if sinceRead >= READ_EVERY then
+			sinceRead = 0
+			Read()
+			Say()
+		elseif hover ~= was or mouseAt ~= wasMouse then
+			Say()
+		end
+		if not paused then Drift() end
+		Paint()
+	end)
+
+	-- The page's own: a row that, pointed at, outlines who it covers.
+	function preview:Watch(frame, id, onPlates)
+		watch[#watch + 1] = { frame, id, onPlates and true or false }
+	end
+	-- Frames (false) or the Nameplates tab's plates (true).
+	function preview:SetMode(onPlates)
+		plates = onPlates and true or false
+		stage:SetShown(not plates)
+		plateStage:SetShown(plates)
+		shownN = -1
+		self:Refresh()
+	end
+	function preview:Refresh()
+		-- (Style's backdrop when it's loaded, the dark panel or the world scene; else ours.)
+		if ns.StyleScene then ns.StyleScene(self, 0.4, 0.85) end
+		back:SetShown(not ns.StyleScene)
+		Read()
+		Say()
+		Paint()
+	end
+	-- (The test's: Dev/HealAurasTest.lua's hvpreview.)
+	function preview:Pause(on)
+		paused = on and true or false
+		pause:SetText(paused and L["Play"] or L["Pause"])
+	end
+	function preview:SetHealth(i, value) if plates then plateHealth[i] = value else health[i] = value end end
+	function preview:Look(i) return looks[i], states[i] end
+	function preview:Pointed() return hover, mouseAt end
+	function preview:ForcePoint(id) forced = id end
+	-- (The page row watched for an id, the first on the tab showing.)
+	function preview:WatchedRow(id)
+		for _, each in ipairs(watch) do
+			if each[2] == id and each[3] == plates then return each[1] end
+		end
+	end
+	function preview:Tile(i) return plates and plateFrames[i] or tiles[i] end
+	function preview:Members() return plates and PLATES or MEMBERS end
+	function preview:Counts() return shownN, fadingN, hiddenN end
+	return preview
+end
 end
 end) -- (ns.Module "visions")
