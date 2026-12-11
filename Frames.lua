@@ -983,14 +983,12 @@ do
 end
 
 -- Whether a page's switch is on, for its extras (Keep open, reveals, peeks...).
--- (Off with the switch it's under too: the Timers icon's, for its tabs.)
+-- (Off with the switch it's under too: the Timers icon's, for its tabs; a
+-- look's with its feature's too, Core.lua's LOOK_FEATURE: ns.MasterOff walks both.)
 function ns.PageOn(switch)
 	local db = ns.db
-	while switch do
-		if db[switch] == false or ns.LEFT_OUT_SWITCHES[switch] then return false end -- (Visions left out: Core.lua)
-		switch = ns.PageSwitchOf(switch)
-	end
-	return true
+	if db[switch] == false or ns.LEFT_OUT_SWITCHES[switch] then return false end -- (Visions left out: Core.lua)
+	return not ns.MasterOff(switch, db)
 end
 
 -- (Also true for one that refuses our code in a fight: ns.Reachable, Checks.lua.)

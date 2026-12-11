@@ -828,7 +828,33 @@ end
 -- tab under a root. Each such tab: a switch of its own (not its root's or
 -- another icon's), hung under its root (Frames.lua's ns.SHOW_IN_CHILDREN),
 -- and with its roots set off it reads off and greyed (put back straight
--- after). No exceptions.
+-- after). No exceptions. A look (ns.STYLE_PAGES, its feature's Style tab):
+-- its switch is Enable Style's child and its feature's too (Core.lua's
+-- LOOK_FEATURE, the user 2026-12-11), so "under" follows either link.
+-- Under its icon's root (isRoot): by ns.PageSwitchOf, or a look's feature
+-- (ns.LOOK_FEATURE: a key or a list, any one of them) at any step up.
+local function UnderRoot(key, isRoot)
+	local function Up(from)
+		local master = from
+		for _ = 1, 10 do
+			master = ns.PageSwitchOf(master)
+			if not master then return false end
+			if isRoot[master] then return true end
+		end
+		return false
+	end
+	local node = key
+	for _ = 1, 10 do
+		if not node then return false end
+		local feature = ns.LOOK_FEATURE and ns.LOOK_FEATURE[node]
+		for _, each in ipairs(type(feature) == "table" and feature or { feature }) do
+			if isRoot[each] or Up(each) then return true end
+		end
+		if node ~= key and isRoot[node] then return true end
+		node = ns.PageSwitchOf(node)
+	end
+	return false
+end
 local function TreeCheck()
 	if not (ns.ShowInTabNames and ns.PageSwitchKey and ns.PageHub) then return end
 	local db = ns.GetDB()
@@ -859,10 +885,7 @@ local function TreeCheck()
 			for _, key in ipairs(roots) do isRoot[key] = true end
 			for j = i, #tabs do
 				local page = tabs[j][2]
-				-- (A look, its feature's Style tab since 2026-12-11: its switch Style General's child,
-				-- not the feature's. Left out here until the user says where it hangs.)
-				if ns.STYLE_PAGES and ns.STYLE_PAGES[page] then page = nil end
-				if page then
+				do
 				run.current = { id = "tree", page = ("%s (%s hub)"):format(Plain(list[1][1] and name or name), hub),
 					label = Plain(tabs[j][1]) }
 				local key = KeyOf(page)
@@ -875,13 +898,7 @@ local function TreeCheck()
 				else
 					owner[key] = name
 					checked = checked + 1
-					local master, under = key, false
-					for _ = 1, 10 do
-						master = ns.PageSwitchOf(master)
-						if not master then break end
-						if isRoot[master] then under = true break end
-					end
-					if not under then
+					if not UnderRoot(key, isRoot) then
 						Note("WARN", ("tree: its switch %s isn't under its icon's (%s)"):format(key, table.concat(roots, "/")))
 					else
 						local was = {}

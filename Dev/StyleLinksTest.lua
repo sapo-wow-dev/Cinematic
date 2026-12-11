@@ -298,15 +298,22 @@ ns.TestKit.Define({
 				for _, path in ipairs(new or {}) do
 					if path:find("^SettingsPanel%.CategoryList") then
 						listNew = listNew + 1
-						if not click and not (path:find("%.cineToggle$") or path:find("%.cineHooked$")) then
+						-- (Our own line paint, Options.lua's: cineToggle, cineHooked, cineArrow and
+						-- cineElbow, all named cine*. Run q0386: the two last were counted as others.)
+						if not click and not path:find("%.cine%w+$") then
 							otherAdded = otherAdded + 1
 							others[#others + 1] = path
 						end
 					end
 				end
 				if click then clickAdded = clickAdded + math.max(now - last, 0) end
-				r:Log(("  %s: left list %d (%+d)%s"):format(what, now, now - last,
-					new and #new > 0 and (", new: " .. table.concat(new, "; "):sub(1, 600)) or ""))
+				r:Log(("  %s: left list %d (%+d), %d new field%s"):format(what, now, now - last, new and #new or 0,
+					new and #new == 1 and "" or "s"))
+				-- (Each new left-list path on its own line, 2026-12-11: run q0a20's list was cut at
+				-- 600 characters. Only the left list's: q0386 logged 11000 lines of the whole panel.)
+				for _, path in ipairs(new or {}) do
+					if path:find("^SettingsPanel%.CategoryList") then r:Log("    new: " .. path) end
+				end
 				last = now
 			end
 			for _, each in ipairs({ { "Unit Style", "HUD:units" }, { "Letterbox Style", "Letterbox" },
@@ -325,9 +332,46 @@ ns.TestKit.Define({
 			local after, allAfter = ListTaint()
 			r:Verdict(before >= 0 and clickAdded == 0, ("the tab clicks add no tainted field to the left list (%d); our line picks %d")
 				:format(clickAdded, picks))
-			r:Verdict(before >= 0 and otherAdded == 0, ("the opens add none but our line arrow's (cineToggle): %d other%s; "
+			r:Verdict(before >= 0 and otherAdded == 0, ("the opens add none but our line paint's (cine*): %d other%s; "
 				.. "the left list %d before, %d after (all looked at: %d, %d)"):format(otherAdded,
 				others[1] and (" (" .. table.concat(others, "; "):sub(1, 300) .. ")") or "", before, after, allBefore, allAfter))
+		end },
+		-- A look off with its feature (the user 2026-12-11, Core.lua's LOOK_FEATURE): Action
+		-- Bars' Show switch flipped off as its right-click does, Action Style reads off and its
+		-- tab greys, and the bars' look is put right at once (the options' Refresh asks
+		-- ns.LookFeaturesChanged and refreshes every look). Flipped back: on again. Offline:
+		-- Tools/offline/lookfeature.lua (every look, every read).
+		{ key = "lookfeature", title = "a look goes off with its feature", handsOff = true, seconds = 8, run = function(r)
+			if not (ns.LookFeaturesChanged and ns.FlipPageSwitch and ns.ModuleLoaded("style")) then
+				return r:Skip("Style not loaded, or no look-feature link")
+			end
+			r:Set("styleGeneral", true)
+			r:Set("abStyle", true)
+			r:Set("handleFrames", true)
+			r:Set("showInBars", true)
+			ns.OpenOptions("HUD:bars")
+			r:Sleep(0.6)
+			local refreshed, real = 0, ns.RefreshActionBarStyle
+			ns.RefreshActionBarStyle = function(...)
+				refreshed = refreshed + 1
+				if real then return real(...) end
+			end
+			local onBefore = ns.StyleOn("abStyle")
+			ns.FlipPageSwitch("HUD:bars")
+			r:Sleep(0.3)
+			local offNow, greyed, flippedTo = ns.StyleOn("abStyle"), ns.PageSwitchOff("Action Style"), ns.db.showInBars
+			local refreshedOff = refreshed
+			ns.FlipPageSwitch("HUD:bars")
+			r:Sleep(0.3)
+			ns.RefreshActionBarStyle = real
+			r:Verdict(onBefore and flippedTo == false and not offNow and greyed and refreshedOff > 0,
+				("Action Bars' Show off: Action Style %s (before %s), its tab %s, the bars' look refreshed %d time%s")
+				:format(offNow and "ON" or "off", tostring(onBefore), greyed and "greyed" or "NOT greyed", refreshedOff,
+					refreshedOff == 1 and "" or "s"))
+			r:Verdict(ns.db.showInBars ~= false and ns.StyleOn("abStyle") and not ns.PageSwitchOff("Action Style")
+				and refreshed > refreshedOff,
+				("back on: Action Style %s, its tab %s, refreshed again %s"):format(ns.StyleOn("abStyle") and "on" or "OFF",
+					ns.PageSwitchOff("Action Style") and "GREYED" or "not greyed", tostring(refreshed > refreshedOff)))
 		end },
 		{ key = "none", title = "no palette or gear on Style's own pages", seconds = 4, run = function(r)
 			for _, page in ipairs(NONE) do

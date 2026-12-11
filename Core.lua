@@ -2082,6 +2082,46 @@ local function MasterOf(key)
 	if master == "styleGeneral" and LEFT_OUT.styleGeneral and KEPT_LOOKS[key] then return KEPT_LOOKS[key] end
 	return master
 end
+-- A look's second master, its feature's switch (the user, 2026-12-11: a look,
+-- its feature's Style tab since 5a57ca8b, goes off with that feature too, not
+-- only with Enable Style). Look's switch -> the feature's. A walk up the tree
+-- asks it at each step: off with either. (Per step: one more table read, no garbage.)
+-- (The Interface hub's looks only: the switch of the icon each is a tab of, its
+-- first, Show, tab (Dev/Sweep.lua's TreeCheck roots). A list: off only with all
+-- of them off (Raid Style: party and raid frames). Their sub-looks (Nameplate
+-- Layout, Your Cast Bar...) by the walk through theirs. Left out: Combat Text's
+-- and Text on You's (an icon of only looks, no feature switch over them), and
+-- the Visions' and Atmosphere effects' looks (the user 2026-12-11, "Interface
+-- looks only"): those draw nothing with their feature off anyway, and their own
+-- code reads its values through its look (Vitals' theme: with Vitals off a
+-- Reset wrote the default theme's look over the one picked, check.lua).)
+local LOOK_FEATURE = {
+	ufStyle = "showInUnits", prdStyle = "showInPrd", rfStyle = { "showInParty", "showInRaid" },
+	abStyle = "showInBars", cdmStyle = "showInCooldowns", bubblesStyle = "showInChat",
+	minimapStyle = "showInMinimap", tooltipStyle = "mouseover", handlePlateStyle = "handlePlates",
+	plateNameStyle = "handleNames",
+}
+ns.LOOK_FEATURE = LOOK_FEATURE
+-- (One feature switch: off, or held off by one it's under.)
+local function OneHeld(db, feature, outside)
+	local steps = 0
+	while feature and steps < 10 do
+		if db[feature] == false or LEFT_OUT[feature] or outside and OutsideBlocked(db, feature) then return true end
+		feature, steps = MasterOf(feature), steps + 1
+	end
+	return false
+end
+-- Whether node's feature (LOOK_FEATURE) is off, or held off by one it's under.
+-- (outside: Allow outside CineMode asked too, as ns.Setting does.)
+local function FeatureHeld(db, node, outside)
+	local feature = LOOK_FEATURE[node]
+	if not feature then return false end
+	if type(feature) == "string" then return OneHeld(db, feature, outside) end
+	for i = 1, #feature do
+		if not OneHeld(db, feature[i], outside) then return false end
+	end
+	return true
+end
 -- (Cameras left out: Enable Cameras, the Scenes page and the Special Cams.)
 ns.ModuleLeftOut("cameras", function()
 	for _, key in ipairs({ "cameraModes", "cameraScenes", "shoulderCam", "skyrideCam" }) do
@@ -2112,10 +2152,10 @@ end)
 function ns.Setting(key)
 	local db = ns.db
 	if not db then return false end
-	if LEFT_OUT[key] or OutsideBlocked(db, key) then return false end
+	if LEFT_OUT[key] or OutsideBlocked(db, key) or FeatureHeld(db, key, true) then return false end
 	local page, steps = MasterOf(key), 0
 	while page and steps < 10 do -- (10 steps at most, as ns.MasterOff: a loop in the tree can't hang it. Audit 2026-11-25)
-		if db[page] == false or LEFT_OUT[page] or OutsideBlocked(db, page) then return false end
+		if db[page] == false or LEFT_OUT[page] or OutsideBlocked(db, page) or FeatureHeld(db, page, true) then return false end
 		page, steps = MasterOf(page), steps + 1
 	end
 	return db[key]
@@ -2125,10 +2165,10 @@ end
 function ns.PageSetting(key)
 	local db = ns.db
 	if not db then return false end
-	if LEFT_OUT[key] then return false end
+	if LEFT_OUT[key] or FeatureHeld(db, key) then return false end
 	local page, steps = MasterOf(key), 0
 	while page and steps < 10 do -- (capped too. Audit 2026-11-25)
-		if db[page] == false or LEFT_OUT[page] then return false end
+		if db[page] == false or LEFT_OUT[page] or FeatureHeld(db, page) then return false end
 		page, steps = MasterOf(page), steps + 1
 	end
 	return db[key]
@@ -2190,10 +2230,44 @@ end
 function ns.MasterOff(key, db)
 	db = db or ns.db
 	if LEFT_OUT[key] then return true end -- (its own part left out too, as ns.Setting reads it. Audit 2026-11-25)
+	if db and FeatureHeld(db, key) then return true end -- (a look: its feature's off)
 	local master, steps = MasterOf(key), 0
 	while master and steps < 10 do
 		if db and db[master] == false or LEFT_OUT[master] then return true end
+		if db and FeatureHeld(db, master) then return true end
 		master, steps = MasterOf(master), steps + 1
+	end
+	return false
+end
+-- Whether any look's feature went off or on since the last ask (the options'
+-- Refresh, after each change there): a look's own code reads ns.StyleOn when it
+-- refreshes, and Enable Style refreshes them all itself, but a feature's switch
+-- (Action Bars' Show...) doesn't, so the options ask this and refresh the looks.
+-- (Per settings change: ~20 short walks, no garbage. First asked as the
+-- settings load, ADDON_LOADED below, to note how they start.)
+local lookHeld = {}
+function ns.LookFeaturesChanged()
+	local db = ns.db
+	if not db then return false end
+	local changed = false
+	for key in pairs(LOOK_FEATURE) do
+		local held = FeatureHeld(db, key)
+		if lookHeld[key] ~= held then
+			lookHeld[key] = held
+			changed = true
+		end
+	end
+	return changed
+end
+-- Whether key (a look, or a setting under one) is held off by its feature's
+-- switch rather than Enable Style: the options' "Off with ..." line says which.
+function ns.FeatureHeldOff(key, db)
+	db = db or ns.db
+	if not db then return false end
+	local node, steps = key, 0
+	while node and steps < 10 do
+		if FeatureHeld(db, node) then return true end
+		node, steps = MasterOf(node), steps + 1
 	end
 	return false
 end
@@ -7190,6 +7264,7 @@ ticker:SetScript("OnEvent", ns.Profiled("Core events", function(self, event, arg
 		-- (A new install starts with Quality of Life left out: Modules.lua's OFF_FOR_NEW.)
 		if ns.newInstall and ns.NewInstallParts then ns.NewInstallParts(CinematicDB) end
 		ns.db = CinematicDB
+		ns.LookFeaturesChanged() -- (notes how the looks' features start: the options' Refresh asks again)
 		-- Floating world text (the XP gained over you, and damage numbers with it:
 		-- one font) drawn in a font whose letters are specks too small to see.
 		-- The game reads the font as you log in (a /reload keeps the one it

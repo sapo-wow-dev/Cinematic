@@ -4,7 +4,8 @@
 -- that reads 0-1, a size that's always 0), so the FAIL lines are compared
 -- with the last saved ones (sweep-baseline-<client>.txt) and only new ones
 -- count. Exit 1 on a new one, on a known one that no longer comes up (take it
--- off with --update), or when the sweep doesn't finish. A FAIL line added to
+-- off with --update), when the sweep doesn't finish, or on any WARN of its
+-- switch-tree check (TreeCheck: shown, no baseline). A FAIL line added to
 -- the baseline is an expectation change (Tools/audit.py since/guard): the
 -- user's OK.
 --
@@ -93,6 +94,21 @@ for _, line in ipairs(log) do
 end
 table.sort(fails)
 print(("sweep %s: %s"):format(client, summary or "no summary (didn't finish)"))
+-- The switch tree (Dev/Sweep.lua's TreeCheck, the user's rule "no exceptions"):
+-- its count shown, and any WARN of it fails the run (2026-12-11: they went
+-- only to the saved log, so a look left out of the tree never showed here).
+local treeWarns, treeSaid = 0, false
+for _, line in ipairs(log) do
+	local text = line:gsub("^[%d%.]+ ", "")
+	if text:find("^WARN tree ") then
+		treeWarns = treeWarns + 1
+		print("  TREE " .. text)
+	elseif text:find("^%s*tree: %d+ icon tabs") then
+		treeSaid = true
+		print(("sweep %s: %s"):format(client, (text:gsub("^%s+", ""))))
+	end
+end
+if not treeSaid then print(("sweep %s: the switch tree wasn't checked"):format(client)) end
 
 if update then
 	local out = assert(io.open(BASELINE, "w"))
@@ -128,4 +144,4 @@ if gone > 0 then
 end
 print(("sweep %s: %d new FAIL lines, %d gone (%d known)"):format(client, #new, gone, #fails - #new))
 local finished = summary and summary:find("^done")
-os.exit((finished and #new == 0 and gone == 0) and 0 or 1)
+os.exit((finished and #new == 0 and gone == 0 and treeSaid and treeWarns == 0) and 0 or 1)

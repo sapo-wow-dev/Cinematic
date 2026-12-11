@@ -1088,6 +1088,8 @@ local function Refresh()
 	end
 	if ns.PaintPageSwitches then ns.PaintPageSwitches() end -- (the hub icons' Off marks)
 	if ns.PaintHeaderSwitches then ns.PaintHeaderSwitches() end -- (the switches by page titles)
+	-- (A look's feature switched: its look goes or comes back now, Core.lua's LOOK_FEATURE.)
+	if ns.LookFeaturesChanged() and ns.RefreshAllStyles then ns.Guard(ns.RefreshAllStyles) end
 end
 
 -- A page's master switch at the top (below anchor): "CineMode <page>". Not
@@ -5072,6 +5074,12 @@ do
 	end
 	-- Whether a page's switch is on, and true second if it's off with the one
 	-- it's under (a vision's with Enable Visions): then it can't be flipped.
+	-- Why a held switch is off: a look's feature (Core.lua's LOOK_FEATURE), or the
+	-- General page's (Enable Style, Enable Visions...). (Asked only for a held one.)
+	local function HeldLine(key)
+		return key and ns.FeatureHeldOff(key) and L["Off with this page's switch."] or L["Off with the General page's switch."]
+	end
+	ns.HeldSwitchLine = HeldLine
 	local function SwitchState(switch)
 		if switch.follows then
 			local on = ns.GetDB()[switch.key] ~= false
@@ -5094,7 +5102,7 @@ do
 	local function SwitchLine(switch)
 		local on, held = SwitchState(switch)
 		if held then
-			GameTooltip:AddLine(L["Off with the General page's switch."], 1, 0.25, 0.25, true)
+			GameTooltip:AddLine(HeldLine(switch.key), 1, 0.25, 0.25, true)
 		elseif switch.follows then
 			return
 		elseif on then
@@ -5268,7 +5276,7 @@ do
 			card.title:SetText("|cffff5a40" .. L["%s is off"]:format(name) .. "|r")
 			-- (A page whose being off costs more than its own look says what:
 			-- OFF_CARD_LINES, by its English name, after the usual line.)
-			local line = stuck and L["Off with the General page's switch."]
+			local line = stuck and HeldLine(box and box.key)
 				or L["Turn it on to see and change its settings."]
 			local more = OFF_CARD_LINES[tile.english]
 			card.text:SetText(more and (line .. " " .. L[more]) or line)
@@ -6342,7 +6350,8 @@ do
 							icon = type(page[2]) == "function" and page[2]() or page[2],
 							intro = content and content.introText, hasSwitch = switch ~= nil, dev = page.dev,
 							section = page.section, sub = page.sub,
-							on = on, held = held, fixed = (switch and switch.follows or held) and true or false }
+							on = on, held = held, fixed = (switch and switch.follows or held) and true or false,
+							key = switch and switch.key or nil }
 					end
 				end
 				return list, L[hub.label or hub.name]
@@ -6884,7 +6893,7 @@ function PageMakers.CreateRevealPanel()
 	-- (row: a row, or a tab's chip: both carry entry, ticks and tickHeld.)
 	local function Inert(row, i)
 		local entry = row.entry
-		if entry.held then return L["Off with the General page's switch."] end
+		if entry.held then return ns.HeldSwitchLine(entry.key) end
 		if entry.fixed and (i == 1 or not row.ticks) then return L["On and off with the General page's switch."] end
 		if i == 3 and row.tickHeld then return L["Cameras (Camera tab) is set to CineMode."] end
 	end
