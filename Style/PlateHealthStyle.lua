@@ -99,7 +99,8 @@ end
 -- CVarCallbackRegistry: that's the Options panel's and ours would taint it): yours per tick in
 -- db.savedCVarBits, so a tick left to the game stays yours, and putting back writes only ours.
 -- (Cost: worked out on a settings change, login, a fight's end and a loading screen; CVAR_UPDATE
--- heard only while a tick is held. No plate, no frame.)
+-- heard only while a tick is held, loading screens only while one is picked, held or waiting. No
+-- plate, no frame.)
 do
 	-- (master: the page or tab switch it's under, ns.SetPageMaster, so ns.MasterOff finds it.)
 	ns.GAME_PLATE_SETTINGS = {
@@ -274,21 +275,38 @@ do
 			end
 		end
 	end
+	-- (Loading screens heard only while one is picked, held or waiting: all at The game's, nothing to
+	-- work out there (a settings change, login and /cine resume still ask). Checkup 2026-12-11, fix card
+	-- Tools/audits/2026-12-11-plate-holds-inert.md: before, heard always, with Style off too.)
+	local picked = false
 	local function Rewatch()
 		local any = next(heldTicks) ~= nil
 		pcall(any and events.RegisterEvent or events.UnregisterEvent, events, "CVAR_UPDATE")
 		pcall(pending and events.RegisterEvent or events.UnregisterEvent, events, "PLAYER_REGEN_ENABLED")
+		local loading = picked or any or pending
+		if not loading then
+			for _, entry in ipairs(ns.GAME_PLATE_SETTINGS) do
+				if entry.set and entry.set.active then loading = true break end
+			end
+		end
+		pcall(loading and events.RegisterEvent or events.UnregisterEvent, events, "PLAYER_ENTERING_WORLD")
 	end
 	-- Every one as its setting says now (a settings change, login, a fight's end, a loading screen).
 	function ns.ApplyStyleHolds()
-		if not ns.db then return end
+		local db = ns.db
+		if not db then return end
 		pending = false
+		picked = false
 		for _, entry in ipairs(ns.GAME_PLATE_SETTINGS) do
 			if entry.ticks then
 				for _, tick in ipairs(entry.ticks) do
-					if not HoldTick(entry, tick[1], tick[2], Wanted(entry, tick[2])) then pending = true end
+					local key = tick[2]
+					if not picked and db[key] ~= nil and db[key] ~= "game" then picked = true end
+					if not HoldTick(entry, tick[1], key, Wanted(entry, key)) then pending = true end
 				end
 			else
+				local value = db[entry.key]
+				if not picked and value ~= nil and value ~= "game" then picked = true end
 				local want = Wanted(entry, entry.key)
 				local set = entry.set
 				if set.secure and InCombatLockdown() then
@@ -322,8 +340,7 @@ do
 		ns.LogDetail("cvar", "the Style pages' game settings let go: " .. tostring(why))
 		Rewatch()
 	end
-	events:RegisterEvent("PLAYER_LOGIN")
-	events:RegisterEvent("PLAYER_ENTERING_WORLD")
+	-- (Login: Core.lua's PLAYER_LOGIN calls ns.ApplyStyleHolds, so nothing here is heard for good.)
 	events:SetScript("OnEvent", function(_, event, name)
 		if event == "CVAR_UPDATE" then
 			Changed(name)

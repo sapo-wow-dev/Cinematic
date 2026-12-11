@@ -7412,6 +7412,10 @@ ticker:SetScript("OnEvent", ns.Profiled("Core events", function(self, event, arg
 		Guard(ns.BuildManagedList)
 		Guard(ns.CreateLetterbox)
 		Guard(ns.CreateTint)
+		-- (The Style pages' holds of the game's nameplate settings taken again, as given back at logout
+		-- (PlateHealthStyle.lua): here, so no frame of its own keeps the login heard. Fix card
+		-- Tools/audits/2026-12-11-plate-holds-inert.md.)
+		if ns.ApplyStyleHolds then Guard(ns.ApplyStyleHolds) end
 		lastBusy = GetTime()
 		started = true
 		if not suspended then
