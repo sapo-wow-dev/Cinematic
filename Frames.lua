@@ -4123,12 +4123,19 @@ do
 	end)
 end
 
-function ns.IsCombatShowOn(key)
-	key = ns.FollowKey(key)
+-- A row's unset tick goes to the row it stands in for (ROW_FALLBACK), which may
+-- follow a row itself: the Player frame set to follow the Totem timers, with
+-- nothing set for them, went round the two for good, the game frozen (checkup
+-- 2026-12-12). turns: rows gone through so far; past FOLLOW_TURNS a follow is
+-- passed over, so the fallbacks (no circle in them) end it, at the row's own
+-- tick. Only such a circle gets there: Tools/offline/followloopmatrix.lua.
+ns.FOLLOW_TURNS = 8
+function ns.IsCombatShowOn(key, turns)
+	if not turns or turns < ns.FOLLOW_TURNS then key = ns.FollowKey(key) end
 	local on = ns.db.combatShow[key]
 	if on == nil then
 		if ROW_FALLBACK[key] then
-			return ns.IsCombatShowOn(ROW_FALLBACK[key])
+			return ns.IsCombatShowOn(ROW_FALLBACK[key], (turns or 0) + 1)
 		end
 		if IsExtraKey(key) then
 			return false
@@ -4153,14 +4160,14 @@ function ns.IsCombatShowOn(key)
 	return on
 end
 
-local function IsListOn(list, key, defaults)
-	key = ns.FollowKey(key)
+local function IsListOn(list, key, defaults, turns)
+	if not turns or turns < ns.FOLLOW_TURNS then key = ns.FollowKey(key) end -- (turns: ns.IsCombatShowOn's)
 	local on = ns.db[list][key]
 	if on == nil then
 		-- (A default of its own wins over the row it follows: NPCs chatting nearby's Cities.)
 		local more = ns.LIST_DEFAULTS[list]
 		if ROW_FALLBACK[key] and not (more and more[key] ~= nil) then
-			return IsListOn(list, ROW_FALLBACK[key], defaults)
+			return IsListOn(list, ROW_FALLBACK[key], defaults, (turns or 0) + 1)
 		end
 		if IsExtraKey(key) then
 			return false
@@ -4181,8 +4188,8 @@ local CINE_SHOW_DEFAULT = {
 	encounter = true, targetcircle = true, selfhighlight = true, focustot = true, mirror = true,
 	errors = true,
 }
-function ns.IsCineShowOn(key)
-	key = ns.FollowKey(key)
+function ns.IsCineShowOn(key, turns)
+	if not turns or turns < ns.FOLLOW_TURNS then key = ns.FollowKey(key) end -- (turns: ns.IsCombatShowOn's)
 	local setting = ns.CINE_SHOW_SETTING[key]
 	if setting then
 		return ns.db[setting] or false
@@ -4193,7 +4200,7 @@ function ns.IsCineShowOn(key)
 		return true
 	end
 	if on == nil and ROW_FALLBACK[key] then
-		return ns.IsCineShowOn(ROW_FALLBACK[key])
+		return ns.IsCineShowOn(ROW_FALLBACK[key], (turns or 0) + 1)
 	end
 	if on == nil then
 		return CINE_SHOW_DEFAULT[key] or false
