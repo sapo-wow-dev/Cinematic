@@ -2299,6 +2299,18 @@ return {
     source = "Dev/AddonClashTest.lua, Tools/tests/addon-clash.md",
   },
   {
+    id = "forever.totemframe.place-under-portrait",
+    area = "unitframes",
+    clients = { "forever" },
+    api = { "TotemFrame", "PlayerBottomManagedFrameContainer", "PLAYER_TOTEM_UPDATE" },
+    when = "out of a fight, a shaman with 1 to 3 totems down, no other addon",
+    rule = "The totem timers sit in PlayerBottomManagedFrameContainer, just below and right of the portrait, and fill to the right as more totems go down (the first icon keeps its place). A totem landing moves nothing else of PlayerFrame: portrait, level, health bar and our own art stay put. The timers' border texture is wider than its drawn ring, so a box overlap isn't a visible one.",
+    status = "tested",
+    tested = "2026-12-12",
+    proof = "/cine debug totemtimers leaf, queue qa1a8, Forever 71346: no part moved over 2 s of checks, and its six shots",
+    source = "Dev/TotemTimersTest.lua, Tools/tests/totemtimers.md",
+  },
+  {
     id = "forever.mirrortimer.breath-readable",
     area = "unitframes",
     clients = { "forever" },

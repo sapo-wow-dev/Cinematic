@@ -90,7 +90,7 @@ ns.PadTestBoxHide = function() end
 
 local before = { rowFollow = ns.db.rowFollow, rowHiddenAlpha = ns.db.rowHiddenAlpha, cineShow = ns.db.cineShow }
 Check("a kit test", ns.TestKit.Has("totemtimers") ~= nil)
-ns.TestKitRun("totemtimers")
+ns.TestKitRun("totemtimers follow ownup owngone back") -- (the leaf step: below)
 Advance(20)
 Check("waits for a totem", ns.TestKit.Running() and not cine)
 totem = true
@@ -110,6 +110,25 @@ Check("undo cleared", CinematicDB.totemTimersTestUndo == nil)
 Check("settings put back", ns.db.rowFollow == before.rowFollow and ns.db.rowHiddenAlpha == before.rowHiddenAlpha
 	and ns.db.cineShow == before.cineShow)
 Check("CineMode off after", not cine)
+-- The leaf step (2026-12-12): no layout on the stand-in, so only that it asks
+-- twice (no totem, then one), reaches DONE with no Lua error and puts all back.
+local look = { ns.db.ufShape, ns.db.ufStyle, ns.db.styleTheme, ns.db.ufOwn_PLAYER }
+totem = true
+ns.TestKitRun("totemtimers leaf")
+Advance(30)
+Check("leaf: waits for no totem", ns.TestKit.Running())
+totem = false
+Advance(30)
+Check("leaf: waits for a totem", ns.TestKit.Running())
+totem = true
+Advance(120)
+log = CinematicDB.totemTimersTestLog
+lua = Has(log, "Lua error")
+Check("leaf: no Lua error", lua == nil, lua)
+Check("leaf: DONE", Has(log, "DONE: ") ~= nil and not ns.TestKit.Running(), log and log[#log])
+Check("leaf: your look put back", ns.db.ufShape == look[1] and ns.db.ufStyle == look[2] and ns.db.styleTheme == look[3]
+	and ns.db.ufOwn_PLAYER == look[4])
+Check("leaf: undo cleared", CinematicDB.totemTimersTestUndo == nil)
 if os.getenv("KIT_LOG") or fails > 0 then
 	for _, line in ipairs(log or {}) do print("  log: " .. line) end
 end
