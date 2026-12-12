@@ -56,6 +56,11 @@ ns.WhenAddonLoads("HealKit", function()
 	end, {
 		key = "healVisionFrames", addon = "HealKit", label = "Heal Vision on group frames", group = "frames",
 		noBoth = true,
+		-- (Not the usual "theirs is hidden": nothing of ours hides its frames, and it keeps the game's hidden.)
+		tips = {
+			ours = "Heal Vision works on the game's party and raid frames again. HealKit hides those unless its " ..
+				"\"Also show Blizzard's group frames\" is ticked.",
+		},
 		about = "Heal Vision works on the game's party and raid frames, which HealKit's own replace",
 		ours = function() return ns.db and ns.HealVisionAny and ns.HealVisionAny() or false end,
 		onPick = function() if ns.ApplyHealVisionFrames then ns.ApplyHealVisionFrames() end end,

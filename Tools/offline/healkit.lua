@@ -145,6 +145,12 @@ Check("a cooldown icon setting its own alpha every frame stays gone", most == 0,
 local saved = _G.HealKitDB
 Check("Heal Vision stands aside", ns.FeatureYieldedTo("healVisionFrames") == "HealKit")
 saved.keepBlizzard = true
+local row
+for _, each in ipairs(ns.CONFLICTS or {}) do
+	if each.key == "healVisionFrames" and each.addon == "HealKit" then row = each end
+end
+Check("its Ours says HealKit's setting, not that its frames are hidden",
+	row and row.tips and row.tips.ours:find("Also show Blizzard's group frames", 1, true) ~= nil)
 Check("not with the game's frames kept", ns.FeatureYieldedTo("healVisionFrames") == nil)
 saved.keepBlizzard, saved.showFrames = false, "never"
 Check("not with its own frames on Never", ns.FeatureYieldedTo("healVisionFrames") == nil)

@@ -120,6 +120,13 @@ CELL addon:healbot6 none=----- always=+++++ combat=-+--- enemy=---+- friendly=--
 CELL addon:healbot7 none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:healbot8 none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:healbot9 none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:healkitBuff none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:healkitCooldowns none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:healkitFocus none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:healkitFocusTot none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:healkitTanks none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:healkitTarget none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:healkitTot none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:leatrixFlightBar none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:lorePin none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:lorePlayer none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
@@ -185,6 +192,7 @@ CELL addon:trp3Toolbar none=----- always=+++++ combat=-+--- enemy=---+- friendly
 CELL addon:weakauras none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:weakaurasMouse none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:weakaurasPRD none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:wmIcon none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL art none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+ follows=mainbar+
 CELL bags none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+ follows=micro+
 CELL bar6 none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
