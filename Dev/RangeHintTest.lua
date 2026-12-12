@@ -2065,6 +2065,7 @@ ns.TestKit.Define({
 						local buttons, hits, blank, spill = Buttons(pop), {}, {}, {}
 						for _, b in ipairs(open and buttons or {}) do
 							for _, hit in ipairs(r:Overlaps(b, pop)) do hits[#hits + 1] = tostring(b:GetText()) .. " over " .. hit end
+							if b.scene and b.lookValue ~= "none" and not b.scene.drew then blank[#blank + 1] = tostring(b:GetText()) end
 							if b.pic and b.pic:IsShown() and not b.pic:GetTexture() then blank[#blank + 1] = tostring(b:GetText()) end
 							-- (The Auto and Melee words inside their icon: "Melee" ran onto the
 							-- next icon at 32 px, run q449a's shots; 38 px since.)
@@ -2277,6 +2278,125 @@ ns.TestKit.Define({
 			end
 			if ns.rangePlaceClose then ns.rangePlaceClose() end
 			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then HideUIPanel(_G.SettingsPanel) end
+		end },
+		-- (2026-12-12, the user: "some of the under you icons for range vision
+		-- look a little cheap", "also this ripple looks a bit cheap". The tiles'
+		-- scenes with the game's real art, and the new ripple on the real
+		-- character: offline has only stand-ins for the game's art, no sizes.)
+		{ key = "pictures", title = "the Look tiles' scenes, the small icons, and the new ripple",
+			proven = "qa519 2026-12-12 11/11, 0 errors",
+			handsOff = true, seconds = 35, run = function(r)
+			local RL = ns.RangeLooks
+			if not (RL and RL.frames and ns.MakeRangeLookScene and ns.OpenOptions) then
+				return r:Fail(("missing: looks %s, scenes %s, OpenOptions %s"):format(tostring(RL ~= nil),
+					tostring(ns.MakeRangeLookScene ~= nil), tostring(ns.OpenOptions ~= nil)))
+			end
+			r:Set("handleRangeHint", true)
+			RowsAsNew(r)
+			for _, look in ipairs({ "March", "Halo", "Brackets", "Arrows", "Beacon" }) do
+				r:Set("rangeLook" .. look .. "Art", ns.DEFAULTS["rangeLook" .. look .. "Art"])
+			end
+			for _, field in ipairs({ "Size", "Line", "Length", "Rings", "Alpha" }) do
+				r:Set("rangeLookRippleYou" .. field, ns.DEFAULTS["rangeLookRippleYou" .. field])
+			end
+			-- Each game art's own size (the scenes keep its proportions by it).
+			local sizes = {}
+			for _, name in ipairs({ "tutorial", "cursor", "waypoint", "pageup", "target", "select", "swirl", "ping", "glow",
+				"spinner", "bold", "ornate", "arrows", "pointers", "ring", "diamond", "arrow", "circle" }) do
+				local art = ns.RangeLookGameArt(name)
+				sizes[#sizes + 1] = art and ("%s %.0fx%.0f"):format(name, art.w, art.h) or (name .. " missing")
+			end
+			r:Log("game art sizes: " .. table.concat(sizes, ", "))
+			-- (a) The tiles: every piece drawn, inside its tile, above its words.
+			-- (The pickers exist only once the page is made, as it opens: asked
+			-- before, the whole step skipped, run qf45f.)
+			local opened, whyNot = pcall(ns.OpenOptions, "Range Vision")
+			r:Sleep(0.8)
+			if not ns.rangePlaceOpen then
+				return r:Fail(("the page opened (%s %s) but has no pickers"):format(tostring(opened), tostring(whyNot)))
+			end
+			if ns.rangeVisionPickTab then ns.rangeVisionPickTab(1) end
+			r:Sleep(0.3)
+			local function Judge(place)
+				local drawn, bad = 0, {}
+				for _, tile in ipairs(ns.rangePlaceTiles and ns.rangePlaceTiles[place] or {}) do
+					local scene = tile.scene
+					if tile.lookValue ~= "none" then
+						if not (scene and scene.drew) then
+							bad[#bad + 1] = tile.lookValue .. " nothing drawn"
+						else
+							drawn = drawn + 1
+							local wordsTop = (tile:GetBottom() or 0) + 15 + (tile.words:GetStringHeight() or 0) / 2
+							for _, list in ipairs({ scene.ours, scene.game }) do
+								-- (Ours: up to 8 px of empty room round the shape.)
+								local slack = list == scene.ours and 9 or 1
+								for n = 1, list.used do
+									local t = list[n]
+									if not t:GetTexture() then bad[#bad + 1] = tile.lookValue .. " a blank piece" end
+									if t:GetLeft() < tile:GetLeft() or t:GetRight() > tile:GetRight() or t:GetTop() > tile:GetTop() + slack
+										or t:GetBottom() < wordsTop - slack then
+										bad[#bad + 1] = ("%s piece %d past its room"):format(tile.lookValue, n)
+									end
+								end
+							end
+						end
+					end
+				end
+				r:Verdict(drawn > 0 and #bad == 0, ("%s's tiles: %d scenes drawn, each in its room (%s)"):format(place, drawn,
+					#bad > 0 and table.concat(bad, ", ") or "ok"))
+			end
+			for _, case in ipairs({ { "You", "march" }, { "You", "halo" }, { "Plate", "brackets" }, { "Plate", "beacon" } }) do
+				local place, look = case[1], case[2]
+				r:Set(place == "You" and "rangeLookYou" or "rangeLookPlate", look)
+				if ns.RefreshOptions then ns.RefreshOptions() end
+				local pop = ns.rangePlaceOpen(place, "look")
+				r:Sleep(0.3)
+				r:Verdict(pop ~= nil and pop:IsShown(), ("%s's Look popup open, %s picked"):format(place, look))
+				Judge(place)
+				r:Shot(("%s's Look popup, %s picked: its tiles and its arts"):format(place, look))
+				ns.rangePlaceClose()
+			end
+			-- The closed button's small icon: the two made for it.
+			for _, look in ipairs({ "reticle", "ripple" }) do
+				r:Set("rangeLookYou", look)
+				if ns.RefreshOptions then ns.RefreshOptions() end
+				r:Sleep(0.2)
+				local button = ns.rangePlaceRows and ns.rangePlaceRows.You and ns.rangePlaceRows.You.look
+				r:Verdict(button ~= nil and button.pic:IsVisible() and button.pic:GetTexture() ~= nil,
+					("the closed button's %s icon shown (%s)"):format(look, tostring(button and button.pic:GetTexture())))
+				r:Shot(("Under you's button, closed: the small %s icon"):format(look))
+			end
+			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then HideUIPanel(_G.SettingsPanel) end
+			r:Sleep(0.5)
+			-- (b) The ripple on your character, the Test held 2 steps out, slowed 4
+			-- times so a shot lands with all three rings up. No target needed.
+			RL.SlowOneShots(4)
+			ns.RangeLooksRefresh()
+			RL.Test(true, 2)
+			local most, order, blank = 0, true, false
+			local watcher = CreateFrame("Frame")
+			watcher:SetScript("OnUpdate", function()
+				local rings, lit = RL.frames.ringsYou, 0
+				for i, t in ipairs(rings) do
+					if t:GetAlpha() > 0.02 then
+						lit = lit + 1
+						if not t:GetTexture() then blank = true end
+						if i > 1 and rings[i - 1]:GetAlpha() > 0.02 and t:GetWidth() >= rings[i - 1]:GetWidth() then order = false end
+					end
+				end
+				most = math.max(most, lit)
+			end)
+			r:Sleep(1.2)
+			r:Shot("the new ripple under you, slowed 4x: early to mid")
+			r:Sleep(1)
+			r:Shot("the new ripple under you, slowed 4x: later")
+			r:Sleep(1)
+			watcher:SetScript("OnUpdate", nil)
+			RL.Test(false)
+			RL.SlowOneShots(1)
+			r:Verdict(most == 3 and order and not blank,
+				("the ripple: three rings up at once (%d), each inside the last %s, its art loaded %s"):format(most,
+				tostring(order), tostring(not blank)))
 		end },
 		{ key = "rangelooks", title = "the looks: menu tabs, then each group on a mob", run = function(r)
 			local RL, RH = ns.RangeLooks, ns.RangeHint

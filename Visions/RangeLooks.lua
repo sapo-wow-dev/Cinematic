@@ -237,7 +237,10 @@ local STYLE = {
 	-- as you come into range, back top down as you leave. Line: the art's
 	-- weight. Its Fade: each row's fall.)
 	Reticle = { nil, { Size = 1, Spacing = 12, Most = 2, Rise = 26, Line = "normal" } },
-	RippleYou = { nil, { Size = 200, Line = "bold", Length = 0.9, Rings = 1 } },
+	-- (2026-12-12, the user: "this ripple looks a bit cheap": thin glowing
+	-- rings spreading, three to a ripple, not one gold-rimmed bold one. Size:
+	-- the width a ring grows to; Length: all of its rings, first to last.)
+	RippleYou = { nil, { Size = 200, Line = "normal", Length = 1.4, Rings = 3 } },
 	-- (March: a trail of the game's arrows pointing ahead, one going per step
 	-- that reaches, a wave running forward through them while out of range.
 	-- Art: "tutorial", "cursor" (white when tinted), "waypoint", "pageup" or
@@ -371,7 +374,7 @@ end
 -- steps (eased per look, by its own Fade), the most there are, and what's
 -- left of each one-shot.
 -- ---------------------------------------------------------------------------
-local RIPPLE_TIME, FLASH_TIME = 0.9, 0.8 -- (their Lengths to start with)
+local RIPPLE_TIME, FLASH_TIME = 1.4, 0.8 -- (their Lengths to start with)
 local oneShotScale = 1 -- (the kit test slows the ripples and flash so a paced shot catches them)
 -- (reticle: what's left of the reticle's lock as you come into range;
 -- has / shownK: a live enemy targeted, and the reticle's whole fade toward
@@ -642,8 +645,10 @@ local function MakeRig(spec)
 		rig.pips[i] = t
 	end
 	rig.ringYou = {}
-	for i = 1, 2 do
+	for i = 1, 3 do
+		-- (Its "rim": the line's white heart, lit over the tinted glow.)
 		local t = Pair(you:CreateTexture(nil, "ARTWORK"))
+		t.rim:SetBlendMode("ADD")
 		t:SetPoint("CENTER", you, "CENTER", 0, -6)
 		t:SetAlpha(0)
 		rig.ringYou[i] = t
@@ -793,24 +798,39 @@ local function PlacePlate(rig, bar, box)
 	for i = 1, 4 do rig.corners[i]:ClearAllPoints() end
 end
 
--- A ripple's rings: grow to its Size over its Length, one ring or two.
-local function DrawRipple(rings, left, length, id, start, alpha, r, g, b, flat)
-	local count = Num(id, "Rings", 1, 2)
-	local line = RING[S(id, "Line")] or RING.bold
-	for i, t in ipairs(rings) do
-		local delay = (i - 1) * 0.25 * length
-		local p = left > 0 and (1 - (left + delay) / length) or 1
+-- A ripple's rings, one after the other: each spreads fast, then slows to
+-- its Size as it fades, the last done as the Length is. (The art lies flat
+-- already, its ring 0.8 of its width, the rest its glow.)
+local DrawRipple
+do
+-- (from: the share of its Size a ring starts at, round your feet; lag: each
+-- ring's start after the one before, a share of one ring's time.)
+local WAVE = { thin = Art("wave_thin"), normal = Art("wave_normal"), bold = Art("wave_bold") }
+local RIPPLE = { from = 0.35, lag = 0.25, art = 0.8, flat = 0.36 }
+function DrawRipple(rings, left, length, id, alpha, r, g, b)
+	local count = Num(id, "Rings", 1, 3)
+	local line = WAVE[S(id, "Line")] or WAVE.normal
+	local full, opacity = Num(id, "Size", 20) / RIPPLE.art, alpha * Num(id, "Alpha", 0, 1)
+	-- (gone: how far into the ripple, in one ring's time.)
+	local gone = (1 - left / length) * (1 + (count - 1) * RIPPLE.lag)
+	for i = 1, #rings do
+		local t = rings[i]
+		local p = gone - (i - 1) * RIPPLE.lag
 		if i <= count and left > 0 and p >= 0 and p < 1 then
-			t:SetTexture(line)
-			local w = start + p * Num(id, "Size", 20)
-			t:SetSize(w, w * flat)
+			if t.waveLine ~= line then -- (set only as its Line changes, not each frame)
+				t.waveLine = line
+				t:SetTexture(line)
+			end
+			local w = full * (1 - (1 - RIPPLE.from) * (1 - p) * (1 - p))
+			t:SetSize(w, w * RIPPLE.flat)
 			t:SetVertexColor(r, g, b)
 			-- (In over its first 8%: it popped in at full, Range Vision lab 2026-12-11.)
-			t:SetAlpha(math.min(1, p / 0.08) * (1 - p) * alpha * Num(id, "Alpha", 0, 1))
+			t:SetAlpha(math.min(1, p / 0.08) * (1 - p) * opacity)
 		else
 			t:SetAlpha(0)
 		end
 	end
+end
 end
 
 -- Plays group while on, stops it (back where it started) when not.
@@ -1221,7 +1241,7 @@ function DrawYou(rig, st, want, alpha, r, g, b)
 	end
 	if st.rippleYou > 0 and want("rangeLookRippleYou") then
 		local rr, rg, rb = LookColor("RippleYou", r, g, b)
-		DrawRipple(rig.ringYou, st.rippleYou, st.rippleYouLen, "RippleYou", 40, alpha, rr, rg, rb, 0.32)
+		DrawRipple(rig.ringYou, st.rippleYou, st.rippleYouLen, "RippleYou", alpha, rr, rg, rb)
 		rig.ringYouLit = true
 	elseif rig.ringYouLit then
 		rig.ringYouLit = false
@@ -2948,6 +2968,178 @@ function ns.RangeLookPreview(parent, width, look)
 	stage.rig = pr
 	return stage
 end
+
+-- ---------------------------------------------------------------------------
+-- The Look picker's pictures (2026-12-12, the user: "some of the under you
+-- icons for range vision look a little cheap": one 20 px piece each, the
+-- reticle half its top row squeezed square). Under you's and Nameplate's
+-- looks as a small still scene, laid out as the look is in game.
+-- ns.MakeRangeLookScene(parent): a frame, 64 x 36; scene:Draw(look, art)
+-- draws it (look: its list's value; art: its saved art, or the spell's icon
+-- for "spell") and says whether there was anything to draw.
+-- Cost: textures made as a scene first needs them and kept; drawn again only
+-- when its look or art changed; nothing per frame.
+-- ---------------------------------------------------------------------------
+-- (A function of its own, run once: the module's is at Lua's 200 locals.)
+(function()
+local GOLD = { 1, 0.82, 0 }
+local SIGNS = { { -1, 1 }, { 1, 1 }, { -1, -1 }, { 1, -1 } } -- (corners: across, up)
+-- The scene's next texture, ours (two layers: a core and its rim) or the
+-- game's (plain), each kind its own kept list.
+local function Next(scene, ours)
+	local list = ours and scene.ours or scene.game
+	local n = list.used + 1
+	list.used = n
+	local t = list[n]
+	if not t then
+		t = scene:CreateTexture(nil, "ARTWORK")
+		if ours then t = Pair(t) end
+		list[n] = t
+	end
+	if not ours then t:SetDrawLayer("ARTWORK") end -- (Bar's are behind)
+	t:ClearAllPoints()
+	t:SetTexCoord(0, 1, 0, 1)
+	t:Show()
+	return t
+end
+local function Ours(scene, name, w, h, x, y, alpha, l, r, top, bottom)
+	local t = Next(scene, true)
+	t:SetTexture(Art(name))
+	if l then t:SetTexCoord(l, r, top, bottom) end
+	t:SetSize(w, h)
+	t:SetPoint("CENTER", scene, "CENTER", x, y)
+	t:SetVertexColor(GOLD[1], GOLD[2], GOLD[3])
+	t:SetAlpha(alpha or 1)
+	return t
+end
+-- (px: its longest side, its own proportions kept; flat: squashed as Halo's.
+-- fx, fy: -1 flips it across, up and down.)
+local function Game(scene, art, px, x, y, alpha, flat, fx, fy)
+	local t = Next(scene, false)
+	YouArt.Paint(t, art)
+	if fx == -1 or fy == -1 then
+		local l, r, top, bottom = art.l, art.r, art.t, art.b
+		if fx == -1 then l, r = r, l end
+		if fy == -1 then top, bottom = bottom, top end
+		t:SetTexCoord(l, r, top, bottom)
+	end
+	local w, h = math.max(1, art.w), math.max(1, art.h)
+	if art.up then w, h = h, w end
+	if flat then w, h = 1, flat end
+	local s = px / math.max(w, h)
+	t:SetSize(w * s, h * s)
+	t:SetPoint("CENTER", scene, "CENTER", x, y)
+	t:SetVertexColor(1, 1, 1)
+	t:SetAlpha(alpha or 1)
+	return t
+end
+-- (A plate's bar, for the looks round one.)
+local function Bar(scene, w, y)
+	for i = 1, 2 do
+		local t = Next(scene, false)
+		t:SetBlendMode("BLEND")
+		t:SetDrawLayer(i == 1 and "BACKGROUND" or "BORDER")
+		t:SetTexture("Interface\\Buttons\\WHITE8X8")
+		t:SetVertexColor(i == 1 and 0 or 0.77, i == 1 and 0 or 0.16, i == 1 and 0 or 0.16)
+		t:SetAlpha(1)
+		t:SetSize(i == 1 and w + 2 or w, i == 1 and 8 or 6)
+		t:SetPoint("CENTER", scene, "CENTER", 0, y)
+	end
+end
+-- (March's arrows, px: by how much of its art each one fills. The tutorial
+-- chevron is a thin band in a 64 px square: at 14 px it was a speck, run qa519.)
+local MARCH_PX = { tutorial = 22, cursor = 18, waypoint = 14, pageup = 15, target = 12 }
+local DRAW = {
+	["trail:dots"] = function(scene)
+		for i = 1, 3 do Ours(scene, "dot_normal", 37 - 4 * i, 37 - 4 * i, 0, -23 + 12 * i, 1.3 - 0.3 * i) end
+	end,
+	["trail:chevrons"] = function(scene)
+		for i = 1, 3 do Ours(scene, "chevron_normal", 26, 26, 0, -21 + 10 * i, 1.3 - 0.3 * i, 0, 1, 1, 0) end
+	end,
+	reticle = function(scene)
+		Ours(scene, "reticlehook_bold", 32, 8, -16, 9)
+		Ours(scene, "reticlehook_bold", 32, 8, 16, 9, 1, 1, 0, 0, 1)
+		Ours(scene, "reticledot_bold", 9, 9, 0, 10)
+		Ours(scene, "reticlerow1_bold", 64, 8, 0, 0)
+		Ours(scene, "reticlerow2_bold", 64, 8, 0, -10)
+	end,
+	ripple = function(scene)
+		for i = 1, 3 do
+			local w = 22 + 18 * i
+			Ours(scene, "wave_bold", w, w * 0.4, 0, 0, 1.25 - 0.25 * i)
+		end
+	end,
+	march = function(scene, art)
+		local px = MARCH_PX[art] or 14
+		art = GameArt(art) or GameArt("tutorial")
+		if not art then return false end
+		for i = 1, 3 do Game(scene, art, px, 0, -22 + 11 * i, 1.3 - 0.3 * i) end
+	end,
+	halo = function(scene, art)
+		art = GameArt(art) or GameArt("select")
+		if not art then return false end
+		Game(scene, art, 62, 0, 0, 1, 0.45)
+	end,
+	spell = function(scene, icon)
+		local t = Next(scene, false)
+		t:SetTexture(icon)
+		t:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+		t:SetVertexColor(1, 1, 1)
+		t:SetAlpha(1)
+		t:SetBlendMode("BLEND")
+		t:SetSize(32, 32)
+		t:SetPoint("CENTER", scene, "CENTER", 0, 0)
+	end,
+	brackets = function(scene, name)
+		local art = name ~= "ours" and GameArt(name) or nil
+		Bar(scene, 38, 0)
+		for _, sign in ipairs(SIGNS) do
+			local sx, sy = sign[1], sign[2]
+			if art then
+				-- (Flipped from the corner its art is; tinted where the look tints it.)
+				local t = Game(scene, art, 12, sx * 22, sy * 8, 1, nil, sx == 1 and -1 or 1, sy == -1 and -1 or 1)
+				if not art.own then t:SetVertexColor(GOLD[1], GOLD[2], GOLD[3]) end
+			else
+				Ours(scene, "corner_bold", 12, 12, sx * 22, sy * 8, 1, sx == 1 and 1 or 0, sx == 1 and 0 or 1,
+					sy == 1 and 0 or 1, sy == 1 and 1 or 0)
+			end
+		end
+	end,
+	arrows = function(scene, name)
+		local art = GameArt(name) or GameArt("arrows") or GameArt("pointers")
+		if not art then return false end
+		Bar(scene, 24, 0)
+		local px = 18 * (art.scale or 1)
+		Game(scene, art, px, -23, 0)
+		Game(scene, art, px, 23, 0, 1, nil, -1)
+	end,
+	beacon = function(scene, name)
+		local art = GameArt(name) or GameArt("ring")
+		if not art then return false end
+		Bar(scene, 38, -13)
+		Game(scene, art, 20, 0, 5)
+	end,
+}
+local function DrawScene(self, look, art)
+	if self.look == look and self.art == art then return self.drew end
+	self.look, self.art = look, art
+	self.ours.used, self.game.used = 0, 0
+	local draw = DRAW[look]
+	self.drew = draw ~= nil and draw(self, art) ~= false
+	for i = self.ours.used + 1, #self.ours do self.ours[i]:Hide() end
+	for i = self.game.used + 1, #self.game do
+		self.game[i]:Hide()
+	end
+	return self.drew
+end
+function ns.MakeRangeLookScene(parent)
+	local scene = CreateFrame("Frame", nil, parent)
+	scene:SetSize(64, 36)
+	scene.ours, scene.game = { used = 0 }, { used = 0 }
+	scene.Draw = DrawScene
+	return scene
+end
+end)()
 
 -- ---------------------------------------------------------------------------
 -- Range Vision's page preview (its main tab's top, on HealVisionFrames.lua's

@@ -20624,32 +20624,58 @@ function PageMakers.CreateRangeHintPanel()
 			if type(name) ~= "string" and GetSpellInfo then name = GetSpellInfo(id) end
 			return type(name) == "string" and name or nil
 		end
-		-- Each look's picture: its own art (RangeHint.lua's two-layer marks, the
+		-- Each look's small picture (the pickers', the swatches'; Under you's and
+		-- Nameplate's tiles draw the look as it is in game: RangeLooks.lua's
+		-- ns.MakeRangeLookScene): its own art (RangeHint.lua's two-layer marks, the
 		-- game's art the looks draw), the spell's icon for Spell icon; the edge,
 		-- camera and click looks, drawn by code, a game icon standing in. None
 		-- and Self highlight's parts: words only.
 		local ICON = "Interface\\Icons\\"
-		local OUR_ART = { ["trail:dots"] = "dot_normal", ["trail:chevrons"] = "chevron_normal",
-			reticle = "reticlehook_normal", ripple = "ring_thin" }
+		-- (ours: its name, then the part of its texture that holds the shape, up
+		-- and down the picture: the empty room round it left out.)
+		local OUR_ART = { ["trail:dots"] = { "dot_normal", 0.3, 0.7, 0.3, 0.7 },
+			["trail:chevrons"] = { "chevron_normal", 0.06, 0.94, 0.95, 0.07 }, -- (pointing up, as it shows)
+			reticle = { "reticleicon", 0, 1, 0, 1 }, ripple = { "rippleicon", 0, 1, 0, 1 },
+			brackets = { "corner_normal", 0, 1, 0, 1 } }
 		local STAND_IN = { vignette = ICON .. "Spell_Shadow_Twilight", letterbox = ICON .. "INV_Misc_Spyglass_03",
 			breathe = ICON .. "Ability_Hunter_EagleEye", lean = ICON .. "Ability_Rogue_Sprint",
 			tracer = ns.HELP_DISC:gsub("HelpDisc$", "WindGuide\\Beam"), bolt = ICON .. "Spell_Nature_Lightning",
 			lightning = ICON .. "Spell_Nature_ChainLightning" }
+		-- (tex.box: the square it's drawn in, px: the game's art keeps its own
+		-- proportions inside it, Halo's ring lies flat as in game.)
 		local function SetPic(tex, item, place)
 			local look, art = item.look, item.art
+			local box = tex.box
+			tex:SetSize(box, box)
 			tex:SetTexCoord(0, 1, 0, 1)
 			tex:SetVertexColor(1, 1, 1)
-			local ours = OUR_ART[look] or (look == "brackets" and art == "ours" and "corner_normal")
+			tex:SetBlendMode("BLEND")
+			local ours = OUR_ART[look]
+			if look == "brackets" and art ~= "ours" then ours = nil end
 			local game = not ours and art and ns.RangeLookGameArt and ns.RangeLookGameArt(art)
 			if look == "spell" then
 				tex:SetTexture(SpellIcon(ns.RangeHintChosenSpell and ns.RangeHintChosenSpell(place)) or ICON .. "INV_Misc_QuestionMark")
 				tex:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 			elseif ours and ns.RangeArtPath then
-				tex:SetTexture(ns.RangeArtPath(ours))
+				tex:SetTexture(ns.RangeArtPath(ours[1]))
+				tex:SetTexCoord(ours[2], ours[3], ours[4], ours[5])
 				tex:SetVertexColor(1, 0.82, 0) -- (the core drawn white, tinted; its rim its own gold)
 			elseif game then
 				tex:SetTexture(game.sheet)
-				tex:SetTexCoord(game.l, game.r, game.t, game.b)
+				-- (As the look draws it: art on a black ground added, not a black
+				-- box; the brackets' white corner tinted. Run qa519's shots.)
+				tex:SetBlendMode(game.blend or "BLEND")
+				if look == "brackets" and not game.own then tex:SetVertexColor(1, 0.82, 0) end
+				local w, h = math.max(1, game.w), math.max(1, game.h)
+				if game.up then -- (its art points right: turned up, as the look draws it)
+					w, h = h, w
+					tex:SetTexCoord(game.r, game.t, game.l, game.t, game.r, game.b, game.l, game.b)
+				else
+					tex:SetTexCoord(game.l, game.r, game.t, game.b)
+				end
+				if look == "halo" then w, h = 1, 0.5 end
+				local fit = box / math.max(w, h)
+				tex:SetSize(w * fit, h * fit)
 			elseif STAND_IN[look] then
 				tex:SetTexture(STAND_IN[look])
 				if look ~= "tracer" then tex:SetTexCoord(0.07, 0.93, 0.07, 0.93) end
@@ -20887,8 +20913,9 @@ function PageMakers.CreateRangeHintPanel()
 			local b = BoxButton(alerts, w, ROW_H, "GameFontHighlightSmall")
 			b:SetPoint("LEFT", nameOf[place], "LEFT", x, 0)
 			local pic = b:CreateTexture(nil, "ARTWORK")
+			pic.box = 18
 			pic:SetSize(18, 18)
-			pic:SetPoint("LEFT", b, "LEFT", 6, 0)
+			pic:SetPoint("CENTER", b, "LEFT", 15, 0)
 			if ns.RangeArtPair then ns.RangeArtPair(pic) end
 			b.pic = pic
 			local arrow = b:CreateTexture(nil, "ARTWORK")
@@ -21115,7 +21142,9 @@ function PageMakers.CreateRangeHintPanel()
 		-- them once picked), its spell icons, its four When buttons.
 		-- (150: the editor's tiles' width, Menu Lab's deDE "Zielerfassungsklammern"
 		-- and "Kinobalken-Stauchung" cut at 126.)
-		local TILE_W, TILE_H, PER_ROW = 150, 48, 4
+		local TILE_W, PER_ROW = 150, 4
+		-- (The places whose tiles show the look as it is in game, 64 x 36.)
+		local SCENES = { You = true, Plate = true }
 		-- (38 px icons: "Melee" ran past a 32 px one onto the next, run q449a's shots.)
 		local SPELL, PER_STRIP = 42, 10
 		local SWATCH, PILL = 32, 108
@@ -21147,15 +21176,25 @@ function PageMakers.CreateRangeHintPanel()
 			if part == "look" then
 				local items = TILE_LISTS[place]
 				local tiles = {}
+				local scenes = SCENES[place] and ns.MakeRangeLookScene
+				local TILE_H = scenes and 68 or 48
 				for n, item in ipairs(items) do
 					local tile = BoxButton(pane, TILE_W - 6, TILE_H, "GameFontHighlightSmall")
 					tile:SetPoint("TOPLEFT", pane, "TOPLEFT", ((n - 1) % PER_ROW) * TILE_W,
 						-math.floor((n - 1) / PER_ROW) * (TILE_H + 6))
-					local pic = tile:CreateTexture(nil, "ARTWORK")
-					pic:SetSize(20, 20)
-					pic:SetPoint("TOP", tile, "TOP", 0, -4)
-					if ns.RangeArtPair then ns.RangeArtPair(pic) end
-					tile.pic = pic
+					local pic, scene
+					if scenes then
+						scene = ns.MakeRangeLookScene(tile)
+						scene:SetPoint("TOP", tile, "TOP", 0, -5)
+						tile.scene = scene
+					else
+						pic = tile:CreateTexture(nil, "ARTWORK")
+						pic.box = 20
+						pic:SetSize(20, 20)
+						pic:SetPoint("CENTER", tile, "TOP", 0, -14)
+						if ns.RangeArtPair then ns.RangeArtPair(pic) end
+						tile.pic = pic
+					end
 					-- (Two lines under the picture: longer words in other languages
 					-- cut on one, Menu Lab.)
 					tile.words:SetWidth(TILE_W - 14)
@@ -21169,8 +21208,17 @@ function PageMakers.CreateRangeHintPanel()
 					local drawn = ARTS[item.look] and { look = item.look } or item
 					local function Draw()
 						if drawn ~= item then drawn.art = SavedArt(item.look) end
-						local shown = SetPic(pic, drawn, place)
-						pic:SetShown(shown)
+						local shown
+						if scene then
+							local art = drawn.art
+							if item.look == "spell" then
+								art = SpellIcon(ns.RangeHintChosenSpell and ns.RangeHintChosenSpell(place)) or ICON .. "INV_Misc_QuestionMark"
+							end
+							shown = scene:Draw(item.look, art)
+						else
+							shown = SetPic(pic, drawn, place)
+							pic:SetShown(shown)
+						end
 						tile.words:ClearAllPoints()
 						if shown then
 							tile.words:SetPoint("BOTTOM", tile, "BOTTOM", 0, 3)
@@ -21219,6 +21267,7 @@ function PageMakers.CreateRangeHintPanel()
 							local swatch = BoxButton(strip, SWATCH, SWATCH, "GameFontHighlightSmall")
 							swatch:SetPoint("TOPLEFT", strip, "TOPLEFT", (n - 1) * (SWATCH + 4), 0)
 							local spic = swatch:CreateTexture(nil, "ARTWORK")
+							spic.box = 22
 							spic:SetSize(22, 22)
 							spic:SetPoint("CENTER", swatch, "CENTER", 0, 0)
 							if ns.RangeArtPair then ns.RangeArtPair(spic) end

@@ -65,7 +65,7 @@ local function Ripple(id, where)
 		Group("Look", Common(id),
 			R.Slider(p .. "Size", L["Size"], 60, 400, 10, "px", { tip = L["How wide it grows."] }),
 			R.Choice(p .. "Line", L["Line"], RING_LINES, { tip = L["How thick its ring is."] }),
-			R.Slider(p .. "Rings", L["Rings"], 1, 2, 1, nil, { tip = L["One ring, or two one after the other."] })),
+			R.Slider(p .. "Rings", L["Rings"], 1, 3, 1, nil, { tip = L["How many rings, one after the other."] })),
 		R.Group("Motion", Length(id)),
 	}, where
 end

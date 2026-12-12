@@ -1340,6 +1340,28 @@ if ripple and ripple.Seek then
 	-- half a second in, three steps out.)
 	ripple:Seek(0.5)
 	Check(A(ripple.rig.ringYou[1]) > 0.1, ("Seek 0.5 (three steps out): a ring pulsing (%.2f)"):format(A(ripple.rig.ringYou[1])))
+	-- (2026-12-12, thin rings one after the other: three, each inside the one
+	-- before it, the widest never past its Size (its art: the ring 0.8 of it).)
+	do
+		local rings, size = ripple.rig.ringYou, ns.DEFAULTS.rangeLookRippleYouSize
+		local lit, inOrder, widest = 0, true, 0
+		for _, t in ipairs(rings) do t.SetSize = function(self, w) self._w = w end end
+		for _, at in ipairs({ 0.5, 0.7, 0.9, 1.1, 1.3 }) do
+			ripple:Seek(at)
+			local now = 0
+			for i, t in ipairs(rings) do
+				if A(t) > 0.01 then
+					now = now + 1
+					widest = math.max(widest, t._w or 0)
+					if i > 1 and A(rings[i - 1]) > 0.01 and (t._w or 0) >= (rings[i - 1]._w or 0) then inOrder = false end
+				end
+			end
+			lit = math.max(lit, now)
+		end
+		Check(#rings == 3 and lit == 3 and inOrder and widest > 0 and widest <= size / 0.8 + 0.01,
+			("the ripple: three rings at once, each inside the last, none past its Size (%d lit, widest %.0f of %.0f)"):format(
+			lit, widest * 0.8, size))
+	end
 	ripple:Seek(ripple.walkIn + 0.3)
 	Check(A(ripple.rig.ringYou[1]) > 0.3, "Seek just in range: the ripple playing (" .. A(ripple.rig.ringYou[1]) .. ")")
 	-- (Run q4cd5: Seek ran on to 1.5 s whatever t was, past the click line's
@@ -1489,27 +1511,31 @@ do
 	Target(true)
 	Live(0.3)
 	Check(RL.State().rippleYou > 0 and A(F.ringYou) > 0.1, ("two steps out: a ring under you (%.2f)"):format(A(F.ringYou)))
-	Live(0.8) -- (1.1 s: the ring (0.9 s) over, in its gap)
+	Live(1.3) -- (1.6 s: the ripple (1.4 s) over, in its gap)
 	local s3 = RL.State()
 	Check(s3.rippleYou == 0 and s3.pulseIn > 0 and not s3.watching and s3.pulseAt ~= nil and #timers >= 1,
 		("between rings: resting, the next ring in %.2f s, a timer set (%d)"):format(s3.pulseIn, #timers))
-	Live(4.5)
+	Live(6)
 	local gaps2 = {}
 	for i = 2, #starts do gaps2[#gaps2 + 1] = starts[i] - starts[i - 1] end
 	Check(#starts >= 4 and restedInGap, ("out of range: rings keep pulsing, resting between (%d rings)"):format(#starts))
 	local okGap = #gaps2 > 0
-	for _, g in ipairs(gaps2) do if math.abs(g - 1.4) > 0.12 then okGap = false end end
-	Check(okGap, ("two steps out: a ring each 1.4 s (its 0.9 s, then 0.25 s a step) (%s)"):format(
+	for _, g in ipairs(gaps2) do if math.abs(g - 1.9) > 0.12 then okGap = false end end
+	Check(okGap, ("two steps out: a ripple each 1.9 s (its 1.4 s, then 0.25 s a step) (%s)"):format(
 		table.concat((function() local o = {} for i, g in ipairs(gaps2) do o[i] = ("%.2f"):format(g) end return o end)(), ", ")))
 	-- One step out: the gap shorter.
 	answer[133] = true
-	Live(1.6)
+	Live(2.1)
 	wipe(starts)
-	Live(4)
+	Live(5.5)
 	local okOne = #starts >= 3
-	for i = 2, #starts do if math.abs(starts[i] - starts[i - 1] - 1.15) > 0.12 then okOne = false end end
-	Check(okOne, ("one step out: closer, a ring each 1.15 s (%d rings)"):format(#starts))
-	-- Into range: one more ring at once, then none.
+	for i = 2, #starts do if math.abs(starts[i] - starts[i - 1] - 1.65) > 0.12 then okOne = false end end
+	Check(okOne, ("one step out: closer, a ripple each 1.65 s (%d ripples)"):format(#starts))
+	-- Into range (from the gap between two): one more ripple at once, then none.
+	for _ = 1, 60 do
+		if RL.State().rippleYou == 0 and RL.State().pulseIn > 0.1 then break end
+		Live(0.05)
+	end
 	wipe(starts)
 	answer[116] = true
 	Live(0.3)
@@ -1714,6 +1740,7 @@ do
 		Fine(0.5)
 		return kb
 	end
+	Walk() -- (once first: a kept table growing to its size the first time isn't the drawing's)
 	local kb = Walk()
 	local asked, others = 0, {}
 	for id, n in pairs(asks) do
@@ -1806,6 +1833,11 @@ do
 		"Self highlight's list: the game's parts, each mix its own (" .. got .. ")")
 	-- Its tiles: Circle and icon switches it on with those parts; None off, parts kept.
 	-- (The popup's tiles made on its first open, since 2026-12-11's pickers.)
+	-- (Atlases with a size, as the game's: the look scenes keep its proportions.)
+	C_Texture.GetAtlasInfo = function(atlas) -- luacheck: ignore 122
+		return { file = 1000 + #atlas, leftTexCoord = 0.1, rightTexCoord = 0.3, topTexCoord = 0.5, bottomTexCoord = 0.7,
+			width = 40, height = 60 }
+	end
 	Check(ns.rangePlaceOpen ~= nil and ns.rangePlaceOpen("Self", "look") ~= nil, "Self highlight's Look picker opens its popup")
 	local tiles = ns.rangePlaceTiles or {}
 	local function SelfTile(text)
@@ -1852,6 +1884,44 @@ do
 	Check(ns.db.rangeLookPlate == "arrows" and ns.db.rangeLookArrowsArt == "pointers" and not pop:IsShown(),
 		("the Pointers swatch: its art Pointers, the popup closed (%s, %s)"):format(tostring(ns.db.rangeLookPlate),
 		tostring(ns.db.rangeLookArrowsArt)))
+	-- Under you's and Nameplate's tiles: each look a scene (2026-12-12, the
+	-- user: "a little cheap": one 20 px piece, the reticle half its top row).
+	-- How many pieces each draws, and only what's drawn shown.
+	local PIECES = { You = { spell = { 0, 1 }, ["trail:dots"] = { 3, 0 }, ["trail:chevrons"] = { 3, 0 }, reticle = { 5, 0 },
+		ripple = { 3, 0 }, march = { 0, 3 }, halo = { 0, 1 } },
+		Plate = { brackets = { 4, 2 }, arrows = { 0, 4 }, beacon = { 0, 3 } } }
+	ns.db.rangeLookBracketsArt = "ours"
+	for place, wants in pairs(PIECES) do
+		ns.rangePlaceOpen(place, "look")
+		ns.rangePlaceClose()
+		local wrong, seen = {}, 0
+		for _, t in ipairs(tiles[place] or {}) do
+			local want = wants[t.lookValue]
+			if want then
+				seen = seen + 1
+				local s = t.scene
+				if not (s and s.drew and s.ours.used == want[1] and s.game.used == want[2]) then
+					wrong[#wrong + 1] = ("%s %s/%s"):format(t.lookValue, tostring(s and s.ours.used), tostring(s and s.game.used))
+				end
+			elseif t.scene and t.scene.drew then
+				wrong[#wrong + 1] = tostring(t.lookValue) .. " drew something"
+			end
+		end
+		local count = 0
+		for _ in pairs(wants) do count = count + 1 end
+		Check(seen == count and #wrong == 0, ("%s's tiles: each look its whole scene (%d of %d; %s)"):format(place, seen, count,
+			table.concat(wrong, ", ")))
+	end
+	-- Brackets: ours, then the game's corners and back: the other kind's put away.
+	do
+		local scene = ns.MakeRangeLookScene(UIParent)
+		scene:Draw("brackets", "ours")
+		local a = scene.ours.used
+		scene:Draw("brackets", "bold")
+		local b, c = scene.ours.used, scene.game.used
+		Check(a == 4 and b == 0 and c == 6, ("Brackets' art changed: its corners swapped (%d, then %d and %d)"):format(a, b, c))
+		Check(scene:Draw("none") == false and scene.game.used == 0, "None: nothing drawn")
+	end
 	-- The same picker clicked twice: open, then closed.
 	Click(rows.Plate.look)
 	local opened = pop:IsShown()

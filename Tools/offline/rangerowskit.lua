@@ -125,6 +125,11 @@ end
 -- (Since 2026-12-11's pickers: each row's pickers, and their popups' tiles,
 -- swatches, spell icons and When buttons, made on a popup's first open: each
 -- opened once here first, then closed.)
+-- (An atlas with a size, as the game's: the look scenes keep its proportions.)
+C_Texture.GetAtlasInfo = function(atlas) -- luacheck: ignore 122
+	return { file = 1000 + #atlas, leftTexCoord = 0.1, rightTexCoord = 0.3, topTexCoord = 0.5, bottomTexCoord = 0.7,
+		width = 40, height = 60 }
+end
 ns.db.handleRangeHint = true
 for _, place in ipairs(ns.RANGE_PLACES or {}) do
 	for _, part in ipairs({ "look", "range", "when" }) do

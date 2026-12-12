@@ -83,16 +83,20 @@ mark: a=0.000
 == ripple @ two steps out
 camera: zoom 10.00, lean 0 0.7 0.3
 mark: a=0.000
+ringYou2: tex=RangeArt_wave_normal_core color=0.940 0.540 0.310 nil w=241.243 h=86.847 a=0.232 at=CENTER>?:CENTER 0.000,-6.000
+ringYou2Rim: tex=RangeArt_wave_normal_rim blend=ADD a=0.232 at=all>?
+ringYou3: tex=RangeArt_wave_normal_core color=0.940 0.540 0.310 nil w=212.225 h=76.401 a=0.482 at=CENTER>?:CENTER 0.000,-6.000
+ringYou3Rim: tex=RangeArt_wave_normal_rim blend=ADD a=0.482 at=all>?
 == ripple @ one step out
 camera: zoom 10.00, lean 0 0.7 0.3
 mark: a=0.000
-ringYou1: tex=RangeArt_ring_bold_core color=0.940 0.540 0.310 nil w=173.333 h=55.467 a=0.333 at=CENTER>?:CENTER 0.000,-6.000
-ringYou1Rim: tex=RangeArt_ring_bold_rim a=0.333 at=all>?
+ringYou1: tex=RangeArt_wave_normal_core color=0.940 0.540 0.310 nil w=104.444 h=37.600 a=0.634 at=CENTER>?:CENTER 0.000,-6.000
+ringYou1Rim: tex=RangeArt_wave_normal_rim blend=ADD a=0.634 at=all>?
 == ripple @ arrive
 camera: zoom 10.00, lean 0 0.7 0.3
 mark: a=0.000
-ringYou1: tex=RangeArt_ring_bold_core color=0.940 0.540 0.310 nil w=206.667 h=66.133 a=0.167 at=CENTER>?:CENTER 0.000,-6.000
-ringYou1Rim: tex=RangeArt_ring_bold_rim a=0.167 at=all>?
+ringYou1: tex=RangeArt_wave_normal_core color=0.940 0.540 0.310 nil w=149.681 h=53.885 a=0.786 at=CENTER>?:CENTER 0.000,-6.000
+ringYou1Rim: tex=RangeArt_wave_normal_rim blend=ADD a=0.786 at=all>?
 == ripple @ in range
 camera: zoom 10.00, lean 0 0.7 0.3
 mark: a=0.000

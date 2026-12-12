@@ -16,10 +16,14 @@ the game's (its minimap arrows and gold rings).
   RangeArt_pill_rim/core.tga          the mark's background, a dark glass pill
   RangeArt_corner_<weight>_rim/core   a bracket's corner (top left; flipped)
   RangeArt_bead_rim/core.tga          the underline's tile (REPEAT, 32 x 32)
+  RangeArt_wave_<weight>_rim/core     the ripple's ring, lying flat, 256 x 64:
+                                      a soft line and its glow (tinted), and
+                                      the line's white heart (no metal)
+  RangeArt_reticleicon, _rippleicon   the two looks as an 18 px menu icon, 64 x 64
 
 128 x 128, the shape where the old RangeMark art had it (same share of the
 texture: sizes in the code still hold).
-Usage: python Media/make_range_art.py Textures [--reticle-only]"""
+Usage: python Media/make_range_art.py Textures [--reticle-only | --wave-only]"""
 import os
 import sys
 
@@ -352,9 +356,80 @@ def reticle_dot(weight):
     return shrink(rim, w, h), shrink(core, w, h)
 
 
+# The ripple's ring (2026-12-12, the user: "this ripple looks a bit cheap": the
+# gold-rimmed bold ring read as a plate). Drawn already lying flat, so its line
+# isn't squashed thin in game at its top and bottom: 0.8 of the texture wide
+# (the rest its glow), worked out at WAVE_W x WAVE_H, as big as it's shown.
+WAVE_WEIGHTS = {"thin": 1.4, "normal": 2.3, "bold": 3.8}  # the line's half width, px
+WAVE_W, WAVE_H = 250.0, 90.0
+
+
+def wave(weight):
+    w, h = 256, 64
+    px, py = grid(w, h)
+    x, y = (px / w - 0.5) * WAVE_W, (py / h - 0.5) * WAVE_H
+    flat = WAVE_H / WAVE_W
+    r = np.maximum(np.hypot(x, y / flat), 1e-3)
+    reach = 0.4 * WAVE_W
+    # (How fast r grows across the screen there: 1 at the sides, 1 / flat at
+    # the top and bottom. d: the distance on screen, not along the ground.)
+    steep = np.hypot(x, y / flat ** 2) / r
+    d = (r - reach) / np.maximum(steep, 1e-3)
+    half = np.hypot(WAVE_WEIGHTS[weight] / np.maximum(steep, 1), 0.8)
+    line = np.exp(-(d / half) ** 2)
+    heart = np.exp(-(d / (half * 0.6)) ** 2) * 0.8
+    # The glow: trailing in behind the line, a little ahead of it.
+    soft = np.where(r < reach, np.exp(-(reach - r) / (reach * 0.17)), np.exp(-(r - reach) / (reach * 0.055))) * 0.5
+    edge = smooth((0.5 - np.maximum(np.abs(px / w - 0.5), np.abs(py / h - 0.5))) / 0.04)  # (none at the texture's edge)
+    white = np.full(px.shape + (3,), 255.0)
+    core = np.dstack((white, np.clip(line * 0.9 + soft * (1 - line), 0, 1) * edge))
+    rim = np.dstack((white, heart * edge))
+    return shrink(rim, w, h), shrink(core, w, h)
+
+
+def reticle_icon():
+    """The reticle as a menu icon: its hooks, dot and two rows, pulled together
+    and thick enough to read at 18 px (its own art is 4 times wider than tall)."""
+    w = h = 64
+    depth = stroke_depth([[(5, 30), (12, 20), (23, 20)], [(59, 30), (52, 20), (41, 20)],
+                          [(15, 36), (49, 36)], [(22, 49), (42, 49)]], 3.6, w, h)
+    px, py = grid(w, h)
+    depth = np.maximum(depth, 5.2 - np.hypot(px - 32, py - 20))
+    rim, core = layers(depth, 1.2)
+    return shrink(rim, w, h), shrink(core, w, h)
+
+
+def ripple_icon():
+    """The ripple as a menu icon: two rings lying flat, the outer one fainter."""
+    w = h = 64
+    px, py = grid(w, h)
+    x, y = px - w / 2, (py - h / 2) / 0.5
+    r = np.maximum(np.hypot(x, y), 1e-3)
+    steep = np.hypot(x, y / 0.5) / r
+    line = np.zeros(px.shape)
+    for reach, half, strength in ((27.0, 2.6, 0.65), (14.0, 2.8, 1.0)):
+        line = np.maximum(line, np.exp(-((r - reach) / np.maximum(steep, 0.2) / half) ** 2) * strength)
+    white = np.full(px.shape + (3,), 255.0)
+    return (shrink(np.dstack((white, line * 0.25)), w, h), shrink(np.dstack((white, line)), w, h))
+
+
+def waves():
+    for weight in WAVE_WEIGHTS:
+        r, c = wave(weight)
+        save(r, f"RangeArt_wave_{weight}_rim")
+        save(c, f"RangeArt_wave_{weight}_core")
+    for name, (r, c) in (("reticleicon", reticle_icon()), ("rippleicon", ripple_icon())):
+        save(r, f"RangeArt_{name}_rim")
+        save(c, f"RangeArt_{name}_core")
+    return 2 * len(WAVE_WEIGHTS) + 4
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
-    count = 0
+    if len(sys.argv) > 2 and sys.argv[2] == "--wave-only":
+        print(f"made {waves()} textures in {OUT}")
+        return
+    count = waves()
     for weight in RETICLE_WEIGHTS:
         for name, (r, c) in (("reticlehook", reticle_hook(weight)), ("reticledot", reticle_dot(weight))):
             save(r, f"RangeArt_{name}_{weight}_rim")
