@@ -329,3 +329,22 @@ Checks: 23 FAIL on 78e86c00, not re-run in full on a29579c7 (only Range Vision, 
 - [finding open] Tools/tests/tooltip-instances.md Q4 and Q5
 - [finding open] translations: release step (58 missing in each of nine languages at 48cd86df, more since)
 - still open, seen again: inert forever, sweep retail (Swing timer), gameplate (274), platematch, findrank, kitbatch8 favstars (both), loadparts, perftest, simbench, simcalibrate, simcoverage, simgarbage, simturn, simturnchurn, other addons (7), touchpoints (792, was 620)
+
+## 2026-12-12 v2.1.55..e6893d10
+Read: 6 parts, +599 -62 shipped lines at 944397b2 (3 agents), then every player file change to the end by hand; the commits + uncommitted (names with Nameplates off, its session still on it)
+Checks: 20 FAIL on 499413ae, not re-run in full on e6893d10: two player edits came after (Frames.lua 0652bc55, a line in Options.lua), both read. On e6893d10: fix cards' matrices 729 runs, 0 FAIL (60 before, below), upgrade check, the tests of those two edits on both clients, luacheck, game and gamepad settings checks all pass. 18 of the 20 were open before
+- [finding fixed f4633932] with nothing faded, the mouse leaving wasn't noticed at once, so the hover stay time started late (735f9a88, never released)
+- [finding fixed 9f55c167] a shared profile with a broken reach or stay time in a Hover Group gave errors
+- [finding fixed 823bbc3b] HealKit's holder added by hand as faded: its target and target's target rows started faded on Balanced. Those two only: focus and tanks were never in that holder
+- [finding fixed c151b891] HealKit's "Ours" tip on Addon Conflicts said its frames are hidden; nothing hides them
+- [finding fixed 40d44a19 8a7bdaa5] fix cards' matrices: the stay time's, HealKit's and soft targeting's meant changes were in no card; three landed cards still had Base: HEAD
+- [finding fixed, uncommitted] names with Nameplates off: would have turned the Names page off for players set up that way, saved profiles and shared codes not covered; names dropped in a fight; a table per group in the gate
+- [flag decided: change nothing for existing players] names with Nameplates off: namesAlone = false for those with Nameplates off and Names on, till they turn the Names page on or press Show names (uncommitted)
+- [flag decided: OK both] tests changed: friendretakematrix's cells (4ff0d999), the 3 far names cells (uncommitted)
+- [flag decided: add] What's new: a stay time for each Hover Group (a09ac722), with the missing Spanish for HealKit and Whisper Messenger
+- [finding open] check switchreload.lua (new, uncommitted, another session's): 148 differences between a switch and a fresh login, leads only; it has no PASS lines so prerelease fails it -> its session
+- [finding open] not checked in game: names with Nameplates off (run q4ea1 waits), the logout put backs, the gamepad UI fix, Blank Slate's put back, HealKit, the four fixes above
+- [finding open] retail and Classic Era saving a setting written at logout: proven on Forever only
+- [finding open] nits: Whisper Messenger's icon can leave a hole in its open window in the death camera or Ultra immersive; a HealKit cooldown icon may flash on first use; a frame of either addon added by hand before keeps its own row, the new one does nothing; EllesmereUI's "Ours" tip has the HealKit tip's fault
+- [finding open] translations: release step (24 missing per language at 944397b2, 23 in Spanish, more since: the names notice and button, HealKit's tip, which the script can't see)
+- still open, seen again: inert forever, sweep retail (Swing timer), gameplate (274), platematch, findrank, kitbatch8 favstars (both), loadparts, panelpagematrix (stopped after 344 s), perftest, simbench, simcalibrate, simcoverage, simgarbage, simturn, simturnchurn, other addons (7), touchpoints (805, was 792)
