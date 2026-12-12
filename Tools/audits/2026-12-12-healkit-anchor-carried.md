@@ -3,7 +3,7 @@ Fix: players who had added HealKit's whole holder (HealKitAnchor) by hand would 
 Found by: checkup 2026-12-12 (the code audit of 418885cb); the user picked it
 Code: Frames.lua: ns.RowsFromHolders, ns.DefaultNewAddons, ns.PruneBuiltInExtras; Support/HealKit.lua
 Clients: both (HealKit itself: WoW Forever only)
-Base: HEAD
+Base: 823bbc3b^
 
 ## Before / after
 - Before: the holder has the party and raid frames in it, which fade with the Party frames and Raid frames rows since 418885cb, so it's dropped from your added frames at login. Its target and target's target frames, in it too, then went by their new rows, which start on Always.
@@ -28,6 +28,11 @@ Test: Tools/offline/healkitanchormatrix.lua retail
 | healkit-anchor | added=fading seen=new installed=yes default=always tick=off | * | target=fades tot=fades focus=up combat=off |
 | healkit-anchor | added=fading seen=new installed=yes default=fades tick=on | * | target=fades tot=fades focus=fades combat=on |
 | healkit-anchor | added=fading seen=first installed=yes tick=off | * | target=fades tot=fades focus=fades combat=off |
+| healkit-anchor | installed=yes | * | * |
+| healkit-anchor | installed=no | * | * |
+
+(The last two: against v2.1.55, which has no HealKit rows at all (418885cb brought them), every cell differs. Against the
+commit before this one only the four above change, and the test pins every cell.)
 
 ## Expectations changed
 | File | Check | Was | Now | OK'd |
