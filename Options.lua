@@ -20387,7 +20387,7 @@ function PageMakers.CreateRangeHintPanel()
 			brackets = L["Lock-on brackets"], arrows = L["Arrows"], beacon = L["Beacon"],
 			vignette = L["Vignette"], letterbox = L["Letterbox squeeze"],
 			breathe = L["Camera breathes"], lean = L["Camera leans"],
-			tracer = L["Tracer"], bolt = L["Bolt"], lightning = L["Lightning"],
+			ring = L["Ring"], tracer = L["Tracer"], bolt = L["Bolt"], lightning = L["Lightning"],
 		}
 		local CHOICE_TIPS = {
 			You = L["What shows under you."],
@@ -20395,10 +20395,7 @@ function PageMakers.CreateRangeHintPanel()
 			Plate = L["What shows on your target's nameplate."],
 			Edge = L["What shows round the screen's edges."],
 			Camera = L["What the camera does."],
-			Click = L["Click a nameplate: a line from your click to you, for a moment. Bolt and Lightning land with a flash."],
-		}
-		local TICK_TEXT = {
-			rangeLookClickRing = { L["Click ring"], L["Click a nameplate: a ring where you clicked, for a moment."] },
+			Click = L["Click a nameplate: a ring where you clicked and a line from it to you, for a moment. Ring: just the ring. Its palette styles both."],
 		}
 		-- Self highlight's row: the game's parts, each mix its own entry. Its
 		-- switch (rangeLookSelfHighlight) and parts (its style keys) set together.
@@ -20428,13 +20425,8 @@ function PageMakers.CreateRangeHintPanel()
 			beacon = { "rangeLookBeaconArt", { { "ring", L["Ring"] }, { "diamond", L["Diamond"] },
 				{ "arrow", L["Arrow"] }, { "circle", L["Circle"] } } },
 		}
-		local CHOICE_OF, TICK_OF = {}, {}
+		local CHOICE_OF = {}
 		for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do CHOICE_OF[ns.RANGE_PLACE_OF_TAB[c.tab]] = c end
-		for _, t in ipairs(ns.RANGE_LOOK_TICKS) do
-			-- (A tick needing a game setting this client lacks: not shown. Self
-			-- highlight's: its row's look, not a tick.)
-			if t.key ~= SELF_KEY and (not t.need or GetCVar(t.need) ~= nil) then TICK_OF[ns.RANGE_PLACE_OF_TAB[t.tab]] = t end
-		end
 		CHOICE_OF.Self = { key = SELF_KEY, list = {} }
 		-- A place's looks, each art its own entry ("arrows|pointers"), made once.
 		local LOOK_LISTS = { Self = SELF_LIST }
@@ -20494,6 +20486,14 @@ function PageMakers.CreateRangeHintPanel()
 			{ value = "out", text = L["While out of range"] }, { value = "in", text = L["While in range"] },
 			{ value = "arrive", text = L["Coming into range"] }, { value = "leave", text = L["Going out of range"] },
 		}
+		-- Click's own (the user, 2026-12-12: "Click needs an option for when"):
+		-- your target's range as you click it.
+		local CLICK_WHEN_LIST = {
+			{ value = "any", text = L["Every click"] },
+			{ value = "out", text = L["Only clicks while your target's out of range"] },
+			{ value = "in", text = L["Only clicks while your target's in range"] },
+		}
+		local function WhenList(place) return place == "Click" and CLICK_WHEN_LIST or WHEN_LIST end
 		-- Each look's style: a palette by the picked row's look and by its tick,
 		-- opening Range Look Style on that look (the user, 2026-12-02: "each
 		-- setting gets its own style page with an easy link"). None picked:
@@ -20503,7 +20503,7 @@ function PageMakers.CreateRangeHintPanel()
 			brackets = "rangeLookBrackets", arrows = "rangeLookArrows", beacon = "rangeLookBeacon",
 			vignette = "rangeLookVignette", letterbox = "rangeLookLetterbox",
 			breathe = "rangeLookBreathe", lean = "rangeLookLean",
-			tracer = "rangeLookClickLine", bolt = "rangeLookClickLine", lightning = "rangeLookClickLine" }
+			ring = "rangeLookClick", tracer = "rangeLookClick", bolt = "rangeLookClick", lightning = "rangeLookClick" }
 		local function LookOf(value)
 			value = tostring(value)
 			if value:sub(1, 6) == "trail:" then return "rangeLookTrail" end
@@ -20635,6 +20635,7 @@ function PageMakers.CreateRangeHintPanel()
 		-- and down the picture: the empty room round it left out.)
 		local OUR_ART = { ["trail:dots"] = { "dot_normal", 0.3, 0.7, 0.3, 0.7 },
 			["trail:chevrons"] = { "chevron_normal", 0.06, 0.94, 0.95, 0.07 }, -- (pointing up, as it shows)
+			ring = { "ring_normal", 0.14, 0.86, 0.14, 0.86 },
 			reticle = { "reticleicon", 0, 1, 0, 1 }, ripple = { "rippleicon", 0, 1, 0, 1 },
 			brackets = { "corner_normal", 0, 1, 0, 1 } }
 		local STAND_IN = { vignette = ICON .. "Spell_Shadow_Twilight", letterbox = ICON .. "INV_Misc_Spyglass_03",
@@ -20685,12 +20686,12 @@ function PageMakers.CreateRangeHintPanel()
 			end
 			return true
 		end
-		local WHEN_SHORT = { out = L["While out"], ["in"] = L["While in"], arrive = L["Coming in"], leave = L["Going out"] }
+		local WHEN_SHORT = { any = L["Every click"], out = L["While out"], ["in"] = L["While in"], arrive = L["Coming in"], leave = L["Going out"] }
 		-- The rows (the user, 2026-12-11, Tools/range-vision-row-pickers-plan.md:
 		-- "they are still easily visible you just have to click a button and you
 		-- see them all"): a row per place, its Look, Range and When as picker
 		-- buttons, each opening one shared popup: the place's look tiles, its
-		-- spell icons or its four When buttons. Made once (the popup's parts on
+		-- spell icons or its When buttons. Made once (the popup's parts on
 		-- their first open); a click or the page's refresh sets words and colors:
 		-- nothing per frame, but the walk Test's poll (one, as before).
 		-- One tile per look: a look with arts (ARTS) shows its saved art's
@@ -20731,7 +20732,7 @@ function PageMakers.CreateRangeHintPanel()
 		-- "Eigene Hervorhebung" ran into a fixed 124, Menu Lab's deDE and ruRU),
 		-- then Look, Range, When and the look's palette in the 600 px.
 		local ROW_H, ROW_GAP, HEAD_H, GAP, PAL_W = 26, 4, 24, 6, 22
-		ns.rangePlaceRows = {} -- (the kit test: [place] = { name, look, range, when }; Click: ring, test)
+		ns.rangePlaceRows = {} -- (the kit test: [place] = { name, look, range, when })
 		local nameOf, nameW = {}, 0
 		for i, place in ipairs(PLACES) do
 			local name = CreateFrame("Button", nil, alerts)
@@ -20952,7 +20953,6 @@ function PageMakers.CreateRangeHintPanel()
 			tex:SetVertexColor(1, 1, 1)
 		end
 		local LOOK_TIP = L["Click to see every look."]
-		local walkTest, clickTest
 		for _, place in ipairs(PLACES) do
 			local look = Picker(place, "look", LOOK_X, LOOK_W, CHOICE_TIPS[place] .. "\n" .. LOOK_TIP)
 			look.rangeLookChoice = CHOICE_OF[place].key -- (the kit test: the list it picks from)
@@ -20972,65 +20972,33 @@ function PageMakers.CreateRangeHintPanel()
 				Gold(self.words, self.picked)
 			end
 			GreyUnless(look, AlertsOn)
-			if place ~= "Click" then
-				local range = Picker(place, "range", RANGE_X, RANGE_W,
-					L["The spell whose range it checks. Click to pick another, or Melee."])
-				range.Refresh = function(self)
-					if LookGet(place) == "none" then
-						PicShown(self, false)
-						self:SetText("-")
-					else
-						local text, picked = SpellText(place)
-						SpellPic(self.pic, place, picked)
-						PicShown(self, true)
-						self:SetText(text)
-					end
-					self.picked = pop ~= nil and pop.anchor == self
-					Box(self)
-					Gold(self.words, self.picked)
+			local range = Picker(place, "range", RANGE_X, RANGE_W,
+				L["The spell whose range it checks. Click to pick another, or Melee."])
+			range.Refresh = function(self)
+				if LookGet(place) == "none" then
+					PicShown(self, false)
+					self:SetText("-")
+				else
+					local text, picked = SpellText(place)
+					SpellPic(self.pic, place, picked)
+					PicShown(self, true)
+					self:SetText(text)
 				end
-				GreyUnless(range, UsedTest(place))
-				local whenKey = "rangePlaceWhen" .. place
-				local when = Picker(place, "when", WHEN_X, WHEN_W, L["When it shows. Click to pick."])
-				when.Refresh = function(self)
-					self:SetText(LookGet(place) == "none" and "-" or WHEN_SHORT[Saved(whenKey)] or "-")
-					self.picked = pop ~= nil and pop.anchor == self
-					Box(self)
-					Gold(self.words, self.picked)
-				end
-				GreyUnless(when, UsedTest(place))
-			else
-				-- Click: no spell or When (it plays as you click a nameplate): its
-				-- Click ring tick (and that tick's style) under Range, its own Test
-				-- (one pretend click) under When.
-				local tick = TICK_OF.Click
-				local row = ns.rangePlaceRows.Click
-				if tick then
-					local text = TICK_TEXT[tick.key] or { tick.key }
-					local cb = Check(alerts, tick.key, text[1], text[2], function(value)
-						KeyPut(tick.key, value)
-						Changed()
-					end)
-					cb:SetPoint("LEFT", look, "RIGHT", GAP - 2, 0)
-					local icon = Palette(alerts, cb, tick.key, function() return tick.style or tick.key end)
-					local words = cb.Text or cb.text
-					if icon and words then
-						icon:ClearAllPoints()
-						icon:SetPoint("LEFT", words, "RIGHT", 6, 0)
-					end
-					row.ring = cb
-				end
-				clickTest = ns.PanelButton(alerts)
-				clickTest:SetSize(WHEN_W, 22)
-				clickTest:SetPoint("LEFT", nameOf.Click, "LEFT", WHEN_X, 0)
-				clickTest:SetText(L["Test"])
-				Tooltip(clickTest, L["Plays one click, up and to the right of you."])
-				clickTest:SetScript("OnClick", function()
-					if ns.RangeLooks then ns.RangeLooks.ClickTest() end
-				end)
-				GreyUnless(clickTest, function(db) return db.handleRangeHint end)
-				row.test = clickTest
+				self.picked = pop ~= nil and pop.anchor == self
+				Box(self)
+				Gold(self.words, self.picked)
 			end
+			GreyUnless(range, UsedTest(place))
+			local whenKey = "rangePlaceWhen" .. place
+			local when = Picker(place, "when", WHEN_X, WHEN_W, place == "Click" and L["Which clicks show it. Click to pick."]
+				or L["When it shows. Click to pick."])
+			when.Refresh = function(self)
+				self:SetText(LookGet(place) == "none" and "-" or WHEN_SHORT[Saved(whenKey)] or "-")
+				self.picked = pop ~= nil and pop.anchor == self
+				Box(self)
+				Gold(self.words, self.picked)
+			end
+			GreyUnless(when, UsedTest(place))
 			-- (The picked look's style, after the row. Self highlight: none, the game draws it.)
 			local key = CHOICE_OF[place].key
 			local palette = place ~= "Self" and Palette(alerts, look, key, function()
@@ -21056,11 +21024,11 @@ function PageMakers.CreateRangeHintPanel()
 		-- not one a row. Test / Stop: Stop while it plays, Test by itself at its
 		-- end, running-button rule.
 		local WALK = L["Plays a walk in to your target: three steps out, two, one, then in range."]
-		walkTest = ns.PanelButton(alerts)
+		local walkTest = ns.PanelButton(alerts)
 		walkTest:SetSize(80, 20)
 		walkTest:SetPoint("TOPRIGHT", alerts, "TOPLEFT", 600, 0)
 		walkTest:SetText(L["Test"])
-		Tooltip(walkTest, WALK .. " " .. L["Every place's look plays at once. Nameplate and Camera need a target."])
+		Tooltip(walkTest, WALK .. " " .. L["Every place's look plays at once, Click's with a click out of range and one in. Nameplate and Camera need a target."])
 		walkTest:SetScript("OnClick", function()
 			if ns.RangeLooks then ns.RangeLooks.Test() end
 		end)
@@ -21072,7 +21040,7 @@ function PageMakers.CreateRangeHintPanel()
 			end
 		end)
 		GreyUnless(walkTest, function(db) return db.handleRangeHint end)
-		ns.rangeLookTests = { walkTest, clickTest } -- (the kit test's: the walk's, then Click's)
+		ns.rangeLookTests = { walkTest } -- (the kit test's)
 
 		-- Search: it walks the page only, so each picker gets a hidden stand-in
 		-- over it holding its popup's words (every look and art, Auto, Melee, the
@@ -21102,18 +21070,16 @@ function PageMakers.CreateRangeHintPanel()
 			end
 		end
 		do
-			local whenTexts = {}
-			for _, each in ipairs(WHEN_LIST) do whenTexts[#whenTexts + 1] = each.text end
 			for _, place in ipairs(PLACES) do
 				local texts = {}
 				for _, item in ipairs(LOOK_LISTS[place]) do texts[#texts + 1] = item.text end
 				for _, item in ipairs(TILE_LISTS[place]) do texts[#texts + 1] = item.text end
 				if place == "You" then texts[#texts + 1] = L["Move it in Edit Mode."] end
 				StandIn(place, "look", texts)
-				if place ~= "Click" then
-					StandIn(place, "range", { L["Auto"], L["Melee"] })
-					StandIn(place, "when", whenTexts)
-				end
+				StandIn(place, "range", { L["Auto"], L["Melee"] })
+				local whenTexts = {}
+				for _, each in ipairs(WhenList(place)) do whenTexts[#whenTexts + 1] = each.text end
+				StandIn(place, "when", whenTexts)
 			end
 		end
 
@@ -21139,7 +21105,7 @@ function PageMakers.CreateRangeHintPanel()
 
 		-- The popup's parts, a place's each, made on their first open and kept:
 		-- its look tiles (one per look; a look with arts, its swatches under
-		-- them once picked), its spell icons, its four When buttons.
+		-- them once picked), its spell icons, its When buttons (Click's three).
 		-- (150: the editor's tiles' width, Menu Lab's deDE "Zielerfassungsklammern"
 		-- and "Kinobalken-Stauchung" cut at 126.)
 		local TILE_W, PER_ROW = 150, 4
@@ -21150,7 +21116,6 @@ function PageMakers.CreateRangeHintPanel()
 		local SWATCH, PILL = 32, 108
 		ns.rangePlaceTiles, ns.rangePlaceSwatches, ns.rangePlaceSpells, ns.rangePlaceWhens = {}, {}, {}, {}
 		function Build(place, part)
-			if place == "Click" and part ~= "look" then return nil end
 			local id = place .. ":" .. part
 			if paneOf[id] then return paneOf[id] end
 			local p = Pop()
@@ -21401,15 +21366,18 @@ function PageMakers.CreateRangeHintPanel()
 				end
 				controls[#controls + 1] = strip
 			else
-				-- When: four buttons, the short words; the long ones their tips.
+				-- When: a button each, the short words; the long ones their tips.
 				local whenKey = "rangePlaceWhen" .. place
 				local pills = {}
-				for n, each in ipairs(WHEN_LIST) do
+				local list = WhenList(place)
+				local tip = place == "Click" and L["Asked as you click, of this row's spell."]
+					or L["When this place's look shows. Coming in and going out: for a moment as you cross."]
+				for n, each in ipairs(list) do
 					local pill = BoxButton(pane, PILL - 6, 26, "GameFontHighlightSmall")
 					pill:SetPoint("TOPLEFT", pane, "TOPLEFT", (n - 1) * PILL, 0)
 					pill:SetText(WHEN_SHORT[each.value] or each.text)
 					pill.whenValue = each.value
-					Tooltip(pill, each.text .. "\n" .. L["When this place's look shows. Coming in and going out: for a moment as you cross."])
+					Tooltip(pill, each.text .. "\n" .. tip)
 					Lit(pill)
 					pill:SetScript("OnClick", function()
 						ns.GetDB()[whenKey] = each.value
@@ -21425,7 +21393,7 @@ function PageMakers.CreateRangeHintPanel()
 					pills[n] = pill
 				end
 				ns.rangePlaceWhens[place] = pills
-				pane:SetSize(#WHEN_LIST * PILL - 6, 26)
+				pane:SetSize(#list * PILL - 6, 26)
 			end
 			return pane
 		end

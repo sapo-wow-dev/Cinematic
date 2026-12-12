@@ -6724,6 +6724,45 @@ STEPS[#STEPS + 1] = function()
 	ns.db.rangeRowsAlwaysV1 = true
 end
 
+-- Click's row (2026-12-12, the user: "range vision Click needs an option for
+-- when. also i dont like the click ring being in the row there. it should just
+-- be on and they can turn it off in style"). The ring was a tick, off to start
+-- with: ticked with no line, the Look is Ring now; off with no line, forgotten
+-- (so it's on once a line's picked); off with a line picked, still off (its
+-- Show on Click's style). Click's own spell starts as Under you's, whose range
+-- its color read. In the settings and the saved profile copies. Once.
+-- (db: the saved settings; Tools/offline/rangeplaces.lua hands in pretend ones.)
+function ns.RangeClickRowMove(db)
+	local function Move(store)
+		if type(store) ~= "table" then return end
+		local line = store.rangeLookClick
+		if line == nil or line == "none" then
+			if store.rangeLookClickRing == true then store.rangeLookClick = "ring" end
+			store.rangeLookClickRing = nil
+		end
+		local copies = {}
+		for key, value in pairs(store) do
+			local class = type(key) == "string" and key:match("^rangePlaceSpellYou(%u+)$")
+			if class then copies["rangePlaceSpellClick" .. class] = value end
+		end
+		for key, value in pairs(copies) do
+			if store[key] == nil then store[key] = value end
+		end
+	end
+	Move(db)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for _, saved in pairs(type(list) == "table" and list or {}) do
+			Move(saved)
+			if type(saved) == "table" then Move(saved.settings) end
+		end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.rangeClickRowV1 then return end
+	if not ns.newInstall then ns.RangeClickRowMove(ns.db) end
+	ns.db.rangeClickRowV1 = true
+end
+
 -- Range Hint Style's Shape and Line gone (2026-12-05, the user: the mark is
 -- the spell's icon now, Under you's Mark gone): a Shape of None ("Just the
 -- words") switches the Mark part off, so it stays words only; both keys

@@ -646,6 +646,13 @@ local function RangePopups(entry)
 		pcall(ns.rangeVisionPickTab, 1)
 		Flush(panel, SETTLE)
 	end
+	-- (Click starts on None, its Range and When greyed, no popup: on Ring here,
+	-- so its own When and Range are drawn and checked too, 2026-12-12.)
+	local db = ns.GetDB()
+	local clickWas = db.rangeLookClick
+	db.rangeLookClick = "ring"
+	if ns.RefreshOptions then pcall(ns.RefreshOptions) end
+	Flush(panel, SETTLE)
 	local wl, wb, ww, wh = F.Rect(panel)
 	for _, place in ipairs(ns.RANGE_PLACES) do
 		for _, part in ipairs({ "look", "range", "when" }) do
@@ -708,6 +715,8 @@ local function RangePopups(entry)
 			pcall(ns.rangePlaceClose)
 		end
 	end
+	db.rangeLookClick = clickWas
+	if ns.RefreshOptions then pcall(ns.RefreshOptions) end
 	Flush(panel, SETTLE)
 end
 

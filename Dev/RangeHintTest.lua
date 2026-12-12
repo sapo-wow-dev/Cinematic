@@ -61,14 +61,12 @@ end
 -- row per place, each its own spell, When and Show in row. A step starts them
 -- as a new player has them, each shown always and while out of range, so the
 -- player's own rows (a When of "in", a row left on Melee) don't steer it.
--- spell: each ranged row's spell too (nil: left as the player has it).
+-- spell: each row's spell too (nil: left as the player has it).
 local function RowsAsNew(r, spell)
 	for _, place in ipairs(ns.RANGE_PLACES or {}) do
 		r:Set("rangePlaceAlways" .. place, true)
-		if place ~= "Click" then
-			r:Set("rangePlaceWhen" .. place, "out")
-			if spell ~= nil then r:Set(ns.RangeHintSpellKey(place), spell) end
-		end
+		r:Set("rangePlaceWhen" .. place, place == "Click" and "any" or "out")
+		if spell ~= nil then r:Set(ns.RangeHintSpellKey(place), spell) end
 	end
 	if ns.RangeHintRefresh then ns.RangeHintRefresh() end
 end
@@ -1959,15 +1957,14 @@ ns.TestKit.Define({
 			-- (Since 2026-12-11, Tools/range-vision-row-pickers-plan.md: a row per
 			-- place, its Look, Range and When as picker buttons, each opening one
 			-- popup of look tiles (arts as swatches), spell icons or When buttons;
-			-- Click's row its ring tick and its own Test; one walk Test by the
-			-- column heads.)
+			-- one walk Test by the column heads.)
 			if ns.rangeVisionPickTab then ns.rangeVisionPickTab(1) end
 			if ns.RefreshOptions then ns.RefreshOptions() end -- (RowsAsNew's settings on the pickers)
 			r:Sleep(0.3)
 			-- Each row: its parts shown and clear, its pickers saying something.
 			for _, place in ipairs(ns.RANGE_PLACES) do
 				local row = rows[place] or {}
-				local parts = place == "Click" and { "name", "look", "ring", "test" } or { "name", "look", "range", "when" }
+				local parts = { "name", "look", "range", "when" }
 				local bad, said = {}, {}
 				for _, part in ipairs(parts) do
 					local f = row[part]
@@ -1992,7 +1989,7 @@ ns.TestKit.Define({
 			do
 				local walk = ns.rangeLookTests and ns.rangeLookTests[1]
 				local hits = walk and r:Overlaps(walk, panel) or { "no walk Test" }
-				r:Verdict(walk ~= nil and walk:IsVisible() and #hits == 0 and #ns.rangeLookTests == 2,
+				r:Verdict(walk ~= nil and walk:IsVisible() and #hits == 0 and #ns.rangeLookTests == 1,
 					("the walk Test by the column heads: shown, clear; %d Tests on the page (over: %s)"):format(
 					ns.rangeLookTests and #ns.rangeLookTests or 0, #hits > 0 and table.concat(hits, ", ") or "none"))
 				-- (How far it scrolls now: ~1000 px with Under you's editor before.)
@@ -2047,9 +2044,9 @@ ns.TestKit.Define({
 				return list
 			end
 			local SHOTS = { ["You:look"] = true, ["You:range"] = true, ["You:when"] = true, ["Self:look"] = true,
-				["Click:look"] = true }
+				["Click:look"] = true, ["Click:when"] = true }
 			for _, place in ipairs(ns.RANGE_PLACES) do
-				for _, part in ipairs(place == "Click" and { "look" } or { "look", "range", "when" }) do
+				for _, part in ipairs({ "look", "range", "when" }) do
 					local picker = rows[place] and rows[place][part]
 					if not picker then
 						r:Fail(("%s's %s picker: missing"):format(place, part))
@@ -2078,7 +2075,7 @@ ns.TestKit.Define({
 								blank[#blank + 1] = "When " .. b.whenValue .. " no words"
 							end
 						end
-						local want = part == "when" and 4 or part == "look" and #(picker.tileItems or {}) or 2
+						local want = part == "when" and (place == "Click" and 3 or 4) or part == "look" and #(picker.tileItems or {}) or 2
 						-- (Above the page's scroll view's bottom: Click's popup sat over
 						-- the window's Close button, q825a's shot.)
 						local view = ns.SettingsPageCanvas and ns.SettingsPageCanvas("Range Vision")
@@ -2217,63 +2214,25 @@ ns.TestKit.Define({
 				if ns.rangePlaceClose then ns.rangePlaceClose() end
 				ScrollTo(nil)
 			end
-			local clickTest = rows.Click and rows.Click.test
-			local ringTick = rows.Click and rows.Click.ring
-			-- (The line's pieces lit: each beam piece's core, Visions/RangeLooks.lua's
-			-- clickBeams, since the Streak's sprites went 2026-12-05.)
-			local function CoresLit()
-				local lit = 0
-				for _, seg in ipairs(ns.RangeLooks.frames.clickBeams or {}) do
-					if seg.core:IsVisible() and seg.core:GetAlpha() > 0.3 then lit = lit + 1 end
-				end
-				return lit
-			end
-			-- Click: its buttons, then the Click ring tick, then its Test.
-			-- (Scrolled to its Test first: with Self highlight's row the page is a
-			-- row taller and the tick sat 12 px past the window's edge, run qe9b1.)
+			-- Click's row like the others since 2026-12-12 (the user: "range vision
+			-- Click needs an option for when", "i dont like the click ring being in
+			-- the row"): no ring tick, no Test of its own; its Look None greys its
+			-- Range and When, Ring (the ring alone) lights them.
 			do
-				do
-					local test, ring = clickTest, ringTick
-					if test then
-						ScrollTo(test)
-						r:Sleep(0.05)
-					end
-					local hits = {}
-					for _, each in ipairs({ ring or false, test or false }) do
-						for _, hit in ipairs(each and r:Overlaps(each, panel) or {}) do hits[#hits + 1] = hit end
-					end
-					-- (Since 2026-12-11 in Click's row: the ring under Range, its Test under When.)
-					local look = rows.Click and rows.Click.look
-					local level = ring and look and ring:GetTop() and look:GetTop()
-						and math.abs((ring:GetTop() + ring:GetBottom()) - (look:GetTop() + look:GetBottom())) <= 4
-					r:Verdict(ring ~= nil and ring:IsVisible() and level and #hits == 0,
-						("Click: the Click ring tick in its row, clear (over: %s)"):format(table.concat(hits, ", ")))
-					r:Verdict(test ~= nil and test:IsVisible() and ring ~= nil and test:GetLeft() ~= nil
-						and test:GetLeft() >= (ring:GetLeft() or 0), "Click: its Test in its row, past the ring tick")
-					if test then
-						-- (Its pretend click never measures a plate, run q9c83: any error
-						-- here is the kit's to show.)
-						-- (The ring read just after the click: it fades as the line's head
-						-- goes, gone halfway; at 0.15 s it read 0.10, run q1548. The line
-						-- a moment later, on its way.)
-						test:Click()
-						r:Sleep(0.04)
-						local ringA = ns.RangeLooks.frames.clickRing:GetAlpha()
-						r:Sleep(0.11)
-						local lit = CoresLit()
-						r:Verdict(ns.RangeLooks.ClickState() ~= nil and lit >= 1 and ringA > 0.3,
-							("Click Test: the ring and the Tracer drawn (%d pieces lit, ring %.2f)"):format(lit, ringA))
-						r:Sleep(1.2)
-						r:Set("rangeLookClick", "none")
-						if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
-						test:Click()
-						r:Sleep(0.04)
-						ringA = ns.RangeLooks.frames.clickRing:GetAlpha()
-						r:Sleep(0.11)
-						lit = CoresLit()
-						r:Verdict(lit == 0 and ringA > 0.3, ("Line None: the Test draws the ring alone (%d pieces, ring %.2f)"):format(
-							lit, ringA))
-					end
+				local row = rows.Click or {}
+				r:Verdict(row.ring == nil and row.test == nil, "Click's row: no ring tick, no Test of its own")
+				for _, look in ipairs({ "none", "ring" }) do
+					r:Set("rangeLookClick", look)
+					if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
+					if ns.RefreshOptions then ns.RefreshOptions() end
+					r:Sleep(0.2)
+					local lit, says = look ~= "none", {}
+					for _, part in ipairs({ "look", "range", "when" }) do says[#says + 1] = row[part] and row[part]:GetText() or "?" end
+					r:Verdict(row.range ~= nil and row.when ~= nil and (row.range:IsEnabled() and true or false) == lit
+						and (row.when:IsEnabled() and true or false) == lit and (says[3] == "-") == not lit,
+						("Click's Look %s: its Range and When %s (%s)"):format(look, lit and "lit" or "greyed", table.concat(says, " / ")))
+					ScrollTo(row.look)
+					r:Shot("Range Vision > Alerts: Click's Look " .. look, { behind = panel })
 				end
 			end
 			if ns.rangePlaceClose then ns.rangePlaceClose() end
@@ -2745,7 +2704,7 @@ ns.TestKit.Define({
 			-- The click ring's new art: the Click tab's own Test (a pretend click
 			-- up and right of you, never at the plate), slowed so a shot catches it.
 			AllOff()
-			r:Set("rangeLookClickRing", true)
+			r:Set("rangeLookClick", "ring")
 			r:Set("rangeLookClickRingLength", 1) -- (its own style since 2026-12-03: was the line's Speed 2)
 			ns.RangeLooksRefresh()
 			r:Sleep(1.6) -- (past the last shot's pacing, so the next one is taken at once)
@@ -2848,8 +2807,8 @@ ns.TestKit.Define({
 			local PICK = {
 				{ "rangeLookYou", "trail:dots", "rangeLookTrail" }, { "rangeLookYou", "ripple", "rangeLookRippleYou" },
 				{ "rangeLookPlate", "brackets", "rangeLookBrackets" }, { "rangeLookEdge", "vignette", "rangeLookVignette" },
-				{ "rangeLookCamera", "lean", "rangeLookLean" }, { "rangeLookClick", "lightning", "rangeLookClickLine" },
-				{ "rangeLookClickRing", nil, "rangeLookClickRing" },
+				{ "rangeLookCamera", "lean", "rangeLookLean" }, { "rangeLookClick", "lightning", "rangeLookClick" },
+				{ "rangeLookClick", "ring", "rangeLookClick" }, -- (one page, its line and ring, since 2026-12-12)
 			}
 			for _, each in ipairs(PICK) do
 				local key, want = each[1], { each[2], each[3] }
@@ -2916,9 +2875,8 @@ ns.TestKit.Define({
 						-- in their vertex color.)
 						rangeLookVignette = { rig.vignette }, rangeLookLetterbox = { { rig.barTop, rig.barBottom } },
 						-- (Not a camera look: run qa509 only checked it was shown.)
-						rangeLookClickLine = { cores },
-						-- (Its own page since 2026-12-03: drawn there alone, not on Line's.)
-						rangeLookClickRing = { { rig.clickRing } },
+						-- (Its line and its ring, one page since 2026-12-12.)
+						rangeLookClick = { cores, { rig.clickRing } },
 					}
 					local function Lit(list)
 						for _, t in pairs(list) do
@@ -2955,6 +2913,13 @@ ns.TestKit.Define({
 					r:Verdict(#hits == 0, each[2] .. ": its preview clear" .. (#hits > 0 and (": " .. table.concat(hits, ", ")) or ""))
 				end
 				r:Shot("Range Look Style: " .. each[2], { behind = _G.SettingsPanel })
+				-- (Click's second part, its ring, its Show on top.)
+				if each[1] == "rangeLookClick" and made and made.editor.Pick then
+					made.editor:Pick("ring")
+					r:Sleep(0.3)
+					r:Shot("Range Look Style: Click, its Ring part", { behind = _G.SettingsPanel })
+					made.editor:Pick("line")
+				end
 				end
 			end
 			-- (Still in place a while after: run qa675's flash page was shown,
@@ -2976,12 +2941,12 @@ ns.TestKit.Define({
 				"\"chevron\" asked for: the Spell icon's page (picked " .. tostring(ns.rangeLookPicked) .. ")")
 			-- The Look picker's menu (the user 2026-12-03: "no indicator for what
 			-- category these are"): each look under its tab's name, a heading;
-			-- Click ring and Line each their own page. Opened, a shot. (Since
+			-- Click one page. Opened, a shot. (Since
 			-- 2026-12-05: no Mark, the Spell icon first; Vignette in, the gone
 			-- edge looks out.)
 			local drop = ns.rangeLookPicker
 			local list = ns.RangeLookPickList and ns.RangeLookPickList() or {}
-			local heads, ring, line, values = {}, false, false, {}
+			local heads, click, apart, values = {}, false, false, {}
 			local GONE_LOOKS = { chevron = true, rangeLookEdgeWarm = true, rangeLookEdgeHaze = true, rangeLookEdgeTop = true,
 				rangeLookEdgeFlash = true }
 			local gone = {}
@@ -2991,12 +2956,12 @@ ns.TestKit.Define({
 					values[#values + 1] = entry.value
 					if GONE_LOOKS[entry.value] then gone[#gone + 1] = entry.value end
 				end
-				if entry.value == "rangeLookClickRing" then ring = true end
-				if entry.value == "rangeLookClickLine" then line = entry.text == ns.L["Line"] end
+				if entry.value == "rangeLookClick" then click = entry.text == ns.L["Click"] end
+				if entry.value == "rangeLookClickRing" or entry.value == "rangeLookClickLine" then apart = true end
 			end
 			r:Log("picker: " .. table.concat(values, ", "))
 			r:Verdict(#heads == 5, "picker: a heading per tab (" .. table.concat(heads, ", ") .. ")")
-			r:Verdict(ring and line, "picker: Click ring and Line, each a look of its own")
+			r:Verdict(click and not apart, "picker: Click, one look (its line and ring on one page)")
 			r:Verdict(values[1] == "spell" and #gone == 0, ("picker: the Spell icon first, no gone look (first %s%s)"):format(
 				tostring(values[1]), #gone > 0 and ("; still there: " .. table.concat(gone, ", ")) or ""))
 			local hasVignette = false
@@ -3237,6 +3202,7 @@ ns.TestKit.Define({
 			r:Set("handleRangeHint", true)
 			r:Set("rangeLookClickRing", true)
 			r:Set("rangeLookClick", "tracer") -- (a list since 2026-12-05)
+			r:Set("rangeLookYou", "trail:chevrons") -- (WaitOut reads Under you's answer)
 			RowsAsNew(r)
 			r:Set("styleGeneral", true)
 			r:Set("rangeHintStyle", true)
@@ -3287,6 +3253,7 @@ ns.TestKit.Define({
 			r:Set("handleRangeHint", true)
 			r:Set("rangeLookClick", "tracer") -- (the Line list since 2026-12-05; each shape set below)
 			r:Set("rangeLookClickRing", false)
+			r:Set("rangeLookYou", "trail:chevrons") -- (WaitOut reads Under you's answer)
 			RowsAsNew(r)
 			r:Set("styleGeneral", true)
 			r:Set("rangeHintStyle", true)
@@ -3396,6 +3363,181 @@ ns.TestKit.Define({
 			r:Shot("Click line, tracer: three quick clicks, three lines")
 			r:Sleep(1.4)
 			r:Verdict(RL.ClicksInFlight() == 0, ("three lines: all gone after (%d in flight)"):format(RL.ClicksInFlight()))
+		end },
+		-- Click's When (the user, 2026-12-12: "range vision Click needs an option
+		-- for when"): your target's range as you click, of Click's own spell. Not
+		-- known: whether C_Spell.IsSpellInRange answers at the very target change
+		-- (probe.asks 1: at once; more: asked again 0.05 s apart). Under you's When
+		-- on While in: the state that turned the click's colors over before. Your
+		-- one action: click an enemy's nameplate, any distance. Then the Test's
+		-- walk, hands off: a click out of range, one in.
+		-- First, hands off: its row and When popup, its style page's two parts.
+		{ key = "clickwhen", title = "Click's When: its row and style, one click on an enemy, then the Test's two clicks",
+			needs = "an enemy with a nameplate, any distance",
+			proven = "q4fea 2026-12-12: 9/9, out of range answered at the target change itself, the row, popup and style page in place",
+			run = function(r)
+			local RL = ns.RangeLooks
+			if not (RL and RL.ClickState and ns.RangeClickAnswer) then return r:Skip("no click looks (Visions left out)") end
+			r:Set("handleRangeHint", true)
+			RowsAsNew(r, "auto")
+			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
+			r:Set("rangeLookYou", "trail:chevrons")
+			r:Set("rangePlaceWhenYou", "in")
+			r:Set("rangeLookClick", "tracer")
+			r:Set("rangeLookClickRing", true)
+			r:Set("rangePlaceWhenClick", "out")
+			r:Set("styleGeneral", true)
+			r:Set("rangeHintStyle", true)
+			r:Set("rangeLookClickSpeed", 2)
+			r:Set("rangeLookClickRingLength", 1.5)
+			for _, id in ipairs({ "rangeLookClick", "rangeLookClickRing" }) do
+				r:Set(id .. "Own", false)
+				for _, part in ipairs({ "InR", "InG", "InB" }) do r:Set(id .. part, ns.DEFAULTS[id .. part]) end
+			end
+			if ns.RangeHintRefresh then ns.RangeHintRefresh() end
+			if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
+			r:Verdict(RL.On("rangeLookClickLine") and RL.On("rangeLookClickRing"), "a line picked: its ring on with it")
+			-- Its row: Look, Range and When, clear, nothing else in it; its When's three buttons.
+			pcall(ns.OpenOptions, "Range Vision")
+			r:Sleep(0.8)
+			local panel = _G.SettingsPanel or UIParent
+			if ns.rangeVisionPickTab then ns.rangeVisionPickTab(1) end
+			if ns.RefreshOptions then ns.RefreshOptions() end
+			r:Sleep(0.3)
+			local row = ns.rangePlaceRows and ns.rangePlaceRows.Click or {}
+			ScrollTo(row.when)
+			r:Sleep(0.1)
+			local bad, says = {}, {}
+			for _, part in ipairs({ "look", "range", "when" }) do
+				local f = row[part]
+				if not (f and f:IsVisible() and f:IsEnabled()) then bad[#bad + 1] = part .. " not shown or greyed" end
+				for _, hit in ipairs(f and r:Overlaps(f, panel) or {}) do bad[#bad + 1] = part .. " over " .. hit end
+				says[#says + 1] = f and f:GetText() or "?"
+			end
+			r:Verdict(#bad == 0 and row.ring == nil and row.test == nil, ("Click's row: %s (%s)"):format(table.concat(says, " / "),
+				#bad > 0 and table.concat(bad, "; ") or "clear, no ring tick, no Test"))
+			local pop = ns.rangePlaceOpen and ns.rangePlaceOpen("Click", "when")
+			r:Sleep(0.3)
+			local hits, names = {}, {}
+			for _, pill in ipairs(ns.rangePlaceWhens and ns.rangePlaceWhens.Click or {}) do
+				names[#names + 1] = pill:GetText()
+				for _, hit in ipairs(pop and r:Overlaps(pill, pop) or {}) do hits[#hits + 1] = hit end
+			end
+			r:Verdict(pop ~= nil and pop:IsShown() and #names == 3 and #hits == 0, ("Click's When popup: %s (over: %s)"):format(
+				table.concat(names, ", "), #hits > 0 and table.concat(hits, ", ") or "none"))
+			r:Shot("Range Vision > Alerts: Click's row, its When open", { behind = panel })
+			if ns.rangePlaceClose then ns.rangePlaceClose() end
+			-- Its style: one page, the line's part and the ring's.
+			local palette = ns.rangeLookPalettes and ns.rangeLookPalettes.rangeLookClick
+			if palette then palette:Click() end
+			r:Sleep(0.8)
+			local made = ns.rangeLookMade and ns.rangeLookMade("rangeLookClick")
+			r:Verdict(ns.rangeLookPicked == "rangeLookClick" and made ~= nil and made.stage:IsVisible() and made.editor.holder:IsVisible(),
+				"its palette opens Click's style: the preview and its settings (picked " .. tostring(ns.rangeLookPicked) .. ")")
+			r:Shot("Range Look Style: Click, its Line part", { behind = panel })
+			if made and made.editor.Pick then made.editor:Pick("ring") end
+			r:Sleep(0.3)
+			r:Shot("Range Look Style: Click, its Ring part", { behind = panel })
+			if made and made.editor.Pick then made.editor:Pick("line") end
+			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then HideUIPanel(_G.SettingsPanel) end
+			r:Sleep(0.3)
+			local _, spell = ns.RangeClickAnswer()
+			if not spell then -- (no ranged attack on the bars: a warrior before Charge)
+				r:Set(ns.RangeHintSpellKey("Click"), "melee")
+				_, spell = ns.RangeClickAnswer()
+			end
+			if not spell then return r:Skip("no attack with a range on your bars") end
+			r:Log(("Click's spell: %s (%s)"):format(tostring(C_Spell.GetSpellName(spell)), tostring(spell)))
+			local before = ns.rangeClickProbe
+			local function Clicked()
+				local p = ns.rangeClickProbe
+				return p ~= before and p.when ~= nil and "clicked"
+			end
+			r:WaitFor(UnitExists("target") and "Click the nameplate of an enemy that isn't your target yet"
+				or "Click an enemy's nameplate, any distance", { check = Clicked })
+			r:Sleep(0.4) -- (past the last ask, 0.25 s)
+			local p = ns.rangeClickProbe
+			local now = ns.RangeClickAnswer()
+			r:Log(("at the click: press %s s before, spell %s, answer %s after %s ask(s), When %s, drawn %s; 0.4 s later the answer is %s"):format(
+				tostring(p.downAge), tostring(p.spell), tostring(p.reaches), tostring(p.asks), tostring(p.when), tostring(p.drawn),
+				tostring(now)))
+			r:Verdict(p.reaches ~= nil, ("the game answered for a new target (%s, ask %s)"):format(tostring(p.reaches), tostring(p.asks)))
+			r:Verdict(p.drawn == (p.reaches == false), ("While out: %s, so %s (drawn %s)"):format(
+				p.reaches == false and "out of range" or p.reaches and "in range" or "no answer",
+				p.reaches == false and "it plays" or "nothing", tostring(p.drawn)))
+			r:Verdict(p.reaches == nil or now == p.reaches, "the same answer 0.4 s later (you and it standing still)")
+			r:Sleep(2.6)
+			-- The Test: every click, out (the mark's color) then in (green).
+			r:Set("rangePlaceWhenClick", "any")
+			if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
+			r:Sleep(0.3)
+			local ring = RL.frames.clickRing
+			local start = GetTime()
+			RL.Test(true)
+			local function Look(at)
+				while GetTime() - start < at do r:Sleep(0.05) end
+				local click = RL.ClickState()
+				local red, green, blue = ring:GetVertexColor()
+				return click, ring:GetAlpha(), red or 0, green or 0, blue or 0
+			end
+			local click, a, red, green = Look(0.6)
+			r:Verdict(click ~= nil and click.reaches == false and a > 0.2 and red > green,
+				("the Test: a click out of range, its ring in the mark's color (ring %.2f; %.2f, %.2f)"):format(a, red, green))
+			r:Shot("the Test: a click out of range")
+			click, a, red, green = Look(5.0)
+			r:Verdict(click ~= nil and click.reaches == true and a > 0.2 and green > red,
+				("the Test: a click in range, its ring in the in range color (ring %.2f; %.2f, %.2f)"):format(a, red, green))
+			r:Shot("the Test: a click in range")
+			r:Sleep(2)
+			RL.Test(false)
+		end },
+		-- The other half of clickwhen: run q4fea's enemy was out of range, so "in
+		-- range" at the target change itself was never seen (a first answer of
+		-- "out" for everything would look the same there). When on While in; a
+		-- click out of reach is only logged, the step waits for one in reach. The
+		-- ring kept up 4 s, so the shot has it (q4fea's shots came after it).
+		{ key = "clickin", title = "Click's While in: one click on an enemy in your range",
+			needs = "an enemy within about 20 yards, not your target yet",
+			proven = "q8f62 2026-12-12: 2/2, in range answered at the target change itself, drawn; a click out of range drew nothing",
+			run = function(r)
+			local RL = ns.RangeLooks
+			if not (RL and RL.ClickState and ns.RangeClickAnswer) then return r:Skip("no click looks (Visions left out)") end
+			r:Set("handleRangeHint", true)
+			RowsAsNew(r, "auto")
+			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
+			r:Set("rangeLookClick", "tracer")
+			r:Set("rangeLookClickRing", true)
+			r:Set("rangePlaceWhenClick", "in")
+			r:Set("styleGeneral", true)
+			r:Set("rangeHintStyle", true)
+			r:Set("rangeLookClickSpeed", 4)
+			r:Set("rangeLookClickRingLength", 4)
+			if ns.RangeHintRefresh then ns.RangeHintRefresh() end
+			if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
+			local _, spell = ns.RangeClickAnswer()
+			if not spell then return r:Skip("no attack with a range on your bars") end
+			r:Log(("Click's spell: %s (%s)"):format(tostring(C_Spell.GetSpellName(spell)), tostring(spell)))
+			local seen, seenAt, later = ns.rangeClickProbe, nil, nil
+			r:WaitFor("Click the nameplate of an enemy close by (within 20 yards), not your target yet", { check = function()
+				local p = ns.rangeClickProbe
+				if p ~= seen then seen, seenAt = p, GetTime() end
+				if not seenAt or GetTime() - seenAt < 0.4 then return end
+				seenAt, later = nil, ns.RangeClickAnswer()
+				r:Log(("a click: answer %s after %s ask(s), drawn %s; 0.4 s later %s"):format(tostring(p.reaches),
+					tostring(p.asks), tostring(p.drawn), tostring(later)))
+				return later == true and "clicked in range"
+			end })
+			local p = ns.rangeClickProbe
+			r:Verdict(p.reaches == true, ("in range: answered so for the click itself (%s, ask %s)"):format(tostring(p.reaches),
+				tostring(p.asks)))
+			local click = RL.ClickState()
+			local ring = RL.frames.clickRing
+			local red, green = ring:GetVertexColor()
+			r:Verdict(p.drawn == true and click ~= nil and click.reaches == true and ring:GetAlpha() > 0.2 and (green or 0) > (red or 0),
+				("While in: it plays, its ring in the in range color (drawn %s, ring %.2f; %.2f, %.2f)"):format(tostring(p.drawn),
+				ring:GetAlpha(), red or 0, green or 0))
+			r:Shot("a click in range: its ring and line")
+			r:Sleep(2)
 		end },
 		{ key = "clickdead", title = "Click line: clicking a dead mob draws no line", run = function(r)
 			local RL = ns.RangeLooks

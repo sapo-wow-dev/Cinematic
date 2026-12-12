@@ -166,3 +166,17 @@ name asked per row as the card lines do now; no new garbage.
 
 Tips for each picker and the row name (the card's tip goes), the walk Test's
 tip. English only till release (translations at release).
+
+## 2026-12-12: Click's row like the others
+
+The user: "range vision Click needs an option for when. also i dont like the
+click ring being in the row there. it should just be on and they can turn it
+off in style". Over what's above: Click has Look, Range and When too.
+
+- Look: None, Ring (the ring alone), Tracer, Bolt, Lightning.
+- Range: its own spell (it read Under you's). Asked once, as you click.
+- When: Every click (to start with), While out, While in.
+- The ring: on with any line; its Show on Click's style page, now one page
+  (Line and Ring parts). No tick and no Test in the row: the one Test plays
+  a click out of range and one in, as Click's When says.
+- Saved: Migrations.lua's ns.RangeClickRowMove.

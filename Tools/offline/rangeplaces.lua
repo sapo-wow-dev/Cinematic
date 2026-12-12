@@ -71,6 +71,25 @@ do
 	local new = {}
 	ns.RangeSelfRowMove(new)
 	Check(next(new) == nil, "nothing of Under you's saved: nothing written (the defaults)")
+	-- Click's row (Migrations.lua's ns.RangeClickRowMove, 2026-12-12): the ring's
+	-- tick gone, its Look Ring where it was on alone; Click's spell Under you's.
+	local clicks = { rangeLookClick = "none", rangeLookClickRing = true, rangePlaceSpellYouMAGE = 116,
+		rangePlaceSpellYouDRUID = "melee", rangePlaceSpellClickDRUID = 5176,
+		profiles = { Off = { settings = { rangeLookClick = "none", rangeLookClickRing = false } },
+			Line = { settings = { rangeLookClick = "bolt", rangeLookClickRing = false } },
+			Both = { settings = { rangeLookClick = "tracer", rangeLookClickRing = true } } } }
+	ns.RangeClickRowMove(clicks)
+	Check(clicks.rangeLookClick == "ring" and clicks.rangeLookClickRing == nil, "the ring ticked, no line: Click's Look is Ring")
+	Check(clicks.rangePlaceSpellClickMAGE == 116 and clicks.rangePlaceSpellClickDRUID == 5176,
+		"Click's spell starts as Under you's (one set stays)")
+	local off2, line, both = clicks.profiles.Off.settings, clicks.profiles.Line.settings, clicks.profiles.Both.settings
+	Check(off2.rangeLookClick == "none" and off2.rangeLookClickRing == nil, "no line, no ring: still None, the ring on once a line's picked")
+	Check(line.rangeLookClick == "bolt" and line.rangeLookClickRing == false, "a line, the ring off: still off")
+	Check(both.rangeLookClick == "tracer" and both.rangeLookClickRing == true, "a line and the ring: both still on")
+	local first = { rangeLookClickRing = false }
+	ns.RangeClickRowMove(first)
+	ns.RangeClickRowMove(first)
+	Check(next(first) == nil, "twice the same: nothing more written")
 end
 
 -- Two places, two spells: Under you a trail on Frostbolt (30), Screen edge

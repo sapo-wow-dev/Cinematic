@@ -141,8 +141,15 @@ for _, place in ipairs(ns.RANGE_PLACES or {}) do
 	end
 end
 for _, row in pairs(ns.rangePlaceRows or {}) do
-	for _, part in ipairs({ "name", "look", "range", "when", "ring", "test" }) do
-		if row[part] then row[part].Click = RealClick end
+	for _, part in ipairs({ "name", "look", "range", "when" }) do
+		local control = row[part]
+		if control then
+			control.Click = RealClick
+			-- (Greyed or not kept, as the game's: the stand-in always says enabled.)
+			local on = true
+			control.SetEnabled = function(_, value) on = value and true or false end
+			control.IsEnabled = function() return on end
+		end
 	end
 end
 for _, test in ipairs(ns.rangeLookTests or {}) do test.Click = RealClick end
@@ -177,14 +184,13 @@ if noMelee then
 	Check("no melee: the shorter spell under you", Has(log, "under you: Fire Blast") ~= nil, Has(log, "under you:"))
 end
 -- Every verdict passed but those the stand-in can't judge: where a control
--- sits (no layout) and the line fading out (the looks' drawing frame isn't
--- run here), and the tiles' pictures (a stand-in texture keeps no file).
+-- sits (no layout), and the tiles' pictures (a stand-in texture keeps no file).
 -- Judged in game.
 -- (Since 2026-12-11's pickers: search opening its popup waits for the page to
 -- show, which the stand-in's never does; the popup closing with its picker's
 -- tab is its OnUpdate asking IsVisible, which the stand-in answers without
 -- the parents.)
-local NOT_HERE = { "Line None: the Test draws the ring alone", "pictures drawn", "search: ", "closed by the Show in tab" }
+local NOT_HERE = { "pictures drawn", "search: ", "closed by the Show in tab" }
 local missed = {}
 for _, line in ipairs(log or {}) do
 	if line:find("verdict FAIL") then
@@ -199,6 +205,69 @@ for _, line in ipairs(log or {}) do if line:find("verdict PASS") then passes = p
 Check("enough judged", passes >= 20, passes .. " passed")
 if os.getenv("KIT_LOG") or fails > 0 then
 	for _, line in ipairs(log or {}) do print("  log: " .. line) end
+end
+-- The clickwhen step (2026-12-12): its one action, a click on a new enemy, made
+-- here: the press, then the target change, the game answering at once, or only
+-- after (late): the real answer's timing isn't known till it's run in game.
+do -- (its ring keeps its color and alpha, as in game)
+	local ring = ns.RangeLooks.frames.clickRing
+	ring.SetAlpha = function(self, a) self._a = a end
+	ring.GetAlpha = function(self) return self._a or 1 end
+	ring.SetVertexColor = function(self, red, green, blue) self._c = { red, green, blue } end
+	ring.GetVertexColor = function(self) return unpack(self._c or { 1, 1, 1 }) end
+end
+for _, case in ipairs({ { "out, at once", false, false }, { "in, at once", true, false }, { "out, late", false, true } }) do
+	bars = { [1] = 133, [2] = 2136 } -- (a warrior's Auto is Charge only: none on the bars above)
+	local answer = nil
+	if not case[3] then answer = case[2] end
+	C_Spell.IsSpellInRange = function() return answer end
+	UnitIsUnit = function(a, b) return a == b end
+	GetCursorPosition = function() return 900, 700 end
+	wow.Fire("ACTIONBAR_SLOT_CHANGED")
+	ns.TestKitRun("rangehint clickwhen")
+	for _ = 1, 400 do
+		Advance(0.1)
+		if Has(CinematicDB.rangeHintTestLog, "Click's spell: ") then break end
+	end
+	Advance(1)
+	wow.Fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+	Advance(0.1)
+	wow.Fire("PLAYER_TARGET_CHANGED")
+	local now0 = ns.rangeClickProbe.asks
+	answer = case[2]
+	Advance(40)
+	log = CinematicDB.rangeHintTestLog
+	local bad = {}
+	for _, line in ipairs(log or {}) do
+		-- (No layout or art here: its popup's and style page's places are in game's to judge.)
+		if line:find("verdict FAIL") and not line:find("its palette opens", 1, true) then bad[#bad + 1] = line:match("verdict FAIL (.*)$") end
+	end
+	Check("clickwhen, " .. case[1] .. ": DONE, every verdict", Has(log, "DONE: ") ~= nil and Has(log, "Lua error") == nil and #bad == 0,
+		table.concat(bad, " | ") .. " " .. tostring(Has(log, "at the click: ") or "no click seen") .. " first ask " .. tostring(now0))
+end
+-- The clickin step: a click out of reach first (only logged), then one in reach.
+do
+	local answer = false
+	C_Spell.IsSpellInRange = function() return answer end
+	wow.Fire("ACTIONBAR_SLOT_CHANGED")
+	ns.TestKitRun("rangehint clickin")
+	for _ = 1, 400 do
+		Advance(0.1)
+		if Has(CinematicDB.rangeHintTestLog, "Click's spell: ") then break end
+	end
+	for _, reach in ipairs({ false, true }) do
+		answer = reach
+		Advance(1)
+		wow.Fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+		Advance(0.1)
+		wow.Fire("PLAYER_TARGET_CHANGED")
+		Advance(1)
+	end
+	Advance(20)
+	log = CinematicDB.rangeHintTestLog
+	Check("clickin: the far click only logged, the near one proves it", Has(log, "a click: answer false") ~= nil
+		and Has(log, "DONE: 2 pass, 0 fail") ~= nil and Has(log, "Lua error") == nil,
+		tostring(Has(log, "verdict FAIL") or Has(log, "DONE: ") or "never done"))
 end
 print(fails == 0 and "ALL PASS" or ("FAILED " .. fails))
 -- luacheck: pop

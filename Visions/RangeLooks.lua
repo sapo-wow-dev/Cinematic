@@ -53,11 +53,14 @@ local CHOICES = {
 	{ tab = 3, key = "rangeLookEdge", default = "none", list = { "none", "vignette", "letterbox" } },
 	{ tab = 4, key = "rangeLookCamera", default = "none", list = { "none", "breathe", "lean" } },
 	-- (The click's line, a list since 2026-12-05, the user: "we need a click
-	-- line dropdown", only Tracer, Bolt and Lightning. Its own label: Line.)
-	{ tab = 5, key = "rangeLookClick", default = "none", list = { "none", "tracer", "bolt", "lightning" }, label = "Line" },
+	-- line dropdown", only Tracer, Bolt and Lightning.)
+	-- (Ring: the ring alone, since 2026-12-12. It was a tick beside the list,
+	-- the user: "i dont like the click ring being in the row there. it should
+	-- just be on and they can turn it off in style". With a line it's on by
+	-- itself, its Show on Click's style page: rangeLookClickRing.)
+	{ tab = 5, key = "rangeLookClick", default = "none", list = { "none", "ring", "tracer", "bolt", "lightning" } },
 }
--- The click's ring: a tick on the Click tab (the user, 2026-12-03: "some
--- people just wanting a click but not maybe a line"), under the line's list.
+DEFAULTS.rangeLookClickRing = true
 -- (A tick may have a section, a heading over it: none now. The ripple and the
 -- edge flash, Coming into range's, went 2026-12-05.)
 -- (Self highlight, a tick on Under you, 2026-12-10, the user: "maybe we
@@ -67,13 +70,12 @@ local CHOICES = {
 -- (Its own row since 2026-12-11, the user: "why isnt self highlight its own
 -- row?": tab 6, the Self place, its own spell, When and Show in. Still a
 -- switch: the row's Look list is it and its parts, Options.lua.)
-local TICKS = { { tab = 6, key = "rangeLookSelfHighlight", need = "findYourselfAnywhere" },
-	{ tab = 5, key = "rangeLookClickRing" } }
--- (Each its own style page since 2026-12-03, the user: Click ring, Line.)
+local TICKS = { { tab = 6, key = "rangeLookSelfHighlight", need = "findYourselfAnywhere" } }
 local TAB_COUNT = 6 -- Under you, Nameplate, Screen edge, Camera, Click, Self highlight
 ns.RANGE_LOOK_TAB_COUNT = TAB_COUNT
 -- Each look's name in the code, and the choice that is it ("trail": any
--- trail; "any": anything but none, the click's line).
+-- trail; "line": a line, the click's; "ring": the click's ring, alone or
+-- with a line while its style's Show is on).
 local LOOK_IS = {
 	rangeLookSpell = { "rangeLookYou", "spell" },
 	rangeLookTrail = { "rangeLookYou", "trail" }, rangeLookReticle = { "rangeLookYou", "reticle" },
@@ -83,8 +85,9 @@ local LOOK_IS = {
 	rangeLookArrows = { "rangeLookPlate", "arrows" }, rangeLookBeacon = { "rangeLookPlate", "beacon" },
 	rangeLookVignette = { "rangeLookEdge", "vignette" }, rangeLookLetterbox = { "rangeLookEdge", "letterbox" },
 	rangeLookBreathe = { "rangeLookCamera", "breathe" }, rangeLookLean = { "rangeLookCamera", "lean" },
-	rangeLookClickLine = { "rangeLookClick", "any" },
+	rangeLookClickLine = { "rangeLookClick", "line" }, rangeLookClickRing = { "rangeLookClick", "ring" },
 }
+local function IsLine(value) return value ~= "none" and value ~= "ring" and value ~= "nil" end
 local TAB_OF = {}
 for _, c in ipairs(CHOICES) do
 	DEFAULTS[c.key] = c.default
@@ -120,7 +123,12 @@ local function TrailShape()
 	local value = tostring(Choice("rangeLookYou"))
 	return value:match("^trail:(%a+)$") or "dots"
 end
-
+-- The ring's Show on Click's style page (its page off: shown, as it starts).
+local function RingShown()
+	local look = ns.RangeHintLook
+	local value = look and look.rangeLookClickRing
+	return value ~= false
+end
 
 -- A look's on: Range Vision on, its choice picked (or its tick on). (Its
 -- tab's switch: gone with the folder tabs, 2026-12-11, the place rows; a tab
@@ -135,7 +143,8 @@ local function On(key)
 	if is then
 		local value = tostring(Choice(is[1]))
 		if is[2] == "trail" then return value:sub(1, 6) == "trail:" end
-		if is[2] == "any" then return value ~= "none" and value ~= "nil" end
+		if is[2] == "line" then return IsLine(value) end
+		if is[2] == "ring" then return value == "ring" or (IsLine(value) and RingShown()) end
 		return value == is[2]
 	end
 	if TICK_NEED[key] and GetCVar(TICK_NEED[key]) == nil then return false end
@@ -180,12 +189,17 @@ function ns.RangeLookSet(key, on, shape)
 		db[key] = on and true or false
 		return key, db[key]
 	end
+	-- (The click's ring with a line picked: its style's Show; without: Ring.)
+	if key == "rangeLookClickRing" and IsLine(tostring(Choice(is[1]))) then
+		db[key] = on and true or false
+		return key, db[key]
+	end
 	local want = is[2]
 	if want == "trail" then
 		want = "trail:" .. (shape or TrailShape())
-	elseif want == "any" then
+	elseif want == "line" then
 		local now = tostring(Choice(is[1]))
-		want = shape or (now ~= "none" and now) or "tracer"
+		want = shape or (IsLine(now) and now) or "tracer"
 	end
 	if on then
 		db[is[1]] = want
@@ -1960,12 +1974,12 @@ end
 -- One click's line and ring. rig: the rig itself (the first click) or one of
 -- its rig.clickMore (each with the rig's layer, you and live, and its own
 -- pieces: ClickBeam makes them on it).
-local function DrawClickOne(rig, st, want, alpha, r, g, b)
+local function DrawClickOne(rig, want, alpha, r, g, b)
 	local click = rig.click
 	if not click and not rig.clickLit then return end -- (nothing flying, nothing left to clear)
 	local speed, tail = Num("Click", "Speed", 0.1, 2), Num("Click", "Tail", 0.05, 1)
-	-- (Two ticks, 2026-12-03, each its own style: the ring at the click, gone
-	-- after its Length; the line, gone once its tail reaches you. Either alone.)
+	-- (Each its own style: the ring at the click, gone after its Length; the
+	-- line, gone once its tail reaches you. Either alone.)
 	local wantRing, wantLine = want("rangeLookClickRing"), want("rangeLookClickLine")
 	local ringFor = Num("ClickRing", "Length", 0.05, 2)
 	-- (Its shape: the Click tab's list. A client with no Lines: no line.)
@@ -2006,22 +2020,19 @@ local function DrawClickOne(rig, st, want, alpha, r, g, b)
 		end
 	end
 	local a = alpha * Num("Click", "Alpha", 0, 1)
-	-- (Its in range or not from your live target; the target cleared (or dead,
-	-- a friend) mid-flight, it keeps the colors it last had: with no target
-	-- "0 steps out" read as in range, the user 2026-12-04: "if i click and
-	-- untarget the unit the ring color goes from the out of range color to the
-	-- in range color". Nothing had yet: as out of range.)
-	local held = not st.has
-	local inRange = not held and st.target == 0
+	-- (In range or not: Click's own spell's answer as you clicked, kept on the
+	-- click (reaches), so clearing your target mid-flight changes nothing, the
+	-- user 2026-12-04: "if i click and untarget the unit the ring color goes
+	-- from the out of range color to the in range color". Before 2026-12-12 it
+	-- read Under you's row, whose When "While in" turned the colors over. No
+	-- answer: as out of range.)
+	local inRange = click.reaches == true
 	local cr, cg, cb
-	if held and click.cr then
-		cr, cg, cb = click.cr, click.cg, click.cb
-	elseif inRange then
+	if inRange then
 		cr, cg, cb = Num("Click", "InR", 0, 1), Num("Click", "InG", 0, 1), Num("Click", "InB", 0, 1)
 	else
 		cr, cg, cb = LookColor("Click", r, g, b)
 	end
-	click.cr, click.cg, click.cb = cr, cg, cb
 	local dx, dy = x1 - x0, y1 - y0
 	local size = Num("Click", "Size", 0.3, 3)
 	if wantLine and shape == "lightning" then
@@ -2045,14 +2056,11 @@ local function DrawClickOne(rig, st, want, alpha, r, g, b)
 		return
 	end
 	local rr, rg, rb
-	if held and click.rr then
-		rr, rg, rb = click.rr, click.rg, click.rb
-	elseif inRange then
+	if inRange then
 		rr, rg, rb = Num("ClickRing", "InR", 0, 1), Num("ClickRing", "InG", 0, 1), Num("ClickRing", "InB", 0, 1)
 	else
 		rr, rg, rb = LookColor("ClickRing", r, g, b)
 	end
-	click.rr, click.rg, click.rb = rr, rg, rb
 	ring:ClearAllPoints()
 	ring:SetPoint("CENTER", layer, "BOTTOMLEFT", x0, y0)
 	local w = (20 + p * 15) * Num("ClickRing", "Size", 0.3, 3)
@@ -2140,11 +2148,11 @@ local function ClicksOff(rig, hide)
 		slot.clickLit = false
 	end
 end
-local function DrawClick(rig, st, want, alpha, r, g, b)
-	DrawClickOne(rig, st, want, alpha, r, g, b)
+local function DrawClick(rig, want, alpha, r, g, b)
+	DrawClickOne(rig, want, alpha, r, g, b)
 	local more = rig.clickMore
 	if more then
-		for i = 1, #more do DrawClickOne(more[i], st, want, alpha, r, g, b) end
+		for i = 1, #more do DrawClickOne(more[i], want, alpha, r, g, b) end
 	end
 end
 
@@ -2463,6 +2471,29 @@ local function WalkSteps(t)
 end
 local demoAt -- (GetTime() it started, or nil)
 local demoHold -- (the kit test's: the steps it's held at, or nil)
+-- A pretend click up and to the right of you, its ring and line as a real
+-- click's. reaches: as if your target were in range (true) or out. (Never
+-- where the target's plate is: a nameplate can't be measured, rule
+-- forever.plate.region-restricted; it did, run q9c83, Tools/errors/known.lua
+-- range-click-test-plate-center.)
+local DEMO_CLICKS = { { 0.3, false }, { 4.7, true }, past = 0 } -- (one table: the file's near Lua's 200 locals)
+function DEMO_CLICKS.Pretend(reaches)
+	local scale = UIParent:GetEffectiveScale()
+	AddClick(Rig(), { x = UIParent:GetWidth() * 0.62 * scale, y = UIParent:GetHeight() * 0.62 * scale, age = 0,
+		facing = Facing(), reaches = reaches == true })
+end
+-- The Test's clicks: one out of range as the walk starts, one once it's in
+-- range, each only if Click's When plays it. (past: how many this Test is
+-- past. Held still for a shot: none.)
+function DEMO_CLICKS.Step()
+	local due = DEMO_CLICKS[DEMO_CLICKS.past + 1]
+	if not due or demoHold or not demoAt or GetTime() - demoAt < due[1] then return end
+	DEMO_CLICKS.past = DEMO_CLICKS.past + 1
+	if (active.rangeLookClickLine or active.rangeLookClickRing)
+		and ns.RangeClickPlays(Choice("rangePlaceWhenClick"), due[2]) then
+		DEMO_CLICKS.Pretend(due[2])
+	end
+end
 local function DemoSteps()
 	if not demoAt then return nil end
 	if demoHold then return demoHold end
@@ -2500,7 +2531,7 @@ local function Draw(elapsed)
 		live.targetOf[place] = target
 	end
 	-- (Under you's, for what's read as one: the reticle, the ripple's pulse,
-	-- the halo, the click line's in-range color, the tests.)
+	-- the halo, the tests.)
 	live.target = live.targetOf.You
 	live.maxSteps = live.maxStepsOf.You or live.maxSteps
 	live.has = hasTarget
@@ -2547,7 +2578,8 @@ local function Draw(elapsed)
 	end
 	DrawEdges(rg, live, Act, edgeA, r, g, b)
 	ClicksAge(rg, elapsed)
-	DrawClick(rg, live, Act, clickA, r, g, b)
+	if demo then DEMO_CLICKS.Step() end
+	DrawClick(rg, Act, clickA, r, g, b)
 	Breathe(cameraOut and cameraA > 0 and foe)
 	-- (Its own row: its own answer and Show in. The Test's walk in shows it too.)
 	SelfHighlight(live.targetOf.Self > 0 and selfA > 0 and (foe or demo ~= nil))
@@ -2747,11 +2779,61 @@ end
 -- the target change the game has let go of it), and the line plays when that
 -- button comes back up within CLICK_WINDOW, the mouse still within CLICK_SLOP
 -- of where it went down. Held to turn the camera: no line.
-local CLICK_WINDOW = 0.5
+local listening = {} -- [event] = heard now
+do
+local CLICK_WINDOW = 0.5 -- (a block of its own: the file's near Lua's 200 locals)
 local CLICK_SLOP = 12 -- (screen pixels)
 local lastDown -- { t, x, y, button, onTarget, drawn }
 ns.rangeClickProbe = {} -- (the kit test: what the last target change saw)
 local function ClickLooksOn() return On("rangeLookClickLine") or On("rangeLookClickRing") end
+-- One click on an enemy's plate: your target's range asked once, as you click
+-- (Click's own spell), and Click's When says whether it plays. No answer yet
+-- (a target new this instant): asked again up to ASK_MOST times, ASK_EVERY
+-- apart. Every click: drawn at once, its color then filled in. While out,
+-- While in: drawn when the answer comes, or not at all.
+-- Cost: one table a click, as before, and one range question; the waits only
+-- with no answer. probe: the kit test's (what was asked, when, what it got).
+local ASK_EVERY, ASK_MOST = 0.05, 5
+local asking -- the click still waiting for its answer, or nil
+local asks = 0
+local function AskAgain()
+	local click = asking
+	if not click then return end
+	if not UnitExists("target") or (ns.RangeTargetWhyNot and ns.RangeTargetWhyNot()) then
+		asking = nil
+		return
+	end
+	asks = asks + 1
+	local reaches = ns.RangeClickAnswer()
+	local probe = click.probe
+	probe.asks = asks + 1
+	if reaches == nil then
+		if asks < ASK_MOST then C_Timer.After(ASK_EVERY, AskAgain) else asking = nil end
+		return
+	end
+	asking = nil
+	click.reaches, probe.reaches = reaches, reaches
+	if not probe.drawn and ns.RangeClickPlays(Choice("rangePlaceWhenClick"), reaches) then
+		AddClick(Rig(), click)
+		probe.drawn = true
+		Kick()
+	end
+end
+local function PlayClick(press, probe)
+	local when = Choice("rangePlaceWhenClick")
+	local reaches, spell = ns.RangeClickAnswer()
+	probe.when, probe.reaches, probe.spell, probe.asks = when, reaches, spell, 1
+	local click = { x = press.x, y = press.y, age = 0, facing = Facing(), reaches = reaches, probe = probe }
+	asking = nil -- (an older one still waiting: this one's instead)
+	if reaches == nil and spell then
+		asking, asks = click, 0
+		C_Timer.After(ASK_EVERY, AskAgain)
+	end
+	if not ns.RangeClickPlays(when, reaches) then return end
+	AddClick(Rig(), click)
+	probe.drawn = true
+	Kick()
+end
 local function TargetClicked()
 	local now = GetTime()
 	local fresh = lastDown and now - lastDown.t <= CLICK_WINDOW
@@ -2766,10 +2848,8 @@ local function TargetClicked()
 	if not (fresh and not whyNot and UnitExists("target") and ClickLooksOn()) then
 		return
 	end
-	AddClick(Rig(), { x = lastDown.x, y = lastDown.y, age = 0, facing = Facing() })
-	lastDown.drawn = true
-	ns.rangeClickProbe.drawn = true
-	Kick()
+	lastDown.drawn = true -- (this press is spent, played or not)
+	PlayClick(lastDown, ns.rangeClickProbe)
 end
 -- The button back up after a press on the target you already had.
 ns.rangeReclickProbe = {} -- (the kit test: what the last press on your target saw)
@@ -2785,11 +2865,9 @@ local function TargetReclicked(button)
 	if age > CLICK_WINDOW or moved > CLICK_SLOP or whyNot or not UnitExists("target") or not ClickLooksOn() then
 		return
 	end
-	AddClick(Rig(), { x = press.x, y = press.y, age = 0, facing = Facing() })
 	press.drawn = true
-	probe.drawn = true
-	probe.count = (probe.count or 0) + 1
-	Kick()
+	PlayClick(press, probe)
+	if probe.drawn then probe.count = (probe.count or 0) + 1 end
 end
 
 -- Its own events, only while a look that needs them is on (the user,
@@ -2797,7 +2875,6 @@ end
 -- for the click line, the plates coming and going for the nameplate looks.
 -- (Range Hint wakes the rest: a new target, entering the world, a refresh.)
 local events = CreateFrame("Frame")
-local listening = {}
 local function Hear(event, on)
 	if (listening[event] or false) == on then return end
 	listening[event] = on
@@ -2842,6 +2919,7 @@ events:SetScript("OnEvent", function(_, event, unit)
 		Kick()
 	end
 end)
+end
 ComputeActive()
 Listen()
 
@@ -2896,13 +2974,20 @@ function ns.RangeLookPreview(parent, width, look)
 	note:SetShown(look == "rangeLookBreathe" or look == "rangeLookLean")
 	local st = NewState()
 	st.maxSteps = 3
-	-- (Each look's preview draws it alone: Click ring and Line each their own
-	-- since 2026-12-03, both with the bar clicked each walk in.)
-	local function Want(name2) return name2 == look end
-	local clicks = look == "rangeLookClickLine" or look == "rangeLookClickRing"
+	-- (Each look's preview draws it alone. Click's ("rangeLookClick", one style
+	-- page since 2026-12-12): its line and ring as your settings have them, a
+	-- Tracer with no line picked; the line or the ring alone: the Range Vision
+	-- lab. The bar clicked twice each walk in: out of range, then in.)
+	local function Want(name2)
+		if look ~= "rangeLookClick" then return name2 == look end
+		if name2 == "rangeLookClickLine" then return Choice("rangeLookClick") ~= "ring" end
+		return name2 == "rangeLookClickRing" and (Choice("rangeLookClick") == "ring" or RingShown())
+	end
+	local function Clicks() return look == "rangeLookClick" or look == "rangeLookClickLine" or look == "rangeLookClickRing" end
+	local clicks = Clicks()
 	-- (Its own clock, the walk's place: moved by the frames, or by Seek.)
 	local clock = 0
-	local CLICK_AT = 0.3 -- (each walk in, its bar clicked this far in: the click line's preview)
+	local CLICK_AT, CLICK_IN_AT = DEMO_CLICKS[1][1], DEMO_CLICKS[2][1] -- (each walk in, its bar clicked this far in)
 	-- (The Range Vision lab's walk, Tools/style-lab/range_dump.lua: steps out
 	-- by its clock, nil in game. Its clicks come from LabClick, not CLICK_AT.)
 	local labWalk
@@ -2915,7 +3000,9 @@ function ns.RangeLookPreview(parent, width, look)
 		local now = clock % DEMO_TIME
 		ClicksAge(pr, elapsed)
 		if clicks and not labWalk and (now >= CLICK_AT and (before < CLICK_AT or now < before)) then
-			AddClick(pr, { from = bar, age = now - CLICK_AT })
+			AddClick(pr, { from = bar, age = now - CLICK_AT, reaches = false })
+		elseif clicks and not labWalk and now >= CLICK_IN_AT and before < CLICK_IN_AT then
+			AddClick(pr, { from = bar, age = now - CLICK_IN_AT, reaches = true })
 		end
 		local steps = labWalk and labWalk(clock) or WalkSteps(clock % DEMO_TIME) or 0
 		st.target = steps
@@ -2927,7 +3014,7 @@ function ns.RangeLookPreview(parent, width, look)
 		DrawYou(pr, st, Want, 1, r, g, b)
 		DrawPlate(pr, st, Want, 1, r, g, b, steps > 0)
 		DrawEdges(pr, st, Want, 1, r, g, b)
-		DrawClick(pr, st, Want, 1, r, g, b)
+		DrawClick(pr, Want, 1, r, g, b)
 		caching = kept
 	end
 	stage:SetScript("OnUpdate", function(_, elapsed) Update(elapsed) end)
@@ -2957,12 +3044,12 @@ function ns.RangeLookPreview(parent, width, look)
 		st.maxSteps = 3
 		st.wasIn = walk and walk(0) == 0 or nil
 	end
-	function stage:LabClick() AddClick(pr, { from = bar, age = 0 }) end
+	function stage:LabClick() AddClick(pr, { from = bar, age = 0, reaches = st.target == 0 }) end
 	stage.walkIn = 4.2 -- (when the walk comes into range)
 	stage.clickAt = CLICK_AT
 	function stage:SetLook(new)
 		look = new
-		clicks = look == "rangeLookClickLine" or look == "rangeLookClickRing"
+		clicks = Clicks()
 		note:SetShown(look == "rangeLookBreathe" or look == "rangeLookLean")
 	end
 	stage.rig = pr
@@ -3161,7 +3248,6 @@ do
 local WALK = { { 3, 1.6 }, { 2, 1.3 }, { 1, 1.3 }, { 0, 2.6 }, { 1, 1.2 }, { 2, 1.2 }, { 0, 2.6, true } }
 local WALK_TIME = 0
 for _, each in ipairs(WALK) do WALK_TIME = WALK_TIME + each[2] end
-local CLICK_AT = 0.3 -- (the enemy's plate clicked this far into the walk, the friend's as theirs starts)
 local FRIEND_AT = WALK_TIME - WALK[#WALK][2]
 local function WalkAt(t)
 	for _, each in ipairs(WALK) do
@@ -3174,6 +3260,7 @@ local PLATE_LOOK = { rangeLookBrackets = true, rangeLookArrows = true, rangeLook
 
 function ns.MakeRangeVisionPreview(parent, get)
 	if not ns.MakeVisionPreview then return nil end
+	local CLICK_AT, CLICK_IN_AT = 0.3, 4.8 -- (the enemy's plate clicked this far into the walk: out of range, then in)
 	local L = ns.L
 	-- (Words made here, as the page is built: after the language is picked.)
 	local PLACE_TEXT = { You = L["Under you"], Self = L["Self highlight"], Plate = L["Nameplate"],
@@ -3182,9 +3269,10 @@ function ns.MakeRangeVisionPreview(parent, get)
 		["trail:chevrons"] = L["Trail of chevrons"], reticle = L["Reticle"], ripple = L["Ripple"], march = L["March"],
 		halo = L["Halo"], brackets = L["Lock-on brackets"], arrows = L["Arrows"], beacon = L["Beacon"],
 		vignette = L["Vignette"], letterbox = L["Letterbox squeeze"], breathe = L["Camera breathes"],
-		lean = L["Camera leans"], tracer = L["Tracer"], bolt = L["Bolt"], lightning = L["Lightning"] }
+		lean = L["Camera leans"], ring = L["Ring"], tracer = L["Tracer"], bolt = L["Bolt"], lightning = L["Lightning"] }
 	local WHEN_SAY = { out = L["while out of range"], ["in"] = L["while in range"],
 		arrive = L["for a moment as you come into range"], leave = L["for a moment as you go out of range"] }
+	local CLICK_SAY = { any = L["at every click"], out = L["when it's out of range"], ["in"] = L["when it's in range"] }
 	local STATUS = { [0] = L["In range"], L["1 step out"], L["2 steps out"], L["3 steps out"] }
 	local FRIEND_STATUS, OFF_STATUS = L["A friend targeted: nothing shows"], L["Range Vision is off"]
 	local CHOICE_KEY = { You = "rangeLookYou", Plate = "rangeLookPlate", Edge = "rangeLookEdge",
@@ -3221,7 +3309,7 @@ function ns.MakeRangeVisionPreview(parent, get)
 	p = ns.MakeVisionPreview(parent, get, {
 		width = 560, height = 220, textLeft = 330,
 		keys = { "handleRangeHint", "rangePlaceWhenYou", "rangePlaceWhenSelf", "rangePlaceWhenPlate",
-			"rangePlaceWhenEdge", "rangePlaceWhenCamera", "rangePlaceAlwaysYou", "rangePlaceAlwaysSelf",
+			"rangePlaceWhenEdge", "rangePlaceWhenCamera", "rangePlaceWhenClick", "rangePlaceAlwaysYou", "rangePlaceAlwaysSelf",
 			"rangePlaceAlwaysPlate", "rangePlaceAlwaysEdge", "rangePlaceAlwaysCamera", "rangePlaceAlwaysClick" },
 		Step = function(_, dt) pending = pending + dt end,
 		Paint = function(self) self:Draw() end,
@@ -3359,7 +3447,7 @@ function ns.MakeRangeVisionPreview(parent, get)
 	-- steps, then its When (the same function).
 	local function Answer(place)
 		local pl = whenOf[place]
-		local inUse = placeOn[place] or (place == "You" and placeOn.Click)
+		local inUse = placeOn[place]
 		local out, why, reaches, s = false, "place off", nil, 0
 		if inUse then
 			if not on then
@@ -3414,7 +3502,7 @@ function ns.MakeRangeVisionPreview(parent, get)
 			DrawEdges(rig, st, Want, 1, r, g, b)
 			edgeDrawn = edgeLit
 		end
-		DrawClick(rig, st, Want, 1, r, g, b)
+		DrawClick(rig, Want, 1, r, g, b)
 		caching, reticleOn = kept, keptRet
 		still = not (moving or st.rippleYou > 0 or st.pulseIn > 0 or st.flash > 0 or st.flashYou > 0
 			or rig.click ~= nil)
@@ -3428,12 +3516,16 @@ function ns.MakeRangeVisionPreview(parent, get)
 		steps, friend = WalkAt(t)
 		foe = on and not friend
 		for i = 1, #RANGED_PLACES do Answer(RANGED_PLACES[i]) end
-		-- (Clicked: the enemy's plate as the walk starts, the friend's as theirs
-		-- does. The gate: a friend's, no line or ring.)
-		local wrapped = t < before
-		if dt > 0 and (wrapped or before < CLICK_AT) and t >= CLICK_AT and t < FRIEND_AT and foe
-			and (lit.rangeLookClickLine or lit.rangeLookClickRing) then
-			click.from, click.age, click.cr, click.rr, click.turn = bar, 0, nil, nil, nil
+		-- (Clicked: the enemy's plate as the walk starts, out of range, and again
+		-- once it's in, each as Click's When says. The friend: no line or ring.)
+		local due
+		if dt > 0 and foe then
+			if t >= CLICK_AT and t < CLICK_IN_AT and (before < CLICK_AT or t < before) then due = 1
+			elseif t >= CLICK_IN_AT and before < CLICK_IN_AT then due = 2 end
+		end
+		if due and (lit.rangeLookClickLine or lit.rangeLookClickRing)
+			and ns.RangeClickPlays(p.set.rangePlaceWhenClick, due == 2) then
+			click.from, click.age, click.reaches, click.turn = bar, 0, due == 2, nil
 			rig.click = click
 			dirty = true
 		elseif rig.click then
@@ -3550,15 +3642,16 @@ function ns.MakeRangeVisionPreview(parent, get)
 			value = tostring(value)
 			local text = LOOK_TEXT[value] or value
 			if value == "none" or value == "nil" then
-				if place == "Click" and lit.rangeLookClickRing then
-					words = L["%s: a ring where you click an enemy's nameplate, in its out of range or in range color."]
-						:format(PLACE_TEXT.Click)
-				else
-					words = L["%s: nothing picked, so nothing shows there."]:format(PLACE_TEXT[place])
-				end
+				words = L["%s: nothing picked, so nothing shows there."]:format(PLACE_TEXT[place])
 			elseif place == "Click" then
-				words = L["%s: %s, from where you click an enemy's nameplate to you, in its out of range or in range color."]
-					:format(PLACE_TEXT.Click, text)
+				local when = CLICK_SAY[self.set.rangePlaceWhenClick] or CLICK_SAY.any
+				if value == "ring" then
+					words = L["%s: a ring where you click an enemy's nameplate, %s. Its color says in or out of range."]
+						:format(PLACE_TEXT.Click, when)
+				else
+					words = L["%s: %s, from where you click an enemy's nameplate to you, %s. Its color says in or out of range."]
+						:format(PLACE_TEXT.Click, text, when)
+				end
 			else
 				words = L["%s: %s, %s."]:format(PLACE_TEXT[place], text, WHEN_SAY[self.set[WHEN_KEY[place]]] or WHEN_SAY.out)
 			end
@@ -3606,8 +3699,10 @@ ns.RangeLooks = {
 		return all[key]
 	end }),
 	-- (Offline and the kit test: a click at x, y (screen pixels) as the target changes.)
-	Click = function(x, y)
-		AddClick(Rig(), { x = x, y = y, age = 0, facing = Facing() })
+	-- (reaches: in range or not; nil: Click's spell asked, as a real one does.)
+	Click = function(x, y, reaches)
+		if reaches == nil then reaches = ns.RangeClickAnswer() end
+		AddClick(Rig(), { x = x, y = y, age = 0, facing = Facing(), reaches = reaches })
 		Kick()
 	end,
 	ClickState = function() return rig and rig.click end,
@@ -3620,17 +3715,11 @@ ns.RangeLooks = {
 		end
 		return n
 	end,
-	-- The Click tab's Test: one pretend click up and to the right of you,
-	-- then its ring and line as a real click draws them. Its ticks and tab
-	-- still decide (as each tab's Test plays only what's picked). Gives
-	-- whether it drew. (Never where the target's plate is: a nameplate can't
-	-- be measured, rule forever.plate.region-restricted; it did, run q9c83,
-	-- Tools/errors/known.lua range-click-test-plate-center.)
-	ClickTest = function()
+	-- (The kit test: one pretend click, as the Test's, whatever Click's When.
+	-- Its Look still decides. Gives whether it drew.)
+	ClickTest = function(reaches)
 		if not (On("rangeLookClickLine") or On("rangeLookClickRing")) then return false end
-		local scale = UIParent:GetEffectiveScale()
-		local x, y = UIParent:GetWidth() * 0.62 * scale, UIParent:GetHeight() * 0.62 * scale
-		AddClick(Rig(), { x = x, y = y, age = 0, facing = Facing() })
+		DEMO_CLICKS.Pretend(reaches)
 		Kick()
 		return true
 	end,
@@ -3648,7 +3737,7 @@ ns.RangeLooks = {
 		if on == nil then on = not demoAt end
 		demoHold = on and hold or nil
 		if on then
-			demoAt, live.wasIn = GetTime(), false
+			demoAt, live.wasIn, DEMO_CLICKS.past = GetTime(), false, 0
 			Kick()
 			-- (The spell icon too, as it shows out of range: Range Hint's own demo.)
 			if ns.RangeHint and ns.RangeHint.Demo then ns.RangeHint.Demo(4.2) end

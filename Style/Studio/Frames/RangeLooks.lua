@@ -146,29 +146,35 @@ local LOOKS = {
 			R.Switch("rangeLookSelfHighlightOutline", L["Outline"], { tip = L["An outline round your character."] }),
 			R.Switch("rangeLookSelfHighlightIcon", L["Icon"], { tip = L["An icon over your character."] })),
 	} },
-	-- (Click: its ring and its line, two ticks, each its own style since
-	-- 2026-12-03, the user: "didnt we separate?" Named as their ticks.)
-	{ "ClickRing", L["Click ring"], "rangeLookClickRing", {
-		Group("Look", Common("ClickRing", L["Own color"], L["Its own color while you're out of range; off, the mark's."]),
-			R.Swatch(L["In range color"], { "rangeLookClickRingInR", "rangeLookClickRingInG", "rangeLookClickRingInB" },
-				{ tip = L["Its color when your target's already in range."] }),
-			R.Slider("rangeLookClickRingSize", L["Size"], 30, 300, 10, "%", { scale = 100, tip = L["How big it is."] })),
-		R.Group("Motion",
-			R.Slider("rangeLookClickRingLength", L["Length"], 50, 1500, 25, "ms", { scale = 1000,
-				tip = L["How long it shows, growing as it fades."] })),
-	} },
-	{ "Click", L["Line"], "rangeLookClickLine", {
-		Group("Look", Common("Click", L["Own color"], L["Its own color while you're out of range; off, the mark's."]),
-			R.Swatch(L["In range color"], { "rangeLookClickInR", "rangeLookClickInG", "rangeLookClickInB" },
-				{ tip = L["Its color when your target's already in range."] }),
-			-- (Its shape: the Click tab's Line list since 2026-12-05, not a row here.)
-			R.Slider("rangeLookClickSize", L["Size"], 30, 300, 10, "%", { scale = 100, tip = L["How big it is."] }),
-			R.Slider("rangeLookClickTail", L["Tail"], 5, 100, 5, "%", { scale = 100,
-				tip = L["How long its tail is, a share of the way."] })),
-		R.Group("Motion",
-			R.Slider("rangeLookClickSpeed", L["Speed"], 100, 2000, 50, "ms", { scale = 1000,
-				tip = L["How long it takes to reach you."] })),
-	} },
+	-- (Click: one page since 2026-12-12, its line and its ring a part each; two
+	-- pages before. The ring's Show: with a line picked; Look on Ring is the
+	-- ring alone, so it stays on.)
+	{ "Click", L["Click"], "rangeLookClick", { parts = {
+		{ id = "line", label = L["Line"], groups = {
+			Group("Look", Common("Click", L["Own color"], L["Its own color while you're out of range; off, the mark's."]),
+				R.Swatch(L["In range color"], { "rangeLookClickInR", "rangeLookClickInG", "rangeLookClickInB" },
+					{ tip = L["Its color when your target's already in range."] }),
+				-- (Its shape: Click's Look on Range Vision's page, not a row here.)
+				R.Slider("rangeLookClickSize", L["Size"], 30, 300, 10, "%", { scale = 100, tip = L["How big it is."] }),
+				R.Slider("rangeLookClickTail", L["Tail"], 5, 100, 5, "%", { scale = 100,
+					tip = L["How long its tail is, a share of the way."] })),
+			R.Group("Motion",
+				R.Slider("rangeLookClickSpeed", L["Speed"], 100, 2000, 50, "ms", { scale = 1000,
+					tip = L["How long it takes to reach you."] })),
+		} },
+		{ id = "ring", label = L["Ring"], groups = {
+			Group("Look", R.Switch("rangeLookClickRing", L["Show"], {
+					tip = L["A ring where you click, with the line. With Click's Look on Ring, it's always on."],
+					test = function(db) return V(db, "rangeLookClick") ~= "ring" end }),
+				Common("ClickRing", L["Own color"], L["Its own color while you're out of range; off, the mark's."]),
+				R.Swatch(L["In range color"], { "rangeLookClickRingInR", "rangeLookClickRingInG", "rangeLookClickRingInB" },
+					{ tip = L["Its color when your target's already in range."] }),
+				R.Slider("rangeLookClickRingSize", L["Size"], 30, 300, 10, "%", { scale = 100, tip = L["How big it is."] })),
+			R.Group("Motion",
+				R.Slider("rangeLookClickRingLength", L["Length"], 50, 1500, 25, "ms", { scale = 1000,
+					tip = L["How long it shows, growing as it fades."] })),
+		} },
+	} } },
 	{ "Brackets", L["Lock-on brackets"], "rangeLookBrackets", {
 		-- (Art, 2026-12-09: ours, or the game's own the user picked, run qafab.)
 		Group("Look",
@@ -255,7 +261,7 @@ for i, each in ipairs(LOOKS) do
 		switch = "rangeHintStyle", shown = Shown, refresh = Refresh,
 		preview = function(parent, width) return ns.RangeLookPreview and ns.RangeLookPreview(parent, width, name) end,
 		test = Test, testing = Testing, stop = Stop,
-		parts = { { id = "look", label = L["Look"], groups = groups } },
+		parts = groups.parts or { { id = "look", label = L["Look"], groups = groups } },
 	})
 	ns.RANGE_LOOK_FRAMES[name] = "range:" .. id
 end
@@ -286,8 +292,8 @@ function ns.RangeLookPickList()
 	return out
 end
 -- (Its keys under Range Hint Style's switch: off, every look draws as it starts.)
--- (Not the looks' own switches: the ticks and the tabs' lists. Click line's
--- tick, rangeLookClickLine, starts like its style's keys.)
+-- (Not the looks' own switches: the ticks and the rows' lists. The click
+-- ring's Show is on this page, so it's the page's.)
 local own = {}
 for _, t in ipairs(ns.RANGE_LOOK_TICKS or {}) do own[t.key] = true end
 for _, c in ipairs(ns.RANGE_LOOK_CHOICES or {}) do own[c.key] = true end

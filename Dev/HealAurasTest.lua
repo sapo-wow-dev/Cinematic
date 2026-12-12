@@ -1418,7 +1418,7 @@ VP.range = {
 	settings = { handleRangeHint = true, rangeLookYou = "trail:chevrons", rangeLookPlate = "brackets",
 		rangeLookEdge = "vignette", rangeLookCamera = "none", rangeLookClick = "tracer", rangeLookClickRing = false,
 		rangePlaceWhenYou = "out", rangePlaceWhenPlate = "out", rangePlaceWhenEdge = "leave",
-		rangePlaceWhenCamera = "in", rangePlaceWhenSelf = "out" },
+		rangePlaceWhenCamera = "in", rangePlaceWhenSelf = "out", rangePlaceWhenClick = "any" },
 	points = { { "You", "Under you" }, { "Plate", "Nameplate" }, { "Edge", "Screen edge" }, { "Click", "Click" } },
 	Rules = function(r, preview)
 		local at = preview.walkAt
@@ -1460,6 +1460,21 @@ VP.range = {
 		r:Verdict(not any and not preview.rig.plate:IsShown() and preview.rig.click == nil,
 			("range: a friend targeted: nothing fires (any shown %s, plate %s, click %s)"):format(tostring(any),
 				tostring(preview.rig.plate:IsShown()), tostring(preview.rig.click ~= nil)))
+		-- Click's own When (2026-12-12): a click out of range at 0.3 s, one in at 4.8.
+		for _, case in ipairs({ { "any", true, true }, { "out", true, false }, { "in", false, true } }) do
+			r:Set("rangePlaceWhenClick", case[1])
+			preview:Refresh()
+			preview:Seek(0.5)
+			local out = preview.rig.click
+			local outOk = (out ~= nil) == case[2] and (out == nil or out.reaches == false)
+			preview:Seek(5.0)
+			local inside = preview.rig.click
+			r:Verdict(outOk and (inside ~= nil) == case[3] and (inside == nil or inside.reaches == true),
+				("range: Click's When %s: a click out of range %s, in range %s"):format(case[1],
+				case[2] and "plays" or "doesn't", case[3] and "plays" or "doesn't"))
+		end
+		r:Set("rangePlaceWhenClick", "any")
+		preview:Refresh()
 		-- Range Vision off: nothing anywhere.
 		r:Set("handleRangeHint", false)
 		preview:Refresh()

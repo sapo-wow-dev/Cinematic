@@ -203,6 +203,8 @@ function ns.CreateRangeHintStylePanel(kit)
 	function Pick(look)
 		picked = look or "spell"
 		if picked == "chevron" then picked = "spell" end
+		-- (Click's line and ring: one page since 2026-12-12.)
+		if picked == "rangeLookClickLine" or picked == "rangeLookClickRing" then picked = "rangeLookClick" end
 		local chevron = picked == "spell"
 		preview:SetShown(chevron)
 		host.holder:SetShown(chevron)

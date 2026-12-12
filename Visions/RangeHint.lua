@@ -53,8 +53,9 @@ DEFAULTS.rangeVisionAlways = false
 -- The places (Tools/range-vision-alerts-plan.md, the user 2026-12-11): one row
 -- each on the page, one look each ("you cant have 2 under yous"), and each its
 -- own range check (melee or any attack on your bars), its own When and its own
--- Show in row, Always ticked to start with. Click asks no range: it plays on
--- a click. (The one row above, range:vision: kept for Migrations.lua.)
+-- Show in row, Always ticked to start with. Click's range is asked as you
+-- click (ns.RangeClickAnswer), never watched: not one of RANGED. (The one row
+-- above, range:vision: kept for Migrations.lua.)
 -- (Self: the game's Self highlight, a row of its own since 2026-12-11, the
 -- user: "why isnt self highlight its own row?"; before, a tick on Under you,
 -- its spell, When and Show in Under you's.)
@@ -76,6 +77,16 @@ ns.RANGE_WHEN = { "out", "in", "arrive", "leave" }
 for _, place in ipairs(RANGED) do DEFAULTS["rangePlaceWhen" .. place] = "out" end
 local WHEN_KEY = {}
 for _, place in ipairs(RANGED) do WHEN_KEY[place] = "rangePlaceWhen" .. place end
+-- Click's When (the user, 2026-12-12: "range vision Click needs an option for
+-- when"): "any" (every click), "out" or "in", your target's range as you click.
+ns.RANGE_CLICK_WHEN = { "any", "out", "in" }
+DEFAULTS.rangePlaceWhenClick = "any"
+-- Whether a click plays with that answer (nil: the game gave none).
+function ns.RangeClickPlays(when, reaches)
+	if when == "out" then return reaches == false end
+	if when == "in" then return reaches == true end
+	return true
+end
 
 local hereAt, hereNow = {}, {}
 local Testing -- (below: a Test or Edit Mode running)
@@ -114,7 +125,7 @@ local CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "DEATHKNIGH
 	"WARLOCK", "MONK", "DRUID", "DEMONHUNTER", "EVOKER" }
 for _, class in ipairs(CLASSES) do
 	DEFAULTS["rangeHintSpell" .. class] = "auto"
-	for _, place in ipairs(RANGED) do DEFAULTS["rangePlaceSpell" .. place .. class] = "auto" end
+	for _, place in ipairs(PLACES) do DEFAULTS["rangePlaceSpell" .. place .. class] = "auto" end
 end
 
 local CHECK_EVERY = 0.1 -- seconds between range checks
@@ -853,6 +864,23 @@ function ns.RangeTargetOK() return state.foe end
 -- The game's answer for a spell, asked once per check however many places use
 -- it (reachSerial: the check it was asked in). reachForTest: the tests' stand-in
 -- (a table: [spell] = answer, for two places with two answers).
+local function AskReach(spell)
+	local fake = reachForTest
+	if type(fake) == "table" then fake = fake[spell] end
+	if fake ~= nil then
+		if fake ~= "nil" then return fake end
+		return nil
+	end
+	return ns.SpellReachesUnit and ns.SpellReachesUnit(spell, "target")
+end
+-- Click's: its own spell asked afresh, once as you click (your target may have
+-- changed this instant, before the next check). Gives the answer (nil: none
+-- yet) and the spell (nil: none to ask).
+function ns.RangeClickAnswer()
+	local spell = ChosenSpell("Click")
+	if not spell then return nil, nil end
+	return AskReach(spell), spell
+end
 local checkSerial = 0
 local reachAt, reachOf = {}, {}
 local NO_ANSWER = {} -- (a kept nil)
@@ -862,14 +890,7 @@ local function Reach(spell)
 		if got == NO_ANSWER then return nil end
 		return got
 	end
-	local reaches
-	local fake = reachForTest
-	if type(fake) == "table" then fake = fake[spell] end
-	if fake ~= nil then
-		if fake ~= "nil" then reaches = fake end
-	else
-		reaches = ns.SpellReachesUnit and ns.SpellReachesUnit(spell, "target")
-	end
+	local reaches = AskReach(spell)
 	reachAt[spell] = checkSerial
 	if reaches == nil then reachOf[spell] = NO_ANSWER else reachOf[spell] = reaches end
 	return reaches
@@ -1150,10 +1171,7 @@ ns.RANGE_ARRIVE_HOLD = ARRIVE_HOLD
 -- Gives whether it changed, and whether its mark (Under you's) did.
 local function CheckPlace(place, whyNot, foe, now)
 	local pl = places[place]
-	-- (Under you's spell asked for the click line too: its color says in or
-	-- out of range, Click's row has no spell of its own. Its looks off: shown
-	-- nowhere, the mark hidden as Spell icon isn't picked.)
-	local on = PlaceOn(place) or (place == "You" and (editing or PlaceOn("Click")))
+	local on = PlaceOn(place) or (place == "You" and editing)
 	local out, why, spell, reaches = false, "place off", nil, nil
 	if on then out, why, spell, reaches = Evaluate(whyNot, place) end
 	if editing and place == "You" then out, why = true, "edit mode" end

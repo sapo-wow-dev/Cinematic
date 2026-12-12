@@ -65,3 +65,32 @@ always (V2), rows checks it, and scrolls to Click's Test first.
 Result q4912: 26 pass, 0 fail. Self highlight's row In combat as Under
 you's (true, true); Click's ring tick and Test clear once scrolled to. All
 7 shots: every row In combat, each row's looks and Test in view. Settled.
+
+## Run 7: Click's own When and range (clickwhen, Forever)
+
+Built 2026-12-12 (the plan: Tools/range-vision-row-pickers-plan.md's last
+part). Offline: rangelooks.lua (each When in and out of range, a late answer,
+none, friend and corpse, one range question a click and none at rest, the
+Test's clicks, Under you's When no longer turning the click's colors over),
+rangeplaces.lua (saved settings), rangerowskit.lua (this step dry-run), Menu
+Lab (Click's three popups).
+
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| C1 | Does C_Spell.IsSpellInRange answer at the target change, or a moment after? | forever | At once, out of range (false, ask 1) | q4fea |
+| C4 | And in range at once too, so While in plays? | forever | yes (true, ask 1); a click out of range drew nothing | q8f62 |
+| C2 | Click's row and its When popup clear, its style page's two parts in place? | forever | yes | q4fea + shots |
+| C3 | The ring in each color on the screen in the Test? | forever | yes, read off the ring (0.94/0.54, 0.43/0.82); the shots came after it faded | q4fea |
+
+C1 at once: done. C1 late: the code already asks again 0.05 s apart, 6 asks
+at most; its "ask" count says whether that's enough. Never: C1's log line has
+the answer 0.4 s later, so the wait can be set from it.
+
+Result q4fea: 9 pass, 0 fail, no errors, all 5 shots opened. The enemy was
+out of range, so an "in range" first answer wasn't seen: the test took any
+distance, a test gap. Run 8 (clickin): one click on an enemy in range, When on
+While in, the ring kept up for the shot.
+
+Result q8f62: 2 pass, 0 fail, no errors. The far click before it answered out
+and drew nothing; the near one answered in and drew, in the in range color.
+Both steps proven, every question answered. Settled.
