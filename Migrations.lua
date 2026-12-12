@@ -7581,6 +7581,29 @@ STEPS[#STEPS + 1] = function()
 	ns.db.errorsRowV1 = true
 end
 
+-- The Sleeping bag line takes its Align (Visions/SleepingBag.lua, 2026-12-11;
+-- before, always the middle): one still following its card type goes on
+-- starting in the middle, as it was. An Align you'd picked for it counts now.
+-- Yours and saved profiles. Once.
+-- (db: the saved settings; Tools/offline/sleepbagalignmatrix.lua hands in pretend ones.)
+function ns.SleepBagAlignKeep(db)
+	local function Keep(store)
+		if type(store) == "table" and store.cardAlign_sleepBag == "default" then store.cardAlign_sleepBag = "center" end
+	end
+	Keep(db)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for _, saved in pairs(type(list) == "table" and list or {}) do
+			Keep(saved)
+			if type(saved) == "table" then Keep(saved.settings) end
+		end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.sleepBagAlignV1 then return end
+	ns.SleepBagAlignKeep(ns.db)
+	ns.db.sleepBagAlignV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

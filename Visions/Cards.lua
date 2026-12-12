@@ -352,6 +352,9 @@ for _, event in ipairs(EVENTS) do
 end
 DEFAULTS.cardAlign_rested = "center" -- (the Ticker's top bar, in its middle)
 DEFAULTS.cardAlign_streak = "center"
+-- (The Sleeping bag line was always in the middle, whatever Align said, till
+-- 2026-12-11: it still starts there. Migrations.lua's sleepBagAlignV1.)
+DEFAULTS.cardAlign_sleepBag = "center"
 -- (Entering and Leaving combat with no letterbox up: not shown, since
 -- 2026-11-19; they were the middle of the screen. Migrations.lua's
 -- combatCardsBarOnlyV1.)
@@ -1400,13 +1403,14 @@ function ns.Cards.RowShift(key)
 	if not member then return 0, false end
 	return member.shift, member.blocked
 end
--- Whether the main spot's card plays in a top bar of its own, in its middle
--- (no letterbox up): a line in the top middle gives way to it.
-function ns.Cards.TopMiddleCard()
+-- Whether the main spot's card plays in a top bar of its own (no letterbox
+-- up), in its middle, or the end at says ("left", "right"): a line there
+-- gives way to it.
+function ns.Cards.TopMiddleCard(at)
 	local cue = main.current and main.frame and main.frame.cue
 	if not (cue and cue.barSide == "TOP" and cue.look) then return false end
 	local align = cue.look.combatAlign
-	return align ~= "left" and align ~= "right"
+	return ((align == "left" or align == "right") and align or "center") == (at or "center")
 end
 
 -- Each event's made-up card, for the Test buttons and the previews: each

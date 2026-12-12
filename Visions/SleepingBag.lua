@@ -1,7 +1,8 @@
 -- The Sleeping bag card (the Cards page's Sleeping bag row: cardSleepBagOn).
 -- Lying in a Cozy Sleeping Bag gives Well-Rested a stack about every minute,
 -- up to 3 (more experience with each). While you're in it (its Resting aura
--- on you), a line in the middle of the top letterbox bar shows how many you
+-- on you), a line in the top letterbox bar (its middle, or the end its Align
+-- says) shows how many you
 -- have, "Well-Rested 1/3", and one bar for the timer: a third of it for
 -- each stack, the next one's third filling up as its minute goes (at 1/3, a
 -- third full). A new stack makes it flash. At 3/3 it says Fully rested and
@@ -334,8 +335,7 @@ end
 -- when they change. (SetFont after SetText shows Cyrillic as boxes: the
 -- words are set again after.)
 local fontKey, size = nil, 14
-local function Style(barHeight)
-	local look = ns.CardLook("sleepBag")
+local function Style(barHeight, look)
 	local scale = tonumber(look.combatBarScale) or 0.5
 	size = barHeight and barHeight >= 8 and barHeight * scale or 14
 	size = math.floor(math.max(10, math.min(24, size)) + 0.5)
@@ -354,43 +354,61 @@ local function Style(barHeight)
 	bar.fill:SetColorTexture(r, g, b, 0.9)
 end
 
--- Its place: the middle of the top bar while the letterbox is up, else just
--- inside the top of the screen. In the bar it's in the middle's row with the
--- cards (Cards.lua's rows, 2026-12-10: the Rested card drew over it): moved
--- aside beside them (shiftNow, sliding), or put away while there's no room.
-local ROW_KEY, ROW_SPOT = "sleepBag", "top_center"
+-- Its place: in the top bar while the letterbox is up, else just inside the
+-- top of the screen; the middle, or the left or right end its row's Align
+-- says (a player, 2026-12-11: it stayed in the middle whatever Align said).
+-- In the bar it's in that place's row with the cards (Cards.lua's rows,
+-- 2026-12-10: the Rested card drew over it): moved aside beside them
+-- (shiftNow, sliding), or put away while there's no room.
+local ROWS = { -- Align -> its key and spot in the rows
+	left = { "sleepBagLeft", "top_left" }, center = { "sleepBag", "top_center" }, right = { "sleepBagRight", "top_right" } }
+local align, edge = "center", 0 -- (edge: how far in from the screen's side, as a card's in a bar: CombatVision.lua's Setup)
 local inBar, inRow, shiftNow, placedY, rowWidth = false, false, 0, 0, 0
+local Join
 local function Anchor()
 	frame:ClearAllPoints()
-	frame:SetPoint("CENTER", UIParent, "TOP", shiftNow, -placedY)
+	if align == "left" then
+		frame:SetPoint("LEFT", UIParent, "TOPLEFT", edge + shiftNow, -placedY)
+	elseif align == "right" then
+		frame:SetPoint("RIGHT", UIParent, "TOPRIGHT", shiftNow - edge, -placedY)
+	else
+		frame:SetPoint("CENTER", UIParent, "TOP", shiftNow, -placedY)
+	end
 end
 local function Place()
 	local side = ns.letterbox and ns.letterbox:IsShown() and ns.letterbox.top
 	local bar = side and side:GetHeight()
 	bar = bar and bar >= 8 and bar or nil
-	Style(bar)
+	local look = ns.CardLook("sleepBag")
+	Style(bar, look)
+	local to = ROWS[look.combatAlign] and look.combatAlign or "center"
+	if to ~= align then
+		Join(false) -- (out of the old place's row first)
+		align, shiftNow = to, 0
+	end
+	edge = math.max(16, (bar or 0) * 0.6)
 	placedY, inBar = bar and bar / 2 or UIParent:GetHeight() * LOW, bar ~= nil
 	Anchor()
 end
 -- Its left and right on the screen as if not moved aside (nil: not up).
 local function Span()
 	if not frame:IsShown() then return nil end
-	local w = frame:GetWidth()
-	local left = (UIParent:GetWidth() - w) / 2
+	local w, screen = frame:GetWidth(), UIParent:GetWidth()
+	local left = align == "left" and edge or align == "right" and screen - edge - w or (screen - w) / 2
 	return left, left + w
 end
 -- In the row or out of it (told to Cards.lua on a change only).
-local function Join(on)
+function Join(on)
 	on = on and ns.Cards ~= nil and ns.Cards.RowJoin ~= nil
 	if on == inRow then return end
-	if on and ns.Cards.RowMember then ns.Cards.RowMember(ROW_KEY, ROW_SPOT, Span) end
+	if on and ns.Cards.RowMember then ns.Cards.RowMember(ROWS[align][1], ROWS[align][2], Span) end
 	inRow = on
-	if ns.Cards and ns.Cards.RowJoin then ns.Cards.RowJoin(ROW_KEY, on) end
+	if ns.Cards and ns.Cards.RowJoin then ns.Cards.RowJoin(ROWS[align][1], on) end
 end
 -- Where the row puts it, and whether it's put away for now.
 local function RowShift()
 	if not inRow then return 0, false end
-	return ns.Cards.RowShift(ROW_KEY)
+	return ns.Cards.RowShift(ROWS[align][1])
 end
 local SLIDE = 9 -- moving aside: share of the way each second, about (the cards' own pace)
 local function Slide(elapsed, seen)
@@ -463,7 +481,7 @@ local function Draw()
 	-- (New words a new size: its row laid out again. Seldom: a stack, a minute.)
 	if inRow and math.abs(width - rowWidth) > 1 then
 		rowWidth = width
-		ns.Cards.RowChanged(ROW_KEY)
+		ns.Cards.RowChanged(ROWS[align][1])
 	end
 	label:ClearAllPoints()
 	label:SetPoint("LEFT", frame, "CENTER", -width / 2, 0)
@@ -494,12 +512,12 @@ local function Update(_, elapsed)
 		local ok, yes = pcall(Wanted)
 		wanted = ok and yes or false
 		if wanted then Place() end
-		-- (In the bar: in its middle's row, put away while the cards leave no
+		-- (In the bar: in its place's row, put away while the cards leave no
 		-- room. No bar: it gives way to a card in a top bar of its own there.)
 		Join(wanted and inBar)
 		if wanted then
 			local _, blocked = RowShift()
-			if blocked or (not inBar and ns.Cards and ns.Cards.TopMiddleCard and ns.Cards.TopMiddleCard()) then
+			if blocked or (not inBar and ns.Cards and ns.Cards.TopMiddleCard and ns.Cards.TopMiddleCard(align)) then
 				wanted = false
 			end
 		end
@@ -608,7 +626,7 @@ function ns.SleepBagState()
 		savedID = ns.db and ns.db.sleepBagRestingID, learning = learn ~= nil, shown = frame:IsShown(),
 		alpha = frame:GetAlpha(), wanted = wanted, allowed = allowed, why = why, text = label:GetText(),
 		frame = frame, share = drawn.share, parts = drawn.parts, refreshWait = refreshWait == true,
-		inBar = inBar, inRow = inRow, shift = shiftNow, blocked = select(2, RowShift()) }
+		inBar = inBar, inRow = inRow, align = align, shift = shiftNow, blocked = select(2, RowShift()) }
 end
 
 -- Camp Benefits' minute by the fire: watched every half second from the
