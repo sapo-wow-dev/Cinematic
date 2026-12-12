@@ -21,8 +21,9 @@
 -- from then on, saved in the profile (panelSpots, window name -> where; the
 -- game puts it back in its slot whenever it or another window opens or
 -- closes: it's moved back to the drop each time). The Put windows back button
--- forgets them (ns.ForgetPanelSpots). The game's own layout cache is kept out
--- of it (SetUserPlaced(false)). Windows without a name are remembered only
+-- forgets them (ns.ForgetPanelSpots). The game's loot rolls drag with Roll
+-- Vision on too, whatever dragPanels says (RollsDrag). The game's own layout
+-- cache is kept out of it (SetUserPlaced(false)). Windows without a name are remembered only
 -- while they stay open. Spots are saved as shares of the screen (ns.SpotShares),
 -- so they still fit after a change of resolution, aspect ratio or UI scale.
 --
@@ -196,12 +197,25 @@ local function SaveSpot(name, spot)
 	ns.db.panelSpots[shared or name] = spot
 end
 
--- Whether the window can be dragged: all of them with dragPanels; the
--- talking ones also while Quest Vision's Where they go places them (Custom
+-- Whether the game's loot rolls can be dragged, and a spot they were dropped
+-- in counts: with Drag windows on, or while Roll Vision places them (with
+-- Quality of Life left out too: the user, 2026-12-11; card
+-- Tools/audits/2026-12-11-rolls-drag-roll-vision.md).
+local ROLLS = "GroupLootContainer"
+local function RollsDrag()
+	return ns.Setting("dragPanels") or ns.RollsTopLeft and ns.RollsTopLeft() or false
+end
+
+-- Whether the window can be dragged: all of them with dragPanels; the loot
+-- rolls also while Roll Vision places them (RollsDrag); the talking ones also
+-- while Quest Vision's Where they go places them (Custom
 -- dialogue frames off: ns.TalkWindowPlace).
 local function CanDrag(frame)
 	if ns.Setting("dragPanels") then
 		return true
+	end
+	if frame == GroupLootContainer then
+		return RollsDrag()
 	end
 	return TALK[frame:GetName() or ""] and ns.TalkWindowPlace and ns.TalkWindowPlace() ~= nil or false
 end
@@ -783,9 +797,18 @@ local function RollsBottom(box)
 	return bottom and bottom * ToUI(box)
 end
 
+local HookRolls -- (below)
 local function PlaceRolls()
 	local box = GroupLootContainer
-	if placingRolls or not (ns.db and box and box.GetPoint) or Held(box) or Locked(box) then
+	if placingRolls or not (ns.db and box and box.GetPoint) then
+		return
+	end
+	-- (Made draggable the first time they're placed with dragging on. Not from
+	-- Placed alone: it stops early with the window switches off.)
+	if not hooked[box] and CanDrag(box) then
+		HookRolls()
+	end
+	if Held(box) or Locked(box) then
 		return
 	end
 	local spot = Spot(box)
@@ -793,7 +816,7 @@ local function PlaceRolls()
 	-- (ns.RollsTopLeft, RollWindow.lua): then with Quality of Life left out or
 	-- Drag windows off too, the user's pick 2026-12-11; this file loads either
 	-- way. Run qdbc6: QoL left out, the rolls sat in the game's low-middle spot.)
-	if not spot and (ns.Setting("dragPanels") or ns.RollsTopLeft and ns.RollsTopLeft()) then
+	if not spot and CanDrag(box) then
 		local width, height = Number(UIParent:GetWidth()), Number(UIParent:GetHeight())
 		if width and height then
 			spot = { "TOP", "TOPLEFT", width * ROLLS_X, -height * ROLLS_TOP }
@@ -895,7 +918,7 @@ if ns.OnBottomBarsSeen then
 	end)
 end
 
-local function HookRolls()
+HookRolls = function()
 	local box = GroupLootContainer
 	if not (box and box.GetPoint) or hooked[box] or Locked(box) then
 		return
@@ -923,7 +946,7 @@ end
 -- it drags them (true as the drag starts, false as it stops), and it follows.
 function ns.DragRolls(starting)
 	local box = GroupLootContainer
-	if not (box and box.GetPoint and ns.db and ns.Setting("dragPanels")) then
+	if not (box and box.GetPoint and ns.db and CanDrag(box)) then
 		return
 	end
 	if starting then
@@ -937,9 +960,6 @@ end
 local function PlaceBag()
 	PlaceOther(ContainerFrameCombinedBags, BAG_LEFT)
 	PlaceOther(LootFrame)
-	if ns.db and ns.Setting("dragPanels") then
-		HookRolls()
-	end
 	PlaceRolls()
 end
 
@@ -1053,7 +1073,7 @@ end
 -- talent calculator and the talents window: dragging either moves both).
 -- { point, relativePoint, x, y }, in that window's own units, or nil.
 function ns.PanelSpot(name)
-	if not ns.Setting("dragPanels") then
+	if not (name == ROLLS and RollsDrag() or ns.Setting("dragPanels")) then
 		return nil
 	end
 	return NamedSpot(name)
@@ -1063,7 +1083,7 @@ end
 -- width and height: the window's size in the same units (else the game
 -- window's).
 function ns.SavePanelSpot(name, spot, width, height)
-	if not (ns.db and ns.Setting("dragPanels")) then
+	if not (ns.db and (name == ROLLS and RollsDrag() or ns.Setting("dragPanels"))) then
 		return
 	end
 	local frame = _G[name]
@@ -1075,6 +1095,9 @@ function ns.SavePanelSpot(name, spot, width, height)
 	local shares = spot[1] == "TOPLEFT" and spot[2] == "BOTTOMLEFT" and ns.SpotShares(frame, spot[3], spot[4], width, height)
 	SaveSpot(name, shares or spot)
 	Placed()
+	if name == ROLLS then
+		PlaceRolls() -- (Placed stops early with the window switches off)
+	end
 end
 
 -- Put windows back: every window opens in its usual place again (the open

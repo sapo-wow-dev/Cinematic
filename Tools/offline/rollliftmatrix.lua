@@ -131,10 +131,11 @@ local pins = {
 	{ "drag=off bars=side panel=huge", "BOTTOM UIParent BOTTOM 0 1100" },
 	-- Roll Vision on (ns.RollsTopLeft): Cinematic's own top-left spot with
 	-- Drag windows off or Quality of Life left out too (the user, 2026-12-11;
-	-- run qdbc6: QoL left out, the rolls sat low in the game's spot). A spot
-	-- dropped with Drag windows on still wins; with it off a drop isn't read.
+	-- run qdbc6: QoL left out, the rolls sat low in the game's spot). A dropped
+	-- spot wins there, Drag windows on or off (the user, 2026-12-11; card
+	-- Tools/audits/2026-12-11-rolls-drag-roll-vision.md).
 	{ "vision=on spot=none", LEFT_THIRD },
-	{ "vision=on drag=off spot=saved", LEFT_THIRD },
+	{ "vision=on spot=saved", "TOPLEFT UIParent BOTTOMLEFT 1000 500" },
 }
 
 Matrix.Run({

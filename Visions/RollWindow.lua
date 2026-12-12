@@ -1687,6 +1687,8 @@ DragStack = function(card)
 	-- rollPlace "separate", only this moves)
 	local withRolls = false
 	card:SetScript("OnDragStart", function()
+		-- (The welcome window's demo holds it: a drag would only move your real rolls' spot.)
+		if ns.rollDemoSpot then return end
 		local box = GroupLootContainer
 		withRolls = RollPlace() ~= "separate" and ns.DragRolls and box and type(box:GetLeft()) == "number" and not Secret(box:GetLeft()) or false
 		if withRolls then
