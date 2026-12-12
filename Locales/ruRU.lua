@@ -5472,8 +5472,8 @@ L["The camera distance to start at."] = "Начальное расстояние
 L["A button at the top of the screen that reloads the UI in one click."] = "Кнопка вверху экрана, перезагружающая интерфейс одним щелчком."
 L["Reopens the windows you had open after a reload."] = "Снова открывает окна, открытые до перезагрузки."
 L["Hides floating damage and healing numbers in CineMode out of combat."] = "Скрывает всплывающие числа урона и исцеления в CineMode вне боя."
-L["Hides the red error text while you're fighting."] = "Скрывает красный текст ошибок в бою."
-L["Hides the red error text while you're out of combat."] = "Скрывает красный текст ошибок вне боя."
+L["Hides the error text while you're fighting."] = "Скрывает текст ошибок в бою."
+L["Hides the error text while you're out of combat."] = "Скрывает текст ошибок вне боя."
 L["Turns the Hunter helpers on or off."] = "Включает или выключает помощников охотника."
 L["Right-clicking an enemy uses Auto Shot when it's far enough away."] = "ПКМ по врагу использует «Автоматическую стрельбу», если он достаточно далеко."
 L["Moves the smallest ammo stack first after Clean Up Bags, so it's shot first."] = "После сортировки сумок ставит самую маленькую пачку боеприпасов первой, чтобы ее расстреляли раньше."
@@ -10496,3 +10496,38 @@ L["Your roll is cut like anyone's by Max Players and Hide Uncounted."] = "Ваш
 
 -- WhatsNew.lua
 L["A form on GitHub (it takes a free account). Paste your log into it (type /cine log)."] = "Форма на GitHub (нужна бесплатная учетная запись). Вставьте в нее свой журнал (введите /cine log)."
+
+-- Frames.lua
+L["Error messages"] = "Сообщения об ошибках"
+L["The red error text at the top of the screen, and the yellow quest lines with it."] = "Красный текст ошибок вверху экрана и вместе с ним желтые строки заданий."
+
+-- Options.lua
+L["Searching %d more pages..."] = "Поиск, осталось страниц: %d..."
+L["Turns this page on or off, all its tabs with it."] = "Включает или выключает эту страницу вместе со всеми ее вкладками."
+
+-- Support/Chattynator.lua
+L["Chattynator's chat windows fade and come up as the Chat page says."] = "Окна чата Chattynator скрываются и появляются, как задано на странице «Чат»."
+
+-- UI/ErrorText.lua
+L["%d more: type another word."] = "Еще %d: введите еще одно слово."
+L["Already hidden by the game or another addon."] = "Уже скрыто игрой или другим аддоном."
+L["Also hidden"] = "Также скрыты"
+L["DaylightUI shows the error text itself, so hiding it here does nothing. Turn off Error text in Daylight UI style in its settings to use this page."] = "DaylightUI сам показывает текст ошибок, поэтому скрывать его здесь бесполезно. Чтобы пользоваться этой страницей, выключите «Error text in Daylight UI style» в его настройках."
+L["DaylightUI shows this message, not the game."] = "Это сообщение показывает DaylightUI, а не игра."
+L["Error Messages"] = "Сообщения об ошибках"
+L["Find an error"] = "Найти ошибку"
+L["Hide all error text outside CineMode"] = "Скрывать весь текст ошибок вне CineMode"
+L["Hides every error message while CineMode is off."] = "Скрывает все сообщения об ошибках, пока CineMode выключен."
+L["Never show"] = "Никогда не показывать"
+L["Never shows this message or plays its sound."] = "Никогда не показывает это сообщение и не воспроизводит его звук."
+L["No other errors yet."] = "Других ошибок пока нет."
+L["Outside CineMode"] = "Вне CineMode"
+L["Pick which of the game's error messages never show."] = "Выберите, какие сообщения об ошибках игры никогда не показывать."
+L["Seen since you logged in"] = "Появлялись с момента входа в игру"
+L["Turns this page's error message settings on or off."] = "Включает или выключает настройки сообщений об ошибках на этой странице."
+L["Type words from an error message to hide it."] = "Введите слова из сообщения об ошибке, чтобы скрыть его."
+L["Words of the error"] = "Слова из ошибки"
+
+-- Visions/RollWindow.lua
+L["Detach: drag the window anywhere."] = "Открепить: перетащите окно куда угодно."
+L["Dock: back beside the game's roll frames."] = "Прикрепить: снова рядом с рамками розыгрыша игры."

@@ -5475,8 +5475,8 @@ L["The camera distance to start at."] = "La distance de caméra de départ."
 L["A button at the top of the screen that reloads the UI in one click."] = "Un bouton en haut de l'écran qui recharge l'interface en un clic."
 L["Reopens the windows you had open after a reload."] = "Rouvre les fenêtres que vous aviez ouvertes après un rechargement."
 L["Hides floating damage and healing numbers in CineMode out of combat."] = "Masque les chiffres flottants de dégâts et de soins en CineMode hors combat."
-L["Hides the red error text while you're fighting."] = "Masque le texte d'erreur rouge pendant que vous combattez."
-L["Hides the red error text while you're out of combat."] = "Masque le texte d'erreur rouge quand vous êtes hors combat."
+L["Hides the error text while you're fighting."] = "Masque le texte d'erreur pendant que vous combattez."
+L["Hides the error text while you're out of combat."] = "Masque le texte d'erreur quand vous êtes hors combat."
 L["Turns the Hunter helpers on or off."] = "Active ou désactive les aides du Chasseur."
 L["Right-clicking an enemy uses Auto Shot when it's far enough away."] = "Un clic droit sur un ennemi utilise Tir automatique quand il est assez loin."
 L["Moves the smallest ammo stack first after Clean Up Bags, so it's shot first."] = "Place la plus petite pile de munitions en premier après le rangement des sacs, pour qu'elle soit tirée d'abord."
@@ -10485,3 +10485,36 @@ L["No card: you can't use it."] = "Pas de carte : vous ne pouvez pas l'utiliser.
 L["Your group rolls on four drops, one of each quality. Each gets a card by this tab's row of the grid below, or shows only in chat. Point at a setting to see the cards it decides."] = "Votre groupe jette les dés sur quatre butins, un de chaque qualité. Chacun a une carte selon la ligne de cet onglet dans la grille ci-dessous, ou s'affiche seulement dans le chat. Pointez un réglage pour voir les cartes qu'il décide."
 L["Your own roll stays on a card when Max Players or Hide Uncounted would cut it. You're second in this group."] = "Votre propre jet reste sur une carte quand Joueurs max. ou Masquer non comptés le couperaient. Vous êtes deuxième dans ce groupe."
 L["Your roll is cut like anyone's by Max Players and Hide Uncounted."] = "Votre jet est coupé comme celui de n'importe qui par Joueurs max. et Masquer non comptés."
+L["Detach: drag the window anywhere."] = "Détacher : faites glisser la fenêtre n'importe où."
+L["Dock: back beside the game's roll frames."] = "Ancrer : de retour à côté des cadres de jet du jeu."
+
+-- UI/ErrorText.lua
+L["Error Messages"] = "Messages d'erreur"
+L["Pick which of the game's error messages never show."] = "Choisissez quels messages d'erreur du jeu ne s'affichent jamais."
+L["Turns this page's error message settings on or off."] = "Active ou désactive les réglages des messages d'erreur de cette page."
+L["Outside CineMode"] = "Hors CineMode"
+L["Hide all error text outside CineMode"] = "Masquer tout le texte d'erreur hors CineMode"
+L["Hides every error message while CineMode is off."] = "Masque tous les messages d'erreur quand le CineMode est désactivé."
+L["DaylightUI shows this message, not the game."] = "C'est DaylightUI qui affiche ce message, pas le jeu."
+L["Already hidden by the game or another addon."] = "Déjà masqué par le jeu ou un autre addon."
+L["Never shows this message or plays its sound."] = "N'affiche jamais ce message et ne joue jamais son son."
+L["DaylightUI shows the error text itself, so hiding it here does nothing. Turn off Error text in Daylight UI style in its settings to use this page."] = "DaylightUI affiche lui-même le texte d'erreur, le masquer ici ne fait donc rien. Désactivez Error text in Daylight UI style dans ses réglages pour utiliser cette page."
+L["Never show"] = "Ne jamais afficher"
+L["Find an error"] = "Trouver une erreur"
+L["Words of the error"] = "Mots de l'erreur"
+L["Type words from an error message to hide it."] = "Saisissez des mots d'un message d'erreur pour le masquer."
+L["%d more: type another word."] = "%d de plus : saisissez un autre mot."
+L["Seen since you logged in"] = "Vues depuis votre connexion"
+L["No other errors yet."] = "Pas encore d'autres erreurs."
+L["Also hidden"] = "Aussi masquées"
+
+-- Frames.lua
+L["Error messages"] = "Messages d'erreur"
+L["The red error text at the top of the screen, and the yellow quest lines with it."] = "Le texte d'erreur rouge en haut de l'écran, et les lignes de quête jaunes avec lui."
+
+-- Options.lua
+L["Searching %d more pages..."] = "Recherche dans %d pages de plus..."
+L["Turns this page on or off, all its tabs with it."] = "Active ou désactive cette page, avec tous ses onglets."
+
+-- Support/Chattynator.lua
+L["Chattynator's chat windows fade and come up as the Chat page says."] = "Les fenêtres de chat de Chattynator s'estompent et apparaissent selon la page Chat."

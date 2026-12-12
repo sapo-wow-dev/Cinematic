@@ -5472,8 +5472,8 @@ L["The camera distance to start at."] = "起始的鏡頭距離。"
 L["A button at the top of the screen that reloads the UI in one click."] = "畫面頂端的按鈕,一鍵重新載入介面。"
 L["Reopens the windows you had open after a reload."] = "重新載入後重新開啟你原本開著的視窗。"
 L["Hides floating damage and healing numbers in CineMode out of combat."] = "在 CineMode 中非戰鬥時隱藏浮動的傷害與治療數字。"
-L["Hides the red error text while you're fighting."] = "戰鬥中隱藏紅色錯誤文字。"
-L["Hides the red error text while you're out of combat."] = "非戰鬥中隱藏紅色錯誤文字。"
+L["Hides the error text while you're fighting."] = "戰鬥中隱藏錯誤文字。"
+L["Hides the error text while you're out of combat."] = "非戰鬥中隱藏錯誤文字。"
 L["Turns the Hunter helpers on or off."] = "開啟或關閉獵人小幫手。"
 L["Right-clicking an enemy uses Auto Shot when it's far enough away."] = "敵人距離夠遠時,右鍵點擊會使用自動射擊。"
 L["Moves the smallest ammo stack first after Clean Up Bags, so it's shot first."] = "整理背包後先移動最小的彈藥堆,讓它先被射出。"
@@ -10495,3 +10495,38 @@ L["Your roll is cut like anyone's by Max Players and Hide Uncounted."] = "你的
 
 -- WhatsNew.lua
 L["A form on GitHub (it takes a free account). Paste your log into it (type /cine log)."] = "GitHub 上的表單（需要免費帳號）。把你的記錄貼上去（輸入 /cine log）。"
+
+-- Frames.lua
+L["Error messages"] = "錯誤訊息"
+L["The red error text at the top of the screen, and the yellow quest lines with it."] = "畫面頂端的紅色錯誤文字，以及同處的黃色任務文字。"
+
+-- Options.lua
+L["Searching %d more pages..."] = "還在搜尋 %d 個頁面..."
+L["Turns this page on or off, all its tabs with it."] = "開啟或關閉此頁面及其所有分頁。"
+
+-- Support/Chattynator.lua
+L["Chattynator's chat windows fade and come up as the Chat page says."] = "Chattynator 的聊天視窗會依聊天頁面的設定淡出與顯示。"
+
+-- UI/ErrorText.lua
+L["%d more: type another word."] = "還有 %d 則：請再輸入一個字詞。"
+L["Already hidden by the game or another addon."] = "已被遊戲或其他插件隱藏。"
+L["Also hidden"] = "其他已隱藏的"
+L["DaylightUI shows the error text itself, so hiding it here does nothing. Turn off Error text in Daylight UI style in its settings to use this page."] = "DaylightUI 會自行顯示錯誤文字，因此在這裡隱藏沒有作用。若要使用此頁面，請在它的設定中關閉「Error text in Daylight UI style」。"
+L["DaylightUI shows this message, not the game."] = "此訊息由 DaylightUI 顯示，而不是遊戲。"
+L["Error Messages"] = "錯誤訊息"
+L["Find an error"] = "尋找錯誤"
+L["Hide all error text outside CineMode"] = "在 CineMode 之外隱藏所有錯誤文字"
+L["Hides every error message while CineMode is off."] = "CineMode 關閉時隱藏所有錯誤訊息。"
+L["Never show"] = "永不顯示"
+L["Never shows this message or plays its sound."] = "永不顯示此訊息，也不播放其音效。"
+L["No other errors yet."] = "尚無其他錯誤。"
+L["Outside CineMode"] = "CineMode 之外"
+L["Pick which of the game's error messages never show."] = "選擇遊戲的哪些錯誤訊息永不顯示。"
+L["Seen since you logged in"] = "登入後出現過的"
+L["Turns this page's error message settings on or off."] = "開啟或關閉此頁面的錯誤訊息設定。"
+L["Type words from an error message to hide it."] = "輸入錯誤訊息中的文字，以便將其隱藏。"
+L["Words of the error"] = "錯誤中的文字"
+
+-- Visions/RollWindow.lua
+L["Detach: drag the window anywhere."] = "分離：可將視窗拖曳到任何地方。"
+L["Dock: back beside the game's roll frames."] = "停靠：回到遊戲的擲骰框架旁。"

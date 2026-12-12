@@ -5472,8 +5472,8 @@ L["The camera distance to start at."] = "A distância de câmera inicial."
 L["A button at the top of the screen that reloads the UI in one click."] = "Um botão no topo da tela que recarrega a interface com um clique."
 L["Reopens the windows you had open after a reload."] = "Reabre as janelas que você tinha abertas depois de recarregar."
 L["Hides floating damage and healing numbers in CineMode out of combat."] = "Oculta os números flutuantes de dano e cura no CineMode fora de combate."
-L["Hides the red error text while you're fighting."] = "Oculta o texto de erro vermelho enquanto você luta."
-L["Hides the red error text while you're out of combat."] = "Oculta o texto de erro vermelho enquanto você está fora de combate."
+L["Hides the error text while you're fighting."] = "Oculta o texto de erro enquanto você luta."
+L["Hides the error text while you're out of combat."] = "Oculta o texto de erro enquanto você está fora de combate."
 L["Turns the Hunter helpers on or off."] = "Ativa ou desativa as ajudas de Caçador."
 L["Right-clicking an enemy uses Auto Shot when it's far enough away."] = "Clicar com o botão direito num inimigo usa Tiro Automático quando ele está longe o bastante."
 L["Moves the smallest ammo stack first after Clean Up Bags, so it's shot first."] = "Move a menor pilha de munição para a frente depois de Organizar Bolsas, para ela ser disparada primeiro."
@@ -10493,3 +10493,38 @@ L["Your roll is cut like anyone's by Max Players and Hide Uncounted."] = "A sua 
 
 -- WhatsNew.lua
 L["A form on GitHub (it takes a free account). Paste your log into it (type /cine log)."] = "Um formulário no GitHub (precisa de uma conta gratuita). Cole o seu registro nele (digite /cine log)."
+
+-- UI/ErrorText.lua
+L["Error Messages"] = "Mensagens de erro"
+L["Pick which of the game's error messages never show."] = "Escolha quais mensagens de erro do jogo nunca aparecem."
+L["Turns this page's error message settings on or off."] = "Ativa ou desativa as configurações de mensagens de erro desta página."
+L["Outside CineMode"] = "Fora do CineMode"
+L["Hide all error text outside CineMode"] = "Ocultar todo o texto de erro fora do CineMode"
+L["Hides every error message while CineMode is off."] = "Oculta todas as mensagens de erro enquanto o CineMode está desativado."
+L["Never show"] = "Nunca mostrar"
+L["Never shows this message or plays its sound."] = "Nunca mostra esta mensagem nem toca o som dela."
+L["Already hidden by the game or another addon."] = "Já ocultada pelo jogo ou por outro addon."
+L["DaylightUI shows this message, not the game."] = "Quem mostra esta mensagem é o DaylightUI, não o jogo."
+L["DaylightUI shows the error text itself, so hiding it here does nothing. Turn off Error text in Daylight UI style in its settings to use this page."] = "O próprio DaylightUI mostra o texto de erro, então ocultá-lo aqui não faz nada. Desative Error text in Daylight UI style nas configurações dele para usar esta página."
+L["Find an error"] = "Buscar um erro"
+L["Words of the error"] = "Palavras do erro"
+L["Type words from an error message to hide it."] = "Digite palavras de uma mensagem de erro para ocultá-la."
+L["%d more: type another word."] = "Mais %d: digite outra palavra."
+L["Seen since you logged in"] = "Vistos desde que você entrou"
+L["No other errors yet."] = "Nenhum outro erro ainda."
+L["Also hidden"] = "Também ocultos"
+
+-- Frames.lua
+L["Error messages"] = "Mensagens de erro"
+L["The red error text at the top of the screen, and the yellow quest lines with it."] = "O texto de erro vermelho no topo da tela, e com ele as linhas amarelas de missão."
+
+-- Options.lua
+L["Searching %d more pages..."] = "Buscando em mais %d páginas..."
+L["Turns this page on or off, all its tabs with it."] = "Ativa ou desativa esta página, com todas as abas dela."
+
+-- Visions/RollWindow.lua
+L["Detach: drag the window anywhere."] = "Desencaixar: arraste a janela para qualquer lugar."
+L["Dock: back beside the game's roll frames."] = "Encaixar: de volta ao lado dos quadros de rolagem do jogo."
+
+-- Support/Chattynator.lua
+L["Chattynator's chat windows fade and come up as the Chat page says."] = "As janelas de bate-papo do Chattynator esmaecem e aparecem como a página Bate-papo mandar."

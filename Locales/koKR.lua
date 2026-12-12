@@ -5472,8 +5472,8 @@ L["The camera distance to start at."] = "시작할 카메라 거리."
 L["A button at the top of the screen that reloads the UI in one click."] = "한 번 클릭으로 UI를 다시 불러오는 화면 위쪽 버튼."
 L["Reopens the windows you had open after a reload."] = "다시 불러온 뒤 열려 있던 창을 다시 엽니다."
 L["Hides floating damage and healing numbers in CineMode out of combat."] = "전투 밖 CineMode에서 떠오르는 피해량 및 치유량 숫자를 숨깁니다."
-L["Hides the red error text while you're fighting."] = "전투 중에 빨간 오류 문구를 숨깁니다."
-L["Hides the red error text while you're out of combat."] = "전투 밖에서 빨간 오류 문구를 숨깁니다."
+L["Hides the error text while you're fighting."] = "전투 중에 오류 문구를 숨깁니다."
+L["Hides the error text while you're out of combat."] = "전투 밖에서 오류 문구를 숨깁니다."
 L["Turns the Hunter helpers on or off."] = "사냥꾼 편의 기능을 켜거나 끕니다."
 L["Right-clicking an enemy uses Auto Shot when it's far enough away."] = "충분히 멀리 있는 적을 오른쪽 클릭하면 자동 사격을 씁니다."
 L["Moves the smallest ammo stack first after Clean Up Bags, so it's shot first."] = "가방 정리 후 가장 적은 탄약 묶음을 맨 앞으로 옮겨 먼저 쏘게 합니다."
@@ -10493,3 +10493,38 @@ L["Your roll is cut like anyone's by Max Players and Hide Uncounted."] = "내 �
 
 -- WhatsNew.lua
 L["A form on GitHub (it takes a free account). Paste your log into it (type /cine log)."] = "GitHub의 양식 (무료 계정 필요). 기록을 붙여 넣으세요 (/cine log 입력)."
+
+-- UI/ErrorText.lua
+L["Error Messages"] = "오류 메시지"
+L["Pick which of the game's error messages never show."] = "게임의 오류 메시지 중 절대 표시하지 않을 것을 고르세요."
+L["Turns this page's error message settings on or off."] = "이 페이지의 오류 메시지 설정을 켜거나 끕니다."
+L["Outside CineMode"] = "CineMode 밖"
+L["Hide all error text outside CineMode"] = "CineMode 밖에서 모든 오류 문구 숨기기"
+L["Hides every error message while CineMode is off."] = "CineMode가 꺼져 있는 동안 모든 오류 메시지를 숨깁니다."
+L["Never show"] = "표시하지 않기"
+L["Never shows this message or plays its sound."] = "이 메시지를 표시하지 않고 소리도 재생하지 않습니다."
+L["Already hidden by the game or another addon."] = "게임이나 다른 애드온이 이미 숨겼습니다."
+L["DaylightUI shows this message, not the game."] = "이 메시지는 게임이 아니라 DaylightUI가 표시합니다."
+L["DaylightUI shows the error text itself, so hiding it here does nothing. Turn off Error text in Daylight UI style in its settings to use this page."] = "DaylightUI가 오류 문구를 직접 표시하므로 여기서 숨겨도 효과가 없습니다. 이 페이지를 쓰려면 DaylightUI 설정에서 'Error text in Daylight UI style'을 끄세요."
+L["Find an error"] = "오류 찾기"
+L["Words of the error"] = "오류에 있는 단어"
+L["Type words from an error message to hide it."] = "숨길 오류 메시지에 있는 단어를 입력하세요."
+L["%d more: type another word."] = "%d개 더 있음: 단어를 더 입력하세요."
+L["Seen since you logged in"] = "접속한 뒤 나온 오류"
+L["No other errors yet."] = "아직 다른 오류가 없습니다."
+L["Also hidden"] = "그 밖에 숨긴 오류"
+
+-- Frames.lua
+L["Error messages"] = "오류 메시지"
+L["The red error text at the top of the screen, and the yellow quest lines with it."] = "화면 위쪽의 빨간 오류 문구와 함께 나오는 노란 퀘스트 문구."
+
+-- Options.lua
+L["Searching %d more pages..."] = "%d개 페이지 더 검색 중..."
+L["Turns this page on or off, all its tabs with it."] = "이 페이지를 모든 탭과 함께 켜거나 끕니다."
+
+-- Visions/RollWindow.lua
+L["Detach: drag the window anywhere."] = "떼어 내기: 창을 아무 데나 끌어 옮기세요."
+L["Dock: back beside the game's roll frames."] = "도킹: 다시 게임 주사위 창 옆에 붙입니다."
+
+-- Support/Chattynator.lua
+L["Chattynator's chat windows fade and come up as the Chat page says."] = "Chattynator의 대화창은 대화 페이지 설정대로 흐려지고 나타납니다."
