@@ -305,3 +305,27 @@ Checks: 18 FAIL on c92cbe7e, not re-run in full on 67518550 (6 player files chan
 - [finding open] Tools/tests/error-types.md still describes the icon of its own (finding A, question 8); docs/guides/quality-of-life.html:185 lists Hide error messages
 - [finding open] translations: release step
 - still open, seen again: inert forever, sweep retail (Swing timer), gameplate (274), platematch, findrank, kitbatch8 favstars (both), loadparts, perftest, simbench, simcalibrate, simcoverage, simgarbage, simturn, simturnchurn, other addons (7), touchpoints (620, was 610)
+
+## 2026-12-12 v2.1.54..a29579c7
+Read: 7 parts, +2242 -485 shipped lines at 48cd86df, then every player file change to the end by hand; 57 commits + uncommitted (dev and test files only, the Range Vision session's)
+Checks: 23 FAIL on 78e86c00, not re-run in full on a29579c7 (only Range Vision, dev copy only, changed after; its checks and platelayout pass there on both clients). 2 of the 23, the profile check and rangelooks (both clients), pass when run alone since; 17 were open before; the last 3 are below
+- [finding fixed 47e4d8d9] the Player frame's row following the Pet frame's, or the Totem timers', froze the game, again at every login (in v2.1.54 too, by the Pet frame)
+- [finding fixed a71f3304] Reset page on Scenes cleared your own triggers' and copies' ticks and rules; on the unit frames' page it left a part's rule
+- [finding fixed 32fd82a6] which scenes a camera had on (groupKept) wasn't kept per profile
+- [finding fixed 18d8c572] the Sleeping bag's Reset all put its line left, not in the middle (the user: that line only, other cards reset as today)
+- [finding fixed 5c44b68d] music muted in a fight came back at once after a /reload in it, with a nameplate setting waiting too
+- [finding fixed dbb4abae] the settings list hooked PreClick on lines that aren't buttons
+- [finding fixed 7f229b47] 46 of Range Vision's pictures would have gone out in the download; check-toc.py finds them now
+- [finding fixed 7f229b47] checks cardlinestep, questiegate and bubblehookmatrix (tests only); two subjects reworded for players in Tools/commits.sh
+- [finding dropped] Head Sway's tab new on Classic Era (its old gate already showed it there)
+- [flag decided: meant and told, by the checkup, not asked] dungeon enemy plates (ff2be957), nameplate key and Options > Nameplates (436d3031), a section's Show in off (d45a83e3), Sleeping bag Align and Style tab (061ad933 4f7ed307), camera switches (423781c3), Totem timers row (305ea05b), Threat percent row (e38e6213), retail Head Sway (9a3934f2), Reset page (a8457140), scenes on to start with (6e3c95ef), finished objective left (1271c0e3), notch cards (da562881 55788ef4), ActionBar Auras (de85450b), Total RP 3 (526d89a7), health number (2526ed72)
+- [flag decided: meant, by the checkup, not asked] upgrade check: cardAlign_sleepBag default -> center; sceneOffChat and sceneOffChatNearby off for new installs, existing players keep theirs
+- [flag ask] matrices vs v2.1.54: changes no card row declares against the tag: followloop (the Totem timers' row is new, 305ea05b), resetyours (Scenes' built-in rows now reset, a8457140), partrows (v2.1.54's Range Vision page, dev copy only: the stand-in shows the error since f41dbbad)
+- [finding open] check panelpagematrix: its process dies after 14 cells, no FAIL before it; cause not known -> its session (60c5cd5f)
+- [finding open] check fadebatch: fails on v2.1.54's own code too
+- [finding open] not checked in game: the five player fixes above; dungeon enemy plates in a raid, in a fight and on retail; Sleeping bag Left/Right with no letterbox beside a frame in the top corner
+- [finding open] ActionBar Auras (read only): its squares may flash faintly as one of several hidden bars returns; it takes the first two AuraContainer frames with no parent, which could be another addon's
+- [finding open] suspected only: Core.lua WriteBackCine has no limit for a writer it doesn't know
+- [finding open] Tools/tests/tooltip-instances.md Q4 and Q5
+- [finding open] translations: release step (58 missing in each of nine languages at 48cd86df, more since)
+- still open, seen again: inert forever, sweep retail (Swing timer), gameplate (274), platematch, findrank, kitbatch8 favstars (both), loadparts, perftest, simbench, simcalibrate, simcoverage, simgarbage, simturn, simturnchurn, other addons (7), touchpoints (792, was 620)
