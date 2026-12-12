@@ -24,6 +24,9 @@ Test: Tools/offline/restorewaitmatrix.lua retail
 | Matrix | Cell | Before | After |
 |--------|------|--------|-------|
 | restore-wait | setting=music login=fight waits=withPlate since=usedAgain | login 1, after 1, done | login 1, after 0, kept |
+| restore-wait | setting=soft login=fight | login 0, after 0, done | login 0, after 1, done |
+
+(The soft row: soft targeting's settings are locked in fights too, and yours was dropped as refused. They wait for the fight's end since 2026-12-12: Tools/errors/known.lua, softtarget-held-in-fight.)
 
 ## Expectations changed
 | File | Check | Was | Now | OK'd |
