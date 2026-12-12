@@ -30,9 +30,10 @@ ns.SURNAMES = not ns.isRetail and not ns.isClassicEra
 -- "First Last"); elsewhere the name without its realm, as before. nil for
 -- no name or a secret one. No garbage for a name already in that form.
 function ns.NameKey(name, last)
-	if type(name) ~= "string" or name == "" or (issecretvalue and (issecretvalue(name) or issecretvalue(last))) then
-		return nil
-	end
+	-- (Secret asked first: even == "" on a secret name errors, the minimap
+	-- sweep, 2026-12-12.)
+	if issecretvalue and (issecretvalue(name) or issecretvalue(last)) then return nil end
+	if type(name) ~= "string" or name == "" then return nil end
 	if not ns.SURNAMES then return name:match("^[^%-]+") or name end
 	if type(last) == "string" and last ~= "" then return name .. " " .. last end
 	if name:find("-", 1, true) then return (name:gsub("%-", " ", 1)) end

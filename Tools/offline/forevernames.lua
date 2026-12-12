@@ -47,6 +47,26 @@ else
 	Check("key: name, realm is the name", ns.NameKey("Lilith", "Realm") == "Lilith")
 end
 Check("key: nil for no name", ns.NameKey(nil) == nil and ns.NameKey("") == nil)
+-- A secret name: nil, and nothing asked of it before that (its type and == ""
+-- came first and errored in the minimap sweep, Core.lua:33, 2026-12-12). The
+-- stand-in can't error on ==, so what's asked is watched instead.
+do
+	local secret, real, asked = "secret", rawget(_G, "issecretvalue"), false
+	local realType = type
+	local early = false
+	issecretvalue = function(value) -- luacheck: ignore 121
+		if value == secret then asked = true end
+		return value == secret
+	end
+	type = function(value) -- luacheck: ignore 121
+		if value == secret and not asked then early = true end
+		return realType(value)
+	end
+	local key = ns.NameKey(secret)
+	type = realType -- luacheck: ignore 121
+	issecretvalue = real -- luacheck: ignore 121
+	Check("key: a secret name gives nil, secret asked first", key == nil and asked and not early)
+end
 
 -- Duels: the system line a duel's end puts in chat, for everyone near.
 local db = ns.db
