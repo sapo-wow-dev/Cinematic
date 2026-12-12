@@ -1,0 +1,17 @@
+# version 12.1.7-4
+EnableMouse(false or a variable) in ActionBarAuras/Overlay.lua
+frame ABAAbilitiesPanel
+frame ABAAbilityHeaderTemplate
+frame ABAAbilityItemTemplate
+frame ABACheckButtonTemplate
+frame ABACorePanel
+frame ABAOverlayAuraTemplate
+frame ABAOverlayBaseTemplate
+frame ABAOverlayHighlightTemplate
+frame ABASelectAnchorTemplate
+frame ABASelectButtonTemplate
+frame ABASelectColorTemplate
+frame ABASelectFontTemplate
+frame ABASliderWithThumbTextTemplate
+frame ABASpellItemDeleteTemplate
+frame ABASpellItemTemplate

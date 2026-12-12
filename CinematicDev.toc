@@ -84,6 +84,7 @@ Support\TomTom.lua
 Support\TotalRP3.lua
 Support\ShamanPower.lua
 Support\SpellActivationOverlay.lua
+Support\ActionBarAuras.lua
 Frames.lua
 StatusBars.lua
 RuleAxes.lua
@@ -450,6 +451,7 @@ Dev\PlatynatorSupportTest.lua
 Dev\RXPGuidesSupportTest.lua
 Dev\GamepadXIVSupportTest.lua
 Dev\SpellActivationOverlaySupportTest.lua
+Dev\ActionBarAurasSupportTest.lua
 Dev\ForeverImmersionSupportTest.lua
 Dev\TotalRP3SupportTest.lua
 Dev\AddonClashTest.lua

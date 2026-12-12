@@ -10700,3 +10700,7 @@ L["Chattynator's chat windows fade and come up as the Chat page says."] = "Las v
 -- What's new: Pick which error messages show (Changelog.lua, 2026-12-11)
 L["Pick which error messages show"] = "Elige qué mensajes de error se muestran"
 L["Choose errors that never show, like 'Out of range', with their sound and voice gone too. The red error text also has its own Show in row under Menus & Info."] = "Elige errores que no se muestren nunca, como 'Fuera de alcance', también sin su sonido ni su voz. El texto rojo de error tiene además su propia fila de Mostrar en, en Menús e info."
+
+-- What's new: ActionBar Auras support (Changelog.lua, 2026-12-12)
+L["ActionBar Auras support"] = "Compatibilidad con ActionBar Auras"
+L["The squares ActionBar Auras draws on your action buttons, timers and stacks included, now fade out and come back with the bar they're on."] = "Los recuadros que ActionBar Auras dibuja en tus botones de acción, con sus tiempos y acumulaciones, ahora se desvanecen y vuelven con la barra en la que están."

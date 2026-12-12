@@ -89,6 +89,7 @@ Support\TomTom.lua
 Support\TotalRP3.lua
 Support\ShamanPower.lua
 Support\SpellActivationOverlay.lua
+Support\ActionBarAuras.lua
 Frames.lua
 StatusBars.lua
 RuleAxes.lua

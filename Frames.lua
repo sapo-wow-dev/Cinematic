@@ -551,6 +551,8 @@ local function ApplyAlpha(entry)
 			entry.barSeen = entry.applied >= ns.BAR_SEEN
 			ns.BarSeenChanged(entry.frame)
 		end
+		-- (Support/ActionBarAuras.lua, only with that addon on.)
+		if ns.EntryDrawn then ns.EntryDrawn(entry) end
 	end
 	if LOOSE_PART_GROUPS[entry.group] then
 		FadeLooseParts(entry, visual)
@@ -1502,6 +1504,7 @@ local function RemoveFrame(frame, keepAlpha)
 			if entry.group == "raidmanager" then ns.Reattach(_G.CompactRaidFrameContainer) end
 			seen[frame] = nil
 			RecomputeNesting()
+			if ns.EntryDrawn then ns.EntryDrawn(entry) end
 			return true
 		end
 	end

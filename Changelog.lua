@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-12", page = "Addon Support", title = "ActionBar Auras support",
+		text = "The squares ActionBar Auras draws on your action buttons, timers and stacks included, " ..
+			"now fade out and come back with the bar they're on." },
 	-- (Retail's own: Forever had it 2026-12-11, below. The same words.)
 	{ date = "2026-12-12", page = "Shoulder Cam", client = "retail", title = "Head Sway",
 		text = "The camera follows your character's head, so the view bobs and sways as you move. " ..
