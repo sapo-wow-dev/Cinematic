@@ -3868,6 +3868,54 @@ local function FromOthersAddon()
 	return false
 end
 
+-- Who changed a held setting, for the log (a setting has just changed: never
+-- run otherwise). The call stack from the write up, past our own check and the
+-- game's SetCVar (CvarUtil.lua: a level of its own), [C] and tail call lines
+-- (ns.Profiled's own return fn(...) is one: "by tail call", support
+-- 2026-12-12). The first addon's file is who, or code run as text (a key
+-- binding, a /run: its name or its words where the file would be), with what
+-- ran it; the game's files before it are only what it went through (its
+-- nameplate key bindings go through its Settings code, as its Settings window
+-- does). Only the game's: the first and the last. (Tools/offline/heldcvarwho.lua)
+local WhoWroteCVar
+do
+	local PASSED = {} -- (our levels between the write and the check)
+	for _, file in ipairs({ "Core", "Checks", "Modules", "Profiler" }) do
+		PASSED[ADDON_NAME .. "/" .. file .. ".lua"] = true
+	end
+	function WhoWroteCVar()
+		local who, text, through, last
+		for line in ns.Stack(4, 40, 10):gmatch("[^\n]+") do
+			local name, at = line:match("^%[?(.*)%]:(%d+):")
+			if not name then name, at = line:match("^([^%[%]:]+):(%d+):") end
+			if name then
+				name = name:match('^string "(.*)"$') or name
+				if name:find("%.lua$") or name:find("%.xml$") then
+					local file = name:gsub("\\", "/"):gsub("^@", ""):gsub("^.*AddOns/", "")
+					if not PASSED[file] and not file:find("/CvarUtil%.lua$") then
+						local place = file .. ":" .. at
+						if text then
+							who = text .. ", run by " .. place
+							break
+						elseif not (file:find("^Blizzard_") or file:find("^Interface/")) then
+							who = place
+							break
+						end
+						through, last = through or place, place
+					end
+				elseif not text then
+					text = ('"%s":%s (a key binding, /run or other code run as text)'):format(
+						name:gsub("%s+", " "):sub(1, 60), at)
+				end
+			end
+		end
+		who = who or text
+		if who then return through and (who .. ", through the game's " .. through) or who end
+		if not through then return "unknown: the call stack names no file" end
+		return "the game's " .. through .. (last ~= through and (", from " .. last) or "")
+	end
+end
+
 local function CheckHeldCVar(name)
 	if writingCVar or type(name) ~= "string" then
 		return
@@ -3896,18 +3944,7 @@ local function CheckHeldCVar(name)
 		heldCVars[name:lower()] = nil
 		ns.db.savedCVars[held.name] = nil
 		if activeCVars[held.name] then yoursNow[held.name] = true end
-		-- (Who: the first file in the stack that isn't the hook's, so a change
-		-- nobody remembers making can be traced: the game's options panel, a
-		-- /run, another addon, a test of ours.)
-		local by = "?"
-		for line in ns.Stack(4):gmatch("[^\n]+") do
-			local file = line:match("%[([^%]]+)%]") or line:match("^([^:]+:%d+)")
-			if file and not file:find("Core%.lua") and file ~= "C" and not file:find("^string") then
-				by = line:match("[^/\\]+%]?:%d+") or file
-				break
-			end
-		end
-		ns.Log("cvar", ("%s changed to %s outside the addon: left as is (by %s)"):format(held.name, tostring(now), by))
+		ns.Log("cvar", ("%s changed to %s outside the addon: left as is (by %s)"):format(held.name, tostring(now), WhoWroteCVar()))
 		-- (A hold that is one of our own settings, a Style page's "The game's" or a pick (the game's
 		-- nameplate settings: PlateHealthStyle.lua): that setting turns to The game's, so the next
 		-- login doesn't take the hold again over the player's change. Only a change made in the game's
