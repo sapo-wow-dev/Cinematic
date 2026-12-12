@@ -11,13 +11,20 @@ them at the first load, so a changed default never reaches an existing
 player, while a once-only update (Migrations.lua) or a new setting does. On
 each client this loads the old version's code (git archive) on the stand-in
 game (Tools/offline/upgrade-dump.lua) and then the new one on what it saved:
-- as a player who installed the old version and changed nothing;
+- as a player who installed the old version and changed nothing, with a saved
+  copy of every built-in profile and of one of their own (each saved profile
+  is compared by what it would put live, not by what it holds);
 - as one who then turned every on/off setting the other way (their own
   choices: an update must keep them);
+- as one who then moved every number;
 - as you, on your own saved settings (Cinematic.lua, each client), if found;
 and lists, per client:
+  UPDATE    a new once-only update (Migrations.lua) that ran: what it does to
+            values no sample player has can't be seen here, so it's read;
   CHANGED   a saved value the update rewrites (a once-only update): players
             see something other than what they had (their own choice too);
+            "(saved profiles: ...)": one a saved profile comes back with, a
+            changed default or built-in reaching it as it's switched to;
   NEW ON    a new setting that's on for existing players (a new feature
             they'll see without asking for it);
   NEW       other new settings, and what existing players start with when
@@ -32,8 +39,12 @@ and lists, per client:
             that isn't once-only): players' choice keeps going back;
   FALLBACK  a code default in the diff (db.x or 12 -> or 16, ~= false ->
             == true): players who never set it see the new one.
-Each line is something to look at, not an error. Exit 1 only when a version
-doesn't load or an update errors. Needs lupa (pip install lupa).
+
+Existing players' settings don't change unless it's declared (the user,
+2026-12-12). Every line but DEFAULT and NEW has to be named, with why, in
+Tools/upgrade-declared.txt, or it's "FAIL not declared" and exit 1 (as when
+a version doesn't load or an update errors), which fails the release checks.
+Needs lupa (pip install lupa).
 """
 import glob
 import io
@@ -55,8 +66,11 @@ DUMP = "Tools/offline/upgrade-dump.lua"
 FLAG = re.compile(r'^db\["[^"]*V\d+"\]$')
 # Saved values that change by themselves (clocks, logs, counters): not the update's doing.
 NOISE = re.compile(r'^db\["(log|errors?|errorLog|sweepLog|prereleaseLog|prerelease|profilerDigest|'
-                   r'lastLogin|lastSeen|lastVersion|seenVersion|version|recap\w*|stats\w*|session\w*)"\]')
-LINE = re.compile(r'^((?:db|default)\[.*?\]) = (.*)$')
+                   r'lastLogin|lastSeen|lastVersion|seenVersion|version|recap\w*|stats\w*|session\w*|addonsSeen)"\]')
+LINE = re.compile(r'^((?:db|default|profile)\[.*?\]) = (.*)$')
+PROFILE = re.compile(r'^profile\["((?:[^"\\]|\\.)*)"\](.*)$')
+DECLARED = os.path.join(ROOT, "Tools", "upgrade-declared.txt")
+GATED = ("UPDATE", "CHANGED", "NEW ON", "DROPPED", "TYPE", "RELOAD", "FALLBACK")
 
 
 def git(*args, cwd=ROOT):
@@ -75,11 +89,13 @@ def export(ref, into):
     shutil.copy(os.path.join(ROOT, DUMP), os.path.join(into, DUMP))
 
 
-def run(code, client, saved, out, saved_out=None, drop=(), flip=False):
+def run(code, client, saved, out, saved_out=None, drop=(), flip=""):
+    """flip: "" as saved, "flip" every on/off setting, "numbers" every number."""
     cmd = [sys.executable, "-I", os.path.join(ROOT, "Tools", "offline", "run.py"), DUMP, client, TOC, saved, out]
     if saved_out:
         cmd.append(saved_out)
-    env = dict(os.environ, CINE_DROP_FLAGS=",".join(drop), CINE_FLIP="1" if flip else "")
+    env = dict(os.environ, CINE_DROP_FLAGS=",".join(drop), CINE_FLIP="1" if flip == "flip" else "",
+               CINE_NUMBERS="1" if flip == "numbers" else "", CINE_PICK="1" if saved == "fresh" else "")
     result = subprocess.run(cmd, cwd=code, capture_output=True, text=True, encoding="utf-8",
                             errors="replace", stdin=subprocess.DEVNULL, env=env)
     errors = [l for l in result.stdout.splitlines() if l.startswith("update failed")]
@@ -89,7 +105,7 @@ def run(code, client, saved, out, saved_out=None, drop=(), flip=False):
     return errors
 
 
-def settled(code, client, saved, out, saved_out, drop=(), flip=False):
+def settled(code, client, saved, out, saved_out, drop=(), flip=""):
     """Loaded, saved, and loaded again: some load steps take two loads to
     settle (a setting worked out from others), which isn't the update's doing."""
     first = out + ".first"
@@ -97,7 +113,7 @@ def settled(code, client, saved, out, saved_out, drop=(), flip=False):
     return errors or run(code, client, first + ".lua", out, saved_out)
 
 
-def settled_old(sha, code, client, saved, out, saved_out, drop=(), flip=False):
+def settled_old(sha, code, client, saved, out, saved_out, drop=(), flip=""):
     """settled() on the old version, kept between runs (runcache): the old
     commit's code is fixed, and what it loads (the saved file, by content,
     and today's run.py and dump script) is in the key."""
@@ -121,12 +137,13 @@ def settled_old(sha, code, client, saved, out, saved_out, drop=(), flip=False):
 
 
 def read(path):
+    """The settings (saved profiles' keys in with them) and the defaults."""
     db, defaults = {}, {}
     with open(path, encoding="utf-8", errors="replace") as f:
         for line in f:
             m = LINE.match(line.rstrip("\n"))
             if m:
-                (db if m.group(1).startswith("db") else defaults)[m.group(1)] = m.group(2)
+                (defaults if m.group(1).startswith("default") else db)[m.group(1)] = m.group(2)
     return db, defaults
 
 
@@ -148,7 +165,7 @@ def reloads(before, after):
     """Values a second load of the same code changes again: lines, keys."""
     out, keys = [], set()
     for key in sorted(set(before) | set(after)):
-        if before.get(key) != after.get(key) and not NOISE.match(key):
+        if before.get(key) != after.get(key) and not NOISE.match(key) and not PROFILE.match(key):
             out.append("RELOAD  %s: %s -> %s at the next load" % (key[2:], before.get(key), after.get(key)))
             keys.add(key)
     return out, keys
@@ -158,10 +175,21 @@ def compare(before, after, fresh_new, unstable=()):
     """Lines for one player: their settings before and after the update."""
     out = []
     flags = quiet = 0
+    profiles = {}  # (a line -> the saved profiles it's in)
     for key in sorted(set(before) | set(after)):
         if FLAG.match(key):
-            flags += key not in before
+            if key not in before:
+                flags += 1
+                out.append("UPDATE  %s" % key[4:-2])
             continue
+        in_profile = PROFILE.match(key)
+        if in_profile:
+            line = profile_change(key, in_profile.group(2), before.get(key), after.get(key), after)
+            if line:
+                profiles.setdefault(line, []).append(in_profile.group(1))
+            continue
+        if key.startswith('db["profiles"]'):
+            continue  # (what a copy holds: what it puts live is compared instead, above)
         if NOISE.match(key) or key in unstable:
             continue
         was, now = before.get(key), after.get(key)
@@ -170,7 +198,7 @@ def compare(before, after, fresh_new, unstable=()):
         name = key[2:]
         if was is None:
             fresh = fresh_new.get(key)
-            if now == "true" and not name.startswith('["tabOn:'):  # (a tab's switch: shows nothing new)
+            if now == "true":
                 out.append("NEW ON  %s = true%s" % (name, "" if fresh in (None, now) else
                                                     "   (new installs get %s)" % fresh))
             elif fresh not in (None, now):
@@ -184,9 +212,86 @@ def compare(before, after, fresh_new, unstable=()):
             out.append("DROPPED %s (was %s)" % (name, was))
         else:
             out.append("CHANGED %s: %s -> %s" % (name, was, now))
+    for line, names in profiles.items():
+        if line not in out:  # (the live settings' too: said already)
+            out.append("%s   (saved profiles: %s)" % (line, ", ".join(names)))
     if quiet:
         out.append("(and %d new settings that start off or as for new installs)" % quiet)
     return out, flags
+
+
+def profile_change(key, name, was, now, after):
+    """One setting a saved profile puts live, before and after: its line, or None."""
+    live = "db" + name
+    if was == now or NOISE.match(live):
+        return None
+    if was is None:
+        # (New: only one that's on here while the live settings have it off, an
+        # update that missed the saved copies.)
+        return "NEW ON  %s = true" % name if now == "true" and after.get(live) != "true" else None
+    if now is None:
+        if was == "{}" and any(k.startswith(key + "[") for k in after):
+            return None
+        return "DROPPED %s (was %s)" % (name, was)
+    return "CHANGED %s: %s -> %s" % (name, was, now)
+
+
+def ident(line):
+    """A line as it's declared: 'CHANGED ["a"]["b"]: 1 -> 2   (note)' -> 'CHANGED a.b: 1 -> 2'."""
+    line = re.sub(r" {3}\((?:new installs get|saved profiles:).*\)$", "", line.strip())
+    kind_ = next((k for k in GATED if line.startswith(k + " ")), None)
+    if not kind_:
+        return None
+    rest = line[len(kind_):].strip()
+    path = re.match(r'(?:\[(?:"(?:[^"\\]|\\.)*"|[^\]]*)\])+', rest)
+    if path:
+        parts = re.findall(r'\[(?:"((?:[^"\\]|\\.)*)"|([^\]]*))\]', path.group(0))
+        rest = ".".join(a or b for a, b in parts) + rest[path.end():]
+    return "%s %s" % (kind_, rest)
+
+
+def declared(text, counts):
+    """The declarations in text under a "since <tag>" counts(tag) says yes to:
+    [(pattern, the line)], and what's wrong with the file."""
+    out, wrong, on = [], [], False
+    for number, line in enumerate(text.splitlines(), 1):
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        since = re.match(r"^since (\S+)$", line)
+        if since:
+            on = counts(since.group(1))
+            continue
+        what, _, why = line.partition(" | ")
+        what = re.sub(r"\s+", " ", what.strip())
+        if not what.startswith(tuple(k + " " for k in GATED)) or len(why.strip()) < 10:
+            wrong.append("line %d: not '<KIND> <setting>[: was -> now] | why'" % number)
+            continue
+        if what.startswith("CHANGED ") and " -> " not in what:
+            wrong.append("line %d: CHANGED needs ': was -> now'" % number)
+            continue
+        if not re.sub(r"[*\s]", "", what.split(" ", 2 if what.startswith("NEW ON") else 1)[-1].split(":")[0]):
+            wrong.append("line %d: names no setting" % number)
+            continue
+        if on:
+            # (* stands for anything; with no value given, any value.)
+            pattern = ".*".join(re.escape(p) for p in what.split("*"))
+            out.append((re.compile("^" + pattern + r"(?:$|: | = | \()"), what))
+    return out, wrong
+
+
+def undeclared(lines, entries):
+    """The gated lines no entry names, each once; and the entries used."""
+    missing, used = {}, set()
+    for line in lines:
+        name = ident(line)
+        if not name:
+            continue
+        hits = [what for pattern, what in entries if pattern.match(name)]
+        used.update(hits)
+        if not hits:
+            missing.setdefault(name, line.strip())
+    return list(missing.values()), used
 
 
 def compare_defaults(old, new, saved_before, saved_after):
@@ -240,6 +345,35 @@ def selftest():
         ("an empty table that's gone is DROPPED", 'DROPPED ["gone"] (was {})' in lines),
         ("a gone value is DROPPED", 'DROPPED ["old"] (was true)' in lines),
     ]
+    flags, count = compare({}, {'db["aV1"]': "true"}, {})
+    checks.append(("a new once-only update is an UPDATE line", flags == ["UPDATE  aV1"] and count == 1))
+    was = {'db["x"]': "1", 'profile["Mine"]["x"]': "1", 'profile["B"]["x"]': "1"}
+    lines, _ = compare(was, dict(was, **{'profile["Mine"]["x"]': "2"}), {})
+    checks.append(("a changed default that reaches a saved profile is CHANGED",
+                   lines == ['CHANGED ["x"]: 1 -> 2   (saved profiles: Mine)']))
+    lines, _ = compare(was, {k: "2" for k in was}, {})
+    checks.append(("live and saved profiles alike: once", lines == ['CHANGED ["x"]: 1 -> 2']))
+    lines, _ = compare(was, dict(was, **{'db["n"]': "false", 'profile["Mine"]["n"]': "true"}), {'db["n"]': "false"})
+    checks.append(("a new setting off live but on in a saved profile is NEW ON", any(
+        l.startswith('NEW ON  ["n"] = true') for l in lines)))
+    text = ('since v1\nCHANGED a: 1 -> 2 | old release reason\nsince v2\nCHANGED b: "x" -> "y" | a good reason\n'
+            'DROPPED c.* | a good reason\nNEW ON d | a good reason\n')
+    entries, wrong = declared(text, lambda tag: tag == "v2")
+    line = 'CHANGED ["b"]: "x" -> "y"'
+    left = lambda *l: undeclared(l, entries)[0]
+    checks += [
+        ("the file reads, and only the release's own part counts", not wrong and len(entries) == 3),
+        ("a declared change passes, in saved profiles too", not left(line, line + "   (saved profiles: A, B)")),
+        ("the same setting changed from another value fails", left('CHANGED ["b"]: "left" -> "y"') != []),
+        ("another setting fails", left('CHANGED ["b2"]: "x" -> "y"') != []),
+        ("a part of a name isn't the name", left('NEW ON  ["dd"] = true') != []),
+        ("an older release's declaration doesn't count", left('CHANGED ["a"]: 1 -> 2') != []),
+        ("a * covers a table's keys", not left('DROPPED ["c"]["k"] (was 1)')),
+        ("NEW ON with a note", not left('NEW ON  ["d"] = true   (new installs get false)')),
+        ("DEFAULT and NEW need none", not left('DEFAULT ["q"]: 1 -> 2 (existing players keep 1)', 'NEW     ["q"] = 1')),
+        ("no why, no values or no name is refused", len(declared(
+            "since v2\nCHANGED a: 1 -> 2\nCHANGED a | a good reason\nDROPPED * | a good reason", bool)[1]) == 3),
+    ]
     for name, ok in checks:
         print("%s %s" % ("PASS" if ok else "FAIL", name))
     return all(ok for _, ok in checks)
@@ -254,6 +388,7 @@ def main():
     scratch = tempfile.mkdtemp(prefix="cine-upgrade-")
     failed = []
     findings = 0
+    gate = []  # (every player's lines, for the declarations)
     try:
         old_code = os.path.join(scratch, "old")
         old_sha = runcache.commit(old_ref)
@@ -285,26 +420,31 @@ def main():
                   (client, old_ref, flags))
             print("".join("  %s\n" % l for l in lines) or "  nothing changes\n", end="")
             findings += len(lines)
+            gate += lines
             if not defaults_done:
                 lines = compare_defaults(old_defaults, new_defaults, before, after)
                 print("\ndefaults (%s):" % client)
                 print("".join("  %s\n" % l for l in lines) or "  none changed\n", end="")
                 findings += len(lines)
+                gate += lines
                 defaults_done = True
-            # A player who turned every on/off setting the other way.
-            errors = settled_old(old_sha, old_code, client, f("old.lua"), f("flip-old.txt"), f("flip-old.lua"), flip=True)
-            errors += run(new_code, client, f("flip-old.lua"), f("flip-new.txt"), f("flip-new.lua"))
-            errors += run(new_code, client, f("flip-new.lua"), f("flip-again.txt"))
-            if errors:
-                failed += ["%s, every setting changed: %s" % (client, e) for e in errors]
-            else:
+            # A player who turned every on/off setting the other way, and one who moved every number.
+            for how, who in (("flip", "turned every on/off setting the other way"), ("numbers", "moved every number")):
+                errors = settled_old(old_sha, old_code, client, f("old.lua"), f("flip-old.txt"), f("flip-old.lua"),
+                                     flip=how)
+                errors += run(new_code, client, f("flip-old.lua"), f("flip-new.txt"), f("flip-new.lua"))
+                errors += run(new_code, client, f("flip-new.lua"), f("flip-again.txt"))
+                if errors:
+                    failed += ["%s, a player who %s: %s" % (client, who, e) for e in errors]
+                    continue
                 flipped = read(f("flip-new.txt"))[0]
                 unstable, keys = reloads(flipped, read(f("flip-again.txt"))[0])
                 lines, _ = compare(read(f("flip-old.txt"))[0], flipped, fresh, keys)
                 lines = [l for l in lines if l.startswith(("CHANGED", "DROPPED", "NEW ON"))] + unstable
-                print("\n%s, a player on %s who turned every on/off setting the other way:" % (client, old_ref))
+                print("\n%s, a player on %s who %s:" % (client, old_ref, who))
                 print("".join("  %s\n" % l for l in lines) or "  nothing of theirs changes\n", end="")
                 findings += len(lines)
+                gate += lines
             # You, with your own settings: the old and the new version each
             # load them as they are, but for the done-flags this release adds
             # (taken off, so its updates run as they will for players).
@@ -326,12 +466,29 @@ def main():
                                                          .strip("\\/")))
                 print("".join("  %s\n" % l for l in lines) or "  nothing of yours changes\n", end="")
                 findings += len(lines)
+                gate += lines
         lines = fallbacks(old_ref, new_ref)
         print("\ncode defaults in the diff:")
         print("".join("  %s\n" % l for l in lines) or "  none changed\n", end="")
         findings += len(lines)
+        gate += lines
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
+    # (A part counts when its tag is the old version or came after it.)
+    def counts(tag):
+        return tag == old_ref or git("merge-base", "--is-ancestor", old_ref, tag).returncode == 0
+    with open(DECLARED, encoding="utf-8") as f:
+        entries, wrong = declared(f.read(), counts)
+    failed += ["Tools/upgrade-declared.txt " + w for w in wrong]
+    missing, used = undeclared(gate, entries)
+    failed += ["not declared: " + re.sub(r"\s+", " ", line) for line in missing]
+    print("\ndeclared changes (Tools/upgrade-declared.txt): %d, %d of them seen" % (len(entries), len(used)))
+    for _, what in entries:
+        if what not in used:
+            print("  (declared, not seen: %s)" % what)
+    if missing:
+        print("Existing players' settings don't change unless declared: keep their value (a once-only update, saved\n"
+              "profiles too), or with the user's OK add a line to Tools/upgrade-declared.txt.")
     for e in failed:
         print("FAIL " + e)
     print("\nupgrade check: %s" % ("%d FAILED" % len(failed) if failed else

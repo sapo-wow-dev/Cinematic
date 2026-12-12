@@ -1,0 +1,26 @@
+# What an update is allowed to change for players who already have Cinematic.
+#
+# The rule (the user, 2026-12-12): existing players' settings don't change
+# unless we specifically migrate them. Tools/upgrade-check.py compares the last
+# release with the code now and FAILS the release checks on any change to saved
+# settings or saved profiles that isn't named here.
+#
+# The first answer to a FAIL is to keep the player's value (a once-only update
+# in Migrations.lua that covers db.profiles too), not a line here. A line here
+# is for a change that's meant, and needs the user's OK. An UPDATE line says
+# what the once-only update does to existing players, after reading it in full.
+#
+#   since <tag>                           what follows is for updates from that release
+#   <KIND> <setting>[: was -> now] | why  KIND as the check prints it
+#
+# Copy the line from the check without the [""]: CHANGED a.b: 1 -> 2. CHANGED
+# needs its values, so any other value changing still fails. * stands for
+# anything. A part stops counting at the next release; add a new one at the end.
+
+since v2.1.54
+CHANGED cardAlign_sleepBag: "default" -> "center" | keeps what they see: the line was always in the middle whatever its Align said; now Align counts, so "center" holds it there (061ad933)
+UPDATE sleepBagAlignV1 | the line above, live and saved profiles; a Left or Right they'd picked stays picked (and now moves the line, which its commit subject tells them)
+UPDATE chatScenesOffV1 | changes nothing: the two chat camera scenes are on for new installs, and saved profiles and backups get the old "off" written in so they keep it (6e3c95ef)
+UPDATE rangeClickRowV1 | players have none of its settings: Range Vision isn't in the player copy (Cinematic.toc)
+UPDATE rangeTrailMostV1 | players have none of its settings: Range Vision isn't in the player copy
+UPDATE rangeClickInBlueV1 | players have none of its settings: Range Vision isn't in the player copy

@@ -148,15 +148,31 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
      reach the failing matrix names it (no hand-made bisect scripts). The "expectations changed" line lists every offline check,
      ledger answer or engine rule changed since the tag and whether its
      commit had the user's OK: one with NO OK is a finding (ask the user).
-   - **Existing players** (the "upgrade check" line, never a FAIL itself):
+   - **Existing players** (the "upgrade check" line). USER RULE
+     (2026-12-12): existing players' settings don't change unless we
+     specifically migrate them. Any change not named in
+     `Tools/upgrade-declared.txt` is a FAIL, and a FAIL here blocks the
+     release like any other. First answer: keep the player's value (a
+     once-only update covering `db.profiles` too). Only a change that's
+     meant, with the user's OK, gets a line in that file (its header has the
+     format); never add one just to pass. An `UPDATE` line (a new once-only
+     update) is declared after reading the update in full, saying what it
+     does to live settings and saved profiles: the sample players can't hold
+     every value it may rewrite. The check sees saved values, not code that
+     reads the same value another way: that's for the code audit (step 4).
      `Tools/upgrade-check.py` loads the last tag's code and this release's
      on the same saved settings (a player on the last release with no
-     changes, one who flipped every on/off setting, and the user's own
+     changes and a saved copy of every profile, one who flipped every on/off
+     setting, one who moved every number, and the user's own
      Cinematic.lua) and lists what the update changes for them. Players
      notice and complain when what they see changes on its own ("every
      time I update, the zone text changes"), so each line gets a verdict in
      the review: **meant** (say what the player sees, and that the commit
      subject tells them) or a **finding** (with the fix). What each means:
+     - `CHANGED ... (saved profiles: ...)`: a changed default or built-in
+       value reaches saved profiles, which hold only what differs from their
+       base. The fix: a once-only update that writes the old value into them
+       (Migrations.lua's `ChatScenesOffForOld` is the pattern).
      - `CHANGED`: an update rewrites a saved value. On the flipped player
        it overrode their own choice: a finding unless the old value can't
        work any more. The fix: change only values still at the old default.

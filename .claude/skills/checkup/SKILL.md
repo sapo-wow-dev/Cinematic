@@ -68,7 +68,10 @@ prerelease` and pass `--needgame`, as in the release), test logs and open
 ledgers, the test kit, fix cards and changed expectations, built-in
 profiles' settings, setting ids, sweep lines, and **the upgrade check**:
 every line (`CHANGED`, `NEW ON`, `DROPPED`, `TYPE`, `DEFAULT`, `RELOAD`,
-`FALLBACK`) on existing players' saved settings gets its verdict now. Read
+`FALLBACK`, `UPDATE`) on existing players' saved settings gets its verdict
+now. One not named in `Tools/upgrade-declared.txt` is a FAIL: existing
+players' settings don't change unless we specifically migrate them (user
+rule, 2026-12-12). Keep their value, or declare it with the user's OK. Read
 back only `grep -v "^PASS"`. A check already red at the last checkup (its
 `[finding open]` line) isn't raised again.
 

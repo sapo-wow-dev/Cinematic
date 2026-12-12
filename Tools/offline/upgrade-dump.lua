@@ -12,7 +12,10 @@
 -- (Done-flags named in CINE_DROP_FLAGS, comma-separated, are taken off the
 -- loaded file first: updates newer than the version that wrote it. With
 -- CINE_FLIP=1 every top-level on/off setting is turned the other way first:
--- a player who changed everything.)
+-- a player who changed everything. With CINE_NUMBERS=1 every number is moved
+-- off its default. With CINE_PICK=1, after a fresh load: a profile picked, and
+-- a saved copy of every built-in and of one of the player's own, each made by
+-- the addon's own save as they're switched through.)
 local client, toc, savedPath, outPath, savedOut = ...
 assert(client and toc and savedPath and outPath,
 	"usage: upgrade-dump.lua <client> <toc> <saved file|fresh> <out> [saved out]")
@@ -27,7 +30,8 @@ if savedPath ~= "fresh" then
 	for flag in (os.getenv("CINE_DROP_FLAGS") or ""):gmatch("[^,]+") do db[flag] = nil end
 	if os.getenv("CINE_FLIP") == "1" then
 		for key, value in pairs(db) do
-			if type(value) == "boolean" and not key:find("V%d+$") then db[key] = not value end
+			-- (profileChosen: no profile picked is every page off, not a player's choices.)
+			if type(value) == "boolean" and not key:find("V%d+$") and key ~= "profileChosen" then db[key] = not value end
 		end
 	end
 end
@@ -41,6 +45,28 @@ local ns, wow = dofile("Tools/offline/load.lua")(client, toc, function()
 	_G.CinematicDB = db
 end)
 assert(ns.db, "the addon didn't load its settings")
+local OWN = "Upgrade check's own"
+if savedPath == "fresh" and os.getenv("CINE_PICK") == "1" then
+	local live, newInstall = ns.db.liveProfile, ns.newInstall
+	ns.newInstall = false
+	ns.db.profileChosen = true
+	local names = { OWN }
+	for _, profile in ipairs(ns.BUILTIN_PROFILES) do names[#names + 1] = profile.name end
+	names[#names + 1] = live
+	ns.db.profiles[OWN] = {}
+	for _, name in ipairs(names) do
+		ns.db.profile = name
+		ns.InitProfiles() -- (saves the one left, loads this one)
+	end
+	ns.newInstall = newInstall
+end
+if os.getenv("CINE_NUMBERS") == "1" then
+	for key, default in pairs(ns.DEFAULTS) do
+		if type(default) == "number" and ns.db[key] == default then
+			ns.db[key] = default == math.floor(default) and default + 1 or default * 0.9
+		end
+	end
+end
 local failed = false
 for _, problem in ipairs(ns.migrationErrors or {}) do
 	print("update failed: " .. problem)
@@ -81,6 +107,18 @@ local function Dump(t, path)
 end
 Dump(ns.db, "db")
 Dump(ns.DEFAULTS or {}, "default")
+-- What each saved profile would put live if switched to: a copy holds only
+-- what differed from its base, so a changed default or built-in shows here
+-- though nothing saved changed. (The active one's are the live settings.)
+for _, name in ipairs(Sorted(ns.db.profiles or {})) do
+	if name ~= ns.ActiveProfile() then
+		local settings = ns.ProfileSettings(name)
+		for key in pairs(settings) do
+			if not ns.IsProfileKey(key) then settings[key] = nil end
+		end
+		Dump(settings, "profile[" .. Key(name) .. "]")
+	end
+end
 local file = assert(io.open(outPath, "w"))
 file:write(table.concat(out, "\n"), "\n")
 file:close()

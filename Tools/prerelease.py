@@ -528,7 +528,7 @@ UPGRADE_FILE = os.path.join(tempfile.gettempdir(), "cine-upgrade-check.txt")
 # (What an existing player gets changed: every one shown. Before 2026-11-23
 # the first 30 of ~200 lines were, mostly dropped settings, so a changed
 # default (planted: tooltipFadeTime 0.2 -> 2) never reached the review.)
-UPGRADE_SHOWN = ("FAIL", "  CHANGED", "  DEFAULT", "  TYPE", "  RELOAD", "  FALLBACK", "  NEW ON")
+UPGRADE_SHOWN = ("FAIL", "  UPDATE", "  CHANGED", "  DEFAULT", "  TYPE", "  RELOAD", "  FALLBACK", "  NEW ON")
 UPGRADE_COUNTED = (("  DROPPED", "dropped"), ("  NEW ", "new"))
 
 
@@ -868,6 +868,8 @@ def main():
                         judge_since))
         jobs.append(Job("upgrade check (existing players' settings)", [PY, "-I", "Tools/upgrade-check.py"],
                         judge_upgrade))
+        jobs.append(Job("upgrade check's own checks (Tools/upgrade-check.py selftest)",
+                        [PY, "-I", "Tools/upgrade-check.py", "selftest"], judge_test))
         jobs.append(Job("release audit's own checks (Tools/release-audit.py selftest)",
                         [PY, "-I", "Tools/release-audit.py", "selftest"], judge_test))
         jobs.append(Job("release log's own checks (Tools/release-log.py selftest)",
