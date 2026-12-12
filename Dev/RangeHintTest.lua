@@ -169,6 +169,8 @@ ns.TestKit.Define({
 		if zoomMax then ns.ApplyCVarSet(zoomMax, false) end
 		if _G.CinematicBeaconTurn then _G.CinematicBeaconTurn:Hide() end -- (beaconturn stopped midway)
 		if ns.ApplyShoulderCam then pcall(ns.ApplyShoulderCam) end
+		-- (The targetframe step's portrait shapes, once the settings are back.)
+		C_Timer.After(0, function() if ns.RefreshUnitStyle then ns.RefreshUnitStyle() end end)
 		return "Shoulder Cam applied as your settings have it"
 	end,
 	-- (Range Vision is a Vision: with Load Visions off none of it loads, and
@@ -4078,6 +4080,277 @@ ns.TestKit.Define({
 			RH.Fake(nil)
 			r:Verdict(Foe() and true or false, "the target kept to the end")
 			ZoomTo(math.min(yours, 15 * (tonumber(GetCVar("cameraDistanceMaxZoomFactor")) or 1)))
+		end },
+		-- The Target frame row (the user, 2026-12-12: "maybe we could add some
+		-- stuff to the target frame itself too"): its row and looks in the menu,
+		-- then both looks on the game's own target frame, its range stood in:
+		-- gray and back to exactly what the game had; the ring thirds full, then
+		-- closing with its glint, then gone; on a Style shape; in CineMode, gone
+		-- or here with the frame. Every state rule: Tools/offline/rangeframe.lua.
+		{ key = "targetframe", title = "Target frame: Faded portrait and Portrait ring on the real frame",
+			proven = "q58b2 2026-12-12: the ring full by thirds, its glint, gone; inside a round and a hex portrait, under the dragon and level; in CineMode; the menu (its fade never asked the range, the step's fault: targetfade)",
+			needs = "an enemy you can target, any distance (an elite shows the dragon over the ring too)", run = function(r)
+			local RH, RL = ns.RangeHint, ns.RangeLooks
+			-- (Both, as the menu does: with only the drawing refreshed, a row just
+			-- switched on is never asked its range, q58b2's one fail.)
+			local function Refresh()
+				ns.RangeHintRefresh()
+				ns.RangeLooksRefresh()
+			end
+			local frame = _G.TargetFrame
+			local box = frame and frame.TargetFrameContainer
+			local portrait = box and box.Portrait
+			if not (RH and RL and RL.Frame and portrait and ns.OpenOptions) then
+				return r:Skip("Range Vision or the game's target frame not here")
+			end
+			r:Set("handleRangeHint", true)
+			RowsAsNew(r, "auto")
+			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
+			r:Set("rangeLookClickRing", false)
+			r:Set("rangeLookSelfHighlight", false)
+			r:Set("rangeHintStyle", false) -- (the looks as they start)
+			Refresh()
+			-- The page: its row and its three looks, the preview's target frame.
+			pcall(ns.OpenOptions, "Range Vision")
+			r:Sleep(0.8)
+			local panel = _G.SettingsPanel or UIParent
+			if ns.rangeVisionPickTab then ns.rangeVisionPickTab(1) end
+			if ns.RefreshOptions then ns.RefreshOptions() end
+			r:Sleep(0.3)
+			local row = ns.rangePlaceRows and ns.rangePlaceRows.Frame
+			if row and row.look then
+				ScrollTo(row.look)
+				ns.rangePlaceOpen("Frame", "look")
+				r:Sleep(0.3)
+				local words = {}
+				for _, tile in ipairs(ns.rangePlaceTiles and ns.rangePlaceTiles.Frame or {}) do
+					if tile:IsVisible() and tile.lookItem then words[#words + 1] = tile.lookItem.text end
+				end
+				r:Verdict(#words == 3 or (ns.noRealLayout and #words > 0), "Target frame's Look popup: " .. table.concat(words, ", "))
+				r:Shot("Target frame's Look popup", { behind = panel })
+				ns.rangePlaceClose()
+				r:Set("rangeLookFrame", "fade")
+				if ns.RefreshOptions then ns.RefreshOptions() end
+				ScrollTo(nil)
+				r:Sleep(1.5)
+				r:Shot("the page, Faded portrait picked: its preview's target frame", { behind = panel })
+			else
+				r:Fail("Target frame's row: missing")
+			end
+			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then pcall(HideUIPanel, _G.SettingsPanel) end
+			r:Set("rangeLookFrame", "none")
+			Refresh()
+			r:Sleep(0.3)
+
+			local function Enemy()
+				return UnitExists("target") and UnitCanAttack("player", "target") and not UnitIsDeadOrGhost("target") and true or false
+			end
+			r:WaitFor("Target any enemy, then hands off", { handsOff = Enemy() or nil, check = Enemy })
+			if InCombatLockdown() then
+				r:WaitFor("Hands off: waiting for the fight to end", { handsOff = true, check = function() return not InCombatLockdown() end })
+			end
+			r:Prompt("Hands off: the looks on your target's frame", nil, 40, nil, true)
+			-- (What the game has on the portrait, plain numbers or not.)
+			local function Read()
+				local pr, pg, pb = portrait:GetVertexColor()
+				local gray = portrait.GetDesaturation and portrait:GetDesaturation()
+				local a = portrait:GetAlpha()
+				if not (Plain(pr) and Plain(pg) and Plain(pb) and Plain(gray) and Plain(a)) then return nil end
+				return { pr or 1, pg or 1, pb or 1, gray or 0, a or 1 }
+			end
+			local function Say(s)
+				return s and ("color %.2f %.2f %.2f, gray %.2f, alpha %.2f"):format(s[1], s[2], s[3], s[4], s[5]) or "secret"
+			end
+			local function Same(a, b)
+				if not (a and b) then return false end
+				for i = 1, 5 do if math.abs(a[i] - b[i]) > 0.01 then return false end end
+				return true
+			end
+			local rank = box.BossPortraitFrameTexture
+			r:Log(("target: %s, dragon shown %s, its frame shown %s at %s,%s to %s,%s (scale %s), left alone %s"):format(
+				tostring(UnitClassification("target")), tostring(rank and rank:IsVisible()), tostring(frame:IsVisible()),
+				tostring(frame:GetLeft()), tostring(frame:GetBottom()), tostring(frame:GetRight()), tostring(frame:GetTop()),
+				tostring(frame:GetEffectiveScale()), tostring(ns.IsLeftAlone and ns.IsLeftAlone("TargetFrame"))))
+			local own = Read()
+			r:Log("the portrait as the game has it: " .. Say(own))
+
+			-- Faded portrait.
+			RH.FakeSteps(3, 3)
+			RH.Fake(false)
+			r:Set("rangeLookFrame", "fade")
+			Refresh()
+			r:Sleep(1.2)
+			local far = Read()
+			r:Verdict(far ~= nil and far[4] > 0.95 and own ~= nil and math.abs(far[1] - own[1] * 0.55) < 0.02 and math.abs(far[5] - own[5]) < 0.01,
+				"out of range: gray and darker (" .. Say(far) .. ")")
+			r:Shot("Faded portrait, out of range")
+			RH.Fake(true)
+			r:Sleep(1.2)
+			local near = Read()
+			r:Verdict(Same(near, own), "in range: exactly as the game had it (" .. Say(near) .. ")")
+			r:Shot("Faded portrait, in range")
+
+			-- Portrait ring, three attacks: none reach, two do, then all.
+			local fr
+			local function Ring()
+				fr = RL.Frame()
+				if not (fr and fr.track) then return nil end
+				local arcs = 0
+				for _, t in ipairs(fr.arcs) do arcs = arcs + t:GetAlpha() end
+				return { arcs = arcs, track = fr.track:GetAlpha(), glint = fr.glint:GetAlpha(), whole = fr.whole:GetAlpha() }
+			end
+			local function Seen(s)
+				return s and ("%.1f of 16 lit, track %.2f, glint %.2f, whole %.2f, %s"):format(s.arcs, s.track, s.glint, s.whole, tostring(fr.mode))
+					or "no ring made"
+			end
+			RH.Fake(false)
+			r:Set("rangeLookFrame", "portraitring")
+			Refresh()
+			r:Sleep(1.2)
+			local ring = Ring()
+			local after = Read()
+			r:Verdict(ring ~= nil and ring.track > 0.2 and ring.arcs < 8, "the ring, three steps out: mostly empty (" .. Seen(ring) .. ")")
+			r:Verdict(Same(after, own), "the ring leaves the portrait as the game had it (" .. Say(after) .. ")")
+			r:Shot("Portrait ring, three steps out")
+			RH.FakeSteps(1, 3)
+			r:Sleep(1)
+			local closer = Ring()
+			r:Verdict(closer ~= nil and ring ~= nil and closer.arcs > ring.arcs + 2, "one step out: fuller (" .. Seen(closer) .. ")")
+			r:Shot("Portrait ring, one step out")
+			local most, glint = 0, 0
+			local watcher = CreateFrame("Frame")
+			watcher:SetScript("OnUpdate", function()
+				local now = Ring()
+				if now then most, glint = math.max(most, now.arcs), math.max(glint, now.glint) end
+			end)
+			RH.Fake(true)
+			r:Sleep(2.5)
+			watcher:SetScript("OnUpdate", nil)
+			local gone = Ring()
+			r:Verdict(most > 15 and glint > 0.3, ("in range: it closes (%.1f of 16) with a glint (%.2f)"):format(most, glint))
+			r:Verdict(gone ~= nil and gone.arcs == 0 and gone.track == 0 and gone.glint == 0, "then gone (" .. Seen(gone) .. ")")
+
+			-- On a Style shape: that shape's own ring, drawn inside it.
+			RH.FakeSteps(1, 3)
+			RH.Fake(false)
+			for _, shape in ipairs({ "circle", "hex" }) do
+				r:Set("styleGeneral", true)
+				r:Set("ufStyle", true)
+				r:Set("ufShape", shape)
+				ns.RefreshUnitStyle()
+				r:Sleep(0.5)
+				Refresh()
+				r:Sleep(1)
+				local now = Ring()
+				r:Verdict(now ~= nil and fr.shape == shape and (now.arcs > 0 or now.whole > 0), shape .. " portrait: the ring in it (" .. Seen(now) .. ")")
+				r:Shot("Portrait ring on a " .. shape .. " portrait")
+			end
+			r:Set("ufStyle", false)
+			r:Set("ufShape", "game")
+			ns.RefreshUnitStyle()
+			r:Sleep(0.5)
+			Refresh()
+			r:Sleep(0.8)
+			local back = Ring()
+			r:Verdict(back ~= nil and fr.mode == "round" and fr.shape == "game" and back.track > 0.2, "Style off again: the game's round one (" .. Seen(back) .. ")")
+
+			-- In CineMode: with the frame, shown or hidden.
+			if ns.IsCineModeOn and _G.Cinematic_ToggleCineMode then
+				r:Keep("rangeFrameCine", true)
+				r.cineAllowed = true
+				if not ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
+				r:Sleep(4)
+				local cine = Ring()
+				r:Log(("CineMode on %s: the target frame's alpha %s, %s"):format(tostring(ns.IsCineModeOn()), tostring(frame:GetEffectiveAlpha()), Seen(cine)))
+				r:Verdict(fr ~= nil and not fr.parent:IsIgnoringParentAlpha() and not (fr.holder and fr.holder:IsIgnoringParentAlpha()),
+					"CineMode: the ring fades with the target frame")
+				r:Shot("CineMode: the target frame and its ring together", { before = 0.3 })
+				if ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
+				r.cineAllowed = nil
+				r:Sleep(2)
+			end
+			-- Off: nothing left on it.
+			r:Set("rangeLookFrame", "none")
+			Refresh()
+			r:Sleep(0.5)
+			local off, last = Ring(), Read()
+			r:Verdict(off ~= nil and off.arcs == 0 and off.track == 0 and Same(last, own), "None picked: the frame as the game has it (" .. Say(last) .. ")")
+			RH.Fake(nil)
+			RH.FakeSteps(nil)
+		end },
+		-- q58b2's two left: Faded portrait on the real portrait, picked as the menu
+		-- picks it, and the Portrait ring button's picture (its ring was drawn 58 px
+		-- wide on a 30 px portrait).
+		{ key = "targetfade", title = "Target frame: Faded portrait, and the ring's picture in the menu",
+			proven = "q8353 2026-12-12: gray 1 and 0.55 dark out of range, exactly back in range; the button's ring inside its portrait",
+			needs = "an enemy you can target, any distance, out of a fight", run = function(r)
+			local RH, RL = ns.RangeHint, ns.RangeLooks
+			local box = _G.TargetFrame and _G.TargetFrame.TargetFrameContainer
+			local portrait = box and box.Portrait
+			if not (RH and RL and RL.Frame and portrait and ns.OpenOptions) then
+				return r:Skip("Range Vision or the game's target frame not here")
+			end
+			local function Refresh()
+				ns.RangeHintRefresh()
+				ns.RangeLooksRefresh()
+			end
+			r:Set("handleRangeHint", true)
+			RowsAsNew(r, "auto")
+			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
+			r:Set("rangeLookClickRing", false)
+			r:Set("rangeLookSelfHighlight", false)
+			r:Set("rangeHintStyle", false)
+			Refresh()
+			pcall(ns.OpenOptions, "Range Vision")
+			r:Sleep(0.8)
+			if ns.rangeVisionPickTab then ns.rangeVisionPickTab(1) end
+			local row = ns.rangePlaceRows and ns.rangePlaceRows.Frame
+			if row and row.look then
+				ScrollTo(row.look)
+				ns.rangePlaceOpen("Frame", "look")
+				r:Sleep(0.3)
+				r:Shot("Target frame's Look popup: the ring inside its portrait", { behind = _G.SettingsPanel or UIParent })
+				ns.rangePlaceClose()
+				ScrollTo(nil)
+			else
+				r:Fail("Target frame's row: missing")
+			end
+			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then pcall(HideUIPanel, _G.SettingsPanel) end
+			local function Enemy()
+				return UnitExists("target") and UnitCanAttack("player", "target") and not UnitIsDeadOrGhost("target") and true or false
+			end
+			r:WaitFor("Target any enemy, then hands off", { handsOff = Enemy() or nil, check = Enemy })
+			local function Read()
+				local pr, pg, pb = portrait:GetVertexColor()
+				local gray = portrait.GetDesaturation and portrait:GetDesaturation()
+				local a = portrait:GetAlpha()
+				if not (Plain(pr) and Plain(pg) and Plain(pb) and Plain(gray) and Plain(a)) then return nil end
+				return { pr or 1, pg or 1, pb or 1, gray or 0, a or 1 }
+			end
+			local function Say(s)
+				return s and ("color %.2f %.2f %.2f, gray %.2f, alpha %.2f"):format(s[1], s[2], s[3], s[4], s[5]) or "secret"
+			end
+			local own = Read()
+			r:Log("the portrait as the game has it: " .. Say(own))
+			RH.FakeSteps(3, 3)
+			RH.Fake(false)
+			r:Set("rangeLookFrame", "fade")
+			Refresh()
+			r:Sleep(1.2)
+			local far = Read()
+			r:Log("the row: shown " .. tostring(RH.Places().Frame.show) .. ", " .. tostring(RH.Places().Frame.why))
+			r:Verdict(far ~= nil and own ~= nil and far[4] > 0.95 and math.abs(far[1] - own[1] * 0.55) < 0.02 and math.abs(far[5] - own[5]) < 0.01,
+				"out of range: gray and darker (" .. Say(far) .. ")")
+			r:Shot("Faded portrait, out of range")
+			RH.Fake(true)
+			r:Sleep(1.2)
+			local near = Read()
+			local same = near ~= nil and own ~= nil
+			for i = 1, 5 do if same and math.abs(near[i] - own[i]) > 0.01 then same = false end end
+			r:Verdict(same, "in range: exactly as the game had it (" .. Say(near) .. ")")
+			r:Shot("Faded portrait, in range")
+			RH.Fake(nil)
+			RH.FakeSteps(nil)
 		end },
 		-- The line at one speed, near or far (the user, 2026-12-12: "faster if they
 		-- are far away and slow if they are close ... should be one constant fast

@@ -107,3 +107,9 @@ click-tracer clicks: pop clickHead#3
 click-tracer clicks: pop clickHit
 click-tracer clicks: pop clickHit#2
 click-tracer clicks: pop clickHit#3
+frame-ring edge: pop arcs
+frame-ring edge: pop glint
+frame-ring leave: pop arcs
+frame-ring leave: pop glint
+frame-ring walk: pop arcs
+frame-ring walk: pop glint

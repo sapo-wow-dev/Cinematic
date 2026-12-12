@@ -59,6 +59,10 @@ local CHOICES = {
 	-- just be on and they can turn it off in style". With a line it's on by
 	-- itself, its Show on Click's style page: rangeLookClickRing.)
 	{ tab = 5, key = "rangeLookClick", default = "none", list = { "none", "ring", "tracer", "bolt", "lightning" } },
+	-- (Target frame, 2026-12-12, the user: "for range vision i thought maybe we
+	-- could add some stuff to the target frame itself too", built from the
+	-- mockups: its portrait gray while out of range, or a ring inside its edge.)
+	{ tab = 7, key = "rangeLookFrame", default = "none", list = { "none", "fade", "portraitring" } },
 }
 DEFAULTS.rangeLookClickRing = true
 -- (A tick may have a section, a heading over it: none now. The ripple and the
@@ -71,7 +75,7 @@ DEFAULTS.rangeLookClickRing = true
 -- row?": tab 6, the Self place, its own spell, When and Show in. Still a
 -- switch: the row's Look list is it and its parts, Options.lua.)
 local TICKS = { { tab = 6, key = "rangeLookSelfHighlight", need = "findYourselfAnywhere" } }
-local TAB_COUNT = 6 -- Under you, Nameplate, Screen edge, Camera, Click, Self highlight
+local TAB_COUNT = 7 -- Under you, Nameplate, Screen edge, Camera, Click, Self highlight, Target frame
 ns.RANGE_LOOK_TAB_COUNT = TAB_COUNT
 -- Each look's name in the code, and the choice that is it ("trail": any
 -- trail; "line": a line, the click's; "ring": the click's ring, alone or
@@ -86,6 +90,7 @@ local LOOK_IS = {
 	rangeLookVignette = { "rangeLookEdge", "vignette" }, rangeLookLetterbox = { "rangeLookEdge", "letterbox" },
 	rangeLookBreathe = { "rangeLookCamera", "breathe" }, rangeLookLean = { "rangeLookCamera", "lean" },
 	rangeLookClickLine = { "rangeLookClick", "line" }, rangeLookClickRing = { "rangeLookClick", "ring" },
+	rangeLookFrameFade = { "rangeLookFrame", "fade" }, rangeLookFrameRing = { "rangeLookFrame", "portraitring" },
 }
 local function IsLine(value) return value ~= "none" and value ~= "ring" and value ~= "nil" end
 local TAB_OF = {}
@@ -153,9 +158,9 @@ end
 ns.RangeLookOn = On
 
 -- The places, a tab each (Under you, Nameplate, Screen edge, Camera, Click,
--- Self highlight: the tabs' numbers, not the page's order, ns.RANGE_PLACES),
--- and each look's place.
-local PLACE_OF_TAB = { "You", "Plate", "Edge", "Camera", "Click", "Self" }
+-- Self highlight, Target frame: the tabs' numbers, not the page's order,
+-- ns.RANGE_PLACES), and each look's place.
+local PLACE_OF_TAB = { "You", "Plate", "Edge", "Camera", "Click", "Self", "Frame" }
 ns.RANGE_PLACE_OF_TAB = PLACE_OF_TAB
 local PLACE_LOOKS = {} -- [place] = its looks' names (choices and ticks)
 for look in pairs(LOOK_IS) do
@@ -313,6 +318,15 @@ local STYLE = {
 	-- No color or opacity: the game draws it.)
 	SelfHighlight = { false, { Circle = true, Outline = false, Icon = false } },
 	Lean = { false, { Turn = 0.5, Tilt = 0.4 } },
+	-- (Faded portrait: the target frame's portrait gray (Gray) and darker (Dim)
+	-- while out of range, its colors back in range. In or out, no steps: in
+	-- the mockups each step's gray was hard to tell from the next.)
+	FrameFade = { false, { Gray = 1, Dim = 0.45 } },
+	-- (Portrait ring: a thin ring just inside the portrait's edge. Its attacks'
+	-- ranges differ: filled from the top, more of it the closer you are. Else a
+	-- faint ring. It closes with a glint (Glint) as you come in, then goes. A
+	-- blue of its own: the mark's orange was lost against the gold frame.)
+	FrameRing = { { 0.43, 0.78, 1 }, { Line = "normal", Glint = true } },
 }
 ns.RANGE_LOOK_STYLE = STYLE
 for id, def in pairs(STYLE) do
@@ -323,7 +337,8 @@ for id, def in pairs(STYLE) do
 		DEFAULTS[p .. "R"], DEFAULTS[p .. "G"], DEFAULTS[p .. "B"] = c[1], c[2], c[3]
 		DEFAULTS[p .. "Alpha"] = 1
 	end
-	DEFAULTS[p .. "Fade"] = id == "Lean" and 0.8 or id == "Reticle" and 0.28 or 0.2
+	DEFAULTS[p .. "Fade"] = id == "Lean" and 0.8 or id == "Reticle" and 0.28
+		or (id == "FrameFade" or id == "FrameRing") and 0.35 or 0.2
 	for field, value in pairs(def[2]) do DEFAULTS[p .. field] = value end
 end
 -- Which style a look's name uses (its list's entry, its tick).
@@ -333,6 +348,7 @@ local STYLE_OF = {
 	rangeLookBrackets = "Brackets", rangeLookArrows = "Arrows", rangeLookBeacon = "Beacon", rangeLookVignette = "Vignette", rangeLookLetterbox = "Letterbox",
 	rangeLookBreathe = "Breathe", rangeLookLean = "Lean", rangeLookClickLine = "Click",
 	rangeLookClickRing = "ClickRing", rangeLookSelfHighlight = "SelfHighlight",
+	rangeLookFrameFade = "FrameFade", rangeLookFrameRing = "FrameRing",
 }
 ns.RANGE_LOOK_STYLE_OF = STYLE_OF
 -- Each style's place (its look's tab): the live looks ease toward that
@@ -410,8 +426,10 @@ local function NewState()
 	-- (pulseIn: seconds till the ripple's next ring while out of range.)
 	-- (targetOf / maxStepsOf / wasInOf: each place's own, the live looks'; a
 	-- preview's state has none and reads target / maxSteps. flashYou: the
-	-- halo's, Under you's arrival; flash: the plate's.)
+	-- halo's, Under you's arrival; flash: the plate's; flashFrame: the target
+	-- frame's ring; fill: how much of that ring is lit, 1 closed.)
 	return { target = 0, kOf = {}, maxSteps = 1, wasIn = nil, rippleYou = 0, flash = 0, flashYou = 0, pulseIn = 0,
+		flashFrame = 0, fill = 1,
 		rippleYouLen = RIPPLE_TIME, flashLen = FLASH_TIME, reticle = 0, reticleLen = 1, has = true, shownK = 1,
 		rippleQueued = false,
 		retTop = 0, retLock = 0, retLockV = 0, retGlow = 0 }
@@ -497,13 +515,16 @@ end
 -- the steps, so they went one by one as you walked closer, before range.)
 local function WantOf(st, id)
 	if id == "Reticle" then return TargetOf(st, id) > 0 and RetRows() or 0 end
+	-- (The target frame's two: there or not, whole. The ring's steps: its fill.)
+	if id == "FrameFade" or id == "FrameRing" then return TargetOf(st, id) > 0 and 1 or 0 end
 	return TargetOf(st, id)
 end
 local function Advance(st, elapsed, ids)
-	local moving = false
+	local moving, ring = false, not ids
 	if ids then
 		for i = 1, #ids do
 			local id = ids[i]
+			if id == "FrameRing" then ring = true end
 			local now, want = st.kOf[id] or 0, WantOf(st, ids[i])
 			if now ~= want then
 				local eased = Ease(now, want, elapsed, math.max(0.01, Num(id, "Fade")))
@@ -516,6 +537,24 @@ local function Advance(st, elapsed, ids)
 			st.kOf[id] = Ease(st.kOf[id] or 0, WantOf(st, id), elapsed, math.max(0.01, Num(id, "Fade")))
 		end
 	end
+	-- (The target frame's ring: full in range, and for a When that shows it only
+	-- as you reach. Out: a share a step, or empty with one range to go by.)
+	if ring then
+		local steps, fill = TargetOf(st, "FrameRing"), 1
+		if steps > 0 then
+			local most = st.maxStepsOf and st.maxStepsOf.Frame or st.maxSteps or 1
+			local when = st.targetOf and Choice("rangePlaceWhenFrame")
+			if when ~= "in" and when ~= "arrive" and when ~= "pressin" then
+				fill = most > 1 and Clamp01(1 - steps / (most + 1)) or 0
+			end
+		end
+		if st.fill ~= fill then
+			-- (Closing: done before its glint starts to go.)
+			st.fill = Ease(st.fill, fill, elapsed, math.max(0.01, Num("FrameRing", "Fade") * (fill == 1 and 1 or 1.5)))
+			moving = true
+		end
+	end
+	st.flashFrame = math.max(0, st.flashFrame - elapsed)
 	st.rippleYou = math.max(0, st.rippleYou - elapsed)
 	if st.rippleQueued and st.rippleYou == 0 then -- (the arrival's ring, after the pulse's: Arrive)
 		st.rippleQueued = false
@@ -558,6 +597,7 @@ local function Arrive(st, place)
 		st.reticle = st.reticleLen
 	end
 	if (place == nil or place == "Plate") and st.flash <= 0 then st.flash = st.flashLen end
+	if (place == nil or place == "Frame") and st.flashFrame <= 0 then st.flashFrame = st.flashLen end
 end
 -- The ripple while out of range (the user 2026-12-05: "pulse while out, once
 -- in"): a ring each time the last is done and its gap has passed, the gap
@@ -2210,6 +2250,255 @@ local function HideEdge()
 		rig.edgeLit = false
 	end
 end
+-- ---------------------------------------------------------------------------
+-- The target frame's two looks (2026-12-12). Faded portrait: the game's own
+-- portrait picture grayed and darkened, so it keeps whatever shape, mask or
+-- class icon it has; put back exactly. Portrait ring: ours, on the frame's
+-- art layer, so the elite dragon and the level lie over it, and it fades with
+-- the target frame. fr: what's drawn on (portrait, parent, layer, hole: the
+-- portrait's share the game's ring leaves open, 52 of its 58 px). The live
+-- one: YouArt.frame; a preview's has no unitFrame, so no hooks and no shape.
+-- Cost: nothing at rest; moving (about a third of a second), 2 writes for the
+-- fade, the changed arcs' alphas for the ring. Nothing made per frame.
+-- ---------------------------------------------------------------------------
+do
+local ARCS = 16 -- (Media/make_range_art.py's PORTRAIT_ARCS)
+local TRACK = 0.4 -- (the ring's unlit part)
+local function Hidden(value) return issecretvalue and issecretvalue(value) or false end
+-- size: a preview's portrait, as it's made (a new region answers 0 wide till it's
+-- laid out: run q58b2's look button drew a 58 px ring on a 30 px one).
+function YouArt.FrameRig(portrait, parent, layer, hole, size)
+	return { size = size, portrait = portrait, parent = parent, layer = layer, hole = hole, br = 1, bg = 1, bb = 1, gray = 0, dim = 1,
+		seen = true }
+end
+function YouArt.PaintPortrait(fr, gray, dim, again)
+	if not again and fr.gray == gray and fr.dim == dim then return end
+	fr.gray, fr.dim = gray, dim
+	local p = fr.portrait
+	-- (Its alpha as it is: left out it'd be 1, undoing a fade on it.)
+	local _, _, _, a = p:GetVertexColor()
+	if type(a) ~= "number" or Hidden(a) then a = 1 end
+	fr.painting = true
+	if p.SetDesaturation then p:SetDesaturation(gray) else p:SetDesaturated(gray > 0.5) end
+	p:SetVertexColor(fr.br * dim, fr.bg * dim, fr.bb * dim, a)
+	fr.painting = false
+end
+-- The target frame's, made the first time a look on it is on; nil while the
+-- frame's left alone (another addon's) or can't be reached.
+function YouArt.LiveFrame()
+	if ns.IsLeftAlone and ns.IsLeftAlone("TargetFrame") then return nil end
+	local fr = YouArt.frame
+	if fr then return fr end
+	local frame = _G.TargetFrame
+	local holder = frame and frame.TargetFrameContainer
+	local p = holder and holder.Portrait or frame and frame.portrait or _G.TargetFramePortrait
+	if not (p and p.SetVertexColor and ns.Reachable and ns.Reachable(p)) then return nil end
+	fr = YouArt.FrameRig(p, p:GetParent(), "BORDER", 52 / 58)
+	fr.unitFrame = frame
+	-- (The game's own color on it: half gray on a mob someone else tapped, set
+	-- again whenever that may have changed. Ours goes on top of it.)
+	local function Base(r, g, b)
+		if type(r) ~= "number" or Hidden(r) or Hidden(g) or Hidden(b) then r, g, b = 1, 1, 1 end
+		fr.br, fr.bg, fr.bb = r, g or r, b or r
+	end
+	Base(p:GetVertexColor())
+	hooksecurefunc(p, "SetVertexColor", function(_, r, g, b)
+		if fr.painting then return end
+		Base(r, g, b)
+		if fr.dim ~= 1 then YouArt.PaintPortrait(fr, fr.gray, fr.dim, true) end
+	end)
+	-- (The portrait hidden or shown by its HUD row: the ring with it.)
+	local function Seen(a) return type(a) ~= "number" or Hidden(a) or a > 0.05 end
+	fr.seen = Seen(p:GetAlpha())
+	hooksecurefunc(p, "SetAlpha", function(_, a)
+		local seen = Seen(a)
+		if seen == fr.seen then return end
+		fr.seen = seen
+		if Kick then Kick() end
+	end)
+	YouArt.frame = fr
+	return fr
+end
+-- Its pieces: the faint whole ring, the arcs that fill it (each a sixteenth,
+-- turned to its place; 1 and 2 at the top, then down both sides), the glint;
+-- for a Style shape its own ring's art, for a square 4 lines. On the game's
+-- frame made out of fights only (as Style's ring is); gives whether they're there.
+function YouArt.MakeRing(fr)
+	if fr.track then return true end
+	if fr.unitFrame and InCombatLockdown() then return false end
+	local function Piece(sub, pair)
+		local t = fr.parent:CreateTexture(nil, fr.layer, nil, sub)
+		if pair then t = Pair(t) end
+		if ns.ThemeNoSnap then
+			ns.ThemeNoSnap(t)
+			if pair then ns.ThemeNoSnap(t.rim) end
+		end
+		t:SetAlpha(0)
+		return t
+	end
+	fr.track = Piece(1, true)
+	fr.arcs, fr.lines = {}, {}
+	for i = 1, ARCS do fr.arcs[i] = Piece(3, true) end
+	fr.glint = Piece(5)
+	fr.glint:SetBlendMode("ADD")
+	fr.whole = Piece(1)
+	for i = 1, 4 do
+		fr.lines[i] = Piece(1)
+		fr.lines[i]:SetTexture(WHITE)
+	end
+	return true
+end
+-- Laid out again only when its shape, size or line changed.
+local function PlaceRing(fr)
+	local shape, holder, grow, file = "game", nil, 0, nil
+	if fr.unitFrame and ns.UnitPortraitShape then
+		shape, holder, grow, file = ns.UnitPortraitShape(fr.unitFrame)
+		grow = grow or 0
+	end
+	local w = fr.size or fr.portrait:GetWidth()
+	if type(w) ~= "number" or Hidden(w) or w <= 0 then w = 58 end
+	local line = tostring(S("FrameRing", "Line") or "normal")
+	if fr.shape == shape and fr.file == file and fr.holder == holder and fr.grow == grow and fr.w == w and fr.line == line then
+		return
+	end
+	local round = shape == "game" or shape == "circle"
+	fr.mode = shape == "none" and "none" or round and "round" or file and "shape" or "lines"
+	fr.shape, fr.file, fr.holder, fr.grow, fr.w, fr.line = shape, file, holder, grow, w, line
+	-- (On a Style shape: that shape's own frame, over its ring and shade.)
+	local parent, layer = holder or fr.parent, holder and "OVERLAY" or fr.layer
+	local function Put(t, sub, size)
+		t:SetParent(parent)
+		t:SetDrawLayer(layer, sub)
+		if t.rim then
+			t.rim:SetParent(parent)
+			t.rim:SetDrawLayer(layer, sub + 1)
+		end
+		t:SetAlpha(0)
+		t.lit = 0
+		if size then
+			t:ClearAllPoints()
+			t:SetPoint("CENTER", fr.portrait, "CENTER", 0, 0)
+			t:SetSize(size, size)
+		end
+	end
+	-- (Across, the line's middle: just inside what's open. The circle's: inside
+	-- its ring's line, 57 of 64 of the way out on art 4 px narrower.)
+	local across = (shape == "circle" and (w - 4) * 57 / 64 or w * fr.hole) - 3.6
+	local size = across * 128 / 100 -- (the art's ring: radius 50 of 128)
+	local ring, arc = Art("portraitring_" .. line), Art("portraitarc_" .. line)
+	Put(fr.track, 1, size)
+	fr.track:SetTexture(ring)
+	for i, t in ipairs(fr.arcs) do
+		Put(t, 3, size)
+		t:SetTexture(arc)
+		local turn = (math.ceil(i / 2) - 0.5) * 2 * math.pi / ARCS * (i % 2 == 1 and -1 or 1)
+		t:SetRotation(turn)
+		t.rim:SetRotation(turn)
+	end
+	local inner = (w - 4 + 2 * grow) * 0.86 -- (a shape's: its own ring's art, a little smaller)
+	Put(fr.glint, 5, fr.mode == "shape" and inner or size)
+	fr.glint:SetTexture(fr.mode == "shape" and file or ring)
+	Put(fr.whole, 1, inner)
+	if file then fr.whole:SetTexture(file) end
+	local thick = line == "thin" and 1.5 or line == "bold" and 3 or 2
+	local half = w / 2 - 4
+	for i, t in ipairs(fr.lines) do
+		Put(t, 1)
+		local across2, sign = i <= 2, i % 2 == 1 and 1 or -1
+		t:ClearAllPoints()
+		t:SetPoint("CENTER", fr.portrait, "CENTER", across2 and 0 or sign * half, across2 and sign * half or 0)
+		t:SetSize(across2 and half * 2 + thick or thick, across2 and thick or half * 2 - thick)
+	end
+	fr.r = nil -- (colored again)
+end
+local function Lit(t, a)
+	if t.lit == a then return end
+	t.lit = a
+	t:SetAlpha(a)
+end
+function YouArt.RingOff(fr)
+	if not fr.ringLit then return end
+	fr.ringLit = false
+	Lit(fr.track, 0)
+	Lit(fr.glint, 0)
+	Lit(fr.whole, 0)
+	for _, t in ipairs(fr.arcs) do Lit(t, 0) end
+	for _, t in ipairs(fr.lines) do Lit(t, 0) end
+end
+local function DrawRing(fr, st, alpha, r, g, b)
+	-- (Coming in: it stays closed through the first half of the glint, then goes.)
+	local shut = S("FrameRing", "Glint") and st.flashFrame > 0
+	local a = Clamp01(K(st, "FrameRing"))
+	if shut then a = math.max(a, Smooth(Clamp01(2 * st.flashFrame / math.max(0.01, st.flashLen)))) end
+	a = a * alpha * Num("FrameRing", "Alpha", 0, 1)
+	if a <= 0 or not fr.seen or not YouArt.MakeRing(fr) then return YouArt.RingOff(fr) end
+	PlaceRing(fr)
+	if fr.mode == "none" then return YouArt.RingOff(fr) end
+	fr.ringLit = true
+	r, g, b = LookColor("FrameRing", r, g, b)
+	if fr.r ~= r or fr.g ~= g or fr.b ~= b then
+		fr.r, fr.g, fr.b = r, g, b
+		fr.track:SetVertexColor(r, g, b)
+		fr.whole:SetVertexColor(r, g, b)
+		for _, t in ipairs(fr.arcs) do t:SetVertexColor(r, g, b) end
+		for _, t in ipairs(fr.lines) do t:SetVertexColor(r, g, b) end
+	end
+	local fill, round = st.fill, fr.mode == "round"
+	local glint = shut and YouArt.Swell(st.flashFrame, st.flashLen) or 0
+	Lit(fr.track, round and a * TRACK or 0)
+	for i, t in ipairs(fr.arcs) do
+		Lit(t, round and a * Clamp01(fill * ARCS / 2 - (math.ceil(i / 2) - 1)) or 0)
+	end
+	-- (A shape's ring can't fill from the top: the closer, the brighter.)
+	local whole = a * (TRACK + (1 - TRACK) * fill)
+	Lit(fr.whole, fr.mode == "shape" and whole or 0)
+	for _, t in ipairs(fr.lines) do Lit(t, fr.mode == "lines" and whole or 0) end
+	Lit(fr.glint, fr.mode ~= "lines" and a * glint or 0)
+end
+function YouArt.DrawFrame(fr, st, want, alpha, r, g, b)
+	local fade = want("rangeLookFrameFade") and Clamp01(K(st, "FrameFade")) * alpha or 0
+	YouArt.PaintPortrait(fr, fade * Num("FrameFade", "Gray", 0, 1), 1 - fade * Num("FrameFade", "Dim", 0, 0.9))
+	if want("rangeLookFrameRing") then DrawRing(fr, st, alpha, r, g, b) else YouArt.RingOff(fr) end
+end
+-- A small target frame for the previews: two bars and a round portrait in a
+-- gold ring. frame.rig: what DrawFrame draws on; frame.other: a second
+-- portrait in the same spot (the menu preview's friend), if art2's given.
+function YouArt.SmallFrame(parent, size, art2)
+	local frame = CreateFrame("Frame", nil, parent)
+	frame:SetSize(size * 2.6, size)
+	local function Fill(layer, r, g, b, a, x1, y1, x2, y2)
+		local t = frame:CreateTexture(nil, layer)
+		t:SetColorTexture(r, g, b, a)
+		t:SetPoint("TOPLEFT", frame, "TOPLEFT", x1, y1)
+		t:SetPoint("BOTTOMRIGHT", frame, "TOPLEFT", x2, y2)
+		return t
+	end
+	local right, top = size * 1.75, -size * 0.2
+	Fill("BACKGROUND", 0, 0, 0, 0.85, 0, top, right, top - size * 0.5)
+	frame.health = Fill("ARTWORK", 0.77, 0.16, 0.16, 1, 1, top - 1, right, top - size * 0.3)
+	Fill("ARTWORK", 0.16, 0.35, 0.8, 1, 1, top - size * 0.3 - 1, right, top - size * 0.5 + 1)
+	local function Unit(art)
+		local unit = ns.VisionPreviewUnit(frame, art, size, 0.78, 0.6, 0.24)
+		unit:SetPoint("RIGHT", frame, "RIGHT", 0, 0)
+		unit.shadow:Hide()
+		return unit
+	end
+	frame.unit = Unit("Interface\\Icons\\Ability_Hunter_Pet_Bear")
+	if art2 then
+		frame.other = Unit(art2)
+		frame.other:Hide()
+	end
+	frame.rig = YouArt.FrameRig(frame.unit.face, frame.unit, "OVERLAY", 1, size - 4) -- (VisionPreviewUnit: 2 px in each side)
+	return frame
+end
+-- All of it off at once: no live enemy, the looks off, the frame left alone.
+function YouArt.FrameOff(fr)
+	if not fr then return end
+	YouArt.PaintPortrait(fr, 0, 1)
+	YouArt.RingOff(fr)
+end
+end
+
 -- The looks on now (but the chevron), worked out on each refresh, never per
 -- frame: active[name] = true; activeIds: their style ids (the fades eased).
 local active, activeIds = {}, {}
@@ -2441,7 +2730,8 @@ local Wake
 -- (The arrows: a step closer per spell that reaches, as the brackets. The
 -- beacon: only in or out.)
 local SHOWS_STEPS = { rangeLookTrail = true, rangeLookBrackets = true, rangeLookArrows = true, rangeLookVignette = true,
-	rangeLookLetterbox = true, rangeLookRippleYou = true, rangeLookMarch = true, rangeLookHalo = true }
+	rangeLookLetterbox = true, rangeLookRippleYou = true, rangeLookMarch = true, rangeLookHalo = true,
+	rangeLookFrameRing = true }
 local PLATE_LOOKS = { "rangeLookBrackets", "rangeLookArrows", "rangeLookBeacon" }
 local anyActive, needSteps, plateActive = false, false, false
 local needStepsOf = {} -- [place] = a look of that place's shows steps
@@ -2606,6 +2896,15 @@ local function Draw(elapsed)
 		rg.plate:Hide()
 		StopMotions(rg)
 	end
+	-- (Only for the live enemy it shows, as the plate's: a friend or a corpse
+	-- targeted, its portrait is its own at once, not faded back.)
+	local frameRing = active.rangeLookFrameRing
+	local onFrame = foe and (frameRing or active.rangeLookFrameFade) and YouArt.LiveFrame() or nil
+	if onFrame then
+		YouArt.DrawFrame(onFrame, live, Act, demo and 1 or Shown("Frame"), r, g, b)
+	else
+		YouArt.FrameOff(YouArt.frame)
+	end
 	DrawEdges(rg, live, Act, edgeA, r, g, b)
 	ClicksAge(rg, elapsed)
 	if demo then DEMO_CLICKS.Step() end
@@ -2615,7 +2914,7 @@ local function Draw(elapsed)
 	SelfHighlight(live.targetOf.Self > 0 and selfA > 0 and (foe or demo ~= nil))
 	local leaning = Lean(cameraOut and cameraA > 0 and foe, elapsed)
 	return moving or leaning or demoAt ~= nil or live.rippleYou > 0 or live.flash > 0 or live.flashYou > 0
-		or ClicksFlying(rg) -- (the reticle's lock: Advance's moving, ReticleStep)
+		or (frameRing and live.flashFrame > 0) or ClicksFlying(rg) -- (the reticle's lock: Advance's moving, ReticleStep)
 end
 
 -- Each frame only while something moves (a fade, a ripple, the flash, the
@@ -2649,6 +2948,7 @@ local function OnUpdate(_, elapsed)
 	if not (ns.RangeTargetOK and ns.RangeTargetOK()) then
 		HidePlate()
 		HideEdge()
+		YouArt.FrameOff(YouArt.frame)
 	end
 	running = false
 	driver:Hide()
@@ -2663,6 +2963,7 @@ local function ClearLooks()
 	running = false
 	driver:Hide()
 	SelfHighlight(false)
+	YouArt.FrameOff(YouArt.frame)
 	if rig then
 		HidePlate()
 		HideEdge()
@@ -2712,6 +3013,7 @@ function Wake()
 	if needSteps ~= hadSteps and ns.RangeHintRecheck then ns.RangeHintRecheck() end
 	if not anyActive and not breathedOut and not leanSaved and not demoAt then
 		SelfHighlight(false) -- (every look off: yours back)
+		YouArt.FrameOff(YouArt.frame)
 		running = false
 		driver:Hide()
 		if rig then
@@ -2725,12 +3027,18 @@ function Wake()
 		end
 		wipe(live.kOf)
 		wipe(live.wasInOf)
-		live.flashYou = 0
-		live.wasIn, live.reticle, live.rippleYou, live.pulseIn = nil, 0, 0, 0
+		live.flashYou, live.flashFrame, live.fill = 0, 0, 1
+		live.wasIn,live.reticle, live.rippleYou, live.pulseIn = nil, 0, 0, 0
 		live.retTop, live.retLock, live.retLockV, live.retGlow = 0, 0, 0, 0
 		return
 	end
 	plateOf = nil -- (hung again: a new target's plate)
+	-- (The target frame's ring made ahead, out of fights: turned on mid-fight,
+	-- it's made the first time it's due after it.)
+	if active.rangeLookFrameRing and not (YouArt.frame and YouArt.frame.track) then
+		local fr = YouArt.LiveFrame()
+		if fr then YouArt.MakeRing(fr) end
+	end
 	Kick()
 end
 ns.RangeLooksRefresh = Wake
@@ -2998,7 +3306,19 @@ function ns.RangeLookPreview(parent, width, look)
 	-- beacon above the name, run qc4e3's shot had it on the name.)
 	pr.beaconLift = 14
 	pr.plate:Show()
-	local note = stage:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	-- (The target frame, only for its own two looks: made the first time.)
+	local small
+	local function OnFrame() return look == "rangeLookFrameFade" or look == "rangeLookFrameRing" end
+	local function ShowSmall()
+		if OnFrame() and not small and ns.VisionPreviewUnit then
+			small = YouArt.SmallFrame(stage, 58)
+			small:SetPoint("TOPLEFT", stage, "TOPLEFT", 24, -44)
+			stage.small = small
+		end
+		if small then small:SetShown(OnFrame()) end
+	end
+	ShowSmall()
+	local note =stage:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	note:SetPoint("CENTER", stage, "CENTER", 0, 10)
 	note:SetText(L["Plays on your own camera: use Test."])
 	note:SetShown(look == "rangeLookBreathe" or look == "rangeLookLean")
@@ -3043,6 +3363,7 @@ function ns.RangeLookPreview(parent, width, look)
 		local r, g, b = Color()
 		DrawYou(pr, st, Want, 1, r, g, b)
 		DrawPlate(pr, st, Want, 1, r, g, b, steps > 0)
+		if small and OnFrame() then YouArt.DrawFrame(small.rig, st, Want, 1, r, g, b) end
 		DrawEdges(pr, st, Want, 1, r, g, b)
 		DrawClick(pr, Want, 1, r, g, b)
 		caching = kept
@@ -3080,6 +3401,7 @@ function ns.RangeLookPreview(parent, width, look)
 	function stage:SetLook(new)
 		look = new
 		clicks = Clicks()
+		ShowSmall()
 		note:SetShown(look == "rangeLookBreathe" or look == "rangeLookLean")
 	end
 	stage.rig = pr
@@ -3236,11 +3558,32 @@ local DRAW = {
 		Bar(scene, 38, -13)
 		Game(scene, art, 20, 0, 5)
 	end,
+	-- (The target frame's: its portrait, grayed, or its ring part filled.)
+	fade = function(scene) return scene:Portrait(1, 0) end,
+	portraitring = function(scene) return scene:Portrait(0, 1) end,
 }
+-- (A still of the live drawing on a portrait of its own, over the textures.)
+local STILL = { kOf = {}, fill = 0.625, flashFrame = 0, flashLen = 1 }
+local function All() return true end
+local function Portrait(scene, fade, ring)
+	if not ns.VisionPreviewUnit then return false end
+	local unit = scene.unit
+	if not unit then
+		unit = ns.VisionPreviewUnit(scene, "Interface\\Icons\\Ability_Hunter_Pet_Bear", 34, 0.78, 0.6, 0.24)
+		unit:SetPoint("CENTER", scene, "CENTER", 0, 0)
+		unit.shadow:Hide()
+		scene.unit = unit
+		unit.rig = YouArt.FrameRig(unit.face, unit, "OVERLAY", 1, 30)
+	end
+	unit:Show()
+	STILL.kOf.FrameFade, STILL.kOf.FrameRing = fade, ring
+	YouArt.DrawFrame(unit.rig, STILL, All, 1, 1, 1, 1)
+end
 local function DrawScene(self, look, art)
 	if self.look == look and self.art == art then return self.drew end
 	self.look, self.art = look, art
 	self.ours.used, self.game.used = 0, 0
+	if self.unit then self.unit:Hide() end
 	local draw = DRAW[look]
 	self.drew = draw ~= nil and draw(self, art) ~= false
 	for i = self.ours.used + 1, #self.ours do self.ours[i]:Hide() end
@@ -3253,7 +3596,7 @@ function ns.MakeRangeLookScene(parent)
 	local scene = CreateFrame("Frame", nil, parent)
 	scene:SetSize(64, 36)
 	scene.ours, scene.game = { used = 0 }, { used = 0 }
-	scene.Draw = DrawScene
+	scene.Draw, scene.Portrait = DrawScene, Portrait
 	return scene
 end
 end)()
@@ -3293,13 +3636,14 @@ function ns.MakeRangeVisionPreview(parent, get)
 	local CLICK_AT, CLICK_IN_AT = 0.3, 4.8 -- (the enemy's plate clicked this far into the walk: out of range, then in)
 	local L = ns.L
 	-- (Words made here, as the page is built: after the language is picked.)
-	local PLACE_TEXT = { You = L["Under you"], Self = L["Self highlight"], Plate = L["Nameplate"],
+	local PLACE_TEXT = { You = L["Under you"], Self = L["Self highlight"], Plate = L["Nameplate"], Frame = L["Target frame"],
 		Edge = L["Screen edge"], Camera = L["Camera"], Click = L["Click"] }
 	local LOOK_TEXT = { none = L["None"], spell = L["Spell icon"], ["trail:dots"] = L["Trail of dots"],
 		["trail:chevrons"] = L["Trail of chevrons"], reticle = L["Reticle"], ripple = L["Ripple"], march = L["March"],
 		halo = L["Halo"], brackets = L["Lock-on brackets"], arrows = L["Arrows"], beacon = L["Beacon"],
 		vignette = L["Vignette"], letterbox = L["Letterbox squeeze"], breathe = L["Camera breathes"],
-		lean = L["Camera leans"], ring = L["Ring"], tracer = L["Tracer"], bolt = L["Bolt"], lightning = L["Lightning"] }
+		lean = L["Camera leans"], ring = L["Ring"], tracer = L["Tracer"], bolt = L["Bolt"], lightning = L["Lightning"],
+		fade = L["Faded portrait"], portraitring = L["Portrait ring"] }
 	local WHEN_SAY = { out = L["while out of range"], ["in"] = L["while in range"],
 		arrive = L["for a moment as you come into range"], leave = L["for a moment as you go out of range"],
 		pressout = L["for a moment when you press an attack and it's too far for it"],
@@ -3308,8 +3652,8 @@ function ns.MakeRangeVisionPreview(parent, get)
 	local STATUS = { [0] = L["In range"], L["1 step out"], L["2 steps out"], L["3 steps out"] }
 	local FRIEND_STATUS, OFF_STATUS = L["A friend targeted: nothing shows"], L["Range Vision is off"]
 	local CHOICE_KEY = { You = "rangeLookYou", Plate = "rangeLookPlate", Edge = "rangeLookEdge",
-		Camera = "rangeLookCamera", Click = "rangeLookClick" }
-	local PLACES_ALL = ns.RANGE_PLACES or { "You", "Self", "Plate", "Edge", "Camera", "Click" }
+		Camera = "rangeLookCamera", Click = "rangeLookClick", Frame = "rangeLookFrame" }
+	local PLACES_ALL = ns.RANGE_PLACES
 	local KEEP_KEY = ns.RANGE_KEEP_KEY
 	local WHEN_KEY, ALWAYS_KEY = {}, {} -- (joined once: read each tick)
 	for _, place in ipairs(PLACES_ALL) do
@@ -3337,6 +3681,7 @@ function ns.MakeRangeVisionPreview(parent, get)
 	local litIds, lastTarget, lastReach = {}, {}, {}
 	local youLit, edgeLit, youDrawn, edgeDrawn = false, false, true, true
 	local dirty, still, lastFoe, litHover = true, false, nil, false
+	local small -- (the target frame on the stage, below)
 
 	-- The walk in's Test, left of Pause: one walk plays every place's look at
 	-- once (RangeLooks.Test takes no place, the audit), so one button, not one
@@ -3355,7 +3700,7 @@ function ns.MakeRangeVisionPreview(parent, get)
 	p = ns.MakeVisionPreview(parent, get, {
 		width = 560, height = 220, textLeft = 330,
 		buttons = { { L["Test"], L["Plays a walk in to your target: three steps out, two, one, then in range."] .. " "
-			.. L["Every place's look plays at once, Click's with a click out of range and one in. Nameplate and Camera need a target."],
+			.. L["Every place's look plays at once, Click's with a click out of range and one in. Nameplate, Target frame and Camera need a target."],
 			function(self)
 				if ns.RangeLooks then ns.RangeLooks.Test() end
 				TestWords(self)
@@ -3363,7 +3708,8 @@ function ns.MakeRangeVisionPreview(parent, get)
 		keys = { "handleRangeHint", "rangePlaceWhenYou", "rangePlaceWhenSelf", "rangePlaceWhenPlate",
 			"rangePlaceWhenEdge", "rangePlaceWhenCamera", "rangePlaceWhenClick", "rangePlaceAlwaysYou", "rangePlaceAlwaysSelf",
 			"rangePlaceAlwaysPlate", "rangePlaceAlwaysEdge", "rangePlaceAlwaysCamera", "rangePlaceAlwaysClick",
-			"rangePlaceKeepYou", "rangePlaceKeepSelf", "rangePlaceKeepPlate",
+			"rangePlaceWhenFrame", "rangePlaceAlwaysFrame",
+			"rangePlaceKeepYou", "rangePlaceKeepSelf", "rangePlaceKeepPlate", "rangePlaceKeepFrame",
 			"rangePlaceKeepEdge", "rangePlaceKeepCamera" },
 		Step = function(_, dt) pending = pending + dt end,
 		Paint = function(self)
@@ -3456,6 +3802,10 @@ function ns.MakeRangeVisionPreview(parent, get)
 	camSpot:SetPoint("TOPLEFT", screen, "TOPLEFT", 6, -6)
 	local camWords = ns.VisionPreviewText(camSpot, "GameFontNormalSmall")
 	camWords:SetPoint("LEFT", camSpot, "LEFT", 4, 0)
+	-- The target's frame (2026-12-12), under those words.
+	small = YouArt.SmallFrame(screen, 48, "Interface\\Icons\\Achievement_Character_Human_Male")
+	small:SetPoint("TOPLEFT", screen, "TOPLEFT", 12, -30)
+	p.small = small
 	-- What each row lights (pointed at): its place on the stage.
 	local function Box(anchor, x1, y1, x2, y2)
 		local box = CreateFrame("Frame", nil, screen)
@@ -3466,6 +3816,7 @@ function ns.MakeRangeVisionPreview(parent, get)
 	local outline = {
 		You = Box(feet, -40, 30, 40, -14), Self = Box(figure, -26, 26, 26, -18), Plate = Box(bar, -24, 22, 24, -8),
 		Edge = Box(screen, 2, -2, -2, 2), Camera = Box(camSpot, 0, 0, 0, 0), Click = Box(bar, -10, 10, 10, -10),
+		Frame = Box(small, -4, 4, 4, -4),
 	}
 	p.outline, p.rig, p.whenOf = outline, rig, whenOf
 
@@ -3570,8 +3921,14 @@ function ns.MakeRangeVisionPreview(parent, get)
 			edgeDrawn = edgeLit
 		end
 		DrawClick(rig, Want, 1, r, g, b)
+		if foe and placeOn.Frame then
+			YouArt.DrawFrame(small.rig, st, Want, 1, r, g, b)
+		else
+			YouArt.FrameOff(small.rig)
+		end
 		caching, reticleOn = kept, keptRet
 		still = not (moving or st.rippleYou > 0 or st.pulseIn > 0 or st.flash > 0 or st.flashYou > 0
+			or (lit.rangeLookFrameRing and st.flashFrame > 0)
 			or rig.click ~= nil)
 	end
 
@@ -3661,6 +4018,9 @@ function ns.MakeRangeVisionPreview(parent, get)
 			p.friendShown = friend
 			foeArt:SetShown(not friend)
 			friendArt:SetShown(friend)
+			small.unit:SetShown(not friend)
+			small.other:SetShown(friend)
+			small.health:SetColorTexture(friend and 0.2 or 0.77, friend and 0.75 or 0.16, friend and 0.25 or 0.16, 1)
 			if friend then
 				fill:SetColorTexture(0.2, 0.75, 0.25, 1)
 				name:SetText(L["Brother Danil"])
@@ -3754,6 +4114,7 @@ ns.RangeLooks = {
 		for _, v in pairs(live.kOf) do still = math.max(still, v) end
 		return { k = still, kOf = live.kOf, maxSteps = live.maxSteps, wasIn = live.wasIn, rippleYou = live.rippleYou,
 			targetOf = live.targetOf, flashYou = live.flashYou, -- (each place's, read only)
+			flashFrame = live.flashFrame, fill = live.fill, -- (the target frame's ring)
 			pulseIn = live.pulseIn, pulseAt = pulseAt,
 			flash = live.flash, reticle = live.reticle, reticleLen = live.reticleLen, shownK = live.shownK,
 			retTop = live.retTop, retLock = live.retLock, retGlow = live.retGlow, plateShown = rig and rig.plate:IsShown() or false,
@@ -3785,6 +4146,8 @@ ns.RangeLooks = {
 		Kick()
 	end,
 	ClickState = function() return rig and rig.click end,
+	-- (The target frame's two looks: what's drawn on, nil till one's been on.)
+	Frame = function() return YouArt.frame end,
 	-- (How many clicks fly at once, each its own line: CLICKS_MOST at most.)
 	ClicksInFlight = function()
 		if not rig then return 0 end

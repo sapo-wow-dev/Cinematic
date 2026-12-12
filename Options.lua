@@ -20397,7 +20397,7 @@ function PageMakers.CreateRangeHintPanel()
 		for _, place in ipairs(ns.RANGE_PLACES) do
 			if place ~= "Self" or GetCVar("findYourselfAnywhere") ~= nil then PLACES[#PLACES + 1] = place end
 		end
-		local PLACE_TEXT = { You = L["Under you"], Self = L["Self highlight"], Plate = L["Nameplate"],
+		local PLACE_TEXT = { You = L["Under you"], Self = L["Self highlight"], Plate = L["Nameplate"], Frame = L["Target frame"],
 			Edge = L["Screen edge"], Camera = L["Camera"], Click = L["Click"] }
 		local CHOICE_TEXT = {
 			-- ("spell", the mark as the spell's icon, a choice of its own since
@@ -20411,11 +20411,13 @@ function PageMakers.CreateRangeHintPanel()
 			vignette = L["Vignette"], letterbox = L["Letterbox squeeze"],
 			breathe = L["Camera breathes"], lean = L["Camera leans"],
 			ring = L["Ring"], tracer = L["Tracer"], bolt = L["Bolt"], lightning = L["Lightning"],
+			fade = L["Faded portrait"], portraitring = L["Portrait ring"],
 		}
 		local CHOICE_TIPS = {
 			You = L["What shows under you."],
 			Self = L["The game's Self Highlight while this row shows: its parts picked here. Yours after."],
 			Plate = L["What shows on your target's nameplate."],
+			Frame = L["What shows on your target's frame."],
 			Edge = L["What shows round the screen's edges."],
 			Camera = L["What the camera does."],
 			Click = L["Click a nameplate: a ring where you clicked and a line from it to you, for a moment. Ring: just the ring. Its palette styles both."],
@@ -20529,6 +20531,7 @@ function PageMakers.CreateRangeHintPanel()
 			brackets = "rangeLookBrackets", arrows = "rangeLookArrows", beacon = "rangeLookBeacon",
 			vignette = "rangeLookVignette", letterbox = "rangeLookLetterbox",
 			breathe = "rangeLookBreathe", lean = "rangeLookLean",
+			fade = "rangeLookFrameFade", portraitring = "rangeLookFrameRing",
 			ring = "rangeLookClick", tracer = "rangeLookClick", bolt = "rangeLookClick", lightning = "rangeLookClick" }
 		local function LookOf(value)
 			value = tostring(value)
@@ -20663,8 +20666,10 @@ function PageMakers.CreateRangeHintPanel()
 			["trail:chevrons"] = { "chevron_normal", 0.06, 0.94, 0.95, 0.07 }, -- (pointing up, as it shows)
 			ring = { "ring_normal", 0.05, 0.95, 0.05, 0.95 },
 			reticle = { "reticleicon", 0, 1, 0, 1 }, ripple = { "rippleicon", 0, 1, 0, 1 },
-			brackets = { "corner_normal", 0, 1, 0, 1 } }
-		local STAND_IN = { vignette = ICON .. "Spell_Shadow_Twilight", letterbox = ICON .. "INV_Misc_Spyglass_03",
+			brackets = { "corner_normal", 0, 1, 0, 1 }, portraitring = { "portraitring_bold", 0.05, 0.95, 0.05, 0.95 } }
+		-- (fade: its own scene's portrait, grayed below.)
+		local STAND_IN = { fade = ICON .. "Ability_Hunter_Pet_Bear",
+			vignette = ICON .. "Spell_Shadow_Twilight", letterbox = ICON .. "INV_Misc_Spyglass_03",
 			breathe = ICON .. "Ability_Hunter_EagleEye", lean = ICON .. "Ability_Rogue_Sprint",
 			tracer = ns.HELP_DISC:gsub("HelpDisc$", "WindGuide\\Beam"), bolt = ICON .. "Spell_Nature_Lightning",
 			lightning = ICON .. "Spell_Nature_ChainLightning" }
@@ -20677,6 +20682,7 @@ function PageMakers.CreateRangeHintPanel()
 			tex:SetTexCoord(0, 1, 0, 1)
 			tex:SetVertexColor(1, 1, 1)
 			tex:SetBlendMode("BLEND")
+			tex:SetDesaturated(look == "fade")
 			local ours = OUR_ART[look]
 			if look == "brackets" and art ~= "ours" then ours = nil end
 			local game = not ours and art and ns.RangeLookGameArt and ns.RangeLookGameArt(art)
@@ -21017,8 +21023,8 @@ function PageMakers.CreateRangeHintPanel()
 		end
 		local LOOK_TIP = L["Click to see every look."]
 		-- (For Reset page: the pickers write their settings themselves, so the page
-		-- didn't know them and Reset did nothing, the user 2026-12-12. The
-		-- spells: this character's class's, the ones shown here.)
+		-- didn't know them and Reset did nothing, the user 2026-12-12. The spells
+		-- and attacks: this character's class's, the ones shown here.)
 		for _, art in pairs(ARTS) do RecordKey(content, art[1]) end
 		for _, place in ipairs(PLACES) do
 			RecordKey(content, CHOICE_OF[place].key)
@@ -21028,6 +21034,7 @@ function PageMakers.CreateRangeHintPanel()
 			if place == "Self" then
 				for _, part in ipairs(SELF_PARTS) do RecordKey(content, SELF_KEY .. part) end
 			end
+			if place ~= "Click" then RecordKey(content, ns.RangePressKey(place)) end -- (Click has no press)
 			local look = Picker(place, "look", LOOK_X, LOOK_W, CHOICE_TIPS[place] .. "\n" .. LOOK_TIP)
 			look.rangeLookChoice = CHOICE_OF[place].key -- (the kit test: the list it picks from)
 			look.rangeLookItems = LOOK_LISTS[place]
@@ -21179,7 +21186,7 @@ function PageMakers.CreateRangeHintPanel()
 		-- and "Kinobalken-Stauchung" cut at 126.)
 		local TILE_W, PER_ROW = 150, 4
 		-- (The places whose tiles show the look as it is in game, 64 x 36.)
-		local SCENES = { You = true, Plate = true }
+		local SCENES = { You = true, Plate = true, Frame = true }
 		-- (38 px icons: "Melee" ran past a 32 px one onto the next, run q449a's shots.)
 		local SPELL, PER_STRIP = 42, 10
 		local SWATCH, PILL = 32, 108

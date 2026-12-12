@@ -25,7 +25,9 @@ the game's (its minimap arrows and gold rings).
 
 128 x 128, the shape where the old RangeMark art had it (same share of the
 texture: sizes in the code still hold).
-Usage: python Media/make_range_art.py Textures [--reticle-only | --wave-only]"""
+  RangeArt_portraitring_<weight>, _portraitarc_<weight>  the target frame's
+                                      portrait ring, whole and a sixteenth of it
+Usage: python Media/make_range_art.py Textures [--reticle-only | --wave-only | --portrait-only]"""
 import os
 import sys
 
@@ -492,6 +494,35 @@ def ripple_icon():
     return (shrink(np.dstack((white, line * 0.25)), w, h), shrink(np.dstack((white, line)), w, h))
 
 
+# The target frame's portrait ring (2026-12-12): a line of light just inside the
+# portrait's edge, its radius 50 of 128, shown about 60 px wide. A whole ring
+# (the faint one it fills, and the glint), and one sixteenth of it, at the top,
+# turned in game to each of its 16 places; its ends fade into its neighbors',
+# so lit side by side they read as one line.
+PORTRAIT_WEIGHTS = {"thin": 1.7, "normal": 2.4, "bold": 3.4}  # the line's half width, px
+PORTRAIT_R, PORTRAIT_ARCS = 50, 16
+
+
+def portrait_ring(weight, arc=False):
+    px, py = grid(N, N)
+    x, y = px - N / 2, py - N / 2
+    show = 1.0
+    if arc:
+        half = np.pi / PORTRAIT_ARCS
+        soft = np.radians(2.5)
+        show = smooth((half + soft - np.abs(np.arctan2(x, -y))) / (2 * soft))
+    return out(light(np.abs(np.hypot(x, y) - PORTRAIT_R), PORTRAIT_WEIGHTS[weight], reach=2.4, show=show), N, N)
+
+
+def portraits():
+    for weight in PORTRAIT_WEIGHTS:
+        for name, arc in (("portraitring", False), ("portraitarc", True)):
+            r, c = portrait_ring(weight, arc)
+            save(r, f"RangeArt_{name}_{weight}_rim")
+            save(c, f"RangeArt_{name}_{weight}_core")
+    return 4 * len(PORTRAIT_WEIGHTS)
+
+
 def waves():
     for weight in WAVE_WEIGHTS:
         r, c = wave(weight)
@@ -508,7 +539,10 @@ def main():
     if len(sys.argv) > 2 and sys.argv[2] == "--wave-only":
         print(f"made {waves()} textures in {OUT}")
         return
-    count = waves()
+    if len(sys.argv) > 2 and sys.argv[2] == "--portrait-only":
+        print(f"made {portraits()} textures in {OUT}")
+        return
+    count = waves() + portraits()
     for weight in RETICLE_WEIGHTS:
         for name, (r, c) in (("reticlehook", reticle_hook(weight)), ("reticledot", reticle_dot(weight))):
             save(r, f"RangeArt_{name}_{weight}_rim")

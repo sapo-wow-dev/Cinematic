@@ -59,8 +59,9 @@ DEFAULTS.rangeVisionAlways = false
 -- (Self: the game's Self highlight, a row of its own since 2026-12-11, the
 -- user: "why isnt self highlight its own row?"; before, a tick on Under you,
 -- its spell, When and Show in Under you's.)
-local PLACES = { "You", "Self", "Plate", "Edge", "Camera", "Click" }
-local RANGED = { "You", "Self", "Plate", "Edge", "Camera" }
+-- (Frame: your target's frame, its portrait, 2026-12-12.)
+local PLACES = { "You", "Self", "Plate", "Frame", "Edge", "Camera", "Click" }
+local RANGED = { "You", "Self", "Plate", "Frame", "Edge", "Camera" }
 ns.RANGE_PLACES, ns.RANGE_RANGED_PLACES = PLACES, RANGED
 local PLACE_ROW, PLACE_BIT = {}, {}
 ns.RANGE_PLACE_ROW = PLACE_ROW

@@ -2445,6 +2445,17 @@ local function WatchRank(rank, frame)
 	end)
 end
 
+-- The shape a frame's portrait wears now ("game": the game's own), and for one of
+-- ours the frame its ring's on, how far that ring reaches past the portrait, and the
+-- ring's art (nil for a square). Range Vision draws inside it (Visions/RangeLooks.lua).
+function ns.UnitPortraitShape(frame)
+	local state = shapes[frame]
+	local shape = state and state.shape or "game"
+	if shape == "game" or shape == "none" then return shape end
+	if not state.holder then return "game" end
+	return shape, state.holder, state.grow or 0, ns.ThemePortraitRing(shape, state.wear)
+end
+
 -- (Each frame's ring worn its own way, in turn: player, target and the rest don't match.)
 local RING_WEARS, lastWear = 4, 0
 local function DressShape(frame, portrait, view, artOver)
@@ -2478,6 +2489,7 @@ local function DressShape(frame, portrait, view, artOver)
 	-- (A shape that'd cut the picture grows round it: ns.ThemePortraitFit.)
 	local wide = portrait:GetWidth()
 	local grow = Readable(wide) and wide * (ns.ThemePortraitFit(shape) - 1) / 2 or 0
+	state.shape, state.grow = shape, grow -- (ns.UnitPortraitShape)
 	-- (The arch's point is narrow and the game's picture sits to the left of its square:
 	-- a touch closer in, moved right and down, puts the face under the point.)
 	-- (The dragon kept round it, moved to it and sized with it.)

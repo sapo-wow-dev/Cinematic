@@ -55,6 +55,9 @@ for _, art in ipairs({ "ring", "diamond", "arrow", "circle" }) do
 	Add("beacon-" .. art .. "-live", "Beacon: " .. art .. " (live plate)", "rangeLookBeacon", { rangeLookBeaconArt = art })
 	VARIANTS[#VARIANTS].lift = "name"
 end
+-- (The target frame's, 2026-12-12: the small target frame on the stage.)
+Add("frame-fade", "Target frame: Faded portrait", "rangeLookFrameFade")
+Add("frame-ring", "Target frame: Portrait ring", "rangeLookFrameRing")
 Add("vignette", "Vignette", "rangeLookVignette")
 Add("letterbox", "Letterbox", "rangeLookLetterbox")
 for _, shape in ipairs({ "tracer", "bolt", "lightning" }) do
@@ -526,6 +529,7 @@ for _, variant in ipairs(VARIANTS) do
 						Tick(stage, DT)
 					end
 					TagRig(stage.rig) -- (pieces made on first use: the click's beams)
+					if stage.small then TagRig(stage.small.rig) end
 					local items = F.Dump(stage)
 					frames[#frames + 1] = { t = t, items = items }
 					if i % KEEP_EVERY == 0 then

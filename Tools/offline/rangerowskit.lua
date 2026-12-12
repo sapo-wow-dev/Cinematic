@@ -419,6 +419,64 @@ do
 	tick = 0.1
 	GetCameraZoom, CameraZoomOut, CameraZoomIn = zoomWas, outWas, inWas
 end
+-- The targetframe step: a target frame whose portrait keeps what's written on it.
+do
+	local wasFrame, wasClass = rawget(_G, "TargetFrame"), UnitClassification
+	local frame = CreateFrame("Frame", "TargetFrame", UIParent)
+	_G.TargetFrame = frame
+	UnitClassification = function() return "elite" end
+	frame.TargetFrameContainer = CreateFrame("Frame", nil, frame)
+	local p = frame.TargetFrameContainer:CreateTexture()
+	frame.TargetFrameContainer.Portrait = p
+	local c, gray, alpha = { 1, 1, 1 }, 0, 1
+	p.SetVertexColor = function(_, r, g, b) c = { r, g, b } end
+	p.GetVertexColor = function() return c[1], c[2], c[3], 1 end
+	p.SetDesaturation = function(_, v) gray = v end
+	p.GetDesaturation = function() return gray end
+	p.SetAlpha = function(_, a) alpha = a end
+	p.GetAlpha = function() return alpha end
+	p.GetWidth = function() return 58 end
+	p.GetParent = function() return frame.TargetFrameContainer end
+	local shapeOf = ns.UnitPortraitShape
+	ns.UnitPortraitShape = function()
+		local shape = ns.StyleOn("ufStyle") and ns.db.ufShape or "game"
+		if shape == "game" then return shape end
+		return shape, frame.TargetFrameContainer, 3, ns.ThemePortraitRing(shape, 1)
+	end
+	-- (A piece's alpha kept, as in the game: the stand-in always says 1.)
+	local M = wow.Methods
+	local setAlpha, getAlpha, ignoring = M.SetAlpha, M.GetAlpha, M.IsIgnoringParentAlpha
+	M.SetAlpha = function(self, a) rawset(self, "_kitAlpha", a) if setAlpha then setAlpha(self, a) end end
+	M.GetAlpha = function(self) return rawget(self, "_kitAlpha") or 1 end
+	M.IsIgnoringParentAlpha = function() return false end
+	tick = 0.02
+	local make, pumpedWas = CreateFrame, #pumped
+	CreateFrame = function(...)
+		local made = make(...)
+		pumped[#pumped + 1] = made
+		return made
+	end
+	ns.TestKitRun("rangehint targetframe")
+	Advance(80)
+	CreateFrame = make
+	for i = #pumped, pumpedWas + 1, -1 do pumped[i] = nil end
+	log = CinematicDB.rangeHintTestLog
+	local bad = {}
+	for _, line in ipairs(log or {}) do if line:find("verdict FAIL") then bad[#bad + 1] = line:match("verdict FAIL (.*)$") end end
+	Check("targetframe: DONE, every verdict", Has(log, "DONE: ") ~= nil and Has(log, "Lua error") == nil and #bad == 0
+		and Has(log, "hex portrait: the ring in it") ~= nil,
+		#bad > 0 and table.concat(bad, " | ") or Has(log, "Lua error") or Has(log, "DONE: ") or (log and log[#log]))
+	-- (q58b2's two left, on their own.)
+	ns.TestKitRun("rangehint targetfade")
+	Advance(30)
+	log = CinematicDB.rangeHintTestLog
+	Check("targetfade: DONE, every verdict", Has(log, "DONE: 2 pass, 0 fail") ~= nil and Has(log, "Lua error") == nil,
+		Has(log, "Lua error") or Has(log, "verdict FAIL") or Has(log, "DONE: "))
+	if os.getenv("KIT_LOG") then for _, line in ipairs(log or {}) do print("  log: " .. line) end end
+	tick = 0.1
+	M.SetAlpha, M.GetAlpha, M.IsIgnoringParentAlpha = setAlpha, getAlpha, ignoring
+	_G.TargetFrame, UnitClassification, ns.UnitPortraitShape = wasFrame, wasClass, shapeOf
+end
 -- The pressmacros step, hands off: one macro button, two forms' attacks in it.
 do
 	local info, action, spellInfo = GetMacroInfo, GetActionInfo, C_Spell.GetSpellInfo

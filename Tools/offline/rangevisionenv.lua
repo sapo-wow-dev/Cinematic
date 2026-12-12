@@ -360,6 +360,7 @@ function env.Only(...)
 	local db = ns.db
 	db.rangeLookYou, db.rangeLookPlate, db.rangeLookEdge, db.rangeLookCamera = "none", "none", "none", "none"
 	db.rangeLookClick, db.rangeLookClickRing, db.rangeLookSelfHighlight = "none", false, false
+	db.rangeLookFrame = "none"
 	for _, name in ipairs({ ... }) do
 		local look, shape = name:match("^([^:]+):?(.*)$")
 		ns.RangeLookSet(look, true, shape ~= "" and shape or nil)

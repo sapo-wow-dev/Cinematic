@@ -357,7 +357,7 @@ for _, place in ipairs(ns.RANGE_PLACES) do
 	if ns.RANGE_PLACE_ROW[place] ~= key or ns.CINE_SHOW_SETTING[key] ~= "rangePlaceAlways" .. place
 		or ns.DEFAULTS["rangePlaceAlways" .. place] ~= true then rowsOk = false end
 end
-Check(#ns.RANGE_PLACES == 6 and ns.RANGE_PLACE_ROW.Self == "range:self" and rowsOk,
+Check(#ns.RANGE_PLACES == 7 and ns.RANGE_PLACE_ROW.Self == "range:self" and rowsOk,
 	"a Show in row per place (Self highlight's too), Always ticked to start with")
 Check(ns.PageSwitchOf and ns.PageSwitchOf("handleRangeHint") == "visionsAll", "its switch under Enable Visions ("
 	.. tostring(ns.PageSwitchOf and ns.PageSwitchOf("handleRangeHint")) .. ")")

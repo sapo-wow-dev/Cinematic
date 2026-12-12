@@ -220,6 +220,21 @@ local LOOKS = {
 			R.Switch("rangeLookBeaconLand", L["Lands"], { tip = L["It drops onto the nameplate and fades as you come into range."] }),
 			Fade("Beacon")),
 	} },
+	-- (The target frame's two, 2026-12-12, from the mockups the user picked.)
+	{ "FrameFade", L["Faded portrait"], "rangeLookFrameFade", {
+		Group("Look",
+			R.Slider("rangeLookFrameFadeGray", L["Gray"], 0, 100, 5, "%", { scale = 100,
+				tip = L["How much of the portrait's color goes while out of range."] }),
+			R.Slider("rangeLookFrameFadeDim", L["Darker"], 0, 90, 5, "%", { scale = 100,
+				tip = L["How much darker the portrait gets while out of range."] })),
+		R.Group("Motion", Fade("FrameFade", L["How long it takes to fade and come back."])),
+	} },
+	{ "FrameRing", L["Portrait ring"], "rangeLookFrameRing", {
+		Group("Look", Common("FrameRing"),
+			R.Choice("rangeLookFrameRingLine", L["Line"], RING_LINES, { tip = L["How thick its ring is."] }),
+			R.Switch("rangeLookFrameRingGlint", L["Flash as it closes"], { tip = L["It flashes once as you come into range."] })),
+		R.Group("Motion", Fade("FrameRing")),
+	} },
 	-- (Vignette, 2026-12-05: Screen edge's one look with the letterbox, the
 	-- user: Warm edge, Focus pull, Top edge and One edge flash "all look bad".)
 	{ "Vignette", L["Vignette"], "rangeLookVignette", {
@@ -270,9 +285,11 @@ end
 -- indicator for what category these are"), tabs in Range Vision's order.
 -- Made once, when the page is first opened.
 -- (The tabs' own names, Options.lua's lookTabs: one name each.)
-local TAB_NAMES = { L["Under you"], L["Nameplate"], L["Screen edge"], L["Camera"], L["Click"], L["Self highlight"] }
--- (Range Vision's rows' order: Self highlight's row, tab 6, under Under you's.)
-local TAB_ORDER = { 1, 6, 2, 3, 4, 5 }
+local TAB_NAMES = { L["Under you"], L["Nameplate"], L["Screen edge"], L["Camera"], L["Click"], L["Self highlight"],
+	L["Target frame"] }
+-- (Range Vision's rows' order: Self highlight's row, tab 6, under Under you's;
+-- Target frame's, tab 7, under Nameplate's.)
+local TAB_ORDER = { 1, 6, 2, 7, 3, 4, 5 }
 function ns.RangeLookPickList()
 	-- (The Mark: gone from Under you 2026-12-05; the spell icon keeps the mark's editor.)
 	local byTab = { { { value = "spell", text = L["Spell icon"] } } }

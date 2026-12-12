@@ -226,3 +226,48 @@ The step's verdict only counted moves: keepzoom checks their way and the return.
 
 Result q451a: 3 pass, 0 fail, no errors. Settled on Forever; not run on retail
 (offline passes there).
+
+## Target frame (targetframe, Forever)
+
+The user, 2026-12-12: "maybe we could add some stuff to the target frame itself
+too"; picked from mockups: a row after Nameplate with Faded portrait and
+Portrait ring. Read first: the portrait is 58 px, the game writes its vertex
+color (half gray when someone else tapped it) and alpha, never its gray.
+Offline: rangeframe.lua (put back in every state, each Style shape, made out of
+fights, no garbage), rangerowskit.lua (this step dry-run), Range lab (both
+looks moving), Menu Lab (the row, its popups, Show in).
+
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| T1 | Gray and darker on the real portrait, then exactly what the game had? | forever | | |
+| T2 | The ring just inside the game's gold, under the level and the dragon, joints unseen? | forever | | |
+| T3 | Thirds full by step, closes with its glint, gone? | forever | | |
+| T4 | Inside a round and a hex Style portrait? | forever | | |
+| T5 | In CineMode, in step with the target frame? | forever | | |
+| T6 | The menu: the row, its three looks with their pictures, the preview's frame? | forever | | |
+
+Offline only: a friend, a corpse or no target put back at once; a fight's own
+first time (made after it); a tapped mob's half gray kept.
+
+Result q58b2 (an elite, its dragon up): 12 pass, 1 fail, no errors, all 9 shots
+opened. T2 to T5 yes: the ring inside the gold, under the dragon and the level,
+no joints seen, thirds by step, closed with its glint, gone; inside a round and
+a hex portrait; in CineMode with the frame. T6 yes but the Portrait ring
+button's picture: its ring drawn for a 58 px portrait on a 30 px one (a new
+region answers 0 wide till it's laid out). Fixed: previews give their size.
+T1 not settled, the step's fault: it refreshed only the drawing, so the row
+just switched on was never asked its range (the log: no "Frame shown" till the
+next change; the bench does the same). The menu refreshes both. Waste: yes.
+
+### Run 2 (targetfade, Forever)
+
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| T1 | Gray and darker on the real portrait, then exactly what the game had? | forever | | |
+| T7 | The Portrait ring button's ring inside its portrait? | forever | | |
+
+Result q8353: 2 pass, 0 fail, all 3 shots opened. T1 yes (color 0.55, gray 1,
+then exactly 1 and 0 again). T7 yes. Its 2 errors (Profiler.lua:377) are the
+reload's: Effects.lua failed to load, another file's edit; claimed there.
+Settled on Forever. Not seen in game: retail, a mob someone else tapped, a
+square portrait, the ring first due in a fight (all offline).

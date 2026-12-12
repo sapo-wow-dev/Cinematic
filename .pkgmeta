@@ -69,6 +69,18 @@ ignore:
   - Textures/RangeArt_double_thin_rim.tga
   - Textures/RangeArt_pill_core.tga
   - Textures/RangeArt_pill_rim.tga
+  - Textures/RangeArt_portraitarc_bold_core.tga
+  - Textures/RangeArt_portraitarc_bold_rim.tga
+  - Textures/RangeArt_portraitarc_normal_core.tga
+  - Textures/RangeArt_portraitarc_normal_rim.tga
+  - Textures/RangeArt_portraitarc_thin_core.tga
+  - Textures/RangeArt_portraitarc_thin_rim.tga
+  - Textures/RangeArt_portraitring_bold_core.tga
+  - Textures/RangeArt_portraitring_bold_rim.tga
+  - Textures/RangeArt_portraitring_normal_core.tga
+  - Textures/RangeArt_portraitring_normal_rim.tga
+  - Textures/RangeArt_portraitring_thin_core.tga
+  - Textures/RangeArt_portraitring_thin_rim.tga
   - Textures/RangeArt_ring_bold_core.tga
   - Textures/RangeArt_ring_bold_rim.tga
   - Textures/RangeArt_ring_glow.tga

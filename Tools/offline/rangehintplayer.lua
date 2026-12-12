@@ -73,7 +73,9 @@ for _, shape in ipairs({ "chevron", "double", "dot", "ring", "bracket", "arrow" 
 	for _, weight in ipairs({ "thin", "normal", "bold" }) do pieces[#pieces + 1] = shape .. "_" .. weight end
 	Need(("Textures/RangeArt_%s_glow.tga"):format(shape))
 end
-for _, weight in ipairs({ "thin", "normal", "bold" }) do pieces[#pieces + 1] = "corner_" .. weight end
+for _, weight in ipairs({ "thin", "normal", "bold" }) do
+	for _, piece in ipairs({ "corner_", "portraitring_", "portraitarc_" }) do pieces[#pieces + 1] = piece .. weight end
+end
 for _, piece in ipairs(pieces) do
 	Need(("Textures/RangeArt_%s_core.tga"):format(piece))
 	Need(("Textures/RangeArt_%s_rim.tga"):format(piece))

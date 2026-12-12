@@ -99,3 +99,12 @@ Left:
   target), migrations (old keys to new). Every existing Range check kept green.
 - In game (once on main): one Dev/RangeHintTest.lua step: two places, two
   spells, a fake answer each, read both places' looks.
+
+## Target frame row (2026-12-12, the user's OK on mockups)
+
+Place "Frame" (tab 7), after Nameplate. rangeLookFrame: none, fade (Faded
+portrait), portraitring (Portrait ring, inside the portrait's edge). No spell
+badge on it. Drawn in RangeLooks.lua (YouArt.LiveFrame, DrawFrame), Style's
+portrait shapes asked through ns.UnitPortraitShape, art from
+Media/make_range_art.py --portrait-only. Tests: Tools/offline/rangeframe.lua,
+/cine debug rangehint targetframe.

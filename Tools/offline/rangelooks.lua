@@ -2083,7 +2083,9 @@ do
 	local count = 0
 	for _ in pairs(rows) do count = count + 1 end
 	-- (Self highlight its own row since 2026-12-11, under Under you.)
-	Check(count == 6 and #places == 6 and places[2] == "Self", ("a row per place (%d), Self highlight second"):format(count))
+	-- (Target frame, 2026-12-12, after Nameplate.)
+	Check(count == 7 and #places == 7 and places[2] == "Self" and places[3] == "Plate" and places[4] == "Frame",
+		("a row per place (%d), Self highlight second, Target frame after Nameplate"):format(count))
 	Check(ns.rangeLookTabs == nil, "no look tabs any more")
 	local function Names(list)
 		local names = {}
@@ -2091,7 +2093,7 @@ do
 		return table.concat(names, ", ")
 	end
 	local rangeOk = true
-	for _, place in ipairs({ "You", "Self", "Plate", "Edge", "Camera", "Click" }) do
+	for _, place in ipairs({ "You", "Self", "Plate", "Frame", "Edge", "Camera", "Click" }) do
 		local row = rows[place] or {}
 		if not (row.look and row.range and row.when) then rangeOk = false end
 	end
@@ -2104,6 +2106,8 @@ do
 	got = Names(rows.Plate and rows.Plate.look)
 	Check(got:find("Arrows, Arrows: Pointers", 1, true) ~= nil and got:find("Beacon: Diamond", 1, true) ~= nil,
 		"Nameplate's list: Pointers and the beacon's marks in it, none hid on Style (" .. got .. ")")
+	got = Names(rows.Frame and rows.Frame.look)
+	Check(got == "None, Faded portrait, Portrait ring", "Target frame's list: None, Faded portrait, Portrait ring (" .. got .. ")")
 	got = Names(rows.Edge and rows.Edge.look)
 	Check(got == "None, Vignette, Letterbox squeeze", "Screen edge's list: None, Vignette, Letterbox squeeze (" .. got .. ")")
 	Check(Names(rows.Click and rows.Click.look) == "None, Ring, Tracer, Bolt, Lightning", "Click's list: None, Ring, Tracer, Bolt, Lightning")
@@ -2323,7 +2327,7 @@ do
 	ns.db.handleRangeHint = true
 	local PICK = { { "rangeLookYou", "trail:dots" }, { "rangeLookYou", "ripple" }, { "rangeLookPlate", "brackets" },
 		{ "rangeLookEdge", "vignette" }, { "rangeLookCamera", "lean" }, { "rangeLookClick", "lightning" },
-		{ "rangeLookClick", "ring" } } -- (Self highlight: no palette since its own row, its parts its list)
+		{ "rangeLookClick", "ring" }, { "rangeLookFrame", "fade" }, { "rangeLookFrame", "portraitring" } } -- (Self highlight: no palette since its own row, its parts its list)
 	for _, each in ipairs(PICK) do
 		ns.db[each[1]] = each[2]
 		if ns.RefreshOptions then ns.RefreshOptions() end

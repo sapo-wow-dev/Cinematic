@@ -663,7 +663,7 @@ local function RangePopups(entry)
 	-- lowest's against the page's bottom too, are drawn, 2026-12-12.)
 	local keysWas = {}
 	for key, look in pairs({ rangeLookPlate = "brackets", rangeLookEdge = "vignette", rangeLookCamera = "breathe",
-		rangeLookSelfHighlight = true }) do
+		rangeLookFrame = "fade", rangeLookSelfHighlight = true }) do
 		keysWas[key] = db[key]
 		db[key] = look
 	end
@@ -764,7 +764,7 @@ local function RangePopups(entry)
 		end
 	end
 	db.rangeLookClick = clickWas
-	for _, key in ipairs({ "rangeLookPlate", "rangeLookEdge", "rangeLookCamera", "rangeLookSelfHighlight" }) do db[key] = keysWas[key] end
+	for _, key in ipairs({ "rangeLookPlate", "rangeLookFrame", "rangeLookEdge", "rangeLookCamera", "rangeLookSelfHighlight" }) do db[key] = keysWas[key] end
 	if ns.RefreshOptions then pcall(ns.RefreshOptions) end
 	Flush(panel, SETTLE)
 end
