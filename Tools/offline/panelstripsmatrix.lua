@@ -39,6 +39,12 @@ local function Install(wow)
 		NewTimer = function() return { Cancel = function() end } end,
 	}
 	ContainerFrameCombinedBags = wow.CreateFrame("Frame", "ContainerFrameCombinedBags", UIParent)
+	-- (Two frames, as in the game: left to the stand-in they were one and the same,
+	-- so the loot window passed for the rolls, which drag with Roll Vision on.)
+	LootFrame = wow.CreateFrame("Frame", "LootFrame", UIParent)
+	GroupLootContainer = wow.CreateFrame("Frame", "GroupLootContainer", UIParent)
+	-- (Quality of Life loaded: left out by default, no strip was ever made.)
+	CinematicDB = { loadQoL = true }
 	-- luacheck: pop
 end
 local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", Install)
