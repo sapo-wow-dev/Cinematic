@@ -177,6 +177,18 @@ ns.COMBAT_SOUNDS = {
 	{ 134017, "Nazjatar Raid Nazjatar Eel Glowing Stinger...", "Impacts and stingers", 5, 0.8 },
 	{ 338265, "UI Garrison Command Table Mission Success...", "Impacts and stingers", 2.1, 0.8 },
 	{ 192196, "OVI Zap Stinger 01", "Impacts and stingers", 3, 0.8 },
+	-- (Pairs, one up and one down, for Range Vision's Sound row: the game's
+	-- SOUNDKIT names for them, ours here. Their lengths: the game's own end of
+	-- each, Forever, q6433, 2026-12-12; the first four ended in 0.15 s, listed
+	-- at 0.5 so the fade, just before the end, never cuts into them.)
+	{ 206593, "Soft chime in", "Alerts", 0.5, 0.7 },
+	{ 206823, "Soft chime out", "Alerts", 0.5, 0.7 },
+	{ 856, "Click on", "Alerts", 0.5, 0.7 },
+	{ 857, "Click off", "Alerts", 0.5, 0.7 },
+	{ 5274, "Auction bell in", "Alerts", 2.3, 0.7 },
+	{ 5275, "Auction bell out", "Alerts", 3.7, 0.7 },
+	{ 218229, "Latch closed", "Alerts", 3.6, 0.7 },
+	{ 218517, "Latch open", "Alerts", 1, 0.7 },
 	{ 12891, "Alert Achievement Gained", "Alerts", 5.2, 0.7 },
 	{ 5762, "Gnome Alert Bot Aggro", "Alerts", 1.5, 0.7 },
 	{ 155185, "Bastion Centurion Praetor Alert", "Alerts", 2.1, 0.7 },

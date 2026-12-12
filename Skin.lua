@@ -328,6 +328,10 @@ local function DockSpot(key)
 end
 function ns.DockBeside(frame, key)
 	local home = { frame:GetPoint(1) }
+	-- (A window just made is already shown: its first Show said nothing, so the
+	-- Sounds panel, Backups and a camera script's Share opened mid-screen the
+	-- first time, over the settings, their Pop out button blank. q2c8c, 2026-12-12.)
+	frame:Hide()
 	local dock = ns.PanelButton(frame)
 	dock:SetSize(70, 20)
 	dock:SetPoint("TOPRIGHT", -30, -6)
