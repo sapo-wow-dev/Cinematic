@@ -395,9 +395,10 @@ local function DoneLook()
 	if not ns.Setting("cardQuestDoneCenter") then return nil end
 	if not doneLook then
 		local own = ns.CardLook("questProgress")
-		-- (The middle only from the Ticker's left end, Quest progress's own:
-		-- an Align picked on the Cards page, right or center, stays. Checkup
-		-- 2026-12-10, card 2026-12-10-quest-done-card.md.)
+		-- (The middle only from the Ticker's left end, as it comes: an Align
+		-- picked on the Cards page stays, right or center (checkup 2026-12-10,
+		-- card 2026-12-10-quest-done-card.md) and left too (a player,
+		-- 2026-12-11: 2026-12-11-quest-done-left.md).)
 		doneLook = setmetatable({}, { __index = function(_, key)
 			if key == "combatBarScale" or key == "combatSize" then
 				local value = own[key]
@@ -405,7 +406,7 @@ local function DoneLook()
 			end
 			if key == "combatAlign" then
 				local align = own.combatAlign
-				return align == "left" and "center" or align
+				return align == "left" and not ns.CardPicked("questProgress", "Align") and "center" or align
 			end
 			return own[key]
 		end })

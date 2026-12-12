@@ -477,6 +477,18 @@ function ns.CardValue(id, field)
 	return Resolve(ns.StyleLook("cards"), id, field)
 end
 
+-- Whether an event's card shows a setting you picked, its own or its card
+-- type's, not the one it comes with (Style off: none does).
+function ns.CardPicked(id, field)
+	local source = ns.StyleLook("cards")
+	local event = not ns.CardPartOff(id, "style") and BY_ID[id] or nil
+	while event do
+		if ns.CardIsOwn(event.id, field, source) then return true end
+		event = BY_ID[event.parent]
+	end
+	return ns.CardStyleIsOwn(ns.CardBase(id, source), field, source)
+end
+
 -- A look setting as saved, for the options' controls (General's "general"
 -- kept).
 function ns.CardRaw(id, field)
