@@ -543,8 +543,8 @@ local function CloseButton(parent, onClick)
 end
 
 -- Beside the top panel's x: Detach (its own window, dragged anywhere:
--- Popup location Separate) or Dock (back beside the game's roll frames,
--- Right). The Style preview's dock / undock line icons (Textures/
+-- Popup location Separate) or Dock (back by the game's roll frames, the
+-- Popup location from before). The Style preview's dock / undock line icons (Textures/
 -- PreviewIcons, cells 2 and 7), grey like the x, white on hover. The user,
 -- 2026-12-11. Made once per panel; does nothing till clicked.
 local ICONS = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\PreviewIcons"
@@ -1159,7 +1159,8 @@ Layout = function()
 			-- (The dock button on the top panel only; its item name kept clear of
 			-- it. Set only as it changes: Layout runs ten times a second in a roll.)
 			if card.dock then
-				local top, docked = i == 1, RollPlace() ~= "separate"
+				-- (Not in the welcome window's demo: it changes a real setting.)
+				local top, docked = i == 1 and not ns.rollDemoSpot, RollPlace() ~= "separate"
 				if card.dockTop ~= top then
 					card.dockTop = top
 					card.dock:SetShown(top)
@@ -1369,13 +1370,19 @@ end
 
 -- The top panel's dock button (DockButton): docked (Down, Right, Left) ->
 -- Separate, kept where it is now (rollSpot, as a drop saves it) so it can be
--- dragged from there; Separate -> Right, beside the game's roll frames again.
--- Per click.
+-- dragged from there; Separate -> the place before that (rollDockPlace; the
+-- user, 2026-12-11), Right if none's known. Not in the welcome window's demo
+-- (no button there either). Per click. Card Tools/audits/2026-12-11-roll-dock-back.md.
+DEFAULTS.rollDockPlace = "right" -- while detached: where Dock goes back to
 function ns.RollDockToggle()
-	if not (ns.db and window) then return end
-	if RollPlace() == "separate" then
-		ns.db.rollPlace = "right"
+	if not (ns.db and window) or ns.rollDemoSpot then return end
+	local place = RollPlace()
+	if place == "separate" then
+		local back = ns.db.rollDockPlace
+		ns.db.rollPlace = (back == "down" or back == "left") and back or "right"
+		ns.db.rollDockPlace = DEFAULTS.rollDockPlace -- (done with: nothing left changed)
 	else
+		ns.db.rollDockPlace = place
 		local left, top = Number(window:GetLeft()), Number(window:GetTop())
 		if left and top and ns.SpotShares then
 			ns.db.rollSpot = ns.SpotShares(window, left, top, window:GetWidth(), window:GetHeight())
@@ -1386,6 +1393,7 @@ function ns.RollDockToggle()
 	window.placedX = nil
 	Place()
 	Layout()
+	if ns.RefreshOptions then ns.RefreshOptions() end -- (Popup location on an open page)
 	-- (The tooltip under the mouse says the new state.)
 	local dock = cards[1] and cards[1].dock
 	if dock and dock:IsMouseOver() and dock:GetScript("OnEnter") then dock:GetScript("OnEnter")(dock) end
