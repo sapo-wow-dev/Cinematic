@@ -81,6 +81,14 @@ sys.path.insert(0, os.path.join(ROOT, "Tools"))
 HOME = os.path.expanduser("~")
 # Offline tests of one fixed bug each, PASS/FAIL per check (any FAIL line fails it).
 OFFLINE_TESTS = [
+    ("Reset page: Range Vision's looks, ranges and whens go back, forever",
+     "Tools/offline/rangeresetmatrix.lua", "forever"),
+    ("Reset page: every page resets its own Show in ticks, never another's, forever",
+     "Tools/offline/showlistresetmatrix.lua", "forever"),
+    ("Reset page: Range Vision's looks, ranges and whens go back, retail",
+     "Tools/offline/rangeresetmatrix.lua", "retail"),
+    ("Reset page: every page resets its own Show in ticks, never another's, retail",
+     "Tools/offline/showlistresetmatrix.lua", "retail"),
     ("cards: the in-game step for a card taking only its own line passes on the stand-in",
      "Tools/offline/cardlinestep.lua"),
     ("cards: a card takes only its own line off the game's, never shown twice, forever",

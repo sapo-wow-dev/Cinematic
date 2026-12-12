@@ -66,9 +66,14 @@ end
 -- its section, or false).
 local pageRows = {}
 local function RecordRow(parent, key, row, section)
+	-- (A folder tab's rows count as its page's, as RecordKey's settings do: kept
+	-- under the tab, Reset page found the list but none of its rows and put the
+	-- whole list back, every page's ticks, 2026-12-12.)
+	section = section or SectionOf(parent)
+	parent = parent and parent.recordAs or parent
 	pageRows[parent] = pageRows[parent] or {}
 	pageRows[parent][key] = pageRows[parent][key] or {}
-	if not pageRows[parent][key][row] then pageRows[parent][key][row] = section or SectionOf(parent) end
+	if not pageRows[parent][key][row] then pageRows[parent][key][row] = section end
 end
 -- Every page's settings by the page's name (as registered): { keys = key ->
 -- section, rows = list -> row -> section, sections = { section... } }, a
@@ -1693,7 +1698,8 @@ local function ResetPage(content, only)
 			end
 		elseif type(db[key]) == "table" and default == nil then
 			for k in pairs(db[key]) do
-				if not rows or rows[k] then
+				-- (false: a row above the page's first heading, its own still.)
+				if not rows or rows[k] ~= nil then
 					db[key][k] = nil
 				end
 			end
@@ -20360,6 +20366,7 @@ function PageMakers.CreateRangeHintPanel()
 		if ns.RangeHintRefresh then ns.RangeHintRefresh() end
 		if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
 	end
+	resetHooks[content] = Woken -- (Reset page: the looks as the settings now say, at once)
 	local handleCheck = PageSwitch(content, "handleRangeHint", L["Enable Page"],
 		L["Turns Range Vision on or off."], subtitle, Woken)
 
@@ -20965,7 +20972,17 @@ function PageMakers.CreateRangeHintPanel()
 			tex:SetVertexColor(1, 1, 1)
 		end
 		local LOOK_TIP = L["Click to see every look."]
+		-- (For Reset page: the pickers write their settings themselves, so the page
+		-- didn't know them and Reset did nothing, the user 2026-12-12. The
+		-- spells: this character's class's, the ones shown here.)
+		for _, art in pairs(ARTS) do RecordKey(content, art[1]) end
 		for _, place in ipairs(PLACES) do
+			RecordKey(content, CHOICE_OF[place].key)
+			RecordKey(content, ns.RangeHintSpellKey(place))
+			RecordKey(content, "rangePlaceWhen" .. place)
+			if place == "Self" then
+				for _, part in ipairs(SELF_PARTS) do RecordKey(content, SELF_KEY .. part) end
+			end
 			local look = Picker(place, "look", LOOK_X, LOOK_W, CHOICE_TIPS[place] .. "\n" .. LOOK_TIP)
 			look.rangeLookChoice = CHOICE_OF[place].key -- (the kit test: the list it picks from)
 			look.rangeLookItems = LOOK_LISTS[place]
