@@ -22,6 +22,11 @@
 --   8 back    the fix (UnitStyle.lua PutBackNumber): no mouse, the round portrait on and
 --             off, then Slate's sleek bar on and off, twice over: the numbers still have
 --             a place (PASS/FAIL) and are drawn (shots)
+--   9 rows    one ask, a target: Neon's petal portrait on, the bars' heights read as you
+--             target and for 3 s after (does the game keep them secret?), the name and
+--             bars level with the portrait on your frame and the target's (PASS/FAIL),
+--             a shot of each; then the Why window's Personal resource bar row is on
+--             screen while the bar is (PASS/FAIL), a shot
 -- Into CinematicDB.barNumbersTestLog. Dev copy only.
 local _, ns = ...
 
@@ -82,6 +87,7 @@ ns.TestKit.Define({
 	gamepad = false,
 	putBack = function(extra)
 		if extra.statusText then SetCVar("statusText", extra.statusText) end
+		if extra.showSelf then SetCVar("nameplateShowSelf", extra.showSelf) end
 		if extra.cine ~= nil and (ns.IsCineModeOn() and true or false) ~= extra.cine then _G.Cinematic_ToggleCineMode() end
 		C_Timer.After(0, function() ns.RefreshUnitStyle() ns.ApplyUnitFrameParts() end)
 		return "Status Text " .. tostring(extra.statusText) .. ", CineMode " .. tostring(extra.cine)
@@ -320,6 +326,74 @@ ns.TestKit.Define({
 			r:Sleep(1)
 			r:Verdict(Placed("Unit Frame Style off"), "Unit Frame Style off: every number has a place")
 			r:Shot("Unit Frame Style off", { behind = _G.PlayerFrame })
+		end },
+		{ key = "rows", proven = "run qa444 (2026-12-12, Forever 71346): 3 PASS, level in both shots", title = "name and bars level with the portrait", run = function(r)
+			if InCombatLockdown() then return r:Abort("in a fight: out of one first") end
+			local Shown = ns.TestKit.Shown
+			r:Keep("cine", ns.IsCineModeOn() and true or false)
+			if ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
+			if GetCVar("nameplateShowSelf") ~= nil then
+				r:Keep("showSelf", GetCVar("nameplateShowSelf"))
+				SetCVar("nameplateShowSelf", "1")
+			end
+			r:Set("styleGeneral", true)
+			r:Set("ufStyle", true)
+			r:Set("styleTheme", "neon")
+			r:Set("ufShape", "petal")
+			ns.RefreshUnitStyle()
+			local function Bars(frame) return frame.healthbar, frame.manabar end
+			-- (Heights as the game gives them: "secret" is what put the rows too low.)
+			local function Heights(frame)
+				local health, power = Bars(frame)
+				return ("health %s, power %s (shown %s)"):format(health and Shown(health:GetHeight()) or "none",
+					power and Shown(power:GetHeight()) or "none", power and Shown(power:IsShown()) or "-")
+			end
+			-- (16 and the gap of 2 over the health bar is the name's strip: the rows' top.)
+			local function Level(frame, label)
+				local health, power = Bars(frame)
+				local portrait = frame.portrait
+				if not (health and portrait) then return r:Fail(label .. ": no health bar or portrait") end
+				local low = power and Plain(power:IsShown()) and power or health
+				local _, middle = portrait:GetCenter()
+				local top, bottom = Plain(health:GetTop()), Plain(low:GetBottom())
+				middle = Plain(middle)
+				r:Log(("%s: %s, rows %s to %s, portrait's middle %s"):format(label, Heights(frame), Shown(health:GetTop()),
+					Shown(low:GetBottom()), tostring(middle)))
+				if not (top and bottom and middle) then return r:Log(label .. ": a place is secret: the shot decides") end
+				local off = (top + 18 + bottom) / 2 - middle
+				r:Verdict(math.abs(off) <= 1.5, ("%s: the name and bars are level with the portrait (off by %.1f)"):format(label, off))
+			end
+			r:WaitFor("Target anyone near you, then hands off", { check = function() return Plain(UnitExists("target")) == true end })
+			r:Prompt("Hands off till DONE", nil, nil, nil, true)
+			local seen
+			for n = 0, 30 do
+				local now = Heights(_G.TargetFrame)
+				if now ~= seen then
+					seen = now
+					r:Log(("target, %.1f s after: %s"):format(n / 10, now))
+				end
+				r:Sleep(0.1)
+			end
+			for label, frame in pairs({ ["your frame"] = _G.PlayerFrame, ["the target's frame"] = _G.TargetFrame }) do
+				if Plain(frame:IsVisible()) ~= true then
+					r:Skip(label .. " isn't up")
+				else
+					Level(frame, label)
+					r:Shot(label, { behind = frame })
+				end
+			end
+			local display = _G.PersonalResourceDisplayFrame
+			local power = display and display.PowerBar
+			local drawn = power and Plain(power:IsVisible())
+			local _, first = ns.why.RowEntries()
+			local row = first.prdpower
+			local place = ns.Pack(ns.PersonalPowerPlace())
+			r:Log(("personal resource bar: drawn %s, row %s, place %s %s %s %s %s"):format(tostring(drawn),
+				row and tostring(row.onScreen) or "none", tostring(place[1]), tostring(place[2]), tostring(place[3]),
+				tostring(place[4]), tostring(place[5])))
+			if not drawn then return r:Skip("the personal resource bar isn't up here") end
+			r:Verdict(row and row.onScreen == true, "Why window: the Personal resource bar's row is on screen, as the bar is")
+			r:Shot("personal resource bar", { behind = display })
 		end },
 	},
 })

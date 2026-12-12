@@ -224,6 +224,19 @@ local function Readable(value)
 	return value ~= nil and not (issecretvalue and issecretvalue(value))
 end
 
+-- A bar's height, or the last one read while the game keeps it secret (WoW Forever can,
+-- out of fights too), nil when it was never read.
+local BarTall
+do
+	local last = setmetatable({}, { __mode = "k" })
+	function BarTall(bar)
+		local tall = bar:GetHeight()
+		if not Readable(tall) then return last[bar] end
+		last[bar] = tall
+		return tall
+	end
+end
+
 -- A unit's color: a player's class, else its reaction to you (nil: unknown,
 -- or secret in a fight).
 local function UnitColor(unit)
@@ -1401,11 +1414,11 @@ end
 -- Its place: on top of the health bar, as wide as its line.
 local NAME_ROW, NAME_ROW_SMALL = 16, 13
 local function PlacePlate(plate, health)
-	local tall = health:GetHeight()
+	local tall = BarTall(health)
 	plate:ClearAllPoints()
 	plate:SetPoint("BOTTOMLEFT", health, "TOPLEFT", 0, BAR_GAP)
 	plate:SetPoint("BOTTOMRIGHT", health, "TOPRIGHT", 0, BAR_GAP)
-	plate:SetHeight(Readable(tall) and tall < 9 and NAME_ROW_SMALL or NAME_ROW)
+	plate:SetHeight(tall and tall < 9 and NAME_ROW_SMALL or NAME_ROW)
 end
 
 -- A slab (ns.ThemeLayout): the name on the health bar and the value at its right.
@@ -1957,17 +1970,21 @@ function FitBars(frame, bars, portrait, shape, on, name)
 	end
 	for _, bar in ipairs(bars) do StripMasks(state, bar) end
 	-- (The rows' middle on the portrait's, with the rows there are now: a target with no
-	-- mana has one fewer, and the name's strip sits above where the game's rows began.)
+	-- mana has one fewer, and the name's strip sits above where the game's rows began.
+	-- A height never read: left at the game's own spot. Counted as none, the rows sat up
+	-- to 16 too low, a player's target, 2026-11-23.)
 	local y = state.y
-	if state.middle then
-		local tall = health:GetHeight()
-		local row = (Readable(tall) and tall < 9 and NAME_ROW_SMALL or NAME_ROW) + BAR_GAP
-		local rows = row + (Readable(tall) and tall or 0)
+	local tall = state.middle and BarTall(health)
+	if tall then
+		local row = (tall < 9 and NAME_ROW_SMALL or NAME_ROW) + BAR_GAP
+		local rows = row + tall
 		for i = 2, #bars do
-			local height = bars[i]:GetHeight()
-			if ns.Flag(bars[i]:IsShown()) and Readable(height) then rows = rows + BAR_GAP + height end
+			if ns.Flag(bars[i]:IsShown()) then
+				local height = BarTall(bars[i])
+				rows = rows and height and rows + BAR_GAP + height
+			end
 		end
-		y = state.middle + rows / 2 - row
+		if rows then y = state.middle + rows / 2 - row end
 	end
 	health:ClearAllPoints()
 	health:SetPoint("TOPLEFT", frame, "TOPLEFT", state.x, y)

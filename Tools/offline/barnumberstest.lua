@@ -86,4 +86,20 @@ Run("the shape taken off part by part", false, "0 pass, 0 fail, 0 skip", " 7")
 Run("the numbers kept", false, "7 pass, 0 fail, 0 skip", " 8")
 loses = true
 Run("the numbers lost as the shape comes off", false, "1 pass, 6 fail, 0 skip", " 8")
+loses = false
+-- (Step 9: rows from 20 down to 0 with the strip of 18 over them, middle 19; the bar drawn.)
+local middle, rowUp, frame = 19, true, _G.PlayerFrame
+frame.portrait = { GetCenter = function() return 0, middle end }
+frame.IsVisible = function() return true end
+bar.GetHeight = function() return 20 end
+_G.TargetFrame = frame
+UnitExists = function() return hovered end
+local drawn = { IsVisible = function() return true end }
+_G.PersonalResourceDisplayFrame = CreateFrame("Frame", nil, UIParent)
+_G.PersonalResourceDisplayFrame.PowerBar = drawn
+ns.PersonalPowerPlace = function() return rowUp, 1, 2, 3, 4 end
+ns.why.RowEntries = function() return {}, { prdpower = { onScreen = rowUp } } end
+Run("rows level, the Why row on screen", false, "3 pass, 0 fail, 0 skip", " 9")
+middle, rowUp = 35, false
+Run("rows 16 low, the Why row off screen", false, "0 pass, 3 fail, 0 skip", " 9")
 -- luacheck: pop
