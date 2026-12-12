@@ -20633,9 +20633,9 @@ function PageMakers.CreateRangeHintPanel()
 		local ICON = "Interface\\Icons\\"
 		-- (ours: its name, then the part of its texture that holds the shape, up
 		-- and down the picture: the empty room round it left out.)
-		local OUR_ART = { ["trail:dots"] = { "dot_normal", 0.3, 0.7, 0.3, 0.7 },
+		local OUR_ART = { ["trail:dots"] = { "dot_normal", 0.14, 0.86, 0.14, 0.86 },
 			["trail:chevrons"] = { "chevron_normal", 0.06, 0.94, 0.95, 0.07 }, -- (pointing up, as it shows)
-			ring = { "ring_normal", 0.14, 0.86, 0.14, 0.86 },
+			ring = { "ring_normal", 0.05, 0.95, 0.05, 0.95 },
 			reticle = { "reticleicon", 0, 1, 0, 1 }, ripple = { "rippleicon", 0, 1, 0, 1 },
 			brackets = { "corner_normal", 0, 1, 0, 1 } }
 		local STAND_IN = { vignette = ICON .. "Spell_Shadow_Twilight", letterbox = ICON .. "INV_Misc_Spyglass_03",

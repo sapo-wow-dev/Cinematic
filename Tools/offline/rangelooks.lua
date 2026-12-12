@@ -1205,7 +1205,8 @@ do
 	local headAt = {}
 	local hitW
 	local keptHitSize = F.clickHit.SetSize
-	F.clickHit.SetSize = function(self, w, h) hitW = w return keptHitSize(self, w, h) end
+	local hitH
+	F.clickHit.SetSize = function(self, w, h) hitW, hitH = w, h return keptHitSize(self, w, h) end
 	for _, shape in ipairs({ "tracer", "bolt" }) do
 		ns.db.rangeLookClick = shape
 		if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
@@ -1224,7 +1225,14 @@ do
 		headAt[shape .. "Hit"] = hitW
 		Check(lands, ("%s: lands under you with a ring and a flash (ring %.2f, flash %.2f)"):format(shape,
 			A(F.clickHit), A(F.clickFlash)))
-		Run(1.5)
+		-- (2026-12-12, the user: the gold ring "looks really cheap": the ripple's
+		-- flat art, in its own proportions (250 x 90), still spreading.)
+		local tex, early = tostring(F.clickHit.rimPath), hitW
+		Check(tex:find("RangeArt_wave_", 1, true) ~= nil and math.abs(hitH / hitW - 0.36) < 0.001,
+			("%s: its landing ring the ripple's art, not squashed (%s, %.2f)"):format(shape, tex, hitH / hitW))
+		Run(0.1)
+		Check(hitW > early, ("%s: its landing ring spreads (%.0f to %.0f px)"):format(shape, early, hitW))
+		Run(1.4)
 		Check(RL.ClickState() == nil and BeamLeft() == 0, ("%s: all of it gone after (%d parts left on)"):format(shape, BeamLeft()))
 	end
 	Check((headAt.tracerHit or 0) > 0 and headAt.tracerHit < (headAt.boltHit or 0),

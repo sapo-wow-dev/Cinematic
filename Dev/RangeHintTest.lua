@@ -2371,6 +2371,83 @@ ns.TestKit.Define({
 				("the ripple: three rings up at once (%d), each inside the last %s, its art loaded %s"):format(most,
 				tostring(order), tostring(not blank)))
 		end },
+		-- (2026-12-12, the user: "27 looks really cheap", the trails and the
+		-- reticle too: lines of light in place of beveled gold. The art on the
+		-- real ground, each held still for its shot: the trails and the reticle
+		-- three steps out, the ring where you click, the line's landing.)
+		{ key = "lightmarks", title = "the redrawn trails, reticle and click rings, a shot each",
+			proven = "q97ab 2026-12-12 7/7, 0 errors", handsOff = true, seconds = 30,
+			run = function(r)
+			local RL = ns.RangeLooks
+			if not (RL and RL.frames and RL.ClickTest) then return r:Fail("Visions/RangeLooks.lua not loaded") end
+			r:Set("handleRangeHint", true)
+			RowsAsNew(r)
+			r:Set("styleGeneral", true)
+			r:Set("rangeHintStyle", true)
+			for _, key in ipairs({ "rangeLookTrailSize", "rangeLookTrailMost", "rangeLookTrailSpacing", "rangeLookTrailRise",
+				"rangeLookTrailAlpha", "rangeLookReticleSize", "rangeLookReticleLine", "rangeLookReticleMost",
+				"rangeLookReticleAlpha", "rangeLookClickSize", "rangeLookClickAlpha", "rangeLookClickSpeed",
+				"rangeLookClickRing", "rangeLookClickRingSize", "rangeLookClickRingAlpha", "rangeLookClickRingLength" }) do
+				r:Set(key, ns.DEFAULTS[key])
+			end
+			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
+			local F = RL.frames
+			local function Up(list)
+				local n = 0
+				for _, t in ipairs(list) do
+					if t:IsVisible() and t:GetAlpha() > 0.3 and t:GetTexture() and t.rim:GetTexture() then n = n + 1 end
+				end
+				return n
+			end
+			for _, case in ipairs({ { "trail:dots", "dots", F.pips, 3 }, { "trail:chevrons", "chevrons", F.pips, 3 },
+				{ "reticle", "reticle", { F.retHooks[1], F.retHooks[2], F.retDot, F.retRows[1], F.retRows[2] }, 5 } }) do
+				r:Set("rangeLookYou", case[1])
+				ns.RangeLooksRefresh()
+				RL.Test(true, 3)
+				r:Sleep(1.2)
+				local up = Up(case[3])
+				r:Verdict(up == case[4], ("%s: %d of %d pieces up, both layers loaded"):format(case[2], up, case[4]))
+				r:Shot("the new " .. case[2] .. ", three steps out")
+				RL.Test(false)
+			end
+			r:Set("rangeLookYou", "none")
+			r:Set("rangeLookClick", "tracer")
+			ns.RangeLooksRefresh()
+			RL.Test(true, 3)
+			-- (Each click held at one age: the ring's 0.15 s, of a 0.6 s Length so a slow
+			-- frame can't run it out; the landing's 0.12 s in.)
+			r:Set("rangeLookClickRingLength", 0.6)
+			ns.RangeLooksRefresh()
+			local landing = false
+			local pin = CreateFrame("Frame")
+			pin:SetScript("OnUpdate", function()
+				local click = RL.ClickState()
+				if click then
+					click.age = not landing and 0.15 or click.way and ns.DEFAULTS.rangeLookClickSpeed * click.way + 0.12 or 0
+				end
+			end)
+			local drew = RL.ClickTest(false)
+			r:Sleep(0.3)
+			r:Verdict(drew and Up({ F.clickRing }) == 1, ("the ring where you click: up, both layers loaded (%.2f, %.0f px)"):format(
+				F.clickRing:GetAlpha(), F.clickRing:GetWidth()))
+			r:Shot("the new ring where you click (held)")
+			for _, shape in ipairs({ "tracer", "bolt" }) do
+				r:Set("rangeLookClick", shape)
+				ns.RangeLooksRefresh()
+				landing = true
+				if not RL.ClickState() then RL.ClickTest(false) end
+				r:Sleep(0.3)
+				local w, h = F.clickHit:GetWidth(), F.clickHit:GetHeight()
+				r:Verdict(Up({ F.clickHit }) == 1 and math.abs(h / math.max(1, w) - 0.36) < 0.02,
+					("%s's landing ring: up, lying flat (%.0f x %.0f px)"):format(shape, w, h))
+				r:Shot(shape .. "'s new landing ring (held)")
+			end
+			pin:SetScript("OnUpdate", nil)
+			RL.Test(false)
+			r:Sleep(1.2)
+			r:Verdict(RL.ClicksInFlight() == 0 and F.clickHit:GetAlpha() == 0 and F.clickRing:GetAlpha() == 0,
+				"let go: both rings gone")
+		end },
 		{ key = "rangelooks", title = "the looks: menu tabs, then each group on a mob", run = function(r)
 			local RL, RH = ns.RangeLooks, ns.RangeHint
 			if not (RL and RH and ns.RANGE_LOOK_CHOICES) then return r:Fail("Visions/RangeLooks.lua not loaded") end

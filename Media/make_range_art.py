@@ -1,6 +1,8 @@
-"""Range Vision's two-layer art (Visions/RangeHint.lua, Visions/RangeLooks.lua),
-made to sit beside the game's own: each piece is a gold metal rim, kept in its
-own colors, over a core drawn in white and tinted in game (the look's color).
+"""Range Vision's two-layer art (Visions/RangeHint.lua, Visions/RangeLooks.lua):
+a core drawn in white and tinted in game (the look's color), and over it a rim
+kept in its own colors. Two kinds: the marks of light (chevron, dot, ring, the
+reticle, the wave; light() below), whose "rim" is the line's white heart, and
+the older ones, a gold metal rim made to sit beside the game's own.
 Our own, made from scratch here; only the gold's colors were matched by eye to
 the game's (its minimap arrows and gold rings).
 
@@ -306,9 +308,9 @@ def bead():
 # row one piece of art (all on the same 256 x 32 canvas, the row's own width
 # drawn inside it, so every row's line is as thick at one size); the top
 # row's hook a 128 x 32 half, its left one (flipped for the right), its line
-# 18 px short of the middle, where the dot goes. Rounded ends, unlike the
-# cut chevrons: thin strokes with square ends read as dashes of tape.
-RETICLE_WEIGHTS = {"thin": (2.8, 1.1), "normal": (3.6, 1.3), "bold": (4.6, 1.6)}
+# 18 px short of the middle, where the dot goes. Lines of light since
+# 2026-12-12 (light, above), brightest toward the middle.
+RETICLE_WEIGHTS = {"thin": 1.8, "normal": 2.5, "bold": 3.4}  # the line's half width, px
 RETICLE_ROWS = (60, 48, 38, 29)  # each row's reach from the middle, canvas px
 RETICLE_GAP = 15  # each row's dashes stop this far from the middle (its bead between)
 
@@ -323,37 +325,115 @@ def stroke_depth(lines, half, w, h):
     return half - d
 
 
+def light(d, half, glow=1.0, reach=3.2, show=1.0):
+    """A line (or a dot) of light, as the ripple's: d the distance from its
+    middle, half its half width there, texture px (numbers or arrays). The core
+    (tinted in game): the line, its glow, and a soft dark edge outside them, so
+    it reads on bright ground too. The rim: its white heart. No metal.
+    (2026-12-12, the user: the gold-rimmed marks "look cheap". At the 10 to 36
+    px they show at, the rim was most of the mark.)"""
+    half = np.maximum(half, 1e-3)
+    line = np.exp(-np.maximum(d / half, 0) ** 4)  # (a flat middle, a soft edge)
+    halo = np.exp(-(np.maximum(d, 0) / (half * reach)) ** 1.4) * 0.5 * glow
+    lit = line + halo * (1 - line)
+    dark = np.exp(-(np.maximum(d, 0) / (half * reach)) ** 2) * 0.75
+    a = lit + dark * (1 - lit)
+    grey = np.where(a > 1e-4, lit / np.maximum(a, 1e-4), 0) * 255
+    heart = np.exp(-np.maximum(d / (half * 0.5), 0) ** 2) * 0.6
+    white = np.full(np.shape(d), 255.0)
+    return (np.dstack((white, white, white, heart * show)), np.dstack((grey, grey, grey, a * show)))
+
+
+def faded(w, h, edge):
+    """1 inside the texture, down to 0 over its last `edge` px: a glow never
+    shows a straight cut."""
+    px, py = grid(w, h)
+    return smooth(np.minimum(np.minimum(px, w - px), np.minimum(py, h - py)) / edge)
+
+
+def merge(*parts):
+    """Pieces of light on one texture: at each point the strongest one's."""
+    rim, core = parts[0]
+    for r, c in parts[1:]:
+        rim = np.where((r[..., 3] > rim[..., 3])[..., None], r, rim)
+        # (By light, not by alpha: a piece's dark edge never covers another's line.)
+        lit, was = c[..., 3] * c[..., 0], core[..., 3] * core[..., 0]
+        core = np.where((lit > was)[..., None], c, core)
+    return rim, core
+
+
+def out(part, w, h, edge=3):
+    keep = faded(w, h, edge)
+    for layer in part:
+        layer[..., 3] *= keep
+    return shrink(part[0], w, h), shrink(part[1], w, h)
+
+
+# The marks of light, 128 x 128, each weight's half width at its widest, px.
+LIGHT_WEIGHTS = {"thin": 3.8, "normal": 5.4, "bold": 7.2}
+
+
+def light_chevron(weight):
+    """Points down (the trail flips it): widest and brightest at its point,
+    thinning to its two ends."""
+    px, py = grid(N, N)
+    px = N / 2 + np.abs(px - N / 2)  # (its right half, mirrored: one crisp point)
+    ax, ay, bx, by = 64.0, 86.0, 113.0, 43.0
+    along = np.clip(((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2), 0, 1)
+    d = np.hypot(px - (ax + along * (bx - ax)), py - (ay + along * (by - ay)))
+    half = LIGHT_WEIGHTS[weight] * (1.12 - 0.78 * along)
+    return out(light(d, half, show=1 - 0.45 * along ** 1.5), N, N)
+
+
+def light_dot(weight):
+    px, py = grid(N, N)
+    r = np.hypot(px - N / 2, py - N / 2)
+    return out(light(r, LIGHT_WEIGHTS[weight] * 3.4, glow=1.1, reach=1.5), N, N)
+
+
+def light_ring(weight):
+    """The click's ring, seen straight on; its radius 40 of 128."""
+    px, py = grid(N, N)
+    d = np.abs(np.hypot(px - N / 2, py - N / 2) - 40)
+    return out(light(d, LIGHT_WEIGHTS[weight] * 0.85, reach=2.6), N, N)
+
+
+LIGHT_SHAPES = {"chevron": light_chevron, "dot": light_dot, "ring": light_ring}
+
+
+def light_stroke(w, h, points, half, dim):
+    """A path of light: full at its last point, thinner and fainter (dim: its
+    share there) toward its first."""
+    px, py = grid(w, h)
+    lengths = [np.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(points, points[1:])]
+    best, where, done = np.full(px.shape, 1e9), np.zeros(px.shape), 0.0
+    for (a, b), length in zip(zip(points, points[1:]), lengths):
+        t = np.clip(((px - a[0]) * (b[0] - a[0]) + (py - a[1]) * (b[1] - a[1])) / length ** 2, 0, 1)
+        d = np.hypot(px - (a[0] + t * (b[0] - a[0])), py - (a[1] + t * (b[1] - a[1])))
+        where = np.where(d < best, (done + t * length) / sum(lengths), where)
+        best, done = np.minimum(d, best), done + length
+    return light(best, half * (0.62 + 0.38 * where), show=dim + (1 - dim) * where)
+
+
 def reticle_hook(weight):
     w, h = 128, 32
-    half, rim_w = RETICLE_WEIGHTS[weight]
-    depth = stroke_depth([[(9, 23), (19, 12), (110, 12)]], half, w, h)
-    rim, core = layers(depth, rim_w)
-    return shrink(rim, w, h), shrink(core, w, h)
+    return out(light_stroke(w, h, [(10, 22), (19, 12), (110, 12)], RETICLE_WEIGHTS[weight], 0.45), w, h)
 
 
 def reticle_row(row, weight):
     w, h = 256, 32
-    half, rim_w = RETICLE_WEIGHTS[weight]
-    reach, mid, y = RETICLE_ROWS[row - 1], w / 2, 16
-    depth = stroke_depth([[(mid - reach, y), (mid - RETICLE_GAP, y)],
-                          [(mid + RETICLE_GAP, y), (mid + reach, y)]], half, w, h)
+    half, reach, mid, y = RETICLE_WEIGHTS[weight], RETICLE_ROWS[row - 1], w / 2, h / 2
     px, py = grid(w, h)
-    bead = half * 1.45 - np.hypot(px - mid, py - y)
-    depth = np.maximum(depth, bead)
-    rim, core = layers(depth, rim_w)
-    return shrink(rim, w, h), shrink(core, w, h)
+    return out(merge(light_stroke(w, h, [(mid - reach, y), (mid - RETICLE_GAP, y)], half, 0.3),
+                     light_stroke(w, h, [(mid + reach, y), (mid + RETICLE_GAP, y)], half, 0.3),
+                     light(np.hypot(px - mid, py - y), half * 1.5, reach=2.0)), w, h)
 
 
 def reticle_dot(weight):
-    """The top row's dot, 32 x 32 (shown at half, as the rows): its rim as
-    the rows' beads. (The mark's dot art, 128 px with the shape a small share
-    of it, read as a spiky speck at this size, run q2244.)"""
+    """The top row's dot, 32 x 32 (shown at half, as the rows)."""
     w = h = 32
-    half, rim_w = RETICLE_WEIGHTS[weight]
     px, py = grid(w, h)
-    depth = half * 1.9 - np.hypot(px - w / 2, py - h / 2)
-    rim, core = layers(depth, rim_w * 1.15)
-    return shrink(rim, w, h), shrink(core, w, h)
+    return out(light(np.hypot(px - w / 2, py - h / 2), RETICLE_WEIGHTS[weight] * 2.0, reach=1.9), w, h)
 
 
 # The ripple's ring (2026-12-12, the user: "this ripple looks a bit cheap": the
@@ -391,12 +471,11 @@ def reticle_icon():
     """The reticle as a menu icon: its hooks, dot and two rows, pulled together
     and thick enough to read at 18 px (its own art is 4 times wider than tall)."""
     w = h = 64
-    depth = stroke_depth([[(5, 30), (12, 20), (23, 20)], [(59, 30), (52, 20), (41, 20)],
-                          [(15, 36), (49, 36)], [(22, 49), (42, 49)]], 3.6, w, h)
     px, py = grid(w, h)
-    depth = np.maximum(depth, 5.2 - np.hypot(px - 32, py - 20))
-    rim, core = layers(depth, 1.2)
-    return shrink(rim, w, h), shrink(core, w, h)
+    lines = [[(5, 30), (12, 20), (23, 20)], [(59, 30), (52, 20), (41, 20)],
+             [(15, 36), (49, 36)], [(22, 49), (42, 49)]]
+    parts = [light(-stroke_depth([line], 0, w, h), 3.0, reach=1.8) for line in lines]
+    return out(merge(light(np.hypot(px - 32, py - 20), 4.6, reach=1.6), *parts), w, h, 2)
 
 
 def ripple_icon():
@@ -445,12 +524,13 @@ def main():
         return
     for shape in SHAPES:
         for weight, (half, rim_w) in WEIGHTS.items():
-            depth = depth_of(shape, half)
-            if shape == "dot":
-                rim_w = rim_w * (half / WEIGHTS["normal"][0]) * 1.1
-            rim, core = layers(depth, rim_w)
-            save(shrink(rim, N, N), f"RangeArt_{shape}_{weight}_rim")
-            save(shrink(core, N, N), f"RangeArt_{shape}_{weight}_core")
+            if shape in LIGHT_SHAPES:
+                r, c = LIGHT_SHAPES[shape](weight)
+            else:
+                rim, core = layers(depth_of(shape, half), rim_w)
+                r, c = shrink(rim, N, N), shrink(core, N, N)
+            save(r, f"RangeArt_{shape}_{weight}_rim")
+            save(c, f"RangeArt_{shape}_{weight}_core")
             count += 2
         save(glow(shape), f"RangeArt_{shape}_glow")
         count += 1

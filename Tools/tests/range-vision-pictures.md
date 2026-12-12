@@ -28,3 +28,23 @@ findings), Menu Lab (Forever, retail, gamepad, deDE, ruRU: no new findings).
   art, thin band: each art its own size now), Halo's additive art in a black
   box on its swatch, the game's bold corner white (tinted as in game). Not seen
   in game since: those three.
+
+## Lines of light (2026-12-12)
+
+The user, from a picture of every look: "27 looks really cheap", "Upgrade: 2
+Trail of dots, 3 Trail of chevrons, 4 Reticle, 27 Ring". The cause: their
+beveled gold rim was most of the mark at the 10 to 36 px they show at. Redrawn
+as lines of light, as the ripple (Media/make_range_art.py's light), same file
+names; the click line's landing ring takes the ripple's flat art. Offline:
+rangelooks.lua (the landing's art, proportions, spread), rangerowskit.lua
+(lightmarks dry-run), the lab (no new findings), the looks snapshot (no change:
+same files, sizes, places), old and new drawn on four grounds from shots.
+
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| L1 | Do the redrawn textures load and read well on the real ground, at their real sizes: dots, chevrons, reticle? | forever | Yes: every layer loaded, clear on stone, the reticle also over grass | q97ab |
+| L2 | The ring where you click, and the tracer's and bolt's landing ring: lying flat, thin, gone after? | forever | Yes: 24 px click ring, landings 44 x 16 (tracer) and 74 x 26 (bolt), all gone after | q97ab |
+
+- Run 3 (rangehint lightmarks): L1, L2. Hands off, no target needed.
+  Result q97ab: 7 pass, 0 fail, 0 errors; all 6 shots looked at, full size.
+  Not shot: lightning's landing (the same ring), very bright grass, retail.

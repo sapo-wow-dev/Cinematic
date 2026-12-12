@@ -578,12 +578,14 @@ local function Pulse(st, on)
 end
 -- (The mark textures have the shape a small share of them: an 11 px dot drew
 -- about 3 px, run qa5fa. Sizes here are the texture's. Two layers each, a
--- tinted core and a gold rim: ns.RangeArtPath / ns.RangeArtPair, RangeHint.lua.)
+-- tinted core and its rim (gold metal, or a line of light's white heart):
+-- ns.RangeArtPath / ns.RangeArtPair, RangeHint.lua.)
 local DOT = 3
 -- (Texture paths whole, kept: joined at each draw, each was a new string
 -- once the old one was collected.)
 local Art, Pair = ns.RangeArtPath, ns.RangeArtPair
-local RING = { thin = Art("ring_thin"), normal = Art("ring_normal"), bold = Art("ring_bold") }
+local RING = { thin = Art("ring_thin"), normal = Art("ring_normal"), bold = Art("ring_bold"),
+	wave = Art("wave_bold") } -- (wave: lying flat already, the click's landing, as the ripple's)
 local TEX_DOT, TEX_CHEVRON = Art("dot_normal"), Art("chevron_normal")
 local CORNER = { thin = Art("corner_thin"), normal = Art("corner_normal"), bold = Art("corner_bold") }
 -- The game's own art the plate looks can use (the user's picks, 2026-12-09,
@@ -1718,7 +1720,7 @@ local function ClickBeam(rig)
 		Tex(layer:CreateTexture(nil, "ARTWORK", nil, 4), STREAK) }
 	rig.clickFlash = Tex(layer:CreateTexture(nil, "ARTWORK", nil, 3), GLOW)
 	rig.clickHit = Pair(layer:CreateTexture(nil, "OVERLAY"))
-	rig.clickHit:SetTexture(RING.bold)
+	rig.clickHit:SetTexture(RING.wave)
 	rig.clickHit:SetAlpha(0)
 	-- (The lightning's path, kept between frames and filled again at each
 	-- strike, no tables made then: each kink's offset across the way and its
@@ -1776,10 +1778,13 @@ local function Land(rig, click, on, flight, x1, y1, size, a, cr, cg, cb)
 		flash:SetSize(w, w)
 		flash:SetVertexColor(cr, cg, cb)
 		flash:SetAlpha(a * 0.8 * (1 - p))
-		w = (50 + p * 110) * size
+		-- (The ripple's flat ring, 0.8 of its art's width, spreading fast then
+		-- slowing, as wide as before: the gold ring read as a plate, the user
+		-- 2026-12-12.)
+		w = (28 + (2 - p) * p * 62) / 0.8 * size
 		hit:ClearAllPoints()
 		hit:SetPoint("CENTER", layer, "BOTTOMLEFT", x1, y1)
-		hit:SetSize(w, w * 0.55)
+		hit:SetSize(w, w * 0.36)
 		hit:SetVertexColor(cr, cg, cb)
 		hit:SetAlpha(a * (1 - p))
 	else

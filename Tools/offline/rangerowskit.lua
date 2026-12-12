@@ -251,6 +251,45 @@ for _, case in ipairs({ { "out, at once", false, false }, { "in, at once", true,
 	Check("clickwhen, " .. case[1] .. ": DONE, every verdict", Has(log, "DONE: ") ~= nil and Has(log, "Lua error") == nil and #bad == 0,
 		table.concat(bad, " | ") .. " " .. tostring(Has(log, "at the click: ") or "no click seen") .. " first ask " .. tostring(now0))
 end
+-- The lightmarks step (2026-12-12): hands off, each redrawn look held for its
+-- shot. (Alpha, size and texture kept, as in game: the stand-in's answer 1 and nothing.)
+do
+	local F = ns.RangeLooks.frames
+	local function Real(t)
+		if t._realMark then return end
+		t._realMark = true
+		local setAlpha, setSize = t.SetAlpha, t.SetSize
+		t.SetAlpha = function(self, a) self._a = a return setAlpha(self, a) end
+		t.GetAlpha = function(self) return self._a or 1 end
+		t.SetSize = function(self, w, h) self._w, self._h = w, h return setSize(self, w, h) end
+		t.GetWidth, t.GetHeight = function(self) return self._w or 1 end, function(self) return self._h or 1 end
+		t.GetTexture = function(self) return self.rimPath end
+		t.IsVisible = function() return true end
+		t.rim.GetTexture = function() return t.rimPath end
+	end
+	for _, list in ipairs({ F.pips, F.retHooks, F.retRows, { F.retDot, F.clickRing, F.clickHit } }) do
+		for _, t in ipairs(list) do Real(t) end
+	end
+	-- (The frames the step makes, its pin, ticked too.)
+	local make, kept = CreateFrame, #pumped
+	CreateFrame = function(...) -- luacheck: ignore 121
+		local frame = make(...)
+		pumped[#pumped + 1] = frame
+		return frame
+	end
+	ns.TestKitRun("rangehint lightmarks")
+	Advance(60)
+	CreateFrame = make -- luacheck: ignore 121
+	for i = #pumped, kept + 1, -1 do pumped[i] = nil end
+	log = CinematicDB.rangeHintTestLog
+	local bad, passed = {}, 0
+	for _, line in ipairs(log or {}) do
+		if line:find("verdict FAIL") then bad[#bad + 1] = line:match("verdict FAIL (.*)$") end
+		if line:find("verdict PASS") then passed = passed + 1 end
+	end
+	Check("lightmarks: DONE, every verdict", Has(log, "DONE: ") ~= nil and Has(log, "Lua error") == nil and #bad == 0 and passed >= 7,
+		passed .. " passed; " .. table.concat(bad, " | ") .. " " .. tostring(Has(log, "Lua error") or ""))
+end
 -- The clickin step: a click out of reach first (only logged), then one in reach.
 do
 	local answer = false
