@@ -7193,6 +7193,48 @@ function ns.ShoulderHeightOldForImport(settings)
 	if type(settings) == "table" and settings.shoulderCamHeight == nil then settings.shoulderCamHeight = 0 end
 end
 
+-- Roll Vision's Popup location (rollPlace) starts at Right since 2026-12-11,
+-- Under the rolls ("down") before. The live settings hold theirs already
+-- (every default is written at login); a saved profile, reset point, backup
+-- or deleted profile holds only what differed from its base, so one from
+-- before with none meant Under: written there, so switching, a Reset to your
+-- reset point or a restore keeps it. No built-in has ever set it, so no base
+-- is worked out. The live settings too where they have none: from before the
+-- setting (v2.0.87). One with the two older ticks it came from (rollSeparate,
+-- rollBeside; saved profiles' are turned over above, reset points', backups'
+-- and codes' weren't) gets what they said. A new install's never, nor a
+-- profile picked fresh. Once.
+-- Cost: once ever, one key looked at per saved copy; once per older import.
+-- Card Tools/audits/2026-12-11-roll-place-default.md.
+-- (t: one settings table; Share.lua runs it on a code from before 20261212.)
+function ns.RollPlaceOld(t)
+	if type(t) ~= "table" or t.rollPlace ~= nil then return end
+	t.rollPlace = t.rollSeparate and "separate" or t.rollBeside and "right" or "down"
+end
+function ns.RollPlaceOldForOld(db)
+	local function Pin(copy)
+		ns.RollPlaceOld(type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy)
+	end
+	Pin(db)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for _, copy in pairs(type(list) == "table" and list or {}) do Pin(copy) end
+	end
+	local function PinBackups(list)
+		for _, backup in ipairs(type(list) == "table" and list or {}) do
+			if type(backup) == "table" then ns.RollPlaceOld(backup.settings) end
+		end
+	end
+	for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do PinBackups(list) end
+	for _, entry in ipairs(type(db.deletedProfiles) == "table" and db.deletedProfiles or {}) do
+		if type(entry) == "table" then PinBackups(entry.backups) end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.rollPlaceOldV1 then return end
+	if not ns.newInstall then ns.RollPlaceOldForOld(ns.db) end
+	ns.db.rollPlaceOldV1 = true
+end
+
 -- The Style hub's Interface pages (Unit Frames, Personal Resources, Raid
 -- Frames, Action Bars, Cooldown Manager, Nameplates, Chat Bubbles, Tooltips,
 -- Minimap) Off to start since 2026-12-10 (StylePages.lua's STYLE_GAME_OFF,

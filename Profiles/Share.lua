@@ -229,8 +229,10 @@ function ns.ExportProfile(name, longForm)
 		-- before left them out as on: ns.StyleGameOffForImport. And Vertical
 		-- offset 25%: one from before left it out at 0, ns.ShoulderHeightOldForImport.
 		-- And every Cards page row on: one from before left them out as off,
-		-- ns.CardsOnForImport. 20261211: New zone on too, the same way.)
-		defaultsSince = 20261211,
+		-- ns.CardsOnForImport. 20261211: New zone on too, the same way.
+		-- 20261212: Roll Vision's Popup location Right: one from before left it
+		-- out as Under, ns.RollPlaceOld.)
+		defaultsSince = 20261212,
 	}
 	-- (A theme of yours is the account's, not the profile's: it goes along as
 	-- a theme's own share text, added to theirs on import. Older versions skip it.)
@@ -313,6 +315,8 @@ function ns.ReadSharedProfile(text)
 	if (tonumber(data.defaultsSince) or 0) < 20261211 and ns.CardsOnForImport and ns.NEW_ZONE_ON_NEW then
 		ns.CardsOnForImport(data.settings, ns.NEW_ZONE_ON_NEW)
 	end
+	-- (And Roll Vision's Popup location, Right since 20261212: one from before left it out as Under.)
+	if (tonumber(data.defaultsSince) or 0) < 20261212 and ns.RollPlaceOld then ns.RollPlaceOld(data.settings) end
 	for key, value in pairs(data.settings) do
 		if ns.KnownProfileSetting(key, value) then
 			settings[key] = value

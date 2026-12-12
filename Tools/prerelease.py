@@ -82,6 +82,10 @@ HOME = os.path.expanduser("~")
 # Offline tests of one fixed bug each, PASS/FAIL per check (any FAIL line fails it).
 OFFLINE_TESTS = [
     ("left list: a line with lines under it opens on every click", "Tools/offline/listclick.lua"),
+    ("Roll Vision: a Popup location from before its new default kept, every way settings come back, forever",
+     "Tools/offline/rollplacedefaultmatrix.lua", "forever"),
+    ("Roll Vision: a Popup location from before its new default kept, every way settings come back, retail",
+     "Tools/offline/rollplacedefaultmatrix.lua", "retail"),
     ("raid frames: the target outline and ready check mark go with their hidden frame, forever",
      "Tools/offline/raidoutlinematrix.lua", "forever"),
     ("raid frames: the target outline and ready check mark go with their hidden frame, retail",
