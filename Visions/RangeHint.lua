@@ -1083,7 +1083,7 @@ end
 local demoUntil = 0
 
 -- THE MASTER GATE. Why your target isn't one Range Vision works on, or nil
--- when it is: only a live target you can attack (the user, 2026-12-03:
+-- when it is: you alive, and a live target you can attack (the user, 2026-12-03:
 -- "nothing in range vision should work on friendly targets, only alive and
 -- attackable enemy"). Asked once per check (Check keeps it as state.foe, set
 -- at once on PLAYER_TARGET_CHANGED and on the target's death); the mark, the
@@ -1092,8 +1092,17 @@ local demoUntil = 0
 -- event may come before ours). (Only an enemy: a friend never, even when the
 -- spell would answer for it, e.g. one that also heals. A secret answer
 -- leaves it to the spell's.)
+-- And only while you're alive: dead or a ghost, nothing of it works (the user,
+-- 2026-12-12). Feigning death isn't dead. Cost: one plain question a check.
+local function YouDead()
+	local dead = UnitIsDeadOrGhost and UnitIsDeadOrGhost("player")
+	if not (Plain(dead) and dead) then return false end
+	local feign = UnitIsFeignDeath and UnitIsFeignDeath("player")
+	return not (Plain(feign) and feign)
+end
 local function TargetWhyNot()
 	if not UnitExists("target") then return "no target" end
+	if YouDead() then return "you're dead" end
 	local dead = UnitIsDeadOrGhost and UnitIsDeadOrGhost("target")
 	if Plain(dead) and dead then return "target dead" end
 	if UnitCanAttack then
@@ -1902,7 +1911,7 @@ end)
 local events = CreateFrame("Frame")
 local function Listen(on)
 	for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "ACTIONBAR_SLOT_CHANGED", "SPELLS_CHANGED", "UPDATE_MACROS",
-		"PLAYER_REGEN_DISABLED" }) do
+		"PLAYER_REGEN_DISABLED", "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST" }) do
 		if on then events:RegisterEvent(event) else events:UnregisterEvent(event) end
 	end
 	if eventMode then
@@ -2019,6 +2028,13 @@ events:SetScript("OnEvent", function(_, event, id)
 			Kick()
 			LooksKick()
 		end
+		return
+	end
+	if event == "PLAYER_DEAD" or event == "PLAYER_ALIVE" or event == "PLAYER_UNGHOST" then
+		-- (You died, released or came back: the gate asked on the next frame,
+		-- and again in case the game's own answer comes a moment after its event.)
+		CheckSoon()
+		C_Timer.After(0.5, CheckSoon)
 		return
 	end
 	if event == "PLAYER_ENTERING_WORLD" then scanned = false end

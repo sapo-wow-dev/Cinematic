@@ -379,7 +379,7 @@ read_globals = {
 	"C_Housing",
 	"UnitIsDead",
 	"UnitInVehicle",
-	"UnitIsDeadOrGhost",
+	"UnitIsDeadOrGhost", "UnitIsFeignDeath",
 	"UnitPlayerOrPetInParty",
 	"UnitPlayerOrPetInRaid",
 	"UnitIsFriend",

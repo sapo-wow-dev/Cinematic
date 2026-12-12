@@ -414,3 +414,14 @@ twice, off once: told 3; Fireball on and off: told 0. Nothing to fix for A1.
 Result q590a (retail, shaman 90, BetterBlizzPlates on): 15 pass, 0 fail, no
 errors, all 9 shots opened. The brackets go round BetterBlizzPlates' bar. No
 spell with a least range on her either: A6 stays offline only.
+
+## Nothing while you're dead (offline, not run in game yet)
+
+The user, 2026-12-12: "range vision should not work while you are dead". The
+master gate asks it too (card Tools/audits/2026-12-12-range-vision-dead.md).
+Offline: rangedeadmatrix.lua, every part by nine moments, both clients.
+
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| D1 | Dying with an enemy targeted: all of it gone, and back once you're alive? | both | open | |
+| D2 | A hunter feigning death: still works? | both | open | |
