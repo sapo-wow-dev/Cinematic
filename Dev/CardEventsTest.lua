@@ -62,6 +62,13 @@
 --             2026-12-11): our card shows it, the game's yellow line gone,
 --             the red one still up; two counts at once, a line with no
 --             kind, the Error messages card the same; shots
+--  bagalign CineMode on, a stand-in camera notch (a Mac player, 2026-12-11,
+--             four fixes): the Sleeping bag's Style tab has only what its
+--             line follows, its Left click saved, another card's tab whole;
+--             the line at the top bar's left, beside the notch, at its
+--             right; a finished objective on the left with Left picked, in
+--             the middle with nothing picked; Victory's words beside the
+--             notch in the Chapter style; shots
 -- Settings put back after. Into CinematicDB.cardEventsTestLog. Dev copy only.
 local _, ns = ...
 
@@ -199,13 +206,17 @@ ns.TestKit.Define({
 	gamepad = false,
 	settings = { "cards", "cardQuestProgressOn", "cardErrorOn", "visualEffects", "letterboxPage",
 		"cardQuestDoneCenter", "loadVisions", "cardRestedOn", "cardPlace_rested", "cardBase_rested",
-		"cardAlign_rested", "cardNotchClear", STREAK_OWN, unpack(SPOT_KEYS) },
+		"cardAlign_rested", "cardNotchClear", "cardSleepBagOn", "cardAlign_sleepBag", "cardAlign_questProgress", "cardBase_questProgress",
+		"cardLookAlign_ticker", "cardBattlegroundOn", "cardPlace_battleground", "cardAlign_battleground",
+		"cardStyle_battleground", "styleGeneral", STREAK_OWN, unpack(SPOT_KEYS) },
 	putBack = function()
 		ns.notchFake, ns.notchKept = nil, nil -- (the notch step's stand-in notch)
 		-- (Visions left out: no cards to put away. Run qfe27 errored here.)
 		if not ns.Cards then return "Visions left out: no cards to put away" end
 		ns.Cards.Cut("questProgress")
 		ns.Cards.Cut("error")
+		ns.Cards.Cut("battleground")
+		if ns.SleepBagTestRunning and ns.SleepBagTestRunning() then ns.SleepBagTest() end
 		return "Quest progress and Error messages cards put away"
 	end,
 	context = function()
@@ -1362,6 +1373,7 @@ ns.TestKit.Define({
 				r:Log("no Sleeping bag line in this build (retail): its part skipped")
 			else
 				if ns.SleepBagTestRunning() then ns.SleepBagTest() r:Sleep(1) end
+				r:Set("cardAlign_sleepBag", "center") -- (as it comes: this step's checks are the middle's)
 				ns.SleepBagTest()
 				r:Sleep(1.5)
 				local line = ns.SleepBagState().frame
@@ -1664,6 +1676,170 @@ ns.TestKit.Define({
 			ns.Cards.Cut("error")
 			if ns.LetterboxUp() then Cinematic_ToggleLetterbox() end
 			r:Sleep(1)
+		end },
+		-- (A player, 2026-12-11, on a MacBook: every ticker card on Left, the
+		-- Sleeping bag line and finished objectives still in the middle, right
+		-- of the camera. Cards 2026-12-11-sleepbag-align, -sleepbag-style-tab,
+		-- -quest-done-left, -chapter-notch.)
+		{ key = "bagalign", title = "in CineMode, a stand-in camera notch: the Sleeping bag line at its Align's end, its Style tab's own rows; a finished objective kept left; Victory's words beside the notch",
+			proven = "queue qeb22, 2026-12-12 (Forever): 12/12, shots match", handsOff = true, run = function(r)
+			r:Require(ns.Cards ~= nil, "Visions loaded (Load Visions ticked): Card Vision is part of it")
+			if not (ns.LetterboxUp and _G.Cinematic_ToggleCineMode and ns.IsCineModeOn and ns.NotchRect) then
+				return r:Skip("no letterbox, CineMode toggle or notch reading in this build")
+			end
+			local W, k = UIParent:GetWidth(), UIParent:GetEffectiveScale()
+			for _, key in ipairs({ "cards", "styleGeneral", "visualEffects", "letterboxPage", "cardNotchClear", "cardSleepBagOn",
+				"cardQuestProgressOn", "cardQuestDoneCenter", "cardBattlegroundOn" }) do
+				r:Set(key, true)
+			end
+			r:Set("cardAlign_sleepBag", "center")
+			local bag = ns.SleepBagTest ~= nil and not ns.isRetail
+
+			-- 1. The Style tab, a card picked by a "Card Vision" link's own click.
+			local function StyleTab(id)
+				local holder = ns.CardsLink(UIParent, "", id)
+				holder:SetAlpha(0)
+				for _, child in ipairs({ holder:GetChildren() }) do
+					if child:GetScript("OnClick") then child:GetScript("OnClick")(child) end
+				end
+				holder:Hide()
+				ns.OpenOptions("Card Style")
+				r:Sleep(0.8)
+				return ns.PageCanvas("Card Style").content
+			end
+			-- Which of words are in sight on the tab (its own labels).
+			local function Names(content, words)
+				local have, found = {}, {}
+				for _, region in ipairs({ content:GetRegions() }) do
+					if region.GetText and region:GetText() and region:IsVisible() then have[region:GetText()] = region end
+				end
+				for _, word in ipairs(words) do
+					if have[ns.L[word]] then found[#found + 1] = word end
+				end
+				return #found, table.concat(found, ", "), have
+			end
+			local CARD_ONLY = { "Where", "Timing and extras", "Stays", "Animation", "Size", "Small lines" }
+			local LINE = { "In the bar", "Align", "Scale", "Font", "Color", "Outline", "Shadow" }
+			if bag then
+				local content = StyleTab("sleepBag")
+				local extra, which = Names(content, CARD_ONLY)
+				local own, has, have = Names(content, LINE)
+				r:Log(("the Sleeping bag's Style tab: %s; of a card's only: %s"):format(has, extra > 0 and which or "none"))
+				r:Verdict(own == #LINE and extra == 0, "the Sleeping bag's Style tab: the settings its line follows, no others")
+				local panel = SettingsPanel or UIParent
+				local clear = true
+				for _, word in ipairs(LINE) do
+					local hits = have[ns.L[word]] and r:Overlaps(have[ns.L[word]], panel) or {}
+					if #hits > 0 then clear = false r:Log(word .. " covers " .. table.concat(hits, ", ")) end
+				end
+				r:Verdict(clear, "...none over another")
+				local left
+				for _, child in ipairs({ content:GetChildren() }) do
+					if child.searchLabel == ns.L["Left"] and child:IsVisible() then left = child end
+				end
+				if left then left:Click() end
+				r:Sleep(0.6)
+				r:Verdict(left and ns.db.cardAlign_sleepBag == "left", "its Align: Left clicked, saved as its own")
+				r:Shot("the Sleeping bag's Style tab, Left picked")
+			end
+			local content = StyleTab("combatIn")
+			local whole, all = Names(content, CARD_ONLY)
+			r:Log("Entering combat's Style tab: " .. all)
+			r:Verdict(whole == #CARD_ONLY, "Entering combat's Style tab: every card setting there")
+			r:Shot("Entering combat's Style tab")
+			ns.TestKit.CloseSettings()
+			r:Sleep(0.5)
+
+			-- 2. CineMode's top bar, a stand-in notch in its middle.
+			local ids = { "error", "combatIn", "combatOut", "zone", "subzone", "discover", "rested", "questProgress", "battleground" }
+			for _, id in ipairs(ids) do ns.Cards.Cut(id) end
+			ns.notchFake = { left = W / 2 - 120, right = W / 2 + 120, bottom = UIParent:GetHeight() * 0.3 }
+			local notchL, notchR = ns.notchFake.left * k, ns.notchFake.right * k
+			r.cineAllowed = true
+			if not ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
+			local t = GetTime()
+			r:WaitFor(nil, { handsOff = true, check = function() return ns.LetterboxUp() or GetTime() - t > 5 end })
+			r:Sleep(1)
+			r:Verdict(ns.IsCineModeOn() and ns.LetterboxUp(), "CineMode on, its letterbox up")
+			local screen = W * k
+			local function Edges(region)
+				if not (region and ns.Flag(region:IsVisible())) then return nil end
+				local l, rt, s = region:GetLeft(), region:GetRight(), region:GetEffectiveScale()
+				if type(l) ~= "number" or type(rt) ~= "number" or (issecretvalue and (issecretvalue(l) or issecretvalue(rt))) then
+					return nil
+				end
+				return l * s, rt * s
+			end
+			local function Box(l, rt) return l and ("%.0f-%.0f"):format(l, rt) or "none" end
+			r:Log(("stand-in notch %.0f-%.0f, screen %.0f wide (screen pixels)"):format(notchL, notchR, screen))
+			if bag then
+				if ns.SleepBagTestRunning() then ns.SleepBagTest() r:Sleep(1) end
+				ns.SleepBagTest()
+				r:Sleep(1.5)
+				local line = ns.SleepBagState().frame
+				local l, rt = Edges(line)
+				r:Log(("line, Align Left: %s, alpha %.2f"):format(Box(l, rt), line:GetAlpha()))
+				r:Shot("the Sleeping bag line on the left")
+				r:Verdict(l and l < screen * 0.06 and l >= 0 and line:GetAlpha() > 0.5, "Align Left: the line at the top bar's left end")
+				r:Set("cardAlign_sleepBag", "center")
+				r:Sleep(1.5)
+				l, rt = Edges(line)
+				r:Log("line, Align Center: " .. Box(l, rt))
+				r:Verdict(l and (rt <= notchL or l >= notchR) and l > screen * 0.15 and rt < screen * 0.85,
+					"Align Center, picked with it up: the line beside the notch, as before")
+				r:Set("cardAlign_sleepBag", "right")
+				r:Sleep(1.5)
+				l, rt = Edges(line)
+				r:Log("line, Align Right: " .. Box(l, rt))
+				r:Verdict(l and rt > screen * 0.94 and rt <= screen + 1, "Align Right: the line at its right end")
+				if ns.SleepBagTestRunning() then ns.SleepBagTest() end
+				r:Sleep(1)
+			end
+
+			-- 3. A finished objective, as the game writes it.
+			local function Card(id)
+				for spot, slot in pairs(ns.Cards.Spots()) do
+					if slot.current and slot.current.id == id and slot.frame and slot.frame.cue then return spot, slot.frame.cue, slot.current end
+				end
+			end
+			r:Set("cardBase_questProgress", "ticker")
+			r:Set("cardLookAlign_ticker", "default")
+			for _, pick in ipairs({ { "left", "top_left", "Left picked: a finished objective stays on the left" },
+				{ "default", "top_center", "nothing picked: in the middle, as before" } }) do
+				r:Set("cardAlign_questProgress", pick[1])
+				local doneKind = _G.LE_GAME_ERR_QUEST_OBJECTIVE_COMPLETE_S
+				local doneText = ERR_QUEST_OBJECTIVE_COMPLETE_S:format("Handful of Oats")
+				if doneKind and UIErrorsFrame.TryDisplayMessage then UIErrorsFrame:TryDisplayMessage(doneKind, doneText, 1, 1, 0)
+				else UIErrorsFrame:AddMessage(doneText, 1, 1, 0) end
+				r:Sleep(0.8)
+				local spot, cue, card = Card("questProgress")
+				r:Log(("Align %s: \"%s\" / \"%s\" in %s, words %s"):format(pick[1], tostring(card and card.name), tostring(card and card.sub),
+					tostring(spot), Box(Edges(cue and cue.text))))
+				r:Verdict(spot == pick[2] and card.sub == ns.L["Complete"], pick[3])
+				if pick[1] == "left" then r:Shot("a finished objective on the left", { behind = _G.CinematicCard }) end
+				ns.Cards.Cut("questProgress")
+				r:Sleep(1.5)
+			end
+
+			-- 4. A battleground won, its card in the Chapter style in the bar's middle.
+			r:Set("cardPlace_battleground", "top")
+			r:Set("cardAlign_battleground", "center")
+			r:Set("cardStyle_battleground", "chapter")
+			local won = ns.CardSample("battleground")
+			won.holdExtra = 3
+			ns.Cards.Fire("battleground", won, true)
+			r:Sleep(1.2)
+			local spot, cue = Card("battleground")
+			local l, rt = Edges(cue and cue.text)
+			local ll, lr = Edges(cue and cue.line)
+			r:Log(("Victory: %s, words %s, its line %s"):format(tostring(spot), Box(l, rt), Box(ll, lr)))
+			r:Shot("Victory in the Chapter style beside the stand-in notch", { behind = _G.CinematicCard })
+			r:Verdict(l and (rt <= notchL or l >= notchR) and l >= 0 and rt <= screen, "Victory's words beside the notch")
+			ns.Cards.Cut("battleground")
+			r:Sleep(1)
+			ns.notchFake, ns.notchKept = nil, nil
+			if ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
+			r.cineAllowed = nil
 		end },
 	},
 })
