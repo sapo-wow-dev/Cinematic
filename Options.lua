@@ -4020,7 +4020,8 @@ do
 			-- (Any line may be the game's Nameplates page's, the lines being shared:
 			-- yours in place of CineMode's values before that page is drawn,
 			-- Core.lua's ns.PlatesPageClick. Hooked once a line.)
-			if not button.cinePlatesHooked and button.GetElementData then
+			-- (The list's headers and gaps aren't buttons: no PreClick to hook.)
+			if not button.cinePlatesHooked and button.GetElementData and button:HasScript("PreClick") then
 				button.cinePlatesHooked = true
 				button:HookScript("PreClick", menu.PlatesLineClick)
 			end

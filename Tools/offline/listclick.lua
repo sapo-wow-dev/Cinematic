@@ -15,6 +15,9 @@
 local made = 0 -- (times the list was made)
 local drawn = {}
 local combat = false
+-- The list's headers and gaps: plain frames, no PreClick (the game's
+-- Blizzard_CategoryList.xml), and hooking one errors. Asked, never hooked.
+local header = { asked = 0, hooked = 0 }
 
 local ns, wowStub = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc", function(wow)
 	InCombatLockdown = function() return combat end
@@ -104,7 +107,20 @@ local ns, wowStub = dofile("Tools/offline/load.lua")("forever", "CinematicDev.to
 	function list.ScrollBox:GetDataProvider()
 		return { ForEach = function(_, fn) for i = 1, #drawn do fn(pool[i].elementData) end end }
 	end
+	local gap = CreateFrame("Frame")
+	gap.elementData = { data = { label = "AddOns" } }
+	gap.GetElementData = function(self) return self.elementData end
+	gap.HasScript = function(_, script)
+		header.asked = header.asked + 1
+		return script ~= "PreClick" and script ~= "OnClick"
+	end
+	gap.HookScript = function(_, script)
+		if script ~= "PreClick" and script ~= "OnClick" then return end
+		header.hooked = header.hooked + 1
+		error("HookScript: a Frame has no " .. script)
+	end
 	function list.ScrollBox:ForEachFrame(fn)
+		fn(gap)
 		for i = 1, #drawn do fn(pool[i]) end
 	end
 	-- SettingsCategoryListMixin:SetCurrentCategory, as in the game's source.
@@ -377,6 +393,9 @@ Check("its control step saw the bug (PASS)", controlLine ~= nil and controlLine:
 if not (done and done:find(" 0 fail", 1, true)) then
 	for _, line in ipairs(kitLog) do if line:find("FAIL") then print("  " .. line) end end
 end
+
+Check("the list's headers asked for a PreClick, none hooked", header.asked > 0 and header.hooked == 0,
+	("asked %d, hooked %d"):format(header.asked, header.hooked))
 
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 -- luacheck: pop
