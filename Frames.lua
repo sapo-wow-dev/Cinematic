@@ -13587,6 +13587,16 @@ do
 				RemoveFrame(ns.managed[i].frame)
 			end
 			ns.SetPersonalPlateAlpha(1) -- (Forever's: your own nameplate)
+			-- (What only the pass lets go of, with its rows: the personal
+			-- resource display's power and mana bars, and the chat windows'
+			-- button columns. They stayed hidden till a reload, on a switch to
+			-- Blank Slate from CineMode. Fix card 2026-12-12-frames-rest-let-go.md.)
+			personalPower.health, personalPower.level, personalPower.mana, personalPower.secret = 1, 1, 1, nil
+			personalPower.AfterFade(not personalPower.displayOn)
+			for _, name in ipairs(ns.CHAT_BUTTON_COLUMNS) do
+				local column = _G[name]
+				if column and not IsForbidden(column) then ns.FadeRelative(column, 1) end
+			end
 		end
 		SwitchesSynced()
 		return false
