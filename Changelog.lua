@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-12", page = "Addon Support", title = "Whisper Messenger support",
+		text = "Whisper Messenger's icon can now fade with the rest of your UI. " ..
+			"It comes up when you hover chat, and stays up while you have an unread whisper." },
 	{ date = "2026-12-12", page = "Addon Support", client = "forever", title = "HealKit support",
 		text = "HealKit's party and raid frames, pets too, now fade with the rest of your UI. Its target, focus and tank frames, " ..
 			"Quick Buff button and cooldown icons each get a row on the Addons page." },

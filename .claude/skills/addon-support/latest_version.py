@@ -35,6 +35,7 @@ KNOWN_REPOS = {
     "questie": "Questie/Questie",
     "rxpguides": "RestedXP/RXPGuides",
     "spellactivationoverlay": "ennvina/spellactivationoverlay",
+    "whispermessenger": "F0rty-Tw0/WhisperMessenger",
 }
 
 args = [a for a in sys.argv[1:] if not a.startswith("--")]

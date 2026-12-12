@@ -86,6 +86,7 @@ Support\TotalRP3.lua
 Support\ShamanPower.lua
 Support\SpellActivationOverlay.lua
 Support\ActionBarAuras.lua
+Support\WhisperMessenger.lua
 Frames.lua
 StatusBars.lua
 RuleAxes.lua
@@ -458,6 +459,7 @@ Dev\ActionBarAurasSupportTest.lua
 Dev\HealKitSupportTest.lua
 Dev\ForeverImmersionSupportTest.lua
 Dev\TotalRP3SupportTest.lua
+Dev\WhisperMessengerSupportTest.lua
 Dev\AddonClashTest.lua
 Dev\ControllerForeverFlickerTest.lua
 Dev\ControllerForeverSupportTest.lua

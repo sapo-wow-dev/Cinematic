@@ -1,0 +1,9 @@
+# Whisper Messenger's named frames that Support/WhisperMessenger.lua doesn't
+# name, each with why it needs no line there (Tools/addon-check.py check 3). A
+# new frame of its that's in neither = a MISS: decide it (a row, a fade, or
+# here with why). One per line: name or glob (*), a space, why. Checked against
+# v2.2.2, 2026-12-12.
+
+WhisperMessengerMinimapIcon its minimap button: a Button on the Minimap, found with the other addons' buttons, the Addon buttons row (UI/MinimapIcon/MinimapIcon.lua:110)
+WhisperMessengerExportPanel a copy window opened from its contacts menu, closed by the player (UI/ContactsList/ExportPanel.lua:189)
+WhisperMessengerTwoFieldDialog a dialog opened from its menus, closed by the player (UI/Shared/TwoFieldDialog.lua:126)

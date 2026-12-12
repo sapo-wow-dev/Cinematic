@@ -819,6 +819,12 @@ function Explain(entry)
 		elseif entry.name == "PetFrame" and n.petUnhappyUp then
 			Add(out, "on", L["Your pet is unhappy"], "Hunter", "petUnhappyShow")
 		end
+		-- (Another addon's own state: Frames.lua's ns.KEEP_UP.)
+		local keep = entry.name and ns.KEEP_UP[entry.name]
+		if keep then
+			local why, page, key = keep()
+			if why then Add(out, "on", why, page, key) end
+		end
 		if n.tick.trackerTimerUp and entry.group == "quests" and entry.frame == _G.ObjectiveTrackerFrame then
 			Add(out, "on", L["A timer in the quest tracker is running (Show timers in the quest tracker)"], "Quest tracker",
 				"questTimerShow")

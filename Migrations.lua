@@ -7781,6 +7781,46 @@ STEPS[#STEPS + 1] = function()
 	ns.db.rangeThemeFillV1 = true
 end
 
+-- Whisper Messenger's icon joined the Chat hover group (Support/
+-- WhisperMessenger.lua, 2026-12-12): into saved groups with chat, so
+-- hovering chat brings it up for those who changed their groups too (the
+-- others go by the defaults, which have it). It had no row before, so no one
+-- had left it out. Saved profiles, their reset points and backups too. Once.
+-- Cost: once ever, one look at each saved group.
+-- (db: the saved settings; Tools/offline/whispermessenger.lua hands in pretend ones.)
+function ns.AddWhisperIconRow(db)
+	local ROW = "addon:wmIcon"
+	local function Add(settings)
+		local groups = type(settings) == "table" and settings.hoverGroups
+		for _, group in ipairs(type(groups) == "table" and groups or {}) do
+			local members = type(group) == "table" and group.members
+			if type(members) == "table" then
+				local has = {}
+				for _, key in ipairs(members) do has[key] = true end
+				if has.chat and not has[ROW] then members[#members + 1] = ROW end
+			end
+		end
+	end
+	local function AddEach(list)
+		for _, saved in pairs(type(list) == "table" and list or {}) do
+			Add(saved)
+			if type(saved) == "table" then Add(saved.settings) end
+		end
+	end
+	Add(db)
+	AddEach(db.profiles)
+	AddEach(db.profileResetPoints)
+	for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do AddEach(list) end
+	for _, entry in pairs(type(db.deletedProfiles) == "table" and db.deletedProfiles or {}) do
+		if type(entry) == "table" then AddEach(entry.backups) end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.whisperIconHoverV1 then return end
+	if not ns.newInstall then ns.AddWhisperIconRow(ns.db) end
+	ns.db.whisperIconHoverV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

@@ -3459,7 +3459,7 @@ ns.HOVER_GROUPS_DEFAULT = {
 		members = { "gamepadbars" }, triggers = { gamepad = true } },
 	{ preset = "chat", icon = "Interface\\Icons\\INV_Scroll_03", name = L["Chat"],
 		members = { "chat", "chattabs", "chatmenu", "chatchannels", "chatquickjoin", "chatfriends", "chatdeafen",
-			"chatmute" }, triggers = { whisper = true, typing = true } },
+			"chatmute", "addon:wmIcon" }, triggers = { whisper = true, typing = true } },
 	{ preset = "cooldowns", icon = "Interface\\Icons\\INV_Misc_PocketWatch_01", name = L["Cooldowns"],
 		members = { "cooldowns", "cooldownsutility", "cooldownsbuffs", "cooldownsbars", "addon:fecm", "addon:fecmAuras" },
 		triggers = { cooldown = true } },
@@ -17001,6 +17001,7 @@ function ns.UpdateFrames(cinematic, elapsed)
 			or (questTimerUp and entry.group == "questtimer")
 			or (trackerTimerUp and entry.group == "quests" and entry.frame == _G.ObjectiveTrackerFrame)
 			or (petUnhappyUp and entry.name == "PetFrame")
+			or (entry.name and ns.KEEP_UP[entry.name] and ns.KEEP_UP[entry.name]() ~= nil)
 			or (flashTestUp and ns.COOLDOWN_BAR_GROUPS[entry.name])
 			or (triggered[row] and not (debuffsOnly and auraOnly[row]
 				and (entry.name == "BuffFrame" or entry.name == "TemporaryEnchantFrame"))
@@ -18193,6 +18194,12 @@ ns.HOVER_BY_RECT = {}
 -- Of those, the ones whose rect is bigger than what they show (FlareUI's aura
 -- grid): fn(frame) says true / false near what's shown, nil for the rect.
 ns.HOVER_ICONS = {}
+-- Its frames kept up by a state of the addon's own (Whisper Messenger's icon:
+-- an unread whisper): { [name] = fn }. fn says why, in words, and the page and
+-- setting it goes by (Inspect's line), or nil. Asked each pass, so only cheap
+-- reads; as the state changes, ns.WakeFramesPass(why) has the pass run at once.
+ns.KEEP_UP = {}
+function ns.WakeFramesPass(why) tickTables.WatchWake(why) end
 function ns.AddPowerBarFrame(name, addon)
 	ns.AddPortraitFrame(name)
 	ns.ADDON_POWER_BARS[name] = addon

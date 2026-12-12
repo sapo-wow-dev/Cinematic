@@ -91,6 +91,7 @@ Support\TotalRP3.lua
 Support\ShamanPower.lua
 Support\SpellActivationOverlay.lua
 Support\ActionBarAuras.lua
+Support\WhisperMessenger.lua
 Frames.lua
 StatusBars.lua
 RuleAxes.lua
