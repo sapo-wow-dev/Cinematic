@@ -47,7 +47,7 @@ bring them back without the user asking.
 
 Trimmed 2026-12-05 (the user's notes): Under you lost Mark ("if a player
 wants they can use trail of chevron and style it to have 1") and Arc of dots;
-its default is Trail of chevrons with Most marks 1; Ripple is one of its
+its default is Trail of chevrons with Most marks 1 (3 since 2026-12-12); Ripple is one of its
 choices, rings pulsing under you while out of range (the gap shorter the
 closer you are) and one more coming in. Screen edge: one soft vignette and
 the letterbox ("these all look bad"). Click: the line a list, only Tracer,

@@ -36,7 +36,7 @@ local DEFAULTS = ns.DEFAULTS
 -- able to have one icon at a time"): each tab's out-of-range look is one
 -- choice, a list; what plays once as you come into range (a ripple, the
 -- flash) is a tick of its own, since it never shares the screen with the
--- rest. A trail of one chevron to start with (the Mark's place, 2026-12-05).
+-- rest. A trail of chevrons to start with (2026-12-05), three since 2026-12-12.
 local CHOICES = {
 	-- ("spell": the mark drawn as the spell's icon, its own choice since
 	-- 2026-12-03, the user; it was the mark's Shape. "ripple": rings under you
@@ -242,8 +242,8 @@ end
 -- ---------------------------------------------------------------------------
 local STYLE = {
 	-- id = { own color to start with (r, g, b) or nil: the mark's; fields }
-	-- (Most: 1 since 2026-12-05, a trail of one chevron the Mark's place.)
-	Trail = { nil, { Size = 1, Spacing = 18, Most = 1, Rise = 30 } },
+	-- (Most: 3 since 2026-12-12, the user: dots and chevrons "should be 3"; it was 1.)
+	Trail = { nil, { Size = 1, Spacing = 18, Most = 3, Rise = 30 } },
 	-- (The reticle, 2026-12-04, the user: "a similar looking icon ... where each
 	-- row drops off one at a time", "i dont want it looking cheap". A top row
 	-- of two hooks round a dot, and Most rows under it (2 to start with, the

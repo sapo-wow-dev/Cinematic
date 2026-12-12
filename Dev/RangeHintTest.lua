@@ -942,7 +942,7 @@ ns.TestKit.Define({
 			RL.SlowOneShots(1)
 			ns.RangeLooksRefresh()
 			-- (a) The three lists as the Range Vision page has them, and what they start on.
-			r:Verdict(ns.DEFAULTS.rangeLookYou == "trail:chevrons" and ns.DEFAULTS.rangeLookTrailMost == 1
+			r:Verdict(ns.DEFAULTS.rangeLookYou == "trail:chevrons" and ns.DEFAULTS.rangeLookTrailMost == 3
 				and ns.DEFAULTS.rangeLookEdge == "none" and ns.DEFAULTS.rangeLookClick == "none",
 				("to start with: Under you %s (Most %s), Screen edge %s, Line %s"):format(tostring(ns.DEFAULTS.rangeLookYou),
 				tostring(ns.DEFAULTS.rangeLookTrailMost), tostring(ns.DEFAULTS.rangeLookEdge), tostring(ns.DEFAULTS.rangeLookClick)))
@@ -2398,7 +2398,7 @@ ns.TestKit.Define({
 			-- (Trimmed 2026-12-05, the user's notes: the Mark, Arc of dots, Warm
 			-- edge, Focus pull, Top edge and One edge flash gone; Ripple one of
 			-- Under you's choices, Vignette new. Home: Under you's default, a
-			-- trail of one chevron, the Mark's place.)
+			-- trail of chevrons, the Mark's place.)
 			local LIST_OF = {
 				rangeLookTrail = { "rangeLookYou", "trail:dots" }, rangeLookRippleYou = { "rangeLookYou", "ripple" },
 				rangeLookBrackets = { "rangeLookPlate", "brackets" },
@@ -2487,7 +2487,7 @@ ns.TestKit.Define({
 			-- (Range Vision's own row since 2026-12-02: the mark hidden by ns.RangeVisionHere, not CineMode's fade.)
 			-- (The trail under you now replaces the chevron.)
 			-- (Proven q43e7 2026-12-02: row down first, 1.00 in Test, 3 marks, 0.00
-			-- after. Run again since 2026-12-05: the trail's Most starts at 1, so
+			-- after. Run again since 2026-12-05: the trail's Most has a start of its own (3 since 2026-12-12), so
 			-- its marks are as many as Most says, not 3.)
 			do
 				r.cineAllowed = true
@@ -2570,7 +2570,7 @@ ns.TestKit.Define({
 				-- (One look per tab since 2026-12-02: each group one per tab, plus its in-range tick.)
 				-- (Proven qa927 2026-12-03: trail, ripple, three chevrons, rims. Run
 				-- again since 2026-12-05: the ripple a choice of its own that pulses
-				-- while out, the trail's Most 1 to start with (the dots group sets 3
+				-- while out, the trail's Most 3 to start with (2026-12-12; the dots group sets 3
 				-- to see a trail; the chevrons group as a player gets it), the arc gone.)
 				{ "under you: trail of dots", { "rangeLookTrail" }, function()
 					r:Set("styleGeneral", true)

@@ -6533,7 +6533,7 @@ end
 -- own); Screen edge keeps Letterbox squeeze and one new look, Vignette (Warm
 -- edge, Focus pull, Top edge and One edge flash gone); Click's line is a list
 -- (None, Tracer, Bolt, Lightning) in place of its tick and its Shape. Saved:
--- Mark is Trail of chevrons (its Most marks starts at 1), Arc of dots Trail of
+-- Mark is Trail of chevrons (its Most marks started at 1 then, 3 since 2026-12-12), Arc of dots Trail of
 -- dots, the ripple's tick on with None or the Mark under you Ripple, a gone edge
 -- look Vignette, the line's tick on its shape (Streak and Comet: Tracer). The
 -- gone looks' own style keys: cleared. In the settings and the saved profile
@@ -6761,6 +6761,36 @@ STEPS[#STEPS + 1] = function()
 	if ns.db.rangeClickRowV1 then return end
 	if not ns.newInstall then ns.RangeClickRowMove(ns.db) end
 	ns.db.rangeClickRowV1 = true
+end
+
+-- The trail's Most marks starts at 3 since 2026-12-12 (the user: "the default
+-- for trail of dots and trail of chevrons is like 1 each. should be 3"), 1
+-- before. Every default is written at login, so the old 1 sits in the saved
+-- settings: cleared, the new default fills it. (Dev only so far: a 1 picked on
+-- purpose can't be told apart, and no player has one.) Another number stays.
+-- In the settings and the saved profile copies. Once.
+-- (db: the saved settings; Tools/offline/rangeplaces.lua hands in pretend ones.)
+function ns.RangeTrailMostThree(db)
+	local function Move(store)
+		if type(store) == "table" and store.rangeLookTrailMost == 1 then store.rangeLookTrailMost = nil end
+	end
+	Move(db)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for _, saved in pairs(type(list) == "table" and list or {}) do
+			Move(saved)
+			if type(saved) == "table" then Move(saved.settings) end
+		end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.rangeTrailMostV1 then return end
+	if not ns.newInstall then
+		-- (Visions left out: once it's back. Its defaults are the kept copy's
+		-- till then, Modules.lua: the old 1.)
+		if not ns.ModuleLoaded("visions") then return end
+		ns.RangeTrailMostThree(ns.db)
+	end
+	ns.db.rangeTrailMostV1 = true
 end
 
 -- Range Hint Style's Shape and Line gone (2026-12-05, the user: the mark is

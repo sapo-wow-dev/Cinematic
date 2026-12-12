@@ -982,7 +982,7 @@ local function Motion(elapsed)
 	-- stays hidden while the other looks (Visions/RangeLooks.lua) run.)
 	local db = ns.db
 	-- (The mark shows only as Under you's Spell icon since 2026-12-05 (the
-	-- Mark choice gone, the user: a trail of one chevron is its place); another
+	-- Mark choice gone, the user: a trail of chevrons is its place); another
 	-- picked, or none, it's hidden.)
 	local markOff = not editing and db and ns.RangeLookOn and not ns.RangeLookOn("rangeLookSpell")
 	-- (Its Show in row says not here: hidden, as CineMode's fade did for its HUD row.)

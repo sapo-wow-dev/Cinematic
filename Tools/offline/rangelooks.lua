@@ -125,13 +125,14 @@ end
 
 -- Defaults: one look at a time per tab (the user, 2026-12-02). Since
 -- 2026-12-05 (the user's notes: the Mark gone, "if a player wants they can
--- use trail of chevron and style it to have 1"): a trail of one chevron under
--- you, nothing else, the click's line None.
+-- use trail of chevron and style it to have 1"): a trail of chevrons under
+-- you (three since 2026-12-12, the user: "should be 3"; it was one), nothing
+-- else, the click's line None.
 local Set = ns.RangeLookSet
-Check(ns.DEFAULTS.rangeLookYou == "trail:chevrons" and ns.DEFAULTS.rangeLookTrailMost == 1
+Check(ns.DEFAULTS.rangeLookYou == "trail:chevrons" and ns.DEFAULTS.rangeLookTrailMost == 3
 	and ns.DEFAULTS.rangeLookPlate == "none" and ns.DEFAULTS.rangeLookEdge == "none"
 	and ns.DEFAULTS.rangeLookCamera == "none" and ns.DEFAULTS.rangeLookClick == "none",
-	("starts: a trail of one chevron, nothing else (%s, Most %s, edge %s, click %s)"):format(
+	("starts: a trail of three chevrons, nothing else (%s, Most %s, edge %s, click %s)"):format(
 	tostring(ns.DEFAULTS.rangeLookYou), tostring(ns.DEFAULTS.rangeLookTrailMost), tostring(ns.DEFAULTS.rangeLookEdge),
 	tostring(ns.DEFAULTS.rangeLookClick)))
 do
@@ -209,7 +210,7 @@ ns.db.handleRangeHint, ns.db.handleFrames = true, true
 ns.RangeHintPickSpell(116) -- (Frostbolt 30: Fireball 35 counts too, Fire Blast 20 doesn't)
 RH.frame:Show()
 ns.db.rangeLookYou, ns.db.rangeLookPlate, ns.db.rangeLookEdge = "trail:dots", "brackets", "vignette"
--- (The trail's Most marks: 1 to start with since 2026-12-05; 4 here, through
+-- (The trail's Most marks: 3 to start with since 2026-12-12; 4 here, through
 -- Range Hint Style (its page on, as every Style page), so the trail shows the
 -- steps. The style checks below turn it back.)
 ns.db.styleGeneral, ns.db.rangeHintStyle, ns.db.rangeLookTrailMost = true, true, 4
@@ -571,8 +572,8 @@ Check(cvars.test_cameraTargetFocusEnemyEnable == "0" and cvars.test_cameraTarget
 
 -- Each look's own style (Range Look Style, Tools/range-looks-style-plan.md):
 -- a setting changed changes its look; its defaults are today's. (Most marks
--- 1 since 2026-12-05: a trail of one chevron, the Mark's place.)
-Check(ns.DEFAULTS.rangeLookTrailMost == 1 and ns.DEFAULTS.rangeLookTrailSpacing == 18
+-- 3 since 2026-12-12, dots and chevrons.)
+Check(ns.DEFAULTS.rangeLookTrailMost == 3 and ns.DEFAULTS.rangeLookTrailSpacing == 18
 	and ns.DEFAULTS.rangeLookBracketsCorner == 12
 	and ns.DEFAULTS.rangeLookTrailOwn == false and ns.DEFAULTS.rangeLookLetterboxOwn == true,
 	"each look's style starts as today's look")
@@ -583,10 +584,23 @@ ns.RangeLooksRefresh()
 ns.db.styleGeneral, ns.db.rangeHintStyle = true, true
 Run(1.5)
 Check(Count(F.pips) == 2, "two steps out, Most marks 4: two marks")
+-- (As it starts: stand-in steps, 4 out then 1 out, so Most marks is what
+-- stops it at three; both shapes.)
 ns.db.rangeLookTrailMost = nil
-ns.RangeLooksRefresh()
-Run(0.3)
-Check(Count(F.pips) == 1, "Most marks as it starts (1): one mark")
+RH.Fake(false)
+for _, shape in ipairs({ "trail:dots", "trail:chevrons" }) do
+	ns.db.rangeLookYou = shape
+	RH.FakeSteps(4, 4)
+	ns.RangeLooksRefresh()
+	Run(1.5)
+	Check(Count(F.pips) == 3, ("Most marks as it starts, %s, four steps out: three marks (%d)"):format(shape, Count(F.pips)))
+	RH.FakeSteps(1, 4)
+	Run(1.5)
+	Check(Count(F.pips) == 1, ("%s, one step out: one mark (%d)"):format(shape, Count(F.pips)))
+end
+RH.FakeSteps(nil)
+RH.Fake(nil)
+ns.db.rangeLookYou = "trail:dots"
 ns.db.rangeLookTrailMost = 4
 ns.RangeLooksRefresh()
 local vr, vg, vb
@@ -604,7 +618,7 @@ ns.db.rangeLookBracketsCorner = nil
 -- Range Hint Style's switch off: every look's style back to its start.
 ns.db.rangeHintStyle = false
 Run(0.3)
-Check(ns.RangeLookStyle("Trail", "Most") == 1, "Range Hint Style off: its settings read as they start ("
+Check(ns.RangeLookStyle("Trail", "Most") == 3, "Range Hint Style off: its settings read as they start ("
 	.. tostring(ns.RangeLookStyle("Trail", "Most")) .. ")")
 ns.db.rangeHintStyle = true
 ns.RangeLooksRefresh()

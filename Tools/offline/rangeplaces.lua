@@ -90,6 +90,14 @@ do
 	ns.RangeClickRowMove(first)
 	ns.RangeClickRowMove(first)
 	Check(next(first) == nil, "twice the same: nothing more written")
+	-- The trail's Most marks (ns.RangeTrailMostThree, 2026-12-12): the old
+	-- default, 1, written at every login, cleared for the new one, 3.
+	local trail = { rangeLookTrailMost = 1, profiles = { A = { settings = { rangeLookTrailMost = 1 } },
+		B = { settings = { rangeLookTrailMost = 4 } } } }
+	ns.RangeTrailMostThree(trail)
+	Check(trail.rangeLookTrailMost == nil and trail.profiles.A.settings.rangeLookTrailMost == nil
+		and ns.DEFAULTS.rangeLookTrailMost == 3, "the trail's saved 1 cleared, in a saved profile too: it starts at 3")
+	Check(trail.profiles.B.settings.rangeLookTrailMost == 4, "another Most marks picked: stays")
 end
 
 -- Two places, two spells: Under you a trail on Frostbolt (30), Screen edge
