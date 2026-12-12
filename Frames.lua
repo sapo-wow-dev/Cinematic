@@ -3583,6 +3583,28 @@ do
 		return group.reach or preset and preset.reach or 0
 	end
 
+	-- How long a group stays after the mouse leaves it: its own (group.stay,
+	-- seconds; 0 goes at once), else base, the page's Stays after mouseover.
+	function ns.HoverGroupHold(group, base)
+		return group.stay and ns.HoldTime("mouseoverHold", group.stay) or base
+	end
+	-- The same for a row, by the longest of the groups it's in (but the ones
+	-- left out now: offWhen), else base. Asked only of a frame the mouse is on.
+	function ns.HoverRowHold(row, offWhen, base)
+		local longest
+		for _, group in ipairs(ns.PageOn("mouseover") and ns.GetHoverGroups() or {}) do
+			if not group.off and group.when ~= offWhen then
+				for _, key in ipairs(group.members) do
+					if key == row then
+						longest = math.max(longest or 0, ns.HoverGroupHold(group, base))
+						break
+					end
+				end
+			end
+		end
+		return longest or base
+	end
+
 	-- An icon no group has yet (for a new one), else the first.
 	function ns.UnusedHoverGroupIcon()
 		local used = {}
@@ -3616,7 +3638,7 @@ function ns.CopyHoverGroups()
 		end
 		local preset = ns.HoverGroupPreset(group)
 		copy[#copy + 1] = { name = group.name, members = members, triggers = triggers, parts = parts, when = group.when,
-			off = group.off, preset = preset and preset.preset or nil, icon = group.icon,
+			off = group.off, preset = preset and preset.preset or nil, icon = group.icon, stay = group.stay,
 			-- (A default group's own reach isn't copied: it follows the default.)
 			reach = not (preset and group.reach == preset.reach) and group.reach or nil }
 	end
@@ -4298,6 +4320,9 @@ local tickTables = {
 	hovered = {}, triggered = {}, pinged = {}, mouseRows = {}, mouseGroups = {}, events = {},
 	combatShown = {}, placeLists = {}, auraOnly = {}, cooldownBarUp = {},
 	partsHovered = {}, partsHeldUntil = {}, deathKept = {}, groupsUp = {},
+	-- (The mouse's hold on each Hover group, group -> when it ends; and each
+	-- hovered row's longest hold this pass. mouseRowsWas: the rows it was on last pass.)
+	groupHeldUntil = setmetatable({}, { __mode = "k" }), rowHold = {}, mouseRowsWas = {},
 	passEntries = {}, -- (the frames' pass's frames, when some are left out)
 	-- ("extra:<name>", an added frame's row key, made once for each name.)
 	extraKey = setmetatable({}, { __index = function(keys, name)
@@ -16643,11 +16668,39 @@ function ns.UpdateFrames(cinematic, elapsed)
 		-- Rows linger after the mouse leaves. The hold time counts the fade
 		-- out, so a row is gone that long after the mouse leaves; a hold
 		-- shorter than the fade just starts the fade straight away.
-		local heldUntil = now + math.max(0, ns.HoldTime("mouseoverHold") - ns.FadeOutTime())
-		-- (Under the mouse counts even with no hold: the camera modes' is 0.)
-		for row in pairs(mouseRows) do
-			hoverHeldUntil[row] = heldUntil
-			hovered[row] = true
+		-- Each group has its own hold (group.stay, else the page's time): a row
+		-- stays for the longest of its groups', a group goes when its own ends.
+		-- (Counted from the first pass with the mouse off it, then kept as it
+		-- was: a camera mode starting or ending doesn't move it. Counted from
+		-- the last one with it on, up to 5 s before with the mouse resting, "3
+		-- sec" was 1.5 to 3: run qdd9f, 2026-12-12. mouseRowsWas: the rows
+		-- it was on last pass, and now.)
+		local groupHeld, rowHold = tickTables.groupHeldUntil, wipe(tickTables.rowHold)
+		local rowsWas, mouseGroups = tickTables.mouseRowsWas, wipe(tickTables.mouseGroups)
+		for row in pairs(mouseRows) do rowsWas[row] = true end
+		if next(rowsWas) ~= nil then
+			local base, fadeOut = ns.HoldTime("mouseoverHold"), ns.FadeOutTime()
+			-- (Only groups a hovered row is in directly: groups sharing a row don't chain.)
+			for _, group in ipairs(hoverGroups) do
+				local hold, on
+				for _, key in ipairs(not group.off and group.when ~= offWhen and group.members or NO_DEFAULTS) do
+					if rowsWas[key] then
+						on = on or mouseRows[key]
+						hold = hold or ns.HoverGroupHold(group, base)
+						if hold > (rowHold[key] or -1) then rowHold[key] = hold end
+					end
+				end
+				if hold then groupHeld[group] = now + math.max(0, hold - fadeOut) end
+				-- (Under the mouse counts even with no hold: the camera modes' is 0.)
+				if on then
+					mouseGroups[#mouseGroups + 1] = group
+					tickTables.groupsUp[group] = true
+				end
+			end
+			for row in pairs(rowsWas) do
+				hoverHeldUntil[row] = now + math.max(0, (rowHold[row] or base) - fadeOut)
+				if mouseRows[row] then hovered[row] = true else rowsWas[row] = nil end
+			end
 		end
 		for row, untilTime in pairs(hoverHeldUntil) do
 			if untilTime > now then
@@ -16655,14 +16708,11 @@ function ns.UpdateFrames(cinematic, elapsed)
 				tickTables.WakeAt(untilTime, "end: mouse hold") -- (its end: the pass again)
 			end
 		end
-		-- (Only groups a hovered row is in directly: groups sharing a row don't chain.)
-		local mouseGroups = wipe(tickTables.mouseGroups)
 		for _, group in ipairs(hoverGroups) do
-			for _, key in ipairs(not group.off and group.when ~= offWhen and group.members or NO_DEFAULTS) do
-				if hovered[key] then
-					mouseGroups[#mouseGroups + 1] = group
-					break
-				end
+			local untilTime = groupHeld[group]
+			if untilTime and untilTime > now and not group.off and group.when ~= offWhen then
+				if not tickTables.groupsUp[group] then mouseGroups[#mouseGroups + 1] = group end
+				tickTables.WakeAt(untilTime, "end: mouse hold")
 			end
 		end
 		for _, group in ipairs(mouseGroups) do
@@ -16671,6 +16721,8 @@ function ns.UpdateFrames(cinematic, elapsed)
 				hovered[member] = true
 			end
 		end
+	elseif next(tickTables.mouseRowsWas) ~= nil then
+		wipe(tickTables.mouseRowsWas) -- (left while nothing looked: no hold to start later)
 	end
 	local tick2 = clock and clock()
 	if clock then tickTables.passTimes.kb2 = collectgarbage("count") end
@@ -16789,7 +16841,10 @@ function ns.UpdateFrames(cinematic, elapsed)
 					partsHovered[name] = hovered[ownPartyRows and entry.rspGroup or entry.row]
 				else
 					if ns.IsEntryHovered(entry) then
-						partsHeldUntil[name] = now + math.max(0, ns.HoldTime("mouseoverHold") - ns.FadeOutTime())
+						entry.row = entry.row or ns.HoverRowFor(entry)
+						local hold = ns.HoverRowHold(ownPartyRows and entry.rspGroup or entry.row, offWhen,
+							ns.HoldTime("mouseoverHold"))
+						partsHeldUntil[name] = now + math.max(0, hold - ns.FadeOutTime())
 					end
 					partsHovered[name] = (partsHeldUntil[name] or 0) > now
 					-- (Held after the mouse left: the pass keeps going till it lets go.)

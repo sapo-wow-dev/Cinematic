@@ -27558,9 +27558,43 @@ function PageMakers.CreateMouseoverPanel()
 					At(AddBox("add", L["Add a frame: type to search..."], index), LEFT + 34, 4)
 					y = y + 30
 
-					-- Hover reach: only for a group with an action bar in it (the
-					-- one kind it works on).
-					if HasBarMember(group) then
+					-- How long this group stays after the mouse leaves it, in place
+					-- of the page's own slider: all the way left follows that one.
+					local stay = Take("stay", function()
+						local slider
+						slider = Slider(content, {
+							get = function()
+								local current = slider.index and Groups()[slider.index]
+								return current and current.stay or -1
+							end,
+							set = function(value)
+								if slider.index then Writable()[slider.index].stay = value >= 0 and value or nil end
+							end,
+						}, L["Stays after mouseover"], -1, 60, 1, function(value)
+							return value < 0 and L["Default (%s)"]:format(L["%d sec"]:format(ns.GetDB().mouseoverHold or 0))
+								or L["%d sec"]:format(value)
+						end)
+						Tooltip(slider, L["How long this group stays after your mouse leaves it."])
+						-- (Its name and its widest value. stay:Refresh, below, sets its words again.)
+						slider.title:SetText(L["Stays after mouseover"] .. ": ")
+						slider.widest = slider.title:GetStringWidth() + slider.WidestValue()
+						return slider
+					end)
+					stay.index = index
+					At(stay, LEFT + 14, 20)
+					stay:Refresh()
+
+					-- Hover reach, beside it (under it where a language's words need
+					-- the room): only for a group with an action bar in it (the one
+					-- kind it works on).
+					local hasBar = HasBarMember(group)
+					local reachX = math.max(LEFT + 284, LEFT + 14 + math.ceil(stay.widest) + 24)
+					if hasBar and reachX + 200 > LEFT + WIDTH then
+						reachX, y = LEFT + 14, y + 44
+					end
+					if not hasBar then
+						y = y + 52
+					else
 						local reach = Take("reach", function()
 							local slider
 							slider = Slider(content, {
@@ -27576,7 +27610,7 @@ function PageMakers.CreateMouseoverPanel()
 							return slider
 						end)
 						reach.index = index
-						At(reach, LEFT + 14, 20)
+						At(reach, reachX, 20)
 						reach:Refresh()
 						y = y + 52
 					end
@@ -27612,6 +27646,11 @@ function PageMakers.CreateMouseoverPanel()
 			newGroup:SetPoint("TOPLEFT", content, "TOPLEFT", LEFT, -(y + 4))
 			FitContentHeight(content)
 		end
+		-- (The page's slider dragged: the groups on Default say its new time.)
+		hold:HookScript("OnValueChanged", function()
+			local stays = pools.stay
+			for i = 1, stays and stays.used or 0 do stays.list[i]:Refresh() end
+		end)
 		-- (Laid out again whenever the page refreshes, a Reset page included.)
 		controls[#controls + 1] = { debugName = "Hover Groups layout", owner = canvas, Refresh = function()
 			if canvas:IsVisible() then Layout() end -- (IsShown stays true with its hub hidden: ~20 ms on every page switch)

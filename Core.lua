@@ -322,7 +322,7 @@ local DEFAULTS = {
 	buffHoverPadX = 40,         -- how far beside the buff icons hovering reveals them (UI units)
 	buffHoverPadY = 40,         -- ...and above and below
 	mouseover = true,      -- hovering a faded element reveals it
-	mouseoverHold = 3,     -- seconds a group stays after the mouse leaves it (per-group overrides below)
+	mouseoverHold = 3,     -- seconds a group stays after the mouse leaves it (a group's own: its stay, ns.HoverGroupHold)
 	musicInCinematic = true,  -- turn game music on while cinematic, off after
 	plateCombatEnemies = false, -- in cinematic mode, show these during fights (Enemies: enemy players)
 	plateCombatEnemyMinions = false,
@@ -7484,9 +7484,10 @@ function ns.CameraMode()
 	return nil
 end
 
-function ns.HoldTime(key)
+-- (own: a Hover Group's own time, in place of the setting's; the camera modes' rule the same.)
+function ns.HoldTime(key, own)
 	local db = ns.db or DEFAULTS -- (before settings load: an error alert at load time peeks chat)
-	local value = db[key]
+	local value = own or db[key]
 	-- (Chat's and the buffs' Override Default Reveal Time: Off, all the way left, uses the mouseover time.)
 	if (key == "chatPeekTime" or key == "buffPeekTime" or key == "debuffPeekTime") and (tonumber(value) or 0) <= 0 then
 		value = db.mouseoverHold
