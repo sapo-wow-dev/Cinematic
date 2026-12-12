@@ -939,30 +939,56 @@ for master, keys in pairs(ns.SHOW_IN_CHILDREN) do
 		if ns.DEFAULTS[key] == nil then ns.DEFAULTS[key] = true end
 	end
 end
+-- The fade groups that are no row's own, and the section of a frame in them
+-- that no row names (the possess bar, the quest timer).
+-- One a row names is in that row's section: "bars" holds frames of two, the
+-- Action Bars' and Menus & Info's (micro menu, bags, XP and rep bars). Before
+-- 2026-12-12 they were in no section, so no Show in switch let them go (fix
+-- card 2026-12-12-section-gate-shared-groups.md).
+ns.SHARED_GROUPS = { bars = "bars", sidebars = "bars", questtimer = "quests" }
 -- Whether a fade group's section is on (its section: its row's, worked out
--- the first time it's asked). (In a do: the file's main chunk is at Lua's
--- 200 locals.)
+-- the first time it's asked); in a shared group, the frame's (by name; none:
+-- the group's). (In a do: the file's main chunk is at Lua's 200 locals.)
 do
-	local sectionOfGroup
-	function ns.ShowInSectionOn(group)
-		if not sectionOfGroup then
-			sectionOfGroup = {}
-			for _, item in ipairs(ns.COMBAT_SHOW or {}) do
-				if not item.key:find("^addon:") and item.page ~= "gamepad" then
-					for _, each in ipairs(item.groups or { item.key }) do
-						sectionOfGroup[each] = sectionOfGroup[each] or item.page or "other"
-					end
+	local sectionOfGroup, sectionOfName, padNames
+	local function Sort()
+		sectionOfGroup, sectionOfName, padNames = {}, {}, {}
+		-- (Retail's queue eye, no row, sits by the micro menu: Menus & Info's,
+		-- the user, 2026-12-12. Forever's is in the minimap's group.)
+		sectionOfName.QueueStatusButton = "interface"
+		for _, item in ipairs(ns.COMBAT_SHOW or {}) do
+			if item.page == "gamepad" then
+				-- (In gamepad mode these rows have the XP and rep bars.)
+				if item.gamepadOnly and not (ns.isRetail and item.retail == false) then
+					for _, name in ipairs(item.frames or {}) do padNames[name] = true end
+				end
+			elseif not item.key:find("^addon:") then
+				for _, each in ipairs(item.groups or { item.key }) do
+					sectionOfGroup[each] = sectionOfGroup[each] or item.page or "other"
+				end
+				for _, name in ipairs(item.frames or {}) do
+					sectionOfName[name] = sectionOfName[name] or item.page or "other"
 				end
 			end
 		end
-		local key = ns.SHOW_IN_SWITCH[sectionOfGroup[group] or false]
-		return not key or ns.db[key] ~= false
 	end
+	function ns.ShowInSectionOn(group, name)
+		if not sectionOfGroup then Sort() end
+		local shared = ns.SHARED_GROUPS[group]
+		local section = shared and (name and sectionOfName[name] or shared) or sectionOfGroup[group]
+		local key = ns.SHOW_IN_SWITCH[section or false]
+		if not key or ns.db[key] ~= false then return true end
+		return shared and name and padNames[name] and ns.IsGamePadOn() or false
+	end
+	-- (A row given more frames: a supported addon's, ns.FadeWithRow.)
+	function ns.ForgetSections() sectionOfGroup = nil end
 end
-local function GroupHandled(group)
+-- (name: the frame's, when one is asked about: a shared group's frames go by
+-- their own rows' sections, ns.SHARED_GROUPS.)
+local function GroupHandled(group, name)
 	local db = ns.db
 	-- (Hidden by its row's key, Keybinds page: handled with its page off too.)
-	if ns.frameForceOn and ns.FrameGroupForced(group) then
+	if ns.frameForceOn and ns.FrameGroupForced(group, name) then
 		return true
 	end
 	if group:find("^addon:") or group:find("^extra:") then
@@ -972,7 +998,7 @@ local function GroupHandled(group)
 		return false
 	end
 	if not OWN_PAGE_GROUPS[group] then
-		return ns.ShowInSectionOn(group)
+		return ns.ShowInSectionOn(group, name)
 	end
 	-- (And the Gamepad page's Show tab, where their rows are: off, let go.
 	-- Audit 2026-11-25.)
@@ -1092,7 +1118,7 @@ local function AddFrame(frame, group)
 		return false
 	end
 	-- (Its page's master switch off: left alone.)
-	if not GroupHandled(group) then
+	if not GroupHandled(group, name) then
 		return false
 	end
 	-- (Another addon fading it now: ns.FrameYieldedTo.)
@@ -3813,7 +3839,10 @@ do
 		return target
 	end
 	-- (A group with a frame hidden by its key: GroupHandled, page off or not.)
-	function ns.FrameGroupForced(group)
+	-- (In a shared group only the frame itself: the bags hidden by their key
+	-- had the action bars fade with their own section, or the HUD, off.)
+	function ns.FrameGroupForced(group, name)
+		if name and ns.SHARED_GROUPS[group] then return forcedNames[name] == "hide" end
 		return handledGroups[group] or false
 	end
 	-- "hide", "show" or nil: a row's own key's state (the Frames tab's labels).
@@ -13185,6 +13214,14 @@ local function SyncSwitches()
 		changed, turnedOn = true, turnedOn or padShow
 	end
 	switchesWere["audit:padShow"] = padShow
+	-- (Menus & Info's Show in off: its XP and rep bars are the Gamepad page's
+	-- rows' in gamepad mode, let go out of it, ns.ShowInSectionOn. Only asked
+	-- with it off.)
+	local padBars = ns.db.showInInterface == false and ns.IsGamePadOn() or false
+	if switchesWere.padBars ~= nil and switchesWere.padBars ~= padBars then
+		changed, turnedOn = true, turnedOn or padBars
+	end
+	switchesWere.padBars = padBars
 	-- (The Cooldown Manager page and its tracked buffs' tabs: its rings and
 	-- stack counts started or stopped as they flip. Audit 2026-11-25.)
 	local cdm = (ns.PageOn("handleCooldowns") and 1 or 0) + (ns.CdmTabOff("buffs") and 0 or 2)
@@ -13211,7 +13248,7 @@ local function SyncSwitches()
 	end
 	for i = #ns.managed, 1, -1 do
 		local entry = ns.managed[i]
-		if not GroupHandled(entry.group) then
+		if not GroupHandled(entry.group, entry.name) then
 			RemoveFrame(entry.frame)
 		elseif ns.FrameYieldedTo(entry.frame) then
 			RemoveFrame(entry.frame, true)
@@ -17824,6 +17861,7 @@ function ns.FadeWithRow(rowKey, group, names, own, hook)
 		hookedNames[name] = hook or nil
 		LetGo(name)
 	end
+	ns.ForgetSections() -- (its frames' sections, worked out again when next asked)
 end
 
 -- Game frames whose alpha the addon sets: followed (checked, never hooked).
