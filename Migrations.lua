@@ -7604,6 +7604,57 @@ STEPS[#STEPS + 1] = function()
 	ns.db.sleepBagAlignV1 = true
 end
 
+-- The chat camera's two scenes (NPCs you talk to, NPCs chatting nearby) on to
+-- start with since 2026-12-12 (the user: "this should be for new installs or
+-- resets only"), off before. The live settings hold theirs already (every
+-- default is written at login); a saved profile holds only what differed from
+-- its base, so one unset there whose base by the old default had it off gets
+-- off written (Cinema's base has them on: left). Backups too, a deleted
+-- profile's as well: a restore isn't a reset (stored against the defaults,
+-- Backups.lua). Not reset points: a Reset brings the new default. Only with
+-- Cameras loaded (the settings are its): left out, done once it's back; a new
+-- install's never. Once.
+-- Cost: once ever, one base worked out per saved profile.
+-- (db: the saved settings; Tools/offline/chatscenesdefault.lua hands in pretend ones.)
+local CHAT_SCENES_OLD = { sceneOffChat = true, sceneOffChatNearby = true }
+function ns.ChatScenesOffForImport(settings, base)
+	if type(settings) ~= "table" then return end
+	for key in pairs(CHAT_SCENES_OLD) do
+		if settings[key] == nil and ns.DEFAULTS[key] ~= nil and (base or CHAT_SCENES_OLD)[key] == true then
+			settings[key] = true
+		end
+	end
+end
+function ns.ChatScenesOffForOld(db)
+	local function Pin(store, name)
+		local ok, base = pcall(ns.RawProfileBase, name, CHAT_SCENES_OLD)
+		ns.ChatScenesOffForImport(store, ok and type(base) == "table" and base or nil)
+	end
+	Pin(db, db.liveProfile or db.profile)
+	for name, copy in pairs(type(db.profiles) == "table" and db.profiles or {}) do
+		Pin(type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy, name)
+	end
+	local function PinBackups(list)
+		for _, backup in ipairs(type(list) == "table" and list or {}) do
+			if type(backup) == "table" then ns.ChatScenesOffForImport(backup.settings) end
+		end
+	end
+	for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do PinBackups(list) end
+	for _, entry in pairs(type(db.deletedProfiles) == "table" and db.deletedProfiles or {}) do
+		if type(entry) == "table" then PinBackups(entry.backups) end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.chatScenesOffV1 then return end
+	if not ns.newInstall then
+		-- (Cameras left out: once it's back. Its defaults are the kept copy's
+		-- till then, Modules.lua: the old ones.)
+		if not ns.ModuleLoaded("cameras") then return end
+		ns.ChatScenesOffForOld(ns.db)
+	end
+	ns.db.chatScenesOffV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

@@ -158,9 +158,10 @@ for _, scene in ipairs(SCENES) do
 end
 -- (The chat camera: ChatCam.lua; no music switch yet.)
 if ns.ChatCamCommand then
-	-- (Ticked off to start with: the Cinema profile's cameras tick them on.)
+	-- (On to start with as every scene, the user 2026-12-12: new installs and
+	-- resets only. Off before: Migrations.lua's ns.ChatScenesOffForOld.)
 	for _, scene in ipairs(SCENES) do
-		if scene.chat then OwnScene(SceneTrigger(scene), true) end
+		if scene.chat then OwnScene(SceneTrigger(scene), false) end
 	end
 	-- Capital cities' citizens never stop chatting: that row's Cities unticked
 	-- to start with (its other ticks follow the chat camera's).

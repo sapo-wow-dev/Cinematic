@@ -210,7 +210,7 @@ local watcher = CreateFrame("Frame")
 -- The Cameras page's rows (each "chat" or "none"): "NPCs you talk
 -- to" (chatCamera) and "NPCs chatting nearby" (chatNearbyCamera, once you've
 -- stood still chatNearbyDelay seconds: see Ambient). Their scenes start ticked
--- off (CameraRows.lua; the Cinema profile's cameras tick them on).
+-- on (CameraRows.lua), off in the profiles with only some cameras.
 ns.DEFAULTS.chatCamera = "chat"
 ns.DEFAULTS.chatNearbyCamera = "chat"
 ns.DEFAULTS.chatNearbyDelay = 3

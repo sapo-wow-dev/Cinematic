@@ -153,7 +153,7 @@ ns.SLOT_CHOICES = {
 		{ part = "pure", label = "All the time", line = "Every camera, even while you stand still, and none waits after a fight",
 			modules = { "pure-cameras", "still-afk", "camera-music" } },
 		{ part = "immersive", label = "Often", line = "Flights, campfires, vistas, fishing, quests, going AFK and more",
-			modules = { "walk-run-music" } },
+			modules = { "walk-run-music", "no-chat-camera" } },
 		{ part = "lite", label = "Sometimes", line = "Flights, AFK, your Hearthstone, cozy moments, sitting and death",
 			modules = { "some-cameras" } },
 		{ part = "off", label = "Never", line = "The camera is all yours", modules = { "no-cameras" } },
@@ -165,9 +165,9 @@ ns.SLOT_CHOICES = {
 		{ part = "standard", hidden = true, label = "Every camera", line = "Every camera, as the defaults have them",
 			modules = {} },
 		-- (Only the welcome window's Auto Cams switch, and a new player's start:
-		-- not offered. The user 2026-12-10: every camera on.)
+		-- not offered. The user 2026-12-10: every camera on; 2026-12-12: every scene.)
 		{ part = "all", hidden = true, label = "Every camera and chat",
-			line = "Every camera, and the chat camera when an NPC talks to you", modules = { "chat-camera" } },
+			line = "Every camera, and the chat camera when an NPC talks to you or near you", modules = { "chat-camera" } },
 	} },
 	vfx = { label = "Look", page = "Effects", question = "How should the world look?",
 		about = "Screen effects in CineMode: letterbox bars, a color tint, a vignette and weather.", default = "standard", choices = {

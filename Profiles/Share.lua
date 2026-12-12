@@ -231,8 +231,9 @@ function ns.ExportProfile(name, longForm)
 		-- And every Cards page row on: one from before left them out as off,
 		-- ns.CardsOnForImport. 20261211: New zone on too, the same way.
 		-- 20261212: Roll Vision's Popup location Right: one from before left it
-		-- out as Under, ns.RollPlaceOld.)
-		defaultsSince = 20261212,
+		-- out as Under, ns.RollPlaceOld. 20261213: the chat camera's two scenes
+		-- on: one from before left them out as off, ns.ChatScenesOffForImport.)
+		defaultsSince = 20261213,
 	}
 	-- (A theme of yours is the account's, not the profile's: it goes along as
 	-- a theme's own share text, added to theirs on import. Older versions skip it.)
@@ -320,6 +321,10 @@ function ns.ReadSharedProfile(text)
 	end
 	-- (And Roll Vision's Popup location, Right since 20261212: one from before left it out as Under.)
 	if (tonumber(data.defaultsSince) or 0) < 20261212 and ns.RollPlaceOld then ns.RollPlaceOld(data.settings) end
+	-- (And the chat camera's scenes, on since 20261213: one from before left them out as off.)
+	if (tonumber(data.defaultsSince) or 0) < 20261213 and ns.ChatScenesOffForImport then
+		ns.ChatScenesOffForImport(data.settings)
+	end
 	for key, value in pairs(data.settings) do
 		if ns.KnownProfileSetting(key, value) then
 			settings[key] = value

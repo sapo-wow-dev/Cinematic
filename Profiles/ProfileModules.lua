@@ -669,27 +669,35 @@ ns.PROFILE_MODULES = {
 		end },
 	{ key = "lite-cameras", name = "Just a few cameras", scope = { "Scenes" },
 		tip = "Just flights (and fly-bys), AFK, and your Hearthstone and teleports: no cozy, vista, fish, " ..
-		"RP walk, auto-run, death or quest cameras.",
+		"RP walk, auto-run, death, quest or chat cameras.",
 		apply = function(set)
-			CamsOff(set, { "cozy", "vista", "fish", "walk", "run", "death", "quest" })
+			CamsOff(set, { "cozy", "vista", "fish", "walk", "run", "death", "quest", "chatcam" })
 		end },
 	{ key = "some-cameras", name = "Some cameras", scope = { "Scenes" },
 		tip = "Flights (and fly-bys), AFK, your Hearthstone and teleports, cozy moments (a campfire, a chair, " ..
-		"/sleep, emotes, logging out), looking out (/sit, /stare) and death: no fish, RP walk, auto-run or quest cameras.",
+		"/sleep, emotes, logging out), looking out (/sit, /stare) and death: no fish, RP walk, auto-run, quest or chat cameras.",
 		apply = function(set)
-			CamsOff(set, { "fish", "walk", "run", "quest" })
+			CamsOff(set, { "fish", "walk", "run", "quest", "chatcam" })
 		end },
-	-- (The chat camera's NPC-speech row only: chatter nearby stays off, it
-	-- plays often. Its row exists only where the chat camera does.)
+	-- (Both the chat camera's scenes: every scene on to start with, the user
+	-- 2026-12-12; chatter nearby was left off. Its rows exist only where the
+	-- chat camera does.)
 	{ key = "chat-camera", name = "Chat camera", scope = { "Scenes" },
-		tip = "An NPC talking to you brings the chat camera.",
+		tip = "An NPC talking to you brings the chat camera, and so do NPCs chatting nearby once you stand still " ..
+			"a few seconds (not in capital cities).",
 		apply = function(set)
 			if ns.DEFAULTS.sceneOffChat ~= nil then set("sceneOffChat", false) end
+			if ns.DEFAULTS.sceneOffChatNearby ~= nil then set("sceneOffChatNearby", false) end
 		end },
+	-- (The chat camera's scenes are on to start with since 2026-12-12: this
+	-- keeps the Often choice as it was.)
+	{ key = "no-chat-camera", name = "No chat camera", scope = { "Scenes" },
+		tip = "NPCs talking don't bring the chat camera.",
+		apply = function(set) CamsOff(set, { "chatcam" }) end },
 	{ key = "no-cameras", name = "No cameras", scope = { "Cameras", "Scenes" },
 		tip = "No camera moves on its own.",
 		apply = function(set)
-			CamsOff(set, { "flight", "idle", "cozy", "tele", "vista", "fish", "walk", "run", "death", "quest" })
+			CamsOff(set, { "flight", "idle", "cozy", "tele", "vista", "fish", "walk", "run", "death", "quest", "chatcam" })
 		end },
 	{ key = "travel-cinemode", name = "CineMode on flights, teleports and AFK", scope = { "Scenes" },
 		tip = "With Start in CineMode off, flights, your Hearthstone, teleports and going AFK bring CineMode on " ..

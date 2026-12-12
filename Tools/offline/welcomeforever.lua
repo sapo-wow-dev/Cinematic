@@ -2,7 +2,7 @@
 -- on the stand-in, each case a fresh load:
 --   new      a new install: "My setup" from the defaults, page 1 on but the
 --            Shoulder Cam, Auto Cams with every camera on (the chat camera's
---            NPC speech too, off and on again), every Vision off but
+--            two scenes too, off and on again), every Vision off but
 --            Teleport and Death, Quality of Life left out; those two
 --            switched off and closed: Visions left out,
 --            no reload asked; the letterbox fades in fights, up through them
@@ -339,11 +339,12 @@ do
 	-- (Retail's too since 2026-12-09.)
 	Check("new: Cinematic layout's switch reads off", W.Rows().layout ~= nil and W.Rows().layout.control.on == false)
 	-- (Every camera on, the user 2026-12-10: every built-in scene's row ticked
-	-- on, the chat camera's NPC speech too; chatter nearby stays off.)
+	-- on, the chat camera's NPC speech too; chatter nearby with them since
+	-- 2026-12-12, the user: "by default we should make all scenes on".)
 	local function ScenesOff()
 		local off = {}
 		for _, scene in ipairs(ns.BUILTIN_SCENES or {}) do
-			if ns.DEFAULTS[scene.sceneOff] ~= nil and scene.key ~= "ChatNearby" and db[scene.sceneOff] ~= false then
+			if ns.DEFAULTS[scene.sceneOff] ~= nil and db[scene.sceneOff] ~= false then
 				off[#off + 1] = scene.key
 			end
 		end
@@ -353,10 +354,15 @@ do
 	Check("new: every camera's scene on", ScenesOff() == "", ScenesOff())
 	Check("new: the chat camera's NPC speech on", ns.DEFAULTS.sceneOffChat == nil or db.sceneOffChat == false,
 		tostring(db.sceneOffChat))
-	Check("new: chatter nearby left off", ns.DEFAULTS.sceneOffChatNearby == nil or db.sceneOffChatNearby == true,
+	Check("new: chatter nearby on", ns.DEFAULTS.sceneOffChatNearby == nil or db.sceneOffChatNearby == false,
 		tostring(db.sceneOffChatNearby))
+	Check("new: chatter nearby not in capital cities", ns.DEFAULTS.sceneOffChatNearby == nil
+		or (db.cityShow or {})["trig:ChatNearby"] ~= true and ns.LIST_DEFAULTS.cityShow["trig:ChatNearby"] == false)
 	Flip(ns, "auto")
 	Check("new: Auto Cams off: no camera", ns.SlotPartMatches("camera", "off"))
+	Check("new: Auto Cams off: both chat scenes off", ns.DEFAULTS.sceneOffChat == nil
+		or (db.sceneOffChat == true and db.sceneOffChatNearby == true),
+		tostring(db.sceneOffChat) .. " " .. tostring(db.sceneOffChatNearby))
 	Flip(ns, "auto")
 	Check("new: Auto Cams on again: every camera", ns.SlotPartMatches("camera", "all") and ScenesOff() == "",
 		ScenesOff())
