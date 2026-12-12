@@ -63,6 +63,38 @@ local function Value(cvar)
 	local ok, v = pcall(GetCVar, cvar)
 	return ok and v ~= nil and tostring(v) or nil
 end
+-- Your own value, read and written: while CineMode or a row holds a setting
+-- it's the one saved to come back. (q7589 read the held ones as yours, in a
+-- dungeon with CineMode just switched off, and "put back" those.)
+local function Own(cvar)
+	local saved = ns.db.savedCVars[cvar]
+	if saved ~= nil then return tostring(saved) end
+	return Value(cvar)
+end
+local function SetOwn(cvar, value)
+	if ns.db.savedCVars[cvar] ~= nil then ns.db.savedCVars[cvar] = value else pcall(SetCVar, cvar, value) end
+end
+-- What q7589 (2026-12-12 11:09) left as yours, put right once: each only if
+-- it's still what that run wrote. Not in a fight: the next login then.
+ns.DungeonPlatesRepair = function()
+	if CinematicDB.dungeonPlatesRepaired or InCombatLockdown() then return end
+	CinematicDB.dungeonPlatesRepaired = true
+	for cvar, v in pairs({ nameplateShowFriendlyNPCs = { "0", "1" }, nameplateShowFriendlyPlayerPets = { "0", "1" },
+		nameplateShowFriendlyPlayerMinions = { "0", "1" }, nameplateShowEnemies = { "1", "0" } }) do
+		local was = Own(cvar)
+		if was == v[1] then SetOwn(cvar, v[2]) end
+		ns.Log("cvar", ("%s: yours %s -> %s (what the test q7589 changed, put right)"):format(cvar, tostring(was),
+			tostring(Own(cvar))))
+	end
+end
+local repairer = CreateFrame("Frame")
+repairer:RegisterEvent("PLAYER_LOGIN")
+repairer:SetScript("OnEvent", function()
+	-- (After the login's own putting back and CineMode's first pass. This account's alone: it has that run's log.)
+	if CinematicDB and not CinematicDB.dungeonPlatesRepaired and CinematicDB.testQueue_q7589Log then
+		C_Timer.After(5, ns.DungeonPlatesRepair)
+	end
+end)
 local function On(cvar) return Value(cvar) == "1" end
 local function PetsOn()
 	for _, cvar in ipairs(PETS) do
@@ -201,13 +233,15 @@ end
 local function PutBack(extra)
 	Dungeon(false)
 	Group(false)
+	-- (The realenemies step's: held by CineMode now, what it saved as yours.)
+	if extra.cvar_nameplateShowEnemies then SetOwn("nameplateShowEnemies", extra.cvar_nameplateShowEnemies) end
 	if InCombatLockdown() then return "in a fight: friendly plate settings left as they are" end
 	if Cine() then SetCine(false) end
 	local back = 0
 	for _, cvar in ipairs(CVARS) do
 		local was = extra["cvar_" .. cvar]
 		if was ~= nil and was ~= "<nil>" then
-			pcall(SetCVar, cvar, was)
+			SetOwn(cvar, was)
 			back = back + 1
 		end
 	end
@@ -274,9 +308,9 @@ ns.TestKit.Define({
 		Group(false)
 		-- (Yours kept, then OFF for the run, set out of CineMode so they're yours.)
 		for _, cvar in ipairs(CVARS) do
-			local v = Value(cvar)
+			local v = Own(cvar)
 			r:Keep("cvar_" .. cvar, v or "<nil>")
-			if v then pcall(SetCVar, cvar, "0") end
+			if v then SetOwn(cvar, "0") end
 		end
 		for _, kind in ipairs({ "Friends", "FriendlyMinions", "FriendlyNPCs" }) do
 			r:Set("plateInstance" .. kind, "hide")
@@ -450,6 +484,67 @@ ns.TestKit.Define({
 			end
 			Group(false)
 		end },
+		-- Enemy plates in a real dungeon, yours OFF in the game (Forever's
+		-- default): CineMode holds them on there since 2026-12-12 (The Hall of
+		-- Thanes showed none). Your target's plate up, friendly settings not
+		-- moved, yours back out of CineMode. Offline: dungeonenemymatrix.lua.
+		{ key = "realenemies", title = "Real dungeon, an enemy's plate, CineMode on",
+			needs = "Inside a dungeon, an enemy in sight, out of a fight",
+			run = function(r)
+				local E = "nameplateShowEnemies"
+				InRealInstance(r)
+				r:Keep("cvar_" .. E, Own(E) or "0")
+				SetCine(false)
+				r:Sleep(2)
+				SetOwn(E, "0")
+				local function Friendly()
+					local out = {}
+					for _, cvar in ipairs(CVARS) do out[#out + 1] = tostring(Value(cvar)) end
+					return table.concat(out, " ")
+				end
+				SetCine(true)
+				r:WaitFor("Hands off: CineMode coming on", { check = Cine, handsOff = true })
+				r:Sleep(SETTLE)
+				-- (Shown as the page has them: friendly ones stay off, all Hidden.)
+				AllOff(r, "friendly plates, CineMode on in a real dungeon")
+				local set = ns.plates.ENEMY_CVARS
+				r:Verdict(set and set.active and Value(E) == "1", ("yours off: CineMode holds enemy plates on (%s = %s, held %s)")
+					:format(E, tostring(Value(E)), tostring(set and set.active)))
+				local function Plate()
+					local ok, plate = pcall(C_NamePlate.GetNamePlateForUnit, "target")
+					local frame = ok and plate and plate.UnitFrame
+					return plate ~= nil and ok, frame and frame:IsVisible() and frame:GetEffectiveAlpha() or 0
+				end
+				local function Look(when)
+					local has, alpha = Plate()
+					r:Log(("%s: target's plate %s, alpha %s, plates %d, %s=%s, friendly %s"):format(when, tostring(has),
+						tostring(alpha), #(C_NamePlate.GetNamePlates() or {}), E, tostring(Value(E)), Friendly()))
+					return has, alpha
+				end
+				local function Foe()
+					return ns.Flag(UnitExists("target")) and ns.Flag(UnitCanAttack("player", "target"))
+						and not ns.Flag(UnitIsDeadOrGhost("target")) and not InCombatLockdown()
+				end
+				-- (One targeted already: no ask, the wait would want a change.)
+				if not Foe() then
+					r:WaitFor("Target an enemy you can see, not too far, WITHOUT pulling it. Then hands off.", { check = Foe })
+				end
+				r:Prompt("Hands off: keep your target", nil, 12, nil, true)
+				r:Sleep(3)
+				local has, alpha = Look("CineMode on")
+				r:Verdict(has and alpha > 0.5, ("your target's plate is up in CineMode (plate %s, alpha %s)"):format(
+					tostring(has), tostring(alpha)))
+				r:Shot("dungeon, CineMode on, an enemy targeted: its plate up")
+				if InCombatLockdown() then
+					r:Skip("a fight started: CineMode off not looked at")
+					return
+				end
+				SetCine(false)
+				r:Sleep(3)
+				has = Look("CineMode off")
+				r:Verdict(Value(E) == "0" and not has, ("CineMode off: yours back, off (%s = %s, plate %s)"):format(E,
+					tostring(Value(E)), tostring(has)))
+			end },
 		-- Into a REAL dungeon, nothing faked. The player's 2026-12-10 /cine debug
 		-- plates, grouped in WoW Forever's City of Dalaran dungeon: "place=Cities",
 		-- "in instance=true", Hidden "not held", every plate kept on (its name was

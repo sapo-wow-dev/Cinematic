@@ -32,6 +32,7 @@ local MARKS = {
 	["Fishing reel"] = "more",
 	["Plates off"] = "nothing",
 	["All plates on"] = "nothing",
+	["Enemy plates on"] = "nothing", -- (the same enemy settings as All plates on)
 	["Plates one size"] = "nothing",
 	["Offscreen plates on"] = "nothing",
 	["Offscreen plates off"] = "nothing",

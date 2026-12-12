@@ -230,6 +230,7 @@ Matrix.Run({
 		-- Group members row in a group, the Friends row kept up for "bars".)
 		local dungeon = c.place == "dungeon"
 		local inCine = not dungeon or c.set == "players" or c.set == "offscreen"
+			or c.set == "enemies" -- (since 2026-12-12: Tools/audits/2026-12-12-dungeon-enemy-plates.md)
 		local outside = c.set == "players" and c.with == "group" and not dungeon
 		local blocked = c.fight == "in" and flagged and not WRITERS[c.writer][2]
 		local function Say(was, hit, after, next, last)
@@ -288,7 +289,8 @@ Matrix.Run({
 		local world = c.place == "world"
 		local rowOut = world and c.with == "group" and "1" or own -- (the Group members row, out of CineMode)
 		-- What CineMode has each at (nil: not held), and whether ours stays.
-		local cineE, cineF = world and "1" or nil, c.place == "hidden" and "0" or "1"
+		-- (Enemies in a dungeon too since 2026-12-12: 2026-12-12-dungeon-enemy-plates.md.)
+		local cineE, cineF = "1", c.place == "hidden" and "0" or "1"
 		local e, f = own, rowOut
 		if c.cine == "on" then e, f = cineE or own, cineF end
 		local was = e .. f

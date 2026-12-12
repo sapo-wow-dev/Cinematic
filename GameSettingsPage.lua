@@ -82,6 +82,7 @@ local PURPOSES = {
 	{ "^Duel plates$", "Duel Vision", "duelHideOthers" },
 	{ "^Instance plates off", "CineMode in dungeons and raids", "handlePlates" },
 	{ "^All plates on$", "CineMode fades nameplates", "handlePlates" },
+	{ "^Enemy plates on$", "CineMode in dungeons and raids", "handlePlates" },
 	{ "^Friendly player", "CineMode fades nameplates", "handlePlates" },
 	{ "^Friendly minion", "CineMode fades nameplates", "handlePlates" },
 	{ "^Offscreen plates", "Nameplates page: offscreen plates", "plateOffscreen" },

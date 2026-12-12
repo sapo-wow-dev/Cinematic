@@ -205,6 +205,11 @@ end
 function ns.PlatesForcedHere(cinematic)
 	return cinematic and ns.db.handlePlates and ns.PlateSuffix() ~= "Instances" or false
 end
+-- In dungeons and raids: the enemy ones alone (ns.plates.ENEMY_CVARS). The
+-- game locks only friendly plates there; enemy ones fade as anywhere.
+function ns.EnemyPlatesForcedHere(cinematic)
+	return cinematic and ns.db.handlePlates and ns.PlateSuffix() == "Instances" or false
+end
 
 -- Whether this client has any of a group's name settings.
 function ns.HasNameSettings(group)
@@ -4409,6 +4414,7 @@ function ns.PrintPlatesDebug()
 			keptHere[#keptHere + 1] = kind
 		end
 	end
+	ns.Print(("dungeon enemy plates: %s"):format(ns.plates.ENEMY_CVARS.active and "held on" or "not held"))
 	ns.Print(("pvp fights=%s"):format(tostring(InPvPFight())))
 	ns.Print(("place=%s, kept up here=%s"):format(placeSuffix or "open world",
 		#keptHere > 0 and table.concat(keptHere, ", ") or "none"))
@@ -5127,6 +5133,10 @@ end
 -- friendly players' say, stayed up in full all through the fight.
 -- (On ns.plates: this file's main chunk is at Lua's 200 locals.)
 function ns.plates.LetGoForFight()
+	if ns.plates.ENEMY_CVARS.active and not InCombatLockdown() then
+		ns.plates.HoldEnemies(false)
+		ns.plates.seen.at = nil
+	end
 	if FORCED_PLATE_CVARS.active and not InCombatLockdown() then
 		-- (Friendly players' plates you switched off: yours back, the set left
 		-- on, so the first pass after the fight doesn't put them up.)
@@ -5244,6 +5254,7 @@ function ns.PlateShownAnyway(unit)
 		return true
 	end
 	local kind = PlateKind(unit)
+	if kind and ns.plates.ENEMY_CVARS.active and ns.plates.ENEMY_KINDS[kind] then return true end
 	return not kind or OwnKindShown(kind)
 end
 
@@ -5465,6 +5476,35 @@ for kind, cvars in pairs(PLATE_KIND_CVARS) do
 			if cvar ~= "nameplateShowFriendlyPlayers" then -- (FRIEND_PLAYER_CVARS)
 				FORCED_PLATE_CVARS.values[cvar] = "1"
 			end
+		end
+	end
+end
+-- In dungeons and raids that set is let go for the friendly plates' sake, and
+-- the enemy ones went with it: yours off (Forever's default), CineMode showed
+-- no enemy plate there at all, your target's neither (The Hall of Thanes,
+-- 2026-12-12). These hold them on there. Not nameplateShowAll nor the plate
+-- names' switch: those work on friendly plates too. Fix card
+-- Tools/audits/2026-12-12-dungeon-enemy-plates.md.
+ns.plates.ENEMY_KINDS = { Enemies = true, EnemyNPCs = true, NeutralNPCs = true, EnemyMinions = true,
+	EnemyMinor = true, NeutralMinor = true }
+do
+	local values = {}
+	for kind in pairs(ns.plates.ENEMY_KINDS) do
+		for _, cvar in ipairs(PLATE_KIND_CVARS[kind]) do values[cvar] = "1" end
+	end
+	ns.plates.ENEMY_CVARS = ns.CVarSet("Enemy plates on", "CineMode in dungeons and raids: enemy plates on, fades decide",
+		{ secure = true, playerWins = true, cineHold = true, values = values })
+end
+-- Taken or let go as `want`. Taken: never under the switch that turns every
+-- plate off (that goes on again on top), and kinds you have off start hidden.
+function ns.plates.HoldEnemies(want)
+	local set = ns.plates.ENEMY_CVARS
+	if (set.active or false) == want then return end
+	if want then ns.ShowPlatesNow() end
+	ns.ApplyCVarSet(set, want)
+	if want and set.active then
+		for kind in pairs(ns.plates.ENEMY_KINDS) do
+			if not OwnKindShown(kind) then combatCap[kind] = 0 end
 		end
 	end
 end
@@ -5878,8 +5918,12 @@ local function SideShown(side)
 end
 
 local function UpdatePlateClicks()
+	-- (In dungeons and raids the enemy side alone: see ns.plates.ENEMY_CVARS.)
+	local enemies = ns.plates.ENEMY_CVARS.active
 	for name, side in pairs(PLATE_SIDES) do
-		SetPlateClicks(name, not platesForced or SideShown(side))
+		local held = platesForced or (enemies and name == "Enemy")
+		SetPlateClicks(name, not held or SideShown(side)
+			or (not platesForced and (unitRowLevel.NearbyEnemies or 0) > 0))
 	end
 end
 
@@ -5962,6 +6006,7 @@ local function ReleasePlates()
 	platesActive = false
 	platesForced = false
 	ns.ApplyCVarSet(FORCED_PLATE_CVARS, false)
+	ns.plates.HoldEnemies(false)
 	ns.ApplyCVarSet(ns.plates.FAR_NAME_CVARS, false)
 	ns.ApplyCVarSet(ns.plates.FRIEND_BODY_CVARS, false)
 	ns.ApplyCVarSet(ns.plates.FRIEND_MINION_CVARS, false)
@@ -5986,6 +6031,7 @@ local function ReleasePlates()
 		locked = locked or set.active or false
 	end
 	platesReleased = not ns.plates.off and not locked and not duels.on and not FORCED_PLATE_CVARS.active
+		and not ns.plates.ENEMY_CVARS.active
 		and not ns.plates.FRIEND_BODY_CVARS.active and not ns.plates.FRIEND_MINION_CVARS.active
 		and not ns.plates.FRIEND_PLAYER_CVARS.active
 		and not ns.OFFSCREEN_PLATE_CVARS.active and not ns.NO_OFFSCREEN_PLATE_CVARS.active
@@ -6279,8 +6325,11 @@ function ns.UpdatePlates(cinematic, elapsed)
 	-- Its step: the Name Style page's Far names, 1 = none.)
 	-- (FarStepChanged holds or lets go the set itself; in a fight both waited.)
 	ns.plates.FarStepChanged()
-	if not platesForced then
+	if platesForced then
+		ns.plates.HoldEnemies(false)
+	else
 		ns.ApplyCVarSet(FORCED_PLATE_CVARS, false)
+		ns.plates.HoldEnemies(ns.EnemyPlatesForcedHere(cinematic))
 		ns.ApplyCVarSet(ns.plates.FRIEND_BODY_CVARS, false)
 		ns.ApplyCVarSet(ns.plates.FRIEND_MINION_CVARS, false)
 		-- (Friendly players' plates held on where a row shows them here, out of

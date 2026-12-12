@@ -135,6 +135,10 @@ local function CineCell(kind, place)
 		end
 		return OFF .. "off", off
 	end
+	if place.suffix == "Instances" and kind.how == "forced"
+		and kind.label ~= "Friendly NPCs" and kind.label ~= "All plates switch" then
+		return ON .. "on", { "CineMode turns enemy plates on here (ns.plates.ENEMY_CVARS); the Nameplates rows fade them." }
+	end
 	if place.suffix == "Instances" then
 		local why = { "CineMode doesn't hold plates in dungeons and raids (PlatesForcedHere): your settings." }
 		if kind.how ~= "forced" then why[2] = "The game locks friendly plates there anyway." end

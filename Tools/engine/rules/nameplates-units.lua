@@ -928,6 +928,18 @@ return {
     source = "memory: raid-marker-findings",
   },
   {
+    id = "forever.plate.enemy-open-in-dungeon",
+    area = "nameplates",
+    clients = { "forever" },
+    api = { "nameplateShowEnemies", "C_NamePlate.GetNamePlateForUnit" },
+    when = "inside a dungeon (The Hall of Thanes), out of a fight, solo",
+    rule = "In a dungeon only friendly plates are locked: with nameplateShowEnemies 1 a targeted enemy NPC has a plate in the usual list, its UnitFrame readable and at the alpha an addon sets. With it 0 there is no plate.",
+    status = "tested",
+    tested = "2026-12-12",
+    proof = "/cine debug dungeonplates realenemies, run q7589: plate, alpha 0.996 at 1; none at 0",
+    source = "Tools/tests/dungeon-enemy-plates.md",
+  },
+  {
     id = "retail.delve.companion-party",
     area = "units",
     clients = { "retail" },
