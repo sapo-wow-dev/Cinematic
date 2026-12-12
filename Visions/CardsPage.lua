@@ -417,7 +417,12 @@ local function OwnGroup(id, group)
 end
 local function Follow(id, group)
 	local db = ns.GetDB()
-	for _, field in ipairs(group[2]) do db[ns.CardKey(field, id)] = "default" end
+	for _, field in ipairs(group[2]) do
+		local key = ns.CardKey(field, id)
+		-- (The Sleeping bag line starts in the middle, not where its type has
+		-- it: reset to follow that, it jumped to the left. Checkup 2026-12-12.)
+		db[key] = id == "sleepBag" and ns.DEFAULTS[key] or "default"
+	end
 end
 -- What of them the Sleeping bag line follows: it's a line of its own
 -- (SleepingBag.lua), not a card, so the rest did nothing on its Style tab (a
