@@ -804,8 +804,10 @@ end
 -- Lays out row.list's entries (each with left, right: as if unmoved; top:
 -- where its words start, the top bar's; since): each one's shift, or false if
 -- they don't fit (one alone always does, where it'd be by itself, or beside
--- the notch if it's in the way and there's room). dry: only whether they fit,
--- nothing set.
+-- the notch if it's in the way and there's room: its words (wordsLeft,
+-- wordsRight), not the line its style draws, 60% of the screen wide, which
+-- fits on neither side: a player's Victory stayed under the camera,
+-- 2026-12-11). dry: only whether they fit, nothing set.
 local function Lay(row, list, dry)
 	local n = #list
 	if n == 0 then return true end
@@ -821,7 +823,9 @@ local function Lay(row, list, dry)
 	for i = 1, n do total = total + (list[i].right - list[i].left) + gap end
 	local start
 	if n == 1 then
-		start = list[1].left
+		local one = list[1]
+		start = one.wordsLeft or one.left
+		total = (one.wordsRight or one.right) - start
 	elseif row.align == "left" then
 		start = list[1].left
 	elseif row.align == "right" then
@@ -835,12 +839,16 @@ local function Lay(row, list, dry)
 			-- (No room either side: a row doesn't fit; one alone stays where
 			-- it'd be by itself.)
 			if n > 1 then return false end
-			start = list[1].left
+			start = list[1].wordsLeft or list[1].left
 		end
 	elseif n > 1 and (start < ROW_EDGE or start + total > width - ROW_EDGE or Crowds(row, start, start + total, gap)) then
 		return false
 	end
 	if dry then return true end
+	if n == 1 then
+		list[1].shift = start - (list[1].wordsLeft or list[1].left)
+		return true
+	end
 	-- (The right's row from its right end: its oldest card there.)
 	local x = start
 	for i = 1, n do
@@ -861,9 +869,9 @@ local function Arrange(row, fresh, strict)
 	for _, lane in ipairs(row.lanes) do
 		lane.left, lane.right, lane.top = nil, nil, nil
 		if lane.current and lane.frame then
-			local left, right, top = ns.CardSpan(lane.frame)
+			local left, right, top, wordsLeft, wordsRight = ns.CardSpan(lane.frame)
 			if left then
-				lane.left, lane.right, lane.top = left, right, top
+				lane.left, lane.right, lane.top, lane.wordsLeft, lane.wordsRight = left, right, top, wordsLeft, wordsRight
 				list[#list + 1] = lane
 			elseif strict then
 				-- (A card up whose size can't be read (a secret name in a fight):
@@ -940,9 +948,9 @@ local function FitsWithout(row, skip)
 	wipe(list)
 	for _, lane in ipairs(row.lanes) do
 		if lane ~= skip and lane.current and lane.frame then
-			local left, right, top = ns.CardSpan(lane.frame)
+			local left, right, top, wordsLeft, wordsRight = ns.CardSpan(lane.frame)
 			if not left then return false end
-			lane.left, lane.right, lane.top = left, right, top
+			lane.left, lane.right, lane.top, lane.wordsLeft, lane.wordsRight = left, right, top, wordsLeft, wordsRight
 			list[#list + 1] = lane
 		end
 	end

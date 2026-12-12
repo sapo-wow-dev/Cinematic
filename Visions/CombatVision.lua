@@ -603,8 +603,9 @@ local function Setup(cue, look, enter, width, height, scale, boss)
 	-- card's: a long name read 56 wide, an error went beside it, run qa6a2.)
 	-- (spanTop: how far under the top its words start, in the top bar: a
 	-- Mac's camera notch is only in their way above that. Its size, round the
-	-- words' middle y.)
-	cue.spanLeft, cue.spanRight, cue.spanTop = nil, nil, nil
+	-- words' middle y. wordsLeft, wordsRight: the same without its style's
+	-- line, 60% of the screen wide: only the words need clear a notch.)
+	cue.spanLeft, cue.spanRight, cue.spanTop, cue.wordsLeft, cue.wordsRight = nil, nil, nil, nil, nil
 	if cue.barSide and style ~= "none" then
 		local wordsWidth, subWidth = text:GetStringWidth(), subText ~= "" and sub:GetStringWidth() or 0
 		if not (issecretvalue and (issecretvalue(wordsWidth) or issecretvalue(subWidth))) then
@@ -612,6 +613,7 @@ local function Setup(cue, look, enter, width, height, scale, boss)
 			local left = point == "LEFT" and x or point == "RIGHT" and width + x - pair or width / 2 + x - pair / 2
 			local right = left + pair
 			if showIcon then left = left - size * 1.45 end
+			cue.wordsLeft, cue.wordsRight = left, right
 			if cue.lineWidth then
 				left, right = math.min(left, width / 2 + dx - cue.lineWidth / 2), math.max(right, width / 2 + dx + cue.lineWidth / 2)
 			end
@@ -1159,10 +1161,11 @@ end
 -- in its frame's units (Setup's sum of its parts); nil if they can't be read
 -- (a secret name's width is secret in a fight) or it isn't in a bar. Third:
 -- how far under the top its words start, in the top bar (nil in the bottom's).
+-- Fourth and fifth: its words' own left and right, its style's line left out.
 function ns.CardSpan(frame)
 	local cue = frame and frame.cue
 	if not (cue and cue.spanLeft) then return nil end
-	return cue.spanLeft, cue.spanRight, cue.spanTop
+	return cue.spanLeft, cue.spanRight, cue.spanTop, cue.wordsLeft, cue.wordsRight
 end
 
 -- Going into a fight and coming out of it: Entering and Leaving combat's
