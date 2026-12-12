@@ -103,6 +103,12 @@
 	<Binding name="CINEMATIC_VISION_EMOTE" category="Cinematic">
 		if not Cinematic_KeyOn or Cinematic_KeyOn("CINEMATIC_VISION_EMOTE") then Cinematic_ToggleVision("emote") end
 	</Binding>
+	<!--@do-not-package@-->
+	<!-- Range Vision: the dev copy only till it ships (the packager leaves these lines out). -->
+	<Binding name="CINEMATIC_VISION_RANGE" category="Cinematic">
+		if not Cinematic_KeyOn or Cinematic_KeyOn("CINEMATIC_VISION_RANGE") then Cinematic_ToggleVision("range") end
+	</Binding>
+	<!--@end-do-not-package@-->
 	<Binding name="CINEMATIC_VISION_CARD" category="Cinematic">
 		if not Cinematic_KeyOn or Cinematic_KeyOn("CINEMATIC_VISION_CARD") then Cinematic_ToggleVision("card") end
 	</Binding>

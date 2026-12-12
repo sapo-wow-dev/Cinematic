@@ -141,6 +141,7 @@ local function SetVisionBindingNames()
 	BINDING_NAME_CINEMATIC_VISION_TELE = L["Toggle Teleport Vision"]
 	BINDING_NAME_CINEMATIC_VISION_EMOTE = L["Toggle Emote Vision"]
 	BINDING_NAME_CINEMATIC_VISION_CARD = L["Toggle Card Vision"]
+	BINDING_NAME_CINEMATIC_VISION_RANGE = ns.isDev and L["Toggle Range Vision"] or nil
 end
 SetVisionBindingNames()
 ns.OnLanguage(SetVisionBindingNames)

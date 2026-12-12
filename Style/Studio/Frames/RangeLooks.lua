@@ -44,7 +44,7 @@ local function Common(id, colorLabel, ownTip)
 	local p = "rangeLook" .. id
 	return {
 		R.Switch(p .. "Own", colorLabel or L["Own color"],
-			{ tip = ownTip or L["Its own color; off, it takes the mark's color."] }),
+			{ tip = ownTip or L["Its own color; off, the spell icon's color."] }),
 		R.Swatch(L["Color"], { p .. "R", p .. "G", p .. "B" }, { tip = L["Its own color."],
 			test = function(db) return V(db, p .. "Own") end }),
 		R.Slider(p .. "Alpha", L["Opacity"], 10, 100, 5, "%", { scale = 100, tip = L["How solid it is."] }),
@@ -151,7 +151,7 @@ local LOOKS = {
 	-- ring alone, so it stays on.)
 	{ "Click", L["Click"], "rangeLookClick", { parts = {
 		{ id = "line", label = L["Line"], groups = {
-			Group("Look", Common("Click", L["Own color"], L["Its own color while you're out of range; off, the mark's."]),
+			Group("Look", Common("Click", L["Own color"], L["Its own color while you're out of range; off, the spell icon's color."]),
 				R.Swatch(L["In range color"], { "rangeLookClickInR", "rangeLookClickInG", "rangeLookClickInB" },
 					{ tip = L["Its color when your target's already in range."] }),
 				-- (Its shape: Click's Look on Range Vision's page, not a row here.)
@@ -166,7 +166,7 @@ local LOOKS = {
 			Group("Look", R.Switch("rangeLookClickRing", L["Show"], {
 					tip = L["A ring where you click, with the line. With Click's Look on Ring, it's always on."],
 					test = function(db) return V(db, "rangeLookClick") ~= "ring" end }),
-				Common("ClickRing", L["Own color"], L["Its own color while you're out of range; off, the mark's."]),
+				Common("ClickRing", L["Own color"], L["Its own color while you're out of range; off, the spell icon's color."]),
 				R.Swatch(L["In range color"], { "rangeLookClickRingInR", "rangeLookClickRingInG", "rangeLookClickRingInB" },
 					{ tip = L["Its color when your target's already in range."] }),
 				R.Slider("rangeLookClickRingSize", L["Size"], 30, 300, 10, "%", { scale = 100, tip = L["How big it is."] })),
@@ -178,7 +178,7 @@ local LOOKS = {
 	{ "Brackets", L["Lock-on brackets"], "rangeLookBrackets", {
 		-- (Art, 2026-12-09: ours, or the game's own the user picked, run qafab.)
 		Group("Look",
-			R.Choice("rangeLookBracketsArt", L["Art"], { { "ours", L["Ours"] }, { "bold", L["Bold"] }, { "ornate", L["Ornate"] } },
+			R.Choice("rangeLookBracketsArt", L["Art"], { { "ours", "Cinematic" }, { "bold", L["Bold"] }, { "ornate", L["Ornate"] } },
 				{ tip = L["Which corners: ours, the game's bold ones, or its ornate ones (in their own colors)."] }),
 			Common("Brackets"),
 			R.Slider("rangeLookBracketsCorner", L["Corner"], 4, 30, 1, "px", { tip = L["How long each corner's arms are."] }),
@@ -243,7 +243,7 @@ local LOOKS = {
 	-- (Vignette, 2026-12-05: Screen edge's one look with the letterbox, the
 	-- user: Warm edge, Focus pull, Top edge and One edge flash "all look bad".)
 	{ "Vignette", L["Vignette"], "rangeLookVignette", {
-		Group("Look", Common("Vignette", L["Own color"], L["Its own color; off, the mark's."]),
+		Group("Look", Common("Vignette", L["Own color"], L["Its own color; off, the spell icon's color."]),
 			R.Slider("rangeLookVignetteStrength", L["Strength"], 10, 100, 5, "%", { scale = 100,
 				tip = L["How dark it is at the corners."] }),
 			R.Slider("rangeLookVignetteReach", L["Reach"], 10, 60, 5, "%", { scale = 100,
@@ -251,7 +251,7 @@ local LOOKS = {
 		R.Group("Motion", Fade("Vignette")),
 	} },
 	{ "Letterbox", L["Letterbox squeeze"], "rangeLookLetterbox", {
-		Group("Look", Common("Letterbox", L["Own color"], L["The bars' own color; off, the mark's."]),
+		Group("Look", Common("Letterbox", L["Own color"], L["The bars' own color; off, the spell icon's color."]),
 			R.Slider("rangeLookLetterboxHeight", L["Height per step"], 1, 10, 0.5, "%", { scale = 100,
 				tip = L["How far in each bar comes per step."] }),
 			R.Slider("rangeLookLetterboxFeather", L["Feather"], 0, 60, 2, "px", {

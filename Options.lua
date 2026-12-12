@@ -20456,7 +20456,7 @@ function PageMakers.CreateRangeHintPanel()
 				{ "waypoint", L["Triangles"] }, { "pageup", L["Outlined chevrons"] }, { "target", L["Target rings"] } } },
 			halo = { "rangeLookHaloArt", { { "select", L["Bright ring"] }, { "swirl", L["Soft ring"] },
 				{ "ping", L["Thin ring"] }, { "glow", L["Glow ring"] }, { "spinner", L["Spinner"] } } },
-			brackets = { "rangeLookBracketsArt", { { "ours", L["Ours"] }, { "bold", L["Bold"] }, { "ornate", L["Ornate"] } } },
+			brackets = { "rangeLookBracketsArt", { { "ours", "Cinematic" }, { "bold", L["Bold"] }, { "ornate", L["Ornate"] } } },
 			arrows = { "rangeLookArrowsArt", { { "arrows", L["Arrows"] }, { "pointers", L["Pointers"] } } },
 			beacon = { "rangeLookBeaconArt", { { "ring", L["Ring"] }, { "diamond", L["Diamond"] },
 				{ "arrow", L["Arrow"] }, { "circle", L["Circle"] } } },
@@ -20688,7 +20688,7 @@ function PageMakers.CreateRangeHintPanel()
 		local STAND_IN = { fade = ICON .. "Ability_Hunter_Pet_Bear",
 			vignette = ICON .. "Spell_Shadow_Twilight", letterbox = ICON .. "INV_Misc_Spyglass_03",
 			breathe = ICON .. "Ability_Hunter_EagleEye", lean = ICON .. "Ability_Rogue_Sprint",
-			tracer = ns.HELP_DISC:gsub("HelpDisc$", "WindGuide\\Beam"), bolt = ICON .. "Spell_Nature_Lightning",
+			tracer = ns.HELP_DISC:gsub("HelpDisc$", "RangeArt_beam"), bolt = ICON .. "Spell_Nature_Lightning",
 			lightning = ICON .. "Spell_Nature_ChainLightning" }
 		-- (tex.box: the square it's drawn in, px: the game's art keeps its own
 		-- proportions inside it, Halo's ring lies flat as in game.)
@@ -20736,7 +20736,7 @@ function PageMakers.CreateRangeHintPanel()
 			return true
 		end
 		local WHEN_SHORT = { any = L["Every click"], out = L["While out"], ["in"] = L["While in"], arrive = L["Coming in"], leave = L["Going out"],
-			pressout = L["Press out"], pressin = L["Press in"] }
+			pressout = L["Too far"], pressin = L["Goes off"] }
 		-- The rows (the user, 2026-12-11, Tools/range-vision-row-pickers-plan.md:
 		-- "they are still easily visible you just have to click a button and you
 		-- see them all"): a row per place, its Look, Range and When as picker
@@ -21051,6 +21051,33 @@ function PageMakers.CreateRangeHintPanel()
 			tex:SetVertexColor(1, 1, 1)
 		end
 		local LOOK_TIP = L["Click to see every look."]
+		-- Why a picked look can't show now, or nil: said under the rows and on
+		-- its picker, which turns orange (the audit, 2026-12-12: it did nothing,
+		-- with no word why). Asked as the page refreshes.
+		local function LookCant(place)
+			if place == "Camera" and LookGet(place) == "lean" and ns.ShoulderTurnsToTarget and ns.ShoulderTurnsToTarget() then
+				return L["Camera leans does nothing while Shoulder Cam's Turn to enemy is on: that one turns the camera."]
+			elseif place == "Frame" and LookGet(place) ~= "none" then
+				local parent = _G.TargetFrame and _G.TargetFrame:GetParent()
+				if ns.IsLeftAlone("TargetFrame") or not parent or (parent ~= UIParent and not parent:IsShown()) then
+					return L["Target frame's looks can't show: another addon replaced the game's target frame."]
+				end
+			end
+		end
+		local cantNote = CreateFrame("Frame", nil, alerts)
+		cantNote:SetPoint("TOPLEFT", alerts, "TOPLEFT", 4, -HEAD_H - #ROWS * (ROW_H + ROW_GAP) - 6)
+		cantNote:SetSize(592, 1)
+		cantNote.words = cantNote:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		cantNote.words:SetPoint("TOPLEFT")
+		cantNote.words:SetWidth(592)
+		cantNote.words:SetJustifyH("LEFT")
+		cantNote.words:SetTextColor(1, 0.6, 0.25)
+		cantNote.Refresh = function(self)
+			local camera, frame = LookCant("Camera"), LookCant("Frame")
+			self.words:SetText(camera and frame and camera .. "\n" .. frame or camera or frame or "")
+		end
+		controls[#controls + 1] = cantNote
+		ns.rangePlaceNote = cantNote -- (the offline check)
 		-- (For Reset page: the pickers write their settings themselves, so the page
 		-- didn't know them and Reset did nothing, the user 2026-12-12. The spells
 		-- and attacks: this character's class's, the ones shown here.)
@@ -21064,7 +21091,8 @@ function PageMakers.CreateRangeHintPanel()
 				for _, part in ipairs(SELF_PARTS) do RecordKey(content, SELF_KEY .. part) end
 			end
 			if place ~= "Click" then RecordKey(content, ns.RangePressKey(place)) end -- (Click has no press)
-			local look = Picker(place, "look", LOOK_X, LOOK_W, CHOICE_TIPS[place] .. "\n" .. LOOK_TIP)
+			local choiceTip = CHOICE_TIPS[place] .. "\n" .. LOOK_TIP
+			local look = Picker(place, "look", LOOK_X, LOOK_W, choiceTip)
 			look.rangeLookChoice = CHOICE_OF[place].key -- (the kit test: the list it picks from)
 			look.rangeLookItems = LOOK_LISTS[place]
 			look.tileItems = TILE_LISTS[place]
@@ -21077,9 +21105,12 @@ function PageMakers.CreateRangeHintPanel()
 					PicShown(self, false)
 					self:SetText(L["None"])
 				end
+				local why = LookCant(place)
+				self.liveTip = why and choiceTip .. "\n" .. why or nil
 				self.picked = pop ~= nil and pop.anchor == self
 				Box(self)
 				Gold(self.words, self.picked)
+				if why then self.words:SetTextColor(1, 0.6, 0.25) end
 			end
 			GreyUnless(look, AlertsOn)
 			local range = Picker(place, "range", RANGE_X, RANGE_W,
@@ -25137,6 +25168,9 @@ local KEYBINDS = {
 		tip = L["Turns Teleport Vision on or off (its Enable Page switch)."] },
 	{ action = "CINEMATIC_VISION_EMOTE", show = function() return ns.ModuleLoaded("visions") end, label = L["Toggle Emote Vision"],
 		tip = L["Turns Emote Vision on or off (its Enable Page switch)."] },
+	-- (Range Vision: the dev copy only; Bindings.xml leaves its key out of the package.)
+	{ action = "CINEMATIC_VISION_RANGE", show = function() return ns.isDev and ns.ModuleLoaded("visions") end, label = L["Toggle Range Vision"],
+		tip = L["Turns Range Vision on or off (its Enable Page switch)."] },
 	{ action = "CINEMATIC_VISION_CARD", show = function() return ns.ModuleLoaded("visions") end, label = L["Toggle Card Vision"],
 		tip = L["Turns Card Vision on or off (its Enable Page switch)."] },
 	{ action = "CINEMATIC_CAM_IDLE", show = function() return ns.ModuleLoaded("cameras") end, label = L["AFK camera"], section = L["Cameras"],

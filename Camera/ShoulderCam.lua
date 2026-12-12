@@ -1208,21 +1208,10 @@ end
 
 local UpdateFollow -- (below: the frames that follow you)
 
--- The game's warning kept quiet (since WoW 12.1 its event goes through
--- GameEvent; before, UIParent heard it).
-local WARNING_EVENT = "EXPERIMENTAL_CVAR_CONFIRMATION_NEEDED"
-local quieted
-local function QuietWarning()
-	if quieted then return end
-	quieted = true
-	local game = _G.GameEvent
-	if game and game.UnregisterInternalEvent then pcall(game.UnregisterInternalEvent, WARNING_EVENT) end
-	pcall(UIParent.UnregisterEvent, UIParent, WARNING_EVENT)
-	ns.Log("cvar", "Shoulder Cam: the game's experimental camera warning kept quiet")
-end
+local function QuietWarning() ns.QuietCameraWarning("Shoulder Cam") end
 
 -- (Tools/shoulder-sim: a new session, as a reload starts this file again.)
-function ns.ResetShoulderSession() quieted = nil end
+function ns.ResetShoulderSession() ns.cameraWarningQuiet = nil end
 
 -- Our notice, once: Accept and it starts; Cancel turns it off.
 local asking
@@ -3561,6 +3550,13 @@ local function AimOn()
 	return ShoulderOn() and ns.db.shoulderCamTargetTurn and paused ~= "show in"
 end
 
+-- Whether its turn to your target has the game's enemy focus settings: not by
+-- its Show in here, only on or off. Range Vision's Camera leans uses the same
+-- ones, and leaves them to it.
+function ns.ShoulderTurnsToTarget()
+	return ShoulderOn() and ns.db.shoulderCamTargetTurn and true or false
+end
+
 local function SetAimShare(yours, share)
 	local k = ns.ShoulderTurnStrength(share)
 	Write(yours, aim.yawCVar, ("%.3f"):format(k * aim.yaw), true)
@@ -4155,6 +4151,8 @@ function ns.ApplyShoulderCam()
 			end
 			-- (The same for the enemy focus: at 0 before it goes on.)
 			if AimOn() then
+				-- (Range Vision's lean lets go first: its values aren't yours.)
+				if ns.RangeLeanOff then ns.RangeLeanOff() end
 				SetAimShare(yours, aim.share)
 				Write(yours, aim.enable, "1")
 			else

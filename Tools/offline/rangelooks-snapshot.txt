@@ -260,18 +260,18 @@ mark: a=0.000
 camera: zoom 10.00, lean 1 0.00 0.00
 mark: a=0.000
 == click tracer @ click
-beamCore1: tex=Beam color=0.982 0.862 0.793 nil blend=ADD a=0.417
-beamCore2: tex=Beam color=0.982 0.862 0.793 nil blend=ADD a=0.533
-beamCore3: tex=Beam color=0.982 0.862 0.793 nil blend=ADD a=0.650
-beamCore4: tex=Beam color=0.982 0.862 0.793 nil blend=ADD a=0.767
-beamCore5: tex=Beam color=0.982 0.862 0.793 nil blend=ADD a=0.883
-beamCore6: tex=Beam color=0.982 0.862 0.793 nil blend=ADD a=1.000
-beamGlow1: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.312
-beamGlow2: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.400
-beamGlow3: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.487
-beamGlow4: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.575
-beamGlow5: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.662
-beamGlow6: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.750
+beamCore1: tex=RangeArt_beam color=0.982 0.862 0.793 nil blend=ADD a=0.417
+beamCore2: tex=RangeArt_beam color=0.982 0.862 0.793 nil blend=ADD a=0.533
+beamCore3: tex=RangeArt_beam color=0.982 0.862 0.793 nil blend=ADD a=0.650
+beamCore4: tex=RangeArt_beam color=0.982 0.862 0.793 nil blend=ADD a=0.767
+beamCore5: tex=RangeArt_beam color=0.982 0.862 0.793 nil blend=ADD a=0.883
+beamCore6: tex=RangeArt_beam color=0.982 0.862 0.793 nil blend=ADD a=1.000
+beamGlow1: tex=RangeArt_beam color=0.940 0.540 0.310 nil blend=ADD a=0.312
+beamGlow2: tex=RangeArt_beam color=0.940 0.540 0.310 nil blend=ADD a=0.400
+beamGlow3: tex=RangeArt_beam color=0.940 0.540 0.310 nil blend=ADD a=0.487
+beamGlow4: tex=RangeArt_beam color=0.940 0.540 0.310 nil blend=ADD a=0.575
+beamGlow5: tex=RangeArt_beam color=0.940 0.540 0.310 nil blend=ADD a=0.662
+beamGlow6: tex=RangeArt_beam color=0.940 0.540 0.310 nil blend=ADD a=0.750
 camera: zoom 10.00, lean 0 0.7 0.3
 mark: a=0.000
 == click tracer @ two steps out
@@ -290,18 +290,18 @@ mark: a=0.000
 camera: zoom 10.00, lean 0 0.7 0.3
 mark: a=0.000
 == click bolt @ click
-beamCore1: tex=Beam color=0.982 0.862 0.793 nil blend=ADD a=0.417
-beamCore2: tex=Beam color=0.982 0.862 0.793 nil blend=ADD a=0.533
-beamCore3: tex=Beam color=0.982 0.862 0.793 nil blend=ADD a=0.650
-beamCore4: tex=Beam color=0.982 0.862 0.793 nil blend=ADD a=0.767
-beamCore5: tex=Beam color=0.982 0.862 0.793 nil blend=ADD a=0.883
-beamCore6: tex=Beam color=0.982 0.862 0.793 nil blend=ADD a=1.000
-beamGlow1: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.312
-beamGlow2: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.400
-beamGlow3: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.487
-beamGlow4: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.575
-beamGlow5: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.662
-beamGlow6: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.750
+beamCore1: tex=RangeArt_beam color=0.982 0.862 0.793 nil blend=ADD a=0.417
+beamCore2: tex=RangeArt_beam color=0.982 0.862 0.793 nil blend=ADD a=0.533
+beamCore3: tex=RangeArt_beam color=0.982 0.862 0.793 nil blend=ADD a=0.650
+beamCore4: tex=RangeArt_beam color=0.982 0.862 0.793 nil blend=ADD a=0.767
+beamCore5: tex=RangeArt_beam color=0.982 0.862 0.793 nil blend=ADD a=0.883
+beamCore6: tex=RangeArt_beam color=0.982 0.862 0.793 nil blend=ADD a=1.000
+beamGlow1: tex=RangeArt_beam color=0.940 0.540 0.310 nil blend=ADD a=0.312
+beamGlow2: tex=RangeArt_beam color=0.940 0.540 0.310 nil blend=ADD a=0.400
+beamGlow3: tex=RangeArt_beam color=0.940 0.540 0.310 nil blend=ADD a=0.487
+beamGlow4: tex=RangeArt_beam color=0.940 0.540 0.310 nil blend=ADD a=0.575
+beamGlow5: tex=RangeArt_beam color=0.940 0.540 0.310 nil blend=ADD a=0.662
+beamGlow6: tex=RangeArt_beam color=0.940 0.540 0.310 nil blend=ADD a=0.750
 camera: zoom 10.00, lean 0 0.7 0.3
 mark: a=0.000
 == click bolt @ two steps out
@@ -320,20 +320,20 @@ mark: a=0.000
 camera: zoom 10.00, lean 0 0.7 0.3
 mark: a=0.000
 == click lightning @ click
-beamCore10: tex=Beam color=0.991 0.931 0.896 nil blend=ADD a=0.098
-beamCore1: tex=Beam color=0.991 0.931 0.896 nil blend=ADD a=0.280
-beamCore2: tex=Beam color=0.991 0.931 0.896 nil blend=ADD a=0.280
-beamCore3: tex=Beam color=0.991 0.931 0.896 nil blend=ADD a=0.280
-beamCore4: tex=Beam color=0.991 0.931 0.896 nil blend=ADD a=0.280
-beamCore5: tex=Beam color=0.991 0.931 0.896 nil blend=ADD a=0.280
-beamCore9: tex=Beam color=0.991 0.931 0.896 nil blend=ADD a=0.140
-beamGlow10: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.042
-beamGlow1: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.140
-beamGlow2: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.140
-beamGlow3: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.140
-beamGlow4: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.140
-beamGlow5: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.140
-beamGlow9: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.063
+beamCore10: tex=RangeArt_beam color=0.991 0.931 0.896 nil blend=ADD a=0.098
+beamCore1: tex=RangeArt_beam color=0.991 0.931 0.896 nil blend=ADD a=0.280
+beamCore2: tex=RangeArt_beam color=0.991 0.931 0.896 nil blend=ADD a=0.280
+beamCore3: tex=RangeArt_beam color=0.991 0.931 0.896 nil blend=ADD a=0.280
+beamCore4: tex=RangeArt_beam color=0.991 0.931 0.896 nil blend=ADD a=0.280
+beamCore5: tex=RangeArt_beam color=0.991 0.931 0.896 nil blend=ADD a=0.280
+beamCore9: tex=RangeArt_beam color=0.991 0.931 0.896 nil blend=ADD a=0.140
+beamGlow10: tex=RangeArt_beam color=0.940 0.540 0.310 nil blend=ADD a=0.042
+beamGlow1: tex=RangeArt_beam color=0.940 0.540 0.310 nil blend=ADD a=0.140
+beamGlow2: tex=RangeArt_beam color=0.940 0.540 0.310 nil blend=ADD a=0.140
+beamGlow3: tex=RangeArt_beam color=0.940 0.540 0.310 nil blend=ADD a=0.140
+beamGlow4: tex=RangeArt_beam color=0.940 0.540 0.310 nil blend=ADD a=0.140
+beamGlow5: tex=RangeArt_beam color=0.940 0.540 0.310 nil blend=ADD a=0.140
+beamGlow9: tex=RangeArt_beam color=0.940 0.540 0.310 nil blend=ADD a=0.063
 camera: zoom 10.00, lean 0 0.7 0.3
 mark: a=0.000
 == click lightning @ two steps out

@@ -7757,6 +7757,30 @@ STEPS[#STEPS + 1] = function()
 	ns.db.chatScenesOffV1 = true
 end
 
+-- Range Vision's colors and font are a theme's too: one who picked a theme
+-- before Range Vision came has none of them, so they started on the defaults
+-- and the theme read "(changed)" with nothing of yours changed (audit
+-- 2026-12-12). The theme's own, where unset: yours and the saved profiles'
+-- (a profile holds only what differs from its base, its theme with it). Not
+-- marked done with Style left out, or in a copy without Range Vision.
+-- Once. Cost: once ever, a dozen settings a profile.
+-- (db: the saved settings; Tools/offline/rangethemematrix.lua hands in pretend ones.)
+function ns.RangeThemeFill(db)
+	ns.ThemeFillNew(db, "rangeHint")
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for _, saved in pairs(type(list) == "table" and list or {}) do
+			ns.ThemeFillNew(saved, "rangeHint")
+			if type(saved) == "table" then ns.ThemeFillNew(saved.settings, "rangeHint") end
+		end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.rangeThemeFillV1 then return end
+	if not (ns.ModuleLoaded("style") and ns.ThemeFillNew and ns.DEFAULTS.rangeHintColorBy ~= nil) then return end
+	if not ns.newInstall then ns.RangeThemeFill(ns.db) end
+	ns.db.rangeThemeFillV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

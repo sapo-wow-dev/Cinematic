@@ -8360,7 +8360,7 @@ L["Uses the color below at full health, shifting to the At half and Empty colors
 L["When on, the raid frames look the way this page sets them. When off, they use the game's own look."] = "Si está activado, los marcos de banda se ven como indica esta página. Si no, usan el aspecto del juego."
 
 -- Style/RangeHintStyle.lua
-L["How each of Range Vision's looks looks. Pick one below, or open it from its palette on Range Vision's tabs."] = "Cómo se ve cada aspecto de la Visión de alcance. Elige uno abajo, o ábrelo desde su paleta en las pestañas de la Visión de alcance."
+L["How each of Range Vision's looks is drawn. Pick one below, or open it from its palette on Range Vision's tabs."] = "Cómo se ve cada aspecto de la Visión de alcance. Elige uno abajo, o ábrelo desde su paleta en las pestañas de la Visión de alcance."
 L["Range Look Style"] = "Estilo de aspectos de alcance"
 L["The look whose style this page shows."] = "El aspecto cuyo estilo muestra esta página."
 L["Turns this page's look on or off. Off: the mark's first look."] = "Activa o desactiva el aspecto de esta página. Desactivado: el primer aspecto de la marca."

@@ -419,6 +419,66 @@ do
 	tick = 0.1
 	GetCameraZoom, CameraZoomOut, CameraZoomIn = zoomWas, outWas, inWas
 end
+-- The release step: an enemy targeted 2 s in, a camera that zooms and a
+-- click line held; then a game that silences a shared range check, told so.
+do
+	local zoom = 10
+	local was = { GetCameraZoom, CameraZoomOut, CameraZoomIn, UnitExists, C_Spell.EnableSpellRangeCheck, C_SpellBook, C_Spell.IsSpellHarmful,
+		C_Spell.SpellHasRange, C_Spell.GetSpellName, UnitGUID, StaticPopup_Visible }
+	StaticPopup_Visible = function() end
+	UnitGUID = function(unit) return unit == "target" and "Creature-1" or "Player-1" end
+	GetCameraZoom = function() return zoom end
+	CameraZoomOut = function(n) zoom = math.min(39, zoom + n) end
+	CameraZoomIn = function(n) zoom = math.max(0, zoom - n) if ns.OnPlayerZoom then ns.OnPlayerZoom() end end
+	SetCVarKept("cameraDistanceMaxZoomFactor", "2.6")
+	local M = wow.Methods
+	local setAlpha, getAlpha = M.SetAlpha, M.GetAlpha
+	M.SetAlpha = function(self, a) rawset(self, "_kitAlpha", a) if setAlpha then setAlpha(self, a) end end
+	M.GetAlpha = function(self) return rawget(self, "_kitAlpha") or 1 end
+	C_SpellBook = { GetNumSpellBookSkillLines = function() return 1 end,
+		GetSpellBookSkillLineInfo = function() return { itemIndexOffset = 0, numSpellBookItems = 4 } end,
+		GetSpellBookItemInfo = function(i) return { spellID = 9000 + i, isPassive = i == 1 } end }
+	C_Spell.IsSpellHarmful = function() return true end
+	C_Spell.SpellHasRange = function() return true end
+	tick = 0.02
+	for _, counted in ipairs({ true, false }) do
+		local users, targeted, ears = {}, false, {}
+		C_Spell.EnableSpellRangeCheck = function(id, on)
+			users[id] = counted and math.max(0, (users[id] or 0) + (on and 1 or -1)) or not counted and (on and 1 or 0) or 0
+		end
+		UnitExists = function(unit) return unit == "player" or unit == "target" and targeted end
+		local make, pumpedWas = CreateFrame, #pumped
+		CreateFrame = function(...)
+			local frame = make(...)
+			pumped[#pumped + 1] = frame
+			ears[#ears + 1] = frame
+			return frame
+		end
+		zoom = 10
+		ns.TestKitRun("rangehint sharedcheck release")
+		Advance(5)
+		targeted = true
+		for _, frame in ipairs(ears) do
+			local fn = frame:GetScript("OnEvent")
+			for id, n in pairs(users) do
+				if n > 0 and id > 9000 and fn then pcall(fn, frame, "SPELL_RANGE_CHECK_UPDATE", id, true, true) end
+			end
+		end
+		Advance(60)
+		CreateFrame = make
+		for i = #pumped, pumpedWas + 1, -1 do pumped[i] = nil end
+		log = CinematicDB.rangeHintTestLog
+		Check("release" .. (counted and ": DONE, every verdict" or ": a game that silences a shared check, told"),
+			Has(log, "DONE: 7 pass, 0 fail") ~= nil and Has(log, "Lua error") == nil
+			and Has(log, counted and "leaves it on for another" or "SILENCES it for another") ~= nil,
+			Has(log, "Lua error") or Has(log, "verdict FAIL") or Has(log, "ANSWER") or Has(log, "DONE: ") or (log and log[#log]))
+		if os.getenv("KIT_LOG") then for _, line in ipairs(log or {}) do print("  log: " .. line) end end
+	end
+	tick = 0.1
+	M.SetAlpha, M.GetAlpha = setAlpha, getAlpha
+	GetCameraZoom, CameraZoomOut, CameraZoomIn, UnitExists, C_Spell.EnableSpellRangeCheck, C_SpellBook, C_Spell.IsSpellHarmful,
+		C_Spell.SpellHasRange, C_Spell.GetSpellName, UnitGUID, StaticPopup_Visible = unpack(was, 1, 11)
+end
 -- The targetframe step: a target frame whose portrait keeps what's written on it.
 do
 	local wasFrame, wasClass = rawget(_G, "TargetFrame"), UnitClassification

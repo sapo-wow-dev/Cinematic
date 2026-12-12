@@ -49,6 +49,7 @@ C_Spell.IsSpellHarmful = function(id) return SPELLS[id] and SPELLS[id].harmful o
 C_Spell.IsSpellHelpful = function() return false end
 local answer = false
 C_Spell.IsSpellInRange = function() return answer end
+if client == "retail" then CheckInteractDistance = function() end end -- (blocked in fights: it says nothing there)
 UnitExists = function(unit) return unit == "target" or unit == "player" end
 UnitIsDeadOrGhost = function() return false end
 UnitIsFriend = function(_, unit) return unit == "player" end -- (the target: an enemy)

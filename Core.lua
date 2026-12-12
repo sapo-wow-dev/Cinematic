@@ -4666,6 +4666,20 @@ function ns.SetYourCVar(cvar, value)
 end
 end
 
+-- The game's warning about experimental camera settings kept quiet, till the
+-- next /reload: the test_camera... settings, which Shoulder Cam and Range
+-- Vision's Camera leans write, bring it up. (Since WoW 12.1 its event goes
+-- through GameEvent; before, UIParent heard it.) who: for the log.
+function ns.QuietCameraWarning(who)
+	if ns.cameraWarningQuiet then return end
+	ns.cameraWarningQuiet = true
+	local event = "EXPERIMENTAL_CVAR_CONFIRMATION_NEEDED"
+	local game = _G.GameEvent
+	if game and game.UnregisterInternalEvent then pcall(game.UnregisterInternalEvent, event) end
+	pcall(UIParent.UnregisterEvent, UIParent, event)
+	ns.Log("cvar", who .. ": the game's experimental camera warning kept quiet")
+end
+
 -- One camera at a time. Our cameras that move the view on their own (Camera.lua's
 -- modes: the standing-still, travel, flight, fly-by, cozy, death... cameras; the
 -- quest cam; the Chat Cam) each move it by lowering your turn or zoom speed

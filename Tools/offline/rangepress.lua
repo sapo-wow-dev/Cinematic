@@ -189,7 +189,7 @@ Click(out)
 Check(ns.db.rangePlaceWhenPlate == "pressout" and not ns.rangePlacePopup:IsShown(), "Press out clicked: picked, closed")
 rows.Plate.when:Refresh()
 rows.Plate.range:Refresh()
-Check(rows.Plate.when:GetText() == "Press out" and rows.Plate.range:GetText() == "Any attack",
+Check(rows.Plate.when:GetText() == "Too far" and rows.Plate.range:GetText() == "Any attack",
 	("its row: %s, %s"):format(tostring(rows.Plate.when:GetText()), tostring(rows.Plate.range:GetText())))
 ns.rangePlaceOpen("Plate", "range")
 local press = ns.rangePlacePresses.Plate

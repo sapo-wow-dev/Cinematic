@@ -1534,7 +1534,7 @@ function ns.RangeVisionTabs()
 	local L = ns.L
 	return {
 		{ L["Vision"], "Range Vision", L["Turning it on, when it shows, its spell and its looks."] },
-		{ L["Look"], "Range Hint Style", L["How the mark looks, comes and goes."] },
+		{ L["Look"], "Range Hint Style", L["How each of Range Vision's looks is drawn."] },
 	}
 end
 -- A page's place in its icon's tabs (what ns.PageTabs takes as picked).

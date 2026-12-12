@@ -1392,6 +1392,17 @@ function ns.UndoStyleTheme()
 	ns.RestoreStyleSnapshot(kept)
 end
 
+-- Settings new to the themes (their names start with prefix), given to one
+-- who picked a theme before it had them: where unset, the theme's own.
+-- store: saved settings, or a saved profile's. (Migrations.lua.)
+function ns.ThemeFillNew(store, prefix)
+	local theme = type(store) == "table" and type(store.styleTheme) == "string" and Find(store.styleTheme)
+	if not theme or theme.plain then return end
+	for key, value in pairs(theme.settings) do
+		if key:find(prefix, 1, true) == 1 and store[key] == nil then store[key] = value end
+	end
+end
+
 -- Whether a setting's been changed since the theme was picked.
 function ns.StyleThemeEdited()
 	local db = ns.GetDB()

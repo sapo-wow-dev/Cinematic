@@ -379,3 +379,38 @@ starts with them off.
 Result q76d3 (run 2, 2026-12-12 12:58, Riverglades): 10 pass, 0 fail, no
 errors, all 3 shots opened: the ring's middle on the guide line and over the
 mob in each. Settled on Forever. Not seen in game: retail (offline only).
+
+## The release audit's fixes (release, both clients)
+
+2026-12-12: eight fixes and the polish (cards Tools/audits/2026-12-12-range-vision-engine.md,
+-looks.md, -theme.md). Offline on both clients: rangespellmatrix, rangecameramatrix,
+rangethemematrix, rangenotes; the step dry-run in rangerowskit.lua. Click's
+three pictures are new files: the game restarted once before the run.
+
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| A1 | Does one user of C_Spell.EnableSpellRangeCheck turning a spell off silence it for another (the Cooldown Manager's red icons)? | both | forever: NO, counted per user (rule all.spellrange.check-counted); retail: the same | q0000, q590a |
+| A2 | Auto's pick and the attacks read, macros' among them, on a real character? | both | forever: yes, Fireball (bars; she has no attack macros); retail: yes, Lava Burst | q60d2, q590a |
+| A3 | Camera breathes: out and back, and your own zoom kept? | both | forever: yes, 9.02, 10.52, 9.02; yours at 6.52 left there; retail: the same | q60d2, q590a |
+| A4 | Camera leans: 0 in range, up out of range, yours back, no warning? | both | forever: yes, 0.00, 0.50, yours back; the warning not proven (Shoulder Cam had it quiet already); retail: the same, no warning, and nothing had quieted it before | q60d2, q590a |
+| A5 | Click's line: its new pictures load; gone at once as Range Vision goes off? | both | forever: yes, both shots opened; loaded by a /reload, no restart; retail: gone at once; its pictures not seen, the Settings window was over the shot | q60d2, q590a |
+| A6 | A spell with a least range too far, and too close: the game's own answers? | both | open (needs one on the bars, logged if so) | |
+| A7 | Too far and Goes off in a fight on retail (the cast events can be secret)? | retail | out of a fight yes (1 ms after the key, the looks up within 0.1 s); in a fight open, no press came in one | q590a |
+| A8 | Faded portrait on retail's target frame? | retail | yes, and back exactly | q590a |
+
+Plan: A1 leaves it on -> done. Silences -> never turn one off that the Cooldown
+Manager shows. A7 secret -> the page says those two Whens don't work in fights
+on retail, or they're left out there. A3 to A5 any no -> fix, offline first.
+Not covered: switching enemies in and out of range (offline, logic only).
+
+Result q60d2 (Forever, level 6 mage, Elwynn): 6 pass, 0 fail, no errors. A1 not
+settled: only Fireball was free to ask about, the step needs three. Now its own
+step, sharedcheck, with Range Vision off, so her own attacks count. A6: no
+spell with a least range on her.
+
+Result q0000 (Forever): 1 pass, no errors. Shoot on: told 3 times; Frostbolt on
+twice, off once: told 3; Fireball on and off: told 0. Nothing to fix for A1.
+
+Result q590a (retail, shaman 90, BetterBlizzPlates on): 15 pass, 0 fail, no
+errors, all 9 shots opened. The brackets go round BetterBlizzPlates' bar. No
+spell with a least range on her either: A6 stays offline only.

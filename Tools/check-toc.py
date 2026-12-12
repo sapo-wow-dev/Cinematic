@@ -8,7 +8,9 @@ Checks, exit 1 on any problem:
 - both TOCs list the same Interface and SavedVariables lines;
 - every file only the dev TOC loads is left out of the package (.pkgmeta's
   ignore), so a test file never ships by mistake;
-- every file either TOC names exists.
+- every file either TOC names exists;
+- every picture our code names by its whole path exists, and ships with the
+  file naming it.
 """
 import os
 import re
@@ -44,6 +46,40 @@ def ignored(path, ignores):
     return any(path == i or path.startswith(i + "/") for i in ignores)
 
 
+# A picture our code names by its whole path, "...\\Textures\\X": there, and in
+# the package when the file naming it is. And none of a file that could ship in
+# an ignored folder: Range Vision's click line drew with three of Wind Guide's,
+# which is never packaged, so players would have got a click line with no art
+# (audit 2026-12-12). A name put together from parts can't be read here.
+# (Nor a folder, "...\\", or a numbered set's start, ActionRing1 to 10.)
+PICTURE = re.compile(r'"\\\\Textures\\\\([\w\\]*\w)"(?!\s*\.\.)')
+
+
+def pictures(release, dev, ignores):
+    problems = []
+    if not os.path.isdir(os.path.join(ROOT, "Textures")):
+        return problems  # (the commit hook's copy has none)
+    for f in dev:
+        path = os.path.join(ROOT, f)
+        if f.startswith("Dev/") or not f.endswith(".lua") or not os.path.exists(path):
+            continue
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+        for name in sorted(set(PICTURE.findall(text))):
+            name = "Textures/" + name.replace("\\\\", "/")
+            files = [name + ext for ext in (".tga", ".blp", ".png") if os.path.exists(os.path.join(ROOT, name + ext))]
+            folder = os.path.dirname(name)
+            if not files and os.path.exists(os.path.join(ROOT, name + "1.tga")):
+                continue
+            if not files:
+                problems.append("%s: names %s, no such picture" % (f, name))
+            elif f in release and all(ignored(each, ignores) for each in files):
+                problems.append("%s: names %s, which .pkgmeta leaves out" % (f, name))
+            elif folder != "Textures" and ignored(folder, ignores):
+                problems.append("%s: names %s, in a folder .pkgmeta leaves out" % (f, name))
+    return problems
+
+
 def main():
     problems = []
     release, release_meta = read_toc("Cinematic.toc")
@@ -74,6 +110,7 @@ def main():
     for f in sorted(os.listdir(art)) if os.path.isdir(art) else ():  # (the commit hook's copy has none)
         if f.startswith("RangeArt_") and not ignored("Textures/" + f, ignores):
             problems.append("Textures/%s: dev copy only, but not in .pkgmeta's ignore (it would ship)" % f)
+    problems += pictures(release, dev, ignores)
     # (Dev/TestQueueList.lua is written by Tools/testqueue.py and not kept in git
     # either: a fresh checkout has none till a test is queued.)
     made = ("ChangelogCommits.dev.lua", "Dev/TestQueueList.lua")

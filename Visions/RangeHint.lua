@@ -351,8 +351,9 @@ local NOT_AUTO_CLASS = {
 	WARRIOR = { [2764] = true, [3018] = true, [2480] = true, [7918] = true, [7919] = true, [57755] = true },
 }
 ns.RANGE_NOT_AUTO_CLASS = NOT_AUTO_CLASS
+local fromMacro = {} -- [spell id] = true: only a macro of yours on the bars casts it
 local skipped = {} -- NOT_AUTO and your class's, filled in Scan
-local autoSpell -- the first of barSpells not skipped, found in Scan
+local autoSpell -- the first of barSpells not skipped, else your first melee attack, found in Scan
 
 local function SpellInfo(id)
 	if C_Spell and C_Spell.GetSpellInfo then
@@ -372,75 +373,6 @@ local function IsHarmful(id)
 	local ok, is = pcall(test, id)
 	return ok and is == true
 end
-
--- (Melee range, the user 2026-12-02: the melee attacks on your bars, in the
--- order they sit, a range of 0 to 5. Not Auto Attack: the game answers nothing
--- for its range (nil), rule retail.spellrange.plain-in-combat.)
-local meleeSpells, meleeKnown = {}, {}
-local AUTO_ATTACK = 6603
-local function Scan()
-	wipe(barSpells)
-	wipe(barYards)
-	wipe(meleeSpells)
-	wipe(meleeKnown)
-	scanned = true
-	if not GetActionInfo then return end
-	for slot = 1, 180 do
-		local ok, kind, id = pcall(GetActionInfo, slot)
-		if ok and kind == "spell" and type(id) == "number" and Plain(id) and not barYards[id] then
-			local _, maxRange, minRange = SpellInfo(id)
-			-- (Classic Era gives Auto Shot's the wrong way round: the larger is the range.)
-			if type(minRange) == "number" and Plain(minRange) and type(maxRange) == "number" and Plain(maxRange)
-				and minRange > maxRange then
-				maxRange = minRange
-			end
-			if type(maxRange) == "number" and Plain(maxRange) and maxRange > 5 and IsHarmful(id) then
-				barYards[id] = maxRange
-				barSpells[#barSpells + 1] = id
-			elseif id ~= AUTO_ATTACK and (maxRange == nil or (type(maxRange) == "number" and Plain(maxRange) and maxRange <= 5))
-				and IsHarmful(id) and not barYards[id] then
-				barYards[id] = 5
-				meleeSpells[#meleeSpells + 1] = id
-				-- (A range of 0 to 5 known first; one the game gives none for after:
-				-- Growl and Demoralizing Roar came in with no range on a druid, run qa509.)
-				meleeKnown[id] = maxRange ~= nil
-			end
-		end
-	end
-	table.sort(barSpells, function(a, b)
-		if barYards[a] ~= barYards[b] then return barYards[a] > barYards[b] end
-		return a < b
-	end)
-	wipe(skipped)
-	for id in pairs(NOT_AUTO) do skipped[id] = true end
-	local _, class = UnitClass("player")
-	local extra = NOT_AUTO_CLASS[class]
-	if extra then
-		for id in pairs(extra) do skipped[id] = true end
-	end
-	autoSpell = nil
-	for _, id in ipairs(barSpells) do
-		if not skipped[id] then autoSpell = id; break end
-	end
-	-- (Melee: those with a known range first, each group in their bars' order.)
-	local order = {}
-	for i, id in ipairs(meleeSpells) do order[id] = i end
-	table.sort(meleeSpells, function(a, b)
-		if meleeKnown[a] ~= meleeKnown[b] then return meleeKnown[a] end
-		return order[a] < order[b]
-	end)
-end
-
--- The spell it asks now: the picked one, or the longest attack on your bars.
-local function ChosenSpell(place)
-	local db = ns.GetDB()
-	local picked = db and db[SpellKey(place)]
-	if type(picked) == "number" then return picked end
-	if not scanned then Scan() end
-	if picked == "melee" then return meleeSpells[1] end
-	return autoSpell
-end
-ns.RangeHintChosenSpell = ChosenSpell -- (the page's preview: Under you's spell icon)
 
 -- (Each spell's name and least range noted once, till your spells change:
 -- C_Spell.GetSpellInfo hands back a new table each call, and the mark's
@@ -467,6 +399,154 @@ local function LeastRange(id)
 	leastOf[id] = known
 	return known
 end
+
+-- The spells a macro button casts: each one named in its /cast lines ("[stance:3] Claw; Moonfire": both), as a
+-- druid's whole bar can be macros (q41fd: Claw and Rake weren't listed).
+local CASTS = { cast = true, use = true, castsequence = true }
+local function BodySpells(body, add)
+	for line in body:gmatch("[^\r\n]+") do
+		local command, rest = line:match("^%s*/(%a+)%s+(.+)$")
+		if command and CASTS[command:lower()] then
+			rest = rest:gsub("%b[]", "")
+			for part in rest:gmatch("[^;,]+") do
+				-- ("!Prowl", "Claw(Rank 2)", "reset=target Rake")
+				local name = part:gsub("reset=%S+", ""):gsub("%(.-%)", ""):gsub("^%s*!?", ""):gsub("%s+$", "")
+				local found, spell = pcall(C_Spell and C_Spell.GetSpellInfo or tostring, name)
+				if name ~= "" and found and type(spell) == "table" and Plain(spell.spellID) then add(spell.spellID) end
+			end
+		end
+	end
+end
+-- Forever's GetActionInfo gives a macro button's spell in the form you're in
+-- now, never which macro it is (run qdd10: 8928, "spell"; some give a number and
+-- ""). Found again by the button's name and that spell in its lines: its
+-- other forms' attacks then too. The book: every macro's name and spells, read
+-- once (about 2 ms with 17 of them, run q11e9) and kept till your macros or your
+-- spells change: your bars are looked at again far more often than that.
+local MACROS = 138 -- (120 for the account, 18 for the character)
+local macroBook
+local function MacroBook()
+	if macroBook then return macroBook end
+	local book = {}
+	macroBook = book
+	if not GetMacroInfo then return book end
+	for i = 1, MACROS do
+		local ok, name, _, body = pcall(GetMacroInfo, i)
+		if ok and type(body) == "string" and Plain(body) then
+			local spells = {}
+			BodySpells(body, function(spell) spells[#spells + 1] = spell end)
+			book[i] = { name = name, spells = spells }
+		end
+	end
+	return book
+end
+local function MacroSpells(slot, id, sub, book, add)
+	if sub ~= "spell" then
+		for _, spell in ipairs(book[id] and book[id].spells or {}) do add(spell) end
+		return
+	end
+	add(id)
+	local shown = SpellName(id)
+	local ok, label = pcall(GetActionText or tostring, slot)
+	for i = 1, MACROS do
+		local macro = book[i]
+		if macro and shown and (not ok or not GetActionText or macro.name == label) then
+			local has = false
+			for _, spell in ipairs(macro.spells) do if SpellName(spell) == shown then has = true end end
+			if has then for _, spell in ipairs(macro.spells) do add(spell) end end
+		end
+	end
+end
+-- (Melee range, the user 2026-12-02: the melee attacks on your bars, in the
+-- order they sit, a range of 0 to 5. Not Auto Attack: the game answers nothing
+-- for its range (nil), rule retail.spellrange.plain-in-combat.)
+local meleeSpells, meleeKnown = {}, {}
+local AUTO_ATTACK = 6603
+local function Scan()
+	wipe(barSpells)
+	wipe(barYards)
+	wipe(meleeSpells)
+	wipe(meleeKnown)
+	wipe(fromMacro)
+	scanned = true
+	if not GetActionInfo then return end
+	local function Add(id, macro)
+		if not macro then fromMacro[id] = nil end
+		if not barYards[id] then
+			local _, maxRange, minRange = SpellInfo(id)
+			-- (Classic Era gives Auto Shot's the wrong way round: the larger is the range.)
+			if type(minRange) == "number" and Plain(minRange) and type(maxRange) == "number" and Plain(maxRange)
+				and minRange > maxRange then
+				maxRange = minRange
+			end
+			if type(maxRange) == "number" and Plain(maxRange) and maxRange > 5 and IsHarmful(id) then
+				barYards[id] = maxRange
+				barSpells[#barSpells + 1] = id
+			elseif id ~= AUTO_ATTACK and (maxRange == nil or (type(maxRange) == "number" and Plain(maxRange) and maxRange <= 5))
+				and IsHarmful(id) and not barYards[id] then
+				barYards[id] = 5
+				meleeSpells[#meleeSpells + 1] = id
+				-- (A range of 0 to 5 known first; one the game gives none for after:
+				-- Growl and Demoralizing Roar came in with no range on a druid, run qa509.)
+				meleeKnown[id] = maxRange ~= nil
+			end
+		end
+	end
+	-- (The attacks your macros cast too: with every attack in a macro, Auto
+	-- found none and nothing ever showed. Audit 2026-12-12.)
+	local function AddMacro(id)
+		if barYards[id] then return end
+		Add(id, true)
+		if barYards[id] then fromMacro[id] = true end
+	end
+	for slot = 1, 180 do
+		local ok, kind, id, sub = pcall(GetActionInfo, slot)
+		if ok and type(id) == "number" and Plain(id) then
+			if kind == "spell" then
+				Add(id)
+			elseif kind == "macro" then
+				MacroSpells(slot, id, sub, MacroBook(), AddMacro)
+			end
+		end
+	end
+	table.sort(barSpells, function(a, b)
+		if barYards[a] ~= barYards[b] then return barYards[a] > barYards[b] end
+		return a < b
+	end)
+	wipe(skipped)
+	for id in pairs(NOT_AUTO) do skipped[id] = true end
+	local _, class = UnitClass("player")
+	local extra = NOT_AUTO_CLASS[class]
+	if extra then
+		for id in pairs(extra) do skipped[id] = true end
+	end
+	autoSpell = nil
+	for _, id in ipairs(barSpells) do
+		if not skipped[id] then autoSpell = id; break end
+	end
+	-- (Melee: those with a known range first, each group in their bars' order.)
+	local order = {}
+	for i, id in ipairs(meleeSpells) do order[id] = i end
+	table.sort(meleeSpells, function(a, b)
+		if meleeKnown[a] ~= meleeKnown[b] then return meleeKnown[a] end
+		return order[a] < order[b]
+	end)
+	-- (No ranged attack to go by: your melee's. Before, a new rogue or warrior
+	-- turned Range Vision on and nothing ever showed. Audit 2026-12-12.)
+	autoSpell = autoSpell or meleeSpells[1]
+end
+
+-- The spell it asks now: the picked one, or the longest attack on your bars
+-- (no ranged one: your melee's).
+local function ChosenSpell(place)
+	local db = ns.GetDB()
+	local picked = db and db[SpellKey(place)]
+	if type(picked) == "number" then return picked end
+	if not scanned then Scan() end
+	if picked == "melee" then return meleeSpells[1] end
+	return autoSpell
+end
+ns.RangeHintChosenSpell = ChosenSpell -- (the page's preview: Under you's spell icon)
 
 -- The Settings tab's Spell dropdown: Auto, then each attack on your bars,
 -- the one picked kept in the list even off your bars now.
@@ -568,59 +648,6 @@ end
 ns.RangePressCounts = PressCounts
 -- The page's list: each attack on your bars (ranged, longest first, then
 -- melee), then any picked one that isn't there now. Asked as it opens.
--- The spells a macro button casts: each one named in its /cast lines ("[stance:3] Claw; Moonfire": both), as a
--- druid's whole bar can be macros (q41fd: Claw and Rake weren't listed).
-local CASTS = { cast = true, use = true, castsequence = true }
-local function BodySpells(body, add)
-	for line in body:gmatch("[^\r\n]+") do
-		local command, rest = line:match("^%s*/(%a+)%s+(.+)$")
-		if command and CASTS[command:lower()] then
-			rest = rest:gsub("%b[]", "")
-			for part in rest:gmatch("[^;,]+") do
-				-- ("!Prowl", "Claw(Rank 2)", "reset=target Rake")
-				local name = part:gsub("reset=%S+", ""):gsub("%(.-%)", ""):gsub("^%s*!?", ""):gsub("%s+$", "")
-				local found, spell = pcall(C_Spell and C_Spell.GetSpellInfo or tostring, name)
-				if name ~= "" and found and type(spell) == "table" and Plain(spell.spellID) then add(spell.spellID) end
-			end
-		end
-	end
-end
--- Forever's GetActionInfo gives a macro button's spell in the form you're in
--- now, never which macro it is (run qdd10: 8928, "spell"; some give a number and
--- ""). Found again by the button's name and that spell in its lines: its
--- other forms' attacks then too. books: every macro's name and spells, read
--- once a list.
-local MACROS = 138 -- (120 for the account, 18 for the character)
-local function MacroBook()
-	local book = {}
-	if not GetMacroInfo then return book end
-	for i = 1, MACROS do
-		local ok, name, _, body = pcall(GetMacroInfo, i)
-		if ok and type(body) == "string" and Plain(body) then
-			local spells = {}
-			BodySpells(body, function(spell) spells[#spells + 1] = spell end)
-			book[i] = { name = name, spells = spells }
-		end
-	end
-	return book
-end
-local function MacroSpells(slot, id, sub, book, add)
-	if sub ~= "spell" then
-		for _, spell in ipairs(book[id] and book[id].spells or {}) do add(spell) end
-		return
-	end
-	add(id)
-	local shown = SpellName(id)
-	local ok, label = pcall(GetActionText or tostring, slot)
-	for i = 1, MACROS do
-		local macro = book[i]
-		if macro and shown and (not ok or not GetActionText or macro.name == label) then
-			local has = false
-			for _, spell in ipairs(macro.spells) do if SpellName(spell) == shown then has = true end end
-			if has then for _, spell in ipairs(macro.spells) do add(spell) end end
-		end
-	end
-end
 function ns.RangePressChoices(place)
 	Scan()
 	local list, seen = {}, {}
@@ -650,9 +677,9 @@ function ns.RangePressChoices(place)
 			end)
 		end
 	end
-	for _, id in ipairs(barSpells) do Add(id) end
+	for _, id in ipairs(barSpells) do if not fromMacro[id] then Add(id) end end
 	for _, each in ipairs(macros) do if AttackKind(each[1]) == "ranged" then Add(each[1], each[2]) end end
-	for _, id in ipairs(meleeSpells) do Add(id) end
+	for _, id in ipairs(meleeSpells) do if not fromMacro[id] then Add(id) end end
 	for _, each in ipairs(macros) do if AttackKind(each[1]) == "melee" then Add(each[1], each[2]) end end
 	local picked = ns.RangePressPick(place)
 	for text in picked:gmatch("%d+") do Add(tonumber(text)) end
@@ -726,7 +753,7 @@ local function Words(spell, why, name)
 	if kind == "none" then return nil end
 	if kind == "words" then return L["Out of range"] end
 	if kind == "farclose" then return why == "too close" and L["Too close"] or L["Too far"] end
-	name = name or SpellName(spell) or L["Range hint"]
+	name = name or SpellName(spell) or L["Range Vision"]
 	if kind == "spellrange" and spell then
 		local _, maxRange = SpellInfo(spell)
 		if type(maxRange) == "number" and Plain(maxRange) and maxRange > 0 then
@@ -1088,6 +1115,34 @@ function ns.RangeTargetOK() return state.foe end
 
 -- Whether the mark should be up now, and why (for the log and the test).
 -- whyNot: the gate's answer, asked first so the Test and Edit Mode keep it too.
+-- A spell with a least range (Charge; Auto, a warrior's): the game's "no" is
+-- too far or too close, told apart here, for your target only. Too close
+-- counts as in range, and tooClose notes it (the words "Too far / Too close").
+-- Not ns.SpellReachesUnit's way: in a fight it gives no answer for one, so
+-- nothing ever showed there; and it knows a least range only once another
+-- feature had your bars read, so before that melee read as out of range too.
+-- (Audit 2026-12-12.) Forever: the duel distance (TooClose). Retail: the trade
+-- distance out of fights; blocked in one, so there an attack of yours with no
+-- least range, reaching no farther than this one, that reaches says you're
+-- close. None on your bars: nil, the game's "no" stands. (Between your melee
+-- and the least range, in a fight on retail: out of range.)
+-- Cost: for such a spell out of reach only, one more question a check.
+local tooClose = {} -- [spell id] = true: its last "no" was for being too close
+local function Near(spell)
+	if not ns.isRetail then return TooClose(spell) end
+	local near = ns.InteractDistanceOf and ns.InteractDistanceOf("target", 2) -- (nil in a fight)
+	if near ~= nil then return near end
+	local most = barYards[spell]
+	local other
+	if most then
+		for _, id in ipairs(barSpells) do -- (the longest first)
+			if barYards[id] <= most and id ~= spell and LeastRange(id) <= 0 then other = id break end
+		end
+	end
+	other = other or meleeSpells[1]
+	if not other then return nil end
+	return ns.SpellReachesUnit(other, "target")
+end
 -- The game's answer for a spell, asked once per check however many places use
 -- it (reachSerial: the check it was asked in). reachForTest: the tests' stand-in
 -- (a table: [spell] = answer, for two places with two answers).
@@ -1098,7 +1153,17 @@ local function AskReach(spell)
 		if fake ~= "nil" then return fake end
 		return nil
 	end
-	return ns.SpellReachesUnit and ns.SpellReachesUnit(spell, "target")
+	if not ns.SpellReachesUnit then return nil end
+	local ask = C_Spell and C_Spell.IsSpellInRange
+	if not ask or LeastRange(spell) <= 0 then return ns.SpellReachesUnit(spell, "target") end
+	tooClose[spell] = nil
+	local ok, reaches = pcall(ask, spell, "target")
+	if not ok or not Plain(reaches) then return nil end
+	if reaches == false and Near(spell) then
+		tooClose[spell] = true
+		return true
+	end
+	return reaches
 end
 -- Click's: its own spell asked afresh, once as you click (your target may have
 -- changed this instant, before the next check). Gives the answer (nil: none
@@ -1130,8 +1195,10 @@ local function Evaluate(whyNot, place)
 	local spell = ChosenSpell(place)
 	if not spell then return false, "no spell", nil, nil end
 	local reaches = Reach(spell)
-	if reaches == false then
-		return true, TooClose(spell) and "too close" or "out of range", spell, reaches
+	if reaches == false then return true, "out of range", spell, reaches end
+	-- (Too close: only the spell icon, with the words that say so. Forever only.)
+	if tooClose[spell] and place == "You" and not ns.isRetail and reaches and look.rangeHintText == "farclose" then
+		return true, "too close", spell, false
 	end
 	return false, reaches and "in range" or "no answer", spell, reaches
 end
@@ -1790,15 +1857,20 @@ local function OnPress(event, id)
 	Answered(Check())
 	Watching()
 end
--- A new target: an older press was at the last one, and a least time too
--- (but the camera's and the screen edge's: KEEP.stays).
+-- A new target: an older press was at the last one, and a least time and a
+-- coming in or going out too (but the camera's and the screen edge's:
+-- KEEP.stays). Its side of the range is a first answer, never a crossing:
+-- another enemy straight after one on the other side played coming in or
+-- going out, nobody having moved (audit 2026-12-12).
 local function NewTarget()
 	sound.side = nil -- (another enemy: nobody crossed anything)
 	for _, place in ipairs(RANGED) do
 		local pl = places[place]
-		if pl.onPress then pl.heldUntil = 0 end
+		pl.wasIn = nil
+		if pl.onPress or not KEEP.stays[place] then pl.heldUntil = 0 end
 		if not KEEP.stays[place] then pl.upAt = nil end
 	end
+	if ns.RangeLooksNewTarget then ns.RangeLooksNewTarget() end
 end
 local pressEvents = CreateFrame("Frame")
 pressEvents:SetScript("OnEvent", function(_, event, _, _, b, c)
@@ -1829,7 +1901,8 @@ end)
 -- itself with no target and the mark gone.
 local events = CreateFrame("Frame")
 local function Listen(on)
-	for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "ACTIONBAR_SLOT_CHANGED", "SPELLS_CHANGED", "PLAYER_REGEN_DISABLED" }) do
+	for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "ACTIONBAR_SLOT_CHANGED", "SPELLS_CHANGED", "UPDATE_MACROS",
+		"PLAYER_REGEN_DISABLED" }) do
 		if on then events:RegisterEvent(event) else events:UnregisterEvent(event) end
 	end
 	if eventMode then
@@ -1871,6 +1944,7 @@ function Wake()
 	if asleep then
 		asleep = false
 		scanned = false -- (the bars may have changed while it slept)
+		macroBook = nil
 		wipe(nameOf)
 		wipe(leastOf)
 		wipe(attackKind)
@@ -1919,8 +1993,9 @@ events:SetScript("OnEvent", function(_, event, id)
 		CheckSoon()
 		return
 	end
-	if event == "ACTIONBAR_SLOT_CHANGED" or event == "SPELLS_CHANGED" then
+	if event == "ACTIONBAR_SLOT_CHANGED" or event == "SPELLS_CHANGED" or event == "UPDATE_MACROS" then
 		scanned = false -- (looked at again when next asked)
+		if event ~= "ACTIONBAR_SLOT_CHANGED" then macroBook = nil end
 		if event == "SPELLS_CHANGED" then
 			wipe(nameOf)
 			wipe(leastOf)
@@ -2012,7 +2087,7 @@ do
 		editing = true
 		Wake()
 		Mover()
-		mover.label:SetText(ns.EditModeName(L["Range hint\nDrag to move, right-click to reset"]))
+		mover.label:SetText(ns.EditModeName(L["Range Vision\nDrag to move, right-click to reset"]))
 		Place()
 		Snap()
 		mover:Show()

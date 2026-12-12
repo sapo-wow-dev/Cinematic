@@ -3646,13 +3646,13 @@ ns.TestKit.Define({
 		-- far away and kept pressed running up till it goes off. Logged: each
 		-- press's event, its range answer, the time from the key, in a fight or
 		-- not. Offline: Tools/offline/rangepress.lua.
-		{ key = "press", title = "Press out and Press in: an attack pressed too far, then going off",
+		{ key = "press", title = "Too far and Goes off: an attack pressed too far, then going off",
 			needs = "an enemy you can attack and run up to, and an attack of yours with its key on your bars",
 			proven = "q41fd 2026-12-12: 6/6; a press too far heard 1 ms after the key, out of a fight too, one going off 58 to 153 ms after; SENT only in range (its nameplates were off and its When popup ran past the window: pressfix)",
 			run = function(r)
 			local RH, RL = ns.RangeHint, ns.RangeLooks
 			if not (RH and RH.PressHeard and RL and ns.RANGE_PRESS_WHEN and ns.OpenOptions) then
-				return r:Skip("Press out not loaded (Visions left out)")
+				return r:Skip("Too far not loaded (Visions left out)")
 			end
 			local _, class = UnitClass("player")
 			r:Set("handleRangeHint", true)
@@ -3700,7 +3700,7 @@ ns.TestKit.Define({
 			for _, pill in ipairs(pills) do if pill.whenValue == "pressout" then pill:Click() end end
 			r:Sleep(0.3)
 			r:Verdict(ns.db.rangePlaceWhenPlate == "pressout" and not ns.rangePlacePopup:IsShown() and RH.PressHeard(),
-				("Press out clicked: picked (%s), closed, the cast events heard (%s)"):format(tostring(ns.db.rangePlaceWhenPlate),
+				("Too far clicked: picked (%s), closed, the cast events heard (%s)"):format(tostring(ns.db.rangePlaceWhenPlate),
 				tostring(RH.PressHeard())))
 			row.range:Click()
 			r:Sleep(0.3)
@@ -3781,10 +3781,10 @@ ns.TestKit.Define({
 		-- The attack list in every form (qdd10: the game gives a macro button's
 		-- spell in the form you're in only): the button's macro found by its name,
 		-- all its attacks listed. And the plate setup put back, CineMode on before.
-		{ key = "pressmacros", title = "Press out's list: a macro's attacks for every form",
+		{ key = "pressmacros", title = "Too far's list: a macro's attacks for every form",
 			proven = "q11e9 2026-12-12: 2/2, a druid's 17 macro buttons, 22 attacks listed in 1.9 ms, none missing; plate setup back exactly",
 			handsOff = true, run = function(r)
-			if not ns.RangePressChoices then return r:Skip("Press out not loaded (Visions left out)") end
+			if not ns.RangePressChoices then return r:Skip("Too far not loaded (Visions left out)") end
 			r:PlateSetup("crowd")
 			local said, listed = {}, {}
 			local before = debugprofilestop()
@@ -3825,13 +3825,13 @@ ns.TestKit.Define({
 		-- What q41fd's shots showed: Nameplate's When popup past the window's
 		-- right edge, a druid's macro attacks (Claw, Rake) not listed, and no
 		-- nameplate up for the brackets (its setting was off).
-		{ key = "pressfix", title = "Press out: popups inside the window, macros' attacks, the brackets on a nameplate",
+		{ key = "pressfix", title = "Too far: popups inside the window, macros' attacks, the brackets on a nameplate",
 			needs = "an enemy you can attack, in sight but too far for one of your attacks (20 to 40 yards)",
 			proven = "qdd10 2026-12-12: popups 4 px inside the window, Claw [1] and Rake [2] listed, the brackets on a Murloc's nameplate (its one fail the kit's plate snapshot, taken before CineMode let go)",
 			run = function(r)
 			local RH, RL = ns.RangeHint, ns.RangeLooks
 			if not (RH and RH.PressHeard and RL and ns.RANGE_PRESS_WHEN and ns.OpenOptions) then
-				return r:Skip("Press out not loaded (Visions left out)")
+				return r:Skip("Too far not loaded (Visions left out)")
 			end
 			local _, class = UnitClass("player")
 			r:PlateSetup("crowd") -- (enemy nameplates on, put back after)
@@ -6219,6 +6219,231 @@ ns.TestKit.Define({
 			r:Log("by eye: which lines show, and do they run from the plate to under you")
 			holder:Hide()
 			feet:Hide()
+		end },
+		-- Run q60d2 (2026-12-12): a level 6 mage's only spell nobody asked about
+		-- was Fireball, so the release step couldn't tell. Now its own step, Range
+		-- Vision off for it, so your own attacks can be the three. Your one
+		-- action: target an enemy.
+		{ key = "sharedcheck", title = "Two users of one spell's range check: one turns it off (probe)",
+			needs = "an enemy you can target, any distance", run = function(r)
+			if not (C_Spell.EnableSpellRangeCheck and C_SpellBook) then return r:Skip("no range events on this client") end
+			r:Set("handleRangeHint", false)
+			ns.RangeHintRefresh()
+			r:Sleep(0.3)
+			local function Name(id) return ("%s (%s)"):format(tostring(C_Spell.GetSpellName(id)), tostring(id)) end
+			-- Three of your spells: one turned on, one on twice and off once, one
+			-- on and off. Which are told of as you target?
+			local taken, free = {}, {}
+			for _, name in ipairs({ "EssentialCooldownViewer", "UtilityCooldownViewer" }) do
+				local viewer = _G[name]
+				for _, child in ipairs(viewer and { viewer:GetChildren() } or {}) do
+					if child.rangeCheckSpellID then taken[child.rangeCheckSpellID] = true end
+				end
+			end
+			local bank = Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player
+			for tab = 1, C_SpellBook.GetNumSpellBookSkillLines and C_SpellBook.GetNumSpellBookSkillLines() or 0 do
+				local line = C_SpellBook.GetSpellBookSkillLineInfo(tab)
+				for i = line.itemIndexOffset + 1, line.itemIndexOffset + line.numSpellBookItems do
+					local item = C_SpellBook.GetSpellBookItemInfo(i, bank)
+					local id = item and item.spellID
+					if id and #free < 3 and not taken[id] and not item.isPassive and not item.isOffSpec and C_Spell.SpellHasRange(id)
+						and C_Spell.IsSpellHarmful(id) then
+						taken[id] = true
+						free[#free + 1] = id
+					end
+				end
+			end
+			local told = {}
+			local ear = CreateFrame("Frame")
+			ear:RegisterEvent("SPELL_RANGE_CHECK_UPDATE")
+			ear:SetScript("OnEvent", function(_, _, id) if Plain(id) then told[id] = (told[id] or 0) + 1 end end)
+			for i, id in ipairs(free) do
+				C_Spell.EnableSpellRangeCheck(id, true)
+				if i == 2 then C_Spell.EnableSpellRangeCheck(id, true) end
+				if i >= 2 then C_Spell.EnableSpellRangeCheck(id, false) end
+			end
+			local function Enemy()
+				return UnitExists("target") and UnitCanAttack("player", "target") and not UnitIsDeadOrGhost("target") and true or false
+			end
+			local had = UnitExists("target") and UnitGUID("target") or nil
+			r:WaitFor(had and "Target another enemy, then hands off (no scrolling)" or "Target an enemy, then hands off (no scrolling)", {
+				check = function()
+					if not Enemy() then return false end
+					local now = UnitGUID("target")
+					return not Plain(now) or not Plain(had) or now ~= had
+				end })
+			r:Sleep(0.6)
+			for i, what in ipairs({ "on", "on twice, off once", "on, then off" }) do
+				r:Log(("range check %s, %s: told %s"):format(what, free[i] and Name(free[i]) or "no spell for it",
+					tostring(free[i] and told[free[i]] or 0)))
+			end
+			if free[1] and free[2] and told[free[1]] then
+				r:Log("ANSWER: one user turning a spell's range check off " .. (told[free[2]] and "leaves it on for another"
+					or "SILENCES it for another"))
+			else
+				r:Log("ANSWER: not told for the plain one either (or too few spells): not settled")
+			end
+			for i, id in ipairs(free) do if i == 1 or i == 2 then C_Spell.EnableSpellRangeCheck(id, false) end end
+			ear:UnregisterAllEvents()
+			r:Verdict(#free >= 3 and told[free[1]] ~= nil and not told[free[3]], ("the probe could tell: %d spells, the one left on told, the one turned off not"):format(#free))
+			r:Set("handleRangeHint", true)
+			ns.RangeHintRefresh()
+		end },
+		-- The release audit's fixes on the real game (2026-12-12; offline:
+		-- rangespellmatrix, rangecameramatrix). Not known before it: what the game answers for a spell with a least range, whether the
+		-- experimental camera warning stays away, and Click's three pictures
+		-- (new files: the game restarted once). Your one action: target an enemy.
+		{ key = "release", title = "Release audit: the spells read, the camera looks, a click line cut off",
+			needs = "an enemy you can target, any distance", run = function(r)
+			local RH, RL = ns.RangeHint, ns.RangeLooks
+			if not (RH and RL and RL.ClickTest and ns.RangeLeanOff and C_Spell.EnableSpellRangeCheck) then
+				return r:Skip("Range Vision not loaded")
+			end
+			local function Refresh()
+				ns.RangeHintRefresh()
+				ns.RangeLooksRefresh()
+			end
+			r:Set("handleRangeHint", true)
+			RowsAsNew(r, "auto")
+			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
+			r:Set("rangeLookClickRing", false)
+			r:Set("rangeLookSelfHighlight", false)
+			Refresh()
+			local warned = ns.cameraWarningQuiet
+			r:Set("rangeLookYou", "march") -- (a row in use: its own answer logged below)
+			Refresh()
+			local function Name(id) return ("%s (%s)"):format(tostring(C_Spell.GetSpellName(id)), tostring(id)) end
+
+			-- The spells: what Auto reads, the macros' among them.
+			local ranged, _, melee = RH.Spells()
+			local function Names(list)
+				local t = {}
+				for i, id in ipairs(list or {}) do
+					local info = C_Spell.GetSpellInfo(id)
+					t[i] = ("%s %s-%s yd"):format(Name(id), tostring(info and info.minRange), tostring(info and info.maxRange))
+				end
+				return #t > 0 and table.concat(t, ", ") or "none"
+			end
+			r:Log("attacks read, ranged: " .. Names(ranged))
+			r:Log("attacks read, melee: " .. Names(melee))
+			r:Verdict(RH.Chosen() ~= nil, "Auto has an attack to go by: " .. (RH.Chosen() and Name(RH.Chosen()) or "none"))
+
+			local function Enemy()
+				return UnitExists("target") and UnitCanAttack("player", "target") and not UnitIsDeadOrGhost("target") and true or false
+			end
+			r:WaitFor("Target an enemy, then hands off (no scrolling)", { handsOff = Enemy() or nil, check = Enemy })
+			r:Sleep(0.6)
+
+			-- A spell with a least range: the game's own answers, here.
+			for _, id in ipairs(ranged or {}) do
+				local info = C_Spell.GetSpellInfo(id)
+				if info and (info.minRange or 0) > 0 then
+					r:Probe("in range of the target: " .. Name(id), C_Spell.IsSpellInRange, id, "target")
+				end
+			end
+			if not InCombatLockdown() then
+				r:Probe("within trade distance (2)", CheckInteractDistance, "target", 2)
+				r:Probe("within duel distance (3)", CheckInteractDistance, "target", 3)
+			end
+			State(r, "Range Vision's own answer")
+			r:Set("rangeLookYou", "none")
+			Refresh()
+
+			-- Camera breathes: out, crossed, back; then your own zoom meanwhile.
+			local yours = GetCameraZoom()
+			local function ZoomTo(to)
+				local by = to - GetCameraZoom()
+				if by > 0 then CameraZoomOut(by) elseif by < 0 then CameraZoomIn(-by) end
+				r:Sleep(2) -- (and past the moment after your zoom when none of ours moves)
+				return GetCameraZoom()
+			end
+			local function Breathes(zoomIn)
+				RH.Fake(true)
+				r:Set("rangeLookCamera", "breathe")
+				Refresh()
+				r:Sleep(0.3)
+				local from = GetCameraZoom()
+				RH.Fake(false)
+				r:Sleep(1.2)
+				local out = GetCameraZoom()
+				if zoomIn then
+					CameraZoomIn(zoomIn)
+					r:Sleep(1.2)
+				end
+				local before = GetCameraZoom()
+				RH.Fake(true)
+				r:Sleep(1.8)
+				local after = GetCameraZoom()
+				r:Set("rangeLookCamera", "none")
+				Refresh()
+				return from, out, before, after
+			end
+			ZoomTo(9)
+			local from, out, _, after = Breathes()
+			r:Verdict(out > from + 1 and math.abs(after - from) < 0.15,
+				("Camera breathes: %.2f, out to %.2f, back to %.2f"):format(from, out, after))
+			r:Sleep(1)
+			local before
+			from, out, before, after = Breathes(4)
+			r:Verdict(out > from + 1 and before < from - 1 and math.abs(after - before) < 0.15,
+				("zoomed in yourself while it was out: %.2f, out to %.2f, yours %.2f, left at %.2f"):format(from, out, before, after))
+
+			-- Camera leans: nothing while in range, then eased up; no warning.
+			local ENABLE, YAW = "test_cameraTargetFocusEnemyEnable", "test_cameraTargetFocusEnemyStrengthYaw"
+			local function Warning() return StaticPopup_Visible and StaticPopup_Visible("EXPERIMENTAL_CVAR_WARNING") and true or false end
+			r:Log(("the warning already kept quiet before this step (Shoulder Cam on): %s"):format(tostring(warned)))
+			r:Set("shoulderCamTargetTurn", false)
+			if ns.ApplyShoulderCam then ns.ApplyShoulderCam() end
+			r:Sleep(1.5)
+			local own = { GetCVar(ENABLE), GetCVar(YAW) }
+			r:Set("rangeLookCamera", "lean")
+			Refresh()
+			r:Sleep(0.5)
+			local inYaw = tonumber(GetCVar(YAW)) or 0
+			RH.Fake(false)
+			r:Sleep(2)
+			local outYaw, popup = tonumber(GetCVar(YAW)) or 0, Warning()
+			r:Verdict((GetCVar(ENABLE) ~= "1" or inYaw == 0) and outYaw > 0 and GetCVar(ENABLE) == "1" and not popup,
+				("Camera leans: strength %.2f in range, %.2f out of range, the game's warning up %s"):format(inYaw, outYaw, tostring(popup)))
+			r:Set("rangeLookCamera", "none")
+			Refresh()
+			r:Sleep(2)
+			r:Verdict(GetCVar(ENABLE) == own[1] and math.abs((tonumber(GetCVar(YAW)) or 0) - (tonumber(own[2]) or 0)) < 0.001,
+				("your own camera settings back: %s %s, they were %s %s"):format(tostring(GetCVar(ENABLE)), tostring(GetCVar(YAW)),
+					tostring(own[1]), tostring(own[2])))
+			ZoomTo(yours)
+
+			-- A click line: its pictures, then Range Vision off mid flight.
+			r:Set("rangeLookClick", "tracer")
+			Refresh()
+			local held = true
+			local pin = CreateFrame("Frame")
+			pin:SetScript("OnUpdate", function()
+				local click = held and RL.ClickState()
+				if click and click.way then click.age = 0.35 * click.way * 0.57 end
+			end)
+			local drew = RL.ClickTest()
+			r:Sleep(0.2)
+			local F = RL.frames
+			local function Lit()
+				local n = 0
+				for _, seg in ipairs(F.clickBeams) do
+					if seg.core:IsVisible() and seg.core:GetAlpha() > 0.05 then n = n + 1 end
+				end
+				return F.clickHead:IsVisible() and F.clickHead:GetAlpha() > 0.05 and n + 1 or n
+			end
+			local lit = Lit()
+			r:Shot("Click's line held on its way to you: its three new pictures (a green or black box: not loaded)")
+			r:Set("handleRangeHint", false)
+			Refresh()
+			held = false
+			pin:SetScript("OnUpdate", nil)
+			r:Sleep(0.3)
+			r:Verdict(drew == true and lit > 0 and Lit() == 0, ("Range Vision off mid flight: %d parts lit, then %d"):format(lit, Lit()))
+			r:Shot("just after: nothing of the line left")
+			r:Set("handleRangeHint", true)
+			RH.Fake(nil)
+			Refresh()
 		end },
 	},
 	finish = function()

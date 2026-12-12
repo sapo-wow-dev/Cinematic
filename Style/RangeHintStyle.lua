@@ -124,14 +124,14 @@ function ns.CreateRangeHintStylePanel(kit)
 	local tabs = ns.PageTabs(content, ns.RangeVisionTabs(), 2) -- (Range Vision's Look tab)
 	title:SetPoint("TOPLEFT", tabs, "BOTTOMLEFT", 8, -14)
 	local intro = kit.PageIntro(content, title,
-		L["How each of Range Vision's looks looks. Pick one below, or open it from its palette on Range Vision's tabs."])
+		L["How each of Range Vision's looks is drawn. Pick one below, or open it from its palette on Range Vision's tabs."])
 	local preview
 	local function Changed()
 		if ns.RangeHintRefresh then ns.RangeHintRefresh() end
 		if preview then preview:Refresh() end
 	end
 	local switch = kit.PageSwitch(content, "rangeHintStyle", L["Enable Page"],
-		L["Turns this page's look on or off. Off: the mark's first look."], intro, Changed)
+		L["Turns this page's styles on or off. Off: each look as it first comes."], intro, Changed)
 	ns.rangeHintStyleContent = content -- (for the tests: made at login, the rest below on first open)
 	-- (Everything below is made the first time the page is needed, not at
 	-- login: Options.lua's lazyPages, Tools/lazy-pages-plan.md. Not indented

@@ -1731,8 +1731,8 @@ end
 -- angle to the way you face, by the camera's field of view): the click's
 -- angle worked out from where it was, then turned by how far you've turned
 -- since. Walking, or swinging the camera alone, can't be followed.
-local STREAK = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\WindGuide\\Streak"
-local GLOW = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\WindGuide\\Glow"
+local STREAK = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\RangeArt_streak"
+local GLOW = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\RangeArt_lineglow"
 local function Facing() -- (Wind Guide's: the way you face, nil when the game keeps it secret)
 	local ok, facing = pcall(GetPlayerFacing)
 	if not ok or type(facing) ~= "number" or (issecretvalue and issecretvalue(facing)) then return nil end
@@ -1772,7 +1772,7 @@ end
 -- Made the first time one is drawn; a client with no Lines: no line. (Streak
 -- and Comet, the 12 sprites: gone 2026-12-05, the user: "i also only like
 -- tracer bolt and lighting".)
-local BEAM = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\WindGuide\\Beam"
+local BEAM = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\RangeArt_beam"
 local LIGHTNING_SEGS, BRANCH_SEGS = 8, 2 -- (the lightning's kinks; each of its two forks')
 local BEAM_MOST = LIGHTNING_SEGS + 2 * BRANCH_SEGS
 local BEAM_SEGS = { tracer = 6, bolt = 6, lightning = LIGHTNING_SEGS } -- (its pieces: the beam's taper, the lightning's kinks)
@@ -2809,6 +2809,8 @@ end
 -- that's on). In a fight: untested.
 -- ---------------------------------------------------------------------------
 local breathedOut = false -- (the zoom you had before it eased back, or false)
+local Breathe
+do -- (its own block: the file is at Lua's 200 locals)
 -- (Back to the zoom you had, not a fixed step in: run qa5fa, at the most
 -- zoom the step out did nothing and the step in brought it 1.5 closer, 15.2
 -- to 13.5.)
@@ -2821,6 +2823,11 @@ end
 -- let go a moment after it gets there. 0: the game's own speed, nothing held.
 local BREATHE_WHO, ZOOM_SPEED = "range:breathe", "cameraZoomSpeed"
 local breatheHold -- (the latest hold's token: an older one's timer lets nothing go)
+local function LetSpeedGo()
+	if not breatheHold then return end
+	breatheHold = nil
+	ns.ReleaseSpeed(BREATHE_WHO, ZOOM_SPEED)
+end
 local function BreatheSpeed(distance)
 	local speed = Num("Breathe", "Speed", 0, 50)
 	if speed <= 0 or not (ns.SetHeldSpeed and ns.ReleaseSpeed) then return end
@@ -2828,44 +2835,90 @@ local function BreatheSpeed(distance)
 	local token = {}
 	breatheHold = token
 	C_Timer.After(distance / speed + 0.4, function()
-		if breatheHold == token then
-			breatheHold = nil
-			ns.ReleaseSpeed(BREATHE_WHO, ZOOM_SPEED)
-		end
+		if breatheHold == token then LetSpeedGo() end
 	end)
 end
-local function Breathe(outNow)
+-- Through our camera system (ns.CameraCall, "range"): one camera at a time,
+-- never over your own zooming, the zoom guard watching, and never read as a
+-- zoom of yours (called straight, it stopped our own cameras' zooms as your
+-- wheel does: audit 2026-12-12). It goes on while you steer with the mouse.
+-- The Cameras part left out: straight to the game. False: refused.
+local CAMERA_WHO = "range"
+ns.zoomWhileSteering[CAMERA_WHO] = true
+ns.RegisterCamera(CAMERA_WHO, function() return breatheHold ~= nil end, function(what)
+	if what == "zoom" then LetSpeedGo() end -- (you zoomed: your own zoom speed back at once)
+end)
+local function MoveZoom(name, distance)
+	if not ns.ModuleLoaded("cameras") then
+		BreatheSpeed(distance)
+		if _G[name] then pcall(_G[name], distance) end
+		return true
+	end
+	-- (The view claimed first: its Speed isn't set over another camera's own.)
+	if not ns.ClaimCamera(CAMERA_WHO, true) then return false end
+	BreatheSpeed(distance)
+	if ns.CameraCall(CAMERA_WHO, name, distance) then return true end
+	LetSpeedGo() -- (the zoom guard holds our zooms)
+	return false
+end
+local breatheFar, breatheAt = 0, 0 -- (how far it went out, 0 when it stayed; and when)
+-- True while its way back waits for another camera: Draw goes on till it's done.
+function Breathe(outNow)
 	local want = outNow and active.rangeLookBreathe -- (outNow: the gate's, Draw)
 	if want and not breathedOut then
-		breathedOut = Zoom() or 0
+		breathedOut, breatheFar, breatheAt = Zoom() or 0, 0, GetTime()
 		local far = Num("Breathe", "Far", 0.2, 10)
 		-- (At your farthest, or past it (a camera script's raised max given
 		-- back): no move. Asked to go out from past it, the game snapped the
-		-- camera in to it, 18.43 to 15, and left it there, run qb6b0.)
+		-- camera in to it, 18.43 to 15, and left it there, run qb6b0. Nor in
+		-- first person: it would throw you out of it.)
 		local farthest = 15 * (tonumber(GetCVar("cameraDistanceMaxZoomFactor")) or 1)
-		if breathedOut < farthest - 0.05 then
-			BreatheSpeed(far)
-			if CameraZoomOut then pcall(CameraZoomOut, far) end
+		if breathedOut < farthest - 0.05 and breathedOut > 0.5 and MoveZoom("CameraZoomOut", far) then
+			breatheFar = far
 		end
 	elseif not want and breathedOut then
 		local now = Zoom()
-		local back = now and math.max(0, now - breathedOut) or Num("Breathe", "Far", 0.2, 10)
-		if back > 0.05 then
-			BreatheSpeed(back)
-			if CameraZoomIn then pcall(CameraZoomIn, back) end
+		-- (Never more than it went out, and nothing once you've zoomed
+		-- yourself: your zoom stays. Before, one you made meanwhile was undone
+		-- as you came into range. Audit 2026-12-12.)
+		local back = now and math.min(breatheFar, now - breathedOut) or breatheFar
+		if back > 0.05 and not (ns.PlayerZoomedSince and ns.PlayerZoomedSince(breatheAt))
+			and not MoveZoom("CameraZoomIn", back) then
+			return true -- (another camera has the view: after it)
 		end
 		breathedOut = false
 	end
+	return false
+end
 end
 
 local LEAN = { enable = "test_cameraTargetFocusEnemyEnable", yaw = "test_cameraTargetFocusEnemyStrengthYaw",
 	pitch = "test_cameraTargetFocusEnemyStrengthPitch" }
 local leanShare, leanSaved = 0, nil
+-- Your settings back at once (none held: nothing). Shoulder Cam asks it before
+-- its own turn to your target starts: it would keep the lean's as yours.
+function ns.RangeLeanOff()
+	if not leanSaved then return end
+	local yours = leanSaved
+	leanSaved, LEAN.lastYaw, LEAN.lastPitch, leanShare = nil, nil, nil, 0
+	pcall(SetCVar, LEAN.enable, yours[1] or "0")
+	pcall(SetCVar, LEAN.yaw, yours[2] or "0.5")
+	pcall(SetCVar, LEAN.pitch, yours[3] or "0.4")
+end
 local function Lean(outNow, elapsed)
-	local mine = active.rangeLookLean and not (ns.db and ns.db.shoulderCamTargetTurn)
+	-- (Shoulder Cam's own turn to your target: the same settings, so it has
+	-- them. Its switch alone, with Shoulder Cam off, kept this from leaning.)
+	local mine = active.rangeLookLean and not (ns.ShoulderTurnsToTarget and ns.ShoulderTurnsToTarget())
 	if not mine and not leanSaved then return false end -- (no camera look: nothing asked)
 	if mine and not leanSaved then
 		leanSaved = { GetCVar(LEAN.enable), GetCVar(LEAN.yaw), GetCVar(LEAN.pitch) }
+		-- (The game's experimental camera warning kept quiet, as Shoulder Cam
+		-- does; and both strengths at 0 before the focus goes on: yours, or the
+		-- game's 0.5, turned the camera to an enemy in range. Audit 2026-12-12.)
+		ns.QuietCameraWarning("Range Vision")
+		pcall(SetCVar, LEAN.yaw, "0.00")
+		pcall(SetCVar, LEAN.pitch, "0.00")
+		LEAN.lastYaw, LEAN.lastPitch = "0.00", "0.00"
 		pcall(SetCVar, LEAN.enable, "1")
 	end
 	local want = (mine and outNow) and 1 or 0 -- (outNow: the gate's, Draw)
@@ -2882,11 +2935,7 @@ local function Lean(outNow, elapsed)
 		if pitch ~= LEAN.lastPitch then pcall(SetCVar, LEAN.pitch, pitch) LEAN.lastPitch = pitch end
 	end
 	if not mine and leanShare == 0 then
-		-- (Off: yours back.)
-		pcall(SetCVar, LEAN.enable, leanSaved[1] or "0")
-		pcall(SetCVar, LEAN.yaw, leanSaved[2] or "0.5")
-		pcall(SetCVar, LEAN.pitch, leanSaved[3] or "0.4")
-		leanSaved, LEAN.lastYaw, LEAN.lastPitch = nil, nil, nil
+		ns.RangeLeanOff()
 		return false
 	end
 	-- (Still moving: easing, or on its way back to yours.)
@@ -3140,11 +3189,11 @@ local function Draw(elapsed)
 	ClicksAge(rg, elapsed)
 	if demo then DEMO_CLICKS.Step() end
 	DrawClick(rg, Act, clickA, r, g, b)
-	Breathe(cameraOut and cameraA > 0 and foe)
+	local breathing = Breathe(cameraOut and cameraA > 0 and foe)
 	-- (Its own row: its own answer and Show in. The Test's walk in shows it too.)
 	SelfHighlight(live.targetOf.Self > 0 and selfA > 0 and (foe or demo ~= nil))
 	local leaning = Lean(cameraOut and cameraA > 0 and foe, elapsed)
-	return moving or leaning or demoAt ~= nil or live.rippleYou > 0 or live.flash > 0 or live.flashYou > 0
+	return moving or leaning or breathing or demoAt ~= nil or live.rippleYou > 0 or live.flash > 0 or live.flashYou > 0
 		or (frameRing and live.flashFrame > 0) or ClicksFlying(rg) -- (the reticle's lock: Advance's moving, ReticleStep)
 end
 
@@ -3207,13 +3256,7 @@ local function ClearLooks()
 		rig.trailLit, rig.ringYouLit, rig.clickLit, rig.retLit = false, false, false, false
 		live.retTop, live.retLock, live.retLockV, live.retGlow = 0, 0, 0, 0
 	end
-	if leanSaved then
-		pcall(SetCVar, LEAN.enable, leanSaved[1] or "0")
-		pcall(SetCVar, LEAN.yaw, leanSaved[2] or "0.5")
-		pcall(SetCVar, LEAN.pitch, leanSaved[3] or "0.4")
-		leanSaved, LEAN.lastYaw, LEAN.lastPitch = nil, nil, nil
-		leanShare = 0
-	end
+	ns.RangeLeanOff()
 end
 ns.SetOnUpdate(driver, OnUpdate, ClearLooks)
 driver:Hide()
@@ -3252,6 +3295,9 @@ function Wake()
 			HideEdge()
 			for _, t in ipairs(rig.pips) do t:SetAlpha(0) end
 			for _, t in ipairs(rig.ringYou) do t:SetAlpha(0) end
+			-- (A line in flight too: turned off within a second of a click, it
+			-- stayed on screen as it was. Audit 2026-12-12.)
+			ClicksOff(rig, true)
 			HideReticle(rig)
 			YouArt.Hide(rig)
 			rig.trailLit, rig.ringYouLit, rig.retLit = false, false, false
@@ -3273,6 +3319,12 @@ function Wake()
 	Kick()
 end
 ns.RangeLooksRefresh = Wake
+-- Another target: no side of the range to have come in from (RangeHint.lua's
+-- NewTarget), so no arrival plays for an enemy already in range.
+function ns.RangeLooksNewTarget()
+	wipe(live.wasInOf)
+	live.wasIn = nil
+end
 -- (Range Hint's slow watch: with a settings window open every quarter
 -- second, else once a second: settings read afresh, the looks drawn once.)
 -- (The looks woken only when that changed what's on (a look turned on or
