@@ -1,0 +1,71 @@
+# Bug list
+
+One row per bug. Started 2026-12-12 from the commit history, the 10 Discord threads saved in
+Tools/discord-inbox that were read (2026-11-23 to 2026-12-05), Tools/errors/known.lua and Tools/checkups.md.
+**Not in it yet:** the player cases behind the 164 `*-reply.md` drafts in the repo root, and anything only in Discord or CurseForge, so most of what new players reported.
+
+Order: 1 crash, freeze, lost settings · 2 errors, blocked actions · 3 UI stuck hidden or up · 4 looks.
+Players = how many reported it, as far as we know. No player names: this file is public with the repo.
+State = open, or fixed with its commit ("uncommitted" while it has none) until a release has it.
+
+Kept by /checkup, /release and /support through `python -I Tools/bugs.py` (its first lines list the commands), not by hand.
+
+## Open
+
+| # | P | State | Bug | Client | Players | What we know | Next |
+|---|---|---|---|---|---|---|---|
+| B1 | 1 | open | Opening the Minimap settings page with the gamepad UI on froze the game 14 to 19 s (first open) | Forever | 0 (our tests, 2026-12-10) | `script-limit-minimap-page`. 86 ms with the gamepad UI off; the cause is not known. An earlier 15 s settings freeze, reported by a player, was fixed in v2.1.36 | Find why that page only; Tools/tests/script-limit-minimap.md |
+| B2 | 2 | fixed uncommitted | Glow on quest objects: 36 blocked actions in a fight, gamepad UI on | Forever | 1 (2026-12-12, v2.1.54) | `softtarget-held-in-fight`. Fixed in the working tree, offline only | One in-game run with the gamepad UI on, then the release |
+| B3 | 2 | fixed uncommitted | Gamepad UI on: Hide object icons hid nothing, and the player's own soft targeting settings were lost | Forever | 0 (the offline gamepad mode, 2026-12-12) | `gamepad-laid-setting-yours-lost`. Fixed in the working tree, offline only | The same run |
+| B4 | 2 | open | Action bars' own calls blocked as ours in a fight, until a /reload | Forever | 0 (the dev copy, 2026-11-24) | `bar-calls-blocked-tainted`. Cause not known; the dev copy logs the next one | Look for it in players' /cine log |
+| B5 | 4 | fixed e4c42c4a | Unit frames with a portrait shape: the name and bars up to 16 too low beside the portrait, a dark box showing under it | Forever | 1 (2026-11-23, v2.1.27); still in v2.1.55 | A bar height the game keeps secret counted as 0 (Style/UnitStyle.lua FitBars). Fixed 2026-12-12, in the next release: card Tools/audits/2026-12-12-unit-rows-secret-height.md | Run qa444 passed; ships with the next release; reply: unit-frame-bars-low-reply.md |
+| B6 | 4 | open | Suspected, same kind of read: a slab theme's (Slate, Obsidian, Carbon) name drops out of the health bar when its height is secret | ? | 0 | Style/UnitStyle.lua SlabOn says no for a height it can't read. From the code only | Check with the next unit frame work |
+| B7 | 4 | fixed bafd7f55 | The Why window says Personal resource bar (and retail's Cine Mana Bar) is NOT ON SCREEN while it shows | both | 1 (in the 2026-11-25 picture, not what they reported) | Those rows' frames are stand-ins with no size. Fixed 2026-12-12, in the next release: card Tools/audits/2026-12-12-why-power-bar.md | Run qa444 passed; ships with the next release |
+| B8 | - | open | The flight time and well rested bars sometimes show, sometimes don't | ? | 1 (2026-11-27) | Probably as designed: progress-bars-reply.md (2026-11-28) says when each shows. Not known if it was posted or if it helped | Check the thread |
+| B9 | - | open | PRD set to hide when full but stays up | Forever | 1 (2026-11-25, v2.1.34) | Not a bug: the Personal health bar's Show in row has Open world ticked (so do Cities, Grouped, Instances), which shows it whatever its health; their own Why window says so. The line they quoted is listed under "Not showing it now" | Reply: prd-hide-when-full-reply.md |
+
+## Fix shipped, not confirmed by the player in the saved threads
+
+| # | Bug | Client | Reported | Fixed in |
+|---|---|---|---|---|
+| B10 | "Addon crashes" on closing the settings or the minimap button's menu (SetPreferredGamepadInteractTarget forbidden), gamepad UI | Forever | 2026-11-30, again 2026-12-05 on v2.1.41 | v2.1.42, popups v2.1.43 |
+| B11 | Player or NPC names under enemy nameplates | Forever | 2026-11-28 | v2.1.39 |
+| B12 | Chat comes up for messages in another tab | Forever | 2026-11-23 | v2.1.28 |
+| B13 | Gamepad XIV: two hotbars and chats at once; settings froze about 15 s | Forever | 2026-11-25 and 26 | v2.1.36 |
+| B14 | A new area's name in big plain white text | ? | 2026-11-25 | v2.1.35 (likely: the New zone card's look, 9200ce00) |
+
+## Suspected, seen only by us
+
+From the checkups; none has a player report tied to it here.
+
+- B15: A Debuff Padding change makes a new measuring nameplate each time and never frees it (8f59f2a2).
+- B16: A setting another addon keeps writing has no limit on our writing it back (Core.lua WriteBackCine).
+- B17: ActionBar Auras: its squares may flash faintly as one of several hidden bars returns.
+- B18: Dungeon enemy nameplates (new in v2.1.55): not checked in a raid, in a fight or on retail.
+- B19: Loot rolls: not checked with a real roll or in a group.
+- Range Vision (dev copy only) is left out.
+
+## Closed
+
+Newest first: confirmed gone, shipped with no player waiting, or not a bug.
+
+| # | Bug | Client | Why | Date |
+|---|---|---|---|---|
+
+## Where bugs have clustered
+
+Player-facing commits that read like fixes, sorted by words in their subjects: 678 since 2026-10-06. It's a
+rough count: some are improvements, and one commit can count in two areas.
+
+| Area | All | Since 2026-11-28 |
+|---|---|---|
+| Nameplates | 115 | 47 |
+| Cameras other than Shoulder Cam | 88 | 31 |
+| Minimap | 54 | 21 |
+| Unit, party and raid frames | 54 | 11 |
+| Cards | 52 | 34 |
+| Chat | 51 | 9 |
+| Settings window | 48 | 27 |
+| Shoulder Cam | 44 | 27 |
+| Profiles and saved settings | 41 | 14 |
+| Other addons | 35 | 10 |

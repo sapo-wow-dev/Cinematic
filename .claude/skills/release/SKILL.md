@@ -341,6 +341,8 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
      and stops again if there's a NEW FAIL),
    - translations: how many keys missing / stale, per language,
    - review findings, worst first, each with file:line and a proposed fix,
+   - bugs still open, priority 1 and 2 (`python -I Tools/bugs.py list --p 1,2`):
+     one line each, and which of them this release fixes,
    - untracked files you'd leave out, and why,
    - What's new (step 7a): each drafted New features entry in full, or
      "no new feature in this release".
@@ -481,7 +483,23 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
     has no changelog on CurseForge or in its app). The Discord post
     doesn't go out this way.
 
+14a. **The bug list** (`Tools/bugs.md`, the user, 2026-12-12; every release,
+    quick and fast path too), once the tag is pushed, so it never holds the
+    release up:
+    - each listed bug this release's commits fixed:
+      `python -I Tools/bugs.py fixed <id> <commit>` (the "fixed uncommitted"
+      rows now have one; the plan names their ids). After a release with no
+      checkup, also `fixes <prev tag>` and the release audit's findings, as
+      in the checkup skill's step 8;
+    - `python -I Tools/bugs.py ship vX.Y.Z`: bugs fixed in the tag go to "Fix
+      shipped" (a player reported it) or Closed. Read the rows it says
+      stay: a fix that is in the release under another hash gets its own,
+      then `ship` again;
+    - commit `Tools/bugs.md` alone, `Dev: bug list, vX.Y.Z`, with the
+      full hook. Don't push it: it goes out with the next push.
+
 15. **Report**: the version, the commits (`git log --oneline <prev tag>..`),
+    the bugs it shipped fixes for and the priority 1 and 2 ones still open,
     what's left uncommitted, if anything, and the timeline
     (`python -I Tools/release-log.py show vX.Y.Z`: work and waiting; a
     fast-path release over 5 min of work: say which step took it). If a commit answers a GitHub
@@ -521,6 +539,6 @@ offline check still runs (step 2a): GitHub runs it on every push.
    the house style ("Area: what changed, for players", American English,
    dev-only work only in the body, no "Fixes #N"), no Co-Authored-By line.
 5. Push, tag, push the tag (step 14; while GitHub is down, its manual
-   zip instead), then report the version, the commit,
+   zip instead), the bug list (step 14a, without `fixes`), then report the version, the commit,
    the Actions link, and what was left out. Mention that translations
    catch up in the next plain `/release`.

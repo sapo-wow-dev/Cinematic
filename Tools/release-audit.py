@@ -34,8 +34,8 @@ snapshot the working tree as it is now (uncommitted and untracked files too,
          it (areas, impact) and reads only what came after. Built in a copy
          of the index: the shared one is never touched. Prints the hash.
 since    what changed in the working tree since SNAPSHOT (default: the last
-         checkup's end), Tools/checkups.md left out (the checkup commits it
-         after its snapshot). Last line: "since <hash>: unchanged" or
+         checkup's end), Tools/checkups.md and Tools/bugs.md left out (the
+         checkup commits them after its snapshot). Last line: "since <hash>: unchanged" or
          "since <hash>: N files changed"; "stale" when its commit left the
          history (a rebase) and the release starts from the tag again.
 impact  what this release could change for players who already have it,
@@ -232,7 +232,13 @@ def git_is_ancestor(a, b):
 
 
 SNAPSHOT_SUBJECT = "checkup snapshot"
-SKIP_SINCE = (CHECKUPS,)
+# (Both are written after the checkup's snapshot, by the checkup itself.)
+SKIP_SINCE = (CHECKUPS, "Tools/bugs.md")
+
+
+def since_lines(name_status):
+    """git diff --name-status lines that count as a change since a checkup."""
+    return [l for l in name_status.splitlines() if l.split("\t", 1)[-1] not in SKIP_SINCE]
 
 
 def git_is_snapshot(ref):
@@ -290,7 +296,7 @@ def cmd_since(args):
         print("since %s: stale (its commit left the history): the release starts from the tag" % snap)
         return
     _, out = git("diff", "--name-status", "--no-renames", snap, worktree_tree())
-    lines = [l for l in out.splitlines() if l.split("\t", 1)[-1] not in SKIP_SINCE]
+    lines = since_lines(out)
     ship = set(shipped(Tree(None))) | set(shipped(Tree(snap)))
     for l in lines:
         path = l.split("\t", 1)[-1]
@@ -538,6 +544,9 @@ def selftest():
     check("base: the same end not known as a snapshot is off the history -> the checkup before", ref == "ccc")
     ref, _, _ = checkup_base(parse_checkups("## 2026-12-08 ccc..snap2\n"), "v1", anc_s, is_snap)
     check("base: a snapshot whose commit was rebased away -> the tag", ref == "v1")
+    check("since: the checkup's own record and the bug list don't count, anything else does",
+          since_lines("M\tTools/checkups.md\nM\tTools/bugs.md\n") == []
+          and since_lines("M\tTools/bugs.md\nM\tTools/bugs.py\nM\tCore.lua\n") == ["M\tTools/bugs.py", "M\tCore.lua"])
     print("release-audit selftest: %s" % ("all passed" if not fails else "%d FAILED" % len(fails)))
     return not fails
 

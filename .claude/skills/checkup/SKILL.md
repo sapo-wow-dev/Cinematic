@@ -111,7 +111,8 @@ nothing yet.
 ## 6. Decide now (release step 8)
 
 Show the user what release step 8 shows (version, planned commits, checks,
-flags for existing players first, findings, untracked files left out,
+flags for existing players first, findings, the open priority 1 and 2 bugs
+(`python -I Tools/bugs.py list --p 1,2`), untracked files left out,
 What's new drafts), then AskUserQuestion as it does: each New features
 entry, one question per flag that isn't "meant and told" (keep and tell
 players, keep the old behavior for existing players, fix it, leave it to
@@ -159,6 +160,23 @@ Checks: all passed on <E> | <n> FAIL
 The header must be exactly that form (`base` parses it). A finding fixed
 later: change its line to `fixed <hash>`.
 
+**The bug list** (`Tools/bugs.md`, the user, 2026-12-12), through
+`python -I Tools/bugs.py` only (its first lines list the commands):
+- each finding still open that a player could hit: `add --p <1-4>`, with the
+  client, `--know` (file:line, the cause or "not known") and `--next`. Read
+  in the code only, never seen happen: `add --suspected`. Refused as the
+  same bug: `set` or `open` that row instead; `--new` only when it really is
+  another. Failing checks, test-only problems, nits and dev-only code stay
+  in `checkups.md`;
+- each listed bug fixed since: `fixed <id> <commit>`, or `uncommitted` when
+  its fix is in the release plan (name the id in that planned commit, so
+  the release can give its hash);
+- `fixes <start>`: the player commits no row names. Read the ones whose
+  subject says something was wrong ("no longer", "instead of"): a bug that
+  was in a released version gets a row and `fixed`. Features, and bugs that
+  never shipped, don't;
+- then `check`: all passed.
+
 Write the release plan to `Tools/.cache/release-plan.md` (git-ignored,
 replaced each checkup):
 
@@ -168,6 +186,7 @@ version: vX.Y.Z
 checks: all passed on <E>   (or: <n> FAIL, left for the release)
 ## commit 1: <subject>
 <files; a split file: which hunks>
+<bugs it fixes: B12, B15>
 <body, if any>
 ## commit 2: ...
 ## what's new
@@ -176,13 +195,13 @@ checks: all passed on <E>   (or: <n> FAIL, left for the release)
 <untracked or uncommitted files not in any commit, and why>
 ```
 
-Commit `Tools/checkups.md` alone (stage + commit in one command, `Dev:
+Commit `Tools/checkups.md` and `Tools/bugs.md` alone (stage + commit in one command, `Dev:
 checkup <start>..<E>: <n> flags, <m> findings` as the subject, no
-Co-Authored-By line, dev-only, no What's new). `since` leaves that file out,
-so committing it doesn't make the snapshot stale. Nothing to report still
+Co-Authored-By line, dev-only, no What's new). `since` leaves both files out,
+so committing them doesn't make the snapshot stale. Nothing to report still
 gets a section: it moves the start.
 
-End with: what was decided and fixed, and "/release now: under 5 minutes
+End with: what was decided and fixed, the bugs added and fixed in the list, and "/release now: under 5 minutes
 while nothing changes (`since <E>`)", or what's left open that the release
 will ask.
 

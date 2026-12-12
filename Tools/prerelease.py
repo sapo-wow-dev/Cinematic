@@ -877,6 +877,10 @@ def main():
                         [PY, "-I", "Tools/release-audit.py", "selftest"], judge_test))
         jobs.append(Job("release log's own checks (Tools/release-log.py selftest)",
                         [PY, "-I", "Tools/release-log.py", "selftest"], judge_test))
+        jobs.append(Job("bug list's own checks (Tools/bugs.py selftest)",
+                        [PY, "-I", "Tools/bugs.py", "selftest"], judge_test))
+        jobs.append(Job("bug list: well formed, its commits in the history (Tools/bugs.py)",
+                        [PY, "-I", "Tools/bugs.py", "check"], lambda ok, out: (ok, last_line(out))))
         jobs.append(Job("game settings: every one Cinematic touches gets put back (Tools/cvarcheck.py)",
                         [PY, "-I", "Tools/cvarcheck.py"], judge_test))
         jobs.append(Job("game settings check's own checks (Tools/cvarcheck.py selftest)",

@@ -219,6 +219,24 @@ addon's option, say) can go with them.
 
 Beyond `/cine log`, ask for the one that settles it, not a list.
 
+### 6. The bug list
+
+`Tools/bugs.md` (the user, 2026-12-12): every player report of a bug is
+counted there, whether or not it gets fixed now. Writing it is not a fix: no
+OK needed. No player names, it's public with the repo. `python -I
+Tools/bugs.py list --all` first, then one of:
+
+- **Not in it**, and it's a bug (c), a clash (d) or can't tell yet (f):
+  `add --p <1-4> --bug "..." --client ... --players "1 (<date>, <version>)"
+  --know "<the cause, file:line, or: not known>" --next "..."`. Settings (a)
+  and game limits (e) aren't bugs: no row.
+- **Open in it**: `seen <id> --when "<date>, <version>"`.
+- **Under Suspected**: `open <id> --p <1-4>`, then `seen`.
+- **Fix shipped**: the player on an older version: nothing to change. On the
+  fixed version or newer: it came back, `open <id> --p <1-4> --know "..."`.
+- **The player says a fix worked**: `close <id> --why "the player says it's
+  fixed"`.
+
 ## Report to the user (end of phase 1)
 
 Short, in chat:
@@ -227,7 +245,8 @@ Short, in chat:
 2. **Findings**: category (a-f), the cause with file:line, the fix commit and
    the version it's in, what's checked vs still a guess, what needs an in-game
    test and on which client, and whether we can test it locally (step 4b:
-   client and addon installed here or not).
+   client and addon installed here or not). Its bug list row (B12, new or
+   seen again).
 3. **The draft reply**: one plain ```text block, nothing nested, commands on
    their own lines. Also saved as `<short-slug>-reply.md` in the repo root.
    The reply's voice:
@@ -251,7 +270,8 @@ Short, in chat:
 ## Phase 2: on the user's OK
 
 - A fix: make it here (luacheck, the offline checks, the whats-new skill
-  before any commit), then update the reply to "fixed in the next update
+  before any commit), then `python -I Tools/bugs.py fixed <id> <commit>` (or
+  `uncommitted`) and update the reply to "fixed in the next update
   (vX.Y.Z)".
 - Other addon support: /addon-support.
 - Never post the reply, never close a GitHub issue, never write

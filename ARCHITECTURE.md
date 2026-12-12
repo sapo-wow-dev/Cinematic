@@ -198,6 +198,7 @@ files, except the offline check's per-client lists.
   (`wow.lua`), with a few hundred checks; `check.lua` is the main one.
 - `Tools/engine/`: what the game engine does, found by tests, one rule each
   (the base for "would this work?"). `Tools/errors/`: known errors.
+  `Tools/bugs.md`: the bug list, changed through `Tools/bugs.py`.
   `Tools/tests/`: a ledger per feature's in-game tests.
 - `Tools/stats.py`: lines, files, the longest functions, files near the local
   cap and the saved-settings size, with a line added to `Tools/stats.csv` so
