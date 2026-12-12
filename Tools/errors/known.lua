@@ -1133,6 +1133,26 @@ test stack: /cine debug secreterror, on purpose]],
 [CinematicDev/UI/CooldownGrid.lua]:2313: in function <CinematicDev/UI/CooldownGrid.lua:1973>
 [CinematicDev/Options.lua]:16847: in function <CinematicDev/Options.lua:16799>]],
   },
+  {
+    id = "lua-table-before-made",
+    status = "fixed",
+    title = "attempt to perform indexed assignment on field 'plates': a function put on one of our tables above the line that makes it",
+    match = { all = {}, any = { "attempt to perform indexed assignment on field 'plates'", "attempt to index field 'plates' (a nil value)" } },
+    why = {
+      call = "function ns.plates.EnemiesForcedHere() at Effects.lua:210, run as the file loads, with ns.plates still nil",
+      caller = "Effects.lua's main chunk: ns.plates = { ... } comes some 650 lines further down",
+      path = "a parallel session adding dungeon enemy plates saved the file half-done; the game loaded that copy at 10:49:52. The file stopped at line 210, so everything below it was never made (ns.CoverWorld, ns.UpdatePlates...), and every other file calling those errored in turn: WeatherFX, Focus, Letterbox, Tint, LowHealth, ManaVision, BreathVision, DeathVision, Modules, Core, Profiler",
+      rule = "a file's lines run top to bottom as it loads: a field set on a nil table errors, and nothing below that line runs",
+      pattern = "`function ns.X.Y()` or `ns.X.Y =` at the left edge above that file's own `ns.X = {`; luacheck can't see it",
+    },
+    dont = "Never put a field or function on ns.X above the line that makes ns.X. Checked at commit by Tools/errors/forwardlocal.py. Many nil calls at once: look for the earliest error \"in main chunk\", the rest follow from it.",
+    fix = "2026-12-12: the function is ns.EnemyPlatesForcedHere, on ns itself (Effects.lua, saved by that session at 10:50:29); forwardlocal.py checks tables too, with its own selftest",
+    seen = { "2026-12-12" },
+    example = [[Interface/AddOns/CinematicDev/Effects.lua:210: attempt to perform indexed assignment on field 'plates' (a nil value)
+[C]: ?
+[CinematicDev/Effects.lua]:210: in main chunk]],
+    source = "pasted by the user, 2026-12-12 10:49:52 (CinematicDev)",
+  },
 
   -- Rule editor ----------------------------------------------------------------
   {
