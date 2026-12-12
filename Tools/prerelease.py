@@ -190,6 +190,7 @@ OFFLINE_TESTS = [
     ("Mac notch covers, retail", "Tools/offline/notchgap.lua", "retail"),
     ("Cards clear each MacBook's notch, forever", "Tools/offline/macnotch.lua", "forever"),
     ("Cards clear each MacBook's notch, retail", "Tools/offline/macnotch.lua", "retail"),
+    ("The notchfit step's sum on its real run", "Tools/offline/notchfitwant.lua"),
     ("Far Service NPCs names fade behind walls, forever", "Tools/offline/servicefardim.lua", "forever"),
     ("Far Service NPCs names fade behind walls, retail", "Tools/offline/servicefardim.lua", "retail"),
     ("XP text font per character at login", "Tools/offline/xpfont.lua"),

@@ -198,6 +198,23 @@ local function PanelClear(r, page, names)
 	return clear == #names
 end
 
+-- The notchfit step: what a card's words should be beside a notch, worked out
+-- from how wide they came out (run q0b3c guessed it from the stand-in's letters,
+-- a quarter wider than the game's: 3 false FAILs). width, the notch's and
+-- the screen's sides: screen pixels; the rest: UIParent's units, k its scale.
+-- "full" (fits at its own size), "smaller", "stays" (too long at the
+-- smallest size). Replayed offline on that run: Tools/offline/notchfitwant.lua.
+function ns.CardTestNotchWant(width, size, full, middle, notchB, notchL, notchR, screen, high, k)
+	local each = width / size -- (pixels wide for each unit of size)
+	local edge, gap = 16 * k, math.max(24 * k, screen * 0.025)
+	local room = math.max(notchL - gap - edge, screen - edge - notchR - gap)
+	local best = room / each
+	if best >= full - 0.5 then return "full" end
+	local below = (middle - notchB) * 2
+	if below > best and each * below <= screen - edge * 2 then best = below end
+	return best >= high * 0.011 and "smaller" or "stays"
+end
+
 ns.TestKit.Define({
 	name = "cardevents",
 	key = "cardEventsTest",
@@ -210,6 +227,7 @@ ns.TestKit.Define({
 		"cardLookAlign_ticker", "cardBattlegroundOn", "cardPlace_battleground", "cardAlign_battleground",
 		"cardStyle_battleground", "styleGeneral", STREAK_OWN, unpack(SPOT_KEYS) },
 	putBack = function()
+		if ns.FakeNotch then ns.FakeNotch(nil) end -- (the notchfit step's)
 		ns.notchFake, ns.notchKept = nil, nil -- (the notch step's stand-in notch)
 		-- (Visions left out: no cards to put away. Run qfe27 errored here.)
 		if not ns.Cards then return "Visions left out: no cards to put away" end
@@ -1519,6 +1537,94 @@ ns.TestKit.Define({
 			for _, id in ipairs({ "error", "combatIn" }) do ns.Cards.Cut(id) end
 			r:Sleep(1)
 			ns.notchFake, ns.notchKept = nil, nil
+			if ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
+			r.cineAllowed = nil
+		end },
+		-- (Cards too wide for either side of the notch: smaller, just enough to
+		-- clear it, 2026-12-12. Card Tools/audits/2026-12-12-notch-long-cards.md,
+		-- offline notchfitmatrix.lua: what's asked here is the game's own font
+		-- widths. The dev copy's fake MacBook Pro notch, FakeNotch.lua; the words'
+		-- places off the game's own text, in screen pixels.)
+		{ key = "notchfit", title = "in CineMode, a fake MacBook Pro notch: a long message's card smaller, clear of it, in a 5% and an 8% letterbox; too long a one stays full size", handsOff = true, run = function(r)
+			r:Require(ns.Cards ~= nil, "Visions loaded (Load Visions ticked): Card Vision is part of it")
+			if not (ns.LetterboxUp and _G.Cinematic_ToggleCineMode and ns.IsCineModeOn and ns.FakeNotch) then
+				return r:Skip("no letterbox, CineMode toggle or fake notch in this build")
+			end
+			for _, key in ipairs({ "cards", "styleGeneral", "visualEffects", "letterbox", "letterboxPage", "letterboxLinked",
+				"cardNotchClear", "cardBattlegroundOn" }) do
+				r:Set(key, true)
+			end
+			r:Set("letterboxSizeBy", "height")
+			r:Set("letterboxSize", 0.05)
+			r:Set("cardPlace_battleground", "top")
+			r:Set("cardAlign_battleground", "center")
+			r:Set("cardAnim_battleground", "fade")
+			r:Set("cardBarScale_battleground", 0.62)
+			for _, id in ipairs({ "error", "combatIn", "combatOut", "zone", "subzone", "rested", "questProgress", "battleground" }) do
+				ns.Cards.Cut(id)
+			end
+			if ns.notchFake then ns.FakeNotch(nil) end
+			ns.FakeNotch("pro16")
+			r.cineAllowed = true
+			if not ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
+			local t = GetTime()
+			r:WaitFor(nil, { handsOff = true, check = function() return ns.LetterboxUp() or GetTime() - t > 5 end })
+			r:Sleep(1)
+			r:Verdict(ns.IsCineModeOn() and ns.LetterboxUp(), "CineMode on, its letterbox up")
+			local k, screen = UIParent:GetEffectiveScale(), UIParent:GetWidth() * UIParent:GetEffectiveScale()
+			local high = UIParent:GetHeight()
+			local notchL, notchR = ns.notchFake.left * k, ns.notchFake.right * k
+			local notchB = ns.notchFake.bottom
+			r:Log(("fake notch %.0f-%.0f, screen %.0f wide (screen pixels)"):format(notchL, notchR, screen))
+			local LONG = "You can't do that while you are moving around right now"
+			for _, case in ipairs({
+				{ 0.05, "title", "Not enough rage to do that" },
+				{ 0.05, "title", LONG },
+				{ 0.05, "chapter", LONG },
+				{ 0.08, "title", LONG },
+				{ 0.08, "title", ("Victory "):rep(16) },
+				{ 0.05, "title", ("Victory "):rep(20) },
+				{ 0.05, "title", ("Victory "):rep(30) },
+			}) do
+				local bar, style, words = unpack(case)
+				r:Set("letterboxSize", bar)
+				if ns.RefreshLetterbox then ns.RefreshLetterbox() end
+				r:Set("cardStyle_battleground", style)
+				r:Sleep(0.6)
+				ns.Cards.Fire("battleground", { name = words, sub = "", holdExtra = 3 }, true)
+				r:Sleep(1.2)
+				local cue
+				for _, slot in pairs(ns.Cards.Spots()) do
+					if slot.current and slot.current.id == "battleground" then cue = slot.frame and slot.frame.cue end
+				end
+				local what = ("%d%% letterbox, %s, %d letters"):format(bar * 100, style, #words)
+				local text = cue and cue.text
+				local scale = text and text:GetEffectiveScale()
+				local l, rt = text and text:GetLeft(), text and text:GetRight()
+				if type(l) ~= "number" or type(rt) ~= "number" then
+					r:Verdict(false, what .. ": the card's words read")
+				else
+					l, rt = l * scale, rt * scale
+					local size = select(2, text:GetFont()) * (cue.textBoost or 1)
+					local full = high * bar * 0.62
+					local top = high * bar / 2 - size / 2
+					local clear = rt <= notchL or l >= notchR or top >= notchB - 0.5
+					local want = ns.CardTestNotchWant(rt - l, size, full, high * bar / 2, notchB, notchL, notchR, screen, high, k)
+					r:Log(("%s: words %.0f-%.0f, size %.1f of %.1f, top %.1f (notch bottom %.1f), want %s"):format(what, l, rt,
+						size, full, top, notchB, want))
+					r:Shot(what)
+					if want == "stays" then
+						r:Verdict(size >= full - 1, what .. ": too long to shrink, full size as before")
+					else
+						r:Verdict(clear and l >= 0 and rt <= screen, what .. ": clear of the notch, on the screen")
+						r:Verdict((size < full - 1) == (want == "smaller"), what .. ": " .. (want == "full" and "it fits: full size" or "too wide: smaller"))
+						r:Verdict(size >= high * 0.0105, what .. ": still big enough to read")
+					end
+				end
+				ns.Cards.Cut("battleground")
+				r:Sleep(1)
+			end
+			ns.FakeNotch(nil)
 			if ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
 			r.cineAllowed = nil
 		end },

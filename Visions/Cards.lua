@@ -863,6 +863,7 @@ end
 -- else nothing moves and it's false. Lines that don't fit are put away
 -- (blocked) before any card is.
 local alone = {} -- (Arrange's one card laid out by itself)
+local ShrinkToFit -- (below: it starts the card again)
 local function Arrange(row, fresh, strict)
 	local list = row.list
 	wipe(list)
@@ -919,6 +920,7 @@ local function Arrange(row, fresh, strict)
 		end
 		alone[1] = nil
 	end
+	if fresh and not strict and #list == 1 and list[1] == fresh then ShrinkToFit(row, fresh, list) end
 	for _, lane in ipairs(row.lanes) do
 		if lane.left then
 			ns.ShiftCard(lane.frame, lane.shift or 0, lane == fresh)
@@ -966,6 +968,57 @@ local function Start(slot, card)
 	slot.next = slot.next or function() Next(slot) end
 	ns.PlayCard(Screen(slot), look, UIParent:GetWidth(), UIParent:GetHeight(), 1, card, slot.next)
 end
+-- A card just started alone in lane (list its row's, laid out), its words too
+-- wide for either side of a Mac's camera notch and so still under it: started
+-- again smaller, just enough for the roomier side, or to start below the
+-- notch in a tall bar, whichever leaves them bigger (the user, 2026-12-12).
+-- Never under FIT_MIN, a share of the screen's height: one that'd need less
+-- stays as it was. (Measured again each try: a font's width doesn't shrink
+-- quite as its size does.) Only a card caught under a notch gets past the
+-- first lines, once as it starts.
+local FIT_MIN = 0.011 -- (the default letterbox's words are 0.0186)
+local FIT_TRIES = 3
+local function UnderNotch(lane, notchLeft, notchRight)
+	local left = (lane.wordsLeft or lane.left) + (lane.shift or 0)
+	local right = (lane.wordsRight or lane.right) + (lane.shift or 0)
+	return left < notchRight - 0.5 and right > notchLeft + 0.5, right - left
+end
+local function StartAt(row, lane, list, fit)
+	lane.current.fit = fit
+	Start(lane, lane.current)
+	lane.left, lane.right, lane.top, lane.wordsLeft, lane.wordsRight = ns.CardSpan(lane.frame)
+	Lay(row, list)
+end
+function ShrinkToFit(row, lane, list)
+	local width = UIParent:GetWidth()
+	local gap = math.max(ROW_GAP_MIN, width * ROW_GAP)
+	local notchLeft, notchRight = NotchInWay(row, list, gap)
+	if not notchLeft then return end
+	local under, words = UnderNotch(lane, notchLeft, notchRight)
+	if not under then return end
+	local cue, card = lane.frame.cue, lane.current
+	local least = UIParent:GetHeight() * FIT_MIN
+	local leftRoom, rightRoom = notchLeft - ROW_EDGE, width - ROW_EDGE - notchRight
+	if Crowds(row, ROW_EDGE, notchLeft, gap) then leftRoom = 0 end
+	if Crowds(row, notchRight, width - ROW_EDGE, gap) then rightRoom = 0 end
+	local room = math.max(leftRoom, rightRoom)
+	for _ = 1, FIT_TRIES do
+		-- (Still not clear though it'd fit: nothing smaller would help.)
+		local fit = room / words
+		local size = cue.barSize
+		if size and lane.top then
+			local _, _, bottom = ns.NotchRect()
+			local below = (lane.top + size / 2 - bottom) * 2 / size -- (the words round the bar's middle)
+			if below > fit and words * below <= width - ROW_EDGE * 2 then fit = below end
+		end
+		if fit >= 1 or not size or math.floor(size * fit) < least then break end
+		StartAt(row, lane, list, (card.fit or 1) * fit)
+		if not NotchInWay(row, list, gap) then return end -- (smaller, it starts below the notch)
+		under, words = UnderNotch(lane, notchLeft, notchRight)
+		if not under then return end
+	end
+	if card.fit then StartAt(row, lane, list, nil) end
+end
 -- ...and said: Inspect's note, and its sound.
 local function Announce(slot, card)
 	Note(card, L["shown"], "on", card.afterFight and L["Held through a fight, shown once it was over"]
@@ -978,6 +1031,7 @@ local function Announce(slot, card)
 	end
 end
 function Show(slot, card)
+	card.fit = nil
 	Start(slot, card)
 	if slot.row then Arrange(slot.row, slot) end
 	Announce(slot, card)
@@ -999,6 +1053,7 @@ local function Beside(row, lane, card, skip, instead)
 		and tried.look == look and tried.width == width and tried.skip == skip and tried.instead == instead then
 		return false, tried.without
 	end
+	card.fit = nil
 	Start(lane, card)
 	local fits = not instead and Arrange(row, lane, true)
 	local without

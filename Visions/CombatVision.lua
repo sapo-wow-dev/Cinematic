@@ -289,7 +289,7 @@ local function Setup(cue, look, enter, width, height, scale, boss)
 	text:ClearAllPoints()
 	line:ClearAllPoints()
 	icon:ClearAllPoints()
-	cue.barSide, cue.lineWidth, cue.third = nil, nil, place == "third"
+	cue.barSide, cue.lineWidth, cue.third, cue.barSize = nil, nil, place == "third", nil
 	-- (On the real screen, up in the middle: pushed under Blizzard's toast
 	-- while it's up. In a bar or low down it's clear of it.)
 	cue.toastable = scale == 1 and place ~= "top" and place ~= "bottom" and place ~= "third" and style ~= "subtitle"
@@ -314,13 +314,15 @@ local function Setup(cue, look, enter, width, height, scale, boss)
 		local active = ns.db.letterbox and (scale ~= 1 or ns.lastCinematic) and full >= 1
 		local want = full >= 1 and full or size * 1.5
 		size = math.max(want * look.combatBarScale, 6 * scale)
+		-- (Too wide for either side of a Mac's camera notch: smaller, Cards.lua's ShrinkToFit.)
+		if boss and boss.fit then size = math.floor(size * boss.fit) end
 		cue.ownBar = not (active and scale == 1)
 		local side = place == "top" and "TOP" or "BOTTOM"
 		local align = look.combatAlign == "left" and "LEFT" or look.combatAlign == "right" and "RIGHT" or ""
 		point, relative = align ~= "" and align or "CENTER", side .. align
 		x = (align == "LEFT" and 1 or align == "RIGHT" and -1 or 0) * math.max(16 * scale, want * 0.6)
 		y = (side == "TOP" and -1 or 1) * want / 2
-		cue.barSide, cue.barShare = side, want / height
+		cue.barSide, cue.barShare, cue.barSize = side, want / height, size
 		if style == "chapter" then
 			line:SetPoint("CENTER", cue.over, side, dx, (side == "TOP" and -1 or 1) * (want - 1) + dy)
 		end
