@@ -283,3 +283,25 @@ Checks: 20 FAIL on e5a63485 (43 at R, 29 at 2f6f3a56); all open before, below; m
 - [finding fixed 1dc21e2e] HealVisionWhy claimed any child of a member (a kept-up debuff icon read HIDDEN)
 - [finding fixed, this release] Style Studio Inset: the status line kept the full width and ran past the card on Layout (Studio.lua); verdict added to Dev/StyleStudioTest.lua's LookD, not yet run in game
 - [finding fixed, this release] translations: all nine languages caught up (281 keys, 38 stale)
+
+## 2026-12-11 v2.1.52..67518550
+Read: 8 parts, +1523 -151 shipped lines at a0d47a8a (3 agents), then every player file change to the end by hand; 17 commits + uncommitted (the error text feature, its session still on it)
+Checks: 18 FAIL on c92cbe7e, not re-run in full on 67518550 (6 player files changed after, all the error text feature's; errortext, errorcardmatrix and errorsalphamatrix pass on both clients and luacheck is clean there). 17 were open before; the 18th is the fix cards' matrices: no result (below)
+- [finding open] check fix cards' matrices vs v2.1.52: stopped at prerelease's 1200 s limit twice, then run alone and cut off with the session after about a minute (50 matrix runs done, none failed) -> run Tools/audit.py prerelease alone to its end; raise the limit or find what's slow
+- [finding fixed 0efff1d7] Roll Vision's Popup location default (Down -> Right, 56aefde9) had no carry-over: saved profiles, reset points, backups and shared codes would have switched; its subject also says the rolls move for everyone
+- [finding fixed cbc988ae] with Roll Vision placing the loot rolls and Drag windows off, they couldn't be dragged (the user: let them be dragged)
+- [finding fixed 830bebdf] Dock always went to Right; the button changed real settings in the welcome demo; an open page showed the old choice
+- [finding fixed 557d17cf] settings search: 12 ms a frame went on after the settings closed, a pending Enter fired on other words; a page asked for from its own guarded draw looped forever (no page known to)
+- [finding fixed 235806d4] panelstripsmatrix ran without Quality of Life and took the loot window for the rolls (setup only)
+- [finding fixed, uncommitted] error text: an error with a blank in its text never hid through the shared kind; another addon flipping that kind after us; deleted profiles' backups not carried over; a 34 ms read of the game's texts moved off the first error; DaylightUI's own error text gets a note on the page
+- [flag decided: the user's OK, as that session's code notes it] Hide error messages moved from Quality of Life to Menus & Info (uncommitted): with Standard Frames or Menus & Info off, errors hidden before show again till it's on. First fixed with an icon of its own, then changed back; no commit or What's new line tells players yet
+- [flag decided: the user's pick, told in 0efff1d7] loot rolls open top left for everyone with Roll Vision on (56aefde9)
+- [flag decided: add] What's new: Pick which error messages show (text in the release plan)
+- [flag decided: meant and told] page switch by the page's name (4d3bd9ac); Restart graphics gone (9261d078); auctioneers (7b7bf9de); Chattynator support (e8e91e44); settings search (28323ccf 7a551261); raid and party frames (cfbd3daf 21584378)
+- [flag decided: meant] upgrade check: handleErrors and errorsOutside* NEW ON do nothing till the page is used; hideErrorsInCombat / OutOfCombat dropped, carried over; rollPlace's default
+- [finding open] not checked in game: a real loot roll, rolls in a group, dragging them by hand, the search fixes, a cast error in a fight, error text on retail or with DaylightUI
+- [finding open] search speed run: Style pages still over 40 ms in one frame (Self Text Style 158 ms)
+- [finding open] suspected only: a Style editor redraw during a paused first draw (Studio.lua, 28323ccf); the search's partial index prepared again up to 4 times a second; loot rolls over the target's auras with the game's default unit frames
+- [finding open] Tools/tests/error-types.md still describes the icon of its own (finding A, question 8); docs/guides/quality-of-life.html:185 lists Hide error messages
+- [finding open] translations: release step
+- still open, seen again: inert forever, sweep retail (Swing timer), gameplate (274), platematch, findrank, kitbatch8 favstars (both), loadparts, perftest, simbench, simcalibrate, simcoverage, simgarbage, simturn, simturnchurn, other addons (7), touchpoints (620, was 610)
