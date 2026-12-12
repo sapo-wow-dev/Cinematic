@@ -182,7 +182,6 @@ Réglages des caméras > Rotation à la souris: past: Caméra de mort (+269)
 Réglages des caméras > Rotation à la souris: past: Caméra de quête (+378)
 Réglages des caméras > Rotation à la souris: past: Rotation à la souris (+635)
 Réglages du déclencheur > Fin: cut: Selon le code de sa caméra, pour l'inst
-Réglages du déclencheur > Timing: cut: Attente avant de démarrer
 Réglages du jeu retenus: cut: 159 more
 Réglages du jeu retenus: cut: Floating combat text on
 Réglages du jeu retenus: cut: Game's damage numbers off

@@ -977,15 +977,25 @@ function ns.CreateTriggerSettingsPanel(kit)
 	-- Timing
 	building = 3
 	Heading(L["Timing"], Editable)
+	-- ("sec" after a box, on ours too: a player asked if it was minutes, 2026-12-12.)
+	local SECOND_X, SECOND_W = LABEL_X + 104, 176 -- (the second box's words, clear of the first's "sec")
+	local function Seconds(line, x)
+		local text = Text(line, "GameFontDisableSmall", 34)
+		text:SetPoint("LEFT", x + 66, 0)
+		text:SetText(L["sec"])
+		return text
+	end
 	local waitLine = Line(L["Wait before starting"], Editable)
 	Number(waitLine, "delay", 0, 0, 600)
+	Seconds(waitLine, LABEL_X)
+	waitLine.label:SetWidth(LABEL_X + 2) -- (French and Russian were cut: right up to the box)
 	-- (Keep going at least: yours only; ours end as their cameras' code says.)
-	local holdText = Add(Text(waitLine, "GameFontHighlight", 150))
-	holdText:SetPoint("LEFT", LABEL_X + 90, 0)
+	local holdText = Add(Text(waitLine, "GameFontHighlight", SECOND_W))
+	holdText:SetPoint("LEFT", SECOND_X, 0)
 	holdText:SetText(L["Keep going at least"])
 	holdText.searchSkip = nil
 	holdText.Refresh = function(self) self:SetShown(Mine()) end
-	local holdBox = Number(waitLine, "hold", 0, 0, 600, LABEL_X + 240)
+	local holdBox = Number(waitLine, "hold", 0, 0, 600, SECOND_X + SECOND_W)
 	local holdRefresh = holdBox.Refresh
 	holdBox.Refresh = function(self)
 		self:SetShown(Mine())
@@ -993,14 +1003,13 @@ function ns.CreateTriggerSettingsPanel(kit)
 	end
 	local cdLine = Line(L["Cooldown"], Editable)
 	Number(cdLine, "cd", 0, 0, 86400)
-	local chanceText = Text(cdLine, "GameFontHighlight", 150)
-	chanceText:SetPoint("LEFT", LABEL_X + 90, 0)
+	Seconds(cdLine, LABEL_X)
+	local chanceText = Text(cdLine, "GameFontHighlight", SECOND_W)
+	chanceText:SetPoint("LEFT", SECOND_X, 0)
 	chanceText:SetText(L["Chance (%)"])
 	chanceText.searchSkip = nil
-	Number(cdLine, "chance", 100, 1, 100, LABEL_X + 240)
-	local secText = Add(Text(waitLine, "GameFontDisableSmall", 40))
-	secText:SetPoint("LEFT", LABEL_X + 310, 0)
-	secText:SetText(L["sec"])
+	Number(cdLine, "chance", 100, 1, 100, SECOND_X + SECOND_W)
+	local secText = Add(Seconds(waitLine, SECOND_X + SECOND_W))
 	secText.Refresh = function(self) self:SetShown(Mine()) end
 	local rearmLine = Line("", function() return Mine() and ns.TRIGGER_HELD_KINDS[Kind()] end)
 	local rearm = Add(ns.SkinCheck(CreateFrame("CheckButton", nil, rearmLine, "UICheckButtonTemplate")))
