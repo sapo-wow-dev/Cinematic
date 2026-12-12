@@ -48,6 +48,26 @@ local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", fun
 		frame.SetAlpha = function(self, alpha) self.testAlpha = alpha end
 		frame.GetAlpha = function(self) return self.testAlpha or 1 end
 	end
+	-- (The frames the game shows only now and then, hidden as at a login: the
+	-- possess bar, the queue eye, the damaged gear figure, Forever's quest
+	-- timer. Shown or hidden, their scripts run, as the game runs them.)
+	for _, name in ipairs({ "PossessActionBar", "QueueStatusButton", "DurabilityFrame",
+		client == "forever" and "QuestTimerFrame" or nil }) do
+		local frame = CreateFrame("Frame", name, UIParent)
+		local up = false
+		frame.IsShown = function() return up end
+		frame.IsVisible = frame.IsShown
+		local function Set(to, script)
+			if up == to then return end
+			up = to
+			local fn = frame:GetScript(script)
+			if fn then fn(frame) end
+		end
+		frame.Show = function() Set(true, "OnShow") end
+		frame.Hide = function() Set(false, "OnHide") end
+		frame.SetAlpha = function(self, alpha) self.testAlpha = alpha end
+		frame.GetAlpha = function(self) return self.testAlpha or 1 end
+	end
 	-- (The Cooldown Manager's bars, one icon each: what ns.EachCooldownIcon walks.)
 	for i, name in ipairs({ "EssentialCooldownViewer", "UtilityCooldownViewer", "BuffIconCooldownViewer",
 		"BuffBarCooldownViewer" }) do
@@ -185,6 +205,104 @@ Matrix.Run({
 		-- (Ultra immersive fades all: awake.)
 		{ "immersive=on", "pass=yes held=yes woken=yes probe=walked" },
 		{ "immersive=on cine=off", "pass=yes held=yes woken=yes probe=walked" },
+	},
+})
+Rows("fading")
+Passes(false, 2)
+
+-- now-and-then-seen / now-and-then-cost (2026-12-12, card
+-- Tools/audits/2026-12-12-frames-rest-now-and-then.md): a frame the game shows
+-- only now and then (hidden 6 s, shown 6 s, hidden 6 s again), its section
+-- handled or not, a camera playing or not. Seen: its alpha a tick after it
+-- shows, and settled. Cost: the pass ran before, while it's up, and after.
+-- now-and-then-section: the same with the frame's section switched off, for
+-- the frames whose group a section holds (the possess bar's and the quest
+-- timer's groups are shared: Tools/offline/sectiongatematrix.lua has those).
+local SECTION = { PossessActionBar = "showInBars", QuestTimerFrame = "showInQuests",
+	QueueStatusButton = client == "retail" and "showInBars" or "showInMinimap", DurabilityFrame = "showInInterface" }
+local nowAndThen = client == "forever"
+	and { "PossessActionBar", "QuestTimerFrame", "QueueStatusButton", "DurabilityFrame" }
+	or { "PossessActionBar", "QueueStatusButton", "DurabilityFrame" }
+local seenNow = {}
+local function NowKey(c)
+	return ("%s %s %s %s %s"):format(c.frame, c.rows, c.cine, c.camera, c.section or "on")
+end
+local NOW_DIMS = {
+	{ "frame", nowAndThen },
+	{ "rows", { "fading", "always" } },
+	{ "cine", { "on", "off" } },
+	{ "camera", { "none", "playing" } },
+}
+local function NowCell(c)
+	local frame, cine = _G[c.frame], c.cine == "on"
+	local cam = ns.activeCam
+	db[SECTION[c.frame]] = c.section ~= "off"
+	ns.activeCam = c.camera == "playing" and "afk" or nil
+	ns.lastCinematic = cine
+	Rows(c.rows)
+	ns.BuildManagedList()
+	Passes(cine, 6)
+	local before = ran
+	frame:Show()
+	Passes(cine, 0.25)
+	local first = frame:GetAlpha()
+	Passes(cine, 6)
+	local settled, up = frame:GetAlpha(), ran
+	frame:Hide()
+	Passes(cine, 6)
+	seenNow[NowKey(c)] = ("before=%s up=%s after=%s"):format(before and "yes" or "no", up and "yes" or "no",
+		ran and "yes" or "no")
+	db[SECTION[c.frame]], ns.activeCam, ns.lastCinematic = true, cam, nil
+	Bump()
+	return ("first=%.2f settled=%.2f"):format(first, settled)
+end
+Matrix.Run({
+	name = "now-and-then-seen",
+	fixed = { client = client },
+	dims = NOW_DIMS,
+	cell = NowCell,
+	pins = {
+		-- (Out of CineMode all up. In it: the quest timer's kept up while one
+		-- runs, the figure out of cameras, Forever's queue eye with the minimap.)
+		{ "", "first=1.00 settled=1.00" },
+		{ "cine=on frame=PossessActionBar", "first=0.00 settled=0.00" },
+		{ "cine=on frame=QueueStatusButton rows=fading", "first=0.00 settled=0.00" },
+		{ "client=retail cine=on frame=QueueStatusButton", "first=0.00 settled=0.00" },
+		{ "cine=on camera=playing frame=DurabilityFrame", "first=0.00 settled=0.00" },
+	},
+})
+Matrix.Run({
+	name = "now-and-then-cost",
+	fixed = { client = client },
+	dims = NOW_DIMS,
+	cell = function(c) return seenNow[NowKey(c)] or "not run" end,
+	pins = {
+		{ "", "before=yes up=yes after=yes" },
+		-- (Every row Always: awake only while the frame's there.)
+		{ "rows=always", "before=no up=yes after=no" },
+		-- (Forever's queue eye has a row, the minimap's: Always, never awake for it.)
+		{ "client=forever rows=always frame=QueueStatusButton", "before=no up=no after=no" },
+	},
+})
+Matrix.Run({
+	name = "now-and-then-section",
+	fixed = { client = client },
+	dims = {
+		{ "frame", client == "forever" and { "DurabilityFrame", "QueueStatusButton" } or { "DurabilityFrame" } },
+		{ "rows", { "fading", "always" } },
+		{ "cine", { "on", "off" } },
+		{ "camera", { "none", "playing" } },
+		{ "section", { "off" } },
+		{ "what", { "seen", "cost" } },
+	},
+	cell = function(c)
+		local out = NowCell(c)
+		return c.what == "seen" and out or seenNow[NowKey(c)]
+	end,
+	pins = {
+		{ "what=seen", "first=1.00 settled=1.00" },
+		{ "what=cost", "before=yes up=yes after=yes" },
+		{ "what=cost rows=always", "before=no up=no after=no" },
 	},
 })
 Rows("fading")

@@ -13374,6 +13374,51 @@ do
 		if name and set.frames[name] then return true end
 		return set.groups[ownParty and entry.rspGroup or entry.group] or false
 	end
+	-- (The frames the game shows only now and then: the possess bar, the quest
+	-- timer and the queue eye, which no row covers, and the damaged gear
+	-- figure, whose row has a rule to start with, "not camera". Hidden, none
+	-- is there to fade, so they don't keep the pass awake: with every row
+	-- Always it never rested for them. Asked again as one shows or hides, its
+	-- own OnShow and OnHide. Fix card 2026-12-12-frames-rest-now-and-then.md.)
+	local NOW_AND_THEN = {
+		{ name = "PossessActionBar", group = "bars" },
+		{ name = "QueueStatusButton", group = ns.isRetail and "bars" or "minimap" },
+		{ name = "DurabilityFrame", group = "misc" },
+		not ns.isRetail and { name = "QuestTimerFrame", group = "questtimer" } or nil, -- (retail has none)
+	}
+	for _, each in ipairs(NOW_AND_THEN) do NOW_AND_THEN[each.name] = each end
+	local watched = setmetatable({}, { __mode = "k" }) -- frame -> its record, once hooked
+	-- (Whether it's hidden now, and watched for the change. A secret answer: no.)
+	local function Away(each)
+		local frame = _G[each.name]
+		if not frame then return true end
+		if not frame.HookScript or not frame.IsVisible or IsForbidden(frame) then return false end
+		if not watched[frame] then
+			watched[frame] = each
+			local function Changed()
+				ns.AnyRowFadesAgain()
+				-- (Resting, it was let go at full alpha: picked up and put right
+				-- at once, not faded out from full. ns.FramesPassWanted.)
+				if ns.framesResting and not Away(each) and ns.AnyRowFades() then
+					each.snap = true
+					ns.framesWake = ns.framesWake or "a frame shown"
+					if ns.WakeTick then ns.WakeTick("a frame shown") end
+				end
+			end
+			ns.TimedHookScript("Frames.lua", frame, "OnShow", Changed)
+			ns.TimedHookScript("Frames.lua", frame, "OnHide", Changed)
+		end
+		local visible = frame:IsVisible()
+		if issecretvalue and issecretvalue(visible) then return false end
+		return visible ~= true
+	end
+	-- (A row with only such frames, all hidden.)
+	local function RowAway(item)
+		for _, name in ipairs(item.frames or NO_DEFAULTS) do
+			if not NOW_AND_THEN[name] or not Away(NOW_AND_THEN[name]) then return false end
+		end
+		return item.frames ~= nil and item.frames[1] ~= nil
+	end
 	-- (Whether any row could fade a frame. When unsure: yes.)
 	local function RowsCouldFade()
 		local db = ns.db
@@ -13394,7 +13439,7 @@ do
 				if GroupHandled(group) then handled = true end
 			end
 			if handled then
-				if not ns.AlwaysTickOn(item.key) then return true end
+				if not ns.AlwaysTickOn(item.key) and not RowAway(item) then return true end
 				for mode, set in ipairs(up) do
 					if not (mode == 1 and item.gamepadOnly) and not (mode == 2 and item.notGamepad) then
 						for _, name in ipairs(item.frames or NO_DEFAULTS) do set.frames[name] = true end
@@ -13412,7 +13457,19 @@ do
 				follows = ns.RAID_STYLE_PARTY[follows] or follows
 			end
 			for _, set in ipairs(up) do
-				if not Covered(set, entry, ownParty) or (follows and not set.groups[follows]) then return true end
+				if not Covered(set, entry, ownParty) or (follows and not set.groups[follows]) then
+					if follows or not NOW_AND_THEN[entry.name or ""] or not Away(NOW_AND_THEN[entry.name]) then
+						return true
+					end
+				end
+			end
+		end
+		-- (Resting, none of them is in ns.managed: each looked at by name.)
+		for _, each in ipairs(NOW_AND_THEN) do
+			if GroupHandled(each.group, each.name) and not (Covered(up[1], each) and Covered(up[2], each)) and not Away(each)
+				and not db.ignoredFrames[each.name] and not leftAlone[each.name]
+				and not ns.FrameYieldedTo(_G[each.name]) then
+				return true
 			end
 		end
 		return false
@@ -13439,6 +13496,11 @@ do
 				if ns.FramesWakeEvents then ns.FramesWakeEvents(true) end
 				ns.framesWake = "rows" -- (a whole pass at once)
 				ns.BuildManagedList()
+				for _, entry in ipairs(ns.managed) do
+					local each = NOW_AND_THEN[entry.name or ""]
+					if each and each.snap then entry.snapTo = true end
+				end
+				for _, each in ipairs(NOW_AND_THEN) do each.snap = nil end
 			end
 			return true
 		end
@@ -17051,6 +17113,11 @@ function ns.UpdateFrames(cinematic, elapsed)
 		end
 		-- (Its target, for the dirty set: it stands while nothing it goes by moves.)
 		entry.dirtyTarget = target
+		-- (Just shown by the game while the frames rested: right at once.)
+		if entry.snapTo then
+			entry.snapTo = nil
+			if entry.alpha ~= target then ns.SetEntryAlpha(entry, target) end
+		end
 		-- (Opacity while hidden: how much of it still shows while hidden,
 		-- drawn by ApplyAlpha. The death fade keeps it; Immersive and Edit Mode don't.)
 		ns.UpdateHiddenFloor(entry, target, (cinematic or deathFade) and not immersive and not editingLayout)
