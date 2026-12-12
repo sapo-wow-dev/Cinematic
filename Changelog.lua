@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-12", page = "Addon Support", client = "forever", title = "HealKit support",
+		text = "HealKit's party and raid frames, pets too, now fade with the rest of your UI. Its target, focus and tank frames, " ..
+			"Quick Buff button and cooldown icons each get a row on the Addons page." },
 	{ date = "2026-12-12", page = "Addon Support", title = "ActionBar Auras support",
 		text = "The squares ActionBar Auras draws on your action buttons, timers and stacks included, " ..
 			"now fade out and come back with the bar they're on." },

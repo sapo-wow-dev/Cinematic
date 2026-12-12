@@ -30,7 +30,7 @@ local PAGE = "Addon Conflicts"
 -- (EllesmereUI: its rows were never on the page with it alone, 2026-11-25.)
 -- (ControllerForever: its Loot roll, Quest talk and Shoulder Cam rows, checkup 2026-12-11.)
 local ADDONS = { "ControllerForever", "DaylightUI", "DynamicCam", "ElvUI", "EllesmereUI", "FlareUI", "ForeverImmersion",
-	"Leatrix_Plus", "NaowhForever_QoL", "RareScanner" }
+	"HealKit", "Leatrix_Plus", "NaowhForever_QoL", "RareScanner" }
 
 -- Holding their frames hidden ------------------------------------------------
 

@@ -1,4 +1,4 @@
-H format=1 client=forever build=16001 label=none addons= run=2026-12-11_17:54:49
+H format=1 client=forever build=16001 label=none addons= run=2026-12-12_15:42:44
 R addons.yields	cooldownCenter	ours	v1
 R addons.yields	cooldownDefaults	ours	v1
 R chat.linesOnly	chatIsDefault	true	v1
@@ -407,12 +407,12 @@ R frame.totems	MultiCastSummonSpellButton.forbidden	false	v1
 R frame.totems	MultiCastSummonSpellButton.parent	MultiCastActionBarFrame	v1
 R frame.totems	MultiCastSummonSpellButton.shown	true	v1
 R frame.totems	MultiCastSummonSpellButton.visible	false	v1
-R frame.totems	TotemFrame.alpha	1	v1
-R frame.totems	TotemFrame.exists	true	v1
-R frame.totems	TotemFrame.forbidden	false	v1
-R frame.totems	TotemFrame.parent	PlayerFrame	v1
-R frame.totems	TotemFrame.shown	false	v1
-R frame.totems	TotemFrame.visible	false	v1
+R frame.totemtimers	TotemFrame.alpha	1	v1
+R frame.totemtimers	TotemFrame.exists	true	v1
+R frame.totemtimers	TotemFrame.forbidden	false	v1
+R frame.totemtimers	TotemFrame.parent	PlayerFrame	v1
+R frame.totemtimers	TotemFrame.shown	false	v1
+R frame.totemtimers	TotemFrame.visible	false	v1
 R frame.voice	VoiceActivityManager.alpha	1	v1
 R frame.voice	VoiceActivityManager.exists	true	v1
 R frame.voice	VoiceActivityManager.forbidden	false	v1
@@ -575,7 +575,7 @@ R touch.ActionButton_	members	12	v1
 R touch.ActionButton_	parent	MainActionBarButtonContainer1	v1
 R touch.ActionButton_	shown	true	v1
 R touch.ActionButton_	visible	true	v1
-R touch.ActionStatus	alpha	0	v1
+R touch.ActionStatus	alpha	1	v1
 R touch.ActionStatus	forbidden	false	v1
 R touch.ActionStatus	kind	frame	v1
 R touch.ActionStatus	parent	UIParent	v1
@@ -2264,4 +2264,4 @@ R touch.ZoneTextString	kind	frame	v1
 R touch.ZoneTextString	parent	ZoneTextFrame	v1
 R touch.ZoneTextString	shown	true	v1
 R touch.ZoneTextString	visible	false	v1
-D 621 probes, 0 errors; saved 2026-12-11 17:55
+D 622 probes, 0 errors; saved 2026-12-12 15:43

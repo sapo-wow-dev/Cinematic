@@ -24,3 +24,12 @@ UPDATE chatScenesOffV1 | changes nothing: the two chat camera scenes are on for 
 UPDATE rangeClickRowV1 | players have none of its settings: Range Vision isn't in the player copy (Cinematic.toc)
 UPDATE rangeTrailMostV1 | players have none of its settings: Range Vision isn't in the player copy
 UPDATE rangeClickInBlueV1 | players have none of its settings: Range Vision isn't in the player copy
+
+since v2.1.55
+NEW ON addonFrames.healkitTarget | only for a player with HealKit installed who unticked Always on the Addons page's Default row: its new rows fade as they asked of newly supported addons (ns.DefaultNewAddons); everyone else's stay up (the user OKd it, 2026-12-12)
+NEW ON addonFrames.healkitTot | as healkitTarget above
+NEW ON addonFrames.healkitFocus | as healkitTarget above
+NEW ON addonFrames.healkitFocusTot | as healkitTarget above
+NEW ON addonFrames.healkitTanks | as healkitTarget above
+NEW ON addonFrames.healkitBuff | as healkitTarget above
+NEW ON addonFrames.healkitCooldowns | as healkitTarget above

@@ -1,0 +1,29 @@
+# HealKit's named frames that Support/HealKit.lua doesn't name, each with why
+# it needs no line there (Tools/addon-check.py check 3). A new frame of its
+# that's in neither = a MISS: decide it (a row, a fade, or here with why). One
+# per line: name or glob (*), a space, why. Checked against v1.24.0,
+# 2026-12-12 (code read).
+
+# Invisible 1x1 anchors its frames hang from: they draw only their Move bars,
+# while its settings window is open.
+HealKitAnchor 1x1 anchor of the group frames (Frames.lua:426)
+HealKitTargetAnchor 1x1 anchor of the target frame (Frames.lua:438)
+HealKitBuffAnchor 1x1 anchor of Quick Buff (Frames.lua:449)
+HealKitTotAnchor 1x1 anchor of target's target (TargetOfTarget.lua:81)
+HealKitFocusAnchor 1x1 anchor of focus (Focus.lua:67)
+HealKitFocusTotAnchor 1x1 anchor of focus's target (FocusTarget.lua:75)
+HealKitSpotAnchor 1x1 anchor of the raid's tanks (Spotlight.lua:54)
+
+# Windows and what only shows with them.
+HealKitConfig its settings window (Config.lua:781)
+HealKitSearchBox the search box in its settings window (Search.lua:382)
+HealKitPreview stand-ins shown while its settings window is open (Frames.lua:526)
+HealKitWelcome the card shown once at first login (Welcome.lua:65)
+HealKitLetter a window opened from its settings (AboutTab.lua:786)
+HealKitSpellbookButton a button on the game's spellbook (Config.lua:1053)
+HealKitDebugBadge up only while its own debug recorder runs (Debug.lua:1353)
+HealKitShotNextKey its author's screenshot tool (Showcase.lua:845)
+HealKitShotPanel its author's screenshot tool (Showcase.lua:863)
+
+# A tooltip, up only with the mouse on one of its frames.
+HealKitBindingCard its tooltip of what each click casts (Bindings.lua:1035)

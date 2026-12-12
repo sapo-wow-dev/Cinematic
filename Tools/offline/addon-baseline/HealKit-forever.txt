@@ -1,0 +1,50 @@
+# version 1.24.0
+EnableMouse(false or a variable) in HealKit/BuffsTab.lua
+EnableMouse(false or a variable) in HealKit/FrameAuras.lua
+EnableMouse(false or a variable) in HealKit/Frames.lua
+EnableMouse(false or a variable) in HealKit/IconSpots.lua
+EnableMouse(false or a variable) in HealKit/Important.lua
+EnableMouse(false or a variable) in HealKit/LowMana.lua
+EnableMouse(false or a variable) in HealKit/Search.lua
+SetAlphaFromBoolean (secret alpha) in HealKit/FrameBars.lua
+SetAlphaFromBoolean (secret alpha) in HealKit/FrameCells.lua
+SetIgnoreParentAlpha(true) in HealKit/FrameCells.lua
+frame HealKitAnchor
+frame HealKitBindingCard
+frame HealKitBuffAnchor
+frame HealKitBuffButton
+frame HealKitConfig
+frame HealKitDebugBadge
+frame HealKitFocus
+frame HealKitFocusAnchor
+frame HealKitFocusTot
+frame HealKitFocusTotAnchor
+frame HealKitLetter
+frame HealKitParty
+frame HealKitPets
+frame HealKitPreview
+frame HealKitRaid
+frame HealKitRaidPets
+frame HealKitSearchBox
+frame HealKitShotNextKey
+frame HealKitShotPanel
+frame HealKitSpellbookButton
+frame HealKitSpot
+frame HealKitSpotAnchor
+frame HealKitTarget
+frame HealKitTargetAnchor
+frame HealKitTot
+frame HealKitTotAnchor
+frame HealKitWelcome
+hooks HK:ForgetCasts
+hooks HK:HideBlizzardFrames
+hooks HK:Layout
+hooks HK:ToggleConfig
+partial mouse handling in HealKit/FrameAuras.lua
+sets CVar autoSelfCast
+state driver in HealKit/Bindings.lua
+state driver in HealKit/Focus.lua
+state driver in HealKit/FocusTarget.lua
+state driver in HealKit/Frames.lua
+state driver in HealKit/Spotlight.lua
+state driver in HealKit/TargetOfTarget.lua

@@ -84,6 +84,7 @@ Support\Prat.lua
 Support\MinimapButtonButton.lua
 Support\LeatrixPlus.lua
 Support\HealBot.lua
+Support\HealKit.lua
 Support\TitanPanel.lua
 Support\TomTom.lua
 Support\TotalRP3.lua
