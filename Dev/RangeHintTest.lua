@@ -1079,11 +1079,20 @@ ns.TestKit.Define({
 			if not beams then
 				r:Skip("no Lines on this client: no lightning")
 			else
-				local MOMENTS = { 0.15, speed + 0.02, speed + 0.6 }
+				-- (Its flight is Speed times its way, click.way in screen heights,
+				-- since 2026-12-12: known once it's drawn. The end held for the shot.)
+				local MOMENTS = { 0.15, 100, 100 }
 				local seen, clickAt = {}, nil
+				local flight, hold
 				watcher:SetScript("OnUpdate", function()
 					if not clickAt then return end
 					local t = GetTime() - clickAt
+					local now = RL.ClickState()
+					if not flight and now and now.way then
+						flight = speed * now.way
+						MOMENTS[1], MOMENTS[2], MOMENTS[3] = math.min(0.15, flight * 0.4), flight + 0.02, flight + 0.6
+					end
+					if hold and now and flight then now.age = flight + 0.005 end
 					for i, at in ipairs(MOMENTS) do
 						if not seen[i] and t >= at then
 							local n = 0
@@ -1097,23 +1106,27 @@ ns.TestKit.Define({
 				end)
 				local drew = RL.ClickTest()
 				clickAt = GetTime()
-				-- (Taken 1.5 s after it's asked: the stroke at Speed 1.5.)
-				r:Shot("Lightning: its stroke as it reaches you (Speed 1.5)")
-				local shotAt = GetTime() - clickAt - 1.2 -- (the kit waits 1.2 s after the shot)
-				r:Sleep(math.max(0, speed + 0.7 - (GetTime() - clickAt)))
+				r:Sleep(speed + 0.7)
+				local goneAfter = RL.ClickState() == nil
+				-- (A second one held at its stroke: the shot is taken 1.5 s after it's asked.)
+				hold = true
+				RL.ClickTest()
+				r:Shot("Lightning: its stroke as it reaches you (held)")
+				hold = false
+				r:Sleep(0.7)
 				watcher:SetScript("OnUpdate", nil)
 				local function Say(i)
 					local s = seen[i]
 					return s and ("%d at %.3f s (its age %s)"):format(s.lit, s.t, s.age and ("%.3f"):format(s.age) or "gone") or "not read"
 				end
-				r:Log(("lightning, Speed %.2f, %d beam pieces: leader %s; stroke %s; after %s; the shot about %.2f s after the click"):format(
-					speed, #beams, Say(1), Say(2), Say(3), shotAt))
+				r:Log(("lightning, Speed %.2f, %d beam pieces: leader %s; stroke %s; after %s; its flight %.3f s"):format(
+					speed, #beams, Say(1), Say(2), Say(3), flight or -1))
 				r:Verdict(drew == true, "the Click tab's Test drew a click")
 				local a, b, c = seen[1], seen[2], seen[3]
 				r:Verdict(a and a.lit >= 1 and b and a.lit < b.lit or false,
-					("at 0.15 s: the leader partly out (%s)"):format(Say(1)))
+					("on its way: the leader partly out (%s)"):format(Say(1)))
 				r:Verdict(b and b.lit >= 8 or false, ("at the stroke: its whole path lit (%s; its main path 8 pieces)"):format(Say(2)))
-				r:Verdict(c and c.lit == 0 and RL.ClickState() == nil or false, ("after: all of it gone (%s)"):format(Say(3)))
+				r:Verdict(c and c.lit == 0 and goneAfter or false, ("after: all of it gone (%s)"):format(Say(3)))
 			end
 			r:Set("rangeLookClickSpeed", ns.DEFAULTS.rangeLookClickSpeed)
 			r:Set("rangeLookClick", "none")
@@ -3263,11 +3276,14 @@ ns.TestKit.Define({
 			-- (The looks show only with the mark up: a live enemy out of range.)
 			WaitOut(r, "Target a live enemy OUT of your range (40+ yards), then stand still")
 			local F = RL.frames
+			-- (pinAt: a share of its flight, plus pinPast seconds after it lands. Its
+			-- flight goes by its way since 2026-12-12, click.way in screen heights.)
 			local pinAt
+			local pinPast = 0
 			local pin = CreateFrame("Frame")
 			pin:SetScript("OnUpdate", function()
 				local click = pinAt and RL.ClickState()
-				if click then click.age = pinAt end
+				if click then click.age = click.way and 0.35 * click.way * pinAt + pinPast or 0 end
 			end)
 			local function Lit(least)
 				local n = 0
@@ -3289,13 +3305,13 @@ ns.TestKit.Define({
 			for _, shape in ipairs({ "tracer", "bolt", "lightning" }) do
 				r:Set("rangeLookClick", shape)
 				if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
-				pinAt = 0.2
+				pinAt, pinPast = 0.57, 0 -- (0.2 of the 0.35 s it was)
 				local drew = RL.ClickTest()
 				r:Sleep(0.15)
 				local core = F.clickBeams[3].core
 				local okT, thick = pcall(core.GetThickness, core)
 				local okP, _, _, sx, sy = pcall(core.GetStartPoint, core)
-				r:Log(("%s at 0.2 s: %d beam pieces lit, head %.2f, rays %.2f; piece 3: thickness %s, starts at %s, %s"):format(
+				r:Log(("%s at 0.57 of its way: %d beam pieces lit, head %.2f, rays %.2f; piece 3: thickness %s, starts at %s, %s"):format(
 					shape, Lit(), F.clickHead:GetAlpha(), F.clickRays[1]:GetAlpha(), okT and tostring(thick) or "?",
 					okP and tostring(sx) or "?", okP and tostring(sy) or "?"))
 				-- (Its thickest piece, by its head: a 4.5 px core read thin in q4eec.)
@@ -3317,11 +3333,11 @@ ns.TestKit.Define({
 					r:Verdict(drew == true and Lit() >= 1 and F.clickHead:GetAlpha() > 0.3 and most >= 5,
 						("%s: the Test draws a beam on its way (%d pieces lit, its core up to %.1f px)"):format(shape, Lit(), most))
 				end
-				r:Shot("Click line, " .. shape .. ": on its way to you (held at 0.2 s)")
+				r:Shot("Click line, " .. shape .. ": on its way to you (held at 0.57 of its way)")
 				-- (Every shape lands since 2026-12-11, the tracer too at 0.6 the
 				-- size: its head went out at once, the user "some dont have a good
 				-- landing".)
-				pinAt = 0.35 + 0.12
+				pinAt, pinPast = 1, 0.12
 				r:Sleep(0.15)
 				local hit, flash = F.clickHit:GetAlpha(), F.clickFlash:GetAlpha()
 				-- (Run q4eec: alpha alone passed while the ring was ~40 px and the
@@ -3539,6 +3555,101 @@ ns.TestKit.Define({
 				ring:GetAlpha(), red or 0, green or 0))
 			r:Shot("a click in range: its ring and line")
 			r:Sleep(2)
+		end },
+		-- The line at one speed, near or far (the user, 2026-12-12: "faster if they
+		-- are far away and slow if they are close ... should be one constant fast
+		-- rate"): stand-in clicks straight above you, 0.08, 0.25 and 0.45 of the
+		-- screen away, each shape. Measured on each frame: the head where its age
+		-- at Speed puts it, and the landing on the first frame past its way. Then
+		-- near and far clicks in turn while one question asks how it looks.
+		-- Offline: Tools/offline/rangelooks.lua ("from N px").
+		{ key = "clickspeed", title = "Click line: one speed, near or far",
+			needs = "a live enemy as your target, any distance",
+			proven = "q0d03 2026-12-12: the user's answer Right; 8 of 9 flights landed within a frame of their own click's way at Speed (its 8 fails: other clicks read as its own, fixed; Lightning from near not measured)",
+			run = function(r)
+			local RH, RL = ns.RangeHint, ns.RangeLooks
+			if not (RH and RH.FakeSteps and RL and RL.Click and RL.frames.clickBeams) then
+				return r:Skip("no click line (Visions left out, or no Lines on this client)")
+			end
+			r:Set("handleRangeHint", true)
+			r:Set("rangeHintX", ns.DEFAULTS.rangeHintX)
+			r:Set("rangeHintY", ns.DEFAULTS.rangeHintY)
+			RowsAsNew(r)
+			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
+			r:Set("rangeLookClickRing", false)
+			r:Set("styleGeneral", true)
+			r:Set("rangeHintStyle", true)
+			r:Set("rangeLookClickSpeed", ns.DEFAULTS.rangeLookClickSpeed)
+			r:Set("rangeLookClick", "tracer")
+			ns.RangeLooksRefresh()
+			if not (ns.RangeTargetOK and ns.RangeTargetOK()) then
+				r:WaitFor("Target any live enemy (any distance; no need to fight it)", { check = function()
+					return ns.RangeTargetOK and ns.RangeTargetOK()
+				end })
+			end
+			RH.FakeSteps(1, 1)
+			RH.Fake(false) -- (the looks show with the mark's frame up)
+			r:Sleep(0.6)
+			local F, speed = RL.frames, ns.DEFAULTS.rangeLookClickSpeed
+			local tall = F.clickLayer:GetHeight()
+			local function ClickAt(share)
+				local x, y = F.you:GetCenter()
+				local scale = F.you:GetEffectiveScale()
+				RL.Click(x * scale, y * scale + share * tall * F.clickLayer:GetEffectiveScale(), false)
+			end
+			-- (One flight's frames: from is the click's age its watch started at.)
+			local flight
+			local watcher = CreateFrame("Frame")
+			watcher:SetScript("OnUpdate", function()
+				local click = flight and RL.ClickState()
+				-- (Its own click only: run q0d03 read other clicks on enemies,
+				-- landing at their own distance's time, as this one's.)
+				if not click or click ~= flight.own or not click.way or click.age == flight.age then return end
+				if F.clickHit:GetAlpha() > 0 then
+					if not flight.landed then flight.landed, flight.before = click.age, flight.age end
+				elseif not flight.landed and F.clickHead:GetAlpha() > 0 then
+					local _, _, _, _, y = F.clickHead:GetPoint(1)
+					flight.top = flight.top or y + click.age / speed * tall -- (where it started, by its speed)
+					flight.off = math.max(flight.off or 0, math.abs(flight.top - y - click.age / speed * tall))
+				end
+				flight.age, flight.way = click.age, click.way
+				flight.frames = flight.frames + 1
+			end)
+			for _, shape in ipairs({ "tracer", "bolt", "lightning" }) do
+				r:Set("rangeLookClick", shape)
+				ns.RangeLooksRefresh()
+				for _, share in ipairs({ 0.08, 0.25, 0.45 }) do
+					-- (The first line free, whose pieces are read: this click takes it.)
+					local since = GetTime()
+					while RL.ClickState() and GetTime() - since < 5 do r:Sleep(0.05) end
+					ClickAt(share)
+					flight = { age = 0, frames = 0, own = RL.ClickState() }
+					r:Sleep(1)
+					local f = flight
+					flight = nil
+					local due = share * speed
+					r:Log(("%s, %.2f of the screen away: way %s, %d frames, landed at %s s (the frame before %s), due %.3f s, head at most %s px off"):format(
+						shape, share, tostring(f.way), f.frames, tostring(f.landed), tostring(f.before), due, tostring(f.off)))
+					r:Verdict(f.way and math.abs(f.way - share) < 0.01 and f.landed and f.landed >= due - 0.005 and f.before <= due + 0.005
+						and (f.off or 0) < 2 or false, ("%s, %.2f of the screen away: there at its speed"):format(shape, share))
+				end
+			end
+			watcher:SetScript("OnUpdate", nil)
+			r:Set("rangeLookClick", "tracer")
+			ns.RangeLooksRefresh()
+			local turn = 0
+			local ticker = C_Timer.NewTicker(1, function()
+				if not ns.TestKit.Running() then return end
+				turn = turn + 1
+				ClickAt(turn % 2 == 1 and 0.12 or 0.45)
+			end, 120)
+			local _, answer = r:WaitFor("Watch the line: a near click, then a far one, in turn. How's its speed?",
+				{ buttons = { "Right", "Too fast", "Too slow" } })
+			ticker:Cancel()
+			r:Log(("answer: %s (Speed %.2f s a screen height)"):format(tostring(answer), speed))
+			r:Verdict(answer == "Right", "its speed looks right, near and far (" .. tostring(answer) .. ")")
+			RH.Fake(nil)
+			RH.FakeSteps(nil)
 		end },
 		{ key = "clickdead", title = "Click line: clicking a dead mob draws no line", run = function(r)
 			local RL = ns.RangeLooks

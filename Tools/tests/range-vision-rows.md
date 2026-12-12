@@ -94,3 +94,27 @@ While in, the ring kept up for the shot.
 Result q8f62: 2 pass, 0 fail, no errors. The far click before it answered out
 and drew nothing; the near one answered in and drew, in the in range color.
 Both steps proven, every question answered. Settled.
+
+## Run 9: the click line's speed (clickspeed, Forever)
+
+The user, 2026-12-12: "faster if they are far away and slow if they are close
+... should be one constant fast rate". Cause: Speed was the seconds to reach
+you, whatever the way (0.35 s for 100 px and for 900 px). Now seconds a screen
+height: the flight is Speed times the click's way (click.way, measured once, at
+its first draw). The bolt's speeding up and the lightning leader's slowing down
+are gone too. Offline: rangelooks.lua (each shape from 100, 400 and 900 px: the
+same px a second on every frame), rangerowskit.lua (this step dry-run), the
+snapshot (only the lightning's leader changed), the lab's click looks.
+
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| S1 | On the real screen, each shape there at its speed from 0.08, 0.25 and 0.45 of it? | forever | yes, 8 of 9 flights within a frame; Lightning from 0.08 not measured | q0d03, reread |
+| S2 | Does 0.35 s a screen height look right, near and far? | forever | Right | q0d03, the user's answer |
+
+Result q0d03: 2 pass, 8 fail, no errors; the fails are the test's. Other
+clicks (ways 0.39, 0.49, 0.30, 0.32, none of the test's or the Test button's)
+were in flight, and it read them as its own. Each flight against the way of the
+click it was reading, times 0.35 s: 8 of 9 landed in the very frame due. The
+ninth (Lightning, 0.08) was first seen already landed. Now the step waits for
+the first line to be free and follows only its own click; the dry run throws other clicks
+in. Settled, no rerun: the flight is the same code for all three shapes.

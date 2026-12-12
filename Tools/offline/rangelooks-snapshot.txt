@@ -321,24 +321,18 @@ camera: zoom 10.00, lean 0 0.7 0.3
 mark: a=0.000
 == click lightning @ click
 beamCore10: tex=Beam color=0.991 0.931 0.896 nil blend=ADD a=0.098
-beamCore11: tex=Beam color=0.991 0.931 0.896 nil blend=ADD a=0.140
-beamCore12: tex=Beam color=0.991 0.931 0.896 nil blend=ADD a=0.098
 beamCore1: tex=Beam color=0.991 0.931 0.896 nil blend=ADD a=0.280
 beamCore2: tex=Beam color=0.991 0.931 0.896 nil blend=ADD a=0.280
 beamCore3: tex=Beam color=0.991 0.931 0.896 nil blend=ADD a=0.280
 beamCore4: tex=Beam color=0.991 0.931 0.896 nil blend=ADD a=0.280
 beamCore5: tex=Beam color=0.991 0.931 0.896 nil blend=ADD a=0.280
-beamCore6: tex=Beam color=0.991 0.931 0.896 nil blend=ADD a=0.280
 beamCore9: tex=Beam color=0.991 0.931 0.896 nil blend=ADD a=0.140
 beamGlow10: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.042
-beamGlow11: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.063
-beamGlow12: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.042
 beamGlow1: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.140
 beamGlow2: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.140
 beamGlow3: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.140
 beamGlow4: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.140
 beamGlow5: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.140
-beamGlow6: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.140
 beamGlow9: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.063
 camera: zoom 10.00, lean 0 0.7 0.3
 mark: a=0.000

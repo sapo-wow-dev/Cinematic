@@ -160,7 +160,7 @@ local LOOKS = {
 					tip = L["How long its tail is, a share of the way."] })),
 			R.Group("Motion",
 				R.Slider("rangeLookClickSpeed", L["Speed"], 100, 2000, 50, "ms", { scale = 1000,
-					tip = L["How long it takes to reach you."] })),
+					tip = L["How long it takes to fly the height of your screen. The same speed however close you click."] })),
 		} },
 		{ id = "ring", label = L["Ring"], groups = {
 			Group("Look", R.Switch("rangeLookClickRing", L["Show"], {

@@ -62,6 +62,10 @@ local function Play(setup, out, settledOnly)
 		for _, line in ipairs(env.Snapshot()) do out[#out + 1] = line end
 	end
 	if setup.click then
+		-- (A screen as tall as this click's way to you, 50, 10 here: its Speed
+		-- is seconds a screen height since 2026-12-12.)
+		RL.frames.clickLayer.GetHeight = function() return math.sqrt(550 ^ 2 + 490 ^ 2) end
+		RL.frames.clickLayer.GetWidth = function() return 1920 end -- (100 wide, it moved the click's place)
 		RL.Click(600, 500)
 		Run(0.2)
 		Moment("click")

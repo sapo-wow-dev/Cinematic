@@ -295,7 +295,9 @@ local STYLE = {
 	-- line from the click to you, "a quickly animated line", not one held
 	-- there while you move. Its shape: the Click tab's list (rangeLookClick:
 	-- tracer, bolt, lightning, DrawBeam / DrawLightning). Speed: seconds to
-	-- reach you; Tail: its length, a share of the way.)
+	-- fly the screen's height, so one speed however near you click (the user
+	-- 2026-12-12: "should be one constant fast rate"; it was seconds to reach
+	-- you, a near click crawled); Tail: its length, a share of the way.)
 	Click = { nil, { Speed = 0.35, Tail = 0.35, Size = 1, InR = 0.43, InG = 0.82, InB = 0.47 } },
 	-- (Click ring, its own style since 2026-12-03, the user: "didnt we
 	-- separate?" It took the line's color, size and speed. Length: seconds it
@@ -1650,8 +1652,9 @@ end
 
 -- The click line: a quick beam from where you clicked (rig.click: { x, y }
 -- in screen pixels, or { from = a frame } on a preview's stage; its age in
--- seconds) to you, its head there in Speed seconds, its tail after it, then
--- gone. In range: its In range color; out: its color (or the mark's).
+-- seconds) to you at one speed (Speed: seconds a screen height), its tail
+-- after it, then gone. In range: its In range color; out: its color (or the
+-- mark's).
 -- While it flies, the far end follows your turning (Wind Guide's way,
 -- Dev/WindGuide.lua's Target: a point's place across the screen from its
 -- angle to the way you face, by the camera's field of view): the click's
@@ -1683,8 +1686,8 @@ end
 -- "build all 3"): one continuous beam of Lines from its tail to its head, a
 -- soft glow and a whiter core over it (our Beam art: white, soft across, even
 -- along), in place of the 12 sprites. tracer: the beam, thicker toward its
--- glowing head. bolt: the head speeds up as it flies, a turning flare on it,
--- and a flash and ring under you as it lands. lightning: DrawLightning, below.
+-- glowing head. bolt: a bigger head, a turning flare on it, and a flash and
+-- ring under you as it lands. lightning: DrawLightning, below.
 -- Made the first time one is drawn; a client with no Lines: no line. (Streak
 -- and Comet, the 12 sprites: gone 2026-12-05, the user: "i also only like
 -- tracer bolt and lighting".)
@@ -1760,8 +1763,9 @@ end
 -- (Run q4eec: a 40 px ring and an 80 px flash hardly showed on Westfall's
 -- bright ground, an additive flash adds little to light ground: both bigger,
 -- the ring drawn as is, not added, so it shows on light ground too.)
-local function Land(rig, click, on, speed, x1, y1, size, a, cr, cg, cb)
-	local p = (click.age - speed) / HIT_FOR
+-- (flight, here and below: seconds from the click to you, DrawClickOne.)
+local function Land(rig, click, on, flight, x1, y1, size, a, cr, cg, cb)
+	local p = (click.age - flight) / HIT_FOR
 	local flash, hit, layer = rig.clickFlash, rig.clickHit, rig.clickLayer
 	if on and p >= 0 and p < 1 then
 		local w = (150 - p * 60) * size
@@ -1784,13 +1788,11 @@ end
 -- One frame of the tracer or the bolt: head (0 at the click, 1 at you, on
 -- past 1 as its tail comes in), x0, y0 the click, dx, dy on to you (all on
 -- the layer).
-local function DrawBeam(rig, click, shape, on, speed, tail, x0, y0, dx, dy, angle, size, a, cr, cg, cb)
-	local head = click.age / speed
+local function DrawBeam(rig, click, shape, on, flight, tail, x0, y0, dx, dy, angle, size, a, cr, cg, cb)
+	local head = click.age / flight -- (one speed all the way, the bolt too since 2026-12-12: it sped up)
 	rig.beamLit = true
 	local segs = BEAM_SEGS[shape]
 	local layer = rig.clickLayer
-	-- (The bolt speeds up as it flies; still at you at its Speed.)
-	if shape == "bolt" and head < 1 then head = head ^ 1.6 end
 	local headF, tailF = math.min(1, head), math.max(0, head - tail)
 	local flying = on and tailF < 1 and headF > tailF
 	-- (Run q4eec, 3440x1440: a 4.5 px core read thin; about twice that now.)
@@ -1836,13 +1838,13 @@ local function DrawBeam(rig, click, shape, on, speed, tail, x0, y0, dx, dy, angl
 	end
 	-- (The tracer lands too, smaller: its head went out at once as it reached
 	-- you, the user 2026-12-11 "some dont have a good landing", Range Vision lab.)
-	Land(rig, click, on, speed, x0 + dx, y0 + dy, shape == "bolt" and size or size * 0.6, a, cr, cg, cb)
+	Land(rig, click, on, flight, x0 + dx, y0 + dy, shape == "bolt" and size or size * 0.6, a, cr, cg, cb)
 end
 
 -- The lightning (rebuilt 2026-12-05, the user: "would like to make this one
 -- look better though looks a bit fake"; its kinks jumped every 0.05 s, one
 -- even zigzag, one thick line). Now as a real strike goes: a faint leader
--- feels its way from the click to you over Speed (its path's shape kept as
+-- feels its way from the click to you at Speed (its path's shape kept as
 -- it grows); then the stroke, the whole path bright at once, a flash at the
 -- click and the landing on you; two more strokes after it (0.085 s, 0.2 s),
 -- each the path a little moved, the light dying fast between them; then it
@@ -1882,7 +1884,7 @@ local function LightningPath(rig, len, size, keep)
 		end
 	end
 end
-local function DrawLightning(rig, click, on, speed, x0, y0, dx, dy, size, a, cr, cg, cb)
+local function DrawLightning(rig, click, on, flight, x0, y0, dx, dy, size, a, cr, cg, cb)
 	rig.beamLit = true
 	local layer, beams = rig.clickLayer, rig.clickBeams
 	local t = click.age
@@ -1895,12 +1897,12 @@ local function DrawLightning(rig, click, on, speed, x0, y0, dx, dy, size, a, cr,
 		LightningPath(rig, len, size, 0)
 	end
 	local reach, light = 1, 0
-	if t < speed then
-		-- The leader: out to reach, faint, flickering.
-		reach = (t / speed) ^ 0.7
+	if t < flight then
+		-- The leader: out to reach at one speed, faint, flickering.
+		reach = t / flight
 		light = 0.32 * (0.7 + 0.3 * math.random())
 	else
-		local after = t - speed
+		local after = t - flight
 		for s = #STROKES, 1, -1 do
 			if after >= STROKES[s] then
 				if click.strike < s then
@@ -1947,7 +1949,7 @@ local function DrawLightning(rig, click, on, speed, x0, y0, dx, dy, size, a, cr,
 		local my = sy + fy * fork.len * 0.5 + fx * fork.len * bend * 0.5
 		local ex, ey = sx + fx * fork.len, sy + fy * fork.len
 		local on2 = shown and along[fork.at] < reach
-		local fa = a * math.min(1, light) * (t < speed and 0.5 or 0.65)
+		local fa = a * math.min(1, light) * (t < flight and 0.5 or 0.65)
 		for j = 1, BRANCH_SEGS do
 			local seg = beams[n + (k - 1) * BRANCH_SEGS + j]
 			if on2 then
@@ -1963,7 +1965,7 @@ local function DrawLightning(rig, click, on, speed, x0, y0, dx, dy, size, a, cr,
 	end
 	-- At each stroke: a flash where you clicked. No flare rays.
 	local headT = rig.clickHead
-	if shown and t >= speed then
+	if shown and t >= flight then
 		local w = 70 * size * (0.6 + 0.4 * math.min(1, light))
 		headT:ClearAllPoints()
 		headT:SetPoint("CENTER", layer, "BOTTOMLEFT", x0, y0)
@@ -1975,7 +1977,7 @@ local function DrawLightning(rig, click, on, speed, x0, y0, dx, dy, size, a, cr,
 	end
 	rig.clickRays[1]:SetAlpha(0)
 	rig.clickRays[2]:SetAlpha(0)
-	Land(rig, click, on, speed, x0 + dx, y0 + dy, size, a, cr, cg, cb)
+	Land(rig, click, on, flight, x0 + dx, y0 + dy, size, a, cr, cg, cb)
 end
 -- One click's line and ring. rig: the rig itself (the first click) or one of
 -- its rig.clickMore (each with the rig's layer, you and live, and its own
@@ -1995,7 +1997,10 @@ local function DrawClickOne(rig, want, alpha, r, g, b)
 	if not rig.live and not BEAM_SEGS[shape] then shape = "tracer" end
 	if not (BEAM_SEGS[shape] and ClickBeam(rig)) then wantLine = false end
 	local lands = wantLine and BEAM_SEGS[shape] ~= nil -- (every shape lands, the tracer too since 2026-12-11)
-	local done = math.max(wantLine and speed * (1 + tail) + 0.08 or 0, lands and speed + HIT_FOR + 0.08 or 0,
+	-- (Its flight: Speed times its way, click.way, in screen heights, measured
+	-- at its first draw below and kept, so turning mid-flight never jumps it.)
+	local flight = math.max(0.01, speed * (click and click.way or 1))
+	local done = math.max(wantLine and flight * (1 + tail) + 0.08 or 0, lands and flight + HIT_FOR + 0.08 or 0,
 		wantRing and ringFor + 0.08 or 0)
 	if not click or not (wantRing or wantLine) or click.age >= done then
 		rig.click = nil
@@ -2040,12 +2045,17 @@ local function DrawClickOne(rig, want, alpha, r, g, b)
 		cr, cg, cb = LookColor("Click", r, g, b)
 	end
 	local dx, dy = x1 - x0, y1 - y0
+	if not click.way then
+		local tall = layer:GetHeight()
+		click.way = tall and tall > 0 and math.sqrt(dx * dx + dy * dy) / tall or 1
+		flight = math.max(0.01, speed * click.way)
+	end
 	local size = Num("Click", "Size", 0.3, 3)
 	if wantLine and shape == "lightning" then
-		DrawLightning(rig, click, true, speed, x0, y0, dx, dy, size, a, cr, cg, cb)
+		DrawLightning(rig, click, true, flight, x0, y0, dx, dy, size, a, cr, cg, cb)
 	elseif wantLine then
 		local angle = math.atan2 and math.atan2(dy, dx) or math.atan(dy, dx)
-		DrawBeam(rig, click, shape, true, speed, tail, x0, y0, dx, dy, angle, size, a, cr, cg, cb)
+		DrawBeam(rig, click, shape, true, flight, tail, x0, y0, dx, dy, angle, size, a, cr, cg, cb)
 	elseif rig.clickBeams then
 		HideBeam(rig)
 	end
@@ -3532,6 +3542,7 @@ function ns.MakeRangeVisionPreview(parent, get)
 		if due and (lit.rangeLookClickLine or lit.rangeLookClickRing)
 			and ns.RangeClickPlays(p.set.rangePlaceWhenClick, due == 2) then
 			click.from, click.age, click.reaches, click.turn = bar, 0, due == 2, nil
+			click.way, click.strike = nil, nil -- (measured again, a new lightning path)
 			rig.click = click
 			dirty = true
 		elseif rig.click then

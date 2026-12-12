@@ -47,16 +47,17 @@ C_Timer.NewTicker = function(every, fn)
 	tickers[#tickers + 1] = t
 	return t
 end
+local tick = 0.1 -- (seconds a pretend frame)
 local function Advance(seconds)
 	local stop = now + seconds
 	while now < stop do
-		now = now + 0.1
+		now = now + tick
 		local due = {}
 		for i = #timers, 1, -1 do
 			if timers[i].at <= now then due[#due + 1] = table.remove(timers, i) end
 		end
 		for i = #due, 1, -1 do due[i].fn() end
-		Pump(0.1)
+		Pump(tick)
 		for i = #tickers, 1, -1 do
 			local t = tickers[i]
 			if t.cancelled then
@@ -215,6 +216,11 @@ do -- (its ring keeps its color and alpha, as in game)
 	ring.GetAlpha = function(self) return self._a or 1 end
 	ring.SetVertexColor = function(self, red, green, blue) self._c = { red, green, blue } end
 	ring.GetVertexColor = function(self) return unpack(self._c or { 1, 1, 1 }) end
+	-- (A screen's height and you on it: the line's flight goes by them.)
+	local F = ns.RangeLooks.frames
+	F.clickLayer.GetHeight = function() return 1000 end
+	F.clickLayer.GetLeft, F.clickLayer.GetBottom = function() return 0 end, function() return 0 end
+	F.you.GetCenter = function() return 600, 300 end
 end
 for _, case in ipairs({ { "out, at once", false, false }, { "in, at once", true, false }, { "out, late", false, true } }) do
 	bars = { [1] = 133, [2] = 2136 } -- (a warrior's Auto is Charge only: none on the bars above)
@@ -268,6 +274,43 @@ do
 	Check("clickin: the far click only logged, the near one proves it", Has(log, "a click: answer false") ~= nil
 		and Has(log, "DONE: 2 pass, 0 fail") ~= nil and Has(log, "Lua error") == nil,
 		tostring(Has(log, "verdict FAIL") or Has(log, "DONE: ") or "never done"))
+end
+-- The clickspeed step (2026-12-12): its flights measured, then its one question.
+-- (Its own watcher frame runs too, at 100 frames a second: a near flight's 28 ms.)
+do
+	local pumpedWas, makeFrame = #pumped, CreateFrame
+	CreateFrame = function(...)
+		local frame = makeFrame(...)
+		pumped[#pumped + 1] = frame
+		return frame
+	end
+	tick = 0.01
+	local F = ns.RangeLooks.frames
+	for _, t in ipairs({ F.clickHit, F.clickHead }) do
+		t.SetAlpha = function(self, a) self._a = a end
+		t.GetAlpha = function(self) return self._a or 0 end
+		t.SetPoint = function(self, _, _, _, x, y) self._x, self._y = x, y end
+		t.GetPoint = function(self) return "CENTER", nil, "BOTTOMLEFT", self._x, self._y end
+	end
+	ns.TestKitRun("rangehint clickspeed")
+	for n = 1, 900 do
+		-- (Other clicks on enemies meanwhile, as in run q0d03: not read as its own.)
+		if n % 13 == 0 then ns.RangeLooks.Click(1100, 700, false) end
+		Advance(0.1)
+		local run = ns.TestKit.Running()
+		-- (Waiting, not just asked: the log has the question a moment sooner.)
+		if run and run.waiting and Has(CinematicDB.rangeHintTestLog, "How's its speed") then break end
+	end
+	local run = ns.TestKit.Running()
+	if run and run.waiting then run.waiting.answer("button", "Right") end
+	Advance(5)
+	log = CinematicDB.rangeHintTestLog
+	Check("clickspeed: nine flights and the answer", Has(log, "DONE: 10 pass, 0 fail") ~= nil and Has(log, "Lua error") == nil,
+		Has(log, "Lua error") or Has(log, "verdict FAIL") or Has(log, "DONE: ") or (log and log[#log]))
+	if os.getenv("KIT_LOG") then for _, line in ipairs(log or {}) do print("  log: " .. line) end end
+	CreateFrame = makeFrame
+	for i = #pumped, pumpedWas + 1, -1 do pumped[i] = nil end
+	tick = 0.1
 end
 -- The beaconturn step: hands off to its one question, answered here each way.
 for _, case in ipairs({ { "Row A", "DONE: 2 pass, 0 fail" }, { "Row B", "DONE: 1 pass, 1 fail" } }) do

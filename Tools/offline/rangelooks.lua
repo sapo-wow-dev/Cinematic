@@ -711,7 +711,7 @@ Run(0.3)
 -- the tick and its Shape gone, the Streak and Comet with their 12 sprites.)
 Check(ns.DEFAULTS.rangeLookClick == "none" and ns.DEFAULTS.rangeLookClickLine == nil
 	and ns.DEFAULTS.rangeLookClickShape == nil and ns.DEFAULTS.rangeLookClickSpeed == 0.35,
-	"Click's line starts None, 0.35 s to you; no line tick or Shape left")
+	"Click's line starts None, 0.35 s a screen height; no line tick or Shape left")
 Check(F.clickDots == nil and RL.Rig().clickDots == nil, "no sprites left (the streak's 12)")
 Track(F.clickRing)
 -- The line's parts: each beam piece's glow and core, its head, the bolt's
@@ -739,6 +739,9 @@ F.you.GetEffectiveScale = function() return 1 end
 F.clickLayer.GetEffectiveScale = function() return 1 end
 F.clickLayer.GetLeft = function() return 0 end
 F.clickLayer.GetBottom = function() return 0 end
+-- (The line's Speed is seconds a screen height since 2026-12-12: the screen
+-- as tall as this click's way, 900, 700 to 600, 200, so it flies it in Speed.)
+F.clickLayer.GetHeight = function() return math.sqrt(300 ^ 2 + 500 ^ 2) end
 GetCursorPosition = function() return 900, 700 end -- luacheck: ignore 121
 ns.db.rangeLookClick = "tracer"
 ns.RangeLooksRefresh()
@@ -1235,9 +1238,9 @@ do
 		("a fourth: the oldest's slot taken, still 3 (%d)"):format(RL.ClicksInFlight()))
 	Run(1.5)
 	Check(RL.ClicksInFlight() == 0 and BeamLeft() == 0, ("three lines: all gone after (%d parts left on)"):format(BeamLeft()))
-	-- (The bolt speeds up: 0.15 s in it's further back than the tracer.)
-	Check(headAt.bolt and headAt.tracer and headAt.bolt > headAt.tracer + 20,
-		("bolt: speeds up as it flies (0.15 s in, its head at x %s, the tracer's %s, from 900 to 600)"):format(
+	-- (The bolt no longer speeds up, 2026-12-12: 0.15 s in it's where the tracer is.)
+	Check(headAt.bolt and headAt.tracer and math.abs(headAt.bolt - headAt.tracer) < 1,
+		("bolt: the tracer's speed (0.15 s in, its head at x %s, the tracer's %s, from 900 to 600)"):format(
 		tostring(headAt.bolt), tostring(headAt.tracer)))
 	F.clickHead.SetPoint = keptHeadPoint
 	F.clickHit.SetSize = keptHitSize
@@ -1351,6 +1354,64 @@ do
 		:format(Main(), MostCore()))
 	Run(1.5)
 	Check(RL.ClickState() == nil and BeamLeft() == 0, "after the switches: nothing left")
+	-- One speed, near or far (the user 2026-12-12: "faster if they are far away
+	-- and slow if they are close ... should be one constant fast rate"): clicks
+	-- 100, 400 and 900 px above you on a screen 1000 px tall. Each lands after
+	-- its way at Speed (0.35 s a screen height); the head's step each frame the
+	-- same all the way, in every flight and shape; the lightning's leader too.
+	do
+		local tallWas, headPoint = F.clickLayer.GetHeight, F.clickHead.SetPoint
+		F.clickLayer.GetHeight = function() return 1000 end
+		local headY
+		F.clickHead.SetPoint = function(_, _, _, _, _, y) headY = y end
+		local tip -- (the lightning's: the lowest end of a lit main piece)
+		local cores = {}
+		for i = 1, 8 do
+			local core = F.clickBeams[i].core
+			cores[i] = core.SetEndPoint
+			core.SetEndPoint = function(_, _, _, _, y) tip = math.min(tip or y, y) end
+		end
+		local dt, want = 0.005, 1000 / 0.35
+		for _, shape in ipairs({ "tracer", "bolt", "lightning" }) do
+			ns.db.rangeLookClick = shape
+			ns.RangeLooksRefresh()
+			for _, far in ipairs({ 100, 400, 900 }) do
+				RL.Click(600, 200 + far, false)
+				local landed, slowest, fastest, lastY
+				for i = 1, 100 do
+					tip = nil
+					Frame(dt)
+					if A(F.clickHit) > 0 then landed = i * dt break end
+					local y = shape == "lightning" and tip or shape ~= "lightning" and headY or nil
+					if y and lastY then
+						local rate = (lastY - y) / dt
+						slowest, fastest = math.min(slowest or rate, rate), math.max(fastest or rate, rate)
+					end
+					lastY = y
+				end
+				local due = far / want
+				Check(landed and landed >= due - 1e-6 and landed <= due + 2 * dt and slowest
+					and slowest > want * 0.98 and fastest < want * 1.02,
+					("%s from %d px: lands after %.3f s (%.3f due), %.0f to %.0f px a second (%.0f)"):format(shape, far,
+					landed or -1, due, slowest or -1, fastest or -1, want))
+				Run(1.5)
+			end
+		end
+		-- (Turned mid-flight: its way kept as measured, the flight doesn't jump.)
+		ns.db.rangeLookClick = "tracer"
+		ns.RangeLooksRefresh()
+		RL.Click(600, 600, false)
+		Frame(dt)
+		local way, facingWas = RL.ClickState().way, facing
+		facing = facing + 0.4
+		Frame(dt)
+		Check(math.abs(way - 0.4) < 1e-6 and RL.ClickState().way == way, ("turned mid-flight: its way kept (%.2f screens)"):format(way))
+		facing = facingWas
+		Run(1.5)
+		Check(RL.ClickState() == nil and BeamLeft() == 0, "one speed: nothing left after")
+		for i = 1, 8 do F.clickBeams[i].core.SetEndPoint = cores[i] end
+		F.clickLayer.GetHeight, F.clickHead.SetPoint = tallWas, headPoint
+	end
 	ns.db.rangeLookClick = "tracer"
 end
 ns.db.rangeLookClick, ns.db.rangeLookClickRing = "none", false
