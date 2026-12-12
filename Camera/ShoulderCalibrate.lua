@@ -449,14 +449,19 @@ end)
 
 -- Logging out mid-run: back now, so they're never left as the run had them
 -- by Cinematic not loading again. (One the Shoulder Cam had written before the
--- run: its own note of yours, not what the run found.)
+-- run: its own note of yours, not what the run found. One the game refuses
+-- stays in the note, for the next login; the rest still go back.)
 ns.OnLogout(function()
 	local held = ns.db and ns.db.shoulderCalibrateHeld
 	if type(held) ~= "table" then return end
-	ns.db.shoulderCalibrateHeld = nil
 	local yours = ns.db.shoulderCamYours or {}
-	PutBackHeld({ offset = yours[SHOULDER] or held.offset, centered = yours[CENTERED] or held.centered,
-		bubbles = held.bubbles, reduce = yours[REDUCE] or held.reduce })
+	local back = { [SHOULDER] = yours[SHOULDER] or held.offset, [CENTERED] = yours[CENTERED] or held.centered,
+		chatBubbles = held.bubbles, [REDUCE] = yours[REDUCE] or held.reduce }
+	if ns.GiveBackNoted(back) then
+		ns.db.shoulderCalibrateHeld = nil
+	else
+		held.offset, held.centered, held.bubbles, held.reduce = back[SHOULDER], back[CENTERED], back.chatBubbles, back[REDUCE]
+	end
 end)
 
 function ns.ShoulderCalibrateStop()

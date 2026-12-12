@@ -8,11 +8,12 @@
 -- compared with yours, every one it wrote. A writer that changes nothing says
 -- so and fails: a test that wrote nothing proves nothing. Every file that
 -- writes on its own is in Tools/cvars-owned.txt, which names its test; a new
--- one there without a test fails Tools/cvar-check.py.
+-- one there without a test fails Tools/cvarcheck.py.
 -- luacheck: push ignore 111 112 113 121 122 212 431
 local client = arg and arg[1] or "forever"
 local now, cvars, wrote, W = 1000, {}, {}, nil
 local yours = {}
+local refuse -- { [setting] = "error" or "blocked" }: what the game won't take
 local FISHING = 7620
 
 local function Key(name) return tostring(name):lower() end
@@ -24,6 +25,8 @@ end
 local function Set(name, value)
 	local key = Key(name)
 	local was = Get(name)
+	if refuse and refuse[key] == "error" then error("refused: " .. name) end
+	if refuse and refuse[key] then return end
 	value = tostring(value)
 	cvars[key] = value
 	if was ~= value then
@@ -85,9 +88,43 @@ local function FromHandlers(want, file)
 	error("no local " .. want .. " in " .. file)
 end
 
+-- The Shoulder Cam on before a calibration: its settings over yours, yours
+-- in its own note (as shoulderlogoutmatrix.lua sets it up).
+local function ShoulderCamOn()
+	ns.db.shoulderCamYours = { test_cameraOverShoulder = yours.all, CameraKeepCharacterCentered = yours.all,
+		CameraReduceUnexpectedMovement = yours.all }
+	SetCVar("test_cameraOverShoulder", "1.2")
+	SetCVar("CameraKeepCharacterCentered", "0")
+	SetCVar("CameraReduceUnexpectedMovement", "0")
+end
+-- A calibration with the game refusing, at the logout, one it wrote.
+local function Refused(how)
+	ns.ShoulderCalibrateStart()
+	refuse = { [yours.all == "1" and "camerakeepcharactercentered" or "chatbubbles"] = how }
+end
+
 -- The writers: what starts each, as the player would.
 local WRITERS = {
 	calibrate = function() ns.ShoulderCalibrateStart() end,
+	-- (The same with the Shoulder Cam on, and with Load Cameras unticked since.)
+	calibrate_cam = function() ShoulderCamOn() ns.ShoulderCalibrateStart() end,
+	calibrate_unticked = function()
+		ShoulderCamOn()
+		ns.ShoulderCalibrateStart()
+		ns.SetModuleWanted("cameras", false)
+	end,
+	-- (With the Chat bubbles page holding chat bubbles the other way.)
+	calibrate_bubbles = function()
+		ns.SaveCVar("chatBubbles")
+		SetCVar("chatBubbles", yours.all == "1" and "0" or "1")
+		ns.ShoulderCalibrateStart()
+	end,
+	calibrate_fight = function()
+		ns.ShoulderCalibrateStart()
+		InCombatLockdown = function() return true end
+	end,
+	calibrate_error = function() Refused("error") end,
+	calibrate_blocked = function() Refused("blocked") end,
 	probefov = function() ns.SkyrideDebug("probe fov") end,
 	probefollow = function() ns.SkyrideDebug("probe follow") end,
 	themeshots = function() ns.ThemeShots("") end,
@@ -139,7 +176,7 @@ dofile("Tools/offline/matrix.lua").Run({
 	cell = function(c)
 		yours.all = c.yours
 		if c.writer:find("^probe") and client ~= "retail" then return "not on this client" end
-		cvars, wrote = {}, {}
+		cvars, wrote, refuse = {}, {}, nil
 		ns = dofile("Tools/offline/load.lua")(client, "Cinematic.toc", Install)
 		ns.db.profileChosen = true
 		ns.IsSuspended = function() return false end
@@ -157,10 +194,17 @@ dofile("Tools/offline/matrix.lua").Run({
 			end
 		end
 		table.sort(left)
-		return #left == 0 and "all yours" or ("left ours: " .. table.concat(left, ", "))
+		if #left == 0 then return "all yours" end
+		-- (One refused: is yours still noted, for the next login?)
+		local held = refuse and ns.db.shoulderCalibrateHeld
+		local noted = held and (refuse.chatbubbles and held.bubbles or refuse.camerakeepcharactercentered and held.centered)
+		return "left ours: " .. table.concat(left, ", ") .. (refuse and (noted == c.yours and "; yours noted" or "; yours lost") or "")
 	end,
 	expect = function(c)
 		if c.writer:find("^probe") and client ~= "retail" then return "not on this client" end
+		if c.writer == "calibrate_error" or c.writer == "calibrate_blocked" then
+			return "left ours: " .. (c.yours == "1" and "CameraKeepCharacterCentered" or "chatBubbles") .. "; yours noted"
+		end
 		if ONLY[c.writer] and ONLY[c.writer] ~= c.yours then return "wrote nothing" end
 		return "all yours"
 	end,

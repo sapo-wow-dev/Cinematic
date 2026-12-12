@@ -7,7 +7,7 @@ Base: 4ff0d999
 
 ## Before / after
 - Before: each run notes the player's values and puts them back as it ends, or at Cinematic's next login. Logged out mid-run with Cinematic removed before that login, they stayed: after a calibration chat bubbles on, Keep Character Centered and the motion sickness option off; after a probe the field of view or camera follow; after theme shots all nameplates on.
-- After: back as they log out. One the game won't take then (a fight) stays noted for the next login, as before.
+- After: back as they log out. One the game won't take then stays noted for the next login, and the rest still go back (the calibration's since the review the same day: the first version, 23dad23f, dropped its note first, and one refused with an error stopped the rest).
 
 ## Who relies on the old behavior
 (`python -I Tools/audit.py refs shoulderCalibrateHeld skyrideProbeRestore themeShotsCVars`, every hit read.)
@@ -17,7 +17,7 @@ Base: 4ff0d999
 - Tests that encode it: skyrideproberesetmatrix.lua (the reset keeps the probe's note): still passes.
 
 ## States (the matrix)
-Every writer of its own (outside ns.CVarSet and ns.SaveCVar), yours 0 or 1. The three fixed, and the eight that were right already, so they stay so.
+Every writer of its own (outside ns.CVarSet and ns.SaveCVar), yours 0 or 1. The three fixed, and the eight that were right already, so they stay so. A calibration also with the Shoulder Cam on, with Load Cameras unticked since, with the Chat bubbles page holding chat bubbles, in a fight, and with one setting refused at the logout (an error, or a write that doesn't take).
 Test: Tools/offline/cvarputbackmatrix.lua forever
 Test: Tools/offline/cvarputbackmatrix.lua retail
 
@@ -25,6 +25,14 @@ Test: Tools/offline/cvarputbackmatrix.lua retail
 | Matrix | Cell | Before | After |
 |--------|------|--------|-------|
 | cvar-put-back | writer=calibrate | * | all yours |
+| cvar-put-back | writer=calibrate_cam | * | all yours |
+| cvar-put-back | writer=calibrate_unticked | * | all yours |
+| cvar-put-back | writer=calibrate_bubbles | * | all yours |
+| cvar-put-back | writer=calibrate_fight | * | all yours |
+| cvar-put-back | writer=calibrate_error yours=0 | * | left ours: chatBubbles; yours noted |
+| cvar-put-back | writer=calibrate_error yours=1 | * | left ours: CameraKeepCharacterCentered; yours noted |
+| cvar-put-back | writer=calibrate_blocked yours=0 | * | left ours: chatBubbles; yours noted |
+| cvar-put-back | writer=calibrate_blocked yours=1 | * | left ours: CameraKeepCharacterCentered; yours noted |
 | cvar-put-back | client=retail writer=probefov | * | all yours |
 | cvar-put-back | client=retail writer=probefollow | * | all yours |
 | cvar-put-back | writer=themeshots yours=0 | * | all yours |
@@ -35,5 +43,5 @@ Test: Tools/offline/cvarputbackmatrix.lua retail
 | none | | | | |
 
 ## Risk
-low: once a logout, and nothing unless a run was cut short. Not proven in game: a logout mid-run; that a setting written at logout is saved is (rule forever.cvar.logout-write-saved, Forever; retail not tested). Not pinned: a calibration over a Shoulder Cam already on, or chat bubbles the Chat bubbles page holds (read in the code only).
+low: once a logout, and nothing unless a run was cut short. Not proven in game: a logout mid-run; that a setting written at logout is saved is (rule forever.cvar.logout-write-saved, Forever; retail not tested).
 Performance: three calls at a logout or /reload, nothing while you play.
