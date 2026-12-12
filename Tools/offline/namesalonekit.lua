@@ -1,0 +1,161 @@
+-- /cine debug namesalone (Dev/NamesAloneTest.lua) on the stand-in, pretend
+-- time, the real plate pass and held settings:
+--   python -I Tools/offline/run.py Tools/offline/namesalonekit.lua [forever|retail] < /dev/null
+-- Good: every verdict passes and your own settings come back. With names
+-- never on their own (as before 2026-12-12): it must fail. KIT_LOG=1 prints its log.
+-- luacheck: push ignore 111 112 113 121 122 212
+local client = arg and arg[1] or "forever"
+local ENEMIES = "nameplateShowEnemies"
+local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
+local now, timers, tickers, cvars, cine, fight = 100, {}, {}, {}, false, false
+local fightEnds
+GetTime = function() return now end
+local function Get(name) return cvars[name] or "0" end
+local function Set(name, value)
+	if fight and name:find("^nameplate") then return end
+	local was = Get(name)
+	cvars[name] = tostring(value)
+	if was ~= cvars[name] then wow.Fire("CVAR_UPDATE", name, cvars[name]) end
+	return true
+end
+GetCVar, SetCVar = Get, Set
+C_CVar.GetCVar, C_CVar.SetCVar = Get, Set
+C_Timer.After = function(delay, fn) timers[#timers + 1] = { at = now + delay, fn = fn } end
+C_Timer.NewTicker = function(every, fn)
+	local t = { every = every, next = now + every, fn = fn, Cancel = function(self) self.cancelled = true end }
+	tickers[#tickers + 1] = t
+	return t
+end
+local function Advance(seconds)
+	local stop = now + seconds
+	while now < stop do
+		now = now + 0.1
+		if fight and now >= fightEnds then
+			fight = false
+			wow.Fire("PLAYER_REGEN_ENABLED")
+		end
+		local due = {}
+		for i = #timers, 1, -1 do
+			if timers[i].at <= now then due[#due + 1] = table.remove(timers, i) end
+		end
+		for i = #due, 1, -1 do due[i].fn() end
+		for i = #tickers, 1, -1 do
+			local t = tickers[i]
+			if t.cancelled then table.remove(tickers, i)
+			elseif t.next <= now then
+				t.next = now + t.every
+				t.fn(t)
+			end
+		end
+		ns.UpdatePlates(cine, 0.1)
+		if cine ~= ns.lastCinematic then
+			ns.lastCinematic = cine
+			ns.plates.FriendsYours(cine)
+		end
+	end
+end
+InCombatLockdown = function() return fight end
+UnitAffectingCombat = InCombatLockdown
+Screenshot = function() end
+ns.IsCineModeOn = function() return cine end
+Cinematic_ToggleCineMode = function() cine = not cine end
+ns.PadTestBox, ns.PadTestBoxHide = function() end, function() end
+ns.noRealLayout = true
+SettingsPanel = CreateFrame("Frame") -- (shown: the Names page's line, step 1)
+HideUIPanel = function() end
+if ns.MakeLazyPages then ns.MakeLazyPages("names alone kit") end
+if ns.namesHeldNote then -- (the stand-in has no text widths, and its Click runs nothing)
+	rawset(ns.namesHeldNote.text, "IsTruncated", function() return false end)
+	rawset(ns.namesHeldNote.button, "Click", function(self) self:GetScript("OnClick")(self) end)
+end
+IsInInstance = function() return false, "none" end
+ns.PlateSuffix = function() return nil end
+ns.GetPlaceType = function() return nil end
+local MOBS = { target = true, nameplate1 = true, nameplate2 = true }
+UnitExists = function(unit) return MOBS[unit] or unit == "player" end
+UnitIsPlayer = function(unit) return unit == "player" end
+UnitIsFriend = function(_, unit) return unit == "player" end
+UnitCanAttack = function(_, unit) return MOBS[unit] or false end
+UnitIsEnemy = UnitCanAttack
+UnitPlayerControlled = function(unit) return unit == "player" end
+UnitIsDeadOrGhost = function() return false end
+UnitReaction = function(unit) return MOBS[unit] and 2 or 5 end
+UnitClassification = function() return "normal" end
+UnitGUID = function(unit) return unit == "player" and "Player-1-1" or "Creature-0-0-0-0-" .. tostring(unit) end
+UnitIsUnit = function(a, b)
+	if a == "target" then a = "nameplate1" end
+	if b == "target" then b = "nameplate1" end
+	return a == b
+end
+-- What a plate draws: the levels the real pass gives it, read when asked.
+local plates = {}
+for i = 1, 2 do
+	local unit = "nameplate" .. i
+	local plate = CreateFrame("Frame")
+	plate.UnitFrame = CreateFrame("Frame")
+	plate.UnitFrame.unit, plate.namePlateUnitToken = unit, unit
+	local function Part(level)
+		return { IsVisible = function() return true end, GetAlpha = function() return level() end,
+			GetEffectiveAlpha = function() return (ns.db.handlePlates or ns.plates.alone) and level() or 1 end }
+	end
+	plates[unit] = { plate = plate, mock = { UnitFrame = {
+		healthBar = Part(function() return ns.PlateBodyLevel(unit, plate) end),
+		name = Part(function() return ns.PlateNameLevel(unit, plate) end) } } }
+end
+-- (The test's own asks alone get plates: the pass has no real ones to work on.)
+debugstack = function() return debug.traceback() end
+local function Asked() return Get(ENEMIES) == "1" and debugstack():find("NamesAloneTest", 1, true) ~= nil end
+C_NamePlate.GetNamePlates = function()
+	return Asked() and { plates.nameplate1.mock, plates.nameplate2.mock } or {}
+end
+C_NamePlate.GetNamePlateForUnit = function(unit)
+	local p = plates[unit == "target" and "nameplate1" or unit]
+	return p and Asked() and p.mock or nil
+end
+ns.PlateNameText = nil
+
+local fails = 0
+for _, broken in ipairs({ false, true }) do
+	if broken then ns.NamesAlone = function() return false end end
+	cine, fight = false, false
+	Advance(10)
+	ns.db.savedCVars = {}
+	for key in pairs(ns.db) do
+		if type(key) == "string" and (key:find("^plate%u") or key:find("^name%u")) and ns.db[key] == true then ns.db[key] = false end
+	end
+	ns.db.handlePlates, ns.db.handleNames = false, false
+	Set(ENEMIES, "1")
+	Set("nameplateShowAll", "0")
+	cine = true
+	Advance(10)
+	ns.TestKitRun("namesalone full") -- (every step, the proven ones too)
+	for _ = 1, 150 do
+		Advance(1)
+		-- (You attacking, when its box asks; 12 s of fight.)
+		local log = CinematicDB.namesAloneTestLog or {}
+		if not fight and not fightEnds and tostring(log[#log] or ""):find("ATTACK", 1, true) then
+			ns.ShowPlatesNow()
+			fight, fightEnds = true, now + 12
+			wow.Fire("PLAYER_REGEN_DISABLED")
+		end
+	end
+	fightEnds = nil
+	if broken then ns.TestKitRun("namesalone full") Advance(5) end -- (typed again: stopped, yours put back)
+	local pass, fail, done = 0, 0, nil
+	for _, line in ipairs(CinematicDB.namesAloneTestLog or {}) do
+		if line:find("  verdict PASS", 1, true) then pass = pass + 1 end
+		if line:find("  verdict FAIL", 1, true) then fail = fail + 1 end
+		done = line:match("DONE: .*") or done
+		if os.getenv("KIT_LOG") then print("  log: " .. line) end
+	end
+	cine = false
+	Advance(10)
+	local back = Get(ENEMIES) == "1" and Get("nameplateShowAll") == "0" and ns.db.handleNames == false
+	local ok = back and (broken and fail > 0 or not broken and done ~= nil and fail == 0 and pass == 16)
+	if not ok then fails = fails + 1 end
+	print(("%s %s (%d pass, %d fail, own back %s; %s)"):format(ok and "PASS" or "FAIL",
+		broken and "names never on their own: told" or "every verdict passes", pass, fail, tostring(back), tostring(done)))
+end
+print(fails == 0 and "ALL PASS" or fails .. " FAIL")
+-- luacheck: pop
+os.exit(fails == 0 and 0 or 1) -- luacheck: ignore 122

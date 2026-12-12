@@ -7821,6 +7821,51 @@ STEPS[#STEPS + 1] = function()
 	ns.db.whisperIconHoverV1 = true
 end
 
+-- Names show with the Nameplates page off since 2026-12-12 (Effects.lua's
+-- ns.NamesAlone). Before, they didn't: those set up that way (Nameplates off,
+-- Names on) keep it as it was (namesAlone false: the Names page still hides
+-- the game's names, Name Style stays) till they turn the Names page on (the
+-- user, 2026-12-12: "Change nothing"). The live settings, saved profiles and
+-- their reset points (they hold only what differs from their base, so each
+-- by its base: a copy of Subtle has both off in it), and backups, a deleted
+-- profile's too (stored against the defaults, Backups.lua). Once.
+-- Cost: once ever, one base worked out per saved profile.
+function ns.NamesAloneOffForImport(settings, base)
+	if type(settings) ~= "table" then return end
+	base = base or ns.DEFAULTS
+	local plates, names = settings.handlePlates, settings.handleNames
+	if plates == nil then plates = base.handlePlates end
+	if names == nil then names = base.handleNames end
+	if plates == false and names ~= false then settings.namesAlone = false end
+end
+-- (db: the saved settings; Tools/offline/namesalonematrix.lua hands in pretend ones.)
+function ns.NamesAloneKeep(db)
+	local function Keep(store, name)
+		local ok, base = pcall(ns.RawProfileBase, name)
+		ns.NamesAloneOffForImport(store, ok and type(base) == "table" and base or nil)
+	end
+	Keep(db, db.liveProfile or db.profile)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for name, copy in pairs(type(list) == "table" and list or {}) do
+			Keep(type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy, name)
+		end
+	end
+	local function KeepBackups(list)
+		for _, backup in ipairs(type(list) == "table" and list or {}) do
+			if type(backup) == "table" then ns.NamesAloneOffForImport(backup.settings) end
+		end
+	end
+	for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do KeepBackups(list) end
+	for _, entry in pairs(type(db.deletedProfiles) == "table" and db.deletedProfiles or {}) do
+		if type(entry) == "table" then KeepBackups(entry.backups) end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.namesAloneKeepV1 then return end
+	if not ns.newInstall then ns.NamesAloneKeep(ns.db) end
+	ns.db.namesAloneKeepV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

@@ -13297,10 +13297,10 @@ function PageMakers.CreatePlatesPanel()
 	local subtitle = PageIntro(content, title,
 		L["CineMode hides nameplates and names: pick which show, and when."])
 
-	-- The page's master switch: off, CineMode leaves nameplates and names to
-	-- the game's own options (everything below greys out).
+	-- The Nameplates icon's master switch: off, CineMode leaves nameplates to
+	-- the game's own options (its tabs grey out). Names have their own, below.
 	local handleCheck = Check(content, "handlePlates", L["Enable Page"],
-		L["Lets CineMode fade nameplates and names as this page says."],
+		L["Lets CineMode fade nameplates as this page says."],
 		function(value)
 			ns.GetDB().handlePlates = value
 			if value and ns.EnsurePlateRows then
@@ -13328,7 +13328,11 @@ function PageMakers.CreatePlatesPanel()
 		end)
 	plateCheck = handleCheck
 	namesCheck = PageSwitch(namesSwitchFrame, "handleNames", L["Enable Page"],
-		L["Lets CineMode hide names over heads as this page says."], namesSwitchFrame)
+		L["Lets CineMode hide names over heads as this page says."], namesSwitchFrame, function(value)
+			-- (Turned on by you: names with the Nameplates page off too, held
+			-- back for players from before it, Migrations.lua's ns.NamesAloneKeep.)
+			if value then ns.GetDB().namesAlone = true end
+		end)
 	-- (Everything below is made the first time the page is needed: lazyPages.)
 	local function MakeBody()
 
@@ -14260,6 +14264,56 @@ function PageMakers.CreatePlatesPanel()
 			if not allNamesBefore[object] and object ~= allNamesBox then object:SetParent(allNamesBox) end
 		end
 		allNamesBox:Hide()
+		-- Names held back while Nameplates is off (namesAlone false: a player from
+		-- before they could show alone, Migrations.lua's ns.NamesAloneKeep): said
+		-- over the All names row, with the button that shows them, and gone once
+		-- pressed (the user, 2026-12-12: "Yes, add it"). The box is that much
+		-- taller while it's up, the tabs under it moved. Read with the page's
+		-- controls, never per frame; laid out again only as it comes or goes.
+		do
+			local NOTE_HEIGHT = 30
+			local plain = allNamesBox.height
+			local note = CreateFrame("Frame", nil, allNamesBox)
+			note:SetPoint("TOPLEFT", allNamesBox, "TOPLEFT", 0, 0)
+			note:SetSize(SECTION_WIDTH, 22)
+			local show = ns.PanelButton(note)
+			show:SetText(L["Show names"])
+			show:SetSize(math.max(110, show:GetTextWidth() + 24), 22)
+			show:SetPoint("LEFT", note, "LEFT", 0, 0)
+			Tooltip(show, L["Shows names in CineMode with Nameplates off too, except in dungeons and raids."])
+			note.text = note:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+			note.text:SetPoint("LEFT", show, "RIGHT", 10, 0)
+			note.text:SetPoint("RIGHT", note, "RIGHT", 0, 0)
+			note.text:SetJustifyH("LEFT")
+			note.text:SetTextColor(1, 0.55, 0.3)
+			note.text:SetText(L["Names don't show while Nameplates is off."])
+			note.text.searchSkip = true
+			note:Hide()
+			note.button = show
+			local up = false
+			function note:Refresh()
+				local db = ns.GetDB()
+				local want = db.handlePlates == false and db.namesAlone == false
+				if want == up then return end
+				up = want
+				self:SetShown(want)
+				allNamesBox.height = plain + (want and NOTE_HEIGHT or 0)
+				allNamesBox:SetHeight(allNamesBox.height)
+				allNamesTop:ClearAllPoints()
+				allNamesTop:SetPoint("TOPLEFT", allNamesBox, "TOPLEFT", 0, want and -NOTE_HEIGHT or 0)
+				if folderTabs and allNamesBox:IsShown() then ns.PickPlatesIcon(true) end
+			end
+			show:SetScript("OnClick", function()
+				ns.GetDB().namesAlone = true
+				ns.BumpSettings() -- (the plates at once, not at the open window's once a second look)
+				Refresh()
+			end)
+			note.debugName = "Names held back note"
+			controls[#controls + 1] = note
+			-- (Now too: made with its page on screen, nothing refreshes it till the icon's picked again.)
+			if ns.GetDB() then note:Refresh() end
+			ns.namesHeldNote = note -- (Tools/offline/namesaloneswitch.lua, /cine debug namesalone)
+		end
 		-- (Found by search, /cine find row:name:AllNames: the Names icon opens.)
 		allNamesBox.searchAlways = true
 		allNamesBox.openSection = function() Pick(namesTargetSection) end

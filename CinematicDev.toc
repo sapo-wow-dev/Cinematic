@@ -412,6 +412,7 @@ Dev\OffscreenHoldTest.lua
 Dev\DungeonPlatesTest.lua
 Dev\NpcNamesTest.lua
 Dev\NameScaleTest.lua
+Dev\NamesAloneTest.lua
 Dev\FontStepTest.lua
 Dev\NameConsoleTest.lua
 Dev\FarNamesTest.lua

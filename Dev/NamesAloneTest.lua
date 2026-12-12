@@ -1,0 +1,315 @@
+-- /cine debug namesalone: names with the Nameplates page off (Effects.lua
+-- ns.NamesAlone, fix card Tools/audits/2026-12-12-names-without-nameplates.md,
+-- ledger Tools/tests/names-without-nameplates.md). Open world, two or more
+-- mobs in view. Two actions: target a mob, later attack it. Steps:
+--   1 line     the Names page with names held back (a player from before): its
+--              line and Show names button up, clear of the rest; pressed, the
+--              page still up, the line gone, the plates held for names; shots
+--   2 ownoff   your own enemy plates off, CineMode on: waits for you to target
+--              a mob. Its name shows, its bar doesn't, the other plates show
+--              neither; shots
+--   3 ownon    your own enemy plates on: name and bar both; shot
+--   4 fight    your own off again, then you attack it: in the fight its name
+--              still shows, and no plate shows a bar; shot
+--   5 over     the fight over, CineMode off: the game's enemy plates setting
+--              is off again, names no longer on their own; shot
+-- Everything changed is put back at the end. Into CinematicDB.namesAloneTestLog.
+-- Dev copy only.
+local _, ns = ...
+
+-- Your own game settings the bars go by, set for the run (yours back after).
+local ENEMIES = "nameplateShowEnemies"
+local OWN = { ENEMIES, "nameplateShowAll" }
+
+local function Known(value)
+	return not (issecretvalue and issecretvalue(value))
+end
+local function Value(cvar)
+	local ok, v = pcall(GetCVar, cvar)
+	return ok and v ~= nil and tostring(v) or nil
+end
+-- Your own value: while CineMode holds a setting, the one saved to come back.
+local function Own(cvar)
+	local saved = ns.db.savedCVars[cvar]
+	if saved ~= nil then return tostring(saved) end
+	return Value(cvar)
+end
+local function SetOwn(cvar, value)
+	if ns.db.savedCVars[cvar] ~= nil then ns.db.savedCVars[cvar] = value else pcall(SetCVar, cvar, value) end
+end
+
+-- A region's alpha as drawn (its parents' too), or nil unread.
+local function Drawn(region)
+	if not (region and region.GetAlpha) then return nil end
+	local ok, alpha
+	if region.GetEffectiveAlpha then ok, alpha = pcall(region.GetEffectiveAlpha, region) end
+	if not ok then
+		local okOwn, own = pcall(region.GetAlpha, region)
+		local up = region.GetParent and Drawn(region:GetParent())
+		ok = okOwn and Known(own) and up ~= nil
+		alpha = ok and own * up or nil
+	end
+	if not ok or not Known(alpha) then return nil end
+	local okShown, shown = pcall(region.IsVisible, region)
+	if okShown and Known(shown) and not shown then return 0 end
+	return alpha
+end
+-- The plate's health bar and name as drawn (Name Style's text in the name's place).
+local function PlateParts(plate)
+	local frame = plate and plate.UnitFrame
+	if not frame then return nil, nil end
+	local bar = frame.healthBar or frame.HealthBar or (frame.HealthBarsContainer and frame.HealthBarsContainer.healthBar)
+	local name = Drawn(frame.name)
+	local ours = ns.PlateNameText and ns.PlateNameText(plate)
+	local oursAlpha = ours and Drawn(ours)
+	if oursAlpha and (not name or oursAlpha > name) then name = oursAlpha end
+	return Drawn(bar), name
+end
+local function TargetPlate()
+	local ok, plate = pcall(C_NamePlate.GetNamePlateForUnit, "target")
+	return ok and plate or nil
+end
+local function Text(value) return value and ("%.2f"):format(value) or "?" end
+
+-- The target's parts logged, and the most any other plate shows.
+local function Read(r, label)
+	local target = TargetPlate()
+	local bar, name = PlateParts(target)
+	local otherBar, otherName, others, unread = 0, 0, 0, 0
+	for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+		if plate ~= target then
+			local b, n = PlateParts(plate)
+			others = others + 1
+			if b == nil or n == nil then unread = unread + 1 end
+			otherBar, otherName = math.max(otherBar, b or 0), math.max(otherName, n or 0)
+		end
+	end
+	r:Log(("%s: target plate %s, bar %s, name %s; %d others, most bar %s, most name %s, %d unread"):format(label,
+		target and "up" or "NONE", Text(bar), Text(name), others, Text(otherBar), Text(otherName), unread))
+	r:Log(("  alone %s, NamesAlone %s, CineMode %s, %s=%s (yours %s), fight %s"):format(tostring(ns.plates.alone),
+		tostring(ns.NamesAlone()), tostring(ns.lastCinematic), ENEMIES, tostring(Value(ENEMIES)), tostring(Own(ENEMIES)),
+		tostring(InCombatLockdown())))
+	return { plate = target, bar = bar, name = name, others = others, otherBar = otherBar, otherName = otherName }
+end
+local function NameText(plate)
+	return plate and (ns.PlateNameText and ns.PlateNameText(plate) or plate.UnitFrame and plate.UnitFrame.name) or nil
+end
+
+-- CineMode on or off, settled; false (and a FAIL) if it never gets there.
+local function Cine(r, want)
+	if (ns.IsCineModeOn() and true or false) ~= want then _G.Cinematic_ToggleCineMode() end
+	for _ = 1, 16 do
+		if (ns.lastCinematic and true or false) == want then
+			r:Sleep(2.5) -- (the fade, and the plates coming in)
+			return true
+		end
+		r:Sleep(0.5)
+	end
+	r:Fail(("CineMode never came %s (%s)"):format(want and "on" or "off", tostring(ns.cineOffWhy)))
+	return false
+end
+-- Your own plate settings, changed with CineMode off, as a player would.
+local function OwnPlates(r, value)
+	if InCombatLockdown() then
+		r:WaitFor("Paused till the fight ends.", { check = function() return not InCombatLockdown() end, handsOff = true })
+	end
+	if not Cine(r, false) then return false end
+	r:Set("namesAlone", true) -- (step 1 failing, or run alone: names let go)
+	SetOwn(ENEMIES, value)
+	SetOwn("nameplateShowAll", "1")
+	r:Sleep(0.5)
+	r:Log(("your own enemy plates set %s: reads %s"):format(value, tostring(Value(ENEMIES))))
+	return Cine(r, true)
+end
+local function Mob()
+	return UnitExists("target") and ns.Flag(UnitCanAttack("player", "target")) and not ns.Flag(UnitIsDeadOrGhost("target"))
+		and not ns.Flag(UnitIsPlayer("target"))
+end
+local function AskTarget(r)
+	if Mob() and TargetPlate() then return end
+	r:WaitFor("TARGET a mob you can attack, close by, with another mob in view. Don't attack it yet.",
+		{ check = function() return Mob() and TargetPlate() ~= nil end })
+	r:Prompt("Hands off: keep the target", nil, nil, nil, true)
+	r:Sleep(2)
+end
+-- Why the target's name shows or not: its mob in sight (a name shown alone
+-- hides while its plate is dimmed, PlateParts.lua's sight), its row, its levels.
+local function Why(r, label)
+	local plate = TargetPlate()
+	if not plate then return r:Log(("  %s: no plate"):format(label)) end
+	local okSight, sight = pcall(ns.DescribePlateSight, plate)
+	local okKept, kept = pcall(ns.DescribePlateNameKept, plate.namePlateUnitToken or "target", plate)
+	r:Log(("  %s: sight: %s"):format(label, okSight and tostring(sight) or "unread"))
+	r:Log(("  %s: kept: %s"):format(label, okKept and tostring(kept) or "unread"))
+end
+-- Whether the game draws the target's plate as out of sight (true), or not.
+local function OutOfSight()
+	local plate = TargetPlate()
+	local ok, alpha = pcall(function() return plate:GetAlpha() end)
+	return ok and Known(alpha) and type(alpha) == "number" and alpha < 0.99 or false
+end
+
+-- The settings window closing while the step looks at it: when, and what
+-- closed it (run q4ea1: gone from the shot after the press, nothing said why).
+local watch = { on = false }
+local function WatchWindow(panel)
+	watch.on, watch.closed = true, nil
+	if watch.hooked then return end
+	watch.hooked = true
+	panel:HookScript("OnHide", function()
+		if watch.on and not watch.closed then watch.closed = debugstack(2, 12, 0) or "no stack" end
+	end)
+end
+local function SayWindow(r, label, panel)
+	r:Log(("%s: window %s, ours open %s, CineMode %s, alone %s, NamesAlone %s, held %s, moving %s"):format(label,
+		tostring(ns.Flag(panel:IsShown())), tostring(ns.SettingsWindowOpen()), tostring(ns.lastCinematic),
+		tostring(ns.plates.alone), tostring(ns.NamesAlone()), tostring(ns.db.savedCVars[ENEMIES]), tostring(ns.playerMoving)))
+	if watch.closed then
+		r:Log("  closed by: " .. watch.closed:gsub("%s*\n%s*", " < "))
+		watch.closed = nil
+	end
+end
+
+ns.TestKit.Define({
+	name = "namesalone",
+	key = "namesAloneTest",
+	title = "Names with Nameplates off",
+	about = "the Nameplates page off, Names on: your target's name shows in CineMode, no bars you have off",
+	needs = "Open world, out of a fight, two or more mobs you can attack in view",
+	settings = { "handlePlates", "handleNames", "nameAlwaysYourTarget", "nameAlwaysAllNames", "frameRules",
+		"stayInCombat", "namesAlone" },
+	cvars = { ENEMIES, "nameplateShowAll", "UnitNameHostleNPC", "UnitNameFocused" },
+	files = { "Effects.lua", "Migrations.lua", "Options.lua" },
+	cineMode = true, -- (it turns CineMode on and off itself)
+	gamepad = false,
+	setup = function(r)
+		if InCombatLockdown() then return r:Abort("in a fight: out of one first") end
+		if ns.Flag(IsInInstance()) then return r:Abort("in an instance: the open world, please") end
+		r:Keep("cine", ns.IsCineModeOn() and true or false)
+		for _, cvar in ipairs(OWN) do r:Keep("cvar_" .. cvar, Own(cvar) or "<nil>") end
+		r:Set("handlePlates", false)
+		r:Set("handleNames", true)
+		r:Set("namesAlone", true) -- (as turning the Names page on makes it)
+		r:Set("nameAlwaysAllNames", true)
+		r:Set("nameAlwaysYourTarget", true)
+		r:Set("stayInCombat", true)
+		r:Set("frameRules", {}) -- (your own rules out of the way for the run)
+	end,
+	putBack = function(extra)
+		if InCombatLockdown() then return "in a fight: your enemy plates setting left as it is" end
+		for _, cvar in ipairs(OWN) do
+			local was = extra["cvar_" .. cvar]
+			if was and was ~= "<nil>" then SetOwn(cvar, was) end
+		end
+		if extra.cine ~= nil and (ns.IsCineModeOn() and true or false) ~= extra.cine then _G.Cinematic_ToggleCineMode() end
+		return ("your %s %s, CineMode %s"):format(ENEMIES, tostring(extra["cvar_" .. ENEMIES]), tostring(extra.cine))
+	end,
+	steps = {
+		{ key = "line", title = "the Names page's line while names are held back", handsOff = true,
+			proven = "runs q4ea1 (its place) and qa929 (the press)", run = function(r)
+			r:Prompt("Hands off: stand still, the Names page opens by itself", nil, nil, nil, true)
+			if not Cine(r, true) then return end
+			r:WaitFor(nil, { handsOff = true, check = function() return not ns.playerMoving end })
+			r:Set("namesAlone", false)
+			ns.BumpSettings()
+			r:Sleep(1.5)
+			ns.OpenOptions("Nameplate Names")
+			if ns.RefreshOptions then ns.RefreshOptions() end
+			r:Sleep(1)
+			local note, panel = ns.namesHeldNote, SettingsPanel
+			if not (note and panel and panel:IsShown()) then return r:Fail("the Names page never showed") end
+			WatchWindow(panel)
+			r:Verdict(note:IsVisible() and not ns.plates.alone, "held back: the line shows, names not on their own")
+			if not r:Proven("the line's place on the page (run q4ea1)") then
+				for what, part in pairs({ button = note.button, words = note.text }) do
+					local hits = r:Overlaps(part, panel, { note.button, note.text })
+					r:Verdict(#hits == 0, "nothing over its " .. what .. (#hits > 0 and (": " .. table.concat(hits, ", ")) or ""))
+				end
+				r:Verdict(not note.text:IsTruncated(), "its words aren't cut")
+				r:Shot("Names page, names held back", { behind = panel })
+			end
+			SayWindow(r, "before the press", panel)
+			note.button:Click()
+			local took
+			for i = 1, 6 do
+				r:Sleep(0.5)
+				SayWindow(r, ("%.1f s after the press"):format(i / 2), panel)
+				if ns.plates.alone and ns.db.savedCVars[ENEMIES] ~= nil then took = took or i / 2 end
+			end
+			-- (The window up too: closed, the line is "gone" whatever the press did.)
+			r:Verdict(panel:IsShown() and note:GetParent():IsVisible(), "the Names page still open after the press")
+			r:Verdict(ns.db.namesAlone == true and not note:IsShown(), "Show names: let go, the line gone")
+			r:Verdict(took ~= nil, "names on their own after it, plates held " .. (took and ("(%.1f s)"):format(took) or "(never in 3 s)"))
+			r:Shot("Names page after Show names", { behind = panel })
+			SayWindow(r, "after the shot", panel)
+			watch.on = false
+			ns.TestKit.CloseSettings()
+		end },
+		{ key = "ownoff", title = "your own enemy plates off",
+			proven = "run qa929: the name up, no bars, read and in the shots", run = function(r)
+			if not OwnPlates(r, "0") then return end
+			if not r:Verdict(ns.NamesAlone() and ns.plates.alone, "names on their own") then return end
+			AskTarget(r)
+			-- (A mob behind a hill: its name hides there by design, run q4ea1's
+			-- read. Up to 12 s for one in sight, its name then given its fade.)
+			local s = Read(r, "own off")
+			Why(r, "own off")
+			if not (s.name and s.name > 0.8) then
+				r:Prompt("Hands off: waiting for the mob to come into plain view", nil, nil, nil, true)
+				for i = 1, 24 do
+					r:Sleep(0.5)
+					s = Read(r, ("own off, %.1f s on"):format(i / 2))
+					if s.name and s.name > 0.8 then break end
+				end
+				Why(r, "own off, at the end")
+			end
+			if not (s.name and s.name > 0.8) and OutOfSight() then
+				r:Skip("the mob never came into sight: its name hides behind walls and hills")
+			else
+				r:Verdict(s.plate ~= nil and s.name ~= nil and s.name > 0.8, "the target's name shows")
+			end
+			r:Verdict(s.bar ~= nil and s.bar < 0.05, "its bar doesn't")
+			if s.others == 0 then r:Skip("no other plate in view: the others not checked")
+			else r:Verdict(s.otherBar < 0.05 and s.otherName < 0.05, "no other plate shows a bar or a name") end
+			r:Shot("own plates off: the name alone over your target")
+			r:Shot("the same, the name on a panel", { behind = NameText(s.plate) })
+		end },
+		{ key = "ownon", title = "your own enemy plates on",
+			proven = "run q4ea1: name and bar both, read and in the shot", run = function(r)
+			if not OwnPlates(r, "1") then return end
+			AskTarget(r)
+			local s = Read(r, "own on")
+			r:Verdict(s.name ~= nil and s.name > 0.8 and s.bar ~= nil and s.bar > 0.8, "the target's name and bar both show")
+			r:Shot("own plates on: the name and the bar")
+		end },
+		{ key = "fight", title = "a fight, your own enemy plates off",
+			proven = "run q4ea1: the name up, no bar, read and in the shot", run = function(r)
+			if not OwnPlates(r, "0") then return end
+			AskTarget(r)
+			Read(r, "before the fight")
+			r:WaitFor("ATTACK your target. Keep it alive a few seconds.", { check = function() return InCombatLockdown() end })
+			r:Prompt("Fight on: reading its name", nil, nil, nil, true)
+			r:Sleep(0.3)
+			Read(r, "0.3 s in")
+			r:Sleep(1.5)
+			local s = Read(r, "1.8 s in")
+			if not (InCombatLockdown() and Mob()) then return r:Skip("the mob died first: nothing to read") end
+			r:Verdict(s.name ~= nil and s.name > 0.8, "in the fight the target's name shows")
+			r:Verdict(s.bar ~= nil and s.bar < 0.05 and s.otherBar < 0.05, "no plate shows a bar")
+			r:Shot("in the fight: the name alone")
+		end },
+		{ key = "over", title = "the fight over, CineMode off",
+			proven = "run q4ea1: the enemy plates setting back, nothing held", run = function(r)
+			if InCombatLockdown() then
+				r:WaitFor("Finish the fight.", { check = function() return not InCombatLockdown() end })
+			end
+			r:Sleep(1.5)
+			if not Cine(r, false) then return end
+			Read(r, "CineMode off")
+			r:Verdict(Value(ENEMIES) == "0" and ns.db.savedCVars[ENEMIES] == nil,
+				("the game's enemy plates off again, nothing held (%s)"):format(tostring(Value(ENEMIES))))
+			r:Verdict(not ns.plates.alone, "names no longer on their own")
+			r:Shot("CineMode off: the game's own")
+		end },
+	},
+})

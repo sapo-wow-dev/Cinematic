@@ -10,7 +10,7 @@
 -- The rule: held only where our names over heads are drawn (PlateParts styles
 -- them on ns.NameStyleOn: Enable Style on, Style loaded, Name Style (its
 -- default when unset) and the Names switch; 2026-12-06 to 12-10 without
--- Style's), every plate on,
+-- Style's), every plate on (by the Nameplates page, or for names on their own),
 -- Forever, the test not holding it off. A page switch off gates all.
 
 local client = arg and arg[1] or "forever"
@@ -78,5 +78,9 @@ Matrix.Run({
 		-- Enable Style on and Style loaded, as before 2026-12-06.)
 		{ "client=forever cine=on plates=on styleGeneral=on module=loaded nameStyle=on testOff=no", "held=true min=1" },
 		{ "client=forever cine=on plates=on styleGeneral=on module=loaded nameStyle=unset testOff=no", "held=true min=1" },
+		-- (The Nameplates page off too since 2026-12-12: names show on their own
+		-- there, ns.NamesAlone; fix card Tools/audits/2026-12-12-names-without-nameplates.md.)
+		{ "client=forever cine=on plates=off styleGeneral=on module=loaded nameStyle=on testOff=no", "held=true min=1" },
+		{ "client=forever cine=on plates=off styleGeneral=on module=loaded nameStyle=unset testOff=no", "held=true min=1" },
 	},
 })

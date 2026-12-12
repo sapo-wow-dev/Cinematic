@@ -14,8 +14,10 @@
 -- gamepad UI on), cine (CineMode on), only=<words> (pages whose name has them),
 -- on=<key> (a saved setting turned on, a page's switch: on=cameraModes draws
 -- Camera's General with its cameras, not its "is off" card; more than one:
--- on=a,on=b), card=<id> (that card picked on Card Vision's tabs: card=sleepBag,
--- whose Style tab has rows of its own).
+-- on=a,on=b), off=<key> (one turned off, the same way: off=handlePlates,
+-- off=namesAlone draws the Names page's line for names held back), card=<id>
+-- (that card picked on Card Vision's tabs: card=sleepBag, whose Style tab has
+-- rows of its own).
 --
 -- The window: SettingsPanel's frame from the game's own export (Forever,
 -- Blizzard_SettingsPanel.xml): 920 x 724; its CategoryList 199 wide at 18,-76
@@ -27,7 +29,7 @@ local ToJson = dofile("Tools/style-lab/json.lua")
 local client, outPath, stateArg = ...
 client, outPath = client or "forever", outPath or "Tools/style-lab/out/menu.json"
 
-local state = { lang = nil, gamepad = false, cine = false, only = nil, on = {} }
+local state = { lang = nil, gamepad = false, cine = false, only = nil, on = {}, off = {} }
 for part in tostring(stateArg or ""):gmatch("[^,]+") do
 	local key, value = part:match("^%s*(%w+)%s*=%s*(.-)%s*$")
 	key = key or part:match("^%s*(%w+)%s*$")
@@ -37,6 +39,7 @@ for part in tostring(stateArg or ""):gmatch("[^,]+") do
 	elseif key == "only" then state.only = value and value:lower()
 	elseif key == "card" then state.card = value
 	elseif key == "on" and value then state.on[#state.on + 1] = value
+	elseif key == "off" and value then state.off[#state.off + 1] = value
 	end
 end
 
@@ -786,6 +789,9 @@ end
 for _, key in ipairs(state.on) do
 	if ns.db then ns.db[key] = true end
 end
+for _, key in ipairs(state.off) do
+	if ns.db then ns.db[key] = false end
+end
 if state.card and ns.CardsLink then -- (a "Card Vision" link's own click picks its card)
 	local holder = ns.CardsLink(UIParent, "", state.card)
 	for _, child in ipairs({ holder:GetChildren() }) do
@@ -822,6 +828,8 @@ for index, page in ipairs(pages) do
 			-- page of its own there.)
 			for _, part in ipairs(page.canvas.hubTabs or {}) do
 				if part.name and part.name ~= page.key and ns.ShowHubPage and #entry.states < MAX_STATES then
+					-- (off=<key>'s again: the page's own switch was turned on to draw it.)
+					for _, key in ipairs(state.off) do ns.db[key] = false end
 					pcall(ns.ShowHubPage, part.name)
 					Flush(panel, SETTLE)
 					if page.canvas:IsVisible() then

@@ -184,7 +184,11 @@ do
 		nameTab[key] = TAB .. "NamesPlayers"
 	end
 	-- Whether a Nameplates row's tab (row: a plates row's key) is off.
+	-- (Names on their own, the Nameplates page off (ns.plates.alone): every
+	-- plates row's is, so each plate's bar is the game's. Not Raid marker's:
+	-- that row is on a Names tab.)
 	function ns.PlateTabOff(row)
+		if ns.plates.alone and row ~= "PartMarker" then return true end
 		local tab = plateTab[row]
 		return tab ~= nil and ns.db[tab] == false
 	end
@@ -202,8 +206,9 @@ end
 -- Whether CineMode keeps every nameplate switched on (see FORCED_PLATE_CVARS),
 -- leaving what shows to the plates' fades: everywhere but dungeons and raids,
 -- where the game locks friendly plates away from addons.
+-- (With the Nameplates page off too, for the Names page's sake: ns.NamesAlone.)
 function ns.PlatesForcedHere(cinematic)
-	return cinematic and ns.db.handlePlates and ns.PlateSuffix() ~= "Instances" or false
+	return cinematic and (ns.db.handlePlates or ns.NamesAlone()) and ns.PlateSuffix() ~= "Instances" or false
 end
 -- In dungeons and raids: the enemy ones alone (ns.plates.ENEMY_CVARS). The
 -- game locks only friendly plates there; enemy ones fade as anywhere.
@@ -445,6 +450,35 @@ local function NameRowTicked(group)
 		end
 	end
 	return false
+end
+
+-- Names on their own (2026-12-12): the Nameplates page off, the Names page on
+-- with a row that shows names on plates. CineMode keeps the plates on for
+-- them, away from dungeons and raids, and each plate's bar shows only where
+-- the game's own options show it (every plates row as with its tab off:
+-- ns.PlateTabOff). Before, the Names page read on and drew nothing. Fix card
+-- Tools/audits/2026-12-12-names-without-nameplates.md.
+-- (Asked each tick: a kept answer, worked out again as the settings change.)
+do
+	local Ask = ns.SettingsGate(function()
+		if not ns.db or ns.db.handlePlates or ns.db.namesAlone == false or not ns.PageOn("handleNames") then return false end
+		local anyNames, onPlates = false, false
+		if ns.RuleTest(ns.NameRuleKey("AllNames")) then anyNames = true end
+		for _, prefix in ipairs(NAME_ROW_PREFIXES) do anyNames = anyNames or ns.db[prefix .. "AllNames"] end
+		for _, group in ipairs(ns.NAME_GROUPS) do
+			for i = 1, group.plate and #group.keys or 0 do
+				local key = group.keys[i]
+				if not ns.NameTabOff(key) then
+					if ns.RuleTest(ns.NameRuleKey(key)) then onPlates = true end
+					for _, prefix in ipairs(NAME_ROW_PREFIXES) do onPlates = onPlates or ns.db[prefix .. key] end
+				end
+			end
+		end
+		return anyNames and onPlates
+	end)
+	function ns.NamesAlone()
+		return not ns.db.handlePlates and Ask()
+	end
 end
 
 -- A names row and the game's own option for it go together: anything ticked
@@ -1307,7 +1341,7 @@ local function KeepRaidMarker(frame, alpha, plate)
 		end
 	end
 	local icon, standIn, kept
-	if ns.db and ns.db.handlePlates then
+	if ns.db and (ns.db.handlePlates or ns.plates.alone) then
 		local _
 		icon, _, standIn = GameMarkerIcon(frame)
 		if icon then
@@ -1358,7 +1392,8 @@ end
 -- Forever, a GetRaidTargetIndex more on retail. ns.perfOld.sleepMarker: as before.
 function ns.PlateMarkerKept(plate)
 	local frame = plate and plate.UnitFrame
-	if not (frame and ns.db and ns.db.handlePlates) or (ns.perfOld and ns.perfOld.sleepMarker) then
+	if not (frame and ns.db and (ns.db.handlePlates or ns.plates.alone))
+		or (ns.perfOld and ns.perfOld.sleepMarker) then
 		return false
 	end
 	return GameMarkerIcon(frame) ~= nil and ns.PlateRowWanted("PartMarker") and true or false
@@ -1706,7 +1741,7 @@ ns.PlateRowWanted = UnitRowWanted -- (the Plate parts rows go by the same column
 -- quest mark: see PlateAlphas.
 local function UnitRowActive(row)
 	if row == "QuestMobs" then
-		return ns.QuestMobsShow()
+		return not ns.plates.alone and ns.QuestMobsShow() -- (under the Nameplates page's switch)
 	end
 	if not UnitRowWanted(row) then
 		return false
@@ -3487,7 +3522,7 @@ end
 -- The Mouseover names row's (YourMouseover in the Names groups): the same
 -- watcher, the name alone. (nameLevel: its row's fade, see PlateAlphas.)
 function ns.plates.HoverNameWanted()
-	return ns.db.handlePlates and (nameLevel.YourMouseover or 0) > 0 or false
+	return (ns.db.handlePlates or ns.plates.alone) and (nameLevel.YourMouseover or 0) > 0 or false
 end
 -- How far the Mouseover nameplates row lifts a plate: only while that row is
 -- on (the names row alone tracks the same plate for its name).
@@ -3657,6 +3692,8 @@ end
 -- in fights. (On ns.plates: this file's main chunk is at Lua's 200 locals.
 -- The Enemies in yd fade asks it too: NearKindShown.)
 function ns.plates.KindLevel(kind)
+	-- (Names on their own: up or not as the game's options say, no fade.)
+	if ns.plates.alone then return KeptHere(kind) and 1 or 0 end
 	if platesActive and InCombatLockdown() and not ShownInFights(kind) then
 		return 0
 	end
@@ -3739,7 +3776,8 @@ local function PlateAlpha(unit, plate, besidesHeal)
 	-- parts, the name to start with, are given the level the plate has
 	-- without it, so in CineMode the Names rows still decide the name.
 	-- HealVisionFrames.lua.)
-	if not besidesHeal and ns.HealVisionPlateUnit and ns.HealVisionPlateUnit(unit) then
+	-- (Not with names on their own: the plate's bar is the game's then.)
+	if not besidesHeal and not ns.plates.alone and ns.HealVisionPlateUnit and ns.HealVisionPlateUnit(unit) then
 		if ns.SetHealVisionKeptLevel then ns.SetHealVisionKeptLevel(unit, (PlateAlphas(unit, plate, true))) end
 		return 1
 	end
@@ -4007,7 +4045,7 @@ function ns.RefreshPlate(plate, unit)
 	if not plate then
 		return
 	end
-	if not ns.db.handlePlates then
+	if not (ns.db.handlePlates or ns.plates.alone) then
 		StyleOnly(plate)
 		return
 	end
@@ -4024,7 +4062,7 @@ function ns.RefreshPlateAlpha(plate)
 	if not plate or not ns.Reachable(plate) or not ns.db then
 		return
 	end
-	if not ns.db.handlePlates then
+	if not (ns.db.handlePlates or ns.plates.alone) then
 		StyleOnly(plate)
 		return
 	end
@@ -4663,8 +4701,8 @@ function ns.PlatesReport()
 		Flag(ns.lastCinematic), Flag(platesActive), placeSuffix or "open world",
 		inInstance and tostring(instanceType) or "not in instance", Flag(ns.InGroup and ns.InGroup()),
 		Flag(IsInRaid and IsInRaid()), Flag(InCombatLockdown()), Flag(InPvPFight())))
-	Add(("Nameplates page on=%s, all plates kept on=%s, fade=%s, duel plates=%s (watching %s), heal vision plates=%s")
-		:format(Flag(ns.db.handlePlates), Flag(platesForced), Level(ns.plates.level), Flag(ns.db.duelPlates),
+	Add(("Nameplates page on=%s%s, all plates kept on=%s, fade=%s, duel plates=%s (watching %s), heal vision plates=%s")
+		:format(Flag(ns.db.handlePlates), ns.plates.alone and " (names on their own)" or "", Flag(platesForced), Level(ns.plates.level), Flag(ns.db.duelPlates),
 		Flag(duels.watching), Flag(ns.Setting(ns.HEAL_VISION_TABS.PLATES))))
 	local PREFIXES = { "plateAlways", "plateGroup", "plateCombat", "plateCombatPvP", "plateCinematic", "plateInCities",
 		"plateInInstances", "plateInPvP", "plateInBGs", "plateTargetEnemy", "plateTargetFriendly" }
@@ -5725,8 +5763,9 @@ function ns.plates.FriendWants(suffix)
 	local now = GetTime()
 	if InCombatLockdown() then return wants.shownBody, wants.shownMinions, wants.shownPlayers end
 	-- (And at once as a tab its rows are on flips: Audit 2026-11-25.)
+	-- (And as names come to be on their own, or stop.)
 	local tabs = (ns.PlateTabOff("Friends") and 1 or 0) + (ns.PlateTabOff("YourTarget") and 2 or 0)
-		+ (ns.NameTabOff("Friends") and 4 or 0)
+		+ (ns.NameTabOff("Friends") and 4 or 0) + (ns.plates.alone and 8 or 0)
 	if wants.place ~= suffix or now - wants.at >= 10 or wants.tabs ~= tabs then
 		wants.place, wants.at, wants.tabs = suffix, now, tabs
 		local rows, Wanted = ns.plates.FRIEND_ROWS, ns.plates.FriendRowWanted
@@ -5747,7 +5786,7 @@ function ns.plates.FriendWants(suffix)
 		-- (Emote Vision's Nameplates tab: a stranger's buff names its caster,
 		-- and a guildie, ally or achiever is seen, only through a unit, a
 		-- plate for most.)
-		wants.plateCards = ns.EmoteWantsPlates and ns.EmoteWantsPlates() or false
+		wants.plateCards = not ns.plates.alone and ns.EmoteWantsPlates and ns.EmoteWantsPlates() or false
 	end
 	-- (Your target a friendly player, or a friendly pet, guardian, totem or minion.)
 	local friendTarget = wants.target and Ask(UnitExists, "target") and Ask(UnitIsFriend, "player", "target")
@@ -5759,7 +5798,7 @@ function ns.plates.FriendWants(suffix)
 		or false
 	-- (Heal Vision's Nameplates tick: every friendly player's plate in full,
 	-- faded by their health. Where Heal Vision's row says: HealVisionFrames.lua's PlatesOn.)
-	local healVision = ns.HealVisionPlatesOn and ns.HealVisionPlatesOn() or false
+	local healVision = not ns.plates.alone and ns.HealVisionPlatesOn and ns.HealVisionPlatesOn() or false
 	wants.shownBody = wants.shownBody or healVision
 	wants.shownMinions = wants.shownMinions or healVision
 	-- (Your group's rows only while you're in one; their bars need the plates.)
@@ -5827,7 +5866,7 @@ ns.NO_OFFSCREEN_PLATE_CVARS = ns.CVarSet("Offscreen plates off", "no longer used
 -- (noplate) only means too far: a target behind you keeps its plate.
 -- (Emote Vision's want: FriendWants', gone over every 10 s, out of fights.)
 function ns.plates.OffscreenWhy(cinematic)
-	if not cinematic then return nil end
+	if not cinematic or ns.plates.alone then return nil end -- (the Nameplates page off: yours)
 	local allow = ns.db.plateOffscreen
 	if allow == "always" then return "Allow offscreen nameplates: Always" end
 	if allow ~= "auto" or not ns.PlatesForcedHere(cinematic) then return nil end
@@ -6002,6 +6041,14 @@ end
 -- again. Tried each tick until done (settings can't change in a fight).
 local platesReleased = false
 local function ReleasePlates()
+	-- (Names on their own let go: they fade in again next time, the passes
+	-- that would fade them down not run with the Nameplates page off.)
+	if ns.plates.alone then
+		ns.plates.alone = false
+		for key in pairs(nameLevel) do nameLevel[key] = 0 end
+		ns.plateGuildLevel = 0
+		if ns.RefreshPlateGuilds then ns.RefreshPlateGuilds() end
+	end
 	ns.ApplyCVarSet(ns.OFFSCREEN_PLATE_CVARS, false)
 	ns.ApplyCVarSet(ns.NO_OFFSCREEN_PLATE_CVARS, false)
 	platesActive = false
@@ -6259,8 +6306,25 @@ function ns.plates.RefreshFading()
 end
 ns.plates.RefreshFading = ns.Profiled("Plates fading refresh", ns.plates.RefreshFading)
 
+-- Whether names are on their own here now (ns.NamesAlone): in CineMode, away
+-- from dungeons and raids; and on through a fight it ended in (CineMode off,
+-- the Names page or its last row off), till the plates kept on can be let go
+-- (their settings can't change in one, and let go of first, every plate you
+-- have off would show whole).
+function ns.plates.AloneNow(cinematic)
+	if ns.db.handlePlates then return false end
+	if ns.plates.alone and FORCED_PLATE_CVARS.active and InCombatLockdown() then return true end
+	return cinematic and ns.NamesAlone() and ns.PlateSuffix() ~= "Instances" or false
+end
+
 function ns.UpdatePlates(cinematic, elapsed)
-	if not ns.db.handlePlates then
+	local alone = ns.plates.AloneNow(cinematic)
+	if alone ~= (ns.plates.alone or false) and (alone or ns.db.handlePlates) then
+		ns.plates.alone = alone
+		ns.plates.seen.at = nil -- (the next pass runs in full)
+	end
+	if not (ns.db.handlePlates or alone) then
+		if ns.plates.alone then platesReleased = false end
 		if not platesReleased then
 			ReleasePlates()
 		end
@@ -6546,7 +6610,8 @@ function ns.UpdatePlates(cinematic, elapsed)
 	local rolling = ns.plates.RollStep()
 	platesWereFiltered = filtered
 	local setupChanged = changed -- (before the parts: their fades step in ns.plates.FadeStep too)
-	if ns.UpdatePlateParts(platesActive, elapsed, cinematic) then changed = true end
+	-- (Names on their own: the parts are the game's, as out of CineMode.)
+	if ns.UpdatePlateParts(platesActive and not alone, elapsed, cinematic) then changed = true end
 	UpdatePlateClicks()
 
 	if hide and not keep and ns.plates.level == 0 and not ns.plates.off and not InCombatLockdown() then
@@ -6586,7 +6651,7 @@ function ns.plates.FadeStep(cinematic, elapsed)
 	end
 	wipe(ns.plates.fading)
 	local rolling = ns.plates.RollStep()
-	local parts = ns.UpdatePlateParts(platesActive, elapsed, cinematic)
+	local parts = ns.UpdatePlateParts(platesActive and not ns.plates.alone, elapsed, cinematic)
 	UpdatePlateClicks()
 	local still = not fadeMoved and not parts and next(leavingTargets) == nil
 	ns.plates.quiet = still and not rolling

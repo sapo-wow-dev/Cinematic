@@ -1018,6 +1018,10 @@ DEFAULTS.handlePlates = true -- the Nameplates page's master switch (off: the ga
 DEFAULTS.handlePlateStyle = false -- (the Nameplates style icon's: its Default look; off, Smart and Cast Bars too; off to start, the game's look: StylePages.lua's STYLE_GAME_OFF)
 DEFAULTS.plateMarks = true -- (Smart's rows, marks and their colors: under handlePlateStyle, 2026-11-17)
 DEFAULTS.handleNames = true -- (the Names icon's Show: CineMode's names over heads, apart from the plates, 2026-11-17)
+-- (Names show on plates with the Nameplates page off too: Effects.lua's
+-- ns.NamesAlone, 2026-12-12. False: set up that way from before, when they
+-- didn't (Migrations.lua); turning the Names page on makes it true.)
+DEFAULTS.namesAlone = true
 DEFAULTS.targetArrowShow = true
 -- "arrow", "chevron", "diamond" (over the plate), "glow" (behind its bar),
 -- "brackets", "carets", "corners" (round it), "underline" or "none"

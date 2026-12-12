@@ -232,8 +232,10 @@ function ns.ExportProfile(name, longForm)
 		-- ns.CardsOnForImport. 20261211: New zone on too, the same way.
 		-- 20261212: Roll Vision's Popup location Right: one from before left it
 		-- out as Under, ns.RollPlaceOld. 20261213: the chat camera's two scenes
-		-- on: one from before left them out as off, ns.ChatScenesOffForImport.)
-		defaultsSince = 20261213,
+		-- on: one from before left them out as off, ns.ChatScenesOffForImport.
+		-- 20261214: names show with the Nameplates page off: one from before
+		-- with Nameplates off had none, ns.NamesAloneOffForImport.)
+		defaultsSince = 20261214,
 	}
 	-- (A theme of yours is the account's, not the profile's: it goes along as
 	-- a theme's own share text, added to theirs on import. Older versions skip it.)
@@ -324,6 +326,10 @@ function ns.ReadSharedProfile(text)
 	-- (And the chat camera's scenes, on since 20261213: one from before left them out as off.)
 	if (tonumber(data.defaultsSince) or 0) < 20261213 and ns.ChatScenesOffForImport then
 		ns.ChatScenesOffForImport(data.settings)
+	end
+	-- (And names with the Nameplates page off, since 20261214: one from before had none. Migrations.lua.)
+	if (tonumber(data.defaultsSince) or 0) < 20261214 and ns.NamesAloneOffForImport then
+		ns.NamesAloneOffForImport(data.settings)
 	end
 	for key, value in pairs(data.settings) do
 		if ns.KnownProfileSetting(key, value) then

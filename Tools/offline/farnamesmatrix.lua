@@ -81,5 +81,8 @@ Matrix.Run({
 	pins = {
 		{ "", "min=1 max=1 maxDist=10 minDist=10 held=false" },
 		{ "client=forever cine=on style=on plates=on place=outside fight=no", "min=1 max=1 maxDist=10 minDist=10 held=true" },
+		-- (The Nameplates page off too since 2026-12-12: names show on their own
+		-- there, ns.NamesAlone; fix card Tools/audits/2026-12-12-names-without-nameplates.md.)
+		{ "client=forever cine=on style=on plates=off place=outside fight=no", "min=1 max=1 maxDist=10 minDist=10 held=true" },
 	},
 })
