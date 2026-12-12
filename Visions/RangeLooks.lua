@@ -297,13 +297,15 @@ local STYLE = {
 	-- tracer, bolt, lightning, DrawBeam / DrawLightning). Speed: seconds to
 	-- fly the screen's height, so one speed however near you click (the user
 	-- 2026-12-12: "should be one constant fast rate"; it was seconds to reach
-	-- you, a near click crawled); Tail: its length, a share of the way.)
-	Click = { nil, { Speed = 0.35, Tail = 0.35, Size = 1, InR = 0.43, InG = 0.82, InB = 0.47 } },
+	-- you, a near click crawled); Tail: its length, a share of the way.
+	-- InR / InG / InB: its In range color, a cool blue since 2026-12-12 (the
+	-- user), a green before: Migrations.lua clears a saved one.)
+	Click = { nil, { Speed = 0.35, Tail = 0.35, Size = 1, InR = 0.36, InG = 0.72, InB = 1 } },
 	-- (Click ring, its own style since 2026-12-03, the user: "didnt we
 	-- separate?" It took the line's color, size and speed. Length: seconds it
 	-- shows, half the line's speed as it was; it grows as it fades. Starts as
 	-- the line's: Migrations.lua copies a saved line style once.)
-	ClickRing = { nil, { Size = 1, Length = 0.175, InR = 0.43, InG = 0.82, InB = 0.47 } },
+	ClickRing = { nil, { Size = 1, Length = 0.175, InR = 0.36, InG = 0.72, InB = 1 } },
 	Breathe = { false, { Far = 1.5, Speed = 0 } }, -- (Speed: yards a second, 0 the game's own zoom speed)
 	-- (Self highlight: the game's Self Highlight parts, as its own dropdown
 	-- picks them. Circle: the ring on the ground, an arrow on it pointing

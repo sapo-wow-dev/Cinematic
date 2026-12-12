@@ -118,3 +118,13 @@ click it was reading, times 0.35 s: 8 of 9 landed in the very frame due. The
 ninth (Lightning, 0.08) was first seen already landed. Now the step waits for
 the first line to be free and follows only its own click; the dry run throws other clicks
 in. Settled, no rerun: the flight is the same code for all three shapes.
+
+## Click's in range color: a cool blue (offline only, 2026-12-12)
+
+The user: "when in range can the default click colors be more like a cool
+blue?" The line's and the ring's In range color start at 0.36, 0.72, 1 (a
+green, 0.43, 0.82, 0.47, before). The saved green is cleared once
+(ns.RangeClickInBlue), a picked color stays. Offline: rangeplaces.lua (the
+clearing, the new default blue), rangelooks.lua (in range draws the default,
+out of range doesn't), drawn old beside new. No run: q8f62 proved an in range
+click draws in its In range setting; only that setting's number changed.

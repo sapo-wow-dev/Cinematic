@@ -6793,6 +6793,39 @@ STEPS[#STEPS + 1] = function()
 	ns.db.rangeTrailMostV1 = true
 end
 
+-- Click's In range color, the line's and the ring's, starts as a cool blue
+-- since 2026-12-12 (the user: "more like a cool blue"), a green before. As the
+-- trail's 1 above: the old default sits in the saved settings, so that exact
+-- green is cleared and the new default fills it; a color picked stays. In the
+-- settings and the saved profile copies. Once.
+-- (db: the saved settings; Tools/offline/rangeplaces.lua hands in pretend ones.)
+function ns.RangeClickInBlue(db)
+	local function Was(value, old) return type(value) == "number" and math.abs(value - old) < 0.001 end
+	local function Move(store)
+		if type(store) ~= "table" then return end
+		for _, id in ipairs({ "rangeLookClick", "rangeLookClickRing" }) do
+			if Was(store[id .. "InR"], 0.43) and Was(store[id .. "InG"], 0.82) and Was(store[id .. "InB"], 0.47) then
+				store[id .. "InR"], store[id .. "InG"], store[id .. "InB"] = nil, nil, nil
+			end
+		end
+	end
+	Move(db)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for _, saved in pairs(type(list) == "table" and list or {}) do
+			Move(saved)
+			if type(saved) == "table" then Move(saved.settings) end
+		end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.rangeClickInBlueV1 then return end
+	if not ns.newInstall then
+		if not ns.ModuleLoaded("visions") then return end -- (as the trail's above)
+		ns.RangeClickInBlue(ns.db)
+	end
+	ns.db.rangeClickInBlueV1 = true
+end
+
 -- Range Hint Style's Shape and Line gone (2026-12-05, the user: the mark is
 -- the spell's icon now, Under you's Mark gone): a Shape of None ("Just the
 -- words") switches the Mark part off, so it stays words only; both keys

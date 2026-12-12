@@ -908,7 +908,7 @@ do
 	Run(0.1)
 	local outR, outG, outB = ringC[1], ringC[2], ringC[3]
 	local outDot = dotC[1]
-	Check(outR and math.abs(outR - 0.43) > 0.05, ("clicked out of range: the ring in its out of range color (%s)"):format(tostring(outR)))
+	Check(outR and math.abs(outR - ns.DEFAULTS.rangeLookClickRingInR) > 0.05, ("clicked out of range: the ring in its out of range color (%s)"):format(tostring(outR)))
 	Target(false)
 	Run(0.1)
 	Check(RL.ClickState() ~= nil and A(F.clickRing) > 0, "the target cleared: the ring still fading")
@@ -928,7 +928,7 @@ do
 	local inR = ringC[1]
 	Target(false)
 	Run(0.1)
-	Check(inR and math.abs(inR - 0.43) < 0.01 and ringC[1] == inR,
+	Check(inR and math.abs(inR - ns.DEFAULTS.rangeLookClickRingInR) < 0.01 and ringC[1] == inR,
 		("in range, then cleared: the In range color kept (%s to %s)"):format(tostring(inR), tostring(ringC[1])))
 	Run(1.5)
 	ns.db.rangeLookClickRing, ns.db.rangeLookClickRingLength = nil, nil
@@ -1046,7 +1046,8 @@ do
 	local COLOR = {}
 	local keptColor = F.clickRing.SetVertexColor
 	F.clickRing.SetVertexColor = function(_, r2, g2, b2) COLOR[1], COLOR[2], COLOR[3] = r2, g2, b2 end
-	local function InColor() return COLOR[1] and math.abs(COLOR[1] - 0.43) < 0.01 and math.abs(COLOR[2] - 0.82) < 0.01 end
+	local function InColor() return COLOR[1] and math.abs(COLOR[1] - ns.DEFAULTS.rangeLookClickRingInR) < 0.01
+		and math.abs(COLOR[3] - ns.DEFAULTS.rangeLookClickRingInB) < 0.01 end
 	ns.db.rangeLookClick, ns.db.rangeLookClickRing, ns.db.rangeLookClickRingLength = "ring", nil, 1
 	local keptWhen, keptYou = ns.db.rangePlaceWhenYou, ns.db[ns.RangeHintSpellKey("You")]
 	ns.RangeHintPickSpell(116, "Click")
@@ -1598,7 +1599,7 @@ do
 	view:Seek(view.clickAt + 0.1)
 	local out = ringC
 	view:Seek(4.7 + 0.1)
-	Check(out ~= ringC and math.abs(ringC - 0.43) < 0.01, ("Click's style preview: clicked again in range, in its In range color (%s, %s)"):format(
+	Check(out ~= ringC and math.abs(ringC - ns.DEFAULTS.rangeLookClickRingInR) < 0.01, ("Click's style preview: clicked again in range, in its In range color (%s, %s)"):format(
 		tostring(out), tostring(ringC)))
 	ns.db.rangeLookClick, ns.db.rangeLookClickRing, ns.db.rangeHintStyle = was[1], was[2], was[3]
 end

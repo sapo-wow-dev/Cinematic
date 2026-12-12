@@ -98,6 +98,26 @@ do
 	Check(trail.rangeLookTrailMost == nil and trail.profiles.A.settings.rangeLookTrailMost == nil
 		and ns.DEFAULTS.rangeLookTrailMost == 3, "the trail's saved 1 cleared, in a saved profile too: it starts at 3")
 	Check(trail.profiles.B.settings.rangeLookTrailMost == 4, "another Most marks picked: stays")
+	-- Click's In range color (ns.RangeClickInBlue, 2026-12-12): the old default
+	-- green, written at every login, cleared for the new blue; a picked one stays.
+	local function Colors(id, r, g, b) return { [id .. "InR"] = r, [id .. "InG"] = g, [id .. "InB"] = b } end
+	local LINE, RING = "rangeLookClick", "rangeLookClickRing"
+	local click = Colors(LINE, 0.43, 0.82, 0.47)
+	click.rangeLookClickRingInR, click.rangeLookClickRingInG, click.rangeLookClickRingInB = 0.43, 0.5, 0.47
+	click.profiles = { A = { settings = Colors(RING, 0.43, 0.82, 0.47) }, B = Colors(LINE, 1, 0.82, 0.47) }
+	click.profileResetPoints = { A = { settings = Colors(LINE, 0.43, 0.82, 0.47) } }
+	ns.RangeClickInBlue(click)
+	Check(click.rangeLookClickInR == nil and click.rangeLookClickInG == nil and click.rangeLookClickInB == nil,
+		"Click's saved green cleared: its line starts blue")
+	Check(click.rangeLookClickRingInR == 0.43 and click.rangeLookClickRingInG == 0.5 and click.rangeLookClickRingInB == 0.47,
+		"a ring color that only shares two parts with the green: picked, stays whole")
+	Check(next(click.profiles.A.settings) == nil and next(click.profileResetPoints.A.settings) == nil,
+		"the green cleared in a saved profile and a reset point too")
+	Check(click.profiles.B.rangeLookClickInR == 1 and click.profiles.B.rangeLookClickInB == 0.47, "a picked line color in a profile: stays")
+	for _, id in ipairs({ LINE, RING }) do
+		local r, g, b = ns.DEFAULTS[id .. "InR"], ns.DEFAULTS[id .. "InG"], ns.DEFAULTS[id .. "InB"]
+		Check(b > g and g > r, ("%s's In range color starts blue (%s, %s, %s)"):format(id, tostring(r), tostring(g), tostring(b)))
+	end
 end
 
 -- Two places, two spells: Under you a trail on Frostbolt (30), Screen edge
