@@ -514,6 +514,10 @@ function Run:Verdict(ok, text)
 	local step = self.step
 	if ok then self.pass = self.pass + 1 else self.fail = self.fail + 1 end
 	local line = ("%s %s: %s"):format(ok and "PASS" or "FAIL", step and step.key or "run", tostring(text))
+	-- (q817d passed "and in CineMode" with CineMode off: KeepCineOff.)
+	if step and self.cineCutStep == step then
+		line = line .. " [the kit turned CineMode off in this step: no proof of CineMode]"
+	end
 	self.verdicts[#self.verdicts + 1] = line
 	Say(self, "  verdict " .. line)
 	return ok
@@ -1630,6 +1634,7 @@ local function KeepCineOff(run)
 	if run.def.cineMode or run.cineAllowed or not ns.IsCineModeOn then return end
 	if ns.IsCineModeOn() and Cinematic_ToggleCineMode then
 		pcall(Cinematic_ToggleCineMode)
+		run.cineCutStep = run.step -- (its verdicts from here on say so; nil before the first step)
 		Say(run, "  CineMode came on: turned off again for the test")
 	end
 end

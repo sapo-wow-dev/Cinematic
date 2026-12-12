@@ -114,6 +114,33 @@ local function RunClient(client)
 	Check("nothing runs after the stop", Has(CinematicDB.kitCheckTestLog, "got it after") == nil
 		and Has(CinematicDB.kitCheckTestLog, "DONE: ") == nil)
 
+	-- A step that turns CineMode on without saying so: the kit turns it off,
+	-- and its passes after that say they prove nothing of CineMode (q817d).
+	-- With cineAllowed it stays on and they don't; nor does the next step's.
+	for _, allowed in ipairs({ false, true }) do
+		local key = allowed and "cineallowed" or "cinecut"
+		ns.TestKit.Define({ name = key, key = key .. "Test", title = key, steps = {
+			{ key = "turns", title = "turns it on", handsOff = true, run = function(r)
+				r:Pass("before")
+				r.cineAllowed = allowed or nil
+				Cinematic_ToggleCineMode()
+				r:Sleep(2)
+				r:Pass("after")
+				if allowed then Cinematic_ToggleCineMode() end
+				r.cineAllowed = nil
+			end },
+			{ key = "next", title = "the next one", handsOff = true, run = function(r) r:Pass("later") end },
+		} })
+		ns.HandleSlash("debug " .. key)
+		Advance(10)
+		local list = CinematicDB[key .. "TestLog"]
+		local before, after, later = Has(list, "verdict PASS turns: before"), Has(list, "verdict PASS turns: after"),
+			Has(list, "verdict PASS next: later")
+		local function Marked(line) return line and line:find("no proof of CineMode", 1, true) ~= nil end
+		Check(key .. ": only a pass after the kit's turn off is marked", before and after and later and not Marked(before)
+			and Marked(after) == not allowed and not Marked(later), tostring(after))
+	end
+
 	-- Cut off by a /reload: put back at the next login. (Step 3 waits, so
 	-- the run is still going.)
 	ns.HandleSlash("debug kitcheck 2 3")
