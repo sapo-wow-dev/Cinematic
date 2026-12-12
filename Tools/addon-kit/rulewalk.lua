@@ -89,6 +89,9 @@ for _, name in ipairs({ "frameRules", "rowFollow", "cineShow", "combatShow", "en
 	"bgShow", "worldShow", "cityShow", "groupShow", "instanceShow" }) do
 	if type(db[name]) ~= "table" then db[name] = {} end
 end
+-- (Rows that follow another to start with, the totem timers the Player frame:
+-- walked by their own settings here. Following: Tools/offline/totemtimersrow.lua.)
+for key in pairs(ns.FOLLOW_DEFAULTS) do db.rowFollow[key] = false end
 db.calmTime = 0
 
 -- The words' facts: each field of the facts table a word names.

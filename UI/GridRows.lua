@@ -532,7 +532,7 @@ function ns.GridRow(kit, parent, labelWidth, layout, spec)
 
 	-- The row it follows (db.rowFollow), picked in the rule editor: all of
 	-- that row's settings, none of its own (kept for when it stops).
-	local function Leader() return spec.follow and ns.GetDB().rowFollow[spec.follow.key()] end
+	local function Leader() return spec.follow and ns.RowLeader(spec.follow.key()) end
 	local function LeaderLabel(key)
 		for _, choice in ipairs(spec.follow.choices()) do
 			if choice[1] == key then return choice[2] end
@@ -540,7 +540,7 @@ function ns.GridRow(kit, parent, labelWidth, layout, spec)
 		return key
 	end
 	local function SetLeader(key)
-		ns.GetDB().rowFollow[spec.follow.key()] = key
+		ns.SetRowLeader(spec.follow.key(), key)
 		Changed()
 	end
 
@@ -833,7 +833,9 @@ function ns.ListRowParts(Key, columns, columnTips, setAlways, opts)
 	local function KeepFollowers(list, isOn)
 		local db, key = ns.GetDB(), Key()
 		for follower, leader in pairs(ns.ROW_FALLBACK or {}) do
-			if leader == key and db[list][follower] == nil and not RaidStyleFollower(follower) then
+			-- (Nor one following this row to start with, the totem timers: it goes on doing so.)
+			if leader == key and db[list][follower] == nil and not RaidStyleFollower(follower)
+				and not (ns.FOLLOW_DEFAULTS[follower] == key and ns.RowLeader(follower) == key) then
 				db[list][follower] = isOn(follower) and true or false
 			end
 		end
@@ -952,6 +954,17 @@ function ns.GridTable(content, columnTop, rows, kit)
 	local choices = {}
 	for _, item in ipairs(rows.followRows or rows) do
 		if not item.alwaysOnly then choices[#choices + 1] = { item.key, item.label } end
+	end
+	-- (And the row one of these follows to start with, if it's on another page:
+	-- the totem timers' Totem bar, with DaylightUI.)
+	for _, item in ipairs(rows) do
+		local start, has = ns.FOLLOW_DEFAULTS[item.key], false
+		for _, choice in ipairs(start and choices or {}) do
+			if choice[1] == start then has = true end
+		end
+		for _, other in ipairs(start and not has and ns.COMBAT_SHOW or {}) do
+			if other.key == start then choices[#choices + 1] = { start, other.label } end
+		end
 	end
 	local function Choices() return choices end
 	if not rows.noHeadings then

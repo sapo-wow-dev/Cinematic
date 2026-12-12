@@ -477,6 +477,7 @@ Dev\EventFactsTest.lua
 Dev\RuleCheckTest.lua
 Dev\ApiDocsDump.lua
 Dev\TotemHitTest.lua
+Dev\TotemTimersTest.lua
 Dev\PageStateDebug.lua
 Camera\CameraScriptsPage.lua
 Camera\CameraManager.lua

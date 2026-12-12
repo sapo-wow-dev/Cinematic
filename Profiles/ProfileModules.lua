@@ -98,7 +98,8 @@ end
 local function EveryRow(bars, value)
 	local list = {}
 	for _, item in ipairs(ns.COMBAT_SHOW) do
-		if IsBarRow(item) == bars then list[item.key] = value end
+		-- (Not one that follows another to start with: that row's value is its.)
+		if IsBarRow(item) == bars and not ns.FOLLOW_DEFAULTS[item.key] then list[item.key] = value end
 	end
 	return list
 end

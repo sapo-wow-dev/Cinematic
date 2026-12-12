@@ -1039,7 +1039,7 @@ end
 -- cast bars, the minimap's header...) ignore its alpha, but only while
 -- Cinematic is fading something and their page is on. The rest of the time
 -- they follow it again, so another addon fading the frame takes them along.
--- (parts: region -> { group, on }; below: entries faded below 1 by us.)
+-- (parts: region -> { group, on, when }; below: entries faded below 1 by us.)
 do
 	local parts, below, belowCount = {}, {}, 0
 	local function Set(region, info, on)
@@ -1053,7 +1053,9 @@ do
 		local fading = belowCount > 0
 		local changed = false
 		for region, info in pairs(parts) do
-			if Set(region, info, fading and GroupHandled(info.group)) then changed = true end
+			if Set(region, info, fading and GroupHandled(info.group) and (not info.when or info.when(region))) then
+				changed = true
+			end
 		end
 		-- A part that now ignores its parent's alpha (or follows it again) no
 		-- longer fades with it (or does again): its nesting worked out again at
@@ -1062,11 +1064,12 @@ do
 		-- after a /reload: snapped to 0 with the rest, they were still nested.)
 		if changed and ns.RecomputeNesting then ns.RecomputeNesting() end
 	end
-	function ns.DetachWhileFading(region, group)
+	-- (when(region): only while it says so too, asked again by each refresh.)
+	function ns.DetachWhileFading(region, group, when)
 		if type(region) ~= "table" or not region.SetIgnoreParentAlpha or parts[region] then return end
-		local info = { group = group, on = false }
+		local info = { group = group, on = false, when = when }
 		parts[region] = info
-		Set(region, info, belowCount > 0 and GroupHandled(group))
+		Set(region, info, belowCount > 0 and GroupHandled(group) and (not when or when(region)))
 	end
 	-- (Dev/LoosePartsSurvey.lua: our own detached parts, and frames with a row,
 	-- aren't loose. Tools/loose-parts-plan.md.)
@@ -1104,6 +1107,37 @@ end
 -- (Also true for one that refuses our code in a fight: ns.Reachable, Checks.lua.)
 local function IsForbidden(frame)
 	return not ns.Reachable(frame)
+end
+
+do
+-- Whether the totem timers are in the player frame (the game's holder between
+-- the two), or in another addon's frame; and whether what holds them fades.
+local function TotemTimersPlace(frame)
+	local parent = frame:GetParent()
+	for _ = 1, 5 do
+		if not parent or parent == UIParent then break end
+		if parent == _G.PlayerFrame then return true, true end
+		if seen[parent] then return false, true end
+		parent = parent:GetParent()
+	end
+	return false, false
+end
+-- They fade apart from the player frame: their row says so, and they're in it.
+function ns.TotemTimersDetach(frame)
+	return ns.TotemTimersApart() and TotemTimersPlace(frame)
+end
+-- The row they follow to start with: the Player frame, or the Totem bar where
+-- an addon puts them on a spot of their own (DaylightUI), as it was before they
+-- had a row (2026-12-12). Asked as the frames are listed: a few GetParent.
+function ns.StartTotemTimers()
+	local frame = _G.TotemFrame
+	if type(frame) ~= "table" or IsForbidden(frame) then return end
+	local _, held = TotemTimersPlace(frame)
+	local start = held and "player" or "totems"
+	if ns.FOLLOW_DEFAULTS.totemtimers == start then return end
+	ns.FOLLOW_DEFAULTS.totemtimers, ns.ROW_FALLBACK.totemtimers = start, start
+	if ns.BumpSettings then ns.BumpSettings() end
+end
 end
 
 local function AddFrame(frame, group)
@@ -1151,6 +1185,9 @@ local function AddFrame(frame, group)
 	-- own, so an unhappy pet can stay up while the portrait goes.
 	if name == "PetFrame" and frame:GetParent() == _G.PlayerFrame then
 		ns.DetachWhileFading(frame, group)
+	end
+	if name == "TotemFrame" then
+		ns.DetachWhileFading(frame, group, ns.TotemTimersDetach)
 	end
 
 	-- Chat frames manage their own alpha (the input bar sits faint until you
@@ -2135,6 +2172,7 @@ function ns.BuildManagedList()
 	FindBarArt()
 	ns.FindMinimapHeader()
 	AddFrame(type(_G.BuffFrame) == "table" and _G.BuffFrame.CollapseAndExpandButton or nil, "buffcollapse")
+	ns.StartTotemTimers()
 	RecomputeNesting()
 	ns.RefreshDetached() -- (a page switched on or off)
 end
@@ -2199,6 +2237,7 @@ do
 			part = "issue reporter, bar art, detached"
 			FindIssueReporter()
 			FindBarArt()
+			ns.StartTotemTimers()
 			ns.RefreshDetached()
 		elseif k == 4 then
 			part = "minimap header"
@@ -2866,6 +2905,11 @@ ns.COMBAT_SHOW = {
 	{ key = "player", label = L["Player frame"], default = true, frames = { "PlayerFrame" } },
 	-- Follows the player frame's ticks until set (see ROW_FALLBACK).
 	{ key = "petframe", label = L["Pet frame"], default = true, frames = { "PetFrame" } },
+	-- Split off the Totem bar's row 2026-12-12. Follows the Player frame to
+	-- start with (ns.FOLLOW_DEFAULTS), drawn inside it as it always was; fades
+	-- apart from it once it doesn't (ns.TotemTimersApart).
+	{ key = "totemtimers", label = L["Totem timers"], default = true, frames = { "TotemFrame" },
+		tip = L["The small icons under your portrait with the time left on your totems."] },
 	{ key = "prd", label = L["Personal health bar"], default = true, morePage = "PRD Keep Up",
 		frames = { "PersonalResourceDisplayFrame", "CinematicPersonalResource" } },
 	-- Follows the health bar's ticks until set (see ROW_FALLBACK).
@@ -3065,7 +3109,7 @@ ns.COMBAT_SHOW = {
 		"MultiCastActionBarFrame", "MultiCastSummonSpellButton", "MultiCastRecallSpellButton",
 		"MultiCastFlyoutFrame", "MultiCastSlotButton1", "MultiCastSlotButton2",
 		"MultiCastSlotButton3", "MultiCastSlotButton4",
-		"MultiCastActionPage1", "MultiCastActionPage2", "MultiCastActionPage3", "TotemFrame",
+		"MultiCastActionPage1", "MultiCastActionPage2", "MultiCastActionPage3",
 	} },
 	-- Classic clients' micro menu and bags are one frame (MicroButtonAndBagsBar),
 	-- so the Bags row is retail's only. Follows the micro menu's ticks until
@@ -3211,7 +3255,7 @@ end
 -- The Standard Frames page's sections (page) for the rows not given one
 -- above. (Kept in the order above within each.)
 local ROW_SECTIONS = {
-	player = "units", petframe = "units", prd = "prd", prdpower = "prd", prdmana = "prd", target = "units", tot = "units", focus = "units", focustot = "units",
+	player = "units", petframe = "units", totemtimers = "units", prd = "prd", prdpower = "prd", prdmana = "prd", target = "units", tot = "units", focus = "units", focustot = "units",
 	targetcircle = "highlight", selfhighlight = "highlight", -- (the marks round you and your target, 2026-11-16)
 	buffs = "buffs", buffcollapse = "buffs", -- (their own section: the Buffs & Debuffs icon's Show in, 2026-11-16)
 	-- (The swing timer and the Cooldown Manager: sections of their own, their
@@ -3308,7 +3352,7 @@ end
 -- ("extra:<name>"). These only decide what reveals together: the fade groups
 -- (FRAME_GROUPS) still drive everything else.
 local HOVER_EXTRA_ROWS = {
-	{ key = "totemtimers", label = L["Totem timers (by the portrait)"], frames = { "TotemFrame" } },
+	-- (The totem timers: a Show in row of their own now, totemtimers, 2026-12-12.)
 	-- (The durability figure: a Show in row of its own now, durability, 2026-12-10.)
 	{ key = "questtimer", label = L["Quest timer"], frames = { "QuestTimerFrame" } },
 	{ key = "waypoint", label = L["Quest waypoint"], frames = { "SuperTrackedFrame" } },
@@ -3649,7 +3693,7 @@ end
 -- and the minimap header and its buttons the minimap, so profiles and lists
 -- from before it was a row (the Cooldown Manager profile's: no action bars) still hold.
 local ROW_FALLBACK = {
-	art = "mainbar", petframe = "player", prdpower = "prd", focustot = "focus", minimapheader = "minimap", minimaptracking = "minimap", minimapcalendar = "minimap",
+	art = "mainbar", petframe = "player", totemtimers = "player", prdpower = "prd", focustot = "focus", minimapheader = "minimap", minimaptracking = "minimap", minimapcalendar = "minimap",
 	minimapzone = "minimap", minimapclock = "minimap", minimapdial = "minimap", minimapaddons = "minimap",
 	minimapcompartment = "minimap", minimapcoords = "minimap", minimapmail = "minimap", bags = "micro",
 	belowminimap = "minimap", topcenter = "quests",
@@ -3675,16 +3719,50 @@ end
 -- (For the settings: ticking a row gives those that follow it ticks of their own first, GridRows.lua.)
 ns.ROW_FALLBACK = ROW_FALLBACK
 
+-- Rows that follow one to start with: the totem timers the Player frame, which
+-- they sit in (2026-12-12: today's look kept till the row's given settings of
+-- its own; elsewhere, ns.StartTotemTimers). Nothing's saved for it; false in
+-- db.rowFollow: its own settings.
+ns.FOLLOW_DEFAULTS = { totemtimers = "player" }
+-- The row it follows, or nil: the one way to read db.rowFollow.
+function ns.RowLeader(key)
+	local follow = ns.db.rowFollow
+	local leader = follow and follow[key]
+	if leader == nil then return ns.FOLLOW_DEFAULTS[key] end
+	return leader or nil
+end
+-- Sets it (nil: none). A row that followed one to start with takes that row's
+-- rule and opacity along the first time, as it takes its ticks (ROW_FALLBACK).
+function ns.SetRowLeader(key, leader)
+	local db, start = ns.db, ns.FOLLOW_DEFAULTS[key]
+	if leader == nil and start then
+		if db.rowFollow[key] == nil then
+			local from = ns.FollowKey(key)
+			for _, list in ipairs({ "frameRules", "rowHiddenAlpha" }) do
+				if db[list][key] == nil then db[list][key] = db[list][from] end
+			end
+		end
+		leader = false
+	end
+	db.rowFollow[key] = leader
+end
+-- Whether the totem timers fade apart from the player frame they sit in.
+function ns.TotemTimersApart()
+	return ns.RowLeader("totemtimers") ~= "player"
+end
+
 -- A row set to follow another (a grid's Follow column: db.rowFollow, key ->
 -- the row it follows) shows when that one does: its ticks and rule are
 -- that row's, through a chain of them; its own are kept for when it stops.
 -- Gives the row whose settings decide (key itself when it follows none).
 function ns.FollowKey(key)
+	-- (ns.RowLeader's answer read here: asked of every row, many times a pass.)
 	local follow = ns.db.rowFollow
 	local leader = follow and follow[key]
+	if leader == nil then leader = ns.FOLLOW_DEFAULTS[key] end
 	if not leader then return key end
 	for _ = 1, 10 do -- (a loop, which the menu doesn't offer, ends here)
-		local after = follow[leader]
+		local after = ns.RowLeader(leader)
 		if not after or after == key then return leader end
 		leader = after
 	end
@@ -3718,11 +3796,11 @@ do
 	local rowsBy, namesBy, groupsBy = {}, {}, {}
 	-- (key's state, or that of a row it goes with; and the key that has it)
 	local function Forced(key)
-		local force, follow = ns.db.frameForce, ns.db.rowFollow
+		local force = ns.db.frameForce
 		for _ = 1, 10 do
 			if not key then return nil end
 			if force[key] then return force[key], key end
-			key = follow and follow[key] or ROW_FALLBACK[key]
+			key = ns.RowLeader(key) or ROW_FALLBACK[key]
 		end
 		return nil
 	end
@@ -13222,6 +13300,13 @@ local function SyncSwitches()
 		changed, turnedOn = true, turnedOn or padBars
 	end
 	switchesWere.padBars = padBars
+	-- (The totem timers' row given its own settings, or back to following the
+	-- Player frame: apart from it or not, at once. One table read a pass.)
+	local timersApart = ns.TotemTimersApart()
+	if switchesWere.timersApart ~= timersApart then
+		switchesWere.timersApart = timersApart
+		ns.RefreshDetached()
+	end
 	-- (The Cooldown Manager page and its tracked buffs' tabs: its rings and
 	-- stack counts started or stopped as they flip. Audit 2026-11-25.)
 	local cdm = (ns.PageOn("handleCooldowns") and 1 or 0) + (ns.CdmTabOff("buffs") and 0 or 2)
@@ -16235,6 +16320,8 @@ end
 -- while hidden is for those rows only. On opening it: a walk of the frames.)
 function ns.RowFadesFrames(key)
 	if not key then return false end
+	-- (Drawn inside the player frame, they take its opacity.)
+	if key == "totemtimers" and not ns.TotemTimersApart() then return false end
 	for _, entry in ipairs(ns.managed) do
 		if tickTables.HiddenRow(entry) == key then return true end
 	end

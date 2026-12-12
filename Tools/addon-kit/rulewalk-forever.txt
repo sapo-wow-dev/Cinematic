@@ -274,6 +274,7 @@ CELL target none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL topcenter none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+ follows=quests+
 CELL tot none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL totems none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL totemtimers none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+ follows=player+
 CELL voice none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL waypoint none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL xp none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
