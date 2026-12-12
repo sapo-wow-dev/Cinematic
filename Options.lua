@@ -20408,7 +20408,7 @@ function PageMakers.CreateRangeHintPanel()
 			if place ~= "Self" or GetCVar("findYourselfAnywhere") ~= nil then PLACES[#PLACES + 1] = place end
 		end
 		local PLACE_TEXT = { You = L["Under you"], Self = L["Self highlight"], Plate = L["Nameplate"], Frame = L["Target frame"],
-			Edge = L["Screen edge"], Camera = L["Camera"], Click = L["Click"] }
+			Edge = L["Screen edge"], Camera = L["Camera"], Click = L["Click"], Sound = L["Sound"] }
 		local CHOICE_TEXT = {
 			-- ("spell", the mark as the spell's icon, a choice of its own since
 			-- 2026-12-03. Mark, Arc of dots, Warm edge, Focus pull, Top edge: gone
@@ -20567,7 +20567,10 @@ function PageMakers.CreateRangeHintPanel()
 			ns.rangeLookPalettes[key] = icon
 			return icon
 		end
-		local function PlaceUsed(place) return ns.RangePlaceOn and ns.RangePlaceOn(place) or false end
+		local function PlaceUsed(place)
+			if place == "Sound" then return ns.RangeSoundOn() end
+			return ns.RangePlaceOn and ns.RangePlaceOn(place) or false
+		end
 
 		-- Alerts: a row per place. Its name picks it (its looks below).
 		-- The preview (RangeLooks.lua's ns.MakeRangeVisionPreview, the user
@@ -20809,7 +20812,12 @@ function PageMakers.CreateRangeHintPanel()
 		local ROW_H, ROW_GAP, HEAD_H, GAP, PAL_W = 26, 4, 24, 6, 22
 		ns.rangePlaceRows = {} -- (the kit test: [place] = { name, look, range, when })
 		local nameOf, nameW = {}, 0
-		for i, place in ipairs(PLACES) do
+		-- (Sound, the last row: nothing to show, so none of the places' looks,
+		-- When or preview; its own cells after theirs, below.)
+		local ROWS = {}
+		for _, place in ipairs(PLACES) do ROWS[#ROWS + 1] = place end
+		ROWS[#ROWS + 1] = "Sound"
+		for i, place in ipairs(ROWS) do
 			local name = CreateFrame("Button", nil, alerts)
 			name:SetSize(120, ROW_H)
 			name:SetPoint("TOPLEFT", alerts, "TOPLEFT", 0, -HEAD_H - (i - 1) * (ROW_H + ROW_GAP))
@@ -20817,7 +20825,8 @@ function PageMakers.CreateRangeHintPanel()
 			words:SetPoint("LEFT", name, "LEFT", 4, 0)
 			words:SetText(PLACE_TEXT[place])
 			name.words = words
-			Tooltip(name, L["A place a look can show. Point at it to see it in the preview."])
+			Tooltip(name, place == "Sound" and L["A sound as you come into range of your target, and one as you go out."]
+				or L["A place a look can show. Point at it to see it in the preview."])
 			nameOf[place] = name
 			nameW = math.max(nameW, words:GetStringWidth() or 0)
 			ns.rangePlaceRows[place] = { name = name }
@@ -20885,6 +20894,8 @@ function PageMakers.CreateRangeHintPanel()
 				if event == "PLAYER_REGEN_DISABLED" then return self:Hide() end
 				if self:IsMouseOver() then return end
 				if self.anchor and self.anchor:IsMouseOver() then return end -- (its picker toggles it)
+				-- (Sound's: the Sounds panel it opened, its two lines kept up beside it.)
+				if self.beside and self.beside:IsShown() and self.beside:IsMouseOver() then return end
 				self:Hide()
 			end)
 			pop:SetScript("OnKeyDown", function(self, key)
@@ -20907,6 +20918,10 @@ function PageMakers.CreateRangeHintPanel()
 				if not InCombatLockdown() then pcall(self.EnableKeyboard, self, false) end
 				local anchor = self.anchor
 				self.anchor = nil
+				if self.beside then -- (the panel it opened goes with it)
+					self.beside:Hide()
+					self.beside = nil
+				end
 				if self.pane then self.pane:Hide() end
 				self.pane = nil
 				if anchor then
@@ -21120,6 +21135,87 @@ function PageMakers.CreateRangeHintPanel()
 				end
 			end
 		end
+		-- Sound's row (the user, 2026-12-12; Tools/range-vision-sound-plan.md): its
+		-- Look cell opens its two lines, Coming in and Going out, each a sound
+		-- picked on our Sounds panel (the cards': "why not use our sound picker
+		-- panel?"). Its When cell only says which of the two have one. A speaker
+		-- where the others have their palette.
+		local SOUND_LINES = { { key = "rangeSoundIn", text = L["Coming in"] }, { key = "rangeSoundOut", text = L["Going out"] } }
+		local SOUND_FIRST = { "Alerts", "Chimes", "Bells" }
+		local function SoundText(id) return id ~= 0 and ns.CombatSoundName(id) or L["None"] end
+		do
+			for _, line in ipairs(SOUND_LINES) do RecordKey(content, line.key) end
+			RecordKey(content, ns.RangeHintSpellKey("Sound"))
+			local look = Picker("Sound", "look", LOOK_X, LOOK_W, L["The sounds it plays. Click to pick them."])
+			look.Refresh = function(self)
+				local into, out = ns.RangeSounds()
+				PicShown(self, false)
+				if into ~= 0 and out ~= 0 then
+					self:SetText(SoundText(into) .. " / " .. SoundText(out))
+				else
+					self:SetText(SoundText(into ~= 0 and into or out))
+				end
+				self.picked = pop ~= nil and pop.anchor == self
+				Box(self)
+				Gold(self.words, self.picked)
+			end
+			GreyUnless(look, AlertsOn)
+			local range = Picker("Sound", "range", RANGE_X, RANGE_W, L["The spell whose range it checks. Click to pick another, or Melee."])
+			range.Refresh = function(self)
+				local on = ns.RangeSoundOn()
+				if on then
+					local text, picked = SpellText("Sound")
+					SpellPic(self.pic, "Sound", picked)
+					self:SetText(text)
+				else
+					self:SetText("-")
+				end
+				PicShown(self, on)
+				self.picked = pop ~= nil and pop.anchor == self
+				Box(self)
+				Gold(self.words, self.picked)
+			end
+			GreyUnless(range, UsedTest("Sound"))
+			local when = CreateFrame("Frame", nil, alerts)
+			when:SetSize(WHEN_W, ROW_H)
+			when:SetPoint("LEFT", nameOf.Sound, "LEFT", WHEN_X, 0)
+			when.words = when:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+			when.words:SetPoint("LEFT", when, "LEFT", 8, 0)
+			when.words:SetPoint("RIGHT", when, "RIGHT", 0, 0)
+			when.words:SetJustifyH("LEFT")
+			when.words:SetWordWrap(false)
+			when.searchSkip = true
+			Tooltip(when, L["Plays as you cross its range, by which of its two sounds are picked."])
+			when.Refresh = function(self)
+				local into, out = ns.RangeSounds()
+				self.words:SetText(into ~= 0 and out ~= 0 and L["In and out"] or into ~= 0 and L["Coming in"]
+					or out ~= 0 and L["Going out"] or "-")
+				local on = AlertsOn(ns.GetDB()) and (into ~= 0 or out ~= 0)
+				self.words:SetTextColor(on and 0.85 or 0.5, on and 0.85 or 0.5, on and 0.85 or 0.5)
+			end
+			controls[#controls + 1] = when
+			ns.rangePlaceRows.Sound.when = when
+			local hear = CreateFrame("Button", nil, alerts)
+			hear:SetSize(18, 18)
+			hear:SetPoint("LEFT", nameOf.Sound, "LEFT", WHEN_X + WHEN_W + 6, 0)
+			hear:SetNormalTexture("Interface\\Common\\VoiceChat-Speaker")
+			hear:SetHighlightTexture("Interface\\Common\\VoiceChat-On")
+			hear:SetScript("OnEnable", function(self) self:SetAlpha(1) end)
+			hear:SetScript("OnDisable", function(self) self:SetAlpha(0.35) end)
+			Tooltip(hear, L["Plays its sounds: coming in, then going out."])
+			hear:SetScript("OnClick", function()
+				local into, out = ns.RangeSounds()
+				if into ~= 0 then ns.PlayOwnSound(into) end
+				if out == 0 then return end
+				if into == 0 then return ns.PlayOwnSound(out) end
+				C_Timer.After(1.2, function() ns.PlayOwnSound(out) end)
+			end)
+			hear.searchSkip = true
+			hear.Refresh = function() end -- (nothing of its own to show: GreyUnless calls it)
+			controls[#controls + 1] = hear
+			GreyUnless(hear, UsedTest("Sound"))
+			ns.rangePlaceRows.Sound.hear = hear
+		end
 		-- (The walk in's Test: on the preview, left of its Pause (RangeLooks.lua;
 		-- the user, 2026-12-12: over the When column it "looks out of place").)
 		ns.rangeLookTests = preview and { preview.testButton } or {} -- (the kit test's)
@@ -21167,6 +21263,8 @@ function PageMakers.CreateRangeHintPanel()
 				end
 				StandIn(place, "when", whenTexts)
 			end
+			StandIn("Sound", "look", { L["Coming in"], L["Going out"], L["Sounds"] })
+			StandIn("Sound", "range", { L["Auto"], L["Melee"] })
 		end
 
 		-- Show in: a row per place, Always ticked to start with (the user: "they
@@ -21175,7 +21273,7 @@ function PageMakers.CreateRangeHintPanel()
 		local showHeader = Header(showTab, L["Show in"])
 		showHeader:SetPoint("TOPLEFT", showTab, "TOPLEFT", 0, 0)
 		local rows = { opts = { anyFight = true }, underHeader = true }
-		for _, place in ipairs(PLACES) do
+		for _, place in ipairs(ROWS) do
 			local alwaysKey = "rangePlaceAlways" .. place
 			rows[#rows + 1] = { key = ns.RANGE_PLACE_ROW[place], label = PLACE_TEXT[place], alwaysKey = alwaysKey,
 				alwaysOn = function()
@@ -21229,7 +21327,7 @@ function PageMakers.CreateRangeHintPanel()
 			b:SetScript("OnClick", click)
 			b:SetScript("OnEnable", function(self) self.icon:SetDesaturated(false) self:SetAlpha(1) end)
 			b:SetScript("OnDisable", function(self) self.icon:SetDesaturated(true) self:SetAlpha(0.5) end)
-			if preview then preview:Watch(b, place) end
+			if preview and place ~= "Sound" then preview:Watch(b, place) end
 			return b
 		end
 		function Build(place, part)
@@ -21248,14 +21346,77 @@ function PageMakers.CreateRangeHintPanel()
 				control.pageSwitch = SwitchOf(picker)
 				if test then GreyUnless(control, test) end
 				controls[#controls + 1] = control
-				if preview then preview:Watch(control, place) end
+				if preview and place ~= "Sound" then preview:Watch(control, place) end
 			end
 			-- (Its new size, the popup's after it while it's the one shown.)
 			local function Size(w, h)
 				pane:SetSize(w, h)
 				if p.pane == pane then Fit() end
 			end
-			if part == "look" then
+			if part == "look" and place == "Sound" then
+				-- A line each: its name, its sound, play, Change (the Sounds panel,
+				-- beside the settings) and None.
+				local LINE, NAME_W, CHANGE_W, NONE_W = 32, 190, 90, 70
+				local lineX = 0
+				local lines = {}
+				for n, line in ipairs(SOUND_LINES) do
+					local words = pane:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+					words:SetPoint("LEFT", pane, "TOPLEFT", 2, -13 - (n - 1) * LINE)
+					words:SetText(line.text)
+					lineX = math.max(lineX, math.ceil(words:GetStringWidth() or 0) + 14)
+				end
+				local function Pick(line, id)
+					ns.GetDB()[line.key] = id
+					Changed()
+				end
+				for n, line in ipairs(SOUND_LINES) do
+					local y = -13 - (n - 1) * LINE
+					local function Now() return tonumber(Saved(line.key)) or 0 end
+					local said = pane:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+					said:SetPoint("LEFT", pane, "TOPLEFT", lineX, y)
+					said:SetWidth(NAME_W)
+					said:SetJustifyH("LEFT")
+					said:SetWordWrap(false)
+					said.cutByDesign = true
+					local play = BoxButton(pane, 26, 26, "GameFontHighlightSmall")
+					play:SetPoint("LEFT", pane, "TOPLEFT", lineX + NAME_W + 6, y)
+					play:SetText(">")
+					Tooltip(play, L["Play it, at your Effects volume."])
+					Lit(play)
+					play:SetScript("OnClick", function() ns.PlayOwnSound(Now()) end)
+					play.Refresh = function(self) said:SetText(SoundText(Now())) Box(self) end
+					Own(play, function(db) return AlertsOn(db) and Now() ~= 0 end)
+					local change = BoxButton(pane, CHANGE_W, 26, "GameFontHighlightSmall")
+					change:SetPoint("LEFT", play, "RIGHT", 6, 0)
+					change:SetText(L["Change"])
+					Tooltip(change, L["Pick a sound from the game's, on the Sounds panel."])
+					Lit(change)
+					change:SetScript("OnClick", function()
+						p.beside = ns.OpenSoundPicker(Now(), function(id) Pick(line, id) end, line.text, SOUND_FIRST)
+					end)
+					change.Refresh = Box
+					Own(change, AlertsOn)
+					local none = BoxButton(pane, NONE_W, 26, "GameFontHighlightSmall")
+					none:SetPoint("LEFT", change, "RIGHT", 6, 0)
+					none:SetText(L["None"])
+					Tooltip(none, L["No sound."])
+					Lit(none)
+					none:SetScript("OnClick", function()
+						-- (The panel with its tick on the old one: closed.)
+						if p.beside then p.beside:Hide() end
+						Pick(line, 0)
+					end)
+					none.Refresh = function(self)
+						self.picked = Now() == 0
+						Box(self)
+						Gold(self.words, self.picked)
+					end
+					Own(none, AlertsOn)
+					lines[n] = { key = line.key, said = said, play = play, change = change, none = none }
+				end
+				ns.rangeSoundLines = lines -- (the kit test)
+				pane:SetSize(lineX + NAME_W + 6 + 26 + 6 + CHANGE_W + 6 + NONE_W, LINE + 26)
+			elseif part == "look" then
 				local items = TILE_LISTS[place]
 				local tiles = {}
 				local scenes = SCENES[place] and ns.MakeRangeLookScene

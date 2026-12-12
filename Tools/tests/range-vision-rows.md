@@ -271,3 +271,44 @@ then exactly 1 and 0 again). T7 yes. Its 2 errors (Profiler.lua:377) are the
 reload's: Effects.lua failed to load, another file's edit; claimed there.
 Settled on Forever. Not seen in game: retail, a mob someone else tapped, a
 square portrait, the ring first due in a fight (all offline).
+
+## The Sound row (sound, Forever)
+
+2026-12-12, the user asked for a sound coming in and out of range, then "Yes,
+build it" (our Sounds panel picks them). Tools/range-vision-sound-plan.md.
+Offline first: rangesound.lua on both clients, the step's dry run, Menu Lab.
+
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| S1 | Does each crossing play its own sound once, in CineMode, and a run of crossings only one? | forever | yes | q6433 |
+| S2 | Does the game play all eight, and how long is each? | forever | all eight; 0.15 s the chimes and clicks, bells 2.3 and 3.7, latch 3.6 and 1.0 | q6433 |
+| S3 | The row, its popup and the Sounds panel beside it: clear, nothing over anything? | forever | | |
+| S4 | A pick replaces the last, None turns it off and closes the panel? | forever | | |
+| S5 | Your Ambience volume untouched? | forever | yes (0.6) | q6433 |
+
+Result q6433: stopped at the page, 5 pass, 1 fail, no shots. The speaker button
+went through GreyUnless with no Refresh, so the page's refresh stopped (known
+error greyunless-no-refresh). Offline missed it: the stand-in answered any
+missing Refresh. It answers nil now, and the dry run failed the same way
+before the fix. Waste: half, S3 and S4 still open.
+
+Result q2c8c: 9 pass, 1 fail, no errors, all 4 shots opened. S4 yes. S3: the
+row, its Show in row, the speaker and the popup yes; the Sounds panel no: mid-
+screen, over the settings, the popup over its list, its Pop out button blank.
+Cause: a window is made already shown, so its first Show fires no OnShow and
+DockBeside never placed it (Backups and a camera script's Share too). Fixed in
+DockBeside (Skin.lua). The offline Show never fired OnShow: rangesound.lua now
+does it the game's way for the panel's first open.
+Also in the log: the minimap sweep's error at Core.lua:33 (NameKey compared a
+name before asking if it's secret), not this feature's: fixed, forevernames.lua.
+
+### Next run (sound, Forever)
+
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| S3 | The Sounds panel, on its first open: beside the settings, clear of the popup, Pop out labeled? | forever | yes | q53ac |
+
+Result q53ac: 10 pass, 0 fail, no errors, all 4 shots opened. Settled on
+Forever. Not seen in game: retail, Backups and a camera script's Share docking.
+
+Not asked of the run: how they sound (by ear, the user's call), retail.

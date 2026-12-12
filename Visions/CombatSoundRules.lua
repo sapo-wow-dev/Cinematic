@@ -248,6 +248,39 @@ function ns.StopAmbienceFile()
 	fileSound = nil
 end
 
+-- One of the list's sounds on its own, at your Effects volume (Range Vision's
+-- Sound row): no Ambience volume held, and a card's or a fight's cue playing
+-- is left alone (theirs stop the one before). One of its own at a time, faded
+-- out as its length is up (some loop), OWN_MOST seconds at most. True if the
+-- game took it. Cost: a call and one timer, nothing made.
+local OWN_MOST = 3
+local own, ownDue = nil, 0 -- (its handle, when it's to fade)
+local function OwnOver()
+	if own and GetTime() >= ownDue - 0.02 then
+		pcall(StopSound, own, FADE_MS)
+		own = nil
+	end
+end
+function ns.StopOwnSound()
+	if own then pcall(StopSound, own, CUT_MS) end
+	own = nil
+end
+function ns.PlayOwnSound(id)
+	if ns.IsSuspended() then return false end
+	ns.StopOwnSound()
+	local entry = SOUND[id]
+	local seconds = math.min(OWN_MOST, entry and entry[4] or OWN_MOST)
+	if id == ns.FACTION_BELL then id = BELLS[UnitFactionGroup("player") or ""] or BELLS.Alliance end
+	local ok, willPlay, handle = pcall(PlaySound, id, "SFX")
+	if not (ok and willPlay) then return false end
+	own = handle
+	if handle then
+		ownDue = GetTime() + math.max(0.1, seconds - 0.15)
+		C_Timer.After(ownDue - GetTime(), OwnOver)
+	end
+	return true
+end
+
 -- A cue's Ambience volume left held by a crash or reload mid-cue: back now;
 -- and given back as you log out. (Visions left out too: yours never stays down.)
 local guard = CreateFrame("Frame")
@@ -260,6 +293,7 @@ end)
 -- (A safety stop: the cue playing cut, your Ambience volume back at once.)
 ns.OnSafetyStop(function()
 	Stop(CUT_MS)
+	ns.StopOwnSound()
 	fileSound = nil
 	if ns.db then Restore(true) end
 end)
@@ -388,6 +422,7 @@ local function SoundName(id)
 	local entry = SOUND[id]
 	return entry and L[entry[2]] or tostring(id)
 end
+ns.CombatSoundName = SoundName
 
 -- A slider for 10-100%: plain, so it works on every client.
 local function VolumeSlider(parent, onChange, onRelease)
@@ -697,10 +732,12 @@ end
 
 -- The window to pick sounds from: the groups down the left (the rule's side
 -- first), their sounds on the right, a search over them all. picker.Open(rule,
--- save): ticks add to rule's sounds or take off them.
+-- save): ticks add to rule's sounds or take off them. opts (none on the cards'
+-- pages): title; first, the groups to list first; one, a tick takes the last
+-- one's place; Play(id), in place of the cards' way.
 local PICK_ROWS, PICK_ROW_H = 15, 22
 picker = {}
-function picker.Open(rule, save)
+function picker.Open(rule, save, opts)
 	local frame = picker.frame
 	if not frame then
 		frame = CreateFrame("Frame", "CinematicCombatSoundPicker", UIParent,
@@ -794,6 +831,12 @@ function picker.Open(rule, save)
 		end
 	end
 	local order = {}
+	for _, name in ipairs(opts and opts.first or {}) do
+		if filled[name] then
+			order[#order + 1] = name
+			filled[name] = nil -- (listed)
+		end
+	end
 	-- (A boss's kill or wipe: the leaving groups; a time of day: its own.)
 	local side = IS_TIME[rule.edge] and "time" or (rule.edge == "show" or CARD_EDGE_NAME[rule.edge]) and "card"
 		or rule.edge == "in" and "in" or "out"
@@ -805,7 +848,7 @@ function picker.Open(rule, save)
 	end
 	frame.group, frame.offset = order[1], 0
 	frame.search:SetText("")
-	frame.title:SetText(L["Sounds"])
+	frame.title:SetText(opts and opts.title or L["Sounds"])
 
 	local function Has(id)
 		for k, sound in ipairs(rule.sounds) do
@@ -846,12 +889,15 @@ function picker.Open(rule, save)
 				row.length:SetText(("%.1f s"):format(entry[4]))
 				local has = Has(entry[1])
 				row.pick:SetText(has and "|cffffd100v|r" or "+")
-				row.play:SetScript("OnClick", function() ns.PlayCombatSound(entry[1], 1) end)
+				row.play:SetScript("OnClick", function()
+					if opts and opts.Play then opts.Play(entry[1]) else ns.PlayCombatSound(entry[1], 1) end
+				end)
 				row.pick:SetScript("OnClick", function()
 					local k = Has(entry[1])
 					if k then
 						table.remove(rule.sounds, k)
 					else
+						if opts and opts.one then wipe(rule.sounds) end
 						rule.sounds[#rule.sounds + 1] = { entry[1], 1 } -- (full volume to start)
 					end
 					save()
@@ -865,5 +911,19 @@ function picker.Open(rule, save)
 	end
 	frame:Show()
 	frame.Draw()
+end
+-- The same window for one sound of another page's: id, the one picked now (0:
+-- none); Set(id), as one's picked (0: its tick taken off); title and first as
+-- picker.Open's. Each plays on its own (ns.PlayOwnSound), as it will in game.
+-- Gives the window.
+function ns.OpenSoundPicker(id, Set, title, first)
+	local rule = { edge = "pick", rule = "", sounds = {} }
+	if (id or 0) ~= 0 then rule.sounds[1] = { id, 1 } end
+	picker.Open(rule, function()
+		local now = rule.sounds[1]
+		if now then ns.PlayOwnSound(now[1]) end
+		Set(now and now[1] or 0)
+	end, { title = title, first = first, one = true, Play = ns.PlayOwnSound })
+	return picker.frame
 end
 end) -- (ns.Module "visions")

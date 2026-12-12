@@ -679,10 +679,18 @@ local function RangePopups(entry)
 	if ns.RefreshOptions then pcall(ns.RefreshOptions) end
 	Flush(panel, SETTLE)
 	local wl, wb, ww, wh = F.Rect(panel)
-	for _, place in ipairs(ns.RANGE_PLACES) do
+	-- (The Sound row, the last: its two lines' popup and its spells, 2026-12-12.)
+	local soundsWas = { db.rangeSoundIn, db.rangeSoundOut }
+	db.rangeSoundIn, db.rangeSoundOut = 206593, 206823
+	if ns.RefreshOptions then pcall(ns.RefreshOptions) end
+	local withSound = {}
+	for _, place in ipairs(ns.RANGE_PLACES) do withSound[#withSound + 1] = place end
+	withSound[#withSound + 1] = "Sound"
+	for _, place in ipairs(withSound) do
 		-- ("press": the Range cell's list with When on a press, its keys stood in,
 		-- 2026-12-12.)
-		for _, part in ipairs({ "look", "range", "when", place ~= "Click" and "press" or nil }) do
+		for _, part in ipairs(place == "Sound" and { "look", "range" }
+			or { "look", "range", "when", place ~= "Click" and "press" or nil }) do
 			local whenKey, readKeys = "rangePlaceWhen" .. place, ns.ReadSpellKeys
 			local whenWas = db[whenKey]
 			if part == "press" then
@@ -764,6 +772,7 @@ local function RangePopups(entry)
 		end
 	end
 	db.rangeLookClick = clickWas
+	db.rangeSoundIn, db.rangeSoundOut = soundsWas[1], soundsWas[2]
 	for _, key in ipairs({ "rangeLookPlate", "rangeLookFrame", "rangeLookEdge", "rangeLookCamera", "rangeLookSelfHighlight" }) do db[key] = keysWas[key] end
 	if ns.RefreshOptions then pcall(ns.RefreshOptions) end
 	Flush(panel, SETTLE)

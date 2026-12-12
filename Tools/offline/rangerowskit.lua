@@ -494,6 +494,47 @@ do
 		Has(log, "Lua error") or Has(log, "verdict FAIL") or Has(log, "DONE: ") or (log and log[#log]))
 	GetMacroInfo, GetActionInfo, C_Spell.GetSpellInfo = info, action, spellInfo
 end
+-- The sound step (2026-12-12): its crossings and lengths, the game's sounds
+-- and their end stood in; then one a client lacks, which it must tell.
+for _, broken in ipairs({ false, true }) do
+	local play, cineOn, toggle = PlaySound, ns.IsCineModeOn, Cinematic_ToggleCineMode
+	local cine, handle = false, 0
+	ns.IsCineModeOn = function() return cine end
+	Cinematic_ToggleCineMode = function() cine = not cine end
+	SetCVar("Sound_EnableAllSound", "1")
+	SetCVar("Sound_EnableSFX", "1")
+	PlaySound = function(id, _, _, tells)
+		if broken and id == 218229 then return false end
+		handle = handle + 1
+		local mine = handle
+		if tells then timers[#timers + 1] = { at = now + 0.8, fn = function() wow.Fire("SOUNDKIT_FINISHED", mine) end } end
+		return true, mine
+	end
+	for _, part in ipairs({ "look", "range" }) do
+		if ns.rangePlaceOpen then ns.db.rangeSoundIn = 206593 ns.rangePlaceRows.Sound[part]:Refresh() ns.rangePlaceOpen("Sound", part) ns.rangePlaceClose() end
+	end
+	ns.db.rangeSoundIn = nil
+	for _, line in ipairs(ns.rangeSoundLines or {}) do line.change.Click, line.none.Click = RealClick, RealClick end
+	ns.OpenSoundPicker(0, function() end)
+	local picker = _G.CinematicCombatSoundPicker
+	for _, each in ipairs(picker.rows) do each.pick.Click = RealClick end
+	picker:Hide()
+	ns.TestKitRun("rangehint sound")
+	Advance(60)
+	log = CinematicDB.rangeHintTestLog
+	local bad = {}
+	for _, line in ipairs(log or {}) do
+		-- (Where the panel sits: no layout here, judged in game.)
+		if line:find("verdict FAIL") and not line:find("beside the popup", 1, true) then bad[#bad + 1] = line:match("verdict FAIL (.*)$") end
+	end
+	Check("sound" .. (broken and ", one the client lacks: told, nothing else" or ": DONE, every verdict"),
+		Has(log, "Lua error") == nil and Has(log, "DONE: ") ~= nil and Has(log, "into range: 206593 played") ~= nil
+		and (broken and #bad == 1 and bad[1]:find("218229", 1, true) ~= nil or not broken and #bad == 0),
+		Has(log, "Lua error") or #bad > 0 and table.concat(bad, " | ") or Has(log, "DONE: ") or (log and log[#log]))
+	Check("sound: settings and player put back", ns.db.rangeSoundIn == nil or ns.db.rangeSoundIn == 0)
+	if os.getenv("KIT_LOG") then for _, line in ipairs(log or {}) do print("  log: " .. line) end end
+	PlaySound, ns.IsCineModeOn, Cinematic_ToggleCineMode = play, cineOn, toggle
+end
 -- The clickspeed step (2026-12-12): its flights measured, then its one question.
 -- (Its own watcher frame runs too, at 100 frames a second: a near flight's 28 ms.)
 do

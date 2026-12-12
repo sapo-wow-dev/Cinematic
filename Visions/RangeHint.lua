@@ -114,6 +114,24 @@ function ns.RangeClickPlays(when, reaches)
 	return true
 end
 
+-- Sound (the user, 2026-12-12; Tools/range-vision-sound-plan.md): not a place,
+-- nothing to show, a row of its own: a sound as you come into range and one
+-- as you go out (0: none), each picked on our Sounds panel, its own range
+-- check and Show in row. Off to start with.
+PLACE_ROW.Sound = "range:sound"
+ns.CINE_SHOW_SETTING["range:sound"] = "rangePlaceAlwaysSound"
+DEFAULTS.rangePlaceAlwaysSound = true
+DEFAULTS.rangeSoundIn, DEFAULTS.rangeSoundOut = 0, 0
+-- The two sounds' ids now (0: none).
+function ns.RangeSounds()
+	local db = ns.db
+	return tonumber(db and db.rangeSoundIn) or 0, tonumber(db and db.rangeSoundOut) or 0
+end
+function ns.RangeSoundOn()
+	local into, out = ns.RangeSounds()
+	return into ~= 0 or out ~= 0
+end
+
 local hereAt, hereNow = {}, {}
 local Testing -- (below: a Test or Edit Mode running)
 -- Whether a place's Show in row says here now (nil: Under you's).
@@ -152,6 +170,7 @@ local CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "DEATHKNIGH
 for _, class in ipairs(CLASSES) do
 	DEFAULTS["rangeHintSpell" .. class] = "auto"
 	for _, place in ipairs(PLACES) do DEFAULTS["rangePlaceSpell" .. place .. class] = "auto" end
+	DEFAULTS["rangePlaceSpellSound" .. class] = "auto"
 	-- (Which presses count, for the two press Whens: "any", "ranged", "melee",
 	-- or the attacks picked, their ids joined by commas.)
 	for _, place in ipairs(RANGED) do DEFAULTS["rangePlacePress" .. place .. class] = "any" end
@@ -1008,6 +1027,9 @@ for _, place in ipairs(RANGED) do
 		wasIn = nil, heldUntil = 0, on = false, pressed = nil, when = nil, upAt = nil, kept = false, keptWant = 0 }
 end
 state.places = places
+-- Sound's: side, the side of the range it last knew or sounded for (nil: not
+-- yet, a new target); at, when it last played; again: a later ask is waiting.
+local sound = { spell = nil, reaches = nil, why = "off", side = nil, at = 0, again = false, plays = 0, last = nil }
 local HoldOver -- (below: a coming-in or going-out hold ran out, asked again)
 local HearPresses -- (below: the press events on or off)
 local pressHeard = false
@@ -1310,6 +1332,7 @@ local function SyncChecks(usable)
 			end
 		end
 	end
+	if usable and sound.spell then wantChecks[sound.spell] = true end
 	for id in pairs(wantChecks) do
 		if not enabled[id] then
 			enabled[id] = true
@@ -1436,6 +1459,54 @@ local function CheckPlace(place, whyNot, foe, now)
 	return changed, moved
 end
 
+-- Sound: plays as the same live enemy's answer turns, never for a first
+-- answer (a new target), a friend or a corpse (the master gate), the Test or
+-- Edit Mode. At most one a SOUND_GAP: crossed again inside it, asked once more
+-- as it ends, so it plays only if you ended on the other side.
+-- Cost: both None, two settings read a check. On: its spell's answer, shared
+-- with any place asking the same one (Reach); nothing made but one timer for
+-- a crossing inside the gap.
+local SOUND_GAP = 1
+local function SoundAgain()
+	sound.again = false
+	HoldOver()
+end
+local function CheckSound(whyNot, foe, now)
+	local into, out = ns.RangeSounds()
+	if into == 0 and out == 0 or not foe or editing or now < demoUntil then
+		sound.why = foe and "off" or whyNot or "off"
+		sound.spell, sound.reaches, sound.side = nil, nil, nil
+		return
+	end
+	local spell = ChosenSpell("Sound")
+	if spell ~= sound.spell then sound.spell, sound.side = spell, nil end
+	local reaches = nil
+	if spell then reaches = Reach(spell) end
+	sound.reaches = reaches
+	if reaches == nil then
+		sound.why = spell and "no answer" or "no spell"
+		return
+	end
+	sound.why = reaches and "in range" or "out of range"
+	if sound.side == nil then sound.side = reaches end
+	if reaches == sound.side then return end
+	local left = sound.at + SOUND_GAP - now
+	if left > 0 then
+		if not sound.again then
+			sound.again = true
+			C_Timer.After(left + 0.02, SoundAgain)
+		end
+		return
+	end
+	sound.side = reaches
+	local id = reaches and into or out
+	if id == 0 or not ns.RangeVisionHere("Sound") then return end
+	sound.at, sound.plays, sound.last = now, sound.plays + 1, id
+	local played = ns.PlayOwnSound and ns.PlayOwnSound(id)
+	ns.Log("range", ("Sound: %s, %d %s (%s)"):format(sound.why, id, played and "played" or "not played",
+		tostring(SpellName(spell) or spell)))
+end
+
 -- Asks the game again and keeps the answers (state, places). Gives whether
 -- the mark changed (shown, its spell, why) and whether anything the looks read did.
 local function Check()
@@ -1457,6 +1528,7 @@ local function Check()
 				tostring(SpellName(pl.spell) or pl.spell)))
 		end
 	end
+	CheckSound(whyNot, foe, now)
 	-- (Under you's, for the mark and the tests.)
 	local you = places.You
 	state.out, state.why, state.spell, state.reaches = you.show, you.why, you.spell, you.reaches
@@ -1559,7 +1631,7 @@ local function Usable()
 		-- (A press's hold: its target's death and its Show in row, watched till it ends.)
 		if why == "out of range" or why == "in range" or why == "too close" or why == "pressed" then return true end
 	end
-	return false
+	return sound.reaches ~= nil
 end
 -- Any place's spell with a least range (the too-close check has no event).
 local function NeedsPoll()
@@ -1567,7 +1639,7 @@ local function NeedsPoll()
 		local pl = places[place]
 		if pl.on and not pl.onPress and pl.spell and LeastRange(pl.spell) > 0 then return true end
 	end
-	return false
+	return sound.spell ~= nil and LeastRange(sound.spell) > 0
 end
 
 local Watching -- (below: starts or stops the slow watch)
@@ -1721,6 +1793,7 @@ end
 -- A new target: an older press was at the last one, and a least time too
 -- (but the camera's and the screen edge's: KEEP.stays).
 local function NewTarget()
+	sound.side = nil -- (another enemy: nobody crossed anything)
 	for _, place in ipairs(RANGED) do
 		local pl = places[place]
 		if pl.onPress then pl.heldUntil = 0 end
@@ -1787,6 +1860,7 @@ function Wake()
 			pl.onPress, pl.when, pl.upAt, pl.kept = false, nil, nil, false
 		end
 		state.kept = false
+		sound.why, sound.spell, sound.reaches, sound.side = "off", nil, nil, nil
 		if pressHeard then HearPresses(false) end
 		SetMarkAlpha(0)
 		Listen(false)
@@ -1972,6 +2046,8 @@ ns.RangeHint = {
 	-- (Each place's answer, read only: state.places, the looks read it each frame.)
 	Places = function() return places end,
 	ARRIVE_HOLD = ARRIVE_HOLD,
+	-- (Sound's answer, read only: how often it played and what, for the tests.)
+	Sound = function() return sound end,
 	-- (The press events heard now, and a press stood in for them.)
 	PressHeard = function() return pressHeard end,
 	Press = function(event, id) OnPress(event, id) end,

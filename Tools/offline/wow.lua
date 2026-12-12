@@ -241,6 +241,11 @@ local frameMeta = {
 		end
 		-- (a template's own regions, made by the code when missing)
 		if key == "Text" then return nil end
+		-- (Refresh is ours, put on each control by the page: no game frame we
+		-- make has one. Answered with the stub, a control without one passed
+		-- here and stopped the page in game: Range Vision's speaker, q6433,
+		-- 2026-12-12.)
+		if key == "Refresh" then return nil end
 		if type(key) == "string" and key:find("^%u") then return Stub end
 		return nil
 	end,

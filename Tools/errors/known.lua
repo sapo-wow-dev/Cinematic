@@ -2,6 +2,29 @@
 -- our code that keeps it from coming back. Format and workflow: README.md.
 -- Check after editing: python -I Tools/errors/errors.py selftest
 return {
+  -- Our settings pages ----------------------------------------------------
+  {
+    id = "greyunless-no-refresh",
+    status = "fixed",
+    title = "Range Vision's page stopped: its speaker button went through GreyUnless with no Refresh (Options.lua)",
+    match = { all = { "Options.lua", "attempt to call a nil value", "in function 'RefreshOptions'" } },
+    why = {
+      call = "refresh(self) in GreyUnless (Options.lua), refresh nil",
+      caller = "the settings page's refresh of every control, as it opens or a setting changes",
+      path = "Range Vision opened -> Refresh of each control -> the Sound row's speaker, a plain Button given to GreyUnless without a Refresh of its own -> nil called (x2, run q6433, 2026-12-12 12:00:09)",
+      rule = "GreyUnless wraps control.Refresh: a control without one must be given one first",
+      pattern = "a bare CreateFrame button handed to GreyUnless or put in controls without a Refresh",
+    },
+    dont = "Give every control a Refresh (an empty one will do) before GreyUnless or controls.",
+    fix = "2026-12-12: the speaker has an empty Refresh. The offline stand-in (Tools/offline/wow.lua) answered any missing Refresh itself, so no offline test could see it: it answers nil now. Tools/offline/rangesound.lua refreshes the whole page.",
+    seen = { "2026-12-12" },
+    example = [[Interface/AddOns/CinematicDev/Options.lua:964: attempt to call a nil value
+[Interface/AddOns/CinematicDev/Options.lua]:964: in function 'Refresh'
+[Interface/AddOns/CinematicDev/Options.lua]:1030: in function <Interface/AddOns/CinematicDev/Options.lua:1018>
+[Interface/AddOns/CinematicDev/Options.lua]:1130: in function <Interface/AddOns/CinematicDev/Options.lua:1100>
+[Interface/AddOns/CinematicDev/Options.lua]:25727: in function 'RefreshOptions']],
+    source = "test queue q6433, /cine debug rangehint sound, Forever, 2026-12-12 12:00:09",
+  },
   -- Our dev tools ---------------------------------------------------------
   {
     id = "buffwatch-secret-timer-text",

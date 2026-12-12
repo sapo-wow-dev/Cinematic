@@ -50,6 +50,11 @@ for _, place in ipairs(ns.RANGE_PLACES) do
 	if ns.RANGE_KEEP_KEY and ns.RANGE_KEEP_KEY[place] then Add("keep" .. place, ns.RANGE_KEEP_KEY[place], 3) end
 	if place ~= "Click" and ns.RangePressKey then Add("press" .. place, ns.RangePressKey(place), "melee") end
 end
+-- (The Sound row, 2026-12-12: nothing to show, so not one of the places.)
+Add("soundIn", "rangeSoundIn", 206593)
+Add("soundOut", "rangeSoundOut", 206823)
+Add("rangeSound", ns.RangeHintSpellKey("Sound"), "melee")
+Add("alwaysSound", "rangePlaceAlwaysSound", false)
 Add("switch", "handleRangeHint", not ns.ResetBase().handleRangeHint)
 names[#names + 1] = "showRow"
 names[#names + 1] = "otherpage"

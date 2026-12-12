@@ -2084,7 +2084,8 @@ do
 	for _ in pairs(rows) do count = count + 1 end
 	-- (Self highlight its own row since 2026-12-11, under Under you.)
 	-- (Target frame, 2026-12-12, after Nameplate.)
-	Check(count == 7 and #places == 7 and places[2] == "Self" and places[3] == "Plate" and places[4] == "Frame",
+	-- (Sound, 2026-12-12, the last row: nothing to show, so not a place.)
+	Check(count == 8 and rows.Sound ~= nil and #places == 7 and places[2] == "Self" and places[3] == "Plate" and places[4] == "Frame",
 		("a row per place (%d), Self highlight second, Target frame after Nameplate"):format(count))
 	Check(ns.rangeLookTabs == nil, "no look tabs any more")
 	local function Names(list)

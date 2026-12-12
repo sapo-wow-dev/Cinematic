@@ -157,6 +157,7 @@ local function PlateArt2(ours)
 end
 
 local zoomMax -- (the keepzoom step's raised farthest zoom, let go if it's stopped midway)
+local ownSound -- (the sound step's wrapped player, put back if it's stopped midway)
 ns.TestKit.Define({
 	name = "rangehint", key = "rangeHintTest", title = "Range Vision",
 	about = "A mark under your character while your target is out of your spell's range (Visions/RangeHint.lua)",
@@ -4541,6 +4542,153 @@ ns.TestKit.Define({
 		-- the plate on your longest attack, each by its own answer (stand-ins,
 		-- per spell: no walking); then the Whens: While in range on the plate,
 		-- Coming into range under you (for ARRIVE_HOLD, then gone).
+		-- The Sound row (the user, 2026-12-12; Tools/range-vision-sound-plan.md):
+		-- its page, its popup beside the Sounds panel, each crossing's sound with
+		-- a stand-in range answer, and how long each of our eight runs (their
+		-- lengths in CombatSounds.lua were a guess). Your one action: an enemy targeted.
+		{ key = "sound", title = "The Sound row: its page, the Sounds panel, a sound in and one out",
+			needs = "an enemy you can target, any distance; the game's sound on",
+			proven = "q53ac 2026-12-12: 10/10, each crossing's sound once, the Sounds panel beside the settings on its first open",
+			run = function(r)
+			local RH = ns.RangeHint
+			if not (RH and RH.Sound and ns.OpenSoundPicker) then return r:Fail("the Sound row's code not loaded") end
+			r:Log(("sound: all %s, effects %s at %s, master %s"):format(tostring(GetCVar("Sound_EnableAllSound")),
+				tostring(GetCVar("Sound_EnableSFX")), tostring(GetCVar("Sound_SFXVolume")), tostring(GetCVar("Sound_MasterVolume"))))
+			if GetCVar("Sound_EnableAllSound") ~= "1" or GetCVar("Sound_EnableSFX") == "0" then
+				return r:Skip("the game's sound or its effects are off: nothing would play")
+			end
+			r:Set("handleRangeHint", true)
+			RowsAsNew(r, "auto")
+			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
+			r:Set("rangeLookClickRing", false)
+			r:Set("rangeLookSelfHighlight", false)
+			r:Set("rangePlaceAlwaysSound", true)
+			r:Set(ns.RangeHintSpellKey("Sound"), "auto")
+			r:Set("rangeSoundIn", 206593)
+			r:Set("rangeSoundOut", 206823)
+			ns.RangeHintRefresh()
+			r:WaitFor("Target an enemy (any distance)", { handsOff = (UnitExists("target") and not ns.RangeTargetWhyNot()) or nil,
+				check = function() return UnitExists("target") and not ns.RangeTargetWhyNot() and "an enemy" end })
+			r:Prompt("Hands off: a few short sounds, then the page", nil, 60, nil, true)
+			-- The crossings, the game's range stood in, and the game's own ambience left alone.
+			local s, ambience = RH.Sound(), GetCVar("Sound_AmbienceVolume")
+			local real = ns.PlayOwnSound
+			ownSound = real
+			local took = {}
+			-- (In CineMode, as the user always plays: its Show in row on Always.)
+			r.cineAllowed = true
+			local function Cine(on)
+				if ns.IsCineModeOn and _G.Cinematic_ToggleCineMode and (ns.IsCineModeOn() and true or false) ~= on then
+					_G.Cinematic_ToggleCineMode()
+				end
+			end
+			Cine(true)
+			ns.PlayOwnSound = function(id) local ok = real(id) took[#took + 1] = { id, ok, GetTime() } return ok end
+			local function Took(from)
+				local words = {}
+				for i = from, #took do words[#words + 1] = ("%d %s"):format(took[i][1], took[i][2] and "played" or "REFUSED") end
+				return #words > 0 and table.concat(words, ", ") or "none"
+			end
+			RH.Fake(false)
+			r:Sleep(1.2)
+			local n = #took
+			RH.Fake(true)
+			r:Sleep(1.5)
+			local into = Took(n + 1)
+			r:Verdict(#took == n + 1 and took[n + 1][1] == 206593 and took[n + 1][2], "into range: " .. into)
+			RH.Fake(false)
+			r:Sleep(1.5)
+			r:Verdict(#took == n + 2 and took[n + 2][1] == 206823 and took[n + 2][2], "out of range: " .. Took(n + 2))
+			n = #took
+			for i = 1, 5 do RH.Fake(i % 2 == 1) r:Sleep(0.12) end
+			r:Sleep(1.5)
+			r:Verdict(#took == n + 1, "five crossings in 0.6 s: one sound (" .. Took(n + 1) .. ")")
+			r:Verdict(GetCVar("Sound_AmbienceVolume") == ambience, "your Ambience volume as it was: " .. tostring(ambience))
+			r:Log("CineMode during the crossings: " .. tostring(ns.IsCineModeOn and ns.IsCineModeOn()))
+			Cine(false)
+			r.cineAllowed = nil
+			ns.PlayOwnSound, ownSound = real, nil
+			RH.Fake(nil)
+			r:Log(("the real answer now: %s, spell %s, reaches %s"):format(tostring(s.why), tostring(s.spell), tostring(s.reaches)))
+			-- Each of ours: taken by the game, and how long it runs.
+			local ended = {}
+			local ear = CreateFrame("Frame")
+			pcall(ear.RegisterEvent, ear, "SOUNDKIT_FINISHED")
+			ear:SetScript("OnEvent", function(_, _, handle) ended[handle] = GetTime() end)
+			local refused = {}
+			for _, id in ipairs({ 206593, 206823, 856, 857, 5274, 5275, 218229, 218517 }) do
+				local from = GetTime()
+				local ok, will, handle = pcall(PlaySound, id, "SFX", false, true)
+				if ok and will and handle then
+					while not ended[handle] and GetTime() - from < 6 do r:Sleep(0.05) end
+					r:Log(("length: %d %s: %s (listed %.1f s)"):format(id, ns.CombatSoundName(id),
+						ended[handle] and ("%.2f s"):format(ended[handle] - from) or "no end in 6 s", ns.COMBAT_SOUND[id][4]))
+					if not ended[handle] then pcall(StopSound, handle, 100) end
+				else
+					refused[#refused + 1] = tostring(id)
+					r:Log(("length: %d %s: refused (%s)"):format(id, ns.CombatSoundName(id), tostring(will)))
+				end
+				r:Sleep(0.3)
+			end
+			ear:UnregisterAllEvents()
+			r:Verdict(#refused == 0, "the game plays all eight (refused: " .. (#refused > 0 and table.concat(refused, ", ") or "none") .. ")")
+			-- The page: the row, its popup, the Sounds panel beside it.
+			pcall(ns.OpenOptions, "Range Vision")
+			r:Sleep(0.8)
+			local panel = _G.SettingsPanel or UIParent
+			if ns.rangeVisionPickTab then ns.rangeVisionPickTab(1) end
+			if ns.RefreshOptions then ns.RefreshOptions() end
+			r:Sleep(0.3)
+			local row = ns.rangePlaceRows and ns.rangePlaceRows.Sound or {}
+			if row.look then ScrollTo(row.look) end
+			r:Sleep(0.3)
+			local bad = {}
+			for _, part in ipairs({ "name", "look", "range", "when", "hear" }) do
+				local f = row[part]
+				if not (f and f:IsVisible()) then
+					bad[#bad + 1] = part .. " not shown"
+				else
+					for _, hit in ipairs(r:Overlaps(f, panel)) do bad[#bad + 1] = part .. " over " .. hit end
+				end
+			end
+			r:Verdict(#bad == 0, ("the row shown and clear, says %s / %s / %s (%s)"):format(tostring(row.look and row.look:GetText()),
+				tostring(row.range and row.range:GetText()), tostring(row.when and row.when.words:GetText()),
+				#bad > 0 and table.concat(bad, "; ") or "ok"))
+			r:Shot("Alerts: the Sound row", { behind = panel })
+			local pop = ns.rangePlaceOpen and ns.rangePlaceOpen("Sound", "look")
+			local lines = ns.rangeSoundLines
+			if not (pop and lines) then return r:Fail("its popup didn't open") end
+			r:Sleep(0.3)
+			r:Shot("the popup: Coming in, Going out", { behind = panel })
+			lines[1].change:Click()
+			r:Sleep(0.5)
+			local picker = _G.CinematicCombatSoundPicker
+			local apart = picker and picker:IsVisible() and (picker:GetLeft() * picker:GetEffectiveScale() >= pop:GetRight() * pop:GetEffectiveScale()
+				or picker:GetRight() * picker:GetEffectiveScale() <= pop:GetLeft() * pop:GetEffectiveScale())
+			r:Verdict(picker and picker:IsVisible() and pop:IsShown(), "Change: the Sounds panel up, the popup still there")
+			r:Verdict(apart, "the panel beside the popup, not over it")
+			r:Shot("the Sounds panel from Coming in", { behind = { panel, picker } })
+			if picker then
+				picker.rows[3].pick:Click()
+				r:Sleep(0.6)
+				local now, out = ns.RangeSounds()
+				r:Verdict(now == picker.list[3][1] and out == 206823 and lines[1].said:GetText() == ns.CombatSoundName(now),
+					("a pick takes the last one's place, its line says so: %s"):format(tostring(lines[1].said:GetText())))
+			end
+			lines[1].none:Click()
+			r:Sleep(0.3)
+			r:Verdict(ns.RangeSounds() == 0 and row.when.words:GetText() == ns.L["Going out"] and not (picker and picker:IsShown()),
+				"None: coming in off, When says " .. tostring(row.when.words:GetText()) .. ", the panel closed")
+			ns.rangePlaceClose()
+			if ns.rangeVisionPickTab then
+				ns.rangeVisionPickTab(2)
+				r:Sleep(0.4)
+				r:Shot("Show in: the Sound row", { behind = panel })
+				ns.rangeVisionPickTab(1)
+			end
+			ScrollTo(nil)
+			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then HideUIPanel(_G.SettingsPanel) end
+		end },
 		{ key = "tworows", title = "two rows, two spells: melee under you, a ranged spell on the plate, and the Whens",
 			handsOff = true, needs = "an enemy you can target, any distance", run = function(r)
 			local RH, RL = ns.RangeHint, ns.RangeLooks
@@ -5821,6 +5969,7 @@ ns.TestKit.Define({
 		end },
 	},
 	finish = function()
+		if ownSound then ns.PlayOwnSound, ownSound = ownSound, nil end
 		if ns.RangeHint then
 			ns.RangeHint.Fake(nil)
 			if ns.RangeHint.FakeSteps then ns.RangeHint.FakeSteps(nil) end
