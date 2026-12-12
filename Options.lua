@@ -1624,7 +1624,10 @@ function ns.UnitPartLabels()
 		{ "Health", L["Health bar"] }, { "DeadText", L["Dead text"] }, { "Power", L["Power bar"] }, { "Numbers", L["Bar numbers"] },
 		{ "Art", L["Frame art"] },
 		{ "PvP", L["PvP icon"] }, { "Icons", L["Icons"] }, { "Auras", L["Auras"] },
-		{ "CombatText", L["Hit text"] }, { "Threat", L["Threat"] }, { "CastBar", L["Cast bar"] },
+		{ "CombatText", L["Hit text"] }, { "Threat", L["Threat"] },
+		-- (Third: its label's tooltip.)
+		{ "ThreatPercent", L["Threat percent"], L["How much of the mob's threat you have, as a number over the frame. The game shows none while you fight a mob alone. Turns on the game's own setting for it, which shows it on boss frames too."] },
+		{ "CastBar", L["Cast bar"] },
 	}
 end
 -- Lists holding what you made beside settings: a page's Reset leaves those
@@ -11201,16 +11204,17 @@ function ns.UnitPartRow(content, labelWidth, layout, unit, title, part, same, ba
 	label:SetWidth(labelWidth - 4 - ns.GRID_DOT_ROOM - indent)
 	label:SetJustifyH("LEFT")
 	label:SetWordWrap(false)
-	return row, label, ns.LabelHover(content, label) -- (full name while cut short)
+	return row, label, ns.LabelHover(content, label, part[3]) -- (full name while cut short, or its tooltip)
 end
 -- A frame set apart from the target (its Same as target unticked): its parts'
 -- rows start as the target's (keys: its parts), unless it has choices of its
--- own from before (Always unticked, a dropdown or role ticked, a rule).
+-- own from before (Always changed, a dropdown or role ticked, a rule).
 function ns.CopyTargetParts(unit, keys)
 	local db, lists = ns.GetDB(), ns.UnitPartLists()
 	for _, key in ipairs(keys) do
 		local own = "unitPart" .. unit .. key
-		if db[own] == false or (db.frameRules and db.frameRules[own]) then
+		-- (Changed, not unticked: the threat percent's starts unticked.)
+		if (db[own] ~= nil and db[own] ~= ns.DEFAULTS[own]) or (db.frameRules and db.frameRules[own]) then
 			return
 		end
 		for _, list in ipairs(lists) do

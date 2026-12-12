@@ -1914,21 +1914,23 @@ end
 -- on your and your pet's portraits, the strip behind the name and the "Dead"
 -- label only on the target's and focus's frames, the ring behind the level on yours, the target's
 -- and the focus's (UNIT_PART_ONLY). (The cast bar: the
--- target's and focus's only, the frames that have one.)
+-- target's and focus's only, the frames that have one. The threat percent:
+-- theirs too, and off to start with, as the game has it: FRAMES.ThreatNumbers.)
 ns.UNIT_PART_FRAMES = { "Player", "Pet", "Target", "ToT", "Focus", "FocusToT" }
 ns.UNIT_PARTS = { "Portrait", "Name", "NameBack", "Level", "LevelBack", "Health", "DeadText", "Power", "Numbers", "Art", "PvP", "Icons", "Auras", "CombatText",
-	"Threat", "CastBar" }
+	"Threat", "ThreatPercent", "CastBar" }
 ns.UNIT_PART_ONLY = {
 	CombatText = { Player = true, Pet = true },
 	NameBack = { Target = true, Focus = true },
 	DeadText = { Target = true, Focus = true },
 	LevelBack = { Player = true, Target = true, Focus = true },
+	ThreatPercent = { Target = true, Focus = true },
 }
 for _, part in ipairs(ns.UNIT_PARTS) do
 	local only = ns.UNIT_PART_ONLY[part]
 	for _, frame in ipairs(ns.UNIT_PART_FRAMES) do
 		if not only or only[frame] then
-			DEFAULTS["unitPart" .. frame .. part] = true
+			DEFAULTS["unitPart" .. frame .. part] = part ~= "ThreatPercent"
 		end
 	end
 end

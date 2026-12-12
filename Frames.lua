@@ -18635,6 +18635,9 @@ do
 	-- hidden while either column says so). By the keys the game keeps them
 	-- on, the same on the target and focus frames.
 	TARGET.Threat = { "threatNumericIndicator", "threatIndicator" }
+	-- The percentage by a row of its own, which turns the game's setting for it
+	-- on (FRAMES.ThreatNumbers). No row where the client hasn't the setting.
+	TARGET.ThreatPercent = GetCVar("threatShowNumeric") ~= nil and { "threatNumericIndicator" } or nil
 	-- The cast bar under the frame (spellbar on every client; by its name too).
 	TARGET.CastBar = function(frame)
 		local name = frame.GetName and frame:GetName()
@@ -18989,6 +18992,60 @@ do
 	function ns.AnyUnitPartHidden()
 		return next(hidden) ~= nil
 	end
+	-- The threat percent over the target and focus: a row of its own
+	-- (ThreatPercent), which has the game's setting for it (threatShowNumeric,
+	-- console only, one for both frames and the boss frames) held on while
+	-- either frame's row is in use: any tick, a rule, or the Style hub's
+	-- override showing it. Held the whole time, its ticks only fade the number,
+	-- so no fight writes it. Not in use (as it starts): the number goes with the
+	-- Threat row, as it did before it had its own, for those who turned it on
+	-- themselves. numbers[frame name], as last applied: "row" (its own row
+	-- decides), "off" (on only for the other frame: hidden), nil (with Threat).
+	-- (numberUsed[frame name]: its row in use, a table kept between passes.)
+	FRAMES.numbers, FRAMES.numberUsed = {}, {}
+	FRAMES.GLOW = { "threatIndicator" }
+	ns.threatNumberCVars = TARGET.ThreatPercent and ns.CVarSet("Threat percent on",
+		"a Threat percent row (target, focus) is in use", { playerWins = true, values = { threatShowNumeric = "1" } }) or nil
+	function FRAMES.ThreatRowUsed(key)
+		if ns.db[key] or ns.RuleTest(key) or ns.IsCombatShowOn(key) or ns.IsQuietShowOn(key) or ns.IsCamShowOn(key)
+			or ns.IsEnemyShowOn(key) or ns.IsFriendlyShowOn(key) then
+			return true
+		end
+		for _, place in ipairs(ns.PLACE_SHOW) do
+			if ns.IsPlaceShowOn(place.list, key) then return true end
+		end
+		return false
+	end
+	function FRAMES.ThreatNumbers(unitsOn)
+		local numbers, set = FRAMES.numbers, ns.threatNumberCVars
+		if not set then return numbers end
+		local wanted = false
+		local counts = unitsOn and ns.db.enabled and not ns.IsSuspended()
+		for _, entry in ipairs(FRAMES) do
+			if entry[2] == TARGET and _G[entry[1]] then
+				local key = FRAMES.Key(entry, "ThreatPercent")
+				local over = counts and ns.StyleOverride(key) or nil
+				local used = over ~= nil or counts and FRAMES.ThreatRowUsed(key) or false
+				if used and over ~= "hide" then wanted = true end
+				FRAMES.numberUsed[entry[1]] = used
+			end
+		end
+		ns.ApplyCVarSet(set, wanted)
+		-- (On for one frame's row alone: the other's stays away, unless your own
+		-- setting had it on there.)
+		local other = wanted and tonumber(ns.db.savedCVars.threatShowNumeric or GetCVar("threatShowNumeric")) ~= 1
+			and "off" or nil
+		for name, used in pairs(FRAMES.numberUsed) do
+			local number = used and "row" or other
+			if numbers[name] ~= number then
+				numbers[name] = number
+				-- (Which row it goes with changed: the Hover groups' parts it's in too.)
+				local region = Field(_G[name], "threatNumericIndicator")
+				if region then FRAMES.partOf[region] = nil end
+			end
+		end
+		return numbers
+	end
 	function ns.ApplyUnitFrameParts()
 		if not ns.db then
 			return
@@ -18999,23 +19056,38 @@ do
 		wipe(FRAMES.ruled)
 		-- (The HUD page's switch, and its Unit frames section's.)
 		local unitsOn = ns.PageOn("showInUnits")
+		local numbers = FRAMES.ThreatNumbers(unitsOn)
 		for _, entry in ipairs(FRAMES) do
 			local frame = _G[entry[1]]
 			if frame then
+				local number = numbers[entry[1]]
 				local held = FRAMES.held[entry[1]]
 				local artHide, artKeep, artRuled = false, false, false
 				for _, part in ipairs(ns.UNIT_PARTS) do
 					local key = FRAMES.Key(entry, part)
 					-- (The Style hub's Overrides tab over the row, with the HUD page on.)
 					local over = unitsOn and ns.StyleOverride(key) or nil
-					local hide = over == "hide" or not over and unitsOn and FRAMES.Hidden(key)
+					-- (The threat percent by its own row only while that's in use: asked
+					-- otherwise, its unticked Always would keep the loop below awake.)
+					local apart = part == "ThreatPercent" and number ~= "row"
+					local hide
+					if apart then
+						hide = number == "off"
+					else
+						hide = over == "hide" or not over and unitsOn and FRAMES.Hidden(key)
+					end
 					-- (ruled: it fades as it changes. A rule, or Always unticked with
 					-- the other columns bringing it up (a fight, a target): those
 					-- snapped out while the rest of the UI faded, 2026-11-17.)
-					local ruled = key and not over and (ns.RuleTest(key) ~= nil or ns.db[key] == false)
+					local ruled = key and not over and not apart and (ns.RuleTest(key) ~= nil or ns.db[key] == false)
 					local keep = not over and held and held[part] or false
 					if part == "Art" then artHide, artKeep, artRuled = hide or false, keep, ruled or false end
 					local paths = entry[2][part]
+					if apart and not number then
+						paths = nil
+					elseif part == "Threat" and number then
+						paths = FRAMES.GLOW
+					end
 					if type(paths) == "function" then
 						for _, region in ipairs(paths(frame)) do
 							FRAMES.Claim(region, entry[1], part, hide, keep, ruled)
@@ -19106,11 +19178,14 @@ do
 							if Field(frame, path) then has = true break end
 						end
 					end
-					if has then
+					-- (The threat percent not in use goes with the Threat row: no line of its own.)
+					local number = part == "ThreatPercent" and FRAMES.numbers[name]
+					if has and number ~= nil then
 						local key = FRAMES.Key(entry, part)
 						local over = not pageOff and ns.StyleOverride(key) or nil
 						out[#out + 1] = { part = part, key = key, over = over, pageOff = pageOff,
-							hidden = over == "hide" or (not over and not pageOff and FRAMES.Hidden(key)) or false,
+							hidden = number == "off" or over == "hide"
+								or (not over and not pageOff and FRAMES.Hidden(key)) or false,
 							held = not over and held and held[part] or false,
 							same = entry[5] and ns.db[entry[5]] ~= false or false }
 					end

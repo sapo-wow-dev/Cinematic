@@ -343,6 +343,7 @@ Dev\ListFoldTest.lua
 Dev\KitCheckTest.lua
 Dev\FramesRestTest.lua
 Dev\BarNumbersTest.lua
+Dev\ThreatPercentTest.lua
 Dev\HolidayProbeTest.lua
 Dev\VitalsRecoverTest.lua
 Dev\CyrillicTest.lua

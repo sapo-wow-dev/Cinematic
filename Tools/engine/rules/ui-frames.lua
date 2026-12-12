@@ -2402,4 +2402,17 @@ return {
     proof = "/cine debug cvartrace 6, queue q7ac0 (Forever 71346): forbidden x1, both settings unchanged",
     source = "Dev/CVarTraceTest.lua, Tools/tests/plate-options-login.md",
   },
+  {
+    id = "forever.cvar.threat-number",
+    area = "cvars",
+    clients = { "forever" },
+    api = { "threatShowNumeric", "SetCVar", "C_CVar.GetCVarInfo", "CVarCallbackRegistry", "UnitFrame_UpdateThreatIndicator" },
+    when = "out of combat",
+    rule = "threatShowNumeric (0 by default, per account) shows the threat percent over the target, focus and boss frames (TargetFrame.threatNumericIndicator). An addon's SetCVar of it leaves the game's kept copy (CVarCallbackRegistry.cvarValueCache) secure and up to date at once, and adds no addon-written field on TargetFrame; written in a fight it isn't blocked either. While the mob is on you the number is UnitThreatPercentageOfLead, and a 0 is hidden: alone on a mob the lead is 0, so no number shows though the glow does. The game doesn't flag it secure (GetCVarInfo: account true, character false, locked false, secure false, read only false). The number's tab is 49x18, its bottom on the top of the name strip (ReputationColor). Which frames: from the game's source; the writes: tested.",
+    works = { "SetCVar(\"threatShowNumeric\", 1) from addon code, no ClearCache needed" },
+    status = "tested",
+    tested = "2026-12-12",
+    proof = "/cine debug bartaint 6, queue q8c32 (Forever 71346): copy secure=true right after our write and 1.5 s later with a target up; 0 new fields; errors +0, blocked +0. Written in a fight, and alone on a mob tanking true, status 3, scaled 100, raw 255, lead 0, none secret, no number: /cine debug threatpercent 1 3, queue q84f1. Not tested: a boss's threat",
+    source = "Tools/tests/threat-percent.md",
+  },
 }

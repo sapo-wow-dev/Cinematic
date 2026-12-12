@@ -68,6 +68,7 @@ local NAMES = {
 	findYourselfInRaid = "Self highlight in raids", findYourselfInBG = "Self highlight in battlegrounds",
 	raidFramesDisplayBuffs = "Raid frame buffs",
 	raidFramesDisplayDebuffs = "Raid frame debuffs", cooldownViewerEnabled = "Cooldown Manager",
+	threatShowNumeric = "Threat percent",
 }
 
 -- What each set is for, by its label (the dev copy's Held Game Settings names).
@@ -85,6 +86,7 @@ local PURPOSES = {
 	{ "^Friendly minion", "CineMode fades nameplates", "handlePlates" },
 	{ "^Offscreen plates", "Nameplates page: offscreen plates", "plateOffscreen" },
 	{ "^Raid ", "Raid frame auras fade" },
+	{ "^Threat percent on$", "Unit frames: Threat percent", "row:unitPartTargetThreatPercent" },
 	{ "^Game's damage numbers off$", "Combat Text Style" },
 	{ "^Nameplate style$", "Style: nameplate style", "handlePlateStyle" },
 	{ "^Class color names$", "Name Style: class colors" },

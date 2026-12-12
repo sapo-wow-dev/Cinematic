@@ -6,6 +6,9 @@
 -- run was tainted before MultiActionBar_ShowAllGrids, so a field it read (or a
 -- global it called) was ours. Nothing to do: it scans, logs each tainted
 -- field with who wrote it, and fails on any written by Cinematic.
+-- Step threatcvar (2026-12-12, Tools/tests/threat-percent.md) is a probe of the
+-- same kind for the target frame: does our SetCVar of threatShowNumeric leave
+-- the game's kept copy of it (CVarCallbackRegistry.cvarValueCache) ours?
 local _, ns = ...
 if not (ns.TestKit and ns.BarTaintScan) then return end
 
@@ -34,10 +37,46 @@ local function Report(r, list, label)
 	r:Verdict(ours == 0, label .. ": no bar, spellbook or micro button field written by Cinematic")
 end
 
+-- The game keeps its own copy of some settings (Blizzard_SharedXMLBase
+-- CvarUtil.lua) and reads the copy while it draws. Whose it is now.
+local THREAT = "threatShowNumeric"
+local TargetFrame, CVarCallbackRegistry = _G.TargetFrame, _G.CVarCallbackRegistry
+local function ThreatCopy(r, label)
+	local cache = CVarCallbackRegistry and CVarCallbackRegistry.cvarValueCache
+	if type(cache) ~= "table" then
+		r:Log(label .. ": no CVarCallbackRegistry.cvarValueCache on this client")
+		return nil
+	end
+	local ok, secure, who = pcall(issecurevariable, cache, THREAT)
+	local value = rawget(cache, THREAT)
+	r:Log(("%s: setting %s, the game's copy %s, secure=%s by %s (ok %s)"):format(label, tostring(GetCVar(THREAT)),
+		tostring(value), tostring(secure), tostring(who), tostring(ok)))
+	if not ok then return nil end
+	return secure and true or false, value
+end
+
+-- TargetFrame's own fields an addon wrote, by name, and who.
+local function TargetFields()
+	local list = {}
+	for key in pairs(TargetFrame) do
+		if type(key) == "string" then
+			local ok, secure, who = pcall(issecurevariable, TargetFrame, key)
+			if ok and not secure then list[key] = tostring(who) end
+		end
+	end
+	return list
+end
+
 ns.TestKit.Define({
 	name = "bartaint", key = "barTaintTest", title = "Action bars: fields we tainted",
 	about = "opening the spellbook in a fight blocked every action bar call as ours: which bar or spellbook field we wrote",
 	settings = {},
+	cvars = { "threatShowNumeric", "threatWarning" },
+	putBack = function(extra)
+		if extra[THREAT] == nil then return end
+		SetCVar(THREAT, extra[THREAT])
+		return THREAT .. " back to " .. tostring(GetCVar(THREAT))
+	end,
 	cineMode = true, -- (left on: the bars fade in CineMode, which may be what taints them)
 	steps = {
 		{ key = "scan", title = "scan the bars, spellbook and micro buttons (nothing to do)", proven = "qeab4 2026-11-24 1/1", run = function(r)
@@ -179,6 +218,82 @@ ns.TestKit.Define({
 				book = function() return PlayerSpellsFrame and PlayerSpellsFrame:IsShown() end,
 				cineMode = function() return ns.IsCineModeOn() end,
 			})
+		end },
+		-- (No gamepad = on/off for it: the copy is kept the same way in both.)
+		{ key = "threatcvar", title = "the threat percent setting written by us (target yourself if asked)", proven = "q8c32 2026-12-12 3/3", run = function(r)
+			if not (issecurevariable and TargetFrame and TargetFrame.threatNumericIndicator) then
+				return r:Skip("no issecurevariable or no threat number on the target frame here")
+			end
+			r:Verdict(Control(r), "control: the scan sees a field we wrote as tainted")
+			r:Probe("GetCVarInfo(threatShowNumeric)", C_CVar.GetCVarInfo, THREAT)
+			r:Probe("IsThreatWarningEnabled()", _G.IsThreatWarningEnabled)
+			ThreatCopy(r, "at the start")
+			-- (The target frame reads it every half second, only with a target up.)
+			if not UnitExists("target") then
+				r:WaitFor("Target yourself", { check = function() return UnitExists("target") end,
+					buttons = { { kind = "targetself" } } })
+			end
+			r:Sleep(1.5)
+			ThreatCopy(r, "read by the game, a target up")
+			local before = TargetFields()
+			local yours = GetCVar(THREAT)
+			r:Keep(THREAT, yours) -- (put back at the end, or at the next login)
+			local other = yours == "1" and "0" or "1"
+
+			-- A: just written, as any of our settings.
+			SetCVar(THREAT, other)
+			ThreatCopy(r, "A, right after our write")
+			r:Sleep(1.5)
+			local cleanA, valueA = ThreatCopy(r, "A, 1.5 s later")
+			r:Verdict(cleanA ~= nil and valueA == other and UnitExists("target"), "A answered: our write leaves the game's copy "
+				.. (cleanA and "CLEAN" or "OURS (tainted)"))
+
+			-- B: the copy dropped after the write, so the game reads the setting
+			-- again itself (it keeps a copy only when nothing it read was ours).
+			SetCVar(THREAT, yours)
+			CVarCallbackRegistry:ClearCache(THREAT)
+			ThreatCopy(r, "B, right after the write and ClearCache")
+			r:Sleep(1.5)
+			local cleanB, valueB = ThreatCopy(r, "B, 1.5 s later")
+			r:Verdict(cleanB ~= nil and UnitExists("target"), ("B answered: with ClearCache the copy is %s, %s"):format(
+				cleanB and "CLEAN" or "OURS (tainted)", valueB == nil and "never kept again" or "kept again by the game"))
+
+			local new = 0
+			for key, who in pairs(TargetFields()) do
+				if not before[key] then
+					new = new + 1
+					r:Log(("    TargetFrame.%s is now by %s"):format(key, who))
+				end
+			end
+			r:Log(("TargetFrame: %d field(s) newly an addon's"):format(new))
+
+			-- Where the number goes on the look you wear: a stand-in drawn over its
+			-- spot (the game shows the real one only with threat).
+			local main = TargetFrame.TargetFrameContent.TargetFrameContentMain
+			local tab = TargetFrame.threatNumericIndicator
+			for label, region in pairs({ tab = tab, strip = main.ReputationColor, name = main.Name,
+				health = main.HealthBarsContainer, art = TargetFrame.TargetFrameContainer.FrameTexture,
+				portrait = TargetFrame.TargetFrameContainer.Portrait }) do
+				r:Probe("rect " .. label, region.GetScaledRect, region)
+			end
+			r:Log(("look: theme %s, shape %s, name strip %s"):format(tostring(ns.db.styleTheme), tostring(ns.db.ufShape),
+				tostring(ns.db.ufNameBack)))
+			local ok, left, bottom, width, height = pcall(tab.GetScaledRect, tab)
+			if not (ok and left) then return r:Fail("the number's spot has no rect") end
+			local scale = UIParent:GetEffectiveScale()
+			local mock = CreateFrame("Frame", nil, UIParent)
+			mock:SetFrameStrata("HIGH")
+			mock:SetSize(width / scale, height / scale)
+			mock:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", left / scale, bottom / scale)
+			local border = mock:CreateTexture(nil, "ARTWORK")
+			border:SetAllPoints()
+			border:SetTexture("Interface\\TargetingFrame\\NumericThreatBorder")
+			border:SetTexCoord(0, 0.765625, 0, 0.5625)
+			local text = mock:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+			text:SetPoint("TOP", 0, -4)
+			text:SetText("49%")
+			r:Shot("a stand-in at the threat number's spot, your look", { behind = TargetFrame })
+			mock:Hide()
 		end },
 	},
 })

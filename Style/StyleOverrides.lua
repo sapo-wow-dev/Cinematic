@@ -78,7 +78,7 @@ local function Sections()
 		{ "Portrait", L["Portrait"] }, { "Name", L["Name"] }, { "NameBack", L["Name background"] }, { "Level", L["Level"] },
 		{ "LevelBack", L["Level background"] }, { "Health", L["Health bar"] }, { "DeadText", L["Dead text"] }, { "Power", L["Power bar"] }, { "Numbers", L["Bar numbers"] },
 		{ "Art", L["Frame art"] }, { "PvP", L["PvP icon"] }, { "Icons", L["Icons"] }, { "Auras", L["Auras"] },
-		{ "CombatText", L["Hit text"] }, { "Threat", L["Threat"] }, { "CastBar", L["Cast bar"] },
+		{ "CombatText", L["Hit text"] }, { "Threat", L["Threat"] }, { "ThreatPercent", L["Threat percent"] }, { "CastBar", L["Cast bar"] },
 	}
 	local PLATE = {
 		{ "Health", L["Health bar"] }, { "Name", L["Name"] }, { "CastBar", L["Cast bar"] }, { "Buffs", L["Buffs"] },
