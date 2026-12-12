@@ -7,6 +7,9 @@ local now, timers, tickers = 100, {}, {}
 local hovered, broken = false, false
 local cvars = { statusText = "1", statusTextDisplay = "NONE" }
 local bar, text
+-- (loses: the bug, the number lost as a portrait shape comes off; its count reads secret then.)
+local LOST, lost, loses, shaped = {}, false, false, false
+issecretvalue = function(value) return rawequal(value, LOST) end
 local ns = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc", function()
 	GetTime = function() return now end
 	InCombatLockdown = function() return false end
@@ -26,7 +29,8 @@ local ns = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc", funct
 	text.GetAlpha = function() return 1 end
 	text.GetCenter = function() return 50, 10 end
 	text.GetText = function() return "10 / 10" end
-	bar.TextString = text
+	bar.TextString, bar.LeftText, bar.RightText, frame.manabar = text, false, false, false
+	text.GetNumPoints = function() return lost and LOST or 1 end
 end)
 local getCVar = GetCVar
 GetCVar = function(name) if cvars[name] then return cvars[name] end return getCVar(name) end
@@ -40,17 +44,21 @@ end
 local cine = false
 ns.IsCineModeOn = function() return cine end
 Cinematic_ToggleCineMode = function() cine = not cine end
-ns.RefreshUnitStyle, ns.ApplyUnitFrameParts = function() end, function() end
+ns.RefreshUnitStyle = function()
+	if loses and shaped and ns.db.ufShape == "game" then lost = true end
+	shaped = ns.db.ufShape == "circle"
+end
+ns.ApplyUnitFrameParts = function() end
 ns.MouseFocus = function() return nil end
 ns.PadTestBox, ns.PadTestBoxHide = function() end, function() end
 ns.TestKit.GamepadUI = function() return false end
 
-local function Run(label, isBroken, want)
+local function Run(label, isBroken, want, steps)
 	broken, hovered = isBroken, false
 	CinematicDB.barNumbersTestLog = nil
 	local before = { style = ns.db.ufStyle, color = ns.db.ufHealthColor, shape = ns.db.ufShape, part = ns.db.unitPartPlayerNumbers }
 	local started = now
-	ns.HandleSlash("debug barnumbers full")
+	ns.HandleSlash("debug barnumbers" .. (steps or " 1 2 3 4"))
 	for _ = 1, 600 do
 		now = now + 0.1
 		if now > started + 15 then hovered = true end
@@ -73,4 +81,9 @@ local function Run(label, isBroken, want)
 end
 Run("number up on hover", false, "6 pass, 0 fail")
 Run("number never up on hover", true, "1 pass, 5 fail")
+Run("a player's settings and a shape on and off", false, "1 pass, 0 fail, 0 skip", " 5 6")
+Run("the shape taken off part by part", false, "0 pass, 0 fail, 0 skip", " 7")
+Run("the numbers kept", false, "7 pass, 0 fail, 0 skip", " 8")
+loses = true
+Run("the numbers lost as the shape comes off", false, "1 pass, 6 fail, 0 skip", " 8")
 -- luacheck: pop

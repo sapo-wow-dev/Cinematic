@@ -8,6 +8,20 @@
 --   3 looks   the mouse kept there: CineMode off, then Unit Frame Style off, class
 --             colored, and with a round portrait: up in each (PASS/FAIL), a shot of each
 --   4 hidden  the HUD page's Bar numbers off: what the same reading says then
+--   5 theirs  a player's settings (/cine log 2026-12-12): Hover Groups off, Unit Frame
+--             Style on, CineMode off: the mouse on the bar, a shot
+--   6 shape   the mouse kept there: a round portrait on, then off again, then the
+--             Style off, a shot of each: is the number still there once its place
+--             was put back (UnitStyle.lua PutBackNumber, read while it's secret)?
+--             Then put on its usual spot by the test, a shot
+--   7 parts   no mouse (Status Text on keeps the number up): the round portrait on,
+--             then each part of taking it off done by the test on its own, a shot
+--             of each: the usual spot, the game's font back, then the place as read
+--             (what loses it), then ways to bring it back. Needs a /reload before
+--             (a number already lost stays lost) and one after
+--   8 back    the fix (UnitStyle.lua PutBackNumber): no mouse, the round portrait on and
+--             off, then Slate's sleek bar on and off, twice over: the numbers still have
+--             a place (PASS/FAIL) and are drawn (shots)
 -- Into CinematicDB.barNumbersTestLog. Dev copy only.
 local _, ns = ...
 
@@ -61,7 +75,7 @@ ns.TestKit.Define({
 	key = "barNumbersTest",
 	title = "Player frame numbers on mouseover",
 	about = "the player frame's health number comes up on mouseover, in CineMode, out of it and with Unit Frame Style",
-	settings = { "styleGeneral", "ufStyle", "ufHealthColor", "ufShape", "unitPartPlayerNumbers" },
+	settings = { "styleGeneral", "ufStyle", "ufHealthColor", "ufShape", "unitPartPlayerNumbers", "ufFont", "mouseover", "styleTheme" },
 	cvars = { "statusText", "statusTextDisplay" },
 	files = { "Frames.lua", "Style/UnitStyle.lua" },
 	cineMode = true,
@@ -73,7 +87,7 @@ ns.TestKit.Define({
 		return "Status Text " .. tostring(extra.statusText) .. ", CineMode " .. tostring(extra.cine)
 	end,
 	steps = {
-		{ key = "ready", title = "Status Text off, the number down", handsOff = true, run = function(r)
+		{ key = "ready", proven = "run qc419: down with no mouse on it", title = "Status Text off, the number down", handsOff = true, run = function(r)
 			if InCombatLockdown() then return r:Abort("in a fight: out of one first") end
 			if not Bar() then return r:Abort("the game's player frame isn't here") end
 			r:Keep("statusText", GetCVar("statusText") or "0")
@@ -128,6 +142,184 @@ ns.TestKit.Define({
 			-- Hover Group. What it says tells whether this row can be the player's cause.)
 			r:Log("Bar numbers off, hovered: number " .. (Read(r, "Bar numbers off") and "UP" or "DOWN"))
 			r:Shot("Bar numbers off, hovered", { behind = _G.PlayerFrame })
+		end },
+		{ key = "theirs", proven = "run qd674 (2026-12-12, Forever 71346): up, shot 081849", title = "a player's settings: the mouse on your health bar", run = function(r)
+			if InCombatLockdown() then return r:Abort("in a fight: out of one first") end
+			r:Keep("statusText", GetCVar("statusText") or "0")
+			r:Keep("cine", ns.IsCineModeOn() and true or false)
+			SetCVar("statusText", "0")
+			if ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
+			r:Set("mouseover", false)
+			r:Set("styleGeneral", true)
+			r:Set("ufStyle", true)
+			r:Set("ufFont", "game")
+			r:Set("ufShape", "game")
+			r:Set("ufHealthColor", "game")
+			ns.RefreshUnitStyle()
+			r:WaitFor("Put the mouse on your PLAYER FRAME'S HEALTH BAR and leave it there till DONE", { check = OnBar })
+			r:Prompt("Hands off: keep the mouse there", nil, nil, nil, true)
+			r:Sleep(1.2)
+			r:Verdict(Read(r, "their settings"), "their settings, CineMode off: the number is up")
+			r:Shot("their settings", { behind = _G.PlayerFrame })
+		end },
+		{ key = "shape", proven = "run qd674 (2026-12-12, Forever 71346): gone once the shape is off, and still gone on its usual spot", title = "a portrait shape on, then off", handsOff = true, run = function(r)
+			if not OnBar() then return r:Skip("the mouse isn't on the bar") end
+			local bar, log, lines = Bar(), ns.Log, {}
+			local function Spot(label)
+				local text = bar.TextString
+				local n = ns.NumPoints(text)
+				r:Log(("%s: points %s, the first %s"):format(label, ns.TestKit.Shown(n),
+					Plain((select(4, text:GetPoint(1)))) ~= nil and "readable" or "secret or none"))
+			end
+			-- (What the style says as it goes, "put back refused" say: secret lines too.)
+			ns.Log = function(kind, line, ...)
+				if kind == "style" then lines[#lines + 1] = ns.TestKit.Shown(line) end
+				return log(kind, line, ...)
+			end
+			local function Look(label)
+				ns.RefreshUnitStyle()
+				r:Sleep(1.2)
+				Spot(label)
+				Read(r, label)
+				r:Shot(label, { behind = _G.PlayerFrame })
+			end
+			Spot("before")
+			r:Set("ufShape", "circle")
+			Look("round portrait on")
+			r:Set("ufShape", "game")
+			Look("round portrait off again")
+			r:Set("ufStyle", false)
+			Look("Unit Frame Style off")
+			ns.Log = log
+			r:Log(("style lines meanwhile %d: %s"):format(#lines, table.concat(lines, " / ")))
+			for _, each in ipairs({ bar, _G.PlayerFrame.manabar or nil }) do
+				for key, spot in pairs({ LeftText = { "LEFT", 2 }, RightText = { "RIGHT", -2 }, TextString = { "CENTER", 0 } }) do
+					local text = each[key]
+					if text then
+						text:ClearAllPoints()
+						text:SetPoint(spot[1], each, spot[1], spot[2], 0)
+					end
+				end
+			end
+			r:Sleep(0.5)
+			Spot("on its usual spot")
+			r:Shot("on its usual spot", { behind = _G.PlayerFrame })
+			r:Log("judged by the shots: the number there in each, or gone after the round portrait went off")
+		end },
+		{ key = "parts", proven = "run qadf1 (2026-12-12, Forever 71346): only the place as read loses it", title = "the round portrait taken off part by part", handsOff = true, run = function(r)
+			if InCombatLockdown() then return r:Abort("in a fight: out of one first") end
+			if not Bar() then return r:Abort("the game's player frame isn't here") end
+			local bar = Bar()
+			local text = bar.TextString
+			if not text then return r:Fail("the health bar has no TextString") end
+			local Shown = ns.TestKit.Shown
+			r:Keep("statusText", GetCVar("statusText") or "0")
+			r:Keep("cine", ns.IsCineModeOn() and true or false)
+			if ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
+			SetCVar("statusText", "1")
+			r:Set("styleGeneral", true)
+			r:Set("ufStyle", true)
+			r:Set("ufFont", "game")
+			r:Set("ufShape", "game")
+			ns.RefreshUnitStyle()
+			-- (Each answer as the game gives it: "secret" is told apart from none.)
+			local function Ask(method, ...)
+				if type(text[method]) ~= "function" then return "no such call" end
+				local got = ns.Pack(pcall(text[method], text, ...))
+				for n = 1, got.n do got[n] = Shown(got[n]) end
+				return table.concat(got, " ", 1, got.n)
+			end
+			local function Look(label)
+				r:Sleep(1)
+				r:Log(("%s: shown %s, visible %s, count %s"):format(label, Ask("IsShown"), Ask("IsVisible"), Ask("GetNumPoints")))
+				r:Log("  point " .. Ask("GetPoint", 1))
+				r:Log(("  place secret %s, values secret %s, rect %s"):format(Ask("IsAnchoringSecret"), Ask("HasSecretValues"), Ask("GetRect")))
+				r:Log(("  font %s, words %s, wide %s"):format(Ask("GetFont"), Ask("GetText"), Ask("GetStringWidth")))
+				r:Shot(label, { behind = _G.PlayerFrame })
+			end
+			local function Try(what, fn)
+				local ok, err = pcall(fn)
+				r:Log(("did: %s: %s"):format(what, ok and "ok" or "refused: " .. Shown(err)))
+			end
+			local function Usual()
+				text:ClearAllPoints()
+				text:SetPoint("CENTER", bar, "CENTER", 0, 0)
+			end
+			Look("1 the game's look")
+			r:Set("ufShape", "circle")
+			ns.RefreshUnitStyle()
+			Look("2 round portrait on")
+			Try("the usual spot", Usual)
+			Look("3 usual spot, nothing lost before")
+			Try("the game's font object", function() text:SetFontObject(_G.TextStatusBarText) end)
+			Look("4 the game's font back")
+			Try("its own words set again", function() text:SetText(text:GetText()) end)
+			Look("5 its words set again")
+			-- (What PutBack does today: the place as read, cleared, then set.)
+			local point, to, toPoint, x, y = text:GetPoint(1)
+			Try("cleared", function() text:ClearAllPoints() end)
+			Try("the place as read", function() text:SetPoint(point, to, toPoint, x, y) end)
+			Look("6 the place as read")
+			Try("the usual spot", Usual)
+			Look("7 usual spot after that")
+			Try("hidden and shown", function() text:Hide() text:Show() end)
+			Look("8 hidden and shown")
+			Try("all points on the bar", function() text:ClearAllPoints() text:SetAllPoints(bar) end)
+			Look("9 all points on the bar")
+			r:Log("judged by the shots: the first one with no number names the part that loses it, a later one with it the cure")
+		end },
+		{ key = "back", proven = "run q3fd9 (2026-12-12, Forever 71346): 7 PASS, the number in every shot", title = "a shape and a sleek theme, on and off", handsOff = true, run = function(r)
+			if InCombatLockdown() then return r:Abort("in a fight: out of one first") end
+			if not Bar() then return r:Abort("the game's player frame isn't here") end
+			r:Keep("statusText", GetCVar("statusText") or "0")
+			r:Keep("cine", ns.IsCineModeOn() and true or false)
+			if ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
+			SetCVar("statusText", "1")
+			-- (A number that lost its place answers its count secret: run qadf1. Before
+			-- anything's tried, so one already lost isn't put on the fix.)
+			local function Placed(label)
+				local words, ok = {}, true
+				for name, bar in pairs({ health = Bar(), power = _G.PlayerFrame.manabar }) do
+					for _, key in ipairs({ "LeftText", "RightText", "TextString" }) do
+						local text = bar and bar[key]
+						if text then
+							local count = text:GetNumPoints()
+							local has = Plain(count) ~= nil and count > 0
+							ok = ok and has
+							words[#words + 1] = name .. " " .. key .. " " .. ns.TestKit.Shown(count)
+						end
+					end
+				end
+				r:Log(label .. ": points " .. table.concat(words, ", "))
+				return ok
+			end
+			local function Look(label, theme, shape, shot)
+				r:Set("styleTheme", theme)
+				r:Set("ufShape", shape)
+				ns.RefreshUnitStyle()
+				r:Sleep(1)
+				r:Verdict(Placed(label), label .. ": every number has a place")
+				if shot then r:Shot(label, { behind = _G.PlayerFrame }) end
+			end
+			r:Set("styleGeneral", true)
+			r:Set("ufStyle", true)
+			r:Set("ufFont", "game")
+			r:Set("styleTheme", "game")
+			r:Set("ufShape", "game")
+			ns.RefreshUnitStyle()
+			r:Sleep(1)
+			if not Placed("before") then return r:Abort("a number was lost before the test: /reload, then run it again") end
+			Look("round portrait on", "game", "circle", true)
+			Look("round portrait off", "game", "game", true)
+			Look("Slate on", "slate", "game", true)
+			Look("Slate off", "game", "game", true)
+			Look("round portrait on again", "game", "circle")
+			Look("round portrait off again", "game", "game")
+			r:Set("ufStyle", false)
+			ns.RefreshUnitStyle()
+			r:Sleep(1)
+			r:Verdict(Placed("Unit Frame Style off"), "Unit Frame Style off: every number has a place")
+			r:Shot("Unit Frame Style off", { behind = _G.PlayerFrame })
 		end },
 	},
 })

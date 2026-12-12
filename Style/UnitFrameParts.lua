@@ -147,6 +147,7 @@ local TEXT_PLACES = {
 	PET = { healthTexts = { LEFT = 0, RIGHT = 0, CENTER = 0 }, powerTexts = { LEFT = 4, RIGHT = 0, CENTER = 2 } },
 }
 TEXT_PLACES.FOCUS = TEXT_PLACES.TARGET
+ns.UNIT_TEXT_PLACES = TEXT_PLACES -- (UnitStyle.lua puts the real frames' numbers back there)
 local TEXT_PLACE = { LEFT = 2, RIGHT = -2, CENTER = 0 }
 local function BarTexts(unit, bar, key, share, most, how, scale, noPercent)
 	local texts = unit[key]

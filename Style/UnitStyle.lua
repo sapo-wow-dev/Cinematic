@@ -1621,9 +1621,10 @@ local function FirstFont(region)
 	local font = firstFonts[region]
 	return font[1], font[2], font[3]
 end
--- A bar's numbers back on it. Retail's on a unit in view hold secret text, so what's read of
--- their place can't be trusted, and put back as read they vanished: those go to their usual
--- spots. The ones that read clean (Pet, Focus: each has its own offsets) go back as read.
+-- A bar's numbers back on it. Once they've held secret health, what's read of their place is
+-- secret too (both clients), and SetPoint refuses it: put back as read they had no place left
+-- and vanished till a /reload (WoW Forever, run qadf1, 2026-12-12). Those go to their usual
+-- spots. The ones that read clean go back as read.
 local function ReadsClean(spots)
 	for _, spot in ipairs(spots) do
 		for i = 1, 5 do
@@ -1633,15 +1634,30 @@ local function ReadsClean(spots)
 	return #spots > 0
 end
 local GAME_NUMBERS = { LeftText = { "LEFT", 2 }, RightText = { "RIGHT", -2 }, TextString = { "CENTER", 0 } }
+-- (Forever's target, focus and pet have their own: ns.UNIT_TEXT_PLACES, from the game's
+-- files. Retail's keep the ones above.)
+local NUMBER_FRAMES = { TargetFrame = "TARGET", FocusFrame = "FOCUS", PetFrame = "PET" }
+local function UsualPlace(frame, bar, key)
+	local spot = GAME_NUMBERS[key]
+	if ns.isRetail then return spot[1], spot[2] end
+	for name, id in pairs(NUMBER_FRAMES) do
+		if frame == _G[name] then
+			local places = ns.UNIT_TEXT_PLACES and ns.UNIT_TEXT_PLACES[id]
+			local side = places and places[bar == Parts(frame) and "healthTexts" or "powerTexts"]
+			return spot[1], side and side[spot[1]] or spot[2]
+		end
+	end
+	return spot[1], spot[2]
+end
 local PutBack
-local function PutBackNumber(bar, key)
+local function PutBackNumber(frame, bar, key)
 	local text = bar[key]
 	if not text then return end
 	local spots = firstSpots[text]
-	if spots and (not ns.isRetail and #spots > 0 or ReadsClean(spots)) then return PutBack(text, spots) end
-	local spot = GAME_NUMBERS[key]
+	if spots and ReadsClean(spots) then return PutBack(text, spots) end
+	local point, x = UsualPlace(frame, bar, key)
 	text:ClearAllPoints()
-	text:SetPoint(spot[1], bar, spot[1], spot[2], 0)
+	text:SetPoint(point, bar, point, x, 0)
 end
 
 function PutBack(region, spots)
@@ -1899,7 +1915,7 @@ function FitBars(frame, bars, portrait, shape, on, name)
 			end
 			for level in pairs(state.levels or {}) do PutBack(level, SpotsOf(level)) end
 			for bar in pairs(state.bars) do
-				for key in pairs(GAME_NUMBERS) do PutBackNumber(bar, key) end
+				for key in pairs(GAME_NUMBERS) do PutBackNumber(frame, bar, key) end
 			end
 		end
 		return
@@ -2147,12 +2163,12 @@ local function DressSlab(frame, health, name, power, portrait, bare)
 		for _, region in ipairs(ns.UnitPartRegions and ns.UnitPartRegions(frame, "LevelBack") or {}) do SetClear(region, false) end
 		local ok, err = pcall(UnsizeSlab, state)
 		if not ok then ns.Log("style", "slab size back failed: " .. tostring(err)) end
-		PutBackNumber(health, "RightText")
+		PutBackNumber(frame, health, "RightText")
 		name:SetParent(state.parent)
 		PutBack(name, state.name)
 		name:SetJustifyH(state.justify)
 		if Readable(state.width) then name:SetWidth(state.width) end
-		PutBackNumber(health, "TextString")
+		PutBackNumber(frame, health, "TextString")
 	end
 	SetClear(health.LeftText, on)
 	SlabExtras(frame, health, on)
