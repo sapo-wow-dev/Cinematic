@@ -5182,15 +5182,19 @@ end
 -- and they came back only as the next CineMode ended.)
 local restoreWait
 local RestoreSavedCVars
-function RestoreSavedCVars()
+function RestoreSavedCVars(waited)
 	for cvar, value in pairs(ns.db.savedCVars) do
 		local secure = cvar:find("^nameplate") or cvar:find("^UnitName")
-		if secure and InCombatLockdown() and not activeCVars[cvar] then
+		if waited == true and not secure then -- luacheck: ignore 542
+			-- (The fight's over: only what waited for it. The rest were put back
+			-- at the login; one saved since is in use, the fight music's mute
+			-- say, and came back on at once. Checkup 2026-12-12.)
+		elseif secure and InCombatLockdown() and not activeCVars[cvar] then
 			if not restoreWait then
 				restoreWait = CreateFrame("Frame")
 				restoreWait:SetScript("OnEvent", function(self, event)
 					self:UnregisterEvent(event)
-					ns.Guard(RestoreSavedCVars)
+					ns.Guard(RestoreSavedCVars, true)
 				end)
 			end
 			restoreWait:RegisterEvent("PLAYER_REGEN_ENABLED")
