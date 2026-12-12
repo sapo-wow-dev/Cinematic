@@ -1726,6 +1726,16 @@ local function ScreenOf(frame)
 	local scale = frame:GetEffectiveScale()
 	return x * scale, y * scale
 end
+-- Where a click lands: Under you's spot, or, over the shoulder with Frames
+-- follow you off (no Cinematic layout), from there to where the camera has
+-- you (ns.ShoulderYouFromSpot). Only while a click flies: numbers, no garbage.
+function YouArt.Landing(rig)
+	local x, y = ScreenOf(rig.you)
+	if not (x and rig.live and ns.ShoulderYouFromSpot) then return x, y end
+	local across, up = ns.ShoulderYouFromSpot()
+	local scale = UIParent:GetEffectiveScale()
+	return x + across * scale, y + up * scale
+end
 -- The beam shapes (the user 2026-12-04: the streak "looks really dinky",
 -- "build all 3"): one continuous beam of Lines from its tail to its head, a
 -- soft glow and a whiter core over it (our Beam art: white, soft across, even
@@ -2062,7 +2072,7 @@ local function DrawClickOne(rig, want, alpha, r, g, b)
 	local left, bottom = layer:GetLeft(), layer:GetBottom()
 	local x0, y0
 	if click.from then x0, y0 = ScreenOf(click.from) else x0, y0 = click.x, click.y end
-	local x1, y1 = ScreenOf(rig.you)
+	local x1, y1 = YouArt.Landing(rig)
 	if not (x0 and x1 and left) then return end
 	x0, y0 = x0 / scale - left, y0 / scale - bottom
 	x1, y1 = x1 / scale - left, y1 / scale - bottom
@@ -4146,6 +4156,8 @@ ns.RangeLooks = {
 		Kick()
 	end,
 	ClickState = function() return rig and rig.click end,
+	-- (Where a click lands now, screen pixels: the kit test and the offline checks.)
+	Landing = function() return YouArt.Landing(Rig()) end,
 	-- (The target frame's two looks: what's drawn on, nil till one's been on.)
 	Frame = function() return YouArt.frame end,
 	-- (How many clicks fly at once, each its own line: CLICKS_MOST at most.)

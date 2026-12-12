@@ -312,3 +312,13 @@ Result q53ac: 10 pass, 0 fail, no errors, all 4 shots opened. Settled on
 Forever. Not seen in game: retail, Backups and a camera script's Share docking.
 
 Not asked of the run: how they sound (by ear, the user's call), retail.
+
+## The click line's landing over the shoulder (offline, not run in game yet)
+
+2026-12-12, the user's video, then: "an issue without the cinematic layout but
+shoulder cam on". Cause: that layout turns Frames follow you on; with it off
+Under you's spot stays at 0.5, 0.40 and every click landed there. Now the
+landing adds where the camera has you (ns.ShoulderYouFromSpot). Offline:
+clicklanding.lua, at the video's settings: -0.074 of half across and 0.261 up,
+the video's feet at -0.071 and 0.248. Under you's own looks still stay at
+their spot with Frames follow you off.

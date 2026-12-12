@@ -4729,9 +4729,11 @@ WorldFrame:HookScript("OnSizeChanged", function()
 	Wake()
 end)
 
-local function TargetShift()
+-- Where you are across the screen (UIParent units, + right). turned: with the
+-- turn toward a target you clicked, as the frames slide.
+function drive.YouAcross(turned)
 	local db = ns.db
-	if not (db and ShoulderOn() and db.shoulderCamFrames) then return 0 end
+	if not (db and ShoulderOn()) then return 0 end
 	if YouAreTarget() then return 0 end
 	local yards = tonumber(OffsetSetting()) or 0
 	if yards == 0 then return 0 end
@@ -4751,7 +4753,7 @@ local function TargetShift()
 	local shift = -yards * ns.ShoulderModelScale(sizes.SideOf(yards)) / (distance * ns.ShoulderViewWidth()) * half
 		* (db.shoulderCamFramesStrength or 1)
 	-- (Turned toward a target you clicked: the other way by a share of the click's x, aim above.)
-	local nowX = aim.clickX and AimOn() and db.shoulderCamTargetFollow ~= false and aim.NowX()
+	local nowX = turned and aim.clickX and AimOn() and db.shoulderCamTargetFollow ~= false and aim.NowX()
 	if nowX then
 		local k = aim.share * aim.share * (3 - 2 * aim.share)
 		shift = shift - aim.slide * nowX * k * half * (db.shoulderCamFramesStrength or 1)
@@ -4759,23 +4761,28 @@ local function TargetShift()
 	local most = UIParent:GetWidth() * FOLLOW_MAX
 	return math.max(-most, math.min(most, shift))
 end
+local function TargetShift()
+	if not (ns.db and ns.db.shoulderCamFrames) then return 0 end
+	return drive.YouAcross(true)
+end
 
 -- Where you are across the screen while the camera's over your shoulder
 -- (UIParent units, + right), for Text on You (SelfTextStyle.lua): the
 -- frames' slide, without Frames follow you's tick or the turn to a target.
-function ns.ShoulderYouShift()
+function ns.ShoulderYouShift() return drive.YouAcross(false) end
+
+-- How far Range Vision's spot under you is from where you are now (UIParent
+-- units, + right, + up): 0, 0 while that spot follows you itself (Frames
+-- follow you, its Range Vision ticked: the Cinematic layout's), else the
+-- slide and Vertical offset's drop, without the followed frames' floor. For
+-- the click line's landing (the user, 2026-12-12: over the shoulder without
+-- the Cinematic layout, it landed mid-screen, not on you).
+function ns.ShoulderYouFromSpot()
 	local db = ns.db
-	if not (db and ShoulderOn()) or YouAreTarget() then return 0 end
-	local yards = tonumber(OffsetSetting()) or 0
-	if yards == 0 then return 0 end
-	if GetTime() < pushOver and steadyYards > 0 then
-		yards = yards < 0 and -steadyYards or steadyYards
+	if not (db and ShoulderOn()) or (db.shoulderCamFrames and db.shoulderCamFollowRangeHint) or YouAreTarget() then
+		return 0, 0
 	end
-	local distance = math.max(FOLLOW_MIN_ZOOM, SeenZoom())
-	local shift = -yards * ns.ShoulderModelScale(sizes.SideOf(yards)) / (distance * ns.ShoulderViewWidth()) * (UIParent:GetWidth() / 2)
-		* (db.shoulderCamFramesStrength or 1)
-	local most = UIParent:GetWidth() * FOLLOW_MAX
-	return math.max(-most, math.min(most, shift))
+	return drive.YouAcross(true), drive.tilt.Lift(SeenZoom(), db.shoulderCamFramesStrength)
 end
 
 -- The frames' part of the driver (below), a frame at a time: its own update

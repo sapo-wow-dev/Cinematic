@@ -4390,9 +4390,8 @@ ns.TestKit.Define({
 			local F, speed = RL.frames, ns.DEFAULTS.rangeLookClickSpeed
 			local tall = F.clickLayer:GetHeight()
 			local function ClickAt(share)
-				local x, y = F.you:GetCenter()
-				local scale = F.you:GetEffectiveScale()
-				RL.Click(x * scale, y * scale + share * tall * F.clickLayer:GetEffectiveScale(), false)
+				local x, y = RL.Landing()
+				RL.Click(x, y + share * tall * F.clickLayer:GetEffectiveScale(), false)
 			end
 			-- (One flight's frames: from is the click's age its watch started at.)
 			local flight
