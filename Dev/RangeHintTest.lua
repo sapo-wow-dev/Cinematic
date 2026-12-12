@@ -158,6 +158,8 @@ end
 
 local zoomMax -- (the keepzoom step's raised farthest zoom, let go if it's stopped midway)
 local ownSound -- (the sound step's wrapped player, put back if it's stopped midway)
+local farWatch -- (the same step's: each target you pick as you look for one, its plate read)
+local farPlates -- (the fartarget step's held plate distance, let go if it's stopped midway)
 ns.TestKit.Define({
 	name = "rangehint", key = "rangeHintTest", title = "Range Vision",
 	about = "A mark under your character while your target is out of your spell's range (Visions/RangeHint.lua)",
@@ -167,6 +169,8 @@ ns.TestKit.Define({
 	-- (The youspot step turns Shoulder Cam off and on: its camera put back
 	-- with the settings.)
 	putBack = function()
+		if farPlates then ns.ApplyCVarSet(farPlates, false) end
+		if farWatch then farWatch:UnregisterAllEvents() end
 		if zoomMax then ns.ApplyCVarSet(zoomMax, false) end
 		if _G.CinematicBeaconTurn then _G.CinematicBeaconTurn:Hide() end -- (beaconturn stopped midway)
 		if ns.ApplyShoulderCam then pcall(ns.ApplyShoulderCam) end
@@ -4511,6 +4515,155 @@ ns.TestKit.Define({
 			RH.Fake(nil)
 			RH.FakeSteps(nil)
 		end },
+		-- A really far enemy as your target shows only its name (the user,
+		-- 2026-12-12: "by default if i target a really far enemy the nameplate
+		-- shows up but with range vision i only see the name"). Range Vision has
+		-- no code that hides a plate, so each state is looked at on the real
+		-- target: has it a plate, does the bar on it show. All in CineMode: Range
+		-- Vision on, off, on, then plates out to 100 yards. Your one action: target the enemy.
+		-- (Don't queue it to hunt for one: Your target's row keeps its nameplate
+		-- on, so there's none to find at will, the user in q2644. The watch at the
+		-- end of this file catches one as it happens.)
+		{ key = "fartarget", title = "A really far target: its nameplate with Range Vision on and off",
+			needs = "OUTSIDE a dungeon, an enemy really far away that shows only its name when you target it, out of a fight", run = function(r)
+			-- (qeef9 ran in The Hall of Thanes, where CineMode kept no enemy plates on then: skipped.)
+			if ns.PlateSuffix() == "Instances" then
+				r:WaitFor("GO OUTSIDE the dungeon, somewhere you can see a long way.",
+					{ check = function() return ns.PlateSuffix() ~= "Instances" and not InCombatLockdown() end })
+			end
+			if InCombatLockdown() then return r:Skip("in a fight: plate settings can't change") end
+			r.cineAllowed = true
+			local function Cine(on)
+				if ns.IsCineModeOn and _G.Cinematic_ToggleCineMode and (ns.IsCineModeOn() and true or false) ~= on then
+					_G.Cinematic_ToggleCineMode()
+				end
+			end
+			local function Vision(on)
+				r:Set("handleRangeHint", on)
+				if ns.RangeHintRefresh then ns.RangeHintRefresh() end
+				if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
+			end
+			-- (A frame's alpha through its parents, up to the plate; a secret or an error said.)
+			local function Seen(frame)
+				if not frame then return "none" end
+				local ok, visible, alpha = pcall(function()
+					-- (Text has no GetEffectiveAlpha: its own alpha. qeb3d read "error".)
+					local parent = not frame.GetEffectiveAlpha and frame:GetParent()
+					-- (A text's times its frame's: qdf52 said 1.00 for a name on a plate at 0.04.)
+					return frame:IsVisible(), frame.GetEffectiveAlpha and frame:GetEffectiveAlpha()
+						or frame:GetAlpha() * (parent and parent:GetEffectiveAlpha() or 1)
+				end)
+				if not ok then return "error" end
+				if not (Plain(visible) and Plain(alpha)) then return "secret" end
+				return ("%s %.2f"):format(visible and "up" or "hidden", alpha), visible and alpha > 0.05
+			end
+			local function Look(label)
+				local plate = C_NamePlate.GetNamePlateForUnit("target")
+				local uf = plate and plate.UnitFrame
+				local bar, barUp = Seen(uf and (uf.healthBar or uf.HealthBarsContainer and uf.HealthBarsContainer.healthBar))
+				local st = ns.RangeHint and ns.RangeHint.State and ns.RangeHint.State() or {}
+				r:Log(("%s: target's plate %s, frame %s, bar %s, name %s | CineMode %s, Range Vision %s (%s, reaches %s), brackets %s"):format(
+					label, plate and "yes" or "NONE", (Seen(uf)), bar, (Seen(uf and uf.name)), tostring(ns.IsCineModeOn()),
+					tostring(ns.RangeHintOn()), tostring(st.why), tostring(st.reaches), tostring(ns.db.rangeLookPlate)))
+				r:Log(("  ShowEnemies %s, ShowAll %s, MaxDistance %s, CheckDistanceForTarget %s, HostleNPC name %s, NPC name %s, unit visible %s"):format(
+					tostring(GetCVar("nameplateShowEnemies")), tostring(GetCVar("nameplateShowAll")), tostring(GetCVar("nameplateMaxDistance")),
+					tostring(GetCVar("nameplateCheckDistanceForTarget")), tostring(GetCVar("UnitNameHostleNPC")),
+					tostring(GetCVar("UnitNameNPC")), tostring(UnitIsVisible("target"))))
+				-- (A plate the game locks is only in the second list. How far: the game's own checks.)
+				local okLocked, locked = pcall(C_NamePlate.GetNamePlateForUnit, "target", true)
+				local far = {}
+				for i = 1, 4 do
+					local okFar, near = true, "fight" -- (blocked in one)
+					if not InCombatLockdown() then okFar, near = pcall(CheckInteractDistance, "target", i) end
+					far[i] = okFar and tostring(near) or "error"
+				end
+				r:Log(("  locked plate %s, plates %d, level %s, names kept on plates %s, interact distances %s, place %s"):format(
+					tostring(okLocked and locked ~= nil), #(C_NamePlate.GetNamePlates() or {}), tostring(ns.plates.level),
+					tostring(ns.plates.NamesOnPlates("HostileNPCs", false)), table.concat(far, " "), tostring(ns.PlateSuffix() or "open world")))
+				return (plate and "plate" or "no plate") .. (barUp and ", bar up" or ", no bar")
+			end
+			-- (The user always plays in CineMode: the whole step runs in it.)
+			Cine(true)
+			Vision(true)
+			r:Sleep(1.5)
+			local function Foe() return UnitExists("target") and not ns.RangeTargetWhyNot() end
+			-- (Every target you pick meanwhile, read as it's picked, its plate's fade
+			-- done, and later: what a click shows, not only what it settles at.)
+			local picks = 0
+			farWatch = farWatch or CreateFrame("Frame")
+			farWatch:RegisterEvent("PLAYER_TARGET_CHANGED")
+			farWatch:SetScript("OnEvent", function()
+				picks = picks + 1
+				local pick = picks
+				if pick > 12 or not Foe() then return end
+				for _, after in ipairs({ 0.1, 0.6, 2 }) do
+					C_Timer.After(after, function()
+						if pick == picks and Foe() then Look(("pick %d, %.1f s on"):format(pick, after)) end
+					end)
+				end
+			end)
+			if Foe() then picks = 1 end -- (one targeted already)
+			-- (Only a target without its nameplate goes on: qeb3d ran on one with it.
+			-- Read here, not asked: the user on qdf52's box, three buttons and four
+			-- things to do in it, 2026-12-12: "this is so confusing".)
+			local function NameOnly()
+				local plate = C_NamePlate.GetNamePlateForUnit("target")
+				local uf = plate and plate.UnitFrame
+				local _, up = Seen(uf and (uf.healthBar or uf.HealthBarsContainer and uf.HealthBarsContainer.healthBar))
+				return not up
+			end
+			local since, pickOf, found = 0, 0, false
+			local ask = "Target the farthest enemy you can see."
+			repeat
+				local why, button = r:WaitFor(ask, { buttons = { "Can't find one" }, check = function()
+					if picks ~= pickOf then pickOf, since = picks, GetTime() end
+					-- (2 s on the same target: its nameplate's fade is done.)
+					return picks > 0 and Foe() and GetTime() - since >= 2 and true or false
+				end })
+				if why == "button" and button == "Can't find one" then break end
+				found = Foe() and NameOnly()
+				if not found then
+					ask = "That one has its nameplate. Target one farther away."
+					local had = picks
+					why = r:WaitFor(ask, { buttons = { "Can't find one" }, check = function() return picks ~= had end })
+					if why == "button" then break end
+				end
+			until found
+			farWatch:UnregisterAllEvents()
+			r:Log(("targets picked while looking: %d"):format(picks))
+			if not found then
+				r.cineAllowed = nil
+				return r:Skip("no target showed only its name: each one picked is logged above")
+			end
+			Look("found one without its nameplate")
+			r:Shot("the far target, only its name, Range Vision on")
+			r:Prompt("Hands off: stand still, keep your target", nil, 25, nil, true)
+			-- (What /cine why says of the plates here.)
+			local okWhy, items = pcall(ns.PlateItemsWhy)
+			for i, item in ipairs(okWhy and type(items) == "table" and items or {}) do
+				if i > 6 then break end
+				local why = {}
+				for _, reason in ipairs(item.reasons or {}) do why[#why + 1] = tostring(reason.text) end
+				r:Log(("  why: %s, %s: %s"):format(tostring(item.title), tostring(item.status), table.concat(why, "; ")))
+			end
+			-- (Past nameplateMaxDistance, 60 here? The same target at 100.)
+			farPlates = farPlates or ns.CVarSet("Test: plates at 100 yards", "a far target's plate at the longest distance",
+				{ secure = true, playerWins = true, values = { nameplateMaxDistance = "100" } })
+			local got = {}
+			for _, stage in ipairs({ { "on", true }, { "off", false }, { "on again", true }, { "on, plates at 100 yards", true, true } }) do
+				if stage[3] then ns.ApplyCVarSet(farPlates, true) end
+				Vision(stage[2])
+				r:Sleep(2)
+				got[stage[1]] = Look("Range Vision " .. stage[1])
+				r:Shot("far target: Range Vision " .. stage[1])
+			end
+			ns.ApplyCVarSet(farPlates, false)
+			if not Foe() then r:Fail("the target was lost before the end: the last looks don't count") end
+			r:Verdict(got.on == got.off and got["on again"] == got.off, ("the same with Range Vision on (%s), off (%s), on again (%s)"):format(
+				got.on, got.off, got["on again"]))
+			r:Log(("plates at 100 yards: %s"):format(got["on, plates at 100 yards"]))
+			r.cineAllowed = nil
+		end },
 		-- The line at one speed, near or far (the user, 2026-12-12: "faster if they
 		-- are far away and slow if they are close ... should be one constant fast
 		-- rate"): stand-in clicks straight above you, 0.08, 0.25 and 0.45 of the
@@ -6464,3 +6617,61 @@ ns.TestKit.Define({
 		if _G.CinematicRangePlateLooks then _G.CinematicRangePlateLooks:SetAlpha(1) end
 	end,
 })
+
+-- An enemy you target with only its name up (the user, 2026-12-12: "with range
+-- vision i only see the name"; four runs met none, as Your target's row keeps
+-- its nameplate on): caught as you play, no test. 2.5 s after each target, and
+-- after your target's plate goes, its plate is read once; none up is a line
+-- in the log ("nameonly"), and the first one picked that way a login a chat line.
+-- A plate that went may only be off screen: logged as that, no chat line.
+-- Cost, dev copy only: a timer a target, one compare a plate that goes, 20
+-- lines a login at most.
+do
+	local DELAY, MOST = 2.5, 20
+	local pick, good, lines, told = 0, 0, 0, false
+	local platedUnit -- (the token your target's plate had when last read)
+	local function Flag(v) return not (issecretvalue and issecretvalue(v)) and v and true or false end
+	local function Read(mine, why)
+		if mine ~= pick or ns.TestKit.Running() or not (ns.IsCineModeOn and ns.IsCineModeOn()) then return end
+		if not Flag(UnitExists("target")) or ns.IsEnemyUnit("target") ~= true or Flag(UnitIsDeadOrGhost("target")) then return end
+		local plate = C_NamePlate.GetNamePlateForUnit("target")
+		local uf = plate and plate.UnitFrame
+		local bar = uf and (uf.healthBar or uf.HealthBarsContainer and uf.HealthBarsContainer.healthBar)
+		local alpha = bar and bar:IsVisible() and bar:GetEffectiveAlpha() or 0
+		if issecretvalue and issecretvalue(alpha) then return end
+		platedUnit = plate and (plate.namePlateUnitToken or uf and uf.unit) or nil
+		if alpha >= 0.5 then good = good + 1 return end
+		if lines >= MOST then return end
+		lines = lines + 1
+		local okLocked, locked = pcall(C_NamePlate.GetNamePlateForUnit, "target", true)
+		local state = {}
+		for _, cvar in ipairs({ "nameplateShowAll", "nameplateShowEnemies", "nameplateMaxDistance", "nameplateCheckDistanceForTarget",
+			"UnitNameNPC", "UnitNameHostleNPC" }) do
+			state[#state + 1] = ("%s %s%s"):format(cvar, tostring(GetCVar(cvar)),
+				ns.db.savedCVars and ns.db.savedCVars[cvar] ~= nil and " held" or "")
+		end
+		ns.Log("nameonly", ("%s: plate %s, locked plate %s, bar %.2f | Your target's row %s | Range Vision %s, its nameplate look %s | %s | place %s, in a fight %s | %d plates up, %d targets fine before"):format(
+			why, plate and "yes" or "NONE", tostring(okLocked and locked ~= nil), alpha, tostring(ns.db.plateAlwaysYourTarget),
+			tostring(ns.RangeHintOn and ns.RangeHintOn()), tostring(ns.db.rangeLookPlate), table.concat(state, ", "),
+			tostring(ns.PlateSuffix() or "open world"), tostring(InCombatLockdown()), #(C_NamePlate.GetNamePlates() or {}), good))
+		if why == "targeted" and not told then
+			told = true
+			ns.Print("Dev: caught an enemy you targeted with no nameplate. /reload saves what it read.")
+		end
+	end
+	local watch = CreateFrame("Frame")
+	watch:RegisterEvent("PLAYER_TARGET_CHANGED")
+	watch:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
+	watch:SetScript("OnEvent", function(_, event, unit)
+		if event == "PLAYER_TARGET_CHANGED" then
+			pick, platedUnit = pick + 1, nil
+			if not Flag(UnitExists("target")) then return end
+		elseif unit ~= platedUnit or not unit then
+			return
+		else
+			platedUnit = nil
+		end
+		local mine, why = pick, event == "PLAYER_TARGET_CHANGED" and "targeted" or "its plate went (off screen, or too far)"
+		C_Timer.After(DELAY, function() Read(mine, why) end)
+	end)
+end

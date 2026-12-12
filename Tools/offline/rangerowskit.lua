@@ -582,6 +582,77 @@ do
 		Has(log, "Lua error") or Has(log, "verdict FAIL") or Has(log, "DONE: ") or (log and log[#log]))
 	GetMacroInfo, GetActionInfo, C_Spell.GetSpellInfo = info, action, spellInfo
 end
+-- The fartarget step, in CineMode: a target with its nameplate asks for
+-- another, one without goes on by itself. A target past 60 yards (a plate at 100 only): Range Vision makes no
+-- difference. Then one whose plate goes with Range Vision on: it must fail.
+for _, broken in ipairs({ false, true }) do
+	local plateFor, cineOn, toggle = C_NamePlate.GetNamePlateForUnit, ns.IsCineModeOn, Cinematic_ToggleCineMode
+	local cine, plate = false, CreateFrame("Frame")
+	plate.UnitFrame = CreateFrame("Frame", nil, plate)
+	plate.UnitFrame.healthBar = CreateFrame("Frame", nil, plate.UnitFrame)
+	plate.UnitFrame.name = plate.UnitFrame:CreateFontString()
+	ns.IsCineModeOn = function() return cine end
+	Cinematic_ToggleCineMode = function() cine = not cine end
+	C_NamePlate.GetNamePlateForUnit = function(unit)
+		if unit ~= "target" or (broken and ns.RangeHintOn()) then return nil end
+		return (broken or GetCVar("nameplateMaxDistance") == "100") and plate or nil
+	end
+	SetCVar("nameplateMaxDistance", "60")
+	local near = true -- (the first target: its nameplate up, so another is asked for)
+	local real = C_NamePlate.GetNamePlateForUnit
+	C_NamePlate.GetNamePlateForUnit = function(unit)
+		if near and unit == "target" then return plate end
+		return real(unit)
+	end
+	ns.TestKitRun("rangehint fartarget")
+	Advance(8)
+	local asked = Has(CinematicDB.rangeHintTestLog, "asked: That one has its nameplate")
+	local again = asked ~= nil
+	near = false
+	wow.Fire("PLAYER_TARGET_CHANGED")
+	Advance(4)
+	Advance(60)
+	log = CinematicDB.rangeHintTestLog
+	local same, differ = 0, 0
+	for _, line in ipairs(log or {}) do
+		if line:find("verdict PASS") and line:find("the same with Range Vision", 1, true) then same = same + 1 end
+		if line:find("verdict FAIL") and line:find("the same with Range Vision", 1, true) then differ = differ + 1 end
+	end
+	Check("fartarget" .. (broken and ", a plate Range Vision takes away: told" or ": DONE, every state alike"),
+		asked and Has(log, "DONE: ") and not Has(log, "Lua error") and again and Has(log, "found one without its nameplate") and (broken and differ == 1 or not broken and same == 1
+				and Has(log, "plates at 100 yards: plate, bar up") ~= nil)
+			and GetCVar("nameplateMaxDistance") == "60" and cine,
+		("same %d, differ %d, distance %s, %s"):format(same, differ, tostring(GetCVar("nameplateMaxDistance")),
+			tostring(Has(log, "Lua error") or Has(log, "DONE: ") or (log and log[#log]))))
+	if os.getenv("KIT_LOG") then for _, line in ipairs(log or {}) do print("  log: " .. line) end end
+	C_NamePlate.GetNamePlateForUnit, ns.IsCineModeOn, Cinematic_ToggleCineMode = plateFor, cineOn, toggle
+end
+-- The name-only watch, no test going: a target with its plate up says nothing,
+-- one without is a line and one chat line, its plate going is a line.
+do
+	local plateFor, cineOn, logFn, printFn = C_NamePlate.GetNamePlateForUnit, ns.IsCineModeOn, ns.Log, ns.Print
+	local plate, up, lines, chat = CreateFrame("Frame"), true, {}, 0
+	plate.namePlateUnitToken = "nameplate7"
+	plate.UnitFrame = CreateFrame("Frame", nil, plate)
+	plate.UnitFrame.healthBar = CreateFrame("Frame", nil, plate.UnitFrame)
+	ns.IsCineModeOn = function() return true end
+	C_NamePlate.GetNamePlateForUnit = function(unit) return unit == "target" and up and plate or nil end
+	ns.Log = function(kind, text) if kind == "nameonly" then lines[#lines + 1] = text end end
+	ns.Print = function(text) if text:find("no nameplate", 1, true) then chat = chat + 1 end end
+	wow.Fire("PLAYER_TARGET_CHANGED") Advance(3)
+	local quiet = #lines == 0
+	wow.Fire("NAME_PLATE_UNIT_REMOVED", "nameplate3") Advance(3)
+	quiet = quiet and #lines == 0
+	up = false
+	wow.Fire("NAME_PLATE_UNIT_REMOVED", "nameplate7") Advance(3)
+	local went = #lines == 1 and chat == 0 and lines[1]:find("its plate went", 1, true)
+	wow.Fire("PLAYER_TARGET_CHANGED") Advance(3)
+	wow.Fire("PLAYER_TARGET_CHANGED") Advance(3)
+	Check("the name-only watch: quiet with a plate, a line as it goes, a line and one chat line without",
+		quiet and went and #lines == 3 and chat == 1 and lines[2]:find("^targeted: plate NONE"),
+		("%s, %d lines, %d chat: %s"):format(tostring(quiet), #lines, chat, tostring(lines[#lines])))
+	C_NamePlate.GetNamePlateForUnit, ns.IsCineModeOn, ns.Log, ns.Print = plateFor, cineOn, logFn, printFn
+end
 -- The sound step (2026-12-12): its crossings and lengths, the game's sounds
 -- and their end stood in; then one a client lacks, which it must tell.
 for _, broken in ipairs({ false, true }) do

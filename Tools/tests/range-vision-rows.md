@@ -195,6 +195,27 @@ Ravage with Shred), none missing, read in 1.9 ms as the list opens. P10 yes.
 Settled on Forever. Open: retail in fights (the cast events can be secret
 there), and the When popup by the screen's edge (offline only).
 
+## A really far target shows only its name (fartarget, Forever)
+
+The user, 2026-12-12: "by default if i target a really far enemy the nameplate
+shows up but with range vision i only see the name". Read first: Range Vision
+writes no plate setting and has no code that hides a plate, and the user's
+saved Nameplate look is None. nameplateCheckDistanceForTarget is 0 (its help:
+"If false, show our target's nameplate even if they're very far away") and
+nothing of ours writes it. The user's own nameplateShowEnemies is 0: enemy
+plates are on only while CineMode (or a kit test) holds them on.
+
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| F1 | The far target: no plate at all, or a plate with its bar hidden? | forever | open: never shown. The user saw a whole nameplate on this target | qeb3d |
+| F2 | Does either change with Range Vision on and off, CineMode on? | forever | NO on this target: plate and bar up both ways | qeb3d |
+| F3 | The same with CineMode off, enemy plates as the user has them, and on? | forever | NO on this target: off (the user's 0) no plate and no name either way; on, plate and bar both ways | qeb3d |
+
+Tree: F1 a plate, bar hidden -> ours: Cinematic's plate parts or fades, the
+log's alphas say which frame. F2 or F3 differs with Range Vision -> Range
+Vision. F3 only with enemy plates off -> the game's setting, not Range Vision.
+No plate in any state -> the game's: distance, MaxDistance and unit visible logged.
+
 ## Show for at least (keep, Forever)
 
 The user, 2026-12-12: the camera and edge effects are "quick jarring if you
@@ -208,6 +229,18 @@ rangekeep.lua (each rule), rangerowskit.lua (this step dry-run), Menu Lab
 |---|----------|--------|--------|------|
 | K1 | On a real target, crossed at 0.3 s: both up 1.5 s, the camera one move out and one back? | forever | up 1.53 s; the moves: K3 | qb6b0, q451a |
 | K2 | The slider in Camera's When popup: inside it, its words clear of its bar? | forever | yes | qb6b0 |
+
+Result qeb3d: 3 pass, no errors, all 7 shots opened (a Murloc Warrior, Riverglades).
+Not settled: the name-only case never came up (the user clicked "Its
+nameplate"), so this says only that Range Vision changes nothing on a target
+that has its plate. How far it was isn't known (no yards from the game), so a
+target past nameplateMaxDistance (60) may not have been tested. The step's name
+read errored (text has no GetEffectiveAlpha): fixed. Still needed: a target
+that shows only its name as the run starts.
+
+The user, 2026-12-12: always plays in CineMode, so the report is with CineMode
+ON (enemy plates held on, the game's NPC names held off). The CineMode-off
+rows above do not bear on it. Open: F1 with CineMode on.
 
 Result qb6b0: 4 pass, 0 fail, no errors, both shots opened. K1: both up 1.53 s,
 crossed at 0.30 s, the letterbox still up in the shot 0.6 s in. K2 yes. But the
@@ -223,9 +256,6 @@ The step's verdict only counted moves: keepzoom checks their way and the return.
 |---|----------|--------|--------|------|
 | K3 | From 10 yards: out, still out after crossing, back to 10? | forever | yes: 9.99, 11.49, 9.99 | q451a |
 | K4 | From past the farthest: the camera doesn't move? | forever | yes: 18.39 throughout | q451a |
-
-Result q451a: 3 pass, 0 fail, no errors. Settled on Forever; not run on retail
-(offline passes there).
 
 ## Target frame (targetframe, Forever)
 
@@ -248,6 +278,31 @@ looks moving), Menu Lab (the row, its popups, Show in).
 
 Offline only: a friend, a corpse or no target put back at once; a fight's own
 first time (made after it); a tapped mob's half gray kept.
+
+Run 2 of fartarget: all in CineMode; goes on only once the user clicks Only its
+name; plate, bar and name read at each click; what /cine why says of the plates;
+Range Vision on, off, on again.
+
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| F4 | The name-only target with nameplateMaxDistance 100 instead of 60: a plate? | forever | | |
+
+F4 yes -> the plate distance is the cause, not Range Vision: offer a longer one
+in CineMode. F4 no, F1 no plate -> the game's own limit. F1 a plate with its
+bar hidden -> ours, the why lines name the row.
+
+Result q451a: 3 pass, 0 fail, no errors. Settled on Forever; not run on retail
+(offline passes there).
+
+**qeef9 (run 2, 2026-12-12 10:44): SKIPPED by the user, nothing answered**,
+F1, F2, F4 open. Run in The Hall of Thanes; the user's issue: "not seeing
+anything in this dungeon which is concerning". From the log: in CineMode,
+"All plates on" let go at 10:42:36 (PlatesForcedHere is false in "Instances"),
+nameplateShowEnemies back to the saved 0, never 1 again up to the /reload.
+So no enemy plates there, Range Vision or not. Setup's fault: the step didn't
+say "outside a dungeon" and didn't log nameplateShowEnemies at its start.
+Fix planned, not made (waits for the user's OK): hold the enemy plate settings
+on in dungeons and raids too in CineMode, friendly ones as they are.
 
 Result q58b2 (an elite, its dragon up): 12 pass, 1 fail, no errors, all 9 shots
 opened. T2 to T5 yes: the ring inside the gold, under the dragon and the level,
@@ -339,15 +394,18 @@ Forever. Not seen in game: retail, Backups and a camera script's Share docking.
 
 Not asked of the run: how they sound (by ear, the user's call), retail.
 
-## The click line's landing over the shoulder (offline, not run in game yet)
+## Reevaluation before run 4
+- Broke: that the user could always find a name-only target (qeb3d had none), and that the place didn't matter (qeef9 ran in a dungeon, where CineMode kept no enemy plates on: its own bug, fixed in ff2be957).
+- Unknown: F1 (no plate, a locked one, or one with its bar hidden), F2 (Range Vision on and off on that target), F4 (a plate at 100 yards), and whether the name alone is only how it looks for a moment as you click (F5).
+- Covers: F1 the look at each click, the locked list and the why lines; F2 the three stages; F4 the last stage; F5 each target picked is read at 0.1, 0.6 and 2 s. Outside a dungeon only: the step waits for it. Can't find one ends it, the picks logged. It can't give the distance in yards (the game doesn't say).
 
-2026-12-12, the user's video, then: "an issue without the cinematic layout but
-shoulder cam on". Cause: that layout turns Frames follow you on; with it off
-Under you's spot stays at 0.5, 0.40 and every click landed there. Now the
-landing adds where the camera has you (ns.ShoulderYouFromSpot). Offline:
-clicklanding.lua, at the video's settings: -0.074 of half across and 0.261 up,
-the video's feet at -0.071 and 0.248. Under you's own looks still stay at
-their spot with Frames follow you off.
+Result qdf52 (run 4, 2026-12-12 12:13, Riverglades): CUT OFF by a /reload, on
+the old box (the user: "this is so confusing"). F1, F2, F4 open. F5 in part:
+two targets picked, both with a whole nameplate (the user's clicks say so
+too), fading in as picked: 0.04 and 0.07 at 0.1 s, 0.38 and 0.42 at 0.6 s, 1.00
+by 2 s. The name's own alpha read 1.00 from the start, without its frame's: not
+proof it showed alone. Now read with it. The box asks one thing at a time and
+the step reads the nameplate itself; no run on that version yet.
 
 ## The beacon over the unit (beaconcenter, Forever)
 
@@ -369,6 +427,16 @@ both clients, platelayout.lua. The brackets and arrows still go round both.
 Plan: all yes -> done. One off -> its log line has what the ring hung on, the
 shift and the lift; the guide line shows by how much.
 
+Result q2644 (run 5, 2026-12-12 12:26, Riverglades): skipped by the user, who
+reported: "our rule turns on nameplates for targets" (the Target section's
+Nameplates row, plateAlwaysYourTarget, is on). So the step asked for something
+that row rules out. The targets read 2 s on (picks 1, 3, 6) had their
+whole nameplate; its name fades in with its bar (F5: no). F1, F2, F4 open, the
+cause not known. Checked and not it, as far as the logs show: pressfix's 10:13
+FAIL (compared with CineMode still off), 436d3031 (needs a key press or a
+setting changed). fartarget isn't to be queued to hunt for one: a watch at the
+end of Dev/RangeHintTest.lua writes a "nameonly" line when it happens in play.
+
 Result qb2f0 (run 1, 2026-12-12 12:32, Riverglades): stuck at the ask, skipped
 by the user, no shots; B1-B3 open. The test's fault: the kit turned CineMode
 off, which left nameplateShowEnemies at 0, so no target had a nameplate, and
@@ -379,6 +447,16 @@ starts with them off.
 Result q76d3 (run 2, 2026-12-12 12:58, Riverglades): 10 pass, 0 fail, no
 errors, all 3 shots opened: the ring's middle on the guide line and over the
 mob in each. Settled on Forever. Not seen in game: retail (offline only).
+
+## The click line's landing over the shoulder (offline, not run in game yet)
+
+2026-12-12, the user's video, then: "an issue without the cinematic layout but
+shoulder cam on". Cause: that layout turns Frames follow you on; with it off
+Under you's spot stays at 0.5, 0.40 and every click landed there. Now the
+landing adds where the camera has you (ns.ShoulderYouFromSpot). Offline:
+clicklanding.lua, at the video's settings: -0.074 of half across and 0.261 up,
+the video's feet at -0.071 and 0.248. Under you's own looks still stay at
+their spot with Frames follow you off.
 
 ## The release audit's fixes (release, both clients)
 
