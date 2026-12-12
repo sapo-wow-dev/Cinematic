@@ -15,7 +15,10 @@ if loaded then
 	local timers = {}
 	local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function()
 		-- luacheck: push ignore 111 122
-		if loaded == "out" then CinematicDB = { loadCameras = false } end
+		-- (Quality of Life loaded: both are on its pages, and a new install starts
+		-- without it since 2026-12-09, Modules.lua's OFF_FOR_NEW.)
+		CinematicDB = { loadQoL = true, resetKept = true }
+		if loaded == "out" then CinematicDB.loadCameras = false end
 		C_Timer.After = function(_, fn) timers[#timers + 1] = fn end
 		-- luacheck: pop
 	end)

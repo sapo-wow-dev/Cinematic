@@ -10,6 +10,8 @@
 -- The rule (page off = every setting on it off, and no cost): it runs only
 -- while the setting is on with its page.
 local function Install()
+	-- (Quality of Life loaded: a new install starts without it since 2026-12-09, Modules.lua's OFF_FOR_NEW.)
+	rawset(_G, "CinematicDB", { loadQoL = true, resetKept = true })
 	-- luacheck: push ignore 111 112 113 121 122
 	GetBuildInfo = function() return "1.15.7", "0", "", 11507 end
 	UnitClass = function() return "Hunter", "HUNTER", 3 end

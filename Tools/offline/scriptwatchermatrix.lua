@@ -244,6 +244,15 @@ local function Decisions(oldWay)
 	ns.DirectorSettingsChanged()
 	ns.SyncFeatureLoops()
 	Settle()
+	-- (A script stopped above is held back till its trigger's been off 2 s,
+	-- CameraScripts.lua's OFF_CLEAR, not settled till then: retail's Skyriding one.)
+	for _ = 1, 10 do
+		now = now + 0.3
+		ns.WakeDirector("test")
+		ns.DirectorStep()
+		ns.SyncFeatureLoops()
+		Settle()
+	end
 	-- (Five decisions, nothing changed: each a step of the director's with a wake.)
 	local woken = 0
 	for _ = 1, 5 do

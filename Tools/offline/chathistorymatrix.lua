@@ -9,7 +9,10 @@
 -- added), but what's saved stays while the tick itself is on; only the tick
 -- off wipes it.
 local client = arg and arg[1] or "forever"
-local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
+-- (Quality of Life loaded: a new install starts without it since 2026-12-09, Modules.lua's OFF_FOR_NEW.)
+local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function()
+	rawset(_G, "CinematicDB", { loadQoL = true, resetKept = true })
+end)
 local db = ns.db
 local shown
 local frame = _G.ChatFrame1 or wow.CreateFrame("Frame", "ChatFrame1", UIParent)

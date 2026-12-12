@@ -17,6 +17,8 @@ local tickers = {}
 local loaded = false
 local bindingReads = 0
 local function Install()
+	-- (Quality of Life loaded: a new install starts without it since 2026-12-09, Modules.lua's OFF_FOR_NEW.)
+	rawset(_G, "CinematicDB", { loadQoL = true, resetKept = true })
 	-- luacheck: push ignore 111 112 113 121 122
 	C_Timer = {
 		After = function(_, fn) if loaded then pcall(fn) end end,

@@ -10,7 +10,10 @@
 -- The rule (decided 2026-11-25: a tab off = everything on it off): with the
 -- tab off, or the wheel's page off, its key does nothing.
 local client = arg and arg[1] or "forever"
-local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
+-- (Quality of Life loaded: a new install starts without it since 2026-12-09, Modules.lua's OFF_FOR_NEW.)
+local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function()
+	rawset(_G, "CinematicDB", { loadQoL = true, resetKept = true })
+end)
 local db = ns.db
 wow.Fire("PLAYER_ENTERING_WORLD")
 -- (The Keybinds tab's body, its sections' switches with it, made the first

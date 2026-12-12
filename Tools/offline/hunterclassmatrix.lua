@@ -27,6 +27,8 @@ local overrides = {} -- owner -> { key = button name }
 local attrs = setmetatable({}, { __mode = "k" })
 local mouse = "none"
 local function Install(wow)
+	-- (Quality of Life loaded: a new install starts without it since 2026-12-09, Modules.lua's OFF_FOR_NEW.)
+	rawset(_G, "CinematicDB", { loadQoL = true, resetKept = true })
 	-- luacheck: push ignore 111 112 113 121 122
 	GetBuildInfo = function() return "1.15.7", "0", "", 11507 end
 	UnitClass = function() return classInfo[1], classInfo[2], classInfo[3] end

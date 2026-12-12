@@ -10,6 +10,8 @@
 local client = arg and arg[1] or "forever"
 local pole = false
 local function Install()
+	-- (Quality of Life loaded: a new install starts without it since 2026-12-09, Modules.lua's OFF_FOR_NEW.)
+	rawset(_G, "CinematicDB", { loadQoL = true, resetKept = true })
 	local No = function() return false end
 	for _, name in ipairs({ "UnitOnTaxi", "UnitAffectingCombat", "InCombatLockdown", "UnitIsAFK", "IsMounted",
 		"UnitIsDeadOrGhost", "UnitIsDead", "IsFlying", "IsSwimming", "UnitInVehicle", "UnitCastingInfo",

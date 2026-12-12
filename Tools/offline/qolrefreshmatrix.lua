@@ -14,7 +14,12 @@
 -- leaves it alone. The Hunter page is only on Classic clients (no page on
 -- retail).
 local client = arg and arg[1] or "forever"
-local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
+-- (Quality of Life loaded: a new install starts without it since 2026-12-09, Modules.lua's OFF_FOR_NEW.
+-- A hunter: the Hunter page is made for hunters only since 2026-12-06, Options.lua.)
+local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function()
+	rawset(_G, "CinematicDB", { loadQoL = true, resetKept = true })
+	UnitClass = function() return "Hunter", "HUNTER", 3 end -- luacheck: ignore 121
+end)
 local db = ns.db
 ns.SwitchProfileLayout = function() end -- (the stand-in has no Edit Mode)
 

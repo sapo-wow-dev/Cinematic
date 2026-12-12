@@ -171,6 +171,12 @@ if childMode == "old" or childMode == "new" then
 		P.combat = false
 		bench:Fire("PLAYER_REGEN_ENABLED")
 	end
+	-- (And the mouse let go: the quest minute recorded 2026-12-05 ends turning
+	-- the camera, which rightly keeps the speed watch awake.)
+	if P.mouselook then
+		P.mouselook = false
+		bench:Fire("PLAYER_STOPPED_LOOKING")
+	end
 	Quiet(600)
 	print(("STATE cine=%s asleep=%s"):format(tostring(ns.lastCinematic), tostring(ns.TickAsleep and ns.TickAsleep())))
 	-- 1 Your target changing (a frames wake): the whole pass.

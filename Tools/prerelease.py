@@ -1,7 +1,7 @@
 """Every check that runs outside the game, before a release, in one go. From
 the repo root:
 
-    python -I Tools/prerelease.py            all of it (about 4 minutes; the first run after a new tag longer)
+    python -I Tools/prerelease.py            all of it (about 15 minutes; the first run after a new tag longer)
     python -I Tools/prerelease.py --game     only the in-game runs' results
     python -I Tools/prerelease.py --nogame   the in-game runs not read at all
     python -I Tools/prerelease.py --needgame each client needs a full in-game run of this code
@@ -329,10 +329,12 @@ def process_alive(pid):
 
 class Job:
     """One check as a process: its name, command, how to read its output, and how many cores it keeps busy
-    (a check that runs its own side by side, like the audit kit's matrices). Started by run_jobs."""
+    (a check that runs its own side by side, like the audit kit's matrices). last: started after every other
+    one; limit: its own time limit in seconds (limit_for's otherwise). Started by run_jobs."""
 
-    def __init__(self, name, cmd, judge=None, cores=1):
+    def __init__(self, name, cmd, judge=None, cores=1, last=False, limit=None):
         self.name, self.cmd, self.judge, self.cores = name, cmd, judge, cores
+        self.last, self.limit = last, limit
         self.proc = None
 
     def start(self, folder):
@@ -383,12 +385,15 @@ def read_times():
 def order(jobs, times):
     """Longest first, by each check's time last run (one never timed first of all: it could be long). With
     the longest started last, the run waits on it alone at the end (before 2026-11-30 all ~300 started at
-    once on 16 cores: 630 s, against ~170 s of work a core)."""
-    return sorted(jobs, key=lambda j: -times.get(j.name, float("inf")))
+    once on 16 cores: 630 s, against ~170 s of work a core). The ones marked last after all of them."""
+    return sorted(jobs, key=lambda j: (j.last, -times.get(j.name, float("inf"))))
 
 
 def limit_for(job, times):
-    """A check's time limit: 4 times its last run, never under 3 minutes or over 20; 15 minutes never timed."""
+    """A check's time limit: 4 times its last run, never under 3 minutes or over 20; 15 minutes never timed.
+    One with a limit of its own: that."""
+    if job.limit:
+        return job.limit
     last = times.get(job.name)
     return 900 if last is None else min(1200, max(180, 4 * last))
 
@@ -629,6 +634,10 @@ def selftest():
     good = [j.name for j in order(jobs, {"a": 1, "b": 9, "c": 5, "big": 2})] == ["new", "b", "c", "big", "a"]
     failed += 0 if good else 1
     print("%s side by side: longest first, a never-timed check before all" % ("PASS" if good else "FAIL"))
+    end = Job("end", [], cores=2, last=True, limit=1800)
+    good = order([end] + jobs, {"end": 99, "a": 1})[-1] is end and limit_for(end, {"end": 965}) == 1800
+    failed += 0 if good else 1
+    print("%s side by side: one marked last after all the others, its own time limit" % ("PASS" if good else "FAIL"))
     folder = tempfile.mkdtemp(prefix="cine-prerelease-selftest-")
     run_jobs(jobs, 2, folder)
     spans = [(j.started, j.started + j.seconds, j) for j in jobs]
@@ -838,9 +847,12 @@ def main():
                         judge_test))
         jobs.append(Job("audit kit's own checks (Tools/audit.py selftest)", [PY, "-I", "Tools/audit.py", "selftest"],
                         judge_test))
+        # (By itself, after all the others: audit.py runs its own side by side.
+        # Beside them it was stopped at 20 minutes and no release saw its
+        # answer; alone it took 9.5, 2026-12-11.)
         jobs.append(Job("fix cards' matrices vs the last release (Tools/audits)", [PY, "-I", "Tools/audit.py",
                                                                                    "prerelease"], judge_audit,
-                        cores=max(2, min(8, CORES // 2))))  # (audit.py's own side by side)
+                        cores=CORES, last=True, limit=1800))
         jobs.append(Job("expectations changed since the last release", [PY, "-I", "Tools/audit.py", "since"],
                         judge_since))
         jobs.append(Job("upgrade check (existing players' settings)", [PY, "-I", "Tools/upgrade-check.py"],
@@ -870,8 +882,8 @@ def main():
                     out = os.path.join(scratch, "%s-%s.txt" % (client, name))
                     jobs.append(Job("updates on your %s %s" % (client, name),
                                     lua + ["Tools/offline/migrate-test.lua", client, toc, path, out], judge_migrate))
-        print("prerelease: %d checks, %d at a time, longest first (about 4 minutes; less when the last "
-              "release's runs are kept, Tools/runcache.py)..." % (len(jobs), CORES))
+        print("prerelease: %d checks, %d at a time, longest first, then the fix cards' matrices alone "
+              "(about 10 minutes more; less when the last release's runs are kept, Tools/runcache.py)..." % (len(jobs), CORES))
         sys.stdout.flush()
         began = time.time()
         times = read_times()

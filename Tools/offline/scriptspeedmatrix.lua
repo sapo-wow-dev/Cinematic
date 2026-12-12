@@ -23,6 +23,10 @@ local function Install()
 	GetCameraZoom = function() return 10 end
 	UnitAffectingCombat = function() return false end
 	IsIndoors = function() return false end
+	-- (No mouse on the camera: the loader's stub answers "stub", which counts as
+	-- held since 2026-12-07, so the script stopped before its turn.)
+	IsMouselooking = function() return false end
+	IsMouseButtonDown = function() return false end
 	for _, way in ipairs({ "Left", "Right", "Up", "Down", "In", "Out" }) do
 		_G["MoveView" .. way .. "Start"] = function() end
 		_G["MoveView" .. way .. "Stop"] = function() end
@@ -49,7 +53,7 @@ local function FrameAt(file, pattern)
 	end
 	error("matrix: no frame made at " .. file .. " " .. pattern)
 end
-local watcher = FrameAt("Camera/CameraScripts.lua", "^local watcher = CreateFrame")
+local watcher = ns.cameraScriptWatcher or FrameAt("Camera/CameraScripts.lua", "^local watcher = CreateFrame")
 local db = ns.db
 local now = 100
 GetTime = function() return now end -- luacheck: ignore 121

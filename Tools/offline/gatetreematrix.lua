@@ -55,6 +55,9 @@ end
 
 local pins = {}
 for _, key in ipairs(KEYS) do pins[#pins + 1] = { "switch=" .. key, MASTERS[key] } end
+-- (Style left out: Visions Style is under Enable Visions then, as the Visions keep their looks, 13864c7d.
+-- OK'd by the user 2026-12-11.)
+pins[#pins + 1] = { "load=style switch=visionsStyle", "visionsAll" }
 local Matrix = dofile("Tools/offline/matrix.lua")
 Matrix.Run({
 	name = "gate-tree-shape",
@@ -67,5 +70,5 @@ Matrix.Run({
 		local got = Run(c.load)
 		return got[c.switch] or ("no result: " .. got.raw)
 	end,
-	pins = pins, -- (each its master, whichever parts load)
+	pins = pins, -- (each its master, whichever parts load; Visions Style's with Style left out apart)
 })

@@ -87,6 +87,9 @@ local function RunClient(client, toc)
 	end
 	db.handlePlateStyle = true
 	db.styleGeneral = true
+	-- (Nameplates on: its looks go off with it since 2026-12-11, Core.lua's LOOK_FEATURE.)
+	db.handlePlates = true
+	ns.BumpSettings()
 	for unit in pairs(want) do
 		Check("fresh: no color for " .. unit, ns.PlateKindColour(unit) == nil)
 	end

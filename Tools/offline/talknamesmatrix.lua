@@ -28,9 +28,26 @@ end
 local PlateAlphas = Upvalue(ns.DescribePlateNameKept, "PlateAlphas")
 local nameLevel = Upvalue(ns.DescribePlateNameKept, "nameLevel")
 local targeted, service = false, false
+-- (The work is PlateAlphasOnce's since 2026-12-06, its questions asked through
+-- kindMemo's: each place that has the name set. None: an error, not a cell
+-- worked out on the stand-in's own answers.)
+local once = Upvalue(PlateAlphas, "PlateAlphasOnce")
+local memo = once and Upvalue(once, "kindMemo")
+local READERS = { PlateAlphas }
+for _, fn in pairs({ once or false, memo and memo.Target or false, once and Upvalue(once, "MemoKind") or false,
+	once and Upvalue(once, "MemoPersonal") or false }) do
+	if fn then READERS[#READERS + 1] = fn end
+end
 local function Set(name, value)
-	local _, at = Upvalue(PlateAlphas, name)
-	if at then debug.setupvalue(PlateAlphas, at, value) end
+	local found = false
+	for _, fn in ipairs(READERS) do
+		local _, at = Upvalue(fn, name)
+		if at then
+			debug.setupvalue(fn, at, value)
+			found = true
+		end
+	end
+	assert(found, "matrix: nothing reads " .. name)
 end
 Set("platesForced", true)
 Set("PlateAlpha", function() return 0 end)
