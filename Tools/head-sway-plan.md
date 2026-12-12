@@ -21,13 +21,14 @@ wants it built so they can play with it, then trim it for players.
   its own; its options say Range Scale is "camera distance beyond which head
   tracking is reduced or disabled" (default 5 yards: zoomed out past 5 it's
   weaker, maybe why it's subtle).
-- Retail: run q4292 pending.
+- Retail: works written at load (run q4292, 2026-12-11; rule
+  `retail.camera.head-movement-at-load`).
 
 ## Not known (the build's test run answers them)
 
 1. Does strength above 2 sway more (the game's own `heavyHeadMove` is 2)?
 2. Does writing 0 while playing turn it off at once, or only after a reload?
-3. Does it work on retail (q4292)?
+3. Does it work on retail (q4292)? Yes.
 4. Which values feel good (the user plays with the sliders).
 
 ## Where it goes (decided: A)
@@ -76,7 +77,7 @@ Labels and ranges are placeholders for the review.
   reload from a click, it asks then).
 - DynamicCam loaded (ns.AddonUp("DynamicCam")): we write nothing and the tab
   says DynamicCam's Head Tracking is in charge.
-- Retail: the tab hidden (`ns.isRetail`) until q4292 says it works there.
+- Retail: the same tab and settings since 2026-12-12 (hidden till then).
 
 ## Cost
 
@@ -87,7 +88,7 @@ page: a slider drag saves one value (no CVar writes: they'd do nothing).
 
 - Offline (Tools/offline/headsway.lua): load with a fake SetCVar; on = the
   eight writes at ADDON_LOADED with the saved values; off = none; DynamicCam up
-  = none; retail = none.
+  = none. Run for each client.
 - In game: extend `/cine debug headsway`: set the switch and strength 4 from
   the page's settings, Reload button, then read the CVars (written from the
   settings), the dance bubble (against qa6f5's 0.0010 at 2: answers Q1), then

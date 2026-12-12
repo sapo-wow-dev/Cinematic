@@ -12034,7 +12034,7 @@ end
 -- /cine debug headsway (2026-12-11, a player's wish for "head tracking" /
 -- head sway, as DynamicCam's Head Tracking): what the game's
 -- test_cameraHeadMovement settings do over the Shoulder Cam as built, on
--- Forever. Plates can't be measured (memory plate-screen-position), so your
+-- Forever and retail. Plates can't be measured (memory plate-screen-position), so your
 -- own /say bubble, which tracks your head, is the marker: while you /dance,
 -- how far it moves on screen with head movement off and on (on, the camera
 -- follows your head, so a real effect shows as a different move). Then one
@@ -12366,7 +12366,10 @@ do
 				.. "then 0 written live: %.4f, x %.3f (off in qf975: 0.0005-0.0007, x 0.04-0.13)")
 				:format(four.step, four.x, zero.step, zero.x))
 		end
-		r:Verdict(four ~= nil and zero ~= nil, ("dance read: Strength 4 %s, then 0 live %s"):format(
+		-- (Run q4292: a bubble that never moved, 0.0000 both times, passed: no
+		-- dance was read.)
+		r:Verdict(four ~= nil and zero ~= nil and four.step > 0 and zero.step > 0,
+			("dance read (a still bubble fails: no dance): Strength 4 %s, then 0 live %s"):format(
 			four and ("%.4f"):format(four.step) or "-", zero and ("%.4f"):format(zero.step) or "-"))
 		-- (The test's settings go back at the end; the game keeps what load
 		-- wrote till the next reload.)

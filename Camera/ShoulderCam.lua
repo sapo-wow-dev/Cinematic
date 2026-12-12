@@ -5538,8 +5538,9 @@ end)
 -- qa6f5). So Core.lua's ADDON_LOADED calls this once; a change on the page
 -- asks for a reload. Off: nothing written, the game's own defaults stay.
 -- Under the Shoulder Cam page's switch and its tab (a page switch gates all).
--- DynamicCam about to load: left to its Head Tracking. Forever only till
--- retail is tested (run q4292).
+-- DynamicCam about to load: left to its Head Tracking. Both clients since
+-- 2026-12-12 (Forever only before): written at load it sways on retail too
+-- (run q4292).
 -- Cost: once per load, eight SetCVar calls when on; nothing per frame.
 local HEAD_SWAY_CVARS = {
 	{ "headSwayStrength", "test_cameraHeadMovementStrength" },
@@ -5565,7 +5566,6 @@ ns.HEAD_SWAY_TAB_KEY = HEAD_SWAY_TAB_KEY
 local headSwayLoaded
 local headSwayLoadedValues = {} -- setting -> the number this load wrote
 local function HeadSwayWanted()
-	if ns.isRetail then return "off" end
 	if not ns.PageSetting(HEAD_SWAY_TAB_KEY) then return "off" end
 	-- (Experimental settings, as the Shoulder Cam's offset: nothing written
 	-- till our notice is accepted, as its own writes. Review 2026-12-11.)
@@ -5715,18 +5715,12 @@ function ns.CreateShoulderCamPanel(kit)
 	if not ns.isRetail then tabList[#tabList].switchId = 5 end
 	table.insert(tabList, 2, { L["Turning"], L["When the camera turns toward an NPC you talk to or the enemy you target."],
 		switchId = "turning" })
-	-- (Head Sway after Turning, 2026-12-11, the user: its own tab. Forever
-	-- only till retail is tested: no tab there.)
-	local HEAD_SWAY_TAB
-	if not ns.isRetail then
-		-- (Its tip says a reload's needed before any change: the user, 2026-12-11.)
-		table.insert(tabList, 3, { L["Head Sway"],
-			L["The camera follows your character's head, so the view bobs with your steps. Changes here apply after a reload or your next login."],
-			switchId = "headsway" })
-		HEAD_SWAY_TAB = 3
-	end
-	local TURNING_TAB = 2
-	local FOLLOW_TAB = HEAD_SWAY_TAB and 4 or 3
+	-- (Head Sway after Turning, 2026-12-11, the user: its own tab. Its tip
+	-- says a reload's needed before any change: the user, the same day.)
+	table.insert(tabList, 3, { L["Head Sway"],
+		L["The camera follows your character's head, so the view bobs with your steps. Changes here apply after a reload or your next login."],
+		switchId = "headsway" })
+	local TURNING_TAB, HEAD_SWAY_TAB, FOLLOW_TAB = 2, 3, 4
 	local CAMERAS_TAB = FOLLOW_TAB + 1
 	local calibrateTab = #tabList
 	local tabHosts, PickTab, TabsShown, Adopt, _, _, tabFrames = ns.PageTabsBelow(content, switch, tabList, "Shoulder Cam/page", nil, nil, 1)
@@ -6038,7 +6032,7 @@ function ns.CreateShoulderCamPanel(kit)
 	-- back on without a reload (run q24dd), so a row could only turn it off.
 	-- (Cost: a change on the tab: 8 number compares and the line's, the dot's
 	-- and 8 notes' SetText/SetShown; no tables, nothing per frame.)
-	if HEAD_SWAY_TAB then
+	do
 		local sway = tabHosts[HEAD_SWAY_TAB]
 		local swayTop = CreateFrame("Frame", nil, sway)
 		swayTop:SetSize(1, 1)

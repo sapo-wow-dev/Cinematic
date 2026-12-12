@@ -1,14 +1,16 @@
 -- Head Sway (offline, Lua 5.1 via run.py):
---   python -I Tools/offline/run.py Tools/offline/headsway.lua < /dev/null
+--   python -I Tools/offline/run.py Tools/offline/headsway.lua [forever|retail] < /dev/null
 -- The game's head movement settings work only written as the UI loads (rule
 -- forever.camera.head-movement-at-load), so Cinematic writes them once, at
 -- its ADDON_LOADED (Core.lua -> ns.ApplyHeadSwayAtLoad, Camera/ShoulderCam.lua):
 -- the saved values when Head Sway is on, under the Shoulder Cam page's switch
--- and its tab; nothing when off, the page or the tab off, DynamicCam about to
--- load, or on retail. Then the page: the Head Sway tab with its switch and
+-- and its tab; nothing when off, the page or the tab off, or DynamicCam about
+-- to load. Both clients the same since 2026-12-12 (Forever only before): run
+-- it for each. Then the page: the Head Sway tab with its switch and
 -- sliders, and "Reload to apply" owed only once a setting differs from what
 -- the load wrote. In game: /cine debug headsway (Dev/ShoulderCamTest.lua).
 -- Says PASS or FAIL per check.
+local client = ... or "forever"
 local failed = 0
 local function Check(ok, text)
 	print((ok and "PASS " or "FAIL ") .. text)
@@ -70,14 +72,14 @@ local function Copy(t, extra)
 end
 
 -- A fresh install: off, nothing written.
-local ns, _, count = Load("forever", nil)
+local ns, _, count = Load(client, nil)
 Check(ns.DEFAULTS[TAB] == false and ns.db[TAB] == false, "a fresh install has the Head Sway tab's switch off (" .. tostring(ns.db[TAB]) .. ")")
 Check(count == 0, "...and writes no head movement setting (" .. count .. ")")
 Check(ns.HeadSwayLoadedState() == "off", "...its load state is off (" .. tostring(ns.HeadSwayLoadedState()) .. ")")
 
 -- On, with the Shoulder Cam on: all eight, the saved values.
 local writes
-ns, writes, count = Load("forever", Copy(ON))
+ns, writes, count = Load(client, Copy(ON))
 Check(count == 8, "on: all eight head movement settings written at load (" .. count .. ")")
 for _, pair in ipairs(ns.HEAD_SWAY_CVARS) do
 	Check(tonumber(writes[pair[2]]) == ON[pair[1]], ("...%s = %s from %s (%s)"):format(pair[2], tostring(ON[pair[1]]),
@@ -104,7 +106,7 @@ Check(owed == true and how == "off", ("turned off after the load: a reload owed,
 
 -- Our Shoulder Cam notice not accepted yet: nothing written, as its offset.
 -- (Review 2026-12-11.)
-ns, _, count = Load("forever", Copy(ON, { shoulderCamNoticed = false }))
+ns, _, count = Load(client, Copy(ON, { shoulderCamNoticed = false }))
 Check(count == 0 and ns.HeadSwayLoadedState() == "off" and #order == 0,
 	("notice not accepted: nothing written, warning untouched (%d, %s, %d)"):format(count,
 	tostring(ns.HeadSwayLoadedState()), #order))
@@ -113,7 +115,7 @@ ns.db.shoulderCamNoticed = true
 owed, how = ns.HeadSwayReloadOwed()
 Check(owed == true and how == "on", ("...then accepted: a reload owed, on (%s, %s)"):format(tostring(owed), tostring(how)))
 -- (Loaded off, then left to DynamicCam: neither writes anything, no reload.)
-ns = Load("forever", Copy(ON, { [TAB] = false }))
+ns = Load(client, Copy(ON, { [TAB] = false }))
 ns.db[TAB] = true
 ns.AddonWillLoad = function(name) return name == "DynamicCam" end
 Check(ns.HeadSwayReloadOwed() == false, "loaded off, now left to DynamicCam: no reload owed")
@@ -125,7 +127,7 @@ Check(owed == true and how == "on", ("loaded off, turned on: a reload owed, on (
 -- A change files the reason quietly; the box comes up as the settings close,
 -- once; a new change asks again; set back, the reason's gone; never the old
 -- popup of its own (CINEMATIC_RELOAD_NOW).
-ns = Load("forever", Copy(ON))
+ns = Load(client, Copy(ON))
 local BOX = ns.MODULES_RELOAD_POPUP
 ns.db.headSwayStrength = 4
 ns.CheckHeadSwayReload(true)
@@ -202,34 +204,30 @@ do
 	ns.CheckHeadSwayReload(true)
 end
 -- A reload (a new load) clears it: the reason and what's owed start anew.
-ns = Load("forever", Copy(ON, { headSwayStrength = 4 }))
+ns = Load(client, Copy(ON, { headSwayStrength = 4 }))
 Check(ns.HeadSwayReloadOwed() == false and ns.ReloadReasons() == nil, "after a reload with the change: nothing owed")
 
 -- The page switch and the tab gate it (a page switch gates all).
-_, _, count = Load("forever", Copy(ON, { cameraModes = false }))
+_, _, count = Load(client, Copy(ON, { cameraModes = false }))
 Check(count == 0, "Cameras off (the Shoulder Cam page under it): nothing written (" .. count .. ")")
-_, _, count = Load("forever", Copy(ON, { shoulderCam = false }))
+_, _, count = Load(client, Copy(ON, { shoulderCam = false }))
 Check(count == 0, "Shoulder Cam page off: nothing written (" .. count .. ")")
-_, _, count = Load("forever", Copy(ON, { ["tabOn:Shoulder Cam/page:headsway"] = false }))
+_, _, count = Load(client, Copy(ON, { ["tabOn:Shoulder Cam/page:headsway"] = false }))
 Check(count == 0, "its tab off: nothing written (" .. count .. ")")
 -- (The tab's box, headSway, went 2026-12-11: a saved one alone, the tab's
 -- switch never set, turns nothing on.)
 local old = Copy(ON, { headSway = true })
 old[TAB] = nil
-_, _, count = Load("forever", old)
+_, _, count = Load(client, old)
 Check(count == 0, "the old Head Sway box saved on, the tab's switch never set: nothing written (" .. count .. ")")
 
 -- DynamicCam about to load: left to its Head Tracking.
-ns, _, count = Load("forever", Copy(ON), true)
+ns, _, count = Load(client, Copy(ON), true)
 Check(count == 0 and ns.HeadSwayLoadedState() == "dynamiccam", "DynamicCam on: nothing written ("
 	.. count .. ", " .. tostring(ns.HeadSwayLoadedState()) .. ")")
 
--- Retail: untested there, nothing written, no tab.
-_, _, count = Load("retail", Copy(ON))
-Check(count == 0, "retail: nothing written (" .. count .. ")")
-
--- The page (Forever): the tab, its settings, under its own switch, the owed line.
-ns = Load("forever", Copy(ON))
+-- The page: the tab, its settings, under its own switch, the owed line.
+ns = Load(client, Copy(ON))
 local canvas = ns.settingsCanvases and ns.settingsCanvases["Shoulder Cam"]
 Check(canvas ~= nil, "the Shoulder Cam page is made")
 if canvas then
@@ -329,7 +327,7 @@ end
 
 -- DynamicCam about to load: the tab says its Head Tracking is used, not
 -- "changes apply after a reload" (they never would). Review 2026-12-11.
-ns = Load("forever", Copy(ON), true)
+ns = Load(client, Copy(ON), true)
 canvas = ns.settingsCanvases and ns.settingsCanvases["Shoulder Cam"]
 if canvas then
 	ns.MakeLazyPages("test", { { canvas = canvas } })
@@ -339,13 +337,27 @@ if canvas then
 		"DynamicCam on: the tab's line says its Head Tracking is used, no button (" .. tostring(text) .. ")")
 end
 
--- The setting can't reach retail's page either.
-ns = Load("retail", Copy(ON))
+-- The other tabs keep their switches' names (a saved one off stays its own):
+-- Head Sway put in third, 2026-12-12 on retail, mustn't take Follow HUD's,
+-- Cameras' or Calibrate's (4 on retail, 5 on Forever).
+ns = Load(client, Copy(ON))
 canvas = ns.settingsCanvases and ns.settingsCanvases["Shoulder Cam"]
 if canvas then
 	ns.MakeLazyPages("test", { { canvas = canvas } })
-	Check(ns.shoulderCamPage and ns.shoulderCamPage.HEAD_SWAY_TAB == nil, "retail: no Head Sway tab")
+	ns.MapTabContainers()
+	Check(ns.PageSwitchOf("shoulderCamAllowVista") == "tabOn:Shoulder Cam/page:3",
+		"Cameras' settings still under its switch, 3 (" .. tostring(ns.PageSwitchOf("shoulderCamAllowVista")) .. ")")
+	local last = client == "retail" and 4 or 5
+	Check(ns.DEFAULTS["tabOn:Shoulder Cam/page:" .. last] == true and ns.DEFAULTS["tabOn:Shoulder Cam/page:" .. (9 - last)] == nil,
+		"Calibrate's switch still " .. last)
 end
+
+-- What's new lists it on this client.
+local listed = 0
+for _, entry in ipairs(ns.CHANGELOG_FEATURES) do
+	if entry.title == "Head Sway" and (not entry.client or entry.client == client) then listed = listed + 1 end
+end
+Check(listed == 1, "What's new lists Head Sway once on " .. client .. " (" .. listed .. ")")
 
 print(failed == 0 and "ALL PASS" or (failed .. " FAILED"))
 if failed > 0 then os.exit(1) end

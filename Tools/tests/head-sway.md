@@ -101,3 +101,30 @@ Open: Q1 does Strength above 2 sway more; Q2 does 0 written live turn it off.
   written live. Offline headsway.lua ALL PASS (+4 checks), shoulderpage ALL
   PASS, luacheck clean. Not in game: whether these writes alone ever raised
   the game's warning (the runs all had the notice accepted).
+- q4292 (retail, all steps, Eversong Woods, read 2026-12-12): Q4 yes. Written at
+  load, the dance read 0.0021 a frame, y 0.085 (off 0.0009 / 0.0003), run by eye
+  "Yes, it swayed". Live: dance no clear change, run by eye "More sway with it
+  on" but stopped before the end: not settled, kept as needing a reload. 0
+  errors. Its 5 FAILs: no Head Sway tab on retail then (tab, reloadask), and
+  nothing loaded from its settings (applied, liveraise, backon). TEST BUG:
+  applied passed "dance read" on a bubble that never moved (0.0000 twice: no
+  dance); it fails now.
+
+## Retail (2026-12-12, the user: "Yes, add to retail")
+
+The two retail gates gone; retail's LazyPageDefaults rewritten (lazyaudit
+--write: without it the page's switch didn't gate Head Sway at load, caught by
+headsway.lua retail). Offline headsway.lua takes a client, run for both.
+
+## Reevaluation before the retail tab run
+- Broke: nothing in the feature; the tab didn't exist on retail.
+- Unknown: do the tab, its sliders, the reload ask and the write at load from
+  the saved settings work on retail.
+- Covers: steps tab, applied, reloadask. Not how it feels.
+- qe403 (retail, steps tab, applied, reloadask, Eversong Woods, 2026-12-12): DONE
+  18/18, 0 errors. Every control on the tab, no overlaps; all eight written at
+  load from the settings; dance at Strength 4 = 0.0021 a frame, x 0.141; 0
+  written live = 0.0004, x 0.021 (off at once, as on Forever); the reload line,
+  dot, "in use" and our one Reload box as on Forever. Its 4 shots
+  (WoWScrnShot_121226_070045 to 070117) reviewed: layout as Forever's. Nothing
+  open for retail but live raises, kept as needing a reload.

@@ -11,6 +11,10 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	-- (Retail's own: Forever had it 2026-12-11, below. The same words.)
+	{ date = "2026-12-12", page = "Shoulder Cam", client = "retail", title = "Head Sway",
+		text = "The camera follows your character's head, so the view bobs and sways as you move. " ..
+			"Turn it on in the Shoulder Cam's Head Sway tab, then reload." },
 	{ date = "2026-12-11", page = "Error Messages", title = "Pick which error messages show",
 		text = "Choose errors that never show, like 'Out of range', with their sound and voice gone too. " ..
 			"The red error text also has its own Show in row under Menus & Info." },

@@ -569,7 +569,7 @@ local DEFAULTS = {
 	shoulderCamBackAfter = 2,  -- ...seconds its Show in row's on again before it comes back in (2026-11-17)
 	-- Head sway (its own Shoulder Cam tab, 2026-12-11): the game's head
 	-- movement settings, written as Cinematic loads (they do nothing written
-	-- later: rule forever.camera.head-movement-at-load). Forever only for now.
+	-- later: rule forever.camera.head-movement-at-load).
 	-- Its tab's own switch is its on/off, off to start (the user, 2026-12-11:
 	-- the tab's box removed; a tab's switch is on to start unless set here).
 	["tabOn:Shoulder Cam/page:headsway"] = false,
