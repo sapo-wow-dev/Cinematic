@@ -269,6 +269,28 @@ do
 		and Has(log, "DONE: 2 pass, 0 fail") ~= nil and Has(log, "Lua error") == nil,
 		tostring(Has(log, "verdict FAIL") or Has(log, "DONE: ") or "never done"))
 end
+-- The beaconturn step: hands off to its one question, answered here each way.
+for _, case in ipairs({ { "Row A", "DONE: 2 pass, 0 fail" }, { "Row B", "DONE: 1 pass, 1 fail" } }) do
+	-- (The stand-in's groups: playing once played, their moves kept.)
+	wow.Methods.Play = function(self) self._plays = true end
+	wow.Methods.Stop = function(self) self._plays = false end
+	wow.Methods.IsPlaying = function(self) return self._plays or false end
+	wow.Methods.GetAnimations = function(self) return self end
+	wow.Methods.GetSmoothProgress = function() return 0.5 end
+	ns.TestKitRun("rangehint beaconturn")
+	for _ = 1, 200 do
+		Advance(0.1)
+		local run = ns.TestKit.Running()
+		if run and run.waiting and tostring(run.asked or ""):find("Which one glitches") or Has(CinematicDB.rangeHintTestLog, "Which one glitches") then break end
+	end
+	local run = ns.TestKit.Running()
+	if run and run.waiting then run.waiting.answer("button", case[1]) end
+	Advance(5)
+	log = CinematicDB.rangeHintTestLog
+	Check("beaconturn, answer " .. case[1], Has(log, case[2]) ~= nil and Has(log, "Lua error") == nil
+		and Has(log, "row B circle: ") ~= nil and not _G.CinematicBeaconTurn:IsShown(),
+		Has(log, "Lua error") or Has(log, "verdict FAIL") or Has(log, "DONE: ") or "never done")
+end
 print(fails == 0 and "ALL PASS" or ("FAILED " .. fails))
 -- luacheck: pop
 if fails > 0 then os.exit(1) end

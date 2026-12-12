@@ -402,6 +402,19 @@ local function Seams(stage, findings)
 	local seen = {}
 	local function Look(o)
 		for _, group in ipairs(rawget(o, "_groups") or {}) do
+			-- (The game's BOUNCE jumps for a frame as it turns, which the lab's
+			-- clock can't show: any move on it is a finding. A fade isn't seen.)
+			if not seen[group] and group._loop == "BOUNCE" then
+				seen[group] = true
+				for _, anim in ipairs(group._anims) do
+					if anim._type ~= "Alpha" then
+						local tag = rawget(o, "_labTag") or "?"
+						findings[#findings + 1] = { kind = "bounce", t = 0, tag = tag,
+							text = ("%s moves on BOUNCE looping: it jumps for a frame as it turns (use YouArt.OutAndBack)"):format(tag) }
+						break
+					end
+				end
+			end
 			if not seen[group] and group._loop == "REPEAT" then
 				seen[group] = true
 				local dx, dy, sx, sy, deg = 0, 0, 1, 1, 0

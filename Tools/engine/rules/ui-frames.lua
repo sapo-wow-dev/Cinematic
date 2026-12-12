@@ -1,6 +1,20 @@
 -- Frames, fonts, textures, CVars, minimap, chat frames, tooltips, Edit Mode, Settings, gamepad, files and /reload, Lua 5.1 traps, which client is which.
 return {
   {
+    id = "forever.animation.bounce-jumps-at-turn",
+    area = "frames",
+    clients = { "forever" },
+    api = { "AnimationGroup:SetLooping", "Animation:SetScale", "Animation:SetScaleTo", "Animation:SetOffset", "Animation:GetSmoothProgress" },
+    when = "an animation group with a Scale or Translation loops with SetLooping(\"BOUNCE\")",
+    rule = "The piece is drawn wrong for a moment as the loop turns at its far end (a pulse at its largest, a bob at its top). GetSmoothProgress reads smooth through the turn (0.999, 1.000, 0.998), so only eyes or a capture show it. Two moves in turn on REPEAT, the second the first's inverse (Scale x then 1/x, offset y then -y), turn clean: the second starts where the first ended.",
+    works = { "SetLooping(\"REPEAT\") with order 1 out and order 2 its inverse (YouArt.OutAndBack, Visions/RangeLooks.lua)", "the place worked out each frame in code (Plates/PlateParts.lua)" },
+    fails = { "SetLooping(\"BOUNCE\") on a Scale or Translation", "looking for the jump in GetSmoothProgress" },
+    status = "tested",
+    tested = "2026-12-12",
+    proof = "/cine debug rangehint beaconturn, queue q9ed5 (Forever 71346): both ways side by side, the user saw the BOUNCE row glitch and not the other; a Translation's jump seen in a capture before (PlateParts' BOB_TIME)",
+    source = "test log testQueue_q9ed5",
+  },
+  {
     id = "forever.editbox.settext-ontextchanged-next-frame",
     area = "frames",
     clients = { "forever" },

@@ -162,6 +162,7 @@ ns.TestKit.Define({
 	-- (The youspot step turns Shoulder Cam off and on: its camera put back
 	-- with the settings.)
 	putBack = function()
+		if _G.CinematicBeaconTurn then _G.CinematicBeaconTurn:Hide() end -- (beaconturn stopped midway)
 		if ns.ApplyShoulderCam then pcall(ns.ApplyShoulderCam) end
 		return "Shoulder Cam applied as your settings have it"
 	end,
@@ -4700,6 +4701,113 @@ ns.TestKit.Define({
 			stage:Hide()
 			holder:Hide()
 			r:Verdict(not lost, lost and ("the target was lost or changed at " .. lost) or "every look drawn on one target")
+		end },
+		-- (The user, 2026-12-12, of Beacon: Circle: "glitches out a bit as it
+		-- gets to the largest size". Row A moves as it did, on the game's
+		-- BOUNCE looping; row B by the looks' own motions now. First each
+		-- circle's progress every frame for 4 s, then one question. Offline:
+		-- Tools/offline/rangelooks.lua.)
+		{ key = "beaconturn", title = "Beacon's motions at their turn: as they were (row A) and now (row B)",
+			proven = "q9ed5 2026-12-12 2/2: row A glitched, row B clean (rule forever.animation.bounce-jumps-at-turn)",
+			run = function(r)
+			if not (ns.RangeLookMotion and ns.RangeLookGameArt) then return r:Skip("Range Vision not loaded (Visions left out)") end
+			local holder = _G.CinematicBeaconTurn or CreateFrame("Frame", "CinematicBeaconTurn", UIParent)
+			holder:SetSize(560, 360)
+			holder:ClearAllPoints()
+			holder:SetPoint("CENTER", UIParent, "CENTER", 0, -60)
+			holder:SetFrameStrata("DIALOG")
+			holder:Show()
+			if not rawget(holder, "rows") then -- (rawget: the offline stand-in's frames answer any name)
+				local bg = holder:CreateTexture(nil, "BACKGROUND")
+				bg:SetAllPoints()
+				bg:SetColorTexture(0.05, 0.05, 0.07, 1)
+				holder.rows = { A = {}, B = {} }
+				for i, name in ipairs({ "A", "B" }) do
+					local label = holder:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+					label:SetPoint("LEFT", holder, "TOPLEFT", 20, -100 - (i - 1) * 170)
+					label:SetText("Row " .. name)
+					for j, case in ipairs({ { "circle", "pulse" }, { "diamond", "spin" }, { "arrow", "bob" } }) do
+						local art = ns.RangeLookGameArt(case[1])
+						if art then
+							local tex = holder:CreateTexture(nil, "OVERLAY")
+							tex:SetTexture(art.sheet)
+							tex:SetTexCoord(art.l, art.r, art.t, art.b)
+							local s = 90 / math.max(art.w, art.h)
+							tex:SetSize(art.w * s, art.h * s)
+							tex:SetPoint("BOTTOM", holder, "TOPLEFT", 40 + j * 140, -150 - (i - 1) * 170)
+							local group
+							if name == "B" then
+								group = ns.RangeLookMotion(tex, case[2])
+							else
+								group = tex:CreateAnimationGroup()
+								group:SetLooping("BOUNCE")
+								local move = group:CreateAnimation(case[2] == "bob" and "Translation" or "Scale")
+								if case[2] == "bob" then
+									move:SetOffset(0, 5)
+								else
+									local x, y = case[2] == "spin" and 0.04 or 1.25, case[2] == "spin" and 1 or 1.25
+									if move.SetScaleTo then move:SetScaleTo(x, y) else move:SetScale(x, y) end
+									move:SetOrigin(case[2] == "spin" and "CENTER" or "BOTTOM", 0, 0)
+								end
+								move:SetDuration(case[2] == "spin" and 0.55 or case[2] == "bob" and 0.45 or 0.5)
+								move:SetSmoothing(case[2] == "spin" and "IN" or "IN_OUT")
+							end
+							holder.rows[name][case[1]] = { tex = tex, group = group }
+						end
+					end
+				end
+			end
+			local A, B = holder.rows.A.circle, holder.rows.B.circle
+			if not (A and B) then
+				holder:Hide()
+				return r:Fail("the circle's art isn't on this client")
+			end
+			for _, row in pairs(holder.rows) do
+				for _, piece in pairs(row) do piece.group:Stop(); piece.group:Play() end
+			end
+			-- Each frame: the moves' smoothed progress and the drawn height, if
+			-- the game says them (a plain number only).
+			local function Plain(object, method)
+				local ok, value = pcall(function() return object[method](object) end)
+				return ok and type(value) == "number" and not (issecretvalue and issecretvalue(value)) and value or nil
+			end
+			local function Watch(piece)
+				local anims = { piece.group:GetAnimations() }
+				return { piece = piece, anims = anims, lines = {}, high = 0, low = math.huge }
+			end
+			local watches = { A = Watch(A), B = Watch(B) }
+			local started = GetTime()
+			while GetTime() - started < 4 do
+				for _, w in pairs(watches) do
+					local parts = {}
+					for i, anim in ipairs(w.anims) do
+						local p = Plain(anim, "GetSmoothProgress")
+						parts[i] = p and ("%.3f"):format(p) or "?"
+						if p then w.high, w.low = math.max(w.high, p), math.min(w.low, p) end
+					end
+					w.lines[#w.lines + 1] = ("%.3f:%s/%s"):format(GetTime() - started, table.concat(parts, "+"),
+						tostring(Plain(w.piece.tex, "GetHeight")))
+				end
+				r:Sleep(0)
+			end
+			for _, name in ipairs({ "A", "B" }) do
+				local w = watches[name]
+				r:Log(("row %s circle: %d frames, smoothed progress %.3f to %.3f (time:progress/height)"):format(name, #w.lines, w.low, w.high))
+				for i = 1, math.min(#w.lines, 200), 10 do
+					r:Log("    " .. table.concat(w.lines, " ", i, math.min(i + 9, #w.lines)))
+				end
+			end
+			r:Verdict(A.group:IsPlaying() and B.group:IsPlaying(), "both circles still looping after 4 s")
+			r:Shot("Beacon's motions, row A as it was, row B now")
+			local _, answer = r:WaitFor("Watch both rows a few seconds, the circle above all. Which one glitches as it turns (at its largest)?",
+				{ buttons = { "Row A", "Row B", "Both", "Neither" } })
+			r:Log("answer: " .. tostring(answer) .. " (A = as it was, B = now)")
+			r:Verdict(answer == "Row A" or answer == "Neither", "row B, the looks' motions now: no glitch seen (" .. tostring(answer) .. ")")
+			if answer == "Neither" then r:Log("  row A didn't show the glitch either: BOUNCE not proven as its cause here") end
+			for _, row in pairs(holder.rows) do
+				for _, piece in pairs(row) do piece.group:Stop() end
+			end
+			holder:Hide()
 		end },
 		{ key = "plateline", title = "a line from the target's nameplate to under you (probe)",
 			proven = "q5456 2026-12-02 (answered NO: only W5, both ends on the plate, joins; rule forever.plate.line-end-not-ours)",

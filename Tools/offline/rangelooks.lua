@@ -2330,5 +2330,47 @@ do
 	ns.RangeLooksSettingsTick()
 end
 
+-- The looping motions go out and back as two moves, never the game's BOUNCE
+-- (it jumps for a frame as it turns; the user, 2026-12-12, of the Beacon's
+-- circle: "glitches out a bit as it gets to the largest size").
+do
+	local function Recorder()
+		local group = { anims = {} }
+		function group.SetLooping(_, how) group.loop = how end
+		function group.CreateAnimation(_, kind)
+			local a = { kind = kind }
+			a.SetScale = function(_, x, y) a.x, a.y = x, y end
+			a.SetOffset = a.SetScale
+			a.SetDuration = function(_, s) a.seconds = s end
+			a.SetSmoothing = function(_, how) a.smooth = how end
+			a.SetOrder = function(_, n) a.order = n end
+			a.SetOrigin = function(_, point) a.origin = point end
+			group.anims[#group.anims + 1] = a
+			return a
+		end
+		return { CreateAnimationGroup = function() return group end }, group
+	end
+	local MIRROR = { IN = "OUT", IN_OUT = "IN_OUT" }
+	for _, case in ipairs({ { "pulse", "Scale", 1.25, 1.25, "BOTTOM" }, { "spin", "Scale", 0.04, 1, "CENTER" }, { "bob", "Translation", 0, 5 } }) do
+		local tex, group = Recorder()
+		ns.RangeLookMotion(tex, case[1])
+		local out, back = group.anims[1], group.anims[2]
+		local closes = out and back and #group.anims == 2 and out.order == 1 and back.order == 2 and out.seconds == back.seconds
+			and out.kind == case[2] and back.kind == case[2] and out.x == case[3] and out.y == case[4]
+			and out.origin == case[5] and back.origin == case[5] and back.smooth == MIRROR[out.smooth]
+		if closes and case[2] == "Scale" then
+			closes = math.abs(out.x * back.x - 1) < 1e-9 and math.abs(out.y * back.y - 1) < 1e-9
+		elseif closes then
+			closes = out.x + back.x == 0 and out.y + back.y == 0
+		end
+		Check(group.loop == "REPEAT" and closes, ("Beacon %s: out and back to where it began, no BOUNCE (%s)"):format(case[1], tostring(group.loop)))
+	end
+	local bounces = 0
+	for line in io.lines("Visions/RangeLooks.lua") do
+		if line:find('SetLooping("BOUNCE")', 1, true) then bounces = bounces + 1 end
+	end
+	Check(bounces == 0, ("Range Vision's looks: no BOUNCE looping (%d)"):format(bounces))
+end
+
 print(failed == 0 and ("ALL PASS " .. client) or (failed .. " FAILED " .. client))
 if failed > 0 then os.exit(1) end

@@ -136,6 +136,7 @@ The check, per piece, frame to frame:
 - **restart**: goes back the way it came; at a later click, the one in flight started over.
 - **overlap**: a nameplate look over the bar or the name.
 - **seam**: a looping animation that doesn't end where it starts (it jumps each time round).
+- **bounce**: a move, size or turn on the game's BOUNCE looping, which jumps for a frame as it turns (in game only).
 - **Coming into range**: what each piece does from the moment you come in (cut at once, a fade, motion).
 
 `build.py --range` compares the findings (look, scene, kind, part: no times) with `range-baseline-<client>.txt` and

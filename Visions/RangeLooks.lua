@@ -1024,6 +1024,28 @@ function YouArt.Spin(rig, on)
 		if rig.haloArt then YouArt.Paint(ring, rig.haloArt) end
 	end
 end
+-- A loop out and back: two moves in turn, the second undoing the first (each
+-- starts where the last one ended, so a Scale's way back is 1/x), then again.
+-- Not the game's BOUNCE looping: it jumps for a frame as it turns, at the
+-- widest (PlateParts' BOB_TIME, seen in a capture; the user 2026-12-12 of the
+-- Beacon's circle: "glitches out a bit as it gets to the largest size"). The
+-- game's own proc glow pulses this way (SpellActivationOverlay.xml).
+-- back: the way back's smoothing, the way out's mirrored (IN's is OUT).
+function YouArt.OutAndBack(group, kind, x, y, seconds, out, back, origin)
+	group:SetLooping("REPEAT")
+	for order = 1, 2 do
+		local move = group:CreateAnimation(kind)
+		if kind == "Scale" then
+			move:SetScale(order == 1 and x or 1 / x, order == 1 and y or 1 / y)
+			move:SetOrigin(origin, 0, 0)
+		else
+			move:SetOffset(order == 1 and x or -x, order == 1 and y or -y)
+		end
+		move:SetDuration(seconds)
+		move:SetSmoothing(order == 1 and out or back)
+		move:SetOrder(order)
+	end
+end
 function YouArt.HaloMotion(t, kind)
 	t.motions = t.motions or {}
 	local group = t.motions[kind]
@@ -1052,12 +1074,7 @@ function YouArt.HaloMotion(t, kind)
 		fade:SetEndDelay(0.35)
 		fade:SetOrder(2)
 	else -- pulse
-		group:SetLooping("BOUNCE")
-		local pulse = group:CreateAnimation("Scale")
-		if pulse.SetScaleTo then pulse:SetScaleTo(1.12, 1.12) else pulse:SetScale(1.12, 1.12) end
-		pulse:SetDuration(0.6)
-		pulse:SetSmoothing("IN_OUT")
-		pulse:SetOrigin("CENTER", 0, 0)
+		YouArt.OutAndBack(group, "Scale", 1.12, 1.12, 0.6, "IN_OUT", "IN_OUT", "CENTER")
 	end
 	t.motions[kind] = group
 	return group
@@ -1350,31 +1367,20 @@ local function BeaconMotion(t, kind)
 	elseif kind == "spin" then
 		-- (Turned on its upright: squeezed thin and back, as if it spun. As a
 		-- turn shows it: slow at its widest, quick through its edge (IN out,
-		-- the bounce back the same mirrored). It eased at both ends before and
+		-- back the same mirrored). It eased at both ends before and
 		-- hung thin, the user 2026-12-11 "looks odd", Range Vision lab.)
-		group:SetLooping("BOUNCE")
-		local spin = group:CreateAnimation("Scale")
-		if spin.SetScaleTo then spin:SetScaleTo(0.04, 1) else spin:SetScale(0.04, 1) end
-		spin:SetDuration(0.55)
-		spin:SetSmoothing("IN")
-		spin:SetOrigin("CENTER", 0, 0)
+		YouArt.OutAndBack(group, "Scale", 0.04, 1, 0.55, "IN", "OUT", "CENTER")
 	elseif kind == "bob" then
-		group:SetLooping("BOUNCE")
-		local bob = group:CreateAnimation("Translation")
-		bob:SetOffset(0, 5) -- (up from where it sits: down, it dipped into the name, Range Vision lab 2026-12-11)
-		bob:SetDuration(0.45)
-		bob:SetSmoothing("IN_OUT")
+		-- (Up from where it sits: down, it dipped into the name, Range Vision lab 2026-12-11.)
+		YouArt.OutAndBack(group, "Translation", 0, 5, 0.45, "IN_OUT", "IN_OUT")
 	else -- pulse
-		group:SetLooping("BOUNCE")
-		local pulse = group:CreateAnimation("Scale")
-		if pulse.SetScaleTo then pulse:SetScaleTo(1.25, 1.25) else pulse:SetScale(1.25, 1.25) end
-		pulse:SetDuration(0.5)
-		pulse:SetSmoothing("IN_OUT")
-		pulse:SetOrigin("BOTTOM", 0, 0) -- (grows up from its foot: from its middle it reached into the name)
+		-- (Grows up from its foot: from its middle it reached into the name.)
+		YouArt.OutAndBack(group, "Scale", 1.25, 1.25, 0.5, "IN_OUT", "IN_OUT", "BOTTOM")
 	end
 	t.motions[kind] = group
 	return group
 end
+ns.RangeLookMotion = BeaconMotion -- (the kit test and the offline check)
 -- (Every motion stopped: the arrows and beacon off, or the plate let go.)
 function StopMotions(rig)
 	for _, t in ipairs(rig.ends) do
