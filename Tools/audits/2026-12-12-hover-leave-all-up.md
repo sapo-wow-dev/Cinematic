@@ -3,7 +3,7 @@ Fix: with every frame Cinematic fades up, the mouse leaving one wasn't seen unti
 Found by: checkup 2026-12-12 (the code audit of 735f9a88); the user picked it
 Code: Frames.lua: ns.HoverProbe
 Clients: both
-Base: HEAD
+Base: f4633932^
 
 ## Before / after
 - Before: since 735f9a88 the stay time counts from the first frames pass with the mouse off the row. The hover probe, which brings that pass as the mouse moves, gave up with nothing faded (the mouse can bring nothing up then), so with everything up the time started at the next timed pass: frames stayed up to 5 seconds too long. Seen only where every faded frame is up while you hover, one group holding them all, say.

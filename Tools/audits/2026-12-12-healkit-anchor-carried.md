@@ -28,11 +28,8 @@ Test: Tools/offline/healkitanchormatrix.lua retail
 | healkit-anchor | added=fading seen=new installed=yes default=always tick=off | * | target=fades tot=fades focus=up combat=off |
 | healkit-anchor | added=fading seen=new installed=yes default=fades tick=on | * | target=fades tot=fades focus=fades combat=on |
 | healkit-anchor | added=fading seen=first installed=yes tick=off | * | target=fades tot=fades focus=fades combat=off |
-| healkit-anchor | installed=yes | * | * |
-| healkit-anchor | installed=no | * | * |
 
-(The last two: against v2.1.55, which has no HealKit rows at all (418885cb brought them), every cell differs. Against the
-commit before this one only the four above change, and the test pins every cell.)
+(Against v2.1.55, with no HealKit rows at all, every cell differs: 2026-12-12-healkit-rows-new.md.)
 
 ## Expectations changed
 | File | Check | Was | Now | OK'd |

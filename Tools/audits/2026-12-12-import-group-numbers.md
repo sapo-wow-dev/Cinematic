@@ -3,7 +3,7 @@ Fix: a shared profile whose Hover Group has a word where its Hover reach or Stay
 Found by: checkup 2026-12-12 (the code audit of 735f9a88); the user picked it
 Code: Profiles/Profiles.lua: ns.ProfileTableShaped (hoverGroups)
 Clients: both
-Base: HEAD
+Base: 9f55c167^
 
 ## Before / after
 - Before: such a code was taken, groups and all. Only a hand-edited code can be like that: Cinematic writes numbers or nothing.
