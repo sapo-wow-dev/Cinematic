@@ -68,6 +68,12 @@ def main():
     for f in dev:
         if f not in release and not ignored(f, ignores) and f != "ChangelogCommits.dev.lua":
             problems.append("%s: dev copy only, but not in .pkgmeta's ignore (it would ship)" % f)
+    # (Range Vision's art, dev copy only: 46 of its pictures would have shipped
+    # in v2.1.55, as no TOC names a picture. Its art ships? Then this goes.)
+    art = os.path.join(ROOT, "Textures")
+    for f in sorted(os.listdir(art)) if os.path.isdir(art) else ():  # (the commit hook's copy has none)
+        if f.startswith("RangeArt_") and not ignored("Textures/" + f, ignores):
+            problems.append("Textures/%s: dev copy only, but not in .pkgmeta's ignore (it would ship)" % f)
     # (Dev/TestQueueList.lua is written by Tools/testqueue.py and not kept in git
     # either: a fresh checkout has none till a test is queued.)
     made = ("ChangelogCommits.dev.lua", "Dev/TestQueueList.lua")

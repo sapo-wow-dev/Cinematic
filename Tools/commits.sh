@@ -7,6 +7,15 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 out="${1:-ChangelogCommits.dev.lua}"
 
+# Subjects shown to players in other words than their commit's (its first 8
+# digits), when it's too late to change the commit: the user, 2026-12-12.
+declare -A reworded=(
+	# (a feature players don't have yet)
+	[89a87140]="Dev: the ripple in a feature still being built is now three thin, glowing rings"
+	# (its explanation had run on into the subject)
+	[526d89a7]="Total RP 3 support: in CineMode, a roleplayer's name no longer blinks a second time above Cinematic's as you move your mouse over people. It was the game's nameplate name in Total RP 3's color, and stays hidden now"
+)
+
 {
 	echo "-- Made by Tools/commits.sh: every commit, newest first. Don't edit by hand."
 	echo "local _, ns = ..."
@@ -30,6 +39,7 @@ out="${1:-ChangelogCommits.dev.lua}"
 		read -r range version <<< "${ranges[$i]}"
 		git log --no-merges --format='%H%x09%as%x09%s' "$range" | while IFS=$'\t' read -r commit date subject; do
 			# (a long string, so quotes and backslashes need no escaping)
+			subject="${reworded[${commit:0:8}]:-$subject}"
 			subject="${subject//]==]/] ==]}"
 			printf '%s\t\t{ "%s", "%s", [==[%s]==] },\n' "${pid[$commit]:-$commit}" "$version" "$date" "$subject"
 		done

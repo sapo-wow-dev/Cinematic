@@ -43,7 +43,9 @@ local ns, wow = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc", 
 local db = ns.db
 
 -- A local of a file, found through the upvalues of ns's functions.
-local function Local(name)
+-- (file: the one it's written in. Other files have locals of the same name,
+-- and which came first was luck: 2026-12-12.)
+local function Local(name, file)
 	local seen = {}
 	local function Walk(fn, depth)
 		if type(fn) ~= "function" or seen[fn] or depth > 4 then return end
@@ -51,7 +53,8 @@ local function Local(name)
 		for i = 1, 60 do
 			local upName, value = debug.getupvalue(fn, i)
 			if not upName then break end
-			if upName == name and type(value) == "function" then return value end
+			if upName == name and type(value) == "function"
+				and (not file or debug.getinfo(value, "S").source:find(file, 1, true)) then return value end
 			local found = Walk(value, depth + 1)
 			if found then return found end
 		end
@@ -118,7 +121,7 @@ Check("3 the keeper before it still asked", ns.layoutKeeper and ns.layoutKeeper(
 	tostring(ns.layoutKeeper and ns.layoutKeeper()))
 
 -- 4: a bubble first seen text-anchored gets its SetPoint hook.
-local StateOf = Local("StateOf")
+local StateOf = Local("StateOf", "Bubbles.lua")
 Check("4 the bubble state maker found", StateOf ~= nil)
 if StateOf then
 	local inside = wow.CreateFrame("Frame")
@@ -127,7 +130,7 @@ if StateOf then
 	StateOf(inside)
 	Check("4 and only once", hooks[inside] and hooks[inside].SetPoint == 1)
 end
-local Lift = Local("Lift")
+local Lift = Local("Lift", "Bubbles.lua")
 if Lift then
 	local inside = wow.CreateFrame("Frame")
 	local text = wow.CreateFrame("Frame")

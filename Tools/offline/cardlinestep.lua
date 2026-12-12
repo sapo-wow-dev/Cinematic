@@ -145,7 +145,7 @@ local function RunClient(client)
 	ns.db.cardDiscoverOn = nil
 
 	CinematicDB.cardEventsTestLog = nil
-	ns.HandleSlash("debug cardevents 20")
+	ns.HandleSlash("debug cardevents linetake") -- (by name: a step added above moved its number, 2026-12-12)
 	Advance(150)
 	local log = CinematicDB.cardEventsTestLog
 	local done = Has(log, "DONE: ")

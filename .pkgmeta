@@ -81,6 +81,44 @@ ignore:
   - Textures/RangeArt_portraitring_normal_rim.tga
   - Textures/RangeArt_portraitring_thin_core.tga
   - Textures/RangeArt_portraitring_thin_rim.tga
+  - Textures/RangeArt_reticledot_bold_core.tga
+  - Textures/RangeArt_reticledot_bold_rim.tga
+  - Textures/RangeArt_reticledot_normal_core.tga
+  - Textures/RangeArt_reticledot_normal_rim.tga
+  - Textures/RangeArt_reticledot_thin_core.tga
+  - Textures/RangeArt_reticledot_thin_rim.tga
+  - Textures/RangeArt_reticlehook_bold_core.tga
+  - Textures/RangeArt_reticlehook_bold_rim.tga
+  - Textures/RangeArt_reticlehook_normal_core.tga
+  - Textures/RangeArt_reticlehook_normal_rim.tga
+  - Textures/RangeArt_reticlehook_thin_core.tga
+  - Textures/RangeArt_reticlehook_thin_rim.tga
+  - Textures/RangeArt_reticleicon_core.tga
+  - Textures/RangeArt_reticleicon_rim.tga
+  - Textures/RangeArt_reticlerow1_bold_core.tga
+  - Textures/RangeArt_reticlerow1_bold_rim.tga
+  - Textures/RangeArt_reticlerow1_normal_core.tga
+  - Textures/RangeArt_reticlerow1_normal_rim.tga
+  - Textures/RangeArt_reticlerow1_thin_core.tga
+  - Textures/RangeArt_reticlerow1_thin_rim.tga
+  - Textures/RangeArt_reticlerow2_bold_core.tga
+  - Textures/RangeArt_reticlerow2_bold_rim.tga
+  - Textures/RangeArt_reticlerow2_normal_core.tga
+  - Textures/RangeArt_reticlerow2_normal_rim.tga
+  - Textures/RangeArt_reticlerow2_thin_core.tga
+  - Textures/RangeArt_reticlerow2_thin_rim.tga
+  - Textures/RangeArt_reticlerow3_bold_core.tga
+  - Textures/RangeArt_reticlerow3_bold_rim.tga
+  - Textures/RangeArt_reticlerow3_normal_core.tga
+  - Textures/RangeArt_reticlerow3_normal_rim.tga
+  - Textures/RangeArt_reticlerow3_thin_core.tga
+  - Textures/RangeArt_reticlerow3_thin_rim.tga
+  - Textures/RangeArt_reticlerow4_bold_core.tga
+  - Textures/RangeArt_reticlerow4_bold_rim.tga
+  - Textures/RangeArt_reticlerow4_normal_core.tga
+  - Textures/RangeArt_reticlerow4_normal_rim.tga
+  - Textures/RangeArt_reticlerow4_thin_core.tga
+  - Textures/RangeArt_reticlerow4_thin_rim.tga
   - Textures/RangeArt_ring_bold_core.tga
   - Textures/RangeArt_ring_bold_rim.tga
   - Textures/RangeArt_ring_glow.tga
@@ -88,6 +126,14 @@ ignore:
   - Textures/RangeArt_ring_normal_rim.tga
   - Textures/RangeArt_ring_thin_core.tga
   - Textures/RangeArt_ring_thin_rim.tga
+  - Textures/RangeArt_rippleicon_core.tga
+  - Textures/RangeArt_rippleicon_rim.tga
+  - Textures/RangeArt_wave_bold_core.tga
+  - Textures/RangeArt_wave_bold_rim.tga
+  - Textures/RangeArt_wave_normal_core.tga
+  - Textures/RangeArt_wave_normal_rim.tga
+  - Textures/RangeArt_wave_thin_core.tga
+  - Textures/RangeArt_wave_thin_rim.tga
   # (Dev copy only, CinematicDev.toc: the Module Editor, the held settings page
   # and /cine debug flickertest)
   # (Portal scout: /cine debug portal, trying the game's portal models, dev copy only)

@@ -31,7 +31,9 @@ end
 local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", Install)
 local db = ns.db
 
-local function Local(name)
+-- (file: the one it's written in. Other files have locals of the same name,
+-- and which came first was luck: 2026-12-12.)
+local function Local(name, file)
 	local seen = {}
 	local function Walk(fn, depth)
 		if type(fn) ~= "function" or seen[fn] or depth > 4 then return end
@@ -39,7 +41,8 @@ local function Local(name)
 		for i = 1, 60 do
 			local upName, value = debug.getupvalue(fn, i)
 			if not upName then break end
-			if upName == name and type(value) == "function" then return value end
+			if upName == name and type(value) == "function"
+				and debug.getinfo(value, "S").source:find(file, 1, true) then return value end
 			local found = Walk(value, depth + 1)
 			if found then return found end
 		end
@@ -49,7 +52,7 @@ local function Local(name)
 		if found then return found end
 	end
 end
-local Lift = Local("Lift")
+local Lift = Local("Lift", "Bubbles.lua")
 
 -- The top line: UIParent 20 high here, its top tenth kept clear.
 local LINE = 20 * 0.9
