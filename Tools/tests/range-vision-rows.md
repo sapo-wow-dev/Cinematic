@@ -194,3 +194,35 @@ Result q11e9: 2 pass, 0 fail, no errors. P9 yes: 17 macro buttons, 22 attacks
 Ravage with Shred), none missing, read in 1.9 ms as the list opens. P10 yes.
 Settled on Forever. Open: retail in fights (the cast events can be secret
 there), and the When popup by the screen's edge (offline only).
+
+## Show for at least (keep, Forever)
+
+The user, 2026-12-12: the camera and edge effects are "quick jarring if you
+happen to target an enemy right before you cross the range threshold". A
+slider per row, under the When popup's buttons (the user's pick of place),
+1.5 s to start with: Tools/range-vision-min-time-plan.md. Offline:
+rangekeep.lua (each rule), rangerowskit.lua (this step dry-run), Menu Lab
+(the popup), rangelookssnap.lua (at 0, every look as it was).
+
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| K1 | On a real target, crossed at 0.3 s: both up 1.5 s, the camera one move out and one back? | forever | up 1.53 s; the moves: K3 | qb6b0, q451a |
+| K2 | The slider in Camera's When popup: inside it, its words clear of its bar? | forever | yes | qb6b0 |
+
+Result qb6b0: 4 pass, 0 fail, no errors, both shots opened. K1: both up 1.53 s,
+crossed at 0.30 s, the letterbox still up in the shot 0.6 s in. K2 yes. But the
+log says more than the verdict did: the one zoom move was 18.43 to 15.00, IN,
+and nothing brought it back. The player stood past the farthest zoom (factor 1,
+15 yards), and the game takes an ask out from there as "to 15". An older fault
+of Camera breathes, not of the time. Fixed: at or past the farthest, no move.
+The step's verdict only counted moves: keepzoom checks their way and the return.
+
+### Next run (keepzoom, Forever)
+
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| K3 | From 10 yards: out, still out after crossing, back to 10? | forever | yes: 9.99, 11.49, 9.99 | q451a |
+| K4 | From past the farthest: the camera doesn't move? | forever | yes: 18.39 throughout | q451a |
+
+Result q451a: 3 pass, 0 fail, no errors. Settled on Forever; not run on retail
+(offline passes there).

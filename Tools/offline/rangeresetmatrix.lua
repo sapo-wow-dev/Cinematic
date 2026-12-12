@@ -47,6 +47,7 @@ for _, place in ipairs(ns.RANGE_PLACES) do
 	Add("range" .. place, ns.RangeHintSpellKey(place), "melee")
 	Add("when" .. place, "rangePlaceWhen" .. place, "in")
 	Add("always" .. place, "rangePlaceAlways" .. place, false)
+	if ns.RANGE_KEEP_KEY and ns.RANGE_KEEP_KEY[place] then Add("keep" .. place, ns.RANGE_KEEP_KEY[place], 3) end
 	if place ~= "Click" and ns.RangePressKey then Add("press" .. place, ns.RangePressKey(place), "melee") end
 end
 Add("switch", "handleRangeHint", not ns.ResetBase().handleRangeHint)

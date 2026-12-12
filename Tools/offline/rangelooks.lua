@@ -207,6 +207,9 @@ local function Target(exists)
 end
 
 ns.db.handleRangeHint, ns.db.handleFrames = true, true
+-- (These check the looks apart from Show for at least, 2026-12-12, which keeps
+-- one up 1.5 s: at 0, gone as you cross, as before it. Its own: rangekeep.lua.)
+for _, key in pairs(ns.RANGE_KEEP_KEY or {}) do ns.db[key] = 0 end
 ns.RangeHintPickSpell(116) -- (Frostbolt 30: Fireball 35 counts too, Fire Blast 20 doesn't)
 RH.frame:Show()
 ns.db.rangeLookYou, ns.db.rangeLookPlate, ns.db.rangeLookEdge = "trail:dots", "brackets", "vignette"

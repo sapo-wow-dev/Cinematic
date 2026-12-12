@@ -36,6 +36,8 @@ local function Set(key, value) ns.db[key] = value ns.RangeHintRefresh() ns.Range
 local function Fail(id) wow.Fire("UNIT_SPELLCAST_FAILED", "player", "cast", id) end
 local function Sent(id) wow.Fire("UNIT_SPELLCAST_SENT", "player", "Gnarlpine Warrior", "cast", id) end
 local HOLD = RH.ARRIVE_HOLD
+-- (Each press held its row's Show for at least, at its default here.)
+for _, key in pairs(ns.RANGE_KEEP_KEY) do ns.db[key] = HOLD end
 local P = RH.Places()
 env.Only("rangeLookMarch", "rangeLookBrackets")
 for _, id in ipairs({ 116, 133, 205, 1822 }) do Answer(id, false, true) end

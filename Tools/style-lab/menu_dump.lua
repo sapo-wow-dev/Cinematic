@@ -715,7 +715,8 @@ local function RangePopups(entry)
 				local function Collect(frame)
 					for _, child in ipairs({ frame:GetChildren() }) do
 						if child:IsShown() then
-							if child:GetObjectType() == "Button" then buttons[#buttons + 1] = child else Collect(child) end
+							local kind = child:GetObjectType()
+							if kind == "Button" or kind == "Slider" then buttons[#buttons + 1] = child else Collect(child) end
 						end
 					end
 				end
@@ -724,7 +725,18 @@ local function RangePopups(entry)
 				for n, button in ipairs(buttons) do
 					local bl, bb, bw, bh = F.Rect(button)
 					boxes[n] = bl and { bl, bb, bw, bh } or false
-					local words = rawget(button, "words") or rawget(button, "tag")
+					-- (A slider: its words beside its bar, both inside the popup.)
+					local title = button:GetObjectType() == "Slider" and rawget(button, "title")
+					if title and bl then
+						local tl, tb, tw, th = F.Rect(title)
+						if tl and tl < bl + bw and bl < tl + (title:GetStringWidth() or tw) and tb < bb + bh and bb < tb + th then
+							findings[#findings + 1] = ("over: %s over its bar"):format(Text(title) or "a slider's words")
+						end
+						if tl and l and (tl < l or tb < b or bl + bw > l + w or bb < b) then
+							findings[#findings + 1] = ("past: %s past the popup"):format(Text(title) or "a slider")
+						end
+					end
+					local words = rawget(button, "words") or rawget(button, "tag") or title
 					local text = words and Text(words)
 					if text and words:IsTruncated() then findings[#findings + 1] = ("cut: %q in its button"):format(text) end
 					if text and rawget(button, "tag") and (words:GetStringWidth() or 0) > (bw or 0) - 2 then

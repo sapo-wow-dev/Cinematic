@@ -81,6 +81,27 @@ ns.RANGE_PRESS_WHEN = PRESS_WHEN
 for _, place in ipairs(RANGED) do DEFAULTS["rangePlaceWhen" .. place] = "out" end
 local WHEN_KEY = {}
 for _, place in ipairs(RANGED) do WHEN_KEY[place] = "rangePlaceWhen" .. place end
+-- Show for at least (the user, 2026-12-12: the camera and edge effects are
+-- "quick jarring if you happen to target an enemy right before you cross the
+-- range threshold"; Tools/range-vision-min-time-plan.md): seconds a place's
+-- look stays up once it's up, counted from when it came up. Coming in, going
+-- out and the presses: how long they show, never under KEEP.moment (at 0
+-- they'd never show). Not Click's: its style's Length and Speed.
+local KEEP = { key = {}, moment = 0.5,
+	-- (Another enemy targeted: these two finish their time, a tab from a far
+	-- enemy to a near one jolts the same; the rest are about the target itself.)
+	stays = { Camera = true, Edge = true } }
+for _, place in ipairs(RANGED) do
+	KEEP.key[place] = "rangePlaceKeep" .. place
+	DEFAULTS[KEEP.key[place]] = ARRIVE_HOLD
+end
+ns.RANGE_KEEP_KEY = KEEP.key
+-- How long coming in, going out or a press shows, from its setting (nil: the default).
+function ns.RangeMomentTime(keep) return math.max(KEEP.moment, keep or ARRIVE_HOLD) end
+function KEEP.Of(place)
+	local db = ns.db
+	return tonumber(db and db[KEEP.key[place]]) or ARRIVE_HOLD
+end
 -- Click's When (the user, 2026-12-12: "range vision Click needs an option for
 -- when"): "any" (every click), "out" or "in", your target's range as you click.
 ns.RANGE_CLICK_WHEN = { "any", "out", "in" }
@@ -976,12 +997,14 @@ local state = { out = false, spell = nil, reaches = nil, why = "off", steps = 0,
 -- Each place's own answer (the plan's per-place alerts), kept tables refilled
 -- at each check: spell, reaches, why, steps, stepsMax; show (its When says
 -- it's up), want (what its looks ease toward: steps while out, 1 for the other
--- Whens while they show); wasIn and heldUntil for coming in / going out.
+-- Whens while they show); wasIn and heldUntil for coming in / going out;
+-- upAt: when it came up (while out, while in), kept: up past its answer only
+-- for its Show for at least, with the steps it had (keptWant).
 -- state above stays Under you's (the spell-icon mark and the tests read it).
 local places = {}
 for _, place in ipairs(RANGED) do
 	places[place] = { spell = nil, reaches = nil, why = "off", steps = 0, stepsMax = 0, show = false, want = 0,
-		wasIn = nil, heldUntil = 0, on = false, pressed = nil }
+		wasIn = nil, heldUntil = 0, on = false, pressed = nil, when = nil, upAt = nil, kept = false, keptWant = 0 }
 end
 state.places = places
 local HoldOver -- (below: a coming-in or going-out hold ran out, asked again)
@@ -1118,7 +1141,9 @@ local function Motion(elapsed)
 	local now = GetTime()
 	local target = 0
 	local nextAt
-	if state.out then
+	-- (Up only for its Show for at least, you're in range: never first shown
+	-- then, by a Show after that runs out late.)
+	if state.out and not (state.kept and alpha == 0) then
 		outSince = outSince or now
 		local delay = editing and 0 or tonumber(look.rangeHintDelay) or 0
 		local hideAfter = editing and 0 or tonumber(look.rangeHintHideAfter) or 0
@@ -1315,19 +1340,22 @@ end
 
 -- A place's When applied to its answer (CheckPlace's, below; shared with
 -- Range Vision's page preview, RangeLooks.lua's ns.MakeRangeVisionPreview, so
--- the two can't drift). pl: its kept wasIn and heldUntil (changed here); now:
--- GetTime(), or the preview's clock. Gives show (its When says it's up), want
--- (what its looks ease toward) and whether a coming-in or going-out hold just
--- started (the caller times its end). Nothing made.
-local function WhenShows(pl, when, special, foe, out, why, reaches, steps, now)
-	local held = false
+-- the two can't drift). pl: its kept wasIn, heldUntil, upAt and kept (changed
+-- here); now: GetTime(), or the preview's clock; keep: its Show for at least,
+-- in seconds; here: false while its Show in row says not here. Gives show (its
+-- When says it's up), want (what its looks ease toward) and the seconds till
+-- it's to be asked again (a hold or its least time just started: the caller
+-- times it), or nil. Nothing made.
+local function WhenShows(pl, when, special, foe, out, why, reaches, steps, now, keep, here)
+	local again
+	keep = keep or ARRIVE_HOLD
 	-- Coming in, going out: a live enemy's answer turned (never the Test's).
 	if foe and reaches ~= nil and not special then
 		local isIn = reaches == true
 		if pl.wasIn ~= nil and isIn ~= pl.wasIn
 			and ((when == "arrive" and isIn) or (when == "leave" and not isIn)) then
-			pl.heldUntil = now + ARRIVE_HOLD
-			held = true
+			again = ns.RangeMomentTime(keep)
+			pl.heldUntil = now + again
 		end
 		pl.wasIn = isIn
 	elseif not foe then
@@ -1344,7 +1372,23 @@ local function WhenShows(pl, when, special, foe, out, why, reaches, steps, now)
 		show = foe and now < pl.heldUntil or false
 		want = show and 1 or 0
 	end
-	return show, want, held
+	-- While out, while in: up at least its time. (Counted only while it's seen:
+	-- its Show in row says here. No live enemy: gone at once, the master gate.
+	-- No answer from the game: nothing shows, as ever.)
+	if special or not foe or reaches == nil or here == false or not (when == "out" or when == "in") then
+		pl.upAt, pl.kept = nil, false
+	elseif show then
+		pl.upAt, pl.kept, pl.keptWant = pl.upAt or now, false, want
+	elseif pl.upAt and now < pl.upAt + keep then
+		show, want = true, pl.keptWant
+		if not pl.kept then
+			pl.kept = true
+			again = pl.upAt + keep - now
+		end
+	else
+		pl.upAt, pl.kept = nil, false
+	end
+	return show, want, again
 end
 ns.RangeWhenShows = WhenShows
 ns.RANGE_ARRIVE_HOLD = ARRIVE_HOLD
@@ -1371,9 +1415,13 @@ local function CheckPlace(place, whyNot, foe, now)
 	local steps, stepsMax = 0, 0
 	if on and not onPress then steps, stepsMax = Steps(spell, reaches, place) end
 	local special = why == "test" or why == "edit mode"
+	-- (Switched off, or its When or spell another: no least time carried over.)
+	if not on or when ~= pl.when or spell ~= pl.spell then pl.upAt = nil end
+	pl.when = when
 	-- (Its When: WhenShows, above. A hold just started: asked again as it ends.)
-	local show, want, held = WhenShows(pl, when, special, foe, out, why, reaches, steps, now)
-	if held then C_Timer.After(ARRIVE_HOLD + 0.02, HoldOver) end
+	local here = not on or onPress or ns.RangeVisionHere(place)
+	local show, want, again = WhenShows(pl, when, special, foe, out, why, reaches, steps, now, KEEP.Of(place), here)
+	if again then C_Timer.After(again + 0.02, HoldOver) end
 	-- (A press: the whole look, not one step of it. Too far: as three steps out in the Test.)
 	if onPress and show then
 		if when == "pressout" then want = PRESS_STEPS end
@@ -1404,14 +1452,14 @@ local function Check()
 		if placeChanged and place == "You" then changed = true end
 		if placeChanged then
 			local pl = places[place]
-			ns.Log("range", ("%s %s: %s (%s)"):format(place, pl.show and "shown" or "hidden", pl.why,
+			ns.Log("range", ("%s %s: %s (%s)"):format(place, pl.kept and "kept up" or pl.show and "shown" or "hidden", pl.why,
 				tostring(SpellName(pl.spell) or pl.spell)))
 		end
 	end
 	-- (Under you's, for the mark and the tests.)
 	local you = places.You
 	state.out, state.why, state.spell, state.reaches = you.show, you.why, you.spell, you.reaches
-	state.steps, state.stepsMax, state.foe = you.steps, you.stepsMax, foe
+	state.steps, state.stepsMax, state.foe, state.kept = you.steps, you.stepsMax, foe, you.kept
 	if presses ~= pressHeard then HearPresses(presses) end
 	return changed, moved
 end
@@ -1540,6 +1588,7 @@ local function Tick()
 	local here = HereMask() -- (every place's row)
 	if here ~= lastHere then
 		lastHere = here
+		Answered(Check()) -- (its least time counts from when it's seen)
 		Kick()
 		LooksKick()
 	end
@@ -1609,28 +1658,39 @@ HoldOver = CheckSoon
 -- Cost: per press, a lookup a place on a press and one range question at most;
 -- no table, no closure. Pressed again while it's up: held longer, not begun again.
 -- ---------------------------------------------------------------------------
-local pressTimer = false -- (one timer waiting, however many presses)
-local function PressOver()
-	pressTimer = false
-	local left = 0
+-- (One timer waiting, however many presses; a sooner one only when a row with
+-- a shorter time is pressed. pressDue: when it runs out, nil with none.)
+local pressDue
+local PressOver
+local function PressTimer(left, now)
+	if pressDue and pressDue <= now + left + 0.03 then return end
+	pressDue = now + left + 0.02
+	C_Timer.After(left + 0.02, PressOver)
+end
+function PressOver()
 	local now = GetTime()
+	if pressDue and now >= pressDue - 0.01 then pressDue = nil end
+	local soonest, ended = nil, false
 	for _, place in ipairs(RANGED) do
 		local pl = places[place]
-		if pl.onPress then left = math.max(left, pl.heldUntil - now) end
+		if pl.onPress then
+			local left = pl.heldUntil - now
+			if left > 0 then
+				soonest = math.min(soonest or left, left)
+			elseif pl.show then
+				ended = true
+			end
+		end
 	end
-	if left > 0 then
-		pressTimer = true
-		C_Timer.After(left + 0.02, PressOver)
-		return
-	end
-	CheckSoon()
+	if soonest then PressTimer(soonest, now) end
+	if ended then CheckSoon() end
 end
 local function OnPress(event, id)
 	if type(id) ~= "number" or not Plain(id) then return end -- (a secret spell: no range to ask)
 	local went = event == "UNIT_SPELLCAST_SENT"
 	local when = went and "pressin" or "pressout"
 	local now = GetTime()
-	local asked, held = false, false
+	local asked, held = false, nil -- (held: the shortest time of the rows it's for)
 	for _, place in ipairs(RANGED) do
 		local pl = places[place]
 		if pl.onPress and WhenOf(place) == when and PressCounts(place, id) then
@@ -1642,15 +1702,13 @@ local function OnPress(event, id)
 				-- (Failed for being too close, Charge: not too far.)
 				if reaches ~= went or (not went and TooClose(id)) then return end
 			end
-			pl.pressed, pl.heldUntil = id, now + ARRIVE_HOLD
-			held = true
+			local keep = ns.RangeMomentTime(KEEP.Of(place))
+			pl.pressed, pl.heldUntil = id, now + keep
+			held = math.min(held or keep, keep)
 		end
 	end
 	if not held then return end
-	if not pressTimer then
-		pressTimer = true
-		C_Timer.After(ARRIVE_HOLD + 0.02, PressOver)
-	end
+	PressTimer(held, now)
 	-- (Now, not on the next frame: it answers your key.)
 	if Settling() then
 		checkIn = 0
@@ -1659,11 +1717,13 @@ local function OnPress(event, id)
 	Answered(Check())
 	Watching()
 end
--- A new target: an older press was at the last one.
-local function DropPresses()
+-- A new target: an older press was at the last one, and a least time too
+-- (but the camera's and the screen edge's: KEEP.stays).
+local function NewTarget()
 	for _, place in ipairs(RANGED) do
 		local pl = places[place]
 		if pl.onPress then pl.heldUntil = 0 end
+		if not KEEP.stays[place] then pl.upAt = nil end
 	end
 end
 local pressEvents = CreateFrame("Frame")
@@ -1723,8 +1783,9 @@ function Wake()
 			local pl = places[place]
 			pl.on, pl.show, pl.want, pl.why, pl.spell, pl.reaches = false, false, 0, "off", nil, nil
 			pl.steps, pl.stepsMax, pl.wasIn, pl.heldUntil = 0, 0, nil, 0
-			pl.onPress = false
+			pl.onPress, pl.when, pl.upAt, pl.kept = false, nil, nil, false
 		end
+		state.kept = false
 		if pressHeard then HearPresses(false) end
 		SetMarkAlpha(0)
 		Listen(false)
@@ -1804,13 +1865,14 @@ events:SetScript("OnEvent", function(_, event, id)
 		local here = HereMask()
 		if here ~= lastHere then
 			lastHere = here
+			if not Settling() then Answered(Check()) end -- (as the watch's tick)
 			Kick()
 			LooksKick()
 		end
 		return
 	end
 	if event == "PLAYER_ENTERING_WORLD" then scanned = false end
-	if event == "PLAYER_TARGET_CHANGED" and pressHeard then DropPresses() end
+	if event == "PLAYER_TARGET_CHANGED" then NewTarget() end
 	Wake()
 end)
 

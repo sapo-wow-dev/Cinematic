@@ -129,6 +129,9 @@ RH.EditExit()
 
 -- On.
 ns.db.handleRangeHint = true
+-- (These check the looks apart from Show for at least, 2026-12-12, which keeps
+-- one up 1.5 s: at 0, gone as you cross, as before it. Its own: rangekeep.lua.)
+for _, key in pairs(ns.RANGE_KEEP_KEY or {}) do ns.db[key] = 0 end
 -- (Shows: Spell name, so the spell's name below reads back; the default,
 -- None since 2026-12-03, draws the chevron alone: rangehintstyle.lua. A
 -- look's setting reads only with Style on.)

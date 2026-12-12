@@ -146,6 +146,18 @@ return {
     source = "memory: camera-map-runs",
   },
   {
+    id = "forever.zoom.out-past-farthest-snaps-in",
+    area = "camera",
+    clients = { "forever" },
+    api = { "CameraZoomOut", "GetCameraZoom", "cameraDistanceMaxZoomFactor" },
+    when = "zoomed past 15 x cameraDistanceMaxZoomFactor (the factor lowered after zooming out)",
+    rule = "Lowering cameraDistanceMaxZoomFactor leaves the camera where it is (18.39 at factor 1, still there about 4 s later), but a CameraZoomOut from there goes IN to the farthest: 18.43 asked 1.5 out landed on 15.00. Check the zoom against 15 x the factor before asking out.",
+    status = "tested",
+    tested = "2026-12-12",
+    proof = "/cine debug rangehint keep (run qb6b0), rangehint keepzoom (run q451a)",
+    source = "Tools/tests/range-vision-rows.md",
+  },
+  {
     id = "forever.zoom.walls-unseen",
     area = "camera",
     clients = { "forever" },

@@ -62,10 +62,13 @@ end
 -- as a new player has them, each shown always and while out of range, so the
 -- player's own rows (a When of "in", a row left on Melee) don't steer it.
 -- spell: each row's spell too (nil: left as the player has it).
-local function RowsAsNew(r, spell)
+-- keep: each row's Show for at least (2026-12-12), 0 unless a step is about a
+-- look's time: gone as you cross.
+local function RowsAsNew(r, spell, keep)
 	for _, place in ipairs(ns.RANGE_PLACES or {}) do
 		r:Set("rangePlaceAlways" .. place, true)
 		r:Set("rangePlaceWhen" .. place, place == "Click" and "any" or "out")
+		if ns.RANGE_KEEP_KEY and ns.RANGE_KEEP_KEY[place] then r:Set(ns.RANGE_KEEP_KEY[place], keep or 0) end
 		if spell ~= nil then r:Set(ns.RangeHintSpellKey(place), spell) end
 	end
 	if ns.RangeHintRefresh then ns.RangeHintRefresh() end
@@ -153,6 +156,7 @@ local function PlateArt2(ours)
 	}
 end
 
+local zoomMax -- (the keepzoom step's raised farthest zoom, let go if it's stopped midway)
 ns.TestKit.Define({
 	name = "rangehint", key = "rangeHintTest", title = "Range Vision",
 	about = "A mark under your character while your target is out of your spell's range (Visions/RangeHint.lua)",
@@ -162,6 +166,7 @@ ns.TestKit.Define({
 	-- (The youspot step turns Shoulder Cam off and on: its camera put back
 	-- with the settings.)
 	putBack = function()
+		if zoomMax then ns.ApplyCVarSet(zoomMax, false) end
 		if _G.CinematicBeaconTurn then _G.CinematicBeaconTurn:Hide() end -- (beaconturn stopped midway)
 		if ns.ApplyShoulderCam then pcall(ns.ApplyShoulderCam) end
 		return "Shoulder Cam applied as your settings have it"
@@ -3904,6 +3909,175 @@ ns.TestKit.Define({
 				r:WaitFor("Hands off: waiting for the fight to end", { handsOff = true, check = function() return not InCombatLockdown() end })
 			end
 			r:PlateSetupEnd()
+		end },
+		-- Show for at least (the user, 2026-12-12): the range crossed 0.3 s after
+		-- you target an enemy, its answer stood in: the camera and the letterbox
+		-- stay 1.5 s, then go once. Every frame's zoom and letterbox kept, so a
+		-- jolt between two looks at it can't hide. First its slider, in Camera's
+		-- When popup. Offline, every rule: Tools/offline/rangekeep.lua.
+		{ key = "keep", title = "Show for at least: crossing right after you target an enemy",
+			needs = "an enemy you can target, any distance",
+			proven = "qb6b0 2026-12-12: both up 1.53 s, crossed at 0.30 s; the slider whole in its popup (the camera's way out and back: keepzoom)",
+			run = function(r)
+			local RH, RL = ns.RangeHint, ns.RangeLooks
+			if not (RH and RL and ns.RANGE_KEEP_KEY and ns.OpenOptions) then
+				return r:Skip("Show for at least not loaded (Visions left out)")
+			end
+			local KEEP = 1.5
+			r:Set("handleRangeHint", true)
+			RowsAsNew(r, "auto", KEEP)
+			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
+			r:Set("rangeLookClickRing", false)
+			r:Set("rangeLookSelfHighlight", false)
+			r:Set("rangeLookCamera", "breathe")
+			r:Set("rangeLookEdge", "letterbox")
+			RH.Fake(false)
+			ns.RangeLooksRefresh()
+			pcall(ns.OpenOptions, "Range Vision")
+			r:Sleep(0.8)
+			local panel = _G.SettingsPanel or UIParent
+			if ns.rangeVisionPickTab then ns.rangeVisionPickTab(1) end
+			if ns.RefreshOptions then ns.RefreshOptions() end
+			r:Sleep(0.3)
+			local row = ns.rangePlaceRows and ns.rangePlaceRows.Camera
+			if row and row.when then
+				ScrollTo(row.when)
+				ns.rangePlaceOpen("Camera", "when")
+				r:Sleep(0.3)
+				local pop, keep = ns.rangePlacePopup, ns.rangePlaceKeeps and ns.rangePlaceKeeps.Camera
+				local inside = keep and pop and (ns.noRealLayout or (keep:GetRight() <= pop:GetRight() and keep:GetBottom() >= pop:GetBottom()
+					and keep.title:GetRight() <= keep:GetLeft()))
+				r:Verdict(keep ~= nil and keep:IsVisible() and inside and true or false,
+					("Camera's When popup: its slider in it, its words clear of its bar (%s)"):format(tostring(keep and keep.title:GetText())))
+				r:Shot("Camera's When popup, Show for at least under the buttons", { behind = panel })
+				ns.rangePlaceClose()
+				ScrollTo(nil)
+			else
+				r:Fail("Camera's row: missing")
+			end
+			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then pcall(HideUIPanel, _G.SettingsPanel) end
+			r:Sleep(0.3)
+			local places = RH.Places()
+			-- (Every frame: when each was up, and the zoom's turns.)
+			local upAt, goneAt, crossAt, turns, lastZoom = {}, {}, nil, 0, nil
+			local watcher = CreateFrame("Frame")
+			watcher:SetScript("OnUpdate", function()
+				local now, zoom = GetTime(), GetCameraZoom()
+				for _, place in ipairs({ "Camera", "Edge" }) do
+					if places[place].show then upAt[place] = upAt[place] or now
+					elseif upAt[place] and not goneAt[place] then goneAt[place] = now end
+				end
+				if lastZoom and math.abs(zoom - lastZoom) > 0.5 then
+					turns = turns + 1
+					r:Log(("zoom asked %.2f to %.2f, %.2f s after it came up"):format(lastZoom, zoom, now - (upAt.Camera or now)))
+				end
+				lastZoom = zoom
+				if upAt.Camera and not crossAt and now - upAt.Camera >= 0.3 then
+					crossAt = now
+					RH.Fake(true)
+				end
+			end)
+			-- (An enemy targeted already: the page off and on again, so its looks
+			-- come up fresh, hands off.)
+			local has = UnitExists("target") and UnitCanAttack("player", "target") and not UnitIsDeadOrGhost("target")
+			if has then
+				watcher:Hide()
+				r:Set("handleRangeHint", false)
+				ns.RangeHintRefresh()
+				r:Sleep(1)
+				watcher:Show()
+				r:Set("handleRangeHint", true)
+				ns.RangeHintRefresh()
+			end
+			r:Log("an enemy targeted before the wait: " .. tostring(has and true or false))
+			r:WaitFor("Target any enemy, then hands off", { handsOff = has and true or nil, check = function()
+				return upAt.Camera ~= nil
+			end })
+			r:Sleep(0.6)
+			r:Shot("the range crossed, the letterbox still up", { before = 0 })
+			r:Sleep(2.5)
+			watcher:SetScript("OnUpdate", nil)
+			RH.Fake(nil)
+			for _, place in ipairs({ "Camera", "Edge" }) do
+				local up = goneAt[place] and goneAt[place] - upAt[place]
+				r:Verdict(up ~= nil and up >= KEEP - 0.05 and up <= KEEP + 0.25 and crossAt ~= nil,
+					("%s: up %s s, the range crossed at %s s"):format(place, up and ("%.2f"):format(up) or "never gone",
+					crossAt and ("%.2f"):format(crossAt - upAt.Camera) or "never"))
+			end
+			r:Log(("zoom moves asked: %d (their way and the zoom's return: keepzoom)"):format(turns))
+		end },
+		-- Camera breathes' moves with Show for at least: from 10 yards, once out
+		-- and once back to where it was; from past your farthest zoom, none (run
+		-- qb6b0: from 18.43 the game snapped it in to 15 and it stayed there; the
+		-- keep step only counted moves and passed it). Offline: rangekeep.lua.
+		{ key = "keepzoom", title = "Camera breathes: once out, once back, never in",
+			proven = "q451a 2026-12-12: 9.99 to 11.49 and back; from 18.39, past the farthest, no move",
+			needs = "an enemy you can target, any distance", run = function(r)
+			local RH = ns.RangeHint
+			if not (RH and ns.RANGE_KEEP_KEY and GetCameraZoom) then return r:Skip("Range Vision not loaded") end
+			r:Set("handleRangeHint", true)
+			RowsAsNew(r, "auto", 1.5)
+			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
+			r:Set("rangeLookClickRing", false)
+			r:Set("rangeLookSelfHighlight", false)
+			RH.Fake(false)
+			local function Foe() return UnitExists("target") and UnitCanAttack("player", "target") and not UnitIsDeadOrGhost("target") end
+			r:WaitFor("Target any enemy, then hands off (no scrolling)", { handsOff = Foe() or nil, check = Foe })
+			local yours = GetCameraZoom()
+			local function ZoomTo(to)
+				local by = to - GetCameraZoom()
+				if by > 0 then CameraZoomOut(by) elseif by < 0 then CameraZoomIn(-by) end
+				r:Sleep(1.5)
+				return GetCameraZoom()
+			end
+			local low, high
+			local watcher = CreateFrame("Frame")
+			watcher:SetScript("OnUpdate", function()
+				local zoom = GetCameraZoom()
+				low, high = math.min(low or zoom, zoom), math.max(high or zoom, zoom)
+			end)
+			-- The look on, crossed 0.3 s after, then over: where the zoom went.
+			local function Play(from)
+				low, high = from, from
+				RH.Fake(false)
+				r:Set("rangeLookCamera", "breathe")
+				ns.RangeLooksRefresh()
+				ns.RangeHintRefresh()
+				r:Sleep(0.3)
+				RH.Fake(true)
+				r:Sleep(0.7)
+				local held = GetCameraZoom()
+				r:Sleep(2)
+				local after = GetCameraZoom()
+				r:Set("rangeLookCamera", "none")
+				ns.RangeLooksRefresh()
+				r:Log(("from %.2f (farthest %s x 15): lowest %.2f, highest %.2f, 1 s in %.2f, after %.2f"):format(from,
+					tostring(GetCVar("cameraDistanceMaxZoomFactor")), low, high, held, after))
+				return held, after
+			end
+			local from = ZoomTo(10)
+			local held, after = Play(from)
+			r:Verdict(held > from + 1 and math.abs(after - from) < 0.1 and low > from - 0.1,
+				("from %.2f: out to %.2f and still there after crossing, then back at %.2f"):format(from, held, after))
+			-- Past the farthest: raised, zoomed out, given back.
+			zoomMax = zoomMax or ns.CVarSet("Test: farthest zoom raised", "zoomed past your farthest",
+				{ values = { cameraDistanceMaxZoomFactor = "2.6" } })
+			ns.ApplyCVarSet(zoomMax, true)
+			ZoomTo(18.4)
+			ns.ApplyCVarSet(zoomMax, false)
+			r:Sleep(1)
+			from = GetCameraZoom()
+			if from > 15 * (tonumber(GetCVar("cameraDistanceMaxZoomFactor")) or 1) + 0.1 then
+				after = select(2, Play(from))
+				r:Verdict(math.abs(low - from) < 0.1 and math.abs(after - from) < 0.1,
+					("from %.2f, past the farthest: the camera doesn't move (lowest %.2f, after %.2f)"):format(from, low, after))
+			else
+				r:Log(("past the farthest not made: %.2f once the limit was given back"):format(from))
+			end
+			watcher:SetScript("OnUpdate", nil)
+			RH.Fake(nil)
+			r:Verdict(Foe() and true or false, "the target kept to the end")
+			ZoomTo(math.min(yours, 15 * (tonumber(GetCVar("cameraDistanceMaxZoomFactor")) or 1)))
 		end },
 		-- The line at one speed, near or far (the user, 2026-12-12: "faster if they
 		-- are far away and slow if they are close ... should be one constant fast

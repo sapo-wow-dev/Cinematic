@@ -371,6 +371,54 @@ do
 		#bad > 0 and table.concat(bad, " | ") or Has(log, "Lua error") or Has(log, "DONE: ") or (log and log[#log]))
 	C_NamePlate.GetNamePlateForUnit = plateFor
 end
+-- The keep step: the slider, then an enemy targeted and the range crossed 0.3 s after.
+do
+	local zoom = 10
+	local zoomWas, outWas, inWas = GetCameraZoom, CameraZoomOut, CameraZoomIn
+	GetCameraZoom = function() return zoom end
+	CameraZoomOut = function(n) zoom = zoom + n end
+	CameraZoomIn = function(n) zoom = zoom - n end
+	tick = 0.02
+	-- (The step's own frame-by-frame watcher runs too, as in the game.)
+	local make, pumpedWas = CreateFrame, #pumped
+	CreateFrame = function(...)
+		local frame = make(...)
+		pumped[#pumped + 1] = frame
+		return frame
+	end
+	ns.TestKitRun("rangehint keep")
+	Advance(30)
+	local keepLog = CinematicDB.rangeHintTestLog
+	-- The keepzoom step: the game's own limit, then a game that ignores the fix.
+	SetCVarKept("cameraDistanceMaxZoomFactor", "1")
+	local function Most() return math.max(15 * (tonumber(GetCVar("cameraDistanceMaxZoomFactor")) or 1), 1) end
+	CameraZoomOut = function(n) zoom = math.min(Most(), zoom + n) end
+	for _, broken in ipairs({ false, true }) do
+		zoom = 12
+		if broken then -- (the camera snapped in from past the limit as the look comes up: it must fail)
+			CreateFrame("Frame"):SetScript("OnUpdate", function()
+				if ns.db.rangeLookCamera == "breathe" and zoom > Most() then zoom = Most() end
+			end)
+		end
+		ns.TestKitRun("rangehint keepzoom")
+		Advance(40)
+		local zoomLog = CinematicDB.rangeHintTestLog
+		local failed = Has(zoomLog, "verdict FAIL")
+		Check("keepzoom" .. (broken and ", a camera snapped in from past the limit: told" or ": DONE, every verdict"),
+			Has(zoomLog, "Lua error") == nil and (broken and failed and failed:find("past the farthest") ~= nil
+			or not broken and Has(zoomLog, "DONE: 3 pass, 0 fail") ~= nil), tostring(failed or Has(zoomLog, "DONE: ")))
+	end
+	CreateFrame = make
+	for i = #pumped, pumpedWas + 1, -1 do pumped[i] = nil end
+	log = keepLog
+	local bad = {}
+	for _, line in ipairs(log or {}) do if line:find("verdict FAIL") then bad[#bad + 1] = line:match("verdict FAIL (.*)$") end end
+	Check("keep: DONE, every verdict", Has(log, "DONE: 3 pass, 0 fail") ~= nil and Has(log, "Lua error") == nil and #bad == 0,
+		#bad > 0 and table.concat(bad, " | ") or Has(log, "Lua error") or Has(log, "DONE: ") or (log and log[#log]))
+	if os.getenv("KIT_LOG") then for _, line in ipairs(log or {}) do print("  log: " .. line) end end
+	tick = 0.1
+	GetCameraZoom, CameraZoomOut, CameraZoomIn = zoomWas, outWas, inWas
+end
 -- The pressmacros step, hands off: one macro button, two forms' attacks in it.
 do
 	local info, action, spellInfo = GetMacroInfo, GetActionInfo, C_Spell.GetSpellInfo

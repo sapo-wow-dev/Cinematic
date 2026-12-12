@@ -2319,8 +2319,14 @@ local function Breathe(outNow)
 	if want and not breathedOut then
 		breathedOut = Zoom() or 0
 		local far = Num("Breathe", "Far", 0.2, 10)
-		BreatheSpeed(far)
-		if CameraZoomOut then pcall(CameraZoomOut, far) end
+		-- (At your farthest, or past it (a camera script's raised max given
+		-- back): no move. Asked to go out from past it, the game snapped the
+		-- camera in to it, 18.43 to 15, and left it there, run qb6b0.)
+		local farthest = 15 * (tonumber(GetCVar("cameraDistanceMaxZoomFactor")) or 1)
+		if breathedOut < farthest - 0.05 then
+			BreatheSpeed(far)
+			if CameraZoomOut then pcall(CameraZoomOut, far) end
+		end
 	elseif not want and breathedOut then
 		local now = Zoom()
 		local back = now and math.max(0, now - breathedOut) or Num("Breathe", "Far", 0.2, 10)
@@ -2568,7 +2574,8 @@ local function Draw(elapsed)
 		if demo then
 			isIn = demo == 0
 		elseif foe and pl and pl.reaches ~= nil then
-			isIn = pl.reaches == true
+			-- (Still up for its Show for at least: it comes in as the look goes.)
+			isIn = pl.reaches == true and not pl.kept
 		end
 		if isIn ~= nil then
 			if isIn and live.wasInOf[place] == false then Arrive(live, place) end
@@ -3303,6 +3310,7 @@ function ns.MakeRangeVisionPreview(parent, get)
 	local CHOICE_KEY = { You = "rangeLookYou", Plate = "rangeLookPlate", Edge = "rangeLookEdge",
 		Camera = "rangeLookCamera", Click = "rangeLookClick" }
 	local PLACES_ALL = ns.RANGE_PLACES or { "You", "Self", "Plate", "Edge", "Camera", "Click" }
+	local KEEP_KEY = ns.RANGE_KEEP_KEY
 	local WHEN_KEY, ALWAYS_KEY = {}, {} -- (joined once: read each tick)
 	for _, place in ipairs(PLACES_ALL) do
 		WHEN_KEY[place], ALWAYS_KEY[place] = "rangePlaceWhen" .. place, "rangePlaceAlways" .. place
@@ -3354,7 +3362,9 @@ function ns.MakeRangeVisionPreview(parent, get)
 			end } },
 		keys = { "handleRangeHint", "rangePlaceWhenYou", "rangePlaceWhenSelf", "rangePlaceWhenPlate",
 			"rangePlaceWhenEdge", "rangePlaceWhenCamera", "rangePlaceWhenClick", "rangePlaceAlwaysYou", "rangePlaceAlwaysSelf",
-			"rangePlaceAlwaysPlate", "rangePlaceAlwaysEdge", "rangePlaceAlwaysCamera", "rangePlaceAlwaysClick" },
+			"rangePlaceAlwaysPlate", "rangePlaceAlwaysEdge", "rangePlaceAlwaysCamera", "rangePlaceAlwaysClick",
+			"rangePlaceKeepYou", "rangePlaceKeepSelf", "rangePlaceKeepPlate",
+			"rangePlaceKeepEdge", "rangePlaceKeepCamera" },
 		Step = function(_, dt) pending = pending + dt end,
 		Paint = function(self)
 			self:Draw()
@@ -3510,7 +3520,10 @@ function ns.MakeRangeVisionPreview(parent, get)
 			end
 		end
 		local when = inUse and (p.set[WHEN_KEY[place]] or "out") or "out"
-		pl.show, pl.want = ns.RangeWhenShows(pl, when, false, foe, out, why, reaches, s, clock)
+		if not inUse or when ~= pl.when then pl.upAt = nil end
+		pl.when = when
+		pl.show, pl.want = ns.RangeWhenShows(pl, when, false, foe, out, why, reaches, s, clock,
+			tonumber(p.set[KEEP_KEY[place]]))
 		pl.reaches = reaches
 		-- (On a press, as CheckPlace: no answer of its own, the whole look.)
 		if ns.RANGE_PRESS_WHEN[when] then
@@ -3530,6 +3543,7 @@ function ns.MakeRangeVisionPreview(parent, get)
 			local place = RANGED_PLACES[i]
 			local reaches = whenOf[place].reaches
 			if foe and reaches ~= nil then
+				if whenOf[place].kept then reaches = false end -- (as the live: in as the look goes)
 				if reaches and st.wasInOf[place] == false then Arrive(st, place) end
 				st.wasInOf[place] = reaches
 			elseif not foe then
@@ -3581,7 +3595,7 @@ function ns.MakeRangeVisionPreview(parent, get)
 			for i = 1, #RANGED_PLACES do
 				local place = RANGED_PLACES[i]
 				if placeOn[place] and p.set[WHEN_KEY[place]] == (due == 2 and "pressin" or "pressout") then
-					whenOf[place].heldUntil = clock + ns.RANGE_ARRIVE_HOLD
+					whenOf[place].heldUntil = clock + ns.RangeMomentTime(tonumber(p.set[KEEP_KEY[place]]))
 					Answer(place)
 				end
 			end
@@ -3676,6 +3690,7 @@ function ns.MakeRangeVisionPreview(parent, get)
 		for _, place in ipairs(RANGED_PLACES) do
 			local pl = whenOf[place]
 			pl.wasIn, pl.heldUntil, pl.show, pl.want, pl.reaches = nil, 0, false, 0, nil
+			pl.upAt, pl.kept = nil, false
 		end
 		st.maxSteps = 3
 		local n = math.floor(t / 0.05 + 0.5)

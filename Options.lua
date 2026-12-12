@@ -20759,6 +20759,14 @@ function PageMakers.CreateRangeHintPanel()
 		local function OnPress(place)
 			return ns.RANGE_PRESS_WHEN[Saved("rangePlaceWhen" .. place)] == true
 		end
+		-- A place's Show for at least in words (its When popup's slider, its When
+		-- button's tip): as it plays, a moment never under its least.
+		local KEEP_KEY = ns.RANGE_KEEP_KEY
+		local function KeepText(place, seconds)
+			local when = Saved("rangePlaceWhen" .. place)
+			if when ~= "out" and when ~= "in" then seconds = ns.RangeMomentTime(seconds) end
+			return ("%.1f sec"):format(seconds)
+		end
 		local PRESS_GROUPS = {
 			{ value = "any", text = L["Any attack"], said = L["any attack"], icon = ICON .. "INV_Sword_04" },
 			{ value = "ranged", text = L["Ranged attacks"], said = L["a ranged attack"], icon = ICON .. "Ability_Marksmanship" },
@@ -21016,6 +21024,7 @@ function PageMakers.CreateRangeHintPanel()
 			RecordKey(content, CHOICE_OF[place].key)
 			RecordKey(content, ns.RangeHintSpellKey(place))
 			RecordKey(content, "rangePlaceWhen" .. place)
+			if KEEP_KEY[place] then RecordKey(content, KEEP_KEY[place]) end -- (not Click)
 			if place == "Self" then
 				for _, part in ipairs(SELF_PARTS) do RecordKey(content, SELF_KEY .. part) end
 			end
@@ -21063,10 +21072,12 @@ function PageMakers.CreateRangeHintPanel()
 			end
 			GreyUnless(range, UsedTest(place))
 			local whenKey = "rangePlaceWhen" .. place
-			local when = Picker(place, "when", WHEN_X, WHEN_W, place == "Click" and L["Which clicks show it. Click to pick."]
-				or L["When it shows. Click to pick."])
+			local whenTip = place == "Click" and L["Which clicks show it. Click to pick."] or L["When it shows. Click to pick."]
+			local when = Picker(place, "when", WHEN_X, WHEN_W, whenTip)
 			when.Refresh = function(self)
 				self:SetText(LookGet(place) == "none" and "-" or WHEN_SHORT[Saved(whenKey)] or "-")
+				self.liveTip = KEEP_KEY[place] and LookGet(place) ~= "none" and ("%s\n%s: %s"):format(whenTip,
+					L["Show for at least"], KeepText(place, tonumber(Saved(KEEP_KEY[place])) or 0)) or nil
 				self.picked = pop ~= nil and pop.anchor == self
 				Box(self)
 				Gold(self.words, self.picked)
@@ -21133,7 +21144,10 @@ function PageMakers.CreateRangeHintPanel()
 				StandIn(place, "range", { L["Auto"], L["Melee"] })
 				local whenTexts = {}
 				for _, each in ipairs(WhenList(place)) do whenTexts[#whenTexts + 1] = each.text end
-				if place ~= "Click" then whenTexts[#whenTexts + 1] = L["On key press"] end
+				if place ~= "Click" then
+					whenTexts[#whenTexts + 1] = L["On key press"]
+					whenTexts[#whenTexts + 1] = L["Show for at least"]
+				end
 				StandIn(place, "when", whenTexts)
 			end
 		end
@@ -21171,6 +21185,7 @@ function PageMakers.CreateRangeHintPanel()
 		local SWATCH, PILL = 32, 108
 		ns.rangePlaceTiles, ns.rangePlaceSwatches, ns.rangePlaceSpells, ns.rangePlaceWhens = {}, {}, {}, {}
 		ns.rangePlacePresses = {} -- (the kit test: [place] = { groups, buttons })
+		ns.rangePlaceKeeps = {} -- (the kit test: [place] = its Show for at least slider)
 		-- A spell as a button: its icon, a word on it, a gold ring while picked
 		-- (the Range popup's spells, the press popup's attacks).
 		local function SpellButton(pane, place, click)
@@ -21560,7 +21575,25 @@ function PageMakers.CreateRangeHintPanel()
 					pills[n] = pill
 				end
 				ns.rangePlaceWhens[place] = pills
-				pane:SetSize(lineX + inLine[1] * PILL - 6, inLine[2] > 0 and LINE_H + 26 or 26)
+				local w, h = lineX + inLine[1] * PILL - 6, inLine[2] > 0 and LINE_H + 26 or 26
+				-- Show for at least (the user, 2026-12-12: here, under the buttons):
+				-- its words, then its bar, on a line of their own. Read as it's
+				-- needed (RangeHint.lua), so a drag wakes nothing.
+				if KEEP_KEY[place] then
+					pane.recordAs = content
+					local keep = Slider(pane, KEEP_KEY[place], L["Show for at least"], 0, 5, 0.1,
+						function(value) return KeepText(place, value) end, 1, function() picker:Refresh() end)
+					Tooltip(keep, L["Once it's up, it stays up at least this long, so crossing the range right after you target an enemy doesn't snap it back. Coming in, going out and a press: how long it shows."])
+					Own(keep, UsedTest(place))
+					keep:Refresh()
+					local x = math.max(lineX, math.ceil(keep.title:GetStringWidth() or 0) + 18)
+					keep.title:ClearAllPoints()
+					keep.title:SetPoint("LEFT", pane, "TOPLEFT", 2, -h - 20)
+					keep:SetPoint("LEFT", pane, "TOPLEFT", x, -h - 20)
+					ns.rangePlaceKeeps[place] = keep
+					w, h = math.max(w, x + 200), h + 32
+				end
+				pane:SetSize(w, h)
 			end
 			return pane
 		end
