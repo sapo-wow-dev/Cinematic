@@ -6,10 +6,13 @@
 --   python -I Tools/audit.py diff Tools/offline/cardlineclearmatrix.lua forever --base <ref>
 -- A card takes a line (a red error, or a quest's count) with another line
 -- written on the frame before it or not: a yellow line ("Inventory is
--- full.") or a quest's count, 1 s or 10 s before, the Quest progress row on
--- or off. The frame's Clear wipes every line on it, so the card's line is
--- cleared only when no other line was written in the frame's visible time
--- (5 s when it can't be read: this stand-in has none). Each cell: the lines
+-- full."), a quest's count or a red error, 1 s or 10 s before, the Quest
+-- progress row on or off, the letterbox up or not (down: no error card, so
+-- a fight's red errors stay on the frame: the state this test had left out
+-- while players saw every quest count twice, card 2026-12-11-card-line-own.md).
+-- The frame's Clear wipes every line on it, so with another line written in
+-- the frame's visible time (5 s when it can't be read: this stand-in has
+-- none) only the card's own line is blanked. Each cell: the lines
 -- still on the frame after ("none": cleared), the next frame's timers run
 -- (the stand-in's own never do: Discovered's second Clear, a frame after its
 -- card, went unseen here till 2026-12-11, card 2026-12-11-discover-keeps-lines.md).
@@ -46,24 +49,53 @@ local function Install()
 	end
 	local errors = CreateFrame("Frame", "UIErrorsFrame", UIParent)
 	errors.lines = {}
-	rawset(errors, "AddMessage", function(self, text) self.lines[#self.lines + 1] = text end)
+	-- (Each line a text of the frame's, as the game's MessageFrame has them:
+	-- there to find a frame after it's written, not at once. In game, run
+	-- q244d 2026-12-11; a stand-in that had it at once passed a fix that did
+	-- nothing in game.)
+	rawset(errors, "AddMessage", function(self, text, _, _, _, _, id)
+		self.lines[#self.lines + 1] = { text = text, id = id, at = now,
+			GetText = function(line) return line.text end,
+			SetText = function(line, words) line.text = words end }
+	end)
+	rawset(errors, "GetRegions", function(self)
+		local up = {}
+		for _, line in ipairs(self.lines) do if line.at < now then up[#up + 1] = line end end
+		return unpack(up)
+	end)
+	rawset(errors, "GetFontStringByID", function(self, id)
+		for i = #self.lines, 1, -1 do
+			if self.lines[i].id == id and self.lines[i].at < now then return self.lines[i] end
+		end
+	end)
 	rawset(errors, "Clear", function(self) self.lines = {} end)
 	-- luacheck: pop
 end
 local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", Install)
 local db = ns.db
 local errors = _G.UIErrorsFrame
-ns.LetterboxUp = function() return true end
+local bars = true
+ns.LetterboxUp = function() return bars end
+
+-- (The next frames: the addon's look for a line it took, if it has one.)
+local function Frames(count)
+	for _ = 1, count do
+		now = now + 0.02
+		local looker = ns.cardLineLooker
+		if looker and looker:IsShown() then looker._scripts.OnUpdate(looker, 0.02) end
+	end
+end
 
 local Matrix = dofile("Tools/offline/matrix.lua")
 local n = 0
 -- (Short names for the lines left: the test's own words.)
 local function Left()
 	local out = {}
-	for _, text in ipairs(errors.lines) do
-		out[#out + 1] = text:match("^Inventory") and "info" or text:match("^Wolf") and "count"
+	for _, line in ipairs(errors.lines) do
+		local text = line.text
+		if text ~= "" then out[#out + 1] = text:match("^Inventory") and "info" or text:match("^Wolf") and "count"
 			or text:match("^Boar") and "count" or text:match("^Not ready") and "error"
-			or text:match("^Discovered") and "discover" or text
+			or text:match("^Discovered") and "discover" or text end
 	end
 	return #out == 0 and "none" or table.concat(out, "+")
 end
@@ -72,9 +104,10 @@ Matrix.Run({
 	fixed = { client = client },
 	dims = {
 		{ "taker", { "error", "quest", "discover" } },
-		{ "other", { "none", "info", "count" } },
+		{ "other", { "none", "info", "count", "error" } },
 		{ "age", { "1s", "10s" } },
 		{ "questRow", { "on", "off" } },
+		{ "bars", { "up", "down" } },
 	},
 	cell = function(c)
 		db.enabled, db.cards = true, true
@@ -83,6 +116,7 @@ Matrix.Run({
 		for _, id in ipairs({ "error", "questProgress", "discover", "newZone", "zone", "subzone" }) do
 			pcall(ns.Cards.Cut, id)
 		end
+		bars = c.bars == "up"
 		now = now + 60
 		timers = {} -- (the last cell's, long gone)
 		errors.lines = {}
@@ -92,7 +126,10 @@ Matrix.Run({
 			errors:AddMessage("Inventory is full.", 1, 1, 0, 1, 50)
 		elseif c.other == "count" then
 			errors:AddMessage(("Wolf %d slain: 1/8"):format(n), 1, 1, 0, 1, 291)
+		elseif c.other == "error" then
+			errors:AddMessage(("Not ready, other %d."):format(n), 1, 0.1, 0.1, 1)
 		end
+		Frames(10)
 		now = now + (c.age == "1s" and 1 or 10)
 		local ok, err
 		if c.taker == "error" then
@@ -115,33 +152,30 @@ Matrix.Run({
 			if #due == 0 then break end
 			for _, fn in ipairs(due) do pcall(fn) end
 		end
+		Frames(10)
 		return Left()
 	end,
+	-- (What's right: a line a card took is never up beside it, and a line no
+	-- card took is never lost while it would still show. Later pins win.)
 	pins = {
-		-- (The card took its line, nothing else written: cleared.)
-		{ "other=none taker=error", "none" },
-		{ "other=none taker=quest questRow=on", "none" },
+		-- (The card took its line, nothing else showing: an empty frame.)
+		{ "", "none" },
+		-- (Another line 1 s before, still on the frame: it stays, alone.)
+		{ "age=1s other=info", "info" },
+		{ "age=1s other=count questRow=off", "count" },
+		{ "age=1s other=error bars=down", "error" },
+		-- (No letterbox: no error card, the game's red line stays, and the
+		-- stand-in's Clear is the only thing that ever takes an older one.)
+		{ "taker=error bars=down other=none", "error" },
+		{ "taker=error bars=down other=info", "info+error" },
+		{ "taker=error bars=down other=count questRow=on", "error" },
+		{ "taker=error bars=down other=count questRow=off", "count+error" },
+		{ "taker=error bars=down other=error", "error+error" },
 		-- (Quest progress off: its count isn't taken, the game's line stays.)
 		{ "taker=quest questRow=off other=none", "count" },
 		{ "taker=quest questRow=off other=info", "info+count" },
 		{ "taker=quest questRow=off other=count", "count+count" },
-		-- (A count its own card took went with it: not another line.)
-		{ "other=count questRow=on", "none" },
-		-- (Another line 10 s before: gone from the frame by now, cleared.)
-		{ "age=10s other=info taker=error", "none" },
-		{ "age=10s other=info taker=quest questRow=on", "none" },
-		{ "age=10s other=count questRow=off taker=error", "none" },
-		-- (Another line 1 s before, still on the frame: both stay, the
-		-- card's line beside its card.)
-		{ "age=1s other=info taker=error", "info+error" },
-		{ "age=1s other=info taker=quest questRow=on", "info+count" },
-		{ "age=1s other=count questRow=off taker=error", "count+error" },
-		-- (Discovered's card the same way: a new place each cell, its card
-		-- shown. Checkup follow-up 2026-12-10, card 2026-12-10-discover-line-clear.md.)
-		{ "other=none taker=discover", "none" },
-		{ "age=10s other=info taker=discover", "none" },
-		{ "age=10s other=count questRow=off taker=discover", "none" },
-		{ "age=1s other=info taker=discover", "info+discover" },
-		{ "age=1s other=count questRow=off taker=discover", "count+discover" },
+		{ "taker=quest questRow=off other=error bars=up", "count" },
+		{ "taker=quest questRow=off other=error bars=down", "error+count" },
 	},
 })

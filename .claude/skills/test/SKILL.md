@@ -129,6 +129,12 @@ that second list goes into *this* run too. Write the tree in the ledger.
   runs that detached first, the one order that hides the hole, where 20
   minutes of reading found it (2026-12-11, Tools/tests/postmortems/
   2026-12-11-betterblizzplates-addon-support.md).
+- A stand-in does what we think the game does, so a fix that rests on WHEN
+  the game does something (a line up as it's written, a frame placed at once)
+  passes there whatever the game does. Find that timing in the rules or a past
+  log; not there: the first run watches every frame for it and the build looks
+  until it happens (2026-12-11, Tools/tests/postmortems/
+  2026-12-11-support-hide-the-game-s-quest-progress-line.md: two runs).
 - Judge what shows by a shot at a known spot (log the frame's rect first, a
   shot with it up), never by "the last SetAlpha a hook saw": hooks put on at
   different times record nested writes out of order (q874c read "last 1"

@@ -803,7 +803,8 @@ ns.TestKit.Define({
 		-- 13 (d4b48bc4, card 2026-12-11-discover-keeps-lines.md): another line
 		-- written just before a Discovered card: it stays (the card cleared the
 		-- whole frame a frame later).
-		{ key = "keeps", title = "a line just before a Discovered card stays", run = function(r)
+		{ key = "keeps", title = "a line just before a Discovered card stays",
+		proven = "queue qa603, 2026-12-11 (Forever): 3 PASS, shot matches", run = function(r)
 			if not AuditReady(r) then return end
 			local other = "Cinematic test: a line written just before"
 			UIErrorsFrame:AddMessage(other, 1, 1, 1)
@@ -817,8 +818,8 @@ ns.TestKit.Define({
 			-- (The old clear came a frame later: 0.4 s is well past it. The shot
 			-- at once: run q0267's, 2.5 s on, came after both lines had faded.)
 			r:Verdict(LineUp(other), "the line written just before still up")
-			r:Log("its own \"Discovered:\" line up: " .. tostring(LineUp(text, MESSAGE))
-				.. " (stays with another line showing: card 2026-12-10-discover-line-clear.md)")
+			-- (It stayed beside the card till card 2026-12-11-card-line-own.md.)
+			r:Verdict(not LineUp(text, MESSAGE), "its own \"Discovered:\" line gone, only our card has it")
 			r:Shot("the line before kept, our card", { behind = { UIErrorsFrame, _G.CinematicCard } })
 			ns.Cards.Cut("discover")
 			ns.ForgetDiscovered(place)

@@ -58,6 +58,10 @@
 --             ticked by its click; off, the error card under the notch; on,
 --             beside it; Entering combat and an error both beside it, apart;
 --             shots
+--  linetake   a red error, then a quest's count (a player's fight,
+--             2026-12-11): our card shows it, the game's yellow line gone,
+--             the red one still up; two counts at once, a line with no
+--             kind, the Error messages card the same; shots
 -- Settings put back after. Into CinematicDB.cardEventsTestLog. Dev copy only.
 local _, ns = ...
 
@@ -1505,6 +1509,161 @@ ns.TestKit.Define({
 			ns.notchFake, ns.notchKept = nil, nil
 			if ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
 			r.cineAllowed = nil
+		end },
+		-- (A player, 2026-12-11: every quest count in a fight showed twice, ours
+		-- and the game's, a red error having come just before. Card
+		-- Tools/audits/2026-12-11-card-line-own.md, ledger Tools/tests/card-line-own.md.)
+		{ key = "linetake", title = "a card takes only its own line off the game's: a red error just before stays",
+			proven = "queue q91d1, 2026-12-11 (Forever): every card check, shots match; its own 5-line check dropped", handsOff = true, run = function(r)
+			r:Require(ns.Cards ~= nil, "Visions loaded (Load Visions ticked): Card Vision is part of it")
+			if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+			local frame = UIErrorsFrame
+			-- The game's lines on screen now: { text, bottom }, as its frame has them.
+			local function Lines()
+				local out = {}
+				for _, region in ipairs({ frame:GetRegions() }) do
+					local text = region.GetText and region:GetText()
+					if text ~= nil and not (issecretvalue and issecretvalue(text)) and text ~= "" and ns.Flag(region:IsShown()) then
+						out[#out + 1] = { text = text, bottom = region:GetBottom(), region = region }
+					end
+				end
+				return out
+			end
+			local function Up(text)
+				for _, line in ipairs(Lines()) do if line.text == text then return line end end
+				return nil
+			end
+			local function Say(when)
+				local parts = {}
+				for _, line in ipairs(Lines()) do
+					parts[#parts + 1] = ("\"%s\" at %s"):format(line.text, type(line.bottom) == "number" and ("%.0f"):format(line.bottom) or "?")
+				end
+				local card = ns.Cards.Current()
+				r:Log(("%s: the game's lines: %s; card %s \"%s\" / \"%s\""):format(when, #parts > 0 and table.concat(parts, ", ") or "none",
+					tostring(card and card.id), tostring(card and card.name), tostring(card and card.sub)))
+				return card
+			end
+			local redWords, redKind = _G.ERR_OUT_OF_ENERGY or "Not enough energy", _G.LE_GAME_ERR_OUT_OF_ENERGY
+			-- (Once: a line isn't up to read as it's written, so run q244d wrote it twice.)
+			local blocked = _G.BLACK_LISTED_MESSAGE_TYPES
+			local function Red()
+				if redKind and not (blocked and blocked[redKind]) then
+					frame:TryDisplayMessage(redKind, redWords, _G.RED_FONT_COLOR:GetRGB())
+				else
+					frame:AddMessage(redWords, _G.RED_FONT_COLOR:GetRGB())
+				end
+			end
+			-- Every frame from now: in how many a line was up, and the first one
+			-- (onUp: called then, with its region).
+			local watch = CreateFrame("Frame")
+			ns.cardLineWatch = watch -- (for the offline rehearsal)
+			local function Watch(text, onUp)
+				local seen = { frames = 0, up = 0, from = GetTime() }
+				watch:SetScript("OnUpdate", function()
+					seen.frames = seen.frames + 1
+					local line = Up(text)
+					if not line then return end
+					seen.up = seen.up + 1
+					if not seen.first then
+						seen.first, seen.after = seen.frames, GetTime() - seen.from
+						if onUp then onUp() end
+					end
+				end)
+				return seen
+			end
+			local function Watched(what, seen)
+				watch:SetScript("OnUpdate", nil)
+				r:Log(("%s: watched %d frames, up in %d, first in frame %s, %s s on"):format(what, seen.frames, seen.up,
+					tostring(seen.first), seen.after and ("%.3f"):format(seen.after) or "never"))
+			end
+			-- (No error hidden by the player's own settings, no letterbox: no error card.)
+			r:Set("hideErrorTypes", "")
+			r:Set("errorsHideOutside", false)
+			r:Set("cardQuestProgressOn", true)
+			r:Set("cardErrorOn", true)
+			r:Set("visualEffects", true)
+			r:Set("letterboxPage", true)
+			r:Set("cards", false)
+			for _, id in ipairs({ "error", "questProgress", "levelUp", "zone", "subzone", "discover" }) do ns.Cards.Cut(id) end
+			local t = GetTime()
+			r:WaitFor(nil, { handsOff = true, check = function() return not ns.LetterboxUp() or GetTime() - t > 5 end })
+			if ns.LetterboxUp() then return r:Fail("setup: the letterbox didn't go down within 5 s") end
+			r:Sleep(3)
+
+			-- 1. The game's frame by itself, our cards off: what one line's blanking does.
+			r:Fields("the frame's times", { visible = function() return frame:GetTimeVisible() end,
+				fade = function() return frame:GetFadeDuration() end })
+			-- (Two lines: the frame holds 3, run q91d1 wrote 5 and lost the oldest.
+			-- Answered there: up from the next frame, 0.03 s on; alpha 0 and Hide
+			-- hold too.)
+			Red()
+			local count, countKind = GameQuestLine(r, 1)
+			local byKind
+			local seen = Watch(count, function() byKind = countKind and frame:GetFontStringByID(countKind) end)
+			r:Sleep(0.4)
+			Watched("the count, cards off", seen)
+			Say("cards off")
+			r:Log("found by its kind too: " .. tostring(byKind ~= nil and byKind:GetText() == count))
+			r:Verdict(seen.first ~= nil and Up(count) ~= nil and Up(redWords) ~= nil, "cards off: both lines up, and can be read")
+			r:Sleep(3)
+
+			-- 2. Our card, as in the player's fight: an error, then a count.
+			r:Set("cards", true)
+			local allowed, why = ns.CardAllowed("questProgress")
+			if not allowed then return r:Fail("the Quest progress card isn't allowed here: " .. tostring(why)) end
+			Red()
+			r:Sleep(0.3)
+			count = GameQuestLine(r, 3)
+			seen = Watch(count)
+			r:Sleep(0.4)
+			Watched("3/8 with our card", seen)
+			r:Verdict(seen.frames > 5 and seen.up <= 1, ("the game's 3/8 was up for a frame at most (%d)"):format(seen.up))
+			local card = Say("an error, then 3/8")
+			r:Verdict(card and card.id == "questProgress" and card.sub == "3/8", "our card shows 3/8")
+			r:Verdict(Up(count) == nil, "the game's 3/8 isn't beside it")
+			r:Verdict(Up(redWords) ~= nil, "the red error's still up")
+			r:Shot("an error, then a count: our card, the red line, no yellow line", { behind = { frame, _G.CinematicCard } })
+			r:Sleep(3)
+			-- A newer count right after, the frame's blanked line used again.
+			Red()
+			count = GameQuestLine(r, 4)
+			local newer = GameQuestLine(r, 5)
+			r:Sleep(1) -- (the 4/8 card fades out first; the red line stays 2.5 s)
+			card = Say("an error, then 4/8 and 5/8 at once")
+			r:Verdict(card and card.sub == "5/8" and not Up(count) and not Up(newer) and Up(redWords) ~= nil,
+				"two counts at once: our card shows the newer, both yellow lines gone, the red one up")
+			r:Sleep(3)
+			-- The quest map writes its line with no kind. (Its card in the counts' spot.)
+			r:Set("cardQuestDoneCenter", false)
+			ns.Cards.Cut("questProgress")
+			r:Sleep(1)
+			Red()
+			local done = _G.ERR_QUEST_UNKNOWN_COMPLETE
+			frame:AddMessage(done, 1, 1, 0)
+			r:Sleep(0.5)
+			card = Say("an error, then \"" .. tostring(done) .. "\" with no kind")
+			r:Verdict(card and card.id == "questProgress" and card.name == done and not Up(done) and Up(redWords) ~= nil,
+				"a line with no kind: our card has it, the game's gone, the red one up")
+			ns.Cards.Cut("questProgress")
+			r:Sleep(3)
+
+			-- 3. The Error messages card, the letterbox up: a yellow line before it stays.
+			Cinematic_ToggleLetterbox()
+			t = GetTime()
+			r:WaitFor(nil, { handsOff = true, check = function() return ns.LetterboxUp() or GetTime() - t > 5 end })
+			r:Sleep(1)
+			local kept = "Cinematic test: a line written just before"
+			frame:AddMessage(kept, 1, 1, 0)
+			r:Sleep(0.2)
+			Red()
+			r:Sleep(0.3)
+			card = Say("letterbox up: a yellow line, then an error")
+			r:Verdict(card and card.id == "error" and not Up(redWords), "the Error messages card has the error, the game's red line gone")
+			r:Verdict(Up(kept) ~= nil, "the yellow line written before it still up")
+			r:Shot("letterbox up: the error as our card, the yellow line kept", { behind = { frame, _G.CinematicCard } })
+			ns.Cards.Cut("error")
+			if ns.LetterboxUp() then Cinematic_ToggleLetterbox() end
+			r:Sleep(1)
 		end },
 	},
 })

@@ -636,9 +636,11 @@ local LinesWanted = ns.SettingsGate(function() return Ticked("questProgress") or
 -- every line on it, so an error's, a count's or Discovered's card clears the frame only
 -- when no other line is still showing, by the frame's own time a line stays
 -- (shown, then fading: 2.5 s, UIErrorsFrame.xml), 5 s if it can't be read.
--- Else the game's line stays beside its card, and the other line too (a
+-- Else only the card's own line goes, blanked, and the other stays (a
 -- quest's "5/8" went with a red line's card. Checkup 2026-12-10, card
--- Tools/audits/2026-12-10-card-line-clear.md.) One GetTime a line.)
+-- Tools/audits/2026-12-10-card-line-clear.md; from then till 2026-12-11 the
+-- card's line stayed up beside it, in a fight nearly every quest count: a
+-- player's log, card 2026-12-11-card-line-own.md.) One GetTime a line.)
 local otherAt = -math.huge
 local function OtherShowing(frame)
 	local since = GetTime() - otherAt
@@ -656,8 +658,68 @@ local function OtherShowing(frame)
 	end
 	return since < stays
 end
-local function Take(frame)
-	if frame.Clear and not OtherShowing(frame) then pcall(frame.Clear, frame) end
+-- The frame's lines with these words blanked, the others left: true if any was.
+-- (Every one: the same words left up from before would show beside the card too.)
+local function BlankLine(line, text)
+	if not (line and line.GetText and line.SetText) or Plain(line:GetText()) ~= text then return false end
+	line:SetText("")
+	return true
+end
+local function BlankIn(text, ...)
+	local found = false
+	for i = 1, select("#", ...) do
+		if BlankLine((select(i, ...)), text) then found = true end
+	end
+	return found
+end
+local function BlankOwn(frame, text, kind)
+	if not text then return false end
+	local found = frame.GetRegions and BlankIn(text, frame:GetRegions())
+	-- (Not among its regions: by its kind, the game's own way to find one.)
+	if not found and kind and frame.GetFontStringByID then found = BlankLine(frame:GetFontStringByID(kind), text) end
+	return found
+end
+-- (The game puts a line up a moment after it's written: its text isn't among
+-- the frame's yet as AddMessage returns, run q244d. So the line is looked for
+-- each frame, only while one is waited on: till 0.1 s after it's found, as
+-- the same words up from before may be found first; given up after 1 s.)
+local GIVE_UP, AFTER_FOUND = 1, 0.1
+local waiting = {} -- [words] = when to stop looking
+local waitKind, waitFound = {}, {}
+local looker
+local function Look()
+	local frame, now = UIErrorsFrame, GetTime()
+	for text, stop in pairs(waiting) do
+		local ok, found = pcall(BlankOwn, frame, text, waitKind[text])
+		if ok and found and not waitFound[text] then
+			waitFound[text], stop = true, now + AFTER_FOUND
+			waiting[text] = stop
+		end
+		if now >= stop or not ok then
+			if not waitFound[text] then
+				ns.Log("card", ("line %q: not found on the game's frame, stays beside its card%s"):format(text,
+					ok and "" or (" (" .. tostring(found) .. ")")))
+			end
+			waiting[text], waitKind[text], waitFound[text] = nil, nil, nil
+		end
+	end
+	if next(waiting) == nil then looker:Hide() end
+end
+-- A card has this line: off the game's frame, and only it.
+local function Take(frame, text, kind)
+	if not OtherShowing(frame) then
+		if frame.Clear then pcall(frame.Clear, frame) end
+		return
+	end
+	text = Plain(text)
+	if not text then return end
+	if not looker then
+		looker = CreateFrame("Frame")
+		looker:SetScript("OnUpdate", Look)
+		ns.cardLineLooker = looker -- (for tests)
+	end
+	waiting[text], waitKind[text], waitFound[text] = GetTime() + GIVE_UP, Plain(kind), nil
+	looker:Show()
 end
 if UIErrorsFrame and UIErrorsFrame.AddMessage then
 	-- (kind: the game's own lines carry it, UIErrorsMixin:TryDisplayMessage;
@@ -668,11 +730,11 @@ if UIErrorsFrame and UIErrorsFrame.AddMessage then
 		if not ns.db or not LinesWanted() then otherAt = GetTime() return end
 		-- (Red: an error's, RED_FONT_COLOR. Its own card, or the game's line.)
 		if Plain(g) and g < 0.5 then
-			if ErrorLine(text) then Take(frame) else otherAt = GetTime() end
+			if ErrorLine(text) then Take(frame, text, kind) else otherAt = GetTime() end
 			return
 		end
 		if QuestLine(text, MessageKind(kind)) then
-			Take(frame)
+			Take(frame, text, kind)
 			return
 		end
 		local plain = ns.CardOn("discover") and Plain(text)
@@ -682,10 +744,10 @@ if UIErrorsFrame and UIErrorsFrame.AddMessage then
 				if place then
 					InfoLine(plain)
 					-- (Its card just shown, or shown already for this place.)
-					-- (Cleared as the cards above: only with no other line
-					-- showing. Card 2026-12-10-discover-line-clear.md.)
+					-- (Taken as the cards above: another line showing
+					-- stays. Card 2026-12-10-discover-line-clear.md.)
 					if Carded(place) then
-						Take(frame)
+						Take(frame, text, kind)
 						return
 					end
 					break

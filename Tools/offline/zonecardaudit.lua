@@ -84,6 +84,8 @@ local function RunClient(client)
 			end
 			table.sort(due, function(a, b) return a.at < b.at end)
 			for _, timer in ipairs(due) do pcall(timer.fn) end
+			local looker = ns.cardLineLooker -- (the look for a line a card took)
+			if looker and looker:IsShown() then looker._scripts.OnUpdate(looker, 0.1) end
 			for _, slot in pairs(ns.Cards.Spots()) do
 				local update = slot.frame and slot.frame._scripts and slot.frame._scripts.OnUpdate
 				if update then pcall(update, slot.frame, 0.1) end

@@ -2306,4 +2306,18 @@ return {
     proof = "UI_ERROR_MESSAGE in the sim's Forever recordings: 57 with those three texts (8x, 3x, 1x)",
     source = "UI/ErrorText.lua, Tools/tests/error-types.md",
   },
+  {
+    id = "forever.uierrors.line-up-next-frame",
+    area = "ui",
+    clients = { "forever" },
+    api = { "UIErrorsFrame", "AddMessage", "GetRegions", "GetFontStringByID", "Clear", "MessageFrame" },
+    when = "out of combat (in fights untested)",
+    rule = "A line written with UIErrorsFrame:AddMessage isn't up yet as AddMessage returns: neither GetRegions nor GetFontStringByID has its text (so a hook on AddMessage finds nothing). It's there from the next frame (second OnUpdate, about 0.03 s). Then one line can go by itself: SetText(\"\"), SetAlpha(0) or Hide on its font string all hold, and the other lines stay up where they were. The frame holds 3 lines; a 4th pushes the oldest out. Clear at once, in the hook, does drop a line just written.",
+    works = { "look for the line's words among GetRegions each frame till it's found, then SetText(\"\")" },
+    fails = { "GetFontStringByID or GetRegions in an AddMessage hook" },
+    status = "tested",
+    tested = "2026-12-11",
+    proof = "/cine debug cardevents linetake, queue q244d (not up at once) and q91d1 (up in frame 2, 0.029 and 0.032 s; blanked lines gone, the red and yellow ones beside them kept; 5 written, 3 up), zonecard keeps qa603 (Forever 71346)",
+    source = "Visions/CardMoments.lua, Tools/tests/card-line-own.md",
+  },
 }

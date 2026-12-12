@@ -81,6 +81,16 @@ sys.path.insert(0, os.path.join(ROOT, "Tools"))
 HOME = os.path.expanduser("~")
 # Offline tests of one fixed bug each, PASS/FAIL per check (any FAIL line fails it).
 OFFLINE_TESTS = [
+    ("cards: the in-game step for a card taking only its own line passes on the stand-in",
+     "Tools/offline/cardlinestep.lua"),
+    ("cards: a card takes only its own line off the game's, never shown twice, forever",
+     "Tools/offline/cardlineclearmatrix.lua", "forever"),
+    ("cards: a fight's quest counts among red errors, secret and repeated lines, forever",
+     "Tools/offline/cardlinetake.lua", "forever"),
+    ("cards: a card takes only its own line off the game's, never shown twice, retail",
+     "Tools/offline/cardlineclearmatrix.lua", "retail"),
+    ("cards: a fight's quest counts among red errors, secret and repeated lines, retail",
+     "Tools/offline/cardlinetake.lua", "retail"),
     ("left list: a line with lines under it opens on every click", "Tools/offline/listclick.lua"),
     ("Roll Vision: a Popup location from before its new default kept, every way settings come back, forever",
      "Tools/offline/rollplacedefaultmatrix.lua", "forever"),
