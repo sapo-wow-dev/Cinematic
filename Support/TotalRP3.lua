@@ -125,3 +125,39 @@ ns.WhenAddonLoads("totalRP3", function()
 		pcall(api.RegisterCallback, addon, "REGISTER_DATA_UPDATED", ns.TRP3PlayersChanged)
 	end
 end)
+
+-- A plate name we hold faded (ours drawn in its place, or its part hidden)
+-- stays so as Total RP 3 colors it. The game repaints every plate's name each
+-- time the mouse comes onto someone or your target changes
+-- (CompactUnitFrame_UpdateName), and TRP3's hook on that puts its own color
+-- back, full alpha with it (Modules/NamePlates/NamePlatesBlizzard.lua's
+-- UpdateFontStringWidgetColor): its name blinked over ours till PlateParts'
+-- half-second sweep (a player, 2026-12-12). Ours goes back in the same call,
+-- so nothing is drawn between. Its own update of a plate colors the name past
+-- every hook on it, so that's hooked too. Per repaint of a name, a lookup or
+-- two; nothing each frame, nothing without TRP3.
+-- (ns.trp3NameHoldOff: as before, for /cine debug trp3support's before half.)
+ns.WhenAddonLoads("totalRP3", function()
+	local plates = rawget(_G, "TRP3_BlizzardNamePlates")
+	if type(plates) ~= "table" or type(plates.InitializeUnitFrame) ~= "function"
+		or type(plates.UpdateNamePlateName) ~= "function" then return end
+	local FILE = "Support/TotalRP3.lua"
+	local held = ns.platePartsKept.held
+	local function HoldName(name)
+		local wanted = held[name]
+		if wanted and not ns.trp3NameHoldOff then name:SetAlpha(wanted) end
+	end
+	-- (After TRP3's own hook on the name, put on in InitializeUnitFrame, so
+	-- ours runs last. Asked each time a plate gets a unit: hooked once.)
+	local hooked = setmetatable({}, { __mode = "k" })
+	ns.TimedHook(FILE, plates, "InitializeUnitFrame", function(_, unitFrame)
+		local name = unitFrame and unitFrame.name
+		if not name or hooked[name] then return end
+		hooked[name] = true
+		ns.TimedHook(FILE, name, "SetVertexColor", HoldName)
+	end)
+	ns.TimedHook(FILE, plates, "UpdateNamePlateName", function(_, plate)
+		local unitFrame = plate and plate.UnitFrame
+		if unitFrame and unitFrame.name then HoldName(unitFrame.name) end
+	end)
+end)

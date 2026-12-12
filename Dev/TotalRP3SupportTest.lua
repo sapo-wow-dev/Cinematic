@@ -14,6 +14,11 @@
 --              row brings that player's name up and no other's
 --   4 barhide  its target bar's row hidden: the bar's alpha, and every frame
 --              still drawn over its spot (run qfcfe's shot showed the box)
+--   5 blink    a player, 2026-12-12: TRP3's plate name blinks over ours as the
+--              mouse goes onto a roleplayer. TRP3's own color put on the
+--              stand-in's plate by its own calls, then your mouse over people:
+--              the held name's alpha each frame after the game's repaint,
+--              without Support/TotalRP3.lua's fix and with it
 -- Into CinematicDB.trp3SupportTestLog.
 local _, ns = ...
 
@@ -322,6 +327,120 @@ local function BarHide(r)
 	r:Verdict(bar:GetEffectiveAlpha() > 0.5, ("its target bar comes back: alpha %.2f"):format(bar:GetEffectiveAlpha()))
 end
 
+-- (Support/TotalRP3.lua's hold on a name TRP3 colors, off for the before half.)
+local blink = {}
+local function BlinkOff()
+	ns.trp3NameHoldOff = nil
+	if blink.watch then blink.watch:SetScript("OnUpdate", nil) end
+	local trp, unit, plate = rawget(_G, "TRP3_BlizzardNamePlates"), blink.unit, blink.plate
+	blink.unit, blink.plate = nil, nil
+	if not (trp and unit) then return false end
+	pcall(trp.SetUnitDisplayInfo, trp, unit, nil)
+	pcall(trp.UpdateNamePlate, trp, plate)
+	return true
+end
+local function AlphaOf(region)
+	local ok, alpha = pcall(region.GetAlpha, region)
+	if not ok or (issecretvalue and issecretvalue(alpha)) then return nil end
+	return alpha
+end
+
+local function Blink(r)
+	local trp, api = rawget(_G, "TRP3_BlizzardNamePlates"), rawget(_G, "TRP3_API")
+	if not (ns.TRP3_NAMES_ON and trp and api) then return r:Skip("no Total RP 3 nameplates here") end
+	if InCombatLockdown() then return r:Skip("in a fight: plate settings can't change") end
+	r.cineAllowed = true
+	r:Keep("cineWas", ns.IsCineModeOn and ns.IsCineModeOn() or false)
+	if ns.IsCineModeOn and not ns.IsCineModeOn() then pcall(Cinematic_ToggleCineMode) end
+	r:Set("nameAlwaysTRP3Players", true)
+	ns.plates.friendWants.at = -math.huge
+	r:Sleep(3)
+	if #FriendlyPlayerPlates() == 0 then
+		r:WaitFor("Waiting for a friendly player near. Hands off", { handsOff = true, seconds = 30,
+			check = function() return #FriendlyPlayerPlates() > 0 or nil end })
+	end
+	local players = FriendlyPlayerPlates()
+	local rp, nearest = players[1], math.huge
+	for _, each in ipairs(players) do
+		local ok, d = pcall(UnitDistanceSquared, each.unit)
+		if ok and type(d) == "number" and not (issecretvalue and issecretvalue(d)) and d < nearest then
+			rp, nearest = each, d
+		end
+	end
+	if not rp then r.cineAllowed = nil return r:Skip("no friendly player plate near") end
+	stub = { wanted = ns.plates.FriendRowWanted, emote = ns.EmoteWantsPlates } -- (StubOff puts the stand-in back)
+	ns.trp3PlayerStandIn = rp.guid
+	ns.TRP3PlayersChanged()
+	r:Sleep(2)
+	local held = ns.platePartsKept.held
+	local function Dress()
+		if not Fresh(rp) then return nil end
+		blink.unit, blink.plate = rp.unit, rp.plate
+		trp:SetUnitDisplayInfo(rp.unit, { isPlayerUnit = true, isRoleplayUnit = true, name = rp.name,
+			shouldColorName = true, color = api.CreateColorFromHexString("fff58cba") })
+		trp:UpdateNamePlate(rp.plate)
+		return rp.plate.UnitFrame.name
+	end
+	-- One go: TRP3's update of the plate, then the game's repaint as your mouse
+	-- moves: the held name's most alpha at any frame's end, and for how long.
+	local function Go(what, ask)
+		local name = Dress()
+		if not name then r:Skip(what .. ": the stand-in walked off") return nil end
+		local updated = AlphaOf(name)
+		blink.updated = not ns.trp3NameHoldOff and held[name] == 0 and updated or nil
+		r:Log(("%s: our name shown %.2f; the game's name held at %s, after TRP3's own update %s"):format(what,
+			(NameRead(rp)), tostring(held[name]), tostring(updated)))
+		if held[name] ~= 0 then r:Skip(what .. ": the game's name isn't held at 0 here") return nil end
+		r:Sleep(0.7)
+		local others = {}
+		for _, each in ipairs(FriendlyPlayerPlates()) do
+			local other = each.plate.UnitFrame and each.plate.UnitFrame.name
+			if other and other ~= name and held[other] == 0 and not rawget(other, "TRP3_overrideColor") then
+				others[#others + 1] = other
+			end
+		end
+		local most, up, last, plain, frames = 0, 0, GetTime(), 0, 0
+		local atRest = AlphaOf(name)
+		blink.watch = blink.watch or CreateFrame("Frame")
+		blink.watch:SetScript("OnUpdate", function()
+			local now, alpha = GetTime(), AlphaOf(name) or -1
+			frames = frames + 1
+			if alpha > 0.01 then up = up + now - last end
+			-- (A shot of it there and then: r:Shot's 1.5 s wait would miss it.)
+			if alpha > 0.5 and most <= 0.5 and Screenshot then Screenshot() end
+			if alpha > most then most = alpha end
+			for _, other in ipairs(others) do
+				if held[other] == 0 then plain = math.max(plain, AlphaOf(other) or 0) end
+			end
+			last = now
+		end)
+		local woke = r:WaitFor(ask, { events = { "UPDATE_MOUSEOVER_UNIT" }, seconds = 60,
+			filter = function() return ns.Flag(UnitExists("mouseover")) end })
+		r:Sleep(1)
+		blink.watch:SetScript("OnUpdate", nil)
+		local still = rawget(name, "TRP3_overrideColor") ~= nil and Fresh(rp) and rp.plate.UnitFrame.name == name
+		r:Log(("%s: woke by %s; at rest %s; the held name's most alpha %.2f, up for %.2f s of %d frames; %d names without " ..
+			"TRP3's color, most %.2f; the stand-in still dressed %s"):format(what, tostring(woke), tostring(atRest), most, up,
+			frames, #others, plain, tostring(still)))
+		if not still then r:Skip(what .. ": the stand-in changed during the go") return nil end
+		return most
+	end
+	local ask = "Move your mouse over a few people near you"
+	ns.trp3NameHoldOff = true
+	local before = Go("without the fix", ask)
+	ns.trp3NameHoldOff = nil
+	local after = Go("with the fix", ask .. ", once more")
+	BlinkOff()
+	StubOff()
+	if before then r:Verdict(before > 0.5, ("reproduced: the mouse brings TRP3's name up over ours (%.2f)"):format(before)) end
+	if blink.updated then
+		r:Verdict(blink.updated < 0.01, ("with the fix, TRP3's own update of the plate leaves it hidden (%.2f)"):format(blink.updated))
+	end
+	if after then r:Verdict(after < 0.01, ("with the fix it stays hidden (%.2f)"):format(after)) end
+	if ns.IsCineModeOn and ns.IsCineModeOn() then pcall(Cinematic_ToggleCineMode) end
+	r.cineAllowed = nil
+end
+
 ns.TestKit.Define({
 	name = "trp3support",
 	key = "trp3SupportTest",
@@ -332,9 +451,10 @@ ns.TestKit.Define({
 	settings = { "duelPlates", "nameAlwaysTRP3Players", "nameAlwaysFriends", "nameKeepFriends", "nameInCitiesFriends",
 		"nameGroupFriends", "nameTargetFriendlyFriends", "nameTargetEnemyFriends" },
 	cvars = { "nameplateShowFriendlyPlayers", "nameplateShowFriends" },
-	files = { "Support/TotalRP3.lua", "Effects.lua" },
+	files = { "Support/TotalRP3.lua", "Effects.lua", "Plates/PlateParts.lua" },
 	putBack = function(extra)
 		local said = {}
+		if BlinkOff() then said[#said + 1] = "TRP3's color off the stand-in's plate" end
 		if StubOff() then said[#said + 1] = "the stand-in roleplayer gone" end
 		if extra.trp3BarForce ~= nil and ns.db.frameForce then
 			ns.db.frameForce[BAR_FORCE] = extra.trp3BarForce or nil
@@ -372,6 +492,7 @@ ns.TestKit.Define({
 			handsOff = true, seconds = 40, run = ShowIn },
 		{ key = "barhide", title = "its target bar's row hidden: nothing of it left on screen", handsOff = true,
 			seconds = 20, run = BarHide },
+		{ key = "blink", title = "TRP3's name over ours as the mouse moves, without and with the fix", run = Blink },
 		{ key = "back", title = "your addon list back", run = function(r)
 			if not CinematicDB.trp3SupportSolo then return r:Log("solo wasn't set by this test") end
 			CinematicDB.trp3SupportSolo = nil

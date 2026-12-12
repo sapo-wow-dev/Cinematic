@@ -30,6 +30,28 @@
   addon test read effective alpha 0.00. Not seen again; run 5 says the fade
   itself works.
 
+## The plate name blinking on hover (a player, 2026-12-12)
+
+Game's plate name, in TRP3's color, blinks over ours as the mouse goes onto a
+roleplayer. Read: UPDATE_MOUSEOVER_UNIT -> CompactUnitFrame_UpdateName (every
+plate) -> name:SetVertexColor, no alpha -> TRP3's hook (NamePlatesBlizzard.lua
+UpdateFontStringWidgetColor) sets its override color, alpha 1 -> our hold at 0
+undone until the 0.5 s sweep (Plates/PlateParts.lua SWEEP).
+
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| B1 | Does TRP3's real hook undo our hold on a repaint? | forever | YES, alpha 1.00 | offline trp3nameblink.lua 3 |
+| B2 | TRP3's own plate update too (past hooks)? | forever | YES, alpha 1.00 | offline trp3nameblink.lua 6 |
+| B3 | In game: does a mouse move bring it up, and for how long? | forever | YES, alpha 1.00 for 0.41 s | qc0e2 |
+| B4 | Does a repaint with no alpha undo it on names TRP3 doesn't color? | forever | not seen in game: no such name near (offline: no) | qc0e2 |
+| B5 | Put back in the same call: hidden on every frame? | forever | YES, 0.00 over 42 frames, after TRP3's own update too | qc0e2, trp3nameblink.lua 3, 6, 8 |
+
+Fix (2026-12-12, the user's OK): Support/TotalRP3.lua hooks TRP3's
+InitializeUnitFrame (then each name's SetVertexColor, after TRP3's own hook)
+and UpdateNamePlateName. q3283 (a trial fix in the test) taken off unrun, the
+run queued again on the real one: qc0e2, DONE 3 pass, 0 fail, no errors
+(Stormwind, TRP3's color on a stand-in roleplayer's plate by TRP3's own calls).
+
 ## Reevaluation before run 4
 
 - Broke: run 3 assumed the row was on, as in the addon kit run; the kit turns
