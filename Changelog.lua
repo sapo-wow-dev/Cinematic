@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-12", page = "Mouseover groups", title = "A stay time for each Hover Group",
+		text = "Each Hover Group can now stay up its own time after your mouse leaves, " ..
+			"so your quest tracker can stay longer while the rest goes quickly." },
 	{ date = "2026-12-12", page = "Addon Support", title = "Whisper Messenger support",
 		text = "Whisper Messenger's icon can now fade with the rest of your UI. " ..
 			"It comes up when you hover chat, and stays up while you have an unread whisper." },

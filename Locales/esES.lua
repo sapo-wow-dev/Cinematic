@@ -10701,6 +10701,14 @@ L["Chattynator's chat windows fade and come up as the Chat page says."] = "Las v
 L["Pick which error messages show"] = "Elige qué mensajes de error se muestran"
 L["Choose errors that never show, like 'Out of range', with their sound and voice gone too. The red error text also has its own Show in row under Menus & Info."] = "Elige errores que no se muestren nunca, como 'Fuera de alcance', también sin su sonido ni su voz. El texto rojo de error tiene además su propia fila de Mostrar en, en Menús e info."
 
+-- What's new: a stay time for each Hover Group, Whisper Messenger, HealKit (Changelog.lua, 2026-12-12)
+L["A stay time for each Hover Group"] = "Un tiempo propio para cada grupo al pasar el ratón"
+L["Each Hover Group can now stay up its own time after your mouse leaves, so your quest tracker can stay longer while the rest goes quickly."] = "Cada grupo al pasar el ratón puede seguir visible su propio tiempo cuando el ratón se va, así tu rastreador de misiones puede quedarse más mientras lo demás se va enseguida."
+L["Whisper Messenger support"] = "Compatibilidad con Whisper Messenger"
+L["Whisper Messenger's icon can now fade with the rest of your UI. It comes up when you hover chat, and stays up while you have an unread whisper."] = "El icono de Whisper Messenger ahora puede desvanecerse con el resto de tu interfaz. Aparece al pasar el ratón por el chat y sigue visible mientras tengas un susurro sin leer."
+L["HealKit support"] = "Compatibilidad con HealKit"
+L["HealKit's party and raid frames, pets too, now fade with the rest of your UI. Its target, focus and tank frames, Quick Buff button and cooldown icons each get a row on the Addons page."] = "Los marcos de grupo y banda de HealKit, también los de mascotas, ahora se desvanecen con el resto de tu interfaz. Sus marcos de objetivo, foco y tanques, el botón Quick Buff y los iconos de reutilización tienen cada uno su fila en la página Addons."
+
 -- What's new: ActionBar Auras support (Changelog.lua, 2026-12-12)
 L["ActionBar Auras support"] = "Compatibilidad con ActionBar Auras"
 L["The squares ActionBar Auras draws on your action buttons, timers and stacks included, now fade out and come back with the bar they're on."] = "Los recuadros que ActionBar Auras dibuja en tus botones de acción, con sus tiempos y acumulaciones, ahora se desvanecen y vuelven con la barra en la que están."
