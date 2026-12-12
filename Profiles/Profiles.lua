@@ -1527,7 +1527,9 @@ end
 -- The lists read entry by entry, from a shared string: each entry as the
 -- code reads it, or the whole list refused (it isn't one of ours). The
 -- Follow HUD's undo list is written back key by key: only profile settings.
--- Mouseover groups: each a table (ns.PreviewProfile reads group.preset).
+-- Mouseover groups: each a table (ns.PreviewProfile reads group.preset), its
+-- Hover reach and Stays after mouseover numbers (compared every frames pass:
+-- a word there errored each time. Checkup 2026-12-12).
 -- (Audit 2026-11-22: any table was taken.)
 function ns.ProfileTableShaped(key, value)
 	if key == "followHud" then
@@ -1540,6 +1542,8 @@ function ns.ProfileTableShaped(key, value)
 	elseif key == "hoverGroups" then
 		for _, group in pairs(value) do
 			if type(group) ~= "table" or (group.members ~= nil and type(group.members) ~= "table") then return false end
+			if group.reach ~= nil and type(group.reach) ~= "number" then return false end
+			if group.stay ~= nil and type(group.stay) ~= "number" then return false end
 		end
 	elseif key == "rowHiddenAlpha" then
 		-- (Each row's Opacity while hidden: a number, or ns.RowHiddenAlpha errors

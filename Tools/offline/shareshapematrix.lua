@@ -41,6 +41,11 @@ local VALUES = {
 	["groups-nomembers"] = { "hoverGroups", { { preset = "x" } } },
 	["groups-number"] = { "hoverGroups", { 5 } },
 	["groups-members-string"] = { "hoverGroups", { { preset = "x", members = "player" } } },
+	-- (Their own numbers: Hover reach and Stays after mouseover, read every frames pass.)
+	["groups-numbers"] = { "hoverGroups", { { preset = "x", members = { "player" }, reach = 20, stay = 8 } } },
+	["groups-stay-string"] = { "hoverGroups", { { preset = "x", members = { "player" }, stay = "8" } } },
+	["groups-stay-table"] = { "hoverGroups", { { preset = "x", members = { "player" }, stay = {} } } },
+	["groups-reach-string"] = { "hoverGroups", { { preset = "x", members = { "player" }, reach = "20" } } },
 	-- A plain list: any table of ours (rows), not a word.
 	["list-table"] = { "combatShow", { PlayerFrame = true } },
 	["list-string"] = { "combatShow", "PlayerFrame" },
@@ -129,6 +134,9 @@ Matrix.Run({
 		{ "value=hud-entry-rowbad", "left out" },
 		{ "value=groups-number", "left out" },
 		{ "value=groups-members-string", "left out" },
+		{ "value=groups-stay-string", "left out" },
+		{ "value=groups-stay-table", "left out" },
+		{ "value=groups-reach-string", "left out" },
 		{ "value=list-string", "left out" },
 	},
 })
