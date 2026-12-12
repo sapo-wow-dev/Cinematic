@@ -2252,7 +2252,7 @@ do
 		-- When: four buttons, a click picks it and closes.
 		Click(rows.Plate.when)
 		local pills = ns.rangePlaceWhens and ns.rangePlaceWhens.Plate or {}
-		Check(#pills == 4 and pop:IsShown(), ("Nameplate's When: four buttons in the popup (%d)"):format(#pills))
+		Check(#pills == 6 and pop:IsShown(), ("Nameplate's When: six buttons in the popup (%d)"):format(#pills))
 		for _, pill in ipairs(pills) do
 			if pill.whenValue == "arrive" then Click(pill) end
 		end

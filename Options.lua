@@ -20504,6 +20504,9 @@ function PageMakers.CreateRangeHintPanel()
 		local WHEN_LIST = {
 			{ value = "out", text = L["While out of range"] }, { value = "in", text = L["While in range"] },
 			{ value = "arrive", text = L["Coming into range"] }, { value = "leave", text = L["Going out of range"] },
+			-- (line: the popup's second line. The user, 2026-12-12: a press of an attack.)
+			{ value = "pressout", line = 2, text = L["You press an attack and your target's too far for it"] },
+			{ value = "pressin", line = 2, text = L["You press an attack and it goes off"] },
 		}
 		-- Click's own (the user, 2026-12-12: "Click needs an option for when"):
 		-- your target's range as you click it.
@@ -20705,7 +20708,8 @@ function PageMakers.CreateRangeHintPanel()
 			end
 			return true
 		end
-		local WHEN_SHORT = { any = L["Every click"], out = L["While out"], ["in"] = L["While in"], arrive = L["Coming in"], leave = L["Going out"] }
+		local WHEN_SHORT = { any = L["Every click"], out = L["While out"], ["in"] = L["While in"], arrive = L["Coming in"], leave = L["Going out"],
+			pressout = L["Press out"], pressin = L["Press in"] }
 		-- The rows (the user, 2026-12-11, Tools/range-vision-row-pickers-plan.md:
 		-- "they are still easily visible you just have to click a button and you
 		-- see them all"): a row per place, its Look, Range and When as picker
@@ -20745,6 +20749,30 @@ function PageMakers.CreateRangeHintPanel()
 			if picked == "melee" then return L["Melee"] .. " (" .. spell .. ")", picked end
 			if type(picked) ~= "number" then return L["Auto"] .. " (" .. spell .. ")", picked end
 			return spell, picked
+		end
+		-- A place on Press out or Press in: its Range cell picks the attacks that
+		-- count instead, each checked at its own range.
+		local function OnPress(place)
+			return ns.RANGE_PRESS_WHEN[Saved("rangePlaceWhen" .. place)] == true
+		end
+		local PRESS_GROUPS = {
+			{ value = "any", text = L["Any attack"], said = L["any attack"], icon = ICON .. "INV_Sword_04" },
+			{ value = "ranged", text = L["Ranged attacks"], said = L["a ranged attack"], icon = ICON .. "Ability_Marksmanship" },
+			{ value = "melee", text = L["Melee attacks"], said = L["a melee attack"], icon = ICON .. "INV_Sword_04" },
+		}
+		-- (The cell's words and icon: a group's, or the first pick and how many more.)
+		local function PressText(place)
+			local picked = ns.RangePressPick(place)
+			for _, group in ipairs(PRESS_GROUPS) do
+				if group.value == picked then return group.text, group.icon end
+			end
+			local first, more = nil, -1
+			for id in picked:gmatch("%d+") do
+				first = first or tonumber(id)
+				more = more + 1
+			end
+			local name = SpellNameOf(first) or L["no spell"]
+			return more > 0 and ("%s +%d"):format(name, more) or name, SpellIcon(first) or ICON .. "INV_Misc_QuestionMark"
 		end
 
 		-- The layout: the name column past the longest name (the card's rule:
@@ -20874,7 +20902,7 @@ function PageMakers.CreateRangeHintPanel()
 				return nil
 			end
 			p:Hide()
-			local pane = Build(place, part)
+			local pane = Build(place, part == "range" and OnPress(place) and "press" or part)
 			if not pane then return nil end
 			p.anchor, p.pane = anchor, pane
 			anchor.picked = true
@@ -20892,16 +20920,20 @@ function PageMakers.CreateRangeHintPanel()
 			-- (The bottom: the page's scroll view's, not the window's: Click's
 			-- popup covered the window's Close button, q825a's shot.)
 			local window = ns.OptionsWindowOf and ns.OptionsWindowOf(canvas)
-			local left, bottom, right = p:GetLeft(), p:GetBottom(), p:GetRight()
+			-- (Where it would sit, worked out from its picker, not read off the
+			-- popup: near the screen's edge the game has already pushed that back
+			-- on screen, so the slide came out too short, q41fd's shot.)
+			local left, bottom = anchor:GetLeft(), anchor:GetBottom()
 			local wLeft, wRight = window and window:GetLeft(), window and window:GetRight()
 			local view = canvas.scroll or window
 			local wBottom = view and view:GetBottom()
-			if left and bottom and right and wLeft and wBottom and wRight then
-				local mine, theirs = p:GetEffectiveScale(), window:GetEffectiveScale()
-				local above = bottom * mine < wBottom * view:GetEffectiveScale()
-				local over = right * mine - (wRight * theirs - 4)
+			if left and bottom and wLeft and wBottom and wRight then
+				local mine, theirs, its = p:GetEffectiveScale(), window:GetEffectiveScale(), anchor:GetEffectiveScale()
+				left = left * its
+				local above = bottom * its - (2 + p:GetHeight()) * mine < wBottom * view:GetEffectiveScale()
+				local over = left + p:GetWidth() * mine - (wRight * theirs - 4)
 				local dx = 0
-				if over > 0 then dx = math.max(-over, wLeft * theirs + 4 - left * mine) / mine end
+				if over > 0 then dx = math.max(-over, wLeft * theirs + 4 - left) / mine end
 				if above or dx ~= 0 then
 					p:ClearAllPoints()
 					if above then
@@ -21002,11 +21034,19 @@ function PageMakers.CreateRangeHintPanel()
 			end
 			GreyUnless(look, AlertsOn)
 			local range = Picker(place, "range", RANGE_X, RANGE_W,
-				L["The spell whose range it checks. Click to pick another, or Melee."])
+				L["The spell whose range it checks. Click to pick another, or Melee."] .. (place == "Click" and ""
+					or " " .. L["With When on a press: the attacks that count, each at its own range."]))
 			range.Refresh = function(self)
 				if LookGet(place) == "none" then
 					PicShown(self, false)
 					self:SetText("-")
+				elseif OnPress(place) then
+					local text, icon = PressText(place)
+					self.pic:SetTexture(icon)
+					self.pic:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+					self.pic:SetVertexColor(1, 1, 1)
+					PicShown(self, true)
+					self:SetText(text)
 				else
 					local text, picked = SpellText(place)
 					SpellPic(self.pic, place, picked)
@@ -21089,6 +21129,7 @@ function PageMakers.CreateRangeHintPanel()
 				StandIn(place, "range", { L["Auto"], L["Melee"] })
 				local whenTexts = {}
 				for _, each in ipairs(WhenList(place)) do whenTexts[#whenTexts + 1] = each.text end
+				if place ~= "Click" then whenTexts[#whenTexts + 1] = L["On key press"] end
 				StandIn(place, "when", whenTexts)
 			end
 		end
@@ -21115,7 +21156,7 @@ function PageMakers.CreateRangeHintPanel()
 
 		-- The popup's parts, a place's each, made on their first open and kept:
 		-- its look tiles (one per look; a look with arts, its swatches under
-		-- them once picked), its spell icons, its When buttons (Click's three).
+		-- them once picked), its spell icons (on a press, its attacks), its When buttons (Click's three).
 		-- (150: the editor's tiles' width, Menu Lab's deDE "Zielerfassungsklammern"
 		-- and "Kinobalken-Stauchung" cut at 126.)
 		local TILE_W, PER_ROW = 150, 4
@@ -21125,6 +21166,36 @@ function PageMakers.CreateRangeHintPanel()
 		local SPELL, PER_STRIP = 42, 10
 		local SWATCH, PILL = 32, 108
 		ns.rangePlaceTiles, ns.rangePlaceSwatches, ns.rangePlaceSpells, ns.rangePlaceWhens = {}, {}, {}, {}
+		ns.rangePlacePresses = {} -- (the kit test: [place] = { groups, buttons })
+		-- A spell as a button: its icon, a word on it, a gold ring while picked
+		-- (the Range popup's spells, the press popup's attacks).
+		local function SpellButton(pane, place, click)
+			local b = CreateFrame("Button", nil, pane)
+			b:SetSize(SPELL - 4, SPELL - 4)
+			b.icon = b:CreateTexture(nil, "ARTWORK")
+			b.icon:SetPoint("TOPLEFT", 1, -1)
+			b.icon:SetPoint("BOTTOMRIGHT", -1, 1)
+			b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+			b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+			b.tag = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+			b.tag:SetPoint("BOTTOM", b, "BOTTOM", 0, 2)
+			b.ring = {}
+			for side = 1, 4 do
+				local edge = b:CreateTexture(nil, "OVERLAY", nil, 2)
+				edge:SetColorTexture(1, 0.82, 0, 1)
+				b.ring[side] = edge
+			end
+			b.ring[1]:SetPoint("TOPLEFT", -2, 2) b.ring[1]:SetPoint("TOPRIGHT", 2, 2) b.ring[1]:SetHeight(2)
+			b.ring[2]:SetPoint("BOTTOMLEFT", -2, -2) b.ring[2]:SetPoint("BOTTOMRIGHT", 2, -2) b.ring[2]:SetHeight(2)
+			b.ring[3]:SetPoint("TOPLEFT", -2, 2) b.ring[3]:SetPoint("BOTTOMLEFT", -2, -2) b.ring[3]:SetWidth(2)
+			b.ring[4]:SetPoint("TOPRIGHT", 2, 2) b.ring[4]:SetPoint("BOTTOMRIGHT", 2, -2) b.ring[4]:SetWidth(2)
+			Tooltip(b, "")
+			b:SetScript("OnClick", click)
+			b:SetScript("OnEnable", function(self) self.icon:SetDesaturated(false) self:SetAlpha(1) end)
+			b:SetScript("OnDisable", function(self) self.icon:SetDesaturated(true) self:SetAlpha(0.5) end)
+			if preview then preview:Watch(b, place) end
+			return b
+		end
 		function Build(place, part)
 			local id = place .. ":" .. part
 			if paneOf[id] then return paneOf[id] end
@@ -21134,7 +21205,7 @@ function PageMakers.CreateRangeHintPanel()
 			pane:SetSize(1, 1)
 			pane:Hide()
 			paneOf[id] = pane
-			local picker = ns.rangePlaceRows[place][part]
+			local picker = ns.rangePlaceRows[place][part == "press" and "range" or part]
 			-- (Greyed with its picker's page switch too, Enable Visions: the popup
 			-- isn't under the page, so the walk up to its switch can't find it.)
 			local function Own(control, test)
@@ -21305,36 +21376,13 @@ function PageMakers.CreateRangeHintPanel()
 				said:SetPoint("TOPLEFT", strip, "BOTTOMLEFT", 0, -4)
 				said:SetJustifyH("LEFT")
 				local function MakeSpell(n)
-					local b = CreateFrame("Button", nil, pane)
-					b:SetSize(SPELL - 4, SPELL - 4)
-					b.icon = b:CreateTexture(nil, "ARTWORK")
-					b.icon:SetPoint("TOPLEFT", 1, -1)
-					b.icon:SetPoint("BOTTOMRIGHT", -1, 1)
-					b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-					b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-					b.tag = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-					b.tag:SetPoint("BOTTOM", b, "BOTTOM", 0, 2)
-					b.ring = {}
-					for side = 1, 4 do
-						local edge = b:CreateTexture(nil, "OVERLAY", nil, 2)
-						edge:SetColorTexture(1, 0.82, 0, 1)
-						b.ring[side] = edge
-					end
-					b.ring[1]:SetPoint("TOPLEFT", -2, 2) b.ring[1]:SetPoint("TOPRIGHT", 2, 2) b.ring[1]:SetHeight(2)
-					b.ring[2]:SetPoint("BOTTOMLEFT", -2, -2) b.ring[2]:SetPoint("BOTTOMRIGHT", 2, -2) b.ring[2]:SetHeight(2)
-					b.ring[3]:SetPoint("TOPLEFT", -2, 2) b.ring[3]:SetPoint("BOTTOMLEFT", -2, -2) b.ring[3]:SetWidth(2)
-					b.ring[4]:SetPoint("TOPRIGHT", 2, 2) b.ring[4]:SetPoint("BOTTOMRIGHT", 2, -2) b.ring[4]:SetWidth(2)
-					Tooltip(b, "")
-					b:SetScript("OnClick", function(self)
+					local b = SpellButton(pane, place, function(self)
 						if not self.entry then return end
 						ns.GetDB()[ns.RangeHintSpellKey(place)] = self.entry.value
 						Changed()
 						p:Hide()
 					end)
-					b:SetScript("OnEnable", function(self) self.icon:SetDesaturated(false) self:SetAlpha(1) end)
-					b:SetScript("OnDisable", function(self) self.icon:SetDesaturated(true) self:SetAlpha(0.5) end)
 					strip.buttons[n] = b
-					if preview then preview:Watch(b, place) end
 					return b
 				end
 				-- (Asked again only as the page refreshes with this popup open:
@@ -21375,16 +21423,121 @@ function PageMakers.CreateRangeHintPanel()
 					Size(math.max(wide, math.ceil(said:GetStringWidth() or 0), 120), cellY + SPELL + 4 + 14)
 				end
 				controls[#controls + 1] = strip
+			elseif part == "press" then
+				-- On a press: every attack, the ranged or the melee ones, or your
+				-- own pick of those on your bars, each with its key on it. A group
+				-- picked closes; attacks go in and out with the popup left open.
+				local GROUP_W = 142 -- (three of them as wide as ten icons and their rings)
+				local width = #PRESS_GROUPS * GROUP_W - 6
+				local press = { owner = pane, groups = {}, buttons = {} }
+				ns.rangePlacePresses[place] = press
+				for n, group in ipairs(PRESS_GROUPS) do
+					local pill = BoxButton(pane, GROUP_W - 6, 26, "GameFontHighlightSmall")
+					pill:SetPoint("TOPLEFT", pane, "TOPLEFT", (n - 1) * GROUP_W, 0)
+					pill:SetText(group.text)
+					pill.pressValue = group.value
+					Tooltip(pill, L["Each attack you press is checked at its own range."])
+					Lit(pill)
+					pill:SetScript("OnClick", function()
+						ns.GetDB()[ns.RangePressKey(place)] = group.value
+						Changed()
+						p:Hide()
+					end)
+					pill.Refresh = function(self)
+						self.picked = ns.RangePressPick(place) == group.value
+						Box(self)
+						Gold(self.words, self.picked)
+					end
+					Own(pill, UsedTest(place))
+					press.groups[n] = pill
+				end
+				local own = pane:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+				own:SetPoint("TOPLEFT", pane, "TOPLEFT", 2, -36)
+				local said = pane:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+				said:SetJustifyH("LEFT")
+				said:SetWidth(width)
+				local function Toggle(self)
+					if not self.entry then return end
+					ns.RangePressToggle(place, self.entry.id)
+					Changed()
+				end
+				-- (As the Range strip: the bars and keys read only with it open.)
+				press.Refresh = function(self)
+					local list = ns.RangePressChoices(place)
+					local keys, slotKeys
+					if ns.ReadSpellKeys then keys, slotKeys = ns.ReadSpellKeys() end
+					-- (Its own button's key, else its macro's.)
+					local function KeyOf(entry)
+						if keys and keys[entry.id] then return keys[entry.id] end
+						for _, slot in ipairs(slotKeys and entry.slots or {}) do
+							if slotKeys[slot] then return slotKeys[slot] end
+						end
+					end
+					local on = AlertsOn(ns.GetDB()) and PlaceUsed(place)
+					own:SetText(#list > 0 and L["Or pick your own"] or L["No attacks on your bars"])
+					for n, entry in ipairs(list) do
+						local b = self.buttons[n]
+						if not b then
+							b = SpellButton(pane, place, Toggle)
+							b.tag:ClearAllPoints()
+							b.tag:SetPoint("TOPRIGHT", b, "TOPRIGHT", -2, -3)
+							b:SetPoint("TOPLEFT", pane, "TOPLEFT", ((n - 1) % PER_STRIP) * SPELL + 2,
+								-54 - math.floor((n - 1) / PER_STRIP) * SPELL)
+							self.buttons[n] = b
+						end
+						b.entry = entry
+						b.icon:SetTexture(SpellIcon(entry.id) or ICON .. "INV_Misc_QuestionMark")
+						local key = KeyOf(entry)
+						b.tag:SetText(key or "")
+						b.liveTip = (entry.yards and entry.kind == "ranged" and ("%s (%d yd)"):format(entry.name, entry.yards)
+							or entry.name) .. (key and ("\n" .. L["Key: %s"]:format(key)) or "")
+						local counts = ns.RangePressCounts(place, entry.id)
+						for _, edge in ipairs(b.ring) do edge:SetShown(counts) end
+						b:SetEnabled(on)
+						b:Show()
+					end
+					for n = #list + 1, #self.buttons do self.buttons[n]:Hide() end
+					local picked, what = ns.RangePressPick(place), nil
+					for _, group in ipairs(PRESS_GROUPS) do if group.value == picked then what = group.said end end
+					if not what then
+						local names = {}
+						for _, entry in ipairs(list) do
+							if ns.RangePressCounts(place, entry.id) then names[#names + 1] = entry.name end
+						end
+						what = table.concat(names, ", ")
+					end
+					said:SetText((Saved("rangePlaceWhen" .. place) == "pressin" and L["Shows when you press %s and it goes off."]
+						or L["Shows when you press %s and the enemy is too far for it."]):format(what))
+					local h = 54 + math.ceil(#list / PER_STRIP) * SPELL + 4
+					said:ClearAllPoints()
+					said:SetPoint("TOPLEFT", pane, "TOPLEFT", 2, -h)
+					Size(width, h + math.max(14, math.ceil(said:GetStringHeight() or 0)))
+				end
+				controls[#controls + 1] = press
 			else
 				-- When: a button each, the short words; the long ones their tips.
 				local whenKey = "rangePlaceWhen" .. place
 				local pills = {}
 				local list = WhenList(place)
 				local tip = place == "Click" and L["Asked as you click, of this row's spell."]
-					or L["When this place's look shows. Coming in and going out: for a moment as you cross."]
+					or L["When this place's look shows. Coming in, going out and a press: for a moment."]
+				-- (Two lines, each named, but Click's: by your distance, on a press
+				-- of an attack.)
+				local lineX, LINE_H = 0, 32
+				if place ~= "Click" then
+					for n, text in ipairs({ L["By distance"], L["On key press"] }) do
+						local words = pane:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+						words:SetPoint("LEFT", pane, "TOPLEFT", 2, -13 - (n - 1) * LINE_H)
+						words:SetText(text)
+						lineX = math.max(lineX, math.ceil(words:GetStringWidth() or 0) + 14)
+					end
+				end
+				local inLine = { 0, 0 }
 				for n, each in ipairs(list) do
+					local line = each.line or 1
 					local pill = BoxButton(pane, PILL - 6, 26, "GameFontHighlightSmall")
-					pill:SetPoint("TOPLEFT", pane, "TOPLEFT", (n - 1) * PILL, 0)
+					pill:SetPoint("TOPLEFT", pane, "TOPLEFT", lineX + inLine[line] * PILL, -(line - 1) * LINE_H)
+					inLine[line] = inLine[line] + 1
 					pill:SetText(WHEN_SHORT[each.value] or each.text)
 					pill.whenValue = each.value
 					Tooltip(pill, each.text .. "\n" .. tip)
@@ -21403,7 +21556,7 @@ function PageMakers.CreateRangeHintPanel()
 					pills[n] = pill
 				end
 				ns.rangePlaceWhens[place] = pills
-				pane:SetSize(#list * PILL - 6, 26)
+				pane:SetSize(lineX + inLine[1] * PILL - 6, inLine[2] > 0 and LINE_H + 26 or 26)
 			end
 			return pane
 		end

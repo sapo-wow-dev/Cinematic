@@ -71,9 +71,13 @@ for i, place in ipairs(PLACES) do
 	DEFAULTS["rangePlaceAlways" .. place] = true
 end
 -- When a place shows: "out" (while out of range), "in" (while in range),
--- "arrive" (as you come into range, held ARRIVE_HOLD s), "leave" (as you go out).
+-- "arrive" (as you come into range, held ARRIVE_HOLD s), "leave" (as you go out);
+-- "pressout" and "pressin" (the user, 2026-12-12: "on a press of that spell"):
+-- an attack you press, too far for it or going off, held the same time.
 local ARRIVE_HOLD = 1.5
-ns.RANGE_WHEN = { "out", "in", "arrive", "leave" }
+ns.RANGE_WHEN = { "out", "in", "arrive", "leave", "pressout", "pressin" }
+local PRESS_WHEN = { pressout = true, pressin = true }
+ns.RANGE_PRESS_WHEN = PRESS_WHEN
 for _, place in ipairs(RANGED) do DEFAULTS["rangePlaceWhen" .. place] = "out" end
 local WHEN_KEY = {}
 for _, place in ipairs(RANGED) do WHEN_KEY[place] = "rangePlaceWhen" .. place end
@@ -126,6 +130,9 @@ local CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "DEATHKNIGH
 for _, class in ipairs(CLASSES) do
 	DEFAULTS["rangeHintSpell" .. class] = "auto"
 	for _, place in ipairs(PLACES) do DEFAULTS["rangePlaceSpell" .. place .. class] = "auto" end
+	-- (Which presses count, for the two press Whens: "any", "ranged", "melee",
+	-- or the attacks picked, their ids joined by commas.)
+	for _, place in ipairs(RANGED) do DEFAULTS["rangePlacePress" .. place .. class] = "any" end
 end
 
 local CHECK_EVERY = 0.1 -- seconds between range checks
@@ -450,6 +457,178 @@ function ns.RangeHintPickSpell(value, place)
 	local db = ns.GetDB()
 	if place then db[SpellKey(place)] = value return end
 	for _, each in ipairs(RANGED) do db[SpellKey(each)] = value end
+end
+
+-- ---------------------------------------------------------------------------
+-- Which presses count for a place on Press out or Press in: every attack, the
+-- ranged or the melee ones, or the ones picked. A pick is kept by id and also
+-- matched by name: a new rank on your bars is another id.
+-- ---------------------------------------------------------------------------
+local pressKeyOf = {}
+local function PressKey(place)
+	local key = pressKeyOf[place]
+	if key then return key end
+	local _, class = UnitClass("player")
+	if not class then return "rangePlacePress" .. place .. "WARRIOR" end -- (not kept: no class yet)
+	key = "rangePlacePress" .. place .. class
+	pressKeyOf[place] = key
+	return key
+end
+ns.RangePressKey = PressKey
+function ns.RangePressPick(place)
+	local db = ns.GetDB()
+	local picked = db and db[PressKey(place)]
+	if type(picked) ~= "string" or picked == "" then return "any" end
+	return picked
+end
+-- An attack's kind, "ranged" or "melee" (false: not an attack). Noted once a
+-- spell, till your spells change.
+local attackKind = {}
+local function AttackKind(id)
+	local kind = attackKind[id]
+	if kind ~= nil then return kind end
+	kind = false
+	if id ~= AUTO_ATTACK and IsHarmful(id) then
+		local _, maxRange, minRange = SpellInfo(id)
+		local far = type(maxRange) == "number" and Plain(maxRange) and maxRange or 0
+		-- (Classic Era's Auto Shot: its two ranges swapped, as in Scan.)
+		if type(minRange) == "number" and Plain(minRange) and minRange > far then far = minRange end
+		kind = far > 5 and "ranged" or "melee"
+	end
+	attackKind[id] = kind
+	return kind
+end
+-- A pick's ids and names as a set, made once per different pick.
+local pickSets = {}
+local function PickSet(picked)
+	local set = pickSets[picked]
+	if set then return set end
+	set = {}
+	for text in picked:gmatch("%d+") do
+		local id = tonumber(text)
+		set[id] = true
+		local name = SpellName(id)
+		if name then set[name] = true end
+	end
+	pickSets[picked] = set
+	return set
+end
+local function PressCounts(place, id)
+	local kind = AttackKind(id)
+	if not kind then return false end
+	local picked = ns.RangePressPick(place)
+	if picked == "any" then return true end
+	if picked == "ranged" or picked == "melee" then return kind == picked end
+	local set = PickSet(picked)
+	if set[id] then return true end
+	local name = SpellName(id)
+	return name ~= nil and set[name] == true
+end
+ns.RangePressCounts = PressCounts
+-- The page's list: each attack on your bars (ranged, longest first, then
+-- melee), then any picked one that isn't there now. Asked as it opens.
+-- The spells a macro button casts: each one named in its /cast lines ("[stance:3] Claw; Moonfire": both), as a
+-- druid's whole bar can be macros (q41fd: Claw and Rake weren't listed).
+local CASTS = { cast = true, use = true, castsequence = true }
+local function BodySpells(body, add)
+	for line in body:gmatch("[^\r\n]+") do
+		local command, rest = line:match("^%s*/(%a+)%s+(.+)$")
+		if command and CASTS[command:lower()] then
+			rest = rest:gsub("%b[]", "")
+			for part in rest:gmatch("[^;,]+") do
+				-- ("!Prowl", "Claw(Rank 2)", "reset=target Rake")
+				local name = part:gsub("reset=%S+", ""):gsub("%(.-%)", ""):gsub("^%s*!?", ""):gsub("%s+$", "")
+				local found, spell = pcall(C_Spell and C_Spell.GetSpellInfo or tostring, name)
+				if name ~= "" and found and type(spell) == "table" and Plain(spell.spellID) then add(spell.spellID) end
+			end
+		end
+	end
+end
+-- Forever's GetActionInfo gives a macro button's spell in the form you're in
+-- now, never which macro it is (run qdd10: 8928, "spell"; some give a number and
+-- ""). Found again by the button's name and that spell in its lines: its
+-- other forms' attacks then too. books: every macro's name and spells, read
+-- once a list.
+local MACROS = 138 -- (120 for the account, 18 for the character)
+local function MacroBook()
+	local book = {}
+	if not GetMacroInfo then return book end
+	for i = 1, MACROS do
+		local ok, name, _, body = pcall(GetMacroInfo, i)
+		if ok and type(body) == "string" and Plain(body) then
+			local spells = {}
+			BodySpells(body, function(spell) spells[#spells + 1] = spell end)
+			book[i] = { name = name, spells = spells }
+		end
+	end
+	return book
+end
+local function MacroSpells(slot, id, sub, book, add)
+	if sub ~= "spell" then
+		for _, spell in ipairs(book[id] and book[id].spells or {}) do add(spell) end
+		return
+	end
+	add(id)
+	local shown = SpellName(id)
+	local ok, label = pcall(GetActionText or tostring, slot)
+	for i = 1, MACROS do
+		local macro = book[i]
+		if macro and shown and (not ok or not GetActionText or macro.name == label) then
+			local has = false
+			for _, spell in ipairs(macro.spells) do if SpellName(spell) == shown then has = true end end
+			if has then for _, spell in ipairs(macro.spells) do add(spell) end end
+		end
+	end
+end
+function ns.RangePressChoices(place)
+	Scan()
+	local list, seen = {}, {}
+	local function Add(id, slot)
+		local name = SpellName(id)
+		local entry = seen[id] or (name and seen[name])
+		if not entry then
+			local yards = barYards[id]
+			if not yards then
+				local _, far = SpellInfo(id)
+				if type(far) == "number" and Plain(far) then yards = far end
+			end
+			entry = { id = id, name = name or tostring(id), kind = AttackKind(id) or "melee", yards = yards, slots = {} }
+			list[#list + 1] = entry
+			seen[id] = entry
+			if name then seen[name] = entry end
+		end
+		if slot then entry.slots[#entry.slots + 1] = slot end
+	end
+	-- (The macros' attacks: ranged after the bars' ranged ones, melee last.)
+	local macros, book = {}, MacroBook()
+	for slot = 1, 180 do
+		local ok, kind, id, sub = pcall(GetActionInfo, slot)
+		if ok and kind == "macro" and type(id) == "number" and Plain(id) then
+			MacroSpells(slot, id, sub, book, function(spell)
+				if AttackKind(spell) then macros[#macros + 1] = { spell, slot } end
+			end)
+		end
+	end
+	for _, id in ipairs(barSpells) do Add(id) end
+	for _, each in ipairs(macros) do if AttackKind(each[1]) == "ranged" then Add(each[1], each[2]) end end
+	for _, id in ipairs(meleeSpells) do Add(id) end
+	for _, each in ipairs(macros) do if AttackKind(each[1]) == "melee" then Add(each[1], each[2]) end end
+	local picked = ns.RangePressPick(place)
+	for text in picked:gmatch("%d+") do Add(tonumber(text)) end
+	return list
+end
+-- One attack clicked in that list: from a group, a pick of its own starts with
+-- it; else in or out of the pick. The last one out: back to every attack.
+function ns.RangePressToggle(place, id)
+	local db = ns.GetDB()
+	local ids, had = {}, false
+	local name = SpellName(id)
+	for text in ns.RangePressPick(place):gmatch("%d+") do
+		local each = tonumber(text)
+		if each == id or (name and SpellName(each) == name) then had = true else ids[#ids + 1] = text end
+	end
+	if not had then ids[#ids + 1] = tostring(id) end
+	db[PressKey(place)] = #ids > 0 and table.concat(ids, ",") or "any"
 end
 
 -- ---------------------------------------------------------------------------
@@ -802,10 +981,12 @@ local state = { out = false, spell = nil, reaches = nil, why = "off", steps = 0,
 local places = {}
 for _, place in ipairs(RANGED) do
 	places[place] = { spell = nil, reaches = nil, why = "off", steps = 0, stepsMax = 0, show = false, want = 0,
-		wasIn = nil, heldUntil = 0, on = false }
+		wasIn = nil, heldUntil = 0, on = false, pressed = nil }
 end
 state.places = places
 local HoldOver -- (below: a coming-in or going-out hold ran out, asked again)
+local HearPresses -- (below: the press events on or off)
+local pressHeard = false
 local Steps -- (below Motion: the looks' step count)
 local wanted, editing = 0, false
 local reachForTest -- (the kit test's stand-in for the game's answer: true, false or "nil")
@@ -1067,7 +1248,7 @@ local needsPoll = false -- (the spell has a least range: asked every POLL_EVERY)
 -- (The perf test reads these: checks, caught by the once-a-second ask, watch
 -- ticks, the game's range events for our spells, the target's own events,
 -- the mark's motion frames.)
-local stats = { checks = 0, caught = 0, ticks = 0, events = 0, unitEvents = 0, frames = 0 }
+local stats = { checks = 0, caught = 0, ticks = 0, events = 0, unitEvents = 0, frames = 0, presses = 0 }
 local enabled = {} -- spell id: its range check turned on by us
 local wantChecks = {}
 
@@ -1088,7 +1269,8 @@ local function SyncChecks(usable)
 	wipe(wantChecks)
 	for _, place in ipairs(usable and RANGED or NONE) do
 		local pl = places[place]
-		local spell = pl.on and pl.spell
+		-- (On a press, its spell is asked as you press it, never watched.)
+		local spell = pl.on and not pl.onPress and pl.spell
 		if spell then
 			wantChecks[spell] = true
 			if ns.RangeLooksNeedSteps and ns.RangeLooksNeedSteps(place) then
@@ -1158,7 +1340,7 @@ local function WhenShows(pl, when, special, foe, out, why, reaches, steps, now)
 	elseif when == "in" then
 		show = foe and reaches == true or false
 		want = show and 1 or 0
-	else -- (arrive, leave)
+	else -- (arrive, leave; pressout, pressin: their hold set by the press, OnPress below)
 		show = foe and now < pl.heldUntil or false
 		want = show and 1 or 0
 	end
@@ -1167,21 +1349,36 @@ end
 ns.RangeWhenShows = WhenShows
 ns.RANGE_ARRIVE_HOLD = ARRIVE_HOLD
 
+local PRESS_STEPS = 3
 -- One place's answer: its spell asked (once a check, Reach), its When applied.
 -- Gives whether it changed, and whether its mark (Under you's) did.
 local function CheckPlace(place, whyNot, foe, now)
 	local pl = places[place]
 	local on = PlaceOn(place) or (place == "You" and editing)
 	local out, why, spell, reaches = false, "place off", nil, nil
-	if on then out, why, spell, reaches = Evaluate(whyNot, place) end
+	local when = on and WhenOf(place) or "out"
+	-- (On a press: no spell of its own asked here, only whether a press's hold
+	-- is still on. The Test and Edit Mode: as any other place.)
+	local onPress = on and PRESS_WHEN[when] and now >= demoUntil and not (editing and place == "You") or false
+	pl.onPress = onPress
+	if onPress then
+		why = not ns.RangeHintOn() and "off" or whyNot or now < pl.heldUntil and "pressed" or "waiting for a press"
+		spell = why == "pressed" and pl.pressed or nil
+	elseif on then
+		out, why, spell, reaches = Evaluate(whyNot, place)
+	end
 	if editing and place == "You" then out, why = true, "edit mode" end
 	local steps, stepsMax = 0, 0
-	if on then steps, stepsMax = Steps(spell, reaches, place) end
-	local when = on and WhenOf(place) or "out"
+	if on and not onPress then steps, stepsMax = Steps(spell, reaches, place) end
 	local special = why == "test" or why == "edit mode"
 	-- (Its When: WhenShows, above. A hold just started: asked again as it ends.)
 	local show, want, held = WhenShows(pl, when, special, foe, out, why, reaches, steps, now)
 	if held then C_Timer.After(ARRIVE_HOLD + 0.02, HoldOver) end
+	-- (A press: the whole look, not one step of it. Too far: as three steps out in the Test.)
+	if onPress and show then
+		if when == "pressout" then want = PRESS_STEPS end
+		stepsMax = want
+	end
 	local changed = show ~= pl.show or spell ~= pl.spell or why ~= pl.why
 	local moved = changed or on ~= pl.on or reaches ~= pl.reaches or steps ~= pl.steps
 		or stepsMax ~= pl.stepsMax or want ~= pl.want
@@ -1199,8 +1396,10 @@ local function Check()
 	local foe = whyNot == nil and ns.RangeHintOn()
 	local now = GetTime()
 	local changed, moved = false, foe ~= state.foe
+	local presses = false
 	for _, place in ipairs(RANGED) do
 		local placeChanged, placeMoved = CheckPlace(place, whyNot, foe, now)
+		if places[place].onPress then presses = true end
 		if placeMoved then moved = true end
 		if placeChanged and place == "You" then changed = true end
 		if placeChanged then
@@ -1213,6 +1412,7 @@ local function Check()
 	local you = places.You
 	state.out, state.why, state.spell, state.reaches = you.show, you.why, you.spell, you.reaches
 	state.steps, state.stepsMax, state.foe = you.steps, you.stepsMax, foe
+	if presses ~= pressHeard then HearPresses(presses) end
 	return changed, moved
 end
 
@@ -1307,7 +1507,8 @@ end
 local function Usable()
 	for _, place in ipairs(RANGED) do
 		local why = places[place].why
-		if why == "out of range" or why == "in range" or why == "too close" then return true end
+		-- (A press's hold: its target's death and its Show in row, watched till it ends.)
+		if why == "out of range" or why == "in range" or why == "too close" or why == "pressed" then return true end
 	end
 	return false
 end
@@ -1315,7 +1516,7 @@ end
 local function NeedsPoll()
 	for _, place in ipairs(RANGED) do
 		local pl = places[place]
-		if pl.on and pl.spell and LeastRange(pl.spell) > 0 then return true end
+		if pl.on and not pl.onPress and pl.spell and LeastRange(pl.spell) > 0 then return true end
 	end
 	return false
 end
@@ -1397,6 +1598,88 @@ local function CheckSoon()
 end
 -- (A coming-in or going-out hold ran out: asked again, so its place goes.)
 HoldOver = CheckSoon
+
+-- ---------------------------------------------------------------------------
+-- Press out and Press in: the game's own cast events, heard only while a
+-- place in use is set to one. UNIT_SPELLCAST_FAILED names the spell of a
+-- press that failed, out of range among the reasons (saved logs 2026-12-01,
+-- Forever, in fights: Rake and Fireball, "Out of range."); UNIT_SPELLCAST_SENT
+-- one that went out. The range is asked at that moment, of the spell pressed,
+-- so a press that failed for its cooldown or its cost, in range, shows nothing.
+-- Cost: per press, a lookup a place on a press and one range question at most;
+-- no table, no closure. Pressed again while it's up: held longer, not begun again.
+-- ---------------------------------------------------------------------------
+local pressTimer = false -- (one timer waiting, however many presses)
+local function PressOver()
+	pressTimer = false
+	local left = 0
+	local now = GetTime()
+	for _, place in ipairs(RANGED) do
+		local pl = places[place]
+		if pl.onPress then left = math.max(left, pl.heldUntil - now) end
+	end
+	if left > 0 then
+		pressTimer = true
+		C_Timer.After(left + 0.02, PressOver)
+		return
+	end
+	CheckSoon()
+end
+local function OnPress(event, id)
+	if type(id) ~= "number" or not Plain(id) then return end -- (a secret spell: no range to ask)
+	local went = event == "UNIT_SPELLCAST_SENT"
+	local when = went and "pressin" or "pressout"
+	local now = GetTime()
+	local asked, held = false, false
+	for _, place in ipairs(RANGED) do
+		local pl = places[place]
+		if pl.onPress and WhenOf(place) == when and PressCounts(place, id) then
+			if not asked then
+				asked = true
+				if not ns.RangeHintOn() or TargetWhyNot() then return end
+				local reaches = AskReach(id)
+				stats.presses = stats.presses + 1
+				-- (Failed for being too close, Charge: not too far.)
+				if reaches ~= went or (not went and TooClose(id)) then return end
+			end
+			pl.pressed, pl.heldUntil = id, now + ARRIVE_HOLD
+			held = true
+		end
+	end
+	if not held then return end
+	if not pressTimer then
+		pressTimer = true
+		C_Timer.After(ARRIVE_HOLD + 0.02, PressOver)
+	end
+	-- (Now, not on the next frame: it answers your key.)
+	if Settling() then
+		checkIn = 0
+		return
+	end
+	Answered(Check())
+	Watching()
+end
+-- A new target: an older press was at the last one.
+local function DropPresses()
+	for _, place in ipairs(RANGED) do
+		local pl = places[place]
+		if pl.onPress then pl.heldUntil = 0 end
+	end
+end
+local pressEvents = CreateFrame("Frame")
+pressEvents:SetScript("OnEvent", function(_, event, _, _, b, c)
+	-- (FAILED: unit, cast, spell. SENT: unit, who it's at, cast, spell.)
+	OnPress(event, event == "UNIT_SPELLCAST_SENT" and c or b)
+end)
+function HearPresses(on)
+	pressHeard = on
+	if on then
+		pressEvents:RegisterUnitEvent("UNIT_SPELLCAST_FAILED", "player")
+		pressEvents:RegisterUnitEvent("UNIT_SPELLCAST_SENT", "player")
+	else
+		pressEvents:UnregisterAllEvents()
+	end
+end
 unitEvents:SetScript("OnEvent", function(_, event)
 	stats.unitEvents = stats.unitEvents + 1
 	if event == "UNIT_HEALTH" then
@@ -1440,7 +1723,9 @@ function Wake()
 			local pl = places[place]
 			pl.on, pl.show, pl.want, pl.why, pl.spell, pl.reaches = false, false, 0, "off", nil, nil
 			pl.steps, pl.stepsMax, pl.wasIn, pl.heldUntil = 0, 0, nil, 0
+			pl.onPress = false
 		end
+		if pressHeard then HearPresses(false) end
 		SetMarkAlpha(0)
 		Listen(false)
 		Watching()
@@ -1452,6 +1737,8 @@ function Wake()
 		scanned = false -- (the bars may have changed while it slept)
 		wipe(nameOf)
 		wipe(leastOf)
+		wipe(attackKind)
+		wipe(pickSets)
 		Listen(true)
 	end
 	Place()
@@ -1501,6 +1788,8 @@ events:SetScript("OnEvent", function(_, event, id)
 		if event == "SPELLS_CHANGED" then
 			wipe(nameOf)
 			wipe(leastOf)
+			wipe(attackKind)
+			wipe(pickSets)
 		end
 		-- (Auto's spell may be another now: asked again, once for a burst.)
 		if eventMode and UnitExists("target") then CheckSoon() end
@@ -1521,6 +1810,7 @@ events:SetScript("OnEvent", function(_, event, id)
 		return
 	end
 	if event == "PLAYER_ENTERING_WORLD" then scanned = false end
+	if event == "PLAYER_TARGET_CHANGED" and pressHeard then DropPresses() end
 	Wake()
 end)
 
@@ -1619,6 +1909,9 @@ ns.RangeHint = {
 	-- (Each place's answer, read only: state.places, the looks read it each frame.)
 	Places = function() return places end,
 	ARRIVE_HOLD = ARRIVE_HOLD,
+	-- (The press events heard now, and a press stood in for them.)
+	PressHeard = function() return pressHeard end,
+	Press = function(event, id) OnPress(event, id) end,
 	motionFrame = motion, -- (event mode's per-frame motion: its OnUpdate runs while shown)
 	-- (The perf test: checks, safety catches, watch ticks, events, motion frames.)
 	stats = stats,

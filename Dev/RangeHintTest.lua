@@ -2089,7 +2089,7 @@ ns.TestKit.Define({
 								blank[#blank + 1] = "When " .. b.whenValue .. " no words"
 							end
 						end
-						local want = part == "when" and (place == "Click" and 3 or 4) or part == "look" and #(picker.tileItems or {}) or 2
+						local want = part == "when" and (place == "Click" and 3 or 6) or part == "look" and #(picker.tileItems or {}) or 2
 						-- (Above the page's scroll view's bottom: Click's popup sat over
 						-- the window's Close button, q825a's shot.)
 						local view = ns.SettingsPageCanvas and ns.SettingsPageCanvas("Range Vision")
@@ -3632,6 +3632,278 @@ ns.TestKit.Define({
 				ring:GetAlpha(), red or 0, green or 0))
 			r:Shot("a click in range: its ring and line")
 			r:Sleep(2)
+		end },
+		-- Press out and Press in (the user, 2026-12-12: "a press of that spell"):
+		-- its two popups on the real page, then one action, an attack pressed too
+		-- far away and kept pressed running up till it goes off. Logged: each
+		-- press's event, its range answer, the time from the key, in a fight or
+		-- not. Offline: Tools/offline/rangepress.lua.
+		{ key = "press", title = "Press out and Press in: an attack pressed too far, then going off",
+			needs = "an enemy you can attack and run up to, and an attack of yours with its key on your bars",
+			proven = "q41fd 2026-12-12: 6/6; a press too far heard 1 ms after the key, out of a fight too, one going off 58 to 153 ms after; SENT only in range (its nameplates were off and its When popup ran past the window: pressfix)",
+			run = function(r)
+			local RH, RL = ns.RangeHint, ns.RangeLooks
+			if not (RH and RH.PressHeard and RL and ns.RANGE_PRESS_WHEN and ns.OpenOptions) then
+				return r:Skip("Press out not loaded (Visions left out)")
+			end
+			local _, class = UnitClass("player")
+			r:Set("handleRangeHint", true)
+			RowsAsNew(r, "auto")
+			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
+			r:Set("rangeLookClickRing", false)
+			r:Set("rangeLookSelfHighlight", false)
+			r:Set("rangeLookPlate", "brackets")
+			r:Set("rangeLookYou", "march")
+			for _, place in ipairs({ "Plate", "You" }) do r:Set("rangePlacePress" .. place .. class, "any") end
+			ns.RangeLooksRefresh()
+			ns.RangeHintRefresh()
+			r:Verdict(not RH.PressHeard(), "no row on a press: the cast events aren't heard")
+			-- The page: Nameplate's When picked by its button, its attack list.
+			pcall(ns.OpenOptions, "Range Vision")
+			r:Sleep(0.8)
+			local panel = _G.SettingsPanel or UIParent
+			if ns.rangeVisionPickTab then ns.rangeVisionPickTab(1) end
+			if ns.RefreshOptions then ns.RefreshOptions() end
+			r:Sleep(0.3)
+			local row = ns.rangePlaceRows and ns.rangePlaceRows.Plate
+			if not (row and row.when and row.range) then return r:Fail("Nameplate's row: missing") end
+			local function Look(part, list)
+				local pop, hits, spill = ns.rangePlacePopup, {}, {}
+				for _, b in ipairs(list) do
+					if b:IsVisible() then
+						for _, hit in ipairs(r:Overlaps(b, pop)) do hits[#hits + 1] = tostring(b:GetText()) .. " over " .. hit end
+						local tag = b.tag
+						if tag and (tag:GetText() or "") ~= "" and (tag:GetStringWidth() or 0) > b:GetWidth() - 2 then
+							spill[#spill + 1] = tag:GetText()
+						end
+						if not ns.noRealLayout and b:GetRight() and pop:GetRight() and b:GetRight() > pop:GetRight() - 4 then spill[#spill + 1] = "past the right edge" end
+					end
+				end
+				r:Verdict(pop ~= nil and pop:IsShown() and #list > 0 and #hits == 0 and #spill == 0,
+					("%s popup: %d buttons, clear (over: %s; past: %s)"):format(part, #list, #hits > 0 and table.concat(hits, ", ") or "none",
+					#spill > 0 and table.concat(spill, ", ") or "none"))
+				r:Shot("Nameplate's " .. part .. " popup", { behind = panel })
+			end
+			ScrollTo(row.when)
+			row.when:Click()
+			r:Sleep(0.3)
+			local pills = ns.rangePlaceWhens.Plate or {}
+			Look("When", pills)
+			for _, pill in ipairs(pills) do if pill.whenValue == "pressout" then pill:Click() end end
+			r:Sleep(0.3)
+			r:Verdict(ns.db.rangePlaceWhenPlate == "pressout" and not ns.rangePlacePopup:IsShown() and RH.PressHeard(),
+				("Press out clicked: picked (%s), closed, the cast events heard (%s)"):format(tostring(ns.db.rangePlaceWhenPlate),
+				tostring(RH.PressHeard())))
+			row.range:Click()
+			r:Sleep(0.3)
+			local press = ns.rangePlacePresses and ns.rangePlacePresses.Plate
+			local list, said = {}, {}
+			for _, b in ipairs(press and press.buttons or {}) do
+				if b:IsShown() then
+					list[#list + 1] = b
+					said[#said + 1] = ("%s [%s]"):format(b.entry.name, b.tag:GetText() or "")
+				end
+			end
+			r:Log("attacks listed, with their keys: " .. table.concat(said, ", "))
+			for _, b in ipairs(press and press.groups or {}) do list[#list + 1] = b end
+			Look("Range", list)
+			ns.rangePlaceClose()
+			ScrollTo(nil)
+			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then pcall(HideUIPanel, _G.SettingsPanel) end
+			r:Set("rangePlaceWhenYou", "pressin")
+			ns.RangeHintRefresh()
+			r:Sleep(0.3)
+			-- The presses: each event as it comes, beside what the rows did.
+			local out, went, pressedAt, lines = nil, nil, nil, 0
+			local watcher = CreateFrame("Frame")
+			if not InCombatLockdown() then -- (propagation can't be set in a fight: no key times then)
+				watcher:EnableKeyboard(true)
+				watcher:SetPropagateKeyboardInput(true) -- (every key still goes to the game)
+				watcher:SetScript("OnKeyDown", function() pressedAt = debugprofilestop() end)
+			end
+			watcher:RegisterEvent("GLOBAL_MOUSE_DOWN")
+			watcher:RegisterUnitEvent("UNIT_SPELLCAST_FAILED", "player")
+			watcher:RegisterUnitEvent("UNIT_SPELLCAST_SENT", "player")
+			watcher:SetScript("OnEvent", function(_, event, _, _, b, c)
+				if event == "GLOBAL_MOUSE_DOWN" then pressedAt = debugprofilestop() return end
+				local sent = event == "UNIT_SPELLCAST_SENT"
+				local id = b
+				if sent then id = c end
+				local took = pressedAt and debugprofilestop() - pressedAt
+				local fight = InCombatLockdown()
+				if issecretvalue and issecretvalue(id) then
+					if lines < 40 then lines = lines + 1 r:Log(event .. ": a secret spell, in a fight " .. tostring(fight)) end
+					return
+				end
+				local reach = C_Spell.IsSpellInRange(id, "target")
+				if issecretvalue and issecretvalue(reach) then reach = "secret" end
+				local counts = ns.RangePressCounts("Plate", id)
+				-- (A tenth of a second later: our own frame may hear it after this
+				-- one, and just after a setting changed it answers on its next frame.)
+				C_Timer.After(0.1, function()
+					local places = RH.Places()
+					if lines < 40 then
+						lines = lines + 1
+						r:Log(("%s %s (%s): in range %s, an attack %s, %s ms after the key, in a fight %s; Nameplate %s, Under you %s"):format(
+							event, tostring(C_Spell.GetSpellName(id)), tostring(id), tostring(reach), tostring(counts),
+							took and ("%.0f"):format(took) or "?", tostring(fight), tostring(places.Plate.show), tostring(places.You.show)))
+					end
+					if not sent and reach == false and counts then out = out or { id = id, show = places.Plate.show, took = took } end
+					if sent and reach == true and counts then went = went or { id = id, show = places.You.show, took = took } end
+				end)
+			end)
+			local ask = "Target an enemy too far away and press an attack, then keep pressing it as you run up, until it goes off"
+			r:WaitFor(ask, { check = function() return out or went end })
+			if out then
+				r:Shot("an attack pressed too far away: the brackets on its nameplate", { before = 0.3 })
+			end
+			if not (out and went) then r:WaitFor(ask, { check = function() return went end }) end
+			r:Shot("an attack that went off: the march under you", { before = 0.3 })
+			r:Sleep(6) -- (the fight goes on: the presses in it, logged)
+			watcher:UnregisterAllEvents()
+			watcher:SetScript("OnEvent", nil)
+			watcher:Hide()
+			r:Verdict(out ~= nil and out.show == true, ("too far: the game told of the press, Nameplate's look up within 0.1 s of it (%s, heard %s ms after the key)")
+				:format(out and tostring(C_Spell.GetSpellName(out.id)) or "no such press heard", out and out.took and ("%.0f"):format(out.took) or "?"))
+			r:Verdict(went ~= nil and went.show == true, ("going off: Under you's look up within 0.1 s of it (%s, heard %s ms after the key)")
+				:format(went and tostring(C_Spell.GetSpellName(went.id)) or "none", went and went.took and ("%.0f"):format(went.took) or "?"))
+			r:Sleep(RH.ARRIVE_HOLD + 0.5)
+			r:Log(("range questions for presses: %s"):format(tostring(RH.stats.presses)))
+		end },
+		-- The attack list in every form (qdd10: the game gives a macro button's
+		-- spell in the form you're in only): the button's macro found by its name,
+		-- all its attacks listed. And the plate setup put back, CineMode on before.
+		{ key = "pressmacros", title = "Press out's list: a macro's attacks for every form",
+			proven = "q11e9 2026-12-12: 2/2, a druid's 17 macro buttons, 22 attacks listed in 1.9 ms, none missing; plate setup back exactly",
+			handsOff = true, run = function(r)
+			if not ns.RangePressChoices then return r:Skip("Press out not loaded (Visions left out)") end
+			r:PlateSetup("crowd")
+			local said, listed = {}, {}
+			local before = debugprofilestop()
+			local list = ns.RangePressChoices("Plate")
+			local took = debugprofilestop() - before
+			for _, entry in ipairs(list) do
+				listed[entry.name] = true
+				said[#said + 1] = entry.name
+			end
+			r:Log(("%d attacks listed in %.1f ms: %s"):format(#list, took, table.concat(said, ", ")))
+			-- (Each attack named in the macro on a button, read here on its own.)
+			local missed, macros = {}, 0
+			for slot = 1, 180 do
+				local kind, id, sub = GetActionInfo(slot)
+				if kind == "macro" then
+					local label = GetActionText(slot)
+					local shown = sub == "spell" and C_Spell.GetSpellName(id)
+					for i = 1, 138 do
+						local name, _, body = GetMacroInfo(i)
+						if body and (shown and name == label and body:find(shown, 1, true) or not shown and i == id) then
+							macros = macros + 1
+							r:Log(("slot %d (%s): macro %d, %s"):format(slot, tostring(shown or id), i, (body:gsub("[\r\n]+", " | "))))
+							for line in body:gmatch("[^\r\n]+") do
+								for part in (line:match("^/cast%s+(.+)$") or ""):gsub("%b[]", ""):gmatch("[^;]+") do
+									local word = part:gsub("^%s*!?", ""):gsub("%s+$", "")
+									local info = C_Spell.GetSpellInfo(word)
+									if info and C_Spell.IsSpellHarmful(info.spellID) and not listed[info.name] then missed[#missed + 1] = info.name end
+								end
+							end
+						end
+					end
+				end
+			end
+			r:Verdict(macros > 0 and #missed == 0, ("%d macro buttons: every attack in them listed (missing: %s)"):format(macros,
+				#missed > 0 and table.concat(missed, ", ") or "none"))
+			r:PlateSetupEnd()
+		end },
+		-- What q41fd's shots showed: Nameplate's When popup past the window's
+		-- right edge, a druid's macro attacks (Claw, Rake) not listed, and no
+		-- nameplate up for the brackets (its setting was off).
+		{ key = "pressfix", title = "Press out: popups inside the window, macros' attacks, the brackets on a nameplate",
+			needs = "an enemy you can attack, in sight but too far for one of your attacks (20 to 40 yards)",
+			proven = "qdd10 2026-12-12: popups 4 px inside the window, Claw [1] and Rake [2] listed, the brackets on a Murloc's nameplate (its one fail the kit's plate snapshot, taken before CineMode let go)",
+			run = function(r)
+			local RH, RL = ns.RangeHint, ns.RangeLooks
+			if not (RH and RH.PressHeard and RL and ns.RANGE_PRESS_WHEN and ns.OpenOptions) then
+				return r:Skip("Press out not loaded (Visions left out)")
+			end
+			local _, class = UnitClass("player")
+			r:PlateSetup("crowd") -- (enemy nameplates on, put back after)
+			r:Set("handleRangeHint", true)
+			RowsAsNew(r, "auto")
+			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
+			r:Set("rangeLookClickRing", false)
+			r:Set("rangeLookSelfHighlight", false)
+			r:Set("rangeLookPlate", "brackets")
+			r:Set("rangePlaceWhenPlate", "pressout")
+			r:Set("rangePlacePressPlate" .. class, "any")
+			ns.RangeLooksRefresh()
+			ns.RangeHintRefresh()
+			-- (What the game answers for each macro button, for the list.)
+			local macros = 0
+			for slot = 1, 180 do
+				local kind, id, sub = GetActionInfo(slot)
+				if kind == "macro" and macros < 12 then
+					macros = macros + 1
+					r:Log(("macro in slot %d: GetActionInfo %s, %s; GetMacroSpell %s"):format(slot, tostring(id), tostring(sub),
+						tostring(GetMacroSpell and GetMacroSpell(id))))
+				end
+			end
+			pcall(ns.OpenOptions, "Range Vision")
+			r:Sleep(0.8)
+			local panel = _G.SettingsPanel or UIParent
+			if ns.rangeVisionPickTab then ns.rangeVisionPickTab(1) end
+			if ns.RefreshOptions then ns.RefreshOptions() end
+			r:Sleep(0.3)
+			local row = ns.rangePlaceRows and ns.rangePlaceRows.Plate
+			if not (row and row.when and row.range) then return r:Fail("Nameplate's row: missing") end
+			ScrollTo(row.when)
+			for _, part in ipairs({ "when", "range" }) do
+				row[part]:Click()
+				r:Sleep(0.3)
+				local pop = ns.rangePlacePopup
+				local edge, window = pop:GetRight(), panel:GetRight()
+				edge, window = edge and edge * pop:GetEffectiveScale(), window and window * panel:GetEffectiveScale()
+				r:Verdict(pop:IsShown() and (ns.noRealLayout or (edge and window and edge <= window)),
+					("Nameplate's %s popup: inside the window's right edge (%s, the window's %s, the screen's %s)"):format(part,
+					tostring(edge), tostring(window), tostring(UIParent:GetRight() and UIParent:GetRight() * UIParent:GetEffectiveScale())))
+				r:Shot("Nameplate's " .. part .. " popup", { behind = panel })
+			end
+			local press, said = ns.rangePlacePresses and ns.rangePlacePresses.Plate, {}
+			local listed = {}
+			for _, b in ipairs(press and press.buttons or {}) do
+				if b:IsShown() then
+					listed[b.entry.name] = true
+					said[#said + 1] = ("%s [%s]"):format(b.entry.name, b.tag:GetText() or "")
+				end
+			end
+			r:Log("attacks listed, with their keys: " .. table.concat(said, ", "))
+			ns.rangePlaceClose()
+			ScrollTo(nil)
+			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then pcall(HideUIPanel, _G.SettingsPanel) end
+			r:Sleep(0.3)
+			local pressed
+			local watcher = CreateFrame("Frame")
+			watcher:RegisterUnitEvent("UNIT_SPELLCAST_FAILED", "player")
+			watcher:SetScript("OnEvent", function(_, _, _, _, id)
+				if pressed or issecretvalue and issecretvalue(id) then return end
+				local name, plate = C_Spell.GetSpellName(id), C_NamePlate.GetNamePlateForUnit("target")
+				local reach = C_Spell.IsSpellInRange(id, "target")
+				r:Log(("pressed %s (%s): in range %s, its nameplate up %s"):format(tostring(name), tostring(id), tostring(reach),
+					tostring(plate ~= nil)))
+				if reach == false and plate and ns.RangePressCounts("Plate", id) then pressed = name end
+			end)
+			r:WaitFor("Target an enemy whose nameplate you see, too far for one of your attacks, and press that attack", {
+				check = function() return pressed end })
+			r:Sleep(0.1)
+			local shown, seen = RL.State().plateShown, RL.frames.corners[1]:IsVisible()
+			r:Shot("the brackets on its nameplate", { before = 0.2 })
+			watcher:UnregisterAllEvents()
+			r:Verdict(shown and seen and true or false, ("%s too far: the brackets on its nameplate (%s, visible %s)"):format(
+				tostring(pressed), tostring(shown), tostring(seen)))
+			r:Verdict(listed[pressed] == true, ("%s, the attack you pressed, is in the list"):format(tostring(pressed)))
+			if InCombatLockdown() then
+				r:WaitFor("Hands off: waiting for the fight to end", { handsOff = true, check = function() return not InCombatLockdown() end })
+			end
+			r:PlateSetupEnd()
 		end },
 		-- The line at one speed, near or far (the user, 2026-12-12: "faster if they
 		-- are far away and slow if they are close ... should be one constant fast

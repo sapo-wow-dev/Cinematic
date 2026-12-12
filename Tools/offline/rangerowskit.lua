@@ -314,6 +314,80 @@ do
 		and Has(log, "DONE: 2 pass, 0 fail") ~= nil and Has(log, "Lua error") == nil,
 		tostring(Has(log, "verdict FAIL") or Has(log, "DONE: ") or "never done"))
 end
+-- The press step (2026-12-12): its popups, then a press too far and one that went off.
+do
+	local answer = false
+	C_Spell.IsSpellInRange = function() return answer end
+	GetBindingKey = function(command) return command == "ACTIONBUTTON1" and "2" or nil end
+	GetBindingText = function(key) return key end
+	wow.Fire("ACTIONBAR_SLOT_CHANGED")
+	ns.TestKitRun("rangehint press")
+	-- (The page's buttons, made on their popup's first open, given the game's Click.)
+	for _ = 1, 600 do
+		Advance(0.1)
+		for _, pill in ipairs(ns.rangePlaceWhens and ns.rangePlaceWhens.Plate or {}) do pill.Click = RealClick end
+		if Has(CinematicDB.rangeHintTestLog, "asked: Target an enemy too far") then break end
+	end
+	Advance(1)
+	tick = 0.02 -- (frames as in game: the step reads 0.1 s after a press)
+	wow.Fire("UNIT_SPELLCAST_FAILED", "player", "cast", 133)
+	Advance(4)
+	answer = true
+	wow.Fire("UNIT_SPELLCAST_FAILED", "player", "cast", 2136) -- (its cooldown: nothing)
+	Advance(1)
+	wow.Fire("UNIT_SPELLCAST_SENT", "player", "Mob", "cast", 133)
+	Advance(25)
+	tick = 0.1
+	log = CinematicDB.rangeHintTestLog
+	local bad = {}
+	for _, line in ipairs(log or {}) do if line:find("verdict FAIL") then bad[#bad + 1] = line:match("verdict FAIL (.*)$") end end
+	Check("press: DONE, every verdict", Has(log, "DONE: ") ~= nil and Has(log, "Lua error") == nil and #bad == 0
+		and Has(log, "UNIT_SPELLCAST_FAILED Fireball") ~= nil and Has(log, "UNIT_SPELLCAST_SENT Fireball") ~= nil,
+		#bad > 0 and table.concat(bad, " | ") or Has(log, "Lua error") or Has(log, "DONE: ") or (log and log[#log]))
+	if os.getenv("KIT_LOG") then for _, line in ipairs(log or {}) do print("  log: " .. line) end end
+end
+-- The pressfix step: one press too far, its nameplate up.
+do
+	local plateFor = C_NamePlate.GetNamePlateForUnit
+	local plate = CreateFrame("Frame")
+	plate.UnitFrame = CreateFrame("Frame", nil, plate)
+	plate.UnitFrame.healthBar = CreateFrame("Frame", nil, plate.UnitFrame)
+	C_NamePlate.GetNamePlateForUnit = function(unit) return unit == "target" and plate or nil end
+	C_Spell.IsSpellInRange = function() return false end
+	ns.TestKitRun("rangehint pressfix")
+	for _ = 1, 400 do
+		Advance(0.1)
+		if Has(CinematicDB.rangeHintTestLog, "asked: Target an enemy whose") then break end
+	end
+	Advance(1)
+	tick = 0.02
+	wow.Fire("UNIT_SPELLCAST_FAILED", "player", "cast", 133)
+	Advance(15)
+	tick = 0.1
+	log = CinematicDB.rangeHintTestLog
+	local bad = {}
+	for _, line in ipairs(log or {}) do if line:find("verdict FAIL") then bad[#bad + 1] = line:match("verdict FAIL (.*)$") end end
+	Check("pressfix: DONE, every verdict", Has(log, "DONE: ") ~= nil and Has(log, "Lua error") == nil and #bad == 0,
+		#bad > 0 and table.concat(bad, " | ") or Has(log, "Lua error") or Has(log, "DONE: ") or (log and log[#log]))
+	C_NamePlate.GetNamePlateForUnit = plateFor
+end
+-- The pressmacros step, hands off: one macro button, two forms' attacks in it.
+do
+	local info, action, spellInfo = GetMacroInfo, GetActionInfo, C_Spell.GetSpellInfo
+	GetMacroInfo = function(i) if i == 121 then return " ", 1, "/cast [stance:3, harm] Heroic Strike; [harm] Fireball" end end
+	GetActionText = function() return " " end
+	GetActionInfo = function(slot) if slot == 9 then return "macro", 78, "spell" end return action(slot) end
+	C_Spell.GetSpellInfo = function(id)
+		if type(id) ~= "string" then return spellInfo(id) end
+		for spell, each in pairs(SPELLS) do if each.name == id then return { name = id, spellID = spell } end end
+	end
+	ns.TestKitRun("rangehint pressmacros")
+	Advance(20)
+	log = CinematicDB.rangeHintTestLog
+	Check("pressmacros: DONE, every verdict", Has(log, "DONE: 2 pass, 0 fail") ~= nil and Has(log, "Lua error") == nil,
+		Has(log, "Lua error") or Has(log, "verdict FAIL") or Has(log, "DONE: ") or (log and log[#log]))
+	GetMacroInfo, GetActionInfo, C_Spell.GetSpellInfo = info, action, spellInfo
+end
 -- The clickspeed step (2026-12-12): its flights measured, then its one question.
 -- (Its own watcher frame runs too, at 100 frames a second: a near flight's 28 ms.)
 do

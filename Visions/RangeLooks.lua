@@ -3294,7 +3294,9 @@ function ns.MakeRangeVisionPreview(parent, get)
 		vignette = L["Vignette"], letterbox = L["Letterbox squeeze"], breathe = L["Camera breathes"],
 		lean = L["Camera leans"], ring = L["Ring"], tracer = L["Tracer"], bolt = L["Bolt"], lightning = L["Lightning"] }
 	local WHEN_SAY = { out = L["while out of range"], ["in"] = L["while in range"],
-		arrive = L["for a moment as you come into range"], leave = L["for a moment as you go out of range"] }
+		arrive = L["for a moment as you come into range"], leave = L["for a moment as you go out of range"],
+		pressout = L["for a moment when you press an attack and it's too far for it"],
+		pressin = L["for a moment when you press an attack and it goes off"] }
 	local CLICK_SAY = { any = L["at every click"], out = L["when it's out of range"], ["in"] = L["when it's in range"] }
 	local STATUS = { [0] = L["In range"], L["1 step out"], L["2 steps out"], L["3 steps out"] }
 	local FRIEND_STATUS, OFF_STATUS = L["A friend targeted: nothing shows"], L["Range Vision is off"]
@@ -3510,6 +3512,11 @@ function ns.MakeRangeVisionPreview(parent, get)
 		local when = inUse and (p.set[WHEN_KEY[place]] or "out") or "out"
 		pl.show, pl.want = ns.RangeWhenShows(pl, when, false, foe, out, why, reaches, s, clock)
 		pl.reaches = reaches
+		-- (On a press, as CheckPlace: no answer of its own, the whole look.)
+		if ns.RANGE_PRESS_WHEN[when] then
+			pl.reaches = nil
+			if pl.show and when == "pressout" then pl.want = 3 end
+		end
 	end
 
 	-- The looks fed and drawn as Draw does: eased, coming in, the draws.
@@ -3568,6 +3575,16 @@ function ns.MakeRangeVisionPreview(parent, get)
 		if dt > 0 and foe then
 			if t >= CLICK_AT and t < CLICK_IN_AT and (before < CLICK_AT or t < before) then due = 1
 			elseif t >= CLICK_IN_AT and before < CLICK_IN_AT then due = 2 end
+		end
+		-- (An attack pressed at the same two moments: too far, then going off.)
+		if due then
+			for i = 1, #RANGED_PLACES do
+				local place = RANGED_PLACES[i]
+				if placeOn[place] and p.set[WHEN_KEY[place]] == (due == 2 and "pressin" or "pressout") then
+					whenOf[place].heldUntil = clock + ns.RANGE_ARRIVE_HOLD
+					Answer(place)
+				end
+			end
 		end
 		if due and (lit.rangeLookClickLine or lit.rangeLookClickRing)
 			and ns.RangeClickPlays(p.set.rangePlaceWhenClick, due == 2) then

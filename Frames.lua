@@ -12310,6 +12310,7 @@ do
 		{ 157, "MULTIACTIONBAR6BUTTON" }, { 169, "MULTIACTIONBAR7BUTTON" },
 	}
 	local keyOf = {} -- spell ID -> its key text
+	local keyOfSlot = {} -- action slot (a spell's or a macro's) -> its key text
 	local labels = setmetatable({}, { __mode = "k" }) -- icon -> its key's font string
 	local dirty = true
 	local watcher = ns.TimedFrame("Frames.lua")
@@ -12328,6 +12329,7 @@ do
 	local function Rebuild()
 		dirty = false
 		wipe(keyOf)
+		wipe(keyOfSlot)
 		local offset = Number(GetBonusBarOffset)
 		for _, bar in ipairs(SLOT_BARS) do
 			local first, command = bar[1], bar[2]
@@ -12343,6 +12345,7 @@ do
 					end
 					if type(id) == "number" then
 						local text = GetBindingText and GetBindingText(key, true) or key
+						keyOfSlot[first + i - 1] = text
 						-- (The icon may show the spell's base or what it's
 						-- turned into now.)
 						Store(id, text)
@@ -12352,6 +12355,13 @@ do
 				end
 			end
 		end
+	end
+
+	-- Every spell's key and every slot's, read now (Range Vision's attack list,
+	-- as it opens; by slot for the spells inside a macro).
+	function ns.ReadSpellKeys()
+		Rebuild()
+		return keyOf, keyOfSlot
 	end
 
 	local function Label(icon)

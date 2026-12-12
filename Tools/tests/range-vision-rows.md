@@ -128,3 +128,69 @@ green, 0.43, 0.82, 0.47, before). The saved green is cleared once
 clearing, the new default blue), rangelooks.lua (in range draws the default,
 out of range doesn't), drawn old beside new. No run: q8f62 proved an in range
 click draws in its In range setting; only that setting's number changed.
+
+## Run 10: Press out and Press in (press, Forever)
+
+The user, 2026-12-12: a press of an attack as a When, not rows of their own
+("what about adding keypress as a when event?"), then "Yes, build it" to the
+mockup. Two When choices on every ranged row (not Click's): Press out (an
+attack pressed, the enemy too far for it) and Press in (it goes off), held
+1.5 s; the Range cell then picks which attacks count. The events:
+UNIT_SPELLCAST_FAILED and UNIT_SPELLCAST_SENT, the range asked as you press.
+Offline: rangepress.lua (each reason a press shows nothing, mashing, a new
+target, a death, a secret spell, nothing heard or asked with no row on a press,
+the page), rangerowskit.lua (this step dry-run), Menu Lab (every row's popups,
+14 attacks listed).
+
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| P1 | Out of a fight, does a press too far away fire UNIT_SPELLCAST_FAILED with its spell? (in a fight: yes, saved logs 2026-12-01) | forever | | |
+| P2 | How long after the key is it heard? | forever | | |
+| P3 | Does UNIT_SPELLCAST_SENT come only for a press in range? | forever | | |
+| P4 | The two popups clear, each attack with its key? | forever | | |
+| P5 | Do both looks come up on the real screen? | forever | | |
+
+Retail in fights: not checked (the events can be secret there).
+
+Result q41fd: 6 pass, 0 fail, no errors, all 4 shots opened. P1 yes (Claw,
+Faerie Fire). P2 1 ms for a press too far (one at 32), 58 to 153 ms for one
+going off. P3 yes: all 5 SENT answered in range; in range presses on cooldown
+fired FAILED and showed nothing new. P5: the march under you yes; the brackets
+not seen, nameplates were off (nameplateShowEnemies 0): a test gap, the step
+took the row's own answer for it. P4 no: its When popup ran past the window's
+right edge (Open read the popup's place after the game had pushed it back on
+screen; the step checked its buttons, not the popup), and Claw and Rake weren't
+listed (both inside macros, the list read plain spells only). Both fixed,
+rangepress.lua has each.
+
+### Run 11 (pressfix, Forever)
+
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| P6 | Both popups inside the window, by the screen's edge? | forever | | |
+| P7 | What does GetActionInfo give for a macro, and are its attacks listed with their key? | forever | | |
+| P8 | The brackets on a real nameplate on a press too far? | forever | | |
+
+Result qdd10: 4 pass, 1 fail, no errors, all 3 shots opened. P6 yes, both 4 px
+inside the window (the window was mid-screen; by the screen's edge it's proven
+offline only). P7: GetActionInfo gives a macro button's spell in the form
+you're in now and "spell" (Moonfire 8928 in caster form), GetMacroSpell nil on
+it; Claw [1], Rake [2], Ferocious Bite [3], Shred [R] listed in cat form. P8
+yes, whole, in the look's own bronze. The fail is the kit's: PlateSetup noted
+the settings before CineMode, turned off a moment earlier, let go of its own
+(q41fd's log has that 1 s after). The player's own (enemies 0) was back. Fixed:
+PlateSetup waits 1.5 s first. The list changed with the form: now the button's
+macro is found by its name and that spell, every form's attacks listed.
+
+### Run 12 (pressmacros, Forever, hands off)
+
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| P9 | Every attack in each macro button listed, whatever the form (GetActionText the macro's name)? | forever | | |
+| P10 | The plate setup put back exactly with CineMode on before? | forever | | |
+
+Result q11e9: 2 pass, 0 fail, no errors. P9 yes: 17 macro buttons, 22 attacks
+(Claw with Moonfire, Rake and Pounce with Wrath, Ferocious Bite with Starfire,
+Ravage with Shred), none missing, read in 1.9 ms as the list opens. P10 yes.
+Settled on Forever. Open: retail in fights (the cast events can be secret
+there), and the When popup by the screen's edge (offline only).

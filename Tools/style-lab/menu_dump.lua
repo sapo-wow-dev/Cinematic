@@ -659,12 +659,39 @@ local function RangePopups(entry)
 	local db = ns.GetDB()
 	local clickWas = db.rangeLookClick
 	db.rangeLookClick = "ring"
+	-- (The other rows off as new: a look each, so every row's own popups, the
+	-- lowest's against the page's bottom too, are drawn, 2026-12-12.)
+	local keysWas = {}
+	for key, look in pairs({ rangeLookPlate = "brackets", rangeLookEdge = "vignette", rangeLookCamera = "breathe",
+		rangeLookSelfHighlight = true }) do
+		keysWas[key] = db[key]
+		db[key] = look
+	end
+	-- (And a full bar of attacks, three rows of icons and a long name picked, for the press list.)
+	local choices = ns.RangePressChoices
+	local function ManyChoices()
+		local list = {}
+		for n = 1, 26 do -- (a druid's bars gave 22, run q11e9)
+			list[n] = { id = 100 + n, name = "Mangle (Cat Form) " .. n, kind = n < 9 and "ranged" or "melee", yards = n < 9 and 30 or nil }
+		end
+		return list
+	end
 	if ns.RefreshOptions then pcall(ns.RefreshOptions) end
 	Flush(panel, SETTLE)
 	local wl, wb, ww, wh = F.Rect(panel)
 	for _, place in ipairs(ns.RANGE_PLACES) do
-		for _, part in ipairs({ "look", "range", "when" }) do
-			local ok, pop = pcall(ns.rangePlaceOpen, place, part)
+		-- ("press": the Range cell's list with When on a press, its keys stood in,
+		-- 2026-12-12.)
+		for _, part in ipairs({ "look", "range", "when", place ~= "Click" and "press" or nil }) do
+			local whenKey, readKeys = "rangePlaceWhen" .. place, ns.ReadSpellKeys
+			local whenWas = db[whenKey]
+			if part == "press" then
+				db[whenKey] = "pressout"
+				ns.RangePressChoices = ManyChoices
+				ns.ReadSpellKeys = function() return setmetatable({}, { __index = function() return "s-5" end }) end
+				if ns.RefreshOptions then pcall(ns.RefreshOptions) end
+			end
+			local ok, pop = pcall(ns.rangePlaceOpen, place, part == "press" and "range" or part)
 			Flush(panel, SETTLE)
 			if ok and pop and pop:IsShown() then
 				local findings = {}
@@ -721,9 +748,11 @@ local function RangePopups(entry)
 					findings = findings, window = window, full = window }
 			end
 			pcall(ns.rangePlaceClose)
+			if part == "press" then db[whenKey], ns.ReadSpellKeys, ns.RangePressChoices = whenWas, readKeys, choices end
 		end
 	end
 	db.rangeLookClick = clickWas
+	for _, key in ipairs({ "rangeLookPlate", "rangeLookEdge", "rangeLookCamera", "rangeLookSelfHighlight" }) do db[key] = keysWas[key] end
 	if ns.RefreshOptions then pcall(ns.RefreshOptions) end
 	Flush(panel, SETTLE)
 end

@@ -798,6 +798,10 @@ function Run:PlateSetup(mode)
 	end
 	local undo = CinematicDB[UndoKey(self.def)]
 	if not (undo.extra and undo.extra.plateSetup) then
+		-- (CineMode just turned off by the kit lets go of its own plate settings
+		-- up to a second later: snapped before that, its values were taken for the
+		-- player's and the put-back judged wrong, qdd10.)
+		if self.cineWas or self.cineCutStep then self:Sleep(1.5) end
 		self:Keep("plateSetup", { mode = mode, before = Kit.PlateSnapshot() })
 	end
 	Kit.PlateSetupMode = mode
