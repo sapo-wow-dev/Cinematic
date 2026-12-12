@@ -20460,6 +20460,9 @@ function PageMakers.CreateRangeHintPanel()
 			arrows = { "rangeLookArrowsArt", { { "arrows", L["Arrows"] }, { "pointers", L["Pointers"] } } },
 			beacon = { "rangeLookBeaconArt", { { "ring", L["Ring"] }, { "diamond", L["Diamond"] },
 				{ "arrow", L["Arrow"] }, { "circle", L["Circle"] } } },
+			-- (The ring's animations, 2026-12-12, the user: "could we make those all
+			-- options?": its swatches drawn moving.)
+			portraitring = { "rangeLookFrameRingAnim", ns.RangeRingAnims(), moving = true },
 		}
 		local CHOICE_OF = {}
 		for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do CHOICE_OF[ns.RANGE_PLACE_OF_TAB[c.tab]] = c end
@@ -21498,6 +21501,7 @@ function PageMakers.CreateRangeHintPanel()
 					local art = ARTS[item.look]
 					if art then
 						local strip = CreateFrame("Frame", nil, pane)
+						local SWATCH = art.moving and 46 or SWATCH -- (bigger: a motion can't be made out at 32)
 						strip:SetPoint("TOPLEFT", pane, "TOPLEFT", 0, -gridH - 8)
 						strip:SetSize(width, SWATCH)
 						strip:Hide()
@@ -21510,27 +21514,39 @@ function PageMakers.CreateRangeHintPanel()
 						for n, each in ipairs(art[2]) do
 							local swatch = BoxButton(strip, SWATCH, SWATCH, "GameFontHighlightSmall")
 							swatch:SetPoint("TOPLEFT", strip, "TOPLEFT", (n - 1) * (SWATCH + 4), 0)
-							local spic = swatch:CreateTexture(nil, "ARTWORK")
-							spic.box = 22
-							spic:SetSize(22, 22)
-							spic:SetPoint("CENTER", swatch, "CENTER", 0, 0)
-							if ns.RangeArtPair then ns.RangeArtPair(spic) end
-							swatch.pic = spic
-							SetPic(spic, { look = item.look, art = each[1] }, place)
+							if art.moving and scenes then
+								swatch.scene = ns.MakeRangeLookScene(swatch)
+								swatch.scene:SetPoint("CENTER", swatch, "CENTER", 0, 0)
+							else
+								local spic = swatch:CreateTexture(nil, "ARTWORK")
+								spic.box = 22
+								spic:SetSize(22, 22)
+								spic:SetPoint("CENTER", swatch, "CENTER", 0, 0)
+								if ns.RangeArtPair then ns.RangeArtPair(spic) end
+								swatch.pic = spic
+								SetPic(spic, { look = item.look, art = each[1] }, place)
+							end
 							swatch.value, swatch.artName = item.look .. "|" .. each[1], each[2]
 							swatch:SetScript("OnClick", function(self)
 								LookSet(place, self.value)
 								p:Hide()
 							end)
-							Tooltip(swatch, each[2])
+							Tooltip(swatch, each[3] and each[2] .. "\n" .. each[3] or each[2])
 							Lit(swatch)
 							swatch.Refresh = function(self)
 								self.picked = LookGet(place) == self.value
 								Box(self)
+								if self.scene and strip:IsShown() then self.scene:Draw(item.look, each[1]) end
 								if self.picked then name:SetText(self.artName) end
 							end
 							Own(swatch, AlertsOn)
 							list[n] = swatch
+						end
+						-- (Drawn as they come up: their loops stop while hidden.)
+						if art.moving and scenes then
+							strip:SetScript("OnShow", function()
+								for n, swatch in ipairs(list) do swatch.scene:Draw(item.look, art[2][n][1]) end
+							end)
 						end
 						swatchesOf[item.look] = list
 						strips[item.look] = strip
@@ -21550,7 +21566,7 @@ function PageMakers.CreateRangeHintPanel()
 					for look, strip in pairs(strips) do
 						local on = look == now
 						strip:SetShown(on)
-						if on then h = h + 8 + SWATCH end
+						if on then h = h + 8 + strip:GetHeight() end
 					end
 					if foot then
 						foot:ClearAllPoints()

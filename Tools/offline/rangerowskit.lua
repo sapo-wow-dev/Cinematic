@@ -466,6 +466,34 @@ do
 	Check("targetframe: DONE, every verdict", Has(log, "DONE: ") ~= nil and Has(log, "Lua error") == nil and #bad == 0
 		and Has(log, "hex portrait: the ring in it") ~= nil,
 		#bad > 0 and table.concat(bad, " | ") or Has(log, "Lua error") or Has(log, "DONE: ") or (log and log[#log]))
+	-- (The ring's animations, on groups that say they play; what they move is
+	-- the Range Vision lab's. Textures made from here on only.)
+	local group = M.CreateAnimationGroup
+	M.CreateAnimationGroup = function()
+		local anim = setmetatable({}, { __index = function() return function() end end })
+		return { SetLooping = function() end, CreateAnimation = function() return anim end,
+			Play = function(self) self.on = true end, Stop = function(self) self.on = false end,
+			IsPlaying = function(self) return self.on == true end }
+	end
+	local ring = ns.RangeLooks.Frame()
+	if ring then ring.motions, ring.moving = nil, nil end
+	local pumpedAt = #pumped
+	CreateFrame = function(...)
+		local made = make(...)
+		pumped[#pumped + 1] = made
+		return made
+	end
+	ns.TestKitRun("rangehint ringanims")
+	Advance(60)
+	CreateFrame = make
+	for i = #pumped, pumpedAt + 1, -1 do pumped[i] = nil end
+	M.CreateAnimationGroup = group
+	log = CinematicDB.rangeHintTestLog
+	Check("ringanims: every verdict", Has(log, "verdict FAIL") == nil, Has(log, "verdict FAIL"))
+	Check("ringanims: DONE, its settings back", Has(log, "DONE: ") ~= nil and Has(log, "Lua error") == nil
+		and Has(log, "Chase clicked: picked") ~= nil and CinematicDB.rangeLookFrameRingAnim ~= "chase",
+		Has(log, "Lua error") or Has(log, "DONE: ") or (log and log[#log]))
+	if os.getenv("KIT_LOG") then for _, line in ipairs(log or {}) do print("  log: " .. line) end end
 	-- (q58b2's two left, on their own.)
 	ns.TestKitRun("rangehint targetfade")
 	Advance(30)

@@ -663,7 +663,7 @@ local function RangePopups(entry)
 	-- lowest's against the page's bottom too, are drawn, 2026-12-12.)
 	local keysWas = {}
 	for key, look in pairs({ rangeLookPlate = "brackets", rangeLookEdge = "vignette", rangeLookCamera = "breathe",
-		rangeLookFrame = "fade", rangeLookSelfHighlight = true }) do
+		rangeLookFrame = "portraitring", rangeLookSelfHighlight = true }) do
 		keysWas[key] = db[key]
 		db[key] = look
 	end

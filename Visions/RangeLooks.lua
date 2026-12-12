@@ -326,9 +326,28 @@ local STYLE = {
 	-- ranges differ: filled from the top, more of it the closer you are. Else a
 	-- faint ring. It closes with a glint (Glint) as you come in, then goes. A
 	-- blue of its own: the mark's orange was lost against the gold frame.)
-	FrameRing = { { 0.43, 0.78, 1 }, { Line = "normal", Glint = true } },
+	-- (Anim: how it moves while it's up, "still" or one of YouArt.RingMotion's,
+	-- 2026-12-12, the user: "looks bad just static"; Speed: 1 as made.)
+	FrameRing = { { 0.43, 0.78, 1 }, { Line = "normal", Glint = true, Anim = "sweep", Speed = 1 } },
 }
 ns.RANGE_LOOK_STYLE = STYLE
+-- The portrait ring's animations, for its pickers (the Look popup's swatches,
+-- its Style tab's list): { value, name, what it does }. Made the first time
+-- it's asked for, after the language is picked.
+local ringAnims
+function ns.RangeRingAnims()
+	local L = ns.L
+	ringAnims = ringAnims or {
+		{ "still", L["Still"] },
+		{ "sweep", L["Sweep"], L["A streak of light circles it."] },
+		{ "breathe", L["Breathe"], L["It slowly brightens and dims."] },
+		{ "tips", L["Live tips"], L["The two ends of its lit part pulse."] },
+		{ "echo", L["Closing echo"], L["Rings grow out to it from the middle."] },
+		{ "chase", L["Chase"], L["Light runs down both sides to where it closes."] },
+		{ "dashes", L["Turning dashes"], L["Its faint ring is dashes, slowly turning."] },
+	}
+	return ringAnims
+end
 for id, def in pairs(STYLE) do
 	local p = "rangeLook" .. id
 	if def[1] ~= false then -- (the camera's two have no color or opacity)
@@ -2334,6 +2353,8 @@ function YouArt.LiveFrame()
 		fr.seen = seen
 		if Kick then Kick() end
 	end)
+	-- (Hidden and shown again at rest: its loops may have stopped, so drawn once.)
+	frame:HookScript("OnShow", function() if fr.ringLit and Kick then Kick() end end)
 	YouArt.frame = fr
 	return fr
 end
@@ -2420,13 +2441,26 @@ local function PlaceRing(fr)
 	if file then fr.whole:SetTexture(file) end
 	local thick = line == "thin" and 1.5 or line == "bold" and 3 or 2
 	local half = w / 2 - 4
-	for i, t in ipairs(fr.lines) do
-		Put(t, 1)
+	local function Side(t, i, sub)
+		Put(t, sub)
 		local across2, sign = i <= 2, i % 2 == 1 and 1 or -1
 		t:ClearAllPoints()
 		t:SetPoint("CENTER", fr.portrait, "CENTER", across2 and 0 or sign * half, across2 and sign * half or 0)
 		t:SetSize(across2 and half * 2 + thick or thick, across2 and thick or half * 2 - thick)
 	end
+	for i, t in ipairs(fr.lines) do Side(t, i, 1) end
+	-- (Its motion's pieces, put where the ring is the next time they're drawn.)
+	function fr.PutMotion(m)
+		for i, t in ipairs(m.pieces) do
+			if m.kind == "lines" then
+				Side(t, i, 5)
+			else
+				Put(t, 5, (fr.mode == "shape" and inner or size) * (m.share or 1))
+				t:SetTexture(m.art and Art(m.art .. line) or fr.mode == "shape" and file or ring)
+			end
+		end
+	end
+	for _, m in pairs(fr.motions or NONE) do m.r, m.placed = nil, false end
 	fr.r = nil -- (colored again)
 end
 local function Lit(t, a)
@@ -2434,9 +2468,168 @@ local function Lit(t, a)
 	t.lit = a
 	t:SetAlpha(a)
 end
+-- The ring's motions while it's up: the game's own animation groups, looping by
+-- themselves, so it rests between changes as before (nothing of ours runs per
+-- frame). Only the picked one's pieces are made, the first time it's drawn (on
+-- the game's frame out of fights: till then the ring is still).
+-- sweep: a streak round it; breathe: it swells and dims; tips: the two ends of
+-- what's lit pulse; echo: a ring grows out to it; chase: a streak down each side
+-- to where it closes; dashes: its faint ring as dashes, turning.
+-- A piece's alpha while one of its Alpha animations plays is the animation's
+-- own, so the ring's alpha goes into their from and to (m.dims), with the
+-- piece's at 1: right whether the game sets one over the other or times them.
+local RING_MOTION = {
+	sweep = function(Piece, Move) Move("Rotation", Piece(), 1, 1.8):SetDegrees(-360) end,
+	dashes = function(Piece, Move) Move("Rotation", Piece(), 1, 9):SetDegrees(-360) end,
+	breathe = function(Piece, _, Dim)
+		local group = Piece()
+		Dim(group, 1, 0.8, 0, 0.3)
+		Dim(group, 2, 0.8, 0.3, 0)
+	end,
+	lines = function(Piece, _, Dim)
+		for _ = 1, 4 do
+			local group = Piece()
+			Dim(group, 1, 0.8, 0, 0.3)
+			Dim(group, 2, 0.8, 0.3, 0)
+		end
+	end,
+	tips = function(Piece, _, Dim)
+		for _ = 1, 2 do
+			local group = Piece()
+			Dim(group, 1, 0.55, 0.2, 1)
+			Dim(group, 2, 0.55, 1, 0.2)
+		end
+	end,
+	-- (Made at 0.4 of the ring; each order's scale goes on from the last's.)
+	echo = function(Piece, Move, Dim)
+		local group = Piece()
+		Move("Scale", group, 1, 0.5):SetScale(1.75, 1.75)
+		Dim(group, 1, 0.5, 0, 0.8, "NONE")
+		local grow = Move("Scale", group, 2, 0.9)
+		grow:SetScale(1 / 0.7, 1 / 0.7)
+		grow:SetSmoothing("OUT")
+		Dim(group, 2, 0.9, 0.8, 0, "IN")
+	end,
+	chase = function(Piece, Move, Dim)
+		for side = 1, 2 do
+			local group, t = Piece()
+			if side == 2 then t:SetTexCoord(1, 0, 0, 1) end
+			local way = side == 1 and -1 or 1
+			for order, part in ipairs({ { 45, 0, 1 }, { 90, 1, 1 }, { 45, 1, 0 } }) do
+				Move("Rotation", group, order, part[1] / 150):SetDegrees(way * part[1])
+				Dim(group, order, part[1] / 150, part[2], part[3], "NONE", order == 3 and 0.25)
+			end
+		end
+	end,
+}
+local MOTION_ART = { sweep = "portraitsweep_", chase = "portraitsweep_", dashes = "portraitdash_", tips = "portraitarc_" }
+local function Motion(fr, kind)
+	local m = fr.motions and fr.motions[kind]
+	if m then return m end
+	if fr.unitFrame and InCombatLockdown() then return nil end
+	m = { kind = kind, pieces = {}, groups = {}, timed = {}, dims = {}, art = MOTION_ART[kind], share = kind == "echo" and 0.4 or nil }
+	local function Piece()
+		local t = fr.parent:CreateTexture(nil, fr.layer, nil, 5)
+		if ns.ThemeNoSnap then ns.ThemeNoSnap(t) end
+		if kind == "breathe" or kind == "lines" then t:SetBlendMode("ADD") end
+		if kind == "lines" then t:SetTexture(WHITE) end
+		t:SetAlpha(0)
+		t.lit = 0
+		local group = t:CreateAnimationGroup()
+		group:SetLooping("REPEAT")
+		m.pieces[#m.pieces + 1], m.groups[#m.groups + 1] = t, group
+		return group, t
+	end
+	local function Timed(anim, order, seconds, wait)
+		anim:SetOrder(order)
+		m.timed[#m.timed + 1] = { anim, seconds, wait }
+		return anim
+	end
+	local function Move(what, group, order, seconds)
+		local anim = Timed(group:CreateAnimation(what), order, seconds)
+		anim:SetOrigin("CENTER", 0, 0)
+		return anim
+	end
+	local function Dim(group, order, seconds, from, to, smooth, wait)
+		local anim = Timed(group:CreateAnimation("Alpha"), order, seconds, wait)
+		anim:SetSmoothing(smooth or "IN_OUT")
+		m.dims[#m.dims + 1] = { anim, from, to }
+	end
+	RING_MOTION[kind](Piece, Move, Dim)
+	fr.motions = fr.motions or {}
+	fr.motions[kind] = m
+	return m
+end
+local function MotionOff(fr)
+	local m = fr.moving
+	if not m then return end
+	fr.moving = nil
+	for i, t in ipairs(m.pieces) do
+		Run(m.groups[i], false)
+		Lit(t, 0)
+	end
+end
+-- The ring's motion now (its own kept name on a preview's: fr.anim). Only a
+-- round ring has a way round: on a Style shape each of them breathes.
+local function MotionKind(fr)
+	local kind = fr.anim or S("FrameRing", "Anim")
+	if not RING_MOTION[kind] then return nil end
+	return fr.mode == "lines" and "lines" or fr.mode == "shape" and "breathe" or kind
+end
+-- a: how much of it shows (0 to 1). Gives whether it's up.
+local function DrawMotion(fr, kind, a, fill, r, g, b)
+	local m = kind and a > 0 and Motion(fr, kind) or nil
+	if fr.moving ~= m then MotionOff(fr) end
+	if not m then return false end
+	if not m.placed then
+		fr.PutMotion(m)
+		m.placed, m.fill = true, nil
+	end
+	if m.r ~= r or m.g ~= g or m.b ~= b then
+		m.r, m.g, m.b = r, g, b
+		-- (Nearer white than the ring, to show on its lit part; a breath its own.)
+		local w = (kind == "breathe" or kind == "lines" or kind == "dashes") and 0 or 0.9
+		for _, t in ipairs(m.pieces) do t:SetVertexColor(r + (1 - r) * w, g + (1 - g) * w, b + (1 - b) * w) end
+	end
+	if kind == "tips" and m.fill ~= fill then
+		m.fill = fill
+		m.pieces[1]:SetRotation(-math.pi * fill)
+		m.pieces[2]:SetRotation(math.pi * fill)
+	end
+	local speed = Num("FrameRing", "Speed", 0.25, 4)
+	if m.speed ~= speed then
+		m.speed = speed
+		for _, group in ipairs(m.groups) do Run(group, false) end
+		for _, each in ipairs(m.timed) do
+			each[1]:SetDuration(each[2] / speed)
+			if each[3] then each[1]:SetEndDelay(each[3] / speed) end
+		end
+	end
+	if m.a ~= a then
+		m.a = a
+		for _, each in ipairs(m.dims) do
+			each[1]:SetFromAlpha(each[2] * a)
+			each[1]:SetToAlpha(each[3] * a)
+		end
+	end
+	for i, t in ipairs(m.pieces) do
+		Lit(t, #m.dims > 0 and 1 or kind == "dashes" and a * TRACK * 1.5 or a)
+		Run(m.groups[i], true)
+	end
+	fr.moving = m
+	return true
+end
+-- Its pieces and its picked animation's made ahead, out of fights.
+function YouArt.ReadyRing(fr)
+	if InCombatLockdown() or not YouArt.MakeRing(fr) then return end
+	PlaceRing(fr)
+	local kind = MotionKind(fr)
+	if kind and fr.mode ~= "none" then Motion(fr, kind) end
+end
 function YouArt.RingOff(fr)
 	if not fr.ringLit then return end
 	fr.ringLit = false
+	MotionOff(fr)
 	Lit(fr.track, 0)
 	Lit(fr.glint, 0)
 	Lit(fr.whole, 0)
@@ -2463,7 +2656,13 @@ local function DrawRing(fr, st, alpha, r, g, b)
 	end
 	local fill, round = st.fill, fr.mode == "round"
 	local glint = shut and YouArt.Swell(st.flashFrame, st.flashLen) or 0
-	Lit(fr.track, round and a * TRACK or 0)
+	-- (Its motion goes with the steps as you come in, the closed ring stays for its glint.)
+	local kind = MotionKind(fr)
+	local go = Clamp01(K(st, "FrameRing")) * alpha * Num("FrameRing", "Alpha", 0, 1)
+	if not DrawMotion(fr, kind, go, fill, r, g, b) then go = 0 end
+	local full = a
+	if kind == "breathe" or kind == "lines" then a = a - 0.45 * go end
+	Lit(fr.track, round and (kind == "dashes" and math.max(0, a - go) or a) * TRACK or 0)
 	for i, t in ipairs(fr.arcs) do
 		Lit(t, round and a * Clamp01(fill * ARCS / 2 - (math.ceil(i / 2) - 1)) or 0)
 	end
@@ -2471,7 +2670,7 @@ local function DrawRing(fr, st, alpha, r, g, b)
 	local whole = a * (TRACK + (1 - TRACK) * fill)
 	Lit(fr.whole, fr.mode == "shape" and whole or 0)
 	for _, t in ipairs(fr.lines) do Lit(t, fr.mode == "lines" and whole or 0) end
-	Lit(fr.glint, fr.mode ~= "lines" and a * glint or 0)
+	Lit(fr.glint, fr.mode ~= "lines" and full * glint or 0)
 end
 function YouArt.DrawFrame(fr, st, want, alpha, r, g, b)
 	local fade = want("rangeLookFrameFade") and Clamp01(K(st, "FrameFade")) * alpha or 0
@@ -3067,9 +3266,9 @@ function Wake()
 	plateOf = nil -- (hung again: a new target's plate)
 	-- (The target frame's ring made ahead, out of fights: turned on mid-fight,
 	-- it's made the first time it's due after it.)
-	if active.rangeLookFrameRing and not (YouArt.frame and YouArt.frame.track) then
+	if active.rangeLookFrameRing then
 		local fr = YouArt.LiveFrame()
-		if fr then YouArt.MakeRing(fr) end
+		if fr then YouArt.ReadyRing(fr) end
 	end
 	Kick()
 end
@@ -3449,7 +3648,8 @@ end
 -- draws it (look: its list's value; art: its saved art, or the spell's icon
 -- for "spell") and says whether there was anything to draw.
 -- Cost: textures made as a scene first needs them and kept; drawn again only
--- when its look or art changed; nothing per frame.
+-- when its look or art changed; nothing per frame (the portrait ring moves by
+-- the game's own animation, while it's on screen).
 -- ---------------------------------------------------------------------------
 -- (A function of its own, run once: the module's is at Lua's 200 locals.)
 (function()
@@ -3592,12 +3792,12 @@ local DRAW = {
 	end,
 	-- (The target frame's: its portrait, grayed, or its ring part filled.)
 	fade = function(scene) return scene:Portrait(1, 0) end,
-	portraitring = function(scene) return scene:Portrait(0, 1) end,
+	portraitring = function(scene, art) return scene:Portrait(0, 1, art) end,
 }
 -- (A still of the live drawing on a portrait of its own, over the textures.)
 local STILL = { kOf = {}, fill = 0.625, flashFrame = 0, flashLen = 1 }
 local function All() return true end
-local function Portrait(scene, fade, ring)
+local function Portrait(scene, fade, ring, anim)
 	if not ns.VisionPreviewUnit then return false end
 	local unit = scene.unit
 	if not unit then
@@ -3608,11 +3808,13 @@ local function Portrait(scene, fade, ring)
 		unit.rig = YouArt.FrameRig(unit.face, unit, "OVERLAY", 1, 30)
 	end
 	unit:Show()
+	unit.rig.anim = anim
 	STILL.kOf.FrameFade, STILL.kOf.FrameRing = fade, ring
 	YouArt.DrawFrame(unit.rig, STILL, All, 1, 1, 1, 1)
 end
 local function DrawScene(self, look, art)
-	if self.look == look and self.art == art then return self.drew end
+	-- (The portrait ring again each time: its loops stop while it's hidden.)
+	if self.look == look and self.art == art and look ~= "portraitring" then return self.drew end
 	self.look, self.art = look, art
 	self.ours.used, self.game.used = 0, 0
 	if self.unit then self.unit:Hide() end

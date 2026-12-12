@@ -239,6 +239,126 @@ do
 	ns.db[key] = 0
 	Set("rangeLookFrame", "portraitring")
 end
+-- Its animations (2026-12-12): each moves by the game's animation groups while
+-- the ring is up, at rest (no frames of ours), one at a time, its pieces made
+-- once and out of fights; stopped and gone as it closes; Speed its durations.
+-- (The stand-in's groups: played and their alphas kept here.)
+do
+	local made, makeTexture = 0, fr.parent.CreateTexture
+	fr.parent.CreateTexture = function(self, ...)
+		made = made + 1
+		local t = makeTexture(self, ...)
+		t.CreateAnimationGroup = function()
+			local group = { anims = {}, plays = 0 }
+			function group.SetLooping(g, how) g.loop = how end
+			function group.IsPlaying(g) return g.on == true end
+			function group.Play(g) g.on, g.plays = true, g.plays + 1 end
+			function group.Stop(g) g.on = false end
+			function group.CreateAnimation(g, kind)
+				local anim = setmetatable({ kind = kind }, { __index = function() return function() end end })
+				function anim.SetDuration(a, s) a.secs = s end
+				function anim.SetFromAlpha(a, v) a.from = v end
+				function anim.SetToAlpha(a, v) a.to = v end
+				g.anims[#g.anims + 1] = anim
+				return anim
+			end
+			return group
+		end
+		return t
+	end
+	ns.db.styleGeneral, ns.db.rangeHintStyle = true, true
+	local COUNT = { sweep = 1, breathe = 1, tips = 2, echo = 1, chase = 2, dashes = 1 }
+	local function Playing()
+		local n = 0
+		for _, m in pairs(fr.motions or {}) do for _, g in ipairs(m.groups) do if g.on then n = n + 1 end end end
+		return n
+	end
+	fr.motions = nil -- (the default's, made above on the plain stand-in)
+	Near1()
+	Run(2)
+	for _, each in ipairs(ns.RangeRingAnims()) do
+		local anim = each[1]
+		Near1()
+		Run(2)
+		ns.db.rangeLookFrameRingAnim = anim
+		Far()
+		ns.RangeLooksRefresh()
+		Run(1.5)
+		local want = COUNT[anim] or 0
+		local m = fr.motions and fr.motions[anim]
+		Check(Playing() == want and (want == 0 or m and m.groups[1].loop == "REPEAT" and m.pieces[1].lit > 0) and not RL.State().watching,
+			("%s: %d of its loops playing, ours at rest"):format(each[2], Playing()))
+		Check(anim == "dashes" and fr.track.lit == 0 or anim ~= "dashes" and fr.track.lit > 0.2, each[2] .. ": its faint ring (" .. Ring() .. ")")
+		local before2, plays = made, m and m.groups[1].plays
+		RL.Wake()
+		Run(0.5)
+		Check(made == before2 and (not m or m.groups[1].plays == plays), each[2] .. ": drawn again, nothing made, its loop not started over")
+		Near1()
+		Run(0.1)
+		local going = not m or Playing() == want
+		Run(2)
+		Check(going and Playing() == 0 and (not m or m.pieces[1].lit == 0) and Arcs() == 0, each[2] .. ": goes as the ring closes, then stopped")
+	end
+	-- The opacity into its alphas; Speed.
+	ns.db.rangeLookFrameRingAnim, ns.db.rangeLookFrameRingAlpha, ns.db.rangeLookFrameRingSpeed = "tips", 0.5, 2
+	Far()
+	ns.RangeLooksRefresh()
+	Run(1.5)
+	local first = fr.motions.tips.groups[1].anims[1]
+	Check(Near(first.to, 0.5) and Near(first.from, 0.1) and Near(first.secs, 0.275), ("half opacity, twice the speed (%.2f to %.2f in %.3f s)"):format(first.from, first.to, first.secs))
+	ns.db.rangeLookFrameRingAlpha, ns.db.rangeLookFrameRingSpeed = nil, nil
+	-- Hidden and shown again at rest: its loop played again.
+	for _, g in ipairs(fr.motions.tips.groups) do g.on = false end
+	local shown = frame:GetScript("OnShow")
+	if shown then shown(frame) end
+	Run(0.2)
+	Check(Playing() == 2, "the frame shown again: its loops on again")
+	-- A friend: stopped at once. Picked in a fight: still, till after it.
+	env.Target(true, false, true)
+	Run(0.06)
+	Check(Playing() == 0, "a friend targeted: stopped at once")
+	env.Target(true)
+	fr.motions.echo = nil
+	ns.db.rangeLookFrameRingAnim = "echo"
+	inFight = true
+	ns.RangeLooksRefresh()
+	Run(1)
+	Check(Playing() == 0 and fr.motions.echo == nil and fr.track.lit > 0.3, "a new one picked in a fight: the still ring, nothing made")
+	inFight = false
+	ns.RangeLooksRefresh()
+	Run(1)
+	Check(Playing() == 1, "after it: it moves")
+	-- Picked out of fights with nothing in range to show, first due in one: made ahead.
+	Near1()
+	Run(2)
+	ns.db.rangeLookFrameRingAnim, fr.motions.chase = "chase", nil
+	ns.RangeLooksRefresh()
+	inFight = true
+	Far()
+	Run(1)
+	Check(Playing() == 2 and fr.moving == fr.motions.chase, "picked before a fight, first due in it: it moves")
+	inFight = false
+	-- A shape with no way round: it breathes, whichever is picked; Still stays still.
+	local shapeWas = ns.UnitPortraitShape
+	local other = CreateFrame("Frame", nil, frame)
+	local now
+	ns.UnitPortraitShape = function() return now, other, 3, ns.ThemePortraitRing(now, 1) end
+	for _, want in ipairs({ { "hex", "breathe", 1 }, { "square", "lines", 4 }, { "circle", "sweep", 1 } }) do
+		now = want[1]
+		ns.db.rangeLookFrameRingAnim = "sweep"
+		ns.RangeLooksRefresh()
+		Run(1)
+		Check(Playing() == want[3] and fr.moving == fr.motions[want[2]], ("%s portrait, Sweep picked: %s"):format(now, tostring(fr.moving and fr.moving.kind)))
+		ns.db.rangeLookFrameRingAnim = "still"
+		ns.RangeLooksRefresh()
+		Run(1)
+		Check(Playing() == 0, now .. " portrait, Still: still")
+	end
+	ns.UnitPortraitShape = shapeWas
+	ns.db.rangeLookFrameRingAnim, ns.db.rangeHintStyle = nil, nil
+	ns.RangeLooksRefresh()
+	Run(1)
+end
 -- Style's shapes: inside each one's own ring, on that ring's frame.
 Far()
 local holder = CreateFrame("Frame", nil, frame)

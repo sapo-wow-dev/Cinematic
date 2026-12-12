@@ -76,6 +76,9 @@ end
 for _, weight in ipairs({ "thin", "normal", "bold" }) do
 	for _, piece in ipairs({ "corner_", "portraitring_", "portraitarc_" }) do pieces[#pieces + 1] = piece .. weight end
 end
+for _, weight in ipairs({ "thin", "normal", "bold" }) do -- (the portrait ring's animations: no rims)
+	for _, piece in ipairs({ "portraitsweep_", "portraitdash_" }) do Need("Textures/RangeArt_" .. piece .. weight .. "_core.tga") end
+end
 for _, piece in ipairs(pieces) do
 	Need(("Textures/RangeArt_%s_core.tga"):format(piece))
 	Need(("Textures/RangeArt_%s_rim.tga"):format(piece))

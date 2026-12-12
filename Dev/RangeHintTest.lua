@@ -4353,6 +4353,164 @@ ns.TestKit.Define({
 			RH.Fake(nil)
 			RH.FakeSteps(nil)
 		end },
+		-- The portrait ring's animations (2026-12-12, the user: "looks bad just
+		-- static", then "could we make those all options?"): the popup's moving
+		-- pictures, its Style tab's rows, then each on the real frame, two shots
+		-- half a second apart. What only the game can say: whether a piece's alpha
+		-- follows its animation's as the ring fades (read every frame), whether
+		-- the loops run on at rest, and after the frame's hidden and shown.
+		{ key = "ringanims", title = "Target frame: the Portrait ring's animations",
+			proven = "q45b2 2026-12-12: all six loop at rest and after the frame's hidden and shown, the popup's pictures move, a hex portrait breathes (GetAlpha doesn't say an animated alpha)",
+			needs = "an enemy you can target, any distance, out of a fight", run = function(r)
+			local RH, RL = ns.RangeHint, ns.RangeLooks
+			local frame = _G.TargetFrame
+			if not (RH and RL and RL.Frame and frame and ns.OpenOptions and ns.RangeRingAnims) then
+				return r:Skip("Range Vision or the game's target frame not here")
+			end
+			local function Refresh()
+				ns.RangeHintRefresh()
+				ns.RangeLooksRefresh()
+			end
+			local function Anim(value) r:Set("rangeLookFrameRingAnim", value) end
+			r:Set("handleRangeHint", true)
+			RowsAsNew(r, "auto")
+			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
+			r:Set("rangeLookClickRing", false)
+			r:Set("rangeLookSelfHighlight", false)
+			r:Set("styleGeneral", true)
+			r:Set("rangeHintStyle", true)
+			r:Set("rangeLookFrameRingSpeed", 1)
+			r:Set("rangeLookFrame", "portraitring")
+			Anim("sweep")
+			Refresh()
+			local panel = _G.SettingsPanel or UIParent
+			pcall(ns.OpenOptions, "Range Vision")
+			r:Sleep(0.8)
+			if ns.rangeVisionPickTab then ns.rangeVisionPickTab(1) end
+			local row = ns.rangePlaceRows and ns.rangePlaceRows.Frame
+			if row and row.look then
+				ScrollTo(row.look)
+				ns.rangePlaceOpen("Frame", "look")
+				r:Sleep(0.5)
+				local list = ns.rangePlaceSwatches and ns.rangePlaceSwatches.Frame and ns.rangePlaceSwatches.Frame.portraitring or {}
+				local moving = 0
+				for _, swatch in ipairs(list) do
+					local rig = swatch.scene and swatch.scene.unit and swatch.scene.unit.rig
+					if rig and rig.moving and rig.moving.groups[1]:IsPlaying() then moving = moving + 1 end
+				end
+				r:Verdict(#list == 7 and (moving == 6 or ns.noRealLayout), ("the popup: %d animations, %d of them moving (Still isn't)"):format(#list, moving))
+				r:Shot("the Look popup's animations", { behind = panel })
+				r:Shot("the same, a second on", { behind = panel })
+				if list[6] then list[6]:Click() end
+				r:Sleep(0.2)
+				r:Verdict(ns.db.rangeLookFrameRingAnim == "chase" and not (ns.rangePlacePopup and ns.rangePlacePopup:IsShown()),
+					"Chase clicked: picked, the popup closed (" .. tostring(ns.db.rangeLookFrameRingAnim) .. ")")
+				ScrollTo(nil)
+			else
+				r:Fail("Target frame's row: missing")
+			end
+			if ns.OpenRangeLookStyle then
+				ns.rangeLookWanted = "rangeLookFrameRing"
+				pcall(ns.OpenRangeLookStyle, "rangeLookFrameRing")
+				r:Sleep(1)
+				r:Shot("the ring's Style tab: Animation and Speed", { behind = panel })
+			end
+			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then pcall(HideUIPanel, _G.SettingsPanel) end
+
+			local function Enemy()
+				return UnitExists("target") and UnitCanAttack("player", "target") and not UnitIsDeadOrGhost("target") and true or false
+			end
+			r:WaitFor("Target any enemy, then hands off", { handsOff = Enemy() or nil, check = Enemy })
+			if InCombatLockdown() then
+				r:WaitFor("Hands off: waiting for the fight to end", { handsOff = true, check = function() return not InCombatLockdown() end })
+			end
+			r:Prompt("Hands off: each animation on your target's frame", nil, 40, nil, true)
+			RH.FakeSteps(2, 3)
+			RH.Fake(false)
+			local fr
+			-- (Its loops playing, and the first piece's alpha as the game has it.)
+			local function Now()
+				fr = RL.Frame()
+				local m = fr and fr.moving
+				local on = 0
+				for _, group in ipairs(m and m.groups or {}) do if group:IsPlaying() then on = on + 1 end end
+				return m and m.kind or "still", on, m and m.pieces[1]:GetAlpha() or 0
+			end
+			for _, each in ipairs(ns.RangeRingAnims()) do
+				Anim(each[1])
+				Refresh()
+				r:Sleep(0.9)
+				local kind, on = Now()
+				r:Verdict(kind == each[1] and (on > 0) == (each[1] ~= "still") and not RL.State().watching,
+					("%s: %s, %d loops on, our own frames at rest %s"):format(each[2], kind, on, tostring(not RL.State().watching)))
+				r:Shot(each[2] .. " on the target frame")
+			end
+			-- Coming into range and out: the piece's alpha read every frame, no jump
+			-- over 0.35 (Live tips: 0.2 to 1 and back by itself).
+			Anim("tips")
+			Refresh()
+			r:Sleep(1)
+			local last, jump, low, high, line = nil, 0, 1, 0, {}
+			local watcher = CreateFrame("Frame")
+			watcher:SetScript("OnUpdate", function()
+				local _, on, a = Now()
+				if not Plain(a) then return end
+				if on > 0 then low, high = math.min(low, a), math.max(high, a) end
+				if last then jump = math.max(jump, math.abs(a - last)) end
+				last = a
+				if #line < 160 then line[#line + 1] = ("%.2f"):format(a) end
+			end)
+			r:Sleep(1.2)
+			local rest, restLow = high, low
+			RH.Fake(true)
+			r:Sleep(1.6)
+			local _, left = Now()
+			r:Log("Live tips' alpha, each frame: " .. table.concat(line, " "))
+			r:Log(("at rest %.2f to %.2f, the biggest change in a frame %.2f"):format(restLow, rest, jump))
+			r:Verdict(left == 0 and last == 0, "in range: closed, its loops stopped")
+			-- (The same alpha all through a pulse: the game doesn't say the animated
+			-- one, so nothing to judge by; the shots then.)
+			if rest - restLow < 0.1 then
+				r:Log("GetAlpha doesn't follow the animation here: the jump not judged")
+			else
+				r:Verdict(jump < 0.35, ("no jump as it goes (%.2f in a frame)"):format(jump))
+			end
+			RH.Fake(false)
+			r:Sleep(1)
+			watcher:SetScript("OnUpdate", nil)
+			-- The frame hidden and shown (the target let go and back does this): still moving.
+			local parent = fr and fr.moving and fr.moving.pieces[1]:GetParent()
+			if parent and not InCombatLockdown() then
+				frame:Hide()
+				r:Sleep(0.3)
+				local _, hidden = Now()
+				frame:Show()
+				r:Sleep(0.3)
+				local _, again = Now()
+				r:Verdict(again == 2, ("the frame hidden and shown: %d loops on while hidden, %d after"):format(hidden, again))
+			end
+			-- A Style shape with no way round: it breathes instead.
+			Anim("sweep")
+			r:Set("ufStyle", true)
+			r:Set("ufShape", "hex")
+			ns.RefreshUnitStyle()
+			r:Sleep(0.5)
+			Refresh()
+			r:Sleep(0.8)
+			local kind = Now()
+			r:Verdict(kind == "breathe", "a hex portrait, Sweep picked: it breathes (" .. kind .. ")")
+			r:Shot("a hex portrait breathing")
+			r:Set("ufStyle", false)
+			r:Set("ufShape", "game")
+			ns.RefreshUnitStyle()
+			r:Set("rangeLookFrame", "none")
+			Refresh()
+			r:Sleep(0.4)
+			local _, off = Now()
+			r:Verdict(off == 0, "None picked: nothing left moving")
+			RH.Fake(nil)
+			RH.FakeSteps(nil)
+		end },
 		-- The line at one speed, near or far (the user, 2026-12-12: "faster if they
 		-- are far away and slow if they are close ... should be one constant fast
 		-- rate"): stand-in clicks straight above you, 0.08, 0.25 and 0.45 of the

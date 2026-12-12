@@ -75,12 +75,18 @@ ignore:
   - Textures/RangeArt_portraitarc_normal_rim.tga
   - Textures/RangeArt_portraitarc_thin_core.tga
   - Textures/RangeArt_portraitarc_thin_rim.tga
+  - Textures/RangeArt_portraitdash_bold_core.tga
+  - Textures/RangeArt_portraitdash_normal_core.tga
+  - Textures/RangeArt_portraitdash_thin_core.tga
   - Textures/RangeArt_portraitring_bold_core.tga
   - Textures/RangeArt_portraitring_bold_rim.tga
   - Textures/RangeArt_portraitring_normal_core.tga
   - Textures/RangeArt_portraitring_normal_rim.tga
   - Textures/RangeArt_portraitring_thin_core.tga
   - Textures/RangeArt_portraitring_thin_rim.tga
+  - Textures/RangeArt_portraitsweep_bold_core.tga
+  - Textures/RangeArt_portraitsweep_normal_core.tga
+  - Textures/RangeArt_portraitsweep_thin_core.tga
   - Textures/RangeArt_reticledot_bold_core.tga
   - Textures/RangeArt_reticledot_bold_rim.tga
   - Textures/RangeArt_reticledot_normal_core.tga

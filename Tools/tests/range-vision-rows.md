@@ -272,6 +272,32 @@ reload's: Effects.lua failed to load, another file's edit; claimed there.
 Settled on Forever. Not seen in game: retail, a mob someone else tapped, a
 square portrait, the ring first due in a fight (all offline).
 
+### The ring's animations (ringanims, Forever)
+
+The user, 2026-12-12: "needs an animation. looks bad just static", then "could
+we make those all options?": Still, Sweep (the default), Breathe, Live tips,
+Closing echo, Chase, Turning dashes, as swatches under the Portrait ring tile
+and as Animation on its Style tab, with Speed. Offline: rangeframe.lua (one
+loop set at a time, at rest, stopped as it closes, made out of fights, the
+shapes), Range lab (each over time), Menu Lab (the popup), rangerowskit.lua (the
+step dry-run). Breathe toned down there: at its brightest it hid the fill.
+
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| A1 | Do the popup's seven pictures move, and can each be told apart at 46 px? | forever | yes: six move, all apart in two shots | q45b2 |
+| A2 | Does each loop on the real frame while our own frames rest? | forever | yes | q45b2 |
+| A3 | Coming in: does a pulsing piece fade without a jump (its from and to set while it plays)? | forever | not told: GetAlpha says what was set (1.00), not the animated alpha | q45b2 |
+| A4 | Still moving after the frame was hidden and shown? | forever | yes, the loops never stopped | q45b2 |
+| A5 | On a hex portrait: breathing inside it? | forever | yes | q45b2 |
+| A6 | Style tab: Animation and Speed fit? | forever | Animation yes; Speed below the shot, not seen | q45b2 |
+
+Plan: all yes -> done. A3 jumps -> fade by the group's own frames (Halo's way)
+or stop it as the flash covers it. A4 no -> play again from the frame's OnShow.
+
+Result q45b2: 13 pass, 0 fail, no errors, every shot opened. Sweep's and Chase's
+streak nearly lost over the lit part: made brighter, wider and longer after it
+(offline only). "Flash as it closes" was cut on its row: now Closing flash.
+
 ## The Sound row (sound, Forever)
 
 2026-12-12, the user asked for a sound coming in and out of range, then "Yes,

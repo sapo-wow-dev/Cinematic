@@ -232,8 +232,13 @@ local LOOKS = {
 	{ "FrameRing", L["Portrait ring"], "rangeLookFrameRing", {
 		Group("Look", Common("FrameRing"),
 			R.Choice("rangeLookFrameRingLine", L["Line"], RING_LINES, { tip = L["How thick its ring is."] }),
-			R.Switch("rangeLookFrameRingGlint", L["Flash as it closes"], { tip = L["It flashes once as you come into range."] })),
-		R.Group("Motion", Fade("FrameRing")),
+			R.Switch("rangeLookFrameRingGlint", L["Closing flash"], { tip = L["It flashes once as you come into range."] })),
+		R.Group("Motion",
+			R.Drop("rangeLookFrameRingAnim", L["Animation"], ns.RangeRingAnims,
+				{ tip = L["How it moves while it shows. On a portrait shape from Style that isn't round, they all breathe."] }),
+			R.Slider("rangeLookFrameRingSpeed", L["Speed"], 50, 200, 10, "%", { scale = 100, tip = L["How fast it moves."],
+				shown = function(db) return V(db, "rangeLookFrameRingAnim") ~= "still" end }),
+			Fade("FrameRing")),
 	} },
 	-- (Vignette, 2026-12-05: Screen edge's one look with the letterbox, the
 	-- user: Warm edge, Focus pull, Top edge and One edge flash "all look bad".)

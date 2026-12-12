@@ -27,6 +27,8 @@ the game's (its minimap arrows and gold rings).
 texture: sizes in the code still hold).
   RangeArt_portraitring_<weight>, _portraitarc_<weight>  the target frame's
                                       portrait ring, whole and a sixteenth of it
+  RangeArt_portraitsweep_<weight>_core, _portraitdash_<weight>_core  its
+                                      animations' streak and dashes (no rims)
 Usage: python Media/make_range_art.py Textures [--reticle-only | --wave-only | --portrait-only]"""
 import os
 import sys
@@ -514,13 +516,39 @@ def portrait_ring(weight, arc=False):
     return out(light(np.abs(np.hypot(x, y) - PORTRAIT_R), PORTRAIT_WEIGHTS[weight], reach=2.4, show=show), N, N)
 
 
+def portrait_sweep(weight):
+    """Sweep's and Chase's streak on the ring (2026-12-12): its head at the top,
+    going clockwise, its tail thinning and fading over a quarter of the ring.
+    (Wider than the ring: at its width it was lost on the lit part, run q45b2.)"""
+    px, py = grid(N, N)
+    x, y = px - N / 2, py - N / 2
+    behind = np.degrees(np.arctan2(-x, -y))  # (degrees back from the top, against the clock)
+    tail = np.clip(1 - behind / 100, 0, 1)
+    show = np.where(behind >= 0, tail ** 1.3, 0) * smooth((behind + 3) / 4) + np.where(behind < 0, smooth((behind + 3) / 4), 0)
+    half = PORTRAIT_WEIGHTS[weight] * np.where(behind < 0, 1.9, 0.8 + 1.1 * tail)
+    return out(light(np.abs(np.hypot(x, y) - PORTRAIT_R), half, reach=2.4, show=show), N, N)
+
+
+def portrait_dash(weight):
+    """Turning dashes': the ring as 16 dashes, each half its sixteenth."""
+    px, py = grid(N, N)
+    x, y = px - N / 2, py - N / 2
+    step = 2 * np.pi / PORTRAIT_ARCS
+    off = np.abs((np.arctan2(x, -y) + step / 2) % step - step / 2)
+    soft = np.radians(2.5)
+    show = smooth((step / 4 + soft - off) / (2 * soft))
+    return out(light(np.abs(np.hypot(x, y) - PORTRAIT_R), PORTRAIT_WEIGHTS[weight], reach=2.4, show=show), N, N)
+
+
 def portraits():
     for weight in PORTRAIT_WEIGHTS:
+        save(portrait_sweep(weight)[1], f"RangeArt_portraitsweep_{weight}_core")
+        save(portrait_dash(weight)[1], f"RangeArt_portraitdash_{weight}_core")
         for name, arc in (("portraitring", False), ("portraitarc", True)):
             r, c = portrait_ring(weight, arc)
             save(r, f"RangeArt_{name}_{weight}_rim")
             save(c, f"RangeArt_{name}_{weight}_core")
-    return 4 * len(PORTRAIT_WEIGHTS)
+    return 6 * len(PORTRAIT_WEIGHTS)
 
 
 def waves():

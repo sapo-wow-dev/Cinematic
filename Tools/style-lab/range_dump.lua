@@ -57,7 +57,10 @@ for _, art in ipairs({ "ring", "diamond", "arrow", "circle" }) do
 end
 -- (The target frame's, 2026-12-12: the small target frame on the stage.)
 Add("frame-fade", "Target frame: Faded portrait", "rangeLookFrameFade")
-Add("frame-ring", "Target frame: Portrait ring", "rangeLookFrameRing")
+-- (Each of the ring's animations, 2026-12-12.)
+for _, anim in ipairs(ns.RangeRingAnims()) do
+	Add("frame-ring-" .. anim[1], "Portrait ring: " .. anim[2], "rangeLookFrameRing", { rangeLookFrameRingAnim = anim[1] })
+end
 Add("vignette", "Vignette", "rangeLookVignette")
 Add("letterbox", "Letterbox", "rangeLookLetterbox")
 for _, shape in ipairs({ "tracer", "bolt", "lightning" }) do

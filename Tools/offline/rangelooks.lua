@@ -2145,7 +2145,10 @@ do
 	Check(got:find("Arrows, Arrows: Pointers", 1, true) ~= nil and got:find("Beacon: Diamond", 1, true) ~= nil,
 		"Nameplate's list: Pointers and the beacon's marks in it, none hid on Style (" .. got .. ")")
 	got = Names(rows.Frame and rows.Frame.look)
-	Check(got == "None, Faded portrait, Portrait ring", "Target frame's list: None, Faded portrait, Portrait ring (" .. got .. ")")
+	-- (Each of the ring's animations its own entry, 2026-12-12.)
+	Check(got == "None, Faded portrait, Portrait ring: Still, Portrait ring: Sweep, Portrait ring: Breathe, Portrait ring: Live tips, "
+		.. "Portrait ring: Closing echo, Portrait ring: Chase, Portrait ring: Turning dashes",
+		"Target frame's list: None, Faded portrait, the Portrait ring's seven animations (" .. got .. ")")
 	got = Names(rows.Edge and rows.Edge.look)
 	Check(got == "None, Vignette, Letterbox squeeze", "Screen edge's list: None, Vignette, Letterbox squeeze (" .. got .. ")")
 	Check(Names(rows.Click and rows.Click.look) == "None, Ring, Tracer, Bolt, Lightning", "Click's list: None, Ring, Tracer, Bolt, Lightning")
