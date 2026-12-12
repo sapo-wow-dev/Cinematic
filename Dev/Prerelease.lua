@@ -513,6 +513,34 @@ Smoke("unit frames: a theme's box hidden with the frame art", function()
 	return "pass", table.concat(seen, ", ")
 end)
 
+-- Four fixes of v2.1.55 (Dev/CheckupFixesTest.lua's own checks; in full, drawn
+-- and clicked: /cine debug checkupfixes). Each in one go on your settings, all
+-- of them and the game's put back before it answers.
+local function FixCheck(what)
+	local fixes = ns.CheckupFixes
+	if not fixes then return "skip", "no ns.CheckupFixes" end
+	local why = NeedsOn()
+	if why then return "skip", why end
+	local cvars = ns.SweepCVars and ns.SweepCVars()
+	local wrong, detail = fixes.Hold(fixes[what])
+	CVarsBack(cvars)
+	if wrong == nil then return "skip", detail end
+	if not wrong then return "fail", tostring(detail) end
+	if #wrong > 0 then return "fail", List(wrong, 4) end
+	return "pass", detail and tostring(detail) or nil
+end
+-- The Player frame's row following the Pet frame's or the Totem timers' hung
+-- the game (47e4d8d9). Under a guard: a circle is a fail here, not a hang.
+Smoke("show in: the Player frame's row following one that stands in for it ends", function() return FixCheck("Follow") end)
+-- Reset page cleared the ticks of your own triggers and copies (a71f3304).
+Smoke("reset page: your own triggers and copies kept, a part's rule back", function() return FixCheck("Reset") end)
+-- What a camera's switch turned off was one memory for all profiles (32fd82a6).
+Smoke("profiles: each keeps what its switches turned off", function() return FixCheck("Kept") end)
+-- Reset all sent the Sleeping bag's line to the left (18d8c572).
+Smoke("cards: the Sleeping bag's Reset all puts its line in the middle", function() return FixCheck("Bag") end)
+-- (For Tools/offline/checkupfixeskit.lua: the smoke checks, to run one alone.)
+ns.PrereleaseSmoke = SMOKE
+
 ---------------------------------------------------------------------------
 -- Guided steps:{ name, say, wait = fn -> true once it's happening,
 -- hold = fn -> true while it lasts (or seconds), after = seconds once over }.
