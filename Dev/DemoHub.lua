@@ -133,6 +133,12 @@ Add("Recording helpers", { key = "letterbox", name = "Letterbox sweep",
 		d.Animate(2.5, function(t) Size(0.12 + (start - 0.12) * t) end)
 		d.Wait(1)
 	end })
+for _, key in ipairs({ "pro14", "pro16" }) do -- (FakeNotch.lua)
+	Add("Recording helpers", { key = "notch" .. key, name = "Fake camera notch, " .. ns.MAC_NOTCHES[key].name,
+		tip = "A box where this Mac's camera notch would be, in dark gray so it shows on the letterbox. New cards keep " ..
+			"clear of it, as on the Mac. Again to take it away.",
+		run = function() ns.FakeNotch(key) end })
+end
 
 -- 1. Settings & menus -----------------------------------------------------------
 

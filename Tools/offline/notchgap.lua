@@ -151,6 +151,17 @@ do
 	else
 		Check("notch watch's OnEvent readable", false)
 	end
+	-- A player's MacBook Pro, the game's answers as their /cine log had them
+	-- (Dev/FakeNotch.lua's pro16), UI scale 0.64. The log's own reading:
+	-- "in the way 828-1027, 34 high".
+	local mac = ns.MAC_NOTCHES.pro16
+	leftPart, rightPart = { 0, mac.left, 0, mac.bottom }, { mac.right, mac.width, 0, mac.bottom }
+	_G.GetPhysicalScreenSize = function() return mac.width, mac.height end
+	UI.GetWidth = function() return 1200 * mac.width / mac.height end
+	UI.GetHeight = function() return 1200 end
+	l, r, b = Read()
+	Check("notch rect, a player's MacBook Pro: as their log", l and math.abs(l - 828) < 0.5 and math.abs(r - 1027) < 0.5
+		and math.abs(b - 34) < 0.5, ("%s %s %s"):format(tostring(l), tostring(r), tostring(b)))
 	-- (No calls at all: an older client.)
 	_G.C_UI = nil
 	Check("no C_UI: none, not present", Read() == nil and ns.NotchPresent() == false)

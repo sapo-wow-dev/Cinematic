@@ -151,6 +151,8 @@ looks for `lua5.1`. (Don't put a `lua5.1` stand-in on PATH: Windows asks what to
 - `notchgap.lua <forever|retail>`: full-screen effects (ns.CoverWorld: letterbox, tint edges, death screen, Focus,
   low health, teleport) reach up over a Mac's camera notch strip above UIParent, at UI scale 1 and 0.8, and come back
   down when it goes.
+- `macnotch.lua <forever|retail>`: a real card beside the camera notch of each MacBook Pro in Dev/FakeNotch.lua, from
+  the game's raw answers, at three UI scales; and the dev copy's Fake camera notch the same size, on and off.
 - `reload.lua <forever|retail>`: our reloads (QoL/Reload.lua). Forever, where ReloadUI from our code is blocked: a
   popup that reloads gets a secure /reload button over the right button, whose click runs the popup's work without
   our ReloadUI, and with no such click it says to type /reload. Retail: ReloadUI as before, nothing covered.
