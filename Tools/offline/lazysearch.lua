@@ -86,6 +86,11 @@ if phase then
 		print("box=" .. tostring(box ~= nil))
 		local waitingBefore = Waiting(ns)
 		print("waitingBefore=" .. waitingBefore)
+		-- (The settings open, as they are while you type: the stand-in's window is shut, and closed the
+		-- pages go on at the usual pace, searchwaitmatrix.lua. 2026-12-11.)
+		local window = CreateFrame("Frame")
+		window.IsShown = function() return true end
+		rawset(_G, "SettingsPanel", window)
 		Mark()
 		box:SetText("nameplate")
 		box._scripts.OnTextChanged(box)

@@ -2339,9 +2339,12 @@ function lazyPages.Add(canvas, name, build)
 	-- callers stop there.)
 	local function Make(why, ahead)
 		if made then
-			-- (Being made ahead: done now, unless asked from inside that build.)
+			-- (Being made ahead: done now, unless asked from inside that build: its
+			-- coroutine isn't suspended then, nor is it from a guarded draw in it
+			-- (ns.GuardBuild), where resuming it failed over and over, a freeze.
+			-- Checkup 2026-12-11.)
 			local job = entry.job
-			if job and lazyPages.job == job and coroutine.running() ~= job.co then
+			if job and lazyPages.job == job and coroutine.status(job.co) == "suspended" then
 				lazyPages.Run(job, true)
 			end
 			return not entry.failed
@@ -2482,7 +2485,8 @@ end
 -- most pages made on first open), then done(), and returns true. With nothing
 -- waiting, or in a fight (made at once): false, and done isn't called (go on).
 -- opts.rush: ms a frame, as many pages as fit (someone waits: the search);
--- opts.progress(entry): each page made, as it's done.
+-- opts.progress(entry): each page made, as it's done; opts.waiting(): false
+-- once nobody waits any more, then the usual pace (asked once a frame).
 local soon = { calls = {} }
 -- (The page a call started, made now: told. Its job still running: not yet.)
 function soon.Progress(call)
@@ -2500,7 +2504,7 @@ function soon.Step()
 		return
 	end
 	local fight = InCombatLockdown()
-	local rush = not fight and not ns.loopAudit and call.rush or nil
+	local rush = not fight and not ns.loopAudit and (not call.waiting or call.waiting()) and call.rush or nil
 	lazyPages.rushing = rush and true or nil
 	local start = debugprofilestop()
 	repeat
@@ -2538,7 +2542,7 @@ function ns.MakeLazyPagesSoon(why, pages, done, opts)
 		return false
 	end
 	soon.calls[#soon.calls + 1] = { why = why, pages = pages, done = done,
-		rush = opts and opts.rush, progress = opts and opts.progress }
+		rush = opts and opts.rush, progress = opts and opts.progress, waiting = opts and opts.waiting }
 	soon.frame = soon.frame or CreateFrame("Frame")
 	soon.run = soon.run or (ns.Profiled and ns.Profiled("Settings pages made for a search", soon.Step)) or soon.Step
 	ns.SetOnUpdate(soon.frame, soon.run)
@@ -2547,6 +2551,12 @@ end
 -- (The pages still waiting for pages (all: nil), for the search's "Searching N more pages".)
 function ns.LazyPagesWaiting(pages) return #lazyPages.Waiting(pages) end
 ns.lazyRush = lazyPages.RUSH
+-- (A search's: the settings closed since, its pages go on at the usual pace.
+-- It went on at 12 ms a frame while you played. Checkup 2026-12-11.)
+function lazyPages.SettingsOpen()
+	local settings = _G.SettingsPanel or _G.InterfaceOptionsFrame
+	return settings and settings:IsShown() and true or false
+end
 -- (Left out of a partial index, BuildSearchIndex's opts.partial: the search
 -- shows what's made so far while the rest is made.)
 lazyPages.searchPrepare = function(pages) ns.MakeLazyPages("search", pages) end
@@ -3191,7 +3201,7 @@ local function CreateSearch(canvas, parent, pages)
 					enterWhenDone = false
 					Enter()
 				end
-			end, { rush = ns.lazyRush, progress = Progressed })
+			end, { rush = ns.lazyRush, progress = Progressed, waiting = lazyPages.SettingsOpen })
 			if searching then
 				partial = { byPage = {}, dirty = {}, left = ns.LazyPagesWaiting(pages), at = 0 }
 				ReadPages(pages or searchPages, { partial = true, named = named })
@@ -3211,11 +3221,17 @@ local function CreateSearch(canvas, parent, pages)
 		list:Show()
 	end
 
-	box:HookScript("OnTextChanged", function() Update() end) -- (not Update itself: the box would be its keep)
+	-- (Enter pressed while pages were made is for the words as they were:
+	-- typed in or clicked into again, it's dropped. It opened the results
+	-- mid-typing. Checkup 2026-12-11.)
+	box:HookScript("OnTextChanged", function() -- (not Update itself: the box would be its keep)
+		enterWhenDone = false
+		Update()
+	end)
 	-- A fresh look at the pages each time you start searching, and the
 	-- matches back for what's still typed there.
 	box:HookScript("OnEditFocusGained", function()
-		index = nil
+		index, enterWhenDone = nil, false
 		Update()
 	end)
 	-- (The main box: every match in the results window, UI/Find.lua, to
