@@ -625,6 +625,19 @@ local function Place(frame, t, dx, dy, scale, hang)
 	end
 end
 
+-- How far right of its place over the unit the health bar sits now, by our
+-- layout (the center shift and the Health bar's own x), in the unit frame's
+-- units: Range Vision's mark over the unit. Table reads only.
+function ns.PlateLayoutBarShift(plate)
+	local unitFrame = plate and plate.UnitFrame
+	if not unitFrame then return 0 end
+	local dx = 0
+	local root, bar = track[unitFrame.CastBarsContainer or false], track[unitFrame.HealthBarsContainer or false]
+	if root and root.applied == true then dx = dx + root.aDx end
+	if bar and bar.applied == true then dx = dx + bar.aDx end
+	return dx
+end
+
 -- The name inside the bar (Name in bar), its ends 4 in from the bar's.
 local function PlaceInBar(frame, inBar, x, y)
 	frame:ClearAllPoints()

@@ -594,6 +594,52 @@ for _, case in ipairs({ { "Row A", "DONE: 2 pass, 0 fail" }, { "Row B", "DONE: 1
 		and Has(log, "row B circle: ") ~= nil and not _G.CinematicBeaconTurn:IsShown(),
 		Has(log, "Lua error") or Has(log, "verdict FAIL") or Has(log, "DONE: ") or "never done")
 end
+-- The beaconcenter step: a plate with the game's parts, its level box as the
+-- setting says, the bar's shift 18 left with Layout on (the real geometry:
+-- platelayout.lua).
+do
+	local kept = { C_NamePlate, ns.PlateLayoutBarShift, ns.PlateLayoutChanged, ns.RangeTargetWhyNot, ns.Reachable,
+		UnitIsPlayer, UnitGUID, UnitExists }
+	local plate = CreateFrame("Frame")
+	local uf = CreateFrame("Frame", nil, plate)
+	plate.UnitFrame = uf
+	uf.HealthBarsContainer = CreateFrame("Frame", nil, uf)
+	uf.healthBar = CreateFrame("Frame", nil, uf.HealthBarsContainer)
+	uf.name = uf:CreateFontString()
+	local box = CreateFrame("Frame", nil, uf)
+	uf.PlayerLevelDiffFrame = box
+	rawset(box, "GetAlpha", function() return ns.db.styleOver_platePartLevel == "hide" and 0 or 1 end)
+	-- (No plate till the game's enemy nameplates are on, then a moment later:
+	-- run qb2f0 waited on for good with them off. And the box says what's missing.)
+	local plateAt = now + 6
+	local function PlateUp() return GetCVar("nameplateShowEnemies") == "1" and now >= plateAt end
+	SetCVar("nameplateShowEnemies", "0")
+	C_NamePlate = { GetNamePlateForUnit = function(unit) return unit == "target" and PlateUp() and plate or nil end,
+		GetNamePlates = function() return PlateUp() and { plate } or {} end }
+	ns.PlateLayoutBarShift = function() return ns.db.plateLayout and -18 or 0 end
+	ns.PlateLayoutChanged = function() end
+	ns.RangeTargetWhyNot = function() return nil end
+	ns.Reachable = function() return true end
+	UnitIsPlayer = function(unit) return unit == "player" end
+	UnitGUID = function(unit) return "Creature-" .. tostring(unit) end
+	UnitExists = function(unit) return unit == "target" or unit == "player" end
+	local level, layout = ns.db.styleOver_platePartLevel, ns.db.plateLayout
+	ns.TestKitRun("rangehint beaconcenter")
+	Advance(40)
+	log = CinematicDB.rangeHintTestLog
+	Check("beaconcenter: three cases, every verdict", Has(log, "DONE: 10 pass, 0 fail") ~= nil and Has(log, "Lua error") == nil
+		and not (_G.CinematicBeaconGuide and _G.CinematicBeaconGuide:IsShown()),
+		Has(log, "Lua error") or Has(log, "verdict FAIL") or Has(log, "DONE: ") or (log and log[#log]))
+	Check("beaconcenter: nameplates off at the start: turned on, the wait says what's missing, off again after",
+		Has(log, "waiting on: that mob has no nameplate up") ~= nil and Has(log, "waiting on: nothing") ~= nil
+		and GetCVar("nameplateShowEnemies") == "0", GetCVar("nameplateShowEnemies"))
+	Check("beaconcenter: the level box setting put back", ns.db.styleOver_platePartLevel == level and ns.db.plateLayout == layout,
+		tostring(ns.db.styleOver_platePartLevel) .. ", " .. tostring(ns.db.plateLayout))
+	if os.getenv("KIT_LOG") then for _, line in ipairs(log or {}) do print("  log: " .. line) end end
+	C_NamePlate, ns.PlateLayoutBarShift, ns.PlateLayoutChanged, ns.RangeTargetWhyNot, ns.Reachable =
+		kept[1], kept[2], kept[3], kept[4], kept[5]
+	UnitIsPlayer, UnitGUID, UnitExists = kept[6], kept[7], kept[8]
+end
 print(fails == 0 and "ALL PASS" or ("FAILED " .. fails))
 -- luacheck: pop
 if fails > 0 then os.exit(1) end

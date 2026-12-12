@@ -5756,6 +5756,102 @@ ns.TestKit.Define({
 			holder:Hide()
 			r:Verdict(not lost, lost and ("the target was lost or changed at " .. lost) or "every look drawn on one target")
 		end },
+		-- (The user, 2026-12-12: "range vision nameplate icons aren't centered
+		-- over the unit. we need to consider with and without the level box".
+		-- A plate's places can't be read, so a thin line is drawn up the middle
+		-- of the unit's own plate frame: the ring's middle must sit on it, with
+		-- the level box, without it, and with Layout's Balanced bar. Offline:
+		-- rangelooks.lua, platelayout.lua.)
+		{ key = "beaconcenter", title = "The beacon centered over the unit: level box shown, hidden, and Layout's Balanced",
+			needs = "a living enemy mob you can target, its nameplate on screen, out of a fight",
+			proven = "q76d3 2026-12-12: 10/10, the ring on the unit's middle in all three shots",
+			run = function(r)
+			local RL = ns.RangeLooks
+			if not (RL and RL.Rig and ns.PlateLayoutBarShift and ns.PlateLayoutChanged) then return r:Fail("Range Vision or the plate layout's code not loaded") end
+			-- (The nameplates turned on by the step: the kit's CineMode off left
+			-- nameplateShowEnemies at 0, so no target ever had one and the box
+			-- waited on for good, qb2f0 "stuck".)
+			if InCombatLockdown() then
+				r:WaitFor("Hands off: waiting for the fight to end.", { handsOff = true, check = function() return not InCombatLockdown() end })
+			end
+			if not r:PlateSetup("crowd") then return r:Fail("enemy nameplates didn't turn on (the line above says which setting)") end
+			local function WhyNot()
+				local why = InCombatLockdown() and "you're in a fight" or ns.RangeTargetWhyNot()
+				if why then return why end
+				if UnitIsPlayer("target") then return "that's a player, not a mob" end
+				local plate = C_NamePlate.GetNamePlateForUnit("target")
+				if not plate then return "that mob has no nameplate up: get closer or face it" end
+				if not ns.Reachable(plate) then return "that nameplate is locked by the game: try another mob" end
+			end
+			local function Ready() return not WhyNot() and "ok" end
+			-- (What's still missing, logged as it changes and said in the box once each.)
+			local ASK = "Target a living enemy MOB (don't attack), its nameplate on screen. Three shots follow, nothing more to do."
+			local said, last = {}, nil
+			r:WaitFor(ASK, { handsOff = Ready() and true or nil, check = function()
+				local why = WhyNot()
+				if why ~= last then
+					last = why
+					r:Log("  waiting on: " .. tostring(why or "nothing"))
+					if why and why ~= "no target" and not said[why] then
+						said[why] = true
+						r:Prompt(ASK, "Not yet: " .. why .. ".")
+					end
+				end
+				return not why and "ok"
+			end })
+			if InCombatLockdown() then return r:Skip("in a fight: plate settings can't change") end
+			local guid = UnitGUID("target")
+			r:Set("handleRangeHint", true)
+			RowsAsNew(r)
+			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
+			r:Set("rangeLookPlate", "beacon")
+			r:Set("rangeLookBeaconArt", "ring")
+			r:Set("styleGeneral", true)
+			r:Set("handlePlateStyle", true)
+			local guide = _G.CinematicBeaconGuide or CreateFrame("Frame", "CinematicBeaconGuide", UIParent)
+			guide.line = guide.line or guide:CreateTexture(nil, "OVERLAY")
+			guide.line:SetAllPoints()
+			guide.line:SetColorTexture(0, 1, 1, 1)
+			for _, case in ipairs({
+				{ "level box shown", "show", false, true }, { "level box hidden", "hide", false, false },
+				{ "level box shown, Layout's Balanced", "show", true, true },
+			}) do
+				r:Set("styleOver_platePartLevel", case[2])
+				r:Set("plateLayout", case[3])
+				r:Set("plateLayoutData", case[3] and { all = { center = "balanced", parts = {} } } or {})
+				ns.PlateLayoutChanged()
+				ns.RangeLooksRefresh()
+				RL.Test(true, 3) -- (held 3 steps out)
+				r:Sleep(1.5)
+				local plate = C_NamePlate.GetNamePlateForUnit("target")
+				if not (plate and plate.UnitFrame) or UnitGUID("target") ~= guid then
+					RL.Test(false)
+					guide:Hide()
+					r:PlateSetupEnd()
+					return r:Skip("the target or its nameplate went away at: " .. case[1])
+				end
+				local uf = plate.UnitFrame
+				guide:ClearAllPoints()
+				guide:SetSize(1, 110)
+				local okG, err = pcall(guide.SetPoint, guide, "BOTTOM", uf, "BOTTOM", 0, 0)
+				guide:SetShown(okG)
+				local rig, st = RL.Rig(), RL.State()
+				local shift = ns.PlateLayoutBarShift(plate)
+				r:Log(("  %s: mark on %s, x %s, the bar's shift %s, holder's right on %s, lift %s, guide %s, error %s"):format(case[1],
+					rig.mid == uf.HealthBarsContainer and "the bar's container" or "something else", tostring(rig.midX), tostring(shift),
+					st.plateRight == uf.PlayerLevelDiffFrame and "the level box" or "the bar", tostring(rig.beaconLift),
+					tostring(okG or err), tostring(st.placeError)))
+				r:Verdict(st.hung and rig.beacon:IsVisible() and rig.beacon:GetAlpha() > 0.5, case[1] .. ": the ring is lit on the plate")
+				r:Verdict((st.plateRight == uf.PlayerLevelDiffFrame) == case[4], case[1] .. ": the level box is as this case says")
+				r:Verdict(rig.mid == uf.HealthBarsContainer and (shift ~= 0) == case[3] and (shift == 0) == (rig.midX == 0),
+					case[1] .. ": the ring over the unit, the bar's shift undone")
+				r:Shot(case[1] .. ": the ring's middle on the light blue line (the unit's middle)")
+				RL.Test(false)
+				guide:Hide()
+				r:Sleep(0.3)
+			end
+			r:PlateSetupEnd()
+		end },
 		-- (The user, 2026-12-12, of Beacon: Circle: "glitches out a bit as it
 		-- gets to the largest size". Row A moves as it did, on the game's
 		-- BOUNCE looping; row B by the looks' own motions now. First each
@@ -5978,7 +6074,7 @@ ns.TestKit.Define({
 		end
 		-- (the plateline probe's frames, if a stop cut it short)
 		for _, name in ipairs({ "CinematicPlateLineHolder", "CinematicPlateLineFeet", "CinematicPlateArtProbe", "CinematicPlateLooksPreview",
-			"CinematicUnderArtProbe" }) do
+			"CinematicUnderArtProbe", "CinematicBeaconGuide" }) do
 			if _G[name] then _G[name]:Hide() end
 		end
 		-- (the plateart probe hides Range Vision's own plate looks while it runs)

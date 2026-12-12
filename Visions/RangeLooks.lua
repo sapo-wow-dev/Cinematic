@@ -838,8 +838,15 @@ local function Taller(bar, box, plate)
 	if issecretvalue and (issecretvalue(bh) or issecretvalue(xh) or issecretvalue(s)) then return 0 end
 	return s > 0 and math.max(0, (xh - bh) / 2 / s) or 0
 end
-local function PlacePlate(rig, bar, box)
+-- mid: what the beacon is centered over (the plate's HealthBarsContainer, or
+-- the bar): the game keeps that over the unit, level box or not (the box is
+-- added past the bar's right end, Camelot's NamePlateLevelFrame.xml). On the
+-- holder's middle the beacon sat half the box's width right of the mob, the
+-- user 2026-12-12. Not the bar itself on a plate: the Classic style draws it
+-- off its container's middle.
+local function PlacePlate(rig, bar, box, mid)
 	local plate = rig.plate
+	rig.mid = mid or bar
 	local right, lift = bar, 0
 	if box then
 		right = box
@@ -1516,7 +1523,8 @@ local function DrawBeacon(rig, st, alpha, r, g, b, outNow, on)
 	if not outNow and land then rise = rise * Smooth(Clamp01(st.flash / math.max(0.01, st.flashLen))) end
 	t:ClearAllPoints()
 	t:SetSize(w, h)
-	t:SetPoint("BOTTOM", rig.plate, "TOP", 0, rise + (rig.beaconLift or 0))
+	-- (Over the unit, not the holder's middle: PlacePlate's mid. The top still the holder's.)
+	t:SetPoint("BOTTOM", rig.mid, "TOP", rig.midX or 0, rise + (rig.beaconLift or 0) + (rig.plateLift or 0))
 	local cr, cg, cb = 1, 1, 1
 	if S("Beacon", "Tint") then cr, cg, cb = LookColor("Beacon", r, g, b) end
 	t:SetVertexColor(cr, cg, cb)
@@ -2543,6 +2551,18 @@ local function LevelBoxMovedOff()
 	if not part then return false end
 	return part.to ~= nil or (tonumber(part.x) or 0) < 0
 end
+-- How far the beacon goes from the bar's middle back over the unit: the Layout
+-- tab's own move of the bar (its Balanced or custom center, its Health bar
+-- left or right), undone, in the holder's units. Every frame while hung (what's
+-- shown moves a Balanced plate): table reads, the scales asked only when moved.
+function YouArt.MidShift(plate)
+	local dx = ns.PlateLayoutBarShift and ns.PlateLayoutBarShift(plate) or 0
+	if dx == 0 then return 0 end
+	local okU, us = pcall(plate.UnitFrame.GetEffectiveScale, plate.UnitFrame)
+	local okP, ps = pcall(rig.plate.GetEffectiveScale, rig.plate)
+	if not (okU and okP) or (issecretvalue and (issecretvalue(us) or issecretvalue(ps))) then return -dx end
+	return ps > 0 and -dx * us / ps or -dx
+end
 -- Hangs the screen's holder on the target's plate; false with none (or locked).
 local function Hang()
 	local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit("target")
@@ -2553,10 +2573,12 @@ local function Hang()
 		return false
 	end
 	local box = LevelBoxOf(plate)
+	if plate.UnitFrame then rig.midX = YouArt.MidShift(plate) end
 	if plate == plateOf and box == boxOf then return true end
 	local bar = BarOf(plate)
 	if not bar then return false end
-	local ok, err = pcall(PlacePlate, rig, bar, box and not LevelBoxMovedOff() and box or nil)
+	local ok, err = pcall(PlacePlate, rig, bar, box and not LevelBoxMovedOff() and box or nil,
+		plate.UnitFrame and plate.UnitFrame.HealthBarsContainer)
 	if not ok then
 		placeError = tostring(err)
 		ns.Log("range", "looks: can't hang on the plate: " .. placeError)

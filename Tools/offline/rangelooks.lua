@@ -404,6 +404,43 @@ do
 	Check(A(b) > 0.5 and A(e1) == 0 and b._pt and b._pt[1] == "BOTTOM" and b._pt[3] == "TOP",
 		("Beacon: lit over the plate, the arrows gone (%.2f, %s)"):format(A(b), tostring(b._pt and b._pt[1])))
 	Check(turn ~= nil and plays[b] == true, "Beacon: the ring's turn plays while out of range")
+	-- (Centered over the unit, level box or not: the user 2026-12-12, "icons
+	-- aren't centered over the unit". On the game's HealthBarsContainer, which
+	-- stays over the unit, never on the holder that reaches round the box; the
+	-- Layout tab's move of the bar undone, in the holder's units.)
+	do
+		local uf = plate.UnitFrame
+		local box, container = CreateFrame("Frame", nil, uf), CreateFrame("Frame", nil, uf)
+		rawset(box, "GetAlpha", function() return 1 end)
+		rawset(box, "GetHeight", function() return 20.83 end)
+		rawset(uf.healthBar, "GetHeight", function() return 15.83 end)
+		uf.PlayerLevelDiffFrame, uf.HealthBarsContainer = box, container
+		local shift, keptShift, keptScale = 0, ns.PlateLayoutBarShift, uf.GetEffectiveScale
+		ns.PlateLayoutBarShift = function() return shift end
+		local y = {}
+		for i, case in ipairs({ { true, 0, "level box shown" }, { false, 0, "level box hidden" },
+			{ true, -20, "level box shown, the bar 20 left (Layout)" }, { false, 8, "no box, the bar 8 right (Layout)" } }) do
+			box:SetShown(case[1])
+			shift = case[2]
+			RL.Wake()
+			Run(0.3)
+			y[i] = b._pt[5]
+			Check(RL.State().plateRight == (case[1] and box or uf.healthBar) and b._pt[2] == container and b._pt[4] == -case[2],
+				("Beacon, %s: over the unit (on the bar's container %s, x %s)"):format(case[3], tostring(b._pt[2] == container), tostring(b._pt[4])))
+		end
+		Check(math.abs(y[1] - y[2] - 2.5) < 0.01, ("Beacon: as high over the box's top as before (%s, %s)"):format(tostring(y[1]), tostring(y[2])))
+		shift = -20
+		rawset(uf, "GetEffectiveScale", function() return F.plate:GetEffectiveScale() * 0.5 end)
+		RL.Wake()
+		Run(0.3)
+		Check(b._pt[4] == 10, "Beacon: a plate drawn half the size, the shift halved (" .. tostring(b._pt[4]) .. ")")
+		rawset(uf, "GetEffectiveScale", rawget(uf, "GetEffectiveScale") ~= keptScale and keptScale or nil)
+		ns.PlateLayoutBarShift = keptShift
+		box:Hide()
+		uf.PlayerLevelDiffFrame, uf.HealthBarsContainer = nil, nil
+		RL.Wake()
+		Run(0.3)
+	end
 	Pick("rangeLookBeaconArt", "diamond")
 	Check(b.motions.spin ~= nil, "Beacon diamond: its spin made")
 	Pick("rangeLookBeaconArt", nil)

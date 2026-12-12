@@ -466,6 +466,22 @@ for _, part in ipairs(ns.PLATE_LAYOUT_PARTS) do if not part.own then ALL[#ALL + 
 local ALWAYS = { count = "always" }
 Set({ center = "balanced", parts = { marker = ALWAYS, elite = ALWAYS, buffs = ALWAYS, crowd = ALWAYS } })
 Check("balanced: the whole plate's middle on the unit", Near(GroupCX(ALL), UnitCX()), GroupCX(ALL) - UnitCX())
+-- (ns.PlateLayoutBarShift: Range Vision's beacon goes back over the unit by it,
+-- the user 2026-12-12. Each way the bar moves, against where it ends up; the
+-- beacon's spot, the bar's middle less the shift, is the unit's every time.)
+for _, case in ipairs({
+	{ "no layout moves", { parts = {} } },
+	{ "only the level box moved", { parts = { level = { x = 12 } } } },
+	{ "balanced", { center = "balanced", parts = { marker = ALWAYS, elite = ALWAYS, buffs = ALWAYS, crowd = ALWAYS } } },
+	{ "custom center 30", { center = "custom", cx = 30, parts = {} } },
+	{ "the bar 14 left", { parts = { health = { x = -14 } } } },
+	{ "custom 30 and the bar 14 left", { center = "custom", cx = 30, parts = { health = { x = -14 } } } },
+}) do
+	Set(case[2])
+	local shift, off = ns.PlateLayoutBarShift(plateA), CX(ufA.HealthBarsContainer) - UnitCX()
+	Check("the bar's shift, " .. case[1] .. ": the bar less it is over the unit", Near(shift, off), shift .. " vs " .. off)
+end
+Check("the bar's shift: no plate, none", ns.PlateLayoutBarShift(nil) == 0 and ns.PlateLayoutBarShift({}) == 0)
 Set({ center = "balanced", parts = { level = { count = "never" }, crowd = { count = "never" }, marker = ALWAYS,
 	elite = ALWAYS, buffs = ALWAYS } })
 local rest = {}

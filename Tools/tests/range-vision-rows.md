@@ -322,3 +322,34 @@ landing adds where the camera has you (ns.ShoulderYouFromSpot). Offline:
 clicklanding.lua, at the video's settings: -0.074 of half across and 0.261 up,
 the video's feet at -0.071 and 0.248. Under you's own looks still stay at
 their spot with Frames follow you off.
+
+## The beacon over the unit (beaconcenter, Forever)
+
+2026-12-12, the user: "range vision nameplate icons aren't centered over the
+unit. we need to consider with and without the level box" (their shot: the
+ring right of the name, over the bar and level box's shared middle). Cause:
+the beacon hung on the holder that reaches round the level box. The game adds
+the box past the bar's end and leaves the bar over the unit (Camelot's
+NamePlateLevelFrame.xml, UpdateAnchors). Now on HealthBarsContainer, Layout's
+move of the bar undone (ns.PlateLayoutBarShift). Offline: rangelooks.lua on
+both clients, platelayout.lua. The brackets and arrows still go round both.
+
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| B1 | Ring's middle on the unit's middle, level box shown? | forever | yes | q76d3 |
+| B2 | The same, level box hidden? | forever | yes | q76d3 |
+| B3 | The same, Layout's Balanced on (the bar moved left)? | forever | yes (bar 20 left, undone) | q76d3 |
+
+Plan: all yes -> done. One off -> its log line has what the ring hung on, the
+shift and the lift; the guide line shows by how much.
+
+Result qb2f0 (run 1, 2026-12-12 12:32, Riverglades): stuck at the ask, skipped
+by the user, no shots; B1-B3 open. The test's fault: the kit turned CineMode
+off, which left nameplateShowEnemies at 0, so no target had a nameplate, and
+the box never said so. Now the step turns nameplates on itself (PlateSetup
+crowd, put back after) and the box says what's missing; the offline dry run
+starts with them off.
+
+Result q76d3 (run 2, 2026-12-12 12:58, Riverglades): 10 pass, 0 fail, no
+errors, all 3 shots opened: the ring's middle on the guide line and over the
+mob in each. Settled on Forever. Not seen in game: retail (offline only).
