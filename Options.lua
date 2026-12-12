@@ -4185,7 +4185,7 @@ function menu.LiftTitleLine(content, holder, lineY)
 		-- moved, with the path: a HUD section's palette, its switch tied to a
 		-- part of the line but down by its heading, is neither (run q504e).)
 		local _, y0 = title:GetCenter()
-		line = { title = title, spacer = spacer, members = {}, direct = {}, scans = 0, y0 = y0, homes = {} }
+		line = { content = content, title = title, spacer = spacer, members = {}, direct = {}, scans = 0, y0 = y0, homes = {} }
 		if holder then
 			local box = CreateFrame("Frame", nil, holder)
 			box:SetAllPoints(holder)
@@ -4278,13 +4278,18 @@ end
 function menu.PlaceTitleLine(line, target, stop)
 	for _, each in ipairs(line.direct) do
 		local object = each.object
-		if object.titleLineOut then -- (back from where its page put it: menu.TitleLineLeave)
-			object.titleLineOut = nil
-			if line.homes[object] then object:SetParent(line.holder) end
-		end
-		object:ClearAllPoints()
-		for _, point in ipairs(each.points) do
-			object:SetPoint(point[1], point[2] == line.title and target or point[2], point[3], point[4], point[5])
+		-- (A HUD section up: its "?" stays by the section's heading. Placed again
+		-- a moment after Layout it came back up here, on the On/Off switch:
+		-- Party & Raid > Raid, 2026-12-11.)
+		if not (object.titleLineOut and line.content.headerSwitchOff) then
+			if object.titleLineOut then -- (back from where its page put it: menu.TitleLineLeave)
+				object.titleLineOut = nil
+				if line.homes[object] then object:SetParent(line.holder) end
+			end
+			object:ClearAllPoints()
+			for _, point in ipairs(each.points) do
+				object:SetPoint(point[1], point[2] == line.title and target or point[2], point[3], point[4], point[5])
+			end
 		end
 	end
 	local edge = stop and stop:GetLeft()
@@ -4360,6 +4365,60 @@ function menu.MakePageBar(parent, box, opts)
 	-- (Also as its hub shows again on the page it had, no repaint of the path
 	-- then: a profile pick may have changed what it says.)
 	parent:HookScript("OnShow", PaintLoad)
+	-- The named page's On/Off switch, right of its name, on every page that has
+	-- one (2026-12-11, the user: "some pages have this green on off switch and
+	-- some dont. it seems sporadic"): a page with no tabs has its own there
+	-- (MakeHeaderSwitch, menu.LiftTitleLine); this one stands in on a page under
+	-- tabs (ns.DropPageHeader drops theirs) and on the HUD page's sections. The
+	-- same switch on all of a page's tabs: the one the path names, not the tab's
+	-- (a right-click on a tab still flips that tab's). Made once a hub, the first
+	-- time it's needed; painted as the page shown or a setting changes, nothing
+	-- per frame. opts.switchPage(): the page the path names.
+	-- (Right of the star while it's a favorite. Away while the open search box
+	-- needs its room.)
+	local function PaintSwitch()
+		local name = opts.switchPage and opts.switchPage()
+		local content = opts.content and opts.content()
+		local last = bar.pageText
+		local on, held, why
+		if name and last and content and (content.tabbedPage or content.headerSwitchOff) and ns.GetDB() then
+			on, held, why = menu.PageSwitchState(name)
+		end
+		local toggle = bar.switch
+		if on == nil then
+			if toggle then toggle:Hide() end
+			return
+		end
+		if not toggle then
+			toggle = CreateFrame("Button", nil, parent)
+			toggle.searchSkip = true
+			ns.MakeSwitchLook(toggle)
+			toggle:SetScript("OnEnter", function(self)
+				GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+				GameTooltip:SetText(ns.PageLabel(self.page) or "", 1, 0.82, 0)
+				GameTooltip:AddLine(self.why or L["Turns this page on or off, all its tabs with it."], 1, 1, 1, true)
+				GameTooltip:Show()
+			end)
+			toggle:SetScript("OnLeave", function() GameTooltip:Hide() end)
+			toggle:SetScript("OnClick", function(self)
+				if self.why then return end -- (off with the one it's under: its tip says which)
+				ns.FlipPageSwitch(self.page)
+				ns.PaintPageSwitches()
+			end)
+			bar.switch = toggle
+		end
+		toggle.page, toggle.why = name, why
+		ns.PaintSwitchLook(toggle, on and not held, held)
+		local star = box.favoriteStar
+		toggle:ClearAllPoints()
+		toggle:SetPoint("LEFT", star and star.on and star or last, "RIGHT", 8, 0)
+		toggle:Show()
+		if box:IsShown() then
+			local right, edge = toggle:GetRight(), (box.Left and box.Left.GetLeft and box.Left or box):GetLeft()
+			if right and edge and right > edge - 4 then toggle:Hide() end
+		end
+	end
+	bar.PaintSwitch = PaintSwitch
 	-- (The star after the page's name (a hub's path) or left of the search.)
 	local function PlaceStar()
 		PaintLoad()
@@ -4372,7 +4431,7 @@ function menu.MakePageBar(parent, box, opts)
 			bar.line.Place = PlaceStar
 			menu.PlaceTitleLine(bar.line, star and star.on and star or last, box:IsShown() and box or right)
 		end
-		if not star then return end
+		if not star then return PaintSwitch() end
 		star:ClearAllPoints()
 		if last and last:IsShown() then
 			star:SetPoint("LEFT", last, "RIGHT", 4, 0)
@@ -4382,6 +4441,7 @@ function menu.MakePageBar(parent, box, opts)
 			star:SetPoint("RIGHT", edge, "LEFT", -6, 0)
 			star.placedBy = edge
 		end
+		PaintSwitch() -- (after the star: it goes right of it)
 	end
 	bar.PlaceStar = PlaceStar
 	-- The search box: in the icon's place while open; shut again as it loses
@@ -5414,6 +5474,7 @@ do
 				left = EDGE + 4, top = -19,
 				reset = function() return hub.current and hub.resetContent end,
 				path = function() return menu.HubPath(hub) end, holder = true,
+				switchPage = function() return menu.NamedPage(hub) end,
 				content = function() return hub.current and hub.current.canvas and hub.current.canvas.content end })
 			frame.pageBar = hub.bar -- (the tests')
 		end
@@ -5721,6 +5782,7 @@ do
 		if not ns.GetDB() then return end
 		for _, hub in ipairs(HUBS) do
 			for _, tile in ipairs(hub.tiles or {}) do PaintSwitch(tile) end
+			if hub.bar and hub.frame:IsVisible() then hub.bar.PaintSwitch() end
 			if hub.host then PaintOffCard(hub) end
 		end
 	end
@@ -6531,6 +6593,30 @@ do
 		if not (switch and GameTooltip:IsOwned(owner)) then return end
 		SwitchLine(switch)
 		GameTooltip:Show()
+	end
+
+	-- A page's switch as its top line shows it (menu.MakePageBar): on, held (off
+	-- with one it's under), why it's held. Nil: no switch a click could flip.
+	function menu.PageSwitchState(name)
+		local tile = byName[name]
+		if not tile then return nil end
+		if tile.groupSwitches and #tile.groupSwitches > 0 then
+			local held = true
+			for _, switch in ipairs(tile.groupSwitches) do
+				local _, eachHeld = SwitchState(switch)
+				if not eachHeld then held = false end
+			end
+			return GroupOn(tile), held, held and HeldLine(tile.groupSwitches[1].key) or nil
+		end
+		local switch = TileSwitch(tile, true)
+		if not switch or switch.follows then return nil end
+		local on, held = SwitchState(switch)
+		return on, held or false, held and HeldLine(switch.key) or nil
+	end
+	-- The page a hub's top line names (its path's last step): the icon's, on any of its tabs.
+	function menu.NamedPage(hub)
+		local tile = hub.current and Lit(hub.current)
+		return tile and tile.english
 	end
 
 	-- A page's name as its icon shows it, by its English name.
@@ -11587,6 +11673,17 @@ function PageMakers.CreateCombatPanel()
 		-- (Each section's frames' Style page, a palette by its heading: ns.StyleIcon.)
 		local SECTION_STYLES = { units = "Unit Style", prd = "Personal Style", playercast = "Player Cast Style",
 			bars = "Action Style", raid = "Raid Style" }
+		-- (Whether a section's switch is its icon's only one, the top line's: every
+		-- key of the icon under the same switch, and the icon no tab of another.)
+		local function SwitchOnTop(key)
+			local icon = IconOf(key)
+			if not icon or icon.tabOf then return false end
+			local own = ns.SHOW_IN_SWITCH[icon.keys[1]]
+			for _, each in ipairs(icon.keys) do
+				if ns.SHOW_IN_SWITCH[each] ~= own then return false end
+			end
+			return own ~= nil
+		end
 		local function Section(page, heading, tab, link)
 			local sectionRows = {}
 			for _, item in ipairs(ns.COMBAT_SHOW) do
@@ -11640,7 +11737,16 @@ function PageMakers.CreateCombatPanel()
 				sectionSwitch.tip = L["Turns this section on or off. When it's off, CineMode leaves its frames alone."]
 				MakeHeaderSwitch(holder, sectionSwitch)
 				section.switch = sectionSwitch -- (a right-click on its sub-tab flips it)
-				if section.firstLink and sectionSwitch.header then
+				-- (Its icon's one switch: in the top line since 2026-12-11, by the
+				-- page's name, so not here too. Kept on the sub-tabs' (Unit
+				-- Frames') and Raid's, whose switch isn't the one up there.)
+				section.switchOnTop = SwitchOnTop(section.key)
+				if section.switchOnTop and sectionSwitch.header then
+					sectionSwitch.header:Hide()
+					sectionSwitch.header.Show = sectionSwitch.header.Hide
+					sectionSwitch.header.SetShown = sectionSwitch.header.Hide
+				end
+				if section.firstLink and sectionSwitch.header and not section.switchOnTop then
 					section.firstLink:ClearAllPoints()
 					section.firstLink:SetPoint("LEFT", sectionSwitch.header, "RIGHT", 8, 0)
 				end
@@ -11648,7 +11754,8 @@ function PageMakers.CreateCombatPanel()
 			-- (A palette past its switch to its frames' Style page, 2026-11-17.)
 			local stylePage = SECTION_STYLES[section.key]
 			if stylePage and not section.firstLink then
-				ns.StyleIcon(frame, section.switch and section.switch.header or section.helpSpot, stylePage, Tooltip)
+				ns.StyleIcon(frame, section.switch and not section.switchOnTop and section.switch.header or section.helpSpot,
+					stylePage, Tooltip)
 			end
 			section.body:SetPoint("TOPLEFT", frame, "TOPLEFT")
 			section.body:SetSize(1, 1)
