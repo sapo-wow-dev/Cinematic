@@ -205,6 +205,84 @@ for _, inside in ipairs({ true, false }) do
 	end
 end
 
+-- Later changes, the set still on and theirs standing: a line for each with
+-- who did it (before 2026-12-12: none), who wins unchanged, never our own
+-- writes, five lines then one last for a setting written over and over.
+local function Lines(from, pattern)
+	local n, last = 0, nil
+	for i = from + 1, #ns.db.log do
+		local by = ns.db.log[i]:match(pattern)
+		if by then n, last = n + 1, by end
+	end
+	return n, last
+end
+local AGAIN = "changed again to 1 outside the addon %(by (.*)%)$"
+local function Later(write)
+	cvars[CVAR] = "0"
+	ns.ApplyCVarSet(hold, true)
+	CASES[1][2]("0")
+	local from = #ns.db.log
+	write("1")
+	local n, who = Lines(from, AGAIN)
+	local all = Lines(from, "(" .. CVAR .. " changed)")
+	local state = ("held %s, value %s, saved %s"):format(tostring(ns.IsCVarHeld(CVAR)), cvars[CVAR], tostring(ns.db.savedCVars[CVAR]))
+	ns.ApplyCVarSet(hold, false)
+	return n, who, all, state .. ", after " .. cvars[CVAR]
+end
+local OURS = {
+	{ "our own plain SetCVar", Chunk("@Interface/AddOns/CinematicDev/Effects.lua", global, 298) },
+	{ "our own C_CVar.SetCVar", Chunk("@Interface/AddOns/CinematicDev/Effects.lua", direct, 299) },
+	{ "our Core.lua's plain SetCVar", Chunk("@Interface/AddOns/CinematicDev/Core.lua", global, 4284) },
+	{ "ours through the game's Settings code", function(v)
+		Chunk("@Interface/AddOns/CinematicDev/Options.lua", viaGame, 30)(SettingsSetValue, v)
+	end },
+}
+for _, inside in ipairs({ true, false }) do
+	eventInside = inside
+	local way = "later, " .. (inside and "event" or "hook")
+	for _, case in ipairs(CASES) do
+		local n, who, all, state = Later(case[2])
+		Check(way .. ": " .. case[1], n == 1 and all == 1 and who == case[3], who or "nothing logged")
+		Check(way .. ": " .. case[1] .. ": theirs stands", state == "held false, value 1, saved nil, after 1", state)
+	end
+	for _, case in ipairs(OURS) do
+		local _, _, all, state = Later(case[2])
+		Check(way .. ": " .. case[1] .. ": no line", all == 0 and state == "held false, value 1, saved nil, after 1", state)
+	end
+	-- (The same value again, and a change once no set is on: no line.)
+	cvars[CVAR] = "0"
+	ns.ApplyCVarSet(hold, true)
+	CASES[1][2]("0")
+	local from = #ns.db.log
+	CASES[1][2]("0")
+	Check(way .. ": the same value again: no line", #ns.db.log == from, #ns.db.log - from)
+	-- (An addon writing it over and over.)
+	-- (Only WhoWroteCVar's reads, 40 levels and 10: another hook's are its own.)
+	local stacks, others, realStack = 0, {}, debugstack
+	-- luacheck: push ignore 121
+	debugstack = function(start, top, bottom)
+		local stack = realStack((start or 1) + 1, top, bottom)
+		if top == 40 and bottom == 10 then stacks = stacks + 1 else others[stack:match("CinematicDev/[^\n]-:%d+") or "?"] = true end
+		return stack
+	end
+	for i = 1, 500 do CASES[1][2](i % 2 == 1 and "1" or "0") end
+	debugstack = realStack
+	-- luacheck: pop
+	for file in pairs(others) do print("  (call stacks read by another hook too: " .. file .. ")") end
+	Check(way .. ": 500 changes: 6 lines", #ns.db.log - from == 6 and Lines(from, "keeps (changing) outside") == 1,
+		#ns.db.log - from)
+	Check(way .. ": 500 changes: 6 call stacks read", stacks == 6, stacks)
+	ns.ApplyCVarSet(hold, false)
+	from = #ns.db.log
+	CASES[1][2]("1")
+	Check(way .. ": no set on: no line", #ns.db.log == from, #ns.db.log - from)
+	-- (Held afresh: the count starts again.)
+	cvars[CVAR] = "0"
+	local n = Later(CASES[1][2])
+	Check(way .. ": held afresh: a line again", n == 1, n)
+end
+eventInside = true
+
 -- The other spellings of a level (looplabel.lua's [string "@file"], and plain
 -- Lua's file:line and "(tail call)").
 for _, way in ipairs({ "string", "plain" }) do
@@ -227,6 +305,158 @@ for _, inside in ipairs({ true, false }) do
 	Check(("profiling, %s: %s"):format(inside and "event" or "hook", CASES[1][1]), who == CASES[1][3], who)
 end
 ns.StopProfile()
+
+-- In CineMode, a setting it needs on (a cineHold set's; fix card
+-- Tools/audits/2026-12-12-friend-plates-retake.md): held through every
+-- writer, ours back a frame later, one line who and one that it's back; yours
+-- at its end is the new value, but for the game's nameplate keys.
+local needs = { playerWins = true, cineHold = true, values = { [CVAR] = "1", nameplateShowFriendlyPlayers = "1" } }
+ns.CVarSet("CineMode needs it (stand-in)", "offline", needs)
+local timers, clock, fighting, refuse = {}, 5000, false, false
+local FRIENDS = "nameplateShowFriendlyPlayers"
+-- luacheck: push ignore 121 122
+C_Timer.After = function(_, fn) timers[#timers + 1] = fn end
+GetTime = function() return clock end
+InCombatLockdown = function() return fighting end
+local flags = { nameplateShowEnemies = false, nameplateShowFriendlyPlayers = false } -- (as Forever's)
+C_CVar.GetCVarInfo = function(name) return GetCVar(name), "0", true, false, false, flags[name] end
+local gameWrite = C_CVar.SetCVar
+local writes = 0
+C_CVar.SetCVar = function(name, value, ...)
+	if name == CVAR or name == FRIENDS then writes = writes + 1 end
+	if refuse and tostring(value) == "1" then return end -- (the game doesn't take ours)
+	return gameWrite(name, value, ...)
+end
+-- luacheck: pop
+local function NextFrame()
+	clock = clock + 0.03
+	local due = timers
+	timers = {}
+	for _, fn in ipairs(due) do fn() end
+	return #due
+end
+local function Hold(own)
+	cvars[CVAR], cvars[FRIENDS] = own or "1", own or "1"
+	ns.lastCinematic = true
+	ns.CineHolds(true)
+	ns.ApplyCVarSet(needs, true)
+	timers = {}
+	return #ns.db.log
+end
+local function LetGo()
+	ns.lastCinematic = false
+	ns.CineHolds(false)
+	ns.ApplyCVarSet(needs, false)
+	return cvars[CVAR]
+end
+for _, inside in ipairs({ true, false }) do
+	eventInside = inside
+	local way = "CineMode, " .. (inside and "event" or "hook") .. ": "
+	for _, case in ipairs(CASES) do
+		local from = Hold()
+		case[2]("0")
+		local held = ns.IsCVarHeld(CVAR) and cvars[CVAR] == "0" -- (never let go, nothing written inside the hook)
+		local frames = NextFrame()
+		local n, by = Lines(from, "changed to 0 outside the addon in CineMode %(by (.*)%): ours goes back")
+		local back = Lines(from, "(put back to 1: CineMode needs it on)")
+		local key = case[1] == "the game's nameplate key binding"
+		Check(way .. case[1], held and frames == 1 and n == 1 and by == case[3] and back == 1 and cvars[CVAR] == "1"
+			and ns.IsCVarHeld(CVAR), ("lines %d and %d, value %s, by %s"):format(n, back, cvars[CVAR], tostring(by)))
+		local after = LetGo()
+		Check(way .. case[1] .. (key and ": yours unchanged after" or ": yours after"), after == (key and "1" or "0"), after)
+	end
+end
+eventInside = true
+
+-- One press of the game's "all nameplates" key: one timer, two writes of ours,
+-- no frame work left behind.
+Hold()
+writes = 0
+local pressed = Chunk("ALLNAMEPLATES", "local a, b = ... a('0') b('0') return 1", 14)
+pressed(SettingsSetValue, Chunk(SETTING, "SetCVar('" .. FRIENDS .. "', ...) return 1", 286))
+Check("one key press: one timer", #timers == 1, #timers)
+local gameWrites = writes
+NextFrame()
+Check("one key press: two writes of ours", gameWrites == 2 and writes == 4 and cvars[CVAR] == "1" and cvars[FRIENDS] == "1",
+	("%d, then %d"):format(gameWrites, writes))
+Check("one key press: nothing waiting after", #timers == 0, #timers)
+
+-- What it costs when nothing matches: Lua steps and call stacks for 500
+-- writes of settings nobody holds, and of a held one at the value it has.
+local function Steps(fn)
+	local steps, stacks, realStack = 0, 0, debugstack
+	debugstack = function(...) stacks = stacks + 1 return realStack(...) end -- luacheck: ignore 121
+	debug.sethook(function() steps = steps + 1 end, "", 1)
+	fn()
+	debug.sethook()
+	debugstack = realStack -- luacheck: ignore 121
+	return steps, stacks
+end
+local check = ns.heldCVarCheck
+if check then
+	local steps, stacks = Steps(function() for _ = 1, 500 do check("Sound_MusicVolume") end end)
+	print(("  500 unrelated settings checked: %d Lua steps, %d call stacks"):format(steps, stacks))
+	Check("500 unrelated settings: no call stack, no timer", stacks == 0 and #timers == 0, stacks)
+	-- (Before 2026-12-12: 16 each.)
+	Check("500 unrelated settings: at most 18 steps each", steps <= 9100, steps / 500)
+	steps, stacks = Steps(function() for _ = 1, 500 do check(CVAR) end end)
+	print(("  500 writes of ours' own value: %d Lua steps, %d call stacks"):format(steps, stacks))
+	Check("500 writes of the value it has: no call stack, no timer", stacks == 0 and #timers == 0, stacks)
+end
+LetGo()
+
+-- The loop guard: another addon switching it off over and over.
+local function Addon() CASES[1][2]("0") end
+local from = Hold()
+for _ = 1, 20 do
+	Addon()
+	NextFrame()
+end
+local lines = Lines(from, "(left as it is till CineMode next turns on)")
+local backs = Lines(from, "(put back to 1: CineMode needs it on)")
+Check("an addon over and over: put back 5 times, then left, one line", backs == 5 and lines == 1 and cvars[CVAR] == "0"
+	and ns.IsCVarHeld(CVAR), ("back %d, lines %d, value %s"):format(backs, lines, cvars[CVAR]))
+Check("an addon over and over: its value after CineMode", LetGo() == "0", cvars[CVAR])
+from = Hold()
+Addon()
+NextFrame()
+Check("an addon over and over: held again next CineMode", cvars[CVAR] == "1"
+	and Lines(from, "(put back to 1: CineMode needs it on)") == 1, cvars[CVAR])
+LetGo()
+from = Hold()
+for _ = 1, 12 do
+	Addon()
+	NextFrame()
+	clock = clock + 3
+end
+Check("an addon every 3 s: always put back", cvars[CVAR] == "1" and Lines(from, "(left as it is)") == 0, cvars[CVAR])
+LetGo()
+-- (The player isn't counted: 12 presses in a second.)
+from = Hold()
+for _ = 1, 12 do
+	CASES[9][2]("0")
+	NextFrame()
+end
+Check("a key over and over: always put back", cvars[CVAR] == "1" and Lines(from, "(put back to 1: CineMode needs it on)") == 12, cvars[CVAR])
+LetGo()
+
+-- A fight: one not flagged put back at once; one the game doesn't take after
+-- all, or one flagged, put back as the fight ends. No tries between.
+Hold()
+fighting = true
+CASES[9][2]("0")
+NextFrame()
+Check("in a fight, not flagged: put back at once", cvars[CVAR] == "1", cvars[CVAR])
+refuse = true
+from = #ns.db.log
+CASES[9][2]("0")
+NextFrame()
+Check("in a fight, the game refuses it: said once, nothing waiting", cvars[CVAR] == "0" and #timers == 0
+	and Lines(from, "(again after it)") == 1, cvars[CVAR])
+refuse, fighting = false, false
+wow.Fire("PLAYER_REGEN_ENABLED")
+Check("then put back as the fight ends", cvars[CVAR] == "1", cvars[CVAR])
+Check("yours unchanged after it", LetGo() == "1", cvars[CVAR])
 
 -- A stack the game won't let us read (Checks.lua: "").
 secret = true

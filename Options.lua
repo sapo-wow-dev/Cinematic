@@ -3959,6 +3959,11 @@ do
 		end
 		if not elbow and button.cineElbow then button.cineElbow:Hide() end
 	end
+	function menu.PlatesLineClick(button)
+		local data = button:GetElementData()
+		local line = type(data) == "table" and data.data
+		if type(line) == "table" then ns.PlatesPageClick(line.category) end
+	end
 	function menu.PaintArrows()
 		local list = SettingsPanel and SettingsPanel.GetCategoryList and SettingsPanel:GetCategoryList()
 		local box = list and list.ScrollBox
@@ -3995,6 +4000,13 @@ do
 			if not isOurs and not button.cineFoldHooked and root ~= nil and button.GetElementData then
 				local data = button:GetElementData()
 				isRoot = type(data) == "table" and type(data.data) == "table" and data.data.category == root
+			end
+			-- (Any line may be the game's Nameplates page's, the lines being shared:
+			-- yours in place of CineMode's values before that page is drawn,
+			-- Core.lua's ns.PlatesPageClick. Hooked once a line.)
+			if not button.cinePlatesHooked and button.GetElementData then
+				button.cinePlatesHooked = true
+				button:HookScript("PreClick", menu.PlatesLineClick)
 			end
 			if (isOurs or isRoot) and not button.cineFoldHooked then
 				button.cineFoldHooked = true

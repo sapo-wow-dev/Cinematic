@@ -55,6 +55,7 @@ local function Gather()
 	for _, set in ipairs(ns.cvarSets) do
 		local flags = {}
 		if set.keep then flags[#flags + 1] = "kept (written back)"
+		elseif set.cineHold then flags[#flags + 1] = "CineMode keeps it, then yours"
 		elseif set.playerWins then flags[#flags + 1] = "your change wins" end
 		if set.secure then flags[#flags + 1] = "not in fights" end
 		for cvar, ours in pairs(set.values) do

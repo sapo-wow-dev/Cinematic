@@ -1,6 +1,7 @@
 -- The Help hub's Game Settings page: every game setting Cinematic
 -- changes for a while where your own change wins (sets marked playerWins,
--- ns.ApplyCVarSet; and the profiles' Cooldown Manager and personal resource
+-- ns.ApplyCVarSet; those CineMode needs on, cineHold, only once CineMode
+-- ends; and the profiles' Cooldown Manager and personal resource
 -- display switches, Profiles.lua), one row each: what it's for, ours, yours
 -- and now. Keep yours puts yours back and Cinematic leaves it alone for good
 -- (db.cvarsLeftAlone, kept by Reset Settings); Use ours writes ours again at
@@ -274,6 +275,8 @@ local function Gather()
 			local owner, ownerLabel = ns.CVarRowOwner(cvar)
 			row.owner, row.ownerLabel = owner, ownerLabel
 		end
+		-- (On for CineMode, which your own change waits for: its own tip.)
+		row.cineHold = row.state == "ours" and holder ~= nil and holder.cineHold and ns.lastCinematic or false
 		row.kind = Kind(row)
 		row.canYours = not lone[cvar]
 		row.canOurs = lone[cvar] or (row.state == "changed") or false
@@ -295,6 +298,8 @@ ns.GameSettingsRows = Gather -- (Tools/offline/gamesettingsedit.lua, Dev/GameSet
 
 local STATE_TIPS = {
 	ours = "Cinematic's value is in use now. Yours comes back when it's done, or when you pick Keep yours.",
+	cine = "CineMode needs this on and fades nameplates itself, so it stays on while CineMode is on. Change it in " ..
+		"the game's options and yours comes back as CineMode ends. Keep yours leaves it as you have it.",
 	changed = "In use by Cinematic, but you changed it yourself, so yours stands for now. Cinematic changes it " ..
 		"again next time it needs it, unless you pick Keep yours. Use ours puts ours back now.",
 	idle = "Yours. Cinematic changes it only while it needs it, then puts yours back.",
@@ -432,7 +437,7 @@ function ns.CreateGameSettingsPage(kit)
 		GameTooltip:SetOwner(owner, "ANCHOR_CURSOR")
 		GameTooltip:SetText(row.name, 1, 0.82, 0)
 		if extra then GameTooltip:AddLine(extra, 1, 1, 1, true) end
-		GameTooltip:AddLine(STATE_TIPS[row.state], 1, 1, 1, true)
+		GameTooltip:AddLine(STATE_TIPS[row.cineHold and "cine" or row.state], 1, 1, 1, true)
 		GameTooltip:AddLine(L["Used for:"] .. " " .. row.purpose, 0.8, 0.8, 0.8, true)
 		local default = GameDefault(row.cvar)
 		if default ~= nil then

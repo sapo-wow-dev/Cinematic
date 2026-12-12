@@ -3828,9 +3828,16 @@ end
 -- your saved value, the page's set wrote off again as CineMode let go, and
 -- nothing of yours was left to put back. 2026-12-10, fix card
 -- Tools/audits/2026-12-10-cvar-two-holders.md.)
-local heldCVars = {} -- [lowercased cvar] = { name = cvar, value = written, keep = set.keep }
+-- (A set marked cineHold has the game's nameplates on because CineMode needs
+-- them: it hides them by fading. While CineMode is on its value stays,
+-- whatever changes it, and yours waits for CineMode to end (CineHoldChanged,
+-- below). Out of CineMode your change wins, as for any other. Till 2026-12-12
+-- it won in CineMode too: one press of the game's "all nameplates" key and
+-- nothing could show. Fix card Tools/audits/2026-12-12-friend-plates-retake.md.)
+local heldCVars = {} -- [lowercased cvar] = { name = cvar, value = written, keep = set.keep, set = set }
 local activeCVars = {} -- [cvar] = { [set] = true } while sets (ns.ApplyCVarSet) have it on
-local yoursNow = {} -- [cvar] = true: your change won while sets still have it on
+local yoursNow = {} -- [lowercased cvar] = YoursNow's entry: your change won while sets still have it on
+local anyYours = false -- (yoursNow has one: else no look in it for each setting the game writes)
 local writingCVar = false
 
 -- Whether a set holding this setting now is kept (its page holds the value).
@@ -3845,10 +3852,37 @@ local function SameValue(a, b)
 	return a == b or (tonumber(a) ~= nil and tonumber(a) == tonumber(b))
 end
 
+-- Your change won: the setting's value as of now, and how many later changes
+-- have been logged (LogLaterChange).
+local function YoursNow(cvar)
+	yoursNow[cvar:lower()] = { name = cvar, value = GetCVar(cvar), lines = 0 }
+	anyYours = true
+end
+local function NotYoursNow(key)
+	yoursNow[key] = nil
+	anyYours = next(yoursNow) ~= nil
+end
+function ns.CVarIsYoursNow(cvar) return yoursNow[cvar:lower()] ~= nil end
+
 -- Held settings another addon changed in a pass of its own (see
 -- ns.RunOthersCVarPass), to be written back after it: [lowercased cvar] = true.
 local othersPass = 0
 local overridden = {}
+-- They go back next frame, all in one go: not inside the change itself (the
+-- game's Settings code guards against that), one timer however many changed.
+local BackSoon
+do
+	local soon = false
+	local function Run()
+		soon = false
+		ns.writeBackOverridden()
+	end
+	function BackSoon()
+		if soon then return end
+		soon = true
+		C_Timer.After(0, Run)
+	end
+end
 
 -- Addons whose own writes to the game's settings count as passes of their
 -- own (see ns.RunOthersCVarPass) though they can't be wrapped, their code
@@ -3877,14 +3911,20 @@ end
 -- ran it; the game's files before it are only what it went through (its
 -- nameplate key bindings go through its Settings code, as its Settings window
 -- does). Only the game's: the first and the last. (Tools/offline/heldcvarwho.lua)
+-- Second, what kind: "ours" (a plain SetCVar of ours, no writingCVar around
+-- it; not the dev tests', they stand in for others), "addon", "key" (one of
+-- the game's nameplate keys, told by its name: they go through the same
+-- Settings code as the options window) or "you" (the game's options, the
+-- console, a /run or a macro).
 local WhoWroteCVar
 do
+	local PLATE_KEYS = { ALLNAMEPLATES = true, NAMEPLATES = true, FRIENDNAMEPLATES = true }
 	local PASSED = {} -- (our levels between the write and the check)
 	for _, file in ipairs({ "Core", "Checks", "Modules", "Profiler" }) do
 		PASSED[ADDON_NAME .. "/" .. file .. ".lua"] = true
 	end
 	function WhoWroteCVar()
-		local who, text, through, last
+		local who, text, through, last, wrote, ours, key, addon
 		for line in ns.Stack(4, 40, 10):gmatch("[^\n]+") do
 			local name, at = line:match("^%[?(.*)%]:(%d+):")
 			if not name then name, at = line:match("^([^%[%]:]+):(%d+):") end
@@ -3892,58 +3932,176 @@ do
 				name = name:match('^string "(.*)"$') or name
 				if name:find("%.lua$") or name:find("%.xml$") then
 					local file = name:gsub("\\", "/"):gsub("^@", ""):gsub("^.*AddOns/", "")
-					if not PASSED[file] and not file:find("/CvarUtil%.lua$") then
+					if file:find("/CvarUtil%.lua$") then
+						wrote = true
+					elseif PASSED[file] then
+						-- (Past the game's SetCVar with nobody named yet: our own code wrote it.)
+						ours = ours or (wrote and not (text or through))
+					else
 						local place = file .. ":" .. at
+						local games = file:find("^Blizzard_") or file:find("^Interface/")
 						if text then
-							who = text .. ", run by " .. place
+							who, addon = text .. ", run by " .. place, not games
 							break
-						elseif not (file:find("^Blizzard_") or file:find("^Interface/")) then
-							who = place
+						elseif not games then
+							who, addon = place, true
+							ours = ours or (file:find(ADDON_NAME .. "/", 1, true) == 1
+								and not file:find(ADDON_NAME .. "/Dev/", 1, true))
 							break
 						end
 						through, last = through or place, place
 					end
 				elseif not text then
+					key = PLATE_KEYS[name]
 					text = ('"%s":%s (a key binding, /run or other code run as text)'):format(
 						name:gsub("%s+", " "):sub(1, 60), at)
 				end
 			end
 		end
 		who = who or text
-		if who then return through and (who .. ", through the game's " .. through) or who end
-		if not through then return "unknown: the call stack names no file" end
-		return "the game's " .. through .. (last ~= through and (", from " .. last) or "")
+		local kind = ours and "ours" or addon and "addon" or key and "key" or "you"
+		if who then return through and (who .. ", through the game's " .. through) or who, kind end
+		if not through then return "unknown: the call stack names no file", kind end
+		return "the game's " .. through .. (last ~= through and (", from " .. last) or ""), kind
 	end
+end
+
+-- A setting your change won, changed once more while a set is still on for
+-- it: logged with who did it, nothing else. Never our own writes. An addon
+-- writing it over and over gets LATER_LINES lines, then one last saying so,
+-- till a set takes it afresh: past that, no call stack is read. (A player's
+-- log, 2026-12-12: the first change had a line, the later ones none.)
+local LATER_LINES = 5
+local function LogLaterChange(won)
+	if won.lines > LATER_LINES then return end
+	local now = GetCVar(won.name)
+	if now == nil or SameValue(now, won.value) then return end
+	won.value = now
+	local who, kind = WhoWroteCVar()
+	if kind == "ours" then return end
+	won.lines = won.lines + 1
+	if won.lines > LATER_LINES then
+		ns.Log("cvar", ("%s keeps changing outside the addon: no more lines till Cinematic holds it again"):format(won.name))
+	else
+		ns.Log("cvar", ("%s changed again to %s outside the addon (by %s)"):format(won.name, tostring(now), who))
+	end
+end
+
+-- A fight stops a setting being written: the ones the game flags secure
+-- (C_CVar.GetCVarInfo), not every nameplate one. On WoW Forever enemy and
+-- friendly players' plates aren't flagged (rule forever.cvar.secure-flag).
+-- Read once each; no answer: every one of them.
+local FightStops
+do
+	local secure = {} -- [cvar] = flagged
+	function FightStops(cvar)
+		if not InCombatLockdown() then return false end
+		if secure[cvar] == nil then
+			local ok, flag
+			if C_CVar and C_CVar.GetCVarInfo then ok, flag = pcall(function() return (select(6, C_CVar.GetCVarInfo(cvar))) end) end
+			if not ok or type(flag) ~= "boolean" then flag = true end
+			secure[cvar] = flag
+		end
+		return secure[cvar]
+	end
+end
+
+-- A nameplate setting CineMode needs on (a cineHold set's), changed by
+-- something else while CineMode is on: ours goes back next frame, the hold
+-- never let go of. Yours, put back as CineMode ends: the new value if you set
+-- it (the game's options, the console, a /run or a macro) or another addon did
+-- (as out of CineMode, its change stands after; not the addons written back
+-- anyway, ns.OTHERS_CVAR_ADDONS). The game's nameplate keys leave it as it
+-- was: with ours always back, they only ever find these on, so they can only
+-- say off. An addon switching one off over and over: LOOP_MAX write-backs in
+-- LOOP_TIME seconds, then its value is left till CineMode next turns on.
+-- (Nothing here runs unless a held setting really changed.)
+local LOOP_MAX, LOOP_TIME = 5, 10
+local afterCine = {} -- [lowercased cvar] = cvar: yours changed in CineMode, put back as it ends
+-- You set a held setting in CineMode: yours from now on. Yours from before the
+-- Nameplates rows wrote theirs is this one too, as ns.SetYourCVar has it. And
+-- the rows' value is dropped: a logout in a fight gives nothing back, and the
+-- next login wrote it over yours.
+local function YouSet(key, held, now)
+	ns.db.savedCVars[held.name] = now
+	if ns.lastCinematic then afterCine[key] = held.name end
+	local before = ns.db.cvarsBefore
+	if before and before[held.name] ~= nil then before[held.name] = now end
+	local ours = (ns.chardb or ns.db).cvarsOurs
+	if ours and ours[held.name] ~= nil and not SameValue(ours[held.name], now) then
+		ns.NoteOwnCVar(held.name, nil)
+	end
+end
+local function CineHoldChanged(key, held, now)
+	if held.gaveUp then
+		if held.gaveUp == "theirs" then ns.db.savedCVars[held.name] = now end
+		return
+	end
+	if now == held.seen then return end -- (one write, checked twice: its event, then the hook)
+	held.seen = now
+	local who, kind = WhoWroteCVar()
+	held.byAddon = kind == "addon" and (FromOthersAddon() and "listed" or "theirs") or nil
+	local yours = kind ~= "key" and held.byAddon ~= "listed"
+	if yours and kind == "you" then
+		YouSet(key, held, now)
+	elseif yours then
+		ns.db.savedCVars[held.name] = now
+		afterCine[key] = held.name
+	end
+	local back = not SameValue(now, held.value)
+	overridden[key] = back and "cine" or nil
+	ns.Log("cvar", ("%s changed to %s outside the addon in CineMode (by %s): %s%s"):format(held.name, tostring(now), who,
+		not back and "ours already" or FightStops(held.name) and "ours back after the fight" or "ours goes back",
+		yours and ", yours is this once CineMode ends" or ""))
+	if back then BackSoon() end
 end
 
 local function CheckHeldCVar(name)
 	if writingCVar or type(name) ~= "string" then
 		return
 	end
-	local held = heldCVars[name:lower()]
+	local key = name:lower()
+	local held = heldCVars[key]
 	if not held then
+		if anyYours and yoursNow[key] then LogLaterChange(yoursNow[key]) end
+		return
+	end
+	if held.parked then
+		-- (The game's Nameplates page is open, yours in place: what changes is yours.)
+		local now = GetCVar(held.name)
+		if othersPass == 0 and now ~= nil and not SameValue(now, ns.db.savedCVars[held.name]) and not FromOthersAddon() then
+			held.parked = "changed"
+			YouSet(key, held, now)
+			ns.Log("cvar", ("%s set to %s with the game's Nameplates page open: yours"):format(held.name, tostring(now)))
+		end
 		return
 	end
 	if othersPass > 0 then
-		overridden[name:lower()] = true
+		overridden[key] = overridden[key] or true
+		return
+	end
+	local now = GetCVar(held.name)
+	if held.set.cineHold and ns.lastCinematic then
+		if now ~= nil and (overridden[key] or held.gaveUp or not SameValue(now, held.value)) then
+			CineHoldChanged(key, held, now)
+		end
 		return
 	end
 	if FromOthersAddon() then
 		-- (Written back once its write is done: ns.writeBackOverridden, below.)
-		overridden[name:lower()] = true
-		C_Timer.After(0, function() ns.writeBackOverridden() end)
+		overridden[key] = true
+		BackSoon()
 		return
 	end
-	local now = GetCVar(held.name)
 	if now ~= nil and not SameValue(now, held.value) and (held.keep or HeldKept(held.name)) then
-		overridden[name:lower()] = "keep"
-		C_Timer.After(0, function() ns.writeBackOverridden() end)
+		overridden[key] = "keep"
+		BackSoon()
 		return
 	end
 	if now ~= nil and not SameValue(now, held.value) then
-		heldCVars[name:lower()] = nil
+		heldCVars[key] = nil
 		ns.db.savedCVars[held.name] = nil
-		if activeCVars[held.name] then yoursNow[held.name] = true end
+		if activeCVars[held.name] then YoursNow(held.name) end
 		ns.Log("cvar", ("%s changed to %s outside the addon: left as is (by %s)"):format(held.name, tostring(now), WhoWroteCVar()))
 		-- (A hold that is one of our own settings, a Style page's "The game's" or a pick (the game's
 		-- nameplate settings: PlateHealthStyle.lua): that setting turns to The game's, so the next
@@ -3970,6 +4128,7 @@ end
 -- hook just checked: the hook right before it, the same setting, this frame.
 -- A client whose SetCVar doesn't forward has no such hook before it. 2026-11-28 audit.)
 local cvarHook = { Check = ns.Profiled("SetCVar hook", CheckHeldCVar) }
+ns.heldCVarCheck = CheckHeldCVar -- (offline: Tools/offline/heldcvarwho.lua counts what it costs)
 function cvarHook.ViaC(name)
 	cvarHook.name, cvarHook.at = name, GetTime()
 	cvarHook.Check(name)
@@ -4066,11 +4225,45 @@ end
 
 -- Held settings changed in another addon's pass written back. Plate and name
 -- settings wait for the end of a fight.
+-- (Those CineMode needs on, "cine": only the ones the game flags, FightStops.
+-- One written in a fight that didn't take waits for its end too.)
+local function WriteBackCine(key, held)
+	if FightStops(held.name) or (held.fightNo and InCombatLockdown()) then return end
+	held.seen, held.fightNo = nil, nil
+	if SameValue(GetCVar(held.name), held.value) then
+		overridden[key] = nil
+		return
+	end
+	if held.byAddon then
+		local now = GetTime()
+		if not held.backAt or now - held.backAt >= LOOP_TIME then held.backAt, held.backs = now, 0 end
+		if held.backs >= LOOP_MAX then
+			held.gaveUp = held.byAddon
+			overridden[key] = nil
+			ns.Log("cvar", ("%s: another addon keeps changing it, left as it is till CineMode next turns on"):format(held.name))
+			return
+		end
+		held.backs = held.backs + 1
+	end
+	ns.NoteOwnSpeed(held.name, held.value)
+	WriteCVar(held.name, held.value)
+	if SameValue(GetCVar(held.name), held.value) then
+		overridden[key] = nil
+		ns.Log("cvar", ("%s put back to %s: CineMode needs it on"):format(held.name, tostring(held.value)))
+	else
+		held.fightNo = InCombatLockdown() or nil
+		if not held.fightNo then overridden[key] = nil end
+		ns.Log("cvar", ("%s: the game didn't take it back to %s%s"):format(held.name, tostring(held.value),
+			held.fightNo and " in this fight: again after it" or ""))
+	end
+end
 local function WriteBackOverridden()
 	for key, why in pairs(overridden) do
 		local held = heldCVars[key]
-		if not held then
+		if not held or held.parked then
 			overridden[key] = nil
+		elseif why == "cine" then
+			WriteBackCine(key, held)
 		elseif not ((held.name:find("^nameplate") or held.name:find("^UnitName")) and InCombatLockdown()) then
 			overridden[key] = nil
 			if not SameValue(GetCVar(held.name), held.value) then
@@ -4083,9 +4276,126 @@ local function WriteBackOverridden()
 	end
 end
 ns.writeBackOverridden = WriteBackOverridden
+
+-- The game's own Nameplates options page, open in CineMode: what it shows is
+-- yours, not ours, and what you set there is yours. Ours come back as it
+-- closes. (Support 2026-12-12: it showed CineMode's values, so a box that
+-- already looked right got no click, and yours from before came back as
+-- CineMode ended.) A hold is only parked, never let go of: heldCVars keeps it,
+-- marked, and savedCVars follows what you set. Told by the window's own events
+-- (its shown state is secret on WoW Forever), and by the left list line's
+-- click, before the page is drawn (Options.lua): its NPC Names list doesn't
+-- follow a setting changed after. Only settings that page shows, and not one
+-- a Style page holds as a pick (a change there turns the pick to The game's,
+-- CheckHeldCVar). Nothing runs till an options page is picked.
+local TakeHold -- (a set's value written and held, or parked while the page is open)
+do
+	local PAGE = {}
+	for _, cvar in ipairs({ "nameplateShowAll", "nameplateShowEnemies", "nameplateShowEnemyMinions", "nameplateShowEnemyMinus",
+		"nameplateShowFriendlyPlayers", "nameplateShowFriendlyPlayerMinions", "nameplateShowOnlyNameForFriendlyPlayerUnits",
+		"nameplateShowFriendlyNPCs", "nameplateShowOffscreen", "UnitNameOwn", "UnitNameNPC", "UnitNameHostleNPC",
+		"UnitNameInteractiveNPC", "UnitNameFriendlySpecialNPCName", "UnitNameNonCombatCreatureName",
+		"UnitNameFriendlyPlayerName", "UnitNameFriendlyMinionName", "UnitNameEnemyPlayerName", "UnitNameEnemyMinionName" }) do
+		PAGE[cvar:lower()] = true
+	end
+	local pageOpen, picked = false, false
+	local function OnPage(key, set)
+		return PAGE[key] and set.playerWins and not set.keep and not set.onPlayerChange
+	end
+	function TakeHold(cvar, set, value)
+		local key = cvar:lower()
+		local parked = pageOpen and OnPage(key, set) and ns.db.savedCVars[cvar] ~= nil or nil
+		if not parked then
+			ns.NoteOwnSpeed(cvar, value)
+			if not SameCVar(cvar, value) then WriteCVar(cvar, value) end
+		end
+		if set.playerWins then
+			heldCVars[key] = { name = cvar, value = value, keep = set.keep, set = set, parked = parked }
+		end
+	end
+	local function Park(held)
+		local yours = ns.db.savedCVars[held.name]
+		if yours == nil then return true end
+		held.parked = true
+		if not SameCVar(held.name, yours) then WriteCVar(held.name, yours) end
+		if SameValue(GetCVar(held.name), yours) then return true end
+		held.parked = nil
+		return false
+	end
+	local function Unpark(key, held)
+		if held.parked == "changed" and not ns.lastCinematic then
+			-- (CineMode ended meanwhile: your change wins, as out of it.)
+			heldCVars[key], ns.db.savedCVars[held.name] = nil, nil
+			if activeCVars[held.name] then YoursNow(held.name) end
+			return true
+		end
+		if not SameCVar(held.name, held.value) then WriteCVar(held.name, held.value) end
+		if not SameValue(GetCVar(held.name), held.value) then return false end
+		held.parked, held.seen = nil, nil
+		return true
+	end
+	local function Sync(clicked)
+		ns.platesPageDue = nil
+		local keys = {}
+		for key, held in pairs(heldCVars) do
+			if held.parked and not pageOpen or pageOpen and ns.lastCinematic and not held.parked and OnPage(key, held.set) then
+				keys[#keys + 1] = key
+			end
+		end
+		local done = 0
+		for _, key in ipairs(keys) do
+			local held = heldCVars[key]
+			if held then
+				local ok = not FightStops(held.name)
+				if ok then
+					if pageOpen then ok = Park(held) else ok = Unpark(key, held) end
+				end
+				if ok then done = done + 1 elseif InCombatLockdown() then ns.platesPageDue = true end
+			end
+		end
+		if #keys > 0 then
+			ns.Log("cvar", ("the game's Nameplates page %s%s: %d of %d settings %s%s"):format(pageOpen and "open" or "closed",
+				clicked and " (its line clicked)" or "", done, #keys, pageOpen and "back to yours while it's open" or "held again", ns.platesPageDue and ", the rest after the fight" or ""))
+		end
+	end
+	ns.SyncPlatesPage = Sync
+	local function Settle()
+		if pageOpen ~= picked then
+			pageOpen = picked
+			Sync()
+		end
+	end
+	local function IsPlatesPage(category)
+		local id = _G.Settings and _G.Settings.NAMEPLATE_OPTIONS_CATEGORY_ID
+		if id == nil or type(category) ~= "table" or not category.GetID then return false end
+		local ok, its = pcall(category.GetID, category)
+		return ok and not (issecretvalue and issecretvalue(its)) and its == id
+	end
+	-- (A line of the left list about to be clicked: the page's before it's drawn.)
+	function ns.PlatesPageClick(category)
+		if pageOpen or not IsPlatesPage(category) then return end
+		pageOpen = true
+		Sync(true)
+		C_Timer.After(0, Settle) -- (the click didn't open it after all: ours again)
+	end
+	local events = _G.EventRegistry
+	if events and events.RegisterCallback then
+		events:RegisterCallback("Settings.CategoryChanged", function(_, category)
+			picked = IsPlatesPage(category)
+			if picked then Settle() elseif pageOpen then C_Timer.After(0, Settle) end
+		end, "CinematicPlatesPage")
+		events:RegisterCallback("SettingsPanel.OnHide", function()
+			picked = false
+			if pageOpen then C_Timer.After(0, Settle) end
+		end, "CinematicPlatesPage")
+	end
+end
 heldWatcher:RegisterEvent("PLAYER_REGEN_ENABLED")
 heldWatcher:SetScript("OnEvent", ns.Profiled("CVAR_UPDATE event", function(_, event, name)
 	if event == "PLAYER_REGEN_ENABLED" then
+		-- (CineMode went on or off in the fight: its step waited, yours first.)
+		if ns.cineHoldsDue and ns.plates and ns.plates.FriendsYours then ns.plates.FriendsYours(ns.lastCinematic) end
+		if ns.platesPageDue then ns.SyncPlatesPage() end
 		WriteBackOverridden()
 	else
 		CheckHeldCVar(name)
@@ -4122,6 +4432,75 @@ function ns.CVarSet(label, why, set)
 	return set
 end
 
+-- The cineHold set to have on over your own change now (nil: none): on, with
+-- no other set holding the setting at another value (dungeons' friendly plates
+-- off, every plate off), nor yours kept.
+local function CineSetFor(cvar)
+	local found
+	for set in pairs(activeCVars[cvar] or {}) do
+		if not set.cineHold then return nil end
+		found = set
+	end
+	if found and (ns.db.cvarsLeftAlone or {})[cvar] then return nil end
+	return found
+end
+-- Your change stood (made out of CineMode): ours taken again, yours put back
+-- as CineMode ends.
+local function TakeAgain(cvar, set)
+	local key, value = cvar:lower(), set.values[cvar]
+	local yours = GetCVar(cvar)
+	ns.db.savedCVars[cvar] = yours
+	afterCine[key] = cvar
+	NotYoursNow(key)
+	ns.LogDetail("cvar", ("%s %s -> %s, CineMode again"):format(cvar, tostring(yours), tostring(value)))
+	TakeHold(cvar, set, value)
+end
+
+-- CineMode just came on (cinematic) or went off, or a fight it did so in
+-- ended (Effects.lua's ns.plates.FriendsYours). On: each cineHold setting
+-- your own change still stands for (a row keeps its set on out of CineMode,
+-- so it isn't taken afresh) is ours again. Off: one you changed in CineMode,
+-- its set still on, is yours again. Returns whether any was taken.
+function ns.CineHolds(cinematic)
+	if InCombatLockdown() then
+		ns.cineHoldsDue = true
+		return false
+	end
+	ns.cineHoldsDue = nil
+	local taken = false
+	if cinematic then
+		for _, won in pairs(yoursNow) do
+			local set = CineSetFor(won.name)
+			if set then
+				TakeAgain(won.name, set)
+				taken = true
+			end
+		end
+	else
+		for key, cvar in pairs(afterCine) do
+			local held, yours = heldCVars[key], ns.db.savedCVars[cvar]
+			if held and held.set.cineHold and yours ~= nil and not SameValue(yours, held.value) then
+				heldCVars[key], overridden[key] = nil, nil
+				ns.db.savedCVars[cvar] = nil
+				ns.LogDetail("cvar", ("%s back to %s, yours (%s still on)"):format(cvar, tostring(yours),
+					tostring(held.set.label)))
+				if not SameCVar(cvar, yours) then WriteCVar(cvar, yours) end
+				YoursNow(cvar)
+			end
+			afterCine[key] = nil
+		end
+	end
+	-- (One left to an addon that kept changing it: ours again.)
+	for key, held in pairs(heldCVars) do
+		if held.gaveUp then
+			held.gaveUp, held.backAt, held.seen = nil, nil, nil
+			overridden[key] = cinematic and "cine" or true
+			BackSoon()
+		end
+	end
+	return taken
+end
+
 function ns.ApplyCVarSet(set, want)
 	if (set.active or false) == want then
 		return
@@ -4152,19 +4531,18 @@ function ns.ApplyCVarSet(set, want)
 			heldCVars[cvar:lower()] = nil
 		elseif want then
 			local original = GetCVar(cvar)
-			yoursNow[cvar] = nil -- (a hold taken afresh: yours as it is now saved below)
+			NotYoursNow(cvar:lower()) -- (a hold taken afresh: yours as it is now saved below)
 			if original ~= nil then
 				if ns.db.savedCVars[cvar] == nil then
 					ns.db.savedCVars[cvar] = original
 				end
 				ns.LogDetail("cvar", ("%s %s -> %s"):format(cvar, tostring(original), tostring(value)))
-				ns.NoteOwnSpeed(cvar, value)
-				if not SameCVar(cvar, value) then WriteCVar(cvar, value) end
-				if set.playerWins then
-					heldCVars[cvar:lower()] = { name = cvar, value = value, keep = set.keep, set = set }
-				end
+				TakeHold(cvar, set, value)
 			end
-		elseif other and yoursNow[cvar] then
+		elseif other and yoursNow[cvar:lower()] and ns.lastCinematic and CineSetFor(cvar) then
+			-- (What held it off let go, and CineMode needs it on.)
+			TakeAgain(cvar, CineSetFor(cvar))
+		elseif other and yoursNow[cvar:lower()] then
 			-- (Your change won while both held it: the other's value not
 			-- written over yours, nor held again.)
 			heldCVars[cvar:lower()] = nil
@@ -4176,14 +4554,11 @@ function ns.ApplyCVarSet(set, want)
 			if theirs ~= nil then
 				ns.LogDetail("cvar", ("%s -> %s (still held: %s)"):format(cvar, tostring(theirs),
 					tostring(other.label)))
-				if not SameCVar(cvar, theirs) then WriteCVar(cvar, theirs) end
-				if other.playerWins then
-					heldCVars[cvar:lower()] = { name = cvar, value = theirs, keep = other.keep, set = other }
-				end
+				TakeHold(cvar, other, theirs)
 			end
 		else
 			heldCVars[cvar:lower()] = nil
-			yoursNow[cvar] = nil
+			NotYoursNow(cvar:lower())
 			if ns.db.savedCVars[cvar] ~= nil then
 				ns.LogDetail("cvar", ("%s back to %s"):format(cvar, tostring(ns.db.savedCVars[cvar])))
 				if not SameCVar(cvar, ns.db.savedCVars[cvar]) then WriteCVar(cvar, ns.db.savedCVars[cvar]) end
@@ -4214,7 +4589,7 @@ function ns.KeepYourCVar(cvar)
 		return false
 	end
 	ns.db.cvarsLeftAlone[cvar] = true
-	heldCVars[cvar:lower()] = nil
+	heldCVars[cvar:lower()], overridden[cvar:lower()], afterCine[cvar:lower()] = nil, nil, nil
 	local yours = ns.db.savedCVars[cvar]
 	if yours ~= nil then
 		ns.db.savedCVars[cvar] = nil
@@ -4232,7 +4607,8 @@ function ns.UseOurCVar(cvar)
 		return false
 	end
 	ns.db.cvarsLeftAlone[cvar] = nil
-	yoursNow[cvar] = nil -- (ours again: the sets holding it write theirs as they let go)
+	NotYoursNow(cvar:lower()) -- (ours again: the sets holding it write theirs as they let go)
+	afterCine[cvar:lower()] = nil -- (nor yours put back as CineMode ends: ns.CineHolds)
 	local set = ns.CVarHolder(cvar)
 	local ours = set and set.values[cvar]
 	if ours ~= nil and GetCVar(cvar) ~= nil then
@@ -4799,10 +5175,23 @@ end
 -- Plate and name settings can't change in combat: they wait for it to end.
 -- A set already on again (applied before login) keeps its saved values: put
 -- back and dropped here, its own settings would stay on as "yours".
-local function RestoreSavedCVars()
+-- (The wait, for a /reload in a fight: till 2026-12-12 nothing tried again,
+-- and they came back only as the next CineMode ended.)
+local restoreWait
+local RestoreSavedCVars
+function RestoreSavedCVars()
 	for cvar, value in pairs(ns.db.savedCVars) do
 		local secure = cvar:find("^nameplate") or cvar:find("^UnitName")
-		if not (secure and InCombatLockdown()) and not activeCVars[cvar] then
+		if secure and InCombatLockdown() and not activeCVars[cvar] then
+			if not restoreWait then
+				restoreWait = CreateFrame("Frame")
+				restoreWait:SetScript("OnEvent", function(self, event)
+					self:UnregisterEvent(event)
+					ns.Guard(RestoreSavedCVars)
+				end)
+			end
+			restoreWait:RegisterEvent("PLAYER_REGEN_ENABLED")
+		elseif not activeCVars[cvar] then
 			-- Skip values that are already right: writing a test_ CVar at all
 			-- brings up Blizzard's experimental-camera warning.
 			local now = GetCVar(cvar)
@@ -5892,7 +6281,10 @@ local function OnUpdate(_, elapsed)
 			local changed = cinematic ~= ns.lastCinematic
 			ns.lastCinematic = cinematic
 			-- (The visions held to CineMode by Allow outside CineMode.)
-			if changed then Step(ns.RefreshOutsideCine) end
+			if changed then
+				Step(ns.plates.FriendsYours, cinematic) -- (the plate settings you changed yourself: ours, or yours again)
+				Step(ns.RefreshOutsideCine)
+			end
 		end
 		-- (Watched rows, ns.WatchRow: after CineMode's set, suspended too, where
 		-- ns.lastCinematic stays false. Fresh only while the frames rest, every

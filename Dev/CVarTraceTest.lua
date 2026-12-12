@@ -49,15 +49,25 @@
 --     taken as on), then CineMode on and off: PASS if they stay on. NOT put
 --     back: it fixes the saved value. Only when asked: /cine debug cvartrace 5.
 --   6 platekey (2026-12-12, a player's log: enemy, then friendly players'
---     plates 1 -> 0 in the same second in CineMode, "by tail call"): the
---     game's "all nameplates" key, pressed once by you with CineMode holding
---     both on. PASS / FAIL: both go off and stay off, friendly players' plates
---     go, the log names the key for each, enemy plates first, and CineMode
---     off and on brings enemy plates back but not friendly players' (in a
---     group their hold stays on out of CineMode, so it's never taken again).
---     A later off with the hold gone (SetCVar, hands off): no log line. The
---     key: yours if you have one, else Ctrl-V for this step only (an override,
---     never saved). Alone, the Friends rows stand in for the group's.
+--     plates 1 -> 0 in the same second in CineMode, "by tail call"): CineMode
+--     needs both on, so whatever switches them off there, they're back a
+--     frame later (fix card Tools/audits/2026-12-12-friend-plates-retake.md).
+--     The game's "all nameplates" key: one real press of yours first, with what
+--     the game handed on if it changes nothing (run q63c9), then its own lines
+--     run by the test: once, again, and in a fight (yours to start). PASS / FAIL each: both on and still held, one log line each with
+--     the key's name and one each saying it's back, friendly players' plates
+--     and names never gone for more than a frame. Then CineMode off: your own values as
+--     they were; then both switched off by code run as text (as a /run, hands
+--     off) in CineMode: back on, and off as CineMode ends. Nobody near: asks
+--     you to stand by a friendly player. The key: yours if you have one, else
+--     Ctrl-V for this step only (an override, never saved). Alone, the
+--     Friends row's Nameplates stand in for the group's rows.
+--   7 optionspage (2026-12-12, support: setting the game's Nameplates options
+--     in CineMode "resets" them): you open Options > Nameplates in CineMode.
+--     PASS / FAIL: every setting there at your own value while it's open, two
+--     of them changed stay as set (by code, as a box's write), ours back as it
+--     closes (by code), what you set yours as CineMode ends. Its shot: the
+--     boxes and the NPC Names list match the log's "yours" line.
 -- Your own values and CineMode put back at the end (or at the next login if
 -- the run was cut off: the kit's putBack).
 local _, ns = ...
@@ -569,34 +579,170 @@ end
 local ENEMIES, FRIENDS = "nameplateShowEnemies", "nameplateShowFriendlyPlayers"
 local keyOwner -- (the frame holding the step's key override)
 local cvarLines -- the log's held setting lines while the step runs
+local blink -- the frame watching plates across a press
 local function KeyRelease()
 	cvarLines = nil
-	if keyOwner and not InCombatLockdown() then ClearOverrideBindings(keyOwner) end
+	if blink then
+		blink:Hide()
+		blink:UnregisterAllEvents()
+	end
+	if not keyOwner then return end
+	if InCombatLockdown() then
+		keyOwner:RegisterEvent("PLAYER_REGEN_ENABLED")
+		keyOwner:SetScript("OnEvent", function(self, event)
+			self:UnregisterEvent(event)
+			ClearOverrideBindings(self)
+		end)
+	else
+		ClearOverrideBindings(keyOwner)
+	end
 end
+-- Friendly players' plates up, and how much of their names shows (each one's
+-- alpha, its parents' with it, added up; nil: not readable).
 local function FriendPlates()
 	local function Yes(fn, ...)
 		local ok, value = pcall(fn, ...)
 		return ok and not (issecretvalue and issecretvalue(value)) and value and true or false
 	end
-	local count = 0
+	local function Alpha(fn, ...)
+		local ok, value = pcall(fn, ...)
+		return ok and not (issecretvalue and issecretvalue(value)) and tonumber(value) or nil
+	end
+	local count, shown = 0, 0
 	for _, plate in ipairs(C_NamePlate and C_NamePlate.GetNamePlates and C_NamePlate.GetNamePlates() or {}) do
 		local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
 		if unit and Yes(UnitIsPlayer, unit) and Yes(UnitIsFriend, "player", unit) and not Yes(UnitIsUnit, unit, "player") then
 			count = count + 1
+			local frame = plate.UnitFrame
+			local name = frame and frame.name
+			local a = name and Alpha(frame.GetEffectiveAlpha, frame)
+			local b = a and Alpha(name.GetAlpha, name)
+			shown = shown and b and shown + (Yes(name.IsVisible, name) and a * b or 0) or nil
 		end
 	end
-	return count
+	return count, shown
 end
--- The lines caught for a setting changed outside: how many, the first, its place.
-local function Outside(cvar)
-	local n, first, at = 0, nil, nil
-	for i, line in ipairs(cvarLines or {}) do
-		if line:find(cvar .. " changed to", 1, true) then
-			n = n + 1
-			if not first then first, at = line, i end
+-- Plates across one press, frame by frame: from WatchPlates() on, the last frame
+-- before the first log line is the "before"; then a second and a bit.
+local function WatchPlates()
+	if not blink then
+		blink = CreateFrame("Frame")
+		ns.SetOnUpdate(blink, function(self, elapsed)
+			local w = self.watch
+			local count, shown = FriendPlates()
+			if not w.at then
+				w.count, w.shown = count, shown
+				return
+			end
+			if GetTime() - w.at > 1.2 then return self:Hide() end
+			w.frames = w.frames + 1
+			w.least = math.min(w.least or count, count)
+			if count * 2 < w.count then w.gone, w.goneFrames = w.gone + elapsed, w.goneFrames + 1 end
+			if shown and w.shown then
+				w.leastShown = math.min(w.leastShown or shown, shown)
+				if shown * 2 < w.shown then w.faded, w.fadedFrames = w.faded + elapsed, w.fadedFrames + 1 end
+			end
+		end)
+		blink:SetScript("OnEvent", function(self, event)
+			if self.watch.at then self.watch[event] = (self.watch[event] or 0) + 1 end
+		end)
+	end
+	blink.watch = { frames = 0, gone = 0, goneFrames = 0, faded = 0, fadedFrames = 0, count = 0 }
+	blink:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
+	blink:RegisterEvent("NAME_PLATE_UNIT_ADDED")
+	blink:Show()
+end
+-- The log's held setting lines caught from here on, while cvarLines is there.
+local function HookLog()
+	if keyOwner and keyOwner.logHooked then return end
+	keyOwner = keyOwner or CreateFrame("Frame")
+	keyOwner.logHooked = true
+	hooksecurefunc(ns, "Log", function(category, text)
+		if not (cvarLines and category == "cvar") then return end
+		cvarLines[#cvarLines + 1] = tostring(text)
+		if blink and blink.watch and not blink.watch.at then
+			blink.watch.at, blink.watch.fight = GetTime(), InCombatLockdown()
+		end
+	end)
+end
+-- The lines caught for a setting changed outside in CineMode (or, with back,
+-- put back): how many, and the first.
+local function Outside(cvar, back)
+	local n, first = 0, nil
+	for _, line in ipairs(cvarLines or {}) do
+		if line:find(cvar .. (back and " put back to" or " changed to"), 1, true) then
+			n, first = n + 1, first or line
 		end
 	end
-	return n, first, at
+	return n, first
+end
+-- Both settings written as another's code would (run as text: the log names
+-- it by its name here, as it does a key binding).
+local STAND_IN = "cvartrace stand-in"
+-- (The timer calls the text itself: a function of this file around it is in
+-- the stack, and it reads as an addon's write. Run q68ad named this file.)
+local WriteBothOff = loadstring(("SetCVar(%q, '0') SetCVar(%q, '0') return 1"):format(ENEMIES, FRIENDS), STAND_IN)
+-- The all nameplates key's own lines (Forever's Bindings_Camelot.xml, less its
+-- message), named as the game names them: the stack reads as a press's. Not
+-- RunBinding: forbidden to addons (run q7ac0, rule forever.keys.runbinding-forbidden).
+local RunKey = loadstring(("local enemies, friends = %q, %q "
+	.. "local on = not Settings.GetValue(enemies) or not Settings.GetValue(friends) "
+	.. "Settings.SetValue(enemies, on) Settings.SetValue(friends, on) return 1"):format(ENEMIES, FRIENDS), "ALLNAMEPLATES")
+-- (From a timer, not the step's coroutine: an event sent by a write in one has
+-- the stack of whoever resumed it, the kit, not the writer's. Run q0240 named
+-- TestKit.lua for that. Rule shared.cvar.event-stack-coroutine.)
+local function RunLater(r, text)
+	C_Timer.After(0, text)
+	r:Sleep(0.5)
+end
+-- What a real press of the key meets: each key the game hands on, who has the
+-- keyboard, and the game's own line for it ("All Nameplates ..."). Run q63c9:
+-- Ctrl-V, on the key already, changed nothing, and no line said why.
+local keyWatch
+local function WatchKeys(r)
+	local taking = {}
+	local frame = EnumerateFrames()
+	while frame do
+		local ok, takes = pcall(function()
+			return frame:IsVisible() and frame:IsKeyboardEnabled() and not frame:GetPropagateKeyboardInput()
+		end)
+		if ok and takes == true then taking[#taking + 1] = tostring(frame:GetDebugName()) end
+		frame = EnumerateFrames(frame)
+	end
+	local focus = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
+	r:Log(("the keyboard: typing in %s; frames that keep keys: %s"):format(focus and tostring(focus:GetDebugName()) or "nothing",
+		#taking > 0 and table.concat(taking, ", ") or "none"))
+	-- (Locked, the game's setting object takes no value: Blizzard_Setting.lua SetValue.)
+	for _, cvar in ipairs({ ENEMIES, FRIENDS }) do
+		local ok, text = pcall(function()
+			local setting = Settings.GetSetting(cvar)
+			return setting and ("value %s, locked %s, pending %s"):format(tostring(setting:GetValue()), tostring(setting:IsLocked()),
+				tostring(setting.pendingValue)) or "none"
+		end)
+		r:Log(("the game's setting object for %s: %s"):format(cvar, ok and text or "not readable"))
+	end
+	if not keyWatch then
+		keyWatch = CreateFrame("Frame", nil, UIParent)
+		keyWatch:SetFrameStrata("TOOLTIP")
+		keyWatch:SetScript("OnKeyDown", function(self, key)
+			if #self.seen < 12 then
+				self.seen[#self.seen + 1] = (IsControlKeyDown() and "CTRL-" or "") .. (IsShiftKeyDown() and "SHIFT-" or "")
+					.. (IsAltKeyDown() and "ALT-" or "") .. key
+			end
+		end)
+		hooksecurefunc(UIErrorsFrame, "AddMessage", function(_, text)
+			if keyWatch.on and not (issecretvalue and issecretvalue(text)) then keyWatch.said = tostring(text) end
+		end)
+	end
+	keyWatch.seen, keyWatch.said, keyWatch.on = {}, nil, true
+	keyWatch:SetPropagateKeyboardInput(true) -- (every key still goes on to the game)
+	keyWatch:EnableKeyboard(true)
+end
+local function KeysSeen()
+	keyWatch.on = false
+	if not InCombatLockdown() then keyWatch:EnableKeyboard(false) end
+	return ("keys the game handed on: %s; its last message: %s"):format(
+		#keyWatch.seen > 0 and table.concat(keyWatch.seen, " ") or "none", tostring(keyWatch.said or "none"))
 end
 local function PlateKey(r)
 	if InCombatLockdown() then return r:Skip("in a fight: plate settings and keys can't change then") end
@@ -617,6 +763,15 @@ local function PlateKey(r)
 	local function Both(value) return GetCVar(ENEMIES) == value and GetCVar(FRIENDS) == value end
 	local function BothHeld() return Both("1") and ns.IsCVarHeld(ENEMIES) and ns.IsCVarHeld(FRIENDS) end
 	State("before")
+	-- (Which of the ones CineMode needs a fight keeps from being written: the game's own flag.)
+	local flags = {}
+	for _, cvar in ipairs({ ENEMIES, FRIENDS, "nameplateShowAll", "nameplateShowFriendlyNPCs", "nameplateShowEnemyMinions",
+		"nameplateShowEnemyPets", "nameplateShowFriendlyPlayerMinions", "nameplateShowFriendlyPlayerPets",
+		"nameplateShowOnlyNameForFriendlyPlayerUnits", "nameplateShowOffscreen" }) do
+		local ok, flag = pcall(function() return (select(6, C_CVar.GetCVarInfo(cvar))) end)
+		flags[#flags + 1] = cvar:gsub("^nameplate", "") .. " " .. tostring(ok and flag)
+	end
+	r:Log("secure flag: " .. table.concat(flags, ", "))
 	r:Keep("cineWas", CineOn())
 	r:Keep("plateKey", true)
 	-- (The account's own from before our rows: putting yours back writes over it.)
@@ -629,14 +784,26 @@ local function PlateKey(r)
 		undo[cvar] = saved ~= nil and saved or GetCVar(cvar)
 	end
 	CinematicDB.cvarTraceUndo = undo
+	r:Set("stayInCombat", true) -- (the press in a fight: CineMode stays on in it)
 	-- (The player was in a group: the Group members rows, on by default, hold
 	-- friendly players' plates, in CineMode (names) and out of it (nameplates).
 	-- Alone, the Friends rows do, by the same hold.)
+	-- (Not for names: either Friends row ticked, Names or Nameplates, has the
+	-- game show its own names once the plates are off (ns.plates.NamesOnPlates),
+	-- which the group's rows don't. Runs q0240, q68ad.)
 	if not IsInGroup() then
-		r:Set("nameAlwaysFriends", true)
 		r:Set("plateAlwaysFriends", true)
 	end
 	if ns.plates.friendWants then ns.plates.friendWants.at = -math.huge end
+	-- (Out of CineMode first: what's yours there, to compare at the end.)
+	local function Outs()
+		return ("%s %s, kept for you %s %s"):format(tostring(GetCVar(ENEMIES)), tostring(GetCVar(FRIENDS)),
+			tostring(ns.db.savedCVars[ENEMIES]), tostring(ns.db.savedCVars[FRIENDS]))
+	end
+	if CineOn() then _G.Cinematic_ToggleCineMode() end
+	r:Sleep(3)
+	State("CineMode off, before")
+	local before = Outs()
 	if not CineOn() then _G.Cinematic_ToggleCineMode() end
 	r:WaitFor("CineMode on: waiting for both plate settings.", { handsOff = true, seconds = 15, check = (function()
 		local till = GetTime() + 15
@@ -647,81 +814,224 @@ local function PlateKey(r)
 	if not BothHeld() then
 		return r:Fail("the setup: CineMode doesn't hold both plate settings on here, so the key wasn't asked for")
 	end
+	if FriendPlates() == 0 then
+		local till = GetTime() + 120
+		r:WaitFor("Stand near another friendly player (a group member if you can), in view.", { seconds = 120,
+			buttons = { "Nobody near" }, check = function() return FriendPlates() > 0 or GetTime() > till end })
+		r:Prompt("Hands off: checking.", nil, 25, nil, true)
+		r:Sleep(2)
+	end
 	local friends = FriendPlates()
 	r:Shot("before the key: friendly players' names")
 
+	HookLog()
+	-- One switch-off judged: both back, held, logged with who (names), no blink.
+	local function Judge(label, names, fight)
+		r:Sleep(1.5)
+		State(label)
+		for _, line in ipairs(cvarLines) do r:Log("logged: " .. line) end
+		local w = blink.watch
+		r:Verdict(CineOn() and BothHeld(), label .. ": both plate settings on again, and still held")
+		local e, eLine = Outside(ENEMIES)
+		local f, fLine = Outside(FRIENDS)
+		r:Verdict(e == 1 and f == 1 and eLine:find(names, 1, true) and fLine:find(names, 1, true) and true or false,
+			("%s: a log line each naming %s (%d and %d)"):format(label, names, e, f))
+		r:Verdict(Outside(ENEMIES, true) == 1 and Outside(FRIENDS, true) == 1, label .. ": a log line each, put back")
+		if fight then r:Verdict(w.fight and true or false, label .. ": written in the fight") end
+		r:Log(("plates across it: %d friendly players' before, %s at least, under half for %.3f s; their names' alpha %s before,"
+			.. " %s at least, under half for %.3f s; %d removed, %d added, %d frames"):format(w.count, tostring(w.least), w.gone,
+			tostring(w.shown), tostring(w.leastShown), w.faded, w.NAME_PLATE_UNIT_REMOVED or 0, w.NAME_PLATE_UNIT_ADDED or 0, w.frames))
+		if w.count > 0 then
+			-- (One frame may pass between the write and ours back: too short to see.)
+			r:Verdict(w.goneFrames <= 1 and w.fadedFrames <= 1,
+				("%s: no blink, the plates or their names gone for a frame at most (%d and %d frames)"):format(
+				label, w.goneFrames, w.fadedFrames))
+		else
+			r:Skip(label .. ": no friendly player's plate up, so no blink to see")
+		end
+	end
+	local function Changed() return cvarLines and (Outside(ENEMIES) > 0 or Outside(FRIENDS) > 0) end
+
+	-- The real key, once, before the test's own presses touch the game's setting
+	-- objects. Changing nothing, it's logged with why, and the test goes on.
 	-- (Your Ctrl-V may be another action: ours over it for this step only.)
 	local key = GetBindingKey("ALLNAMEPLATES")
 	r:Log(("all nameplates is on %s; Ctrl-V is %s"):format(tostring(key or "no key"), tostring(GetBindingAction("CTRL-V"))))
 	if not key then
 		key = "CTRL-V"
-		keyOwner = keyOwner or CreateFrame("Frame")
 		SetOverrideBinding(keyOwner, true, key, "ALLNAMEPLATES")
 	end
 	r:Log(("the key now does: %s"):format(tostring(GetBindingAction(key, true))))
-	if not keyOwner or not keyOwner.logHooked then
-		keyOwner = keyOwner or CreateFrame("Frame")
-		keyOwner.logHooked = true
-		hooksecurefunc(ns, "Log", function(category, text)
-			if cvarLines and category == "cvar" then cvarLines[#cvarLines + 1] = tostring(text) end
-		end)
-	end
-	cvarLines = {}
 	local shown = key == "CTRL-V" and "Ctrl-V" or (GetBindingText and GetBindingText(key)) or key
-	local woke = r:WaitFor(("Press %s once on the keyboard."):format(shown), {
-		check = function() return GetCVar(ENEMIES) ~= "1" or GetCVar(FRIENDS) ~= "1" end,
-		buttons = { "Nothing happens" } })
-	r:Prompt("Hands off: checking.", nil, 12, nil, true)
-	if woke == "button" then
-		KeyRelease()
-		State("nothing happened")
-		return r:Fail("the key changed nothing")
-	end
-	r:Sleep(0.5)
-	State("after the key")
-	for _, line in ipairs(cvarLines) do r:Log("logged: " .. line) end
-	r:Verdict(Both("0"), "one press turns both enemy and friendly players' plates off in CineMode")
-	local enemyLines, enemyLine, enemyAt = Outside(ENEMIES)
-	local friendLines, friendLine, friendAt = Outside(FRIENDS)
-	r:Verdict(enemyLines == 1 and friendLines == 1 and enemyAt < friendAt,
-		("a log line each, enemy plates first (%d and %d)"):format(enemyLines, friendLines))
-	r:Verdict(enemyLine and enemyLine:find("ALLNAMEPLATES", 1, true) and friendLine
-		and friendLine:find("ALLNAMEPLATES", 1, true) and true or false, "both lines name the key")
-	r:Shot("after the key: are friendly players' names gone?")
-	r:Sleep(3)
-	State("a few seconds later")
-	r:Verdict(CineOn() and Both("0"), "CineMode stays on and leaves both off")
-	if friends > 0 then
-		r:Verdict(FriendPlates() == 0, ("friendly players' plates, so their names, are gone (%d before, %d now)"):format(
-			friends, FriendPlates()))
-	else
-		r:Skip("no friendly player near enough for a plate before the key: their names not checked")
-	end
-
-	-- (Once let go, the settings aren't watched: on and off again, by SetCVar.)
 	cvarLines = {}
-	for _, value in ipairs({ "1", "0" }) do
-		SetCVar(ENEMIES, value)
-		SetCVar(FRIENDS, value)
-		r:Sleep(0.5)
+	WatchPlates()
+	WatchKeys(r)
+	-- (Told by the log's line, not the settings: ours are back a frame later.)
+	local woke = r:WaitFor(("Press %s once. The nameplates should stay; this box moves on by itself."):format(shown), {
+		check = Changed, buttons = { "Pressed, box still here" } })
+	r:Log(KeysSeen())
+	if woke == "button" then
+		State("nothing happened")
+		r:Fail(("the real key: %s changed nothing"):format(shown))
+	else
+		Judge("the real key", "ALLNAMEPLATES")
 	end
-	r:Log(("both on and off again with the hold gone: %d log line(s) for enemy plates, %d for friendly players'"):format(
-		(Outside(ENEMIES)), (Outside(FRIENDS))))
-	r:Verdict(Both("0") and Outside(ENEMIES) == 0 and Outside(FRIENDS) == 0,
-		"known gap: a change after the first leaves no log line")
 	KeyRelease()
+	if not BothHeld() then return end -- (not put back: nothing more to learn)
+	r:Prompt("Hands off: checking.", nil, 20, nil, true)
 
-	-- CineMode off and on: is the hold taken again?
-	_G.Cinematic_ToggleCineMode()
-	r:Sleep(2)
-	State("CineMode off")
-	r:Verdict(not CineOn() and Both("0"), "CineMode off leaves both off")
+	-- A press: the game's own code for the key, run by the test.
+	local function Press(label, fight)
+		cvarLines = {}
+		WatchPlates()
+		r:Sleep(0.5)
+		RunLater(r, RunKey)
+		if not Changed() then
+			State("nothing happened")
+			r:Fail(label .. ": the key's own code changed nothing")
+			return false
+		end
+		Judge(label, "ALLNAMEPLATES", fight)
+		return BothHeld() -- (not put back: nothing more to learn from another press)
+	end
+	if not Press("the key") then return end
+	r:Shot("after the key: friendly players' names still there?")
+	Press("the key again")
+	local answer = r:WaitFor("Get into a fight (any enemy or a training dummy), and stay in it.", {
+		check = function() return InCombatLockdown() end, buttons = { "No fight here" } })
+	if answer == "button" then
+		r:Skip("no fight: the key in one not checked")
+	else
+		r:Prompt("Stay in the fight: checking.", nil, 10, nil, true)
+		Press("the key in a fight", true)
+		r:WaitFor("Finish the fight.", { handsOff = true, seconds = 180, check = function() return not InCombatLockdown() end })
+		r:Sleep(1)
+		r:Verdict(BothHeld(), "after the fight: both on and held")
+	end
+	r:Prompt("Hands off: checking.", nil, 20, nil, true)
 	_G.Cinematic_ToggleCineMode()
 	r:Sleep(3)
-	State("CineMode on again")
-	r:Verdict(CineOn() and GetCVar(ENEMIES) == "1", "CineMode on again turns enemy plates back on")
-	r:Verdict(CineOn() and GetCVar(FRIENDS) == "0",
-		"but not friendly players' plates: their hold stayed on out of CineMode, so it wasn't taken again")
+	State("CineMode off")
+	r:Verdict(not CineOn() and Outs() == before, ("the key left your own values as they were (%s, before %s)"):format(Outs(), before))
+
+	_G.Cinematic_ToggleCineMode()
+	r:Sleep(4)
+	r:Verdict(CineOn() and BothHeld(), "CineMode on again: both on and held")
+
+	-- Both switched off in CineMode by code run as text, as a /run or the
+	-- game's options: back on at once, off as it ends.
+	cvarLines = {}
+	WatchPlates()
+	r:Sleep(0.5)
+	RunLater(r, WriteBothOff)
+	Judge("a /run", STAND_IN)
+	r:Shot("after the /run: friendly players' names still there?")
+	_G.Cinematic_ToggleCineMode()
+	r:Sleep(3)
+	State("CineMode off again")
+	r:Verdict(not CineOn() and Both("0"), "CineMode off: both off, as you set them")
+	if friends > 0 then r:Verdict(FriendPlates() == 0, "and friendly players' plates gone") end
+	_G.Cinematic_ToggleCineMode()
+	r:Sleep(4)
+	State("CineMode on once more")
+	r:Verdict(CineOn() and BothHeld(), "CineMode on once more: both on again")
+end
+
+-- Step 7: the game's own Nameplates options page, opened in CineMode.
+local PAGE = { "nameplateShowAll", "nameplateShowEnemies", "nameplateShowEnemyMinions", "nameplateShowEnemyMinus",
+	"nameplateShowFriendlyPlayers", "nameplateShowFriendlyPlayerMinions", "nameplateShowOnlyNameForFriendlyPlayerUnits",
+	"nameplateShowFriendlyNPCs", "nameplateShowOffscreen", "UnitNameOwn", "UnitNameNPC", "UnitNameHostleNPC",
+	"UnitNameInteractiveNPC", "UnitNameFriendlySpecialNPCName", "UnitNameNonCombatCreatureName",
+	"UnitNameFriendlyPlayerName", "UnitNameFriendlyMinionName", "UnitNameEnemyPlayerName", "UnitNameEnemyMinionName" }
+local function OptionsPage(r)
+	if InCombatLockdown() then return r:Skip("in a fight: some of these settings can't change then") end
+	if not (ns.db.handlePlates and ns.PlatesPageClick and Settings and Settings.NAMEPLATE_OPTIONS_CATEGORY_ID) then
+		return r:Skip("the Nameplates page is off, or this client's options have no Nameplates page we can tell")
+	end
+	r:Keep("cineWas", CineOn())
+	r:Keep("plateKey", true)
+	for _, cvar in ipairs({ ENEMIES, FRIENDS }) do
+		r:Keep("before:" .. cvar, ns.db.cvarsBefore and ns.db.cvarsBefore[cvar])
+	end
+	if CineOn() then _G.Cinematic_ToggleCineMode() end
+	r:Sleep(3)
+	-- (Yours, out of CineMode; the two changed here put back at the end.)
+	-- (live: as they are out of CineMode, a row's own hold there included.)
+	local own, live, undo = {}, {}, {}
+	for _, cvar in ipairs(PAGE) do
+		local saved = ns.db.savedCVars[cvar]
+		live[cvar] = GetCVar(cvar)
+		own[cvar] = saved ~= nil and saved or GetCVar(cvar)
+	end
+	for _, cvar in ipairs({ ENEMIES, "UnitNameOwn" }) do undo[cvar] = own[cvar] end
+	CinematicDB.cvarTraceUndo = undo
+	local function Line(label)
+		local parts = {}
+		for _, cvar in ipairs(PAGE) do
+			parts[#parts + 1] = ("%s=%s/%s%s"):format(cvar:gsub("^nameplate", ""):gsub("^UnitName", "Name"), tostring(GetCVar(cvar)),
+				tostring(own[cvar]), ns.IsCVarHeld(cvar) and " held" or "")
+		end
+		r:Log(label .. " (now/yours): " .. table.concat(parts, ", "))
+	end
+	local function Differ()
+		local list = {}
+		for _, cvar in ipairs(PAGE) do
+			if own[cvar] ~= nil and tostring(GetCVar(cvar)) ~= tostring(own[cvar]) then list[#list + 1] = cvar end
+		end
+		return #list, table.concat(list, " ")
+	end
+	_G.Cinematic_ToggleCineMode()
+	r:Sleep(4)
+	Line("CineMode on")
+	local ours = Differ()
+	if ours == 0 then return r:Skip("CineMode changes none of that page's settings here: nothing to see") end
+	r:Log(("CineMode has %d of the page's settings at its own value"):format(ours))
+	HookLog()
+	cvarLines = {}
+	local open = false
+	EventRegistry:RegisterCallback("Settings.CategoryChanged", function(_, category)
+		open = category ~= nil and category.GetID ~= nil and category:GetID() == Settings.NAMEPLATE_OPTIONS_CATEGORY_ID
+	end, "CinematicCVarTraceTest")
+	local answer = r:WaitFor("Open the game menu (Escape), Options, and click Nameplates in the list. Leave it open.", {
+		check = function() return open end, buttons = { "No such page" } })
+	EventRegistry:UnregisterCallback("Settings.CategoryChanged", "CinematicCVarTraceTest")
+	if answer == "button" then
+		cvarLines = nil
+		return r:Skip("no Nameplates page in the game's options")
+	end
+	r:Prompt("Hands off: checking.", nil, 20, nil, true)
+	r:Sleep(1)
+	Line("the page open")
+	for _, line in ipairs(cvarLines) do r:Log("logged: " .. line) end
+	local clicked = false
+	for _, line in ipairs(cvarLines) do if line:find("its line clicked", 1, true) then clicked = true end end
+	r:Verdict(clicked, "yours put in place before the page was drawn (its line's click)")
+	local left, which = Differ()
+	r:Verdict(left == 0, ("the page open in CineMode: all at your own values (%d not: %s)"):format(left, which))
+	r:Shot("the page: its boxes and NPC Names as in the log's yours")
+	local set = {}
+	for cvar, value in pairs(undo) do set[cvar] = value == "1" and "0" or "1" end
+	C_Timer.After(0, function() for cvar, value in pairs(set) do SetCVar(cvar, value) end end)
+	r:Sleep(2)
+	local stay = true
+	for cvar, value in pairs(set) do stay = stay and GetCVar(cvar) == value end
+	r:Verdict(stay and CineOn(), "two of them changed with it open: they stay as set, CineMode on")
+	r:Shot("the page after the change: Enemy units and My name turned round")
+	SettingsPanel:Close(true)
+	r:Sleep(2)
+	Line("the page closed")
+	r:Verdict(CineOn() and GetCVar(ENEMIES) == "1" and ns.IsCVarHeld(ENEMIES), "the page closed: CineMode's enemy plates on and held")
+	_G.Cinematic_ToggleCineMode()
+	r:Sleep(3)
+	Line("CineMode off")
+	cvarLines = nil
+	stay = true
+	for cvar, value in pairs(set) do stay = stay and GetCVar(cvar) == value end
+	r:Verdict(not CineOn() and stay, "CineMode off: both as you set them on the page")
+	for cvar, value in pairs(set) do live[cvar] = value end
+	own = live
+	left, which = Differ()
+	r:Verdict(left == 0, ("and every other one as before CineMode (%d not: %s)"):format(left, which))
 end
 
 -- Your options and CineMode as they were (the end, or a cut-off run at login).
@@ -851,7 +1161,8 @@ ns.TestKit.Define({
 					r:Log("CineMode back on, as it was")
 				end
 			end },
-		{ key = "platekey", title = "the game's all nameplates key, pressed in CineMode",
-			proven = "queue run q47e9 2026-12-12, Forever: 8 PASS (no player near: names not checked)", run = PlateKey },
+		{ key = "platekey", title = "the all nameplates key in CineMode: plates stay on",
+			run = PlateKey },
+		{ key = "optionspage", title = "the game's Nameplates options page, opened in CineMode", run = OptionsPage },
 	},
 })

@@ -712,6 +712,9 @@ local function CVarSetRow(set, i)
 	end
 	if set.keep then
 		reasons[#reasons + 1] = R("off", L["Held by its page: Keep yours on the Game Settings page"], "Game settings")
+	elseif set.cineHold then
+		reasons[#reasons + 1] = R("off", L["Stays on while CineMode is on. A change you make in the game's options comes back as CineMode ends, or at once with Keep yours on the Game Settings page"],
+			"Game settings")
 	elseif set.playerWins then
 		reasons[#reasons + 1] = R("off", L["Your own change wins: Keep yours on the Game Settings page"], "Game settings")
 	end

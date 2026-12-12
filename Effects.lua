@@ -1801,7 +1801,7 @@ local duels = {
 	selfUntil = 0, -- dueling yourself (asked or asking) until then, or until it ends
 	-- (Name-only friendly players have no health bar to watch: off meanwhile.)
 	cvars = ns.CVarSet("Duel plates", "Duel Vision: friendly player plates with health bars", { secure = true,
-		playerWins = true, values = { nameplateShowFriends = "1", nameplateShowFriendlyPlayers = "1",
+		playerWins = true, cineHold = true, values = { nameplateShowFriends = "1", nameplateShowFriendlyPlayers = "1",
 			nameplateShowOnlyNameForFriendlyPlayerUnits = "0" } }),
 }
 do
@@ -5128,11 +5128,16 @@ end
 -- (On ns.plates: this file's main chunk is at Lua's 200 locals.)
 function ns.plates.LetGoForFight()
 	if FORCED_PLATE_CVARS.active and not InCombatLockdown() then
+		-- (Friendly players' plates you switched off: yours back, the set left
+		-- on, so the first pass after the fight doesn't put them up.)
+		ns.plates.FriendsYours(false)
 		platesForced = false
 		ns.ApplyCVarSet(FORCED_PLATE_CVARS, false)
 		ns.ApplyCVarSet(ns.plates.FRIEND_BODY_CVARS, false)
 		ns.ApplyCVarSet(ns.plates.FRIEND_MINION_CVARS, false)
-		ns.ApplyCVarSet(ns.plates.FRIEND_PLAYER_CVARS, false)
+		if not ns.CVarIsYoursNow("nameplateShowFriendlyPlayers") then
+			ns.ApplyCVarSet(ns.plates.FRIEND_PLAYER_CVARS, false)
+		end
 		ns.plates.seen.at = nil -- (the next pass runs in full)
 	end
 end
@@ -5444,8 +5449,14 @@ end
 -- unit whose plate is switched off shows the game's own name over its head
 -- (or none). Plate names on: retail's plates otherwise follow the game's name
 -- settings, off for rows whose names are hidden. The player's own settings come back after.
+-- (cineHold: while CineMode is on they stay on, whatever changes them, the
+-- player's own change waiting for its end: Core.lua's CineHoldChanged. The
+-- sets that have plates on for CineMode: this one, friendly players', their
+-- bars' and minions' (below), Duel Vision's (it shares friendly players') and
+-- offscreen plates (Allow offscreen nameplates says so). Not the ones that
+-- switch plates off, nor sizes and looks: there your change wins.)
 FORCED_PLATE_CVARS = ns.CVarSet("All plates on", "CineMode away from instances: every plate on, fades decide",
-	{ secure = true, playerWins = true, values = {
+	{ secure = true, playerWins = true, cineHold = true, values = {
 		nameplateShowAll = "1", nameplateForceShowUnitName = "1",
 	} })
 for kind, cvars in pairs(PLATE_KIND_CVARS) do
@@ -5540,16 +5551,32 @@ end
 -- is one. (Clients without the setting: nothing changes.)
 ns.plates.FRIEND_PLAYER_CVARS = ns.CVarSet("Friendly player plates on",
 	"CineMode away from instances, a row can show friendly players here",
-	{ secure = true, playerWins = true, values = { nameplateShowFriendlyPlayers = "1" } })
+	{ secure = true, playerWins = true, cineHold = true, values = { nameplateShowFriendlyPlayers = "1" } })
+-- Plate settings you changed yourself (the game's options, its nameplate keys)
+-- out of CineMode, while a set that has them on stays on there: a Friends or
+-- Group members row keeps FRIEND_PLAYER_CVARS on, so it isn't taken afresh
+-- with CineMode, and your off lasted through every later one (no group names
+-- for the rest of the session). Ours again as CineMode comes on, yours back as
+-- it ends (Core.lua's ns.CineHolds: one you changed in CineMode too). Only as
+-- CineMode changes (Core.lua's tick), as a fight takes it down and as a fight
+-- it changed in ends. Fix card Tools/audits/2026-12-12-friend-plates-retake.md.
+function ns.plates.FriendsYours(cinematic)
+	if not ns.CineHolds(cinematic) then return end
+	-- (Kinds you have off start hidden, not at the full fade on its way out.)
+	for _, kind in ipairs(ns.PLATE_KINDS) do
+		if not OwnKindShown(kind) then combatCap[kind] = 0 end
+	end
+	ns.plates.seen.at = nil -- (the next pass runs in full)
+end
 ns.plates.FRIEND_BODY_CVARS = ns.CVarSet("Friendly player bars on",
 	"CineMode away from instances, a row can show friendly players' plates here",
-	{ secure = true, playerWins = true, values = { nameplateShowOnlyNameForFriendlyPlayerUnits = "0" } })
+	{ secure = true, playerWins = true, cineHold = true, values = { nameplateShowOnlyNameForFriendlyPlayerUnits = "0" } })
 do
 	local values = {}
 	for _, cvar in ipairs(PLATE_KIND_CVARS.FriendlyMinions) do values[cvar] = "1" end
 	ns.plates.FRIEND_MINION_CVARS = ns.CVarSet("Friendly minion plates on",
 		"CineMode away from instances, a row can show friendly pets, guardians, totems or minions here",
-		{ secure = true, playerWins = true, values = values })
+		{ secure = true, playerWins = true, cineHold = true, values = values })
 end
 -- The rows for each: their Nameplates rows (any place but another one's
 -- column, fights too: plate settings can't change in one) and, for minions,
@@ -5736,7 +5763,7 @@ end
 -- plates (the elite words) still find an elite behind you. Yours back after.
 -- Clients without it are left alone.
 ns.OFFSCREEN_PLATE_CVARS = ns.CVarSet("Offscreen plates on", "CineMode, Allow offscreen nameplates (Always, or Auto where a Vision needs them)",
-	{ secure = true, playerWins = true, values = { nameplateShowOffscreen = "1" } })
+	{ secure = true, playerWins = true, cineHold = true, values = { nameplateShowOffscreen = "1" } })
 -- (Held off by CineMode before 2026-11-20; never taken up now, only let go
 -- for anyone it still holds: on in the game's own settings stays on.)
 ns.NO_OFFSCREEN_PLATE_CVARS = ns.CVarSet("Offscreen plates off", "no longer used: let go only",

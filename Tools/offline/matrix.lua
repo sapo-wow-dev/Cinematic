@@ -17,6 +17,8 @@
 --       { "", "hidden" },                         -- "" = every cell
 --     },
 --   })
+-- (expect = function(c) in place of pins, for a matrix of hundreds of cells
+-- whose rule is plainer as code: the outcome each must give, nil = unstated.)
 --
 -- The cell function must only use what the OLD code has too (game frames'
 -- alpha, saved settings, ns calls that existed): it runs on both. A cell that
@@ -65,7 +67,7 @@ function Matrix.Run(spec)
 			local key = Key(spec.fixed, dims, values)
 			local ok, outcome = pcall(spec.cell, c)
 			outcome = ok and Clean(outcome) or ("error: " .. Clean(outcome):sub(1, 160))
-			cells[#cells + 1] = { key = key, outcome = outcome }
+			cells[#cells + 1] = { key = key, outcome = outcome, c = c }
 			print(("CELL %s | %s: %s"):format(spec.name, key, outcome))
 			return
 		end
@@ -76,11 +78,11 @@ function Matrix.Run(spec)
 	end
 	Walk(1)
 	print(("MATRIX %s: %d cells"):format(spec.name, #cells))
-	if os.getenv("MATRIX_NOPINS") == "1" or not spec.pins then return cells end
+	if os.getenv("MATRIX_NOPINS") == "1" or not (spec.pins or spec.expect) then return cells end
 	local fails = 0
 	for _, cell in ipairs(cells) do
-		local want
-		for _, pin in ipairs(spec.pins) do
+		local want = spec.expect and spec.expect(cell.c)
+		for _, pin in ipairs(spec.pins or {}) do
 			if Matches(cell.key, pin[1]) then want = pin[2] end
 		end
 		local ok = want ~= nil and cell.outcome == want
