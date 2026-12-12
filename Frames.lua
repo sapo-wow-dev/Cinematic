@@ -13278,6 +13278,31 @@ do
 		personalPower.manaLetGo = displayOff or nil
 	end
 
+	-- Where the resource row's bars are, for the Why window (its stand-in has no size):
+	-- whether any is drawn, then the box round those whose place can be read, in screen
+	-- pixels (left, bottom, width, height), nil with none.
+	local box = {}
+	local function Read(value)
+		return value ~= nil and not (issecretvalue and issecretvalue(value))
+	end
+	local function Around(bar)
+		if not ns.Flag(bar:IsVisible()) then return end
+		box.drawn = true
+		local left, bottom, width, height = bar:GetRect()
+		local scale = bar:GetEffectiveScale()
+		if not (Read(left) and Read(bottom) and Read(width) and Read(height) and Read(scale)) then return end
+		local right, top = (left + width) * scale, (bottom + height) * scale
+		left, bottom = left * scale, bottom * scale
+		box.left, box.right = math.min(box.left or left, left), math.max(box.right or right, right)
+		box.bottom, box.top = math.min(box.bottom or bottom, bottom), math.max(box.top or top, top)
+	end
+	function ns.PersonalPowerPlace()
+		wipe(box)
+		if personalPower.standIn and personalPower.displayOn then EachPowerBar(Around) end
+		if not box.left then return box.drawn or false end
+		return true, box.left, box.bottom, box.right - box.left, box.top - box.bottom
+	end
+
 	-- For /cine debug plates: the two rows' fades and the power bars found.
 	function ns.DescribePersonalPower()
 		if not personalPower.standIn then

@@ -937,7 +937,9 @@ local function EntryRect(entry)
 		end
 		return
 	end
-	local frame = entry.frame
+	-- (These two rows' frames are stand-ins with no size: their bars' place.)
+	if entry.name == "CinematicPersonalPower" then return select(2, ns.PersonalPowerPlace()) end
+	local frame = entry.name == "CinematicPersonalMana" and ns.PersonalManaBar and ns.PersonalManaBar() or entry.frame
 	if not frame or not ns.Reachable(frame) or not ns.Flag(frame:IsVisible()) then
 		return
 	end
@@ -1448,9 +1450,12 @@ local function RowEntries()
 		local item = RowItem(entry)
 		local key = item and item.key or (ns.HoverRowFor and ns.HoverRowFor(entry)) or entry.group
 		local ok, left = pcall(EntryRect, entry)
-		if key and (not first[key] or (not first[key].onScreen and ok and left)) then
+		local onScreen = ok and left ~= nil
+		-- (Drawn where the game won't say, as in fights on WoW Forever.)
+		if not onScreen and entry.name == "CinematicPersonalPower" then onScreen = ns.PersonalPowerPlace() end
+		if key and (not first[key] or (not first[key].onScreen and onScreen)) then
 			if not first[key] then order[#order + 1] = key end
-			first[key] = { entry = entry, onScreen = ok and left ~= nil }
+			first[key] = { entry = entry, onScreen = onScreen }
 		end
 	end
 	return order, first
