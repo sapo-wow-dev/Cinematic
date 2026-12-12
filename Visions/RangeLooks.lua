@@ -3321,17 +3321,40 @@ function ns.MakeRangeVisionPreview(parent, get)
 	local youLit, edgeLit, youDrawn, edgeDrawn = false, false, true, true
 	local dirty, still, lastFoe, litHover = true, false, nil, false
 
+	-- The walk in's Test, left of Pause: one walk plays every place's look at
+	-- once (RangeLooks.Test takes no place, the audit), so one button, not one
+	-- a row. Stop while it plays, Test by itself at its end: read on the
+	-- preview's 0.1 s tick, its words set only when that changes.
+	local testRuns = false
+	local function TestWords(self)
+		local runs = ns.RangeLooks ~= nil and ns.RangeLooks.Testing()
+		if runs ~= testRuns then
+			testRuns = runs
+			self.testButton:SetText(runs and L["Stop"] or L["Test"])
+		end
+	end
+
 	local p
 	p = ns.MakeVisionPreview(parent, get, {
 		width = 560, height = 220, textLeft = 330,
+		buttons = { { L["Test"], L["Plays a walk in to your target: three steps out, two, one, then in range."] .. " "
+			.. L["Every place's look plays at once, Click's with a click out of range and one in. Nameplate and Camera need a target."],
+			function(self)
+				if ns.RangeLooks then ns.RangeLooks.Test() end
+				TestWords(self)
+			end } },
 		keys = { "handleRangeHint", "rangePlaceWhenYou", "rangePlaceWhenSelf", "rangePlaceWhenPlate",
 			"rangePlaceWhenEdge", "rangePlaceWhenCamera", "rangePlaceWhenClick", "rangePlaceAlwaysYou", "rangePlaceAlwaysSelf",
 			"rangePlaceAlwaysPlate", "rangePlaceAlwaysEdge", "rangePlaceAlwaysCamera", "rangePlaceAlwaysClick" },
 		Step = function(_, dt) pending = pending + dt end,
-		Paint = function(self) self:Draw() end,
+		Paint = function(self)
+			self:Draw()
+			TestWords(self)
+		end,
 		OnRead = function(self) self:ReadLooks() end,
 		Explain = function(self, hover) return self:Words(hover) end,
 	})
+	p.testButton = p.buttons[1]
 	local stage = p.stage
 	-- The screen: the stage left of the words (the edges' and the click's layer).
 	local screen = CreateFrame("Frame", nil, stage)

@@ -2292,6 +2292,20 @@ do
 	if ns.rangePlaceClose then ns.rangePlaceClose() end
 	-- (One Test: the walk's, Click's two clicks in it, 2026-12-12.)
 	Check(ns.rangeLookTests and #ns.rangeLookTests == 1, "one Test on the page: the walk's")
+	-- (On the preview, by Pause, the user 2026-12-12. Where it sits: the Menu
+	-- Lab; the stand-in here gives every frame one anchor and width.)
+	do
+		local test = ns.rangeLookTests[1]
+		local preview = test:GetParent()
+		Check(preview.testButton == test and preview.pauseButton ~= nil and preview.pauseButton:GetParent() == preview,
+			"the Test is on the preview, with its Pause")
+		ns.RangeLooks.Test(true)
+		preview:Refresh()
+		Check(test:GetText() == ns.L["Stop"], "the Test reads Stop while it plays (" .. tostring(test:GetText()) .. ")")
+		ns.RangeLooks.Test(false)
+		preview:Refresh()
+		Check(test:GetText() == ns.L["Test"], "the Test reads Test once stopped (" .. tostring(test:GetText()) .. ")")
+	end
 	-- Each palette lit once its list has a look picked, as the kit test's
 	-- lookstyles clicks them (runs q80dc, qda23: greyed in game but Nameplate's).
 	ns.db.handleRangeHint = true

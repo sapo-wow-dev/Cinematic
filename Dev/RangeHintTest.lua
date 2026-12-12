@@ -2004,7 +2004,7 @@ ns.TestKit.Define({
 				local walk = ns.rangeLookTests and ns.rangeLookTests[1]
 				local hits = walk and r:Overlaps(walk, panel) or { "no walk Test" }
 				r:Verdict(walk ~= nil and walk:IsVisible() and #hits == 0 and #ns.rangeLookTests == 1,
-					("the walk Test by the column heads: shown, clear; %d Tests on the page (over: %s)"):format(
+					("the walk Test by the preview's Pause: shown, clear; %d Tests on the page (over: %s)"):format(
 					ns.rangeLookTests and #ns.rangeLookTests or 0, #hits > 0 and table.concat(hits, ", ") or "none"))
 				-- (How far it scrolls now: ~1000 px with Under you's editor before.)
 				local canvas = ns.SettingsPageCanvas and ns.SettingsPageCanvas("Range Vision")
@@ -2438,7 +2438,7 @@ ns.TestKit.Define({
 			r:Verdict(rows ~= nil and ns.rangePlaceOpen ~= nil, "the page has its rows")
 			-- (Each row's layout: the rows step, since 2026-12-11's pickers.)
 			if rows then
-				-- The walk Test (by the column heads), clicked as you click it: Stop
+				-- The walk Test (by the preview's Pause), clicked as you click it: Stop
 				-- while it plays, Test again by itself at its end.
 				local test = ns.rangeLookTests and ns.rangeLookTests[1]
 				if test then

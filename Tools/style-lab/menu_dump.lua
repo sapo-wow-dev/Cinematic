@@ -485,10 +485,17 @@ local function Masters(card)
 	end
 	if ns.PaintPageSwitches then pcall(ns.PaintPageSwitches) end
 end
+-- (The visions' previews hide while their page is off and come back by a hook
+-- on PaintPageSwitches, one that doesn't fire here: each page's preview was an
+-- empty gap till 2026-12-12. The same rule run again, through its own function.)
+local function ShowPreviews()
+	for id, entry in pairs(ns.visionPreviews or {}) do ns.RegisterVisionPreview(id, entry) end
+	Flush(panel, SETTLE)
+end
 local function TurnOn()
 	for _ = 1, 3 do
 		local card = OffCard()
-		if not card then return end
+		if not card then return ShowPreviews() end
 		if card.button:IsShown() then
 			pcall(card.button.Click, card.button)
 		else
@@ -496,6 +503,7 @@ local function TurnOn()
 		end
 		Flush(panel, SETTLE)
 	end
+	ShowPreviews()
 end
 
 -- One state of a page: its findings, the window as shown (its top), and the

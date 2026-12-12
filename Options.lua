@@ -21019,28 +21019,9 @@ function PageMakers.CreateRangeHintPanel()
 				end
 			end
 		end
-		-- The walk in's Test, by the column heads: one walk plays every place's
-		-- look at once (RangeLooks.Test takes no place, the audit), so one button,
-		-- not one a row. Test / Stop: Stop while it plays, Test by itself at its
-		-- end, running-button rule.
-		local WALK = L["Plays a walk in to your target: three steps out, two, one, then in range."]
-		local walkTest = ns.PanelButton(alerts)
-		walkTest:SetSize(80, 20)
-		walkTest:SetPoint("TOPRIGHT", alerts, "TOPLEFT", 600, 0)
-		walkTest:SetText(L["Test"])
-		Tooltip(walkTest, WALK .. " " .. L["Every place's look plays at once, Click's with a click out of range and one in. Nameplate and Camera need a target."])
-		walkTest:SetScript("OnClick", function()
-			if ns.RangeLooks then ns.RangeLooks.Test() end
-		end)
-		walkTest:SetScript("OnUpdate", function(self)
-			local running = ns.RangeLooks and ns.RangeLooks.Testing() or false
-			if running ~= self.running then
-				self.running = running
-				self:SetText(running and L["Stop"] or L["Test"])
-			end
-		end)
-		GreyUnless(walkTest, function(db) return db.handleRangeHint end)
-		ns.rangeLookTests = { walkTest } -- (the kit test's)
+		-- (The walk in's Test: on the preview, left of its Pause (RangeLooks.lua;
+		-- the user, 2026-12-12: over the When column it "looks out of place").)
+		ns.rangeLookTests = preview and { preview.testButton } or {} -- (the kit test's)
 
 		-- Search: it walks the page only, so each picker gets a hidden stand-in
 		-- over it holding its popup's words (every look and art, Auto, Melee, the
