@@ -1645,9 +1645,7 @@ local RESET_KEEPS_MINE = {
 		if CAMERA_ROWS_MINE[entry] then return true end
 		local id, field = tostring(entry):match("^([^.]+)%.(.+)$")
 		if not id then return false end
-		if CAMERA_ROW_FIELDS_MINE[field] then return true end
-		local trigger, copy = ns.CameraRowTrigger(id)
-		return copy ~= nil or (trigger ~= nil and trigger.custom == true)
+		return CAMERA_ROW_FIELDS_MINE[field] or ns.CameraRowMine(id)
 	end,
 }
 -- More for a page's reset to do: [page content] = fn, after its settings are back.
@@ -1668,6 +1666,13 @@ local function ResetPage(content, only)
 	-- if the player saved one.)
 	local base = ns.ResetBase()
 	local point = db.profileResetPoints and db.profileResetPoints[ns.ActiveProfile()]
+	-- (A row of a shared list that's yours, as RESET_KEEPS_MINE: your own
+	-- triggers' and added copies' When went, the rows themselves left on the
+	-- page with nowhere to play. Checkup 2026-12-12.)
+	local function Yours(row)
+		local id = type(row) == "string" and row:match("^trig:(.+)$")
+		return id and ns.CameraRowMine(id)
+	end
 	-- (A page's on/off switches stay as they are, its tabs' and its hub's
 	-- master too: a reset is for its settings. The user's call, 2026-11-21.)
 	local switches = {}
@@ -1695,14 +1700,16 @@ local function ResetPage(content, only)
 			-- A built-in profile's own list or the reset point's (copied: those
 			-- stay as they are), just this page's rows of it when pages share it.
 			if rows and type(db[key]) == "table" then
-				for k in pairs(rows) do db[key][k] = DeepCopy(default[k]) end
+				for k in pairs(rows) do
+					if not Yours(k) then db[key][k] = DeepCopy(default[k]) end
+				end
 			else
 				db[key] = DeepCopy(default)
 			end
 		elseif type(db[key]) == "table" and default == nil then
 			for k in pairs(db[key]) do
 				-- (false: a row above the page's first heading, its own still.)
-				if not rows or rows[k] ~= nil then
+				if (not rows or rows[k] ~= nil) and not Yours(k) then
 					db[key][k] = nil
 				end
 			end
@@ -11183,6 +11190,9 @@ function ns.UnitPartRow(content, labelWidth, layout, unit, title, part, same, ba
 		RecordKey(content, list)
 		RecordRow(content, list, key)
 	end
+	-- (Its rule too: Reset page left it, so the part went on by it. Checkup 2026-12-12.)
+	RecordKey(content, "frameRules")
+	RecordRow(content, "frameRules", key)
 	local function Key() return key end
 	local function SetAlways(value) ns.GetDB()[key] = value end
 	local parts = ns.ListRowParts(Key, FRAME_COLUMNS, nil, SetAlways, { quiet = true, cam = true, anyFight = true })

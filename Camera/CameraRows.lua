@@ -182,6 +182,12 @@ function ns.CameraRowTrigger(id)
 	local key, copy = tostring(id):match("^(%a+)(%d?)$")
 	return key and (TRIGGER[key] or RETIRED[key]), tonumber(copy)
 end
+-- Whether a row is one you made: a trigger of your own, or a copy of a row you
+-- added. A Reset page leaves those as they are (Options.lua).
+function ns.CameraRowMine(id)
+	local trigger, copy = ns.CameraRowTrigger(id)
+	return copy ~= nil or (trigger ~= nil and trigger.custom == true)
+end
 
 local function Rows()
 	local db = ns.db or ns.GetDB()
