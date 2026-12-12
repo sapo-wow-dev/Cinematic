@@ -48,6 +48,16 @@
 --     your own enemy plates set to on (ns.SetYourCVar, and the account's own
 --     taken as on), then CineMode on and off: PASS if they stay on. NOT put
 --     back: it fixes the saved value. Only when asked: /cine debug cvartrace 5.
+--   6 platekey (2026-12-12, a player's log: enemy, then friendly players'
+--     plates 1 -> 0 in the same second in CineMode, "by tail call"): the
+--     game's "all nameplates" key, pressed once by you with CineMode holding
+--     both on. PASS / FAIL: both go off and stay off, friendly players' plates
+--     go, the log names the key for each, enemy plates first, and CineMode
+--     off and on brings enemy plates back but not friendly players' (in a
+--     group their hold stays on out of CineMode, so it's never taken again).
+--     A later off with the hold gone (SetCVar, hands off): no log line. The
+--     key: yours if you have one, else Ctrl-V for this step only (an override,
+--     never saved). Alone, the Friends rows stand in for the group's.
 -- Your own values and CineMode put back at the end (or at the next login if
 -- the run was cut off: the kit's putBack).
 local _, ns = ...
@@ -555,12 +565,185 @@ function ns.CVarTraceGiveBackCheck()
 	return good and true or false, detail
 end
 
+-- Step 6: the game's "all nameplates" key while CineMode holds both on.
+local ENEMIES, FRIENDS = "nameplateShowEnemies", "nameplateShowFriendlyPlayers"
+local keyOwner -- (the frame holding the step's key override)
+local cvarLines -- the log's held setting lines while the step runs
+local function KeyRelease()
+	cvarLines = nil
+	if keyOwner and not InCombatLockdown() then ClearOverrideBindings(keyOwner) end
+end
+local function FriendPlates()
+	local function Yes(fn, ...)
+		local ok, value = pcall(fn, ...)
+		return ok and not (issecretvalue and issecretvalue(value)) and value and true or false
+	end
+	local count = 0
+	for _, plate in ipairs(C_NamePlate and C_NamePlate.GetNamePlates and C_NamePlate.GetNamePlates() or {}) do
+		local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+		if unit and Yes(UnitIsPlayer, unit) and Yes(UnitIsFriend, "player", unit) and not Yes(UnitIsUnit, unit, "player") then
+			count = count + 1
+		end
+	end
+	return count
+end
+-- The lines caught for a setting changed outside: how many, the first, its place.
+local function Outside(cvar)
+	local n, first, at = 0, nil, nil
+	for i, line in ipairs(cvarLines or {}) do
+		if line:find(cvar .. " changed to", 1, true) then
+			n = n + 1
+			if not first then first, at = line, i end
+		end
+	end
+	return n, first, at
+end
+local function PlateKey(r)
+	if InCombatLockdown() then return r:Skip("in a fight: plate settings and keys can't change then") end
+	if IsInInstance() then return r:Skip("in a dungeon, raid or battleground: plates are held another way there") end
+	if not (ns.db.handlePlates and ns.IsCVarHeld and SetOverrideBinding) then
+		return r:Skip("the Nameplates page is off, or this client has no key overrides")
+	end
+	local function State(label)
+		local parts = {}
+		for _, cvar in ipairs({ ENEMIES, FRIENDS }) do
+			local holder = ns.CVarHolder(cvar)
+			parts[#parts + 1] = ("%s %s (set %s, watched %s, yours %s)"):format(cvar, tostring(GetCVar(cvar)),
+				holder and tostring(holder.label) or "none", tostring(ns.IsCVarHeld(cvar)), tostring(ns.db.savedCVars[cvar]))
+		end
+		r:Log(("%s: %s | friendly player plates up %d | in a group %s | game's friendly player names %s"):format(label,
+			table.concat(parts, " | "), FriendPlates(), tostring(IsInGroup()), tostring(GetCVar("UnitNameFriendlyPlayerName"))))
+	end
+	local function Both(value) return GetCVar(ENEMIES) == value and GetCVar(FRIENDS) == value end
+	local function BothHeld() return Both("1") and ns.IsCVarHeld(ENEMIES) and ns.IsCVarHeld(FRIENDS) end
+	State("before")
+	r:Keep("cineWas", CineOn())
+	r:Keep("plateKey", true)
+	-- (The account's own from before our rows: putting yours back writes over it.)
+	for _, cvar in ipairs({ ENEMIES, FRIENDS }) do
+		r:Keep("before:" .. cvar, ns.db.cvarsBefore and ns.db.cvarsBefore[cvar])
+	end
+	local undo = {}
+	for _, cvar in ipairs({ ENEMIES, FRIENDS }) do
+		local saved = ns.db.savedCVars[cvar]
+		undo[cvar] = saved ~= nil and saved or GetCVar(cvar)
+	end
+	CinematicDB.cvarTraceUndo = undo
+	-- (The player was in a group: the Group members rows, on by default, hold
+	-- friendly players' plates, in CineMode (names) and out of it (nameplates).
+	-- Alone, the Friends rows do, by the same hold.)
+	if not IsInGroup() then
+		r:Set("nameAlwaysFriends", true)
+		r:Set("plateAlwaysFriends", true)
+	end
+	if ns.plates.friendWants then ns.plates.friendWants.at = -math.huge end
+	if not CineOn() then _G.Cinematic_ToggleCineMode() end
+	r:WaitFor("CineMode on: waiting for both plate settings.", { handsOff = true, seconds = 15, check = (function()
+		local till = GetTime() + 15
+		return function() return BothHeld() or GetTime() > till end
+	end)() })
+	r:Sleep(2)
+	State("CineMode " .. (CineOn() and "on" or "off"))
+	if not BothHeld() then
+		return r:Fail("the setup: CineMode doesn't hold both plate settings on here, so the key wasn't asked for")
+	end
+	local friends = FriendPlates()
+	r:Shot("before the key: friendly players' names")
+
+	-- (Your Ctrl-V may be another action: ours over it for this step only.)
+	local key = GetBindingKey("ALLNAMEPLATES")
+	r:Log(("all nameplates is on %s; Ctrl-V is %s"):format(tostring(key or "no key"), tostring(GetBindingAction("CTRL-V"))))
+	if not key then
+		key = "CTRL-V"
+		keyOwner = keyOwner or CreateFrame("Frame")
+		SetOverrideBinding(keyOwner, true, key, "ALLNAMEPLATES")
+	end
+	r:Log(("the key now does: %s"):format(tostring(GetBindingAction(key, true))))
+	if not keyOwner or not keyOwner.logHooked then
+		keyOwner = keyOwner or CreateFrame("Frame")
+		keyOwner.logHooked = true
+		hooksecurefunc(ns, "Log", function(category, text)
+			if cvarLines and category == "cvar" then cvarLines[#cvarLines + 1] = tostring(text) end
+		end)
+	end
+	cvarLines = {}
+	local shown = key == "CTRL-V" and "Ctrl-V" or (GetBindingText and GetBindingText(key)) or key
+	local woke = r:WaitFor(("Press %s once on the keyboard."):format(shown), {
+		check = function() return GetCVar(ENEMIES) ~= "1" or GetCVar(FRIENDS) ~= "1" end,
+		buttons = { "Nothing happens" } })
+	r:Prompt("Hands off: checking.", nil, 12, nil, true)
+	if woke == "button" then
+		KeyRelease()
+		State("nothing happened")
+		return r:Fail("the key changed nothing")
+	end
+	r:Sleep(0.5)
+	State("after the key")
+	for _, line in ipairs(cvarLines) do r:Log("logged: " .. line) end
+	r:Verdict(Both("0"), "one press turns both enemy and friendly players' plates off in CineMode")
+	local enemyLines, enemyLine, enemyAt = Outside(ENEMIES)
+	local friendLines, friendLine, friendAt = Outside(FRIENDS)
+	r:Verdict(enemyLines == 1 and friendLines == 1 and enemyAt < friendAt,
+		("a log line each, enemy plates first (%d and %d)"):format(enemyLines, friendLines))
+	r:Verdict(enemyLine and enemyLine:find("ALLNAMEPLATES", 1, true) and friendLine
+		and friendLine:find("ALLNAMEPLATES", 1, true) and true or false, "both lines name the key")
+	r:Shot("after the key: are friendly players' names gone?")
+	r:Sleep(3)
+	State("a few seconds later")
+	r:Verdict(CineOn() and Both("0"), "CineMode stays on and leaves both off")
+	if friends > 0 then
+		r:Verdict(FriendPlates() == 0, ("friendly players' plates, so their names, are gone (%d before, %d now)"):format(
+			friends, FriendPlates()))
+	else
+		r:Skip("no friendly player near enough for a plate before the key: their names not checked")
+	end
+
+	-- (Once let go, the settings aren't watched: on and off again, by SetCVar.)
+	cvarLines = {}
+	for _, value in ipairs({ "1", "0" }) do
+		SetCVar(ENEMIES, value)
+		SetCVar(FRIENDS, value)
+		r:Sleep(0.5)
+	end
+	r:Log(("both on and off again with the hold gone: %d log line(s) for enemy plates, %d for friendly players'"):format(
+		(Outside(ENEMIES)), (Outside(FRIENDS))))
+	r:Verdict(Both("0") and Outside(ENEMIES) == 0 and Outside(FRIENDS) == 0,
+		"known gap: a change after the first leaves no log line")
+	KeyRelease()
+
+	-- CineMode off and on: is the hold taken again?
+	_G.Cinematic_ToggleCineMode()
+	r:Sleep(2)
+	State("CineMode off")
+	r:Verdict(not CineOn() and Both("0"), "CineMode off leaves both off")
+	_G.Cinematic_ToggleCineMode()
+	r:Sleep(3)
+	State("CineMode on again")
+	r:Verdict(CineOn() and GetCVar(ENEMIES) == "1", "CineMode on again turns enemy plates back on")
+	r:Verdict(CineOn() and GetCVar(FRIENDS) == "0",
+		"but not friendly players' plates: their hold stayed on out of CineMode, so it wasn't taken again")
+end
+
 -- Your options and CineMode as they were (the end, or a cut-off run at login).
 local function PutBack(extra)
 	local said = {}
+	KeyRelease()
 	if CinematicDB.cvarTraceUndo then
 		ns.CVarTraceUndo()
 		said[#said + 1] = "your plate options put back"
+	end
+	if extra and extra.plateKey then
+		for _, cvar in ipairs({ ENEMIES, FRIENDS }) do
+			local before = extra["before:" .. cvar]
+			if ns.db.cvarsBefore and before ~= nil and before ~= "<nil>" then ns.db.cvarsBefore[cvar] = before end
+		end
+		-- (A hold still on that let go of yours: taken again, as Ours on the
+		-- Game Settings page does, or the plates stay off till the next /reload.)
+		for _, cvar in ipairs({ ENEMIES, FRIENDS }) do
+			if ns.CVarHolder(cvar) and not ns.IsCVarHeld(cvar) and not (ns.db.cvarsLeftAlone and ns.db.cvarsLeftAlone[cvar]) then
+				ns.UseOurCVar(cvar)
+			end
+		end
 	end
 	CinematicDB.cvarTraceArmed, CinematicDB.cvarTraceCineWas, CinematicDB.cvarTracePre = nil, nil, nil
 	local was = extra and extra.cineWas
@@ -577,6 +760,7 @@ ns.TestKit.Define({
 	title = "CVar trace",
 	about = "plate options you untick stay off through a login, and who changes plate settings at login (2 3: the trace alone)",
 	needs = "Open world or a city (not a dungeon), out of a fight, near friendly NPCs",
+	gamepad = false, -- (step 6 asks for a key press)
 	cineMode = true, -- (step 1 turns it on and off itself; the trace turns it off)
 	cvars = UNTICK,
 	files = { "AddonSupport.lua", "Effects.lua", "Support/Plater.lua", "Core.lua" },
@@ -667,5 +851,7 @@ ns.TestKit.Define({
 					r:Log("CineMode back on, as it was")
 				end
 			end },
+		{ key = "platekey", title = "the game's all nameplates key, pressed in CineMode",
+			proven = "queue run q47e9 2026-12-12, Forever: 8 PASS (no player near: names not checked)", run = PlateKey },
 	},
 })
