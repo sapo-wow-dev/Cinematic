@@ -62,6 +62,10 @@ local PROFILE_TABLES = {
 	"followHud", -- (the Follow HUD's pieces set up on this profile and how to undo them: FollowHud.lua)
 	"combatTextSpells", -- (Combat Text Style's Spells tab: which spells have a look of their own, CombatTextTexts.lua)
 	"padStash", -- (the other input's values of the settings that differ by input: ns.PadValuesSync)
+	-- (What a switch over several turned off, for turning just those back on: a
+	-- camera's scenes, a page's tabs. Their ticks are the profile's: kept once
+	-- for all, one profile's was used up or brought back on another, 2026-12-12.)
+	"groupKept",
 }
 ns.PROFILE_TABLES = PROFILE_TABLES
 ns.IS_PROFILE_TABLE = {}
@@ -1564,6 +1568,11 @@ function ns.ProfileTableShaped(key, value)
 					if type(v) ~= "number" and type(v) ~= "boolean" then return false end
 				end
 			end
+		end
+	elseif key == "groupKept" then
+		-- (Each switch: a list of what was on.)
+		for _, kept in pairs(value) do
+			if type(kept) ~= "table" then return false end
 		end
 	elseif key == "combatTextSpells" then
 		-- (Each: a spell's name to { school, kind, icon, ticks }.)
