@@ -268,6 +268,7 @@ UI\Why.lua
 UI\WhyPanel.lua
 UI\WhyFeatures.lua
 UI\CursorHide.lua
+UI\ErrorText.lua
 QoL\KeyboardMap.lua
 SelfTest.lua
 Profiles\ProfileModules.lua
@@ -334,6 +335,7 @@ Dev\LineColorProbe.lua
 Dev\DetachedFadeTest.lua
 Dev\XpRelogTest.lua
 Dev\XpRepProbe.lua
+Dev\ErrorTypesProbe.lua
 Dev\XpRepBarsTest.lua
 Dev\ListFoldTest.lua
 Dev\KitCheckTest.lua

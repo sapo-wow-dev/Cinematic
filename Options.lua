@@ -4742,6 +4742,10 @@ do
 			-- (Menus & Info's Show Advanced: the XP and rep bars' N% reveal, 2026-12-06.)
 			{ "Info bars", "Interface\\Icons\\INV_Misc_Bag_07", label = "Menus & Info", section = "Menus & Info",
 				tabOf = "HUD:interface" },
+			-- (The game's error text: its Show in row's details, a tab beside it, the user 2026-12-11.
+			-- UI/ErrorText.lua.)
+			{ "Error Messages", "Interface\\Icons\\INV_Misc_Bag_07", label = "Menus & Info", section = "Menus & Info",
+				tabOf = "HUD:interface", switchLabel = "Error Messages" },
 			-- (Cooldown Manager and Swing Timer: icons of their own after Timers',
 			-- 2026-11-17, each its own Show in then these pages; the Timers icon's
 			-- tabs from 2026-11-16. Breath Bar, its third tab, parked then:
@@ -5931,7 +5935,7 @@ do
 						tile.onSelect, tile.resetContent = tab.onSelect, tab.resetContent
 						-- (noDot: no switch on its icon, its page's under another's;
 						-- switchLabel: the name its off card gives that switch.)
-						tile.noDot, tile.switchLabel = tab.noDot, tab.switchLabel
+						tile.noDot, tile.switchLabel = tab.noDot, tab.switchLabel or page.switchLabel
 						tile.noSwitch = tab.noSwitch -- (none at all, not its page's: no off card)
 					-- (switchFrame: a part of a shared page with a switch of its own,
 					-- registered on that frame: a HUD section's, a links tab's.)
@@ -12316,17 +12320,8 @@ function PageMakers.CreateQualityPanel()
 	-- (Hide all floating text, XP too: on the Style hub's Combat Text Style
 	-- page since 2026-11-10, CombatTextStyle.lua.)
 
-	-- The red error text at the top of the screen, in and out of fights
-	-- (CineMode or not).
-	stack:Header(content, L["Hide error messages"])
-
-	local errorsInCombat = Check(content, "hideErrorsInCombat", L["In combat"],
-		L["Hides the red error text while you're fighting."])
-	stack:Add(errorsInCombat, "check")
-
-	local errorsOutOfCombat = Check(content, "hideErrorsOutOfCombat", L["Out of combat"],
-		L["Hides the red error text while you're out of combat."])
-	stack:Add(errorsOutOfCombat, "check")
+	-- (Hide error messages: an Interface row and the Error Messages page since
+	-- 2026-12-11, UI/ErrorText.lua.)
 	canvas:SetScript("OnShow", PageShown(Refresh, content))
 	end)
 	canvas:Hide()
@@ -27297,6 +27292,8 @@ ns.OnLanguage(function()
 	Lap("CreateQuestTrackerPanel")
 	ns.CreateInfoBarsPanel()
 	Lap("CreateInfoBarsPanel")
+	ns.CreateErrorTextPage(ns.lowHealthKit)
+	Lap("CreateErrorTextPage")
 	-- (Classic clients' own swing timer.)
 	if not ns.isRetail then
 		PageMakers.CreateSwingPanel()

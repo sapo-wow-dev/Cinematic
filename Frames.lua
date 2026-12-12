@@ -923,8 +923,9 @@ ns.SHOW_IN_CHILDREN = {
 	-- (Keep Open under Show Advanced since 2026-11-30, a tab inside it: Show
 	-- Advanced off stops it too. Fix card Tools/audits/2026-11-30-minimap-keep-open-tab.md.)
 	showInMinimap = { "handleMinimap" }, handleMinimap = { "minimapKeepOpen" }, showInQuests = { "handleQuests" },
-	-- (Menus & Info's Show Advanced: the XP and rep bars' N% reveal, 2026-12-06.)
-	showInInterface = { "handleInfoBars" },
+	-- (Menus & Info's Show Advanced: the XP and rep bars' N% reveal, 2026-12-06.
+	-- Its Error Messages tab: UI/ErrorText.lua, 2026-12-11.)
+	showInInterface = { "handleInfoBars", "handleErrors" },
 	showInChat = { "handleChat", "handleBubbles" }, showInBuffs = { "handleBuffs" },
 	showInCooldowns = { "handleCooldowns" }, showInSwing = { "handleSwing" },
 	mouseover = { "handleTooltips", "cursorHide" }, handlePlates = { "handlePlateIcons" },
@@ -3101,6 +3102,12 @@ ns.COMBAT_SHOW = {
 	-- as the quests row; fix card 2026-12-10-durability-section-gate.md.)
 	{ key = "durability", label = L["Damaged gear figure"], default = false, frames = FRAME_GROUPS.misc, groups = { "misc" },
 		tip = L["The armor figure the game shows while your gear needs repair."] },
+	-- The game's error text (UIErrorsFrame): not a faded frame but shown or
+	-- hidden whole (UI/ErrorText.lua, ns.RowOnNow), as the target circle. Always
+	-- ticked to start with (CINE_SHOW_DEFAULT), as before it had a row: Quality
+	-- of Life's Hide error messages till 2026-12-11.
+	{ key = "errors", label = L["Error messages"], default = false, noHoverRow = true,
+		tip = L["The red error text at the top of the screen, and the yellow quest lines with it."] },
 	-- Always ticked to start with (CINE_SHOW_DEFAULT): it's what a quest or fight asks you to press.
 	{ key = "extra", label = L["Extra action and zone ability"], default = false, retail = true,
 		frames = { "ExtraActionBarFrame", "ZoneAbilityFrame" } },
@@ -3197,7 +3204,7 @@ local ROW_SECTIONS = {
 	-- in its frame's band on the Interface hub, 2026-11-16. The chat window's
 	-- row, "chat": its own section, the Chat icon's Show in tab.)
 	quests = "quests", waypoint = "minimap", topcenter = "interface", micro = "interface", bags = "interface", xp = "interface", rep = "interface",
-	durability = "interface",
+	durability = "interface", errors = "interface",
 	chat = "chat", voice = "interface",
 }
 -- The chat window's parts with frames: its tabs and each button beside it
@@ -4062,6 +4069,7 @@ local CINE_SHOW_DEFAULT = {
 	raidroles = true, raidnames = true, raidpetnames = true, raidtitles = true, raidbuffs = true,
 	raiddebuffs = true, raidthreat = true, raidtarget = true, raidready = true, extra = true, voice = true,
 	encounter = true, targetcircle = true, selfhighlight = true, focustot = true, mirror = true,
+	errors = true,
 }
 function ns.IsCineShowOn(key)
 	key = ns.FollowKey(key)

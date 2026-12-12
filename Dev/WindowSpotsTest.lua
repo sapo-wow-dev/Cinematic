@@ -102,10 +102,11 @@ ns.TestKit.Define({
 			-- qa06e looked for the intro's words and failed with the page open.)
 			r:Verdict(FindText(panel, ns.L["Settings"]) ~= nil and FindText(panel, ns.L["Windows"]) ~= nil,
 				"Settings page open")
-			for _, header in ipairs({ "Windows", "Gear and talents", "Chat", "Login and reload", "Text on screen",
-				"Hide error messages" }) do
+			for _, header in ipairs({ "Windows", "Gear and talents", "Chat", "Login and reload", "Text on screen" }) do
 				r:Verdict(FindText(panel, ns.L[header]) ~= nil, "header " .. header)
 			end
+			-- (An Interface row and the Error Messages page since 2026-12-11, UI/ErrorText.lua.)
+			r:Verdict(FindText(panel, ns.L["Hide error messages"]) == nil, "Hide error messages: gone from here")
 			local row = FindText(panel, ns.L["Open windows clear of your character"])
 			local middle = FindText(panel, ns.L["Dead center instead"])
 			r:Verdict(row ~= nil, "the windows row")

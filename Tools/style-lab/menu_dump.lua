@@ -311,6 +311,23 @@ local ns, wow = dofile("Tools/offline/load.lua")(client, os.getenv("CINE_TOC") o
 	_G.GetGameTime = function() return 12, 0 end -- (noon: Time of Day's title compares the hour)
 	_G.InputUtil = { IsGamepadUIEnabled = function() return state.gamepad end }
 	_G.PANEL_BACKGROUND_COLOR = { GetRGB = function() return 0.12, 0.12, 0.13 end }
+	-- (The Error Messages page (UI/ErrorText.lua) lists its errors only with the
+	-- game's switch for them there: Forever's words for the common ones.)
+	local errors = { "ERR_INV_FULL", "Inventory is full.", "ERR_SPELL_OUT_OF_RANGE", "Out of range.", "ERR_OUT_OF_RAGE", "Not enough rage",
+		"ERR_OUT_OF_MANA", "Not enough mana", "ERR_OUT_OF_ENERGY", "Not enough energy", "ERR_SPELL_COOLDOWN", "Spell is not ready yet.",
+		"ERR_ABILITY_COOLDOWN", "Ability is not ready yet.", "ERR_SPELL_FAILED_ANOTHER_IN_PROGRESS", "Another action is in progress",
+		"ERR_GENERIC_NO_TARGET", "You have no target.", "ERR_BADATTACKFACING", "You are facing the wrong way!",
+		"ERR_BADATTACKPOS", "You are too far away!", "ERR_NOT_WHILE_MOVING", "Can't do that while moving." }
+	for i = 1, #errors, 2 do
+		rawset(_G, errors[i], errors[i + 1])
+		rawset(_G, "LE_GAME_" .. errors[i], i)
+	end
+	rawset(_G, "SPELL_FAILED_MOVING", "Can't do that while moving")
+	rawset(_G, "SPELL_FAILED_UNIT_NOT_INFRONT", "Target needs to be in front of you.")
+	rawset(_G, "SPELL_FAILED_LINE_OF_SIGHT", "Target not in line of sight")
+	rawset(_G, "BLACK_LISTED_MESSAGE_TYPES", {})
+	rawset(_G, "UIErrorsFrame", CreateFrame("Frame", "UIErrorsFrame", UIParent))
+	rawset(_G.UIErrorsFrame, "SetMessageTypeEnabled", function() end)
 	if state.lang then rawset(_G, "CinematicDB", { language = state.lang == "long" and "enUS" or state.lang }) end
 	MakeWindow()
 	MakeSettings(w.Stub)

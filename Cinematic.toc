@@ -261,6 +261,7 @@ UI\Why.lua
 UI\WhyPanel.lua
 UI\WhyFeatures.lua
 UI\CursorHide.lua
+UI\ErrorText.lua
 QoL\KeyboardMap.lua
 SelfTest.lua
 Profiles\ProfileModules.lua

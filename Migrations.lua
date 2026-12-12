@@ -7528,6 +7528,59 @@ STEPS[#STEPS + 1] = function()
 	ns.db.breathOffV1 = true
 end
 
+-- Quality of Life's Hide error messages (In combat, Out of combat) became the
+-- Error messages row (Menus & Info, CineMode) and the Error Messages page's
+-- Hide all error text outside CineMode on 2026-12-11 (UI/ErrorText.lua). The
+-- boxes worked in CineMode and out of it, so both are set to do what they
+-- did: outside, the switch with its two ticks as the boxes; in CineMode, the
+-- row's Always off, and In combat ticked where only Out of combat was (only In
+-- combat: the rule "not combat"). A saved copy with no tick lists of its own
+-- gets a rule instead: lists made here would stand in for its base profile's
+-- whole ones. With the HUD or Menus & Info off both are off with it, so the
+-- errors show till it's on (the user's OK, 2026-12-11). Boxes that did nothing (Quality of Life's page off, or left
+-- out: qolOut) aren't carried. The old keys go. On one settings table.
+-- (Fields: the offline check calls them.)
+function ns.ErrorBoxesToRow(t, qolOut)
+	if type(t) ~= "table" then return end
+	local inFight, outOfFight = t.hideErrorsInCombat == true, t.hideErrorsOutOfCombat == true
+	t.hideErrorsInCombat, t.hideErrorsOutOfCombat = nil, nil
+	local page = t.handleQuality
+	if type(t.offUntilPicked) == "table" then page = t.offUntilPicked.handleQuality end
+	if qolOut or not page or not (inFight or outOfFight) then return end
+	t.errorsHideOutside, t.errorsOutsideInCombat, t.errorsOutsideOutOfCombat = true, inFight, outOfFight
+	if outOfFight and type(t.cineShow) == "table" and type(t.combatShow) == "table" then
+		t.cineShow.errors, t.combatShow.errors = false, not inFight
+		return
+	end
+	if type(t.frameRules) ~= "table" then t.frameRules = {} end
+	t.frameRules.errors = not outOfFight and "not combat" or inFight and "never" or "combat"
+end
+function ns.ErrorBoxesToRowAll(db)
+	local qolOut = db.loadQoL == false
+	ns.ErrorBoxesToRow(db, qolOut)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for _, saved in pairs(type(list) == "table" and list or {}) do
+			ns.ErrorBoxesToRow(saved, qolOut)
+			if type(saved) == "table" then ns.ErrorBoxesToRow(saved.settings, qolOut) end
+		end
+	end
+	local function Backups(list)
+		for _, backup in ipairs(type(list) == "table" and list or {}) do
+			if type(backup) == "table" then ns.ErrorBoxesToRow(backup.settings, qolOut) end
+		end
+	end
+	for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do Backups(list) end
+	-- (A deleted profile's too, for when it's restored.)
+	for _, gone in pairs(type(db.deletedProfiles) == "table" and db.deletedProfiles or {}) do
+		if type(gone) == "table" then Backups(gone.backups) end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.errorsRowV1 then return end
+	if not ns.newInstall then ns.ErrorBoxesToRowAll(ns.db) end
+	ns.db.errorsRowV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

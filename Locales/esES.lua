@@ -10663,3 +10663,7 @@ L["No card: you can't use it."] = "Sin tarjeta: no puedes usarlo."
 L["Your group rolls on four drops, one of each quality. Each gets a card by this tab's row of the grid below, or shows only in chat. Point at a setting to see the cards it decides."] = "Tu grupo tira por cuatro botines, uno de cada calidad. Cada uno tiene tarjeta según la fila de esta pestaña en la cuadrícula de abajo, o solo se muestra en el chat. Señala un ajuste para ver las tarjetas que decide."
 L["Your own roll stays on a card when Max Players or Hide Uncounted would cut it. You're second in this group."] = "Tu propia tirada se queda en la tarjeta cuando Máximo de jugadores u Ocultar sin contar la cortarían. Eres el segundo en este grupo."
 L["Your roll is cut like anyone's by Max Players and Hide Uncounted."] = "Tu tirada se corta como la de cualquiera con Máximo de jugadores y Ocultar sin contar."
+
+-- What's new: Pick which error messages show (Changelog.lua, 2026-12-11)
+L["Pick which error messages show"] = "Elige qué mensajes de error se muestran"
+L["Choose errors that never show, like 'Out of range', with their sound and voice gone too. The red error text also has its own Show in row under Menus & Info."] = "Elige errores que no se muestren nunca, como 'Fuera de alcance', también sin su sonido ni su voz. El texto rojo de error tiene además su propia fila de Mostrar en, en Menús e info."

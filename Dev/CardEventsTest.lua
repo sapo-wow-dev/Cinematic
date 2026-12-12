@@ -719,34 +719,30 @@ ns.TestKit.Define({
 			r:Verdict(card and card.id == "error" and card.name == text and not GameLineShown(text, kind),
 				"a newer line replaces it, the game's line gone")
 			ns.Cards.Cut("error")
-			-- (Hide error messages' Out of combat box ticked: the game's line hidden
-			-- by us and no card for it, letterbox up. Fix card
+			-- (Hide all error text outside CineMode ticked, the Error Messages page's:
+			-- the game's line hidden by us and no card for it, letterbox up, CineMode
+			-- off. Quality of Life's box till 2026-12-11. Fix card
 			-- Tools/audits/2026-12-09-error-card-hidden.md; ledger
 			-- Tools/tests/card-events-tab.md.)
-			if ns.ModuleLoaded and not ns.ModuleLoaded("qol") then
-				-- (A SKIP, not a line: run q6591 passed with it left out unseen.)
-				r:Skip("Quality of Life left out (Load Quality of Life unticked): Hide error messages is its setting, the hide box check left out")
+			for _, key in ipairs({ "handleFrames", "showInInterface", "handleErrors", "errorsOutsideInCombat",
+				"errorsOutsideOutOfCombat", "errorsHideOutside" }) do r:Set(key, true) end
+			local since = GetTime()
+			r:WaitFor(nil, { handsOff = true, check = function() return ns.errorsHiddenByUs or GetTime() - since > 3 end })
+			r:Log(("hide box ticked: hidden by us %s, the game's error frame's alpha %.2f"):format(
+				tostring(ns.errorsHiddenByUs), UIErrorsFrame:GetAlpha()))
+			if not ns.errorsHiddenByUs then
+				r:Fail("the hide box didn't hide the game's red lines within 3 s: no card check")
 			else
-				r:Set("handleQuality", true)
-				r:Set("hideErrorsOutOfCombat", true)
-				local t = GetTime()
-				r:WaitFor(nil, { handsOff = true, check = function() return ns.errorsHiddenByUs or GetTime() - t > 3 end })
-				r:Log(("hide box ticked: hidden by us %s, the game's error frame's alpha %.2f"):format(
-					tostring(ns.errorsHiddenByUs), UIErrorsFrame:GetAlpha()))
-				if not ns.errorsHiddenByUs then
-					r:Fail("the hide box didn't hide the game's red lines within 3 s: no card check")
-				else
-					text, kind = Red("LE_GAME_ERR_ABILITY_COOLDOWN", _G.ERR_ABILITY_COOLDOWN)
-					r:Sleep(0.6)
-					card = Say("hide box ticked", text, kind)
-					r:Verdict(not (card and card.id == "error") and UIErrorsFrame:GetAlpha() == 0,
-						"Hide error messages ticked: no Error messages card, the game's red lines still hidden")
-				end
-				r:Set("hideErrorsOutOfCombat", false)
-				t = GetTime()
-				r:WaitFor(nil, { handsOff = true, check = function() return not ns.errorsHiddenByUs or GetTime() - t > 3 end })
-				ns.Cards.Cut("error")
+				text, kind = Red("LE_GAME_ERR_ABILITY_COOLDOWN", _G.ERR_ABILITY_COOLDOWN)
+				r:Sleep(0.6)
+				card = Say("hide box ticked", text, kind)
+				r:Verdict(not (card and card.id == "error") and UIErrorsFrame:GetAlpha() == 0,
+					"error text hidden: no Error messages card, the game's red lines still hidden")
 			end
+			r:Set("errorsHideOutside", false)
+			since = GetTime()
+			r:WaitFor(nil, { handsOff = true, check = function() return not ns.errorsHiddenByUs or GetTime() - since > 3 end })
+			ns.Cards.Cut("error")
 			if raised then
 				Cinematic_ToggleLetterbox()
 				local t = GetTime()

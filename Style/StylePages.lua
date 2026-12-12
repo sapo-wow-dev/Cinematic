@@ -1494,6 +1494,7 @@ local SHOW_IN_TABS = {
 	interface = {
 		{ "Show", "HUD:interface", "CineMode hides the XP bar, bags, micro menu and the like: pick when they show." },
 		{ "Show Advanced", "Info bars", "What brings the hidden XP and reputation bars up for a while." },
+		{ "Error Messages", "Error Messages", "Which of the game's error messages never show." }, -- (UI/ErrorText.lua)
 	},
 	-- (What the pointer brings up, what it shows, then the pointer itself: the
 	-- Hover Groups page (the icon), Tooltips, TooltipStyle.lua's, CursorHide.lua's.)
@@ -1553,11 +1554,12 @@ end
 -- page, FrameLinks.lua.)
 function ns.ShowInParts(canvas, _, title, key, PickPart, ShowOuter, spec) -- (_: the page's content)
 	-- (Its parts: the list past Show in, not its looks, pages of their own (ns.STYLE_PAGES):
-	-- the Minimap's and the CDM's made a hub tab of their Style page's name too, 2026-12-11.)
+	-- the Minimap's and the CDM's made a hub tab of their Style page's name too, 2026-12-11.
+	-- And only as many as it has titles for: a tab after them is another page (Error Messages).)
 	local list = { SHOW_IN_TABS[key][1] }
 	for i = 2, #SHOW_IN_TABS[key] do
 		local each = SHOW_IN_TABS[key][i]
-		if not ns.STYLE_PAGES[each[2]] then list[#list + 1] = each end
+		if not ns.STYLE_PAGES[each[2]] and #list <= #spec.titles then list[#list + 1] = each end
 	end
 	local parts = #list - 1
 	local function ShowPart(i)

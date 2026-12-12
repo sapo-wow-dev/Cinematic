@@ -45,12 +45,17 @@ Matrix.Run({
 		{ "boxOut", { "on", "off" } },
 		{ "fight", { "yes", "no" } },
 		{ "letterbox", { "up", "down" } },
+		-- (The HUD, where the text's row and page are: off, nothing's hidden, so the card may show.)
+		{ "hud", { "on", "off" } },
 	},
 	cell = function(c)
 		db.enabled, db.handleQuality = true, true
 		fighting = c.fight == "yes"
 		letterbox = c.letterbox == "up"
+		-- (Quality of Life's two boxes till 2026-12-11: both set, for a diff against older code.)
 		db.hideErrorsInCombat, db.hideErrorsOutOfCombat = c.boxIn == "on", c.boxOut == "on"
+		db.handleFrames, db.showInInterface, db.handleErrors = c.hud == "on", true, true
+		db.errorsHideOutside, db.errorsOutsideInCombat, db.errorsOutsideOutOfCombat = true, c.boxIn == "on", c.boxOut == "on"
 		db.cardErrorOn = c.card == "on"
 		-- (Our pass, past its wait: the frame's alpha for these boxes.)
 		ns.cvarsSeen.at = -math.huge
@@ -73,5 +78,8 @@ Matrix.Run({
 		{ "fight=no boxOut=off", "game alpha=1" },
 		{ "card=on letterbox=up fight=yes boxIn=off", "card" },
 		{ "card=on letterbox=up fight=no boxOut=off", "card" },
+		-- (The HUD off: the Error Messages tab off with it, nothing hidden. The user's OK, 2026-12-11.)
+		{ "hud=off", "game alpha=1" },
+		{ "hud=off card=on letterbox=up", "card" },
 	},
 })

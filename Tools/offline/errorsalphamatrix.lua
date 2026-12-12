@@ -18,6 +18,13 @@ UIErrorsFrame = UIErrorsFrame or CreateFrame("Frame", "UIErrorsFrame", UIParent)
 rawset(UIErrorsFrame, "SetAlpha", function(_, a) alpha = a end)
 rawset(UIErrorsFrame, "GetAlpha", function() return alpha end)
 
+-- (The boxes: Error Messages' Hide all error text outside CineMode with its two
+-- ticks, UI/ErrorText.lua. Quality of Life's two till 2026-12-11: both set, for
+-- a diff against older code.)
+local function Boxes(on)
+	db.hideErrorsInCombat, db.hideErrorsOutOfCombat = on, on
+	db.handleFrames, db.showInInterface, db.handleErrors, db.errorsHideOutside = true, true, true, on
+end
 -- (Our pass, now: past its half-second wait.)
 local function Pass()
 	ns.cvarsSeen.at = -math.huge
@@ -35,17 +42,17 @@ Matrix.Run({
 	cell = function(c)
 		db.enabled, db.handleQuality = true, true
 		-- (From the last cell: nothing of ours held.)
-		db.hideErrorsInCombat, db.hideErrorsOutOfCombat = false, false
+		Boxes(false)
 		alpha = 0
 		Pass()
 		alpha = 0.5 -- (another addon's)
 		if c.before == "ours" then
-			db.hideErrorsInCombat, db.hideErrorsOutOfCombat = true, true
+			Boxes(true)
 			local ok, err = Pass()
 			if not ok then return "error " .. tostring(err) end
 			if alpha ~= 0 then return "not hidden: " .. tostring(alpha) end
 		end
-		db.hideErrorsInCombat, db.hideErrorsOutOfCombat = c.box == "on", c.box == "on"
+		Boxes(c.box == "on")
 		local ok, err = Pass()
 		if not ok then return "error " .. tostring(err) end
 		return "alpha=" .. tostring(alpha)

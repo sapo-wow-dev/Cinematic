@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-11", page = "Error Messages", title = "Pick which error messages show",
+		text = "Choose errors that never show, like 'Out of range', with their sound and voice gone too. " ..
+			"The red error text also has its own Show in row under Menus & Info." },
 	{ date = "2026-12-11", page = "Addon Support", title = "Chattynator support",
 		text = "Chattynator's chat windows fade with the Chat window row and come up when the Chat page lets a message through, " ..
 			"while you scroll up and while you type. Its own chat log and copy box take over from Keep chat history and the Copy chat button (Addon Conflicts page)." },

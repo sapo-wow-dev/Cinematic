@@ -91,8 +91,6 @@ local DEFAULTS = {
 	slashComplete = true,     -- suggestions over the chat box while typing /cine (SlashComplete.lua)
 	minimapAngle = 205,       -- its position around the minimap, in degrees (clear of the dungeon finder's eye)
 	hideCombatText = false,   -- no floating combat text (heals, regen) in cinematic mode out of combat (after the Calm Timer)
-	hideErrorsInCombat = false,    -- no red error text ("Target not in line of sight") in fights (and the Calm Timer after)
-	hideErrorsOutOfCombat = false, -- nor out of them (CineMode or not, either)
 	hideWorldText = false,    -- no floating world text at all (XP gained, damage and healing numbers): a blank font, from the next game start
 	visualEffects = true,     -- the Visual Effects page's master switch (off: none of its effects)
 	timeOfDayMessage = true,  -- "Dusk" under the zone name on login and /reload, and when it
@@ -1946,7 +1944,7 @@ local PAGE_SWITCH = {}
 for page, keys in pairs({
 	handleQuality = { "dragEquipCharacter", "talentLink", "talentCalc", "ahDressUp",
 		"centerPanels", "centerPanelsMiddle", "dragPanels", "chatCopyButton", "chatHistory", "chatHistoryTime", "chatKeepTab", "loginZoom",
-		"reloadButton", "reloadKeepWindows", "addonListAll", "xpLeft", "hideCombatText", "hideErrorsInCombat", "hideErrorsOutOfCombat" },
+		"reloadButton", "reloadKeepWindows", "addonListAll", "xpLeft", "hideCombatText" },
 	handleHunter = { "hunterRightClickShot", "hunterAmmoSort", "hunterQuiverFill", "petUnhappyShow" },
 	handleDruid = { "druidCatProwl" },
 	handleAddonSupport = { "questieMoveIcons", "eqolMoveIcons" },

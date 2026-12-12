@@ -295,6 +295,9 @@ function ns.ReadSharedProfile(text)
 	-- off as its cards unticked, the tab's key gone, not skipped as unknown.
 	-- Migrations.lua's ns.CardTabsToTicks. Release review, 2026-12-11.)
 	if ns.CardTabsToTicks then ns.CardTabsToTicks(data.settings) end
+	-- (One from before the error text had a row: Quality of Life's two boxes as
+	-- the row and its page. Migrations.lua's ns.ErrorBoxesToRow.)
+	if ns.ErrorBoxesToRow then ns.ErrorBoxesToRow(data.settings) end
 	-- (One from before 2026-12-09's defaults: what it left out as equal to the
 	-- old ones, those old ones, as saved profiles got them. Migrations.lua.
 	-- The checkup 2026-12-09.)

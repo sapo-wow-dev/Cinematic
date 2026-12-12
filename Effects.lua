@@ -816,20 +816,8 @@ function ns.UpdateCVars(cinematic, fightStarting)
 	ns.ApplyCVarSet(ns.selfHighlightCVars, (cinematic and ns.PageOn("showInHighlight")
 		and not ns.RowOnNow("selfhighlight", nil, true)
 		and not (ns.RangeSelfHighlightHeld and ns.RangeSelfHighlightHeld())) or false)
-	-- The red error text ("Target not in line of sight"): its own In combat
-	-- and Out of combat boxes, CineMode or not (the addon off: always shown).
-	if UIErrorsFrame then
-		local hide = ns.db.enabled and ns.Setting(fighting and "hideErrorsInCombat" or "hideErrorsOutOfCombat")
-		-- (1 written back only if we hid it: each pass wrote 1 with both boxes off, over
-		-- whatever another addon set. On ns: the main chunk's locals. Audit 2026-11-25.)
-		if hide then
-			UIErrorsFrame:SetAlpha(0)
-			ns.errorsHiddenByUs = true
-		elseif ns.errorsHiddenByUs then
-			UIErrorsFrame:SetAlpha(1)
-			ns.errorsHiddenByUs = nil
-		end
-	end
+	-- The game's error text: its Show in row, and the errors never shown (UI/ErrorText.lua).
+	ns.ErrorText.Update(cinematic, fighting)
 	if othersFrom then
 		ns.ProfileAdd("fight start: other settings", debugprofilestop() - othersFrom, 0, othersFrom)
 	end
