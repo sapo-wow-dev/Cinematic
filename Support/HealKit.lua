@@ -15,11 +15,12 @@
 local _, ns = ...
 local L = ns.L
 
+-- (from: the holder they sit in, for one who'd added it by hand. ns.RowsFromHolders.)
 for _, known in ipairs({
 	{ key = "healkitTarget", label = "HealKit target", about = L["its frame for your target"],
-		names = { "HealKitTarget" } },
+		names = { "HealKitTarget" }, from = "HealKitAnchor" },
 	{ key = "healkitTot", label = "HealKit target's target", about = L["its frame for your target's target"],
-		names = { "HealKitTot" } },
+		names = { "HealKitTot" }, from = "HealKitAnchor" },
 	{ key = "healkitFocus", label = "HealKit focus", about = L["its frame for your focus"],
 		names = { "HealKitFocus" } },
 	{ key = "healkitFocusTot", label = "HealKit focus's target", about = L["its frame for your focus's target"],

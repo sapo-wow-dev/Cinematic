@@ -2063,6 +2063,7 @@ end
 -- checked for that) would show in the extras list, where Stop would break the
 -- built-in fade. Drop them.
 function ns.PruneBuiltInExtras()
+	ns.RowsFromHolders() -- (first: what's dropped below may hold a new addon row's frames)
 	for _, names in pairs(FRAME_GROUPS) do
 		for _, name in ipairs(names) do
 			ns.db.extraFrames[name] = nil
@@ -17652,8 +17653,8 @@ do -- (In a do block: the file is near Lua's 200 locals.)
 		ns.db[list][key] = value
 	end
 	local function Get(list, key) return ns.db[list] and ns.db[list][key] end
-	local function CopyDefaultRow(to)
-		local from = ns.EXTRA_DEFAULT_KEY
+	local function CopyDefaultRow(to, from)
+		from = from or ns.EXTRA_DEFAULT_KEY
 		Set("combatShow", to, ns.IsCombatShowOn(from) and true or false)
 		Set("calmShow", to, ns.IsCalmShowOn(from) and true or false)
 		Set("enemyShow", to, ns.IsEnemyShowOn(from) and true or false)
@@ -17676,6 +17677,24 @@ do -- (In a do block: the file is near Lua's 200 locals.)
 		CopyDefaultRow("addon:" .. key)
 		ns.db.addonFrames[key] = not ns.db.addonDefaultAlways
 	end
+	-- A supported addon's new row whose frames sit in a holder you added by
+	-- hand and left fading (known.from: HealKitAnchor, which its support drops
+	-- as it holds the Party frames row's): they fade on, with the holder's
+	-- ticks, in place of the Default row's. Once, as the row's first met.
+	-- Checkup 2026-12-12.
+	local carried = {}
+	function ns.RowsFromHolders()
+		local db = ns.db
+		wipe(carried)
+		for _, known in ipairs(ns.ADDON_FRAMES) do
+			if known.from and db.extraFrames[known.from] and not db.ignoredFrames[known.from]
+				and not (db.addonsSeen and db.addonsSeen[known.key]) and ns.AddOnInstalled(known.addon) then
+				CopyDefaultRow("addon:" .. known.key, "extra:" .. known.from)
+				db.addonFrames[known.key] = true
+				carried[known.key] = true
+			end
+		end
+	end
 	function ns.CopyExtraDefaultToAll()
 		for name in pairs(ns.db.extraFrames) do ns.ApplyExtraDefault(name, true) end
 		for _, known in ipairs(ns.ADDON_FRAMES) do ApplyAddonDefault(known.key) end
@@ -17692,7 +17711,7 @@ do -- (In a do block: the file is near Lua's 200 locals.)
 			if not db.addonsSeen[known.key] and ns.AddOnInstalled(known.addon) then
 				db.addonsSeen[known.key] = true
 				-- (A row following another keeps that row's settings till set.)
-				if not first and not known.follows then
+				if not first and not known.follows and not carried[known.key] then
 					ApplyAddonDefault(known.key)
 					any = true
 				end
