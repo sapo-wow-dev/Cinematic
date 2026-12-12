@@ -5227,6 +5227,46 @@ function RestoreSavedCVars(waited)
 	end
 end
 
+-- Logging out: every game setting still held goes back to yours, so that's
+-- what the game saves, CineMode on or not; taken again after the next login.
+-- Till 2026-12-12 CineMode's plate settings and others stayed ours in the
+-- game's files, yours only in savedCVars for the next login to put back: a
+-- player who logged out in CineMode and deleted Cinematic kept ours for good
+-- (Always Show Nameplates on). Once a logout, nothing while you play. Before
+-- ns.GiveBackOwnCVars (its rows' values are what's held as yours).
+-- A set that can't let go (a fight): its settings the game still takes are
+-- written one by one. One it refuses is kept in savedCVars for the next login
+-- (after a /reload in a fight the game says none is on, and may refuse).
+-- yours: savedCVars as the logout began (ns.SavedForLogout), so one an
+-- earlier step let go of and the game refused is kept too.
+function ns.SavedForLogout()
+	local yours = {}
+	for cvar, value in pairs(ns.db and ns.db.savedCVars or yours) do yours[cvar] = value end
+	return yours
+end
+function ns.LetGoForLogout(yours)
+	local saved = ns.db and ns.db.savedCVars
+	if not saved then return end
+	for _, set in ipairs(ns.cvarSets) do
+		if set.active then ns.Guard(ns.ApplyCVarSet, set, false) end
+	end
+	for cvar, value in pairs(yours) do
+		local now = GetCVar(cvar)
+		if now ~= nil and not SameValue(now, value) and not FightStops(cvar) then
+			ns.Guard(WriteCVar, cvar, value)
+			now = GetCVar(cvar)
+		end
+		if now == nil or SameValue(now, value) then
+			-- (Nor watched any more, its set still on in a fight: the rows'
+			-- give-back after this would read as your own change.)
+			saved[cvar], heldCVars[cvar:lower()] = nil, nil
+		else
+			saved[cvar] = value
+		end
+	end
+end
+ns.CVarFightStops = FightStops -- (Effects.lua's ns.GiveBackOwnCVars)
+
 function ns.Approach(current, target, elapsed, duration)
 	local step = duration > 0 and elapsed / duration or 1
 	if current < target then
@@ -8052,6 +8092,7 @@ ticker:SetScript("OnEvent", ns.Profiled("Core events", function(self, event, arg
 	elseif event == "PLAYER_LOGOUT" then
 		-- (Each step protected, so one failing doesn't leave the rest undone.)
 		local Guard = ns.Guard
+		local yours = ns.SavedForLogout()
 		Guard(ns.SaveProfile)
 		Guard(function()
 			ns.MusicTrace(("LOGOUT volume %s music %s"):format(GetCVar("Sound_MusicVolume"), GetCVar("Sound_EnableMusic")))
@@ -8072,6 +8113,8 @@ ticker:SetScript("OnEvent", ns.Profiled("Core events", function(self, event, arg
 		-- turned off before the next login they stay; on, it turns them off again.)
 		if ns.COMBAT_TEXT_GAME_NUMBERS then Guard(ns.ApplyCVarSet, ns.COMBAT_TEXT_GAME_NUMBERS, false) end -- (none with Style left out)
 		Guard(ns.ReleaseAllSpeeds, "logging out")
+		-- (Everything else held, CineMode's nameplate settings among them.)
+		Guard(ns.LetGoForLogout, yours)
 		-- (The Nameplates page's rows' plate and name settings, and the switches a
 		-- profile turned on, back to yours as the game saves them; on again at
 		-- login. So removing Cinematic never leaves them: Effects.lua, Profiles.lua.)

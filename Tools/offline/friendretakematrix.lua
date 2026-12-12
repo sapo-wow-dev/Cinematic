@@ -510,13 +510,12 @@ Matrix.Run({
 		-- (Yours off for both, the Enemies row's own write on, the Group members
 		-- row holding friendly players' on out of CineMode too.)
 		local theirs = c.change == "options" or c.change == "retaken"
-		-- (An addon's: as before this rule. Its off is yours at a logout, but a
-		-- /reload in a fight gives nothing back, so the row's on is written again.)
-		if c.change == "addon" then theirs = c.leave == "cine" or c.leave == "out" end
+		-- (An addon's off is yours too, in a fight as out of one.)
+		if c.change == "addon" then theirs = true end
 		local e = theirs and "0" or "1"
-		-- (At the logout: still held on in a fight, given back out of one.)
-		local left = "11"
-		if c.leave == "out" then left = (c.change == "options" or c.change == "addon" or c.change == "retaken") and "00" or "01" end
+		-- (The logout gives yours back, CineMode on or not, in a fight too:
+		-- Tools/audits/2026-12-12-logout-lets-go.md.)
+		local left = "00"
 		return ("left %s, login %s1, cine 11, out %s1, gone %s0"):format(left, e, e, e)
 	end,
 })

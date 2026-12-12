@@ -328,10 +328,9 @@ end
 -- the rows wrote back to the player's own, so they're never left as ours by
 -- Cinematic not loading again (removed, turned off); logging in writes ours
 -- again (below). One changed since we wrote it (the game's options) is the
--- player's now: left as it is and forgotten. In a fight (a /reload) the
--- game won't take them: left as they are, the next logout tries again.
+-- player's now: left as it is and forgotten. In a fight, those the game
+-- won't take then are left as they are, the next logout tries again.
 function ns.GiveBackOwnCVars()
-	if InCombatLockdown() then return end
 	local keep = ns.chardb or ns.db
 	local before, ours = ns.db and ns.db.cvarsBefore, keep and keep.cvarsOurs
 	if not (before and ours) then return end
@@ -352,14 +351,16 @@ function ns.GiveBackOwnCVars()
 			ns.Log("cvar", ("%s is %s, not ours (%s): yours now, left"):format(cvar, tostring(now), tostring(value)))
 			ns.NoteOwnCVar(cvar, nil, true)
 		elseif now ~= before[cvar] then
+			local stopped = not held and ns.CVarFightStops(cvar)
 			if held then
 				ns.db.savedCVars[cvar] = before[cvar]
-			else
+			elseif not stopped then
 				SetCVar(cvar, before[cvar])
 			end
 			-- (Logged since 2026-12-03: a value that went with no line in the log
 			-- between two runs was one of these.)
-			ns.Log("cvar", ("%s given back at logout: %s, ours %s%s"):format(cvar, tostring(before[cvar]),
+			ns.Log("cvar", ("%s %s at logout: %s, ours %s%s"):format(cvar,
+				stopped and "not given back (a fight)" or "given back", tostring(before[cvar]),
 				tostring(value), held and " (in the hold's saved value)" or ""))
 		end
 	end
