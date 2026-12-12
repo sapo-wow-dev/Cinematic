@@ -1,0 +1,323 @@
+# Every game setting (CVar) the shipped code touches, and how the player's own value gets back.
+# Checked by Tools/cvarcheck.py (its top says what each "how" means), which prerelease runs, so
+# every /checkup and /release: a setting or a write not listed here FAILs, and so does a line no
+# longer in the code. python -I Tools/cvarcheck.py new prints the missing lines. Never add one
+# just to pass: say how it gets back, and for "own", have the test that proves it.
+
+name | ActionButtonUseKeyDown | read
+name | autoSelfCast | read
+name | cameraDistanceMaxZoomFactor | hold
+name | cameraFov | own cvarputbackmatrix.lua:probefov
+name | CameraKeepCharacterCentered | own shoulderlogoutmatrix.lua:CameraKeepCharacterCentered
+name | cameraPitchMoveSpeed | own cvarputbackmatrix.lua:speeds
+name | cameraPitchSmoothSpeed | hold
+name | CameraReduceUnexpectedMovement | own shoulderlogoutmatrix.lua:CameraKeepCharacterCentered
+name | cameraSavedDistance | read
+name | cameraSavedPitch | read
+name | cameraSavedVehicleDistance | read
+name | cameraSmoothStyle | hold
+name | cameraYawMoveSpeed | own cvarputbackmatrix.lua:speeds
+name | cameraYawSmoothSpeed | hold
+name | cameraZoomSpeed | own cvarputbackmatrix.lua:speeds
+name | chatBubbles | hold
+name | chatBubblesParty | hold
+name | cooldownViewerEnabled | own cvarputbackmatrix.lua:profileswitch
+name | countdownForCooldowns | read
+name | cursorSizePreferred | dev /cine debug cursorsize
+name | damageMeterEnabled | player the off card's own button turns it on
+name | doNotFlashLowHealthWarning | hold
+name | doodadLodScale | player a Graphics+ slider: stays after a logout, put back when Graphics+ goes off (graphicsleavematrix.lua)
+name | enableFloatingCombatText | hold
+name | entityLodDist | player a Graphics+ slider: stays after a logout, put back when Graphics+ goes off (graphicsleavematrix.lua)
+name | farclip | player a Graphics+ slider: stays after a logout, put back when Graphics+ goes off (graphicsleavematrix.lua)
+name | ffxAntiAliasingMode | read
+name | ffxDeath | player a Graphics+ slider: stays after a logout, put back when Graphics+ goes off (graphicsleavematrix.lua)
+name | ffxGlow | player a Graphics+ slider: stays after a logout, put back when Graphics+ goes off (graphicsleavematrix.lua)
+name | findYourselfAnywhere | hold
+name | findYourselfInBG | hold
+name | findYourselfInRaid | hold
+name | findYourselfMode | read
+name | findYourselfModeCircle | read
+name | findYourselfModeIcon | read
+name | findYourselfModeOutline | read
+name | floatingCombatTextAuras_v2 | read
+name | floatingCombatTextCombatDamage | hold
+name | floatingCombatTextCombatDamage_v2 | hold
+name | floatingCombatTextCombatHealing | hold
+name | floatingCombatTextCombatHealing_v2 | hold
+name | floatingCombatTextCombatHealingAbsorbSelf | hold
+name | floatingCombatTextCombatHealingAbsorbSelf_v2 | hold
+name | floatingCombatTextCombatHealingAbsorbTarget | hold
+name | floatingCombatTextCombatHealingAbsorbTarget_v2 | hold
+name | floatingCombatTextCombatState | read
+name | floatingCombatTextCombatState_v2 | read
+name | floatingCombatTextCombatXP | read
+name | floatingCombatTextComboPoints_v2 | read
+name | floatingCombatTextDodgeParryMiss_v2 | read
+name | floatingCombatTextEnergyGains_v2 | read
+name | floatingCombatTextExperience | read
+name | floatingCombatTextFloatMode | read
+name | floatingCombatTextFloatMode_v2 | read
+name | floatingCombatTextHonorGains | read
+name | floatingCombatTextHonorGains_v2 | read
+name | floatingCombatTextLowManaHealth_v2 | read
+name | floatingCombatTextPetMeleeDamage | hold
+name | floatingCombatTextPetMeleeDamage_v2 | hold
+name | floatingCombatTextPetSpellDamage | hold
+name | floatingCombatTextPetSpellDamage_v2 | hold
+name | floatingCombatTextReactives_v2 | read
+name | floatingCombatTextRepChanges | read
+name | floatingCombatTextRepChanges_v2 | read
+name | GamePadEnable | read
+name | groundEffectDensity | player a Graphics+ slider: stays after a logout, put back when Graphics+ goes off (graphicsleavematrix.lua)
+name | groundEffectDist | player a Graphics+ slider: stays after a logout, put back when Graphics+ goes off (graphicsleavematrix.lua)
+name | groundEffectFade | player a Graphics+ slider: stays after a logout, put back when Graphics+ goes off (graphicsleavematrix.lua)
+name | HardwareCursor | hold
+name | HDRBrightness | player a Graphics+ slider: stays after a logout, put back when Graphics+ goes off (graphicsleavematrix.lua)
+name | HDRFactor | player a Graphics+ slider: stays after a logout, put back when Graphics+ goes off (graphicsleavematrix.lua)
+name | HDROutput | player a Graphics+ slider: stays after a logout, put back when Graphics+ goes off (graphicsleavematrix.lua)
+name | HDRPeakBrightness | player a Graphics+ slider: stays after a logout, put back when Graphics+ goes off (graphicsleavematrix.lua)
+name | horizonfarclip | player a Graphics+ slider: stays after a logout, put back when Graphics+ goes off (graphicsleavematrix.lua)
+name | horizonStart | player a Graphics+ slider: stays after a logout, put back when Graphics+ goes off (graphicsleavematrix.lua)
+name | lodObjectCullSize | read
+name | lodObjectFadeScale | player a Graphics+ slider: stays after a logout, put back when Graphics+ goes off (graphicsleavematrix.lua)
+name | lodObjectMinSize | read
+name | lootUnderMouse | read
+name | minimapZoom | read
+name | nameplateAuraScale | hold
+name | nameplateCastBarDisplay | own cvarputbackmatrix.lua:plateticks
+name | nameplateDebuffPadding | hold
+name | nameplateEnemyNpcAuraDisplay | own cvarputbackmatrix.lua:plateticks
+name | nameplateEnemyPlayerAuraDisplay | own cvarputbackmatrix.lua:plateticks
+name | nameplateForceShowUnitName | hold
+name | nameplateFriendlyPlayerAuraDisplay | own cvarputbackmatrix.lua:plateticks
+name | nameplateGameObjectMaxDistance | hold
+name | nameplateInfoDisplay | own cvarputbackmatrix.lua:plateticks
+name | nameplateLargeTopInset | hold
+name | nameplateMaxAlpha | read
+name | nameplateMaxDistance | player a Graphics+ slider: stays after a logout, put back when Graphics+ goes off (graphicsleavematrix.lua)
+name | nameplateMaxScale | hold
+name | nameplateMaxScaleDistance | own farleftoversmatrix.lua:nameplateMaxScaleDistance
+name | nameplateMinAlpha | read
+name | nameplateMinScale | hold
+name | nameplateMinScaleDistance | own farleftoversmatrix.lua:nameplateMaxScaleDistance
+name | nameplateNotSelectedAlpha | read
+name | nameplateOccludedAlphaMult | read
+name | nameplateOtherTopInset | hold
+name | nameplateSelectedAlpha | read
+name | nameplateShowAll | hold
+name | nameplateShowEnemies | hold
+name | nameplateShowEnemyGuardians | hold
+name | nameplateShowEnemyMinions | hold
+name | nameplateShowEnemyMinus | hold
+name | nameplateShowEnemyPets | hold
+name | nameplateShowEnemyPlayers | hold
+name | nameplateShowEnemyTotems | hold
+name | nameplateShowFriendlyGuardians | hold
+name | nameplateShowFriendlyMinions | hold
+name | nameplateShowFriendlyNPCs | hold
+name | nameplateShowFriendlyPets | hold
+name | nameplateShowFriendlyPlayerGuardians | hold
+name | nameplateShowFriendlyPlayerMinions | hold
+name | nameplateShowFriendlyPlayerPets | hold
+name | nameplateShowFriendlyPlayers | hold
+name | nameplateShowFriendlyPlayerTotems | hold
+name | nameplateShowFriendlyTotems | hold
+name | nameplateShowFriends | hold
+name | nameplateShowOffscreen | hold
+name | nameplateShowOnlyNameForFriendlyPlayerUnits | hold
+name | nameplateShowOnlyNames | read
+name | nameplateShowSelf | own cvarputbackmatrix.lua:profileswitch
+name | nameplateSimplifiedTypes | own cvarputbackmatrix.lua:plateticks
+name | nameplateSize | hold
+name | nameplateStackingTypes | own cvarputbackmatrix.lua:plateticks
+name | NamePlateStyle | hold
+name | nameplateThreatDisplay | own cvarputbackmatrix.lua:plateticks
+name | nameplateTopInset | hold
+name | nameplateUseClassColorForFriendlyPlayerUnitNames | hold
+name | NotchedDisplayMode | read
+name | ObjectSelectionCircle | hold
+name | OutlineEngineMode | own shoulderlogoutmatrix.lua:SoftTargetEnemy
+name | particleDensity | read
+name | particleMTDensity | player a Graphics+ slider: stays after a logout, put back when Graphics+ goes off (graphicsleavematrix.lua)
+name | projectedTextures | read
+name | raidFramesDisplayBuffs | hold
+name | raidFramesDisplayDebuffs | hold
+name | RAIDOutlineEngineMode | own shoulderlogoutmatrix.lua:SoftTargetEnemy
+name | reflectionMode | player a Graphics+ slider: stays after a logout, put back when Graphics+ goes off (graphicsleavematrix.lua)
+name | renderScale | read
+name | ResampleAlwaysSharpen | player a Graphics+ slider: stays after a logout, put back when Graphics+ goes off (graphicsleavematrix.lua)
+name | ResampleSharpness | read
+name | rippleDetail | player a Graphics+ slider: stays after a logout, put back when Graphics+ goes off (graphicsleavematrix.lua)
+name | rotateMinimap | read
+name | shadowMode | read
+name | shadowRt | read
+name | shadowSoft | read
+name | shadowTextureSize | player a Graphics+ slider: stays after a logout, put back when Graphics+ goes off (graphicsleavematrix.lua)
+name | showTimestamps | read
+name | skyCloudLod | player a Graphics+ slider: stays after a logout, put back when Graphics+ goes off (graphicsleavematrix.lua)
+name | SoftTargetEnemy | own shoulderlogoutmatrix.lua:SoftTargetEnemy
+name | SoftTargetEnemyArc | own shoulderlogoutmatrix.lua:SoftTargetEnemy
+name | SoftTargetEnemyRange | own shoulderlogoutmatrix.lua:SoftTargetEnemy
+name | SoftTargetFrame | read
+name | SoftTargetIconFriend | read
+name | SoftTargetIconGameObject | hold
+name | SoftTargetIconInteract | read
+name | SoftTargetInteract | hold
+name | SoftTargetInteractArc | hold
+name | SoftTargetInteractOnlyInRange | hold
+name | SoftTargetInteractRange | hold
+name | SoftTargetNameplateInteract | hold
+name | Sound_AmbienceVolume | own cvarputbackmatrix.lua:combatcue
+name | Sound_EnableAllSound | read
+name | Sound_EnableAmbience | read
+name | Sound_EnableMusic | hold
+name | Sound_EnableSFX | read
+name | Sound_EnableSoundWhenGameIsInBG | own cvarputbackmatrix.lua:fishing
+name | Sound_MasterVolume | own cvarputbackmatrix.lua:fishing
+name | Sound_MusicVolume | hold
+name | Sound_SFXVolume | own cvarputbackmatrix.lua:fishing
+name | statusText | read
+name | statusTextDisplay | read
+name | sunShafts | read
+name | terrainLodDist | player a Graphics+ slider: stays after a logout, put back when Graphics+ goes off (graphicsleavematrix.lua)
+name | test_cameraDynamicPitch | session no test_ setting is in any of the game's saved settings files (43 looked at, 2026-12-12)
+name | test_cameraDynamicPitchBaseFovPad | session no test_ setting is in any of the game's saved settings files (43 looked at, 2026-12-12)
+name | test_cameraHeadMovementDeadZone | session no test_ setting is in any of the game's saved settings files (43 looked at, 2026-12-12)
+name | test_cameraHeadMovementFirstPersonDampRate | session no test_ setting is in any of the game's saved settings files (43 looked at, 2026-12-12)
+name | test_cameraHeadMovementMovingDampRate | session no test_ setting is in any of the game's saved settings files (43 looked at, 2026-12-12)
+name | test_cameraHeadMovementMovingStrength | session no test_ setting is in any of the game's saved settings files (43 looked at, 2026-12-12)
+name | test_cameraHeadMovementRangeScale | session no test_ setting is in any of the game's saved settings files (43 looked at, 2026-12-12)
+name | test_cameraHeadMovementStandingDampRate | session no test_ setting is in any of the game's saved settings files (43 looked at, 2026-12-12)
+name | test_cameraHeadMovementStandingStrength | session no test_ setting is in any of the game's saved settings files (43 looked at, 2026-12-12)
+name | test_cameraHeadMovementStrength | session no test_ setting is in any of the game's saved settings files (43 looked at, 2026-12-12)
+name | test_cameraOverShoulder | session no test_ setting is in any of the game's saved settings files (43 looked at, 2026-12-12)
+name | test_cameraTargetFocusEnemyEnable | session no test_ setting is in any of the game's saved settings files (43 looked at, 2026-12-12)
+name | test_cameraTargetFocusEnemyStrengthPitch | session no test_ setting is in any of the game's saved settings files (43 looked at, 2026-12-12)
+name | test_cameraTargetFocusEnemyStrengthYaw | session no test_ setting is in any of the game's saved settings files (43 looked at, 2026-12-12)
+name | test_cameraTargetFocusInteractEnable | session no test_ setting is in any of the game's saved settings files (43 looked at, 2026-12-12)
+name | test_cameraTargetFocusInteractStrengthPitch | session no test_ setting is in any of the game's saved settings files (43 looked at, 2026-12-12)
+name | test_cameraTargetFocusInteractStrengthYaw | session no test_ setting is in any of the game's saved settings files (43 looked at, 2026-12-12)
+name | textureFilteringMode | read
+name | threatShowNumeric | hold
+name | timeMgrUseMilitaryTime | read
+name | uiScale | read
+name | UnitNameEnemyGuardianName | hold
+name | UnitNameEnemyMinionName | hold
+name | UnitNameEnemyPetName | hold
+name | UnitNameEnemyPlayerName | hold
+name | UnitNameEnemyTotemName | hold
+name | UnitNameFocused | hold
+name | UnitNameFriendlyGuardianName | hold
+name | UnitNameFriendlyMinionName | hold
+name | UnitNameFriendlyPetName | hold
+name | UnitNameFriendlyPlayerName | hold
+name | UnitNameFriendlySpecialNPCName | hold
+name | UnitNameFriendlyTotemName | hold
+name | UnitNameHostleNPC | hold
+name | UnitNameInteractiveNPC | hold
+name | UnitNameNonCombatCreatureName | hold
+name | UnitNameNPC | hold
+name | UnitNameOwn | hold
+name | UnitNamePlayerGuild | hold
+name | useCompactPartyFrames | read
+name | useHDRBrightness | player a Graphics+ slider: stays after a logout, put back when Graphics+ goes off (graphicsleavematrix.lua)
+name | useHDRPeakBrightness | player a Graphics+ slider: stays after a logout, put back when Graphics+ goes off (graphicsleavematrix.lua)
+name | useUiScale | read
+name | violenceLevel | player a Graphics+ slider: stays after a logout, put back when Graphics+ goes off (graphicsleavematrix.lua)
+name | volumeFog | player a Graphics+ slider: stays after a logout, put back when Graphics+ goes off (graphicsleavematrix.lua)
+name | waterDetail | read
+name | weatherDensity | hold
+name | wmoLodDist | player a Graphics+ slider: stays after a logout, put back when Graphics+ goes off (graphicsleavematrix.lua)
+name | WorldTextCritScreenY | read
+name | WorldTextGravity | read
+name | WorldTextMinAlpha | read
+name | WorldTextMinSize | read
+name | WorldTextNonRandomZ | read
+name | WorldTextRampDuration | read
+name | WorldTextRampDuration_v2 | read
+name | WorldTextRampPow | read
+name | WorldTextRampPowCrit | read
+name | WorldTextRandomXY | read
+name | WorldTextRandomZMax | read
+name | WorldTextRandomZMin | read
+name | WorldTextScale | read
+name | WorldTextScale_v2 | read
+name | WorldTextScreenY | read
+name | WorldTextStartPosRandomness | read
+name | xpBarText | read
+
+write | Atmosphere/Music.lua | SetCVar("Sound_EnableMusic", 1) (x2) | hold
+write | Atmosphere/Music.lua | SetCVar("Sound_EnableMusic", deathSong.enable) | own cvarputbackmatrix.lua:deathsong
+write | Atmosphere/Music.lua | SetCVar("Sound_EnableMusic", off and 0 or 1) | hold
+write | Atmosphere/Music.lua | SetCVar("Sound_MusicVolume", ("%.3f"):format(volume)) | hold
+write | Atmosphere/Music.lua | SetCVar("Sound_MusicVolume", deathSong.changed and ("%.3f"):format(deathSong.written) or deathSong.volume) | own cvarputbackmatrix.lua:deathsong
+write | Atmosphere/Music.lua | SetCVar("Sound_MusicVolume", ns.db.savedCVars.Sound_MusicVolume or deathSong.volume) | own cvarputbackmatrix.lua:deathsong
+write | Atmosphere/Music.lua | SetCVar("Sound_MusicVolume", text) | hold
+write | Camera/Camera.lua | SetCVar("cameraPitchSmoothSpeed", pitch) (x2) | hold
+write | Camera/Camera.lua | SetCVar("cameraYawSmoothSpeed", yaw) (x2) | hold
+write | Camera/Camera.lua | if pcall(SetCVar, cvar, value) then | own cvarputbackmatrix.lua:fishing
+write | Camera/Camera.lua | pcall(SetCVar, cvar, entry.from) | own cvarputbackmatrix.lua:fishing
+write | Camera/Director.lua | SetCVar(cvar, (tonumber(yours) or 180) + (i % 2 == 1 and 1 or 0)) | dev /cine debug cvarcost, put back in the same call
+write | Camera/Director.lua | SetCVar(cvar, yours) | dev /cine debug cvarcost, put back in the same call
+write | Camera/MultiQuestFix.lua | if GetCVar(SOFT_CVAR) ~= soft.yours then SetCVar(SOFT_CVAR, soft.yours) end | own cvarputbackmatrix.lua:multiquest
+write | Camera/MultiQuestFix.lua | if value ~= "3" then SetCVar(SOFT_CVAR, "3") end | own cvarputbackmatrix.lua:multiquest
+write | Camera/ShoulderCalibrate.lua | SetCVar("chatBubbles", "1") | own cvarputbackmatrix.lua:calibrate
+write | Camera/ShoulderCalibrate.lua | SetCVar(CENTERED, "0") | own cvarputbackmatrix.lua:calibrate
+write | Camera/ShoulderCalibrate.lua | SetCVar(REDUCE, "0") | own cvarputbackmatrix.lua:calibrate
+write | Camera/ShoulderCalibrate.lua | SetCVar(SHOULDER, ("%.2f"):format(step[1])) | own cvarputbackmatrix.lua:calibrate
+write | Camera/ShoulderCalibrate.lua | if held.bubbles then SetCVar("chatBubbles", held.bubbles) end | own cvarputbackmatrix.lua:calibrate
+write | Camera/ShoulderCalibrate.lua | if held.centered then SetCVar(CENTERED, held.centered) end | own cvarputbackmatrix.lua:calibrate
+write | Camera/ShoulderCalibrate.lua | if held.offset then SetCVar(SHOULDER, held.offset) end | own cvarputbackmatrix.lua:calibrate
+write | Camera/ShoulderCalibrate.lua | if held.reduce then SetCVar(REDUCE, held.reduce) end | own cvarputbackmatrix.lua:calibrate
+write | Camera/ShoulderCam.lua | SetCVar(cvar, value) (x2) | own shoulderlogoutmatrix.lua
+write | Camera/ShoulderCam.lua | SetCVar(cvar, yours[cvar]) | own shoulderlogoutmatrix.lua
+write | Camera/ShoulderCam.lua | if not Same(GetCVar(cvar), value) then pcall(SetCVar, cvar, value) end | own shoulderlogoutmatrix.lua
+write | Camera/ShoulderCam.lua | if pad.PadUI() then pcall(C_CVar.SetTempCVar, pad.CVAR, "1") end | session a temporary value over yours: the game keeps none (forever.gamepad.keeps-centered)
+write | Camera/ShoulderCam.lua | if value then SetCVar(pair[2], value) end | session Head Sway: the game forgets it at each load (headsway.lua)
+write | Camera/ShoulderCam.lua | if yours[cvar] ~= nil and not InCombatLockdown() and pcall(SetCVar, cvar, yours[cvar]) | own shoulderlogoutmatrix.lua
+write | Camera/ShoulderCam.lua | local ok = pcall(SetCVar, cvar, back) (x2) | own shoulderlogoutmatrix.lua
+write | Camera/ShoulderCam.lua | local ok = pcall(SetCVar, cvar, tostring(want)) (x2) | own shoulderlogoutmatrix.lua
+write | Camera/ShoulderCam.lua | local ok, err = pcall(C_CVar.SetTempCVar, pad.CVAR, "0") | session a temporary value over yours: the game keeps none (forever.gamepad.keeps-centered)
+write | Camera/ShoulderCam.lua | pcall(SetCVar, cvar, yours[cvar]) | own shoulderlogoutmatrix.lua
+write | Camera/SkyrideCam.lua | SetCVar(cvar, saved[cvar]) | own cvarputbackmatrix.lua:probefov
+write | Camera/SkyrideCam.lua | SetCVar(cvar, value) | own cvarputbackmatrix.lua:probefov
+write | Camera/SkyrideCam.lua | if before[name] ~= nil and before[name] ~= value then pcall(SetCVar, name, before[name]) end | dev /cine debug skyride view, put back at once
+write | Core.lua | SetCVar("Sound_EnableMusic", 1) | hold
+write | Core.lua | SetCVar(ZOOM_CVAR, yours) | own cvarputbackmatrix.lua:speeds
+write | Core.lua | SetCVar(cvar, default) | own cvarputbackmatrix.lua:speeds
+write | Core.lua | SetCVar(cvar, value) (x2) | own cvarputbackmatrix.lua:speeds (the other: the player's own, set on the Game Settings page)
+write | Core.lua | SetCVar(cvar, yours) (x2) | own cvarputbackmatrix.lua:speeds
+write | Core.lua | local ok, err = pcall(SetCVar, cvar, value) | hold
+write | Diagnostics.lua | if not ns.CVarFightStops(cvar) and pcall(SetCVar, cvar, value) then | own cvarputbackmatrix.lua:themeshots
+write | Diagnostics.lua | local ok, result = pcall(SetCVar, cvar, value) | dev /cine debug, yours kept by ns.SaveCVar
+write | Effects.lua | SetCVar(cvar, before[cvar]) | own owncvarslogin.lua
+write | Effects.lua | SetCVar(cvar, value) (x2) | own owncvarslogin.lua
+write | Effects.lua | if back then SetCVar(cvar, yours) end | own owncvarslogin.lua
+write | Effects.lua | if tonumber(now) == old and default then pcall(SetCVar, name, default) end | own farleftoversmatrix.lua
+write | Graphics.lua | SetCVar(cvar, value) | player Graphics+ sliders (graphicsleavematrix.lua); the bad weather view distance: hold
+write | Options.lua | pcall(SetCVar, self.cvar, "1") | player the off card's own button
+write | Profiles/Profiles.lua | SetCVar(cvar, want) | own cvarputbackmatrix.lua:profileswitch
+write | Profiles/Profiles.lua | SetCVar(switch.cvar, "0") | own cvarputbackmatrix.lua:profileswitch
+write | Profiles/Profiles.lua | if Marks()[switch.turnedOn] and GetCVar(switch.cvar) == "1" then SetCVar(switch.cvar, "0") end | own cvarputbackmatrix.lua:profileswitch
+write | Profiles/ShowMe.lua | SetCVar("Sound_EnableMusic", 1) | hold
+write | Profiles/ShowMe.lua | SetCVar("Sound_MusicVolume", "0") | hold
+write | Profiles/ShowMe.lua | SetCVar("Sound_MusicVolume", ("%.3f"):format(d.volume * up * (1 - down))) | hold
+write | Style/PlateHealthStyle.lua | local ok, err = pcall(C_CVar.SetCVarBitfield, cvar, index, on) | own cvarputbackmatrix.lua:plateticks
+write | Style/ThemeShots.lua | for name, value in pairs(db.themeShotsCVars) do pcall(SetCVar, name, value) end | own cvarputbackmatrix.lua:themeshots
+write | Style/ThemeShots.lua | pcall(SetCVar, name, "1") | own cvarputbackmatrix.lua:themeshots
+write | UI/Bubbles.lua | SetCVar(cvar, want) | hold
+write | UI/CursorHide.lua | local ok, err = pcall(SetCVar, SIZE_CVAR, tostring(value)) | dev /cine debug cursorsize, and /cine reset putting it back
+write | UI/CursorHide.lua | pcall(SetCVar, "HardwareCursor", "1") | dev /cine debug cursorsize, and /cine reset putting it back
+write | UI/CursorHide.lua | pcall(SetCVar, "HardwareCursor", tostring(db.debugHardwareCursorWas or "1")) | dev /cine debug cursorsize, and /cine reset putting it back
+write | UI/CursorHide.lua | pcall(SetCVar, "HardwareCursor", tostring(was)) | dev /cine debug cursorsize, and /cine reset putting it back
+write | UI/CursorHide.lua | pcall(SetCVar, "HardwareCursor", value) | dev /cine debug cursorsize, and /cine reset putting it back
+write | UI/CursorHide.lua | pcall(SetCVar, "cursorSizePreferred", tostring(db.debugCursorSizeWas or "-1")) | dev /cine debug cursorsize, and /cine reset putting it back
+write | UI/CursorHide.lua | pcall(SetCVar, SIZE_CVAR, tostring(was or GetCVarDefault(SIZE_CVAR))) | dev /cine debug cursorsize, and /cine reset putting it back
+write | Visions/CombatSoundRules.lua | pcall(SetCVar, "Sound_AmbienceVolume", ("%.2f"):format(level)) | own cvarputbackmatrix.lua:combatcue
+write | Visions/CombatSoundRules.lua | pcall(SetCVar, "Sound_AmbienceVolume", ("%.3f"):format(from + (to - from) * step / RAMP_STEPS)) | own cvarputbackmatrix.lua:combatcue
+write | Visions/CombatSoundRules.lua | pcall(SetCVar, "Sound_AmbienceVolume", db.combatHeldAmbience) | own cvarputbackmatrix.lua:combatcue
+write | Visions/CombatSoundRules.lua | pcall(SetCVar, "Sound_AmbienceVolume", held) (x2) | own cvarputbackmatrix.lua:combatcue
+write | Visions/QuestGlow.lua | SetCVar("SoftTargetIconGameObject", "0") | hold
+write | Visions/QuestGlow.lua | SetCVar(cvar, value) | hold
+write | Visions/QuestTalk.lua | SetCVar(cvar, tostring(math.max(want, saved))) | hold

@@ -47,7 +47,10 @@ impact  what this release could change for players who already have it,
            COMMAND       a /cine word added or gone (Slash.lua);
            BINDING       a key binding added or gone (Bindings.xml): a gone
                          one loses the key players set;
-           CVAR          a game setting Cinematic now sets, or no longer does;
+           CVAR          a game setting Cinematic now touches, or no longer
+                         does, and each new write of one (Tools/cvarcheck.py;
+                         its ledger, Tools/cvars-owned.txt, says how the
+                         player's own gets back);
            TOC           a file the player copy loads added or gone, or a
                          ## header (SavedVariables, Interface) changed;
            HOOK          a new hook on a game function or frame (taint,
@@ -66,6 +69,8 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "Tools"))
+import cvarcheck  # noqa: E402
 TOC = "Cinematic.toc"
 EXTRA = ("Cinematic.toc", "Bindings.xml")
 CHECKUPS = "Tools/checkups.md"
@@ -84,7 +89,6 @@ RE_L = re.compile(r'\bL\["((?:[^"\\]|\\.)*)"\]')
 RE_PAGE = re.compile(r'RegisterSubpage\([^,()]*,\s*"([^"]+)"')
 RE_CMD = re.compile(r'\b(?:cmd|sub)\s*==\s*"([^"]+)"')
 RE_BIND = re.compile(r'<Binding\s+name="([^"]+)"')
-RE_CVAR = re.compile(r'SetCVar\(\s*"([^"]+)"')
 RE_HOOK = re.compile(r'hooksecurefunc\(\s*([^,()]+?)\s*(?:,\s*"([^"]+)")?\s*,')
 RE_EVENT = re.compile(r'RegisterEvent\(\s*"([A-Z_]+)"')
 RE_UNIT_EVENT = re.compile(r'RegisterUnitEvent\(\s*"([A-Z_]+)"')
@@ -391,7 +395,7 @@ def impact(old, new):
     gone_new("COMMAND", ["/cine " + k for k in counts(old, [p for p in old_code if p in slash], RE_CMD)],
              ["/cine " + k for k in counts(new, [p for p in new_code if p in slash], RE_CMD)])
     gone_new("BINDING", counts(old, ["Bindings.xml"], RE_BIND), counts(new, ["Bindings.xml"], RE_BIND))
-    gone_new("CVAR", counts(old, old_code, RE_CVAR), counts(new, new_code, RE_CVAR))
+    lines += cvarcheck.flags(old.read, new.read)
     gone_new("TOC", [p for p in old_files if p not in EXTRA], [p for p in new_files if p not in EXTRA])
     ha = [l for l in (old.read(TOC) or "").splitlines() if l.startswith("##") and "Notes" not in l]
     hb = [l for l in (new.read(TOC) or "").splitlines() if l.startswith("##") and "Notes" not in l]

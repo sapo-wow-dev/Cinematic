@@ -1059,6 +1059,11 @@ do
 		end
 	end)
 
+	ns.OnLogout(function()
+		local saved = ns.db and ns.db.skyrideProbeRestore
+		if type(saved) == "table" and ns.GiveBackNoted(saved) then ns.db.skyrideProbeRestore = nil end
+	end)
+
 	-- /cine debug skyride view: can the camera's tilt be read? The game won't say
 	-- where the camera points, but saving a view (SaveView, the Save View keys)
 	-- may write it into a setting. Saves to view VIEW_SLOT, looks a moment later

@@ -30,6 +30,9 @@ PASS or FAIL line with its own time, then one line for all of it:
 - the offline tests of fixed bugs (OFFLINE_TESTS: no FAIL line), and every
   other offline test found in Tools/offline (found_tests: one printing PASS /
   FAIL / ok lines that isn't an audit matrix), so none is left out;
+- the game settings check (Tools/cvarcheck.py): every CVar and every write of
+  one in the shipped code is in Tools/cvars-owned.txt with how the player's
+  own value gets back; a new one fails until it is;
 - the player impact scan (Tools/release-audit.py impact): player text,
   pages, /cine words, key bindings, CVars, TOC files, hooks and busy-event
   handlers added or gone since the last tag (listed, never a FAIL: the
@@ -874,6 +877,10 @@ def main():
                         [PY, "-I", "Tools/release-audit.py", "selftest"], judge_test))
         jobs.append(Job("release log's own checks (Tools/release-log.py selftest)",
                         [PY, "-I", "Tools/release-log.py", "selftest"], judge_test))
+        jobs.append(Job("game settings: every one Cinematic touches gets put back (Tools/cvarcheck.py)",
+                        [PY, "-I", "Tools/cvarcheck.py"], judge_test))
+        jobs.append(Job("game settings check's own checks (Tools/cvarcheck.py selftest)",
+                        [PY, "-I", "Tools/cvarcheck.py", "selftest"], judge_test))
         jobs.append(Job("player impact scan (labels, pages, commands, keys, CVars, hooks, load)",
                         [PY, "-I", "Tools/release-audit.py", "impact"], judge_impact))
         jobs.append(Job("other addons vs our support", [PY, "-I", "Tools/addon-check.py"], judge_addons))

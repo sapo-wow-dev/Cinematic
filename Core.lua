@@ -8093,6 +8093,7 @@ ticker:SetScript("OnEvent", ns.Profiled("Core events", function(self, event, arg
 		-- (Each step protected, so one failing doesn't leave the rest undone.)
 		local Guard = ns.Guard
 		local yours = ns.SavedForLogout()
+		Guard(ns.RunLogoutGiveBacks) -- (a run of its own cut short: Diagnostics.lua's ns.OnLogout)
 		Guard(ns.SaveProfile)
 		Guard(function()
 			ns.MusicTrace(("LOGOUT volume %s music %s"):format(GetCVar("Sound_MusicVolume"), GetCVar("Sound_EnableMusic")))

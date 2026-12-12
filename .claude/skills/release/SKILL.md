@@ -135,6 +135,17 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
    - Test kit: `Dev/TestKit.lua` and every kit test are dev-copy only. A
      `Dev\` line in Cinematic.toc, or player code calling `ns.TestKit`, is a
      finding (check-toc and the packaged build would ship it).
+   - **Game settings (CVars) put back** (the "game settings" line,
+     `Tools/cvarcheck.py`). USER RULE (2026-12-12): anything we touch gets put
+     back, and a new one is flagged. Every game setting the shipped code names
+     and every write of one is in `Tools/cvars-owned.txt` with how the
+     player's own gets back; a new one FAILs and blocks the release. First
+     answer: write it through `ns.CVarSet` or `ns.SaveCVar` (put back at
+     logout by themselves). Code that writes on its own gives it back at
+     logout too (`ns.OnLogout`) and gets a writer in
+     `Tools/offline/cvarputbackmatrix.lua`. `player` (stays on purpose) needs
+     the user's OK. Never list one just to pass. `python -I
+     Tools/cvarcheck.py new` prints the missing lines.
    - A NEW line in an offline sweep: a setting erroring on the stand-in. A
      real error is a finding; stand-in noise (a stub's nil) is saved with
      `python -I Tools/offline/run.py Tools/offline/sweep.lua <client> --update`
@@ -266,7 +277,8 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
      `python -I Tools/release-audit.py impact`): `LABEL GONE` (an option,
      page or message renamed or removed: guides, `/cine find`, what they
      learned), `PAGE`, `COMMAND`, `BINDING` (a gone one loses their key),
-     `CVAR` (a game setting Cinematic now sets, or stops setting), `TOC`,
+     `CVAR` (a game setting Cinematic now touches or stops touching, or a new
+     write of one: say in the flag how the player's own gets back), `TOC`,
      `HOOK` (a new hook on a game frame: taint, other addons), `LOAD` (more
      busy-event handlers or OnUpdates: CPU in fights and cities);
    - the subagents' "a player would notice" notes (step 4);

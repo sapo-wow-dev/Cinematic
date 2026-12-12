@@ -442,4 +442,11 @@ end
 local watch = CreateFrame("Frame")
 watch:RegisterEvent("PLAYER_LOGIN")
 watch:SetScript("OnEvent", Restore)
+-- (The nameplate settings as you log out, so they're never left on: the looks wait for the login.)
+ns.OnLogout(function()
+	local db = ns.GetDB()
+	if db and type(db.themeShotsCVars) == "table" and ns.GiveBackNoted(db.themeShotsCVars) then
+		db.themeShotsCVars = nil
+	end
+end)
 end) -- (ns.Module "style")

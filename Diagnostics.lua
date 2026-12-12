@@ -402,6 +402,32 @@ local safetyClears, loopClears = {}, setmetatable({}, { __mode = "k" }) -- frame
 function ns.OnSafetyStop(fn)
 	safetyClears[#safetyClears + 1] = fn
 end
+-- Logging out: fn() before anything else is given back (Core.lua's
+-- PLAYER_LOGOUT). For a short run that writes game settings on its own and
+-- notes yours (the Shoulder Cam's calibration, a skyriding probe, theme
+-- shots): till 2026-12-12 a logout mid-run left ours in the game's files,
+-- yours only noted for Cinematic's next login. First, so a setting another
+-- part of ours held before the run goes back to that, then to yours.
+-- Everything else that writes: ns.CVarSet or ns.SaveCVar, given back by
+-- itself (Tools/cvars-owned.txt lists every one).
+local logoutGiveBacks = {}
+function ns.OnLogout(fn)
+	logoutGiveBacks[#logoutGiveBacks + 1] = fn
+end
+function ns.RunLogoutGiveBacks()
+	for _, fn in ipairs(logoutGiveBacks) do ns.Guard(fn) end
+end
+-- Yours from such a note ([setting] = your value), written and taken off it.
+-- One the game won't take now (a fight) stays, for the next login.
+function ns.GiveBackNoted(noted)
+	for cvar, value in pairs(noted) do
+		if not ns.CVarFightStops(cvar) and pcall(SetCVar, cvar, value) then
+			local now = GetCVar(cvar)
+			if now == nil or now == value or (tonumber(now) and tonumber(now) == tonumber(value)) then noted[cvar] = nil end
+		end
+	end
+	return next(noted) == nil
+end
 function ns.RunSafetyClears()
 	local function Run(fn)
 		local ok, err = pcall(fn)

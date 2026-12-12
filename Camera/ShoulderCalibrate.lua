@@ -437,6 +437,18 @@ leftover:SetScript("OnEvent", function(self)
 	if ns.ApplyShoulderCam then ns.ApplyShoulderCam() end
 end)
 
+-- Logging out mid-run: back now, so they're never left as the run had them
+-- by Cinematic not loading again. (One the Shoulder Cam had written before the
+-- run: its own note of yours, not what the run found.)
+ns.OnLogout(function()
+	local held = ns.db and ns.db.shoulderCalibrateHeld
+	if type(held) ~= "table" then return end
+	ns.db.shoulderCalibrateHeld = nil
+	local yours = ns.db.shoulderCamYours or {}
+	PutBackHeld({ offset = yours[SHOULDER] or held.offset, centered = yours[CENTERED] or held.centered,
+		bubbles = held.bubbles, reduce = yours[REDUCE] or held.reduce })
+end)
+
 function ns.ShoulderCalibrateStop()
 	if run then Finish(L["Stopped."]) end
 end
