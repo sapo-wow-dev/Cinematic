@@ -929,8 +929,8 @@ end
 
 -- The Camera page in two tabs (2026-12-06, the user: "When a player sees this
 -- page they see all this scripts scenes triggers etc and get confused"):
--- General, the cameras that play by themselves (each tile On, Off or Not
--- used) under the Special Cams' tiles; Advanced, the Scenes, Triggers and
+-- General, the cameras that play by themselves (their switches: step
+-- cameratoggles) under the Special Cams' tiles; Advanced, the Scenes, Triggers and
 -- Scripts cards. Each tab as shown: what's on it, nothing overlapping, the
 -- room around the cards, a shot.
 local function CameraTabs(r)
@@ -1141,6 +1141,133 @@ local function CameraTabs(r)
 	-- (Closed: none of our pages counted as shown.)
 	r:Verdict(next(ns.shownSettingsCanvases or {}) == nil,
 		"window closed: none of our pages counted as shown: " .. tostring(next(ns.shownSettingsCanvases or {}) == nil))
+end
+
+-- The on/off switches under the cameras' icons on Camera > General
+-- (2026-12-12, the user: "a control on this page to turn cams off easily"):
+-- each where it should be as drawn (in its tile, under the whole name, over
+-- nothing), none on a camera no scene plays; the Fish camera's and Shoulder
+-- Cam's clicked twice, each scene and the page back as they were; greyed with
+-- the Scenes page off. (Which scenes come back, every camera:
+-- Tools/offline/cameratoggles.lua.)
+local function CameraToggles(r)
+	local canvas = ns.settingsCanvases and ns.settingsCanvases.Cameras
+	if not (ns.OpenOptions and canvas) then return r:Skip("no Cameras page (Cameras left out?)") end
+	local db = ns.GetDB()
+	-- (The undo first: a stop between two clicks puts these back.)
+	local kept = {}
+	for key, value in pairs(db.groupKept or {}) do kept[key] = value end
+	r:Set("groupKept", kept)
+	if db.sceneOffFishing ~= nil then r:Set("sceneOffFishing", db.sceneOffFishing) end
+	local shoulderKey = ns.PageSwitchKey("Shoulder Cam")
+	if shoulderKey then r:Set(shoulderKey, db[shoulderKey]) end
+	r:Set("cameraModes", true)
+	r:Set("cameraScenes", true)
+	ns.OpenOptions("Cameras")
+	r:Sleep(0.8)
+	canvas.PickCameraTab(1)
+	r:Sleep(0.4)
+	if not canvas.cameraTiles then return r:Fail("no camera tiles to look at (reload?)") end
+	local root = canvas.content or canvas
+	local all, fish, shoulder = {}, nil, nil
+	for _, tile in ipairs(canvas.specialTiles or {}) do
+		if tile:IsVisible() then
+			all[#all + 1] = tile
+			if tile.page == "Shoulder Cam" then shoulder = tile end
+		end
+	end
+	for _, tile in ipairs(canvas.cameraTiles) do
+		if tile:IsVisible() then
+			all[#all + 1] = tile
+			if tile.script and tile.script.id == "fish" then fish = tile end
+		end
+	end
+	local bad, switches = {}, 0
+	for _, tile in ipairs(all) do
+		local name, switch = tile.name:GetText() or "?", tile.switch
+		if switch and switch:IsVisible() then
+			switches = switches + 1
+			local over = tile.name:GetBottom() - switch:GetTop()
+			local under = switch:GetBottom() - tile:GetBottom()
+			r:Log(("  %s: name %.1f tall, %.1f over its switch, %.1f under it, %s%s"):format(name, tile.name:GetHeight(),
+				over, under, switch.on and "on" or "off", switch.why and ", greyed" or ""))
+			if over < 0.5 or under < 2 then bad[#bad + 1] = ("%s: %.1f over, %.1f under"):format(name, over, under) end
+			for _, hit in ipairs(r:Overlaps(switch, root)) do bad[#bad + 1] = name .. " covers " .. hit end
+		else
+			r:Log(("  %s: no switch, its line %q"):format(name, tile.count:GetText() or ""))
+			if tile.script and (tile.count:GetText() or "") == "" then bad[#bad + 1] = name .. ": no switch and no words" end
+		end
+	end
+	r:Verdict(switches >= 9 and #bad == 0, ("%d switches on %d tiles, each under its name and inside its tile: %s"):format(
+		switches, #all, #bad == 0 and "all" or table.concat(bad, "; ")))
+	-- (Three rows of cameras fit the window: no scroll bar. The grid counted an
+	-- empty gap under its last row, a bar for nothing: qf031's shots.)
+	local range = canvas.scroll and canvas.scroll:GetVerticalScrollRange() or 0
+	r:Log(("  page: content %.1f tall, the view %.1f, scroll range %.1f"):format(root:GetHeight(),
+		canvas.scroll and canvas.scroll:GetHeight() or 0, range))
+	if #all - #(canvas.specialTiles or {}) <= 18 then
+		r:Verdict(range < 0.5, ("nothing to scroll to: range %.1f"):format(range))
+	end
+	local function Shot(label)
+		local kitBox = ns.padTestBox
+		if kitBox then kitBox:Hide() end
+		r:Shot(label, { behind = _G.SettingsPanel })
+		if kitBox then kitBox:Show() end
+	end
+	Shot("Camera > General: a switch under each camera")
+	local function Close()
+		if _G.SettingsPanel and _G.SettingsPanel:IsShown() and HideUIPanel and not InCombatLockdown() then
+			pcall(HideUIPanel, _G.SettingsPanel)
+		end
+	end
+	if r:Proven("the clicks and the greying, seen in qf031 (Forever, 5/5)") then return Close() end
+	-- Every scene, on or off, as text.
+	local function Scenes()
+		local list = {}
+		for _, row in ipairs(ns.CameraRowOrder()) do list[#list + 1] = row .. (ns.CameraRowOn(row) and "+" or "-") end
+		return table.concat(list, " ")
+	end
+	if fish and fish.switch and fish.switch:IsVisible() then
+		local before, was = Scenes(), fish.switch.on
+		fish.switch:Click()
+		r:Sleep(0.3)
+		local middle, now = Scenes(), fish.switch.on
+		r:Verdict(now == not was and middle ~= before, ("Fish camera: a click turns it %s (was %s)"):format(
+			now and "on" or "off", was and "on" or "off"))
+		Shot("Camera > General: the Fish camera's switch flipped")
+		fish.switch:Click()
+		r:Sleep(0.3)
+		r:Verdict(Scenes() == before and fish.switch.on == was, "Fish camera: a second click, every scene as it was: " ..
+			(Scenes() == before and "yes" or before .. " | " .. Scenes()))
+	else
+		r:Skip("Fish camera: in no scene here, no switch to click")
+	end
+	if shoulder and shoulder.switch and shoulderKey then
+		local was = db[shoulderKey] and true or false
+		shoulder.switch:Click()
+		r:Sleep(0.3)
+		local flipped = (db[shoulderKey] and true or false) == not was and shoulder.switch.on == not was
+		shoulder.switch:Click()
+		r:Sleep(0.3)
+		r:Verdict(flipped and (db[shoulderKey] and true or false) == was and shoulder.switch.on == was,
+			("Shoulder Cam: its switch turns its page %s and back (%s)"):format(was and "off" or "on", shoulderKey))
+	else
+		r:Fail("Shoulder Cam: no switch on its tile")
+	end
+	r:Set("cameraScenes", false)
+	ns.lowHealthKit.Refresh() -- (as the Scenes page's own switch does)
+	r:Sleep(0.4)
+	local greyed, before = 0, Scenes()
+	for _, tile in ipairs(canvas.cameraTiles) do
+		if tile:IsVisible() and tile.switch and tile.switch:IsVisible() and tile.switch.why then greyed = greyed + 1 end
+	end
+	if fish and fish.switch then fish.switch:Click() end
+	r:Sleep(0.2)
+	r:Verdict(greyed >= 8 and Scenes() == before, ("Scenes page off: %d switches greyed, a click changes nothing"):format(greyed))
+	Shot("Camera > General with the Scenes page off: the switches greyed")
+	r:Set("cameraScenes", true)
+	r:Sleep(0.3)
+	Close()
 end
 
 -- Every hub folds open in the left list (2026-12-06, the user: "the
@@ -1613,7 +1740,7 @@ ns.TestKit.Define({
 		"overlapping nothing; the hub's list and page menu shot (words: those pages)",
 	needs = "Out of a fight",
 	gamepad = false, -- (the mouse's settings window: the page menu and the hub's list are clicked)
-	files = { "UI/Favorites.lua", "Options.lua" },
+	files = { "UI/Favorites.lua", "Options.lua", "Camera/CameraManager.lua" },
 	finish = function()
 		-- (Quality of Life loaded for step 5 by step 4: left out again, as you had
 		-- it, from your next reload on.)
@@ -1675,6 +1802,8 @@ ns.TestKit.Define({
 			handsOff = true, run = UnitCard },
 		{ key = "cameratabs", title = "Camera: General has the automatic cameras and Special Cams, Advanced the rest",
 			handsOff = true, run = CameraTabs },
+		{ key = "cameratoggles", title = "Camera > General: an on/off switch under each camera, clicked and back",
+			handsOff = true, run = CameraToggles },
 		{ key = "hubfold", title = "Camera, Atmosphere, Quality of Life and Interface > Addons fold open in the left list, arrows on open lines only",
 			handsOff = true, run = HubFold },
 		{ key = "hubchips", title = "Interface > Addons' Loaded card one line, its Find frames, Not running and Support files chips kept",

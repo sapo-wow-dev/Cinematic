@@ -9,7 +9,9 @@ ns.Module("cameras", function() -- (the rest of this file: only with Cameras loa
 local L = ns.L
 
 local WIDTH = 568
-local TILE_W, TILE_H, TILE_GAP, PER_ROW = 88, 84, 8, 6
+-- (94 tall: the icon, a name of two lines, its switch.)
+local TILE_W, TILE_H, TILE_GAP, PER_ROW = 88, 94, 8, 6
+local SWITCH_W, SWITCH_H = 28, 14 -- (2:1, as the switch's art)
 local LINK_H = 40
 local NONE_COLOR = { 0.85, 0.35, 0.28 }
 local PLAIN_COLOR = { 0.6, 0.6, 0.6 }
@@ -75,16 +77,46 @@ local function ScenesLine(uses, none)
 	return #uses == 1 and L["1 scene"] or L["%d scenes"]:format(#uses), PLAIN_COLOR
 end
 
--- A tile's line: whether the camera plays at all, not how (2026-12-06, the
--- user: the scenes and triggers on the page confused players). On with a
--- scene of it on, Off with all its scenes off, Not used in none.
-local ON_COLOR = { 0.35, 0.85, 0.35 }
-local function TileLine(uses)
-	if #uses == 0 then return L["Not used"], NONE_COLOR end
+-- Whether a camera plays at all, not how (2026-12-06, the user: the scenes
+-- and triggers on the page confused players): on with a scene of it on, off
+-- with all its scenes off.
+local function AnyOn(uses)
 	for _, use in ipairs(uses) do
-		if ns.CameraRowOn(use.row) then return L["On"], ON_COLOR end
+		if ns.CameraRowOn(use.row) then return true end
 	end
-	return L["Off"], OFF_COLOR
+	return false
+end
+-- A camera's switch on its tile (2026-12-12, the user: "a control on this page
+-- to turn cams off easily"). Off: every scene that plays it ticked off, each
+-- keeping its camera, the ones that were on kept (db.groupKept["camera:<id>"],
+-- as ns.FlipPageSwitch's). On: just those back, or all of them with none kept
+-- that still plays it. (Each through ns.EditScene: a group's members follow.)
+local function KeptKey(id) return "camera:" .. id end
+local function FlipCamera(id)
+	local uses = Uses()[id]
+	if not uses then return end
+	local db = ns.GetDB()
+	db.groupKept = db.groupKept or {}
+	local key = KeptKey(id)
+	local turnOn, kept = not AnyOn(uses), db.groupKept[key]
+	local keep, any = {}, false
+	if turnOn and kept then
+		for _, use in ipairs(uses) do any = any or kept[use.row] == true end
+	end
+	for _, use in ipairs(uses) do
+		local row = use.row
+		local on = ns.CameraRowOn(row)
+		if on then keep[row] = true end
+		local want = turnOn and (not any or kept[row] == true)
+		if on ~= want then ns.EditScene(row, function() ns.SetCameraRowOn(row, want) end) end
+	end
+	db.groupKept[key] = not turnOn and keep or nil
+end
+-- Why no camera's switch can be used now (the Camera page's switch off, or the
+-- Scenes page's: no scene plays a camera then), or nil.
+local function HeldWhy()
+	if ns.MasterOff("cameraScenes") then return ns.HeldSwitchLine("cameraScenes") end
+	if ns.GetDB().cameraScenes == false then return L["Off with the Scenes page's switch."] end
 end
 
 local function Paint(text, color)
@@ -92,7 +124,7 @@ local function Paint(text, color)
 	text:SetVertexColor(color[1], color[2], color[3]) -- (one on Forever)
 end
 
--- A camera's icon on the grid: its icon, name and how many scenes play it.
+-- A camera's icon on the grid: its icon, name, and its switch (TileSwitch) or a line.
 local function Tile(parent, kit, onClick)
 	local tile = CreateFrame("Button", nil, parent)
 	tile:SetSize(TILE_W, TILE_H)
@@ -136,6 +168,47 @@ local function Tile(parent, kit, onClick)
 	end)
 	tile:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	return tile
+end
+
+-- A tile's switch, under its name in place of its line: on, or held off (why
+-- says by what). flip: what a click does. (Made the first time a tile needs
+-- one; on nil: none, a line or nothing there instead.)
+local function TileSwitch(tile, on, why, flip)
+	local switch = tile.switch
+	if on == nil then
+		if switch then switch:Hide() end
+		return
+	end
+	if not switch then
+		switch = CreateFrame("Button", nil, tile)
+		tile.switch = switch
+		ns.MakeSwitchLook(switch, SWITCH_W, SWITCH_H)
+		switch:SetPoint("BOTTOM", 0, 4)
+		switch:SetHitRectInsets(-8, -8, -2, -4) -- (easier to hit than it looks)
+		switch:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+		switch:SetScript("OnClick", function(self, button)
+			-- (A right click: the tile's menu, as anywhere else on it.)
+			if button == "RightButton" then return tile:GetScript("OnClick")(tile, button) end
+			if self.why then return end
+			local was = self.on
+			self.flip(tile)
+			if PlaySound and SOUNDKIT and not tile.page then -- (a page's switch plays its own)
+				PlaySound(was and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+			end
+			if GameTooltip:IsOwned(self) then self:GetScript("OnEnter")(self) end
+		end)
+		switch:SetScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+			GameTooltip:SetText(tile.name:GetText() or "", 1, 0.82, 0)
+			GameTooltip:AddLine(self.why or self.on and L["On. Click to turn it off."] or L["Off. Click to turn it on."],
+				1, 1, 1, true)
+			GameTooltip:Show()
+		end)
+		switch:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	end
+	switch.why, switch.flip = why, flip
+	ns.PaintSwitchLook(switch, on and not why, why ~= nil)
+	switch:Show()
 end
 
 -- A line on the camera's tab that opens something: an icon, a name, a line
@@ -317,9 +390,15 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper, ad
 		C_Timer.After(0, function() kit.FitContentHeight(content) end)
 	end
 
+	-- (The page's Refresh after, the grid one of its controls; a page's switch runs its own.)
+	local function FlipTile(tile)
+		FlipCamera(tile.script.id)
+		kit.Refresh()
+	end
+	local function FlipSpecial(tile) ns.FlipPageSwitch(tile.page) end
 	-- The General tab's icons, as the scripts are now.
 	local function LayoutGrid()
-		local scripts, uses = ns.CameraScripts(), Uses()
+		local scripts, uses, why = ns.CameraScripts(), Uses(), HeldWhy()
 		-- (Built in first, then yours: one list, + New camera at its end.)
 		local list, mine = {}, {}
 		for _, script in ipairs(scripts) do
@@ -343,9 +422,9 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper, ad
 				tile.icon:SetTexture(page.icon)
 				tile.icon:SetDesaturated(false)
 				tile.name:SetText(page.label)
-				local on = page.on and not page.held
-				tile.count:SetText(page.hasSwitch and (on and L["On"] or L["Off"]) or "")
-				Paint(tile.count, on and ON_COLOR or OFF_COLOR)
+				local on
+				if page.hasSwitch then on = page.on and true or false end
+				TileSwitch(tile, on, page.held and ns.HeldSwitchLine(page.key) or nil, FlipSpecial)
 				tile:ClearAllPoints()
 				tile:SetPoint("TOPLEFT", grid, "TOPLEFT", ((specials - 1) % PER_ROW) * (TILE_W + TILE_GAP),
 					-(20 + math.floor((specials - 1) / PER_ROW) * (TILE_H + TILE_GAP)))
@@ -373,13 +452,18 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper, ad
 				local script = list[i]
 				tile.script = script
 				if script then
-					local line, color = TileLine(uses[script.id] or {})
+					-- (In no scene: nothing to turn on, so no switch, the words.)
+					local plays = uses[script.id]
+					local on
+					if plays then on = AnyOn(plays) end
+					TileSwitch(tile, on, why, FlipTile)
 					tile.icon:SetTexture(IconOf(script))
 					tile.icon:SetDesaturated(false)
 					tile.name:SetText(script.name)
-					tile.count:SetText(line)
-					Paint(tile.count, color)
+					tile.count:SetText(plays and "" or L["Not used"])
+					Paint(tile.count, NONE_COLOR)
 				else
+					TileSwitch(tile)
 					tile.icon:SetTexture("Interface\\PaperDollInfoFrame\\Character-Plus")
 					tile.name:SetText(L["+ New camera"])
 					tile.count:SetText("")
@@ -393,7 +477,9 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper, ad
 		end
 		Place(true)
 		for i = used + 1, #tiles do tiles[i]:Hide() end
-		grid:SetHeight(y)
+		-- (To its last row's end, not the gap past it: with the gap the page ran a
+		-- few pixels past the window, a scroll bar for nothing, qf031's shots.)
+		grid:SetHeight(y - TILE_GAP - 10)
 	end
 
 	-- The open camera's tab: its script and the rows that play it.
@@ -501,6 +587,8 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper, ad
 			button1 = YES, button2 = NO,
 			OnAccept = function(_, id)
 				ns.DeleteCameraScript(id)
+				local kept = ns.GetDB().groupKept
+				if kept then kept[KeptKey(id)] = nil end
 				if openId == id then Pick(GENERAL) else grid.Refresh() end
 			end,
 			timeout = 0, whileDead = true, hideOnEscape = true,
@@ -584,7 +672,7 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper, ad
 		Fit()
 	end
 	canvas.PickCameraTab = Pick -- (for the checks: FavStarsTest's hubcards, Tools/offline/hubcards.lua)
-	canvas.specialTiles, canvas.cameraGrid = specialTiles, grid -- (the same checks)
+	canvas.specialTiles, canvas.cameraGrid, canvas.cameraTiles = specialTiles, grid, tiles -- (the same checks)
 	kit.AddControl(grid) -- (the page's Refresh runs as it's shown too)
 	-- Off to another page (a camera tab's link to Scenes or Scripts, say):
 	-- back here, it's the General tab again, the camera's tab closed.
