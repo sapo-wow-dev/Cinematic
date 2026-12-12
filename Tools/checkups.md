@@ -338,12 +338,13 @@ Checks: 20 FAIL on 499413ae, not re-run in full on e6893d10: two player edits ca
 - [finding fixed 823bbc3b] HealKit's holder added by hand as faded: its target and target's target rows started faded on Balanced. Those two only: focus and tanks were never in that holder
 - [finding fixed c151b891] HealKit's "Ours" tip on Addon Conflicts said its frames are hidden; nothing hides them
 - [finding fixed 40d44a19 8a7bdaa5] fix cards' matrices: the stay time's, HealKit's and soft targeting's meant changes were in no card; three landed cards still had Base: HEAD
-- [finding fixed, uncommitted] names with Nameplates off: would have turned the Names page off for players set up that way, saved profiles and shared codes not covered; names dropped in a fight; a table per group in the gate
-- [flag decided: change nothing for existing players] names with Nameplates off: namesAlone = false for those with Nameplates off and Names on, till they turn the Names page on or press Show names (uncommitted)
-- [flag decided: OK both] tests changed: friendretakematrix's cells (4ff0d999), the 3 far names cells (uncommitted)
+- [finding fixed 79d61293] names with Nameplates off: would have turned the Names page off for players set up that way, saved profiles and shared codes not covered; names dropped in a fight; a table per group in the gate
+- [flag decided: change nothing for existing players] names with Nameplates off: namesAlone = false for those with Nameplates off and Names on, till they turn the Names page on or press Show names (79d61293)
+- [flag decided: OK both] tests changed: friendretakematrix's cells (4ff0d999), the 3 far names cells (79d61293)
 - [flag decided: add] What's new: a stay time for each Hover Group (a09ac722), with the missing Spanish for HealKit and Whisper Messenger
 - [finding open] check switchreload.lua (new, uncommitted, another session's): 148 differences between a switch and a fresh login, leads only; it has no PASS lines so prerelease fails it -> its session
-- [finding open] not checked in game: names with Nameplates off (run q4ea1 waits), the logout put backs, the gamepad UI fix, Blank Slate's put back, HealKit, the four fixes above
+- [finding open] names with Nameplates off: proven in game on Forever (q4ea1, qa929), retail offline only; in q4ea1 the settings window closed after Show names and no plates were held, never explained, not seen again in qa929
+- [finding open] not checked in game: the logout put backs, the gamepad UI fix, Blank Slate's put back, HealKit, the four fixes above
 - [finding open] retail and Classic Era saving a setting written at logout: proven on Forever only
 - [finding open] nits: Whisper Messenger's icon can leave a hole in its open window in the death camera or Ultra immersive; a HealKit cooldown icon may flash on first use; a frame of either addon added by hand before keeps its own row, the new one does nothing; EllesmereUI's "Ours" tip has the HealKit tip's fault
 - [finding open] translations: release step (24 missing per language at 944397b2, 23 in Spanish, more since: the names notice and button, HealKit's tip, which the script can't see)
