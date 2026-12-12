@@ -1984,10 +1984,37 @@ function Kit.Start(name, arg, resume)
 	StepErrorsOpen(run) -- ("setup" till the first step)
 	CloseWindows(run, "start")
 	run.co = coroutine.create(function()
+		Kit.LoadGate(run)
 		Kit.GamepadGate(run)
 		if def.setup then def.setup(run) end
 	end)
 	run:Resume(run.co)
+end
+
+-- The addon didn't load whole: one of its files errored in its main chunk, so
+-- nothing below that line was made (Effects.lua:210 at the 10:49 reload,
+-- 2026-12-12: a session had saved it half-done; mousewords q0690 then sat
+-- waiting on a function that was never made). No test says anything then: the
+-- box names the file and asks for a Reload, the steps run after it.
+function Kit.BrokenLoad()
+	for _, entry in ipairs(ns.DevErrorEntries and ns.DevErrorEntries() or {}) do
+		if type(entry.kind) == "string" and entry.kind:find("^error") and type(entry.stack) == "string" then
+			for line in entry.stack:gmatch("[^\n]+") do
+				if line:find("in main chunk", 1, true) and line:find("Cinematic", 1, true) then
+					return line:match("([%w_]+%.lua%]?:%d+)") or line, entry.message
+				end
+			end
+		end
+	end
+end
+function Kit.LoadGate(run)
+	local where, message = Kit.BrokenLoad()
+	if not where then return end
+	where = where:gsub("%]", "")
+	Say(run, ("the addon didn't load whole: %s: %s"):format(where, tostring(message)))
+	run:SaveResume()
+	run:WaitFor(("Cinematic didn't load whole (%s stopped partway), so this test can't run. Click Reload."):format(where),
+		{ check = function() return false end, buttons = { { kind = "reload" } } })
 end
 
 -- A test that says gamepad = true / false runs only with the gamepad UI that

@@ -6839,24 +6839,41 @@ local function ShowsGatheringNode(tooltip)
 	return ok and found
 end
 
+-- The tooltip's unit as a token that can be asked about, or nil. In a
+-- dungeon the game gives a mob's as a secret no call takes (engine rule
+-- forever.tooltip.unit-secret-in-instance): then the unit frame's own, or for
+-- a tooltip in the world the mouseover, already the new unit as the tooltip's
+-- filled (forever.tooltip.world-fill-order). Only those: "mouseover" isn't
+-- set yet as a unit frame's tooltip fills. (Support, 2026-12-12: tipenemy and
+-- tipfriendly knew no mob in a dungeon. TooltipStyle.lua's colors too.)
+function ns.TooltipUnitToken(tooltip)
+	local ok, _, unit = pcall(tooltip.GetUnit, tooltip)
+	if not ok then
+		return nil
+	end
+	if not (issecretvalue and issecretvalue(unit)) then
+		return unit
+	end
+	unit = ns.TooltipFrameUnit and ns.TooltipFrameUnit(tooltip)
+	if unit then
+		return unit
+	end
+	return tooltip == GameTooltip and WorldOwned() and ns.Flag(UnitExists("mouseover")) and "mouseover" or nil
+end
+
 -- Whether the tooltip is a unit's you can attack (true) or can't (false):
 -- players, NPCs and their minions and totems alike; nil for an object, or
--- when the game won't say (secret values in combat).
+-- when the game won't say.
 local function TooltipUnitIsEnemy(tooltip)
-	local ok, enemy = pcall(function()
-		local _, unit = tooltip:GetUnit()
-		if not unit then
-			return nil
-		end
-		local attackable = UnitCanAttack("player", unit)
-		if issecretvalue and issecretvalue(attackable) then
-			return nil
-		end
-		return attackable and true or false
-	end)
-	if ok then
-		return enemy
+	local unit = ns.TooltipUnitToken(tooltip)
+	if not unit then
+		return nil
 	end
+	local ok, attackable = pcall(UnitCanAttack, "player", unit)
+	if not ok or (issecretvalue and issecretvalue(attackable)) then
+		return nil
+	end
+	return attackable and true or false
 end
 
 local function ShowsEnemy(tooltip)
@@ -6990,7 +7007,7 @@ end
 
 -- The decision for the tooltip up now, kept until it hides, shows something
 -- else (the game reuses a world tooltip for the next unit without showing it
--- again) or things change (combat, the camera mode, CineMode, the key), so
+-- again: ns.HearTooltipMoves) or things change (combat, the camera mode, CineMode, the key), so
 -- the tick doesn't read the quest log and the lines each time.
 local checked
 
@@ -7172,6 +7189,7 @@ end
 -- again for the next thing you mouse over, so this runs every time).
 function ns.OnTooltipShow(self)
 	ns.tooltipShownAt = GetTime() -- (the tick's pace holds full a moment: Core.lua idleTick.TooltipHolds)
+	ns.HearTooltipMoves()
 	if showingAgain then
 		return
 	end
@@ -7186,6 +7204,41 @@ function ns.OnTooltipShow(self)
 	else
 		hid = nil
 	end
+end
+
+-- The mouse moving on in the world within the ~2 s a tooltip stays up: the game
+-- fills the same one again, with no hide or show. Its name tells it apart
+-- (StillChecked), but not a secret one: a dungeon mob hovered after a brazier
+-- kept the brazier's decision (2026-12-12, run q930a). The game's event for it
+-- comes in the same frame, after the fill: decided again there, so it never
+-- flashes, unless its own show just did (this frame's). Heard only with the
+-- Tooltips page on, seen as a tooltip shows: the first always does.
+do
+local mover, hearing
+local function OnMoved(_, _, anchor)
+	-- (0: the mouse left; the words stay up a while.)
+	if anchor == 0 or not checked or checked.at == GetTime() or not Handling()
+		or not ns.Flag(GameTooltip:IsShown()) or not WorldOwned() then
+		return
+	end
+	ns.OnTooltipShow(GameTooltip)
+end
+function ns.HearTooltipMoves()
+	local want = Handling()
+	if want == hearing then
+		return
+	end
+	hearing = want
+	if want then
+		if not mover then
+			mover = CreateFrame("Frame")
+			mover:SetScript("OnEvent", OnMoved)
+		end
+		pcall(mover.RegisterEvent, mover, "WORLD_CURSOR_TOOLTIP_UPDATE")
+	elseif mover then
+		mover:UnregisterAllEvents()
+	end
+end
 end
 
 -- After GameTooltip:SetUnit (a unit frame's OnEnter): OnShow ran inside it,

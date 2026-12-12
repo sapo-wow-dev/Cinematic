@@ -557,6 +557,28 @@ local function RunClient(client)
 		and not asks("Turning FAST. Hands off.") and not asks("the TARGETS fade"))
 	ns.DevErrorEntries = nil
 
+	-- A file of ours errored as it loaded (q0690, 2026-12-12): no step runs, the
+	-- box names it and asks for a Reload; an error from anything else doesn't stop it.
+	local loadRan = 0
+	ns.TestKit.Define({ name = "kitload", key = "kitLoadTest", title = "Kit load",
+		steps = { { key = "one", run = function() loadRan = loadRan + 1 end } } })
+	ns.DevErrorEntries = function() return { { kind = "error", count = 1, message = "attempt to index field 'plates'",
+		stack = "[C]: ?\n[CinematicDev/Effects.lua]:210: in main chunk" } } end
+	ns.HandleSlash("debug kitload")
+	Advance(2)
+	Check("a half-loaded addon: no step ran, the box names the file", loadRan == 0
+		and Has(CinematicDB.kitLoadTestLog, "asked: Cinematic didn't load whole %(Effects.lua:210 ") ~= nil,
+		Has(CinematicDB.kitLoadTestLog, "asked:"))
+	ns.HandleSlash("debug kitload") -- (stop)
+	CinematicDB.kitLoadTestResume = nil
+	ns.DevErrorEntries = function() return { { kind = "error", count = 1, message = "attempt to call a nil value",
+		stack = "[CinematicDev/Core.lua]:8085: in function <CinematicDev/Core.lua:7702>" } } end
+	ns.HandleSlash("debug kitload")
+	Advance(2)
+	Check("an error after loading: the step runs", loadRan == 1, loadRan)
+	if ns.TestKit.Running() then ns.HandleSlash("debug kitload") end
+	ns.DevErrorEntries = nil
+
 	-- gamepad = false: with the gamepad UI on, nothing runs till you turn it
 	-- off (the pick-up saved first: ticking it reloads the UI); off already,
 	-- the steps run (autoauratip ran with it on, 2026-11-30).

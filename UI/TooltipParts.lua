@@ -1144,10 +1144,13 @@ local function UnitSecret(tooltip)
 end
 
 -- An object in the world (a quest's rune, chest or herb): no unit, and
--- owned by UIParent or the world.
+-- owned by UIParent or the world. (A secret unit is one: a dungeon mob
+-- passed for an object, and faded out and in again for nothing with the
+-- objects' Quest row set. 2026-12-12)
 local function ReadWorldObject(tooltip)
 	local owner = tooltip:GetOwner()
 	return TooltipUnit(tooltip) == nil and (owner == nil or owner == UIParent or owner == WorldFrame)
+		and not UnitSecret(tooltip)
 end
 local function IsWorldObject(tooltip)
 	local ok, isObject = pcall(ReadWorldObject, tooltip)

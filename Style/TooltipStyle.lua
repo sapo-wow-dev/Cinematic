@@ -392,8 +392,8 @@ local TOOLTIPS = { "GameTooltip", "ItemRefTooltip", "ShoppingTooltip1", "Shoppin
 
 -- A tooltip's unit or item color, as it is now.
 local function ColorOf(tooltip)
-	local ok, _, unit = pcall(tooltip.GetUnit, tooltip)
-	if ok and unit then
+	local unit = ns.TooltipUnitToken(tooltip) -- (a dungeon mob's too: Effects.lua)
+	if unit then
 		local r, g, b = UnitColor(unit)
 		if r then return r, g, b end
 	end
@@ -408,8 +408,8 @@ local function ColorName(tooltip)
 	if not Live() then return end
 	local look = Look()
 	if not (ns.StyleOn("tooltipStyle") and look.tooltipNames == "class") then return end
-	local ok, _, unit = pcall(tooltip.GetUnit, tooltip)
-	if not (ok and unit) then return end
+	local unit = ns.TooltipUnitToken(tooltip)
+	if not unit then return end
 	local r, g, b = UnitColor(unit)
 	local line = _G[tooltip:GetName() .. "TextLeft1"]
 	if r and line then

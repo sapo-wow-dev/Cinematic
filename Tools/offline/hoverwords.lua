@@ -325,6 +325,30 @@ local function RunClient(client)
 	Advance(2)
 	gossip:Hide()
 	Advance(12)
+	-- (The instance step, support 2026-12-12: the mouse on a mob in a dungeon whose tooltip unit
+	-- is secret, as UnitTokenFromGUID's is there; the game refuses a secret unit from an addon.)
+	local inInstance, canAttack, tipUnit = IsInInstance, UnitCanAttack, GameTooltip.GetUnit
+	IsInInstance = function() return true, "party" end
+	UnitCanAttack = function(a, unit)
+		if unit == SECRET then error("secret unit refused") end
+		return canAttack(a, unit)
+	end
+	GameTooltip.GetUnit = function() return SECRET, SECRET, SECRET end
+	mo, focus = { guid = SECRET, attack = true, reaction = 2 }, WorldFrame
+	wow.Fire("UPDATE_MOUSEOVER_UNIT")
+	ns.lastCinematic = true -- (the stand-in has no CineMode pass)
+	-- (As q1567's hover may have been: on a locked plate, not the world, its tooltip up since before.)
+	focus = partyRow
+	Advance(8)
+	for _, line in ipairs(CinematicDB.mouseWordsTestLog or {}) do
+		if line:find("out of a fight", 1, true) then print("    " .. line) end
+	end
+	-- (Out of a fight its words know the mob now, so the step goes on to ask for a fight.)
+	combat = true
+	GameTooltip:Show()
+	Advance(8)
+	combat = false
+	IsInInstance, UnitCanAttack, GameTooltip.GetUnit = inInstance, canAttack, tipUnit
 	local log = CinematicDB.mouseWordsTestLog or {}
 	local done, bad = nil, {}
 	for _, line in ipairs(log) do
@@ -334,6 +358,7 @@ local function RunClient(client)
 		end
 	end
 	Check("kit: finished DONE", done ~= nil, done or log[#log])
+	-- (The instance step's reported case failed twice here till tipenemy asked the mouse's unit, 2026-12-12.)
 	Check("kit: 0 fail", done and done:find(" 0 fail", 1, true) ~= nil, done)
 	if #bad > 0 then for i = 1, math.min(6, #bad) do print("    " .. bad[i]) end end
 	Check("kit: the Tooltips row rule put back", ns.db.frameRules["tooltip:All"] == "enemy",

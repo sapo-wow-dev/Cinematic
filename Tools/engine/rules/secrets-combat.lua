@@ -2,6 +2,20 @@
 return {
   -- Secret values: reads -----------------------------------------------------------------------
   {
+    id = "forever.secrets.forced-restriction-cvars",
+    area = "secrets",
+    clients = { "forever" },
+    api = { "addonMapRestrictionsForced", "addonCombatRestrictionsForced", "addonEncounterRestrictionsForced", "addonChallengeModeRestrictionsForced", "addonPvPMatchRestrictionsForced", "addonChatRestrictionsForced", "C_RestrictedActions.IsAddOnRestrictionActive", "C_Secrets.ShouldUnitIdentityBeSecret", "ADDON_RESTRICTION_STATE_CHANGED", "SetCVar" },
+    when = "out of a fight in the open world, set by an addon",
+    rule = "An addon can set the six addon*RestrictionsForced CVars, and each turns its restriction on at once, no /reload (ADDON_RESTRICTION_STATE_CHANGED fires; 0 turns it off at once). Map forced stands in for a dungeon: an NPC's name, GUID, class, creature type and tooltip words read secret outside just as in a real one, and the plain reads stay plain. Combat forced alone doesn't hide an NPC's identity, starts no InCombatLockdown, and isn't a real fight: a spell's tooltip words, secret in a real dungeon fight, stayed plain. Not measured with it: a tooltip that came up by hovering (one set by SetUnit on a nameplate gave GetUnit nil, where a dungeon's hover gives a secret unit; its guid was secret in both). The game keeps these CVars: put them back.",
+    works = { "SetCVar(\"addonMapRestrictionsForced\", \"1\") for a dungeon's secret names outside" },
+    fails = { "addonCombatRestrictionsForced for a real fight" },
+    status = "tested",
+    tested = "2026-12-12",
+    proof = "/cine debug tooltipforced, run q7c8a (69 reads the same as the dungeon's of q930a, 0 differ; game 71346)",
+    source = "ledger: Tools/tests/tooltip-instances.md",
+  },
+  {
     id = "forever.cooldownmanager.isshown-secret",
     area = "secrets",
     clients = { "forever" },
