@@ -1545,7 +1545,7 @@ ns.TestKit.Define({
 		-- offline notchfitmatrix.lua: what's asked here is the game's own font
 		-- widths. The dev copy's fake MacBook Pro notch, FakeNotch.lua; the words'
 		-- places off the game's own text, in screen pixels.)
-		{ key = "notchfit", title = "in CineMode, a fake MacBook Pro notch: a long message's card smaller, clear of it, in a 5% and an 8% letterbox; too long a one stays full size", handsOff = true, run = function(r)
+		{ key = "notchfit", title = "in CineMode, a fake MacBook Pro notch: a long message's card smaller, clear of it, in a 5% and an 8% letterbox; too long a one stays full size", proven = "queue qee95, 2026-12-12 (Forever): 21/21, shots match", handsOff = true, run = function(r)
 			r:Require(ns.Cards ~= nil, "Visions loaded (Load Visions ticked): Card Vision is part of it")
 			if not (ns.LetterboxUp and _G.Cinematic_ToggleCineMode and ns.IsCineModeOn and ns.FakeNotch) then
 				return r:Skip("no letterbox, CineMode toggle or fake notch in this build")
