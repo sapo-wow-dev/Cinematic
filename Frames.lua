@@ -16210,7 +16210,12 @@ function ns.HoverProbe()
 	if ns.whyPicking then return true end -- (Inspect picking frames: as before)
 	-- (Nothing faded and no unit frame part hidden: the mouse brings nothing up
 	-- either. A count kept as each fades, ns.FadedEntryCount. Inert plan 2026-12-03.)
-	if ns.FadedEntryCount() == 0 and not (ns.AnyUnitPartHidden and ns.AnyUnitPartHidden()) then return false end
+	-- (But not with the mouse on a row at the last pass: its time to stay starts
+	-- as the mouse leaves, so that's looked for. Checkup 2026-12-12.)
+	if ns.FadedEntryCount() == 0 and next(tickTables.mouseRowsWas) == nil
+		and not (ns.AnyUnitPartHidden and ns.AnyUnitPartHidden()) then
+		return false
+	end
 	if ns.framePassTimes then ns.framePassTimes.probes = (ns.framePassTimes.probes or 0) + 1 end
 	if ns.perfOld and ns.perfOld.hover then return tickTables.ProbeOld() end
 	return tickTables.ProbeNew()
