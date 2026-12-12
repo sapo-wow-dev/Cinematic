@@ -419,11 +419,16 @@ local function Follow(id, group)
 	local db = ns.GetDB()
 	for _, field in ipairs(group[2]) do db[ns.CardKey(field, id)] = "default" end
 end
+-- What of them the Sleeping bag line follows: it's a line of its own
+-- (SleepingBag.lua), not a card, so the rest did nothing on its Style tab (a
+-- player, 2026-12-11, had changed four of those looking for its place).
+local LINE_GROUPS = { ["In the bar"] = true, ["Letterbox scale"] = true, Font = true, Outline = true, Shadow = true,
+	Color = true }
 -- The names of an event's own settings, in the list's order.
 local function OwnNames(id)
 	local names = {}
 	for _, group in ipairs(GROUPS) do
-		if OwnGroup(id, group) then names[#names + 1] = L[group[1]] end
+		if (id ~= "sleepBag" or LINE_GROUPS[group[1]]) and OwnGroup(id, group) then names[#names + 1] = L[group[1]] end
 	end
 	return names
 end
@@ -434,7 +439,7 @@ end
 -- of a stack. fieldOf: the tab's (the picked event's or style's settings). own:
 -- { Is(group), Put(group), tip }: a setting changed here shows a gold dot, and
 -- a click on it puts that one back. icon: a button for an event's own icon,
--- after the Icon tick.
+-- after the Icon tick. bagLine: the Sleeping bag line's, LINE_GROUPS' rows only.
 local CELL_ROW, CELL_W, CELL_GAP = 28, 280, 26
 local CELL_NAMES = { 78, 66 }              -- the names' width in each column: controls start past it
 local CELL_LEFT = 12                       -- (room for the dots, left of each column)
@@ -444,7 +449,7 @@ local CELL_SPLIT = 6                       -- the gap between two groups' panels
 local CELL_BOX_NUDGE = 5                   -- a number box draws this far left of where it's put
 local CELL_TICK_NUDGE = 5                  -- ...and a tick's box this far right
 local CELL_SECOND_X, CELL_SECOND_W = 136, 66 -- a second number on a row: its name's place and width
-local function LookGrid(kit, content, stack, fieldOf, changed, own, icon)
+local function LookGrid(kit, content, stack, fieldOf, changed, own, icon, bagLine)
 	local grid = CreateFrame("Frame", nil, content)
 	stack:Add(grid, "label")
 	-- (What the rows place themselves with, in stack's place.)
@@ -459,6 +464,7 @@ local function LookGrid(kit, content, stack, fieldOf, changed, own, icon)
 	local On, Get = rows.On, rows.Get
 	local function Banner() return Get("cardStyle") == "banner" end
 	local function BarUp()
+		if bagLine then return true end -- (always the top bar, whatever the place says)
 		local place = Get("cardPlace")
 		return not Banner() and (place == "top" or place == "bottom")
 	end
@@ -497,6 +503,7 @@ local function LookGrid(kit, content, stack, fieldOf, changed, own, icon)
 		kit.Tooltip(dot, own.tip)
 		dot.pageSwitch = false
 		dot.searchSkip = true
+		dot.ownVisibility = true -- (Parts, below)
 		local function Each(fn)
 			for _, group in ipairs(GROUPS) do
 				for _, name in ipairs(names) do
@@ -624,67 +631,69 @@ local function LookGrid(kit, content, stack, fieldOf, changed, own, icon)
 	end
 
 	-- Left: where it goes.
-	local top = at.y
-	Head(L["Where"])
-	Dot({ "Place" })
-	local TILE_H, TILE_GAP = 52, 5
-	local tileW = (CELL_W - TILE_GAP * 3) / 4
-	-- { value, name, tip, the picture's bar: left and width of the screen, up its height, its height }
-	local tiles = {
-		{ "screen", L["Screen"], L["In the middle of the screen, or low on it for a subtitle."], 0.3, 0.4, 0.42, 0.16 },
-		{ "top", L["Top bar"], L["Top letterbox bar"], 0, 1, 0.76, 0.24 },
-		{ "bottom", L["Bottom bar"], L["Bottom letterbox bar"], 0, 1, 0, 0.24 },
-		{ "third", L["Lower third"], L["Low on the left of the screen, like a name caption in a movie, its line fading out to the " ..
-			"right."], 0.08, 0.42, 0.2, 0.16 },
-	}
-	local function PlaceOn(db) return On(db) and not Banner() end
-	local SCREEN_H = 28
-	for i, tile in ipairs(tiles) do
-		local button = Flat(tileW, TILE_H, "cardPlace", tile[1], tile[2], tile[3], PlaceOn)
-		button:SetPoint("TOPLEFT", grid, "TOPLEFT", at.x + (i - 1) * (tileW + TILE_GAP), -at.y)
-		local screen = button:CreateTexture(nil, "ARTWORK")
-		screen:SetPoint("TOPLEFT", 5, -5)
-		screen:SetPoint("TOPRIGHT", -5, -5)
-		screen:SetHeight(SCREEN_H)
-		screen:SetColorTexture(0.17, 0.21, 0.26, 1)
-		local spot = button:CreateTexture(nil, "OVERLAY")
-		local wide = tileW - 10
-		spot:SetSize(wide * tile[5], SCREEN_H * tile[7])
-		spot:SetPoint("BOTTOMLEFT", screen, "BOTTOMLEFT", wide * tile[4], SCREEN_H * tile[6])
-		spot:SetColorTexture(0.95, 0.75, 0.25, 1)
+	local top, timingEnd, timingPanel = at.y, 0, nil
+	if not bagLine then
+		Head(L["Where"])
+		Dot({ "Place" })
+		local TILE_H, TILE_GAP = 52, 5
+		local tileW = (CELL_W - TILE_GAP * 3) / 4
+		-- { value, name, tip, the picture's bar: left and width of the screen, up its height, its height }
+		local tiles = {
+			{ "screen", L["Screen"], L["In the middle of the screen, or low on it for a subtitle."], 0.3, 0.4, 0.42, 0.16 },
+			{ "top", L["Top bar"], L["Top letterbox bar"], 0, 1, 0.76, 0.24 },
+			{ "bottom", L["Bottom bar"], L["Bottom letterbox bar"], 0, 1, 0, 0.24 },
+			{ "third", L["Lower third"], L["Low on the left of the screen, like a name caption in a movie, its line fading out to the " ..
+				"right."], 0.08, 0.42, 0.2, 0.16 },
+		}
+		local function PlaceOn(db) return On(db) and not Banner() end
+		local SCREEN_H = 28
+		for i, tile in ipairs(tiles) do
+			local button = Flat(tileW, TILE_H, "cardPlace", tile[1], tile[2], tile[3], PlaceOn)
+			button:SetPoint("TOPLEFT", grid, "TOPLEFT", at.x + (i - 1) * (tileW + TILE_GAP), -at.y)
+			local screen = button:CreateTexture(nil, "ARTWORK")
+			screen:SetPoint("TOPLEFT", 5, -5)
+			screen:SetPoint("TOPRIGHT", -5, -5)
+			screen:SetHeight(SCREEN_H)
+			screen:SetColorTexture(0.17, 0.21, 0.26, 1)
+			local spot = button:CreateTexture(nil, "OVERLAY")
+			local wide = tileW - 10
+			spot:SetSize(wide * tile[5], SCREEN_H * tile[7])
+			spot:SetPoint("BOTTOMLEFT", screen, "BOTTOMLEFT", wide * tile[4], SCREEN_H * tile[6])
+			spot:SetColorTexture(0.95, 0.75, 0.25, 1)
+		end
+		at.y = at.y + TILE_H + 6
+		Dot({ "Position" })
+		Number("cardOffsetX", L["Move across"], -50, 50, 0.5, "%.1f%%", 100,
+			L["Moves the card right. Below 0 moves it left."])
+		Number("cardOffsetY", L["Move up"], -50, 50, 0.5, "%.1f%%", 100,
+			L["Moves the card up. Below 0 moves it down."],
+			nil, true)
+		Panel(at.x, top, at.y - 4)
+
+		-- ...how long, and what comes with it.
+		at.y = at.y + CELL_PAD * 2 + CELL_SPLIT
+		top = at.y
+		Head(L["Timing and extras"])
+		Dot({ "Stays", "Edge pulse", "Pulse color" })
+		Number("cardHold", L["Stays"], 0.5, 12, 0.5, "%.1f s", 1,
+			L["How long the card stays between fading in and out. With Typewriter, this starts once it's done typing."])
+		local pulse = Number("cardPulse", L["Edge pulse"], 0, 100, 1, "%d%%", 100,
+			L["How strongly the screen edges flash as the card shows. Set to 0 for no flash."], nil, true)
+		-- (At the column's end, where the Text column's swatches are at theirs.)
+		local pulseColor = rows.Swatch(pulse, nil, { "cardPulseR", "cardPulseG", "cardPulseB" },
+			L["Pick the pulse's color."], function(db) return On(db) and (tonumber(Get("cardPulse")) or 0) > 0 end)
+		pulseColor:ClearAllPoints()
+		pulseColor:SetPoint("TOPLEFT", grid, "TOPLEFT", at.x + CELL_W - 18, -(at.y - CELL_ROW + 3))
+		Dot({ "Icon", "Icon picture" })
+		local iconCheck = Tick("cardIconShow", L["Icon"], L["Shows an icon before the words."])
+		iconCheck.noSettingId = true -- (the picked style's: no one setting for /cine find)
+		if icon then icon(iconCheck) end
+		timingEnd = at.y - 4
+		timingPanel = Panel(at.x, top, timingEnd)
+
+		at.y = at.y + CELL_PAD * 2 + CELL_SPLIT
 	end
-	at.y = at.y + TILE_H + 6
-	Dot({ "Position" })
-	Number("cardOffsetX", L["Move across"], -50, 50, 0.5, "%.1f%%", 100,
-		L["Moves the card right. Below 0 moves it left."])
-	Number("cardOffsetY", L["Move up"], -50, 50, 0.5, "%.1f%%", 100,
-		L["Moves the card up. Below 0 moves it down."],
-		nil, true)
-	Panel(at.x, top, at.y - 4)
-
-	-- ...how long, and what comes with it.
-	at.y = at.y + CELL_PAD * 2 + CELL_SPLIT
-	top = at.y
-	Head(L["Timing and extras"])
-	Dot({ "Stays", "Edge pulse", "Pulse color" })
-	Number("cardHold", L["Stays"], 0.5, 12, 0.5, "%.1f s", 1,
-		L["How long the card stays between fading in and out. With Typewriter, this starts once it's done typing."])
-	local pulse = Number("cardPulse", L["Edge pulse"], 0, 100, 1, "%d%%", 100,
-		L["How strongly the screen edges flash as the card shows. Set to 0 for no flash."], nil, true)
-	-- (At the column's end, where the Text column's swatches are at theirs.)
-	local pulseColor = rows.Swatch(pulse, nil, { "cardPulseR", "cardPulseG", "cardPulseB" },
-		L["Pick the pulse's color."], function(db) return On(db) and (tonumber(Get("cardPulse")) or 0) > 0 end)
-	pulseColor:ClearAllPoints()
-	pulseColor:SetPoint("TOPLEFT", grid, "TOPLEFT", at.x + CELL_W - 18, -(at.y - CELL_ROW + 3))
-	Dot({ "Icon", "Icon picture" })
-	local iconCheck = Tick("cardIconShow", L["Icon"], L["Shows an icon before the words."])
-	iconCheck.noSettingId = true -- (the picked style's: no one setting for /cine find)
-	if icon then icon(iconCheck) end
-	local timingEnd = at.y - 4
-	local timingPanel = Panel(at.x, top, timingEnd)
-
 	-- ...and in a bar, with a bar picked: its group goes with it.
-	at.y = at.y + CELL_PAD * 2 + CELL_SPLIT
 	top = at.y
 	local barParts = { Head(L["In the bar"]) }
 	Dot({ "In the bar" }, BarUp)
@@ -697,68 +706,77 @@ local function LookGrid(kit, content, stack, fieldOf, changed, own, icon)
 	Dot({ "Letterbox scale" }, BarUp)
 	local barScale, barScaleName = Number("cardBarScale", L["Scale"], 20, 100, 1, "%d%%", 100,
 		L["The words' size compared to the letterbox bar."], InBar)
-	Dot({ "No letterbox" }, BarUp)
-	local barFallback = Narrow(rows.Dropdown(L["No letterbox"], "cardBarFallback", List({
-		{ "bar", L["Its own bar"], L["A bar as tall as your letterbox's comes in for the card."] },
-		{ "third", L["Lower third"], L["The card shows in the lower third."] },
-		{ "screen", L["Screen center"], L["The card shows in the middle of the screen."] },
-		{ "none", L["Don't show"], L["The card shows only while a letterbox is up."] },
-	}), L["Where the card shows while no letterbox is up."], InBar))
-	local barFallbackName = at.last
+	local barFallback, barFallbackName
+	if not bagLine then
+		Dot({ "No letterbox" }, BarUp)
+		barFallback = Narrow(rows.Dropdown(L["No letterbox"], "cardBarFallback", List({
+			{ "bar", L["Its own bar"], L["A bar as tall as your letterbox's comes in for the card."] },
+			{ "third", L["Lower third"], L["The card shows in the lower third."] },
+			{ "screen", L["Screen center"], L["The card shows in the middle of the screen."] },
+			{ "none", L["Don't show"], L["The card shows only while a letterbox is up."] },
+		}), L["Where the card shows while no letterbox is up."], InBar))
+		barFallbackName = at.last
+	end
 	local barEnd = at.y - 4
 	local barPanel = Panel(at.x, top, barEnd)
 	for _, part in ipairs({ barPanel, barName, barAlign, barScale, barScaleName, barFallback, barFallbackName }) do
 		barParts[#barParts + 1] = part
 	end
 	for _, part in ipairs(barButtons) do barParts[#barParts + 1] = part end
+	for _, part in ipairs(barParts) do part.ownVisibility = true end -- (Parts, below)
 
 	-- Right: the words.
 	at.x, at.y, at.name = CELL_RIGHT, CELL_PAD, CELL_NAMES[2]
 	Head(L["Text"])
-	Dot({ "Style" })
-	Buttons(Name(L["Style"]), "cardStyle", {
-		{ "title", L["Title"], L["Big words in the middle of the screen, the rest under them."] },
-		{ "subtitle", L["Subtitle"], L["A small line low on the screen, where a movie's subtitles go."] },
-		{ "chapter", L["Chapter"], L["The words over a line that draws out, as a new scene starts."] },
-		{ "banner", L["Banner"], L["Big words across the middle of the screen on a dark band."] },
-	})
-	Dot({ "Animation" })
-	-- (Two rows of them: five buttons on one cut their names short.)
-	Buttons(Name(L["Animation"]), "cardAnim", {
-		{ "fade", L["Fade"], L["The card fades in and out."] },
-		{ "reveal", L["Reveal"], L["The words open out from their middle."] },
-		{ "track", L["Tracking"], L["The letters start spread apart and close up, like a movie title."] },
-	})
-	Buttons(Name(""), "cardAnim", {
-		{ "type", L["Type"], L["The words appear a letter at a time, as if typed."] },
-		{ "slam", L["Slam"], L["The words start big and slam down to size."] },
-	}, nil, (Field() + 2) * 2 / 3 - 1)
+	if not bagLine then
+		Dot({ "Style" })
+		Buttons(Name(L["Style"]), "cardStyle", {
+			{ "title", L["Title"], L["Big words in the middle of the screen, the rest under them."] },
+			{ "subtitle", L["Subtitle"], L["A small line low on the screen, where a movie's subtitles go."] },
+			{ "chapter", L["Chapter"], L["The words over a line that draws out, as a new scene starts."] },
+			{ "banner", L["Banner"], L["Big words across the middle of the screen on a dark band."] },
+		})
+		Dot({ "Animation" })
+		-- (Two rows of them: five buttons on one cut their names short.)
+		Buttons(Name(L["Animation"]), "cardAnim", {
+			{ "fade", L["Fade"], L["The card fades in and out."] },
+			{ "reveal", L["Reveal"], L["The words open out from their middle."] },
+			{ "track", L["Tracking"], L["The letters start spread apart and close up, like a movie title."] },
+		})
+		Buttons(Name(""), "cardAnim", {
+			{ "type", L["Type"], L["The words appear a letter at a time, as if typed."] },
+			{ "slam", L["Slam"], L["The words start big and slam down to size."] },
+		}, nil, (Field() + 2) * 2 / 3 - 1)
+	end
 	Dot({ "Font" })
 	Narrow(rows.Font("cardFont", L["Words in Russian, Korean or Chinese keep the game's font, so their letters show."],
 		nil, nil, L["Font"]))
-	Dot({ "Size" })
-	Number("cardSize", L["Size"], 14, 1000, 1, "%d", 1,
-		L["How tall the words are."], function(db) return On(db) and not BarUp() end)
-	Dot({ "Capitals" })
-	local caps = Tick("cardCaps", L["Capitals"], L["Shows the words in capital letters."])
-	if caps then caps.noSettingId = true end
-	Dot({ "Word per line" })
-	local stacked = Tick("cardStack", L["Word per line"], L["Puts each word on a line of its own."])
-	if stacked then stacked.noSettingId = true end
-	-- (On its row, its swatch under the row's end, over the Outline's.)
-	local COLOR_NAME = 60
-	at.x, at.y = CELL_RIGHT + CELL_W - 28 - COLOR_NAME, at.y - CELL_ROW
+	if not bagLine then
+		Dot({ "Size" })
+		Number("cardSize", L["Size"], 14, 1000, 1, "%d", 1,
+			L["How tall the words are."], function(db) return On(db) and not BarUp() end)
+		Dot({ "Capitals" })
+		local caps = Tick("cardCaps", L["Capitals"], L["Shows the words in capital letters."])
+		if caps then caps.noSettingId = true end
+		Dot({ "Word per line" })
+		local stacked = Tick("cardStack", L["Word per line"], L["Puts each word on a line of its own."])
+		if stacked then stacked.noSettingId = true end
+	end
+	-- (On Word per line's row, its swatch under the row's end, over the
+	-- Outline's. The line's: a row of its own.)
+	local colorName = bagLine and at.name or 60
+	if not bagLine then at.x, at.y = CELL_RIGHT + CELL_W - 28 - colorName, at.y - CELL_ROW end
 	Dot({ "Color" })
 	rows.Color(L["Color"], { "cardR", "cardG", "cardB" },
 		L["The words' color. The small lines with them use a lighter shade."])
-	at.last:SetSize(COLOR_NAME, 24)
-	at.last:SetJustifyH("RIGHT")
+	at.last:SetSize(colorName, 24)
+	at.last:SetJustifyH(bagLine and "LEFT" or "RIGHT")
 	at.last:SetJustifyV("MIDDLE")
 	at.x = CELL_RIGHT
-	Dot({ "Outline", "Outline color" })
+	Dot({ "Outline", not bagLine and "Outline color" or nil })
 	local outline = Narrow(rows.Outline("cardOutline", L["Outline"], 2, { [0] = L["None"], L["Thin"], L["Thick"] },
-		L["A border around the letters."]), Field() - 28, L["Outline"])
-	if outline then
+		L["A border around the letters."]), Field() - (bagLine and 0 or 28), L["Outline"])
+	if outline and not bagLine then
 		local after = CreateFrame("Frame", nil, content)
 		after:SetSize(1, 1)
 		after:SetPoint("LEFT", outline, "RIGHT", 0, 0)
@@ -778,21 +796,23 @@ local function LookGrid(kit, content, stack, fieldOf, changed, own, icon)
 			{ value = "none", text = L["None"] },
 		}
 	end))
-	at.y = at.y + 6
-	Head(L["Small lines"])
-	Dot({ "Small lines' font" })
-	Narrow(rows.Font("cardSmallFont", L["The small lines' font, over and under the words."], nil,
-		{ "same", L["Same as the words"] }, L["Font"]))
-	Dot({ "Small lines' size" })
-	Number("cardSmallSize", L["Size"], 50, 250, 5, "%d%%", 100,
-		L["Makes the small lines bigger or smaller."])
-	Dot({ "Small lines' color" })
-	local smallColor = Buttons(Name(L["Color"]), "cardSmallColor", {
-		{ "auto", L["Automatic"], L["Picks a matching color automatically."] },
-		{ "custom", L["Custom"], L["A color of your own (the swatch), for both lines."] },
-	}, nil, Field() - 28)
-	rows.Swatch(smallColor, "cardSmallColor", { "cardSmallR", "cardSmallG", "cardSmallB" },
-		L["Pick the small lines' color."])
+	if not bagLine then
+		at.y = at.y + 6
+		Head(L["Small lines"])
+		Dot({ "Small lines' font" })
+		Narrow(rows.Font("cardSmallFont", L["The small lines' font, over and under the words."], nil,
+			{ "same", L["Same as the words"] }, L["Font"]))
+		Dot({ "Small lines' size" })
+		Number("cardSmallSize", L["Size"], 50, 250, 5, "%d%%", 100,
+			L["Makes the small lines bigger or smaller."])
+		Dot({ "Small lines' color" })
+		local smallColor = Buttons(Name(L["Color"]), "cardSmallColor", {
+			{ "auto", L["Automatic"], L["Picks a matching color automatically."] },
+			{ "custom", L["Custom"], L["A color of your own (the swatch), for both lines."] },
+		}, nil, Field() - 28)
+		rows.Swatch(smallColor, "cardSmallColor", { "cardSmallR", "cardSmallG", "cardSmallB" },
+			L["Pick the small lines' color."])
+	end
 	local textEnd = at.y - 4
 	local textPanel = Panel(at.x, CELL_PAD, textEnd)
 
@@ -809,7 +829,7 @@ local function LookGrid(kit, content, stack, fieldOf, changed, own, icon)
 		local bottom = math.max(textEnd, shown and barEnd or timingEnd)
 		PanelTo(textPanel, bottom)
 		PanelTo(barPanel, bottom)
-		PanelTo(timingPanel, shown and timingEnd or bottom)
+		if timingPanel then PanelTo(timingPanel, shown and timingEnd or bottom) end
 		grid:SetHeight(bottom + CELL_PAD * 2)
 		for _, each in ipairs(dimmed) do each[1]:SetAlpha(each[2](ns.GetDB()) and 1 or 0.5) end
 	end
@@ -852,6 +872,7 @@ local CARD_PREVIEW_H = 170
 -- or with id an event's own (its Card Style tab). The previews zoom in on the
 -- card as it comes and times this, so a Size changed shows bigger or smaller.
 local function CardSizeShare(style, id)
+	if id == "sleepBag" then return 1 end -- (the top bar's size, whatever its Size says)
 	if id then style = ns.CardBase(id) end
 	local shipped = tonumber(ns.CardStyleRaw(style, "Size", true)) or 36
 	local size = id and ns.CardValue(id, "Size") or ns.CardStyleRaw(style, "Size")
@@ -2019,7 +2040,8 @@ end
 -- control picks its event first (ShowMatch's openSection): /cine find
 -- cardDepartureLineEdges opened the page on Entering combat, the glow on an
 -- empty spot, 2026-11-25.
-local function Parts(kit, content, stack, Now)
+-- groups: the parts aren't each an event's (the Style tab's two grids).
+local function Parts(kit, content, stack, Now, groups)
 	local owner, hidden, start = {}, {}, nil
 	local function Each(fn)
 		for _, object in ipairs({ content:GetChildren() }) do fn(object) end
@@ -2034,7 +2056,7 @@ local function Parts(kit, content, stack, Now)
 		Each(function(object)
 			if not before[object] then
 				owner[object] = id
-				if not object.openSection then
+				if not (groups or object.openSection) then
 					object.openSection = function()
 						if Now() ~= id then
 							CARD.now = id
@@ -2141,7 +2163,16 @@ function ns.CreateCardStylePanel(kit)
 	for _, event in ipairs(ns.CARD_EVENTS) do kit.RecordKey(content, "cardBase_" .. event.id) end
 	local rows = ns.StyleRows(kit, content, stack, Changed, "cards", FieldOf)
 
-	preview = ns.MakeCardPreview(content, 480, CARD_PREVIEW_H, function() return CARD.now end, nil,
+	-- (The Sleeping bag line's: in the top bar, one plain line, whatever its
+	-- card type says of those.)
+	local lineLook
+	local function PreviewLook()
+		if CARD.now ~= "sleepBag" then return ns.CardLook(CARD.now) end
+		lineLook = lineLook or ns.CardLookWith("sleepBag", { Place = "top", Style = "title", Anim = "fade", OffsetX = 0,
+			OffsetY = 0, Caps = false, Stack = false, Pulse = 0, IconShow = false })
+		return lineLook
+	end
+	preview = ns.MakeCardPreview(content, 480, CARD_PREVIEW_H, function() return CARD.now end, PreviewLook,
 		JumboOpts(function() return CardSizeShare(nil, CARD.now) end))
 	preview.pageSwitch = false
 	LowPreview(preview)
@@ -2222,12 +2253,19 @@ function ns.CreateCardStylePanel(kit)
 		kit.GreyUnless(button, function(db) return rows.On(db) and ns.CardRaw(CARD.now, "IconShow") end)
 		kit.AddControl(button)
 	end
-	LookGrid(kit, content, stack, FieldOf, Changed, {
+	local own = {
 		Is = function(group) return OwnGroup(CARD.now, group) end,
 		Put = function(group) Follow(CARD.now, group) end,
 		tip = L["This card's own setting; click to reset it."],
-	}, IconButton)
-
+	}
+	-- (Two grids, the picked card's shown: the Sleeping bag line's has only
+	-- what it follows.)
+	local parts = Parts(kit, content, stack, function() return CARD.now == "sleepBag" and "line" or "card" end, true)
+	parts.Part("card", function() LookGrid(kit, content, stack, FieldOf, Changed, own, IconButton) end)
+	if not ns.isRetail then -- (no such bag there)
+		parts.Part("line", function() LookGrid(kit, content, stack, FieldOf, Changed, own, nil, true) end)
+	end
+	parts.Finish()
 
 	canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content)) -- (its refresh plays the preview)
 	end

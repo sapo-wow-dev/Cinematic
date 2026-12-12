@@ -14,7 +14,8 @@
 -- gamepad UI on), cine (CineMode on), only=<words> (pages whose name has them),
 -- on=<key> (a saved setting turned on, a page's switch: on=cameraModes draws
 -- Camera's General with its cameras, not its "is off" card; more than one:
--- on=a,on=b).
+-- on=a,on=b), card=<id> (that card picked on Card Vision's tabs: card=sleepBag,
+-- whose Style tab has rows of its own).
 --
 -- The window: SettingsPanel's frame from the game's own export (Forever,
 -- Blizzard_SettingsPanel.xml): 920 x 724; its CategoryList 199 wide at 18,-76
@@ -34,6 +35,7 @@ for part in tostring(stateArg or ""):gmatch("[^,]+") do
 	elseif key == "gamepad" then state.gamepad = true
 	elseif key == "cine" then state.cine = true
 	elseif key == "only" then state.only = value and value:lower()
+	elseif key == "card" then state.card = value
 	elseif key == "on" and value then state.on[#state.on + 1] = value
 	end
 end
@@ -716,6 +718,14 @@ if state.cine and ns.db then
 end
 for _, key in ipairs(state.on) do
 	if ns.db then ns.db[key] = true end
+end
+if state.card and ns.CardsLink then -- (a "Card Vision" link's own click picks its card)
+	local holder = ns.CardsLink(UIParent, "", state.card)
+	for _, child in ipairs({ holder:GetChildren() }) do
+		if child:GetScript("OnClick") then child:GetScript("OnClick")(child) end
+	end
+	holder:Hide()
+	Flush(panel, SETTLE)
 end
 if ns.ApplyMenuSkin then pcall(ns.ApplyMenuSkin, true) end
 
