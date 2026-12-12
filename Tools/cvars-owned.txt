@@ -7,6 +7,10 @@
 name | ActionButtonUseKeyDown | read
 name | autoSelfCast | read
 name | cameraDistanceMaxZoomFactor | hold
+name | CameraFollowPitchDeadZone | read
+name | CameraFollowPitchSpeed | read
+name | CameraFollowPitchStrength | read
+name | CameraFollowYawSpeed | read
 name | cameraFov | own cvarputbackmatrix.lua:probefov
 name | CameraKeepCharacterCentered | own shoulderlogoutmatrix.lua:CameraKeepCharacterCentered
 name | cameraPitchMoveSpeed | own cvarputbackmatrix.lua:speeds
@@ -159,7 +163,11 @@ name | skyCloudLod | player a Graphics+ slider: stays after a logout, put back w
 name | SoftTargetEnemy | own shoulderlogoutmatrix.lua:SoftTargetEnemy
 name | SoftTargetEnemyArc | own shoulderlogoutmatrix.lua:SoftTargetEnemy
 name | SoftTargetEnemyRange | own shoulderlogoutmatrix.lua:SoftTargetEnemy
+name | SoftTargetForce | read
 name | SoftTargetFrame | read
+name | SoftTargetFriend | read
+name | SoftTargetFriendArc | read
+name | SoftTargetIconEnemy | read
 name | SoftTargetIconFriend | read
 name | SoftTargetIconGameObject | hold
 name | SoftTargetIconInteract | read
@@ -167,7 +175,13 @@ name | SoftTargetInteract | hold
 name | SoftTargetInteractArc | hold
 name | SoftTargetInteractOnlyInRange | hold
 name | SoftTargetInteractRange | hold
+name | SoftTargetMatchLocked | read
+name | SoftTargetNameplateEnemy | read
 name | SoftTargetNameplateInteract | hold
+name | SoftTargetNameplateSize | read
+name | SoftTargetTooltipEnemy | read
+name | SoftTargetTooltipFriend | read
+name | SoftTargetWithLocked | read
 name | Sound_AmbienceVolume | own cvarputbackmatrix.lua:combatcue
 name | Sound_EnableAllSound | read
 name | Sound_EnableAmbience | read
@@ -180,6 +194,10 @@ name | Sound_SFXVolume | own cvarputbackmatrix.lua:fishing
 name | statusText | read
 name | statusTextDisplay | read
 name | sunShafts | read
+name | TargetAutoEnemy | read
+name | TargetAutoFriend | read
+name | TargetAutoLock | read
+name | TargetEnemyAttacker | read
 name | terrainLodDist | player a Graphics+ slider: stays after a logout, put back when Graphics+ goes off (graphicsleavematrix.lua)
 name | test_cameraDynamicPitch | session no test_ setting is in any of the game's saved settings files (43 looked at, 2026-12-12)
 name | test_cameraDynamicPitchBaseFovPad | session no test_ setting is in any of the game's saved settings files (43 looked at, 2026-12-12)
@@ -283,6 +301,7 @@ write | Camera/ShoulderCam.lua | pcall(SetCVar, cvar, yours[cvar]) | own shoulde
 write | Camera/SkyrideCam.lua | SetCVar(cvar, saved[cvar]) | own cvarputbackmatrix.lua:probefov
 write | Camera/SkyrideCam.lua | SetCVar(cvar, value) | own cvarputbackmatrix.lua:probefov
 write | Camera/SkyrideCam.lua | if before[name] ~= nil and before[name] ~= value then pcall(SetCVar, name, before[name]) end | dev /cine debug skyride view, put back at once
+write | Core.lua | local ok, err = pcall(C_CVar.SetTempCVar, cvar, value) | session a temporary value over the gamepad UI's own: the game keeps none (forever.gamepad.keeps-centered)
 write | Core.lua | SetCVar("Sound_EnableMusic", 1) | hold
 write | Core.lua | SetCVar(ZOOM_CVAR, yours) | own cvarputbackmatrix.lua:speeds
 write | Core.lua | SetCVar(cvar, default) | own cvarputbackmatrix.lua:speeds

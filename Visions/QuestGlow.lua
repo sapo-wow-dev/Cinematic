@@ -36,9 +36,10 @@ local CVARS = ns.CVarSet("Quest soft targeting", "Quest Vision: interact soft ta
 -- over the object soft targeting picks (a gear on a gate...) kept off while
 -- the glow isn't holding the settings above. The game turns them on again as
 -- you log in (a player's retail, gamepad mode), so it's held, not set once;
--- yours comes back when you untick it.
+-- yours comes back when you untick it. (padTemps: with WoW Forever's gamepad
+-- UI on the game lays its own 1 over it, so ours is laid over that.)
 local ICON_CVARS = ns.CVarSet("Object icons hidden", "Quest Vision: Hide object icons",
-	{ values = { SoftTargetIconGameObject = "0" } })
+	{ padTemps = true, values = { SoftTargetIconGameObject = "0" } })
 
 local function Known(value)
 	return not (issecretvalue and issecretvalue(value))
@@ -537,6 +538,10 @@ local function UpdateIconHold()
 	ns.ApplyCVarSet(ICON_CVARS, ns.db and ns.QuestVisionSetting("hideObjectIcons") and not CVARS.active or false)
 	local now = ICON_CVARS.active and GetCVar("SoftTargetIconGameObject")
 	if now and tonumber(now) ~= 0 then
+		if ns.PadLays("SoftTargetIconGameObject") then
+			ns.LayPadTemp("SoftTargetIconGameObject", "0")
+			return
+		end
 		ns.Log("cvar", "SoftTargetIconGameObject turned on by the game: Hide object icons puts it back to 0")
 		SetCVar("SoftTargetIconGameObject", "0")
 	end
@@ -610,7 +615,10 @@ local function UpdateIcon()
 end
 
 -- The held settings written again where the game changed them (once a
--- second; nameplate ones out of fights).
+-- second). Not the ones a fight protects while one's on (a blocked action each
+-- time: written again after it), nor the ones WoW Forever's gamepad UI
+-- lays its own values over (ours could never show; Core.lua's PAD_LAID).
+-- (Tools/errors/known.lua: softtarget-held-in-fight.)
 local KEEP_EVERY = 1
 local keepAt = 0
 local function KeepHeld()
@@ -622,7 +630,7 @@ local function KeepHeld()
 	for cvar, value in pairs(CVARS.values) do
 		local current = GetCVar(cvar)
 		if current ~= nil and current ~= value and tonumber(current) ~= tonumber(value)
-			and not (cvar:find("^nameplate") and InCombatLockdown()) then
+			and not ns.CVarFightStops(cvar) and not ns.PadLays(cvar) then
 			SetCVar(cvar, value)
 		end
 	end

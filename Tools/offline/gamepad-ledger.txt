@@ -1,0 +1,28 @@
+# The settings WoW Forever's gamepad UI lays its own values over, and what each file of ours does
+# with them there. Checked by Tools/padcheck.py (its top says what each "how" means), which the
+# pre-commit hook runs. Never add a line just to pass: say what happens with the gamepad UI on.
+
+Camera/Camera.lua | SoftTargetIconGameObject | set
+Camera/Camera.lua | SoftTargetIconInteract | set
+Camera/Camera.lua | SoftTargetInteract | set
+Camera/Camera.lua | SoftTargetInteractArc | set
+Camera/Camera.lua | SoftTargetInteractRange | set
+Camera/ChatCam.lua | CameraKeepCharacterCentered | read the debug log's start line
+Camera/MultiQuestFix.lua | SoftTargetInteract | own SoftOn does nothing with it on: the game's own value is on for a gamepad
+Camera/ShoulderCalibrate.lua | CameraKeepCharacterCentered | own Start lays a temporary 0 over the game's (ns.LayPadTemp), PutBackHeld takes it off
+Camera/ShoulderCalibrate.lua | CameraReduceUnexpectedMovement | own left alone: the game's own value is the 0 it wants
+Camera/ShoulderCam.lua | CameraKeepCharacterCentered | own drive.pad lays a temporary 0 over the game's
+Camera/ShoulderCam.lua | CameraReduceUnexpectedMovement | own the game's own value is the 0 it wants: Write finds it so
+Camera/ShoulderCam.lua | SoftTargetEnemy | own SoftHold doesn't raise it there
+Camera/ShoulderCam.lua | SoftTargetEnemyArc | own SoftHold doesn't raise it there
+Options.lua | SoftTargetIconGameObject | read whether this client has it
+Plates/PlateParts.lua | SoftTargetIconFriend | read the questmob debug line
+Plates/PlateParts.lua | SoftTargetIconInteract | read whether the game's own icon shows: the value that counts is the one on
+Plates/PlateParts.lua | SoftTargetInteract | read whether the game's own icon shows: the value that counts is the one on
+Visions/QuestGlow.lua | SoftTargetIconGameObject | own a padTemps set: UpdateIconHold lays 0 over the game's
+Visions/QuestGlow.lua | SoftTargetIconInteract | set
+Visions/QuestGlow.lua | SoftTargetInteract | set
+Visions/QuestGlow.lua | SoftTargetInteractArc | set
+Visions/QuestGlow.lua | SoftTargetInteractRange | set
+Visions/QuestGlow.lua | SoftTargetNameplateInteract | set
+Visions/QuestMobs.lua | SoftTargetIconGameObject | read whether this client has it

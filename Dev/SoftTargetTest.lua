@@ -421,6 +421,71 @@ local FILES = { "Camera/ShoulderCam.lua", "Visions/QuestGlow.lua", "Camera/Multi
 local STEP = { key = "zero", title = "soft targeting written 0, then watched", seconds = WATCH + 3, handsOff = true,
 	run = Run }
 
+-- Step held (gamepad UI on, hands off, about 10 s; Tools/gamepad-kit.md): the
+-- settings the gamepad UI lays its own values over, held by us, for real.
+-- Open till it runs: does the game take our temporary value on
+-- SoftTargetIconGameObject (proven only for CameraKeepCharacterCentered, run
+-- q223d), does it stay, and does the game's come back? Hide object icons
+-- ticked: reads 0, still 0 after 5 s; unticked: 1 again. Then Glow on quest
+-- objects' set taken and let go at once: none of the laid-over ones saved or
+-- changed. The stored icon value (read by taking the temporary one away a
+-- moment; not a setting a fight protects) the same at the end.
+local function HeldOver(r)
+	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
+	local ICON = "SoftTargetIconGameObject"
+	-- (Not taken away where the game won't let us put it back.)
+	local mayPeek, why = pcall(C_CVar.SetTempCVar, ICON, GetCVar(ICON))
+	r:Log("our temporary value " .. (mayPeek and "taken without an error" or ("refused: " .. tostring(why))))
+	local function Stored()
+		if not mayPeek then return "not read" end
+		local temp = GetCVar(ICON)
+		C_CVar.RemoveTempCVar(ICON)
+		local value = GetCVar(ICON)
+		C_CVar.SetTempCVar(ICON, temp)
+		return value
+	end
+	r:Set("hideObjectIcons", false)
+	r:Set("questObjectGlow", false)
+	r:Set("questVision", true)
+	ns.UpdateQuestGlow()
+	r:Sleep(1)
+	r:Verdict(ns.PadLays(ICON), "ns.PadLays says the gamepad UI lays its own value over " .. ICON)
+	local stored = Stored()
+	r:Log(("%s: reads %s, stored under it %s"):format(ICON, tostring(GetCVar(ICON)), tostring(stored)))
+	r:Set("hideObjectIcons", true)
+	ns.UpdateQuestGlow()
+	r:Verdict(GetCVar(ICON) == "0", "Hide object icons ticked: reads " .. tostring(GetCVar(ICON)) .. " at once (0 wanted)")
+	r:Sleep(5)
+	r:Verdict(GetCVar(ICON) == "0", "still " .. tostring(GetCVar(ICON)) .. " 5 s later")
+	r:Set("hideObjectIcons", false)
+	ns.UpdateQuestGlow()
+	r:Verdict(GetCVar(ICON) == "1", "unticked: reads " .. tostring(GetCVar(ICON)) .. " (the gamepad UI's 1 wanted)")
+	local set
+	for _, each in ipairs(ns.cvarSets) do
+		if each.label == "Quest soft targeting" then set = each end
+	end
+	if set then
+		local before, wrong = {}, {}
+		for cvar in pairs(set.values) do before[cvar] = GetCVar(cvar) end
+		ns.ApplyCVarSet(set, true)
+		for cvar in pairs(set.values) do
+			if ns.PadLays(cvar) and (ns.db.savedCVars[cvar] ~= nil or GetCVar(cvar) ~= before[cvar]) then
+				wrong[#wrong + 1] = cvar
+			end
+		end
+		ns.ApplyCVarSet(set, false)
+		for cvar, value in pairs(before) do
+			if GetCVar(cvar) ~= value then wrong[#wrong + 1] = cvar .. " after" end
+		end
+		r:Verdict(#wrong == 0, "the glow's settings taken and let go: " .. (#wrong == 0 and "none of the gamepad UI's touched"
+			or table.concat(wrong, ", ")))
+	else
+		r:Fail("the glow's set wasn't found")
+	end
+	local now = Stored()
+	r:Verdict(now == stored, ("stored %s at the end: %s (was %s)"):format(ICON, tostring(now), tostring(stored)))
+end
+
 ns.TestKit.Define({
 	name = "softtarget",
 	key = "softTargetTest",
@@ -437,6 +502,8 @@ ns.TestKit.Define({
 		{ key = "zero", title = STEP.title, seconds = STEP.seconds, handsOff = true, run = Run },
 		{ key = "ring", title = "the gamepad ring under you: shown by you, each circle setting with a shot", run = Ring },
 		{ key = "arrow", title = "the ring's arrow, side-on, gamepad UI on", run = Arrow },
+		{ key = "held", title = "our held settings under the gamepad UI's own: Hide object icons, the quest glow", seconds = 10,
+			handsOff = true, proven = "run q1fb5 (2026-12-12, Forever): 6 PASS, 0 blocked", run = HeldOver },
 	},
 })
 

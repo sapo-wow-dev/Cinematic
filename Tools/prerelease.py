@@ -84,6 +84,8 @@ sys.path.insert(0, os.path.join(ROOT, "Tools"))
 HOME = os.path.expanduser("~")
 # Offline tests of one fixed bug each, PASS/FAIL per check (any FAIL line fails it).
 OFFLINE_TESTS = [
+    ("Gamepad UI: every game setting Cinematic holds, in and out of fights, gives yours back",
+     "Tools/offline/gamepadcvarsmatrix.lua"),
     ("Reset page: Range Vision's looks, ranges and whens go back, forever",
      "Tools/offline/rangeresetmatrix.lua", "forever"),
     ("Reset page: every page resets its own Show in ticks, never another's, forever",
@@ -885,6 +887,10 @@ def main():
                         [PY, "-I", "Tools/cvarcheck.py"], judge_test))
         jobs.append(Job("game settings check's own checks (Tools/cvarcheck.py selftest)",
                         [PY, "-I", "Tools/cvarcheck.py", "selftest"], judge_test))
+        jobs.append(Job("gamepad settings check's own checks (Tools/padcheck.py selftest)",
+                        [PY, "-I", "Tools/padcheck.py", "selftest"], judge_test))
+        jobs.append(Job("gamepad settings: each use says what it does with the gamepad UI on (Tools/padcheck.py)",
+                        [PY, "-I", "Tools/padcheck.py"], judge_test))
         jobs.append(Job("player impact scan (labels, pages, commands, keys, CVars, hooks, load)",
                         [PY, "-I", "Tools/release-audit.py", "impact"], judge_impact))
         jobs.append(Job("other addons vs our support", [PY, "-I", "Tools/addon-check.py"], judge_addons))

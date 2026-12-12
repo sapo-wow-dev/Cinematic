@@ -1493,4 +1493,50 @@ test stack: /cine debug secreterror, on purpose]],
 by [tail call]: ? < [C]: in function 'RunBinding' < [cvartrace key]:1: in main chunk]],
     source = "queue run q7ac0, 2026-12-12 10:04:41 (Forever, CinematicDev)",
   },
+  {
+    id = "softtarget-held-in-fight",
+    status = "fixed",
+    title = "Glow on quest objects wrote SoftTargetInteract each second in a fight, gamepad UI on (Visions/QuestGlow.lua)",
+    match = { all = { "in function 'SetCVar'", "Visions/QuestGlow.lua" } },
+    why = {
+      call = "SetCVar(\"SoftTargetInteract\", \"3\") in KeepHeld (Visions/QuestGlow.lua)",
+      caller = "the glow's own loop: FeatureLoop -> Update -> KeepHeld, once a second",
+      path = "Glow on quest objects on, a quest nearby -> SoftTargetInteract held at 3 -> the gamepad UI lays its temporary value over it (1; 0 as a fight starts) -> it never reads back 3 -> written again each second, in fights too -> blocked each time (x36 in their error, 2026-12-12)",
+      rule = "SoftTargetInteract and SoftTargetInteractRange are protected in fights like the nameplate settings, and a temporary value hides what SetCVar stores",
+      pattern = "deciding which settings a fight protects by the name nameplate (and UnitName) alone; writing a setting back again and again with no look at whether the write took",
+    },
+    dont = "Don't take nameplate and UnitName settings for the only ones a fight protects: SoftTarget ones are too. And don't keep writing one back that doesn't read back.",
+    check = { pattern = [[find\("\^nameplate"\)(?!.*\^SoftTarget).*(InCombatLockdown|\^UnitName)]], allow = { "Dev/" } },
+    fix = "2026-12-12: KeepHeld leaves the protected ones for after the fight (ns.CVarFightStops), and the ones the gamepad UI lays its own value over alone (ns.PadLays; gamepad-laid-setting-yours-lost). Core.lua's SecureCVar (the Game Settings page) and RestoreSavedCVars (a /reload in a fight) count SoftTarget settings too: yours were dropped there. Tools/offline/softtargetfight.lua",
+    engine = { "forever.softtarget.cvars-protected-combat", "forever.gamepad.softtarget-temp", "forever.cvar.secure-flag" },
+    seen = { "2026-12-12" },
+    example = [[36x [ADDON_ACTION_BLOCKED] AddOn 'Cinematic' tried to call the protected function 'UNKNOWN()'.
+[C]: in function 'SetCVar'
+[Blizzard_SharedXMLBase/CvarUtil.lua]:13: in function <Blizzard_SharedXMLBase/CvarUtil.lua:9>
+[C]: in function 'SetCVar'
+[Cinematic/Visions/QuestGlow.lua]:626: in function <Cinematic/Visions/QuestGlow.lua:616>
+[Cinematic/Visions/QuestGlow.lua]:674: in function <Cinematic/Visions/QuestGlow.lua:663>]],
+    source = "a player's error and /cine log, pasted 2026-12-12 (Forever, v2.1.54, gamepad UI)",
+  },
+  {
+    id = "gamepad-laid-setting-yours-lost",
+    status = "fixed",
+    title = "Gamepad UI on: a held setting it lays its own value over never showed, and the player's own was lost (no error line)",
+    match = { all = { "gamepadcvarsmatrix", "lost SoftTarget" } },
+    why = {
+      call = "GetCVar read as the player's own value, then SetCVar of ours, on a setting with the gamepad UI's temporary value over it",
+      caller = "ns.ApplyCVarSet (Quest soft targeting, Object icons hidden, Fishing reel), MultiQuestFix's SoftOn, the Shoulder Cam's SoftHold and calibration",
+      path = "gamepad UI on -> GetCVar gives the game's temporary value -> saved as yours -> ours stored under it, never showing -> letting go, the temporary value reads the same as the saved one -> nothing written, ours left stored; else the game's value written over yours",
+      rule = "with the gamepad UI on, Blizzard_Gamepad/Core.lua lays temporary values over 29 settings: GetCVar reads those, SetCVar stores under them",
+      pattern = "saving, holding or putting back one of Core.lua's PAD_LAID settings by GetCVar and SetCVar with no look at ns.PadLays",
+    },
+    dont = "Don't save, hold or put back a PAD_LAID setting (Core.lua) by hand: use ns.CVarSet, or ask ns.PadLays first; to change what shows there, ns.LayPadTemp. Tools/padcheck.py flags a new use.",
+    fix = "2026-12-12: while the gamepad UI is on, sets don't write those settings nor save yours; putting one back always writes; Hide object icons and the calibration lay a temporary value of their own. Tools/offline/gamepadcvarsmatrix.lua, softtargetfight.lua",
+    engine = { "forever.gamepad.softtarget-temp", "forever.gamepad.keeps-centered" },
+    seen = { "2026-12-12" },
+    example = [[FAIL gamepad-cvars | set=Quest_soft_targeting ui=gamepad when=calm: blocked 0, lost SoftTargetInteract SoftTargetNameplateInteract
+(Tools/offline/gamepadcvarsmatrix.lua)]],
+    note = "Players who used these with the gamepad UI on before the fix may have SoftTargetInteract at 3 stored, seen once they turn it off: not repaired, we can't tell it from their own pick.",
+    source = "found offline by the gamepad mode, 2026-12-12 (Tools/gamepad-kit.md)",
+  },
 }

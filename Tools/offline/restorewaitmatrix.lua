@@ -6,7 +6,8 @@
 -- Found by the checkup of 2026-12-12: nameplate and name settings can't be
 -- written in a fight, so they're tried again at its end; that second go took
 -- every other saved setting too, the fight music's mute in use by then.
--- setting: a plate's, a name's, the music's. plate: a plate setting waits too
+-- setting: a plate's, a name's, soft targeting's (known error
+-- softtarget-held-in-fight: yours was lost), the music's. plate: a plate setting waits too
 -- or not. since: the setting left alone after the login, or saved and changed
 -- again in the fight. Each cell: its value after the login, after the fight,
 -- and whether yours is still kept for later.
@@ -17,7 +18,7 @@ local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", fun
 	InCombatLockdown = function() return fight end -- luacheck: ignore 121
 	GetCVar = function(name) return store[name] end -- luacheck: ignore 121
 	SetCVar = function(name, value) -- luacheck: ignore 121
-		if fight and (name:find("^nameplate") or name:find("^UnitName")) then return end
+		if fight and (name:find("^nameplate") or name:find("^UnitName") or name == "SoftTargetInteract") then return end
 		store[name] = tostring(value)
 	end
 end)
@@ -41,12 +42,12 @@ do
 end
 assert(Restore, "RestoreSavedCVars not found")
 
-local NAMES = { plate = "nameplateShowEnemies", name = "UnitNameNPC", music = "Sound_EnableMusic" }
+local NAMES = { plate = "nameplateShowEnemies", name = "UnitNameNPC", soft = "SoftTargetInteract", music = "Sound_EnableMusic" }
 local Matrix = dofile("Tools/offline/matrix.lua")
 local cells = Matrix.Run({
 	name = "restore-wait",
 	fixed = { client = client },
-	dims = { { "setting", { "plate", "name", "music" } }, { "login", { "fight", "calm" } },
+	dims = { { "setting", { "plate", "name", "soft", "music" } }, { "login", { "fight", "calm" } },
 		{ "waits", { "alone", "withPlate" } }, { "since", { "left", "usedAgain" } } },
 	cell = function(c)
 		local name = NAMES[c.setting]
@@ -72,6 +73,7 @@ local cells = Matrix.Run({
 		{ "", "login 1, after 1, done" },
 		{ "setting=plate login=fight", "login 0, after 1, done" },
 		{ "setting=name login=fight", "login 0, after 1, done" },
+		{ "setting=soft login=fight", "login 0, after 1, done" },
 		{ "setting=music since=usedAgain", "login 1, after 0, kept" },
 	},
 })

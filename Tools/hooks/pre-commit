@@ -82,6 +82,9 @@ else
 			check errorsselftest "$python" -I Tools/errors/errors.py selftest
 			check errors "$python" -I Tools/errors/errors.py check .
 		fi
+		# (The settings Forever's gamepad UI lays its own values over: each file
+		# of ours naming one says what it does there, Tools/gamepad-kit.md.)
+		if [ -f Tools/padcheck.py ]; then check padcheck "$python" -I Tools/padcheck.py; fi
 		if command -v lua5.1 >/dev/null 2>&1; then
 			check offline lua5.1 Tools/offline/check.lua
 		else

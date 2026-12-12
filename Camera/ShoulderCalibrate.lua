@@ -142,6 +142,7 @@ local function PutBackHeld(held)
 	if held.centered then SetCVar(CENTERED, held.centered) end
 	if held.bubbles then SetCVar("chatBubbles", held.bubbles) end
 	if held.reduce then SetCVar(REDUCE, held.reduce) end
+	if held.pad and ns.PadLays(CENTERED) then ns.LayPadTemp(CENTERED, held.pad) end
 end
 
 -- The middle of a list of readings, how far apart they are, and how many.
@@ -404,15 +405,24 @@ local function Start()
 	end
 	local key, _, foot, mount = "?", nil, nil, nil
 	if ns.ShoulderModelKey then key, _, foot, mount = ns.ShoulderModelKey() end
+	-- (WoW Forever's gamepad UI on: the game's own centering lies over yours,
+	-- so ours is laid over that, and yours isn't touched. Core.lua's PAD_LAID.)
+	local pad = ns.PadLays(CENTERED)
 	run = { key = key, rider = mount and foot or nil, steps = steps, at = 1, readings = {}, sides = { left = {}, right = {} },
-		held = { offset = GetCVar(SHOULDER), centered = GetCVar(CENTERED), zoom = Zoom(),
-			bubbles = GetCVar("chatBubbles"), reduce = GetCVar(REDUCE) } }
+		held = { offset = GetCVar(SHOULDER), centered = not pad and GetCVar(CENTERED) or nil, zoom = Zoom(),
+			bubbles = GetCVar("chatBubbles"), reduce = not pad and GetCVar(REDUCE) or nil,
+			pad = pad and GetCVar(CENTERED) or nil } }
 	local saved = {}
 	for k, v in pairs(run.held) do saved[k] = v end
+	saved.pad = nil -- (a reload brings the game's own back)
 	ns.db.shoulderCalibrateHeld = saved
 	SetCVar("chatBubbles", "1")
-	SetCVar(REDUCE, "0")
-	SetCVar(CENTERED, "0")
+	if pad then
+		ns.LayPadTemp(CENTERED, "0") -- (Reduce: the gamepad UI's is 0 already)
+	else
+		SetCVar(REDUCE, "0")
+		SetCVar(CENTERED, "0")
+	end
 	ns.shoulderTestHold = true
 	Log(("%s starting: offset %s, zoom %.2f, cameraFov %s"):format(key, tostring(run.held.offset), Zoom(),
 		tostring(GetCVar("cameraFov"))))

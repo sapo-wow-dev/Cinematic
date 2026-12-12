@@ -3636,7 +3636,9 @@ local function SoftHold(yours, on)
 		if now == nil then
 			-- (Not on this client.)
 		elseif on then
-			if (tonumber(now) or 0) < want then
+			-- (Not over the gamepad UI's own value: it'd never show, and "yours"
+			-- read there is the game's. Core.lua's PAD_LAID.)
+			if (tonumber(now) or 0) < want and not ns.PadLays(cvar) then
 				if yours[cvar] == nil then yours[cvar] = now end
 				local ok = pcall(SetCVar, cvar, tostring(want))
 				ns.Log("cvar", ("Shoulder Cam: %s %s -> %s, the soft target for the glide back%s"):format(cvar, now,
@@ -4178,7 +4180,7 @@ function ns.ApplyShoulderCam()
 			local fight = InCombatLockdown()
 			local left = false
 			for cvar, value in pairs(yours) do
-				if Same(GetCVar(cvar), value) then
+				if Same(GetCVar(cvar), value) and not ns.PAD_LAID[cvar] then
 					yours[cvar] = nil
 				elseif fight and (aim.soft[cvar] ~= nil or aim.outline[cvar] ~= nil) then
 					left = true

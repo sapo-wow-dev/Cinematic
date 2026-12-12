@@ -760,7 +760,8 @@ do
 	-- far enough in front of you for a long cast.
 	local REEL_HOLD = 15
 	local REEL_CVARS = ns.CVarSet("Fishing reel", "Fishing: right-click or the casting key reels in (interact soft targeting)",
-		{ values = { SoftTargetInteract = "3", SoftTargetInteractRange = "30", SoftTargetInteractArc = "1" } })
+		{ secure = true, -- (protected in fights: let go of in one, by a safety stop say, yours was lost)
+			values = { SoftTargetInteract = "3", SoftTargetInteractRange = "30", SoftTargetInteractArc = "1" } })
 	local reelHeldUntil = -math.huge
 	local wasFishing = false
 	local fishCastWhy, loggedWhy -- why right-click isn't casting now (nil: it is), and as last logged

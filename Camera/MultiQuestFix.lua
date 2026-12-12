@@ -99,7 +99,8 @@ local SOFT_CVAR, SOFT_BACK = "SoftTargetInteract", 3
 local soft = { yours = nil }
 
 local function SoftOn()
-	if soft.yours ~= nil then return end
+	-- (Gamepad UI on: the game's own value lies over it, on for a gamepad. Core.lua's PAD_LAID.)
+	if soft.yours ~= nil or ns.PadLays(SOFT_CVAR) then return end
 	local value = GetCVar(SOFT_CVAR)
 	if value == nil then
 		ns.Log("multiquest", "soft target: this client has no " .. SOFT_CVAR)

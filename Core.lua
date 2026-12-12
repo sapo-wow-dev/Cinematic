@@ -4190,14 +4190,53 @@ function ns.IsOwnCameraWrite(name)
 	return now == mine or (tonumber(now) ~= nil and tonumber(now) == tonumber(mine))
 end
 
+-- WoW Forever's gamepad UI lays temporary values of its own over these
+-- settings, and these are the values (the game's Blizzard_Gamepad/Core.lua;
+-- engine rule forever.gamepad.softtarget-temp). While it's on, GetCVar reads
+-- the game's value, not yours, and SetCVar stores under it with nothing to
+-- see. Saving "yours" there kept the game's, and yours was lost for good: so
+-- while it's on ours aren't written, nor yours saved (ns.PadLays). Switching
+-- it on or off reloads the UI, so none is held across that. A set with
+-- padTemps = true lays its own temporary value over the game's instead.
+-- (Tools/padcheck.py: a feature that names one is in its ledger;
+-- Tools/offline/gamepadcvarsmatrix.lua: every set, with it on and off.)
+ns.PAD_LAID = { SoftTargetEnemy = "1", SoftTargetFriend = "0", SoftTargetIconEnemy = "0", SoftTargetIconFriend = "0",
+	SoftTargetWithLocked = "1", SoftTargetMatchLocked = "1", SoftTargetIconInteract = "1",
+	SoftTargetNameplateEnemy = "0", SoftTargetNameplateInteract = "0", SoftTargetTooltipEnemy = "0",
+	SoftTargetTooltipFriend = "0", SoftTargetInteract = "1", SoftTargetInteractRange = "20",
+	SoftTargetIconGameObject = "1", SoftTargetEnemyArc = "1", SoftTargetFriendArc = "2", SoftTargetInteractArc = "1",
+	SoftTargetForce = "0", SoftTargetNameplateSize = "20", TargetAutoEnemy = "1", TargetAutoFriend = "1",
+	TargetEnemyAttacker = "1", TargetAutoLock = "1", CameraFollowYawSpeed = "1.0", CameraFollowPitchSpeed = "0.5",
+	CameraFollowPitchStrength = "1.0", CameraFollowPitchDeadZone = "0.0", CameraReduceUnexpectedMovement = "0",
+	CameraKeepCharacterCentered = "1" }
+function ns.PadLays(cvar)
+	return ns.PAD_LAID[cvar] ~= nil and ns.GamepadUIOn()
+end
+-- Our temporary value over the game's (nil: the game's back). Returns whether
+-- it reads so. One the game won't take isn't tried again this session.
+local tempRefused = {}
+function ns.LayPadTemp(cvar, value)
+	value = value or ns.PAD_LAID[cvar]
+	if GetCVar(cvar) == value then return true end
+	if tempRefused[cvar] or not (C_CVar and C_CVar.SetTempCVar) or ns.CVarFightStops(cvar) then return false end
+	local ok, err = pcall(C_CVar.SetTempCVar, cvar, value)
+	local took = ok and GetCVar(cvar) == value
+	tempRefused[cvar] = not took or nil
+	ns.Log("cvar", ("%s: %s laid over the gamepad UI's%s"):format(cvar, value,
+		took and "" or ", refused: " .. tostring(err or GetCVar(cvar))))
+	return took
+end
+
 -- (A write of the value it has already: not sent, 2026-12-03 spike hunt. At
 -- each fight's end and the next pull 2 of the 6 enemy name writes were
 -- 0 -> 0 (log 20:13:29, recording forever-1796346838), each a SetCVar the
 -- game pays for in that one frame. The game sends no CVAR_UPDATE for one, so
 -- nothing of ours or another addon's waited on it. ns.perfOld.cvarSameWrite:
 -- written as before.)
+-- (Not one the gamepad UI lays its own value over, below: what reads back may
+-- be the game's, with ours still stored under it.)
 local function SameCVar(cvar, value)
-	if ns.perfOld and ns.perfOld.cvarSameWrite then return false end
+	if ns.perfOld and ns.perfOld.cvarSameWrite or ns.PAD_LAID[cvar] then return false end
 	local now = GetCVar(cvar)
 	return now ~= nil and value ~= nil and tostring(now) == tostring(value)
 end
@@ -4267,7 +4306,7 @@ local function WriteBackOverridden()
 			overridden[key] = nil
 		elseif why == "cine" then
 			WriteBackCine(key, held)
-		elseif not ((held.name:find("^nameplate") or held.name:find("^UnitName")) and InCombatLockdown()) then
+		elseif not ((held.name:find("^nameplate") or held.name:find("^UnitName") or held.name:find("^SoftTarget")) and InCombatLockdown()) then
 			overridden[key] = nil
 			if not SameValue(GetCVar(held.name), held.value) then
 				ns.Log("cvar", ("%s changed %s: put back to %s"):format(held.name,
@@ -4526,6 +4565,7 @@ function ns.ApplyCVarSet(set, want)
 		-- writes the other's value, and leaves yours saved.)
 		local holders = activeCVars[cvar] or {}
 		holders[set] = want or nil
+		if not want and set.padTemps and ns.PadLays(cvar) then ns.LayPadTemp(cvar, nil) end
 		activeCVars[cvar] = next(holders) and holders or nil
 		local other = next(holders)
 		if leftAlone[cvar] then
@@ -4535,7 +4575,9 @@ function ns.ApplyCVarSet(set, want)
 		elseif want then
 			local original = GetCVar(cvar)
 			NotYoursNow(cvar:lower()) -- (a hold taken afresh: yours as it is now saved below)
-			if original ~= nil then
+			if ns.PadLays(cvar) then
+				if set.padTemps then ns.LayPadTemp(cvar, value) end
+			elseif original ~= nil then
 				if ns.db.savedCVars[cvar] == nil then
 					ns.db.savedCVars[cvar] = original
 				end
@@ -4554,7 +4596,7 @@ function ns.ApplyCVarSet(set, want)
 		elseif other then
 			heldCVars[cvar:lower()] = nil
 			local theirs = other.values[cvar]
-			if theirs ~= nil then
+			if theirs ~= nil and not ns.PadLays(cvar) then
 				ns.LogDetail("cvar", ("%s -> %s (still held: %s)"):format(cvar, tostring(theirs),
 					tostring(other.label)))
 				TakeHold(cvar, other, theirs)
@@ -4584,7 +4626,8 @@ end
 
 do
 local function SecureCVar(cvar)
-	return cvar:find("^nameplate") or cvar:find("^UnitName")
+	-- (Soft targeting too: Tools/errors/known.lua, softtarget-held-in-fight.)
+	return cvar:find("^nameplate") or cvar:find("^UnitName") or cvar:find("^SoftTarget")
 end
 
 function ns.KeepYourCVar(cvar)
@@ -4596,7 +4639,7 @@ function ns.KeepYourCVar(cvar)
 	local yours = ns.db.savedCVars[cvar]
 	if yours ~= nil then
 		ns.db.savedCVars[cvar] = nil
-		if not SameValue(GetCVar(cvar), yours) then
+		if ns.PAD_LAID[cvar] or not SameValue(GetCVar(cvar), yours) then
 			ns.Log("cvar", ("%s: yours kept (%s), from the Game Settings page"):format(cvar, tostring(yours)))
 			WriteCVar(cvar, yours)
 		end
@@ -4614,7 +4657,7 @@ function ns.UseOurCVar(cvar)
 	afterCine[cvar:lower()] = nil -- (nor yours put back as CineMode ends: ns.CineHolds)
 	local set = ns.CVarHolder(cvar)
 	local ours = set and set.values[cvar]
-	if ours ~= nil and GetCVar(cvar) ~= nil then
+	if ours ~= nil and GetCVar(cvar) ~= nil and not ns.PadLays(cvar) then
 		if not SameValue(GetCVar(cvar), ours) then
 			if ns.db.savedCVars[cvar] == nil then
 				ns.db.savedCVars[cvar] = GetCVar(cvar)
@@ -4658,7 +4701,7 @@ function ns.SetYourCVar(cvar, value)
 		return true
 	end
 	ns.db.savedCVars[cvar] = nil
-	if not SameValue(GetCVar(cvar), value) then
+	if ns.PAD_LAID[cvar] or not SameValue(GetCVar(cvar), value) then
 		ns.Log("cvar", ("%s: yours set to %s, from the Game Settings page"):format(cvar, value))
 		SetCVar(cvar, value)
 	end
@@ -5198,7 +5241,7 @@ local restoreWait
 local RestoreSavedCVars
 function RestoreSavedCVars(waited)
 	for cvar, value in pairs(ns.db.savedCVars) do
-		local secure = cvar:find("^nameplate") or cvar:find("^UnitName")
+		local secure = cvar:find("^nameplate") or cvar:find("^UnitName") or cvar:find("^SoftTarget")
 		if waited == true and not secure then -- luacheck: ignore 542
 			-- (The fight's over: only what waited for it. The rest were put back
 			-- at the login; one saved since is in use, the fight music's mute
@@ -5217,7 +5260,7 @@ function RestoreSavedCVars(waited)
 			-- brings up Blizzard's experimental-camera warning.
 			local now = GetCVar(cvar)
 			local same = now == value or (tonumber(now) ~= nil and tonumber(now) == tonumber(value))
-			if not same then
+			if not same or ns.PAD_LAID[cvar] then
 				ns.Log("cvar", ("%s put back to %s (left over)"):format(cvar, tostring(value)))
 				WriteCVar(cvar, value)
 			end
@@ -5252,7 +5295,7 @@ function ns.LetGoForLogout(yours)
 	end
 	for cvar, value in pairs(yours) do
 		local now = GetCVar(cvar)
-		if now ~= nil and not SameValue(now, value) and not FightStops(cvar) then
+		if now ~= nil and (ns.PAD_LAID[cvar] or not SameValue(now, value)) and not FightStops(cvar) then
 			ns.Guard(WriteCVar, cvar, value)
 			now = GetCVar(cvar)
 		end
