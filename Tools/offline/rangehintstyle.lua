@@ -143,12 +143,12 @@ end
 -- shape since 2026-12-05, the user: Shape and Line gone with Under you's Mark).
 Reset(true)
 local w, h = Draw()
-Check(shape.texture == "frostbolt-icon" and shape.desat == true and shape.shown,
-	"default: the spell's icon, greyed to take the color (" .. tostring(shape.texture) .. ")")
+Check(shape.texture == "frostbolt-icon" and shape.desat == false and shape.shown,
+	"default: the spell's icon, not greyed (" .. tostring(shape.texture) .. ")")
 Check(shape.rim and shape.rim.texture == nil, "default: no gold rim over the icon (" .. tostring(shape.rim and shape.rim.texture) .. ")")
 -- (36 px, 150%, since 2026-12-03: at 24 the two-layer art was lost, run q57bb.)
 Check(shape.size and shape.size[1] == 36, "default: 36 px (150%)")
-Check(Near(shape.color[1], 0.94) and Near(shape.color[2], 0.54) and Near(shape.color[3], 0.31), "default: the soft orange")
+Check(shape.color[1] == 1 and shape.color[2] == 1 and shape.color[3] == 1, "default: the icon in its own colors, as its picture")
 Check(not glow.shown, "default: no glow")
 Check(not text.shown, "default: no words, the icon alone (" .. tostring(text.text) .. ")")
 Check(ns.RangeHintLook.rangeHintText == "none", "default: Shows reads None")
@@ -158,7 +158,7 @@ Check(w == 36 and h == 36, ("default: the frame fits the chevron alone (%s x %s)
 Reset()
 w, h = Draw()
 Check(text.text == "Frostbolt" and text.shown, "Spell name: the spell's name")
-Check(Near(text.textColor[1], 0.95) and Near(text.textColor[2], 0.72), "default: the words in soft peach")
+Check(Near(text.textColor[2], 0.89) and Near(text.textColor[3], 0.4), "default: the words in a light gold")
 Check(text.shadow and text.shadow[1] == 1 and text.shadow[2] == -1, "default: a shadow under the words")
 Check(text.font and text.font[3] == "", "default: no outline")
 local TH = math.ceil(p.text:GetStringHeight() or 0) -- (the stand-in's text height)
@@ -186,8 +186,11 @@ Check(not shape.shown and not shape.rim.shown and text.shown, "Mark off: just th
 Reset()
 Draw()
 Check(shape.rim.texture == nil, "Spell icon: no gold rim over it (" .. tostring(shape.rim.texture) .. ")")
+Set("rangeHintIconTint", true)
+Check(shape.desat == true and Near(shape.color[1], 1) and Near(shape.color[2], 0.82) and Near(shape.color[3], 0),
+	"Spell icon tinted: greyed, in the Look picker's gold")
 Set("rangeHintIconTint", false)
-Check(shape.desat == false and shape.color[1] == 1, "Spell icon untinted: its own colors")
+Check(shape.desat == false and shape.color[2] == 1, "Spell icon untinted: its own colors")
 Set("rangeHintIconRound", true)
 Check(shape.masked == true, "Round icon: cut round")
 Set("rangeHintIconRound", false)
@@ -198,7 +201,8 @@ Set("rangeHintScale", 2)
 Check(shape.size[1] == 48, "Size 200%: 48 px")
 Reset()
 
--- Colors.
+-- Colors (on the icon while it's tinted).
+Set("rangeHintIconTint", true)
 Set("rangeHintColorBy", "class")
 Check(Near(shape.color[1], 0.25) and Near(shape.color[3], 0.92), "Color by class: the mage's")
 Set("rangeHintColorBy", "school")
@@ -241,7 +245,7 @@ Check(text.shadow[1] == 0, "Shadow: none")
 Set("rangeHintTextSize", 2)
 Check(text.font[2] == 24, "Size 200%: the words twice as big")
 Set("rangeHintTextColor", "mark")
-Check(Near(text.textColor[1], 0.94), "Words in the mark's color")
+Check(Near(text.textColor[2], 0.82) and Near(text.textColor[3], 0), "Words in the mark's color")
 Set("rangeHintTextColor", "white")
 Check(text.textColor[1] == 1 and text.textColor[3] == 1, "Words in white")
 Reset()
@@ -270,7 +274,7 @@ Set("rangeHintBack", "panel")
 Check(backs[1].shown and not backs[2].shown and edges[1].shown and edges[1].color[1] == 0, "Panel with a thin dark line")
 Check(backs[1].rim.texture == nil and not backs[2].rim.shown, "Panel: no pill edge left behind")
 Set("rangeHintBorder", "mark")
-Check(Near(edges[1].color[1], 0.94), "a line in the mark's color")
+Check(Near(edges[1].color[1], 1) and Near(edges[1].color[2], 0.82), "a line in the mark's color")
 Reset()
 
 -- Page off: the first look. A part's Enable off: that part OFF, not its
@@ -426,9 +430,9 @@ Check(not text.shown, "Text switched off while it's up: the words go within 0.3 
 PartOff(2, false)
 -- (The spell icon's tint, not the mark's shape: the mark shows only as the
 -- spell icon since 2026-12-05.)
-db.rangeHintIconTint = false
+db.rangeHintIconTint = true
 Run(0.3)
-Check(shape.texture == "frostbolt-icon" and shape.desat == false, "the icon's tint changed while it's up: drawn within 0.3 s")
+Check(shape.texture == "frostbolt-icon" and shape.desat == true, "the icon's tint changed while it's up: drawn within 0.3 s")
 db.rangeHintIconTint = nil
 db.rangeHintShape = "chevron"
 answer = true; Run(1)

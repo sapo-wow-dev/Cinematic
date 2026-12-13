@@ -3183,7 +3183,7 @@ ns.TestKit.Define({
 			RL.Test(true)
 			r:Sleep(1.2)
 			-- (Three values: an and/or would keep only the first, lua-multireturn-traps.)
-			local mr, mg, mb = 0.94, 0.54, 0.31
+			local mr, mg, mb = 1, 0.82, 0
 			if ns.RangeHintMarkColor then mr, mg, mb = ns.RangeHintMarkColor() end
 			local qr, qg, qb = RL.frames.pips[1]:GetVertexColor()
 			r:Verdict(math.abs((qr or 0) - mr) < 0.02 and math.abs((qb or 0) - mb) < 0.02,
@@ -5586,7 +5586,7 @@ ns.TestKit.Define({
 			local rise, spacing = Style("Trail", "Rise") or 30, Style("Trail", "Spacing") or 18
 			r:Log(("Trail: Size %s, Spacing %s, Most %s, Rise %s"):format(tostring(Style("Trail", "Size")),
 				tostring(spacing), tostring(Style("Trail", "Most")), tostring(rise)))
-			local color = { 0.94, 0.54, 0.31 }
+			local color = { 1, 0.82, 0 }
 			-- Ours: your pick first, then the others, each by its Test walk
 			-- (1 s in: 3 steps out).
 			local saved = ns.db.rangeLookYou or ns.DEFAULTS.rangeLookYou

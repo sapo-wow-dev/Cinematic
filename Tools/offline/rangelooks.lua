@@ -473,9 +473,9 @@ do
 	Check(plays.march1 and plays.march2 and plays.march4, "March: the wave plays on every arrow, all started together")
 	Pick("rangeLookMarchArt", "cursor")
 	Pick("rangeLookMarchTint", true)
-	Check(m[1]._tex == 1000 + #"gamepad-largecursor-white" and m[1]._l == 0.3 and m[1]._r == 0.5 and m[1]._vc[1] ~= 1,
+	Check(m[1]._tex == 1000 + #"gamepad-largecursor-white" and m[1]._l == 0.3 and m[1]._r == 0.5 and m[1]._vc[2] ~= 1,
 		("March cursor, tinted: the white cursor, turned to point up (coords %s %s), tinted (%s)"):format(
-		tostring(m[1]._l), tostring(m[1]._r), tostring(m[1]._vc[1])))
+		tostring(m[1]._l), tostring(m[1]._r), tostring(m[1]._vc[2])))
 	Pick("rangeLookMarchTint", nil)
 	Pick("rangeLookMarchArt", nil)
 	Pick("rangeLookYou", "halo")

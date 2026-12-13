@@ -6826,6 +6826,78 @@ STEPS[#STEPS + 1] = function()
 	ns.db.rangeClickInBlueV1 = true
 end
 
+-- Range Vision's color starts as the gold of its Look picker's pictures since
+-- 2026-12-13 (the user: "look like the gold color in the preview"), a soft
+-- orange before: the mark's, its words' and each look's own. As Click's green
+-- above: the exact old default is cleared and the new one fills it; a color
+-- picked stays, and so does a look's own color that's switched on. In the
+-- settings and the saved profile copies. Once (no player has had the orange:
+-- Range Vision isn't in a release yet).
+-- (db: the saved settings; Tools/offline/rangeplaces.lua hands in pretend ones.)
+function ns.RangeMarkGold(db)
+	local function Clear(store, id, r, g, b)
+		local function Was(part, old)
+			local value = store[id .. part]
+			return type(value) == "number" and math.abs(value - old) < 0.001
+		end
+		if Was("R", r) and Was("G", g) and Was("B", b) then
+			store[id .. "R"], store[id .. "G"], store[id .. "B"] = nil, nil, nil
+		end
+	end
+	local function Move(store)
+		if type(store) ~= "table" then return end
+		Clear(store, "rangeHint", 0.94, 0.54, 0.31)
+		Clear(store, "rangeHintText", 0.95, 0.72, 0.56)
+		for _, look in ipairs({ "Trail", "Reticle", "RippleYou", "March", "Halo", "Brackets", "Arrows", "Beacon",
+			"Click", "ClickRing" }) do
+			local id = "rangeLook" .. look
+			if store[id .. "Own"] ~= true then Clear(store, id, 0.94, 0.54, 0.31) end
+		end
+	end
+	Move(db)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for _, saved in pairs(type(list) == "table" and list or {}) do
+			Move(saved)
+			if type(saved) == "table" then Move(saved.settings) end
+		end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.rangeMarkGoldV1 then return end
+	if not ns.newInstall then
+		if not ns.ModuleLoaded("visions") then return end -- (as the trail's above)
+		ns.RangeMarkGold(ns.db)
+	end
+	ns.db.rangeMarkGoldV1 = true
+end
+
+-- The Spell icon keeps its own colors since 2026-12-13 (the user: as its
+-- picture in the Look picker), grayed and tinted before. The old default, on,
+-- sits in the saved settings: cleared, the new one fills it. (Dev only so far:
+-- an on picked on purpose can't be told apart, and no player has one.) In the
+-- settings and the saved profile copies. Once.
+-- (db: the saved settings; Tools/offline/rangeplaces.lua hands in pretend ones.)
+function ns.RangeIconOwnColors(db)
+	local function Move(store)
+		if type(store) == "table" and store.rangeHintIconTint == true then store.rangeHintIconTint = nil end
+	end
+	Move(db)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for _, saved in pairs(type(list) == "table" and list or {}) do
+			Move(saved)
+			if type(saved) == "table" then Move(saved.settings) end
+		end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.rangeIconOwnColorsV1 then return end
+	if not ns.newInstall then
+		if not ns.ModuleLoaded("visions") then return end -- (as the trail's above)
+		ns.RangeIconOwnColors(ns.db)
+	end
+	ns.db.rangeIconOwnColorsV1 = true
+end
+
 -- Range Hint Style's Shape and Line gone (2026-12-05, the user: the mark is
 -- the spell's icon now, Under you's Mark gone): a Shape of None ("Just the
 -- words") switches the Mark part off, so it stays words only; both keys

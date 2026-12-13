@@ -114,6 +114,37 @@ do
 	Check(next(click.profiles.A.settings) == nil and next(click.profileResetPoints.A.settings) == nil,
 		"the green cleared in a saved profile and a reset point too")
 	Check(click.profiles.B.rangeLookClickInR == 1 and click.profiles.B.rangeLookClickInB == 0.47, "a picked line color in a profile: stays")
+	-- The Spell icon's tint, on before (ns.RangeIconOwnColors, 2026-12-13).
+	local tint = { rangeHintIconTint = true, profiles = { A = { settings = { rangeHintIconTint = true } },
+		B = { settings = { rangeHintIconTint = false } } }, profileResetPoints = { A = { settings = { rangeHintIconTint = true } } } }
+	ns.RangeIconOwnColors(tint)
+	Check(tint.rangeHintIconTint == nil and next(tint.profiles.A.settings) == nil and next(tint.profileResetPoints.A.settings) == nil
+		and ns.DEFAULTS.rangeHintIconTint == false, "the saved tint cleared, in a saved profile and a reset point too: it starts off")
+	Check(tint.profiles.B.settings.rangeHintIconTint == false, "a tint already off: stays")
+	-- The orange to the Look picker's gold (ns.RangeMarkGold, 2026-12-13).
+	local function RGB(store, id, r, g, b) store[id .. "R"], store[id .. "G"], store[id .. "B"] = r, g, b; return store end
+	local gold = RGB(RGB(RGB({}, "rangeHint", 0.94, 0.54, 0.31), "rangeHintText", 0.95, 0.72, 0.56), "rangeLookReticle", 0.94, 0.54, 0.31)
+	gold.rangeLookTrailOwn = true
+	RGB(gold, "rangeLookTrail", 0.94, 0.54, 0.31)
+	gold.profiles = { A = { settings = RGB({}, "rangeHint", 0.94, 0.54, 0.31) }, B = { settings = RGB({}, "rangeHint", 0.94, 0.2, 0.31) } }
+	gold.profileResetPoints = { A = { settings = RGB({}, "rangeLookHalo", 0.94, 0.54, 0.31) } }
+	ns.RangeMarkGold(gold)
+	Check(gold.rangeHintR == nil and gold.rangeHintG == nil and gold.rangeHintB == nil and gold.rangeHintTextR == nil
+		and gold.rangeLookReticleR == nil, "the saved orange cleared: the mark, its words and a look start gold")
+	Check(gold.rangeLookTrailR == 0.94 and gold.rangeLookTrailG == 0.54, "a look's own color, switched on: stays")
+	Check(next(gold.profiles.A.settings) == nil and next(gold.profileResetPoints.A.settings) == nil,
+		"the orange cleared in a saved profile and a reset point too")
+	Check(gold.profiles.B.settings.rangeHintR == 0.94 and gold.profiles.B.settings.rangeHintG == 0.2, "a picked mark color: stays whole")
+	-- (Every look that takes the mark's color is in the migration, and starts as the mark.)
+	for id, def in pairs(ns.RANGE_LOOK_STYLE) do
+		if def[1] == nil then
+			local key = "rangeLook" .. id
+			local one = RGB({}, key, 0.94, 0.54, 0.31)
+			ns.RangeMarkGold(one)
+			Check(next(one) == nil, id .. ": its saved orange cleared")
+			Check(ns.DEFAULTS[key .. "R"] == 1 and ns.DEFAULTS[key .. "G"] == 0.82 and ns.DEFAULTS[key .. "B"] == 0, id .. ": starts gold")
+		end
+	end
 	for _, id in ipairs({ LINE, RING }) do
 		local r, g, b = ns.DEFAULTS[id .. "InR"], ns.DEFAULTS[id .. "InG"], ns.DEFAULTS[id .. "InB"]
 		Check(b > g and g > r, ("%s's In range color starts blue (%s, %s, %s)"):format(id, tostring(r), tostring(g), tostring(b)))

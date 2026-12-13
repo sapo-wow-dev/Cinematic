@@ -181,7 +181,7 @@ local CHECK_EVERY = 0.1 -- seconds between range checks
 -- ---------------------------------------------------------------------------
 -- The look (Style hub > Range Hint Style, Style/RangeHintStyle.lua; its page
 -- switch rangeHintStyle, its folder tabs each a container). Defaults here, so
--- the mark draws with Style left out: the first look, a soft orange chevron,
+-- the mark draws with Style left out: the first look, a gold chevron,
 -- no words, fading in and out in 0.35 s.
 -- (Tools/range-hint-style-plan.md, built 2026-11-25. The spell's name under
 -- it by default till 2026-12-03, the user: "make the default chevron not have
@@ -195,10 +195,14 @@ DEFAULTS.rangeHintStyle = true
 -- screen, run q57bb; the user 2026-12-03: "Yes, do both".)
 DEFAULTS.rangeHintScale = 1.5
 DEFAULTS.rangeHintColorBy = "custom" -- custom, theme, class, school
-DEFAULTS.rangeHintR, DEFAULTS.rangeHintG, DEFAULTS.rangeHintB = 0.94, 0.54, 0.31
+-- (The Look picker's gold since 2026-12-13, the user: "look like the gold color
+-- in the preview"; a soft orange before. Migrations.lua's ns.RangeMarkGold.)
+DEFAULTS.rangeHintR, DEFAULTS.rangeHintG, DEFAULTS.rangeHintB = 1, 0.82, 0
 DEFAULTS.rangeHintAlpha = 1 -- its opacity once faded in
 DEFAULTS.rangeHintGlow = 0 -- a soft halo behind it, 0 (none) to 1
-DEFAULTS.rangeHintIconTint = true -- the spell's icon grey, in the mark's color
+-- (Off since 2026-12-13, the user: as its picture in the Look picker. On before:
+-- Migrations.lua's ns.RangeIconOwnColors.)
+DEFAULTS.rangeHintIconTint = false -- on: the spell's icon grey, in the mark's color
 DEFAULTS.rangeHintIconRound = false
 -- Text (tab 2)
 DEFAULTS.rangeHintText = "none" -- spell, words ("Out of range"), farclose (Too far / Too close), spellrange, none
@@ -207,7 +211,7 @@ DEFAULTS.rangeHintGap = 0
 DEFAULTS.rangeHintFont = "game" -- the game's, "general" (General's), or a font of the Style pages'
 DEFAULTS.rangeHintTextSize = 1
 DEFAULTS.rangeHintTextColor = "custom" -- custom, mark (the mark's color), white
-DEFAULTS.rangeHintTextR, DEFAULTS.rangeHintTextG, DEFAULTS.rangeHintTextB = 0.95, 0.72, 0.56
+DEFAULTS.rangeHintTextR, DEFAULTS.rangeHintTextG, DEFAULTS.rangeHintTextB = 1, 0.89, 0.4
 DEFAULTS.rangeHintOutline = 0 -- 0 none, 1 thin, 2 thick
 DEFAULTS.rangeHintShadow = "on" -- on, none
 DEFAULTS.rangeHintCase = "asis" -- asis, upper, lower

@@ -223,7 +223,7 @@ end
 local function Color()
 	local st = ns.RangeHint and ns.RangeHint.Live and ns.RangeHint.Live() -- (no copy: no garbage)
 	if ns.RangeHintMarkColor then return ns.RangeHintMarkColor(st and st.spell) end
-	return 0.94, 0.54, 0.31
+	return DEFAULTS.rangeHintR, DEFAULTS.rangeHintG, DEFAULTS.rangeHintB
 end
 
 -- Where the looks show: as Range Vision's own mark does (its Show in row,
@@ -324,7 +324,7 @@ local STYLE = {
 	-- (Portrait ring: a thin ring just inside the portrait's edge. Its attacks'
 	-- ranges differ: filled from the top, more of it the closer you are. Else a
 	-- faint ring. It closes with a glint (Glint) as you come in, then goes. A
-	-- blue of its own: the mark's orange was lost against the gold frame.)
+	-- blue of its own: the mark's color was lost against the gold frame.)
 	-- (Anim: how it moves while it's up, "still" or one of YouArt.RingMotion's,
 	-- 2026-12-12, the user: "looks bad just static"; Speed: 1 as made.)
 	FrameRing = { { 0.43, 0.78, 1 }, { Line = "normal", Glint = true, Anim = "sweep", Speed = 1 } },
@@ -351,7 +351,7 @@ for id, def in pairs(STYLE) do
 	local p = "rangeLook" .. id
 	if def[1] ~= false then -- (the camera's two have no color or opacity)
 		DEFAULTS[p .. "Own"] = def[1] ~= nil
-		local c = def[1] or { 0.94, 0.54, 0.31 }
+		local c = def[1] or { DEFAULTS.rangeHintR, DEFAULTS.rangeHintG, DEFAULTS.rangeHintB }
 		DEFAULTS[p .. "R"], DEFAULTS[p .. "G"], DEFAULTS[p .. "B"] = c[1], c[2], c[3]
 		DEFAULTS[p .. "Alpha"] = 1
 	end
@@ -3724,7 +3724,8 @@ end
 -- ---------------------------------------------------------------------------
 -- (A function of its own, run once: the module's is at Lua's 200 locals.)
 (function()
-local GOLD = { 1, 0.82, 0 }
+-- (The mark's default color, so a look starts as its picture.)
+local GOLD = { DEFAULTS.rangeHintR, DEFAULTS.rangeHintG, DEFAULTS.rangeHintB }
 local SIGNS = { { -1, 1 }, { 1, 1 }, { -1, -1 }, { 1, -1 } } -- (corners: across, up)
 -- The scene's next texture, ours (two layers: a core and its rim) or the
 -- game's (plain), each kind its own kept list.
