@@ -712,6 +712,20 @@ local function Skin(bar)
 	return skin
 end
 
+-- (Off: the fine work is the bar's own, not the skin's, so hiding the skin
+-- alone left it on the bar till a /reload. Fix card
+-- Tools/audits/2026-12-12-style-off-leftovers.md.)
+local function UndressSkin(skin)
+	ns.DressBarShape(skin:GetParent(), skin.back, true)
+	skin.shine:Hide()
+	skin.shade:Hide()
+	skin.grit:Hide()
+	skin.sheen:Hide()
+	skin.depth:Hide()
+	DressCell(skin.cell, false)
+	skin:Hide()
+end
+
 local BAR_GAP = 2 -- (the frame's metal: between a bar and the one above it, and round them)
 local function DressSkin(skin, view, under)
 	local kind, size, r, g, b = ns.StyleBorder(view, "ufBorder")
@@ -861,14 +875,10 @@ local function DressBar(bar, view, r, g, b, tint, under, fade)
 		if fill and c then pcall(fill.SetVertexColor, fill, c[1], c[2], c[3], 1) end
 		if not saved.colored and not saved.ours and fill and fill.SetDesaturated then fill:SetDesaturated(false) end
 	end
-	if view and view.ufBorder ~= "game" or skins[bar] then
-		local skin = Skin(bar)
-		if view then
-			DressSkin(skin, view, under)
-		else
-			ns.DressBarShape(bar, skin.back, true)
-			skin:Hide()
-		end
+	if view and view.ufBorder ~= "game" then
+		DressSkin(Skin(bar), view, under)
+	elseif skins[bar] then
+		UndressSkin(skins[bar])
 	end
 	dressing = false
 end
@@ -889,8 +899,7 @@ function ns.DressCastSkin(bar, id)
 		DressSkin(skin, view)
 		skin:Show()
 	elseif skins[bar] then
-		ns.DressBarShape(bar, skins[bar].back, true)
-		skins[bar]:Hide()
+		UndressSkin(skins[bar])
 	end
 end
 

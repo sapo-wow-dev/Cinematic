@@ -235,6 +235,15 @@ local function MakeSkin(bar)
 	return skin
 end
 ns.MakePersonalSkin = MakeSkin
+-- (Off: its light and fade are the bar's own, not the skin's, so hiding the
+-- skin alone left them, and the fill cut to the theme's shape, till a
+-- /reload. Fix card Tools/audits/2026-12-12-style-off-leftovers.md.)
+local function UndressSkin(skin)
+	ns.DressBarShape(skin:GetParent(), skin.back, true)
+	skin.sheen:Hide()
+	skin.depth:Hide()
+	skin:Hide()
+end
 
 local function DressSkin(skin, look)
 	local kind, size, r, g, b = ns.StyleBorder(look, "prdBorder")
@@ -519,7 +528,7 @@ local function DressBar(bar, holder, look, heightKey, color)
 		skins[bar] = skin
 	end
 	if skin then
-		if look then DressSkin(skin, look) else skin:Hide() end
+		if ours then DressSkin(skin, look) else UndressSkin(skin) end
 	end
 	dressing = false
 end

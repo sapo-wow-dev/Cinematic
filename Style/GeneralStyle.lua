@@ -45,7 +45,7 @@ local KIND_NAMES = { texture = "Texture", font = "Font", outline = "Outline", sh
 
 -- Every page's look again (General's settings changing).
 local REFRESH_NAMES = { "personal", "tooltip", "bubble", "quest talk", "quest item", "roll", "plate cast", "unit",
-	"raid", "target arrows", "plate name", "action bar", "minimap", "quest tracker", "recolor", "plate health" }
+	"raid", "target arrows", "plate name", "action bar", "minimap", "quest tracker", "recolor", "plate health", "combat text" }
 local function RefreshAll()
 	-- (Each page's time, in the log when the whole takes long: a theme pick's hitch.)
 	local times, total = {}, debugprofilestop()
@@ -54,7 +54,8 @@ local function RefreshAll()
 		ns.RefreshRollStyle or false, ns.RefreshPlateCastStyle or false, ns.RefreshUnitStyle or false,
 		ns.RefreshRaidStyle or false, ns.RefreshTargetArrows or false, ns.RefreshPlateNameStyle or false,
 		ns.RefreshActionBarStyle or false, ns.RefreshMinimapStyle or false, ns.RefreshQuestTrackerStyle or false,
-		ns.RefreshInterfaceRecolor or false, ns.RefreshPlateHealthStyle or false }) do
+		ns.RefreshInterfaceRecolor or false, ns.RefreshPlateHealthStyle or false,
+		ns.RefreshCombatTextStyle or false }) do
 		if refresh then
 			local started = debugprofilestop()
 			-- (Kept going past a page's error, but said: a page that fails here just

@@ -79,7 +79,10 @@ end
 -- Quest names: the game's yellow (or its highlight, on the mouse) turned to the
 -- theme's accent, as bright as the game's was. Other colors (a failed quest's
 -- red...) left as they are.
+-- titles: each one's own color, for putting it back: a quest name's yellow,
+-- or a section header's gold.
 local titles = {}
+local NAME_COLOR, HEADER_COLOR = { 0.75, 0.61, 0 }, { 1, 0.82, 0 }
 local accent -- (the color now, or nil: the game's)
 local function Luma(r, g, b) return 0.3 * r + 0.59 * g + 0.11 * b end
 local GAME_YELLOW = Luma(0.75, 0.61, 0) -- (the tracker's quest names; on the mouse 1, 0.82, 0)
@@ -149,9 +152,9 @@ local function Rewrite(text)
 	end
 	Accent(text)
 end
-local function MarkTitle(text)
+local function MarkTitle(text, color)
 	if titles[text] then return end
-	titles[text] = true
+	titles[text] = color
 	if not hooked[text] then
 		hooked[text] = true
 		hooksecurefunc(text, "SetTextColor", Recolor)
@@ -393,13 +396,13 @@ local function Visit(frame)
 	local title = frame.HeaderText
 	if type(title) == "table" and title.GetObjectType and title:GetObjectType() == "FontString" then
 		found.titles = found.titles + 1
-		if accent then MarkTitle(title) end
+		if accent then MarkTitle(title, NAME_COLOR) end
 		Rewrite(title)
 	end
 	-- (A header's words: the game's gold too.)
 	if art and accent and type(frame.Text) == "table" and frame.Text.GetObjectType
 		and frame.Text:GetObjectType() == "FontString" then
-		MarkTitle(frame.Text)
+		MarkTitle(frame.Text, HEADER_COLOR)
 		Accent(frame.Text)
 	end
 	pcall(WordsOf, frame, art and frame.Text)
@@ -425,13 +428,16 @@ local function Restyle()
 	wipe(seenWalk)
 	-- (Off: the names' color back to the game's on its next update; set it now too.)
 	if not accent then
-		for text in pairs(titles) do
+		for text, own in pairs(titles) do
 			if originals[text] then
 				busy = true
 				text:SetText(originals[text])
 				busy = false
 			end
-			if text.GetText and text:GetText() then text:SetTextColor(0.75, 0.61, 0) end
+			if text.GetText and text:GetText() then
+				text:SetTextColor(own[1], own[2], own[3])
+				if text.SetVertexColor then text:SetVertexColor(own[1], own[2], own[3]) end -- (both, as it was put on)
+			end
 		end
 		wipe(titles)
 		wipe(originals)
