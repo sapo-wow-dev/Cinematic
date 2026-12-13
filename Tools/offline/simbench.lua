@@ -182,8 +182,18 @@ for _, client in ipairs({ "forever", "retail" }) do
 			{ 1, "s", "player", "speed", 0 },
 		} }, { settle = 0.1 })
 		local keeper = poolBench.ns.platesKeeper
+		-- (Let go at the keeper's first look: a unit frame with no unit is no
+		-- plate's, Effects.lua's plateKeeper.Check, 2026-12-03. Before, it ran on them.)
+		local function Held(list)
+			local n = 0
+			for _, plate in pairs(list or {}) do
+				if plate.UnitFrame and plate.UnitFrame.cinematicAlpha then n = n + 1 end
+			end
+			return n
+		end
 		Check("the game's faded released plates: as many hidden plates faded on the bench (a 1 isn't faded), "
-			.. "the plate keeper running on them", poolBench.fadedPool == 2 and keeper and keeper:IsShown()
+			.. "the plate keeper letting them go and asleep", poolBench.fadedPool == 2 and keeper and not keeper:IsShown()
+			and Held(poolBench.fadedPoolPlates) == 0
 			and #(poolBench.count.errors and (function() local n = {} for k in pairs(poolBench.count.errors) do
 				if tostring(k):find("faded pool", 1, true) then n[#n + 1] = k end end return n end)() or {}) == 0,
 			tostring(poolBench.fadedPool))
@@ -209,9 +219,10 @@ for _, client in ipairs({ "forever", "retail" }) do
 		local left = reuseBench.fadedPoolPlates or {}
 		local reuseKeeper = reuseBench.ns.platesKeeper
 		Check("a plate up takes the faded frame the recording says (the 2nd); another plate up a new one, the "
-			.. "1st still held faded with the keeper on it", frame2 ~= nil and reuseBench.plates.nameplate1 == frame2
+			.. "1st let go, the keeper asleep", frame2 ~= nil and reuseBench.plates.nameplate1 == frame2
 			and left[2] == nil and left[1] ~= nil and reuseBench.plates.nameplate2 ~= nil
-			and reuseBench.plates.nameplate2 ~= left[1] and reuseKeeper and reuseKeeper:IsShown(),
+			and reuseBench.plates.nameplate2 ~= left[1] and Held(left) == 0 and reuseKeeper
+			and not reuseKeeper:IsShown(),
 			("nameplate1 took it %s, 1st held %s"):format(tostring(frame2 ~= nil and reuseBench.plates.nameplate1 == frame2),
 			tostring(left[1] ~= nil)))
 		Check("a plate up at the recording's start: added after its start facts, up from the start; one added "
@@ -532,6 +543,20 @@ do
 	Check("Edit Mode reads closed (the stub's table read as open: nothing faded)",
 		bench.ns.EditModeActive and bench.ns.EditModeActive() == false)
 	Check("UIParent in the map: not its own parent", UIParent:GetParent() ~= UIParent)
+	-- (Both hooks set the first time a look of ours is on, since 2026-12-03: one picked, then put back.)
+	do
+		local db = bench.ns.db
+		local general, unit, raid = db.styleGeneral, db.ufStyle, db.rfStyle
+		local function Looks(on)
+			db.styleGeneral, db.ufStyle, db.rfStyle = on or general, on or unit, on or raid
+			db.ufTexture, db.rfTexture = on and "flat" or nil, on and "flat" or nil
+			bench.ns.BumpSettings()
+			bench.ns.RefreshUnitStyle()
+			bench.ns.RefreshRaidStyle()
+		end
+		Looks(true)
+		Looks(nil)
+	end
 	Check("the game's hooked globals are functions before Cinematic loads (its portrait hook set)",
 		-- (Made by the first bench in this run: globals stay for the later ones.)
 		type(rawget(_G, "UnitFramePortrait_Update")) == "function" and bench.gameFunctions ~= nil
@@ -758,9 +783,13 @@ do
 		and C_QuestLog.GetQuestsOnMap(1438)[1] == nil and C_Minimap.GetViewRadius() == 150
 		and C_Map.GetBestMapForUnit("target") == nil, world and ("%s,%s"):format(world.x, world.y))
 	do
+		-- (Nothing collected while it's measured: a collection in between read -14 KB.)
+		collectgarbage("collect")
+		collectgarbage("stop")
 		local before = collectgarbage("count")
 		local v = CreateVector2D(1, 2)
 		local made = collectgarbage("count") - before
+		collectgarbage("restart")
 		Check("a Vector2D made as the game's (its 16 methods copied in): about 2.5 KB", made > 1 and made < 4 and v.x == 1,
 			("%.2f KB"):format(made))
 	end
