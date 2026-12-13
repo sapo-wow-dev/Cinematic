@@ -3,7 +3,11 @@
 -- a fresh login with the same settings would (offline, Lua 5.1 via run.py):
 --   python -I Tools/offline/run.py Tools/offline/switchreload.lua <forever|retail> profiles [from [to]]
 --   python -I Tools/offline/run.py Tools/offline/switchreload.lua <forever|retail> settings <profile> [from-to] [words]
---   python -I Tools/offline/run.py Tools/offline/switchreload.lua <forever|retail> plant <profile> [from-to] [words]
+--   python -I Tools/offline/run.py Tools/offline/switchreload.lua <forever|retail> values <profile> [from-to] [words]
+--   python -I Tools/offline/run.py Tools/offline/switchreload.lua <forever|retail> plant|plantvalues <profile> [from-to] [words]
+-- settings: the checkboxes. values: the sliders, dropdowns, number boxes and round picks, two
+-- values each (a slider's and a box's lowest and highest; a list's Off, None or The game's, and
+-- the last other one), moved as a player does. Their items read "slider:key=high".
 -- <profile> can have a theme put on it, every Style page on: "Blank Slate+codex" (most Style
 -- settings show nothing at the game's look; Blank Slate hides nothing, so what they dress shows). [words]: in the setting's id or its page's name;
 -- several with a comma ("nameplate style,tint").
@@ -69,6 +73,22 @@ dofile = function(path)
 					if rawget(f, "_gamePath") then rawset(fill, "_texture", "the game's fill") end
 				end
 				return fill
+			end
+			-- (A slider of ours moved: kept in its range, and its script told, as the game does.)
+			local setValue = M.SetValue
+			M.SetValue = function(f, value, ...)
+				if rawget(f, "_kind") ~= "Slider" or type(value) ~= "number" then return setValue(f, value, ...) end
+				local range = rawget(f, "_range")
+				if range then value = math.max(range[1], math.min(range[2], value)) end
+				if rawget(f, "_slid") == value then return end
+				rawset(f, "_slid", value)
+				local told = f:GetScript("OnValueChanged")
+				if told then told(f, value, true) end
+			end
+			local getValue = M.GetValue
+			M.GetValue = function(f, ...)
+				if rawget(f, "_kind") == "Slider" then return rawget(f, "_slid") or 0 end
+				return getValue(f, ...)
 			end
 			M.GetStatusBarTexture = function(f)
 				if rawget(f, "_kind") == "StatusBar" and rawget(f, "_gamePath") then return Fill(f) end
@@ -369,6 +389,11 @@ local function Look(bench)
 		end
 	end
 	if bench.ns.db then Settings("", bench.ns.db, 0) end
+	-- (None of its own reads as its default, which the next login writes in: the same. Name Style's
+	-- opacity put back on 100% read as a setting lost, 2026-12-12.)
+	for k, v in pairs(bench.ns.db and bench.ns.DEFAULTS or {}) do
+		if bench.ns.db[k] == nil and type(v) ~= "table" then Put("setting " .. tostring(k), Text(v)) end
+	end
 	for text in pairs(bench.count.errors) do Put("error " .. text, "yes") end
 	for text in pairs(bench.count.stops) do Put("stopped " .. text, "yes") end
 	return look
@@ -542,33 +567,276 @@ if mode == "profiles" then
 		end
 	end
 	print(("done: %d differences"):format(found))
-elseif mode == "settings" or mode == "plant" then
+elseif mode == "settings" or mode == "values" or mode == "plant" or mode == "plantvalues" then
 	-- The settings' controls, as the sweep finds them (Dev/Sweep.lua Collect); each
 	-- changed as a click would, a batch at a time: argB "1-60" does those only.
 	local profile = argA or "Cinema"
+	local values = mode == "values" or mode == "plantvalues"
+	local function Fire(f, script, ...)
+		local fn = f:GetScript(script)
+		if fn then fn(f, ...) end
+	end
+	local function Show(v)
+		if type(v) == "table" then return "table" end
+		return tostring(v)
+	end
+	-- (Of the values there are, the two to try: one that reads as off or the
+	-- game's own, where a look lets go, and the last other one.)
+	local OFF = { game = true, none = true, off = true, never = true, ["false"] = true, ["0"] = true, [""] = true }
+	local function Two(list, now)
+		local off, last
+		for _, v in ipairs(list) do
+			if v ~= now then
+				if off == nil and OFF[Show(v):lower()] then off = v end
+				last = v
+			end
+		end
+		if off == last then
+			last = nil
+			for _, v in ipairs(list) do if v ~= now and v ~= off then last = v end end
+		end
+		return { off, last }
+	end
+	-- A control's kind: how it's read, the values to try ({ name, value }), and how one is picked.
+	local KINDS = {
+		check = { read = function(c) return c.frame:GetChecked() and true or false end },
+		slider = {
+			read = function(c) return c.frame:GetValue() end,
+			tries = function(c)
+				local low, high = c.frame:GetMinMaxValues()
+				return { { "low", low }, { "high", high } }
+			end,
+			set = function(c, value) c.frame:SetValue(value) end,
+		},
+		box = {
+			read = function(c) return c.frame:GetText() end,
+			tries = function() return { { "low", -1 }, { "high", 1 } } end,
+			set = function(c, delta)
+				for _ = 1, 60 do -- (the wheel, till it stops at its end)
+					local was = c.frame:GetText()
+					Fire(c.frame, "OnMouseWheel", delta)
+					if c.frame:GetText() == was then break end
+				end
+			end,
+		},
+		dropdown = {
+			read = function(c) return c.frame.sweepGet() end,
+			tries = function(c)
+				local list, all = c.frame.sweepChoices, {}
+				if type(list) == "function" then list = list() end
+				for _, each in ipairs(list or {}) do if each.value ~= nil then all[#all + 1] = each.value end end
+				local two = Two(all, c.frame.sweepGet())
+				local out = {}
+				for n = 1, 2 do if two[n] ~= nil then out[#out + 1] = { Show(two[n]), two[n] } end end
+				return out
+			end,
+			set = function(c, value) c.frame.sweepPick(value) end,
+		},
+		radio = {
+			read = function(c)
+				for _, f in ipairs(c.frames) do f:Refresh() if f:GetChecked() then return f.sweepValue end end
+			end,
+			tries = function(c)
+				local all = {}
+				for _, f in ipairs(c.frames) do all[#all + 1] = f.sweepValue end
+				local two = Two(all, c.kind.read(c))
+				local out = {}
+				for n = 1, 2 do if two[n] ~= nil then out[#out + 1] = { Show(two[n]), two[n] } end end
+				return out
+			end,
+			set = function(c, value)
+				for _, f in ipairs(c.frames) do
+					if f.sweepValue == value then f:SetChecked(true) Fire(f, "OnClick", "LeftButton") return end
+				end
+			end,
+		},
+	}
+	-- (The Style pages' own rows (tiles, buttons, sliders, ticks, colors): no handle on them for
+	-- a test, so each is given one as its row is made: _sr = how it's read, its choices, a pick
+	-- as its click does. Without it the Border picks weren't on the list at all, 2026-12-12.)
+	KINDS.styled = {
+		read = function(c) return c.frame._sr.get() end,
+		tries = function(c)
+			local sr = c.frame._sr
+			if sr.tries then return sr.tries(sr.get()) end
+			local list, all = sr.list, {}
+			if type(list) == "function" then list = list() end
+			for _, each in ipairs(list or {}) do
+				if each.value ~= nil and not (each.enabled and not each.enabled()) then all[#all + 1] = each.value end
+			end
+			local two, out = Two(all, sr.get()), {}
+			for n = 1, 2 do if two[n] ~= nil then out[#out + 1] = { Show(two[n]), two[n] } end end
+			return out
+		end,
+		set = function(c, value) c.frame._sr.pick(value) end,
+	}
+	local function Handles(ns)
+		if ns.srStyleRows then return end
+		ns.srStyleRows = ns.StyleRows
+		ns.StyleRows = function(kit, content, stack, changed, ...)
+			local rows = ns.srStyleRows(kit, content, stack, changed, ...)
+			local function Give(f, kind, key, label, sr)
+				if type(f) ~= "table" then return f end
+				local own = type(key) == "string" and rows.K(key)
+				sr.kind, sr.label = kind, tostring(label)
+				sr.key = type(own) == "string" and own or nil
+				sr.part = type(key) == "string" and key or nil -- (a row's field of its own: told by its page)
+				sr.get = sr.get or function() return rows.Get(key) end
+				sr.pick = sr.pick or function(value)
+					rows.Put(key, value)
+					changed(value)
+					kit.Refresh()
+				end
+				rawset(f, "_sr", sr)
+				return f
+			end
+			local tiles, segments, slide, toggle = rows.Tiles, rows.Segments, rows.Slide, rows.Toggle
+			rows.Tiles = function(label, key, list, ...)
+				return Give(tiles(label, key, list, ...), "tiles", key, label, { list = list })
+			end
+			rows.Segments = function(label, key, list, ...)
+				local all = {}
+				for i, info in ipairs(list) do all[i] = { value = info[1] } end
+				return Give(segments(label, key, list, ...), "buttons", key, label, { list = all })
+			end
+			rows.Slide = function(key, label, low, high, step, fmt, scale, ...)
+				local by = scale or 1
+				return Give(slide(key, label, low, high, step, fmt, scale, ...), "slide", key, label,
+					{ tries = function() return { { "low", low / by }, { "high", high / by } } end })
+			end
+			rows.Toggle = function(key, label, ...)
+				return Give(toggle(key, label, ...), "tick", key, label,
+					{ tries = function(now) return { { now and "off" or "on", not now } } end })
+			end
+			local function Color(key, keys)
+				return { get = function() return Show(rows.Get(keys[1])) .. Show(rows.Get(keys[2])) .. Show(rows.Get(keys[3])) end,
+					tries = function() return { { "pink", { 1, 0.2, 0.6 } } } end,
+					pick = function(c)
+						for i = 1, 3 do rows.Put(keys[i], c[i]) end
+						if key then rows.Put(key, "custom") end
+						changed()
+						kit.Refresh()
+					end }
+			end
+			local swatch, chips = rows.Swatch, rows.Chips
+			rows.Swatch = function(after, key, keys, ...)
+				return Give(swatch(after, key, keys, ...), "color", keys[1], keys[1], Color(key, keys))
+			end
+			rows.Chips = function(label, keys, ...)
+				return Give(chips(label, keys, ...), "color", keys[1], label, Color(nil, keys))
+			end
+			return rows
+		end
+	end
+	local function KindOf(f)
+		if values and rawget(f, "_sr") then return "styled" end
+		if type(f.Refresh) ~= "function" or not f.GetObjectType then return nil end
+		local what = f:GetObjectType()
+		if not values then
+			return what == "CheckButton" and f:GetScript("OnClick") and f.sweepValue == nil and "check" or nil
+		end
+		if f.sweepPick then return "dropdown" end
+		if what == "CheckButton" then return f.sweepValue ~= nil and f:GetScript("OnClick") and "radio" or nil end
+		if what == "Slider" then return f:GetScript("OnValueChanged") and "slider" or nil end
+		if what == "EditBox" and f:GetScript("OnMouseWheel") then return "box" end
+	end
+	local unnamed
 	local function Controls(ns)
+		Handles(ns)
 		ns.MakeLazyPages("switch against reload")
 		if ns.MapTabContainers then ns.MapTabContainers() end
 		if ns.RefreshOptions then ns.RefreshOptions() end
 		local list, seen, had = {}, {}, {}
-		for _, page in ipairs(ns.SettingsPages()) do
+		unnamed = 0
+		local pages = {}
+		for _, page in ipairs(ns.SettingsPages()) do pages[#pages + 1] = { page.canvas, tostring(page.name or "Cinematic") } end
+		-- (A row's Look box is made as its button's first clicked: the first one a page, its other
+		-- rows' are the same code. Shut again after.)
+		if values then
+			for n = 1, #pages do
+				local made
+				local function Open(f, depth)
+					if made or depth > 40 then return end
+					if rawget(f, "opensLook") and f:GetScript("OnClick") then
+						local had_ = #(ns.LOOK_PANELS or {})
+						f:GetScript("OnClick")(f, "LeftButton")
+						made = #(ns.LOOK_PANELS or {}) > had_
+						for i = had_ + 1, #(ns.LOOK_PANELS or {}) do
+							ns.LOOK_PANELS[i].title = pages[n][2] .. " " .. tostring(ns.LOOK_PANELS[i].title)
+						end
+						f:GetScript("OnClick")(f, "LeftButton")
+					end
+					for _, child in ipairs({ f:GetChildren() }) do Open(child, depth + 1) end
+				end
+				Open(pages[n][1], 0)
+			end
+		end
+		-- (The boxes a Look button opens are no page's children.)
+		for _, look in ipairs(values and ns.LOOK_PANELS or {}) do pages[#pages + 1] = { look.pop, "Look " .. tostring(look.title) } end
+		for _, page in ipairs(pages) do
+			local name = page[2]
 			local function Walk(f, depth)
 				if depth > 40 or seen[f] then return end
 				seen[f] = true
-				if type(f.Refresh) == "function" and f.GetObjectType and f:GetObjectType() == "CheckButton" and f:GetScript("OnClick")
-					and f.sweepValue == nil then
-					local id = ns.SettingIdOf(f)
+				local kind = KindOf(f)
+				if kind then
+					local sr = kind == "styled" and rawget(f, "_sr")
+					local id
+					if sr then id = sr.key else id = ns.SettingIdOf(f) end
+					-- (One with no id of its own: its page and label, told apart by their order.)
+					if not id and values then
+						unnamed = unnamed + 1
+						id = (name .. "/" .. tostring(sr and (sr.part or sr.label) or f.searchLabel or "?")):gsub("[%s,=]+", "_")
+						local n = 1
+						while had[(sr and sr.kind or kind) .. ":" .. id .. (n > 1 and "#" .. n or "")] do n = n + 1 end
+						if n > 1 then id = id .. "#" .. n end
+					end
+					if id and values then id = (sr and sr.kind or kind) .. ":" .. id end
 					if id and not had[id] then
-						had[id] = true
-						list[#list + 1] = { id = id, frame = f, page = tostring(page.name or "Cinematic") }
+						had[id] = { id = id, frame = f, kind = KINDS[kind], page = name, frames = { f } }
+						list[#list + 1] = had[id]
+					elseif id and kind == "radio" then
+						had[id].frames[#had[id].frames + 1] = f
 					end
 				end
 				for _, child in ipairs({ f:GetChildren() }) do Walk(child, depth + 1) end
 			end
-			Walk(page.canvas, 0)
+			Walk(page[1], 0)
 		end
-		table.sort(list, function(a, b) return a.id < b.id end)
+		table.sort(list, function(x, y) return x.id < y.id end)
 		return list
+	end
+	local function Again(f) if type(rawget(f, "Refresh")) == "function" then f:Refresh() end end
+	-- (The items a control makes: a checkbox itself, the others one a value.)
+	local function Items(c)
+		if c.kind == KINDS.check then return { { c.id } } end
+		Again(c.frame)
+		local out = {}
+		for _, try in ipairs(c.kind.tries(c)) do out[#out + 1] = { c.id .. "=" .. try[1], try[2] } end
+		return out
+	end
+	-- The change itself, as a player makes it. Says what went wrong, and whether it took.
+	local function Change(bench, c, item)
+		local asked
+		local popup = bench.ns.ShowPopup
+		bench.ns.ShowPopup = function(which, ...)
+			asked = which
+			if popup then return popup(which, ...) end
+		end
+		Again(c.frame)
+		local was = c.kind.read(c)
+		local good, err
+		if c.kind == KINDS.check then
+			c.frame:SetChecked(not was)
+			good, err = pcall(c.frame:GetScript("OnClick"), c.frame, "LeftButton")
+			-- (A switch that asks first, Enable Style's "Turn it off?": answered yes.)
+			if good and asked == "CINEMATIC_NAMES_OFF" then good, err = pcall(StaticPopupDialogs[asked].OnAccept) end
+		else
+			good, err = pcall(c.kind.set, c, item[2])
+		end
+		bench.ns.ShowPopup = popup
+		Again(c.frame)
+		return good, err, c.kind.read(c) ~= was
 	end
 	local state = Base(profile)
 	local probe = Login(state)
@@ -580,9 +848,22 @@ elseif mode == "settings" or mode == "plant" then
 		for word in argC:lower():gmatch("[^,]+") do if text:find(word, 1, true) then return true end end
 		return false
 	end
+	-- (Every control's first value, then the seconds: never both in one batch.)
+	local second, counts = {}, {}
 	for _, c in ipairs(Controls(probe.ns)) do
-		if Wanted(c) then ids[#ids + 1], pages[#pages + 1] = c.id, c.page end
+		if Wanted(c) then
+			for n, item in ipairs(Items(c)) do
+				if n == 1 then ids[#ids + 1], pages[#pages + 1] = item[1], c.page
+				else second[#second + 1] = { item[1], c.page } end
+			end
+			local kind = values and c.id:match("^%a+") or "checkbox"
+			counts[kind] = (counts[kind] or 0) + 1
+		end
 	end
+	local firsts = #ids
+	for _, each in ipairs(second) do ids[#ids + 1], pages[#pages + 1] = each[1], each[2] end
+	for kind, n in pairs(counts) do print(("  %s: %d"):format(kind, n)) end
+	if values then print(("  (%d with no setting id, named by page and label)"):format(unnamed)) end
 	if argB == "list" then
 		for n, id in ipairs(ids) do print(("%d\t%s\t%s"):format(n, id, pages[n])) end
 		Forget(state)
@@ -592,7 +873,7 @@ elseif mode == "settings" or mode == "plant" then
 	collectgarbage("collect")
 	local from, to = (argB or ""):match("^(%d+)%-(%d+)$")
 	from, to = tonumber(from) or 1, math.min(tonumber(to) or #ids, #ids)
-	print(("%d checkboxes; doing %d to %d"):format(#ids, from, to))
+	print(("%d changes to try; doing %d to %d"):format(#ids, from, to))
 	local control = Case(state, function(bench) Controls(bench.ns) end)
 	Print(profile .. " (pages opened, nothing changed)", control, nil, 40)
 	-- (A batch clicked at once; what differs is narrowed to the one setting it
@@ -602,13 +883,6 @@ elseif mode == "settings" or mode == "plant" then
 		local want, left = {}, 0
 		for _, id in ipairs(list) do want[id] = true left = left + 1 end
 		local diffs, ok, note = Case(state, function(bench)
-			-- (A switch that asks first, Enable Style's "Turn it off?": answered yes.)
-			local asked
-			local popup = bench.ns.ShowPopup
-			bench.ns.ShowPopup = function(which, ...)
-				asked = which
-				if popup then return popup(which, ...) end
-			end
 			local controls = Controls(bench.ns)
 			-- (The settings window open while it's clicked and a moment after, as a player has it: kept
 			-- answers ask again only then, ns.SettingsGate. Closed, the vignette read as a bug, 2026-12-12.)
@@ -616,19 +890,14 @@ elseif mode == "settings" or mode == "plant" then
 			open.switchreload = true
 			Play(bench, 1)
 			for _, c in ipairs(controls) do
-				if want[c.id] then
-					c.frame:Refresh()
-					local was = c.frame:GetChecked() and true or false
-					c.frame:SetChecked(not was)
-					asked = nil
-					local good, err = pcall(c.frame:GetScript("OnClick"), c.frame, "LeftButton")
-					if good and asked == "CINEMATIC_NAMES_OFF" then
-						good, err = pcall(StaticPopupDialogs[asked].OnAccept)
+				for _, item in ipairs(Items(c)) do
+					local id = item[1]
+					if want[id] then
+						local good, err, took = Change(bench, c, item)
+						if not good then print("FAIL change " .. id .. ": " .. tostring(err)) end
+						-- (One that took reads back changed: one that didn't tests nothing, and is said.)
+						if good and took then taken[id] = true else untaken[id] = true end
 					end
-					if not good then print("FAIL click " .. c.id .. ": " .. tostring(err)) end
-					-- (A click that took reads back changed: one that didn't tests nothing, and is said.)
-					c.frame:Refresh()
-					if good and (c.frame:GetChecked() and true or false) == was then untaken[c.id] = true else taken[c.id] = true end
 				end
 			end
 			Play(bench, 2)
@@ -647,7 +916,7 @@ elseif mode == "settings" or mode == "plant" then
 	end
 	-- (The planted break: each setting written as its click would, with nothing
 	-- refreshed, the mistake this looks for. Found, or the check sees nothing.)
-	if mode == "plant" then
+	if mode == "plant" or mode == "plantvalues" then
 		local function Copy(v)
 			if type(v) ~= "table" then return v end
 			local out = {}
@@ -667,12 +936,8 @@ elseif mode == "settings" or mode == "plant" then
 			local list, before = Controls(bench.ns), {}
 			for k, v in pairs(bench.ns.db) do if k ~= "profiles" and k ~= "log" then before[k] = Copy(v) end end
 			for _, c in ipairs(list) do
-				if c.id == ids[n] then
-					c.frame:Refresh()
-					c.frame:SetChecked(not c.frame:GetChecked())
-					pcall(c.frame:GetScript("OnClick"), c.frame, "LeftButton")
-					local ask = StaticPopupDialogs.CINEMATIC_NAMES_OFF
-					if ask and c.frame:GetChecked() then pcall(ask.OnAccept) end
+				for _, item in ipairs(Items(c)) do
+					if item[1] == ids[n] then Change(bench, c, item) end
 				end
 			end
 			for k, v in pairs(bench.ns.db) do
@@ -704,14 +969,16 @@ elseif mode == "settings" or mode == "plant" then
 	local i = from
 	while i <= to do
 		local batch = {}
-		for k = i, math.min(i + BATCH - 1, to) do batch[#batch + 1] = ids[k] end
+		local stop = math.min(i + BATCH - 1, to)
+		if i <= firsts then stop = math.min(stop, firsts) end
+		for k = i, stop do batch[#batch + 1] = ids[k] end
 		for _ = 1, 12 do -- (so many finds a batch at most)
 			local diffs, again = Try(batch)
 			local key
 			for k in pairs(diffs) do if not key or k < key then key = k end end
 			if not key then
 				-- (Told under an earlier setting: said, or a second cause of the same looks clean.)
-				if again > 0 then print(("AGAIN %d-%d: %d differences told before, with what's left of these"):format(i, math.min(i + BATCH - 1, to), again)) end
+				if again > 0 then print(("AGAIN %d-%d: %d differences told before, with what's left of these"):format(i, stop, again)) end
 				break
 			end
 			local one, few = Narrow(batch, key)
@@ -724,16 +991,16 @@ elseif mode == "settings" or mode == "plant" then
 				for n = #batch, 1, -1 do if batch[n] == one then table.remove(batch, n) end end
 			end
 		end
-		print(("%d-%d done"):format(i, math.min(i + BATCH - 1, to)))
+		print(("%d-%d done"):format(i, stop))
 		io.stdout:flush()
-		i = i + BATCH
+		i = stop + 1
 	end
 	Forget(state)
 	local yes, no = 0, {}
 	for _ in pairs(taken) do yes = yes + 1 end
 	for id in pairs(untaken) do if not taken[id] then no[#no + 1] = id end end
 	table.sort(no)
-	print(("clicks: %d changed their setting, %d didn't: %s"):format(yes, #no, table.concat(no, " ")))
+	print(("changes: %d changed their setting, %d didn't: %s"):format(yes, #no, table.concat(no, " ")))
 	print(("done: %d differences"):format(found))
 else
 	print("usage: switchreload.lua <forever|retail> profiles|settings|plant ...")
