@@ -191,6 +191,18 @@ local STOOD_IN = {
 	["frame:IsIgnoringParentAlpha"] = "kept as set, false unset",
 }
 local NOT_KNOWN = {
+	-- (Frames looked up by name (the Follow HUD's and Cinematic layout's lists, 2026-12-13),
+	-- that the recordings' frame map lacks: never shown in them, or not on that client. The
+	-- game gives the frame or nil; which, per recording, isn't recorded.)
+	CastingBarFrame = "a frame the recording lacks", GamepadPlayerCastingBarFrame = "a frame the recording lacks",
+	LossOfControlFrame = "a frame the recording lacks", MainMenuBar = "a frame the recording lacks",
+	OverrideActionBar = "a frame the recording lacks", SpellActivationOverlayContainerFrame = "a frame the recording lacks",
+	SpellActivationOverlayFrame = "a frame the recording lacks", SwingTimerMainHandFrame = "a frame the recording lacks",
+	SwingTimerOffHandFrame = "a frame the recording lacks", SwingTimerRangedFrame = "a frame the recording lacks",
+	-- (Another addon's: nil without it, and none recorded with it.)
+	DUIQuestFrame = "DialogueUI's, not recorded", DaylightUIProcs = "DaylightUI's, not recorded",
+	FlareUI_ActionBar1 = "FlareUI's, not recorded", FlareUI_ActionBar2 = "FlareUI's, not recorded",
+	FlareUI_ActionBar3 = "FlareUI's, not recorded",
 	-- (A part the recording's frame map lacks: the old minutes recorded before
 	-- the plate template was, or a part this client's template hasn't. The
 	-- stub's IsForbidden is truthy: Checks.Reachable leaves the part alone.)

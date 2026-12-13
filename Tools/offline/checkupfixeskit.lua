@@ -56,7 +56,8 @@ local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", fun
 	if saved then dofile(saved) end
 end)
 C_EditMode = C_EditMode or {}
-C_EditMode.GetLayouts = C_EditMode.GetLayouts or function() return { layouts = {}, activeLayout = 1 } end
+-- (Set either way: the stand-in game's own stub gives a table for activeLayout, the game a number.)
+C_EditMode.GetLayouts = function() return { layouts = {}, activeLayout = 1 } end
 Screenshot = function() end
 -- (The game's settings: the kit's two for its shots, as run 1 in game had them.)
 local game = { screenshotFormat = "jpeg", screenshotQuality = "3" }

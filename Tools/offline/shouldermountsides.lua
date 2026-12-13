@@ -96,6 +96,7 @@ local function Offset() return tonumber(cvars.test_cameraOverShoulder) or 0 end
 local db = ns.db
 cvars.cameraFov, cvars.CameraKeepCharacterCentered = "90", "1"
 db.shoulderCamNoticed, db.cameraModes, db.shoulderCam = true, true, true
+db.shoulderCamFrames = true -- (the frames that follow you: off to start with since b8adafea)
 db.shoulderCamAlways, db.shoulderCamSide, db.shoulderCamSwapTime = true, "right", 1.5
 db.shoulderCamBackAfter, db.shoulderCamScales, db.shoulderCalibrations = 0, {}, {}
 ns.ApplyShoulderCam()

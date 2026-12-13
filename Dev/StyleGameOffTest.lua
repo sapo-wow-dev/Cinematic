@@ -8,8 +8,8 @@
 --   themes    Crimson Vanguard: its pages On, the minimap and nameplates too
 --             (a shot); The game's: the pages it reaches Off (a shot)
 --   welcome   Forever: the welcome window's Cinematic layout clicked on:
---             Nameplates and Unit Frames On, names (Name Style) untouched;
---             clicked off: what it turned on Off again (a shot each)
+--             Nameplates and Unit Frames left Off, names (Name Style) untouched;
+--             clicked off: the same (a shot each)
 -- Every setting put back after (the kit's undo). Into
 -- CinematicDB.styleGameOffTestLog. Dev copy only.
 local _, ns = ...
@@ -181,7 +181,7 @@ ns.TestKit.Define({
 			end
 			r:Shot("The game's: the frames as the game draws them", { behind = Frames() })
 		end },
-		{ key = "welcome", title = "the welcome window's Cinematic layout turns Nameplates and Unit Frames on, and off",
+		{ key = "welcome", title = "the welcome window's Cinematic layout leaves the Nameplates and Unit Frames pages off",
 			handsOff = true, seconds = 15, run = function(r)
 			local W = ns.WelcomeForever
 			if not W then return r:Skip("no welcome window switches on this client") end
@@ -222,13 +222,9 @@ ns.TestKit.Define({
 			r:Sleep(0.8)
 			r:Log(("Cinematic layout on: pages on: %s; marked %s"):format(OnList(),
 				type(ns.db.welcomeStyleOn) == "table" and "yes" or "no"))
-			if ns.isRetail then
-				-- (Retail: no Quick tab theme rows, the switch leaves the plates' look and their page.)
-				r:Verdict(not ns.StyleOn("handlePlateStyle"), "on (retail): Nameplates left Off, no plate theme here")
-			else
-				r:Verdict(ns.StyleOn("handlePlateStyle"), "on: Nameplates On (its Quick theme)")
-			end
-			r:Verdict(ns.StyleOn("ufStyle"), "on: Unit Frames On")
+			-- (It turned both on till df3a1746, 2026-12-13: your looks are yours now.)
+			r:Verdict(not ns.StyleOn("handlePlateStyle"), "on: Nameplates left Off")
+			r:Verdict(not ns.StyleOn("ufStyle"), "on: Unit Frames left Off")
 			r:Verdict(ns.db.plateNameStyle == names, "on: Name Style untouched (" .. tostring(names) .. ")")
 			r:Shot("Cinematic layout on", { behind = w })
 			row.control:Click()

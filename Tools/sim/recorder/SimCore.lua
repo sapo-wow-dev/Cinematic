@@ -1098,7 +1098,7 @@ end
 -- QuestTrackerStyle, TooltipStyle, RaidStyle, HealVisionFrames, Slash): those
 -- were missing, and Raid frame dress ran 61 times a second in the game, never
 -- on the bench (qb238).
-Core.HOOKED_FUNCTIONS = { "TakeTaxiNode", "SetItemRef", "JumpOrAscendStart", "UpdateUIPanelPositions",
+Core.HOOKED_FUNCTIONS = { "MultiCastActionBarFrame_Update", "TakeTaxiNode", "SetItemRef", "JumpOrAscendStart", "UpdateUIPanelPositions",
 	"UpdateContainerFrameAnchors", "UnitFramePortrait_Update", "ToggleSheath", "ToggleAutoRun",
 	"TargetFrame_UpdateAuras", "StaticPopup_Show", "StartDuel", "SortBags", "SitStandOrDescendStart", "SendWho",
 	"PlaySound", "MerchantFrame_Update", "LootFrame_Show", "InspectUnit", "FadingFrame_Show", "FCF_StopAlertFlash",

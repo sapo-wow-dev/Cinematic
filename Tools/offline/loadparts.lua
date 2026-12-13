@@ -58,7 +58,7 @@ if not phase then
 		end
 		os.remove(file)
 	end
-	print(failed and "loadparts: FAILED" or "loadparts: all ok")
+	print(failed and "loadparts: FAILED" or "loadparts: all passed")
 	os.exit(failed and 1 or 0)
 end
 
