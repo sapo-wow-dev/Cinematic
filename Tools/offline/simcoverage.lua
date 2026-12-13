@@ -220,6 +220,8 @@ local NOT_KNOWN = {
 	UnitIsInMyGuild = "the bench's no: per unit, not recorded",
 	UnitIsVisible = "the bench's no: engine rule nameplates-units read false on a plate's unit; others not recorded",
 	C_RecentAllies = "IsRecentAllyByGUID per player: not recorded (the stub answers yes)",
+	C_AddOnProfiler = "asked while profiling only, its answer type-checked: the game's own figure not recorded",
+	C_Secrets = "per spell (ShouldSpellCooldownBeSecret): read as == true, the stub reads as no; the game's not recorded",
 	GetSheathState = "not recorded", IsKeyDown = "the bench's no: keys not recorded",
 	GetCurrentKeyBoardFocus = "Dev/JumpWatch.lua: the focused edit box not recorded",
 	C_MountJournal = "GetMountFromSpell per spell: not recorded", C_NamePlate = "GetNamePlateSize: type-checked, not recorded",
