@@ -4556,7 +4556,7 @@ local followShift = 0      -- the slide now (UIParent units, + right) of the HUD
 -- from 2026-11-15).
 -- (tilt: Vertical offset's drop, UI units, eased to drive.tilt.Lift; with
 -- the master height, so on the frames that move, not those riding along.)
-local followLift = { share = 0, tilt = 0, mirror = 1 }
+local followLift = { share = 0, tilt = 0, mirror = 1, on = 0 } -- (on: the tilt's part as last put on the frames)
 -- (Each group's own setting names, made once: a look read them by joining
 -- strings, a frame each.)
 local HEIGHT_KEY, ACROSS_KEY = {}, {}
@@ -5083,6 +5083,29 @@ local function CenterX(frame)
 	return x * frame:GetEffectiveScale() / UIParent:GetEffectiveScale() - UIParent:GetWidth() / 2
 end
 
+-- The frames the game just put back on their own places, over again by what was on them: before
+-- the floor is worked out, which goes by where the frames are. The game's stack (the cast bar,
+-- swing timers and Cooldown Manager rows) is laid out again on every cast, buff and timer, 46 times
+-- in 15 s of a fight (run q9ecf): its lowest frame read up there as room to spare, so every followed
+-- frame dipped a few pixels and eased back each time (the user's video, 2026-12-13). True if any was.
+-- (As many places read and set as when the look did it after: no more, and no garbage.)
+function followRest.Again(frames)
+	local any = false
+	for frame in pairs(frames) do
+		local entry = followed[frame]
+		if entry and not Home(entry) and not StillAt(frame, entry.ours) then
+			local now = ReadPoints(frame, entry.points)
+			if now then
+				if entry.ours ~= entry.points then entry.spare = entry.ours end
+				local shift, lift = entry.shift, entry.lift
+				entry.points, entry.ours, entry.shift, entry.lift, entry.homeX = now, now, 0, 0, CenterX(frame)
+				any = Place(frame, entry, shift, lift) or any
+			end
+		end
+	end
+	return any
+end
+
 -- Every followed frame back where the game had it, and forgotten; with keep
 -- (a set of names), all but those. One that can't move yet (protected, in a
 -- fight) is kept, to go back once it can.
@@ -5094,7 +5117,7 @@ local function PutBack(keep)
 		end
 	end
 	if not keep then
-		followShift, followRest.free, followLift.share, followLift.tilt = 0, 0, 0, 0
+		followShift, followRest.free, followLift.share, followLift.tilt, followLift.on = 0, 0, 0, 0, 0
 		for _, entry in pairs(followed) do entry.slide = nil end
 	end
 end
@@ -5210,7 +5233,11 @@ local FollowStep = ns.Profiled("Shoulder Cam follower", function(_, elapsed)
 	-- (Room read only while there's a drop.)
 	local tiltTo = over == 1 and drive.tilt.Lift(SeenZoom(), db.shoulderCamFramesStrength) or 0
 	if tiltTo < 0 then
-		tiltTo = math.max(tiltTo, -drive.tilt.Room(followed, followLift.tilt * followLift.share, db.shoulderCamFramesFloor))
+		if followRest.Again(followRest.dirty) then placed = true end
+		if next(followRest.unhooked) and followRest.Again(followRest.unhooked) then placed = true end
+		-- (Less the drop that's on them, not the one they're due: under half a unit apart they aren't
+		-- moved, and the sum was off by it, so they stepped up and down a pixel at each look at rest.)
+		tiltTo = math.max(tiltTo, -drive.tilt.Room(followed, followLift.on, db.shoulderCamFramesFloor))
 	end
 	followLift.tilt = followLift.tilt + (tiltTo - followLift.tilt) * math.min(1, elapsed * FOLLOW_EASE)
 	if math.abs(tiltTo - followLift.tilt) < 0.25 then followLift.tilt = tiltTo end
@@ -5325,7 +5352,7 @@ local FollowStep = ns.Profiled("Shoulder Cam follower", function(_, elapsed)
 				entry = nil
 			end
 			if entry and (math.abs(entry.shift - shift) >= 0.5 or math.abs((entry.lift or 0) - lift) >= 0.5) then
-				Place(frame, entry, shift, lift)
+				if Place(frame, entry, shift, lift) and mover then followLift.on = followLift.tilt * followLift.share end
 				placed = true
 			end
 		end
