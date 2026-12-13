@@ -1,6 +1,6 @@
 -- /cine debug partyflicker [steps]: one run looking for party frames that
 -- flicker (a player's report 2026-11-17, with DaylightUI among their addons).
--- Changes no settings. Watches every party frame it can find (the game's,
+-- Steps 1 to 6 change no saved settings. Watches every party frame it can find (the game's,
 -- the raid-style ones and other addons' such as DaylightUI's) at every frame
 -- drawn: its own alpha, its alpha on screen, shown or not, and our fade. Each
 -- change goes to the log, and so does every SetAlpha an addon makes on a
@@ -22,6 +22,9 @@
 --   4 fight  CineMode on, a fight with the party close by
 --   5 ghost  CineMode on, a member dead far from you (or you, released)
 --   6 hidden CineMode on, the raid-style frames hidden: a fight with your group (retail: a follower dungeon)
+--   7 advpage   Party & Raid > Show Advanced: the page, its greying, shots (anywhere)
+--   8 join      you join a group: how the game counts it in, and that each step of it is you joining
+--   9 changes   in that group, hidden frames: each kind of change with its tick on, off, the page off, a set time
 -- "partyflicker 3 5": only those. Into CinematicDB.partyFlickerTestLog.
 -- Dev copy only (CinematicDev.toc).
 local _, ns = ...
@@ -249,6 +252,8 @@ local function OnEvent(_, event, name, value)
 	if not run then return end
 	if event == "CVAR_UPDATE" and type(name) == "string" and CVARS[name:lower()] then
 		Log(("setting %s = %s%s"):format(name, tostring(value), run.step and (" (step " .. run.step.key .. ")") or ""))
+	elseif event == "PLAYER_LEAVING_WORLD" or event == "PLAYER_ENTERING_WORLD" then
+		Log(("%s, group of %d"):format(event, GetNumGroupMembers()))
 	elseif event == "GROUP_ROSTER_UPDATE" then
 		Log(("group changed: %d members%s"):format(GetNumGroupMembers(), run.step and (" (step " .. run.step.key .. ")") or ""))
 	end
@@ -265,6 +270,8 @@ local function Start(r)
 	end
 	watcher:RegisterEvent("CVAR_UPDATE")
 	watcher:RegisterEvent("GROUP_ROSTER_UPDATE")
+	watcher:RegisterEvent("PLAYER_LEAVING_WORLD")
+	watcher:RegisterEvent("PLAYER_ENTERING_WORLD")
 	watcher:SetScript("OnEvent", OnEvent)
 	watcher:SetScript("OnUpdate", function()
 		local ok, err = pcall(OnUpdate)
@@ -549,6 +556,185 @@ local function HiddenStep(r)
 	r:Shot("the party frames back up")
 end
 
+-- Steps 7 to 9: Party & Raid's Show Advanced (2026-12-13; offline:
+-- Tools/offline/grouprevealmatrix.lua). Only joining the group is yours: the
+-- other changes are sizes handed to ns.GroupSizeNow, as the game's event does.
+local reveal = { TICKS = { "groupRevealYouJoin", "groupRevealJoins", "groupRevealLeaves" } }
+function reveal.Defaults(r)
+	for _, key in ipairs(reveal.TICKS) do r:Set(key, true) end
+	r:Set("handleGroupReveal", true)
+	r:Set("groupRevealTime", 0)
+	r:Set("hoverGroups", nil) -- (the ones Cinematic comes with: the party and raid frames have the event)
+end
+function reveal.Unticked()
+	local groups = ns.CopyHoverGroups()
+	for _, group in ipairs(groups) do
+		if group.triggers then group.triggers.roster = nil end
+	end
+	return groups
+end
+function reveal.Page(r)
+	reveal.Defaults(r)
+	ns.OpenOptions("Group Reveal")
+	r:Sleep(1.5)
+	local c = ns.groupRevealControls
+	if not c then return r:Fail("the page wasn't made") end
+	r:Verdict(c[1]:IsVisible() and c[2]:IsVisible(), "Show Advanced opens on its own tab")
+	local clear = true
+	for i, control in ipairs(c) do
+		local hits = r:Overlaps(control, c.root)
+		if #hits > 0 then
+			clear = false
+			r:Log(("control %d overlaps: %s"):format(i, table.concat(hits, "; ")))
+		end
+	end
+	r:Verdict(clear, "no control overlaps another")
+	r:Verdict(c[1]:IsEnabled() and c[2]:IsEnabled() and c[3]:IsEnabled() and c[4]:IsEnabled(), "all on: nothing greyed")
+	r:Shot("Show Advanced: everything on, the slider Off")
+	for _, key in ipairs(reveal.TICKS) do r:Set(key, false) end
+	r:Sleep(0.5)
+	r:Verdict(not c[1]:IsEnabled() and c[2]:IsEnabled(), "none ticked: only the slider greyed")
+	for _, key in ipairs(reveal.TICKS) do r:Set(key, true) end
+	r:Set("hoverGroups", reveal.Unticked())
+	r:Sleep(0.5)
+	r:Verdict(not c[1]:IsEnabled() and not c[2]:IsEnabled() and not c[3]:IsEnabled() and not c[4]:IsEnabled(),
+		"no Hover Group with the event: the slider and ticks greyed")
+	r:Shot("Show Advanced: greyed, an orange line says why")
+	ns.TestKit.CloseSettings()
+	reveal.Defaults(r)
+end
+-- (Each call to ns.GroupSizeNow, till reveal.Unwatch.)
+function reveal.Watch(r)
+	reveal.was = reveal.was or ns.GroupSizeNow
+	reveal.calls = {}
+	local was, calls = reveal.was, reveal.calls
+	ns.GroupSizeNow = function(size)
+		local key, shown = was(size)
+		calls[#calls + 1] = { at = GetTime(), size = size, key = key, shown = shown }
+		if key then
+			r:Log(("the group is %s now: %s, %s"):format(tostring(size), key, shown and "brings them up" or "nothing"))
+		end
+		return key, shown
+	end
+end
+function reveal.Unwatch()
+	if reveal.was then ns.GroupSizeNow, reveal.was = reveal.was, nil end
+end
+function reveal.Hide(r)
+	r:Keep("cineWas", CineOn())
+	if not CineOn() and Cinematic_ToggleCineMode then pcall(Cinematic_ToggleCineMode) end
+	for _, key in ipairs({ "mouseover", "handleFrames", "showInParty", "showInRaid" }) do
+		if ns.db[key] ~= true then r:Set(key, true) end
+	end
+	-- (The raid page's Players row off wherever you are, so CineMode hides the members.)
+	for _, list in ipairs({ "cineShow", "groupShow", "instanceShow", "worldShow", "cityShow" }) do
+		local copy = {}
+		for key, value in pairs(ns.db[list] or {}) do copy[key] = value end
+		copy.raidplayers = false
+		r:Set(list, copy)
+	end
+end
+function reveal.Join(r)
+	reveal.Defaults(r)
+	reveal.Hide(r)
+	reveal.Watch(r)
+	local function In() return GetNumGroupMembers() >= 3 and #tiles.Find() >= 2 end
+	if IsInGroup() then
+		r:WaitFor("Leave your group first. It goes on by itself.", { check = function() return not IsInGroup() end })
+	end
+	local _, label = r:WaitFor("Join a follower dungeon (Group Finder). It goes on by itself once you're in.",
+		{ check = In, buttons = { "Can't do it" } })
+	if label == "Can't do it" then
+		reveal.Unwatch()
+		return r:Skip("no group joined")
+	end
+	r:Prompt("Hands off, mouse away from the party frames: the rest of the group may still be counted in", nil, 8, nil, true)
+	r:Sleep(8)
+	reveal.Unwatch()
+	local first, last, joins, others = nil, nil, 0, 0
+	for _, call in ipairs(reveal.calls) do
+		if call.key then
+			first, last = first or call.at, call.at
+			if call.key == "groupRevealYouJoin" then joins = joins + 1 else others = others + 1 end
+		end
+	end
+	r:Verdict(joins > 0 and others == 0, ("you joining counts as you joining: %d steps over %.2f s, %d taken for someone else")
+		:format(joins + others, (last or 0) - (first or 0), others))
+	-- (qe944's shot of the members hidden had one tile up, "Ash": every tile up now, whose, which row's.)
+	for _, kind in ipairs({ "Member", "Pet" }) do
+		for i = 1, 5 do
+			local frame = _G["CompactPartyFrame" .. kind .. i]
+			if frame and not (frame.IsForbidden and frame:IsForbidden()) and ns.Flag(frame:IsVisible()) then
+				local entry, unit = tiles.Entry(frame), UnitOf(frame)
+				local name = unit and UnitName(unit)
+				r:Log(("%s%d: %s %s, row %s, fade %s"):format(kind, i, tostring(unit),
+					Secret(name) and "secret" or tostring(name), entry and tostring(entry.group) or "not ours",
+					entry and Num(entry.alpha) or "-"))
+			end
+		end
+	end
+	r:Shot("the party frames after joining")
+end
+-- How long the first member's fade is up after a change (our own number: the frame's alpha can read secret).
+function reveal.Time(r, size, wait)
+	local tile = tiles.Find()[2]
+	local entry = tile and tiles.Entry(tile)
+	if not entry then return nil end
+	local key = ns.GroupSizeNow(size)
+	local start, up, peak = GetTime(), 0, 0
+	while GetTime() - start < wait do
+		r:Sleep(0.05)
+		peak = math.max(peak, entry.alpha)
+		if entry.alpha > 0.02 then up = GetTime() - start elseif peak > 0.9 then break end
+	end
+	return peak, up, key
+end
+function reveal.Changes(r)
+	if #tiles.Find() < 2 then return r:Skip("no party with raid-style frames") end
+	reveal.Defaults(r)
+	reveal.Hide(r)
+	r:Prompt("Hands off about a minute, out of fights, mouse away from the party frames", nil, 75, nil, true)
+	local size = GetNumGroupMembers()
+	local function Settle()
+		local stop = GetTime() + 15
+		while not tiles.Settled() and GetTime() < stop do r:Sleep(0.1) end
+		return tiles.Settled()
+	end
+	if not Settle() then
+		local entry = tiles.Entry(tiles.Find()[2])
+		return r:Fail(("the party frames didn't hide in 15 s (fade %s): nothing can be told"):format(
+			entry and Num(entry.alpha) or "?"))
+	end
+	r:Shot("the party frames hidden")
+	-- (Each: its name, the size the group goes to, what's set, whether they come up.)
+	local base
+	local function Try(name, to, want, wait)
+		local peak, up, key = reveal.Time(r, to, wait or 12)
+		if not peak then return r:Fail(name .. ": no party frame to read") end
+		r:Verdict((peak > 0.9) == want, ("%s: %s (%s, fade to %.2f, up %.1f s)"):format(name,
+			want and "they come up" or "they stay hidden", tostring(key), peak, up))
+		Settle()
+		return up
+	end
+	base = Try("someone leaves", size - 1, true)
+	Try("someone joins", size, true)
+	r:Set("groupRevealLeaves", false)
+	Try("someone leaves, unticked", size - 1, false, 2.5)
+	r:Set("groupRevealLeaves", true)
+	r:Set("groupRevealJoins", false)
+	Try("someone joins, unticked", size, false, 2.5)
+	r:Set("groupRevealJoins", true)
+	r:Set("handleGroupReveal", false)
+	Try("the page off, someone leaves", size - 1, false, 2.5)
+	r:Set("handleGroupReveal", true)
+	r:Set("groupRevealTime", 8)
+	local long = Try("8 seconds set, someone joins", size, true, 20)
+	if base and long then
+		r:Verdict(long > base + 2, ("the set time holds them longer (%.1f s, %.1f s without)"):format(long, base))
+	end
+	r:Set("groupRevealTime", 0)
+end
+
 ns.TestKit.Define({
 	name = "partyflicker",
 	key = "partyFlickerTest",
@@ -568,10 +754,11 @@ ns.TestKit.Define({
 			#addons > 0 and table.concat(addons, ", ") or "none")
 	end,
 	setup = function(r) Start(r) end,
-	finish = function() Stop() end,
+	finish = function() Stop() reveal.Unwatch() end,
 	putBack = function(extra)
 		Stop()
 		tiles.Stop()
+		reveal.Unwatch()
 		local force = extra["force:raidplayers"]
 		if force ~= nil and ns.db and ns.db.frameForce then
 			ns.db.frameForce.raidplayers = force ~= "<nil>" and force or nil
@@ -602,5 +789,9 @@ ns.TestKit.Define({
 		{ key = "ghost", title = "a member dead far from you", say = STEPS[5].say, seconds = READ + STEPS[5].length,
 			run = Step(STEPS[5]) },
 		{ key = "hidden", title = "hidden raid-style frames, a fight with your group", run = HiddenStep },
+		{ key = "advpage", title = "Party & Raid, Show Advanced: the page", seconds = 9, handsOff = true,
+			run = function(r) reveal.Page(r) end },
+		{ key = "join", title = "you join a group", run = function(r) reveal.Join(r) end },
+		{ key = "changes", title = "someone joins or leaves, each setting", run = function(r) reveal.Changes(r) end },
 	},
 })

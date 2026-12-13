@@ -161,15 +161,15 @@ end
 
 -- The Advanced pages' events (ns.HOVER_TRIGGERS): which page has each one's rules.
 local TRIGGER_PAGE = { chat = "Chat", whisper = "Chat", typing = "Chat", aura = "Buffs/debuffs", ping = "Minimap",
-	tracking = "Minimap", quest = "Quest tracker", gamepad = "Gamepad", roster = "Mouseover groups",
+	tracking = "Minimap", quest = "Quest tracker", gamepad = "Gamepad", roster = "Group Reveal",
 	cooldown = "Cooldown Manager" }
 -- (Each event's own setting, for its link; the cooldowns' by bar, below.)
 local TRIGGER_SETTING = { chat = "chatPeek", whisper = "chatUntilWhisperRead", typing = "chatShowWhileTyping",
 	aura = "buffPeek", ping = "minimapRevealOnPing", tracking = "minimapKeepOre", quest = "questRevealOnAccept",
-	cooldown = "cooldownWhileRecharging" }
+	roster = "groupRevealYouJoin", cooldown = "cooldownWhileRecharging" }
 local TRIGGER_SWITCH = { chat = "handleChat", whisper = "handleChat", typing = "handleChat", aura = "handleBuffs",
 	ping = "handleMinimap", tracking = "minimapKeepOpen", quest = "handleQuests", gamepad = "handleGamepad",
-	cooldown = "handleCooldowns" }
+	roster = "handleGroupReveal", cooldown = "handleCooldowns" }
 local function TriggerSetting(key, row, n)
 	local switch = TRIGGER_SWITCH[key]
 	if switch and not ns.PageOn(switch) then return switch end
@@ -250,6 +250,9 @@ local function TriggerWaits(key, n, row)
 	elseif key == "gamepad" then
 		return L["Shows when you press a gamepad button"]
 	elseif key == "roster" then
+		if not (db.groupRevealYouJoin or db.groupRevealJoins or db.groupRevealLeaves) then
+			return L["Group joins or leaves: nothing is ticked under the page's Reveal for"]
+		end
 		return L["Shows when someone joins or leaves your group"]
 	elseif key == "cooldown" then
 		local bar = ns.COOLDOWN_MEMBER_BAR and ns.COOLDOWN_MEMBER_BAR[row]

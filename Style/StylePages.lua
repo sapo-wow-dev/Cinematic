@@ -1417,6 +1417,8 @@ local SHOW_IN_TABS = {
 	party = {
 		{ "Party", "HUD:party", "CineMode hides the party frames: pick when they show." },
 		{ "Raid", "HUD:raid", "CineMode hides the raid frames: pick when they show." },
+		-- (Options.lua's CreateGroupRevealPanel: both tabs' frames, 2026-12-13.)
+		{ "Show Advanced", "Group Reveal", "What brings the hidden party and raid frames up for a while." },
 		{ "Raid Style", "Raid Style", "How the raid frames and raid-style party frames look." },
 	},
 	minimap = {

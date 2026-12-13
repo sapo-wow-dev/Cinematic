@@ -4793,6 +4793,9 @@ do
 			{ "Personal Style", ns.HELP_DISC:gsub("HelpDisc$", "PersonalResources"), label = "Personal Resources",
 				tabOf = "HUD:prd" },
 			{ "Raid Style", "Interface\\Icons\\INV_Misc_GroupNeedMore", label = "Raid Frames", tabOf = "HUD:party" },
+			-- (Party & Raid's Show Advanced: what in your group brings its frames up, 2026-12-13.)
+			{ "Group Reveal", "Interface\\Icons\\INV_Misc_GroupNeedMore", label = "Party & Raid", section = "Party & Raid",
+				tabOf = "HUD:party" },
 			{ "Action Style", "Interface\\Icons\\Ability_DualWield", label = "Action Bars", tabOf = "HUD:bars" },
 			{ "Cooldown Manager Style", "Interface\\Icons\\Spell_Holy_PowerWordShield", label = "Cooldown Manager",
 				tabOf = "HUD:cdm" },
@@ -19702,6 +19705,95 @@ function ns.CreateInfoBarsPanel()
 	RegisterSubpage(canvas, L["Info bars"], L["Menus & Info"])
 end
 
+-- Sub-page: Party & Raid's Show Advanced (the user, 2026-12-13): which changes
+-- to your group bring the frames up whose Hover Group has Group joins or leaves
+-- (Frames.lua's rosterRevealWatcher), and for how long. One page for the Party
+-- and Raid tabs. (On ns, not a local: this file's main chunk is near Lua's 200.)
+function ns.CreateGroupRevealPanel()
+	local canvas, content = CreateScrollPage()
+
+	local title = Label(content, "GameFontNormalLarge", L["Show Advanced"])
+	local index = ns.ShowInIndex("party", "Group Reveal")
+	local outer, ShowOuter = ns.PageTabs(content, ns.ShowInTabs("party"), index)
+	title:SetPoint("TOPLEFT", outer, "BOTTOMLEFT", 8, -14)
+
+	local subtitle = PageIntro(content, title,
+		L["CineMode hides the party and raid frames: pick what brings them back for a while."])
+
+	local youJoin = Check(content, "groupRevealYouJoin", L["You join a group"],
+		L["Joining or starting a group shows the party and raid frames."])
+	local switch = PageSwitch(content, "handleGroupReveal", L["Enable Page"],
+		L["Turns this page's party and raid frame settings on or off."], subtitle)
+
+	local tabHosts, PickPart, TabsShown, AdoptTab = ns.PageTabsBelow(content, switch, {
+		{ L["Show Advanced"], L["What brings the hidden party and raid frames up for a while."] },
+	}, "Group Reveal/page", nil, nil, 1, nil, true)
+	-- (Not ns.ShowInParts: that takes the tabs after the first as the page's, here Raid's.)
+	canvas.hubTabs = { { name = "Group Reveal", icon = "Interface\\Icons\\INV_Misc_GroupNeedMore",
+		label = "Party & Raid", switchLabel = "Show Advanced", onSelect = function()
+			PickPart(1)
+			ShowOuter(index)
+			title:SetText(L["Show Advanced"])
+		end } }
+
+	local function MakeBody()
+	youJoin:SetParent(tabHosts[1]) -- (made before the switch: onto the tab too)
+
+	-- (No Hover Group has the event: the page can do nothing, so it's greyed and says why.)
+	local function Used() return ns.HoverEventUsed("roster") end
+	local function AnyTicked(db) return db.groupRevealYouJoin or db.groupRevealJoins or db.groupRevealLeaves end
+
+	-- On top, as the Quest Tracker's: how long, in place of the mouseover time (all the way left: off).
+	local time = Slider(content, "groupRevealTime", L["Override Default Reveal Time"], 0, 60, 1,
+		function(value) return value == 0 and L["Off"] or L["%d sec"]:format(value) end)
+	time:SetPoint("TOPLEFT", tabHosts[1], "TOPLEFT", 4, -16)
+	Tooltip(time, L["How long a change in your group keeps the party and raid frames up."])
+	GreyUnless(time, function(db) return Used() and AnyTicked(db) end)
+
+	local heading = Label(content, "GameFontNormal", L["Reveal for"])
+	heading:SetPoint("TOPLEFT", time, "BOTTOMLEFT", -2, -24)
+	youJoin:ClearAllPoints()
+	youJoin:SetPoint("TOPLEFT", heading, "BOTTOMLEFT", -2, -6)
+	local joins = Check(content, "groupRevealJoins", L["Someone joins"],
+		L["Someone joining your group shows the party and raid frames."])
+	joins:SetPoint("TOPLEFT", youJoin, "BOTTOMLEFT", 0, -2)
+	local leaves = Check(content, "groupRevealLeaves", L["Someone leaves"],
+		L["Someone leaving your group shows the party and raid frames."])
+	leaves:SetPoint("TOPLEFT", joins, "BOTTOMLEFT", 0, -2)
+	for _, box in ipairs({ youJoin, joins, leaves }) do
+		GreyUnless(box, Used)
+		box:HookScript("OnClick", Refresh) -- grey out / enable the slider
+	end
+
+	-- Which frames: the Hover Groups with the event.
+	local note = Label(content, "GameFontHighlightSmall", "")
+	note:SetPoint("TOPLEFT", leaves, "BOTTOMLEFT", 4, -14)
+	note:SetWidth(420)
+	note:SetWordWrap(true)
+	local link = ns.StyleLink(content, title, "Mouseover groups", L["Opens the Hover Groups page."], Tooltip,
+		L["Hover Groups"] .. " »", note)
+	link:ClearAllPoints()
+	link:SetPoint("TOPLEFT", note, "BOTTOMLEFT", 0, -8)
+	controls[#controls + 1] = { debugName = "Group Reveal note", owner = canvas, Refresh = function()
+		local used = Used()
+		note:SetText(used and L["Shows the frames in each Hover Group that has \"Group joins or leaves\"."]
+			or L["These do nothing now: no Hover Group in use has \"Group joins or leaves\"."])
+		if used then note:SetTextColor(0.75, 0.75, 0.75) else note:SetTextColor(1, 0.6, 0.4) end
+	end }
+	ns.groupRevealControls = { root = content, time, youJoin, joins, leaves, note, link } -- (Dev/PartyFlickerTest.lua)
+
+	AdoptTab(switch) -- (everything above onto the Show Advanced tab)
+
+	canvas:SetScript("OnShow", PageShown(function()
+		Refresh()
+		TabsShown()
+	end, content))
+	end
+	lazyPages.Add(canvas, "Group Reveal", MakeBody)
+	canvas:Hide()
+	RegisterSubpage(canvas, L["Group Reveal"], L["Party & Raid"])
+end
+
 -- A tab as a container (the user's rule, 2026-11-17): a switch of its own
 -- over everything on its frame (host), under the page's switch (pageKey):
 -- right-clicking the tab flips it; off, all on it is greyed and its
@@ -27842,6 +27934,8 @@ ns.OnLanguage(function()
 	Lap("CreateQuestTrackerPanel")
 	ns.CreateInfoBarsPanel()
 	Lap("CreateInfoBarsPanel")
+	ns.CreateGroupRevealPanel()
+	Lap("CreateGroupRevealPanel")
 	ns.CreateErrorTextPage(ns.lowHealthKit)
 	Lap("CreateErrorTextPage")
 	-- (Classic clients' own swing timer.)

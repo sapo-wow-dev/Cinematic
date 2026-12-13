@@ -2481,4 +2481,16 @@ return {
     proof = "/cine debug bartaint 6, queue q8c32 (Forever 71346): copy secure=true right after our write and 1.5 s later with a target up; 0 new fields; errors +0, blocked +0. Written in a fight, and alone on a mob tanking true, status 3, scaled 100, raw 255, lead 0, none secret, no number: /cine debug threatpercent 1 3, queue q84f1. Not tested: a boss's threat",
     source = "Tools/tests/threat-percent.md",
   },
+  {
+    id = "retail.group.counted-in-after-loading",
+    area = "ui",
+    clients = { "retail" },
+    api = { "GetNumGroupMembers", "GROUP_ROSTER_UPDATE" },
+    when = "joining a follower dungeon from outside a group",
+    rule = "You're counted into the group alone first (GetNumGroupMembers 0 to 1, with its GROUP_ROSTER_UPDATE), then the loading screen, and the other four come in one more update about a second after PLAYER_ENTERING_WORLD (1 to 5), 9 and 10 s later in the two runs. A wait of a few seconds after the first update takes them for people joining you.",
+    status = "tested",
+    tested = "2026-12-13",
+    proof = "/cine debug partyflicker 8, queues qe944 and qc691 (retail 12.1.7): 1 member, PLAYER_LEAVING_WORLD 1 s later, PLAYER_ENTERING_WORLD, then 5. Not tested: an invite from a player, a raid, a battleground",
+    source = "Tools/tests/group-reveal.md",
+  },
 }

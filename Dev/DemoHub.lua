@@ -206,7 +206,7 @@ Add("1. Settings & menus", { key = "tour-ui-shots", name = "Settings tour: Inter
 		-- (An icon's other tabs that are pages of their own: shot after it.)
 		-- (Their looks: the Style hub's since 2026-11-17.)
 		local MORE = { ["HUD:units"] = { "Personal Resources" }, ["HUD:prd"] = { "PRD Keep Up" },
-			["HUD:party"] = { "HUD:raid" },
+			["HUD:party"] = { "HUD:raid", "Group Reveal" },
 			["HUD:chat"] = { "Chat", "Chat bubbles" },
 			["Mouseover groups"] = { "Tooltips", "Cursor Hide" },
 			["HUD:buffs"] = { "Buffs/debuffs" },

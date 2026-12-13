@@ -955,6 +955,10 @@ ns.SHOW_IN_CHILDREN = {
 	-- (plateLayout: Nameplate Style's Layout tab, PlateLayout.lua, 2026-11-25.)
 	handlePlateStyle = { "plateMarks", "plateCastStyle", "plateLayout", "plateAuras" }, ufStyle = { "unitCastStyle", "playerCastStyle" },
 }
+-- (Party & Raid's Show Advanced: under both its Show tabs, off only with the two
+-- off: Core.lua's LOOK_FEATURE, as Raid Style.)
+ns.DEFAULTS.handleGroupReveal = true
+ns.SetPageMaster({ "handleGroupReveal" }, "handleFrames")
 for master, keys in pairs(ns.SHOW_IN_CHILDREN) do
 	ns.SetPageMaster(keys, master)
 	for _, key in ipairs(keys) do
@@ -3446,7 +3450,7 @@ ns.HOVER_TRIGGERS = {
 	{ key = "quest", label = L["Quest progress"], tip = L["Accepting a quest or progress on one (Quest tracker page)."] },
 	{ key = "gamepad", label = L["Gamepad input"], gamepad = true, tip = L["Pressing a gamepad button (Gamepad Frames page)."] },
 	{ key = "roster", label = L["Group joins or leaves"],
-		tip = L["Someone joining or leaving your party or raid, or you joining or leaving one."] },
+		tip = L["Someone joining or leaving your party or raid, or you joining or leaving one (Party & Raid page)."] },
 	{ key = "cooldown", label = L["Cooldown recharging"], tip = L["While a spell in the Cooldown Manager is still recharging."] },
 }
 
@@ -3656,6 +3660,15 @@ end
 -- they change them.
 function ns.GetHoverGroups()
 	return ns.db.hoverGroups or ns.HOVER_GROUPS_DEFAULT
+end
+-- Whether any working group comes up for this event (a trigger's key): else
+-- the page with that event's settings says so. (Asked as that page refreshes.)
+function ns.HoverEventUsed(key)
+	if not ns.PageOn("mouseover") then return false end
+	for _, group in ipairs(ns.GetHoverGroups()) do
+		if not group.off and group.triggers and group.triggers[key] and #(group.members or {}) > 0 then return true end
+	end
+	return false
 end
 
 -- A copy of the groups in use, to change (the Mouseover page's first edit).
@@ -10527,21 +10540,51 @@ end
 -- Someone joining or leaving your group (or you joining or leaving one)
 -- brings up the Mouseover groups with it ticked the same way: the raid
 -- frames by default. Just the group's size changing, not every roster update.
+-- Which changes count, and for how long: Party & Raid's Show Advanced. (Its own
+-- switch and ticks as they're set, not ns.PageOn: an addon's frames in a Hover
+-- Group with this event come up with the game's party and raid pages off too.)
 local rosterRevealUntil = 0
 do
+	-- (The others of a group you just joined, if the game counts them in after
+	-- you, are part of your joining for this long, not someone joining. Queued
+	-- into a dungeon you're counted in alone, the rest only as you land, 10 s
+	-- later (queue qe944): alone, or counted in alone, as a loading screen starts, you're
+	-- still joining till LANDING after it: they came a second or so after, qc691.)
+	local JOINING, LANDING = 2, 5
+	local joinedAt = -JOINING
 	local groupSize = GetNumGroupMembers and GetNumGroupMembers() or 0
 	local rosterRevealWatcher = ns.TimedFrame("Frames.lua")
 	rosterRevealWatcher:RegisterEvent("GROUP_ROSTER_UPDATE")
-	rosterRevealWatcher:SetScript("OnEvent", function()
-		local size = GetNumGroupMembers()
+	-- (On ns, the size handed in: Dev/PartyFlickerTest.lua times it and gives it sizes.
+	-- Returns the setting the change went by, and whether it brought anything up.)
+	function ns.GroupSizeNow(size)
 		if (issecretvalue and issecretvalue(size)) or type(size) ~= "number" or size == groupSize or not ns.db then
 			return
 		end
+		local was, now, db = groupSize, GetTime(), ns.db
 		groupSize = size
+		if was == 0 and joinedAt ~= math.huge then joinedAt = now end
+		local key = size < was and "groupRevealLeaves"
+			or now - joinedAt < JOINING and "groupRevealYouJoin" or "groupRevealJoins"
+		if db.handleGroupReveal == false or not db[key] then return key, false end
 		local hold = ns.HoldTime("mouseoverHold") - ns.FadeOutTime()
-		rosterRevealUntil = GetTime() + ns.FadeInTime() + math.max(0, hold)
+		local override = tonumber(ns.HoldTime("groupRevealTime")) or 0 -- (0 in camera modes)
+		if override > 0 then hold = override end
+		rosterRevealUntil = now + ns.FadeInTime() + math.max(0, hold)
 		ns.framesWake = "group changed" -- (the frames' pass at once: Core.lua)
 		if ns.WakeTick then ns.WakeTick("group changed") end
+		return key, true
+	end
+	rosterRevealWatcher:RegisterEvent("PLAYER_LEAVING_WORLD")
+	rosterRevealWatcher:RegisterEvent("PLAYER_ENTERING_WORLD")
+	rosterRevealWatcher:SetScript("OnEvent", function(_, event)
+		if event == "PLAYER_LEAVING_WORLD" then
+			if groupSize <= 1 then joinedAt = math.huge end
+		elseif event == "PLAYER_ENTERING_WORLD" then
+			if joinedAt == math.huge then joinedAt = GetTime() + LANDING - JOINING end
+		else
+			ns.GroupSizeNow(GetNumGroupMembers())
+		end
 	end)
 end
 

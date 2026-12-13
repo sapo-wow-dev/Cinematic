@@ -198,6 +198,12 @@ local DEFAULTS = {
 	questRevealOnlyThat = true, -- those two reveals show just that quest, the rest of the tracker faded
 	questRevealCollapse = true, -- ...drawn at the top of the tracker, not in its own place under the faded ones
 	questRevealTime = 8,        -- seconds a reveal keeps the tracker up, in place of the mouseover time (0 = off)
+	-- Party & Raid's Show Advanced (2026-12-13): which changes to your group are the
+	-- Hover Groups' Group joins or leaves event. All on: as it was before the page.
+	groupRevealYouJoin = true,  -- you joining or starting a group
+	groupRevealJoins = true,    -- someone joining yours
+	groupRevealLeaves = true,   -- someone leaving it (or you)
+	groupRevealTime = 0,        -- seconds it keeps its frames up, in place of the mouseover time (0 = off)
 	minimapRevealOnPing = true, -- a group member pinging the minimap shows it as a mouseover would
 	cooldownWhileRecharging = false, -- the Cooldown Manager stays up while a cooldown recharges (Mouseover groups
 	                                 -- with Cooldown recharging ticked: the Cooldowns group by default)
@@ -2120,6 +2126,8 @@ local LOOK_FEATURE = {
 	abStyle = "showInBars", cdmStyle = "showInCooldowns", bubblesStyle = "showInChat",
 	minimapStyle = "showInMinimap", tooltipStyle = "mouseover", handlePlateStyle = "handlePlates",
 	plateNameStyle = "handleNames",
+	-- (Not a look: Party & Raid's Show Advanced, the Party and Raid tabs' both, 2026-12-13.)
+	handleGroupReveal = { "showInParty", "showInRaid" },
 }
 ns.LOOK_FEATURE = LOOK_FEATURE
 -- (One feature switch: off, its own switch only. Not the switches over it: the
@@ -7521,7 +7529,7 @@ ns.GetPlayerSpeed = OncePerFrame(ns.GetPlayerSpeed) -- (asked 2-3 times a frame)
 -- the player's, so a long hold set for normal play doesn't keep the quest
 -- tracker (or chat, or buffs) up over the view.
 local FLIGHT_USES_DEFAULT = { mouseoverHold = true, buffPeekTime = true, debuffPeekTime = true, chatPeekTime = true,
-	questRevealTime = true }
+	questRevealTime = true, groupRevealTime = true }
 -- ...except the general hold, which goes at once there (normal play holds it a while), and the
 -- quest tracker's own reveal time, which goes with it.
 local FLIGHT_HOLD = { mouseoverHold = 0, questRevealTime = 0 }
