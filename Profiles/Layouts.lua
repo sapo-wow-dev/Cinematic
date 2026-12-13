@@ -1169,7 +1169,9 @@ end
 -- under nothing, put it 42 up in run qcd00; the user 2026-12-13: "Yes, remove it".) With Frames follow you
 -- sliding any of them they go over those bars, so the bars always count then.
 -- On the game's own SetPoint of it, after each: every layout switch, Edit Mode change, bar shown or hidden
--- and /reload comes by there (ManageFramePositions). Off our layout, bar 2 in the game's place, or a vehicle's
+-- and /reload comes by there (ManageFramePositions). Off our layout, none of those frames in it (ours from
+-- before 2026-12-13 places each itself: raised, the extra action button and talking head came up onto them,
+-- checkup 2026-12-13), bar 2 in the game's place, or a vehicle's
 -- bar up (which the game counts itself): the game's number stands. Locked in a fight (only with a protected
 -- frame in it): put right as the fight ends.
 -- Cost: nothing between; at each of the game's placings, or a row or swing timer coming or going, a few fields
@@ -1185,6 +1187,7 @@ do
 	local FOLLOWS = { "shoulderCamFollowCast", "shoulderCamFollowSwing", "shoulderCamFollowEssential",
 		"shoulderCamFollowUtility", "shoulderCamFollowBuffIcons" }
 	local CAST = 104 -- (half the cast bar's 208)
+	local OURS = { "PlayerCastingBarFrame", ROWS[1], ROWS[2], ROWS[3], TIMERS[1], TIMERS[2], TIMERS[3] }
 	-- (The totem bar's frame is 230 wide whatever it holds: its buttons, left to right.)
 	local TOTEMS = { "MultiCastSummonSpellButton", "MultiCastSlotButton1", "MultiCastSlotButton2", "MultiCastSlotButton3",
 		"MultiCastSlotButton4", "MultiCastRecallSpellButton" }
@@ -1199,6 +1202,14 @@ do
 		local layout = info and info.layouts and info.layouts[info.activeLayout]
 		if not layout then return false end
 		return Named(layout) == ns.LAYOUT_NAME or ns.isDev and ns.db ~= nil and ns.db.layoutStackTest == layout.layoutName
+	end
+	-- Whether one of the frames it's raised for is still in it (the first one, as a rule: the cast bar).
+	local function Holds()
+		for _, name in ipairs(OURS) do
+			local frame = _G[name]
+			if frame and frame.IsInDefaultPosition and frame:IsInDefaultPosition() then return true end
+		end
+		return false
 	end
 	local function Slides()
 		local db = ns.db
@@ -1255,7 +1266,7 @@ do
 	local function Wanted()
 		local two, vehicle = _G.MultiBarBottomLeft, _G.OverrideActionBar
 		if not two or not two.IsInDefaultPosition or two:IsInDefaultPosition() or vehicle and vehicle:IsShown()
-			or not OnOurs() then return games end
+			or not OnOurs() or not Holds() then return games end
 		local screen, up = UIParent:GetEffectiveScale(), UIParent:IsVisible()
 		local middle, quarter = UIParent:GetWidth() / 2, UIParent:GetHeight() / 4
 		local want = games
