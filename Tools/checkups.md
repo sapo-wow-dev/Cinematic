@@ -373,3 +373,22 @@ Checks: 17 FAIL on d49cba70, no player file changed after it. 16 were open befor
 - [finding open] the bench's recorded minutes are older than the code: 93 garbage rows and most turning rows are skipped till they're recorded again in game
 - [finding open] ns.PlateLooksOn works its answer out again every 2 s with nothing changed: 0.63 KB/s in a city with the looks off
 - still open, seen again: switchreload (142 differences, its session still on it)
+
+## 2026-12-13 d2dbfc8b..fa1a32f2
+Read: 6 parts, +2075 -1084 shipped lines at 1483e40c (3 agents), then every player file change to the end by hand; 54 commits + uncommitted
+Checks: 3 FAIL on 4b5a0c3c (637 run), all three test only, below; a 4th, two fix card cells, declared after it (card and dev list only) and all 757 matrix runs again: 0 FAIL
+- [finding fixed 0e218950] the Cinematic layout's lift moved the extra action button, talking head and loot rolls of a layout the player already had
+- [finding fixed 411510a2] a Cinematic layout with frames moved was taken for the player's own on a second PC or after a reinstall, and a new one made
+- [finding fixed 51ac8120] the power bars dipped out and back as a fight started or ended; their fade kept being worked out with the display off
+- [finding fixed 93d1517c] the Shoulder Cam ran every frame with the Follow HUD off; resting, the last 0.01 of its slide came late
+- [finding fixed 92d72260] B39: Leatrix Plus's square map and the quest area's outline; on retail, a minimap left blank (found by the card's matrix)
+- [finding fixed bcc2aa27] a /reload with a group invite out; the why line for group changes with the Party and Raid pages off
+- [finding fixed 8eb757ae] a layout's oldest name in a share code; the welcome window's Edit Mode card; ns.OwnPrdOn's comment
+- [finding fixed ac407067] the settings pages' saved links without the Follow HUD tab
+- [finding fixed bab675f4] 8 checks and lists still expecting the old Follow HUD, welcome window and layout; 500 matrix results of 227c09ad, b8adafea, d4883ca3, 7f6bcc86 and 9f55c167 in no card. None was a fault of the player copy
+- [flag decided: tell players] picking Shoulder Cam or Cinema in Profiles gives something else than before (in 0e218950's subject)
+- [flag decided: yes, update them] the changed expectations, in each commit's lines
+- [finding open] checks fadebatch, fadecheap, simturnchurn: they replay with the user's live saved settings, changed since; the same FAILs on d2dbfc8b's code, so test only. Keep up off for the Personal Resource Display, or a plate look on, didn't bring them back -> give them saved settings of their own
+- [finding open] suspected (B51): with an extra action button up in a fight, the cast bar and cooldowns may sit on the action bars till it ends
+- [finding open] not checked in game: every fix of this checkup
+- [finding open] translations: release step (the welcome window's two new tips among them)
