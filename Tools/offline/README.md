@@ -193,6 +193,8 @@ looks for `lua5.1`. (Don't put a `lua5.1` stand-in on PATH: Windows asks what to
 - `stylebacklinks.lua`: each Style page's gear back to its settings page (ns.SettingsIcon) and each settings
   page's palette to its Style page (ns.StyleIcon), opened, checked against its table and clicked; a new Style hub page
   fails till it's in the table.
+- `pagebynamematrix.lua`: a settings page opened by name (a link, favorite, search result) shows that page with the
+  window closed, open elsewhere or on its own line; the left list's line still opens its first tab.
 - `hublasttab.lua`: the tab last open under each settings icon (db.hubLastTab) kept through a /reload and a loading
   screen, forgotten by a real login, so each icon opens on its own page after a logout. One item's pages (`forget` in
   HUBS: Card Settings, Card Style, Card Sounds, Trigger Settings) are never saved: their icon opens its list page.

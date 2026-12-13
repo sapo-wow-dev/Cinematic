@@ -6501,6 +6501,9 @@ do
 		-- that tab is the one asked for by its own name)
 		local current = tile.hub.current
 		if not (current and current.canvas == tile.canvas and tile.english ~= name) then
+			-- (Kept before too: with the window open on another line, Select picks this one's line
+			-- at once (menu.MarkLine), and its OnShow opened the first tab. Prerelease sweep 2026-12-13.)
+			menu.askedTile, menu.askedAt = tile, GetTime()
 			Select(tile)
 		end
 		-- (Kept for this moment: the hub's line, shown next as the window opens (menu.HubLine's
