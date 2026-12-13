@@ -460,6 +460,7 @@ Dev\HealKitSupportTest.lua
 Dev\ForeverImmersionSupportTest.lua
 Dev\TotalRP3SupportTest.lua
 Dev\WhisperMessengerSupportTest.lua
+Dev\LeatrixPlusSupportTest.lua
 Dev\AddonClashTest.lua
 Dev\ControllerForeverFlickerTest.lua
 Dev\ControllerForeverSupportTest.lua
