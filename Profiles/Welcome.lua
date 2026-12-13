@@ -2610,32 +2610,26 @@ do
 		if ns.SlotPartMatches("bars", "pure") then return end
 		ns.ApplyPart("bars", cine and "split" or "grouped", OWN)
 	end
-	-- The nameplates with it (the user 2026-12-09: "make the cinematic layout in the welcome screen also
-	-- apply the cinematic nameplate quick settings"): on, Quick Settings' Cinematic theme; off, The game's,
-	-- only while they're still Cinematic's as it was picked (your own changes to them stay). Worked out
-	-- from the game's own plate numbers, no Quick tab needed (PlateQuickPage.lua's GameDebuffsHang).
-	-- Cost: once per flip, a theme's writes (about 20 settings) and one refresh of the plates.
-	local function ApplyPlateTheme(on)
-		if not (ns.PlateQuickPickTheme and ns.PlateQuickThemeNow) then return end
-		if on then
-			ns.PlateQuickPickTheme("cinematic")
-			return
+	-- The nameplates' and your cast bar's looks aren't this window's to change (the user 2026-12-13:
+	-- "lets disable that", and the cast bar: "Yes, stop it too"). From 2026-12-09 to v2.1.55 the layout
+	-- picked both Quick sections' Cinematic themes and turned their Style pages on (Nameplates on WoW
+	-- Forever, Unit Frames), marked: welcomeStyleOn, page = the profile it was on (not a profile's
+	-- setting). A player it's still on for keeps it till the layout goes off: The game's theme again,
+	-- only on that profile and while it's as picked. One with no mark (the page was on already) may be
+	-- your own pick: it stays. Cost: one read per flip off; with a mark, its theme's writes and a
+	-- refresh, once ever.
+	local function OldLooksOff()
+		local marks = ns.db.welcomeStyleOn
+		if type(marks) ~= "table" then return end
+		local here = ns.ActiveProfile and ns.ActiveProfile() or true
+		if marks.handlePlateStyle == here and ns.PlateQuickPickTheme and ns.PlateQuickThemeNow then
+			local key, edited = ns.PlateQuickThemeNow()
+			if key == "cinematic" and not edited then ns.PlateQuickPickTheme("game") end
 		end
-		local key, edited = ns.PlateQuickThemeNow()
-		if key == "cinematic" and not edited then ns.PlateQuickPickTheme("game") end
-	end
-	-- Your cast bar with it (the user 2026-12-09, "yes, add it"): its Quick section's Cinematic theme, the
-	-- spell's name in the bar (PlateCastStyle.lua); off, The game's, only while it's still Cinematic's as
-	-- picked. Both clients: its rows have no Layout part. Cost: once per flip, three settings and one
-	-- refresh of your cast bars.
-	local function ApplyCastTheme(on)
-		if not (ns.CastQuickPickTheme and ns.CastQuickThemeNow) then return end
-		if on then
-			ns.CastQuickPickTheme("cinematic")
-			return
+		if marks.ufStyle == here and ns.CastQuickPickTheme and ns.CastQuickThemeNow then
+			local key, edited = ns.CastQuickThemeNow()
+			if key == "cinematic" and not edited then ns.CastQuickPickTheme("game") end
 		end
-		local key, edited = ns.CastQuickThemeNow()
-		if key == "cinematic" and not edited then ns.CastQuickPickTheme("game") end
 	end
 	-- The letterbox in fights goes with the layout (the user 2026-12-09: "no
 	-- cinematic layout > letterbox fades in combat, cinematic layout >
@@ -2646,26 +2640,10 @@ do
 	local function LetterboxInFights(cine)
 		if S.letterbox then ns.db.letterboxAlways = cine and true or false end
 	end
-	-- The Style pages the layout's looks are on: the nameplates' Quick theme
-	-- (Nameplates) and your cast bar's (Unit Frames, its Your Cast Bar tab).
-	-- Both start off since 2026-12-10, as the game's look (StylePages.lua's
-	-- STYLE_GAME_OFF): on with the layout, marked (welcomeStyleOn, not a
-	-- profile's setting, with the profile it was on). Off with it: only one it
-	-- turned on, on the same profile, and only while it's back at the game's
-	-- look (ns.SettleStyleToGame: a page you dressed since stays). A page you
-	-- turned on yourself is never touched. Cost: once per flip, two settings.
-	local LAYOUT_PAGES = { "handlePlateStyle", "ufStyle" }
-	-- (plates: the Quick theme's written, WoW Forever's Edit Mode layout of ours.)
-	local function LayoutPagesOn(plates)
-		local db = ns.db
-		for _, key in ipairs(LAYOUT_PAGES) do
-			if (plates or key ~= "handlePlateStyle") and ns.DEFAULTS[key] ~= nil and db[key] == false then
-				db[key] = true
-				db.welcomeStyleOn = type(db.welcomeStyleOn) == "table" and db.welcomeStyleOn or {}
-				db.welcomeStyleOn[key] = ns.ActiveProfile and ns.ActiveProfile() or true
-			end
-		end
-	end
+	-- The Style pages an old version's window turned on (OldLooksOff's marks):
+	-- off with the layout, on the same profile, and only while they're back at
+	-- the game's look (ns.SettleStyleToGame: a page you dressed since stays).
+	-- A page you turned on yourself is never touched. None is turned on now.
 	local function LayoutPagesOff()
 		local db = ns.db
 		local marks = type(db.welcomeStyleOn) == "table" and db.welcomeStyleOn or nil
@@ -2693,12 +2671,11 @@ do
 		LetterboxInFights(on)
 		ApplyLayout()
 		if LayoutRow() then ApplyBarGroups(on) end
-		if on then LayoutPagesOn(HasLayout()) end
-		-- (The Quick tab's theme: Forever's, retail has none of its rows.)
-		if HasLayout() then ApplyPlateTheme(on) end
-		ApplyCastTheme(on)
-		-- (After the themes went back to the game's: a page left at its look goes off.)
-		if not on then LayoutPagesOff() end
+		-- (Their themes back to the game's first: a page left at its look goes off.)
+		if not on then
+			OldLooksOff()
+			LayoutPagesOff()
+		end
 	end
 	-- A part's master as its rows have it: on while any row is (a part off
 	-- coming on: its other row written off first, as it reads, so it doesn't
@@ -3532,8 +3509,8 @@ do
 			{ key = "layout", label = "Cinematic layout", layout = true, demo = "layout",
 				-- (The user 2026-12-09: "a focus on a clean UI so you can better focus on the world".)
 				-- (Cinema's frames with it since 2026-12-09: buffs and most frames down in fights.)
-				tip = "A clean UI, so you can focus on the world. Bars centered, menus in a corner, Cinematic's " ..
-					"nameplates, and no buffs or minimap in fights.",
+				tip = "A clean UI, so you can focus on the world. Bars centered, menus in a corner, and no buffs " ..
+					"or minimap in fights.",
 				retailTip = "A clean UI, so you can focus on the world. Fights bring up the Cooldown Manager, not " ..
 					"your bars, buffs or minimap." },
 		} },

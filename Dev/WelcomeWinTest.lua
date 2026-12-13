@@ -37,10 +37,10 @@
 --               Retail group (17 groups, the menus apart, no menus in
 --               fights), off is Classic group (the defaults, never an empty
 --               list), and the reach the frames' tick builds follows (a shot each)
---   platetheme  Cinematic layout clicked twice (back as it was): on gives the
---               nameplates Quick Settings' Cinematic theme, not edited; off
---               gives The game's back only from Cinematic as picked (a shot
---               each); every nameplate setting put back after
+--   platetheme  Cinematic layout clicked twice (back as it was): on leaves the
+--               nameplates' theme and page alone; off too, but for a theme an
+--               old version's window picked (The game's back; a shot each);
+--               every nameplate setting put back after
 --   cineframes  Cinematic layout clicked twice (back as it was): on gives
 --               Cinema's UI Auto Fade (its Shoulder Cam twin with the Shoulder
 --               Cam): no buffs in fights or with an enemy targeted, its
@@ -1981,14 +1981,10 @@ ns.TestKit.Define({
 			end
 			r:Verdict(row.control.on == was, "the switch back as it was (" .. tostring(was) .. ")")
 		end },
-		-- (The user 2026-12-09: Cinematic layout picks Quick Settings' Cinematic theme for the nameplates;
-		-- off, The game's, only while they're still Cinematic's as picked. Worked out from the game's own
-		-- plate numbers, no Quick tab needed: Plates/PlateQuickPage.lua's GameDebuffsHang. Clicked twice,
-		-- ending as it was; every nameplate setting a theme writes put back after.)
-		-- (The user 2026-12-09, "yes, add it": Cinematic layout picks your cast bar's Quick Cinematic theme,
-		-- the spell's name in the bar; off, The game's, only while it's still Cinematic's as picked. Both
-		-- clients. Clicked twice, ending as it was; the Quick rows put back after.)
-		{ key = "casttheme", title = "Cinematic layout puts your spell's name in your cast bar, off gives the game's back",
+		-- (The user 2026-12-13, "Yes, stop it too": Cinematic layout leaves your cast bar's theme alone. One an
+		-- old version's window picked (marked, welcomeStyleOn) goes back to The game's as the layout goes
+		-- off. Both clients. Clicked twice, ending as it was; the Quick rows put back after.)
+		{ key = "casttheme", title = "Cinematic layout leaves your cast bar's look alone",
 			handsOff = true, run = function(r)
 			if not (ns.CastQuickThemeNow and ns.CastQuickPickTheme) then
 				return r:Skip("Style isn't loaded: no cast bar themes")
@@ -2004,6 +2000,7 @@ ns.TestKit.Define({
 			for _, key in ipairs({ "playerCastQuickTheme", "playerCastName", "playerCastNameAlign", "playerCastTimer" }) do
 				r:Set(key, db[key])
 			end
+			r:Set("ufStyle", db.ufStyle)
 			local function Say(when)
 				local key, edited = ns.CastQuickThemeNow()
 				r:Log(("%s: switch %s, theme %s, edited %s, Spell name %s, Name in bar %s, Seconds left %s"):format(when,
@@ -2015,25 +2012,27 @@ ns.TestKit.Define({
 			local was = row.control.on
 			for i = 1, 2 do
 				local before = { ns.CastQuickThemeNow() }
-				local wasOn = row.control.on == true
+				local page = db.ufStyle
+				local marks = type(db.welcomeStyleOn) == "table" and db.welcomeStyleOn or {}
+				local old = row.control.on and marks.ufStyle ~= nil and marks.ufStyle == ns.ActiveProfile()
 				Click(r, row.control, ("Cinematic layout %s"):format(row.control.on and "off" or "on"))
 				r:Sleep(0.6)
 				local key, edited = Say(("after click %d"):format(i))
-				if row.control.on then
-					r:Verdict(key == "cinematic" and not edited and db.playerCastName == "inbar",
-						("on: your cast bar's Cinematic theme, the spell name in the bar (%s, edited %s, %s)")
-						:format(tostring(key), tostring(edited), tostring(db.playerCastName)))
-				elseif wasOn and before[1] == "cinematic" and not before[2] then
-					r:Verdict(key == "game" and not edited and db.playerCastName == "game",
-						("off from Cinematic as picked: The game's again (%s, edited %s)"):format(tostring(key), tostring(edited)))
-				else
-					r:Verdict(key == before[1] and edited == before[2], ("off from your own rows: left as they were (%s, edited %s)")
+				if old and before[1] == "cinematic" and not before[2] then
+					r:Verdict(key == "game" and not edited, ("off, the theme an old version picked: The game's again (%s, edited %s)")
 						:format(tostring(key), tostring(edited)))
+				else
+					r:Verdict(key == before[1] and edited == before[2] and (old or db.ufStyle == page),
+						("%s: your cast bar left as it was (%s, edited %s, page %s)"):format(row.control.on and "on" or "off",
+						tostring(key), tostring(edited), tostring(db.ufStyle)))
 				end
 			end
 			r:Verdict(row.control.on == was, "the switch back as it was (" .. tostring(was) .. ")")
 		end },
-		{ key = "platetheme", title = "Cinematic layout gives the nameplates the Cinematic theme, off gives the game's back",
+		-- (The user 2026-12-13, "lets disable that": Cinematic layout leaves the nameplates' theme alone.
+		-- One an old version's window picked (marked, welcomeStyleOn) goes back to The game's as the layout
+		-- goes off. Clicked twice, ending as it was; every nameplate setting a theme writes put back after.)
+		{ key = "platetheme", title = "Cinematic layout leaves the nameplates' look alone",
 			handsOff = true, run = function(r)
 			if not (ns.PlateQuickThemeNow and ns.PlateQuickThemeWrites) then
 				return r:Skip("Style isn't loaded: no nameplate themes")
@@ -2051,6 +2050,7 @@ ns.TestKit.Define({
 			r:Keep("plateLayoutWas", type(db.plateLayoutData) == "table" and Copy(db.plateLayoutData) or false)
 			r:Set("plateQuickTheme", db.plateQuickTheme)
 			r:Set("plateLayout", db.plateLayout)
+			r:Set("handlePlateStyle", db.handlePlateStyle)
 			for _, key in ipairs({ "cinematic", "game" }) do
 				for _, wr in ipairs(ns.PlateQuickThemeWrites(key)) do
 					if type(wr[1]) == "string" then r:Set(wr[1], db[wr[1]]) end
@@ -2075,24 +2075,20 @@ ns.TestKit.Define({
 			local startKey, startEdited = Say("before")
 			local was = row.control.on
 			for i = 1, 2 do
-				local wasCinematic = row.control.on == true or nil
 				local before = { ns.PlateQuickThemeNow() }
+				local page = db.handlePlateStyle
+				local marks = type(db.welcomeStyleOn) == "table" and db.welcomeStyleOn or {}
+				local old = row.control.on and marks.handlePlateStyle ~= nil and marks.handlePlateStyle == ns.ActiveProfile()
 				Click(r, row.control, ("Cinematic layout %s"):format(row.control.on and "off" or "on"))
 				r:Sleep(0.6)
 				local key, edited = Say(("after click %d"):format(i))
-				if row.control.on then
-					r:Verdict(key == "cinematic" and not edited, ("on: the nameplates' Cinematic theme, not edited (%s, edited %s)")
-						:format(tostring(key), tostring(edited)))
-					r:Verdict(ns.PlateQuickState("nameIn") == "on" and ns.PlateQuickState("spellIcon") == "inbar",
-						"on: Name in bar and the spell icon in the bar written")
-					local to, over = ns.PlateQuickGameDebuffsHang()
-					r:Log(("  the debuffs, worked out from the game's numbers: on %s, %s over"):format(tostring(to), tostring(over)))
-				elseif wasCinematic and before[1] == "cinematic" and not before[2] then
-					r:Verdict(key == "game" and not edited, ("off from Cinematic as picked: The game's again (%s, edited %s)")
+				if old and before[1] == "cinematic" and not before[2] then
+					r:Verdict(key == "game" and not edited, ("off, the theme an old version picked: The game's again (%s, edited %s)")
 						:format(tostring(key), tostring(edited)))
 				else
-					r:Verdict(key == before[1] and edited == before[2], ("off from your own plates: left as they were (%s, edited %s)")
-						:format(tostring(key), tostring(edited)))
+					r:Verdict(key == before[1] and edited == before[2] and (old or db.handlePlateStyle == page),
+						("%s: the nameplates left as they were (%s, edited %s, page %s)"):format(row.control.on and "on" or "off",
+						tostring(key), tostring(edited), tostring(db.handlePlateStyle)))
 				end
 				r:Shot(("Cinematic layout %s: the nameplates (a mob in view shows it)"):format(row.control.on and "on" or "off"),
 					{ behind = w })

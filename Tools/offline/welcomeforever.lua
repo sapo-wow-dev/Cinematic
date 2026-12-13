@@ -799,68 +799,56 @@ else
 		tostring(db.hoverGroups and #db.hoverGroups) .. " " .. #ns.GetHoverGroups())
 	Check("layout: off = micro menu, bags and XP bars back up in fights",
 		db.combatShow.micro ~= false and db.combatShow.bags ~= false and db.combatShow.xp ~= false)
-	-- (The nameplates with it, the user 2026-12-09: Quick Settings' Cinematic theme on, The game's off,
-	-- with no Quick tab built: worked out from the game's plate numbers, Forever's at Large.)
+	-- (The nameplates' look isn't the window's, the user 2026-12-13: on and off leave the game's theme and
+	-- the Nameplates page as they were, and a Cinematic theme of your own too. An old version's, marked:
+	-- welcomestylepagesmatrix.lua. The game's plate numbers: Forever's at Large.)
 	do
 		rawset(_G, "NamePlateSetupOptions", { healthBarHeight = 16.25, healthBarFontHeight = 17.5, castBarHeight = 7.5,
 			castIconHeight = 12.5, castBarFontHeight = 12.5, useClassicHealthBar = false, verticalScale = 1.25 })
 		rawset(_G, "NamePlateConstants", { SELECTED_BORDER_OFFSETS = { topLeftX = -3, topLeftY = 2, bottomRightX = 0,
 			bottomRightY = 2 } })
-		local function Theme()
-			if not ns.PlateQuickThemeNow then return "no theme reader" end
-			local key, edited, off = ns.PlateQuickThemeNow()
-			return key, edited, off
+		local function Plates()
+			local key, edited = ns.PlateQuickThemeNow()
+			return ("page %s, %s%s"):format(tostring(db.handlePlateStyle), key, edited and ", edited" or "")
 		end
-		Check("layout: no Quick tab built", ns.plateQuickPage == nil)
+		local at = Plates()
+		Check("layout: the nameplates at the game's look to start", at == "page false, game", at)
 		Flip(ns, "layout")
-		local key, edited, off = Theme()
-		Check("layout: on = the nameplates' Cinematic theme, not edited", key == "cinematic" and not edited,
-			tostring(key) .. " " .. tostring(edited) .. " " .. tostring(off))
-		Check("layout: ... its Name in bar and Spell icon in bar written", ns.PlateQuickState("nameIn") == "on"
-			and ns.PlateQuickState("spellIcon") == "inbar" and ns.PlateQuickState("spellName") == "inbar",
-			tostring(ns.PlateQuickState("nameIn")) .. " " .. tostring(ns.PlateQuickState("spellIcon")))
-		-- (Forever at Large, Name size 80%: the name 14 tall, under the bar's 8.1 + the border's 5 over
-		-- its middle: the debuffs on the bar, 5 over it.)
-		local to, over = ns.PlateQuickGameDebuffsHang()
-		Check("layout: ... the debuffs hung on the bar, 5 over it", to == "healthBar" and over == 5,
-			tostring(to) .. " " .. tostring(over))
+		Check("layout: on = the nameplates' look left alone", Plates() == "page false, game", Plates())
 		Flip(ns, "layout")
-		key, edited = Theme()
-		Check("layout: off = The game's again", key == "game" and not edited and db.plateQuickTheme == "game",
-			tostring(key) .. " " .. tostring(edited))
+		Check("layout: off = still left alone", Plates() == "page false, game", Plates())
+		db.handlePlateStyle = true
+		ns.PlateQuickPickTheme("cinematic")
 		Flip(ns, "layout")
-		ns.StyleKeyPut("plateCastTimer", true)
+		Check("layout: on, your own Cinematic theme kept", Plates() == "page true, cinematic", Plates())
 		Flip(ns, "layout")
-		key, edited = Theme()
-		Check("layout: off after your own change = your plates left as they are", key == "cinematic" and edited
-			and db.plateCastTimer == true, tostring(key) .. " " .. tostring(edited))
+		Check("layout: off, your own Cinematic theme kept", Plates() == "page true, cinematic", Plates())
 		ns.PlateQuickPickTheme("game")
+		db.handlePlateStyle = false
 		rawset(_G, "NamePlateSetupOptions", nil)
 		rawset(_G, "NamePlateConstants", nil)
 	end
-	-- (Your cast bar with it, the user 2026-12-09: its Quick section's Cinematic theme, the spell's name in
-	-- the bar; off, The game's, only while it's still Cinematic's as picked.)
+	-- (Nor your cast bar's, the user 2026-12-13, "Yes, stop it too": its theme and the Unit Frames page
+	-- as they were, yours too.)
 	do
-		local function CastTheme()
-			if not ns.CastQuickThemeNow then return "no theme reader" end
-			return ns.CastQuickThemeNow()
+		local function Cast()
+			local key, edited = ns.CastQuickThemeNow()
+			return ("page %s, %s%s, name %s"):format(tostring(db.ufStyle), key, edited and ", edited" or "",
+				tostring(db.playerCastName))
 		end
+		local GAME = "page false, game, name game"
+		Check("layout: your cast bar at the game's look to start", Cast() == GAME, Cast())
+		Flip(ns, "layout")
+		Check("layout: on = your cast bar's look left alone", Cast() == GAME, Cast())
+		Flip(ns, "layout")
+		Check("layout: off = still left alone, no mark", Cast() == GAME and db.welcomeStyleOn == nil, Cast())
+		db.ufStyle = true
+		ns.CastQuickPickTheme("cinematic")
+		Flip(ns, "layout")
+		Flip(ns, "layout")
+		Check("layout: on and off, your own Cinematic cast bar kept", Cast() == "page true, cinematic, name inbar", Cast())
 		ns.CastQuickPickTheme("game")
-		Flip(ns, "layout")
-		local key, edited = CastTheme()
-		Check("layout: on = your cast bar's Cinematic theme, the spell name in the bar", key == "cinematic" and not edited
-			and db.playerCastName == "inbar", tostring(key) .. " " .. tostring(edited) .. " " .. tostring(db.playerCastName))
-		Flip(ns, "layout")
-		key, edited = CastTheme()
-		Check("layout: off = your cast bar's The game's again", key == "game" and not edited and db.playerCastName == "game",
-			tostring(key) .. " " .. tostring(edited))
-		Flip(ns, "layout")
-		db.playerCastTimer = true
-		Flip(ns, "layout")
-		key, edited = CastTheme()
-		Check("layout: off after your own change = your cast bar left as it is", key == "cinematic" and edited
-			and db.playerCastName == "inbar" and db.playerCastTimer == true, tostring(key) .. " " .. tostring(edited))
-		ns.CastQuickPickTheme("game")
+		db.ufStyle = false
 	end
 	ns.ApplyPart("bars", "always")
 	Flip(ns, "layout")

@@ -1,21 +1,26 @@
--- The welcome window's Cinematic layout and the Style pages it turns on for
--- its looks (Profiles/Welcome.lua's LayoutPagesOn / LayoutPagesOff: Unit
--- Frames, and Nameplates on WoW Forever), every state (the audit kit's
--- matrix, Tools/offline/matrix.lua; fix card
--- Tools/audits/2026-12-10-welcome-style-pages-settle.md):
+-- The welcome window's Cinematic layout leaves the nameplates' and your cast
+-- bar's looks alone, and puts back the ones an old version's window dressed
+-- (Profiles/Welcome.lua's OldLooksOff / LayoutPagesOff: the Style pages Unit
+-- Frames, and Nameplates on WoW Forever), every state (the audit kit's matrix,
+-- Tools/offline/matrix.lua; fix cards
+-- Tools/audits/2026-12-10-welcome-style-pages-settle.md and
+-- 2026-12-13-welcome-plate-theme-not-picked.md):
 --   python -I Tools/offline/run.py Tools/offline/welcomestylepagesmatrix.lua [forever|retail] < /dev/null
 --   python -I Tools/audit.py diff Tools/offline/welcomestylepagesmatrix.lua forever --base <ref>
--- A fresh load per cell, both pages off (their defaults). Enable Style
+-- A fresh load per cell. The looks (look): off, both pages off at the game's
+-- theme; "yours", both pages on with Quick Settings' Cinematic theme, picked by
+-- you before the layout; "window", the same but marked once the layout is on,
+-- as 2026-12-10 to v2.1.55 saved it; "windowedit", that with your own change to
+-- each; "otherprofile", marked on a profile you aren't on. Enable Style
 -- (styleGeneral) on or off as the layout goes on, and as it goes off; then
--- Enable Style on and the layout on and off once more. Each cell:
---   on: the pages after the layout went on (uf, plates: 1 on, 0 off), and
---       whether the settings were bumped and the plates refreshed after the
---       pages went on (bump, plates refreshed: y/n; refresh n/a on retail);
---   off: the pages after it went off, and whether the window's mark is kept;
---   again: the pages after the second on and off.
--- The rule: a page the layout turned on goes off with it while it's still at
--- the game's look; when it can't be turned off yet (Enable Style off), the
--- mark stays, so the next time the layout goes off it does.
+-- Enable Style on and the layout on and off once more. Each cell, with the
+-- layout on > off > on and off again: each page (uf, plates: 1 on, 0 off) and
+-- its theme (+ if edited; retail has none for nameplates), and once off,
+-- whether the window's mark is kept.
+-- The rule: the layout never turns a page on or picks a theme. One an old
+-- version's window did goes back with the layout off, unless you changed it
+-- since; when the page can't be turned off yet (Enable Style off), the mark
+-- stays, so the next time the layout goes off it does.
 -- luacheck: push ignore 111 112 113 121 122 212
 local client = arg and arg[1] or "forever"
 
@@ -48,8 +53,14 @@ local function Load()
 	return ns
 end
 local function Flip(ns, key) ns.WelcomeForever.Rows()[key].control:Click() end
-local function Pages(db)
-	return ("uf=%d plates=%d"):format(db.ufStyle == true and 1 or 0, db.handlePlateStyle == true and 1 or 0)
+local function Looks(ns)
+	local db = ns.db
+	local key, edited = ns.CastQuickThemeNow()
+	local uf = ("uf=%d/%s%s"):format(db.ufStyle == true and 1 or 0, key, edited and "+" or "")
+	local plates = " plates=" .. (db.handlePlateStyle == true and 1 or 0)
+	if client == "retail" then return uf .. plates end
+	key, edited = ns.PlateQuickThemeNow()
+	return uf .. plates .. "/" .. key .. (edited and "+" or "")
 end
 
 local Matrix = dofile("Tools/offline/matrix.lua")
@@ -57,6 +68,7 @@ Matrix.Run({
 	name = "welcome-style-pages",
 	fixed = { client = client },
 	dims = {
+		{ "look", { "off", "yours", "window", "windowedit", "otherprofile" } },
 		{ "styleon", { "on", "off" } }, -- (Enable Style as the layout goes on)
 		{ "styleoff", { "on", "off" } }, -- (Enable Style as the layout goes off)
 	},
@@ -64,46 +76,74 @@ Matrix.Run({
 		local ns = Load()
 		local db = ns.db
 		db.ufStyle, db.handlePlateStyle = false, false
+		local function Dress()
+			db.ufStyle = true
+			ns.CastQuickPickTheme("cinematic")
+			if client == "retail" then return end
+			db.handlePlateStyle = true
+			ns.PlateQuickPickTheme("cinematic")
+		end
+		-- (After the window's first open, which starts a new install's "My setup" from the defaults.)
 		ns.WelcomeForever.Show()
-		-- (What the settings bump and the plates' refresh saw: the pages as they were then.)
-		local bumpSaw, plateSaw
-		local bump, plates = ns.BumpSettings, ns.RefreshPlateHealthStyle
-		ns.BumpSettings = function(...)
-			bumpSaw = Pages(db)
-			return bump(...)
-		end
-		ns.RefreshPlateHealthStyle = function(...)
-			plateSaw = db.handlePlateStyle == true
-			return plates(...)
-		end
+		if c.look == "yours" then Dress() end
 		db.styleGeneral = c.styleon == "on"
-		bumpSaw, plateSaw = nil, nil
 		Flip(ns, "layout")
-		local on = Pages(db)
-		local seen = { ("on: %s bump=%s plates refreshed=%s"):format(on, bumpSaw == on and "y" or "n",
-			client == "retail" and "n/a" or plateSaw and "y" or "n") }
+		if c.look ~= "off" and c.look ~= "yours" then
+			Dress()
+			local where = c.look == "otherprofile" and "Another profile" or ns.ActiveProfile()
+			db.welcomeStyleOn = { ufStyle = where, handlePlateStyle = client ~= "retail" and where or nil }
+			if c.look == "windowedit" then
+				db.playerCastTimer = true
+				if client ~= "retail" then ns.StyleKeyPut("plateCastTimer", true) end
+			end
+		end
+		local seen = { "on: " .. Looks(ns) }
 		db.styleGeneral = c.styleoff == "on"
 		Flip(ns, "layout")
-		seen[2] = ("off: %s mark=%s"):format(Pages(db), type(db.welcomeStyleOn) == "table" and "y" or "n")
+		seen[2] = ("off: %s mark=%s"):format(Looks(ns), type(db.welcomeStyleOn) == "table" and "y" or "n")
 		db.styleGeneral = true
 		Flip(ns, "layout")
 		Flip(ns, "layout")
-		seen[3] = "again: " .. Pages(db)
-		ns.BumpSettings, ns.RefreshPlateHealthStyle = bump, plates
+		seen[3] = "again: " .. Looks(ns)
 		return table.concat(seen, " > ")
 	end,
-	pins = {
-		-- (On: both pages on Forever, Unit Frames on retail; bumped and the plates refreshed after.)
-		-- (Off with Enable Style on: back off, mark gone; again the same.)
-		{ client == "retail" and "" or "client=none",
-			"on: uf=1 plates=0 bump=y plates refreshed=n/a > off: uf=0 plates=0 mark=n > again: uf=0 plates=0" },
-		{ client == "forever" and "" or "client=none",
-			"on: uf=1 plates=1 bump=y plates refreshed=y > off: uf=0 plates=0 mark=n > again: uf=0 plates=0" },
-		-- (Off with Enable Style off: the pages can't be settled yet, the mark stays; the next off does it.)
-		{ client == "retail" and "styleoff=off" or "client=none",
-			"on: uf=1 plates=0 bump=y plates refreshed=n/a > off: uf=1 plates=0 mark=y > again: uf=0 plates=0" },
-		{ client == "forever" and "styleoff=off" or "client=none",
-			"on: uf=1 plates=1 bump=y plates refreshed=y > off: uf=1 plates=1 mark=y > again: uf=0 plates=0" },
+	pins = client == "retail" and {
+		{ "look=off", "on: uf=0/game plates=0 > off: uf=0/game plates=0 mark=n > again: uf=0/game plates=0" },
+		{ "look=yours",
+			"on: uf=1/cinematic plates=0 > off: uf=1/cinematic plates=0 mark=n > again: uf=1/cinematic plates=0" },
+		{ "look=window", "on: uf=1/cinematic plates=0 > off: uf=0/game plates=0 mark=n > again: uf=0/game plates=0" },
+		{ "look=window styleoff=off",
+			"on: uf=1/cinematic plates=0 > off: uf=1/game plates=0 mark=y > again: uf=0/game plates=0" },
+		{ "look=windowedit",
+			"on: uf=1/cinematic+ plates=0 > off: uf=1/cinematic+ plates=0 mark=n > again: uf=1/cinematic+ plates=0" },
+		{ "look=windowedit styleoff=off",
+			"on: uf=1/cinematic+ plates=0 > off: uf=1/cinematic+ plates=0 mark=y > again: uf=1/cinematic+ plates=0" },
+		{ "look=otherprofile",
+			"on: uf=1/cinematic plates=0 > off: uf=1/cinematic plates=0 mark=n > again: uf=1/cinematic plates=0" },
+		{ "look=otherprofile styleoff=off",
+			"on: uf=1/cinematic plates=0 > off: uf=1/cinematic plates=0 mark=y > again: uf=1/cinematic plates=0" },
+	} or {
+		-- (Never touched: off, or yours.)
+		{ "look=off",
+			"on: uf=0/game plates=0/game > off: uf=0/game plates=0/game mark=n > again: uf=0/game plates=0/game" },
+		{ "look=yours", "on: uf=1/cinematic plates=1/cinematic > off: uf=1/cinematic plates=1/cinematic mark=n"
+			.. " > again: uf=1/cinematic plates=1/cinematic" },
+		-- (An old version's window's: the game's with the layout off, and not back on with it.)
+		{ "look=window", "on: uf=1/cinematic plates=1/cinematic > off: uf=0/game plates=0/game mark=n"
+			.. " > again: uf=0/game plates=0/game" },
+		-- (Enable Style off: the pages can't be settled yet, the mark stays; the next off does it.)
+		{ "look=window styleoff=off", "on: uf=1/cinematic plates=1/cinematic > off: uf=1/game plates=1/game mark=y"
+			.. " > again: uf=0/game plates=0/game" },
+		-- (Changed since: yours.)
+		{ "look=windowedit", "on: uf=1/cinematic+ plates=1/cinematic+ > off: uf=1/cinematic+ plates=1/cinematic+ mark=n"
+			.. " > again: uf=1/cinematic+ plates=1/cinematic+" },
+		{ "look=windowedit styleoff=off", "on: uf=1/cinematic+ plates=1/cinematic+ > off: uf=1/cinematic+ "
+			.. "plates=1/cinematic+ mark=y > again: uf=1/cinematic+ plates=1/cinematic+" },
+		-- (Dressed on another profile: this one's left.)
+		{ "look=otherprofile", "on: uf=1/cinematic plates=1/cinematic > off: uf=1/cinematic plates=1/cinematic mark=n"
+			.. " > again: uf=1/cinematic plates=1/cinematic" },
+		{ "look=otherprofile styleoff=off", "on: uf=1/cinematic plates=1/cinematic > off: uf=1/cinematic "
+			.. "plates=1/cinematic mark=y > again: uf=1/cinematic plates=1/cinematic" },
 	},
 })
 -- luacheck: pop
