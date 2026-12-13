@@ -4232,6 +4232,7 @@ function ns.ApplyShoulderCam()
 			end
 			Write(yours, "CameraReduceUnexpectedMovement", "0")
 			Write(yours, "test_cameraOverShoulder", ShoulderValue())
+			drive.wroteBlend = blend -- (how far in it's written: Settled)
 			-- Vertical offset (shoulderCamHeight): the game's tilt, its pad
 			-- from 0.4 (the game's) down to 0.2, the lowest it put you (rule
 			-- forever.dynamicpitch.pad-curve: 19% of the screen lower at 15
@@ -5449,7 +5450,9 @@ local function Settled()
 	if drive.offset then
 		if demo or ns.shoulderTestHold or (ns.DialogueUICameraOn and ns.DialogueUICameraOn()) then return false end
 		-- (The offset: all the way in or out, no form swap or push.)
-		if blend ~= (paused and 0 or 1) or swapBy or boostUntil or GetTime() < pushOver then
+		-- (And its last step written, not only counted: resting, that came up to
+		-- 1 s later, the offset 0.01 short till then.)
+		if blend ~= (paused and 0 or 1) or drive.wroteBlend ~= blend or swapBy or boostUntil or GetTime() < pushOver then
 			return false
 		end
 		if not paused then
@@ -5495,7 +5498,9 @@ end
 
 -- (Resting on the timer, DriveShown above: whether it may, and its next look.)
 function drive.MaySleep()
-	if (ns.perfOld and (ns.perfOld.shoulderSleep or ns.perfOld.shoulder)) or followRest.moved then return false end
+	-- (A frame of theirs moved, only while they follow: the Follow HUD off, nothing looks and
+	-- takes the mark away, and the loop ran every frame till a /reload. Checkup 2026-12-13.)
+	if (ns.perfOld and (ns.perfOld.shoulderSleep or ns.perfOld.shoulder)) or drive.follow and followRest.moved then return false end
 	-- (The frames' first look since it settled done on the frame's own
 	-- schedule (REST_LOOK): it takes up what's left of the zoom's glide, a
 	-- part of a pixel; on the timer that came a second later, the matrix.)

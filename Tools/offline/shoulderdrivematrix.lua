@@ -465,6 +465,39 @@ if ns.ShoulderDriveState then
 	end
 	print(("%s shoulder-drive ticked off and on at rest: the frames set off at once (%d of 39 late)"):format(
 		slow == 0 and "PASS" or "FAIL", slow))
+	-- Whether it rests on its timer 10 s after one of these, the frames following you or not: their look
+	-- asked for (going back to the mouse from the gamepad UI does), their tick taken off, a frame of
+	-- theirs moved by the game. Not following, nothing looked and took the mark away: it ran every frame
+	-- till a /reload (checkup 2026-12-13, fix card 2026-12-13-shoulder-rest-follow-off.md).
+	Matrix.Run({
+		name = "shoulder-rest",
+		fixed = { client = client },
+		dims = { { "frames", { "follow", "off" } }, { "after", { "nothing", "asked", "unticked", "moved" } } },
+		cell = function(c)
+			Setup(c.frames == "follow" or c.after ~= "asked" and c.after ~= "nothing")
+			for _ = 1, 600 do Tick() end
+			if c.frames == "off" then
+				db.shoulderCamFrames = false
+				ns.ShoulderUpdateFollow()
+				for _ = 1, 120 do Tick() end
+			elseif c.after == "unticked" then
+				return "(off's)"
+			end
+			if c.after == "asked" then ns.ShoulderUpdateFollow() end
+			if c.after == "moved" then
+				_G.PlayerCastingBarFrame:ClearAllPoints()
+				_G.PlayerCastingBarFrame:SetPoint("CENTER", UIParent, "CENTER", 0, -210)
+			end
+			for _ = 1, 600 do Tick() end
+			local rests = 0
+			for _ = 1, 120 do
+				Tick()
+				if ns.ShoulderDriveState().asleep then rests = rests + 1 end
+			end
+			return rests > 100 and "rests" or rests == 0 and "every frame" or "in between: " .. rests
+		end,
+		pins = { { "", "rests" }, { "frames=follow after=unticked", "(off's)" } },
+	})
 	-- (Off: no loop at all.)
 	db.shoulderCam, db.shoulderCamFrames = false, false
 	ns.ApplyShoulderCam()
