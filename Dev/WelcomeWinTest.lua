@@ -46,6 +46,9 @@
 --               Cam): no buffs in fights or with an enemy targeted, its
 --               tooltips and plates; off gives your buffs back only from
 --               Cinema's as picked (a shot each)
+--   fadealone   Auto-hide UI off, Cinematic layout clicked twice (back as it
+--               was): Auto-hide UI stays off, CineMode doesn't start, and
+--               Exit CineMode's places stay as ticked (a shot each)
 --   gryphons    Cinematic layout clicked on, off, on, off (back as it was):
 --               4 s watched after each (a line per change: layout, bar 1,
 --               each gryphon), then both gryphons alike, each as the game's
@@ -2348,12 +2351,11 @@ ns.TestKit.Define({
 				end
 				return table.concat(on, ",")
 			end
+			-- (Auto-hide UI and Exit CineMode's places aside, as the window asks: they aren't the layout's.)
 			local function Part()
-				if ns.SlotPartMatches("frames", "cinelayout") then return "cinelayout" end
-				if ns.SlotPartMatches("frames", "cinelayoutprd") then return "cinelayoutprd" end
-				if ns.SlotPartMatches("frames", "pure") then return "pure" end
-				if ns.SlotPartMatches("frames", "prd") then return "prd" end
-				if ns.SlotPartMatches("frames", "standard") then return "standard" end
+				for _, part in ipairs({ "cinelayout", "cinelayoutprd", "pure", "prd", "standard" }) do
+					if ns.SlotPartMatches("frames", part, W().FramesKeep) then return part end
+				end
 				return "other"
 			end
 			local function Say(when)
@@ -2392,6 +2394,43 @@ ns.TestKit.Define({
 					{ behind = w })
 			end
 			r:Verdict(row.control.on == was, "the switch back as it was (" .. tostring(was) .. ")")
+		end },
+		-- (The user 2026-12-13: "cinematic layout seems to apply autohide UI". Auto-hide UI off, then the layout
+		-- clicked twice, ending as it was: Auto-hide UI and Exit CineMode's places stay, and CineMode doesn't
+		-- start. Every order of the two switches: offline, welcomefadelayoutmatrix.lua.)
+		{ key = "fadealone", title = "Cinematic layout leaves Auto-hide UI off, and your places, as they are",
+			handsOff = true, run = function(r)
+			local w = Window()
+			if not (w and w:IsShown()) then w = OpenWindow(r) if not w then return end end
+			local row, fade = Row("layout"), Row("fade")
+			if not row then return r:Skip("no Cinematic layout row on this client") end
+			r:Require(not InCombatLockdown(), "out of a fight")
+			if W().Page() ~= 1 then W().ShowPage(1) end
+			r:Sleep(0.3)
+			KeepLayout(r)
+			KeepFrames(r)
+			local was = row.control.on
+			if fade.control.on then Click(r, fade.control, "Auto-hide UI off") end
+			r:Sleep(1)
+			-- (One of the places ticked: the layout put it back to its default, unticked.)
+			r:Set("offInRaids", true)
+			r.cineAllowed = true -- (or the kit turns it off itself: nothing proven)
+			local inCine = ns.IsCineModeOn and ns.IsCineModeOn()
+			r:Verdict(not inCine, "CineMode off to start with")
+			for i = 1, 2 do
+				Click(r, row.control, ("Cinematic layout %s"):format(row.control.on and "off" or "on"))
+				r:Sleep(3) -- (the layout's own switch waits for the UI up to 2.5 s)
+				r:Log(("click %d: layout %s, fadeUI %s, its switch %s, CineMode %s (%s), off in raids %s"):format(i,
+					tostring(row.control.on), tostring(ns.db.fadeUI), tostring(fade.control.on), tostring(ns.IsCineModeOn()),
+					tostring(ns.cineOffWhy), tostring(ns.db.offInRaids)))
+				r:Verdict(ns.db.fadeUI == false and fade.control.on == false,
+					("layout %s: Auto-hide UI still off, its switch too"):format(row.control.on and "on" or "off"))
+				r:Verdict(ns.db.offInRaids == true, "Exit CineMode's raids tick kept")
+				r:Verdict(not ns.IsCineModeOn(), "CineMode didn't start")
+				r:Shot(("Auto-hide UI off, Cinematic layout %s"):format(row.control.on and "on" or "off"), { behind = w })
+			end
+			r.cineAllowed = nil
+			r:Verdict(row.control.on == was, "the layout switch back as it was (" .. tostring(was) .. ")")
 		end },
 		-- (The user 2026-12-09: "turning cinematic layout on then off hides the left actionbar eagle". Each
 		-- gryphon is an Edit Mode system of its own on Forever, hidden by the game when it wouldn't fit beside

@@ -2408,9 +2408,15 @@ do
 	local FRAMES_CINE = { "cinelayout", "cinelayoutprd", "pure", "prd" }
 	-- Whether the personal resource display's twin (prd, cinelayoutprd).
 	local FRAMES_PRD = { cinelayoutprd = true, prd = true }
+	-- Not the layout's, though UI Auto Fade's other choices (Never, Only when solo) set them: whether the UI
+	-- fades (the Auto-hide UI switch's) and the places and groups CineMode is off in. Left alone by the
+	-- layout, and not asked about in FramesCine. (The user 2026-12-13, "cinematic layout seems to apply
+	-- autohide UI": each flip put them all back to their defaults, the Auto-hide UI switch still off.)
+	local FRAMES_KEEP = { fadeUI = true, offInDungeons = true, offInRaids = true, offInPvP = true, offInBGs = true,
+		offInParty = true, offInRaidGroup = true }
 	local function FramesCine()
 		for _, part in ipairs(FRAMES_CINE) do
-			if ns.SlotPartMatches("frames", part) then return part end
+			if ns.SlotPartMatches("frames", part, FRAMES_KEEP) then return part end
 		end
 	end
 
@@ -2486,10 +2492,10 @@ do
 			if (now == nil and wasCine) or (now ~= nil and not FRAMES_PRD[now]) then return end
 			-- (From the personal resource display's twins, in their own family: Cinema's own (pure,
 			-- prd) keep Ultra responsive nameplates' rows, checkup 2026-12-09; the switch's otherwise.)
-			ns.ApplyPart("frames", now == "prd" and "pure" or "cinelayout", OWN)
+			ns.ApplyPart("frames", now == "prd" and "pure" or "cinelayout", OWN, FRAMES_KEEP)
 		elseif wasCine and now then
 			-- (Between fights keeps your portrait up, Shoulder Cam or not.)
-			ns.ApplyPart("frames", "standard", OWN)
+			ns.ApplyPart("frames", "standard", OWN, FRAMES_KEEP)
 		end
 	end
 	-- Text on You isn't this window's to turn on (the user 2026-12-13: "disable
@@ -2577,7 +2583,7 @@ do
 			local cine = FramesCine()
 			ns.db.handleFrames = true
 			for _, key in ipairs(AdvKeys()) do ns.db[key] = ns.DEFAULTS[key] end
-			if cine then ns.ApplyPart("frames", cine, OWN) end
+			if cine then ns.ApplyPart("frames", cine, OWN, FRAMES_KEEP) end
 		else
 			-- (Effects only show in CineMode unless ticked to show outside it:
 			-- with the UI not fading, CineMode comes only with a camera.)
@@ -3853,6 +3859,7 @@ do
 		PadIn = function() return padIn end,
 		Notice = function() return UI.notice end,
 		Visions = VISION_ROWS,
+		FramesKeep = FRAMES_KEEP,
 		Default = false, -- (true: the one every player gets, below)
 	}
 	-- (WoW Forever and retail: Classic Era keeps the old window.)

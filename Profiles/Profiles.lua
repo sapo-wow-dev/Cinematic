@@ -824,9 +824,11 @@ do
 		end
 		return true
 	end
-	function ns.SlotPartMatches(slot, part)
+	-- (keep: settings left out of it, key -> true; nil: none.)
+	function ns.SlotPartMatches(slot, part, keep)
 		local same = true
 		EachInSlot(slot, PartValues(slot, part), function(k, row, value)
+			if keep and keep[k] then return end
 			local live = ns.db[k]
 			if row ~= nil then
 				local list = live
@@ -899,10 +901,12 @@ do
 		end
 	end
 
-	function ns.ApplyPart(slot, part, ownName)
+	-- (keep: settings of the slot left as they are, key -> true; nil: none.)
+	function ns.ApplyPart(slot, part, ownName, keep)
 		ns.EnsureOwnProfile(ownName)
 		local padBefore = ns.PadValuesBegin() -- (a choice is the mouse's: the gamepad's copy after it, End)
 		EachInSlot(slot, PartValues(slot, part), function(k, row, value)
+			if keep and keep[k] then return end
 			if row == nil then
 				-- (A copy: the part's values are kept, PartValues.)
 				ns.db[k] = type(value) == "table" and CopyTable(value) or value
