@@ -10,6 +10,7 @@ Base: v2.1.55
 - own-stop, own-stop-cast, player-stop (227c09ad): one wide frame held every following frame back, or the frames slid under your player frame; now each slides as far as it can beside it, 4 short of it. The cast bar is over from its first frame, where it slid from the middle before.
 - welcome-frames (7f6bcc86, b8adafea): the welcome window's Shoulder Cam switch swapped Cinema's frames for the ones with the Personal Resource Display; now it only moves the camera.
 - shoulder-floor (d4883ca3): the pet and stance bars on screen raise how low the frames may go to their top (145), as the action bars do.
+- power-bars-dip (2dc6692b): your power crossing the Keep up share, the power bars snapped up or out; now they fade, as the player frame does.
 
 ## Who relies on the old behavior
 - Players: told in those commits' subjects. Others: checked then.
@@ -92,6 +93,8 @@ Test: Tools/offline/shoulderfloormatrix.lua retail
 | shoulder-floor | addon=elvui vehicle=off small=stance | floor=100 room=150 | floor=145 room=105 |
 | shoulder-floor | gamebars=hidden addon=none vehicle=off small=pet | floor=0 room=250 | floor=145 room=105 |
 | shoulder-floor | gamebars=hidden addon=none vehicle=off small=stance | floor=0 room=250 | floor=145 room=105 |
+| power-bars-dip | power=over move=power-crosses | comes up at once | comes up |
+| power-bars-dip | power=under move=power-crosses | goes out at once | goes out |
 
 ## Expectations changed
 | File | Check | Was | Now | OK'd |
