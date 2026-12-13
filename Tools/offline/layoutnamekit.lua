@@ -135,6 +135,15 @@ edit.layouts[1].layoutName = "CINE_FOREVER_RETAIL_LAYOUT"
 Login("forever", DB("CINE_FOREVER_RETAIL_LAYOUT"), {})
 Check("the oldest name: renamed, no second", Names() == NEW and On() == NEW, Names())
 
+-- (The other one's oldest name, out of a share code: what its new name gives, ours made.)
+for _, name in ipairs({ "Personal Resource Centered", "CINE_PURE_CINEMA_LAYOUT" }) do
+	edit = { activeLayout = 3, layouts = { Mine("Mine") } }
+	ns = Login("forever", DB(""), {})
+	ns.db.editModeLayout = name
+	ns.ApplyProfileLayout()
+	Check(name .. " picked, not in Edit Mode: on Cinematic", Names() == "Mine, Cinematic" and On() == NEW, Names() .. "; on " .. On())
+end
+
 -- The player's own Cinematic, beside ours.
 edit = { activeLayout = 4, layouts = { Mine(NEW), Deep(old) } }
 ns = Login("forever", DB(OLD), {})

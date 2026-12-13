@@ -3654,14 +3654,13 @@ do
 				"warning away while the Shoulder Cam is on. Agree covers it too." },
 		{ title = "Edit Mode layout", icon = "Interface\\Icons\\INV_Misc_EngGizmos_20",
 			text = "Some features add a layout of Cinematic's own. Yours stay as they are.",
-			tip = "Cinematic layout and the Shoulder Cam use an Edit Mode layout of Cinematic's own. Your own " ..
+			tip = "Cinematic layout makes an Edit Mode layout of Cinematic's own and switches to it. Your own " ..
 				"layouts stay as they are.",
 			-- (Where there's no Cinematic layout row (retail): nothing here makes
 			-- a layout, retail's Shoulder Cam keeps yours (ProfileChoices.lua's
 			-- ownprd). The welcome audit 2026-12-09: the card said it did.)
 			noRowText = "Cinematic leaves your Edit Mode layouts as they are.",
-			noRowTip = "Nothing here changes your Edit Mode layout. If you pick one of Cinematic's layouts later, " ..
-				"it's a layout of its own, and yours stay as they are." },
+			noRowTip = "Nothing here changes your Edit Mode layout, and Cinematic doesn't make one of its own." },
 		{ title = "Removing it", icon = "Interface\\Icons\\Spell_Nature_TimeStop",
 			text = "Before you remove Cinematic, click Reset addon, then Reset EVERYTHING.",
 			tip = "Before you remove Cinematic, click Reset addon on its main settings page, then Reset " ..

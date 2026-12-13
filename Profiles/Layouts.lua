@@ -391,6 +391,7 @@ ns.LayoutMakeable = Makeable
 -- player's own). Looked up as it's used, never written to the profile: the
 -- list can be empty for a moment at login.
 local function Available(info, name)
+	name = ns.LAYOUT_RENAMED[name] or name -- (a share code or a saved profile from before its new name)
 	if name == "" or not ns.EDIT_MODE_LAYOUTS[name] or Makeable(name) or IndexOf(info, name) then return name end
 	return Makeable(ns.LAYOUT_NAME) and ns.LAYOUT_NAME or ""
 end

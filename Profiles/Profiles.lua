@@ -421,8 +421,8 @@ local PROFILE_SWITCHES = {
 local function Marks() return ns.chardb or ns.db end
 ns.ProfileSwitchMarks = Marks
 -- Whether the player has the personal resource display on themselves: on in
--- the game, and not by a profile of ours (its mark). The welcome window's
--- pair asks (Welcome.lua's ApplyLayout). Cost: one setting read, per click.
+-- the game, and not by a profile of ours (its mark). Asked by Dev/WelcomeWinTest.lua
+-- only, since the welcome window's pair no longer does (b8adafea).
 function ns.OwnPrdOn()
 	return GetCVar("nameplateShowSelf") == "1" and not Marks().prdTurnedOn
 end
