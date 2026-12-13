@@ -4,6 +4,9 @@
 --   python -I Tools/offline/run.py Tools/offline/switchreload.lua <forever|retail> profiles [from [to]]
 --   python -I Tools/offline/run.py Tools/offline/switchreload.lua <forever|retail> settings <profile> [from-to] [words]
 --   python -I Tools/offline/run.py Tools/offline/switchreload.lua <forever|retail> plant <profile> [from-to] [words]
+-- <profile> can have a theme put on it, every Style page on: "Blank Slate+codex" (most Style
+-- settings show nothing at the game's look; Blank Slate hides nothing, so what they dress shows). [words]: in the setting's id or its page's name;
+-- several with a comma ("nameplate style,tint").
 -- On the replay bench (Tools/sim/bench.lua: the game's frames from the last
 -- calibration, alpha, points, colors and game settings kept). Each case:
 --   1. log in on the starting settings, play a few seconds, make the change as
@@ -54,13 +57,62 @@ dofile = function(path)
 		return load(who, toc, function(wow, ns)
 			onInstall(wow, ns)
 			local M = wow.Methods
+			-- (A game bar's fill: a file to start with, read back as last set. With none, Cinematic had
+			-- nothing to put back and every look switched off read as left on, 2026-12-12.)
+			local getFill = M.GetStatusBarTexture
+			local function Fill(f)
+				local fill = rawget(f, "_barTexture")
+				if not fill then
+					fill = M.CreateTexture(f)
+					rawset(f, "_barTexture", fill)
+					rawset(fill, "_srMade", nil) -- (the game's, not art of ours)
+					if rawget(f, "_gamePath") then rawset(fill, "_texture", "the game's fill") end
+				end
+				return fill
+			end
+			M.GetStatusBarTexture = function(f)
+				if rawget(f, "_kind") == "StatusBar" and rawget(f, "_gamePath") then return Fill(f) end
+				return getFill(f)
+			end
+			M.SetStatusBarTexture = function(f, file)
+				local fill = Fill(f)
+				if type(file) ~= "table" then rawset(fill, "_texture", file) rawset(fill, "_atlas", nil) end
+			end
+			-- (A game region the recording gives no parent: one all the same, as every region has.)
+			local getParent = M.GetParent
+			M.GetParent = function(f)
+				local parent = getParent(f)
+				if parent == nil and rawget(f, "_gamePath") and f ~= rawget(_G, "UIParent") then return rawget(_G, "UIParent") end
+				return parent
+			end
+			-- (Each takes the other's place.)
+			local INSTEAD = { SetFont = "SetFontObject", SetFontObject = "SetFont", SetTexture = "SetAtlas", SetAtlas = "SetTexture",
+				SetStatusBarTexture = "SetStatusBarAtlas", SetStatusBarAtlas = "SetStatusBarTexture" }
 			local function Keep(name, was)
+				local get = M["Get" .. name:sub(4)]
 				return function(f, ...)
 					local set = rawget(f, "_set")
 					if not set then
 						set = {}
 						rawset(f, "_set", set)
+						rawset(f, "_start", {})
 					end
+					-- (What it read before its first change: put back to that, it's as if never set.)
+					local start = rawget(f, "_start")
+					if start[name] == nil then
+						start[name] = false
+						if name == "SetStatusBarTexture" then
+							start[name] = "the game's fill"
+						elseif get and rawget(f, "_gamePath") then
+							local read = { pcall(get, f) }
+							if read[1] then
+								local parts = {}
+								for i = 2, #read do parts[#parts + 1] = Text(read[i]) end
+								start[name] = table.concat(parts, ",")
+							end
+						end
+					end
+					if INSTEAD[name] then set[INSTEAD[name]] = nil end
 					local parts = {}
 					for i = 1, select("#", ...) do parts[i] = Text((select(i, ...))) end
 					set[name] = table.concat(parts, ",")
@@ -91,7 +143,8 @@ dofile = function(path)
 			-- (The ones the stand-in has no method for: kept, answering as its stub did.)
 			for _, name in ipairs({ "SetScale", "SetSize", "SetWidth", "SetHeight", "SetFont", "SetTextColor",
 				"SetDesaturated", "SetTexCoord", "SetFrameStrata", "SetFrameLevel", "SetShadowOffset", "SetShadowColor",
-				"SetBlendMode", "SetColorTexture", "SetClampedToScreen", "SetMouseClickEnabled", "SetDrawLayer" }) do
+				"SetBlendMode", "SetColorTexture", "SetClampedToScreen", "SetMouseClickEnabled", "SetDrawLayer",
+				"SetMaskTexture" }) do
 				if not rawget(M, name) then M[name] = Keep(name, nil) end
 			end
 		end)
@@ -145,13 +198,53 @@ for _, info in pairs(frameMap) do info.alpha = "1" end
 local function Play(bench, seconds)
 	for _ = 1, math.floor(seconds * FPS) do bench:Step(1 / FPS) end
 end
+-- (An enemy's and a friendly player's nameplate, built as the game's were in a recording, and a speech
+-- bubble: with none on screen the Nameplate, Name and Bubble Style pages showed nothing, 2026-12-12.)
+local plateMap = (realDofile("Tools/sim/scenarios/" .. (client == "retail" and "calibrate-here-1203-0629-retail"
+	or client == "forever" and "calibrate-city-forever" or "none") .. ".lua") or {}).plateMap
+assert(plateMap, "no nameplate parts in the recording")
+for _, info in pairs(plateMap) do info.alpha = "1" end
+collectgarbage("collect")
+-- (Our preview's copy of a plate empties the game's aura pool, which the recording's parts don't have.)
+local buildPlate = Bench.BuildPlate
+function Bench:BuildPlate(plate, ...)
+	local built = buildPlate(self, plate, ...)
+	for _, f in ipairs({ plate, rawget(plate, "UnitFrame") }) do
+		local auras = rawget(f, "AurasFrame")
+		if type(auras) == "table" and not rawget(auras, "auraItemFramePool") then
+			rawset(auras, "auraItemFramePool", { ReleaseAll = function() end })
+		end
+	end
+	return built
+end
+local function OnScreen(bench)
+	local units = bench.state.units
+	units.nameplate1 = { exists = true, guid = "Creature-0-0-0-0-99-1", name = "Plate Mob", reaction = 2, hp = 80 }
+	units.nameplate2 = { exists = true, guid = "Player-1-00000098", name = "Plate Friend", reaction = 5, hp = 90, isplayer = true }
+	bench:PlateAdded("nameplate1")
+	bench:PlateAdded("nameplate2")
+	local make = bench.wow.CreateFrame or CreateFrame
+	local bubble = make("Frame", nil, WorldFrame)
+	local inside = make("Frame", nil, bubble)
+	local words = inside:CreateFontString()
+	words:SetText("Hello there")
+	inside.String = words
+	rawset(bubble, "_gamePath", "bubble")
+	rawset(inside, "_gamePath", "bubble.inside")
+	rawset(words, "_gamePath", "bubble.words")
+	bench.bubbleParts = { bubble, inside, words }
+	rawset(bubble, "GetChildren", function() return inside end)
+	rawset(_G, "C_ChatBubbles", { GetAllChatBubbles = function() return { bubble } end })
+	bench:Fire("CHAT_MSG_SAY", "Hello there", "Plate Friend", "", "", "Plate Friend", "", 0, 0, "", 0, 1, "Player-1-00000098")
+end
 local function Login(state)
-	local opts = { client = client, fps = FPS, frameMap = frameMap, cvars = state and state.cvars,
+	local opts = { client = client, fps = FPS, frameMap = frameMap, plateMap = plateMap, cvars = state and state.cvars,
 		saved = state and state.account, savedChar = state and state.char }
 	local bench = Bench.New(opts)
 	bench.seenErrors = {}
 	bench:Fire("PLAYER_ENTERING_WORLD", true, false)
 	bench:Fire("LOADING_SCREEN_DISABLED")
+	OnScreen(bench)
 	return bench
 end
 local made = 0
@@ -175,6 +268,16 @@ end
 local UNSET = { SetScale = { ["1"] = true }, SetIgnoreParentAlpha = { ["false"] = true, ["nil"] = true },
 	SetDesaturated = { ["false"] = true, ["nil"] = true, ["0"] = true }, SetVertexColor = { ["1,1,1"] = true, ["1,1,1,1"] = true },
 	SetTexCoord = { ["0,1,0,1"] = true }, SetText = { [""] = true, ["nil"] = true } }
+local function AsStarted(f, name, value)
+	if UNSET[name] and UNSET[name][value] then return true end
+	-- (A getter the bench has no answer for, put back as it was read: its stand-in.)
+	if value:find("^table") and (name == "SetFontObject" or name:find("^SetShadow") or name == "SetDrawLayer") then return true end
+	local start = rawget(f, "_start") and rawget(f, "_start")[name]
+	if not start or start == "" then return false end
+	local function Plain(text) return (text:gsub(",nil", ""):gsub(",$", "")) end
+	local a, b = Plain(start), Plain(value)
+	return a == b or a == b .. ",1" or b == a .. ",1"
+end
 local function InView(f)
 	local n = 0
 	while type(f) == "table" and rawget(f, "_children") and n < 60 do
@@ -196,14 +299,22 @@ end
 local function Look(bench)
 	local look = {}
 	local function Put(key, value) look[key] = value end
-	for path, f in pairs(bench.gameFrames or {}) do
+	local game = {}
+	for path, f in pairs(bench.gameFrames or {}) do game[path] = f end
+	for unit, plate in pairs(bench.plates) do
+		for _, f in ipairs(rawget(plate, "_simParts") or {}) do
+			game[unit .. " " .. tostring(rawget(f, "_gamePath") or "plate")] = f
+		end
+	end
+	for _, f in ipairs(bench.bubbleParts) do game[rawget(f, "_gamePath")] = f end
+	for path, f in pairs(game) do
 		local at = "game " .. path .. " | "
 		Put(at .. "shown", tostring(rawget(f, "_shown") ~= false))
 		Put(at .. "alpha", Text(rawget(f, "_alpha") or 1))
 		local points = Points(f)
 		if points ~= "" then Put(at .. "points", points) end
 		for name, value in pairs(rawget(f, "_set") or {}) do
-			if not (UNSET[name] and UNSET[name][value]) then Put(at .. name, value) end
+			if not AsStarted(f, name, value) then Put(at .. name, value) end
 		end
 	end
 	for name, value in pairs(bench.cvars) do
@@ -238,7 +349,7 @@ local function Look(bench)
 			end
 		end
 	end
-	for _, f in pairs(bench.gameFrames or {}) do Art(f) end
+	for _, f in pairs(game) do Art(f) end
 	for _, f in ipairs(bench.wow.frames) do if not rawget(f, "_gamePath") then Art(f) end end
 	for at, kinds in pairs(art) do
 		local list = {}
@@ -273,7 +384,7 @@ local function LookAround(bench)
 	S.player.speed = 0
 	bench:Fire("PLAYER_STOPPED_MOVING")
 	Play(bench, 3)
-	S.units.target = { exists = true, guid = "Creature-0-0-0-0-99-0", name = "Mob", reaction = 2, hp = 60, combat = true }
+	S.units.target = { exists = true, guid = "Creature-0-0-0-0-99-1", name = "Plate Mob", reaction = 2, hp = 60, combat = true }
 	bench:Fire("PLAYER_TARGET_CHANGED")
 	S.player.combat = true
 	bench:Fire("PLAYER_REGEN_DISABLED")
@@ -356,11 +467,32 @@ local function Print(label, diffs, control, most)
 	return #keys
 end
 
+local LOOKS = { "ufStyle", "rfStyle", "prdStyle", "abStyle", "cdmStyle", "tooltipStyle", "bubblesStyle",
+	"minimapStyle", "combatTextStyle", "handlePlateStyle", "plateCastStyle", "plateNameStyle", "selfTextStyle",
+	"irStyle", "tintStyle", "unitCastStyle", "questTalkStyled", "questItemStyle", "rollStyle", "emoteStyle",
+	"visionsStyle", "rangeHintStyle" }
 -- A player on a profile: a fresh install, the profile picked, logged out.
-local function Base(profile)
+local function Base(from)
+	local profile, theme = from:match("^(.-)%+(.+)$")
+	profile = profile or from
 	local bench = Login(nil)
 	Play(bench, 2)
 	assert(bench.ns.SetProfile(profile), "no profile " .. tostring(profile))
+	if theme then
+		local ns = bench.ns
+		assert(ns.StyleThemeByKey(theme), "no theme " .. theme)
+		for _, switch in ipairs(ns.STYLE_GAME_OFF) do ns.db[switch] = true end
+		-- (A look is off with the features it's under: every one of those on.)
+		for _, look in ipairs(LOOKS) do
+			if ns.DEFAULTS[look] ~= nil then
+				ns.db[look] = true
+				local feature = ns.LOOK_FEATURE[look]
+				for _, key in ipairs(type(feature) == "table" and feature or { feature }) do ns.db[key] = true end
+			end
+		end
+		assert(ns.ApplyStyleTheme(theme), "the theme wasn't put on")
+		ns.BumpSettings()
+	end
 	Play(bench, SETTLE)
 	local names = {}
 	for _, p in ipairs(bench.ns.BUILTIN_PROFILES) do names[#names + 1] = p.name end
@@ -371,8 +503,20 @@ local function Base(profile)
 	local again = Login(state)
 	local now = 0
 	for _ in pairs(again.ns.db) do now = now + 1 end
+	if theme then
+		local on, off = {}, {}
+		-- (In effect, not only ticked: a look is off with the feature it's under.)
+		for _, switch in ipairs(LOOKS) do
+			if again.ns.DEFAULTS[switch] ~= nil then
+				local list = again.ns.StyleOn(switch) and on or off
+				list[#list + 1] = switch
+			end
+		end
+		assert(again.ns.db.styleTheme == theme, "the theme wasn't kept over the login")
+		print(("THEME %s: on %s; off %s"):format(theme, table.concat(on, " "), table.concat(off, " ")))
+	end
 	assert(now >= was * 0.9, ("the settings weren't kept over a login: %d of %d"):format(now, was))
-	print(("BASE %s: %d settings saved, %d after the login"):format(profile, was, now))
+	print(("BASE %s: %d settings saved, %d after the login"):format(from, was, now))
 	return state, names
 end
 
@@ -429,9 +573,20 @@ elseif mode == "settings" or mode == "plant" then
 	local state = Base(profile)
 	local probe = Login(state)
 	Play(probe, 1)
-	local ids = {}
+	local ids, pages = {}, {}
+	local function Wanted(c)
+		if not argC then return true end
+		local text = (c.id .. " " .. c.page):lower()
+		for word in argC:lower():gmatch("[^,]+") do if text:find(word, 1, true) then return true end end
+		return false
+	end
 	for _, c in ipairs(Controls(probe.ns)) do
-		if not argC or (c.id .. " " .. c.page):lower():find(argC:lower(), 1, true) then ids[#ids + 1] = c.id end
+		if Wanted(c) then ids[#ids + 1], pages[#pages + 1] = c.id, c.page end
+	end
+	if argB == "list" then
+		for n, id in ipairs(ids) do print(("%d\t%s\t%s"):format(n, id, pages[n])) end
+		Forget(state)
+		return
 	end
 	probe = nil -- luacheck: ignore 311
 	collectgarbage("collect")
@@ -447,6 +602,13 @@ elseif mode == "settings" or mode == "plant" then
 		local want, left = {}, 0
 		for _, id in ipairs(list) do want[id] = true left = left + 1 end
 		local diffs, ok, note = Case(state, function(bench)
+			-- (A switch that asks first, Enable Style's "Turn it off?": answered yes.)
+			local asked
+			local popup = bench.ns.ShowPopup
+			bench.ns.ShowPopup = function(which, ...)
+				asked = which
+				if popup then return popup(which, ...) end
+			end
 			local controls = Controls(bench.ns)
 			-- (The settings window open while it's clicked and a moment after, as a player has it: kept
 			-- answers ask again only then, ns.SettingsGate. Closed, the vignette read as a bug, 2026-12-12.)
@@ -458,7 +620,11 @@ elseif mode == "settings" or mode == "plant" then
 					c.frame:Refresh()
 					local was = c.frame:GetChecked() and true or false
 					c.frame:SetChecked(not was)
+					asked = nil
 					local good, err = pcall(c.frame:GetScript("OnClick"), c.frame, "LeftButton")
+					if good and asked == "CINEMATIC_NAMES_OFF" then
+						good, err = pcall(StaticPopupDialogs[asked].OnAccept)
+					end
 					if not good then print("FAIL click " .. c.id .. ": " .. tostring(err)) end
 					-- (A click that took reads back changed: one that didn't tests nothing, and is said.)
 					c.frame:Refresh()
@@ -466,11 +632,18 @@ elseif mode == "settings" or mode == "plant" then
 				end
 			end
 			Play(bench, 2)
+			-- (Shut as the game shuts it: every kept answer asks again, ns.WatchSettingsCanvas. Left out,
+			-- the combat numbers' hold read as staying till a /reload, 2026-12-12.)
 			open.switchreload = nil
+			bench.ns.BumpSettings()
 		end)
 		if not ok then print("FAIL " .. table.concat(list, " ", 1, math.min(#list, 4)) .. ": " .. tostring(note)) end
-		for k in pairs(diffs) do if control[k] or told[k] then diffs[k] = nil end end
-		return diffs
+		local again = 0
+		for k in pairs(diffs) do
+			if told[k] and not control[k] then again = again + 1 end
+			if control[k] or told[k] then diffs[k] = nil end
+		end
+		return diffs, again
 	end
 	-- (The planted break: each setting written as its click would, with nothing
 	-- refreshed, the mistake this looks for. Found, or the check sees nothing.)
@@ -498,6 +671,8 @@ elseif mode == "settings" or mode == "plant" then
 					c.frame:Refresh()
 					c.frame:SetChecked(not c.frame:GetChecked())
 					pcall(c.frame:GetScript("OnClick"), c.frame, "LeftButton")
+					local ask = StaticPopupDialogs.CINEMATIC_NAMES_OFF
+					if ask and c.frame:GetChecked() then pcall(ask.OnAccept) end
 				end
 			end
 			for k, v in pairs(bench.ns.db) do
@@ -531,10 +706,14 @@ elseif mode == "settings" or mode == "plant" then
 		local batch = {}
 		for k = i, math.min(i + BATCH - 1, to) do batch[#batch + 1] = ids[k] end
 		for _ = 1, 12 do -- (so many finds a batch at most)
-			local diffs = Try(batch)
+			local diffs, again = Try(batch)
 			local key
 			for k in pairs(diffs) do if not key or k < key then key = k end end
-			if not key then break end
+			if not key then
+				-- (Told under an earlier setting: said, or a second cause of the same looks clean.)
+				if again > 0 then print(("AGAIN %d-%d: %d differences told before, with what's left of these"):format(i, math.min(i + BATCH - 1, to), again)) end
+				break
+			end
 			local one, few = Narrow(batch, key)
 			local alone = one and Try({ one }) or diffs
 			found = found + Print(one and ("setting " .. one) or ("settings together (" .. #few .. "): " .. table.concat(few, " ")),
