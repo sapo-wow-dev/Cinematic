@@ -27,6 +27,29 @@ return {
   },
   -- Our dev tools ---------------------------------------------------------
   {
+    id = "freelook-probe-fight-binding",
+    status = "fixed",
+    title = "Blocked in a fight: the free look probe changed a mouse button's job while turning (CursorDriverTest.lua StopLook)",
+    match = { all = { "CursorDriverTest.lua", "in function 'pcall'" } },
+    why = {
+      call = "SetMouselookOverrideBinding(\"BUTTON3\", ...) in a fight: ADDON_ACTION_BLOCKED, named UNKNOWN() from the put back and resume() from the step's coroutine, pcall ok",
+      caller = "Dev/CursorDriverTest.lua ButtonJob and StopLook (/cine debug freelook step 3 and its put back)",
+      path = "the probe asked whether a fight blocks it: set, cleared, then cleared again by the step's end and by the put back, still in the fight (x4, run q3ca7, 2026-12-12 19:09:07 and 19:09:16). The step's three show only the kit's resume, so simprobe-fight-secure-write claims them: they were these",
+      rule = "the buttons' jobs while turning can't be changed in a fight (rule forever.mouselook.override-binding-fight)",
+      pattern = "a clean-up run in a fight that calls a protected function whether or not there's anything to undo",
+    },
+    dont = "Never call SetMouselookOverrideBinding under InCombatLockdown; judge a protected call by the blocked count, never by pcall's ok.",
+    fix = "2026-12-12: the fight step no longer calls it and StopLook asks InCombatLockdown first. Tools/offline/freelookkit.lua counts calls in a fight (none)",
+    engine = { "forever.mouselook.override-binding-fight" },
+    seen = { "2026-12-12" },
+    example = [[19:09:16.41 BLOCKED: ADDON_ACTION_BLOCKED: UNKNOWN()
+  CinematicDev: UNKNOWN() (in combat)
+      [C]: ?
+      [C]: in function 'pcall'
+      [CinematicDev/Dev/CursorDriverTest.lua]:172: in function <...terface/AddOns/CinematicDev/Dev/CursorDriverTest.lua:171>]],
+    source = "test queue q3ca7, /cine debug freelook, Forever, 2026-12-12 19:09:16",
+  },
+  {
     id = "buffwatch-secret-timer-text",
     status = "fixed",
     title = "The dev copy's buff watcher compared the game's secret buff timer text (BuffFadeTest.lua Read)",
