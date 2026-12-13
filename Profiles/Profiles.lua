@@ -1451,6 +1451,12 @@ local function CastPlateChanges(base, fn)
 	end
 end
 
+-- (2026-12-13: the Follow HUD's two, kept on from before they were off to start
+-- with, ns.FollowHudKeep: nothing to see with the Shoulder Cam off, so not a
+-- change of the player's then.)
+local FOLLOW_IDLE = { shoulderCamFrames = true, shoulderCamFollowSelfText = true }
+local function IdleKept(k) return FOLLOW_IDLE[k] and not ns.db.shoulderCam end
+
 -- Settings changed from the active profile's base, for the Profiles page's
 -- "(changed)". (Not the lists: those are tables whatever's in them. Nor what
 -- the Vitals theme put on: LowHealth.lua's SyncThemeLook, not the player.)
@@ -1458,7 +1464,7 @@ function ns.ProfileChanged()
 	local base = ns.ProfileBase()
 	local fromTheme = type(ns.db.lowHealthFromTheme) == "table" and ns.db.lowHealthFromTheme.values or {}
 	for k in pairs(ns.DEFAULTS) do
-		if IsProfileKey(k) and ns.db[k] ~= base[k] and not (fromTheme[k] ~= nil and fromTheme[k] == ns.db[k]) then
+		if IsProfileKey(k) and ns.db[k] ~= base[k] and not (fromTheme[k] ~= nil and fromTheme[k] == ns.db[k]) and not IdleKept(k) then
 			return true
 		end
 	end
@@ -1474,7 +1480,7 @@ function ns.ProfileChangedDebug()
 	local fromTheme = type(ns.db.lowHealthFromTheme) == "table" and ns.db.lowHealthFromTheme.values or {}
 	local keys = {}
 	for k in pairs(ns.DEFAULTS) do
-		if IsProfileKey(k) and ns.db[k] ~= base[k] and not (fromTheme[k] ~= nil and fromTheme[k] == ns.db[k]) then
+		if IsProfileKey(k) and ns.db[k] ~= base[k] and not (fromTheme[k] ~= nil and fromTheme[k] == ns.db[k]) and not IdleKept(k) then
 			keys[#keys + 1] = k
 		end
 	end

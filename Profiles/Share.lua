@@ -333,7 +333,7 @@ function ns.ReadSharedProfile(text)
 	if (tonumber(data.defaultsSince) or 0) < 20261214 and ns.NamesAloneOffForImport then
 		ns.NamesAloneOffForImport(data.settings)
 	end
-	-- (And Frames follow you, off since 20261215: one from before with the Shoulder Cam on left it out as on.)
+	-- (And Frames follow you, off since 20261215: one from before left it out as on.)
 	if (tonumber(data.defaultsSince) or 0) < 20261215 and ns.FollowHudKeepForImport then
 		ns.FollowHudKeepForImport(data.settings)
 		-- (And its Text on You row, new since and ticked: theirs had none.)

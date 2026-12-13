@@ -7941,11 +7941,13 @@ end
 -- The Follow HUD (the Shoulder Cam's Frames follow you) off to start with
 -- since 2026-12-13, and the built-ins' picks changed with it (the user): the
 -- Shoulder Cam profile is Cinema with the camera moved, and retail's Cinema
--- leaves your Edit Mode layout alone. Whoever has the Shoulder Cam on keeps
--- their frames sliding: true written where a copy left it out. Whoever has it
--- off gets the new default, off (the user's OK, the same day).
--- The live settings hold every value already: only the off is written, with
--- the other input's kept copy of it (padStash). A saved profile and a reset
+-- leaves your Edit Mode layout alone. Everyone here already keeps what they
+-- had, the Shoulder Cam on or off (the user, the same day: "make sure no
+-- existing users settings are changed"; with it off they got the new default
+-- till then): true written where a copy left it out.
+-- The live settings hold it already, the other input's kept copy (padStash)
+-- too; one last here before the setting came has none (the defaults fill in
+-- after this): true, as they'd have had. A saved profile and a reset
 -- point hold what differs from their base: each setting the old base had
 -- another value for, and the copy has none, gets the old one (a list whole).
 -- Backups, a deleted profile's too, and older shared codes are stored against
@@ -7958,7 +7960,7 @@ local FOLLOW_OLD_PICKS = {
 	["Shoulder Cam"] = { layout = { forever = "shoulder", retail = "ownprd" }, frames = "prd" },
 }
 function ns.FollowHudKeepForImport(settings)
-	if type(settings) == "table" and settings.shoulderCam == true and settings.shoulderCamFrames == nil then
+	if type(settings) == "table" and settings.shoulderCamFrames == nil then
 		settings.shoulderCamFrames = true
 	end
 end
@@ -7976,31 +7978,14 @@ function ns.FollowHudKeep(db)
 		for k, v in pairs(value) do out[k] = Copy(v) end
 		return out
 	end
-	local function StashOff(store)
-		for _, side in pairs(type(store.padStash) == "table" and store.padStash or {}) do
-			if type(side) == "table" and type(side.keys) == "table" and side.keys.shoulderCamFrames then
-				side.keys.shoulderCamFrames = false
-			end
-		end
-	end
-	local cam = db.shoulderCam
-	if type(db.offUntilPicked) == "table" and db.offUntilPicked.shoulderCam ~= nil then
-		cam = db.offUntilPicked.shoulderCam
-	end
-	if not cam then
-		db.shoulderCamFrames = false
-		StashOff(db)
-	end
+	if db.shoulderCamFrames == nil then db.shoulderCamFrames = true end
 	local function Keep(store, name)
 		if type(store) ~= "table" then return end
 		local okOld, old = pcall(ns.RawProfileBase, name, FOLLOW_OLD, FOLLOW_OLD_PICKS)
 		local okNew, new = pcall(ns.RawProfileBase, name)
 		if not (okOld and okNew) then return end
-		local on = store.shoulderCam
-		if on == nil then on = old.shoulderCam end
-		if not on then StashOff(store) end
 		for key, value in pairs(old) do
-			if store[key] == nil and (on or key ~= "shoulderCamFrames") and not Same(value, new[key]) then
+			if store[key] == nil and not Same(value, new[key]) then
 				store[key] = Copy(value)
 			end
 		end
