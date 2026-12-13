@@ -9,7 +9,7 @@
 -- of your portrait, only for a player who has the display on themselves. Off,
 -- or on only because a profile of ours turned it on (ours): the Cinematic
 -- layout's own and your portrait, the display never turned on. Frames follow
--- you and Text on You either way.
+-- you either way. Text on You never turned on by either.
 -- A fresh load per cell, the two switched on in either order, then the one
 -- switched on last off and on again, then both off. Each cell: the pair on >
 -- the pair again > both off, as "Edit Mode layout, who fights bring up, the
@@ -66,7 +66,7 @@ end
 local retail = client == "retail"
 local CINE = retail and "yours" or "Retail Inspired"
 local OVER = retail and "yours" or "Shoulder Cam"
-local TEXT = retail and "off" or "on" -- (retail has no Text on You)
+local TEXT = "off" -- (not the window's to turn on, the user 2026-12-13)
 local PRD_PAIR = OVER .. ", PRD, setting 1, follow on, text " .. TEXT
 local PLAIN_PAIR = CINE .. ", portrait, setting 0, follow on, text " .. TEXT
 -- (Your own display, with the pair off: both up, your choice, 2026-12-10.)

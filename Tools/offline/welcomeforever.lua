@@ -912,13 +912,14 @@ else
 		db.editModeLayout)
 	Check("layout: ... the personal resource display, not your portrait, in fights", PortraitDown(db), Shown(db))
 	Check("layout: ... Frames follow you on", db.shoulderCamFrames == true, tostring(db.shoulderCamFrames))
-	-- (Text on You with the pair, the user 2026-12-09.)
-	Check("layout: ... Text on You on (the game's text, where the Shoulder Cam puts you)",
-		db.selfTextStyle == true and db.welcomeSelfTextOn == true, tostring(db.selfTextStyle))
+	-- (Text on You isn't the window's to turn on, the user 2026-12-13; an old
+	-- version's, still on and marked: welcomeselftextmatrix.lua.)
+	Check("layout: ... Text on You left off", db.selfTextStyle == false and db.welcomeSelfTextOn == nil,
+		tostring(db.selfTextStyle))
 	CinemaFrames(ns, "layout: + Shoulder Cam", "cinelayoutprd")
 	ns.WelcomeForever.Show()
 	Flip(ns, "layout")
-	Check("layout: off + Shoulder Cam: Text on You off again", db.selfTextStyle == false and db.welcomeSelfTextOn == nil,
+	Check("layout: off + Shoulder Cam: Text on You still off", db.selfTextStyle == false and db.welcomeSelfTextOn == nil,
 		tostring(db.selfTextStyle))
 	Check("layout: off + Shoulder Cam = your own", (db.editModeLayout or "") == "", db.editModeLayout)
 	Check("layout: ... your buffs back in fights", ns.IsCombatShowOn("buffs") == true and db.handleTooltips
@@ -930,7 +931,7 @@ else
 	Check("layout: on again + Shoulder Cam: not your portrait", db.editModeLayout == "Shoulder Cam"
 		and PortraitDown(db), Shown(db))
 	Check("layout: ... Frames follow you on again", db.shoulderCamFrames == true, tostring(db.shoulderCamFrames))
-	Check("layout: ... Text on You on again", db.selfTextStyle == true, tostring(db.selfTextStyle))
+	Check("layout: ... Text on You still off", db.selfTextStyle == false, tostring(db.selfTextStyle))
 	Check("layout: ... the personal resource display on, up in fights",
 		db.prdOn == true and type(db.combatShow) == "table" and db.combatShow.prd == true)
 	CinemaFrames(ns, "layout: on again + Shoulder Cam", "cinelayoutprd")

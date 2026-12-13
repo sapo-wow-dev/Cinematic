@@ -53,8 +53,9 @@
 --   lbfights    the Letterbox on, Cinematic layout clicked twice (back as it
 --               was): on, the letterbox's row Always (up through fights);
 --               off, not (fades in fights); the Letterbox back as it was
---   selftext    Cinematic layout and Shoulder Cam clicked: both on turn Text
---               on You on, either off turns it off; one you turned on stays
+--   selftext    Cinematic layout and Shoulder Cam clicked: both on leave Text
+--               on You off; one an old version's window turned on goes off
+--               with either; one you turned on stays
 --   reloadwhy   Cinematic layout clicked off and on (back as it was): what
 --               the reload box asks after each, and each frame against the
 --               layout; then a scratch copy (bar 1 60 up) saved, switched to
@@ -2295,8 +2296,8 @@ ns.TestKit.Define({
 			r:Verdict(row.control.on == was, "the switch back as it was (" .. tostring(was) .. ")")
 			if not lbWas then Click(r, lb.control, "Letterbox off again") end
 		end },
-		-- (The user 2026-12-09: "turn on Combat text on you when cinematic layout and shoulder cam are on".)
-		{ key = "selftext", title = "Cinematic layout + Shoulder Cam turn Text on You on; either off turns it off, yours stays",
+		-- (The window doesn't turn Text on You on, the user 2026-12-13; v2.1.49 to v2.1.55 did with both on.)
+		{ key = "selftext", title = "Cinematic layout + Shoulder Cam leave Text on You off; an old version's goes with them, yours stays",
 			handsOff = true, run = function(r)
 			if ns.isRetail then return r:Skip("retail: no Text on You") end
 			local w = Window()
@@ -2308,6 +2309,7 @@ ns.TestKit.Define({
 			if W().Page() ~= 1 then W().ShowPage(1) end
 			r:Sleep(0.3)
 			local was, shWas, textWas, markWas = row.control.on, sh.control.on, ns.db.selfTextStyle, ns.db.welcomeSelfTextOn
+			local whereWas = ns.db.welcomeSelfTextProfile
 			local function Say(what)
 				return ("%s (layout %s, Shoulder Cam %s, Text on You %s, the window's mark %s)"):format(what,
 					tostring(row.control.on), tostring(sh.control.on), tostring(ns.db.selfTextStyle),
@@ -2324,17 +2326,16 @@ ns.TestKit.Define({
 			Set(row.control, true, "Cinematic layout on")
 			r:Verdict(ns.db.selfTextStyle == false, Say("layout alone: Text on You stays off"))
 			Set(sh.control, true, "Shoulder Cam on")
-			local st = ns.SelfTextState and ns.SelfTextState()
-			r:Verdict(ns.db.selfTextStyle == true and ns.db.welcomeSelfTextOn == true, Say("both on: Text on You on"))
-			r:Verdict(st and st.mirrorHooked == true, "... the game's text mirrored (hooked "
-				.. tostring(st and st.mirrorHooked) .. ")")
-			r:Shot("selftext-on")
+			r:Verdict(ns.db.selfTextStyle == false and ns.db.welcomeSelfTextOn == nil, Say("both on: Text on You stays off"))
+			-- On and marked, as an old version's window saved it: off with either switch.
+			ns.db.selfTextStyle, ns.db.welcomeSelfTextOn, ns.db.welcomeSelfTextProfile = true, true, ns.ActiveProfile()
+			ns.RefreshSelfTextStyle()
 			Set(sh.control, false, "Shoulder Cam off")
 			r:Verdict(ns.db.selfTextStyle == false and ns.db.welcomeSelfTextOn == nil,
-				Say("Shoulder Cam off: Text on You off again"))
+				Say("Shoulder Cam off: an old version's Text on You off"))
 			Set(sh.control, true, "Shoulder Cam on")
+			r:Verdict(ns.db.selfTextStyle == false, Say("both on again: it stays off"))
 			Set(row.control, false, "Cinematic layout off")
-			r:Verdict(ns.db.selfTextStyle == false, Say("layout off: Text on You off again"))
 			-- Yours: turned on with the pair off, the pair's on and off leave it on.
 			ns.db.selfTextStyle = true
 			ns.RefreshSelfTextStyle()
@@ -2345,7 +2346,7 @@ ns.TestKit.Define({
 			-- Back as it was.
 			Set(row.control, was == true, "Cinematic layout back")
 			Set(sh.control, shWas == true, "Shoulder Cam back")
-			ns.db.selfTextStyle, ns.db.welcomeSelfTextOn = textWas, markWas
+			ns.db.selfTextStyle, ns.db.welcomeSelfTextOn, ns.db.welcomeSelfTextProfile = textWas, markWas, whereWas
 			ns.RefreshSelfTextStyle()
 			r:Verdict(row.control.on == was and sh.control.on == shWas, Say("both switches back as they were"))
 		end },

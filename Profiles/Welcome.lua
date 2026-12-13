@@ -2394,7 +2394,7 @@ do
 	-- (The Shoulder Cam alone on retail: your own layout with the personal
 	-- resource display, its ownprd choice. Below.)
 	local HasOwnPrd
-	local SelfTextWith -- (with ApplyLayout, below)
+	local OldSelfTextOff -- (with ApplyLayout, below)
 	-- The Cinematic layout row: where there's an Edit Mode layout of ours
 	-- (Forever) or retail's own (the user 2026-12-09: the row on retail too,
 	-- Cinema's frames and bars without a layout).
@@ -2510,34 +2510,23 @@ do
 			ns.ApplyPart("frames", "standard", OWN)
 		end
 	end
-	-- Text on You with the Cinematic layout and the Shoulder Cam together (the
-	-- user 2026-12-09: "turn on Combat text on you when cinematic layout and
-	-- shoulder cam are on"): its page on, its defaults the game's own text
-	-- mirrored where the Shoulder Cam puts you (SelfTextStyle.lua). Off with
-	-- either, only if this window turned it on and it's still on (a page you
-	-- turned on yourself stays; its settings are never touched). WoW Forever
-	-- only: retail has no Text on You. Cost: once per flip, one setting and
-	-- its refresh.
+	-- Text on You isn't this window's to turn on (the user 2026-12-13: "disable
+	-- that"). From 2026-12-09 (v2.1.49 to v2.1.55) the Cinematic layout and the
+	-- Shoulder Cam together did, marked welcomeSelfTextOn. A player it's still
+	-- on for keeps it, and it goes off with either switch as it did then; one
+	-- you turned on yourself has no mark and stays. WoW Forever only: retail has
+	-- no Text on You. Cost: one read per flip, its refresh once ever.
 	-- (The mark isn't a profile's (not in ns.DEFAULTS), Text on You is: the
 	-- profile it was turned on on is kept with it, welcomeSelfTextProfile, and
 	-- it's turned off only there. On another, where you may have turned it on
 	-- yourself, the mark just goes. A mark from before it: as before. Audit 2026-12-09.)
-	function SelfTextWith(on)
-		if ns.isRetail or not ns.RefreshSelfTextStyle then return end
+	function OldSelfTextOff()
 		local db = ns.db
-		if on then
-			if db.selfTextStyle == true then return end
-			db.selfTextStyle = true
-			db.welcomeSelfTextOn = true
-			db.welcomeSelfTextProfile = ns.ActiveProfile and ns.ActiveProfile() or nil
-		elseif db.welcomeSelfTextOn then
-			local where = db.welcomeSelfTextProfile
-			db.welcomeSelfTextOn, db.welcomeSelfTextProfile = nil, nil
-			if where ~= nil and ns.ActiveProfile and where ~= ns.ActiveProfile() then return end
-			if db.selfTextStyle == true then db.selfTextStyle = false end
-		else
-			return
-		end
+		if not db.welcomeSelfTextOn or ns.isRetail or not ns.RefreshSelfTextStyle then return end
+		local where = db.welcomeSelfTextProfile
+		db.welcomeSelfTextOn, db.welcomeSelfTextProfile = nil, nil
+		if where ~= nil and ns.ActiveProfile and where ~= ns.ActiveProfile() then return end
+		if db.selfTextStyle == true then db.selfTextStyle = false end
 		ns.RefreshSelfTextStyle()
 	end
 	-- The gamepad's action bars with the Cinematic layout (the user 2026-12-10: "the action bars are also
@@ -2599,7 +2588,7 @@ do
 		PadBarsWith(cine, wasCine)
 		if ns.PadValuesEnd then ns.PadValuesEnd(padBefore) end
 		if ns.ShoulderUpdateFollow then ns.ShoulderUpdateFollow() end
-		SelfTextWith(cine and shoulder)
+		if not (cine and shoulder) then OldSelfTextOff() end
 		Commit()
 	end
 
