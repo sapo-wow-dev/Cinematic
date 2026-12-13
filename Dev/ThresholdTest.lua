@@ -17,6 +17,17 @@
 --   4 drain    you cast on yourself till mana is well under half: the frame
 --              and mana bar fade in near 50%, a red sign from the game's
 --              own curve, screenshots every 5 s
+--   5 clamp    (the faded Keep up, 2026-12-13) a status bar keeping a value
+--              between two others: plain, then secret health's curve answers
+--              whose value is known, shown next to plain twins (PASS / FAIL,
+--              a shot); the game's own bar easing timed; what a step costs
+--   6 ease     your player frame really faded by it, its curve made to say
+--              hurt, then healed, over 6 s: shots at the start, half, the end
+--   7 real     < 100% out of combat: you get hurt (a mob, a fall), it stays up
+--              after the fight and fades out as you're full. Asked if it did
+--   8-11       the same on EllesmereUI's player frame: loaded alone by the
+--              test (a Reload), the fight, your addons back (a Reload)
+--   12-13      a Reload, then a fall: the Calm Timer opens, your health's up
 -- Where the game's curve set the alpha (secret), you're asked whether it
 -- looked half see-through (Yes / No). "hrtest 2 3": only those steps.
 -- Dev copy only (CinematicDev.toc).
@@ -34,7 +45,8 @@ local WATCH = {
 	CinematicPersonalPower = "prdWhenNotFull", CinematicPersonalMana = "prdWhenNotFull",
 }
 -- Every setting a step changes: the kit's undo puts them back.
-local KEYS = { "personalResources", "prHealthPlayer", "prPowerPlayer", "prPetHealth", "prHealthPrd", "prPowerPrd",
+local KEYS = { "calmTime", "fadeOutTime", "fadeInTime", "prHealthPlayerCalm", "prHealthPlayerAlways", "prHealthPlayerLinkCalm",
+	"prHealthPlayerLinkAlways", "prHealthPlayerFade", "personalResources", "prHealthPlayer", "prPowerPlayer", "prPetHealth", "prHealthPrd", "prPowerPrd",
 	"prPowerMana", "prFadeRange", "prAlphaPlayer", "prAlphaPet", "prAlphaPrd", "prAlphaPrdPower", "prAlphaMana" }
 
 -- The player frames: the game's and other addons' (whichever is drawn is checked).
@@ -241,6 +253,295 @@ local function RunHR(r)
 	end
 end
 
+-- The real player frame's entry (the one drawn).
+local function PlayerEntry()
+	for _, name in ipairs(PLAYER_FRAMES) do
+		for _, entry in ipairs(ns.managed or {}) do
+			if entry.name == name and not ns.NO_SECRET_ALPHA[name] and ns.Flag(entry.frame:IsVisible()) then return entry end
+		end
+	end
+end
+-- The ease's curves with an answer we know whatever your health is: always 1, always 0.
+local HURT = { health = true, share = 1, range = 0.01, floor = 0 }
+local FULL = { health = true, share = 0.01, range = 0, floor = 0 }
+
+local swatches
+local function ClampStep(r)
+	local bar = CreateFrame("StatusBar")
+	bar:Hide()
+	local function Keep(value, low, high)
+		bar:SetMinMaxValues(low, high)
+		bar:SetValue(value)
+		return bar:GetValue()
+	end
+	local good = true
+	for _, case in ipairs({ { 1, 0, 0.4, 0.4 }, { 0, 0.3, 1, 0.3 }, { 0.5, 0.2, 0.8, 0.5 }, { 1, 0.25, 0.25, 0.25 } }) do
+		local ok, got = pcall(Keep, case[1], case[2], case[3])
+		local right = ok and Readable(got) and math.abs(got - case[4]) < 0.001
+		good = good and right
+		r:Log(("plain: %s kept in %s-%s reads %s, wanted %s"):format(case[1], case[2], case[3], Num(got), case[4]))
+	end
+	r:Verdict(good, "a hidden status bar keeps a plain value between its min and max")
+
+	-- (Secret: the same entry points the player frame uses, on swatches.)
+	local ready = ns.HealthCurveReady()
+	r:Verdict(ready, "health curves here")
+	if not ready then return end
+	if not swatches then
+		swatches = CreateFrame("Frame", nil, UIParent)
+		swatches:SetSize(420, 170)
+		swatches:SetPoint("CENTER", 0, 160)
+		swatches.list = {}
+	end
+	swatches:Show()
+	local fadeOut, fadeIn = ns.FadeOutTime, ns.FadeInTime
+	ns.FadeOutTime, ns.FadeInTime = function() return 1000 end, function() return 1000 end
+	local cases = { { HURT, FULL, 0, 1 }, { HURT, FULL, 250, 0.75 }, { HURT, FULL, 750, 0.25 }, { FULL, HURT, 0, 0 },
+		{ FULL, HURT, 300, 0.3 }, { FULL, HURT, 800, 0.8 } }
+	for i, case in ipairs(cases) do
+		local pair = swatches.list[i] or {}
+		swatches.list[i] = pair
+		for row = 1, 2 do
+			local box = pair[row] or CreateFrame("Frame", nil, swatches)
+			pair[row] = box
+			box:SetSize(50, 50)
+			box:SetPoint("TOPLEFT", 15 + (i - 1) * 66, -20 - (row - 1) * 70)
+			if not box.fill then
+				box.fill = box:CreateTexture(nil, "ARTWORK")
+				box.fill:SetAllPoints()
+				box.fill:SetColorTexture(1, 0.8, 0.2)
+			end
+		end
+		pair[2]:SetAlpha(case[4])
+		local entry = { frame = pair[1], alpha = 0 }
+		local ok, err = pcall(function()
+			ns.BeginSecretEase(entry, case[1], true)
+			ns.BeginSecretEase(entry, case[2])
+			ns.DrawSecretEase(entry)
+			entry.ease.at[1] = entry.ease.at[1] - case[3]
+			ns.DrawSecretEase(entry)
+		end)
+		local alpha = pair[1]:GetAlpha()
+		r:Log(("swatch %d: wanted %.2f, ok %s %s, alpha secret %s, refused %s"):format(i, case[4], tostring(ok),
+			ok and "" or tostring(err), tostring(issecretvalue ~= nil and issecretvalue(alpha) or false),
+			tostring(ns.secretEaseOff)))
+		ns.EndSecretEase(entry)
+	end
+	ns.FadeOutTime, ns.FadeInTime = fadeOut, fadeIn
+	r:Verdict(ns.secretEaseOff == nil, "the game takes secret min, max and value, and the answer as an alpha: "
+		.. tostring(ns.secretEaseOff or "no error"))
+	r:Shot("swatches: top row secret, bottom row plain: each pair must look the same (1, .75, .25, 0, .3, .8)",
+		{ behind = swatches })
+	swatches:Hide()
+
+	-- (Plan B, should that fail: the game's own easing, timed with plain numbers.)
+	local style = Enum.StatusBarInterpolation and Enum.StatusBarInterpolation.ExponentialEaseOut
+	for _, shown in ipairs({ true, false }) do
+		local glide = CreateFrame("StatusBar", nil, UIParent)
+		glide:SetSize(10, 10)
+		glide:SetPoint("TOPLEFT")
+		glide:SetAlpha(0)
+		glide:SetShown(shown)
+		glide:SetMinMaxValues(0, 1)
+		glide:SetValue(1)
+		local ok, err = pcall(glide.SetValue, glide, 0, style)
+		local parts, start = {}, GetTime()
+		while ok and GetTime() - start < 2 do
+			r:Sleep(0.1)
+			local okAt, at = pcall(glide.GetInterpolatedValue, glide)
+			parts[#parts + 1] = ("%.2f=%s"):format(GetTime() - start, okAt and Num(at) or "error")
+		end
+		r:Log(("game's easing, bar %s: %s %s"):format(shown and "shown" or "hidden", ok and "" or tostring(err),
+			table.concat(parts, " ")))
+		glide:Hide()
+	end
+
+	-- What a step costs, with one change fading and with the most.
+	for _, tracks in ipairs({ 1, 8 }) do
+		local entry = { frame = swatches.list[1][1], alpha = 0 }
+		ns.BeginSecretEase(entry, HURT, true)
+		local ease = entry.ease
+		for i = 1, tracks do ease.to[i], ease.at[i] = ease.base, GetTime() end
+		ease.n = tracks
+		collectgarbage("stop")
+		local kb, start = collectgarbage("count"), debugprofilestop()
+		for _ = 1, 500 do ns.DrawSecretEase(entry) end
+		local ms, grown = debugprofilestop() - start, collectgarbage("count") - kb
+		collectgarbage("restart")
+		ns.EndSecretEase(entry)
+		r:Log(("cost, %d fading: %.2f us a frame, %.3f KB a frame"):format(tracks, ms / 500 * 1000, grown / 500))
+		r:Verdict(ms / 500 < 0.1, ("a frame's step with %d fading under 0.1 ms"):format(tracks))
+	end
+end
+
+local function WaitCine(r)
+	if not ns.lastCinematic then
+		r:WaitFor("Turn CineMode ON, then keep the mouse away from your player frame.",
+			{ check = function() return ns.lastCinematic end })
+	end
+end
+local function EaseLine(entry)
+	local ease = entry.ease
+	return ("fade %s, eased %s, changes fading %s, drawn alpha %s, refused %s"):format(Num(entry.alpha),
+		tostring(ns.SecretEased(entry)), tostring(ease and ease.n), Num(entry.frame:GetAlpha()), tostring(ns.secretEaseOff))
+end
+
+local realThreshold
+local function EaseStep(r)
+	WaitCine(r)
+	local entry = PlayerEntry()
+	if not entry then return r:Skip("no player frame the ease can draw") end
+	local fadeOut, fadeIn = ns.db.fadeOutTime, ns.db.fadeInTime
+	r:Set("fadeOutTime", 6)
+	r:Set("fadeInTime", 6)
+	Quiet(setmetatable({}, { __newindex = function(_, key, value) r:Set(key, value) end }))
+	realThreshold = ns.ThresholdSecret
+	local spec = FULL
+	ns.ThresholdSecret = function(setting, each) -- luacheck: ignore 431
+		if each == entry then return spec end
+		return realThreshold(setting, each)
+	end
+	ns.BumpSettings()
+	r:Prompt("Your player frame fades in over 6 s, then out over 6 s (hands off).", nil, 34, nil, true)
+	r:Sleep(8)
+	r:Log("hidden: " .. EaseLine(entry))
+	if entry.alpha > 0 then return r:Skip("something else keeps your player frame up (its Show in row, a target, hover)") end
+	r:Shot("player frame hidden", { pad = 4 })
+	for _, way in ipairs({ { HURT, "in", "up" }, { FULL, "out", "hidden" } }) do
+		spec = way[1]
+		ns.BumpSettings()
+		if ns.WakeTick then ns.framesWake = "hrtest"; ns.WakeTick("hrtest") end
+		r:Sleep(1.2)
+		r:Log(("fading %s: %s"):format(way[2], EaseLine(entry)))
+		r:Verdict(entry.ease ~= nil and ns.SecretEased(entry) and entry.ease.n > 0, "the ease runs, fading " .. way[2])
+		r:Shot("player frame about half faded " .. way[2])
+		r:Sleep(5)
+		r:Log(("after: %s"):format(EaseLine(entry)))
+		r:Verdict(entry.ease ~= nil and entry.ease.n == 0, "the ease rests, " .. way[3])
+		r:Shot("player frame " .. way[3])
+	end
+	ns.ThresholdSecret = realThreshold
+	realThreshold = nil
+	-- (Not left at 6 s: the next step's mouseovers took 6 s too, the user's report in run q3697.)
+	r:Set("fadeOutTime", fadeOut)
+	r:Set("fadeInTime", fadeIn)
+	ns.BumpSettings()
+	r:Verdict(ns.secretEaseOff == nil, "never refused: " .. tostring(ns.secretEaseOff or "no error"))
+end
+
+-- want: the frame it must be (an addon's); another drawn fails at once, before
+-- you're asked to get hurt (run q41dc tested the game's, EllesmereUI not loaded).
+local function RealStep(r, want)
+	WaitCine(r)
+	local entry = PlayerEntry()
+	if want and not (entry and entry.name == want) then
+		return r:Fail(("%s isn't the player frame drawn (%s is)"):format(want, tostring(entry and entry.name)))
+	end
+	if not entry then return r:Skip("no player frame the ease can draw") end
+	Quiet(setmetatable({}, { __newindex = function(_, key, value) r:Set(key, value) end }))
+	ns.SetKeepUp(function(key, value) r:Set(key, value) end, "prHealthPlayer", 1, 0.99, 0.99)
+	r:Set("prHealthPlayerFade", 0)
+	-- (The Calm Timer is still the fight, the frame up for it: short, so it's your health that decides.)
+	r:Set("calmTime", 2)
+	ns.BumpSettings()
+	-- (Which frame: an addon's, followed every frame, could flicker where the game's didn't.)
+	r:Log(("frame %s, its own alpha followed %s, every frame %s, health secret %s, Fade in time %s, Fade out time %s"):format(
+		tostring(entry.name), tostring(entry.ownAlpha or false), tostring(ns.syncEveryFrame or false),
+		tostring(not Readable(UnitHealth("player"))), Num(ns.db.fadeInTime), Num(ns.db.fadeOutTime)))
+	-- (A real loss of health: taking armor off and on left it full, run q3697.)
+	r:WaitFor("Get hurt: let a mob hit you and kill it, or jump off something high. Then stand still, out of the fight, "
+		.. "till your health is full.", { events = { "UNIT_COMBAT" }, filter = function(_, unit, action)
+			return ns.Flag(unit == "player") and ns.Flag(action == "WOUND")
+		end })
+	r:WaitFor("Waiting for the fight to end", { handsOff = true, check = function() return not InCombatLockdown() end })
+	-- (Each frame, still hurt: an alpha that reads plain and under full is our
+	-- own fade showing without the health one on top: the flicker.)
+	local frames, dips, lowest = 0, 0, 1
+	local watch = CreateFrame("Frame")
+	watch:SetScript("OnUpdate", function()
+		frames = frames + 1
+		local alpha = entry.frame:GetAlpha()
+		if Readable(alpha) and alpha < 0.99 then dips, lowest = dips + 1, math.min(lowest, alpha) end
+	end)
+	for i = 1, 8 do
+		r:Sleep(0.5)
+		r:Log(("out of the fight %.1f s: %s"):format(i * 0.5, EaseLine(entry)))
+	end
+	watch:SetScript("OnUpdate", nil)
+	r:Verdict(frames > 0 and dips == 0, ("no dip in the 4 s after the fight: %d of %d frames showed only our own fade, "
+		.. "lowest %.2f"):format(dips, frames, lowest))
+	r:Shot("player frame up, still hurt")
+	local _, answer = r:WaitFor("Did your player frame stay up without a flicker while hurt, then fade out smoothly once your health was full?",
+		{ buttons = { "Yes", "No", "It never showed" } })
+	r:Log("at your answer: " .. EaseLine(entry))
+	r:Verdict(answer == "Yes", "stayed up while hurt, faded out at full health, you said " .. tostring(answer))
+end
+
+-- EllesmereUI loaded alone with Cinematic by the test itself, and your list
+-- back after (as Dev/FlareUISupportTest.lua's solo and back steps).
+local EUI_FRAME = "EllesmereUIUnitFrames_Player"
+local function EuiSolo(r)
+	if ns.AddonUp("EllesmereUIUnitFrames") then return r:Log("EllesmereUI already loaded") end
+	if not ns.SoloAddons then return r:Fail("no /cine debug solo here (dev copy only)") end
+	if type(CinematicDB.soloAddons) == "table" then ns.SoloAddons("off", true) end
+	ns.SoloAddons("EllesmereUI", true)
+	CinematicDB.hrTestSolo = true
+	r:Log("solo for EllesmereUI: " .. table.concat(CinematicDB.soloAddons and CinematicDB.soloAddons.keep or {}, ", "))
+	r:WaitFor("Reload, for EllesmereUI alone with Cinematic",
+		{ check = function() return false end, buttons = { { kind = "reload" } } })
+end
+local function EuiReal(r)
+	if not ns.AddonUp("EllesmereUIUnitFrames") then return r:Fail("EllesmereUI's unit frames aren't loaded") end
+	r:AddonReady("EllesmereUI")
+	RealStep(r, EUI_FRAME)
+end
+local function EuiBack(r)
+	if not CinematicDB.hrTestSolo then return r:Log("EllesmereUI was loaded already: list left as it was") end
+	CinematicDB.hrTestSolo = nil
+	ns.SoloAddons("off", true)
+	r:WaitFor("Reload, to get your addons back",
+		{ check = function() return false end, buttons = { { kind = "reload" } } })
+end
+
+-- The first fall after a /reload brings your health up, with your own
+-- settings (the user, 2026-12-13: it didn't; Frames.lua's FirstMaxHealth).
+local function FallReload(r)
+	r:WaitFor("Reload first: it's the first hit after a load that was missed",
+		{ check = function() return false end, buttons = { { kind = "reload" } } })
+end
+local function FallStep(r)
+	WaitCine(r)
+	local bar
+	for _, entry in ipairs(ns.managed or {}) do
+		if entry.name == "CinematicPersonalResource" then bar = entry end
+	end
+	local changes, watch = 0, CreateFrame("Frame")
+	watch:RegisterUnitEvent("UNIT_HEALTH", "player")
+	watch:SetScript("OnEvent", function() changes = changes + 1 end)
+	local cause, since = ns.AfterFightCause()
+	r:Log(("before: calm %s (%s s), health bar %s"):format(tostring(cause), Num(since), Num(bar and bar.alpha)))
+	if cause then
+		r:WaitFor("Waiting for your Calm Timer to end", { handsOff = true, check = function() return not ns.AfterFightCause() end })
+	end
+	r:WaitFor("Jump off something high enough to get hurt, with no mob around.",
+		{ events = { "UNIT_COMBAT" }, filter = function(_, unit, action)
+			return ns.Flag(unit == "player") and ns.Flag(action == "WOUND")
+		end })
+	r:Sleep(0.5)
+	local fighting = InCombatLockdown()
+	cause = ns.AfterFightCause()
+	r:Log(("hurt: calm %s, in a fight %s, health changes since the step began %d"):format(tostring(cause), tostring(fighting), changes))
+	watch:UnregisterAllEvents()
+	if fighting or cause == "fight" then return r:Skip("a fight, not a fall") end
+	r:Verdict(cause == "fall", "the fall opened the Calm Timer: " .. tostring(cause))
+	r:Sleep((ns.db.fadeInTime or 0) + 0.5)
+	if bar then
+		r:Verdict((bar.alpha or 0) > 0.9, ("your health bar under your character is up: %s, %d health change(s)"):format(
+			Num(bar.alpha), changes))
+	end
+	r:Shot("after the fall", { behind = _G.PersonalResourceDisplayFrame })
+end
+
 ns.TestKit.Define({
 	name = "hrtest",
 	key = "hrtestTest",
@@ -252,6 +553,8 @@ ns.TestKit.Define({
 	files = { "UI/PersonalResources.lua", "Frames.lua" },
 	putBack = function()
 		Sign(false)
+		if swatches then swatches:Hide() end
+		if realThreshold then ns.ThresholdSecret, realThreshold = realThreshold, nil end
 		return "the red sign hidden"
 	end,
 	steps = {
@@ -336,5 +639,21 @@ ns.TestKit.Define({
 				r:Verdict((step.shots or 0) > 0, ("drain: %d screenshots taken (Screenshots folder), curve error %s: "
 					.. "check log looks at them"):format(step.shots or 0, tostring(ns.lowManaSecretError)))
 			end },
+		{ run = ClampStep, key = "clamp", title = "a secret kept between two others", handsOff = true,
+			proven = "hrtest run 1 (q3697): every swatch matched its plain twin" },
+		{ run = EaseStep, key = "ease", title = "your player frame faded in and out, 6 s each", handsOff = true,
+			proven = "hrtest run 1 (q3697): shots hidden, half, up, half, hidden" },
+		{ run = RealStep, key = "real", title = "the same by your real health",
+			proven = "hrtest run 2 (q6834): up after a fight while hurt, faded out at full health" },
+		{ run = EuiSolo, key = "euisolo", title = "EllesmereUI alone with Cinematic", proven = "hrtest run 4 (q13c2)" },
+		{ run = EuiReal, key = "eui", title = "the same on EllesmereUI's player frame",
+			proven = "hrtest run 4 (q13c2): its own frame, 0 of 438 frames dipped, faded out at full" },
+		{ run = EuiBack, key = "euiback", title = "your addon list back", proven = "hrtest run 4 (q13c2)" },
+		{ key = "euidone", title = "done", handsOff = true, proven = "hrtest run 4 (q13c2)", run = function(r)
+			r:Log("addons now: " .. (ns.AddonUp("EllesmereUIUnitFrames") and "EllesmereUI loaded" or "your list"))
+		end },
+		{ run = FallReload, key = "fallreload", title = "a Reload, before the fall", proven = "hrtest run 5 (q21a5)" },
+		{ run = FallStep, key = "fall", title = "the first fall after it brings your health up",
+			proven = "hrtest run 5 (q21a5): the first health change after the reload, Calm Timer open, bar up" },
 	},
 })

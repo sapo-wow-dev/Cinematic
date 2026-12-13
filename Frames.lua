@@ -534,8 +534,16 @@ local function ApplyAlpha(entry)
 		-- back secret, so an addon's frame followed every frame (EllesmereUI)
 		-- was put to 0 here each frame and back by the next pass: the player
 		-- frame flickered while hurt with nothing else keeping it up, 2026-11-16.)
-		if entry.curveDrawn and visual == 0 and (entry.baseAlpha or 1) > 0 then
-			ns.DrawSecretCurve(entry)
+		-- (Partway through our own fade the curve's eased alpha is on top too
+		-- (ns.SetEntryAlpha): put back here as well, or those frames dropped to
+		-- the plain alpha between its steps. Not in that step itself, easeStep:
+		-- its detached parts read the plain one first.)
+		if (entry.baseAlpha or 1) > 0 then
+			if visual == 0 then
+				if entry.curveDrawn then ns.DrawSecretCurve(entry) end
+			elseif entry.ease and visual < 1 and not entry.easeStep and not entry.ease.bars then
+				ns.DrawSecretEase(entry)
+			end
 		end
 		entry.settingAlpha = false
 		if ns.AlphaTrace then ns.AlphaTrace(entry, "ours", entry.applied) end
@@ -2552,7 +2560,11 @@ end
 -- A faded-out frame's alpha from the game's secret health or power curve
 -- (the Frames pass's manaSecret: Keep up's shares and Fade to).
 function ns.DrawSecretCurve(entry)
-	if entry.manaSecret then
+	-- (An addon's frame that addon has hidden itself, its own alpha 0: stays so.)
+	if entry.manaSecret and (entry.baseAlpha or 1) > 0 then
+		-- (Faded over the fade times, PersonalResources.lua's ns.BeginSecretEase;
+		-- the curve's own step only where the game refuses that.)
+		if ns.BeginSecretEase(entry, entry.manaSecret) and ns.DrawSecretEase(entry) then return end
 		ns.SetThresholdSecretAlpha(entry.frame, entry.manaSecret)
 	end
 end
@@ -2618,10 +2630,22 @@ function ns.SetEntryAlpha(entry, alpha)
 		-- (Its blue quest areas too, whenever it's faded full size.)
 		ns.SetMinimapBlobsHidden(alpha <= 0 and not entry.shrunk)
 	end
+	entry.easeStep = entry.ease and true or nil
 	ApplyAlpha(entry)
+	entry.easeStep = nil
 	-- (Its parts that ignore its alpha follow it while it's faded: FadeDetached.lua.
 	-- Not a raid tile's: FadeLooseParts has them.)
 	if not LOOSE_PART_GROUPS[entry.group] then ns.SyncDetached(entry.frame) end
+	-- (Between up and the game's secret curve: whichever shows more, so a hurt
+	-- frame doesn't dip to nothing on the way. After its detached parts, which
+	-- go by the plain alpha: a secret one can't be read. Up: done with it.)
+	if entry.ease and not entry.ease.bars and ns.SecretEased(entry) then
+		if alpha >= 1 then
+			ns.EndSecretEase(entry)
+		elseif alpha > 0 then
+			ns.DrawSecretEase(entry)
+		end
+	end
 end
 ns.SetEntryAlpha = ns.Profiled("SetEntryAlpha", ns.SetEntryAlpha)
 
@@ -13244,7 +13268,11 @@ do
 		end
 		held[bar] = personalPower.pass
 		if personalPower.secret then
-			ns.SetThresholdSecretAlpha(bar, personalPower.secret)
+			if personalPower.secretEase then
+				bar:SetAlpha(personalPower.secretEase.alpha)
+			else
+				ns.SetThresholdSecretAlpha(bar, personalPower.secret)
+			end
 		else
 			bar:SetAlpha(alpha)
 		end
@@ -13254,6 +13282,15 @@ do
 		held[bar] = nil
 		bar:SetIgnoreParentAlpha(false)
 		bar:SetAlpha(1)
+	end
+
+	-- (Between passes, while the bars' secret alpha fades: PersonalResources.lua's driver.)
+	function ns.RedrawPowerBars()
+		local ease = personalPower.secretEase
+		if not ease then return end
+		for bar in pairs(held) do
+			if Usable(bar) then bar:SetAlpha(ease.alpha) end
+		end
 	end
 
 	-- Each tick, after the fade: while either row is faded the power bars
@@ -13287,6 +13324,11 @@ do
 			-- (Faded out under a secret share: the bars take the game's curve.)
 			personalPower.secret = entry.standInSecret and entry.alpha == 0 and not ns.layoutFadeUntil
 				and not ns.previewRows and entry.standInSecret or nil
+			-- (Faded as the player frame's is: PersonalResources.lua's ns.BeginSecretEase.)
+			personalPower.secretEase = personalPower.secret
+				and ns.BeginSecretEase(entry, personalPower.secret, false, true)
+				and ns.DrawSecretEase(entry) and entry.ease or nil
+			if not personalPower.secret and entry.ease then ns.EndSecretEase(entry) end
 		elseif entry.group == "prdmana" then
 			personalPower.mana = entry.alpha
 		end
@@ -17344,6 +17386,12 @@ function ns.UpdateFrames(cinematic, elapsed)
 			targetTime = targetTime + mark - entryStart
 			tickTables.passTimes.mark = mark
 		end
+		-- (On its way down to the game's secret curve: that from now on, under
+		-- our own fade. Hurt, it stays up; it used to fade out, then jump back.)
+		if entry.manaSecret and target == 0 and entry.alpha > 0 and not ns.layoutFadeUntil and not ns.previewRows
+			and not ns.SecretEased(entry) then
+			ns.BeginSecretEase(entry, entry.manaSecret, true)
+		end
 		if (typingShown or editingLayout) and entry.alpha < 1 then
 			-- Pressing Enter shows the chat input (and its window) at once;
 			-- opening Edit Mode, every frame.
@@ -17418,6 +17466,11 @@ function ns.UpdateFrames(cinematic, elapsed)
 			entry.settingAlpha = nil
 		else
 			entry.curveDrawn = nil
+			-- (Hidden with no curve now, or whole-UI fades: the plain alpha's again.)
+			if entry.ease and not entry.ease.bars and target == 0
+				and (not entry.manaSecret or ns.layoutFadeUntil or ns.previewRows) then
+				ns.EndSecretEase(entry)
+			end
 		end
 		if clock then
 			local t, mark = tickTables.passTimes, clock()

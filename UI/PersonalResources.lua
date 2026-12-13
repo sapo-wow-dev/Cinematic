@@ -105,16 +105,23 @@ local function SyncUnitEvents()
 		watcher:RegisterUnitEvent("UNIT_HEALTH", "player")
 		watcher:RegisterUnitEvent("UNIT_POWER_UPDATE", "player")
 		watcher:RegisterUnitEvent("UNIT_DISPLAYPOWER", "player") -- (a druid's form: a power of its own)
+		watcher:RegisterUnitEvent("UNIT_MAXHEALTH", "player")
+		watcher:RegisterUnitEvent("UNIT_MAXPOWER", "player")
 	else
 		watcher:UnregisterEvent("UNIT_HEALTH")
 		watcher:UnregisterEvent("UNIT_POWER_UPDATE")
 		watcher:UnregisterEvent("UNIT_DISPLAYPOWER")
+		watcher:UnregisterEvent("UNIT_MAXHEALTH")
+		watcher:UnregisterEvent("UNIT_MAXPOWER")
 	end
 end
 unitEventsOn = true
 watcher:RegisterUnitEvent("UNIT_HEALTH", "player")
 watcher:RegisterUnitEvent("UNIT_POWER_UPDATE", "player")
 watcher:RegisterUnitEvent("UNIT_DISPLAYPOWER", "player")
+watcher:RegisterUnitEvent("UNIT_MAXHEALTH", "player")
+watcher:RegisterUnitEvent("UNIT_MAXPOWER", "player")
+watcher:RegisterEvent("PLAYER_ENTERING_WORLD")
 watcher:RegisterEvent("PLAYER_REGEN_DISABLED")
 watcher:RegisterEvent("PLAYER_REGEN_ENABLED")
 watcher:RegisterEvent("PLAYER_LOGIN")
@@ -126,7 +133,18 @@ watcher:SetScript("OnEvent", function(_, event, _, powerToken)
 		SyncUnitEvents()
 		return
 	end
+	-- (Only what the faded frames' ease goes by, not what's at rest: the max
+	-- changes the share, and a loading screen can change either unheard.)
+	if event == "PLAYER_ENTERING_WORLD" then
+		ns.SecretEaseChanged("health")
+		ns.SecretEaseChanged("power")
+		return
+	elseif event == "UNIT_MAXHEALTH" or event == "UNIT_MAXPOWER" then
+		ns.SecretEaseChanged(event == "UNIT_MAXHEALTH" and "health" or "power")
+		return
+	end
 	local kind = event == "UNIT_HEALTH" and "health" or "power"
+	ns.SecretEaseChanged(kind)
 	lastChange[kind] = GetTime()
 	if waiting then
 		waiting[kind] = false
@@ -619,6 +637,181 @@ function ns.SetThresholdSecretAlpha(frame, spec)
 	ns.lowManaSecretError = not ok and tostring(err) or nil
 end
 
+-- The same, faded: your health or power crossing a share the game won't say
+-- fades the frame over the Fade in / Fade out time, as everything else does
+-- (the curve alone is a step: the player frame snapped off at full health, a
+-- player's report 2026-12-13). Which way it goes is secret, so both are
+-- worked out at once and the game picks: a status bar keeps its value between
+-- its min and max, secret ones too, so
+--   alpha = the alpha before, kept between min(H, t in) and max(H, 1 - t out)
+-- is a straight fade to H (the curve's answer, 0-1) from wherever it was, t
+-- being the time since the change over the fade's time. Each change starts a
+-- track of its own on top of the ones still running: a regen tick that
+-- changes nothing doesn't hold up a fade already on its way.
+-- Per entry (entry.ease): made once, its lists used again. Costs nothing at
+-- rest: the driver's OnUpdate runs only while a track does.
+do
+	local TRACKS = 8 -- (at most this many changes fading at once: closer ones wait for the next slot)
+	local stamps = { health = 0, power = 0 } -- (counted up by each change, SecretEaseChanged)
+	local eased, driver = {}, nil -- eased[entry] = true: its alpha is ours to ease
+	local bar
+
+	local function Clamp(value, low, high)
+		bar:SetMinMaxValues(low, high)
+		bar:SetValue(value)
+		return bar:GetValue()
+	end
+	local function Progress(since, duration)
+		return duration > 0 and math.min(1, math.max(0, since / duration)) or 1
+	end
+	local function Sample(ease)
+		if ease.powerType then return UnitPowerPercent("player", ease.powerType, false, ease.curve) end
+		return UnitHealthPercent("player", true, ease.curve)
+	end
+
+	-- Where the fade is now. Tracks run out: the last one that has is the
+	-- base, and what came before it counts for nothing.
+	local function Value(ease, now)
+		local fadeIn, fadeOut = ns.FadeInTime(), ns.FadeOutTime()
+		local longest = math.max(fadeIn, fadeOut)
+		local at, to, n = ease.at, ease.to, ease.n
+		local done = 0
+		for i = n, 1, -1 do
+			if now - at[i] >= longest then
+				done = i
+				break
+			end
+		end
+		if done > 0 then
+			ease.base = to[done]
+			for i = 1, n do at[i], to[i] = at[i + done], to[i + done] end
+			n = n - done
+			ease.n = n
+		end
+		local alpha = ease.base
+		for i = 1, n do
+			local since, goal = now - at[i], to[i]
+			local low = Clamp(goal, 0, Progress(since, fadeIn))
+			local high = Clamp(goal, 1 - Progress(since, fadeOut), 1)
+			alpha = Clamp(alpha, low, high)
+		end
+		return alpha
+	end
+
+	-- A change since the last sample: a track to what the game says now.
+	local function Catch(ease, now)
+		local stamp = stamps[ease.powerType and "power" or "health"]
+		if ease.stamp == stamp then return end
+		local n = ease.n
+		if n > 0 and now - ease.at[n] < math.max(ns.FadeInTime(), ns.FadeOutTime()) / TRACKS then return end
+		n = n + 1
+		ease.to[n], ease.at[n], ease.n = Sample(ease), now, n
+		ease.stamp = stamp
+	end
+
+	local function Draw(entry, ease, now)
+		Catch(ease, now)
+		local alpha = Value(ease, now)
+		if ease.bars then
+			ease.alpha = alpha -- (the resource bars' stand-in: they take it, Frames.lua's Hold)
+			return
+		end
+		-- (An addon's frame that addon has hidden itself, its own alpha 0: stays so.)
+		if (entry.baseAlpha or 1) <= 0 then return end
+		-- (Our own fade under way, up or down: whichever is further up.)
+		if entry.alpha > 0 then alpha = Clamp(alpha, math.min(1, entry.applied or entry.alpha), 1) end
+		local was = entry.settingAlpha
+		entry.settingAlpha = true -- (ours: an addon frame's own-alpha hook mustn't take it as its)
+		entry.frame:SetAlpha(alpha)
+		entry.settingAlpha = was
+	end
+	-- (Refused: said in /cine log's lowManaSecretError, and the plain curve from then on.)
+	local function TryDraw(entry, ease)
+		local ok, err = pcall(Draw, entry, ease, GetTime())
+		if not ok then
+			ns.secretEaseOff = tostring(err)
+			ns.lowManaSecretError = ns.secretEaseOff
+		end
+		return ok
+	end
+
+	local function Drive(self)
+		local busy, bars = false, false
+		for entry in pairs(eased) do
+			local ease = entry.ease
+			if entry.removed or ns.secretEaseOff then
+				ns.EndSecretEase(entry)
+			elseif ease.n > 0 or ease.stamp ~= stamps[ease.powerType and "power" or "health"] then
+				TryDraw(entry, ease)
+				bars = bars or ease.bars
+				busy = busy or ease.n > 0
+			end
+		end
+		if bars and ns.RedrawPowerBars then ns.RedrawPowerBars() end
+		if not busy then self:Hide() end
+	end
+	local function Wake()
+		if not driver then
+			driver = ns.TimedFrame("PersonalResources.lua")
+			driver:Hide()
+			driver:SetScript("OnUpdate", Drive)
+		end
+		driver:Show()
+	end
+	-- Your health or power changed (the watcher above).
+	function ns.SecretEaseChanged(kind)
+		stamps[kind] = stamps[kind] + 1
+		if next(eased) then Wake() end
+	end
+
+	-- An entry's alpha eased from now on, by this spec (ns.ThresholdSecret):
+	-- again each pass, for a share or a kind that changed. up: it's shown now,
+	-- so it starts where the game says (it fades out from our own fade); else
+	-- from hidden, fading in. bars: the resource bars' stand-in. False: not here.
+	function ns.BeginSecretEase(entry, spec, up, bars)
+		if ns.secretEaseOff then return false end
+		local curve = CurveAt(spec.share, spec.range, spec.floor)
+		if not curve then return false end
+		if not bar then
+			bar = CreateFrame("StatusBar")
+			bar:Hide()
+		end
+		local ease = entry.ease
+		if not ease then
+			ease = { at = {}, to = {}, n = 0, base = 0 }
+			entry.ease = ease
+		end
+		local powerType = not spec.health and spec.powerType or nil
+		if eased[entry] then
+			if ease.curve ~= curve or ease.powerType ~= powerType then
+				ease.curve, ease.powerType, ease.stamp = curve, powerType, nil
+				Wake()
+			end
+			return true
+		end
+		ease.curve, ease.powerType, ease.bars = curve, powerType, bars
+		ease.n, ease.base, ease.stamp = 0, 0, nil
+		if up then
+			local ok, now = pcall(Sample, ease)
+			if not ok then return false end
+			ease.base, ease.stamp = now, stamps[powerType and "power" or "health"]
+		end
+		eased[entry] = true
+		Wake()
+		return true
+	end
+	function ns.EndSecretEase(entry)
+		eased[entry] = nil
+	end
+	-- Drawn now, where the fade is (the Frames pass, and our own fade's steps).
+	-- False: not eased, the caller draws.
+	function ns.DrawSecretEase(entry)
+		if not eased[entry] then return false end
+		return TryDraw(entry, entry.ease)
+	end
+	function ns.SecretEased(entry) return eased[entry] or false end
+end
+
 -- (The low mana test's: /cine debug lowmana, LowManaTest.lua. Your mana
 -- under the player frame's share now; the game's answer on a frame.)
 local function PlayerPowerShareNow()
@@ -975,7 +1168,7 @@ function ns.CreatePersonalResourcesPanel(kit)
 	local FADE_W = 68 -- (its 56 box with a little room: at 76 the grid ran 4 past the page, 2026-11-17)
 	local fadeLeft = total + LINK_W / 2
 	total = fadeLeft + FADE_W
-	local FADE_TIP = L["Fades it in as your health drops, fully shown at this amount."]
+	local FADE_TIP = L["Off: it fades like the rest of the UI. Or it fades in as your health drops, fully shown at this amount."]
 	local function CenterX(c) return left[c] + COL_W / 2 end
 	-- (Kept to its width: a long name (German, French...) on two smaller lines
 	-- in its row, not under the boxes; a long column title on two lines.
