@@ -748,6 +748,17 @@ local function BubbleSide(text)
 	return nil
 end
 
+-- (For camera scripts' look round: that side, and whether the game still has
+-- a bubble saying `text` at all, on screen or off it.)
+ns.ChatBubbleSide = BubbleSide
+function ns.ChatBubbleListed(text)
+	if not (C_ChatBubbles and C_ChatBubbles.GetAllChatBubbles and ns.BubbleSays) then return false end
+	for _, bubble in ipairs(C_ChatBubbles.GetAllChatBubbles(false)) do
+		if ns.Reachable(bubble) and ns.Flag(bubble:IsShown()) and ns.BubbleSays(bubble, text) then return true end
+	end
+	return false
+end
+
 -- How a bubble reads, for the log: good (its tail over their head, and
 -- alone) or why not.
 local function BubbleReading(sy, others, how)

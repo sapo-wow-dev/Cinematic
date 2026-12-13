@@ -781,6 +781,140 @@ Scenario("sit, a fight starts mid-scene", function(T)
 	W.Fight(false)
 end)
 
+-- NPCs talking round you, for the Chat camera: C_ChatBubbles stood in for, so
+-- the addon's own bubble reading runs. Say(name, text, bearing, secs): a line
+-- whose bubble shows secs, the speaker bearing degrees to the right of where
+-- the view started (off the screen's side past 45, as the game still lists
+-- it). stats: how far ours turned, in how many moves, and the last turning.
+local function Talkers(T)
+	local W, cam = T.W, T.cam
+	local bubbles = {}
+	local talk = { turned = 0, moves = 0, lastTurnAt = nil, reads = 0 }
+	rawset(WorldFrame, "GetWidth", function() return 1920 end)
+	rawset(WorldFrame, "GetHeight", function() return 1080 end)
+	rawset(WorldFrame, "GetEffectiveScale", function() return 1 end)
+	W.cvars.cameraFov = "90"
+	C_ChatBubbles = { GetAllChatBubbles = function()
+		talk.reads = talk.reads + 1
+		local list = {}
+		for _, b in ipairs(bubbles) do if W.now < b.untilAt then list[#list + 1] = b.frame end end
+		return list
+	end }
+	function talk.Say(name, text, bearing, secs)
+		local b = { untilAt = W.now + (secs or 6) }
+		local label = { GetObjectType = function() return "FontString" end, GetText = function() return text end,
+			IsObjectType = function(_, kind) return kind == "FontString" end, IsForbidden = function() return false end }
+		b.frame = { GetObjectType = function() return "Frame" end, IsForbidden = function() return false end,
+			IsShown = function() return true end, IsVisible = function() return true end,
+			GetEffectiveScale = function() return 1 end, GetChildren = function() end, GetRegions = function() return label end,
+			GetCenter = function()
+				local angle = (bearing - cam.yaw + 180) % 360 - 180
+				local x = math.abs(angle) < 80 and math.tan(math.rad(angle)) or (angle > 0 and 6 or -6)
+				return 960 + 960 * x, 600
+			end }
+		bubbles[#bubbles + 1] = b
+		W.Fire("CHAT_MSG_MONSTER_SAY", text, name)
+	end
+	function talk.Off(bearing) return math.abs((bearing - cam.yaw + 180) % 360 - 180) end
+	local after, last, was = W.AfterTick, cam.yaw, false
+	W.AfterTick = function()
+		after()
+		local step = math.abs(cam.yaw - last)
+		last = cam.yaw
+		talk.turned = talk.turned + step
+		local on = step > 0.004 -- (0.2 a second: past the creep a move starts with)
+		if on and not was then talk.moves = talk.moves + 1 end
+		if on then talk.lastTurnAt = W.now end
+		was = on
+	end
+	W.Run(4) -- (stood still long enough for NPCs chatting nearby)
+	return talk
+end
+
+-- (The user's retail log, 2026-12-13: "chat cam seems to be wilding out". A
+-- speaker off screen was looked for in eight 45 degree hops, on long after
+-- their bubble had gone, and again for each line of two taking turns.)
+Scenario("chat, the speaker on screen", function(T)
+	local W, talk = T.W, Talkers(T)
+	talk.Say("Anna", "Hello there", 20)
+	T.Expect(T.WaitFor("Chat camera", 1), "the Chat camera never started")
+	W.Run(12)
+	T.Expect(talk.turned > 3 and talk.turned < 40, ("turned %.0f degrees to someone 20 off"):format(talk.turned))
+	W.Run(20)
+	T.Expect(T.Count("Chat camera ended") == 1, "still playing 32 seconds after the last line (Over after 20)")
+end)
+for _, side in ipairs({ { "right", 100 }, { "left", -100 } }) do
+	Scenario("chat, the speaker off screen to the " .. side[1], function(T)
+		local W, talk = T.W, Talkers(T)
+		talk.Say("Anna", "Over here", side[2], 9)
+		T.Expect(T.WaitFor("Chat camera", 1), "the Chat camera never started")
+		W.Run(14)
+		T.Expect(talk.Off(side[2]) < 25, ("left %.0f degrees off them"):format(talk.Off(side[2])))
+		T.Expect(talk.turned < 170, ("turned %.0f degrees to someone 100 off"):format(talk.turned))
+		T.Expect(talk.moves <= 3, ("%d separate turns to find them"):format(talk.moves))
+		T.Expect(T.stats.maxTurn <= 31, ("looked round at %.0f degrees a second"):format(T.stats.maxTurn))
+	end)
+end
+Scenario("chat, off screen and gone before they're found", function(T)
+	local W, talk = T.W, Talkers(T)
+	local from, at = T.cam.yaw, W.now
+	talk.Say("Anna", "Bye", 170, 4)
+	T.Expect(T.WaitFor("Chat camera", 1), "the Chat camera never started")
+	W.Run(16)
+	T.Expect(talk.turned < 180, ("turned %.0f degrees for someone gone"):format(talk.turned))
+	T.Expect(math.abs(T.cam.yaw - from) < 3, ("left %.0f degrees round, not back where it was"):format(T.cam.yaw - from))
+	T.Expect((talk.lastTurnAt or at) - at < 12, ("still turning %.0f s after the line"):format((talk.lastTurnAt or at) - at))
+	W.Run(16)
+	T.Expect(T.Count("Chat camera ended") == 1, "still playing 32 seconds after the last line (Over after 20)")
+end)
+Scenario("chat, two off screen taking turns, gone each time", function(T)
+	local W, talk = T.W, Talkers(T)
+	for i = 1, 8 do
+		talk.Say(i % 2 == 1 and "Anna" or "Bert", "Line " .. i, i % 2 == 1 and 170 or -170, 4)
+		W.Run(8)
+	end
+	T.Expect(T.Count("Chat camera started") == 1, "the Chat camera never started, or over again")
+	T.Expect(talk.turned < 360, ("turned %.0f degrees in all (once each)"):format(talk.turned))
+	T.notes[#T.notes + 1] = ("turned %.0f degrees in %d moves, bubbles looked at %d times"):format(talk.turned, talk.moves, talk.reads)
+end)
+Scenario("chat, someone on screen talks mid look round", function(T)
+	local W, talk = T.W, Talkers(T)
+	talk.Say("Anna", "Over here", 170, 9)
+	T.Expect(T.WaitFor("Chat camera", 1), "the Chat camera never started")
+	W.Run(4)
+	local bearing = T.cam.yaw + 30
+	talk.Say("Bert", "No, here", bearing, 9)
+	W.Run(9)
+	T.Expect(talk.Off(bearing) < 25, ("left %.0f degrees off who's talking now"):format(talk.Off(bearing)))
+end)
+
+-- (ChatCam.lua's let-go as you moved held the zoom back out till you'd walked
+-- off; its script left you at chatCamDistance. 2026-12-13.)
+Scenario("chat, you walk off mid talk", function(T)
+	local W, talk = T.W, Talkers(T)
+	talk.Say("Anna", "Hello there", 10, 9)
+	T.Expect(T.WaitFor("Chat camera", 1), "the Chat camera never started")
+	W.Run(8)
+	T.Expect(T.cam.zoom < T.startZoom - 3, "it never zoomed in")
+	W.Move(true)
+	W.Run(12)
+	T.Expect(math.abs(T.cam.zoom - T.startZoom) < 0.75, ("still at %.1f yards after walking 12 s"):format(T.cam.zoom))
+	W.Move(false)
+end)
+Scenario("chat, you scroll in, then walk off", { zoomMoves = true }, function(T)
+	local W, talk = T.W, Talkers(T)
+	talk.Say("Anna", "Hello there", 10, 9)
+	T.Expect(T.WaitFor("Chat camera", 1), "the Chat camera never started")
+	W.Run(6)
+	W.Scroll(-2)
+	W.Run(2)
+	local yours = T.cam.zoom
+	W.Move(true)
+	W.Run(12)
+	T.Expect(math.abs(T.cam.zoom - yours) < 0.75, ("your zoom of %.1f yards went to %.1f"):format(yours, T.cam.zoom))
+	W.Move(false)
+end)
+
 -- Random moments, one after another, checked the same way.
 local function Fuzz(seed)
 	return function(T)

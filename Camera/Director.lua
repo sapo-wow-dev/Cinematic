@@ -479,6 +479,10 @@ local function Sleep(now)
 	-- (The Calm Timer's end: a step just after it, for the cameras that wait for it.)
 	local calm = not old and ns.CalmLeft and ns.CalmLeft()
 	if calm and calm > 0 and calm + 0.01 < wait then wait, sleep.dueWhy = calm + 0.01, "Calm Timer over" end
+	-- (A Chat camera's conversation over, chatCamQuiet after its last line: a step just after. More lines
+	-- since: that step finds it still on, and the next rest is till the new end. 2026-12-13.)
+	local chat = ns.ScriptChatLeft and ns.ScriptChatLeft()
+	if chat and chat > 0 and chat + 0.01 < wait then wait, sleep.dueWhy = chat + 0.01, "chat over" end
 	-- (Moving with no key held: a step just after it turns into auto-run (Core.lua ns.AutoRunInferAt),
 	-- for the run camera. Not in a fight: no camera starts in one.)
 	if pace and pace.moving and not fightRest and not walkTick and ns.AutoRunInferAt then

@@ -2546,20 +2546,21 @@ local UNTIL = {
 -- Every move eased to a stop over a moment, from the speed it's going (a
 -- Wait until cutting its steps short: stopped dead, it jolted).
 local BRAKE_TIME = 1.2
+local function Brake(m)
+	m.suspended = nil
+	if m.moving and m.sent and m.share then
+		-- (The held move carries on, its curve swapped: no stop and start.)
+		local speed = m.sent * m.share
+		m.curve = function(t) return speed * (1 + math.cos(math.pi * math.min(1, t / BRAKE_TIME))) / 2 end
+		m.top, m.curveGrowing, m.t, m.T = speed, m.growing, 0, BRAKE_TIME
+		m.target = m.amount + (m.growing and 1e6 or -1e6)
+	else
+		StopMove(m)
+	end
+end
 local function BrakeAll()
 	StopFollow()
-	for _, m in pairs(movers) do
-		m.suspended = nil
-		if m.moving and m.sent and m.share then
-			-- (The held move carries on, its curve swapped: no stop and start.)
-			local speed = m.sent * m.share
-			m.curve = function(t) return speed * (1 + math.cos(math.pi * math.min(1, t / BRAKE_TIME))) / 2 end
-			m.top, m.curveGrowing, m.t, m.T = speed, m.growing, 0, BRAKE_TIME
-			m.target = m.amount + (m.growing and 1e6 or -1e6)
-		else
-			StopMove(m)
-		end
-	end
+	for _, m in pairs(movers) do Brake(m) end
 	StopZoom()
 	zoomer.suspended = nil
 end
@@ -2650,7 +2651,7 @@ local function SpeakerTurn(step, wait)
 	while heard.text and ns.ChatBubbleAngle do
 		angle = ns.ChatBubbleAngle(heard.text)
 		if angle or run.t >= giveUp then break end
-		Yield()
+		WaitSeconds(0.1) -- (not every frame: the game's list of bubbles is a new table each look)
 	end
 	if not angle then return nil end
 	if math.abs(angle) <= step.deg then return 0, 0, angle end
@@ -2663,22 +2664,67 @@ local function SpeakerTurn(step, wait)
 	local turn = math.max(-AIM_MOST, math.min(AIM_MOST, off / (run.aimGain or AIM_GAIN)))
 	return math.max(-AIM_MOST, math.min(AIM_MOST, m.amount + turn - center)) + center - m.amount, math.abs(off), angle
 end
--- Looking round for a speaker off screen (miss "look"): LOOK_STEP at a time
--- one way, a full turn at most (ending where it began), until their bubble
--- shows. Gives the turn toward them then, or nil.
-local LOOK_STEP = 45
+-- Looking round for a speaker off screen (miss "look"), as ChatCam.lua's
+-- StartSearch: one smooth turn toward the side the game has their bubble on,
+-- a full turn at most. Once they show it eases to a stop and gives the turn
+-- toward them. Their bubble gone (GONE seconds not listed by the game, or
+-- never listed: one it keeps from addons), it goes back where it was, or on
+-- round if that's nearer. Someone else talking: it stops there, for the next
+-- Aim. Once per speaker a script's run. (It was eight 45 degree hops with a
+-- stop after each, on long after the bubble had gone, and again for every
+-- line of two taking turns: the user's retail log, 2026-12-13.)
+-- (Cost: the bubbles looked at every EVERY seconds, only while it turns.)
 local function LookRound(step)
+	local SPEED, RAMP_SECS, EVERY, GONE = 30, 1.5, 0.1, 0.5 -- (degrees a second at its fastest; seconds)
+	local name = heard.name
+	run.looked = run.looked or {}
+	if run.looked[name] then return end
+	run.looked[name] = true
+	if not (ns.ChatBubbleListed and ns.ChatBubbleListed(heard.text)) then return end
 	local m = movers.yaw
-	local way = math.random() < 0.5 and 1 or -1
-	for _ = 1, 360 / LOOK_STEP do
-		MoveTo(m, m.amount + way * LOOK_STEP, AimSecs(step, LOOK_STEP), StepEase(step))
-		WaitMover(m)
-		WaitSeconds(0.3)
-		run.aimCenter = m.amount
-		local turn = SpeakerTurn(step, 0)
-		if turn then return turn end
+	local from = m.amount
+	local side = ns.ChatBubbleSide(heard.text)
+	local way = side or (math.random() < 0.5 and 1 or -1)
+	-- (Seconds and ease for a turn of deg: RAMP_SECS at either end.)
+	local function Turn(target)
+		local T = math.max(math.abs(target - m.amount) / SPEED + RAMP_SECS, 2 * RAMP_SECS)
+		MoveTo(m, target, T, { RAMP_SECS / T, RAMP_SECS / T })
 	end
-	run.aimCenter = nil
+	ns.Log("state", ("camera script: %s's off screen, looking round to the %s%s"):format(name,
+		way > 0 and "right" or "left", side and "" or " (no telling which side)"))
+	Turn(from + 360 * way)
+	local lookAt, gone = run.t, 0
+	while not MoverDone(m) do
+		Yield()
+		if run.t - lookAt >= EVERY then
+			local since = run.t - lookAt
+			lookAt = run.t
+			local found = ns.ChatBubbleAngle(heard.text)
+			if found or heard.name ~= name then
+				ns.Log("state", ("camera script: %s %.0f degrees round"):format(found and "found them" or "someone else talking,",
+					m.amount - from))
+				Brake(m)
+				WaitMover(m)
+				run.aimCenter = m.amount
+				if heard.name ~= name then return end
+				WaitSeconds(0.3)
+				return (SpeakerTurn(step, 0))
+			end
+			gone = ns.ChatBubbleListed(heard.text) and 0 or gone + since
+			if gone >= GONE then
+				ns.Log("state", ("camera script: their bubble's gone, %.0f degrees round"):format(m.amount - from))
+				if math.abs(m.amount - from) < 180 then
+					Brake(m)
+					WaitMover(m)
+					Turn(from)
+				end
+				break
+			end
+		end
+	end
+	WaitMover(m)
+	-- (All the way round: where it began.)
+	if math.abs(m.amount - from) > 180 then m.amount = m.amount - 360 * way end
 end
 function STEP.aim(step)
 	local m = movers.yaw
@@ -2749,7 +2795,7 @@ function STEP.keepup(step)
 				local frame = math.max(step.frame, run.aimLeft or 0)
 				local off = math.abs(angle) - frame
 				local way = angle > 0 and 1 or -1
-				local room = step.most - way * movers.yaw.amount
+				local room = step.most - way * (movers.yaw.amount - (run.aimCenter or 0)) -- (from where a look round found them)
 				if off > START and room > 0 then
 					wantNow = math.min(step.speed, off / (run.aimGain or AIM_GAIN) / CATCH)
 					sign = way
@@ -2932,7 +2978,9 @@ local function Finish(why)
 	-- Hearthstone cast left you zoomed in for good.)
 	local chat = run.trigger == "Chat" or run.trigger == "ChatNearby"
 	-- (A fight stopping it too, its rule Stop: sat down, you were left 3 yards out.)
-	if (why == "camera" or why == "fight") and ns.QuestCamHoldZoomOut and zoomer.GoesBack(run.script.ending)
+	-- (Walking off from a Chat camera too, its rule Stop: you were left at
+	-- chatCamDistance, where ChatCam.lua's own let-go held it. 2026-12-13.)
+	if (why == "camera" or why == "fight" or (chat and why == "walk")) and ns.QuestCamHoldZoomOut and zoomer.GoesBack(run.script.ending)
 		and math.abs(Zoom() - run.startZoom) > 0.5 then
 		local speed = chat and Db("chatCamZoomOutSpeed", 0.5) or Db("questCamZoomOutSpeed", 0.5)
 		if speed > 0 then ns.QuestCamHoldZoomOut(run.startZoom, math.max(0.25, speed)) end
@@ -3131,6 +3179,13 @@ end)
 local function ChatNow()
 	if convo and GetTime() - convo.lastAt >= Db("chatCamQuiet", 20) then convo = nil end
 	return convo and ScriptRow(convo.key) and convo.key or nil
+end
+-- Seconds till the conversation is over if no one says more, or nil: the
+-- camera director steps then (Director.lua's Sleep). Nothing else tells it:
+-- resting with no timer since 2026-12-09, the camera stayed in for good
+-- while you stood still.
+function ns.ScriptChatLeft()
+	return convo and convo.lastAt + Db("chatCamQuiet", 20) - GetTime() or nil
 end
 
 -- Skyriding in the air now (retail's gliding info), for the Skyriding Cam
