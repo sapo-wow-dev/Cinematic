@@ -446,6 +446,7 @@ local LEAK_OK = {
 	["Core.lua function ns.IsCineModeOn()"] = { "TriggerStartsCine", why = "a stand-in: no" },
 	["Core.lua function Cinematic_ToggleCineMode()"] = { "TriggerStartsCine", why = "a stand-in: no" },
 	["Frames.lua function ns.ApplyUnitFrameParts()"] = { "StyleOverride", why = "a stand-in: no override" },
+	["Frames.lua function FRAMES.ThreatNumbers(unitsOn)"] = { "StyleOverride", why = "a stand-in: no override" },
 	["Profiles/Welcome.lua local function UpdateChoices()"] = { "ActiveStyleTheme", why = "the window's own: a stand-in" },
 	-- (One part calling another left out: a stand-in.)
 	["Camera/Camera.lua function ns.UpdateOrbit(cinematic, elapsed)"] = { "SetDeathSong", why = "Atmosphere's stand-in" },
