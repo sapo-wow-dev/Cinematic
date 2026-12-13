@@ -349,3 +349,23 @@ Checks: 20 FAIL on 499413ae, not re-run in full on e6893d10: two player edits ca
 - [finding open] nits: Whisper Messenger's icon can leave a hole in its open window in the death camera or Ultra immersive; a HealKit cooldown icon may flash on first use; a frame of either addon added by hand before keeps its own row, the new one does nothing; EllesmereUI's "Ours" tip has the HealKit tip's fault
 - [finding open] translations: release step (24 missing per language at 944397b2, 23 in Spanish, more since: the names notice and button, HealKit's tip, which the script can't see)
 - still open, seen again: inert forever, sweep retail (Swing timer), gameplate (274), platematch, findrank, kitbatch8 favstars (both), loadparts, panelpagematrix (stopped after 344 s), perftest, simbench, simcalibrate, simcoverage, simgarbage, simturn, simturnchurn, other addons (7), touchpoints (805, was 792)
+
+## 2026-12-12 e6893d10..d2dbfc8b
+Read: 9 parts, +200 -61 shipped lines, and Range Vision's four files whole (7,257 lines, new in the player copy; `areas` counts them +0, as they were dev files before), at 5f4a622a (3 agents), then every player file change to the end by hand; 22 commits + uncommitted
+Checks: 17 FAIL on d49cba70, no player file changed after it. 16 were open before; the 17th, fix cards' matrices (49 cells), was rows no card declared against v2.1.55, declared in e68890b8, those three tests run again: 0 FAIL
+- [finding fixed 243f7989] Range Vision: nameplate looks tested an answer the game can keep secret
+- [finding fixed c7561572] Range Vision: asked how near your target is in fights on the Classic games where that isn't known to be allowed
+- [finding fixed 6bb6f4d5] Range Vision: a ripple with no enemy
+- [finding fixed 500dcf46] Range Vision: Camera breathes redrew every look each frame while it waited
+- [finding fixed 94b36482] Range Vision: took no notice of the Theme tick; its card on Style > Pages had none
+- [finding fixed 9250c1a5] Range Vision: frames running with it off, "yd" and "sec" not translated, a log line for every target, "grey"
+- [finding fixed 2d6e85bf 94b36482] 18 checks broken by 48cec31c, 7f3d3b93 and d6141d1f (the game settings list was the one that would have stopped the release)
+- [flag decided: fix all now] the Range Vision findings; [flag decided: yes, all 18] the changed expectations
+- [flag decided: meant and told, by the checkup, not asked] Duel Vision with Emote Vision off holds friendly players' plates, invisible, in the open world (932d8a3c; its cost in a crowd not measured); one more slot in the Visions wheel, off by default (48cec31c)
+- [finding dropped] Camera leans not given back at a logout: the game never saves test_ settings
+- [finding open] Range Vision, suspected (B32, B33): quiet if the first range answer is none; the camera a little out after a /reload while breathed out
+- [finding open] Range Vision, small: asks every place's Show in even when off; a hidden spell icon still redrawn; arriving draws for 1.4 s whatever the look; Halo makes a table a frame; on Classic Era some looks are listed but draw nothing; the theme's colors don't come if Style was left out at the first login after the update; a click line can start from a click that wasn't on a nameplate; Self highlight's preview is empty; no Allow outside CineMode (meant)
+- [finding open] check other addons: ControllerForever v3.9.69 has a new frame, ControllerForeverHealStick, we don't support yet
+- [finding open] not checked in game: the six Range Vision fixes
+- [finding open] translations: release step
+- still open, seen again: inert forever, platematch, kitbatch8 favstars (both), loadparts, panelpagematrix (stopped after 344 s), perftest, simbench, simcalibrate, simcoverage, simgarbage, simturn, simturnchurn, switchreload (142 differences, its session still on it), other addons (2), touchpoints (819, was 805)
