@@ -365,7 +365,11 @@ Checks: 17 FAIL on d49cba70, no player file changed after it. 16 were open befor
 - [finding dropped] Camera leans not given back at a logout: the game never saves test_ settings
 - [finding open] Range Vision, suspected (B32, B33): quiet if the first range answer is none; the camera a little out after a /reload while breathed out
 - [finding open] Range Vision, small: asks every place's Show in even when off; a hidden spell icon still redrawn; arriving draws for 1.4 s whatever the look; Halo makes a table a frame; on Classic Era some looks are listed but draw nothing; the theme's colors don't come if Style was left out at the first login after the update; a click line can start from a click that wasn't on a nameplate; Self highlight's preview is empty; no Allow outside CineMode (meant)
-- [finding open] check other addons: ControllerForever v3.9.69 has a new frame, ControllerForeverHealStick, we don't support yet
+- [finding fixed 04adc004] check other addons: ControllerForever's new ControllerForeverHealStick and EllesmereUI's fishing key button draw nothing, listed as such (read in their code, not checked in game)
 - [finding open] not checked in game: the six Range Vision fixes
 - [finding open] translations: release step
-- still open, seen again: inert forever, platematch, kitbatch8 favstars (both), loadparts, panelpagematrix (stopped after 344 s), perftest, simbench, simcalibrate, simcoverage, simgarbage, simturn, simturnchurn, switchreload (142 differences, its session still on it), other addons (2), touchpoints (819, was 805)
+- [finding fixed 2026-12-13] 14 checks open for several checkups, each run alone, none was a fault of the player copy: inert forever 0471791a, simgarbage and simturn 39d4c95e, simbench 1a0a545e, simturnchurn 22914a35, simcoverage 1142d9dc, simcalibrate d37eddab, platematch 7ffbf4bd, kitbatch8 d83e39d3, loadparts 3e96e35e, perftest 2bd0b60a, panelpagematrix f0735d60 (too long for its limit: four checks now), touchpoints d2781485, other addons 04adc004
+- [flag decided: OK all 2026-12-13] their changed expectations, in each commit's Expectation-changed lines
+- [finding open] the bench's recorded minutes are older than the code: 93 garbage rows and most turning rows are skipped till they're recorded again in game
+- [finding open] ns.PlateLooksOn works its answer out again every 2 s with nothing changed: 0.63 KB/s in a city with the looks off
+- still open, seen again: switchreload (142 differences, its session still on it)
