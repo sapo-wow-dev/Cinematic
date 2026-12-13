@@ -3133,6 +3133,7 @@ local function Draw(elapsed)
 	live.target = live.targetOf.You
 	live.maxSteps = live.maxStepsOf.You or live.maxSteps
 	live.has = hasTarget
+	if not hasTarget then live.rippleQueued = false end -- (no enemy: no arrival's ring still to come)
 	local moving = Advance(live, elapsed, activeIds)
 	-- Coming into range, each place by its own answer: after the frame's easing,
 	-- as before (the one-shots start full this frame, rangelookssnap.lua).
@@ -3254,6 +3255,7 @@ local function ClearLooks()
 		YouArt.Hide(rig)
 		rig.trailLit, rig.ringYouLit, rig.clickLit, rig.retLit = false, false, false, false
 		live.retTop, live.retLock, live.retLockV, live.retGlow = 0, 0, 0, 0
+		live.rippleQueued = false
 	end
 	ns.RangeLeanOff()
 end
@@ -3303,7 +3305,8 @@ function Wake()
 		end
 		wipe(live.kOf)
 		wipe(live.wasInOf)
-		live.flashYou, live.flashFrame, live.fill = 0, 0, 1
+		live.flash, live.flashYou, live.flashFrame, live.fill = 0, 0, 0, 1
+		live.rippleQueued = false
 		live.wasIn,live.reticle, live.rippleYou, live.pulseIn = nil, 0, 0, 0
 		live.retTop, live.retLock, live.retLockV, live.retGlow = 0, 0, 0, 0
 		return
@@ -3322,7 +3325,7 @@ ns.RangeLooksRefresh = Wake
 -- NewTarget), so no arrival plays for an enemy already in range.
 function ns.RangeLooksNewTarget()
 	wipe(live.wasInOf)
-	live.wasIn = nil
+	live.wasIn, live.rippleQueued = nil, false
 end
 -- (Range Hint's slow watch: with a settings window open every quarter
 -- second, else once a second: settings read afresh, the looks drawn once.)
