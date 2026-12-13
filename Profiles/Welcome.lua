@@ -1896,7 +1896,9 @@ function ns.CustomizePanel(parent, width, onChange, skinned)
 			option.name:SetPoint("TOPLEFT", nameX, -6)
 			option.name:SetWidth(0)
 			option.name:SetText(choice.label)
-			option.tag:SetShown(choice.made == true)
+			-- (Not beside the layout called Cinematic: its name says it.)
+			local tagged = choice.made == true and choice.label ~= "Cinematic"
+			option.tag:SetShown(tagged)
 			-- (The swatch's first color is the theme's panel: the rest are what show on it.)
 			for k, chip in ipairs(option.chips) do
 				local color = choice.swatch and choice.swatch[k + 1]
@@ -1911,7 +1913,7 @@ function ns.CustomizePanel(parent, width, onChange, skinned)
 			local regenW = math.max(64, math.ceil(option.regenerate.text:GetStringWidth()) + 20)
 			option.regenerate:SetWidth(regenW)
 			local room = rowW - nameX - (regenerate and regenW + 16 or 8)
-				- (choice.made and math.ceil(option.tag:GetStringWidth()) + 8 or 0)
+				- (tagged and math.ceil(option.tag:GetStringWidth()) + 8 or 0)
 			if option.name:GetStringWidth() > room then option.name:SetWidth(room) end
 			option.demo = not regenerate and ns.ShowMeFor and ns.ShowMeFor(shown.slot, choice) or nil
 			option.show:SetShown(option.demo ~= nil)

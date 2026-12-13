@@ -193,7 +193,7 @@ ns.PROFILE_MODULES = {
 	Layout("layout-preset", "Game's own layout", ns.LAYOUT_PRESET, "forever",
 		"The game's own layout (Modern or Classic), which the fades and mouseover groups are made for, " ..
 		"not one you've moved things around in."),
-	Layout("layout-retail", "Retail Inspired layout", "Retail Inspired", "forever",
+	Layout("layout-retail", "Cinematic layout", "Retail Inspired", "forever",
 		"Action bars centered along the bottom, the micro menu and bags in the corner, the XP bars under them, " ..
 		"as on retail. Fights bring up the player frame, not the personal resource display, which isn't kept " ..
 		"up while you recover either.",
@@ -215,7 +215,7 @@ ns.PROFILE_MODULES = {
 	-- The Follow HUD's pieces on Retail Inspired's bars: the profile's layout
 	-- choice adds follow-prd-on and follow-fights.)
 	Layout("layout-shoulder", "Shoulder Cam layout", "Shoulder Cam", "forever",
-		"Retail Inspired's bars, with the personal resource display in the middle at the bottom and the cast " ..
+		"The Cinematic layout's bars, with the personal resource display in the middle at the bottom and the cast " ..
 		"bar, Cooldown Manager, swing timers and portraits hung on it, so the Shoulder Cam's Frames follow " ..
 		"you slides them as one."),
 

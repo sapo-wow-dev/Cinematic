@@ -55,7 +55,7 @@ ns.SLOT_CHOICES = {
 		default = "own", choices = {
 		-- (Cinematic's own layouts first, then the player's and the game's)
 		-- (With Bartender4 or Dominos, whose bars Edit Mode can't move: your own layout.)
-		{ part = "retail", client = "forever", barAddon = "own", label = "Retail Inspired", made = true,
+		{ part = "retail", client = "forever", barAddon = "own", label = "Cinematic", made = true,
 			line = "Action bars centered along the bottom, menus in the corner", modules = { "layout-retail" } },
 		{ part = "pure", label = "Personal Resource Centered", made = true,
 			line = "Your resources in the middle, the Cooldown Manager above", modules = { "layout-pure" } },

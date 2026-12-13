@@ -939,7 +939,7 @@ ns.TestKit.Define({
 			for _, name in ipairs({ ns.LAYOUT_NAME, "Shoulder Cam" }) do
 				local found
 				for i, layout in ipairs(info.layouts) do
-					if layout.layoutName == name then found = #presets + i end
+					if ns.LayoutKey(layout) == name then found = #presets + i end
 				end
 				if found then
 					layouts[#layouts + 1] = { name = name, index = found }

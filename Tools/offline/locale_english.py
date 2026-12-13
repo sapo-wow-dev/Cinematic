@@ -27,7 +27,7 @@ import locale_unused as lu  # noqa: E402
 
 # Shown in English on purpose: the Edit Mode layouts Cinematic makes keep
 # their English names (the game shows them so in Edit Mode).
-ENGLISH_ON_PURPOSE = {"Retail Inspired", "Personal Resource Centered"}
+ENGLISH_ON_PURPOSE = {"Personal Resource Centered"}
 WORDS = re.compile(r"[A-Za-z]{2}")
 FMT = re.compile(r"%[-+#0]*\d*(?:\.\d+)?[sdifxXgcq%]")
 

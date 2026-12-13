@@ -321,14 +321,14 @@ end
 local function Rename(from, to, drop)
 	local info, kept, active = C_EditMode.GetLayouts(), {}, ns.ActiveLayoutName()
 	local there = false
-	for _, l in ipairs(info.layouts) do if l.layoutName == from then there = true end end
+	for _, l in ipairs(info.layouts) do if ns.LayoutKey(l) == from then there = true end end
 	if not there then return false end
 	local renamed = false
 	for _, l in ipairs(info.layouts) do
-		if drop and l.layoutName == drop then
+		if drop and ns.LayoutKey(l) == drop then
 			-- (left out: deleted)
 		else
-			if from and l.layoutName == from then l.layoutName, renamed = to, true end
+			if from and ns.LayoutKey(l) == from then l.layoutName, renamed = to, true end
 			kept[#kept + 1] = l
 		end
 	end
@@ -336,7 +336,7 @@ local function Rename(from, to, drop)
 	if active == from then active = to end
 	local presets = Presets()
 	for i, p in ipairs(presets) do if p.layoutName == active then info.activeLayout = i end end
-	for i, l in ipairs(kept) do if l.layoutName == active then info.activeLayout = #presets + i end end
+	for i, l in ipairs(kept) do if ns.LayoutKey(l) == active then info.activeLayout = #presets + i end end
 	if ns.UnshrinkForLayout then ns.UnshrinkForLayout() end
 	C_EditMode.SaveLayouts(info)
 	return renamed

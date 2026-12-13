@@ -112,7 +112,7 @@ end
 local function Frames(name)
 	if not (C_EditMode and C_EditMode.GetLayouts and name) then return nil end
 	for _, layout in ipairs(C_EditMode.GetLayouts().layouts) do
-		if layout.layoutName == name then
+		if ns.LayoutKey(layout) == name then
 			local out = {}
 			for _, system in ipairs(layout.systems or {}) do
 				local anchor = system.anchorInfo or {}

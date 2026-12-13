@@ -55,7 +55,7 @@ local function Layouts()
 	end
 	for _, layout in ipairs(C_EditMode.GetLayouts().layouts) do
 		local name = layout.layoutName
-		if not ns.EDIT_MODE_LAYOUTS[ns.LAYOUT_RENAMED[name] or name] then yours[#yours + 1] = name end
+		if not ns.EDIT_MODE_LAYOUTS[ns.LayoutKey(layout)] then yours[#yours + 1] = name end
 	end
 	table.sort(ours)
 	table.sort(yours)

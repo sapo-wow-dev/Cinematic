@@ -18,6 +18,8 @@ local _, ns = ...
 local CreateFrame = ns.TimedFile("Profiles/Layouts.lua")
 local L = ns.L
 
+-- (What the code, profiles and share codes call it. Edit Mode and our menus
+-- say "Cinematic" since 2026-12-13, the user: ns.LAYOUT_SHOWN, below.)
 ns.LAYOUT_NAME = "Retail Inspired"
 
 -- Cinematic's own layouts' old names, and what they're called now: one
@@ -29,9 +31,48 @@ ns.LAYOUT_RENAMED = {
 	CINE_PURE_CINEMA_LAYOUT = "Personal Resource Centered",
 }
 
--- A saved layout's name, an old one of ours as it's called now.
+-- The name one of ours has in Edit Mode, when it isn't the code's. A layout
+-- of the player's own can have that name already: theirs is never taken for
+-- ours (Reset deletes ours, Regenerate writes over it), and ours keeps the
+-- code's name in Edit Mode beside it. Ours is known by db.cinematicLayoutV1
+-- (set as we write the name); without it (the layouts are the account's, the
+-- settings this PC's: a reinstall, a second PC) by what's in it (LooksOurs).
+ns.LAYOUT_SHOWN = not ns.isRetail and { [ns.LAYOUT_NAME] = "Cinematic" } or {}
+local SHOWN_NAME = ns.LAYOUT_SHOWN[ns.LAYOUT_NAME]
+local LooksOurs -- (below the designs)
+local notOurs   -- (true: looked at this session, the player's own)
+-- Cost: a compare per layout; the look inside once a session at most, and
+-- only for a layout with that name and no mark.
+local function ShownIsOurs(layout)
+	if not ns.db then return false end
+	if ns.db.cinematicLayoutV1 then return true end
+	if notOurs then return false end
+	if LooksOurs(layout) then
+		ns.db.cinematicLayoutV1 = true
+		return true
+	end
+	notOurs = true
+	return false
+end
+
+-- A saved layout's name as the code has it: ours by the code's name, whatever
+-- Edit Mode says; the player's own as it is.
 local function Named(layout)
-	return ns.LAYOUT_RENAMED[layout.layoutName] or layout.layoutName
+	local name = layout.layoutName
+	if name == SHOWN_NAME and name ~= nil and ShownIsOurs(layout) then return ns.LAYOUT_NAME end
+	return ns.LAYOUT_RENAMED[name] or name
+end
+ns.LayoutKey = Named -- (the dev tests)
+
+-- The name to save one of ours under (name: the code's): the shown one,
+-- unless another layout (not the one at index) has it.
+local function SaveName(info, name, index)
+	local shown = ns.LAYOUT_SHOWN[name]
+	if not shown then return name end
+	for i, layout in ipairs(info.layouts) do
+		if i ~= index and layout.layoutName == shown then return name end
+	end
+	return shown
 end
 
 local function AccountType()
@@ -589,6 +630,32 @@ ns.EDIT_MODE_LAYOUTS["Follow HUD"] = { client = "forever", onDemand = true,
 		return type(bars) == "table" and bars or nil
 	end }
 
+-- Whether a layout named as ours is shown is ours: nearly every frame our
+-- design places is where it puts it (the player may have moved a few), and
+-- there's none under the code's name too (that one's ours then).
+function LooksOurs(layout)
+	for _, other in ipairs(C_EditMode.GetLayouts().layouts) do
+		if (ns.LAYOUT_RENAMED[other.layoutName] or other.layoutName) == ns.LAYOUT_NAME then return false end
+	end
+	local rows, same = 0, 0
+	for _, row in ipairs(DESIGN) do
+		if row[3] then
+			rows = rows + 1
+			for _, system in ipairs(layout.systems or {}) do
+				if system.system == row[1] and system.systemIndex == row[2] then
+					local a = system.anchorInfo or {}
+					if a.point == row[3] and a.relativeTo == row[4] and a.relativePoint == row[5]
+						and math.abs((a.offsetX or 0) - row[6]) < 1 and math.abs((a.offsetY or 0) - row[7]) < 1 then
+						same = same + 1
+					end
+					break
+				end
+			end
+		end
+	end
+	return rows > 0 and same >= rows * 0.8
+end
+
 -- A layout's design rows (def.design, or what its function gives now).
 local function DesignOf(def)
 	if type(def.design) == "function" then return def.design() end
@@ -966,6 +1033,8 @@ function ns.MakeLayout(name)
 	local info, index = FindLayout(name)
 	local layout = BuildLayout(name)
 	if not layout then return false, L["couldn't read the layout"] end
+	layout.layoutName = SaveName(info, name, index)
+	if layout.layoutName ~= name then ns.db.cinematicLayoutV1 = true end
 	if index then
 		info.layouts[index] = layout
 	else
@@ -1012,7 +1081,8 @@ function ns.RegenerateLayout(name)
 	return ok
 end
 
--- Ours still under an old name (ns.LAYOUT_RENAMED) renamed in Edit Mode,
+-- Ours still under an old name (ns.LAYOUT_RENAMED, or the code's where Edit
+-- Mode shows another: ns.LAYOUT_SHOWN) renamed in Edit Mode,
 -- unless one's under the new name already. In place, so the numbers
 -- SetActiveLayout goes by stay. (Not in combat or with Edit Mode open:
 -- the next login then.)
@@ -1021,9 +1091,12 @@ local function RenameOld()
 	local info = C_EditMode.GetLayouts()
 	local taken, renamed = {}, false
 	for _, layout in ipairs(info.layouts) do taken[layout.layoutName] = true end
-	for _, layout in ipairs(info.layouts) do
-		local new = ns.LAYOUT_RENAMED[layout.layoutName]
-		if new and not taken[new] then
+	-- (None named so: ours was deleted, so one named so later is the player's.)
+	if SHOWN_NAME and not taken[SHOWN_NAME] then ns.db.cinematicLayoutV1 = nil end
+	for i, layout in ipairs(info.layouts) do
+		local new = SaveName(info, Named(layout), i)
+		if new ~= layout.layoutName and not taken[new] then
+			if new == SHOWN_NAME then ns.db.cinematicLayoutV1 = true end
 			ns.Log("state", ("edit mode layout renamed: %s to %s"):format(layout.layoutName, new))
 			layout.layoutName, taken[new], renamed = new, true, true
 		end
@@ -1343,8 +1416,10 @@ local function AdoptLayout()
 	ns.db.editModeLayout = active
 	ns.chardb.layoutOwn = nil -- (the player's pick now: nothing to go back to)
 	SyncBars(active)
+	-- (By the name Edit Mode has it under.)
+	local _, at = FindLayout(active)
 	ns.Print(L["the %s profile now uses the Edit Mode layout %s"]:format(
-		ns.ProfileLabel(ns.ActiveProfile()), active))
+		ns.ProfileLabel(ns.ActiveProfile()), at and info.layouts[at].layoutName or active))
 	ns.Log("state", "edit mode layout picked in edit mode: " .. active)
 	if ns.RefreshOptions then ns.RefreshOptions() end
 end
