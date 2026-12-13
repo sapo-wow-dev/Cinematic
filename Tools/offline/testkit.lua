@@ -111,6 +111,13 @@ local function RunClient(client)
 	Check("step numbers pick steps", Has(CinematicDB.kitCheckTestLog, "2 of 8 step") ~= nil)
 	Check("previous run kept", CinematicDB.kitCheckTestPrevLog and Has(CinematicDB.kitCheckTestPrevLog, "DONE: ") ~= nil)
 	Check("setting changed mid-run", ns.db.kitCheckProbe == "kit check", ns.db.kitCheckProbe)
+	-- (That wait passed here from now on: each run below starts at its first step.)
+	local Slash = ns.HandleSlash
+	ns.HandleSlash = function(text)
+		local was = cine
+		Slash(text)
+		if was and not cine then Advance(1.6) end
+	end
 	ns.HandleSlash("debug kitcheck")
 	Check("typed again: STOPPED", Has(CinematicDB.kitCheckTestLog, "STOPPED: ") ~= nil)
 	Check("stopped: setting put back", ns.db.kitCheckProbe == nil, ns.db.kitCheckProbe)

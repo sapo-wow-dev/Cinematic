@@ -35,6 +35,7 @@ CELL addon:dbmInfo none=----- always=+++++ combat=-+--- enemy=---+- friendly=---
 CELL addon:dbmRadar none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:dbmRange none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:details none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:dlBgTimers none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:dlCursorRing none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:dlDataBar none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:dlFlightTimer none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+

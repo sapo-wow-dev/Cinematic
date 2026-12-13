@@ -70,6 +70,16 @@ local function Tick(seconds)
 		end
 	end
 end
+-- (A run that turns CineMode off waits 1.5 s before its first step, for your
+-- game settings to come back, Dev/TestKit.lua since 48cec31c: passed here.)
+do
+	local Slash = ns.HandleSlash
+	ns.HandleSlash = function(text)
+		local was = cine
+		Slash(text)
+		if was and not cine then Tick(1.6) end
+	end
+end
 local function Has(want)
 	for _, line in ipairs(CinematicDB.lineColorLog or {}) do if line:find(want, 1, true) then return line end end
 end

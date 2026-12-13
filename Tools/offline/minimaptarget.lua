@@ -50,6 +50,16 @@ Screenshot = function() shots = shots + 1 end
 local cine = true
 ns.IsCineModeOn = function() return cine end
 Cinematic_ToggleCineMode = function() cine = not cine end
+-- (A run that turns CineMode off waits 1.5 s before its first step, for your
+-- game settings to come back, Dev/TestKit.lua since 48cec31c: passed here.)
+do
+	local Slash = ns.HandleSlash
+	ns.HandleSlash = function(text)
+		local was = cine
+		Slash(text)
+		if was and not cine then Advance(1.4) end -- (up to its first step: the OFF watch is one tick)
+	end
+end
 ns.PadTestBox = function() end
 ns.PadTestBoxHide = function() end
 
@@ -259,7 +269,7 @@ Check("with Find Herbs: the character check passes, the queue runs it", characte
 
 -- Stopped during the OFF watch: the rule back on.
 ns.HandleSlash("debug minimaptarget 3")
-for _ = 1, 50 do
+for _ = 1, 100 do
 	if ns.devTargetKindOff then break end
 	Advance(0.1)
 end

@@ -41,9 +41,9 @@ name | findYourselfAnywhere | hold
 name | findYourselfInBG | hold
 name | findYourselfInRaid | hold
 name | findYourselfMode | read
-name | findYourselfModeCircle | read
-name | findYourselfModeIcon | read
-name | findYourselfModeOutline | read
+name | findYourselfModeCircle | hold
+name | findYourselfModeIcon | hold
+name | findYourselfModeOutline | hold
 name | floatingCombatTextAuras_v2 | read
 name | floatingCombatTextCombatDamage | hold
 name | floatingCombatTextCombatDamage_v2 | hold
@@ -340,3 +340,11 @@ write | Visions/CombatSoundRules.lua | pcall(SetCVar, "Sound_AmbienceVolume", he
 write | Visions/QuestGlow.lua | SetCVar("SoftTargetIconGameObject", "0") | hold
 write | Visions/QuestGlow.lua | SetCVar(cvar, value) | hold
 write | Visions/QuestTalk.lua | SetCVar(cvar, tostring(math.max(want, saved))) | hold
+write | Visions/RangeLooks.lua | if pitch ~= LEAN.lastPitch then pcall(SetCVar, LEAN.pitch, pitch) LEAN.lastPitch = pitch end | session Camera leans: test_ settings, which the game never saves; given back as it stops leaning (rangecameramatrix.lua)
+write | Visions/RangeLooks.lua | if yaw ~= LEAN.lastYaw then pcall(SetCVar, LEAN.yaw, yaw) LEAN.lastYaw = yaw end | session Camera leans: test_ settings, which the game never saves; given back as it stops leaning (rangecameramatrix.lua)
+write | Visions/RangeLooks.lua | pcall(SetCVar, LEAN.enable, "1") | session Camera leans: test_ settings, which the game never saves; given back as it stops leaning (rangecameramatrix.lua)
+write | Visions/RangeLooks.lua | pcall(SetCVar, LEAN.enable, yours[1] or "0") | session Camera leans: test_ settings, which the game never saves; given back as it stops leaning (rangecameramatrix.lua)
+write | Visions/RangeLooks.lua | pcall(SetCVar, LEAN.pitch, "0.00") | session Camera leans: test_ settings, which the game never saves; given back as it stops leaning (rangecameramatrix.lua)
+write | Visions/RangeLooks.lua | pcall(SetCVar, LEAN.pitch, yours[3] or "0.4") | session Camera leans: test_ settings, which the game never saves; given back as it stops leaning (rangecameramatrix.lua)
+write | Visions/RangeLooks.lua | pcall(SetCVar, LEAN.yaw, "0.00") | session Camera leans: test_ settings, which the game never saves; given back as it stops leaning (rangecameramatrix.lua)
+write | Visions/RangeLooks.lua | pcall(SetCVar, LEAN.yaw, yours[2] or "0.5") | session Camera leans: test_ settings, which the game never saves; given back as it stops leaning (rangecameramatrix.lua)

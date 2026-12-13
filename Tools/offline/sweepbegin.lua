@@ -140,7 +140,8 @@ Check("4. after both: every child's mouse back", ok, which)
 -- passes in four standing still: druid run qa815, 2026-12-04). The pass
 -- asked once (cursor.dueSweep); then, no pass: the timer starts a sweep
 -- each cursor.EVERY seconds; not asked at the last pass, none.
-local function Local(name, kind)
+-- (field: one it has, as other files have a local "cursor" too, 7f3d3b93.)
+local function Local(name, kind, field)
 	local seen = {}
 	local function Walk(fn, depth)
 		if type(fn) ~= "function" or seen[fn] or depth > 4 then return end
@@ -148,7 +149,7 @@ local function Local(name, kind)
 		for i = 1, 60 do
 			local upName, value = debug.getupvalue(fn, i)
 			if not upName then break end
-			if upName == name and type(value) == kind then return value end
+			if upName == name and type(value) == kind and (not field or value[field] ~= nil) then return value end
 			local found = Walk(value, depth + 1)
 			if found then return found end
 		end
@@ -158,7 +159,7 @@ local function Local(name, kind)
 		if found then return found end
 	end
 end
-local cursor = Local("cursor", "table")
+local cursor = Local("cursor", "table", "ArmDue")
 Check("5. the sweep's state is reachable", cursor and cursor.ArmDue and cursor.RunDue)
 if cursor then
 	-- luacheck: push ignore 111 112 113 121 122
