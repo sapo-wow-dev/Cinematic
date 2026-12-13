@@ -4484,6 +4484,7 @@ ns.RangeLooks = {
 	-- for a shot of that moment: a shot takes a second or two, q29e4.)
 	Test = function(on, hold)
 		if on == nil then on = not demoAt end
+		if on and not ns.RangeHintOn() then return end -- (off: nothing would show)
 		demoHold = on and hold or nil
 		if on then
 			demoAt, live.wasIn, DEMO_CLICKS.past = GetTime(), false, 0

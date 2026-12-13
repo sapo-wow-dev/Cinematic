@@ -20844,7 +20844,7 @@ function PageMakers.CreateRangeHintPanel()
 		local function KeepText(place, seconds)
 			local when = Saved("rangePlaceWhen" .. place)
 			if when ~= "out" and when ~= "in" then seconds = ns.RangeMomentTime(seconds) end
-			return ("%.1f sec"):format(seconds)
+			return L["%.1f sec"]:format(seconds)
 		end
 		local PRESS_GROUPS = {
 			{ value = "any", text = L["Any attack"], said = L["any attack"], icon = ICON .. "INV_Sword_04" },
@@ -20989,7 +20989,7 @@ function PageMakers.CreateRangeHintPanel()
 					Box(anchor)
 				end
 			end)
-			pop:SetScript("OnUpdate", function(self)
+			ns.SetOnUpdate(pop, function(self)
 				local anchor = self.anchor
 				if not (anchor and InView(anchor)) then self:Hide() end
 			end)
@@ -21800,7 +21800,7 @@ function PageMakers.CreateRangeHintPanel()
 						b.icon:SetTexture(SpellIcon(entry.id) or ICON .. "INV_Misc_QuestionMark")
 						local key = KeyOf(entry)
 						b.tag:SetText(key or "")
-						b.liveTip = (entry.yards and entry.kind == "ranged" and ("%s (%d yd)"):format(entry.name, entry.yards)
+						b.liveTip = (entry.yards and entry.kind == "ranged" and L["%s (%d yd)"]:format(entry.name, entry.yards)
 							or entry.name) .. (key and ("\n" .. L["Key: %s"]:format(key)) or "")
 						local counts = ns.RangePressCounts(place, entry.id)
 						for _, edge in ipairs(b.ring) do edge:SetShown(counts) end

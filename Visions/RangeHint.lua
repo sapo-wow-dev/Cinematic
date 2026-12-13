@@ -563,7 +563,7 @@ function ns.RangeHintChoices(place)
 	local seen = {}
 	for _, id in ipairs(barSpells) do
 		seen[id] = true
-		list[#list + 1] = { value = id, spell = id, text = ("%s (%d yd)"):format(SpellName(id) or tostring(id), barYards[id]) }
+		list[#list + 1] = { value = id, spell = id, text = L["%s (%d yd)"]:format(SpellName(id) or tostring(id), barYards[id]) }
 	end
 	local db = ns.GetDB()
 	local picked = db and db[SpellKey(place)]
@@ -757,7 +757,7 @@ local function Words(spell, why, name)
 	if kind == "spellrange" and spell then
 		local _, maxRange = SpellInfo(spell)
 		if type(maxRange) == "number" and Plain(maxRange) and maxRange > 0 then
-			return ("%s (%d yd)"):format(name, maxRange)
+			return L["%s (%d yd)"]:format(name, maxRange)
 		end
 	end
 	return name
@@ -1602,7 +1602,9 @@ local function Check()
 		if places[place].onPress then presses = true end
 		if placeMoved then moved = true end
 		if placeChanged and place == "You" then changed = true end
-		if placeChanged then
+		-- (Wanted detail only: a line a place for each target and crossing pushed
+		-- everything else out of a player's log.)
+		if placeChanged and ns.LogDetailOn() then
 			local pl = places[place]
 			ns.Log("range", ("%s %s: %s (%s)"):format(place, pl.kept and "kept up" or pl.show and "shown" or "hidden", pl.why,
 				tostring(SpellName(pl.spell) or pl.spell)))
@@ -2172,7 +2174,10 @@ ns.RangeHint = {
 	parts = parts, Redraw = Redraw,
 	-- (The Style page's Test: seconds, or 0 to stop; Demoing: running now.)
 	Demo = function(seconds)
-		if (seconds or 0) > 0 and not ns.RangeHintOn() then return end -- (off: no Test either)
+		if not ns.RangeHintOn() then -- (off: no Test either, and its loop not started to stop one)
+			demoUntil = 0
+			return
+		end
 		demoUntil = (seconds or 0) > 0 and GetTime() + seconds or 0
 		checkIn = 0
 		ns.SetOnUpdate(frame, OnUpdate)

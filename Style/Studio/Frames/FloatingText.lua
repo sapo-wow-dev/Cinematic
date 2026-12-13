@@ -124,7 +124,7 @@ RangeTabs(ns.StyleFrame("range", {
 				R.Slider("rangeHintAlpha", L["Opacity"], 10, 100, 5, "%", { scale = 100, tip = L["How solid the mark is once it's up."] }),
 				R.Slider("rangeHintGlow", L["Glow"], 0, 100, 5, "%", { scale = 100, tip = L["A soft halo behind the mark; 0 is none."] })),
 			R.Group("Icon",
-				R.Switch("rangeHintIconTint", L["Tint the icon"], { tip = L["The spell's icon in grey, colored like the mark."] }),
+				R.Switch("rangeHintIconTint", L["Tint the icon"], { tip = L["The spell's icon in gray, colored like the mark."] }),
 				R.Switch("rangeHintIconRound", L["Round icon"], { tip = L["Cuts the spell's icon round."] })),
 		} },
 		{ id = "text", label = L["Text"], region = function(p) return p.parts and p.parts.text end, groups = {
