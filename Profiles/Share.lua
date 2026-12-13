@@ -336,6 +336,8 @@ function ns.ReadSharedProfile(text)
 	-- (And Frames follow you, off since 20261215: one from before with the Shoulder Cam on left it out as on.)
 	if (tonumber(data.defaultsSince) or 0) < 20261215 and ns.FollowHudKeepForImport then
 		ns.FollowHudKeepForImport(data.settings)
+		-- (And its Text on You row, new since and ticked: theirs had none.)
+		if ns.FollowTextKeepForImport then ns.FollowTextKeepForImport(data.settings) end
 	end
 	for key, value in pairs(data.settings) do
 		if ns.KnownProfileSetting(key, value) then

@@ -954,6 +954,70 @@ do
 	db.selfTextSize = 1
 	Tick(3)
 
+	-- The Follow HUD's row (2026-12-13): the page off, the game's text slid with
+	-- the frames, in the game's look whatever the page has saved; the game's
+	-- setting and a frame hidden by someone else left as they are.
+	do
+		local realSpot = ns.ShoulderTextSpot
+		local spotX, spotY = -100, 30
+		-- (CineMode on: the Shoulder Cam's off outside it, unless you allow it there.)
+		local realSetting = ns.Setting
+		ns.Setting = function(key) if key == "shoulderCam" then return db.shoulderCam end return realSetting(key) end
+		ns.ShoulderTextSpot = function() return spotX, spotY end
+		Check("row: ticked to start with, Frames follow you not", ns.DEFAULTS.shoulderCamFollowSelfText == true
+			and ns.DEFAULTS.shoulderCamFrames == false)
+		db.selfTextStyle = false
+		db.selfTextSize, db.selfTextAcross, db.selfTextHeight, db.selfText_healShow = 2, 77, 55, false
+		db.shoulderCam, db.shoulderCamFrames, db.shoulderCamFollowSelfText = true, true, false
+		ns.ShoulderUpdateFollow()
+		ns.RefreshSelfTextStyle()
+		Check("row: unticked, the page off: the game's as it is", ns.SelfTextState().by == "game" and ct._alpha == 1)
+		db.shoulderCamFollowSelfText = true
+		ns.ShoulderUpdateFollow() -- (what its tick runs)
+		local now2 = ns.SelfTextState()
+		Check("row: ticked, the page off: ours at once", now2.row and now2.by == "ours" and ct._alpha == 0)
+		Check("row: the game's setting not held", not ns.SELF_TEXT_GAME_ON.active)
+		Check("row: not counted as the page's draw", ns.SelfTextBy() == "game" and not ns.SelfTextPageDraws())
+		Draw("HEAL", S("+60"), { 0.1, 1, 0.1 })
+		local slid = Newest()
+		Check("row: drawn in the game's look, a kind the page hides too", slid.words ~= nil and #board.live == 1
+			and slid.fontObject == _G.CombatTextFont and slid.height == 25, slid.height)
+		Check("row: at the Follow HUD's spot at once", math.abs(slid.x - (-100)) < 0.01
+			and math.abs(slid.y - (384 - TWIN + 30)) < 0.01, ("%s %s"):format(slid.x, slid.y))
+		spotX, spotY = 140, -20
+		Tick(0.96)
+		-- (Placed in the game's OnUpdate, the spot read in ours after it: a frame behind at most.)
+		Check("row: follows as the camera swaps, climbing on", math.abs(slid.x - 140) < 0.01
+			and math.abs(slid.y - (384 - TWIN - 20 + 225 * 0.96 / 1.9)) < 0.01, ("%s %s"):format(slid.x, slid.y))
+		Check("row: the page's own settings read as saved", ns.SelfTextPart("heal", "Show") == false)
+		Tick(3)
+		db.selfTextStyle = true
+		ns.RefreshSelfTextStyle()
+		Check("row: the page on takes over", not ns.SelfTextState().row and ns.SelfTextState().by == "ours"
+			and ns.SelfTextPageDraws())
+		db.selfTextStyle = false
+		ns.RefreshSelfTextStyle()
+		Check("row: the page off again, the row's", ns.SelfTextState().row == true)
+		for _, key in ipairs({ "shoulderCamFollowSelfText", "shoulderCamFrames", "shoulderCam" }) do
+			db[key] = false
+			ns.ShoulderUpdateFollow()
+			Check("row: " .. key .. " off: the game's back", ns.SelfTextState().by == "game" and ct._alpha == 1)
+			db[key] = true
+			ns.ShoulderUpdateFollow()
+		end
+		local refreshes, real = 0, ns.RefreshSelfTextStyle
+		ns.RefreshSelfTextStyle = function(...) refreshes = refreshes + 1 return real(...) end
+		for _ = 1, 5 do ns.ShoulderUpdateFollow() end
+		Check("row: nothing changed, no refresh", refreshes == 0, refreshes)
+		ns.RefreshSelfTextStyle = real
+		db.shoulderCam, db.shoulderCamFrames, db.shoulderCamFollowSelfText = false, false, false
+		db.selfTextStyle, db.selfTextSize, db.selfTextAcross, db.selfTextHeight, db.selfText_healShow = true, 1, 0, 0, true
+		ns.ShoulderUpdateFollow()
+		ns.RefreshSelfTextStyle()
+		ns.ShoulderTextSpot, ns.Setting = realSpot, realSetting
+		Tick(3)
+	end
+
 	-- A kind's own motion: the screen's board, the look's motion.
 	db.selfText_healMotion = "up"
 	Draw("HEAL", S("+50"), { 0.1, 1, 0.1 })

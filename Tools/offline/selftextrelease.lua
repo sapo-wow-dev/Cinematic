@@ -5,7 +5,7 @@
 -- With Cinematic.toc (no dev files): on WoW Forever the page is built and
 -- every setting on it has a /cine find id (its sliders, tiles and segments
 -- had none), and the Shoulder Cam's Follow HUD drops its Floating combat
--- text row (the page's Follow says it there); on retail no page, no ids,
+-- text row for Text on You's (2026-12-13; Style left out: no row); on retail no page, no ids,
 -- and the row stays. Says PASS or FAIL per check.
 local client = arg and arg[1] or "forever"
 local ns = dofile("Tools/offline/load.lua")(client, "Cinematic.toc")
@@ -31,12 +31,18 @@ if client == "retail" then
 	for _, key in ipairs(KEYS) do if ids[key] then any = key end end
 	Check("no Text on You ids (no page)", any == nil, any)
 	Check("Follow HUD keeps Floating combat text", shown and shown("shoulderCamFollowCombatText") == true)
+	Check("Follow HUD has no Text on You row", shown and shown("shoulderCamFollowSelfText") == false)
 else
 	local missing = {}
 	for _, key in ipairs(KEYS) do if not ids[key] then missing[#missing + 1] = key end end
 	Check("every setting has a find id", #missing == 0, table.concat(missing, ", "))
 	Check("they're on the Text on You page", ids.selfTextBy and ids.selfTextBy == ids.selfTextStyle, ids.selfTextBy)
 	Check("Follow HUD drops Floating combat text", shown and shown("shoulderCamFollowCombatText") == false)
+	Check("Follow HUD has Text on You's row", shown and shown("shoulderCamFollowSelfText") == true)
+	local loaded = ns.ModuleLoaded
+	ns.ModuleLoaded = function(name) return name ~= "style" and loaded(name) end
+	Check("not with Style left out", shown and shown("shoulderCamFollowSelfText") == false)
+	ns.ModuleLoaded = loaded
 	Check("Follow HUD keeps its other rows", shown and shown("shoulderCamFollowCast") == true)
 end
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))

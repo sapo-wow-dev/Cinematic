@@ -8102,6 +8102,56 @@ STEPS[#STEPS + 1] = function()
 	ns.db.followHudPicksV1 = true
 end
 
+-- The Follow HUD's Text on You row (WoW Forever), ticked to start with (the
+-- user, 2026-12-13): whoever had Frames follow you on before it came keeps
+-- their combat text where the game puts it, the row written unticked: the
+-- live settings (on for either input), saved profiles and reset points (by
+-- their base), backups and older shared codes (ns.FollowTextKeepForImport,
+-- after ns.FollowHudKeepForImport). Off there: the default, for when they
+-- turn it on. A tick of their own stays. Once, after followHudKeepV1.
+-- Cost: once ever, a base per saved profile and reset point.
+function ns.FollowTextKeepForImport(settings)
+	if type(settings) == "table" and settings.shoulderCamFrames == true and settings.shoulderCamFollowSelfText == nil then
+		settings.shoulderCamFollowSelfText = false
+	end
+end
+function ns.FollowTextKeep(db)
+	local function Keep(store, on)
+		for _, side in pairs(type(store.padStash) == "table" and store.padStash or {}) do
+			if type(side) == "table" and type(side.keys) == "table" and side.keys.shoulderCamFrames then on = true end
+		end
+		if on and store.shoulderCamFollowSelfText == nil then store.shoulderCamFollowSelfText = false end
+	end
+	Keep(db, db.shoulderCamFrames)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for name, copy in pairs(type(list) == "table" and list or {}) do
+			local store = type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy
+			if type(store) == "table" then
+				local on = store.shoulderCamFrames
+				if on == nil then
+					local ok, base = pcall(ns.RawProfileBase, name)
+					on = ok and type(base) == "table" and base.shoulderCamFrames
+				end
+				Keep(store, on)
+			end
+		end
+	end
+	local function KeepBackups(list)
+		for _, backup in ipairs(type(list) == "table" and list or {}) do
+			if type(backup) == "table" then ns.FollowTextKeepForImport(backup.settings) end
+		end
+	end
+	for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do KeepBackups(list) end
+	for _, entry in pairs(type(db.deletedProfiles) == "table" and db.deletedProfiles or {}) do
+		if type(entry) == "table" then KeepBackups(entry.backups) end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.followTextKeepV1 then return end
+	if not ns.newInstall and not ns.isRetail then ns.FollowTextKeep(ns.db) end
+	ns.db.followTextKeepV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

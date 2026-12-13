@@ -24,6 +24,12 @@
 -- Each kind (a group of the game's message kinds) has its own look, each
 -- part its General one's till changed: selfText_<kind><Part>.
 --
+-- With the page off, the Shoulder Cam's Follow HUD tab can have the game's
+-- text slide with you (its Text on You row, WoW Forever; the user,
+-- 2026-12-13): the same copy with every look at its default (the game's),
+-- placed by that tab (ns.ShoulderTextSpot). The game's floating text setting
+-- isn't touched then: off in the game, there's none to move.
+--
 -- The game's Text on Me ticks still decide which kinds it makes at all
 -- (Options > Combat): a kind it's told not to show never reaches us.
 -- Page off, or its Show in row off here: the game's text as it was.
@@ -174,9 +180,13 @@ local function Secret(v) return issecretvalue and issecretvalue(v) end
 -- look for its sample, ns.SelfTextGameSample. Audit 2026-11-25: the tabs
 -- gated nothing, every read was the saved one.)
 local SELF_TABS, KINDS_TAB = "tabOn:Self Text Style/", "tabOn:Self Text Style/page:3"
-local forced = {}
+-- (bare: a message drawn for the Follow HUD's row: the defaults, the game's
+-- look, whatever this page has saved.)
+local forced, bare = {}, false
+local held = { active = false, row = false } -- (what it holds: its loop's gate; row: for the Follow HUD's row)
 local look = setmetatable({}, { __index = function(_, key)
 	if forced[key] ~= nil then return forced[key] end
+	if bare then return DEFAULTS[key] end
 	local db = ns.db
 	if not db then return nil end
 	local tab = ns.PageSwitchOf(key)
@@ -209,17 +219,22 @@ end
 local function On()
 	return ns.StyleOn("selfTextStyle") and (ns.db or {})["tabOn:Self Text Style/page:1"] ~= false and RowOn()
 end
-local function By() return On() and (DB().selfTextBy or "ours") or "game" end
-ns.SelfTextBy = By
+local function PageBy() return On() and (DB().selfTextBy or "ours") or "game" end
+ns.SelfTextBy = PageBy
+local function By() return held.row and "ours" or PageBy() end
 -- Whether its settings draw anything of ours (or none) at all, its Show in
 -- row aside (that one changes with where you are: the loop below asks it).
 -- Kept (ns.SettingsGate, Tools/inert-plan.md): with the page off, or the
 -- game's text, no loop, no event, nothing written. (Asked only once the
 -- settings are in: ns.db.)
-local Live, LiveAgain = ns.SettingsGate(function()
+local function PageDraws()
 	return ns.StyleOn("selfTextStyle") and ns.db["tabOn:Self Text Style/page:1"] ~= false
 		and (DB().selfTextBy or "ours") ~= "game"
-end)
+end
+ns.SelfTextPageDraws = PageDraws -- (the Follow HUD's row stands aside then)
+-- (Or the Follow HUD's row has it: told of a change by ShoulderCam.lua's UpdateFollow.)
+local function RowWants() return not PageDraws() and ns.ShoulderTextFollows ~= nil and ns.ShoulderTextFollows() or false end
+local Live, LiveAgain = ns.SettingsGate(function() return PageDraws() or held.row or RowWants() end)
 
 -- What's going on, for the page's chips, /cine debug and the tests. fight:
 -- this fight's (or the last one's), from its start.
@@ -570,6 +585,7 @@ local function Show(board, words, group, crit, r, g, b, kind, theirs)
 	text:SetText(words)
 	if exact then text:SetTextHeight(gameCrit and GAME.critLow or GAME.height) end
 	text.motion = motion
+	if held.row and not board.preview then board.youX, board.youY = ns.ShoulderTextSpot() end
 	-- (A board not drawn yet: where you are now, so its first text picks the right side.)
 	if board.youX == nil and board.you then board.youX = board.you() or 0 end
 	text.group, text.crit, text.side = group, crit, SideOf(group, board.youX or 0)
@@ -651,11 +667,17 @@ local function Offset(text, t)
 end
 
 local function Update(board, elapsed)
-	local db = DB()
-	local you = board.you and board.you() or 0
-	board.youX = (board.youX or you) + (you - (board.youX or you)) * math.min(1, (elapsed or 0) * EASE)
+	-- (For the Follow HUD's row: its spot, eased already, and the defaults.)
+	local row = held.row and not board.preview
+	local db = row and DEFAULTS or DB()
+	if row then
+		board.youX, board.youY = ns.ShoulderTextSpot()
+	else
+		local you = board.you and board.you() or 0
+		board.youX = (board.youX or you) + (you - (board.youX or you)) * math.min(1, (elapsed or 0) * EASE)
+	end
 	local baseX = board.youX + (db.selfTextAcross or 0)
-	local baseY = db.selfTextHeight or 0
+	local baseY = (db.selfTextHeight or 0) + (row and board.youY or 0)
 	local life = math.max(0.3, db.selfTextLife or 1.6)
 	local fade = math.max(0.05, math.min(0.98, db.selfTextFade or 0.6))
 	local now = GetTime()
@@ -773,9 +795,9 @@ ns.SetOnUpdate(mirrorLayer, function(_, elapsed) Update(mirror, elapsed) end)
 -- A mirrored text's place: as the game's SetPoint, your spot, Side, Across
 -- and Height added (UI units, as the game's own offsets).
 function MirrorPlace(board, text, x, y)
-	local db = DB()
+	local db = held.row and DEFAULTS or DB()
 	text:SetPoint("TOP", WorldFrame, "BOTTOM", x + (board.youX or 0) + (db.selfTextAcross or 0) + text.side * SIDE,
-		y + (db.selfTextHeight or 0))
+		y + (db.selfTextHeight or 0) + (held.row and board.youY or 0))
 end
 -- Each frame, from the game's own OnUpdate (after it): its steps, word for
 -- word (CombatText.lua's OnUpdate), on ours.
@@ -924,7 +946,7 @@ local function MotionOf(group)
 end
 -- One message, drawn (or dropped). The mirror's board for motion "game" with
 -- the game's own text read; else the screen's.
-local function Draw(message)
+local function DrawNow(message)
 	local group, crit = Classify(message)
 	-- (The game drew none, its 20 up: mirrored, so none of ours. Only for
 	-- motion The game's: another motion is ours, the game's limit isn't. Was
@@ -948,6 +970,13 @@ local function Draw(message)
 	else
 		Show(screen, message.words, group, crit, r, g, b, message.kind)
 	end
+end
+local function Draw(message)
+	if not held.row then return DrawNow(message) end
+	bare = true
+	local ok, err = pcall(DrawNow, message)
+	bare = false
+	if not ok then error(err, 0) end
 end
 -- (Oldest first: in the order the game drew them. Only those drawn outside
 -- its OnEvent wait here: the rest are drawn as its OnEvent ends, DrewFor.)
@@ -1066,7 +1095,6 @@ local function WakeGame(want)
 	end
 end
 
-local held = { active = false } -- (what it holds: its loop's gate, Audit 2026-11-25)
 local Refresh, Watch -- (below)
 local watcher = CreateFrame("Frame")
 watcher:SetScript("OnEvent", function(_, event, ...)
@@ -1135,20 +1163,24 @@ function Refresh()
 	-- so none written again till /cine resume, which runs this. Release
 	-- review 2026-11-22: this every-2-s refresh undid the stop.)
 	if ns.IsSuspended and ns.IsSuspended() then return end
+	held.row = RowWants()
 	local by = By()
 	local active = by ~= "game"
 	held.active = active -- (Audit 2026-11-25: its loop's gate)
 	Watch(active or Live())
-	ns.ApplyCVarSet(GAME_TEXT_ON, by == "ours")
+	-- (For the Follow HUD's row the game's setting and frame are left as they
+	-- are: what it doesn't draw, there's nothing to move.)
+	local pageOurs = by == "ours" and not held.row
+	ns.ApplyCVarSet(GAME_TEXT_ON, pageOurs)
 	if active then
 		HookGame()
 		HookMirror()
 	end
 	-- (Let go: hidden again before its alpha comes back. Woken: after it's at 0.)
-	if by ~= "ours" then WakeGame(false) end
+	if not pageOurs then WakeGame(false) end
 	-- (ns.selfTextGameShown: a test's, the game's own beside ours.)
 	HideGame(active and not ns.selfTextGameShown)
-	if by == "ours" then WakeGame(true) end
+	if pageOurs then WakeGame(true) end
 	if active then
 		watcher:RegisterUnitEvent("UNIT_POWER_UPDATE", "player")
 		watcher:RegisterEvent("PLAYER_REGEN_DISABLED")
@@ -1195,7 +1227,7 @@ end
 -- For the page and tests: how it stands.
 function ns.SelfTextState()
 	return {
-		on = On(), by = By(), hidden = hidden.on, hooked = HookGame(), live = #screen.live, waiting = #waiting,
+		on = On(), by = By(), row = held.row, hidden = hidden.on, hooked = HookGame(), live = #screen.live, waiting = #waiting,
 		spot = screen.youX or 0, stats = stats, rowOn = RowOn(), mirrorHooked = mirrorHooked,
 		mirrorLive = #mirror.live, mirrorSpot = mirror.youX or 0,
 		-- (Its frame's effective alpha times its own: a FontString has no

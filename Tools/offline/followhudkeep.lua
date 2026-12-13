@@ -98,6 +98,36 @@ Check("a deleted profile's backup", t.deletedProfiles[1].backups[1].settings[FRA
 Check("broken saves don't stop it", pcall(ns.FollowHudKeep, { profiles = { A = 3, B = { settings = "x" } }, profileBackups = { A = 3 },
 	deletedProfiles = { 4 }, profileResetPoints = "x", padStash = 3 }))
 
+-- Its Text on You row (2026-12-13), ticked to start with: whoever had Frames follow
+-- you on keeps their combat text where it was (WoW Forever; retail has no row).
+local TEXT = "shoulderCamFollowSelfText"
+Check("text row: the default ticked", ns.DEFAULTS[TEXT] == true)
+Check("text row: live, the frames on before: unticked, forever only", db[TEXT] == (client == "retail") and db.followTextKeepV1 == true, db[TEXT])
+Check("text row: that player's saved copy", tostring(db.profiles.Mine[TEXT]) == (client == "retail" and "nil" or "false"), db.profiles.Mine[TEXT])
+Check("text row: a copy with the frames off: the default", db.profiles.Off[TEXT] == nil)
+local function Text(store)
+	ns.FollowTextKeep(store)
+	return store[TEXT]
+end
+Check("text row: frames off: the default", Text({ [FRAMES] = false }) == nil)
+Check("text row: their own tick stays", Text({ [FRAMES] = true, [TEXT] = true }) == true)
+Check("text row: on for the other input: unticked", Text({ [FRAMES] = false, padStash = { gamepad = { keys = { [FRAMES] = true } }, broken = 3 } }) == false)
+t = { [FRAMES] = false, profileResetPoints = { A = { settings = { [FRAMES] = true } }, B = {} },
+	profileBackups = { A = Backup({ [FRAMES] = true }), B = Backup({}) }, deletedProfiles = { { backups = Backup({ [FRAMES] = true }) } } }
+ns.FollowTextKeep(t)
+Check("text row: a reset point, a backup, a deleted profile's", t.profileResetPoints.A.settings[TEXT] == false
+	and t.profileBackups.A[1].settings[TEXT] == false and t.deletedProfiles[1].backups[1].settings[TEXT] == false)
+Check("text row: those with the frames off: nothing written", t.profileResetPoints.B[TEXT] == nil and t.profileBackups.B[1].settings[TEXT] == nil)
+Check("text row: broken saves don't stop it", pcall(ns.FollowTextKeep, { profiles = { A = 3, B = { settings = "x" } },
+	profileBackups = { A = 3 }, deletedProfiles = { 4 }, profileResetPoints = "x", padStash = 3 }))
+local function ReadText(since, settings)
+	return ns.ReadSharedProfile(ns.PackShared("CINE", 1, { format = 1, version = "v", name = "M", npcWord = "target",
+		defaultsSince = since, settings = settings })).settings[TEXT]
+end
+Check("text row: a code from before, the cam on: unticked", ReadText(20261214, { [CAM] = true }) == false)
+Check("text row: ...off: the default", ReadText(20261214, { combatOnEnter = false }) == nil)
+Check("text row: a code from now: as written", ReadText(20261215, { [CAM] = true, [FRAMES] = true }) == nil)
+
 local function Read(since, settings)
 	local got = ns.ReadSharedProfile(ns.PackShared("CINE", 1, { format = 1, version = "v", name = "M", npcWord = "target",
 		defaultsSince = since, settings = settings }))

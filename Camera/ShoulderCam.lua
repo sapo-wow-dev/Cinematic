@@ -4525,6 +4525,14 @@ local FOLLOW_GROUPS = {
 	-- user, 2026-11-18. No frame to move: the game places each message
 	-- itself as it climbs, so it's slid as it's placed, below.)
 	{ key = "shoulderCamFollowCombatText", frames = {} },
+	-- (The same on WoW Forever, where the game's text can't be moved: hidden,
+	-- and a copy that looks the same drawn at your spot (Style/SelfTextStyle.lua,
+	-- which asks ns.ShoulderTextFollows and ns.ShoulderTextSpot). Who had
+	-- Frames follow you on before it came keeps theirs unticked (Migrations.lua's
+	-- FollowTextKeep). While the Text on You page draws it, that page has its
+	-- place: free says no then. The user, 2026-12-13: without the Style page.)
+	{ key = "shoulderCamFollowSelfText", frames = {},
+		free = function() return not (ns.SelfTextPageDraws and ns.SelfTextPageDraws()) end },
 }
 local FOLLOW_EASE = 12     -- how quickly the frames catch up (per second; the game eases over in ~0.3 s)
 local FOLLOW_MAX = 0.3     -- never more than this share of the screen's width
@@ -5381,7 +5389,29 @@ end
 -- while resting too, no box was used.)
 function ns.FramesFollowing() return next(followed) ~= nil and not followRest.steady end
 
+-- Text on You's row on the Follow HUD tab (WoW Forever): whether it's on, and
+-- its spot now (UI units from the game's own place: the body's slide, All
+-- frames' and its own Left/right and Up/down, Vertical offset's drop).
+-- Cost: the spot only while a text is up, a few numbers; no garbage.
+function ns.ShoulderTextFollows()
+	local db = ns.db
+	return not ns.isRetail and db and db.shoulderCamFollowSelfText and db.shoulderCamFrames and ShoulderOn() or false
+end
+function ns.ShoulderTextSpot()
+	local db = ns.db
+	if not db or EditModeOpen() then return 0, 0 end
+	local across = (db.shoulderCamFramesAcross or 0) + (db.shoulderCamFollowSelfTextAcross or 0)
+	local up = (db.shoulderCamFramesHeight or 0) + (db.shoulderCamFollowSelfTextHeight or 0) + followLift.tilt
+	return followRest.free + across * followLift.mirror * followLift.share, up * followLift.share
+end
+-- (drive.textFollowed: as the copy was last told. A field: the file's at the 200 locals.)
+
 function UpdateFollow()
+	local text = ns.ShoulderTextFollows()
+	if text ~= (drive.textFollowed or false) then
+		drive.textFollowed = text
+		if ns.RefreshSelfTextStyle then ns.RefreshSelfTextStyle() end
+	end
 	if ns.db and ShoulderOn() and ns.db.shoulderCamFrames or next(followed) then
 		if not drive.follow then
 			drive.follow = true
@@ -6162,12 +6192,14 @@ function ns.CreateShoulderCamPanel(kit)
 		end)
 	-- The Follow HUD tab's rows: (Floating combat text: not on WoW Forever,
 	-- where it can never move: the game's text has a secret place there, even
-	-- out of a fight (engine rule forever.combattext.copy-secret-words). Your
-	-- text beside you is the Style hub's Text on You page now. Retail keeps the
-	-- row, untested there.)
+	-- out of a fight (engine rule forever.combattext.copy-secret-words). Text
+	-- on You is its row there. Retail keeps this one, untested there.)
 	local function RowShown(key)
 		if key == "shoulderCamFollowRangeHint" then -- (Range Vision: a Vision, only with Visions loaded)
 			return not ns.ModuleLoaded or ns.ModuleLoaded("visions") and true or false
+		end
+		if key == "shoulderCamFollowSelfText" then -- (the copy that can move: Style's code, Forever's)
+			return not ns.isRetail and (not ns.ModuleLoaded or ns.ModuleLoaded("style")) and true or false
 		end
 		return ns.isRetail or key ~= "shoulderCamFollowCombatText"
 	end
@@ -6678,6 +6710,10 @@ function ns.CreateShoulderCamPanel(kit)
 		shoulderCamFollowSpellAlerts = L["Spell alerts"],
 		shoulderCamFollowLossOfControl = L["Loss of control"],
 		shoulderCamFollowCombatText = L["Floating combat text"],
+		shoulderCamFollowSelfText = L["Text on You"],
+	}
+	local tips = {
+		shoulderCamFollowSelfText = L["The game's combat text about you slides with you, looking the same."],
 	}
 	-- One table (mock C, the user 2026-12-11): Frame | Up/down | Left/right; its
 	-- first row All frames (Height (all) and its Left/right), each frame's own
@@ -6724,12 +6760,12 @@ function ns.CreateShoulderCamPanel(kit)
 	for _, group in ipairs(FOLLOW_GROUPS) do
 		local key = group.key
 		if RowShown(key) then
-		local check = fstack:Add(kit.Check(frames, key, labels[key], FRAME_TIP,
+		local check = fstack:Add(kit.Check(frames, key, labels[key], tips[key] or FRAME_TIP,
 			SaveThen(key, function()
 				ns.ShoulderUpdateFollow()
 				kit.Refresh() -- (its height slider greys out or back)
 			end)), "check", 16)
-		kit.GreyUnless(check, IfFollow)
+		kit.GreyUnless(check, function() return IfFollow() and (not group.free or group.free()) end)
 		-- (Its own height and Left/right, on its row: each value to its slider's right.)
 		-- (±300 since 2026-11-25, ±100 before: the user, Range hint at +100 still sat low.)
 		local function IfRow() return IfFollow() and ns.GetDB()[key] end
@@ -6751,6 +6787,23 @@ function ns.CreateShoulderCamPanel(kit)
 			end
 			kit.AddControl(off)
 			ns.shoulderCamPage.prdRow = { check = check, up = up, across = across, off = off } -- (the tests)
+		end
+		if group.free then
+			-- (Its page has it: where its place is set, in the sliders' place.)
+			local why = CreateFrame("Frame", nil, frames)
+			why:SetSize(1, 1)
+			why:SetPoint("LEFT", check, "LEFT", UP_X, 0)
+			local whyText = why:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+			whyText:SetPoint("LEFT")
+			whyText:SetText(L["Set on Style's Text on You page"])
+			why.Refresh = function()
+				local free = group.free()
+				why:SetShown(not free)
+				up:SetShown(free)
+				across:SetShown(free)
+			end
+			kit.AddControl(why)
+			ns.shoulderCamPage.textRow = { check = check, up = up, across = across, why = why } -- (the tests)
 		end
 		end
 	end

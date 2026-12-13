@@ -165,5 +165,33 @@ if prdRow then
 	ns.PersonalDisplayOn = realOn
 end
 
+-- Its Text on You row (2026-12-13, WoW Forever): a tick and its own sliders; while the Text
+-- on You page draws it, where it's set in the sliders' place.
+local textRow = page.textRow
+Check((textRow ~= nil) == (client == "forever"), "Text on You's row: WoW Forever only")
+if textRow then
+	local function Look()
+		for _, part in pairs(textRow) do if part.Refresh then part:Refresh() end end
+		return textRow.up:IsShown() and true or false, textRow.across:IsShown() and true or false,
+			textRow.why:IsShown() and true or false
+	end
+	ns.db.styleGeneral, ns.db.selfTextStyle = true, false
+	local up, across, why = Look()
+	Check(up and across and not why, "the page off: its sliders there")
+	ns.db.selfTextStyle = true
+	up, across, why = Look()
+	Check(not up and not across and why, "the page on: the hint in their place")
+	ns.db.selfTextStyle = false
+	ns.db.shoulderCam, ns.db.shoulderCamFrames = true, true
+	local realSetting = ns.Setting -- (CineMode on: it's off outside it)
+	ns.Setting = function(key) if key == "shoulderCam" then return ns.db.shoulderCam end return realSetting(key) end
+	textRow.check:SetChecked(true)
+	textRow.check:GetScript("OnClick")(textRow.check)
+	Check(ns.db.shoulderCamFollowSelfText == true and ns.ShoulderTextFollows() == true and ns.SelfTextState().row == true,
+		"ticked: the game's text follows at once, the page still off")
+	ns.Setting = realSetting
+	Check(ns.db.selfTextStyle == false, "the Style page not turned on")
+end
+
 print(failed == 0 and "ALL PASS" or (failed .. " FAILED"))
 if failed > 0 then os.exit(1) end

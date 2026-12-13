@@ -8,18 +8,21 @@
 --            each followed frame is slid to, on both shoulders, none touching
 --            your player frame; then yours down in fights: nothing to stop at;
 --   3 off:   turned off: no frame slid any more, every setting as it was;
---   4 cast:  each frame's own stop, through one cast: on the game's Modern
+--   4 text:  the Text on You row, Style's own page off: the row with its
+--            sliders, and with that page on the hint in their place; then one
+--            heal or hit: the game's text in its own look, where you are;
+--   5 cast:  each frame's own stop, through one cast: on the game's Modern
 --            layout the swing timer stops at your player frame and the cast bar
 --            goes on, at its place from its first frame (Q10, 2026-12-13).
---   5 beside: two frames side by side on the left shoulder, on a scratch copy
+--   6 beside: two frames side by side on the left shoulder, on a scratch copy
 --            of the game's Modern layout: the cast bar in the game's own place,
 --            your player frame in its way, the display right beside it. One
 --            cast (your first since a /reload, best): the bar comes up where
 --            the stack's top says, and the display doesn't move (Q17);
---   6 chain: hands off, the same on the right shoulder with a wide cast bar
+--   7 chain: hands off, the same on the right shoulder with a wide cast bar
 --            hung on the narrower display: they stop as one before the bar is
 --            up, and its coming up (shown by the test) moves nothing (Q18);
---   7 combattext: the game's floating combat text on retail: not moved and
+--   8 combattext: the game's floating combat text on retail: not moved and
 --            nothing running with the row off, moved once it's ticked, its own
 --            place again unticked (messages the test gives it). Forever: never.
 -- The scratch layout ("Cinematic probe") is deleted and yours put back as each
@@ -494,6 +497,67 @@ ns.TestKit.Define({
 			local _, slide, _, free = ns.ShoulderFollowDebug()
 			r:Verdict(math.abs(slide or 0) < 1 and math.abs(free or 0) < 1, ("no frame slid any more (%s, %s)"):format(Num(slide),
 				Num(free)))
+		end },
+		{ key = "text", title = "Text on You's row: the game's text where you are, its Style page off",
+			proven = "followtest q1ef0: -215 px of -217 in the shot, the game's look, its own back unticked", run = function(r)
+			if ns.isRetail then return r:Skip("WoW Forever only") end
+			Begin(r)
+			for _, key in ipairs({ "selfTextStyle", "shoulderCamFollowSelfText", "shoulderCamFollowSelfTextHeight",
+				"shoulderCamFollowSelfTextAcross", "shoulderCamFramesHeight" }) do r:Set(key, ns.db[key]) end
+			ns.db.selfTextStyle, ns.db.shoulderCamFollowSelfText = false, false
+			ns.db.shoulderCamFollowSelfTextHeight, ns.db.shoulderCamFollowSelfTextAcross = 0, 0
+			ns.db.shoulderCamFramesHeight, ns.db.shoulderCamFramesAcross, ns.db.shoulderCamSide = 0, 0, "right"
+			Follow(true)
+			SetCine(true)
+			ns.ApplyShoulderCam()
+			ns.RefreshSelfTextStyle()
+			r:Require(GetCVar("enableFloatingCombatText") == "1", "the game's floating combat text is on")
+			ns.OpenOptionsAt("Shoulder Cam", nil, "shoulderCamFollowSelfText")
+			r:Sleep(1)
+			local row = ns.shoulderCamPage and ns.shoulderCamPage.textRow
+			if not (row and row.check:IsVisible()) then return r:Fail("no Text on You row on the Follow HUD tab") end
+			row.check:Click()
+			r:Sleep(0.3)
+			r:Verdict(ns.db.shoulderCamFollowSelfText == true and ns.db.selfTextStyle == false
+				and row.up:IsVisible() and row.across:IsVisible() and not row.why:IsVisible(),
+				"ticked, the Style page off: its two sliders there")
+			r:Shot("the Text on You row, ticked")
+			ns.db.selfTextStyle = true
+			ns.RefreshSelfTextStyle()
+			ns.RefreshOptions()
+			r:Sleep(0.3)
+			r:Verdict(not row.up:IsVisible() and not row.across:IsVisible() and row.why:IsVisible(),
+				"the Style page on: the hint in the sliders' place")
+			r:Shot("the row with the Style page on")
+			ns.db.selfTextStyle = false
+			ns.RefreshSelfTextStyle()
+			ns.TestKit.CloseSettings()
+			r:Sleep(2)
+			local state, stats = ns.SelfTextState(), ns.SelfTextStats
+			local spot, up = ns.ShoulderTextSpot()
+			r:Log(("row %s, by %s, hooked %s; spot %s up %s"):format(tostring(state.row), state.by, tostring(state.mirrorHooked),
+				Num(spot), Num(up)))
+			r:Verdict(state.row and state.by == "ours" and math.abs(spot) > 40, "over your shoulder, the row has the game's text")
+			local lastAt, unread = stats.mirrorLastAt, stats.mirrorUnread or 0
+			r:WaitFor("HEAL YOURSELF ONCE (or take one hit).\nThe game's text should rise over your character.",
+				{ check = function() return stats.mirrorLastAt ~= lastAt and "a message" end })
+			local live = ns.SelfTextMirrorBoard.live
+			local text = live[#live]
+			-- (Its place by the board it's put from: a text with secret words gives its
+			-- own points as secret, run q1ef0; the shot has it on screen.)
+			local x = ns.SelfTextMirrorBoard.youX
+			local start = text and text.startX
+			local exact = text and text.exact
+			spot = ns.ShoulderTextSpot()
+			r:Shot("the game's text where you are")
+			local game = _G.CombatText
+			r:Log(("put %s from the game's place, the game's own %s, your spot %s; the game's frame alpha %s; exact look %s; unread %d"):format(Num(x),
+				Num(start), Num(spot), Num(game:GetAlpha()), tostring(exact), (stats.mirrorUnread or 0) - unread))
+			r:Verdict(text ~= nil and type(x) == "number" and math.abs(x - spot) < 2 and exact == true and game:GetAlpha() == 0
+				and (stats.mirrorUnread or 0) == unread, "the game's look, its place moved to yours, the game's own hidden")
+			ns.db.shoulderCamFollowSelfText = false
+			ns.ShoulderUpdateFollow()
+			r:Verdict(game:GetAlpha() > 0 and not ns.SelfTextState().row, "unticked: the game's own back")
 		end },
 		{ key = "cast", title = "each frame's own stop, through one cast",
 			proven = "followtest q757b: the swing timer at -100, the cast bar at -209 from its first frame, 336 frames", run = function(r)

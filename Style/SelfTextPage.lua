@@ -67,6 +67,7 @@ local CHIPS = {}
 CHIPS[1] = function() -- the game's text
 	local yielded = ns.StyleSwitchYielded and ns.StyleSwitchYielded("selfTextStyle")
 	if yielded then return L["Game's text"], (L["%s draws it"]):format(yielded.addon), "warn" end
+	if ns.SelfTextState and ns.SelfTextState().row then return L["Game's text"], L["slides with you (Follow HUD)"], "good" end
 	if not ns.StyleOn("selfTextStyle") then return L["Game's text"], L["as it is (page off)"], "off" end
 	local by = ns.SelfTextBy and ns.SelfTextBy() or "game"
 	if by == "game" then
