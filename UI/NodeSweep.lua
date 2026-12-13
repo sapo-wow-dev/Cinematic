@@ -963,14 +963,19 @@ end
 local BLANK_MASK = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\BlipBlank"
 local maskSet -- (the mask another addon set, once one did)
 local FOREVER_MASK = "ui-hud-minimap-frame-generic-mask"
-if Minimap.SetMaskTexture then
+-- (Not retail: its mask is never blanked, SetMinimapBlobsHidden below, so nothing put
+-- it back once blanked here.)
+if Minimap.SetMaskTexture and not ns.isRetail then
+	-- (Our blank one answered with another addon's own, inside our write: Leatrix Plus's
+	-- square map does, so that one's blanked too, once: B39. Its mask is the one put back.)
+	local answering = false
 	hooksecurefunc(Minimap, "SetMaskTexture", function(_, texture)
-		if settingBlobs or Secret(texture) then return end
+		if Secret(texture) or answering or settingBlobs and (not blobsHidden or texture == BLANK_MASK) then return end
 		maskSet = texture
 		if blobsHidden then
-			settingBlobs = true
+			answering = true
 			pcall(Minimap.SetMaskTexture, Minimap, BLANK_MASK)
-			settingBlobs = false
+			answering = false
 		end
 	end)
 end
