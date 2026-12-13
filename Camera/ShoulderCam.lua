@@ -2947,6 +2947,49 @@ do
 		copy.Swirl:Hide()
 		copy.timer = hidden and "hidden" or "none"
 	end
+	-- A debuff's border, as the game's target frame draws it
+	-- (TargetFrameDebuffButtonTemplate): its thin one, a unit past the icon,
+	-- in the color of the debuff's type. The buff bar's (copied till
+	-- 2026-12-13, squeezed into that spot) is another: thick, the type's
+	-- symbol in it, 40 wide round a 30 icon, so it covered most of a small
+	-- icon. Only where the type is hidden (fights on Forever) is the buff
+	-- bar's still shown, its picture telling the type, at its own proportions.
+	-- Set again only when the type or the size changes.
+	local DEBUFF_BORDER, BAR_SPILL = "Interface\\Buttons\\UI-Debuff-Overlays", (40 - 30) / 30 / 2
+	local function DebuffBorder(copy, button, from)
+		local border = copy.Border
+		local info = type(button.buttonInfo) == "table" and button.buttonInfo or nil
+		local kind = info and info.debuffType
+		local hidden = issecretvalue and issecretvalue(kind) or false
+		local color
+		if not hidden then
+			if type(kind) ~= "string" then kind = "None" end
+			if copy.borderKind == kind then return end
+			local util = _G.AuraUtil
+			local ok, got = pcall(function() return util.GetAuraBorderColor(kind) end)
+			color = ok and type(got) == "table" and got.GetRGB and got or nil
+		end
+		if color then
+			copy.borderKind, copy.borderSpill = kind, nil
+			border:ClearAllPoints()
+			border:SetPoint("TOPLEFT", -1, 1)
+			border:SetPoint("BOTTOMRIGHT", 1, -1)
+			border:SetTexture(DEBUFF_BORDER)
+			border:SetTexCoord(0.296875, 0.5703125, 0, 0.515625)
+			border:SetVertexColor(color:GetRGB())
+			return
+		end
+		local spill = copy.size * BAR_SPILL
+		if copy.borderSpill ~= spill then
+			copy.borderKind, copy.borderSpill = nil, spill
+			border:ClearAllPoints()
+			border:SetPoint("TOPLEFT", -spill, spill)
+			border:SetPoint("BOTTOMRIGHT", spill, -spill)
+		end
+		pcall(function() border:SetTexture(from:GetTexture()) end)
+		pcall(function() border:SetTexCoord(from:GetTexCoord()) end)
+		pcall(function() border:SetVertexColor(from:GetVertexColor()) end)
+	end
 	local function CopyIcon(copy, button)
 		pcall(function() copy.Icon:SetTexture(button.Icon:GetTexture()) end)
 		-- (The whole icon, its own edge too, as the target frame shows it: the
@@ -2957,7 +3000,13 @@ do
 		else
 			copy.Icon:SetTexCoord(0, 1, 0, 1)
 		end
+		-- (Not a hidden one: the game hides the count of a lone stack, the last
+		-- aura's number still in it.)
 		local count = type(button.Count) == "table" and button.Count
+		if count then
+			local ok, up = pcall(count.IsShown, count)
+			if ok and not (issecretvalue and issecretvalue(up)) and not up then count = nil end
+		end
 		copy.Count:SetShown(count and true or false)
 		if count then pcall(function() copy.Count:SetText(count:GetText()) end) end
 		-- (A border on debuffs only, and only where the game shows one: every
@@ -2968,11 +3017,7 @@ do
 			if not (ok and up == true) then border = nil end
 		end
 		copy.Border:SetShown(border and true or false)
-		if border then
-			pcall(function() copy.Border:SetTexture(border:GetTexture()) end)
-			pcall(function() copy.Border:SetTexCoord(border:GetTexCoord()) end)
-			pcall(function() copy.Border:SetVertexColor(border:GetVertexColor()) end)
-		end
+		if border then DebuffBorder(copy, button, border) end
 		-- (Full: the buff bar pulses one about to end, the target frame's don't;
 		-- copied, ours went dim, the side-by-side run, 2026-11-21.)
 		copy:SetAlpha(1)
@@ -3039,9 +3084,7 @@ do
 			copy:SetSize(AURA_BIG, AURA_BIG)
 			copy.Icon = copy:CreateTexture(nil, "ARTWORK")
 			copy.Icon:SetAllPoints()
-			copy.Border = copy:CreateTexture(nil, "OVERLAY")
-			copy.Border:SetPoint("TOPLEFT", -1, 1)
-			copy.Border:SetPoint("BOTTOMRIGHT", 1, -1)
+			copy.Border = copy:CreateTexture(nil, "OVERLAY") -- (placed by DebuffBorder)
 			-- (A size up from the small one: the game's "3" stood a quarter
 			-- taller, the side-by-side run 13; its aura buttons can't be read.)
 			copy.Count = copy:CreateFontString(nil, "OVERLAY", "NumberFontNormal")

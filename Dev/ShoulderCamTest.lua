@@ -291,7 +291,7 @@ local watcher = CreateFrame("Frame")
 watcher:Hide()
 local hooked, popupUp
 local function Caller()
-	local stack = debugstack and debugstack(4, 2, 0) or ""
+	local stack = ns.Stack(5, 2, 0)
 	return (stack:gsub("\n.*", ""):gsub("^.-AddOns[/\\]", ""):sub(1, 90))
 end
 local function Hook()
@@ -4820,6 +4820,11 @@ do
 				problems[#problems + 1] = ("icon %d's sweep forward"):format(i)
 			end
 			if kind == "buff" and c.Border:IsShown() then problems[#problems + 1] = ("buff %d has a border"):format(i) end
+			-- (A debuff's: the target frame's thin one where its type can be read,
+			-- not the buff bar's squeezed, 2026-12-13.)
+			if kind == "debuff" and c.Border:IsShown() and c.borderKind == nil and not InCombatLockdown() then
+				problems[#problems + 1] = ("debuff %d has the buff bar's border"):format(i)
+			end
 			local okBlank, blank = pcall(function() return c.Icon:GetTexture() == nil end)
 			if okBlank and blank then problems[#problems + 1] = ("icon %d blank"):format(i) end
 			local key = Key(info.auraInstanceID)
@@ -6862,6 +6867,27 @@ do
 	-- (A plain backdrop behind both frames: the world behind them differed,
 	-- ours lower down, and buried the real differences in noise.)
 	local back -- (made once, the first run)
+	-- (Whether an action bar sits where ours would go, off down from the art,
+	-- its buffs' rows too: ours under the bars couldn't be compared, q0022,
+	-- 2026-12-13. Screen pixels, as each bar has its own scale.)
+	local function BarsAt(art, h, off)
+		local k = art:GetEffectiveScale()
+		local l, r, t = art:GetLeft(), art:GetRight(), art:GetTop()
+		if not Plain(l, r, t) then return false end
+		local high, low = (t + off) * k, (t + off - h - 75) * k
+		for _, name in ipairs({ "MainActionBar", "MainMenuBar", "MultiBarBottomLeft", "MultiBarBottomRight", "MultiBar5",
+			"MultiBar6", "MultiBar7", "StanceBar", "PetActionBar" }) do
+			local bar = _G[name]
+			if type(bar) == "table" and bar.GetLeft and ns.Flag(bar:IsShown()) then
+				local bk = bar:GetEffectiveScale()
+				local bl, br, bt, bb = bar:GetLeft(), bar:GetRight(), bar:GetTop(), bar:GetBottom()
+				if Plain(bl, br, bt, bb) and bl * bk < r * k and br * bk > l * k and bb * bk < high and bt * bk > low then
+					return true
+				end
+			end
+		end
+		return false
+	end
 	local function Backdrop(art, h)
 		if not back then
 			back = CreateFrame("Frame", nil, UIParent)
@@ -7019,7 +7045,11 @@ do
 		traceCounts[label] = (traceCounts[label] or 0) + 1
 		if traceCounts[label] > 4 then return end
 		traceTotal = traceTotal + 1
-		local stack = (debugstack and debugstack(3, 6, 0) or "?"):gsub("Interface/AddOns/", ""):gsub("\n", " < ")
+		-- (ns.Stack: "" where the game hides it, inside its own secret work on
+		-- its target frame; read straight it errored, q0022, 2026-12-13.)
+		local stack = ns.Stack(4, 6, 0)
+		if stack == "" then stack = "a hidden caller" end
+		stack = stack:gsub("Interface/AddOns/", ""):gsub("\n", " < ")
 		Write(("trace %s %s %s(%s) from %s"):format(run.theme or "?", label, call, detail, stack))
 	end
 	local function HookParts()
@@ -7114,6 +7144,12 @@ do
 		local art = Art()
 		local h, bottom = art:GetHeight(), art:GetBottom()
 		run.down = (Plain(h, bottom) and bottom > h + 160) and -(h + 80) or (h + 80)
+		if run.down < 0 and BarsAt(art, h, run.down) and not BarsAt(art, h, h + 80) then
+			local top, screen = art:GetTop(), UIParent:GetTop()
+			if Plain(top, screen) and (top + h + 155) * art:GetEffectiveScale() < screen * UIParent:GetEffectiveScale() then
+				run.down = h + 80
+			end
+		end
 		-- (A whole number of screen pixels apart: 148 units were 177.6 px, half
 		-- a pixel off in every compare, the run of 2026-11-21.)
 		local _, high = GetPhysicalScreenSize()
