@@ -54,4 +54,4 @@ Cinematic's settings end with a **Community** hub; two of its pages matter here:
 5. **On approval**: add the entry at the top of `ns.CHANGELOG_FEATURES` in
    `Changelog.lua`, add the Spanish for its title and text to the end of
    `Locales/esES.lua` (under the "What's new" block; check the key isn't there
-   already), run `luacheck .`, and include both files in the commit.
+   already), run `luacheck` on those two, and include both files in the commit.

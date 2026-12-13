@@ -184,9 +184,10 @@ files, except the offline check's per-client lists.
   `Migrations.lua`, with a `...V1` flag. Check it with
   `Tools/offline/migrate-test.lua`: it runs every update on a real saved
   settings file, with each flag off, so two versions can be compared.
-- **Before committing:** `luacheck .` and the offline check
-  (`python -I Tools/offline/run.py Tools/offline/check.lua`). The pre-commit
-  hook runs both (`Tools/hooks/`, see below). Then the whats-new skill.
+- **Before committing:** `luacheck` on the changed files as you go, and the
+  whats-new skill. Not `luacheck .` or the whole offline check
+  (`Tools/offline/check.lua`) by hand: the pre-commit hook runs what the
+  commit needs (`Tools/hooks/`, see below).
 
 ## Checks and numbers
 
@@ -198,6 +199,8 @@ files, except the offline check's per-client lists.
 - `Tools/check-toc.py`: the dev TOC matches the release TOC.
 - `Tools/offline/`: the addon loaded outside the game on a stand-in
   (`wow.lua`), with a few hundred checks; `check.lua` is the main one.
+  `run.py` runs one; `many.py` runs several, three at a time (never a loop
+  running one after another).
 - `Tools/engine/`: what the game engine does, found by tests, one rule each
   (the base for "would this work?"). `Tools/errors/`: known errors.
   `Tools/bugs.md`: the bug list, changed through `Tools/bugs.py`.

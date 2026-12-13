@@ -121,7 +121,8 @@ Then the next step box: which fix(es) to do. Never edit before the OK.
 - One fix at a time, each with its test (memory: test every code change):
   offline in Tools/offline/ where it can be, else extend a kit test
   (ns.TestKit.Define, reuse an existing test first).
-- `luacheck .` after Lua edits; offline checks (`python Tools/offline/run.py`).
+- `luacheck <changed files>` after Lua edits; offline checks (`python -I
+  Tools/offline/run.py`, several with `Tools/offline/many.py`, never a loop).
 - Timers added only to find a cause (ns.ProfileName on locals) may stay: they
   cost nothing while not profiling.
 - Ledger: add a line to Tools/perf/ledger.md per fix: date, what, expected

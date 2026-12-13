@@ -34,8 +34,11 @@ _py=$(command -v python 2>/dev/null || command -v python3 2>/dev/null)
 touched=$(cd "$root" && git -c core.quotePath=false diff --cached --name-only --no-renames) || exit 1
 code="" load="" lint_all=""
 [ -n "$CINE_FULL_CHECKS" ] && code=1 load=1 lint_all=1
-# (The load check's own files: the ones it names, and the TOCs' files.)
-reads=$(cd "$root" && cat Tools/offline/check.lua Tools/offline/load.lua Tools/offline/wow.lua Cinematic.toc CinematicDev.toc 2>/dev/null | tr '\\' '/')
+# (The load check's own files: the ones it names, and the TOCs' files. As
+# staged: on disk they can be another session's, half edited.)
+reads=$(cd "$root" && for p in Tools/offline/check.lua Tools/offline/load.lua Tools/offline/wow.lua Cinematic.toc CinematicDev.toc; do
+	git show ":$p" 2>/dev/null
+done | tr '\\' '/')
 while IFS= read -r f; do
 	case "$f" in
 		"") continue ;;

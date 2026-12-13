@@ -104,7 +104,8 @@ python -I Tools/audit.py oldtests --base HEAD [Tools/offline/x.lua ...]
 
 runs the **old** version of each offline test you changed (or name the
 related ones from step 1) on the new code: each FAIL is an expectation the
-fix changes. Run the related offline tests as they are now too, `luacheck .`,
+fix changes. Run the related offline tests as they are now too (several:
+`Tools/offline/many.py`, three at a time), `luacheck` on the changed files,
 and the error skill's `errors.py check .`. Each changed expectation: rule 5.
 
 ## 5. In-game gaps
