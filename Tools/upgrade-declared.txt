@@ -35,6 +35,7 @@ NEW ON addonFrames.healkitFocusTot | as healkitTarget above
 NEW ON addonFrames.healkitTanks | as healkitTarget above
 NEW ON addonFrames.healkitBuff | as healkitTarget above
 NEW ON addonFrames.healkitCooldowns | as healkitTarget above
+NEW ON addonFrames.dlBgTimers | only for a player with DaylightUI installed who unticked Always on the Addons page's Default row: its battleground timers' new row fades as they asked of newly supported addons (ns.DefaultNewAddons); everyone else's stay up (the user OKd it, 2026-12-12)
 UPDATE namesAloneKeepV1 | nothing changes for anyone with Nameplates off and Names on: live settings, saved profiles, reset points, backups and older shared codes get namesAlone = false, which holds the new names back till they turn the Names page on (the user's choice, "Change nothing", 2026-12-12)
 NEW ON namesAlone | names show with the Nameplates page off from now on: only for those who have Nameplates on, or Names off, at the update, and only once they change that themselves; those set up for it already are held back (namesAloneKeepV1)
 NEW ON rangeHintIconTint | Range Vision's, out of the dev copy in this release: its switch (handleRangeHint) is off for everyone, and none of its settings does a thing till it's turned on (the user, 2026-12-12)
