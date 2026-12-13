@@ -190,6 +190,7 @@ ControllerForeverEditPosition* input boxes in its Edit Layout position box (Layo
 ControllerForeverFullBags_* keys of its bags-full popup (QuickLoot.lua:2521)
 ControllerForeverGSERelay* secure relays (GSE.lua:887)
 ControllerForeverHealPick* secure keys (HealFocus.lua:2283)
+ControllerForeverHealStick* its Healing Stick's secure keys, 1x1 off screen, and their hidden holder, shown only while that stick pointer is on (StickCursor.lua:543, 564)
 ControllerForeverItemTarget_* keys of its item-target window (ItemTarget.lua:882)
 ControllerForeverMenuNavPaddle* keys of its menu (Menu.lua:27774)
 ControllerForeverPadNavSlot* buttons of its setup panel (Shoulders.lua:16622)

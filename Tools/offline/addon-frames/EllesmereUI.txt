@@ -64,6 +64,7 @@ EUI_TalentsRoute secure click route: draws nothing
 EllesmereUIDMResetBindBtn hidden key binding button: draws nothing
 EllesmereUIDMToggleBindBtn hidden key binding button: draws nothing
 EllesmereUIFishingCastButton hidden fishing key button: draws nothing
+EllesmereUIFishingRestoreButton hidden fishing key button, its other one: draws nothing
 EllesmereUIPartyModeBindBtn hidden key binding button: draws nothing
 EllesmereUIProfileBind* hidden key binding button: draws nothing
 EllesmereUIRaidToolsQuickFireClear invisible secure key button: draws nothing
