@@ -2853,6 +2853,8 @@ local function MoveZoom(name, distance)
 		if _G[name] then pcall(_G[name], distance) end
 		return true
 	end
+	-- (Our zooms held: the view not claimed for nothing, over our other cameras.)
+	if ns.ZoomGuardHolds and ns.ZoomGuardHolds() then return false end
 	-- (The view claimed first: its Speed isn't set over another camera's own.)
 	if not ns.ClaimCamera(CAMERA_WHO, true) then return false end
 	BreatheSpeed(distance)
@@ -2861,7 +2863,15 @@ local function MoveZoom(name, distance)
 	return false
 end
 local breatheFar, breatheAt = 0, 0 -- (how far it went out, 0 when it stayed; and when)
--- True while its way back waits for another camera: Draw goes on till it's done.
+-- Its way back refused (another camera, or our zooms held for up to a minute):
+-- asked again four times a second, not by drawing every look each frame till
+-- then. One timer at a time, one function. Fix card 2026-12-12-range-breathe-wait.md.
+local BACK_EVERY = 0.25
+local backWaits = false
+local function BackAgain()
+	backWaits = false
+	if breathedOut then Kick() end
+end
 function Breathe(outNow)
 	local want = outNow and active.rangeLookBreathe -- (outNow: the gate's, Draw)
 	if want and not breathedOut then
@@ -2883,11 +2893,14 @@ function Breathe(outNow)
 		local back = now and math.min(breatheFar, now - breathedOut) or breatheFar
 		if back > 0.05 and not (ns.PlayerZoomedSince and ns.PlayerZoomedSince(breatheAt))
 			and not MoveZoom("CameraZoomIn", back) then
-			return true -- (another camera has the view: after it)
+			if not backWaits then -- (another camera has the view: after it)
+				backWaits = true
+				C_Timer.After(BACK_EVERY, BackAgain)
+			end
+			return
 		end
 		breathedOut = false
 	end
-	return false
 end
 end
 
@@ -3189,11 +3202,11 @@ local function Draw(elapsed)
 	ClicksAge(rg, elapsed)
 	if demo then DEMO_CLICKS.Step() end
 	DrawClick(rg, Act, clickA, r, g, b)
-	local breathing = Breathe(cameraOut and cameraA > 0 and foe)
+	Breathe(cameraOut and cameraA > 0 and foe)
 	-- (Its own row: its own answer and Show in. The Test's walk in shows it too.)
 	SelfHighlight(live.targetOf.Self > 0 and selfA > 0 and (foe or demo ~= nil))
 	local leaning = Lean(cameraOut and cameraA > 0 and foe, elapsed)
-	return moving or leaning or breathing or demoAt ~= nil or live.rippleYou > 0 or live.flash > 0 or live.flashYou > 0
+	return moving or leaning or demoAt ~= nil or live.rippleYou > 0 or live.flash > 0 or live.flashYou > 0
 		or (frameRing and live.flashFrame > 0) or ClicksFlying(rg) -- (the reticle's lock: Advance's moving, ReticleStep)
 end
 
