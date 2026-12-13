@@ -3144,7 +3144,7 @@ ns.TestKit.Define({
 			-- (Before a cast: its own place plus the slide, not under a cast bar the game hasn't
 			-- placed (qe142: 1093 left, the screen's edge). After: under the cast bar.)
 			local slide
-			if ns.ShoulderFollowDebug then _, slide = ns.ShoulderFollowDebug() end
+			if ns.ShoulderFollowSlide then slide = ns.ShoulderFollowSlide("PersonalResourceDisplayFrame") end -- (its own stop)
 			local bar = _G.PlayerCastingBarFrame
 			local barX = bar and select(1, bar:GetCenter())
 			r:Verdict(homeX ~= nil and before ~= nil and slide ~= nil and math.abs(before - (homeX + slide)) < 20,

@@ -7,8 +7,24 @@
 --   2 slide: your player frame up in fights, CineMode on, out of a fight: where
 --            each followed frame is slid to, on both shoulders, none touching
 --            your player frame; then yours down in fights: nothing to stop at;
---   3 off:   turned off: no frame slid any more, every setting as it was.
--- Offline: followhud.lua, shoulderfollowmatrix.lua (player-stop). Into CinematicDB.followTestLog.
+--   3 off:   turned off: no frame slid any more, every setting as it was;
+--   4 cast:  each frame's own stop, through one cast: on the game's Modern
+--            layout the swing timer stops at your player frame and the cast bar
+--            goes on, at its place from its first frame (Q10, 2026-12-13).
+--   5 beside: two frames side by side on the left shoulder, on a scratch copy
+--            of the game's Modern layout: the cast bar in the game's own place,
+--            your player frame in its way, the display right beside it. One
+--            cast (your first since a /reload, best): the bar comes up where
+--            the stack's top says, and the display doesn't move (Q17);
+--   6 chain: hands off, the same on the right shoulder with a wide cast bar
+--            hung on the narrower display: they stop as one before the bar is
+--            up, and its coming up (shown by the test) moves nothing (Q18);
+--   7 combattext: the game's floating combat text on retail: not moved and
+--            nothing running with the row off, moved once it's ticked, its own
+--            place again unticked (messages the test gives it). Forever: never.
+-- The scratch layout ("Cinematic probe") is deleted and yours put back as each
+-- step ends; also on a stop, or at the next login (putBack).
+-- Offline: followhud.lua, shoulderfollowmatrix.lua (player-stop, own-stop). Into CinematicDB.followTestLog.
 -- Dev copy only.
 local _, ns = ...
 
@@ -17,6 +33,10 @@ local HUD = { "PlayerCastingBarFrame", "PersonalResourceDisplayFrame", "SwingTim
 	"BuffBarCooldownViewer" }
 local KEYS = { "shoulderCamFrames", "combatShow", "enemyShow", "prdOn", "prHealthPlayer", "prPowerPlayer", "prHealthPrd",
 	"prPowerPrd" }
+
+local castWatch -- (the cast, beside and chain steps': the places each frame)
+local SCRATCH = "Cinematic probe" -- (the layout the beside and chain steps make)
+local TWO = { "PlayerCastingBarFrame", "PersonalResourceDisplayFrame" } -- (the two they follow)
 
 local function Copy(value)
 	if type(value) ~= "table" then return value end
@@ -93,8 +113,8 @@ local function SetCine(on)
 	if CineOn() ~= on and _G.Cinematic_ToggleCineMode then _G.Cinematic_ToggleCineMode() end
 end
 
--- The shown followed frames next to your player frame: none touching it.
-local function Apart(r, what)
+-- The shown followed frames (names: only these) next to your player frame: none touching it.
+local function Apart(r, what, names)
 	local mine = Mine()
 	for _, each in ipairs(mine) do
 		if each[2] then
@@ -104,7 +124,7 @@ local function Apart(r, what)
 	end
 	if #mine == 0 then r:Skip(what .. ": no player frame on screen to keep clear of") end
 	local touching, near, shown = {}, nil, 0
-	for _, name in ipairs(HUD) do
+	for _, name in ipairs(names or HUD) do
 		local frame = _G[name]
 		local box = frame and frame:IsVisible() and Box(frame)
 		if box and box[3] - box[1] >= 1 then
@@ -122,7 +142,7 @@ local function Apart(r, what)
 		end
 	end
 	local lines, slide, mirror, free = ns.ShoulderFollowDebug()
-	r:Log(("%s: the HUD slid %s, the frames on you %s, side %s; the nearest %s from yours"):format(what, Num(slide), Num(free),
+	r:Log(("%s: the HUD's least slid %s, the frames on you %s, side %s; the nearest %s from yours"):format(what, Num(slide), Num(free),
 		Num(mirror), near and Num(near) or "none at its height"))
 	for _, line in ipairs(lines) do r:Log("  " .. line) end
 	if shown == 0 then return r:Skip(what .. ": no followed frame on screen") end
@@ -131,6 +151,125 @@ local function Apart(r, what)
 			.. (#touching > 0 and (" (" .. table.concat(touching, ", ") .. ")") or ""))
 	end
 	return near
+end
+
+-- The scratch layout on (a copy of the game's Modern, changed by edit(system)
+-- for each of its systems), or why not. Yours is kept first.
+local function ScratchOn(r, edit)
+	local manager, presets = _G.EditModeManagerFrame, _G.EditModePresetLayoutManager
+	if ns.noRealLayout or not (C_EditMode and C_EditMode.GetLayouts and presets) then return "no Edit Mode here" end
+	if manager and manager:IsShown() then return "Edit Mode is open" end
+	presets = presets:GetCopyOfPresetLayouts()
+	local info, kept, count = C_EditMode.GetLayouts(), {}, 0
+	for _, layout in ipairs(info.layouts) do
+		if layout.layoutName ~= SCRATCH then kept[#kept + 1] = layout end
+		if layout.layoutType == Enum.EditModeLayoutType.Account and layout.layoutName ~= SCRATCH then count = count + 1 end
+	end
+	local most = _G.Constants and _G.Constants.EditModeConsts and _G.Constants.EditModeConsts.EditModeMaxLayoutsPerType or 5
+	if count >= most then return ("%d account layouts already, no room for a scratch one"):format(count) end
+	r:Keep("probeLayout", { from = info.activeLayout, name = ns.ActiveLayoutName() })
+	local layout = Copy(presets[1])
+	layout.layoutName, layout.layoutType = SCRATCH, Enum.EditModeLayoutType.Account
+	for _, system in ipairs(layout.systems) do if edit then edit(system) end end
+	kept[#kept + 1] = layout
+	info.layouts = kept
+	if ns.UnshrinkForLayout then ns.UnshrinkForLayout() end
+	C_EditMode.SaveLayouts(info)
+	r:Sleep(0.3)
+	for i, each in ipairs(C_EditMode.GetLayouts().layouts) do
+		if each.layoutName == SCRATCH then C_EditMode.SetActiveLayout(#presets + i) end
+	end
+	r:Sleep(1.5)
+	if ns.ActiveLayoutName() ~= SCRATCH then return "the scratch layout didn't go on: " .. tostring(ns.ActiveLayoutName()) end
+end
+-- Deleted, and yours back on.
+local function ScratchOff(from)
+	if not (C_EditMode and C_EditMode.GetLayouts) then return false end
+	local info, kept = C_EditMode.GetLayouts(), {}
+	for _, layout in ipairs(info.layouts) do if layout.layoutName ~= SCRATCH then kept[#kept + 1] = layout end end
+	if #kept == #info.layouts then return false end
+	info.layouts, info.activeLayout = kept, from
+	if ns.UnshrinkForLayout then ns.UnshrinkForLayout() end
+	C_EditMode.SaveLayouts(info)
+	C_EditMode.SetActiveLayout(from)
+	return true
+end
+-- A frame moved this far, by its own middle (Edit Mode puts it back with your layout).
+local function MoveBy(frame, dx, dy)
+	local x, y = frame:GetCenter()
+	local scale = UIParent:GetEffectiveScale() / frame:GetEffectiveScale()
+	frame:ClearAllPoints()
+	frame:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x + dx * scale, y + dy * scale)
+end
+local function Middle(box) return (box[1] + box[3]) / 2, (box[2] + box[4]) / 2 end
+local function Said(box)
+	return box and ("%s-%s across, %s-%s up"):format(Num(box[1]), Num(box[3]), Num(box[2]), Num(box[4])) or "no place"
+end
+-- The cast bar up from a cast still going, or its fade: waited for, 5 s past the cast
+-- at most, then said. (q0329: chain stopped on its setup, 5 s after a short heal; its one
+-- check held five things and the log didn't say which wasn't so.)
+local function CastOver(r, when)
+	local bar, prd = _G.PlayerCastingBarFrame, _G.PersonalResourceDisplayFrame
+	local function Casting() return UnitCastingInfo("player") ~= nil or UnitChannelInfo("player") ~= nil end
+	r:Log(("%s: the cast bar shown %s, visible %s, alpha %s, casting %s; the display shown %s, visible %s"):format(when,
+		tostring(bar:IsShown()), tostring(bar:IsVisible()), Num(bar:GetAlpha()), tostring(Casting()), tostring(prd:IsShown()), tostring(prd:IsVisible())))
+	if not bar:IsVisible() then return true end
+	local since = GetTime()
+	r:WaitFor("Waiting for your cast bar to go.", { handsOff = true, check = function()
+		if Casting() then since = GetTime() end
+		return not bar:IsVisible() and "gone" or GetTime() - since > 5 and "still up, no cast"
+	end })
+	return not bar:IsVisible()
+end
+-- What both scratch steps need: only the cast bar and the display followed, each on its own
+-- place with nothing of the page's on it, no drop, as far to the side as it goes.
+local function OnlyTwo(r, side)
+	for _, key in ipairs({ "Cast", "PRD", "Swing", "Essential", "Utility", "BuffIcons", "BuffBars" }) do
+		r:Set("shoulderCamFollow" .. key, key == "Cast" or key == "PRD")
+	end
+	for _, key in ipairs({ "shoulderCamFollowCastAcross", "shoulderCamFollowPRDAcross", "shoulderCamFollowCastHeight",
+		"shoulderCamFollowPRDHeight", "shoulderCamFramesHeight", "shoulderCamFramesAcross", "shoulderCamHeight" }) do r:Set(key, 0) end
+	ns.db.shoulderCamSide, ns.db.shoulderCamSpot = side, 0.4
+	local marks = ns.ProfileSwitchMarks()
+	r:Keep("showSelf", { value = GetCVar("nameplateShowSelf"), turnedOn = marks.prdTurnedOn, leftAlone = marks.prdLeftAlone })
+	ShowSelf("1")
+	Follow(false)
+	PlayerInFights(true)
+	SetCine(true)
+end
+-- Every frame: the cast bar's and the display's middles, while the bar's up or not.
+local function Watch()
+	local seen = {}
+	castWatch = castWatch or CreateFrame("Frame")
+	ns.SetOnUpdate(castWatch, function()
+		if #seen >= 1500 then return end
+		local bar, prd = Box(_G.PlayerCastingBarFrame), Box(_G.PersonalResourceDisplayFrame)
+		local up, last = _G.PlayerCastingBarFrame:IsVisible() and true or false, seen[#seen]
+		local at = { GetTime(), up, bar and (bar[1] + bar[3]) / 2, bar and bar[2], prd and (prd[1] + prd[3]) / 2 }
+		-- (Waiting for the cast nothing changes: one line, not a frame each. q0329 took 773 in 11 s.)
+		if last and not up and not last[2] and at[3] == last[3] and at[5] == last[5] then return end
+		seen[#seen + 1] = at
+	end)
+	return seen
+end
+-- What they saw: how far the display moved at all, and how far the bar did while it was up.
+local function Moves(r, seen)
+	local low, high, barLow, barHigh, up, said = nil, nil, nil, nil, 0, 0
+	for i, at in ipairs(seen) do
+		if at[5] then low, high = math.min(low or at[5], at[5]), math.max(high or at[5], at[5]) end
+		if at[2] and at[3] then
+			up = up + 1
+			-- (Its first frame may be read before ours has run.)
+			if up > 1 then barLow, barHigh = math.min(barLow or at[3], at[3]), math.max(barHigh or at[3], at[3]) end
+		end
+		local was = seen[i - 1]
+		if said < 40 and (not was or at[2] ~= was[2] or math.abs((at[3] or 0) - (was[3] or 0)) > 1 or math.abs((at[5] or 0) - (was[5] or 0)) > 1) then
+			said = said + 1
+			r:Log(("  frame %d of %d, +%.3f s: the bar %s at %s, %s up; the display at %s"):format(i, #seen, at[1] - seen[1][1],
+				at[2] and "up" or "hidden", Num(at[3]), Num(at[4]), Num(at[5])))
+		end
+	end
+	return low and high - low, barLow and barHigh - barLow, up
 end
 
 -- The camera over your shoulder here, the frames done sliding.
@@ -193,9 +332,12 @@ ns.TestKit.Define({
 	gamepad = false,
 	cineMode = true, -- (the steps turn it on themselves)
 	files = { "Camera/ShoulderCam.lua" },
+	finish = function() if castWatch then ns.SetOnUpdate(castWatch, nil) end end,
 	putBack = function(extra)
 		local was = extra and extra.before
 		if extra and type(extra.showSelf) == "table" then ShowSelf(extra.showSelf.value, extra.showSelf) end
+		if extra and type(extra.probeLayout) == "table" then ScratchOff(extra.probeLayout.from) end
+		if extra and extra.combatTextWas ~= nil then SetCVar("enableFloatingCombatText", extra.combatTextWas) end
 		if type(was) == "table" then
 			for key, kept in pairs(was) do ns.db[key] = Copy(kept.value) end
 			ns.SaveProfile()
@@ -245,7 +387,9 @@ ns.TestKit.Define({
 			ns.TestKit.CloseSettings()
 			r:Sleep(0.5)
 		end },
-		{ key = "slide", title = "the slide stops at your player frame, both shoulders", handsOff = true, run = function(r)
+		{ key = "slide", title = "the slide stops at your player frame, both shoulders", handsOff = true,
+			proven = "followtest q0329 (retail) and q12bb (forever): 4 short of yours, both shoulders; kept up by secret mana, the stop stays",
+			run = function(r)
 			Begin(r)
 			PlayerInFights(true)
 			Follow(true)
@@ -280,10 +424,18 @@ ns.TestKit.Define({
 			r:Sleep(3)
 			local entry = EntryOf(_G.PlayerFrame)
 			_, slide, _, free = ns.ShoulderFollowDebug()
-			r:Log(("yours down in fights: your frame ours %s, effective %s, visible %s"):format(Num(entry and entry.alpha),
-				Num(_G.PlayerFrame:GetEffectiveAlpha()), tostring(_G.PlayerFrame:IsVisible())))
-			r:Verdict(math.abs((free or 0) - (slide or 0)) < 1, ("yours down in fights: the HUD slides all the way (%s of %s)"):format(
-				Num(slide), Num(free)))
+			-- (Kept up by your health or power where the game won't say them, Forever: the game
+			-- sets its alpha, it can be up, so the stop stays. q6e45, a shaman: -40 of -384.)
+			local byGame = entry and entry.manaSecret
+			r:Log(("yours down in fights: your frame ours %s, effective %s, visible %s, in fights %s; the game sets its alpha: %s"):format(
+				entry and entry.alpha == 0 and "exactly 0" or Num(entry and entry.alpha), Num(_G.PlayerFrame:GetEffectiveAlpha()),
+				tostring(_G.PlayerFrame:IsVisible()), tostring(ns.IsCombatShowOn("player")),
+				byGame and ("yes, %s under %s"):format(byGame.health and "health" or "power " .. tostring(byGame.powerType), tostring(byGame.share)) or "no"))
+			if byGame then
+				near = Apart(r, "yours up or down by the game")
+				r:Verdict(near and math.abs(near - 4) < 1.5, ("yours may be up by your health or power: the HUD still stops 4 short (%s)"):format(Num(near)))
+			else r:Verdict(math.abs((free or 0) - (slide or 0)) < 1, ("yours down in fights: the HUD slides all the way (%s of %s)"):format(
+				Num(slide), Num(free))) end
 			ns.db.shoulderCamSpot, ns.db.shoulderCamFramesAcross = r.followSpot, r.followAcross
 			ns.db.combatShow = Copy(r.followStart.combatShow.value)
 			ns.SettingsChanged(true)
@@ -342,6 +494,273 @@ ns.TestKit.Define({
 			local _, slide, _, free = ns.ShoulderFollowDebug()
 			r:Verdict(math.abs(slide or 0) < 1 and math.abs(free or 0) < 1, ("no frame slid any more (%s, %s)"):format(Num(slide),
 				Num(free)))
+		end },
+		{ key = "cast", title = "each frame's own stop, through one cast",
+			proven = "followtest q757b: the swing timer at -100, the cast bar at -209 from its first frame, 336 frames", run = function(r)
+			Begin(r)
+			PlayerInFights(true)
+			Follow(true)
+			SetCine(true)
+			ns.db.shoulderCamSide, ns.db.shoulderCamSpot, ns.db.shoulderCamFramesAcross = "right", 0.4, 0
+			ns.ApplyShoulderCam()
+			r:Sleep(2)
+			Slid(r)
+			State(r, "as far to the side as it goes")
+			Apart(r, "before the cast")
+			-- (Every frame the bar's up: where its middle is, from the first one on.)
+			local bar, seen = _G.PlayerCastingBarFrame, {}
+			castWatch = castWatch or CreateFrame("Frame")
+			ns.SetOnUpdate(castWatch, function()
+				if #seen >= 600 or not bar:IsVisible() then return end
+				local box = Box(bar)
+				local slid, stop = ns.ShoulderFollowSlide("PlayerCastingBarFrame")
+				local _, to, _, _, up = bar:GetPoint(1)
+				if box then
+					seen[#seen + 1] = { GetTime(), (box[1] + box[3]) / 2, box[2], slid, stop, to and to.GetName and to:GetName(), up,
+						bar:GetAlpha(), UnitCastingInfo("player") ~= nil }
+				end
+			end)
+			r:WaitFor("CAST ONE SPELL WITH A CAST TIME, your longest (a heal on yourself will do).\nStand still till it's done.",
+				{ events = { "UNIT_SPELLCAST_START" }, filter = function(_, unit) return unit == "player" end })
+			r:Sleep(0.7)
+			local near = Apart(r, "casting")
+			local _, _, _, free = ns.ShoulderFollowDebug()
+			local cast, castStop, castOn = ns.ShoulderFollowSlide("PlayerCastingBarFrame")
+			local swing, swingStop, swingOn = ns.ShoulderFollowSlide("SwingTimerMainHandFrame")
+			r:Log(("you %s; cast bar slid %s of %s (moved by %s); swing timer %s of %s (moved by %s)"):format(Num(free), Num(cast),
+				Num(castStop), tostring(castOn), Num(swing), Num(swingStop), tostring(swingOn)))
+			r:Shot("casting, each frame at its own stop")
+			ns.SetOnUpdate(castWatch, nil)
+			if not seen[1] then return r:Fail("the cast bar was never seen up") end
+			-- (Its place: where it was 0.6 s in. qbccb went by the last frame, which was
+			-- somewhere else, unsaid: 236 of 237 "off it". Each change of place logged now.)
+			local place, late, after, said = seen[#seen], 0, 0, 0
+			for _, at in ipairs(seen) do if at[1] - seen[1][1] >= 0.6 then place = at break end end
+			for i, at in ipairs(seen) do
+				local off = math.abs(at[2] - place[2]) > 1
+				if off and at[1] < place[1] then late = late + 1 elseif off then after = after + 1 end
+				local was = seen[i - 1]
+				if said < 40 and (i <= 5 or i == #seen or math.abs(at[2] - was[2]) > 1 or math.abs(at[3] - was[3]) > 1) then
+					said = said + 1
+					r:Log(("  frame %d of %d, +%.3f s: the bar's middle at %s, %s up; slid %s of %s; on %s %s up; alpha %s, casting %s"):format(i,
+						#seen, at[1] - seen[1][1], Num(at[2]), Num(at[3]), Num(at[4]), Num(at[5]), tostring(at[6]), Num(at[7]), Num(at[8]),
+						tostring(at[9])))
+				end
+			end
+			-- (Its first frame may be read before ours has run.)
+			r:Verdict(late <= 1, ("the cast bar was at its place from its first frame (%d frames off it before that)"):format(late))
+			r:Verdict(after == 0, ("... and stayed there while it was up (%d of %d frames off it)"):format(after, #seen))
+			r:Verdict(cast ~= nil and math.abs(cast - castStop) < 1 and (math.abs(cast - free) < 1 or near and math.abs(near - 4) < 1.5),
+				("the cast bar went as far as you, or up to your player frame (%s of %s)"):format(Num(cast), Num(free)))
+			if castOn == swingOn then
+				r:Skip("the swing timer and the cast bar ride on one frame in this layout: no stops of their own to see")
+			elseif not swing or math.abs(free) - math.abs(swing) < 2 then
+				r:Skip(("the swing timer had room for the whole slide (%s)"):format(Num(swing)))
+			else
+				r:Verdict(math.abs(cast) > math.abs(swing) + 2, ("the swing timer stopped (%s), the cast bar went on (%s)"):format(Num(swing),
+					Num(cast)))
+			end
+			ns.db.shoulderCamSpot, ns.db.shoulderCamFramesAcross = r.followSpot, r.followAcross
+			ns.db.combatShow = Copy(r.followStart.combatShow.value)
+			ns.SettingsChanged(true)
+		end },
+		{ key = "beside", title = "two side by side, left shoulder: one cast",
+			proven = "followtest q0329 (retail) and q6e45 (forever): the bar where worked out, 4 short of yours, its neighbor not moved", run = function(r)
+			Begin(r)
+			CastOver(r, "before")
+			local bar, prd = _G.PlayerCastingBarFrame, _G.PersonalResourceDisplayFrame
+			local _, to, _, x, y = bar:GetPoint(1)
+			local container = _G.BottomManagedFrameContainer
+			r:Log(("the cast bar before: on %s %s %s, shown since the /reload: %s"):format(tostring(to and to.GetName and to:GetName()),
+				Num(x), Num(y), to == container and "yes" or "no"))
+			OnlyTwo(r, "left")
+			local why = ScratchOn(r)
+			if why then return r:Skip(why) end
+			_, to = bar:GetPoint(1)
+			local box, stack = Box(bar), Box(container)
+			r:Require(prd:IsVisible() and bar:IsInDefaultPosition(), "the display is up, the cast bar in the game's own place")
+			local left, bottom, right, top = ns.ShoulderSide.Stacked(bar, box[3] - box[1], box[4] - box[2])
+			local will = left and { left, bottom, right, top }
+			r:Log(("on the scratch layout the bar hangs on %s, read at %s; the stack %s; where it will be: %s; the game will show it: %s"):format(
+				tostring(to and to.GetName and to:GetName()), Said(box), Said(stack), Said(will), tostring(ns.ShoulderSide.Comes(bar))))
+			if not will then return r:Fail("no place worked out for the hidden cast bar") end
+			-- (Yours in the bar's way on the right, the display against its left.)
+			local mid, high = Middle(will)
+			local art = Mine()[1]
+			r:Require(art and art[2], "your player frame is on screen")
+			local _, artHigh = Middle(art[2])
+			MoveBy(_G.PlayerFrame, will[3] + 60 - art[2][1], high - artHigh)
+			local prdBox = Box(prd)
+			local _, prdHigh = Middle(prdBox)
+			MoveBy(prd, will[1] - 10 - prdBox[3], high - prdHigh)
+			r:Sleep(0.3)
+			Follow(true)
+			ns.ApplyShoulderCam()
+			r:Sleep(2)
+			Slid(r)
+			State(r, "left shoulder, side by side")
+			Apart(r, "before the cast", TWO)
+			local seen = Watch()
+			r:WaitFor("CAST ONE SPELL WITH A CAST TIME, your longest (a heal on yourself, or your Hearthstone).\nStand still till it's done.",
+				{ events = { "UNIT_SPELLCAST_START" }, filter = function(_, unit) return unit == "player" end })
+			r:Sleep(0.6)
+			local now, prdNow, yours = Box(bar), Box(prd), Mine()[1][2]
+			Apart(r, "casting", TWO)
+			r:Shot("left shoulder: your frame, the cast bar, the display", { before = 0.1 })
+			ns.SetOnUpdate(castWatch, nil)
+			local moved, barMoved, up = Moves(r, seen)
+			if up == 0 or not now then return r:Fail("the cast bar was never seen up") end
+			r:Verdict(math.abs(now[2] - will[2]) < 1.5, ("the bar came up where the stack's top says (%s up, worked out %s)"):format(Num(now[2]),
+				Num(will[2])))
+			local barNow = Middle(now)
+			r:Verdict(barNow - mid > 20 and math.abs(yours[1] - now[3] - 4) < 1.5, ("left shoulder: the bar slid right (%s), 4 short of yours (%s)"):format(
+				Num(barNow - mid), Num(yours[1] - now[3])))
+			r:Verdict(math.abs(now[1] - prdNow[3] - 4) < 1.5, ("the display stopped 4 short of the bar (%s)"):format(Num(now[1] - prdNow[3])))
+			r:Verdict(moved and moved < 1, ("the display didn't move as the cast began (%s)"):format(Num(moved)))
+			r:Verdict(barMoved and barMoved < 1, ("the bar was at its place from its first frame (%s over %d frames)"):format(Num(barMoved), up))
+			Follow(false)
+			r:Sleep(1)
+			CastOver(r, "before your layout comes back")
+			local from = CinematicDB.followTestUndo.extra.probeLayout
+			ScratchOff(from.from)
+			r:Sleep(1)
+			r:Verdict(ns.ActiveLayoutName() == from.name, "your layout back: " .. tostring(ns.ActiveLayoutName()))
+		end },
+		{ key = "chain", title = "a wide cast bar hung on the display", handsOff = true,
+			proven = "followtest q92c2 (retail) and q6e45 (forever): both stopped at -76, the bar coming up moved neither", run = function(r)
+			Begin(r)
+			CastOver(r, "before")
+			OnlyTwo(r, "right")
+			local bar, prd, systems = _G.PlayerCastingBarFrame, _G.PersonalResourceDisplayFrame, Enum.EditModeSystem
+			local why = ScratchOn(r, function(system)
+				if system.system == systems.CastBar then
+					system.isInDefaultPosition = false
+					system.anchorInfo = { point = "TOP", relativeTo = "PersonalResourceDisplayFrame", relativePoint = "BOTTOM", offsetX = 0, offsetY = -6 }
+					for _, setting in ipairs(system.settings) do
+						if setting.setting == Enum.EditModeCastBarSetting.BarSize then setting.value = 5 end -- (150%: steps of 10 from 100)
+					end
+				elseif system.system == systems.PersonalResourceDisplay then
+					for _, setting in ipairs(system.settings) do
+						if setting.setting == Enum.EditModePersonalResourceDisplaySetting.BarWidth then setting.value = 0 end -- (the narrowest)
+					end
+				end
+			end)
+			if why then return r:Skip(why) end
+			local _, to = bar:GetPoint(1)
+			local box, prdBox, art = Box(bar), Box(prd), Mine()[1]
+			r:Log(("the bar hangs on %s, %s; the display %s; the game will show it: %s"):format(tostring(to and to.GetName and to:GetName()),
+				Said(box), Said(prdBox), tostring(ns.ShoulderSide.Comes(bar))))
+			r:Require(to == prd, "the bar hangs on the display")
+			-- (Up with no cast: hidden by the test, it isn't in the game's stack here.)
+			if not CastOver(r, "on the scratch layout") then
+				r:Log("a cast bar left up: hidden by the test")
+				bar:Hide()
+			end
+			if not prd:IsVisible() then
+				r:Log(("the display isn't up: the game's setting %s, its own %s; shown by the test"):format(tostring(GetCVar("nameplateShowSelf")),
+					tostring(prd.GetVisibleSetting and prd:GetVisibleSetting())))
+				prd:Show()
+			end
+			r:Require(prd:IsVisible(), "the display is up")
+			r:Require(not bar:IsVisible(), "the bar is hidden")
+			r:Require(box and art and art[2], "the bar and your player frame have places")
+			r:Require(box[3] - box[1] > prdBox[3] - prdBox[1] + 20, "the bar is wider than the display")
+			-- (The display to the middle, 420 up; yours 80 clear of the bar's left, at their height.)
+			local prdMid = Middle(prdBox)
+			MoveBy(prd, UIParent:GetWidth() / 2 - prdMid, 420 - prdBox[2])
+			r:Sleep(0.2)
+			box = Box(bar)
+			local _, high = Middle(box)
+			local _, artHigh = Middle(art[2])
+			MoveBy(_G.PlayerFrame, box[1] - 80 - art[2][3], high + 10 - artHigh)
+			local home = Middle(box)
+			r:Sleep(0.3)
+			Follow(true)
+			ns.ApplyShoulderCam()
+			r:Sleep(2)
+			Slid(r)
+			State(r, "right shoulder, the bar on the display")
+			Apart(r, "the bar hidden", TWO)
+			local slid = Middle(Box(bar)) - home
+			r:Verdict(math.abs(slid + 76) < 1.5, ("with the bar hidden both stopped where it would touch yours (%s of -76)"):format(Num(slid)))
+			-- (Shown by the test: it isn't in the game's stack here, so nothing of the game's moves it.)
+			local seen = Watch()
+			r:Sleep(0.5)
+			bar:Show()
+			bar:SetAlpha(1)
+			r:Sleep(1)
+			Apart(r, "the bar up", TWO)
+			r:Shot("right shoulder: the wide cast bar on the display, beside your frame", { before = 0.5 })
+			ns.SetOnUpdate(castWatch, nil)
+			bar:Hide()
+			local moved, barMoved, up = Moves(r, seen)
+			r:Verdict(up > 0 and moved and moved < 1 and barMoved and barMoved < 1, ("the bar coming up moved neither (the display %s, the bar %s, %d frames up)"):format(
+				Num(moved), Num(barMoved), up))
+			Follow(false)
+			r:Sleep(1)
+			CastOver(r, "before your layout comes back")
+			local from = CinematicDB.followTestUndo.extra.probeLayout
+			ScratchOff(from.from)
+			r:Sleep(1)
+			r:Verdict(ns.ActiveLayoutName() == from.name, "your layout back: " .. tostring(ns.ActiveLayoutName()))
+		end },
+		{ key = "combattext", title = "the game's floating combat text: off, ticked, off again", handsOff = true,
+			proven = "followtest q92c2 (retail): 34 of 34 moves followed, at your -321.8, its own place once unticked", run = function(r)
+			Begin(r)
+			local follow = ns.CombatTextFollow
+			r:Set("shoulderCamFollowCombatText", true)
+			r:Set("shoulderCamFollowCombatTextAcross", 0)
+			ns.db.shoulderCamSide, ns.db.shoulderCamSpot, ns.db.shoulderCamFramesAcross = "right", 0.4, 0
+			if not ns.isRetail then
+				Follow(true)
+				ns.ApplyShoulderCam()
+				r:Verdict(not follow.on, "WoW Forever: ticked, and still nothing running")
+				return Follow(false)
+			end
+			r:Keep("combatTextWas", GetCVar("enableFloatingCombatText"))
+			SetCVar("enableFloatingCombatText", "1")
+			if not _G.CombatText and _G.CombatText_LoadUI then _G.CombatText_LoadUI() end
+			r:Sleep(0.5)
+			local game = _G.CombatText
+			if not (game and game.AddMessage and game.activeFontStrings and _G.CombatTextUtil) then
+				return r:Skip("this client's combat text isn't made as Forever's is: " .. type(game))
+			end
+			-- One message through the game's own code: how far off its own place it was drawn.
+			local function Message(words)
+				follow.ResetStats()
+				game:AddMessage(words, _G.CombatTextUtil.StandardScroll, 1, 1, 1)
+				local text = game.activeFontStrings[#game.activeFontStrings]
+				r:Sleep(0.4)
+				local box = text and Box(text)
+				local off = box and text.startX and (Middle(box)) - text.startX * WorldFrame:GetEffectiveScale() / UIParent:GetEffectiveScale()
+				local _, _, _, free = ns.ShoulderFollowDebug()
+				r:Log(("%s: on %s, hooked %s, moves seen %d, moved %d, secret %d, error %s; drawn at %s, the game's own startX %s; you %s"):format(words,
+					tostring(follow.on), tostring(text and follow.Hooked(text)), follow.stats.seen, follow.stats.slid, follow.stats.secret,
+					tostring(follow.stats.err), Num(box and (Middle(box))), Num(text and text.startX), Num(free)))
+				return off, free, text
+			end
+			ns.db.shoulderCamFollowCombatText = false
+			Follow(true)
+			ns.ApplyShoulderCam()
+			r:Sleep(2)
+			Slid(r)
+			local off = Message("The row off")
+			r:Verdict(not follow.on and follow.stats.seen == 0, "the row off: nothing running, no move seen")
+			r:Sleep(3) -- (its text back in the game's pool)
+			ns.db.shoulderCamFollowCombatText = true
+			ns.ShoulderUpdateFollow()
+			local on, free, text = Message("Ticked")
+			r:Verdict(follow.on and text and follow.Hooked(text) and follow.stats.slid > 0 and not follow.stats.err, "ticked mid-session, no /reload: its moves followed")
+			r:Verdict(on and off and math.abs(on - off - free) < 3, ("... and it's drawn over where you are (%s further than before, you %s)"):format(
+				Num(on and off and on - off), Num(free)))
+			r:Shot("the game's combat text, ticked", { before = 0.1 })
+			r:Sleep(2)
+			ns.db.shoulderCamFollowCombatText = false
+			ns.ShoulderUpdateFollow()
+			local again = Message("Off again")
+			r:Verdict(not follow.on and follow.stats.seen == 0 and again and off and math.abs(again - off) < 3,
+				("unticked: not followed, its own place again (%s)"):format(Num(again and off and again - off)))
+			Follow(false)
 		end },
 	},
 })

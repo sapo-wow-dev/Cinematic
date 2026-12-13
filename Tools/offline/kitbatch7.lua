@@ -197,6 +197,41 @@ do
 		rawset(row.why, "IsVisible", nil)
 		ns.db.cameraModes = camerasWas
 	end
+	-- followtest's cast step, on the Modern stack's own numbers: the swing timer stopped at
+	-- -100, the cast bar gone on to -200 (good), or held with it, or gliding there (both bad).
+	local debugWas, slideWas, onUpdate = ns.ShoulderFollowDebug, ns.ShoulderFollowSlide, ns.SetOnUpdate
+	local bar = CreateFrame("Frame")
+	local barWas = rawget(_G, "PlayerCastingBarFrame")
+	rawset(_G, "PlayerCastingBarFrame", bar)
+	for _, case in ipairs({ { "good", -200, 0, true }, { "held with the swing timer", -100, 0, false }, { "gliding", -200, 6, false } }) do
+		local up, middle, watch = false, 1433.5 + case[2], nil
+		bar.IsVisible = function() return up end
+		bar.GetRect = function() return middle - 104, 255, 208, 11 end
+		ns.ShoulderFollowDebug = function() return {}, -100, 1, -200 end
+		ns.ShoulderFollowSlide = function(name)
+			if name == "PlayerCastingBarFrame" then return case[2], -200, name end
+			return -100, -100, name
+		end
+		ns.SetOnUpdate = function(frame, fn) watch = fn return onUpdate(frame, fn) end
+		Run("followtest cast")
+		Advance(12)
+		up = true
+		for i = 1, 30 do
+			middle = 1433.5 + case[2] + math.max(0, case[3] - i) * 10
+			if watch then watch() end
+		end
+		wow.Fire("UNIT_SPELLCAST_START", "player")
+		Advance(20)
+		local log = Log("followTest")
+		done = Has(log, "DONE: ")
+		Check("followtest cast, " .. case[1] .. (case[4] and ": no fail" or ": it says so"), done ~= nil
+			and Has(log, "Lua error") == nil and (Has(log, "verdict FAIL") == nil) == case[4],
+			Has(log, "Lua error") or Has(log, "verdict FAIL") or done or log[#log])
+		if Running() then Run("followtest") Advance(1) end
+	end
+	ns.ShoulderFollowDebug, ns.ShoulderFollowSlide, ns.SetOnUpdate = debugWas, slideWas, onUpdate
+	rawset(_G, "PlayerCastingBarFrame", barWas)
+	GetCVar, SetCVar = getCVar, setCVar
 	InCombatLockdown, wow.Methods.Click, C_EditMode.GetLayouts = lockdown, wasClick, layouts
 end
 

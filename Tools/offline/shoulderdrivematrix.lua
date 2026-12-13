@@ -145,6 +145,7 @@ function cast.IsShown() return true end
 function cast.IsVisible() return true end
 function cast.GetEffectiveScale() return 1 end
 function cast.GetCenter(self) return 960 + (self.pts[1] and self.pts[1][4] or 0), 300 end
+ns.castPlain = { ClearAllPoints = cast.ClearAllPoints, SetPoint = cast.SetPoint } -- (before any hook of ours)
 rawset(_G, "PlayerCastingBarFrame", cast)
 for _, name in ipairs({ "CastingBarFrame", "GamepadPlayerCastingBarFrame", "PersonalResourceDisplayFrame",
 	"CinematicPersonalResource", "SwingTimerMainHandFrame", "SwingTimerOffHandFrame", "SwingTimerRangedFrame",
@@ -390,6 +391,35 @@ if ns.ShoulderDriveState then
 	db.shoulderCamAllowQuest = false
 	Line("the quest camera", BackIn(function() ns.activeCam = "quest" end, function() ns.activeCam = nil end))
 	ns.AlwaysTickOn, ns.RowOnNow = alwaysTick, rowOn
+	-- Your first cast (the user, 2026-12-13): left in the game's own place, the cast bar has
+	-- no anchor at all till it's first shown (CastingBarFrame.xml; ManagedFrameSystem.lua then
+	-- clears it and centers it). It stood mid-screen till the resting driver's next look, up to
+	-- 1 s. At every point of that rest: slid over on its first frame, and on the next cast.
+	local late, worst = 0, 0
+	for rest = 0, 60, 5 do
+		rawset(_G, "PlayerCastingBarFrame", false) -- (a login: a bar no hook has seen)
+		local bar = {}
+		for key, value in pairs(cast) do bar[key] = value end
+		for _, method in ipairs({ "ClearAllPoints", "SetPoint" }) do bar[method] = ns.castPlain[method] end
+		bar.n, bar.pts = 0, {}
+		Setup(true)
+		rawset(_G, "PlayerCastingBarFrame", bar)
+		for _ = 1, 600 + rest do Tick() end
+		for _ = 1, 2 do
+			bar:ClearAllPoints()
+			bar:SetPoint("TOP", UIParent, "TOP", 0, 0)
+			local frames = 0
+			for i = 1, 90 do
+				Tick()
+				if math.abs(bar.pts[1][4]) < 100 then frames = i end
+			end
+			if frames > 0 then late, worst = late + 1, math.max(worst, frames) end
+			for _ = 1, 200 + rest do Tick() end
+		end
+	end
+	rawset(_G, "PlayerCastingBarFrame", cast)
+	print(("%s shoulder-drive first cast: the bar slid over on its first frame (%d of 26 late, %d frames at worst)"):format(
+		late == 0 and "PASS" or "FAIL", late, worst))
 	-- Its looks never stop coming while it rests, at uneven frames and GetTime in
 	-- milliseconds, its timers 8 ms before their time (how early isn't known; they do come early, run q34a1; run q8ceb, 2026-12-13: the frames still slid 2 s after Frames
 	-- follow you was turned off; qcba4, 2026-12-11: no look in 4 s). One more than half

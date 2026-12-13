@@ -143,6 +143,9 @@ watcher:SetScript("OnEvent", function()
 	if not note then return end
 	note.hits = note.hits + 1
 	note.combat = note.combat or InCombatLockdown()
+	-- (Texts the game has made since: ours listens for hits only while the row moves
+	-- them, never on Forever.)
+	if ns.CombatTextFollow then ns.CombatTextFollow.HookTexts() end
 end)
 
 local function Way(index)

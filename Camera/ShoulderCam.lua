@@ -4531,7 +4531,8 @@ local FOLLOW_MAX = 0.3     -- never more than this share of the screen's width
 local FOLLOW_MIN_ZOOM = 3 -- (closer, as this: in a 2026-11-07 recording at ~1.5 yards the bar went
                            -- to where your head-top is, well past your body; first person has no side)
 local followed = {}        -- frame -> { points = the game's, ours = what we put on, shift = ours in UI units }
-local followShift = 0      -- the slide now (UIParent units, + right), easing to the target
+local followShift = 0      -- the slide now (UIParent units, + right) of the HUD frame held back the most, to
+                           -- report (each frame's own: its entry's slide, easing to its stop: drive.side)
 -- Height (shoulderCamFramesHeight, UI units, + up): the picked frames lifted
 -- together, each with its own on top (<key>Height), while the camera's over
 -- your shoulder; share eases 0 to 1 and back with it. A frame riding along on
@@ -4793,10 +4794,15 @@ end
 
 -- The slide's stop beside your player frame (2026-12-13, the user: the Follow
 -- HUD's on any layout now, and the player frame can't slide with it: the game
--- locks it in fights). The HUD's frames (HUD, by group) slide together, no
--- further than where the first of them would touch it, GAP units short; the
--- rest (Range Vision's mark, the alerts round you, combat text) are on your
--- body, not in its way: they slide all the way (followRest.free).
+-- locks it in fights). Each of the HUD's frames that moves (HUD, by group;
+-- Mover) slides no further than where it, or what rides on it, would touch
+-- yours, GAP units short; the rest (Range Vision's mark, the alerts round
+-- you, combat text) are on your body, not in its way: they slide all the way
+-- (followRest.free). Each stops on its own since 2026-12-13 (the user: the
+-- cast bar seemed late): one stop for all, till then, held the cast bar at
+-- -100 with you at -200 for the swing timer, 426 wide and see-through, on the
+-- game's Modern layout. So one that has stopped can be in another's way: it
+-- stops there too (Beside).
 -- Your player frame: the game's, by its art (its box is 16 units wider than
 -- what's drawn each side, and the swing timers fit in between, run q9859), and
 -- another addon's standing in for it (ns.rowStandIns.player). Each counts
@@ -4804,8 +4810,11 @@ end
 -- there before the fight.
 -- Cost: only in a full look with the camera over your shoulder (4 a second
 -- standing still): one rect read for each followed frame and one or two for
--- yours, no garbage.
-drive.side = { GAP = 4, boxes = {}, n = 0,
+-- yours, no garbage; the frames weighed against each other (numbers only)
+-- just while one of them is stopped.
+-- (at, whose: each HUD frame's own place, four numbers, and its mover's entry;
+-- look: this one's number, for which movers have a frame shown.)
+drive.side = { GAP = 4, boxes = {}, n = 0, at = {}, whose = {}, look = 0,
 	HUD = { shoulderCamFollowCast = true, shoulderCamFollowPRD = true, shoulderCamFollowSwing = true,
 		shoulderCamFollowEssential = true, shoulderCamFollowUtility = true, shoulderCamFollowBuffIcons = true,
 		shoulderCamFollowBuffBars = true },
@@ -4879,50 +4888,154 @@ function drive.side.Find()
 	end
 	return side.n
 end
--- slide, or less of it. across(key): what the frame's Left/right adds, as it
--- is now. A frame's own place is where it is less what's on it (its own shift
--- and the ones it rides on); only one clear of yours there can be stopped by
--- it: one over it to start with (a layout of the player's) slides as it is.
--- Frames shown first; with none shown, the hidden ones' places, as Lowest.
-function drive.side.Stop(slide, across, share)
+-- What carries a HUD frame, and how far it is from its own place (onto its
+-- entry): mover, the entry of the one that moves it (itself, if it does), nil
+-- for none (on a plate, or riding on a frame on your body, which never
+-- stops); on and raised, its shift and lift and those of the ones it rides on.
+function drive.side.Carried(frame, entry)
+	local on, raised, at, mover = 0, 0, frame, nil
+	for _ = 1, 8 do
+		local its = followed[at]
+		if its then on, raised = on + its.shift, raised + (its.lift or 0) end
+		if not mover and Mover(at) then mover = its end
+		at = Hangs(at)
+		if not at or at == "plate" then break end
+	end
+	entry.mover, entry.on, entry.raised = mover and drive.side.HUD[mover.key] and mover or nil, on, raised
+end
+-- Whether a hidden cast bar comes up with your next cast: not one another
+-- addon has put away, its unit or its cast events taken or its parent hidden.
+function drive.side.Comes(bar)
+	local parent = bar:GetParent()
+	return bar.unit ~= nil and ns.Flag(bar:IsEventRegistered("UNIT_SPELLCAST_START")) and parent ~= nil
+		and ns.Flag(parent:IsShown())
+end
+-- Where the game will put a hidden cast bar left in its default position, of
+-- this width and height: nil for one moved in Edit Mode, or locked to your
+-- player frame, which is where it will be. It has no place till your first cast
+-- and an old one after it, but the game's stack always has it on top of what's
+-- shown (ManagedFrameSystem.lua, the lowest layoutIndex of all; its own spacing
+-- and padding: 18 over the swing timer in run qe0e0). Frames of the stack we
+-- slid don't move the stack itself.
+function drive.side.Stacked(bar, width, height)
+	local stack = _G.BottomManagedFrameContainer
+	if not stack or not bar.isBottomManagedFrame or bar.ignoreFramePositionManager or not bar.IsInDefaultPosition
+		or not bar:IsInDefaultPosition() then return nil end
+	local left, bottom, right, top = drive.side.Rect(stack, stack)
+	if not left then return nil end
+	local middle = (left + right) / 2
+	bottom = top + (top - bottom > 0.5 and stack.spacing or 0) + (bar.bottomPadding or 0)
+	return middle - width / 2, bottom, middle + width / 2, bottom + height
+end
+-- Each mover's stop (its entry's stop, slide all the way before this): slide,
+-- or less of it. across, share: the side and how far in, for what a frame's
+-- Left/right adds. A frame's own place is where it is less what's on it; only
+-- one clear of yours there can be stopped by it: one over it to start with (a
+-- layout of the player's) slides as it is.
+-- Of what a mover carries, the frames shown; with none shown, the hidden
+-- ones' places: a cast bar's stop is there before the cast. Your cast bar
+-- counts hidden too, whatever else is shown (Comes): riding on a narrower PRD
+-- it made both shift as each cast began (2026-12-13).
+-- master: all frames' height this look. Each is weighed at the height it's
+-- about to get, not the one it has: a cast bar the game just placed was clear
+-- above your frame, then dropped beside it and glided back (run qbccb).
+function drive.side.Stop(slide, across, share, master)
 	local side = drive.side
-	if slide == 0 or side.Find() == 0 then return slide end
+	if slide == 0 or side.Find() == 0 then return end
 	local db, boxes, gap = ns.db, side.boxes, side.GAP
-	for shown = 1, 2 do
-		local any, most = false, slide
+	local count, held, hidden = 0, false, false
+	side.look = side.look + 1
+	for pass = 1, 2 do
 		for name, key in pairs(FOLLOWS) do
 			local frame = side.HUD[key] and _G[name]
 			local entry = frame and followed[frame]
-			if entry and Hangs(frame) ~= "plate" and (shown == 2 or ns.Flag(frame:IsVisible())) then
+			local use = false
+			if entry and pass == 1 then
+				side.Carried(frame, entry)
+				entry.shown = ns.Flag(frame:IsVisible()) and true or false
+				use = entry.mover and entry.shown
+				if entry.mover and not entry.shown then hidden = true end
+			elseif entry then
+				use = entry.mover and not entry.shown
+				if use and key == "shoulderCamFollowCast" then
+					use = side.Comes(frame)
+				else
+					use = use and entry.mover.seen ~= side.look
+				end
+			end
+			if use then
 				local left, bottom, right, top = side.Rect(frame, frame)
 				if left and right - left >= 1 then
-					any = true
-					local on, at = 0, frame
-					for _ = 1, 8 do
-						-- (Moved by the game since its last look: it's on its own place now.)
-						local its = not followRest.dirty[at] and followed[at]
-						on = on + (its and its.shift or 0)
-						at = Hangs(at)
-						if not at or at == "plate" then break end
+					local mover, on, raised = entry.mover, entry.on, entry.raised
+					if pass == 2 and key == "shoulderCamFollowCast" then
+						local l, b, r, t = side.Stacked(frame, right - left, top - bottom)
+						-- (Its own place, with nothing of ours on it.)
+						if l then left, bottom, right, top, on, raised = l, b, r, t, 0, 0 end
+					end
+					-- (Just come up: at its stop at once, no glide there. A cast bar's hidden
+					-- place isn't the cast's: the game stacks it afresh, 29 higher in run qe0e0.)
+					if pass == 2 then
+						if mover.seen ~= side.look then mover.down = true end
+					else
+						if mover.down then mover.down, mover.slide = false, nil end
+						mover.seen = side.look
 					end
 					left, right = left - on, right - on
+					local up = (master + (db[HEIGHT_KEY[key]] or 0)) * share - raised
+					bottom, top = bottom + up, top + up
 					local own = ((db[ACROSS_KEY[key]] or 0) + (db.shoulderCamFramesAcross or 0)) * across * share
 					for i = 0, side.n - 1 do
 						local yoursLeft, yoursRight = boxes[i * 4 + 1], boxes[i * 4 + 3]
 						if bottom < boxes[i * 4 + 4] and top > boxes[i * 4 + 2] then
 							if slide < 0 and left >= yoursRight then
-								most = math.max(most, math.min(0, yoursRight + gap - left - own))
+								mover.stop = math.max(mover.stop, math.min(0, yoursRight + gap - left - own))
 							elseif slide > 0 and right <= yoursLeft then
-								most = math.min(most, math.max(0, yoursLeft - gap - right - own))
+								mover.stop = math.min(mover.stop, math.max(0, yoursLeft - gap - right - own))
 							end
+						end
+					end
+					held = held or mover.stop ~= slide
+					local at = count * 4
+					side.at[at + 1], side.at[at + 2], side.at[at + 3], side.at[at + 4] = left + own, bottom, right + own, top
+					count = count + 1
+					side.whose[count] = mover
+				end
+			end
+		end
+		if not hidden then break end
+	end
+	if held and count > 1 then side.Beside(slide, count) end
+end
+-- One that has stopped, in the way of one beside it that goes on: that one
+-- stops with it, GAP short of it, or as near as their own places have them.
+-- Only frames side by side there (at one height, clear of each other): rows
+-- above and below don't hold each other, nor do two the player has overlapping.
+-- (Again until none changes: a third may stop at the second.)
+function drive.side.Beside(slide, count)
+	local side = drive.side
+	local at, whose, gap = side.at, side.whose, side.GAP
+	for _ = 1, count do
+		local changed = false
+		for i = 0, count - 2 do
+			for j = i + 1, count - 1 do
+				-- (A unit's overlap is a rounding, not one over the other.)
+				if whose[i + 1] ~= whose[j + 1] and at[i * 4 + 2] < at[j * 4 + 4] - 1 and at[j * 4 + 2] < at[i * 4 + 4] - 1 then
+					local l, r = i, j
+					if at[i * 4 + 1] > at[j * 4 + 1] then l, r = j, i end
+					local apart = at[r * 4 + 1] - at[l * 4 + 3]
+					if apart >= -1 then
+						local left, right = whose[l + 1], whose[r + 1]
+						local nearest = left.stop - math.max(0, apart - gap)
+						if right.stop < nearest - 0.01 then
+							if slide < 0 then right.stop = nearest else left.stop = right.stop + math.max(0, apart - gap) end
+							changed = true
 						end
 					end
 				end
 			end
 		end
-		if any then return most end
+		if not changed then return end
 	end
-	return slide
 end
 
 -- (shift across, lift up, in UI units. False: not moved, a protected frame in a fight.)
@@ -4971,7 +5084,10 @@ local function PutBack(keep)
 			followed[frame] = nil
 		end
 	end
-	if not keep then followShift, followRest.free, followLift.share, followLift.tilt = 0, 0, 0, 0 end
+	if not keep then
+		followShift, followRest.free, followLift.share, followLift.tilt = 0, 0, 0, 0
+		for _, entry in pairs(followed) do entry.slide = nil end
+	end
 end
 
 -- How wide the view is: the tangent of half the field of view across the
@@ -5112,15 +5228,7 @@ local FollowStep = ns.Profiled("Shoulder Cam follower", function(_, elapsed)
 	end
 	-- (No longer picked: back on its place.)
 	PutBack(FOLLOWS)
-	-- (The HUD's slide, stopped by your player frame, and the free one's. The
-	-- same target: one ease for both, they're the same number.)
-	local stopped = drive.side.Stop(target, mirror, followLift.share)
-	local ease = math.min(1, elapsed * FOLLOW_EASE)
-	local free = followRest.free + (target - followRest.free) * ease
-	if math.abs(target - free) < 0.25 then free = target end
-	followRest.free = free
-	followShift = followShift + (stopped - followShift) * ease
-	if math.abs(stopped - followShift) < 0.25 then followShift = stopped end
+	-- (Where each is now, first: the stops go by every frame's own place.)
 	for name, key in pairs(FOLLOWS) do
 		local frame = _G[name]
 		if type(frame) == "table" and frame.GetPoint then
@@ -5140,13 +5248,34 @@ local FollowStep = ns.Profiled("Shoulder Cam follower", function(_, elapsed)
 					if entry.ours ~= entry.points then entry.spare = entry.ours end
 					entry.points, entry.ours, entry.shift, entry.lift, entry.homeX = now, now, 0, 0, CenterX(frame)
 				elseif now then
-					entry = { points = now, ours = now, shift = 0, lift = 0, homeX = CenterX(frame) }
+					entry = { points = now, ours = now, shift = 0, lift = 0, homeX = CenterX(frame), key = key }
 					followed[frame] = entry
 					followRest.Hook(frame)
 					-- (A frame newly found: it may be what another hangs on.)
 					followRest.rewalk = true
+				else
+					-- (No place yet: the cast bar's, left in the game's own, comes with your
+					-- first cast. Hooked already, so it slides from that frame, not up to
+					-- SLEEP_LOOK late. 2026-12-13. Hooked once: a lookup a look after.)
+					followRest.Hook(frame)
 				end
 			end
+			if entry then entry.stop = target end
+		end
+	end
+	-- (The free slide, and each HUD frame's own, up to your player frame or to
+	-- one that stopped there: the entry's slide, easing to its stop. One pace
+	-- for all, so two side by side never cross on the way.)
+	drive.side.Stop(target, mirror, followLift.share, master)
+	local ease = math.min(1, elapsed * FOLLOW_EASE)
+	local free = followRest.free + (target - followRest.free) * ease
+	if math.abs(target - free) < 0.25 then free = target end
+	followRest.free = free
+	local settled, least = true, nil
+	for name, key in pairs(FOLLOWS) do
+		local frame = _G[name]
+		if type(frame) == "table" and frame.GetPoint then
+			local entry = followed[frame]
 			-- (Riding along with another, or on a plate: only its own Height and
 			-- Left/right, less the one it rides on's (ridesOn: each from its own
 			-- place); none: back on its own place, kept till it can go if protected in a fight.)
@@ -5159,7 +5288,24 @@ local FollowStep = ns.Profiled("Shoulder Cam follower", function(_, elapsed)
 				up = up - (db[HEIGHT_KEY[carrierKey]] or 0)
 				across = across - (db[ACROSS_KEY[carrierKey]] or 0)
 			end
-			local slide = drive.side.HUD[key] and followShift or free
+			local slide = free
+			if entry and not mover then
+				entry.slide = nil
+			elseif entry and drive.side.HUD[key] then
+				local stop = entry.stop
+				slide = entry.slide
+				if not slide then
+					-- (New, or no longer riding on another: where the rest are by now, no
+					-- further than its stop. A cast bar that just came is at its stop.)
+					slide = stop < 0 and math.max(stop, math.min(0, free)) or math.min(stop, math.max(0, free))
+				else
+					slide = slide + (stop - slide) * ease
+					if math.abs(stop - slide) < 0.25 then slide = stop end
+				end
+				entry.slide = slide
+				if slide ~= stop then settled = false end
+				if not least or math.abs(slide) < math.abs(least) then least = slide end
+			end
 			local shift = (mover and slide + masterAcross or 0) + across * mirror * followLift.share
 			local lift = ((mover and master or 0) + up) * followLift.share
 			-- (Kept while home: forgotten, it was read afresh into a new entry
@@ -5177,7 +5323,8 @@ local FollowStep = ns.Profiled("Shoulder Cam follower", function(_, elapsed)
 	end
 	-- (Steady: every frame at its place, nothing easing, the target where it
 	-- was last look. Rest till REST_LOOK, or till something changes.)
-	followRest.steady = not placed and target == free and stopped == followShift and followLift.share == over
+	followShift = least or free
+	followRest.steady = not placed and target == free and settled and followLift.share == over
 		and followLift.tilt == tiltTo and followRest.target ~= nil and math.abs(target - followRest.target) < 0.01
 	followRest.target = target
 	if followRest.steady then
@@ -5189,11 +5336,12 @@ local FollowStep = ns.Profiled("Shoulder Cam follower", function(_, elapsed)
 	-- so stopped behind you it stayed stopped once back over your shoulder. The
 	-- PRD's line-up kept it awake till 2026-12-11; resting costs a look in 0.25 s.)
 	local wanted = db and ShoulderOn() and db.shoulderCamFrames
-	if not wanted and target == 0 and followShift == 0 and free == 0 and followLift.share == 0 then
+	if not wanted and target == 0 and settled and free == 0 and followLift.share == 0 then
 		PutBack()
 		if not next(followed) then
 			drive.follow = false
 			DriveShown()
+			ns.CombatTextFollow.Update()
 		end
 	end
 end)
@@ -5206,15 +5354,26 @@ function ns.ShoulderFollowDebug()
 	for frame, entry in pairs(followed) do
 		local p = entry.points and entry.points[1]
 		local hangs = Hangs(frame)
-		lines[#lines + 1] = ("%s: home %s %s %s %s %s; homeX %s; shift %.1f lift %.1f; mover %s; hangs %s; now x %s"):format(
+		lines[#lines + 1] = ("%s: home %s %s %s %s %s; homeX %s; shift %.1f lift %.1f; slide %s of %s; mover %s; hangs %s; now x %s"):format(
 			NameOf(frame), tostring(p and p[1]), tostring(p and p[2] and NameOf(p[2])), tostring(p and p[3]),
 			p and ("%.1f"):format(p[4]) or "-", p and ("%.1f"):format(p[5]) or "-",
 			entry.homeX and ("%.1f"):format(entry.homeX) or "nil", entry.shift or 0, entry.lift or 0,
+			entry.slide and ("%.1f"):format(entry.slide) or "-", entry.stop and ("%.1f"):format(entry.stop) or "-",
 			tostring(Mover(frame)), hangs == "plate" and "plate" or (hangs and NameOf(hangs) or "nothing"),
 			tostring(CenterX(frame) and ("%.1f"):format(CenterX(frame))))
 	end
 	table.sort(lines)
 	return lines, followShift, followLift.mirror, followRest.free
+end
+-- (Dev: how far a followed frame is slid now and where it stops, by what carries
+-- it; nil for one that isn't followed. The tests' call.)
+function ns.ShoulderFollowSlide(name)
+	local frame = _G[name]
+	for _ = 1, 8 do
+		local entry = frame and followed[frame]
+		if entry and entry.slide then return entry.slide, entry.stop, NameOf(frame) end
+		frame = entry and ridesOn[frame] or nil
+	end
 end
 -- (Frames moved by Frames follow you now: the hover probe's boxes can't be
 -- trusted while they are, Frames.lua's ns.HoverProbe. Resting at their
@@ -5229,6 +5388,7 @@ function UpdateFollow()
 			DriveShown()
 		end
 	end
+	ns.CombatTextFollow.Update()
 end
 -- The same after a setting of theirs changed (the Follow HUD tab's ticks, the layout
 -- switch's in Profiles.lua): the frames' look on the next frame, as its sliders do. At the
@@ -5510,6 +5670,12 @@ function ns.ShoulderDriveResting() return drive.resting and (poller:IsShown() or
 -- Dev/CombatTextTest.lua, Forever 2026-11-18: every place secret even out of
 -- a fight, so "sum" never could; the frame and table ways moved nothing, the
 -- texts hang on WorldFrame and there's no COMBAT_TEXT_LOCATIONS).
+-- Only while the row moves them (follow.on, Update): retail, the Shoulder
+-- Cam, Frames follow you and the row on. Till then no event is listened for
+-- and no text hooked; turned off again, the events go and a hook (it can't be
+-- taken off) returns on its first line. (2026-12-13: it ran on every move of
+-- every text with the Shoulder Cam off, and on Forever, where it can't move
+-- one.)
 do
 	local hooked, busy = {}, false
 	local follow = { method = "adjust", normal = "adjust", stats = {} }
@@ -5548,7 +5714,7 @@ do
 		return stand
 	end
 	local function Slid(text, point, relativeTo, relativePoint, x, y)
-		if busy then return end
+		if not (follow.on or follow.testShift) or busy then return end
 		local stats = follow.stats
 		stats.seen = stats.seen + 1
 		-- (SetPoint(point, x, y): no frame named.)
@@ -5615,11 +5781,31 @@ do
 		return count
 	end
 	function follow.Hooked(region) return hooked[region] or false end
-	local watch = CreateFrame("Frame")
-	watch:RegisterEvent("ADDON_LOADED")
-	watch:RegisterEvent("PLAYER_ENTERING_WORLD")
-	watch:RegisterUnitEvent("UNIT_COMBAT", "player")
-	watch:SetScript("OnEvent", function() ns.Guard(follow.HookTexts) end)
+	-- On or off as the settings have it: from UpdateFollow (every ApplyShoulderCam,
+	-- a profile's and the welcome window's too, and the ticks), a few lookups;
+	-- and as the follower stops: turned off, a text still goes back with the
+	-- frames till then.
+	local watch
+	follow.on = false
+	function follow.Update()
+		local db = ns.db
+		local on = ns.isRetail and db and db.shoulderCamFrames and db.shoulderCamFollowCombatText
+			and (drive.follow or ShoulderOn()) and true or false
+		if on == follow.on then return end
+		follow.on = on
+		if on then
+			if not watch then
+				watch = CreateFrame("Frame")
+				watch:SetScript("OnEvent", function() ns.Guard(follow.HookTexts) end)
+			end
+			watch:RegisterEvent("ADDON_LOADED")
+			watch:RegisterEvent("PLAYER_ENTERING_WORLD")
+			watch:RegisterUnitEvent("UNIT_COMBAT", "player")
+			ns.Guard(follow.HookTexts)
+		else
+			watch:UnregisterAllEvents()
+		end
+	end
 end
 
 -- For /cine debug shoulder.

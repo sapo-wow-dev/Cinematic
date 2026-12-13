@@ -137,6 +137,10 @@ looks for `lua5.1`. (Don't put a `lua5.1` stand-in on PATH: Windows asks what to
   Fitting by Combat and Location or CQL, top to bottom with the row's own dropdown last, a spell's lines before its
   bar's, buffs too; a typed rule back into the dropdowns; the page's block adding, moving, deleting and lighting the
   line in use; the ready pass fading by a line; and the update turning saved situations into lines.
+- `followhudsteps.lua`: followtest's beside, chain and combattext steps run whole with the real follower, on frames that
+  have places (the game's stack, a scratch layout, a cast, the combat text), and made to fail: before queueing them.
+- `combattextfollowgate.lua`: the Follow HUD's Floating combat text row with nothing to move (off, or WoW Forever): no
+  event listened for, no text hooked; ticked mid-session on retail it works.
 - `combattextkeep.lua`: Combat Text Style's game-number settings kept as its rows say: a reset of the game's options
   (an outside write) put back, Game's handing them over, the page off and Keep yours letting go; a plain "your
   change wins" set still lets go.

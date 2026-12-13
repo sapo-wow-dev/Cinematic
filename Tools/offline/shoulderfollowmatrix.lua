@@ -405,7 +405,8 @@ Matrix.Run({
 -- higher up; the alerts round you are on your body. The camera slides all 180. Your
 -- player frame (mine), its drawn edge 100 from the swing timer unless it says so:
 --   shown, faded (it comes up in fights), addon (another addon's in its place): the
---     whole HUD stops with the swing timer 4 short of it;
+--     swing timer stops 4 short of it, the row above goes on (till 2026-12-13 the whole
+--     HUD stopped with the first: the row 96 then);
 --   down (faded, and fights don't bring it up), none, low (under them), far (clear of
 --     the whole slide), box (only its empty box is in the way, not its art), over
 --     (over the swing timer to start with, the player's own layout): all the way.
@@ -451,13 +452,17 @@ local function SideScene(c)
 		_G.PlayerFrame = false
 	end
 	if c.mine == "faded" or c.mine == "down" then mine.alpha = 0 end
-	db.combatShow.player = not (c.mine == "down" or c.mine == "unsaid" or c.mine == "unsaid up")
+	local unsaid = c.mine == "unsaid" or c.mine == "unsaid up" or c.mine == "unsaid game"
+	db.combatShow.player = not (c.mine == "down" or unsaid)
 	-- (unsaid: it has faded by your secret health, so the game gives no effective alpha
 	-- (nil, run q0e47): our own fade's says whether it's hidden or up.)
 	ns.managed = {}
-	if c.mine == "unsaid" or c.mine == "unsaid up" then
+	-- (unsaid game: kept up by your secret health or mana, the game sets its alpha: ours
+	-- is 0 and it may be up, so it counts. Run q6e45, a shaman.)
+	if unsaid then
 		mine.GetEffectiveAlpha = function() return nil end
-		ns.managed = { { frame = main, alpha = 1 }, { frame = mine, alpha = c.mine == "unsaid" and 0 or 1 } }
+		ns.managed = { { frame = main, alpha = 1 }, { frame = mine, alpha = c.mine == "unsaid up" and 1 or 0,
+			manaSecret = c.mine == "unsaid game" and { powerType = 0, share = 0.5 } or nil } }
 	end
 	return main, off, row, alerts, sign
 end
@@ -468,7 +473,7 @@ Matrix.Run({
 	fixed = { client = client },
 	dims = {
 		{ "side", { "right", "left" } },
-		{ "mine", { "shown", "faded", "addon", "down", "none", "low", "far", "box", "over", "unsaid", "unsaid up" } },
+		{ "mine", { "shown", "faded", "addon", "down", "none", "low", "far", "box", "over", "unsaid", "unsaid up", "unsaid game" } },
 		{ "own", { 0, -20 } },
 	},
 	cell = function(c)
@@ -504,16 +509,295 @@ Matrix.Run({
 	end,
 	pins = {
 		{ "", WHOLE .. ", the row 180, the alerts 180; yours gone, the row 180; garbage none" },
-		{ "mine=shown own=0", STOPPED .. ", the row 96, the alerts 180; yours gone, the row 180; garbage none" },
-		{ "mine=faded own=0", STOPPED .. ", the row 96, the alerts 180; yours gone, the row 180; garbage none" },
-		{ "mine=addon own=0", STOPPED .. ", the row 96, the alerts 180; yours gone, the row 180; garbage none" },
-		{ "mine=shown own=-20", STOPPED .. ", the row 76, the alerts 180; yours gone, the row 180; garbage none" },
-		{ "mine=faded own=-20", STOPPED .. ", the row 76, the alerts 180; yours gone, the row 180; garbage none" },
-		{ "mine=unsaid up own=0", STOPPED .. ", the row 96, the alerts 180; yours gone, the row 180; garbage none" },
-		{ "mine=unsaid up own=-20", STOPPED .. ", the row 76, the alerts 180; yours gone, the row 180; garbage none" },
-		{ "mine=addon own=-20", STOPPED .. ", the row 76, the alerts 180; yours gone, the row 180; garbage none" },
+		{ "mine=shown", STOPPED .. ", the row 180, the alerts 180; yours gone, the row 180; garbage none" },
+		{ "mine=faded", STOPPED .. ", the row 180, the alerts 180; yours gone, the row 180; garbage none" },
+		{ "mine=addon", STOPPED .. ", the row 180, the alerts 180; yours gone, the row 180; garbage none" },
+		{ "mine=unsaid game", STOPPED .. ", the row 180, the alerts 180; yours gone, the row 180; garbage none" },
+		{ "mine=unsaid up", STOPPED .. ", the row 180, the alerts 180; yours gone, the row 180; garbage none" },
 	},
 })
+
+-- Each frame's own stop (2026-12-13, the user: the cast bar seemed late on the game's
+-- Modern layout). You're 200 to the side; your player frame's art is 317 from the middle,
+-- 264.5-335.5 up (Modern's on Forever, 2867 x 1200). Frames, each: across, up, wide, high.
+--   modern: the Modern stack, the swing timer 426 wide, shown at alpha 0: it stops at 100,
+--     the rest go all the way (one stop for all held every one at 100);
+--   chain: the cast bar (400 wide) riding on the PRD (300 wide), hidden: they stop together
+--     where the bar would touch, as with it shown (chain cast), so no cast moves the PRD;
+--     chain gone: the bar put away by another addon (its events taken): the PRD's own stop;
+--     chain other: a hidden swing timer in the bar's place: it may never show, the same;
+--   beside: three at one height, 20 and 10 apart: the first stops at your frame, the next
+--     4 short of it, the third 4 short of that one; near: 2 apart already, so kept 2 apart;
+--     hidden: the one that stops is hidden (a cast bar between casts): the same;
+--   rows: the same three on rows of their own: only the first, by your frame, stops;
+--   over: the second over the first on its own place (the player's own layout): all the way.
+-- Each cell: each frame's slide; whether one ever touched your frame or another it's clear
+-- of, over the whole time: sliding in, zoomed in and out again, the other shoulder and back.
+do
+	local LAYOUTS = {
+		modern = { { "UtilityCooldownViewer", 0, 181, 198, 58 }, { "EssentialCooldownViewer", 0, 245, 98, 50 },
+			{ "SwingTimerMainHandFrame", 0, 295, 426, 30, alpha = 0 }, { "PlayerCastingBarFrame", 0, 325.5, 208, 11, hidden = true } },
+		chain = { { "PersonalResourceDisplayFrame", 0, 300, 300, 20 },
+			{ "PlayerCastingBarFrame", 0, 280, 400, 11, hidden = true, on = 1 } },
+		["chain cast"] = { { "PersonalResourceDisplayFrame", 0, 300, 300, 20 }, { "PlayerCastingBarFrame", 0, 280, 400, 11, on = 1 } },
+		["chain gone"] = { { "PersonalResourceDisplayFrame", 0, 300, 300, 20 },
+			{ "PlayerCastingBarFrame", 0, 280, 400, 11, hidden = true, on = 1, gone = true } },
+		["chain other"] = { { "PersonalResourceDisplayFrame", 0, 300, 300, 20 },
+			{ "SwingTimerMainHandFrame", 0, 280, 400, 11, hidden = true, on = 1 } },
+		beside = { { "SwingTimerMainHandFrame", -100, 300, 120, 30 }, { "EssentialCooldownViewer", 30, 300, 100, 30 },
+			{ "UtilityCooldownViewer", 110, 300, 40, 30 } },
+		["beside near"] = { { "SwingTimerMainHandFrame", -100, 300, 120, 30 }, { "EssentialCooldownViewer", 12, 300, 100, 30 } },
+		["beside hidden"] = { { "PlayerCastingBarFrame", -100, 300, 120, 30, hidden = true }, { "EssentialCooldownViewer", 30, 300, 100, 30 } },
+		rows = { { "SwingTimerMainHandFrame", -100, 300, 120, 30 }, { "EssentialCooldownViewer", 30, 360, 100, 30 },
+			{ "UtilityCooldownViewer", 110, 400, 40, 30 } },
+		-- (The bar's hidden place clear above your frame, the cast's beside it: run qe0e0
+		-- had them 29 apart, the game stacks it afresh as it shows.)
+		["hidden higher"] = { { "PlayerCastingBarFrame", -100, 380, 120, 30, hidden = true, castAt = 300 },
+			{ "EssentialCooldownViewer", 30, 420, 100, 30 } },
+		-- (All frames' Up/down -33, as Vertical offset's drop: on its own place the bar is
+		-- above your frame, dropped it's beside it. Run qbccb: it glided to its stop.)
+		dropped = { { "PlayerCastingBarFrame", -100, 357.5, 120, 11, hidden = true }, drop = -33 },
+		-- (The bar in the game's stack, wide enough to reach your frame from the middle, a
+		-- frame of the player's right beside it. Till the first cast it has only the stand-in
+		-- place, after one an old one, 29 lower (run qe0e0); the stack says where it'll be.)
+		stack = { { "PlayerCastingBarFrame", 0, 300, 300, 12, hidden = true, stack = 276 },
+			{ "EssentialCooldownViewer", 180, 300, 40, 20 } },
+		["stack alone"] = { { "PlayerCastingBarFrame", 0, 300, 300, 12, hidden = true, stack = 286, empty = true },
+			{ "EssentialCooldownViewer", 180, 300, 40, 20 } },
+		["stack gone"] = { { "PlayerCastingBarFrame", 0, 300, 300, 12, hidden = true, stack = 276, gone = true },
+			{ "EssentialCooldownViewer", 180, 300, 40, 20 } },
+		over = { { "SwingTimerMainHandFrame", -100, 300, 120, 30 }, { "EssentialCooldownViewer", -45, 300, 100, 30 } },
+	}
+	local NAMES = { "PlayerCastingBarFrame", "PersonalResourceDisplayFrame", "SwingTimerMainHandFrame",
+		"SwingTimerOffHandFrame", "EssentialCooldownViewer", "UtilityCooldownViewer", "SpellActivationOverlayFrame" }
+	local self = { Hide = function() end }
+	local zoom = 8
+	local function Layout(name, side)
+		local db, sign = ns.db, side == "left" and -1 or 1
+		db.shoulderCam, db.shoulderCamFrames, db.shoulderCamFramesHeight, db.shoulderCamSide = true, true, 0, side
+		for _, key in ipairs({ "Cast", "PRD", "Swing", "Essential", "Utility" }) do
+			db["shoulderCamFollow" .. key] = true
+			db["shoulderCamFollow" .. key .. "Across"], db["shoulderCamFollow" .. key .. "Height"] = 0, 0
+		end
+		db.shoulderCamFramesHeight = LAYOUTS[name].drop or 0
+		db.combatShow.player = true
+		ns.managed = {}
+		cvars.test_cameraOverShoulder = tostring(sign * 200 / 120) -- (120 a yard at zoom 8)
+		for _, each in ipairs(NAMES) do _G[each] = false end
+		_G.BottomManagedFrameContainer = false
+		local frames = {}
+		for i, each in ipairs(LAYOUTS[name]) do
+			local frame = Sized(each[1], sign * each[2], each[3], each[4], each[5])
+			frame.shown, frame.alpha = not each.hidden, each.alpha
+			-- (Its height as it's placed: off, where the game put it.)
+			frame.off = frame.pts[1][5]
+			if each[1] == "PlayerCastingBarFrame" then
+				frame.unit = "player"
+				function frame.IsEventRegistered() return not each.gone end
+				function frame.GetParent() return UIParent end
+				function frame.IsInDefaultPosition() return each.stack ~= nil end
+				frame.isBottomManagedFrame, frame.bottomPadding = true, 8
+			end
+			if each.stack then
+				local container = Sized("BottomManagedFrameContainer", 0, 0, 573, 0)
+				container.height = each.empty and 0 or 240
+				container.y = each.stack - container.height / 2
+				container.spacing = 10
+			end
+			function frame.GetRect(f)
+				return f:GetCenter() - f.width / 2, f.y - f.height / 2 + (each.on and 0 or f.pts[1][5] - f.off), f.width, f.height
+			end
+			if each.on then
+				frame:ClearAllPoints()
+				frame:SetPoint("TOP", frames[each.on], "BOTTOM", 0, -4)
+			end
+			frames[i] = frame
+		end
+		local mine = Sized("PlayerFrame", -sign * 416.2, 300, 232, 100)
+		mine.PlayerFrameContainer = Sized("FakeArtHolder", -sign * 416.2, 300, 232, 100)
+		mine.PlayerFrameContainer.FrameTexture = Sized("FakeArt", -sign * 416.2, 300, 198, 71)
+		return frames, mine.PlayerFrameContainer.FrameTexture, sign
+	end
+	local function Gap(a, b) -- (how far apart across, nil: not at one height)
+		local l, t, w, h = a:GetRect()
+		local l2, t2, w2, h2 = b:GetRect()
+		if t >= t2 + h2 or t2 >= t + h then return nil end
+		return math.max(l2 - (l + w), l - (l2 + w2))
+	end
+	local function Tick(frames, art, clear, worst)
+		clock = clock + 1 / 60
+		follow(self, 1 / 60)
+		for i, a in ipairs(frames) do
+			-- (Riding and hidden: it doesn't count, by the rule.)
+			if clear[i].counts then
+				for j = 0, i - 1 do
+					local gap = clear[i][j] and (j == 0 or clear[j].seen) and Gap(a, j == 0 and art or frames[j])
+					if gap then worst = math.min(worst, gap) end
+				end
+			end
+		end
+		return worst
+	end
+	-- (Which are clear of each other on their own places: 0 is your frame.)
+	local function Clear(frames, art, layout)
+		local clear = {}
+		for i, a in ipairs(frames) do
+			local each = LAYOUTS[layout][i]
+			clear[i] = { counts = not (each.hidden and (each.on or each.gone)), seen = not each.gone }
+			for j = 0, i - 1 do
+				local gap = Gap(a, j == 0 and art or frames[j])
+				clear[i][j] = gap ~= nil and gap >= 0
+			end
+		end
+		return clear
+	end
+	rawset(_G, "GetCameraZoom", function() return zoom end)
+	Matrix.Run({
+		name = "own-stop",
+		fixed = { client = client },
+		dims = {
+			{ "side", { "right", "left" } },
+			{ "layout", { "modern", "chain", "chain cast", "chain gone", "chain other", "stack", "stack gone", "beside", "beside near", "beside hidden", "rows", "over" } },
+		},
+		cell = function(c)
+			zoom = 8
+			local frames, art, sign = Layout(c.layout, c.side)
+			local clear, worst = Clear(frames, art, c.layout), math.huge
+			local home = {}
+			for i, frame in ipairs(frames) do home[i] = frame:GetCenter() end
+			for _ = 1, 300 do worst = Tick(frames, art, clear, worst) end
+			local out = {}
+			for i, frame in ipairs(frames) do out[i] = ("%.0f"):format(-sign * (frame:GetCenter() - home[i])) end
+			local slid = table.concat(out, " ")
+			-- (Zoomed right in and out, the other shoulder, and back here: the same.)
+			for _, step in ipairs({ { 4, sign }, { 15, sign }, { 8, -sign }, { 8, sign } }) do
+				zoom = step[1]
+				cvars.test_cameraOverShoulder = tostring(step[2] * 200 / 120)
+				ns.db.shoulderCamSide = step[2] < 0 and "left" or "right"
+				for _ = 1, 240 do worst = Tick(frames, art, clear, worst) end
+			end
+			for i, frame in ipairs(frames) do out[i] = ("%.0f"):format(-sign * (frame:GetCenter() - home[i])) end
+			zoom = 8
+			return ("%s; nearest %s%s"):format(slid, worst == math.huge and "none" or ("%.0f"):format(worst),
+				table.concat(out, " ") == slid and "" or ("; after zooms and swaps " .. table.concat(out, " ")))
+		end,
+		pins = {
+			{ "layout=modern", "200 200 100 200; nearest 4" },
+			{ "layout=chain", "113 113; nearest 54" },
+			{ "layout=stack", "163 169; nearest 4" },
+			{ "layout=stack gone", "200 200; nearest 77" },
+			{ "layout=chain gone", "163 163; nearest 4" },
+			{ "layout=chain other", "163 163; nearest 4" },
+			{ "layout=chain cast", "113 113; nearest 4" },
+			{ "layout=beside", "153 169 175; nearest 4" },
+			{ "layout=beside near", "153 153; nearest 2" },
+			{ "layout=beside hidden", "153 169; nearest 4" },
+			{ "layout=rows", "153 200 200; nearest 4" },
+			{ "layout=over", "153 200; nearest 4" },
+		},
+	})
+	-- A cast starting while settled: the bar shown on the game's own place, put there again
+	-- by the game (first: it had no place at all before, Forever's first cast). From the
+	-- next look on it's at its own stop, and nothing else moves. (none: not even the
+	-- stand-in place the game gives it on Forever, TOPLEFT of the screen.)
+	Matrix.Run({
+		name = "own-stop-cast",
+		fixed = { client = client },
+		dims = { { "side", { "right", "left" } }, { "layout", { "modern", "beside hidden", "hidden higher", "dropped", "chain",
+			"stack", "stack alone" } }, { "cast", { "none", "first", "later" } } },
+		cell = function(c)
+			local frames, _, sign = Layout(c.layout, c.side)
+			local bar = _G.PlayerCastingBarFrame
+			local x = bar.pts[1][4]
+			local rect = bar.GetRect
+			local each
+			for _, line in ipairs(LAYOUTS[c.layout]) do if line[1] == "PlayerCastingBarFrame" then each = line end end
+			local chained = each.on -- (on another: its place is there all along)
+			if chained then -- (nothing to set up)
+			elseif c.cast == "none" then
+				bar:ClearAllPoints()
+				bar.GetRect = function(f) if f.n == 0 then return nil end return rect(f) end
+			elseif c.cast == "first" then
+				bar:ClearAllPoints()
+				bar:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, 0)
+				bar.GetRect = function(f)
+					if f.pts[1][1] == "TOPLEFT" then return f.pts[1][4], 1080 + f.pts[1][5] - f.height, f.width, f.height end
+					return rect(f)
+				end
+			elseif each.stack then
+				bar.y = bar.y - 29
+			end
+			for _ = 1, 300 do clock = clock + 1 / 60 follow(self, 1 / 60) end
+			local others, was = {}, {}
+			for _, frame in ipairs(frames) do
+				if frame ~= bar then others[#others + 1] = frame was[#others] = frame:GetCenter() end
+			end
+			bar.shown = true
+			if not chained then
+				bar.y = each.castAt or each[3]
+				bar:ClearAllPoints()
+				bar.off = -300
+				bar:SetPoint("CENTER", UIParent, "CENTER", x, -300)
+			end
+			local from, least, most, moved = bar:GetCenter(), math.huge, -math.huge, 0
+			for _ = 1, 120 do
+				clock = clock + 1 / 60
+				follow(self, 1 / 60)
+				local slid = -sign * (bar:GetCenter() - from)
+				least, most = math.min(least, slid), math.max(most, slid)
+				for i, frame in ipairs(others) do moved = math.max(moved, math.abs(frame:GetCenter() - was[i])) end
+			end
+			return ("the bar %s, the others moved %.0f"):format(most - least < 0.5 and ("at %.0f"):format(most)
+				or ("glides %.0f to %.0f"):format(least, most), moved):gsub("%-0,", "0,")
+		end,
+		pins = {
+			{ "layout=modern", "the bar at 200, the others moved 0" },
+			{ "layout=dropped", "the bar at 153, the others moved 0" },
+			{ "layout=hidden higher","the bar at 153, the others moved 0" },
+			{ "layout=beside hidden cast=later","the bar at 153, the others moved 0" },
+			-- (Not a real one: a bar the player moved has its place at once, hidden or not.)
+			{ "layout=beside hidden cast=first", "the bar at 153, the others moved 31" },
+			{ "layout=beside hidden cast=none", "the bar at 153, the others moved 31" },
+			{ "layout=chain", "the bar at 0, the others moved 0" },
+			{ "layout=stack", "the bar at 163, the others moved 0" },
+			{ "layout=stack alone", "the bar at 163, the others moved 0" },
+			{ "layout=stack cast=none", "the bar at 163, the others moved 31" },
+			{ "layout=stack alone cast=none", "the bar at 163, the others moved 31" },
+		},
+	})
+	-- What a full look costs with a frame stopped, the Modern stack and three side by side.
+	for _, layout in ipairs({ "modern", "beside", "stack" }) do
+		local rects, frames = 0, Layout(layout, "right")
+		frames[#frames + 1] = _G.PlayerFrame.PlayerFrameContainer.FrameTexture
+		frames[#frames + 1] = _G.BottomManagedFrameContainer or nil
+		for _, frame in ipairs(frames) do
+			local GetRect = frame.GetRect
+			frame.GetRect = function(...) rects = rects + 1 return GetRect(...) end
+		end
+		local function Looks(n)
+			local from = os.clock()
+			for _ = 1, n do
+				clock = clock + 0.26
+				follow(self, 1 / 60)
+			end
+			return (os.clock() - from) / n * 1000
+		end
+		Looks(300)
+		rects = 0
+		Looks(100)
+		local reads = rects / 100
+		collectgarbage("collect")
+		collectgarbage("stop")
+		local before = collectgarbage("count")
+		Looks(1000)
+		local kb = collectgarbage("count") - before
+		collectgarbage("restart")
+		local ms = math.min(Looks(4000), Looks(4000), Looks(4000))
+		print(("%s own-stop cost: %s, a full look %.4f ms (offline), %.1f places read, garbage %.1f KB in 1000"):format(
+			reads <= 5 and kb < 1 and "PASS" or "FAIL", layout, ms, reads, kb))
+	end
+	ns.db.shoulderCamSide = "right"
+end
 
 -- What the stop costs a full look (they come 4 a second standing still, every frame
 -- as the camera moves): the same looks with it and without, and the calls it makes.
