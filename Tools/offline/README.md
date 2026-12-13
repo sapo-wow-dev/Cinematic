@@ -70,6 +70,9 @@ looks for `lua5.1`. (Don't put a `lua5.1` stand-in on PATH: Windows asks what to
 - `tooltipnowait.lua`: the Tooltips page's No wait for list (Quest objective mobs) with the tooltip's unit
   secret, as in a fight on WoW Forever: by the unit frame's unit, else the mouseover and the target or plate
   that is the same unit; nothing taken from an unreadable UnitIsUnit.
+- `fightbuffs.lua [old]`: a fight's new buffs on WoW Forever (UI/FightBuffs.lua) on a stand-in of the game's
+  AuraContainer: Rejuvenation cast from cat form, procs, refreshes, the ignore list, a container that errors, retail
+  without it, and its in-game test (`/cine debug fightbuffs`) through the kit. `old`: the way before, which must fail.
 - `testkit.lua`: the test kit (Dev/TestKit.lua) through `/cine debug kitcheck` with pretend time, both clients: every
   step passes, context and probe lines (mana secret on Forever), the undo put back at the end, on a stop and at the
   next login after a cut-off run, CineMode kept off and back after. Copy it for a kit test's own offline run.

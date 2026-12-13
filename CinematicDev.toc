@@ -90,6 +90,7 @@ Support\WhisperMessenger.lua
 Frames.lua
 StatusBars.lua
 RuleAxes.lua
+UI\FightBuffs.lua
 UI\QuestStandIn.lua
 UI\CooldownStacks.lua
 UI\CooldownRing.lua
@@ -456,6 +457,7 @@ Dev\RXPGuidesSupportTest.lua
 Dev\GamepadXIVSupportTest.lua
 Dev\SpellActivationOverlaySupportTest.lua
 Dev\ActionBarAurasSupportTest.lua
+Dev\FightBuffsTest.lua
 Dev\HealKitSupportTest.lua
 Dev\ForeverImmersionSupportTest.lua
 Dev\TotalRP3SupportTest.lua

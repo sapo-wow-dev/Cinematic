@@ -7351,6 +7351,7 @@ local function IgnoreLists()
 	end
 	return ignoredIDs, ignoredNames
 end
+ns.BuffIgnoreLists = IgnoreLists
 local LANDING_QUIET = 5 -- seconds after landing with no buff peek
 local landedQuietUntil = 0
 
@@ -7794,6 +7795,7 @@ local function AnyAuraHold(updateInfo, found)
 			end
 			for _, aura in pairs(added) do
 				ns.NoteAuraStacks(aura)
+				if ns.FightBuffLearn and type(aura) == "table" then ns.FightBuffLearn(aura) end
 				Consider(aura)
 			end
 		end
@@ -7914,7 +7916,7 @@ do
 		local updated = info and Has(info.updatedAuraInstanceIDs) or false
 		-- (Auras both added and removed in one change, as one form for another.)
 		local swapped = info and Has(info.addedAuras) and Has(info.removedAuraInstanceIDs) or false
-		ns.CheckNewBuffIcons(fightBuffPeeks, castIcon, updated, swapped)
+		ns.CheckNewBuffIcons(fightBuffPeeks, castIcon, updated, swapped, info and Has(info.addedAuras) or false)
 		-- (/cine debug peeks: all that can be asked about this change, and
 		-- half a second on what the copies drew: ns.BuffProbe.)
 		if ns.auraDebug then
@@ -7978,6 +7980,8 @@ function ns.StartBuffPeek(hold, found, enchant, byPlace, holds)
 		wipe(ns.fightNewBuffs)
 		ns.newBuffUnknown, ns.newBuffEnchant = false, false
 	end
+	-- (Out of fights again: the fight's own, UI/FightBuffs.lua, by picture.)
+	if not byPlace and ns.FightBuffsBack then ns.FightBuffsBack() end
 	if #found == 0 and not enchant and not byPlace then
 		ns.newBuffUnknown = true
 	end
@@ -8295,7 +8299,7 @@ function ns.SettleAddedBuff(fits, oldEnds, total, taken, holdLeft, castIcon)
 		end
 	end)
 end
-function ns.CheckNewBuffIcons(peek, castIcon, updated, swapped)
+function ns.CheckNewBuffIcons(peek, castIcon, updated, swapped, gained)
 	ns.TimedAfter("Frames.lua", 0, function()
 		local addedTail -- (one new buff: how many sit above it, when the timers placed it)
 		local castAdded = false -- (one new buff, taken as your cast's: castIcon)
@@ -8526,6 +8530,12 @@ function ns.CheckNewBuffIcons(peek, castIcon, updated, swapped)
 				end
 				wipe(ns.fightNewBuffs)
 			end
+		end
+		-- (WoW Forever: the game's own display shows them, UI/FightBuffs.lua. The
+		-- rest of this is for a client without it, and for when it fails.)
+		if peek and ns.FightBuffChange
+			and ns.FightBuffChange(totalBefore and total - totalBefore, gained, updated) then
+			return
 		end
 		if not (peek and before) then
 			return
@@ -9070,7 +9080,7 @@ end
 do
 	local faded = ns.newBuffFaded
 	local slots, shownNew, entries = {}, {}, {}
-	local collapse, now = false, 0
+	local collapse, now, fightDisplay = false, 0, false
 	local function Note(parts, ...)
 		for i = 1, select("#", ...) do
 			local part = select(i, ...)
@@ -9113,7 +9123,9 @@ do
 		end
 		-- (A new one whose time is up fades out; the rest are gone at once.)
 		local level = 1
-		if not (unsure or (untilAt and untilAt > now)) then
+		if fightDisplay and type(info) == "table" and info.auraType == "Buff" then
+			level = 0 -- (the game's own display has the new ones: UI/FightBuffs.lua)
+		elseif not (unsure or (untilAt and untilAt > now)) then
 			local fadeTime = ns.db.fadeOutTime or 0
 			level = untilAt and fadeTime > 0 and math.max(0, 1 - (now - untilAt) / fadeTime) or 0
 		end
@@ -9141,6 +9153,7 @@ do
 	end
 	local counter = { count = 0 }
 	function ns.ShowOnlyNewBuffs(only)
+		if ns.FightBuffsShow then ns.FightBuffsShow(only) end
 		if not only then
 			ns.newBuffDebugDone = nil
 			for button in pairs(faded) do
@@ -9152,6 +9165,7 @@ do
 		-- (Close the gaps: every icon fades, and copies of the new ones show in
 		-- the row's first places, ns.MirrorBuffs.)
 		collapse, now = ns.db.buffPeekCollapse, GetTime()
+		fightDisplay = ns.FightBuffsOn ~= nil and ns.FightBuffsOn()
 		wipe(slots)
 		wipe(shownNew)
 		counter.count = 0
@@ -16655,11 +16669,12 @@ function ns.UpdateFrames(cinematic, elapsed)
 		-- in it, just the new one, do. So does one from the last moment
 		-- before it, as a proc from the cast that starts the fight: it comes
 		-- a moment before the game says you're in combat, and the fight's
-		-- own look has counted it as there already.)
+		-- own look has counted it as there already. And a short buff's, up
+		-- till it runs out: UI/FightBuffs.lua has it by now.)
 		if not ns.buffPeekFightSeen then
 			local justBefore = now - (ns.buffPeekStartedAt or -math.huge) < 1 -- (seconds)
 				and ns.db.buffPeekOnlyNew and not ns.db.buffPeekAfterCombat and not ns.newBuffUnknown
-			if not justBefore then
+			if not (justBefore or ns.FightBuffsOn and ns.FightBuffsOn()) then
 				buffPeekUntil = 0
 			end
 			ns.buffPeekFightSeen = true

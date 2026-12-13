@@ -95,6 +95,7 @@ Support\WhisperMessenger.lua
 Frames.lua
 StatusBars.lua
 RuleAxes.lua
+UI\FightBuffs.lua
 UI\QuestStandIn.lua
 UI\CooldownStacks.lua
 UI\CooldownRing.lua
