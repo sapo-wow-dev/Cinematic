@@ -195,6 +195,7 @@ looks for `lua5.1`. (Don't put a `lua5.1` stand-in on PATH: Windows asks what to
   fails till it's in the table.
 - `pagebynamematrix.lua`: a settings page opened by name (a link, favorite, search result) shows that page with the
   window closed, open elsewhere or on its own line; the left list's line still opens its first tab.
+- `skyridetabsmatrix.lua`: each Skyriding Cam tab shows its own slider names and no other tab's (retail).
 - `hublasttab.lua`: the tab last open under each settings icon (db.hubLastTab) kept through a /reload and a loading
   screen, forgotten by a real login, so each icon opens on its own page after a logout. One item's pages (`forget` in
   HUBS: Card Settings, Card Style, Card Sounds, Trigger Settings) are never saved: their icon opens its list page.

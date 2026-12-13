@@ -531,8 +531,10 @@ function ns.CreateSkyrideCamPanel(kit)
 	end
 	-- A control on the tab being made.
 	local function Put(control, kind)
-		stack:Add(control, kind)
+		-- (On its tab first: a slider's name goes on a row made on the frame the slider's on as
+		-- it's added (Options.lua's InlineRow), or every tab's names show at once.)
 		control:SetParent(section.body)
+		stack:Add(control, kind)
 		section.last = control
 		return control
 	end

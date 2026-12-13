@@ -255,6 +255,7 @@ OFFLINE_TESTS = [
     ("a logout forgets the last tab under each icon, retail", "Tools/offline/hublasttab.lua", "retail"),
     ("a settings page opened by name shows that page, the window open elsewhere or not, forever", "Tools/offline/pagebynamematrix.lua", "forever"),
     ("a settings page opened by name shows that page, the window open elsewhere or not, retail", "Tools/offline/pagebynamematrix.lua", "retail"),
+    ("Skyriding Cam: each tab shows only its own slider names, retail", "Tools/offline/skyridetabsmatrix.lua", "retail"),
     ("every Style page links back to its settings (gear), and back again, forever", "Tools/offline/stylebacklinks.lua", "forever"),
     ("every Style page links back to its settings (gear), and back again, retail", "Tools/offline/stylebacklinks.lua", "retail"),
     ("Style left out: Visions General shows no palette", "Tools/offline/stylebacklinks.lua", "forever", "nostyle"),
