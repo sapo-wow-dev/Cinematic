@@ -10,8 +10,9 @@ live in Tools/audits/. From the repo root:
       broke), a declared one that didn't happen FAILs (the fix doesn't work;
       --loose makes that a NOTE). The new run's pins FAIL too. Base: HEAD.
       New: the working tree. Both run the new tree's harness and test.
-  python -I Tools/audit.py card <CARD.md> [--new ...] [--loose]
-      diff for every Test: line of a card, against the card's Base: ref.
+      Several: each test in quotes with its args, "a.lua forever" "a.lua retail".
+  python -I Tools/audit.py card <CARD.md> [CARD.md ...] [--new ...] [--loose]
+      diff for every Test: line of each card, against that card's Base: ref.
   python -I Tools/audit.py oldtests [--base REF] [--new ...] [test.lua ...]
       The OLD version of offline tests run on the NEW code: each FAIL is an
       expectation the change breaks (they need the user's OK). No tests named:
@@ -37,8 +38,14 @@ live in Tools/audits/. From the repo root:
   python -I Tools/audit.py selftest
       The guard's and diff's own checks on made-up input.
 
+diff, card and oldtests run three tests at a time (the user's most), a new one
+waiting while the PC is low on memory: give one command the whole list, never a
+loop of them. Printed in the order given.
+
 Exit 1 on a FAIL (guard: the commit is refused). Needs lupa (run.py).
 """
+import concurrent.futures
+import copy
 import filecmp
 import io
 import glob
@@ -49,10 +56,14 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import threading
+import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "Tools"))
 import runcache  # noqa: E402
+sys.path.insert(0, os.path.join(ROOT, "Tools", "offline"))
+import many  # noqa: E402  (three at a time, and its wait for free memory)
 PY = sys.executable
 MEMORY = os.path.expanduser(r"~\.claude\projects\C--dev-Cinematic\memory")
 HARNESS = ("Tools/offline/run.py", "Tools/offline/wow.lua", "Tools/offline/load.lua", "Tools/offline/matrix.lua",
@@ -81,12 +92,14 @@ def last_tag():
 # --- code trees ---------------------------------------------------------------
 
 _trees = {}
+_trees_lock = threading.RLock()
 
 
-def export(ref):
-    """A folder holding ref's code (its .lua, .toc, .xml and Tools/offline)."""
-    if ref in _trees:
-        return _trees[ref]
+def export(ref, side=""):
+    """A folder holding ref's code (its .lua, .toc, .xml and Tools/offline).
+    side: one of its own, for runs that need other files copied into it."""
+    if (ref, side) in _trees:
+        return _trees[(ref, side)]
     into = tempfile.mkdtemp(prefix="cine-audit-")
     data = subprocess.run(["git", "archive", "--format=tar", ref, "--"] + ARCHIVE_PATHS, cwd=ROOT,
                           capture_output=True).stdout
@@ -94,7 +107,7 @@ def export(ref):
         raise RuntimeError("can't read %s from git" % ref)
     with tarfile.open(fileobj=io.BytesIO(data)) as tar:
         tar.extractall(into)
-    _trees[ref] = into
+    _trees[(ref, side)] = into
     return into
 
 
@@ -111,14 +124,15 @@ def staged():
     return into
 
 
-def tree(which):
+def tree(which, side=""):
     if which in (None, "worktree"):
         return ROOT
-    if which == "staged":
-        return staged()
-    if os.path.isdir(which):
-        return which
-    return export(which)
+    with _trees_lock:
+        if which == "staged":
+            return staged()
+        if os.path.isdir(which):
+            return which
+        return export(which, side)
 
 
 def cleanup():
@@ -287,13 +301,20 @@ def compare(base, new, changes, loose=False, pin_fails=()):
     return lines, fails
 
 
-def diff(test, args, base_ref="HEAD", new="worktree", changes=(), loose=False, pins=True):
+def diff(test, args, base_ref="HEAD", new="worktree", changes=(), loose=False, pins=True, code=None, say=print):
+    # (code: diffs()' answer for (new code, where the harness and test come
+    # from, a function giving the old code); say: where its NOTE lines go.)
     # (The harness and the test from the new tree, or the working tree when
     # the new code is an older commit: the same on both sides.)
-    new_code = tree(new)
-    source = new_code if os.path.exists(os.path.join(new_code, test)) else ROOT
-    new_code = with_harness(new_code, test, source)
-    base_code = with_harness(tree(base_ref), test, source)
+    if code:
+        new_code, source, old_code = code
+    else:
+        new_code = tree(new)
+        source = new_code if os.path.exists(os.path.join(new_code, test)) else ROOT
+        new_code = with_harness(new_code, test, source)
+
+        def old_code():
+            return with_harness(tree(base_ref), test, source)
     # (The old code's cells, kept between runs for a commit (runcache): its
     # code is fixed, and the harness and test copied in are in the key.)
     sha = runcache.commit(base_ref)
@@ -303,7 +324,8 @@ def diff(test, args, base_ref="HEAD", new="worktree", changes=(), loose=False, p
     if kept:
         out_b = kept["output"]
     else:
-        _, out_b = run_lua(base_code, test, args, nopins=True)
+        # (Taken out of git only here: 2.7 s a command its kept cells don't need.)
+        _, out_b = run_lua(old_code(), test, args, nopins=True)
         if cells(out_b):
             runcache.put(k, {"output": out_b})
     _, out_n = run_lua(new_code, test, args)
@@ -314,12 +336,12 @@ def diff(test, args, base_ref="HEAD", new="worktree", changes=(), loose=False, p
         return ["FAIL %s: no CELL lines on the new code\n      %s" % (label, tail)], 1
     if not base:
         tail = "\n      ".join(out_b.strip().splitlines()[-4:])
-        print("NOTE %s: no CELL lines on %s (the test can't run there)\n      %s" % (label, base_ref, tail))
+        say("NOTE %s: no CELL lines on %s (the test can't run there)\n      %s" % (label, base_ref, tail))
     pin_fails = [l.strip() for l in out_n.splitlines() if l.startswith("FAIL ")]
     if not pins and pin_fails:
         # (An old commit as the new side: the pins say what's right today, so
         # a bug fixed later fails them there. Counted, not failed.)
-        print("NOTE %s %s: %d cells don't give today's pins at %s (fixed later, or still open)" % (
+        say("NOTE %s %s: %d cells don't give today's pins at %s (fixed later, or still open)" % (
             test, " ".join(args), len(pin_fails), new))
         pin_fails = []
     for c in changes:
@@ -329,6 +351,49 @@ def diff(test, args, base_ref="HEAD", new="worktree", changes=(), loose=False, p
     summary = "%s %s: %d cells, %d changed since %s, %d FAIL" % ("FAIL" if fails else "PASS", label, len(now),
                                                                   changed, base_ref, fails)
     return lines + [summary], fails
+
+
+def side_by_side(run, items):
+    """run(item) for each, three at a time; the answers in order, as they come."""
+    def one(item):
+        with many.room():
+            return run(item)
+    with concurrent.futures.ThreadPoolExecutor(many.MOST) as pool:
+        for answer in pool.map(one, items):
+            yield answer
+
+
+def diffs(jobs, loose=False):
+    """diff for each job (test, args, base, new, changes, pins), three at a
+    time: (lines, fails) in order, the same as one after another.
+
+    Runs side by side never change a file another reads: each old code and
+    source of harness and tests is a folder of its own, every test in it
+    before its first run; a new code a test isn't in (the working tree's is
+    copied in) is another folder than the one the rest run from untouched."""
+    ready, code = {}, []
+    for test, args, base, new, changes, pins in jobs:
+        new_code = tree(new)
+        source = new_code if os.path.exists(os.path.join(new_code, test)) else ROOT
+        if source != new_code:
+            new_code = with_harness(tree(new, "with the working tree's tests"), test, source)
+        ready.setdefault((base, source), []).append(test)
+        code.append((new_code, source))
+
+    def old_code(base, source):
+        with _trees_lock:
+            folder = tree(base, source)
+            for test in ready.pop((base, source), ()):
+                with_harness(folder, test, source)
+            return folder
+
+    def one(item):
+        (test, args, base, new, changes, pins), (new_code, source) = item
+        notes = []
+        lines, fails = diff(test, args, base, new, copy.deepcopy(list(changes)), loose, pins,
+                            (new_code, source, lambda: old_code(base, source)), notes.append)
+        return notes + lines, fails
+    return side_by_side(one, list(zip(jobs, code)))
 
 
 def all_cards():
@@ -711,22 +776,36 @@ def report(lines):
         print(line)
 
 
-def cmd_card(path, new, loose):
-    card = read_card(path)
-    base = card["base"] or "HEAD"
-    # (A landed fix's card, Base: <fix>^: against its own fix commit, so a
-    # later fix on the same cells isn't read as this one's. --new overrides.)
-    if new is None:
-        new = base[:-1] if base.endswith("^") else "worktree"
-    fails = 0
-    for test, args in card["tests"]:
-        lines, f = diff(test, args, base, new, card["changes"], loose,
-                        pins=new in ("worktree", "staged") or os.path.isdir(new))
-        report(lines)
-        fails += f
-    if not card["tests"]:
-        print("FAIL %s: no Test: line" % path)
-        fails += 1
+def cmd_card(paths, new_for_all, loose):
+    cards = [read_card(path) for path in paths]
+    jobs = []
+    for card in cards:
+        base = card["base"] or "HEAD"
+        # (A landed fix's card, Base: <fix>^: against its own fix commit, so a
+        # later fix on the same cells isn't read as this one's. --new overrides.)
+        new = new_for_all or (base[:-1] if base.endswith("^") else "worktree")
+        for test, args in card["tests"]:
+            jobs.append((test, args, base, new, card["changes"],
+                         new in ("worktree", "staged") or os.path.isdir(new)))
+    answers = diffs(jobs, loose)
+    fails, bad = 0, []
+    for card in cards:
+        mine = 0
+        if len(cards) > 1:
+            print("== %s" % os.path.basename(card["path"]))
+        for _ in card["tests"]:
+            lines, f = next(answers)
+            report(lines)
+            sys.stdout.flush()
+            mine += f
+        if not card["tests"]:
+            print("FAIL %s: no Test: line" % card["path"])
+            mine += 1
+        if mine:
+            bad.append(os.path.basename(card["path"]))
+        fails += mine
+    if len(cards) > 1:
+        print("%d cards, %d tests: %s" % (len(cards), len(jobs), "FAIL in " + ", ".join(bad) if bad else "all passed"))
     return fails
 
 
@@ -735,14 +814,14 @@ def cmd_oldtests(base_ref, new, tests):
         names = git("diff", "--name-only", base_ref, "--", "Tools/offline").stdout.split()
         tests = [t for t in names if is_test(t)]
     new_code = tree(new)
-    copy = tempfile.mkdtemp(prefix="cine-audit-old-")
-    fails = 0
+    folder = tempfile.mkdtemp(prefix="cine-audit-old-")
+    fails, runs = 0, []
     try:
         files = git("ls-files", "--cached", "--others", "--exclude-standard", "--", *ARCHIVE_PATHS).stdout.split("\n")
         for rel in [f for f in files if f]:
             src = os.path.join(new_code, rel)
             if os.path.exists(src):
-                dst = os.path.join(copy, rel)
+                dst = os.path.join(folder, rel)
                 os.makedirs(os.path.dirname(dst), exist_ok=True)
                 shutil.copy(src, dst)
         for test in tests:
@@ -755,23 +834,25 @@ def cmd_oldtests(base_ref, new, tests):
             # a .toc to load) gets none: "forever" there crashed it at load, no
             # FAIL line, read as "every old check holds" (2026-12-11).)
             clients = [["forever"], ["retail"]] if CLIENT_ARG_RE.search(old.stdout) else [[]]
-            for client in (parts[1:] and [parts[1:]] or clients):
-                with open(os.path.join(copy, parts[0]), "w", encoding="utf-8", newline="") as f:
-                    f.write(old.stdout)
-                _, out = run_lua(copy, parts[0], client)
-                bad = [l.strip() for l in out.splitlines() if l.startswith("FAIL ")]
-                # (A run that errored, or said nothing passed, didn't check anything.)
-                if not bad and (TRACEBACK_RE.search(out) or not RAN_RE.search(out)):
-                    first = next((l for l in out.splitlines() if l.strip()), "no output")
-                    bad = ["FAIL did not run: " + first.strip()]
-                fails += len(bad)
-                print("%s %s %s (its %s version on the new code): %s" % (
-                    "FAIL" if bad else "PASS", parts[0], " ".join(client), base_ref,
-                    "%d old expectations broken" % len(bad) if bad else "every old check holds"))
-                for l in bad[:12]:
-                    print("      " + l[:220])
+            # (All written before the first run: none changes while one reads it.)
+            with open(os.path.join(folder, parts[0]), "w", encoding="utf-8", newline="") as f:
+                f.write(old.stdout)
+            runs += [(parts[0], client) for client in (parts[1:] and [parts[1:]] or clients)]
+        outputs = side_by_side(lambda r: run_lua(folder, r[0], r[1])[1], runs)
+        for (name, client), out in zip(runs, outputs):
+            bad = [l.strip() for l in out.splitlines() if l.startswith("FAIL ")]
+            # (A run that errored, or said nothing passed, didn't check anything.)
+            if not bad and (TRACEBACK_RE.search(out) or not RAN_RE.search(out)):
+                first = next((l for l in out.splitlines() if l.strip()), "no output")
+                bad = ["FAIL did not run: " + first.strip()]
+            fails += len(bad)
+            print("%s %s %s (its %s version on the new code): %s" % (
+                "FAIL" if bad else "PASS", name, " ".join(client), base_ref,
+                "%d old expectations broken" % len(bad) if bad else "every old check holds"))
+            for l in bad[:12]:
+                print("      " + l[:220])
     finally:
-        shutil.rmtree(copy, ignore_errors=True)
+        shutil.rmtree(folder, ignore_errors=True)
     return fails
 
 
@@ -810,8 +891,6 @@ def cmd_precommit(staged_dir):
     # (Side by side, as in prerelease: a long check is a long window for
     # another session's commit to land under this one, which commit-msg then
     # refuses.)
-    import concurrent.futures
-    import copy
     base_code = tree("HEAD")
     for test, _ in tests:
         with_harness(base_code, test, staged_dir)
@@ -841,8 +920,6 @@ def cmd_prerelease(ref):
     # (Side by side: about 6 minutes one after another at 59 runs. The old
     # code exported and every test copied in first, so no two runs write a
     # file at once; each run gets its own copy of the card rows it marks.)
-    import concurrent.futures
-    import copy
     base_code = tree(ref)
     for test, _ in tests:
         with_harness(base_code, test, ROOT)
@@ -943,6 +1020,49 @@ def selftest():
                              "| Matrix | Cell | Before | After |\n|---|---|---|---|\n| m | card=up | a | b |\n")
     check("card: Base, Test and rows read", card["base"] == "abc123" and card["tests"] ==
           [("Tools/offline/z.lua", ["forever"])] and len(card["changes"]) == 1 and card["changes"][0]["after"] == "b")
+    # (Side by side: the answers in the order asked for, three at a time at most.)
+    now, most, lock = [0], [0], threading.Lock()
+
+    def slow(i):
+        with lock:
+            now[0] += 1
+            most[0] = max(most[0], now[0])
+        time.sleep(0.02 * (6 - i))
+        with lock:
+            now[0] -= 1
+        return i
+    check("side by side: in order, never more than three", list(side_by_side(slow, range(6))) == list(range(6))
+          and 1 < most[0] <= 3)
+    # (Each old code and source its own folder, its tests in it before the first run.)
+    made, real = [], (tree, with_harness, run_lua, runcache.get, runcache.put)
+    with tempfile.TemporaryDirectory() as top:
+        def fake_tree(which, side=""):
+            path = ROOT if which == "worktree" else os.path.join(top, "%s-%s" % (which, os.path.basename(side) or "x"))
+            if which == "has":  # (a new code the test is in)
+                os.makedirs(os.path.join(path, "Tools/offline"), exist_ok=True)
+                open(os.path.join(path, "Tools/offline/a.lua"), "w").close()
+            return path
+
+        def fake_run(code, test, args, nopins=False):
+            made.append(("run", code, test))
+            return 0, "CELL m | x=1: a\n"
+        globals().update(tree=fake_tree, run_lua=fake_run,
+                         with_harness=lambda code, test, source: made.append(("copy", code, test)) or code)
+        runcache.get, runcache.put = (lambda k: None), (lambda k, v: None)
+        try:
+            answers = list(diffs([("Tools/offline/a.lua", [], "old", "worktree", [], True),
+                                  ("Tools/offline/b.lua", [], "old", "worktree", [], True),
+                                  ("Tools/offline/a.lua", [], "old", "has", [], True)]))
+        finally:
+            globals().update(tree=real[0], with_harness=real[1], run_lua=real[2])
+            runcache.get, runcache.put = real[3], real[4]
+    olds = {}
+    for what, code, test in made:
+        if os.path.basename(code).startswith("old"):
+            olds.setdefault(code, []).append(what)
+    check("side by side: an old code per source, every test in it before its first run",
+          len(olds) == 2 and all("copy" not in w[w.index("run"):] for w in olds.values())
+          and sorted(w.count("copy") for w in olds.values()) == [1, 2] and [f for _, f in answers] == [0, 0, 0])
     print("audit selftest: %s" % ("all passed" if fails == 0 else "%d FAILED" % fails))
     return fails
 
@@ -978,12 +1098,21 @@ def main():
             loose = "--loose" in argv
             argv = [a for a in argv if a != "--loose"]
             changes = [c for p in cards for c in read_card(p)["changes"]]
-            lines, fails = diff(argv[0].replace("\\", "/"), argv[1:], base, new, changes, loose)
-            report(lines)
+            argv = [a.replace("\\", "/") for a in argv]
+            # (Several, or one in quotes with its args; else a test, then its args.)
+            # (An argument can be a .lua too, framesdirty.lua's scenario: only Tools/offline's are tests.)
+            several = " " in argv[0] or any(re.match(r"Tools/offline/\w+\.lua\b", a) for a in argv[1:])
+            tests = [a.split() for a in argv] if several else [argv]
+            fails = 0
+            for lines, f in diffs([(t[0], t[1:], base, new, changes, True) for t in tests], loose):
+                report(lines)
+                sys.stdout.flush()
+                fails += f
             return 1 if fails else 0
         if cmd == "card":
             new = opt(argv, "--new", None)
-            return 1 if cmd_card(argv[0], new, "--loose" in argv) else 0
+            loose = "--loose" in argv
+            return 1 if cmd_card([a for a in argv if a != "--loose"], new, loose) else 0
         if cmd == "oldtests":
             base = opt(argv, "--base", "HEAD")
             new = opt(argv, "--new", "worktree")

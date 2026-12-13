@@ -143,11 +143,12 @@ release review shows both.
 | Command | What |
 |---|---|
 | `audit.py refs <word>...` | who relies on a function, setting, frame, event |
-| `audit.py diff <test> [client] --base REF [--new REF\|staged\|DIR] [--card C]` | a matrix, old code vs new, cell by cell |
-| `audit.py card <card>` | every Test: of a card against its Base: (a landed card, `Base: X^`, against X itself; its pins then only noted, as they say what's right today) |
+| `audit.py diff <test> [client]` (several: `"<test> forever" "<test> retail"`) `--base REF [--new REF\|staged\|DIR] [--card C]` | a matrix, old code vs new, cell by cell |
+| `audit.py card <card> [<card> ...]` | every Test: of a card against its Base: (a landed card, `Base: X^`, against X itself; its pins then only noted, as they say what's right today) |
 | `audit.py oldtests --base REF [tests]` | old tests on the new code |
 | `audit.py since [REF]` | expectations changed since a tag, with their OKs |
 | `audit.py guard <msgfile>` | the commit-msg check (Tools/hooks/commit-msg) |
+| (card, diff, oldtests) | three tests at a time: give one command the whole list, never a loop |
 | `audit.py selftest` | the kit's own checks |
 
 All from the repo root with `python -I`. They export old code with

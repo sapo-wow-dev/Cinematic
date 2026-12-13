@@ -25,6 +25,7 @@ Each run has run.py's 3 GB limit, and a new one waits while the PC has under
 4 GB free (other sessions run checks too), so it can't fill the memory.
 """
 import concurrent.futures
+import contextlib
 import os
 import re
 import subprocess
@@ -72,6 +73,17 @@ def wait_for_room(free=free_memory, keep=None):
             running[0] += 1
 
 
+@contextlib.contextmanager
+def room():
+    """A check runs inside this (Tools/audit.py's too)."""
+    wait_for_room()
+    try:
+        yield
+    finally:
+        with count_lock:
+            running[0] -= 1
+
+
 def stop(process):
     # (Its children too: a check's own runs go on without it otherwise.)
     if os.name == "nt":
@@ -93,21 +105,16 @@ def judge(code, output):
 
 def run(job, limit, show_all):
     label, folder, args, path = job
-    wait_for_room()
-    began = time.time()
-    try:
-        with open(path, "wb") as f:
-            p = subprocess.Popen([sys.executable, "-I", "Tools/offline/run.py"] + args, cwd=folder,
-                                 stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT)
-            try:
-                code = p.wait(timeout=limit)
-            except subprocess.TimeoutExpired:
-                stop(p)
-                p.wait()
-                code = "none: stopped after %d s" % limit
-    finally:
-        with count_lock:
-            running[0] -= 1
+    with room(), open(path, "wb") as f:
+        began = time.time()
+        p = subprocess.Popen([sys.executable, "-I", "Tools/offline/run.py"] + args, cwd=folder,
+                             stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT)
+        try:
+            code = p.wait(timeout=limit)
+        except subprocess.TimeoutExpired:
+            stop(p)
+            p.wait()
+            code = "none: stopped after %d s" % limit
     with open(path, encoding="utf-8", errors="replace") as f:
         output = f.read()
     good, text, bad = judge(code, output)
