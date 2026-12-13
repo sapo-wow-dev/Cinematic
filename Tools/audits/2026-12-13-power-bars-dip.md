@@ -16,7 +16,8 @@ Base: 411510a2
 
 ## States (the matrix)
 Your power under or over the share x a fight starting, one ending, your power crossing the share, the display off.
-Test: Tools/offline/powerbardipmatrix.lua
+Test: Tools/offline/powerbardipmatrix.lua forever
+Test: Tools/offline/powerbardipmatrix.lua retail
 
 ## Meant to change
 | Matrix | Cell | Before | After |

@@ -10551,13 +10551,14 @@ do
 	-- the rest only after the loading screen, 10 s later: queues qe944, qc691.)
 	local JOINING = 2
 	local joinedAt = -JOINING
-	local alone = false -- (in a group of one since you got in it)
 	-- Yours, not one you joined: you lead it, and the game didn't make it (a
 	-- queued dungeon's can have you leading too). Asked as you get in one only.
 	local function Started()
 		return ns.Flag(UnitIsGroupLeader("player")) and not ns.Flag(IsInGroup(_G.LE_PARTY_CATEGORY_INSTANCE or 2))
 	end
 	local groupSize = GetNumGroupMembers and GetNumGroupMembers() or 0
+	-- (In a group of one since you got in it. As a /reload finds it: your invite still out.)
+	local alone = groupSize == 1
 	local rosterRevealWatcher = ns.TimedFrame("Frames.lua")
 	rosterRevealWatcher:RegisterEvent("GROUP_ROSTER_UPDATE")
 	-- (On ns, the size handed in: Dev/PartyFlickerTest.lua times it and gives it sizes.

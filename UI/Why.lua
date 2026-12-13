@@ -170,9 +170,16 @@ local TRIGGER_SETTING = { chat = "chatPeek", whisper = "chatUntilWhisperRead", t
 local TRIGGER_SWITCH = { chat = "handleChat", whisper = "handleChat", typing = "handleChat", aura = "handleBuffs",
 	ping = "handleMinimap", tracking = "minimapKeepOpen", quest = "handleQuests", gamepad = "handleGamepad",
 	roster = "handleGroupReveal", cooldown = "handleCooldowns" }
+-- Whether that switch keeps the event away. (Group changes: its own switch only, as
+-- Frames.lua's GroupSizeNow asks it: with the Party and Raid pages off a Hover Group with
+-- the event still comes up, and this said the page was off. Checkup 2026-12-13.)
+local function TriggerSwitchOff(key, switch)
+	if key == "roster" then return ns.db[switch] == false end
+	return not ns.PageOn(switch)
+end
 local function TriggerSetting(key, row, n)
 	local switch = TRIGGER_SWITCH[key]
-	if switch and not ns.PageOn(switch) then return switch end
+	if switch and TriggerSwitchOff(key, switch) then return switch end
 	if key == "aura" and not ns.db.buffPeek then return "debuffPeek" end
 	if key == "cooldown" and ns.COOLDOWN_MEMBER_BAR and ns.COOLDOWN_MEMBER_BAR[row] == "utility" then
 		return "cooldownUtilityWhileRecharging"
@@ -212,7 +219,7 @@ function ns.WhyTriggerNowForTest(key) return TriggerNow(key, { tick = {} }) end
 local function TriggerWaits(key, n, row)
 	local db, tick = ns.db, n.tick
 	local switch = TRIGGER_SWITCH[key]
-	if switch and not ns.PageOn(switch) then
+	if switch and TriggerSwitchOff(key, switch) then
 		return L["%s: the %s page is off"]:format(TriggerLabel(key), ns.PageLabel(TRIGGER_PAGE[key]))
 	end
 	if key == "chat" then

@@ -15,7 +15,8 @@ Base: 51ac8120
 
 ## States (the matrix)
 The frames following or not x nothing, their look asked for, unticked in this session, a frame of theirs moved by the game.
-Test: Tools/offline/shoulderdrivematrix.lua
+Test: Tools/offline/shoulderdrivematrix.lua forever
+Test: Tools/offline/shoulderdrivematrix.lua retail
 
 ## Meant to change
 | Matrix | Cell | Before | After |
