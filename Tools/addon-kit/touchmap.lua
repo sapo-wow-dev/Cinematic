@@ -60,10 +60,26 @@ local function Write()
 	return summary ~= nil and summary:find("^done") ~= nil
 end
 
+-- Every switch on at once, after the sweep. A hook set on first need (since
+-- 2026-12-03) waits for its page too, and the sweep turns on one setting at a
+-- time: with the Chat page off, as a new install starts, Chat history never
+-- hooked AddMessage, and the list lost that hook. (Its name in parentheses:
+-- the registry links no setting to it.)
+local function EverySwitchOn()
+	local ns, wow = mode.ns, mode.wow
+	if not (ns and ns.db and wow) then return end
+	wow.touchSetting = function() return "(every switch on)" end
+	for key, value in pairs(ns.DEFAULTS) do
+		if type(value) == "boolean" then ns.db[key] = true end
+	end
+	ns.BumpSettings()
+end
+
 -- (The sweep ends with os.exit: the map is written first, and the run's exit
 -- code is the map's, not the sweep's FAIL lines, which touch mode changes.)
 local realExit = os.exit
 os.exit = function() -- luacheck: ignore 122
+	EverySwitchOn()
 	local ok = Write()
 	realExit(ok and 0 or 1)
 end
