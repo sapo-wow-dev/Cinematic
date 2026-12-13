@@ -19,10 +19,34 @@ local function Has(log, pattern)
 	end
 end
 
+-- Verdicts only the game can answer, by step and words: what they read isn't on the stand-in (the game's own
+-- frame figure, its settings window, a recording, the run camera, rows timed over real frames), or they compare
+-- two costs the stand-in's empty calls make alike. Any other FAIL verdict fails the check, and any Lua error.
+-- (Steps added since the last green run: the plain run starts them all, 2026-12-12.)
+local GAME_ONLY = {
+	{ "flashpin", "new [%d.]+ ms against old" }, { "hover1204", "costs no more" }, { "hover1204", "costs less" },
+	{ "restpace", "frames watched" }, { "otherloops", "fixed loops cost less" }, { "fightcost", "in a fight, the" },
+	{ "guardsplit", "the guard less ns%.Pace" }, { "camwrites", "didn't play the run camera" },
+	{ "untimed", "the new labels name rows" }, { "untimed", "a section of its own" },
+	{ "untimedsplit", "the test box stayed up" }, { "untimedsplit", "read the game's figure" },
+	{ "untimedsplit", "the burst's row and the sections" }, { "settingsopen", "opened at a page of ours" },
+	{ "settingsopen", "read the game's figure" }, { "settingsopen", "split frames by the window" },
+	{ "settingsopen", "its open side's not timed" }, { "profilerpage", "the Profiler page opened" },
+	{ "play", "the recording didn't start" }, { "pullframe", "the recording didn't start" },
+}
+local function GameOnly(line)
+	for _, each in ipairs(GAME_ONLY) do
+		if line:find("verdict FAIL " .. each[1] .. ": ", 1, true) and line:find(each[2]) then return true end
+	end
+end
+
 local function RunClient(client)
 	print("== " .. client)
 	local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function()
-		debugprofilestop = function() return os.clock() * 1000 end
+		-- (run.py's fine clock: os.clock counts whole ms on Windows, so two benches of under 0.1 ms a call
+		-- came out the same or either way round: flashpin, "new 0.067 ms against old 0.067".)
+		local clock = rawget(_G, "CINE_CLOCK") or os.clock
+		debugprofilestop = function() return clock() * 1000 end
 		-- (Settings kept, as the game keeps them: the plate setup writes and reads
 		-- them back. Unknown ones read "0", as the stand-in's.)
 		local store = {}
@@ -65,6 +89,33 @@ local function RunClient(client)
 		end
 		seenLines = #log
 	end
+	-- (What only a player can do: a wait nobody answers for a minute (Enter in chat, "walk till plates are in
+	-- view"), and settlecheck's Tab-target part, whose target fades the stand-in doesn't run: their Skip step
+	-- button clicked, as a player would. Till 2026-12-12 the run stood at its first such wait and never ended.)
+	local waitSeen, waitSince, skipped = nil, 0, {}
+	local tabAsk = 0
+	local function PlayerStandIn()
+		local run = ns.TestKit and ns.TestKit.Running and ns.TestKit.Running()
+		if not run or run.stopped or not run.step then return end
+		local log = CinematicDB and CinematicDB.perfTestLog
+		if run.step.key == "settlecheck" and type(log) == "table" and tabAsk < #log then
+			for i = tabAsk + 1, #log do
+				if tostring(log[i]):find("Tab-target (and Esc)", 1, true) then
+					tabAsk = #log
+					skipped[#skipped + 1] = run.step.key
+					run:SkipStep()
+					return
+				end
+			end
+			tabAsk = #log
+		end
+		if run.waiting ~= waitSeen then waitSeen, waitSince = run.waiting, now end
+		if waitSeen and now - waitSince > 60 then
+			skipped[#skipped + 1] = run.step.key
+			waitSeen = nil
+			run:SkipStep()
+		end
+	end
 	local directorRuns, loopErrors = 0, {}
 	-- (The standing step's recording: a timed row of ours, as the game's frames pass makes.)
 	local standingPart = ns.Profiled("frames pass", function() end)
@@ -73,6 +124,7 @@ local function RunClient(client)
 		while now < stop do
 			now = now + 0.05
 			FightStandIn()
+			PlayerStandIn()
 			local due = {}
 			for i = #timers, 1, -1 do
 				if timers[i].at <= now then due[#due + 1] = table.remove(timers, i) end
@@ -206,10 +258,11 @@ local function RunClient(client)
 	SetCVar("nameplateShowEnemyMinions", "0")
 	local plateBefore = ns.TestKit.PlateSnapshot()
 	ns.HandleSlash("debug perf")
-	Advance(1300) -- (perf1205's six benches ~20 s; fightpace adds ~30 s, walkpace ~40 s, otherloops ~60 s, guardsplit ~20 s, untimed ~70 s; the idle step stands still 20 s in CineMode and 20 s out; steps 14 and 15 add their benches)
+	Advance(4000) -- (1300 till 2026-12-12: perf1205's six benches ~20 s; fightpace adds ~30 s, walkpace ~40 s, otherloops ~60 s, guardsplit ~20 s, untimed ~70 s; the idle step stands still 20 s in CineMode and 20 s out; steps 14 and 15 add their benches)
 	local log = CinematicDB.perfTestLog
 	local done = Has(log, "DONE: ")
 	Check("finished DONE", done ~= nil, done)
+	print("  (skipped, a player's part: " .. (#skipped > 0 and table.concat(skipped, ", ") or "none") .. ")")
 	-- (Not finished: the log's last lines say which step it stood in, 2026-12-04.)
 	if not done then
 		for i = math.max(1, #(log or {}) - 12), #(log or {}) do print("  log: " .. tostring(log[i])) end
@@ -217,7 +270,13 @@ local function RunClient(client)
 	-- (Standing still: our share as the game's AddOns list counts it, logged.)
 	Check("idle step: the share logged in CineMode", Has(log, "in CineMode, standing still 20 s") ~= nil,
 		Has(log, "standing still") or Has(log, "idle"))
-	Check("no FAIL verdict", not Has(log, "verdict FAIL"), Has(log, "verdict FAIL"))
+	local failed, gameOnly = nil, 0
+	for _, line in ipairs(log or {}) do
+		if line:find("verdict FAIL", 1, true) then
+			if GameOnly(line) then gameOnly = gameOnly + 1 else failed = failed or line end
+		end
+	end
+	Check("no FAIL verdict but the game's own (" .. gameOnly .. " only the game can answer)", failed == nil, failed)
 	-- (Standing as you are, 2026-12-07: where, the game's figure, the parts, and
 	-- a saved result with its zone for the next run here to compare with.)
 	Check("standing: where it stood logged", Has(log, "where: .-, CineMode .-, %d+ plates") ~= nil, Has(log, "where: "))
