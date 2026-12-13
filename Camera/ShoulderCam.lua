@@ -4171,6 +4171,7 @@ end
 -- (ns.perfOld.shoulderSleep: its frame every frame while resting, as before.)
 drive.SLEEP_LOOK = 1 -- seconds between the frames' looks while it rests on the timer
 drive.asleep, drive.dueAt, drive.padOn = false, 0, false
+drive.timers, drive.early = 0, 0 -- (timers asked and not come yet; how many last ones came before their time)
 function drive.Rouse(why)
 	if not drive.asleep then return end
 	-- (Its last frame now, as the rest frame kept it every frame: a wake's
@@ -5229,7 +5230,14 @@ function UpdateFollow()
 		end
 	end
 end
-ns.ShoulderUpdateFollow = UpdateFollow -- (Profiles/Welcome.lua: Frames follow you written by the layout switch)
+-- The same after a setting of theirs changed (the Follow HUD tab's ticks, the layout
+-- switch's in Profiles.lua): the frames' look on the next frame, as its sliders do. At the
+-- resting driver's next look till 2026-12-13, up to 1 s later, and not in 2 s in run
+-- q8ceb: unticked, the frames stayed over. Cost: a click only.
+function ns.ShoulderUpdateFollow()
+	UpdateFollow()
+	ns.ShoulderFollowWake()
+end
 
 -- Settled: every part as the last awake frame left it would stay with no
 -- frame stepped, so the driver can rest. Anything easing, held, followed by
@@ -5320,6 +5328,7 @@ function drive.Sleep(now)
 	end
 	if wait < 0.01 then wait = 0.01 end
 	drive.dueAt = now + wait
+	drive.timers = drive.timers + 1
 	C_Timer.After(wait, drive.TimerStep)
 	if not drive.hooked then drive.HookZoom() end
 end
@@ -5392,10 +5401,19 @@ end)
 ns.SetOnUpdate(poller, drive.Step)
 -- (The rest timer's look: the rest frame's, as its frame would run it. One
 -- function, made once; a timer from an earlier rest finds dueAt moved on.)
+-- (The last one out, before its time by GetTime: asked again for what's left. Let go,
+-- as an earlier rest's is, nothing would look again till a wake. 2026-12-13: twice in 6 s, run q34a1.)
 function drive.TimerStep()
+	drive.timers = drive.timers - 1
 	if not drive.asleep then return end
 	local now = GetTime()
-	if now < drive.dueAt - 0.0005 then return end
+	if now < drive.dueAt - 0.0005 then
+		if drive.timers <= 0 then
+			drive.early, drive.timers = drive.early + 1, 1
+			C_Timer.After(math.max(drive.dueAt - now, 0.001), drive.TimerStep)
+		end
+		return
+	end
 	drive.timerRun = true
 	ns.Guard(drive.Step, poller, now - (drive.lastAt or now))
 end
@@ -5467,7 +5485,8 @@ function ns.ShoulderDriveState()
 	return { offset = drive.offset, follow = drive.follow, resting = drive.resting,
 		shown = poller:IsShown() or drive.asleep, asleep = drive.asleep, dueAt = drive.dueAt, now = GetTime(),
 		nextLook = followRest.nextLook, steady = followRest.steady, restLooked = drive.restLooked,
-		zoomSame = drive.zoom == (GetCameraZoom and GetCameraZoom() or 8), padOn = drive.padOn }
+		zoomSame = drive.zoom == (GetCameraZoom and GetCameraZoom() or 8), padOn = drive.padOn,
+		timers = drive.timers, early = drive.early }
 end
 -- (A Follow HUD slider moved: the frames' look on the next frame, as a hook's
 -- move does, not at the resting driver's next look. Cost: a drag step only.)
@@ -6435,44 +6454,18 @@ function ns.CreateShoulderCamPanel(kit)
 	top:SetPoint("TOPLEFT", frames, "TOPLEFT", 0, 1)
 	local fstack = kit.Stack(top, "check", true)
 	local function IfFollow() return ns.PageSetting("shoulderCam") and ns.GetDB().shoulderCamFrames end
-	-- The switch, and which of your health and power comes up in fights with
-	-- it (FollowHud.lua: what it changes goes back as it's turned off). Both
-	-- write there, the tab's right-click too (it clicks the box).
+	-- The switch: only the slide. (Its Your health and power menu, which had
+	-- your player frame or the display come up in fights, went before its
+	-- release: those are Standard Frames' rows. The user, 2026-12-13.)
 	local followCheck = fstack:Add(kit.Check(frames, "shoulderCamFrames", L["Frames follow you"],
 		L["The ticked frames slide over to where you are on the screen."],
-		function(value) ns.SetFollowHud(value) end), "check")
+		SaveThen("shoulderCamFrames", ns.ShoulderUpdateFollow)), "check")
 	kit.GreyUnless(followCheck, IfOn)
-	local healthRow = CreateFrame("Frame", nil, frames)
-	healthRow:SetSize(1, 26)
-	fstack:Add(healthRow, "label")
-	local healthLabel = kit.Label(healthRow, "GameFontHighlight", L["Your health and power"])
-	healthLabel:SetPoint("LEFT", healthRow, "LEFT", 42, 0) -- (level with Frames follow the turn's words)
-	local health = kit.Dropdown(healthRow, {
-		noSettingId = true, -- (what the pick writes are other pages' settings)
-		get = function() return ns.FollowHudPicked() end,
-		set = function(value) ns.SetFollowHud(true, value) end,
-	}, {
-		{ value = "player", text = L["Player frame"],
-			tip = L["Your player frame comes up in fights. It stays where it is: the game locks it there."] },
-		{ value = "prd", text = L["Personal Resource Display"],
-			tip = L["Comes up in fights in place of your player frame, and slides with you. Turns the game's on if it's off (after the fight, if you're in one)."] },
-	}, 220)
-	if health then
-		health:SetPoint("LEFT", healthRow, "LEFT", 264, 0) -- (under Up/down's sliders)
-		kit.Tooltip(health, L["Which one comes up in fights while your frames follow you. Turning it off puts your settings back."])
-		kit.GreyUnless(health, IfFollow)
-	end
-	healthRow.Refresh = function()
-		healthRow:SetShown(health ~= nil) -- (a client without the game's dropdowns)
-		healthLabel:SetFontObject(IfFollow() and "GameFontHighlight" or "GameFontDisable")
-	end
-	kit.AddControl(healthRow)
-	ns.shoulderCamPage.followCheck, ns.shoulderCamPage.followHealth = followCheck, health -- (Dev/FollowHudTest.lua)
-	if kit.OnReset then kit.OnReset(content, function() if ns.FollowHudSettle() then ns.SettingsChanged(true) end end) end
+	ns.shoulderCamPage.followCheck = followCheck -- (Dev/FollowHudTest.lua)
 	-- (Under it, indented: it adds to it, with Turn to enemy on the Turning tab. Beside it till
 	-- 2026-11-15, it read as a choice between the two: user.)
 	local turnFollow = kit.Check(frames, "shoulderCamTargetFollow", L["Frames follow the turn"],
-		L["Your cast bar and Personal Resource Display slide along as the camera turns to your target."], SaveThen("shoulderCamTargetFollow", UpdateFollow))
+		L["Your cast bar and Personal Resource Display slide along as the camera turns to your target."], SaveThen("shoulderCamTargetFollow", ns.ShoulderUpdateFollow))
 	fstack:Add(turnFollow, "check", 16)
 	kit.GreyUnless(turnFollow, function()
 		local db = ns.GetDB()
@@ -6548,15 +6541,32 @@ function ns.CreateShoulderCamPanel(kit)
 		if RowShown(key) then
 		local check = fstack:Add(kit.Check(frames, key, labels[key], FRAME_TIP,
 			SaveThen(key, function()
-				UpdateFollow()
+				ns.ShoulderUpdateFollow()
 				kit.Refresh() -- (its height slider greys out or back)
 			end)), "check", 16)
 		kit.GreyUnless(check, IfFollow)
 		-- (Its own height and Left/right, on its row: each value to its slider's right.)
 		-- (±300 since 2026-11-25, ±100 before: the user, Range hint at +100 still sat low.)
 		local function IfRow() return IfFollow() and ns.GetDB()[key] end
-		OwnSlider(check, 0, HEIGHT_KEY[key], UP_X, OWN_TIP, -300, 300, IfRow)
-		OwnSlider(check, 0, ACROSS_KEY[key], ACROSS_X, ACROSS_TIP, -300, 300, IfRow)
+		local up = OwnSlider(check, 0, HEIGHT_KEY[key], UP_X, OWN_TIP, -300, 300, IfRow)
+		local across = OwnSlider(check, 0, ACROSS_KEY[key], ACROSS_X, ACROSS_TIP, -300, 300, IfRow)
+		if key == "shoulderCamFollowPRD" then
+			-- (The game's display off: nothing there to slide, said in the sliders' place.)
+			local off = CreateFrame("Frame", nil, frames)
+			off:SetSize(1, 1)
+			off:SetPoint("LEFT", check, "LEFT", UP_X, 0)
+			local offText = off:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+			offText:SetPoint("LEFT")
+			offText:SetText(L["Off in the game"])
+			off.Refresh = function()
+				local on = ns.PersonalDisplayOn()
+				off:SetShown(not on)
+				up:SetShown(on)
+				across:SetShown(on)
+			end
+			kit.AddControl(off)
+			ns.shoulderCamPage.prdRow = { check = check, up = up, across = across, off = off } -- (the tests)
+		end
 		end
 	end
 

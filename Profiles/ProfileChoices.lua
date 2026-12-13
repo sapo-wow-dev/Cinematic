@@ -86,8 +86,7 @@ ns.SLOT_CHOICES = {
 		-- with an enemy targeted in place of the player frame: the Shoulder Cam
 		-- profile's till 2026-12-13. The display itself was turned on by the
 		-- layout choices no longer offered, so picked without one it left you with
-		-- neither: only named since, while your settings have it. The Follow HUD
-		-- tab's Your health and power is where it's picked now.)
+		-- neither: only named since, while your settings have it.)
 		{ part = "prd", hidden = true, showWhenOn = true, prd = true, label = "Almost always, resources in fights",
 			line = "As little UI as possible; your personal resource display, not your portrait, in fights",
 			modules = { "prd-frames", "follow-enemy", "follow-no-portrait", "pure-minimap",

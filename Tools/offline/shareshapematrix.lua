@@ -4,14 +4,12 @@
 --   python -I Tools/offline/run.py Tools/offline/shareshapematrix.lua [forever|retail] < /dev/null
 --   python -I Tools/audit.py diff Tools/offline/shareshapematrix.lua forever --base <ref>
 -- Where it comes in (a pasted profile string, a backup restored) x what the
--- list holds: the Follow HUD's (its picks and undo list, entry by entry), the
--- Mouseover groups', and a plain list (a Show in list). Each cell: whether the
--- list came in with the profile, and for the Follow HUD, what its Undo then
--- (the Follow HUD turned off; it's on in each, shoulderCamFrames: a list with it
--- off goes back at once, followhud.lua) does (the Mouseover groups switch put back, the account's Enable switch).
+-- list holds: the Mouseover groups', a plain list (a Show in list), and the old
+-- Follow HUD pick's record (its picks and undo list, entry by entry). Each
+-- cell: whether the list came in with the profile.
 -- The rule: a list of our own shape comes in; one that isn't (anything the
--- code would misread or that writes past the profile) is left out, whole,
--- and Undo never writes an account setting.
+-- code would misread) is left out, whole. The Follow HUD's always is: not a
+-- profile's any more since 2026-12-13 (its menu went before its release).
 
 local client = arg and arg[1] or "forever"
 local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
@@ -72,7 +70,6 @@ local function Copy(v)
 	for k, x in pairs(v) do out[k] = Copy(x) end
 	return out
 end
-local function Word(v) return v == true and "on" or v == false and "off" or tostring(v) end
 
 local n = 0
 local Matrix = dofile("Tools/offline/matrix.lua")
@@ -105,29 +102,16 @@ Matrix.Run({
 		if ns.ActiveProfile() ~= name then return "not switched to" end
 		local came = Same(db[key], value)
 		local out = came and "taken" or "left out"
-		if key == "followHud" and came then
-			-- (Undo: puts back what the Follow HUD set, entry by entry.)
-			db.mouseover, db.enabled = true, true
-			local undo = db.followHud.undo
-			local ok = pcall(ns.SetFollowHud, false)
-			local done = undo and db.followHud == nil
-			if not ok then
-				out = out .. " undo=error"
-			else
-				out = out .. (" undo=%s mouseover=%s enabled=%s"):format(done and "ran" or "none", Word(db.mouseover),
-					Word(db.enabled))
-			end
-		end
 		db.enabled, db.debugLog = true, nil
 		return out
 	end,
 	pins = {
-		-- (Ours: comes in; Undo puts the Mouseover groups switch back, Enable untouched.)
+		-- (Ours: comes in.)
 		{ "", "taken" },
-		{ "value=hud-good", "taken undo=ran mouseover=off enabled=on" },
-		{ "value=hud-entry-rowok", "taken undo=ran mouseover=off enabled=on" },
-		{ "value=hud-picksonly", "taken undo=none mouseover=on enabled=on" },
-		-- (Not ours: left out whole.)
+		-- (Not ours, or the old Follow HUD pick's: left out whole.)
+		{ "value=hud-good", "left out" },
+		{ "value=hud-entry-rowok", "left out" },
+		{ "value=hud-picksonly", "left out" },
 		{ "value=hud-picks-string", "left out" },
 		{ "value=hud-undo-string", "left out" },
 		{ "value=hud-entry-number", "left out" },

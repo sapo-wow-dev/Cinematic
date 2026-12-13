@@ -54,7 +54,6 @@ AREAS = {
     ],
     "Profiles": [
         "ProfileModules", "ProfileChoices", "Profiles", "Share", "Backups", "Welcome", "ShowMe", "Layouts",
-        "FollowHud",
     ],
     # (Every file only the dev TOC loads: .pkgmeta can then leave out Dev/ whole.)
     "Dev": [

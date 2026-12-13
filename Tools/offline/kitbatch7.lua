@@ -132,8 +132,8 @@ else
 end
 
 -- followtest started in a fight (run q1ffb quit at once): it waits, then goes on by
--- itself; the tab ticked as a click ticks it (the stand-in's Click did nothing), each
--- pick put on and taken off. (slide and fight need the game's camera.)
+-- itself; the tab ticked as a click ticks it (the stand-in's Click did nothing), the
+-- game's display off and on as the game says so. (slide needs the game's camera.)
 do
 	local inFight, lockdown = true, InCombatLockdown
 	InCombatLockdown = function() return inFight end
@@ -146,6 +146,13 @@ do
 	local layouts = C_EditMode.GetLayouts
 	C_EditMode.GetLayouts = function() return { layouts = {}, activeLayout = 1 } end
 	ns.noRealLayout = true
+	local self, getCVar, setCVar = "1", GetCVar, SetCVar
+	GetCVar = function(name) if name == "nameplateShowSelf" then return self end return getCVar(name) end
+	SetCVar = function(name, value)
+		if name ~= "nameplateShowSelf" then return setCVar(name, value) end
+		self = tostring(value)
+		wow.Fire("CVAR_UPDATE", name, self)
+	end
 	Run("followtest page off")
 	Advance(5)
 	Check("followtest in a fight: waits, nothing judged", Running() and Has(Log("followTest"), "verdict") == nil,
@@ -154,7 +161,8 @@ do
 	Advance(40)
 	done = Has(Log("followTest"), "DONE: ")
 	Check("followtest page, off: DONE, all PASS", done and done:find(" 0 fail, 0 skip", 1, true) ~= nil
-		and Has(Log("followTest"), "verdict PASS off: prd, then off: every setting back") ~= nil,
+		and Has(Log("followTest"), "verdict PASS off: on, then off: every setting as it was") ~= nil
+		and self == "1",
 		Has(Log("followTest"), "verdict FAIL") or Has(Log("followTest"), "SKIP") or done)
 	if Running() then Run("followtest") Advance(1) end
 	InCombatLockdown, wow.Methods.Click, C_EditMode.GetLayouts = lockdown, wasClick, layouts

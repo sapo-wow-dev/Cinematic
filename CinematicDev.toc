@@ -283,7 +283,6 @@ Profiles\Welcome.lua
 Conflicts.lua
 Profiles\ShowMe.lua
 Profiles\Layouts.lua
-Profiles\FollowHud.lua
 Dev\ModuleEditor.lua
 Dev\HeldSettingsPage.lua
 Dev\PlateSwitchesPage.lua

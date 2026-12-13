@@ -280,7 +280,6 @@ Profiles\Welcome.lua
 Conflicts.lua
 Profiles\ShowMe.lua
 Profiles\Layouts.lua
-Profiles\FollowHud.lua
 Camera\CameraScriptsPage.lua
 Camera\CameraManager.lua
 LazyPageDefaults.lua

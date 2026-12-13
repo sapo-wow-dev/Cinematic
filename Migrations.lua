@@ -8026,6 +8026,82 @@ STEPS[#STEPS + 1] = function()
 	ns.db.followHudKeepV1 = true
 end
 
+-- The Follow HUD tab's Your health and power menu, gone before its release
+-- (the user, 2026-12-13): what a pick changed on other pages goes back, where
+-- it's still as the pick left it, and its record (followHud; padStash's hud,
+-- the other input's) goes. The frames keep sliding, and an older dev record's
+-- Edit Mode layout stays. The live settings, saved profiles and their reset
+-- points (by their base, a list whole). Once.
+-- Cost: once ever; a base only for a copy with a record.
+-- (db: the saved settings; Tools/offline/followhud.lua hands in pretend ones.)
+function ns.FollowHudPicksBack(db)
+	local function Copy(value)
+		if type(value) ~= "table" then return value end
+		local out = {}
+		for k, v in pairs(value) do out[k] = Copy(v) end
+		return out
+	end
+	local function Same(a, b) return a == b or ns.SerialValue(a) == ns.SerialValue(b) end
+	-- Find(key): the setting as it is, and what writes it.
+	local function Back(record, Find)
+		local undo = type(record) == "table" and type(record.undo) == "table" and record.undo or {}
+		for i = #undo, 1, -1 do
+			local entry = undo[i]
+			if ns.FollowHudEntryOk(entry) and entry.key ~= "editModeLayout" and not entry.key:find("^shoulderCam") then
+				local value, Write = Find(entry.key)
+				local list = type(value) == "table" and value or {}
+				if entry.row == nil then
+					if Same(value, entry.new) then Write(Copy(entry.old)) end
+				elseif Same(list[entry.row], entry.new) then
+					list = Copy(list)
+					list[entry.row] = Copy(entry.old)
+					Write(list)
+				end
+			end
+		end
+	end
+	local function Settle(store, name)
+		if type(store) ~= "table" then return end
+		local record = store.followHud
+		store.followHud = nil
+		if type(record) == "table" and next(record) ~= nil then
+			local base = {}
+			if name then
+				local ok, its = pcall(ns.RawProfileBase, name)
+				if not ok then return end
+				base = its
+			end
+			Back(record, function(key)
+				local value = store[key]
+				if value == nil then value = base[key] end
+				return value, function(new) store[key] = new end
+			end)
+		end
+		for _, side in pairs(type(store.padStash) == "table" and store.padStash or {}) do
+			if type(side) == "table" and side.hud ~= nil then
+				local hud = side.hud
+				side.hud = nil
+				Back(hud, function(key)
+					local rows = type(side.rows) == "table" and side.rows[key] and side.rows
+					local from = rows or (type(side.keys) == "table" and side.keys) or {}
+					return from[key], function(new) from[key] = new end
+				end)
+			end
+		end
+	end
+	Settle(db)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for name, copy in pairs(type(list) == "table" and list or {}) do
+			Settle(type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy, name)
+		end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.followHudPicksV1 then return end
+	if not ns.newInstall then ns.FollowHudPicksBack(ns.db) end
+	ns.db.followHudPicksV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

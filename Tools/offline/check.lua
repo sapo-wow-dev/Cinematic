@@ -678,10 +678,6 @@ if arg[1] and not update then
 			end
 		end
 	end
-	-- (Or by the Shoulder Cam page's Follow HUD tab.)
-	for _, keys in pairs(ns.FOLLOW_HUD_PICKS) do
-		for _, key in ipairs(keys) do print("used\t" .. key) end
-	end
 	-- The Cameras page's triggers, in the order they always had (the chat
 	-- camera's only where it's loaded).
 	local expected = { "Hearth", "Teleport", "Logout", "AFK", "Sit", "SitButton", "Sleep", "Dance", "Kneel", "Stare",

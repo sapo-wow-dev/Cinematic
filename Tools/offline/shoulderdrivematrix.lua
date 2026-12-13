@@ -21,6 +21,10 @@
 local client = arg and arg[1] or "forever"
 local cvars, reads, formats = {}, 0, 0
 local clock, zoom, target = 1000, 8, nil
+-- (The game's GetTime is in whole milliseconds (every time in run q16a4's DRIVE lines);
+-- its timers run on the finer clock. inMs: the same here. Cut down, not rounded: a guess.)
+local frameTime, inMs = 1 / 60, false
+local earlyBy = 0 -- (a timer this much before its time, seconds)
 local named, loopFrames = {}, {}
 local timers, timerSeq = {}, 0
 local function Install(_, ns)
@@ -35,7 +39,7 @@ local function Install(_, ns)
 			return { Cancel = function() end, IsCancelled = function() return true end }
 		end
 		timerSeq = timerSeq + 1
-		local t = { at = clock + math.max(delay or 0, 0), fn = fn, every = every, times = times, seq = timerSeq }
+		local t = { at = clock + math.max((delay or 0) - earlyBy, 0), fn = fn, every = every, times = times, seq = timerSeq }
 		function t.Cancel(self) self.cancelled = true end
 		function t.IsCancelled(self) return self.cancelled == true end
 		timers[#timers + 1] = t
@@ -61,7 +65,7 @@ local function Install(_, ns)
 	rawset(_G, "CameraZoomOut", function(n) zoom = zoom + (n or 1) end)
 	GetCVar = function(name) reads = reads + 1 return cvars[name] or "0" end
 	SetCVar = function(name, value) cvars[name] = tostring(value) end
-	GetTime = function() return clock end
+	GetTime = function() return inMs and math.floor(clock * 1000) / 1000 or clock end
 	GetCameraZoom = function() return zoom end
 	UnitExists = function(unit)
 		if unit == "target" then return target ~= nil end
@@ -155,7 +159,7 @@ rawset(WorldFrame, "GetWidth", function() return 1920 end)
 rawset(WorldFrame, "GetHeight", function() return 1080 end)
 
 local function Tick()
-	clock = clock + 1 / 60
+	clock = clock + frameTime
 	local due = {}
 	for i = #timers, 1, -1 do
 		local t = timers[i]
@@ -178,7 +182,7 @@ local function Tick()
 	end
 	for _, frame in ipairs(loopFrames) do
 		local run = frame:IsShown() and frame:GetScript("OnUpdate")
-		if run then run(frame, 1 / 60) end
+		if run then run(frame, frameTime) end
 	end
 end
 
@@ -386,6 +390,51 @@ if ns.ShoulderDriveState then
 	db.shoulderCamAllowQuest = false
 	Line("the quest camera", BackIn(function() ns.activeCam = "quest" end, function() ns.activeCam = nil end))
 	ns.AlwaysTickOn, ns.RowOnNow = alwaysTick, rowOn
+	-- Its looks never stop coming while it rests, at uneven frames and GetTime in
+	-- milliseconds, its timers 8 ms before their time (how early isn't known; they do come early, run q34a1; run q8ceb, 2026-12-13: the frames still slid 2 s after Frames
+	-- follow you was turned off; qcba4, 2026-12-11: no look in 4 s). One more than half
+	-- a millisecond early was taken for an old one, and no other was asked: no look till a wake.
+	inMs, earlyBy = true, 0.008
+	Setup(true)
+	local lost, longest, since, dueAt = 0, 0, 0, nil
+	local seed = 7
+	for i = 1, 36000 do
+		seed = (seed * 1103515245 + 12345) % 2147483648
+		frameTime = 0.006 + 0.014 * seed / 2147483648
+		Tick()
+		local state = ns.ShoulderDriveState()
+		if state.dueAt ~= dueAt or not state.asleep then dueAt, since = state.dueAt, 0 else since = since + frameTime end
+		longest = math.max(longest, since)
+		if since > 1.5 then lost, since = lost + 1, 0 ns.ShoulderFollowWake() end
+		-- (Woken every 3 s or so: it's the first rest after a wake that has odd waits.)
+		if i % 230 == 0 then ns.ShoulderFollowWake() end
+	end
+	frameTime, inMs, earlyBy = 1 / 60, false, 0
+	local early = ns.ShoulderDriveState().early
+	print(("%s shoulder-drive looks at rest: %d stalls in about 8 minutes, %.2f s at most with no look (under 0.6), %s timers came early (some)"):format(
+		lost == 0 and longest < 0.6 and (early or 0) > 0 and "PASS" or "FAIL", lost, longest, tostring(early)))
+	-- Frames follow you turned off and on while it rests, as the tab's tick does: they
+	-- set off on the next frame, not at the resting driver's next look.
+	local slow = 0
+	for rest = 0, 60, 5 do
+		Setup(true)
+		for _ = 1, 600 + rest do Tick() end
+		local from = cast.pts[1][4]
+		db.shoulderCamFrames = false
+		ns.ShoulderUpdateFollow()
+		Tick()
+		Tick()
+		if math.abs(cast.pts[1][4]) >= math.abs(from) then slow = slow + 1 end
+		for _ = 1, 120 do Tick() end
+		if math.abs(cast.pts[1][4]) > 0.5 then slow = slow + 1 end
+		db.shoulderCamFrames = true
+		ns.ShoulderUpdateFollow()
+		Tick()
+		Tick()
+		if math.abs(cast.pts[1][4]) < 1 then slow = slow + 1 end
+	end
+	print(("%s shoulder-drive ticked off and on at rest: the frames set off at once (%d of 39 late)"):format(
+		slow == 0 and "PASS" or "FAIL", slow))
 	-- (Off: no loop at all.)
 	db.shoulderCam, db.shoulderCamFrames = false, false
 	ns.ApplyShoulderCam()

@@ -9,8 +9,8 @@
 -- the camera. With the Cinematic layout it's what the layout gives alone: its
 -- own layout, your portrait in fights, the display left as you have it (both
 -- up with your own on), no Frames follow you: the Follow HUD tab turns that
--- on. Text on You never turned on by either. Then the Follow HUD switched on
--- by the player: neither switch turns it off or changes its pick.
+-- on. Text on You never turned on by either. Then Frames follow you ticked
+-- by the player: neither switch turns it off, the rest is as without it.
 -- A fresh load per cell, the two switched on in either order, then the one
 -- switched on last off and on again, then both off. Each cell: the pair on >
 -- the pair again > both off > the Follow HUD and the pair, as "Edit Mode layout, who fights bring up, the
@@ -71,8 +71,7 @@ local TEXT = "off" -- (not the window's to turn on, the user 2026-12-13)
 -- Forever the layout's frames leave the display's fight rows down.)
 local PRD_PAIR = CINE .. (retail and ", both" or ", portrait") .. ", setting 1, follow off, text " .. TEXT
 local PLAIN_PAIR = CINE .. ", portrait, setting 0, follow off, text " .. TEXT
-local HUD_PLAYER = ", portrait, setting %s, follow on, text " .. TEXT
-local HUD_PRD = ", PRD, setting 1, follow on, text " .. TEXT
+local function Follow(pair) return (pair:gsub("follow off", "follow on")) end
 -- (Your own display, with the pair off: both up, your choice, 2026-12-10.)
 local OWN_OFF = "yours, both, setting 1, follow off, text off"
 local PLAIN_OFF = "yours, portrait, setting 0, follow off, text off"
@@ -108,16 +107,16 @@ Matrix.Run({
 		Flip(ns, first)
 		seen[3] = State(ns)
 		-- (The Follow HUD on by the player, then the pair again.)
-		ns.SetFollowHud(true)
+		ns.db.shoulderCamFrames = true
 		Flip(ns, first)
 		Flip(ns, c.last)
 		seen[4] = State(ns)
 		return table.concat(seen, " > ")
 	end,
 	pins = {
-		{ "prd=own", PRD_PAIR .. " > " .. PRD_PAIR .. " > " .. OWN_OFF .. " > " .. CINE .. HUD_PRD },
-		{ "prd=off", PLAIN_PAIR .. " > " .. PLAIN_PAIR .. " > " .. PLAIN_OFF .. " > " .. CINE .. HUD_PLAYER:format("0") },
-		{ "prd=ours", PLAIN_PAIR .. " > " .. PLAIN_PAIR .. " > " .. PLAIN_OFF .. " > " .. CINE .. HUD_PLAYER:format("0") },
+		{ "prd=own", PRD_PAIR .. " > " .. PRD_PAIR .. " > " .. OWN_OFF .. " > " .. Follow(PRD_PAIR) },
+		{ "prd=off", PLAIN_PAIR .. " > " .. PLAIN_PAIR .. " > " .. PLAIN_OFF .. " > " .. Follow(PLAIN_PAIR) },
+		{ "prd=ours", PLAIN_PAIR .. " > " .. PLAIN_PAIR .. " > " .. PLAIN_OFF .. " > " .. Follow(PLAIN_PAIR) },
 	},
 })
 

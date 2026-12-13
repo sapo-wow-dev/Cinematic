@@ -2984,9 +2984,8 @@ ns.TestKit.Define({
 				for _, s in ipairs({ "", "Calm", "Always", "LinkCalm", "LinkAlways" }) do r:Set(key .. s, ns.db[key .. s]) end
 			end
 			KeepLayout(r)
-			-- (A Follow HUD you turned on off for the step: the switches leave it alone, welcomeprdmatrix.lua.)
-			if ns.db.followHud ~= nil then r:Set("followHud", ns.db.followHud) ns.SetFollowHud(false) end
-			ns.db.shoulderCamFrames = false
+			-- (Frames follow you off for the step: the switches leave it alone, welcomeprdmatrix.lua.)
+			r:Set("shoulderCamFrames", false)
 			ns.db.shoulderCamNoticed = true -- (agreed: no question; putBack puts yours back)
 			local layoutWas, shoulderWas = layout and layout.control.on, shoulder.control.on
 			local function Say(when)

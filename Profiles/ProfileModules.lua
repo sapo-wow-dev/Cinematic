@@ -216,10 +216,9 @@ ns.PROFILE_MODULES = {
 		"bar, Cooldown Manager, swing timers and portraits hung on it, so the Shoulder Cam's Frames follow " ..
 		"you slides them as one."),
 
-	-- What the Shoulder Cam page's Follow HUD tab writes (FollowHud.lua), by
-	-- its Your health and power: the personal resource display's are the
-	-- follow-prd-on, follow-fights, follow-enemy, follow-no-portrait and
-	-- follow-keep-up ones; the player frame's, follow-player.
+	-- The personal resource display in your portrait's place: the Shoulder Cam
+	-- profile's till 2026-12-13, for the hidden choices still named from your
+	-- settings (ProfileChoices.lua: shoulder, ownprd, prd, cinelayoutprd).
 	{ key = "follow-prd-on", name = "Follow HUD: personal resource display on",
 		scope = { "CineMode/Edit Mode layout" },
 		tip = "Turns the game's personal resource display on.",
@@ -234,21 +233,6 @@ ns.PROFILE_MODULES = {
 		scope = { "Standard Frames/Personal Resource Display" },
 		tip = "The personal resource display and its power come up with an enemy targeted.",
 		apply = function(set) set("enemyShow", { prd = true, prdpower = true }) end },
-	{ key = "follow-keep-up", name = "Follow HUD: up while recovering",
-		scope = { "Personal Resources/Keep up" },
-		tip = "The personal resource display stays up while your health or power isn't full.",
-		apply = function(set, client) KeepUpPrd(set, true, client) end },
-	{ key = "follow-player", name = "Follow HUD: player frame",
-		scope = { "Standard Frames/Unit frames", "Standard Frames/Personal Resource Display", "Standard Frames/top",
-			"Personal Resources" },
-		tip = "Your player frame comes up in fights and stays up while your health or power isn't full, not the " ..
-			"personal resource display.",
-		apply = function(set, client)
-			set("combatShow", { player = true, prd = false, prdpower = false })
-			set("enemyShow", { prd = false, prdpower = false })
-			KeepUpPlayer(set, true)
-			KeepUpPrd(set, false, client)
-		end },
 	{ key = "follow-no-portrait", name = "Follow HUD: in place of your portrait",
 		scope = { "Standard Frames/Unit frames", "Standard Frames/top", "Personal Resources" },
 		tip = "Your portrait stays down in fights and with an enemy targeted, and the personal resource display, " ..

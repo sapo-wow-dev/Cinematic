@@ -149,7 +149,7 @@ and stop together on a safety stop (`ns.Suspend`), till `/cine resume`.
   Reload, AddonListAll, the wheels.
 - **`Profiles/`:** ProfileChoices (what players pick), ProfileModules (the
   settings behind each pick), Profiles, Share, Backups, Welcome, ShowMe,
-  Layouts, FollowHud.
+  Layouts.
 - **`Dev/`:** everything only the dev copy loads (tests, demos, dev pages).
   None of it ships (`.pkgmeta` leaves out the folder).
 

@@ -218,8 +218,7 @@ local function PrintDebugHelp()
 	print("  /cine debug bubbles - log each chat bubble's place, frame by frame as it changes, and how far it's moved off the top (again to stop, /reload to save)")
 	print("  /cine debug layout - Edit Mode's layouts and where the personal resource display is")
 	print("  /cine debug layoutbase - check our layouts made on each of yours (party frames, places kept), saving nothing")
-	print("  /cine debug followhud [player|prd|off] - the Follow HUD: its pick and the settings it changed, or turn it on with a pick, or off")
-	print("  /cine debug followtest - one run checking the Follow HUD tab: each health pick, the slide next to your player frame, and off (dev copy; again to stop)")
+	print("  /cine debug followtest - one run checking the Follow HUD tab: its tick, the slide next to your player frame, and off (dev copy; again to stop)")
 	print("  /cine debug previewwatch [off] - records how the Style previews move and catches one covering a page's rows, with a screenshot (dev copy)")
 	print("  /cine debug previewmatch [units] [skip|stop] - one run: the cast bar (or with units, the unit frame) previews next to the game's own bars, compared part by part, with screenshots (dev copy; Tools/preview-match/build.py makes the page)")
 	print("  /cine debug petplate - one run: your pet's nameplate read with CineMode on and off, asleep or hidden and why (dev copy)")
@@ -561,8 +560,6 @@ local function HandleSlash(msg)
 	elseif cmd == "debug" and (arg == "solo" or arg:find("^solo%s")) then
 		-- (Dev copy: only one addon with Cinematic, AddonTest.lua.)
 		if ns.SoloAddons then ns.SoloAddons(arg:match("^solo%s*(.-)%s*$")) else ns.Print("/cine debug solo is in the dev copy only.") end
-	elseif cmd == "debug" and (arg == "followhud" or arg:find("^followhud%s")) and ns.FollowHudDebug then
-		ns.FollowHudDebug(arg:match("^followhud%s+(%S+)"))
 	elseif cmd == "debug" and arg == "layoutexport" then
 		-- (For a layout of Cinematic's own: db.debugLayoutExport, read from the saved settings.)
 		local info = C_EditMode and C_EditMode.GetLayouts()

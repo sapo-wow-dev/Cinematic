@@ -113,24 +113,34 @@ if preview then
 	Check(x3 > x2, ("Horizontal offset 40%%: further out than 20%% (%.1f against %.1f)"):format(x3, x2))
 end
 
--- The Follow HUD tab (2026-12-13): off to start with; a click turns it on with the
--- pick your own display says, another off; the health menu picks while it's on.
-local check, health = page.followCheck, page.followHealth
+-- The Follow HUD tab (2026-12-13): off to start with; a click turns it on, another
+-- off (followhud.lua: nothing else changes).
+local check = page.followCheck
 Check(ns.DEFAULTS.shoulderCamFrames == false and ns.db.shoulderCamFrames == false, "Frames follow you off to start with")
-Check(check ~= nil and health ~= nil, "its switch and Your health and power are there")
-if check and health then
+Check(check ~= nil, "its switch is there")
+if check then
 	ns.db.shoulderCam = true
 	check:SetChecked(true)
 	check:GetScript("OnClick")(check)
-	Check(ns.db.shoulderCamFrames == true and ns.FollowHudRoot() == (ns.OwnPrdOn() and "prd" or "player"),
-		"ticked: on, with the pick your own display says (" .. tostring(ns.FollowHudRoot()) .. ")")
-	ns.SetFollowHud(true, "prd")
-	Check(ns.FollowHudRoot() == "prd" and ns.db.combatShow.prd == true and ns.db.combatShow.player == false,
-		"the display picked: it comes up in fights, your player frame doesn't")
+	Check(ns.db.shoulderCamFrames == true, "ticked: on")
 	check:SetChecked(false)
 	check:GetScript("OnClick")(check)
-	Check(ns.db.shoulderCamFrames == false and ns.db.followHud == nil and ns.IsCombatShowOn("player"),
-		"unticked: off, your player frame back in fights")
+	Check(ns.db.shoulderCamFrames == false, "unticked: off")
+end
+
+-- The Personal Resource Display's row: with the game's off, that's said in its sliders' place.
+local prdRow = page.prdRow
+Check(prdRow ~= nil, "the Personal Resource Display's row is there")
+if prdRow then
+	local realOn = ns.PersonalDisplayOn
+	for _, on in ipairs({ true, false, true }) do
+		ns.PersonalDisplayOn = function() return on end
+		prdRow.off:Refresh()
+		Check((prdRow.up:IsShown() and prdRow.across:IsShown() and true or false) == on
+			and (prdRow.off:IsShown() and true or false) == not on,
+			on and "the game's display on: its sliders" or "off: Off in the game, no sliders")
+	end
+	ns.PersonalDisplayOn = realOn
 end
 
 print(failed == 0 and "ALL PASS" or (failed .. " FAILED"))

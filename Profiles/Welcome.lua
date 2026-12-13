@@ -2448,15 +2448,14 @@ do
 	-- layout of ours, yours either way. The Shoulder Cam switch is the camera
 	-- alone since 2026-12-13 (the user): with it or without, the Cinematic
 	-- layout gives the same frames, your portrait up in fights. The personal
-	-- resource display and the frames that slide with you are the Shoulder Cam
-	-- page's Follow HUD tab's (FollowHud.lua), never touched here.
+	-- resource display, and the frames that slide with you (the Shoulder Cam
+	-- page's Follow HUD tab), are never touched here.
 	function HasOwnPrd()
 		local choice = ns.GetChoice and ns.GetChoice("layout", "ownprd")
 		return choice ~= nil and choice.client == ns.CLIENT
 	end
 	-- What both switches on gave till then: the Shoulder Cam layout (Forever), or
-	-- your own with the personal resource display in your portrait's place. Read
-	-- beneath the Follow HUD's pick (ns.PadValuesBegin has it off).
+	-- your own with the personal resource display in your portrait's place.
 	local function OldPair(wasCine, wasShoulder)
 		local db = ns.db
 		if HasLayout() then return db.editModeLayout == SHOULDER_LAYOUT end

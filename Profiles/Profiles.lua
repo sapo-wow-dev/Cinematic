@@ -59,7 +59,6 @@ local PROFILE_TABLES = {
 	"cameraRows", -- (the Cameras page's rows: CameraRows.lua)
 	"lowHealthThemeEdits", "lowHealthMyThemes", -- (Vitals Vision's themes: players' versions of ours, and their own)
 	"lowHealthFromTheme", -- (which of the profile's Vitals settings its theme put on, not the player)
-	"followHud", -- (the Follow HUD's pick on this profile and the settings it changed: FollowHud.lua)
 	"combatTextSpells", -- (Combat Text Style's Spells tab: which spells have a look of their own, CombatTextTexts.lua)
 	"padStash", -- (the other input's values of the settings that differ by input: ns.PadValuesSync)
 	-- (What a switch over several turned off, for turning just those back on: a
@@ -436,9 +435,6 @@ end
 local function ApplyProfileSwitches()
 	local db = ns.db
 	if not db then return end
-	-- (The Follow HUD's pick off for a moment, ns.PadValuesBegin: the display would go off and on
-	-- again in one go, and read as the player's own switch. Its End asks again.)
-	if ns.PadValuesHold() then return end
 	local marks = Marks()
 	if InCombatLockdown() then
 		switchFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
@@ -528,7 +524,6 @@ local optionsMs = 0
 -- oneSetting: one setting switched, not a profile (ns.RestartTimers: no snap
 -- of every frame to hidden, so the ones that stay shown don't blink).
 local function SettingsChanged(oneSetting)
-	ns.FollowHudSettle() -- (Frames follow you off under it: what its pick changed goes back first. FollowHud.lua)
 	ns.letterboxDirty = true
 	if ns.BumpSettings then ns.BumpSettings() end -- (every ns.SettingsGate asks again: Core.lua)
 	-- (Audit 2026-11-25: the style editor's Undo/Redo were the settings left's.)
@@ -580,7 +575,7 @@ local function SettingsChanged(oneSetting)
 	if ns.RefreshOptions then ns.RefreshOptions() end
 	optionsMs = debugprofilestop() - started
 end
-ns.SettingsChanged = SettingsChanged -- (FollowHud.lua: its pick put on, or taken off)
+ns.SettingsChanged = SettingsChanged
 
 -- Keeps the live settings in the active profile (on switching and logout).
 function ns.SaveProfile()
@@ -838,7 +833,6 @@ do
 				live = nil
 				if type(list) == "table" then live = list[row] end
 			end
-			live = ns.FollowHudBelow(k, row, live) -- (your choice is what's under the Follow HUD's pick)
 			if WHOLE_TABLES[k] then
 				-- (The hover groups as the game uses them, nil being the default
 				-- groups (ns.GetHoverGroups): a choice matches only with its own
@@ -970,15 +964,13 @@ end
 -- swapped as the gamepad UI goes on or off (a login, its bar's show or hide: Frames.lua). The first time
 -- in the gamepad UI its copy's made from the mouse's: your portrait up in fights and kept up while you
 -- recover (as without the Shoulder Cam), no personal resource display in fights on one of our layouts,
--- no Frames follow you (nor the Follow HUD's pick, FollowHud.lua: each input has its own). Changes you
--- make in the menu then are the gamepad's; a choice, a module or the
+-- no Frames follow you. Changes you make in the menu then are the gamepad's; a choice, a module or the
 -- welcome window writes the mouse's (ns.PadValuesBegin / End), and when that changes these settings the
 -- gamepad's copy is made again from them.
 -- Cost: a compare per call; a swap (a mode change, ~30 values and three small tables) only when it changes.
 do
 	local PAD_ROWS = { combatShow = { "player", "prd", "prdpower" }, enemyShow = { "player", "prd", "prdpower" } }
-	-- (prdOn since 2026-12-13: the Follow HUD's pick can turn it on for one input. A copy from before has none: left as it is.)
-	local PAD_KEYS = { "shoulderCamFrames", "prdOn" }
+	local PAD_KEYS = { "shoulderCamFrames" }
 	for _, row in ipairs({ "prHealthPlayer", "prPowerPlayer", "prHealthPrd", "prPowerPrd" }) do
 		for _, part in ipairs({ "", "Calm", "Always", "LinkCalm", "LinkAlways" }) do
 			PAD_KEYS[#PAD_KEYS + 1] = row .. part
@@ -997,7 +989,6 @@ do
 			end
 		end
 		for _, key in ipairs(PAD_KEYS) do out.keys[key] = db[key] end
-		out.hud = db.followHud -- (the Follow HUD's record goes with its values)
 		return out
 	end
 	-- Values taken by Take put back live (a row missing: back to its default).
@@ -1011,7 +1002,6 @@ do
 			local value = values.keys and values.keys[key]
 			if value ~= nil then db[key] = value end
 		end
-		db.followHud = values.hud
 	end
 	-- A keep-up row off (all three columns 0: follow-no-portrait's) given the page's start values.
 	local function KeepUpBack(keys, row, values)
@@ -1035,7 +1025,7 @@ do
 			end
 		end
 		-- (Frames follow you slides frames the gamepad UI has elsewhere.)
-		pad.keys.shoulderCamFrames, pad.hud = false, nil
+		pad.keys.shoulderCamFrames = false
 		return pad
 	end
 
@@ -1048,11 +1038,7 @@ do
 		local stash = type(db.padStash) == "table" and db.padStash or {}
 		local now = Take(db)
 		local other = stash[want]
-		if not other and want == "pad" then
-			-- (From what's under the Follow HUD's pick: the gamepad starts without it.)
-			local lifted = ns.FollowHudLift()
-			other = PadFrom(lifted and Take(db) or now, db) -- (all of them written live next)
-		end
+		if not other and want == "pad" then other = PadFrom(now, db) end
 		if other then Put(db, other) end
 		db.padStash = { [have] = now }
 		db.padValuesMode = want
@@ -1069,27 +1055,11 @@ do
 	-- write that errored before its End: dropped, else every later swap waited on it for the
 	-- session. Checkup 2026-12-10, padvaluesdepthmatrix. Cost: a GetTime per call.)
 	local depthAt
-	local lifted -- (the Follow HUD's pick, off from the outer Begin to its End: the writes go beneath it)
-	local asked = false -- (the settings were refreshed meanwhile: once more with it on)
-	local function PutBack()
-		local was = lifted
-		lifted = nil
-		if was then ns.FollowHudPut(was) end
-		return was ~= nil
-	end
 	local function DropStale()
 		if depth > 0 and depthAt ~= GetTime() then
 			depth = 0
-			PutBack()
 			ns.Log("state", "gamepad values: a write before ended in an error; its hold dropped")
 		end
-	end
-	-- Whether the Follow HUD's pick is off for a write now (ApplyProfileSwitches waits for it).
-	function ns.PadValuesHold()
-		if not lifted then return false end
-		DropStale()
-		asked = lifted ~= nil
-		return asked
 	end
 	local function Same(a, b)
 		for list, rows in pairs(PAD_ROWS) do
@@ -1108,7 +1078,6 @@ do
 		depth = depth + 1
 		if depth > 1 or not ns.db then return nil end
 		ns.PadValuesSwap("mouse")
-		lifted, asked = ns.FollowHudLift(), false
 		return Take(ns.db)
 	end
 	function ns.PadValuesEnd(before)
@@ -1118,13 +1087,7 @@ do
 			and not Same(before, Take(ns.db)) then
 			ns.db.padStash.pad = nil
 		end
-		local again = PutBack() and asked
-		asked = false
 		ns.PadValuesSync(true)
-		if again then
-			ns.SaveProfile()
-			SettingsChanged()
-		end
 	end
 
 	-- (Not between a Begin and its End, nor while the welcome window writes over a few calls.)
@@ -1578,21 +1541,13 @@ function ns.KnownProfileSetting(key, value)
 end
 
 -- The lists read entry by entry, from a shared string: each entry as the
--- code reads it, or the whole list refused (it isn't one of ours). The
--- Follow HUD's undo list is written back key by key: only profile settings.
+-- code reads it, or the whole list refused (it isn't one of ours).
 -- Mouseover groups: each a table (ns.PreviewProfile reads group.preset), its
 -- Hover reach and Stays after mouseover numbers (compared every frames pass:
 -- a word there errored each time. Checkup 2026-12-12).
 -- (Audit 2026-11-22: any table was taken.)
 function ns.ProfileTableShaped(key, value)
-	if key == "followHud" then
-		if value.picks ~= nil and type(value.picks) ~= "table" then return false end
-		if value.undo == nil then return true end
-		if type(value.undo) ~= "table" then return false end
-		for _, entry in pairs(value.undo) do
-			if not ns.FollowHudEntryOk(entry) then return false end
-		end
-	elseif key == "hoverGroups" then
+	if key == "hoverGroups" then
 		for _, group in pairs(value) do
 			if type(group) ~= "table" or (group.members ~= nil and type(group.members) ~= "table") then return false end
 			if group.reach ~= nil and type(group.reach) ~= "number" then return false end
@@ -1610,9 +1565,6 @@ function ns.ProfileTableShaped(key, value)
 		-- error at load and at every gamepad UI switch, or wrote it live. 2026-12-10.)
 		for _, side in pairs(value) do
 			if type(side) ~= "table" then return false end
-			if side.hud ~= nil and (type(side.hud) ~= "table" or not ns.ProfileTableShaped("followHud", side.hud)) then
-				return false
-			end
 			if side.rows ~= nil then
 				if type(side.rows) ~= "table" then return false end
 				for _, list in pairs(side.rows) do
@@ -1645,8 +1597,9 @@ function ns.ProfileTableShaped(key, value)
 	end
 	return true
 end
--- One Follow HUD undo entry: a profile setting's key (a row's: a string or
--- number), what was there and what it set.
+-- One entry of the old Follow HUD pick's undo list (ns.FollowHudPicksBack,
+-- Migrations.lua): a profile setting's key (a row's: a string or number),
+-- what was there and what it set.
 function ns.FollowHudEntryOk(entry)
 	if type(entry) ~= "table" or type(entry.key) ~= "string" then return false end
 	if entry.row ~= nil and type(entry.row) ~= "string" and type(entry.row) ~= "number" then return false end

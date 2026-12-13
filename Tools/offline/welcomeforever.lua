@@ -1298,26 +1298,21 @@ if CLIENT ~= "retail" then
 	Check("padvalues: your gamepad change not on the mouse's", db.prHealthPlayer == 1, tostring(db.prHealthPlayer))
 	Mode(true)
 	Check("padvalues: ... and back in the gamepad UI", db.prHealthPlayer == 0.5, tostring(db.prHealthPlayer))
-	-- (The Follow HUD turned on with a mouse, the display its pick: the gamepad UI has neither, the mouse
-	-- keeps both, and a welcome switch flipped in between doesn't undo them, 2026-12-13.)
+	-- (Frames follow you ticked with a mouse: the gamepad UI hasn't it, the mouse keeps it, and a
+	-- welcome switch flipped in between doesn't undo it, 2026-12-13.)
 	Mode(false)
-	local beneath = Now()
-	ns.SetFollowHud(true, "prd")
+	db.shoulderCamFrames = true
 	local hud = Now()
-	Check("padvalues: Follow HUD on: the display in your portrait's place", db.shoulderCamFrames == true
-		and ns.IsCombatShowOn("prd") and not ns.IsCombatShowOn("player") and db.prdOn == true, hud)
 	Mode(true)
-	Check("padvalues: ... in the gamepad UI: your portrait, no display turned on, no Frames follow you",
-		db.shoulderCamFrames == false and ns.IsCombatShowOn("player") and not ns.IsCombatShowOn("prd")
-		and db.prdOn ~= true and db.followHud == nil, Now())
+	Check("padvalues: Frames follow you on with a mouse, in the gamepad UI: your portrait, no Frames follow you",
+		db.shoulderCamFrames == false and ns.IsCombatShowOn("player") and not ns.IsCombatShowOn("prd"), Now())
 	Flip(ns, "shoulder")
 	Flip(ns, "shoulder")
 	Flip(ns, "layout")
 	Flip(ns, "layout")
 	Mode(false)
-	Check("padvalues: ... with a mouse again: as it was", Now() == hud and db.prdOn == true, Now() .. " | " .. hud)
-	ns.SetFollowHud(false)
-	Check("padvalues: ... off: what was beneath", Now() == beneath and db.prdOn ~= true, Now() .. " | " .. beneath)
+	Check("padvalues: ... with a mouse again: as it was", Now() == hud and db.shoulderCamFrames == true, Now() .. " | " .. hud)
+	db.shoulderCamFrames = false
 	Mode(true)
 	-- (Saved with the profile: the mode and the other's copy.)
 	ns.SaveProfile()
