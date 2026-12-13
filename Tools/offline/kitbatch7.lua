@@ -165,6 +165,38 @@ do
 		and self == "1",
 		Has(Log("followTest"), "verdict FAIL") or Has(Log("followTest"), "SKIP") or done)
 	if Running() then Run("followtest") Advance(1) end
+	-- followtest's tab step: the Follow HUD tab right-clicked on and off; good, or the
+	-- frames left where they were after either (both must fail).
+	do
+		local row, debugNow, camerasWas = ns.shoulderCamPage.turnRow, ns.ShoulderFollowDebug, ns.db.cameraModes
+		ns.db.cameraModes = true
+		local usable = true -- (the stand-in always says enabled)
+		rawset(row.check, "SetEnabled", function(_, on) usable = on and true or false end)
+		rawset(row.check, "IsEnabled", function(self) self:Refresh() return usable end) -- (no page in sight to refresh it)
+		rawset(row.why, "IsVisible", function(self) self:Refresh() return self:IsShown() end)
+		for case, says in pairs({ good = false, ["never slides"] = "the frames slid over", ["never goes back"] = "the frames back" }) do
+			local slid = 0
+			ns.ShoulderFollowDebug = function()
+				if ns.db.shoulderCamFrames then slid = case == "never slides" and 0 or -100
+				elseif case ~= "never goes back" then slid = 0 end
+				return {}, slid, 1, slid
+			end
+			Run("followtest tab")
+			Advance(40)
+			local log = Log("followTest")
+			done = Has(log, "DONE: ")
+			Check("followtest tab, " .. case .. (case == "good" and ": no fail" or ": it says so"), done ~= nil
+				and Has(log, "Lua error") == nil and (not says and Has(log, "verdict FAIL") == nil
+				or says and (Has(log, "verdict FAIL") or ""):find(says, 1, true) ~= nil),
+				Has(log, "Lua error") or Has(log, "verdict FAIL") or done or log[#log])
+			if Running() then Run("followtest") Advance(1) end
+		end
+		ns.ShoulderFollowDebug = debugNow
+		rawset(row.check, "SetEnabled", nil)
+		rawset(row.check, "IsEnabled", nil)
+		rawset(row.why, "IsVisible", nil)
+		ns.db.cameraModes = camerasWas
+	end
 	InCombatLockdown, wow.Methods.Click, C_EditMode.GetLayouts = lockdown, wasClick, layouts
 end
 

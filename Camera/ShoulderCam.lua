@@ -6002,7 +6002,7 @@ function ns.CreateShoulderCamPanel(kit)
 	local tabList = {
 		{ L["Shoulder Cam"], L["Where you sit on the screen, and when the camera steps back behind you."] },
 		{ L["Follow HUD"], L["Which frames slide with you while the camera is over your shoulder."],
-			flip = "shoulderCamFrames" }, -- (a right-click: Frames follow you)
+			noSwitch = true, off = function() return not ns.GetDB().shoulderCamFrames end }, -- (its switch: below)
 		{ L["Cameras"], L["Which of Cinematic's cameras keep the Shoulder Cam on while they play."] },
 	}
 	-- (Last: measuring your race, sex and form, ShoulderCalibrate.lua.)
@@ -6022,9 +6022,14 @@ function ns.CreateShoulderCamPanel(kit)
 	local CAMERAS_TAB = FOLLOW_TAB + 1
 	local calibrateTab = #tabList
 	local tabHosts, PickTab, TabsShown, Adopt, _, _, tabFrames = ns.PageTabsBelow(content, switch, tabList, "Shoulder Cam/page", nil, nil, 1)
+	-- (The Follow HUD tab's own switch is whether frames follow you, its
+	-- right-click: no box of its own on it since 2026-12-13, the user: "do we
+	-- need this top setting if the tab manages it?")
+	ns.tabSwitchHooks["shoulderCamFrames"] = function() ns.ShoulderUpdateFollow() end
+	ns.TabContainer(tabFrames[FOLLOW_TAB], tabHosts[FOLLOW_TAB], "shoulderCamFrames", "shoulderCam")
 	-- (For Dev/ShoulderCamTest.lua's shoulderpage: the tabs and the little screen.)
 	ns.shoulderCamPage = { hosts = tabHosts, Pick = PickTab, TURNING_TAB = TURNING_TAB, CALIBRATE_TAB = calibrateTab,
-		HEAD_SWAY_TAB = HEAD_SWAY_TAB }
+		HEAD_SWAY_TAB = HEAD_SWAY_TAB, FOLLOW_TAB = FOLLOW_TAB, followTab = tabFrames[FOLLOW_TAB] }
 	local stack = kit.Stack(switch, "check", true)
 
 	-- Show in first (the user, 2026-12-11: "can we put the show in row at the
@@ -6310,6 +6315,22 @@ function ns.CreateShoulderCamPanel(kit)
 	local softGlide = tstack:Add(kit.Check(turning, "shoulderCamSoftGlide", L["Glide back when you clear your target"],
 		L["Glides back instead of snapping when you clear your target, briefly using soft enemy targeting."]), "check", 16)
 	kit.GreyUnless(softGlide, IfTurn)
+	-- (Follow HUD's frames through this turn: here, with what it needs, not on
+	-- the Follow HUD tab. The user, 2026-12-13. That tab off: why it's greyed,
+	-- said beside it.)
+	local turnFollow = tstack:Add(kit.Check(turning, "shoulderCamTargetFollow", L["Follow HUD moves with the turn"],
+		L["The frames ticked on the Follow HUD tab slide along as the camera turns to your target."],
+		SaveThen("shoulderCamTargetFollow", ns.ShoulderUpdateFollow)), "check", 16)
+	kit.GreyUnless(turnFollow, function() return IfTurn() and ns.GetDB().shoulderCamFrames end)
+	local turnWhy = CreateFrame("Frame", nil, turning)
+	turnWhy:SetSize(1, 1)
+	turnWhy:SetPoint("LEFT", turnFollow.labelText, "RIGHT", 12, 0)
+	local turnWhyText = turnWhy:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+	turnWhyText:SetPoint("LEFT")
+	turnWhyText:SetText(L["Needs the Follow HUD tab on"])
+	turnWhy.Refresh = function() turnWhy:SetShown(not ns.GetDB().shoulderCamFrames) end
+	kit.AddControl(turnWhy)
+	ns.shoulderCamPage.turnRow = { check = turnFollow, why = turnWhy } -- (the tests)
 
 	-- The Head Sway tab (2026-12-11): the reload line, then the
 	-- game's head movement settings in three sections: Sway (what players
@@ -6454,23 +6475,10 @@ function ns.CreateShoulderCamPanel(kit)
 	top:SetPoint("TOPLEFT", frames, "TOPLEFT", 0, 1)
 	local fstack = kit.Stack(top, "check", true)
 	local function IfFollow() return ns.PageSetting("shoulderCam") and ns.GetDB().shoulderCamFrames end
-	-- The switch: only the slide. (Its Your health and power menu, which had
-	-- your player frame or the display come up in fights, went before its
-	-- release: those are Standard Frames' rows. The user, 2026-12-13.)
-	local followCheck = fstack:Add(kit.Check(frames, "shoulderCamFrames", L["Frames follow you"],
-		L["The ticked frames slide over to where you are on the screen."],
-		SaveThen("shoulderCamFrames", ns.ShoulderUpdateFollow)), "check")
-	kit.GreyUnless(followCheck, IfOn)
-	ns.shoulderCamPage.followCheck = followCheck -- (Dev/FollowHudTest.lua)
-	-- (Under it, indented: it adds to it, with Turn to enemy on the Turning tab. Beside it till
-	-- 2026-11-15, it read as a choice between the two: user.)
-	local turnFollow = kit.Check(frames, "shoulderCamTargetFollow", L["Frames follow the turn"],
-		L["Your cast bar and Personal Resource Display slide along as the camera turns to your target."], SaveThen("shoulderCamTargetFollow", ns.ShoulderUpdateFollow))
-	fstack:Add(turnFollow, "check", 16)
-	kit.GreyUnless(turnFollow, function()
-		local db = ns.GetDB()
-		return ns.PageSetting("shoulderCam") and db.shoulderCamTargetTurn and db.shoulderCamFrames
-	end)
+	-- (On or off by the tab's own switch, above: only the slide. Its Your health
+	-- and power menu, which had your player frame or the display come up in
+	-- fights, went before its release: those are Standard Frames' rows. The
+	-- user, 2026-12-13.)
 	local FRAME_TIP = L["Slides with you."]
 	local labels = {
 		shoulderCamFollowCast = L["Cast bar"],
@@ -6485,15 +6493,6 @@ function ns.CreateShoulderCamPanel(kit)
 		shoulderCamFollowLossOfControl = L["Loss of control"],
 		shoulderCamFollowCombatText = L["Floating combat text"],
 	}
-	-- (Greyed till Turn to enemy's on: why, beside it. Mock C, the user 2026-12-11.)
-	local turnWhy = CreateFrame("Frame", nil, frames)
-	turnWhy:SetSize(1, 1)
-	turnWhy:SetPoint("LEFT", turnFollow, "LEFT", 250, 0)
-	local turnWhyText = turnWhy:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-	turnWhyText:SetPoint("LEFT")
-	turnWhyText:SetText(L["Needs Turn to enemy (Turning tab)"])
-	turnWhy.Refresh = function() turnWhy:SetShown(not ns.GetDB().shoulderCamTargetTurn) end
-	kit.AddControl(turnWhy)
 	-- One table (mock C, the user 2026-12-11): Frame | Up/down | Left/right; its
 	-- first row All frames (Height (all) and its Left/right), each frame's own
 	-- on top. (Follow strength went to the Calibrate tab, Lowest point under

@@ -600,7 +600,7 @@ function ns.BuildShoulderCalibrateTab(host, kit)
 	-- (Follow strength: a calibration of where you are on screen, so here, by the
 	-- measuring: on the Follow HUD tab till mock C, the user 2026-12-11. Above Your
 	-- forms, whose rows grow as forms are measured.)
-	stack:Header(host, L["Frames follow you"])
+	stack:Header(host, L["Follow HUD"])
 	local strength = stack:Add(kit.Slider(host, "shoulderCamFramesStrength", L["Follow strength"], 0, 200, 5,
 		"%d%%", 100, function() if ns.ShoulderFollowWake then ns.ShoulderFollowWake() end end), "slider")
 	kit.Tooltip(strength, L["How far the frames slide; adjust it if they land short of you or past you."])

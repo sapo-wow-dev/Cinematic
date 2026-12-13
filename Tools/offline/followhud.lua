@@ -1,7 +1,7 @@
 -- Follow HUD test (dev tool, offline, Lua 5.1 via Tools/offline/run.py):
 --   python -I Tools/offline/run.py Tools/offline/followhud.lua [forever|retail] < /dev/null
--- The Shoulder Cam page's Frames follow you is only the slide since
--- 2026-12-13 (the user): its tick changes no other setting, whatever your
+-- The Shoulder Cam page's Follow HUD tab is only the slide since
+-- 2026-12-13 (the user): its right-click, its only switch, changes no other setting, whatever your
 -- personal resource display and its rows are. And what the tab's old Your
 -- health and power menu changed goes back once (ns.FollowHudPicksBack,
 -- Migrations.lua): live, in saved profiles, reset points and the other
@@ -53,10 +53,10 @@ local function Differs(was)
 	return table.concat(out, " ")
 end
 
--- 1: the tick, a click as a player does, from every start.
+-- 1: the tab right-clicked as a player does, from every start.
 ns.MakeLazyPages("test", { { canvas = ns.settingsCanvases["Shoulder Cam"] } })
-local check = ns.shoulderCamPage.followCheck
-local function Click(on) check:SetChecked(on) check:GetScript("OnClick")(check) end
+local tab = ns.shoulderCamPage.followTab
+local function Click() tab:GetScript("OnClick")(tab, "RightButton") end
 for _, self in ipairs({ "0", "1" }) do
 	for _, rows in ipairs({ "player", "prd", "both", "neither" }) do
 		cvars.nameplateShowSelf = self
@@ -65,11 +65,11 @@ for _, self in ipairs({ "0", "1" }) do
 		db.combatShow.player = rows == "player" or rows == "both"
 		db.combatShow.prd = rows == "prd" or rows == "both"
 		local before = Snapshot()
-		Click(true)
+		Click()
 		local on = db.shoulderCamFrames == true and Differs(before)
-		Click(false)
+		Click()
 		local off = db.shoulderCamFrames == false and Differs(before)
-		Check(("ticked and unticked, the game's display %s, %s up in fights: nothing else changes"):format(self, rows),
+		Check(("turned on and off, the game's display %s, %s up in fights: nothing else changes"):format(self, rows),
 			on == "" and off == "" and cvars.nameplateShowSelf == self, tostring(on) .. "/" .. tostring(off))
 	end
 end

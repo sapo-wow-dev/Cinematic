@@ -47,7 +47,7 @@ for _, key in ipairs({ "shoulderCamSpot", "shoulderCamHeight", "shoulderCamSide"
 	Check(Find(first, key) ~= nil and Find(turning, key) == nil, "first tab: " .. key)
 end
 for _, key in ipairs({ "shoulderCamEscTarget", "shoulderCamTalkIn", "shoulderCamTalkOut", "shoulderCamTalkTime",
-	"shoulderCamTargetBack", "shoulderCamSoftGlide" }) do
+	"shoulderCamTargetBack", "shoulderCamSoftGlide", "shoulderCamTargetFollow" }) do
 	Check(Find(turning, key) ~= nil and Find(first, key) == nil, "Turning tab: " .. key)
 end
 -- (Head Sway third, on Forever since 2026-12-11, on retail since 2026-12-12:
@@ -113,19 +113,41 @@ if preview then
 	Check(x3 > x2, ("Horizontal offset 40%%: further out than 20%% (%.1f against %.1f)"):format(x3, x2))
 end
 
--- The Follow HUD tab (2026-12-13): off to start with; a click turns it on, another
+-- The Follow HUD tab (2026-12-13): off to start with; its right-click turns it on, another
 -- off (followhud.lua: nothing else changes).
-local check = page.followCheck
+local tab, turnRow = page.followTab, page.turnRow
 Check(ns.DEFAULTS.shoulderCamFrames == false and ns.db.shoulderCamFrames == false, "Frames follow you off to start with")
-Check(check ~= nil, "its switch is there")
-if check then
-	ns.db.shoulderCam = true
-	check:SetChecked(true)
-	check:GetScript("OnClick")(check)
-	Check(ns.db.shoulderCamFrames == true, "ticked: on")
-	check:SetChecked(false)
-	check:GetScript("OnClick")(check)
-	Check(ns.db.shoulderCamFrames == false, "unticked: off")
+Check(tab ~= nil and tab.flipKey == "shoulderCamFrames" and Find(page.hosts[follow], "shoulderCamFrames").hiddenSwitch == true,
+	"the tab is its switch, no box shown on it")
+Check(turnRow ~= nil and Find(page.hosts[follow], "shoulderCamTargetFollow") == nil, "the turn's row is on the Turning tab only")
+if tab and turnRow then
+	-- (Enable Cameras over it, off on a fresh install.)
+	local camerasWas = ns.db.cameraModes
+	ns.db.cameraModes = true
+	ns.db.shoulderCam, ns.db.shoulderCamTargetTurn = true, true
+	local woken, update = 0, ns.ShoulderUpdateFollow
+	ns.ShoulderUpdateFollow = function(...) woken = woken + 1 return update(...) end
+	local realSetting = ns.Setting -- (CineMode on: the Shoulder Cam's off outside it)
+	ns.Setting = function(key) if key == "shoulderCam" then return true end return realSetting(key) end
+	-- (The page is out of sight here: its rows refreshed by hand, as its showing does.)
+	local usable -- (the stand-in always says enabled: kept from its SetEnabled)
+	rawset(turnRow.check, "SetEnabled", function(_, on) usable = on and true or false end)
+	local function Look() turnRow.check:Refresh() turnRow.why:Refresh() end
+	for _, on in ipairs({ true, false, true, false }) do
+		tab:GetScript("OnClick")(tab, "RightButton")
+		Check(ns.db.shoulderCamFrames == on and woken == 1, on and "right-clicked: on, the frames moved at once" or "again: off, at once")
+		Look()
+		Check((turnRow.why:IsShown() and true or false) == not on and usable == on,
+			on and "the turn's row usable, no note" or "the turn's row greyed, its note there")
+		woken = 0
+	end
+	ns.db.shoulderCamFrames, ns.db.shoulderCamTargetTurn = true, false
+	Look()
+	Check(usable == false and not turnRow.why:IsShown(), "Turn to enemy off, Follow HUD on: greyed, no note")
+	ns.db.shoulderCamFrames = false
+	ns.Setting, ns.ShoulderUpdateFollow = realSetting, update
+	rawset(turnRow.check, "SetEnabled", nil)
+	ns.db.cameraModes = camerasWas
 end
 
 -- The Personal Resource Display's row: with the game's off, that's said in its sliders' place.

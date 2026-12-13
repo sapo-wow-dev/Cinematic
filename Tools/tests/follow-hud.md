@@ -15,8 +15,10 @@ Code: Camera/ShoulderCam.lua (the tab; drive.side: the slide's stop), Migrations
 | Q6 | What the stop costs? | both | offline: a full look (4 a second standing still, every frame as the camera moves) goes from 0.045 to 0.07 ms, 3 places read, no garbage; nothing with the camera behind you | shoulderfollowmatrix.lua player-stop cost |
 | Q11 | The menu gone: ticking changes no other setting; what a pick had changed goes back once; the display's row says Off in the game with the game's off, nothing over it? | both | offline YES: 8 starts each client, live, saved profiles, reset points, the other input's copy; in game YES: both row states clean in the shots, the tick changed nothing else | followhud.lua, shoulderpage.lua, Menu Lab (0 findings) |
 | Q12 | Unticked while standing still: the frames back on their places? | both | q8ceb: NO, still at -100 / -192.1 2 s later. The tick never woke the resting driver (its next look, up to 1 s on), and in that run no look came at all; qcba4 (4 s) the same. Why none came: the game runs C_Timer more than 0.5 ms early by GetTime at times (twice in 6 s, q34a1), and the driver dropped that timer as an old one and asked no other. Fixed: every tick wakes it, and the last timer out, come early, is asked again. Offline YES; in game YES (0.0, 0.0 2 s after off) | shoulderdrivematrix.lua "ticked off and on", "looks at rest" |
+| Q21 | The tab its own switch (no tick on it): its right-click slides the frames over and back at once, after a rest? The turn's row on the Turning tab: greyed with its note while the tab's off, usable and no note once on, nothing over either? | both | offline YES (shoulderpage, followhud, kitbatch7 tab); in game YES on Forever (q3f24: -100 and back to 0, four shots clean); retail offline only | followtest tab |
 
 ## Plan tree
+- Q21 no: the failed verdict says which half: the slide -> the tab's hook (ns.tabSwitchHooks) not waking the driver; the row -> the note or greying not refreshed while the page shows.
 - Q12 no: the DRIVE lines: next look overdue, timers out 0 = a timer lost; timers out 1+ = the game never ran it; come early above 0 = the guess was right.
 - Q11 no: the log names the setting that changed, or the row's parts shown: the setting -> the tick's callback; the parts -> ns.PersonalDisplayOn's event.
 - Q2 no: the log has every frame's edges, yours by piece of art, and the slide: wrong piece of art -> drive.side.ART; a frame not counted -> Counts.
@@ -31,6 +33,12 @@ Code: Camera/ShoulderCam.lua (the tab; drive.side: the slide's stop), Migrations
 | 4 | 2026-12-13 | followtest slide fight (queue q77ff) | Q2, Q3, Q7: 10 pass, 0 fail, 0 errors (druid 39, Riverglades) | nothing open on forever; retail and another addon's player frame offline only |
 | 6 | 2026-12-13 | followtest page off (queue q8ceb) | Q11: 6 pass, 1 fail, 0 errors (druid 39, Stranglethorn) | Q12, new: the frames still slid after off. The log had no line on the resting driver (now DRIVE lines) |
 | 8 | 2026-12-13 | followtest off (queue q34a1) | Q12: 2 pass, 0 fail, 0 errors (shaman 25, Darnassus): back at 0, 2 timers come early in 6 s at rest | retail offline only |
+| 14 | 2026-12-13 | followtest tab, forever (queue q3f24) | Q21: 4 pass, 0 fail, 0 errors (shaman 25, Darnassus) | nothing open on forever; retail offline only |
+
+## Reevaluation for step tab (2026-12-13)
+- A changed page (the tick gone, the turn's row moved), not a repeat. Step tab alone, hands off, about 20 s, four shots.
+- Not covered: retail (offline only); the turn itself, unchanged.
+
 
 ## Reevaluation before run 8
 - Broke: off, checked before only right after the slide was turned on (q91fb), never after standing still a while.
