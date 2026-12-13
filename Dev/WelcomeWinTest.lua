@@ -151,6 +151,13 @@ local function OpenWindow(r)
 	return w
 end
 local function Row(key) return W() and W().Rows()[key] end
+-- What the pair's layout writes, kept before a click and put back whole (putBack's layoutKept puts Edit
+-- Mode on it): flipping back doesn't bring the Shoulder Cam's layout back to a player whose PRD our
+-- profile turned on (2026-12-13).
+local function KeepLayout(r)
+	for _, key in ipairs({ "editModeLayout", "prdOn", "shoulderCamFrames" }) do r:Set(key, ns.db[key]) end
+	r:Keep("layoutKept", true)
+end
 
 local function Text(fs) return fs and fs.GetText and (fs:GetText() or "") or "" end
 
@@ -752,6 +759,10 @@ ns.TestKit.Define({
 		if (extra.hoverGroupsWas ~= nil or extra.menuRowsWas ~= nil or extra.portraitWas ~= nil or extra.plateLayoutWas ~= nil
 			or extra.framesWas ~= nil) and ns.ActiveProfile() == was then
 			ns.SaveProfile()
+		end
+		if extra.layoutKept and ns.ProfileChosen and ns.ProfileChosen() then
+			ns.ApplyProfileLayout() -- (the layout setting's already back)
+			said[#said + 1] = "your layout " .. tostring(ns.db.editModeLayout)
 		end
 		if ns.SettingsChanged then ns.SettingsChanged() end
 		return #said > 0 and table.concat(said, ", ") or "profile and Load boxes as they were"
@@ -2105,8 +2116,11 @@ ns.TestKit.Define({
 			-- (The switch writes cinelayout or cinelayoutprd: Almost always without
 			-- Ultra responsive nameplates, Smart Style as a new install has it,
 			-- the user 2026-12-09. Cinema's own, picked before, stays.)
+			KeepLayout(r)
 			local CINE = { cinelayout = true, cinelayoutprd = true, pure = true, prd = true }
 			local PRD = { cinelayoutprd = true, prd = true }
+			-- (The twin only for a PRD of your own, the user 2026-12-13.)
+			local ownPrd = ns.OwnPrdOn()
 			-- Smart Style's rows ticked (Default's aside), by id.
 			local function SmartOn()
 				local on = {}
@@ -2139,7 +2153,7 @@ ns.TestKit.Define({
 				r:Sleep(0.6)
 				Say(("after click %d"):format(i))
 				if row.control.on then
-					local prd = ns.db.shoulderCam == true and ns.db.shoulderCamNoticed == true
+					local prd = ns.db.shoulderCam == true and ns.db.shoulderCamNoticed == true and ownPrd
 					local part = Part()
 					r:Verdict(CINE[part] and (PRD[part] == true) == prd, ("on: Cinema's UI Auto Fade (%s, want %s)")
 						:format(part, prd and "cinelayoutprd" or "cinelayout"))
@@ -2921,13 +2935,51 @@ ns.TestKit.Define({
 			Click(r, row.control, "Shoulder Cam off")
 			r:Verdict(ns.db.shoulderCam == false and not row.control.on, "off again: written at once")
 		end },
+		-- (The layout saved in Edit Mode before 2026-12-13 has the centre stack level with the pet bar: made
+		-- again from the code, as its Regenerate does, then one Reload. Already there: no reload. For the
+		-- portrait step after it. It undoes Edit Mode changes to that layout: the user's yes, 2026-12-13.)
+		{ key = "remake", title = "your Cinematic layout made again, its centre stack over the pet bar", run = function(r)
+			if ns.noRealLayout then return r:Skip("offline: no Edit Mode") end
+			if not (C_EditMode and C_EditMode.GetLayouts and ns.LayoutKey) or ns.isRetail then
+				return r:Skip("no Cinematic layout on this client")
+			end
+			r:Require(not InCombatLockdown(), "out of a fight")
+			local function Up()
+				for _, layout in ipairs(C_EditMode.GetLayouts().layouts) do
+					if ns.LayoutKey(layout) == ns.LAYOUT_NAME then
+						for _, system in ipairs(layout.systems or {}) do
+							local a = system.anchorInfo
+							if a and a.relativeTo == "MultiBarBottomLeft" and math.abs((a.offsetX or 0) - 141) < 1 then
+								return a.offsetY, layout.layoutName
+							end
+						end
+						return nil, layout.layoutName
+					end
+				end
+			end
+			local up, name = Up()
+			r:Log(("the saved layout: %s, its centre stack %s over bar 2 (the code's %s)"):format(tostring(name), tostring(up),
+				tostring(ns.LAYOUT_STACK_UP)))
+			if up and math.abs(up - ns.LAYOUT_STACK_UP) < 1 then return r:Verdict(true, "made with the new height already") end
+			r:Keep("layoutRemade", true) -- (an undo record: the kit picks a run up after a reload only with one)
+			if not ns.RegenerateLayout(ns.LAYOUT_NAME) then return r:Abort("the layout couldn't be made again") end
+			up, name = Up()
+			r:Verdict(up and math.abs(up - ns.LAYOUT_STACK_UP) < 1, ("made again as %s: its centre stack %s over bar 2"):format(
+				tostring(name), tostring(up)))
+			if ns.MODULES_RELOAD_POPUP then ns.HidePopup(ns.MODULES_RELOAD_POPUP) end
+			r:WaitFor("Reload, so Edit Mode takes the layout's new places", { check = function() return false end,
+				buttons = { { kind = "reload" } } })
+		end },
 		-- (The user's shot 2026-12-09: Cinematic layout with the Shoulder Cam
 		-- brought the PRD up in fights next to your portrait. The Shoulder Cam's
 		-- layouts now put your portrait down in fights and with an enemy
 		-- targeted (not kept up while recovering); without it, back. Without
 		-- the Cinematic layout, no PRD at all (the user's shot, later that
-		-- day). Read through the frames' own rules, no fight needed.)
-		{ key = "portrait", title = "Cinematic layout + Shoulder Cam: the PRD, not your portrait, in fights", handsOff = true,
+		-- day). Read through the frames' own rules, no fight needed.
+		-- Since 2026-12-13 only with a PRD of your own (ns.OwnPrdOn): without
+		-- one, the Cinematic layout's own and your portrait. The step checks
+		-- whichever this character has; welcomeprdmatrix.lua has every state.)
+		{ key = "portrait", title = "Cinematic layout + Shoulder Cam: your own PRD, else your portrait, in fights", handsOff = true,
 			run = function(r)
 			local w = Window()
 			if not (w and w:IsShown()) then w = OpenWindow(r) if not w then return end end
@@ -2940,6 +2992,7 @@ ns.TestKit.Define({
 			for _, key in ipairs({ "prHealthPlayer", "prPowerPlayer" }) do
 				for _, s in ipairs({ "", "Calm", "Always", "LinkCalm", "LinkAlways" }) do r:Set(key .. s, ns.db[key .. s]) end
 			end
+			KeepLayout(r)
 			ns.db.shoulderCamNoticed = true -- (agreed: no question; putBack puts yours back)
 			local layoutWas, shoulderWas = layout and layout.control.on, shoulder.control.on
 			local function Say(when)
@@ -2964,6 +3017,8 @@ ns.TestKit.Define({
 			end
 			Say("before")
 			if shoulder.control.on then Click(r, shoulder.control, "Shoulder Cam off first") end
+			local ownPrd = ns.OwnPrdOn() -- (after the pair's off: one our profile turned on is off again)
+			r:Log(("the PRD your own: %s (nameplateShowSelf %s)"):format(tostring(ownPrd), tostring(GetCVar("nameplateShowSelf"))))
 			if layout and not layout.control.on then Click(r, layout.control, "Cinematic layout on") end
 			r:Sleep(0.3)
 			Say("layout alone")
@@ -2980,7 +3035,87 @@ ns.TestKit.Define({
 				r:Verdict(ns.db.shoulderCamFrames == false, what .. ": Frames follow you off")
 				Up(what)
 			end
-			if layout then Down("Cinematic layout + Shoulder Cam") else NoPrd("Shoulder Cam (your own layout)") end
+			if not layout then
+				NoPrd("Shoulder Cam (your own layout)")
+			elseif ownPrd then
+				Down("Cinematic layout + Shoulder Cam, your own PRD")
+			else
+				local what = "Cinematic layout + Shoulder Cam, no PRD of yours"
+				Up(what)
+				r:Verdict(ns.db.prdOn ~= true and GetCVar("nameplateShowSelf") ~= "1", what .. ": the PRD not turned on")
+				r:Verdict(ns.db.editModeLayout ~= "Shoulder Cam", what .. ": not the Shoulder Cam's Edit Mode layout ("
+					.. tostring(ns.db.editModeLayout) .. ")")
+				r:Verdict(ns.db.shoulderCamFrames == true, what .. ": Frames follow you on")
+				-- (How it looks: the window closed, the Edit Mode switch settled, where the sliding frames
+				-- sit in Retail Inspired's spots, on the screen and off each other.)
+				w:Hide()
+				r:Sleep(5)
+				-- (The frames slid over with you, or there's nothing to judge: q75bc ran in Ironforge, the
+				-- Shoulder Cam not over there, every frame at its own place.)
+				if not ns.noRealLayout and ns.ShoulderFollowDebug then
+					r:NeedsOn("the Shoulder Cam", function()
+						local _, shift = ns.ShoulderFollowDebug()
+						return math.abs(shift or 0) > 20, "the frames haven't slid over"
+					end)
+					r:Sleep(1)
+				end
+				local boxes = {}
+				for _, name in ipairs({ "PlayerCastingBarFrame", "EssentialCooldownViewer", "UtilityCooldownViewer",
+					"SwingTimerMainHandFrame", "SwingTimerOffHandFrame", "SwingTimerRangedFrame", "MultiBarBottomLeft",
+					"PetActionBar", "StanceBar", "PlayerFrame", "PersonalResourceDisplayFrame" }) do
+					local f = _G[name]
+					local ok, l, b, wide, tall = pcall(function() return f:GetRect() end)
+					if ok and l then
+						local s = f:GetEffectiveScale() / UIParent:GetEffectiveScale()
+						local box = { l * s, b * s, (l + wide) * s, (b + tall) * s }
+						r:Log(("%s: shown %s, %.0f-%.0f across, %.0f-%.0f up"):format(name, tostring(f:IsShown()),
+							box[1], box[3], box[2], box[4]))
+						if f:IsShown() then boxes[#boxes + 1] = { name, box } end
+					else
+						r:Log(name .. ": no place read")
+					end
+				end
+				-- (The sliding frames come down no further than the pet or stance bar's top, run q19e3:
+				-- they came to bar 2's, under it.)
+				local slides = { PlayerCastingBarFrame = true, EssentialCooldownViewer = true, UtilityCooldownViewer = true,
+					SwingTimerMainHandFrame = true, SwingTimerOffHandFrame = true, SwingTimerRangedFrame = true }
+				local small = false
+				for _, bar in ipairs(boxes) do
+					if bar[1] == "PetActionBar" or bar[1] == "StanceBar" then
+						small = true
+						local under = {}
+						for _, f in ipairs(boxes) do
+							if slides[f[1]] and f[2][2] < bar[2][4] - 1 then under[#under + 1] = f[1] end
+						end
+						r:Verdict(#under == 0, ("%s: every sliding frame above %s's top (%.0f)%s"):format(what, bar[1],
+							bar[2][4], #under > 0 and (": not " .. table.concat(under, ", ")) or ""))
+					end
+				end
+				if not small then r:Log("no pet or stance bar shown: nothing to check the sliding frames against") end
+				local wide, tall = UIParent:GetWidth(), UIParent:GetHeight()
+				for i, a in ipairs(boxes) do
+					local p = a[2]
+					r:Verdict(p[1] >= -1 and p[2] >= -1 and p[3] <= wide + 1 and p[4] <= tall + 1, what .. ": " .. a[1]
+						.. " on the screen")
+					for j = i + 1, #boxes do
+						local q = boxes[j][2]
+						if p[1] < q[3] - 1 and q[1] < p[3] - 1 and p[2] < q[4] - 1 and q[2] < p[4] - 1 then
+							r:Log(("over each other: %s and %s"):format(a[1], boxes[j][1]))
+						end
+					end
+				end
+				if ns.ShoulderFollowDebug then
+					local lines, shift, mirror = ns.ShoulderFollowDebug()
+					r:Log(("follower: shift %.1f mirror %.2f, %d followed"):format(shift or 0, mirror or 0, #lines))
+					for _, line in ipairs(lines) do r:Log("  " .. line) end
+				end
+				r:Shot(what .. ": your screen")
+				w = OpenWindow(r)
+				if not w then return end
+				if W().Page() ~= 1 then W().ShowPage(1) end
+				r:Sleep(0.3)
+				layout, shoulder = Row("layout"), Row("shoulder")
+			end
 			if layout then
 				Click(r, layout.control, "Cinematic layout off")
 				r:Sleep(0.3)
@@ -3012,6 +3147,7 @@ ns.TestKit.Define({
 			-- step never ended; shoulderfollowmatrix's prd-cast-gate covers it there.)
 			if ns.noRealLayout then return r:Skip("offline: no spell to cast") end
 			if not ns.isRetail then return r:Skip("retail only: the cast bar placed late is retail's") end
+			if not ns.OwnPrdOn() then return r:Skip("no PRD of your own: the pair leaves it off") end
 			local w = Window()
 			if not (w and w:IsShown()) then w = OpenWindow(r) if not w then return end end
 			if W().Page() ~= 1 then W().ShowPage(1) end

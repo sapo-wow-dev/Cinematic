@@ -926,6 +926,13 @@ drive.tilt.BARS = { "MainActionBar", "MainMenuBar", "MultiBarBottomLeft", "Multi
 drive.tilt.BAR_ROWS = { "mainbar", "bottomleft", "bottomright" }
 drive.tilt.NOT_BARS = { BT4BarVehicle = true, VehicleLeaveButtonHolder = true }
 drive.tilt.NO_BARS = {}
+-- The pet and stance bars too, and an addon's for them (the user, 2026-12-13):
+-- on top of bar 2, they were under the swing timers when the Cinematic
+-- layout's frames came down to bar 2's top (run q19e3). Players move these
+-- two aside more than the rest, so one counts only where it reaches into the
+-- screen's middle half, where the followed frames are (Central).
+drive.tilt.SMALL_BARS = { "PetActionBar", "StanceBar" }
+drive.tilt.SMALL_ROWS = { "pet", "stance" }
 -- A number a frame gives, plain, or nil (secret, restricted, none).
 function drive.tilt.Plain(value)
 	if type(value) ~= "number" or (issecretvalue and issecretvalue(value)) then return nil end
@@ -940,12 +947,27 @@ function drive.tilt.Edge(frame, top)
 	scale = okScale and drive.tilt.Plain(scale)
 	return scale and edge * scale / UIParent:GetEffectiveScale() or nil
 end
--- top, or the bar's top if it's higher, shown, its bottom under middle.
-function drive.tilt.BarTop(name, top, middle)
+-- Whether a frame reaches into the screen's middle half (unreadable: yes).
+function drive.tilt.Central(frame)
+	local Plain, width = drive.tilt.Plain, UIParent:GetWidth()
+	local okL, left = pcall(frame.GetLeft, frame)
+	local okR, right = pcall(frame.GetRight, frame)
+	local okScale, scale = pcall(frame.GetEffectiveScale, frame)
+	left, right, scale = okL and Plain(left), okR and Plain(right), okScale and Plain(scale)
+	if not (left and right and scale) then return true end
+	scale = scale / UIParent:GetEffectiveScale()
+	return left * scale < width * 0.75 and right * scale > width * 0.25
+end
+-- top, or the bar's top if it's higher, shown, its bottom under middle
+-- (central: and in the screen's middle half).
+function drive.tilt.BarTop(name, top, middle, central)
 	local tilt, bar = drive.tilt, _G[name]
 	if type(bar) == "table" and bar.GetTop and ns.Flag(bar:IsVisible()) then
 		local barTop, barBottom = tilt.Edge(bar, true), tilt.Edge(bar, false)
-		if barTop and barBottom and barBottom < middle and (not top or barTop > top) then return barTop end
+		if barTop and barBottom and barBottom < middle and (not top or barTop > top)
+			and (not central or drive.tilt.Central(bar)) then
+			return barTop
+		end
 	end
 	return top
 end
@@ -956,12 +978,16 @@ function drive.tilt.BarsTop()
 	local tilt, top = drive.tilt, nil
 	local middle = UIParent:GetHeight() / 2
 	for _, name in ipairs(tilt.BARS) do top = tilt.BarTop(name, top, middle) end
+	for _, name in ipairs(tilt.SMALL_BARS) do top = tilt.BarTop(name, top, middle, true) end
 	local standIns = ns.rowStandIns
 	if standIns then
 		for _, row in ipairs(tilt.BAR_ROWS) do
 			for _, name in ipairs(standIns[row] or tilt.NO_BARS) do
 				if not tilt.NOT_BARS[name] then top = tilt.BarTop(name, top, middle) end
 			end
+		end
+		for _, row in ipairs(tilt.SMALL_ROWS) do
+			for _, name in ipairs(standIns[row] or tilt.NO_BARS) do top = tilt.BarTop(name, top, middle, true) end
 		end
 	end
 	return top or 0

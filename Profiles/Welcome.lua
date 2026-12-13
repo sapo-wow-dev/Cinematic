@@ -2455,6 +2455,11 @@ do
 	-- (Retail, no layout of ours: Cinematic with the Shoulder Cam is retail's
 	-- Shoulder Cam profile's: your own layout, the personal resource display
 	-- on and up in fights (its ownprd choice, retail's). Off: your own.)
+	-- (The personal resource display only for a player who has it on already,
+	-- both clients (the user 2026-12-13: "a lot of people are getting confused
+	-- by the shoulder cam layout if they don't use PRD"): ns.OwnPrdOn, asked as
+	-- a switch flips. Without it the pair is the Cinematic layout alone's,
+	-- Retail Inspired and your portrait, Frames follow you and Text on You on.)
 	function HasOwnPrd()
 		local choice = ns.GetChoice and ns.GetChoice("layout", "ownprd")
 		return choice ~= nil and choice.client == ns.CLIENT
@@ -2487,16 +2492,17 @@ do
 	-- Switched off: Between fights (the default), only while it's still as picked (your own changes stay).
 	-- now: FramesCine() before this click's writes (the portrait's rows are in the frames slot too).
 	-- Cost: once per flip, one choice's writes (a few hundred) and the refresh ApplyPart runs.
-	local function ApplyFrames(cine, shoulder, wasCine, now)
+	-- prd: the personal resource display's twin (ApplyLayout's).
+	local function ApplyFrames(cine, prd, wasCine, now)
 		if cine then
 			-- (Cinema's own or the switch's twin, whichever's on: kept.)
-			if (now == nil and wasCine) or (now ~= nil and (FRAMES_PRD[now] == true) == (shoulder and true or false)) then return end
+			if (now == nil and wasCine) or (now ~= nil and (FRAMES_PRD[now] == true) == (prd and true or false)) then return end
 			-- (The twin in its own family: Cinema's own (pure, prd) keep Ultra
 			-- responsive nameplates' rows, checkup 2026-12-09; the switch's otherwise.)
 			if now == "pure" or now == "prd" then
-				ns.ApplyPart("frames", shoulder and "prd" or "pure", OWN)
+				ns.ApplyPart("frames", prd and "prd" or "pure", OWN)
 			else
-				ns.ApplyPart("frames", shoulder and "cinelayoutprd" or "cinelayout", OWN)
+				ns.ApplyPart("frames", prd and "cinelayoutprd" or "cinelayout", OWN)
 			end
 		elseif wasCine and now then
 			-- (Between fights keeps your portrait up, Shoulder Cam or not: no
@@ -2570,10 +2576,13 @@ do
 		local padBefore = ns.PadValuesBegin and ns.PadValuesBegin() -- (the ApplyPart calls below nest in it)
 		local now = FramesCine()
 		-- (An Edit Mode layout of ours only where there's one: retail's is yours.
-		-- The personal resource display only with Cinematic and the Shoulder Cam.)
+		-- The personal resource display only with Cinematic and the Shoulder Cam,
+		-- and only yours: asked before the writes below, which can turn it on.
+		-- wasPrd: the pair as it was had it (prdOn, its layout's or ownprd's).)
 		local layoutCine = rows and cine
-		local prd, wasPrd = cine and shoulder, wasCine and wasShoulder
-		local part = layoutCine and (shoulder and "shoulder" or "retail") or (prd and "ownprd" or "own")
+		local prd = cine and shoulder and ns.OwnPrdOn()
+		local wasPrd = wasCine and wasShoulder and ns.db.prdOn == true
+		local part = layoutCine and (prd and "shoulder" or "retail") or (prd and "ownprd" or "own")
 		ns.ApplyPart("layout", part, OWN)
 		if prd then
 			PortraitInFights(false)
@@ -2581,7 +2590,7 @@ do
 			PortraitInFights(true)
 		end
 		-- (After the portrait's writes: Cinema's own player rows win while it's on.)
-		ApplyFrames(cine, shoulder, wasCine, now)
+		ApplyFrames(cine, prd, wasCine, now)
 		-- (Frames follow you, the Shoulder Cam's frames sliding with you, only
 		-- with the Cinematic layout: the user 2026-12-09, "we should also only
 		-- use the shoulder cam anchor feature when cinematic layout is on".
@@ -3613,6 +3622,11 @@ do
 					local row = Row(card, def, indent)
 					function row.Tip()
 						local words = L[def.tip] .. ((def.ask and not Agreed()) and (" " .. L[def.ask]) or "")
+						-- (What the pair does with the display: yours only, ApplyLayout.)
+						if def.key == "shoulder" and LayoutRow() and GetCVar("nameplateShowSelf") ~= nil then
+							words = words .. " " .. L["With the Cinematic layout, your UI is built around the Personal "
+								.. "Resource Display if you already have it on."]
+						end
 						if def.key == "layout" and PadLayoutLine() then
 							words = words .. " " .. L["In the gamepad UI the Edit Mode layout is the one picked on the "
 								.. "Gamepad Frames page; this layout comes back with mouse and keyboard."]

@@ -305,6 +305,10 @@ ns.RecheckEndCaps = RecheckEndCaps -- (Dev/WelcomeWinTest.lua's gryphons step)
 local UNIT_FRAME = Enum.EditModeSystem and Enum.EditModeSystem.UnitFrame or 3
 local PARTY = Enum.EditModeUnitFrameSystemIndices and Enum.EditModeUnitFrameSystemIndices.Party or 4
 local RAID_STYLE_PARTY = Enum.EditModeUnitFrameSetting and Enum.EditModeUnitFrameSetting.UseRaidStylePartyFrames or 4
+-- The centre stack's height over bar 2: over the pet and stance bars, which sit 4 up on it, 30 tall
+-- (measured on Forever, run q75bc). 6 till 2026-12-13, level with the pet bar: the Shoulder Cam's Frames
+-- follow you slides the stack 124 left, over its last buttons. (ShowMe.lua's outlines read it.)
+ns.LAYOUT_STACK_UP = 40
 local DESIGN = {
 	-- (Bar 3's two rows beside bars 1 and 2: its bottom row on bar 1's, and bar 2
 	-- level with its top row, so the gap between 1 and 2 is its own rows' gap.)
@@ -337,7 +341,7 @@ local DESIGN = {
 	-- with the system's number) the personal resource display, the cast bar
 	-- and the Cooldown Manager's buff icons on top. (Swing timers' setting 3:
 	-- width, 0 the narrowest, as the dev set it in Edit Mode on 2026-11-05.)
-	{ 29, 3, "BOTTOM", "MultiBarBottomLeft", "TOP", 141, 6, { [3] = 0 } },   -- swing timers: ranged
+	{ 29, 3, "BOTTOM", "MultiBarBottomLeft", "TOP", 141, ns.LAYOUT_STACK_UP, { [3] = 0 } }, -- swing timers: ranged
 	{ 29, 2, "BOTTOM", "SwingTimerRangedFrame", "TOP", 0, 4, { [3] = 0 } },  -- off hand
 	{ 29, 1, "BOTTOM", "SwingTimerOffHandFrame", "TOP", 0, 4, { [3] = 0 } }, -- main hand
 	{ 20, 2, "BOTTOM", "SwingTimerMainHandFrame", "TOP", 0, 6 },            -- cooldown viewers: utility

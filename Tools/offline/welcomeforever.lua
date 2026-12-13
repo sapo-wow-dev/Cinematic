@@ -73,6 +73,10 @@ print("== client " .. CLIENT)
 -- The agree page is "new"'s.)
 local AGREED = {}
 local function Agreed() return AGREED end
+-- (The game's personal resource display setting, kept as the game keeps it.
+-- "1": a player who has it on themselves, as the cases about the Shoulder
+-- Cam's layout set it; "0", the game's default, a new player's.)
+local SHOW_SELF = "0"
 local function Load(client, saved, before)
 	local agreed = saved == AGREED
 	if agreed then saved = nil end
@@ -91,6 +95,13 @@ local function Load(client, saved, before)
 		-- (the gamepad UI off unless a case says: the stand-in's gamepad bar reads shown)
 		rawset(_G, "InputUtil", { IsGamepadUIEnabled = function() return false end })
 		rawset(_G, "GamepadMode", nil)
+		local cvar, self = GetCVar, SHOW_SELF
+		rawset(_G, "GetCVar", function(name) if name == "nameplateShowSelf" then return self end return cvar(name) end)
+		local set = SetCVar
+		rawset(_G, "SetCVar", function(name, v)
+			if name == "nameplateShowSelf" then self = tostring(v) return end
+			return set(name, v)
+		end)
 		if before then before(stand, addonNs) end
 	end)
 	if agreed then ns.db.gameSettingsNoticeSeen = true end
@@ -428,6 +439,8 @@ do
 	Check("new: Shoulder Cam's words ask to agree as it goes on (not agreed yet)",
 		(select(2, shoulderRow.Tip())):find("agree as you turn it on", 1, true) ~= nil, (select(2, shoulderRow.Tip())))
 	ns.db.shoulderCamNoticed = true
+	Check("new: the Shoulder Cam's words say the personal resource display is for who has it on",
+		(select(2, shoulderRow.Tip())):find("if you already have it on", 1, true) ~= nil, (select(2, shoulderRow.Tip())))
 	Check("new: agreed: no asking", (select(2, shoulderRow.Tip())):find("agree", 1, true) == nil,
 		(select(2, shoulderRow.Tip())))
 	ns.db.shoulderCamNoticed = nil
@@ -693,6 +706,7 @@ end
 -- Shoulder Cam alone gives your own layout with the personal resource display
 -- on and up in fights, retail's Shoulder Cam profile's ownprd. The row showed
 -- there and switched, writing nothing, 2026-12-08.)
+SHOW_SELF = "1" -- (the player's own display: without it, welcomeprdmatrix.lua)
 if CLIENT == "retail" then
 	print("== layout (retail)")
 	local ns = Load("forever", Agreed())
@@ -733,6 +747,18 @@ if CLIENT == "retail" then
 	Closed(ns)
 else
 	print("== layout")
+	-- (The centre stack's lowest frame over the pet and stance bars, 4 up on bar 2 and 30 tall, as measured
+	-- in run q75bc: the Shoulder Cam slides the stack over the pet bar's end.)
+	do
+		local kit = Load("forever", Agreed())
+		local stack, small
+		for _, row in ipairs(kit.EDIT_MODE_LAYOUTS[kit.LAYOUT_NAME].design) do
+			if row[4] == "MultiBarBottomLeft" and row[6] == 141 then stack = row[7] end
+			if row[2] == 12 and row[4] == "MultiBarBottomLeft" then small = row[7] end
+		end
+		Check("layout: the centre stack starts over the pet and stance bars", stack and small and stack >= small + 30 + 2,
+			("%s up, the pet bar %s up and 30 tall"):format(tostring(stack), tostring(small)))
+	end
 	local ns, _, popups = Load("forever", Agreed())
 	ns.WelcomeForever.Show()
 	local db = ns.db

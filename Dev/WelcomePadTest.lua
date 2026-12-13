@@ -316,8 +316,12 @@ ns.TestKit.Define({
 			Up("Cinematic layout + Shoulder Cam")
 			r:Verdict(not ns.IsCombatShowOn("prd"), "Cinematic layout + Shoulder Cam: no PRD in fights (it's our layout's)")
 			local mouse = type(db.padStash) == "table" and db.padStash.mouse
-			r:Verdict(mouse and mouse.rows.combatShow.player == false and mouse.keys.prHealthPlayer == 0,
-				"... the mouse's copy has the PRD's place (your portrait down there)")
+			-- (The PRD's place only with one of your own, the user 2026-12-13.)
+			local ownPrd = ns.OwnPrdOn()
+			r:Verdict(mouse and (mouse.rows.combatShow.player == false) == ownPrd
+				and (mouse.keys.prHealthPlayer == 0) == ownPrd, ownPrd
+				and "... the mouse's copy has your own PRD's place (your portrait down there)"
+				or "... no PRD of yours: the mouse's copy keeps your portrait")
 			r:Verdict(Active() == onLayout, "Edit Mode still on " .. tostring(onLayout) .. " (now " .. tostring(Active()) .. ")")
 			shoulder.control:Click()
 			r:Sleep(0.3)

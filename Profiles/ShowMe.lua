@@ -804,11 +804,11 @@ local function LayoutStart()
 	ghost.bags:ClearAllPoints()
 	ghost.bags:SetPoint("BOTTOMRIGHT", ghost.menu, "TOPRIGHT", 0, 4)
 	-- The centre stack as DESIGN builds it on bar 2, screen-centred: the swing
-	-- timers (6, 4, 4 apart), the Cooldown Manager's two rows (6, 4), then the
+	-- timers (LAYOUT_STACK_UP over it, 4, 4 apart), the Cooldown Manager's two rows (6, 4), then the
 	-- PRD 4 up and the cast bar 16 over it. Not drawn: the rows under the PRD,
 	-- only their heights (the game's frames', as the layout stacks them).
 	if ghost.prd then
-		local y = GHOST_UP + 2 * b + g + 6
+		local y = GHOST_UP + 2 * b + g + (ns.LAYOUT_STACK_UP or 40)
 		for i, name in ipairs({ "SwingTimerRangedFrame", "SwingTimerOffHandFrame", "SwingTimerMainHandFrame" }) do
 			local _, h = GhostSize(_G[name], 1, 10)
 			y = y + h + (i < 3 and 4 or 6)

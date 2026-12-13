@@ -12,7 +12,9 @@
 -- The rule (ProfileChoices.lua, Welcome.lua's ApplyFrames): on keeps Cinema's
 -- own or the switch's, whichever's picked; the Shoulder Cam flip swaps to its
 -- twin in the same family (pure <-> prd, cinelayout <-> cinelayoutprd), so
--- Cinema's Smart Style rows stay; off gives Between fights.
+-- Cinema's Smart Style rows stay; off gives Between fights. The player has
+-- the personal resource display on themselves here: the twins are only for
+-- them (2026-12-13; without it: welcomeprdmatrix.lua).
 -- luacheck: push ignore 111 112 113 121 122
 local client = arg and arg[1] or "forever"
 local PARTS = { "cinelayout", "cinelayoutprd", "pure", "prd", "standard" }
@@ -23,6 +25,10 @@ local function Load()
 		rawset(_G, "CinematicCharDB", nil)
 		rawset(_G, "InputUtil", { IsGamepadUIEnabled = function() return false end })
 		rawset(_G, "GamepadMode", nil)
+		-- (The game's personal resource display setting kept as the game keeps it; "1": the player's own.)
+		local was, self = GetCVar, "1"
+		rawset(_G, "GetCVar", function(name) if name == "nameplateShowSelf" then return self end return was(name) end)
+		rawset(_G, "SetCVar", function(name, v) if name == "nameplateShowSelf" then self = tostring(v) end end)
 	end)
 	ns.db.gameSettingsNoticeSeen = true
 	ns.db.shoulderCamNoticed = true -- (the Shoulder Cam's box agreed before: no ask)

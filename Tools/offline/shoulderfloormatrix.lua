@@ -15,12 +15,15 @@
 -- bars top"): the frames stop at the top of the highest bottom action bar
 -- shown, whoever draws it, so the room is the moved frame's place (bottom 250)
 -- less the bars' top; a frame on a nameplate doesn't go down with the drop and
--- doesn't count.
+-- doesn't count. The pet or stance bar on top of them counts too, the game's
+-- or the addon's, unless it's off to the side of the screen (small; the user,
+-- 2026-12-13: the swing timers came down onto a pet bar's place, run q19e3).
 
 local client = arg and arg[1] or "forever"
 local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
 local T = ns.ShoulderTilt
 rawset(UIParent, "GetHeight", function() return 768 end)
+rawset(UIParent, "GetWidth", function() return 1600 end)
 rawset(UIParent, "GetEffectiveScale", function() return 1 end)
 
 local function Box(bottom, top, extra)
@@ -52,6 +55,8 @@ Matrix.Run({
 		{ "vehicle", { "off", "on" } },
 		{ "lowest", { "screen", "plate" } },
 		{ "drop", { "0", "50" } },
+		-- (The pet or stance bar: none, up in the middle, a hidden one, or up at the left edge.)
+		{ "small", { "none", "pet", "stance", "hidden", "side" } },
 	},
 	cell = function(c)
 		local set = {}
@@ -71,6 +76,22 @@ Matrix.Run({
 				Put(name, HOLDERS[name] and Box(300, 340) or row == "mainbar" and Box(40, 100) or Box(70, 95))
 			end
 		end
+		for _, name in ipairs({ "PetActionBar", "StanceBar" }) do Put(name, false) end
+		local small = { pet = ns.rowStandIns.pet, stance = ns.rowStandIns.stance }
+		ns.rowStandIns.pet, ns.rowStandIns.stance = nil, nil
+		if c.small ~= "none" then
+			local side = c.small == "side"
+			local box = Box(110, 145, { GetLeft = function() return side and 0 or 500 end,
+				GetRight = function() return side and 300 or 800 end,
+				IsVisible = function() return c.small ~= "hidden" end })
+			local row = c.small == "stance" and "stance" or "pet"
+			if c.addon == "none" then
+				Put(row == "pet" and "PetActionBar" or "StanceBar", box)
+			else
+				Put("AddonSmallBar", box)
+				ns.rowStandIns[row] = { "AddonSmallBar" }
+			end
+		end
 		local drop = tonumber(c.drop)
 		local frames = { [Box(250 - drop, 280 - drop)] = true }
 		if c.lowest == "plate" then
@@ -81,6 +102,7 @@ Matrix.Run({
 		end)
 		for _, name in ipairs(set) do rawset(_G, name, nil) end
 		for row, was in pairs(standWas) do ns.rowStandIns[row] = was end
+		ns.rowStandIns.pet, ns.rowStandIns.stance = small.pet, small.stance
 		if not ok then return "error: " .. tostring(out) end
 		return out
 	end,
@@ -93,5 +115,8 @@ Matrix.Run({
 		{ "gamebars=shown addon=none", "floor=60 room=190" },
 		-- (In a vehicle: its bar, at 130, over everything else.)
 		{ "vehicle=on", "floor=130 room=120" },
+		-- (A pet or stance bar up in the middle, at 145, over them all; hidden or aside: as without one.)
+		{ "small=pet", "floor=145 room=105" },
+		{ "small=stance", "floor=145 room=105" },
 	},
 })

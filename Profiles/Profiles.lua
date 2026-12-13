@@ -410,6 +410,12 @@ local PROFILE_SWITCHES = {
 -- switches: one character's choice mustn't hold back a new one's, 2026-11-13.)
 local function Marks() return ns.chardb or ns.db end
 ns.ProfileSwitchMarks = Marks
+-- Whether the player has the personal resource display on themselves: on in
+-- the game, and not by a profile of ours (its mark). The welcome window's
+-- pair asks (Welcome.lua's ApplyLayout). Cost: one setting read, per click.
+function ns.OwnPrdOn()
+	return GetCVar("nameplateShowSelf") == "1" and not Marks().prdTurnedOn
+end
 local switchFrame = CreateFrame("Frame")
 local switchWritten = {} -- (by cvar, the value just written: its CVAR_UPDATE isn't the player's)
 -- Whether the profile wants a switch on.
