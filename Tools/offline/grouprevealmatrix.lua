@@ -5,13 +5,15 @@
 --   python -I Tools/audit.py diff Tools/offline/grouprevealmatrix.lua forever --base <ref>
 -- A raid-style member frame CineMode hides (its row off in groups too). held:
 -- seconds from the first change till it starts back down, to the nearest half.
--- change: you join (form), the others counted in after you (formsteps: a half
+-- change: you start one (start: your invite taken; startlead: in it alone from
+--   the invite on, or listed, and someone in 20 s later), everyone left but you,
+--   then someone joins (refill), your invite out, no one in (invite), it's
+--   declined 20 s later (declined), you join (form), the others counted in after you (formsteps: a half
 --   second apart), you queued in (queued, queuedlate: counted in alone, the
 --   rest 10 s later as the loading screen ends, just before it does or 4 s after:
---   queue qe944; held from that second change), someone joins you alone in a
---   group (first: a group you listed yourself, no loading screen), someone joins, someone leaves, you leave, or a roster update
+--   queue qe944; held from that second change; you lead it in queued), someone joins, someone leaves, you leave, or a roster update
 --   with no one new (same).
--- ticks: every one on, one off, none, the page off, or the Party page off (Raid
+-- ticks (you start, you join, someone joins, leaves): every one on, one off, none, the page off, or the Party page off (Raid
 --   on: the reveal stays).
 -- time: the page's Override Default Reveal Time, off or 10 s.
 -- event: the Hover Groups with Group joins or leaves (as they come), or none.
@@ -46,7 +48,8 @@ local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", fun
 		C_Timer.After(every, Tick)
 		return ticker
 	end
-	IsInGroup = function() return T.size > 0 end
+	IsInGroup = function(category) return T.size > 0 and (category ~= 2 or T.queued == true) end
+	UnitIsGroupLeader = function() return T.leads == true end
 	IsInRaid = function() return false end
 	debugstack = function() return "[C]: in function 'SetAlpha'\nBlizzard_UnitFrame/Shared/CompactUnitFrame.lua:1518" end
 	GetNumGroupMembers = function() return T.size end
@@ -149,20 +152,20 @@ local function Roster(size)
 	T.size = size
 	Send("GROUP_ROSTER_UPDATE")
 end
-local FROM = { queued = 0, queuedlate = 0, first = 1, form = 0, formsteps = 0, joins = 3, leaves = 4, leaveall = 4, same = 4 }
-local STEPS = { queued = { 5 }, queuedlate = { 5 }, first = { 2 }, form = { 4 }, formsteps = { 2, 3, 4 }, joins = { 4 }, leaves = { 3 }, leaveall = { 0 }, same = { 4 } }
-local OFF = { noyou = "groupRevealYouJoin", nojoins = "groupRevealJoins", noleaves = "groupRevealLeaves" }
-local TICKS = { "groupRevealYouJoin", "groupRevealJoins", "groupRevealLeaves" }
+local FROM = { queued = 0, queuedlate = 0, start = 0, startlead = 0, refill = 3, invite = 0, declined = 0, form = 0, formsteps = 0, joins = 3, leaves = 4, leaveall = 4, same = 4 }
+local STEPS = { queued = { 5 }, queuedlate = { 5 }, start = { 2 }, startlead = { 2 }, refill = { 2 }, invite = { 1 }, declined = { 0 }, form = { 4 }, formsteps = { 2, 3, 4 }, joins = { 4 }, leaves = { 3 }, leaveall = { 0 }, same = { 4 } }
+local OFF = { nostart = "groupRevealYouStart", noyou = "groupRevealYouJoin", nojoins = "groupRevealJoins", noleaves = "groupRevealLeaves" }
+local TICKS = { "groupRevealYouStart", "groupRevealYouJoin", "groupRevealJoins", "groupRevealLeaves" }
 -- (The change's own tick, by the rule.)
-local NEEDS = { queued = "noyou", queuedlate = "noyou", first = "nojoins", form = "noyou", formsteps = "noyou", joins = "nojoins", leaves = "noleaves", leaveall = "noleaves" }
+local NEEDS = { queued = "noyou", queuedlate = "noyou", start = "nostart", startlead = "nostart", refill = "nojoins", form = "noyou", formsteps = "noyou", joins = "nojoins", leaves = "noleaves", leaveall = "noleaves" }
 
 local Matrix = dofile("Tools/offline/matrix.lua")
 Matrix.Run({
 	name = "group-reveal",
 	fixed = { client = client },
 	dims = {
-		{ "change", { "form", "formsteps", "queued", "queuedlate", "first", "joins", "leaves", "leaveall", "same" } },
-		{ "ticks", { "all", "noyou", "nojoins", "noleaves", "none", "pageoff", "partypageoff" } },
+		{ "change", { "form", "formsteps", "queued", "queuedlate", "start", "startlead", "refill", "invite", "declined", "joins", "leaves", "leaveall", "same" } },
+		{ "ticks", { "all", "nostart", "noyou", "nojoins", "noleaves", "none", "pageoff", "partypageoff" } },
 		{ "time", { "off", "ten" } },
 		{ "event", { "on", "none" } },
 	},
@@ -177,8 +180,16 @@ Matrix.Run({
 			for _, group in ipairs(db.hoverGroups) do group.triggers.roster = nil end
 		end
 		ns.BumpSettings()
+		T.leads = c.change:find("^start") or c.change == "invite" or c.change == "declined" or c.change == "refill" or c.change == "queued"
+		T.queued = c.change:find("^queued") and true or false
+		T.leads = T.leads and true or false
+		Roster(0)
 		Roster(FROM[c.change])
 		for _ = 1, 400 do Frame(0.05) end
+		if c.change == "startlead" or c.change == "refill" or c.change == "declined" then
+			Roster(1)
+			for _ = 1, 400 do Frame(0.05) end
+		end
 		if c.change:find("^queued") then
 			Roster(1)
 			Send("PLAYER_LEAVING_WORLD")
@@ -202,7 +213,7 @@ Matrix.Run({
 		return ("up to %.1f held %.1f"):format(peak, math.floor(held * 2 + 0.5) / 2)
 	end,
 	expect = function(c)
-		if c.change == "same" or c.event == "none" or c.ticks == "none" or c.ticks == "pageoff"
+		if c.change == "same" or c.change == "invite" or c.change == "declined" or c.event == "none" or c.ticks == "none" or c.ticks == "pageoff"
 			or c.ticks == NEEDS[c.change] then
 			return "hidden"
 		end

@@ -19720,8 +19720,8 @@ function ns.CreateGroupRevealPanel()
 	local subtitle = PageIntro(content, title,
 		L["CineMode hides the party and raid frames: pick what brings them back for a while."])
 
-	local youJoin = Check(content, "groupRevealYouJoin", L["You join a group"],
-		L["Joining or starting a group shows the party and raid frames."])
+	local youStart = Check(content, "groupRevealYouStart", L["You start a group"],
+		L["Starting a group, as your invite is accepted, shows the party and raid frames."])
 	local switch = PageSwitch(content, "handleGroupReveal", L["Enable Page"],
 		L["Turns this page's party and raid frame settings on or off."], subtitle)
 
@@ -19737,11 +19737,13 @@ function ns.CreateGroupRevealPanel()
 		end } }
 
 	local function MakeBody()
-	youJoin:SetParent(tabHosts[1]) -- (made before the switch: onto the tab too)
+	youStart:SetParent(tabHosts[1]) -- (made before the switch: onto the tab too)
 
 	-- (No Hover Group has the event: the page can do nothing, so it's greyed and says why.)
 	local function Used() return ns.HoverEventUsed("roster") end
-	local function AnyTicked(db) return db.groupRevealYouJoin or db.groupRevealJoins or db.groupRevealLeaves end
+	local function AnyTicked(db)
+		return db.groupRevealYouStart or db.groupRevealYouJoin or db.groupRevealJoins or db.groupRevealLeaves
+	end
 
 	-- On top, as the Quest Tracker's: how long, in place of the mouseover time (all the way left: off).
 	local time = Slider(content, "groupRevealTime", L["Override Default Reveal Time"], 0, 60, 1,
@@ -19752,15 +19754,18 @@ function ns.CreateGroupRevealPanel()
 
 	local heading = Label(content, "GameFontNormal", L["Reveal for"])
 	heading:SetPoint("TOPLEFT", time, "BOTTOMLEFT", -2, -24)
-	youJoin:ClearAllPoints()
-	youJoin:SetPoint("TOPLEFT", heading, "BOTTOMLEFT", -2, -6)
+	youStart:ClearAllPoints()
+	youStart:SetPoint("TOPLEFT", heading, "BOTTOMLEFT", -2, -6)
+	local youJoin = Check(content, "groupRevealYouJoin", L["You join a group"],
+		L["Joining someone's group, or a dungeon you queued for, shows the party and raid frames."])
+	youJoin:SetPoint("TOPLEFT", youStart, "BOTTOMLEFT", 0, -2)
 	local joins = Check(content, "groupRevealJoins", L["Someone joins"],
 		L["Someone joining your group shows the party and raid frames."])
 	joins:SetPoint("TOPLEFT", youJoin, "BOTTOMLEFT", 0, -2)
 	local leaves = Check(content, "groupRevealLeaves", L["Someone leaves"],
 		L["Someone leaving your group shows the party and raid frames."])
 	leaves:SetPoint("TOPLEFT", joins, "BOTTOMLEFT", 0, -2)
-	for _, box in ipairs({ youJoin, joins, leaves }) do
+	for _, box in ipairs({ youStart, youJoin, joins, leaves }) do
 		GreyUnless(box, Used)
 		box:HookScript("OnClick", Refresh) -- grey out / enable the slider
 	end
@@ -19780,7 +19785,7 @@ function ns.CreateGroupRevealPanel()
 			or L["These do nothing now: no Hover Group in use has \"Group joins or leaves\"."])
 		if used then note:SetTextColor(0.75, 0.75, 0.75) else note:SetTextColor(1, 0.6, 0.4) end
 	end }
-	ns.groupRevealControls = { root = content, time, youJoin, joins, leaves, note, link } -- (Dev/PartyFlickerTest.lua)
+	ns.groupRevealControls = { root = content, time, youStart, youJoin, joins, leaves, note, link } -- (Dev/PartyFlickerTest.lua)
 
 	AdoptTab(switch) -- (everything above onto the Show Advanced tab)
 

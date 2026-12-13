@@ -48,3 +48,47 @@ which row's?
   - Q6: partypet3, the hunter follower's pet, the Pets row (raidpets), up as
     that row is ticked for Instances by default. Not a bug; members all hidden.
 - Still open: Q4; Forever not run (same code, no follower dungeons).
+
+## The split: You start a group / You join a group (asked 2026-12-13)
+Yours: you lead it (UnitIsGroupLeader) and it isn't a queued one
+(IsInGroup(LE_PARTY_CATEGORY_INSTANCE)), asked as the group forms. While you're
+alone in it, whoever comes first is still part of it forming, however long
+they take (this took the place of the loading screen events). Offline:
+grouprevealmatrix 352 cells a client, grouprevealkit steps 8 to 10.
+
+- Q7: a queued dungeon: is the queued-group answer true at both steps (1 and 5)?
+- Q8: you invite: are you counted in alone as the invite goes out, or only as
+  it's taken? Do you read as leader by then?
+- Q9: you're invited: do you read as not leader at that first event?
+
+Run 3: step 8 on retail (Q7). Run 4: step 10, a second player (Q8, Q9).
+
+## Reevaluation before run 4
+- Broke: that everyone in a group is counted in at once (qe944), and that one tick
+  for starting and joining was enough: the split was asked for after run 2.
+- Known: a queued dungeon counts you in alone, then the rest after the loading
+  screen (qe944, qc691); the ticks, the page's switch and the set time work on
+  the real frames (qe944); the page's layout (qe944, its fourth tick in q93f6).
+- Unknown: do you read as leader at the first event after your own invite is
+  taken? Are you counted in alone while it's pending? Do you read as not leader
+  at the first event after taking someone's invite? Does a queued dungeon read
+  as a queued group at both steps (q93f6 answers that one)?
+- Covers: step 10 answers the first three in one run, its two halves; every
+  GROUP_FORMED, GROUP_JOINED and PARTY_LEADER_CHANGED is logged with who leads,
+  so if the leader comes late the log says which event to go by instead. It's
+  the one thing that needs a second player. Raids and battlegrounds aren't covered.
+
+### Runs of the split
+- q93f6 (retail, follower dungeon): 6 PASS, 0 FAIL, 0 errors. Q7: YES, a queued
+  group at both steps, and you lead it at both: without that check it would have
+  counted as yours. The page with four ticks: clear, greys right (shots looked at).
+- qfa67 (retail): skipped, no second player. An invite that wasn't taken still
+  answered Q8: counted in alone as it goes out, leading, not a queued group
+  (You start a group); 1 s later back to 0, taken for someone leaving. Fixed: in
+  a group of one an invite going out, or declined, brings nothing up (matrix:
+  invite, declined; not rerun in game).
+- Open: Q9, being invited (no second player). You read as not leading with no
+  group (qfa67), and a group of someone else's shouldn't change that.
+- Open: the pet tile. Up 8 to 10 s after landing in qe944 and qc691, hidden in
+  q93f6. The saved setting had the Pets row unticked for Instances at 08:09, so
+  "ticked by default" (Run 2's note) doesn't hold up. Cause not known.

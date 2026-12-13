@@ -250,7 +250,7 @@ local function TriggerWaits(key, n, row)
 	elseif key == "gamepad" then
 		return L["Shows when you press a gamepad button"]
 	elseif key == "roster" then
-		if not (db.groupRevealYouJoin or db.groupRevealJoins or db.groupRevealLeaves) then
+		if not (db.groupRevealYouStart or db.groupRevealYouJoin or db.groupRevealJoins or db.groupRevealLeaves) then
 			return L["Group joins or leaves: nothing is ticked under the page's Reveal for"]
 		end
 		return L["Shows when someone joins or leaves your group"]

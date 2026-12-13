@@ -10545,13 +10545,18 @@ end
 -- Group with this event come up with the game's party and raid pages off too.)
 local rosterRevealUntil = 0
 do
-	-- (The others of a group you just joined, if the game counts them in after
-	-- you, are part of your joining for this long, not someone joining. Queued
-	-- into a dungeon you're counted in alone, the rest only as you land, 10 s
-	-- later (queue qe944): alone, or counted in alone, as a loading screen starts, you're
-	-- still joining till LANDING after it: they came a second or so after, qc691.)
-	local JOINING, LANDING = 2, 5
+	-- (The others of a group counted in after you are part of your starting or
+	-- joining it, not someone joining: for this long, and, while you're alone in
+	-- it, however long they take. Queued into a dungeon you're counted in alone,
+	-- the rest only after the loading screen, 10 s later: queues qe944, qc691.)
+	local JOINING = 2
 	local joinedAt = -JOINING
+	local alone = false -- (in a group of one since you got in it)
+	-- Yours, not one you joined: you lead it, and the game didn't make it (a
+	-- queued dungeon's can have you leading too). Asked as you get in one only.
+	local function Started()
+		return ns.Flag(UnitIsGroupLeader("player")) and not ns.Flag(IsInGroup(_G.LE_PARTY_CATEGORY_INSTANCE or 2))
+	end
 	local groupSize = GetNumGroupMembers and GetNumGroupMembers() or 0
 	local rosterRevealWatcher = ns.TimedFrame("Frames.lua")
 	rosterRevealWatcher:RegisterEvent("GROUP_ROSTER_UPDATE")
@@ -10563,9 +10568,24 @@ do
 		end
 		local was, now, db = groupSize, GetTime(), ns.db
 		groupSize = size
-		if was == 0 and joinedAt ~= math.huge then joinedAt = now end
-		local key = size < was and "groupRevealLeaves"
-			or now - joinedAt < JOINING and "groupRevealYouJoin" or "groupRevealJoins"
+		-- (Alone in it, your invite not taken yet, or declined: no one to show,
+		-- and no one left. Queue qfa67: counted in, leading, as the invite goes out.)
+		if was == 0 and size == 1 then
+			alone = true
+			return
+		elseif alone and size == 0 then
+			alone = false
+			return
+		end
+		local key
+		if size < was then
+			key = "groupRevealLeaves"
+		else
+			if was == 0 or alone then joinedAt = now end
+			alone = false
+			key = now - joinedAt >= JOINING and "groupRevealJoins"
+				or Started() and "groupRevealYouStart" or "groupRevealYouJoin"
+		end
 		if db.handleGroupReveal == false or not db[key] then return key, false end
 		local hold = ns.HoldTime("mouseoverHold") - ns.FadeOutTime()
 		local override = tonumber(ns.HoldTime("groupRevealTime")) or 0 -- (0 in camera modes)
@@ -10575,17 +10595,7 @@ do
 		if ns.WakeTick then ns.WakeTick("group changed") end
 		return key, true
 	end
-	rosterRevealWatcher:RegisterEvent("PLAYER_LEAVING_WORLD")
-	rosterRevealWatcher:RegisterEvent("PLAYER_ENTERING_WORLD")
-	rosterRevealWatcher:SetScript("OnEvent", function(_, event)
-		if event == "PLAYER_LEAVING_WORLD" then
-			if groupSize <= 1 then joinedAt = math.huge end
-		elseif event == "PLAYER_ENTERING_WORLD" then
-			if joinedAt == math.huge then joinedAt = GetTime() + LANDING - JOINING end
-		else
-			ns.GroupSizeNow(GetNumGroupMembers())
-		end
-	end)
+	rosterRevealWatcher:SetScript("OnEvent", function() ns.GroupSizeNow(GetNumGroupMembers()) end)
 end
 
 -- Gamepad mode: pressing a gamepad button brings its action bars up, as

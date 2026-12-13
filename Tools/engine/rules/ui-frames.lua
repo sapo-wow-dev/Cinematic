@@ -2493,4 +2493,16 @@ return {
     proof = "/cine debug partyflicker 8, queues qe944 and qc691 (retail 12.1.7): 1 member, PLAYER_LEAVING_WORLD 1 s later, PLAYER_ENTERING_WORLD, then 5. Not tested: an invite from a player, a raid, a battleground",
     source = "Tools/tests/group-reveal.md",
   },
+  {
+    id = "retail.group.started-or-joined",
+    area = "ui",
+    clients = { "retail" },
+    api = { "UnitIsGroupLeader", "IsInGroup", "GROUP_JOINED", "GROUP_FORMED", "GetNumGroupMembers" },
+    when = "a group forming, read in its first GROUP_ROSTER_UPDATE",
+    rule = "Inviting someone puts you in a group of one at once, leading it, before they answer (GROUP_JOINED, then PARTY_LEADER_CHANGED); declined, you're out of it again (1 to 0). A queued follower dungeon has you leading too: only IsInGroup(LE_PARTY_CATEGORY_INSTANCE) tells it from a group of yours. GROUP_JOINED came in both cases, so it doesn't tell them apart; GROUP_FORMED came as the other four were counted in.",
+    status = "tested",
+    tested = "2026-12-13",
+    proof = "/cine debug partyflicker 8 and 10, queues q93f6 and qfa67 (retail 12.1.7). Not tested: an invite taken, being invited by a player",
+    source = "Tools/tests/group-reveal.md",
+  },
 }

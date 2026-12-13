@@ -200,7 +200,8 @@ local DEFAULTS = {
 	questRevealTime = 8,        -- seconds a reveal keeps the tracker up, in place of the mouseover time (0 = off)
 	-- Party & Raid's Show Advanced (2026-12-13): which changes to your group are the
 	-- Hover Groups' Group joins or leaves event. All on: as it was before the page.
-	groupRevealYouJoin = true,  -- you joining or starting a group
+	groupRevealYouStart = true, -- you starting a group (inviting someone)
+	groupRevealYouJoin = true,  -- you joining someone's, or a queued dungeon's
 	groupRevealJoins = true,    -- someone joining yours
 	groupRevealLeaves = true,   -- someone leaving it (or you)
 	groupRevealTime = 0,        -- seconds it keeps its frames up, in place of the mouseover time (0 = off)

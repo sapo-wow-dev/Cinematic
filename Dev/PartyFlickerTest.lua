@@ -25,6 +25,7 @@
 --   7 advpage   Party & Raid > Show Advanced: the page, its greying, shots (anywhere)
 --   8 join      you join a group: how the game counts it in, and that each step of it is you joining
 --   9 changes   in that group, hidden frames: each kind of change with its tick on, off, the page off, a set time
+--   10 invite   you invite someone (you start a group), then they invite you (you join one): a second player
 -- "partyflicker 3 5": only those. Into CinematicDB.partyFlickerTestLog.
 -- Dev copy only (CinematicDev.toc).
 local _, ns = ...
@@ -252,8 +253,9 @@ local function OnEvent(_, event, name, value)
 	if not run then return end
 	if event == "CVAR_UPDATE" and type(name) == "string" and CVARS[name:lower()] then
 		Log(("setting %s = %s%s"):format(name, tostring(value), run.step and (" (step " .. run.step.key .. ")") or ""))
-	elseif event == "PLAYER_LEAVING_WORLD" or event == "PLAYER_ENTERING_WORLD" then
-		Log(("%s, group of %d"):format(event, GetNumGroupMembers()))
+	elseif event == "PLAYER_LEAVING_WORLD" or event == "PLAYER_ENTERING_WORLD" or event == "GROUP_FORMED"
+		or event == "GROUP_JOINED" or event == "PARTY_LEADER_CHANGED" then
+		Log(("%s, group of %d, you lead it: %s"):format(event, GetNumGroupMembers(), Ask(UnitIsGroupLeader, "player")))
 	elseif event == "GROUP_ROSTER_UPDATE" then
 		Log(("group changed: %d members%s"):format(GetNumGroupMembers(), run.step and (" (step " .. run.step.key .. ")") or ""))
 	end
@@ -270,6 +272,7 @@ local function Start(r)
 	end
 	watcher:RegisterEvent("CVAR_UPDATE")
 	watcher:RegisterEvent("GROUP_ROSTER_UPDATE")
+	for _, each in ipairs({ "GROUP_FORMED", "GROUP_JOINED", "PARTY_LEADER_CHANGED" }) do watcher:RegisterEvent(each) end
 	watcher:RegisterEvent("PLAYER_LEAVING_WORLD")
 	watcher:RegisterEvent("PLAYER_ENTERING_WORLD")
 	watcher:SetScript("OnEvent", OnEvent)
@@ -559,7 +562,7 @@ end
 -- Steps 7 to 9: Party & Raid's Show Advanced (2026-12-13; offline:
 -- Tools/offline/grouprevealmatrix.lua). Only joining the group is yours: the
 -- other changes are sizes handed to ns.GroupSizeNow, as the game's event does.
-local reveal = { TICKS = { "groupRevealYouJoin", "groupRevealJoins", "groupRevealLeaves" } }
+local reveal = { TICKS = { "groupRevealYouStart", "groupRevealYouJoin", "groupRevealJoins", "groupRevealLeaves" } }
 function reveal.Defaults(r)
 	for _, key in ipairs(reveal.TICKS) do r:Set(key, true) end
 	r:Set("handleGroupReveal", true)
@@ -589,7 +592,7 @@ function reveal.Page(r)
 		end
 	end
 	r:Verdict(clear, "no control overlaps another")
-	r:Verdict(c[1]:IsEnabled() and c[2]:IsEnabled() and c[3]:IsEnabled() and c[4]:IsEnabled(), "all on: nothing greyed")
+	r:Verdict(c[1]:IsEnabled() and c[2]:IsEnabled() and c[3]:IsEnabled() and c[4]:IsEnabled() and c[5]:IsEnabled(), "all on: nothing greyed")
 	r:Shot("Show Advanced: everything on, the slider Off")
 	for _, key in ipairs(reveal.TICKS) do r:Set(key, false) end
 	r:Sleep(0.5)
@@ -597,7 +600,8 @@ function reveal.Page(r)
 	for _, key in ipairs(reveal.TICKS) do r:Set(key, true) end
 	r:Set("hoverGroups", reveal.Unticked())
 	r:Sleep(0.5)
-	r:Verdict(not c[1]:IsEnabled() and not c[2]:IsEnabled() and not c[3]:IsEnabled() and not c[4]:IsEnabled(),
+	r:Verdict(not c[1]:IsEnabled() and not c[2]:IsEnabled() and not c[3]:IsEnabled() and not c[4]:IsEnabled()
+		and not c[5]:IsEnabled(),
 		"no Hover Group with the event: the slider and ticks greyed")
 	r:Shot("Show Advanced: greyed, an orange line says why")
 	ns.TestKit.CloseSettings()
@@ -612,7 +616,10 @@ function reveal.Watch(r)
 		local key, shown = was(size)
 		calls[#calls + 1] = { at = GetTime(), size = size, key = key, shown = shown }
 		if key then
-			r:Log(("the group is %s now: %s, %s"):format(tostring(size), key, shown and "brings them up" or "nothing"))
+			local leads, queued = UnitIsGroupLeader("player"), IsInGroup(_G.LE_PARTY_CATEGORY_INSTANCE or 2)
+			r:Log(("the group is %s now: %s, %s (you lead it: %s, a queued one: %s)"):format(tostring(size), key,
+				shown and "brings them up" or "nothing", Secret(leads) and "secret" or tostring(leads),
+				Secret(queued) and "secret" or tostring(queued)))
 		end
 		return key, shown
 	end
@@ -674,6 +681,33 @@ function reveal.Join(r)
 		end
 	end
 	r:Shot("the party frames after joining")
+end
+-- Step 10: the same two players, each inviting once. Every step of a group
+-- forming must count by who invited; the events the game sends are logged by the watch.
+function reveal.Formed(r, asked, want, label)
+	if IsInGroup() then
+		r:WaitFor(("Leave your group (%s). It goes on by itself."):format(label), { check = function() return not IsInGroup() end })
+		r:Sleep(1)
+	end
+	reveal.Watch(r)
+	local _, picked = r:WaitFor(asked, { check = function() return GetNumGroupMembers() >= 2 end,
+		buttons = { "Can't do it" } })
+	if picked ~= "Can't do it" then r:Sleep(3) end
+	reveal.Unwatch()
+	if picked == "Can't do it" then r:Skip(label .. ": no second player") return false end
+	local right, wrong = 0, 0
+	for _, call in ipairs(reveal.calls) do
+		if call.key == want then right = right + 1 elseif call.key then wrong = wrong + 1 end
+	end
+	r:Verdict(right > 0 and wrong == 0, ("%s: %d steps, %d taken for something else"):format(label, right + wrong, wrong))
+	return true
+end
+function reveal.Invite(r)
+	reveal.Defaults(r)
+	if not reveal.Formed(r, "Invite another player, and have them accept. It goes on by itself.", "groupRevealYouStart",
+		"you invite someone: you starting a group") then return end
+	reveal.Formed(r, "Now have them invite you, and accept. It goes on by itself.", "groupRevealYouJoin",
+		"someone invites you: you joining a group")
 end
 -- How long the first member's fade is up after a change (our own number: the frame's alpha can read secret).
 function reveal.Time(r, size, wait)
@@ -793,5 +827,6 @@ ns.TestKit.Define({
 			run = function(r) reveal.Page(r) end },
 		{ key = "join", title = "you join a group", run = function(r) reveal.Join(r) end },
 		{ key = "changes", title = "someone joins or leaves, each setting", run = function(r) reveal.Changes(r) end },
+		{ key = "invite", title = "you invite someone, then they invite you", run = function(r) reveal.Invite(r) end },
 	},
 })

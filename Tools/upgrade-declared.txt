@@ -45,6 +45,7 @@ NEW ON rangePlaceAlways* | as rangeHintIconTint above: where each row shows
 NEW ON tabOn:Range Vision/page:* | as rangeHintIconTint above: its page's two tabs
 UPDATE rangeThemeFillV1 | writes only Range Vision's own colors and font, from a style theme already picked, live and saved profiles: nothing players see while it's off
 NEW ON groupRevealYouJoin | Party & Raid's Show Advanced: on is what they have today, the Hover Groups' one event for any change in your group (grouprevealmatrix.lua: no default cell changed); a Hover Group with the event unticked stays so (the user OKd the mock, all on, 2026-12-13)
+NEW ON groupRevealYouStart | as groupRevealYouJoin above: split from it before its release
 NEW ON groupRevealJoins | as groupRevealYouJoin above
 NEW ON groupRevealLeaves | as groupRevealYouJoin above
 NEW ON handleGroupReveal | as groupRevealYouJoin above: its page's switch

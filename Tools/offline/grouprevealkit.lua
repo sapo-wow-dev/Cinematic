@@ -4,7 +4,9 @@
 --   python -I Tools/offline/run.py Tools/offline/grouprevealkit.lua [forever|retail] [late] < /dev/null
 -- The stand-in game does as retail did (queue qe944): you're counted in alone,
 -- a loading screen, the rest 10 s later as it ends: every check PASSes. With
--- late no loading screen is sent: the join step must FAIL (what qe944 did).
+-- late the game calls that group yours: the join step must FAIL. Then step 10,
+-- you inviting (counted in alone as your invite goes out, or not at all till
+-- it's taken: the second way with late) and being invited.
 local client = arg and arg[1] or "forever"
 local T = { now = 1000, fight = false, timers = {}, size = 0 }
 -- luacheck: push ignore 111 112 113 121 122 142 143 212
@@ -33,7 +35,8 @@ local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", fun
 		C_Timer.After(every, Tick)
 		return ticker
 	end
-	IsInGroup = function() return T.size > 0 end
+	IsInGroup = function(category) return T.size > 0 and (category ~= 2 or T.queued == true) end
+	UnitIsGroupLeader = function() return T.leads == true end
 	IsInRaid = function() return false end
 	debugstack = function() return "[C]: in function 'SetAlpha'\nBlizzard_UnitFrame/Shared/CompactUnitFrame.lua:1518" end
 	GetNumGroupMembers = function() return T.size end
@@ -151,21 +154,31 @@ ns.PadTestBox = function(text)
 	if said[text] then return end
 	said[text] = true
 	if text:find("Join a follower dungeon", 1, true) then
-		local loads = not (arg and arg[2] == "late")
+		local loads = true
+		T.leads, T.queued = true, not (arg and arg[2] == "late")
 		C_Timer.After(2, function() Roster(1) end)
 		C_Timer.After(3, function() if loads then Send("PLAYER_LEAVING_WORLD") end end)
 		C_Timer.After(12, function()
 			Roster(5)
 			if loads then Send("PLAYER_ENTERING_WORLD") end
 		end)
+	elseif text:find("Leave your group", 1, true) then
+		C_Timer.After(1, function() Roster(0) end)
+	elseif text:find("Invite another player", 1, true) then
+		T.leads, T.queued = true, false
+		if not (arg and arg[2] == "late") then C_Timer.After(1, function() Roster(1) end) end
+		C_Timer.After(9, function() Roster(2) end)
+	elseif text:find("Now have them invite you", 1, true) then
+		T.leads = false
+		C_Timer.After(2, function() Roster(2) end)
 	end
 end
 Cinematic_ToggleCineMode = function() end
 CinematicDB.partyFlickerTestLog = nil
 Send("PLAYER_ENTERING_WORLD") -- (the login's: the kit takes its first for one)
 local groupsWas = db.hoverGroups
-ns.HandleSlash("debug partyflicker 8 9")
-for _ = 1, 4000 do
+ns.HandleSlash("debug partyflicker 8 9 10")
+for _ = 1, 8000 do
 	Frame(0.05)
 	local due = {}
 	for i = #T.timers, 1, -1 do
@@ -185,7 +198,7 @@ end
 local late = arg and arg[2] == "late"
 local back = db.handleGroupReveal == true and db.groupRevealTime == 0 and db.groupRevealLeaves == true
 	and db.hoverGroups == groupsWas and db.cineShow.raidplayers == false
-local ok = skip == 0 and fail == (late and 1 or 0) and pass == (late and 7 or 8) and back
+local ok = skip == 0 and fail == (late and 1 or 0) and pass == (late and 9 or 10) and back
 print(("%s: %d pass, %d fail, %d skip, the settings back: %s"):format(ok and "ALL PASS" or "FAIL", pass, fail, skip,
 	tostring(back)))
 if not ok then os.exit(1) end
