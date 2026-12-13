@@ -1576,9 +1576,27 @@ local function Problem(text)
 	end
 end
 local looked, absent, nowhere, used, settings = {}, {}, {}, {}, { forever = {}, retail = {} }
-for _, run in ipairs(RUNS) do
+-- (Up to eight runs at a time, ~360 MB each, so all five today: one after another
+-- took 60 s, 2026-12-13. The user's number for this check; elsewhere it's three.
+-- Read in order, so the report is the same. Each writes to a file: on a pipe, a run stops once ~4 KB wait unread.)
+local AT_ONCE = 8
+local pipes = {}
+local OUT = ("%s/cine-check-%d-%s-"):format((os.getenv("TEMP") or os.getenv("TMPDIR") or "/tmp"):gsub("\\", "/"),
+	os.time(), tostring({}):match("%w+$"))
+local function Start(i)
+	local run = RUNS[i]
+	if not run or pipes[i] then return end
+	pipes[i] = assert(io.popen(("%s Tools/offline/check.lua %s %s %s > \"%s%d.txt\" 2>&1")
+		:format(LUA, run[1], run[2], run[3] or "", OUT, i)))
+end
+for i, run in ipairs(RUNS) do
+	for ahead = i, i + AT_ONCE - 1 do Start(ahead) end
 	local where = run[1] .. " (" .. run[2] .. ")"
-	local pipe = io.popen(("%s Tools/offline/check.lua %s %s %s 2>&1"):format(LUA, run[1], run[2], run[3] or ""))
+	pipes[i]:read("*a") -- (nothing on it: waits for the run to end)
+	pipes[i]:close()
+	local pipe = assert(io.open(OUT .. i .. ".txt"))
+	if pipe:seek("end") == 0 then Problem(where .. ": the run printed nothing") end
+	pipe:seek("set")
 	if run[3] then where = where:sub(1, -2) .. ", " .. run[3] .. ")" end
 	for line in pipe:lines() do
 		local kind, a, b = line:match("^(%a+)\t([^\t]*)\t?(.*)$")
@@ -1604,6 +1622,7 @@ for _, run in ipairs(RUNS) do
 		end
 	end
 	pipe:close()
+	os.remove(OUT .. i .. ".txt")
 end
 -- (A scope entry missing on every run its module was on: on neither client.)
 for pair, count in pairs(absent) do

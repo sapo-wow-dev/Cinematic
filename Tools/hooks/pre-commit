@@ -7,6 +7,16 @@
 # committed (the index, a temporary one too), copied to a scratch folder, so
 # another session's unfinished edits in the working tree don't block a commit.
 #
+# Only what the commit can break is checked (2026-12-13: every commit checked
+# everything, ~65 s):
+#   notes and recorded data only    nothing but a staged fix card's matrices
+#   tools and tests (Tools/)        all but the addon load, unless the load reads them
+#   anything else (the addon, Dev/) all of it
+# luacheck reads one file at a time, so it gets the changed files only (all of
+# them when .luacheckrc changed). Everything, whatever changed:
+# CINE_FULL_CHECKS=1 git commit ... (a release's last commit). /checkup and
+# /release run every check on the whole addon.
+#
 # On once per clone: git config core.hooksPath Tools/hooks
 # Skipped only when the user asks: CINE_SKIP_CHECKS=1 git commit ...
 # A /release's topic commits before its last: CINE_QUICK_CHECKS=1 (luacheck,
@@ -19,6 +29,36 @@ root=$(git rev-parse --show-toplevel) || exit 1
 # session's commit lands meanwhile, as this index would undo it.)
 _py=$(command -v python 2>/dev/null || command -v python3 2>/dev/null)
 [ -n "$_py" ] && [ -f "$root/Tools/audit.py" ] && (cd "$root" && "$_py" -I Tools/audit.py mark)
+
+# What this commit touches: deleted files and a renamed file's old name too.
+touched=$(cd "$root" && git -c core.quotePath=false diff --cached --name-only --no-renames) || exit 1
+code="" load="" lint_all=""
+[ -n "$CINE_FULL_CHECKS" ] && code=1 load=1 lint_all=1
+# (The load check's own files: the ones it names, and the TOCs' files.)
+reads=$(cd "$root" && cat Tools/offline/check.lua Tools/offline/load.lua Tools/offline/wow.lua Cinematic.toc CinematicDev.toc 2>/dev/null | tr '\\' '/')
+while IFS= read -r f; do
+	case "$f" in
+		"") continue ;;
+		.luacheckrc) code=1 lint_all=1 ;;
+		Tools/offline/check.lua|Tools/offline/run.py|Tools/offline/profile-settings-*) code=1 load=1 ;;
+		# (A fix card's matrices run on the copy below.)
+		Tools/audits/*) code=1 ;;
+		Tools/*)
+			case "$f" in *.lua|*.py|*.toc|*.xml|Tools/offline/*|Tools/hooks/*) code=1 ;; esac
+			case "$reads" in *"$f"*) code=1 load=1 ;; esac ;;
+		.claude/*|docs/*) ;;
+		*/*) code=1 load=1 ;;
+		*.md|LICENSE|.gitignore|.gitattributes) ;;
+		*) code=1 load=1 ;;
+	esac
+done <<EOF
+$touched
+EOF
+if [ -z "$code" ]; then
+	echo "pre-commit: notes only, no code to check"
+	exit 0
+fi
+
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/cine-precommit.XXXXXX") || exit 1
 trap 'rm -rf "$tmp"' EXIT
 
@@ -65,7 +105,13 @@ if [ -n "$CINE_QUICK_CHECKS" ]; then
 	fi
 	if [ -n "$python" ] && [ -f Tools/check-toc.py ]; then check toc "$python" -I Tools/check-toc.py; fi
 else
-	if [ -n "$luacheck" ]; then check luacheck "$luacheck" . -q --no-color -j 16; fi
+	# (Past 150 files, the whole folder: Windows caps a command line at 32767 characters.)
+	[ "$(echo $changed | wc -w)" -gt 150 ] && lint_all=1
+	if [ -n "$luacheck" ] && [ -n "$lint_all" ]; then
+		check luacheck "$luacheck" . -q --no-color -j 16
+	elif [ -n "$luacheck" ] && [ -n "$changed" ]; then
+		check luacheck "$luacheck" $changed -q --no-color
+	fi
 	if [ -n "$python" ]; then
 		if [ -f Tools/check-toc.py ]; then check toc "$python" -I Tools/check-toc.py; fi
 		# (A kit test named like an older /cine debug command never runs.)
@@ -85,7 +131,9 @@ else
 		# (The settings Forever's gamepad UI lays its own values over: each file
 		# of ours naming one says what it does there, Tools/gamepad-kit.md.)
 		if [ -f Tools/padcheck.py ]; then check padcheck "$python" -I Tools/padcheck.py; fi
-		if command -v lua5.1 >/dev/null 2>&1; then
+		if [ -z "$load" ]; then
+			echo "pre-commit: tools only, the addon load isn't checked"
+		elif command -v lua5.1 >/dev/null 2>&1; then
 			check offline lua5.1 Tools/offline/check.lua
 		else
 			check offline "$python" -I Tools/offline/run.py Tools/offline/check.lua

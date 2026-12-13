@@ -7,12 +7,84 @@ PCs without it (Windows). From the repo root:
 Needs lupa (pip install lupa). The tools start a run of their own per client
 through CINE_LUA, which this sets to itself, so no lua5.1 is ever looked for.
 (Never a lua5.1 shim on PATH instead: Windows asks what to open it with.)
+
+A run past 3 GB of memory stops itself with exit code 3 (one grew to 16 GB and
+froze the PC, 2026-12-03). Per run: a tool's own child runs each have theirs.
+CINE_MAX_GB=<n> sets another limit, CINE_PEAK=<file> adds each run's most to it.
 """
 import os
 import sys
+import threading
 import time
 
 import lupa.lua51 as lua51
+
+
+MAX_GB = float(os.environ.get("CINE_MAX_GB") or 3)
+
+
+def memory_reader():
+    """A function giving this process's memory in bytes (what it asked for, so
+    it counts when Windows moves it out of RAM), or None where it can't tell."""
+    if sys.platform == "win32":
+        import ctypes
+        from ctypes import wintypes
+
+        class Counters(ctypes.Structure):
+            _fields_ = [("cb", wintypes.DWORD), ("faults", wintypes.DWORD)] + [
+                (n, ctypes.c_size_t) for n in ("peakset", "set", "a", "b", "c", "d", "private", "peakprivate")]
+        k32 = ctypes.WinDLL("kernel32")
+        k32.GetCurrentProcess.restype = wintypes.HANDLE
+        get = k32.K32GetProcessMemoryInfo
+        get.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD]
+        me, c = k32.GetCurrentProcess(), Counters()
+        c.cb = ctypes.sizeof(c)
+        return lambda: c.private if get(me, ctypes.byref(c), c.cb) else 0
+    if os.path.exists("/proc/self/statm"):
+        page = os.sysconf("SC_PAGE_SIZE")
+
+        def resident():
+            with open("/proc/self/statm") as f:
+                return int(f.read().split()[1]) * page
+        return resident
+    return None
+
+
+def watch_memory():
+    """Looks four times a second from its own thread (Lua runs without Python's
+    lock), and ends the process there: an error raised in Lua would be caught
+    by the addon's own pcalls and the run would go on."""
+    used = memory_reader()
+    if not used:
+        return None
+    peak_file = os.environ.get("CINE_PEAK")
+    peak = [0]
+
+    def note():
+        if peak_file:
+            with open(peak_file, "a", encoding="utf-8") as f:
+                f.write("%d MB\t%s\n" % (peak[0] >> 20, " ".join(sys.argv[1:])))
+
+    def look():
+        while True:
+            now = used()
+            peak[0] = max(peak[0], now)
+            if now > MAX_GB * 2 ** 30:
+                note()
+                # (Both: some callers read only one.)
+                text = "problem\tstopped: past %g GB of memory (Tools/offline/run.py): %s\n" % (
+                    MAX_GB, " ".join(sys.argv[1:]))
+                for fd in (1, 2):
+                    try:
+                        os.write(fd, text.encode("utf-8", "replace"))
+                    except OSError:
+                        pass
+                os._exit(3)
+            time.sleep(0.25)
+    threading.Thread(target=look, daemon=True).start()
+    if peak_file:
+        return note
+    return None
 
 
 def main():
@@ -24,6 +96,7 @@ def main():
         return '"%s"' % path if " " in path else path
     script = os.path.relpath(os.path.abspath(__file__)).replace("\\", "/")
     os.environ["CINE_LUA"] = "%s -I %s" % (arg(sys.executable), arg(script))
+    peak = watch_memory()
     lua = lua51.LuaRuntime(unpack_returned_tuples=True)
     args = {i: a for i, a in enumerate(sys.argv[1:])}
     lua.globals().arg = lua.table_from(args)
@@ -31,6 +104,11 @@ def main():
     # ms on Windows, and most files load in less.)
     lua.globals().CINE_CLOCK = time.perf_counter
     chunk = lua.eval("function(path) return assert(loadfile(path)) end")(sys.argv[1])
+    if peak:
+        # (Lua's os.exit ends the process without Python's own clean-up.)
+        import atexit
+        atexit.register(peak)
+        lua.eval("function(note) local exit = os.exit; os.exit = function(...) note(); return exit(...) end end")(peak)
     flush = reach(lua)
     try:
         chunk(*sys.argv[2:])

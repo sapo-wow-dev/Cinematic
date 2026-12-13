@@ -190,8 +190,10 @@ files, except the offline check's per-client lists.
 
 ## Checks and numbers
 
-- `Tools/hooks/pre-commit`: luacheck, the TOC check and the offline check, on
-  every commit. Turn it on once per clone with
+- `Tools/hooks/pre-commit`: luacheck on the changed files, the TOC check and
+  the offline check, on every commit that can break them: notes skip them all,
+  tools skip the offline check. `CINE_FULL_CHECKS=1` runs everything. Turn it
+  on once per clone with
   `git config core.hooksPath Tools/hooks`.
 - `Tools/check-toc.py`: the dev TOC matches the release TOC.
 - `Tools/offline/`: the addon loaded outside the game on a stand-in

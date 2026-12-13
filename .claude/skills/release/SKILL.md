@@ -68,7 +68,7 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
      its three subagents at once and say how many keys when you start),
      10 (the plan's What's new entries, into their commit) and the step 13
      prep while they run, then 13 (the plan's commits, every one with
-     `CINE_QUICK_CHECKS=1` but the last, which runs the full hook), 14 and
+     `CINE_QUICK_CHECKS=1` but the last, with `CINE_FULL_CHECKS=1`), 14 and
      15. If `since` stops saying `unchanged` before step 13 (another
      session), leave the fast path for the changed one below.
    - **Changed**: phase 1 on the change only, the saved plan as its start:
@@ -453,11 +453,12 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
    2026-11-30): prerelease just passed on this code, so the topic commits
    before the last one run `CINE_QUICK_CHECKS=1 git commit ...` (the hook
    then runs luacheck and the compile of that commit's files, and the
-   TOCs: ~5 s, where the full hook is ~45 s), and the last commit runs the
-   full hook on the whole release. A fix card staged in any commit still
+   TOCs: ~5 s), and the last commit runs the full hook on the whole release:
+   `CINE_FULL_CHECKS=1 git commit ...` (without it the hook checks only what
+   that one commit touches). A fix card staged in any commit still
    gets its matrices (the hook runs them in both modes). If code changed
    since the prerelease run (a fix in step 9, a landing in 9b) and step 3
-   wasn't re-run, every commit runs the full hook. Commit messages
+   wasn't re-run, every commit runs with `CINE_FULL_CHECKS=1`. Commit messages
    have no Co-Authored-By line (the addon page says it's AI developed). If something changed in the working tree
    since the review (another session still working), list it and ask whether
    it goes in.
