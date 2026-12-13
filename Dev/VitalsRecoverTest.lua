@@ -162,6 +162,13 @@ ns.TestKit.Define({
 --            Checks: the Calm Timer cut within 1 s of the fight's end; the
 --            asleep director's fight mark (ns.decideFightSeen) let go within
 --            1 s of it.
+--   2 timer  hands off, about 25 s (Q2, Q3 of Tools/tests/camera-director.md): a
+--            C_Timer callback can come before its time by GetTime (the engine rule
+--            forever.c_timer.early-by-gettime), and the resting director let its
+--            step go then. 12 known moments stood in (ns.ScriptChatLeft: the
+--            director's alone), each decided within 0.15 s; the director's own
+--            count of early timers and by how much; and 120 timers of the test's
+--            own, how many come early and by how much at most.
 -- Into CinematicDB.calmEndTestLog. Dev copy only.
 -- (In this file, not its own: a new .toc line needs a game restart.)
 
@@ -188,7 +195,9 @@ ns.TestKit.Define({
 		if saved.wanted then ns.FramesPassWanted = saved.wanted end
 		if saved.recovering then ns.IsPlayerRecovering = saved.recovering end
 		if saved.endCalm then ns.EndCalm = saved.endCalm end
-		saved.wanted, saved.recovering, saved.endCalm = nil, nil, nil
+		if saved.chatLeft then ns.ScriptChatLeft = saved.chatLeft end
+		if saved.watch then saved.watch:SetScript("OnUpdate", nil) end
+		saved.wanted, saved.recovering, saved.endCalm, saved.chatLeft = nil, nil, nil, nil
 	end,
 	steps = {
 		{ key = "fight", title = "one fight of 8 s or more, then hands off",
@@ -255,6 +264,66 @@ ns.TestKit.Define({
 				r:Verdict(markGoneAt ~= nil and markGoneAt - endedAt < 1,
 					"the director asleep: the fight's end seen within 1 s, not at its next wake")
 			end
+		end },
+		{ key = "timer", title = "the resting director's timer coming early: no known moment missed", seconds = 25,
+			proven = "qa2da: 11 of 11 moments within 0.018 s, one timer 0.9 ms early",
+			handsOff = true, say = "Stand still out of a fight, hands off; about 25 s.", run = function(r)
+			r:Require(not InCombatLockdown(), "out of a fight")
+			r:Set("cameraModes", true)
+			r:Sleep(1)
+			r:Require(ns.DirectorLive() and ns.directorStats ~= nil, "the camera director on")
+			-- (Timers of the test's own: how many come early, and by how much.)
+			local own = { asked = 0, came = 0, early = 0, most = 0 }
+			local function Ask(wait)
+				local due = GetTime() + wait
+				own.asked = own.asked + 1
+				C_Timer.After(wait, function()
+					local by = due - GetTime()
+					own.came = own.came + 1
+					if by > 0.0005 then own.early = own.early + 1 end
+					own.most = math.max(own.most, by)
+				end)
+			end
+			local stats = ns.directorStats
+			local moment, decidedAt, last = 0, nil, stats.decides
+			saved.chatLeft = ns.ScriptChatLeft
+			ns.ScriptChatLeft = function()
+				local left = moment - GetTime()
+				return left > 0 and left or nil
+			end
+			saved.watch = saved.watch or CreateFrame("Frame")
+			saved.watch:SetScript("OnUpdate", function()
+				if stats.decides ~= last then
+					last = stats.decides
+					if not decidedAt and GetTime() >= moment then decidedAt = GetTime() end
+				end
+			end)
+			local early0, rested, met, worst = stats.rest.early or 0, 0, 0, 0
+			stats.rest.earliest = 0
+			for i = 1, 12 do
+				for j = 1, 10 do Ask(0.2 + 0.1 * j + 0.0037 * i) end
+				moment, decidedAt = GetTime() + 1 + 0.0137 * i, nil
+				ns.WakeDirector("test: a known moment")
+				r:Sleep(0.3)
+				local resting, _, why = ns.DirectorResting()
+				r:Sleep(moment + 0.5 - GetTime())
+				local late = decidedAt and decidedAt - moment
+				if resting and why == "chat over" then
+					rested = rested + 1
+					if late and late <= 0.15 then met = met + 1 end
+					worst = math.max(worst, late or 99)
+				end
+				r:Log(("moment %d: resting %s for %s; decided %s (for %s)"):format(i, tostring(resting), tostring(why),
+					late and ("%.3f s after it"):format(late) or "NOT in 0.5 s", tostring(stats.lastWhy)))
+			end
+			local early = (stats.rest.early or 0) - early0
+			r:Log(("ANSWER the director's timers early %d, by %.2f ms at most; the latest decision %.3f s"):format(early,
+				(stats.rest.earliest or 0) * 1000, worst))
+			r:Log(("ANSWER the test's own timers: %d of %d came, %d early by GetTime, by %.2f ms at most; fps %.0f"):format(
+				own.came, own.asked, own.early, own.most * 1000, GetFramerate()))
+			if rested == 0 then return r:Skip("the director never rested for the moment stood in: nothing checked") end
+			r:Verdict(met == rested, ("every known moment decided within 0.15 s: %d of %d"):format(met, rested))
+			if early == 0 then r:Log("(none of the director's came early this time: the fix's path not run)") end
 		end },
 	},
 })

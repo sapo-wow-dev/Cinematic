@@ -3298,12 +3298,23 @@ function cursor.ArmDue(t)
 	local now = GetTime()
 	if not t or t <= now then return end -- (past: the pass's own next run asks again)
 	if cursor.dueAt and cursor.dueAt > now and cursor.dueAt <= t + 0.01 then return end -- (a sooner one set)
-	cursor.dueAt = t
+	cursor.dueAt, cursor.timers = t, (cursor.timers or 0) + 1
 	C_Timer.After(t - now, cursor.FireDue)
 end
 function cursor.FireDue()
 	-- (A later one replaced by a sooner one fires too: only the one wanted now runs.)
-	if cursor.dueAt and GetTime() + 0.01 < cursor.dueAt then return end
+	-- (The last one out and still too soon: it came early by GetTime (the engine rule
+	-- forever.c_timer.early-by-gettime), asked again for what's left. Let go, no sweep came till a pass
+	-- asked. With a later one out too, that one runs it, EVERY on at most. 2026-12-13.)
+	cursor.timers = (cursor.timers or 1) - 1
+	local left = cursor.dueAt and cursor.dueAt - GetTime() or 0
+	if left > 0.01 then
+		if cursor.timers <= 0 then
+			cursor.timers = 1
+			C_Timer.After(left, cursor.FireDue)
+		end
+		return
+	end
 	cursor.dueAt = nil
 	cursor.RunDue()
 end

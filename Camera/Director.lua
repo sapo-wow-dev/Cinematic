@@ -306,7 +306,7 @@ local REST_STEP = 1 -- seconds
 local FIGHT_STEP, FIGHT_SETTLE = 5, 3
 local SHEATH_WINDOW = 1.5 -- seconds (Camera.lua's WeaponCozy: drawn within 1.5 s of the key)
 local sleep = { frameOn = false, sleptAt = 0, dueAt = 0, dueWhy = nil, quickUntil = 0, padOn = false,
-	padAt = -math.huge, hooked = false }
+	padAt = -math.huge, hooked = false, free = {} }
 -- (Whether a gamepad's on: only for ns.perfOld.directorPadAwake, awake every
 -- frame with one, as before 2026-12-09; it rests now, its stick rousing it,
 -- RestNo. Read once a second.)
@@ -413,8 +413,33 @@ local function Watched(pace, now)
 	if rule < wait then wait = rule end
 	return wait
 end
--- The guard's frame loop off till the next step, on a timer (one function,
--- made once; a timer from an earlier rest finds dueAt moved on and does nothing).
+-- The rest's timer. It can come before its time by GetTime (the engine rule forever.c_timer.early-by-gettime,
+-- 2026-12-13): let go then, as an earlier rest's is, its step never came, the standing-still camera's start
+-- or the Calm Timer's end missed till something else woke it. So each timer has a function of its own (sleep.timer:
+-- this rest's), and this rest's, come early, is asked again for what's left (TimerStep). Not counted out, as the
+-- Shoulder Cam's (drive.TimerStep): its waits are a second at most, here an earlier rest's may be due an hour on,
+-- and held the count up till then.
+-- Cost: a rest, one taken off a list and put back, nothing made once there's one for each timer out at once (LONG:
+-- a longer wait in parts, so an hour's don't gather there). Once a minute of a wait that long, a compare.
+local LONG = 60 -- seconds
+local function AskStep(wait)
+	local free = sleep.free
+	local fire = free[#free]
+	if fire then
+		free[#free] = nil
+	else
+		fire = function()
+			free[#free + 1] = fire
+			if sleep.timer ~= fire then return end -- (an earlier rest's)
+			sleep.timer = nil
+			TimerStep()
+		end
+	end
+	if wait > LONG then wait = LONG end
+	sleep.timer, sleep.comesAt = fire, GetTime() + wait
+	C_Timer.After(wait, fire)
+end
+-- The guard's frame loop off till the next step, on a timer.
 local function Sleep(now)
 	if sleep.frameOn then
 		sleep.frameOn = false
@@ -525,12 +550,12 @@ local function Sleep(now)
 	end
 	if wait == math.huge then
 		-- (Nothing to step for: no timer. A wake, a rouse or the next rest's own sum brings the next step.)
-		sleep.dueAt = math.huge
+		sleep.dueAt, sleep.timer = math.huge, nil
 		stats.rest.timerless = (stats.rest.timerless or 0) + 1
 	else
 		if wait < 0.001 then wait = 0.001 end
 		sleep.dueAt = now + wait
-		C_Timer.After(wait, TimerStep)
+		AskStep(wait)
 	end
 	if not sleep.hooked then HookWakes() end
 end
@@ -609,7 +634,16 @@ OnUpdate = ns.Profiled("Camera director guard", OnUpdate)
 TimerStep = function()
 	if sleep.frameOn or not ns.DirectorLive() then return end
 	local now = GetTime()
-	if now < sleep.dueAt - 0.0005 then return end -- (an earlier rest's timer)
+	if now < sleep.dueAt - 0.0005 then
+		-- (Early, or a LONG part of the wait done: asked again for the rest of it. How many, and by how much at
+		-- most: for /cine debug calmend 2.)
+		local early, rest = sleep.comesAt - now, stats.rest
+		if early > 0.0005 then
+			rest.early = (rest.early or 0) + 1
+			if early > (rest.earliest or 0) then rest.earliest = early end
+		end
+		return AskStep(math.max(sleep.dueAt - now, 0.001))
+	end
 	local elapsed = now - sleep.sleptAt
 	sleep.sleptAt = now
 	stats.rest.timerSteps = stats.rest.timerSteps + 1

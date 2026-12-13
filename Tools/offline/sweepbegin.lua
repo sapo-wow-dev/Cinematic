@@ -163,9 +163,9 @@ local cursor = Local("cursor", "table", "ArmDue")
 Check("5. the sweep's state is reachable", cursor and cursor.ArmDue and cursor.RunDue)
 if cursor then
 	-- luacheck: push ignore 111 112 113 121 122
-	local now, timers, started = 5000, {}, 0
+	local now, timers, started, early = 5000, {}, 0, 0
 	GetTime = function() return now end
-	C_Timer.After = function(seconds, fn) timers[#timers + 1] = { at = now + seconds, fn = fn } end
+	C_Timer.After = function(seconds, fn) timers[#timers + 1] = { at = now + seconds - early, fn = fn } end
 	cursor.On = function() return true end
 	cursor.NotReady = function() return nil end
 	local wakes = 0
@@ -191,6 +191,16 @@ if cursor then
 	TimersOnly(12.4)
 	Check("5. no pass: the timer starts a sweep each 4 s (3 in 12.4 s)", started == 4 or started == 3, started .. " started")
 	Check("5. no pass booked for the next sweep", wakes == 0, wakes .. " booked")
+	-- (The timer come 40 ms before its time by GetTime, the engine rule forever.c_timer.early-by-gettime:
+	-- asked again, not let go. 2026-12-13.)
+	for _ = 1, 60 do now = now + 0.1 end
+	timers, started, early = {}, 0, 0.05
+	cursor.dueAt, cursor.timers = nil, 0
+	cursor.ArmDue(now + 0.54)
+	TimersOnly(12.4)
+	Check("5. its timer 40 ms early: the sweeps still come (3-4 in 12.4 s)", started >= 3 and started <= 4, started .. " started")
+	Check("5. its timer 40 ms early: no timers pile up (1 out)", #timers == 1, #timers .. " out")
+	early = 0
 	ns.DotNameUnasked(now) -- (a pass that didn't ask)
 	started = 0
 	TimersOnly(9)

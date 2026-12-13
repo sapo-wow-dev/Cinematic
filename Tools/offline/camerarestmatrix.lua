@@ -39,6 +39,7 @@ local function RunMode(mode)
 	local named = {}
 	local driverFrames = {}
 	local mouseHeld, looking = false, false
+	local earlyBy, wholeMs = 0, false -- (step 25: timers come this early by GetTime, read in whole ms)
 	local inFight = false -- (UnitAffectingCombat: step 19's fight)
 	local gossipQuests, px, py = 0, 0, 0 -- (steps 22b-22c: the quest giver's quests, where you stand)
 	local questFrames = {} -- (QuestCam.lua's loop frame: its wait, close grace and hold; the script watcher's)
@@ -58,7 +59,7 @@ local function RunMode(mode)
 			ns.perfOld = { directorSleep = true, shoulderSleep = true, selfSelectHooks = true, triggersTicker = true,
 				walkRest = true, directorBusyRest = true }
 		end
-		GetTime = function() return clock end
+		GetTime = function() return wholeMs and math.floor(clock * 1000 + 1e-6) / 1000 or clock end
 		debugstack = function() return "" end
 		GetBindingKey = function() return nil end
 		ChatEdit_GetActiveWindow = function() return nil end -- (not typing in chat)
@@ -141,7 +142,7 @@ local function RunMode(mode)
 		-- (Real timers, run in time order by the frame loop below.)
 		local function Timer(delay, fn, every, times)
 			timerSeq = timerSeq + 1
-			local t = { at = clock + math.max(delay or 0, 0), fn = fn, every = every, times = times, seq = timerSeq,
+			local t = { at = clock + math.max((delay or 0) - earlyBy, 0), fn = fn, every = every, times = times, seq = timerSeq,
 				src = Source() }
 			function t.Cancel(self) self.cancelled = true end
 			function t.IsCancelled(self) return self.cancelled == true end
@@ -1344,6 +1345,80 @@ local function RunMode(mode)
 		Run(1)
 	end
 
+	-- 25. Rest timers that come early by GetTime (the engine rule forever.c_timer.early-by-gettime, 2026-12-13):
+	-- the director's known moment (the Calm Timer's end, stood in) still decided, whatever else is out. Each
+	-- early by 0, 4, 15 and 40 ms, GetTime in whole ms, the end at 8 places in a frame:
+	--   alone   its own timer the only one out;
+	--   later   one from an earlier rest out too, due long after it (10 s);
+	--   sooner  one from an earlier rest out too, due before it.
+	-- Noted: how many were decided within 3 frames, the latest, and the most timers the director had out.
+	do
+		ns.WakeDirector("test: early timers")
+		Run(12) -- (the timers of the steps before: gone)
+		local realStill, realDelay = ns.stillSince, db.idleOrbitDelay
+		local calmAt = 0
+		ns.CalmLeft = function()
+			local left = calmAt - GetTime()
+			if left > 0 then return left, 10 end
+		end
+		ns.stillSince = clock - 1000
+		local function Out()
+			local n = 0
+			for _, t in ipairs(timers) do
+				if not t.cancelled and t.src == "Camera/Director.lua" then n = n + 1 end
+			end
+			return n
+		end
+		wholeMs = true
+		for _, case in ipairs({ "alone", "later", "sooner" }) do
+			local met, latest, most, asked = 0, 0, 0, 0
+			for _, early in ipairs({ 0, 0.004, 0.015, 0.04 }) do
+				earlyBy = early
+				for phase = 0, 7 do
+					if case ~= "alone" then
+						calmAt = clock + (case == "later" and 10 or 0.6)
+						ns.WakeDirector("test: an earlier rest")
+						Run(0.2)
+					end
+					calmAt = clock + 1.2 + phase * DT / 8
+					ns.WakeDirector("test: its rest")
+					Run(0.1)
+					local firesBefore = timerFires["Camera/Director.lua"] or 0
+					local frames, at, last = 0, nil, ns.directorStats.decides
+					for _ = 1, 120 do
+						Tick()
+						most = math.max(most, Out())
+						if GetTime() >= calmAt then
+							frames = frames + 1
+							if not at and ns.directorStats.decides > last then at = frames end
+						end
+						last = ns.directorStats.decides
+					end
+					asked = math.max(asked, (timerFires["Camera/Director.lua"] or 0) - firesBefore)
+					if at and at <= 3 then met = met + 1 end
+					latest = math.max(latest, at or 999)
+					if case == "later" then Run(10) end
+				end
+			end
+			Note("early." .. case, ("%d of 32 met, the latest at frame %s"):format(met, latest == 999 and "never" or latest))
+			Note("early." .. case .. ".met", met)
+			Note("early." .. case .. ".most", most)
+			Note("early." .. case .. ".fires", asked)
+		end
+		-- (A wait of 130 s, asked in parts (Director.lua's LONG): no step before its end, one at it.)
+		calmAt = clock + 130
+		ns.WakeDirector("test: a long wait")
+		Run(1)
+		local longBefore = ns.directorStats.decides
+		Run(128)
+		Note("early.longBefore", ns.directorStats.decides - longBefore)
+		Run(1.1)
+		Note("early.longAt", ns.directorStats.decides - longBefore)
+		earlyBy, wholeMs = 0, false
+		ns.CalmLeft, ns.stillSince, db.idleOrbitDelay = realCalm, realStill, realDelay
+		Run(1)
+	end
+
 	out.timerErrors = timerErrors
 	out.warnings = #wow.warnings
 	-- (Errors the addon caught (they'd stop it for the session): listed.)
@@ -1667,6 +1742,21 @@ Check("a trigger of ours with no Only if: no steps (0)", new["held.none"] == 0, 
 Check("a trigger of ours held by its Only if (sitting): REST_STEP steps while it holds it (2-4 in 3 s)",
 	type(new["held.unknown"]) == "number" and new["held.unknown"] >= 2 and new["held.unknown"] <= 4,
 	tostring(new["held.unknown"]))
+-- Rest timers that come early by GetTime (step 25).
+for _, case in ipairs({ { "alone", "its timer the only one out" }, { "later", "an earlier rest's out, due long after" },
+	{ "sooner", "an earlier rest's out, due before" } }) do
+	local key = "early." .. case[1]
+	Check(("a rest timer up to 40 ms early, %s: every known moment decided within 3 frames (new)"):format(case[2]),
+		new[key .. ".met"] == 32, tostring(new[key]))
+	-- (Asked again, not multiplied: its own and the earlier rests' out; each fires once and a frame at a
+	-- time more while early, 40 ms: 3 frames.)
+	Check(("a rest timer early, %s: no timers pile up (3 out, 5 fires at most)"):format(case[2]),
+		new[key .. ".most"] <= 3 and new[key .. ".fires"] <= 5,
+		("most out %s, fires %s"):format(tostring(new[key .. ".most"]), tostring(new[key .. ".fires"])))
+end
+Check("a known moment 130 s off: no decision before it, one at it (new)", new["early.longBefore"] == 0
+	and new["early.longAt"] == 1, ("%s before, %s after"):format(tostring(new["early.longBefore"]),
+	tostring(new["early.longAt"])))
 Check("no errors caught in either run (an error stops Cinematic for the session)", #old.errors == 0
 	and #new.errors == 0, ("old %d, new %d"):format(#old.errors, #new.errors))
 print(fails == 0 and "ALL PASS" or ("FAILED: %d"):format(fails))
