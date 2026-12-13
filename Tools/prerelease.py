@@ -30,6 +30,8 @@ PASS or FAIL line with its own time, then one line for all of it:
 - the offline tests of fixed bugs (OFFLINE_TESTS: no FAIL line), and every
   other offline test found in Tools/offline (found_tests: one printing PASS /
   FAIL / ok lines that isn't an audit matrix), so none is left out;
+- a setting changed while playing against a fresh login on the same settings
+  (Tools/offline/switchreload.py: the short share; --full by hand);
 - the game settings check (Tools/cvarcheck.py): every CVar and every write of
   one in the shipped code is in Tools/cvars-owned.txt with how the player's
   own value gets back; a new one fails until it is;
@@ -289,7 +291,9 @@ CLIENT_ARG = re.compile(r'client\w*\s*=\s*[^\n]*arg\s+and\s+arg\[1\]')
 # the updates on your saved settings). A helper that matches goes here too.
 NOT_RUN = {"sweep.lua", "check.lua", "migrate-test.lua",
            # (Stand-ins dofile'd by tests: the rest-sleep matrices' clock, Range Vision's game.)
-           "restclock.lua", "rangevisionenv.lua"}
+           "restclock.lua", "rangevisionenv.lua",
+           # (Run through switchreload.py: a long run in one process dies at random.)
+           "switchreload.lua"}
 
 
 def found_tests():
@@ -497,6 +501,12 @@ def judge_test(ok, output):
     if re.search(r"(?i)all passed|all pass$|^ok$", end):
         return True, end
     return False, "no PASS lines and no all-passed end: " + end
+
+
+def judge_switch(ok, output):
+    # (Its NOTE lines too: known false alarms that no longer show, to take off its list.)
+    ok, detail = judge_test(ok, output)
+    return ok, detail + "".join("\n      " + l[:220] for l in output.splitlines() if l.startswith("NOTE "))
 
 
 def judge_audit(ok, output):
@@ -866,6 +876,11 @@ def main():
         jobs.append(Job("offline check (profiles, ids)", lua + ["Tools/offline/check.lua"], judge_check))
         for client in CLIENTS:
             jobs.append(Job("offline sweep, %s" % client, lua + ["Tools/offline/sweep.lua", client], judge_sweep))
+        for client in CLIENTS:
+            jobs.append(Job("a setting changed while playing does what it does after a login, %s" % client,
+                            [PY, "-I", "Tools/offline/switchreload.py", client], judge_switch, cores=3, limit=1800))
+        jobs.append(Job("switch against reload's own checks (Tools/offline/switchreload.py --selftest)",
+                        [PY, "-I", "Tools/offline/switchreload.py", "--selftest"], judge_test))
         for name, script, *args in OFFLINE_TESTS + found_tests():
             jobs.append(Job(name, lua + [script] + args, judge_test))
         jobs.append(Job("prerelease's own checks (the in-game gate)", [PY, "-I", "Tools/prerelease.py", "--selftest"],

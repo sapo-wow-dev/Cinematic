@@ -1,10 +1,14 @@
 
 -- Switch against reload: a change made while playing must leave everything as
 -- a fresh login with the same settings would (offline, Lua 5.1 via run.py):
+--   python -I Tools/offline/switchreload.py               PASS or FAIL: both clients, the release check's share
+--   python -I Tools/offline/switchreload.py --full        everything below but profiles (see there)
+-- One part of it by hand (run by itself a long one dies at random, so switchreload.py runs it in pieces):
 --   python -I Tools/offline/run.py Tools/offline/switchreload.lua <forever|retail> profiles [from [to]]
 --   python -I Tools/offline/run.py Tools/offline/switchreload.lua <forever|retail> settings <profile> [from-to] [words]
 --   python -I Tools/offline/run.py Tools/offline/switchreload.lua <forever|retail> values <profile> [from-to] [words]
 --   python -I Tools/offline/run.py Tools/offline/switchreload.lua <forever|retail> plant|plantvalues <profile> [from-to] [words]
+--   python -I Tools/offline/run.py Tools/offline/switchreload.lua <forever|retail> broken|brokenvalues <profile> [from-to] [words]
 -- settings: the checkboxes. values: the sliders, dropdowns, number boxes and round picks, two
 -- values each (a slider's and a box's lowest and highest; a list's Off, None or The game's, and
 -- the last other one), moved as a player does. Their items read "slider:key=high".
@@ -22,9 +26,12 @@
 --      settings, Cinematic's own frames in view, and errors on one side only.
 -- The same steps with no change made first (the control): what differs there
 -- is the login itself or the bench, and is left out of every case.
--- A difference is a lead, not a verdict: read the code before calling it a bug.
+-- settings and values: a difference, or a change that errors, is a FIND and fails, unless KNOWN below
+-- lists it (the change AND what differs). New one: read the code, then fix the bug, or list it with why.
+-- profiles has no list: its differences are leads only.
 -- "plant": a known break put in (settings written with nothing refreshed), which must
 -- be found, or a clean run means nothing. (One that needs no refresh shows nothing, rightly.)
+-- "broken": the same break, judged as settings and values are: its run must FAIL.
 -- luacheck: push ignore 111 112 113 121 122 142 143
 local client, mode, argA, argB, argC = arg[1] or "forever", arg[2] or "profiles", arg[3], arg[4], arg[5]
 local FPS = 20
@@ -98,6 +105,10 @@ dofile = function(path)
 				local fill = Fill(f)
 				if type(file) ~= "table" then rawset(fill, "_texture", file) rawset(fill, "_atlas", nil) end
 			end
+			-- (No list of addons: the stand-in's stub for their number stopped the Profiler page's pass.)
+			if type(rawget(_G, "C_AddOns")) == "table" then rawset(_G.C_AddOns, "GetNumAddOns", function() return 0 end) end
+			-- (And its stand-in for a game part the recording lacks, the rested XP fill say.)
+			rawset(wow.Stub, "GetParent", function() return rawget(_G, "UIParent") end)
 			-- (A game region the recording gives no parent: one all the same, as every region has.)
 			local getParent = M.GetParent
 			M.GetParent = function(f)
@@ -155,9 +166,19 @@ dofile = function(path)
 						end
 						if type(made) == "table" and info then
 							rawset(made, "_srMade", info.short_src:gsub("\\", "/") .. ":" .. info.currentline)
+							if name == "CreateMaskTexture" then rawset(made, "_srCuts", {}) end
 						end
 						return made
 					end
+				end
+			end
+			-- (What each mask cuts: one on nothing is no look. A shape taken off leaves its mask object.)
+			for name, on in pairs({ AddMaskTexture = true, RemoveMaskTexture = false }) do
+				local was = rawget(M, name)
+				M[name] = function(f, mask, ...)
+					local cuts = type(mask) == "table" and rawget(mask, "_srCuts")
+					if cuts then cuts[f] = on or nil end
+					if was then return was(f, mask, ...) end
 				end
 			end
 			-- (The ones the stand-in has no method for: kept, answering as its stub did.)
@@ -209,12 +230,121 @@ local function Write(path, name, value)
 	f:close()
 end
 
+-- Known false alarms ------------------------------------------------------------------
+-- Each read in the code first. change: the items (patterns, whole); differs: what may differ with
+-- them (patterns, whole; { what, what it read after the change }); reloaded: what the fresh login must read, "-" = never set there (any other
+-- answer is a new find). client: that one only. A listed change is tried in a batch apart, so its
+-- alarm hides nothing of the others'. switchreload.py says which ones stopped showing: take those out.
+local KNOWN = {
+	{ change = { "dropdown:Links/%?#%d+=find" }, reloaded = "-",
+		differs = { "art UI/FrameLinks%.lua:%d+ | in view", "ours UI/FrameLinks%.lua:%d+ | in view",
+			"art Options%.lua:%d+ | in view", "art Skin%.lua:%d+ | in view", "ours Skin%.lua:%d+ | in view" },
+		why = "the pick opens the Find a frame box, which isn't open after a login" },
+	{ change = { "slider:Tint_Style/Strength=low" },
+		differs = { "error: .*Atmosphere/Tint%.lua:%d+: table index is nil" },
+		why = "the slider stays hidden until a time of day is picked: no player can move it then" },
+	{ change = { "tiles:Look_Unit_Frame_Style_Unit_frames:_Default/ufShape=game",
+			"tiles:Look_Unit_Frame_Style_Unit_frames:_Default/ufShape=none", "ufStyle", "handleFrames", "styleGeneral",
+			"showInUnits" }, reloaded = "-",
+		differs = { "game UIParent, .*Portrait | points", "game UIParent, .*Text | points",
+			"game UIParent, .*TextString | points" },
+		why = "portraits and bar numbers put back where they were, places the recording doesn't hold" },
+	{ change = { "buttons:Look_Your_Cast_Bar_Cast_bars:_You/These_bars=own",
+			"buttons:Look_Your_Cast_Bar_Cast_bars:_You/plateCastOutline=game",
+			"buttons:Look_Your_Cast_Bar_Cast_bars:_You/plateCastShadow=game" }, reloaded = "-",
+		differs = { "game UIParent, .*CastingBarFrame%.Text | SetShadowColor",
+			"game UIParent, .*CastingBarFrame%.Text | SetShadowOffset" },
+		why = "the cast bar text's shadow put back, where the recording has none: this check CAN'T TELL whether"
+			.. " what's put back is the game's own" },
+	{ change = { "buttons:tooltipBarColor=game", "tooltipStyle", "handleFrames", "styleGeneral", "mouseover" }, reloaded = "-",
+		differs = { "game UIParent, GameTooltip%.StatusBar | SetStatusBarColor" },
+		why = "the game colors a tooltip's bar itself at each value" },
+	{ change = { "dropdown:Themes/%?#%d+=game", "tiles:Look_Cast_Style_Cast_bars:_Default/plateCastFill=game",
+			"handlePlateStyle", "plateCastStyle", "handleFrames", "styleGeneral", "handlePlates" }, reloaded = "-",
+		differs = { "game nameplate%d plate:UnitFrame%.CastBarsContainer%.castBar | SetStatusBarColor",
+			"game nameplate%d plate:UnitFrame%.CastBarsContainer%.castBar | SetStatusBarTexture",
+			"game UIParent, .*CastingBarFrame | SetStatusBarColor", "game UIParent, .*CastingBarFrame | SetStatusBarTexture" },
+		why = "the game sets a cast bar's fill and color itself at each cast" },
+	{ change = { "row:plate:Friends" }, reloaded = "1",
+		differs = { "setting savedCVars%.nameplateShowFriendlyPlayers" },
+		why = "Cinematic's note of your own value, the same as the one in use: the game setting itself is the same" },
+	{ change = { "row:plate:GroupMembers", "row:plate:FriendlyMinions" }, reloaded = "-",
+		differs = { "cvar nameplate[Ss]how[Ff]riendly[Pp]layers", "setting cvarsBefore%.nameplateShowFriendlyPlayers",
+			"setting cvarsOursChars%.nameplateShowFriendlyPlayers%..*" },
+		why = "a nameplate row unticked leaves the game setting it had switched on, and the next login puts yours back:"
+			.. " meant, says Effects.lua (PLATE_KIND_CVARS, RowsStillWant)" },
+	{ change = { "profilerPage", "profilerReadout" }, reloaded = "-",
+		differs = { "art ProfilerPage%.lua:%d+ | in view", "ours ProfilerPage%.lua:%d+ | in view" },
+		why = "the CPU readout shows after a login with the game's first figure, which the bench never gives" },
+	{ change = { "handleGamepad" }, client = "forever", reloaded = "true", -- (on a plate already up)
+		differs = { "game nameplate%d plate:UnitFrame%.SoftTargetFrame | SetIgnoreParentAlpha" },
+		why = "the interact prompt kept as its plate fades: set as the plate is next faded, when it first matters" },
+	{ change = { "musicInCinematic", "visualEffects" }, reloaded = "-",
+		differs = { "setting musicVolume" },
+		why = "Cinematic's note of your music volume: with the page off the next login forgets it (ns.RestoreMusicVolume)" },
+	{ change = { "row:bubble:Say" }, reloaded = "0",
+		differs = { "game bubble%.inside | alpha" },
+		why = "a kind's bubbles are hidden as a line comes: the one here came before the change, and again after the login" },
+	{ change = { "storyZoneCard" },
+		differs = { { "art Visions/TimeOfDay%.lua:%d+ | in view", "-" }, { "ours Visions/TimeOfDay%.lua:%d+ | in view", "-" } },
+		why = "the time of day's title under the game's zone name, which only a login shows" },
+}
+-- (Switches over so much that nothing else shows beside them: each tried by itself.)
+local ALONE = { handlePlates = true, handleFrames = true, styleGeneral = true, mouseover = true, showInUnits = true,
+	["row:plate:Friends"] = true }
+local knownSeen = {}
+local function Any(patterns, text)
+	for _, pattern in ipairs(patterns) do if text:find("^" .. pattern .. "$") then return true end end
+	return false
+end
+local function Listed(id, n)
+	local entry = KNOWN[n]
+	return (not entry.client or entry.client == client) and Any(entry.change, id)
+end
+-- (Is what differs one of the list's, for a change that was made? d: what each look read, none for an error.)
+local function Fits(entry, key, d)
+	for _, each in ipairs(entry.differs) do
+		local what, switched = each, nil
+		if type(each) == "table" then what, switched = each[1], each[2] end
+		if Any({ what }, key) then
+			for _, value in pairs(d or {}) do
+				if entry.reloaded and value[2] ~= entry.reloaded or switched and not Any({ switched }, value[1]) then
+					return false
+				end
+			end
+			return true
+		end
+	end
+	return false
+end
+local function IsKnown(list, key, d)
+	for n, entry in ipairs(KNOWN) do
+		local fits = Fits(entry, key, d)
+		if fits then
+			for _, id in ipairs(list) do
+				if Listed(id, n) then
+					if not knownSeen[n] then
+						knownSeen[n] = true
+						print(("KNOWN %d seen"):format(n))
+					end
+					return true
+				end
+			end
+		end
+	end
+	return false
+end
+
 -- Playing -------------------------------------------------------------------------
 local frameMap = Bench.FrameMap(nil, client)
 assert(frameMap, "no frame map: Tools/sim/blizzard/" .. client .. ".lua")
 -- (The map was taken with Cinematic fading the UI: its alphas are ours, not the game's. A login starts with
 -- every frame drawn; left as they were, a faded frame nobody brings back read as a bug on the fresh side.)
-for _, info in pairs(frameMap) do info.alpha = "1" end
+-- (A color the recording couldn't read: white, as a bar never colored. With none, Cinematic had none to put back.)
+for _, info in pairs(frameMap) do
+	info.alpha = "1"
+	if info.color and info.color:find("?", 1, true) then info.color = nil end
+end
 local function Play(bench, seconds)
 	for _ = 1, math.floor(seconds * FPS) do bench:Step(1 / FPS) end
 end
@@ -224,6 +354,8 @@ local plateMap = (realDofile("Tools/sim/scenarios/" .. (client == "retail" and "
 	or client == "forever" and "calibrate-city-forever" or "none") .. ".lua") or {}).plateMap
 assert(plateMap, "no nameplate parts in the recording")
 for _, info in pairs(plateMap) do info.alpha = "1" end
+-- (Recorded asleep, hidden: never woken, every nameplate look was out of view here, 2026-12-13.)
+plateMap.UnitFrame.shown = "true"
 collectgarbage("collect")
 -- (Our preview's copy of a plate empties the game's aura pool, which the recording's parts don't have.)
 local buildPlate = Bench.BuildPlate
@@ -243,6 +375,14 @@ local function OnScreen(bench)
 	units.nameplate2 = { exists = true, guid = "Player-1-00000098", name = "Plate Friend", reaction = 5, hp = 90, isplayer = true }
 	bench:PlateAdded("nameplate1")
 	bench:PlateAdded("nameplate2")
+	-- (The quest tracker's header, its words and gold not in the recording: without words nothing's put back on it.)
+	for path, f in pairs(bench.gameFrames or {}) do
+		if path:find("ObjectiveTrackerFrame%.Header%.Text$") then
+			f:SetText("Objectives")
+			f:SetTextColor(1, 0.82, 0)
+			f:SetVertexColor(1, 0.82, 0)
+		end
+	end
 	local make = bench.wow.CreateFrame or CreateFrame
 	local bubble = make("Frame", nil, WorldFrame)
 	local inside = make("Frame", nil, bubble)
@@ -258,7 +398,9 @@ local function OnScreen(bench)
 	bench:Fire("CHAT_MSG_SAY", "Hello there", "Plate Friend", "", "", "Plate Friend", "", 0, 0, "", 0, 1, "Player-1-00000098")
 end
 local function Login(state)
-	local opts = { client = client, fps = FPS, frameMap = frameMap, plateMap = plateMap, cvars = state and state.cvars,
+	local opts = { client = client, fps = FPS, frameMap = frameMap, plateMap = plateMap,
+		-- (The game's personal resource display on: off, Cinematic leaves its frame as it is.)
+		cvars = state and state.cvars or { nameplateShowSelf = "1" },
 		saved = state and state.account, savedChar = state and state.char }
 	local bench = Bench.New(opts)
 	bench.seenErrors = {}
@@ -287,7 +429,9 @@ end
 -- A setter never called reads as the one it starts from.
 local UNSET = { SetScale = { ["1"] = true }, SetIgnoreParentAlpha = { ["false"] = true, ["nil"] = true },
 	SetDesaturated = { ["false"] = true, ["nil"] = true, ["0"] = true }, SetVertexColor = { ["1,1,1"] = true, ["1,1,1,1"] = true },
-	SetTexCoord = { ["0,1,0,1"] = true }, SetText = { [""] = true, ["nil"] = true } }
+	SetTexCoord = { ["0,1,0,1"] = true }, SetColorTexture = { ["0,0,0,0"] = true },
+	SetTexture = { ["nil"] = true }, SetMaskTexture = { ["ui-hud-minimap-frame-generic-mask"] = true }, -- (the game's own mask)
+	SetText = { [""] = true, ["nil"] = true } }
 local function AsStarted(f, name, value)
 	if UNSET[name] and UNSET[name][value] then return true end
 	-- (A getter the bench has no answer for, put back as it was read: its stand-in.)
@@ -297,6 +441,10 @@ local function AsStarted(f, name, value)
 	local function Plain(text) return (text:gsub(",nil", ""):gsub(",$", "")) end
 	local a, b = Plain(start), Plain(value)
 	return a == b or a == b .. ",1" or b == a .. ",1"
+end
+-- (The dirt on a plate is a patch picked at random each login, ScatterGrit in Style/UnitStyle.lua.)
+local function Random(set, name)
+	return name == "SetTexCoord" and type(set.SetTexture) == "string" and set.SetTexture:find("Shapes\\Grit", 1, true)
 end
 local function InView(f)
 	local n = 0
@@ -353,15 +501,21 @@ local function Look(bench)
 	end
 	for at, n in pairs(own) do Put("ours " .. at .. " | in view", tostring(n)) end
 	-- (Its textures and texts in view, the same way, with what was set on them.)
+	local function Cuts(mask)
+		local cuts = rawget(mask, "_srCuts")
+		for f in pairs(cuts or {}) do if InView(f) then return true end end
+		return not cuts
+	end
 	local art, many = {}, {}
 	local function Art(f)
 		if not InView(f) then return end
 		for _, region in ipairs(rawget(f, "_regions") or {}) do
 			local at = rawget(region, "_srMade")
-			if at and not at:find("Dev/") and InView(region) then
+			if at and not at:find("Dev/") and InView(region) and Cuts(region) then
 				local parts = { "a" .. Text(rawget(region, "_alpha") or 1) }
-				for name, value in pairs(rawget(region, "_set") or {}) do
-					if not (UNSET[name] and UNSET[name][value]) then parts[#parts + 1] = name .. " " .. value end
+				local set = rawget(region, "_set") or {}
+				for name, value in pairs(set) do
+					if not (UNSET[name] and UNSET[name][value]) and not Random(set, name) then parts[#parts + 1] = name .. " " .. value end
 				end
 				table.sort(parts)
 				art[at], many[at] = art[at] or {}, (many[at] or 0) + 1
@@ -383,7 +537,7 @@ local function Look(bench)
 	local function Settings(at, t, depth)
 		for k, v in pairs(t) do
 			local key = at .. tostring(k)
-			if not (depth == 0 and (k == "profiles" or k == "log")) then
+			if not (depth == 0 and (k == "profiles" or k == "log" or k == "profiler" or k == "npcTitles")) then -- (kept data)
 				if type(v) == "table" and depth < 3 then Settings(key .. ".", v, depth + 1) else Put("setting " .. key, Text(v)) end
 			end
 		end
@@ -424,6 +578,27 @@ local function LookAround(bench)
 	return looks
 end
 
+-- (A slow fade caught partway, a frame sooner or later: 0.40 against 0.42, 2026-12-12.)
+local FADE = 0.03
+-- (The same but for a number's last digit: the letterbox's 0.616 high against 0.615, 2026-12-13.)
+local ROUNDED = 0.0015
+local function Rounded(a, b)
+	local NUMBER = "%-?%d+%.?%d*"
+	if a:gsub(NUMBER, "#") ~= b:gsub(NUMBER, "#") then return false end
+	local next_ = b:gmatch(NUMBER)
+	for x in a:gmatch(NUMBER) do
+		if math.abs(tonumber(x) - tonumber(next_())) > ROUNDED then return false end
+	end
+	return true
+end
+local function Same(key, a, b)
+	if a == b then return true end
+	if key:find("^art ") and a and b then return Rounded(a, b) end
+	if not key:find("^game .* | alpha$") then return false end
+	local x, y = tonumber(a), tonumber(b)
+	return x and y and x > 0 and y > 0 and math.abs(x - y) <= FADE or false
+end
+
 -- One case: state -> change -> looks; saved -> fresh -> looks.
 local WHEN = { "open", "walk", "fight", "after" }
 local function Case(state, change)
@@ -449,7 +624,7 @@ local function Case(state, change)
 		for k in pairs(fresh[when]) do keys[k] = true end
 		for k in pairs(keys) do
 			local a, b = live[when][k], fresh[when][k]
-			if a ~= b then
+			if not Same(k, a, b) then
 				diffs[k] = diffs[k] or {}
 				diffs[k][when] = { tostring(a or "-"), tostring(b or "-") }
 			end
@@ -484,8 +659,12 @@ local function Print(label, diffs, control, most)
 				value = value or diffs[k][when]
 			end
 		end
+		-- (Long ones that start the same: from just before they part.)
+		local one, two, part = value[1], value[2], 1
+		while part <= #one and one:byte(part) == two:byte(part) do part = part + 1 end
+		if part > 100 then one, two = "..." .. one:sub(part - 40), "..." .. two:sub(part - 40) end
 		print(("DIFF %s | %s%s | switched %s | reloaded %s | %s"):format(label, k,
-			many[k] > 1 and (" (%d of them)"):format(many[k]) or "", value[1]:sub(1, 120), value[2]:sub(1, 120),
+			many[k] > 1 and (" (%d of them)"):format(many[k]) or "", one:sub(1, 120), two:sub(1, 120),
 			table.concat(whens, " ")))
 	end
 	io.stdout:flush()
@@ -567,11 +746,13 @@ if mode == "profiles" then
 		end
 	end
 	print(("done: %d differences"):format(found))
-elseif mode == "settings" or mode == "values" or mode == "plant" or mode == "plantvalues" then
+elseif mode == "settings" or mode == "values" or mode == "plant" or mode == "plantvalues"
+	or mode == "broken" or mode == "brokenvalues" then
 	-- The settings' controls, as the sweep finds them (Dev/Sweep.lua Collect); each
 	-- changed as a click would, a batch at a time: argB "1-60" does those only.
 	local profile = argA or "Cinema"
-	local values = mode == "values" or mode == "plantvalues"
+	local values = mode == "values" or mode == "plantvalues" or mode == "brokenvalues"
+	local broken = mode == "broken" or mode == "brokenvalues"
 	local function Fire(f, script, ...)
 		local fn = f:GetScript(script)
 		if fn then fn(f, ...) end
@@ -848,20 +1029,26 @@ elseif mode == "settings" or mode == "values" or mode == "plant" or mode == "pla
 		for word in argC:lower():gmatch("[^,]+") do if text:find(word, 1, true) then return true end end
 		return false
 	end
-	-- (Every control's first value, then the seconds: never both in one batch.)
-	local second, counts = {}, {}
+	-- (Every control's first value, then the seconds: never both in one batch. Then the changes with a known
+	-- false alarm the same way, and those by themselves.)
+	local parts, counts, has = { {}, {}, {}, {}, {} }, {}, {}
 	for _, c in ipairs(Controls(probe.ns)) do
 		if Wanted(c) then
 			for n, item in ipairs(Items(c)) do
-				if n == 1 then ids[#ids + 1], pages[#pages + 1] = item[1], c.page
-				else second[#second + 1] = { item[1], c.page } end
+				local part = n == 1 and 1 or 2
+				for k in ipairs(KNOWN) do if Listed(item[1], k) then part, has[k] = n == 1 and 3 or 4, true end end
+				if ALONE[item[1]] then part = 5 end
+				table.insert(parts[part], { item[1], c.page })
 			end
 			local kind = values and c.id:match("^%a+") or "checkbox"
 			counts[kind] = (counts[kind] or 0) + 1
 		end
 	end
-	local firsts = #ids
-	for _, each in ipairs(second) do ids[#ids + 1], pages[#pages + 1] = each[1], each[2] end
+	local cuts = {}
+	for n, part in ipairs(parts) do
+		for _, each in ipairs(part) do ids[#ids + 1], pages[#pages + 1] = each[1], each[2] end
+		cuts[n] = #ids
+	end
 	for kind, n in pairs(counts) do print(("  %s: %d"):format(kind, n)) end
 	if values then print(("  (%d with no setting id, named by page and label)"):format(unnamed)) end
 	if argB == "list" then
@@ -874,76 +1061,48 @@ elseif mode == "settings" or mode == "values" or mode == "plant" or mode == "pla
 	local from, to = (argB or ""):match("^(%d+)%-(%d+)$")
 	from, to = tonumber(from) or 1, math.min(tonumber(to) or #ids, #ids)
 	print(("%d changes to try; doing %d to %d"):format(#ids, from, to))
+	for n, entry in ipairs(KNOWN) do
+		if not entry.client or entry.client == client then
+			print(("KNOWN %d %s | %s"):format(n, has[n] and "here" or "not here", table.concat(entry.change, " ")))
+		end
+	end
 	local control = Case(state, function(bench) Controls(bench.ns) end)
 	Print(profile .. " (pages opened, nothing changed)", control, nil, 40)
-	-- (A batch clicked at once; what differs is narrowed to the one setting it
-	-- takes by halves. A difference that needs two is said so.)
-	local found, told, taken, untaken = 0, {}, {}, {}
-	local function Try(list)
-		local want, left = {}, 0
-		for _, id in ipairs(list) do want[id] = true left = left + 1 end
-		local diffs, ok, note = Case(state, function(bench)
-			local controls = Controls(bench.ns)
-			-- (The settings window open while it's clicked and a moment after, as a player has it: kept
-			-- answers ask again only then, ns.SettingsGate. Closed, the vignette read as a bug, 2026-12-12.)
-			local open = bench.ns.shownSettingsCanvases
-			open.switchreload = true
-			Play(bench, 1)
-			for _, c in ipairs(controls) do
-				for _, item in ipairs(Items(c)) do
-					local id = item[1]
-					if want[id] then
-						local good, err, took = Change(bench, c, item)
-						if not good then print("FAIL change " .. id .. ": " .. tostring(err)) end
-						-- (One that took reads back changed: one that didn't tests nothing, and is said.)
-						if good and took then taken[id] = true else untaken[id] = true end
-					end
-				end
-			end
-			Play(bench, 2)
-			-- (Shut as the game shuts it: every kept answer asks again, ns.WatchSettingsCanvas. Left out,
-			-- the combat numbers' hold read as staying till a /reload, 2026-12-12.)
-			open.switchreload = nil
-			bench.ns.BumpSettings()
-		end)
-		if not ok then print("FAIL " .. table.concat(list, " ", 1, math.min(#list, 4)) .. ": " .. tostring(note)) end
-		local again = 0
-		for k in pairs(diffs) do
-			if told[k] and not control[k] then again = again + 1 end
-			if control[k] or told[k] then diffs[k] = nil end
-		end
-		return diffs, again
-	end
-	-- (The planted break: each setting written as its click would, with nothing
-	-- refreshed, the mistake this looks for. Found, or the check sees nothing.)
-	if mode == "plant" or mode == "plantvalues" then
+	-- What a change writes in the settings, for the planted breaks ({ key = { value } }).
+	local function Writes(id)
 		local function Copy(v)
 			if type(v) ~= "table" then return v end
 			local out = {}
 			for k, x in pairs(v) do out[k] = Copy(x) end
 			return out
 		end
-		local function Same(a, b)
+		local function Alike(a, b)
 			if type(a) ~= "table" or type(b) ~= "table" then return a == b end
-			for k, v in pairs(a) do if not Same(v, b[k]) then return false end end
+			for k, v in pairs(a) do if not Alike(v, b[k]) then return false end end
 			for k in pairs(b) do if a[k] == nil then return false end end
 			return true
 		end
+		local bench, set = Login(state), {}
+		Play(bench, 1)
+		local list, before = Controls(bench.ns), {}
+		for k, v in pairs(bench.ns.db) do if k ~= "profiles" and k ~= "log" then before[k] = Copy(v) end end
+		for _, c in ipairs(list) do
+			for _, item in ipairs(Items(c)) do
+				if item[1] == id then Change(bench, c, item) end
+			end
+		end
+		for k, v in pairs(bench.ns.db) do
+			if k ~= "profiles" and k ~= "log" and not Alike(before[k], v) then set[k] = { Copy(v) } end
+		end
+		for k in pairs(before) do if bench.ns.db[k] == nil then set[k] = {} end end
+		return set
+	end
+	-- (The planted break: each setting written as its click would, with nothing
+	-- refreshed, the mistake this looks for. Found, or the check sees nothing.)
+	if mode == "plant" or mode == "plantvalues" then
 		local tried, caught = 0, 0
 		for n = from, to do
-			local bench, set = Login(state), {}
-			Play(bench, 1)
-			local list, before = Controls(bench.ns), {}
-			for k, v in pairs(bench.ns.db) do if k ~= "profiles" and k ~= "log" then before[k] = Copy(v) end end
-			for _, c in ipairs(list) do
-				for _, item in ipairs(Items(c)) do
-					if item[1] == ids[n] then Change(bench, c, item) end
-				end
-			end
-			for k, v in pairs(bench.ns.db) do
-				if k ~= "profiles" and k ~= "log" and not Same(before[k], v) then set[k] = { Copy(v) } end
-			end
-			for k in pairs(before) do if bench.ns.db[k] == nil then set[k] = {} end end
+			local set = Writes(ids[n])
 			local diffs = Case(state, function(b)
 				Controls(b.ns)
 				for k, v in pairs(set) do b.ns.db[k] = v[1] end
@@ -956,6 +1115,64 @@ elseif mode == "settings" or mode == "values" or mode == "plant" or mode == "pla
 		print(("done: %d of %d settings written with no refresh were found"):format(caught, tried))
 		Forget(state)
 		return
+	end
+	-- (A batch clicked at once; what differs is narrowed to the one setting it
+	-- takes by halves. A difference that needs two is said so.)
+	local found, told, taken, untaken, errors, writes = 0, {}, {}, {}, {}, {}
+	local function Try(list)
+		local want = {}
+		for _, id in ipairs(list) do want[id] = true end
+		if broken then for _, id in ipairs(list) do writes[id] = writes[id] or Writes(id) end end
+		local diffs, ok, note = Case(state, function(bench)
+			local controls = Controls(bench.ns)
+			if broken then
+				for _, id in ipairs(list) do
+					for k, v in pairs(writes[id]) do bench.ns.db[k] = v[1] taken[id] = true end
+				end
+				return
+			end
+			-- (The settings window open while it's clicked and a moment after, as a player has it: kept
+			-- answers ask again only then, ns.SettingsGate. Closed, the vignette read as a bug, 2026-12-12.)
+			local open = bench.ns.shownSettingsCanvases
+			open.switchreload = true
+			Play(bench, 1)
+			for _, c in ipairs(controls) do
+				for _, item in ipairs(Items(c)) do
+					local id = item[1]
+					if want[id] then
+						local good, err, took = Change(bench, c, item)
+						if not good and not errors[id] then
+							errors[id] = true
+							if not IsKnown({ id }, "error: " .. tostring(err)) then
+								found = found + 1
+								print("FIND the change " .. id .. " errors: " .. tostring(err))
+							end
+						end
+						-- (One that took reads back changed: one that didn't tests nothing, and is said.)
+						if good and took then taken[id] = true else untaken[id] = true end
+					end
+				end
+			end
+			Play(bench, 2)
+			-- (Shut as the game shuts it: every kept answer asks again, ns.WatchSettingsCanvas. Left out,
+			-- the combat numbers' hold read as staying till a /reload, 2026-12-12.)
+			open.switchreload = nil
+			bench.ns.BumpSettings()
+		end)
+		if not ok then
+			found = found + 1
+			print("FIND couldn't make the changes " .. table.concat(list, " ", 1, math.min(#list, 4)) .. ": " .. tostring(note))
+		end
+		local again = 0
+		for k, d in pairs(diffs) do
+			if control[k] or (broken and k:find("^setting ")) or IsKnown(list, k, d) then
+				diffs[k] = nil
+			elseif told[k] then
+				again = again + 1
+				diffs[k] = nil
+			end
+		end
+		return diffs, again
 	end
 	local function Narrow(list, key)
 		while #list > 1 do
@@ -970,7 +1187,8 @@ elseif mode == "settings" or mode == "values" or mode == "plant" or mode == "pla
 	while i <= to do
 		local batch = {}
 		local stop = math.min(i + BATCH - 1, to)
-		if i <= firsts then stop = math.min(stop, firsts) end
+		for _, cut in ipairs(cuts) do if i <= cut then stop = math.min(stop, cut) break end end
+		if i > cuts[4] then stop = i end
 		for k = i, stop do batch[#batch + 1] = ids[k] end
 		for _ = 1, 12 do -- (so many finds a batch at most)
 			local diffs, again = Try(batch)
@@ -983,15 +1201,19 @@ elseif mode == "settings" or mode == "values" or mode == "plant" or mode == "pla
 			end
 			local one, few = Narrow(batch, key)
 			local alone = one and Try({ one }) or diffs
-			found = found + Print(one and ("setting " .. one) or ("settings together (" .. #few .. "): " .. table.concat(few, " ")),
-				alone, nil, 30)
+			local label = one and ("setting " .. one) or ("settings together (" .. #few .. "): "
+				.. table.concat(few, " ", 1, math.min(#few, 3)) .. " ...")
+			if not one then print("TOGETHER " .. table.concat(few, " ")) end
+			found = found + 1
+			print("FIND " .. label .. " | " .. key)
+			Print(label, alone, nil, 8)
 			for k in pairs(alone) do told[k] = true end
 			told[key] = true
 			if one then
 				for n = #batch, 1, -1 do if batch[n] == one then table.remove(batch, n) end end
 			end
 		end
-		print(("%d-%d done"):format(i, stop))
+		print(("%d-%d done"):format(i, stop)) -- (switchreload.py counts a batch only by this line)
 		io.stdout:flush()
 		i = stop + 1
 	end
@@ -1001,9 +1223,9 @@ elseif mode == "settings" or mode == "values" or mode == "plant" or mode == "pla
 	for id in pairs(untaken) do if not taken[id] then no[#no + 1] = id end end
 	table.sort(no)
 	print(("changes: %d changed their setting, %d didn't: %s"):format(yes, #no, table.concat(no, " ")))
-	print(("done: %d differences"):format(found))
+	print(("%s %s %s %s: %d finds"):format((found > 0 or yes == 0) and "FAIL" or "PASS", client, mode, profile, found))
 else
-	print("usage: switchreload.lua <forever|retail> profiles|settings|plant ...")
+	print("usage: switchreload.lua <forever|retail> profiles|settings|values|plant|plantvalues|broken|brokenvalues ...")
 	os.exit(1)
 end
 -- luacheck: pop
