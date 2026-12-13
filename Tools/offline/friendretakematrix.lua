@@ -296,24 +296,101 @@ Matrix.Run({
 		local was = e .. f
 		-- (Yours out of CineMode after it, as the row or the key leaves it.)
 		local yoursE, yoursF = own, rowOut
+		-- (In CineMode a press turns yours over, ours staying on: since
+		-- 2026-12-13, Tools/audits/2026-12-13-nameplate-keys.md. seenF: what the
+		-- key goes by, 0 while a dungeon holds friendly plates off.)
+		local seenF = cineF == "0" and "0" or own
 		for _ = 1, c.presses do
-			local toE, toF = e, f
+			local fromE, fromF = e, f
+			if c.cine == "on" then fromE, fromF = yoursE, seenF end
+			local toE, toF = fromE, fromF
 			if c.key == "ALLNAMEPLATES" then
-				local to = (e == "1" and f == "1") and "0" or "1"
+				local to = (fromE == "1" and fromF == "1") and "0" or "1"
 				toE, toF = to, to
-			elseif c.key == "NAMEPLATES" then toE = e == "1" and "0" or "1"
-			else toF = f == "1" and "0" or "1" end
+			elseif c.key == "NAMEPLATES" then toE = fromE == "1" and "0" or "1"
+			else toF = fromF == "1" and "0" or "1" end
 			if c.cine == "off" then
 				e, f, yoursE, yoursF = toE, toF, toE, toF
 			else
-				-- (Held on: back. Not held, or held off in a dungeon: the key's.)
-				if not cineE then e, yoursE = toE, toE end
-				if cineF == "0" and toF ~= f then f, yoursF = toF, toF end
+				yoursE = toE
+				if c.key ~= "NAMEPLATES" then
+					seenF, yoursF = toF, toF
+					if cineF == "0" then f = toF end
+				end
 			end
 		end
-		local inCine, out = (cineE or yoursE) .. cineF, yoursE .. yoursF
+		local inCine, out = cineE .. cineF, yoursE .. yoursF
 		return ("was %s, hit %s, then %s, next %s, last %s"):format(was, e .. f, e .. f,
 			c.cine == "on" and out or inCine, c.cine == "on" and inCine or out)
+	end,
+})
+
+-- The same keys in CineMode, press by press: which way the game's message goes
+-- (the last one left up: the game's, or ours in its place), yours, and yours out
+-- of CineMode. own: enemies, friendly players. friends: held on by a row, not
+-- held at all, or held off (a dungeon). Fix card 2026-12-13-nameplate-keys.md.
+local said
+UIErrorsFrame = { AddMessage = function(_, text) said = text end, Clear = function() said = nil end }
+for _, side in ipairs({ "ENEMY", "FRIENDLY", "ALL" }) do
+	for _, way in ipairs({ "ON", "OFF", "ON_AUTO" }) do
+		_G["NAMEPLATES_MESSAGE_" .. side .. "_" .. way] = side .. " " .. way
+	end
+end
+local SIDE = { ALLNAMEPLATES = "ALL", NAMEPLATES = "ENEMY", FRIENDNAMEPLATES = "FRIENDLY" }
+Matrix.Run({
+	name = "plates-keys-said",
+	fixed = { client = client },
+	dims = {
+		{ "key", { "ALLNAMEPLATES", "NAMEPLATES", "FRIENDNAMEPLATES" } },
+		{ "presses", { 1, 2, 3, 4 } },
+		{ "own", { "00", "01", "10", "11" } },
+		{ "friends", { "held", "unheld", "off" } },
+		{ "always", { "on", "off" } },
+		{ "fight", { "no", "in" } },
+	},
+	cell = function(c)
+		Reset(c.own:sub(2), c.own:sub(1, 1))
+		SetCVar("nameplateShowAll", c.always == "on" and "1" or "0")
+		Rows({ place = c.friends == "off" and "hidden" or "world" })
+		if c.friends == "unheld" then ns.db.nameAlwaysFriends = false Wake() end
+		Cine(true)
+		if c.fight == "in" then Fight(true) Pass(1) end
+		local lines, held = {}, "held on"
+		for i = 1, c.presses do
+			As({ Key(c.key), true }, function()
+				local on
+				if c.key == "ALLNAMEPLATES" then on = not (cvars[E] == "1" and cvars[F] == "1")
+				else on = cvars[c.key == "NAMEPLATES" and E or F] ~= "1" end
+				KEYS[c.key]()
+				UIErrorsFrame:AddMessage(SIDE[c.key] .. (not on and " OFF" or cvars.nameplateShowAll == "1" and " ON" or " ON_AUTO"))
+			end)
+			Frame(0.03)
+			Frame(0.03)
+			lines[i] = said
+			if cvars[E] ~= "1" or c.friends == "held" and cvars[F] ~= "1" then held = "let go" end
+		end
+		if c.fight == "in" then Fight(false) end
+		Pass(2)
+		Cine(false)
+		local out = Read()
+		SetCVar("nameplateShowAll", "1")
+		return ("%s, out %s, said %s"):format(held, out, table.concat(lines, ", "))
+	end,
+	expect = function(c)
+		local e, f = c.own:sub(1, 1) == "1", c.own:sub(2) == "1"
+		local seen = f and c.friends ~= "off" -- (held off: the key finds it off)
+		local lines = {}
+		for i = 1, c.presses do
+			local on
+			if c.key == "NAMEPLATES" then e = not e on = e
+			elseif c.key == "FRIENDNAMEPLATES" then seen = not seen f, on = seen, seen
+			else
+				on = not (e and seen)
+				e, seen, f = on, on, on
+			end
+			lines[i] = SIDE[c.key] .. (not on and " OFF" or c.always == "on" and " ON" or " ON_AUTO")
+		end
+		return ("held on, out %s%s, said %s"):format(e and "1" or "0", f and "1" or "0", table.concat(lines, ", "))
 	end,
 })
 
@@ -515,8 +592,9 @@ Matrix.Run({
 		local e = theirs and "0" or "1"
 		-- (The logout gives yours back, CineMode on or not, in a fight too:
 		-- Tools/audits/2026-12-12-logout-lets-go.md.)
-		local left = "00"
-		return ("left %s, login %s1, cine 11, out %s1, gone %s0"):format(left, e, e, e)
+		-- (The key turned yours, both off, on: 2026-12-13-nameplate-keys.md.)
+		local yours = c.change == "key" and "1" or "0"
+		return ("left %s%s, login %s1, cine 11, out %s1, gone %s%s"):format(yours, yours, e, e, e, yours)
 	end,
 })
 -- luacheck: pop

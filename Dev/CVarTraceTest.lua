@@ -851,6 +851,7 @@ local function PlateKey(r)
 		end
 	end
 	local function Changed() return cvarLines and (Outside(ENEMIES) > 0 or Outside(FRIENDS) > 0) end
+	local presses = 0 -- (each turns yours over, since 2026-12-13: step 8 has the messages)
 
 	-- The real key, once, before the test's own presses touch the game's setting
 	-- objects. Changing nothing, it's logged with why, and the test goes on.
@@ -874,6 +875,7 @@ local function PlateKey(r)
 		State("nothing happened")
 		r:Fail(("the real key: %s changed nothing"):format(shown))
 	else
+		presses = presses + 1
 		Judge("the real key", "ALLNAMEPLATES")
 	end
 	KeyRelease()
@@ -891,6 +893,7 @@ local function PlateKey(r)
 			r:Fail(label .. ": the key's own code changed nothing")
 			return false
 		end
+		presses = presses + 1
 		Judge(label, "ALLNAMEPLATES", fight)
 		return BothHeld() -- (not put back: nothing more to learn from another press)
 	end
@@ -912,7 +915,10 @@ local function PlateKey(r)
 	_G.Cinematic_ToggleCineMode()
 	r:Sleep(3)
 	State("CineMode off")
-	r:Verdict(not CineOn() and Outs() == before, ("the key left your own values as they were (%s, before %s)"):format(Outs(), before))
+	local on = undo[ENEMIES] == "1" and undo[FRIENDS] == "1"
+	for _ = 1, presses do on = not on end
+	r:Verdict(not CineOn() and Both(on and "1" or "0"), ("%d presses: both your own %s out of CineMode (%s, before %s)"):format(
+		presses, on and "on" or "off", Outs(), before))
 
 	_G.Cinematic_ToggleCineMode()
 	r:Sleep(4)
@@ -1032,6 +1038,109 @@ local function OptionsPage(r)
 	own = live
 	left, which = Differ()
 	r:Verdict(left == 0, ("and every other one as before CineMode (%d not: %s)"):format(left, which))
+end
+
+-- Step 8: the three nameplate keys in CineMode, what each says and does to
+-- yours (2026-12-13: they only ever said off). Your own enemy nameplates key
+-- once, then each key's code twice, its message with it.
+local WORDS = { NAMEPLATES = "ENEMY", FRIENDNAMEPLATES = "FRIENDLY", ALLNAMEPLATES = "ALL" }
+local function KeyCode(key)
+	local e, f = key ~= "FRIENDNAMEPLATES" and ENEMIES or FRIENDS, key ~= "NAMEPLATES" and FRIENDS or ENEMIES
+	return loadstring(("local a, b, word = %q, %q, %q local on = not (Settings.GetValue(a) and Settings.GetValue(b)) "
+		.. "Settings.SetValue(a, on) if b ~= a then Settings.SetValue(b, on) end "
+		.. "UIErrorsFrame:AddMessage(_G['NAMEPLATES_MESSAGE_' .. word .. (on and '_ON' or '_OFF')], 1, 1, 0) return 1"):format(
+		e, f, WORDS[key]), key)
+end
+local heardSaid
+local function KeysSay(r)
+	if InCombatLockdown() then return r:Skip("in a fight: CineMode can't be set up then") end
+	if IsInInstance() then return r:Skip("in a dungeon, raid or battleground: plates are held another way there") end
+	if not (ns.db.handlePlates and ns.IsCVarHeld and SetOverrideBinding and UIErrorsFrame) then
+		return r:Skip("the Nameplates page is off, or this client has no key overrides")
+	end
+	local function Yours(cvar)
+		local saved = ns.IsCVarHeld(cvar) and ns.db.savedCVars[cvar]
+		return saved or GetCVar(cvar)
+	end
+	r:Keep("cineWas", CineOn())
+	r:Keep("plateKey", true)
+	local undo = {}
+	for _, cvar in ipairs({ ENEMIES, FRIENDS }) do
+		r:Keep("before:" .. cvar, ns.db.cvarsBefore and ns.db.cvarsBefore[cvar])
+		undo[cvar] = Yours(cvar)
+	end
+	CinematicDB.cvarTraceUndo = undo
+	if not CineOn() then _G.Cinematic_ToggleCineMode() end
+	r:Sleep(3)
+	if not (CineOn() and ns.IsCVarHeld(ENEMIES) and GetCVar(ENEMIES) == "1") then
+		return r:Fail("the setup: CineMode doesn't hold enemy plates on here, so no key was asked for")
+	end
+	HookLog()
+	if not heardSaid then
+		heardSaid = {}
+		hooksecurefunc(UIErrorsFrame, "AddMessage", function(_, text)
+			if heardSaid.on and not (issecretvalue and issecretvalue(text)) then heardSaid[#heardSaid + 1] = tostring(text) end
+		end)
+	end
+	local want
+	-- What a press should say, worked out before it.
+	local function Expect(key)
+		local e, f = Yours(ENEMIES) == "1", Yours(FRIENDS) == "1"
+		local on = not ((key == "FRIENDNAMEPLATES" or e) and (key == "NAMEPLATES" or f))
+		want = { on = on and "1" or "0", held = ns.IsCVarHeld(FRIENDS) }
+		want.text = _G["NAMEPLATES_MESSAGE_" .. WORDS[key] .. (not on and "_OFF" or Yours("nameplateShowAll") == "1" and "_ON" or "_ON_AUTO")]
+		want.other = key == "NAMEPLATES" and Yours(FRIENDS) or key == "FRIENDNAMEPLATES" and Yours(ENEMIES) or nil
+		for i = #heardSaid, 1, -1 do heardSaid[i] = nil end
+		heardSaid.on, cvarLines = true, {}
+	end
+	local function Judge(label, key)
+		heardSaid.on = false
+		local last = heardSaid[#heardSaid]
+		r:Log(("%s: said %s | %s now %s yours %s | %s now %s yours %s held %s"):format(label, table.concat(heardSaid, " > "),
+			ENEMIES, tostring(GetCVar(ENEMIES)), tostring(Yours(ENEMIES)), FRIENDS, tostring(GetCVar(FRIENDS)),
+			tostring(Yours(FRIENDS)), tostring(ns.IsCVarHeld(FRIENDS))))
+		r:Verdict(last == want.text, ("%s: it says %s (wanted %s)"):format(label, tostring(last), tostring(want.text)))
+		local right = (key == "FRIENDNAMEPLATES" or Yours(ENEMIES) == want.on) and (key == "NAMEPLATES" or Yours(FRIENDS) == want.on)
+			and (want.other == nil or want.other == Yours(key == "NAMEPLATES" and FRIENDS or ENEMIES))
+		r:Verdict(right, label .. ": your own setting is the way it says, the other one left alone")
+		r:Verdict(CineOn() and ns.IsCVarHeld(ENEMIES) and GetCVar(ENEMIES) == "1" and (not want.held or GetCVar(FRIENDS) == "1"),
+			label .. ": CineMode still has the plates on")
+	end
+	local key = GetBindingKey("NAMEPLATES")
+	if not key then
+		key = "CTRL-V"
+		SetOverrideBinding(keyOwner, true, key, "NAMEPLATES")
+	end
+	Expect("NAMEPLATES")
+	local shown = key == "CTRL-V" and "Ctrl-V" or (GetBindingText and GetBindingText(key)) or key
+	local woke = r:WaitFor(("Press %s once (Show Enemy Nameplates). This box moves on by itself."):format(shown), {
+		check = function() return #heardSaid > 0 end, buttons = { "Pressed, box still here" } })
+	r:Prompt("Hands off: checking.", nil, 20, nil, true)
+	if woke == "button" then
+		r:Fail(("the real key: %s changed nothing"):format(shown))
+	else
+		r:Sleep(0.4)
+		r:Shot("the real key: one line at the top, " .. tostring(want.text))
+		Judge("the real key", "NAMEPLATES")
+	end
+	KeyRelease()
+	for _, each in ipairs({ "NAMEPLATES", "FRIENDNAMEPLATES", "ALLNAMEPLATES" }) do
+		for i = 1, 2 do
+			Expect(each)
+			RunLater(r, KeyCode(each))
+			Judge(("%s, press %d"):format(each, i), each)
+		end
+	end
+	-- (Enemies once more: yours differ between the two as CineMode ends.)
+	Expect("NAMEPLATES")
+	RunLater(r, KeyCode("NAMEPLATES"))
+	heardSaid.on, cvarLines = false, nil
+	local e, f = Yours(ENEMIES), Yours(FRIENDS)
+	_G.Cinematic_ToggleCineMode()
+	r:Sleep(3)
+	r:Verdict(not CineOn() and GetCVar(ENEMIES) == e and Yours(FRIENDS) == f,
+		("CineMode off: plates as the keys left them (enemies %s, wanted %s; friendly %s, wanted %s)"):format(
+		tostring(GetCVar(ENEMIES)), tostring(e), tostring(Yours(FRIENDS)), tostring(f)))
 end
 
 -- Your options and CineMode as they were (the end, or a cut-off run at login).
@@ -1164,5 +1273,6 @@ ns.TestKit.Define({
 		{ key = "platekey", title = "the all nameplates key in CineMode: plates stay on",
 			run = PlateKey },
 		{ key = "optionspage", title = "the game's Nameplates options page, opened in CineMode", run = OptionsPage },
+		{ key = "keyssay", title = "the three nameplate keys in CineMode: on, then off", run = KeysSay },
 	},
 })

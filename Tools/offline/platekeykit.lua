@@ -273,6 +273,28 @@ group = true
 Run("the options page, in a group", "6 pass, 0 fail, 0 skip", OpenPage, 7)
 group = false
 Run("the options page, opened with no line clicked", "5 pass, 1 fail, 0 skip", function() OpenPage(true) end, 7)
+-- Step 8, what each key says: the real one pressed once, then each key's code.
+for _, side in ipairs({ "ENEMY", "FRIENDLY", "ALL" }) do
+	for _, way in ipairs({ "ON", "OFF", "ON_AUTO" }) do
+		_G["NAMEPLATES_MESSAGE_" .. side .. "_" .. way] = side .. " " .. way
+	end
+end
+UIErrorsFrame.AddMessage, UIErrorsFrame.Clear = function() end, function() end -- (real ones, so they can be hooked)
+local function EnemyKey()
+	assert(loadstring([[local on = not Settings.GetValue("nameplateShowEnemies") Settings.SetValue("nameplateShowEnemies", on)
+		UIErrorsFrame:AddMessage(on and NAMEPLATES_MESSAGE_ENEMY_ON or NAMEPLATES_MESSAGE_ENEMY_OFF) return 1]], "NAMEPLATES"))()
+end
+for _, grouped in ipairs({ false, true }) do
+	group = grouped
+	log = Run("what the keys say" .. (grouped and ", in a group" or ""), "22 pass, 0 fail, 0 skip", EnemyKey, 8)
+	Check("the real key: yours off, so it says on", log:find("the real key: it says ENEMY ON (wanted ENEMY ON)", 1, true) ~= nil)
+end
+group = false
+local realPressed = ns.PlateKeyPressed
+ns.PlateKeyPressed = function() end
+Run("what the keys say, yours not turned over (the bug)", "fail", EnemyKey, 8)
+Check("and says so", Log():find("FAIL keyssay: the real key: it says ENEMY OFF (wanted ENEMY ON)", 1, true) ~= nil)
+ns.PlateKeyPressed = realPressed
 local events = heard
 heard = { ["Settings.CategoryChanged"] = {}, ["SettingsPanel.OnHide"] = {} }
 Run("the options page, not told (the bug)", "fail", function() OpenPage(true) end, 7)

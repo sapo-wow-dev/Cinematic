@@ -3859,7 +3859,12 @@ end
 local heldCVars = {} -- [lowercased cvar] = { name = cvar, value = written, keep = set.keep, set = set }
 local activeCVars = {} -- [cvar] = { [set] = true } while sets (ns.ApplyCVarSet) have it on
 local yoursNow = {} -- [lowercased cvar] = YoursNow's entry: your change won while sets still have it on
-local anyYours = false -- (yoursNow has one: else no look in it for each setting the game writes)
+-- The settings not held whose change is looked at: yoursNow's, and those the
+-- game's nameplate keys write (ns.PlateKeyUnheld). One look for any other.
+local PLATE_KEY_CVARS = { nameplateshowenemies = "nameplateShowEnemies",
+	nameplateshowfriendlyplayers = "nameplateShowFriendlyPlayers", nameplateshowfriends = "nameplateShowFriends" }
+local unheldWatch = {}
+for key in pairs(PLATE_KEY_CVARS) do unheldWatch[key] = true end
 local writingCVar = false
 
 -- Whether a set holding this setting now is kept (its page holds the value).
@@ -3878,11 +3883,11 @@ end
 -- have been logged (LogLaterChange).
 local function YoursNow(cvar)
 	yoursNow[cvar:lower()] = { name = cvar, value = GetCVar(cvar), lines = 0 }
-	anyYours = true
+	unheldWatch[cvar:lower()] = true
 end
 local function NotYoursNow(key)
 	yoursNow[key] = nil
-	anyYours = next(yoursNow) ~= nil
+	unheldWatch[key] = PLATE_KEY_CVARS[key] and true or nil
 end
 function ns.CVarIsYoursNow(cvar) return yoursNow[cvar:lower()] ~= nil end
 
@@ -3897,6 +3902,7 @@ do
 	local soon = false
 	local function Run()
 		soon = false
+		ns.PlateKeySettle() -- (a nameplate key's press, below: the same timer)
 		ns.writeBackOverridden()
 	end
 	function BackSoon()
@@ -3933,6 +3939,7 @@ end
 -- ran it; the game's files before it are only what it went through (its
 -- nameplate key bindings go through its Settings code, as its Settings window
 -- does). Only the game's: the first and the last. (Tools/offline/heldcvarwho.lua)
+-- Third, for a key: its binding's name.
 -- Second, what kind: "ours" (a plain SetCVar of ours, no writingCVar around
 -- it; not the dev tests', they stand in for others), "addon", "key" (one of
 -- the game's nameplate keys, told by its name: they go through the same
@@ -3974,7 +3981,7 @@ do
 						through, last = through or place, place
 					end
 				elseif not text then
-					key = PLATE_KEYS[name]
+					key = PLATE_KEYS[name] and name
 					text = ('"%s":%s (a key binding, /run or other code run as text)'):format(
 						name:gsub("%s+", " "):sub(1, 60), at)
 				end
@@ -3982,7 +3989,7 @@ do
 		end
 		who = who or text
 		local kind = ours and "ours" or addon and "addon" or key and "key" or "you"
-		if who then return through and (who .. ", through the game's " .. through) or who, kind end
+		if who then return through and (who .. ", through the game's " .. through) or who, kind, key end
 		if not through then return "unknown: the call stack names no file", kind end
 		return "the game's " .. through .. (last ~= through and (", from " .. last) or ""), kind
 	end
@@ -4033,9 +4040,8 @@ end
 -- never let go of. Yours, put back as CineMode ends: the new value if you set
 -- it (the game's options, the console, a /run or a macro) or another addon did
 -- (as out of CineMode, its change stands after; not the addons written back
--- anyway, ns.OTHERS_CVAR_ADDONS). The game's nameplate keys leave it as it
--- was: with ours always back, they only ever find these on, so they can only
--- say off. An addon switching one off over and over: LOOP_MAX write-backs in
+-- anyway, ns.OTHERS_CVAR_ADDONS). The game's nameplate keys turn yours over
+-- (ns.PlateKeyPressed, below). An addon switching one off over and over: LOOP_MAX write-backs in
 -- LOOP_TIME seconds, then its value is left till CineMode next turns on.
 -- (Nothing here runs unless a held setting really changed.)
 local LOOP_MAX, LOOP_TIME = 5, 10
@@ -4054,6 +4060,79 @@ local function YouSet(key, held, now)
 		ns.NoteOwnCVar(held.name, nil)
 	end
 end
+-- The game's nameplate keys in CineMode. With ours always back on, a key only
+-- ever finds it on and says off. So a press turns yours over instead, as it
+-- would out of CineMode: the enemies', the friendly players', or both (both
+-- on: off, else on). The next frame, after the game's own message: where that
+-- said the wrong way, the right one. (All nameplates writes two settings: the
+-- first one seen settles the press.) plateKey: its binding's name; cvar, now:
+-- the setting it changed and to what; held: whether ours goes back on it (else
+-- it's yours that changed). Nothing runs without a press. Fix card
+-- Tools/audits/2026-12-13-nameplate-keys.md.
+do
+	local ENEMY = "nameplateShowEnemies"
+	local WORD = { NAMEPLATES = "ENEMY", FRIENDNAMEPLATES = "FRIENDLY", ALLNAMEPLATES = "ALL" }
+	local pressed = {} -- (key, on, said: the press not settled yet)
+	local function IsOn(value) return value ~= nil and tonumber(value) ~= 0 end
+	local function Friend()
+		return GetCVar("nameplateShowFriendlyPlayers") ~= nil and "nameplateShowFriendlyPlayers" or "nameplateShowFriends"
+	end
+	local function Yours(cvar)
+		local held = heldCVars[cvar:lower()]
+		local saved = held and not held.parked and ns.db.savedCVars[cvar]
+		return saved or GetCVar(cvar)
+	end
+	local function SetYours(cvar, value)
+		local key = cvar:lower()
+		local held = heldCVars[key]
+		if held and not held.parked then
+			YouSet(key, held, value)
+		elseif GetCVar(cvar) ~= nil and not SameValue(GetCVar(cvar), value) and not FightStops(cvar) then
+			writingCVar = true
+			pcall(SetCVar, cvar, value)
+			writingCVar = false
+		end
+	end
+	function ns.PlateKeySettle()
+		if not pressed.key then return end
+		local plateKey, on = pressed.key, pressed.on
+		pressed.key = nil
+		if plateKey ~= "FRIENDNAMEPLATES" then SetYours(ENEMY, on and "1" or "0") end
+		if plateKey ~= "NAMEPLATES" then SetYours(Friend(), on and "1" or "0") end
+		-- (Right already: the way it went, and for on, Always show nameplates as you have it.)
+		local always = IsOn(Yours("nameplateShowAll"))
+		if pressed.said == on and (not on or always == IsOn(GetCVar("nameplateShowAll"))) or not UIErrorsFrame then return end
+		local words = _G["NAMEPLATES_MESSAGE_" .. WORD[plateKey] .. (not on and "_OFF" or always and "_ON" or "_ON_AUTO")]
+		if words then
+			pcall(UIErrorsFrame.Clear, UIErrorsFrame) -- (the wrong one goes)
+			UIErrorsFrame:AddMessage(words, 1, 1, 0)
+		end
+	end
+	function ns.PlateKeyPressed(plateKey, cvar, now, held)
+		if pressed.key then return end
+		-- (Yours before the press: one not held has changed already.)
+		local function Was(each)
+			if not held and each == cvar then return not IsOn(now) end
+			return IsOn(Yours(each))
+		end
+		pressed.key, pressed.said = plateKey, IsOn(now)
+		-- (A fight that keeps ours from going back: the key's own value stays
+		-- till it's over, so yours goes the way it says.)
+		if held and FightStops(cvar) then pressed.on = pressed.said
+		elseif plateKey == "NAMEPLATES" then pressed.on = not Was(ENEMY)
+		elseif plateKey == "FRIENDNAMEPLATES" then pressed.on = not Was(Friend())
+		else pressed.on = not (Was(ENEMY) and Was(Friend())) end
+		BackSoon()
+	end
+	-- A key changing one CineMode doesn't hold on: for All nameplates the other,
+	-- held, may read on already, so no change of it tells of the press.
+	function ns.PlateKeyUnheld(key)
+		local cvar = PLATE_KEY_CVARS[key]
+		if not cvar or not ns.lastCinematic or pressed.key then return end
+		local _, _, plateKey = WhoWroteCVar()
+		if plateKey then ns.PlateKeyPressed(plateKey, cvar, GetCVar(cvar), false) end
+	end
+end
 local function CineHoldChanged(key, held, now)
 	if held.gaveUp then
 		if held.gaveUp == "theirs" then ns.db.savedCVars[held.name] = now end
@@ -4061,7 +4140,8 @@ local function CineHoldChanged(key, held, now)
 	end
 	if now == held.seen then return end -- (one write, checked twice: its event, then the hook)
 	held.seen = now
-	local who, kind = WhoWroteCVar()
+	local who, kind, plateKey = WhoWroteCVar()
+	if plateKey then ns.PlateKeyPressed(plateKey, held.name, now, true) end
 	held.byAddon = kind == "addon" and (FromOthersAddon() and "listed" or "theirs") or nil
 	local yours = kind ~= "key" and held.byAddon ~= "listed"
 	if yours and kind == "you" then
@@ -4074,7 +4154,7 @@ local function CineHoldChanged(key, held, now)
 	overridden[key] = back and "cine" or nil
 	ns.Log("cvar", ("%s changed to %s outside the addon in CineMode (by %s): %s%s"):format(held.name, tostring(now), who,
 		not back and "ours already" or FightStops(held.name) and "ours back after the fight" or "ours goes back",
-		yours and ", yours is this once CineMode ends" or ""))
+		plateKey and ", yours turned over" or yours and ", yours is this once CineMode ends" or ""))
 	if back then BackSoon() end
 end
 
@@ -4085,7 +4165,10 @@ local function CheckHeldCVar(name)
 	local key = name:lower()
 	local held = heldCVars[key]
 	if not held then
-		if anyYours and yoursNow[key] then LogLaterChange(yoursNow[key]) end
+		if unheldWatch[key] then
+			if yoursNow[key] then LogLaterChange(yoursNow[key]) end
+			ns.PlateKeyUnheld(key)
+		end
 		return
 	end
 	if held.parked then
@@ -4124,6 +4207,7 @@ local function CheckHeldCVar(name)
 		heldCVars[key] = nil
 		ns.db.savedCVars[held.name] = nil
 		if activeCVars[held.name] then YoursNow(held.name) end
+		ns.PlateKeyUnheld(key)
 		ns.Log("cvar", ("%s changed to %s outside the addon: left as is (by %s)"):format(held.name, tostring(now), WhoWroteCVar()))
 		-- (A hold that is one of our own settings, a Style page's "The game's" or a pick (the game's
 		-- nameplate settings: PlateHealthStyle.lua): that setting turns to The game's, so the next

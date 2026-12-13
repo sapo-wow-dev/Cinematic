@@ -309,7 +309,7 @@ ns.StopProfile()
 -- In CineMode, a setting it needs on (a cineHold set's; fix card
 -- Tools/audits/2026-12-12-friend-plates-retake.md): held through every
 -- writer, ours back a frame later, one line who and one that it's back; yours
--- at its end is the new value, but for the game's nameplate keys.
+-- at its end is the new value; a nameplate key turns yours over.
 local needs = { playerWins = true, cineHold = true, values = { [CVAR] = "1", nameplateShowFriendlyPlayers = "1" } }
 ns.CVarSet("CineMode needs it (stand-in)", "offline", needs)
 local timers, clock, fighting, refuse = {}, 5000, false, false
@@ -363,7 +363,16 @@ for _, inside in ipairs({ true, false }) do
 		Check(way .. case[1], held and frames == 1 and n == 1 and by == case[3] and back == 1 and cvars[CVAR] == "1"
 			and ns.IsCVarHeld(CVAR), ("lines %d and %d, value %s, by %s"):format(n, back, cvars[CVAR], tostring(by)))
 		local after = LetGo()
-		Check(way .. case[1] .. (key and ": yours unchanged after" or ": yours after"), after == (key and "1" or "0"), after)
+		-- (A key turns yours over, on till now: off too. Since 2026-12-13: 2026-12-13-nameplate-keys.md.)
+		Check(way .. case[1] .. (key and ": yours turned over after" or ": yours after"), after == "0", after)
+		if key then
+			Hold()
+			ns.db.savedCVars[CVAR], ns.db.savedCVars[FRIENDS] = "0", "0"
+			case[2]("0")
+			NextFrame()
+			after = LetGo()
+			Check(way .. case[1] .. ": yours off, turned on", after == "1", after)
+		end
 	end
 end
 eventInside = true
@@ -398,7 +407,8 @@ if check then
 	print(("  500 unrelated settings checked: %d Lua steps, %d call stacks"):format(steps, stacks))
 	Check("500 unrelated settings: no call stack, no timer", stacks == 0 and #timers == 0, stacks)
 	-- (Before 2026-12-12: 16 each.)
-	Check("500 unrelated settings: at most 18 steps each", steps <= 9100, steps / 500)
+	-- (18 till 2026-12-13: one look in a table, for the nameplate keys' settings.)
+	Check("500 unrelated settings: at most 19 steps each", steps <= 9600, steps / 500)
 	steps, stacks = Steps(function() for _ = 1, 500 do check(CVAR) end end)
 	print(("  500 writes of ours' own value: %d Lua steps, %d call stacks"):format(steps, stacks))
 	Check("500 writes of the value it has: no call stack, no timer", stacks == 0 and #timers == 0, stacks)

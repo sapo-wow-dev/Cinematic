@@ -308,6 +308,7 @@ write | Core.lua | SetCVar(cvar, default) | own cvarputbackmatrix.lua:speeds
 write | Core.lua | SetCVar(cvar, value) (x2) | own cvarputbackmatrix.lua:speeds (the other: the player's own, set on the Game Settings page)
 write | Core.lua | SetCVar(cvar, yours) (x2) | own cvarputbackmatrix.lua:speeds
 write | Core.lua | local ok, err = pcall(SetCVar, cvar, value) | hold
+write | Core.lua | pcall(SetCVar, cvar, value) | player a nameplate key pressed in CineMode: the player's own turned over (friendretakematrix.lua: plates-keys-said)
 write | Diagnostics.lua | if not ns.CVarFightStops(cvar) and pcall(SetCVar, cvar, value) then | own cvarputbackmatrix.lua:themeshots
 write | Diagnostics.lua | local ok, result = pcall(SetCVar, cvar, value) | dev /cine debug, yours kept by ns.SaveCVar
 write | Effects.lua | SetCVar(cvar, before[cvar]) | own owncvarslogin.lua
