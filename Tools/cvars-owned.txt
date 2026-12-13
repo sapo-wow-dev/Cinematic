@@ -158,6 +158,7 @@ name | shadowMode | read
 name | shadowRt | read
 name | shadowSoft | read
 name | shadowTextureSize | player a Graphics+ slider: stays after a logout, put back when Graphics+ goes off (graphicsleavematrix.lua)
+name | showSwingTimer | read
 name | showTimestamps | read
 name | skyCloudLod | player a Graphics+ slider: stays after a logout, put back when Graphics+ goes off (graphicsleavematrix.lua)
 name | SoftTargetEnemy | own shoulderlogoutmatrix.lua:SoftTargetEnemy
