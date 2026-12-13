@@ -263,6 +263,23 @@ ns.WhenAddonLoads("FlareUI", function()
 			return mod and mod.enabled and true or false
 		end,
 		ours = function() return ns.StyleOn("tooltipStyle") end })
+	-- Its scrolling combat text (7.3, off to start with): the game's messages
+	-- about you in three boxes of its own, the game's CombatText frame hidden.
+	-- Text on You copies what that frame draws, and hidden it draws nothing.
+	-- Theirs: Text on You stands aside. Ours: its boxes hidden, the game's
+	-- frame shown again (at alpha 0) for Text on You to copy
+	-- (Style/SelfTextStyle.lua, WakeGame). Only while Text on You does draw:
+	-- left to the game's text (its Show in row), FlareUI's boxes stay.
+	ns.AddConflict({ key = "style:selftext", addon = "FlareUI", label = "Combat text on you", group = "style",
+		noBoth = true, styleSwitch = "selfTextStyle",
+		about = "Your combat text: the Style hub's Text on You page, or FlareUI's Scrolling Combat Text",
+		theirs = function()
+			local mod = FlareModule("tweaks")
+			return mod and mod.enabled and mod.scrollingText and true or false
+		end,
+		ours = function() return ns.SelfTextBy ~= nil and ns.SelfTextBy() ~= "game" end,
+		hide = { "FlareUI_ScrollingText_damage", "FlareUI_ScrollingText_healing", "FlareUI_ScrollingText_other" },
+		onPick = function() if ns.RefreshSelfTextStyle then ns.RefreshSelfTextStyle() end end })
 end)
 
 -- The addon kit (Tools/addon-kit): what differs from the no-addons baseline
@@ -293,6 +310,7 @@ ns.AddonKitExpect("FlareUI", "touch.MainStatusTrackingBarContainer", "*", "its X
 ns.AddonKitExpect("FlareUI", "touch.PartyFrame", "*", "its party frames stand in: the game's parked hidden")
 ns.AddonKitExpect("FlareUI", "touch.CompactRaidFrameContainer", "parent", "its raid frames stand in: the game's parked")
 ns.AddonKitExpect("FlareUI", "touch.Boss_TargetFrame", "parent", "its boss frames stand in: the game's parked")
+ns.AddonKitExpect("FlareUI", "touch.CombatText", "*", "its scrolling combat text stands in, when it's on: the game's hidden")
 -- Its chat: the game's tab dock hidden behind tabs of its own (which fade
 -- with the chat), and the chat buttons moved onto its own bar (each still on
 -- its row).

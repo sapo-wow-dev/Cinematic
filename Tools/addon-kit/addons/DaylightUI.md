@@ -25,6 +25,7 @@ Advanced Frames rows cover (Support/DaylightUI.lua):
 - `DaylightUIDataBar`: a data bar along the bottom (DaylightUI_InfoPanel/DataBar.lua:103).
 - `DaylightUICursorRing`: a ring round the mouse (DaylightUI_QoL/CursorRing.lua:242).
 - `DaylightUILeaderTab`: group leader tab on the screen's left edge (DaylightUI_UnitFrames/Leader.lua:507).
+- `DaylightUIBgTimers` (2.7, read in v2.8.4): its battleground strip at the top, the start bar, what each side holds and the time till a base falls (Alterac Valley, Arathi Basin) (DaylightUI_QoL/Battleground.lua:918). Off till asked for (`bgTimers == true`, QoL/Defaults.lua; it asks once in a battleground). Outside one: its test mode's sample (part `bgtimers`). Its big start numbers, `DaylightUIBgCount` (:1083, `/dui bgstart` previews), stand in for the game's: left alone. Proved in run q19e4 (2026-12-12): the sample shows by code (`bgTimers = true`, `OnSettingChanged`, test mode), hides with its row, stays hidden through its own tween, comes back.
 
 ## How a player starts it
 - Setup guide (`DaylightUIInstaller`) shows 1 s after login on a character with no saved answer (Installer.lua:104-108). Its welcome's "Play now" finishes with one reload (InstallerSteps.lua:192). Closing it with its X undoes its previews and it asks again next login (Installer.lua:1265).

@@ -56,3 +56,9 @@ FlareUIPadGroupWatch a secure show/hide watcher (gamepad targeting)
 FlareUIPadTrackerWatch a secure show/hide watcher (gamepad quest tracker)
 FlareUIQuestPick a secure button its quest macro clicks (no art)
 FlareUI_FishingCast a secure button its fishing key clicks (no art)
+
+# v7.3.8, 2026-12-12 (read in its code, not run). Its scrolling combat text (FlareUI_ScrollingText_*) is
+# the Combat text on you conflict row's, in the Support file.
+FlareUI_ActionBar*Grid the buttons' grid inside FlareUI_ActionBar* (fades with it) (Modules/ActionBarsOwn.lua:471)
+FlareUI_MicroMenuToggle its fold arrow, a child of the game's MicroMenuContainer (fades with it) (Modules/ActionBars.lua:1010)
+FlareUI_TotemBarParked the hidden parent it puts the game's totem bar under: never shown (Modules/ActionBarsSmall.lua:211)

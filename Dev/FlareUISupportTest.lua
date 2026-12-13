@@ -22,6 +22,11 @@
 --             boxes: each made only when its option is on, or in a
 --             battleground): each one made is shown, its row hidden, then
 --             shown, and put back. (2026-11-25, the addon kit's first run.)
+--   texton    FlareUI's scrolling combat text turned on (a Reload)
+--   text      one short fight: your combat text drawn by FlareUI (Theirs),
+--             then by Text on You (Ours), never both
+--   quiet     hands off: CineMode's Hide combat text out of combat quiets
+--             FlareUI's text too
 --   5 back    your addon list back (a Reload), if step 0 changed it
 -- Into CinematicDB.flareUISupportTestLog. Dev copy only.
 local _, ns = ...
@@ -331,6 +336,21 @@ ns.TestKit.DefineAddonReady("FlareUI", {
 	},
 })
 
+-- FlareUI's scrolling combat text switch as it was before the texton step.
+local function FlareTextBack(extra)
+	if type(extra) ~= "table" then return end
+	local function Was(key)
+		if extra[key] == "<nil>" then return nil end
+		return extra[key]
+	end
+	-- (Our Quality of Life part as it was: at the next reload.)
+	if extra.loadQoL ~= nil then CinematicDB.loadQoL = Was("loadQoL") end
+	local db = FlareDB()
+	local tweaks = db and type(db.profile) == "table" and db.profile.tweaks
+	if extra["flare:text"] == nil or type(tweaks) ~= "table" then return end
+	tweaks.scrollingText, tweaks.enabled = Was("flare:text"), Was("flare:tweaks")
+end
+
 ns.TestKit.Define({
 	name = "flareui",
 	key = "flareUISupportTest",
@@ -346,6 +366,15 @@ ns.TestKit.Define({
 			Ours() and Mode() or "?", tostring(ns.IsLeftAlone("TargetFrame")))
 	end,
 	putBack = function(extra)
+		FlareTextBack(extra)
+		if extra["flare:pick"] ~= nil then
+			local picks = ns.GetDB().conflictPicks
+			if type(picks) == "table" then
+				picks["FlareUI:style:selftext"] = extra["flare:pick"] ~= "<nil>" and extra["flare:pick"] or nil
+			end
+			if ns.UpdateConflictHolds then ns.UpdateConflictHolds() end
+			if ns.RefreshSelfTextStyle then ns.RefreshSelfTextStyle() end
+		end
 		-- (Only when the setup step kept it: a run of other steps leaves the Target row alone.)
 		if extra.forceWas ~= nil then Force(extra.forceWas ~= "<nil>" and extra.forceWas or nil) end
 		for _, each in ipairs(OWN) do
@@ -1214,7 +1243,158 @@ ns.TestKit.Define({
 			r:Verdict(f and f:IsShown() and true or false, "our target frame of you is up")
 			r:Set("shoulderCamFakeSelf", false)
 		end },
+		-- Its scrolling combat text (7.3, off to start with) and Text on You:
+		-- the Addon Conflicts row (Support/FlareUI.lua). It starts at login
+		-- only, so it's turned on as its own page does and a Reload asked.
+		{ key = "texton", title = "FlareUI's scrolling combat text on", run = function(r)
+			local db = FlareDB()
+			local tweaks = db and type(db.profile) == "table" and db.profile.tweaks
+			if not ns.AddonUp("FlareUI") or type(tweaks) ~= "table" then return r:Fail("FlareUI isn't loaded") end
+			-- (Our Quality of Life part too, left out on the test's character: the
+			-- quiet step's option is in it, and reads off without it.)
+			local running, qol = _G.FlareUI_ScrollingText_damage ~= nil, ns.ModuleLoaded("qol")
+			r:Log(("FlareUI's text running %s, our Quality of Life loaded %s"):format(tostring(running), tostring(qol)))
+			if running and qol then return end
+			if not running then
+				r:Keep("flare:text", tweaks.scrollingText)
+				r:Keep("flare:tweaks", tweaks.enabled)
+				tweaks.scrollingText, tweaks.enabled = true, true
+			end
+			if not qol then
+				r:Keep("loadQoL", CinematicDB.loadQoL)
+				CinematicDB.loadQoL = true
+			end
+			r:WaitFor("Reload, to start FlareUI's scrolling combat text",
+				{ check = function() return false end, buttons = { { kind = "reload" } } })
+		end },
+		-- One short fight, both picks in it: Theirs first (FlareUI's boxes have
+		-- lines, Text on You none), then Ours mid-fight (the game's frame shown
+		-- again at alpha 0 and copied, the boxes at 0). Judged by the game's own
+		-- messages (COMBAT_TEXT_UPDATE): three come and nothing drawn = a fail,
+		-- never an endless wait. Then out of the fight: Theirs again. (All
+		-- passed in run q0129, 2026-12-12.)
+		{ key = "text", title = "combat text on you: FlareUI's, then Text on You's", run = function(r)
+			local boxes = {}
+			for _, key in ipairs({ "damage", "healing", "other" }) do boxes[#boxes + 1] = _G["FlareUI_ScrollingText_" .. key] end
+			if #boxes < 3 then return r:Fail("FlareUI's three text boxes aren't made") end
+			local row
+			for _, each in ipairs(ns.CONFLICTS) do
+				if each.key == "style:selftext" and each.addon == "FlareUI" then row = each end
+			end
+			if not row then return r:Fail("no Combat text on you row for FlareUI") end
+			r:Keep("flare:pick", (ns.GetDB().conflictPicks or {})[row.id])
+			r:Keep("cineWas", ns.IsCineModeOn and ns.IsCineModeOn() and true or false)
+			r:Set("hideCombatText", false)
+			r:Set("styleGeneral", true)
+			r:Set("selfTextStyle", true)
+			r:Set("selfTextBy", "ours")
+			r:Set("selfTextAlways", true)
+			ns.SetConflictPick(row, "theirs")
+			ns.RefreshSelfTextStyle()
+			r:Sleep(0.5)
+			local game = _G.CombatText
+			local function State(label)
+				local alphas = {}
+				for _, box in ipairs(boxes) do alphas[#alphas + 1] = ("%.2f"):format(box:GetAlpha()) end
+				r:Log(("%s: pick %s, drawn by %s, the game's frame shown %s alpha %s, boxes at %s, floating text %s, copied %d shown %d")
+					:format(label, ns.ConflictPick(row), tostring(ns.SelfTextBy()), tostring(game and ns.Flag(game:IsShown())),
+					tostring(game and game:GetAlpha()), table.concat(alphas, " "),
+					tostring(C_CVar.GetCVar("enableFloatingCombatText")), ns.SelfTextStats.copied, ns.SelfTextStats.shown))
+			end
+			local function Boxes(want)
+				for _, box in ipairs(boxes) do if math.abs(box:GetAlpha() - want) > 0.01 then return false end end
+				return true
+			end
+			local function Lines()
+				local n = 0
+				for _, box in ipairs(boxes) do n = n + (type(box.lines) == "table" and #box.lines or 0) end
+				return n
+			end
+			State("Theirs, before the fight")
+			r:Verdict(game and not ns.Flag(game:IsShown()) and Boxes(1) and ns.SelfTextBy() == "game",
+				"Theirs: FlareUI's boxes up, the game's frame left hidden, Text on You aside")
+			local messages = 0
+			local counter = CreateFrame("Frame")
+			counter:RegisterEvent("COMBAT_TEXT_UPDATE")
+			counter:SetScript("OnEvent", function() messages = messages + 1 end)
+			-- Theirs, in the fight.
+			local shownAt, most = ns.SelfTextStats.shown, 0
+			r:WaitFor("Fight one mob and let it hit you. Keep fighting till this box changes.", { check = function()
+				most = math.max(most, Lines())
+				return UnitAffectingCombat("player") and (most > 0 or messages >= 3) or nil
+			end })
+			State("Theirs, in the fight")
+			r:Log(("messages %d, most lines in FlareUI's boxes %d"):format(messages, most))
+			r:Verdict(most > 0 and ns.SelfTextStats.shown == shownAt, "Theirs: FlareUI drew your combat text, Text on You none")
+			r:Shot("Theirs: FlareUI's combat text", { before = 0.1 }) -- (a line lives 1.9 s)
+			-- Ours, in the same fight.
+			ns.SetConflictPick(row, "ours")
+			r:Sleep(0.3)
+			State("Ours, just picked")
+			r:Verdict(game and ns.Flag(game:IsShown()) and game:GetAlpha() == 0 and Boxes(0),
+				"Ours: the game's frame shown again at 0, FlareUI's boxes hidden")
+			messages, shownAt = 0, ns.SelfTextStats.shown
+			r:WaitFor("Keep fighting: one more hit on you.", { check = function()
+				return ns.SelfTextStats.shown > shownAt or messages >= 4 or nil
+			end })
+			State("Ours, in the fight")
+			r:Verdict(ns.SelfTextStats.shown > shownAt and Boxes(0),
+				("Ours: Text on You drew it, FlareUI's boxes still hidden (%d message(s), %d drawn)"):format(messages,
+					ns.SelfTextStats.shown - shownAt))
+			r:Shot("Ours: Text on You's combat text", { before = 0.1 })
+			counter:UnregisterAllEvents()
+			-- Theirs again.
+			if InCombatLockdown() then
+				r:WaitFor("Finish the fight. It goes on by itself.", { events = { "PLAYER_REGEN_ENABLED" } })
+			end
+			ns.SetConflictPick(row, "theirs")
+			r:Sleep(0.5)
+			State("Theirs again")
+			r:Verdict(game and not ns.Flag(game:IsShown()) and Boxes(1), "Theirs again: FlareUI's boxes up, the game's frame hidden again")
+		end },
+		-- Hide combat text out of combat, CineMode on, no fight: FlareUI's text
+		-- asks the same game setting, so it goes quiet too. (Run q0129 gave up
+		-- after 30 s: the Calm Timer is 60 to start with, and the option is in
+		-- our Quality of Life part, left out there, under a page switch off to
+		-- start with. All set by the test now, its gates logged.)
+		{ key = "quiet", title = "Hide combat text out of combat with FlareUI's text (hands off)", run = function(r)
+			local live = _G.FlareUI and _G.FlareUI.ScrollingText and _G.FlareUI.ScrollingText.Live
+			if type(live) ~= "function" or not _G.FlareUI_ScrollingText_damage then
+				return r:Fail("FlareUI's scrolling combat text isn't running")
+			end
+			if not ns.ModuleLoaded("qol") then return r:Fail("our Quality of Life part isn't loaded: the option can't work") end
+			if InCombatLockdown() then
+				r:WaitFor("Leave the fight. It goes on by itself.", { events = { "PLAYER_REGEN_ENABLED" } })
+			end
+			r:Keep("cineWas", ns.IsCineModeOn and ns.IsCineModeOn() and true or false)
+			local function Gates(label)
+				r:Log(("%s: CineMode %s, option reads %s, just after a fight %s, floating text %s, FlareUI's live %s"):format(
+					label, tostring(ns.IsCineModeOn()), tostring(ns.Setting("hideCombatText")),
+					tostring(ns.FightLingering and ns.FightLingering()),
+					tostring(C_CVar.GetCVar("enableFloatingCombatText")), tostring(live())))
+			end
+			r:Set("calmTime", 1)
+			r:Set("handleQuality", true)
+			r:Set("hideCombatText", false)
+			if not ns.IsCineModeOn() then Cinematic_ToggleCineMode() end
+			r:Sleep(2)
+			Gates("unticked")
+			r:Verdict(live() and true or false, "unticked: FlareUI's text is on in CineMode")
+			r:Set("hideCombatText", true)
+			local giveUp = GetTime() + 10
+			r:WaitFor("CineMode on: the combat text switches off.", { handsOff = true, seconds = 10,
+				check = function() return C_CVar.GetCVar("enableFloatingCombatText") == "0" or GetTime() > giveUp or nil end })
+			Gates("ticked")
+			r:Verdict(not live(), "Hide combat text out of combat: FlareUI's text is quiet too")
+			r:Set("hideCombatText", false)
+			r:Sleep(2)
+			Gates("unticked again")
+			r:Verdict(live() and true or false, "unticked again: FlareUI's text is back")
+		end },
 		{ key = "back", title = "your addon list back", run = function(r)
+			-- (FlareUI's own text setting back now: after the Reload it isn't loaded.)
+			local undo = CinematicDB.flareUISupportTestUndo
+			FlareTextBack(undo and undo.extra)
 			if not CinematicDB.flareUITestSolo then r:Log("FlareUI was loaded already: list left as it was") return end
 			CinematicDB.flareUITestSolo = nil
 			ns.SoloAddons("off", true)

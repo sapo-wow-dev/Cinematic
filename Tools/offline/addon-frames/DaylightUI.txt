@@ -90,3 +90,16 @@ DaylightUIBuffReminderCast* invisible secure click areas it puts over each remin
 DaylightUITotemSets inside its totem bar's holder: fades with the Totems row (DaylightUI_ActionBars/TotemSets.lua:287)
 DaylightUITotemSet* a totem set's row, inside DaylightUITotemSets (TotemSets.lua:297)
 DaylightUITotemPick* the pick-a-totem popup a right-click on a totem opens, shown on purpose (TotemSets.lua:217)
+
+# v2.8.4, 2026-12-12 (read in its code, not run).
+DaylightUIBgCount its big battleground start numbers, in place of the game's, which we leave alone too (DaylightUI_QoL/Battleground.lua:1083)
+DaylightUILastLight its death screen, up only while you're dead: left alone, like the game's own (DaylightUI_QoL/LastLight.lua:133)
+DaylightUILastLightTitle its death screen's title (LastLight.lua:175)
+DaylightUILastLightHolder the holder its death screen's title is placed by: draws nothing (LastLight.lua:172)
+DaylightUIBgClock runs the battleground count's clock (OnUpdate only): draws nothing (DaylightUI_QoL/Battleground.lua:1259)
+DaylightUIBgSay an invisible secure click area laid over a battleground timer chip you point at: draws nothing (Battleground.lua:409)
+DaylightUICdmPanel*_* a background inside DaylightUICdmLayout* (fades with it) (DaylightUI_ActionBars/CdmRows.lua:534)
+DaylightUIGuildInvite a hidden secure button its guild menu clicks: never shown (DaylightUI/Guild/Menus.lua:73)
+DaylightUILfgSearchKey a key button for its group finder search, no size or art: draws nothing (DaylightUI/Lfg/Window.lua:91)
+DaylightUIPadHudNext a hidden button a gamepad key clicks: never shown (DaylightUI/Pad.lua:1334)
+DaylightUIPluginParked the hidden parent it puts replaced game frames under: never shown (DaylightUI/API.lua:3146)

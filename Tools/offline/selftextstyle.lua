@@ -354,6 +354,78 @@ do
 	ns.RefreshSelfTextStyle()
 end
 
+-- 11d. FlareUI's scrolling combat text: it hides the game's frame (Hide), and
+-- hidden the game draws nothing to copy. Theirs: left hidden. Ours: shown
+-- again at alpha 0, its three boxes held; hidden again for Theirs, for The
+-- game's and with the page off.
+do
+	local Loaded = C_AddOns.IsAddOnLoaded
+	C_AddOns.IsAddOnLoaded = function(name) return name == "FlareUI" or Loaded(name) end -- luacheck: ignore 122
+	IsAddOnLoaded = C_AddOns.IsAddOnLoaded -- luacheck: ignore 121
+	local tweaks = { enabled = true, scrollingText = true }
+	_G.FlareUI = { db = { profile = { tweaks = tweaks } } }
+	local boxes = {}
+	for _, key in ipairs({ "damage", "healing", "other" }) do
+		local box = CreateFrame("Frame", "FlareUI_ScrollingText_" .. key)
+		box._alpha = 1
+		box.SetAlpha = function(self, a) self._alpha = a end
+		box.GetAlpha = function(self) return self._alpha end
+		_G["FlareUI_ScrollingText_" .. key] = box
+		boxes[#boxes + 1] = box
+	end
+	local function Boxes(alpha)
+		for _, box in ipairs(boxes) do if box._alpha ~= alpha then return false end end
+		return true
+	end
+	ct:Hide()
+	wow.Fire("ADDON_LOADED", "FlareUI")
+	local row
+	for _, each in ipairs(ns.CONFLICTS) do
+		if each.key == "style:selftext" and each.addon == "FlareUI" then row = each end
+	end
+	Check("FlareUI row, with no Both", row ~= nil and row.noBoth == true)
+	db.conflictPicks = {}
+	ns.RefreshSelfTextStyle()
+	ns.UpdateConflictHolds()
+	Check("FlareUI, Theirs by default: Text on You stands aside, its boxes up, the game's frame left hidden",
+		not ns.StyleOn("selfTextStyle") and Boxes(1) and not ct:IsShown())
+	ns.SetConflictPick(row, "ours")
+	Check("FlareUI, Ours: the game's frame shown again at alpha 0, its boxes hidden",
+		ns.SelfTextBy() == "ours" and ct:IsShown() and ct._alpha == 0 and Boxes(0))
+	ct:Hide() -- (As FlareUI does when the game's combat text loads late.)
+	ns.RefreshSelfTextStyle()
+	Check("FlareUI, Ours: hidden again by FlareUI, it's shown again", ct:IsShown() and ct._alpha == 0)
+	db.selfTextBy = "game"
+	ns.RefreshSelfTextStyle()
+	ns.UpdateConflictHolds()
+	Check("FlareUI, Ours but The game's text picked: FlareUI's boxes draw it, the game's frame hidden again",
+		Boxes(1) and not ct:IsShown() and ct._alpha == 1)
+	db.selfTextBy = "ours"
+	ns.RefreshSelfTextStyle()
+	ns.UpdateConflictHolds()
+	Check("FlareUI, Ours: back on", Boxes(0) and ct:IsShown())
+	db.selfTextStyle = false
+	ns.RefreshSelfTextStyle()
+	ns.UpdateConflictHolds()
+	Check("FlareUI, Ours, Text on You off: its boxes up, the game's frame hidden again", Boxes(1) and not ct:IsShown())
+	db.selfTextStyle = true
+	ns.RefreshSelfTextStyle()
+	ns.SetConflictPick(row, "theirs")
+	Check("FlareUI, back to Theirs: its boxes up, the game's frame hidden again at its own alpha",
+		Boxes(1) and not ct:IsShown() and ct._alpha == 1)
+	tweaks.scrollingText = false
+	ct:Show() -- (A login with it off: FlareUI never hid it.)
+	ns.RefreshSelfTextStyle()
+	Check("FlareUI's text off: Text on You draws as ever", ns.StyleOn("selfTextStyle") and ct._alpha == 0)
+	db.selfTextBy = "game"
+	ns.RefreshSelfTextStyle()
+	Check("a frame we didn't show isn't hidden by us", ct:IsShown())
+	db.selfTextBy = "ours"
+	db.conflictPicks = nil
+	_G.FlareUI = false -- (nil: the stand-in game would make one up)
+	ns.RefreshSelfTextStyle()
+end
+
 -- 13. The look's new parts (2026-11-21, the page's redesign).
 local NewText = layer.CreateFontString
 local function Fresh()

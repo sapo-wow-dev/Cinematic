@@ -24,6 +24,7 @@ local function DUI() return _G.DaylightUI end
 local WANT = {
 	{ "QoL", "cursorRing", true },
 	{ "QoL", "cursorRingWhen", "always" },
+	{ "QoL", "bgTimers", true },
 	{ "InfoPanel", "databar.enabled", true },
 	{ "InfoPanel", "meter.detached", true },
 	{ "InfoPanel", "threat.at", "free" },
@@ -33,7 +34,8 @@ local WANT = {
 -- Its test mode's parts whose samples our rows cover (its tick box can hide them).
 -- (procs, 2.5: its proc alerts' test flare, the proc its Alerts page has
 -- picked, else the character's first: no click needed, Procs/Options.lua.)
-local PARTS = { "flight", "loot", "questprogress", "meter", "threat", "buffreminder", "party", "datatexts", "procs" }
+local PARTS = { "flight", "loot", "questprogress", "meter", "threat", "buffreminder", "party", "datatexts", "procs",
+	"bgtimers" }
 
 -- A module that's up, or nil (each is its own addon, and can be off).
 local function Module(name)
@@ -232,6 +234,8 @@ ns.TestKit.DefineAddonReady("DaylightUI", {
 --   1 follow   its test flare up, over your shoulder: the holder slides as
 --              far as the other frames, its aura layer with it; unticked,
 --              back where it was
+--   timers     its battleground timers (2.7, off till asked for) on its own
+--              sample: up on Always, gone with their row, back with it
 -- Into CinematicDB.dlProcsTestLog.
 local function Holder() return rawget(_G, "DaylightUIProcs") end
 local function Auras() return rawget(_G, "DaylightUIProcsAuras") end
@@ -279,6 +283,27 @@ ns.TestKit.Define({
 		if extra.dlProcsTestMode and dui and dui.testMode == true and type(dui.SetTestMode) == "function" then
 			pcall(dui.SetTestMode, false)
 			said[#said + 1] = "DaylightUI test mode off"
+		end
+		-- (The timers step: its row, and DaylightUI's own setting.)
+		local function Was(key)
+			if extra[key] == "<nil>" then return nil end
+			return extra[key]
+		end
+		if extra.dlBgFades ~= nil then
+			ns.db.frameForce["addon:dlBgTimers"] = Was("dlBgForce")
+			ns.RefreshFrameForce()
+			ns.SetAddonFramesOn("dlBgTimers", ns.IsAddonFramesOn("dlBgTimers"))
+			ns.db.addonFrames.dlBgTimers = Was("dlBgFades")
+			if not ns.IsAddonFramesOn("dlBgTimers") then ns.RemoveGroupFrames("addon:dlBgTimers") end
+			said[#said + 1] = "the battleground timers' row as it was"
+		end
+		local qol = extra.dlBgSetting ~= nil and ModuleTable("QoL")
+		if qol then
+			qol.bgTimers = Was("dlBgSetting")
+			Refresh("QoL", "bgTimers")
+			local hidden = HiddenParts()
+			if extra.dlBgHidden and hidden then hidden.bgtimers = true end
+			said[#said + 1] = "DaylightUI's battleground timers setting as it was"
 		end
 		return #said > 0 and table.concat(said, "; ") or nil
 	end,
@@ -362,6 +387,79 @@ ns.TestKit.Define({
 			local back = PointX(holder)
 			r:Log(("unticked: holder off home by %s"):format(tostring(back and ("%.0f"):format(back - home))))
 			r:Verdict(back and math.abs(back - home) < 2, "Spell alerts unticked, its proc alerts back where they were")
+		end },
+		-- Its battleground timers (dlBgTimers), on its own sample (its test mode
+		-- shows one outside a battleground). Hands off: the row as it stands,
+		-- its strip up; Always unticked and the row hidden, gone, and gone still
+		-- as its own tween brings it up again; the row shown, back.
+		{ key = "timers", title = "its battleground timers fade with their own row (hands off)", seconds = 14, run = function(r)
+			if InCombatLockdown() then r:WaitFor("Leave the fight. It goes on by itself.", {
+				events = { "PLAYER_REGEN_ENABLED" } }) end
+			local mod = Module("QoL")
+			if not mod then return r:Fail("DaylightUI's QoL part isn't up") end
+			r:Log(("row as it stands: fades %s (saved %s), Default row on Always %s"):format(
+				tostring(ns.IsAddonFramesOn("dlBgTimers")), tostring(ns.db.addonFrames.dlBgTimers),
+				tostring(ns.db.addonDefaultAlways)))
+			r:Keep("dlBgFades", ns.db.addonFrames.dlBgTimers)
+			r:Keep("dlBgForce", ns.db.frameForce["addon:dlBgTimers"])
+			r:Keep("dlBgSetting", mod.db.bgTimers)
+			mod.db.bgTimers = true
+			local hidden = HiddenParts()
+			if hidden and hidden.bgtimers then
+				r:Keep("dlBgHidden", true)
+				hidden.bgtimers = nil
+			end
+			TestFlare(r)
+			Refresh("QoL", "bgTimers")
+			r:Sleep(1)
+			local strip = rawget(_G, "DaylightUIBgTimers")
+			if not (strip and ns.Flag(strip:IsShown())) then
+				return r:Fail(("its sample didn't show: strip made %s, test mode %s"):format(tostring(strip ~= nil),
+					tostring(DUI().testMode)))
+			end
+			local function Alpha()
+				local alpha = strip:GetEffectiveAlpha()
+				return not (issecretvalue and issecretvalue(alpha)) and alpha or nil
+			end
+			local function Force(state)
+				ns.db.frameForce["addon:dlBgTimers"] = state
+				if ns.db.frameForceAt then ns.db.frameForceAt["addon:dlBgTimers"] = state and GetTime() or nil end
+				ns.RefreshFrameForce()
+			end
+			ns.SetAddonFramesOn("dlBgTimers", false)
+			r:Sleep(1)
+			local up = Alpha()
+			r:Verdict(up and up > 0.9 and not ns.IsFaded(strip), ("on Always: up, not faded by us (%s)"):format(tostring(up)))
+			r:Shot("DaylightUI battleground timers up", { behind = strip })
+			ns.SetAddonFramesOn("dlBgTimers", true)
+			Force("hide")
+			r:Sleep(1.5)
+			local gone = Alpha()
+			r:Verdict(ns.IsFaded(strip) and gone and gone < 0.05, ("its row hidden: gone (%s)"):format(tostring(gone)))
+			-- (Its setting off and on: it tweens out, hides, and tweens in again.)
+			mod.db.bgTimers = false
+			Refresh("QoL", "bgTimers")
+			r:Sleep(1)
+			mod.db.bgTimers = true
+			Refresh("QoL", "bgTimers")
+			local most, till = 0, GetTime() + 1.5
+			while GetTime() < till do
+				most = math.max(most, Alpha() or 1)
+				r:Sleep(0.05)
+			end
+			r:Verdict(ns.Flag(strip:IsShown()) and most < 0.05, ("its own tween in while hidden: stays gone (most %.2f)"):format(most))
+			r:Shot("DaylightUI battleground timers hidden by their row")
+			Force("show")
+			r:Sleep(1.5)
+			local back = Alpha()
+			r:Verdict(back and back > 0.9, ("its row shown: back (%s)"):format(tostring(back)))
+			Force(nil)
+			-- (Its setting back now: after the last Reload it may not be loaded.)
+			local was = CinematicDB.dlProcsTestUndo and CinematicDB.dlProcsTestUndo.extra
+				and CinematicDB.dlProcsTestUndo.extra.dlBgSetting
+			if was == "<nil>" then was = nil end
+			mod.db.bgTimers = was
+			Refresh("QoL", "bgTimers")
 		end },
 		{ key = "back", title = "your addon list back", run = function(r)
 			if not CinematicDB.dlProcsSolo then return r:Log("solo wasn't set by this test") end

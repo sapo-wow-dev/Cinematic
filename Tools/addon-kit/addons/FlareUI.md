@@ -12,6 +12,7 @@ A whole-UI suite: one addon, a module per part, each with its own page and switc
 - Minimap page: the game's minimap redrawn, its button drawer `FlareUI_MinimapBag` (MinimapBag.lua:975).
 - Bags & Looting page: Loot Feed `FlareUI_LootFeed` (LootFeed.lua:472).
 - Always (no page switch): the plate behind the game's top-center event boxes `FlareUI_BattlegroundObjectivesBox` (Movers.lua:419).
+- Scrolling combat text (7.3, read in v7.3.8; Quality of Life > Gameplay > Combat): the game's messages about you in three boxes, `FlareUI_ScrollingText_damage`, `_healing`, `_other` (ScrollingText.lua:586). Off by default (`tweaks.scrollingText`, with `tweaks.enabled`), starts at login only. While on it hides the game's `CombatText` frame (:421) and holds `enableFloatingCombatText` at 1 (:394). The Addon Conflicts row "Combat text on you" picks between it and Text on You. Proved in run q0129 (2026-12-12, one fight): Theirs draws only FlareUI's; Ours shows the game's frame again at alpha 0 and only Text on You draws; back to Theirs hides it again.
 - Also chat, tooltips, nameplates, meters, cooldowns, radial menu: not covered frames.
 
 ## How a player starts it

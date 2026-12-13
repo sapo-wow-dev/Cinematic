@@ -1046,6 +1046,26 @@ local function HideGame(want)
 	end
 end
 
+-- An addon with combat text of its own may have hidden the game's frame
+-- (Hide, not alpha: FlareUI's scrolling combat text). Hidden, the game draws
+-- nothing (CombatText.lua's OnEvent asks IsVisible), so there's nothing to
+-- copy: shown again while ours draw, at alpha 0 as HideGame has it, and
+-- hidden again once they don't.
+local woken = false
+local function WakeGame(want)
+	local frame = _G.CombatText
+	if type(frame) ~= "table" then return end
+	if want then
+		if not frame:IsShown() then
+			frame:Show()
+			woken = true
+		end
+	elseif woken then
+		woken = false
+		frame:Hide()
+	end
+end
+
 local held = { active = false } -- (what it holds: its loop's gate, Audit 2026-11-25)
 local Refresh, Watch -- (below)
 local watcher = CreateFrame("Frame")
@@ -1124,8 +1144,11 @@ function Refresh()
 		HookGame()
 		HookMirror()
 	end
+	-- (Let go: hidden again before its alpha comes back. Woken: after it's at 0.)
+	if by ~= "ours" then WakeGame(false) end
 	-- (ns.selfTextGameShown: a test's, the game's own beside ours.)
 	HideGame(active and not ns.selfTextGameShown)
+	if by == "ours" then WakeGame(true) end
 	if active then
 		watcher:RegisterUnitEvent("UNIT_POWER_UPDATE", "player")
 		watcher:RegisterEvent("PLAYER_REGEN_DISABLED")

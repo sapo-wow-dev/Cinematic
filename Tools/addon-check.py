@@ -95,7 +95,9 @@ SINCE = {
                    "DaylightUIBuffRemindersHolder": "2.2.8",
                    # (Its proc alerts: 1.16 by its API's frame list; their aura layer after
                    # v2.2.7, by v2.5.3. Neither in retail's leftover 1.9.5.)
-                   "DaylightUIProcs": "1.16", "DaylightUIProcsAuras": "2.2.8"},
+                   "DaylightUIProcs": "1.16", "DaylightUIProcsAuras": "2.2.8",
+                   # (Its battleground timers: 2.7 by its options page's "since".)
+                   "DaylightUIBgTimers": "2.7"},
 }
 
 

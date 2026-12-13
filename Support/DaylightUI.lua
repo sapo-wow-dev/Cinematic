@@ -59,6 +59,17 @@ for _, known in ipairs({
 		-- v1.9.5 still has the old one: both looked for.)
 		names = { "DaylightUIBuffRemindersHolder", "DaylightUIBuffReminderHolder" },
 	},
+	-- (Its battleground timers, 2.7 on Forever, off till asked for: the start
+	-- bar, what each side holds and how long till a base falls. Nothing of the
+	-- game's does that. It starts on Always (below). Its big start numbers,
+	-- DaylightUIBgCount, stand in for the game's, which we leave alone too.
+	-- from: for one who'd added it by hand, ns.RowsFromHolders.)
+	{
+		key = "dlBgTimers", from = "DaylightUIBgTimers", addon = "DaylightUI_QoL",
+		label = "DaylightUI battleground timers", short = "DaylightUI timers",
+		about = L["its battleground timers at the top of the screen"],
+		names = { "DaylightUIBgTimers" },
+	},
 	-- (Its proc alerts, 2.5 on Forever: the flares round your character when a
 	-- proc is up, standing in for the game's spell alerts, which it turns off
 	-- meanwhile. The game's have no row of ours, so a row of their own, as
@@ -117,6 +128,10 @@ for _, known in ipairs({
 	known.suite, known.hookAlpha = "DaylightUI", true
 	table.insert(ns.ADDON_FRAMES, known)
 end
+
+-- (Always to start with: the time till a base falls is wanted between fights
+-- as much as in them. Once it's met, the Default row's settings, as any new row's.)
+ns.ADDON_SHOWN_BY_DEFAULT.dlBgTimers = true
 
 -- (Frames those rows fade, by name or pattern: left out of the areas below.)
 local OWN_ROWS, OWN_PATTERNS = {}, {}
