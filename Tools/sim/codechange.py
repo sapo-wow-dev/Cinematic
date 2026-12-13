@@ -8,7 +8,11 @@ against the minute (2026-12-03: RangeHint.lua saved 06:29, its loop "96% low"
 on a minute recorded 06:23). Prints, tab separated:
 
     F <path> <when>    an addon Lua file (not Tools/) saved after --since
-    N <name> <path>    a profiler name (ns.Profiled("Name", ...)) and its file
+    N <name> <path>    a profiler name and its file: ns.Profiled("Name", ...),
+                       a timed part (ns.ProfileAdd("Name", ...)), or a function
+                       on ns (function ns.Name, ns.Name =), which the tick's
+                       steps are named by. Only the first until 2026-12-12:
+                       UpdateTint's row was weighed on changed code.
 
 A file's time on disk, not its commit's: a commit made after the /reload can
 hold changes saved before it, which the game ran. Times are local, as the
@@ -22,7 +26,8 @@ import sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 SKIP_DIRS = {".git", "Tools", "Libs", "node_modules"}
-PROFILED = re.compile(r'Profiled\(\s*"([^"]+)"')
+PROFILED = re.compile(r'(?:Profiled|ProfileAdd)\(\s*"([^"]+)"')
+ON_NS = re.compile(r'^[ \t]*(?:function ns\.(\w+)\s*\(|ns\.(\w+) = (?:function\b|\w+[ \t]*(?:--.*)?$))', re.M)
 
 
 def addon_files():
@@ -47,6 +52,7 @@ def main():
     except ValueError:
         print("bad --since: " + args.since, file=sys.stderr)
         return 2
+    named, on_ns = set(), []
     for path, rel in addon_files():
         when = datetime.datetime.fromtimestamp(os.path.getmtime(path))
         if when > since:
@@ -57,6 +63,13 @@ def main():
         except OSError:
             continue
         for name in PROFILED.findall(text):
+            named.add(name)
+            print("N\t%s\t%s" % (name, rel))
+        if not rel.startswith("Dev/"):
+            on_ns += [(a or b, rel) for a, b in ON_NS.findall(text)]
+    # (A name profiled by hand keeps its own file.)
+    for name, rel in dict.fromkeys(on_ns):
+        if name not in named:
             print("N\t%s\t%s" % (name, rel))
     return 0
 

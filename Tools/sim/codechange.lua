@@ -9,7 +9,8 @@
 --   local path, when = changes.For("loop RangeHint.lua:949")
 --
 -- A job's file: the "<file>.lua:<line>" in its name, or the file with its
--- ns.Profiled("<name>") (Tools/sim/codechange.py lists both). Only its own
+-- ns.Profiled("<name>"), timed part or function on ns of that name
+-- (Tools/sim/codechange.py lists them). Only its own
 -- file: a job whose callers or data changed elsewhere isn't marked (each
 -- report lists every changed file in its header for that).
 -- luacheck: push ignore 111 112 113
@@ -24,7 +25,9 @@ function M.FromLines(since, basis, lines)
 			changes.files[#changes.files + 1] = { path = a, when = b }
 			changes.byBase[a:match("([^/]+)$")] = { path = a, when = b }
 		elseif kind == "N" then
-			changes.names[a] = b
+			-- (More than one file, a function on ns set in each: any of them.)
+			changes.names[a] = changes.names[a] or {}
+			table.insert(changes.names[a], b)
 		end
 	end
 	table.sort(changes.files, function(x, y) return x.path < y.path end)
@@ -37,9 +40,11 @@ function M.FromLines(since, basis, lines)
 			local f = changes.byBase[base]
 			if f then return f.path, f.when end
 		end
-		local path = changes.names[(jobName:gsub(" %(under .-%)$", ""))]
-		local f = path and changedPath[path]
-		if f then return f.path, f.when end
+		local name = jobName:gsub(" %(under .-%)$", "")
+		for _, path in ipairs(changes.names[name] or changes.names[name:match("^ns%.([%w_]+)$") or ""] or {}) do
+			local f = changedPath[path]
+			if f then return f.path, f.when end
+		end
 		return nil
 	end
 	-- One line for a report's header.

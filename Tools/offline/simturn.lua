@@ -168,10 +168,13 @@ do
 		tostring(b.count.events.NAME_PLATE_UNIT_ADDED)))
 	local unit = next(b.plates)
 	local plate = b.plates[unit]
+	-- (Its unit frame, taken before it goes: gone from the plate with its unit,
+	-- given back with the next, as the game's pools do, 2026-12-06.)
+	local unitFrame = plate.UnitFrame
 	b:PlateRemoved(unit)
 	local ran, ours = 0, b.count.calls.ClearAllPoints or 0
 	local alpha = b.count.calls.SetAlpha or 0
-	hooksecurefunc(plate.UnitFrame.name, "ClearAllPoints", function(self)
+	hooksecurefunc(unitFrame.name, "ClearAllPoints", function(self)
 		ran = ran + 1
 		self:SetAlpha(0.5)
 	end)
@@ -291,9 +294,35 @@ else
 		if ms then verdicts[(rowName:gsub(" %(bench: .-%)$", ""))] = { ms = ms, kb = kb } end
 	end
 	Check("frametime.lua gave the game's rows and the bench's beside them", next(verdicts) ~= nil, out:sub(1, 600))
+	-- Today's code against the minute's (Tools/sim/codechange.lua, as simgarbage.lua does): a row whose file
+	-- was saved since can't say the bench is too cheap, the code may be. Too dear still fails: the code never
+	-- may be. (low: under the game's range, or too small for frametime.lua's 20 rows.)
+	local CodeChange = dofile("Tools/sim/codechange.lua")
+	local function Weigh(name, low, ok, detail, path, when)
+		if ok or not (low and path) then return Check(name, ok, detail) end
+		print(("SKIP %s: %s, its code changed since the minute (%s %s): record the minute again on this code"):format(name,
+			tostring(detail or "not among the rows"), path, tostring(when)))
+	end
+	local function Low(verdict)
+		local x = tonumber(tostring(verdict):match("^x([%d.]+)$"))
+		return verdict == nil or (x ~= nil and x < 1)
+	end
+	local changes = CodeChange.Load(dofile("Tools/sim/scenarios/calibrate-turn-forever.lua").header)
 	for rowName, why in pairs(HELD) do
 		local v = verdicts[rowName]
-		Check(("%s within 2x a frame of the game's (%s)"):format(rowName, why), v and v.ms == "ok", v and v.ms)
+		local path, when
+		if changes then path, when = changes.For(rowName) end
+		Weigh(("%s within 2x a frame of the game's (%s)"):format(rowName, why), Low(v and v.ms), v and v.ms == "ok" or false,
+			v and v.ms, path, when)
+	end
+	-- (us as a whole: every one of our files.)
+	local function WeighUs(name, text, minute)
+		local line = text:match("us, estimated:[^\n]*")
+		local x = tonumber(tostring(line):match("%(its own measure%), x([%d.]+)"))
+		local c = CodeChange.Load(dofile("Tools/sim/scenarios/" .. minute .. ".lua").header)
+		local first = c and c.files[1]
+		Weigh(name, x ~= nil and x < 1, text:find("\nus, estimated:[^\n]*%(its own measure%), ok") ~= nil, line,
+			first and ("%d files, %s"):format(#c.files, first.path), first and first.when)
 	end
 	for rowName, why in pairs(OFF) do
 		print(("NOTE %s: %s, not checked: %s"):format(rowName, verdicts[rowName] and verdicts[rowName].ms or "?", why))
@@ -304,8 +333,7 @@ else
 		out:match("plates came or went:[^\n]*"))
 	-- us as a whole, on the minute it was fitted on (x0.93 to x1.03 in 3 runs) and on
 	-- q38ed's, not fitted on (x1.10 to x1.29, run on the code of 2026-12-03).
-	Check("us within 2x of the game's own on the minute the Lua speed was fitted on (q79b7)",
-		out:find("\nus, estimated:[^\n]*%(its own measure%), ok") ~= nil, out:match("us, estimated:[^\n]*"))
+	WeighUs("us within 2x of the game's own on the minute the Lua speed was fitted on (q79b7)", out, "calibrate-turn-forever")
 	Check("frametime.lua says the probe ms that would fit, with the fitted one in use",
 		out:find("\nfits: luaProbeFitMs [%d.]+") and out:find("the probe fitted at", 1, true), out:match("fits:[^\n]*"))
 	local older = io.open("Tools/sim/scenarios/calibrate-turn-q38ed-forever.lua", "r")
@@ -315,8 +343,8 @@ else
 			.. '--saved "%s" 2>&1'):format(savedFile))
 		local out2 = p:read("*a")
 		p:close()
-		Check("us within 2x of the game's own on a turning minute the speed wasn't fitted on (q38ed, 2026-12-02)",
-			out2:find("\nus, estimated:[^\n]*%(its own measure%), ok") ~= nil, out2:match("us, estimated:[^\n]*"))
+		WeighUs("us within 2x of the game's own on a turning minute the speed wasn't fitted on (q38ed, 2026-12-02)", out2,
+			"calibrate-turn-q38ed-forever")
 	else
 		Check("q38ed's turning minute is here (Tools/sim/scenarios/calibrate-turn-q38ed-forever.lua)", false)
 	end
