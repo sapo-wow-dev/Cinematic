@@ -3534,7 +3534,11 @@ events:SetScript("OnEvent", function(_, event, unit)
 		return
 	end
 	-- (A plate came or went: only the target's matters.)
-	if unit and UnitIsUnit and UnitIsUnit(unit, "target") then
+	-- (The answer can be secret, where the game hides who's who: then it may be
+	-- the target's, hung afresh. Fix card 2026-12-12-range-plate-secret.md.)
+	if not (unit and UnitIsUnit) then return end
+	local ok, same = pcall(UnitIsUnit, unit, "target")
+	if ok and (issecretvalue and issecretvalue(same) or ns.Flag(same)) then
 		plateOf = nil
 		Kick()
 	end
