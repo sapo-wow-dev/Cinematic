@@ -62,6 +62,31 @@ if not phase then
 	os.exit(failed and 1 or 0)
 end
 
+-- (The game's settings window: OpenToCategory shows its page and hides the last, as the game's
+-- SelectCategory. The stub's did nothing: pages start hidden, so the Cinematic page read "not shown" when
+-- a left-out part's page was asked for.)
+local categories, currentPage = {}, nil
+local function Category(frame, name)
+	local category = { frame = frame, name = name, id = #categories + 1 }
+	function category.GetID(self) return self.id end
+	function category.GetName(self) return self.name end
+	categories[category.id] = category
+	return category
+end
+local function StandInSettings(stub)
+	rawset(_G, "Settings", setmetatable({
+		RegisterCanvasLayoutCategory = function(frame, name) return Category(frame, name) end,
+		RegisterCanvasLayoutSubcategory = function(_, frame, name) return Category(frame, name) end,
+		RegisterAddOnCategory = function() end,
+		OpenToCategory = function(id)
+			local category = type(id) == "table" and id or categories[id]
+			if not category or category == currentPage then return end
+			if currentPage then currentPage.frame:Hide() end
+			currentPage = category
+			category.frame:Show()
+		end,
+	}, { __index = function() return stub end }))
+end
 -- (The first load: nil, or Visions left out to start; then the last load's.)
 local db = assert(loadfile(tmp))()
 -- (A fresh install with Load Quality of Life ticked: a new install starts
@@ -69,8 +94,11 @@ local db = assert(loadfile(tmp))()
 if db == nil then db = { loadQoL = true, resetKept = true } end
 local now = 100
 local timers = {}
-local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function()
+local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function(stood)
 	rawset(_G, "CinematicDB", db)
+	StandInSettings(stood.Stub)
+	-- (No key bound: the stub's answer was a table, and the Reload key's setup errored joining it.)
+	rawset(_G, "GetBindingKey", function() end)
 	rawset(_G, "GetTime", function() return now end)
 	rawset(_G, "C_Timer", {
 		After = function(delay, fn) timers[#timers + 1] = { at = now + delay, fn = fn } end,
@@ -173,8 +201,10 @@ else
 		for _, want in ipairs({ "Style not loaded after the reload", "PASS leftout: the Visions' looks kept",
 			"PASS leftout: Quest talk keeps your look", "PASS leftout: Quest Talk Style in the Visions hub: Visions",
 			"PASS leftout: Quest Vision shows no palette to Quest Talk Style, a tab instead",
-			"PASS leftout: its tab opens Quest Talk Style", "PASS leftout: Visions General shows its palette to Visions Style",
-			"PASS leftout: its palette opens Visions Style", "PASS leftout: Range Hint Style opens",
+			"PASS leftout: its tab opens Quest Talk Style",
+			-- (A palette till 2026-12-11: its Style tab since 5a57ca8b.)
+			"PASS leftout: Visions General shows no palette to Visions Style, a tab instead",
+			"PASS leftout: its tab opens Visions Style", "PASS leftout: Range Hint Style opens",
 			"PASS leftout: Style: no line for Style", "PASS leftout: Style General gone too",
 			"PASS leftout: Quest Talk Style's Look buttons live" }) do
 			if not text:find(want, 1, true) then problems[#problems + 1] = "style: no line " .. want end
