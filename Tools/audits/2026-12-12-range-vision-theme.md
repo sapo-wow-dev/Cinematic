@@ -22,6 +22,8 @@ Test: Tools/offline/rangethemematrix.lua retail
 |--------|------|--------|-------|
 | range-theme | theme=reel own=none | changed, color default | as picked, color the theme's |
 | range-theme | theme=last own=none | changed, color default | as picked, color the theme's |
+| range-theme-reach | tick=on how=update own=none | changed, color default | as picked, color the theme's |
+| range-theme-reach | tick=off how=update own=none | changed, color default | as picked, color default |
 
 ## Expectations changed
 | File | Check | Was | Now | OK'd |

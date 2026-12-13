@@ -33,6 +33,7 @@ Test: Tools/offline/farnamesmatrix.lua forever
 | far-names-gate | client=forever cine=on plates=off styleGeneral=on module=loaded nameStyle=on testOff=no | held=false min=0.8 | held=true min=1 |
 | far-names-gate | client=forever cine=on plates=off styleGeneral=on module=loaded nameStyle=unset testOff=no | held=false min=0.8 | held=true min=1 |
 | far-names-step | client=forever cine=on style=on plates=off place=outside fight=no | min=1 max=1 maxDist=10 minDist=10 held=false | min=1 max=1 maxDist=10 minDist=10 held=true |
+| duel-plates-hold | page=off need=target | none | plates |
 
 ## Expectations changed
 | File | Check | Was | Now | OK'd |

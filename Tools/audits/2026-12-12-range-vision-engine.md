@@ -32,6 +32,11 @@ Test: Tools/offline/rangespellmatrix.lua retail
 | range-least | at=far | quiet: no answer | shown: out of range |
 | range-switch | when=arrive from=out to=in | shown | quiet |
 | range-switch | when=leave from=in to=out | shown | quiet |
+| range-too-close | client=forever fight=no | out of range | quiet |
+| range-too-close | client=forever game=own fight=yes | out of range, asked in a fight | quiet, asked in a fight |
+| range-too-close | client=forever game=otherclassic fight=yes | out of range, asked in a fight | out of range |
+| range-too-close | client=forever game=otherclassic fight=yes yards=3 melee=yes | out of range, asked in a fight | quiet |
+| range-too-close | client=retail game=own | out of range | quiet |
 
 ## Expectations changed
 | File | Check | Was | Now | OK'd |
