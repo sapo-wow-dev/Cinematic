@@ -17,7 +17,7 @@ return {
   {
     id = "forever.spellcast.failed-on-out-of-range-press",
     area = "frames",
-    clients = { "forever" },
+    clients = { "forever", "retail" },
     api = { "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_SENT" },
     when = "reacting to a press of an attack, too far or going off",
     rule = "A press too far away fires UNIT_SPELLCAST_FAILED for \"player\" with its plain spell ID, 1 ms after the key, in and out of fights. Presses on cooldown fire it too, so ask IsSpellInRange then. UNIT_SPELLCAST_SENT came only for casts in range, 58 to 153 ms after the key.",
@@ -25,7 +25,7 @@ return {
     fails = { "taking FAILED alone as out of range" },
     status = "tested",
     tested = "2026-12-12",
-    proof = "/cine debug rangehint press, queue q41fd (Forever 71346): Claw and Faerie Fire too far outside a fight, 5 SENT all in range; in fights: saved logs 2026-12-01, Rake and Fireball \"Out of range.\" Retail not tested.",
+    proof = "/cine debug rangehint press, queue q41fd (Forever 71346): Claw and Faerie Fire too far outside a fight, 5 SENT all in range; in fights: saved logs 2026-12-01, Rake and Fireball \"Out of range.\" Retail 71423, queues q590a (out of a fight) and q01b3 (in one, in the open): Lightning Bolt too far, Chain Lightning sent, spell IDs plain. Dungeons, raids and PvP not tested.",
     source = "test log testQueue_q41fd",
   },
   {
