@@ -13374,14 +13374,27 @@ do
 			personalPower.health = math.min(personalPower.health, entry.alpha or 1)
 		elseif entry.group == "prdpower" then
 			personalPower.level = entry.alpha
-			-- (Faded out under a secret share: the bars take the game's curve.)
-			personalPower.secret = entry.standInSecret and entry.alpha == 0 and not ns.layoutFadeUntil
-				and not ns.previewRows and entry.standInSecret or nil
-			-- (Faded as the player frame's is: PersonalResources.lua's ns.BeginSecretEase.)
-			personalPower.secretEase = personalPower.secret
-				and ns.BeginSecretEase(entry, personalPower.secret, false, true)
-				and ns.DrawSecretEase(entry) and entry.ease or nil
-			if not personalPower.secret and entry.ease then ns.EndSecretEase(entry) end
+			-- (Fading out, or faded, under a secret share: the bars take the game's
+			-- curve, eased as the player frame's is, PersonalResources.lua's
+			-- ns.BeginSecretEase, and under our own fade whichever is further up.
+			-- From hidden only, they went all the way out as a fight ended and came
+			-- back, with your power still under the share: checkup 2026-12-13.)
+			local spec = not ns.layoutFadeUntil and not ns.previewRows and entry.standInSecret or nil
+			local eased = false
+			if spec then
+				eased = ns.BeginSecretEase(entry, spec, entry.alpha > 0, true) and ns.DrawSecretEase(entry)
+			elseif entry.ease then
+				-- (Coming up, the mouse on them or a fight: from where they are.)
+				if entry.alpha < 1 and (entry.fadeTarget or 0) > entry.alpha and ns.SecretEased(entry) then
+					eased = ns.DrawSecretEase(entry)
+				else
+					ns.EndSecretEase(entry)
+				end
+			end
+			personalPower.secretEase = eased and entry.ease or nil
+			personalPower.easing = eased and entry or nil
+			-- (Not eased here: the plain curve, once out.)
+			personalPower.secret = (eased or entry.alpha == 0) and (spec or eased) or nil
 		elseif entry.group == "prdmana" then
 			personalPower.mana = entry.alpha
 		end
@@ -13390,6 +13403,11 @@ do
 	-- After the rows' levels: the power bars and the mana bar follow them.
 	-- (Display off: its bars let go once, then nothing.)
 	function personalPower.AfterFade(displayOff)
+		if displayOff and personalPower.easing then
+			-- (Its rows are out of the pass: nothing else lets the ease go.)
+			ns.EndSecretEase(personalPower.easing)
+			personalPower.easing, personalPower.secretEase, personalPower.secret = nil, nil, nil
+		end
 		if personalPower.standIn and (not displayOff or next(held)) then
 			personalPower.Apply()
 		end

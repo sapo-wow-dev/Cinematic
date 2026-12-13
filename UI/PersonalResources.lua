@@ -713,7 +713,9 @@ do
 		Catch(ease, now)
 		local alpha = Value(ease, now)
 		if ease.bars then
-			ease.alpha = alpha -- (the resource bars' stand-in: they take it, Frames.lua's Hold)
+			-- (The resource bars' stand-in: they take it, Frames.lua's Hold. Its own
+			-- fade under way: whichever is further up, as below.)
+			ease.alpha = entry.alpha > 0 and Clamp(alpha, math.min(1, entry.alpha), 1) or alpha
 			return
 		end
 		-- (An addon's frame that addon has hidden itself, its own alpha 0: stays so.)
