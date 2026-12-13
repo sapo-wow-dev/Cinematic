@@ -16,7 +16,7 @@ local client = arg and arg[1] or "forever"
 local wow = dofile("Tools/offline/wow.lua")
 wow.Install(client)
 local ns = {}
-for line in io.lines("CinematicDev.toc") do -- (Range Hint: dev copy only)
+for line in io.lines("CinematicDev.toc") do
 	line = line:gsub("\r", "")
 	if line ~= "" and not line:find("^#") then
 		local chunk = loadfile((line:gsub("\\", "/")))

@@ -938,7 +938,7 @@ test stack: /cine debug secreterror, on purpose]],
     },
     why = {
       call = "plate:GetCenter() on C_NamePlate.GetNamePlateForUnit(\"target\") (Visions/RangeLooks.lua ClickTest)",
-      caller = "the Click tab's Test button on the Range Vision page (dev copy), clicked by the kit test's sections step",
+      caller = "the Click tab's Test button on the Range Vision page, clicked by the kit test's sections step",
       path = "Test OnClick -> ns.RangeLooks.ClickTest -> the target's nameplate shown -> GetCenter to start the pretend click there (x2; the Test drew nothing)",
       rule = "engine rule forever.plate.region-restricted: any region under a nameplate, the plate itself too, can't be measured",
       pattern = "a measuring read (GetCenter, GetPoint, GetRect, GetLeft, GetScaledRect...) on a nameplate or anything parented to one",

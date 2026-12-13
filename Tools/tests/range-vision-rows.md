@@ -473,7 +473,7 @@ three pictures are new files: the game restarted once before the run.
 | A4 | Camera leans: 0 in range, up out of range, yours back, no warning? | both | forever: yes, 0.00, 0.50, yours back; the warning not proven (Shoulder Cam had it quiet already); retail: the same, no warning, and nothing had quieted it before | q60d2, q590a |
 | A5 | Click's line: its new pictures load; gone at once as Range Vision goes off? | both | forever: yes, both shots opened; loaded by a /reload, no restart; retail: gone at once; its pictures not seen, the Settings window was over the shot | q60d2, q590a |
 | A6 | A spell with a least range too far, and too close: the game's own answers? | both | open (needs one on the bars, logged if so) | |
-| A7 | Too far and Goes off in a fight on retail (the cast events can be secret)? | retail | out of a fight yes (1 ms after the key, the looks up within 0.1 s); in a fight open, no press came in one | q590a |
+| A7 | Too far and Goes off in a fight on retail (the cast events can be secret)? | retail | out of a fight yes (1 ms after the key, the looks up within 0.1 s); in a fight yes, both (q01b3, below) | q590a, q01b3 |
 | A8 | Faded portrait on retail's target frame? | retail | yes, and back exactly | q590a |
 
 Plan: A1 leaves it on -> done. Silences -> never turn one off that the Cooldown
@@ -503,3 +503,49 @@ Offline: rangedeadmatrix.lua, every part by nine moments, both clients.
 |---|----------|--------|--------|------|
 | D1 | Dying with an enemy targeted: all of it gone, and back once you're alive? | both | open | |
 | D2 | A hunter feigning death: still works? | both | open | |
+
+## Too far and Goes off in a fight (press, retail)
+
+2026-12-12, before the release (Tools/range-vision-release-plan.md). A7's other
+half. q590a passed with no press in a fight: the step watched 6 s for some but
+never asked, and no verdict needed one; the enemy hit may have died at once. Now
+it asks for both in a fight, on a training dummy, and needs both. The popups and
+the presses out of a fight are left out, proven (q41fd, q590a), but in a full
+run. Dry run in rangerowskit.lua, the spell named and hidden.
+
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| F1 | Goes off: a press in range, in a fight: is the spell named, the look up? | retail | yes, Chain Lightning | q01b3 |
+| F2 | Too far: the same, out of range? | retail | yes, Lightning Bolt, 1 ms after the key | q01b3 |
+
+Plan: both yes -> done, the rule gets retail. Hidden -> the page says those two
+Whens don't work in a fight on retail; no further run.
+
+Result q01b3 (retail 71423, shaman 90, Silvermoon City, in the open): 3 pass, 0
+fail, no errors. Settled. Not covered: a dungeon, a raid or PvP, where the game
+may restrict more.
+
+## Out of the dev copy (everylook, landing, Forever)
+
+2026-12-12 (Tools/range-vision-release-plan.md). Offline, both clients, the
+player copy: rangehintplayer.lua (files, pictures, pages, key, off for a new
+player, each look on and off), rangesmoke.lua (/cine prerelease's check),
+welcomeforever.lua range, Menu Lab of its two pages.
+
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| R1 | Every look shown by /cine prerelease's check, nothing left once off, settings and the game's back? | forever | Yes: 20 looks, nothing left, game settings back | q7ccf |
+| R2 | Click's line landing on your feet with Shoulder Cam on and Frames follow you off? | forever | On you sideways. Height: Under you's spot, at your hips at zoom 9, not your feet | q5877 |
+
+Plan: R1 no -> the line names the look or the setting: fix it. R2 off your feet
+-> ns.ShoulderYouFromSpot, with the logged numbers in clicklanding.lua.
+D1 (dying) isn't asked of anyone: Dev/RangeHintTest.lua writes a "rangedead"
+line each time you die with Range Vision on. The row popups with the gamepad
+UI's cursor: not checked in game (drawn and clean in the Menu Lab).
+
+q5877's fail, the kit's: CineMode going off at the run's start hands your game
+settings back a frame later and on; everylook read "before" in between and so
+put CineMode's back as yours (six names, nameplateShowEnemyMinus,
+nameplateShowOnlyNameForFriendlyPlayerUnits), saved at the reload. Now the kit
+waits 1.5 s first (testkit.lua pins it) and Dev/RangeHintTest.lua gives them
+back once (done, 20:06:35, checked at the 20:11 reload; that part taken out).

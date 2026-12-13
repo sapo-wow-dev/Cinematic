@@ -6374,7 +6374,7 @@ end
 -- "make the default chevron not have the text"; Shows: None, Visions/
 -- RangeHint.lua). Shows saved on the old default (Spell name) goes back to
 -- the default: in the settings and the saved profile copies. Once.
--- (Range Vision is dev copy only so far: no player picked Spell name.)
+-- (From before its first release, v2.1.56: no player had picked Spell name.)
 -- (db: the saved settings; Tools/offline/rangehint.lua hands in pretend ones.)
 function ns.RangeHintTextToNone(db)
 	local function Clear(store)
@@ -7762,7 +7762,7 @@ end
 -- and the theme read "(changed)" with nothing of yours changed (audit
 -- 2026-12-12). The theme's own, where unset: yours and the saved profiles'
 -- (a profile holds only what differs from its base, its theme with it). Not
--- marked done with Style left out, or in a copy without Range Vision.
+-- marked done with Style or Visions left out.
 -- Once. Cost: once ever, a dozen settings a profile.
 -- (db: the saved settings; Tools/offline/rangethemematrix.lua hands in pretend ones.)
 function ns.RangeThemeFill(db)

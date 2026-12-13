@@ -321,7 +321,7 @@ do
 	GetBindingKey = function(command) return command == "ACTIONBUTTON1" and "2" or nil end
 	GetBindingText = function(key) return key end
 	wow.Fire("ACTIONBAR_SLOT_CHANGED")
-	ns.TestKitRun("rangehint press")
+	ns.TestKitRun("rangehint press full")
 	-- (The page's buttons, made on their popup's first open, given the game's Click.)
 	for _ = 1, 600 do
 		Advance(0.1)
@@ -337,6 +337,15 @@ do
 	Advance(1)
 	wow.Fire("UNIT_SPELLCAST_SENT", "player", "Mob", "cast", 133)
 	Advance(25)
+	Check("press, full: presses out of a fight don't end it", Has(CinematicDB.rangeHintTestLog, "DONE: ") == nil)
+	local lockdown = InCombatLockdown
+	InCombatLockdown = function() return true end
+	wow.Fire("UNIT_SPELLCAST_SENT", "player", "Mob", "cast", 133)
+	Advance(2)
+	answer = false
+	wow.Fire("UNIT_SPELLCAST_FAILED", "player", "cast", 133)
+	Advance(25)
+	InCombatLockdown = lockdown
 	tick = 0.1
 	log = CinematicDB.rangeHintTestLog
 	local bad = {}
@@ -345,6 +354,38 @@ do
 		and Has(log, "UNIT_SPELLCAST_FAILED Fireball") ~= nil and Has(log, "UNIT_SPELLCAST_SENT Fireball") ~= nil,
 		#bad > 0 and table.concat(bad, " | ") or Has(log, "Lua error") or Has(log, "DONE: ") or (log and log[#log]))
 	if os.getenv("KIT_LOG") then for _, line in ipairs(log or {}) do print("  log: " .. line) end end
+end
+-- The press step as queued (2026-12-12): only the fight's two presses, the
+-- spell named, then hidden as the game may on retail (each a FAIL that says so).
+for _, hidden in ipairs({ false, true }) do
+	local answer, lockdown, secret = true, InCombatLockdown, issecretvalue
+	C_Spell.IsSpellInRange = function() return answer end
+	ns.TestKitRun("rangehint press")
+	for _ = 1, 400 do
+		Advance(0.1)
+		if Has(CinematicDB.rangeHintTestLog, "asked: Attack a training dummy") then break end
+	end
+	Advance(1)
+	tick = 0.02
+	wow.Fire("UNIT_SPELLCAST_SENT", "player", "Mob", "cast", 133) -- (out of a fight: doesn't count)
+	Advance(2)
+	local early = Has(CinematicDB.rangeHintTestLog, "step out of the attack's range") ~= nil
+	InCombatLockdown = function() return true end
+	if hidden then issecretvalue = function(value) return value == 133 end end -- luacheck: ignore 121
+	wow.Fire("UNIT_SPELLCAST_SENT", "player", "Mob", "cast", 133)
+	Advance(2)
+	local second = Has(CinematicDB.rangeHintTestLog, "step out of the attack's range") ~= nil
+	answer = false
+	wow.Fire("UNIT_SPELLCAST_FAILED", "player", "cast", 133)
+	Advance(25)
+	InCombatLockdown, issecretvalue = lockdown, secret -- luacheck: ignore 121
+	tick = 0.1
+	log = CinematicDB.rangeHintTestLog
+	Check("press in a fight, the spell " .. (hidden and "hidden: two FAILs that say so" or "named: every verdict passes"),
+		not early and second and Has(log, "Lua error") == nil
+		and Has(log, hidden and "DONE: 1 pass, 2 fail" or "DONE: 3 pass, 0 fail") ~= nil
+		and (Has(log, "the game hid the spell") ~= nil) == hidden,
+		tostring(early) .. " " .. tostring(second) .. " " .. tostring(Has(log, "Lua error") or Has(log, "verdict FAIL") or Has(log, "DONE: ") or (log and log[#log])))
 end
 -- The pressfix step: one press too far, its nameplate up.
 do
@@ -798,6 +839,31 @@ do
 	C_NamePlate, ns.PlateLayoutBarShift, ns.PlateLayoutChanged, ns.RangeTargetWhyNot, ns.Reachable =
 		kept[1], kept[2], kept[3], kept[4], kept[5]
 	UnitIsPlayer, UnitGUID, UnitExists = kept[6], kept[7], kept[8]
+end
+-- The release's two hands-off steps: every look through /cine prerelease's
+-- check, and the click's landing with Shoulder Cam on, Frames follow you off.
+do
+	local keys = { "handleRangeHint", "rangeLookYou", "rangeLookPlate", "rangeLookClick", "shoulderCam", "shoulderCamFrames" }
+	local before = {}
+	for _, key in ipairs(keys) do before[key] = ns.db[key] end
+	local fromSpot, getZoom = ns.ShoulderYouFromSpot, GetCameraZoom
+	ns.ShoulderYouFromSpot = function() return -70, 130 end
+	GetCameraZoom = function() return 6 end
+	local chosen = ns.ProfileChosen
+	ns.ProfileChosen = function() return true end
+	for _, step in ipairs({ "everylook", "landing" }) do
+		ns.TestKitRun("rangehint " .. step)
+		Advance(60)
+		log = CinematicDB.rangeHintTestLog
+		Check(step .. ": runs through, no fail", Has(log, "DONE: 1 pass, 0 fail") ~= nil and Has(log, "Lua error") == nil,
+			Has(log, "Lua error") or Has(log, "verdict FAIL") or Has(log, "SKIP") or Has(log, "DONE: ") or (log and log[#log]))
+		for _, key in ipairs(keys) do
+			if ns.db[key] ~= before[key] then Check(step .. ": put back", false, key .. " " .. tostring(ns.db[key])) end
+		end
+		if os.getenv("KIT_LOG") then for _, line in ipairs(log or {}) do print("  log: " .. line) end end
+	end
+	ns.ShoulderYouFromSpot, GetCameraZoom = fromSpot, getZoom
+	ns.ProfileChosen = chosen
 end
 print(fails == 0 and "ALL PASS" or ("FAILED " .. fails))
 -- luacheck: pop

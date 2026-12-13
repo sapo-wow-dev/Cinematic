@@ -131,7 +131,7 @@ local BACK = {
 	["Quest Talk Style"] = "Quest Vision", ["Quest Item Style"] = "Quest Vision",
 	["Damage Vision Look"] = "Damage Vision", ["Emote Vision Style"] = "Emote Vision",
 	["Card Styles"] = "Card Vision",
-	["Range Hint Style"] = "Range Vision", -- (dev copy only)
+	["Range Hint Style"] = "Range Vision",
 }
 -- Those going to a HUD icon with sub-tabs: the one each opens at (another picked first:
 -- the user, 2026-11-24, Your Cast Bar's opened Unit frames; the tab back too, run qdfc4).

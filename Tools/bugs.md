@@ -51,7 +51,6 @@ From the checkups; none has a player report tied to it here.
 - B18: Dungeon enemy nameplates (new in v2.1.55): not checked in a raid, in a fight or on retail.
 - B19: Loot rolls: not checked with a real roll or in a group.
 - B25: With Nameplates on, turning the Names page off doesn't take names off the plates (Effects.lua NameKeptHere never asks handleNames)
-- Range Vision (dev copy only) is left out.
 
 ## Closed
 

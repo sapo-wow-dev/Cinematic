@@ -3474,8 +3474,8 @@ do
 		end
 		-- (Visions only if one was switched here, or a new player's start set
 		-- them all off, as Cameras and Atmosphere: opening and closing leaves
-		-- the part as it was. And a Vision with no row here (Quest Vision, the
-		-- dev copy's Range Vision) on keeps it: the welcome audit 2026-12-09,
+		-- the part as it was. And a Vision with no row here (Quest Vision,
+		-- Range Vision) on keeps it: the welcome audit 2026-12-09,
 		-- the X alone left Quest Vision out. Cost: one walk of ns.VISION_LIST
 		-- (about ten) per close.)
 		local reload = false
@@ -3528,7 +3528,7 @@ do
 			return false
 		end
 		for _, v in ipairs(VISION_ROWS) do db[v.setting] = false end
-		-- (And the Visions with no row here, Quest and the dev copy's Range:
+		-- (And the Visions with no row here, Quest and Range:
 		-- every Vision off, then the two below on.)
 		for _, v in ipairs(ns.VISION_LIST or {}) do
 			if v.part == "visions" then db[v.setting] = false end

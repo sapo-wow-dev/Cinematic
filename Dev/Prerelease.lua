@@ -144,11 +144,12 @@ hooksecurefunc(ns, "Log", function(category, text)
 	end
 end)
 
--- fn a few seconds on, if this run is still the one going.
+-- fn a few seconds on, if this run is still the one going (none going: a kit
+-- test runs the check alone, Dev/RangeHintTest.lua's everylook).
 local function Later(seconds, fn)
 	local this = run
 	C_Timer.After(seconds, function()
-		if run == this and not run.stopping then ns.Guard(fn) end
+		if run == this and not (run and run.stopping) then ns.Guard(fn) end
 	end)
 end
 
@@ -538,6 +539,87 @@ Smoke("reset page: your own triggers and copies kept, a part's rule back", funct
 Smoke("profiles: each keeps what its switches turned off", function() return FixCheck("Kept") end)
 -- Reset all sent the Sleeping bag's line to the left (18d8c572).
 Smoke("cards: the Sleeping bag's Reset all puts its line in the middle", function() return FixCheck("Bag") end)
+-- Range Vision (released in v2.1.56, off to start with): turned on, every look
+-- shown once through its page's own Test (no target needed), off again with
+-- nothing left up, your settings and the game's back. Put back on its own
+-- timer too, so a run stopped halfway leaves nothing.
+Smoke("range vision: on, every look shown, off, all back", function(done)
+	local why = NeedsOn()
+	if why then return done("skip", why) end
+	local RL, db = ns.RangeLooks, ns.db
+	if not (RL and ns.RANGE_LOOK_CHOICES and ns.ToggleVision) then return done("skip", "Visions left out") end
+	if InCombatLockdown() then return done("skip", "in a fight") end
+	if db.visionsAll == false then return done("skip", "Enable Visions is off") end
+	local alerts = "tabOn:" .. ns.RANGE_ALERTS_TABS .. ":1"
+	local keys, before, most = { "handleRangeHint", "rangeLookSelfHighlight", alerts }, {}, 0
+	for _, choice in ipairs(ns.RANGE_LOOK_CHOICES) do
+		keys[#keys + 1] = choice.key
+		most = math.max(most, #choice.list)
+	end
+	for _, key in ipairs(keys) do before[key] = { db[key] } end
+	local cvars, back = ns.SweepCVars and ns.SweepCVars(), false
+	local function Refresh()
+		if ns.BumpSettings then ns.BumpSettings() end
+		ns.RangeHintRefresh()
+		ns.RangeLooksRefresh()
+	end
+	local function PutBack()
+		if back then return end
+		back = true
+		RL.Test(false)
+		for _, key in ipairs(keys) do db[key] = before[key][1] end
+		Refresh()
+	end
+	C_Timer.After(most * 1.2 + 8, function() ns.Guard(PutBack) end)
+	db.handleRangeHint, db[alerts] = true, nil
+	local shown, missed = 0, {}
+	local function Off()
+		RL.Test(false)
+		db.handleRangeHint = false
+		Refresh()
+		Later(2, function()
+			local state = RL.State()
+			local left = (state.watching and "still running " or "") .. (state.plateShown and "plate " or "")
+				.. (state.edgeShown and "edge " or "") .. (ns.RangeHint.State().watching and "its spell still watched" or "")
+			PutBack()
+			Later(1, function()
+				local changed = CVarsBack(cvars)
+				local detail = ("%d looks shown"):format(shown)
+				if #missed > 0 then detail = detail .. "; not shown: " .. List(missed, 6) end
+				if left ~= "" then detail = detail .. "; left once off: " .. left end
+				if #changed > 0 then detail = detail .. "; game settings not back (put back): " .. List(changed, 4) end
+				done((shown > 0 and #missed == 0 and left == "" and #changed == 0) and "pass" or "fail", detail)
+			end)
+		end)
+	end
+	-- (Every place's first look at once, then every second one...)
+	local function Pass(n)
+		if n > most then return Off() end
+		local picked = {}
+		for _, choice in ipairs(ns.RANGE_LOOK_CHOICES) do
+			local value = choice.list[n] or "none"
+			db[choice.key] = value
+			if value ~= "none" then picked[#picked + 1] = { key = choice.key, value = value } end
+		end
+		db.rangeLookSelfHighlight = n == 2
+		Refresh()
+		RL.Test(true, 1)
+		Later(1.2, function()
+			local up = RL.State().k > 0
+			for _, pick in ipairs(picked) do
+				-- (Its place in use: the look picked is the one asked for.)
+				local on = false
+				for look in pairs(RL.Active()) do
+					if ns.RangeLookTab(look) == ns.RangeLookTab(pick.key) then on = true end
+				end
+				if up and on then shown = shown + 1 else missed[#missed + 1] = pick.key .. " " .. pick.value end
+			end
+			RL.Test(false)
+			Pass(n + 1)
+		end)
+	end
+	Pass(2) -- (each list's first is None)
+end)
 -- (For Tools/offline/checkupfixeskit.lua: the smoke checks, to run one alone.)
 ns.PrereleaseSmoke = SMOKE
 

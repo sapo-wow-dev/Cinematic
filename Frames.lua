@@ -3212,9 +3212,8 @@ ns.COMBAT_SHOW = {
 	{ key = "gamepadrep", label = L["Reputation bar"], default = false, retail = false,
 		page = "gamepad", gamepadOnly = true, frames = { "CinematicStatusSlot2" } },
 }
--- (Audit 2026-11-25: the dev copy's rows, Range Hint's (Visions/RangeHint.lua is
--- only in CinematicDev.toc), were in the player copy too: a row for a frame
--- it hasn't, in every list built from these. Taken out there.)
+-- (Audit 2026-11-25: a row of a dev copy feature, devOnly, is taken out of the
+-- player copy, which hasn't its frame. None now: Range Hint's is gone.)
 if not ns.isDev then
 	for i = #ns.COMBAT_SHOW, 1, -1 do
 		if ns.COMBAT_SHOW[i].devOnly then table.remove(ns.COMBAT_SHOW, i) end

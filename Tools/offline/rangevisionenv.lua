@@ -116,7 +116,11 @@ R("SetVertexColor", function(self, r, g, b, a) self._color = ("%.3f %.3f %.3f %s
 R("SetTextColor", function(self, r, g, b) self._color = ("%.3f %.3f %.3f"):format(r, g, b) end)
 R("SetTexture", function(self, tex) self._tex = (tostring(tex):gsub("^.*\\", "")) end)
 R("SetColorTexture", function(self, r, g, b, a) self._tex = ("color %.3f %.3f %.3f %.3f"):format(r, g, b, a) end)
-R("SetTexCoord", function(self, ...) self._coord = table.concat({ ... }, " ") end)
+R("SetTexCoord", function(self, ...) -- (tostring: a page's own cut may be a stub's)
+	local parts = { ... }
+	for i = 1, #parts do parts[i] = tostring(parts[i]) end
+	self._coord = table.concat(parts, " ")
+end)
 R("SetSize", function(self, w, h) self._w, self._h = ("%.3f"):format(w), ("%.3f"):format(h) end)
 R("SetWidth", function(self, w) self._w = ("%.3f"):format(w) end)
 R("SetHeight", function(self, h) self._h = ("%.3f"):format(h) end)
@@ -170,20 +174,24 @@ function env.Describe(region)
 end
 
 -- Cinematic's files.
+-- (RANGE_ENV_TOC, set before this file runs: the player copy's Cinematic.toc, rangehintplayer.lua.)
+local toc = rawget(_G, "RANGE_ENV_TOC") or "CinematicDev.toc"
+local addonName = toc:match("([^/]+)%.toc$")
 local ns = {}
 env.ns = ns
-for line in io.lines("CinematicDev.toc") do
+for line in io.lines(toc) do
 	line = line:gsub("\r", "")
 	if line ~= "" and not line:find("^#") then
 		local chunk = loadfile((line:gsub("\\", "/")))
 		if chunk then
-			local ok, err = pcall(chunk, "CinematicDev", ns)
+			local ok, err = pcall(chunk, addonName, ns)
 			if not ok then wow.Warn(line .. ": " .. tostring(err)) end
 		end
 	end
 end
-wow.Fire("ADDON_LOADED", "CinematicDev")
+wow.Fire("ADDON_LOADED", addonName)
 wow.Fire("PLAYER_LOGIN")
+env.startedOn = ns.db.handleRangeHint -- (as a new player has it: off)
 
 -- The spells (a mage's: Frostbolt 30, Fireball 35, Fire Blast 20), the target, its answers.
 local SPELLS = {

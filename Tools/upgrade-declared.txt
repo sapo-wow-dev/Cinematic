@@ -37,3 +37,9 @@ NEW ON addonFrames.healkitBuff | as healkitTarget above
 NEW ON addonFrames.healkitCooldowns | as healkitTarget above
 UPDATE namesAloneKeepV1 | nothing changes for anyone with Nameplates off and Names on: live settings, saved profiles, reset points, backups and older shared codes get namesAlone = false, which holds the new names back till they turn the Names page on (the user's choice, "Change nothing", 2026-12-12)
 NEW ON namesAlone | names show with the Nameplates page off from now on: only for those who have Nameplates on, or Names off, at the update, and only once they change that themselves; those set up for it already are held back (namesAloneKeepV1)
+NEW ON rangeHintIconTint | Range Vision's, out of the dev copy in this release: its switch (handleRangeHint) is off for everyone, and none of its settings does a thing till it's turned on (the user, 2026-12-12)
+NEW ON rangeHintStyle | as rangeHintIconTint above
+NEW ON rangeLook* | as rangeHintIconTint above: how each look draws
+NEW ON rangePlaceAlways* | as rangeHintIconTint above: where each row shows
+NEW ON tabOn:Range Vision/page:* | as rangeHintIconTint above: its page's two tabs
+UPDATE rangeThemeFillV1 | writes only Range Vision's own colors and font, from a style theme already picked, live and saved profiles: nothing players see while it's off

@@ -269,6 +269,7 @@ local NOW = {
 -- What each waits for, while on and not doing it now.
 local WHEN = {
 	["Vitals Vision"] = "Shows as your health gets low", ["Heal Vision"] = "Works on your group's frames while you're in a group",
+	["Range Vision"] = "Shows while the enemy you target is too far for your attack",
 	["Damage Vision"] = "Shows in fights", ["Quest Vision"] = "Shows as you talk to quest givers and near quest mobs",
 	["Roll Vision"] = "Shows as loot is rolled for", ["Duel Vision"] = "Shows in duels",
 	["Death Vision"] = "Shows while you're dead, with the death camera",

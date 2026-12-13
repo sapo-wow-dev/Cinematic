@@ -102,7 +102,12 @@ local function RunClient(client)
 
 	-- Typed again while it runs: stopped and put back; the last run kept.
 	ns.HandleSlash("debug kitcheck 2 4")
-	Advance(0.5)
+	-- (CineMode was on: no step till its settings are handed back, up to a
+	-- second later. One that read yours before that put CineMode's back, q5877.)
+	Advance(1)
+	Check("CineMode was on: no step within a second of it going off", Has(CinematicDB.kitCheckTestLog, "step 2 ") == nil
+		and ns.db.kitCheckProbe == nil)
+	Advance(1.2)
 	Check("step numbers pick steps", Has(CinematicDB.kitCheckTestLog, "2 of 8 step") ~= nil)
 	Check("previous run kept", CinematicDB.kitCheckTestPrevLog and Has(CinematicDB.kitCheckTestPrevLog, "DONE: ") ~= nil)
 	Check("setting changed mid-run", ns.db.kitCheckProbe == "kit check", ns.db.kitCheckProbe)
@@ -189,7 +194,7 @@ local function RunClient(client)
 			end },
 		} })
 	ns.HandleSlash("debug kitbuttons")
-	Advance(0.5)
+	Advance(2.2)
 	local run = ns.TestKit.Running()
 	local labels = {}
 	for label in pairs(run.buttons or {}) do labels[#labels + 1] = label end

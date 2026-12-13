@@ -29,6 +29,9 @@
 --            read, a reload asked; Cameras (off, untouched) left as it was
 --   questkeep Visions decided at the close only once one was switched here;
 --            Quest Vision (no row) on keeps the part
+--   range    Range Vision (released v2.1.56): no switch on any page, off after
+--            a new player's start and close; a player's own left as it was, and
+--            on it keeps Visions loaded
 --   shoulderclose the close hides the Shoulder Cam's question; a yes after
 --            it writes nothing
 --   fight    the switches grey as a fight starts, take no clicks, come back
@@ -1107,6 +1110,30 @@ do
 	Closed(ns)
 	Check("questkeep: no Vision on at all, one switched here: Visions left out", ns.ModuleWanted("visions") == false)
 	Check("questkeep: Quest Vision's setting left as it was", ns.db.questVision == false)
+end
+
+-- range: Range Vision isn't on the welcome window (the user, 2026-12-12: "i
+-- dont want this on the default cine welcome page"); players find it in the menu.
+do
+	print("== range")
+	local new = Load("forever", Agreed())
+	local there = false
+	for _, v in ipairs(new.VISION_LIST) do there = there or v.setting == "handleRangeHint" and v.notWelcome == true end
+	Check("range: one of the Visions, marked not for the welcome window", there)
+	local row = false
+	for _, v in ipairs(new.WelcomeForever.Visions) do row = row or v.setting == "handleRangeHint" end
+	Check("range: no switch for it", not row)
+	new.WelcomeForever.Show()
+	Closed(new)
+	Check("range: a new player, started and closed: off", new.db.handleRangeHint == false, tostring(new.db.handleRangeHint))
+	local ns = Load("forever", { profileChosen = true, gameSettingsNoticeSeen = true })
+	for _, v in ipairs(ns.VISION_LIST) do ns.db[v.setting] = false end
+	ns.db.handleRangeHint = true
+	ns.WelcomeForever.Show()
+	Flip(ns, "heal")
+	Flip(ns, "heal")
+	Closed(ns)
+	Check("range: a player's own, on: left on, and Visions kept", ns.db.handleRangeHint == true and ns.ModuleWanted("visions") == true)
 end
 
 -- shoulderclose: the welcome audit 2026-12-09. The Shoulder Cam's question

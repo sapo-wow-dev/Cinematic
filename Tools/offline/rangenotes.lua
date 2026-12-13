@@ -55,7 +55,6 @@ Check(ns.db.handleRangeHint == false, "its key: off")
 Cinematic_ToggleVision("range")
 Check(ns.db.handleRangeHint == true, "and on again")
 Check(rawget(_G, "BINDING_NAME_CINEMATIC_VISION_RANGE") == "Toggle Range Vision", "its name in the game's Key Bindings")
-local from, key, to = Seen("Bindings.xml", "<!--@do-not-package@-->"), Seen("Bindings.xml", '"CINEMATIC_VISION_RANGE" category'),
-	Seen("Bindings.xml", "<!--@end-do-not-package@-->")
-Check(from and key and to and from < key and key < to, "Bindings.xml: its key left out of the package while it's the dev copy's")
+Check(Seen("Bindings.xml", '"CINEMATIC_VISION_RANGE" category') and not Seen("Bindings.xml", "<!--@do-not-package@-->"),
+	"Bindings.xml: its key ships")
 env.Done("rangenotes")

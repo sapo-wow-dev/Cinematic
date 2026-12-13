@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-12", page = "Range Vision", title = "Range Vision",
+		text = "See when your target is too far for your attack: chevrons under your character that go away as you walk into range, " ..
+			"or a look you pick. It's off to start with: turn it on under Visions." },
 	{ date = "2026-12-12", page = "Mouseover groups", title = "A stay time for each Hover Group",
 		text = "Each Hover Group can now stay up its own time after your mouse leaves, " ..
 			"so your quest tracker can stay longer while the rest goes quickly." },

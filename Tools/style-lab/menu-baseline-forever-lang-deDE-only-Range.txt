@@ -1,0 +1,8 @@
+Range Vision > Alerts > Camera's range popup: past: "Nahkampf" past its icon
+Range Vision > Alerts > Click's range popup: past: "Nahkampf" past its icon
+Range Vision > Alerts > Edge's range popup: past: "Nahkampf" past its icon
+Range Vision > Alerts > Frame's range popup: past: "Nahkampf" past its icon
+Range Vision > Alerts > Plate's range popup: past: "Nahkampf" past its icon
+Range Vision > Alerts > Self's range popup: past: "Nahkampf" past its icon
+Range Vision > Alerts > Sound's range popup: past: "Nahkampf" past its icon
+Range Vision > Alerts > You's range popup: past: "Nahkampf" past its icon

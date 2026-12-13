@@ -62,10 +62,11 @@ local SETS_OTHERS = { lowHealthTheme = "^lowHealth", prdHealthWidthUnit = "^prdH
 -- Cam's offset): not counted, not put back, and their held copies
 -- (savedCVars) left as they are, the feature still holding them. 2026-11-17.
 local LIVE_CVARS = { nameplateshowfriendlyplayers = true, test_cameraovershoulder = true }
--- CVars the game changes as you play: not counted, not put back.
+-- CVars the game changes as you play, and the screenshot's, which the test kit
+-- sets for its shots and puts back itself: not counted, not put back.
 local function QuietCVar(name)
 	local lower = name:lower()
-	return LIVE_CVARS[lower] or lower:find("^last") or lower:find("saved") or lower:find("camera") and lower:find("distance")
+	return LIVE_CVARS[lower] or lower:find("^last") or lower:find("^screenshot") or lower:find("saved") or lower:find("camera") and lower:find("distance")
 end
 
 local run

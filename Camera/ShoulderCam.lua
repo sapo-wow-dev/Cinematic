@@ -5688,9 +5688,8 @@ function ns.CreateShoulderCamPanel(kit)
 	-- text beside you is the Style hub's Text on You page now. Retail keeps the
 	-- row, untested there.)
 	local function RowShown(key)
-		-- (Range Hint: dev copy only since 2026-11-25, the user.)
 		if key == "shoulderCamFollowRangeHint" then -- (Range Vision: a Vision, only with Visions loaded)
-			return ns.isDev and (not ns.ModuleLoaded or ns.ModuleLoaded("visions")) and true or false
+			return not ns.ModuleLoaded or ns.ModuleLoaded("visions") and true or false
 		end
 		return ns.isRetail or key ~= "shoulderCamFollowCombatText"
 	end

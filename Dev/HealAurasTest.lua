@@ -1407,7 +1407,7 @@ VP.quest = {
 -- ==== END QUEST ====
 
 -- ==== RANGE ====
--- Range Vision (dev only; RangeLooks.lua's ns.MakeRangeVisionPreview): the
+-- Range Vision (RangeLooks.lua's ns.MakeRangeVisionPreview): the
 -- walk sought to its moments (3 steps out, just come in, in range, just gone
 -- out, a friend), each When checked on Under you's row against what it means,
 -- and the When function itself (RangeHint.lua's ns.RangeWhenShows, the live

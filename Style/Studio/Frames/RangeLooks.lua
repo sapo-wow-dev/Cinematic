@@ -4,7 +4,6 @@
 -- (the Style hub's Range Hint Style page, its look picked there) and in the
 -- Studio's rail after Range Vision. Defaults and drawing: Visions/RangeLooks.lua
 -- (ns.RANGE_LOOK_STYLE); with Style left out the looks draw as they start.
--- Dev copy only (CinematicDev.toc), as Range Vision.
 local _, ns = ...
 ns.Module("visions", function() -- (a Vision's look: with Visions loaded, Style or not. Fix card Tools/audits/2026-12-06-vision-looks-without-style.md)
 if not ns.RANGE_LOOK_STYLE then return end -- (Visions left out: no Range Vision)

@@ -31,11 +31,11 @@ local PARTS = {
 		popup = "CINEMATIC_LOAD_PARTS", setting = "cardSleepBagOn", why = "visions", row = "visions:loaded",
 		pages = { "Heal Vision", "Damage Vision", "Quest Vision", "Roll Vision", "Duel Vision", "Emote Vision",
 			"Card Vision", "Visions Style", "Vitals Vision", "Death Vision", "Teleport Vision", "Vitals Style",
-			-- (Range Vision and its look: the dev copy's, 2026-12-02. Checked again for it: no proven mark.)
-			ns.isDev and "Range Vision" or nil, ns.isDev and "Range Hint Style" or nil },
+			-- (Range Vision and its look, 2026-12-02. Checked again for it: no proven mark.)
+			"Range Vision", "Range Hint Style" },
 		-- (Not CinematicRangeEdge: Range Vision's looks' frames are made the first
 		-- time a look is on, Visions/RangeLooks.lua's Rig, not at ADDON_LOADED.)
-		frames = { "CinematicQuestItemButton", "CinematicQuestTalkClearTarget", ns.isDev and "CinematicRangeHint" or nil },
+		frames = { "CinematicQuestItemButton", "CinematicQuestTalkClearTarget", "CinematicRangeHint" },
 		switch = "visionsAll",
 		proven = "loadparts runs 1-5, 2026-11-21/22; Range Vision qf6e7 2026-12-02 (29/29)" },
 	{ part = "cameras", label = "Cameras", general = "Cameras",
@@ -52,7 +52,7 @@ local PARTS = {
 		-- (Name Style among them again since 2026-12-10, a Style page: Tools/audits/2026-12-10-name-style-back-in-style.md.)
 		pages = { "Style Themes", "Unit Style", "Action Style", "Nameplate Style", "Name Style", "Tooltip Style" },
 		stays = { "Visions Style", "Vitals Style", "Card Styles", "Damage Vision Look", "Emote Vision Style",
-			"Quest Talk Style", "Quest Item Style", ns.isDev and "Range Hint Style" or nil },
+			"Quest Talk Style", "Quest Item Style", "Range Hint Style" },
 		-- (Nor the Atmosphere effects' looks: kept with Atmosphere loaded, each a
 		-- tab on its effect's page, 2026-12-06. Fix card
 		-- Tools/audits/2026-12-06-atmosphere-looks-without-style.md.)

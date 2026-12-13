@@ -142,7 +142,7 @@ dl.faq dd { margin: 2px 0 0; color: var(--muted) }
 
   <section>
     <div class="eyebrow">At a glance</div>
-    <h2>Ten visions</h2>
+    <h2>Eleven visions</h2>
     <p>Each vision has a page in the <b>Visions</b> hub of Cinematic's settings, banded into Combat, World and RP, with an <b>Enable Page</b> switch at the top. Turning a page off keeps all its ticks for when you turn it back on. The hub's <b>General</b> page shows every vision as a card, on or off, with what it does; click one to open it. Its own <b>Enable Page</b> turns every vision on or off at once, each keeping its own settings. Their shared look is on the <a href="style.html">Style hub</a>.</p>
     <div class="cards">
       <article class="card"><a href="#heal"><div class="name"><i style="background:#59ff73"></i>Heal Vision</div></a>
@@ -159,6 +159,8 @@ dl.faq dd { margin: 2px 0 0; color: var(--muted) }
         <p class="muted">Your health at the screen's edges, with no portrait to read.</p><span class="tag">On in the Cinema level</span></article>
       <article class="card"><a href="#damage"><div class="name"><i style="background:#ff9f40"></i>Damage Vision</div></a>
         <p class="muted">Your race with #1 on the damage meter, as a bar, a track or a ladder.</p><span class="tag">On in Balanced and Cinema</span></article>
+      <article class="card"><a href="#range"><div class="name"><i style="background:#f08a4f"></i>Range Vision</div></a>
+        <p class="muted">Chevrons under you while your target is too far for your attack.</p><span class="tag">Off to start with</span></article>
       <article class="card"><a href="#tele"><div class="name"><i style="background:#9a7dff"></i>Teleport Vision</div></a>
         <p class="muted">A portal opens around you as you cast your Hearthstone or a teleport.</p><span class="tag">On, except in Blank Slate</span></article>
       <article class="card"><a href="#emote"><div class="name"><i style="background:#c38be0"></i>Emote Vision</div></a>
@@ -166,7 +168,7 @@ dl.faq dd { margin: 2px 0 0; color: var(--muted) }
       <article class="card"><a href="#cards"><div class="name"><i style="background:#e6c98a"></i>Card Vision</div></a>
         <p class="muted">Words on the screen as things happen: a fight, a boss, a new zone, last time, the time of day, an attack, your death. One look, each event free to change it.</p><span class="tag">On, except in the Subtle level</span></article>
     </div>
-    <p class="muted">Turn a vision on or off without opening the settings: the <a href="wheels.html">vision wheel</a> does it with one key, in a fight too, and each vision (Heal, Quest, Duel, Roll, Vitals, Damage, Teleport, Emote and Card) has a <b>Toggle</b> keybind of its own on the Keybinds page.</p>
+    <p class="muted">Turn a vision on or off without opening the settings: the <a href="wheels.html">vision wheel</a> does it with one key, in a fight too, and each vision (Heal, Quest, Duel, Roll, Vitals, Damage, Range, Teleport, Emote and Card) has a <b>Toggle</b> keybind of its own on the Keybinds page.</p>
     <p class="muted"><b>Minimap Glow Helper</b> (on Cinematic's main page): while a vision is doing something, Cinematic's minimap button glows in that vision's color, and its menu and tooltip list it with a link to its page.</p>
   </section>
 
@@ -305,6 +307,19 @@ dl.faq dd { margin: 2px 0 0; color: var(--muted) }
       <div class="opt"><span class="l">Look</span><span class="d">Its own tab: the bar's texture, colors (<b>Behind and ahead</b>: amber while you chase, teal once you lead; your class's; or your own two), border, height and width, <b>Smooth</b> and <b>Spark</b>, how see-through it is, the words, and where it sits: <b>Over the damage meter</b> or where you put it with <b>Move</b>.</span></div>
     </div>
     <p class="note">In a fight the game keeps everyone's totals secret from addons, but not the meter's order: the bar is drawn from it, so your place is always right even where the numbers can't be shown.</p>
+  </section>
+
+  <section id="range">
+    <div class="eyebrow">For getting in range</div>
+    <h2>Range Vision</h2>
+    <p>With an enemy targeted, it shows while they're too far for your attack and goes as you walk into range. It starts with chevrons under your character. It's off to start with: turn on <b>Enable Page</b> on its page. Nothing shows for friends or the dead.</p>
+    <div class="opts">
+      <div class="opt"><span class="l">Places</span><span class="d">A row for each place it can show: <b>Under you</b>, <b>Nameplate</b>, <b>Target frame</b>, <b>Screen edge</b>, <b>Camera</b>, <b>Click</b>, <b>Self highlight</b> (on game versions that have it) and <b>Sound</b>. Use one or several; all but Under you start on none.</span></div>
+      <div class="opt"><span class="l">Look · Range · When</span><span class="d">Each row's own: how it looks, which attack's range it goes by (one of yours, any attack, or your melee attacks), and when it shows: while you're out of range, while you're in, as you cross, or when you press an attack. <b>Show for at least</b> keeps it from blinking off as you cross.</span></div>
+      <div class="opt"><span class="l">Show in</span><span class="d">A tab of its own: where in CineMode each place shows.</span></div>
+      <div class="opt"><span class="l">Style</span><span class="d">Each look's size, colors and movement.</span></div>
+    </div>
+    <p class="muted"><b>Test</b> plays a walk into range, with no target needed.</p>
   </section>
 
   <section id="tele">

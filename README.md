@@ -61,7 +61,7 @@ Small touches that show what matters right now, each with its own page, its own 
 * **Heal Vision:** see who needs healing at a glance, on their frames and nameplates.
 * **Quest Vision:** quest mobs and objects marked in the world, and quest dialogue as bubbles and cards.
 * **Card Vision:** a title card for the moments that count: a new zone, a boss, a level up, an achievement, your rest timers and more.
-* **Damage Vision**, **Vitals Vision** (your health at the screen's edges), **Death Vision**, **Teleport Vision** (a portal as you hearth), **Roll Vision**, **Duel Vision** and **Emote Vision** (cards for the players who buff or emote at you).
+* **Damage Vision**, **Vitals Vision** (your health at the screen's edges), **Death Vision**, **Teleport Vision** (a portal as you hearth), **Roll Vision**, **Duel Vision**, **Range Vision** (shows when your target is out of reach; off to start with) and **Emote Vision** (cards for the players who buff or emote at you).
 
 ## Style
 

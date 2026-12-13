@@ -1,7 +1,6 @@
 -- Cinematic: Range Hint's looks. Every way of showing how far your target is
 -- that we're trying, to keep what lands (the user, 2026-12-02: "build a bunch
 -- of different options and see which ones land"; Tools/range-looks-plan.md).
--- Dev copy only, as Range Hint itself.
 --
 -- Its settings: the Range Hint icon's Settings tab, folder tabs by where the
 -- look shows, each tab a switch ("tabOn:Range Hint/looks:<n>"), a tick per

@@ -115,7 +115,7 @@ end
 -- the Pages tab's Plates is on: PART_PATTERNS.)
 local SWITCHES = { "ufStyle", "rfStyle", "prdStyle", "tooltipStyle", "bubblesStyle", "abStyle", "plateCastStyle",
 	"questTalkStyled", "questItemStyle", "rollStyle", "minimapStyle", "handlePlateStyle" }
--- (Range Hint's: dev copy only, its settings there alone, Visions/RangeHint.lua.)
+-- (Range Vision's: only with Visions loaded, its settings there, Visions/RangeHint.lua.)
 if ns.DEFAULTS.rangeHintColorBy ~= nil then SWITCHES[#SWITCHES + 1] = "rangeHintStyle" end
 
 -- A table and every table in it, copied (a theme of yours is made from one of ours).
@@ -176,7 +176,7 @@ local function Theme(info)
 	-- (Range Hint's mark, Visions/RangeHint.lua, 2026-11-25: in the theme's cast
 	-- color, its words in the theme's font, a shade lighter.)
 	local mark = info.cast or (info.menu and info.menu.accent)
-	-- (Dev copy only: the player copy has no Range Hint settings.)
+	-- (With Visions left out there are no Range Vision settings.)
 	if mark and s.rangeHintColorBy == nil and ns.DEFAULTS.rangeHintColorBy ~= nil then
 		s.rangeHintColorBy, s.rangeHintR, s.rangeHintG, s.rangeHintB = "custom", mark[1], mark[2], mark[3]
 		s.rangeHintTextColor = "custom"

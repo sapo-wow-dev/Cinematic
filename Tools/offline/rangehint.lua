@@ -13,8 +13,8 @@ local client = arg and arg[1] or "forever"
 local wow = dofile("Tools/offline/wow.lua")
 wow.Install(client)
 local ns = {}
--- (The dev copy: Range Hint is dev only since 2026-11-25. The player copy's
--- side, nothing of it there: Tools/offline/rangehintplayer.lua.)
+-- (The dev copy. The player copy, which has it since v2.1.56:
+-- Tools/offline/rangehintplayer.lua.)
 for line in io.lines("CinematicDev.toc") do
 	line = line:gsub("\r", "")
 	if line ~= "" and not line:find("^#") then

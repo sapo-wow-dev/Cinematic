@@ -1,0 +1,16 @@
+Visión de alcance > Alerts > Camera's range popup: past: "Automático" past its icon
+Visión de alcance > Alerts > Camera's range popup: past: "Cuerpo a cuerpo" past its icon
+Visión de alcance > Alerts > Click's range popup: past: "Automático" past its icon
+Visión de alcance > Alerts > Click's range popup: past: "Cuerpo a cuerpo" past its icon
+Visión de alcance > Alerts > Edge's range popup: past: "Automático" past its icon
+Visión de alcance > Alerts > Edge's range popup: past: "Cuerpo a cuerpo" past its icon
+Visión de alcance > Alerts > Frame's range popup: past: "Automático" past its icon
+Visión de alcance > Alerts > Frame's range popup: past: "Cuerpo a cuerpo" past its icon
+Visión de alcance > Alerts > Plate's range popup: past: "Automático" past its icon
+Visión de alcance > Alerts > Plate's range popup: past: "Cuerpo a cuerpo" past its icon
+Visión de alcance > Alerts > Self's range popup: past: "Automático" past its icon
+Visión de alcance > Alerts > Self's range popup: past: "Cuerpo a cuerpo" past its icon
+Visión de alcance > Alerts > Sound's range popup: past: "Automático" past its icon
+Visión de alcance > Alerts > Sound's range popup: past: "Cuerpo a cuerpo" past its icon
+Visión de alcance > Alerts > You's range popup: past: "Automático" past its icon
+Visión de alcance > Alerts > You's range popup: past: "Cuerpo a cuerpo" past its icon

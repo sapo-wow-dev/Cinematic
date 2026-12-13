@@ -3650,9 +3650,13 @@ ns.TestKit.Define({
 		-- far away and kept pressed running up till it goes off. Logged: each
 		-- press's event, its range answer, the time from the key, in a fight or
 		-- not. Offline: Tools/offline/rangepress.lua.
-		{ key = "press", title = "Too far and Goes off: an attack pressed too far, then going off",
-			needs = "an enemy you can attack and run up to, and an attack of yours with its key on your bars",
-			proven = "q41fd 2026-12-12: 6/6; a press too far heard 1 ms after the key, out of a fight too, one going off 58 to 153 ms after; SENT only in range (its nameplates were off and its When popup ran past the window: pressfix)",
+		-- Then the same two in a fight (2026-12-12, q590a: it passed on retail with
+		-- no press in one, as it never asked for any). There the game may hide the
+		-- pressed spell, so each has to be seen in a fight, hidden or not. The
+		-- popups and the presses out of a fight: only in a full run, proven.
+		{ key = "press", title = "Too far and Goes off: pressed in a fight",
+			needs = "a training dummy, or an enemy that survives your hits, and an attack with its key on your bars",
+			proven = "q01b3 2026-12-12 (retail): both in a fight, the spell named, each look up within 0.1 s; out of a fight q41fd (Forever), q590a (retail)",
 			run = function(r)
 			local RH, RL = ns.RangeHint, ns.RangeLooks
 			if not (RH and RH.PressHeard and RL and ns.RANGE_PRESS_WHEN and ns.OpenOptions) then
@@ -3670,6 +3674,9 @@ ns.TestKit.Define({
 			ns.RangeLooksRefresh()
 			ns.RangeHintRefresh()
 			r:Verdict(not RH.PressHeard(), "no row on a press: the cast events aren't heard")
+			local calm = not r:Proven("the popups and both presses out of a fight (q41fd Forever, q590a retail)")
+			if not calm then r:Set("rangePlaceWhenPlate", "pressout") end
+			if calm then
 			-- The page: Nameplate's When picked by its button, its attack list.
 			pcall(ns.OpenOptions, "Range Vision")
 			r:Sleep(0.8)
@@ -3722,11 +3729,13 @@ ns.TestKit.Define({
 			ns.rangePlaceClose()
 			ScrollTo(nil)
 			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then pcall(HideUIPanel, _G.SettingsPanel) end
+			end
 			r:Set("rangePlaceWhenYou", "pressin")
 			ns.RangeHintRefresh()
 			r:Sleep(0.3)
 			-- The presses: each event as it comes, beside what the rows did.
 			local out, went, pressedAt, lines = nil, nil, nil, 0
+			local fought = { out = nil, went = nil } -- (the same two in a fight; hidden = true: the game hid the spell)
 			local watcher = CreateFrame("Frame")
 			if not InCombatLockdown() then -- (propagation can't be set in a fight: no key times then)
 				watcher:EnableKeyboard(true)
@@ -3745,6 +3754,10 @@ ns.TestKit.Define({
 				local fight = InCombatLockdown()
 				if issecretvalue and issecretvalue(id) then
 					if lines < 40 then lines = lines + 1 r:Log(event .. ": a secret spell, in a fight " .. tostring(fight)) end
+					if fight then
+						local which = sent and "went" or "out"
+						fought[which] = fought[which] or { hidden = true }
+					end
 					return
 				end
 				local reach = C_Spell.IsSpellInRange(id, "target")
@@ -3762,8 +3775,13 @@ ns.TestKit.Define({
 					end
 					if not sent and reach == false and counts then out = out or { id = id, show = places.Plate.show, took = took } end
 					if sent and reach == true and counts then went = went or { id = id, show = places.You.show, took = took } end
+					if fight and counts then
+						if not sent and reach == false then fought.out = fought.out or { id = id, show = places.Plate.show } end
+						if sent and reach == true then fought.went = fought.went or { id = id, show = places.You.show } end
+					end
 				end)
 			end)
+			if calm then
 			local ask = "Target an enemy too far away and press an attack, then keep pressing it as you run up, until it goes off"
 			r:WaitFor(ask, { check = function() return out or went end })
 			if out then
@@ -3771,14 +3789,31 @@ ns.TestKit.Define({
 			end
 			if not (out and went) then r:WaitFor(ask, { check = function() return went end }) end
 			r:Shot("an attack that went off: the march under you", { before = 0.3 })
-			r:Sleep(6) -- (the fight goes on: the presses in it, logged)
-			watcher:UnregisterAllEvents()
-			watcher:SetScript("OnEvent", nil)
-			watcher:Hide()
 			r:Verdict(out ~= nil and out.show == true, ("too far: the game told of the press, Nameplate's look up within 0.1 s of it (%s, heard %s ms after the key)")
 				:format(out and tostring(C_Spell.GetSpellName(out.id)) or "no such press heard", out and out.took and ("%.0f"):format(out.took) or "?"))
 			r:Verdict(went ~= nil and went.show == true, ("going off: Under you's look up within 0.1 s of it (%s, heard %s ms after the key)")
 				:format(went and tostring(C_Spell.GetSpellName(went.id)) or "none", went and went.took and ("%.0f"):format(went.took) or "?"))
+			end
+			-- In a fight, one ask each (never one already answered: the wait would
+			-- want it to change).
+			if not fought.went then
+				r:WaitFor("Attack a training dummy, or an enemy that survives your hits. Keep pressing the attack.",
+					{ check = function() return fought.went end })
+			end
+			if not fought.out then
+				r:WaitFor("Keep the fight going: step out of the attack's range and press it again.",
+					{ check = function() return fought.out end })
+				r:Shot("in a fight, an attack pressed too far away: the brackets on its nameplate", { before = 0.3 })
+			end
+			watcher:UnregisterAllEvents()
+			watcher:SetScript("OnEvent", nil)
+			watcher:Hide()
+			for _, case in ipairs({ { "out", "too far", "Nameplate" }, { "went", "going off", "Under you" } }) do
+				local got = fought[case[1]]
+				local said = not got and "no such press in a fight" or got.hidden and "the game hid the spell, so this When can't work there"
+					or ("%s, %s's look up within 0.1 s: %s"):format(tostring(C_Spell.GetSpellName(got.id)), case[3], tostring(got.show))
+				r:Verdict(got ~= nil and got.show == true, ("%s in a fight: %s"):format(case[2], said))
+			end
 			r:Sleep(RH.ARRIVE_HOLD + 0.5)
 			r:Log(("range questions for presses: %s"):format(tostring(RH.stats.presses)))
 		end },
@@ -6163,6 +6198,71 @@ ns.TestKit.Define({
 			end
 			r:PlateSetupEnd()
 		end },
+		-- Before Range Vision's release (Tools/range-vision-release-plan.md):
+		-- /cine prerelease's own check of it, run here first. Every look shown
+		-- once by its Test, no target needed, then off and all back.
+		{ key = "everylook", title = "Range Vision's check for /cine prerelease: on, every look, off, all back",
+			proven = "q7ccf 2026-12-12: 20 looks shown, all back, game settings too",
+			handsOff = true, seconds = 25, run = function(r)
+			local smoke
+			for _, each in ipairs(ns.PrereleaseSmoke or {}) do
+				if each.name:find("^range vision") then smoke = each end
+			end
+			if not smoke then return r:Fail("the check isn't in /cine prerelease") end
+			if InCombatLockdown() then
+				r:WaitFor("Hands off: waiting for the fight to end.", { handsOff = true, check = function() return not InCombatLockdown() end })
+			end
+			-- (In the undo first, so a /reload halfway puts them back too.)
+			r:Set("visionsAll", true)
+			r:Set("handleRangeHint", ns.db.handleRangeHint)
+			r:Set("rangeLookSelfHighlight", ns.db.rangeLookSelfHighlight)
+			for _, choice in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(choice.key, ns.db[choice.key]) end
+			local status, detail
+			local function Done(s, d) status, detail = s, d end
+			local now, why = smoke.fn(Done)
+			if now then Done(now, why) end
+			r:Sleep(4)
+			r:Shot("several looks at once")
+			r:WaitFor("Hands off: every Range Vision look, one after another.", { handsOff = true, check = function() return status ~= nil end })
+			if status == "skip" then return r:Skip(tostring(detail)) end
+			r:Verdict(status == "pass", ("the check says %s: %s"):format(tostring(status), tostring(detail)))
+		end },
+		-- The click line's landing with Shoulder Cam on and Frames follow you off
+		-- (the user's video, 2026-12-12; offline: clicklanding.lua). A line is
+		-- drawn where the click's line lands: on you, as high as Under you's looks.
+		{ key = "landing", title = "Click line lands on you, Shoulder Cam on and Frames follow you off",
+			proven = "q5877 2026-12-12: on you sideways, at Under you's height (hips at zoom 9)",
+			handsOff = true, seconds = 15, needs = "stand still on open ground, off your mount", run = function(r)
+			local RL = ns.RangeLooks
+			if not (ns.ApplyShoulderCam and ns.ShoulderYouFromSpot and RL and RL.Landing) then return r:Skip("Shoulder Cam isn't loaded") end
+			r:Set("handleRangeHint", true)
+			r:Set("rangeLookClick", "tracer")
+			r:Set("shoulderCam", true)
+			r:Set("shoulderCamFrames", false)
+			ns.ApplyShoulderCam()
+			ns.RangeLooksRefresh()
+			r:Sleep(4)
+			local across, up = ns.ShoulderYouFromSpot()
+			local x, y = RL.Landing()
+			local scale = UIParent:GetEffectiveScale()
+			r:Log(("  lands at %s, %s (screen pixels), the camera has you %s across, %s up from the usual spot, zoom %.1f"):format(
+				tostring(x), tostring(y), tostring(across), tostring(up), GetCameraZoom()))
+			if not x then return r:Fail("no landing spot") end
+			if math.abs(tonumber(across) or 0) < 5 then
+				return r:Skip("the camera isn't over your shoulder now (mounted, indoors or zoomed right in?)")
+			end
+			local guide = _G.CinematicBeaconGuide or CreateFrame("Frame", "CinematicBeaconGuide", UIParent)
+			guide.line = guide.line or guide:CreateTexture(nil, "OVERLAY")
+			guide.line:SetAllPoints()
+			guide.line:SetColorTexture(0, 1, 1, 1)
+			guide:SetSize(60, 2)
+			guide:ClearAllPoints()
+			guide:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x / scale, y / scale)
+			guide:Show()
+			r:Shot("the light blue line: where the click's line lands, on you, as high as Under you's looks")
+			guide:Hide()
+			r:Pass("landing read and shot (the shot says if it's on you)")
+		end },
 		-- (The user, 2026-12-12, of Beacon: Circle: "glitches out a bit as it
 		-- gets to the largest size". Row A moves as it did, on the game's
 		-- BOUNCE looping; row B by the looks' own motions now. First each
@@ -6617,6 +6717,28 @@ ns.TestKit.Define({
 		if _G.CinematicRangePlateLooks then _G.CinematicRangePlateLooks:SetAlpha(1) end
 	end,
 })
+
+-- Dying with an enemy targeted (ledger range-vision-rows.md, D1): everything
+-- of Range Vision's gone while you're dead, and back once you're alive. Read
+-- as it happens in play, no test asks you to die: a "rangedead" line each time.
+-- Cost, dev copy only: a few events at a death, nothing else.
+do
+	local watch = CreateFrame("Frame")
+	watch:RegisterEvent("PLAYER_DEAD")
+	watch:RegisterEvent("PLAYER_ALIVE")
+	watch:RegisterEvent("PLAYER_UNGHOST")
+	watch:SetScript("OnEvent", function(_, event)
+		if not (ns.RangeHintOn and ns.RangeHintOn() and ns.RangeHint and ns.RangeLooks) then return end
+		C_Timer.After(2.5, function()
+			local hint, looks = ns.RangeHint.State(), ns.RangeLooks.State()
+			local dead = UnitIsDeadOrGhost("player")
+			local up = (looks.k or 0) > 0 or (hint.alpha or 0) > 0.01
+			ns.Log("rangedead", ("%s, 2.5 s on: dead %s, target %s, gate %s, steps %s, spell icon %s: %s"):format(event, tostring(dead),
+				tostring(UnitExists("target")), tostring(ns.RangeTargetWhyNot() or "ok"), tostring(looks.k), tostring(hint.alpha),
+				dead and (up and "FAIL, something up" or "ok, nothing up") or "alive"))
+		end)
+	end)
+end
 
 -- An enemy you target with only its name up (the user, 2026-12-12: "with range
 -- vision i only see the name"; four runs met none, as Your target's row keeps

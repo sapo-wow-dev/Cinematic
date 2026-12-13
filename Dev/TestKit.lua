@@ -1638,6 +1638,7 @@ local function KeepCineOff(run)
 	if run.def.cineMode or run.cineAllowed or not ns.IsCineModeOn then return end
 	if ns.IsCineModeOn() and Cinematic_ToggleCineMode then
 		pcall(Cinematic_ToggleCineMode)
+		run.cineOff = true
 		run.cineCutStep = run.step -- (its verdicts from here on say so; nil before the first step)
 		Say(run, "  CineMode came on: turned off again for the test")
 	end
@@ -1986,6 +1987,11 @@ function Kit.Start(name, arg, resume)
 	run.co = coroutine.create(function()
 		Kit.LoadGate(run)
 		Kit.GamepadGate(run)
+		-- (CineMode just turned off hands your game settings back the next frame
+		-- and on, up to a second: a step that read them before that took
+		-- CineMode's for yours and "put back" its names off, saved at the reload,
+		-- rangehint everylook, q5877.)
+		if run.cineOff then run:Sleep(1.5) end
 		if def.setup then def.setup(run) end
 	end)
 	run:Resume(run.co)

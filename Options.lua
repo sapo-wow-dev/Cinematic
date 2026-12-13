@@ -4917,8 +4917,8 @@ do
 			-- (tabOf: no icon of its own, a folder tab on that page's (ns.PageTabs))
 			{ "Damage Vision", "Interface\\Icons\\Ability_Warrior_Rampage", section = "Combat" }, -- (DamageVision.lua)
 			{ "Vitals Vision", "Interface\\Icons\\Spell_Shadow_LifeDrain02", section = "Combat" },
-			-- (Range Vision: Range Hint, a Vision since 2026-12-02, the user. Dev copy only.)
-			{ "Range Vision", "Interface\\Icons\\INV_Misc_Spyglass_03", section = "Combat", dev = true },
+			-- (Range Vision: Range Hint, a Vision since 2026-12-02, the user.)
+			{ "Range Vision", "Interface\\Icons\\INV_Misc_Spyglass_03", section = "Combat" },
 			{ "Quest Vision", "Interface\\Icons\\INV_Misc_Head_Dragon_01", section = "World" },
 			{ "Roll Vision", "Interface\\Icons\\INV_Misc_Dice_01", section = "World" },
 			{ "Duel Vision", "Interface\\Icons\\Ability_DualWield", section = "World" },
@@ -4946,7 +4946,7 @@ do
 			-- Style General's tab, in the Style hub above.)
 			{ "Damage Vision Look", "Interface\\Icons\\Ability_Warrior_Rampage", label = "Damage", tabOf = "Damage Vision" },
 			{ "Vitals Style", "Interface\\Icons\\Spell_Shadow_LifeDrain02", label = "Vitals", tabOf = "Vitals Vision" },
-			{ "Range Hint Style", "Interface\\Icons\\INV_Misc_Spyglass_03", label = "Range", tabOf = "Range Vision", dev = true },
+			{ "Range Hint Style", "Interface\\Icons\\INV_Misc_Spyglass_03", label = "Range", tabOf = "Range Vision" },
 			{ "Quest Talk Style", "Interface\\Icons\\INV_Scroll_02", label = "Dialogue", tabOf = "Quest Vision" },
 			{ "Quest Item Style", "Interface\\Icons\\INV_Misc_Key_03", label = "Quest Item Button", tabOf = "Quest Vision" },
 			{ "Roll Style", "Interface\\Icons\\INV_Misc_Dice_02", label = "Roll", tabOf = "Roll Vision" },
@@ -21705,7 +21705,17 @@ function PageMakers.CreateRangeHintPanel()
 						b.icon:SetTexture(SpellIcon(entry.spell)
 							or entry.value == "melee" and ICON .. "INV_Sword_04" or ICON .. "INV_Misc_QuestionMark")
 						b.tag:SetText(entry.value == "auto" and L["Auto"] or entry.value == "melee" and L["Melee"] or "")
-						local cell = math.max(SPELL, math.ceil(b.tag:GetStringWidth() or 0) + 8)
+						-- (A longer word drawn smaller, down to 0.75, to stay on its icon
+						-- (SPELL - 4 wide): French's "Mêlée", the Menu Lab 2026-12-12. Longer
+						-- still: in a cell as wide as it is, clear of the next.)
+						if b.tag.SetTextScale then b.tag:SetTextScale(1) end
+						local wide = b.tag:GetStringWidth() or 0
+						if b.tag.SetTextScale and wide > SPELL - 7 then
+							local small = math.max(0.75, (SPELL - 7) / wide)
+							b.tag:SetTextScale(small)
+							wide = wide * small
+						end
+						local cell = math.max(SPELL, math.ceil(wide) + 8)
 						if cellX > 0 and cellX + cell > SPELL * PER_STRIP then cellX, cellY = 0, cellY + SPELL end
 						b:ClearAllPoints()
 						b:SetPoint("TOPLEFT", strip, "TOPLEFT", cellX + math.floor((cell - SPELL) / 2), -cellY)
@@ -25224,8 +25234,7 @@ local KEYBINDS = {
 		tip = L["Turns Teleport Vision on or off (its Enable Page switch)."] },
 	{ action = "CINEMATIC_VISION_EMOTE", show = function() return ns.ModuleLoaded("visions") end, label = L["Toggle Emote Vision"],
 		tip = L["Turns Emote Vision on or off (its Enable Page switch)."] },
-	-- (Range Vision: the dev copy only; Bindings.xml leaves its key out of the package.)
-	{ action = "CINEMATIC_VISION_RANGE", show = function() return ns.isDev and ns.ModuleLoaded("visions") end, label = L["Toggle Range Vision"],
+	{ action = "CINEMATIC_VISION_RANGE", show = function() return ns.ModuleLoaded("visions") end, label = L["Toggle Range Vision"],
 		tip = L["Turns Range Vision on or off (its Enable Page switch)."] },
 	{ action = "CINEMATIC_VISION_CARD", show = function() return ns.ModuleLoaded("visions") end, label = L["Toggle Card Vision"],
 		tip = L["Turns Card Vision on or off (its Enable Page switch)."] },
@@ -27840,7 +27849,7 @@ ns.OnLanguage(function()
 		PageMakers.CreateSwingPanel()
 		Lap("CreateSwingPanel")
 	end
-	-- (Dev copy only, Visions/RangeHint.lua: the player copy hasn't it.)
+	-- (Visions/RangeHint.lua: not with Visions left out.)
 	if ns.RangeHintChoices then
 		PageMakers.CreateRangeHintPanel()
 		Lap("CreateRangeHintPanel")
