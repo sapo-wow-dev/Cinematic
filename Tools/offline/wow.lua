@@ -246,6 +246,8 @@ local frameMeta = {
 		-- here and stopped the page in game: Range Vision's speaker, q6433,
 		-- 2026-12-12.)
 		if key == "Refresh" then return nil end
+		-- (Keys a frame hasn't, for who loaded us to name: the replay bench's.)
+		if M.absent and M.absent[key] then return nil end
 		if type(key) == "string" and key:find("^%u") then return Stub end
 		return nil
 	end,

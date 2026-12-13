@@ -644,6 +644,10 @@ function Bench:Install()
 
 	local onInstall = function(wow, ns)
 		bench.wow = wow
+		-- (Nil on a frame without them, as in the game; the stub said yes: a
+		-- plate just gone kept a unit frame, and every faded frame had Status
+		-- Bars' drift function, 9.69 calls a frame. 2026-12-12.)
+		wow.absent = { UnitFrame = true, CinematicDrift = true }
 		-- Every ns.Profiled section a job of its own: caught as Profiler.lua
 		-- makes ns.Profiled (the metatable goes once loaded, below).
 		if type(ns) == "table" then
@@ -1707,6 +1711,10 @@ function Bench:Install()
 			end
 			return nil
 		end
+		-- (The settings window: closed, as in every recording. As the stub it
+		-- counted as open, and the arrows painted while it shows ran every
+		-- frame; the game's own count of that loop is 0, calibrate-city.)
+		if not rawget(_G, "SettingsPanel") then CreateFrame("Frame", "SettingsPanel", UIParent):Hide() end
 		bench:MakeGameFrames(M)
 		-- Edit Mode closed: the stand-in's stub answered IsEditModeActive with
 		-- a table, read as open (Core.lua ns.EditModeActive), and the frames

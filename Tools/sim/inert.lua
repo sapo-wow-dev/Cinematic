@@ -22,7 +22,8 @@
 --   EVENT <event> <where it was registered>      one a frame registered
 --   LOOP  <the loop's frame> <share of frames>    an OnUpdate that ran
 --   TIMER <where it was made> <every s>           a ticker left running
---   JOB   <job> <ms a frame> <KB a s> <runs a frame>
+--   JOB   <job> <ms a frame> <KB a s> <runs a frame> <entry | inside>
+--         (inside: it ran in another job, whose numbers have its own in them)
 --   READ  <game function> <calls a s>
 --   SET   <key> <value>                           what the case saved
 -- luacheck: push ignore 111 112 113
@@ -227,7 +228,8 @@ for _, t in ipairs(bench.timers) do
 end
 -- Jobs (as the bench's report counts them) and the game's reads.
 for _, row in ipairs(bench:JobRows()) do
-	Line("JOB", row.name, ("%.4f"):format(row.ms), ("%.3f"):format(row.kbs), ("%.3f"):format(row.perFrame))
+	Line("JOB", row.name, ("%.4f"):format(row.ms), ("%.3f"):format(row.kbs), ("%.3f"):format(row.perFrame),
+		row.entry and "entry" or "inside")
 end
 local seconds = math.max(bench:Seconds(), 1e-6)
 for fn, n in pairs(bench.count.reads or {}) do Line("READ", fn, ("%.2f"):format(n / seconds)) end

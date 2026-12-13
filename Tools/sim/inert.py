@@ -51,7 +51,7 @@ def run_case(scenario, client, hub, case):
         sys.exit("inert.lua %s %s %s %s failed:\n%s%s" % (scenario, client, hub, case, proc.stdout[-3000:],
                                                         proc.stderr[-3000:]))
     got = {"HOOK": collections.Counter(), "EVENT": collections.Counter(), "LOOP": {}, "TIMER": collections.Counter(),
-           "JOB": {}, "READ": {}, "SET": {}}
+           "JOB": {}, "INSIDE": set(), "READ": {}, "SET": {}}
     for line in proc.stdout.splitlines():
         parts = line.split("\t")
         kind = parts[0]
@@ -65,6 +65,8 @@ def run_case(scenario, client, hub, case):
             got["TIMER"][parts[1] + " every " + parts[2] + " s"] += 1
         elif kind == "JOB":
             got["JOB"][parts[1]] = (float(parts[2]), float(parts[3]), float(parts[4]))
+            if parts[5] == "inside":
+                got["INSIDE"].add(parts[1])
         elif kind == "READ":
             got["READ"][parts[1]] = float(parts[2])
         elif kind == "SET":
@@ -136,8 +138,11 @@ def is_known(known, hub, kind, item):
 
 
 def totals(got):
-    ms = sum(v[0] for v in got["JOB"].values() if True)
-    kb = sum(v[1] for v in got["JOB"].values())
+    """Each job once: one run inside another is in that one's numbers already
+    (until 2026-12-12 both were added, the same garbage counted twice)."""
+    own = [v for name, v in got["JOB"].items() if name not in got["INSIDE"]]
+    ms = sum(v[0] for v in own)
+    kb = sum(v[1] for v in own)
     return ms, kb
 
 
