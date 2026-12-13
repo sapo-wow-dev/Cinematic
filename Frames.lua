@@ -788,7 +788,7 @@ local alphaHooked = {} -- frame -> its entry while managed (false once not)
 
 local OnOwnSetAlpha = ns.Profiled("Own SetAlpha hook", function(frame, alpha)
 	local entry = alphaHooked[frame]
-	if not entry or entry.settingAlpha then
+	if not entry or entry.settingAlpha or (entry.gameTile and VisualAlpha(entry) >= 1) then
 		return
 	end
 	if ns.AlphaTrace then ns.AlphaTrace(entry, "SetAlpha", alpha) end
@@ -825,7 +825,7 @@ end)
 -- locals cap.)
 ns.OnOwnBoolAlpha = ns.Profiled("Own SetAlphaFromBoolean hook", function(frame)
 	local entry = alphaHooked[frame]
-	if not entry or entry.settingAlpha then
+	if not entry or entry.settingAlpha or (entry.gameTile and VisualAlpha(entry) >= 1) then
 		return
 	end
 	if ns.AlphaTrace then ns.AlphaTrace(entry, "SetAlphaFromBoolean", "secret") end
@@ -841,6 +841,18 @@ local function HookOwnAlpha(entry)
 		end
 	end
 	alphaHooked[entry.frame] = entry
+end
+
+-- The game's raid-style party and raid frames are the one exception to "never
+-- the game's": it sets a member's alpha (1, or 0.5 out of range) each time
+-- their state changes, a fight starting or ending say, and one CineMode hid
+-- showed till the next frames pass, up to 5 s (a player, 2026-12-12; run
+-- qbe9b: the hook holds, no error or blocked line). gameTile: fully up, it's
+-- left to the game, the hook does nothing. (On ns: the 200 locals cap.)
+function ns.HookGameTile(entry)
+	if alphaHooked[entry.frame] == entry then return end -- (hooked as another addon's frame)
+	entry.gameTile = true
+	HookOwnAlpha(entry)
 end
 
 -- What supported addons' setups (Support/) ask for, filled only once the
@@ -18358,6 +18370,7 @@ do
 			-- (In the raid-style party: the row it follows is the party's own
 			-- with Same as raid frames unticked, though it has none itself.)
 			entry.rsParty = sortingParty or nil
+			if LOOSE_PART_GROUPS[group] then ns.HookGameTile(entry) end
 		end
 	end
 

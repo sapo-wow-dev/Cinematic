@@ -21,6 +21,7 @@
 --   3 range  CineMode on, a member walks out of range and back
 --   4 fight  CineMode on, a fight with the party close by
 --   5 ghost  CineMode on, a member dead far from you (or you, released)
+--   6 hidden CineMode on, the raid-style frames hidden: a fight with your group (retail: a follower dungeon)
 -- "partyflicker 3 5": only those. Into CinematicDB.partyFlickerTestLog.
 -- Dev copy only (CinematicDev.toc).
 local _, ns = ...
@@ -333,12 +334,228 @@ local function Step(spec)
 	end
 end
 
+-- Step 6, "hidden" (a player's report, 2026-12-12, v2.1.55): a raid-style
+-- tile CineMode hides shows ~0.3 s while you're out of a fight, mostly when
+-- that member is in one. The game's CompactUnitFrame_UpdateCenterStatusIcon
+-- ends with frame:SetAlpha(1, or 0.5 out of range) and UNIT_FLAGS calls it (a
+-- member starting or ending a fight); ours goes back on only at the next
+-- whole frames pass (offline: Tools/offline/raidtileputback.lua, 0.15-3.4 s).
+-- Each write that isn't ours on a hidden tile is timed till ours is back, by a
+-- hook on the tile's SetAlpha / SetAlphaFromBoolean (its GetAlpha reads secret
+-- on Forever). First stand-in writes, then the game's own. In each part's
+-- second half the test itself sets 0 straight back (atOnce): does that hold?
+local tiles = { hooked = {}, up = {}, done = {}, lastEvent = {}, zeroAt = {}, on = false }
+function tiles.Entry(frame)
+	for _, entry in ipairs(ns.managed or {}) do
+		if entry.frame == frame and not entry.removed then return entry end
+	end
+end
+function tiles.Find()
+	local found = {}
+	for i = 1, 5 do
+		local frame = _G["CompactPartyFrameMember" .. i]
+		if frame and not (frame.IsForbidden and frame:IsForbidden()) and ns.Flag(frame:IsVisible()) and UnitOf(frame)
+			and tiles.Entry(frame) then
+			found[#found + 1] = frame
+		end
+	end
+	return found
+end
+-- (Who wrote it: the first line outside Cinematic. The stack can be secret.)
+function tiles.Writer()
+	local stack = debugstack(4, 12, 0)
+	if Secret(stack) then return "a secret stack" end
+	for line in (stack or ""):gmatch("[^\n]+") do
+		if not line:find("Cinematic", 1, true) and not line:find("[C]", 1, true) then
+			return (line:gsub("^%s+", ""):gsub("Interface/AddOns/", ""):sub(1, 110))
+		end
+	end
+	return "the test"
+end
+function tiles.Wrote(frame, value, bool)
+	if not tiles.on then return end
+	local entry = tiles.Entry(frame)
+	if not entry or entry.alpha > 0 then return end
+	local now, unit = GetTime(), UnitOf(frame)
+	if not bool and not Secret(value) and value == 0 then
+		local up = tiles.up[frame]
+		tiles.zeroAt[frame] = now
+		if up then
+			tiles.up[frame] = nil
+			up.shown = now - up.at
+			tiles.done[#tiles.done + 1] = up
+			Log(("  hidden: %s (%s) back to 0 after %.3f s"):format(Label(frame), tostring(unit), up.shown))
+		end
+		return
+	end
+	local up = tiles.up[frame]
+	if not up then
+		local event = tiles.lastEvent[unit or ""]
+		up = { at = now, unit = unit, part = tiles.part,
+			theirs = unit and ns.Flag(UnitAffectingCombat(unit)) and true or false, yours = InCombatLockdown() }
+		tiles.up[frame] = up
+		Log(("  hidden: %s (%s) written %s by %s | their fight %s, yours %s, last event %s"):format(Label(frame),
+			tostring(unit), bool and "a secret bool" or Num(value), tiles.Writer(), tostring(up.theirs),
+			tostring(up.yours), event and ("%s %.2f s ago"):format(event.name, now - event.at) or "none"))
+	end
+	-- (Cinematic's own hook runs before this one: its 0 came before the write
+	-- it answers is seen here, so the frame itself is read. Secret even then:
+	-- our 0 in this same moment says it.)
+	local drawn = frame:GetAlpha()
+	local how = not Secret(drawn) and drawn == 0 and "read 0" or Secret(drawn) and tiles.zeroAt[frame] == now and "secret, 0 written"
+	tiles.zeroAt[frame] = nil -- (each write needs a 0 of its own)
+	if how then
+		tiles.up[frame] = nil
+		up.shown = now - up.at
+		tiles.done[#tiles.done + 1] = up
+		Log(("  hidden: already back to 0 in the same call (%s)"):format(how))
+	end
+end
+function tiles.Hook(frame)
+	if tiles.hooked[frame] then return end
+	tiles.hooked[frame] = true
+	hooksecurefunc(frame, "SetAlpha", function(self, value) tiles.Wrote(self, value, false) end)
+	if type(frame.SetAlphaFromBoolean) == "function" then
+		hooksecurefunc(frame, "SetAlphaFromBoolean", function(self) tiles.Wrote(self, nil, true) end)
+	end
+end
+-- (The longest of a part's writes, how many, and how many of those with them in a fight, you out of it.)
+function tiles.Sum(part)
+	local count, worst, report = 0, 0, 0
+	for _, up in ipairs(tiles.done) do
+		if up.part == part then
+			count, worst = count + 1, math.max(worst, up.shown or 99)
+			if up.theirs and not up.yours then report = report + 1 end
+		end
+	end
+	return count, worst, report
+end
+tiles.events = CreateFrame("Frame")
+tiles.events:SetScript("OnEvent", function(_, event, unit)
+	if type(unit) == "string" and not Secret(unit) and unit:find("^party%d$") then
+		tiles.lastEvent[unit] = { name = event, at = GetTime() }
+	end
+end)
+function tiles.Stop()
+	-- (One still up as it ends counts for as long as it has shown.)
+	for frame, up in pairs(tiles.up) do
+		up.shown = GetTime() - up.at
+		tiles.done[#tiles.done + 1] = up
+		tiles.up[frame] = nil
+	end
+	tiles.on = false
+	tiles.events:UnregisterAllEvents()
+end
+function tiles.Settled()
+	for _, frame in ipairs(tiles.Find()) do
+		local entry = tiles.Entry(frame)
+		if entry and entry.alpha > 0 then return false end
+	end
+	return next(tiles.up) == nil
+end
+
+local function HiddenStep(r)
+	if not run then Start(r) end
+	run.r = r
+	if not (ns.db.frameForce and ns.RefreshFrameForce) then return r:Fail("the Players row can't be hidden here") end
+	if #tiles.Find() < 2 then
+		r:WaitFor("Join a party, raid-style party frames on (on retail, a follower dungeon works). It goes on by itself.",
+			{ check = function() return #tiles.Find() >= 2 end, buttons = { "Can't do it" } })
+	end
+	local members = tiles.Find()
+	if #members < 2 then return r:Skip("no party with raid-style frames") end
+	r:Keep("cineWas", CineOn())
+	if not CineOn() and Cinematic_ToggleCineMode then pcall(Cinematic_ToggleCineMode) end
+	r:Keep("force:raidplayers", ns.db.frameForce.raidplayers)
+	ns.db.frameForce.raidplayers = "hide"
+	if ns.db.frameForceAt then ns.db.frameForceAt.raidplayers = GetTime() end
+	ns.RefreshFrameForce()
+	for _, frame in ipairs(members) do tiles.Hook(frame) end
+	tiles.done, tiles.up, tiles.lastEvent = {}, {}, {}
+	for _, event in ipairs({ "UNIT_FLAGS", "UNIT_PHASE", "UNIT_IN_RANGE_UPDATE", "UNIT_AURA", "UNIT_CONNECTION" }) do
+		pcall(tiles.events.RegisterEvent, tiles.events, event)
+	end
+	local readable = members[2]:GetAlpha()
+	r:Log(("%d tiles, CineMode %s, Heal Vision %s, BetterBlizzFrames %s, a tile's alpha reads %s"):format(#members,
+		tostring(CineOn()), tostring(ns.HealVisionActive and ns.HealVisionActive()), tostring(Loaded("BetterBlizzFrames")),
+		Num(readable)))
+	local till = GetTime() + 8
+	r:WaitFor("Hands off, mouse away from the party frames: hiding them", { handsOff = true, seconds = 8,
+		check = function() return tiles.Settled() or GetTime() > till end })
+	if not tiles.Settled() then return r:Fail("the tiles didn't hide in 8 s") end
+	r:Shot("the party frames hidden")
+	-- The stand-in writes: one tile, at uneven moments, as the game's SetAlpha(1).
+	r:Prompt("Hands off, stand still about 15 s: the test sets a hidden party frame up, as the game does", nil, 15, nil, true)
+	tiles.on, tiles.part = true, "stand-in"
+	local tile = members[2]
+	for try = 1, 6 do
+		r:Sleep(1.3 + (try * 0.37) % 1)
+		tile:SetAlpha(1)
+		local stop = GetTime() + 6
+		while tiles.up[tile] and GetTime() < stop do r:Sleep(0.05) end
+	end
+	local count, worst = tiles.Sum("stand-in")
+	r:Verdict(count >= 6 and worst == 0, ("stand-in: a hidden frame set up goes back at once (%d writes, 6 the test's, longest shown %.2f s)")
+		:format(count, worst))
+	-- The game's own, in a fight. (You may be in it too, as in a follower dungeon: each write's
+	-- line says so. A follower's fight can read secret: a write of the game's counts as the start.)
+	tiles.part = "game"
+	local function Fighting()
+		if InCombatLockdown() then return true end
+		for _, frame in ipairs(tiles.Find()) do
+			local unit = UnitOf(frame)
+			if unit and unit ~= "player" and ns.Flag(UnitAffectingCombat(unit)) then return true end
+		end
+		return false
+	end
+	local function Writes()
+		local n = tiles.Sum("game")
+		return n > 0
+	end
+	local _, label = r:WaitFor("Start a fight with your group. It goes on by itself.",
+		{ check = function() return Fighting() or Writes() end, buttons = { "Can't do it" } })
+	if label == "Can't do it" then
+		tiles.Stop()
+		return r:Skip("no fight")
+	end
+	local last = GetTime() + 60
+	r:WaitFor("Fight it to the end. It goes on by itself (a minute at most).", { handsOff = true, seconds = 60,
+		check = function() return (Writes() and not Fighting()) or GetTime() > last end })
+	r:Sleep(3)
+	tiles.Stop()
+	local report
+	count, worst, report = tiles.Sum("game")
+	if count == 0 then
+		r:Skip("the game wrote no hidden tile's alpha in the fight")
+	else
+		r:Verdict(worst == 0, ("in a fight: a hidden frame stays hidden (%d writes, %d with them in a fight and you out of it, longest shown %.2f s)")
+			:format(count, report, worst))
+	end
+	-- Shown again: back up, and the game's again (nothing of ours written over it).
+	ns.db.frameForce.raidplayers = "show"
+	if ns.db.frameForceAt then ns.db.frameForceAt.raidplayers = GetTime() end
+	ns.RefreshFrameForce()
+	local stop = GetTime() + 6
+	local function Up()
+		for _, frame in ipairs(tiles.Find()) do
+			local entry, alpha = tiles.Entry(frame), frame:GetAlpha()
+			if entry.alpha < 1 or (not Secret(alpha) and alpha < 0.45) then return false end
+		end
+		return #tiles.Find() > 0
+	end
+	while not Up() and GetTime() < stop do r:Sleep(0.1) end
+	r:Sleep(0.5)
+	r:Verdict(Up(), ("shown again: all %d frames back up"):format(#tiles.Find()))
+	r:Shot("the party frames back up")
+end
+
 ns.TestKit.Define({
 	name = "partyflicker",
 	key = "partyFlickerTest",
 	title = "Party frames flicker",
 	about = "party frames (the game's, raid style, other addons') blinking: CineMode off, on, out of range, fights, dead",
 	needs = "In a party (a member who can walk off, fight and die far away for steps 3 to 5)",
+	gamepad = false,
 	cineMode = true, -- (it switches CineMode for each step itself)
 	cvars = { "raidFramesDisplayBuffs", "raidFramesDisplayDebuffs", "useCompactPartyFrames", "raidOptionDisplayPets" },
 	files = { "Frames.lua", "Support/DaylightUI.lua" },
@@ -354,6 +571,13 @@ ns.TestKit.Define({
 	finish = function() Stop() end,
 	putBack = function(extra)
 		Stop()
+		tiles.Stop()
+		local force = extra["force:raidplayers"]
+		if force ~= nil and ns.db and ns.db.frameForce then
+			ns.db.frameForce.raidplayers = force ~= "<nil>" and force or nil
+			if ns.db.frameForceAt then ns.db.frameForceAt.raidplayers = nil end
+			if ns.RefreshFrameForce then ns.RefreshFrameForce() end
+		end
 		local was = extra.cineWas
 		if was ~= nil and was ~= "<nil>" then
 			local function Back()
@@ -377,5 +601,6 @@ ns.TestKit.Define({
 			seconds = READ + STEPS[4].length, run = Step(STEPS[4]) },
 		{ key = "ghost", title = "a member dead far from you", say = STEPS[5].say, seconds = READ + STEPS[5].length,
 			run = Step(STEPS[5]) },
+		{ key = "hidden", title = "hidden raid-style frames, a fight with your group", run = HiddenStep },
 	},
 })
