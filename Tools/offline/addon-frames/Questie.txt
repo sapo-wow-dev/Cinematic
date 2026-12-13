@@ -27,3 +27,7 @@ QuestieTrackerQuestTooltip its tracker's quest tooltip
 QuestieTutorialChooseObjectiveType its one-time tutorial popup
 QuestieTutorialShowRunes its one-time tutorial popup
 Questie_QuestLogButton a 1x1 secure click overlay moved onto the tracker line you point at, parked off screen otherwise (TrackerQuestLogButton.lua:172, v12.16.0)
+
+# v12.19.1, 2026-12-12 (read in its code, not run)
+QuestieJourneyItemTooltip* an item's tooltip inside a row of its Journey window (Modules/Journey/Details/JourneyDetails.lua:681)
+QuestieJourneyMeasuringTooltip a tooltip at alpha 0 off the screen, to measure those rows (JourneyDetails.lua:232)

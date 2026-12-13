@@ -1453,9 +1453,12 @@ local SHOW_IN_TABS = {
 		{ "Settings", "Cooldown Settings", "Smart set, and how icons flash when a cooldown ends." },
 		{ "Cooldown Manager Style", "Cooldown Manager Style", "How the drain ring on your tracked buffs looks." }, -- (CdmStyle.lua)
 	},
+	-- (Not on retail: the game has no swing timer there, so neither page is made.)
 	swing = {
-		{ "Show", "HUD:swingtimer", "CineMode hides your swing timer: pick when it shows." },
-		{ "Settings", "Swing timer", "Which of the game's swing timer bars show." },
+		{ "Show", "HUD:swingtimer", "CineMode hides your swing timer: pick when it shows.",
+			has = function() return not ns.isRetail end },
+		{ "Settings", "Swing timer", "Which of the game's swing timer bars show.",
+			has = function() return not ns.isRetail end },
 	},
 	-- (The Nameplates hub's two icons, 2026-11-16: Nameplates (the Nameplates
 	-- page's grids but Names, then its icons and looks) and Names (that page's

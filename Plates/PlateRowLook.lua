@@ -344,6 +344,10 @@ local watcher = CreateFrame("Frame")
 watcher:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
 watcher:RegisterEvent("NAME_PLATE_UNIT_ADDED")
 watcher:SetScript("OnEvent", function(_, event, unit)
+	-- (No row with a look and none on a plate: nothing to let go or draw, so the plate isn't asked for.
+	-- Tools/inert-plan.md, 2026-12-12.)
+	local looksOn = event == "NAME_PLATE_UNIT_ADDED" and ns.RefreshPlateLook and ns.PlateLooksOn()
+	if not looksOn and not next(applied) then return end
 	local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit(unit)
 	if not plate then return end
 	if applied[plate] then
@@ -359,7 +363,7 @@ watcher:SetScript("OnEvent", function(_, event, unit)
 	end
 	-- (Come with a unit: its row's look, as the marks' pass finds it. Next frame, every plate come this frame
 	-- in one timer: a closure and a timer a plate were garbage, ~16 a second turning in a crowd. 2026-12-03.)
-	if event == "NAME_PLATE_UNIT_ADDED" and ns.RefreshPlateLook and ns.PlateLooksOn() then
+	if looksOn then
 		watcher.come[plate] = true
 		if not watcher.waiting then
 			watcher.waiting = true

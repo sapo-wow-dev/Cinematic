@@ -247,8 +247,10 @@ for _, withDebuffs in ipairs({ false, true }) do
 		tostring(s))
 	-- (Later the same day: one height on every tab, room kept for debuffs, the user "the
 	-- previewer needs to be taller" and "why arent they the same size".)
+	-- (2026-12-11, 6801ad7d: look C's stage, across the page, is the tabs' one height now: 230 -> 274.)
+	local want = ns.LOOK_C and ns.LOOK_C_STAGE_H or ns.PLATE_STAGE_H
 	Check(("the stage the tabs' one height (debuffs %s)"):format(withDebuffs and "on" or "off"),
-		fit ~= nil and fit == ns.PLATE_STAGE_H, tostring(fit))
+		fit ~= nil and fit == want, tostring(fit) .. ", want " .. tostring(want))
 	-- (and what shows inside it: its bottom over the Preview list, its top under the stage's)
 	local _, nameTop = ns.PlatePreviewSpan(inner, inner.gamePlate.gameCopy.name)
 	local top = nameTop and (inner.gameLift or 0) + nameTop * s

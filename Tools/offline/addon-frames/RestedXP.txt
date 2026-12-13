@@ -30,3 +30,6 @@ RXP_* its vendor treasure module's event frame (no parent)
 
 # Warnings: left up on purpose.
 RXPDangerFrame its full-screen red flash for a danger warning, up a few pulses: an alert, not faded like the game's alerts
+
+# v4.11.43, 2026-12-12 (read in its code, not run)
+RXPV2GuideNameTooltip the tooltip of a guide name you point at in its window (RXPGuides/UI/V2/Core.lua:2844)

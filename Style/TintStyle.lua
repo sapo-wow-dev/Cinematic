@@ -1512,6 +1512,6 @@ function ns.CreateTintStylePanel(kit)
 	end
 	ns.LazyPageBody(canvas, "Tint Style", MakeBody)
 	canvas:Hide()
-	kit.RegisterSubpage(canvas, "Tint Style", L["Tint"])
+	kit.RegisterSubpage(canvas, "Tint Style", L["Tint Style"])
 end
 end) -- (ns.Module "atmosphere")

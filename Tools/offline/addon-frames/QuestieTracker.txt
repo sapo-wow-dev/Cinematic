@@ -1,0 +1,5 @@
+# Questie's named frames that Support/QuestieTracker.lua doesn't name, each with why it needs no line there
+# (Tools/addon-check.py check 3). One per line: name or glob (*), a space, why.
+# v12.19.1, 2026-12-12 (read in its code, not run)
+QuestieJourneyItemTooltip* an item's tooltip inside a row of its Journey window (Modules/Journey/Details/JourneyDetails.lua:681)
+QuestieJourneyMeasuringTooltip a tooltip at alpha 0 off the screen, to measure those rows (JourneyDetails.lua:232)

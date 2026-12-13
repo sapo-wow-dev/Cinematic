@@ -137,3 +137,9 @@ WSkinMerchant* inside the merchant window it skins
 EUI_MerchantItem* inside the merchant window it skins
 EUI_MerchantPage* inside the merchant window it skins
 EllesmereUnlockMode its unlock mode overlay
+
+# v10.1.2, 2026-12-12 (read in its code, not run)
+EUI_MerchantListFunds the money line inside its merchant window (EllesmereUIBlizzardSkin_WindowPacks.lua:9426)
+EUI_QuestTrackerProbeButton a test button of its developer probe, made only by the /eqt probe command (EllesmereUIQuestTracker_Probe.lua:421)
+EllesmereUI_ReloadMenuButton its Reload button inside the game menu (EllesmereUI.lua:4705)
+EllesmereUI_ShardTransferAnchor the spot the game's shard transfer toast is anchored to: draws nothing (EUI_BlizzardSkin_ShardTransfer.lua:160)

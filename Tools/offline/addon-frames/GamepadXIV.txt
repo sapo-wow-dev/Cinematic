@@ -35,3 +35,7 @@ GamepadXIVItemMove a hidden secure button for moving bag items (Items.lua:223)
 GamepadXIVLfgCancel a secure click button, draws nothing (Lfg.lua:500)
 GamepadXIVMinimapButton a child of the Minimap: fades with it (Minimap.lua:202)
 GamepadXIVAnswerPicker its combat answer picker popup, shown only when you open it (Input.lua:928, v0.1.34)
+
+# v0.1.38, 2026-12-12 (read in its code, not run)
+GamepadXIVFlyoutAnchor a 1x1 anchor its flyout menu is centered on: draws nothing (Input.lua:2130)
+GamepadXIVGroundTicker a secure timer inside its driver: draws nothing (Input.lua:2986)

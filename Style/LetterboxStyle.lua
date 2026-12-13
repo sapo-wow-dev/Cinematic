@@ -540,7 +540,7 @@ function ns.CreateLetterboxStylePanel(kit)
 	end
 	ns.LazyPageBody(canvas, "Letterbox Style", MakeBody)
 	canvas:Hide()
-	kit.RegisterSubpage(canvas, "Letterbox Style", L["Letterbox"])
+	kit.RegisterSubpage(canvas, "Letterbox Style", L["Letterbox Style"]) -- (search: not a second "Letterbox")
 end
 
 -- The Weather icon's Style tab (2026-11-23): each weather's color and how
@@ -629,6 +629,6 @@ function ns.CreateWeatherStylePanel(kit)
 	end
 	ns.LazyPageBody(canvas, "Weather Style", MakeBody)
 	canvas:Hide()
-	kit.RegisterSubpage(canvas, "Weather Style", L["Weather"])
+	kit.RegisterSubpage(canvas, "Weather Style", L["Weather Style"])
 end
 end) -- (ns.Module "atmosphere")
