@@ -4,15 +4,16 @@
 --   python -I Tools/offline/run.py Tools/offline/welcomeprdmatrix.lua [forever|retail] < /dev/null
 --   python -I Tools/audit.py diff Tools/offline/welcomeprdmatrix.lua forever --base <ref>
 -- The user 2026-12-13: "a lot of people are getting confused by the shoulder
--- cam layout if they don't use PRD". The rule (Profiles/Welcome.lua's
--- ApplyLayout, ns.OwnPrdOn): the Shoulder Cam's layout, the display in place
--- of your portrait, only for a player who has the display on themselves. Off,
--- or on only because a profile of ours turned it on (ours): the Cinematic
--- layout's own and your portrait, the display never turned on. Frames follow
--- you either way. Text on You never turned on by either.
+-- cam layout if they don't use PRD", and the same day: one layout only. The
+-- rule (Profiles/Welcome.lua's ApplyLayout): the Shoulder Cam switch is only
+-- the camera. With the Cinematic layout it's what the layout gives alone: its
+-- own layout, your portrait in fights, the display left as you have it (both
+-- up with your own on), no Frames follow you: the Follow HUD tab turns that
+-- on. Text on You never turned on by either. Then the Follow HUD switched on
+-- by the player: neither switch turns it off or changes its pick.
 -- A fresh load per cell, the two switched on in either order, then the one
 -- switched on last off and on again, then both off. Each cell: the pair on >
--- the pair again > both off, as "Edit Mode layout, who fights bring up, the
+-- the pair again > both off > the Follow HUD and the pair, as "Edit Mode layout, who fights bring up, the
 -- game's setting, Frames follow you, Text on You".
 -- luacheck: push ignore 111 112 113 121 122
 local client = arg and arg[1] or "forever"
@@ -65,10 +66,13 @@ end
 
 local retail = client == "retail"
 local CINE = retail and "yours" or "Retail Inspired"
-local OVER = retail and "yours" or "Shoulder Cam"
 local TEXT = "off" -- (not the window's to turn on, the user 2026-12-13)
-local PRD_PAIR = OVER .. ", PRD, setting 1, follow on, text " .. TEXT
-local PLAIN_PAIR = CINE .. ", portrait, setting 0, follow on, text " .. TEXT
+-- (Your own display on: its rows as you have them, and your portrait. On
+-- Forever the layout's frames leave the display's fight rows down.)
+local PRD_PAIR = CINE .. (retail and ", both" or ", portrait") .. ", setting 1, follow off, text " .. TEXT
+local PLAIN_PAIR = CINE .. ", portrait, setting 0, follow off, text " .. TEXT
+local HUD_PLAYER = ", portrait, setting %s, follow on, text " .. TEXT
+local HUD_PRD = ", PRD, setting 1, follow on, text " .. TEXT
 -- (Your own display, with the pair off: both up, your choice, 2026-12-10.)
 local OWN_OFF = "yours, both, setting 1, follow off, text off"
 local PLAIN_OFF = "yours, portrait, setting 0, follow off, text off"
@@ -103,12 +107,66 @@ Matrix.Run({
 		Flip(ns, c.last)
 		Flip(ns, first)
 		seen[3] = State(ns)
+		-- (The Follow HUD on by the player, then the pair again.)
+		ns.SetFollowHud(true)
+		Flip(ns, first)
+		Flip(ns, c.last)
+		seen[4] = State(ns)
 		return table.concat(seen, " > ")
 	end,
 	pins = {
-		{ "prd=own", PRD_PAIR .. " > " .. PRD_PAIR .. " > " .. OWN_OFF },
-		{ "prd=off", PLAIN_PAIR .. " > " .. PLAIN_PAIR .. " > " .. PLAIN_OFF },
-		{ "prd=ours", PLAIN_PAIR .. " > " .. PLAIN_PAIR .. " > " .. PLAIN_OFF },
+		{ "prd=own", PRD_PAIR .. " > " .. PRD_PAIR .. " > " .. OWN_OFF .. " > " .. CINE .. HUD_PRD },
+		{ "prd=off", PLAIN_PAIR .. " > " .. PLAIN_PAIR .. " > " .. PLAIN_OFF .. " > " .. CINE .. HUD_PLAYER:format("0") },
+		{ "prd=ours", PLAIN_PAIR .. " > " .. PLAIN_PAIR .. " > " .. PLAIN_OFF .. " > " .. CINE .. HUD_PLAYER:format("0") },
 	},
+})
+
+-- A player both switches put on the old pair before 2026-12-13 (Forever: the
+-- Shoulder Cam layout; retail: your own with the display in your portrait's
+-- place), their frames sliding. Opening the window changes nothing. Either
+-- switch flipped moves them off it: Forever to the Cinematic layout (or your
+-- own with the layout switch off), your portrait back in fights, the display
+-- only theirs; the slide stays as it was. Each cell: opened > flipped > back.
+Matrix.Run({
+	name = "welcome-old-pair",
+	fixed = { client = client },
+	dims = {
+		{ "prd", { "off", "own" } },
+		{ "flip", { "layout", "shoulder" } },
+	},
+	cell = function(c)
+		local ns = Load(c.prd)
+		ns.db.profileChosen, ns.db.offUntilPicked = true, nil
+		ns.ApplyPart("layout", retail and "ownprd" or "shoulder")
+		ns.ApplyPart("frames", "cinelayoutprd")
+		ns.ApplyPart("camera", "all")
+		ns.db.shoulderCam, ns.db.shoulderCamFrames, ns.db.cameraModes = true, true, true
+		ns.SaveProfile()
+		ns.SettingsChanged(true)
+		ns.WelcomeForever.Show()
+		local W = ns.WelcomeForever.Rows()
+		if not (W.layout.control.on and W.shoulder.control.on) then return "the switches don't read it as both on" end
+		local seen = { State(ns) }
+		Flip(ns, c.flip)
+		seen[2] = State(ns)
+		Flip(ns, c.flip)
+		seen[3] = State(ns)
+		return table.concat(seen, " > ")
+	end,
+	pins = (function()
+		local was = (retail and "yours" or "Shoulder Cam") .. ", PRD, setting 1, follow on, text off"
+		local function Now(layout, up, setting, text) return ("%s, %s, setting %s, follow on, text %s"):format(layout, up, setting, text) end
+		local out = {}
+		for _, prd in ipairs({ "off", "own" }) do
+			local setting = prd == "own" and "1" or "0"
+			local cineUp = retail and prd == "own" and "both" or "portrait"
+			local ownUp = prd == "own" and "both" or "portrait"
+			out[#out + 1] = { "flip=shoulder prd=" .. prd, was .. " > " .. Now(CINE, cineUp, setting, "off") .. " > "
+				.. Now(CINE, cineUp, setting, TEXT) }
+			out[#out + 1] = { "flip=layout prd=" .. prd, was .. " > " .. Now("yours", ownUp, setting, "off") .. " > "
+				.. Now(CINE, cineUp, setting, TEXT) }
+		end
+		return out
+	end)(),
 })
 -- luacheck: pop

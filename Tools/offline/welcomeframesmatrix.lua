@@ -10,11 +10,10 @@
 -- before; then the layout switched on, the Shoulder Cam flipped, the layout
 -- switched off. Each cell: the frames after each of the three, "a > b > c".
 -- The rule (ProfileChoices.lua, Welcome.lua's ApplyFrames): on keeps Cinema's
--- own or the switch's, whichever's picked; the Shoulder Cam flip swaps to its
--- twin in the same family (pure <-> prd, cinelayout <-> cinelayoutprd), so
--- Cinema's Smart Style rows stay; off gives Between fights. The player has
--- the personal resource display on themselves here: the twins are only for
--- them (2026-12-13; without it: welcomeprdmatrix.lua).
+-- own or the switch's, whichever's picked, as your portrait's twin (pure,
+-- cinelayout); the Shoulder Cam flip changes nothing (2026-12-13: only the
+-- camera); off gives Between fights. The player has the personal resource
+-- display on themselves here, whom it used to give the twins.
 -- luacheck: push ignore 111 112 113 121 122
 local client = arg and arg[1] or "forever"
 local PARTS = { "cinelayout", "cinelayoutprd", "pure", "prd", "standard" }
@@ -85,16 +84,11 @@ Matrix.Run({
 		return table.concat(seen, " > ")
 	end,
 	pins = {
-		{ "frames=pure shoulder=off", "pure > prd > standard" },
-		{ "frames=pure shoulder=on", "prd > pure > standard" },
-		{ "frames=prd shoulder=off", "pure > prd > standard" },
-		{ "frames=prd shoulder=on", "prd > pure > standard" },
-		{ "shoulder=off frames=cinelayout", "cinelayout > cinelayoutprd > standard" },
-		{ "shoulder=on frames=cinelayout", "cinelayoutprd > cinelayout > standard" },
-		{ "shoulder=off frames=cinelayoutprd", "cinelayout > cinelayoutprd > standard" },
-		{ "shoulder=on frames=cinelayoutprd", "cinelayoutprd > cinelayout > standard" },
-		{ "shoulder=off frames=standard", "cinelayout > cinelayoutprd > standard" },
-		{ "shoulder=on frames=standard", "cinelayoutprd > cinelayout > standard" },
+		{ "frames=pure", "pure > pure > standard" },
+		{ "frames=prd", "pure > pure > standard" },
+		{ "frames=cinelayout", "cinelayout > cinelayout > standard" },
+		{ "frames=cinelayoutprd", "cinelayout > cinelayout > standard" },
+		{ "frames=standard", "cinelayout > cinelayout > standard" },
 	},
 })
 -- luacheck: pop

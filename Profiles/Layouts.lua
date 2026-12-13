@@ -1,4 +1,5 @@
--- Edit Mode layouts: Cinematic's own (EDIT_MODE_LAYOUTS), each made only
+-- Edit Mode layouts: Cinematic's own (EDIT_MODE_LAYOUTS: one, on WoW Forever,
+-- since 2026-12-13; the older ones only known), made only
 -- once a profile that uses it is picked (never just for installing: a
 -- player's report 2026-11-17 found three new layouts they never asked for),
 -- and switching to a profile's (ns.ApplyProfileLayout). A built-in profile whose
@@ -352,76 +353,7 @@ local DESIGN = {
 	{ UNIT_FRAME, PARTY, nil, nil, nil, nil, nil, { [RAID_STYLE_PARTY] = 1 }, presetOnly = true }, -- party frames: raid-style
 }
 
--- Pure Cinema's retail layout: the dev's PURE_CINEMA, as the game's Edit Mode
--- save had it (WTF edit-mode-cache-account, 2026-10-29): one line per system
--- (system, index, in its default spot, point, relative point, relative to,
--- x, y, -1, settings), in the game's own export format, so it's put together
--- into an export string (ExportFromSystems). The personal resource display
--- moved to the middle (its health bar shown: its first setting, HideHealth,
--- 0), the Cooldown Manager above it. The cast bar out of its default spot
--- (in it, the game stacks it above whatever pet or stance bar is up). The
--- pet and stance bars and the vehicle leave button stay in theirs: pinned
--- to bar 2, they went to the screen's top left on characters without it.
--- The party frames raid-style (their line's first setting, '$: setting 4,
--- UseRaidStylePartyFrames, 1).
-local PURE_CINEMA_SYSTEMS = {
-	"0 0 1 7 7 UIParent 0.0 45.0 -1 ##$$%/&('%)#+#,$",
-	"0 1 1 7 7 UIParent 0.0 45.0 -1 ##$$%/&('%(#,$",
-	"0 2 1 7 7 UIParent 0.0 45.0 -1 ##$$%/&('%(#,$",
-	"0 3 1 5 5 UIParent -5.0 -77.0 -1 #$$$%/&('%(#,$",
-	"0 4 1 5 5 UIParent -5.0 -77.0 -1 #$$$%/&('%(#,$",
-	"0 5 0 1 1 UIParent 0.0 -2.0 -1 ##$$%/&('%(#,$",    -- bars 6-8: top middle (as TOP_BARS)
-	"0 6 0 1 1 UIParent 0.0 -52.0 -1 ##$$%/&('%(#,$",
-	"0 7 0 1 1 UIParent 0.0 -102.0 -1 ##$$%/&('%(#,$",
-	"0 10 1 7 7 UIParent 0.0 45.0 -1 ##$$&('%",
-	"0 11 1 7 7 UIParent 0.0 45.0 -1 ##$$&('%,#",
-	"0 12 1 7 7 UIParent 0.0 45.0 -1 ##$$&('%",
-	"1 -1 0 4 4 UIParent 0.0 -240.7 -1 ##$#%#",
-	"2 -1 1 2 2 UIParent 0.0 0.0 -1 ##$#%(&(",
-	"3 0 1 8 7 UIParent -300.0 250.0 -1 $#3#",
-	"3 1 1 6 7 UIParent 300.0 250.0 -1 %#3#",
-	"3 2 1 6 7 UIParent 520.0 265.0 -1 %#&#3#",
-	"3 3 1 0 2 CompactRaidFrameManager 0.0 -7.0 -1 '$(#)#-=.+/#1$3#5#6(7-7$8(9(",
-	"3 4 1 0 2 CompactRaidFrameManager 0.0 -5.0 -1 ,#-=.+/#0#1#2(3#5#6(7-7$8(9(",
-	"3 5 1 5 5 UIParent 0.0 0.0 -1 &#*$3#",
-	"3 6 1 5 5 UIParent 0.0 0.0 -1 -=.+/#4$5#6(7-7$8(9(",
-	"3 7 1 4 4 UIParent 0.0 0.0 -1 3#",
-	"4 -1 0 2 2 UIParent -414.5 -277.8 -1 #",
-	"5 -1 0 4 4 UIParent 0.0 -80.4 -1 #",
-	"6 0 1 2 2 UIParent -255.0 -10.0 -1 ##$#%#&.(()(",
-	"6 1 1 2 2 UIParent -270.0 -155.0 -1 ##$#%#'+(()(-$",
-	"6 2 1 1 1 UIParent 0.0 -25.0 -1 ##$#%$&.(()(+#,-,$",
-	"7 -1 0 4 4 UIParent 0.0 60.0 -1 #",                -- talking head: in the middle, a little above centre
-	"8 -1 1 6 6 UIParent 35.0 50.0 -1 #'$A%$&i",
-	"9 -1 1 7 7 UIParent 0.0 45.0 -1 #",
-	"10 -1 1 0 0 UIParent 16.0 -116.0 -1 #",
-	"11 -1 1 8 8 UIParent -9.0 85.0 -1 #",
-	"12 -1 1 2 2 UIParent -110.0 -275.0 -1 #K$#%#",
-	"13 -1 1 8 8 MicroButtonAndBagsBar 0.0 0.0 -1 ##$#%)&-",
-	"14 -1 1 2 2 MicroButtonAndBagsBar 0.0 10.0 -1 ##$#%(",
-	"15 0 1 7 7 StatusTrackingBarManager 0.0 0.0 -1 &-",
-	"15 1 1 7 7 StatusTrackingBarManager 0.0 17.0 -1 &-",
-	"16 -1 1 5 5 UIParent 0.0 0.0 -1 #(",
-	"17 -1 0 4 4 UIParent 0.0 355.3 -1 ##",
-	"18 -1 1 5 5 UIParent 0.0 0.0 -1 #-",
-	"19 -1 0 5 5 UIParent -438.3 251.7 -1 ##",
-	"20 0 0 4 4 UIParent 0.0 -350.0 -1 ##$/%$&('%(-($)#+$,$-$",
-	"20 1 0 4 4 UIParent 0.0 -403.3 -1 ##$7%$&('%(-($)#+$,$-$",
-	"20 2 0 4 4 UIParent 0.0 -293.3 -1 ##$$%$&('((-($)#+$,$-$",
-	"20 3 1 7 7 UIParent 420.0 430.0 -1 #$$$%#&('((-($)#*#+$,$-$.-.$",
-	"21 -1 0 4 4 UIParent 0.0 -204.7 -1 ##%#&#'((()#*-*$+#,&-#.#/(0#1#",
-	"22 0 1 8 7 UIParent -457.0 336.0 -1 #$$$%#&('((#)U*$+%,$-#.#/U0%",
-	"22 1 1 1 1 UIParent 0.0 -40.0 -1 &('()U*#+%",
-	"22 2 1 1 1 UIParent 0.0 -90.0 -1 &('()U*#+%",
-	"22 3 1 1 1 UIParent 0.0 -130.0 -1 &('()U*#+%",
-	"23 -1 1 0 0 UIParent 0.0 0.0 -1 ##$#%$&7&%'7(%)U+$,$-$.(/U",
-	"24 -1 0 4 4 UIParent -22.5 241.3 -1 #",
-	"26 -1 1 4 4 UIParent 0.0 0.0 -1 #(",
-}
-
--- Forever's Personal Resource Centered: the Modern preset with the personal
--- resource display moved to the middle, where retail's has it (no export of
--- Forever's yet; its system number by name, none on a client without it).
+-- The personal resource display's system number, by name (none on a client without it).
 local PRD_SYSTEM = Enum.EditModeSystem and Enum.EditModeSystem.PersonalResourceDisplay
 if not PRD_SYSTEM and Enum.EditModeSystem then
 	-- (another name on this client: any with "Personal" in it)
@@ -429,11 +361,9 @@ if not PRD_SYSTEM and Enum.EditModeSystem then
 		if type(key) == "string" and key:find("Personal") then PRD_SYSTEM = value end
 	end
 end
-local FOREVER_PURE = PRD_SYSTEM and { { PRD_SYSTEM, nil, "CENTER", "UIParent", "CENTER", 0, -205 } } or {}
--- Retail Inspired's in the middle too, as retail has it, not in Modern's
--- spot at the left: in the centre stack (DESIGN) on the essential row, the
--- cast bar on it and the buff icons on that. (No such system: the cast bar
--- on the essential row.)
+-- In the middle, as retail has it, not in Modern's spot at the left: in the
+-- centre stack (DESIGN) on the essential row, the cast bar on it and the buff
+-- icons on that. (No such system: the cast bar on the essential row.)
 do
 	local below = "EssentialCooldownViewer"
 	if PRD_SYSTEM then
@@ -446,193 +376,50 @@ do
 	DESIGN[#DESIGN + 1] = { 20, 3, "BOTTOM", "PlayerCastingBarFrame", "TOP", 0, 4 }    -- buff icons
 end
 
--- The Follow HUD (dev only, Forever): a centred HUD that moves as one, for the
--- Shoulder Cam's Frames follow you (ShoulderCam.lua), in pieces, each its own
--- set of Edit Mode changes (FOLLOW_HUD_PIECES), so a player can take some and
--- keep the rest of their own layout. Put together with ns.FollowHudDesign.
---   stack: one root, the personal resource display, on the screen's bottom
---     (the only frame placed on the screen): the cast bar on it, the
---     Cooldown Manager's rows and buff icons above that (so the PRD, cast bar
---     and portraits sit at the same height whether the rows are full or
---     empty: 1 unit tall), the swing timers hanging down under it (main
---     hand, off hand, ranged). Frames follow you moves the PRD and the rest
---     ride along. No PRD system: the cast bar is the root.
---   sizes: the PRD, cast bar and swing timers one width (without it, the
---     player's own sizes stay).
---   portraits: the player and target frames each side of it, 300 from the
---     middle (as Retail Inspired's, clear of a 12-icon essential row), pinned
---     to the screen, not hung on the PRD: they're protected, and the game
---     locks whatever a protected frame hangs on in a fight, so hung on it
---     they held the whole HUD still in fights (2026-11-13).
--- Mockup: https://claude.ai/artifact/PPvLu5DMCUPEgBpNG2zEy6 (2026-11-07).
--- Two of each, by what sits at the root (picks.root): "prd", the personal
--- resource display (as above), or "player", the player frame: then the cast
--- bar's the root, and the player frame is pinned to the screen under the
--- stack, centred, as the PRD would be. It can't slide with you: the game locks
--- it in fights (and anything it hangs on), so it stays put while the rest
--- glide over to you. Its portraits piece moves the target frame alone.
-local FOLLOW_HUD_PIECES = {}
-ns.FOLLOW_HUD_PIECE_ORDER = { "stack", "sizes", "portraits" }
-ns.FOLLOW_HUD_ROOTS = { "prd", "player" }
-do
-	local indices = Enum.EditModeUnitFrameSystemIndices or {}
-	-- One width for the three (2026-11-13; the sizes run and screenshots
-	-- measured at 1.22 px a unit): the cast bar's Bar Size (setting 0, 100-150,
-	-- kept in steps of 10: 1 = 110) makes it 229 wide with its art. The PRD's
-	-- Bar Width (setting 12, 50-150, steps of 10) can't reach that alone (110:
-	-- 220), so 140 (9) at a Size (setting 9, 70-150, steps of 10) of 80 (1):
-	-- about 224 to the eye, its bars 19 tall (settings 4 and 5, 10-30, steps
-	-- of 1: 9) so 15 after the size, as before. The swing timers' Width
-	-- (setting 3, 213-852) is kept in single units, not steps (1 made it
-	-- 214): 19 = 232, the same to the eye; their Height (setting 4, 15-60,
-	-- 5 = 20) thinner than the game's 30.
-	local SWING_SIZE = { [3] = 19, [4] = 5 }
-	local PRD_SIZE, CAST_SIZE = { [12] = 9, [9] = 1, [4] = 9, [5] = 9 }, { [0] = 1 }
-	local PLAYER, TARGET = indices.Player or 1, indices.Target or 2
-	for _, kind in ipairs(ns.FOLLOW_HUD_ROOTS) do
-		local stack, sizes = {}, {}
-		local root, rootName = 1, "PlayerCastingBarFrame"
-		local withPRD = kind == "prd" and PRD_SYSTEM
-		if withPRD then
-			root, rootName = PRD_SYSTEM, "PersonalResourceDisplayFrame"
-			stack[#stack + 1] = { 1, nil, "BOTTOM", rootName, "TOP", 0, 26 }               -- cast bar (its name under it)
-			sizes[#sizes + 1] = { 1, nil, nil, nil, nil, nil, nil, CAST_SIZE }
-		end
-		-- (330: just under your feet at a normal zoom; 210 put it down by the
-		-- action bars, "too low", 2026-11-13.)
-		stack[#stack + 1] = { root, nil, "BOTTOM", "UIParent", "BOTTOM", 0, 330 }          -- the root
-		sizes[#sizes + 1] = { root, nil, nil, nil, nil, nil, nil, withPRD and PRD_SIZE or CAST_SIZE }
-		stack[#stack + 1] = { 20, 1, "BOTTOM", "PlayerCastingBarFrame", "TOP", 0, 6 }       -- cooldowns: essential
-		stack[#stack + 1] = { 20, 2, "BOTTOM", "EssentialCooldownViewer", "TOP", 0, 4 }     -- utility
-		stack[#stack + 1] = { 20, 3, "BOTTOM", "UtilityCooldownViewer", "TOP", 0, 4 }       -- buff icons
-		stack[#stack + 1] = { 29, 1, "TOP", rootName, "BOTTOM", 0, -12 }                    -- swing timers: main hand (a gap under the root)
-		stack[#stack + 1] = { 29, 2, "TOP", "SwingTimerMainHandFrame", "BOTTOM", 0, -4 }    -- off hand
-		stack[#stack + 1] = { 29, 3, "TOP", "SwingTimerOffHandFrame", "BOTTOM", 0, -4 }     -- ranged
-		for index = 1, 3 do sizes[#sizes + 1] = { 29, index, nil, nil, nil, nil, nil, SWING_SIZE } end
-		local portraits
-		if kind == "player" then
-			-- (Under the swing timers (12 + 3 x 24 under the cast bar's bottom),
-			-- on the screen, not hung on them: a first guess, untested in game.)
-			stack[#stack + 1] = { UNIT_FRAME, PLAYER, "TOP", "UIParent", "BOTTOM", 0, 240 } -- player frame
-			portraits = {
-				{ UNIT_FRAME, TARGET, "LEFT", "UIParent", "BOTTOM", 300, 345 },              -- target frame
-			}
-		else
-			-- (On the screen, level with the PRD's middle: 330 up, about 15 more.)
-			portraits = {
-				{ UNIT_FRAME, PLAYER, "RIGHT", "UIParent", "BOTTOM", -300, 345 },            -- player frame
-				{ UNIT_FRAME, TARGET, "LEFT", "UIParent", "BOTTOM", 300, 345 },              -- target frame
-			}
-		end
-		FOLLOW_HUD_PIECES[kind] = { stack = stack, sizes = sizes, portraits = portraits }
-	end
-end
+-- Action bars 6-8 at the top middle, not in the middle of the screen where
+-- Modern has them. Each from the screen's top, not chained to the one above:
+-- these bars are often off, and a bar pinned to one that's off goes to the
+-- screen's top left. 50 apart, Modern's own spacing.
+DESIGN[#DESIGN + 1] = { 0, 6, "TOP", "UIParent", "TOP", 0, -2 }
+DESIGN[#DESIGN + 1] = { 0, 7, "TOP", "UIParent", "TOP", 0, -52 }
+DESIGN[#DESIGN + 1] = { 0, 8, "TOP", "UIParent", "TOP", 0, -102 }
 
--- A design from the pieces picked (picks: piece -> true; nil: stack and
--- sizes), one row per frame: a later piece's place and settings go over an
--- earlier's for the same frame (sizes adds its settings to stack's place).
--- base: rows to start from (copied).
-function ns.FollowHudDesign(picks, base)
-	picks = picks or { stack = true, sizes = true }
-	local pieces = FOLLOW_HUD_PIECES[picks.root or "prd"] or FOLLOW_HUD_PIECES.prd
-	local design, at = {}, {}
-	local function Add(row)
-		local key = tostring(row[1]) .. ":" .. tostring(row[2])
-		local have = at[key]
-		-- (Ids that aren't plain numbers, as the offline stand-in's Enum gives,
-		-- can look alike for two frames: a second place there is a row of its own.)
-		if have and have[3] and row[3] and type(row[1]) ~= "number" then have = nil end
-		if not have then
-			have = { row[1], row[2], presetOnly = row.presetOnly }
-			at[key] = have
-			design[#design + 1] = have
-		end
-		if row[3] then
-			for i = 3, 7 do have[i] = row[i] end
-		end
-		if row[8] then
-			local settings = {}
-			for setting, value in pairs(have[8] or {}) do settings[setting] = value end
-			for setting, value in pairs(row[8]) do settings[setting] = value end
-			have[8] = settings
-		end
-	end
-	for _, row in ipairs(base or {}) do Add(row) end
-	for _, piece in ipairs(ns.FOLLOW_HUD_PIECE_ORDER) do
-		if picks[piece] then
-			for _, row in ipairs(pieces[piece]) do Add(row) end
-		end
-	end
-	return design
-end
-
--- Shoulder Cam (the Shoulder Cam profile's layout): Retail Inspired's action
--- bars and the rest, with all of the Follow HUD's pieces in place of its
--- centre stack.
-local SHOULDER_HUD
-do
-	local STACK = { [29] = true, [20] = true, [1] = true }
-	if PRD_SYSTEM then STACK[PRD_SYSTEM] = true end
-	local rest = {}
-	for _, row in ipairs(DESIGN) do
-		if not STACK[row[1]] then rest[#rest + 1] = row end
-	end
-	SHOULDER_HUD = ns.FollowHudDesign({ stack = true, sizes = true, portraits = true }, rest)
-end
-
--- Retail laid out like WoW Forever's default: its party frames raid-style.
-
--- Action bars 6-8 at the top middle in all of ours, not in the middle of the
--- screen where Modern has them. Each from the screen's top, not chained to the
--- one above: these bars are often off, and a bar pinned to one that's off goes
--- to the screen's top left. 50 apart, Modern's own spacing.
-local TOP_BARS = {
-	{ 0, 6, "TOP", "UIParent", "TOP", 0, -2 },
-	{ 0, 7, "TOP", "UIParent", "TOP", 0, -52 },
-	{ 0, 8, "TOP", "UIParent", "TOP", 0, -102 },
-}
-for _, design in ipairs({ DESIGN, FOREVER_PURE, SHOULDER_HUD }) do
-	for _, bar in ipairs(TOP_BARS) do design[#design + 1] = bar end
-end
-
--- Cinematic's own layouts, by the name Edit Mode lists them under. export:
--- an Edit Mode export string (Share > Copy to Clipboard); without one, design:
--- changes to the player's own layout (OwnBase; Modern if none), as DESIGN:
--- only the frames it lists move, the rest stay where the player had them
--- (party and raid frames, unit frames, minimap, chat...). bars: the action bars it lays
--- out, switched on with it (SyncBars).
+-- Cinematic's own layouts, by the code's names. Only one is ever made, on the
+-- client it names: its design, changes to the player's own layout (OwnBase;
+-- Modern if none): only the frames it lists move, the rest stay where the
+-- player had them (party and raid frames, unit frames, minimap, chat...).
+-- bars: the action bars it lays out, switched on with it (SyncBars).
+-- The others (no design) were made till 2026-12-13 (the user: one layout
+-- only). Never made again, but a player still has theirs, so they stay known
+-- as ours: switched to while in Edit Mode, never taken for a layout of the
+-- player's own (OwnBase, layoutOwn), and deleted by Reset.
 ns.EDIT_MODE_LAYOUTS = {
-	[ns.LAYOUT_NAME] = { export = nil, design = DESIGN, bars = { 2, 3 },
-		client = "forever" },
-	-- Retail laid out like WoW Forever's default (the retail profile "Forever").
-	-- Not designed yet: a copy of Modern until its export string's in (its
-	-- party frames raid-style, as Forever's).
-	-- (the Cinema profile's: retail's from the dev's own, Forever's designed)
-	["Personal Resource Centered"] = ns.isRetail and { systems = PURE_CINEMA_SYSTEMS, client = "retail" }
-		or { design = FOREVER_PURE, client = "forever" },
-}
--- (Made when its profile is picked, like the others, from the layout the
--- player is on then; a reload offered as it's made.)
-ns.EDIT_MODE_LAYOUTS["Shoulder Cam"] = { design = SHOULDER_HUD, bars = { 2, 3 }, client = "forever" }
--- The Follow HUD (dev only for now, FollowHud.lua): the layout the player was
--- on as it was set up (chardb.followHudBase: theirs, or one of ours like
--- Retail Inspired), with just the Follow HUD's pieces picked (the profile's
--- followHud.picks; none: stack and sizes) on it, the rest as they had it
--- (their bars, raid frames, chat...). Made only when it's set up, never on
--- logging in. Its action bars: the ones its base switches on. (Functions,
--- read as it's made or switched to.)
-local function FollowHudBase() return ns.chardb and ns.chardb.followHudBase end
-ns.EDIT_MODE_LAYOUTS["Follow HUD"] = { client = "forever", onDemand = true,
-	base = FollowHudBase,
-	design = function()
-		local saved = ns.db and ns.db.followHud
-		return ns.FollowHudDesign(saved and saved.picks)
-	end,
-	bars = function()
-		local base = ns.EDIT_MODE_LAYOUTS[FollowHudBase() or ""]
+	[ns.LAYOUT_NAME] = { design = DESIGN, bars = { 2, 3 }, client = "forever" },
+	["Personal Resource Centered"] = {},
+	["Shoulder Cam"] = { bars = { 2, 3 } },
+	-- (The dev copy's old Follow HUD: its bars are the ones the layout it was made on switches on.)
+	["Follow HUD"] = { bars = function()
+		local base = ns.EDIT_MODE_LAYOUTS[ns.chardb and ns.chardb.followHudBase or ""]
 		local bars = base and base.bars
 		return type(bars) == "table" and bars or nil
-	end }
+	end },
+}
+
+-- Whether one of ours can be made on this client.
+local function Makeable(name)
+	local def = name and ns.EDIT_MODE_LAYOUTS[name]
+	return def ~= nil and def.design ~= nil and def.client == ns.CLIENT
+end
+ns.LayoutMakeable = Makeable
+
+-- A profile's layout as it can be had here: one of ours that isn't in Edit
+-- Mode and can't be made is the one that can (retail has none: "", the
+-- player's own). Looked up as it's used, never written to the profile: the
+-- list can be empty for a moment at login.
+local function Available(info, name)
+	if name == "" or not ns.EDIT_MODE_LAYOUTS[name] or Makeable(name) or IndexOf(info, name) then return name end
+	return Makeable(ns.LAYOUT_NAME) and ns.LAYOUT_NAME or ""
+end
 
 -- Whether a layout named as ours is shown is ours: nearly every frame our
 -- design places is where it puts it (the player may have moved a few), and
@@ -660,27 +447,6 @@ function LooksOurs(layout)
 	return rows > 0 and same >= rows * 0.8
 end
 
--- A layout's design rows (def.design, or what its function gives now).
-local function DesignOf(def)
-	if type(def.design) == "function" then return def.design() end
-	return def.design
-end
-
--- A layout from systems lines (as PURE_CINEMA_SYSTEMS): the export string is
--- a format version, the number of systems, then the lines. (The Edit Mode
--- save is version 2; 1 tried too.) Nil if the game reads neither.
-local function ExportFromSystems(systems)
-	local body = #systems .. " " .. table.concat(systems, " ")
-	for _, version in ipairs({ 2, 1 }) do
-		local layout = C_EditMode.ConvertStringToLayoutInfo(version .. " " .. body)
-		if layout then
-			ns.Log("state", ("edit mode layout read from systems (version %d)"):format(version))
-			return layout
-		end
-	end
-	ns.Log("state", "edit mode layout: the game couldn't read the systems")
-end
-
 local function Copy(source)
 	if type(source) ~= "table" then return source end
 	local result = {}
@@ -692,14 +458,11 @@ end
 -- player's own, the one named (ns.ResetLayouts: the one they go back to),
 -- else the one on now, or, on one of ours, the one before a profile
 -- switched to it (chardb.layoutOwn). Never one of ours: Modern then.
--- Second: whether it's a game preset (presetOnly rows apply). building: the
--- one of ours being made, when it may be made on another of ours (the Follow
--- HUD, on whatever layout the player's on: Retail Inspired too), never itself.
-local function OwnBase(name, building)
+-- Second: whether it's a game preset (presetOnly rows apply).
+local function OwnBase(name)
 	local info = C_EditMode.GetLayouts()
 	local function Usable(layoutName)
-		return layoutName and not PadStyled(info, layoutName)
-			and (not ns.EDIT_MODE_LAYOUTS[layoutName] or (building and layoutName ~= building))
+		return layoutName and not PadStyled(info, layoutName) and not ns.EDIT_MODE_LAYOUTS[layoutName]
 	end
 	local want = name or ActiveName(info)
 	if not Usable(want) then want = ns.chardb and ns.chardb.layoutOwn end
@@ -761,8 +524,8 @@ local function ApplyDesign(layout, design, onPreset)
 	end
 end
 
--- /cine debug layout: what the game says about Edit Mode and the personal
--- resource display, for Personal Resource Centered (Forever's designed).
+-- /cine debug layout: what the game says about Edit Mode and where our layout
+-- has the personal resource display.
 function ns.DescribeLayouts()
 	if not (C_EditMode and C_EditMode.GetLayouts) then ns.Print("no Edit Mode here") return end
 	local info = C_EditMode.GetLayouts()
@@ -793,8 +556,8 @@ function ns.DescribeLayouts()
 		ns.Print(("  %s: no PRD system; has %s"):format(label, table.concat(systems, " ")))
 	end
 	Describe("Modern preset", Presets()[1])
-	local _, index = FindLayout("Personal Resource Centered")
-	Describe("Personal Resource Centered", index and info.layouts[index])
+	local _, index = FindLayout(ns.LAYOUT_NAME)
+	Describe(ns.LAYOUT_NAME, index and info.layouts[index])
 	local frame = _G.PersonalResourceDisplayFrame
 	if frame then
 		local ok, point, relativeTo, relativePoint, x, y = pcall(frame.GetPoint, frame, 1)
@@ -827,25 +590,13 @@ function ns.DescribeLayouts()
 end
 
 -- One of ours as a layout to save. base: the player's layout to make it on
--- (OwnBase; nil: the one on now).
+-- (OwnBase; nil: the one on now). Nil for one that can't be made here.
 local function BuildLayout(name, base)
-	local def = ns.EDIT_MODE_LAYOUTS[name]
-	if not def then return nil end
-	local layout
-	if def.export then
-		layout = C_EditMode.ConvertStringToLayoutInfo(def.export)
-	elseif def.systems then
-		layout = ExportFromSystems(def.systems)
-	else
-		local onPreset, baseName
-		-- (def.base: the layout it's made on, when it says, as the Follow HUD's.)
-		layout, onPreset, baseName = OwnBase(base or (def.base and def.base()), def.base and name or nil)
-		if layout then
-			ApplyDesign(layout, DesignOf(def) or {}, onPreset)
-			ns.Log("state", ("edit mode layout %s made on %s"):format(name, tostring(baseName)))
-		end
-	end
+	if not Makeable(name) then return nil end
+	local layout, onPreset, baseName = OwnBase(base)
 	if not layout then return nil end
+	ApplyDesign(layout, ns.EDIT_MODE_LAYOUTS[name].design, onPreset)
+	ns.Log("state", ("edit mode layout %s made on %s"):format(name, tostring(baseName)))
 	layout.layoutName, layout.layoutType = name, AccountType()
 	return layout
 end
@@ -909,14 +660,13 @@ function ns.LayoutBaseTest()
 	end
 	for _, preset in ipairs(presets) do bases[#bases + 1] = { name = preset.layoutName, preset = true } end
 	local ours = {}
-	for name, def in pairs(ns.EDIT_MODE_LAYOUTS) do
-		-- (On-demand ones too: built here, not saved.)
-		if def.design and (not def.client or def.client == ns.CLIENT) then ours[#ours + 1] = name end
+	for name in pairs(ns.EDIT_MODE_LAYOUTS) do
+		if Makeable(name) then ours[#ours + 1] = name end
 	end
 	table.sort(ours)
 	if #ours == 0 then Line("none of ours is made on the player's layout on this client") end
 	for _, name in ipairs(ours) do
-		local design = DesignOf(ns.EDIT_MODE_LAYOUTS[name])
+		local design = ns.EDIT_MODE_LAYOUTS[name].design
 		local listed = {}
 		for _, row in ipairs(design) do listed[tostring(row[1]) .. ":" .. tostring(row[2])] = row end
 		for _, base in ipairs(bases) do
@@ -961,7 +711,7 @@ function ns.LayoutBaseTest()
 				end
 				local partyKey = tostring(UNIT_FRAME) .. ":" .. tostring(PARTY)
 				local had, has = Setting(before[partyKey], RAID_STYLE_PARTY), Setting(after[partyKey], RAID_STYLE_PARTY)
-				-- (on a preset, 1 only where the design turns it on: Retail Inspired, not Personal Resource Centered)
+				-- (on a preset, 1 only where the design turns it on)
 				local want = had
 				if onPreset and listed[partyKey] and listed[partyKey].presetOnly then want = 1 end
 				Verdict(has == want, ("party frames raid-style: theirs %s, ours %s (want %s)"):format(
@@ -1246,8 +996,8 @@ function ns.ApplyProfileLayout()
 	ns.chardb.layoutPending = nil
 	-- (And its ask in the Reload box: one this switch needs asks again below.)
 	if ns.DropReloadReason then ns.DropReloadReason("layout") end
-	local name = ns.db.editModeLayout or ""
 	local info = C_EditMode.GetLayouts()
+	local name = Available(info, ns.db.editModeLayout or "")
 	if name == "" then
 		local own = ns.chardb.layoutOwn
 		ns.chardb.layoutOwn = nil -- (back on it: or, gone, nothing to go back to)
@@ -1344,8 +1094,8 @@ function ns.LayoutWouldChange()
 	end
 	local manager = _G.EditModeManagerFrame
 	if manager and manager:IsShown() or KeptBy() or ns.GamepadUIOn() then return false end
-	local name = ns.db.editModeLayout or ""
 	local info = C_EditMode.GetLayouts()
+	local name = Available(info, ns.db.editModeLayout or "")
 	if name == "" then
 		name = ns.chardb.layoutOwn
 		if not (name and IndexOf(info, name)) and ns.EDIT_MODE_LAYOUTS[ActiveName(info) or ""] then
@@ -1356,7 +1106,7 @@ function ns.LayoutWouldChange()
 	end
 	if not name then return false end
 	local index = IndexOf(info, name)
-	if not index then return ns.EDIT_MODE_LAYOUTS[name] ~= nil end
+	if not index then return Makeable(name) end
 	return info.activeLayout ~= index
 end
 
@@ -1407,8 +1157,8 @@ local function AdoptLayout()
 		if ns.RefreshOptions then ns.RefreshOptions() end
 		return
 	end
-	local want = ns.db.editModeLayout or ""
 	local info = C_EditMode.GetLayouts()
+	local want = Available(info, ns.db.editModeLayout or "")
 	local active = ActiveName(info)
 	if not active then return end
 	if want == "" then

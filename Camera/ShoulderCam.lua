@@ -4570,7 +4570,8 @@ end
 local followRest = { steady = false, moved = false, nextLook = 0, placing = false,
 	hooked = setmetatable({}, { __mode = "k" }), REST_LOOK = 0.25, marks = 0,
 	dirty = setmetatable({}, { __mode = "k" }), rewalk = true, unhooked = setmetatable({}, { __mode = "k" }),
-	unhookedChain = false }
+	unhookedChain = false,
+	free = 0 } -- (the slide of the frames on your body, never stopped: drive.side)
 function followRest.MarkMoved(frame)
 	followRest.marks = followRest.marks + 1
 	if not followRest.placing then
@@ -4789,6 +4790,140 @@ function drive.tilt.Carries(frame)
 	return Hangs(frame) ~= "plate"
 end
 
+-- The slide's stop beside your player frame (2026-12-13, the user: the Follow
+-- HUD's on any layout now, and the player frame can't slide with it: the game
+-- locks it in fights). The HUD's frames (HUD, by group) slide together, no
+-- further than where the first of them would touch it, GAP units short; the
+-- rest (Range Vision's mark, the alerts round you, combat text) are on your
+-- body, not in its way: they slide all the way (followRest.free).
+-- Your player frame: the game's, by its art (its box is 16 units wider than
+-- what's drawn each side, and the swing timers fit in between, run q9859), and
+-- another addon's standing in for it (ns.rowStandIns.player). Each counts
+-- while it shows, or is only faded and comes up in fights: the stop's then
+-- there before the fight.
+-- Cost: only in a full look with the camera over your shoulder (4 a second
+-- standing still): one rect read for each followed frame and one or two for
+-- yours, no garbage.
+drive.side = { GAP = 4, boxes = {}, n = 0,
+	HUD = { shoulderCamFollowCast = true, shoulderCamFollowPRD = true, shoulderCamFollowSwing = true,
+		shoulderCamFollowEssential = true, shoulderCamFollowUtility = true, shoulderCamFollowBuffIcons = true,
+		shoulderCamFollowBuffBars = true },
+	ART = { "FrameTexture", "AlternatePowerFrameTexture", "VehicleFrameTexture" } }
+ns.ShoulderSide = drive.side -- (Tools/offline/shoulderfollowmatrix.lua)
+-- A frame's left, bottom, right and top in UIParent's units, or nil. (on: the
+-- frame whose scale it has, a texture's own frame.)
+function drive.side.Rect(region, on)
+	local Plain = drive.tilt.Plain
+	local ok, left, bottom, width, height = pcall(region.GetRect, region)
+	if not ok then return nil end
+	left, bottom, width, height = Plain(left), Plain(bottom), Plain(width), Plain(height)
+	local okScale, scale = pcall(on.GetEffectiveScale, on)
+	scale = okScale and Plain(scale)
+	if not (left and bottom and width and height and scale) then return nil end
+	scale = scale / UIParent:GetEffectiveScale()
+	return left * scale, bottom * scale, (left + width) * scale, (bottom + height) * scale
+end
+-- One more place not to touch (boxes: four numbers each, n of them, reused).
+function drive.side.Add(left, bottom, right, top)
+	if not left or right - left < 1 then return false end
+	local side = drive.side
+	local at, boxes = side.n * 4, side.boxes
+	boxes[at + 1], boxes[at + 2], boxes[at + 3], boxes[at + 4] = left, bottom, right, top
+	side.n = side.n + 1
+	return true
+end
+function drive.side.Counts(frame)
+	if type(frame) ~= "table" or not frame.GetRect or not ns.Flag(frame:IsVisible()) then return false end
+	if ns.IsCombatShowOn("player") then return true end
+	local ok, alpha = pcall(frame.GetEffectiveAlpha, frame)
+	alpha = ok and drive.tilt.Plain(alpha)
+	return not alpha and not drive.side.HiddenByUs(frame) or alpha and alpha > 0.05 or false
+end
+-- A frame whose alpha the game won't say (one that has faded by your secret
+-- health: nil from then on, run q0e47): our own fade's. Its place in
+-- ns.managed kept, so the list is walked only when that has changed.
+function drive.side.HiddenByUs(frame)
+	local managed, side = ns.managed, drive.side
+	local entry = managed and side.managedAt and managed[side.managedAt]
+	if not entry or entry.frame ~= frame then
+		entry = nil
+		for i = 1, managed and #managed or 0 do
+			if managed[i].frame == frame then entry, side.managedAt = managed[i], i break end
+		end
+	end
+	return entry ~= nil and entry.alpha == 0 and not entry.manaSecret
+end
+-- Your player frame's places now (into boxes).
+function drive.side.Find()
+	local side, frame = drive.side, _G.PlayerFrame
+	side.n = 0
+	if side.Counts(frame) then
+		local art, drawn = frame.PlayerFrameContainer, false
+		if type(art) == "table" then
+			for _, name in ipairs(side.ART) do
+				local texture = art[name]
+				if type(texture) == "table" and texture.GetRect and ns.Flag(texture:IsVisible()) then
+					drawn = side.Add(side.Rect(texture, art)) or drawn
+				end
+			end
+		end
+		if not drawn then side.Add(side.Rect(frame, frame)) end
+	end
+	local standIns = ns.rowStandIns and ns.rowStandIns.player
+	if standIns then
+		for _, name in ipairs(standIns) do
+			local own = _G[name]
+			if side.Counts(own) then side.Add(side.Rect(own, own)) end
+		end
+	end
+	return side.n
+end
+-- slide, or less of it. across(key): what the frame's Left/right adds, as it
+-- is now. A frame's own place is where it is less what's on it (its own shift
+-- and the ones it rides on); only one clear of yours there can be stopped by
+-- it: one over it to start with (a layout of the player's) slides as it is.
+-- Frames shown first; with none shown, the hidden ones' places, as Lowest.
+function drive.side.Stop(slide, across, share)
+	local side = drive.side
+	if slide == 0 or side.Find() == 0 then return slide end
+	local db, boxes, gap = ns.db, side.boxes, side.GAP
+	for shown = 1, 2 do
+		local any, most = false, slide
+		for name, key in pairs(FOLLOWS) do
+			local frame = side.HUD[key] and _G[name]
+			local entry = frame and followed[frame]
+			if entry and Hangs(frame) ~= "plate" and (shown == 2 or ns.Flag(frame:IsVisible())) then
+				local left, bottom, right, top = side.Rect(frame, frame)
+				if left and right - left >= 1 then
+					any = true
+					local on, at = 0, frame
+					for _ = 1, 8 do
+						-- (Moved by the game since its last look: it's on its own place now.)
+						local its = not followRest.dirty[at] and followed[at]
+						on = on + (its and its.shift or 0)
+						at = Hangs(at)
+						if not at or at == "plate" then break end
+					end
+					left, right = left - on, right - on
+					local own = ((db[ACROSS_KEY[key]] or 0) + (db.shoulderCamFramesAcross or 0)) * across * share
+					for i = 0, side.n - 1 do
+						local yoursLeft, yoursRight = boxes[i * 4 + 1], boxes[i * 4 + 3]
+						if bottom < boxes[i * 4 + 4] and top > boxes[i * 4 + 2] then
+							if slide < 0 and left >= yoursRight then
+								most = math.max(most, math.min(0, yoursRight + gap - left - own))
+							elseif slide > 0 and right <= yoursLeft then
+								most = math.min(most, math.max(0, yoursLeft - gap - right - own))
+							end
+						end
+					end
+				end
+			end
+		end
+		if any then return most end
+	end
+	return slide
+end
+
 -- (shift across, lift up, in UI units. False: not moved, a protected frame in a fight.)
 local function Place(frame, entry, shift, lift)
 	if ns.Flag(frame:IsProtected()) and InCombatLockdown() then return false end
@@ -4835,7 +4970,7 @@ local function PutBack(keep)
 			followed[frame] = nil
 		end
 	end
-	if not keep then followShift, followLift.share, followLift.tilt = 0, 0, 0 end
+	if not keep then followShift, followRest.free, followLift.share, followLift.tilt = 0, 0, 0, 0 end
 end
 
 -- How wide the view is: the tangent of half the field of view across the
@@ -4934,9 +5069,7 @@ local FollowStep = ns.Profiled("Shoulder Cam follower", function(_, elapsed)
 	if ns.perfOld and ns.perfOld.shoulder then followRest.rewalk = true end -- (what hangs on what afresh, as before 47020a0)
 	followRest.moved = false
 	local placed = false
-	local target = TargetShift()
-	followShift = followShift + (target - followShift) * math.min(1, elapsed * FOLLOW_EASE)
-	if math.abs(target - followShift) < 0.25 then followShift = target end
+	local target = TargetShift() -- (all the way; the HUD's, below: up to your player frame)
 	-- (Height: in while over your shoulder, at the slide's pace. Crossing to
 	-- the other shoulder the offset's 0 at the middle: still over it then.)
 	local db = ns.db
@@ -4978,6 +5111,15 @@ local FollowStep = ns.Profiled("Shoulder Cam follower", function(_, elapsed)
 	end
 	-- (No longer picked: back on its place.)
 	PutBack(FOLLOWS)
+	-- (The HUD's slide, stopped by your player frame, and the free one's. The
+	-- same target: one ease for both, they're the same number.)
+	local stopped = drive.side.Stop(target, mirror, followLift.share)
+	local ease = math.min(1, elapsed * FOLLOW_EASE)
+	local free = followRest.free + (target - followRest.free) * ease
+	if math.abs(target - free) < 0.25 then free = target end
+	followRest.free = free
+	followShift = followShift + (stopped - followShift) * ease
+	if math.abs(stopped - followShift) < 0.25 then followShift = stopped end
 	for name, key in pairs(FOLLOWS) do
 		local frame = _G[name]
 		if type(frame) == "table" and frame.GetPoint then
@@ -5016,7 +5158,8 @@ local FollowStep = ns.Profiled("Shoulder Cam follower", function(_, elapsed)
 				up = up - (db[HEIGHT_KEY[carrierKey]] or 0)
 				across = across - (db[ACROSS_KEY[carrierKey]] or 0)
 			end
-			local shift = (mover and followShift + masterAcross or 0) + across * mirror * followLift.share
+			local slide = drive.side.HUD[key] and followShift or free
+			local shift = (mover and slide + masterAcross or 0) + across * mirror * followLift.share
 			local lift = ((mover and master or 0) + up) * followLift.share
 			-- (Kept while home: forgotten, it was read afresh into a new entry
 			-- every frame, a swing timer riding on another, 2026-11-30. PutBack
@@ -5033,7 +5176,7 @@ local FollowStep = ns.Profiled("Shoulder Cam follower", function(_, elapsed)
 	end
 	-- (Steady: every frame at its place, nothing easing, the target where it
 	-- was last look. Rest till REST_LOOK, or till something changes.)
-	followRest.steady = not placed and target == followShift and followLift.share == over
+	followRest.steady = not placed and target == free and stopped == followShift and followLift.share == over
 		and followLift.tilt == tiltTo and followRest.target ~= nil and math.abs(target - followRest.target) < 0.01
 	followRest.target = target
 	if followRest.steady then
@@ -5045,7 +5188,7 @@ local FollowStep = ns.Profiled("Shoulder Cam follower", function(_, elapsed)
 	-- so stopped behind you it stayed stopped once back over your shoulder. The
 	-- PRD's line-up kept it awake till 2026-12-11; resting costs a look in 0.25 s.)
 	local wanted = db and ShoulderOn() and db.shoulderCamFrames
-	if not wanted and target == 0 and followShift == 0 and followLift.share == 0 then
+	if not wanted and target == 0 and followShift == 0 and free == 0 and followLift.share == 0 then
 		PutBack()
 		if not next(followed) then
 			drive.follow = false
@@ -5070,7 +5213,7 @@ function ns.ShoulderFollowDebug()
 			tostring(CenterX(frame) and ("%.1f"):format(CenterX(frame))))
 	end
 	table.sort(lines)
-	return lines, followShift, followLift.mirror
+	return lines, followShift, followLift.mirror, followRest.free
 end
 -- (Frames moved by Frames follow you now: the hover probe's boxes can't be
 -- trusted while they are, Frames.lua's ns.HoverProbe. Resting at their
@@ -5362,7 +5505,7 @@ do
 		if not (db and db.shoulderCamFrames and db.shoulderCamFollowCombatText) or EditModeOpen() then return 0, 0 end
 		local lift = ((db.shoulderCamFramesHeight or 0) + (db.shoulderCamFollowCombatTextHeight or 0)) * followLift.share
 		local across = (db.shoulderCamFramesAcross or 0) + (db.shoulderCamFollowCombatTextAcross or 0)
-		return followShift + across * followLift.mirror * followLift.share, lift
+		return followRest.free + across * followLift.mirror * followLift.share, lift
 	end
 	local function Secret(v) return issecretvalue and issecretvalue(v) end
 	local function AnchorName(to)
@@ -6291,12 +6434,41 @@ function ns.CreateShoulderCamPanel(kit)
 	top:SetSize(1, 1)
 	top:SetPoint("TOPLEFT", frames, "TOPLEFT", 0, 1)
 	local fstack = kit.Stack(top, "check", true)
-	-- (Dev only for now: setting the Follow HUD up on the profile, FollowHud.lua.)
-	if ns.BuildFollowHudSetup then ns.BuildFollowHudSetup(frames, fstack, kit) end
-	local followCheck = fstack:Add(kit.Check(frames, "shoulderCamFrames", L["Frames follow you"],
-		L["The ticked frames slide over to where you are on the screen."], SaveThen("shoulderCamFrames", UpdateFollow)), "check")
-	kit.GreyUnless(followCheck, IfOn)
 	local function IfFollow() return ns.PageSetting("shoulderCam") and ns.GetDB().shoulderCamFrames end
+	-- The switch, and which of your health and power comes up in fights with
+	-- it (FollowHud.lua: what it changes goes back as it's turned off). Both
+	-- write there, the tab's right-click too (it clicks the box).
+	local followCheck = fstack:Add(kit.Check(frames, "shoulderCamFrames", L["Frames follow you"],
+		L["The ticked frames slide over to where you are on the screen."],
+		function(value) ns.SetFollowHud(value) end), "check")
+	kit.GreyUnless(followCheck, IfOn)
+	local healthRow = CreateFrame("Frame", nil, frames)
+	healthRow:SetSize(1, 26)
+	fstack:Add(healthRow, "label")
+	local healthLabel = kit.Label(healthRow, "GameFontHighlight", L["Your health and power"])
+	healthLabel:SetPoint("LEFT", healthRow, "LEFT", 42, 0) -- (level with Frames follow the turn's words)
+	local health = kit.Dropdown(healthRow, {
+		noSettingId = true, -- (what the pick writes are other pages' settings)
+		get = function() return ns.FollowHudPicked() end,
+		set = function(value) ns.SetFollowHud(true, value) end,
+	}, {
+		{ value = "player", text = L["Player frame"],
+			tip = L["Your player frame comes up in fights. It stays where it is: the game locks it there."] },
+		{ value = "prd", text = L["Personal Resource Display"],
+			tip = L["Comes up in fights in place of your player frame, and slides with you. Turns the game's on if it's off (after the fight, if you're in one)."] },
+	}, 220)
+	if health then
+		health:SetPoint("LEFT", healthRow, "LEFT", 264, 0) -- (under Up/down's sliders)
+		kit.Tooltip(health, L["Which one comes up in fights while your frames follow you. Turning it off puts your settings back."])
+		kit.GreyUnless(health, IfFollow)
+	end
+	healthRow.Refresh = function()
+		healthRow:SetShown(health ~= nil) -- (a client without the game's dropdowns)
+		healthLabel:SetFontObject(IfFollow() and "GameFontHighlight" or "GameFontDisable")
+	end
+	kit.AddControl(healthRow)
+	ns.shoulderCamPage.followCheck, ns.shoulderCamPage.followHealth = followCheck, health -- (Dev/FollowHudTest.lua)
+	if kit.OnReset then kit.OnReset(content, function() if ns.FollowHudSettle() then ns.SettingsChanged(true) end end) end
 	-- (Under it, indented: it adds to it, with Turn to enemy on the Turning tab. Beside it till
 	-- 2026-11-15, it read as a choice between the two: user.)
 	local turnFollow = kit.Check(frames, "shoulderCamTargetFollow", L["Frames follow the turn"],

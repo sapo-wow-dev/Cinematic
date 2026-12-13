@@ -57,3 +57,5 @@ NEW ON groupRevealYouStart | as groupRevealYouJoin above: split from it before i
 NEW ON groupRevealJoins | as groupRevealYouJoin above
 NEW ON groupRevealLeaves | as groupRevealYouJoin above
 NEW ON handleGroupReveal | as groupRevealYouJoin above: its page's switch
+UPDATE followHudKeepV1 | the Follow HUD (the Shoulder Cam's Frames follow you) is off to start with: whoever has the Shoulder Cam on keeps their frames sliding, live settings, saved profiles, reset points, backups and older shared codes; saved copies of Cinema and Shoulder Cam also get the old picks those two had written in, so they come back as they were (the user OKd the plan, 2026-12-13)
+CHANGED shoulderCamFrames: true -> false | only where the Shoulder Cam is off, so nothing moved: the new default, meant for them too (the user OKd it, 2026-12-13)

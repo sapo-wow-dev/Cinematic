@@ -1706,13 +1706,13 @@ function ns.CustomizePanel(parent, width, onChange, skinned)
 		end
 	end
 
-	-- The Edit Mode layout of Cinematic's a choice switches to (its layout
-	-- module's), nil for none.
+	-- The Edit Mode layout Cinematic makes for a choice (its layout module's),
+	-- nil for none, or for an old one no longer made.
 	local function MadeLayout(choice)
 		for _, key in ipairs(choice.modules or {}) do
 			if type(key) == "table" then key = key[ns.CLIENT] end
 			local module = key and ns.GetModule(key)
-			if module and ns.EDIT_MODE_LAYOUTS[module.editMode or ""] then return module.editMode end
+			if module and ns.LayoutMakeable(module.editMode) then return module.editMode end
 		end
 	end
 
@@ -2391,9 +2391,7 @@ do
 		return choice ~= nil and (not choice.client or choice.client == ns.CLIENT)
 	end
 
-	-- (The Shoulder Cam alone on retail: your own layout with the personal
-	-- resource display, its ownprd choice. Below.)
-	local HasOwnPrd
+	local HasOwnPrd -- (retail, by its ownprd choice, below)
 	local OldSelfTextOff -- (with ApplyLayout, below)
 	-- The Cinematic layout row: where there's an Edit Mode layout of ours
 	-- (Forever) or retail's own (the user 2026-12-09: the row on retail too,
@@ -2446,35 +2444,26 @@ do
 			.. tostring(S.cams and S.shoulder and Agreed())
 	end
 
-	-- The Edit Mode layout for Layout and the Shoulder Cam together (Forever):
-	-- Cinematic = Retail Inspired, with the Shoulder Cam its layout; off =
-	-- your own, Shoulder Cam or not: no personal resource display, your
-	-- portrait (the user 2026-12-09: "with no cinematic layout we should not
-	-- turn on PRD"). (Its own switch, not Auto-hide UI's: no card switch over
-	-- both since 2026-12-07.)
-	-- (Retail, no layout of ours: Cinematic with the Shoulder Cam is retail's
-	-- Shoulder Cam profile's: your own layout, the personal resource display
-	-- on and up in fights (its ownprd choice, retail's). Off: your own.)
-	-- (The personal resource display only for a player who has it on already,
-	-- both clients (the user 2026-12-13: "a lot of people are getting confused
-	-- by the shoulder cam layout if they don't use PRD"): ns.OwnPrdOn, asked as
-	-- a switch flips. Without it the pair is the Cinematic layout alone's,
-	-- Retail Inspired and your portrait, Frames follow you and Text on You on.)
+	-- The Edit Mode layout (Forever): Cinematic, or your own; retail, with no
+	-- layout of ours, yours either way. The Shoulder Cam switch is the camera
+	-- alone since 2026-12-13 (the user): with it or without, the Cinematic
+	-- layout gives the same frames, your portrait up in fights. The personal
+	-- resource display and the frames that slide with you are the Shoulder Cam
+	-- page's Follow HUD tab's (FollowHud.lua), never touched here.
 	function HasOwnPrd()
 		local choice = ns.GetChoice and ns.GetChoice("layout", "ownprd")
 		return choice ~= nil and choice.client == ns.CLIENT
 	end
-	-- (The Shoulder Cam's layouts bring the personal resource display up in
-	-- fights; in place of your portrait is the UI Auto Fade choice's, which the
-	-- Shoulder Cam profile picks and this window doesn't, so fights showed
-	-- both: the user's shot 2026-12-09. With it: your portrait down in fights
-	-- and with an enemy targeted, not kept up while you recover. Leaving it:
-	-- your portrait back as the defaults have it.)
-	local function PortraitInFights(on)
-		if not on then
-			ns.ApplyModulesLive({ "follow-no-portrait" }, OWN)
-			return
-		end
+	-- What both switches on gave till then: the Shoulder Cam layout (Forever), or
+	-- your own with the personal resource display in your portrait's place. Read
+	-- beneath the Follow HUD's pick (ns.PadValuesBegin has it off).
+	local function OldPair(wasCine, wasShoulder)
+		local db = ns.db
+		if HasLayout() then return db.editModeLayout == SHOULDER_LAYOUT end
+		return wasCine and wasShoulder and db.prdOn == true and (db.editModeLayout or "") == ""
+	end
+	-- Leaving it: your portrait back in fights, as the defaults have it.
+	local function PortraitBack()
 		for _, key in ipairs({ "combatShow", "enemyShow" }) do
 			if type(ns.db[key]) == "table" then ns.db[key].player = nil end -- (nil: the row's default)
 		end
@@ -2487,26 +2476,20 @@ do
 	end
 	-- Cinema's frames with the switch (the user 2026-12-09: "make cinematic layout have a lot of these cinema
 	-- profile settings, like buffs"): UI Auto Fade's Almost always, Cinema's (its buffs, frames, minimap,
-	-- target frame, nameplates and tooltips), or with the Shoulder Cam its twin, the Shoulder Cam profile's.
-	-- Switched on: written. The Shoulder Cam switched with it on: the twin, while it's still as picked.
-	-- Switched off: Between fights (the default), only while it's still as picked (your own changes stay).
+	-- target frame, nameplates and tooltips).
+	-- Switched on: written. Switched off: Between fights (the default), only while it's still as picked
+	-- (your own changes stay).
 	-- now: FramesCine() before this click's writes (the portrait's rows are in the frames slot too).
 	-- Cost: once per flip, one choice's writes (a few hundred) and the refresh ApplyPart runs.
-	-- prd: the personal resource display's twin (ApplyLayout's).
-	local function ApplyFrames(cine, prd, wasCine, now)
+	local function ApplyFrames(cine, wasCine, now)
 		if cine then
-			-- (Cinema's own or the switch's twin, whichever's on: kept.)
-			if (now == nil and wasCine) or (now ~= nil and (FRAMES_PRD[now] == true) == (prd and true or false)) then return end
-			-- (The twin in its own family: Cinema's own (pure, prd) keep Ultra
-			-- responsive nameplates' rows, checkup 2026-12-09; the switch's otherwise.)
-			if now == "pure" or now == "prd" then
-				ns.ApplyPart("frames", prd and "prd" or "pure", OWN)
-			else
-				ns.ApplyPart("frames", prd and "cinelayoutprd" or "cinelayout", OWN)
-			end
+			-- (Cinema's own or the switch's, whichever's on: kept; so are your own changes to them.)
+			if (now == nil and wasCine) or (now ~= nil and not FRAMES_PRD[now]) then return end
+			-- (From the personal resource display's twins, in their own family: Cinema's own (pure,
+			-- prd) keep Ultra responsive nameplates' rows, checkup 2026-12-09; the switch's otherwise.)
+			ns.ApplyPart("frames", now == "prd" and "pure" or "cinelayout", OWN)
 		elseif wasCine and now then
-			-- (Between fights keeps your portrait up, Shoulder Cam or not: no
-			-- display without the layout.)
+			-- (Between fights keeps your portrait up, Shoulder Cam or not.)
 			ns.ApplyPart("frames", "standard", OWN)
 		end
 	end
@@ -2550,7 +2533,6 @@ do
 		end
 	end
 	local function ApplyLayout()
-		local rows = HasLayout()
 		if not LayoutRow() then return end
 		local cine = S.layout == "cine"
 		local shoulder = S.shoulder and ns.db.shoulderCam == true and Agreed()
@@ -2563,31 +2545,19 @@ do
 		-- portrait up Shoulder Cam or not, the user 2026-12-10. The gamepad's copy kept, synced back at
 		-- the end: Profiles.lua ns.PadValuesSync.)
 		local padBefore = ns.PadValuesBegin and ns.PadValuesBegin() -- (the ApplyPart calls below nest in it)
-		local now = FramesCine()
-		-- (An Edit Mode layout of ours only where there's one: retail's is yours.
-		-- The personal resource display only with Cinematic and the Shoulder Cam,
-		-- and only yours: asked before the writes below, which can turn it on.
-		-- wasPrd: the pair as it was had it (prdOn, its layout's or ownprd's).)
-		local layoutCine = rows and cine
-		local prd = cine and shoulder and ns.OwnPrdOn()
-		local wasPrd = wasCine and wasShoulder and ns.db.prdOn == true
-		local part = layoutCine and (prd and "shoulder" or "retail") or (prd and "ownprd" or "own")
-		ns.ApplyPart("layout", part, OWN)
-		if prd then
-			PortraitInFights(false)
-		elseif wasPrd then
-			PortraitInFights(true)
+		-- (The Shoulder Cam alone flipped: only an old Text on You below, unless
+		-- you're on the old pair: either switch takes you off it.)
+		local old = OldPair(wasCine, wasShoulder)
+		if old or cine ~= wasCine then
+			local now = FramesCine()
+			-- (An Edit Mode layout of ours only where there's one: retail's is yours.)
+			ns.ApplyPart("layout", HasLayout() and cine and "retail" or "own", OWN)
+			if old then PortraitBack() end
+			-- (After the portrait's writes: Cinema's own player rows win while it's on.)
+			ApplyFrames(cine, wasCine, now)
+			PadBarsWith(cine, wasCine)
 		end
-		-- (After the portrait's writes: Cinema's own player rows win while it's on.)
-		ApplyFrames(cine, prd, wasCine, now)
-		-- (Frames follow you, the Shoulder Cam's frames sliding with you, only
-		-- with the Cinematic layout: the user 2026-12-09, "we should also only
-		-- use the shoulder cam anchor feature when cinematic layout is on".
-		-- Last, so no part written above puts it back. Once per flip.)
-		ns.db.shoulderCamFrames = cine
-		PadBarsWith(cine, wasCine)
 		if ns.PadValuesEnd then ns.PadValuesEnd(padBefore) end
-		if ns.ShoulderUpdateFollow then ns.ShoulderUpdateFollow() end
 		if not (cine and shoulder) then OldSelfTextOff() end
 		Commit()
 	end
@@ -3611,11 +3581,6 @@ do
 					local row = Row(card, def, indent)
 					function row.Tip()
 						local words = L[def.tip] .. ((def.ask and not Agreed()) and (" " .. L[def.ask]) or "")
-						-- (What the pair does with the display: yours only, ApplyLayout.)
-						if def.key == "shoulder" and LayoutRow() and GetCVar("nameplateShowSelf") ~= nil then
-							words = words .. " " .. L["With the Cinematic layout, your UI is built around the Personal "
-								.. "Resource Display if you already have it on."]
-						end
 						if def.key == "layout" and PadLayoutLine() then
 							words = words .. " " .. L["In the gamepad UI the Edit Mode layout is the one picked on the "
 								.. "Gamepad Frames page; this layout comes back with mouse and keyboard."]

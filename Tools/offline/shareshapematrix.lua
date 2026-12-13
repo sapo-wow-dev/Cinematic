@@ -7,7 +7,8 @@
 -- list holds: the Follow HUD's (its picks and undo list, entry by entry), the
 -- Mouseover groups', and a plain list (a Show in list). Each cell: whether the
 -- list came in with the profile, and for the Follow HUD, what its Undo then
--- does (the Mouseover groups switch put back, the account's Enable switch).
+-- (the Follow HUD turned off; it's on in each, shoulderCamFrames: a list with it
+-- off goes back at once, followhud.lua) does (the Mouseover groups switch put back, the account's Enable switch).
 -- The rule: a list of our own shape comes in; one that isn't (anything the
 -- code would misread or that writes past the profile) is left out, whole,
 -- and Undo never writes an account setting.
@@ -89,14 +90,15 @@ Matrix.Run({
 		local name
 		if c.via == "string" then
 			local text = ns.PackShared("CINE", 1, { format = 1, version = "v2.1.25", name = "Shape" .. n,
-				settings = { [key] = Copy(value), mouseover = true } })
+				settings = { [key] = Copy(value), mouseover = true, shoulderCamFrames = true } })
 			local read, why = ns.ReadSharedProfile(text)
 			if not read then return "not read: " .. tostring(why) end
 			name = "Shape" .. n
 			if not ns.AddSharedProfile(name, read.settings) then return "not added" end
 		else
 			db.profileBackups = db.profileBackups or {}
-			db.profileBackups["Shape" .. n] = { { time = 1763000000, settings = { [key] = Copy(value), mouseover = true } } }
+			db.profileBackups["Shape" .. n] = { { time = 1763000000, settings = { [key] = Copy(value), mouseover = true,
+				shoulderCamFrames = true } } }
 			name = ns.RestoreBackup("Shape" .. n, 1)
 			if not name then return "not restored" end
 		end
@@ -106,7 +108,9 @@ Matrix.Run({
 		if key == "followHud" and came then
 			-- (Undo: puts back what the Follow HUD set, entry by entry.)
 			db.mouseover, db.enabled = true, true
-			local ok, done = pcall(ns.FollowHudUndo)
+			local undo = db.followHud.undo
+			local ok = pcall(ns.SetFollowHud, false)
+			local done = undo and db.followHud == nil
 			if not ok then
 				out = out .. " undo=error"
 			else

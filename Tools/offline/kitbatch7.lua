@@ -23,7 +23,7 @@ local function Has(log, pattern)
 	end
 end
 
-local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
+local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
 local now = 100
 local timers, tickers = {}, {}
 GetTime = function() return now end
@@ -57,14 +57,10 @@ Cinematic_ToggleCineMode = function() cine = not cine end
 ns.PadTestBox = function() end
 ns.PadTestBoxHide = function() end
 Screenshot = function() end
--- (The Follow HUD's Edit Mode side, as a stand-in: no layouts to read.)
+-- (Edit Mode as a stand-in: no layouts to read.)
 C_EditMode = C_EditMode or {}
 C_EditMode.GetLayouts = function() return { layouts = {} } end
 ns.ActiveLayoutName = function() return "Mine" end
-ns.FollowHudPicks = function() return nil end
-ns.FollowHudDefaultPicks = function() return { root = "prd" } end
-ns.FollowHudSetUp = function() return true end
-ns.FollowHudUndo = function() return true end
 
 local TESTS = {
 	{ cmd = "rulewords", key = "ruleWords", old = "RuleWordsTest" },
@@ -133,6 +129,35 @@ if preview then
 	preview:Hide()
 else
 	Check("pagestate: a Style preview on the stand-in", false)
+end
+
+-- followtest started in a fight (run q1ffb quit at once): it waits, then goes on by
+-- itself; the tab ticked as a click ticks it (the stand-in's Click did nothing), each
+-- pick put on and taken off. (slide and fight need the game's camera.)
+do
+	local inFight, lockdown = true, InCombatLockdown
+	InCombatLockdown = function() return inFight end
+	local wasClick = wow.Methods.Click
+	wow.Methods.Click = function(self, button)
+		if self.settingKey then self:SetChecked(not self:GetChecked()) end
+		local fn = self:GetScript("OnClick")
+		if fn then fn(self, button or "LeftButton") end
+	end
+	local layouts = C_EditMode.GetLayouts
+	C_EditMode.GetLayouts = function() return { layouts = {}, activeLayout = 1 } end
+	ns.noRealLayout = true
+	Run("followtest page off")
+	Advance(5)
+	Check("followtest in a fight: waits, nothing judged", Running() and Has(Log("followTest"), "verdict") == nil,
+		Has(Log("followTest"), "verdict"))
+	inFight = false
+	Advance(40)
+	done = Has(Log("followTest"), "DONE: ")
+	Check("followtest page, off: DONE, all PASS", done and done:find(" 0 fail, 0 skip", 1, true) ~= nil
+		and Has(Log("followTest"), "verdict PASS off: prd, then off: every setting back") ~= nil,
+		Has(Log("followTest"), "verdict FAIL") or Has(Log("followTest"), "SKIP") or done)
+	if Running() then Run("followtest") Advance(1) end
+	InCombatLockdown, wow.Methods.Click, C_EditMode.GetLayouts = lockdown, wasClick, layouts
 end
 
 Run("reloadpaths 9")

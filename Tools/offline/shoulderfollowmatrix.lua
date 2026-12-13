@@ -398,3 +398,159 @@ Matrix.Run({
 		{ "side=left cast=on PRD all=20", "cast -300 up 30, PRD -210" },
 	},
 })
+
+-- The slide's stop beside your player frame (2026-12-13, the user: the Follow HUD's
+-- on any layout now, and the player frame can't slide with it; drive.side). The swing
+-- timer is 120 wide in the middle, its off hand under it, the essential row 300 wide
+-- higher up; the alerts round you are on your body. The camera slides all 180. Your
+-- player frame (mine), its drawn edge 100 from the swing timer unless it says so:
+--   shown, faded (it comes up in fights), addon (another addon's in its place): the
+--     whole HUD stops with the swing timer 4 short of it;
+--   down (faded, and fights don't bring it up), none, low (under them), far (clear of
+--     the whole slide), box (only its empty box is in the way, not its art), over
+--     (over the swing timer to start with, the player's own layout): all the way.
+-- own: the swing timer's own Left/right, mirrored: it counts, the rest slide the same.
+-- Each cell: the swing timer's edge nearest yours, how far the row and the alerts slid,
+-- and the garbage the settled looks made.
+local function Sized(name, x, y, width, height)
+	local f = Fake(name)
+	f.y, f.width, f.height = y, width, height
+	function f.IsVisible(self) return self.shown end
+	function f.GetEffectiveAlpha(self) return self.alpha or 1 end
+	function f.GetRect(self) return self:GetCenter() - self.width / 2, self.y - self.height / 2, self.width, self.height end
+	f:SetPoint("CENTER", UIParent, "CENTER", x, y - 540)
+	return f
+end
+local function SideScene(c)
+	local db = ns.db
+	local sign = c.side == "left" and -1 or 1
+	db.shoulderCam, db.shoulderCamFrames, db.shoulderCamFramesHeight = true, true, 0
+	for _, key in ipairs({ "Cast", "PRD", "Essential", "Swing", "SpellAlerts" }) do db["shoulderCamFollow" .. key] = true end
+	db.shoulderCamSide, db.shoulderCamFollowSwingAcross = c.side, c.own
+	cvars.test_cameraOverShoulder = c.side == "left" and "-1.5" or "1.5"
+	_G.PlayerCastingBarFrame, _G.PersonalResourceDisplayFrame = false, false
+	local main, off = Sized("SwingTimerMainHandFrame", 0, 300, 120, 12), Sized("SwingTimerOffHandFrame", 0, 284, 120, 12)
+	off:ClearAllPoints()
+	off:SetPoint("TOP", main, "BOTTOM", 0, -4)
+	local row, alerts = Sized("EssentialCooldownViewer", 0, 400, 300, 40), Sized("SpellActivationOverlayFrame", 0, 500, 200, 200)
+	-- (Yours: its box 16 wider than its art each side, as the game's.)
+	-- (box: the whole slide ends between the two, the swing timer's own Left/right with it.)
+	local edge = c.mine == "far" and 300 or c.mine == "over" and 20 or c.mine == "box" and 245 - c.own or 160
+	local x, y = -sign * (edge + 100), c.mine == "low" and 100 or 300
+	local mine = c.mine ~= "none" and Sized(c.mine == "addon" and "SomeAddonPlayer" or "PlayerFrame", x, y, 232, 100) or nil
+	if c.mine ~= "addon" then
+		_G.SomeAddonPlayer = false
+		if mine then
+			mine.PlayerFrameContainer = Sized("FakeArtHolder", x, y, 232, 100)
+			mine.PlayerFrameContainer.FrameTexture = Sized("FakeArt", x, y, 200, 70)
+		else
+			_G.PlayerFrame = false
+		end
+	else
+		mine.width = 200
+		_G.PlayerFrame = false
+	end
+	if c.mine == "faded" or c.mine == "down" then mine.alpha = 0 end
+	db.combatShow.player = not (c.mine == "down" or c.mine == "unsaid" or c.mine == "unsaid up")
+	-- (unsaid: it has faded by your secret health, so the game gives no effective alpha
+	-- (nil, run q0e47): our own fade's says whether it's hidden or up.)
+	ns.managed = {}
+	if c.mine == "unsaid" or c.mine == "unsaid up" then
+		mine.GetEffectiveAlpha = function() return nil end
+		ns.managed = { { frame = main, alpha = 1 }, { frame = mine, alpha = c.mine == "unsaid" and 0 or 1 } }
+	end
+	return main, off, row, alerts, sign
+end
+local standIns = ns.rowStandIns.player
+local STOPPED, WHOLE = "swing timer 4 short", "swing timer all the way"
+Matrix.Run({
+	name = "player-stop",
+	fixed = { client = client },
+	dims = {
+		{ "side", { "right", "left" } },
+		{ "mine", { "shown", "faded", "addon", "down", "none", "low", "far", "box", "over", "unsaid", "unsaid up" } },
+		{ "own", { 0, -20 } },
+	},
+	cell = function(c)
+		local main, off, row, alerts, sign = SideScene(c)
+		ns.rowStandIns.player = { "SomeAddonPlayer" }
+		local self = { Hide = function() end }
+		local function Run(ticks)
+			for _ = 1, ticks do
+				clock = clock + 1 / 60
+				follow(self, 1 / 60)
+			end
+		end
+		Run(300)
+		collectgarbage("collect")
+		collectgarbage("stop")
+		local before = collectgarbage("count")
+		Run(1000)
+		local kb = collectgarbage("count") - before
+		collectgarbage("restart")
+		local at = -sign * (main:GetCenter() - 960) + 60 -- (its edge nearest yours, from the middle)
+		local slid, free = -sign * (row:GetCenter() - 960), -sign * (alerts:GetCenter() - 960)
+		local rides = math.abs(off:GetCenter() - main:GetCenter()) < 0.6
+		-- (Wide open again: it goes on the rest of the way by itself.)
+		if _G.PlayerFrame then _G.PlayerFrame.shown = false end
+		if _G.SomeAddonPlayer then _G.SomeAddonPlayer.shown = false end
+		Run(120)
+		local after = -sign * (row:GetCenter() - 960)
+		c.db = nil
+		ns.db.shoulderCamFollowSwingAcross, ns.db.shoulderCamSide, ns.rowStandIns.player = 0, "right", standIns
+		return ("%s, the row %.0f, the alerts %.0f%s; yours gone, the row %.0f; garbage %s"):format(
+			math.abs(at - 156) < 0.6 and STOPPED or math.abs(at - (240 - c.own)) < 0.6 and WHOLE or ("swing timer at %.1f"):format(at),
+			slid, free, rides and "" or ", the off hand left behind", after, kb < 1 and "none" or ("%.0f KB"):format(kb))
+	end,
+	pins = {
+		{ "", WHOLE .. ", the row 180, the alerts 180; yours gone, the row 180; garbage none" },
+		{ "mine=shown own=0", STOPPED .. ", the row 96, the alerts 180; yours gone, the row 180; garbage none" },
+		{ "mine=faded own=0", STOPPED .. ", the row 96, the alerts 180; yours gone, the row 180; garbage none" },
+		{ "mine=addon own=0", STOPPED .. ", the row 96, the alerts 180; yours gone, the row 180; garbage none" },
+		{ "mine=shown own=-20", STOPPED .. ", the row 76, the alerts 180; yours gone, the row 180; garbage none" },
+		{ "mine=faded own=-20", STOPPED .. ", the row 76, the alerts 180; yours gone, the row 180; garbage none" },
+		{ "mine=unsaid up own=0", STOPPED .. ", the row 96, the alerts 180; yours gone, the row 180; garbage none" },
+		{ "mine=unsaid up own=-20", STOPPED .. ", the row 76, the alerts 180; yours gone, the row 180; garbage none" },
+		{ "mine=addon own=-20", STOPPED .. ", the row 76, the alerts 180; yours gone, the row 180; garbage none" },
+	},
+})
+
+-- What the stop costs a full look (they come 4 a second standing still, every frame
+-- as the camera moves): the same looks with it and without, and the calls it makes.
+do
+	local side, Stop = ns.ShoulderSide, ns.ShoulderSide and ns.ShoulderSide.Stop
+	if side then
+		SideScene({ side = "right", mine = "shown", own = 0 })
+		local self = { Hide = function() end }
+		local rects = 0
+		for _, name in ipairs({ "SwingTimerMainHandFrame", "SwingTimerOffHandFrame", "EssentialCooldownViewer", "PlayerFrame" }) do
+			local GetRect = _G[name].GetRect
+			_G[name].GetRect = function(...) rects = rects + 1 return GetRect(...) end
+		end
+		local function Looks(n)
+			local from = os.clock()
+			for _ = 1, n do
+				clock = clock + 0.26 -- (past the rest: each a full look)
+				follow(self, 1 / 60)
+			end
+			return (os.clock() - from) / n * 1000
+		end
+		Looks(300)
+		rects = 0
+		Looks(100)
+		local reads = rects / 100
+		local with = math.min(Looks(4000), Looks(4000), Looks(4000))
+		side.Stop = function(slide) return slide end
+		Looks(300)
+		local without = math.min(Looks(4000), Looks(4000), Looks(4000))
+		side.Stop = Stop
+		print(("%s player-stop cost: a full look %.4f ms with it, %.4f without (offline); %.1f places read a look")
+			:format(reads <= 6 and "PASS" or "FAIL", with, without, reads))
+		-- (Behind you: not a place read.)
+		cvars.test_cameraOverShoulder = "0"
+		Looks(200)
+		rects = 0
+		Looks(100)
+		print(("%s player-stop cost: the camera behind you, %d places read"):format(rects == 0 and "PASS" or "FAIL", rects))
+	end
+end

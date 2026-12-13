@@ -1,152 +1,252 @@
 -- Follow HUD test (dev tool, offline, Lua 5.1 via Tools/offline/run.py):
---   python -I Tools/offline/run.py Tools/offline/followhud.lua < /dev/null
--- FollowHud.lua on a stand-in Edit Mode with a layout of the player's own
--- ("Mine"): set up, set up again with other pieces, a setting changed by the
--- player, then undo. Says PASS or FAIL per check.
-local function Deep(v) if type(v) ~= "table" then return v end local o = {} for k, x in pairs(v) do o[k] = Deep(x) end return o end
-local PRD = 30
-local saved = { activeLayout = 3, layouts = {
-	{ layoutName = "Mine", layoutType = 1, systems = {
-		{ system = 3, systemIndex = 5, isInDefaultPosition = false, settings = { { setting = 1, value = 7 } },
-			anchorInfo = { point = "LEFT", relativeTo = "UIParent", relativePoint = "LEFT", offsetX = 10, offsetY = 0 } },
-		{ system = PRD, isInDefaultPosition = true, settings = { { setting = 12, value = 3 }, { setting = 9, value = 5 } },
-			anchorInfo = { point = "CENTER", relativeTo = "UIParent", relativePoint = "CENTER", offsetX = 0, offsetY = 0 } },
-		{ system = 1, isInDefaultPosition = true, settings = { { setting = 0, value = 4 } }, anchorInfo = {} },
-	} },
-} }
-local modern = { layoutName = "Modern", systems = {} }
-for _, s in ipairs({ { 20, 1 }, { 20, 2 }, { 20, 3 }, { 29, 1 }, { 29, 2 }, { 29, 3 }, { 3, 1 }, { 3, 2 } }) do
-	modern.systems[#modern.systems + 1] = { system = s[1], systemIndex = s[2], isInDefaultPosition = true, settings = { { setting = 3, value = 0 }, { setting = 4, value = 10 } }, anchorInfo = {} }
-end
-local reloads = 0
+--   python -I Tools/offline/run.py Tools/offline/followhud.lua [forever|retail] < /dev/null
+-- Profiles/FollowHud.lua: the Shoulder Cam page's Follow HUD tab. On and off
+-- with each health pick (player frame, personal resource display), from every
+-- start (the game's PRD off, the player's own, turned on by us; the player's
+-- rows for fights on or off): what comes up in fights, every other setting
+-- left alone, and off puts all of it back. Then: the pick changed while on, a
+-- row the player changed meanwhile kept, a profile's choice made beneath it,
+-- the profile saved and loaded with it on, the page reset, a player from
+-- before with no record, an older dev record, and a broken one.
+-- Says PASS or FAIL per check.
+
 -- luacheck: push ignore 111 112 113 121 122 212
-local ns = dofile("Tools/offline/load.lua")("forever", nil, function(_, addon)
-	Enum.EditModeSystem = { UnitFrame = 3, CastBar = 1, PersonalResourceDisplay = PRD }
-	Enum.EditModeUnitFrameSystemIndices = { Player = 1, Target = 2, Party = 4, Raid = 5 }
-	Enum.EditModeLayoutType = { Account = 1 }
-	Enum.EditModeUnitFrameSetting = { UseRaidStylePartyFrames = 4 }
-	C_EditMode = {
-		GetLayouts = function() return Deep(saved) end,
-		SaveLayouts = function(info) saved = Deep(info) end,
-		SetActiveLayout = function(i) saved.activeLayout = i end,
-	}
-	EditModePresetLayoutManager = { GetCopyOfPresetLayouts = function() return { Deep(modern), { layoutName = "Classic", systems = {} } } end }
-	Constants.EditModeConsts = { EditModeMaxLayoutsPerType = 5 }
-	GetActionBarToggles = function() return false, false, false, false end
-	SetActionBarToggles = function() end
-	-- (Edit Mode's reason goes into our one Reload box, Modules.lua: the box
-	-- shown, its reasons naming Edit Mode. The box's own words are one plain
-	-- sentence since 7342a7f7; ns.ReloadReasons keeps the reasons by name.)
-	StaticPopup_Show = function(name)
-		local why = name == "CINEMATIC_LOAD_PARTS" and addon.ReloadReasons and addon.ReloadReasons()
-		if why and tostring(why):find("Edit Mode", 1, true) then reloads = reloads + 1 end
-	end
-end)
+local client = arg and arg[1] or "forever"
+local cvars = { nameplateShowSelf = "0" }
+local ns, wow = dofile("Tools/offline/load.lua")(client)
 -- luacheck: pop
-local fails = 0
+local realGet, realSet = GetCVar, SetCVar
+-- luacheck: push ignore 111 112 113 121 122
+GetCVar = function(name) if cvars[name] ~= nil then return cvars[name] end return realGet(name) end
+SetCVar = function(name, value) if cvars[name] ~= nil then cvars[name] = tostring(value) return end return realSet(name, value) end
+C_CVar.GetCVar, C_CVar.SetCVar = GetCVar, SetCVar
+-- luacheck: pop
+
+local fails, checks = 0, 0
 local function Check(name, ok, detail)
+	checks = checks + 1
 	if not ok then fails = fails + 1 end
-	print((ok and "PASS " or "FAIL ") .. name .. (detail and (" (" .. tostring(detail) .. ")") or ""))
+	if not ok or not name:find("^cell") then
+		print((ok and "PASS " or "FAIL ") .. name .. (detail ~= nil and (" (" .. tostring(detail) .. ")") or ""))
+	end
 end
+local function Deep(v)
+	if type(v) ~= "table" then return v end
+	local o = {}
+	for k, x in pairs(v) do o[k] = Deep(x) end
+	return o
+end
+ns.SwitchProfileLayout = function() end -- (no Edit Mode here)
 local db = ns.db
-db.profileChosen = true
-db.offUntilPicked = nil
-db.prdOn = false
-db.combatShow = db.combatShow or {}
-db.combatShow.prd = false
-db.combatShow.target = true
-db.enemyShow = db.enemyShow or {}
-db.enemyShow.prd = false
-db.shoulderCamFrames = false
-db.ufStyle = true -- (a style setting: must stay)
-local layoutBefore = db.editModeLayout
-local function Find(layoutName)
-	for _, l in ipairs(saved.layouts) do if l.layoutName == layoutName then return l end end
-end
-local function Sys(layout, system, index)
-	for _, s in ipairs(layout.systems) do if s.system == system and s.systemIndex == index then return s end end
-end
-local function Setting(s, which) for _, x in ipairs(s.settings or {}) do if x.setting == which then return x.value end end end
+db.profileChosen, db.offUntilPicked, db.shoulderCam = true, nil, true
 
-local ok, reason = ns.FollowHudSetUp()
-Check("set up", ok, reason)
-Check("prdOn on", db.prdOn == true)
-Check("PRD up in fights", db.combatShow.prd == true and db.combatShow.prdpower == true)
-Check("PRD up with an enemy", db.enemyShow.prd == true)
-Check("frames follow you on", db.shoulderCamFrames == true)
-Check("other rows left", db.combatShow.target == true)
-Check("style left", db.ufStyle == true)
-Check("portrait piece off: player row untouched", db.combatShow.player == nil or db.combatShow.player == ns.ProfileBase().combatShow.player, db.combatShow.player)
-Check("profile layout is Follow HUD", db.editModeLayout == "Follow HUD", db.editModeLayout)
-Check("made on Mine", ns.chardb.followHudBase == "Mine", ns.chardb.followHudBase)
-Check("back to Mine after", ns.chardb.layoutOwn == "Mine", ns.chardb.layoutOwn)
-local hud = Find("Follow HUD")
-Check("layout saved", hud ~= nil)
-if hud then
-	Check("on it", ns.ActiveLayoutName() == "Follow HUD", ns.ActiveLayoutName())
-	local raid = Sys(hud, 3, 5)
-	Check("raid frames as yours", raid and Setting(raid, 1) == 7 and raid.anchorInfo.offsetX == 10)
-	local prd = Sys(hud, PRD, nil)
-	Check("PRD moved to the bottom middle", prd and prd.anchorInfo.point == "BOTTOM" and prd.anchorInfo.offsetY == 330)
-	Check("PRD sized", prd and Setting(prd, 12) == 9 and Setting(prd, 9) == 1, prd and Setting(prd, 12))
-	local swing = Sys(hud, 29, 1)
-	Check("swing timer added from Modern and sized", swing and Setting(swing, 3) == 19)
-	Check("portraits not moved (piece off)", not Sys(hud, 3, 1) or Sys(hud, 3, 1).isInDefaultPosition == true)
-	Check("Mine untouched", Find("Mine") and Sys(Find("Mine"), PRD, nil).anchorInfo.point == "CENTER")
+-- Every profile setting as it is, the Follow HUD's own two left out.
+local function Snapshot()
+	local out = {}
+	for key in pairs(ns.DEFAULTS) do
+		if key ~= "shoulderCamFrames" and key ~= "followHud" then out[key] = Deep(db[key]) end
+	end
+	return out
 end
-Check("reload offered", reloads >= 1, reloads)
-Check("saved in the profile", db.profiles[ns.ActiveProfile()].followHud ~= nil)
+local function Differs(a)
+	local out = {}
+	for key, value in pairs(a) do
+		local now = db[key]
+		if type(value) == "table" and type(now) == "table" then
+			for row, v in pairs(value) do
+				if ns.SerialValue(now[row]) ~= ns.SerialValue(v) then out[#out + 1] = key .. "." .. tostring(row) end
+			end
+			for row in pairs(now) do if value[row] == nil then out[#out + 1] = key .. "." .. tostring(row) .. " added" end end
+		elseif ns.SerialValue(now) ~= ns.SerialValue(value) then
+			out[#out + 1] = key
+		end
+	end
+	table.sort(out)
+	return table.concat(out, " ")
+end
+local function InFights() return ns.IsCombatShowOn("player"), ns.IsCombatShowOn("prd") end
 
--- set up again (portraits on): undo still goes back to before the first
-local picks = ns.FollowHudDefaultPicks()
-picks.portraits, picks.frames = true, false
-ok = ns.FollowHudSetUp(picks)
-Check("set up again", ok)
-Check("frames piece off now: back as it was", db.shoulderCamFrames == false)
-hud = Find("Follow HUD")
-Check("portraits moved now", hud and Sys(hud, 3, 1) and Sys(hud, 3, 1).anchorInfo.offsetX == -300)
-Check("still made on Mine", ns.chardb.followHudBase == "Mine")
+Check("off to start with", ns.DEFAULTS.shoulderCamFrames == false)
 
--- the player changes one of its settings, then takes it off
+-- 1: on and off, every start, each pick.
+local start = Deep({ combatShow = db.combatShow, enemyShow = db.enemyShow })
+for _, prd in ipairs({ "off", "own", "ours" }) do
+	for _, rows in ipairs({ "player", "prd", "both", "neither" }) do
+		for _, pick in ipairs({ "default", "player", "prd" }) do
+			db.combatShow, db.enemyShow = Deep(start.combatShow), Deep(start.enemyShow)
+			db.followHud, db.shoulderCamFrames = nil, false
+			db.prdOn = prd == "ours"
+			cvars.nameplateShowSelf = prd == "off" and "0" or "1"
+			local marks = ns.ProfileSwitchMarks()
+			marks.prdLeftAlone = nil
+			marks.prdOn = prd == "ours" or nil
+			db.combatShow.player = rows == "player" or rows == "both"
+			db.combatShow.prd = rows == "prd" or rows == "both"
+			db.enemyShow.prd = db.combatShow.prd
+			ns.SaveProfile()
+			local where = ("cell prd=%s rows=%s pick=%s: "):format(prd, rows, pick)
+			local before, cvarBefore = Snapshot(), cvars.nameplateShowSelf
+			local want = pick ~= "default" and pick or ns.OwnPrdOn() and "prd" or "player"
+			ns.SetFollowHud(true, pick ~= "default" and pick or nil)
+			local player, display = InFights()
+			Check(where .. "on", db.shoulderCamFrames == true and ns.FollowHudRoot() == want, ns.FollowHudRoot())
+			Check(where .. "the picked one comes up in fights, alone", player == (want == "player") and display == (want == "prd"),
+				tostring(player) .. "/" .. tostring(display))
+			Check(where .. "the game's PRD on for the PRD pick", want ~= "prd" or cvars.nameplateShowSelf == "1")
+			Check(where .. "layout left alone", db.editModeLayout == before.editModeLayout)
+			ns.SetFollowHud(false)
+			local left = Differs(before)
+			Check(where .. "off: every setting back", left == "", left)
+			Check(where .. "off: no record", db.followHud == nil and db.shoulderCamFrames == false)
+			Check(where .. "off: the game's PRD as it was", cvars.nameplateShowSelf == cvarBefore,
+				cvarBefore .. " -> " .. cvars.nameplateShowSelf)
+		end
+	end
+end
+print(("%d cells checked"):format(checks))
+
+-- 2: the pick changed while on; a row of it changed by the player stays.
+local function Fresh(prd)
+	db.combatShow, db.enemyShow = Deep(start.combatShow), Deep(start.enemyShow)
+	db.followHud, db.shoulderCamFrames, db.prdOn = nil, false, false
+	cvars.nameplateShowSelf = prd or "0"
+	ns.ProfileSwitchMarks().prdLeftAlone, ns.ProfileSwitchMarks().prdOn = nil, nil
+	db.combatShow.player, db.combatShow.prd, db.enemyShow.prd = false, false, false
+	ns.SaveProfile()
+	return Snapshot()
+end
+local before = Fresh()
+ns.SetFollowHud(true, "prd")
+ns.SetFollowHud(true, "player")
+Check("PRD, then the player frame: the player frame alone", ns.FollowHudRoot() == "player"
+	and ns.IsCombatShowOn("player") and not ns.IsCombatShowOn("prd") and db.prdOn == false)
+Check("...and the game's PRD off again", cvars.nameplateShowSelf == "0", cvars.nameplateShowSelf)
+ns.SetFollowHud(false)
+Check("...off: all back", Differs(before) == "", Differs(before))
+
+Fresh()
+ns.SetFollowHud(true, "prd")
 db.enemyShow.prd = "custom"
-local _, _, kept = ns.FollowHudUndo()
-Check("undo: waits for the fade to switch", ns.layoutFadeUntil ~= nil)
-if ns.layoutFadeUntil then ns.FinishLayoutFade() end
-Check("undo: prdOn back", db.prdOn == false)
-Check("undo: fights row back", db.combatShow.prd == false, tostring(db.combatShow.prd))
-Check("undo: your change kept", db.enemyShow.prd == "custom" and kept == 1, kept)
-Check("undo: layout setting back", db.editModeLayout == layoutBefore, db.editModeLayout)
-Check("undo: on Mine again", ns.ActiveLayoutName() == "Mine", ns.ActiveLayoutName())
-Check("undo: nothing kept", db.followHud == nil)
-Check("style still left", db.ufStyle == true)
--- the player frame at the root, with portraits: set up, then undo
-db.prHealthPlayer, db.combatShow.player, db.enemyShow.player = 0, false, false
-local prdOnBefore = db.prdOn
-picks = ns.FollowHudDefaultPicks()
-picks.root, picks.portraits = "player", true
-ok = ns.FollowHudSetUp(picks)
-Check("player root: set up", ok)
-Check("player root: player frame up in fights", db.combatShow.player == true)
-Check("player root: up with an enemy", db.enemyShow.player == true)
--- (Keep up's three columns since dff3c34: "up while recovering" is the Calm
--- column's 0.99, In combat 1. The user OK'd 2026-11-23.)
-Check("player root: up while recovering", db.prHealthPlayerCalm == 0.99 and db.prPowerPlayerCalm == 0.99
-	and db.prHealthPlayer == 1 and db.prPowerPlayer == 1)
-Check("player root: PRD switch left alone", db.prdOn == prdOnBefore)
-Check("player root: PRD fight rows left alone", db.combatShow.prd == false, tostring(db.combatShow.prd))
-hud = Find("Follow HUD")
-local cast = hud and Sys(hud, 1, nil)
-Check("player root: cast bar is the root", cast and cast.anchorInfo.relativeTo == "UIParent" and cast.anchorInfo.offsetY == 330)
-local swing1 = hud and Sys(hud, 29, 1)
-Check("player root: swing timers under the cast bar", swing1 and swing1.anchorInfo.relativeTo == "PlayerCastingBarFrame")
-local player = hud and Sys(hud, 3, 1)
-Check("player root: player frame centered under it", player and player.anchorInfo.point == "TOP" and player.anchorInfo.offsetX == 0 and player.anchorInfo.offsetY == 240)
-local target = hud and Sys(hud, 3, 2)
-Check("player root: target frame to the side", target and target.anchorInfo.offsetX == 300)
-local prdRow = hud and Sys(hud, PRD, nil)
-Check("player root: PRD left as yours", prdRow and prdRow.anchorInfo.point == "CENTER" and Setting(prdRow, 12) == 3)
-ns.FollowHudUndo()
-if ns.layoutFadeUntil then ns.FinishLayoutFade() end
-Check("player root undo: rows back", db.combatShow.player == false and db.enemyShow.player == false and db.prHealthPlayer == 0, ("%s %s %s"):format(tostring(db.combatShow.player), tostring(db.enemyShow.player), tostring(db.prHealthPlayer)))
-Check("player root undo: on Mine again", ns.ActiveLayoutName() == "Mine", ns.ActiveLayoutName())
+ns.SaveProfile()
+ns.SetFollowHud(false)
+Check("changed meanwhile: yours kept, the rest back", db.enemyShow.prd == "custom" and db.combatShow.prd == false
+	and db.prdOn == false, tostring(db.enemyShow.prd))
+
+-- 3: a profile's choice made beneath it: put under it, and matched as if it wasn't there.
+Fresh()
+local function Matching()
+	local out = {}
+	for _, choice in ipairs(ns.SlotChoices("frames")) do
+		if ns.SlotPartMatches("frames", choice.part) then out[#out + 1] = choice.part end
+	end
+	return table.concat(out, ",")
+end
+ns.ApplyPart("frames", "standard")
+local framesBefore = Matching()
+ns.SetFollowHud(true, "prd")
+Check("the frames choice still matches", framesBefore ~= "" and Matching() == framesBefore, framesBefore .. " > " .. Matching())
+ns.PadValuesBegin()
+ns.ApplyPart("frames", "pure")
+ns.PadValuesEnd()
+Check("a choice beneath it: it's still on", ns.FollowHudRoot() == "prd" and db.combatShow.prd == true
+	and db.combatShow.player == false and ns.SlotPartMatches("frames", "pure"))
+ns.SetFollowHud(false)
+Check("...off: the choice's own", ns.SlotPartMatches("frames", "pure") and db.combatShow.prd ~= true)
+
+-- 4: saved and loaded with it on, to a profile without and back.
+before = Fresh()
+local name = ns.ActiveProfile()
+ns.SetFollowHud(true, "prd")
+ns.SetProfile(name == "Subtle" and "Balanced" or "Subtle")
+Check("another profile: off there", db.shoulderCamFrames == false and db.followHud == nil and db.prdOn == false)
+Check("...and the game's PRD off", cvars.nameplateShowSelf == "0", cvars.nameplateShowSelf)
+ns.SetProfile(name)
+Check("back: on with its pick", db.shoulderCamFrames == true and ns.FollowHudRoot() == "prd" and db.combatShow.prd == true)
+ns.SetFollowHud(false)
+Check("...off: all back", Differs(before) == "", Differs(before))
+
+-- 5: the page reset (its settings at their defaults, the record left): settled.
+before = Fresh()
+ns.SetFollowHud(true, "prd")
+db.shoulderCamFrames = false
+ns.SettingsChanged(true)
+Check("page reset: the pick's settings back", db.followHud == nil and Differs(before) == "", Differs(before))
+
+-- 6: on from before this version, no record: nothing changed, nothing to put back.
+before = Fresh()
+db.shoulderCamFrames = true
+ns.SettingsChanged(true)
+Check("on from before: left as it is", db.followHud == nil and Differs(before) == "" and db.shoulderCamFrames == true, Differs(before))
+Check("...shows the player frame", ns.FollowHudRoot() == "player")
+ns.SetFollowHud(false)
+Check("...off: only the slide", Differs(before) == "" and db.shoulderCamFrames == false, Differs(before))
+
+-- 7: a record from the dev copy's Set Up: its layout and slide entries only go back with off.
+before = Fresh()
+db.shoulderCamFrames, db.combatShow.prd, db.editModeLayout = true, true, "Follow HUD"
+db.followHud = { picks = { root = "prd", frames = true }, undo = {
+	{ key = "shoulderCamFrames", old = false, new = true },
+	{ key = "editModeLayout", old = before.editModeLayout, new = "Follow HUD" },
+	{ key = "combatShow", row = "prd", old = false, new = true } } }
+ns.SetFollowHud(true, "player")
+Check("an older record: its layout kept as the pick changes", db.editModeLayout == "Follow HUD" and ns.IsCombatShowOn("player"))
+ns.SetFollowHud(false)
+Check("...off: all back, its layout too", Differs(before) == "" and db.shoulderCamFrames == false, Differs(before))
+
+-- 8: broken records (an imported profile's can be anything).
+for label, record in pairs({ text = "x", empty = {}, undo = { undo = "x" }, picks = { picks = 3 },
+	entries = { picks = { root = {} }, undo = { 1, { key = "profiles", old = 1, new = 1 }, { key = "combatShow", row = {}, old = 1 } } } }) do
+	before = Fresh()
+	db.followHud, db.shoulderCamFrames = record, true
+	local ok, err = pcall(function()
+		ns.FollowHudRoot()
+		ns.SettingsChanged(true)
+		ns.SetFollowHud(true, "player")
+		ns.SetFollowHud(false)
+	end)
+	Check("a broken record (" .. label .. ")", ok and Differs(before) == "" and db.followHud == nil and type(db.profiles) == "table",
+		ok and Differs(before) or err)
+end
+
+-- 9: picked in a fight (run q0e47: the display picked in one with the game's
+-- off left neither up, the game turns it on only after). Yours stays up and
+-- the menu shows the pick; the fight over, it's on. Not if it's been changed,
+-- turned off or another profile's on meanwhile; the game's already on: at once.
+do
+	local fight, real = false, InCombatLockdown
+	rawset(_G, "InCombatLockdown", function() return fight end)
+	local function Ends() fight = false wow.Fire("PLAYER_REGEN_ENABLED") end
+	local function Says() local player, prd = InFights() return ("%s player %s prd %s"):format(ns.FollowHudPicked(), tostring(player), tostring(prd)) end
+	for _, start_ in ipairs({ "off", "player" }) do
+		before = Fresh()
+		if start_ == "player" then ns.SetFollowHud(true, "player") end
+		fight = true
+		ns.SetFollowHud(true, "prd")
+		Check(start_ .. ", the display picked in a fight: yours up till it ends", Says() == "prd player true prd false", Says())
+		Ends()
+		Check("...the fight over: the display, the game's on", Says() == "prd player false prd true" and cvars.nameplateShowSelf == "1",
+			Says() .. " " .. cvars.nameplateShowSelf)
+		ns.SetFollowHud(false)
+		Check("...off: all back", Differs(before) == "" and cvars.nameplateShowSelf == "0", Differs(before))
+	end
+	before = Fresh()
+	fight = true
+	ns.SetFollowHud(true, "prd")
+	ns.SetFollowHud(true, "player")
+	Ends()
+	Check("picked, then yours again in the same fight: yours stays", Says() == "player player true prd false", Says())
+	fight = true
+	ns.SetFollowHud(true, "prd")
+	ns.SetFollowHud(false)
+	Ends()
+	Check("picked, then off in the same fight: off stays", db.shoulderCamFrames == false and db.followHud == nil
+		and Differs(before) == "", Differs(before))
+	Fresh("1")
+	fight = true
+	ns.SetFollowHud(true, "prd")
+	Check("the game's already on: at once, in the fight", Says() == "prd player false prd true", Says())
+	Ends()
+	ns.SetFollowHud(false)
+	rawset(_G, "InCombatLockdown", real)
+end
 print(fails == 0 and "ALL PASS" or (fails .. " FAIL"))

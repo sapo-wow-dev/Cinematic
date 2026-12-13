@@ -1,393 +1,344 @@
--- /cine debug followtest: one run checking the Follow HUD in the game
--- (FollowHud.lua), both roots, on the profile you're on. Each Set Up makes
--- its Edit Mode layout again, which needs a reload (Layouts.lua madeNow), so
--- the run goes across two reloads (CinematicDB.followTest keeps what was
--- noted): you click Reload (the kit's, or the game's window's) and the kit
--- picks up after the login. A kit test (Dev/TestKit.lua), steps:
---   1 start:        what you have now noted (profile, layout, the layout's
---                   every frame), then Set Up with the personal resource
---                   display root, and the reload;
---   2 prd still:    out of a fight, no target: where the frames are, and
---                   which of the layout's frames differ from yours (only the
---                   Follow HUD's should);
---   3 prd enemy:    an enemy targeted: the personal resource display up, your
---                   portrait down;
---   4 player setup: Set Up with the player frame, and the reload;
---   5 player still: the player frame's place, clear of the swing timers and
---                   cast bar;
---   6 player enemy: the player frame up;
---   7 put back:     put back as it was (Undo, or your own Set Up again), and
---                   checked: your own layout on again and untouched, the
---                   settings back.
--- The checks (2, 3, 5, 6) turn CineMode on themselves, 4 s to get ready, then
--- 10 s; a screenshot each, a verdict per check (CAN'T TELL: a SKIP with
--- why). A run cut off puts your Follow HUD back at the next login (the
--- kit's putBack). Into CinematicDB.followTestLog. Dev copy only.
+-- /cine debug followtest: the Shoulder Cam page's Follow HUD tab in the game
+-- (Profiles/FollowHud.lua), on the profile, character and Edit Mode layout
+-- you're on. A kit test (Dev/TestKit.lua), one fight and no reload:
+--   1 page:  the tab: Frames follow you ticked as a player does, Your health
+--            and power under it (its menu open), nothing over either; the pick
+--            it starts with is the one your own personal resource display says;
+--   2 slide: the Player frame pick, CineMode on, out of a fight: where each
+--            followed frame is slid to, on both shoulders, none touching your
+--            player frame;
+--   3 fight: the Player frame pick: yours comes up with the fight; then the
+--            Personal Resource Display's picked in it: yours stays up till the
+--            fight's over, then the display's on;
+--   4 off:   turned off: every setting it changed back, the game's display too.
+-- Offline: followhud.lua, shoulderfollowmatrix.lua (player-stop). Into CinematicDB.followTestLog.
+-- Dev copy only.
 local _, ns = ...
 
-local WAIT, STEP = 4, 14 -- seconds: to read the box, each step
-local RESUME = 4 -- seconds after the reload before it goes on (the kit waits 2 more)
+local HUD = { "PlayerCastingBarFrame", "PersonalResourceDisplayFrame", "SwingTimerMainHandFrame", "SwingTimerOffHandFrame",
+	"SwingTimerRangedFrame", "EssentialCooldownViewer", "UtilityCooldownViewer", "BuffIconCooldownViewer",
+	"BuffBarCooldownViewer" }
+local KEYS = { "followHud", "shoulderCamFrames", "combatShow", "enemyShow", "prdOn" }
+local MODULES = { "follow-player", "follow-prd-on", "follow-fights", "follow-enemy", "follow-no-portrait", "follow-keep-up" }
 
-local kit -- (the kit's run: its log, its verdicts)
-
-local function Saved() return CinematicDB and CinematicDB.followTest end
-
-local function Log(text)
-	if not kit then return end
-	local saved = Saved()
-	kit:Log(("%s %s"):format(saved and saved.stage or "-", text))
+local function Copy(value)
+	if type(value) ~= "table" then return value end
+	local out = {}
+	for k, v in pairs(value) do out[k] = Copy(v) end
+	return out
 end
-
-local function Bool(value) return value and "yes" or "no" end
 local function Num(value)
-	if value == nil then return "nil" end
 	if issecretvalue and issecretvalue(value) then return "secret" end
-	if type(value) == "number" then return ("%.1f"):format(value) end
-	return tostring(value)
-end
-local function Plain(value)
-	return type(value) == "number" and not (issecretvalue and issecretvalue(value)) and value or nil
+	return type(value) == "number" and ("%.1f"):format(value) or tostring(value)
 end
 
--- ok nil: CAN'T TELL, a SKIP with why.
-local function Verdict(name, ok, detail)
-	local text = name .. (detail and (" (" .. detail .. ")") or "")
-	if ok == nil then kit:Skip("CAN'T TELL " .. text) else kit:Verdict(ok and true or false, text) end
-end
-
-local function Shot(what)
-	kit:Shot(what)
-end
-
--- A frame's place on the screen in UI units from the bottom middle: its
--- middle x, its bottom and top, its width; nil when it can't be read.
-local function Place(frame)
-	if not (frame and frame.GetRect) then return nil end
-	local ok, left, bottom, width, height = pcall(frame.GetRect, frame)
-	left, bottom, width, height = Plain(left), Plain(bottom), Plain(width), Plain(height)
-	if not (ok and left and bottom and width and height) then return nil end
-	local scale = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
-	local middle = UIParent:GetWidth() / 2
-	return { x = (left + width / 2) * scale - middle, bottom = bottom * scale, top = (bottom + height) * scale,
-		width = width * scale }
-end
-local function PlaceText(place)
-	if not place then return "not readable" end
-	return ("x %s, bottom %s, top %s, width %s"):format(Num(place.x), Num(place.bottom), Num(place.top),
-		Num(place.width))
-end
-local function Alpha(frame)
-	if not frame then return nil end
-	local okShown, shown = pcall(frame.IsVisible, frame)
-	local okAlpha, alpha = pcall(frame.GetEffectiveAlpha, frame)
-	if not (okShown and okAlpha) then return nil end
-	if shown ~= true then return 0 end
-	return Plain(alpha)
-end
-
-local FRAMES = {
-	{ "PRD", "PersonalResourceDisplayFrame" },
-	{ "cast bar", "PlayerCastingBarFrame" },
-	{ "essential row", "EssentialCooldownViewer" },
-	{ "utility row", "UtilityCooldownViewer" },
-	{ "main hand swing", "SwingTimerMainHandFrame" },
-	{ "off hand swing", "SwingTimerOffHandFrame" },
-	{ "ranged swing", "SwingTimerRangedFrame" },
-	{ "player frame", "PlayerFrame" },
-	{ "target frame", "TargetFrame" },
-}
-local function LogPlaces()
-	local places = {}
-	for _, entry in ipairs(FRAMES) do
-		local frame = _G[entry[2]]
-		places[entry[1]] = Place(frame)
-		Log(("  %s: %s, shown %s, alpha %s"):format(entry[1], PlaceText(places[entry[1]]),
-			frame and Bool(frame:IsShown()) or "no frame", Num(Alpha(frame))))
+-- Every setting the picks write, as it is now.
+local function Settings()
+	local out = {}
+	for _, key in ipairs(KEYS) do out[key] = { value = Copy(ns.db[key]) } end
+	for _, name in ipairs(MODULES) do
+		ns.GetModule(name).apply(function(key)
+			if not out[key] then out[key] = { value = Copy(ns.db[key]) } end
+		end, ns.CLIENT)
 	end
-	return places
+	return out
 end
-
--- A layout's frames as text, one line each by system:index (nil: not one of
--- the saved ones, a preset).
-local function Frames(name)
-	if not (C_EditMode and C_EditMode.GetLayouts and name) then return nil end
-	for _, layout in ipairs(C_EditMode.GetLayouts().layouts) do
-		if ns.LayoutKey(layout) == name then
-			local out = {}
-			for _, system in ipairs(layout.systems or {}) do
-				local anchor = system.anchorInfo or {}
-				local settings = {}
-				for _, setting in ipairs(system.settings or {}) do
-					settings[#settings + 1] = tostring(setting.setting) .. "=" .. tostring(setting.value)
-				end
-				table.sort(settings)
-				out[tostring(system.system) .. ":" .. tostring(system.systemIndex)] = ("%s %s %s %s %s|%s"):format(
-					tostring(anchor.point), tostring(anchor.relativeTo), tostring(anchor.relativePoint),
-					Num(anchor.offsetX), Num(anchor.offsetY), table.concat(settings, ","))
-			end
-			return out
+local function Differs(before)
+	local out = {}
+	for key, kept in pairs(before) do
+		if ns.SerialValue(ns.db[key]) ~= ns.SerialValue(kept.value) then
+			out[#out + 1] = ("%s was %s, now %s"):format(key, ns.SerialValue(kept.value), ns.SerialValue(ns.db[key]))
 		end
 	end
-	return nil
+	table.sort(out)
+	return out
 end
 
--- The Follow HUD's frames differing from yours: only its own should.
-local function CheckLayout(picks)
-	local base = ns.chardb and ns.chardb.followHudBase
-	local ours, theirs = Frames("Follow HUD"), Frames(base)
-	Log(("layout: on %s, made on %s"):format(tostring(ns.ActiveLayoutName()), tostring(base)))
-	Verdict("on the Follow HUD layout", ns.ActiveLayoutName() == "Follow HUD", tostring(ns.ActiveLayoutName()))
-	if not (ours and theirs) then
-		Verdict("only the Follow HUD's frames changed", nil,
-			not ours and "no Follow HUD layout" or (tostring(base) .. " is one of the game's own: not compared"))
-		return
-	end
-	local expected = {}
-	for _, row in ipairs(ns.FollowHudDesign(picks)) do expected[tostring(row[1]) .. ":" .. tostring(row[2])] = true end
-	local changed, wrong = {}, {}
-	for key, text in pairs(ours) do
-		if theirs[key] ~= text then
-			changed[#changed + 1] = key
-			if not expected[key] then wrong[#wrong + 1] = key end
-			Log(("  %s: yours %s, Follow HUD %s"):format(key, tostring(theirs[key]), text))
+-- A frame's box (a texture's, with the frame whose scale it has) in UI units.
+local function Box(region, on)
+	if not (region and region.GetRect) then return nil end
+	local ok, left, bottom, width, height = pcall(region.GetRect, region)
+	if not ok or type(left) ~= "number" or (issecretvalue and issecretvalue(left)) then return nil end
+	local scale = (on or region):GetEffectiveScale() / UIParent:GetEffectiveScale()
+	return { left * scale, bottom * scale, (left + width) * scale, (bottom + height) * scale }
+end
+-- Your player frame's drawn edges: the game's art, another addon's frame.
+local function Mine()
+	local out = {}
+	local art = _G.PlayerFrame and _G.PlayerFrame.PlayerFrameContainer
+	if art and _G.PlayerFrame:IsVisible() then
+		for _, name in ipairs({ "FrameTexture", "AlternatePowerFrameTexture", "VehicleFrameTexture" }) do
+			if art[name] and art[name]:IsVisible() then out[#out + 1] = { name, Box(art[name], art) } end
 		end
 	end
-	table.sort(changed)
-	table.sort(wrong)
-	Verdict("only the Follow HUD's frames changed", #wrong == 0,
-		("changed %s; not its own: %s"):format(table.concat(changed, " "), #wrong > 0 and table.concat(wrong, " ") or "none"))
-end
-
--- The run's state each step: CineMode, the fight, the target.
-local function LogState()
-	local hostile = UnitExists("target") and UnitCanAttack("player", "target")
-	Log(("CineMode %s, Shoulder Cam %s, in combat %s, target %s (enemy %s), profile %s, prdOn %s, nameplateShowSelf %s"):format(
-		Bool(ns.lastCinematic), Bool(ns.db.shoulderCam), Bool(InCombatLockdown()), tostring(UnitName("target")), Bool(hostile),
-		tostring(ns.ActiveProfile()), tostring(ns.db.prdOn), tostring(GetCVar("nameplateShowSelf"))))
-	return hostile
+	for _, name in ipairs(ns.rowStandIns and ns.rowStandIns.player or {}) do
+		local frame = _G[name]
+		if frame and frame.IsVisible and frame:IsVisible() then out[#out + 1] = { name, Box(frame) } end
+	end
+	return out
 end
 
 local function CineOn() return ns.IsCineModeOn and ns.IsCineModeOn() and true or false end
 local function SetCine(on)
-	if CineOn() ~= on and _G.Cinematic_ToggleCineMode then
-		_G.Cinematic_ToggleCineMode()
-		Log("CineMode turned " .. (on and "ON" or "OFF") .. " by the test")
-	end
+	if CineOn() ~= on and _G.Cinematic_ToggleCineMode then _G.Cinematic_ToggleCineMode() end
 end
 
-local function NoFight(r, what)
-	if InCombatLockdown() then
-		r:WaitFor(("Leave the fight to go on (%s waits for it)."):format(what),
-			{ check = function() return not InCombatLockdown() end })
-	end
-end
-
--- Set Up, then its reload (the kit's Reload button, or the game's own
--- window's): the kit picks up at the next step after the login.
-local function SetUp(r, picks, nextStage)
-	local saved = Saved()
-	if not (saved and saved.before) then return r:Skip("nothing noted at the start (step 1 left out)") end
-	NoFight(r, "Set Up")
-	local ok, reason = ns.FollowHudSetUp(picks)
-	Log(("set up root %s: %s"):format(tostring(picks.root), ok and "done" or ("not done, " .. tostring(reason))))
-	if not ok then
-		saved.stage = nil
-		return r:Fail("the Follow HUD couldn't be set up: " .. tostring(reason))
-	end
-	saved.stage = nextStage
-	r:SaveResume() -- (the game's own Reload too)
-	r:WaitFor("Click Reload (or Reload on the game's window): Set Up made its Edit Mode layout again.",
-		{ check = function() return false end, buttons = { { kind = "reload" } } })
-end
-
--- Put back as it was, then checked once the layout's switched back.
-local function PutBack(r)
-	local saved = Saved()
-	if not (saved and saved.before) then return r:Skip("nothing noted at the start (step 1 left out)") end
-	NoFight(r, "putting it back")
-	local ok, reason
-	if saved.oldPicks then
-		ok, reason = ns.FollowHudSetUp(saved.oldPicks)
-	else
-		ok, reason = ns.FollowHudUndo()
-	end
-	Log(("put back (%s): %s"):format(saved.oldPicks and "your own Set Up again" or "Undo",
-		ok and "done" or ("not done, " .. tostring(reason))))
-	r:Prompt("Hands off: putting things back as they were...", "Stand still for a few seconds.", nil, nil, true)
-	r:Sleep(1)
-	local before = saved.before
-	if not saved.oldPicks then
-		local limit = GetTime() + 20
-		r:WaitFor(nil, { check = function() return ns.ActiveLayoutName() == before.layout or GetTime() >= limit end })
-	end
-	local active = ns.ActiveLayoutName()
-	Log(("after: profile %s, layout %s, prdOn %s"):format(tostring(ns.ActiveProfile()), tostring(active),
-		tostring(ns.db.prdOn)))
-	Verdict("your layout on again", saved.oldPicks and nil or active == before.layout,
-		("was %s, now %s"):format(tostring(before.layout), tostring(active)))
-	local now = Frames(before.layout)
-	local same = true
-	if now and before.frames then
-		for key, text in pairs(before.frames) do
-			if now[key] ~= text then same = false; Log(("  %s: was %s, now %s"):format(key, text, tostring(now[key]))) end
+-- The shown followed frames next to your player frame: none touching it.
+local function Apart(r, what)
+	local mine = Mine()
+	for _, each in ipairs(mine) do
+		if each[2] then
+			r:Log(("%s: yours %s %s-%s across, %s-%s up"):format(what, each[1], Num(each[2][1]), Num(each[2][3]),
+				Num(each[2][2]), Num(each[2][4])))
 		end
 	end
-	Verdict("your layout untouched", (now and before.frames) and same or nil,
-		not (now and before.frames) and "one of the game's own: not compared" or nil)
-	local back = true
-	for key, value in pairs(before.settings) do
-		local value2 = ns.SerialValue(ns.db[key])
-		if value2 ~= value then back = false; Log(("  %s: was %s, now %s"):format(key, value, value2)) end
+	if #mine == 0 then r:Skip(what .. ": no player frame on screen to keep clear of") end
+	local touching, near, shown = {}, nil, 0
+	for _, name in ipairs(HUD) do
+		local frame = _G[name]
+		local box = frame and frame:IsVisible() and Box(frame)
+		if box and box[3] - box[1] >= 1 then
+			shown = shown + 1
+			r:Log(("%s: %s %s-%s across, %s-%s up, alpha %s"):format(what, name, Num(box[1]), Num(box[3]), Num(box[2]),
+				Num(box[4]), Num(frame:GetEffectiveAlpha())))
+			for _, each in ipairs(mine) do
+				local at = each[2]
+				if at and box[2] < at[4] and box[4] > at[2] then
+					local gap = math.max(box[1] - at[3], at[1] - box[3])
+					if gap < 0 then touching[#touching + 1] = name .. " over " .. each[1] end
+					if not near or gap < near then near = gap end
+				end
+			end
+		end
 	end
-	Verdict("settings back as they were", saved.oldPicks and nil or back)
-	CinematicDB.followTest = nil
+	local lines, slide, mirror, free = ns.ShoulderFollowDebug()
+	r:Log(("%s: the HUD slid %s, the frames on you %s, side %s; the nearest %s from yours"):format(what, Num(slide), Num(free),
+		Num(mirror), near and Num(near) or "none at its height"))
+	for _, line in ipairs(lines) do r:Log("  " .. line) end
+	if shown == 0 then return r:Skip(what .. ": no followed frame on screen") end
+	if #mine > 0 then
+		r:Verdict(#touching == 0, what .. ": no followed frame touches your player frame"
+			.. (#touching > 0 and (" (" .. table.concat(touching, ", ") .. ")") or ""))
+	end
+	return near
 end
 
-local SETTINGS = { "prdOn", "combatShow", "enemyShow", "prHealthPlayer", "prPowerPlayer", "prHealthPrd", "prPowerPrd",
-	"shoulderCamFrames", "editModeLayout" }
+-- The camera over your shoulder here, the frames done sliding.
+local function Slid(r)
+	r:NeedsOn("the Shoulder Cam", function()
+		local _, _, _, free = ns.ShoulderFollowDebug()
+		return math.abs(free or 0) > 20, "the frames haven't slid over"
+	end)
+	r:Sleep(1.5)
+end
 
-local CHECKS = {
-	{ say = "Stand STILL, OUT OF A FIGHT, with NO TARGET (Escape clears it).",
-		check = function(picks)
-			LogState()
-			CheckLayout(picks)
-			local places = LogPlaces()
-			local prd, cast = places["PRD"], places["cast bar"]
-			-- (Lined up, not "in the middle": over your shoulder Frames follow you slides them aside.)
-			Verdict("cast bar lined up over the PRD", (prd and cast) and math.abs(cast.x - prd.x) < 2
-				and cast.bottom >= prd.top - 1 or nil, (prd and cast) and ("x %s and %s"):format(Num(prd.x), Num(cast.x)) or nil)
-			Shot("1 prd still")
-		end },
-	{ say = "TARGET AN ENEMY (a red name) but DON'T attack it. Stand still.",
-		check = function(picks)
-			local hostile = LogState()
-			LogPlaces()
-			local prd, player = Alpha(_G.PersonalResourceDisplayFrame), Alpha(_G.PlayerFrame)
-			local tell = hostile and ns.lastCinematic
-			Verdict("PRD up with an enemy targeted", tell and (prd or 0) > 0.5 or nil, Num(prd))
-			-- (Only with In place of your portrait picked: else your portrait's the profile's.)
-			if picks and picks.noPortrait then
-				Verdict("your portrait down with an enemy targeted", tell and (player or 1) < 0.5 or nil, Num(player))
-			else
-				Log(("your portrait (the profile's to say): alpha %s"):format(Num(player)))
-			end
-			Shot("2 prd enemy")
-		end },
-	{ say = "CLEAR YOUR TARGET (Escape) and stand STILL, out of a fight.",
-		check = function(picks)
-			LogState()
-			CheckLayout(picks)
-			local places = LogPlaces()
-			local player, cast = places["player frame"], places["cast bar"]
-			local lowest = cast and cast.bottom
-			for _, name in ipairs({ "main hand swing", "off hand swing", "ranged swing" }) do
-				local swing = places[name]
-				if swing and swing.width > 1 and (not lowest or swing.bottom < lowest) then lowest = swing.bottom end
-			end
-			Verdict("player frame in the middle", player and math.abs(player.x) < 2 or nil, player and Num(player.x) or nil)
-			Verdict("player frame clear under the cast bar and swing timers", (player and lowest) and player.top <= lowest or nil,
-				player and lowest and ("its top %s, lowest above it %s"):format(Num(player.top), Num(lowest)) or nil)
-			Shot("3 player still")
-		end },
-	{ say = "TARGET AN ENEMY (a red name) but DON'T attack it. Stand still.",
-		check = function()
-			local hostile = LogState()
-			LogPlaces()
-			local player = Alpha(_G.PlayerFrame)
-			Verdict("player frame up with an enemy targeted", hostile and ns.lastCinematic and (player or 0) > 0.5 or nil,
-				Num(player))
-			Shot("4 player enemy")
-		end },
-}
+local function State(r, when)
+	r:Log(("%s: pick %s, Frames follow you %s; fights bring up player %s, display %s; prdOn %s, the game's %s; layout %s; in a fight %s")
+		:format(when, ns.FollowHudRoot(), tostring(ns.db.shoulderCamFrames), tostring(ns.IsCombatShowOn("player")),
+			tostring(ns.IsCombatShowOn("prd")), tostring(ns.db.prdOn), tostring(GetCVar("nameplateShowSelf")),
+			tostring(ns.ActiveLayoutName and ns.ActiveLayoutName()), tostring(InCombatLockdown())))
+end
+local function EntryOf(frame)
+	for _, entry in ipairs(ns.managed or {}) do if entry.frame == frame then return entry end end
+end
+-- Your player frame's way up, ten looks a second (run q91fb: read 0 two seconds
+-- after the pick, up in the shot 1.5 s later): our own fade (entry), what the
+-- frame says, the game's effective alpha, and what could hold it. A line at
+-- each change; returns the seconds till our fade had it up (nil: never), and the
+-- effective alpha then.
+local function ComesUp(r, what, seconds)
+	local last, upAt, effective
+	local frame = _G.PlayerFrame
+	for i = 0, seconds * 10 do
+		local entry = EntryOf(frame)
+		local ours = entry and entry.alpha or nil
+		effective = frame:GetEffectiveAlpha()
+		local line = ("ours %s, frame %s, effective %s, visible %s, secret curve %s, eased %s, layout fade %s, cine %s")
+			:format(Num(ours), Num(frame:GetAlpha()), Num(effective), tostring(frame:IsVisible()),
+				tostring(entry and entry.manaSecret ~= nil), tostring(entry and ns.SecretEased and ns.SecretEased(entry) or false),
+				tostring(ns.layoutFadeUntil ~= nil), tostring(CineOn()))
+		if line ~= last then r:Log(("%s +%.1f s: %s"):format(what, i / 10, line)) last = line end
+		if not upAt and ours == 1 then upAt = i / 10 end
+		r:Sleep(0.1)
+	end
+	return upAt, effective
+end
 
--- A check: the box up WAIT s to get ready, then the rest of STEP s, then
--- its check; CineMode on for it. stage: the Set Up it needs.
-local function RunCheck(r, stage, index)
-	local spec = CHECKS[index]
-	kit = r
-	local saved = Saved()
-	if not (saved and saved.stage == stage) then
-		return r:Skip(("not set up with the %s root (its Set Up step left out, or it failed)"):format(stage))
+-- What every step starts from: out of a fight (waited for: run q1ffb was started in
+-- one and quit at once), kept once, the Shoulder Cam on, the Follow HUD off.
+local function Begin(r)
+	if InCombatLockdown() then
+		r:WaitFor("You're in a fight. It starts by itself once that's over.", { handsOff = true,
+			check = function() return not InCombatLockdown() end })
+		r:Sleep(2)
 	end
-	if not r.settled then
-		-- (Just after the login: the layout and frames settle first.)
-		r.settled = true
-		Log(("go on after the reload: layout %s"):format(tostring(ns.ActiveLayoutName())))
-		r:Sleep(RESUME)
+	if not r.followKept then
+		r.followKept = true
+		r:Keep("before", Settings())
+		r:Keep("cineWas", CineOn())
+		for _, key in ipairs({ "shoulderCam", "shoulderCamNoticed", "shoulderCamSide", "shoulderCamSpot",
+			"shoulderCamFramesAcross" }) do r:Set(key, ns.db[key]) end
+		r.followSpot, r.followAcross = ns.db.shoulderCamSpot, ns.db.shoulderCamFramesAcross
+		ns.db.shoulderCam, ns.db.shoulderCamNoticed = true, true
+		if ns.db.shoulderCamFrames or ns.db.followHud then ns.SetFollowHud(false) end
+		ns.ApplyShoulderCam()
+		r.followStart = Settings()
+		r.prdStart = GetCVar("nameplateShowSelf")
+		State(r, "start, the Follow HUD off")
 	end
-	SetCine(true)
-	r:Prompt(spec.say, "GET READY: CineMode on, then the check", WAIT)
-	r:Sleep(WAIT)
-	SetCine(true)
-	r:Prompt(spec.say, "CHECKING: stay as you are", STEP - WAIT)
-	r:Sleep(STEP - WAIT)
-	local picks = ns.FollowHudPicks()
-	Log(("set up: %s"):format(ns.SerialValue(picks)))
-	spec.check(picks)
 end
 
 ns.TestKit.Define({
 	name = "followtest",
 	key = "followTest",
-	title = "Follow HUD",
-	about = "the Follow HUD set up with each root and checked, across two reloads, then put back",
-	needs = "Out of a fight, an enemy near you to target (not attack), on the profile you play",
-	cineMode = true, -- (the checks turn it on themselves)
-	files = { "Profiles/FollowHud.lua", "Profiles/Layouts.lua" },
+	title = "Follow HUD tab",
+	about = "the Shoulder Cam page's Follow HUD: each health pick, the slide next to your player frame, and off",
+	needs = "Outdoors, out of a fight, a mob you can fight near you",
+	gamepad = false,
+	cineMode = true, -- (the steps turn it on themselves)
+	files = { "Profiles/FollowHud.lua", "Camera/ShoulderCam.lua" },
 	putBack = function(extra)
-		local said = {}
-		local saved = Saved()
-		if saved then
-			-- (A run cut off before its last step: your Follow HUD as it was.)
-			local ok, done, reason = pcall(function()
-				if saved.oldPicks then return ns.FollowHudSetUp(saved.oldPicks) end
-				return ns.FollowHudUndo()
-			end)
-			said[#said + 1] = ("Follow HUD put back (%s): %s"):format(saved.oldPicks and "your own Set Up again" or "Undo",
-				ok and done and "done" or ("not done, " .. tostring(ok and reason or done)))
-			CinematicDB.followTest = nil
+		local was = extra and extra.before
+		if type(was) == "table" then
+			for key, kept in pairs(was) do ns.db[key] = Copy(kept.value) end
+			ns.SaveProfile()
+			ns.SettingsChanged(true)
 		end
-		local was = extra and extra.cineWas
-		if was ~= nil and was ~= "<nil>" and CineOn() ~= was then
-			SetCine(was)
-			said[#said + 1] = "CineMode " .. (was and "on" or "off") .. " again"
-		end
-		kit = nil
-		return #said > 0 and table.concat(said, ", ") or "nothing of its own to put back"
+		if ns.ApplyShoulderCam then ns.ApplyShoulderCam() end
+		if extra and type(extra.cineWas) == "boolean" then SetCine(extra.cineWas) end
+		return type(was) == "table" and "your Follow HUD and the settings it changes" or "nothing of its own to put back"
 	end,
 	steps = {
-		{ key = "start", title = "what you have now, then Set Up with the PRD root", run = function(r)
-			kit = r
-			if not ns.EDIT_MODE_LAYOUTS["Follow HUD"] then return r:Skip("no Follow HUD on this client") end
-			r:Keep("cineWas", CineOn())
-			local settings = {}
-			for _, key in ipairs(SETTINGS) do settings[key] = ns.SerialValue(ns.db[key]) end
-			local layout = ns.ActiveLayoutName()
-			local oldPicks = ns.FollowHudPicks()
-			-- (Set up already: the layout it was made on is yours.)
-			local mine = oldPicks and ns.chardb.followHudBase or layout
-			CinematicDB.followTest = { stage = "start", oldPicks = oldPicks,
-				before = { layout = layout, frames = Frames(mine), settings = settings } }
-			Log(("start: %s, profile %s, layout %s (yours %s), set up already %s, Shoulder Cam %s"):format(
-				date("%Y-%m-%d %H:%M"), tostring(ns.ActiveProfile()), tostring(layout), tostring(mine),
-				ns.SerialValue(oldPicks), Bool(ns.db.shoulderCam)))
-			SetUp(r, ns.FollowHudDefaultPicks(), "prd")
+		{ key = "page", title = "the tab: ticked, its menu open, nothing over it", handsOff = true,
+			proven = "followtest q91fb: ticked, its menu open, three shots clean", run = function(r)
+			Begin(r)
+			r:Verdict(ns.DEFAULTS.shoulderCamFrames == false, "off to start with")
+			ns.OpenOptionsAt("Shoulder Cam", nil, "shoulderCamFrames")
+			r:Sleep(1)
+			local page = ns.shoulderCamPage
+			local check, health = page and page.followCheck, page and page.followHealth
+			if not (check and check:IsVisible()) then return r:Fail("the tab isn't open on Frames follow you") end
+			r:Shot("the Follow HUD tab, off")
+			local want = ns.OwnPrdOn() and "prd" or "player"
+			check:Click()
+			r:Sleep(0.5)
+			State(r, "ticked")
+			r:Verdict(ns.db.shoulderCamFrames == true and check:GetChecked() == true, "ticked: Frames follow you on")
+			r:Verdict(ns.FollowHudRoot() == want, ("it starts with %s (want %s: a display of your own %s)"):format(
+				ns.FollowHudRoot(), want, tostring(ns.OwnPrdOn())))
+			if not (health and health:IsVisible()) then return r:Fail("no Your health and power menu on the tab") end
+			r:Verdict(health:IsEnabled(), "Your health and power usable while it's on")
+			r:Overlaps(health, page.hosts and page.hosts[4])
+			r:Overlaps(check, page.hosts and page.hosts[4])
+			r:Shot("the Follow HUD tab, on")
+			if health.OpenMenu then
+				health:OpenMenu()
+				r:Shot("Your health and power, its menu open")
+				if health.CloseMenu then health:CloseMenu() end
+			end
+			ns.TestKit.CloseSettings()
+			r:Sleep(0.5)
 		end },
-		{ key = "prd still", title = "the PRD root, standing still", run = function(r) RunCheck(r, "prd", 1) end },
-		{ key = "prd enemy", title = "the PRD root, an enemy targeted", run = function(r) RunCheck(r, "prd", 2) end },
-		{ key = "player setup", title = "Set Up with the player frame root", run = function(r)
-			kit = r
-			local picks = ns.FollowHudDefaultPicks()
-			picks.root = "player"
-			SetUp(r, picks, "player")
+		{ key = "slide", title = "the Player frame pick: the slide stops at it, both shoulders", handsOff = true,
+			proven = "followtest q77ff: stopped 4.4 short at -204 of -226.9, the display's pick all the way", run = function(r)
+			Begin(r)
+			ns.SetFollowHud(true, "player")
+			SetCine(true)
+			State(r, "player")
+			r:Verdict(ns.IsCombatShowOn("player") and not ns.IsCombatShowOn("prd"), "fights bring up your player frame, not the display")
+			for _, side in ipairs({ "right", "left" }) do
+				ns.db.shoulderCamSide = side
+				ns.ApplyShoulderCam()
+				r:Sleep(2)
+				Slid(r)
+				Apart(r, side .. " shoulder, out of a fight")
+			end
+			-- The same with you as far off the middle as the page goes: the HUD
+			-- would go over your player frame (q91fb: 72 short at the usual offset,
+			-- so the stop had nothing to do), the frames on you go all the way.
+			-- (q0e47: 9 short even there. All frames' Left/right 60 toward yours too.)
+			ns.db.shoulderCamSide, ns.db.shoulderCamSpot, ns.db.shoulderCamFramesAcross = "right", 0.4, -60
+			ns.ApplyShoulderCam()
+			r:Sleep(2)
+			Slid(r)
+			local near = Apart(r, "right shoulder, as far as it goes")
+			local _, slide, _, free = ns.ShoulderFollowDebug()
+			if math.abs(free or 0) - math.abs(slide or 0) < 2 then
+				r:Skip(("the HUD had room for the whole slide (%s): the stop not seen"):format(Num(free)))
+			else
+				r:Verdict(near and math.abs(near - 4) < 1.5, ("the HUD stopped 4 short of yours (%s; slid %s, the frames on you %s)"):format(
+					Num(near), Num(slide), Num(free)))
+			end
+			-- The display's pick: yours stays hidden in fights, so nothing to stop at
+			-- (its effective alpha is nil once it has faded by your health: q0e47).
+			ns.SetFollowHud(true, "prd")
+			r:Sleep(3)
+			local entry = EntryOf(_G.PlayerFrame)
+			_, slide, _, free = ns.ShoulderFollowDebug()
+			r:Log(("the display's pick: your frame ours %s, effective %s, visible %s"):format(Num(entry and entry.alpha),
+				Num(_G.PlayerFrame:GetEffectiveAlpha()), tostring(_G.PlayerFrame:IsVisible())))
+			r:Verdict(math.abs((free or 0) - (slide or 0)) < 1, ("the display's pick: the HUD slides all the way (%s of %s)"):format(
+				Num(slide), Num(free)))
+			ns.db.shoulderCamSpot, ns.db.shoulderCamFramesAcross = r.followSpot, r.followAcross
+			ns.SetFollowHud(true, "player")
+			ns.ApplyShoulderCam()
+			r:Sleep(2)
 		end },
-		{ key = "player still", title = "the player frame root, standing still",
-			run = function(r) RunCheck(r, "player", 3) end },
-		{ key = "player enemy", title = "the player frame root, an enemy targeted",
-			run = function(r) RunCheck(r, "player", 4) end },
-		{ key = "put back", title = "put back as it was, and checked", run = function(r)
-			kit = r
-			PutBack(r)
+		{ key = "fight", title = "each pick in a fight",
+			proven = "followtest q77ff: yours up in 0.2 s and kept when the display's picked, the display on after", run = function(r)
+			Begin(r)
+			ns.db.shoulderCamSide = "right"
+			-- The Player frame pick before the fight, as a player has it, then the
+			-- display's in it (the display's before one: q91fb, proven; back to
+			-- yours in one: up in 0.1 s, q0e47).
+			ns.SetFollowHud(true, "player")
+			SetCine(true)
+			r:Sleep(4)
+			State(r, "player")
+			Slid(r)
+			r:WaitFor("Fight any mob until it dies.\nKeep fighting: the screen changes by itself.",
+				{ events = { "PLAYER_REGEN_DISABLED" } })
+			r:Prompt("Keep fighting, about 6 seconds. One screenshot, then it ends by itself.", nil, nil, nil, true)
+			local up, effective = ComesUp(r, "the fight's start, your frame", 1.5)
+			r:Verdict(up, ("your player frame comes up with the fight (%s s; effective alpha %s)"):format(Num(up), Num(effective)))
+			-- (The display's picked in the fight: the game turns it on only after, so
+			-- yours stays up till then. q0e47: neither was.)
+			ns.SetFollowHud(true, "prd")
+			r:Sleep(1)
+			State(r, "display picked, fighting")
+			local entry = EntryOf(_G.PlayerFrame)
+			if not InCombatLockdown() then
+				r:Skip("the fight ended before the pick")
+			else
+				r:Verdict(ns.FollowHudPicked() == "prd" and entry and entry.alpha == 1,
+					"the display picked in the fight: your player frame stays up (ours " .. Num(entry and entry.alpha) .. ")")
+				Apart(r, "display picked, fighting")
+				r:Shot("the display picked in the fight, yours still up")
+			end
+			r:WaitFor("Finish the fight. It goes on by itself.", { handsOff = true,
+				check = function() return not InCombatLockdown() end })
+			r:Sleep(1)
+			State(r, "after the fight")
+			r:Verdict(ns.FollowHudRoot() == "prd" and GetCVar("nameplateShowSelf") == "1",
+				"the fight over: the display's pick on, the game's display turned on")
+		end },
+		{ key = "off", title = "turned off: everything back", handsOff = true,
+			proven = "followtest q91fb: both picks, every setting and the game's display back", run = function(r)
+			Begin(r)
+			for _, pick in ipairs({ "player", "prd" }) do
+				ns.SetFollowHud(true, pick)
+				r:Sleep(1)
+				ns.SetFollowHud(false)
+				r:Sleep(1)
+				local left = Differs(r.followStart)
+				for _, line in ipairs(left) do r:Log("  " .. line) end
+				r:Verdict(#left == 0, pick .. ", then off: every setting back")
+				r:Verdict(GetCVar("nameplateShowSelf") == r.prdStart, pick .. ", then off: the game's display as you had it")
+			end
+			r:Sleep(1)
+			local _, slide, _, free = ns.ShoulderFollowDebug()
+			r:Verdict(math.abs(slide or 0) < 1 and math.abs(free or 0) < 1, ("no frame slid any more (%s, %s)"):format(Num(slide),
+				Num(free)))
 		end },
 	},
 })

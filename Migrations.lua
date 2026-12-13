@@ -7938,6 +7938,94 @@ STEPS[#STEPS + 1] = function()
 	ns.db.namesAloneKeepV1 = true
 end
 
+-- The Follow HUD (the Shoulder Cam's Frames follow you) off to start with
+-- since 2026-12-13, and the built-ins' picks changed with it (the user): the
+-- Shoulder Cam profile is Cinema with the camera moved, and retail's Cinema
+-- leaves your Edit Mode layout alone. Whoever has the Shoulder Cam on keeps
+-- their frames sliding: true written where a copy left it out. Whoever has it
+-- off gets the new default, off (the user's OK, the same day).
+-- The live settings hold every value already: only the off is written, with
+-- the other input's kept copy of it (padStash). A saved profile and a reset
+-- point hold what differs from their base: each setting the old base had
+-- another value for, and the copy has none, gets the old one (a list whole).
+-- Backups, a deleted profile's too, and older shared codes are stored against
+-- the defaults: only the true. Once.
+-- Cost: once ever, two bases worked out per saved profile and reset point.
+-- (db: the saved settings; Tools/offline/followhudkeep.lua hands in pretend ones.)
+local FOLLOW_OLD = { shoulderCamFrames = true }
+local FOLLOW_OLD_PICKS = {
+	Cinema = { layout = { forever = "retail", retail = "pure" } },
+	["Shoulder Cam"] = { layout = { forever = "shoulder", retail = "ownprd" }, frames = "prd" },
+}
+function ns.FollowHudKeepForImport(settings)
+	if type(settings) == "table" and settings.shoulderCam == true and settings.shoulderCamFrames == nil then
+		settings.shoulderCamFrames = true
+	end
+end
+function ns.FollowHudKeep(db)
+	local function Same(a, b)
+		if a == b then return true end
+		if type(a) ~= "table" or type(b) ~= "table" then return false end
+		for k, v in pairs(a) do if not Same(v, b[k]) then return false end end
+		for k in pairs(b) do if a[k] == nil then return false end end
+		return true
+	end
+	local function Copy(value)
+		if type(value) ~= "table" then return value end
+		local out = {}
+		for k, v in pairs(value) do out[k] = Copy(v) end
+		return out
+	end
+	local function StashOff(store)
+		for _, side in pairs(type(store.padStash) == "table" and store.padStash or {}) do
+			if type(side) == "table" and type(side.keys) == "table" and side.keys.shoulderCamFrames then
+				side.keys.shoulderCamFrames = false
+			end
+		end
+	end
+	local cam = db.shoulderCam
+	if type(db.offUntilPicked) == "table" and db.offUntilPicked.shoulderCam ~= nil then
+		cam = db.offUntilPicked.shoulderCam
+	end
+	if not cam then
+		db.shoulderCamFrames = false
+		StashOff(db)
+	end
+	local function Keep(store, name)
+		if type(store) ~= "table" then return end
+		local okOld, old = pcall(ns.RawProfileBase, name, FOLLOW_OLD, FOLLOW_OLD_PICKS)
+		local okNew, new = pcall(ns.RawProfileBase, name)
+		if not (okOld and okNew) then return end
+		local on = store.shoulderCam
+		if on == nil then on = old.shoulderCam end
+		if not on then StashOff(store) end
+		for key, value in pairs(old) do
+			if store[key] == nil and (on or key ~= "shoulderCamFrames") and not Same(value, new[key]) then
+				store[key] = Copy(value)
+			end
+		end
+	end
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for name, copy in pairs(type(list) == "table" and list or {}) do
+			Keep(type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy, name)
+		end
+	end
+	local function KeepBackups(list)
+		for _, backup in ipairs(type(list) == "table" and list or {}) do
+			if type(backup) == "table" then ns.FollowHudKeepForImport(backup.settings) end
+		end
+	end
+	for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do KeepBackups(list) end
+	for _, entry in pairs(type(db.deletedProfiles) == "table" and db.deletedProfiles or {}) do
+		if type(entry) == "table" then KeepBackups(entry.backups) end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.followHudKeepV1 then return end
+	if not ns.newInstall then ns.FollowHudKeep(ns.db) end
+	ns.db.followHudKeepV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

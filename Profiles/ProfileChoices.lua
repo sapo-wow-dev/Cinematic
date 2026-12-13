@@ -57,22 +57,19 @@ ns.SLOT_CHOICES = {
 		-- (With Bartender4 or Dominos, whose bars Edit Mode can't move: your own layout.)
 		{ part = "retail", client = "forever", barAddon = "own", label = "Cinematic", made = true,
 			line = "Action bars centered along the bottom, menus in the corner", modules = { "layout-retail" } },
-		{ part = "pure", label = "Personal Resource Centered", made = true,
+		-- (Personal Resource Centered, Cinema's on retail, and the Shoulder Cam
+		-- profile's: not offered nor picked by a profile since 2026-12-13, the
+		-- user: Cinematic's the only layout made. Listed while your settings
+		-- have one, so Customize names it.)
+		{ part = "pure", hidden = true, showWhenOn = true, label = "Personal Resource Centered",
 			line = "Your resources in the middle, the Cooldown Manager above", modules = { "layout-pure" } },
-		-- (The Shoulder Cam profile's: in no list.)
-		{ part = "shoulder", client = "forever", hidden = true, showWhenOn = true, label = "Shoulder Cam", made = true,
+		{ part = "shoulder", client = "forever", hidden = true, showWhenOn = true, label = "Shoulder Cam",
 			line = "Your resources at the bottom middle, everything hung on them",
 			modules = { "layout-shoulder", "follow-prd-on", "follow-fights" } },
-		-- (The Follow HUD's pieces, dev only for now: in no list. Set up from
-		-- the Shoulder Cam page, piece by piece, on top of any profile.)
-		{ part = "follow", client = "forever", hidden = true, label = "Follow HUD", made = true,
-			line = "Your own layout, with your resources at the bottom middle sliding along with you",
-			modules = { "layout-follow", "follow-prd-on", "follow-fights" } },
 		{ part = "own", label = "Your own", line = "Cinematic leaves your Edit Mode layout as it is",
 			modules = {} },
-		-- (The Shoulder Cam profile's on retail, with no layout of ours: yours,
-		-- with the personal resource display on and up in fights, as Forever's
-		-- Shoulder Cam layout adds them. In no list.)
+		-- (The Shoulder Cam profile's on retail till 2026-12-13: yours, with the
+		-- personal resource display on and up in fights. Only named, as above.)
 		{ part = "ownprd", client = "retail", hidden = true, showWhenOn = true, label = "Your own",
 			line = "Cinematic leaves your Edit Mode layout as it is; your personal resource display on, up in fights",
 			modules = { "follow-prd-on", "follow-fights" } },
@@ -87,11 +84,11 @@ ns.SLOT_CHOICES = {
 			modules = { "pure-frames", "pure-minimap", "minimal-target", "pure-plates", "ultra-plates", "pure-tooltips" } },
 		-- ("Almost always" with the personal resource display in fights and
 		-- with an enemy targeted in place of the player frame: the Shoulder Cam
-		-- profile's, offered since 2026-11-16, before which it was hidden as
-		-- "shoulder" and turned the Shoulder Cam on too. The personal resource
-		-- display on and up in fights: the layout choice's, Forever's Shoulder
-		-- Cam or retail's ownprd. prd: not offered without one, Classic Era.)
-		{ part = "prd", prd = true, label = "Almost always, resources in fights",
+		-- profile's till 2026-12-13. The display itself was turned on by the
+		-- layout choices no longer offered, so picked without one it left you with
+		-- neither: only named since, while your settings have it. The Follow HUD
+		-- tab's Your health and power is where it's picked now.)
+		{ part = "prd", hidden = true, showWhenOn = true, prd = true, label = "Almost always, resources in fights",
 			line = "As little UI as possible; your personal resource display, not your portrait, in fights",
 			modules = { "prd-frames", "follow-enemy", "follow-no-portrait", "pure-minimap",
 				"minimal-target", "pure-plates", "ultra-plates", "pure-tooltips" } },
@@ -107,16 +104,6 @@ ns.SLOT_CHOICES = {
 			line = "As little UI as possible; your personal resource display in fights; Smart Style as it starts",
 			modules = { "prd-frames", "follow-enemy", "follow-no-portrait", "pure-minimap",
 				"minimal-target", "pure-plates", "pure-tooltips" } },
-		-- (The Follow HUD's pieces for when your UI's up, dev only for now: in
-		-- no list. Set up from the Shoulder Cam page on top of any profile.)
-		{ part = "follow", client = "forever", hidden = true, label = "Follow HUD",
-			line = "Your resources, not your portrait, with an enemy targeted and while recovering; frames follow you",
-			modules = { "follow-enemy", "follow-no-portrait", "follow-frames" } },
-		-- (The same with the player frame at its root.)
-		{ part = "follow-player", client = "forever", hidden = true, label = "Follow HUD, player frame",
-			line = "Your player frame, not your resources, in fights, with an enemy targeted and while recovering; " ..
-				"frames follow you",
-			modules = { "follow-fights-player", "follow-enemy-player", "follow-frames" } },
 		{ part = "immersive", label = "Most of the time",
 			line = "Between fights, and fights bring back less: no minimap, fewer group nameplates",
 			modules = { "recovering", "minimap-off-in-fights", "fewer-group-plates" } },
@@ -276,8 +263,9 @@ ns.BUILTIN_PROFILES = {
 			"at the screen's edges. You get every camera, every Vision and every screen effect. The " ..
 			"letterbox stays up through fights, and the camera takes over on flights, by campfires, at " ..
 			"vistas and more."],
-		-- (On Forever, the Retail Inspired layout and its Retail group bars.)
-		picks = { layout = { forever = "retail", retail = "pure" }, frames = "pure",
+		-- (On Forever, the Cinematic layout and its Retail group bars; on retail
+		-- your own layout since 2026-12-13, Personal Resource Centered before.)
+		picks = { layout = { forever = "retail" }, frames = "pure",
 			bars = { forever = "split", retail = "pure" }, camera = "pure", vfx = "pure", chat = "pure" },
 		-- (Its own Visions and cards, apart from the slots' choices: picking a
 		-- choice for a slot then leaves them as they are.)
@@ -288,24 +276,22 @@ ns.BUILTIN_PROFILES = {
 			"node-icons", "effects-outside-cinemode"),
 	},
 	-- Cinema over your shoulder (testers' and Forever's only till 2026-11-15;
-	-- a welcome level since, on both clients). Its HUD centered on the
-	-- personal resource display, which fights bring up in place of the player
-	-- frame, and slides with you. On retail your own Edit Mode layout stays.
+	-- a welcome level since, on both clients). Cinema with the camera moved
+	-- (2026-12-13, the user; before, a layout of its own, its personal resource
+	-- display in fights and frames that slid with you: the Follow HUD tab now).
 	{
 		name = "Shoulder Cam",
 		label = "Shoulder Cam", -- (shown in your language)
 		icon = "Interface\\Icons\\INV_Shoulder_02",
 		tip = L["Cinema, over your shoulder. The camera sits over your shoulder with you to one side of the " ..
-			"screen, and your resources, cast bar and Cooldown Manager sit under you and slide along with you. " ..
-			"Fights bring up your personal resource display instead of your portrait. Everything else is " ..
-			"Cinema's: as little UI as possible, every camera, Vision and all the atmosphere."],
-		picks = { layout = { forever = "shoulder", retail = "ownprd" }, frames = "prd",
+			"screen. Everything else is Cinema's: as little UI as possible, every camera, Vision and all the " ..
+			"atmosphere."],
+		picks = { layout = { forever = "retail" }, frames = "pure",
 			bars = { forever = "split", retail = "pure" }, camera = "pure", vfx = "pure", chat = "pure" },
-		-- (The Shoulder Cam and its Frames follow you: its own, apart from UI
-		-- Auto Fade's choice, so picking another there keeps them.)
+		-- (The Shoulder Cam: its own, apart from the slots' choices.)
 		modules = With("zone-card", "travel-cards", "story-cards", "damage-vision", "vitals-vision",
 			"combat-vision", "cursor-hide", "music-calm",
-			"node-icons", "effects-outside-cinemode", "shoulder-cam-on", "follow-frames"),
+			"node-icons", "effects-outside-cinemode", "shoulder-cam-on"),
 		-- (No Quest Vision, as in every profile: Escape and walking off glide
 		-- back in the game's own talk windows too, since 2026-11-15.)
 	},

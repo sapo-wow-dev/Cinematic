@@ -43,12 +43,12 @@ db.followHud = { picks = {}, undo = {
 	{ old = 1, new = 2 },
 	7,
 } }
-local ok, err = pcall(ns.FollowHudUndo)
+local ok, err = pcall(ns.SetFollowHud, false)
 Check("3 Undo runs without an error", ok, tostring(err))
 Check("3 the good entry put back", db.mouseover == false, tostring(db.mouseover))
 Check("3 the account setting untouched", db.enabled == true, tostring(db.enabled))
 db.followHud = { undo = "not a list" }
-ok, err = pcall(ns.FollowHudUndo)
+ok, err = pcall(ns.SetFollowHud, false)
 Check("3 an undo that isn't a list: no error", ok, tostring(err))
 
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))

@@ -210,27 +210,19 @@ ns.PROFILE_MODULES = {
 			KeepUpPrd(set, true, client)
 		end),
 
-	-- (The Shoulder Cam profile's, testers' for now: its HUD centered on the
-	-- personal resource display, which slides with you over your shoulder.
-	-- The Follow HUD's pieces on Retail Inspired's bars: the profile's layout
-	-- choice adds follow-prd-on and follow-fights.)
+	-- (The Shoulder Cam profile's till 2026-12-13, never made since: for who still has it.)
 	Layout("layout-shoulder", "Shoulder Cam layout", "Shoulder Cam", "forever",
 		"The Cinematic layout's bars, with the personal resource display in the middle at the bottom and the cast " ..
 		"bar, Cooldown Manager, swing timers and portraits hung on it, so the Shoulder Cam's Frames follow " ..
 		"you slides them as one."),
 
-	-- The Follow HUD's pieces (dev only for now, Forever): the frames that
-	-- follow you over your shoulder, a piece each, so they go on top of any
-	-- profile and change nothing else (not its styles, nor the rest of the
-	-- Edit Mode layout). The layout's own pieces (stack, sizes, portraits:
-	-- Layouts.lua) are picked as it's made.
-	Layout("layout-follow", "Follow HUD layout", "Follow HUD", "forever",
-		"Your own Edit Mode layout, with the personal resource display at the bottom middle and the cast bar, " ..
-		"Cooldown Manager and swing timers hung on it, so Frames follow you slides them as one. Everything " ..
-		"else stays where you had it."),
+	-- What the Shoulder Cam page's Follow HUD tab writes (FollowHud.lua), by
+	-- its Your health and power: the personal resource display's are the
+	-- follow-prd-on, follow-fights, follow-enemy, follow-no-portrait and
+	-- follow-keep-up ones; the player frame's, follow-player.
 	{ key = "follow-prd-on", name = "Follow HUD: personal resource display on",
 		scope = { "CineMode/Edit Mode layout" },
-		tip = "Turns the game's personal resource display on, the Follow HUD's root.",
+		tip = "Turns the game's personal resource display on.",
 		apply = function(set) set("prdOn", true) end },
 	-- (In fights: the layout's to say, as every layout does. With an enemy
 	-- targeted: the frames'.)
@@ -242,20 +234,21 @@ ns.PROFILE_MODULES = {
 		scope = { "Standard Frames/Personal Resource Display" },
 		tip = "The personal resource display and its power come up with an enemy targeted.",
 		apply = function(set) set("enemyShow", { prd = true, prdpower = true }) end },
-	-- (With the player frame at the root in place of the personal resource
-	-- display: it's the one that comes up, and stays up while recovering.)
-	{ key = "follow-fights-player", name = "Follow HUD: player frame up in fights", client = "forever",
-		scope = { "Standard Frames/Unit frames", "Standard Frames/top", "Personal Resources" },
-		tip = "Your player frame comes up in fights, stays up after them while your health or power isn't full, " ..
-			"and out of combat while your health is under 95% or your power under 50%.",
-		apply = function(set)
-			set("combatShow", { player = true })
+	{ key = "follow-keep-up", name = "Follow HUD: up while recovering",
+		scope = { "Personal Resources/Keep up" },
+		tip = "The personal resource display stays up while your health or power isn't full.",
+		apply = function(set, client) KeepUpPrd(set, true, client) end },
+	{ key = "follow-player", name = "Follow HUD: player frame",
+		scope = { "Standard Frames/Unit frames", "Standard Frames/Personal Resource Display", "Standard Frames/top",
+			"Personal Resources" },
+		tip = "Your player frame comes up in fights and stays up while your health or power isn't full, not the " ..
+			"personal resource display.",
+		apply = function(set, client)
+			set("combatShow", { player = true, prd = false, prdpower = false })
+			set("enemyShow", { prd = false, prdpower = false })
 			KeepUpPlayer(set, true)
+			KeepUpPrd(set, false, client)
 		end },
-	{ key = "follow-enemy-player", name = "Follow HUD: player frame up with an enemy targeted", client = "forever",
-		scope = { "Standard Frames/Unit frames" },
-		tip = "Your player frame comes up with an enemy targeted.",
-		apply = function(set) set("enemyShow", { player = true }) end },
 	{ key = "follow-no-portrait", name = "Follow HUD: in place of your portrait",
 		scope = { "Standard Frames/Unit frames", "Standard Frames/top", "Personal Resources" },
 		tip = "Your portrait stays down in fights and with an enemy targeted, and the personal resource display, " ..
@@ -264,16 +257,6 @@ ns.PROFILE_MODULES = {
 			set("combatShow", { player = false })
 			set("enemyShow", { player = false })
 			KeepUpPlayer(set, false) -- (the PRD's: the layout's, kept up to start with)
-		end },
-	{ key = "follow-frames", name = "Follow HUD: frames follow you",
-		scope = { "Shoulder Cam" },
-		tip = "The Shoulder Cam's Frames follow you on, with each of its frames ticked.",
-		apply = function(set)
-			set("shoulderCamFrames", true)
-			for _, key in ipairs({ "Cast", "PRD", "Swing", "Essential", "Utility", "BuffIcons", "BuffBars",
-				"SpellAlerts" }) do
-				set("shoulderCamFollow" .. key, true)
-			end
 		end },
 
 	-- What fades, and when

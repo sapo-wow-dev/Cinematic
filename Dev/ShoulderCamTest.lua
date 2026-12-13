@@ -8058,8 +8058,9 @@ function ns.ShoulderTest(arg)
 	elseif what == "left" or what == "right" then Set("shoulderCamSide", what)
 	elseif what == "spot" and tonumber(rest) then Set("shoulderCamSpot", tonumber(rest) / 100)
 	elseif what == "strength" and tonumber(rest) then Set("shoulderCamFramesStrength", tonumber(rest) / 100)
-	-- (The Shoulder Cam layout, Layouts.lua: made, or made again from the code, and switched to; offers the reload.)
-	elseif what == "layout" then ns.RegenerateLayout("Shoulder Cam")
+	-- (The Cinematic layout, Layouts.lua: made, or made again from the code, and switched to; offers the reload.
+	-- The Shoulder Cam's own isn't made any more, 2026-12-13.)
+	elseif what == "layout" then ns.RegenerateLayout(ns.LAYOUT_NAME)
 	else
 		ns.Print("shoulder: scan, frames, watch, quiet, sweep offsets|zoom|ease|height|next|stop, try pitch|head|enemy|interact|walls|off, walls, forms, shift [n|move], cams, map still|talk|ramp|back|walk|enemy, zoomcurve, mounts, aimclick, drag, follow [trial], angles, padscan, prdcheck, calibrate, lock, selftarget, selfdodge, fakeself, fakeselftest, selfclicks, standin, selfframe, selfdump, selfwhere, partyself, durations, today, profiletest, " ..
 			"on, off, left, right, spot <percent>, strength <percent>, layout")

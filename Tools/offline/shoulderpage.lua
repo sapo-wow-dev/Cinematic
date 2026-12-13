@@ -6,9 +6,11 @@
 -- user saw: the slider only saved it, the driver read it up to 0.5 s later).
 -- In game: /cine debug shoulderpage (Dev/ShoulderCamTest.lua). Says PASS or
 -- FAIL per check.
--- luacheck: push ignore 111 112 113
+-- luacheck: push ignore 111 112 113 121 122
 local client = arg and arg[1] or "forever"
 local ns = dofile("Tools/offline/load.lua")(client)
+C_EditMode = C_EditMode or {}
+C_EditMode.GetLayouts = function() return { layouts = {}, activeLayout = 1 } end
 -- luacheck: pop
 local failed = 0
 local function Check(ok, text)
@@ -109,6 +111,26 @@ if preview then
 	preview.Paint()
 	local x3 = Spot()
 	Check(x3 > x2, ("Horizontal offset 40%%: further out than 20%% (%.1f against %.1f)"):format(x3, x2))
+end
+
+-- The Follow HUD tab (2026-12-13): off to start with; a click turns it on with the
+-- pick your own display says, another off; the health menu picks while it's on.
+local check, health = page.followCheck, page.followHealth
+Check(ns.DEFAULTS.shoulderCamFrames == false and ns.db.shoulderCamFrames == false, "Frames follow you off to start with")
+Check(check ~= nil and health ~= nil, "its switch and Your health and power are there")
+if check and health then
+	ns.db.shoulderCam = true
+	check:SetChecked(true)
+	check:GetScript("OnClick")(check)
+	Check(ns.db.shoulderCamFrames == true and ns.FollowHudRoot() == (ns.OwnPrdOn() and "prd" or "player"),
+		"ticked: on, with the pick your own display says (" .. tostring(ns.FollowHudRoot()) .. ")")
+	ns.SetFollowHud(true, "prd")
+	Check(ns.FollowHudRoot() == "prd" and ns.db.combatShow.prd == true and ns.db.combatShow.player == false,
+		"the display picked: it comes up in fights, your player frame doesn't")
+	check:SetChecked(false)
+	check:GetScript("OnClick")(check)
+	Check(ns.db.shoulderCamFrames == false and ns.db.followHud == nil and ns.IsCombatShowOn("player"),
+		"unticked: off, your player frame back in fights")
 end
 
 print(failed == 0 and "ALL PASS" or (failed .. " FAILED"))

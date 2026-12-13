@@ -13,11 +13,11 @@
 --   off      Tint off, Auto-hide UI off with the Letterbox on
 --            (outsideCineLetterbox ticked), then Letterbox and Auto Cams off:
 --            Atmosphere and Cameras off (their cards' titles dimmed), left out at the close
---   layout   Cinematic = Retail Inspired; the Shoulder Cam agreed at the close
---            = the Shoulder Cam layout; Default + Shoulder Cam = your own with
---            the personal resource display on and up in fights. Cinema's UI
---            Auto Fade with it (no buffs in fights, its plates and tooltips;
---            its Shoulder Cam twin with the Shoulder Cam), kept through Auto-hide
+--   layout   Cinematic = Retail Inspired; the Shoulder Cam only moves the
+--            camera (2026-12-13): the same layout, your portrait in fights, no
+--            Frames follow you. Cinema's UI
+--            Auto Fade with it (no buffs in fights, its plates and tooltips),
+--            kept through Auto-hide
 --            UI off and on, off back to Between fights unless you changed them;
 --            retail: the row too, Cinema's frames and Cooldown Manager bars
 --   cinema   a player on Cinema: the switches read its setup (Cinematic
@@ -439,8 +439,8 @@ do
 	Check("new: Shoulder Cam's words ask to agree as it goes on (not agreed yet)",
 		(select(2, shoulderRow.Tip())):find("agree as you turn it on", 1, true) ~= nil, (select(2, shoulderRow.Tip())))
 	ns.db.shoulderCamNoticed = true
-	Check("new: the Shoulder Cam's words say the personal resource display is for who has it on",
-		(select(2, shoulderRow.Tip())):find("if you already have it on", 1, true) ~= nil, (select(2, shoulderRow.Tip())))
+	Check("new: the Shoulder Cam's words name no personal resource display (only the camera, 2026-12-13)",
+		(select(2, shoulderRow.Tip())):find("personal resource display", 1, true) == nil, (select(2, shoulderRow.Tip())))
 	Check("new: agreed: no asking", (select(2, shoulderRow.Tip())):find("agree", 1, true) == nil,
 		(select(2, shoulderRow.Tip())))
 	ns.db.shoulderCamNoticed = nil
@@ -624,15 +624,6 @@ do
 	Check("off: no reload asked", not Has(popups, "reload"), table.concat(popups, ","))
 end
 
--- (The personal resource display in place of your portrait: fights and an
--- enemy targeted leave the portrait down, and it isn't kept up while you
--- recover. The welcome's Shoulder Cam layouts only brought the display up,
--- so fights showed both: the user's shot 2026-12-09.)
-local function PortraitDown(db)
-	return type(db.combatShow) == "table" and db.combatShow.player == false
-		and type(db.enemyShow) == "table" and db.enemyShow.player == false
-		and db.prHealthPlayer == 0 and db.prPowerPlayer == 0
-end
 local function PortraitUp(db)
 	return not (type(db.combatShow) == "table" and db.combatShow.player == false)
 		and not (type(db.enemyShow) == "table" and db.enemyShow.player == false)
@@ -643,10 +634,15 @@ local function CinemaPortrait(db)
 	return type(db.combatShow) == "table" and db.combatShow.player == true
 		and type(db.enemyShow) == "table" and db.enemyShow.player == false
 end
+-- (The layout with the Shoulder Cam: as without it, 2026-12-13.)
+local function OnlyTheCamera(db)
+	return CinemaPortrait(db) and db.prHealthPlayer == 1 and db.prPowerPlayer == 1
+		and db.prdOn ~= true and db.shoulderCamFrames == false
+end
 -- The Cinematic layout's frames, Cinema's UI Auto Fade choice (the user 2026-12-09:
 -- "make cinematic layout have a lot of these cinema profile settings, like buffs"):
--- part cinelayout (Almost always without Ultra responsive nameplates) or
--- cinelayoutprd (its Shoulder Cam twin): Smart Style as a new install has it,
+-- part cinelayout (Almost always without Ultra responsive nameplates), with
+-- the Shoulder Cam or not: Smart Style as a new install has it,
 -- every row unticked but Default (the user 2026-12-09: "cinematic layout should
 -- have the same smart style defaults as a brand new install").
 local function CinemaFrames(ns, name, part)
@@ -698,13 +694,12 @@ local function NoDisplay(ns, name)
 	local c = type(db.combatShow) == "table" and db.combatShow or {}
 	local e = type(db.enemyShow) == "table" and db.enemyShow or {}
 	Check(name .. ": your own display's rows left up (both, if it's on)", c.prd ~= false and e.prd ~= false, Shown(db))
-	-- (Frames follow you only with the Cinematic layout: the user 2026-12-09.)
+	-- (Frames follow you only by the Follow HUD tab: the user 2026-12-13.)
 	Check(name .. ": Frames follow you off", db.shoulderCamFrames == false, tostring(db.shoulderCamFrames))
 end
 
 -- layout (retail: no Cinematic layout row, Retail Inspired is Forever's; the
--- Shoulder Cam alone gives your own layout with the personal resource display
--- on and up in fights, retail's Shoulder Cam profile's ownprd. The row showed
+-- Shoulder Cam leaves your own layout alone. The row showed
 -- there and switched, writing nothing, 2026-12-08.)
 SHOW_SELF = "1" -- (the player's own display: without it, welcomeprdmatrix.lua)
 if CLIENT == "retail" then
@@ -734,11 +729,11 @@ if CLIENT == "retail" then
 		db.editModeLayout)
 	-- (No Cinematic layout, no display, 2026-12-09.)
 	NoDisplay(ns, "layout: Shoulder Cam alone")
-	-- (Cinematic with the Shoulder Cam: retail's Shoulder Cam profile's, the display in place of your portrait.)
+	-- (Cinematic with the Shoulder Cam: what Cinematic gives alone.)
 	Flip(ns, "layout")
-	Check("layout: + Cinematic = the personal resource display on, up in fights",
-		db.prdOn == true and type(db.combatShow) == "table" and db.combatShow.prd == true)
-	Check("layout: ... not your portrait", PortraitDown(db), Shown(db))
+	Check("layout: + Cinematic = your portrait in fights, the display left alone, no Frames follow you",
+		OnlyTheCamera(db), Shown(db))
+	Check("layout: ... your own layout", (db.editModeLayout or "") == "", db.editModeLayout)
 	Flip(ns, "layout")
 	NoDisplay(ns, "layout: Cinematic off again")
 	Flip(ns, "shoulder")
@@ -908,15 +903,14 @@ else
 	local asked = #popups
 	Closed(ns)
 	Check("layout: nothing asked at the close", #popups == asked, table.concat(popups, ","))
-	Check("layout: Cinematic + Shoulder Cam = the Shoulder Cam layout", db.editModeLayout == "Shoulder Cam",
+	Check("layout: Cinematic + Shoulder Cam = the Cinematic layout still", db.editModeLayout == "Retail Inspired",
 		db.editModeLayout)
-	Check("layout: ... the personal resource display, not your portrait, in fights", PortraitDown(db), Shown(db))
-	Check("layout: ... Frames follow you on", db.shoulderCamFrames == true, tostring(db.shoulderCamFrames))
+	Check("layout: ... your portrait in fights, the display left alone, no Frames follow you", OnlyTheCamera(db), Shown(db))
 	-- (Text on You isn't the window's to turn on, the user 2026-12-13; an old
 	-- version's, still on and marked: welcomeselftextmatrix.lua.)
 	Check("layout: ... Text on You left off", db.selfTextStyle == false and db.welcomeSelfTextOn == nil,
 		tostring(db.selfTextStyle))
-	CinemaFrames(ns, "layout: + Shoulder Cam", "cinelayoutprd")
+	CinemaFrames(ns, "layout: + Shoulder Cam", "cinelayout")
 	ns.WelcomeForever.Show()
 	Flip(ns, "layout")
 	Check("layout: off + Shoulder Cam: Text on You still off", db.selfTextStyle == false and db.welcomeSelfTextOn == nil,
@@ -928,13 +922,10 @@ else
 	-- The user's shot 2026-12-09: "with no cinematic layout we should not turn on PRD".)
 	NoDisplay(ns, "layout: off + Shoulder Cam")
 	Flip(ns, "layout")
-	Check("layout: on again + Shoulder Cam: not your portrait", db.editModeLayout == "Shoulder Cam"
-		and PortraitDown(db), Shown(db))
-	Check("layout: ... Frames follow you on again", db.shoulderCamFrames == true, tostring(db.shoulderCamFrames))
+	Check("layout: on again + Shoulder Cam: the same", db.editModeLayout == "Retail Inspired"
+		and OnlyTheCamera(db), Shown(db))
 	Check("layout: ... Text on You still off", db.selfTextStyle == false, tostring(db.selfTextStyle))
-	Check("layout: ... the personal resource display on, up in fights",
-		db.prdOn == true and type(db.combatShow) == "table" and db.combatShow.prd == true)
-	CinemaFrames(ns, "layout: on again + Shoulder Cam", "cinelayoutprd")
+	CinemaFrames(ns, "layout: on again + Shoulder Cam", "cinelayout")
 	Flip(ns, "layout")
 	NoDisplay(ns, "layout: off again + Shoulder Cam")
 	Flip(ns, "shoulder")
@@ -1271,17 +1262,14 @@ if CLIENT ~= "retail" then
 	end
 	-- The live settings as the state wants them.
 	local function Expect(name, layout, shoulder, onPad)
-		local portraitDown = layout and shoulder and not onPad
-		local fights = ns.IsCombatShowOn("player") == not portraitDown
-		local kept = portraitDown and (db.prHealthPlayer == 0 and db.prPowerPlayer == 0)
-			or (not portraitDown and db.prHealthPlayer == 1 and db.prPowerPlayer == 1)
+		-- (Your portrait in every one since 2026-12-13: the Shoulder Cam's only the camera.)
+		local fights = ns.IsCombatShowOn("player") == true
+		local kept = db.prHealthPlayer == 1 and db.prPowerPlayer == 1
 		-- (With an enemy targeted: Cinema's (the layout's) leaves the portrait down, the defaults' up.)
 		local enemy = ns.IsEnemyShowOn("player") == (not layout)
-		Check(name .. ": your portrait " .. (portraitDown and "down (the PRD's place)" or "up") ..
-			" in fights, kept up " .. tostring(not portraitDown), fights and kept, Now())
+		Check(name .. ": your portrait up in fights, kept up; the Shoulder Cam " .. tostring(shoulder), fights and kept, Now())
 		Check(name .. ": with an enemy targeted as Cinema's" .. (layout and "" or " not"), enemy, Now())
-		Check(name .. ": Frames follow you " .. tostring(layout and not onPad),
-			db.shoulderCamFrames == (layout and not onPad), Now())
+		Check(name .. ": Frames follow you off", db.shoulderCamFrames == false, Now())
 		if onPad and layout then
 			Check(name .. ": no personal resource display in fights (no layout of ours here)",
 				ns.IsCombatShowOn("prd") == false and ns.IsEnemyShowOn("prd") == false, Now())
@@ -1292,9 +1280,6 @@ if CLIENT ~= "retail" then
 			db.padValuesMode == (onPad and "pad" or "mouse"), db.padValuesMode)
 	end
 	Mode(false)
-	-- (A new install's Frames follow you is on till the layout's first switched: on and off first.)
-	Flip(ns, "layout")
-	Flip(ns, "layout")
 	for _, layout in ipairs({ false, true }) do
 		for _, shoulder in ipairs({ false, true }) do
 			local name = ("padvalues: layout %s, Shoulder Cam %s"):format(tostring(layout), tostring(shoulder))
@@ -1313,18 +1298,39 @@ if CLIENT ~= "retail" then
 	Mode(true)
 	Switches(true, true)
 	Expect("padvalues: both switched on in the gamepad UI, gamepad", true, true, true)
-	Check("padvalues: ... the mouse's portrait down in its copy", type(db.padStash) == "table"
-		and type(db.padStash.mouse) == "table" and db.padStash.mouse.rows.combatShow.player == false
-		and db.padStash.mouse.keys.prHealthPlayer == 0 and db.padStash.mouse.keys.shoulderCamFrames == true)
+	Check("padvalues: ... the mouse's portrait up in its copy too, no Frames follow you", type(db.padStash) == "table"
+		and type(db.padStash.mouse) == "table" and db.padStash.mouse.rows.combatShow.player == true
+		and db.padStash.mouse.keys.prHealthPlayer == 1 and db.padStash.mouse.keys.shoulderCamFrames == false)
 	Mode(false)
 	Expect("padvalues: ... then with a mouse", true, true, false)
 	-- (Your own change in the gamepad UI stays the gamepad's.)
 	Mode(true)
 	db.prHealthPlayer = 0.5
 	Mode(false)
-	Check("padvalues: your gamepad change not on the mouse's", db.prHealthPlayer == 0, tostring(db.prHealthPlayer))
+	Check("padvalues: your gamepad change not on the mouse's", db.prHealthPlayer == 1, tostring(db.prHealthPlayer))
 	Mode(true)
 	Check("padvalues: ... and back in the gamepad UI", db.prHealthPlayer == 0.5, tostring(db.prHealthPlayer))
+	-- (The Follow HUD turned on with a mouse, the display its pick: the gamepad UI has neither, the mouse
+	-- keeps both, and a welcome switch flipped in between doesn't undo them, 2026-12-13.)
+	Mode(false)
+	local beneath = Now()
+	ns.SetFollowHud(true, "prd")
+	local hud = Now()
+	Check("padvalues: Follow HUD on: the display in your portrait's place", db.shoulderCamFrames == true
+		and ns.IsCombatShowOn("prd") and not ns.IsCombatShowOn("player") and db.prdOn == true, hud)
+	Mode(true)
+	Check("padvalues: ... in the gamepad UI: your portrait, no display turned on, no Frames follow you",
+		db.shoulderCamFrames == false and ns.IsCombatShowOn("player") and not ns.IsCombatShowOn("prd")
+		and db.prdOn ~= true and db.followHud == nil, Now())
+	Flip(ns, "shoulder")
+	Flip(ns, "shoulder")
+	Flip(ns, "layout")
+	Flip(ns, "layout")
+	Mode(false)
+	Check("padvalues: ... with a mouse again: as it was", Now() == hud and db.prdOn == true, Now() .. " | " .. hud)
+	ns.SetFollowHud(false)
+	Check("padvalues: ... off: what was beneath", Now() == beneath and db.prdOn ~= true, Now() .. " | " .. beneath)
+	Mode(true)
 	-- (Saved with the profile: the mode and the other's copy.)
 	ns.SaveProfile()
 	local saved = db.profiles[ns.ActiveProfile()] or {}
