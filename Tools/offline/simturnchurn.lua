@@ -169,6 +169,10 @@ ns.UpdateTint = function(...) -- (once each run of the tick's whole body, the fa
 	if bench.counting then tickBodies = tickBodies + 1 end
 	return Tint(...)
 end
+-- (A raid look on: since 2026-12-03 Raid Style at the game's look sets no hook, and the saved settings have
+-- none, so the dress never ran.)
+ns.db.styleGeneral, ns.db.rfStyle, ns.db.rfTexture = true, true, "flat"
+ns.BumpSettings()
 local simOld = os and os.getenv and os.getenv("SIM_OLD") == "1"
 -- (SIM_OLD_ONLY=<switch>: that one old way alone, to tell which change moved a number.)
 local oldOnly = os and os.getenv and os.getenv("SIM_OLD_ONLY")
@@ -254,9 +258,9 @@ Check("plate marks: under 40 game reads an event (old ~124: every plate's mark r
 
 -- Raid frame styling on nameplates.
 local dress = Jobs("^Raid frame dress$")
-Check("raid frame dress: under 1.5 reads a call (old 3.4: two switches and the name, every plate)",
-	dress.runs > 0 and dress.reads / dress.runs < 1.5, ("%.2f a call, %d calls"):format(dress.reads /
-	math.max(dress.runs, 1), dress.runs))
+-- (Nameplates are out before the timed dress since 2026-12-03, 6a938b40: held by the calls that are left.)
+Check("raid frame dress: under 5 calls a second, nameplates never in it (old ~97: every plate)",
+	dress.runs > 0 and dress.runs / seconds < 5, ("%.1f a second, %d calls"):format(dress.runs / seconds, dress.runs))
 -- The game's CompactUnitFrame_UpdateName (every mouseover and soft target change) redoes only the name of a
 -- frame already dressed (RaidStyle.lua's DressName): it was a whole Dress, ~33 a second on the party frame
 -- walking past NPCs (2026-12-03, the walking and turning minute).
