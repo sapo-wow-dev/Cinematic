@@ -149,6 +149,10 @@ for _, pair in ipairs({ { PlayerFrame, "player" }, { TargetFrame, "target" } }) 
 		ns.managed[#ns.managed + 1] = { frame = pair[1], name = pair[1]:GetName(), group = pair[2], alpha = 1 }
 	end
 end
+-- (A fresh install fades nothing, and then the frames pass rests and lets
+-- every entry go, since 2026-12-03: the minutes had no frame to map. Kept on,
+-- as for a player with a row that fades.)
+ns.frameForceOn = true
 local now = 100
 local timers = {}
 GetTime = function() return now end
