@@ -9138,8 +9138,17 @@ do
 	vitalsWatcher:RegisterUnitEvent("UNIT_HEALTH", "player")
 	vitalsWatcher:RegisterUnitEvent("UNIT_POWER_UPDATE", "player")
 	vitalsWatcher:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
-	-- (Your max health at the last UNIT_HEALTH: a change of it isn't a fall.)
+	-- (Your max health at the last UNIT_HEALTH: a change of it isn't a fall.
+	-- Read once as you load in too, or the first hit after a /reload had
+	-- nothing to compare with and a fall's didn't count: the user, 2026-12-13.
+	-- A login's is read 5 s in, after its own change of it, q4a39 below.)
 	local lastMaxHealth
+	local function FirstMaxHealth()
+		if lastMaxHealth then return end
+		local most = UnitHealthMax("player")
+		if not IsSecretValue(most) then lastMaxHealth = most end
+	end
+	vitalsWatcher:RegisterEvent("PLAYER_ENTERING_WORLD")
 	-- Spells of yours that cost health (any rank, by name): Life Tap, Health
 	-- Funnel. Casting one counts like fall damage, as where health is secret
 	-- the loss itself can't be seen. (In ns: Frames.lua is at the 200-local cap.)
@@ -9166,7 +9175,12 @@ do
 		return ok and costs or false
 	end
 	-- (kind: UNIT_POWER_UPDATE's power kind; for UNIT_SPELLCAST_SUCCEEDED, its castGUID, unread.)
-	vitalsWatcher:SetScript("OnEvent", ns.Profiled("Health/power events", function(_, event, _, kind, spellID)
+	vitalsWatcher:SetScript("OnEvent", ns.Profiled("Health/power events", function(_, event, login, kind, spellID)
+		if event == "PLAYER_ENTERING_WORLD" then
+			-- (login: the event's isInitialLogin; the unit in the others.)
+			if login then C_Timer.After(5, FirstMaxHealth) else FirstMaxHealth() end
+			return
+		end
 		local now = GetTime()
 		if event == "UNIT_SPELLCAST_SUCCEEDED" then
 			lastCastAt = now
@@ -9182,7 +9196,7 @@ do
 			-- (Not when your max health changed: the login's own health
 			-- update (648 to 828 max, 1.5 s in) came while the game still
 			-- had you falling, and opened the Calm Timer. Run q4a39.)
-			-- (The first after a load counts as a change: nothing to compare.)
+			-- (Before FirstMaxHealth, a login's first 5 s, it counts as a change.)
 			local maxNow = UnitHealthMax("player")
 			local maxChanged = not IsSecretValue(maxNow) and maxNow ~= lastMaxHealth
 			if not IsSecretValue(maxNow) then lastMaxHealth = maxNow end
