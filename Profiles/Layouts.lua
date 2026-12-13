@@ -395,9 +395,12 @@ local function Available(info, name)
 	return Makeable(ns.LAYOUT_NAME) and ns.LAYOUT_NAME or ""
 end
 
--- Whether a layout named as ours is shown is ours: nearly every frame our
--- design places is where it puts it (the player may have moved a few), and
--- there's none under the code's name too (that one's ours then).
+-- Whether a layout named as ours is shown is ours: a third of the frames our
+-- design places are where it puts them, placed there (the game's own places
+-- don't count, so a layout of the player's has none or a few), and there's
+-- none under the code's name too (that one's ours then). 80% till 2026-12-13:
+-- with 4 of the 18 moved by the player ours was taken for theirs, and a
+-- second PC switched them to a new one (checkup 2026-12-13).
 function LooksOurs(layout)
 	for _, other in ipairs(C_EditMode.GetLayouts().layouts) do
 		if (ns.LAYOUT_RENAMED[other.layoutName] or other.layoutName) == ns.LAYOUT_NAME then return false end
@@ -409,7 +412,7 @@ function LooksOurs(layout)
 			for _, system in ipairs(layout.systems or {}) do
 				if system.system == row[1] and system.systemIndex == row[2] then
 					local a = system.anchorInfo or {}
-					if a.point == row[3] and a.relativeTo == row[4] and a.relativePoint == row[5]
+					if system.isInDefaultPosition == false and a.point == row[3] and a.relativeTo == row[4] and a.relativePoint == row[5]
 						and math.abs((a.offsetX or 0) - row[6]) < 1 and math.abs((a.offsetY or 0) - row[7]) < 1 then
 						same = same + 1
 					end
@@ -418,7 +421,7 @@ function LooksOurs(layout)
 			end
 		end
 	end
-	return rows > 0 and same >= rows * 0.8
+	return rows > 0 and same >= rows / 3
 end
 
 local function Copy(source)
@@ -853,7 +856,17 @@ login:SetScript("OnEvent", function(self)
 		return
 	end
 	ns.chardb.layoutPending = nil
-	C_Timer.After(1, function()
+	-- (The list can be empty for a moment: on one of the saved ones, so not yet
+	-- read. Asked again each second, LIST_TRIES times: read as none, ours was
+	-- forgotten as ours and a new one made. Cost: logging in only.)
+	local LIST_TRIES, tries = 10, 0
+	local function Go()
+		local list = C_EditMode.GetLayouts()
+		if #list.layouts == 0 and #Presets() > 0 and (list.activeLayout or 0) > #Presets() and tries < LIST_TRIES then
+			tries = tries + 1
+			C_Timer.After(1, Go)
+			return
+		end
 		RenameOld()
 		if not name then
 			if ns.ProfileChosen() then ns.ApplyProfileLayout() end
@@ -865,7 +878,8 @@ login:SetScript("OnEvent", function(self)
 		if index and info.activeLayout ~= index then
 			SetActive(index)
 		end
-	end)
+	end
+	C_Timer.After(1, Go)
 end)
 
 -- The profile's Edit Mode layout (db.editModeLayout, from its layout module,
