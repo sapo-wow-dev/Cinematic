@@ -176,6 +176,40 @@ edit = { activeLayout = 3, layouts = { Deep(made) } }
 edit.layouts[1].systems[1].settings = { { setting = 5, value = 9 } }
 ns = Login("forever", DB(OLD), {})
 Check("no settings: ours found, no second made", Names() == NEW and ns.ActiveLayoutName() == OLD, Names())
+-- Made before 2026-12-13, with the cast bar, swing timers, Cooldown Manager rows and PRD in a centre stack:
+-- still known as ours with the settings gone, and nothing in it moved.
+local stacked = Deep(made)
+for _, s in ipairs(stacked.systems) do
+	local i = s.systemIndex
+	if (s.system == 1 and not i) or (s.system == PRD and not i) or ((s.system == 20 or s.system == 29) and i and i <= 3) then
+		s.isInDefaultPosition = false
+		s.anchorInfo = { point = "BOTTOM", relativeTo = "MultiBarBottomLeft", relativePoint = "TOP", offsetX = 141, offsetY = 40 }
+	end
+end
+edit = { activeLayout = 3, layouts = { Deep(stacked) } }
+ns = Login("forever", DB(OLD), {})
+Check("made with the centre stack, no settings: still ours, no second made", Names() == NEW and ns.ActiveLayoutName() == OLD, Names())
+Check("... its frames as they were", Same(edit.layouts[1].systems, stacked.systems))
+-- Made new: the cast bar, swing timers, Cooldown Manager rows and PRD where your own layout has them.
+local yours = { layoutName = "Mine", layoutType = 1, systems = Deep(modern.systems) }
+for n, s in ipairs(yours.systems) do
+	s.isInDefaultPosition = false
+	s.anchorInfo = { point = "CENTER", relativeTo = "UIParent", relativePoint = "CENTER", offsetX = n, offsetY = -n }
+end
+edit = { activeLayout = 3, layouts = { Deep(yours) } }
+Login("forever", DB(OLD), {})
+local left, off, placed = 0, {}, 0
+for n, s in ipairs(edit.layouts[2] and edit.layouts[2].systems or {}) do
+	if s.system == 1 or s.system == 20 or s.system == 29 or s.system == PRD then
+		left = left + 1
+		if not Same(s, yours.systems[n]) then off[#off + 1] = s.system .. "/" .. tostring(s.systemIndex) end
+	elseif not Same(s, yours.systems[n]) then
+		placed = placed + 1
+	end
+end
+Check("made on your own: cast bar, swing timers, Cooldown Manager and PRD as yours", left == 56 and #off == 0,
+	left .. " " .. table.concat(off, ", "))
+Check("made on your own: our 18 placed", placed == 18, placed)
 -- (Our other layouts' frames under that name aren't it.)
 for _, other in ipairs(others) do
 	if other.layoutName ~= NEW and other.layoutName ~= "Mine" then

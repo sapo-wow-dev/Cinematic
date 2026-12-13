@@ -56,6 +56,16 @@
 --   selftext    Cinematic layout and Shoulder Cam clicked: both on leave Text
 --               on You off; one an old version's window turned on goes off
 --               with either; one you turned on stays
+--   barsonly    a scratch copy of our layout, the Cooldown Manager and swing
+--               timer off (the game's default): where the cast bar lands,
+--               then with bar 2 left to the game and bar 1 lower; one cast
+--               asked, the layout deleted, yours and both settings back (a
+--               shot each)
+--   stackup     the scratch copy with our lift of the game's stack: both settings
+--               on and off in one cast, a game preset and back, Edit Mode
+--               opened and closed, then YOUR click on Reload (a shot each)
+--   stackfight  after it: the stack as you log in, then in one short fight
+--               (locked? placed again?), everything back after (a shot)
 --   reloadwhy   Cinematic layout clicked off and on (back as it was): what
 --               the reload box asks after each, and each frame against the
 --               layout; then a scratch copy (bar 1 60 up) saved, switched to
@@ -618,6 +628,242 @@ local function OnlyUtilityRow(r, label, a, b)
 		.. "moving by it%s"):format(label, shift or 0, #bad > 0 and (" (also: " .. table.concat(bad, ", ") .. ")") or ""))
 end
 
+-- (The barsonly step's: the game settings that show what sits under the cast bar, and whose choice the
+-- Cooldown Manager is (Profiles.lua's marks: a change made here reads as yours). Kept, put back.)
+local STACK_CVARS = { "cooldownViewerEnabled", "showSwingTimer" }
+local STACK_MARKS = { "cdmTurnedOn", "cdmLeftAlone" }
+local function StackCVars()
+	local kept, marks = { marks = {} }, ns.ProfileSwitchMarks()
+	for _, name in ipairs(STACK_CVARS) do kept[name] = GetCVar(name) end
+	for _, mark in ipairs(STACK_MARKS) do kept.marks[mark] = marks[mark] or false end
+	return kept
+end
+local function StackCVarsBack(kept)
+	if type(kept) ~= "table" then return "nothing kept" end
+	local said = {}
+	for _, name in ipairs(STACK_CVARS) do
+		if kept[name] ~= nil and GetCVar(name) ~= kept[name] then SetCVar(name, kept[name]) end
+		said[#said + 1] = name .. " " .. tostring(GetCVar(name))
+	end
+	local function Marks()
+		for mark, value in pairs(kept.marks or {}) do ns.ProfileSwitchMarks()[mark] = value or nil end
+	end
+	Marks()
+	C_Timer.After(0.5, Marks) -- (CVAR_UPDATE can come after)
+	return table.concat(said, ", ")
+end
+
+-- What the barsonly, stackup and stackfight steps share: the frames we leave to the game and the bars, read and
+-- logged, and the scratch copy of our layout put on and taken off. nil: can't run here (said). started: the
+-- layout to go back to ({ from, name }), in a run picked up after its Reload.
+local function StackKit(r, def, started)
+	r:Require(not InCombatLockdown(), "out of a fight")
+	local manager = _G.EditModeManagerFrame
+	r:Require(not (manager and manager:IsShown()), "Edit Mode closed")
+	if Window() and Window():IsShown() then Window():Hide() end
+	-- (Frames that slide with the Shoulder Cam would be read off their place.)
+	r:Set("shoulderCamFrames", false)
+	r:Sleep(1)
+	local info, presets = C_EditMode.GetLayouts(), Presets()
+	local from, fromName = info.activeLayout, ns.ActiveLayoutName()
+	if started then from, fromName = started.from, started.name end
+	local account = Enum.EditModeLayoutType and Enum.EditModeLayoutType.Account or 1
+	local count = 0
+	for _, l in ipairs(info.layouts) do if l.layoutType == account then count = count + 1 end end
+	local consts = _G.Constants and _G.Constants.EditModeConsts
+	local max = consts and consts.EditModeMaxLayoutsPerType or 5
+	if count >= max and not started then return nil, r:Skip(("%d account layouts already, the most: no room for a scratch one"):format(count)) end
+
+	-- The frames we'd leave to the game, and the bars they mustn't cover.
+	local LEFT = { "PlayerCastingBarFrame", "SwingTimerMainHandFrame", "SwingTimerOffHandFrame",
+		"SwingTimerRangedFrame", "EssentialCooldownViewer", "UtilityCooldownViewer", "BuffIconCooldownViewer",
+		"PersonalResourceDisplayFrame", "GroupLootContainer", "ExtraAbilityContainer", "TalkingHeadFrame" }
+	-- (A shaman's totem bar too: left out, run qcd00 failed the stack 9 times for clearing it.)
+	local BARS = { "MainActionBar", "MultiBarBottomLeft", "MultiBarBottomRight", "StanceBar", "PetActionBar",
+		"PossessActionBar", "MultiCastActionBarFrame" }
+	local LEFT_SYSTEMS = { [1] = true, [20] = true, [29] = true }
+	for name, value in pairs(Enum.EditModeSystem or {}) do
+		if type(name) == "string" and name:find("Personal") then LEFT_SYSTEMS[value] = true end
+	end
+	-- (left, right, bottom, top in UIParent's units; nil: not placed.)
+	local function Box(name)
+		local f = _G[name]
+		if not f then return nil end
+		local ok, l, b, w, h = pcall(f.GetRect, f)
+		if not (ok and type(l) == "number" and type(b) == "number" and type(w) == "number" and type(h) == "number") then return nil end
+		-- (The totem bar's frame is 230 wide whatever it holds: to its last button up.)
+		if name == "MultiCastActionBarFrame" then
+			local last = l
+			for _, key in ipairs({ "MultiCastSummonSpellButton", "MultiCastSlotButton1", "MultiCastSlotButton2", "MultiCastSlotButton3",
+				"MultiCastSlotButton4", "MultiCastRecallSpellButton" }) do
+				local button = _G[key]
+				if button and button:IsShown() then
+					local fine, bl, _, bw = pcall(button.GetRect, button)
+					if fine and type(bl) == "number" and type(bw) == "number" then last = math.max(last, bl + bw) end
+				end
+			end
+			w = last - l
+		end
+		local s = f:GetEffectiveScale() / UIParent:GetEffectiveScale()
+		return l * s, (l + w) * s, b * s, (b + h) * s, f:IsVisible()
+	end
+	local function Say(label, names)
+		for _, name in ipairs(names) do
+			local f = _G[name]
+			local l, right, b, t, shown = Box(name)
+			local ok, point, rel, relPoint, x, y
+			if f then ok, point, rel, relPoint, x, y = pcall(f.GetPoint, f, 1) end
+			r:Log(("%s: %s %s, shown %s, alpha %s, the game's own place %s, at %s"):format(label, name,
+				l and ("%.0f-%.0f across, %.0f-%.0f up"):format(l, right, b, t) or (f and "not placed" or "no such frame"),
+				tostring(shown), f and ("%.2f"):format(f:GetEffectiveAlpha()) or "-",
+				tostring(f and type(f.systemInfo) == "table" and f.systemInfo.isInDefaultPosition), ok and point and ("%s %s %s %.0f %.0f"):format(point, Name(rel),
+				tostring(relPoint), x or 0, y or 0) or "no point"))
+		end
+	end
+	-- (The spell's name hangs under the bar, outside its box: run q1a8f.)
+	local function CastName()
+		local text = _G.PlayerCastingBarFrame and _G.PlayerCastingBarFrame.TextBorder
+		local ok, _, b, _, h = pcall(function() return text:GetRect() end)
+		if not (ok and type(b) == "number" and type(h) == "number") then return "not placed" end
+		local s = _G.PlayerCastingBarFrame:GetEffectiveScale() / UIParent:GetEffectiveScale()
+		return ("%.0f-%.0f up"):format(b * s, (b + h) * s)
+	end
+	-- Which of the left ones lie over a bar (a bar off or faded: by its place).
+	local function Covers(label)
+		local hits, seen = {}, {}
+		for _, name in ipairs(LEFT) do
+			local l, right, b, t, shown = Box(name)
+			for _, bar in ipairs(l and BARS or {}) do
+				local bl, br, bb, bt, barShown = Box(bar)
+				if bl and l < br - 1 and right > bl + 1 and b < bt - 1 and t > bb + 1 then
+					hits[#hits + 1] = ("%s (shown %s) over %s (shown %s) by %.0f x %.0f"):format(name, tostring(shown), bar,
+						tostring(barShown), math.min(right, br) - math.max(l, bl), math.min(t, bt) - math.max(b, bb))
+					-- (Both on screen: a hidden one keeps a place from before.)
+					if shown and barShown then seen[#seen + 1] = hits[#hits] end
+				end
+			end
+		end
+		r:Log(("ANSWER %s: %s"):format(label, #hits > 0 and table.concat(hits, "; ") or "nothing over a bar"))
+		return seen
+	end
+	local function Container(label)
+		local c = _G.BottomManagedFrameContainer
+		if not c then return r:Log(label .. ": no BottomManagedFrameContainer") end
+		local l, right, b, t = Box("BottomManagedFrameContainer")
+		local kids = {}
+		for _, child in ipairs({ c:GetChildren() }) do
+			kids[#kids + 1] = ("%s #%s %.0f tall %s"):format(Name(child), tostring(child.layoutIndex), child:GetHeight() or 0,
+				child:IsShown() and "shown" or "hidden")
+		end
+		local util = _G.EditModeUtil
+		local ok, height = pcall(function() return util:GetBottomActionBarHeight() end)
+		r:Log(("%s: the game's stack %s; bottom bars' height as the game counts it %s; in it: %s"):format(label,
+			l and ("%.0f-%.0f across, %.0f-%.0f up"):format(l, right, b, t) or "not placed", ok and tostring(height) or "unreadable",
+			#kids > 0 and table.concat(kids, ", ") or "nothing"))
+	end
+	-- (The layout saved and put on; bar2: our bar 2 row on it, or the game's own place.)
+	-- (Never the gamepad's: ours is never made on it, Layouts.lua's PadStyled.)
+	local pad = Enum.InputDeviceInterfaceType and Enum.InputDeviceInterfaceType.Gamepad
+	local base = presets[from]
+	if not base or (pad and base.interfaceStyle == pad) then base = presets[1] end
+	if not base then return nil, r:Skip("no game preset to make it on") end
+	local function PutOn(bar2)
+		local layout = Copy(base)
+		layout.layoutName, layout.layoutType = "Cinematic probe", account
+		local placed = 0
+		for _, system in ipairs(layout.systems or {}) do
+			for _, row in ipairs(def.design) do
+				if row[3] and row[1] == system.system and row[2] == system.systemIndex
+					and (bar2 or not (row[1] == 0 and row[2] == 2)) then
+					system.isInDefaultPosition = false
+					-- (Bar 2 in the game's place sits 22 right of ours: bar 3 moves along, bar 1 down, and
+					-- the stance, pet and possess bars back left, off the cast bar.)
+					local x, y = 0, 0
+					if not bar2 and row[1] == 0 then
+						if row[2] == 1 then y = -22 elseif row[2] == 3 then x = 22 elseif row[2] > 10 then x = -24 end
+					end
+					system.anchorInfo = { point = row[3], relativeTo = row[4], relativePoint = row[5], offsetX = row[6] + x,
+						offsetY = row[7] + y }
+					for _, setting in ipairs(system.settings or {}) do
+						local value = row[8] and row[8][setting.setting]
+						if value then setting.value = value end
+					end
+					placed = placed + 1
+				end
+			end
+		end
+		local now, at = C_EditMode.GetLayouts(), nil
+		for i, l in ipairs(now.layouts) do if l.layoutName == "Cinematic probe" then at = i end end
+		now.layouts[at or #now.layouts + 1] = layout
+		C_EditMode.SaveLayouts(now)
+		r:Sleep(0.3)
+		at = nil
+		for i, l in ipairs(C_EditMode.GetLayouts().layouts) do if l.layoutName == "Cinematic probe" then at = i end end
+		if not at then return false end
+		if ns.UnshrinkForLayout then ns.UnshrinkForLayout() end
+		C_EditMode.SetActiveLayout(#presets + at)
+		r:Sleep(1.5)
+		r:Log(("the scratch layout on %s, %d of our rows on it, bar 2 %s"):format(tostring(base.layoutName), placed,
+			bar2 and "ours" or "the game's own place"))
+		return true
+	end
+	-- (Off and gone, yours back: also by putBack, from probeLayout, if a stop leaves it.)
+	local function TakeOff()
+		if InCombatLockdown() then
+			r:WaitFor("Waiting for the fight to end, then your layout comes back", { handsOff = true,
+				check = function() return not InCombatLockdown() end })
+		end
+		local now, kept = C_EditMode.GetLayouts(), {}
+		for _, l in ipairs(now.layouts) do if l.layoutName ~= "Cinematic probe" then kept[#kept + 1] = l end end
+		now.layouts, now.activeLayout = kept, from
+		if ns.UnshrinkForLayout then ns.UnshrinkForLayout() end
+		C_EditMode.SaveLayouts(now)
+		C_EditMode.SetActiveLayout(from)
+		r:Sleep(1)
+	end
+	return { LEFT = LEFT, BARS = BARS, LEFT_SYSTEMS = LEFT_SYSTEMS, Box = Box, Say = Say, CastName = CastName,
+		Covers = Covers, Container = Container, PutOn = PutOn, TakeOff = TakeOff, from = from, fromName = fromName,
+		count = count, presets = presets }
+end
+-- (Both off, as the game has them to start with, or on.)
+local function StackCVarsSet(value)
+	for _, name in ipairs(STACK_CVARS) do if GetCVar(name) ~= nil then SetCVar(name, value) end end
+end
+-- The game's stack against our lift (Layouts.lua): its bottom as it is, the height wanted over the bars now. The
+-- bars beside it count within 10 of the cast bar (208 wide), or of the swing timer when that's on with no
+-- cooldown row under it: a shaman's totem bar, ending at 723 of 960, doesn't (run qcd00 had it 42 up for that).
+local function StackNow(kit)
+	local _, _, bottom = kit.Box("BottomManagedFrameContainer")
+	local games, ours = ns.LayoutStack()
+	local top, half = 0, 114
+	if GetCVar("showSwingTimer") == "1" and GetCVar("cooldownViewerEnabled") ~= "1" then half = 223 end
+	for i, name in ipairs(kit.BARS) do
+		local _, right, _, t, shown = kit.Box(name)
+		if shown and (i <= 3 or right > UIParent:GetWidth() / 2 - half) then top = math.max(top, t) end
+	end
+	return bottom, top + 10, games, ours
+end
+local function LiftLine(r, kit, label)
+	local bottom, want, games, ours = StackNow(kit)
+	r:Verdict(bottom and math.abs(bottom - want) < 1.5, ("%s: the stack's bottom %.1f up, 10 over the highest bar under it %.1f "
+		.. "(the game's own height %s, ours %s)"):format(label, bottom or -1, want, tostring(games), tostring(ours)))
+	return bottom
+end
+-- (Every placing of the stack, the game's and ours, while a step watches. One hook, kept.)
+local stackWatch = { n = 0, fight = 0 }
+local function StackWatch(on)
+	stackWatch.n, stackWatch.fight, stackWatch.on = 0, 0, on
+	local stack = _G.BottomManagedFrameContainer
+	if on and stack and not stackWatch.hooked then
+		stackWatch.hooked = true
+		hooksecurefunc(stack, "SetPoint", function()
+			if not stackWatch.on then return end
+			stackWatch.n = stackWatch.n + 1
+			if InCombatLockdown() then stackWatch.fight = stackWatch.fight + 1 end
+		end)
+	end
+end
+
 ns.TestKit.Define({
 	name = "welcomewin",
 	key = "welcomeWinTest",
@@ -734,6 +980,10 @@ ns.TestKit.Define({
 				C_EditMode.SetActiveLayout(info.activeLayout)
 				said[#said + 1] = "the scratch layout deleted"
 			end
+		end
+		if type(extra.layoutOwnWas) == "table" then ns.chardb.layoutOwn = extra.layoutOwnWas.own or nil end
+		if type(extra.stackCVars) == "table" then
+			said[#said + 1] = "the Cooldown Manager and swing timer (" .. StackCVarsBack(extra.stackCVars) .. ")"
 		end
 		-- (The cineframes and portrait steps': every UI Auto Fade setting as it was before the first of them,
 		-- whole: a Cinematic layout click writes Cinema's frames over yours. Run q8650 left them written.)
@@ -1532,18 +1782,13 @@ ns.TestKit.Define({
 				Click(r, row.play, "Cinematic layout's play button")
 				r:Verdict(ns.ShowMeRunning("layout"), "layout: its demo playing")
 				local g = ns.LayoutGhost and ns.LayoutGhost()
-				local boxes = g and { g.bar1, g.bar2, g.bar3, g.menu, g.bags, g.prd, g.cast } or {}
+				local boxes = g and { g.bar1, g.bar2, g.bar3, g.menu, g.bags } or {}
 				local shown = 0
 				for _, b in pairs(boxes) do if b:IsVisible() then shown = shown + 1 end end
-				-- (The PRD and the cast bar on it too, where the client has a PRD,
-				-- the user 2026-12-08: the layout puts it in the middle.)
-				local want = _G.PersonalResourceDisplayFrame and 7 or 5
+				-- (Not the PRD or the cast bar: the layout leaves them alone since 2026-12-13.)
+				local want = 5
 				r:Verdict(shown == want, ("layout: its %d outlines shown (%d)"):format(want, shown))
-				if g and want == 7 then
-					r:Verdict(g.prd.text:GetText() == ns.L["Personal Resource Display"]
-						and g.cast.text:GetText() == ns.L["Cast bar"], ("layout: middle named %s, %s"):format(
-						tostring(g.prd.text:GetText()), tostring(g.cast.text:GetText())))
-				end
+				r:Verdict(g and g.prd == nil and g.cast == nil, "layout: no PRD or cast bar outlined")
 				if g then
 					local t1, t2, t3 = g.bar1.text:GetText(), g.bar2.text:GetText(), g.bar3.text:GetText()
 					r:Verdict(t1 == ns.L["Action bar 1"] and t2 == ns.L["Action bar 2"] and t3 == ns.L["Action bar 3"],
@@ -1558,38 +1803,16 @@ ns.TestKit.Define({
 					r:Verdict(g.bags:GetBottom() >= g.menu:GetTop(), "layout: the bags over the menu")
 					r:Log(("layout: bar 1 %.0f x %.0f, menu %.0f x %.0f, bags %.0f x %.0f"):format(g.bar1:GetWidth(),
 						g.bar1:GetHeight(), g.menu:GetWidth(), g.menu:GetHeight(), g.bags:GetWidth(), g.bags:GetHeight()))
-					if want == 7 then
-						local pmid = (g.prd:GetLeft() + g.prd:GetRight()) / 2
-						r:Verdict(math.abs(pmid - screen) < 2, ("layout: the PRD centered (%.1f off)"):format(pmid - screen))
-						r:Verdict(g.prd:GetBottom() > g.bar2:GetTop() and g.cast:GetBottom() > g.prd:GetTop()
-							and g.cast:GetTop() < g:GetTop() / 2, ("layout: bar 2, PRD, cast bar bottom up, under the "
-							.. "middle (bar 2 top %.0f, PRD %.0f-%.0f, cast %.0f-%.0f, screen %.0f)"):format(g.bar2:GetTop(),
-							g.prd:GetBottom(), g.prd:GetTop(), g.cast:GetBottom(), g.cast:GetTop(), g:GetTop()))
-						-- (Every name inside its outline: the cast bar's ran over its
-						-- 11-high box, run q1a8f's shot.)
-						local over = {}
-						for _, box in ipairs({ g.bar1, g.bar2, g.bar3, g.menu, g.bags, g.prd, g.cast }) do
-							if box.text:GetStringHeight() > box:GetHeight() or box.text:GetStringWidth() > box:GetWidth() then
-								over[#over + 1] = ("%s (%.0f x %.0f in %.0f x %.0f)"):format(box.text:GetText(),
-									box.text:GetStringWidth(), box.text:GetStringHeight(), box:GetWidth(), box:GetHeight())
-							end
-						end
-						r:Verdict(#over == 0, "layout: every name fits its outline" .. (#over > 0
-							and (": " .. table.concat(over, ", ")) or ""))
-						-- (The outline against the real PRD, in screen pixels: the same
-						-- spot only with Cinematic's layout on and the PRD showing.)
-						local prd = _G.PersonalResourceDisplayFrame
-						local okB, bottom = pcall(function() return prd:GetBottom() * prd:GetEffectiveScale() end)
-						local ghostBottom = g.prd:GetBottom() * g:GetEffectiveScale()
-						local active = ns.ActiveLayoutName and ns.ActiveLayoutName()
-						r:Log(("layout: real PRD shown %s, bottom %s px, outline %.0f px; nameplateShowSelf %s; layout %s")
-							:format(tostring(prd:IsShown()), okB and bottom and ("%.0f"):format(bottom) or "?", ghostBottom,
-							tostring(GetCVar("nameplateShowSelf")), tostring(active)))
-						if active == ns.LAYOUT_NAME and prd:IsShown() and okB and bottom then
-							r:Verdict(math.abs(bottom - ghostBottom) < 6, ("layout: the PRD outline on the real PRD "
-								.. "(%.0f px off)"):format(ghostBottom - bottom))
+					-- (Every name inside its outline.)
+					local over = {}
+					for _, box in ipairs(boxes) do
+						if box.text:GetStringHeight() > box:GetHeight() or box.text:GetStringWidth() > box:GetWidth() then
+							over[#over + 1] = ("%s (%.0f x %.0f in %.0f x %.0f)"):format(box.text:GetText(),
+								box.text:GetStringWidth(), box.text:GetStringHeight(), box:GetWidth(), box:GetHeight())
 						end
 					end
+					r:Verdict(#over == 0, "layout: every name fits its outline" .. (#over > 0
+						and (": " .. table.concat(over, ", ")) or ""))
 				end
 				r:Shot("the layout demo's outlines")
 				Stop("layout")
@@ -2929,40 +3152,267 @@ ns.TestKit.Define({
 			Click(r, row.control, "Shoulder Cam off")
 			r:Verdict(ns.db.shoulderCam == false and not row.control.on, "off again: written at once")
 		end },
-		-- (The layout saved in Edit Mode before 2026-12-13 has the centre stack level with the pet bar: made
-		-- again from the code, as its Regenerate does, then one Reload. Already there: no reload. It undoes
-		-- Edit Mode changes to that layout: the user's yes, 2026-12-13.)
-		{ key = "remake", title = "your Cinematic layout made again, its centre stack over the pet bar", run = function(r)
+		-- (The user 2026-12-13: "dont touch PRD, swing timer. cast bar". Where the game then puts them,
+		-- with our bars in (Q21): its own place for them is over ITS bars (EditModeUtil's bottom bar
+		-- height counts only bars in their default position). A scratch layout on a game preset, our
+		-- layout's rows on it. qe0e0 had the Cooldown Manager and swing timer on, which hold the cast bar
+		-- up: the cast bar 255 up, their rows over our bars. So both off here, as a new player has them
+		-- (Q23). Then, in the same cast, a way that leaves the cast bar alone and clears it (Q24): bar 2 in
+		-- the game's own place, so the game lifts the stack 94, and bar 1 22 lower, since the lift doesn't
+		-- count bar 1's height. One cast; the layout deleted, your layout and both settings back after.
+		-- The layout WITHOUT our lift: a scratch one isn't ours by name, so Layouts.lua leaves the stack alone
+		-- unless layoutStackTest names it, as stackup does.)
+		{ key = "barsonly", title = "Cinematic layout, Cooldown Manager and swing timer off: where the cast bar lands",
+			proven = "qeb51: 43 up, on bar 1; with bar 2 the game's and bar 1 22 lower, 137 up, clear of them all",
+			run = function(r)
 			if ns.noRealLayout then return r:Skip("offline: no Edit Mode") end
-			if not (C_EditMode and C_EditMode.GetLayouts and ns.LayoutKey) or ns.isRetail then
+			local def = ns.EDIT_MODE_LAYOUTS and ns.EDIT_MODE_LAYOUTS[ns.LAYOUT_NAME]
+			if not (C_EditMode and C_EditMode.GetLayouts and def and def.design) or ns.isRetail then
 				return r:Skip("no Cinematic layout on this client")
 			end
-			r:Require(not InCombatLockdown(), "out of a fight")
-			local function Up()
-				for _, layout in ipairs(C_EditMode.GetLayouts().layouts) do
-					if ns.LayoutKey(layout) == ns.LAYOUT_NAME then
-						for _, system in ipairs(layout.systems or {}) do
-							local a = system.anchorInfo
-							if a and a.relativeTo == "MultiBarBottomLeft" and math.abs((a.offsetX or 0) - 141) < 1 then
-								return a.offsetY, layout.layoutName
-							end
-						end
-						return nil, layout.layoutName
+			local kit = StackKit(r, def)
+			if not kit then return end
+			local LEFT, BARS, LEFT_SYSTEMS, Box, Say, CastName, Covers, Container, PutOn, TakeOff = kit.LEFT, kit.BARS,
+				kit.LEFT_SYSTEMS, kit.Box, kit.Say, kit.CastName, kit.Covers, kit.Container, kit.PutOn, kit.TakeOff
+			local from, fromName, count, presets = kit.from, kit.fromName, kit.count, kit.presets
+
+			r:Log(("on %s (number %s), %d account layouts"):format(tostring(fromName), tostring(from), count))
+			-- (Each preset's own places for them, read off its data: no switch.)
+			for _, preset in ipairs(presets) do
+				local each = {}
+				for _, s in ipairs(preset.systems or {}) do
+					local a = s.anchorInfo or {}
+					if LEFT_SYSTEMS[s.system] then
+						each[#each + 1] = ("%s/%s default %s %s %s %s %.0f %.0f"):format(tostring(s.system), tostring(s.systemIndex),
+							tostring(s.isInDefaultPosition), tostring(a.point), tostring(a.relativeTo), tostring(a.relativePoint),
+							a.offsetX or 0, a.offsetY or 0)
 					end
 				end
+				r:Log(("preset %s: %s"):format(tostring(preset.layoutName), table.concat(each, "; ")))
 			end
-			local up, name = Up()
-			r:Log(("the saved layout: %s, its centre stack %s over bar 2 (the code's %s)"):format(tostring(name), tostring(up),
-				tostring(ns.LAYOUT_STACK_UP)))
-			if up and math.abs(up - ns.LAYOUT_STACK_UP) < 1 then return r:Verdict(true, "made with the new height already") end
-			r:Keep("layoutRemade", true) -- (an undo record: the kit picks a run up after a reload only with one)
-			if not ns.RegenerateLayout(ns.LAYOUT_NAME) then return r:Abort("the layout couldn't be made again") end
-			up, name = Up()
-			r:Verdict(up and math.abs(up - ns.LAYOUT_STACK_UP) < 1, ("made again as %s: its centre stack %s over bar 2"):format(
-				tostring(name), tostring(up)))
-			if ns.MODULES_RELOAD_POPUP then ns.HidePopup(ns.MODULES_RELOAD_POPUP) end
-			r:WaitFor("Reload, so Edit Mode takes the layout's new places", { check = function() return false end,
+			r:Keep("probeLayout", { from = from })
+			r:Keep("stackCVars", StackCVars())
+			StackCVarsSet("0")
+			r:Sleep(0.5)
+			local up = {}
+			for _, name in ipairs(LEFT) do
+				local _, _, _, _, shown = Box(name)
+				if shown and (name:find("SwingTimer") or name:find("CooldownViewer")) then up[#up + 1] = name end
+			end
+			r:Verdict(#up == 0, "the Cooldown Manager and swing timer off" .. (#up > 0 and ("; still up: "
+				.. table.concat(up, ", ")) or ""))
+			local shotOf = {}
+			for _, name in ipairs(BARS) do if _G[name] then shotOf[#shotOf + 1] = _G[name] end end
+			if not PutOn(true) then
+				return r:Fail("the game didn't keep the scratch layout")
+			end
+			local _, _, barBottom, barTop = Box("MultiBarBottomLeft")
+			r:Verdict(barTop and math.abs(barTop - 134) < 3, ("our bar 2 in: %.0f-%.0f up (134 its top, q75bc)"):format(
+				barBottom or -1, barTop or -1))
+			Say("bars only", BARS)
+			Say("bars only, before a cast", LEFT)
+			Container("bars only, before a cast")
+			local woke = r:WaitFor("Cast your Hearthstone (or your longest cast) and stand still. Move to stop it when the box "
+				.. "says so, about 5 seconds in.", { events = { "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_CHANNEL_START" },
+				filter = function(_, unit) return unit == "player" end })
+			r:Sleep(0.3)
+			local _, _, castBottom, castTop, castShown = Box("PlayerCastingBarFrame")
+			Say("bars only, casting", LEFT)
+			Container("bars only, casting")
+			Covers("bars only, casting")
+			r:Verdict(castShown and castBottom, ("the cast bar up as it was read (%s): %.0f-%.0f up"):format(tostring(woke),
+				castBottom or -1, castTop or -1))
+			-- (The bars' places dark, on or off: the cast bar over one shows on it.)
+			r:Log("the spell's name under it: " .. CastName())
+			r:Shot("bars only: the cast bar against our bars (dark: each bar's place)", { behind = shotOf, pad = 0, before = 0.1 })
+			-- The way round: bar 2 the game's, bar 1 lower, in the same cast.
+			if InCombatLockdown() then
+				r:Log("in a fight: the lower bars not tried")
+			elseif PutOn(false) then
+				Say("lower bars", BARS)
+				Say("lower bars", { "PlayerCastingBarFrame", "PersonalResourceDisplayFrame", "MainStatusTrackingBarContainer",
+					"SecondaryStatusTrackingBarContainer" })
+				Container("lower bars")
+				Covers("lower bars")
+				r:Log("the spell's name under it: " .. CastName())
+				r:Shot("lower bars, bar 2 in the game's own place (dark: each bar's place)", { behind = shotOf, pad = 0, before = 0.1 })
+			end
+			r:Prompt("Move now to stop your cast. The rest is hands off.", nil, nil, nil, true)
+			r:Sleep(1)
+			TakeOff()
+			local kept = StackCVarsBack(CinematicDB.welcomeWinTestUndo and CinematicDB.welcomeWinTestUndo.extra
+				and CinematicDB.welcomeWinTestUndo.extra.stackCVars)
+			r:Log("both settings back: " .. tostring(kept))
+			local gone = true
+			for _, l in ipairs(C_EditMode.GetLayouts().layouts) do if l.layoutName == "Cinematic probe" then gone = false end end
+			r:Verdict(gone, "the scratch layout deleted")
+			r:Verdict(C_EditMode.GetLayouts().activeLayout == from and ns.ActiveLayoutName() == fromName,
+				"back on " .. tostring(ns.ActiveLayoutName()))
+			Say("back on yours", BARS)
+		end },
+		-- (The user 2026-12-13, "build it in a sub session": the layout touches none of them, but the game's own
+		-- stack of them is raised over our bars (Layouts.lua). With both settings on, as you play, and off, the
+		-- game's default, in one cast; another layout and back; Edit Mode opened and closed; then your Reload.)
+		{ key = "stackup", title = "Cinematic layout: the game's stack over our bars, both settings on and off", run = function(r)
+			if ns.noRealLayout then return r:Skip("offline: no Edit Mode") end
+			local def = ns.EDIT_MODE_LAYOUTS and ns.EDIT_MODE_LAYOUTS[ns.LAYOUT_NAME]
+			if not (C_EditMode and C_EditMode.GetLayouts and def and def.design and ns.LayoutStack and _G.BottomManagedFrameContainer)
+				or ns.isRetail then return r:Skip("no Cinematic layout on this client") end
+			local kit = StackKit(r, def)
+			if not kit then return end
+			local stack = _G.BottomManagedFrameContainer
+			r:Keep("probeLayout", { from = kit.from, name = kit.fromName })
+			-- (The profile's layout: none, so neither the login after the Reload nor closing Edit Mode takes the scratch one off.)
+			r:Keep("layoutOwnWas", { own = ns.chardb.layoutOwn or false })
+			r:Set("editModeLayout", "")
+			ns.chardb.layoutOwn = nil
+			r:Set("layoutStackTest", "Cinematic probe")
+			r:Keep("stackCVars", StackCVars())
+			r:Log(("on %s; your settings: Cooldown Manager %s, swing timer %s"):format(tostring(kit.fromName),
+				tostring(GetCVar("cooldownViewerEnabled")), tostring(GetCVar("showSwingTimer"))))
+			StackCVarsSet("1")
+			r:Sleep(0.5)
+			local function Locked() return tostring(stack:IsProtected()) end
+			r:Log("the stack protected, as it is: " .. Locked())
+			local extra = _G.ExtraAbilityContainer
+			if extra then
+				r:Log(("ExtraAbilityContainer: protected %s, shown %s, its parent %s"):format(tostring(extra:IsProtected()),
+					tostring(extra:IsShown()), tostring(Name(extra:GetParent()))))
+			end
+			-- (Stands in for an extra ability's button shown in it: ours, secure, hidden, out again at once.)
+			local button = CreateFrame("Button", nil, stack, "SecureActionButtonTemplate")
+			button:Hide()
+			local with = Locked()
+			button:SetParent(UIParent)
+			r:Log(("ANSWER the stack protected with a secure button in it: %s; with it out again: %s"):format(with, Locked()))
+			StackWatch(true)
+			if not kit.PutOn(true) then return r:Fail("the game didn't keep the scratch layout") end
+			r:Log(("placed %d times by the switch"):format(stackWatch.n))
+			LiftLine(r, kit, "our layout on")
+			kit.Say("both on", kit.BARS)
+			local shotOf = {}
+			for _, name in ipairs(kit.BARS) do if _G[name] then shotOf[#shotOf + 1] = _G[name] end end
+			local function Casting(label)
+				LiftLine(r, kit, label)
+				kit.Say(label, kit.LEFT)
+				kit.Container(label)
+				local _, _, b, t, shown = kit.Box("PlayerCastingBarFrame")
+				r:Verdict(shown and b, ("%s: the cast bar up as it was read"):format(label))
+				r:Log(("ANSWER %s: the cast bar %.0f-%.0f up, its spell's name %s"):format(label, b or -1, t or -1, kit.CastName()))
+				r:Verdict(#kit.Covers(label) == 0, label .. ": nothing of the game's over a bar")
+				r:Shot(label .. " (dark: each bar's place)", { behind = shotOf, pad = 0, before = 0.1 })
+			end
+			r:WaitFor("Cast your Hearthstone (or your longest cast) and stand still. Move to stop it when the box says so, "
+				.. "about 6 seconds in.", { events = { "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_CHANNEL_START" },
+				filter = function(_, unit) return unit == "player" end })
+			r:Sleep(0.3)
+			Casting("Cooldown Manager and swing timer on, casting")
+			StackCVarsSet("0")
+			r:Sleep(0.4)
+			Casting("both off, casting")
+			r:Prompt("Move now to stop your cast.", nil, nil, nil, true)
+			StackCVarsSet("1")
+			r:Sleep(1)
+			-- A game preset, and back: the game's own height with nothing of ours left, then the lift again.
+			C_EditMode.SetActiveLayout(1)
+			r:Sleep(1)
+			local function Own(label)
+				local bottom, _, games, ours = StackNow(kit)
+				local _, _, _, _, y = stack:GetPoint(1)
+				r:Verdict(games and games == ours and y and math.abs(y - games) < 0.1 and stack:GetNumPoints() == 1,
+					("%s: the game's own place, %.1f up (its %s, now %s, %d point)"):format(label, bottom or -1, tostring(games),
+					tostring(ours), stack:GetNumPoints()))
+			end
+			Own("on " .. tostring(ns.ActiveLayoutName()))
+			local at
+			for i, l in ipairs(C_EditMode.GetLayouts().layouts) do if l.layoutName == "Cinematic probe" then at = i end end
+			if not at then return r:Fail("the scratch layout gone after the switch") end
+			C_EditMode.SetActiveLayout(#kit.presets + at)
+			r:Sleep(1)
+			LiftLine(r, kit, "back on our layout")
+			-- Edit Mode open and closed.
+			local manager = _G.EditModeManagerFrame
+			r:WaitFor("Open Edit Mode with the button. Change nothing there.", { check = function() return manager:IsShown() end,
+				buttons = { { kind = "editmode" } } })
+			r:Sleep(1)
+			LiftLine(r, kit, "Edit Mode open")
+			kit.Covers("Edit Mode open")
+			r:WaitFor("Close Edit Mode (Escape). If it asks, don't save.", { check = function() return not manager:IsShown() end })
+			r:Sleep(1)
+			LiftLine(r, kit, "Edit Mode closed")
+			StackWatch(false)
+			r:WaitFor("Click Reload. After it: one short fight.", { check = function() return false end,
 				buttons = { { kind = "reload" } } })
+		end },
+		{ key = "stackfight", title = "Cinematic layout: the stack after a reload and in a fight", run = function(r)
+			if ns.noRealLayout then return r:Skip("offline: no Edit Mode") end
+			local def = ns.EDIT_MODE_LAYOUTS and ns.EDIT_MODE_LAYOUTS[ns.LAYOUT_NAME]
+			local undo = CinematicDB.welcomeWinTestUndo and CinematicDB.welcomeWinTestUndo.extra
+			local started = undo and undo.probeLayout
+			if not (type(started) == "table" and started.name and ns.db.layoutStackTest) then
+				return r:Skip("stackup first: it puts the layout on")
+			end
+			local stack = _G.BottomManagedFrameContainer
+			local kit = StackKit(r, def, started)
+			if not kit then return end
+			local function Finish()
+				kit.TakeOff()
+				r:Log("both settings back: " .. tostring(StackCVarsBack(undo.stackCVars)))
+				local gone = true
+				for _, l in ipairs(C_EditMode.GetLayouts().layouts) do if l.layoutName == "Cinematic probe" then gone = false end end
+				r:Verdict(gone, "the scratch layout deleted")
+				r:Verdict(C_EditMode.GetLayouts().activeLayout == started.from and ns.ActiveLayoutName() == started.name,
+					"back on " .. tostring(ns.ActiveLayoutName()))
+				local _, _, games, ours = StackNow(kit)
+				r:Log(("on yours: the stack the game's %s, now %s"):format(tostring(games), tostring(ours)))
+			end
+			r:Verdict(ns.ActiveLayoutName() == "Cinematic probe", "after the reload: still on the scratch layout ("
+				.. tostring(ns.ActiveLayoutName()) .. ")")
+			LiftLine(r, kit, "after the reload")
+			local shotOf = {}
+			for _, name in ipairs(kit.BARS) do if _G[name] then shotOf[#shotOf + 1] = _G[name] end end
+			StackWatch(true)
+			local held = ns.layoutStackHeld or 0
+			r:WaitFor("Hit a training dummy or a weak mob, and keep at it until the box says you're done (about 8 seconds).",
+				{ check = InCombatLockdown })
+			r:Prompt("Keep fighting, about 8 seconds.", nil, nil, nil, true)
+			local low, high, secret = nil, nil, false
+			local function Watch(seconds)
+				local ends = GetTime() + seconds
+				while GetTime() < ends and InCombatLockdown() do
+					local _, _, bottom = kit.Box("BottomManagedFrameContainer")
+					if bottom then low, high = math.min(low or bottom, bottom), math.max(high or bottom, bottom) else secret = true end
+					r:Sleep(0.1)
+				end
+			end
+			Watch(2)
+			r:Log(("ANSWER in a fight: the stack protected %s, locked down %s"):format(tostring(stack:IsProtected()),
+				tostring(InCombatLockdown())))
+			kit.Say("in a fight", kit.LEFT)
+			kit.Covers("in a fight")
+			r:Shot("in a fight (dark: each bar's place)", { behind = shotOf, pad = 0, before = 0.1 })
+			r:Log(("ANSWER placed %d times in the fight by itself; its bottom %s to %s%s"):format(stackWatch.fight, tostring(low),
+				tostring(high), secret and ", unreadable at times" or ""))
+			-- (The game's own placing, asked for: what a pet bar, a stance or a boss bar coming up does.)
+			if InCombatLockdown() then
+				local before = stackWatch.fight
+				r:Probe("ManageFramePositions in a fight", function() _G.ManageFramePositions() return true end)
+				LiftLine(r, kit, "placed again by the game in the fight")
+				r:Log(("that was %d placings; ours put off till the fight's end: %d"):format(stackWatch.fight - before,
+					(ns.layoutStackHeld or 0) - held))
+				Watch(1)
+			else
+				r:Skip("the fight ended before the game was asked to place it again")
+			end
+			r:Prompt("Done: end the fight.", nil, nil, nil, true)
+			if InCombatLockdown() then
+				r:WaitFor("Done. Finish the fight or walk away.", { check = function() return not InCombatLockdown() end })
+			end
+			r:Sleep(1)
+			LiftLine(r, kit, "after the fight")
+			r:Log(("the fight: placed %d times, bottom %s to %s"):format(stackWatch.fight, tostring(low), tostring(high)))
+			StackWatch(false)
+			Finish()
 		end },
 		-- (The user's shot 2026-12-09: Cinematic layout with the Shoulder Cam
 		-- brought the PRD up in fights next to your portrait. Since 2026-12-13

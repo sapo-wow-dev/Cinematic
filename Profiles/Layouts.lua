@@ -306,10 +306,11 @@ ns.RecheckEndCaps = RecheckEndCaps -- (Dev/WelcomeWinTest.lua's gryphons step)
 local UNIT_FRAME = Enum.EditModeSystem and Enum.EditModeSystem.UnitFrame or 3
 local PARTY = Enum.EditModeUnitFrameSystemIndices and Enum.EditModeUnitFrameSystemIndices.Party or 4
 local RAID_STYLE_PARTY = Enum.EditModeUnitFrameSetting and Enum.EditModeUnitFrameSetting.UseRaidStylePartyFrames or 4
--- The centre stack's height over bar 2: over the pet and stance bars, which sit 4 up on it, 30 tall
--- (measured on Forever, run q75bc). 6 till 2026-12-13, level with the pet bar: the Shoulder Cam's Frames
--- follow you slides the stack 124 left, over its last buttons. (ShowMe.lua's outlines read it.)
-ns.LAYOUT_STACK_UP = 40
+-- Only the bars and what hangs on them. The cast bar, swing timers, Cooldown Manager rows and personal
+-- resource display stay where the player (or the game) has them: the user 2026-12-13, "update plan to not
+-- touch these". Till then a centre stack over bar 2 put the cast bar about 416 up. A layout made before
+-- keeps its places till it's made again (Regenerate). The game stacks those frames over bars in its own
+-- places only, so its whole stack is raised over ours while the layout's on (ns.LayoutStack's block, below).
 local DESIGN = {
 	-- (Bar 3's two rows beside bars 1 and 2: its bottom row on bar 1's, and bar 2
 	-- level with its top row, so the gap between 1 and 2 is its own rows' gap.)
@@ -323,7 +324,6 @@ local DESIGN = {
 	{ 0, 11, "BOTTOMLEFT", "MultiBarBottomLeft", "TOPLEFT", 0, 4 },         -- stance bar
 	{ 0, 12, "BOTTOMLEFT", "MultiBarBottomLeft", "TOPLEFT", 0, 4 },         -- pet bar
 	{ 0, 13, "BOTTOMLEFT", "MultiBarBottomLeft", "TOPLEFT", 0, 4 },         -- possess bar
-	-- (Above bar 3, clear of the swing timers in the middle.)
 	{ 4, nil, "BOTTOMLEFT", "MultiBarBottomRight", "TOPLEFT", 0, 4 },       -- encounter bar
 	{ 9, nil, "BOTTOMLEFT", "MultiBarBottomLeft", "TOPLEFT", 0, 4 },        -- vehicle leave button
 	{ 13, nil, "BOTTOMRIGHT", "UIParent", "BOTTOMRIGHT", -2, 2 },           -- micro menu
@@ -334,46 +334,20 @@ local DESIGN = {
 	{ 25, nil, "BOTTOMLEFT", "MultiBarBottomLeft", "TOPLEFT", 0, 4 },
 	{ 26, 1, "RIGHT", "MultiBarBottomLeft", "LEFT", 30, 13, { [0] = 1 } },  -- action bar end caps
 	{ 26, 2, "LEFT", "MultiBarBottomRight", "RIGHT", -30, 38.2, { [0] = 1 } },
-	-- The centre stack, bottom up, each on top of the one below (so nothing
-	-- overlaps whatever the screen's height or UI scale: none of it is
-	-- placed from the screen's middle): the swing timers on bar 2 (in line
-	-- with the screen's middle: bar 1's -141 back), ranged, off hand, main
-	-- hand; the Cooldown Manager's utility and essential rows; then (below,
-	-- with the system's number) the personal resource display, the cast bar
-	-- and the Cooldown Manager's buff icons on top. (Swing timers' setting 3:
-	-- width, 0 the narrowest, as the dev set it in Edit Mode on 2026-11-05.)
-	{ 29, 3, "BOTTOM", "MultiBarBottomLeft", "TOP", 141, ns.LAYOUT_STACK_UP, { [3] = 0 } }, -- swing timers: ranged
-	{ 29, 2, "BOTTOM", "SwingTimerRangedFrame", "TOP", 0, 4, { [3] = 0 } },  -- off hand
-	{ 29, 1, "BOTTOM", "SwingTimerOffHandFrame", "TOP", 0, 4, { [3] = 0 } }, -- main hand
-	{ 20, 2, "BOTTOM", "SwingTimerMainHandFrame", "TOP", 0, 6 },            -- cooldown viewers: utility
-	{ 20, 1, "BOTTOM", "UtilityCooldownViewer", "TOP", 0, 4 },              -- essential
 	-- (No anchor: where the base layout has it. presetOnly: only when made on
 	-- a game preset; on the player's own layout their party frames stay as
 	-- they set them.)
 	{ UNIT_FRAME, PARTY, nil, nil, nil, nil, nil, { [RAID_STYLE_PARTY] = 1 }, presetOnly = true }, -- party frames: raid-style
 }
 
--- The personal resource display's system number, by name (none on a client without it).
+-- The personal resource display's system number, by name (none on a client without it):
+-- /cine debug layout's.
 local PRD_SYSTEM = Enum.EditModeSystem and Enum.EditModeSystem.PersonalResourceDisplay
 if not PRD_SYSTEM and Enum.EditModeSystem then
 	-- (another name on this client: any with "Personal" in it)
 	for key, value in pairs(Enum.EditModeSystem) do
 		if type(key) == "string" and key:find("Personal") then PRD_SYSTEM = value end
 	end
-end
--- In the middle, as retail has it, not in Modern's spot at the left: in the
--- centre stack (DESIGN) on the essential row, the cast bar on it and the buff
--- icons on that. (No such system: the cast bar on the essential row.)
-do
-	local below = "EssentialCooldownViewer"
-	if PRD_SYSTEM then
-		DESIGN[#DESIGN + 1] = { PRD_SYSTEM, nil, "BOTTOM", below, "TOP", 0, 4 }
-		below = "PersonalResourceDisplayFrame"
-	end
-	-- (16 up: Forever's cast bar writes the spell's name under itself, which
-	-- sat on the personal resource display's health bar at 4, 2026-11-13.)
-	DESIGN[#DESIGN + 1] = { 1, nil, "BOTTOM", below, "TOP", 0, PRD_SYSTEM and 16 or 4 } -- cast bar
-	DESIGN[#DESIGN + 1] = { 20, 3, "BOTTOM", "PlayerCastingBarFrame", "TOP", 0, 4 }    -- buff icons
 end
 
 -- Action bars 6-8 at the top middle, not in the middle of the screen where
@@ -1179,6 +1153,197 @@ local function AdoptLayout()
 end
 if _G.EditModeManagerFrame and C_EditMode and C_EditMode.GetLayouts then
 	_G.EditModeManagerFrame:HookScript("OnHide", AdoptLayout)
+end
+
+-- The game's own stack above the bottom bars (BottomManagedFrameContainer: the cast bar, Cooldown Manager
+-- rows, Tracked Buffs and swing timers left in their default position) raised over our bars while our layout's
+-- on. The game starts it over bar 2, but only over a bar 2 in its own place: ours moves it, so the stack came
+-- 35 up, behind the bars (engine rule forever.editmode.bottom-stack-over-default-bars-only). Only the stack
+-- moves, the user 2026-12-13: what's in it stays the game's to place, and closes up as one goes, and one the
+-- player moved in Edit Mode has left it and stays put. Nothing of it is in DESIGN, nor saved.
+-- Its bottom goes CLEAR over the highest bar under it: a bar counts by its place, shown, whatever its alpha,
+-- so the UI fading in CineMode never moves the stack. The stance, pet, possess and totem bars, beside it at
+-- the left, only when they reach under a frame that can sit as low as they do: the cast bar; the Cooldown
+-- Manager's bottom row; what's over that row only with the row off. By their settings, never by what's up now,
+-- so a cast, a buff or a fight starting never moves it. (Not by the stack's own empty 573: a shaman's totem bar,
+-- under nothing, put it 42 up in run qcd00; the user 2026-12-13: "Yes, remove it".) With Frames follow you
+-- sliding any of them they go over those bars, so the bars always count then.
+-- On the game's own SetPoint of it, after each: every layout switch, Edit Mode change, bar shown or hidden
+-- and /reload comes by there (ManageFramePositions). Off our layout, bar 2 in the game's place, or a vehicle's
+-- bar up (which the game counts itself): the game's number stands. Locked in a fight (only with a protected
+-- frame in it): put right as the fight ends.
+-- Cost: nothing between; at each of the game's placings, or a row or swing timer coming or going, a few fields
+-- read and, on our layout, one rect per bar shown and a SetPoint if it moves. No garbage. Never on another client.
+do
+	local stack = ns.CLIENT == "forever" and _G.BottomManagedFrameContainer
+	local CLEAR, WIDE = 10, 573
+	local BARS = { "MainActionBar", "MultiBarBottomLeft", "MultiBarBottomRight", "StanceBar", "PetActionBar",
+		"PossessActionBar", "MultiCastActionBarFrame" }
+	local SMALL = 4 -- (the first of those beside it)
+	local TIMERS = { "SwingTimerMainHandFrame", "SwingTimerOffHandFrame", "SwingTimerRangedFrame" }
+	local ROWS = { "UtilityCooldownViewer", "EssentialCooldownViewer", "BuffIconCooldownViewer" } -- (bottom up, under the timers)
+	local FOLLOWS = { "shoulderCamFollowCast", "shoulderCamFollowSwing", "shoulderCamFollowEssential",
+		"shoulderCamFollowUtility", "shoulderCamFollowBuffIcons" }
+	local CAST = 104 -- (half the cast bar's 208)
+	-- (The totem bar's frame is 230 wide whatever it holds: its buttons, left to right.)
+	local TOTEMS = { "MultiCastSummonSpellButton", "MultiCastSlotButton1", "MultiCastSlotButton2", "MultiCastSlotButton3",
+		"MultiCastSlotButton4", "MultiCastRecallSpellButton" }
+	local games, now      -- the game's last height for it, and the one it has (nil: not placed yet, or not as the game does)
+	local placing, slides = false, nil
+	local late = CreateFrame("Frame")
+
+	-- (Edit Mode's own list, as it last applied it: no copy of every layout made, as GetLayouts' is.)
+	local function OnOurs()
+		local manager = _G.EditModeManagerFrame
+		local info = manager and not manager.overrideLayoutInfo and manager.layoutInfo
+		local layout = info and info.layouts and info.layouts[info.activeLayout]
+		if not layout then return false end
+		return Named(layout) == ns.LAYOUT_NAME or ns.isDev and ns.db ~= nil and ns.db.layoutStackTest == layout.layoutName
+	end
+	local function Slides()
+		local db = ns.db
+		if not (ns.ApplyShoulderCam and db and db.shoulderCam == true and db.shoulderCamFrames == true) then return false end
+		for _, key in ipairs(FOLLOWS) do if db[key] then return true end end
+		return false
+	end
+	local function Plain(value)
+		return type(value) == "number" and not (issecretvalue and issecretvalue(value)) and value or nil
+	end
+
+	-- Half the width of what can be in the stack lower than top, its bottom at floor.
+	local function Reach(floor, top)
+		local half = CAST
+		if GetCVarBool("cooldownViewerEnabled") then
+			local shows = Enum.CooldownViewerVisibleSetting
+			for i, name in ipairs(ROWS) do
+				local row = _G[name]
+				local when = row and row.visibleSetting
+				if row and not row.ignoreFramePositionManager and not (shows and when == shows.Hidden) then
+					half = math.max(half, (Plain(row:GetWidth()) or 0) * row:GetScale() / 2)
+					-- (Always up, so what's over it is always that much higher. Tracked Buffs: not counted on.)
+					if i < 3 and (when == nil or shows and when == shows.Always) then
+						floor = floor + (Plain(row:GetHeight()) or 0) * row:GetScale() + (stack.spacing or 0)
+						if floor >= top then return half end
+					end
+				end
+			end
+		end
+		if GetCVarBool("showSwingTimer") then
+			for _, name in ipairs(TIMERS) do
+				local timer = _G[name]
+				if timer and not timer.ignoreFramePositionManager then
+					half = math.max(half, (Plain(timer:GetWidth()) or 0) * timer:GetScale() / 2)
+				end
+			end
+		end
+		return half
+	end
+
+	-- The right end of the totem bar's last button shown (its own units; nil: none placed).
+	local function LastTotem()
+		for i = #TOTEMS, 1, -1 do
+			local button = _G[TOTEMS[i]]
+			if button and button:IsShown() then
+				local left, _, width = button:GetRect()
+				left, width = Plain(left), Plain(width)
+				return left and width and (left + width) * button:GetEffectiveScale()
+			end
+		end
+	end
+
+	-- The height it should have.
+	local function Wanted()
+		local two, vehicle = _G.MultiBarBottomLeft, _G.OverrideActionBar
+		if not two or not two.IsInDefaultPosition or two:IsInDefaultPosition() or vehicle and vehicle:IsShown()
+			or not OnOurs() then return games end
+		local screen, up = UIParent:GetEffectiveScale(), UIParent:IsVisible()
+		local middle, quarter = UIParent:GetWidth() / 2, UIParent:GetHeight() / 4
+		local want = games
+		for i, name in ipairs(BARS) do
+			local bar = _G[name]
+			-- (The whole UI hidden: by the bar's own switch, or the stack would stay down as it comes back.)
+			if bar and bar:IsShown() and (not up or bar:IsVisible()) then
+				local left, bottom, width, height = bar:GetRect()
+				left, bottom, width, height = Plain(left), Plain(bottom), Plain(width), Plain(height)
+				if left and bottom and width and height then
+					local scale = bar:GetEffectiveScale() / screen
+					left, bottom, width, height = left * scale, bottom * scale, width * scale, height * scale
+					-- (One the player put further up the screen isn't under it.)
+					if width > 1 and height > 1 and bottom < quarter and bottom + height + CLEAR > want then
+						local right, half = left + width, WIDE / 2
+						if i >= SMALL then
+							if i == #BARS then right = (LastTotem() or right * screen) / screen end
+							half = not slides and Reach(want, bottom + height) + CLEAR
+						end
+						if not half or left < middle + half and right > middle - half then want = bottom + height + CLEAR end
+					end
+				end
+			end
+		end
+		return want
+	end
+
+	local function Place()
+		if not games then return end
+		slides = Slides()
+		local want = Wanted()
+		if math.abs(want - now) < 0.5 then return end
+		if InCombatLockdown() and stack:IsProtected() then
+			late:RegisterEvent("PLAYER_REGEN_ENABLED")
+			ns.layoutStackHeld = (ns.layoutStackHeld or 0) + 1 -- (the dev test's)
+			return
+		end
+		placing = true
+		stack:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, want)
+		placing = false
+		now = want
+	end
+
+	if stack and stack.SetPoint then
+		local function Placed(point, relativeTo, relativePoint, y)
+			-- (Not as the game places it: another addon's, left alone.)
+			if point ~= "BOTTOM" or relativeTo ~= UIParent or relativePoint ~= "BOTTOM" then
+				games, now = nil, nil
+				return
+			end
+			games, now = y or 0, y or 0
+			Place()
+		end
+		hooksecurefunc(stack, "SetPoint", function(_, point, relativeTo, relativePoint, _, y)
+			if not placing then Placed(point, relativeTo, relativePoint, y) end
+		end)
+		-- (What can be in it changes: the Cooldown Manager or swing timer switched on or off, a totem learned. The
+		-- game lays the stack out again then, but doesn't place it. The same in and out of a fight: no change.)
+		local function Again() if games then Place() end end
+		for _, name in ipairs({ ROWS[1], TIMERS[1] }) do
+			local frame = _G[name]
+			if frame and frame.HookScript then
+				frame:HookScript("OnShow", Again)
+				frame:HookScript("OnHide", Again)
+			end
+		end
+		if _G.MultiCastActionBarFrame_Update then hooksecurefunc("MultiCastActionBarFrame_Update", Again) end
+		-- (Logging in: Edit Mode may have placed it before this file, or before our settings were read.)
+		late:RegisterEvent("PLAYER_ENTERING_WORLD")
+		late:SetScript("OnEvent", function(self, event)
+			self:UnregisterEvent(event)
+			-- (Frames follow you ticked or not. Called every 0.2 s as the camera eases: two compares. Here, not
+			-- as this file loads: the cameras' files run later, or not at all with them left out.)
+			if event == "PLAYER_ENTERING_WORLD" and ns.ApplyShoulderCam then
+				hooksecurefunc(ns, "ApplyShoulderCam", function()
+					if games and Slides() ~= slides then Place() end
+				end)
+			end
+			if games then
+				Place()
+			elseif ns.NumPoints(stack) == 1 then
+				local point, relativeTo, relativePoint, _, y = stack:GetPoint(1)
+				Placed(point, relativeTo, relativePoint, y)
+			end
+		end)
+	end
+	-- (The dev test: the game's height for it, and the one it has.)
+	function ns.LayoutStack() return games, now end
 end
 
 -- Bar 1's page arrows (up/down): Classic Era (1.15.9) puts them on its right,

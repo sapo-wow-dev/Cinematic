@@ -742,17 +742,20 @@ if CLIENT == "retail" then
 	Closed(ns)
 else
 	print("== layout")
-	-- (The centre stack's lowest frame over the pet and stance bars, 4 up on bar 2 and 30 tall, as measured
-	-- in run q75bc: the Shoulder Cam slides the stack over the pet bar's end.)
+	-- (The layout lists only the bars and what hangs on them, the user 2026-12-13: never the cast bar (1),
+	-- Cooldown Manager rows (20), PRD (21) or swing timers (29).)
 	do
 		local kit = Load("forever", Agreed())
-		local stack, small
+		local allowed = { [0] = true, [3] = true, [4] = true, [9] = true, [13] = true, [14] = true, [15] = true,
+			[25] = true, [26] = true }
+		local seen, other = 0, {}
 		for _, row in ipairs(kit.EDIT_MODE_LAYOUTS[kit.LAYOUT_NAME].design) do
-			if row[4] == "MultiBarBottomLeft" and row[6] == 141 then stack = row[7] end
-			if row[2] == 12 and row[4] == "MultiBarBottomLeft" then small = row[7] end
+			seen = seen + 1
+			-- (The party frames' row: the stand-in's number for it isn't the game's 3.)
+			if not allowed[row[1]] and not row.presetOnly then other[#other + 1] = tostring(row[1]) end
 		end
-		Check("layout: the centre stack starts over the pet and stance bars", stack and small and stack >= small + 30 + 2,
-			("%s up, the pet bar %s up and 30 tall"):format(tostring(stack), tostring(small)))
+		Check("layout: only the bars, XP, bags, menu and party frames listed", seen == 19 and #other == 0,
+			seen .. " rows; also " .. table.concat(other, ", "))
 	end
 	local ns, _, popups = Load("forever", Agreed())
 	ns.WelcomeForever.Show()
@@ -1706,13 +1709,8 @@ do
 			and g.bar1 and g.bar3 and g.menu and g.bags)
 		Check("plays: Layout's bars named Action bar 1, 2, 3", g and g.bar1.text:GetText() == ns.L["Action bar 1"]
 			and g.bar2.text:GetText() == ns.L["Action bar 2"] and g.bar3.text:GetText() == ns.L["Action bar 3"])
-		-- (The PRD and the cast bar on it, outlined where the client has a PRD:
-		-- the layout puts it in the middle, the user 2026-12-08.)
-		Check("plays: Layout's middle: the PRD and cast bar outlined (none without a PRD)",
-			g and ((_G.PersonalResourceDisplayFrame and g.prd and g.cast
-				and g.prd.text:GetText() == ns.L["Personal Resource Display"] and g.cast.text:GetText() == ns.L["Cast bar"])
-				or (not _G.PersonalResourceDisplayFrame and not g.prd)),
-			tostring(_G.PersonalResourceDisplayFrame ~= nil) .. " " .. tostring(g and g.prd ~= nil))
+		-- (Since 2026-12-13 the layout leaves the PRD and the cast bar alone: not outlined.)
+		Check("plays: Layout's demo: no PRD or cast bar outlined", g and g.prd == nil and g.cast == nil)
 		ns.StopShowMe()
 		Check("plays: ... gone at its stop", g and not g:IsShown())
 		-- (A left click on the row, not just its eye, plays the demo, the user
