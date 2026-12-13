@@ -22,7 +22,17 @@ local function Has(log, pattern)
 	end
 end
 
-local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
+-- (A fresh install with Load Quality of Life ticked: a new install starts without it since 2026-12-09,
+-- and favstars then asks for a Reload no one here clicks. As check.lua and loadparts.lua.)
+local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function()
+	rawset(_G, "CinematicDB", { loadQoL = true, resetKept = true })
+end)
+-- (No menu open: the stub's manager answered a table for an open menu's height, and favstars' "%.0f" of it
+-- errored.)
+Menu = { GetManager = function() return nil end }
+-- (No line lit in the left list either: its name read as the stub.)
+SettingsPanel = CreateFrame("Frame", "SettingsPanel")
+SettingsPanel.GetCurrentCategory = function() return nil end
 local now = 100
 local timers, tickers = {}, {}
 GetTime = function() return now end
