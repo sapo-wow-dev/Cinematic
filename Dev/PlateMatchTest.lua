@@ -1289,6 +1289,8 @@ ns.TestKit.Define({
 			-- layout off too (ns.PlateLayoutLevelHidden, by design), and run q4853's "switch off: nothing moved"
 			-- counted those three. Your Level box setting set aside, put back after.)
 			r:Set("styleOver_platePartLevel", "show")
+			-- (The Nameplates page on too: its looks, the layout one, go off with it since 813c496b, 2026-12-11.)
+			r:Set("handlePlates", true)
 			r:Set("handlePlateStyle", true)
 			r:Set("plateLayout", true)
 			r:Set("plateLayoutData", {})
@@ -1558,6 +1560,8 @@ ns.TestKit.Define({
 				local g = page.holder and page.holder.guides
 				local seen = container.healthBar or container
 				-- Its button over the Preview list, and the Unit's middle lines (Layout's own on Layout).
+				-- (On for this step: off to start since look D, 2026-12-11. Off again after the tabs' guides below.)
+				if ns.PlateGuidesSet then ns.PlateGuidesSet(true) end
 				if g then
 					r:Verdict(g.button ~= nil and g.button:IsVisible() and (g.button.text and g.button.text:GetText() or "") == ns.L["Guides"],
 						"the Quick tab's preview has the Guides button")
@@ -2702,7 +2706,6 @@ ns.TestKit.Define({
 					if g and (g.line:IsShown() or g.down:IsShown()) then stillOn = stillOn + 1 end
 				end
 				r:Verdict(stillOn == 0, "Guides off: off on every tab's preview (" .. stillOn .. " still on)")
-				ns.PlateGuidesSet(true)
 				r:Sleep(0.3)
 			end
 			-- The Preview list's picks on every tab (the user 2026-12-02: "going from one tab to another does not
@@ -2853,7 +2856,9 @@ ns.TestKit.Define({
 			key, edited = Theme()
 			r:Verdict(key == "game" and not edited and db.plateQuickTheme == "game", ("The game's picked: %s, edited %s"):format(tostring(key), tostring(edited)))
 			for _, sw in ipairs(SW) do
-				if sw.choices and not ((sw.layout or sw.forever) and ns.isRetail) and not (sw.client and not sw.client()) then
+				-- (Not the parked ones, Class icon's: hidden, in no theme, so they read your own settings.)
+				if sw.choices and not sw.parked and not ((sw.layout or sw.forever) and ns.isRetail)
+					and not (sw.client and not sw.client()) then
 					local want = sw.default or sw.choices[1][1]
 					r:Verdict(ns.PlateQuickState(sw.id) == want, ("The game's: %s reads %s"):format(sw.id, tostring(ns.PlateQuickState(sw.id))))
 				end
@@ -3000,8 +3005,14 @@ ns.TestKit.Define({
 			r:Verdict(CVar("nameplateStyle") == yours, "your plate style back: " .. tostring(CVar("nameplateStyle")))
 			local okB, backH = pcall(function() return copy.HealthBarsContainer:GetHeight() end)
 			local soBack = _G.NamePlateSetupOptions or {}
-			r:Verdict(okB and type(backH) == "number" and soBack.healthBarHeight and math.abs(backH - soBack.healthBarHeight) < 0.6,
-				("the preview back in your style: its bar %s, the game's %s"):format(okB and S(backH) or "?", S(soBack.healthBarHeight)))
+			local backText = ("the preview back in your style: its bar %s, the game's %s"):format(okB and S(backH) or "?",
+				S(soBack.healthBarHeight))
+			-- (Offline every frame is 20 tall, whatever the game's numbers say.)
+			if ns.noRealLayout then r:Skip("no real layout to measure (offline): " .. backText)
+			else
+				r:Verdict(okB and type(backH) == "number" and soBack.healthBarHeight
+					and math.abs(backH - soBack.healthBarHeight) < 0.6, backText)
+			end
 			r:Shot("Quick tab after the style sweep, your style back", { behind = _G.SettingsPanel })
 		end },
 		-- Name alignment as the user does it (2026-12-01, twice: "name alignment not working", Left picked,

@@ -56,10 +56,23 @@ ns.HookOnUpdate = function(frame, fn)
 	updates[#updates + 1] = { frame, fn }
 	return realHook(frame, fn)
 end
+-- (The target picked once it's asked for, as a player would: gone for half a second from each new wait.
+-- Up all along, the kit's WaitFor takes it for one from before the ask and waits for it to change
+-- (2026-12-10, after run qbe46): the compare step never went on.)
+local lastWait, targetBack = nil, 0
+local function TargetStandIn()
+	local run = ns.TestKit and ns.TestKit.Running and ns.TestKit.Running()
+	local wait = run and run.waiting
+	if wait ~= lastWait then
+		lastWait = wait
+		if wait then targetBack = now + 0.5 end
+	end
+end
 local function Advance(seconds)
 	local stop = now + seconds
 	while now < stop do
 		now = now + 0.1
+		TargetStandIn()
 		local due = {}
 		for i = #timers, 1, -1 do
 			if timers[i].at <= now then due[#due + 1] = table.remove(timers, i) end
@@ -87,7 +100,7 @@ ns.PadTestBoxHide = function() end
 
 local fight = false
 InCombatLockdown = function() return fight end
-UnitExists = function(unit) return unit == "target" or unit == "player" end
+UnitExists = function(unit) return unit == "player" or unit == "target" and now >= targetBack end
 UnitName = function() return "Gnoll Brute" end
 _G.C_XMLUtil = { GetTemplateInfo = function() return { type = "Button" } end }
 
@@ -97,14 +110,14 @@ local panel = CreateFrame("Frame", "SettingsPanel", UIParent)
 local opened = {}
 ns.OpenOptions = function(page)
 	-- (The navline step (f0027c96): the left list's Nameplates line (a path) opens its icon's last tab
-	-- (ns.LastHubTab: Quick with none saved, as hublasttab.lua checks), and a page asked for opens
+	-- (ns.LastHubTab: Show with none saved, as hublasttab.lua checks), and a page asked for opens
 	-- under its icon by the real ns.OpenOptions, saving the pick. In game the line's page picks the tab
 	-- as it shows; this window doesn't.)
 	local run = ns.TestKit and ns.TestKit.Running and ns.TestKit.Running()
 	if run and run.step and run.step.key == "navline" and type(page) == "string" then
 		local name = page:match("([^/]+)$")
 		if page:find("/", 1, true) then
-			for _, icon in ipairs(ns.HubIcons and ns.HubIcons("Style") or {}) do
+			for _, icon in ipairs(ns.HubIcons and ns.HubIcons("UI Manager") or {}) do
 				local tab = icon.name == name and ns.LastHubTab and ns.LastHubTab(icon.frame)
 				if tab then name = tab.english end
 			end
@@ -212,8 +225,9 @@ local done = Has(log, "DONE: ")
 -- 054eea1e; +1: step nameonly, its Skip step clicked offline (no name-only plate here), 1f6ed900; +2:
 -- quickpage's "spell name on the bar's bottom" at the game's height read at two places now the stand-in's
 -- spell name follows its Layout y (gameplate_parts.lua's CastLayout), offline only, 2026-12-03; +2: the steps
--- added after f0027c96, counted 2026-12-09.)
-Check("finished DONE, nothing failed", done ~= nil and done:find(" 0 fail", 1, true) ~= nil and done:find(" 169 skip", 1, true) ~= nil,
+-- added after f0027c96, counted 2026-12-09; +1: quickgamenumbers' preview back in your style, its bar
+-- measured in game only, 2026-12-12.)
+Check("finished DONE, nothing failed", done ~= nil and done:find(" 0 fail", 1, true) ~= nil and done:find(" 170 skip", 1, true) ~= nil,
 	done or Has(log, "verdict FAIL") or Has(log, "STOPPED"))
 Check("no Lua error in the test", Has(log, "FAIL Lua error") == nil, Has(log, "FAIL Lua error"))
 Check("full: the proven steps run too", Has(log, "proven, left out") == nil and Has(log, "step 1 templates") ~= nil)
@@ -310,7 +324,8 @@ Check("plain: the theme pointed at checked (new on the previewer)", Has(log, "ve
 -- steps are proven, left out.)
 -- (3: and Nameplate Quick again after your target's plate is shot, the settings hidden for it.)
 -- (4: and Nameplate Quick for the Themes tab's step, d434cc68. navline's opens go to the real window.)
-Check("plain: the off pass, the state loop and Customize left out", #opened - openedBefore == 4
+-- (5: and Nameplate Quick for quickgamenumbers, ba50667c, counted 2026-12-12.)
+Check("plain: the off pass, the state loop and Customize left out", #opened - openedBefore == 5
 	and Has(log, "verdict PASS stylepage: page switch off") == nil and Has(log, "verdict PASS stylepage: Customize opens") == nil
 	-- (2026-11-25 Style Studio: 2 proven lines, was 3; the Customize button is gone, its proven check with it.
 	-- OK'd by the user.)
