@@ -271,6 +271,14 @@ OFFLINE_TESTS = [
     ("a bar's numbers sized to fit their bar (the thin mana bar's)", "Tools/offline/bartextsize.lua"),
     ("mana words are whole numbers, never 338.00003051758 (secret mana after a cast)", "Tools/offline/wholemana.lua"),
     ("settings opened in a fight: the gamepad UI's blocked lines kept out of the dev box", "Tools/offline/quietblock.lua"),
+    # (A profile each: 66 cells of a login or two, about 3 s a cell. All four in one took 12 to 15 minutes alone
+    # and was stopped at 344 s, 4 times an older run's time. 2026-12-12.)
+    ("Options > Nameplates through CineMode on and off, Balanced", "Tools/offline/panelpagematrix.lua", "profile=Balanced"),
+    ("Options > Nameplates through CineMode on and off, Cinema", "Tools/offline/panelpagematrix.lua", "profile=Cinema"),
+    ("Options > Nameplates through CineMode on and off, Shoulder Cam", "Tools/offline/panelpagematrix.lua",
+     "profile=Shoulder_Cam"),
+    ("Options > Nameplates through CineMode on and off, Auto-Hide UI", "Tools/offline/panelpagematrix.lua",
+     "profile=Auto-Hide_UI"),
 ]
 
 
