@@ -8260,6 +8260,62 @@ end
 -- shared code reads the default, on. (An earlier build of this branch kept it
 -- off for old accounts: ns.FollowGameForOld, removed.)
 
+-- The Nameplates rows' Looks (targetArrowLook..., <row>MarkLook...) are part of
+-- a profile since 2026-12-13 (Core.lua's MarkRowDefault). Before, the ones in
+-- use stayed on whatever was loaded, so that's what each place a profile can
+-- come from gets now: the saved profiles, the built-ins not used yet, the
+-- reset points, the backups and the deleted profiles' backups. Whatever a
+-- player loads next looks as it did. A look already in one was never loaded:
+-- dropped. A new install's never. Once.
+-- (A built-in still saved under its old name gets no copy of its own: the old
+-- one moves over only where there's none, Profiles.lua's ns.InitProfiles, so
+-- its settings would be lost. The old one gets the looks, and moves with them.)
+-- Cost: once ever, a pass over the keys of each copy.
+-- (db: the saved settings; Tools/offline/rowlookupdatematrix.lua hands in pretend ones.)
+function ns.RowLooksIntoProfiles(db)
+	local function Looks(store)
+		local found = {}
+		for key, value in pairs(store) do
+			if ns.MarkLookKey(key) then found[key] = value end
+		end
+		return found
+	end
+	local live = Looks(db)
+	local function Put(store)
+		if type(store) ~= "table" then return end
+		for key in pairs(Looks(store)) do store[key] = nil end
+		for key, value in pairs(live) do store[key] = value end
+	end
+	local profiles = type(db.profiles) == "table" and db.profiles or {}
+	if next(live) then
+		db.profiles = profiles
+		for _, profile in ipairs(ns.BUILTIN_PROFILES) do
+			local saved = profiles[profile.name] ~= nil
+			for _, old in ipairs(profile.oldNames or {}) do saved = saved or profiles[old] ~= nil end
+			if not saved then profiles[profile.name] = {} end
+		end
+	end
+	for _, list in ipairs({ profiles, type(db.profileResetPoints) == "table" and db.profileResetPoints or {} }) do
+		for _, copy in pairs(list) do
+			Put(type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy)
+		end
+	end
+	local function PutBackups(list)
+		for _, backup in ipairs(type(list) == "table" and list or {}) do
+			if type(backup) == "table" then Put(backup.settings) end
+		end
+	end
+	for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do PutBackups(list) end
+	for _, entry in pairs(type(db.deletedProfiles) == "table" and db.deletedProfiles or {}) do
+		if type(entry) == "table" then PutBackups(entry.backups) end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.rowLooksInProfilesV1 then return end
+	if not ns.newInstall then ns.RowLooksIntoProfiles(ns.db) end
+	ns.db.rowLooksInProfilesV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

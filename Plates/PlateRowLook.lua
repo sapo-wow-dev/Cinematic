@@ -13,10 +13,10 @@
 
 local _, ns = ...
 local CreateFrame, _, C_Timer = ns.TimedFile("Plates/PlateRowLook.lua")
-ns.Module("style", function() -- (the rest of this file: only with Style loaded, Modules.lua)
-
 -- The settings, by their part of a key, and what each holds while it's the
 -- Default row's (nil, or these).
+-- (Made with Style left out too: profiles keep the looks by them, Core.lua's
+-- MarkRowDefault. Without, a switch then dropped them from the profile left.)
 local KEYS = { "LookTexture", "LookBorder", "LookBorderSize", "LookBorderR", "LookBorderG", "LookBorderB",
 	"LookFont", "LookTextSize", "LookOutline", "LookShadow", "LookLevel", "LookGradient", "LookGradR", "LookGradG",
 	"LookGradB" }
@@ -25,6 +25,7 @@ local DEFAULT_VALUE = { LookTexture = "default", LookBorder = "default", LookFon
 	LookOutline = -1, LookShadow = "default", LookLevel = "default", LookBorderSize = 1, LookBorderR = 0,
 	LookBorderG = 0, LookBorderB = 0, LookGradient = "default", LookGradR = 0.1, LookGradG = 0.1, LookGradB = 0.1 }
 ns.PLATE_LOOK_DEFAULTS = DEFAULT_VALUE
+ns.Module("style", function() -- (the rest of this file: only with Style loaded, Modules.lua)
 
 local function IsDefault(key, value)
 	return value == nil or value == DEFAULT_VALUE[key]

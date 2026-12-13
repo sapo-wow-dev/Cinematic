@@ -1268,10 +1268,20 @@ function ns.MarkRowDefault(key)
 		local id, rest = key:match("^(%l[%a%d]-)(Mark%u%a*)$")
 		if not id then id, rest = key:match("^(%l[%a%d]-)(Color%u%a*)$") end
 		if not id then id, rest = key:match("^(%l[%a%d]-)(When[%a%d]*)$") end
-		split = id and { id, rest } or false
+		-- (A row's Look, Default's and your target's own key too: PlateRowLook.lua. The third: its part
+		-- of the key, "LookFont".)
+		local look = id and rest:match("^Mark(Look%u%a*)$") or key:match("^targetArrow(Look%u%a*)$")
+		if look then id = id or "target" end
+		split = id and { id, rest, look } or false
 		markRowSplit[key] = split
 	end
 	local id, rest = split and split[1], split and split[2]
+	-- (2026-12-13: not known here, a row's look stayed on as another profile was loaded, and exports
+	-- and backups left it out. Card Tools/audits/2026-12-13-row-looks-profiles.md.)
+	if split and split[3] then
+		return (id == "others" or ns.MarkRowValid(id)) and ns.PLATE_LOOK_DEFAULTS
+			and ns.PLATE_LOOK_DEFAULTS[split[3]] or nil
+	end
 	if not id or not ns.MarkRowValid(id) then
 		return nil
 	end
@@ -1281,6 +1291,11 @@ function ns.MarkRowDefault(key)
 	-- (Aggro on you's Your target's for Also color: off.)
 	if default == nil and rest == "MarkAlsoSame" then default = false end
 	return default
+end
+-- Whether a key is a Nameplates row's Look setting.
+function ns.MarkLookKey(key)
+	return type(key) == "string" and key:find("Look", 1, true) ~= nil and ns.MarkRowDefault(key) ~= nil
+		and markRowSplit[key] and markRowSplit[key][3] ~= nil or false
 end
 DEFAULTS.aggroMarkShow = true
 DEFAULTS.aggroMarkStyle = "same"
