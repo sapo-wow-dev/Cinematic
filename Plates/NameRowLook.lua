@@ -135,6 +135,23 @@ if ns.RECENT_ALLIES_ON then
 	ROW_DEFAULTS.nameLookRecentAlliesColour, ROW_DEFAULTS.nameLookRecentAlliesFriends = true, "ally"
 end
 function ns.NameRowDefault(key) return ROW_DEFAULTS[key] end
+-- Whether a value is of the kind a name setting holds (GAME's: Size a number, Shadow on or off), or
+-- "inherit"; false for any other key. An import or a backup asks it where a value isn't of its
+-- default's type (Profiles.lua's KnownProfileSetting): the default is the word "inherit", so every
+-- number and on/off was dropped. Colour takes words too ("class", "one").
+-- (Cost: only for a value refused by type, on an import or a restore.)
+function ns.NameValueFits(key, value)
+	if not (key:find("^plateName") or key:find("^nameLook")) then return false end
+	for _, row in ipairs(ns.NAME_ROWS) do
+		local prefix = row.key == "all" and "plateName" or "nameLook" .. row.key
+		local setting = key:sub(1, #prefix) == prefix and key:sub(#prefix + 1)
+		if setting and GAME[setting] ~= nil then
+			return value == "inherit" or type(value) == type(GAME[setting])
+				or setting == "Colour" and type(value) == "string"
+		end
+	end
+	return false
+end
 -- (A row's settings' keys, for its page's RecordKey.)
 function ns.NameRowKeys(row)
 	local list = {}

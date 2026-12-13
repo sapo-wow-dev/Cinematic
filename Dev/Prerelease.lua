@@ -194,11 +194,10 @@ Smoke("profile share: export, read back the same", function()
 	local text = ns.ExportProfile(name)
 	local info, why = ns.ReadSharedProfile(text)
 	if not info then return "fail", "read back: " .. tostring(why) end
+	-- (One the import refuses counts too: skipping those here hid Name Style's, 2026-12-13.)
 	local want, wrong = ns.ProfileForSharing(name), {}
 	for key, value in pairs(want) do
-		if ns.KnownProfileSetting(key, value) and not Same(value, info.settings[key]) then
-			wrong[#wrong + 1] = key
-		end
+		if not Same(value, info.settings[key]) then wrong[#wrong + 1] = key end
 	end
 	table.sort(wrong)
 	if #wrong > 0 then return "fail", ("%d settings came back different: %s"):format(#wrong, List(wrong, 8)) end

@@ -1552,7 +1552,8 @@ function ns.KnownProfileSetting(key, value)
 	if default == nil then default = ns.MarkRowDefault(key) end
 	if default == nil or not IsProfileKey(key) then return false end
 	if WORD_OR_NUMBER[key] then return type(value) == "string" or type(value) == "number" end
-	return type(value) == type(default)
+	-- (Name Style's settings start as the word "inherit", whatever kind their values are: NameRowLook.lua.)
+	return type(value) == type(default) or ns.NameValueFits ~= nil and ns.NameValueFits(key, value)
 end
 
 -- The lists read entry by entry, from a shared string: each entry as the
