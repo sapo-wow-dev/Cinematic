@@ -23,6 +23,12 @@
 --     back by itself; off gives the game its 1; on again for the reload.
 --   4 reload (one click), 5 afterreload: held off again by itself after the
 --     login, and one Yes/No: the offset on screen.
+--   (Keep the shoulder when selecting yourself, from the gamepad:)
+--   6 selfpress: friendly targeting's "you" button (bottom face button) clears
+--     your target instead, the offset kept, our target frame of you up; Back
+--     puts it away.
+--   7 selffight: the same press in a fight: you're never targeted, nothing
+--     blocked as the game's bar comes and goes.
 -- Shoulder Cam's own writes held (ns.shoulderTestHold) meanwhile. Put back
 -- at the end: the game's temp 1, your own stored value under it, the offset.
 -- Dev copy only. Ledger: Tools/tests/shoulder-gamepad.md.
@@ -311,13 +317,97 @@ local function StepAfterReload(r)
 	r:Verdict(answer == "Yes, off to a side", "the Shoulder Cam's offset shows with the gamepad UI on")
 end
 
+-- Every press of the gamepad's "you" button, down only: your target before
+-- and after it (PreClick, PostClick: the game's own action runs between).
+local press = { count = 0, fights = 0, selfs = 0, hooked = {} }
+local function Targeted()
+	if not UnitExists("target") then return "none" end
+	return ns.Flag(UnitIsUnit("target", "player")) and "you" or "someone"
+end
+local function HookPress(r, button)
+	press.r = r
+	if press.hooked[button] then return end
+	press.hooked[button] = true
+	button:HookScript("PreClick", function(_, _, down) if down then press.before = Targeted() end end)
+	button:HookScript("PostClick", function(self, mouse, down)
+		if not down then return end
+		local after = Targeted()
+		press.count = press.count + 1
+		if InCombatLockdown() then press.fights = press.fights + 1 end
+		if after == "you" then press.selfs = press.selfs + 1 end
+		if press.r then
+			press.r:Log(("press %d (%s): target %s -> %s, in a fight %s, the button's unit %s"):format(press.count, Text(mouse),
+				Text(press.before), after, Text(InCombatLockdown()), Text(self:GetAttribute("unit"))))
+		end
+	end)
+end
+
+-- (The shoulder button, not the trigger: "which trigger?", the user, q5107.
+-- The game's GamepadSwapTargetModifiers swaps LB and RB.)
+local FACE = ("hold %s (the green crosshair: your portrait shows), press the bottom face button (A on the bar), let go"):format(
+	GetCVar("GamepadSwapTargetModifiers") == "1" and "RB, the right shoulder button" or "LB, the left shoulder button")
+
+-- (The option on, with every place and camera that'd pause it allowed; the
+-- button covered, or why not.)
+local function SelfOn(r)
+	if Style() ~= "1" then r:Skip("the gamepad UI isn't on") return nil end
+	ns.shoulderTestHold = nil
+	ShoulderOn(r)
+	r:Set("shoulderCamFakeSelf", true)
+	r:Set("shoulderCamAlways", true)
+	for _, key in ipairs({ "shoulderCamAllowVista", "shoulderCamAllowCozy", "shoulderCamAllowAFK" }) do r:Set(key, true) end
+	ns.ApplyShoulderCam()
+	local from = GetTime()
+	r:WaitFor(nil, { handsOff = true, check = function()
+		return ns.ShoulderSelfPadButton() ~= nil or GetTime() - from > 6
+	end })
+	local state = ns.ShoulderFakeSelfState()
+	local button = ns.ShoulderSelfPadButton()
+	r:Log(("the option %s (%s); the gamepad's button %s, type %s, unit %s, after %.1f s"):format(state.want and "on" or "NOT on",
+		Text(state.why), button and Text(button:GetName()) or "not covered", Text(button and button:GetAttribute("type")),
+		Text(button and button:GetAttribute("unit")), GetTime() - from))
+	r:Verdict(button ~= nil and button:GetAttribute("unit") == "none", "the gamepad's button for yourself is covered")
+	if button then HookPress(r, button) end
+	return button
+end
+
+local function StepSelfPress(r)
+	if InCombatLockdown() then return r:Skip("in a fight: out of one, please (Requeue)") end
+	if not SelfOn(r) then return end
+	r:Sleep(1.5) -- (the offset's ease in, BLEND_TIME 0.9 s)
+	local from, selfs = press.count, press.selfs
+	r:WaitFor("Select yourself: " .. FACE, { check = function() return press.count > from end })
+	r:Sleep(1.5) -- (the game's own ease to the middle, ~0.5 s, would be over)
+	r:Verdict(press.selfs == selfs and Targeted() ~= "you", "the press didn't target you")
+	r:Verdict((tonumber(GetCVar(SHOULDER)) or 0) ~= 0 and Read() == "0",
+		("the shoulder kept: offset %s, centering %s"):format(Text(GetCVar(SHOULDER)), Read()))
+	local up = ns.ShoulderSelfTargetUp()
+	r:Verdict(up, "our target frame of you is up")
+	r:Shot("after selecting yourself from the gamepad")
+	if not up then return end
+	r:WaitFor("Press Back (the right face button, the red X on the bar)",
+		{ check = function() return not ns.ShoulderSelfTargetUp() end })
+	r:Pass("our target frame of you put away (the main log says by what)")
+end
+
+local function StepSelfFight(r)
+	if not SelfOn(r) then return end
+	local from, selfs = press.fights, press.selfs
+	r:WaitFor("Attack an easy mob. IN THE FIGHT, " .. FACE, { check = function() return press.fights > from end })
+	r:Sleep(3) -- (the game's bar put away in the fight: a blocked line would come now)
+	r:Verdict(press.selfs == selfs, "in the fight the press didn't target you")
+	r:Log(("after it: target %s, our target frame of you %s, offset %s"):format(Targeted(),
+		ns.ShoulderSelfTargetUp() and "up" or "away", Text(GetCVar(SHOULDER))))
+end
+
 if not ns.TestKit then return end
 ns.TestKit.Define({
 	name = "shoulderpad", key = "shoulderPadTest", title = "Shoulder Cam with the gamepad UI",
 	about = "the gamepad UI's temp Keep Character Centered: an addon's own temp 0 (A) or the temp taken away (B); does the offset show",
-	needs = "on foot, out of a fight, nothing targeted, the camera zoomed out a bit",
+	needs = "outdoors on foot near an easy mob, out of a fight, nothing targeted, the camera zoomed out a bit",
 	gamepad = true,
-	settings = { "shoulderCam", "shoulderCamNoticed", "cameraModes", "outsideCineCameras", "outsideCineShoulder" },
+	settings = { "shoulderCam", "shoulderCamNoticed", "cameraModes", "outsideCineCameras", "outsideCineShoulder",
+		"shoulderCamFakeSelf", "shoulderCamAlways", "shoulderCamAllowVista", "shoulderCamAllowCozy", "shoulderCamAllowAFK" },
 	files = { "Camera/ShoulderCam.lua" },
 	cvars = { CENTERED, REDUCE, SHOULDER, "cameraFov" },
 	consoleWords = { "Centered" },
@@ -347,5 +437,9 @@ ns.TestKit.Define({
 			proven = "q8703 (2026-12-10)" },
 		{ key = "afterreload", title = "after the login: held off again by itself, the offset on screen",
 			run = StepAfterReload, proven = "q8703 (2026-12-10): 0 at 0.2 s, offset 1.85, you said off to a side" },
+		{ key = "selfpress", title = "selecting yourself from the gamepad keeps the shoulder", run = StepSelfPress,
+			proven = "q5107 (2026-12-13): never targeted, offset 0.92 kept, our target frame of you up, Back put it away" },
+		{ key = "selffight", title = "the same press in a fight", run = StepSelfFight,
+			proven = "q5107 (2026-12-13): target someone -> none in the fight, 0 blocked" },
 	},
 })

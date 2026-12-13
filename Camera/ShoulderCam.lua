@@ -2620,12 +2620,25 @@ do
 		icon:SetSize(spot[3], spot[4])
 		icon:Show()
 	end
+	-- Your name as the game's unit frames write it (Blizzard_UnitFrame
+	-- UnitFrame_Update): with your surname on WoW Forever unless you've set
+	-- yours not to show. (UnitName alone is the first name: ours read "Sapo"
+	-- beside the game's "Sapo Druid", q5107 2026-12-13.)
+	function stand.YourName()
+		local unique, info, util = _G.RegionalUniqueNamesEnabled, _G.C_PlayerInfo, _G.NameUtil
+		if unique and unique() and info and info.ShouldDisplaySurname and not info.ShouldDisplaySurname()
+			and util and util.GetUnitFirstName then
+			return util.GetUnitFirstName("player")
+		end
+		return _G.GetUnitName and _G.GetUnitName("player")
+	end
 	local function Looks()
 		local f = stand.frame
 		if not (f and f:IsShown()) then return end
 		pcall(Pvp)
 		pcall(SetPortraitTexture, stand.portrait, "player")
-		stand.name:SetText(UnitName("player"))
+		local named, yourName = pcall(stand.YourName)
+		stand.name:SetText(named and yourName or UnitName("player"))
 		stand.level:SetText(UnitLevel("player"))
 		if stand.reaction then
 			local ok, r, g, b = pcall(UnitSelectionColor, "player")
@@ -3364,12 +3377,59 @@ do
 		armedParty[frame] = nil
 		ns.Log("shoulder", "selecting yourself: party frame back to the game's: " .. PartyName(frame))
 	end
+	-- The gamepad UI's own way to select you (WoW Forever): friendly
+	-- targeting's bottom face button, a secure button with type "target" and
+	-- unit "player" (Blizzard_GamepadActionBars FriendlyTargetingActionBar.lua
+	-- SetUpFaceBottom). Its unit "none" instead: the game's own target action
+	-- clears your target then (SecureTemplates.lua), in fights too, and
+	-- nothing else of the button changes. Swapping its sides (the CVar
+	-- GamepadSwapFriendlyTargetActions) resets every button and gives "player"
+	-- to another, so it's looked up each time, and put back only while it
+	-- still reads ours. Its click hooked on PostClick: the swap sets OnClick
+	-- again, which would drop a hook there. The button goes down and up: down
+	-- counts, as the game's action does.
+	-- The gamepad's Back button clears your target, so it puts the stand-in
+	-- away too (Esc's part on a keyboard).
+	-- Cost: with SyncParty, at most once a second out of fights, no garbage.
+	function stand.PadClick(self, mouse, down)
+		if down and stand.padButton == self then SelectedYourself(self, mouse) end
+	end
+	function stand.PadBack(_, _, down)
+		if down then StandDown("the gamepad's Back button") end
+	end
+	stand.padHooked = {}
+	function stand.SyncPad()
+		local bar = state.want and drive.pad.PadUI() and _G.GamepadMainActionBarFramePageUnitFriendlyTargetingActionBar
+		local button = bar and bar.faceBottomButton or nil
+		local was = stand.padButton
+		if was and was ~= button then
+			stand.padButton = nil
+			if was:GetAttribute("unit") == "none" then was:SetAttribute("unit", "player") end
+			ns.Log("shoulder", "selecting yourself: the gamepad's button for it back to the game's")
+		end
+		if not button or button:GetAttribute("unit") ~= "player" then return end
+		button:SetAttribute("unit", "none")
+		stand.padButton = button
+		if not stand.padHooked[button] then
+			stand.padHooked[button] = true
+			button:HookScript("PostClick", stand.PadClick)
+		end
+		local main = _G.GamepadMainActionBarFrame
+		local bars = main and main.PageUnit and main.PageUnit.actionBars
+		local back = bars and bars.topBar and bars.topBar.Right and bars.topBar.Right.ActionButton3
+		if back and not stand.padHooked[back] then
+			stand.padHooked[back] = true
+			back:HookScript("PostClick", stand.PadBack)
+		end
+		ns.Log("shoulder", "selecting yourself: the gamepad's button for it covered")
+	end
 	-- (Out of fights, about once a second: the frames showing you now set up,
 	-- any no longer you, or with the option off, put back.)
 	local function SyncParty(elapsed)
 		partyClock = partyClock + (elapsed or 1)
 		if partyClock < 1 or InCombatLockdown() then return end
 		partyClock = 0
+		ns.Guard(stand.SyncPad)
 		local mine = {}
 		if state.want and not (IsLoaded and ns.Flag(IsLoaded("Clique"))) then
 			for _, frame in ipairs(PartyFrames()) do
@@ -3393,7 +3453,8 @@ do
 		end
 		return false
 	end
-	function stand.AnyArmed() return next(armedParty) ~= nil end
+	function stand.AnyArmed() return next(armedParty) ~= nil or stand.padButton ~= nil end
+	function ns.ShoulderSelfPadButton() return stand.padButton end -- (the tests)
 	function ns.ShoulderSelfPartyFrames()
 		local names = {}
 		for frame in pairs(armedParty) do names[#names + 1] = PartyName(frame) end
