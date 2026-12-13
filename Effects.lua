@@ -6414,7 +6414,13 @@ function ns.UpdatePlates(cinematic, elapsed)
 			end
 		end
 	end
-	duels.Sync(duels.NotWatchingWhy() == nil or MarkersHiddenOverFriends())
+	local notWatching = duels.NotWatchingWhy()
+	local marks = notWatching ~= nil and MarkersHiddenOverFriends()
+	duels.Sync(notWatching == nil or marks)
+	-- (Whether the watch needs friendly players' plates and bars, CineMode's
+	-- every-plate hold having neither since 2026-11-17: asked for below. As it
+	-- was through a fight, or they'd go and come back with each one.)
+	if notWatching ~= "in combat" then duels.needsPlates = notWatching == nil and ns.db.handlePlates or false end
 	UpdateLockedPlates()
 	if platesForced then
 		ns.ShowPlatesNow()
@@ -6431,17 +6437,21 @@ function ns.UpdatePlates(cinematic, elapsed)
 		end
 		-- (Friendly players' bars and minions' plates: where a row can show them.)
 		local body, minions, players = ns.plates.FriendWants(placeSuffix)
-		-- (Not let go under a duel's own hold on the same setting: the first to
-		-- let go would put yours back from under it.)
-		if duels.on and ns.plates.FRIEND_BODY_CVARS.active then body = true end
+		-- (Duel Vision reads both players' plates and bars: on while it watches.
+		-- It only kept on what something else had turned on: no duel seen from a
+		-- login with Emote Vision off, and a friend targeted once left every
+		-- friendly player's plate on till CineMode ended. The markers hidden over
+		-- friends still only keep what's on: every friendly plate in a city is
+		-- the costliest thing here. Fix card 2026-12-12-duel-plates-hold.md.)
+		if duels.needsPlates or (marks and ns.plates.FRIEND_BODY_CVARS.active) then body = true end
 		ns.ApplyCVarSet(ns.plates.FRIEND_BODY_CVARS, body)
 		local minionsWere = ns.plates.FRIEND_MINION_CVARS.active
 		ns.ApplyCVarSet(ns.plates.FRIEND_MINION_CVARS, minions)
 		if not minionsWere and ns.plates.FRIEND_MINION_CVARS.active and not OwnKindShown("FriendlyMinions") then
 			combatCap.FriendlyMinions = 0
 		end
-		-- (Friendly players' plates: under a duel's hold too, as above.)
-		if duels.on and ns.plates.FRIEND_PLAYER_CVARS.active then players = true end
+		-- (Friendly players' plates: for a duel too, as above.)
+		if duels.needsPlates or (marks and ns.plates.FRIEND_PLAYER_CVARS.active) then players = true end
 		local playersWere = ns.plates.FRIEND_PLAYER_CVARS.active
 		ns.ApplyCVarSet(ns.plates.FRIEND_PLAYER_CVARS, players)
 		if not playersWere and ns.plates.FRIEND_PLAYER_CVARS.active and not OwnKindShown("Friends") then
