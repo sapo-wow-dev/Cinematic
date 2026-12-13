@@ -184,7 +184,7 @@ L["Accepting a quest or progress on one (Quest tracker page)."] = "퀘스트를 
 L["Gamepad input"] = "게임패드 입력"
 L["Pressing a gamepad button (Gamepad Frames page)."] = "게임패드 버튼을 눌렀을 때 (게임패드 페이지)."
 L["Group joins or leaves"] = "파티 참가 또는 떠남"
-L["Someone joining or leaving your party or raid, or you joining or leaving one."] = "누군가 파티나 공격대에 참가하거나 떠날 때, 또는 내가 참가하거나 떠날 때."
+L["Someone joining or leaving your party or raid, or you joining or leaving one (Party & Raid page)."] = "누군가 파티나 공격대에 참가하거나 떠날 때, 또는 내가 참가하거나 떠날 때 (파티 & 공격대 페이지)."
 L["Cooldown recharging"] = "재사용 대기시간 충전 중"
 L["Action bars"] = "행동 단축바"
 L["Action bars 6-8"] = "행동 단축바 6-8"
@@ -3027,7 +3027,7 @@ L["Date"] = "날짜"
 L["None yet: calibrate to add one."] = "아직 없음: 보정해서 추가하세요."
 L["Good"] = "좋음"
 L["Not used"] = "사용 안 함"
-L["Cinema, over your shoulder. The camera sits over your shoulder with you to one side of the screen, and your resources, cast bar and Cooldown Manager sit under you and slide along with you. Fights bring up your personal resource display instead of your portrait. Everything else is Cinema's: as little UI as possible, every camera, Vision and all the atmosphere."] = "Cinema를 어깨 너머로. 카메라가 어깨 너머에 있고 나는 화면 한쪽에 있으며, 자원, 시전 바, 재사용 대기시간 관리자가 내 아래에서 함께 미끄러집니다. 전투에서는 초상화 대신 개인 자원 표시가 나옵니다. 나머지는 모두 Cinema와 같습니다: 최소한의 UI, 모든 카메라, 비전, 그리고 모든 분위기."
+L["Cinema, over your shoulder. The camera sits over your shoulder with you to one side of the screen. Everything else is Cinema's: as little UI as possible, every camera, Vision and all the atmosphere."] = "Cinema를 어깨 너머로. 카메라가 어깨 너머에 있고 나는 화면 한쪽에 있습니다. 나머지는 모두 Cinema와 같습니다: 최소한의 UI, 모든 카메라, 비전, 그리고 모든 분위기."
 
 -- Shoulder Cam: the welcome level, its test and Customize choices (ProfileChoices.lua, Welcome.lua, ShowMe.lua)
 L["Your resources at the bottom middle, everything hung on them"] = "자원을 화면 아래 가운데에, 모든 것을 그 위에 연결"
@@ -3523,7 +3523,7 @@ L["How long the camera takes to glide back after you clear your target."] = "대
 L["Glide back when you clear your target"] = "대상 해제 시 부드럽게 돌아가기"
 L["Glides back instead of snapping when you clear your target, briefly using soft enemy targeting."] = "대상을 해제할 때 확 튀지 않고 부드럽게 돌아갑니다. 잠깐 적 자동 대상 지정을 씁니다."
 L["The ticked frames slide over to where you are on the screen."] = "체크한 창이 화면에서 캐릭터가 있는 쪽으로 미끄러져 갑니다."
-L["Your cast bar and Personal Resource Display slide along as the camera turns to your target."] = "카메라가 대상 쪽으로 돌 때 시전 바와 개인 자원 표시도 함께 미끄러집니다."
+L["The frames ticked on the Follow HUD tab slide along as the camera turns to your target."] = "카메라가 대상 쪽으로 돌 때 '따라오는 HUD' 탭에서 체크한 프레임도 함께 미끄러집니다."
 L["Slides with you."] = "함께 미끄러집니다."
 L["Loss of control"] = "제어 불가"
 L["Floating combat text"] = "전투 문자"
@@ -5523,7 +5523,6 @@ L["How long the gamepad action bars take to fade in."] = "게임패드 행동 �
 L["Off. Right-click to turn it on."] = "꺼짐. 오른쪽 클릭하면 켭니다."
 L["Right-click to turn it off."] = "오른쪽 클릭하면 끕니다."
 L["CineMode hides nameplates and names: pick which show, and when."] = "CineMode는 이름표와 이름을 숨깁니다: 어떤 것을 언제 보일지 고르세요."
-L["Lets CineMode fade nameplates and names as this page says."] = "이 페이지 설정대로 CineMode가 이름표와 이름을 흐리게 합니다."
 L["Lets CineMode fade nameplates as this page says."] = "이 페이지 설정대로 CineMode가 이름표를 흐리게 합니다."
 L["Lets CineMode hide names over heads as this page says."] = "이 페이지 설정대로 CineMode가 머리 위 이름을 숨깁니다."
 L["Shows everywhere, in fights and out."] = "전투 중이든 아니든 어디서나 표시합니다."
@@ -7413,7 +7412,6 @@ L["Cinematic never turns them on."] = "Cinematic은 이것들을 절대 켜지 �
 L["Cinematic's page comes up when the fight ends"] = "전투가 끝나면 Cinematic 페이지가 다시 나옴"
 L["Click"] = "클릭"
 L["Click a nameplate: a line from your click to you, for a moment. Bolt and Lightning land with a flash."] = "이름표 클릭: 클릭한 곳에서 나에게 잠깐 선이 그어집니다. 번개 화살과 번개는 번쩍이며 떨어집니다."
-L["Click a nameplate: a ring where you clicked, for a moment."] = "이름표 클릭: 클릭한 곳에 잠깐 고리가 나옵니다."
 L["Click ring"] = "클릭 고리"
 L["Click to pick ore, herb or treasure."] = "클릭해서 광석, 약초, 보물을 고르세요."
 L["Closes the game's own Cooldown Manager settings."] = "게임의 재사용 대기시간 관리자 설정을 닫습니다."
@@ -8204,7 +8202,7 @@ L["Uses the color below at full health, shifting to the At half and Empty colors
 L["When on, the raid frames look the way this page sets them. When off, they use the game's own look."] = "켜면 공격대 창이 이 페이지 설정대로 보입니다. 끄면 게임 기본 모양입니다."
 
 -- Style/RangeHintStyle.lua
-L["How each of Range Vision's looks looks. Pick one below, or open it from its palette on Range Vision's tabs."] = "Range Vision의 각 모양이 어떻게 보이는지. 아래에서 고르거나 Range Vision 탭의 팔레트에서 여세요."
+L["How each of Range Vision's looks is drawn. Pick one below, or open it from its palette on Range Vision's tabs."] = "Range Vision의 각 모양을 어떻게 그릴지. 아래에서 고르거나 Range Vision 탭의 팔레트에서 여세요."
 L["Range Look Style"] = "사거리 모양 스타일"
 L["The look whose style this page shows."] = "이 페이지가 스타일을 보여 주는 모양."
 L["Turns this page's look on or off. Off: the mark's first look."] = "이 페이지의 모양을 켜거나 끕니다. 끄면: 표시의 첫 모양."
@@ -8717,9 +8715,9 @@ L["How thick the corners are."] = "모서리의 두께."
 L["How wide it grows."] = "커지는 너비."
 L["In range color"] = "사거리 안 색"
 L["Its color when your target's already in range."] = "대상이 이미 사거리 안일 때의 색."
-L["Its own color while you're out of range; off, the mark's."] = "사거리 밖일 때의 자체 색. 끄면 표시의 색."
+L["Its own color while you're out of range; off, the spell icon's color."] = "사거리 밖일 때의 자체 색. 끄면 주문 아이콘의 색."
 L["Its own color; off, it takes the mark's color."] = "자체 색. 끄면 표시의 색을 씁니다."
-L["Its own color; off, the mark's."] = "자체 색. 끄면 표시의 색."
+L["Its own color; off, the spell icon's color."] = "자체 색. 끄면 주문 아이콘의 색."
 L["Length"] = "지속 시간"
 L["Most marks"] = "최대 표시 수"
 L["One ring, or two one after the other."] = "고리 하나, 또는 연달아 두 개."
@@ -8729,7 +8727,7 @@ L["Rows"] = "줄"
 L["Space between its marks."] = "표시 사이 간격."
 L["Space between its rows."] = "줄 사이 간격."
 L["Spacing"] = "간격"
-L["The bars' own color; off, the mark's."] = "바의 자체 색. 끄면 표시의 색."
+L["The bars' own color; off, the spell icon's color."] = "바의 자체 색. 끄면 주문 아이콘의 색."
 L["The most marks it shows, one per step."] = "보이는 최대 표시 수, 단계당 하나."
 L["They flash once as you come into range."] = "사거리 안으로 들어올 때 한 번 번쩍입니다."
 L["Trail"] = "자취"
@@ -9254,7 +9252,7 @@ L["can't hide or show the UI in a fight, but the game's own key still can"] = "�
 L["Dot that gives %s"] = "%s을(를) 주는 점"
 
 -- UI/PersonalResources.lua
-L["Fades it in as your health drops, fully shown at this amount."] = "생명력이 줄수록 나타나며, 이 값에서 완전히 보입니다."
+L["Off: it fades like the rest of the UI. Or it fades in as your health drops, fully shown at this amount."] = "꺼짐: 나머지 UI처럼 흐려집니다. 또는 생명력이 줄수록 나타나며, 이 값에서 완전히 보입니다."
 L["Not in a fight or just after one, like drinking in town."] = "전투 중이 아니거나 막 끝난 뒤, 마을에서 물을 마실 때처럼."
 L["Stays up while it's below this amount."] = "이 값보다 낮은 동안 유지됩니다."
 L["Your power isn't full yet, or your rage (or similar) isn't empty yet (%s)"] = "자원이 아직 가득하지 않거나, 분노(또는 비슷한 것)가 아직 비지 않음 (%s)"
@@ -9402,7 +9400,7 @@ L["Auto (no attack spell on your bars)"] = "자동 (단축바에 공격 주문 �
 L["Melee range (%s)"] = "근접 거리 (%s)"
 L["Melee range (no melee attack on your bars)"] = "근접 거리 (단축바에 근접 공격 없음)"
 L["Range hint"] = "사거리 안내"
-L["Range hint\nDrag to move, right-click to reset"] = "사거리 안내\n드래그로 이동, 오른쪽 클릭으로 초기화"
+L["Range Vision\nDrag to move, right-click to reset"] = "Range Vision\n드래그로 이동, 오른쪽 클릭으로 초기화"
 L["Too close"] = "너무 가까움"
 L["Too far"] = "너무 멂"
 
@@ -9599,10 +9597,8 @@ L["Up with an enemy targeted"] = "적을 대상으로 잡으면 표시"
 L["Your Personal Resource Display at the bottom middle, under you, sliding with you as the rest do."] = "개인 자원 표시를 화면 아래 가운데, 캐릭터 밑에 두고, 다른 것들처럼 나와 함께 움직입니다."
 L["Your health and power (picked above) at the bottom middle, with the cast bar, Cooldown Manager and swing timers, so they slide with you as one. Makes an Edit Mode layout called Follow HUD from the one you're on: everything else in it stays as you had it."] = "생명력과 자원(위에서 고른 것)을 시전 바, 재사용 대기시간 관리자, 평타 타이머와 함께 화면 아래 가운데에 두어 하나로 함께 움직입니다. 지금 쓰는 편집 모드 레이아웃으로 'Follow HUD'라는 레이아웃을 만들며, 나머지는 그대로 둡니다."
 L["Your health and power (picked above) come up in fights, and stay up while your health or power isn't full with the player frame picked."] = "생명력과 자원(위에서 고른 것)이 전투 중에 나타나고, 플레이어 창을 고른 경우 생명력이나 자원이 가득 차지 않은 동안 계속 떠 있습니다."
-L["Your health and power (picked above) come up with an enemy targeted."] = "적을 대상으로 잡으면 생명력과 자원(위에서 고른 것)이 나타납니다."
 L["Your player and target frames each side of the stack (with the player frame picked above, the target frame alone). They don't slide with you: the game locks them in fights."] = "묶음 양옆에 플레이어 창과 대상 창(위에서 플레이어 창을 고르면 대상 창만). 나와 함께 움직이지 않습니다: 게임이 전투 중에 잠급니다."
 L["Your player frame at the bottom middle, under the rest. It stays put while they slide over to you: the game locks it in fights, so it can't follow you."] = "플레이어 창을 화면 아래 가운데, 나머지 밑에 둡니다. 다른 것들이 나에게 옮겨 가는 동안 제자리에 있습니다: 게임이 전투 중에 잠가서 따라올 수 없습니다."
-L["Your portrait stays down in fights and with an enemy targeted, and the Personal Resource Display stays up while your health or power isn't full."] = "전투 중과 적을 대상으로 잡았을 때 초상화는 내려가 있고, 생명력이나 자원이 가득 차지 않은 동안 개인 자원 표시가 떠 있습니다."
 
 -- Profiles/Welcome.lua
 L["You're in a fight."] = "전투 중입니다."
@@ -10282,7 +10278,6 @@ L["Circle, outline and icon"] = "원, 외곽선, 아이콘"
 L["Click to see every look."] = "클릭하면 모든 모양을 봅니다."
 L["Coming in"] = "들어올 때"
 L["Each place's look, the spell whose range it checks, and when it shows."] = "각 장소의 모양, 사거리를 확인하는 주문, 그리고 나타나는 때."
-L["Every place's look plays at once. Nameplate and Camera need a target."] = "모든 장소의 모양이 한꺼번에 재생됩니다. 이름표와 카메라는 대상이 필요합니다."
 L["Going out"] = "나갈 때"
 L["Going out of range"] = "사거리를 벗어날 때"
 L["Melee"] = "근접"
@@ -10299,7 +10294,6 @@ L["What shows round the screen's edges."] = "화면 가장자리에 나오는 �
 L["What shows under you."] = "내 아래에 나오는 것."
 L["What the camera does."] = "카메라가 하는 일."
 L["When it shows. Click to pick."] = "나타나는 때. 클릭해서 고르세요."
-L["When this place's look shows. Coming in and going out: for a moment as you cross."] = "이 장소의 모양이 나오는 때. 들어올 때와 나갈 때: 경계를 넘는 순간 잠깐."
 L["Where each place's look shows in CineMode. Every row starts on Always."] = "CineMode에서 각 장소의 모양이 나오는 곳. 모든 줄은 항상에서 시작합니다."
 L["While in"] = "안에 있을 때"
 L["While in range"] = "사거리 안"
@@ -10442,8 +10436,6 @@ L["Where the game's window opens: Default, or Opposite clicked (across from wher
 
 -- Visions/RangeLooks.lua
 L["%s: %s, %s."] = "%s: %s, %s."
-L["%s: %s, from where you click an enemy's nameplate to you, in its out of range or in range color."] = "%s: 적의 이름표를 클릭한 곳에서 나까지 %s, 사거리 밖 또는 사거리 안 색으로."
-L["%s: a ring where you click an enemy's nameplate, in its out of range or in range color."] = "%s: 적의 이름표를 클릭한 곳에 고리, 사거리 밖 또는 사거리 안 색으로."
 L["%s: nothing picked, so nothing shows there."] = "%s: 고른 것이 없어 그곳에는 아무것도 나오지 않습니다."
 L["%s: the game's highlight round you (its Circle, Outline or Icon, as picked), %s."] = "%s: 나를 둘러싼 게임의 강조 (고른 대로 원, 외곽선 또는 아이콘), %s."
 L["1 step out"] = "1단계 밖"
@@ -10624,3 +10616,64 @@ L["Stays on while CineMode is on. A change you make in the game's options comes 
 -- Support/ActionBarAuras.lua
 L["Follows your action bars"] = "내 행동 단축바를 따름"
 L["Its squares on your action buttons fade and come back with the bar they're on."] = "행동 단축 버튼 위의 사각형이 해당 바와 함께 흐려지고 나타납니다."
+
+-- Options.lua: the Party & Raid page
+L["Group Reveal"] = "파티 표시"
+L["CineMode hides the party and raid frames: pick what brings them back for a while."] = "CineMode는 파티 및 공격대 창을 숨깁니다: 무엇이 잠시 다시 보여 줄지 고르세요."
+L["Turns this page's party and raid frame settings on or off."] = "이 페이지의 파티 및 공격대 창 설정을 켜거나 끕니다."
+L["What brings the hidden party and raid frames up for a while."] = "숨긴 파티 및 공격대 창을 잠시 보여 주는 것."
+L["How long a change in your group keeps the party and raid frames up."] = "파티 구성이 바뀌었을 때 파티 및 공격대 창이 머무는 시간."
+L["You start a group"] = "파티를 만듦"
+L["Starting a group, as your invite is accepted, shows the party and raid frames."] = "내 초대가 수락되어 파티를 만들면 파티 및 공격대 창이 나타납니다."
+L["Joining someone's group, or a dungeon you queued for, shows the party and raid frames."] = "다른 사람의 파티나 대기열에 등록한 던전에 들어가면 파티 및 공격대 창이 나타납니다."
+L["Someone joins"] = "누군가 참가함"
+L["Someone joining your group shows the party and raid frames."] = "누군가 파티에 참가하면 파티 및 공격대 창이 나타납니다."
+L["Someone leaves"] = "누군가 떠남"
+L["Someone leaving your group shows the party and raid frames."] = "누군가 파티를 떠나면 파티 및 공격대 창이 나타납니다."
+L["Opens the Hover Groups page."] = "마우스오버 그룹 페이지를 엽니다."
+L["Shows the frames in each Hover Group that has \"Group joins or leaves\"."] = "'파티 참가 또는 떠남'이 있는 각 마우스오버 그룹의 창을 보여 줍니다."
+L["These do nothing now: no Hover Group in use has \"Group joins or leaves\"."] = "지금은 아무 효과가 없습니다: 사용 중인 마우스오버 그룹 중 '파티 참가 또는 떠남'이 있는 것이 없습니다."
+
+-- Options.lua
+L["Show names"] = "이름 표시"
+L["Shows names in CineMode with Nameplates off too, except in dungeons and raids."] = "'이름표'가 꺼져 있어도 CineMode에서 이름을 표시합니다. 던전과 공격대는 제외됩니다."
+L["Names don't show while Nameplates is off."] = "'이름표'가 꺼져 있는 동안에는 이름이 보이지 않습니다."
+L["Goes off"] = "나갈 때"
+L["Camera leans does nothing while Shoulder Cam's Turn to enemy is on: that one turns the camera."] = "어깨 카메라의 '적 쪽으로 돌기'가 켜져 있는 동안 '카메라 기울기'는 아무 효과가 없습니다: 그 기능이 카메라를 돌립니다."
+L["Target frame's looks can't show: another addon replaced the game's target frame."] = "대상 프레임의 모양을 표시할 수 없습니다: 다른 애드온이 게임의 대상 프레임을 대체했습니다."
+L["Toggle Range Vision"] = "Range Vision 켜기/끄기"
+L["Turns Range Vision on or off (its Enable Page switch)."] = "Range Vision을 켜거나 끕니다 ('페이지 사용' 스위치)."
+L["How long this group stays after your mouse leaves it."] = "마우스가 벗어난 뒤 이 그룹이 머무는 시간."
+
+-- UI/Why.lua
+L["Group joins or leaves: nothing is ticked under the page's Reveal for"] = "파티 참가 또는 떠남: 페이지의 '보여줄 시간' 아래에 아무것도 체크되지 않음"
+
+-- Camera/ShoulderCam.lua
+L["Follow HUD moves with the turn"] = "따라오는 HUD가 회전과 함께 움직임"
+L["Needs the Follow HUD tab on"] = "'따라오는 HUD' 탭을 켜야 함"
+L["The game's combat text about you slides with you, looking the same."] = "나에 대한 게임의 전투 문자가 모양 그대로 함께 미끄러집니다."
+L["Off in the game"] = "게임에서 꺼짐"
+L["Set on Style's Text on You page"] = "스타일의 '나에 대한 문자' 페이지에서 설정"
+
+-- Style/RangeHintStyle.lua, Style/StylePages.lua, Style/SelfTextPage.lua
+L["How each of Range Vision's looks is drawn."] = "Range Vision의 각 모양을 어떻게 그릴지."
+L["Turns this page's styles on or off. Off: each look as it first comes."] = "이 페이지의 스타일을 켜거나 끕니다. 꺼짐: 각 모양이 처음 상태 그대로입니다."
+L["slides with you (Follow HUD)"] = "함께 미끄러짐 (따라오는 HUD)"
+
+-- Support/HealKit.lua
+L["its frame for your target"] = "대상용 자체 창"
+L["its frame for your target's target"] = "대상의 대상용 자체 창"
+L["its frame for your focus"] = "주시 대상용 자체 창"
+L["its frame for your focus's target"] = "주시 대상의 대상용 자체 창"
+L["its frames for your raid's tanks"] = "공격대 방어 전담용 자체 창"
+L["its button for the next missing buff"] = "다음에 걸어야 할 빠진 강화 효과 버튼"
+L["its icons for your cooldowns"] = "재사용 대기시간 아이콘"
+
+-- Support/DaylightUI.lua
+L["its battleground timers at the top of the screen"] = "화면 위쪽의 전장 타이머"
+
+-- Support/WhisperMessenger.lua
+L["its floating icon"] = "떠 있는 아이콘"
+L["Stays up while a whisper is unread, if the Chat page keeps chat up until whispers are read."] = "대화 페이지에서 귓속말을 읽을 때까지 대화창을 유지하게 해 두면, 읽지 않은 귓속말이 있는 동안 유지됩니다."
+L["Whisper Messenger has an unread whisper"] = "Whisper Messenger에 읽지 않은 귓속말이 있음"
+L["Whisper Messenger's window is open"] = "Whisper Messenger 창이 열려 있음"

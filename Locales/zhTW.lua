@@ -184,7 +184,7 @@ L["Accepting a quest or progress on one (Quest tracker page)."] = "接受任務�
 L["Gamepad input"] = "控制器輸入"
 L["Pressing a gamepad button (Gamepad Frames page)."] = "按下控制器按鈕(控制器頁面)。"
 L["Group joins or leaves"] = "隊伍加入或離開"
-L["Someone joining or leaving your party or raid, or you joining or leaving one."] = "有人加入或離開你的隊伍或團隊,或你自己加入或離開隊伍或團隊。"
+L["Someone joining or leaving your party or raid, or you joining or leaving one (Party & Raid page)."] = "有人加入或離開你的隊伍或團隊，或你自己加入或離開隊伍或團隊（「隊伍與團隊」頁面）。"
 L["Cooldown recharging"] = "冷卻充能中"
 L["Action bars"] = "快捷列"
 L["Action bars 6-8"] = "快捷列 6-8"
@@ -3027,7 +3027,7 @@ L["Date"] = "日期"
 L["None yet: calibrate to add one."] = "還沒有：校準以新增一筆。"
 L["Good"] = "良好"
 L["Not used"] = "未使用"
-L["Cinema, over your shoulder. The camera sits over your shoulder with you to one side of the screen, and your resources, cast bar and Cooldown Manager sit under you and slide along with you. Fights bring up your personal resource display instead of your portrait. Everything else is Cinema's: as little UI as possible, every camera, Vision and all the atmosphere."] = "Cinema，越過你的肩膀。鏡頭位於你的肩膀上方，你在畫面一側，你的資源、施法條和冷卻管理器在你下方隨你滑動。戰鬥時顯示個人資源顯示而不是你的頭像。其餘都和 Cinema 一樣：盡可能少的介面、所有鏡頭、視覺效果和全部氛圍。"
+L["Cinema, over your shoulder. The camera sits over your shoulder with you to one side of the screen. Everything else is Cinema's: as little UI as possible, every camera, Vision and all the atmosphere."] = "Cinema，越過你的肩膀。鏡頭位於你的肩膀上方，你在畫面一側。其餘都和 Cinema 一樣：盡可能少的介面、所有鏡頭、視覺效果和全部氛圍。"
 
 -- Shoulder Cam: the welcome level, its test and Customize choices (ProfileChoices.lua, Welcome.lua, ShowMe.lua)
 L["Your resources at the bottom middle, everything hung on them"] = "你的資源在底部中央，其他一切都掛在它上面"
@@ -3523,7 +3523,7 @@ L["How long the camera takes to glide back after you clear your target."] = "清
 L["Glide back when you clear your target"] = "清除目標時滑回"
 L["Glides back instead of snapping when you clear your target, briefly using soft enemy targeting."] = "清除目標時滑回而非瞬間跳回,期間短暫使用軟性敵人選取。"
 L["The ticked frames slide over to where you are on the screen."] = "勾選的框架會滑到你在畫面上的位置。"
-L["Your cast bar and Personal Resource Display slide along as the camera turns to your target."] = "鏡頭轉向你的目標時,你的施法條和個人資源條會跟著滑動。"
+L["The frames ticked on the Follow HUD tab slide along as the camera turns to your target."] = "鏡頭轉向你的目標時，在「跟隨 HUD」分頁勾選的框架會跟著滑動。"
 L["Slides with you."] = "跟著你滑動。"
 L["Loss of control"] = "失去控制"
 L["Floating combat text"] = "浮動戰鬥文字"
@@ -5523,7 +5523,6 @@ L["How long the gamepad action bars take to fade in."] = "控制器快捷列淡�
 L["Off. Right-click to turn it on."] = "關閉。右鍵以開啟。"
 L["Right-click to turn it off."] = "右鍵以關閉。"
 L["CineMode hides nameplates and names: pick which show, and when."] = "CineMode 會隱藏名條與名字:選擇哪些顯示,以及何時顯示。"
-L["Lets CineMode fade nameplates and names as this page says."] = "讓 CineMode 依此頁面設定淡出名條與名字。"
 L["Lets CineMode fade nameplates as this page says."] = "讓 CineMode 依此頁面設定淡出名條。"
 L["Lets CineMode hide names over heads as this page says."] = "讓 CineMode 依此頁面設定隱藏頭上的名字。"
 L["Shows everywhere, in fights and out."] = "到處都顯示,戰鬥中與非戰鬥中皆然。"
@@ -7413,7 +7412,6 @@ L["Cinematic never turns them on."] = "Cinematic 永遠不會開啟它們。"
 L["Cinematic's page comes up when the fight ends"] = "戰鬥結束時開啟 Cinematic 的頁面"
 L["Click"] = "點擊"
 L["Click a nameplate: a line from your click to you, for a moment. Bolt and Lightning land with a flash."] = "點擊名條：從你點擊處到你身上畫出一條線，持續片刻。電光與閃電落下時會有閃光。"
-L["Click a nameplate: a ring where you clicked, for a moment."] = "點擊名條：在你點擊處出現一個環，持續片刻。"
 L["Click ring"] = "點擊環"
 L["Click to pick ore, herb or treasure."] = "點擊以選擇礦、草藥或寶藏。"
 L["Closes the game's own Cooldown Manager settings."] = "關閉遊戲本身的冷卻管理器設定。"
@@ -8204,10 +8202,10 @@ L["Uses the color below at full health, shifting to the At half and Empty colors
 L["When on, the raid frames look the way this page sets them. When off, they use the game's own look."] = "開啟時，團隊框架依此頁面的設定顯示。關閉時，使用遊戲本身的外觀。"
 
 -- Style/RangeHintStyle.lua
-L["How each of Range Vision's looks looks. Pick one below, or open it from its palette on Range Vision's tabs."] = "Range Vision 每種外觀的樣子。在下方選一個，或從 Range Vision 分頁上的調色盤開啟。"
+L["How each of Range Vision's looks is drawn. Pick one below, or open it from its palette on Range Vision's tabs."] = "Range Vision 每種外觀的繪製方式。在下方選一個，或從 Range Vision 分頁上的調色盤開啟。"
 L["Range Look Style"] = "距離外觀樣式"
 L["The look whose style this page shows."] = "此頁面顯示其樣式的外觀。"
-L["Turns this page's look on or off. Off: the mark's first look."] = "開啟或關閉此頁面的外觀。關閉：標記的第一個外觀。"
+L["Turns this page's styles on or off. Off: each look as it first comes."] = "開啟或關閉此頁面的樣式。關閉：每種外觀維持最初的樣子。"
 
 -- Style/RollStyle.lua
 L["A dark panel with a thin line around it, in the item's quality color."] = "深色面板，外圍有一圈物品品質顏色的細線。"
@@ -8717,9 +8715,8 @@ L["How thick the corners are."] = "角落的粗細。"
 L["How wide it grows."] = "它擴展的寬度。"
 L["In range color"] = "距離內顏色"
 L["Its color when your target's already in range."] = "目標已在距離內時的顏色。"
-L["Its own color while you're out of range; off, the mark's."] = "超出距離時它自己的顏色；關閉時為標記的顏色。"
-L["Its own color; off, it takes the mark's color."] = "它自己的顏色；關閉時使用標記的顏色。"
-L["Its own color; off, the mark's."] = "它自己的顏色；關閉時為標記的顏色。"
+L["Its own color while you're out of range; off, the spell icon's color."] = "超出距離時它自己的顏色；關閉時為法術圖示的顏色。"
+L["Its own color; off, the spell icon's color."] = "它自己的顏色；關閉時為法術圖示的顏色。"
 L["Length"] = "時長"
 L["Most marks"] = "最多標記數"
 L["One ring, or two one after the other."] = "一個環，或兩個環一前一後。"
@@ -8729,7 +8726,7 @@ L["Rows"] = "列"
 L["Space between its marks."] = "它的標記之間的間距。"
 L["Space between its rows."] = "它的列之間的間距。"
 L["Spacing"] = "間距"
-L["The bars' own color; off, the mark's."] = "計量條自己的顏色；關閉時為標記的顏色。"
+L["The bars' own color; off, the spell icon's color."] = "計量條自己的顏色；關閉時為法術圖示的顏色。"
 L["The most marks it shows, one per step."] = "它最多顯示的標記數，每步一個。"
 L["They flash once as you come into range."] = "你進入距離時它們閃爍一次。"
 L["Trail"] = "拖尾"
@@ -9252,7 +9249,7 @@ L["can't hide or show the UI in a fight, but the game's own key still can"] = "�
 L["Dot that gives %s"] = "提供 %s 的圓點"
 
 -- UI/PersonalResources.lua
-L["Fades it in as your health drops, fully shown at this amount."] = "隨你的生命值下降而淡入，在此數值時完全顯示。"
+L["Off: it fades like the rest of the UI. Or it fades in as your health drops, fully shown at this amount."] = "關閉：和介面其餘部分一樣淡出。否則隨你的生命值下降而淡入，在此數值時完全顯示。"
 L["Not in a fight or just after one, like drinking in town."] = "不在戰鬥中或剛結束戰鬥，例如在城鎮裡喝水。"
 L["Stays up while it's below this amount."] = "低於此數值時保持顯示。"
 L["Your power isn't full yet, or your rage (or similar) isn't empty yet (%s)"] = "你的能量尚未全滿，或你的怒氣（或類似資源）尚未歸零（%s）"
@@ -9400,7 +9397,7 @@ L["Auto (no attack spell on your bars)"] = "自動（快捷列上沒有攻擊法
 L["Melee range (%s)"] = "近戰距離（%s）"
 L["Melee range (no melee attack on your bars)"] = "近戰距離（快捷列上沒有近戰攻擊）"
 L["Range hint"] = "距離提示"
-L["Range hint\nDrag to move, right-click to reset"] = "距離提示\n拖曳以移動，右鍵點擊以重設"
+L["Range Vision\nDrag to move, right-click to reset"] = "Range Vision\n拖曳以移動，右鍵點擊以重設"
 L["Too close"] = "太近"
 L["Too far"] = "太遠"
 
@@ -10284,7 +10281,6 @@ L["Circle, outline and icon"] = "環、輪廓和圖示"
 L["Click to see every look."] = "點擊查看所有外觀。"
 L["Coming in"] = "進入時"
 L["Each place's look, the spell whose range it checks, and when it shows."] = "每個位置的外觀、它檢查距離所用的法術，以及何時顯示。"
-L["Every place's look plays at once. Nameplate and Camera need a target."] = "所有位置的外觀同時播放。名條和鏡頭需要目標。"
 L["Going out"] = "離開時"
 L["Going out of range"] = "離開範圍時"
 L["Melee"] = "近戰"
@@ -10301,7 +10297,6 @@ L["What shows round the screen's edges."] = "畫面邊緣顯示什麼。"
 L["What shows under you."] = "你腳下顯示什麼。"
 L["What the camera does."] = "鏡頭做什麼。"
 L["When it shows. Click to pick."] = "何時顯示。點擊選擇。"
-L["When this place's look shows. Coming in and going out: for a moment as you cross."] = "此位置的外觀何時顯示。進入時和離開時：跨越的那一刻。"
 L["Where each place's look shows in CineMode. Every row starts on Always."] = "在 CineMode 中每個位置的外觀顯示在哪裡。每一列都從「一律」開始。"
 L["While in"] = "在內時"
 L["While in range"] = "在範圍內時"
@@ -10444,8 +10439,6 @@ L["Where the game's window opens: Default, or Opposite clicked (across from wher
 
 -- Visions/RangeLooks.lua
 L["%s: %s, %s."] = "%s：%s，%s。"
-L["%s: %s, from where you click an enemy's nameplate to you, in its out of range or in range color."] = "%s：%s，從你點擊敵人名條的位置連到你，使用其超出範圍或在範圍內的顏色。"
-L["%s: a ring where you click an enemy's nameplate, in its out of range or in range color."] = "%s：在你點擊敵人名條的位置顯示一個環，使用其超出範圍或在範圍內的顏色。"
 L["%s: nothing picked, so nothing shows there."] = "%s：未選擇任何內容，所以那裡不顯示任何東西。"
 L["%s: the game's highlight round you (its Circle, Outline or Icon, as picked), %s."] = "%s：遊戲在你周圍的高亮（依所選的環、輪廓或圖示），%s。"
 L["1 step out"] = "還差 1 步"
@@ -10626,3 +10619,65 @@ L["for a moment when you press an attack and it goes off"] = "按下攻擊並成
 L["for a moment when you press an attack and it's too far for it"] = "按下攻擊但敵人太遠時短暫顯示"
 L["when it's in range"] = "當它在範圍內時"
 L["when it's out of range"] = "當它超出範圍時"
+
+-- Camera/ShoulderCam.lua
+L["Follow HUD moves with the turn"] = "跟隨 HUD 隨轉向移動"
+L["Needs the Follow HUD tab on"] = "需要開啟「跟隨 HUD」分頁"
+L["The game's combat text about you slides with you, looking the same."] = "遊戲中關於你的戰鬥文字會隨你滑動，外觀不變。"
+L["Off in the game"] = "已在遊戲中關閉"
+L["Set on Style's Text on You page"] = "在樣式的「自身文字」頁面設定"
+
+-- Options.lua: Party & Raid (Show Advanced)
+L["Group Reveal"] = "隊伍顯示"
+L["CineMode hides the party and raid frames: pick what brings them back for a while."] = "CineMode 會隱藏隊伍與團隊框架：選擇什麼會讓它們重新顯示一段時間。"
+L["What brings the hidden party and raid frames up for a while."] = "什麼會讓隱藏的隊伍與團隊框架顯示一段時間。"
+L["Turns this page's party and raid frame settings on or off."] = "開啟或關閉此頁面的隊伍與團隊框架設定。"
+L["How long a change in your group keeps the party and raid frames up."] = "隊伍發生變化後，隊伍與團隊框架保持顯示多久。"
+L["You start a group"] = "你組成隊伍"
+L["Starting a group, as your invite is accepted, shows the party and raid frames."] = "你組成隊伍、邀請被接受時，顯示隊伍與團隊框架。"
+L["Joining someone's group, or a dungeon you queued for, shows the party and raid frames."] = "加入別人的隊伍或排隊進入地城時，顯示隊伍與團隊框架。"
+L["Someone joins"] = "有人加入"
+L["Someone joining your group shows the party and raid frames."] = "有人加入你的隊伍時，顯示隊伍與團隊框架。"
+L["Someone leaves"] = "有人離開"
+L["Someone leaving your group shows the party and raid frames."] = "有人離開你的隊伍時，顯示隊伍與團隊框架。"
+L["Opens the Hover Groups page."] = "開啟滑鼠指向群組頁面。"
+L["Shows the frames in each Hover Group that has \"Group joins or leaves\"."] = "顯示每個設有「隊伍加入或離開」的滑鼠指向群組中的框架。"
+L["These do nothing now: no Hover Group in use has \"Group joins or leaves\"."] = "這些目前沒有作用：使用中的滑鼠指向群組都沒有「隊伍加入或離開」。"
+
+-- Options.lua
+L["Show names"] = "顯示名字"
+L["Shows names in CineMode with Nameplates off too, except in dungeons and raids."] = "名條關閉時也在 CineMode 中顯示名字，地城與團隊副本除外。"
+L["Names don't show while Nameplates is off."] = "名條關閉時不會顯示名字。"
+L["Goes off"] = "成功施放"
+L["Camera leans does nothing while Shoulder Cam's Turn to enemy is on: that one turns the camera."] = "肩膀鏡頭的「轉向敵人」開啟時，「鏡頭傾斜」沒有作用：鏡頭由前者轉動。"
+L["Target frame's looks can't show: another addon replaced the game's target frame."] = "目標框架的外觀無法顯示：其他插件取代了遊戲的目標框架。"
+L["Toggle Range Vision"] = "切換 Range Vision"
+L["Turns Range Vision on or off (its Enable Page switch)."] = "開啟或關閉 Range Vision（其「啟用頁面」開關）。"
+L["How long this group stays after your mouse leaves it."] = "滑鼠離開後此群組保持顯示多久。"
+
+-- Style/StylePages.lua
+L["How each of Range Vision's looks is drawn."] = "Range Vision 每種外觀的繪製方式。"
+
+-- Style/SelfTextPage.lua
+L["slides with you (Follow HUD)"] = "隨你滑動（跟隨 HUD）"
+
+-- UI/Why.lua
+L["Group joins or leaves: nothing is ticked under the page's Reveal for"] = "隊伍加入或離開：該頁面的「顯露時機」下沒有勾選任何項目"
+
+-- Support/DaylightUI.lua
+L["its battleground timers at the top of the screen"] = "它在畫面頂端的戰場計時器"
+
+-- Support/HealKit.lua
+L["its frame for your target"] = "它的目標框架"
+L["its frame for your target's target"] = "它的目標的目標框架"
+L["its frame for your focus"] = "它的專注目標框架"
+L["its frame for your focus's target"] = "它的專注目標的目標框架"
+L["its frames for your raid's tanks"] = "它的團隊坦克框架"
+L["its button for the next missing buff"] = "它用於下一個缺少增益的按鈕"
+L["its icons for your cooldowns"] = "它的冷卻圖示"
+
+-- Support/WhisperMessenger.lua
+L["its floating icon"] = "它的浮動圖示"
+L["Stays up while a whisper is unread, if the Chat page keeps chat up until whispers are read."] = "若聊天頁面設為保持顯示聊天直到密語已讀，則有未讀密語時會保持顯示。"
+L["Whisper Messenger has an unread whisper"] = "Whisper Messenger 有未讀密語"
+L["Whisper Messenger's window is open"] = "Whisper Messenger 的視窗已開啟"

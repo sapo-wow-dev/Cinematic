@@ -184,7 +184,7 @@ L["Accepting a quest or progress on one (Quest tracker page)."] = "Eine Quest an
 L["Gamepad input"] = "Gamepad-Eingabe"
 L["Pressing a gamepad button (Gamepad Frames page)."] = "Eine Gamepad-Taste drücken (Seite Gamepad)."
 L["Group joins or leaves"] = "Gruppe beitreten oder verlassen"
-L["Someone joining or leaving your party or raid, or you joining or leaving one."] = "Jemand tritt deiner Gruppe oder deinem Schlachtzug bei oder verlässt sie, oder du trittst einer bei oder verlässt sie."
+L["Someone joining or leaving your party or raid, or you joining or leaving one (Party & Raid page)."] = "Jemand tritt deiner Gruppe oder deinem Schlachtzug bei oder verlässt sie, oder du trittst einer bei oder verlässt sie (Seite Gruppe & Schlachtzug)."
 L["Cooldown recharging"] = "Abklingzeit läuft"
 L["Action bars"] = "Aktionsleisten"
 L["Action bars 6-8"] = "Aktionsleisten 6-8"
@@ -2980,7 +2980,7 @@ L["Enemy turn takes"] = "Gegnerdrehung dauert"
 L["NPC turn takes"] = "NPC-Drehung dauert"
 L["How long the turn toward who you talk to takes as the window opens."] = "Wie lange die Drehung zu deinem Gesprächspartner dauert, wenn sich das Fenster öffnet."
 L["NPC turn back takes"] = "NPC-Rückdrehung dauert"
-L["Frames follow the turn"] = "Rahmen folgen der Drehung"
+L["Follow HUD moves with the turn"] = "Folge-HUD geht mit der Drehung mit"
 L["Swing timers"] = "Schlagtimer"
 L["Cooldowns: essential"] = "Abklingzeiten: wichtig"
 L["Cooldowns: utility"] = "Abklingzeiten: Hilfsmittel"
@@ -3030,7 +3030,7 @@ L["Date"] = "Datum"
 L["None yet: calibrate to add one."] = "Noch keine: Kalibriere, um eine hinzuzufügen."
 L["Good"] = "Gut"
 L["Not used"] = "Nicht genutzt"
-L["Cinema, over your shoulder. The camera sits over your shoulder with you to one side of the screen, and your resources, cast bar and Cooldown Manager sit under you and slide along with you. Fights bring up your personal resource display instead of your portrait. Everything else is Cinema's: as little UI as possible, every camera, Vision and all the atmosphere."] = "Cinema, über deiner Schulter. Die Kamera sitzt über deiner Schulter, du an einer Seite des Bildschirms, und deine Ressourcen, Zauberleiste und dein Abklingzeitenmanager sitzen unter dir und gleiten mit. Kämpfe zeigen deine persönliche Ressourcenanzeige statt deines Porträts. Alles andere ist wie bei Cinema: so wenig UI wie möglich, jede Kamera, Vision und die ganze Atmosphäre."
+L["Cinema, over your shoulder. The camera sits over your shoulder with you to one side of the screen. Everything else is Cinema's: as little UI as possible, every camera, Vision and all the atmosphere."] = "Cinema, über deiner Schulter. Die Kamera sitzt über deiner Schulter, du an einer Seite des Bildschirms. Alles andere ist wie bei Cinema: so wenig UI wie möglich, jede Kamera, Vision und die ganze Atmosphäre."
 
 -- Shoulder Cam: the welcome level, its test and Customize choices (ProfileChoices.lua, Welcome.lua, ShowMe.lua)
 L["Your resources at the bottom middle, everything hung on them"] = "Deine Ressourcen unten in der Mitte, alles daran gehängt"
@@ -3526,7 +3526,7 @@ L["How long the camera takes to glide back after you clear your target."] = "Wie
 L["Glide back when you clear your target"] = "Zurückgleiten beim Aufheben des Ziels"
 L["Glides back instead of snapping when you clear your target, briefly using soft enemy targeting."] = "Gleitet beim Aufheben deines Ziels zurück, statt zu springen, und nutzt dafür kurz das weiche Gegneranvisieren."
 L["The ticked frames slide over to where you are on the screen."] = "Die angehakten Rahmen gleiten dorthin, wo du auf dem Bildschirm bist."
-L["Your cast bar and Personal Resource Display slide along as the camera turns to your target."] = "Deine Zauberleiste und deine persönliche Ressourcenanzeige gleiten mit, während sich die Kamera zu deinem Ziel dreht."
+L["The frames ticked on the Follow HUD tab slide along as the camera turns to your target."] = "Die im Reiter Folge-HUD angehakten Rahmen gleiten mit, während sich die Kamera zu deinem Ziel dreht."
 L["Slides with you."] = "Gleitet mit dir."
 L["Loss of control"] = "Kontrollverlust"
 L["Floating combat text"] = "Schwebender Kampftext"
@@ -5527,7 +5527,6 @@ L["How long the gamepad action bars take to fade in."] = "Wie lange die Gamepad-
 L["Off. Right-click to turn it on."] = "Aus. Rechtsklick zum Einschalten."
 L["Right-click to turn it off."] = "Rechtsklick zum Ausschalten."
 L["CineMode hides nameplates and names: pick which show, and when."] = "CineMode verbirgt Namensplaketten und Namen: Wähl, welche erscheinen, und wann."
-L["Lets CineMode fade nameplates and names as this page says."] = "Lässt CineMode Namensplaketten und Namen ausblenden, wie diese Seite sagt."
 L["Lets CineMode fade nameplates as this page says."] = "Lässt CineMode Namensplaketten ausblenden, wie diese Seite sagt."
 L["Lets CineMode hide names over heads as this page says."] = "Lässt CineMode Namen über Köpfen verbergen, wie diese Seite sagt."
 L["Shows everywhere, in fights and out."] = "Erscheint überall, im Kampf und außerhalb."
@@ -7420,7 +7419,6 @@ L["Cinematic never turns them on."] = "Cinematic schaltet sie nie ein."
 L["Cinematic's page comes up when the fight ends"] = "Cinematics Seite kommt nach dem Kampf"
 L["Click"] = "Klick"
 L["Click a nameplate: a line from your click to you, for a moment. Bolt and Lightning land with a flash."] = "Klick auf eine Namensplakette: kurz eine Linie von deinem Klick zu dir. Strahl und Blitz landen mit einem Aufblitzen."
-L["Click a nameplate: a ring where you clicked, for a moment."] = "Klick auf eine Namensplakette: kurz ein Ring, wo du geklickt hast."
 L["Click ring"] = "Klickring"
 L["Click to pick ore, herb or treasure."] = "Klicke, um Erz, Kraut oder Schatz zu wählen."
 L["Closes the game's own Cooldown Manager settings."] = "Schließt die Einstellungen des Abklingzeitenmanagers des Spiels."
@@ -8215,10 +8213,10 @@ L["Uses the color below at full health, shifting to the At half and Empty colors
 L["When on, the raid frames look the way this page sets them. When off, they use the game's own look."] = "Wenn an, sehen die Schlachtzugsrahmen so aus, wie diese Seite es festlegt. Wenn aus, nutzen sie das Aussehen des Spiels."
 
 -- Style/RangeHintStyle.lua
-L["How each of Range Vision's looks looks. Pick one below, or open it from its palette on Range Vision's tabs."] = "Wie jeder Look von Range Vision aussieht. Wähl unten einen oder öffne ihn über seine Palette in den Reitern von Range Vision."
+L["How each of Range Vision's looks is drawn. Pick one below, or open it from its palette on Range Vision's tabs."] = "Wie jeder Look von Range Vision gezeichnet wird. Wähl unten einen oder öffne ihn über seine Palette in den Reitern von Range Vision."
 L["Range Look Style"] = "Stil der Range-Looks"
 L["The look whose style this page shows."] = "Der Look, dessen Stil diese Seite zeigt."
-L["Turns this page's look on or off. Off: the mark's first look."] = "Schaltet den Look dieser Seite ein oder aus. Aus: der erste Look der Markierung."
+L["Turns this page's styles on or off. Off: each look as it first comes."] = "Schaltet die Stile dieser Seite ein oder aus. Aus: jeder Look, wie er anfangs ist."
 
 -- Style/RollStyle.lua
 L["A dark panel with a thin line around it, in the item's quality color."] = "Ein dunkles Feld mit einer dünnen Linie drumherum, in der Qualitätsfarbe des Gegenstands."
@@ -8731,9 +8729,9 @@ L["How thick the corners are."] = "Wie dick die Ecken sind."
 L["How wide it grows."] = "Wie breit es wird."
 L["In range color"] = "Farbe in Reichweite"
 L["Its color when your target's already in range."] = "Seine Farbe, wenn dein Ziel schon in Reichweite ist."
-L["Its own color while you're out of range; off, the mark's."] = "Eigene Farbe, solange du außer Reichweite bist; aus die der Markierung."
+L["Its own color while you're out of range; off, the spell icon's color."] = "Eigene Farbe, solange du außer Reichweite bist; aus die Farbe des Zaubersymbols."
 L["Its own color; off, it takes the mark's color."] = "Eigene Farbe; aus nimmt es die Farbe der Markierung."
-L["Its own color; off, the mark's."] = "Eigene Farbe; aus die der Markierung."
+L["Its own color; off, the spell icon's color."] = "Eigene Farbe; aus die Farbe des Zaubersymbols."
 L["Length"] = "Dauer"
 L["Most marks"] = "Max. Markierungen"
 L["One ring, or two one after the other."] = "Ein Ring, oder zwei nacheinander."
@@ -8743,7 +8741,7 @@ L["Rows"] = "Reihen"
 L["Space between its marks."] = "Abstand zwischen seinen Markierungen."
 L["Space between its rows."] = "Abstand zwischen seinen Reihen."
 L["Spacing"] = "Abstand"
-L["The bars' own color; off, the mark's."] = "Eigene Farbe der Balken; aus die der Markierung."
+L["The bars' own color; off, the spell icon's color."] = "Eigene Farbe der Balken; aus die Farbe des Zaubersymbols."
 L["The most marks it shows, one per step."] = "Höchstzahl an Markierungen, eine pro Stufe."
 L["They flash once as you come into range."] = "Sie blitzen einmal auf, wenn du in Reichweite kommst."
 L["Trail"] = "Spur"
@@ -9269,7 +9267,7 @@ L["can't hide or show the UI in a fight, but the game's own key still can"] = "k
 L["Dot that gives %s"] = "Punkt, der %s gibt"
 
 -- UI/PersonalResources.lua
-L["Fades it in as your health drops, fully shown at this amount."] = "Blendet es ein, wenn deine Gesundheit sinkt, bei diesem Wert ganz sichtbar."
+L["Off: it fades like the rest of the UI. Or it fades in as your health drops, fully shown at this amount."] = "Aus: Es blendet aus wie der Rest der UI. Oder es blendet ein, wenn deine Gesundheit sinkt, bei diesem Wert ganz sichtbar."
 L["Not in a fight or just after one, like drinking in town."] = "Nicht im Kampf oder gerade danach, etwa beim Trinken in der Stadt."
 L["Stays up while it's below this amount."] = "Bleibt sichtbar, solange es unter diesem Wert ist."
 L["Your power isn't full yet, or your rage (or similar) isn't empty yet (%s)"] = "Deine Ressource ist noch nicht voll, oder deine Wut (o. Ä.) noch nicht leer (%s)"
@@ -9417,7 +9415,7 @@ L["Auto (no attack spell on your bars)"] = "Auto (kein Angriffszauber auf deinen
 L["Melee range (%s)"] = "Nahkampfreichweite (%s)"
 L["Melee range (no melee attack on your bars)"] = "Nahkampfreichweite (kein Nahkampfangriff auf deinen Leisten)"
 L["Range hint"] = "Reichweitenhinweis"
-L["Range hint\nDrag to move, right-click to reset"] = "Reichweitenhinweis\nZum Verschieben ziehen, Rechtsklick zum Zurücksetzen"
+L["Range Vision\nDrag to move, right-click to reset"] = "Range Vision\nZum Verschieben ziehen, Rechtsklick zum Zurücksetzen"
 L["Too close"] = "Zu nah"
 L["Too far"] = "Zu weit"
 
@@ -10292,7 +10290,6 @@ L["Circle, outline and icon"] = "Kreis, Umriss und Symbol"
 L["Click to see every look."] = "Klicken, um jeden Look zu sehen."
 L["Coming in"] = "Beim Kommen"
 L["Each place's look, the spell whose range it checks, and when it shows."] = "Der Look jedes Orts, der Zauber, dessen Reichweite er prüft, und wann er erscheint."
-L["Every place's look plays at once. Nameplate and Camera need a target."] = "Der Look jedes Orts spielt auf einmal. Namensplakette und Kamera brauchen ein Ziel."
 L["Going out"] = "Beim Gehen"
 L["Going out of range"] = "Aus Reichweite gehen"
 L["Melee"] = "Nahkampf"
@@ -10305,7 +10302,6 @@ L["This page couldn't finish loading: the game stopped it partway. Type /reload 
 L["What shows under you."] = "Was unter dir erscheint."
 L["What the camera does."] = "Was die Kamera tut."
 L["When it shows. Click to pick."] = "Wann er erscheint. Klicken zum Wählen."
-L["When this place's look shows. Coming in and going out: for a moment as you cross."] = "Wann der Look dieses Orts erscheint. Beim Kommen und beim Gehen: einen Moment lang, während du die Grenze überquerst."
 L["Where each place's look shows in CineMode. Every row starts on Always."] = "Wo der Look jedes Orts in CineMode erscheint. Jede Zeile beginnt mit Immer."
 L["While in"] = "Solange drin"
 L["While in range"] = "Solange in Reichweite"
@@ -10437,8 +10433,6 @@ L["Where the game's window opens: Default, or Opposite clicked (across from wher
 
 -- Visions/RangeLooks.lua
 L["%s: %s, %s."] = "%s: %s, %s."
-L["%s: %s, from where you click an enemy's nameplate to you, in its out of range or in range color."] = "%s: %s, von dort, wo du die Namensplakette eines Feindes anklickst, bis zu dir, in seiner Farbe für außer oder in Reichweite."
-L["%s: a ring where you click an enemy's nameplate, in its out of range or in range color."] = "%s: ein Ring dort, wo du die Namensplakette eines Feindes anklickst, in seiner Farbe für außer oder in Reichweite."
 L["%s: nothing picked, so nothing shows there."] = "%s: nichts gewählt, also erscheint dort nichts."
 L["%s: the game's highlight round you (its Circle, Outline or Icon, as picked), %s."] = "%s: die Hervorhebung des Spiels um dich (ihr Kreis, Umriss oder Symbol, wie gewählt), %s."
 L["1 step out"] = "1 Schritt draußen"
@@ -10554,7 +10548,7 @@ L["Play it, at your Effects volume."] = "Spielt ihn ab, mit deiner Effektlautst�
 L["Plays as you cross its range, by which of its two sounds are picked."] = "Spielt, wenn du die Grenze seiner Reichweite überquerst, je nachdem, welcher seiner zwei Klänge gewählt ist."
 L["Plays its sounds: coming in, then going out."] = "Spielt seine Klänge ab: beim Kommen, dann beim Gehen."
 L["Portrait ring"] = "Porträtring"
-L["Press in"] = "Taste drin"
+L["Goes off"] = "Wird ausgeführt"
 L["Press out"] = "Taste draußen"
 L["Ranged attacks"] = "Fernkampfangriffe"
 L["Show for at least"] = "Mindestens zeigen"
@@ -10614,3 +10608,75 @@ L["for a moment when you press an attack and it goes off"] = "einen Moment lang,
 L["for a moment when you press an attack and it's too far for it"] = "einen Moment lang, wenn du einen Angriff drückst und das Ziel dafür zu weit weg ist"
 L["when it's in range"] = "wenn er in Reichweite ist"
 L["when it's out of range"] = "wenn er außer Reichweite ist"
+
+-- Camera/ShoulderCam.lua
+L["Needs the Follow HUD tab on"] = "Braucht den Reiter Folge-HUD an"
+L["Off in the game"] = "Im Spiel aus"
+L["Set on Style's Text on You page"] = "Wird auf der Seite Text über dir in Stil eingestellt"
+L["The game's combat text about you slides with you, looking the same."] = "Der Kampftext des Spiels über dich gleitet mit dir mit und sieht aus wie immer."
+
+-- Options.lua: Range Vision, Nameplates, Hover Groups
+L["Camera leans does nothing while Shoulder Cam's Turn to enemy is on: that one turns the camera."] = "Kamera neigt sich bewirkt nichts, solange Zum Gegner drehen der Schulterkamera an ist: Das dreht die Kamera."
+L["Target frame's looks can't show: another addon replaced the game's target frame."] = "Die Looks für Zielrahmen können nicht erscheinen: Ein anderes Addon hat den Zielrahmen des Spiels ersetzt."
+L["Toggle Range Vision"] = "Range Vision ein-/ausschalten"
+L["Turns Range Vision on or off (its Enable Page switch)."] = "Schaltet Range Vision ein oder aus (sein Schalter Seite aktivieren)."
+L["Show names"] = "Namen zeigen"
+L["Shows names in CineMode with Nameplates off too, except in dungeons and raids."] = "Zeigt Namen in CineMode auch, wenn Namensplaketten aus ist, außer in Dungeons und Schlachtzügen."
+L["Names don't show while Nameplates is off."] = "Namen erscheinen nicht, solange Namensplaketten aus ist."
+L["How long this group stays after your mouse leaves it."] = "Wie lange diese Gruppe bleibt, nachdem deine Maus sie verlässt."
+
+-- Options.lua, UI/Why.lua: Party & Raid's Show Advanced
+L["Group Reveal"] = "Gruppen-Einblenden"
+L["CineMode hides the party and raid frames: pick what brings them back for a while."] = "CineMode blendet die Gruppen- und Schlachtzugsrahmen aus: Wähl, was sie für eine Weile zurückholt."
+L["What brings the hidden party and raid frames up for a while."] = "Was die ausgeblendeten Gruppen- und Schlachtzugsrahmen für eine Weile hervorholt."
+L["Turns this page's party and raid frame settings on or off."] = "Schaltet die Einstellungen dieser Seite für Gruppen- und Schlachtzugsrahmen ein oder aus."
+L["How long a change in your group keeps the party and raid frames up."] = "Wie lange eine Änderung in deiner Gruppe die Gruppen- und Schlachtzugsrahmen sichtbar hält."
+L["You start a group"] = "Du gründest eine Gruppe"
+L["Starting a group, as your invite is accepted, shows the party and raid frames."] = "Eine Gruppe zu gründen, sobald deine Einladung angenommen wird, zeigt die Gruppen- und Schlachtzugsrahmen."
+L["Joining someone's group, or a dungeon you queued for, shows the party and raid frames."] = "Der Gruppe von jemandem beizutreten, oder einem Dungeon, für den du angemeldet warst, zeigt die Gruppen- und Schlachtzugsrahmen."
+L["Someone joins"] = "Jemand tritt bei"
+L["Someone joining your group shows the party and raid frames."] = "Tritt jemand deiner Gruppe bei, zeigen sich die Gruppen- und Schlachtzugsrahmen."
+L["Someone leaves"] = "Jemand geht"
+L["Someone leaving your group shows the party and raid frames."] = "Verlässt jemand deine Gruppe, zeigen sich die Gruppen- und Schlachtzugsrahmen."
+L["Opens the Hover Groups page."] = "Öffnet die Seite Mouseover-Gruppen."
+L["Shows the frames in each Hover Group that has \"Group joins or leaves\"."] = "Zeigt die Rahmen in jeder Mouseover-Gruppe, die \"Gruppe beitreten oder verlassen\" hat."
+L["These do nothing now: no Hover Group in use has \"Group joins or leaves\"."] = "Diese bewirken gerade nichts: Keine benutzte Mouseover-Gruppe hat \"Gruppe beitreten oder verlassen\"."
+L["Group joins or leaves: nothing is ticked under the page's Reveal for"] = "Gruppe beitreten oder verlassen: Unter Aufdecken für auf der Seite ist nichts angehakt"
+
+-- Style/StylePages.lua
+L["How each of Range Vision's looks is drawn."] = "Wie jeder Look von Range Vision gezeichnet wird."
+
+-- Style/SelfTextPage.lua
+L["slides with you (Follow HUD)"] = "gleitet mit dir mit (Folge-HUD)"
+
+-- Support/DaylightUI.lua
+L["its battleground timers at the top of the screen"] = "seine Schlachtfeld-Timer oben am Bildschirm"
+
+-- Support/HealKit.lua
+L["its frame for your target"] = "sein Rahmen für dein Ziel"
+L["its frame for your target's target"] = "sein Rahmen für das Ziel deines Ziels"
+L["its frame for your focus"] = "sein Rahmen für deinen Fokus"
+L["its frame for your focus's target"] = "sein Rahmen für das Ziel deines Fokus"
+L["its frames for your raid's tanks"] = "seine Rahmen für die Tanks deines Schlachtzugs"
+L["its button for the next missing buff"] = "seine Taste für den nächsten fehlenden Stärkungszauber"
+L["its icons for your cooldowns"] = "seine Symbole für deine Abklingzeiten"
+
+-- Support/WhisperMessenger.lua
+L["its floating icon"] = "sein schwebendes Symbol"
+L["Stays up while a whisper is unread, if the Chat page keeps chat up until whispers are read."] = "Bleibt sichtbar, solange ein Flüstern ungelesen ist, wenn die Seite Chat den Chat bis zum Lesen des Flüsterns zeigt."
+L["Whisper Messenger has an unread whisper"] = "Whisper Messenger hat ein ungelesenes Flüstern"
+L["Whisper Messenger's window is open"] = "Das Fenster von Whisper Messenger ist offen"
+
+-- UI/WhyFeatures.lua
+L["Shows while the enemy you target is too far for your attack"] = "Zeigt sich, solange der Feind in deinem Ziel zu weit weg für deinen Angriff ist"
+
+-- What's new: Range Vision (Changelog.lua, 2026-12-12)
+L["See when your target is too far for your attack: chevrons under your character that go away as you walk into range, or a look you pick. It's off to start with: turn it on under Visions."] = "Sieh, wann dein Ziel zu weit weg für deinen Angriff ist: Winkel unter deiner Figur, die verschwinden, sobald du in Reichweite gehst, oder ein Look deiner Wahl. Am Anfang ist es aus: Schalte es unter Visions ein."
+
+-- What's new: a stay time for each Hover Group, Whisper Messenger, HealKit (Changelog.lua, 2026-12-12)
+L["A stay time for each Hover Group"] = "Eine eigene Bleibezeit für jede Mouseover-Gruppe"
+L["Each Hover Group can now stay up its own time after your mouse leaves, so your quest tracker can stay longer while the rest goes quickly."] = "Jede Mouseover-Gruppe kann jetzt ihre eigene Zeit sichtbar bleiben, nachdem deine Maus sie verlässt, sodass deine Questverfolgung länger bleiben kann, während der Rest schnell verschwindet."
+L["Whisper Messenger support"] = "Unterstützung für Whisper Messenger"
+L["Whisper Messenger's icon can now fade with the rest of your UI. It comes up when you hover chat, and stays up while you have an unread whisper."] = "Das Symbol von Whisper Messenger kann jetzt mit dem Rest deiner UI ausblenden. Es erscheint, wenn du mit der Maus über den Chat gehst, und bleibt sichtbar, solange du ein ungelesenes Flüstern hast."
+L["HealKit support"] = "Unterstützung für HealKit"
+L["HealKit's party and raid frames, pets too, now fade with the rest of your UI. Its target, focus and tank frames, Quick Buff button and cooldown icons each get a row on the Addons page."] = "Die Gruppen- und Schlachtzugsrahmen von HealKit, auch die für Begleiter, blenden jetzt mit dem Rest deiner UI aus. Seine Ziel-, Fokus- und Tankrahmen, die Taste Quick Buff und die Abklingzeitsymbole bekommen je eine Zeile auf der Seite Addons."

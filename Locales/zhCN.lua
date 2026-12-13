@@ -184,7 +184,7 @@ L["Accepting a quest or progress on one (Quest tracker page)."] = "接受任务�
 L["Gamepad input"] = "手柄输入"
 L["Pressing a gamepad button (Gamepad Frames page)."] = "按下手柄按键（手柄页面）。"
 L["Group joins or leaves"] = "队伍成员加入或离开"
-L["Someone joining or leaving your party or raid, or you joining or leaving one."] = "有人加入或离开你的小队或团队，或你加入或离开队伍。"
+L["Someone joining or leaving your party or raid, or you joining or leaving one (Party & Raid page)."] = "有人加入或离开你的小队或团队，或你加入或离开队伍（“小队和团队”页面）。"
 L["Cooldown recharging"] = "冷却恢复中"
 L["Action bars"] = "动作条"
 L["Action bars 6-8"] = "动作条6-8"
@@ -3027,7 +3027,7 @@ L["Date"] = "日期"
 L["None yet: calibrate to add one."] = "还没有：校准以添加一条。"
 L["Good"] = "良好"
 L["Not used"] = "未使用"
-L["Cinema, over your shoulder. The camera sits over your shoulder with you to one side of the screen, and your resources, cast bar and Cooldown Manager sit under you and slide along with you. Fights bring up your personal resource display instead of your portrait. Everything else is Cinema's: as little UI as possible, every camera, Vision and all the atmosphere."] = "Cinema，越过你的肩膀。镜头位于你的肩膀上方，你在画面一侧，你的资源、施法条和冷却管理器在你下方随你滑动。战斗时显示个人资源显示而不是你的头像。其余都和 Cinema 一样：尽可能少的界面、所有镜头、视觉效果和全部氛围。"
+L["Cinema, over your shoulder. The camera sits over your shoulder with you to one side of the screen. Everything else is Cinema's: as little UI as possible, every camera, Vision and all the atmosphere."] = "Cinema，越过你的肩膀。镜头位于你的肩膀上方，你在画面一侧。其余都和 Cinema 一样：尽可能少的界面、所有镜头、视觉效果和全部氛围。"
 
 -- Shoulder Cam: the welcome level, its test and Customize choices (ProfileChoices.lua, Welcome.lua, ShowMe.lua)
 L["Your resources at the bottom middle, everything hung on them"] = "你的资源在底部中央，其他一切都挂在它上面"
@@ -3523,7 +3523,7 @@ L["How long the camera takes to glide back after you clear your target."] = "清
 L["Glide back when you clear your target"] = "清除目标时滑回"
 L["Glides back instead of snapping when you clear your target, briefly using soft enemy targeting."] = "清除目标时平滑地滑回而不是立即跳回，期间短暂使用软锁定敌人。"
 L["The ticked frames slide over to where you are on the screen."] = "勾选的框体会滑到你在屏幕上的位置。"
-L["Your cast bar and Personal Resource Display slide along as the camera turns to your target."] = "镜头转向目标时，你的施法条和个人资源显示会随之滑动。"
+L["The frames ticked on the Follow HUD tab slide along as the camera turns to your target."] = "镜头转向目标时，在“跟随 HUD”标签页勾选的框体会随之滑动。"
 L["Slides with you."] = "随你滑动。"
 L["Loss of control"] = "失控"
 L["Floating combat text"] = "浮动战斗信息"
@@ -5523,7 +5523,6 @@ L["How long the gamepad action bars take to fade in."] = "手柄动作条淡入�
 L["Off. Right-click to turn it on."] = "已关闭。右键点击开启。"
 L["Right-click to turn it off."] = "右键点击关闭。"
 L["CineMode hides nameplates and names: pick which show, and when."] = "CineMode会隐藏姓名板和名字：选择哪些显示以及何时显示。"
-L["Lets CineMode fade nameplates and names as this page says."] = "让CineMode按本页的设置淡出姓名板和名字。"
 L["Lets CineMode fade nameplates as this page says."] = "让CineMode按本页的设置淡出姓名板。"
 L["Lets CineMode hide names over heads as this page says."] = "让CineMode按本页的设置隐藏头顶的名字。"
 L["Shows everywhere, in fights and out."] = "在任何地方显示，无论是否在战斗中。"
@@ -7413,7 +7412,6 @@ L["Cinematic never turns them on."] = "Cinematic从不开启它们。"
 L["Cinematic's page comes up when the fight ends"] = "战斗结束时Cinematic的页面会出现"
 L["Click"] = "点击"
 L["Click a nameplate: a line from your click to you, for a moment. Bolt and Lightning land with a flash."] = "点击姓名板：从你点击的位置到你出现一条线，持续片刻。闪电束和闪电会伴随闪光落下。"
-L["Click a nameplate: a ring where you clicked, for a moment."] = "点击姓名板：在你点击的位置出现一个环，持续片刻。"
 L["Click ring"] = "点击环"
 L["Click to pick ore, herb or treasure."] = "点击选择矿石、草药或宝藏。"
 L["Closes the game's own Cooldown Manager settings."] = "关闭游戏自己的冷却管理器设置。"
@@ -8204,10 +8202,10 @@ L["Uses the color below at full health, shifting to the At half and Empty colors
 L["When on, the raid frames look the way this page sets them. When off, they use the game's own look."] = "开启时，团队框体按本页的设置显示。关闭时使用游戏自己的外观。"
 
 -- Style/RangeHintStyle.lua
-L["How each of Range Vision's looks looks. Pick one below, or open it from its palette on Range Vision's tabs."] = "Range Vision每种外观的样子。在下方选择一种，或从Range Vision标签页上它的调色板打开。"
+L["How each of Range Vision's looks is drawn. Pick one below, or open it from its palette on Range Vision's tabs."] = "Range Vision每种外观的绘制方式。在下方选择一种，或从Range Vision标签页上它的调色板打开。"
 L["Range Look Style"] = "距离外观风格"
 L["The look whose style this page shows."] = "本页显示其风格的外观。"
-L["Turns this page's look on or off. Off: the mark's first look."] = "开启或关闭本页的外观。关闭：标记的第一种外观。"
+L["Turns this page's styles on or off. Off: each look as it first comes."] = "开启或关闭本页的风格。关闭：每种外观保持最初的样子。"
 
 -- Style/RollStyle.lua
 L["A dark panel with a thin line around it, in the item's quality color."] = "深色面板，周围有一圈物品品质颜色的细线。"
@@ -8717,9 +8715,8 @@ L["How thick the corners are."] = "角的粗细。"
 L["How wide it grows."] = "它扩展的宽度。"
 L["In range color"] = "范围内颜色"
 L["Its color when your target's already in range."] = "你的目标已在范围内时的颜色。"
-L["Its own color while you're out of range; off, the mark's."] = "超出范围时的专属颜色；关闭则用标记的。"
-L["Its own color; off, it takes the mark's color."] = "专属颜色；关闭则使用标记的颜色。"
-L["Its own color; off, the mark's."] = "专属颜色；关闭则用标记的。"
+L["Its own color while you're out of range; off, the spell icon's color."] = "超出范围时的专属颜色；关闭则用法术图标的颜色。"
+L["Its own color; off, the spell icon's color."] = "专属颜色；关闭则用法术图标的颜色。"
 L["Length"] = "时长"
 L["Most marks"] = "最多标记"
 L["One ring, or two one after the other."] = "一个圆环，或先后两个。"
@@ -8729,7 +8726,7 @@ L["Rows"] = "行"
 L["Space between its marks."] = "其标记之间的间距。"
 L["Space between its rows."] = "其行之间的间距。"
 L["Spacing"] = "间距"
-L["The bars' own color; off, the mark's."] = "条的专属颜色；关闭则用标记的。"
+L["The bars' own color; off, the spell icon's color."] = "条的专属颜色；关闭则用法术图标的颜色。"
 L["The most marks it shows, one per step."] = "它最多显示的标记数，每级一个。"
 L["They flash once as you come into range."] = "你进入范围时它们闪烁一次。"
 L["Trail"] = "拖尾"
@@ -9252,7 +9249,7 @@ L["can't hide or show the UI in a fight, but the game's own key still can"] = "�
 L["Dot that gives %s"] = "产出%s的点"
 
 -- UI/PersonalResources.lua
-L["Fades it in as your health drops, fully shown at this amount."] = "随生命值下降逐渐显示，在此数值时完全显示。"
+L["Off: it fades like the rest of the UI. Or it fades in as your health drops, fully shown at this amount."] = "关闭：与界面其余部分一样淡出。否则随生命值下降逐渐显示，在此数值时完全显示。"
 L["Not in a fight or just after one, like drinking in town."] = "不在战斗中或刚结束战斗，例如在城里喝水时。"
 L["Stays up while it's below this amount."] = "低于此数值时保持显示。"
 L["Your power isn't full yet, or your rage (or similar) isn't empty yet (%s)"] = "你的能量还没满，或你的怒气（或类似资源）还没清空（%s）"
@@ -9400,7 +9397,7 @@ L["Auto (no attack spell on your bars)"] = "自动（你的动作条上没有攻
 L["Melee range (%s)"] = "近战范围（%s）"
 L["Melee range (no melee attack on your bars)"] = "近战范围（你的动作条上没有近战攻击）"
 L["Range hint"] = "距离提示"
-L["Range hint\nDrag to move, right-click to reset"] = "距离提示\n拖动以移动，右键点击以重置"
+L["Range Vision\nDrag to move, right-click to reset"] = "Range Vision\n拖动以移动，右键点击以重置"
 L["Too close"] = "太近"
 L["Too far"] = "太远"
 
@@ -10284,7 +10281,6 @@ L["Circle, outline and icon"] = "环、轮廓和图标"
 L["Click to see every look."] = "点击查看所有外观。"
 L["Coming in"] = "进入时"
 L["Each place's look, the spell whose range it checks, and when it shows."] = "每个位置的外观、它检查距离所用的法术，以及何时显示。"
-L["Every place's look plays at once. Nameplate and Camera need a target."] = "所有位置的外观同时播放。姓名板和镜头需要目标。"
 L["Going out"] = "离开时"
 L["Going out of range"] = "离开范围时"
 L["Melee"] = "近战"
@@ -10301,7 +10297,6 @@ L["What shows round the screen's edges."] = "屏幕边缘显示什么。"
 L["What shows under you."] = "你脚下显示什么。"
 L["What the camera does."] = "镜头做什么。"
 L["When it shows. Click to pick."] = "何时显示。点击选择。"
-L["When this place's look shows. Coming in and going out: for a moment as you cross."] = "此位置的外观何时显示。进入时和离开时：跨越的那一刻。"
 L["Where each place's look shows in CineMode. Every row starts on Always."] = "在CineMode中每个位置的外观显示在哪里。每一行都从“始终”开始。"
 L["While in"] = "在内时"
 L["While in range"] = "在范围内时"
@@ -10444,8 +10439,6 @@ L["Where the game's window opens: Default, or Opposite clicked (across from wher
 
 -- Visions/RangeLooks.lua
 L["%s: %s, %s."] = "%s：%s，%s。"
-L["%s: %s, from where you click an enemy's nameplate to you, in its out of range or in range color."] = "%s：%s，从你点击敌人姓名板的位置连到你，使用其超出范围或在范围内的颜色。"
-L["%s: a ring where you click an enemy's nameplate, in its out of range or in range color."] = "%s：在你点击敌人姓名板的位置显示一个环，使用其超出范围或在范围内的颜色。"
 L["%s: nothing picked, so nothing shows there."] = "%s：未选择任何内容，因此那里不显示任何东西。"
 L["%s: the game's highlight round you (its Circle, Outline or Icon, as picked), %s."] = "%s：游戏在你周围的高亮（按所选的环、轮廓或图标），%s。"
 L["1 step out"] = "还差1步"
@@ -10626,3 +10619,65 @@ L["for a moment when you press an attack and it goes off"] = "按下攻击并成
 L["for a moment when you press an attack and it's too far for it"] = "按下攻击但敌人太远时短暂显示"
 L["when it's in range"] = "当其在范围内时"
 L["when it's out of range"] = "当其超出范围时"
+
+-- Camera/ShoulderCam.lua
+L["Follow HUD moves with the turn"] = "跟随 HUD 随转向移动"
+L["Needs the Follow HUD tab on"] = "需要开启“跟随 HUD”标签页"
+L["The game's combat text about you slides with you, looking the same."] = "游戏中关于你的战斗文字随你滑动，外观不变。"
+L["Off in the game"] = "已在游戏中关闭"
+L["Set on Style's Text on You page"] = "在风格的“你身上的文字”页面中设置"
+
+-- Options.lua: Party & Raid (Show Advanced)
+L["Group Reveal"] = "队伍显示"
+L["CineMode hides the party and raid frames: pick what brings them back for a while."] = "CineMode会隐藏小队和团队框架：选择什么会让它们重新显示一段时间。"
+L["What brings the hidden party and raid frames up for a while."] = "什么会让隐藏的小队和团队框架显示一段时间。"
+L["Turns this page's party and raid frame settings on or off."] = "开启或关闭本页的小队和团队框架设置。"
+L["How long a change in your group keeps the party and raid frames up."] = "队伍发生变化后，小队和团队框架保持显示多久。"
+L["You start a group"] = "你组建队伍"
+L["Starting a group, as your invite is accepted, shows the party and raid frames."] = "你组建队伍、邀请被接受时，显示小队和团队框架。"
+L["Joining someone's group, or a dungeon you queued for, shows the party and raid frames."] = "加入别人的队伍或排队进入地下城时，显示小队和团队框架。"
+L["Someone joins"] = "有人加入"
+L["Someone joining your group shows the party and raid frames."] = "有人加入你的队伍时，显示小队和团队框架。"
+L["Someone leaves"] = "有人离开"
+L["Someone leaving your group shows the party and raid frames."] = "有人离开你的队伍时，显示小队和团队框架。"
+L["Opens the Hover Groups page."] = "打开鼠标悬停分组页面。"
+L["Shows the frames in each Hover Group that has \"Group joins or leaves\"."] = "显示每个设有“队伍成员加入或离开”的鼠标悬停分组中的框体。"
+L["These do nothing now: no Hover Group in use has \"Group joins or leaves\"."] = "这些目前不起作用：使用中的鼠标悬停分组都没有“队伍成员加入或离开”。"
+
+-- Options.lua
+L["Show names"] = "显示名字"
+L["Shows names in CineMode with Nameplates off too, except in dungeons and raids."] = "姓名板关闭时也在CineMode中显示名字，地下城和团队副本除外。"
+L["Names don't show while Nameplates is off."] = "姓名板关闭时不显示名字。"
+L["Goes off"] = "成功施放"
+L["Camera leans does nothing while Shoulder Cam's Turn to enemy is on: that one turns the camera."] = "肩部镜头的“转向敌人”开启时，“镜头倾身”不起作用：镜头由前者转动。"
+L["Target frame's looks can't show: another addon replaced the game's target frame."] = "目标框体的外观无法显示：其他插件替换了游戏的目标框体。"
+L["Toggle Range Vision"] = "开关 Range Vision"
+L["Turns Range Vision on or off (its Enable Page switch)."] = "开启或关闭 Range Vision（其“启用页面”开关）。"
+L["How long this group stays after your mouse leaves it."] = "鼠标离开后此分组保持显示多久。"
+
+-- Style/StylePages.lua
+L["How each of Range Vision's looks is drawn."] = "Range Vision每种外观的绘制方式。"
+
+-- Style/SelfTextPage.lua
+L["slides with you (Follow HUD)"] = "随你滑动（跟随 HUD）"
+
+-- UI/Why.lua
+L["Group joins or leaves: nothing is ticked under the page's Reveal for"] = "队伍成员加入或离开：该页面的“显示条件”下没有勾选任何项"
+
+-- Support/DaylightUI.lua
+L["its battleground timers at the top of the screen"] = "其屏幕顶部的战场计时器"
+
+-- Support/HealKit.lua
+L["its frame for your target"] = "其目标框体"
+L["its frame for your target's target"] = "其目标的目标的框体"
+L["its frame for your focus"] = "其焦点框体"
+L["its frame for your focus's target"] = "其焦点的目标的框体"
+L["its frames for your raid's tanks"] = "其团队坦克的框体"
+L["its button for the next missing buff"] = "其用于下一个缺少增益效果的按钮"
+L["its icons for your cooldowns"] = "其冷却图标"
+
+-- Support/WhisperMessenger.lua
+L["its floating icon"] = "其浮动图标"
+L["Stays up while a whisper is unread, if the Chat page keeps chat up until whispers are read."] = "如果聊天页面设置为保持显示聊天直到密语已读，则有未读密语时保持显示。"
+L["Whisper Messenger has an unread whisper"] = "Whisper Messenger有未读密语"
+L["Whisper Messenger's window is open"] = "Whisper Messenger的窗口已打开"

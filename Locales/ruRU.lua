@@ -184,7 +184,7 @@ L["Accepting a quest or progress on one (Quest tracker page)."] = "Взятие 
 L["Gamepad input"] = "Ввод с геймпада"
 L["Pressing a gamepad button (Gamepad Frames page)."] = "Нажатие кнопки геймпада (страница «Геймпад»)."
 L["Group joins or leaves"] = "Вход и выход из группы"
-L["Someone joining or leaving your party or raid, or you joining or leaving one."] = "Кто-то вступает в вашу группу или рейд или покидает их, либо вы вступаете или выходите."
+L["Someone joining or leaving your party or raid, or you joining or leaving one (Party & Raid page)."] = "Кто-то вступает в вашу группу или рейд или покидает их, либо вы вступаете или выходите (страница «Группа и рейд»)."
 L["Cooldown recharging"] = "Восстановление способностей"
 L["Action bars"] = "Панели команд"
 L["Action bars 6-8"] = "Панели команд 6-8"
@@ -3027,7 +3027,7 @@ L["Date"] = "Дата"
 L["None yet: calibrate to add one."] = "Пока нет: откалибруйте, чтобы добавить."
 L["Good"] = "Хорошо"
 L["Not used"] = "Не используется"
-L["Cinema, over your shoulder. The camera sits over your shoulder with you to one side of the screen, and your resources, cast bar and Cooldown Manager sit under you and slide along with you. Fights bring up your personal resource display instead of your portrait. Everything else is Cinema's: as little UI as possible, every camera, Vision and all the atmosphere."] = "Cinema, через плечо. Камера смотрит из-за вашего плеча, вы сбоку экрана, а ваши ресурсы, полоса заклинаний и менеджер восстановления под вами и скользят вместе с вами. В бою показывается личный дисплей ресурсов вместо портрета. Всё остальное как в Cinema: как можно меньше интерфейса, все камеры, Видения и вся атмосфера."
+L["Cinema, over your shoulder. The camera sits over your shoulder with you to one side of the screen. Everything else is Cinema's: as little UI as possible, every camera, Vision and all the atmosphere."] = "Cinema, через плечо. Камера смотрит из-за вашего плеча, вы сбоку экрана. Всё остальное как в Cinema: как можно меньше интерфейса, все камеры, Видения и вся атмосфера."
 
 -- Shoulder Cam: the welcome level, its test and Customize choices (ProfileChoices.lua, Welcome.lua, ShowMe.lua)
 L["Your resources at the bottom middle, everything hung on them"] = "Ваши ресурсы внизу по центру, всё прикреплено к ним"
@@ -3523,7 +3523,7 @@ L["How long the camera takes to glide back after you clear your target."] = "С�
 L["Glide back when you clear your target"] = "Плавный возврат при снятии цели"
 L["Glides back instead of snapping when you clear your target, briefly using soft enemy targeting."] = "Плавно возвращается, а не рывком, когда вы снимаете цель, ненадолго используя мягкий выбор вражеской цели."
 L["The ticked frames slide over to where you are on the screen."] = "Отмеченные рамки сдвигаются туда, где вы на экране."
-L["Your cast bar and Personal Resource Display slide along as the camera turns to your target."] = "Полоса заклинаний и личная полоса ресурса сдвигаются, когда камера поворачивается к цели."
+L["The frames ticked on the Follow HUD tab slide along as the camera turns to your target."] = "Рамки, отмеченные на вкладке «Следящий HUD», сдвигаются, когда камера поворачивается к цели."
 L["Slides with you."] = "Сдвигается вместе с вами."
 L["Loss of control"] = "Потеря контроля"
 L["Floating combat text"] = "Всплывающий текст боя"
@@ -5523,7 +5523,6 @@ L["How long the gamepad action bars take to fade in."] = "Сколько про�
 L["Off. Right-click to turn it on."] = "Выкл. ПКМ — включить."
 L["Right-click to turn it off."] = "ПКМ — выключить."
 L["CineMode hides nameplates and names: pick which show, and when."] = "CineMode скрывает индикаторы и имена: выберите, какие показывать и когда."
-L["Lets CineMode fade nameplates and names as this page says."] = "Позволяет CineMode скрывать индикаторы и имена, как задано здесь."
 L["Lets CineMode fade nameplates as this page says."] = "Позволяет CineMode скрывать индикаторы, как задано здесь."
 L["Lets CineMode hide names over heads as this page says."] = "Позволяет CineMode скрывать имена над головами, как задано здесь."
 L["Shows everywhere, in fights and out."] = "Показывается везде, в бою и вне его."
@@ -7414,7 +7413,6 @@ L["Cinematic never turns them on."] = "Cinematic никогда их не вкл
 L["Cinematic's page comes up when the fight ends"] = "Страница Cinematic появляется после боя"
 L["Click"] = "Клик"
 L["Click a nameplate: a line from your click to you, for a moment. Bolt and Lightning land with a flash."] = "Клик по индикатору: на миг линия от клика к вам. «Разряд» и «Молния» бьют со вспышкой."
-L["Click a nameplate: a ring where you clicked, for a moment."] = "Клик по индикатору: на миг кольцо там, где вы нажали."
 L["Click ring"] = "Кольцо клика"
 L["Click to pick ore, herb or treasure."] = "Нажмите, чтобы выбрать руду, траву или сокровище."
 L["Closes the game's own Cooldown Manager settings."] = "Закрывает собственные настройки менеджера восстановления игры."
@@ -8205,10 +8203,10 @@ L["Uses the color below at full health, shifting to the At half and Empty colors
 L["When on, the raid frames look the way this page sets them. When off, they use the game's own look."] = "Когда включено, рамки рейда выглядят так, как задано на этой странице. Когда выключено — как в игре."
 
 -- Style/RangeHintStyle.lua
-L["How each of Range Vision's looks looks. Pick one below, or open it from its palette on Range Vision's tabs."] = "Как выглядит каждый вид Range Vision. Выберите один ниже или откройте его палитрой на вкладках Range Vision."
+L["How each of Range Vision's looks is drawn. Pick one below, or open it from its palette on Range Vision's tabs."] = "Как рисуется каждый вид Range Vision. Выберите один ниже или откройте его палитрой на вкладках Range Vision."
 L["Range Look Style"] = "Стиль видов дальности"
 L["The look whose style this page shows."] = "Вид, стиль которого показывает эта страница."
-L["Turns this page's look on or off. Off: the mark's first look."] = "Включает или выключает вид с этой страницы. Выкл.: первый вид метки."
+L["Turns this page's styles on or off. Off: each look as it first comes."] = "Включает или выключает стили этой страницы. Выкл.: каждый вид в исходном оформлении."
 
 -- Style/RollStyle.lua
 L["A dark panel with a thin line around it, in the item's quality color."] = "Темная панель с тонкой линией вокруг, в цвете качества предмета."
@@ -8718,9 +8716,8 @@ L["How thick the corners are."] = "Толщина углов."
 L["How wide it grows."] = "Насколько широко растет."
 L["In range color"] = "Цвет в досягаемости"
 L["Its color when your target's already in range."] = "Цвет, когда цель уже в зоне досягаемости."
-L["Its own color while you're out of range; off, the mark's."] = "Свой цвет, пока вы вне досягаемости; выкл. — цвет метки."
-L["Its own color; off, it takes the mark's color."] = "Свой цвет; выкл. — берет цвет метки."
-L["Its own color; off, the mark's."] = "Свой цвет; выкл. — цвет метки."
+L["Its own color while you're out of range; off, the spell icon's color."] = "Свой цвет, пока вы вне досягаемости; выкл. — цвет значка заклинания."
+L["Its own color; off, the spell icon's color."] = "Свой цвет; выкл. — цвет значка заклинания."
 L["Length"] = "Длительность"
 L["Most marks"] = "Макс. меток"
 L["One ring, or two one after the other."] = "Одно кольцо или два друг за другом."
@@ -8730,7 +8727,7 @@ L["Rows"] = "Ряды"
 L["Space between its marks."] = "Расстояние между метками."
 L["Space between its rows."] = "Расстояние между рядами."
 L["Spacing"] = "Интервал"
-L["The bars' own color; off, the mark's."] = "Свой цвет полос; выкл. — цвет метки."
+L["The bars' own color; off, the spell icon's color."] = "Свой цвет полос; выкл. — цвет значка заклинания."
 L["The most marks it shows, one per step."] = "Наибольшее число меток, по одной на шаг."
 L["They flash once as you come into range."] = "Вспыхивают один раз, когда вы входите в зону досягаемости."
 L["Trail"] = "След"
@@ -9253,7 +9250,7 @@ L["can't hide or show the UI in a fight, but the game's own key still can"] = "�
 L["Dot that gives %s"] = "Точка, дающая %s"
 
 -- UI/PersonalResources.lua
-L["Fades it in as your health drops, fully shown at this amount."] = "Проявляется по мере потери здоровья, полностью видна на этом значении."
+L["Off: it fades like the rest of the UI. Or it fades in as your health drops, fully shown at this amount."] = "Выкл.: скрывается, как остальной интерфейс. Иначе проявляется по мере потери здоровья и полностью видно на этом значении."
 L["Not in a fight or just after one, like drinking in town."] = "Не в бою или сразу после него, например, когда пьете в городе."
 L["Stays up while it's below this amount."] = "Остается, пока ниже этого значения."
 L["Your power isn't full yet, or your rage (or similar) isn't empty yet (%s)"] = "Ваш ресурс еще не полон, или ярость (или подобное) еще не пуста (%s)"
@@ -9401,7 +9398,7 @@ L["Auto (no attack spell on your bars)"] = "Авто (нет атакующег�
 L["Melee range (%s)"] = "Ближний бой (%s)"
 L["Melee range (no melee attack on your bars)"] = "Ближний бой (нет атаки ближнего боя на панелях)"
 L["Range hint"] = "Подсказка дистанции"
-L["Range hint\nDrag to move, right-click to reset"] = "Подсказка дистанции\nПеретащите, чтобы переместить, ПКМ — сбросить"
+L["Range Vision\nDrag to move, right-click to reset"] = "Range Vision\nПеретащите, чтобы переместить, ПКМ — сбросить"
 L["Too close"] = "Слишком близко"
 L["Too far"] = "Слишком далеко"
 
@@ -10285,7 +10282,6 @@ L["Circle, outline and icon"] = "Круг, контур и значок"
 L["Click to see every look."] = "Нажмите, чтобы увидеть все виды."
 L["Coming in"] = "При входе"
 L["Each place's look, the spell whose range it checks, and when it shows."] = "Вид каждого места, заклинание, чью дальность он проверяет, и когда он показывается."
-L["Every place's look plays at once. Nameplate and Camera need a target."] = "Виды всех мест проигрываются сразу. «Индикатору» и «Камере» нужна цель."
 L["Going out"] = "При выходе"
 L["Going out of range"] = "При выходе из досягаемости"
 L["Melee"] = "Ближний бой"
@@ -10302,7 +10298,6 @@ L["What shows round the screen's edges."] = "Что видно по краям �
 L["What shows under you."] = "Что видно под вами."
 L["What the camera does."] = "Что делает камера."
 L["When it shows. Click to pick."] = "Когда он показывается. Нажмите, чтобы выбрать."
-L["When this place's look shows. Coming in and going out: for a moment as you cross."] = "Когда показывается вид этого места. «При входе» и «При выходе»: на миг, когда вы пересекаете границу."
 L["Where each place's look shows in CineMode. Every row starts on Always."] = "Где вид каждого места показывается в CineMode. Каждая строка начинается со «Всегда»."
 L["While in"] = "Пока внутри"
 L["While in range"] = "Пока в досягаемости"
@@ -10445,8 +10440,6 @@ L["Where the game's window opens: Default, or Opposite clicked (across from wher
 
 -- Visions/RangeLooks.lua
 L["%s: %s, %s."] = "%s: %s, %s."
-L["%s: %s, from where you click an enemy's nameplate to you, in its out of range or in range color."] = "%s: %s, от места, где вы нажали на индикатор врага, до вас, цветом «вне досягаемости» или «в досягаемости»."
-L["%s: a ring where you click an enemy's nameplate, in its out of range or in range color."] = "%s: кольцо там, где вы нажали на индикатор врага, цветом «вне досягаемости» или «в досягаемости»."
 L["%s: nothing picked, so nothing shows there."] = "%s: ничего не выбрано, поэтому там ничего не видно."
 L["%s: the game's highlight round you (its Circle, Outline or Icon, as picked), %s."] = "%s: подсветка игры вокруг вас (ее круг, контур или значок, как выбрано), %s."
 L["1 step out"] = "1 шаг до дистанции"
@@ -10627,3 +10620,65 @@ L["for a moment when you press an attack and it goes off"] = "на миг, ко�
 L["for a moment when you press an attack and it's too far for it"] = "на миг, когда вы нажимаете атаку, а враг слишком далеко"
 L["when it's in range"] = "когда он в досягаемости"
 L["when it's out of range"] = "когда он вне досягаемости"
+
+-- Camera/ShoulderCam.lua
+L["Follow HUD moves with the turn"] = "«Следящий HUD» движется с поворотом"
+L["Needs the Follow HUD tab on"] = "Нужна включенная вкладка «Следящий HUD»"
+L["The game's combat text about you slides with you, looking the same."] = "Игровой текст боя о вас сдвигается вместе с вами и выглядит так же."
+L["Off in the game"] = "Выключено в игре"
+L["Set on Style's Text on You page"] = "Задается в «Стиле», на странице «Текст о вас»"
+
+-- Options.lua: Party & Raid (Show Advanced)
+L["Group Reveal"] = "Показ группы"
+L["CineMode hides the party and raid frames: pick what brings them back for a while."] = "CineMode скрывает рамки группы и рейда: выберите, что ненадолго их возвращает."
+L["What brings the hidden party and raid frames up for a while."] = "Что ненадолго показывает скрытые рамки группы и рейда."
+L["Turns this page's party and raid frame settings on or off."] = "Включает или выключает настройки рамок группы и рейда на этой странице."
+L["How long a change in your group keeps the party and raid frames up."] = "Сколько рамки группы и рейда остаются видны после изменения в вашей группе."
+L["You start a group"] = "Вы создаете группу"
+L["Starting a group, as your invite is accepted, shows the party and raid frames."] = "Когда вы создаете группу и ваше приглашение принято, показываются рамки группы и рейда."
+L["Joining someone's group, or a dungeon you queued for, shows the party and raid frames."] = "Когда вы вступаете в чужую группу или попадаете в подземелье из очереди, показываются рамки группы и рейда."
+L["Someone joins"] = "Кто-то вступает"
+L["Someone joining your group shows the party and raid frames."] = "Когда кто-то вступает в вашу группу, показываются рамки группы и рейда."
+L["Someone leaves"] = "Кто-то уходит"
+L["Someone leaving your group shows the party and raid frames."] = "Когда кто-то покидает вашу группу, показываются рамки группы и рейда."
+L["Opens the Hover Groups page."] = "Открывает страницу «Группы наведения»."
+L["Shows the frames in each Hover Group that has \"Group joins or leaves\"."] = "Показывает рамки каждой группы наведения, где есть «Вход и выход из группы»."
+L["These do nothing now: no Hover Group in use has \"Group joins or leaves\"."] = "Сейчас это ничего не делает: ни в одной используемой группе наведения нет «Вход и выход из группы»."
+
+-- Options.lua
+L["Show names"] = "Показать имена"
+L["Shows names in CineMode with Nameplates off too, except in dungeons and raids."] = "Показывает имена в CineMode и при выключенных «Индикаторах», кроме подземелий и рейдов."
+L["Names don't show while Nameplates is off."] = "Имена не видны, пока «Индикаторы» выключены."
+L["Goes off"] = "Срабатывает"
+L["Camera leans does nothing while Shoulder Cam's Turn to enemy is on: that one turns the camera."] = "«Камера кренится» не действует, пока у камеры через плечо включено «Поворачиваться к врагу»: камеру поворачивает оно."
+L["Target frame's looks can't show: another addon replaced the game's target frame."] = "Виды рамки цели не видны: другой аддон заменил игровую рамку цели."
+L["Toggle Range Vision"] = "Вкл./выкл. Range Vision"
+L["Turns Range Vision on or off (its Enable Page switch)."] = "Включает или выключает Range Vision (переключатель «Включить страницу»)."
+L["How long this group stays after your mouse leaves it."] = "Сколько эта группа остается видна, когда мышь ее покидает."
+
+-- Style/StylePages.lua
+L["How each of Range Vision's looks is drawn."] = "Как рисуется каждый вид Range Vision."
+
+-- Style/SelfTextPage.lua
+L["slides with you (Follow HUD)"] = "сдвигается с вами («Следящий HUD»)"
+
+-- UI/Why.lua
+L["Group joins or leaves: nothing is ticked under the page's Reveal for"] = "Вход и выход из группы: в «Показывать для» на странице ничего не отмечено"
+
+-- Support/DaylightUI.lua
+L["its battleground timers at the top of the screen"] = "его таймеры полей боя вверху экрана"
+
+-- Support/HealKit.lua
+L["its frame for your target"] = "его рамка вашей цели"
+L["its frame for your target's target"] = "его рамка цели вашей цели"
+L["its frame for your focus"] = "его рамка вашего фокуса"
+L["its frame for your focus's target"] = "его рамка цели вашего фокуса"
+L["its frames for your raid's tanks"] = "его рамки танков вашего рейда"
+L["its button for the next missing buff"] = "его кнопка следующего недостающего баффа"
+L["its icons for your cooldowns"] = "его значки ваших восстановлений"
+
+-- Support/WhisperMessenger.lua
+L["its floating icon"] = "его плавающий значок"
+L["Stays up while a whisper is unread, if the Chat page keeps chat up until whispers are read."] = "Остается видно, пока есть непрочитанный шепот, если страница «Чат» держит чат до прочтения шепота."
+L["Whisper Messenger has an unread whisper"] = "В Whisper Messenger есть непрочитанный шепот"
+L["Whisper Messenger's window is open"] = "Окно Whisper Messenger открыто"
