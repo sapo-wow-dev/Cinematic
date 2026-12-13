@@ -1066,14 +1066,17 @@ local reachForTest -- (the kit test's stand-in for the game's answer: true, fals
 
 -- Too close rather than too far: a spell with a least range (Auto Shot's
 -- dead zone, Charge) and the target within the duel distance (~10 yd).
--- Forever only: retail blocks CheckInteractDistance in fights and blames us
+-- Never on retail, which blocks CheckInteractDistance in fights and blames us
 -- (rule forever.checkinteractdistance.plain-in-combat; retail's in
--- secrets-combat.lua). nearForTest: the kit test's stand-in.
+-- secrets-combat.lua). In a fight on WoW Forever only: the other Classic games
+-- aren't known to allow it, so not asked there (fix card
+-- 2026-12-12-range-too-close-classic.md). nearForTest: the kit test's stand-in.
 local nearForTest
 local function TooClose(spell)
 	if ns.isRetail then return false end
 	if LeastRange(spell) <= 0 then return false end
 	if nearForTest ~= nil then return nearForTest end
+	if not ns.isForever and InCombatLockdown() then return false end
 	local ok, near = pcall(CheckInteractDistance, "target", 3)
 	return ok and Plain(near) and near == true or false
 end
@@ -1138,7 +1141,8 @@ function ns.RangeTargetOK() return state.foe end
 -- Cost: for such a spell out of reach only, one more question a check.
 local tooClose = {} -- [spell id] = true: its last "no" was for being too close
 local function Near(spell)
-	if not ns.isRetail then return TooClose(spell) end
+	-- (Another Classic game in a fight: as retail in one, below.)
+	if not ns.isRetail and (ns.isForever or not InCombatLockdown()) then return TooClose(spell) end
 	local near = ns.InteractDistanceOf and ns.InteractDistanceOf("target", 2) -- (nil in a fight)
 	if near ~= nil then return near end
 	local most = barYards[spell]

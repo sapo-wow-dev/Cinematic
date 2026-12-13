@@ -19,6 +19,9 @@ ns.RECENT_ALLIES_ON = not ns.isRetail and C_RecentAllies ~= nil and C_RecentAlli
 -- them, this tells them apart where the names differ. (The line sits between
 -- those two numbers: Forever's is below 20000, so that's no test.)
 ns.isClassicEra = not ns.isRetail and GetBuildInfo ~= nil and (select(4, GetBuildInfo()) or 0) < 16000
+-- WoW Forever itself (16001), not the other Classic games (2.5, 3.8, 4.4, 5.5):
+-- for what's proven there only.
+ns.isForever = not ns.isRetail and not ns.isClassicEra and GetBuildInfo ~= nil and (select(4, GetBuildInfo()) or 0) < 20000
 -- Players have a first and a last name (WoW Forever: one realm, no realms):
 -- UnitName gives them as name, "realm"; chat, system lines, the guild list
 -- and /targetexact write "First Last". Two players can share a first name,
