@@ -33,6 +33,7 @@ local PAGES = {
 		"visionStyleBorder" }, group = "Visions" },
 	{ "Damage Vision", part = "Visions", "Damage Vision Look", { "damageVisionTexture", "damageVisionFont", "damageVisionOutline",
 		"damageVisionShadow" }, visions = true },
+	{ "Range Vision", part = "Visions", "Range Hint Style", { "rangeHintFont" } },
 	{ "Dialogue", part = "Visions", "Quest Talk Style", { "questTalkFont", "questTalkOutline", "questTalkShadow" }, visions = true },
 	{ "Quest Item Button", part = "Visions", "Quest Item Style", { "questItemFont", "questItemOutline", "questItemShadow", "questItemFrame" },
 		visions = true },

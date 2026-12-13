@@ -213,7 +213,7 @@ for _, each in ipairs(HUBS) do
 		if hub == "Style" then
 			want = {}
 			local SKIP = { ["Nameplate Quick"] = true, ["Nameplate Layout"] = true, ["Nameplate Auras"] = true,
-				["Nameplate Marks"] = true, ["Range Hint Style"] = true }
+				["Nameplate Marks"] = true }
 			for name in pairs(ns.STYLE_PAGES) do
 				if not SKIP[name] and ns.PageMade(name) then want[#want + 1] = { name = name } end
 			end
@@ -680,7 +680,8 @@ do
 	local parts = { ["Unit Style"] = true, ["Raid Style"] = true, ["Action Style"] = true, ["Personal Style"] = true,
 		["Tooltip Style"] = true, ["Nameplate Style"] = true, ["Name Style"] = true, ["Cast Bar Style"] = true,
 		["Bubble Style"] = true, ["Visions Style"] = true, ["Damage Vision Look"] = true, ["Quest Talk Style"] = true,
-		["Quest Item Style"] = true, ["Roll Style"] = true, ["Card Styles"] = true, ["Emote Vision Style"] = true }
+		["Quest Item Style"] = true, ["Roll Style"] = true, ["Card Styles"] = true, ["Emote Vision Style"] = true,
+		["Range Hint Style"] = true }
 	local wrong, ticked = {}, {}
 	for _, card in ipairs(styleCards and styleCards.cards or {}) do
 		local open = card.entry.open

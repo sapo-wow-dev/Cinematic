@@ -1190,7 +1190,7 @@ local PART_PATTERNS = {
 	{ "^ab", "Bars" }, { "^styleOver_barArt", "Bars" },
 	{ "^plateCast", "Casts" }, { "^handlePlateStyle$", "Plates" },
 	{ "^card", "Visions" }, { "^deathBanner", "Visions" }, { "^questTalk", "Visions" }, { "^questItem", "Visions" }, { "^roll", "Visions" },
-	{ "^emote", "Visions" }, { "^damageVision", "Visions" }, { "^visionStyle", "Visions" },
+	{ "^emote", "Visions" }, { "^damageVision", "Visions" }, { "^visionStyle", "Visions" }, { "^rangeHint", "Visions" },
 }
 local partOf = {}
 function ns.ThemePartOf(key)
@@ -1399,7 +1399,8 @@ function ns.ThemeFillNew(store, prefix)
 	local theme = type(store) == "table" and type(store.styleTheme) == "string" and Find(store.styleTheme)
 	if not theme or theme.plain then return end
 	for key, value in pairs(theme.settings) do
-		if key:find(prefix, 1, true) == 1 and store[key] == nil then store[key] = value end
+		-- (Not a part they keep the theme off: its Theme tick.)
+		if key:find(prefix, 1, true) == 1 and store[key] == nil and Reached(key, store) then store[key] = value end
 	end
 end
 
