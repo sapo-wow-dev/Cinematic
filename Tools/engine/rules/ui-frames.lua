@@ -1570,6 +1570,19 @@ return {
     proof = "/cine debug shoulder layout + screenshot",
     source = "memory: swing-timer-edit-mode",
   },
+  {
+    id = "forever.editmode.setting-without-place",
+    area = "editmode",
+    clients = { "forever" },
+    api = { "C_EditMode.SaveLayouts", "C_EditMode.SetActiveLayout", "BottomManagedFrameContainer" },
+    when = "a layout saved by an addon",
+    rule = "A layout can change a frame's setting and leave its place to the game: isInDefaultPosition true with another setting value is kept, and the frame stays in the game's bottom stack. Swing timers' Width 0 gave 213 for all three, still stacked; the game places the stack again as the width changes.",
+    works = { "systems[i].settings[n].value changed, isInDefaultPosition and anchorInfo left as they are" },
+    status = "tested",
+    tested = "2026-12-13",
+    proof = "welcomewin swingwidth, queue qb0ec: 426 to 213 on the switch, back to 426 on the player's own",
+    source = "game code: EditModeSystemTemplates.lua EditModeSwingTimerSystemMixin:UpdateFramePositions",
+  },
 
   -- Settings -------------------------------------------------------------------
   {

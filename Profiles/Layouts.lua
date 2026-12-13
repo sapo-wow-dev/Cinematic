@@ -306,7 +306,7 @@ ns.RecheckEndCaps = RecheckEndCaps -- (Dev/WelcomeWinTest.lua's gryphons step)
 local UNIT_FRAME = Enum.EditModeSystem and Enum.EditModeSystem.UnitFrame or 3
 local PARTY = Enum.EditModeUnitFrameSystemIndices and Enum.EditModeUnitFrameSystemIndices.Party or 4
 local RAID_STYLE_PARTY = Enum.EditModeUnitFrameSetting and Enum.EditModeUnitFrameSetting.UseRaidStylePartyFrames or 4
--- Only the bars and what hangs on them. The cast bar, swing timers, Cooldown Manager rows and personal
+-- Only the bars and what hangs on them, and the swing timers' width. The cast bar, swing timers, Cooldown Manager rows and personal
 -- resource display stay where the player (or the game) has them: the user 2026-12-13, "update plan to not
 -- touch these". Till then a centre stack over bar 2 put the cast bar about 416 up. A layout made before
 -- keeps its places till it's made again (Regenerate). The game stacks those frames over bars in its own
@@ -338,6 +338,12 @@ local DESIGN = {
 	-- a game preset; on the player's own layout their party frames stay as
 	-- they set them.)
 	{ UNIT_FRAME, PARTY, nil, nil, nil, nil, nil, { [RAID_STYLE_PARTY] = 1 }, presetOnly = true }, -- party frames: raid-style
+	-- The swing timers (main hand, off hand, ranged) in the game's stack still, half as wide: setting 3, width, 0
+	-- the narrowest (213; the game's 426), as the dev set it on 2026-11-05. (It went with their places on
+	-- 2026-12-13, not meant: the user the same day. untouched: only one the player hasn't moved or sized.)
+	{ 29, 1, nil, nil, nil, nil, nil, { [3] = 0 }, untouched = true },
+	{ 29, 2, nil, nil, nil, nil, nil, { [3] = 0 }, untouched = true },
+	{ 29, 3, nil, nil, nil, nil, nil, { [3] = 0 }, untouched = true },
 }
 
 -- The personal resource display's system number, by name (none on a client without it):
@@ -456,6 +462,24 @@ local function OwnBase(name)
 	return modern, true, modern and modern.layoutName
 end
 
+-- Whether a frame is as the game has it: in its default place, the settings a row would change still Modern's.
+local function Untouched(system, row, modern)
+	if system.isInDefaultPosition == false then return false end
+	for _, games in ipairs(modern.systems or {}) do
+		if games.system == row[1] and games.systemIndex == row[2] then
+			for _, setting in ipairs(games.settings or {}) do
+				if row[8][setting.setting] then
+					for _, own in ipairs(system.settings or {}) do
+						if own.setting == setting.setting and own.value ~= setting.value then return false end
+					end
+				end
+			end
+			return true
+		end
+	end
+	return false
+end
+
 -- A design's changes made on a layout (OwnBase's). A system it moves that the
 -- layout hasn't got (one saved before the game added it) taken from Modern.
 local function ApplyDesign(layout, design, onPreset)
@@ -487,8 +511,13 @@ local function ApplyDesign(layout, design, onPreset)
 					system.anchorInfo = { point = saved[3], relativeTo = saved[4], relativePoint = saved[5],
 						offsetX = saved[6], offsetY = saved[7] }
 				end
-				for _, setting in ipairs(system.settings or {}) do
-					local value = saved[8] and saved[8][setting.setting]
+				local settings = saved[8]
+				if settings and saved.untouched and not onPreset then
+					modern = modern or Presets()[1] or {}
+					if not Untouched(system, saved, modern) then settings = nil end
+				end
+				for _, setting in ipairs(settings and system.settings or {}) do
+					local value = settings[setting.setting]
 					if value then setting.value = value end
 				end
 			end
@@ -578,6 +607,7 @@ local function BuildLayout(name, base)
 	layout.layoutName, layout.layoutType = name, AccountType()
 	return layout
 end
+ns.BuildLayout = BuildLayout -- (the dev tests: made, not saved)
 
 -- /cine debug layoutbase: checks ours made on the player's layouts, saving
 -- nothing. For each of ours with a design (this client) on each layout the
@@ -683,6 +713,16 @@ function ns.LayoutBaseTest()
 					end
 				end
 				Verdict(true, ("%d of the player's frames kept as they were, %d of ours moved"):format(kept, moved))
+				for i = 1, 3 do -- (the swing timers: the game's place, narrow, unless the player's)
+					local key = "29:" .. i
+					local was, now = before[key], after[key]
+					if was and now then
+						local own = was.isInDefaultPosition == false or Setting(was, 3) ~= Setting(Systems(presets[1])[key], 3)
+						Verdict(now.isInDefaultPosition == was.isInDefaultPosition and Setting(now, 3) == (own and Setting(was, 3) or 0),
+							("swing timer %d: width %s, theirs %s%s"):format(i, tostring(Setting(now, 3)), tostring(Setting(was, 3)),
+								own and " (their own, kept)" or ""))
+					end
+				end
 				if #missing > 0 then
 					table.sort(missing)
 					Line("note: on neither this layout nor Modern (no such frame on this client): " .. table.concat(missing, ", "))

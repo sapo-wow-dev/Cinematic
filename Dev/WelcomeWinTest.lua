@@ -64,6 +64,10 @@
 --               then with bar 2 left to the game and bar 1 lower; one cast
 --               asked, the layout deleted, yours and both settings back (a
 --               shot each)
+--   swingwidth  our layout as Cinematic makes it, under a scratch name: the swing
+--               timers narrow (213), still in the game's stack, the stack over
+--               the bars with the Cooldown Manager on and off; the scratch one
+--               deleted, yours and both settings back (a shot each)
 --   stackup     the scratch copy with our lift of the game's stack: both settings
 --               on and off in one cast, a game preset and back, Edit Mode
 --               opened and closed, then YOUR click on Reload (a shot each)
@@ -852,7 +856,11 @@ local function StackNow(kit)
 	local _, _, bottom = kit.Box("BottomManagedFrameContainer")
 	local games, ours = ns.LayoutStack()
 	local top, half = 0, 114
-	if GetCVar("showSwingTimer") == "1" and GetCVar("cooldownViewerEnabled") ~= "1" then half = 223 end
+	if GetCVar("showSwingTimer") == "1" and GetCVar("cooldownViewerEnabled") ~= "1" then
+		-- (As wide as the layout has it: 426 the game's, 213 ours.)
+		local timer = _G.SwingTimerMainHandFrame
+		half = math.max(half, timer and timer:GetWidth() * timer:GetScale() / 2 + 10 or 223)
+	end
 	for i, name in ipairs(kit.BARS) do
 		local _, right, _, t, shown = kit.Box(name)
 		if shown and (i <= 3 or right > UIParent:GetWidth() / 2 - half) then top = math.max(top, t) end
@@ -3302,6 +3310,86 @@ ns.TestKit.Define({
 			r:Verdict(C_EditMode.GetLayouts().activeLayout == from and ns.ActiveLayoutName() == fromName,
 				"back on " .. tostring(ns.ActiveLayoutName()))
 			Say("back on yours", BARS)
+		end },
+		-- (The user 2026-12-13: "the previous cinematic layout reduced the width of weapon swing timer and we undid
+		-- that. can we fix that". Made by Cinematic's own code, not the kit's copy of it: the three timers 213 wide,
+		-- each still in the game's stack, the stack where the lift puts it; then the timers alone in it.)
+		{ key = "swingwidth", title = "Cinematic layout: the swing timers narrow, in the game's stack", handsOff = true, run = function(r)
+			if ns.noRealLayout then return r:Skip("offline: no Edit Mode") end
+			local def = ns.EDIT_MODE_LAYOUTS and ns.EDIT_MODE_LAYOUTS[ns.LAYOUT_NAME]
+			if not (C_EditMode and C_EditMode.GetLayouts and def and def.design and ns.LayoutStack and _G.BottomManagedFrameContainer)
+				or ns.isRetail then return r:Skip("no Cinematic layout on this client") end
+			local kit = StackKit(r, def)
+			if not kit then return end
+			local TIMERS = { "SwingTimerMainHandFrame", "SwingTimerOffHandFrame", "SwingTimerRangedFrame" }
+			r:Keep("probeLayout", { from = kit.from, name = kit.fromName })
+			r:Set("layoutStackTest", "Cinematic probe")
+			r:Keep("stackCVars", StackCVars())
+			StackCVarsSet("1")
+			r:Sleep(0.5)
+			local function Widths()
+				local out = {}
+				for i, name in ipairs(TIMERS) do out[i] = _G[name] and ("%.0f"):format(_G[name]:GetWidth()) or "none" end
+				return table.concat(out, " ")
+			end
+			local was = Widths()
+			r:Log(("on %s: the timers (main hand, off hand, ranged) %s wide"):format(tostring(kit.fromName), was))
+			local layout = ns.BuildLayout(ns.LAYOUT_NAME)
+			if not layout then return r:Fail("not built") end
+			layout.layoutName = "Cinematic probe"
+			local now = C_EditMode.GetLayouts()
+			now.layouts[#now.layouts + 1] = layout
+			C_EditMode.SaveLayouts(now)
+			r:Sleep(0.3)
+			local at
+			for i, l in ipairs(C_EditMode.GetLayouts().layouts) do if l.layoutName == "Cinematic probe" then at = i end end
+			if not at then return r:Fail("the game didn't keep the scratch layout") end
+			-- (As the game gives it back.)
+			for _, system in ipairs(C_EditMode.GetLayouts().layouts[at].systems) do
+				if system.system == 29 then
+					local width
+					for _, s in ipairs(system.settings) do if s.setting == 3 then width = s.value end end
+					r:Verdict(width == 0 and system.isInDefaultPosition == true, ("saved: timer %s width %s, the game's own place %s"):format(
+						tostring(system.systemIndex), tostring(width), tostring(system.isInDefaultPosition)))
+				end
+			end
+			if ns.UnshrinkForLayout then ns.UnshrinkForLayout() end
+			C_EditMode.SetActiveLayout(#kit.presets + at)
+			r:Sleep(1.5)
+			for _, name in ipairs(TIMERS) do
+				local timer = _G[name]
+				if timer then
+					r:Verdict(math.abs(timer:GetWidth() - 213) < 1 and timer:IsInDefaultPosition() and not timer.ignoreFramePositionManager,
+						("%s: %.0f wide, %.0f tall, in the game's stack %s"):format(name, timer:GetWidth(), timer:GetHeight(),
+							tostring(timer:IsInDefaultPosition())))
+				end
+			end
+			local shotOf = {}
+			for _, name in ipairs(kit.BARS) do if _G[name] then shotOf[#shotOf + 1] = _G[name] end end
+			local function Look(label)
+				LiftLine(r, kit, label)
+				kit.Say(label, kit.LEFT)
+				kit.Container(label)
+				r:Verdict(#kit.Covers(label) == 0, label .. ": nothing of the game's over a bar")
+				local l, right, b, t, shown = kit.Box(TIMERS[1])
+				local _, _, bottom, top = kit.Box("BottomManagedFrameContainer")
+				r:Verdict(shown and bottom and b >= bottom - 7 and t <= top + 1 and math.abs((l + right) / 2 - UIParent:GetWidth() / 2) < 2,
+					("%s: the main hand's timer shown %s, %.0f-%.0f across, %.0f-%.0f up, in the stack's %.0f-%.0f, in the middle"):format(label,
+						tostring(shown), l or -1, right or -1, b or -1, t or -1, bottom or -1, top or -1))
+				r:Shot(label .. " (dark: each bar's place)", { behind = shotOf, pad = 0, before = 0.1 })
+			end
+			Look("Cooldown Manager and swing timer on")
+			SetCVar("cooldownViewerEnabled", "0")
+			r:Sleep(0.5)
+			Look("swing timer alone")
+			kit.TakeOff()
+			r:Log("both settings back: " .. tostring(StackCVarsBack(CinematicDB.welcomeWinTestUndo and CinematicDB.welcomeWinTestUndo.extra
+				and CinematicDB.welcomeWinTestUndo.extra.stackCVars)))
+			local gone = true
+			for _, l in ipairs(C_EditMode.GetLayouts().layouts) do if l.layoutName == "Cinematic probe" then gone = false end end
+			r:Verdict(gone, "the scratch layout deleted")
+			r:Verdict(C_EditMode.GetLayouts().activeLayout == kit.from and ns.ActiveLayoutName() == kit.fromName and Widths() == was,
+				("back on %s, the timers %s wide again"):format(tostring(ns.ActiveLayoutName()), Widths()))
 		end },
 		-- (The user 2026-12-13, "build it in a sub session": the layout touches none of them, but the game's own
 		-- stack of them is raised over our bars (Layouts.lua). With both settings on, as you play, and off, the

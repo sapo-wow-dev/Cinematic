@@ -743,19 +743,23 @@ if CLIENT == "retail" then
 else
 	print("== layout")
 	-- (The layout lists only the bars and what hangs on them, the user 2026-12-13: never the cast bar (1),
-	-- Cooldown Manager rows (20), PRD (21) or swing timers (29).)
+	-- Cooldown Manager rows (20), PRD (21) or swing timers (29). The timers' width alone, no place: the user the
+	-- same day, "Yes, width only".)
 	do
 		local kit = Load("forever", Agreed())
 		local allowed = { [0] = true, [3] = true, [4] = true, [9] = true, [13] = true, [14] = true, [15] = true,
 			[25] = true, [26] = true }
-		local seen, other = 0, {}
+		local seen, other, widths = 0, {}, 0
 		for _, row in ipairs(kit.EDIT_MODE_LAYOUTS[kit.LAYOUT_NAME].design) do
 			seen = seen + 1
 			-- (The party frames' row: the stand-in's number for it isn't the game's 3.)
-			if not allowed[row[1]] and not row.presetOnly then other[#other + 1] = tostring(row[1]) end
+			local width = row[1] == 29 and row[8]
+			if width and width[3] and next(width, next(width)) == nil and not (row[3] or row[4] or row[5] or row[6] or row[7]) then
+				widths = widths + 1
+			elseif not allowed[row[1]] and not row.presetOnly then other[#other + 1] = tostring(row[1]) end
 		end
-		Check("layout: only the bars, XP, bags, menu and party frames listed", seen == 19 and #other == 0,
-			seen .. " rows; also " .. table.concat(other, ", "))
+		Check("layout: only the bars, XP, bags, menu and party frames listed, and the swing timers' width",
+			seen == 22 and widths == 3 and #other == 0, seen .. " rows, " .. widths .. " widths; also " .. table.concat(other, ", "))
 	end
 	local ns, _, popups = Load("forever", Agreed())
 	ns.WelcomeForever.Show()
