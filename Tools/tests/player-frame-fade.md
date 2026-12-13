@@ -17,6 +17,7 @@ Code: UI/PersonalResources.lua (ns.BeginSecretEase and around), Frames.lua (Draw
 | Q10 | Can a secret alpha break an addon's player frame, as on 2026-11-13 (ElvUI's hook does math on it: errors, Cinematic stopped) and 2026-11-16 (EllesmereUI: put back to 0 every frame, flicker)? | forever | ElvUI's frame is never given one (NO_SECRET_ALPHA), so it doesn't get this fade. The installed EllesmereUI, DaylightUI and FlareUI don't hook their player frame's SetAlpha, and the reads found cope with a secret. Followed every frame (EllesmereUI, FlareUI) the fade dipped at a fight's start and end, at CineMode's switch and under the mouse, and a frame the addon hid was drawn: HEAD does the same; fixed in ApplyAlpha / DrawSecretCurve | code read; offline secretease.lua own |
 | Q11 | ...and on EllesmereUI's real frame? | forever | yes: its own frame, 0 of 438 frames showed only our own fade, out smoothly at full. Hurt by a fall, not a fight, so our own fade and the health one at once is offline only there | run 4 |
 | Q12 | The first fall after a /reload shows your health? (the user, 2026-12-13: it didn't) | forever | the code: no, since v2.1.52 (492e605c), the first UNIT_HEALTH after a load was passed over as a max health change; HEAD fails the same without the fade. Fixed, FirstMaxHealth. In game: yes, on the first health change after the reload, the health bar up | offline fallafterreload.lua; run 5 |
+| Q13 | Do the Personal Resource Display's power bars, held up by their Keep up share, stay up as a fight starts and as it ends (fix 51ac8120, card 2026-12-13-power-bars-dip)? | forever | YES: our own fade part way in 7 frames as it started and 354 as it ended, the bars down with it in 0; shots half way and after show the bar fully up | run 6; offline powerbarskit.lua |
 
 ## Plan tree
 Q3-Q5 yes -> the build stands: finish. Any no -> way B, the game's easing (Q6 gives its speed; chained bars if it's too short). Q7 / Q8 no with Q3-Q5 yes -> our wiring: the step's "fade / eased / changes fading" lines say which part.
@@ -30,6 +31,7 @@ Not in this run: a fight's end while hurt, hit again halfway, regen ticks, CineM
 | 3 | 2026-12-13 | hrtest 7 (q41dc) | the game's frame again after the ApplyAlpha fix: up while hurt (2,702 / 3,103), out smoothly, 0 errors | Q11: EllesmereUI wasn't loaded (addons: CinematicDev only), so step 7 took PlayerFrame and passed. The test's fault: it relied on a --needs note. Steps 8-11 now load it themselves and fail at once on any other frame |
 | 4 | 2026-12-13 | hrtest 8 9 10 11 (q13c2; put off once, the first try) | Q11 | Q12 is new: the user's report during it |
 | 5 | 2026-12-13 | hrtest 12 13 (q21a5) | Q12 | nothing open in game; not run there: FlareUI's, DaylightUI's and FramesForever's frames, a fight's end while hurt on EllesmereUI's |
+| 6 | 2026-12-13 | hrtest powerbars (q71b4) | Q13 | nothing open. The share's answer was forced to "under"; Sapo-Druid, a mob, 13 s of fight, 0 errors |
 
 ## Reevaluation before run 4
 - Broke: that a --needs note gets an addon loaded, and that a PASS means the frame meant was tested. The step took whichever player frame was drawn.

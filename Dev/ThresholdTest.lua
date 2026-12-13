@@ -28,6 +28,9 @@
 --   8-11       the same on EllesmereUI's player frame: loaded alone by the
 --              test (a Reload), the fight, your addons back (a Reload)
 --   12-13      a Reload, then a fall: the Calm Timer opens, your health's up
+--   14 powerbars  one short fight: the power bars under your character, kept
+--              up by their share, never dip as it starts or ends (PASS /
+--              FAIL by every frame, shots before, half way and after)
 -- Where the game's curve set the alpha (secret), you're asked whether it
 -- looked half see-through (Yes / No). "hrtest 2 3": only those steps.
 -- Dev copy only (CinematicDev.toc).
@@ -542,6 +545,101 @@ local function FallStep(r)
 	r:Shot("after the fall", { behind = _G.PersonalResourceDisplayFrame })
 end
 
+-- The power bars under your character stay up as a fight starts and as it
+-- ends, your power under their Keep up share all along (card
+-- 2026-12-13-power-bars-dip). The share's answer is forced to "under", so
+-- neither your class nor what you spend matters; all the rest is the real
+-- pass and real bars in a real fight. The bars' alpha is secret while the
+-- share holds them: one that reads plain and under full is our own fade
+-- showing alone, the dip the fix took out.
+local function PowerBarsStep(r)
+	WaitCine(r)
+	local display, entry = _G.PersonalResourceDisplayFrame, nil
+	for _, each in ipairs(ns.managed or {}) do
+		if each.name == "CinematicPersonalPower" then entry = each end
+	end
+	if not entry or not display or GetCVar("nameplateShowSelf") ~= "1" then
+		return r:Skip("no Personal Resource Display on this character")
+	end
+	Quiet(setmetatable({}, { __newindex = function(_, key, value) r:Set(key, value) end }))
+	r:Set("prdKeepUp", true)
+	ns.SetKeepUp(function(key, value) r:Set(key, value) end, "prPowerPrd", 1, 0, 0) -- (fights; out of them the forced share)
+	r:Set("calmTime", 2)
+	-- (Slow, so a shot lands half way through.)
+	r:Set("fadeOutTime", 4)
+	r:Set("fadeInTime", 0.5)
+	realThreshold = ns.ThresholdSecret
+	local spec = { powerType = (UnitPowerType("player")), share = 1, range = 0.01, floor = 0 }
+	ns.ThresholdSecret = function(setting, each) -- luacheck: ignore 431
+		if each == entry then return spec end
+		return realThreshold(setting, each)
+	end
+	ns.BumpSettings()
+	local function Line()
+		return ("the row's own fade %s, eased %s; %s"):format(Num(entry.alpha), tostring(ns.SecretEased(entry) or false),
+			ns.DescribePersonalPower())
+	end
+	local function Stop()
+		ns.ThresholdSecret = realThreshold
+		realThreshold = nil
+		ns.BumpSettings()
+	end
+	-- (Ready before you're asked to fight: out, and the bars held up by the share.)
+	local since = GetTime()
+	r:WaitFor("Getting the power bars ready", { handsOff = true,
+		check = function() return not InCombatLockdown() and (entry.alpha == 0 or GetTime() - since > 20) end })
+	r:Sleep(1)
+	r:Log("before the fight: " .. Line())
+	if entry.alpha > 0 then
+		Stop()
+		return r:Skip("something else keeps your power bars up (the mouse on them, a target, their Show in row)")
+	end
+	if not ns.Flag(display:IsVisible()) or not ns.DescribePersonalPower():find("%(ours%)") then
+		Stop()
+		return r:Skip("the game doesn't draw your power bar now: " .. Chain(display))
+	end
+	r:Shot("before the fight: the power bar up, held by its share", { behind = display })
+	-- Every frame: our own fade part way (counted: none means nothing was tested), a held bar reading plain.
+	local watch = CreateFrame("Frame")
+	local part = { frames = 0, partway = 0, dips = 0, low = 1 }
+	watch:SetScript("OnUpdate", function()
+		part.frames = part.frames + 1
+		if entry.alpha > 0 and entry.alpha < 1 then part.partway = part.partway + 1 end
+		for text in ns.DescribePersonalPower():gmatch("(%d%.%d%d) %(ours%)") do
+			local alpha = tonumber(text)
+			if alpha < 0.99 then
+				part.dips, part.low = part.dips + 1, math.min(part.low, alpha)
+			end
+		end
+	end)
+	local function Judge(label)
+		r:Verdict(part.partway > 0 and part.dips == 0, ("%s: %d frames, our own fade part way in %d, the power bar down with it in %d "
+			.. "(lowest %.2f)"):format(label, part.frames, part.partway, part.dips, part.low))
+		part.frames, part.partway, part.dips, part.low = 0, 0, 0, 1
+	end
+	r:WaitFor("Attack a training dummy or a weak mob.", { check = InCombatLockdown })
+	r:WaitFor("Fading in", { handsOff = true, check = function() return entry.alpha >= 1 end })
+	r:Log("in the fight: " .. Line())
+	Judge("the fight starting")
+	r:WaitFor("Finish the fight (or walk away), then stand still with your mouse off the power bar.",
+		{ check = function() return not InCombatLockdown() end })
+	-- (A fight straight after would bring it back up: no wait without an end.)
+	since = GetTime()
+	local function FadedTo(alpha) return entry.alpha <= alpha or GetTime() - since > 20 end
+	r:WaitFor("The power bars' fade after the fight", { handsOff = true, check = function() return FadedTo(0.6) end })
+	r:Log("half way out: " .. Line())
+	r:Shot("after the fight, our own fade half way: the power bar still up", { behind = display, before = 0.1 })
+	r:WaitFor("The power bars' fade after the fight", { handsOff = true, check = function() return FadedTo(0) end })
+	r:Sleep(1)
+	r:Log("after the fight: " .. Line())
+	r:Verdict(entry.alpha == 0, "our own fade ended: " .. Num(entry.alpha))
+	Judge("the fight ended")
+	watch:SetScript("OnUpdate", nil)
+	r:Shot("after the fight: the power bar up, held by its share", { behind = display })
+	r:Verdict(ns.secretEaseOff == nil, "never refused: " .. tostring(ns.secretEaseOff or "no error"))
+	Stop()
+end
+
 ns.TestKit.Define({
 	name = "hrtest",
 	key = "hrtestTest",
@@ -655,5 +753,7 @@ ns.TestKit.Define({
 		{ run = FallReload, key = "fallreload", title = "a Reload, before the fall", proven = "hrtest run 5 (q21a5)" },
 		{ run = FallStep, key = "fall", title = "the first fall after it brings your health up",
 			proven = "hrtest run 5 (q21a5): the first health change after the reload, Calm Timer open, bar up" },
+		{ run = PowerBarsStep, key = "powerbars", title = "the power bars stay up as a fight starts and ends",
+			proven = "hrtest run 6 (q71b4): our own fade part way in 361 frames, the bars down with it in none" },
 	},
 })

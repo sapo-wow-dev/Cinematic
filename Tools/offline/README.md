@@ -141,7 +141,8 @@ looks for `lua5.1`. (Don't put a `lua5.1` stand-in on PATH: Windows asks what to
   have places (the game's stack, a scratch layout, a cast, the combat text), and made to fail: before queueing them.
 - `layoutstackmatrix.lua`: the Cinematic layout's lift of the game's bottom stack (cast bar, Cooldown Manager, swing
   timers) over our bars, every state: settings on and off, pet and stance bars, fights, switches, old saved copies,
-  CineMode, Frames follow you, retail. `layoutstackkit.lua`: welcomewin's stackup and stackfight steps run whole, and
+  CineMode, Frames follow you, retail. `powerbarskit.lua`: hrtest's
+  powerbars step run whole, and failing on the old dip. `layoutstackkit.lua`: welcomewin's stackup, stackfight and oldcopy steps run whole, and
   made to fail: before queueing them. Both on `layoutstackgame.lua`, the game's own placing (not a check itself).
 - `combattextfollowgate.lua`: the Follow HUD's Floating combat text row with nothing to move (off, or WoW Forever): no
   event listened for, no text hooked; ticked mid-session on retail it works.

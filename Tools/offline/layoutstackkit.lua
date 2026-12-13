@@ -13,7 +13,19 @@ local function Deep(v) if type(v) ~= "table" then return v end local o = {} for 
 local function Has(log, text)
 	for _, line in ipairs(log or {}) do if line:find(text, 1, true) then return line end end
 end
-local function System() return { layoutName = "?", layoutType = 1, systems = {} } end
+-- ours: the rows our design places; with them, every frame it or an old copy of it places, in the game's own places.
+local STACK = { { 1, nil, "PlayerCastingBarFrame" }, { 20, 1, "EssentialCooldownViewer" }, { 20, 2, "UtilityCooldownViewer" },
+	{ 20, 3, "BuffIconCooldownViewer" }, { 29, 1, "SwingTimerMainHandFrame" }, { 29, 2 }, { 29, 3 } }
+local function System(ours)
+	local systems = {}
+	for _, rows in ipairs(ours and { ours, STACK } or {}) do
+		for _, row in ipairs(rows) do
+			systems[#systems + 1] = { system = row[1], systemIndex = row[2], isInDefaultPosition = true, settings = {},
+				anchorInfo = { point = "CENTER", relativeTo = "UIParent", relativePoint = "CENTER", offsetX = 0, offsetY = 0 } }
+		end
+	end
+	return { layoutName = "?", layoutType = 1, systems = systems }
+end
 
 -- One session. state: what outlives it (edit: Edit Mode's layouts; saved; cvars). step: typed, or nil: picked up by
 -- itself. acts: what you do, by the words asked. how: { broken, locked, stopAt, totems }.
@@ -23,8 +35,15 @@ local function Session(state, step, how)
 	local function On()
 		local n = state.edit.activeLayout
 		if n <= 2 then g.Apply({ name = n == 1 and "Modern" or "Classic" }) return end
-		local name = state.edit.layouts[n - 2].layoutName
-		g.Apply({ name = name, design = name == "Cinematic" or name == "Cinematic probe" })
+		local name, moved = state.edit.layouts[n - 2].layoutName, {}
+		for _, system in ipairs(state.edit.layouts[n - 2].systems) do
+			for _, row in ipairs(STACK) do
+				if row[3] and row[1] == system.system and row[2] == system.systemIndex and not system.isInDefaultPosition then
+					moved[row[3]] = { "BOTTOM", UIParent, "BOTTOM", 0, 300 }
+				end
+			end
+		end
+		g.Apply({ name = name, design = name == "Cinematic" or name == "Cinematic probe", moved = moved })
 	end
 	g = Game({ toc = "CinematicDev.toc", saved = state.saved, loose = true, locked = how.locked, setup = function(game, F)
 		g = game
@@ -44,7 +63,8 @@ local function Session(state, step, how)
 			SetActiveLayout = function(i) state.edit.activeLayout = i On() end,
 		}
 		EditModePresetLayoutManager = { GetCopyOfPresetLayouts = function()
-			local modern, classic = System(), System()
+			local def = how.full and g.ns and g.ns.EDIT_MODE_LAYOUTS[g.ns.LAYOUT_NAME]
+			local modern, classic = System(def and def.design), System()
 			modern.layoutName, classic.layoutName = "Modern", "Classic"
 			return { modern, classic }
 		end }
@@ -58,6 +78,16 @@ local function Session(state, step, how)
 		ManageFramePositions = function() game.Manage() end
 	end })
 	local ns, wow = g.ns, g.wow
+	if how.full then -- (your own Cinematic layout, as we made it)
+		local ours = System(ns.EDIT_MODE_LAYOUTS[ns.LAYOUT_NAME].design).systems
+		for i, row in ipairs(ns.EDIT_MODE_LAYOUTS[ns.LAYOUT_NAME].design) do
+			if row[3] then
+				ours[i].isInDefaultPosition = false
+				ours[i].anchorInfo = { point = row[3], relativeTo = row[4], relativePoint = row[5], offsetX = row[6], offsetY = row[7] }
+			end
+		end
+		state.edit.layouts[1].systems = ours
+	end
 	GetTime = function() return now end
 	C_Timer.After = function(delay, fn) timers[#timers + 1] = { at = now + delay, fn = fn } end
 	C_Timer.NewTicker = function(every, fn)
@@ -187,6 +217,21 @@ Back("stopped at the cast", state, ns)
 state = Fresh()
 _, log = Session(state, "stackup", { broken = true })
 Check("the lift broken: the step says so", Has(log, "FAIL stackup: our layout on") ~= nil, (Failed(log)[1]))
+-- An old copy, and ours known without its mark: hands off.
+do
+	state = Fresh()
+	local asks
+	asks, log, ns = Session(state, "oldcopy", { full = true })
+	Show(log)
+	Check("oldcopy: asks for nothing", #asks == 0, table.concat(asks, ", "))
+	Check("oldcopy: all passes, to its end", #Failed(log) == 0 and Has(log, "DONE") ~= nil and not Has(log, "SKIP"),
+		table.concat(Failed(log), " || "))
+	Check("oldcopy: the stack down on it, up again after", Has(log, "PASS oldcopy: an old copy: the stack at the game's own height") ~= nil
+		and Has(log, "PASS oldcopy: and back to it as it's made now") ~= nil)
+	Check("oldcopy: 12 frames moved, still ours", Has(log, "PASS oldcopy: ours with 12 frames moved") ~= nil)
+	Check("oldcopy: the mark back", ns.db.cinematicLayoutV1 == true, ns.db.cinematicLayoutV1)
+	Back("oldcopy", state, ns)
+end
 -- luacheck: pop
 print(fails == 0 and "ALL PASS" or (fails .. " FAIL"))
 os.exit(fails == 0 and 0 or 1)

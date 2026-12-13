@@ -68,6 +68,8 @@ local function Game(opts)
 	local stack = Placed("BottomManagedFrameContainer", 573, 1)
 	stack.default = nil
 	function stack.IsProtected() return g.locked or false, false end
+	local rect = stack.GetRect
+	function stack.GetRect(self) if not (loose and self.empty) then return rect(self) end end -- (the kit: nothing in it, no size, run q3d97)
 	local set = stack.SetPoint
 	function stack.SetPoint(self, ...)
 		if g.fight and g.locked and not g.secure then g.blocked = g.blocked + 1 return end -- (the game's refusal)
@@ -121,6 +123,7 @@ local function Game(opts)
 			end
 		end
 		stack.h = math.max(1, at - 10)
+		stack.empty = at == 0
 	end
 	function g.Count()
 		for _, name in ipairs({ "OverrideActionBar", "MultiBarBottomLeft", "MicroMenuContainer" }) do

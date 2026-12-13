@@ -69,6 +69,10 @@
 --               opened and closed, then YOUR click on Reload (a shot each)
 --   stackfight  after it: the stack as you log in, then in one short fight
 --               (locked? placed again?), everything back after (a shot)
+--   oldcopy     the scratch copy with the cast bar, swing timers and cooldown
+--               rows where our layout had them till 2026-12-13: the stack stays
+--               at the game's height; then copies named Cinematic, 0 to 12
+--               frames moved, asked whether they're ours without the mark (a shot)
 --   reloadwhy   Cinematic layout clicked off and on (back as it was): what
 --               the reload box asks after each, and each frame against the
 --               layout; then a scratch copy (bar 1 60 up) saved, switched to
@@ -770,8 +774,17 @@ local function StackKit(r, def, started)
 	local base = presets[from]
 	if not base or (pad and base.interfaceStyle == pad) then base = presets[1] end
 	if not base then return nil, r:Skip("no game preset to make it on") end
-	local function PutOn(bar2)
+	-- (old: the places our layout gave the cast bar and the rest of the centre stack till 38c40d20 too.)
+	local function PutOn(bar2, old)
 		local layout = Copy(base)
+		for _, row in ipairs(old or {}) do
+			for _, system in ipairs(layout.systems or {}) do
+				if row[1] == system.system and row[2] == system.systemIndex then
+					system.isInDefaultPosition = false
+					system.anchorInfo = { point = row[3], relativeTo = row[4], relativePoint = row[5], offsetX = row[6], offsetY = row[7] }
+				end
+			end
+		end
 		layout.layoutName, layout.layoutType = "Cinematic probe", account
 		local placed = 0
 		for _, system in ipairs(layout.systems or {}) do
@@ -854,6 +867,7 @@ local function LiftLine(r, kit, label)
 end
 -- (Every placing of the stack, the game's and ours, while a step watches. One hook, kept.)
 local stackWatch = { n = 0, fight = 0 }
+local knownAsked -- (the oldcopy step's last question answered no this session)
 local function StackWatch(on)
 	stackWatch.n, stackWatch.fight, stackWatch.on = 0, 0, on
 	local stack = _G.BottomManagedFrameContainer
@@ -3452,6 +3466,114 @@ ns.TestKit.Define({
 			r:Log(("the fight: placed %d times, bottom %s to %s"):format(stackWatch.fight, tostring(low), tostring(high)))
 			StackWatch(false)
 			Finish()
+		end },
+		-- (The checkup 2026-12-13's two fixes. An old copy of our layout, its cast bar, swing timers and cooldown
+		-- rows placed by the layout, as it was till 38c40d20: the game's stack stays at the game's height, the switch
+		-- from a lifted one included (0e218950). And a layout named Cinematic with the settings gone is known as ours
+		-- with up to 12 of its frames moved, by the places as the game gives them back (411510a2): asked of copies,
+		-- nothing saved; your mark that it's ours off for that one call.)
+		{ key = "oldcopy", title = "Cinematic layout: an old copy keeps the game's stack, and ours known without its mark",
+			handsOff = true, run = function(r)
+			if ns.noRealLayout then return r:Skip("offline: no Edit Mode") end
+			local def = ns.EDIT_MODE_LAYOUTS and ns.EDIT_MODE_LAYOUTS[ns.LAYOUT_NAME]
+			if not (C_EditMode and C_EditMode.GetLayouts and def and def.design and ns.LayoutStack and _G.BottomManagedFrameContainer)
+				or ns.isRetail then return r:Skip("no Cinematic layout on this client") end
+			local kit = StackKit(r, def)
+			if not kit then return end
+			r:Keep("probeLayout", { from = kit.from, name = kit.fromName })
+			r:Set("layoutStackTest", "Cinematic probe")
+			r:Log(("on %s; Cooldown Manager %s, swing timer %s"):format(tostring(kit.fromName),
+				tostring(GetCVar("cooldownViewerEnabled")), tostring(GetCVar("showSwingTimer"))))
+			local shotOf = {}
+			for _, name in ipairs(kit.BARS) do if _G[name] then shotOf[#shotOf + 1] = _G[name] end end
+			-- (Their places till 38c40d20.)
+			local OLD = {
+				{ 29, 3, "BOTTOM", "MultiBarBottomLeft", "TOP", 141, 40 },
+				{ 29, 2, "BOTTOM", "SwingTimerRangedFrame", "TOP", 0, 4 },
+				{ 29, 1, "BOTTOM", "SwingTimerOffHandFrame", "TOP", 0, 4 },
+				{ 20, 2, "BOTTOM", "SwingTimerMainHandFrame", "TOP", 0, 6 },
+				{ 20, 1, "BOTTOM", "UtilityCooldownViewer", "TOP", 0, 4 },
+				{ 1, nil, "BOTTOM", "EssentialCooldownViewer", "TOP", 0, 16 },
+				{ 20, 3, "BOTTOM", "PlayerCastingBarFrame", "TOP", 0, 4 },
+			}
+			if not kit.PutOn(true) then return r:Fail("the game didn't keep the scratch layout") end
+			LiftLine(r, kit, "our layout as it's made now")
+			kit.PutOn(true, OLD)
+			local placed, still = 0, {}
+			for _, name in ipairs({ "PlayerCastingBarFrame", "SwingTimerMainHandFrame", "SwingTimerOffHandFrame", "SwingTimerRangedFrame",
+				"EssentialCooldownViewer", "UtilityCooldownViewer", "BuffIconCooldownViewer" }) do
+				local frame = _G[name]
+				if frame and frame.IsInDefaultPosition then
+					if frame:IsInDefaultPosition() then still[#still + 1] = name else placed = placed + 1 end
+				end
+			end
+			r:Verdict(placed > 0 and #still == 0, ("an old copy on: %d of its frames placed by it%s"):format(placed,
+				#still > 0 and "; still the game's: " .. table.concat(still, ", ") or ""))
+			-- (By its point: with nothing of the game's in it the stack has no size, so no rect: run q3d97's one false fail.)
+			local _, want, games, ours = StackNow(kit)
+			local _, _, _, _, bottom = _G.BottomManagedFrameContainer:GetPoint(1)
+			r:Verdict(games and games == ours and bottom and math.abs(bottom - games) < 0.5,
+				("an old copy: the stack at the game's own height, %.1f up (its %s, now %s; raised it would be %.1f)"):format(bottom or -1,
+				tostring(games), tostring(ours), want))
+			kit.Say("an old copy", kit.LEFT)
+			kit.Container("an old copy")
+			kit.Covers("an old copy")
+			r:Shot("an old copy (dark: each bar's place)", { behind = shotOf, pad = 0, before = 0.1 })
+			kit.PutOn(true)
+			LiftLine(r, kit, "and back to it as it's made now")
+
+			-- Known as ours: the scratch layout as the game gives it back, under our shown name.
+			local shown = ns.LAYOUT_SHOWN and ns.LAYOUT_SHOWN[ns.LAYOUT_NAME]
+			local scratch, mine, coded
+			for _, l in ipairs(C_EditMode.GetLayouts().layouts) do
+				if l.layoutName == "Cinematic probe" then scratch = l
+				elseif l.layoutName == shown then mine = l
+				elseif (ns.LAYOUT_RENAMED[l.layoutName] or l.layoutName) == ns.LAYOUT_NAME then coded = l.layoutName end
+			end
+			local function Known(layout)
+				local mark = ns.db.cinematicLayoutV1
+				ns.db.cinematicLayoutV1 = nil
+				local ok, name = pcall(ns.LayoutKey, layout)
+				ns.db.cinematicLayoutV1 = mark
+				return ok and name == ns.LAYOUT_NAME, ok and name or ("error " .. tostring(name))
+			end
+			if knownAsked then
+				r:Skip("known as ours: asked since your last reload already, /reload first")
+			elseif not shown or not scratch or coded then
+				r:Skip(("known as ours: shown name %s, one under the code's name too: %s"):format(tostring(shown), tostring(coded)))
+			else
+				for _, moved in ipairs({ 0, 4, 9, 12 }) do
+					local layout, left = Copy(scratch), moved
+					layout.layoutName = shown
+					for _, row in ipairs(def.design) do
+						for _, system in ipairs(layout.systems) do
+							if left > 0 and row[3] and row[1] == system.system and row[2] == system.systemIndex then
+								system.anchorInfo.offsetX, left = (system.anchorInfo.offsetX or 0) + 60, left - 1
+							end
+						end
+					end
+					local ok, name = Known(layout)
+					r:Verdict(ok and left == 0, ("ours with %d frames moved, its mark gone: taken as %s"):format(moved, tostring(name)))
+				end
+				if mine then
+					local ok, name = Known(mine)
+					r:Verdict(ok, "your own " .. shown .. " layout, its mark gone: taken as " .. tostring(name))
+				else
+					r:Log("you have no " .. shown .. " layout: only the scratch copy asked")
+				end
+				-- (Last: a no is kept till the next reload, so this part once a login. Harmless with the mark back.)
+				knownAsked = true
+				local theirs = Copy(kit.presets[1])
+				theirs.layoutName = shown
+				local taken = Known(theirs)
+				r:Verdict(not taken, ("a layout of your own named %s, the game's places: left as yours"):format(shown))
+			end
+			kit.TakeOff()
+			local gone = true
+			for _, l in ipairs(C_EditMode.GetLayouts().layouts) do if l.layoutName == "Cinematic probe" then gone = false end end
+			r:Verdict(gone, "the scratch layout deleted")
+			r:Verdict(C_EditMode.GetLayouts().activeLayout == kit.from and ns.ActiveLayoutName() == kit.fromName,
+				"back on " .. tostring(ns.ActiveLayoutName()))
 		end },
 		-- (The user's shot 2026-12-09: Cinematic layout with the Shoulder Cam
 		-- brought the PRD up in fights next to your portrait. Since 2026-12-13
