@@ -5691,9 +5691,11 @@ do
 		card.text:SetJustifyH("LEFT")
 		card.button:SetScript("OnClick", function(self)
 			if self.cvar then
-				-- (A game option: turned on as its own box does. Still off after,
-				-- blocked in a fight say: the card says so.)
-				pcall(SetCVar, self.cvar, "1")
+				-- (A game option: turned on as its own box does. Not one a fight
+				-- protects while one's on (the Personal Resource Display's: a
+				-- blocked action a click, till 2026-12-12). Still off after:
+				-- the card says so. Tools/offline/offcardfight.lua)
+				if not ns.CVarFightStops(self.cvar) then pcall(SetCVar, self.cvar, "1") end
 				card.failed = GetCVar(self.cvar) == "0" and self.cvar or nil
 			elseif self.switch then
 				FlipSwitch(self.switch)

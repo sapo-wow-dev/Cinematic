@@ -86,6 +86,7 @@ HOME = os.path.expanduser("~")
 OFFLINE_TESTS = [
     ("Gamepad UI: every game setting Cinematic holds, in and out of fights, gives yours back",
      "Tools/offline/gamepadcvarsmatrix.lua"),
+    ("Personal Resource Display off card: Turn on clicked in a fight, nothing blocked", "Tools/offline/offcardfight.lua"),
     ("Reset page: Range Vision's looks, ranges and whens go back, forever",
      "Tools/offline/rangeresetmatrix.lua", "forever"),
     ("Reset page: every page resets its own Show in ticks, never another's, forever",
