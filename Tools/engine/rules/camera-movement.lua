@@ -416,7 +416,7 @@ return {
     api = { "test_cameraOverShoulder", "TargetUnit" },
     when = "you are your own target",
     rule = "With yourself targeted the game ignores test_cameraOverShoulder and centers you. Nothing brings the side back, and MoveView turns cannot fake it (the orbit always looks at you).",
-    works = { "do not target yourself: a secure /cleartarget button over the player frame + Target Self key override keeps the shoulder", "with nothing targeted, autoSelfCast 1 lands a helpful spell (Thorns) on you" },
+    works = { "do not target yourself: a secure /cleartarget button over the player frame + Target Self key override keeps the shoulder", "with nothing targeted, autoSelfCast 1 lands a helpful spell (Thorns) on you", "gamepad UI: GamepadMainActionBarFramePageUnitFriendlyTargetingActionBar.faceBottomButton's unit attribute \"none\" (type target) set out of fights clears the target, in fights too, 0 blocked (q5107, 2026-12-13)" },
     fails = { "rewrite, doubled or negative offset", "enemy/interact focus off or strengths 0", "centering/reduce off", "dynamic pitch or head movement off", "cameraSmoothStyle 0", "cameraPivot 0", "ActionCam on re-run", "ActionCam off + offset" },
     status = "tested",
     tested = "2026-11-20",
