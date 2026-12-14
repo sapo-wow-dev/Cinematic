@@ -317,6 +317,10 @@ end
 -- changes, timed from the UNIT_AURA that brought it; every MirrorBuffs call
 -- timed too. FAIL when the copy's timer shows the game's text more than
 -- 0.5 s after the game's own does (or never, in 6 s).
+-- And (2026-12-14, Rejuvenation with another buff's "82 m"): each frame, each
+-- copy's time against the end time of the buff its picture is. FAIL when one
+-- says another time for more than 0.1 s. "game's text stale" lines: the game's
+-- own text was another buff's as the buff came, so the run met that moment.
 local TIMER_WATCH = 10 -- seconds watched after the buff
 local TIMER_LATE = 0.5 -- seconds: a copy later than this behind the game's fails
 local function TimerStep(r)
@@ -386,10 +390,64 @@ local function TimerStep(r)
 	-- (Each frame: every copy, its icon's picture file, the game's timer and
 	-- the copy's, a line as any of it changes.)
 	local parts = {}
+	-- (The readable buff with this picture: its end time, 0 for none.)
+	local function EndsOf(file)
+		for index = 1, 40 do
+			local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, "player", index, "HELPFUL")
+			if not ok or type(aura) ~= "table" then return nil end
+			if Readable(aura.icon) and aura.icon == file then
+				return Readable(aura.expirationTime) and aura.expirationTime or nil
+			end
+		end
+	end
+	-- (Does this text say that end time? A second either way, for the rounding.)
+	local function Says(text, ends, now)
+		for off = -1, 1 do
+			local fmt, value = SecondsToTimeAbbrev(math.max(0, ends - now + off))
+			if text == fmt:format(value) then return true end
+		end
+		return false
+	end
+	local function CheckTimes(now)
+		for i, copy in ipairs(ns.buffMirrors) do
+			local file = copy:IsShown() and copy.Icon:GetTexture() or nil
+			local ends = Readable(file) and EndsOf(file) or nil
+			local text = copy.Duration:GetText()
+			if ends and ends > 0 and copy.Duration:IsShown() and type(text) == "string"
+				and not (issecretvalue and issecretvalue(text)) then
+				t.looked = (t.looked or 0) + 1
+				if Says(text, ends, now) then
+					t.wrongSince[i] = nil
+				else
+					t.wrongSince[i] = t.wrongSince[i] or now
+					local long = now - t.wrongSince[i]
+					if long > (t.wrongFor or 0) then
+						t.wrongFor, t.wrongLine = long, ("copy %d (picture %s) says %s, its buff has %.0f s"):format(i,
+							tostring(file), text, ends - now)
+					end
+				end
+				local game = copy.source and select(2, Parts(copy.source))
+				local gameText = game and game:GetText()
+				if type(gameText) == "string" and not (issecretvalue and issecretvalue(gameText))
+					and not Says(gameText, ends, now) and not t.staleLogged then
+					t.staleLogged = true
+					Log(("timer: game's text stale: %s on picture %s, which has %.0f s; the copy says %s"):format(gameText,
+						tostring(file), ends - now, text))
+				end
+			end
+		end
+	end
+	t.wrongSince = {}
 	events:SetScript("OnUpdate", function()
 		if not t.auraAt then return end
 		local now = GetTime()
 		if now - t.auraAt > TIMER_WATCH then return end
+		local okTimes, timesProblem = pcall(CheckTimes, now)
+		if not okTimes and not t.timesError then
+			t.timesError = true
+			Log("timer: the time check failed: " .. ((issecretvalue and issecretvalue(timesProblem)) and "secret error"
+				or tostring(timesProblem)))
+		end
 		wipe(parts)
 		for i, copy in ipairs(ns.buffMirrors) do
 			if copy:IsShown() then
@@ -442,6 +500,12 @@ local function TimerStep(r)
 		local late = not t.copyAt or t.copyAt - t.gameAt > TIMER_LATE
 		r:Verdict(not late, ("timer: the copy's timer shows within %.1f s of the game's (game %s, copy %s)"):format(
 			TIMER_LATE, At(t.gameAt), At(t.copyAt)))
+	end
+	if not t.looked then
+		r:Skip("timer: no copy's time could be read to compare")
+	else
+		r:Verdict((t.wrongFor or 0) <= 0.1, ("timer: every copy says its own buff's time (%d looks, wrong %.2f s at most%s)"):format(
+			t.looked, t.wrongFor or 0, t.wrongLine and (": " .. t.wrongLine) or ""))
 	end
 end
 steps[#steps + 1] = { key = "timer", title = "a new buff's timer with Close the gaps", seconds = TIMER_WATCH + 10,

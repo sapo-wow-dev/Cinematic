@@ -8632,9 +8632,9 @@ ns.newBuffFadeLevel = {} -- button -> how far up its parts were last set (0-1)
 -- first places of the row (slots: the shown icons in the game's order, the
 -- row's start first), so they don't sit among empty spaces. Copies, not the
 -- game's icons moved: those are laid out by the game (moving them could
--- taint it). Each copies its icon's picture, timer and stacks every tick
--- (secret ones too, which the game lets us show), their look and place on
--- the icon, at its own fade level. Their holder follows the buff frame's
+-- taint it). Each copies its icon's picture, timer and stacks every frames
+-- pass (secret ones too, which the game lets us show), their look and place on
+-- the icon, at its own fade level, and the timer every frame between. Their holder follows the buff frame's
 -- alpha and scale. With no slots, the copies go.
 ns.buffMirrors = {}
 ns.buffIconLayout = {} -- part -> where it sat on a buff icon when last measured
@@ -8709,6 +8709,71 @@ do
 	local function CopyText(source, copy)
 		copy:SetText(source:GetText())
 	end
+	local function IsSecret(value) return issecretvalue and issecretvalue(value) or false end
+	-- The timer straight from the buff's end time, as the game works it out
+	-- (BuffFrame.lua: AuraButtonMixin's CalculateTimeLeft and UpdateDuration).
+	-- For the moment a buff comes to an icon: the game sets its picture and
+	-- end time then, but its text only on the icon's next OnUpdate, so till
+	-- that it still says the time of the buff the icon had before (the user,
+	-- 2026-12-14: Rejuvenation with another buff's 82 minutes). true: done;
+	-- false where the end time is secret or there's none.
+	local function TimeFromEnd(info, copy)
+		if type(info) ~= "table" then return false end
+		local ends, rate = info.expirationTime, info.timeMod
+		if IsSecret(ends) or IsSecret(rate) or type(ends) ~= "number" or ends <= 0 then return false end
+		local left = math.max(0, ends - GetTime())
+		if type(rate) == "number" and rate > 0 then left = left / rate end
+		copy:SetFormattedText(SecondsToTimeAbbrev(left))
+		local color = left < (_G.BUFF_DURATION_WARNING_TIME or 90) and HIGHLIGHT_FONT_COLOR or NORMAL_FONT_COLOR
+		copy:SetVertexColor(color.r, color.g, color.b, 1)
+		return true
+	end
+	-- The same buff on the icon still? Its picture, where it can be read.
+	local function SamePicture(info, was)
+		if type(info) ~= "table" or type(was) ~= "table" then return false end
+		local picture, before = info.texture, was.texture
+		return not IsSecret(picture) and not IsSecret(before) and picture ~= nil and picture == before
+	end
+	-- Every frame a copy is up: its timer as its icon's is now (the frames
+	-- pass copies the rest, seconds apart with nothing going on). The game
+	-- gives an icon a new buttonInfo each time it fills it: another buff's, and
+	-- the timer waits for the pass that brings its picture too, so the two are
+	-- always one buff's. The game's own text, not ours: an addon may write it
+	-- its own way. Plain text is set only as it changes, about once a second.
+	local function FollowTimer(mirror)
+		local button = mirror.source
+		local info, source, copy = button.buttonInfo, mirror.timerSource, mirror.Duration
+		if not source then return end
+		if info ~= mirror.info then
+			if not SamePicture(info, mirror.info) then
+				-- (An aura change brings the pass by itself; a weapon enchant's doesn't.)
+				if mirror.wokeFor ~= info and not InCombatLockdown() then
+					mirror.wokeFor = info
+					ns.framesWake = ns.framesWake or "a buff icon changed"
+					if ns.WakeTick then ns.WakeTick("a buff icon changed") end
+				end
+				return
+			end
+			mirror.info, mirror.timerText = info, nil
+			copy:SetShown(source:IsShown())
+			if TimeFromEnd(info, copy) then mirror.timedAt = GetTime() return end
+		end
+		-- (Timed from its end just now: the icon may not have had its OnUpdate yet.)
+		if mirror.timedAt then
+			if GetTime() - mirror.timedAt < 0.05 then return end
+			mirror.timedAt = nil
+		end
+		local text = source:GetText()
+		if IsSecret(text) then
+			mirror.timerText = nil
+		elseif text == mirror.timerText then
+			return
+		else
+			mirror.timerText = text
+		end
+		copy:SetText(text)
+		CopyVertexColor(source, copy)
+	end
 	local function CopyTexture(source, copy)
 		copy:SetTexture(source:GetTexture())
 	end
@@ -8765,7 +8830,21 @@ do
 			-- (And its vertex color: retail's timers are gold by that, their text
 			-- color white. On Forever the two are one, so it's the same color.)
 			pcall(CopyVertexColor, source, copy)
-			local okText, problem = pcall(CopyText, source, copy)
+			-- (A buff new to the icon: its timer from its end time, the game's
+			-- text may still be the last buff's. FollowTimer goes on from there.)
+			local timed = false
+			if key == "Duration" then
+				mirror.timerText, mirror.timerSource = nil, source
+				local info, now = button.buttonInfo, GetTime()
+				if info ~= mirror.info or (mirror.timedAt and now - mirror.timedAt < 0.05) then
+					local ok, done = pcall(TimeFromEnd, info, copy)
+					timed = ok and done
+					mirror.timedAt = timed and (info ~= mirror.info and now or mirror.timedAt) or nil
+					mirror.info = info
+				end
+			end
+			local okText, problem = true, nil
+			if not timed then okText, problem = pcall(CopyText, source, copy) end
 			if ns.auraDebug and not okText and not ns.buffMirrorTextDebugDone then
 				ns.buffMirrorTextDebugDone = true
 				ns.AuraSay("close the gaps: copying " .. key .. " text fails: " .. tostring(problem))
@@ -8779,12 +8858,13 @@ do
 	end
 	-- (Every frame, as the buff frame fades out after the peek too; and
 	-- each copy's inside as its icon's own alpha, which the game pulses
-	-- as a buff runs out.)
+	-- as a buff runs out; and its timer.)
 	local function HolderOnUpdate(self)
 		pcall(FollowBuffFrame, self)
 		for _, mirror in ipairs(ns.buffMirrors) do
 			if mirror.source and mirror:IsShown() then
 				pcall(FollowSourceAlpha, mirror)
+				pcall(FollowTimer, mirror)
 			end
 		end
 	end
