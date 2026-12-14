@@ -368,6 +368,9 @@ function Methods:GetNumPoints() return 0 end
 function Methods:GetFrameLevel() return 1 end
 function Methods:GetFrameStrata() return "MEDIUM" end
 function Methods:GetID() return 0 end
+-- (An AuraContainer's, a number always: Blizzard_CustomAuraContainer.lua's own starts from 0. The stub's
+-- table before broke UI/FightBuffs.lua's count on the replay bench, 2026-12-13.)
+function Methods:GetAuraGroupFrameCount() return 0 end
 function Methods:GetChecked() return self._checked end
 function Methods:SetChecked(on) self._checked = on end
 function Methods:GetValue() return self._value or 0 end

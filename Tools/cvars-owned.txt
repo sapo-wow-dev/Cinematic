@@ -6,6 +6,7 @@
 
 name | ActionButtonUseKeyDown | read
 name | autoSelfCast | read
+name | buffDurations | read
 name | cameraDistanceMaxZoomFactor | hold
 name | CameraFollowPitchDeadZone | read
 name | CameraFollowPitchSpeed | read
