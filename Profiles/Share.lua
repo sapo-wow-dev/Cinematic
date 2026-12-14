@@ -236,8 +236,9 @@ function ns.ExportProfile(name, longForm)
 		-- 20261214: names show with the Nameplates page off: one from before
 		-- with Nameplates off had none, ns.NamesAloneOffForImport.
 		-- 20261215: the Shoulder Cam's Frames follow you off: one from before
-		-- left it out as on, ns.FollowHudKeepForImport.)
-		defaultsSince = 20261215,
+		-- left it out as on, ns.FollowHudKeepForImport. 20261216: on again: one
+		-- from v2.1.56 left it out as off, ns.FollowHudOffForImport.)
+		defaultsSince = 20261216,
 	}
 	-- (A theme of yours is the account's, not the profile's: it goes along as
 	-- a theme's own share text, added to theirs on import. Older versions skip it.)
@@ -333,11 +334,13 @@ function ns.ReadSharedProfile(text)
 	if (tonumber(data.defaultsSince) or 0) < 20261214 and ns.NamesAloneOffForImport then
 		ns.NamesAloneOffForImport(data.settings)
 	end
-	-- (And Frames follow you, off since 20261215: one from before left it out as on.)
+	-- (And Frames follow you, off in v2.1.56's, 20261215, only: one from before left it out as on.)
 	if (tonumber(data.defaultsSince) or 0) < 20261215 and ns.FollowHudKeepForImport then
 		ns.FollowHudKeepForImport(data.settings)
 		-- (And its Text on You row, new since and ticked: theirs had none.)
 		if ns.FollowTextKeepForImport then ns.FollowTextKeepForImport(data.settings) end
+	elseif tonumber(data.defaultsSince) == 20261215 and ns.FollowHudOffForImport then
+		ns.FollowHudOffForImport(data.settings)
 	end
 	for key, value in pairs(data.settings) do
 		if ns.KnownProfileSetting(key, value) then

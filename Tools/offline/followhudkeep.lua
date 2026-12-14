@@ -1,4 +1,4 @@
--- The Follow HUD off by default, and existing players keeping theirs (dev tool, offline, Lua 5.1 via Tools/offline/run.py):
+-- The Follow HUD on by default again, and existing players keeping theirs (dev tool, offline, Lua 5.1 via Tools/offline/run.py):
 --   python -I Tools/offline/run.py Tools/offline/followhudkeep.lua [forever|retail] < /dev/null
 -- 2026-12-13, the user: Frames follow you (shoulderCamFrames) off to start
 -- with; everyone who has Cinematic already keeps what they had, the Shoulder
@@ -7,6 +7,8 @@
 -- other input's kept copy, saved profiles and reset points (the built-ins'
 -- old picks too), backups, deleted profiles' backups, older shared codes;
 -- once, never a new install. Says PASS or FAIL per check.
+-- On to start with again after v2.1.56 (the user, the same day): who ran that
+-- version keeps its off (followHudOffV1), who comes from before it their on.
 
 -- luacheck: push ignore 111 112 113 121 122 212
 local client = arg and arg[1] or "forever"
@@ -27,12 +29,15 @@ local function Check(name, ok, detail)
 	print((ok and "PASS " or "FAIL ") .. name .. (detail ~= nil and (" (" .. tostring(detail) .. ")") or ""))
 end
 local db = ns.db
-Check("the default: off", ns.DEFAULTS[FRAMES] == false)
+Check("the default: on", ns.DEFAULTS[FRAMES] == true)
 Check("not taken for a new install", ns.newInstall ~= true)
 Check("done at login", db.followHudKeepV1 == true)
 Check("live, Shoulder Cam on: still sliding", db[FRAMES] == true, db[FRAMES])
-Check("its saved copy too", db.profiles.Mine[FRAMES] == true)
-Check("a copy with the Shoulder Cam off: as it was too", db.profiles.Off[FRAMES] == true)
+-- (A copy without it has the default, on: what it puts live is what counts.)
+local function Puts(name) return ns.ProfileSettings(name)[FRAMES] end
+Check("its saved copy too", Puts("Mine") == true and db.profiles.Mine[FRAMES] ~= false, db.profiles.Mine[FRAMES])
+Check("a copy with the Shoulder Cam off: as it was too", Puts("Off") == true, db.profiles.Off[FRAMES])
+Check("from before v2.1.56: its off never written", db.followHudOffV1 == true)
 
 -- The live settings: the Shoulder Cam on, off, and off until a profile's picked.
 local function Live(cam, frames, waiting)
@@ -113,7 +118,7 @@ end
 Check("text row: frames off: the default", Text({ [FRAMES] = false }) == nil)
 Check("text row: their own tick stays", Text({ [FRAMES] = true, [TEXT] = true }) == true)
 Check("text row: on for the other input: unticked", Text({ [FRAMES] = false, padStash = { gamepad = { keys = { [FRAMES] = true } }, broken = 3 } }) == false)
-t = { [FRAMES] = false, profileResetPoints = { A = { settings = { [FRAMES] = true } }, B = {} },
+t = { [FRAMES] = false, profileResetPoints = { A = { settings = { [FRAMES] = true } }, B = { [FRAMES] = false } },
 	profileBackups = { A = Backup({ [FRAMES] = true }), B = Backup({}) }, deletedProfiles = { { backups = Backup({ [FRAMES] = true }) } } }
 ns.FollowTextKeep(t)
 Check("text row: a reset point, a backup, a deleted profile's", t.profileResetPoints.A.settings[TEXT] == false
@@ -127,7 +132,7 @@ local function ReadText(since, settings)
 end
 Check("text row: a code from before, the cam on: unticked", ReadText(20261214, { [CAM] = true }) == false)
 Check("text row: ...off: unticked too", ReadText(20261214, { combatOnEnter = false }) == false)
-Check("text row: a code from now: as written", ReadText(20261215, { [CAM] = true, [FRAMES] = true }) == nil)
+Check("text row: a code from now: as written", ReadText(20261216, { [CAM] = true, [FRAMES] = true }) == nil)
 
 local function Read(since, settings)
 	local got = ns.ReadSharedProfile(ns.PackShared("CINE", 1, { format = 1, version = "v", name = "M", npcWord = "target",
@@ -137,9 +142,14 @@ end
 Check("a code from before, the cam on: sliding", Read(20261214, { [CAM] = true }) == true)
 Check("...off: as theirs was", Read(20261214, { combatOnEnter = false }) == true)
 Check("...the player's own off: kept", Read(20261214, { [CAM] = true, [FRAMES] = false }) == false)
-Check("a code from now: as written", Read(20261215, { [CAM] = true }) == nil)
+Check("a v2.1.56 code, left out: off, as theirs", Read(20261215, { [CAM] = true }) == false)
+Check("...its own on: kept", Read(20261215, { [CAM] = true, [FRAMES] = true }) == true)
+Check("a code from now: as written", Read(20261216, { [CAM] = true }) == nil)
 local code = ns.ExportProfile(ns.ActiveProfile(), true)
-Check("a code made here keeps its slide", ns.ReadSharedProfile(code).settings[FRAMES] == true)
+Check("a code made here keeps its slide (left out: the default, on)", ns.ReadSharedProfile(code).settings[FRAMES] ~= false)
+db[FRAMES] = false
+Check("...and one made with it off, its off", ns.ReadSharedProfile(ns.ExportProfile(ns.ActiveProfile(), true)).settings[FRAMES] == false)
+db[FRAMES] = true
 
 -- The Profiles page: a built-in nobody changed isn't "(changed)" by what the
 -- update kept, while the Shoulder Cam is off.
@@ -161,6 +171,45 @@ for _, name in ipairs({ "Subtle", "Balanced", "Cinema" }) do
 end
 ns.ActiveProfile = realActive
 for key, was in pairs(realDb) do db[key] = was[1] end
+
+-- A player of v2.1.56, where it was off: every copy without it gets that off,
+-- one with it keeps it, and nothing else is written.
+for _, name in ipairs(names) do
+	for _, list in ipairs({ "profiles", "profileResetPoints" }) do
+		for _, own in ipairs({ "unset", true, false }) do
+			for _, wrapped in ipairs({ false, true }) do
+				local saved = { [CAM] = true }
+				if own ~= "unset" then saved[FRAMES] = own end
+				ns.FollowHudOffKeep({ [FRAMES] = false, [list] = { [name] = wrapped and { settings = saved } or saved } })
+				local count = 0
+				for _ in pairs(saved) do count = count + 1 end
+				Check(("v2.1.56, %s: %s %s%s"):format(list, name, tostring(own), wrapped and " (wrapped)" or ""),
+					saved[FRAMES] == (own == true) and saved[CAM] == true and count == 2, saved[FRAMES])
+			end
+		end
+	end
+end
+t = { [FRAMES] = true, padStash = { gamepad = { keys = { [FRAMES] = false } } },
+	profileBackups = { A = Backup({}), B = Backup({ [FRAMES] = true }) }, deletedProfiles = { { backups = Backup({}) } } }
+ns.FollowHudOffKeep(t)
+Check("v2.1.56: turned on live: still on, the other input's as it was", t[FRAMES] == true and t.padStash.gamepad.keys[FRAMES] == false)
+Check("v2.1.56: backups", t.profileBackups.A[1].settings[FRAMES] == false and t.profileBackups.B[1].settings[FRAMES] == true
+	and t.deletedProfiles[1].backups[1].settings[FRAMES] == false)
+Check("v2.1.56: broken saves don't stop it", pcall(ns.FollowHudOffKeep, { profiles = { A = 3, B = { settings = "x" } },
+	profileBackups = { A = 3 }, deletedProfiles = { 4 }, profileResetPoints = "x", padStash = 3 }))
+-- (At login, both steps: which one runs goes by whether v2.1.56's had.)
+local liveWas, savedWas = db[FRAMES], db.profiles.Mine[FRAMES]
+for _, from in ipairs({ "v2.1.56", "before", "new" }) do
+	db.followHudKeepV1, db.followHudOffV1 = from == "v2.1.56" or nil, nil
+	db[FRAMES], db.profiles.Mine[FRAMES] = from ~= "v2.1.56", nil
+	ns.newInstall = from == "new" or nil
+	ns.RunMigrations()
+	local want = from ~= "v2.1.56"
+	Check("login from " .. from .. ": live and saved " .. (want and "on" or "off"), db[FRAMES] == want and Puts("Mine") == want
+		and db.followHudOffV1 == true and db.followHudKeepV1 == true, tostring(db[FRAMES]) .. " " .. tostring(db.profiles.Mine[FRAMES]))
+end
+ns.newInstall = nil
+db[FRAMES], db.profiles.Mine[FRAMES] = liveWas, savedWas
 
 -- Once, and never a new install.
 local asked = 0

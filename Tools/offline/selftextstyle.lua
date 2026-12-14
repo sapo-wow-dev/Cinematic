@@ -964,8 +964,8 @@ do
 		local realSetting = ns.Setting
 		ns.Setting = function(key) if key == "shoulderCam" then return db.shoulderCam end return realSetting(key) end
 		ns.ShoulderTextSpot = function() return spotX, spotY end
-		Check("row: ticked to start with, Frames follow you not", ns.DEFAULTS.shoulderCamFollowSelfText == true
-			and ns.DEFAULTS.shoulderCamFrames == false)
+		Check("row: ticked to start with, Frames follow you too", ns.DEFAULTS.shoulderCamFollowSelfText == true
+			and ns.DEFAULTS.shoulderCamFrames == true)
 		db.selfTextStyle = false
 		db.selfTextSize, db.selfTextAcross, db.selfTextHeight, db.selfText_healShow = 2, 77, 55, false
 		db.shoulderCam, db.shoulderCamFrames, db.shoulderCamFollowSelfText = true, true, false

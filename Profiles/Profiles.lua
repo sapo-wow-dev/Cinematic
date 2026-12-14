@@ -1451,9 +1451,9 @@ local function CastPlateChanges(base, fn)
 	end
 end
 
--- (2026-12-13: the Follow HUD's two, kept on from before they were off to start
--- with, ns.FollowHudKeep: nothing to see with the Shoulder Cam off, so not a
--- change of the player's then.)
+-- (2026-12-13: the Follow HUD's two, kept as they were when their defaults
+-- changed, ns.FollowHudOffKeep and ns.FollowTextKeep: nothing to see with the
+-- Shoulder Cam off, so not a change of the player's then.)
 local FOLLOW_IDLE = { shoulderCamFrames = true, shoulderCamFollowSelfText = true }
 local function IdleKept(k) return FOLLOW_IDLE[k] and not ns.db.shoulderCam end
 

@@ -61,3 +61,6 @@ UPDATE followHudKeepV1 | nothing changes for players: the Follow HUD (the Should
 UPDATE followHudPicksV1 | nothing changes for players: the Follow HUD tab's Your health and power menu went before its release; whoever picked there in the dev copy gets the other pages' settings it changed back, their frames still sliding (the user OKd it, 2026-12-13)
 UPDATE followTextKeepV1 | the Follow HUD tab's Text on You row (WoW Forever) is ticked to start with: whoever had Frames follow you on keeps it unticked, so their combat text stays where the game puts it: live settings, saved profiles, reset points, backups and older shared codes (the user OKd it, 2026-12-13)
 NEW ON shoulderCamFollowSelfText | only where the player turned Frames follow you off themselves, so nothing moves till they turn it on (the user: "Yes, tick by default", 2026-12-13)
+
+since v2.1.56
+UPDATE followHudOffV1 | nothing changes for players: the Follow HUD (the Shoulder Cam's Frames follow you) is on to start with for new installs again; off by default was v2.1.56 only. Its players keep theirs: saved profiles, reset points, backups and v2.1.56's shared codes that left it out get false written (the user: "turn on follow hud by default for new installs", 2026-12-13)

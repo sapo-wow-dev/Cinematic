@@ -69,12 +69,12 @@ local CINE = retail and "yours" or "Retail Inspired"
 local TEXT = "off" -- (not the window's to turn on, the user 2026-12-13)
 -- (Your own display on: its rows as you have them, and your portrait. On
 -- Forever the layout's frames leave the display's fight rows down.)
-local PRD_PAIR = CINE .. (retail and ", both" or ", portrait") .. ", setting 1, follow off, text " .. TEXT
-local PLAIN_PAIR = CINE .. ", portrait, setting 0, follow off, text " .. TEXT
-local function Follow(pair) return (pair:gsub("follow off", "follow on")) end
+local PRD_PAIR = CINE .. (retail and ", both" or ", portrait") .. ", setting 1, follow on, text " .. TEXT
+local PLAIN_PAIR = CINE .. ", portrait, setting 0, follow on, text " .. TEXT
+local function Unfollow(pair) return (pair:gsub("follow on", "follow off")) end
 -- (Your own display, with the pair off: both up, your choice, 2026-12-10.)
-local OWN_OFF = "yours, both, setting 1, follow off, text off"
-local PLAIN_OFF = "yours, portrait, setting 0, follow off, text off"
+local OWN_OFF = "yours, both, setting 1, follow on, text off"
+local PLAIN_OFF = "yours, portrait, setting 0, follow on, text off"
 
 local Matrix = dofile("Tools/offline/matrix.lua")
 Matrix.Run({
@@ -106,17 +106,17 @@ Matrix.Run({
 		Flip(ns, c.last)
 		Flip(ns, first)
 		seen[3] = State(ns)
-		-- (The Follow HUD on by the player, then the pair again.)
-		ns.db.shoulderCamFrames = true
+		-- (On to start with. The Follow HUD off by the player, then the pair again.)
+		ns.db.shoulderCamFrames = false
 		Flip(ns, first)
 		Flip(ns, c.last)
 		seen[4] = State(ns)
 		return table.concat(seen, " > ")
 	end,
 	pins = {
-		{ "prd=own", PRD_PAIR .. " > " .. PRD_PAIR .. " > " .. OWN_OFF .. " > " .. Follow(PRD_PAIR) },
-		{ "prd=off", PLAIN_PAIR .. " > " .. PLAIN_PAIR .. " > " .. PLAIN_OFF .. " > " .. Follow(PLAIN_PAIR) },
-		{ "prd=ours", PLAIN_PAIR .. " > " .. PLAIN_PAIR .. " > " .. PLAIN_OFF .. " > " .. Follow(PLAIN_PAIR) },
+		{ "prd=own", PRD_PAIR .. " > " .. PRD_PAIR .. " > " .. OWN_OFF .. " > " .. Unfollow(PRD_PAIR) },
+		{ "prd=off", PLAIN_PAIR .. " > " .. PLAIN_PAIR .. " > " .. PLAIN_OFF .. " > " .. Unfollow(PLAIN_PAIR) },
+		{ "prd=ours", PLAIN_PAIR .. " > " .. PLAIN_PAIR .. " > " .. PLAIN_OFF .. " > " .. Unfollow(PLAIN_PAIR) },
 	},
 })
 

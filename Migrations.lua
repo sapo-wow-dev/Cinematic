@@ -7939,8 +7939,8 @@ STEPS[#STEPS + 1] = function()
 end
 
 -- The Follow HUD (the Shoulder Cam's Frames follow you) off to start with
--- since 2026-12-13, and the built-ins' picks changed with it (the user): the
--- Shoulder Cam profile is Cinema with the camera moved, and retail's Cinema
+-- in v2.1.56 (on again since: followHudOffV1, below), and the built-ins'
+-- picks changed with it (the user, 2026-12-13): the Shoulder Cam profile is Cinema with the camera moved, and retail's Cinema
 -- leaves your Edit Mode layout alone. Everyone here already keeps what they
 -- had, the Shoulder Cam on or off (the user, the same day: "make sure no
 -- existing users settings are changed"; with it off they got the new default
@@ -8009,6 +8009,43 @@ STEPS[#STEPS + 1] = function()
 	if ns.db.followHudKeepV1 then return end
 	if not ns.newInstall then ns.FollowHudKeep(ns.db) end
 	ns.db.followHudKeepV1 = true
+	ns.db.followHudOffV1 = true -- (from before v2.1.56: a copy without it had it on, as it is again. Not the step below.)
+end
+
+-- The Follow HUD on to start with again (the user, 2026-12-13): off by default
+-- in v2.1.56 only. Whoever ran that version keeps theirs: a saved profile,
+-- reset point, backup (a deleted profile's too) or shared code it made left
+-- it out as off, so false is written there. The live settings and the other
+-- input's copy hold their own value already. Once; a new install gets it on.
+-- Cost: once ever, a field per saved copy.
+-- (db: the saved settings; Tools/offline/followhudkeep.lua hands in pretend ones.)
+function ns.FollowHudOffForImport(settings)
+	if type(settings) == "table" and settings.shoulderCamFrames == nil then
+		settings.shoulderCamFrames = false
+	end
+end
+function ns.FollowHudOffKeep(db)
+	local Off = ns.FollowHudOffForImport
+	Off(db)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for _, copy in pairs(type(list) == "table" and list or {}) do
+			Off(type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy)
+		end
+	end
+	local function OffBackups(list)
+		for _, backup in ipairs(type(list) == "table" and list or {}) do
+			if type(backup) == "table" then Off(backup.settings) end
+		end
+	end
+	for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do OffBackups(list) end
+	for _, entry in pairs(type(db.deletedProfiles) == "table" and db.deletedProfiles or {}) do
+		if type(entry) == "table" then OffBackups(entry.backups) end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.followHudOffV1 then return end
+	if not ns.newInstall then ns.FollowHudOffKeep(ns.db) end
+	ns.db.followHudOffV1 = true
 end
 
 -- The Follow HUD tab's Your health and power menu, gone before its release

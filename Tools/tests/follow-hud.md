@@ -1,6 +1,6 @@
 # Follow HUD: test ledger
-Goal: the frames that slide with you over the shoulder are a choice on the Shoulder Cam page's Follow HUD tab, off to start with, on any Edit Mode layout. Only the slide: the Your health and power menu (Q1, Q3, Q4, Q7's picks) was removed before its release (the user, 2026-12-13: redundant).
-Code: Camera/ShoulderCam.lua (the tab; drive.side: the slide's stop), Migrations.lua (followHudKeepV1, followHudPicksV1); Dev/FollowHudTest.lua (`/cine debug followtest`)
+Goal: the frames that slide with you over the shoulder are a choice on the Shoulder Cam page's Follow HUD tab, on to start with for new installs (off in v2.1.56 only; its players keep that), on any Edit Mode layout. Only the slide: the Your health and power menu (Q1, Q3, Q4, Q7's picks) was removed before its release (the user, 2026-12-13: redundant).
+Code: Camera/ShoulderCam.lua (the tab; drive.side: the slide's stop), Migrations.lua (followHudKeepV1, followHudOffV1, followHudPicksV1); Dev/FollowHudTest.lua (`/cine debug followtest`)
 (The rows' own Up/down and Left/right: Tools/tests/shoulder-follow-hud-rows.md.)
 
 ## Questions

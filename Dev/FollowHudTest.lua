@@ -362,7 +362,7 @@ ns.TestKit.Define({
 	steps = {
 		{ key = "page", title = "the tab: turned on, and the display's row with the game's off and on", handsOff = true, run = function(r)
 			Begin(r)
-			r:Verdict(ns.DEFAULTS.shoulderCamFrames == false, "off to start with")
+			r:Verdict(ns.DEFAULTS.shoulderCamFrames == true, "on to start with")
 			ns.OpenOptionsAt("Shoulder Cam", nil, "shoulderCamFollowPRD")
 			r:Sleep(1)
 			local page = ns.shoulderCamPage

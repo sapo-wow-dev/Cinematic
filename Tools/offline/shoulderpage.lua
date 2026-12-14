@@ -113,10 +113,11 @@ if preview then
 	Check(x3 > x2, ("Horizontal offset 40%%: further out than 20%% (%.1f against %.1f)"):format(x3, x2))
 end
 
--- The Follow HUD tab (2026-12-13): off to start with; its right-click turns it on, another
+-- The Follow HUD tab (2026-12-13): on to start with; turned off, its right-click turns it on, another
 -- off (followhud.lua: nothing else changes).
 local tab, turnRow = page.followTab, page.turnRow
-Check(ns.DEFAULTS.shoulderCamFrames == false and ns.db.shoulderCamFrames == false, "Frames follow you off to start with")
+Check(ns.DEFAULTS.shoulderCamFrames == true and ns.db.shoulderCamFrames == true, "Frames follow you on to start with")
+ns.db.shoulderCamFrames = false
 Check(tab ~= nil and tab.flipKey == "shoulderCamFrames" and Find(page.hosts[follow], "shoulderCamFrames").hiddenSwitch == true,
 	"the tab is its switch, no box shown on it")
 Check(turnRow ~= nil and Find(page.hosts[follow], "shoulderCamTargetFollow") == nil, "the turn's row is on the Turning tab only")

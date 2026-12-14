@@ -604,7 +604,7 @@ local DEFAULTS = {
 	shoulderCamTimeAFK = 10, shoulderCamTimeTele = 5, shoulderCamTimeFlight = 5,
 	shoulderCamTimeDeath = 5, shoulderCamTimeYours = 5,
 	shoulderCamTimeWalk = 5, shoulderCamTimeRun = 5, shoulderCamTimeQuest = 2, shoulderCamTimeChat = 2,
-	shoulderCamFrames = false, -- ...the Follow HUD: the frames picked below slide over with you (on till 2026-12-13)
+	shoulderCamFrames = true, -- ...the Follow HUD: the frames picked below slide over with you (off in v2.1.56 only)
 	shoulderCamFollowCast = true,       -- ...the cast bar
 	shoulderCamFollowPRD = true,        -- ...the Personal Resource Display (ours too)
 	shoulderCamFollowEssential = true,  -- ...the Cooldown Manager's essential row

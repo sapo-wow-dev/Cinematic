@@ -637,7 +637,7 @@ end
 -- (The layout with the Shoulder Cam: as without it, 2026-12-13.)
 local function OnlyTheCamera(db)
 	return CinemaPortrait(db) and db.prHealthPlayer == 1 and db.prPowerPlayer == 1
-		and db.prdOn ~= true and db.shoulderCamFrames == false
+		and db.prdOn ~= true and db.shoulderCamFrames == true -- (as it starts: the window never touches it)
 end
 -- The Cinematic layout's frames, Cinema's UI Auto Fade choice (the user 2026-12-09:
 -- "make cinematic layout have a lot of these cinema profile settings, like buffs"):
@@ -694,8 +694,8 @@ local function NoDisplay(ns, name)
 	local c = type(db.combatShow) == "table" and db.combatShow or {}
 	local e = type(db.enemyShow) == "table" and db.enemyShow or {}
 	Check(name .. ": your own display's rows left up (both, if it's on)", c.prd ~= false and e.prd ~= false, Shown(db))
-	-- (Frames follow you only by the Follow HUD tab: the user 2026-12-13.)
-	Check(name .. ": Frames follow you off", db.shoulderCamFrames == false, tostring(db.shoulderCamFrames))
+	-- (Frames follow you on to start with, and only the Follow HUD tab's to change: the user 2026-12-13.)
+	Check(name .. ": Frames follow you as it starts, on", db.shoulderCamFrames == true, tostring(db.shoulderCamFrames))
 end
 
 -- layout (retail: no Cinematic layout row, Retail Inspired is Forever's; the
@@ -1264,7 +1264,8 @@ if CLIENT ~= "retail" then
 		local enemy = ns.IsEnemyShowOn("player") == (not layout)
 		Check(name .. ": your portrait up in fights, kept up; the Shoulder Cam " .. tostring(shoulder), fights and kept, Now())
 		Check(name .. ": with an enemy targeted as Cinema's" .. (layout and "" or " not"), enemy, Now())
-		Check(name .. ": Frames follow you off", db.shoulderCamFrames == false, Now())
+		-- (On to start with; the gamepad UI's copy has it off.)
+		Check(name .. ": Frames follow you " .. (onPad and "off" or "on"), db.shoulderCamFrames == not onPad, Now())
 		if onPad and layout then
 			Check(name .. ": no personal resource display in fights (no layout of ours here)",
 				ns.IsCombatShowOn("prd") == false and ns.IsEnemyShowOn("prd") == false, Now())
@@ -1293,9 +1294,9 @@ if CLIENT ~= "retail" then
 	Mode(true)
 	Switches(true, true)
 	Expect("padvalues: both switched on in the gamepad UI, gamepad", true, true, true)
-	Check("padvalues: ... the mouse's portrait up in its copy too, no Frames follow you", type(db.padStash) == "table"
+	Check("padvalues: ... the mouse's portrait up in its copy too, Frames follow you still on there", type(db.padStash) == "table"
 		and type(db.padStash.mouse) == "table" and db.padStash.mouse.rows.combatShow.player == true
-		and db.padStash.mouse.keys.prHealthPlayer == 1 and db.padStash.mouse.keys.shoulderCamFrames == false)
+		and db.padStash.mouse.keys.prHealthPlayer == 1 and db.padStash.mouse.keys.shoulderCamFrames == true)
 	Mode(false)
 	Expect("padvalues: ... then with a mouse", true, true, false)
 	-- (Your own change in the gamepad UI stays the gamepad's.)
