@@ -3803,6 +3803,29 @@ local function PlateAlpha(unit, plate, besidesHeal)
 	-- target's hold: the mouse on it asks for it.
 	return math.max(alpha, duels.Level(plate), ns.plates.HoverBodyLevel(plate))
 end
+-- Another addon switched one of the friendly players' plate settings off again
+-- (Core.lua's WriteBackCine, about to write ours back). On for Duel Vision
+-- alone, the most'th time in a session is the last: it stops asking for them
+-- till the next /reload, and finds duels only by plates something else has on.
+-- The write-back's own limit is for a quick fight (5 in 10 s): an addon
+-- switching it off every 15 s had every friendly player's plate made again
+-- each time, without end (B58, the bench 2026-12-14; fix card
+-- Tools/audits/2026-12-14-duel-plates-yield.md). True: let go, nothing to write.
+-- Cost: only as another addon changes a held plate setting: a few compares.
+function ns.DuelPlatesRefused(cvar, most)
+	local alone = cvar == "nameplateShowFriendlyPlayers" and duels.alonePlayers
+		or cvar == "nameplateShowOnlyNameForFriendlyPlayerUnits" and duels.aloneBody
+	if not alone then return false end
+	if duels.yielded then return true end -- (the pass that lets go still to come)
+	duels.refused = (duels.refused or 0) + 1
+	if duels.refused <= most then return false end
+	duels.yielded = true
+	ns.plates.seen.at = nil -- (the next pass runs in full, and lets go)
+	ns.Log("cvar", ("%s: another addon keeps switching it, Duel Vision leaves friendly players' nameplates alone till a /reload"):format(cvar))
+	return true
+end
+-- Why duels aren't watched now, nil while they are (for /cine debug cinereturn).
+function ns.DuelsNotWatchedWhy() return duels.NotWatchingWhy() end
 -- (For Dev/DuelTargetTest.lua: a plate's duel level, and Your Target's hold
 -- on it: held, and how far down.)
 function ns.DuelTargetState(plate)
@@ -6420,7 +6443,9 @@ function ns.UpdatePlates(cinematic, elapsed)
 	-- (Whether the watch needs friendly players' plates and bars, CineMode's
 	-- every-plate hold having neither since 2026-11-17: asked for below. As it
 	-- was through a fight, or they'd go and come back with each one.)
-	if notWatching ~= "in combat" then duels.needsPlates = notWatching == nil and ns.db.handlePlates or false end
+	if notWatching ~= "in combat" then
+		duels.needsPlates = notWatching == nil and ns.db.handlePlates and not duels.yielded or false
+	end
 	UpdateLockedPlates()
 	if platesForced then
 		ns.ShowPlatesNow()
@@ -6443,6 +6468,7 @@ function ns.UpdatePlates(cinematic, elapsed)
 		-- friendly player's plate on till CineMode ended. The markers hidden over
 		-- friends still only keep what's on: every friendly plate in a city is
 		-- the costliest thing here. Fix card 2026-12-12-duel-plates-hold.md.)
+		duels.aloneBody = duels.needsPlates and not body
 		if duels.needsPlates or (marks and ns.plates.FRIEND_BODY_CVARS.active) then body = true end
 		ns.ApplyCVarSet(ns.plates.FRIEND_BODY_CVARS, body)
 		local minionsWere = ns.plates.FRIEND_MINION_CVARS.active
@@ -6451,6 +6477,7 @@ function ns.UpdatePlates(cinematic, elapsed)
 			combatCap.FriendlyMinions = 0
 		end
 		-- (Friendly players' plates: for a duel too, as above.)
+		duels.alonePlayers = duels.needsPlates and not players
 		if duels.needsPlates or (marks and ns.plates.FRIEND_PLAYER_CVARS.active) then players = true end
 		local playersWere = ns.plates.FRIEND_PLAYER_CVARS.active
 		ns.ApplyCVarSet(ns.plates.FRIEND_PLAYER_CVARS, players)

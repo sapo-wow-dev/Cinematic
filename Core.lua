@@ -4380,6 +4380,8 @@ local function WriteBackCine(key, held)
 		return
 	end
 	if held.byAddon then
+		-- (On for Duel Vision alone: it lets go at so many, however slowly they come.)
+		if ns.DuelPlatesRefused and ns.DuelPlatesRefused(held.name, LOOP_MAX) then return end
 		local now = GetTime()
 		if not held.backAt or now - held.backAt >= LOOP_TIME then held.backAt, held.backs = now, 0 end
 		if held.backs >= LOOP_MAX then
