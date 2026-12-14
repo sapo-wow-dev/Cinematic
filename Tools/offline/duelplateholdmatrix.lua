@@ -45,6 +45,8 @@ local function Case(c)
 	ns.placeWatch.fresh = false
 	ns.db.duelPlates = c.duel == "on"
 	ns.db.handlePlates = c.page == "on"
+	-- (Its rows by their ticks alone, not by the game's own options: Respect Blizzard setting off.)
+	ns.db.followEnemyPlates, ns.db.followFriendlyPlates, ns.db.followGameNames = false, false, false
 	ns.db.emoteVision = c.need == "emoteoff"
 	ns.BumpSettings()
 	Play(bench, 15)

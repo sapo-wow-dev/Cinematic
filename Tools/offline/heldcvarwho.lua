@@ -381,6 +381,44 @@ Check("one key press: two writes of ours", gameWrites == 2 and writes == 4 and c
 	("%d, then %d"):format(gameWrites, writes))
 Check("one key press: nothing waiting after", #timers == 0, #timers)
 
+-- All nameplates changing only a setting nobody holds: the key known from the
+-- event's own stack (Plates/FollowGame.lua), and an addon's write not taken for it.
+if ns.PlateKeyWriting then
+	local told = {}
+	local real = ns.follow.KeyPressed
+	ns.follow.KeyPressed = function(key, cvar, now, held) told[#told + 1] = ("%s %s %s %s"):format(key, cvar, now, tostring(held)) end
+	local unheld = "nameplateShowFriends"
+	local was, cine = { ns.db.followEnemyPlates, ns.db.followFriendlyPlates }, ns.lastCinematic
+	ns.db.followEnemyPlates, ns.db.followFriendlyPlates, ns.lastCinematic = true, true, true
+	for _, how in ipairs({ "brackets", "plain", "string" }) do
+		spelling = how
+		cvars[unheld] = "0"
+		Chunk("ALLNAMEPLATES", "local a = ... a('1') return 1", 14)(Chunk(SETTING, "SetCVar('" .. unheld .. "', ...) return 1", 286))
+		cvars[unheld] = "0"
+		Chunk("@Interface/AddOns/SomePlates/Plates.lua", "SetCVar('" .. unheld .. "', ...) return 1", 12)("1")
+	end
+	spelling = "brackets"
+	local want = "ALLNAMEPLATES nameplateShowFriends 1 false"
+	Check("all nameplates changing an unheld setting alone: known, an addon's isn't",
+		#told == 3 and told[1] == want and told[2] == want and told[3] == want, table.concat(told, "; "))
+	ns.follow.KeyPressed = real
+	-- A fight that keeps ours from going back: yours goes the way the key said.
+	local stops, page = ns.CVarFightStops, ns.db.handlePlates
+	ns.db.handlePlates = true
+	for _, inFight in ipairs({ false, true }) do
+		ns.CVarFightStops = function() return inFight end
+		Hold()
+		ns.db.savedCVars[CVAR] = "0"
+		ns.follow.KeyPressed("NAMEPLATES", CVAR, "0", true)
+		NextFrame()
+		Check(inFight and "a fight that keeps ours out: yours off, as the key says" or "your own off, the key pressed: yours on",
+			ns.db.savedCVars[CVAR] == (inFight and "0" or "1"), ns.db.savedCVars[CVAR])
+	end
+	ns.CVarFightStops, ns.db.handlePlates, ns.lastCinematic = stops, page, cine
+	Hold()
+	ns.db.followEnemyPlates, ns.db.followFriendlyPlates = was[1], was[2]
+end
+
 -- What it costs when nothing matches: Lua steps and call stacks for 500
 -- writes of settings nobody holds, and of a held one at the value it has.
 local function Steps(fn)

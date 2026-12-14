@@ -13,13 +13,44 @@
 --              still shows, and no plate shows a bar; shot
 --   5 over     the fight over, CineMode off: the game's enemy plates setting
 --              is off again, names no longer on their own; shot
+--   6 follow   the Nameplates page on, Respect Blizzard setting ticked on its
+--              tabs (Plates/FollowGame.lua): your enemy plates off, no bar
+--              shows, target or not; the game's three nameplate keys, pressed
+--              by the test (their own code), turn your own over and say so,
+--              the target's bar with them; in a fight (you attack again) the
+--              name the game writes shows with no bar, and the keys work there
+--              too; CineMode off, your own as the keys left them; shots
 -- Everything changed is put back at the end. Into CinematicDB.namesAloneTestLog.
 -- Dev copy only.
 local _, ns = ...
 
 -- Your own game settings the bars go by, set for the run (yours back after).
 local ENEMIES = "nameplateShowEnemies"
-local OWN = { ENEMIES, "nameplateShowAll" }
+local FRIENDS = "nameplateShowFriendlyPlayers"
+local OWN = { ENEMIES, "nameplateShowAll", FRIENDS }
+
+-- The game's nameplate keys: their own lines (Forever's Bindings_Camelot.xml),
+-- named as the game names them, so the stack reads as a press's. (Not
+-- RunBinding: forbidden to addons, rule forever.keys.runbinding-forbidden.)
+local KEY_SETTINGS = { NAMEPLATES = { "ENEMY", ENEMIES }, FRIENDNAMEPLATES = { "FRIENDLY", FRIENDS },
+	ALLNAMEPLATES = { "ALL", ENEMIES, FRIENDS } }
+local KEY_CODE = {}
+for key, each in pairs(KEY_SETTINGS) do
+	KEY_CODE[key] = loadstring(("local side, a, b = %q, %q, %q "
+		.. "local on = not Settings.GetValue(a) or not Settings.GetValue(b) "
+		.. "Settings.SetValue(a, on) if b ~= a then Settings.SetValue(b, on) end "
+		.. "UIErrorsFrame:AddMessage(_G['NAMEPLATES_MESSAGE_' .. side .. (on and '_ON' or '_OFF')], 1, 1, 0) return 1"):format(
+		each[1], each[2], each[3] or each[2]), key)
+end
+local said = {}
+local function WatchWords()
+	said.last, said.count = nil, 0
+	if said.hooked then return end
+	said.hooked = true
+	hooksecurefunc(UIErrorsFrame, "AddMessage", function(_, text)
+		if not (issecretvalue and issecretvalue(text)) then said.last, said.count = text, (said.count or 0) + 1 end
+	end)
+end
 
 local function Known(value)
 	return not (issecretvalue and issecretvalue(value))
@@ -117,6 +148,7 @@ local function OwnPlates(r, value)
 	r:Set("namesAlone", true) -- (step 1 failing, or run alone: names let go)
 	SetOwn(ENEMIES, value)
 	SetOwn("nameplateShowAll", "1")
+	SetOwn(FRIENDS, "0")
 	r:Sleep(0.5)
 	r:Log(("your own enemy plates set %s: reads %s"):format(value, tostring(Value(ENEMIES))))
 	return Cine(r, true)
@@ -177,9 +209,11 @@ ns.TestKit.Define({
 	about = "the Nameplates page off, Names on: your target's name shows in CineMode, no bars you have off",
 	needs = "Open world, out of a fight, two or more mobs you can attack in view",
 	settings = { "handlePlates", "handleNames", "nameAlwaysYourTarget", "nameAlwaysAllNames", "frameRules",
-		"stayInCombat", "namesAlone" },
-	cvars = { ENEMIES, "nameplateShowAll", "UnitNameHostleNPC", "UnitNameFocused" },
-	files = { "Effects.lua", "Migrations.lua", "Options.lua" },
+		"stayInCombat", "namesAlone",
+		"followEnemyPlates", "followFriendlyPlates", "followGameNames", "plateAlwaysYourTarget",
+		"plateCombatEnemyNPCs", "nameCombatHostileNPCs" },
+	cvars = { ENEMIES, FRIENDS, "nameplateShowAll", "UnitNameHostleNPC", "UnitNameFocused" },
+	files = { "Plates/FollowGame.lua", "Effects.lua", "Migrations.lua", "Options.lua" },
 	cineMode = true, -- (it turns CineMode on and off itself)
 	gamepad = false,
 	setup = function(r)
@@ -193,6 +227,9 @@ ns.TestKit.Define({
 		r:Set("nameAlwaysAllNames", true)
 		r:Set("nameAlwaysYourTarget", true)
 		r:Set("stayInCombat", true)
+		r:Set("followEnemyPlates", false) -- (steps 1 to 5: the rows by their own ticks)
+		r:Set("followFriendlyPlates", false)
+		r:Set("followGameNames", false)
 		r:Set("frameRules", {}) -- (your own rules out of the way for the run)
 	end,
 	putBack = function(extra)
@@ -310,6 +347,86 @@ ns.TestKit.Define({
 				("the game's enemy plates off again, nothing held (%s)"):format(tostring(Value(ENEMIES))))
 			r:Verdict(not ns.plates.alone, "names no longer on their own")
 			r:Shot("CineMode off: the game's own")
+		end },
+		{ key = "follow", title = "Nameplates on, Respect Blizzard setting ticked, the game's nameplate keys", run = function(r)
+			for _, key in ipairs({ "handlePlates", "handleNames", "followEnemyPlates", "followFriendlyPlates", "followGameNames",
+				"plateAlwaysYourTarget", "plateCombatEnemyNPCs", "nameCombatHostileNPCs" }) do r:Set(key, true) end
+			pcall(SetCVar, "UnitNameHostleNPC", "1")
+			ns.BumpSettings()
+			if not OwnPlates(r, "0") then return end
+			AskTarget(r)
+			local function Held(label)
+				r:Log(("  %s: own on %s, always %s, head name %s; target held %s"):format(label, tostring(ns.follow.plates.EnemyNPCs),
+					tostring(ns.follow.always), tostring(ns.follow.heads.EnemyNPCs), tostring(ns.follow.HoldsTarget("EnemyNPCs", true))))
+			end
+			local s = Read(r, "following, own off")
+			Held("own off")
+			r:Verdict(s.plate ~= nil and s.bar ~= nil and s.bar < 0.05 and s.otherBar < 0.05,
+				"your enemy plates off: no bar, your target's neither")
+			r:Shot("following, own plates off: no bars")
+			-- A key pressed: your own as it should be after (enemies, friendly
+			-- players), the right message last, and the target's bar with it.
+			local function Press(key, label, e, f)
+				WatchWords()
+				C_Timer.After(0, KEY_CODE[key]) -- (not from the step: rule shared.cvar.event-stack-coroutine)
+				r:Sleep(1.6)
+				local now = Read(r, label)
+				local on = key == "FRIENDNAMEPLATES" and f or key ~= "FRIENDNAMEPLATES" and e
+				local want = _G["NAMEPLATES_MESSAGE_" .. KEY_SETTINGS[key][1] .. (on == "1" and "_ON" or "_OFF")]
+				r:Log(("  %s: yours %s %s, set %s %s, fight %s, %d message(s), last: %s"):format(label, tostring(Own(ENEMIES)),
+					tostring(Own(FRIENDS)), tostring(Value(ENEMIES)), tostring(Value(FRIENDS)), tostring(InCombatLockdown()),
+					said.count or 0, tostring(said.last)))
+				r:Verdict(Own(ENEMIES) == e and Own(FRIENDS) == f, ("%s: your own now %s %s"):format(label, e, f))
+				r:Verdict(want ~= nil and said.last == want, label .. ": the message says " .. (on == "1" and "on" or "off"))
+				if not (Mob() and now.plate or e == "0" and Mob()) then return r:Skip(label .. ": the target's gone, its bar not read") end
+				r:Verdict(e == "1" and (now.bar or 0) > 0.8 or e == "0" and (now.bar or 0) < 0.05,
+					label .. ": your target's bar " .. (e == "1" and "shows" or "doesn't show"))
+			end
+			r:Prompt("Hands off: the test presses the nameplate keys", nil, nil, nil, true)
+			Press("NAMEPLATES", "enemy key", "1", "0")
+			r:Shot("enemy key pressed: the bar shows")
+			Press("NAMEPLATES", "enemy key again", "0", "0")
+			Press("FRIENDNAMEPLATES", "friendly key", "0", "1")
+			Press("FRIENDNAMEPLATES", "friendly key again", "0", "0")
+			Press("ALLNAMEPLATES", "all key", "1", "1")
+			Press("ALLNAMEPLATES", "all key again", "0", "0")
+			r:WaitFor("ATTACK your target. Keep it alive a few seconds.", { check = function() return InCombatLockdown() end })
+			r:Prompt("Fight on: reading its name", nil, nil, nil, true)
+			r:Sleep(2)
+			s = Read(r, "following, in the fight")
+			Held("in the fight")
+			if not (InCombatLockdown() and Mob()) then
+				r:Skip("the mob died first: nothing to read")
+			else
+				r:Verdict(s.bar ~= nil and s.bar < 0.05 and s.otherBar < 0.05, "in the fight: still no bar")
+				if OutOfSight() then r:Skip("the mob out of sight: its name hides there")
+				else r:Verdict(s.name ~= nil and s.name > 0.8, "in the fight: its name shows, as the game writes it") end
+				r:Shot("following, in the fight: the name alone")
+				r:Prompt("Hands off, stay in the fight: the test presses the nameplate keys", nil, nil, nil, true)
+				local stops = ns.CVarFightStops(ENEMIES) or ns.CVarFightStops(FRIENDS)
+				if stops then r:Skip("this client won't let plate settings back on in a fight: the keys there not checked") end
+				for _, each in ipairs(stops and {} or { { "NAMEPLATES", "in the fight, enemy key", "1", "0" },
+					{ "NAMEPLATES", "in the fight, enemy key again", "0", "0" },
+					{ "ALLNAMEPLATES", "in the fight, all key", "1", "1" },
+					{ "ALLNAMEPLATES", "in the fight, all key again", "0", "0" } }) do
+					if not InCombatLockdown() then
+						r:Skip(each[2] .. ": the fight ended first")
+						break
+					end
+					Press(each[1], each[2], each[3], each[4])
+				end
+			end
+			r:WaitFor("Finish the fight.", { check = function() return not InCombatLockdown() end })
+			r:Sleep(1.5)
+			if not OwnPlates(r, "0") then return end
+			AskTarget(r)
+			Press("NAMEPLATES", "after the fight, enemy key", "1", "0")
+			s = Read(r, "following, own on")
+			Held("own on")
+			r:Verdict(s.bar ~= nil and s.bar > 0.8, "your enemy plates on: your target's bar shows")
+			r:Shot("following, own plates on: the bar")
+			if not Cine(r, false) then return end
+			r:Verdict(Value(ENEMIES) == "1" and ns.db.savedCVars[ENEMIES] == nil, "CineMode off: your own setting as you had it")
 		end },
 	},
 })

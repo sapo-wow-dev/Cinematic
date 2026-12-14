@@ -69,6 +69,8 @@ local function Load()
 	ns.PlateSuffix = function() return place end
 	ns.GetPlaceType = function() return nil end
 	ns.db.handlePlates = true
+	-- (Its rows by their ticks alone, not by the game's own options: Respect Blizzard setting off.)
+	ns.db.followEnemyPlates, ns.db.followFriendlyPlates, ns.db.followGameNames = false, false, false
 	ns.lastCinematic = false
 end
 -- (The roster event's wake, as a settings bump: the settled pass goes by it.)
@@ -314,6 +316,80 @@ Matrix.Run({
 		local inCine, out = (cineE or yoursE) .. cineF, yoursE .. yoursF
 		return ("was %s, hit %s, then %s, next %s, last %s"):format(was, e .. f, e .. f,
 			c.cine == "on" and out or inCine, c.cine == "on" and inCine or out)
+	end,
+})
+
+-- The same keys with Respect Blizzard setting ticked (Plates/FollowGame.lua;
+-- fix card Tools/audits/2026-12-13-follow-game-settings.md): in CineMode a key
+-- turns the player's own over for each ticked side, All nameplates both at
+-- once, and says which way it went; an unticked side's stays. own: enemies,
+-- friendly players. The message: the game's, or ours in its place.
+local said
+UIErrorsFrame = { AddMessage = function(_, text) said = text end, Clear = function() said = nil end }
+for _, side in ipairs({ "ENEMY", "FRIENDLY", "ALL" }) do
+	for _, way in ipairs({ "ON", "OFF", "ON_AUTO" }) do
+		_G["NAMEPLATES_MESSAGE_" .. side .. "_" .. way] = side .. " " .. way
+	end
+end
+local SIDE = { ALLNAMEPLATES = "ALL", NAMEPLATES = "ENEMY", FRIENDNAMEPLATES = "FRIENDLY" }
+Matrix.Run({
+	name = "plates-keys-respect",
+	fixed = { client = client },
+	dims = {
+		{ "key", { "ALLNAMEPLATES", "NAMEPLATES", "FRIENDNAMEPLATES" } },
+		{ "presses", { 1, 2, 3 } },
+		{ "own", { "00", "01", "10", "11" } },
+		{ "boxes", { "both", "enemy", "friendly", "none" } },
+		{ "always", { "on", "off" } },
+		{ "place", { "world", "dungeon" } },
+		{ "fight", { "no", "in" } },
+	},
+	cell = function(c)
+		Reset(c.own:sub(2), c.own:sub(1, 1))
+		SetCVar("nameplateShowAll", c.always == "on" and "1" or "0")
+		ns.db.followEnemyPlates = c.boxes == "both" or c.boxes == "enemy"
+		ns.db.followFriendlyPlates = c.boxes == "both" or c.boxes == "friendly"
+		c.group = false
+		Rows(c)
+		Cine(true)
+		if c.fight == "in" then Fight(true) Pass(1) end
+		local lines = {}
+		for i = 1, c.presses do
+			if i > 1 then Frame(0.03) end
+			As({ Key(c.key), true }, function()
+				KEYS[c.key]()
+				local side, value = SIDE[c.key], cvars[c.key == "FRIENDNAMEPLATES" and F or E]
+				UIErrorsFrame:AddMessage(side .. (value == "0" and " OFF" or c.always == "on" and " ON" or " ON_AUTO"))
+			end)
+			Frame(0.03)
+			lines[i] = said
+		end
+		if c.fight == "in" then Fight(false) end
+		Pass(2)
+		local function Yours(cvar) return ns.db.savedCVars[cvar] or cvars[cvar] end
+		local inCine = Yours(E) .. Yours(F)
+		Cine(false)
+		local out = Read()
+		SetCVar("nameplateShowAll", "1")
+		ns.db.followEnemyPlates, ns.db.followFriendlyPlates = false, false
+		return ("yours %s, out %s, said %s"):format(inCine, c.boxes == "both" and out or "", table.concat(lines, ", "))
+	end,
+	expect = function(c)
+		local e, f = c.own:sub(1, 1) == "1", c.own:sub(2) == "1"
+		local E1, F1 = c.boxes == "both" or c.boxes == "enemy", c.boxes == "both" or c.boxes == "friendly"
+		E1, F1 = E1 and c.key ~= "FRIENDNAMEPLATES", F1 and c.key ~= "NAMEPLATES"
+		local lines = {}
+		for i = 1, c.presses do
+			local on = false -- (no box: CineMode holds them on, the game's says off)
+			if E1 or F1 then
+				on = not ((e or not E1) and (f or not F1))
+				if E1 then e = on end
+				if F1 then f = on end
+			end
+			lines[i] = SIDE[c.key] .. (not on and " OFF" or c.always == "on" and " ON" or " ON_AUTO")
+		end
+		local yours = (e and "1" or "0") .. (f and "1" or "0")
+		return ("yours %s, out %s, said %s"):format(yours, c.boxes == "both" and yours or "", table.concat(lines, ", "))
 	end,
 })
 

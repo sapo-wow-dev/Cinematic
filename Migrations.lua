@@ -7866,6 +7866,26 @@ STEPS[#STEPS + 1] = function()
 	ns.db.namesAloneKeepV1 = true
 end
 
+-- Respect Blizzard setting (Plates/FollowGame.lua), on to start since
+-- 2026-12-13: off for anyone from before, on every profile they have and any
+-- built-in they pick later, till they tick it. Not a value written into each
+-- store: a built-in never used has nothing saved to write it in. So a new
+-- account is marked (followGameNew), and one without it has its defaults off, each login,
+-- before any profile's base is made (Core.lua). A reset makes a new install.
+-- Cost: one compare a login.
+function ns.FollowGameForOld(db)
+	if ns.newInstall then db.followGameNew = true end
+	if not db.followGameNew then
+		ns.DEFAULTS.followEnemyPlates, ns.DEFAULTS.followFriendlyPlates, ns.DEFAULTS.followGameNames = false, false, false
+		ns.ForgetProfileBases() -- (one made already has them on)
+	end
+end
+-- A shared code from before: its rows were made with nothing held back.
+function ns.FollowGameOffForImport(settings)
+	if type(settings) ~= "table" then return end
+	settings.followEnemyPlates, settings.followFriendlyPlates, settings.followGameNames = false, false, false
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

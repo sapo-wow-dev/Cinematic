@@ -14,6 +14,8 @@ local now, lingering = 100, false
 local ns = dofile("Tools/offline/load.lua")(client, "Cinematic.toc", function()
 	GetTime = function() return now end
 end)
+-- (Its rows by their ticks alone, not by the game's own options: Respect Blizzard setting off.)
+ns.db.followEnemyPlates, ns.db.followFriendlyPlates, ns.db.followGameNames = false, false, false
 -- luacheck: pop
 ns.FightLingering = function() return lingering end
 

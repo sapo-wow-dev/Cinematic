@@ -785,6 +785,9 @@ local function PlateKey(r)
 	end
 	CinematicDB.cvarTraceUndo = undo
 	r:Set("stayInCombat", true) -- (the press in a fight: CineMode stays on in it)
+	-- (With these ticked a key turns yours over instead: /cine debug namesalone, step follow.)
+	r:Set("followEnemyPlates", false)
+	r:Set("followFriendlyPlates", false)
 	-- (The player was in a group: the Group members rows, on by default, hold
 	-- friendly players' plates, in CineMode (names) and out of it (nameplates).
 	-- Alone, the Friends rows do, by the same hold.)

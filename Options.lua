@@ -13368,6 +13368,7 @@ function PageMakers.CreatePlatesPanel()
 			ns.LabelHover(content, rowLabel)
 			spec.band = top.band or r
 			local row = ns.GridRow(ns.GRID_KIT, content, GRID_LABEL, top.layout, spec)
+			row.heldLabel = spec.held and rowLabel or nil
 			row.debugName = label -- (for the dev copy's page timing)
 			row:SetPoint("TOPLEFT", top, "TOPLEFT", GRID_LABEL, y)
 			top.rows = top.rows or {}
@@ -13415,6 +13416,48 @@ function PageMakers.CreatePlatesPanel()
 		local foot = CreateFrame("Frame", nil, content)
 		foot:SetSize(1, 1)
 		local panel, ShowTab, folderTabs, folderHeight
+		-- Respect Blizzard setting (Plates/FollowGame.lua): the Names icon's over
+		-- its tabs, the tabs and the All names row this much lower; the Enemy and
+		-- Friendly tabs' over their rows (RespectBox). Beside those, what the
+		-- game's own options have: said again as they change (ns.follow.Changed).
+		local FOLLOW_HEIGHT = 30
+		ns.follow.page = content
+		local function FollowBox(key, tip)
+			return Check(content, key, L["Respect Blizzard setting"], tip, function(value)
+				ns.follow.SetBox(key, value)
+				Refresh()
+			end)
+		end
+		local followNames = FollowBox("followGameNames",
+			L["Names you have off in the game's options don't show. The rows below decide when the others do."])
+		followNames:SetPoint("TOPLEFT", handleCheck, "BOTTOMLEFT", 0, -6)
+		followNames:Hide()
+		-- each: { { kind, what the line calls it }, ... }. Gives what the rows hang under.
+		local STATE_WORDS = { on = { L["On"], "ff40e040" }, fights = { L["On, in fights only"], "ffffd100" },
+			off = { L["Off"], "ffff6040" } }
+		local function RespectBox(section, key, each)
+			local box = FollowBox(key,
+				L["Nameplates you have off in the game's options don't show. The rows below decide when the others do."])
+			box:SetPoint("TOPLEFT", section.frame, "BOTTOMLEFT", -2, -2)
+			local state = Label(content, "GameFontHighlightSmall", "")
+			state:SetPoint("LEFT", box.labelText, "RIGHT", 14, 0)
+			state.searchSkip = true
+			function state:Refresh()
+				if not ns.db then return end
+				local said = {}
+				for i, kind in ipairs(each) do
+					local words = STATE_WORDS[ns.follow.State(kind[1])]
+					said[i] = ("%s: |c%s%s|r"):format(kind[2], words[2], words[1])
+				end
+				self:SetText(table.concat(said, "    "))
+			end
+			controls[#controls + 1] = state
+			box.state = state
+			local under = CreateFrame("Frame", nil, content)
+			under:SetSize(1, 1)
+			under:SetPoint("TOPLEFT", section.frame, "BOTTOMLEFT", 0, -27)
+			return under
+		end
 		local namesAllBox -- (the Names icon's All names row, over its tabs: below)
 		local playersTop, npcTop, serviceTop, extrasTop -- (the Names icon's four grids)
 		-- (The Names icon's sections, 2026-11-16: Players, NPCs ("Names", its old
@@ -13464,10 +13507,11 @@ function PageMakers.CreatePlatesPanel()
 			end
 			-- (The Names icon's All names row over its tabs: the tabs under it.)
 			if namesAllBox then namesAllBox:SetShown(names and true or false) end
+			followNames:SetShown(names and true or false)
 			if folderTabs then
 				panelTop:ClearAllPoints()
 				panelTop:SetPoint("TOPLEFT", handleCheck, "BOTTOMLEFT", 2,
-					-14 - folderHeight - (names and namesAllBox and namesAllBox.height or 0))
+					-14 - folderHeight - (names and FOLLOW_HEIGHT + (namesAllBox and namesAllBox.height or 0) or 0))
 			end
 			LayoutSections()
 		end
@@ -13536,7 +13580,8 @@ function PageMakers.CreatePlatesPanel()
 			{ "Instances", L["Instances"], L["Show in dungeons, scenarios and raids."] },
 		}
 		BeginSection(friendlySection)
-		local columnTop = TableTop(friendlySection.frame, PLATE_LAYOUT)
+		local columnTop = TableTop(RespectBox(friendlySection, "followFriendlyPlates",
+			{ { "Friends", L["Friendly players"] }, { "FriendlyNPCs", L["Friendly NPCs"] } }), PLATE_LAYOUT)
 
 		-- Two grids: friendly units, then enemy and neutral ones (below Friendly
 		-- Plates in Dungeons and Raids). Rows for particular units (your pet first,
@@ -13778,6 +13823,7 @@ function PageMakers.CreatePlatesPanel()
 						if text and text:find("%S") then ns.EnablePlateRow(kind[1]) end
 					end } or nil,
 				liveRule = function() return TicksRule(alwaysKey, ticks) end,
+				held = function() return ns.follow.RowOff("plate", kind[1]) end,
 			})
 		end
 
@@ -13986,7 +14032,8 @@ function PageMakers.CreatePlatesPanel()
 		local enemySection = Section(L["Enemy nameplates"], "Enemy", L["Enemy"])
 		table.insert(sections, 1, table.remove(sections)) -- (its tab before Friendly's)
 		BeginSection(enemySection)
-		local enemyTop = TableTop(enemySection.frame, PLATE_LAYOUT)
+		local enemyTop = TableTop(RespectBox(enemySection, "followEnemyPlates",
+			{ { "EnemyNPCs", L["Enemy nameplates"] } }), PLATE_LAYOUT)
 		local enemyFoot = AddKindRows(enemyTop, ENEMY_KINDS)
 		EndSection(enemySection, enemyFoot)
 
@@ -14097,11 +14144,14 @@ function PageMakers.CreatePlatesPanel()
 				always = { isOn = function() return ns.GetDB()[alwaysKey] end,
 					set = function(value) Set(alwaysKey, value) end, tip = ALWAYS_TIP .. tip },
 				menus = { [ns.GRID_COMBAT] = combat, [ns.GRID_TARGET] = targets, [ns.GRID_LOCATION] = places },
-				rule = { key = RuleKey, label = function() return label end, changed = function() ns.SyncNameRow(group) end },
+				rule = { key = RuleKey, label = function() return label end, changed = function()
+					ns.SyncNameRow(group)
+				end },
 				help = { [ns.GRID_COMBAT] = L["Shown in fights: any of them, or only while you're PvP flagged."] },
 				-- Greyed out where this client has no such setting.
 				enabled = function() return ns.HasNameSettings(group) end,
 				liveRule = function() return TicksRule(alwaysKey, ticks) end,
+				held = function() return ns.follow.RowOff("name", key) end,
 			})
 		end
 		-- Each group's rows in its section (which: players, npcs, service, extras).
@@ -14251,7 +14301,7 @@ function PageMakers.CreatePlatesPanel()
 		-- box of their own, shown with the Names icon, the tabs under it.
 		local allNamesBox = CreateFrame("Frame", nil, content)
 		allNamesBox:SetSize(SECTION_WIDTH, 1)
-		allNamesBox:SetPoint("TOPLEFT", handleCheck, "BOTTOMLEFT", 2, -10)
+		allNamesBox:SetPoint("TOPLEFT", handleCheck, "BOTTOMLEFT", 2, -10 - FOLLOW_HEIGHT)
 		local allNamesBefore = Widgets()
 		local allNamesTop = TableTop(allNamesBox, NAME_LAYOUT)
 		allNamesTop:ClearAllPoints()

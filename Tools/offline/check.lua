@@ -499,9 +499,15 @@ if arg[1] and not update then
 			Problem(("nameplates: %d passes outside CineMode with nothing changed"):format(passes - settledPasses))
 		end
 		if not ns.plates.settled then print("note\tnameplates never settled here: the skip isn't checked") end
+		-- (The 0.5 s: the timer's, ns.perfOld.restEvent. By events since 2026-12-07,
+		-- it waits for one. Unseen till 2026-12-13, when a new player's plates,
+		-- following the game's off ones, settled here for the first time.)
+		local keptOld = ns.perfOld
+		ns.perfOld = { restEvent = true }
 		t = t + 0.6
 		ns.UpdatePlates(false, 0.03)
 		if ns.plates.settled and passes == settledPasses then Problem("nameplates: no pass after its 0.5 s") end
+		ns.perfOld = keptOld
 		settledPasses = passes
 		for _ = 1, 2 do
 			t = t + 0.03
