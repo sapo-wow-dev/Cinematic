@@ -1,6 +1,6 @@
 # Defaults that follow the player's own nameplate and name settings
 
-Status: built 2026-12-13 on branch feature/plates-follow-game, reworked the same day (below), offline tests pass, NOT run in game yet. The table that
+Status: built 2026-12-13 on branch feature/plates-follow-game, reworked the same day (below), offline tests pass, merged into main (dba49147), run in game once on Forever 2026-12-14 (step follow, 38 pass; retail not run). The table that
 counts is Plates/FollowGame.lua (checked by Tools/offline/followgametable.lua); the tables below are the plan's, kept as
 they were. Fix card: Tools/audits/2026-12-13-follow-game-settings.md. The plan: Asked by the user: "some users dont even use nameplates and then our addon just
 turns it on for them". Earlier ask of the same kind: Papyrus, 2026-12-11 ("if allied NPC plates are on, use those").
