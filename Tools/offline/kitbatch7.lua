@@ -270,6 +270,68 @@ Check("xprelog at the top level: every step skips, DONE", done and done:find("0 
 	done)
 GetMaxPlayerLevel, UnitLevel = maxLevel, level
 
+-- npctitle's one plate step (2026-12-14): a titled NPC's plate on the stand-in; the
+-- game leaves it hidden, or shows it again by itself (then a hidden frame is tried).
+-- Either way it ends given back: shown, on the parent it had.
+do
+	local plates, describe, create, unitWas = C_NamePlate, ns.DescribePlateTitle, CreateFrame, {}
+	for _, fn in ipairs({ "UnitGUID", "UnitPlayerControlled", "UnitReaction", "UnitName", "UnitIsUnit" }) do unitWas[fn] = _G[fn] end
+	UnitGUID = function() return "Creature-0-1" end
+	UnitPlayerControlled = function() return false end
+	UnitReaction = function() return 5 end
+	UnitName = function() return "Trainer Tom" end
+	UnitIsUnit = function() return false end
+	ns.DescribePlateTitle = function() return "title=<Trainer>" end
+	for _, case in ipairs({ "held", "shown again" }) do
+		local world = create("Frame")
+		local plate = create("Frame", nil, world)
+		plate.UnitFrame = create("Frame", nil, plate)
+		plate.namePlateUnitToken = "nameplate1"
+		local watchers = {}
+		CreateFrame = function(...)
+			local frame = create(...)
+			watchers[#watchers + 1] = frame
+			return frame
+		end
+		if case == "shown again" then rawset(plate, "Hide", function() end) end
+		C_NamePlate = setmetatable({ GetNamePlates = function() return { plate } end,
+			GetNamePlateForUnit = function() return plate end }, { __index = plates })
+		local tick = { every = 0.1, next = now, fn = function()
+			for _, frame in ipairs(watchers) do
+				local fn = frame:GetScript("OnUpdate")
+				if fn then fn(frame, 0.1) end
+			end
+		end }
+		tickers[#tickers + 1] = tick
+		if case == "shown again" then -- (the step's own frames are made once: the first case's)
+			watchers = ns.onePlateTestWatchers
+		else
+			ns.onePlateTestWatchers = watchers
+		end
+		-- (From the place step: you're there from the start, so it must not ask and wait, q2ea4.)
+		Run("npctitle place 11")
+		Advance(60)
+		tick.cancelled = true
+		local log = Log("npcTitle")
+		done = Has(log, "DONE: ")
+		Check("npctitle one plate, " .. case .. ": DONE, no fail, no skip", done and done:find(" 0 fail, 0 skip", 1, true) ~= nil,
+			Has(log, "Lua error") or Has(log, "verdict FAIL") or Has(log, "SKIP") or done or log[#log])
+		Check("npctitle one plate, " .. case .. ": already by a vendor, so not asked", Has(log, "already there: not asked") ~= nil
+			and Has(log, "already true as it asked") == nil, Has(log, "already"))
+		Check("npctitle one plate, " .. case .. ": the unit frame seen hidden", Has(log, "2 unit frame hidden: drawn in 0 of [1-9]") ~= nil,
+			Has(log, "2 unit frame hidden: drawn"))
+		Check("npctitle one plate, " .. case .. ": a hidden frame tried only when needed",
+			(Has(log, "4 on a hidden frame: SetParent") ~= nil) == (case == "shown again"), Has(log, "3 held") or Has(log, "4 on a"))
+		Check("npctitle one plate, " .. case .. ": given back, shown on its own parent", plate:IsShown() and plate.UnitFrame:IsShown()
+			and plate:GetParent() == world)
+		if Running() then Run("npctitle") Advance(1) end
+		CreateFrame = create
+	end
+	ns.onePlateTestWatchers = nil
+	C_NamePlate, ns.DescribePlateTitle = plates, describe
+	for fn, was in pairs(unitWas) do _G[fn] = was end
+end
+
 -- Slash.lua: its old branches still in front of the kit? (A NOTE till they go.)
 local intercepted = {}
 for _, t in ipairs(TESTS) do

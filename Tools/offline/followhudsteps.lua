@@ -186,6 +186,9 @@ ns.UnshrinkForLayout = nil
 CombatTextUtil = { StandardScroll = function(_, value) return value.startX, value.yPos + 1 end }
 CombatText = { activeFontStrings = {}, all = {} }
 function CombatText.GetRegions(self) return unpack(self.all) end
+-- (A frame has an alpha: Style/SelfTextStyle.lua hides the game's while ours draw, on by default since v2.1.57.)
+function CombatText.GetAlpha(self) return self.alpha or 1 end
+function CombatText.SetAlpha(self, alpha) self.alpha = alpha end
 function CombatText.AddMessage(self, _, scroll)
 	local text
 	for _, each in ipairs(self.all) do if each.free then text = each end end

@@ -1054,8 +1054,8 @@ SecondaryStatusTrackingBarContainer
 	does (hook) ResizeContainerBars
 	settings dmFrame handleInfoBars irBarArt irBig irBuffs irCast irChat irMicro irRaidFrame irSmall irStatus irStyle styleFont swFrame
 SecondsToTimeAbbrev
-	files Visions/SleepingBag.lua
-	settings cards
+	files Frames.lua Visions/SleepingBag.lua
+	settings buffPeekCollapse calmTime cards fadeOutTime
 SecureActionButtonTemplate
 	files Camera/Camera.lua Camera/ChatCam.lua Camera/MultiQuestFix.lua Camera/ShoulderCam.lua QoL/Druid.lua QoL/Hunter.lua QoL/MarkerWheel.lua QoL/MenuWheel.lua QoL/Reload.lua QoL/WheelsPage.lua Visions/CombatVision.lua Visions/EmoteVision.lua Visions/QuestItemButton.lua Visions/QuestTalk.lua
 SecureHandlerAttributeTemplate

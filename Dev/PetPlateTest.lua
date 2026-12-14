@@ -143,6 +143,13 @@ ns.TestKit.Define({
 --           never the pure blue. Shot plain and with a background behind the
 --           pets' names
 --   3 off   CineMode off, 3 s, the same reads (the game's own look), shot
+--   4 hidden  the UI hidden as by our Hide the UI key (user, 2026-12-14: pet
+--           names stay up). By a pet, NOT targeted (a target's name has a
+--           setting of its own). Hands off, a read and a shot per way: UI up,
+--           hidden, in-world UI off too (SetInWorldUIVisibility), pet plates
+--           off, then CineMode off with the pet name settings as yours, on
+--           and off. Which shots have the name says who draws it (a plate or
+--           the game over the head) and what hides it
 -- CineMode put back as it was. Into CinematicDB.petNameLog. Dev copy only.
 do
 	local NAME_CVARS = { "nameplateSimplifiedTypes", "nameplateSimplifiedScale", "nameplateGlobalScale",
@@ -265,6 +272,51 @@ do
 		return list
 	end
 
+	-- Step hidden's game settings, held by sets of ours (yours back as they let go).
+	local PET_NAMES = { "UnitNameFriendlyPetName", "UnitNameFriendlyMinionName", "UnitNameFriendlyGuardianName",
+		"UnitNameFriendlyTotemName", "UnitNameEnemyPetName", "UnitNameEnemyMinionName", "UnitNameEnemyGuardianName",
+		"UnitNameEnemyTotemName", "UnitNameNonCombatCreatureName" }
+	local PET_PLATES = { "nameplateShowFriendlyPlayerPets", "nameplateShowFriendlyPlayerMinions",
+		"nameplateShowFriendlyPlayerGuardians", "nameplateShowFriendlyPlayerTotems", "nameplateShowEnemyPets",
+		"nameplateShowEnemyMinions", "nameplateShowEnemyGuardians", "nameplateShowEnemyTotems" }
+	local function Held(label, names, value)
+		local values = {}
+		for _, name in ipairs(names) do values[name] = value end
+		return ns.CVarSet("Pet name test: " .. label, "/cine debug petname hidden: " .. label,
+			{ secure = true, values = values })
+	end
+	local NAMES_ON, NAMES_OFF = Held("pet names on", PET_NAMES, "1"), Held("pet names off", PET_NAMES, "0")
+	local PLATES_OFF = Held("pet plates off", PET_PLATES, "0")
+	local function InWorld(on)
+		if _G.SetInWorldUIVisibility then return pcall(_G.SetInWorldUIVisibility, on) end
+		return false, "not on this client"
+	end
+	-- Everything step hidden changed, put back (its end, a stop).
+	local function HiddenBack()
+		for _, set in ipairs({ NAMES_ON, NAMES_OFF, PLATES_OFF }) do ns.ApplyCVarSet(set, false) end
+		if not UIParent:IsShown() then
+			ns.BringBackUI() -- (the game's in-world part with it; in a fight, as it ends)
+		end
+	end
+	-- One way of hiding: who could be drawing a name now, then a shot.
+	local function ReadHidden(r, label)
+		r:Sleep(SETTLE)
+		ReadAll(r, label)
+		local shown, visible = 0, 0
+		for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+			if Call(plate, "IsShown") == true then shown = shown + 1 end
+			if Call(plate, "IsVisible") == true then visible = visible + 1 end
+		end
+		local values = {}
+		for _, list in ipairs({ PET_NAMES, PET_PLATES, { "UnitNameNPC", "UnitNameFocused", "nameplateShowAll" } }) do
+			for _, name in ipairs(list) do values[#values + 1] = name .. "=" .. tostring(CVar(name)) end
+		end
+		r:Log(("%s: UI shown %s, WorldFrame shown %s, CineMode %s, fight %s, plates shown %d visible %d | %s"):format(label,
+			Say(UIParent:IsShown()), Say(WorldFrame:IsShown()), tostring(CineOn()), tostring(InCombatLockdown()),
+			shown, visible, table.concat(values, " ")))
+		r:Shot(label)
+	end
+
 	ns.TestKit.Define({
 		name = "petname",
 		key = "petName",
@@ -273,9 +325,10 @@ do
 		needs = "A pet near you (another player's or your own); out of a fight",
 		cineMode = true, -- (steps 2-4 turn it on and off themselves)
 		cvars = NAME_CVARS,
-		files = { "Plates/PlateParts.lua", "Plates/PlateRowLook.lua" },
+		files = { "Plates/PlateParts.lua", "Plates/PlateRowLook.lua", "UI/HideUI.lua" },
 		setup = function(r) r:Keep("cineWas", CineOn()) end,
 		putBack = function(extra)
+			HiddenBack()
 			local was = extra.cineWas
 			if was == nil or was == "<nil>" then return "nothing of its own" end
 			SetCine(was)
@@ -331,6 +384,38 @@ do
 				r:Sleep(SETTLE)
 				ReadAll(r, "off")
 				r:Shot("CineMode off")
+			end },
+			{ key = "hidden", title = "the UI hidden", run = function(r)
+				r:WaitFor("Stand by the pet whose name stays up, in view and not targeted, out of a fight. "
+					.. "Then hands off for about a minute: the UI goes and comes back by itself.",
+					{ buttons = { "Ready" } })
+				if InCombatLockdown() then return r:Skip("in a fight: the UI can't be hidden") end
+				r:Prompt("Hiding the UI, hands off.", nil, nil, nil, true)
+				SetCine(true)
+				ReadHidden(r, "1 CineMode on, UI up")
+				ns.ToggleUI()
+				if not r:Verdict(not UIParent:IsShown(), "the UI hidden as by our key") then return end
+				ReadHidden(r, "2 CineMode on, UI hidden")
+				local ok, err = InWorld(false)
+				r:Log(("SetInWorldUIVisibility(false): ok %s %s"):format(tostring(ok), tostring(err)))
+				ReadHidden(r, "3 CineMode on, UI hidden, in-world UI off")
+				-- (Hidden afresh, so the next ones are without it.)
+				ns.BringBackUI()
+				r:Sleep(1)
+				ns.ApplyCVarSet(PLATES_OFF, true)
+				ns.ToggleUI()
+				ReadHidden(r, "4 CineMode on, UI hidden, pet plates off")
+				ns.ApplyCVarSet(PLATES_OFF, false)
+				SetCine(false)
+				ReadHidden(r, "5 CineMode off, UI hidden, as yours")
+				ns.ApplyCVarSet(NAMES_ON, true)
+				ReadHidden(r, "6 CineMode off, UI hidden, pet names on")
+				ns.ApplyCVarSet(NAMES_ON, false)
+				ns.ApplyCVarSet(NAMES_OFF, true)
+				ReadHidden(r, "7 CineMode off, UI hidden, pet names off")
+				HiddenBack()
+				r:Sleep(1)
+				r:Verdict(UIParent:IsShown() == true, "the UI back")
 			end },
 		},
 	})

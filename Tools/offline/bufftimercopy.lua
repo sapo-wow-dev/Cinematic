@@ -230,5 +230,6 @@ for _, name in ipairs(cellOrder) do
 	print(("CELL bufftimer | %s: %s"):format(name, cells[name] == 0 and "ok" or "wrong"))
 end
 print(("%s: %d checks, %d failed"):format(client, checks, fails))
+print(fails == 0 and "ALL PASS" or (fails .. " FAIL"))
 if fails > 0 then os.exit(1) end
 -- luacheck: pop

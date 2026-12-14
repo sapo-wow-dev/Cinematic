@@ -20,6 +20,8 @@
 --   8 page near  the same, near: Service NPCs' titles on Cinematic's plates
 --   9 service row the Nameplates page's Service NPCs row on, then off (2026-12-11)
 --  10 auctioneer in an auction house: an auctioneer by its name, in the three rows (2026-12-11)
+--  11 one plate in a place like step 1's: ONE NPC's plate hidden, the rest left up:
+--                does the game's own name and title come back over it? (2026-12-14)
 -- (Steps 7 and 8 with your own Names and Nameplates rows: their Service NPCs
 -- and Friendly NPCs ones and rules logged at the start. The pages' switches
 -- put back by the kit.)
@@ -393,20 +395,32 @@ local function Auctioneers(r, label)
 	return out
 end
 
+-- Asks for a place only when you aren't there already. (The kit takes a check
+-- that's true as it asks for a leftover and waits for it to go false first:
+-- q2ea4, 2026-12-14, stood by a vendor from the start and waited for good.)
+local function AskUnlessNear(r, text, near)
+	r:Sleep(2) -- (the plates the range just changed for come up)
+	if near() then
+		r:Log("already there: not asked")
+		return true
+	end
+	return r:WaitFor(text, { check = near })
+end
+
 local function RunAuctioneer(r)
 	if InCombatLockdown() then return r:Skip("in a fight: the game won't change plate settings then") end
 	r:Keep("cineWas", CineOn())
 	SetupLines(r)
 	ns.ApplyCVarSet(BASE, true)
 	ns.ApplyCVarSet(NEAR, true)
-	r:WaitFor("Stand INSIDE AN AUCTION HOUSE, 5 to 20 yards from an auctioneer, NO target."
-		.. " It goes on by itself once an auctioneer's plate is up.", { check = function()
+	AskUnlessNear(r, "Stand INSIDE AN AUCTION HOUSE, 5 to 20 yards from an auctioneer, NO target."
+		.. " It goes on by itself once an auctioneer's plate is up.", function()
 		for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
 			local unit = UnitOf(plate)
 			if FriendlyNPC(unit) and IsAuctioneer(unit) then return true end
 		end
 		return false
-	end })
+	end)
 	SetCine(r, false)
 	for _, key in ipairs({ "handlePlates", "handleNames", "tabOn:Nameplates:Friendly", "tabOn:Nameplates:NamesService",
 		"nameAlwaysServiceNPCs", "nameServiceVendor", "nameServiceRepair", "nameServiceFlight", "nameServiceBank",
@@ -461,6 +475,111 @@ local function RunAuctioneer(r)
 	ns.ApplyCVarSet(NEAR, false)
 end
 
+-- Step 11, one plate (2026-12-14, the user: could we take a plate away from
+-- just the units whose plate we don't show, so the game draws its own name,
+-- instead of drawing ours?). No call or setting does that for one unit (the
+-- game's API docs), and a plate faded out keeps the name away. Never tried:
+-- the plate's own frame hidden. CineMode off, every NPC plate up, one titled
+-- NPC picked: its plate left alone, its unit frame hidden (as PlateSleep
+-- does), the plate itself hidden, (only if the game shows it again by itself)
+-- the plate put on a hidden frame, given back, then every plate off to
+-- compare with. The game's name can't be read: the title under it shows only
+-- in the game's own, so the screenshots answer. Each state logs how many
+-- frames it held, and whether the unit and its plate can still be read (other
+-- features need them).
+local onePlate = {} -- what's hidden now: frame, plate, parent
+local function GiveBackPlate()
+	if onePlate.parent and onePlate.plate then pcall(onePlate.plate.SetParent, onePlate.plate, onePlate.parent) end
+	if onePlate.frame then pcall(onePlate.frame.Show, onePlate.frame) end
+	if onePlate.watch then onePlate.watch:SetScript("OnUpdate", nil) end
+	onePlate.frame, onePlate.plate, onePlate.parent = nil, nil, nil
+end
+local function RunOnePlate(r)
+	if InCombatLockdown() then return r:Skip("in a fight: the game won't change plate settings then") end
+	SetCine(r, false)
+	ns.ApplyCVarSet(BASE, true)
+	ns.ApplyCVarSet(NEAR, true)
+	r:Prompt("Hands off: one NPC's nameplate hidden, the others left up. Stand still, NO target.", "Recording.", 26, nil, true)
+	r:Sleep(SETTLE)
+	r:Log("settings settled: " .. CVarLine())
+	-- (The one picked: titled, close, its plate not dimmed, so in plain view.)
+	local plate, unit, best
+	for _, one in ipairs(C_NamePlate.GetNamePlates() or {}) do
+		local token = UnitOf(one)
+		if FriendlyNPC(token) and one.UnitFrame and not Ask(UnitIsUnit, token, "target") then
+			local ok, title = pcall(ns.DescribePlateTitle, one, token)
+			if ok and tostring(title):find("^title=<") then
+				local score = (tonumber(Alpha(one)) or 0) + (Ask(CheckInteractDistance, token, 4) and 1 or 0)
+				if not best or score > best then plate, unit, best = one, token, score end
+			end
+		end
+	end
+	if not plate then
+		ns.ApplyCVarSet(NEAR, false)
+		return r:Skip("no NPC plate with a title up near you")
+	end
+	local guid, name = Ask(UnitGUID, unit), tostring(Ask(UnitName, unit))
+	local okTitle, title = pcall(ns.DescribePlateTitle, plate, unit)
+	r:Log(("PICKED %s, %s, unit %s, plate protected %s, forbidden %s; look for this name in every screenshot"):format(name,
+		okTitle and tostring(title) or "title unreadable", tostring(unit), tostring(Ask(plate.IsProtected, plate)),
+		tostring(Ask(plate.IsForbidden, plate))))
+	onePlate.watch = onePlate.watch or CreateFrame("Frame")
+	-- One state: frames counted with the part still down, a shot, what can be read.
+	local function Watch(label, part)
+		local frames, up = 0, 0
+		onePlate.watch:SetScript("OnUpdate", function()
+			frames = frames + 1
+			if Ask(part.IsVisible, part) then up = up + 1 end
+		end)
+		r:Sleep(1)
+		r:Shot("one plate, " .. label)
+		onePlate.watch:SetScript("OnUpdate", nil)
+		local same = Ask(UnitGUID, unit) == guid
+		r:Log(("%s: drawn in %d of %d frames; unit still %s's %s, its plate still found %s, %d plates up in all"):format(label,
+			up, frames, name, tostring(same), tostring(Ask(C_NamePlate.GetNamePlateForUnit, unit) == plate),
+			#(C_NamePlate.GetNamePlates() or {})))
+		return up, frames, same
+	end
+	-- Hides a part; true when the game took the call.
+	local function Down(label, frame)
+		onePlate.frame = frame
+		local ok, err = pcall(frame.Hide, frame)
+		r:Log(("%s: Hide() ok %s %s"):format(label, tostring(ok), ok and "" or tostring(err)))
+		return ok
+	end
+	local up, frames, same = Watch("1 left alone", plate)
+	r:Verdict(same and up == frames and up > 0, ("%s's plate drawn to start with (%d of %d frames)"):format(name, up, frames))
+	if Down("2 unit frame hidden", plate.UnitFrame) then Watch("2 unit frame hidden", plate.UnitFrame) end
+	GiveBackPlate()
+	local held = false
+	if Down("3 plate hidden", plate) then
+		up, frames, same = Watch("3 plate hidden", plate)
+		held = same and up == 0 and frames > 0
+		r:Verdict(same, ("%s still in range with its plate hidden (needed for its screenshot to answer)"):format(name))
+	end
+	GiveBackPlate()
+	if held then
+		r:Log("3 held: the game left the plate hidden, so a hidden parent would show nothing new")
+	else
+		local hidden = onePlate.hidden or CreateFrame("Frame")
+		onePlate.hidden = hidden
+		hidden:Hide()
+		onePlate.plate, onePlate.parent = plate, Ask(plate.GetParent, plate)
+		local ok, err = pcall(plate.SetParent, plate, hidden)
+		r:Log(("4 on a hidden frame: SetParent() ok %s %s"):format(tostring(ok), ok and "" or tostring(err)))
+		if ok then Watch("4 on a hidden frame", plate) end
+		GiveBackPlate()
+	end
+	up, frames = Watch("5 given back", plate)
+	r:Verdict(up > 0, ("%s's plate back after (%d of %d frames)"):format(name, up, frames))
+	ns.ApplyCVarSet(NEAR, false)
+	ns.ApplyCVarSet(OFF, true)
+	r:Sleep(SETTLE)
+	r:Shot("one plate, 6 every plate off: the game's own names")
+	ns.ApplyCVarSet(OFF, false)
+	r:Log("RESULT: does " .. name .. "'s name with its title show over its head in shot 3 (or 4) as in shot 6? Read the shots")
+end
+
 ns.TestKit.Define({
 	name = "npctitle",
 	key = "npcTitle",
@@ -477,6 +596,7 @@ ns.TestKit.Define({
 		if ns.ServiceKindsChanged then ns.ServiceKindsChanged() end -- (step 9's kind ticks put back)
 	end,
 	putBack = function(extra)
+		GiveBackPlate()
 		if ns.ServiceKindsChanged then ns.ServiceKindsChanged() end
 		for i = #SETS, 1, -1 do ns.ApplyCVarSet(SETS[i], false) end
 		local was = extra and extra.cineWas
@@ -505,9 +625,9 @@ ns.TestKit.Define({
 				end
 				return false
 			end
-			local found = r:WaitFor("Stand OUTDOORS 10 to 15 yards from a TRAINER or VENDOR (a title under its name),"
+			local found = AskUnlessNear(r, "Stand OUTDOORS 10 to 15 yards from a TRAINER or VENDOR (a title under its name),"
 				.. " in plain view, NO target. The test goes on by itself once one's plate is up near you.",
-				{ check = TitledNear })
+				TitledNear)
 			r:Log(("a titled NPC's plate near: %s (%d plates up)"):format(tostring(found and true or TitledNear()),
 				#(C_NamePlate.GetNamePlates() or {})))
 			r:Sleep(2) -- (stand still: the rest of the plates come up)
@@ -533,5 +653,7 @@ ns.TestKit.Define({
 			seconds = 28, run = RunServiceRow },
 		{ key = "auctioneer", title = "an auctioneer's name with Bankers and auctioneers ticked",
 			proven = "q54bf 2026-12-11 5/5", run = RunAuctioneer },
+		{ key = "one plate", title = "one NPC's plate hidden: does the game's own name come back", handsOff = true,
+			seconds = 26, proven = "q6c6a 2026-12-14: it doesn't, the plate or its unit frame hidden", run = RunOnePlate },
 	},
 })
