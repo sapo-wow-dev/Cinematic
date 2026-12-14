@@ -478,3 +478,291 @@ ns.TestKit.Define({
 	},
 	lastInQueue = true,
 })
+
+-- /cine debug dlshow (dev copy only): a player on DaylightUI (2026-12-14):
+-- the cooldowns never up in fights, the minimap fading whatever was forced.
+--   solo/back  DaylightUI alone for the run, then your addons back
+--   1 map      CineMode on, the Minimap row: nothing ticked (hidden), Always,
+--              forced to show; then the same two with DaylightUI's own fade on
+--              for its info panel, which holds the map. What's on screen each time
+--   2 fight    its own cooldown layout on (its /dui cdm place icon), In combat
+--              ticked before the fight: its icons up in it. (Ticks are read as a
+--              fight starts and kept till it ends, Frames.lua's fightTicks: run
+--              q367c ticked mid-fight and failed on that. Unticked: hidden, proven there.)
+-- Into CinematicDB.dlShowTestLog.
+local function CopyOf(t)
+	local out = {}
+	for k, v in pairs(type(t) == "table" and t or {}) do out[k] = v end
+	return out
+end
+
+-- A frame's alpha on screen, or nil (no frame, hidden, or not readable).
+local function OnScreen(frame)
+	if type(frame) ~= "table" or not ns.Flag(frame:IsVisible()) then return nil end
+	local alpha = frame:GetEffectiveAlpha()
+	if type(alpha) ~= "number" or (issecretvalue and issecretvalue(alpha)) then return nil end
+	return alpha
+end
+
+local function Two(n) return n and ("%.2f"):format(n) or "none" end
+
+-- What we hold for a frame: our alpha, its own, and the row's group.
+local function Ours(frame)
+	for _, entry in ipairs(ns.managed) do
+		if entry.frame == frame then
+			return ("ours %s its own %s nested %s shrunk %s in %s"):format(Two(entry.alpha), Two(entry.baseAlpha),
+				tostring(entry.nested), tostring(entry.shrunk), tostring(entry.group))
+		end
+	end
+	return "not faded by us"
+end
+
+-- DaylightUI's fade for one area: where it is, and where it's going.
+local function ItsFade(key)
+	local ok, now, goal = pcall(function() return DUI().Fade.State(key) end)
+	return ok and ("its fade %s to %s"):format(Two(now), Two(goal)) or "its fade can't be read"
+end
+
+-- One of its fades set (its saved table; it reads it again within a second).
+local function SetItsFade(r, name, path, mode)
+	local db = Module(name) and Module(name).db
+	if not db then return false end
+	local key = "dl:set:" .. name .. ":" .. path
+	if not r.dlKept then r.dlKept = {} end
+	if not r.dlKept[key] then
+		r.dlKept[key] = true
+		r:Keep(key, Get(db, path))
+	end
+	local ok = Put(db, path, mode)
+	Refresh(name, path)
+	return ok
+end
+
+local CDM_ROWS = { "cooldowns", "cooldownsutility", "cooldownsbuffs", "cooldownsbars" }
+local CDM_VIEWERS = { "EssentialCooldownViewer", "UtilityCooldownViewer", "BuffIconCooldownViewer" }
+
+local function CdmPieces()
+	local out = {}
+	for g = 1, 2 do
+		local layout = rawget(_G, "DaylightUICdmLayout" .. g)
+		if layout and ns.Flag(layout:IsShown()) then
+			for _, child in ipairs({ layout:GetChildren() }) do
+				local name = child:GetName()
+				if name and name:find("^DaylightUICdmPiece") and ns.Flag(child:IsShown()) then out[#out + 1] = child end
+			end
+			return layout, out
+		end
+	end
+	return nil, out
+end
+
+local function CineOn(r)
+	if not ns.IsCineModeOn() then
+		r:Keep("cineTurnedOn", true)
+		_G.Cinematic_ToggleCineMode()
+	end
+	local till = GetTime() + 20
+	r:WaitFor("Waiting for CineMode", { handsOff = true,
+		check = function() return ns.lastCinematic or GetTime() >= till end })
+	if not ns.lastCinematic then r:Fail("CineMode not on: " .. tostring(ns.cineOffWhy)) end
+	return ns.lastCinematic
+end
+
+ns.TestKit.Define({
+	name = "dlshow",
+	key = "dlShowTest",
+	title = "DaylightUI cooldowns and minimap",
+	about = "its cooldown rows come up in fights, and the minimap stays up on Always",
+	needs = "Out of a city, a mob nearby you can fight for about 8 seconds",
+	gamepad = false,
+	cineMode = true,
+	settings = { "alwaysShowMinimap", "combatShow", "cineShow", "enemyShow", "friendlyShow", "worldShow", "frameRules",
+		"rowFollow", "frameForce", "stayInCombat", "exitByRow", "handleFrames", "handleMinimap", "minimapIndoors" },
+	context = function()
+		local parts = {}
+		for _, key in ipairs(CDM_ROWS) do
+			parts[#parts + 1] = ("%s: combat %s always %s rule %s"):format(key, tostring(ns.IsCombatShowOn(key)),
+				tostring(ns.IsCineShowOn(key)), tostring(ns.db.frameRules and ns.db.frameRules[key]))
+		end
+		return "as it stands here: " .. table.concat(parts, "; ")
+	end,
+	putBack = function(extra)
+		local said = {}
+		for key, old in pairs(extra) do
+			local name, path
+			if type(key) == "string" then name, path = key:match("^dl:set:([^:]+):(.+)$") end
+			local t = name and ModuleTable(name)
+			if t then
+				if old == "<nil>" then old = nil end
+				Put(t, path, old)
+				Refresh(name, path)
+				said[#said + 1] = name .. " " .. path
+			end
+		end
+		local dui = DUI()
+		if extra.dlPlaced and dui then
+			pcall(function()
+				-- (A layout of the player's own that was empty is emptied again,
+				-- never deleted; only one the command made goes.)
+				local use, all = dui.DB.Character().cdm.use, dui.DB.Root().cdmProfiles
+				local now, was = use[extra.dlPlaced], extra.dlLayoutWas
+				if was == "<nil>" then was = nil end
+				if was ~= nil and all[was] then
+					all[was].set.pieces, all[was].set.chains = {}, {}
+				elseif now ~= nil then
+					all[now] = nil
+				end
+				use[extra.dlPlaced] = was
+			end)
+			Refresh("ActionBars", "cdm")
+			said[#said + 1] = "its cooldown layout taken away"
+		end
+		if extra.cineTurnedOn and ns.IsCineModeOn() then
+			_G.Cinematic_ToggleCineMode()
+			said[#said + 1] = "CineMode off"
+		end
+		return #said > 0 and "put back: " .. table.concat(said, ", ") or nil
+	end,
+	steps = {
+		{ key = "solo", title = "DaylightUI loaded", run = function(r)
+			local IsLoaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+			if IsLoaded("DaylightUI_InfoPanel") and IsLoaded("DaylightUI_ActionBars") then
+				return r:Log("DaylightUI already loaded")
+			end
+			if type(CinematicDB.soloAddons) == "table" then
+				r:Log("an earlier solo was still on: turned off first")
+				ns.SoloAddons("off", true)
+			end
+			ns.SoloAddons("DaylightUI", true)
+			if type(CinematicDB.soloAddons) ~= "table" then return r:Fail("solo for DaylightUI didn't take") end
+			CinematicDB.dlShowSolo = true
+			r:WaitFor("Reload, for DaylightUI alone with Cinematic", { check = function() return false end,
+				buttons = { { kind = "reload" } } })
+		end },
+		{ key = "map", title = "the minimap: unticked, Always, forced, and with DaylightUI's own fade", seconds = 45,
+			proven = "dlshow run q367c (2026-12-14): Always and forced keep it up; DaylightUI's own fade on takes it down past both",
+			run = function(r)
+			if InCombatLockdown() then return r:Skip("in a fight: leave it first") end
+			local info, holder = Module("InfoPanel"), rawget(_G, "DaylightUIInfoPanel")
+			if not (info and holder) then return r:Fail("DaylightUI's info panel isn't up") end
+			r:Log(("DaylightUI: map in its panel %s, the panel's fade %s"):format(tostring(Get(info.db, "map.enabled")),
+				tostring(Get(info.db, "fade.mode"))))
+			r:Set("handleFrames", true)
+			r:Set("handleMinimap", true)
+			r:Set("minimapIndoors", false)
+			r:Set("exitByRow", false)
+			r:Set("stayInCombat", true)
+			r:Set("frameForce", {})
+			local rules = CopyOf(ns.db.frameRules)
+			rules.minimap = ""
+			r:Set("frameRules", rules)
+			for _, list in ipairs({ "cineShow", "worldShow", "combatShow", "enemyShow", "friendlyShow" }) do
+				local ticks = CopyOf(ns.db[list])
+				ticks.minimap = false
+				r:Set(list, ticks)
+			end
+			SetItsFade(r, "InfoPanel", "fade.mode", "never")
+			if not CineOn(r) then return end
+			local function Look(what, always, force, mode)
+				r:Set("alwaysShowMinimap", always)
+				ns.db.frameForce.minimap = force
+				ns.RefreshFrameForce()
+				SetItsFade(r, "InfoPanel", "fade.mode", mode)
+				ns.BumpSettings()
+				-- (Its own fade waits 4.5 s, then takes 0.6 s.)
+				r:Sleep(mode == "never" and 3 or 7)
+				local map, panel = OnScreen(Minimap), OnScreen(holder)
+				r:Log(("%s: map %s, panel %s | map %s | panel %s | %s"):format(what, Two(map), Two(panel), Ours(Minimap),
+					Ours(holder), ItsFade("InfoPanel.panel")))
+				r:Shot("minimap " .. what)
+				return map or 0, panel or 0
+			end
+			local map, panel = Look("unticked", false, nil, "never")
+			r:Verdict(map < 0.05 and panel < 0.05, "unticked: the minimap is hidden in CineMode")
+			map, panel = Look("Always", true, nil, "never")
+			r:Verdict(map > 0.9 and panel > 0.9, "Always: the minimap and its panel are up")
+			map, panel = Look("forced", false, "show", "never")
+			r:Verdict(map > 0.9 and panel > 0.9, "forced to show: the minimap and its panel are up")
+			-- (Findings, not verdicts: whose fade wins is the question.)
+			map = Look("Always, DaylightUI fading its panel", true, nil, "always")
+			r:Log("FINDING: Always with DaylightUI's own fade on: the map is " .. (map > 0.9 and "UP" or "GONE"))
+			map = Look("forced, DaylightUI fading its panel", false, "show", "always")
+			r:Log("FINDING: forced with DaylightUI's own fade on: the map is " .. (map > 0.9 and "UP" or "GONE"))
+			SetItsFade(r, "InfoPanel", "fade.mode", "never")
+			ns.db.frameForce.minimap = nil
+			ns.RefreshFrameForce()
+		end },
+		{ key = "fight", title = "its cooldowns in a fight, In combat ticked", run = function(r)
+			if InCombatLockdown() then return r:Skip("in a fight already: start out of one") end
+			local dui = DUI()
+			if not Module("ActionBars") then return r:Fail("DaylightUI's action bars aren't up") end
+			local layout, pieces = CdmPieces()
+			if not layout then
+				local ok, group = pcall(dui.DB.SpecGroup)
+				group = ok and group or 1
+				local had, was = pcall(function() return dui.DB.Character().cdm.use[group] end)
+				r:Keep("dlPlaced", group)
+				r:Keep("dlLayoutWas", had and was or nil)
+				r:Log("its /dui cdm place icon: " .. tostring((pcall(dui.RunCommand, "cdm place icon"))))
+				r:Sleep(3)
+				layout, pieces = CdmPieces()
+			end
+			r:Log(("its cooldown layout %s, %d icons up, game Cooldown Manager %s"):format(tostring(layout ~= nil), #pieces,
+				tostring(ns.CooldownViewersShown())))
+			if not (layout and pieces[1]) then return r:Fail("its cooldown layout didn't come up: nothing to look at") end
+			r:Set("handleFrames", true)
+			r:Set("exitByRow", false)
+			r:Set("stayInCombat", true)
+			r:Set("frameForce", {})
+			r:Set("rowFollow", {})
+			local rules = CopyOf(ns.db.frameRules)
+			for _, key in ipairs(CDM_ROWS) do rules[key] = "" end
+			r:Set("frameRules", rules)
+			for _, list in ipairs({ "cineShow", "worldShow", "enemyShow", "friendlyShow", "combatShow" }) do
+				local ticks = CopyOf(ns.db[list])
+				for _, key in ipairs(CDM_ROWS) do ticks[key] = list == "combatShow" end
+				r:Set(list, ticks)
+			end
+			SetItsFade(r, "ActionBars", "cdmFade.mode", "never")
+			if not CineOn(r) then return end
+			-- (The last fight over for our ticks too, its Calm Timer with it: kept
+			-- ticks go only then.)
+			ns.ForgetCombatShown()
+			r:WaitFor("Attack any mob and stay in the fight for about 8 seconds", { events = { "PLAYER_REGEN_DISABLED" } })
+			local function Fighting() return InCombatLockdown() or ns.Flag(UnitAffectingCombat("player")) end
+			r:Sleep(0.3)
+			r:Sleep(4)
+			if not Fighting() then return r:Fail("the fight ended before its cooldowns were looked at") end
+			local now, icons = CdmPieces()
+			local least
+			for _, icon in ipairs(icons) do
+				local alpha = OnScreen(icon)
+				if alpha and (not least or alpha < least) then least = alpha end
+			end
+			local viewers = {}
+			for _, name in ipairs(CDM_VIEWERS) do
+				viewers[#viewers + 1] = ("%s %s (%s)"):format(name, Two(OnScreen(_G[name])), _G[name] and Ours(_G[name]) or "none")
+			end
+			r:Log(("layout %s, %d icons, faintest %s | layout %s | %s | %s"):format(Two(OnScreen(now)), #icons,
+				Two(least), now and Ours(now) or "gone", ItsFade("ActionBars.cdm"), table.concat(viewers, "; ")))
+			local essential = OnScreen(_G.EssentialCooldownViewer)
+			r:Verdict((least or 0) > 0.9 and (essential or 0) > 0.9,
+				"In combat ticked before the fight: its cooldowns are up in it")
+			r:Shot("cooldowns in a fight, In combat ticked")
+			if InCombatLockdown() then r:WaitFor("End the fight. It goes on by itself.", {
+				events = { "PLAYER_REGEN_ENABLED" } }) end
+		end },
+		{ key = "back", title = "your addon list back", run = function(r)
+			if not CinematicDB.dlShowSolo then return r:Log("solo wasn't set by this test") end
+			CinematicDB.dlShowSolo = nil
+			ns.SoloAddons("off", true)
+			local queue = ns.TestQueue
+			if queue and queue.FoldReload and queue.FoldReload("get your addons back") then
+				return r:Log("your addons come back at the test queue's Reload at the end")
+			end
+			r:WaitFor("Reload, to get your addons back", { check = function() return false end,
+				buttons = { { kind = "reload" } } })
+		end },
+	},
+	lastInQueue = true,
+})
