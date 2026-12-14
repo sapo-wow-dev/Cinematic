@@ -16,6 +16,7 @@ Camera/ShoulderCam.lua | CameraReduceUnexpectedMovement | own the game's own val
 Camera/ShoulderCam.lua | SoftTargetEnemy | own SoftHold doesn't raise it there
 Camera/ShoulderCam.lua | SoftTargetEnemyArc | own SoftHold doesn't raise it there
 Options.lua | SoftTargetIconGameObject | read whether this client has it
+Plates/FollowGame.lua | SoftTargetNameplateEnemy | read whether the game gives a soft target a plate: the value that counts is the one on
 Plates/PlateParts.lua | SoftTargetIconFriend | read the questmob debug line
 Plates/PlateParts.lua | SoftTargetIconInteract | read whether the game's own icon shows: the value that counts is the one on
 Plates/PlateParts.lua | SoftTargetInteract | read whether the game's own icon shows: the value that counts is the one on

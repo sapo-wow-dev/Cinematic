@@ -6,13 +6,52 @@
 -- luacheck: push ignore 111 112 113 121 122 212
 local client = arg and arg[1] or "forever"
 local ENEMIES = "nameplateShowEnemies"
-local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
+-- (Lua's own call stack, spelled as the game does: platekeykit.lua's, for who wrote a setting.)
+local getinfo = debug.getinfo
+local function GameStack(start, top)
+	local lines, level = {}, (start or 1) + 1
+	while #lines < (top or 12) do
+		local info = getinfo(level, "Sln")
+		if not info then break end
+		local path = info.source:match("^@(.*)$")
+		if path then
+			path = path:gsub("\\", "/"):gsub("^%./", "")
+			if path:find("^Tools/") then lines[#lines + 1] = "[C]: ?" else
+				if not path:find("^Interface/") then path = "Interface/AddOns/CinematicDev/" .. path end
+				lines[#lines + 1] = ("[%s]:%d: in function <%s:%d>"):format(path, info.currentline, path, info.linedefined)
+			end
+		elseif info.source == "=(tail call)" then lines[#lines + 1] = "[tail call]: ?"
+		elseif info.what == "C" then lines[#lines + 1] = "[C]: ?"
+		else
+			lines[#lines + 1] = ('[%s]:%d: in function <[string "%s"]:%d>'):format(info.source, info.currentline,
+				info.source, info.linedefined)
+		end
+		level = level + 1
+	end
+	return table.concat(lines, "\n") .. "\n"
+end
+local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function()
+	hooksecurefunc = function(a, b, c)
+		local tbl, name, fn = a, b, c
+		if type(a) == "string" then tbl, name, fn = _G, a, b end
+		local orig = tbl and tbl[name]
+		if type(orig) ~= "function" then return end
+		tbl[name] = function(...)
+			local r = { orig(...) }
+			fn(...)
+			return unpack(r)
+		end
+	end
+end)
+-- (Its rows by their ticks alone, not by the game's own options: Respect Blizzard setting off.)
+ns.db.followEnemyPlates, ns.db.followFriendlyPlates, ns.db.followGameNames = false, false, false
 local now, timers, tickers, cvars, cine, fight = 100, {}, {}, {}, false, false
 local fightEnds
 GetTime = function() return now end
 local function Get(name) return cvars[name] or "0" end
 local function Set(name, value)
-	if fight and name:find("^nameplate") then return end
+	-- (Forever flags neither enemy nor friendly players' plates: rule forever.cvar.secure-flag.)
+	if fight and name:find("^nameplate") and name ~= ENEMIES and name ~= "nameplateShowFriendlyPlayers" then return end
 	local was = Get(name)
 	cvars[name] = tostring(value)
 	if was ~= cvars[name] then wow.Fire("CVAR_UPDATE", name, cvars[name]) end
@@ -20,6 +59,9 @@ local function Set(name, value)
 end
 GetCVar, SetCVar = Get, Set
 C_CVar.GetCVar, C_CVar.SetCVar = Get, Set
+C_CVar.GetCVarInfo = function(name)
+	return Get(name), "0", true, false, false, name ~= ENEMIES and name ~= "nameplateShowFriendlyPlayers", false
+end
 C_Timer.After = function(delay, fn) timers[#timers + 1] = { at = now + delay, fn = fn } end
 C_Timer.NewTicker = function(every, fn)
 	local t = { every = every, next = now + every, fn = fn, Cancel = function(self) self.cancelled = true end }
@@ -31,7 +73,7 @@ local function Advance(seconds)
 	while now < stop do
 		now = now + 0.1
 		if fight and now >= fightEnds then
-			fight = false
+			fight, fightEnds = false, nil -- (the next step's fight may start)
 			wow.Fire("PLAYER_REGEN_ENABLED")
 		end
 		local due = {}
@@ -53,6 +95,14 @@ local function Advance(seconds)
 			ns.plates.FriendsYours(cine)
 		end
 	end
+end
+-- (The game's Settings, its messages, and code run as text: the nameplate keys.)
+Settings = { GetValue = function(name) return Get(name) ~= "0" end,
+	SetValue = assert(loadstring("local name, on = ... SetCVar(name, on and '1' or '0') return 1",
+		"@Interface/AddOns/Blizzard_Settings_Shared/Blizzard_Setting.lua")) }
+UIErrorsFrame = { AddMessage = function() end, Clear = function() end }
+for _, side in ipairs({ "ENEMY", "FRIENDLY", "ALL" }) do
+	for _, way in ipairs({ "ON", "OFF", "ON_AUTO" }) do _G["NAMEPLATES_MESSAGE_" .. side .. "_" .. way] = side .. " " .. way end
 end
 InCombatLockdown = function() return fight end
 UnitAffectingCombat = InCombatLockdown
@@ -103,8 +153,8 @@ for i = 1, 2 do
 		name = Part(function() return ns.PlateNameLevel(unit, plate) end) } } }
 end
 -- (The test's own asks alone get plates: the pass has no real ones to work on.)
-debugstack = function() return debug.traceback() end
-local function Asked() return Get(ENEMIES) == "1" and debugstack():find("NamesAloneTest", 1, true) ~= nil end
+debugstack = function(start, top) return GameStack(type(start) == "number" and start + 1 or 2, top) end
+local function Asked() return Get(ENEMIES) == "1" and debug.traceback():find("NamesAloneTest", 1, true) ~= nil end
 C_NamePlate.GetNamePlates = function()
 	return Asked() and { plates.nameplate1.mock, plates.nameplate2.mock } or {}
 end
@@ -116,7 +166,10 @@ ns.PlateNameText = nil
 
 local fails = 0
 for _, broken in ipairs({ false, true }) do
-	if broken then ns.NamesAlone = function() return false end end
+	if broken then
+		ns.NamesAlone = function() return false end
+		ns.follow.HoldsTarget = function() return false end -- (and nothing held back, as before 2026-12-13)
+	end
 	cine, fight = false, false
 	Advance(10)
 	ns.db.savedCVars = {}
@@ -129,13 +182,13 @@ for _, broken in ipairs({ false, true }) do
 	cine = true
 	Advance(10)
 	ns.TestKitRun("namesalone full") -- (every step, the proven ones too)
-	for _ = 1, 150 do
+	for _ = 1, 300 do
 		Advance(1)
-		-- (You attacking, when its box asks; 12 s of fight.)
+		-- (You attacking, when its box asks; 20 s of fight.)
 		local log = CinematicDB.namesAloneTestLog or {}
 		if not fight and not fightEnds and tostring(log[#log] or ""):find("ATTACK", 1, true) then
 			ns.ShowPlatesNow()
-			fight, fightEnds = true, now + 12
+			fight, fightEnds = true, now + 20
 			wow.Fire("PLAYER_REGEN_DISABLED")
 		end
 	end
@@ -151,7 +204,7 @@ for _, broken in ipairs({ false, true }) do
 	cine = false
 	Advance(10)
 	local back = Get(ENEMIES) == "1" and Get("nameplateShowAll") == "0" and ns.db.handleNames == false
-	local ok = back and (broken and fail > 0 or not broken and done ~= nil and fail == 0 and pass == 16)
+	local ok = back and (broken and fail > 0 or not broken and done ~= nil and fail == 0 and pass == 54)
 	if not ok then fails = fails + 1 end
 	print(("%s %s (%d pass, %d fail, own back %s; %s)"):format(ok and "PASS" or "FAIL",
 		broken and "names never on their own: told" or "every verdict passes", pass, fail, tostring(back), tostring(done)))

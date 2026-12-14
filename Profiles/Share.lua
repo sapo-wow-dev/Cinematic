@@ -237,8 +237,10 @@ function ns.ExportProfile(name, longForm)
 		-- with Nameplates off had none, ns.NamesAloneOffForImport.
 		-- 20261215: the Shoulder Cam's Frames follow you off: one from before
 		-- left it out as on, ns.FollowHudKeepForImport. 20261216: on again: one
-		-- from v2.1.56 left it out as off, ns.FollowHudOffForImport.)
-		defaultsSince = 20261216,
+		-- from v2.1.56 left it out as off, ns.FollowHudOffForImport.
+		-- 20261217: Respect Blizzard setting on to start: one from before had no
+		-- such thing, ns.FollowGameOffForImport.)
+		defaultsSince = 20261217,
 	}
 	-- (A theme of yours is the account's, not the profile's: it goes along as
 	-- a theme's own share text, added to theirs on import. Older versions skip it.)
@@ -341,6 +343,10 @@ function ns.ReadSharedProfile(text)
 		if ns.FollowTextKeepForImport then ns.FollowTextKeepForImport(data.settings) end
 	elseif tonumber(data.defaultsSince) == 20261215 and ns.FollowHudOffForImport then
 		ns.FollowHudOffForImport(data.settings)
+	end
+	-- (And Respect Blizzard setting, on since 20261217: one from before held nothing back. Migrations.lua.)
+	if (tonumber(data.defaultsSince) or 0) < 20261217 and ns.FollowGameOffForImport then
+		ns.FollowGameOffForImport(data.settings)
 	end
 	for key, value in pairs(data.settings) do
 		if ns.KnownProfileSetting(key, value) then

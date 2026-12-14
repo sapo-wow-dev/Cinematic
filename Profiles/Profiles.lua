@@ -1512,6 +1512,11 @@ function AgainstDefaults(saved, base)
 		if type(list) == "table" and next(list) ~= nil then shared[k] = CopyTable(list) end
 	end
 	EachRowSetting(saved, function(k, v) shared[k] = v end)
+	-- (Always said: the default isn't the same for every player, Migrations.lua's ns.FollowGameForOld.)
+	for _, k in ipairs({ "followEnemyPlates", "followFriendlyPlates", "followGameNames" }) do
+		shared[k] = saved[k]
+		if shared[k] == nil then shared[k] = base[k] end
+	end
 	return shared
 end
 

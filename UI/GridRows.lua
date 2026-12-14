@@ -707,6 +707,7 @@ function ns.GridRow(kit, parent, labelWidth, layout, spec)
 	-- The dot: what its rule (or its ticks, as one) gives where you are now.
 	local function Live()
 		if not live then return end
+		if row.held then live:Hide() return end -- (held back: it shows nowhere now)
 		local key = RuleKey()
 		local facts = ns.db and ns.RuleFactsFor and ns.RuleFactsFor(key)
 		local text = RuleOf(key and ns.FollowKey(key)) or (spec.liveRule and spec.liveRule())
@@ -770,10 +771,20 @@ function ns.GridRow(kit, parent, labelWidth, layout, spec)
 	end
 	-- (spec.override: words for a row something else decides, the Style hub's
 	-- Overrides tab: they stand in for its ticks, a click away from the tab.)
+	-- (spec.held: your own game settings have this row's units off, its page
+	-- respecting them: dimmed, its ticks still there to read and change.)
+	-- (row.heldLabel: its name, beside it, dimmed with it.)
+	local HELD_ALPHA = 0.55
 	local note
 	local function PaintRow()
-		Paint()
 		local text = spec.override and spec.override()
+		if spec.held then
+			row.held = not text and spec.held() or nil
+			local alpha = row.held and HELD_ALPHA or 1
+			row:SetAlpha(alpha)
+			if row.heldLabel then row.heldLabel:SetAlpha(alpha) end
+		end
+		Paint()
 		if not (text or note) then return end
 		if not note then
 			note = CreateFrame("Button", nil, row)
