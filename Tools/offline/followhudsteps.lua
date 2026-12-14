@@ -68,6 +68,8 @@ local function Placed(name, width, height)
 	function f.GetName() return name end
 	function f.ClearAllPoints(self) self.points = {} end
 	function f.SetPoint(self, point, to, toPoint, x, y)
+		-- (The game's layout gives no frame: SetPoint("BOTTOM", x, y), on its parent.)
+		if type(to) == "number" then to, toPoint, x, y = self:GetParent(), point, to, toPoint end
 		self.points[#self.points + 1] = { point, to or UIParent, toPoint or point, x or 0, y or 0 }
 	end
 	function f.GetNumPoints(self) return #self.points end
@@ -214,6 +216,15 @@ local function TextTick(dt)
 	end
 end
 
+-- (The stack laid out in its own update, after MarkDirty: what's in it back on its own place.)
+local layDirty, layJust, late = false, false, false
+function swing.GetParent() return container end
+function swing.IsInDefaultPosition() return true end
+function container.Layout()
+	swing:ClearAllPoints()
+	swing:SetPoint("TOP", 0, 0)
+end
+function container.MarkDirty() layDirty = true end
 -- (stuck: the bar stays up once the cast is over.)
 local casting, stuck = false, false
 UnitCastingInfo = function() return casting and "Heal" or nil end
@@ -227,7 +238,10 @@ local function Advance(seconds)
 			if not stuck then bar:Hide() end
 		end
 		TextTick(1 / 60)
-		follow(self, 1 / 60)
+		layJust = layDirty
+		if layDirty then layDirty = false container:Layout() end
+		-- (late: our loop, asleep, comes back a frame after the one that woke it.)
+		if not (late and layJust and not (ns.perfOld and ns.perfOld.shoulderSleep)) then follow(self, 1 / 60) end
 		if watch then watch() end
 		for i = #timers, 1, -1 do
 			if timers[i] and timers[i].at <= now then table.remove(timers, i).fn() end
@@ -289,6 +303,31 @@ if client == "retail" then
 	Step("combattext", "never turned on", "ticked mid%-session")
 	ns.CombatTextFollow.Update = Update
 end
+-- The stack laid out again, its swing timer the lowest and the drop stopped by the bars: no frame
+-- moves; and the step says so if one dips (the floor worked out before it's back over, as it was).
+swing.isBottomManagedFrame = true
+local tilt = ns.ShoulderTilt
+local Edge = { GetLeft = function(f) return (f:Edges()) end, GetBottom = function(f) return (select(2, f:Edges())) end,
+	GetRight = function(f) return (select(3, f:Edges())) end, GetTop = function(f) return (select(4, f:Edges())) end }
+for _, f in ipairs({ swing, bar, prd }) do for k, fn in pairs(Edge) do f[k] = fn end end
+tilt.BarsTop = function() return 180 end
+tilt.k, tilt.height, tilt.Drop = 1, 1, function() return 20 end
+function CombatText.GetAlpha() return 1 end
+function CombatText.SetAlpha() end
+local State = ns.ShoulderDriveState -- (asleep whenever it may be: no driver in this stand-in)
+ns.ShoulderDriveState = function()
+	local state = State()
+	state.asleep = not (ns.perfOld and ns.perfOld.shoulderSleep)
+	return state
+end
+Step("dips", "as built")
+late = true
+Step("dips", "woken a frame late", "our loop asleep: no frame drawn off")
+late = false
+local Room = tilt.Room
+tilt.Room = function(frames, applied, gap) return Room(frames, applied, gap) + (layJust and 10 or 0) end
+Step("dips", "a frame that dips", "our loop awake, as in a fight: no frame drawn off")
+tilt.Room = Room
 print(fails == 0 and "followhudsteps: all passed" or ("followhudsteps: %d FAILED"):format(fails))
 -- luacheck: pop
 os.exit(fails == 0 and 0 or 1)

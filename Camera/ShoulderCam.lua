@@ -4608,6 +4608,24 @@ end
 local MOVE_METHODS = { "SetPoint", "ClearAllPoints", "SetAllPoints", "ClearPoint", "AdjustPointsOffset",
 	"SetPointsOffset", "ClearPointsOffset" }
 -- (chain: a frame a followed one hangs on, not followed itself.)
+-- The game's own stacks (the cast bar, swing timers and Cooldown Manager rows left in their default place):
+-- as one is laid out again, every frame in it goes back on the game's place. Laid out in the game's own update
+-- while our loop sleeps, the loop it wakes first runs on the next frame, so they were drawn there for one: a
+-- flicker the whole slide wide (run q76ea, 2026-12-13: 8 of 8 layouts asleep, 0 of 8 awake). So the look comes
+-- as the layout ends (AtOnce, below). Hooked once a frame follows; a lookup or two a frame newly found.
+function followRest.Laid() followRest.AtOnce() end
+function followRest.HookStacks()
+	for _, name in ipairs({ "BottomManagedFrameContainer", "PlayerBottomManagedFrameContainer" }) do
+		local stack = _G[name]
+		for i = 1, 2 do
+			local at = type(stack) == "table" and (i == 1 and stack or stack.BottomManagedLayoutContainer)
+			if type(at) == "table" and type(at.Layout) == "function" and not followRest.hooked[at] then
+				followRest.hooked[at] = "stack"
+				pcall(hooksecurefunc, at, "Layout", followRest.Laid)
+			end
+		end
+	end
+end
 function followRest.Hook(frame, chain)
 	local was = followRest.hooked[frame]
 	if was == true or (was and chain) then return end
@@ -4623,6 +4641,7 @@ function followRest.Hook(frame, chain)
 	if not set then
 		if chain then followRest.unhookedChain = true else followRest.unhooked[frame] = true end
 	end
+	if not chain then followRest.HookStacks() end
 end
 -- (What a full look goes by that can change from one frame to the next.)
 -- (The tilt's share and Vertical offset too: the frames' drop follows them.)
@@ -5381,6 +5400,14 @@ local FollowStep = ns.Profiled("Shoulder Cam follower", function(_, elapsed)
 		end
 	end
 end)
+-- (The game's stack laid out: what it moved back over in the same frame, when that woke our loop from its
+-- sleep; awake, the loop comes after the layout by itself. The look their move asked for still comes, next
+-- frame. Cost: a check at each layout, a look at those that wake it, standing still.)
+function followRest.AtOnce()
+	if not (drive.roused and drive.follow and followRest.moved) or followRest.placing or EditModeOpen() then return end
+	FollowStep(nil, drive.FRAME)
+	followRest.moved = true
+end
 ns.ShoulderFollowStep = FollowStep -- (Dev/PerfTest.lua's step 9)
 -- (Dev: each followed frame as the follower keeps it, one line each: its first
 -- point, where it was found across (homeX), the shift and lift on it now, and

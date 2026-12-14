@@ -25,6 +25,9 @@
 --   8 combattext: the game's floating combat text on retail: not moved and
 --            nothing running with the row off, moved once it's ticked, its own
 --            place again unticked (messages the test gives it). Forever: never.
+--   10 dips: standing still, hands off, a drop on the frames: the game's stack asked to lay
+--            itself out again, our loop awake and asleep: no followed frame drawn off its
+--            place (the user's video, 2026-12-13: the Tracked Bars dipped 2 to 4 pixels).
 -- The scratch layout ("Cinematic probe") is deleted and yours put back as each
 -- step ends; also on a stop, or at the next login (putBack).
 -- Offline: followhud.lua, shoulderfollowmatrix.lua (player-stop, own-stop). Into CinematicDB.followTestLog.
@@ -277,10 +280,16 @@ end
 
 -- The camera over your shoulder here, the frames done sliding.
 local function Slid(r)
-	r:NeedsOn("the Shoulder Cam", function()
+	local function Over()
 		local _, _, _, free = ns.ShoulderFollowDebug()
 		return math.abs(free or 0) > 20, "the frames haven't slid over"
-	end)
+	end
+	-- (Given time first: run q1320 asked the user to turn on what was on, 0.4 s early.)
+	for _ = 1, 40 do
+		if Over() then break end
+		r:Sleep(0.2)
+	end
+	r:NeedsOn("the Shoulder Cam", Over)
 	r:Sleep(1.5)
 end
 
@@ -824,6 +833,108 @@ ns.TestKit.Define({
 			local again = Message("Off again")
 			r:Verdict(not follow.on and follow.stats.seen == 0 and again and off and math.abs(again - off) < 3,
 				("unticked: not followed, its own place again (%s)"):format(Num(again and off and again - off)))
+			Follow(false)
+		end },
+		{ key = "dips", title = "the stack laid out again: no frame goes up or down", handsOff = true, run = function(r)
+			Begin(r)
+			local stack = _G.BottomManagedFrameContainer
+			if not (stack and stack.MarkDirty) then return r:Skip("no stack of the game's on this client") end
+			Follow(true)
+			SetCine(true)
+			ns.ApplyShoulderCam()
+			r:Sleep(2)
+			Slid(r)
+			State(r, "standing still")
+			for _, line in ipairs((ns.ShoulderFollowDebug())) do r:Log("  " .. line) end
+			-- (What the fault took: the lowest shown one in the stack, and the bars' top what stops the drop.)
+			local tilt, shown = ns.ShoulderTilt, {}
+			for _, name in ipairs(HUD) do if _G[name] and ns.ShoulderFollowSlide(name) then shown[_G[name]] = true end end
+			-- (A drop on them, whatever the layout: Lowest point 10 under where the lowest is. Run
+			-- q1320 passed with none on, where the fault can't show.)
+			local top, before = tilt.BarsTop(), (tilt.Lowest(shown, true))
+			if not before then return r:Skip("no followed frame's height can be read") end
+			r:Set("shoulderCamFramesFloor", math.floor(before - 10 - top))
+			r:Sleep(2)
+			local lowest, which = tilt.Lowest(shown, true)
+			local drop = before - (lowest or before)
+			local floor = top + (tonumber(ns.db.shoulderCamFramesFloor) or 0)
+			local low = which and which:GetName() or nil
+			local inStack = which and which.isBottomManagedFrame and which:IsInDefaultPosition() and true or false
+			local due = tilt.Lift(GetCameraZoom(), ns.db.shoulderCamFramesStrength)
+			r:Log(("the lowest is %s at %s, in the game's stack %s; the floor %s; the drop due %s, %s on them"):format(tostring(low), Num(lowest),
+				tostring(inStack), Num(floor), Num(due), Num(drop)))
+			local floored = lowest and drop > 5 and math.abs(lowest - floor) < 1.5 or false
+			-- (What was drawn: each frame's place as the next one starts, in a timer, which runs before every
+			-- OnUpdate (rule forever.frame order). Run q538c looked in an OnUpdate, between the game's layout
+			-- and our move back in the same frame, and failed on what was never drawn.)
+			local counting, laid, sampling, way = true, 0, true, nil
+			hooksecurefunc(stack, "Layout", function()
+				if not counting then return end
+				laid = laid + 1
+			end)
+			local function Look()
+				if not sampling then return end
+				if way then
+					way.frames = way.frames + 1
+					for _, name in ipairs(HUD) do
+						local box = _G[name] and shown[_G[name]] and Box(_G[name])
+						if box then
+							local at = way.at[name]
+							if not at then at = { x = box[1], y = box[2], off = 0, most = 0, across = 0 } way.at[name] = at end
+							local up, over = math.abs(box[2] - at.y), math.abs(box[1] - at.x)
+							if up > 0.6 or over > 1.5 then at.off = at.off + 1 end
+							at.most, at.across = math.max(at.most, up), math.max(at.across, over)
+						end
+					end
+				end
+				C_Timer.After(0, Look)
+			end
+			C_Timer.After(0, Look)
+			-- (Each way: the stack asked 8 times, our loop asleep each time, or kept awake as in a fight.)
+			local perfOld = ns.perfOld
+			-- (Off: from its place before the first layout, ten frames' worth. Run q76ea went by the first one
+			-- drawn after it, the one at fault, and counted the good ones.)
+			local function Way(title, asleep)
+				ns.perfOld = not asleep and { shoulderSleep = true } or perfOld
+				r:Sleep(1)
+				local was, slept = laid, 0
+				way = { frames = 0, at = {} }
+				r:Sleep(0.3)
+				for _ = 1, 8 do
+					for _ = 1, 15 do
+						if not asleep or ns.ShoulderDriveState().asleep then break end
+						r:Sleep(0.1)
+					end
+					if ns.ShoulderDriveState().asleep then slept = slept + 1 end
+					stack:MarkDirty()
+					r:Sleep(0.3)
+				end
+				local own, up, over, off = way, 0, 0, 0
+				way = nil
+				ns.perfOld = perfOld
+				for _, name in ipairs(HUD) do
+					local at = own.at[name]
+					if at then
+						up, over, off = math.max(up, at.most), math.max(over, at.across), math.max(off, at.off)
+						if at.off > 0 then
+							r:Log(("  %s drawn off its place in %d frames: %.1f up or down, %.1f across"):format(name, at.off, at.most, at.across))
+						end
+					end
+				end
+				r:Log(("%s: %d frames drawn, laid out %d times, our loop asleep %d of 8; at most %.2f up or down, %.2f across, off in %d"):format(
+					title, own.frames, laid - was, slept, up, over, off))
+				return up < 0.6 and over < 1.5, laid - was, slept, own.frames
+			end
+			local awake, laidAwake, sleptAwake, frames = Way("awake", false)
+			local asleep, laidAsleep, slept = Way("asleep", true)
+			sampling, counting = false, false
+			r:Verdict(laidAwake >= 8 and laidAsleep >= 8 and frames > 60, "the game laid its stack out each time")
+			r:Verdict(sleptAwake == 0 and slept >= 6, ("our loop kept awake, then asleep (%d, %d of 8)"):format(sleptAwake, slept))
+			if not (floored and inStack) then
+				r:Fail("set up: no drop on them, stopped by the floor with a stacked frame the lowest, so this proves nothing")
+			end
+			r:Verdict(awake, "our loop awake, as in a fight: no frame drawn off its place")
+			r:Verdict(asleep, "our loop asleep: no frame drawn off its place")
 			Follow(false)
 		end },
 	},

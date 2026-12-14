@@ -506,3 +506,67 @@ if ns.ShoulderDriveState then
 	print(("%s shoulder-drive off: the driver's frame hidden (%s)"):format(state.shown and "FAIL" or "PASS",
 		tostring(state.shown)))
 end
+
+-- The game's stack laid out again (2026-12-13, fix card Tools/audits/2026-12-13-follow-hud-sleep-flicker.md),
+-- the cast bar back on the game's place by it: with our loop asleep or awake; in the game's own update, where a
+-- loop woken by it first runs on the next frame (run q76ea), or before every update (an event's). Each cell: how
+-- many of 10 layouts had the bar drawn off its slid place, the frame itself and the two after. And in Edit Mode: home.
+local laidOut = { name = "BottomManagedFrameContainer", Layout = function()
+	cast:ClearAllPoints()
+	cast:SetPoint("CENTER", UIParent, "CENTER", 0, -200)
+end }
+rawset(_G, "BottomManagedFrameContainer", laidOut)
+Matrix.Run({
+	name = "stack-laid",
+	fixed = { client = client },
+	dims = { { "loop", { "asleep", "awake" } }, { "laid", { "in an update", "before" } }, { "editmode", { "no", "yes" } } },
+	cell = function(c)
+		-- (A bar no hook has seen, as at a login with the stack there.)
+		local plain = cast
+		cast = {}
+		for key, value in pairs(plain) do cast[key] = value end
+		cast.ClearAllPoints, cast.SetPoint, cast.n, cast.pts = ns.castPlain.ClearAllPoints, ns.castPlain.SetPoint, 0, {}
+		rawset(_G, "PlayerCastingBarFrame", cast)
+		Setup(true)
+		ns.perfOld = c.loop == "awake" and { shoulderSleep = true } or nil
+		for _ = 1, 400 do Tick() end
+		if c.editmode == "yes" then
+			CHANGES.editmode()
+			for _ = 1, 30 do Tick() end
+		end
+		local slid, off, slept, times = cast.pts[1][4], 0, 0, 0
+		for _ = 1, 10 do
+			for _ = 1, 90 do
+				if c.loop == "awake" or ns.ShoulderDriveState().asleep then break end
+				Tick()
+			end
+			local asleep = ns.ShoulderDriveState().asleep
+			if asleep then slept = slept + 1 end
+			-- (Awake, the loop runs after the layout, so the same either way.)
+			if c.laid == "in an update" and asleep then
+				Tick() -- (our timers and updates first, then the game's)
+				laidOut:Layout()
+			else
+				laidOut:Layout()
+				Tick()
+			end
+			local bad = math.abs(cast.pts[1][4] - slid) > 1
+			for _ = 1, 2 do
+				Tick()
+				bad = bad or math.abs(cast.pts[1][4] - slid) > 1
+			end
+			off, times = off + (bad and 1 or 0), times + 1
+			for _ = 1, 20 do Tick() end
+		end
+		ns.perfOld = nil
+		cast = plain
+		rawset(_G, "PlayerCastingBarFrame", cast)
+		return ("slid %.0f, off it %d of %d; asleep %s"):format(slid, off, times, slept == 10 and "each time" or tostring(slept))
+	end,
+	pins = {
+		{ "loop=asleep", "slid -180, off it 0 of 10; asleep each time" },
+		{ "loop=awake", "slid -180, off it 0 of 10; asleep 0" },
+		{ "editmode=yes", "slid 0, off it 0 of 10; asleep 0" }, -- (it doesn't sleep there)
+	},
+})
+rawset(_G, "BottomManagedFrameContainer", false)
