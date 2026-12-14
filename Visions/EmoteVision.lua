@@ -1334,7 +1334,7 @@ function nameLink.Report(prefix)
 		tostring(x and math.floor(x)), tostring(y and math.floor(y)), button:GetWidth(), button:GetHeight(),
 		button:GetFrameStrata(), button:GetFrameLevel(), tostring(shown and shown:IsVisible()),
 		tostring(tx and math.floor(tx)), tostring(ty and math.floor(ty)), tostring(GetCVarBool("ActionButtonUseKeyDown")),
-		tostring(focus and (focus.GetName and focus:GetName() or "a frame without a name")),
+		tostring(ns.FrameName(focus)),
 		clicked and ("%q %.0f s ago"):format(tostring(clicked.macro), GetTime() - clicked.at) or "none"))
 	ns.Print(("%sPad: gamepad on %s, bound %s, grabbed %s, can target %s; %s"):format(prefix,
 		tostring(ns.IsGamePadOn and ns.IsGamePadOn()), tostring(nameLink.pad.bound), tostring(nameLink.pad.grabbed),

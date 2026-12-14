@@ -2719,7 +2719,7 @@ do
 		for _ = 1, 3 do
 			if set.has[focus] then return true end
 			if IsForbidden(focus) then return false end
-			focus = focus:GetParent()
+			focus = focus:GetParent() -- dont-ok: region-refuses-tainted-code (asked just above)
 			if not focus then return false end
 		end
 		return false
@@ -17924,15 +17924,15 @@ end
 local function GetTopLevelFrameUnderMouse(accept)
 	local focus = MouseFocus()
 	local inner
-	while focus and focus ~= UIParent do
-		local parent = focus:GetParent()
+	while focus and focus ~= UIParent and not IsForbidden(focus) do
+		local parent = focus:GetParent() -- dont-ok: region-refuses-tainted-code (asked in the while)
 		if parent == UIParent or parent == nil then
-			if focus:GetName() then
+			if focus:GetName() then -- dont-ok: region-refuses-tainted-code
 				return focus, inner
 			end
 			break
 		end
-		if focus:GetName() and (not accept or accept(focus)) then
+		if focus:GetName() and (not accept or accept(focus)) then -- dont-ok: region-refuses-tainted-code
 			inner = focus
 		end
 		focus = parent
@@ -18082,7 +18082,7 @@ do
 					end
 				end
 			end
-			focus = focus:GetParent()
+			focus = focus:GetParent() -- dont-ok: region-refuses-tainted-code (asked in the while)
 		end
 	end
 

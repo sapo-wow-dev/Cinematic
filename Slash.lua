@@ -643,8 +643,7 @@ local function HandleSlash(msg)
 		local last
 		ns.hoverWatch = C_Timer.NewTicker(0.1, function()
 			local focus = ns.MouseFocus()
-			local ok, focusName = pcall(function() return focus and focus:GetDebugName() or "nothing" end)
-			local parts = { "on " .. (ok and tostring(focusName) or "?") }
+			local parts = { "on " .. (ns.FrameName(focus) or "nothing") }
 			for _, entry in ipairs(ns.managed) do
 				if entry.group == group then
 					-- (An entry not faded yet has no alpha: "?", or %.1f errored

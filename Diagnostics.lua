@@ -2096,7 +2096,7 @@ do
 		if focus then
 			ns.Log("raidparts", ("under the mouse: %s, debug name %s, parent %s"):format(Describe(focus),
 				Safe(focus.GetDebugName, focus) or "?",
-				Safe(function() return focus:GetParent():GetDebugName() end) or "?"))
+				Safe(function() return focus:GetParent():GetDebugName() end) or "?")) -- dont-ok: region-refuses-tainted-code (Safe: a pcall)
 		end
 		wipe(managedGroup)
 		ns.Print(("raidparts: %d frames anchored to members (hover an icon while running it to log it too)"):format(anchored))

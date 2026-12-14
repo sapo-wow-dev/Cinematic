@@ -101,6 +101,18 @@ if CreateFrame then
 	watcher:SetScript("OnEvent", function() wipe(inFight) end)
 end
 
+-- A frame's name to show or log, whoever's frame it is (what ns.MouseFocus
+-- gives can be any: while you ping, the game's forbidden PingListenerFrame is
+-- over the whole screen). Always text; nil for no frame.
+function Check.FrameName(frame)
+	if frame == nil then return nil end
+	if not Check.Reachable(frame) then return "a locked frame" end
+	local name = frame.GetDebugName and frame:GetDebugName() or frame.GetName and frame:GetName()
+	if issecretvalue and issecretvalue(name) then return "a frame with a secret name" end
+	return name or "a frame with no name"
+end
+ns.FrameName = Check.FrameName
+
 -- A frame or region we may call methods on: a widget we can reach.
 function Check.Usable(object)
 	if type(object) ~= "table" or type(object.GetObjectType) ~= "function" then return false end

@@ -81,6 +81,39 @@ focus = part
 Tick()
 Check("mouse on a part of your frame: ours raised again", raised == 3, raised)
 
+-- 3b A frame that refuses our calls under the mouse (the game's ping listener,
+-- forbidden and over the whole screen while you ping), or a frame whose parent
+-- is one: no error, not yours. (Known error region-refuses-tainted-code, its
+-- 2026-12-14 stack: FrameInFront called GetParent on it, unasked.)
+local function Refuse()
+	error("calling '?' on bad self (Attempt to access forbidden object from code tainted by an AddOn)", 2)
+end
+local locked = CreateFrame("Frame", nil, UIParent)
+locked.IsForbidden = function() return true end
+for _, method in ipairs({ "GetParent", "GetName", "GetDebugName", "GetObjectType", "IsShown", "IsVisible" }) do
+	locked[method] = Refuse
+end
+local inner = CreateFrame("Frame", nil, UIParent)
+inner.GetParent = function() return locked end
+for label, under in pairs({ ["a locked frame"] = locked, ["a frame inside a locked one"] = inner }) do
+	focus = under
+	local errorsBefore = #caught
+	local ok, err = pcall(Tick)
+	Check("mouse on " .. label .. ": no error", ok and #caught == errorsBefore, err or caught[#caught])
+	Check("mouse on " .. label .. ": ours not raised", raised == 3, raised)
+end
+focus = locked
+Check("a locked frame's name asks it nothing", ns.FrameName(locked) == "a locked frame", ns.FrameName(locked))
+Check("no frame has no name", ns.FrameName(nil) == nil)
+rawset(_G, "GetCursorPosition", function() return 100, 100 end)
+for _, report in ipairs({ "DebugInspect", "CursorReplaceState" }) do
+	if ns[report] then
+		local ok, err = pcall(ns[report])
+		Check("ns." .. report .. " with the mouse on a locked frame", ok, err)
+	end
+end
+focus = part
+
 -- 4 In a fight: nothing (Sync waits for the fight's end).
 fight = true
 Tick()

@@ -1904,11 +1904,7 @@ function cursor.NotReady(started, test)
 	if focus and focus ~= WorldFrame and not InMinimap(focus) then
 		-- (Which one, for the log: a gamepad test stopped here with no way to
 		-- tell what the pointer had come onto, 2026-11-11.)
-		local ok, name = pcall(function()
-			return (focus.GetDebugName and focus:GetDebugName()) or (focus.GetName and focus:GetName())
-		end)
-		name = ok and type(name) == "string" and not Secret(name) and name or "no name"
-		return "your mouse is on a window (" .. name .. ")"
+		return "your mouse is on a window (" .. ns.FrameName(focus) .. ")"
 	end
 end
 
@@ -2108,7 +2104,7 @@ function cursor.Look(px, py)
 			if ns.Flag(Minimap:IsMouseOver()) then diag.over = diag.over + 1 end
 			local focus = MouseFocus()
 			local name = focus == nil and "nothing" or focus == Minimap and "Minimap" or focus == WorldFrame and "WorldFrame"
-				or (focus.GetDebugName and focus:GetDebugName()) or (focus.GetName and focus:GetName()) or "a frame with no name"
+				or ns.FrameName(focus)
 			diag.focus[name] = (diag.focus[name] or 0) + 1
 			-- (How far the point landed from the pointer, minimap units.)
 			local left, bottom = Minimap:GetLeft(), Minimap:GetBottom()

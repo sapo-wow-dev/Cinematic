@@ -294,7 +294,7 @@ function ns.CursorReplaceState()
 	local where = gameCursor and "game's" or (pickCover and focus == pickCover or focus == WorldFrame or focus == nil)
 		and "world" or "ui"
 	return where, gameCursor, (SomethingUnder()), pickCover and pickCover:IsShown() or false,
-		focus and focus.GetName and focus:GetName() or (focus and "a frame") or "none", probeWhy
+		ns.FrameName(focus) or "none", probeWhy
 end
 
 -- Whether its Show in row has it on here and now: Always, else its rule or
@@ -653,7 +653,7 @@ function ns.CursorHideDebug()
 	local focus = MouseFocus()
 	p(("  replace: game's cursor for %s; world cover %s; under the mouse %s; focus %s"):format(tostring(gameCursor),
 		pickCover and (pickCover:IsShown() and "up" or "down") or "not made", tostring((SomethingUnder())),
-		focus == pickCover and "our cover" or focus and (focus.GetName and focus:GetName() or "a frame") or "none"))
+		focus == pickCover and "our cover" or ns.FrameName(focus) or "none"))
 	p(("  now: %s; held back by: %s; still %.1f s; last back: %s"):format(
 		gone and "gone" or ns.cursorHidden and "tiny" or "shown",
 		needMove and "waiting for the mouse to move" or lastBlock or "nothing", now - stillSince,

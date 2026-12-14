@@ -1062,9 +1062,10 @@ function ns.PrintPanelsDebug()
 	local focus = ns.MouseFocus()
 	local names = {}
 	while focus and #names < 6 do
-		names[#names + 1] = (focus.GetName and focus:GetName()) or (handles[focus:GetParent()] == focus and
+		if not ns.Reachable(focus) then names[#names + 1] = ns.FrameName(focus) break end
+		names[#names + 1] = (focus.GetName and focus:GetName()) or (handles[focus:GetParent()] == focus and -- dont-ok: region-refuses-tainted-code (asked just above)
 			"(our drag strip)") or "(unnamed " .. (focus.GetObjectType and focus:GetObjectType() or "?") .. ")"
-		focus = focus.GetParent and focus:GetParent()
+		focus = focus.GetParent and focus:GetParent() -- dont-ok: region-refuses-tainted-code (asked above)
 	end
 	ns.Print("under the mouse: " .. (#names > 0 and table.concat(names, " < ") or "nothing"))
 end

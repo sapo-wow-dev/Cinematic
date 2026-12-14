@@ -538,9 +538,12 @@ do
 					end
 				end
 			end
-			if count > 0 and info.updatedAuraInstanceIDs then
-				for _, id in pairs(info.updatedAuraInstanceIDs) do
-					if tracked[id] then
+			-- (In a fight the list itself can be secret, as addedAuras above:
+			-- "bad argument #1 to 'pairs' (table expected, got secret)", 2026-12-14.)
+			local updated = info.updatedAuraInstanceIDs
+			if count > 0 and not (issecretvalue and issecretvalue(updated)) and updated then
+				for _, id in pairs(updated) do
+					if not (issecretvalue and issecretvalue(id)) and tracked[id] then
 						local aura = C_UnitAuras.GetAuraDataByAuraInstanceID("player", id)
 						ns.Log("buffwatch", "updated " .. (type(aura) == "table" and AuraLine(aura) or "(no data)"))
 					end

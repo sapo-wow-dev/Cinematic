@@ -98,6 +98,25 @@ for _, w in ipairs(Watchers()) do
 end
 Check("2: a secret picture isn't compared", allOk, problem)
 
+-- 3. An update whose list of buffs is itself secret, as in a fight
+-- (2026-12-14: "bad argument #1 to 'pairs' (table expected, got secret)"),
+-- then a plain list: the watcher skips the first, reads the second. Plain
+-- Lua's pairs takes the stand-in secret, so it refuses here as the game's does.
+-- luacheck: push ignore 122 121
+local realPairs = pairs
+pairs = function(t)
+	if rawequal(t, SECRET) then error("bad argument #1 to 'pairs' (table expected, got secret)", 2) end
+	return realPairs(t)
+end
+lines = {}
+wow.Fire("UNIT_AURA", "player", { updatedAuraInstanceIDs = SECRET })
+Check("3: a secret list of updated buffs is skipped", #lines == 0, lines[1])
+lines = {}
+wow.Fire("UNIT_AURA", "player", { updatedAuraInstanceIDs = { SECRET, 7 } })
+Check("3: a plain list is still read", #lines == 1 and lines[1]:find("updated", 1, true) ~= nil, lines[1])
+pairs = realPairs
+-- luacheck: pop
+
 for _, warning in ipairs(wow.warnings or {}) do
 	if tostring(warning):find("BuffFadeTest", 1, true) then Check("load: " .. tostring(warning), false) end
 end

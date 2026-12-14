@@ -50,6 +50,24 @@ return {
     source = "test queue q3ca7, /cine debug freelook, Forever, 2026-12-12 19:09:16",
   },
   {
+    id = "buffwatch-secret-update-list",
+    status = "fixed",
+    title = "The dev copy's buff watcher walked a secret list of updated buffs (BuffFadeTest.lua, caught: a buffwatch line, not an error)",
+    match = { all = { "BuffFadeTest.lua", "bad argument #1 to 'pairs' (table expected, got secret)" } },
+    why = {
+      call = "pairs(info.updatedAuraInstanceIDs), the list secret",
+      caller = "Dev/BuffFadeTest.lua's UNIT_AURA watcher, in its pcall (7 \"unreadable\" lines, no error window)",
+      path = "another's buff being watched -> a fight -> UNIT_AURA with its update list secret",
+      rule = "in a fight UNIT_AURA's lists can be secret (this log, WoW Forever, 2026-12-14): pairs refuses one",
+      pattern = "one list of the event asked issecretvalue (addedAuras), the other not",
+    },
+    dont = "Ask issecretvalue of every field of UNIT_AURA's info before pairs, a test or an index.",
+    fix = "2026-12-14: the update list and each ID in it asked first. Tools/offline/bufffadesecret.lua 3",
+    seen = { "2026-12-14" },
+    example = [[buffwatch: unreadable: Interface/AddOns/CinematicDev/Dev/BuffFadeTest.lua:542: bad argument #1 to 'pairs' (table expected, got secret)]],
+    source = "the dev copy's log, 2026-12-14 05:54 (WoW Forever)",
+  },
+  {
     id = "buffwatch-secret-timer-text",
     status = "fixed",
     title = "The dev copy's buff watcher compared the game's secret buff timer text (BuffFadeTest.lua Read)",
@@ -1062,16 +1080,22 @@ test stack: /cine debug secreterror, on purpose]],
       caller = "FadeDetached.lua's Detached, from Walk / ns.SyncDetached while fading a root",
       path = "fading the UI walks every part under a faded frame (EllesmereUI's chat dock here) to find the detached ones",
       rule = "in a fight on WoW Forever a region can say IsForbidden() false and still refuse tainted code",
-      pattern = "trusting IsForbidden() alone before calling methods on other addons' or the game's parts",
+      pattern = "trusting IsForbidden() alone before calling methods on other addons' or the game's parts; or asking nothing at all of a frame the game hands us (UIParent's children, ns.MouseFocus: any frame can be under the mouse)",
     },
-    dont = "Never guard with IsForbidden() alone: use ns.Reachable(frame) (Checks.lua), which also skips a frame that refuses our code in a fight (CanBeAccessedInContext() false).",
-    check = { pattern = [[:IsForbidden\(\)]], allow = { "Checks.lua", "Dev/", "Tools/", "Libs/" } },
+    dont = "Never guard with IsForbidden() alone, nor call a method on the frame under the mouse (or a parent of it) unasked: use ns.Reachable(frame) (Checks.lua) at each step, which also skips a frame that refuses our code in a fight (CanBeAccessedInContext() false). Only its name wanted: ns.FrameName(frame).",
+    check = { pattern = [[:IsForbidden\(\)|\bfocus:Get(Parent|Name|DebugName)\(]], allow = { "Checks.lua", "Dev/", "Tools/", "Libs/" } },
     fix = "2026-11-22: ns.Reachable (Checks.lua: not forbidden, a secret answer counts as forbidden, and in a fight CanBeAccessedInContext() asked once per frame, kept till the fight ends; a GetParent probe where a client has no such check) in place of every IsForbidden() guard, 144 in 48 files (issue #7). Earlier: d88eb23 for IsShown/GetText in Frames.lua",
     engine = { "forever.frame.not-forbidden-still-refuses" },
     -- (2026-12-01, out of a fight: Support/DaylightUI.lua's new scan of UIParent's children called GetName with
     -- no guard at all, so the IsForbidden check above never saw it; fixed with ns.Reachable first. 8 other
     -- UIParent:GetChildren() walks have no ns.Reachable in their first lines: to review.)
-    seen = { "2026-11-11", "2026-11-22", "2026-12-01" },
+    -- (2026-12-14, out of a fight, pinging in a dungeon: ShoulderCam.lua's FrameInFront walked up from the frame
+    -- under the mouse with no guard, so the swap of IsForbidden() guards had passed it by. The game's
+    -- PingListenerFrame (Blizzard_PingUI.xml: forbidden="true", setAllPoints, FULLSCREEN) is up while the ping key is
+    -- held; "Can't ping this." came 0.02 s after the error. The log doesn't name the frame. Every walk and name read
+    -- from ns.MouseFocus outside Dev/ now asks ns.Reachable or goes through ns.FrameName; the check looks for
+    -- focus:GetParent / GetName / GetDebugName. Tools/offline/selffront.lua 3b.)
+    seen = { "2026-11-11", "2026-11-22", "2026-12-01", "2026-12-14" },
     example = [[Interface/AddOns/Cinematic/FadeDetached.lua:155: calling '?' on bad self (Attempt to access forbidden object from code tainted by an AddOn - Usage: local parent = self:GetParent())
 [C]: in function '?'
 [Cinematic/FadeDetached.lua]:155: in function <Cinematic/FadeDetached.lua:154>]],

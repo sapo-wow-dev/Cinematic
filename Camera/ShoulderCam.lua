@@ -2017,7 +2017,10 @@ do
 		for _ = 1, 6 do
 			if focus == _G.PetFrame then return false end
 			if focus == frame then return true end
-			focus = focus.GetParent and focus:GetParent()
+			-- (Any frame can be under the mouse: the game's ping listener, over the
+			-- whole screen while you ping, refuses our calls. Error, 2026-12-14.)
+			if not ns.Reachable(focus) then return false end
+			focus = focus.GetParent and focus:GetParent() -- dont-ok: region-refuses-tainted-code (asked just above)
 			if not focus then return false end
 		end
 		return false
@@ -2176,7 +2179,7 @@ do
 	local function SelfTargeted()
 		if not (state.want and UnitExists("target") and ns.Flag(UnitIsUnit("target", "player"))) then return end
 		local focus = ns.MouseFocus and ns.MouseFocus()
-		local name = focus and (focus.GetDebugName and focus:GetDebugName() or focus.GetName and focus:GetName())
+		local name = ns.FrameName(focus)
 		local over = UnitExists("mouseover") and ns.Flag(UnitIsUnit("mouseover", "player"))
 		ns.Log("shoulder", ("selecting yourself: you're targeted anyway: mouse on %s, over you %s, our button %s at %s,"
 			.. " player frame at %s, keys %s, in combat %s"):format(tostring(name or "the world"), tostring(over),
