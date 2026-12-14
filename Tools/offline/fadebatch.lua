@@ -32,6 +32,11 @@ local scenario = dofile(PATH)
 local bench = Bench.New({ client = "forever", fps = 30, saved = SavedFile(),
 	frameMap = Bench.FrameMap(scenario, "forever"), plateMap = scenario.plateMap })
 local ns = bench.ns
+-- (The personal resource display on, as a profile that wants it turns it on:
+-- off, its rows are left out of the frames' pass and never fade, whatever
+-- the saved settings have for prdOn.)
+ns.db.prdOn = true
+ns.ApplyProfileSwitches()
 local dt = 1 / 30
 for _ = 1, 60 do bench:Step(dt) end
 

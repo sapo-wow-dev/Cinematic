@@ -56,6 +56,11 @@ local frameMap = Bench.FrameMap(scenario, "forever")
 local bench = Bench.New({ client = "forever", fps = 30, saved = saved, frameMap = frameMap,
 	plateMap = scenario.plateMap })
 local ns = bench.ns
+-- (The personal resource display on, as a profile that wants it turns it on:
+-- off, its rows are left out of the frames' pass and never fade, whatever
+-- the saved settings have for prdOn. In the old run too.)
+ns.db.prdOn = true
+ns.ApplyProfileSwitches()
 if OLD then ns.perfOld = { cheap = true, fightWait = true } end
 local ROWS = { prd = true, prdpower = true, prdmana = true }
 -- (Show just that quest's drawing at each whole pass, by the bench's time;
