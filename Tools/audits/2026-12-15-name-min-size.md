@@ -11,7 +11,7 @@ Base: 8cb6c162
 
 ## Who relies on the old behavior
 (`python -I Tools/audit.py refs UpdateLook plateNameMinPx NAME_LOOK_GAME`, every hit read.)
-- Players: every player whose names would be drawn under 8 px (a small plate scale, Far size or row Size, a low UI scale and resolution) sees them raised to 8 px. Names at ordinary sizes (about 10 px and up at 1080p) are untouched. Saved settings are not rewritten: plateNameMinPx / nameLook<row>MinPx are new keys that start "inherit" and give 8 (NameRowLook's GAME), like every other name setting.
+- Players: every player whose names would be drawn under 8 px (a small plate scale, Far size or row Size, a low UI scale and resolution) sees them raised to 8 px. Names at ordinary sizes (about 10 px and up at 1080p) are untouched. The user decided 2026-12-15: "Give everyone 8 px" (existing players too, no migration). Saved settings are not rewritten: plateNameMinPx / nameLook<row>MinPx are new keys that start "inherit" and give 8 (NameRowLook's GAME), like every other name setting.
 - Other features: PlateGuild's second line reads GAME by setting name (MinPx isn't one of its Line2 settings: no effect); Options' tab lists and "Own:" heading read the key lists (MinPx added to the Name tab and shown as "N px"); name themes (NameThemes.lua) carry no MinPx.
 - Other addons: none (Support/ has no hit).
 - Tests that encode it: Tools/offline/namescale.lua's "size within 10% of the game's" (8 to 25 yards now), "0.8 of near at zoom 2, 6, 10", the UI-scale check (8 yards) and the walking test (UI scale 0.64): already changed and OK'd in 8cb6c162 (the 0.5 floor). Engine rule all.fontstring.scale-steps-by-font-size (whole-pixel steps) unchanged.
