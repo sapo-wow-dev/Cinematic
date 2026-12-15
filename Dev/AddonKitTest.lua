@@ -113,7 +113,7 @@ local steps = {
 		while #targets > MAX do r:Log("left out (more than " .. MAX .. "): " .. table.remove(targets)) end
 		CinematicDB.addonKitPlan = { targets = targets, at = date("%Y-%m-%d %H:%M:%S") }
 		PruneRuns(RunStamp(CinematicDB.addonKitPlan.at))
-		CinematicDB.addonKitRetry, CinematicDB.addonKitRetried = nil, nil
+		CinematicDB.addonKitRetry, CinematicDB.addonKitRetried, CinematicDB.addonKitReadyAsked = nil, nil, nil
 		-- (A setting saved for the run, so a reload picks the run up again: the kit's undo.)
 		r:Set("handleChat", ns.db.handleChat)
 		r:Log("plan: " .. table.concat(targets, ", "))
@@ -193,7 +193,20 @@ local function ProbesFor(r, i)
 	end
 	-- (Set up as its recipe says, so its frames are up for the probes and
 	-- rows: Guidelime with no guide loaded shows no arrow to test.)
-	if target ~= "none" and Loaded(target) then r:AddonReady(target) end
+	-- (Its recipe may ask for a Reload so the addon's options take (Leatrix Plus):
+	-- the run picks up at the NEXT step, and these probes were lost, run q542f,
+	-- 2026-12-15. So the probes are marked to run again there, once, and the
+	-- mark goes as the recipe needs no Reload.)
+	if target ~= "none" and Loaded(target) then
+		local asked = CinematicDB.addonKitReadyAsked or {}
+		CinematicDB.addonKitReadyAsked = asked
+		if not asked[i] then
+			asked[i] = true
+			CinematicDB.addonKitRetry = i
+		end
+		r:AddonReady(target)
+		if CinematicDB.addonKitRetry == i then CinematicDB.addonKitRetry = nil end
+	end
 	r:Sleep(((ns.db and tonumber(ns.db.fadeInTime)) or 1.5) + 1)
 	local lines = ns.AddonKit.Run(target, plan.at)
 	CinematicDB[LogKey(target)] = lines

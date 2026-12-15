@@ -18,3 +18,28 @@ A large set of game tweaks, each a box in its window. The ones that draw on scre
 - tested (q0d82): its settings are private while it runs and written over `LeaPlusDB` at PLAYER_LOGOUT, so a value set before is lost. A frame that registers PLAYER_LOGOUT after it writes `LeaPlusDB` last (Dev/LeatrixPlusSupportTest.lua, AtReload). One Reload click.
 - by code: LibDBIcon's ShowOnEnter(name, on) is the same call its Hide addon buttons box makes, no reload.
 - out of reach: opening the bag (a right-click on the map).
+
+("built" = in main's working copy, uncommitted. Proven in game 2026-12-15, q52b5 and q55a6: XP bar rows, header hidden after CineMode and up on hover, Glass header, bag buttons, no button outlasting a hidden map. Not tested: hovering the XP bar; the addon kit run for it, q542f, never ran its own probes.)
+
+## Every frame it draws (1.60.42, full pass 2026-12-13)
+| Its part | Line | What we do |
+|---|---|---|
+| XP bar: unnamed holder, a row per slot (row 1 the game's main slot, row 2 the other) | 16547 | built: each row goes with our slot stand-in (StatusBars.lua SB.ReplaceRows), XP always its row 1 |
+| Square map's header bar | 19940 | minimapheader row; built: found in every theme by what the tracking button is anchored to |
+| Zone name, tracking, calendar, clock with Show header on hover: alpha set only while its own 0.2 s fade runs, 0 at rest | 20558-20830 | on our header rows, built: its alpha followed, hooked (Tools/offline/leatrixheader.lua: 10 FAIL before, all pass now) |
+| Button bag | 19400 | minimapaddons row; built: its own fade followed, its buttons let go as it opens |
+| Copies of addon buttons | 20820 | minimapaddons row, fine (q0d82) |
+| Map border, map effects | 19342 | the map's children: go with it |
+| Flight bar | 21618 | own row; the fields we tell it by are unchanged |
+| Druid mana bar, player chain, class colors | 23173, 12680, 12896 | parts of the player, target and pet frames: go with them. Beside our Unit Frames look: not tested |
+| Ready timer | 21272 | on the game's popup, left alone |
+| Black borders | 26770 | textures on WorldFrame, left alone |
+| Recent chat, info card, report, summon and destroy windows | 24304, 2314, 21957, 5536, 13798 | windows you open, or asked of you: left alone |
+| Spell rank flash | 6746 | a moment on a button, left alone |
+| Info button, key buttons, list tooltips | 4138, 4802, 11833, 31028 | never drawn, or tooltips: left alone |
+
+## What it changes that we touch too
+- Enhance minimap against our Minimap look: ours already stands aside for a square map (Style/MinimapStyle.lua OthersSkinIt); the Addon Conflicts row says so since this pass.
+- Hide keybind and macro text: both hide the same texts at alpha 0; nothing to settle.
+- Max camera zoom, Disable screen effects, Combat plates: the same game settings as our Graphics page; the last one set wins.
+- Hide zone text, event toasts, alerts, stance bar, social and chat buttons: it hides the game's; our rows have nothing to bring back.

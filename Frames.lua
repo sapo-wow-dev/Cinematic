@@ -1849,9 +1849,14 @@ do
 	-- Header art another addon sets the alpha of itself (Leatrix Plus's header
 	-- opacity): left to it, never set back to full here.
 	ns.headerArtLeftAlone = ns.headerArtLeftAlone or {}
+	-- Header frames whose art goes with them, not with the header's row: an
+	-- addon hides the whole button at rest (Leatrix Plus's Show header on
+	-- hover), and art ignoring its alpha stayed on screen.
+	ns.headerArtRides = ns.headerArtRides or {}
 	local function AddHeaderArt(region, over)
 		if type(region) ~= "table" or headerSeen[region] or type(region.SetAlpha) ~= "function"
-			or IsForbidden(region) or ns.headerArtLeftAlone[region] then
+			or IsForbidden(region) or ns.headerArtLeftAlone[region]
+			or (next(ns.headerArtRides) and ns.headerArtRides[region:GetParent()]) then
 			return
 		end
 		headerSeen[region] = true
@@ -18468,6 +18473,26 @@ end
 
 function ns.IsFaded(frame)
 	return seen[frame] or false
+end
+
+-- An unnamed frame whose alpha the addon sets: followed at once, whichever
+-- group takes it (ns.FollowOwnAlpha, by the frame itself).
+function ns.FollowFrameAlpha(frame)
+	ownAlphaFrames[frame], hookedFrames[frame] = true, true
+	if seen[frame] then RemoveFrame(frame) end
+end
+
+-- Frames of a group that fn(frame) picks, let go: their own alpha back, and
+-- following their parent's again.
+function ns.LetGoOf(group, fn)
+	local list
+	for _, entry in ipairs(ns.managed) do
+		if entry.group == group and fn(entry.frame) then
+			list = list or {}
+			list[#list + 1] = entry.frame
+		end
+	end
+	for _, frame in ipairs(list or {}) do RemoveFrame(frame) end
 end
 
 -- fn runs with each scan for the frames to fade.

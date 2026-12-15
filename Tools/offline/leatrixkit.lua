@@ -47,18 +47,30 @@ local ns = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc", funct
 		"UnitExists", "MouseIsOver", "InCombatLockdown", "UnitAffectingCombat" }) do
 		_G[name] = function() return false end
 	end
-	GetMouseFoci = function() return {} end
-	GetCursorPosition = function() return 900, 100 end
+	GetMouseFoci = function() return mouse and { Minimap } or {} end
+	-- (On the map where it is or was, a hidden one moved off the screen too.)
+	GetCursorPosition = function()
+		if mouse then return 1200, 900 end
+		return 900, 100
+	end
 	ChatEdit_GetActiveWindow = function() return nil end
 	C_Minimap = setmetatable({ GetNumTrackingTypes = function() return 0 end },
 		{ __index = function() return function() end end })
 	GetUIPanel = GetUIPanel or function() return nil end
 	rawset(C_AddOns, "IsAddOnLoaded", function(name) return name == "Leatrix_Plus" end)
 	rawset(_G, "LeaPlusDB", { EnhanceXPBar = "On", XPBarShowBar = "On", MinimapModder = "On", SquareMinimap = "On",
-		HideMiniAddonButtons = "On", MinimapButtonBag = "On", MiniHeaderTheme = 2, MiniHeaderOnHover = "Off" })
+		HideMiniAddonButtons = "On", MinimapButtonBag = "On", MiniHeaderTheme = 2, MiniHeaderOnHover = "On" })
+	MinimapCluster = CreateFrame("Frame", "MinimapCluster", UIParent)
+	MinimapCluster.ZoneTextButton = CreateFrame("Button", "MinimapZoneTextButton", MinimapCluster)
+	MinimapCluster.Tracking = CreateFrame("Frame", nil, MinimapCluster)
+	GameTimeFrame = CreateFrame("Button", "GameTimeFrame", MinimapCluster)
+	TimeManagerClockButton = CreateFrame("Button", "TimeManagerClockButton", MinimapCluster)
 end)
 Minimap.GetZoom, Minimap.SetZoom = function() return 0 end, function() end
 Minimap.GetZoomLevels = function() return 3 end
+Minimap:SetSize(200, 200)
+Minimap:ClearAllPoints()
+Minimap:SetPoint("CENTER", UIParent, "BOTTOMLEFT", 1200, 900)
 StatusTrackingBarManager = CreateFrame("Frame", "StatusTrackingBarManager", UIParent)
 StatusTrackingBarManager:SetAlpha(0)
 -- Its XP bar.
@@ -67,7 +79,7 @@ xp:SetSize(260, 24)
 xp:SetPoint("CENTER")
 for i = 1, 2 do
 	local row = CreateFrame("Frame", nil, xp)
-	row.pct, row.segments, row.skin = {}, {}, {}
+	row.pct, row.segments, row.skin, row.bar = {}, {}, {}, {}
 	if i == 2 then row:Hide() end
 end
 -- Its header.
@@ -75,6 +87,16 @@ local header = CreateFrame("Frame", nil, Minimap)
 header:SetSize(200, 26)
 header.GetBackdrop = function()
 	return { bgFile = "Interface\\ChatFrame\\ChatFrameBackground", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark" }
+end
+MinimapCluster.Tracking:SetPoint("CENTER", header, "LEFT", 12, 0)
+-- Its Show header on hover: their alpha set only as it fades in or out.
+local headerAt = 1
+local function HeaderFade()
+	local want = mouse and 1 or 0
+	if headerAt == want then return end
+	headerAt = want > headerAt and math.min(1, headerAt + 0.25) or math.max(0, headerAt - 0.2)
+	for _, frame in ipairs({ MinimapCluster.ZoneTextButton, MinimapCluster.Tracking, GameTimeFrame, TimeManagerClockButton,
+		header }) do frame:SetAlpha(headerAt) end
 end
 -- LibDBIcon with one copied button.
 local lib = { objects = {} }
@@ -105,6 +127,7 @@ ns.IsCineModeOn = function() return cine end
 Cinematic_ToggleCineMode = function() cine = not cine end
 for _, key in ipairs(ns.HANDLE_SWITCHES) do db[key] = true end
 db.hiddenAlpha = 0
+db.mouseover = true
 Screenshot = function() end
 ns.PadTestBoxHide = function() end
 ns.PadTestBox = function(words)
@@ -112,7 +135,20 @@ ns.PadTestBox = function(words)
 	if words:find("Move your mouse over", 1, true) or words:find("Right-click the minimap", 1, true) then
 		local open = words:find("Right-click", 1, true) and not bagOpen
 		if words:find("Right-click", 1, true) then bagOpen = true end
-		C_Timer.After(1, function() mouse = true if open then bag:Show() end end)
+		C_Timer.After(1, function()
+			mouse = true
+			-- (Shown, then the hidden button taken into it, as it does.)
+			if open then
+				lib:ShowOnEnter("LeaPlusCustomIcon_JourneyTrackerMinimapButton", false)
+				ns.BuildManagedList()
+				copy:Hide()
+				bag:SetAlpha(0)
+				bag:Show()
+				copy:Show()
+				copy:SetParent(bag)
+				for step = 1, 10 do C_Timer.After(step * 0.1, function() bag:SetAlpha(step / 10) end) end
+			end
+		end)
 		C_Timer.After(5, function() mouse = false end)
 		C_Timer.After(6.5, function() bag:Hide() end)
 	end
@@ -129,6 +165,7 @@ for _ = 1, 300 / 0.05 do
 	end
 	table.sort(due, function(a, b) return a.at < b.at end)
 	for _, timer in ipairs(due) do pcall(timer.fn) end
+	HeaderFade()
 	ns.UpdateFrames(cine, 0.05)
 	local watch = ns.TestKit.leatrixWatch
 	if watch:IsShown() then watch:GetScript("OnUpdate")(watch, 0.05) end
@@ -146,6 +183,7 @@ if (arg and arg[1] == "log") or not done or broke then
 end
 Check("the test reaches DONE", done ~= nil, done)
 Check("no error of its own", broke == nil, broke)
+Check("every verdict passes", done ~= nil and done:find(" 0 fail", 1, true) ~= nil, done)
 Check("CineMode is back off", cine == false)
 local left
 for key in pairs(db.frameForce or {}) do left = key end

@@ -23,8 +23,9 @@ local ADDON = "Leatrix_Plus"
 -- Its settings for each half ("On" / "Off", the header theme's number: 2
 -- Black, 8 Glass, which has no backdrop of the kind our support looks for).
 local FIRST = { EnhanceXPBar = "On", XPBarShowBar = "On", MinimapModder = "On", SquareMinimap = "On",
-	HideMiniAddonButtons = "On", MinimapButtonBag = "Off", MiniHeaderTheme = 2, MiniHeaderOnHover = "Off" }
-local SECOND = { MinimapButtonBag = "On", MiniHeaderTheme = 8 }
+	HideMiniAddonButtons = "On", MinimapButtonBag = "Off", MiniHeaderTheme = 2, MiniHeaderOnHover = "On",
+	ShowPlayerChain = "On", ClassColFrames = "On" }
+local SECOND = { MinimapButtonBag = "On", MiniHeaderTheme = 8, MiniHeaderOnHover = "Off" }
 
 local function Settings()
 	local db = rawget(_G, "LeaPlusDB")
@@ -110,6 +111,16 @@ local function HeaderBar()
 	end
 end
 
+-- What its Show header on hover hides, as shown on this client.
+local function HeaderParts()
+	local cluster, list = _G.MinimapCluster, {}
+	for _, part in ipairs({ { "the zone's name", cluster.ZoneTextButton }, { "the tracking button", cluster.Tracking },
+		{ "the calendar", _G.GameTimeFrame }, { "the clock", _G.TimeManagerClockButton }, { "its header bar", (HeaderBar()) } }) do
+		if part[2] and ns.Flag(part[2]:IsShown()) then list[#list + 1] = { name = part[1], frame = part[2] } end
+	end
+	return list
+end
+
 local function Icons()
 	local stub = _G.LibStub
 	return stub and stub("LibDBIcon-1.0", true)
@@ -176,6 +187,18 @@ local function Cine(r, on)
 	if ns.IsCineModeOn() ~= on then Cinematic_ToggleCineMode() end
 	return true
 end
+-- The minimap and all on it off in CineMode for the step, whatever the player
+-- keeps up: with the map up, "never outlasts the map" says nothing (q0d82).
+local MAP_ROWS = { "minimap", "minimapheader", "minimapzone", "minimaptracking", "minimapcalendar", "minimapclock",
+	"minimapaddons" }
+local function MapGoes(r)
+	local show = {}
+	for key, value in pairs(ns.db.cineShow or {}) do show[key] = value end
+	for _, key in ipairs(MAP_ROWS) do show[key] = false end
+	r:Set("cineShow", show)
+	r:Set("alwaysShowMinimap", false)
+	ns.BumpSettings()
+end
 -- What's on screen of a frame, against a UI at full.
 local function Seen(frame)
 	if not frame or not ns.Flag(frame:IsVisible()) then return 0 end
@@ -206,6 +229,7 @@ watch:SetScript("OnUpdate", function()
 		W.over, W.mapSaid = over, map
 		if #W.lines < 60 then W.lines[#W.lines + 1] = ("%.2f map %.2f%s"):format(now - W.began, map, over and " (mouse on it)" or "") end
 	end
+	for _, part in ipairs(W.header or {}) do part.high = math.max(part.high or 0, Seen(part.frame)) end
 	for _, each in ipairs(W.list) do
 		local seen = Seen(each.button)
 		local playing = each.button.fadeOut and each.button.fadeOut:IsPlaying() or false
@@ -228,17 +252,23 @@ watch:SetScript("OnUpdate", function()
 	if bag and bag:IsShown() then
 		local alpha = Plain(bag:GetAlpha()) or 1
 		W.bagShown = (W.bagShown or 0) + 1
-		-- (A turn: up then down, or down then up, by more than 0.05. Its fade
-		-- in and out is two of them at most; a fight with ours is many.)
-		if W.bag and math.abs(alpha - W.bag) > 0.05 then
-			local way = alpha > W.bag and 1 or -1
-			if W.bagWay and way ~= W.bagWay then W.bagTurns = (W.bagTurns or 0) + 1 end
-			W.bagWay = way
+		-- (A turn: back by more than 0.05 from its furthest, however slowly.
+		-- Its fade in and out is one; a fight with ours is many.)
+		W.bagFar, W.bagWay = W.bagFar or alpha, W.bagWay or 1
+		if (alpha - W.bagFar) * W.bagWay > 0 then
+			W.bagFar = alpha
+		elseif (W.bagFar - alpha) * W.bagWay > 0.05 then
+			W.bagFar, W.bagWay, W.bagTurns = alpha, -W.bagWay, (W.bagTurns or 0) + 1
 		end
-		if not W.bag or math.abs(alpha - W.bag) >= 0.1 then
+		if math.abs(alpha - (W.bagSaid or -1)) >= 0.1 then
+			W.bagSaid = alpha
 			if #W.lines < 60 then W.lines[#W.lines + 1] = ("%.2f bag %.2f, on screen %.2f"):format(now - W.began, alpha, Seen(bag)) end
 		end
-		W.bag = alpha
+		for _, each in ipairs(W.list) do
+			if each.button:GetParent() == bag and each.button:IsShown() then
+				W.bagOver = math.max(W.bagOver or 0, Seen(each.button) - Seen(bag))
+			end
+		end
 	end
 	W.last = now
 end)
@@ -309,10 +339,17 @@ local function Xp(r)
 	if not r:Verdict(bar ~= nil, "its XP bar found by its rows' parts") and not bar then return end
 	local up = 0
 	for _, row in ipairs(rows) do if ns.Flag(row:IsShown()) then up = up + 1 end end
+	-- (Each of its rows with the bar it shows: XP always in its first.)
+	local SB = ns.StatusBars
+	r:Verdict(SB.theirRows ~= nil and SB.theirRows[1] == rows[1] and SB.theirRows[2] == rows[2], "Cinematic found its two rows")
+	local function Up()
+		local most = 0
+		for _, row in ipairs(rows) do most = math.max(most, Seen(row)) end
+		return most
+	end
 	local function State(label)
-		local entry = Entry(bar)
-		r:Log(("%s: its bar on screen %.2f (%d of %d row(s) up), faded by us %s; the game's bars %.2f, our slots %s %.2f, %s %.2f"):format(
-			label, Seen(bar), up, #rows, entry and entry.group or "no", Plain(_G.StatusTrackingBarManager:GetAlpha()) or -1,
+		r:Log(("%s: its rows on screen %.2f and %.2f (%d of %d up); the game's bars %.2f, our slots %s %.2f, %s %.2f"):format(
+			label, Seen(rows[1]), Seen(rows[2]), up, #rows, Plain(_G.StatusTrackingBarManager:GetAlpha()) or -1,
 			tostring(ns.StatusBars.slotKind.CinematicStatusSlot1), Plain(_G.CinematicStatusSlot1:GetAlpha()) or -1,
 			tostring(ns.StatusBars.slotKind.CinematicStatusSlot2), Plain(_G.CinematicStatusSlot2:GetAlpha()) or -1))
 	end
@@ -329,14 +366,14 @@ local function Xp(r)
 	Force(r, "rep", "hide")
 	r:Sleep(3)
 	State("Experience and Reputation bar rows hidden")
-	r:Verdict(Seen(bar) < 0.02, ("its XP bar hides with the Experience bar row (%.2f)"):format(Seen(bar)))
+	r:Verdict(Up() < 0.02, ("its XP bar hides with the Experience and Reputation bar rows (%.2f)"):format(Up()))
 	r:Verdict((Plain(_G.StatusTrackingBarManager:GetAlpha()) or 1) < 0.02, "the game's own bars stay hidden under it")
 	r:Shot("the rows hidden: no XP bar", { before = 0.3 })
 	Force(r, "xp", "show")
 	Force(r, "rep", "show")
-	r:Sleep(2)
+	r:Sleep(4)
 	State("both rows shown")
-	r:Verdict(Seen(bar) > 0.9, ("and comes back (%.2f)"):format(Seen(bar)))
+	r:Verdict(Up() > 0.9, ("and comes back (%.2f)"):format(Up()))
 	r:Verdict((Plain(_G.StatusTrackingBarManager:GetAlpha()) or 1) < 0.02, "the game's own bars don't come back with it")
 	Force(r, "xp", nil)
 	Force(r, "rep", nil)
@@ -344,10 +381,14 @@ local function Xp(r)
 	r:Sleep(5)
 	r:Verdict(ns.IsCineModeOn(), "CineMode is on")
 	State("CineMode, as you have it set")
-	local want = math.max(Plain(_G.CinematicStatusSlot1:GetAlpha()) or 0, 0)
-	if ns.StatusBars.slotKind.CinematicStatusSlot1 ~= "xp" then want = Plain(_G.CinematicStatusSlot2:GetAlpha()) or 0 end
-	r:Verdict(math.abs(Seen(bar) - want) < 0.05, ("in CineMode it's up only as the game's would be (%.2f, the game's %.2f)"):format(
-		Seen(bar), want))
+	local first = SB.slotKind.CinematicStatusSlot2 == "xp" and 2 or 1
+	for i, row in ipairs(rows) do
+		if ns.Flag(row:IsShown()) then
+			local want = SB.alpha[i == 1 and first or 3 - first]
+			r:Verdict(math.abs(Seen(row) - want) < 0.05, ("in CineMode its row %d is up only as the game's bar would be (%.2f, the game's %.2f)")
+				:format(i, Seen(row), want))
+		end
+	end
 	r:Shot("CineMode, as you have it set", { before = 0.3 })
 	Cine(r, false)
 	r:Sleep(2)
@@ -408,6 +449,7 @@ local function Buttons(r)
 	Force(r, "minimapaddons", nil)
 	r:Sleep(2)
 	-- Into CineMode and out, the mouse away.
+	MapGoes(r)
 	local w = WatchStart()
 	if Cine(r, true) then
 		r:Sleep(6)
@@ -417,6 +459,7 @@ local function Buttons(r)
 		r:Sleep(3)
 	end
 	WatchEnd(r, "into CineMode and out, its Hide addon buttons off")
+	if w.mapLow > 0.02 then return r:Skip(("the map stayed up in CineMode (%.2f): its buttons can't outlast it"):format(w.mapLow)) end
 	for _, each in ipairs(w.list) do
 		r:Verdict((each.aboveFor or 0) < 0.1, ("%s never outlasts the map (over it by %.2f for %.2f s)"):format(each.name,
 			each.above or 0, each.aboveFor or 0))
@@ -427,14 +470,20 @@ local function Hover(r)
 	if not Ready(r) then return end
 	local lib = Icons()
 	for _, name in ipairs(lib:GetButtonList()) do lib:ShowOnEnter(name, true) end
+	MapGoes(r)
 	if not Cine(r, true) then return r:Skip("no CineMode here") end
 	r:Sleep(4)
 	local w = WatchStart()
+	w.header = HeaderParts()
 	r:WaitFor("Move your mouse over the minimap for about 2 seconds, then well away from it", {
 		check = function() return w.leftAt and GetTime() - w.leftAt > 6 end })
 	r:Verdict(ns.IsCineModeOn(), "CineMode stayed on")
 	LogButtons(r, "after the mouse left")
 	WatchEnd(r, "one pass of the mouse in CineMode")
+	for _, part in ipairs(w.header) do
+		r:Verdict((part.high or 0) > 0.9, ("%s came up with the mouse (%.2f)"):format(part.name, part.high or 0))
+		r:Verdict(Seen(part.frame) < 0.02, ("%s is gone after (%.2f)"):format(part.name, Seen(part.frame)))
+	end
 	local up = 0
 	for _, each in ipairs(w.list) do
 		if (each.high or 0) > 0.5 then up = up + 1 end
@@ -445,7 +494,12 @@ local function Hover(r)
 	r:Log(("%d of %d button(s) came up with the mouse"):format(up, #w.list))
 	r:Shot("after the mouse left: no buttons", { before = 0.3 })
 	Cine(r, false)
-	r:Sleep(1.5)
+	r:Sleep(3)
+	for _, part in ipairs(w.header) do
+		r:Verdict(Seen(part.frame) < 0.02, ("after CineMode %s stays hidden till the mouse is on the map (%.2f)"):format(part.name,
+			Seen(part.frame)))
+	end
+	r:Shot("after CineMode: no header", { before = 0.3 })
 end
 
 local function Bag(r)
@@ -474,6 +528,11 @@ local function Bag(r)
 	WatchEnd(r, "the bag opened and closed in CineMode")
 	r:Verdict((w.bagTurns or 0) <= 1, ("its bag fades in and out once, no flicker (%d turns of its alpha)"):format(w.bagTurns or 0))
 	r:Verdict(not ns.Flag(bag:IsShown()), "its bag closed by itself")
+	if w.bagOver then
+		r:Verdict(w.bagOver < 0.05, ("the buttons in its bag fade with it (over it by %.2f at most)"):format(w.bagOver))
+	else
+		r:Skip("no button was in its bag while it was open")
+	end
 	for _, each in ipairs(w.list) do
 		r:Verdict((each.last or 0) < 0.02, ("%s is gone after (%.2f, on %s)"):format(each.name, each.last or 0, ParentName(each.button)))
 	end
@@ -489,6 +548,7 @@ ns.TestKit.Define({
 	about = "its XP bar, the minimap buttons it copies, its button bag and header fade with their rows",
 	needs = "Out of fights, anywhere quiet",
 	gamepad = false,
+	settings = { "styleGeneral", "ufStyle" },
 	files = { "Support/LeatrixPlus.lua", "Dev/LeatrixPlusSupportTest.lua" },
 	context = function()
 		return ("Leatrix Plus loaded %s, version %s"):format(tostring(ns.AddonUp(ADDON)),
@@ -541,8 +601,31 @@ ns.TestKit.Define({
 				buttons = { { kind = "reload" } } })
 		end },
 		{ key = "xp", title = "its XP bar", handsOff = true, seconds = 25, run = Xp },
-		{ key = "header", title = "its minimap header", handsOff = true, run = function(r)
-			if Ready(r) then Header(r, "Black") end
+		{ key = "header", title = "its minimap header and unit frame extras", handsOff = true, run = function(r)
+			if not Ready(r) then return end
+			local list = HeaderParts()
+			r:Verdict(#list >= 4, ("its header is there (%d parts)"):format(#list))
+			for _, part in ipairs(list) do
+				local entry = Entry(part.frame)
+				r:Verdict(entry ~= nil and entry.ownAlpha == true, ("%s is on a row of ours, its own alpha followed"):format(part.name))
+				r:Verdict(Seen(part.frame) < 0.02, ("%s is hidden till the mouse is on the map (%.2f)"):format(part.name, Seen(part.frame)))
+			end
+			r:Shot("its header at rest: none", { before = 0.3 })
+			-- (Our blank mask over its square one, the map left up: its ground must
+			-- go. In a shot only, the mask can't be read back. Fixed in 92d72260.)
+			ns.SetMinimapBlobsHidden(true)
+			r:Shot("the map's ground gone, its border left", { before = 0.5 })
+			ns.SetMinimapBlobsHidden(false)
+			r:Shot("the square map back", { before = 0.5 })
+			-- (Our Unit Frames look on, with every switch over it: it's what Q10 asks.)
+			local key = "ufStyle"
+			while key do
+				if not ns.db[key] then r:Set(key, true) end
+				key = ns.PageSwitchOf(key)
+			end
+			r:Sleep(1)
+			r:Verdict(ns.StyleOn("ufStyle"), "Unit Frames look on, with its player chain and class colors")
+			r:Shot("its player chain and class colors beside our Unit Frames look", { before = 0.5 })
 		end },
 		{ key = "buttons", title = "its minimap buttons", handsOff = true, seconds = 35, run = Buttons },
 		{ key = "hover", title = "its minimap buttons under your mouse", run = Hover },

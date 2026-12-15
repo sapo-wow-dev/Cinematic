@@ -214,6 +214,34 @@ Check("a second time for the same stage: FAIL, left out", Has(log, "FAIL.-the ad
 	and RunLog("DaylightUI") == nil and CinematicDB.addonKitRetry == nil, Has(log, "FAIL"))
 Find("SomeOtherAddon").loaded = false
 
+-- 8 its ready recipe asks for a Reload inside the probes step (Leatrix Plus,
+-- run q542f, 2026-12-15): the run picks up at the NEXT step, so its probes were
+-- lost. They're marked, and taken in that step, once.
+local optionsTake = false
+ns.TestKit.DefineAddonReady("DaylightUI", {
+	ready = function() return optionsTake end,
+	make = function(r)
+		r:WaitFor("Reload, so its options take", { check = function() return false end, buttons = { { kind = "reload" } } })
+	end,
+})
+CinematicDB.addonKitReadyAsked = nil -- (a new run's plan clears it)
+CinematicDB[ns.AddonKitLogKey("DaylightUI")] = nil
+ns.HandleSlash("debug addonkit 5")
+Advance(10)
+log = CinematicDB.addonKitTestLog
+Check("a setup Reload in the probes step: asked, no probes yet", Has(log, "Reload, so its options take") ~= nil
+	and RunLog("DaylightUI") == nil, Has(log, "FAIL"))
+Check("and its probes marked for the next step", CinematicDB.addonKitRetry == 2, CinematicDB.addonKitRetry)
+ns.HandleSlash("debug addonkit") -- (stops, as the Reload would)
+Advance(3)
+optionsTake = true -- (the Reload took them)
+ns.HandleSlash("debug addonkit 6")
+Advance(10)
+log = CinematicDB.addonKitTestLog
+Check("after it: its probes, taken in the step it picks up at", RunLog("DaylightUI") ~= nil
+	and Has(log, "again: target 2's probes") ~= nil, Has(log, "FAIL"))
+Check("and not marked again", CinematicDB.addonKitRetry == nil, CinematicDB.addonKitRetry)
+
 if fails > 0 then
 	for _, line in ipairs(CinematicDB.addonKitTestLog or {}) do print("  | " .. line) end
 end

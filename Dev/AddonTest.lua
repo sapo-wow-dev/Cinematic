@@ -679,6 +679,15 @@ local function Coverage(frame, managedBy)
 			return at == frame and ("faded in " .. tostring(entry.group))
 				or ("in %s, faded in %s"):format(Name(at), tostring(entry.group))
 		end
+		-- (An addon's bar that stands where the game's Experience and Reputation
+		-- bars were (Leatrix Plus's XP bar): StatusBars.lua follows its rows with
+		-- our slots, not a row of the Addon Frames list. Addon kit run q17ae,
+		-- 2026-12-15, called its bar NOT COVERED though it hid and came back.)
+		local theirRows = ns.StatusBars and ns.StatusBars.theirRows
+		if theirRows and (at == theirRows[1] or at == theirRows[2]) then
+			return at == frame and "followed with the Experience and Reputation bar rows"
+				or ("in %s, followed with the Experience and Reputation bar rows"):format(Name(at))
+		end
 		-- (A tooltip's parts show with the tooltip, on hover: not a HUD frame.)
 		if Call(at, "GetObjectType") == "GameTooltip" then return "in a tooltip (shows on hover)" end
 		local name = Call(at, "GetName")

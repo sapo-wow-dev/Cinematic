@@ -10,14 +10,22 @@
 --   (a player's report, 2026-11-12). Its black border is the map's child, so
 --   it goes with the map. The game's header strip it holds at its own
 --   opacity is left to it.
+-- - Show header on hover (beside it): it keeps the zone's name, tracking,
+--   calendar, clock and its header bar at alpha 0 till the mouse is on the
+--   map. Their alpha is followed, so CineMode's end doesn't bring them up.
+-- - Its XP bar (Enhance XP bar) stands in for the game's, which it holds at
+--   alpha 0: its two rows fade with the Experience and Reputation bar rows
+--   (StatusBars.lua's SB.ReplaceRows; a player's report, 2026-12-13).
 -- - Its minimap button bag (right-click the minimap) fades with the Addon
---   buttons row, as MinimapButtonButton's does.
+--   buttons row, as MinimapButtonButton's does, on top of its own fade. The
+--   buttons it takes are let go as it opens, and fade with it.
 -- - Its flight bar (Show flight times) gets a row of its own on the Addon
 --   Frames page.
 -- - Its Set edit mode layout puts a layout back on every login, like
 --   DaylightUI's: profiles' layouts are left to it then (Layouts.lua).
 -- - Its tooltip backgrounds tinted by faction (Enhance tooltip) against the
---   Style hub's Tooltip Style page: an Addon Conflicts row.
+--   Style hub's Tooltip Style page, and its square minimap against the
+--   Minimap Style page: an Addon Conflicts row each.
 --
 -- Its settings are read from its saved variables (LeaPlusDB: "On" for a
 -- ticked box), loaded before its code runs; most take a reload to change.
@@ -51,12 +59,54 @@ table.insert(ns.ADDON_FRAMES, {
 -- (a plain background in its border's art).
 local HEADER_BACK = "chatframebackground$"
 local HEADER_EDGE = "ui%-dialogbox%-background%-dark$"
-local function IsHeaderBar(frame)
+local function IsDarkBar(frame)
 	if not Usable(frame) or frame:GetName() or type(frame.GetBackdrop) ~= "function" then return false end
 	local ok, back = pcall(frame.GetBackdrop, frame)
 	return ok and type(back) == "table" and type(back.bgFile) == "string" and type(back.edgeFile) == "string"
 		and back.bgFile:lower():find(HEADER_BACK) ~= nil and back.edgeFile:lower():find(HEADER_EDGE) ~= nil
 end
+-- In any of its themes (Glass has no background, Blizzard no backdrop): what
+-- it anchors the game's tracking button to. Else by the dark bar's backdrop.
+local function FindHeaderBar()
+	local map = _G.Minimap
+	local tracking = type(_G.MinimapCluster) == "table" and _G.MinimapCluster.Tracking
+	if Usable(tracking) then
+		local _, bar = tracking:GetPoint(1)
+		if Usable(bar) and bar ~= map and not bar:GetName() and bar:GetParent() == map then return bar end
+	end
+	for _, child in ipairs({ map:GetChildren() }) do
+		if IsDarkBar(child) then return child end
+	end
+end
+
+-- Its XP bar's two rows: in an unnamed frame on the screen, told by their
+-- parts. nil: not there.
+local function IsXpRow(frame)
+	return Usable(frame) and type(frame.pct) == "table" and type(frame.segments) == "table"
+		and type(frame.skin) == "table" and type(frame.bar) == "table"
+end
+local function FindXpRows()
+	for _, frame in ipairs({ UIParent:GetChildren() }) do
+		if Usable(frame) and not frame:GetName() and frame:GetNumChildren() >= 2 then
+			local first, second = frame:GetChildren()
+			if IsXpRow(first) and IsXpRow(second) then return { first, second } end
+		end
+	end
+end
+
+-- What the addon kit sees differ with it loaded (run q17ae, 2026-12-15).
+ns.AddonKitExpect("Leatrix_Plus", "hook.Minimap.SetMaskTexture", "state", "replaced with it loaded: its square map puts its own mask back (Tools/offline/leatrixmask.lua)")
+ns.AddonKitExpect("Leatrix_Plus", "hook.SetCVar", "state", "replaced with it loaded (addon kit run q17ae, 2026-12-15)")
+ns.AddonKitExpect("Leatrix_Plus", "touch.SetCVar", "sameAsLogin", "replaced with it loaded (addon kit run q17ae, 2026-12-15)")
+ns.AddonKitExpect("Leatrix_Plus", "hook.StaticPopup_Show", "state", "replaced with it loaded (addon kit run q17ae, 2026-12-15)")
+ns.AddonKitExpect("Leatrix_Plus", "touch.StaticPopup_Show", "sameAsLogin", "replaced with it loaded (addon kit run q17ae, 2026-12-15)")
+ns.AddonKitExpect("Leatrix_Plus", "touch.PlayerFrame_ToPlayerArt", "sameAsLogin", "replaced with it loaded (addon kit run q17ae, 2026-12-15)")
+ns.AddonKitExpect("Leatrix_Plus", "touch.PlayerFrame_ToVehicleArt", "sameAsLogin", "replaced with it loaded (addon kit run q17ae, 2026-12-15)")
+ns.AddonKitExpect("Leatrix_Plus", "touch.AddonCompartmentFrame", "*", "hidden with it loaded (addon kit run q17ae, 2026-12-15)")
+ns.AddonKitExpect("Leatrix_Plus", "touch.MinimapCompassTexture", "*", "hidden with it loaded (addon kit run q17ae, 2026-12-15)")
+ns.AddonKitExpect("Leatrix_Plus", "touch.GameTimeFrame", "alpha", "0 at rest: its Show header on hover (followed since this pass)")
+ns.AddonKitExpect("Leatrix_Plus", "touch.TimeManagerClockButton", "alpha", "0 at rest: its Show header on hover (followed since this pass)")
+ns.AddonKitExpect("Leatrix_Plus", "touch.StatusTrackingBarManager", "alpha", "0 for good: its Enhance XP bar hides the game's bars and draws its own (followed since this pass)")
 
 ns.WhenAddonLoads("Leatrix_Plus", function()
 	-- The game's header strip: Enhance minimap holds it at its Header opacity
@@ -67,20 +117,54 @@ ns.WhenAddonLoads("Leatrix_Plus", function()
 		ns.headerArtLeftAlone = ns.headerArtLeftAlone or {}
 		ns.headerArtLeftAlone[zone.StateTexture] = true
 	end
-	local headerBar
-	ns.AddScanner(function()
-		if not On("MinimapModder") then return end
-		if On("SquareMinimap") and not headerBar and type(Minimap) == "table" and Minimap.GetChildren then
-			for _, child in ipairs({ Minimap:GetChildren() }) do
-				if IsHeaderBar(child) then headerBar = child break end
+	-- (Followed whether Show header on hover is on or not: its box takes
+	-- effect with no reload. A hook on four of the game's frames.)
+	if On("MinimapModder") then
+		local tracking = type(_G.MinimapCluster) == "table" and _G.MinimapCluster.Tracking
+		if Usable(zone) then ns.FollowFrameAlpha(zone) end
+		if Usable(tracking) then ns.FollowFrameAlpha(tracking) end
+		ns.FollowOwnAlpha({ "GameTimeFrame", "TimeManagerClockButton" }, true)
+		if On("MiniHeaderOnHover") then
+			local rides = ns.headerArtRides or {}
+			ns.headerArtRides = rides
+			for _, frame in ipairs({ zone or false, tracking or false, _G.GameTimeFrame or false }) do
+				if frame then rides[frame] = true end
 			end
 		end
+	end
+	local headerBar, bagHooked
+	-- (Its XP bar is made as it loads: looked for in the first scans only.)
+	local xpLooks = On("EnhanceXPBar") and 10 or 0
+	ns.AddScanner(function()
+		if xpLooks > 0 then
+			xpLooks = xpLooks - 1
+			local rows = FindXpRows()
+			if rows then
+				xpLooks = 0
+				ns.StatusBars.ReplaceRows(rows)
+			end
+		end
+		if not On("MinimapModder") then return end
+		if On("SquareMinimap") and not headerBar and type(Minimap) == "table" and Minimap.GetChildren then
+			headerBar = FindHeaderBar()
+		end
 		if headerBar and not ns.IsFaded(headerBar) then
-			ns.AddFoundFrame(headerBar, "minimapheader", false, false)
+			ns.AddFoundFrame(headerBar, "minimapheader", true, true)
 		end
 		local bag = _G.LeaPlusGlobalMinimapCombinedButtonFrame
-		if On("MinimapButtonBag") and Usable(bag) and not ns.IsFaded(bag) then
-			ns.AddFoundFrame(bag, "minimapaddons", false, false)
+		if On("MinimapButtonBag") and Usable(bag) then
+			if not ns.IsFaded(bag) then ns.AddFoundFrame(bag, "minimapaddons", true, true) end
+			-- (Shown before it takes the buttons, which are hidden till then:
+			-- let go there, or they ignored its fade in, at full from its first
+			-- moment, till the next scan. Run q0d82.)
+			if not bagHooked then
+				bagHooked = true
+				bag:HookScript("OnShow", function()
+					ns.LetGoOf("minimapaddons", function(frame)
+						return frame ~= bag and ns.IsAddonMapButton(frame) and not ns.Flag(frame:IsShown())
+					end)
+				end)
+			end
 		end
 	end)
 
@@ -104,4 +188,11 @@ ns.WhenAddonLoads("Leatrix_Plus", function()
 		theirs = function() return On("TipModEnable") and On("TipBackSimple") end,
 		ours = function() return ns.StyleOn("tooltipStyle") end,
 		onPick = function() if ns.RefreshTooltipStyle then ns.RefreshTooltipStyle() end end })
+
+	ns.AddConflict({ key = "style:minimap", addon = LABEL, label = "Minimap look", group = "style", noBoth = true,
+		about = "Its square minimap: left as Leatrix Plus draws it, or also colored by the Style hub's Minimap " ..
+			"page, which puts its ring and buttons in the theme's color",
+		theirs = function() return On("MinimapModder") and On("SquareMinimap") end,
+		ours = function() return ns.StyleOn("minimapStyle") end,
+		onPick = function() if ns.RefreshMinimapStyle then ns.RefreshMinimapStyle() end end })
 end)

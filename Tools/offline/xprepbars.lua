@@ -147,6 +147,25 @@ Check(bar1:GetAlpha() == 0.4, "ours (the same as given) left as it is")
 StandInAlpha(1, 1)
 Check(bar1:GetAlpha() == 1 and main.BarFrameTexture:GetAlpha() == 1, "up again: all at 1")
 
+-- 2e Another addon's two bars in the slots' place (Leatrix Plus's, XP always in
+-- its first): each fades with the slot whose bar it shows, as the slots swap too.
+do
+	local xpRow, otherRow = Noted(CreateFrame("Frame")), Noted(CreateFrame("Frame"))
+	main.shownBarIndex, second.shownBarIndex = 4, -1
+	SB.Sort()
+	SB.ReplaceRows({ xpRow, otherRow })
+	StandInAlpha(1, 0)
+	StandInAlpha(2, 1)
+	Check(xpRow:GetAlpha() == 0 and otherRow:GetAlpha() == 1, "replaced, XP in the main slot: its first bar with it")
+	main.shownBarIndex, second.shownBarIndex = 1, 4
+	SB.Sort()
+	Check(xpRow:GetAlpha() == 1 and otherRow:GetAlpha() == 0, "replaced, a faction watched: XP's bar with the second slot",
+		("%s %s"):format(tostring(xpRow:GetAlpha()), tostring(otherRow:GetAlpha())))
+	Check(ns.hoverStandIn[xpRow] == _G[SECOND] and ns.hoverStandIn[otherRow] == _G[MAIN], "replaced: the mouse on each counts as on its slot")
+	SB.theirRows, SB.rowOf = nil, {}
+	StandInAlpha(1, 1)
+end
+
 -- 3 The step math.
 local B = SB.Bucket
 Check(B(49, 1000, 5) == 0 and B(50, 1000, 5) == 1 and B(999, 1000, 5) == 19 and B(1000, 1000, 5) == 20,

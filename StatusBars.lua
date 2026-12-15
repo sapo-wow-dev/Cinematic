@@ -103,6 +103,7 @@ function SB.Sort()
 		end
 	end
 	if moved then
+		SB.PlaceRows()
 		-- (The pass's list kept for seconds when nothing it compares changed:
 		-- worked out again, q7010.)
 		if ns.ForgetCombatShown then ns.ForgetCombatShown() end
@@ -281,6 +282,8 @@ local function Hold(part, i)
 	hooksecurefunc(part, "SetAlpha", SB.Held)
 end
 function SB.ApplyAlpha(i)
+	local row = SB.rowOf[i]
+	if row then row:SetAlpha(SB.alpha[i]) end
 	local container = _G[SLOTS[i]]
 	if not container then
 		Note(("slot %d: apply %.2f, no slot yet"):format(i, SB.alpha[i]))
@@ -342,6 +345,34 @@ for i, name in ipairs(STAND_INS) do
 	end)
 end
 
+-- Another addon's bars in place of the game's (Leatrix Plus's Enhance XP bar,
+-- Support/LeatrixPlus.lua): its frame for each slot's bar fades with that
+-- slot's stand-in, which sits over it for the mouse. rows: its two frames, XP
+-- in the first whichever slot the game has it in, the other bar in the second.
+-- Cost: one SetAlpha more a fade step; placed again only as the slots swap.
+SB.rowOf = {} -- slot -> its frame
+function SB.ReplaceRows(rows)
+	SB.theirRows = rows
+	for _, name in ipairs(STAND_INS) do ns.HOVER_BY_RECT[name] = true end -- (its frames can let the mouse through)
+	SB.PlaceRows()
+end
+function SB.PlaceRows()
+	local rows = SB.theirRows
+	if not rows then return end
+	local swapped = SB.slotKind[STAND_INS[2]] == "xp"
+	ns.hoverStandIn = ns.hoverStandIn or setmetatable({}, { __mode = "k" })
+	for i, row in ipairs(rows) do
+		local slot = swapped and 3 - i or i
+		local standIn = standIns[slot]
+		SB.rowOf[slot] = row
+		ns.hoverStandIn[row] = standIn
+		standIn:ClearAllPoints()
+		standIn:SetAllPoints(row)
+		row:SetAlpha(SB.alpha[slot])
+	end
+	ns.hoverStandInVersion = (ns.hoverStandInVersion or 0) + 1
+end
+
 local events = CreateFrame("Frame")
 SB.events = events
 local hooked = false
@@ -382,6 +413,7 @@ events:SetScript("OnEvent", function(_, event)
 	if event == "PLAYER_ENTERING_WORLD" then
 		HookSlots()
 		SB.Sort()
+		SB.PlaceRows() -- (HookSlots put the stand-ins over the game's slots)
 		-- (The first readings: what later ones are compared with.)
 		SB.Check("xp")
 		SB.Check("rep")
