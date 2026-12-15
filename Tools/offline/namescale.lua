@@ -62,6 +62,21 @@ if client == "retail" then
 	local same = true
 	for yards = 2, 50, 4 do if Look(yards) ~= 1 then same = false end end
 	Check(same, "retail: size 1 at every distance (unchanged)")
+	-- Same size at any distance: the text is put at the UI's scale right after the
+	-- measure, so the measure gives no plate ratio (release review 2026-12-15).
+	local oldUi, oldPhys = UIParent.GetEffectiveScale, GetPhysicalScreenSize
+	UIParent.GetEffectiveScale = function() return 0.64 end -- luacheck: ignore 122
+	GetPhysicalScreenSize = function() return 2560, 1440 end -- luacheck: ignore 111 121
+	local fixedText = { pxBase = 14, GetEffectiveScale = function() return 0.64 * 0.4 end }
+	ns.db.plateNameFixedSize = true
+	ns.PlateNamePxPer(fixedText)
+	Check(fixedText.pxPer ~= nil and fixedText.scaleRatio == nil, "retail, same size at any distance: measured, no plate ratio")
+	ns.db.plateNameFixedSize = false
+	local freeText = { pxBase = 14, GetEffectiveScale = function() return 0.64 * 0.4 end }
+	ns.PlateNamePxPer(freeText)
+	Check(freeText.scaleRatio and math.abs(freeText.scaleRatio - 0.4) < 0.01, "retail, not same size: the plate's ratio taken (0.4)")
+	ns.db.plateNameFixedSize = nil
+	UIParent.GetEffectiveScale, GetPhysicalScreenSize = oldUi, oldPhys -- luacheck: ignore 111 121 122
 	print(failed == 0 and "ALL PASS" or (failed .. " FAILED"))
 	return
 end
@@ -210,6 +225,31 @@ if Update and ns.PlateNameZoom then
 		last = stuck.size
 	end
 	Check(steps == 0, ("walking: the name's size held while its plate's scale drifts 25%% (%d steps)"):format(steps))
+	-- The same walk on a plate the game draws at 0.4 of the UI's scale (the on-screen
+	-- floor works): the ratio is held with pxPer, so the name makes no steps as the
+	-- plate drifts (release review 2026-12-15), and it shows at the floor or more.
+	local sizeByWas = ns.db.plateNameSizeBy
+	ns.db.plateNameSizeBy = "fixed"
+	effective = 0.64 * 0.4
+	local driftText = { pxBase = 14, GetEffectiveScale = function() return effective end }
+	ns.PlateNamePxPer(driftText)
+	Update(driftText)
+	local first = driftText.size
+	local firstRatio = driftText.scaleRatio
+	local smallSteps, smallLast = 0, driftText.size
+	for i = 1, 60 do
+		effective = 0.64 * 0.4 * (1 + 0.25 * math.sin(i / 6))
+		ns.PlateNamePxPer(driftText)
+		Update(driftText)
+		if driftText.size ~= smallLast then smallSteps = smallSteps + 1 end
+		smallLast = driftText.size
+	end
+	Check(smallSteps == 0, ("walking on a small plate: the name's size held while the plate's scale drifts 25%% (%d steps)")
+		:format(smallSteps))
+	Check(firstRatio and math.abs(firstRatio - 0.4) < 0.01 and first * firstRatio >= 0.5 - 0.5 / 16.8,
+		("a plate at 0.4 of the UI's scale: measured %.2f, the name shows at half or more (%.2f)"):format(firstRatio or -1,
+		first * (firstRatio or 0)))
+	ns.db.plateNameSizeBy = sizeByWas
 	UIParent.GetEffectiveScale = oldUiScale -- luacheck: ignore 122
 	ns.PlateNameZoom(0)
 end

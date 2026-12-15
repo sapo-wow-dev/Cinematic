@@ -1553,8 +1553,13 @@ function ns.PlateNamePxPer(text)
 	if pxPer and pxPer < 2 then pxPer = nil end
 	-- (How the name is drawn against the UI's scale, for UpdateLook's floor on
 	-- screen: 1 on a plate at the UI's scale or a name ignoring it.)
+	-- (Taken with pxPer and held with it, below: a plate drifting as a unit
+	-- walks sets no new size, so the floor on screen doesn't step names either.
+	-- Retail with Same size at any distance: its text is scaled to the UI's
+	-- right after this measure, so it is at the UI's: no ratio.)
 	local ui = UIParent:GetEffectiveScale()
-	text.scaleRatio = pxPer and Known(ui) and ui > 0 and effective / ui or nil
+	local ratio = pxPer and Known(ui) and ui > 0 and effective / ui or nil
+	if ratio and ns.isRetail and Style("plateNameFixedSize") then ratio = nil end
 	local old = text.pxPer
 	if pxPer == old or (pxPer and old and math.abs(pxPer / old - 1) < 0.01) then return end
 	-- (Settled on a whole pixel (text.px): kept unless the measure is off by
@@ -1563,7 +1568,7 @@ function ns.PlateNamePxPer(text)
 	-- no steps while walking, the user's rule 2026-11-23. Release review
 	-- 2026-11-24, Tools/offline/namescale.lua's walking case.)
 	if pxPer and old and text.px and pxPer / old > 0.5 and pxPer / old < 2 then return end
-	text.pxPer, text.px = pxPer, nil
+	text.pxPer, text.px, text.scaleRatio = pxPer, nil, ratio
 end
 function ns.PlateNameZoom(yards) zoom = yards end -- (the same: the camera's zoom, which farWatch reads in game)
 
@@ -1616,8 +1621,17 @@ local function OwnName(plate, alpha, lineAlpha)
 	local was = ns.plateTextOf[plate]
 	if was and was ~= unitFrame and texts[was] and texts[was].plate == plate then ns.plateTextDouble = true end
 	ns.plateTextOf[plate] = unitFrame
+	-- (A first draw: the measures (pxPer, the plate's scale ratio, the row's Min
+	-- size) are taken in DrawName, after UpdateLook, so the size is worked out
+	-- again once with them: no name shown small for a moment and then jumping.
+	-- Once per text; release review 2026-12-15.)
+	local measured = text.pxPer ~= nil
 	UpdateLook(text)
 	DrawName(text, name, unit)
+	if not measured and text.pxPer then
+		UpdateLook(text)
+		if text.dirty then DrawName(text, name, unit) end
+	end
 	text:SetAlpha(alpha * into)
 	text:Show()
 	DressShown(text, alpha * into, lineAlpha and lineAlpha * into)
