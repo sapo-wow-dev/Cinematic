@@ -19,7 +19,12 @@
 --              by the test (their own code), turn your own over and say so,
 --              the target's bar with them; in a fight (you attack again) the
 --              name the game writes shows with no bar, and the keys work there
---              too; CineMode off, your own as the keys left them; shots
+--              too; with a group member's plate in view the friendly key hides
+--              and shows its bar with the box ticked, and with it unticked
+--              says the right thing and the bar stays (skipped without one);
+--              in the fight the held back plates are read for clicks, and
+--              whether this client lets plate settings change there is logged;
+--              CineMode off, your own as the keys left them; shots
 -- Everything changed is put back at the end. Into CinematicDB.namesAloneTestLog.
 -- Dev copy only.
 local _, ns = ...
@@ -102,13 +107,20 @@ local function TargetPlate()
 end
 local function Text(value) return value and ("%.2f"):format(value) or "?" end
 
+-- A group member's plate (read apart: its row is on, so its bar shows).
+local function IsGroupPlate(plate)
+	local token = plate and (plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit))
+	return token ~= nil and ns.Flag(UnitIsFriend("player", token)) and ns.Flag(UnitIsPlayer(token))
+		and not ns.Flag(UnitIsUnit(token, "player")) and (ns.Flag(UnitInParty(token)) or ns.Flag(UnitInRaid(token))) or false
+end
+
 -- The target's parts logged, and the most any other plate shows.
 local function Read(r, label)
 	local target = TargetPlate()
 	local bar, name = PlateParts(target)
 	local otherBar, otherName, others, unread = 0, 0, 0, 0
 	for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
-		if plate ~= target then
+		if plate ~= target and not IsGroupPlate(plate) then
 			local b, n = PlateParts(plate)
 			others = others + 1
 			if b == nil or n == nil then unread = unread + 1 end
@@ -121,6 +133,43 @@ local function Read(r, label)
 		tostring(ns.NamesAlone()), tostring(ns.lastCinematic), ENEMIES, tostring(Value(ENEMIES)), tostring(Own(ENEMIES)),
 		tostring(InCombatLockdown())))
 	return { plate = target, bar = bar, name = name, others = others, otherBar = otherBar, otherName = otherName }
+end
+-- The group's friendly players' plates in view (a group member's: its row
+-- plateAlwaysGroupMembers): how many, and the most bar one shows.
+local function GroupPlates()
+	local count, most, first = 0, 0, nil
+	for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+		if IsGroupPlate(plate) then
+			local bar = PlateParts(plate)
+			first = first or plate
+			count, most = count + 1, math.max(most, bar or 0)
+		end
+	end
+	return count, most, first
+end
+-- Whether the game's frame for a plate takes clicks: true, false, or nil unread.
+local function TakesClicks(plate)
+	local frame = plate and plate.UnitFrame
+	if not (frame and frame.IsMouseClickEnabled) then return nil end
+	local ok, on = pcall(frame.IsMouseClickEnabled, frame)
+	if not (ok and Known(on)) then return nil end
+	return on and true or false
+end
+-- The plates held back (no bar drawn) and how many of them still take clicks.
+local function HeldClicks(r, label)
+	local held, clicks = 0, 0
+	for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+		local bar = PlateParts(plate)
+		if bar ~= nil and bar < 0.05 then
+			local takes = TakesClicks(plate)
+			if takes ~= nil then
+				held = held + 1
+				if takes then clicks = clicks + 1 end
+			end
+		end
+	end
+	r:Log(("  %s: %d held back plate(s) read, %d still take clicks"):format(label, held, clicks))
+	return held, clicks
 end
 local function NameText(plate)
 	return plate and (ns.PlateNameText and ns.PlateNameText(plate) or plate.UnitFrame and plate.UnitFrame.name) or nil
@@ -207,11 +256,11 @@ ns.TestKit.Define({
 	key = "namesAloneTest",
 	title = "Names with Nameplates off",
 	about = "the Nameplates page off, Names on: your target's name shows in CineMode, no bars you have off",
-	needs = "Open world, out of a fight, two or more mobs you can attack in view",
+	needs = "Open world, out of a fight, two or more mobs you can attack in view; for the friendly key's bars, a group member close by (skipped without)",
 	settings = { "handlePlates", "handleNames", "nameAlwaysYourTarget", "nameAlwaysAllNames", "frameRules",
 		"stayInCombat", "namesAlone",
 		"followEnemyPlates", "followFriendlyPlates", "followGameNames", "plateAlwaysYourTarget",
-		"plateCombatEnemyNPCs", "nameCombatHostileNPCs" },
+		"plateCombatEnemyNPCs", "nameCombatHostileNPCs", "plateAlwaysGroupMembers" },
 	cvars = { ENEMIES, FRIENDS, "nameplateShowAll", "UnitNameHostleNPC", "UnitNameFocused" },
 	files = { "Plates/FollowGame.lua", "Effects.lua", "Migrations.lua", "Options.lua" },
 	cineMode = true, -- (it turns CineMode on and off itself)
@@ -350,7 +399,7 @@ ns.TestKit.Define({
 		end },
 		{ key = "follow", title = "Nameplates on, Respect Blizzard setting ticked, the game's nameplate keys", run = function(r)
 			for _, key in ipairs({ "handlePlates", "handleNames", "followEnemyPlates", "followFriendlyPlates", "followGameNames",
-				"plateAlwaysYourTarget", "plateCombatEnemyNPCs", "nameCombatHostileNPCs" }) do r:Set(key, true) end
+				"plateAlwaysYourTarget", "plateCombatEnemyNPCs", "nameCombatHostileNPCs", "plateAlwaysGroupMembers" }) do r:Set(key, true) end
 			pcall(SetCVar, "UnitNameHostleNPC", "1")
 			ns.BumpSettings()
 			if not OwnPlates(r, "0") then return end
@@ -390,6 +439,44 @@ ns.TestKit.Define({
 			Press("FRIENDNAMEPLATES", "friendly key again", "0", "0")
 			Press("ALLNAMEPLATES", "all key", "1", "1")
 			Press("ALLNAMEPLATES", "all key again", "0", "0")
+			-- The friendly key with a group member's plate in view (its row is on):
+			-- ticked, the bar hides and shows with the key; unticked, the message is
+			-- right and the plate stays (CineMode keeps its plates, the user's rule 2026-12-12).
+			if GroupPlates() == 0 then
+				r:Skip("no group member's plate in view: the friendly key's bars not read (group up, stand close to one)")
+			else
+				local function PressFriend(label, f, bars)
+					WatchWords()
+					C_Timer.After(0, KEY_CODE.FRIENDNAMEPLATES)
+					r:Sleep(1.6)
+					local count, most, plate = GroupPlates()
+					local okKept, kept = pcall(ns.DescribePlateNameKept, plate and plate.namePlateUnitToken or "?", plate)
+					r:Log(("  %s: group plate kept: %s"):format(label, okKept and tostring(kept) or "unread"))
+					local want = _G["NAMEPLATES_MESSAGE_FRIENDLY" .. (f == "1" and "_ON" or "_OFF")]
+					r:Log(("  %s: yours %s %s, a group plate %d, its bar %s, last: %s"):format(label, tostring(Own(ENEMIES)),
+						tostring(Own(FRIENDS)), count, Text(most), tostring(said.last)))
+					r:Verdict(Own(FRIENDS) == f and want ~= nil and said.last == want,
+						("%s: your own now %s, the message says %s"):format(label, f, f == "1" and "on" or "off"))
+					if count == 0 then return r:Skip(label .. ": the plate's gone, its bar not read") end
+					r:Verdict(bars and most > 0.8 or not bars and most < 0.05,
+						label .. ": the group member's bar " .. (bars and "shows" or "is held back"))
+				end
+				local _, start = GroupPlates()
+				r:Verdict(start < 0.05, "ticked, your friendly plates off: the group member's bar is held back")
+				PressFriend("ticked, friendly key", "1", true)
+				PressFriend("ticked, friendly key again", "0", false)
+				r:Set("followFriendlyPlates", false)
+				ns.BumpSettings()
+				r:Sleep(1.5)
+				local _, rows = GroupPlates()
+				r:Verdict(rows > 0.8, "unticked: the group member's bar shows by its own row")
+				PressFriend("unticked, friendly key", "1", true)
+				PressFriend("unticked, friendly key again", "0", true)
+				r:Shot("friendly key, box unticked: the group member's bar stays")
+				r:Set("followFriendlyPlates", true)
+				ns.BumpSettings()
+				r:Sleep(1)
+			end
 			r:WaitFor("ATTACK your target. Keep it alive a few seconds.", { check = function() return InCombatLockdown() end })
 			r:Prompt("Fight on: reading its name", nil, nil, nil, true)
 			r:Sleep(2)
@@ -399,12 +486,18 @@ ns.TestKit.Define({
 				r:Skip("the mob died first: nothing to read")
 			else
 				r:Verdict(s.bar ~= nil and s.bar < 0.05 and s.otherBar < 0.05, "in the fight: still no bar")
+				-- (Open since 2026-12-14: does a held back plate stay click-through in a fight.)
+				local held, clicks = HeldClicks(r, "in the fight")
+				if held == 0 then r:Skip("no held back plate's clicks could be read")
+				else r:Verdict(clicks == 0, ("in the fight: held back plates take no clicks (%d of %d do)"):format(clicks, held)) end
 				if OutOfSight() then r:Skip("the mob out of sight: its name hides there")
 				else r:Verdict(s.name ~= nil and s.name > 0.8, "in the fight: its name shows, as the game writes it") end
 				r:Shot("following, in the fight: the name alone")
 				r:Prompt("Hands off, stay in the fight: the test presses the nameplate keys", nil, nil, nil, true)
 				local stops = ns.CVarFightStops(ENEMIES) or ns.CVarFightStops(FRIENDS)
-				if stops then r:Skip("this client won't let plate settings back on in a fight: the keys there not checked") end
+				r:Log(("  plate settings in a fight on this client: %s (enemies %s, friendly players %s)"):format(
+						stops and "locked" or "open", tostring(ns.CVarFightStops(ENEMIES)), tostring(ns.CVarFightStops(FRIENDS))))
+					if stops then r:Skip("this client won't let plate settings back on in a fight: the keys there not checked") end
 				for _, each in ipairs(stops and {} or { { "NAMEPLATES", "in the fight, enemy key", "1", "0" },
 					{ "NAMEPLATES", "in the fight, enemy key again", "0", "0" },
 					{ "ALLNAMEPLATES", "in the fight, all key", "1", "1" },

@@ -48,7 +48,10 @@ ns.db.followEnemyPlates, ns.db.followFriendlyPlates, ns.db.followGameNames = fal
 local now, timers, tickers, cvars, cine, fight = 100, {}, {}, {}, false, false
 local fightEnds
 GetTime = function() return now end
-local function Get(name) return cvars[name] or "0" end
+local function Get(name)
+	if name == "nameplateShowFriends" then return nil end -- (no such setting on the clients the keys write: FollowGame.lua skips it)
+	return cvars[name] or "0"
+end
 local function Set(name, value)
 	-- (Forever flags neither enemy nor friendly players' plates: rule forever.cvar.secure-flag.)
 	if fight and name:find("^nameplate") and name ~= ENEMIES and name ~= "nameplateShowFriendlyPlayers" then return end
@@ -122,16 +125,23 @@ IsInInstance = function() return false, "none" end
 ns.PlateSuffix = function() return nil end
 ns.GetPlaceType = function() return nil end
 local MOBS = { target = true, nameplate1 = true, nameplate2 = true }
-UnitExists = function(unit) return MOBS[unit] or unit == "player" end
-UnitIsPlayer = function(unit) return unit == "player" end
-UnitIsFriend = function(_, unit) return unit == "player" end
+-- (nameplate3: a group member, for the friendly key's bars. WITH_GROUP=0 leaves it out: the step skips.)
+local GROUP = os.getenv("WITH_GROUP") ~= "0" and "nameplate3" or "none"
+UnitExists = function(unit) return MOBS[unit] or unit == "player" or unit == GROUP end
+UnitIsPlayer = function(unit) return unit == "player" or unit == GROUP end
+UnitIsFriend = function(_, unit) return unit == "player" or unit == GROUP end
+UnitInParty = function(unit) return unit == GROUP end
+UnitInRaid = function() return false end
+if GROUP ~= "none" then ns.fakeGroup = "party" end -- (ns.InGroup: Core.lua)
+UnitPlayerOrPetInParty = UnitInParty
+UnitPlayerOrPetInRaid = UnitInRaid
 UnitCanAttack = function(_, unit) return MOBS[unit] or false end
 UnitIsEnemy = UnitCanAttack
 UnitPlayerControlled = function(unit) return unit == "player" end
 UnitIsDeadOrGhost = function() return false end
 UnitReaction = function(unit) return MOBS[unit] and 2 or 5 end
 UnitClassification = function() return "normal" end
-UnitGUID = function(unit) return unit == "player" and "Player-1-1" or "Creature-0-0-0-0-" .. tostring(unit) end
+UnitGUID = function(unit) return (unit == "player" or unit == GROUP) and "Player-1-" .. tostring(unit) or "Creature-0-0-0-0-" .. tostring(unit) end
 UnitIsUnit = function(a, b)
 	if a == "target" then a = "nameplate1" end
 	if b == "target" then b = "nameplate1" end
@@ -139,16 +149,19 @@ UnitIsUnit = function(a, b)
 end
 -- What a plate draws: the levels the real pass gives it, read when asked.
 local plates = {}
-for i = 1, 2 do
+for i = 1, 3 do
 	local unit = "nameplate" .. i
 	local plate = CreateFrame("Frame")
 	plate.UnitFrame = CreateFrame("Frame")
+	-- (A held back plate takes no clicks: what the step reads in the fight. CLICKS=1: they do, the step must fail.)
+	rawset(plate.UnitFrame, "IsMouseClickEnabled", function() return os.getenv("CLICKS") == "1" end)
 	plate.UnitFrame.unit, plate.namePlateUnitToken = unit, unit
 	local function Part(level)
 		return { IsVisible = function() return true end, GetAlpha = function() return level() end,
 			GetEffectiveAlpha = function() return (ns.db.handlePlates or ns.plates.alone) and level() or 1 end }
 	end
-	plates[unit] = { plate = plate, mock = { UnitFrame = {
+	plates[unit] = { plate = plate, mock = { namePlateUnitToken = unit, UnitFrame = {
+		IsMouseClickEnabled = plate.UnitFrame.IsMouseClickEnabled,
 		healthBar = Part(function() return ns.PlateBodyLevel(unit, plate) end),
 		name = Part(function() return ns.PlateNameLevel(unit, plate) end) } } }
 end
@@ -156,7 +169,7 @@ end
 debugstack = function(start, top) return GameStack(type(start) == "number" and start + 1 or 2, top) end
 local function Asked() return Get(ENEMIES) == "1" and debug.traceback():find("NamesAloneTest", 1, true) ~= nil end
 C_NamePlate.GetNamePlates = function()
-	return Asked() and { plates.nameplate1.mock, plates.nameplate2.mock } or {}
+	return Asked() and { plates.nameplate1.mock, plates.nameplate2.mock, GROUP ~= "none" and plates.nameplate3.mock or nil } or {}
 end
 C_NamePlate.GetNamePlateForUnit = function(unit)
 	local p = plates[unit == "target" and "nameplate1" or unit]
@@ -204,7 +217,7 @@ for _, broken in ipairs({ false, true }) do
 	cine = false
 	Advance(10)
 	local back = Get(ENEMIES) == "1" and Get("nameplateShowAll") == "0" and ns.db.handleNames == false
-	local ok = back and (broken and fail > 0 or not broken and done ~= nil and fail == 0 and pass == 54)
+	local ok = back and (broken and fail > 0 or not broken and done ~= nil and fail == 0 and pass == 65)
 	if not ok then fails = fails + 1 end
 	print(("%s %s (%d pass, %d fail, own back %s; %s)"):format(ok and "PASS" or "FAIL",
 		broken and "names never on their own: told" or "every verdict passes", pass, fail, tostring(back), tostring(done)))
