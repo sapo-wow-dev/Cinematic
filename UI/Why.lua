@@ -586,7 +586,10 @@ end
 
 local function ExplainOwn(entry)
 	local out = {}
-	for _, text in ipairs(entry.reasons or NONE) do
+	-- (reasons: a list, or a function giving one, called with the frame.)
+	local reasons = entry.reasons
+	if type(reasons) == "function" then reasons = reasons(entry.frame) end
+	for _, text in ipairs(reasons or NONE) do
 		Add(out, "on", text, entry.page)
 	end
 	return entry.name, "shown", out, "page:" .. entry.page

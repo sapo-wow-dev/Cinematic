@@ -444,7 +444,7 @@ ns.StyleFrame("names", {
 					{ client = "forever", shown = On(IsAll) }),
 				R.Slider(AllOnly("plateNameCloseSize"), L["Close size"], 50, 300, 5, "%", { scale = 100, client = "forever",
 					shown = On(IsAll), tip = L["How big names are with the camera zoomed all the way in."] }),
-				R.Slider(AllOnly("plateNameFarSize"), L["Far size"], 20, 100, 5, "%", { scale = 100, client = "forever",
+				R.Slider(AllOnly("plateNameFarSize"), L["Far size"], 50, 100, 5, "%", { scale = 100, client = "forever",
 					shown = On(IsAll), tip = L["How big names are with the camera zoomed far out."] }),
 				R.Switch(AllOnly("plateNameFixedSize"), L["Same size"], { client = "retail", shown = On(IsAll),
 					tip = L["Names keep one size at any distance."] })),

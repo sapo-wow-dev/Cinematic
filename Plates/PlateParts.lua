@@ -881,7 +881,7 @@ local bandOf = {} -- (unused: left from the old bands, no band is set)
 -- 2026-11-24, size ~0.96: v2.1.27's names at a usual zoom of 5-7. It was 8,
 -- 0.76, 10-30% smaller than v2.1.27's at those zooms: the user, "the default
 -- too small".)
-ns.PLATE_NAME_REACH = { PAD = 3.4, SIZE_CLOSE = 8, REF_SCALE = 0.64, PIXEL_HOLD = 0.35, FIXED_ZOOM = 4 }
+ns.PLATE_NAME_REACH = { PAD = 3.4, SIZE_CLOSE = 8, REF_SCALE = 0.64, PIXEL_HOLD = 0.35, FIXED_ZOOM = 4, FLOOR = 0.5 }
 local swaps = {} -- [plate] = { started = time, to = band }
 local zoom = 0 -- the camera's distance from you, this frame
 
@@ -983,7 +983,10 @@ local function Look(away, smooth)
 	if ns.plateNameNoUiFix or not (Known(ui) and ui > 0) then ui = ns.PLATE_NAME_REACH.REF_SCALE end
 	size = size * ns.PLATE_NAME_REACH.REF_SCALE / ui
 	y = y * ns.PLATE_NAME_REACH.REF_SCALE / ui
-	size = math.min(3, math.max(0.2, size))
+	-- (No smaller than half: a name at the old 0.2 floor was too small to
+	-- read, the user's screenshot 2026-12-15. Zoomed far out, or a low
+	-- Far size, now stops here.)
+	size = math.min(3, math.max(ns.PLATE_NAME_REACH.FLOOR, size))
 	-- (Steps even in proportion: 4% at any size.)
 	if not smooth then size = math.exp(math.floor(math.log(size) / SIZE_STEP + 0.5) * SIZE_STEP) end
 	return math.floor(size * 1000 + 0.5) / 1000, math.floor(math.min(150, math.max(-150, y)) + 0.5)
@@ -1214,6 +1217,7 @@ local function DrawName(text, name, unit)
 		SetNameFont(text, object, file, size, scale, Outlined(flags, rim and 0 or outline))
 		-- (Its font's height per unit of text.size, for pxPer below.)
 		text.pxBase = text.size > 0 and size * (scale / text.size) or nil -- (0: no NaN measure)
+		text.rowMul = text.size > 0 and scale / text.size or nil -- (its row's Size and Look size, for /cine why)
 		if text.SetTextScale then text:SetTextScale(1) end
 		if rim then
 			ns.SetTextRim(text, outline, ns.NameLookColor(row, "OutlineColor"))
@@ -1443,7 +1447,9 @@ local function UpdateLook(text)
 	if ns.plateNameSizeTest then size = ns.plateNameSizeTest(text, smooth) or size end
 	-- (Far names: past 28 yards from you, a step smaller. See plateSightNear.out.)
 	if FAR_USED and text.plate and ns.plateSightNear.out[text.plate] and ns.plates and ns.plates.FarStep then
-		size = size * ns.plates.FarStep()
+		-- (Not under the floor Look holds: the step on a name near it made 0.4
+		-- and 0.33, the user, 2026-12-15, names too small.)
+		size = math.max(size * ns.plates.FarStep(), ns.PLATE_NAME_REACH.FLOOR)
 	end
 	-- Whole pixels: the game draws letters at whole-pixel heights only (rule
 	-- all.fontstring.scale-steps-by-font-size, /cine debug fontstep), so the
@@ -1474,6 +1480,40 @@ local function UpdateLook(text)
 	text.size, text.y, text.dirty = size, y, true
 end
 ns.PlateNameUpdateLook = UpdateLook -- (Tools/offline/namescale.lua)
+
+-- The lines /cine why gives for a name over a head: its size now and each
+-- thing that made it (Why.lua's ExplainOwn calls this with the text, only
+-- when you point at one). Not on any per-frame path.
+function ns.PlateNameWhyLines(text)
+	local L = ns.L
+	local out = {}
+	local size = tonumber(text.size) or 0
+	out[#out + 1] = L["Its size is %.2f of normal (%s pixels high)"]:format(size, tostring(text.px or "?"))
+	if not FAR_USED then
+		out[#out + 1] = L["The game's own nameplates set its size (not WoW Forever)"]
+		return out
+	end
+	if Style("plateNameSizeBy") == "fixed" then
+		out[#out + 1] = L["Size by Fixed: one size at any zoom, as at zoom %d"]:format(ns.PLATE_NAME_REACH.FIXED_ZOOM)
+	else
+		out[#out + 1] = L["Size by Zoom: the camera is %.1f yards from you"]:format(zoom)
+	end
+	local ui = UIParent:GetEffectiveScale()
+	if Known(ui) and ui > 0 then
+		out[#out + 1] = L["Your UI scale is %.2f: names are %.2f times the size at 0.64"]:format(ui,
+			ns.PLATE_NAME_REACH.REF_SCALE / ui)
+	end
+	if text.plate and ns.plateSightNear.out[text.plate] and ns.plates and ns.plates.FarStep then
+		out[#out + 1] = L["Far names: more than 28 yards from you, %.2f of near"]:format(ns.plates.FarStep())
+	end
+	if text.rowMul and math.abs(text.rowMul - 1) > 0.01 then
+		out[#out + 1] = L["Its row's Size and Look size make it %.2f times"]:format(text.rowMul)
+	end
+	if size <= ns.PLATE_NAME_REACH.FLOOR + 0.001 then
+		out[#out + 1] = L["Held at %.1f: the smallest a name goes"]:format(ns.PLATE_NAME_REACH.FLOOR)
+	end
+	return out
+end
 
 -- A text's pixels of letter height per unit of size (pxPer), from its font
 -- (pxBase, set with it) and its scale on screen now. A new measure drops the
@@ -1535,6 +1575,8 @@ local function OwnName(plate, alpha, lineAlpha)
 		text = unitFrame:CreateFontString(nil, "OVERLAY")
 		text.dirty = true
 		texts[unitFrame] = text
+		-- (/cine why on a name: what made its size. Once per text; weak table.)
+		if ns.WhyRegister then ns.WhyRegister(text, ns.L["Name over a head"], "Name Style", ns.PlateNameWhyLines) end
 	end
 	local share = SwapFade(plate)
 	local into, out = SwapShares(share)

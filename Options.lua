@@ -15343,7 +15343,7 @@ function PageMakers.CreateNameStylePanel()
 			L["Moves names up or down with the camera zoomed all the way in."], On)
 		stack:Header(content, L["Far (camera about 34 yards from you)"])
 		local far = rows.Boxes()
-		far:Box(L["Size"], "plateNameFarSize", 20, 100, 5, "%d", 100,
+		far:Box(L["Size"], "plateNameFarSize", 50, 100, 5, "%d", 100,
 			L["How big names are with the camera zoomed far out."],
 			On, "%")
 		far:Box(L["Raise"], "plateNameFarY", -60, 10, 1, "%d", 1,

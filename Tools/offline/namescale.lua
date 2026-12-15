@@ -70,14 +70,23 @@ end
 -- UI scale it was measured at (the stand-in's is 1: the fix off here).
 ns.plateNameNoUiFix = true
 local worst, at = 0, nil
-for yards = 8, 50, 2 do
+-- (Up to where the game's size is still 0.5: the floor holds names there.)
+for yards = 8, 25, 1 do
 	local size = Look(yards)
 	local game = 14.6 / (yards + 3.4)
 	local off = math.abs(size / game - 1)
 	if off > worst then worst, at = off, yards end
 end
-Check(worst <= 0.10, ("size within 10%% of the game's from 8 to 50 yards (worst %.0f%% at %s yd)"):format(worst * 100,
+Check(worst <= 0.10, ("size within 10%% of the game's from 8 to 25 yards (worst %.0f%% at %s yd)"):format(worst * 100,
 	tostring(at)))
+-- The floor (the user, 2026-12-15, names too small): no name under half size
+-- at any distance or zoom, even with the lowest Far size.
+local smallest = 99
+ns.db.plateNameFarSize = 0.1
+for yards = 2, 200, 2 do smallest = math.min(smallest, (Look(yards))) end
+ns.db.plateNameFarSize = ns.DEFAULTS.plateNameFarSize
+for yards = 2, 200, 2 do smallest = math.min(smallest, (Look(yards))) end
+Check(smallest >= 0.5 - 1e-9 and smallest <= 0.52, ("no name under half size at any distance (smallest %.3f)"):format(smallest))
 Check(Look(2) == Look(8), "no bigger than the close point (8 yards, camera right in)")
 -- Height (run 3, by the gap over the unit's head: about the same at any
 -- distance): -45 close to -38 far, never past them.
@@ -88,9 +97,9 @@ for yards = 2, 60, 2 do
 end
 Check(lowY >= -45 and highY <= -38, ("height between -45 and -38 at any distance (%d to %d)"):format(lowY, highY))
 -- At UI scale 1 (the stand-in's), the same on screen: size and height times 0.64.
-local size64, y64 = Look(20)
+local size64, y64 = Look(8)
 ns.plateNameNoUiFix = nil
-local size1, y1 = Look(20)
+local size1, y1 = Look(8)
 Check(math.abs(size1 / size64 - 0.64) < 0.04 and math.abs(y1 - y64 * 0.64) <= 1,
 	("UI scale 1: size %.3f and height %d (at 0.64: %.3f, %d)"):format(size1, y1, size64, y64))
 ns.plateNameNoUiFix = true
@@ -247,7 +256,7 @@ if Update and ns.plateSightNear and ns.plateSightNear.Decide then
 	near.out[inText.plate], near.out[outText.plate] = false, true
 	ns.db.plateNameFarStep = 0.8
 	local ratios = {}
-	for _, z in ipairs({ 2, 8, 15 }) do
+	for _, z in ipairs({ 2, 6, 10 }) do
 		ns.PlateNameZoom(z)
 		inText.px, outText.px = nil, nil
 		Update(inText)
@@ -256,8 +265,28 @@ if Update and ns.plateSightNear and ns.plateSightNear.Decide then
 	end
 	local good = true
 	for _, ratio in ipairs(ratios) do if math.abs(ratio - 0.8) > 0.08 then good = false end end
-	Check(good, ("past 28 yards 0.8 of near at zoom 2, 8, 15 (%.2f, %.2f, %.2f; whole pixels)"):format(ratios[1], ratios[2],
+	Check(good, ("past 28 yards 0.8 of near at zoom 2, 6, 10 (%.2f, %.2f, %.2f; whole pixels)"):format(ratios[1], ratios[2],
 		ratios[3]))
+	-- The floor holds under the step too (the user, 2026-12-15): zoomed far
+	-- out, Much smaller (0.65) on a name already near 0.5 stays at 0.5.
+	ns.db.plateNameSizeBy = "zoom"
+	ns.db.plateNameFarStep = 0.65
+	ns.PlateNameZoom(39)
+	inText.px, outText.px = nil, nil
+	Update(inText)
+	Update(outText)
+	Check(inText.size >= 0.5 - 0.5 / PX and outText.size >= 0.5 - 0.5 / PX, -- (a whole pixel: half a pixel under at most)
+		("Far names Much smaller at full zoom-out: no name under half size (%.3f, %.3f)"):format(inText.size, outText.size))
+	-- /cine why's lines on a name: its size, what Size by did, and the floor.
+	if ns.PlateNameWhyLines then
+		local lines = ns.PlateNameWhyLines(outText)
+		local joined = table.concat(lines, " | ")
+		Check(#lines >= 3 and joined:find("Size by Zoom", 1, true) and joined:find("smallest a name goes", 1, true)
+			and joined:find("Far names", 1, true), "/cine why on a name: " .. joined)
+	else
+		Check(false, "ns.PlateNameWhyLines found")
+	end
+	ns.db.plateNameSizeBy = "fixed"
 	ns.db.plateNameFarStep = 1
 	inText.px, outText.px = nil, nil
 	Update(inText)
