@@ -13451,9 +13451,19 @@ function PageMakers.CreatePlatesPanel()
 			function state:Refresh()
 				if not ns.db then return end
 				local said = {}
-				for i, kind in ipairs(each) do
-					local words = STATE_WORDS[ns.follow.State(kind[1])]
-					said[i] = ("%s: |c%s%s|r"):format(kind[2], words[2], words[1])
+				for _, kind in ipairs(each) do
+					local state = ns.follow.State(kind[1])
+					local words = STATE_WORDS[state]
+					said[#said + 1] = ("%s: |c%s%s|r"):format(kind[2], words[2], words[1])
+					-- (Its Minions and Minor: named only where off, and not under
+					-- an off parent, whose children the game greys.)
+					if state ~= "off" and kind.subs then
+						for _, sub in ipairs(kind.subs) do
+							if ns.follow.SubOff(sub[1]) then
+								said[#said + 1] = ("%s: |c%s%s|r"):format(sub[2], STATE_WORDS.off[2], STATE_WORDS.off[1])
+							end
+						end
+					end
 				end
 				self:SetText(table.concat(said, "    "))
 			end
@@ -13587,7 +13597,7 @@ function PageMakers.CreatePlatesPanel()
 		}
 		BeginSection(friendlySection)
 		local columnTop = TableTop(RespectBox(friendlySection, "followFriendlyPlates",
-			{ { "Friends", L["Friendly players"] } }), PLATE_LAYOUT)
+			{ { "Friends", L["Friendly players"], subs = { { "FriendlyMinions", L["Minions"] } } } }), PLATE_LAYOUT)
 
 		-- Two grids: friendly units, then enemy and neutral ones (below Friendly
 		-- Plates in Dungeons and Raids). Rows for particular units (your pet first,
@@ -14051,7 +14061,8 @@ function PageMakers.CreatePlatesPanel()
 		table.insert(sections, 1, table.remove(sections)) -- (its tab before Friendly's)
 		BeginSection(enemySection)
 		local enemyTop = TableTop(RespectBox(enemySection, "followEnemyPlates",
-			{ { "EnemyNPCs", L["Enemy nameplates"] } }), PLATE_LAYOUT)
+			{ { "EnemyNPCs", L["Enemy nameplates"],
+				subs = { { "EnemyMinions", L["Minions"] }, { "EnemyMinor", L["Minor"] } } } }), PLATE_LAYOUT)
 		local enemyFoot = AddKindRows(enemyTop, ENEMY_KINDS)
 		EndSection(enemySection, enemyFoot)
 

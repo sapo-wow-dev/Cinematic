@@ -160,6 +160,9 @@ if enemyBox and friendBox and nameBox and npcBox then
 	local all = Dimmed()
 	Check("every nameplate option off: their rows dimmed (" .. all .. ")", all >= 15)
 	SetCVar("nameplateShowEnemies", "1")
+	-- (Minions and Minor on too: off, the line names them; their lines are checked below.)
+	for _, cvar in ipairs({ "nameplateShowEnemyMinions", "nameplateShowEnemyPets", "nameplateShowEnemyGuardians",
+		"nameplateShowEnemyTotems", "nameplateShowEnemyMinus" }) do SetCVar(cvar, "1") end
 	ns.follow.Changed()
 	local fewer = Dimmed()
 	Check("the enemies' turned on: said so, their rows back (" .. fewer .. ")", Says(enemyBox) == "Enemy nameplates: On" and fewer < all)
@@ -203,6 +206,33 @@ if enemyBox and friendBox and nameBox and npcBox then
 	SetCVar("UnitNameFocused", "1")
 	ns.follow.Changed()
 	Check("UnitNameFocused alone on: still dimmed (it isn't the target's)", ns.follow.RowOff("name", "YourTarget") == true)
+	-- The lines by the Enemy and Friendly boxes name a Minions or Minor option that is off (2026-12-15),
+	-- and say the main one alone when all are on, or when the main one is off.
+	local function Line(box) box.state:Refresh() return (box.state:GetText() or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") end
+	local function Set(map) for cvar, v in pairs(map) do SetCVar(cvar, v) end ns.follow.Changed() end
+	local ENEMY_ALL = { nameplateShowEnemies = "1", nameplateShowEnemyMinions = "1", nameplateShowEnemyPets = "1",
+		nameplateShowEnemyGuardians = "1", nameplateShowEnemyTotems = "1", nameplateShowEnemyMinus = "1" }
+	Set(ENEMY_ALL)
+	Check("Enemy line, all on: the main one alone: " .. Line(enemyBox), Line(enemyBox) == "Enemy nameplates: On")
+	Set({ nameplateShowEnemyMinions = "0", nameplateShowEnemyPets = "0", nameplateShowEnemyGuardians = "0", nameplateShowEnemyTotems = "0" })
+	Check("Enemy line, Minions off: " .. Line(enemyBox), Line(enemyBox) == "Enemy nameplates: On    Minions: Off")
+	Set({ nameplateShowEnemyMinus = "0" })
+	Check("Enemy line, both off: " .. Line(enemyBox), Line(enemyBox) == "Enemy nameplates: On    Minions: Off    Minor: Off")
+	Set({ nameplateShowEnemyMinions = "1" })
+	Check("Enemy line, Minor off alone: " .. Line(enemyBox), Line(enemyBox) == "Enemy nameplates: On    Minor: Off")
+	Set({ nameplateShowEnemies = "0" })
+	Check("Enemy line, main off: it alone: " .. Line(enemyBox), Line(enemyBox) == "Enemy nameplates: Off")
+	local FRIEND = { "nameplateShowFriendlyPlayerMinions", "nameplateShowFriendlyMinions", "nameplateShowFriendlyPets",
+		"nameplateShowFriendlyGuardians", "nameplateShowFriendlyTotems", "nameplateShowFriendlyPlayerPets",
+		"nameplateShowFriendlyPlayerGuardians", "nameplateShowFriendlyPlayerTotems" }
+	local friendOn, friendOff = { nameplateShowFriendlyPlayers = "1", nameplateShowFriends = "1" }, {}
+	for _, cvar in ipairs(FRIEND) do friendOn[cvar], friendOff[cvar] = "1", "0" end
+	Set(friendOn)
+	Check("Friendly line, all on: the main one alone: " .. Line(friendBox), Line(friendBox) == "Friendly players: On")
+	Set(friendOff)
+	Check("Friendly line, Minions off: " .. Line(friendBox), Line(friendBox) == "Friendly players: On    Minions: Off")
+	Set({ nameplateShowFriendlyPlayers = "0" })
+	Check("Friendly line, main off: it alone: " .. Line(friendBox), Line(friendBox) == "Friendly players: Off")
 	Click(nameBox, false)
 	Click(friendBox, false)
 	Click(npcBox, false)

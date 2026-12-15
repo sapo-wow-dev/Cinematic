@@ -348,6 +348,28 @@ function follow.State(kind)
 	local always = Shown(follow.ALWAYS)
 	return (always == nil or IsOn(always)) and "on" or "fights"
 end
+-- Whether a Minions or Minor kind's own option is off in the game's options
+-- (the line by the boxes names it under its parent's). A kind's options a
+-- client hasn't got are left out; none of them there: not off. Reads the
+-- settings only when the line refreshes (follow.Changed): no garbage.
+function follow.SubOff(kind)
+	local line = follow.PLATES[kind]
+	for _, cvar in ipairs(line.all) do
+		local value = Shown(cvar)
+		if value ~= nil and not IsOn(value) then return true end
+	end
+	local any = line.any
+	if not any then return false end
+	local seen
+	for _, cvar in ipairs(any) do
+		local value = Shown(cvar)
+		if value ~= nil then
+			if IsOn(value) then return false end
+			seen = true
+		end
+	end
+	return seen == true
+end
 
 -- The game's nameplate keys in CineMode (Core.lua's settings check tells of
 -- one, whatever it's bound to). CineMode holds the settings on, so a key only

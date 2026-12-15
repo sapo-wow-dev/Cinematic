@@ -122,6 +122,152 @@ ns.TestKit.Define({
 	},
 })
 
+-- /cine debug minionplates: does the game's own Minions setting (and Minor)
+-- decide an NPC-owned summon's plate (a mob's totem, pet or guardian)?
+-- (Asked 2026-12-15 for the Respect Blizzard lines on the Enemy tab, which
+-- name a Minions or Minor setting that is off. Our rows call a unit a minion
+-- only if a player controls it; the game's own rule for an NPC's summon is
+-- NOT KNOWN.) Four cells with enemy plates and Always Show on: Minions x
+-- Minor, each on or off (the Minions setting's pets, guardians and totems
+-- together). Each: the summon's plate there or not, by its GUID, with the
+-- game's settings read back. Steps:
+--   1 near   target an enemy NPC's summon (a totem, pet or guardian a mob
+--            made, not a player's), out of a fight: its GUID and facts logged
+--   2 clear  clear your target (Escape): a target keeps its plate whatever
+--            the settings say, so the four cells read it untargeted
+--   3 cells  the four cells, hands off, ~2 s each; the settings given back
+-- Dev copy only. Probe: logs, with a verdict only that the settings held.
+do
+	local SETTLE_CELL = 2
+	local MINIONS = { "nameplateShowEnemyMinions", "nameplateShowEnemyPets", "nameplateShowEnemyGuardians",
+		"nameplateShowEnemyTotems" }
+	local WATCH = { "nameplateShowAll", "nameplateShowEnemies", "nameplateShowEnemyMinions", "nameplateShowEnemyPets",
+		"nameplateShowEnemyGuardians", "nameplateShowEnemyTotems", "nameplateShowEnemyMinus", "nameplateMaxDistance" }
+	local guid -- (the summon's, from step 1)
+	local held = {}
+	local function Cell(minions, minor)
+		local values = { nameplateShowAll = "1", nameplateShowEnemies = "1", nameplateShowEnemyMinus = minor and "1" or "0" }
+		for _, name in ipairs(MINIONS) do values[name] = minions and "1" or "0" end
+		return ns.CVarSet("Minion plates test", "/cine debug minionplates", { secure = true, values = values })
+	end
+	local function Let(set)
+		if set then ns.ApplyCVarSet(set, false) end
+	end
+	local function Ask(fn, ...)
+		local ok, a, b = pcall(fn, ...)
+		if not ok or (issecretvalue and (issecretvalue(a) or issecretvalue(b))) then return "?" end
+		return a, b
+	end
+	-- The plate of the unit with this GUID, if the game has one up.
+	local function PlateOf(wanted)
+		for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+			local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+			if unit and Ask(UnitGUID, unit) == wanted then return plate, unit end
+		end
+	end
+	local function Settings()
+		local list = {}
+		for _, name in ipairs(WATCH) do
+			local ok, value = pcall(C_CVar and C_CVar.GetCVar or GetCVar, name)
+			list[#list + 1] = name:gsub("^nameplateShow", "") .. "=" .. tostring(ok and value or "?")
+		end
+		return table.concat(list, " ")
+	end
+	-- (A totem: the one kind of summon the API names. Run q512b took a wild
+	-- Stonetusk Boar for one: any attackable NPC passed.)
+	local function IsSummon(unit)
+		return UnitExists(unit) and Ask(UnitCanAttack, "player", unit) == true
+			and Ask(UnitIsPlayer, unit) == false and Ask(UnitPlayerControlled, unit) == false
+			and Ask(UnitCreatureType, unit) == "Totem"
+	end
+	ns.TestKit.Define({
+		name = "minionplates",
+		key = "minionPlates",
+		title = "Minions setting and an NPC's summon",
+		about = "whether the game's Minions setting decides the plate of a summon an enemy NPC made",
+		needs = "An enemy NPC's summon (a mob's totem, pet or guardian) in view, out of a fight",
+		cineMode = true,
+		cvars = WATCH,
+		files = { "Plates/FollowGame.lua", "Effects.lua" },
+		putBack = function()
+			for _, set in pairs(held) do Let(set) end
+			held = {}
+			return "the four cells' settings let go"
+		end,
+		steps = {
+			{ key = "near", title = "target an NPC's summon", run = function(r)
+				local function Facts(unit)
+					local type1 = Ask(UnitCreatureType, unit)
+					r:Log(("%s: name %s, type %s, family %s, class %s, level %s, controlled %s, our kind %s"):format(
+						unit, tostring(Ask(UnitName, unit)), tostring(type1),
+						tostring(_G.UnitCreatureFamily and Ask(_G.UnitCreatureFamily, unit)),
+						tostring(Ask(UnitClassification, unit)), tostring(Ask(UnitLevel, unit)),
+						tostring(Ask(UnitPlayerControlled, unit)), tostring(ns.PlateKind and ns.PlateKind(unit))))
+					-- (The game's own plate code asks UnitIsMinion for "minion", and
+					-- UnitClassification == "minus" for "minor": Blizzard_NamePlateUnitFrame.lua.)
+					r:Log(("%s: UnitIsMinion %s"):format(unit, tostring(_G.UnitIsMinion and Ask(_G.UnitIsMinion, unit))))
+				end
+				if not IsSummon("target") then
+					r:WaitFor("Target an enemy NPC's summon: a totem, pet or guardian a mob made, not a player's. Out of a fight.",
+						{ check = function() return IsSummon("target") end })
+				end
+				guid = Ask(UnitGUID, "target")
+				r:Verdict(type(guid) == "string", "the summon's GUID read")
+				Facts("target")
+				-- (Run q9f0a: untargeted with everything on, its plate was NONE. Is
+				-- it there while targeted, and how far is it? Not known which.)
+				local plate0, unit0 = PlateOf(guid)
+				r:Log(("targeted: plate %s%s, visible %s, within 40 yd by UnitInRange %s, plates up %d"):format(
+					plate0 and "THERE" or "NONE", unit0 and (" as " .. unit0) or "", tostring(Ask(UnitIsVisible, "target")),
+					tostring(Ask(UnitInRange, "target")), #(C_NamePlate.GetNamePlates() or {})))
+				r:Log("settings now: " .. Settings())
+			end },
+			{ key = "clear", title = "clear your target", run = function(r)
+				if UnitExists("target") then
+					r:WaitFor("Clear your target (Escape), the summon in view.", { check = function() return not UnitExists("target") end })
+				end
+				r:Sleep(1)
+				local plate = PlateOf(guid)
+				local names = {}
+				for _, each in ipairs(C_NamePlate.GetNamePlates() or {}) do
+					local token = each.namePlateUnitToken or (each.UnitFrame and each.UnitFrame.unit)
+					names[#names + 1] = token and tostring(Ask(UnitName, token)) or "?"
+				end
+				r:Log("untargeted, settings as they were: plate " .. (plate and "THERE" or "NONE") .. " | plates up: "
+					.. (#names > 0 and table.concat(names, ", ") or "none") .. " | " .. Settings())
+			end },
+			{ key = "cells", title = "Minions x Minor cells", handsOff = true, run = function(r)
+				if type(guid) ~= "string" then return r:Skip("no summon picked in step near") end
+				for _, cell in ipairs({ { true, true }, { false, true }, { true, false }, { false, false } }) do
+					-- (One set held at a time: the last let go before the next.)
+					for _, old in pairs(held) do Let(old) end
+					held = {}
+					local set = Cell(cell[1], cell[2])
+					held[#held + 1] = set
+					ns.ApplyCVarSet(set, true)
+					r:Sleep(SETTLE_CELL)
+					local plate, unit = PlateOf(guid)
+					local now = Settings()
+					local label = ("Minions %s, Minor %s"):format(cell[1] and "on" or "off", cell[2] and "on" or "off")
+					r:Verdict(now:find("EnemyMinions=" .. (cell[1] and "1" or "0"), 1, true) ~= nil
+						and now:find("EnemyMinus=" .. (cell[2] and "1" or "0"), 1, true) ~= nil,
+						label .. ": the settings held (" .. now .. ")")
+					r:Log(("%s: summon's plate %s%s, in a fight %s"):format(label, plate and "THERE" or "NONE",
+						unit and (" as " .. unit) or "", tostring(InCombatLockdown())))
+					-- (The control: with everything on its plate must be up, else the
+					-- other cells say nothing: out of range or view.)
+					if cell[1] and cell[2] then
+						r:Verdict(plate ~= nil, "control: all on, the summon's plate is up (else it is out of range or view)")
+						if not plate then return end
+					end
+				end
+				for _, set in pairs(held) do Let(set) end
+				held = {}
+			end },
+		},
+	})
+end
+
 -- /cine debug petname: pet names over heads in CineMode (user, Forever
 -- 2026-12-07, screenshots of two hunters' pets in a city: "GreenTony",
 -- "Jexen Lightspire" looked bad). Run q0509 settled who and why: our text on
