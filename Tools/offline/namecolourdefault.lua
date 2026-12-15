@@ -28,7 +28,7 @@ end
 
 local db = ns.db
 Check("not taken for a new install", ns.newInstall ~= true, tostring(ns.newInstall))
-Check("the default is The game's (new installs, Reset)", ns.DEFAULTS.plateNameColourDefault == "game",
+Check("the default is Class (new installs, Reset)", ns.DEFAULTS.plateNameColourDefault == "class",
 	tostring(ns.DEFAULTS.plateNameColourDefault))
 Check("player from before: see", db.plateNameColourDefault == "see", tostring(db.plateNameColourDefault))
 Check("...All names reads How they see you", ns.NameLookValue(nil, "Colour") == true,
@@ -57,9 +57,9 @@ Check("...then reads The game's", ns.NameLookValue(nil, "Colour") == "game", tos
 CinematicDB = nil
 local fresh = dofile("Tools/offline/load.lua")("forever", arg and arg[1])
 Check("a new install is taken as one", fresh.newInstall == true, tostring(fresh.newInstall))
-Check("...reads The game's", fresh.NameLookValue(nil, "Colour") == "game", tostring((fresh.NameLookValue(nil, "Colour"))))
-Check("...friendly players' row too", fresh.NameLookValue("Friends", "Colour") == "game")
-Check("...marked done, no see", fresh.db.nameColourDefaultV1 == true and fresh.db.plateNameColourDefault == "game",
+Check("...reads Class", fresh.NameLookValue(nil, "Colour") == "class", tostring((fresh.NameLookValue(nil, "Colour"))))
+Check("...friendly players' row too", fresh.NameLookValue("Friends", "Colour") == "class")
+Check("...marked done, no see", fresh.db.nameColourDefaultV1 == true and fresh.db.plateNameColourDefault == "class",
 	tostring(fresh.db.plateNameColourDefault))
 
 print(fails == 0 and "ALL PASS" or (fails .. " FAIL"))

@@ -66,7 +66,7 @@ since v2.1.56
 UPDATE followHudOffV1 | nothing changes for players: the Follow HUD (the Shoulder Cam's Frames follow you) is on to start with for new installs again; off by default was v2.1.56 only. Its players keep theirs: saved profiles, reset points, backups and v2.1.56's shared codes that left it out get false written (the user: "turn on follow hud by default for new installs", 2026-12-13)
 
 since v2.1.58
-UPDATE nameColourDefaultV1 | nothing changes for players: Name Style's Color by is The game's to start with for new installs and Reset; everyone from before keeps How they see you, written as "see" into their settings, saved profiles and reset points (the user: "new installs only", 2026-12-15)
+UPDATE nameColourDefaultV1 | nothing changes for players: Name Style's Color by is Class to start with for new installs and Reset (The game's, tried 2026-12-15, colored NPCs wrong); everyone from before keeps How they see you, written as "see" into their settings, saved profiles and reset points (the user: "new installs only", 2026-12-15)
 
 since v2.1.59
 NEW ON followEnemyPlates | Respect Blizzard setting (Nameplates > Enemy tab): on for players from before too, so the game's nameplate options and keys count in CineMode; it fixes the keys doing nothing there (the user: "make these settings on by default. existing players need it on since it will act as a bug fix", 2026-12-15)

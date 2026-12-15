@@ -36,7 +36,10 @@ local function Inherited(row, setting)
 		-- (As NameLookValue does: Color by from nothing is The game's, but How they
 		-- see you for a setup from before. Without it, pointing at a Color by choice
 		-- saved "game" as the row's own: the hover set back what it had read.)
-		if setting == "Colour" and not (ns.db and ns.db.plateNameColourDefault == "see") then return "game" end
+		if setting == "Colour" then
+			local start = ns.db and ns.db.plateNameColourDefault
+			if start ~= "see" then return start == "game" and "game" or "class" end
+		end
 		return ns.NAME_LOOK_GAME[setting]
 	end
 	return (ns.NameLookValue(ns.NAME_ROW_PARENT[row] or "all", setting))
