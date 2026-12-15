@@ -4123,6 +4123,9 @@ local function RefreshTargetArrow(plate)
 	local kind, kinds, hovered, opacity, size
 	if level > 0 then
 		kind, kinds, hovered, opacity, size = PlateLook(plate, unit)
+		-- (No mark over a plate only our hold keeps up, invisible: your game
+		-- settings show none there. Plates/FollowGame.lua.)
+		if kind and ns.plates.HeldBack(unit) then kind = nil end
 	end
 	-- (Its row's Look: bar, border, name and level box. PlateRowLook.lua.)
 	if ns.ApplyPlateRowLook and ((level > 0 and ns.PlateLooksOn()) or ns.PlateLookNow(plate)) then

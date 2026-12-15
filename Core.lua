@@ -1035,6 +1035,13 @@ DEFAULTS.handleNames = true -- (the Names icon's Show: CineMode's names over hea
 -- ns.NamesAlone, 2026-12-12. False: set up that way from before, when they
 -- didn't (Migrations.lua); turning the Names page on makes it true.)
 DEFAULTS.namesAlone = true
+-- (Respect Blizzard setting on the Nameplates page's Enemy and Friendly tabs
+-- and on the Names page: only what the game's own options show can show,
+-- Plates/FollowGame.lua. On for everyone, players from before too (the user,
+-- 2026-12-15: it is a bug fix when on).)
+DEFAULTS.followEnemyPlates = true
+DEFAULTS.followFriendlyPlates = true
+DEFAULTS.followGameNames = true
 DEFAULTS.targetArrowShow = true
 -- "arrow", "chevron", "diamond" (over the plate), "glow" (behind its bar),
 -- "brackets", "carets", "corners" (round it), "underline" or "none"
@@ -3951,11 +3958,12 @@ end
 -- console, a /run or a macro).
 local WhoWroteCVar
 do
-	local PLATE_KEYS = { ALLNAMEPLATES = true, NAMEPLATES = true, FRIENDNAMEPLATES = true }
+	local PLATE_KEYS = { ALLNAMEPLATES = "ALLNAMEPLATES", NAMEPLATES = "NAMEPLATES", FRIENDNAMEPLATES = "FRIENDNAMEPLATES" }
 	local PASSED = {} -- (our levels between the write and the check)
 	for _, file in ipairs({ "Core", "Checks", "Modules", "Profiler" }) do
 		PASSED[ADDON_NAME .. "/" .. file .. ".lua"] = true
 	end
+	PASSED[ADDON_NAME .. "/Plates/FollowGame.lua"] = true -- (asks from its own event)
 	function WhoWroteCVar()
 		local who, text, through, last, wrote, ours, key, addon
 		for line in ns.Stack(4, 40, 10):gmatch("[^\n]+") do
@@ -4134,7 +4142,9 @@ do
 		local cvar = PLATE_KEY_CVARS[key]
 		if not cvar or not ns.lastCinematic or pressed.key then return end
 		local _, _, plateKey = WhoWroteCVar()
-		if plateKey then ns.PlateKeyPressed(plateKey, cvar, GetCVar(cvar), false) end
+		if plateKey and not (ns.follow and ns.follow.KeyPressed(plateKey, cvar, GetCVar(cvar), false)) then
+			ns.PlateKeyPressed(plateKey, cvar, GetCVar(cvar), false)
+		end
 	end
 end
 local function CineHoldChanged(key, held, now)
@@ -4145,7 +4155,11 @@ local function CineHoldChanged(key, held, now)
 	if now == held.seen then return end -- (one write, checked twice: its event, then the hook)
 	held.seen = now
 	local who, kind, plateKey = WhoWroteCVar()
-	if plateKey then ns.PlateKeyPressed(plateKey, held.name, now, true) end
+	-- (Its page respecting the game's options: the key turns yours over there, Plates/FollowGame.lua;
+	-- else here, as for any other key.)
+	if plateKey and not (ns.follow and ns.follow.KeyPressed(plateKey, held.name, now, true)) then
+		ns.PlateKeyPressed(plateKey, held.name, now, true)
+	end
 	held.byAddon = kind == "addon" and (FromOthersAddon() and "listed" or "theirs") or nil
 	local yours = kind ~= "key" and held.byAddon ~= "listed"
 	if yours and kind == "you" then
@@ -4160,6 +4174,18 @@ local function CineHoldChanged(key, held, now)
 		not back and "ours already" or FightStops(held.name) and "ours back after the fight" or "ours goes back",
 		plateKey and ", yours turned over" or yours and ", yours is this once CineMode ends" or ""))
 	if back then BackSoon() end
+end
+
+-- Yours set to value by one of the game's nameplate keys in CineMode: where
+-- it's held, what's put back as it's let go; else written.
+function ns.SetYoursInCine(cvar, value)
+	local now, held = GetCVar(cvar), heldCVars[cvar:lower()]
+	if now == nil then return end
+	if held and not held.parked then
+		YouSet(cvar:lower(), held, value)
+	elseif not SameValue(now, value) and not FightStops(cvar) then
+		SetCVar(cvar, value)
+	end
 end
 
 local function CheckHeldCVar(name)

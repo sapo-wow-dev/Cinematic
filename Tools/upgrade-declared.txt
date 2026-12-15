@@ -67,3 +67,8 @@ UPDATE followHudOffV1 | nothing changes for players: the Follow HUD (the Shoulde
 
 since v2.1.58
 UPDATE nameColourDefaultV1 | nothing changes for players: Name Style's Color by is The game's to start with for new installs and Reset; everyone from before keeps How they see you, written as "see" into their settings, saved profiles and reset points (the user: "new installs only", 2026-12-15)
+
+since v2.1.59
+NEW ON followEnemyPlates | Respect Blizzard setting (Nameplates > Enemy tab): on for players from before too, so the game's nameplate options and keys count in CineMode; it fixes the keys doing nothing there (the user: "make these settings on by default. existing players need it on since it will act as a bug fix", 2026-12-15)
+NEW ON followFriendlyPlates | as followEnemyPlates above: the Friendly tab's box
+NEW ON followGameNames | as followEnemyPlates above: the Names page's box

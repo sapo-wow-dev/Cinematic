@@ -1,0 +1,163 @@
+-- Respect Blizzard setting (Plates/FollowGame.lua) after the update, in a shared code and on its pages:
+--   python -I Tools/offline/run.py Tools/offline/followgameupdate.lua [forever|retail] < /dev/null
+-- Everyone has it on (the user, 2026-12-15): someone from before on every
+-- profile, a built-in picked later too, and unticking it lasts; a new player
+-- too, and still at the next login. A code imports as its maker had it. The pages: a box on the Enemy and
+-- Friendly tabs and on Names, what the game's options have beside it, live;
+-- a row held back dimmed with its ticks as they were; ticking a box gives
+-- back what the rows wrote, unticking it has them write again.
+-- luacheck: push ignore 111 112 113 121 122 212
+local client = arg and arg[1] or "forever"
+local fails = 0
+local function Check(text, ok)
+	if not ok then fails = fails + 1 end
+	print((ok and "PASS " or "FAIL ") .. text)
+end
+local wow
+local function Load(db)
+	local ns
+	ns, wow = dofile("Tools/offline/load.lua")(client, "Cinematic.toc", function() rawset(_G, "CinematicDB", db) end)
+	return ns
+end
+local function Both(settings, value) return settings.followEnemyPlates == value
+	and settings.followFriendlyPlates == value and settings.followGameNames == value end
+
+-- From before: an account with settings, a saved profile and no mark.
+local old = Load({ handlePlates = true, plateCombatEnemyNPCs = true, profile = "Mine", profiles = { Mine = { handlePlates = true } } })
+Check("from before: on too (the user, 2026-12-15)", Both(old.db, true))
+Check("from before: its own ticks as they were", old.db.plateCombatEnemyNPCs == true)
+local on = true
+for _, p in ipairs(old.BUILTIN_PROFILES or {}) do if not Both(old.RawProfileBase(p.name), true) then on = false end end
+Check("from before: on in every built-in picked later", on)
+Check("from before: their saved profile reads it on", old.db.profiles.Mine.followEnemyPlates ~= false)
+old.db.followEnemyPlates = false
+local again = Load(old.db)
+Check("from before: unticked, still unticked after a reload", again.db.followEnemyPlates == false
+	and again.db.followFriendlyPlates == true and again.db.followGameNames == true)
+
+-- A new player, and the next login (a saved file by then).
+local new = Load(nil)
+Check("new: on", Both(new.db, true))
+local next1 = Load(new.db)
+Check("new: still on at the next login", Both(next1.db, true))
+
+-- Shared codes.
+local ns = next1
+local function Import(since, settings)
+	return ns.ReadSharedProfile(ns.PackShared("CINE", 1, { format = 1, version = "v", name = "M", npcWord = "target",
+		defaultsSince = since, settings = settings })).settings
+end
+local from = Import(20261214, { handlePlates = true })
+Check("a code from before: nothing turned off (reads the default, on)", from.followEnemyPlates ~= false
+	and from.followFriendlyPlates ~= false and from.followGameNames ~= false and ns.DEFAULTS.followEnemyPlates == true)
+local code = ns.ExportProfile(ns.ActiveProfile(), true)
+local read = ns.ReadSharedProfile(code)
+Check("a new player's code: says it's on", read and Both(read.settings, true))
+ns.db.offUntilPicked = nil -- (a profile picked: changes are saved)
+ns.db.followFriendlyPlates = false
+read = ns.ReadSharedProfile(ns.ExportProfile(ns.ActiveProfile(), true))
+Check("a code keeps each box as its maker had it", read and read.settings.followEnemyPlates == true
+	and read.settings.followFriendlyPlates == false)
+ns.db.followFriendlyPlates = true
+
+-- (The stand-in keeps no settings of the game's: here it does.)
+local cvars, gameGet = {}, GetCVar
+GetCVar = function(name) local v = cvars[name:lower()] if v ~= nil then return v end return gameGet(name) end
+SetCVar = function(name, value) cvars[name:lower()] = tostring(value) return true end
+C_CVar.GetCVar, C_CVar.SetCVar = GetCVar, SetCVar
+-- Another addon switched off enemy plates you had on: back on, as yours (no value of ours noted).
+ns.db.handlePlates = true
+SetCVar("nameplateShowEnemies", "1")
+ns.follow.Changed()
+SetCVar("nameplateShowEnemies", "0")
+local written = {}
+for _, cvar in ipairs({ "nameplateShowEnemies", "nameplateShowFriendlyPlayers", "nameplateShowFriendlyNPCs",
+	"nameplateShowFriendlyPlayerMinions", "nameplateShowEnemyMinus" }) do SetCVar(cvar, "0") end
+ns.EnsurePlateRows()
+for cvar, value in pairs(cvars) do if cvar:find("^nameplateshow") and value ~= "0" then written[#written + 1] = cvar end end
+Check("a following row never writes the game's settings " .. table.concat(written, ", "), #written == 0)
+ns.EnsurePlateRows({ nameplateshowenemies = true })
+Check("switched off by an addon: put back on, as yours", GetCVar("nameplateShowEnemies") == "1"
+	and not ((ns.chardb or ns.db).cvarsOurs or {}).nameplateShowEnemies)
+-- The pages.
+for _, cvar in ipairs({ "nameplateShowEnemies", "nameplateShowFriendlyPlayers", "nameplateShowFriendlyNPCs", "UnitNameHostleNPC",
+	"UnitNameNPC" }) do SetCVar(cvar, "0") end
+SetCVar("nameplateShowAll", "1")
+ns.follow.Changed()
+ns.db.handlePlates, ns.db.handleNames = true, true
+ns.OpenOptions("Nameplates")
+local function Boxes(key)
+	local found = {}
+	for _, frame in ipairs(wow.frames) do
+		if rawget(frame, "settingKey") == key and rawget(frame, "labelText") then found[#found + 1] = frame end
+	end
+	return found
+end
+local enemyBox, friendBox, nameBox = Boxes("followEnemyPlates")[1], Boxes("followFriendlyPlates")[1], Boxes("followGameNames")[1]
+Check("one box each", #Boxes("followEnemyPlates") == 1 and #Boxes("followFriendlyPlates") == 1 and #Boxes("followGameNames") == 1)
+if enemyBox and friendBox and nameBox then
+	-- (The stand-in never shows the window, so nothing on the page is painted: here.)
+	local function PaintPage()
+		for _, box in ipairs({ enemyBox, friendBox, nameBox, enemyBox.state, friendBox.state }) do box:Refresh() end
+		for _, frame in ipairs(wow.frames) do if rawget(frame, "Live") and rawget(frame, "Refresh") then frame:Refresh() end end
+	end
+	local function Dimmed()
+		PaintPage()
+		local count = 0
+		for _, frame in ipairs(wow.frames) do if rawget(frame, "Live") and rawget(frame, "held") then count = count + 1 end end
+		return count
+	end
+	local function Click(box, value) box:SetChecked(value) box:GetScript("OnClick")(box) end
+	local function Says(box) PaintPage() return (box.state:GetText() or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") end
+	local function Ticks()
+		local out = {}
+		for key, value in pairs(ns.db) do
+			if type(key) == "string" and (key:find("^plate") or key:find("^name")) and type(value) == "boolean" then out[key] = value end
+		end
+		return out
+	end
+	local before = Ticks()
+	PaintPage()
+	Check("every box ticked", enemyBox:GetChecked() and friendBox:GetChecked() and nameBox:GetChecked())
+	Check("the game's options all off, said on both tabs", Says(enemyBox) == "Enemy nameplates: Off"
+		and Says(friendBox) == "Friendly players: Off    Friendly NPCs: Off")
+	local all = Dimmed()
+	Check("every nameplate option off: their rows dimmed (" .. all .. ")", all >= 15)
+	SetCVar("nameplateShowEnemies", "1")
+	ns.follow.Changed()
+	local fewer = Dimmed()
+	Check("the enemies' turned on: said so, their rows back (" .. fewer .. ")", Says(enemyBox) == "Enemy nameplates: On" and fewer < all)
+	SetCVar("nameplateShowAll", "0")
+	Check("Always Show Nameplates off: in fights only, no row dimmed for it", Says(enemyBox) == "Enemy nameplates: On, in fights only"
+		and Dimmed() == fewer)
+	SetCVar("nameplateShowAll", "1")
+	-- (Held on by CineMode: the line says your own.)
+	ns.db.savedCVars.nameplateShowEnemies = "0"
+	Check("held on by CineMode: your own is said", Says(enemyBox) == "Enemy nameplates: Off")
+	ns.db.savedCVars.nameplateShowEnemies = nil
+	SetCVar("nameplateShowEnemies", "0")
+	ns.follow.Changed()
+	-- Unticked: the rows write the game's options, none dimmed; ticked again: given back.
+	Click(enemyBox, false)
+	Check("the Enemy box off: its rows decide, their options written on", not ns.follow.HoldsPlate("EnemyNPCs", true)
+		and ns.follow.HoldsPlate("Friends", true) and GetCVar("nameplateShowEnemies") == "1" and Dimmed() < all)
+	Click(enemyBox, true)
+	Check("ticked again: your own option back, the rows dimmed", GetCVar("nameplateShowEnemies") == "0" and Dimmed() == all
+		and ns.follow.HoldsPlate("EnemyNPCs", true) and not ((ns.chardb or ns.db).cvarsOurs or {}).nameplateShowEnemies)
+	Click(enemyBox, false)
+	SetCVar("nameplateShowEnemies", "0") -- (since turned off by hand: yours)
+	Click(enemyBox, true)
+	Check("turned off by hand in between: left off", GetCVar("nameplateShowEnemies") == "0")
+	local same = true
+	for key, value in pairs(Ticks()) do if before[key] ~= value then same = false end end
+	Check("no tick of yours changed by any of it", same)
+	ns.ShowHubPage("Nameplate Names")
+	Check("Names: its own box up", nameBox:IsShown())
+	Click(nameBox, false)
+	Click(friendBox, false)
+	StaticPopupDialogs.CINEMATIC_RESET_PAGE.OnAccept(nil, nameBox:GetParent())
+	Check("the page's Reset: every box as it started", Both(ns.db, true))
+end
+print(fails == 0 and "ALL PASS" or (fails .. " FAIL"))
+os.exit(fails == 0 and 0 or 1) -- luacheck: ignore 122
+-- luacheck: pop

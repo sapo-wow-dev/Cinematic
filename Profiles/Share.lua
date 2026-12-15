@@ -237,8 +237,10 @@ function ns.ExportProfile(name, longForm)
 		-- with Nameplates off had none, ns.NamesAloneOffForImport.
 		-- 20261215: the Shoulder Cam's Frames follow you off: one from before
 		-- left it out as on, ns.FollowHudKeepForImport. 20261216: on again: one
-		-- from v2.1.56 left it out as off, ns.FollowHudOffForImport.)
-		defaultsSince = 20261216,
+		-- from v2.1.56 left it out as off, ns.FollowHudOffForImport.
+		-- 20261217: Respect Blizzard setting on for everyone: a code from before
+		-- has none, so it reads on; nothing to change on import.)
+		defaultsSince = 20261217,
 	}
 	-- (A theme of yours is the account's, not the profile's: it goes along as
 	-- a theme's own share text, added to theirs on import. Older versions skip it.)

@@ -8198,6 +8198,12 @@ STEPS[#STEPS + 1] = function()
 	ns.db.nameColourDefaultV1 = true
 end
 
+-- Respect Blizzard setting (Plates/FollowGame.lua): on for everyone, players
+-- from before too (the user, 2026-12-15: it is a bug fix when on). No step:
+-- the three keys are new, so every account, saved profile, built-in and older
+-- shared code reads the default, on. (An earlier build of this branch kept it
+-- off for old accounts: ns.FollowGameForOld, removed.)
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

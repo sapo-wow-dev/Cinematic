@@ -56,6 +56,8 @@ local ns = dofile("Tools/offline/load.lua")(client, "Cinematic.toc", function(w)
 		return a == b
 	end
 end)
+-- (Its rows by their ticks alone, not by the game's own options: Respect Blizzard setting off.)
+ns.db.followEnemyPlates, ns.db.followFriendlyPlates, ns.db.followGameNames = false, false, false
 C_Timer.After = function(_, fn) timers[#timers + 1] = fn end
 ns.PlateSuffix = function() return place end
 ns.GetPlaceType = function() return place and "dungeon" or nil end

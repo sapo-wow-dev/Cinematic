@@ -307,15 +307,17 @@ write | Core.lua | local ok, err = pcall(C_CVar.SetTempCVar, cvar, value) | sess
 write | Core.lua | SetCVar("Sound_EnableMusic", 1) | hold
 write | Core.lua | SetCVar(ZOOM_CVAR, yours) | own cvarputbackmatrix.lua:speeds
 write | Core.lua | SetCVar(cvar, default) | own cvarputbackmatrix.lua:speeds
-write | Core.lua | SetCVar(cvar, value) (x2) | own cvarputbackmatrix.lua:speeds (the other: the player's own, set on the Game Settings page)
+write | Core.lua | SetCVar(cvar, value) (x3) | own cvarputbackmatrix.lua:speeds (the others: the player's own, set on the Game Settings page or by the game's nameplate keys, friendretakematrix.lua)
 write | Core.lua | SetCVar(cvar, yours) (x2) | own cvarputbackmatrix.lua:speeds
 write | Core.lua | local ok, err = pcall(SetCVar, cvar, value) | hold
 write | Core.lua | pcall(SetCVar, cvar, value) | player a nameplate key pressed in CineMode: the player's own turned over (friendretakematrix.lua: plates-keys-said)
 write | Diagnostics.lua | if not ns.CVarFightStops(cvar) and pcall(SetCVar, cvar, value) then | own cvarputbackmatrix.lua:themeshots
 write | Diagnostics.lua | local ok, result = pcall(SetCVar, cvar, value) | dev /cine debug, yours kept by ns.SaveCVar
+write | Effects.lua | SetCVar(cvar, "1") | player their own, that another addon switched off: back on (followgameupdate.lua)
 write | Effects.lua | SetCVar(cvar, before[cvar]) | own owncvarslogin.lua
 write | Effects.lua | SetCVar(cvar, value) (x2) | own owncvarslogin.lua
 write | Effects.lua | if back then SetCVar(cvar, yours) end | own owncvarslogin.lua
+write | Effects.lua | SetCVar(cvar, yours) | player their own given back as Respect Blizzard setting is ticked (followgameupdate.lua)
 write | Effects.lua | if tonumber(now) == old and default then pcall(SetCVar, name, default) end | own farleftoversmatrix.lua
 write | Graphics.lua | SetCVar(cvar, value) | player Graphics+ sliders (graphicsleavematrix.lua); the bad weather view distance: hold
 write | Options.lua | if not ns.CVarFightStops(self.cvar) then pcall(SetCVar, self.cvar, "1") end | player the off card's own button

@@ -280,6 +280,7 @@ function ns.NoteOwnCVar(cvar, value, forget)
 	local chars = ns.db.cvarsOursChars[cvar] or {}
 	chars[ns.OwnCVarsChar()] = value ~= nil or nil
 	ns.db.cvarsOursChars[cvar] = next(chars) and chars or nil
+	ns.follow.Changed() -- (whose value it is changed, the value maybe not)
 	if (forget or not next(chars)) and ns.db.cvarsBefore then
 		ns.db.cvarsBefore[cvar] = nil
 	end
@@ -412,7 +413,7 @@ do
 			-- (Changed while we weren't loaded: the player's, left and forgotten.)
 			if before[cvar] ~= nil and GetCVar(cvar) ~= before[cvar] and GetCVar(cvar) ~= value then
 				ns.NoteOwnCVar(cvar, nil, true)
-			elseif ns.plates.RowsStillWant(cvar) == false then
+			elseif ns.plates.NoRowWrites(cvar) then
 				-- (A plate setting no ticked row writes now: unticked on another
 				-- character since, rows being the account's. Ours dropped, yours
 				-- kept. Till 2026-12-03 written again at every login: a Shaman's
@@ -519,6 +520,8 @@ function ns.SyncNameRow(group)
 		end
 		return
 	end
+	-- (The Names page respecting the game's options: they're yours alone.)
+	if ns.follow.Names() then return end
 	ns.SyncNameRowAlone(group)
 	for _, cvar in ipairs(group.cvars) do
 		for _, other in ipairs(ns.NAME_GROUPS) do
@@ -681,6 +684,10 @@ local function NameKeptHere(key, inCombat)
 	end
 	if key == "Target" then
 		return NameKeptHere("YourTarget", inCombat) -- (the Target section's Names row)
+	end
+	-- (Following your game settings, its option off: Plates/FollowGame.lua.)
+	if ns.follow.HoldsName(key) then
+		return false
 	end
 	if key == "InteractiveNPCs" then
 		return NameKeptHere("FriendlyNPCs", inCombat) or NameKeptHere("ServiceNPCs", inCombat)
@@ -1605,7 +1612,13 @@ local function RuleSays(kind)
 		return test(ns.RuleFactsNow()) and true or false
 	end
 end
+-- (Held back, following your game settings with its option off: false,
+-- whatever it's ticked or its rule says; its tab off still comes first.
+-- Plates/FollowGame.lua. Your target's row is held by its kind: AlwaysShownTarget.)
 local function ShownInFights(kind)
+	if ns.follow.HoldsPlate(kind, true) and not ns.PlateTabOff(kind) then
+		return false
+	end
 	local rule = RuleSays(kind)
 	if rule ~= nil then
 		return rule
@@ -1617,6 +1630,9 @@ end
 -- Whether a kind stays up in cinematic mode out of combat where you are:
 -- plateCinematic<kind> in the open world, plateIn<place><kind> elsewhere.
 local function KeptHere(kind)
+	if ns.follow.HoldsPlate(kind, false) and not ns.PlateTabOff(kind) then
+		return false
+	end
 	local rule = RuleSays(kind)
 	if rule ~= nil then
 		return rule
@@ -1682,6 +1698,8 @@ do
 		end
 		for _, kind in ipairs(NAME_PLATE_KINDS[key] or {}) do
 			if KindShown(kind, inCombat) then return true end
+			-- (An enemy held back: its name in fights, past plate range too.)
+			if (inCombat or ns.FightLingering()) and ns.follow.NameForBar(kind) then return true end
 		end
 		return false
 	end
@@ -1732,6 +1750,9 @@ local function UnitRowWanted(row)
 	end
 	return KeptHere(row) or (ns.FightLingering() and ShownInFights(row))
 end
+-- An enemy kind held back (Plates/FollowGame.lua): how far its names show on
+-- its plates in a fight, faded like nameLevel. Empty with none. kind -> 0 to 1.
+ns.plates.heldNames = {}
 ns.PlateRowWanted = UnitRowWanted -- (the Plate parts rows go by the same columns: see PlateParts)
 
 -- Whether a unit row has anyone to show now (your target's has its own fade, below).
@@ -1808,7 +1829,8 @@ local function UnitRowAlpha(unit, kind, plate)
 			-- popped: ns.plates.NearUpdate keeps its level.)
 			level = level * (ns.plates.nearLevels[unit] or 0)
 			if level > alpha then alpha = level end
-		elseif level > alpha and (questPlates or row ~= "QuestMobs") and InUnitRow(row, unit, kind, plate) then
+		elseif level > alpha and (questPlates or row ~= "QuestMobs") and not ns.follow.HoldsUnit(row, kind)
+			and InUnitRow(row, unit, kind, plate) then
 			alpha = level
 		end
 	end
@@ -3378,8 +3400,14 @@ end
 
 -- Whether your target's plate shows now (the Target section's Nameplates
 -- row, YourTarget: its rule names kinds), whatever its kind's row says.
+-- (Held back for a target your own game settings show no plate for, its
+-- side's tab respecting them: by its kind, or the side it's on while the game won't say.)
+local TARGET_SIDE = { MyEnemyPlayerTarget = "Enemies", MyNeutralPlayerTarget = "Enemies", MyEnemyNPCTarget = "EnemyNPCs",
+	MyNeutralNPCTarget = "NeutralNPCs", MyFriendlyPlayerTarget = "Friends", MyFriendlyNPCTarget = "FriendlyNPCs" }
 local function AlwaysShownTarget(unit)
-	return TargetRow(unit) ~= nil and UnitRowWanted("YourTarget")
+	local row = TargetRow(unit)
+	if row == nil or not UnitRowWanted("YourTarget") then return false end
+	return not ns.follow.HoldsTarget(PlateKind(unit) or TARGET_SIDE[row], InCombatLockdown() or ns.FightLingering())
 end
 
 local function TargetKeptUp()
@@ -3669,6 +3697,13 @@ local function PlatesFiltered()
 	if next(combatCap) or targetHidden.plate then
 		return true
 	end
+	-- (CineMode gone in a fight, its every-plate hold stuck on till the end:
+	-- kinds held back stay hidden, KindLevel.)
+	if not platesActive and FORCED_PLATE_CVARS.active then
+		for _, kind in ipairs(ns.PLATE_KINDS) do
+			if ns.follow.HoldsPlate(kind, true) then return true end
+		end
+	end
 	if platesActive and InCombatLockdown() then
 		for _, kind in ipairs(ns.PLATE_KINDS) do
 			if not ShownInFights(kind) then
@@ -3694,6 +3729,8 @@ end
 function ns.plates.KindLevel(kind)
 	-- (Names on their own: up or not as the game's options say, no fade.)
 	if ns.plates.alone then return KeptHere(kind) and 1 or 0 end
+	-- (Held back, its game option off: its plate is only up for our hold.)
+	if FORCED_PLATE_CVARS.active and ns.follow.HoldsPlate(kind, true) and not ns.PlateTabOff(kind) then return 0 end
 	if platesActive and InCombatLockdown() and not ShownInFights(kind) then
 		return 0
 	end
@@ -3721,7 +3758,19 @@ local function KindAlpha(unit, plate)
 	if kind then
 		return math.max(ns.plates.KindLevel(kind), UnitRowAlpha(unit, kind, plate))
 	end
+	-- (A kind the game won't name: hidden only if every kind is held back.)
+	if FORCED_PLATE_CVARS.active and ns.follow.EnemiesHeld() and ns.follow.HoldsPlate("Friends", true)
+		and ns.follow.HoldsPlate("FriendlyNPCs", true) then
+		return 0
+	end
 	return ns.plates.level
+end
+-- Whether a plate is up only for our hold, its kind and your target's row
+-- both held back: your target's mark doesn't show over it (PlateParts).
+function ns.plates.HeldBack(unit)
+	local kind = FORCED_PLATE_CVARS.active and unit and PlateKind(unit)
+	return kind and ns.follow.HoldsPlate(kind, true) and ns.follow.HoldsTarget(kind, true)
+		and not ns.follow.SoftEnemy(unit) or false
 end
 
 -- WoW Forever's personal resource bars are your own nameplate: it follows
@@ -3771,6 +3820,8 @@ local function PlateAlpha(unit, plate, besidesHeal)
 		return 0 -- (a plate only Quest Vision's soft targeting gave it: see QuestGlow)
 	end
 	local alpha = KindAlpha(unit, plate)
+	-- (The gamepad's soft target: the game shows its plate with enemy plates off.)
+	if alpha < 1 and unit and platesForced and ns.follow.SoftEnemy(unit) then alpha = 1 end
 	-- (Heal Vision's Nameplates tick: a friendly player's or minion's plate it
 	-- fades stays up whole, its own fade showing the hurt. Its Don't fade
 	-- parts, the name to start with, are given the level the plate has
@@ -3920,6 +3971,10 @@ local function PlateAlphasOnce(unit, plate, besidesHeal)
 		if hover > name then
 			name = hover
 		end
+	end
+	-- (An enemy held back, in a fight: its name in place of the bar.)
+	if next(ns.plates.heldNames) and body <= 0 and unit and notMine and not targetDecides then
+		name = math.max(name, ns.plates.heldNames[MemoKind(unit) or ""] or 0)
 	end
 	-- Quest Vision's Name: a quest mob's name kept on its plate. Its Quest
 	-- mark: the plate kept up for a quest mark.
@@ -4228,7 +4283,7 @@ function ns.plates.NearUpdate(_, elapsed)
 				local kind = p.nearKinds[unit]
 				if kind and skip[kind] then
 					p.nearPlates[unit], p.nearLevels[unit] = nil, nil
-				elseif kind and InUnitRow("NearbyEnemies", unit, kind) then
+				elseif kind and not ns.follow.HoldsUnit("NearbyEnemies", kind) and InUnitRow("NearbyEnemies", unit, kind) then
 					p.nearInside[unit] = true
 					p.nearPlates[unit] = plate
 					-- (Its kind held up whole at the last look: inside, it was up
@@ -4808,6 +4863,8 @@ function ns.PlatesWhy()
 		local label = L[labels[kind] or kind]
 		if ns.PlateTabOff(kind) then -- (its tab off: the game's own. Audit 2026-11-25)
 			label = L["%s (its tab is off, so the game's own options decide)"]:format(label)
+		elseif ns.follow.HoldsPlate(kind, fighting or lingering) then -- (its tab respects the game's: Plates/FollowGame.lua)
+			label = L["%s (off in your game settings)"]:format(label)
 		elseif ns.RuleTest(PLATE_RULE_KEY[kind]) then
 			label = L["%s (by its rule)"]:format(label)
 		end
@@ -5349,7 +5406,8 @@ local OPEN_WORLD_COLUMNS = { "plateAlways", "plateGroup", "plateCombat", "plateC
 	"plateTargetEnemy", "plateTargetFriendly" }
 function ns.plates.FriendPlayersOpenWorld()
 	for _, row in ipairs({ "Friends", "GroupMembers" }) do
-		if not ns.PlateTabOff(row) then
+		-- (A tab respecting your game settings writes none of them.)
+		if not ns.PlateTabOff(row) and not ns.follow.Plates(row) then
 			if ns.RuleTest(PLATE_RULE_KEY[row]) then return true end
 			for _, prefix in ipairs(OPEN_WORLD_COLUMNS) do
 				if ns.db[prefix .. row] then return true end
@@ -5359,11 +5417,64 @@ function ns.plates.FriendPlayersOpenWorld()
 	return false
 end
 
+-- A setting of yours another addon switched off, on again: where ours is
+-- written over it, ours; else your own value, with no note of ours.
+function ns.plates.PutBackOn(cvar)
+	local ours = (ns.chardb or ns.db).cvarsOurs
+	if ours and ours[cvar] ~= nil then return SetOwnValue(cvar, "1") end
+	if GetCVar(cvar) == nil then return end
+	if ns.IsCVarHeld(cvar) then
+		ns.db.savedCVars[cvar] = "1"
+	elseif GetCVar(cvar) ~= "1" then
+		SetCVar(cvar, "1")
+	end
+	ns.follow.Changed()
+end
+
+-- Whether none of the rows writes this setting of the player's now.
+function ns.plates.NoRowWrites(cvar)
+	return ns.plates.RowsStillWant(cvar) == false or ns.follow.Names() and cvar:find("^UnitName") ~= nil
+end
+
+-- A page's Respect Blizzard setting ticked (Plates/FollowGame.lua): what the
+-- rows wrote that none writes now goes back to the player's own. One a fight
+-- won't take keeps its note: follow.Own reads the player's under it, and the
+-- logout gives it back.
+function ns.plates.GiveBackRows()
+	local ours, before = (ns.chardb or ns.db).cvarsOurs, ns.OwnCVarsBefore()
+	local back = {}
+	for cvar, value in pairs(ours or {}) do
+		if ns.plates.NoRowWrites(cvar) then back[cvar] = value end
+	end
+	for cvar, value in pairs(back) do
+		local yours, held = before[cvar], ns.IsCVarHeld(cvar)
+		if held or not ns.CVarFightStops(cvar) then
+			if yours ~= nil and yours ~= value then
+				if held then
+					if ns.db.savedCVars[cvar] == value then ns.db.savedCVars[cvar] = yours end
+				elseif GetCVar(cvar) == value then
+					SetCVar(cvar, yours)
+				end
+				ns.Log("cvar", ("%s back to yours (%s): its page respects the game's options"):format(cvar, tostring(yours)))
+			end
+			ns.NoteOwnCVar(cvar, nil)
+		end
+	end
+end
+
 -- only: just these settings ({ [lowercased cvar] = true }), nil for all of the row's.
 function ns.EnablePlateRow(kind, only)
 	-- (Enemies nearby covers enemy players too: their plates on as well.)
 	if kind == "NearbyEnemies" then ns.EnablePlateRow("Enemies", only) end
+	-- (Another addon switched off what a following row goes by: yours was on,
+	-- so it's put back as yours, not as a value of ours.)
+	local yoursBack = only ~= nil and ns.follow.Plates(kind)
+	local yoursAlone = not only and ns.follow.Plates(kind) -- (its tab respects the game's options: none written)
 	kind = UNIT_ROW_KIND[kind] or kind
+	if yoursAlone then
+		pendingPlateRows[kind] = nil
+		return
+	end
 	if not PLATE_KIND_CVARS[kind] then
 		return
 	end
@@ -5385,7 +5496,9 @@ function ns.EnablePlateRow(kind, only)
 		for _, cvar in ipairs(PLATE_KIND_CVARS[row]) do
 			if not only or only[cvar:lower()] then
 				if cvar == FRIEND_PLAYERS and players == nil then players = ns.plates.FriendPlayersOpenWorld() end
-				if cvar ~= FRIEND_PLAYERS or players then
+				if yoursBack then
+					ns.plates.PutBackOn(cvar)
+				elseif cvar ~= FRIEND_PLAYERS or players then
 					SetOwnValue(cvar, "1")
 				end
 			end
@@ -5402,12 +5515,14 @@ end
 -- every ticked row's settings on, undoing plates a player had switched off in
 -- the game's options at each such addon's login write (a player's report).
 function ns.EnsurePlateRows(only)
-	ns.plates.TickedPlateRows(function(kind) ns.EnablePlateRow(kind, only) end)
+	ns.plates.TickedPlateRows(function(kind) ns.EnablePlateRow(kind, only) end, only ~= nil)
 end
 -- Each row EnsurePlateRows switches on (each(kind), maybe twice): one with
 -- anything ticked or a rule, its tab on; friendly kinds shown in dungeons and
 -- raids by their own setting. None with the Nameplates page's switch off.
-function ns.plates.TickedPlateRows(each)
+-- A row following your game settings writes none of them, so it's left out;
+-- following: those too (what another addon switched off).
+function ns.plates.TickedPlateRows(each, following)
 	if not ns.db.handlePlates then
 		return -- (the game's own options decide: Nameplates page's switch off)
 	end
@@ -5416,7 +5531,7 @@ function ns.plates.TickedPlateRows(each)
 	for _, row in ipairs(ns.PLATE_UNIT_ROWS) do rows[#rows + 1] = row end
 	for _, kind in ipairs(rows) do
 		-- (A row whose tab is off: your settings left as they are. Audit 2026-11-25)
-		local tabOff = ns.PlateTabOff(kind)
+		local tabOff = ns.PlateTabOff(kind) or (not following and ns.follow.Plates(kind))
 		if not tabOff and ns.RuleTest(PLATE_RULE_KEY[kind]) then
 			each(kind) -- (a rule may show it)
 		end
@@ -5431,7 +5546,8 @@ function ns.plates.TickedPlateRows(each)
 	end
 	-- (And friendly kinds shown in dungeons and raids, by their own setting.)
 	for _, kind in ipairs(ns.PLATE_INSTANCE_KINDS) do
-		if ns.db["plateInstance" .. kind] ~= "hide" and not ns.InstancePlatesTabOff() then -- (Audit 2026-11-25)
+		if ns.db["plateInstance" .. kind] ~= "hide" and not ns.InstancePlatesTabOff() -- (Audit 2026-11-25)
+			and (following or not ns.follow.Plates(kind)) then
 			each(kind)
 		end
 	end
@@ -5556,6 +5672,12 @@ do
 	end
 	ns.plates.ENEMY_CVARS = ns.CVarSet("Enemy plates on", "CineMode in dungeons and raids: enemy plates on, fades decide",
 		{ secure = true, playerWins = true, cineHold = true, values = values })
+end
+-- Whether nothing of ours can show an enemy's plate: every row for them held
+-- back (Plates/FollowGame.lua), no quest mobs' plates, no mouseover's.
+function ns.plates.EnemiesQuiet()
+	return ns.follow.EnemiesHeld() and not ns.QuestMobsShow() and not ns.plates.HoverWanted()
+		and not ns.plates.HoverNameWanted()
 end
 -- Taken or let go as `want`. Taken: never under the switch that turns every
 -- plate off (that goes on again on top), and kinds you have off start hidden.
@@ -5765,16 +5887,21 @@ function ns.plates.FriendRowsTicked(suffix)
 end
 end
 -- (ticked: FriendRowsTicked's answer, when asking for several row sets at once.)
-function ns.plates.FriendRowWanted(rows, names, suffix, ticked)
+-- (yours: only rows that don't follow your game settings count.)
+function ns.plates.FriendRowWanted(rows, names, suffix, ticked, yours)
 	-- (A row whose tab is off asks for nothing. Audit 2026-11-25)
 	local PlateOff, NameOff = ns.PlateTabOff, ns.NameTabOff
-	for _, row in ipairs(rows) do
-		if not PlateOff(row) and ns.RuleTest(PLATE_RULE_KEY[row]) then return true end
-		if names and not NameOff(row) and ns.RuleTest(ns.NameRuleKey(row)) then return true end
-	end
+	-- (Nor one held back by your own game settings: Plates/FollowGame.lua. For
+	-- your target's row, a friendly player: what its plates are asked for.)
+	local HoldsPlate, HoldsName = ns.follow.HoldsPlate, ns.follow.HoldsName
 	ticked = ticked or ns.plates.FriendRowsTicked(suffix)
 	for _, row in ipairs(rows) do
-		if (ticked.plate[row] and not PlateOff(row)) or (names and ticked.name[row] and not NameOff(row)) then
+		if (ticked.plate[row] or ns.RuleTest(PLATE_RULE_KEY[row])) and not PlateOff(row) then
+			local held
+			if row == "YourTarget" then held = ns.follow.HoldsTarget("Friends", true) else held = HoldsPlate(row, true) end
+			if not held and not (yours and ns.follow.Plates(row)) then return true end
+		end
+		if names and (ticked.name[row] or ns.RuleTest(ns.NameRuleKey(row))) and not NameOff(row) and not HoldsName(row) then
 			return true
 		end
 	end
@@ -5794,6 +5921,9 @@ function ns.plates.FriendWants(suffix)
 		local rows, Wanted = ns.plates.FRIEND_ROWS, ns.plates.FriendRowWanted
 		local ticked = ns.plates.FriendRowsTicked(suffix)
 		wants.body = Wanted(rows.body, false, suffix, ticked)
+		-- (Friendly players' plates just their names in your game settings: so
+		-- here too, with the Friendly tab respecting them.)
+		if wants.body and ns.follow.nameOnly then wants.body = Wanted(rows.body, false, suffix, ticked, true) end
 		wants.minions = Wanted(rows.minions, true, suffix, ticked)
 		wants.target = Wanted(rows.target, false, suffix, ticked)
 		wants.targetNames = Wanted(rows.target, true, suffix, ticked)
@@ -5816,7 +5946,7 @@ function ns.plates.FriendWants(suffix)
 	local player = friendTarget and Ask(UnitIsPlayer, "target")
 	local playerTarget = wants.targetNames and Ask(UnitExists, "target") and Ask(UnitIsFriend, "player", "target")
 		and Ask(UnitIsPlayer, "target")
-	wants.shownBody = wants.body or (player and true) or false
+	wants.shownBody = wants.body or (player and not (ns.follow.nameOnly and ns.follow.Plates("YourTarget"))) or false
 	wants.shownMinions = wants.minions or (friendTarget and not player and Ask(UnitPlayerControlled, "target") and true)
 		or false
 	-- (Heal Vision's Nameplates tick: every friendly player's plate in full,
@@ -5985,18 +6115,21 @@ local function UpdatePlateClicks()
 	local enemies = ns.plates.ENEMY_CVARS.active
 	for name, side in pairs(PLATE_SIDES) do
 		local held = platesForced or (enemies and name == "Enemy")
-		SetPlateClicks(name, not held or SideShown(side)
-			or (not platesForced and (unitRowLevel.NearbyEnemies or 0) > 0))
+		-- (Enemies all held back: their plates only ever show a name, as the
+		-- game's own names, which take no clicks.)
+		SetPlateClicks(name, not held or not (name == "Enemy" and ns.plates.EnemiesQuiet()) and (SideShown(side)
+			or (not platesForced and (unitRowLevel.NearbyEnemies or 0) > 0)))
 	end
 end
 
--- As a fight starts (just before lockdown): every plate takes clicks.
+-- As a fight starts (just before lockdown): every plate takes clicks. (But
+-- enemies' all held back, which stay invisible through it.)
 local clickWatcher = CreateFrame("Frame")
 clickWatcher:RegisterEvent("PLAYER_REGEN_DISABLED")
 clickWatcher:SetScript("OnEvent", function()
 	if ns.db then
 		for name in pairs(PLATE_SIDES) do
-			SetPlateClicks(name, true)
+			SetPlateClicks(name, not (name == "Enemy" and platesForced and ns.plates.EnemiesQuiet()))
 		end
 	end
 end)
@@ -6016,7 +6149,10 @@ local plateChangeWatcher = CreateFrame("Frame")
 for _, event in ipairs({ "UNIT_FACTION", "UNIT_FLAGS", "UNIT_PET", "GROUP_ROSTER_UPDATE" }) do
 	pcall(plateChangeWatcher.RegisterEvent, plateChangeWatcher, event)
 end
-plateChangeWatcher:SetScript("OnEvent", function()
+pcall(plateChangeWatcher.RegisterEvent, plateChangeWatcher, "PLAYER_SOFT_ENEMY_CHANGED")
+plateChangeWatcher:SetScript("OnEvent", function(_, event)
+	-- (The gamepad's soft target: only with enemies held back, ns.follow.SoftEnemy.)
+	if event == "PLAYER_SOFT_ENEMY_CHANGED" and not ns.follow.HoldsPlate("EnemyNPCs", true) then return end
 	platesDirty = true
 end)
 
@@ -6393,6 +6529,7 @@ function ns.UpdatePlates(cinematic, elapsed)
 	if ns.profiling and ns.ProfileCount then
 		ns.ProfileCount(platesDirty and "plates pass whole: a unit's flags or faction" or "plates pass whole: other")
 	end
+	ns.follow.Look()
 	ns.plates.fadeOnly = false
 	platesReleased = false
 	ns.plates.passAt = GetTime()
@@ -6417,7 +6554,9 @@ function ns.UpdatePlates(cinematic, elapsed)
 		ns.plates.HoldEnemies(false)
 	else
 		ns.ApplyCVarSet(FORCED_PLATE_CVARS, false)
-		ns.plates.HoldEnemies(ns.EnemyPlatesForcedHere(cinematic))
+		-- (Not where every enemy row is held back: your own game settings show
+		-- none there, and without plates the game writes their names itself.)
+		ns.plates.HoldEnemies(ns.EnemyPlatesForcedHere(cinematic) and not ns.plates.EnemiesQuiet())
 		ns.ApplyCVarSet(ns.plates.FRIEND_BODY_CVARS, false)
 		ns.ApplyCVarSet(ns.plates.FRIEND_MINION_CVARS, false)
 		-- (Friendly players' plates held on where a row shows them here, out of
@@ -6547,6 +6686,17 @@ function ns.UpdatePlates(cinematic, elapsed)
 	for _, kind in ipairs(ns.PLATE_KINDS) do
 		local combat = ShownInFights(kind)
 		local cinematicKept = KeptHere(kind)
+		-- (An enemy held back: its name in fights and their Calm Timer, while
+		-- its plate is up for our hold, unless All names says none now.)
+		local heldNames = ns.plates.heldNames
+		local heldName = heldNames[kind]
+		local heldGoal = FORCED_PLATE_CVARS.active and not alone and (inCombat or lingering) and ns.follow.NameForBar(kind)
+			and NameKeptHere("AllNames", inCombat) and 1 or 0
+		if heldName ~= heldGoal and (heldName or heldGoal > 0) then
+			local level = ns.Approach(heldName or 0, heldGoal, elapsed, heldGoal == 1 and ns.FadeInTime() or ns.FadeOutTime())
+			heldNames[kind] = level > 0 and level or nil
+			changed = true
+		end
 		local keptTarget = cinematicKept and 1 or 0
 		if keptLevel[kind] == nil then
 			keptLevel[kind] = keptTarget -- logging in: no fade

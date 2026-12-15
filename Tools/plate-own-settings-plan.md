@@ -1,7 +1,16 @@
 # Defaults that follow the player's own nameplate and name settings
 
-Status: plan, 2026-12-12, not built. Asked by the user: "some users dont even use nameplates and then our addon just
+Status: built 2026-12-13 on branch feature/plates-follow-game, reworked the same day (below), offline tests pass, merged into main (dba49147), run in game once on Forever 2026-12-14 (step follow, 38 pass; retail not run). The table that
+counts is Plates/FollowGame.lua (checked by Tools/offline/followgametable.lua); the tables below are the plan's, kept as
+they were. Fix card: Tools/audits/2026-12-13-follow-game-settings.md. The plan: Asked by the user: "some users dont even use nameplates and then our addon just
 turns it on for them". Earlier ask of the same kind: Papyrus, 2026-12-11 ("if allied NPC plates are on, use those").
+
+**Built in the end (the user, 2026-12-13), where it differs from the plan below:** no row is "yours" or "following". A
+box "Respect Blizzard setting" on the Enemy tab, the Friendly tab and the Names page, with what the game's options have
+beside it, live. Ticked: the game's option says whether the tab's rows can show at all, the rows when. Unticked: the
+rows alone. The tab is never disabled: rows held back are dimmed, their ticks still there. Your target goes by the side
+it's on, with no box of its own. The game's nameplate keys, in CineMode, turn the player's own setting over while the
+box is ticked (review point 12 no longer holds). New players: ticked; everyone from before: unticked.
 
 ## What happens today (proved offline, real plate code)
 
