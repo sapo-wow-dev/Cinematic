@@ -1041,6 +1041,7 @@ DEFAULTS.namesAlone = true
 -- 2026-12-15: it is a bug fix when on).)
 DEFAULTS.followEnemyPlates = true
 DEFAULTS.followFriendlyPlates = true
+DEFAULTS.followFriendlyNPCs = true -- (the Friendly NPCs tab's own box, split from the Friendly tab's 2026-12-15)
 DEFAULTS.followGameNames = true
 DEFAULTS.targetArrowShow = true
 -- "arrow", "chevron", "diamond" (over the plate), "glow" (behind its bar),

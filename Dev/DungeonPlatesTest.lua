@@ -292,7 +292,7 @@ ns.TestKit.Define({
 	cineMode = true, -- (it turns CineMode on and off itself)
 	settings = { "plateInstanceFriends", "plateInstanceFriendlyMinions", "plateInstanceFriendlyNPCs",
 		"plateGroupFriends", "plateGroupFriendlyMinions", "plateGroupFriendlyNPCs",
-		"handlePlates", "followEnemyPlates", "followFriendlyPlates", "plateAlwaysYourTarget" },
+		"handlePlates", "followEnemyPlates", "followFriendlyPlates", "followFriendlyNPCs", "plateAlwaysYourTarget" },
 	cvars = CVARS,
 	files = { "Effects.lua", "Core.lua" },
 	context = function()

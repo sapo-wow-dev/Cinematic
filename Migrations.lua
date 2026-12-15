@@ -8245,6 +8245,21 @@ STEPS[#STEPS + 1] = function()
 	ns.db.targetNameDefaultV1 = true
 end
 
+-- Friendly NPCs got a tab of its own (2026-12-15), its switch
+-- tabOn:Nameplates:FriendlyNPCs: a player who had the Friendly tab switched
+-- off had its NPC rows off with it, so the new tab starts off too, in the
+-- account and in each saved profile.
+STEPS[#STEPS + 1] = function()
+	if ns.db.friendlyNPCsTabV1 then return end
+	local OLD, NEW = "tabOn:Nameplates:Friendly", "tabOn:Nameplates:FriendlyNPCs"
+	local function Keep(settings)
+		if type(settings) == "table" and settings[OLD] == false and settings[NEW] == nil then settings[NEW] = false end
+	end
+	Keep(ns.db)
+	for _, profile in pairs(type(ns.db.profiles) == "table" and ns.db.profiles or {}) do Keep(profile) end
+	ns.db.friendlyNPCsTabV1 = true
+end
+
 -- Respect Blizzard setting (Plates/FollowGame.lua): on for everyone, players
 -- from before too (the user, 2026-12-15: it is a bug fix when on). No step:
 -- the three keys are new, so every account, saved profile, built-in and older

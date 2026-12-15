@@ -41,23 +41,33 @@ local ENEMY = { NearbyEnemies = true, Enemies = true, EnemyMinions = true, Enemy
 local real = GetCVar
 GetCVar = function(name) if follow.watched[name:lower()] then return "0" end return real(name) end
 follow.Changed()
-for _, box in ipairs({ "followEnemyPlates", "followFriendlyPlates" }) do
-	ns.db.followEnemyPlates, ns.db.followFriendlyPlates = box == "followEnemyPlates", box == "followFriendlyPlates"
+-- (The Friendly NPCs tab's rows have their own box, followFriendlyNPCs.)
+local NPC = { FriendlyNPCs = true }
+local TARGET_BOX = { EnemyNPCs = "followEnemyPlates", EnemyMinor = "followEnemyPlates", Enemies = "followEnemyPlates",
+	Friends = "followFriendlyPlates", FriendlyNPCs = "followFriendlyNPCs" }
+for _, box in ipairs({ "followEnemyPlates", "followFriendlyPlates", "followFriendlyNPCs" }) do
+	ns.db.followEnemyPlates, ns.db.followFriendlyPlates, ns.db.followFriendlyNPCs =
+		box == "followEnemyPlates", box == "followFriendlyPlates", box == "followFriendlyNPCs"
 	local wrong = {}
 	for row in pairs(plates) do
-		local want = (ENEMY[row] or false) == (box == "followEnemyPlates")
+		local mine = NPC[row] and "followFriendlyNPCs" or ENEMY[row] and "followEnemyPlates" or "followFriendlyPlates"
+		local want = mine == box
 		-- (Service NPCs are friendly or neutral: held back only with both. Your
 		-- target by its own side, the mouse's never: as rows, neither.)
 		if row == "ServiceNPCs" or row == "YourTarget" or row == "YourMouseover" then want = false end
 		if follow.HoldsPlate(row, true) ~= want then wrong[#wrong + 1] = row end
 	end
-	for kind, enemy in pairs({ EnemyNPCs = true, EnemyMinor = true, Enemies = true, Friends = false, FriendlyNPCs = false }) do
-		if follow.HoldsTarget(kind, true) ~= (enemy == (box == "followEnemyPlates")) then wrong[#wrong + 1] = "target " .. kind end
+	for kind, own in pairs(TARGET_BOX) do
+		if follow.HoldsTarget(kind, true) ~= (own == box) then wrong[#wrong + 1] = "target " .. kind end
 	end
 	Check(box .. " alone: its tab's rows and targets, no other's", wrong)
 end
-ns.db.followEnemyPlates, ns.db.followFriendlyPlates = true, true
-Check("both: Service NPCs too", follow.HoldsPlate("ServiceNPCs", true) and {} or { "ServiceNPCs" })
+ns.db.followEnemyPlates, ns.db.followFriendlyPlates, ns.db.followFriendlyNPCs = true, true, true
+Check("all: Service NPCs too", follow.HoldsPlate("ServiceNPCs", true) and {} or { "ServiceNPCs" })
+ns.db.followEnemyPlates, ns.db.followFriendlyPlates, ns.db.followFriendlyNPCs = true, true, false
+Check("Friendly NPCs' box off: Service NPCs not held (its kinds: Friendly NPCs by its box, Neutral NPCs by Enemy's)",
+	follow.HoldsPlate("ServiceNPCs", true) and { "ServiceNPCs" } or {})
+ns.db.followEnemyPlates, ns.db.followFriendlyPlates, ns.db.followFriendlyNPCs = true, true, true
 GetCVar = real
 
 -- Every kind with plate options has name options too (follow.Shows reads both sides).

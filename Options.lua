@@ -13587,7 +13587,7 @@ function PageMakers.CreatePlatesPanel()
 		}
 		BeginSection(friendlySection)
 		local columnTop = TableTop(RespectBox(friendlySection, "followFriendlyPlates",
-			{ { "Friends", L["Friendly players"] }, { "FriendlyNPCs", L["Friendly NPCs"] } }), PLATE_LAYOUT)
+			{ { "Friends", L["Friendly players"] } }), PLATE_LAYOUT)
 
 		-- Two grids: friendly units, then enemy and neutral ones (below Friendly
 		-- Plates in Dungeons and Raids). Rows for particular units (your pet first,
@@ -13601,6 +13601,9 @@ function PageMakers.CreatePlatesPanel()
 			-- NPCs' and Service NPCs' Kinds at the foot: the user, 2026-12-11.)
 			{ "GroupMembers", L["Group members"], nil, true },
 			{ "GroupMinions", L["Minions"], true, true },
+		}
+		-- (The Friendly NPCs tab, its own since 2026-12-15, with its own Respect Blizzard setting.)
+		local NPC_KINDS = {
 			{ "FriendlyNPCs", L["Friendly NPCs"] },
 			-- (A unit row: friendly and neutral NPCs of its own Kinds, under it.)
 			{ "ServiceNPCs", L["Service NPCs"], true },
@@ -14000,6 +14003,15 @@ function PageMakers.CreatePlatesPanel()
 		local friendlyFoot = AddKindRows(columnTop, FRIENDLY_KINDS)
 		EndSection(friendlySection, friendlyFoot)
 
+		-- Friendly NPCs: a tab of its own, after Friendly's, with its own Respect
+		-- Blizzard setting and the game's Friendly NPCs option beside it.
+		local friendlyNPCSection = Section(L["Friendly NPC nameplates"], "FriendlyNPCs", L["Friendly NPCs"])
+		BeginSection(friendlyNPCSection)
+		local friendlyNPCTop = TableTop(RespectBox(friendlyNPCSection, "followFriendlyNPCs",
+			{ { "FriendlyNPCs", L["Friendly NPCs"] } }), PLATE_LAYOUT)
+		local friendlyNPCFoot = AddKindRows(friendlyNPCTop, NPC_KINDS)
+		EndSection(friendlyNPCSection, friendlyNPCFoot)
+
 		-- Friendly plates in dungeons and raids: the game won't let addons fade
 		-- them there, so each kind is just on or off (see Effects). The grids
 		-- have no Instances boxes for them (INSTANCE_LOCKED, AddPlateRow).
@@ -14378,8 +14390,8 @@ function PageMakers.CreatePlatesPanel()
 		namesAllBox = allNamesBox
 
 		ns.PageBuildStep(true) -- (made ahead: the next frame from here)
-		for _, top in ipairs({ targetTop, namesTargetTop, allNamesTop, columnTop, enemyTop, partsTop, playersTop, npcTop,
-			serviceTop, extrasTop }) do
+		for _, top in ipairs({ targetTop, namesTargetTop, allNamesTop, columnTop, friendlyNPCTop, enemyTop, partsTop,
+			playersTop, npcTop, serviceTop, extrasTop }) do
 			ns.GridDots(content, top.rows or {})
 		end
 

@@ -169,6 +169,7 @@ local function Reset(c)
 	for name, value in pairs(OWN[c.own]) do SetCVar(name, tostring(value)) end
 	ns.db.followEnemyPlates = c.boxes == "all" or c.boxes == "enemy"
 	ns.db.followFriendlyPlates = c.boxes == "all" or c.boxes == "friendly"
+	ns.db.followFriendlyNPCs = c.boxes == "all" or c.boxes == "friendly" -- (the Friendly NPCs tab's box goes with it: same cells)
 	ns.db.followGameNames = c.boxes ~= "none"
 	if ns.BumpSettings then ns.BumpSettings() end
 	group = c.group == "yes"

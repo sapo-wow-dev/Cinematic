@@ -176,7 +176,8 @@ local function RunTable()
 						if client == "retail" then SetAll(spec.retailPlate, v) end
 						SetAll(spec.name, nameOn and "1" or "0")
 						ns.db.followEnemyPlates = ENEMY_KIND[kind] and tabBox or false
-						ns.db.followFriendlyPlates = not ENEMY_KIND[kind] and tabBox or false
+						ns.db.followFriendlyPlates = not ENEMY_KIND[kind] and kind ~= "FriendlyNPCs" and tabBox or false
+						ns.db.followFriendlyNPCs = kind == "FriendlyNPCs" and tabBox or false
 						ns.db.followGameNames = namesBox
 						ns.follow.Changed()
 						local want, got = Truth(plateOn, nameOn, tabBox, namesBox), ns.follow.Shows(kind)
@@ -206,7 +207,7 @@ local function Setup(plateOn, nameOn, always, boxes)
 	for key, val in pairs(KEYS) do ns.db[key] = val end
 	ns.db.frameRules = {}
 	ns.db.savedCVars, ns.db.cvarsLeftAlone, ns.db.cvarsBefore = {}, {}, nil
-	ns.db.followEnemyPlates, ns.db.followFriendlyPlates, ns.db.followGameNames = boxes, boxes, boxes
+	ns.db.followEnemyPlates, ns.db.followFriendlyPlates, ns.db.followFriendlyNPCs, ns.db.followGameNames = boxes, boxes, boxes, boxes
 	ns.BumpSettings()
 	ns.follow.Changed()
 	now = now + 20

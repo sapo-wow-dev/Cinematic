@@ -266,7 +266,7 @@ ns.TestKit.Define({
 	needs = "Open world, out of a fight, two or more mobs you can attack in view; for the friendly key's bars, a group member close by (skipped without)",
 	settings = { "handlePlates", "handleNames", "nameAlwaysYourTarget", "nameAlwaysAllNames", "frameRules",
 		"stayInCombat", "namesAlone",
-		"followEnemyPlates", "followFriendlyPlates", "followGameNames", "plateAlwaysYourTarget",
+		"followEnemyPlates", "followFriendlyPlates", "followFriendlyNPCs", "followGameNames", "plateAlwaysYourTarget",
 		"plateCombatEnemyNPCs", "nameCombatHostileNPCs", "plateAlwaysGroupMembers" },
 	cvars = { ENEMIES, FRIENDS, "nameplateShowAll", "UnitNameHostleNPC", "UnitNameNPC", "UnitNameFocused" },
 	files = { "Plates/FollowGame.lua", "Effects.lua", "Migrations.lua", "Options.lua" },
@@ -285,6 +285,7 @@ ns.TestKit.Define({
 		r:Set("stayInCombat", true)
 		r:Set("followEnemyPlates", false) -- (steps 1 to 5: the rows by their own ticks)
 		r:Set("followFriendlyPlates", false)
+		r:Set("followFriendlyNPCs", false)
 		r:Set("followGameNames", false)
 		r:Set("frameRules", {}) -- (your own rules out of the way for the run)
 	end,
@@ -406,7 +407,7 @@ ns.TestKit.Define({
 		end },
 		{ key = "follow", title = "Nameplates on, Respect Blizzard setting ticked, the game's nameplate keys",
 			proven = "runs q4df6, q8566, q21dc (39 pass); the friendly key part skipped, no group", run = function(r)
-			for _, key in ipairs({ "handlePlates", "handleNames", "followEnemyPlates", "followFriendlyPlates", "followGameNames",
+			for _, key in ipairs({ "handlePlates", "handleNames", "followEnemyPlates", "followFriendlyPlates", "followFriendlyNPCs", "followGameNames",
 				"plateAlwaysYourTarget", "plateCombatEnemyNPCs", "nameCombatHostileNPCs", "plateAlwaysGroupMembers" }) do r:Set(key, true) end
 			pcall(SetCVar, "UnitNameHostleNPC", "1")
 			ns.BumpSettings()

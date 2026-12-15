@@ -3,7 +3,7 @@
 -- A unit row under Friendly NPCs (2026-12-11): friendly and neutral NPCs whose
 -- title fits a kind ticked on Names > Friendly NPCs keep their whole plate up,
 -- whatever Friendly NPCs says. Checks, each client: it's a plate unit row, off
--- to start, on the Friendly tab, turns friendly NPC plates on in the game's
+-- to start, on the Friendly NPCs tab, turns friendly NPC plates on in the game's
 -- options; PlateGuild's ns.PlateServiceUnit (a vendor yes, a guard no, a
 -- kind unticked no, Your class only, the Names tab off still yes); a plate's
 -- alpha with the row up (vendor 1, guard 0, a hostile mob with a vendor's
@@ -80,6 +80,8 @@ local function RunClient(client, toc)
 		Check("loads", false)
 		return
 	end
+	-- (Its rows by their ticks alone, not by the game's own options: Respect Blizzard setting off, Friendly NPCs' box too.)
+	ns.db.followEnemyPlates, ns.db.followFriendlyPlates, ns.db.followFriendlyNPCs, ns.db.followGameNames = false, false, false, false
 	ns.db.npcTitles = nil -- (titles read afresh: none saved)
 
 	-- The row itself ---------------------------------------------------------
@@ -88,8 +90,12 @@ local function RunClient(client, toc)
 	Check("ServiceNPCs is a plate unit row", listed)
 	Check("off to start: Always, In combat, Open world", ns.DEFAULTS.plateAlwaysServiceNPCs == false
 		and ns.DEFAULTS.plateCombatServiceNPCs == false and ns.DEFAULTS.plateCinematicServiceNPCs == false)
+	ns.db["tabOn:Nameplates:FriendlyNPCs"] = false
+	Check("its tab is the Friendly NPCs tab", ns.PlateTabOff("ServiceNPCs") == true and ns.PlateTabOff("FriendlyNPCs") == true)
+	ns.db["tabOn:Nameplates:FriendlyNPCs"] = true
 	ns.db["tabOn:Nameplates:Friendly"] = false
-	Check("its tab is the Friendly tab", ns.PlateTabOff("ServiceNPCs") == true)
+	Check("not the Friendly tab (players': its own switch)", ns.PlateTabOff("ServiceNPCs") == false
+		and ns.PlateTabOff("Friends") == true)
 	ns.db["tabOn:Nameplates:Friendly"] = true
 	Check("the page's settings switch knows it", ns.HasPlateSettings("ServiceNPCs") == true)
 	SetCVar("nameplateShowFriendlyNPCs", "0")

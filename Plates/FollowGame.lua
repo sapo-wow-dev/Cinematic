@@ -1,7 +1,7 @@
 -- The Nameplates and Names pages respecting the player's own game options:
 -- Respect Blizzard setting, a box on the Enemy tab (followEnemyPlates), one on
--- the Friendly tab (followFriendlyPlates) and one for the Names page
--- (followGameNames). Ticked: the game's option says whether a row can show at
+-- the Friendly tab (followFriendlyPlates), one on the Friendly NPCs tab
+-- (followFriendlyNPCs) and one for the Names page (followGameNames). Ticked: the game's option says whether a row can show at
 -- all, the row's own boxes when. With enemy nameplates off in the game,
 -- CineMode shows no enemy bars (till 2026-12-13 its default rows put them on
 -- for everyone). Unticked: the rows alone. Your target goes by the side it's
@@ -203,11 +203,13 @@ function follow.Look()
 end
 
 -- Each row's box: the Enemy tab's or the Friendly tab's.
-local ENEMY_BOX, FRIENDLY_BOX = "followEnemyPlates", "followFriendlyPlates"
+local ENEMY_BOX, FRIENDLY_BOX, NPC_BOX = "followEnemyPlates", "followFriendlyPlates", "followFriendlyNPCs"
 local boxOf = { QuestMobs = ENEMY_BOX } -- (Quest Vision's row: no line, never held back, but it writes no setting either)
 for row, line in pairs(follow.PLATES) do
 	boxOf[row] = (line.enemy or row == "NearbyEnemies") and ENEMY_BOX or FRIENDLY_BOX
 end
+-- The Friendly NPCs tab's rows go by its own box (split from the Friendly tab's).
+boxOf.FriendlyNPCs, boxOf.ServiceNPCs = NPC_BOX, NPC_BOX
 -- Whether a row goes by the game's options: its tab's box ticked. (Your
 -- target's: the Friendly tab's, all it's asked for here being friendly
 -- players' plates. HoldsTarget goes by the target's own side.)

@@ -788,6 +788,7 @@ local function PlateKey(r)
 	-- (With these ticked a key turns yours over instead: /cine debug namesalone, step follow.)
 	r:Set("followEnemyPlates", false)
 	r:Set("followFriendlyPlates", false)
+	r:Set("followFriendlyNPCs", false)
 	-- (The player was in a group: the Group members rows, on by default, hold
 	-- friendly players' plates, in CineMode (names) and out of it (nameplates).
 	-- Alone, the Friends rows do, by the same hold.)

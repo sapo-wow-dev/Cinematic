@@ -68,7 +68,7 @@ local function Load()
 	ns.GetPlaceType = function() return nil end
 	ns.db.handlePlates = true
 	-- (Its rows by their ticks alone, not by the game's own options: Respect Blizzard setting off.)
-	ns.db.followEnemyPlates, ns.db.followFriendlyPlates, ns.db.followGameNames = false, false, false
+	ns.db.followEnemyPlates, ns.db.followFriendlyPlates, ns.db.followFriendlyNPCs, ns.db.followGameNames = false, false, false, false
 	ns.lastCinematic = false
 end
 -- (The roster event's wake, as a settings bump: the settled pass goes by it.)

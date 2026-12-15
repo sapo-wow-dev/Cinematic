@@ -166,9 +166,12 @@ do
 		"NeutralMinor" }) do
 		plateTab[row] = TAB .. "Enemy"
 	end
-	for _, row in ipairs({ "MyPet", "Friends", "FriendlyMinions", "FriendlyNPCs", "ServiceNPCs", "GroupMembers",
-		"GroupMinions" }) do
+	for _, row in ipairs({ "MyPet", "Friends", "FriendlyMinions", "GroupMembers", "GroupMinions" }) do
 		plateTab[row] = TAB .. "Friendly"
+	end
+	-- (Friendly NPCs and Service NPCs: a tab of their own since 2026-12-15.)
+	for _, row in ipairs({ "FriendlyNPCs", "ServiceNPCs" }) do
+		plateTab[row] = TAB .. "FriendlyNPCs"
 	end
 	-- (Parts: the Default parts tab's, and a kind's own on its kind's tab.)
 	for _, part in ipairs(ns.PLATE_PARTS) do

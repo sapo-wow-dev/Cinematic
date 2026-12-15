@@ -20,7 +20,8 @@ local function Load(db)
 	return ns
 end
 local function Both(settings, value) return settings.followEnemyPlates == value
-	and settings.followFriendlyPlates == value and settings.followGameNames == value end
+	and settings.followFriendlyPlates == value and settings.followFriendlyNPCs == value
+	and settings.followGameNames == value end
 
 -- From before: an account with settings, a saved profile and no mark.
 local old = Load({ handlePlates = true, plateCombatEnemyNPCs = true, profile = "Mine", profiles = { Mine = { handlePlates = true } } })
@@ -34,6 +35,17 @@ old.db.followEnemyPlates = false
 local again = Load(old.db)
 Check("from before: unticked, still unticked after a reload", again.db.followEnemyPlates == false
 	and again.db.followFriendlyPlates == true and again.db.followGameNames == true)
+
+-- The Friendly NPCs tab's own switch (2026-12-15): a player who had the Friendly tab off had its NPC rows
+-- off with it, so the new tab starts off too (account and saved profile); one with it on keeps it on.
+local TAB, NPC_TAB = "tabOn:Nameplates:Friendly", "tabOn:Nameplates:FriendlyNPCs"
+local off = Load({ handlePlates = true, [TAB] = false, profile = "Mine", profiles = { Mine = { [TAB] = false } } })
+Check("tab off from before: the Friendly NPCs tab off too, account and profile",
+	off.db[NPC_TAB] == false and off.db.profiles.Mine[NPC_TAB] == false)
+local tabOn = Load({ handlePlates = true, profile = "Mine", profiles = { Mine = { handlePlates = true } } })
+Check("tab on from before: the Friendly NPCs tab not off", tabOn.db[NPC_TAB] ~= false and tabOn.db.profiles.Mine[NPC_TAB] ~= false)
+off.db[NPC_TAB] = true
+Check("switched back on: still on at the next login", Load(off.db).db[NPC_TAB] == true)
 
 -- A new player, and the next login (a saved file by then).
 local new = Load(nil)
@@ -49,7 +61,8 @@ local function Import(since, settings)
 end
 local from = Import(20261214, { handlePlates = true })
 Check("a code from before: nothing turned off (reads the default, on)", from.followEnemyPlates ~= false
-	and from.followFriendlyPlates ~= false and from.followGameNames ~= false and ns.DEFAULTS.followEnemyPlates == true)
+	and from.followFriendlyPlates ~= false and from.followFriendlyNPCs ~= false and from.followGameNames ~= false
+	and ns.DEFAULTS.followEnemyPlates == true and ns.DEFAULTS.followFriendlyNPCs == true)
 local code = ns.ExportProfile(ns.ActiveProfile(), true)
 local read = ns.ReadSharedProfile(code)
 Check("a new player's code: says it's on", read and Both(read.settings, true))
@@ -57,8 +70,13 @@ ns.db.offUntilPicked = nil -- (a profile picked: changes are saved)
 ns.db.followFriendlyPlates = false
 read = ns.ReadSharedProfile(ns.ExportProfile(ns.ActiveProfile(), true))
 Check("a code keeps each box as its maker had it", read and read.settings.followEnemyPlates == true
-	and read.settings.followFriendlyPlates == false)
+	and read.settings.followFriendlyPlates == false and read.settings.followFriendlyNPCs == true)
 ns.db.followFriendlyPlates = true
+ns.db.followFriendlyNPCs = false
+read = ns.ReadSharedProfile(ns.ExportProfile(ns.ActiveProfile(), true))
+Check("a code keeps the Friendly NPCs box on its own", read and read.settings.followFriendlyNPCs == false
+	and read.settings.followFriendlyPlates == true)
+ns.db.followFriendlyNPCs = true
 
 -- (The stand-in keeps no settings of the game's: here it does.)
 local cvars, gameGet = {}, GetCVar
@@ -94,11 +112,13 @@ local function Boxes(key)
 	return found
 end
 local enemyBox, friendBox, nameBox = Boxes("followEnemyPlates")[1], Boxes("followFriendlyPlates")[1], Boxes("followGameNames")[1]
-Check("one box each", #Boxes("followEnemyPlates") == 1 and #Boxes("followFriendlyPlates") == 1 and #Boxes("followGameNames") == 1)
-if enemyBox and friendBox and nameBox then
+local npcBox = Boxes("followFriendlyNPCs")[1]
+Check("one box each", #Boxes("followEnemyPlates") == 1 and #Boxes("followFriendlyPlates") == 1 and #Boxes("followGameNames") == 1
+	and #Boxes("followFriendlyNPCs") == 1)
+if enemyBox and friendBox and nameBox and npcBox then
 	-- (The stand-in never shows the window, so nothing on the page is painted: here.)
 	local function PaintPage()
-		for _, box in ipairs({ enemyBox, friendBox, nameBox, enemyBox.state, friendBox.state }) do box:Refresh() end
+		for _, box in ipairs({ enemyBox, friendBox, npcBox, nameBox, enemyBox.state, friendBox.state, npcBox.state }) do box:Refresh() end
 		for _, frame in ipairs(wow.frames) do if rawget(frame, "Live") and rawget(frame, "Refresh") then frame:Refresh() end end
 	end
 	local function Dimmed()
@@ -118,9 +138,25 @@ if enemyBox and friendBox and nameBox then
 	end
 	local before = Ticks()
 	PaintPage()
-	Check("every box ticked", enemyBox:GetChecked() and friendBox:GetChecked() and nameBox:GetChecked())
-	Check("the game's options all off, said on both tabs", Says(enemyBox) == "Enemy nameplates: Off"
-		and Says(friendBox) == "Friendly players: Off    Friendly NPCs: Off")
+	Check("every box ticked", enemyBox:GetChecked() and friendBox:GetChecked() and npcBox:GetChecked() and nameBox:GetChecked())
+	Check("the game's options all off, said on each tab", Says(enemyBox) == "Enemy nameplates: Off"
+		and Says(friendBox) == "Friendly players: Off" and Says(npcBox) == "Friendly NPCs: Off")
+	-- (Friendly NPCs' box is its own: unticked, its rows decide while the Friendly tab's still hold theirs back.)
+	Click(npcBox, false)
+	Check("the Friendly NPCs box off: its rows decide, Friendly players' still held back",
+		not ns.follow.HoldsPlate("FriendlyNPCs", true) and not ns.follow.HoldsPlate("ServiceNPCs", true)
+		and ns.follow.HoldsPlate("Friends", true))
+	Click(npcBox, true)
+	Click(friendBox, false)
+	Check("the Friendly box off: Friendly NPCs still held back by its own",
+		ns.follow.HoldsPlate("FriendlyNPCs", true) and not ns.follow.HoldsPlate("Friends", true))
+	Click(friendBox, true)
+	SetCVar("nameplateShowFriendlyNPCs", "1")
+	ns.follow.Changed()
+	Check("the game's Friendly NPCs turned on: said on its own tab alone", Says(npcBox) == "Friendly NPCs: On"
+		and Says(friendBox) == "Friendly players: Off")
+	SetCVar("nameplateShowFriendlyNPCs", "0")
+	ns.follow.Changed()
 	local all = Dimmed()
 	Check("every nameplate option off: their rows dimmed (" .. all .. ")", all >= 15)
 	SetCVar("nameplateShowEnemies", "1")
@@ -169,6 +205,7 @@ if enemyBox and friendBox and nameBox then
 	Check("UnitNameFocused alone on: still dimmed (it isn't the target's)", ns.follow.RowOff("name", "YourTarget") == true)
 	Click(nameBox, false)
 	Click(friendBox, false)
+	Click(npcBox, false)
 	StaticPopupDialogs.CINEMATIC_RESET_PAGE.OnAccept(nil, nameBox:GetParent())
 	Check("the page's Reset: every box as it started", Both(ns.db, true))
 end
