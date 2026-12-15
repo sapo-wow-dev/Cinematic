@@ -1283,7 +1283,7 @@ return {
     area = "secrets",
     clients = { "forever" },
     api = { "IsForbidden", "GetParent", "IsShown", "GetText", "CanBeAccessedInContext", "HasAnyAccessRestrictions" },
-    when = "in combat only, with other addons loaded (EllesmereUI's suite here); none with Cinematic alone",
+    when = "in a fight, and whenever an addon restriction is on (PvP match, encounter, Mythic+: rule forever.restrictions.refuse-out-of-fight, 2026-12-15, not 'in combat only' as first inferred), with other addons loaded (EllesmereUI's suite here); none with Cinematic alone",
     rule = "A frame or region can answer IsForbidden() false and still refuse tainted code on its methods in a fight: \"calling '?' on bad self (Attempt to access forbidden object from code tainted by an AddOn)\". With the EllesmereUI suite loaded, 6710 of 129411 frames and regions refused GetParent in a fight; none out of it, none once it ended; none with Cinematic alone. None was a frame Cinematic fades or a nameplate part. CanBeAccessedInContext() answers false on exactly the ones that refuse (no miss, no false alarm, never secret, out of a fight never false). HasAnyAccessRestrictions() doesn't tell: true on 8280-15660 out of a fight (none refusing), on none in it.",
     works = { "frame:CanBeAccessedInContext() == false: the refusal, asked ahead (no pcall)", "pcall a cheap read (GetParent) and skip a part that refuses (ns.Reachable, Checks.lua)" },
     fails = { "IsForbidden() alone as the guard", "HasAnyAccessRestrictions() as the check" },
