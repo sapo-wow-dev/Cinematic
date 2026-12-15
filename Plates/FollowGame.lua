@@ -50,17 +50,17 @@ follow.PLATES = {
 		name = { "UnitNameEnemyPlayerName" } },
 	EnemyNPCs = { enemy = true, all = ENEMIES, name = { "UnitNameHostleNPC", "UnitNameNPC" } },
 	NeutralNPCs = { enemy = true, all = ENEMIES, name = { "UnitNameNPC" } },
-	EnemyMinions = { enemy = true, all = ENEMIES, name = ENEMY_MINION_NAMES, any = { "nameplateShowEnemyMinions",
-		"nameplateShowEnemyPets", "nameplateShowEnemyGuardians", "nameplateShowEnemyTotems" } },
+	-- (The Minions rows go by the one setting the game's options window has a box
+	-- for, as its Minions box shows it: not the pets, guardians and totems
+	-- beside it, which our rows turn on by themselves. The user, 2026-12-15.)
+	EnemyMinions = { enemy = true, all = ENEMIES, name = ENEMY_MINION_NAMES, any = { "nameplateShowEnemyMinions" } },
 	EnemyMinor = { enemy = true, all = { "nameplateShowEnemies", "nameplateShowEnemyMinus" },
 		name = { "UnitNameHostleNPC", "UnitNameNPC" } },
 	NeutralMinor = { enemy = true, all = { "nameplateShowEnemies", "nameplateShowEnemyMinus" },
 		name = { "UnitNameNPC" } },
 	Friends = { all = PLAYERS, name = FRIEND_NAMES },
-	FriendlyMinions = { all = PLAYERS, name = FRIEND_MINION_NAMES, any = { "nameplateShowFriendlyMinions", "nameplateShowFriendlyPets",
-		"nameplateShowFriendlyGuardians", "nameplateShowFriendlyTotems", "nameplateShowFriendlyPlayerMinions",
-		"nameplateShowFriendlyPlayerPets", "nameplateShowFriendlyPlayerGuardians",
-		"nameplateShowFriendlyPlayerTotems" } },
+	FriendlyMinions = { all = PLAYERS, name = FRIEND_MINION_NAMES,
+		any = { "nameplateShowFriendlyPlayerMinions", "nameplateShowFriendlyMinions" } },
 	FriendlyNPCs = { all = { "nameplateShowFriendlyNPCs" }, name = NPC_NAMES },
 	MyPet = { kinds = { "FriendlyMinions" } },
 	GroupMembers = { kinds = { "Friends" } },
@@ -109,6 +109,12 @@ follow.LOOKS = {
 	nameplateShowSelf = true, -- (the personal resource display: its own rows)
 	UnitNameFocused = true, -- (the FOCUS unit's name, not your target's: run qce15, 2026-12-15)
 	UnitNameForceHideMinus = true, UnitNameGuildTitle = true, UnitNamePlayerPVPTitle = true,
+	-- (The pets, guardians and totems beside the Minions boxes: the game's options window has no box for
+	-- them, and our rows turn them on themselves, so the Minions rows go by the Minions box alone. 2026-12-15.)
+	nameplateShowEnemyPets = true, nameplateShowEnemyGuardians = true, nameplateShowEnemyTotems = true,
+	nameplateShowFriendlyPets = true, nameplateShowFriendlyGuardians = true, nameplateShowFriendlyTotems = true,
+	nameplateShowFriendlyPlayerPets = true, nameplateShowFriendlyPlayerGuardians = true,
+	nameplateShowFriendlyPlayerTotems = true,
 }
 
 -- The player's own value for a setting. Ours while a row of theirs has it
@@ -352,23 +358,19 @@ end
 -- (the line by the boxes names it under its parent's). A kind's options a
 -- client hasn't got are left out; none of them there: not off. Reads the
 -- settings only when the line refreshes (follow.Changed): no garbage.
+-- It goes by the one setting the game's options window has a box for
+-- (Blizzard_SettingsDefinitions_Frame/Nameplates.lua), as the window shows it:
+-- not the pets, guardians and totems beside it, which our rows turn on by
+-- themselves (the user, 2026-12-15: Minions unticked in the game, the line
+-- named only Minor). The first of a kind's settings this client has.
+local SUB_CVARS = { EnemyMinions = { "nameplateShowEnemyMinions" }, EnemyMinor = { "nameplateShowEnemyMinus" },
+	FriendlyMinions = { "nameplateShowFriendlyPlayerMinions", "nameplateShowFriendlyMinions" } }
 function follow.SubOff(kind)
-	local line = follow.PLATES[kind]
-	for _, cvar in ipairs(line.all) do
+	for _, cvar in ipairs(SUB_CVARS[kind]) do
 		local value = Shown(cvar)
-		if value ~= nil and not IsOn(value) then return true end
+		if value ~= nil then return not IsOn(value) end
 	end
-	local any = line.any
-	if not any then return false end
-	local seen
-	for _, cvar in ipairs(any) do
-		local value = Shown(cvar)
-		if value ~= nil then
-			if IsOn(value) then return false end
-			seen = true
-		end
-	end
-	return seen == true
+	return false
 end
 
 -- The game's nameplate keys in CineMode (Core.lua's settings check tells of

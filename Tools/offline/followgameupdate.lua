@@ -214,8 +214,19 @@ if enemyBox and friendBox and nameBox and npcBox then
 		nameplateShowEnemyGuardians = "1", nameplateShowEnemyTotems = "1", nameplateShowEnemyMinus = "1" }
 	Set(ENEMY_ALL)
 	Check("Enemy line, all on: the main one alone: " .. Line(enemyBox), Line(enemyBox) == "Enemy nameplates: On")
-	Set({ nameplateShowEnemyMinions = "0", nameplateShowEnemyPets = "0", nameplateShowEnemyGuardians = "0", nameplateShowEnemyTotems = "0" })
-	Check("Enemy line, Minions off: " .. Line(enemyBox), Line(enemyBox) == "Enemy nameplates: On    Minions: Off")
+	-- (The game's Minions box is nameplateShowEnemyMinions alone: the pets, guardians and totems our rows turn on
+	-- stay on beside it, and the user's screenshot of it unticked, 2026-12-15, named only Minor.)
+	Set({ nameplateShowEnemyPets = "0", nameplateShowEnemyGuardians = "0", nameplateShowEnemyTotems = "0" })
+	Check("Enemy line, pets, guardians and totems off but the Minions box on: not named: " .. Line(enemyBox),
+		Line(enemyBox) == "Enemy nameplates: On")
+	Set({ nameplateShowEnemyMinions = "0", nameplateShowEnemyPets = "1", nameplateShowEnemyGuardians = "1", nameplateShowEnemyTotems = "1" })
+	Check("Enemy line, the Minions box off, pets, guardians and totems on: " .. Line(enemyBox), Line(enemyBox) == "Enemy nameplates: On    Minions: Off")
+	Check("the Minions row follows the game's Minions box: off, pets etc. on: held back",
+		ns.follow.HoldsPlate("EnemyMinions", true) == true)
+	Set({ nameplateShowEnemyMinions = "1", nameplateShowEnemyPets = "0", nameplateShowEnemyGuardians = "0", nameplateShowEnemyTotems = "0" })
+	Check("the Minions row follows the game's Minions box: on, pets etc. off: not held back",
+		ns.follow.HoldsPlate("EnemyMinions", true) == false)
+	Set({ nameplateShowEnemyMinions = "0", nameplateShowEnemyPets = "1", nameplateShowEnemyGuardians = "1", nameplateShowEnemyTotems = "1" })
 	Set({ nameplateShowEnemyMinus = "0" })
 	Check("Enemy line, both off: " .. Line(enemyBox), Line(enemyBox) == "Enemy nameplates: On    Minions: Off    Minor: Off")
 	Set({ nameplateShowEnemyMinions = "1" })
@@ -225,11 +236,11 @@ if enemyBox and friendBox and nameBox and npcBox then
 	local FRIEND = { "nameplateShowFriendlyPlayerMinions", "nameplateShowFriendlyMinions", "nameplateShowFriendlyPets",
 		"nameplateShowFriendlyGuardians", "nameplateShowFriendlyTotems", "nameplateShowFriendlyPlayerPets",
 		"nameplateShowFriendlyPlayerGuardians", "nameplateShowFriendlyPlayerTotems" }
-	local friendOn, friendOff = { nameplateShowFriendlyPlayers = "1", nameplateShowFriends = "1" }, {}
-	for _, cvar in ipairs(FRIEND) do friendOn[cvar], friendOff[cvar] = "1", "0" end
+	local friendOn = { nameplateShowFriendlyPlayers = "1", nameplateShowFriends = "1" }
+	for _, cvar in ipairs(FRIEND) do friendOn[cvar] = "1" end
 	Set(friendOn)
 	Check("Friendly line, all on: the main one alone: " .. Line(friendBox), Line(friendBox) == "Friendly players: On")
-	Set(friendOff)
+	Set({ nameplateShowFriendlyPlayerMinions = "0", nameplateShowFriendlyMinions = "0" }) -- (the box alone: its pets etc. stay on)
 	Check("Friendly line, Minions off: " .. Line(friendBox), Line(friendBox) == "Friendly players: On    Minions: Off")
 	Set({ nameplateShowFriendlyPlayers = "0" })
 	Check("Friendly line, main off: it alone: " .. Line(friendBox), Line(friendBox) == "Friendly players: Off")
