@@ -843,6 +843,12 @@ function ns.SetPlateGuild(plate, share, text)
 	end
 end
 
+-- From PlateParts, as a plate's name is sized again with no layout of its
+-- plate (28 yards crossed, the zoom, its row changed): its line too.
+function ns.RefreshPlateGuild(plate)
+	if shares[plate] then Refresh(plate) end
+end
+
 -- From Effects, as the Guild names row fades guilds up or down.
 function ns.RefreshPlateGuilds()
 	for plate in pairs(shares) do

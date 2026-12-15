@@ -1172,6 +1172,7 @@ local function DressShown(text, alpha, lineAlpha)
 	end
 end
 
+-- Returns true when its font was set anew (its size can have changed).
 local function DrawName(text, name, unit)
 	-- (Only the main text gets a fill, not a swap's ghost copy.)
 	local filled = Fill.On() and texts[text:GetParent()] == text
@@ -1185,7 +1186,8 @@ local function DrawName(text, name, unit)
 		fill.bar:SetShown(filled) -- (hidden with the text: OwnName)
 		if filled then Fill.Watch() end -- (again after the tick's been off)
 	end
-	if text.dirty then
+	local resized = text.dirty
+	if resized then
 		text.dirty = nil
 		-- (The game's, not a size of ours on it: ns.PlateNameOwnFont.)
 		local object, file, size, flags = ns.PlateNameOwnFont(name)
@@ -1338,6 +1340,15 @@ local function DrawName(text, name, unit)
 			fill.lit:SetScale(scale)
 		end
 	end
+	return resized
+end
+-- The same from the per-frame watch, which lays out no plate: a name sized
+-- anew takes the title or guild under it along (PlateGuild.lua copies the
+-- name's font). Left out, the title kept its old size past 28 yards from you,
+-- bigger than its name, or smaller coming back (the user, 2026-12-15).
+-- (On ns: this file's main chunk is near Lua's 200 locals.)
+function ns.platePartsDrawLines(text, name, unit)
+	if DrawName(text, name, unit) and text.plate then ns.RefreshPlateGuild(text.plate) end
 end
 
 -- Your target's name one size, targeted or not (the user, 2026-12-01: a
@@ -4871,7 +4882,7 @@ ns.SetOnUpdate(farWatch, ns.Profiled("Plate names", function(self, elapsed)
 			if text:IsShown() and Usable(unitFrame.name) and unitFrame.unit then
 				UpdateLook(text)
 				if text.dirty then
-					DrawName(text, unitFrame.name, unitFrame.unit)
+					ns.platePartsDrawLines(text, unitFrame.name, unitFrame.unit)
 				end
 			end
 		end
@@ -4896,7 +4907,7 @@ ns.SetOnUpdate(farWatch, ns.Profiled("Plate names", function(self, elapsed)
 				local text = plate.UnitFrame and texts[plate.UnitFrame]
 				if text and text:IsShown() and Usable(plate.UnitFrame.name) then
 					UpdateLook(text)
-					if text.dirty then DrawName(text, plate.UnitFrame.name, unit) end
+					if text.dirty then ns.platePartsDrawLines(text, plate.UnitFrame.name, unit) end
 				end
 			end
 		end
@@ -4939,7 +4950,7 @@ ns.SetOnUpdate(farWatch, ns.Profiled("Plate names", function(self, elapsed)
 				if ns.plateNameTrail and text.plate then
 					ns.plateNameTrail(text.plate, "words redrawn (far check)")
 				end
-				DrawName(text, unitFrame.name, unitFrame.unit)
+				ns.platePartsDrawLines(text, unitFrame.name, unitFrame.unit)
 			end
 		end
 	end
