@@ -309,6 +309,44 @@ def blocked_problem(test, words, steps, user_asked=""):
     return ""
 
 
+PROTECTED_CALLS = ("TargetUnit", "ClearTarget", "FocusUnit", "AssistUnit", "TargetLastTarget", "CastSpellByName",
+                   "UseAction", "UseItemByName", "SendChatMessage")
+
+
+def protected_calls(text):
+    """(line number, call) of a protected game call in a kit test's text, outside an r:Click and not marked
+    '-- protected-ok'. The game takes these only from a player's click, never from a step's timer: run q878c
+    (2026-12-15, namereshow) called TargetUnit from a step, 19 blocked, nothing targeted, a wasted run."""
+    found = []
+    for number, line in enumerate(text.split("\n"), 1):
+        code = line.split("--", 1)[0]
+        if "r:Click" in code or "protected-ok" in line:
+            continue
+        for name in PROTECTED_CALLS:
+            if re.search(r"(?<![\w.:])(?:_G\.)?%s\s*\(" % name, code) or re.search(r"pcall\(\s*_G\.%s\b" % name, code):
+                found.append((number, name))
+    return found
+
+
+def protected_problem(test, root=ROOT):
+    """Why a kit test is refused for a protected call in its steps, or "" when fine."""
+    dev = os.path.join(root, "Dev")
+    if not os.path.isdir(dev):
+        return ""
+    for fname in sorted(os.listdir(dev)):
+        if not fname.endswith("Test.lua"):
+            continue
+        text = open(os.path.join(dev, fname), encoding="utf-8", errors="ignore").read()
+        if not re.search(r'\bname\s*=\s*"%s"' % re.escape(test), text) or "TestKit.Define" not in text:
+            continue
+        found = protected_calls(text)
+        if found:
+            return ("%s calls %s: the game takes it only from a player's click, so a step's timer is FORBIDDEN "
+                    "(run q878c wasted a run on it). Use r:Click, ask the user to do it, or mark the line "
+                    "'-- protected-ok'." % (fname, ", ".join("%s (line %d)" % (n, l) for l, n in found[:4])))
+    return ""
+
+
 def solo_problem(words, steps, no_solo="", test=None, ahead=0):
     """Why a run is refused for leaving out its test's solo step, or "" when fine. A test with a step keyed "solo"
     (its addon loaded alone with Cinematic, a Reload) run as picked steps without it starts in whatever addon list
@@ -811,6 +849,10 @@ def _selftest(fails, sweep):
               and not blocked_problem("other", ["reststill"], perf_steps))
         check("perf reststill let through with the user's words",
               not blocked_problem("perf", ["reststill"], perf_steps, "run reststill"))
+        check("a protected call in a step is found; r:Click, a comment and a marked line are not",
+              protected_calls("pcall(_G.TargetUnit, unit)\nTargetUnit(unit)\nr:Click('x', function() TargetUnit(u) end)"
+                              "\n-- TargetUnit(u)\nClearTarget() -- protected-ok") == [(1, "TargetUnit"), (2, "TargetUnit")],
+              protected_calls("pcall(_G.TargetUnit, unit)\nTargetUnit(unit)"))
         path = os.path.join(tmp, "TestQueueList.lua")
         a, n = add(path, "kitcheck", "", 'Hover "plate" fix', "a note\nwith a line", known, catalog=cat)
         b, n = add(path, "hoverplate", "2 3", "Other session", "", known, needs="be in a city", catalog=cat)
@@ -1230,6 +1272,10 @@ def main():
                   ", ".join("%d %s" % (i + 1, s.get("key")) for i, s in enumerate(info.get("steps") or []))))
             return 1
         why = blocked_problem(o.test, fixed, info.get("steps") or [], o.user_asked)
+        if why:
+            print("testqueue: not queued, " + why)
+            return 1
+        why = protected_problem(o.test)
         if why:
             print("testqueue: not queued, " + why)
             return 1
