@@ -37,5 +37,18 @@ All answered in run 1 (one fight).
 
 Run 4 is a confirm run, not a broken plan: run 3 closed every question, and the plan tree's Q5 branch said "matches every refusal -> swap the probe for the check", which is new code.
 
+## 2026-12-15: a part past ns.Reachable still refuses (a player's /error)
+A player's report: `FadeDetached.lua:58 calling 'IsIgnoringParentAlpha' on bad self (forbidden object from code tainted)`, past ns.Reachable on every route. Client, fight state and frame unknown (no log).
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| Q9 | Does any part ns.Reachable lets through refuse IsIgnoringParentAlpha, out of a fight, in one, after one? | forever, retail | open | run 5, every step's survey |
+| Q10 | Which parts (type, owner, GetParent fine?, CanBeAccessedInContext there?) | forever, retail | open | run 5, examples line |
+Plan tree: none refuse on either client -> the player's frame is one we can't see here (their addons): ask for /cine log. Some refuse with GetParent fine -> Reachable's probe (retail has no CanBeAccessedInContext, no export here to check) or its out-of-fight trust is the gap: add the check to Reachable and re-run. Some refuse and GetParent refuses too -> Reachable missed them: cache or ordering fault.
+| Q11 | Does forcing a restriction on out of a fight (PvPMatch, Encounter, ChallengeMode, Map, Combat; rule forever.secrets.forced-restriction-cvars) make a part ns.Reachable lets through refuse? | forever | open | run 5 step "forced" |
+
+The player's /cine log (2026-12-15, Forever, v2.1.59, EllesmereUI 10.1.4, 86 addons): errors in a PvP place (raid-size group), the stack through FadeDetached.lua Step (306) -> DetachedUsable (180) -> Ignoring (58), 10x before and 5x after a /reload; the last cast failure in that log is 40 s before the first error, so likely out of the fight: InCombatLockdown() is the only state ns.Reachable asks. Not known: whether a PvP match restriction is what refuses; run 5's forced step tests it.
+| 5 | 2026-12-15 | `/cine debug reachfight` (all steps), qc879 | Q9 YES: PvPMatch, Encounter, ChallengeMode, Combat forced on out of a fight: 15780 of 103726 parts get past ns.Reachable and refuse IsIgnoringParentAlpha (and GetParent); Q10 unnamed frames and regions, GetParent refuses, CanBeAccessedInContext there and false on all 15780; Q11 Map: 0; real fight 0 past it; 11 pass 4 fail (the 4 = the bug) | none |
+| 6 | 2026-12-15 | `/cine debug reachfight 3` | confirm: ns.Reachable fixed (Checks.lua Restricted()) | qafa1: 5 pass 0 fail, 0 errors: PvPMatch, Encounter, ChallengeMode, Map, Combat forced on out of a fight, 0 parts past ns.Reachable refuse (89509 asked each); Q11 closed. Runs used: 2 (qc879, qafa1) |
+
 ## Outcome
 The fix holds in issue #7's setup: thousands of objects refuse in a fight, none of them ours to fade, no errors. Then (Tools/pcall-plan.md) ns.Reachable asks CanBeAccessedInContext() in fights instead of the pcall probe (exact on 129411 objects), the probe kept for clients without it; offline in Tools/offline/fightpoints.lua, confirm in run 4.

@@ -19,10 +19,25 @@
 --              ns.Reachable's cost cold and remembered, against the old
 --              IsForbidden-only guard and a bare probe, over every plate
 --   4 after    waits for the fight to end, then: refusals gone (PASS/FAIL)
+-- Every step also asks IsIgnoringParentAlpha (what FadeDetached.lua:58 asks) of
+-- every part ns.Reachable lets through, and lists the ones that still refuse
+-- (2026-12-15 /error, a player's report).
 -- Reads only (no SetAlpha or other writes on game frames). Into
 -- CinematicDB.reachFightTestLog. Dev copy only.
 local _, ns = ...
 
+-- The addon restrictions an addon can force on with a CVar (rule
+-- forever.secrets.forced-restriction-cvars): the player's report was in a PvP
+-- match, out of a fight, where InCombatLockdown() says no.
+local FORCED = { -- { CVar, Enum.AddOnRestrictionType's name }
+	{ "addonPvPMatchRestrictionsForced", "PvPMatch" }, { "addonEncounterRestrictionsForced", "Encounter" },
+	{ "addonChallengeModeRestrictionsForced", "ChallengeMode" }, { "addonMapRestrictionsForced", "Map" },
+	{ "addonCombatRestrictionsForced", "Combat" },
+}
+local function CVarOf(name)
+	local ok, value = pcall(C_CVar and C_CVar.GetCVar or GetCVar, name)
+	return ok and value or nil
+end
 local CHUNK = 1500 -- objects read per frame in the survey (the walk is spread out)
 local EXAMPLES = 12
 
@@ -90,10 +105,11 @@ local function Managed()
 end
 
 -- One reading of everything: counts, examples, and the checks' agreement.
-local function Survey(r, objects, owner, inFight)
+local function Survey(r, objects, owner, inFight, label)
 	local s = { total = #objects, forbidden = 0, secretForbidden = 0, refuse = 0, disagree = 0,
 		cbaFalse = 0, cbaSecret = 0, cbaCaught = 0, cbaMissed = 0, cbaFalseAlarm = 0, cbaNone = 0,
 		restr = 0, restrCaught = 0, restrFalseAlarm = 0,
+		ipaAsked = 0, ipaRefuse = 0, ipaRefuseGetParentOk = 0, ipaSecret = 0, ipaExamples = {},
 		secretPoints = 0, pointsNotZero = 0, managedSkipped = 0, platesSkipped = 0, examples = {}, pointExamples = {} }
 	local managed = Managed()
 	local plateSet = {}
@@ -117,7 +133,30 @@ local function Survey(r, objects, owner, inFight)
 				if plateSet[object] then s.platesSkipped = s.platesSkipped + 1 end
 				if #s.examples < EXAMPLES then s.examples[#s.examples + 1] = where end
 			end
-			if ns.Reachable(object) ~= reached then s.disagree = s.disagree + 1 end
+			local reachable = ns.Reachable(object)
+			if reachable ~= reached then s.disagree = s.disagree + 1 end
+			-- (2026-12-15, /error: FadeDetached.lua:58 "calling 'IsIgnoringParentAlpha' on
+			-- bad self (forbidden object from tainted code)" past ns.Reachable. Every
+			-- part ns.Reachable lets through is asked what FadeDetached asks.)
+			if reachable and type(object.IsIgnoringParentAlpha) == "function" then
+				s.ipaAsked = s.ipaAsked + 1
+				local okI, on = pcall(object.IsIgnoringParentAlpha, object)
+				if not okI then
+					s.ipaRefuse = s.ipaRefuse + 1
+					if reached then s.ipaRefuseGetParentOk = s.ipaRefuseGetParentOk + 1 end
+					if #s.ipaExamples < EXAMPLES then
+						local by = owner[object]
+						local okT, kind = pcall(object.GetObjectType, object)
+						s.ipaExamples[#s.ipaExamples + 1] = ("%s %s (GetParent %s, CanBeAccessedInContext %s)"):format(
+							okT and tostring(kind) or "?",
+							NameOf(object) or by and ("region of " .. (NameOf(by) or "an unnamed frame")) or "an unnamed frame",
+							reached and "ok" or "refuses",
+							type(object.CanBeAccessedInContext) == "function" and "there" or "missing")
+					end
+				elseif Secret(on) then
+					s.ipaSecret = s.ipaSecret + 1
+				end
+			end
 			-- (The game's own checks: would they have told ahead?)
 			if type(object.CanBeAccessedInContext) == "function" then
 				local okC, can = pcall(object.CanBeAccessedInContext, object)
@@ -158,13 +197,16 @@ local function Survey(r, objects, owner, inFight)
 	end
 	s.stillInFight = InCombatLockdown()
 	r:Log(("%s: %d objects, %d forbidden, %d with a secret IsForbidden, %d refuse GetParent, ns.Reachable differs from a fresh probe on %d"):format(
-		inFight and "in the fight" or "out of a fight", s.total, s.forbidden, s.secretForbidden, s.refuse, s.disagree))
+		label or inFight and "in the fight" or "out of a fight", s.total, s.forbidden, s.secretForbidden, s.refuse, s.disagree))
 	r:Log(("  refusing: %d faded by Cinematic, %d nameplate parts; examples: %s"):format(s.managedSkipped,
 		s.platesSkipped, #s.examples > 0 and table.concat(s.examples, "; ") or "none"))
 	r:Log(("  CanBeAccessedInContext: false on %d (caught %d refusals, %d false alarms), missed %d, secret %d, not there or erroring %d"):format(
 		s.cbaFalse, s.cbaCaught, s.cbaFalseAlarm, s.cbaMissed, s.cbaSecret, s.cbaNone))
 	r:Log(("  HasAnyAccessRestrictions: true on %d (caught %d refusals, %d false alarms)"):format(
 		s.restr, s.restrCaught, s.restrFalseAlarm))
+	r:Log(("  IsIgnoringParentAlpha asked of %d parts ns.Reachable let through: %d refuse (%d of them with GetParent fine), %d secret answers; examples: %s"):format(
+		s.ipaAsked, s.ipaRefuse, s.ipaRefuseGetParentOk, s.ipaSecret,
+		#s.ipaExamples > 0 and table.concat(s.ipaExamples, "; ") or "none"))
 	r:Log(("  GetNumPoints secret on %d, ns.NumPoints not 0 on %d of them; examples: %s"):format(s.secretPoints,
 		s.pointsNotZero, #s.pointExamples > 0 and table.concat(s.pointExamples, "; ") or "none"))
 	return s
@@ -205,8 +247,19 @@ ns.TestKit.Define({
 			#Plates(), #(ns.managed or {}))
 	end,
 	putBack = function(extra)
+		-- (The forced restriction CVars, the game keeps them between sessions.)
+		local backed = {}
+		for _, force in ipairs(FORCED) do
+			local was = extra["force:" .. force[1]]
+			if was ~= nil and was ~= "<nil>" then
+				pcall(C_CVar and C_CVar.SetCVar or SetCVar, force[1], was)
+				backed[#backed + 1] = force[2]
+			end
+		end
 		local names = extra.enabled
-		if type(names) ~= "table" or not (C_AddOns and C_AddOns.DisableAddOn) then return "nothing to put back" end
+		if type(names) ~= "table" or not (C_AddOns and C_AddOns.DisableAddOn) then
+			return #backed > 0 and ("put back: " .. table.concat(backed, ", ") .. " restriction") or "nothing to put back"
+		end
 		-- (No character argument: on Forever the name doesn't reach this
 		-- character, rule forever.addons.enable-no-character.)
 		for _, name in ipairs(names) do pcall(C_AddOns.DisableAddOn, name) end
@@ -267,6 +320,41 @@ ns.TestKit.Define({
 			Costs(r, objects, "out of a fight")
 			local s = Survey(r, objects, owner, false)
 			r:Verdict(s.refuse == 0, ("no object refuses GetParent out of a fight (ns.Reachable doesn't probe then): %d do"):format(s.refuse))
+			r:Verdict(s.ipaRefuse == 0, ("no part ns.Reachable lets through refuses IsIgnoringParentAlpha out of a fight (%d asked): %d do"):format(
+				s.ipaAsked, s.ipaRefuse))
+		end },
+		-- Out of a fight, each addon restriction forced on in turn (what a PvP match,
+		-- an encounter, a Mythic+ run, a dungeon's map do to addons): the same survey,
+		-- the CVar put back after each. 2026-12-15 /error: a player's errors came
+		-- in a PvP match with no fight on.
+		{ key = "forced", title = "out of a fight, each restriction forced on",
+			proven = "reachfight run qafa1 (2026-12-15): 5 of 5 pass with the fixed ns.Reachable; qc879 had 4 fail without it", run = function(r)
+			if InCombatLockdown() then
+				r:WaitFor("Leave the fight first", { handsOff = true, check = function() return not InCombatLockdown() end })
+			end
+			local _, objects, owner = Collect(r)
+			for _, force in ipairs(FORCED) do
+				local name, kind = force[1], force[2]
+				if CVarOf(name) == nil then
+					r:Log(("%s: no such CVar on this client, skipped"):format(name))
+				else
+					local was = CVarOf(name) or "0"
+					r:Keep("force:" .. name, was)
+					local okSet = pcall(C_CVar and C_CVar.SetCVar or SetCVar, name, "1")
+					r:Sleep(0.5)
+					local active
+					if C_RestrictedActions and C_RestrictedActions.IsAddOnRestrictionActive and Enum and Enum.AddOnRestrictionType then
+						local okA, answer = pcall(C_RestrictedActions.IsAddOnRestrictionActive, Enum.AddOnRestrictionType[kind])
+						active = okA and not Secret(answer) and tostring(answer) or "?"
+					end
+					r:Log(("== %s forced on (set %s, CVar now %s, IsAddOnRestrictionActive %s, InCombatLockdown %s)"):format(
+						kind, tostring(okSet), tostring(CVarOf(name)), tostring(active), tostring(InCombatLockdown())))
+					local s = Survey(r, objects, owner, false, "out of a fight, " .. kind .. " restriction forced")
+					pcall(C_CVar and C_CVar.SetCVar or SetCVar, name, was)
+					r:Verdict(s.ipaRefuse == 0, ("%s forced: no part ns.Reachable lets through refuses IsIgnoringParentAlpha (%d asked): %d do"):format(
+						kind, s.ipaAsked, s.ipaRefuse))
+				end
+			end
 		end },
 		{ key = "fight", title = "in a fight", run = function(r)
 			r:WaitFor("Start a fight with any mob, near a few others if you can (more nameplates). The test does the rest.",
@@ -285,6 +373,8 @@ ns.TestKit.Define({
 				("nothing Cinematic fades and no nameplate refuses (they'd be skipped): %d faded frames, %d plate parts"):format(
 				s.managedSkipped, s.platesSkipped))
 			r:Verdict(s.disagree == 0, ("ns.Reachable agrees with a fresh probe on every object: %d differ"):format(s.disagree))
+			r:Verdict(s.ipaRefuse == 0, ("no part ns.Reachable lets through refuses IsIgnoringParentAlpha in the fight (%d asked): %d do"):format(
+				s.ipaAsked, s.ipaRefuse))
 			r:Verdict(s.pointsNotZero == 0, ("ns.NumPoints gives 0 for every secret count (%d secret): %d don't"):format(
 				s.secretPoints, s.pointsNotZero))
 			r:Verdict(cost.warm < 1 and cost.platePass < 0.05,
@@ -301,6 +391,8 @@ ns.TestKit.Define({
 			local _, objects, owner = Collect(r)
 			local s = Survey(r, objects, owner, false)
 			r:Verdict(s.refuse == 0, ("refusals gone after the fight: %d still refuse"):format(s.refuse))
+			r:Verdict(s.ipaRefuse == 0, ("no part ns.Reachable lets through refuses IsIgnoringParentAlpha after the fight (%d asked): %d do"):format(
+				s.ipaAsked, s.ipaRefuse))
 		end },
 	},
 })

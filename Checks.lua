@@ -63,19 +63,52 @@ ns.Stack = Check.Stack
 -- IsShown, GetText (issue #7, d88eb23). CanBeAccessedInContext() tells ahead:
 -- false on exactly the ones that refuse (6710 of 129411 with EllesmereUI's
 -- suite, never a miss or false alarm, never secret, never erroring; rule
--- forever.frame.not-forbidden-still-refuses). Out of a fight none refuse, so
--- it's asked in fights only, once per frame per fight. A client without it
+-- forever.frame.not-forbidden-still-refuses). With no restriction on none
+-- refuse, so it's asked only while one is (a fight, or a PvP match, an
+-- encounter, a Mythic+ run: Restricted() above), once per frame until the
+-- state changes. A client without it
 -- probes one cheap read instead. Use this, never IsForbidden() alone
 -- (Tools/errors/known.lua: region-refuses-tainted-code).
 local inFight = {} -- frame -> true / false, this fight's answers
 setmetatable(inFight, { __mode = "k" })
+-- Whether the game is limiting addons now, fight or not. A PvP match, an
+-- encounter and a Mythic+ run limit them with no InCombatLockdown(): forced on
+-- by CVar out of a fight, each made 15780 of 103726 parts refuse (a player's
+-- FadeDetached.lua:58 errors in a PvP match, Forever; run qc879, rule
+-- forever.restrictions.refuse-out-of-fight). Map doesn't. Read from
+-- C_RestrictedActions once, after each change: it answers false while its own
+-- event is being dispatched (QoL/Reload.lua), so the event only marks it
+-- unknown and a timer marks it again the next frame.
+local KINDS = { "Combat", "Encounter", "ChallengeMode", "PvPMatch" }
+local restrictedNow -- nil: ask again
+local function Restricted()
+	if InCombatLockdown and InCombatLockdown() then return true end
+	if restrictedNow == nil then
+		restrictedNow = false
+		local active = C_RestrictedActions and C_RestrictedActions.IsAddOnRestrictionActive
+		local types = Enum and Enum.AddOnRestrictionType
+		if active and types then
+			for i = 1, #KINDS do
+				local kind = types[KINDS[i]]
+				if kind ~= nil then
+					local ok, on = pcall(active, kind)
+					if ok and on == true and not (issecretvalue and issecretvalue(on)) then
+						restrictedNow = true
+						break
+					end
+				end
+			end
+		end
+	end
+	return restrictedNow
+end
 function Check.Reachable(object)
 	if type(object) ~= "table" then return false end
 	-- (A secret answer counts as forbidden: it can't be tested for truth.)
 	local forbidden = object.IsForbidden and object:IsForbidden()
 	if issecretvalue and issecretvalue(forbidden) then return false end
 	if forbidden then return false end
-	if not (InCombatLockdown and InCombatLockdown()) then return true end
+	if not Restricted() then return true end
 	local known = inFight[object]
 	if known ~= nil then return known end
 	if type(object.CanBeAccessedInContext) == "function" then
@@ -98,7 +131,14 @@ if CreateFrame then
 	local watcher = CreateFrame("Frame")
 	watcher:RegisterEvent("PLAYER_REGEN_DISABLED")
 	watcher:RegisterEvent("PLAYER_REGEN_ENABLED")
-	watcher:SetScript("OnEvent", function() wipe(inFight) end)
+	watcher:RegisterEvent("PLAYER_ENTERING_WORLD")
+	pcall(watcher.RegisterEvent, watcher, "ADDON_RESTRICTION_STATE_CHANGED") -- (not on every client)
+	local function Forget() restrictedNow = nil; wipe(inFight) end
+	watcher:SetScript("OnEvent", function(_, event)
+		Forget()
+		-- (Asked again a frame on: it answers false while the event is dispatched.)
+		if event == "ADDON_RESTRICTION_STATE_CHANGED" and C_Timer and C_Timer.After then C_Timer.After(0, Forget) end
+	end)
 end
 
 -- A frame's name to show or log, whoever's frame it is (what ns.MouseFocus

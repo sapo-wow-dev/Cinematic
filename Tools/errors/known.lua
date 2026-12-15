@@ -1075,11 +1075,18 @@ test stack: /cine debug secreterror, on purpose]],
     status = "fixed",
     title = "calling '?' on bad self (forbidden object from tainted code) on a part that isn't IsForbidden (Forever fight)",
     match = { all = { "on bad self", "Attempt to access forbidden object" } },
+    -- (2026-12-15, a player's /cine log: Forever v2.1.59, a PvP match, out of a fight, FadeDetached.lua:58
+    -- IsIgnoringParentAlpha past ns.Reachable, 15 errors, Cinematic stopped itself. ns.Reachable asked
+    -- CanBeAccessedInContext in fights only (InCombatLockdown()), but a PvP match, an encounter and a Mythic+
+    -- run limit addons with no fight on: run qc879 forced each on out of a fight and 15780 of 103726 parts
+    -- refused, CanBeAccessedInContext false on exactly those, Map none. ns.Reachable now asks whenever
+    -- Combat, Encounter, ChallengeMode or PvPMatch is active (C_RestrictedActions, read once a change).
+    -- Tools/offline/reachrestricted.lua.)
     why = {
-      call = "region:GetParent() (and IsShown, GetText before d88eb23)",
+      call = "region:GetParent() (and IsShown, GetText before d88eb23; IsIgnoringParentAlpha 2026-12-15)",
       caller = "FadeDetached.lua's Detached, from Walk / ns.SyncDetached while fading a root",
       path = "fading the UI walks every part under a faded frame (EllesmereUI's chat dock here) to find the detached ones",
-      rule = "in a fight on WoW Forever a region can say IsForbidden() false and still refuse tainted code",
+      rule = "in a fight on WoW Forever, and in any time an addon restriction is on (PvP match, encounter, Mythic+ run, with no InCombatLockdown), a region can say IsForbidden() false and still refuse tainted code",
       pattern = "trusting IsForbidden() alone before calling methods on other addons' or the game's parts; or asking nothing at all of a frame the game hands us (UIParent's children, ns.MouseFocus: any frame can be under the mouse)",
     },
     dont = "Never guard with IsForbidden() alone, nor call a method on the frame under the mouse (or a parent of it) unasked: use ns.Reachable(frame) (Checks.lua) at each step, which also skips a frame that refuses our code in a fight (CanBeAccessedInContext() false). Only its name wanted: ns.FrameName(frame).",
@@ -1095,7 +1102,7 @@ test stack: /cine debug secreterror, on purpose]],
     -- held; "Can't ping this." came 0.02 s after the error. The log doesn't name the frame. Every walk and name read
     -- from ns.MouseFocus outside Dev/ now asks ns.Reachable or goes through ns.FrameName; the check looks for
     -- focus:GetParent / GetName / GetDebugName. Tools/offline/selffront.lua 3b.)
-    seen = { "2026-11-11", "2026-11-22", "2026-12-01", "2026-12-14" },
+    seen = { "2026-11-11", "2026-11-22", "2026-12-01", "2026-12-14", "2026-12-15" },
     example = [[Interface/AddOns/Cinematic/FadeDetached.lua:155: calling '?' on bad self (Attempt to access forbidden object from code tainted by an AddOn - Usage: local parent = self:GetParent())
 [C]: in function '?'
 [Cinematic/FadeDetached.lua]:155: in function <Cinematic/FadeDetached.lua:154>]],
