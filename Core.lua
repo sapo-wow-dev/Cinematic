@@ -1482,11 +1482,9 @@ DEFAULTS.plateNameStyle = true
 -- (Name Style's All names: each "inherit" to start, the game's look then:
 -- NameRowLook.lua, where the rest of them are.)
 DEFAULTS.plateNameColour = "inherit" -- true: by reaction; "class"; "one": one color; false: the plate's own
--- (What Color by comes to when nothing above sets it, NameRowLook.lua: "game", The
--- game's, was the start for a day (2026-12-15) and NPCs came out the wrong color,
--- so "class", Class, is again; "game" stays a choice; "see", How they see you,
--- written once into every setup from before: Migrations.lua nameColourDefaultV1.)
-DEFAULTS.plateNameColourDefault = "class"
+-- ("game": The game's, a choice only. With nothing set it's How they see you, true,
+-- for everyone: NameRowLook.lua's GAME. v2.1.59 alone started on The game's, by a
+-- setting since gone, plateNameColourDefault: one left in a save is never read.)
 DEFAULTS.plateNameFriends = "inherit" -- friendly players: "blue" (as over heads), "class" or "white"
 DEFAULTS.plateNameOutline = "inherit" -- 0 none, 1 thin, 2 thick
 DEFAULTS.plateNameSize = "inherit" -- times the game's (retail)

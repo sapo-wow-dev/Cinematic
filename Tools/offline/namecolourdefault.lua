@@ -1,66 +1,71 @@
--- Name Style's Color by default, the update for players from before
+-- Name Style's Color by default: How they see you, for everyone
 -- (dev tool, offline, Lua 5.1 via Tools/offline/run.py):
 --   python -I Tools/offline/run.py Tools/offline/namecolourdefault.lua < /dev/null
--- Color by with nothing above it setting one is The game's for a new install and
--- Reset, and How they see you for a player who had Cinematic before it
--- (Migrations.lua's nameColourDefaultV1, plateNameColourDefault "see"): loads
--- with saved settings from before (a saved profile copy, a wrapped one and a
--- reset point too), then checks every row of All names and a kind's row reads
--- How they see you, a row set by hand stays, a name theme's own Color by still
--- wins, and the update runs once. Then a new install reads The game's. Says
--- PASS or FAIL per check. (Optional first argument: another .toc, for older code.)
--- luacheck: push ignore 111 112 113
-CinematicDB = {
-	profile = "Cinema", liveProfile = "Cinema", plateNameFriendsV2 = true,
-	plateNameColour = "inherit",
-	profiles = { Mine = { plateNameColour = "inherit" }, Theirs = { plateNameColourDefault = "game" },
-		Wrapped = { settings = { plateNameColour = "inherit" } } },
-	profileResetPoints = { Cinema = { plateNameColour = "inherit" } },
-}
--- luacheck: pop
-local ns = dofile("Tools/offline/load.lua")("forever", arg and arg[1])
-
+-- Color by with nothing above it setting one is How they see you (true): hostile
+-- red, neutral yellow, friendly green, friendly players blue, enemy players by
+-- reaction. v2.1.59 started new installs and Reset on The game's, and a dev copy
+-- after it on Class, by a setting since gone (plateNameColourDefault). Each save
+-- here is loaded on its own: from before it, the "see" its update wrote, v2.1.59's
+-- "game", the dev copy's "class", and a new install. Every row but Recent allies
+-- (its own light blue) must read How they see you, with no row saved; a Color by
+-- set by hand, The game's too, must stay. Says PASS or FAIL per check.
+-- (Optional first argument: another .toc, for older code.)
 local fails = 0
 local function Check(name, ok, detail)
 	if not ok then fails = fails + 1 end
 	print((ok and "PASS " or "FAIL ") .. name .. (detail and (" (" .. tostring(detail) .. ")") or ""))
 end
 
-local db = ns.db
-Check("not taken for a new install", ns.newInstall ~= true, tostring(ns.newInstall))
-Check("the default is Class (new installs, Reset)", ns.DEFAULTS.plateNameColourDefault == "class",
-	tostring(ns.DEFAULTS.plateNameColourDefault))
-Check("player from before: see", db.plateNameColourDefault == "see", tostring(db.plateNameColourDefault))
-Check("...All names reads How they see you", ns.NameLookValue(nil, "Colour") == true,
-	tostring((ns.NameLookValue(nil, "Colour"))))
-Check("...a kind's row too", ns.NameLookValue("Friends", "Colour") == true, tostring((ns.NameLookValue("Friends", "Colour"))))
-Check("...in a saved profile copy", db.profiles.Mine.plateNameColourDefault == "see",
-	tostring(db.profiles.Mine.plateNameColourDefault))
-Check("...in a wrapped profile copy", db.profiles.Wrapped.settings.plateNameColourDefault == "see",
-	tostring(db.profiles.Wrapped.settings.plateNameColourDefault))
-Check("...a copy that had it set keeps it", db.profiles.Theirs.plateNameColourDefault == "game",
-	tostring(db.profiles.Theirs.plateNameColourDefault))
-Check("...in a reset point", db.profileResetPoints.Cinema.plateNameColourDefault == "see",
-	tostring(db.profileResetPoints.Cinema.plateNameColourDefault))
-Check("the update marked done", db.nameColourDefaultV1 == true)
--- (A row set by hand, a name theme's own: still win over the fallback.)
-db.nameLookFriendsColour = "class"
-Check("...a row set by hand stays", ns.NameLookValue("Friends", "Colour") == "class")
-db.nameLookFriendsColour = nil
--- (Chosen again by them after: the update doesn't come back.)
-db.plateNameColourDefault = "game"
-ns.RunMigrations()
-Check("set again after the update: stays", db.plateNameColourDefault == "game")
-Check("...then reads The game's", ns.NameLookValue(nil, "Colour") == "game", tostring((ns.NameLookValue(nil, "Colour"))))
+local function Load(start, more)
+	local db = { profile = "Cinema", liveProfile = "Cinema", plateNameFriendsV2 = true, plateNameColour = "inherit",
+		nameTheme = "game", plateNameColourDefault = start, nameColourDefaultV1 = start and true or nil }
+	for key, value in pairs(more or {}) do db[key] = value end
+	CinematicDB = db -- luacheck: ignore 111
+	return dofile("Tools/offline/load.lua")("forever", arg and arg[1])
+end
 
--- A new install: nothing saved, marked done and left alone.
-CinematicDB = nil
+-- Every row's Color by, and what it colors each kind with.
+local function CheckRows(ns, label)
+	local wrong = {}
+	for _, row in ipairs(ns.NAME_ROWS) do
+		if row.key ~= "RecentAllies" then
+			local value = ns.NameLookValue(row.key, "Colour")
+			if value ~= true then wrong[#wrong + 1] = row.key .. "=" .. tostring(value) end
+		end
+	end
+	Check(label .. ": every row reads How they see you", #wrong == 0, #wrong > 0 and table.concat(wrong, ", ") or nil)
+	Check(label .. ": friendly players blue, enemy players by reaction",
+		ns.NameLookValue("Friends", "Friends") == "blue" and ns.NameLookValue("Enemies", "Enemies") == "react",
+		tostring((ns.NameLookValue("Friends", "Friends"))) .. ", " .. tostring((ns.NameLookValue("Enemies", "Enemies"))))
+	Check(label .. ": All names still saved as nothing set", ns.db.plateNameColour == "inherit", tostring(ns.db.plateNameColour))
+end
+
+for _, case in ipairs({ { nil, "player from before" }, { "see", "player updated to v2.1.59" },
+	{ "game", "new in v2.1.59" }, { "class", "new in the dev copy after" } }) do
+	local ns = Load(case[1])
+	Check(case[2] .. ": not taken for a new install", ns.newInstall ~= true, tostring(ns.newInstall))
+	CheckRows(ns, case[2])
+end
+
+-- Set by hand: stays.
+for _, value in ipairs({ "game", "class", "one", false }) do
+	-- (Set after the load, as by hand: an update of 2026-11 clears "one" from a save this old.)
+	local ns = Load("game")
+	ns.db.plateNameColour = value
+	Check("All names set by hand to " .. tostring(value) .. ": stays", ns.NameLookValue("Friends", "Colour") == value,
+		tostring((ns.NameLookValue("Friends", "Colour"))))
+end
+local ns = Load("see", { nameLookFriendsColour = "class" })
+Check("a kind's row set by hand: stays", ns.NameLookValue("Friends", "Colour") == "class")
+Check("...and no other row with it", ns.NameLookValue("Enemies", "Colour") == true)
+
+-- A new install: nothing saved.
+CinematicDB = nil -- luacheck: ignore 111
 local fresh = dofile("Tools/offline/load.lua")("forever", arg and arg[1])
 Check("a new install is taken as one", fresh.newInstall == true, tostring(fresh.newInstall))
-Check("...reads Class", fresh.NameLookValue(nil, "Colour") == "class", tostring((fresh.NameLookValue(nil, "Colour"))))
-Check("...friendly players' row too", fresh.NameLookValue("Friends", "Colour") == "class")
-Check("...marked done, no see", fresh.db.nameColourDefaultV1 == true and fresh.db.plateNameColourDefault == "class",
-	tostring(fresh.db.plateNameColourDefault))
+CheckRows(fresh, "new install")
+Check("the old setting has no default", fresh.DEFAULTS.plateNameColourDefault == nil,
+	tostring(fresh.DEFAULTS.plateNameColourDefault))
 
 print(fails == 0 and "ALL PASS" or (fails .. " FAIL"))
 os.exit(fails == 0 and 0 or 1)

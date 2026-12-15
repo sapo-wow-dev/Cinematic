@@ -33,13 +33,8 @@ local function Inherited(row, setting)
 	if row == "all" then
 		local themed = ns.NameThemeLook and ns.NameThemeLook()
 		if themed and themed[setting] ~= nil then return themed[setting] end
-		-- (As NameLookValue does: Color by from nothing is The game's, but How they
-		-- see you for a setup from before. Without it, pointing at a Color by choice
-		-- saved "game" as the row's own: the hover set back what it had read.)
-		if setting == "Colour" then
-			local start = ns.db and ns.db.plateNameColourDefault
-			if start ~= "see" then return start == "game" and "game" or "class" end
-		end
+		-- (The same last step as NameLookValue's, always: where they differed, pointing
+		-- at a Color by choice saved what it had read as the row's own.)
 		return ns.NAME_LOOK_GAME[setting]
 	end
 	return (ns.NameLookValue(ns.NAME_ROW_PARENT[row] or "all", setting))

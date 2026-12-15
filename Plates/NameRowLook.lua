@@ -194,12 +194,6 @@ function ns.NameLookValue(row, setting, over)
 	if value ~= "inherit" then return value, "all" end
 	local themed = ns.NameThemeLook and ns.NameThemeLook()
 	if themed and themed[setting] ~= nil then return themed[setting], "theme" end
-	-- (Color by from nothing above: The game's, but How they see you for a setup
-	-- from before, which kept it: plateNameColourDefault.)
-	if setting == "Colour" then
-		local start = ns.db and ns.db.plateNameColourDefault
-		if start ~= "see" then return start == "game" and "game" or "class", "game" end
-	end
 	return GAME[setting], "game"
 end
 
