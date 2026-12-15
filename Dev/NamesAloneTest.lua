@@ -443,7 +443,8 @@ ns.TestKit.Define({
 			-- ticked, the bar hides and shows with the key; unticked, the message is
 			-- right and the plate stays (CineMode keeps its plates, the user's rule 2026-12-12).
 			if GroupPlates() == 0 then
-				r:Skip("no group member's plate in view: the friendly key's bars not read (group up, stand close to one)")
+				r:Skip(ns.InGroup() and "in a group, but no group member's plate in view: the friendly key's bars not read (stand close to one)"
+					or "not in a group (the state line says group 0): the friendly key's bars not read; invite a second character first")
 			else
 				local function PressFriend(label, f, bars)
 					WatchWords()
