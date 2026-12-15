@@ -60,6 +60,14 @@ ns.db.followEnemyPlates, ns.db.followFriendlyPlates = true, true
 Check("both: Service NPCs too", follow.HoldsPlate("ServiceNPCs", true) and {} or { "ServiceNPCs" })
 GetCVar = real
 
+-- Every kind with plate options has name options too (follow.Shows reads both sides).
+local oneSided = {}
+for row, line in pairs(follow.PLATES) do
+	if line.all and not line.name then oneSided[#oneSided + 1] = row end
+end
+table.sort(oneSided)
+Check("every kind has a plate side and a name side", oneSided)
+
 -- The game's own options.
 local looks = {}
 for cvar in pairs(follow.LOOKS) do looks[cvar:lower()] = true end

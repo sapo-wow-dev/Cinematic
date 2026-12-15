@@ -3934,6 +3934,7 @@ local function PlateAlphasOnce(unit, plate, besidesHeal)
 	elseif targetDecides then
 		-- (Not while its Nameplates row keeps the whole plate up: that brings its name.)
 		name = not (ns.HasTarget() and AlwaysShownTarget(unit)) and nameLevel.YourTarget or 0
+		if name > 0 and ns.follow.TargetNameHeld(MemoKind(unit)) then name = 0 end -- (its kind shows nothing: FollowGame.lua)
 		-- (The Mouseover names row still adds: the mouse on it.)
 		local hover = (nameLevel.YourMouseover or 0) > 0 and ns.plates.HoverLevel(plate) * nameLevel.YourMouseover or 0
 		if hover > name then
@@ -3961,7 +3962,8 @@ local function PlateAlphasOnce(unit, plate, besidesHeal)
 			local plateWins = ns.HasTarget() and AlwaysShownTarget(unit)
 			if plateWins and not ns.plateTargetNameOld then
 				name = 0
-			elseif ns.TargetNameRow(unit) and (nameLevel.YourTarget or 0) > name and not plateWins then
+			elseif ns.TargetNameRow(unit) and (nameLevel.YourTarget or 0) > name and not plateWins
+				and not ns.follow.TargetNameHeld(MemoKind(unit)) then
 				name = nameLevel.YourTarget
 			end
 		end

@@ -231,14 +231,19 @@ Matrix.Run({
 			fight = dungeon and NONE or ("%s %s %s - %s"):format(name, name, name, name)
 			left = fight
 		end
-		local here, after = " . . .", " . . ."
+		local here, after, hereFight = " . . .", " . . .", " . . ."
 		if not dungeon then
 			local bar, name = grouped and (friends or not F), names or not N
 			local up = friends or grouped and (name or not F)
 			here = (up and " - " .. (bar and "BAR" or grouped and "n" or "-") or " . .") .. (name and " n" or " -")
-			after = (up and ((friends or not F) and " BAR BAR" or " - -") or " . .") .. ((vendors or not F) and " BAR" or " -")
+			hereFight = (up and (F and not friends and name and " n " or " - ") .. (bar and "BAR" or grouped and "n" or "-")
+				or " . .") .. ((F and not vendors or name) and " n" or " -")
+			-- (2026-12-15, the user's rule: a kind held back whose game name option is on shows its name alone, follow.Shows.
+			-- Friendly players': UnitNameFriendlyPlayerName, vendors': UnitNameFriendlySpecialNPCName, on in every setup here.)
+			after = (up and ((friends or not F) and " BAR BAR" or (name and " n n" or " - -")) or " . .")
+				.. ((vendors or not F) and " BAR" or " n")
 		end
-		return ("out [%s], cine [%s%s], fight [%s%s], left [%s%s], yours back"):format(out, cine, here, fight, here, left, after)
+		return ("out [%s], cine [%s%s], fight [%s%s], left [%s%s], yours back"):format(out, cine, here, fight, hereFight, left, after)
 	end,
 })
 -- luacheck: pop

@@ -42,7 +42,7 @@ follow.NAME_ONLY = "nameplateShowOnlyNameForFriendlyPlayerUnits"
 -- The Nameplates page's rows. A kind of unit: all = options that must all be
 -- on, any = one of these has to be too (one a client hasn't got is left out;
 -- none of them there: on). name: the options that have the game write its
--- name over its head, for an enemy with no bar in a fight. A row for
+-- name over its head, for a kind with no bar (follow.Shows). A row for
 -- particular units: kinds = the kinds it can show, each by that kind's line.
 -- always: never held back.
 follow.PLATES = {
@@ -56,12 +56,12 @@ follow.PLATES = {
 		name = { "UnitNameHostleNPC", "UnitNameNPC" } },
 	NeutralMinor = { enemy = true, all = { "nameplateShowEnemies", "nameplateShowEnemyMinus" },
 		name = { "UnitNameNPC" } },
-	Friends = { all = PLAYERS },
-	FriendlyMinions = { all = PLAYERS, any = { "nameplateShowFriendlyMinions", "nameplateShowFriendlyPets",
+	Friends = { all = PLAYERS, name = FRIEND_NAMES },
+	FriendlyMinions = { all = PLAYERS, name = FRIEND_MINION_NAMES, any = { "nameplateShowFriendlyMinions", "nameplateShowFriendlyPets",
 		"nameplateShowFriendlyGuardians", "nameplateShowFriendlyTotems", "nameplateShowFriendlyPlayerMinions",
 		"nameplateShowFriendlyPlayerPets", "nameplateShowFriendlyPlayerGuardians",
 		"nameplateShowFriendlyPlayerTotems" } },
-	FriendlyNPCs = { all = { "nameplateShowFriendlyNPCs" } },
+	FriendlyNPCs = { all = { "nameplateShowFriendlyNPCs" }, name = NPC_NAMES },
 	MyPet = { kinds = { "FriendlyMinions" } },
 	GroupMembers = { kinds = { "Friends" } },
 	GroupMinions = { kinds = { "FriendlyMinions" } },
@@ -94,7 +94,8 @@ follow.NAMES = {
 	Enemies = { any = { "UnitNameEnemyPlayerName" } },
 	EnemyMinions = { any = ENEMY_MINION_NAMES },
 	Guild = { any = { "UnitNamePlayerGuild" } },
-	YourTarget = { any = { "UnitNameFocused" } },
+	-- (Your target's name goes by its kind's: follow.TargetNameHeld.)
+	YourTarget = { always = true },
 	YourMouseover = { always = true }, -- (off to start: only ever on by choice)
 	AllNames = { always = true }, -- (over the other rows: shows none itself)
 }
@@ -106,6 +107,7 @@ follow.LOOKS = {
 	nameplateShowDebuffsOnFriendly = true, nameplateShowFriendlyClassColor = true,
 	nameplateShowFriendlyRealmName = true, nameplateShowOffscreen = true,
 	nameplateShowSelf = true, -- (the personal resource display: its own rows)
+	UnitNameFocused = true, -- (the FOCUS unit's name, not your target's: run qce15, 2026-12-15)
 	UnitNameForceHideMinus = true, UnitNameGuildTitle = true, UnitNamePlayerPVPTitle = true,
 }
 
@@ -252,12 +254,28 @@ function follow.HoldsName(row)
 	if dirty then Work() end
 	return names[row] == false
 end
--- Whether an enemy kind is held back and the game writes its name over its
--- head: in a fight that name stands in for the bar (a unit with a plate, even
--- faded out, gets none from the game).
-function follow.NameForBar(kind)
+-- What the game's own options let a kind show, from the plate option and the
+-- name option together: "plate" (the bar, and its name as our rows say),
+-- "name" (no bar, the name alone) or "none". A tab with its box unticked
+-- shows "plate" (the rows alone); the Names box unticked counts a kind's name
+-- option as on. Run qce15 (2026-12-15): with the plate off and the name on the
+-- game draws the name alone. Table reads only, the three answers constants.
+function follow.Shows(kind)
 	local line = follow.PLATES[kind]
-	return line ~= nil and line.enemy == true and follow.HoldsPlate(kind, true) and heads[kind] == true
+	if not (line and line.all) or not follow.Plates(kind) then return "plate" end
+	if dirty then Work() end
+	if plates[kind] then return "plate" end
+	if not follow.Names() or heads[kind] then return "name" end
+	return "none"
+end
+-- Whether a kind's plate is held back and its name alone stands in for the
+-- bar (a unit with a plate, even faded out, gets none from the game).
+function follow.NameForBar(kind)
+	return follow.Shows(kind) == "name"
+end
+-- Your target's name: held only where its kind shows nothing at all.
+function follow.TargetNameHeld(kind)
+	return follow.Shows(follow.TARGET_KIND[kind] or kind) == "none"
 end
 -- Whether no enemy's plate can show by any row: each held back.
 function follow.EnemiesHeld()
@@ -300,7 +318,13 @@ end
 -- Whether the row can't show now, for its greying on its page. Your
 -- target's: whatever side it's on.
 function follow.RowOff(head, row)
-	if head == "name" then return follow.HoldsName(row) end
+	if head == "name" then
+		if row == "YourTarget" then
+			return follow.TargetNameHeld("EnemyNPCs") and follow.TargetNameHeld("Friends")
+				and follow.TargetNameHeld("FriendlyNPCs")
+		end
+		return follow.HoldsName(row)
+	end
 	if row == "YourTarget" then
 		return follow.HoldsTarget("EnemyNPCs", true) and follow.HoldsTarget("Friends", true)
 			and follow.HoldsTarget("FriendlyNPCs", true)

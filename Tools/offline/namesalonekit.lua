@@ -217,7 +217,7 @@ for _, broken in ipairs({ false, true }) do
 	cine = false
 	Advance(10)
 	local back = Get(ENEMIES) == "1" and Get("nameplateShowAll") == "0" and ns.db.handleNames == false
-	local ok = back and (broken and fail > 0 or not broken and done ~= nil and fail == 0 and pass == 65)
+	local ok = back and (broken and fail > 0 or not broken and done ~= nil and fail == 0 and pass == 72)
 	if not ok then fails = fails + 1 end
 	print(("%s %s (%d pass, %d fail, own back %s; %s)"):format(ok and "PASS" or "FAIL",
 		broken and "names never on their own: told" or "every verdict passes", pass, fail, tostring(back), tostring(done)))

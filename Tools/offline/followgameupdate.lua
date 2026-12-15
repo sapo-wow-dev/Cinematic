@@ -153,6 +153,20 @@ if enemyBox and friendBox and nameBox then
 	Check("no tick of yours changed by any of it", same)
 	ns.ShowHubPage("Nameplate Names")
 	Check("Names: its own box up", nameBox:IsShown())
+	-- (Run qce15, 2026-12-15: UnitNameFocused is the focus unit's name, not your target's: the Target row's Names
+	-- row goes by its kinds' name options, not dimmed with that at 0 and a kind's name on.)
+	for _, cvar in ipairs({ "UnitNameHostleNPC", "UnitNameNPC", "UnitNameInteractiveNPC", "UnitNameFriendlySpecialNPCName",
+		"UnitNameFriendlyPlayerName", "UnitNameEnemyPlayerName" }) do SetCVar(cvar, "0") end
+	SetCVar("UnitNameFocused", "0")
+	ns.follow.Changed()
+	Check("every kind's name off: the Target row's Names row dimmed", ns.follow.RowOff("name", "YourTarget") == true)
+	SetCVar("UnitNameHostleNPC", "1")
+	ns.follow.Changed()
+	Check("a kind's name on, UnitNameFocused 0: the Target row's Names row not dimmed", ns.follow.RowOff("name", "YourTarget") == false)
+	SetCVar("UnitNameHostleNPC", "0")
+	SetCVar("UnitNameFocused", "1")
+	ns.follow.Changed()
+	Check("UnitNameFocused alone on: still dimmed (it isn't the target's)", ns.follow.RowOff("name", "YourTarget") == true)
 	Click(nameBox, false)
 	Click(friendBox, false)
 	StaticPopupDialogs.CINEMATIC_RESET_PAGE.OnAccept(nil, nameBox:GetParent())

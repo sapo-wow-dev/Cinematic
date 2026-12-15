@@ -25,6 +25,13 @@
 --              in the fight the held back plates are read for clicks, and
 --              whether this client lets plate settings change there is logged;
 --              CineMode off, your own as the keys left them; shots
+--   7 truth    read only (Tools/follow-game-logic-plan.md, "Probes first"):
+--              a mob targeted, your own enemy plates and NPC names each on or
+--              off (four combos), the Respect Blizzard boxes ticked, then
+--              unticked: what the game draws with CineMode off (shots) and
+--              what we draw with it on (levels, shots); then the game's
+--              "Target's name" option (UnitNameFocused) 0 and 1 with plates
+--              and names off. Settles what shows for plate off + name on.
 -- Everything changed is put back at the end. Into CinematicDB.namesAloneTestLog.
 -- Dev copy only.
 local _, ns = ...
@@ -261,7 +268,7 @@ ns.TestKit.Define({
 		"stayInCombat", "namesAlone",
 		"followEnemyPlates", "followFriendlyPlates", "followGameNames", "plateAlwaysYourTarget",
 		"plateCombatEnemyNPCs", "nameCombatHostileNPCs", "plateAlwaysGroupMembers" },
-	cvars = { ENEMIES, FRIENDS, "nameplateShowAll", "UnitNameHostleNPC", "UnitNameFocused" },
+	cvars = { ENEMIES, FRIENDS, "nameplateShowAll", "UnitNameHostleNPC", "UnitNameNPC", "UnitNameFocused" },
 	files = { "Plates/FollowGame.lua", "Effects.lua", "Migrations.lua", "Options.lua" },
 	cineMode = true, -- (it turns CineMode on and off itself)
 	gamepad = false,
@@ -397,7 +404,8 @@ ns.TestKit.Define({
 			r:Verdict(not ns.plates.alone, "names no longer on their own")
 			r:Shot("CineMode off: the game's own")
 		end },
-		{ key = "follow", title = "Nameplates on, Respect Blizzard setting ticked, the game's nameplate keys", run = function(r)
+		{ key = "follow", title = "Nameplates on, Respect Blizzard setting ticked, the game's nameplate keys",
+			proven = "runs q4df6, q8566, q21dc (39 pass); the friendly key part skipped, no group", run = function(r)
 			for _, key in ipairs({ "handlePlates", "handleNames", "followEnemyPlates", "followFriendlyPlates", "followGameNames",
 				"plateAlwaysYourTarget", "plateCombatEnemyNPCs", "nameCombatHostileNPCs", "plateAlwaysGroupMembers" }) do r:Set(key, true) end
 			pcall(SetCVar, "UnitNameHostleNPC", "1")
@@ -521,6 +529,80 @@ ns.TestKit.Define({
 			r:Shot("following, own plates on: the bar")
 			if not Cine(r, false) then return end
 			r:Verdict(Value(ENEMIES) == "1" and ns.db.savedCVars[ENEMIES] == nil, "CineMode off: your own setting as you had it")
+		end },
+		{ key = "truth", title = "what the game and we draw: plate on/off x name on/off (read only)", run = function(r)
+			for _, key in ipairs({ "handlePlates", "handleNames", "plateAlwaysYourTarget", "plateCombatEnemyNPCs",
+				"nameCombatHostileNPCs" }) do r:Set(key, true) end
+			ns.BumpSettings()
+			if not OwnPlates(r, "1") then return end
+			-- (Run qce15: the mob was ~35 yd off, its name too small to read in the shots: close this time, by the prompt alone:
+			-- run q211c: ns.UnitWithinYards(20) answered false for a boar ~8 yd off, its nearest spell ring is no range gauge.)
+			if not (Mob() and TargetPlate()) then
+				r:WaitFor("TARGET a mob you can attack within 15 steps of you, in plain view. Don't attack it.",
+					{ check = function() return Mob() and TargetPlate() ~= nil end })
+				r:Prompt("Hands off: keep the target", nil, nil, nil, true)
+				r:Sleep(2)
+			end
+			local NAMES = { "UnitNameHostleNPC", "UnitNameNPC" }
+			local read = 0
+			-- One setup of the game's own options: CineMode off (the game draws; shot),
+			-- then on (we draw; numbers and shot). boxes: Respect Blizzard ticked or not.
+			local function Combo(label, plate, name, focused, boxes, shots)
+				if not Cine(r, false) then return false end
+				SetOwn(ENEMIES, plate)
+				SetOwn("nameplateShowAll", "1")
+				SetOwn(FRIENDS, "0")
+				for _, cvar in ipairs(NAMES) do SetOwn(cvar, name) end
+				SetOwn("UnitNameFocused", focused)
+				r:Set("followEnemyPlates", boxes)
+				r:Set("followGameNames", boxes)
+				ns.BumpSettings()
+				r:Sleep(1.5)
+				label = ("%s, boxes %s"):format(label, boxes and "ticked" or "unticked")
+				r:Log(("  %s: set plates %s, names %s (%s), target's name %s; reads %s %s %s"):format(label, plate, name,
+					table.concat(NAMES, "+"), focused, Value(ENEMIES), Value(NAMES[1]), Value("UnitNameFocused")))
+				Read(r, label .. ", CineMode off")
+				if shots then r:Shot(label .. ", CineMode off: the game's own") end
+				if not Cine(r, true) then return false end
+				local s = Read(r, label .. ", CineMode on")
+				r:Log(("  %s: follow plates EnemyNPCs %s, names HostileNPCs %s, heads %s, held plate %s, held name %s, held target %s"):format(
+					label, tostring(ns.follow.plates.EnemyNPCs), tostring(ns.follow.names.HostileNPCs), tostring(ns.follow.heads.EnemyNPCs),
+					tostring(ns.follow.HoldsPlate("EnemyNPCs", false)), tostring(ns.follow.HoldsName("HostileNPCs")),
+					tostring(ns.follow.HoldsTarget("EnemyNPCs", false))))
+				Why(r, label)
+				if shots then r:Shot(label .. ", CineMode on: ours") end
+				if Mob() then read = read + 1 end -- (run qce15: a missing plate is a finding, not a failed read)
+				-- The rule, built 2026-12-15 (Plates/FollowGame.lua follow.Shows), boxes ticked, the mob in sight:
+				-- plate on -> bar and name; plate off, name on -> the name alone; both off -> nothing.
+				if boxes and Mob() then
+					if OutOfSight() then
+						r:Skip(label .. ": the mob is out of sight, its name hides there")
+					elseif plate == "1" then
+						r:Verdict((s.bar or 0) > 0.8, label .. ": the plate's bar shows (its name as the rows say)")
+					elseif name == "1" then
+						r:Verdict((s.name or 0) > 0.8 and (s.bar or 0) < 0.05, label .. ": the name alone, no bar")
+					else
+						r:Verdict((s.name or 0) < 0.05 and (s.bar or 0) < 0.05, label .. ": nothing")
+					end
+				end
+				return true
+			end
+			for _, boxes in ipairs({ true, false }) do
+				for _, combo in ipairs({ { "plate on, name off", "1", "0" }, { "plate on, name on", "1", "1" },
+					{ "plate off, name on", "0", "1" }, { "plate off, name off", "0", "0" } }) do
+					if not Combo(combo[1], combo[2], combo[3], "0", boxes, boxes) then return end
+				end
+			end
+			-- The target's own name option: nobody's checkbox in the game's Options.
+			for _, focused in ipairs({ "0", "1" }) do
+				if not Combo("plate off, name off, target's name " .. focused, "0", "0", focused, true, true) then return end
+			end
+			if read < 10 then
+				-- (Run q7cea: the boar was killed by someone else after 4 setups, the target gone: not a failed read.)
+				r:Skip(("the target was gone after %d of 10 setups: the rest not read"):format(read))
+			else
+				r:Verdict(true, "every setup read")
+			end
 		end },
 	},
 })
