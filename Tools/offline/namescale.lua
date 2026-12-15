@@ -355,6 +355,37 @@ if Update and ns.plateSightNear and ns.plateSightNear.Decide then
 	Check(ns.NameLookValue("FriendlyNPCs", "MinPx") == 20 and ns.NameLookValue("all", "MinPx") == 14,
 		"Min size: a row's own beats Default's, and only on that row")
 	ns.db.nameLookFriendlyNPCsMinPx, ns.db.plateNameMinPx = nil, nil
+	-- The Max size setting (the user, 2026-12-15, a name drawn 1.5x for a frame):
+	-- no name over it; 0 off (the default); Min wins where the two cross.
+	Check(ns.NameLookValue("all", "MaxPx") == 0, "Max size: Default's value starts off (0)")
+	local capped = { pxPer = 10, plate = {}, scaleRatio = 1, minPx = 0, maxPx = 6 }
+	local crossed = { pxPer = 10, plate = {}, scaleRatio = 1, minPx = 12, maxPx = 6 }
+	local uncapped = { pxPer = 10, plate = {}, scaleRatio = 1, minPx = 0, maxPx = 0 }
+	for _, each in ipairs({ capped, crossed, uncapped }) do near.out[each.plate] = false; Update(each) end
+	Check(capped.size * 10 <= 6.5, ("Max size 6: a name drawn at 10 px lowered to 6 (%.1f px)"):format(capped.size * 10))
+	Check(crossed.size * 10 >= 11.5, ("Max size 6 under Min size 12: Min wins (%.1f px)"):format(crossed.size * 10))
+	Check(uncapped.size == never.size, "Max size 0: nothing lowered")
+	-- The hold (the user, 2026-12-15, "the sudden change is unnatural"): a new
+	-- measure of a name's plate comes at once for the first and the one
+	-- correcting it, then at most one per 0.3 s.
+	local oldClock, clock, scale = GetTime, 100, 0.64
+	GetTime = function() return clock end -- luacheck: ignore 121
+	local heldText = { pxBase = 14, GetEffectiveScale = function() return scale end }
+	ns.PlateNamePxPer(heldText)
+	local first = heldText.pxPer
+	scale = 0.40; clock = clock + 0.016
+	ns.PlateNamePxPer(heldText)
+	local second = heldText.pxPer
+	scale = 0.30; clock = clock + 0.016
+	ns.PlateNamePxPer(heldText)
+	local third = heldText.pxPer
+	clock = clock + 0.35
+	ns.PlateNamePxPer(heldText)
+	local fourth = heldText.pxPer
+	Check(second < first and third == second and fourth < second,
+		("hold: first, then its correction at once, the next held 0.3 s (%.1f, %.1f, %.1f, %.1f)")
+			:format(first or 0, second or 0, third or 0, fourth or 0))
+	GetTime = oldClock -- luacheck: ignore 121
 	ns.plateNameNoUiFix = true
 	local lone = { pxPer = PX, plate = {} } -- (no measure yet: the size as it was)
 	near.out[lone.plate] = false

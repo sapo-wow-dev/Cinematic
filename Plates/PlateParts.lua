@@ -881,7 +881,7 @@ local bandOf = {} -- (unused: left from the old bands, no band is set)
 -- 2026-11-24, size ~0.96: v2.1.27's names at a usual zoom of 5-7. It was 8,
 -- 0.76, 10-30% smaller than v2.1.27's at those zooms: the user, "the default
 -- too small".)
-ns.PLATE_NAME_REACH = { PAD = 3.4, SIZE_CLOSE = 8, REF_SCALE = 0.64, PIXEL_HOLD = 0.35, FIXED_ZOOM = 4, FLOOR = 0.5 }
+ns.PLATE_NAME_REACH = { PAD = 3.4, SIZE_CLOSE = 8, REF_SCALE = 0.64, PIXEL_HOLD = 0.35, FIXED_ZOOM = 4, FLOOR = 0.5, SIZE_HOLD = 0.3 }
 local swaps = {} -- [plate] = { started = time, to = band }
 local zoom = 0 -- the camera's distance from you, this frame
 
@@ -1219,6 +1219,7 @@ local function DrawName(text, name, unit)
 		text.pxBase = text.size > 0 and size * (scale / text.size) or nil -- (0: no NaN measure)
 		text.rowMul = text.size > 0 and scale / text.size or nil -- (its row's Size and Look size, for /cine why)
 		text.minPx = tonumber(NameStyle(row, "MinPx")) or 0 -- (its row's Min size, UpdateLook's pixel floor)
+		text.maxPx = tonumber(NameStyle(row, "MaxPx")) or 0 -- (its row's Max size, the pixel ceiling; 0 off)
 		if text.SetTextScale then text:SetTextScale(1) end
 		if rim then
 			ns.SetTextRim(text, outline, ns.NameLookColor(row, "OutlineColor"))
@@ -1251,6 +1252,12 @@ local function DrawName(text, name, unit)
 	-- the font is set: taken once while a plate was still scaling in, its
 	-- tiny scale stuck, and the name (and its title) drew many times its size,
 	-- 2026-11-24. ns.PlateNamePxPer.)
+	-- (Forever: the counter sets the text's scale first, so the measure sees the
+	-- scale it draws at. Measured at the scale it read before (1.0, the UI's 0.64
+	-- not yet set) it came out 1.56x and every height rule read it: the user's run
+	-- q3b87, 2026-12-15. Once per draw as before: Apply returns early when nothing
+	-- changed. Retail sets its scale after the measure, its own rule: below.)
+	if FAR_USED then ns.plateNameCounter.Apply(text) end
 	ns.PlateNamePxPer(text)
 	-- (The game's own words: a secret name shows all the same.)
 	local ok, words = pcall(name.GetText, name)
@@ -1330,8 +1337,6 @@ local function DrawName(text, name, unit)
 		if fill then
 			fill.lit:SetScale(scale)
 		end
-	elseif FAR_USED then
-		ns.plateNameCounter.Apply(text)
 	end
 end
 
@@ -1461,10 +1466,16 @@ local function UpdateLook(text)
 	if ratio and ratio > 0 and size * ratio < ns.PLATE_NAME_REACH.FLOOR then
 		size = math.min(3, ns.PLATE_NAME_REACH.FLOOR / ratio)
 	end
+	-- The Max size setting (the user, 2026-12-15, a name drawn 1.5x its size for
+	-- a frame): no name over this many pixels of letter height, whatever grew
+	-- it. 0: off (the default). Before the Min size, so Min wins if the two cross.
+	local minPx, per, maxPx = text.minPx, text.pxPer, text.maxPx
+	if maxPx and maxPx > 0 and per and per > 0 and size * per > maxPx then
+		size = math.max(ns.PLATE_NAME_REACH.FLOOR, maxPx / per)
+	end
 	-- The Min size setting (pixels of letter height on screen, the user,
 	-- 2026-12-15): no name under it, whatever shrank it. pxPer is the measure
 	-- taken already (none yet or too small: no pixel floor, the two above hold).
-	local minPx, per = text.minPx, text.pxPer
 	if minPx and minPx > 0 and per and per > 0 and size * per < minPx then
 		size = math.min(3, minPx / per)
 	end
@@ -1514,6 +1525,10 @@ function ns.PlateNameWhyLines(text)
 	if text.minPx and text.minPx > 0 and text.pxPer and size * text.pxPer <= text.minPx + 0.51 then
 		out[#out + 1] = L["Held at %d pixels: your Min size"]:format(text.minPx)
 	end
+	if text.maxPx and text.maxPx > 0 and text.pxPer and size * text.pxPer >= text.maxPx - 0.51
+		and not (text.minPx and text.minPx >= text.maxPx) then
+		out[#out + 1] = L["Held at %d pixels: your Max size"]:format(text.maxPx)
+	end
 	if not FAR_USED then
 		out[#out + 1] = L["The game's own nameplates set its size (not WoW Forever)"]
 		return out
@@ -1562,6 +1577,17 @@ function ns.PlateNamePxPer(text)
 	if ratio and ns.isRetail and Style("plateNameFixedSize") then ratio = nil end
 	local old = text.pxPer
 	if pxPer == old or (pxPer and old and math.abs(pxPer / old - 1) < 0.01) then return end
+	-- (A measure replacing one: at most one per SIZE_HOLD seconds, the user,
+	-- 2026-12-15, "the sudden change is unnatural". The first measure of a
+	-- showing, and the one correcting it, come at once; a plate scaling in
+	-- then steps the name a few times a second, not every frame.)
+	if old then
+		local now = GetTime()
+		if text.pxAt and now - text.pxAt < ns.PLATE_NAME_REACH.SIZE_HOLD then return end
+		text.pxAt = now
+	else
+		text.pxAt = nil
+	end
 	-- (Settled on a whole pixel (text.px): kept unless the measure is off by
 	-- 2x or more, the wrong one taken while scaling in (10x). A plate's scale
 	-- drifting as a unit walks, plates not held at one size, set no new size:

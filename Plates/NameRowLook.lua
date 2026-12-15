@@ -83,7 +83,7 @@ end)
 -- last step). Font "usual": General's font while the Style hub is on (as
 -- these names have always had), else the plate's own.
 local GAME = {
-	Font = "usual", Size = 1, Alpha = 1, MinPx = 8, Outline = 0, OutlineColor = "black", Shadow = false, ShadowAlpha = 1,
+	Font = "usual", Size = 1, Alpha = 1, MinPx = 8, MaxPx = 0, Outline = 0, OutlineColor = "black", Shadow = false, ShadowAlpha = 1,
 	Colour = true, Friends = "blue", Enemies = "react", Hostile = "game", Neutral = "game", Friendly = "game",
 	Glow = "none", Back = "none", BackAlpha = 0.6, Line2Size = 1, Line2Color = "name",
 	-- (2026-11-16: the glow's opacity and size; the band's border, its thickness.)

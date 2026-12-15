@@ -14856,7 +14856,7 @@ function PageMakers.CreateNameStylePanel()
 	stack:Header(content, L["Names"])
 	-- (Each setting's tab, for a row's button: Own: Name · Behind. 2026-11-17.)
 	local TAB_NAMES = {}
-	for _, setting in ipairs({ "Font", "Size", "Alpha", "MinPx", "Outline", "OutlineColor", "Shadow", "ShadowAlpha", "Colour",
+	for _, setting in ipairs({ "Font", "Size", "Alpha", "MinPx", "MaxPx", "Outline", "OutlineColor", "Shadow", "ShadowAlpha", "Colour",
 		"Friends", "Enemies", "Hostile", "Neutral", "Friendly" }) do TAB_NAMES[setting] = "Name" end
 	for setting in pairs(ns.NAME_LOOK_GAME) do
 		if setting:find("^Line2") then TAB_NAMES[setting] = "Second line" end
@@ -14875,6 +14875,8 @@ function PageMakers.CreateNameStylePanel()
 			return ("%d%%"):format(math.floor((tonumber(value) or 1) * 100 + 0.5))
 		elseif setting == "MinPx" then
 			return ("%d px"):format(math.floor((tonumber(value) or 0) + 0.5))
+		elseif setting == "MaxPx" then
+			return (tonumber(value) or 0) <= 0 and L["Off"] or ("%d px"):format(math.floor(value + 0.5))
 		elseif setting == "Shadow" then
 			return value and L["Shadow"] or L["None"]
 		elseif setting == "Colour" then
@@ -15118,6 +15120,12 @@ function PageMakers.CreateNameStylePanel()
 				-- (2026-12-15: no name drawn under this many pixels. PlateParts' UpdateLook.)
 				look.Pair(true)
 				look.Slider("MinPx", L["Min size"], 6, 30, 1, "%d px", 1, L["No name is drawn smaller than this many pixels."])
+				look.Pair(false)
+				-- (Max size, 2026-12-15: 0 is off, the default.)
+				look.Pair(true)
+				look.Slider("MaxPx", L["Max size"], 0, 120, 1,
+					function(value) return value <= 0 and L["Off"] or ("%d px"):format(value) end, 1,
+					L["No name is drawn bigger than this many pixels. Off: no limit."])
 				look.Pair(false)
 			end,
 			textColor = false,
