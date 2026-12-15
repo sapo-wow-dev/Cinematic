@@ -348,6 +348,10 @@ ns.StyleFrame("names", {
 				N(R.Slider(nil, L["Size"], 50, 400, 10, "%", { scale = 100, tip = L["How big the names are compared to the plates' own."] }), "Size"),
 				N(R.Slider(nil, L["Opacity"], 20, 100, 5, "%", { scale = 100,
 					tip = L["How see-through the names are, on top of their fades."] }), "Alpha"),
+				-- (2026-12-15, a player's names "really tiny" until targeted: no name is
+				-- drawn under this many pixels, whatever shrinks it. PlateParts' UpdateLook.)
+				N(R.Slider(nil, L["Min size"], 6, 30, 1, "px", { tip = L["No name is drawn smaller than this many pixels."] }),
+					"MinPx"),
 				OutlineProps("")),
 		} },
 		{ id = "color", label = L["Color"], groups = {

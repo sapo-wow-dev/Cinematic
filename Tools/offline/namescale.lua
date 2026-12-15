@@ -174,6 +174,9 @@ if Update and ns.PlateNameZoom then
 	-- plate is its size, and never past it meanwhile.
 	ns.PlateNameZoom(8)
 	local want = Look()
+	-- (The stand-in's UI scale is 1; a plate at 0.64 is at the UI's here: 0.64.)
+	local oldUiScale = UIParent.GetEffectiveScale
+	UIParent.GetEffectiveScale = function() return 0.64 end -- luacheck: ignore 122
 	local effective = 0.001
 	GetPhysicalScreenSize = function() return 2560, 1440 end -- luacheck: ignore 111 121
 	local stuck = { pxBase = 14, GetEffectiveScale = function() return effective end }
@@ -207,6 +210,7 @@ if Update and ns.PlateNameZoom then
 		last = stuck.size
 	end
 	Check(steps == 0, ("walking: the name's size held while its plate's scale drifts 25%% (%d steps)"):format(steps))
+	UIParent.GetEffectiveScale = oldUiScale -- luacheck: ignore 122
 	ns.PlateNameZoom(0)
 end
 
@@ -277,6 +281,46 @@ if Update and ns.plateSightNear and ns.plateSightNear.Decide then
 	Update(outText)
 	Check(inText.size >= 0.5 - 0.5 / PX and outText.size >= 0.5 - 0.5 / PX, -- (a whole pixel: half a pixel under at most)
 		("Far names Much smaller at full zoom-out: no name under half size (%.3f, %.3f)"):format(inText.size, outText.size))
+	-- On screen too (the user, 2026-12-15: "no scenario where text is that
+	-- small", a player's untargeted names tiny): a name on a plate the game
+	-- draws at 0.3 of the UI's scale is made bigger so it shows at the floor.
+	ns.db.plateNameSizeBy, ns.db.plateNameFarStep = "fixed", 1
+	ns.PlateNameZoom(4)
+	local shrunk = { pxPer = PX, plate = {}, scaleRatio = 0.3 }
+	near.out[shrunk.plate] = false
+	Update(shrunk)
+	Check(shrunk.size * 0.3 >= 0.5 - 0.5 / PX, ("a plate drawn at 0.3 of the UI's scale: the name still shows at half size or more (size %.2f, %.2f on screen)")
+		:format(shrunk.size, shrunk.size * 0.3))
+	local whole = { pxPer = PX, plate = {}, scaleRatio = 1 }
+	near.out[whole.plate] = false
+	Update(whole)
+	Check(whole.size > 0.9 and whole.size < 1.05, ("a plate at the UI's scale: unchanged (%.2f)"):format(whole.size))
+	-- The Min size setting (the user, 2026-12-15): pixels of letter height on
+	-- screen. A name under it is raised to it; one over it is left alone; no
+	-- measure of its pixels yet (no pxPer): nothing to raise by.
+	local small = { pxPer = 10, plate = {}, scaleRatio = 1, minPx = 12 }
+	local plain = { pxPer = 10, plate = {}, scaleRatio = 1, minPx = 8 }
+	local never = { pxPer = 10, plate = {}, scaleRatio = 1, minPx = 0 }
+	for _, each in ipairs({ small, plain, never }) do near.out[each.plate] = false; Update(each) end
+	Check(small.size * 10 >= 12 - 0.5 and small.size <= 3, ("Min size 12: a name drawn at 10 px raised to 12 (size %.2f, %.1f px)")
+		:format(small.size, small.size * 10))
+	Check(plain.size > 0.9 and plain.size < 1.05, ("Min size 8: a name over it left alone (%.2f)"):format(plain.size))
+	Check(never.size == plain.size, "Min size 0: nothing raised")
+	ns.db.plateNameMinPx = nil
+	Check(ns.NameLookValue("all", "MinPx") == 8, "Min size: Default's value starts at 8 px (the game's)")
+	ns.db.plateNameMinPx = 14
+	Check(ns.NameLookValue("all", "MinPx") == 14 and ns.NameLookValue("FriendlyNPCs", "MinPx") == 14,
+		"Min size: a row with none of its own takes Default's")
+	ns.db.nameLookFriendlyNPCsMinPx = 20
+	Check(ns.NameLookValue("FriendlyNPCs", "MinPx") == 20 and ns.NameLookValue("all", "MinPx") == 14,
+		"Min size: a row's own beats Default's, and only on that row")
+	ns.db.nameLookFriendlyNPCsMinPx, ns.db.plateNameMinPx = nil, nil
+	ns.plateNameNoUiFix = true
+	local lone = { pxPer = PX, plate = {} } -- (no measure yet: the size as it was)
+	near.out[lone.plate] = false
+	Update(lone)
+	Check(lone.size == whole.size, "no measure of its scale yet: the size as it was")
+	ns.db.plateNameSizeBy = "zoom"
 	-- /cine why's lines on a name: its size, what Size by did, and the floor.
 	if ns.PlateNameWhyLines then
 		local lines = ns.PlateNameWhyLines(outText)

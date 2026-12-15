@@ -14806,7 +14806,7 @@ function PageMakers.CreateNameStylePanel()
 	stack:Header(content, L["Names"])
 	-- (Each setting's tab, for a row's button: Own: Name · Behind. 2026-11-17.)
 	local TAB_NAMES = {}
-	for _, setting in ipairs({ "Font", "Size", "Alpha", "Outline", "OutlineColor", "Shadow", "ShadowAlpha", "Colour",
+	for _, setting in ipairs({ "Font", "Size", "Alpha", "MinPx", "Outline", "OutlineColor", "Shadow", "ShadowAlpha", "Colour",
 		"Friends", "Enemies", "Hostile", "Neutral", "Friendly" }) do TAB_NAMES[setting] = "Name" end
 	for setting in pairs(ns.NAME_LOOK_GAME) do
 		if setting:find("^Line2") then TAB_NAMES[setting] = "Second line" end
@@ -14823,6 +14823,8 @@ function PageMakers.CreateNameStylePanel()
 		elseif setting == "Size" or setting == "Alpha" or setting == "ShadowAlpha" or setting == "BackAlpha"
 			or setting == "Line2Size" or setting == "GlowAlpha" or setting == "GlowSize" then
 			return ("%d%%"):format(math.floor((tonumber(value) or 1) * 100 + 0.5))
+		elseif setting == "MinPx" then
+			return ("%d px"):format(math.floor((tonumber(value) or 0) + 0.5))
 		elseif setting == "Shadow" then
 			return value and L["Shadow"] or L["None"]
 		elseif setting == "Colour" then
@@ -15062,6 +15064,10 @@ function PageMakers.CreateNameStylePanel()
 				look.Slider("Size", L["Size"], 50, 400, 10, "%d%%", 100, L["How big the names are compared to the plates' own."])
 				look.Slider("Alpha", L["Opacity"], 20, 100, 5, "%d%%", 100,
 					L["How see-through the names are, on top of their fades."])
+				look.Pair(false)
+				-- (2026-12-15: no name drawn under this many pixels. PlateParts' UpdateLook.)
+				look.Pair(true)
+				look.Slider("MinPx", L["Min size"], 6, 30, 1, "%d px", 1, L["No name is drawn smaller than this many pixels."])
 				look.Pair(false)
 			end,
 			textColor = false,

@@ -1218,6 +1218,7 @@ local function DrawName(text, name, unit)
 		-- (Its font's height per unit of text.size, for pxPer below.)
 		text.pxBase = text.size > 0 and size * (scale / text.size) or nil -- (0: no NaN measure)
 		text.rowMul = text.size > 0 and scale / text.size or nil -- (its row's Size and Look size, for /cine why)
+		text.minPx = tonumber(NameStyle(row, "MinPx")) or 0 -- (its row's Min size, UpdateLook's pixel floor)
 		if text.SetTextScale then text:SetTextScale(1) end
 		if rim then
 			ns.SetTextRim(text, outline, ns.NameLookColor(row, "OutlineColor"))
@@ -1451,6 +1452,22 @@ local function UpdateLook(text)
 		-- and 0.33, the user, 2026-12-15, names too small.)
 		size = math.max(size * ns.plates.FarStep(), ns.PLATE_NAME_REACH.FLOOR)
 	end
+	-- On screen too (the user, 2026-12-15, a player's names "really tiny" until
+	-- targeted: an untargeted plate the game scales down, our name on it): the
+	-- size times how much smaller than the UI's scale the name is drawn at
+	-- (text.scaleRatio, measured with pxPer) never goes under the floor. The
+	-- size grows to make up for the plate, so the name holds one size on screen.
+	local ratio = text.scaleRatio
+	if ratio and ratio > 0 and size * ratio < ns.PLATE_NAME_REACH.FLOOR then
+		size = math.min(3, ns.PLATE_NAME_REACH.FLOOR / ratio)
+	end
+	-- The Min size setting (pixels of letter height on screen, the user,
+	-- 2026-12-15): no name under it, whatever shrank it. pxPer is the measure
+	-- taken already (none yet or too small: no pixel floor, the two above hold).
+	local minPx, per = text.minPx, text.pxPer
+	if minPx and minPx > 0 and per and per > 0 and size * per < minPx then
+		size = math.min(3, minPx / per)
+	end
 	-- Whole pixels: the game draws letters at whole-pixel heights only (rule
 	-- all.fontstring.scale-steps-by-font-size, /cine debug fontstep), so the
 	-- size is set on one (every font set is one that shows) and held there
@@ -1489,6 +1506,14 @@ function ns.PlateNameWhyLines(text)
 	local out = {}
 	local size = tonumber(text.size) or 0
 	out[#out + 1] = L["Its size is %.2f of normal (%s pixels high)"]:format(size, tostring(text.px or "?"))
+	-- (Both clients: the plate's own scale and the Min size hold names on retail too.)
+	if text.scaleRatio and text.scaleRatio < 0.95 then
+		out[#out + 1] = L["Its plate is drawn at %.2f of your UI's scale (the game shrinks it): the name shows at %.2f of normal"]
+			:format(text.scaleRatio, size * text.scaleRatio)
+	end
+	if text.minPx and text.minPx > 0 and text.pxPer and size * text.pxPer <= text.minPx + 0.51 then
+		out[#out + 1] = L["Held at %d pixels: your Min size"]:format(text.minPx)
+	end
 	if not FAR_USED then
 		out[#out + 1] = L["The game's own nameplates set its size (not WoW Forever)"]
 		return out
@@ -1526,6 +1551,10 @@ function ns.PlateNamePxPer(text)
 	local ok, effective = pcall(text.GetEffectiveScale, text)
 	local pxPer = ok and Known(effective) and screenHigh and base * effective * screenHigh / 768 or nil
 	if pxPer and pxPer < 2 then pxPer = nil end
+	-- (How the name is drawn against the UI's scale, for UpdateLook's floor on
+	-- screen: 1 on a plate at the UI's scale or a name ignoring it.)
+	local ui = UIParent:GetEffectiveScale()
+	text.scaleRatio = pxPer and Known(ui) and ui > 0 and effective / ui or nil
 	local old = text.pxPer
 	if pxPer == old or (pxPer and old and math.abs(pxPer / old - 1) < 0.01) then return end
 	-- (Settled on a whole pixel (text.px): kept unless the measure is off by
