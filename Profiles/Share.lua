@@ -239,8 +239,10 @@ function ns.ExportProfile(name, longForm)
 		-- left it out as on, ns.FollowHudKeepForImport. 20261216: on again: one
 		-- from v2.1.56 left it out as off, ns.FollowHudOffForImport.
 		-- 20261217: Respect Blizzard setting on for everyone: a code from before
-		-- has none, so it reads on; nothing to change on import.)
-		defaultsSince = 20261217,
+		-- has none, so it reads on; nothing to change on import.
+		-- 20261218: your target's name up always in every profile: one from
+		-- before left it out as off, ns.TargetNameOffForImport.)
+		defaultsSince = 20261218,
 	}
 	-- (A theme of yours is the account's, not the profile's: it goes along as
 	-- a theme's own share text, added to theirs on import. Older versions skip it.)
@@ -343,6 +345,9 @@ function ns.ReadSharedProfile(text)
 		if ns.FollowTextKeepForImport then ns.FollowTextKeepForImport(data.settings) end
 	elseif tonumber(data.defaultsSince) == 20261215 and ns.FollowHudOffForImport then
 		ns.FollowHudOffForImport(data.settings)
+	end
+	if (tonumber(data.defaultsSince) or 0) < 20261218 and ns.TargetNameOffForImport then
+		ns.TargetNameOffForImport(data.settings)
 	end
 	for key, value in pairs(data.settings) do
 		if ns.KnownProfileSetting(key, value) then

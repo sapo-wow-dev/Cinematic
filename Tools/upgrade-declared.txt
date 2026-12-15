@@ -72,3 +72,4 @@ since v2.1.59
 NEW ON followEnemyPlates | Respect Blizzard setting (Nameplates > Enemy tab): on for players from before too, so the game's nameplate options and keys count in CineMode; it fixes the keys doing nothing there (the user: "make these settings on by default. existing players need it on since it will act as a bug fix", 2026-12-15)
 NEW ON followFriendlyPlates | as followEnemyPlates above: the Friendly tab's box
 NEW ON followGameNames | as followEnemyPlates above: the Names page's box
+UPDATE targetNameDefaultV1 | nothing changes for players: your target's name (Nameplates > Target: Names, nameAlwaysYourTarget) is on to start with in every profile for new installs and Reset (before, only Cinema and Shoulder Cam had it); everyone from before keeps what they had: false written into their live settings, saved profiles, reset points, backups and older shared codes where a setup left it out and its old base had it off (the user, 2026-12-15)

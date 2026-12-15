@@ -1830,7 +1830,8 @@ STEPS[#STEPS + 1] = function()
 	-- Cinema profile now: it goes as your profile has it, and saved profiles
 	-- drop theirs, to follow their base. Once.
 	if not ns.db.targetNameCinemaV1 then
-		local base = ns.ProfileBase and ns.ProfileBase() or DEFAULTS
+		-- (As the defaults were then, off: targetNameDefaultV1, below, turned them on.)
+		local base = ns.RawProfileBase and ns.RawProfileBase(ns.ActiveProfile(), { nameAlwaysYourTarget = false }) or DEFAULTS
 		ns.db.nameAlwaysYourTarget = base.nameAlwaysYourTarget and true or false
 		for _, saved in pairs(ns.db.profiles or {}) do
 			if type(saved) == "table" then saved.nameAlwaysYourTarget = nil end
@@ -8196,6 +8197,52 @@ STEPS[#STEPS + 1] = function()
 	if ns.db.nameColourDefaultV1 then return end
 	if not ns.newInstall then ns.NameColourSeeForOld(ns.db) end
 	ns.db.nameColourDefaultV1 = true
+end
+
+-- Your target's name (Nameplates page, Target: Names) is up always to start
+-- with now (2026-12-15): it was on only in the Cinema and Shoulder Cam
+-- profiles, so a Reset or a new profile had it off. Players from before keep
+-- what they had: false written where a setup left it out and its profile's
+-- old base had it off (Cinema's and Shoulder Cam's had it on, they follow
+-- the default as before). The live settings (by the active profile's base),
+-- saved profiles and reset points (by their base), backups and older shared
+-- codes (stored against the defaults, where a missing one meant off). Once.
+-- Cost: once ever, a base per saved profile and reset point.
+-- (db: the saved settings; Tools/offline/targetnamedefault.lua hands in old ones.)
+local TARGET_NAME_OLD = { nameAlwaysYourTarget = false }
+function ns.TargetNameOffForImport(settings)
+	if type(settings) == "table" and settings.nameAlwaysYourTarget == nil then settings.nameAlwaysYourTarget = false end
+end
+function ns.TargetNameKeep(db)
+	local function Keep(store, name)
+		if type(store) ~= "table" or store.nameAlwaysYourTarget ~= nil then return end
+		local ok, old = pcall(ns.RawProfileBase, name, TARGET_NAME_OLD)
+		if ok and type(old) == "table" then
+			if old.nameAlwaysYourTarget ~= true then store.nameAlwaysYourTarget = false end
+		else
+			store.nameAlwaysYourTarget = false
+		end
+	end
+	Keep(db, db.liveProfile or db.profile)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for name, copy in pairs(type(list) == "table" and list or {}) do
+			Keep(type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy, name)
+		end
+	end
+	local function KeepBackups(list)
+		for _, backup in ipairs(type(list) == "table" and list or {}) do
+			if type(backup) == "table" then ns.TargetNameOffForImport(backup.settings) end
+		end
+	end
+	for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do KeepBackups(list) end
+	for _, entry in pairs(type(db.deletedProfiles) == "table" and db.deletedProfiles or {}) do
+		if type(entry) == "table" then KeepBackups(entry.backups) end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.targetNameDefaultV1 then return end
+	if not ns.newInstall then ns.TargetNameKeep(ns.db) end
+	ns.db.targetNameDefaultV1 = true
 end
 
 -- Respect Blizzard setting (Plates/FollowGame.lua): on for everyone, players

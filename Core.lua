@@ -2477,6 +2477,9 @@ end
 -- (Effects.lua's NameKeptHere). Always, so nothing changes till it's edited.
 DEFAULTS.nameAlwaysAllNames = true
 -- Service NPCs' titles (Repair Vendor, Innkeeper...) up always, in every profile.
+-- Your target's name (Target: Names) up always, in every profile (2026-12-15;
+-- before, only Cinema and Shoulder Cam had it: Migrations.lua targetNameDefaultV1).
+DEFAULTS.nameAlwaysYourTarget = true
 DEFAULTS.nameAlwaysServiceNPCs = true
 -- The players you're grouped with: their names up always, on their plates.
 DEFAULTS.nameAlwaysGroupMembers = true
