@@ -125,6 +125,8 @@ ns.OnLanguage(function() ns.TranslateFields(ns.NAME_GROUPS, "label") end)
 ns.UNIT_NAME_ROWS = { "GroupMembers", "GroupMinions" }
 if ns.RECENT_ALLIES_ON then ns.UNIT_NAME_ROWS[#ns.UNIT_NAME_ROWS + 1] = "RecentAllies" end
 if ns.TRP3_NAMES_ON then ns.UNIT_NAME_ROWS[#ns.UNIT_NAME_ROWS + 1] = "TRP3Players" end
+-- (And its Nameplates row, 2026-12-15: the Friendly tab's, under Recent allies'.)
+if ns.TRP3_NAMES_ON then ns.PLATE_UNIT_ROWS[#ns.PLATE_UNIT_ROWS + 1] = "TRP3Players" end
 
 local CVAR_SETS = {}
 for _, group in ipairs(ns.NAME_GROUPS) do
@@ -166,7 +168,8 @@ do
 		"NeutralMinor" }) do
 		plateTab[row] = TAB .. "Enemy"
 	end
-	for _, row in ipairs({ "MyPet", "Friends", "FriendlyMinions", "GroupMembers", "GroupMinions" }) do
+	for _, row in ipairs({ "MyPet", "Friends", "FriendlyMinions", "GroupMembers", "GroupMinions", "RecentAllies",
+		"TRP3Players" }) do
 		plateTab[row] = TAB .. "Friendly"
 	end
 	-- (Friendly NPCs and Service NPCs: a tab of their own since 2026-12-15.)
@@ -183,9 +186,12 @@ do
 		NeutralNPCs = TAB .. "Names", Critters = TAB .. "Names", FriendlyNPCs = TAB .. "NamesService",
 		ServiceNPCs = TAB .. "NamesService", InteractiveNPCs = TAB .. "NamesService" }
 	for _, key in ipairs({ "Self", "Friends", "FriendlyMinions", "GroupMembers", "GroupMinions", "RecentAllies",
-		"TRP3Players", "Enemies", "EnemyMinions" }) do
+		"TRP3Players" }) do
 		nameTab[key] = TAB .. "NamesPlayers"
 	end
+	-- (Enemy players' names on the Enemy tab with the NPCs', 2026-12-15.)
+	nameTab.Enemies = TAB .. "Names"
+	nameTab.EnemyMinions = TAB .. "Names"
 	-- Whether a Nameplates row's tab (row: a plates row's key) is off.
 	-- (Names on their own, the Nameplates page off (ns.plates.alone): every
 	-- plates row's is, so each plate's bar is the game's. Not Raid marker's:
@@ -1776,6 +1782,15 @@ local function UnitRowActive(row)
 	if row == "NearbyEnemies" or row == "ServiceNPCs" then
 		return true -- (who's near, who's a service NPC: InUnitRow, per plate)
 	end
+	-- (Recent allies and TRP3 players, as on the Names grid: only while an online
+	-- ally is in your zone, kept answers, or Total RP 3 is up. No plates for
+	-- them else: a city crowd's costliest.)
+	if row == "RecentAllies" then
+		return ns.RecentAllyHere() == true
+	end
+	if row == "TRP3Players" then
+		return ns.TRP3PlayersHere() == true
+	end
 	return ns.InGroup()
 end
 
@@ -1822,6 +1837,9 @@ end
 -- How far each unit row holds its plates up, faded like keptLevel. row -> 0 to 1.
 local unitRowLevel = { MyPet = 0, GroupMembers = 0, GroupMinions = 0, QuestMobs = 0, NearbyEnemies = 0,
 	ServiceNPCs = 0 }
+-- (Recent allies' and TRP3 players' plate rows, 2026-12-15: only where the client has them.)
+if ns.RECENT_ALLIES_ON then unitRowLevel.RecentAllies = 0 end
+if ns.TRP3_NAMES_ON then unitRowLevel.TRP3Players = 0 end
 
 local function UnitRowAlpha(unit, kind, plate)
 	local alpha = 0
@@ -4884,7 +4902,8 @@ function ns.PlatesWhy()
 	if target then Add("on", L["Your target's plate stays up (Your target row)"]) end
 	local rowLabels = { MyPet = "Your pet's plate", GroupMembers = "Group members' plates",
 		GroupMinions = "Group members' minions' plates", QuestMobs = "Quest mobs' plates",
-		NearbyEnemies = "Plates of enemies within ~30 yd", ServiceNPCs = "Service NPCs' plates" }
+		NearbyEnemies = "Plates of enemies within ~30 yd", ServiceNPCs = "Service NPCs' plates",
+		RecentAllies = "Recent allies' plates", TRP3Players = "TRP3 players' plates" }
 	for row, level in pairs(unitRowLevel) do
 		if level > 0.5 and rowLabels[row] then
 			Add("on", L["%s stay up (their own row)"]:format(L[rowLabels[row]]), row == "QuestMobs" and "Quest Vision" or page)
@@ -4944,7 +4963,8 @@ function ns.PlateItemsWhy()
 		EnemyMinor = "Minor hostile NPCs", NeutralNPCs = "Neutral NPCs", NeutralMinor = "Minor neutral NPCs",
 		Friends = "Friendly players", FriendlyMinions = "Friendly minions", FriendlyNPCs = "Friendly NPCs" }
 	local unitRowLabels = { MyPet = "Your pet", GroupMembers = "Group members", GroupMinions = "Group members' minions",
-		NearbyEnemies = "Enemies in ~30 yd", ServiceNPCs = "Service NPCs" }
+		NearbyEnemies = "Enemies in ~30 yd", ServiceNPCs = "Service NPCs", RecentAllies = "Recent allies",
+		TRP3Players = "TRP3 players" }
 	local placeLabels = { Cities = "Cities", Instances = "Dungeons and raids", PvP = "PvP", BGs = "Battlegrounds" }
 	local nameLabels = ns.plates.NAME_ROW_LABELS
 	local fighting, lingering = InCombatLockdown(), FightLingering()
@@ -5004,8 +5024,9 @@ function ns.PlateItemsWhy()
 						Add(body > 0.05 and "off" or "block", L["Its row, %s, has nothing ticked that applies right now"]
 							:format(kindLabel))
 					end
-					for _, row in ipairs({ "MyPet", "GroupMembers", "GroupMinions", "NearbyEnemies", "ServiceNPCs" }) do
-						if unitRowLevel[row] > 0.05 and InUnitRow(row, unit, kind, plate) then
+					for _, row in ipairs({ "MyPet", "GroupMembers", "GroupMinions", "NearbyEnemies", "ServiceNPCs",
+						"RecentAllies", "TRP3Players" }) do
+						if (unitRowLevel[row] or 0) > 0.05 and InUnitRow(row, unit, kind, plate) then
 							Add("on", L["The %s row keeps it up, whatever its kind's row says: %s"]:format(L[unitRowLabels[row]],
 								Ticks(row, fighting)))
 						end
@@ -5322,7 +5343,7 @@ local PLATE_ROW_PARENT = { EnemyMinions = "Enemies", EnemyMinor = "EnemyNPCs", N
 	FriendlyMinions = "Friends" }
 -- The unit rows go by their units' kinds (your target's could be any: none).
 local UNIT_ROW_KIND = { MyPet = "FriendlyMinions", GroupMembers = "Friends", GroupMinions = "FriendlyMinions",
-	NearbyEnemies = "EnemyNPCs", ServiceNPCs = "FriendlyNPCs" } -- (enemy players' too: EnablePlateRow)
+	NearbyEnemies = "EnemyNPCs", ServiceNPCs = "FriendlyNPCs", RecentAllies = "Friends", TRP3Players = "Friends" } -- (enemy players' too: EnablePlateRow)
 local pendingPlateRows = {}
 
 -- The Game Settings page: the HUD row that sets your own value of a name or

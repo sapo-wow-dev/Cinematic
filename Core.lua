@@ -1857,7 +1857,13 @@ ns.PLATE_TARGET_ROWS = { "MyEnemyPlayerTarget", "MyEnemyNPCTarget", "MyNeutralPl
 -- Off to start (2026-12-11).
 ns.PLATE_UNIT_ROWS = { "MyPet", "GroupMembers", "GroupMinions", "YourTarget", "YourMouseover", "NearbyEnemies",
 	"ServiceNPCs" }
-for _, row in ipairs(ns.PLATE_UNIT_ROWS) do
+-- Recent allies' and TRP3 players' plate rows (2026-12-15, mirroring the Names grid's):
+-- off to start. Listed where the client has them (Recent Allies: WoW Forever;
+-- TRP3 players: ns.TRP3_NAMES_ON, added in Effects.lua with the Names row).
+if ns.RECENT_ALLIES_ON then ns.PLATE_UNIT_ROWS[#ns.PLATE_UNIT_ROWS + 1] = "RecentAllies" end
+local defaultRows = { "TRP3Players" } -- (its default made here, its row listed in Effects.lua)
+for _, row in ipairs(ns.PLATE_UNIT_ROWS) do defaultRows[#defaultRows + 1] = row end
+for _, row in ipairs(defaultRows) do
 	for _, prefix in ipairs({ "plateAlways", "plateCombat", "plateCombatPvP", "plateCinematic", "plateGroup" }) do
 		DEFAULTS[prefix .. row] = false
 	end

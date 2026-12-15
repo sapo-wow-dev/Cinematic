@@ -13612,6 +13612,14 @@ function PageMakers.CreatePlatesPanel()
 			{ "GroupMembers", L["Group members"], nil, true },
 			{ "GroupMinions", L["Minions"], true, true },
 		}
+		-- (Recent allies and TRP3 players after them, as on the Names grid's Friendly tab,
+		-- 2026-12-15: friendly players, whole plates; where the client has them.)
+		if ns.RECENT_ALLIES_ON then
+			FRIENDLY_KINDS[#FRIENDLY_KINDS + 1] = { "RecentAllies", L["Recent allies"], true, true }
+		end
+		if ns.TRP3_NAMES_ON then
+			FRIENDLY_KINDS[#FRIENDLY_KINDS + 1] = { "TRP3Players", L["TRP3 players"], true, true }
+		end
 		-- (The Friendly NPCs tab, its own since 2026-12-15, with its own Respect Blizzard setting.)
 		local NPC_KINDS = {
 			{ "FriendlyNPCs", L["Friendly NPCs"] },
@@ -13637,6 +13645,8 @@ function PageMakers.CreatePlatesPanel()
 			MyPet = L[" Your pet's nameplate, whatever the Minions rows say, grouped or not."],
 			GroupMembers = L[" Your party or raid members' nameplates, whatever Friendly players says."],
 			GroupMinions = L[" Your party or raid members' pets, whatever the Minions rows say."],
+			RecentAllies = L[" The players on your Recent allies list, whatever Friendly players says."],
+			TRP3Players = L[" Players with a Total RP 3 profile, whatever Friendly players says."],
 			ServiceNPCs = L[" Vendors, trainers and other NPCs of the Kinds ticked under this row, whatever Friendly NPCs says."],
 			NearbyEnemies = L[" Hostile NPCs and enemy players within about 30 yards (your spell nearest 30 yards), whatever their rows say."],
 		}
@@ -13644,7 +13654,7 @@ function PageMakers.CreatePlatesPanel()
 		-- Raids decides (below the Nameplates grid), so they have no Instances box.
 		local INSTANCE_LOCKED = {
 			Friends = true, FriendlyMinions = true, FriendlyNPCs = true, MyPet = true, GroupMembers = true,
-			GroupMinions = true, ServiceNPCs = true,
+			GroupMinions = true, ServiceNPCs = true, RecentAllies = true, TRP3Players = true,
 		}
 		-- Service NPCs' Kinds: a box per kind of title (ns.SERVICE_KINDS),
 		-- Trainers' Your class only under it, and Use Questie DB, by a label
@@ -14111,7 +14121,10 @@ function PageMakers.CreatePlatesPanel()
 		-- Names: four sections, the Names icon's sub-tabs (2026-11-16): players,
 		-- Enemy NPCs, Friendly NPCs (with Service NPCs, its row and its settings
 		-- together) and extras.
-		local playersSection = Section(L["Player names"], "NamesPlayers", L["Players"])
+		-- (Names' tabs mirror the Nameplates page's, 2026-12-15: Target, Enemy, Friendly,
+		-- Friendly NPCs, then Extras. Section ids kept: NamesPlayers is the Friendly
+		-- tab, Names the Enemy one.)
+		local playersSection = Section(L["Friendly names"], "NamesPlayers", L["Friendly"])
 		local namesHeader = playersSection.title
 		-- (A warning beside it: on faded plates the names are ours. See PlateParts.)
 		local namesNote = CreateFrame("Button", nil, playersSection.frame)
@@ -14186,15 +14199,27 @@ function PageMakers.CreatePlatesPanel()
 		-- Each group's rows in its section (which: players, npcs, service, extras).
 		local GROUP_SECTION = { Self = "players", Friends = "players", FriendlyMinions = "players",
 			GroupMembers = "players", GroupMinions = "players", RecentAllies = "players", TRP3Players = "players",
-			Enemies = "players",
-			EnemyMinions = "players",
+			-- (Enemy players and their minions on the Enemy tab with the NPCs, 2026-12-15.)
+			Enemies = "npcs",
+			EnemyMinions = "npcs",
 			HostileNPCs = "npcs", NeutralNPCs = "npcs", Critters = "npcs",
 			-- (Friendly NPCs with Service NPCs on the Friendly NPCs tab, 2026-11-16.)
 			FriendlyNPCs = "service", ServiceNPCs = "service", Guild = "extras" }
 		local targetGroup, mouseGroup
+		-- (The Enemy tab's rows in the Nameplates Enemy tab's order, not the groups'.)
+		local ENEMY_NAME_ORDER = { "Enemies", "EnemyMinions", "HostileNPCs", "NeutralNPCs", "Critters" }
 		local function AddRows(top, which)
 			local count = 0
-			for _, group in ipairs(ns.NAME_GROUPS) do
+			local groups = ns.NAME_GROUPS
+			if which == "npcs" then
+				groups = {}
+				for _, key in ipairs(ENEMY_NAME_ORDER) do
+					for _, group in ipairs(ns.NAME_GROUPS) do
+						if group.key == key then groups[#groups + 1] = group end
+					end
+				end
+			end
+			for _, group in ipairs(groups) do
 				if group.rows then
 					targetGroup = group
 				elseif group.mouse then
@@ -14212,8 +14237,9 @@ function PageMakers.CreatePlatesPanel()
 		AddRows(playersTop, "players")
 		EndSection(playersSection, lastLabel)
 
-		-- (Enemy NPCs since 2026-11-16: hostile, neutral and critters; ids kept.)
-		local npcSection = Section(L["Enemy NPCs"], "Names", L["Enemy NPCs"])
+		-- (Enemy NPCs since 2026-11-16: hostile, neutral and critters; the Enemy tab
+		-- since 2026-12-15, with the enemy players; ids kept.)
+		local npcSection = Section(L["Enemy names"], "Names", L["Enemy"])
 		BeginSection(npcSection)
 		npcTop = TableTop(npcSection.frame, NAME_LAYOUT)
 		AddRows(npcTop, "npcs")
@@ -14311,6 +14337,19 @@ function PageMakers.CreatePlatesPanel()
 		for i, each in ipairs(sections) do
 			if each == playersSection then
 				table.insert(sections, i, table.remove(sections))
+				break
+			end
+		end
+		-- (The Enemy tab before Friendly's, as on the Nameplates page.)
+		for i, each in ipairs(sections) do
+			if each == npcSection then
+				table.remove(sections, i)
+				break
+			end
+		end
+		for i, each in ipairs(sections) do
+			if each == playersSection then
+				table.insert(sections, i, npcSection)
 				break
 			end
 		end

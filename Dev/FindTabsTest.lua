@@ -188,7 +188,7 @@ ns.TestKit.Define({
 	key = "findTabsTest",
 	title = "/cine find lands on its tab",
 	about = "/cine find on ids in Nameplates, Names and Card Vision tabs: each control on screen, nothing to do",
-	settings = { "cardDepartureLineEdges", "prdStyle", "prdBorder" },
+	settings = { "cardDepartureLineEdges", "prdStyle", "prdBorder", "plateAlwaysRecentAllies" },
 	gamepad = false, -- (the gamepad UI's Settings opens its own way)
 	finish = function()
 		tracing = nil
@@ -204,6 +204,45 @@ ns.TestKit.Define({
 			{ "row:plate:FriendlyNPCs", "Nameplates, Friendly (from Names)" },
 			{ "row:name:ServiceNPCs", "Names, Friendly NPCs (from Nameplates)" },
 		}) },
+		-- (2026-12-15: Names' tabs mirror Nameplates': Target, Enemy, Friendly, Friendly NPCs,
+		-- Extras, enemy players' names on the Enemy tab; Recent allies' and TRP3 players'
+		-- rows on the Nameplates Friendly tab. Each id's control on screen is the proof its
+		-- tab exists and holds the row; the rows' ticked state then asks the game what an
+		-- ally's plate would do (no ally near: nothing shows, nothing to see.))
+		{ key = "mirror", title = "Names and Nameplates tabs mirrored, Recent allies' plate row", run = function(r)
+			Cases({
+				{ "row:name:Enemies", "Names, Enemy tab (enemy players)" },
+				{ "row:name:EnemyMinions", "Names, Enemy tab (their minions)" },
+				{ "row:name:HostileNPCs", "Names, Enemy tab (hostile NPCs)" },
+				{ "row:name:Critters", "Names, Enemy tab (critters)" },
+				{ "row:name:Friends", "Names, Friendly tab (friendly players)" },
+				{ "row:name:GroupMembers", "Names, Friendly tab (group members)" },
+				{ "row:plate:Enemies", "Nameplates, Enemy tab (enemy players)" },
+				{ "row:name:Guild", "Names, Extras tab" },
+			})(r)
+			if ns.RECENT_ALLIES_ON then
+				Cases({
+					{ "row:name:RecentAllies", "Names, Friendly tab (Recent allies)" },
+					{ "row:plate:RecentAllies", "Nameplates, Friendly tab (Recent allies, the new row)" },
+				})(r)
+				-- Ticked: what the plate side says with it up (a real ally near is
+				-- the one thing this can't give: it needs an ally in the zone).
+				r:Set("plateAlwaysRecentAllies", true)
+				ns.RefreshAllPlates()
+				r:Sleep(1)
+				r:Log(("  Recent allies: row ticked %s, ally in your zone %s, allies listed %s"):format(
+					tostring(ns.db.plateAlwaysRecentAllies), tostring(ns.RecentAllyHere and ns.RecentAllyHere()),
+					tostring(ns.RecentAlliesCount and ns.RecentAlliesCount())))
+				local okWhy, status, reasons = pcall(ns.PlatesWhy)
+				r:Verdict(okWhy, "/cine why's Nameplates line runs with the row ticked: " .. tostring(okWhy and status or status))
+				for _, reason in ipairs(okWhy and reasons or {}) do r:Log("    why: " .. tostring(reason.text)) end
+			else
+				r:Skip("this client has no Recent Allies list")
+			end
+			if ns.TRP3_NAMES_ON then
+				Cases({ { "row:plate:TRP3Players", "Nameplates, Friendly tab (TRP3 players)" } })(r)
+			end
+		end },
 		{ key = "cards", title = "Card Vision events", run = Cases({
 			{ "storyZoneGap", "Card Vision, Settings, New zone" },
 			{ "cardDepartureLineEdges", "Card Vision, Settings, Flight departure (from New zone)" },

@@ -28,6 +28,9 @@ end
 for _, group in ipairs(ns.NAME_GROUPS) do
 	for _, row in ipairs(group.keys) do names[row] = true end
 end
+for _, row in ipairs({ "TRP3Players", "RecentAllies" }) do -- (only with the addon, only on one client: as Names' below)
+	plates[row] = follow.PLATES[row] and true or nil
+end
 Compare("Nameplates", plates, follow.PLATES)
 names.AllNames = true -- (the All names row, over the tabs)
 for _, row in ipairs({ "TRP3Players", "RecentAllies" }) do -- (only with the addon, only on one client)

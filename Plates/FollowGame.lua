@@ -65,6 +65,9 @@ follow.PLATES = {
 	MyPet = { kinds = { "FriendlyMinions" } },
 	GroupMembers = { kinds = { "Friends" } },
 	GroupMinions = { kinds = { "FriendlyMinions" } },
+	-- (The Recent allies and TRP3 players rows: friendly players, as Group members.)
+	RecentAllies = { kinds = { "Friends" } },
+	TRP3Players = { kinds = { "Friends" } },
 	NearbyEnemies = { kinds = { "EnemyNPCs", "Enemies" } },
 	ServiceNPCs = { kinds = { "FriendlyNPCs", "NeutralNPCs" } },
 	-- (Your target by its own kind, a minion or minor one by its kind's
