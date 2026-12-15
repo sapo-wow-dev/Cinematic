@@ -11261,3 +11261,24 @@ L["You get Camp Benefits"] = "Você recebe Benefícios do Acampamento"
 L["Camp Benefits arrives while you rest by a Welcoming Campfire: stand up when you're ready (CineMode or not)."] = "Benefícios do Acampamento chega enquanto você descansa perto de uma Fogueira Acolhedora: levante-se quando quiser (no CineMode ou não)."
 L["A WARM FIRE"] = "UM FOGO ACOLHEDOR"
 L["STALKED"] = "ESPREITADO"
+
+-- Options.lua
+L["Friendly players by class while the game's Use Class Color for Names is on."] = "Jogadores amigos por classe enquanto Usar cor de classe nos nomes do jogo estiver ativado."
+L["Min size"] = "Tamanho mínimo"
+L["No name is drawn smaller than this many pixels."] = "Nenhum nome é desenhado menor que esta quantidade de pixels."
+
+-- Plates/PlateParts.lua
+L["Far names: more than 28 yards from you, %.2f of near"] = "Nomes distantes: a mais de 28 m de você, %.2f dos próximos"
+L["Held at %.1f: the smallest a name goes"] = "Mantido em %.1f: o menor tamanho de um nome"
+L["Held at %d pixels: your Min size"] = "Mantido em %d pixels: seu Tamanho mínimo"
+L["Its plate is drawn at %.2f of your UI's scale (the game shrinks it): the name shows at %.2f of normal"] = "Sua placa é desenhada a %.2f da escala da sua interface (o jogo a reduz): o nome aparece a %.2f do normal"
+L["Its row's Size and Look size make it %.2f times"] = "O Tamanho e o tamanho do Visual da sua linha o deixam %.2f vezes"
+L["Its size is %.2f of normal (%s pixels high)"] = "Seu tamanho é %.2f do normal (%s pixels de altura)"
+L["Name over a head"] = "Nome sobre a cabeça"
+L["Size by Fixed: one size at any zoom, as at zoom %d"] = "Tamanho por Fixo: um só tamanho em qualquer zoom, como no zoom %d"
+L["Size by Zoom: the camera is %.1f yards from you"] = "Tamanho por Zoom: a câmera está a %.1f m de você"
+L["The game's own nameplates set its size (not WoW Forever)"] = "As placas de nome do próprio jogo definem o tamanho (não o WoW Forever)"
+L["Your UI scale is %.2f: names are %.2f times the size at 0.64"] = "A escala da sua interface é %.2f: os nomes ficam %.2f vezes o tamanho em 0.64"
+
+-- Style/Studio/Frames/Names.lua
+-- (Friendly players by class..., Min size and No name is drawn... above are shared with Options.lua)

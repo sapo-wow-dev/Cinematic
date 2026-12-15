@@ -7720,6 +7720,19 @@ L["Unit's middle"] = "Середина юнита"
 L["When on, the nameplates' parts sit where this page puts them. When off, where the game puts them."] = "Когда включено, части индикаторов стоят там, где задано на этой странице. Когда выключено — где их ставит игра."
 L["Where each part of the nameplates sits. Click a part on the plate or in the list, drag it or nudge it with the arrow keys, and keep the plate balanced on its unit."] = "Где стоит каждая часть индикаторов. Нажмите на часть на индикаторе или в списке, перетащите ее или двигайте стрелками и держите индикатор ровно над юнитом."
 
+-- Plates/PlateParts.lua
+L["Name over a head"] = "Имя над головой"
+L["Its size is %.2f of normal (%s pixels high)"] = "Его размер: %.2f от обычного (высота %s пикс.)"
+L["Its plate is drawn at %.2f of your UI's scale (the game shrinks it): the name shows at %.2f of normal"] = "Его индикатор рисуется в %.2f от масштаба вашего интерфейса (игра его уменьшает): имя показывается в %.2f от обычного"
+L["The game's own nameplates set its size (not WoW Forever)"] = "Размер задают собственные индикаторы игры (не WoW Forever)"
+L["Size by Fixed: one size at any zoom, as at zoom %d"] = "Размер «Фиксированный»: один размер при любом зуме, как при зуме %d"
+L["Size by Zoom: the camera is %.1f yards from you"] = "Размер «По зуму»: камера в %.1f м от вас"
+L["Your UI scale is %.2f: names are %.2f times the size at 0.64"] = "Масштаб вашего интерфейса %.2f: имена в %.2f раза от размера при 0.64"
+L["Far names: more than 28 yards from you, %.2f of near"] = "Дальние имена: дальше 28 м от вас, %.2f от ближних"
+L["Its row's Size and Look size make it %.2f times"] = "Размер в его строке и размер вида дают %.2f раза"
+L["Held at %d pixels: your Min size"] = "Удерживается на %d пикс.: ваш «Мин. размер»"
+L["Held at %.1f: the smallest a name goes"] = "Удерживается на %.1f: меньше имя не бывает"
+
 -- Plates/PlateQuickPage.lua
 L["A whole look for the Quick settings: the game's, or Cinematic's."] = "Целый вид для быстрых настроек: игры или Cinematic."
 L["A whole look in one pick. Change any setting and it says edited."] = "Целый вид одним выбором. Измените любую настройку — и он станет «изменено»."
@@ -8649,7 +8662,10 @@ L["Which color this row gives its plates."] = "Какой цвет эта стр
 L["Which side of that part it sits on."] = "С какой стороны той части стоит."
 L["Your game's nameplate settings hide %s, so it won't show on your plates."] = "Ваши настройки индикаторов в игре скрывают %s, поэтому этого не будет на индикаторах."
 
--- Style/Studio/Frames/Names.lua
+-- Style/Studio/Frames/Names.lua (and Options.lua)
+L["Friendly players by class while the game's Use Class Color for Names is on."] = "Дружественные игроки по классу, пока включена игровая настройка «Цвет имен по классу»."
+L["Min size"] = "Мин. размер"
+L["No name is drawn smaller than this many pixels."] = "Ни одно имя не рисуется меньше этого числа пикселей."
 L["A drop shadow behind the letters, with a thick outline."] = "Тень за буквами, с толстым контуром."
 L["A flat bubble in a color of your own."] = "Плоское облачко в своем цвете."
 L["A whole look for every name in one pick."] = "Весь вид для каждого имени одним выбором."

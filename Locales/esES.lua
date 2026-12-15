@@ -11449,3 +11449,21 @@ L["You get Camp Benefits"] = "Recibes Ventajas del campamento"
 L["Camp Benefits arrives while you rest by a Welcoming Campfire: stand up when you're ready (CineMode or not)."] = "Ventajas del campamento llega mientras descansas junto a una Hoguera acogedora: levántate cuando quieras (con o sin CineMode)."
 L["A WARM FIRE"] = "UN FUEGO CÁLIDO"
 L["STALKED"] = "ACECHADO"
+
+-- Plates/PlateParts.lua
+L["Name over a head"] = "Nombre sobre una cabeza"
+L["Its size is %.2f of normal (%s pixels high)"] = "Su tamaño es %.2f del normal (%s píxeles de alto)"
+L["Its plate is drawn at %.2f of your UI's scale (the game shrinks it): the name shows at %.2f of normal"] = "Su placa se dibuja a %.2f de la escala de tu interfaz (el juego la reduce): el nombre se ve a %.2f del normal"
+L["Held at %d pixels: your Min size"] = "Se mantiene en %d píxeles: tu Tamaño mínimo"
+L["The game's own nameplates set its size (not WoW Forever)"] = "Las placas de nombre propias del juego fijan su tamaño (no en WoW Forever)"
+L["Size by Fixed: one size at any zoom, as at zoom %d"] = "Tamaño según Fijo: un solo tamaño con cualquier zoom, como con zoom %d"
+L["Size by Zoom: the camera is %.1f yards from you"] = "Tamaño según Zoom: la cámara está a %.1f m de ti"
+L["Your UI scale is %.2f: names are %.2f times the size at 0.64"] = "La escala de tu interfaz es %.2f: los nombres miden %.2f veces lo que miden con 0.64"
+L["Far names: more than 28 yards from you, %.2f of near"] = "Nombres lejanos: a más de 28 m de ti, %.2f de los cercanos"
+L["Its row's Size and Look size make it %.2f times"] = "El Tamaño y el tamaño del Aspecto de su fila lo dejan en %.2f veces"
+L["Held at %.1f: the smallest a name goes"] = "Se mantiene en %.1f: lo más pequeño que llega a ser un nombre"
+
+-- Options.lua
+L["Min size"] = "Tamaño mínimo"
+L["No name is drawn smaller than this many pixels."] = "Ningún nombre se dibuja más pequeño que este número de píxeles."
+L["Friendly players by class while the game's Use Class Color for Names is on."] = "Jugadores amistosos por clase mientras la opción del juego Usar color de clase para los nombres esté activada."

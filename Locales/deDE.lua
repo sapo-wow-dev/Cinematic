@@ -11263,3 +11263,21 @@ L["You get Camp Benefits"] = "Du erhältst Lagervorteile"
 L["Camp Benefits arrives while you rest by a Welcoming Campfire: stand up when you're ready (CineMode or not)."] = "Lagervorteile kommen, während du an einem einladenden Lagerfeuer rastest: Steh auf, wenn du bereit bist (mit CineMode oder ohne)."
 L["A WARM FIRE"] = "EIN WARMES FEUER"
 L["STALKED"] = "BELAUERT"
+
+-- Plates/PlateParts.lua
+L["Name over a head"] = "Name über einem Kopf"
+L["Its size is %.2f of normal (%s pixels high)"] = "Seine Größe ist %.2f der normalen (%s Pixel hoch)"
+L["Its plate is drawn at %.2f of your UI's scale (the game shrinks it): the name shows at %.2f of normal"] = "Seine Plakette wird mit %.2f der Skalierung deiner Oberfläche gezeichnet (das Spiel verkleinert sie): der Name erscheint mit %.2f der normalen Größe"
+L["Held at %d pixels: your Min size"] = "Bei %d Pixeln gehalten: deine Mindestgröße"
+L["The game's own nameplates set its size (not WoW Forever)"] = "Die eigenen Namensplaketten des Spiels bestimmen seine Größe (nicht WoW Forever)"
+L["Size by Fixed: one size at any zoom, as at zoom %d"] = "Größe nach Fest: eine Größe bei jedem Zoom, wie bei Zoom %d"
+L["Size by Zoom: the camera is %.1f yards from you"] = "Größe nach Zoom: die Kamera ist %.1f m von dir entfernt"
+L["Your UI scale is %.2f: names are %.2f times the size at 0.64"] = "Die Skalierung deiner Oberfläche ist %.2f: Namen sind %.2f-mal so groß wie bei 0.64"
+L["Far names: more than 28 yards from you, %.2f of near"] = "Ferne Namen: mehr als 28 m von dir entfernt, %.2f der nahen"
+L["Its row's Size and Look size make it %.2f times"] = "Größe und Look-Größe seiner Zeile machen es %.2f-mal so groß"
+L["Held at %.1f: the smallest a name goes"] = "Bei %.1f gehalten: so klein wird ein Name höchstens"
+
+-- Options.lua
+L["Min size"] = "Mindestgröße"
+L["No name is drawn smaller than this many pixels."] = "Kein Name wird kleiner als diese Pixelzahl gezeichnet."
+L["Friendly players by class while the game's Use Class Color for Names is on."] = "Freundliche Spieler nach Klasse, solange „Klassenfarbe für Namen verwenden“ des Spiels an ist."

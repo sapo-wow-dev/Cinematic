@@ -11262,3 +11262,24 @@ L["You get Camp Benefits"] = "Ottieni Vantaggi dell'accampamento"
 L["Camp Benefits arrives while you rest by a Welcoming Campfire: stand up when you're ready (CineMode or not)."] = "Vantaggi dell'accampamento arriva mentre riposi presso un Falò accogliente: alzati quando sei pronto (in CineMode o no)."
 L["A WARM FIRE"] = "UN FUOCO CALDO"
 L["STALKED"] = "PEDINATO"
+
+-- Options.lua
+L["Friendly players by class while the game's Use Class Color for Names is on."] = "Giocatori amici per classe finché Usa colore di classe per i nomi del gioco è attivo."
+L["Min size"] = "Dimensione minima"
+L["No name is drawn smaller than this many pixels."] = "Nessun nome è disegnato più piccolo di questi pixel."
+
+-- Plates/PlateParts.lua
+L["Far names: more than 28 yards from you, %.2f of near"] = "Nomi lontani: a più di 28 m da te, %.2f di quelli vicini"
+L["Held at %.1f: the smallest a name goes"] = "Fermato a %.1f: il minimo per un nome"
+L["Held at %d pixels: your Min size"] = "Fermato a %d pixel: la tua Dimensione minima"
+L["Its plate is drawn at %.2f of your UI's scale (the game shrinks it): the name shows at %.2f of normal"] = "La sua barra è disegnata a %.2f della scala della tua interfaccia (il gioco la riduce): il nome appare a %.2f del normale"
+L["Its row's Size and Look size make it %.2f times"] = "La Dimensione e la dimensione dell'aspetto della sua riga la rendono %.2f volte"
+L["Its size is %.2f of normal (%s pixels high)"] = "La sua dimensione è %.2f del normale (alto %s pixel)"
+L["Name over a head"] = "Nome sopra una testa"
+L["Size by Fixed: one size at any zoom, as at zoom %d"] = "Dimensione per Fissa: una sola dimensione a qualsiasi zoom, come allo zoom %d"
+L["Size by Zoom: the camera is %.1f yards from you"] = "Dimensione per Zoom: la telecamera è a %.1f m da te"
+L["The game's own nameplates set its size (not WoW Forever)"] = "Le barre del nome del gioco ne stabiliscono la dimensione (non WoW Forever)"
+L["Your UI scale is %.2f: names are %.2f times the size at 0.64"] = "La scala della tua interfaccia è %.2f: i nomi sono %.2f volte la dimensione a 0.64"
+
+-- Style/Studio/Frames/Names.lua
+-- (Friendly players by class..., Min size and No name is drawn... above are shared with Options.lua)

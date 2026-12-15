@@ -11261,3 +11261,21 @@ L["You get Camp Benefits"] = "야영지 혜택을 받음"
 L["Camp Benefits arrives while you rest by a Welcoming Campfire: stand up when you're ready (CineMode or not)."] = "환영의 모닥불 옆에서 쉬는 동안 야영지 혜택을 받습니다: 준비되면 일어나세요 (CineMode와 상관없음)."
 L["A WARM FIRE"] = "따뜻한 불"
 L["STALKED"] = "추적당함"
+
+-- Options.lua
+L["Friendly players by class while the game's Use Class Color for Names is on."] = "게임의 '이름에 직업 색상 사용'이 켜져 있는 동안 우호적인 플레이어는 직업별로."
+L["Min size"] = "최소 크기"
+L["No name is drawn smaller than this many pixels."] = "이 픽셀 수보다 작게 그려지는 이름은 없습니다."
+
+-- Plates/PlateParts.lua
+L["Far names: more than 28 yards from you, %.2f of near"] = "먼 이름: 나에게서 28m 넘게 떨어짐, 가까운 이름의 %.2f배"
+L["Held at %.1f: the smallest a name goes"] = "%.1f에서 고정: 이름이 작아질 수 있는 최소값"
+L["Held at %d pixels: your Min size"] = "%d픽셀에서 고정: 설정한 최소 크기"
+L["Its plate is drawn at %.2f of your UI's scale (the game shrinks it): the name shows at %.2f of normal"] = "이름표가 UI 크기의 %.2f배로 그려짐 (게임이 줄임): 이름은 보통의 %.2f배로 표시됨"
+L["Its row's Size and Look size make it %.2f times"] = "해당 줄의 크기와 모양 크기로 %.2f배가 됨"
+L["Its size is %.2f of normal (%s pixels high)"] = "크기는 보통의 %.2f배 (높이 %s픽셀)"
+L["Name over a head"] = "머리 위 이름"
+L["Size by Fixed: one size at any zoom, as at zoom %d"] = "크기 기준 고정: 확대/축소와 상관없이 한 가지 크기, 확대/축소 %d일 때와 같음"
+L["Size by Zoom: the camera is %.1f yards from you"] = "크기 기준 확대/축소: 카메라가 나에게서 %.1fm 떨어져 있음"
+L["The game's own nameplates set its size (not WoW Forever)"] = "게임 기본 이름표가 크기를 정함 (WoW Forever 아님)"
+L["Your UI scale is %.2f: names are %.2f times the size at 0.64"] = "UI 크기는 %.2f: 이름은 0.64일 때 크기의 %.2f배"

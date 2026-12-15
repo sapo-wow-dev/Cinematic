@@ -11263,3 +11263,21 @@ L["You get Camp Benefits"] = "Vous obtenez Bienfaits du camp"
 L["Camp Benefits arrives while you rest by a Welcoming Campfire: stand up when you're ready (CineMode or not)."] = "Bienfaits du camp arrive pendant que vous vous reposez près d'un Feu de camp accueillant : levez-vous quand vous voulez (en CineMode ou non)."
 L["A WARM FIRE"] = "UN BON FEU"
 L["STALKED"] = "TRAQUÉ"
+
+-- Plates/PlateParts.lua
+L["Name over a head"] = "Nom au-dessus d'une tête"
+L["Its size is %.2f of normal (%s pixels high)"] = "Sa taille est de %.2f de la normale (%s pixels de haut)"
+L["Its plate is drawn at %.2f of your UI's scale (the game shrinks it): the name shows at %.2f of normal"] = "Sa barre est dessinée à %.2f de l'échelle de votre interface (le jeu la réduit) : le nom s'affiche à %.2f de la normale"
+L["Held at %d pixels: your Min size"] = "Maintenu à %d pixels : votre Taille min."
+L["The game's own nameplates set its size (not WoW Forever)"] = "Les barres de nom propres au jeu fixent sa taille (pas sur WoW Forever)"
+L["Size by Fixed: one size at any zoom, as at zoom %d"] = "Taille selon Fixe : une seule taille à tout zoom, comme au zoom %d"
+L["Size by Zoom: the camera is %.1f yards from you"] = "Taille selon Zoom : la caméra est à %.1f m de vous"
+L["Your UI scale is %.2f: names are %.2f times the size at 0.64"] = "L'échelle de votre interface est de %.2f : les noms font %.2f fois la taille qu'ils ont à 0.64"
+L["Far names: more than 28 yards from you, %.2f of near"] = "Noms lointains : à plus de 28 m de vous, %.2f des proches"
+L["Its row's Size and Look size make it %.2f times"] = "La Taille et la taille de l'Aspect de sa ligne la font %.2f fois"
+L["Held at %.1f: the smallest a name goes"] = "Maintenu à %.1f : la plus petite taille d'un nom"
+
+-- Options.lua
+L["Min size"] = "Taille min."
+L["No name is drawn smaller than this many pixels."] = "Aucun nom n'est dessiné plus petit que ce nombre de pixels."
+L["Friendly players by class while the game's Use Class Color for Names is on."] = "Joueurs amicaux par classe tant que l'option du jeu Utiliser la couleur de classe pour les noms est activée."

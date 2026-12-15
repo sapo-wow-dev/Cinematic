@@ -7719,6 +7719,19 @@ L["Unit's middle"] = "單位的中間"
 L["When on, the nameplates' parts sit where this page puts them. When off, where the game puts them."] = "開啟時，名條的各部件位於此頁面設定的位置。關閉時，位於遊戲設定的位置。"
 L["Where each part of the nameplates sits. Click a part on the plate or in the list, drag it or nudge it with the arrow keys, and keep the plate balanced on its unit."] = "名條各部件的位置。點擊名條上或清單中的部件，拖曳它或用方向鍵微調，並讓名條在其單位上保持平衡。"
 
+-- Plates/PlateParts.lua
+L["Name over a head"] = "頭上的名字"
+L["Its size is %.2f of normal (%s pixels high)"] = "其大小為正常的 %.2f（高 %s 像素）"
+L["Its plate is drawn at %.2f of your UI's scale (the game shrinks it): the name shows at %.2f of normal"] = "其名條按你介面縮放的 %.2f 繪製（遊戲將其縮小）：名字顯示為正常的 %.2f"
+L["The game's own nameplates set its size (not WoW Forever)"] = "由遊戲自己的名條決定大小（非 WoW Forever）"
+L["Size by Fixed: one size at any zoom, as at zoom %d"] = "依「固定」設定大小：任何縮放下大小都一樣，同縮放 %d 時"
+L["Size by Zoom: the camera is %.1f yards from you"] = "依「縮放」設定大小：鏡頭距你 %.1f 碼"
+L["Your UI scale is %.2f: names are %.2f times the size at 0.64"] = "你的介面縮放為 %.2f：名字是 0.64 時大小的 %.2f 倍"
+L["Far names: more than 28 yards from you, %.2f of near"] = "遠處名字：距你超過 28 碼，為近處的 %.2f"
+L["Its row's Size and Look size make it %.2f times"] = "其所在列的「大小」和外觀大小使其為 %.2f 倍"
+L["Held at %d pixels: your Min size"] = "保持在 %d 像素：你的「最小大小」"
+L["Held at %.1f: the smallest a name goes"] = "保持在 %.1f：名字最小就到這裡"
+
 -- Plates/PlateQuickPage.lua
 L["A whole look for the Quick settings: the game's, or Cinematic's."] = "快速設定的整體外觀：遊戲的，或 Cinematic 的。"
 L["A whole look in one pick. Change any setting and it says edited."] = "一次選擇整體外觀。變更任何設定後會顯示已編輯。"
@@ -8648,7 +8661,10 @@ L["Which color this row gives its plates."] = "此列給其名條的顏色。"
 L["Which side of that part it sits on."] = "它位於那個部分的哪一側。"
 L["Your game's nameplate settings hide %s, so it won't show on your plates."] = "你的遊戲名條設定隱藏了%s，所以它不會出現在你的名條上。"
 
--- Style/Studio/Frames/Names.lua
+-- Style/Studio/Frames/Names.lua (and Options.lua)
+L["Friendly players by class while the game's Use Class Color for Names is on."] = "遊戲的「名字使用職業顏色」開啟時，友方玩家依職業上色。"
+L["Min size"] = "最小大小"
+L["No name is drawn smaller than this many pixels."] = "任何名字都不會小於這個像素數。"
 L["A drop shadow behind the letters, with a thick outline."] = "文字後方的陰影，搭配粗描邊。"
 L["A flat bubble in a color of your own."] = "你自己顏色的平面泡泡。"
 L["A whole look for every name in one pick."] = "一次選定所有名字的整體外觀。"
