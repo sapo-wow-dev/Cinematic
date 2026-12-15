@@ -584,7 +584,7 @@ local function TintUnit(unit, row)
 	local okGuid, guid = pcall(UnitGUID, unit)
 	if okGuid and Known(guid) and type(guid) == "string" and guid:find("^Player%-") then
 		local mode = NameStyle(row, "Colour")
-		if mode == "class" then return false end
+		if mode == "class" or mode == "game" then return false end
 		if Ask(UnitCanAttack, "player", unit) then
 			return NameStyle(row, "Enemies") ~= "class"
 		end
@@ -601,6 +601,45 @@ local function TintUnit(unit, row)
 		if friends ~= "class" and friends then return friends end
 	end
 	return true
+end
+
+-- Color by "The game's" (Colour = "game"): a friendly player's name takes its
+-- class color while the game's own Use Class Color for Names is on, and the
+-- game's own name color while it's off; every other name as "The plate's".
+-- The setting read once, kept, and read again when its CVAR_UPDATE says it
+-- changed (then the plates' names drawn again). Not a local: the main chunk
+-- is at Lua's 200.
+do
+	local CVAR = "nameplateUseClassColorForFriendlyPlayerUnitNames"
+	local on -- nil: not read yet
+	function ns.GameClassNames()
+		if on == nil then
+			local ok, value = pcall(GetCVar, CVAR)
+			on = ok and value == "1" or false
+		end
+		return on
+	end
+	-- Whether this unit's name goes by its class under "The game's": every
+	-- unit but a friendly player, which follows the game's setting.
+	function ns.GameNamesClass(unit)
+		if Ask(UnitIsPlayer, unit) and Ask(UnitCanAttack, "player", unit) == false then
+			return ns.GameClassNames()
+		end
+		return true
+	end
+	local watch = ns.TimedFrame("Plates/PlateParts.lua")
+	watch:RegisterEvent("CVAR_UPDATE")
+	watch:SetScript("OnEvent", function(_, _, name, value)
+		if name ~= CVAR then return end
+		local now = value == "1"
+		if now == on then return end
+		on = now
+		if not (C_NamePlate and C_NamePlate.GetNamePlates) then return end
+		for _, plate in ipairs(C_NamePlate.GetNamePlates()) do
+			ns.DirtyPlateName(plate)
+			ns.ApplyPlateNow(plate)
+		end
+	end)
 end
 
 -- Friendly players' colours of our own. Blue as the game's names over their
@@ -1223,6 +1262,10 @@ local function DrawName(text, name, unit)
 	-- the game's name is faded out under ours, so its alpha is 0, tested.)
 	local alpha = text:GetAlpha()
 	local mode = NameStyle(row, "Colour")
+	-- ("The game's": as The plate's, but a friendly player by class only while
+	-- the game's own setting is on.)
+	local follow = mode == "game"
+	if follow then mode = false end
 	local tint = mode and TintUnit(unit, row)
 	if mode == "one" then
 		-- (One color for every name of the row.)
@@ -1234,6 +1277,7 @@ local function DrawName(text, name, unit)
 		-- it can turn white.)
 		local okClass, _, class = pcall(UnitClass, unit)
 		local colour = okClass and Known(class) and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+		if follow and not ns.GameNamesClass(unit) then colour = nil end
 		if colour then
 			text:SetTextColor(colour.r, colour.g, colour.b)
 		else

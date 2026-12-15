@@ -14594,6 +14594,12 @@ function PageMakers.CreateNameStylePanel()
 			r, g, b = ns.NameLookColor(row, "Colour", over)
 		elseif mode == "class" and classColor then
 			r, g, b = classColor.r, classColor.g, classColor.b
+		elseif mode == "game" then
+			-- (The plate's, but a friendly player by class only while the game's own setting is on.)
+			local friend = info.kind == "player" and info.reaction >= 5
+			if classColor and not (friend and not (ns.GameClassNames and ns.GameClassNames())) then
+				r, g, b = classColor.r, classColor.g, classColor.b
+			end
 		elseif mode and info.kind == "player" and info.reaction >= 5 then
 			local friends = S("Friends")
 			if friends == "class" and classColor then
@@ -14821,7 +14827,7 @@ function PageMakers.CreateNameStylePanel()
 			return value and L["Shadow"] or L["None"]
 		elseif setting == "Colour" then
 			return ({ [true] = L["How they see you"], [false] = L["The plate's"], class = L["Class colors"],
-				one = L["One color"] })[value] or tostring(value)
+				one = L["One color"], game = L["The game's"] })[value] or tostring(value)
 		end
 		local WORDS = { blue = L["Blue"], class = L["Class colors"], white = L["White"], react = L["Hostile's color"],
 			game = L["The game's"], custom = L["Custom"], black = L["Black"], none = L["None"], soft = L["Soft glow"],
@@ -15071,6 +15077,11 @@ function PageMakers.CreateNameStylePanel()
 				-- 2026-11-16: Default, Your target. A row of one kind of unit has its
 				-- color below.)
 				local choices = {}
+				-- (The game's first, 2026-12-15: only where friendly players' names are.)
+				if not parts or parts.Friends then
+					choices[#choices + 1] = { "game", L["The game's"],
+						L["Friendly players by class while the game's Use Class Color for Names is on."] }
+				end
 				if not parts then
 					choices[#choices + 1] = { true, L["How they see you"], L["Red for hostile, yellow for neutral and green for friendly units."] }
 				end
@@ -15092,7 +15103,7 @@ function PageMakers.CreateNameStylePanel()
 				if row == "all" then return end
 				local reacting = look.Fold(function()
 					local mode = ns.NameLookValue(row, "Colour")
-					return mode ~= "one" and mode ~= false
+					return mode ~= "one" and mode ~= false and mode ~= "game"
 				end)
 				if not parts or parts.Friends then
 					local friendChoices = {

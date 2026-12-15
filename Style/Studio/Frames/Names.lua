@@ -211,11 +211,13 @@ local function ColorClass(row)
 	if row == "all" then return "all" end
 	if not Parts(row) then return "mixed" end
 	if NpcRow(row) then return "npc" end
-	return "players"
+	-- (The game's only where friendly players' names are, 2026-12-15.)
+	return Parts(row).Friends and "friends" or "players"
 end
 local SEE_YOU = { true, L["How they see you"], L["Red for hostile, yellow for neutral and green for friendly units."] }
 local CLASS = { "class", L["Class"], L["Players in their class color, everyone else by their reaction to you."] }
 local ONE = { "one", L["One color"] }
+local GAME = { "game", L["The game's"], L["Friendly players by class while the game's Use Class Color for Names is on."] }
 local PLATES = { false, L["The plate's"], L["The plate's own color, white or gray."] }
 local function ColorBy(class, choices)
 	local function Is(row) return ColorClass(row) == class end
@@ -226,7 +228,7 @@ local function ColorBy(class, choices)
 end
 local function Reacting(_, v)
 	local mode = Value(v, "Colour")
-	return mode ~= "one" and mode ~= false
+	return mode ~= "one" and mode ~= false and mode ~= "game"
 end
 local function Has(part) return function(row) local p = Parts(row) return row ~= "all" and (not p or p[part] == true) end end
 
@@ -350,8 +352,9 @@ ns.StyleFrame("names", {
 		} },
 		{ id = "color", label = L["Color"], groups = {
 			R.Group("Text",
-				ColorBy("all", { SEE_YOU, CLASS, PLATES }),
-				ColorBy("mixed", { SEE_YOU, CLASS, ONE, PLATES }),
+				ColorBy("all", { GAME, SEE_YOU, CLASS, PLATES }),
+				ColorBy("mixed", { GAME, SEE_YOU, CLASS, ONE, PLATES }),
+				ColorBy("friends", { GAME, CLASS, ONE, PLATES }),
 				ColorBy("players", { CLASS, ONE, PLATES }),
 				ColorBy("npc", { PLATES }),
 				N(R.Color(nil, L["Friendly players"], {

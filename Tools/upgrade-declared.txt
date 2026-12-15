@@ -64,3 +64,6 @@ NEW ON shoulderCamFollowSelfText | only where the player turned Frames follow yo
 
 since v2.1.56
 UPDATE followHudOffV1 | nothing changes for players: the Follow HUD (the Shoulder Cam's Frames follow you) is on to start with for new installs again; off by default was v2.1.56 only. Its players keep theirs: saved profiles, reset points, backups and v2.1.56's shared codes that left it out get false written (the user: "turn on follow hud by default for new installs", 2026-12-13)
+
+since v2.1.58
+UPDATE nameColourDefaultV1 | nothing changes for players: Name Style's Color by is The game's to start with for new installs and Reset; everyone from before keeps How they see you, written as "see" into their settings, saved profiles and reset points (the user: "new installs only", 2026-12-15)

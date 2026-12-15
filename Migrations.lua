@@ -8174,6 +8174,30 @@ STEPS[#STEPS + 1] = function()
 	ns.db.followTextKeepV1 = true
 end
 
+-- Name Style's Color by, with nothing above it setting one, is The game's now
+-- (2026-12-15): friendly players by class while the game's Use Class Color for
+-- Names is on. It was How they see you. Setups from before keep it: "see" in
+-- the settings, saved profiles and reset points. New installs and Reset: The
+-- game's. Once.
+-- (db: the saved settings; Tools/offline/namecolourdefault.lua hands in old ones.)
+function ns.NameColourSeeForOld(db)
+	local function See(store)
+		if type(store) == "table" and store.plateNameColourDefault == nil then store.plateNameColourDefault = "see" end
+	end
+	See(db)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for _, saved in pairs(type(list) == "table" and list or {}) do
+			See(saved)
+			if type(saved) == "table" then See(saved.settings) end
+		end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.nameColourDefaultV1 then return end
+	if not ns.newInstall then ns.NameColourSeeForOld(ns.db) end
+	ns.db.nameColourDefaultV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

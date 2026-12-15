@@ -1473,6 +1473,10 @@ DEFAULTS.plateNameStyle = true
 -- (Name Style's All names: each "inherit" to start, the game's look then:
 -- NameRowLook.lua, where the rest of them are.)
 DEFAULTS.plateNameColour = "inherit" -- true: by reaction; "class"; "one": one color; false: the plate's own
+-- (What Color by comes to when nothing above sets it, NameRowLook.lua: "game", The
+-- game's, for new installs and Reset since 2026-12-15; "see", How they see you,
+-- written once into every setup from before: Migrations.lua nameColourDefaultV1.)
+DEFAULTS.plateNameColourDefault = "game"
 DEFAULTS.plateNameFriends = "inherit" -- friendly players: "blue" (as over heads), "class" or "white"
 DEFAULTS.plateNameOutline = "inherit" -- 0 none, 1 thin, 2 thick
 DEFAULTS.plateNameSize = "inherit" -- times the game's (retail)

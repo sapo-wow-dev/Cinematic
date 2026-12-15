@@ -456,6 +456,141 @@ for i, step in ipairs(STEPS) do
 	steps[#steps + 1] = { key = step.key, title = step.ask:match("^[^.]+"), run = Phase(step, i + 1) }
 end
 
+-- classcolor (2026-12-15): the probe for a Color by choice "The game's" (names
+-- by class when the game's Use Class Color for Names is on). Two open
+-- questions, both asked in this one step:
+--   1 With Color by on "The plate's" (false), does a friendly player's name
+--     take its class color when the game's setting is off? Read ours and the
+--     game's name color beside the class color, the setting 1 then 0.
+--   2 Is there an enemy players' setting for names? The game's source says the
+--     friendly one is a names-only setting and the two other class color
+--     settings are bar settings; the same read on an enemy player's plate with
+--     nameplateShowClassColor 1 then 0 (skipped, said so, with no enemy player
+--     plate up). Every CVar with ClassColor in its name is listed too.
+-- Nothing is asked of you but a friendly player as your target; the kit puts
+-- the settings back.
+local CLASS_CVAR_FRIEND = "nameplateUseClassColorForFriendlyPlayerUnitNames"
+local CLASS_CVARS = { CLASS_CVAR_FRIEND, "nameplateShowClassColor", "nameplateShowFriendlyClassColor" }
+local function Rgb(region, getter)
+	if not (region and region[getter]) then return nil end
+	local ok, cr, cg, cb = pcall(region[getter], region)
+	if not ok or type(cr) ~= "number" or type(cg) ~= "number" or type(cb) ~= "number" then return nil end
+	if issecretvalue and (issecretvalue(cr) or issecretvalue(cg) or issecretvalue(cb)) then return "secret" end
+	return { cr, cg, cb }
+end
+local function Fmt(c)
+	if c == "secret" then return "secret" end
+	return c and ("%.2f %.2f %.2f"):format(c[1], c[2], c[3]) or "unread"
+end
+local function SameColor(a, b)
+	if type(a) ~= "table" or type(b) ~= "table" then return "?" end
+	return (math.abs(a[1] - b[1]) < 0.03 and math.abs(a[2] - b[2]) < 0.03 and math.abs(a[3] - b[3]) < 0.03) and "yes" or "no"
+end
+-- One plate's name colors: ours, the game's text and vertex, and the unit's class color.
+local function ReadNameColors(unit, plate, label)
+	local frame = plate and plate.UnitFrame
+	local ours = ns.PlateNameText and ns.PlateNameText(plate)
+	local okClass, _, class = pcall(UnitClass, unit)
+	if not okClass or (issecretvalue and issecretvalue(class)) then class = nil end
+	local classColor = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+	local want = classColor and { classColor.r, classColor.g, classColor.b }
+	local oursColor, gameText, gameVertex = Rgb(ours, "GetTextColor"), Rgb(frame and frame.name, "GetTextColor"),
+		Rgb(frame and frame.name, "GetVertexColor")
+	Say(("  %s: %s (%s), %s; ours %s [class color %s], game text %s [class %s], game vertex %s [class %s]"):format(
+		label, tostring(Ask(UnitName, unit)), tostring(class), ours and "our text up" or "no text of ours", Fmt(oursColor),
+		SameColor(oursColor, want), Fmt(gameText), SameColor(gameText, want), Fmt(gameVertex), SameColor(gameVertex, want)))
+end
+local function FirstEnemyPlayerPlate()
+	for _, plate in ipairs(Plates()) do
+		local unit = UnitOf(plate)
+		if unit and Ask(UnitIsPlayer, unit) and Ask(UnitCanAttack, "player", unit) then return unit, plate end
+	end
+end
+local function CvarNow()
+	local parts = {}
+	for _, cvar in ipairs(CLASS_CVARS) do parts[#parts + 1] = cvar .. "=" .. tostring(GetCVar(cvar)) end
+	return table.concat(parts, " ")
+end
+steps[#steps + 1] = { key = "classcolor", title = "does the plate's own name color follow the game's class color setting", run = function(r)
+	run = run or {}
+	run.r = r
+	if InCombatLockdown() then return r:Skip("in a fight: the game's plate settings can't change") end
+	Say(("CineMode %s; %s"):format(tostring(ns.lastCinematic), CvarNow()))
+	local found = 0
+	local okAll, all = pcall(C_Console and C_Console.GetAllCommands or error)
+	for _, info in ipairs(okAll and type(all) == "table" and all or {}) do
+		local cmd = type(info) == "table" and info.command
+		if type(cmd) == "string" and cmd:lower():find("classcolor") then
+			found = found + 1
+			Say(("  cvar %s = %s (default %s): %s"):format(cmd, tostring(GetCVar(cmd)), tostring(Ask(GetCVarDefault, cmd)),
+				tostring(info.help)))
+		end
+	end
+	Say(("  %d ClassColor settings listed (C_Console.GetAllCommands %s)"):format(found, okAll and "read" or tostring(all)))
+	if not TargetIsFriendlyPlayer() then
+		r:WaitFor("TARGET a friendly PLAYER (click one, not an NPC). Then HANDS OFF.", { check = TargetIsFriendlyPlayer })
+	end
+	r:Prompt("Hands off: checking.", nil, SETTLE, nil, true)
+	r:Sleep(SETTLE)
+	-- "The plate's" on every row a player's name can take it from (the keys put back after).
+	r:Set("plateNameColour", false)
+	r:Set(ns.NameLookKey("Friends", "Colour"), false)
+	r:Set(ns.NameLookKey("Enemies", "Colour"), false)
+	if ns.RefreshPlateNameStyle then pcall(ns.RefreshPlateNameStyle) end
+	local rows = {}
+	for _, row in ipairs({ "all", "Friends", "Enemies" }) do
+		local value, from = ns.NameLookValue(row, "Colour")
+		rows[#rows + 1] = ("%s=%s (from %s)"):format(row, tostring(value), tostring(from))
+	end
+	Say("  Color by now: " .. table.concat(rows, ", ") .. "; Friends " .. tostring((ns.NameLookValue("Friends", "Friends"))))
+	-- 1: a friendly player, the game's Use Class Color for Names 1 then 0.
+	local plate = C_NamePlate.GetNamePlateForUnit and Ask(C_NamePlate.GetNamePlateForUnit, "target")
+	if not plate then
+		Say("  no plate on your target: the friendly half isn't read (target one nearer, in view)")
+	else
+		for _, value in ipairs({ "1", "0" }) do
+			pcall(SetCVar, CLASS_CVAR_FRIEND, value)
+			r:Sleep(1.5)
+			Say(("  friendly: %s set to %s, reads %s"):format(CLASS_CVAR_FRIEND, value, tostring(GetCVar(CLASS_CVAR_FRIEND))))
+			plate = C_NamePlate.GetNamePlateForUnit and Ask(C_NamePlate.GetNamePlateForUnit, "target") or plate
+			ReadNameColors("target", plate, "friendly player, Color by The plate's, setting " .. value)
+			r:Shot("friendly player, The plate's, game setting " .. value, { behind = ns.PlateNameText and ns.PlateNameText(plate) })
+		end
+	end
+	-- 3: Color by "The game's" (built 2026-12-15): the same player follows the
+	-- setting, and flipping it with the plate up redraws the name at once.
+	if plate then
+		r:Set("plateNameColour", "game")
+		r:Set(ns.NameLookKey("Friends", "Colour"), "game")
+		if ns.RefreshPlateNameStyle then pcall(ns.RefreshPlateNameStyle) end
+		for _, value in ipairs({ "1", "0", "1" }) do
+			pcall(SetCVar, CLASS_CVAR_FRIEND, value)
+			r:Sleep(1.5)
+			plate = C_NamePlate.GetNamePlateForUnit and Ask(C_NamePlate.GetNamePlateForUnit, "target") or plate
+			local ours = Rgb(ns.PlateNameText and ns.PlateNameText(plate), "GetTextColor")
+			local okClass, _, class = pcall(UnitClass, "target")
+			local cc = okClass and class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+			local want = value == "1" and cc and { cc.r, cc.g, cc.b } or { 1, 1, 1 }
+			r:Verdict(SameColor(ours, want) == "yes", ("The game's, setting %s: ours %s, wanted %s (%s)"):format(value,
+				Fmt(ours), Fmt(want), value == "1" and "class color" or "the game's own name color"))
+			r:Shot("friendly player, The game's, game setting " .. value, { behind = ns.PlateNameText and ns.PlateNameText(plate) })
+		end
+	end
+	-- 2: an enemy player (any plate up), nameplateShowClassColor 1 then 0.
+	if not FirstEnemyPlayerPlate() then
+		Say("  no enemy player plate up: the enemy half isn't read (fine; the game's source has no names-only enemy setting)")
+	else
+		for _, value in ipairs({ "1", "0" }) do
+			pcall(SetCVar, "nameplateShowClassColor", value)
+			r:Sleep(1.5)
+			Say(("  enemy: nameplateShowClassColor set to %s, reads %s"):format(value, tostring(GetCVar("nameplateShowClassColor"))))
+			local nowUnit, nowPlate = FirstEnemyPlayerPlate()
+			if nowUnit then ReadNameColors(nowUnit, nowPlate,"enemy player, Color by The plate's, nameplateShowClassColor " .. value) end
+		end
+	end
+	Say("  put back by the kit: " .. CvarNow())
+end }
+
 ns.TestKit.Define({
 	name = "friendplates",
 	key = "friendPlates",
@@ -463,7 +598,8 @@ ns.TestKit.Define({
 	about = "friendly players' plates held only where rows want them (or your target is one), CineMode on",
 	needs = "A busy city spot with lots of players, out of a fight",
 	cineMode = true, -- (the plates checked are CineMode's: step 1 asks for it on)
-	cvars = { "nameplateShowFriendlyPlayers", FRIEND_NAME_CVAR, STACK_CVAR, "nameplatePlayerMaxDistance" },
+	cvars = { "nameplateShowFriendlyPlayers", FRIEND_NAME_CVAR, STACK_CVAR, "nameplatePlayerMaxDistance",
+		"nameplateUseClassColorForFriendlyPlayerUnitNames", "nameplateShowClassColor", "nameplateShowFriendlyClassColor" },
 	files = { "Effects.lua", "Plates/PlateSleep.lua", "Core.lua" },
 	finish = function()
 		meter:Hide()
