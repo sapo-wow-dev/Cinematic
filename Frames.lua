@@ -339,7 +339,7 @@ local function TakeOwnAlpha(entry)
 	if issecretvalue and issecretvalue(alpha) then
 		ReportOwnAlpha(entry, alpha, "seen")
 		return true, true
-	elseif math.abs(alpha - entry.applied) > ALPHA_SLACK then
+	elseif math.abs(alpha - (entry.applied or -1)) > ALPHA_SLACK then
 		ReportOwnAlpha(entry, alpha, "seen")
 		entry.baseAlpha = alpha
 		return true
@@ -820,7 +820,10 @@ local OnOwnSetAlpha = ns.Profiled("Own SetAlpha hook", function(frame, alpha)
 	else
 		entry.secretOwn = true
 	end
-	entry.applied = set -- (so ApplyAlpha doesn't take it again)
+	-- (A secret one isn't kept: every read of applied is a subtraction from a
+	-- plain alpha, and ApplyAlpha leaves it be at full, so a secret kept here
+	-- crashed the next plain SetAlpha, a player 2026-12-14. Nil reads as -1.)
+	entry.applied = not (issecretvalue and issecretvalue(set)) and set or nil -- (so ApplyAlpha doesn't take it again)
 	ApplyAlpha(entry)
 end)
 
