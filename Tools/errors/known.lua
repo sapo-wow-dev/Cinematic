@@ -1593,4 +1593,24 @@ by [tail call]: ? < [C]: in function 'RunBinding' < [cvartrace key]:1: in main c
     note = "Players who used these with the gamepad UI on before the fix may have SoftTargetInteract at 3 stored, seen once they turn it off: not repaired, we can't tell it from their own pick.",
     source = "found offline by the gamepad mode, 2026-12-12 (Tools/gamepad-kit.md)",
   },
+  {
+    id = "number-box-reads-inherit",
+    status = "fixed",
+    title = "Number box on a Style page that inherits: arithmetic on a string value (Options.lua Now())",
+    match = { all = { "Options.lua:703", "attempt to perform arithmetic on a string value" } },
+    why = {
+      call = "(value or 0) * scale in a number box's Now(), value being the string \"inherit\"",
+      caller = "rows.Slider (StylePages.lua) -> line:Box with K(key), the Name Style Max size row (function format)",
+      path = "a function format skips rows.Slide (the bar), so the row is a number box; a name row's own setting starts as \"inherit\" and the box read it raw",
+      rule = "none of the game's: our tabbed panels hand a setting on as \"inherit\"; only panel.resolved gives the number",
+      pattern = "a number box or bar reading a field's raw value on a panel whose settings inherit, with no fallback to panel.resolved",
+    },
+    dont = "Don't give a number box a panel field's raw get(): wrap it so a non-number falls back to panel.resolved(key), as rows.Slider does.",
+    fix = "2026-12-15: rows.Slider wraps the field for its box, a non-number value read from panel.resolved.",
+    seen = { "2026-12-15" },
+    example = [[Interface/AddOns/CinematicDev/Options.lua:703: attempt to perform arithmetic on a string value
+[CinematicDev/Options.lua]:771: in function <CinematicDev/Options.lua:770>
+[CinematicDev/Style/StylePages.lua]:4168: in function 'Refresh']],
+    source = "a pasted error, 2026-12-15 (Name Style Max size, uncommitted)",
+  },
 }

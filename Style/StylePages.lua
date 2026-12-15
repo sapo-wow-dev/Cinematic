@@ -4145,7 +4145,17 @@ function ns.StyleRows(kit, content, stack, changed, switchKey, fieldOf, panel)
 			if unit == "" then unit = nil end
 		end
 		local line = rows.Boxes()
-		line:Box(label, K(key), minV, maxV, step, shown, scale, tip, test, unit, width)
+		-- (A value handed on, "inherit": the box shows the one it gives, from panel.resolved, as the bar does.)
+		local field = K(key)
+		if type(field) == "table" and panel and panel.resolved then
+			local get = field.get
+			field = { get = function()
+				local value = get()
+				if tonumber(value) == nil then value = tonumber(panel.resolved(key)) end
+				return value
+			end, set = field.set }
+		end
+		line:Box(label, field, minV, maxV, step, shown, scale, tip, test, unit, width)
 		return line
 	end
 
