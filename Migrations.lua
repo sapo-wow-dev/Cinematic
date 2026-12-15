@@ -8260,6 +8260,24 @@ STEPS[#STEPS + 1] = function()
 	ns.db.friendlyNPCsTabV1 = true
 end
 
+-- Friendly plates in dungeons and raids start all Hidden (2026-12-15; they
+-- were "target" for players and NPCs). Players from before keep what they
+-- had: "target" is written where the account or a saved profile left the
+-- row out, so the changed default doesn't move them. Once.
+STEPS[#STEPS + 1] = function()
+	if ns.db.plateInstanceHiddenV1 then return end
+	local function Keep(settings)
+		if type(settings) ~= "table" then return end
+		if settings.plateInstanceFriends == nil then settings.plateInstanceFriends = "target" end
+		if settings.plateInstanceFriendlyNPCs == nil then settings.plateInstanceFriendlyNPCs = "target" end
+	end
+	if not ns.newInstall then
+		Keep(ns.db)
+		for _, profile in pairs(type(ns.db.profiles) == "table" and ns.db.profiles or {}) do Keep(profile) end
+	end
+	ns.db.plateInstanceHiddenV1 = true
+end
+
 -- Respect Blizzard setting (Plates/FollowGame.lua): on for everyone, players
 -- from before too (the user, 2026-12-15: it is a bug fix when on). No step:
 -- the three keys are new, so every account, saved profile, built-in and older

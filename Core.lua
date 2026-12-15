@@ -1019,11 +1019,12 @@ end
 -- Friendly plates in dungeons and raids (Nameplates page): the game won't let
 -- addons fade them there, so each kind is "hide", "show" or (players and
 -- NPCs) "target": on while you have one of that kind targeted. See Effects.
--- To start with: friendly players and NPCs with one targeted, pets never.
+-- To start with (fresh install, Reset; the user, 2026-12-15): all three hidden.
+-- Players from before keep "target" (Migrations.lua, plateInstanceHiddenV1).
 ns.PLATE_INSTANCE_KINDS = { "Friends", "FriendlyMinions", "FriendlyNPCs" }
-DEFAULTS.plateInstanceFriends = "target"
+DEFAULTS.plateInstanceFriends = "hide"
 DEFAULTS.plateInstanceFriendlyMinions = "hide"
-DEFAULTS.plateInstanceFriendlyNPCs = "target"
+DEFAULTS.plateInstanceFriendlyNPCs = "hide"
 -- And your target's plate, shown everywhere whatever its own row says.
 DEFAULTS.handlePlates = true -- the Nameplates page's master switch (off: the game's own options decide)
 -- The Target Indicator row's look (the Style hub's Nameplates page; see PlateParts).
