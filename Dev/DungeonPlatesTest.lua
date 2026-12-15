@@ -625,6 +625,7 @@ ns.TestKit.Define({
 			Census("boxes ticked, yours off")
 			local plate = TargetPlate()
 			local tickedBar = BarAlpha(plate)
+			local tickedPlate = plate
 			r:Log(("  ticked: target's plate %s, bar %s"):format(tostring(plate ~= nil), Text(tickedBar)))
 			-- (Whether the frame the game draws takes clicks: nil unread.)
 			local frame = plate and plate.UnitFrame
@@ -652,7 +653,7 @@ ns.TestKit.Define({
 			-- (Told apart only where the unticked bar shows: else the dungeon's own rows hide it either way.)
 			if bar ~= nil and bar > 0.5 then
 				r:Verdict(tickedBar ~= nil and tickedBar < 0.05, ("ticked, yours off: the target's bar is held back (ticked %s, unticked %s)")
-					:format(Text(tickedBar), Text(bar)))
+					:format(tostring(tickedPlate ~= nil), Text(tickedBar), Text(bar)))
 				if takes ~= nil then r:Verdict(takes == false, "ticked: the held back plate takes no clicks") end
 			else
 				r:Skip(("unticked the bar shows %s too: the held back bar and its clicks can't be told apart here"):format(Text(bar)))
