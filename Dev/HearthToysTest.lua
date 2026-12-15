@@ -74,7 +74,7 @@ ns.TestKit.Define({
 	title = "Hearthstone toys and house trips",
 	about = "every hearthstone toy and your house trip count as a Hearthstone (tele camera, Teleport Vision)",
 	needs = "a hearthstone toy off cooldown; on retail a house (yours or a friend's)",
-	settings = { "teleportVision" },
+	settings = { "teleportVision", "eventHearthCamera" },
 	context = function()
 		return ("%d toys listed, house calls watched: %s"):format(#ns.HEARTH_ITEMS,
 			#ns.houseCalls > 0 and table.concat(ns.houseCalls, ", ") or "none (no C_Housing)")
@@ -126,6 +126,23 @@ ns.TestKit.Define({
 			else
 				r:Log("the tele camera's scene didn't play for it (its trigger off?): no portal expected")
 			end
+		end },
+		-- A player 2026-12-15: Teleport Vision never plays on a real Hearthstone cast, but
+		-- its page's Test does. A real cast needs the Hearth row's camera (Camera.lua
+		-- IsDepartEvent); this casts one with that row on none: scene false, no portal.
+		{ key = "norow", title = "Hearth row on none: no portal", run = function(r)
+			r:Set("teleportVision", true)
+			r:Set("eventHearthCamera", "none")
+			local db = ns.GetDB()
+			r:Log(("loadCameras %s, eventHearthCamera %s, TriggerSetting(Hearth, camera) %s, TeleportVision on %s"):format(
+				tostring(db and db.loadCameras), tostring(db and db.eventHearthCamera),
+				tostring(ns.TriggerSetting and ns.TriggerSetting("Hearth", "camera")), tostring(ns.Setting("teleportVision"))))
+			local cast, label, shown = WaitForCast(r,
+				"Cast your plain Hearthstone, then move to cancel it (or let it take you)", { "Can't cast it" })
+			if label then return r:Skip("you said: " .. label) end
+			r:Verdict(cast ~= nil and cast.kind == "Hearth", "the cast counted as a Hearthstone: " .. tostring(cast and cast.kind))
+			r:Verdict(cast ~= nil and not cast.scene, "no scene with the Hearth row on none: " .. tostring(cast and cast.scene))
+			r:Verdict(not shown, "no portal during the cast with the row on none")
 		end },
 		{ key = "house", title = "a real house trip", run = function(r)
 			if #ns.houseCalls == 0 then return r:Skip("no C_Housing on this client") end
