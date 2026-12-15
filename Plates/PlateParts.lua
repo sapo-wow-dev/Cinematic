@@ -1572,6 +1572,44 @@ function ns.PlateNamePxPer(text)
 end
 function ns.PlateNameZoom(yards) zoom = yards end -- (the same: the camera's zoom, which farWatch reads in game)
 
+-- A name's first frame after it was hidden (your target, a plate coming in) is
+-- drawn at the wrong effective scale: the game reads the text's scale as 1.0 for
+-- that one frame, 0.64 from the next with every setting the same (the user's video
+-- 2026-12-15 13-27-19, run qc29b: 7 of 8 targets of a boar, drawn 25 px against
+-- 16, 1.56x, bigger and lower). So a name ignoring its plate's scale (the counter's
+-- text.counterIgnore) shown after being hidden is held at alpha 0 until a frame has
+-- passed and its effective scale reads what it should (scale x the UI's), at most 3
+-- frames; then given the alpha OwnName last asked for. Cost: one IsShown a call to
+-- OwnName, one table write a show, one scale read a show, an OnUpdate only while a
+-- name is held (a frame or two).
+ns.plateNameSettle = { set = {}, frame = CreateFrame("Frame") }
+do
+	local settle = ns.plateNameSettle
+	settle.frame:Hide()
+	settle.frame:SetScript("OnUpdate", function(frame)
+		local waiting = false
+		for text, held in pairs(settle.set) do
+			held.tries = held.tries + 1
+			local ok, es = pcall(text.GetEffectiveScale, text)
+			local ui = UIParent:GetEffectiveScale()
+			local scale = text:GetScale()
+			local right = ok and Known(es) and Known(ui) and Known(scale) and math.abs(es - scale * ui) <= 0.01 * ui
+			if right or held.tries >= 3 then
+				settle.set[text] = nil
+				if text:IsShown() then
+					text:SetAlpha(held.alpha)
+					DressShown(text, held.alpha, held.line)
+					local fill = Fill.texts[text]
+					if fill and fill.bar:IsShown() then fill.bar:SetAlpha(held.alpha) end
+				end
+			else
+				waiting = true
+			end
+		end
+		if not waiting then frame:Hide() end
+	end)
+end
+
 -- Shows or hides our text for a plate, at alpha (nil: hidden), and while
 -- its band swaps, its copy in the old look fading out under it.
 -- (lineAlpha: how far its second line shows, for a glow or band round the
@@ -1582,6 +1620,11 @@ function ns.HidePlateOwnName(unitFrame)
 	local text, ghost = texts[unitFrame], ghosts[unitFrame]
 	if text then
 		text:Hide()
+		-- (Its measure forgotten: a showing again is measured before it is sized,
+		-- the plate's scale being another then. The user's video 2026-12-15: a
+		-- name drawn 1.5x for its first frame back.)
+		if text.pxPer then text.pxPer, text.px, text.scaleRatio, text.pxAt = nil, nil, nil, nil end
+		ns.plateNameSettle.set[text] = nil
 		DressShown(text, nil)
 		if Fill.texts[text] then
 			Fill.texts[text].bar:Hide()
@@ -1632,12 +1675,25 @@ local function OwnName(plate, alpha, lineAlpha)
 		UpdateLook(text)
 		if text.dirty then DrawName(text, name, unit) end
 	end
-	text:SetAlpha(alpha * into)
+	local shownAlpha, shownLine = alpha * into, lineAlpha and lineAlpha * into
+	-- (First frame after a hide: held at nothing, see ns.plateNameSettle.)
+	local settle = ns.plateNameSettle
+	local held = settle.set[text]
+	if held or (text.counterIgnore and not text:IsShown() and not ns.plateNameNoSettle) then
+		if not held then
+			held = { tries = 0 }
+			settle.set[text] = held
+			settle.frame:Show()
+		end
+		held.alpha, held.line = shownAlpha, shownLine
+		shownAlpha, shownLine = 0, lineAlpha and 0
+	end
+	text:SetAlpha(shownAlpha)
 	text:Show()
-	DressShown(text, alpha * into, lineAlpha and lineAlpha * into)
+	DressShown(text, shownAlpha, shownLine)
 	local fill = Fill.texts[text]
 	if fill and fill.bar:IsShown() then
-		fill.bar:SetAlpha(alpha * into) -- (the colored copy fades with the text)
+		fill.bar:SetAlpha(shownAlpha) -- (the colored copy fades with the text)
 	end
 	local swap = swaps[plate]
 	if swap and share < 1 then
