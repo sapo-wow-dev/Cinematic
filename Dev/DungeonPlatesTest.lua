@@ -291,7 +291,8 @@ ns.TestKit.Define({
 	needs = "Open world, out of a fight",
 	cineMode = true, -- (it turns CineMode on and off itself)
 	settings = { "plateInstanceFriends", "plateInstanceFriendlyMinions", "plateInstanceFriendlyNPCs",
-		"plateGroupFriends", "plateGroupFriendlyMinions", "plateGroupFriendlyNPCs" },
+		"plateGroupFriends", "plateGroupFriendlyMinions", "plateGroupFriendlyNPCs",
+		"handlePlates", "followEnemyPlates", "followFriendlyPlates", "plateAlwaysYourTarget" },
 	cvars = CVARS,
 	files = { "Effects.lua", "Core.lua" },
 	context = function()
@@ -545,6 +546,130 @@ ns.TestKit.Define({
 				r:Verdict(Value(E) == "0" and not has, ("CineMode off: yours back, off (%s = %s, plate %s)"):format(E,
 					tostring(Value(E)), tostring(has)))
 			end },
+		-- Respect Blizzard setting (Plates/FollowGame.lua) in a REAL dungeon, made
+		-- for a retail follower dungeon (its group is NPCs; friendly plates there
+		-- are locked, retail-dungeon-plates-locked). Yours OFF, CineMode on, an
+		-- enemy targeted, not pulled: with the boxes ticked its bar is held back
+		-- (and takes no clicks), unticked it shows (CineMode's own hold, step
+		-- realenemies). Logs who is in the group, the open and locked plates, and
+		-- whether this client lets plate settings change in a fight. The game's
+		-- nameplate keys are NOT pressed: their code on retail isn't known here
+		-- (no export on disk), the test's lines for them are Forever's.
+		{ key = "realfollow", title = "Real dungeon, Respect Blizzard setting, an enemy's plate",
+			needs = "Inside a (follower) dungeon, an enemy in sight, out of a fight",
+			run = function(r)
+			local E = "nameplateShowEnemies"
+			local function Known(v) return not (issecretvalue and issecretvalue(v)) end
+			local function Text(v) return v and ("%.2f"):format(v) or "?" end
+			InRealInstance(r)
+			r:Keep("cvar_" .. E, Own(E) or "0")
+			SetCine(false)
+			r:Sleep(2)
+			SetOwn(E, "0")
+			r:Set("handlePlates", true)
+			r:Set("plateAlwaysYourTarget", true) -- (your target's bar kept up by its row, so a held back one is told from one never shown)
+			r:Set("followEnemyPlates", true)
+			r:Set("followFriendlyPlates", true)
+			SetCine(true)
+			r:WaitFor("Hands off: CineMode coming on", { check = Cine, handsOff = true })
+			r:Sleep(SETTLE)
+			-- Who is in the group (a follower dungeon's are NPCs).
+			local roster = {}
+			for i = 1, 4 do
+				local unit = "party" .. i
+				if ns.Flag(UnitExists(unit)) then
+					local okGuid, guid = pcall(UnitGUID, unit)
+					roster[#roster + 1] = ("%s %s (%s)"):format(unit, ns.Flag(UnitIsPlayer(unit)) and "player" or "NPC",
+						okGuid and Known(guid) and tostring(guid):match("^(%a+)") or "guid unread")
+				end
+			end
+			r:Log(("group: in group %s, %s member(s) [%s], instance %s"):format(tostring(IsInGroup()), tostring(GetNumGroupMembers()),
+				table.concat(roster, ", "), tostring(select(2, IsInInstance()))))
+			local function BarAlpha(plate)
+				local frame = plate and plate.UnitFrame
+				local bar = frame and (frame.healthBar or frame.HealthBar
+					or (frame.HealthBarsContainer and frame.HealthBarsContainer.healthBar))
+				if not (bar and bar.GetEffectiveAlpha) then return nil end
+				local ok, alpha = pcall(bar.GetEffectiveAlpha, bar)
+				if not (ok and Known(alpha) and type(alpha) == "number") then return nil end
+				local okShown, shown = pcall(bar.IsVisible, bar)
+				if okShown and Known(shown) and not shown then return 0 end
+				return alpha
+			end
+			local function TargetPlate()
+				local ok, plate = pcall(C_NamePlate.GetNamePlateForUnit, "target")
+				return ok and plate or nil
+			end
+			local function Census(when)
+				local open = C_NamePlate.GetNamePlates() or {}
+				local all = C_NamePlate.GetNamePlates(true) or {}
+				local bars = {}
+				for _, plate in ipairs(open) do
+					local token = plate.namePlateUnitToken or "?"
+					bars[#bars + 1] = ("%s %s bar %s"):format(tostring(token), tostring(ns.PlateKind and ns.PlateKind(token)),
+						Text(BarAlpha(plate)))
+				end
+				local okHold, held = pcall(ns.follow.HoldsPlate, "EnemyNPCs", false)
+				r:Log(("%s: %d open plate(s) [%s], %d with the locked ones; EnemyNPCs held %s; %s=%s yours %s"):format(when,
+					#open, table.concat(bars, "; "), #all, tostring(okHold and held), E, tostring(Value(E)), tostring(Own(E))))
+			end
+			local function Foe()
+				return ns.Flag(UnitExists("target")) and ns.Flag(UnitCanAttack("player", "target"))
+					and not ns.Flag(UnitIsDeadOrGhost("target")) and not InCombatLockdown()
+			end
+			if not Foe() then
+				r:WaitFor("Target an enemy you can see, not too far, WITHOUT pulling it. Then hands off.", { check = Foe })
+			end
+			r:Prompt("Hands off: keep your target", nil, 12, nil, true)
+			r:Sleep(3)
+			Census("boxes ticked, yours off")
+			local plate = TargetPlate()
+			local tickedBar = BarAlpha(plate)
+			r:Log(("  ticked: target's plate %s, bar %s"):format(tostring(plate ~= nil), Text(tickedBar)))
+			-- (Whether the frame the game draws takes clicks: nil unread.)
+			local frame = plate and plate.UnitFrame
+			local takes
+			if frame and frame.IsMouseClickEnabled then
+				local ok, on = pcall(frame.IsMouseClickEnabled, frame)
+				if ok and Known(on) then takes = on and true or false end
+			end
+			r:Log("  the plate takes clicks: " .. tostring(takes))
+			r:Shot("real dungeon, boxes ticked, yours off: no bar")
+			r:Set("followEnemyPlates", false)
+			r:Set("followFriendlyPlates", false)
+			Wake()
+			r:Sleep(3)
+			Census("boxes unticked, yours off")
+			plate = TargetPlate()
+			local bar = BarAlpha(plate)
+			local alpha = 0
+			if plate and plate.UnitFrame and plate.UnitFrame.GetEffectiveAlpha then
+				local okA, a = pcall(plate.UnitFrame.GetEffectiveAlpha, plate.UnitFrame)
+				if okA and Known(a) and type(a) == "number" then alpha = a end
+			end
+			r:Verdict(plate ~= nil and alpha > 0.5, ("unticked, yours off: CineMode holds the target's plate up (plate %s, alpha %s, bar %s)")
+				:format(tostring(plate ~= nil), Text(alpha), Text(bar)))
+			-- (Told apart only where the unticked bar shows: else the dungeon's own rows hide it either way.)
+			if bar ~= nil and bar > 0.5 then
+				r:Verdict(tickedBar ~= nil and tickedBar < 0.05, ("ticked, yours off: the target's bar is held back (ticked %s, unticked %s)")
+					:format(Text(tickedBar), Text(bar)))
+				if takes ~= nil then r:Verdict(takes == false, "ticked: the held back plate takes no clicks") end
+			else
+				r:Skip(("unticked the bar shows %s too: the held back bar and its clicks can't be told apart here"):format(Text(bar)))
+			end
+			r:Shot("real dungeon, boxes unticked, yours off: the bar")
+			r:Set("followEnemyPlates", true)
+			r:Set("followFriendlyPlates", true)
+			r:Log(("plate settings in a fight on this client: %s (enemies %s, friendly players %s)"):format(
+				(ns.CVarFightStops(E) or ns.CVarFightStops("nameplateShowFriendlyPlayers")) and "locked" or "open",
+				tostring(ns.CVarFightStops(E)), tostring(ns.CVarFightStops("nameplateShowFriendlyPlayers"))))
+			r:Log(("the game's key messages exist: %s; Settings.GetValue %s"):format(
+				tostring(_G.NAMEPLATES_MESSAGE_ENEMY_ON ~= nil), tostring(Settings and Settings.GetValue ~= nil)))
+			if InCombatLockdown() then return r:Skip("a fight started: CineMode off not looked at") end
+			SetCine(false)
+			r:Sleep(3)
+			r:Verdict(Value(E) == "0", ("CineMode off: yours back, off (%s = %s)"):format(E, tostring(Value(E))))
+		end },
 		-- Into a REAL dungeon, nothing faked. The player's 2026-12-10 /cine debug
 		-- plates, grouped in WoW Forever's City of Dalaran dungeon: "place=Cities",
 		-- "in instance=true", Hidden "not held", every plate kept on (its name was
