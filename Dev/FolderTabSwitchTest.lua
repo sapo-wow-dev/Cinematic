@@ -178,5 +178,44 @@ ns.TestKit.Define({
 				end
 			end
 		end },
+		-- The Cooldown Manager's bar tabs (the user 2026-12-16: the picked tab "Utility" read "U" under its
+		-- switch): each pick lists the spells again, which runs the tab warning; every picked tab must keep
+		-- its switch's room and its name left of the switch. A shot of each.
+		{ key = "cdmbars", title = "Cooldown Manager bar tabs: name clear of the switch", run = function(r)
+			if ns.noRealLayout then return r:Skip("offline the stand-in has no layout: Tools/offline/foldertabwidth.lua checks the width there") end
+			local panel = _G.SettingsPanel or UIParent
+			local ok = pcall(ns.OpenOptions, "Cooldown Manager")
+			r:Sleep(1)
+			if not ok then return r:Skip("Cooldown Manager page would not open") end
+			local row
+			for _, each in ipairs(ns.tabRows or {}) do
+				if each.parent and each.parent:IsVisible() and each.tabs and each.labels then
+					for _, label in ipairs(each.labels) do
+						if label == "Utility" then row = each end
+					end
+				end
+			end
+			if not row then return r:Skip("no bar tabs on screen (the Cooldown Manager lists no spells here)") end
+			local tabs, checked = row.tabs, 0
+			for i, tab in ipairs(tabs) do
+				if tab:IsShown() then
+					tab:Click("LeftButton")
+					r:Sleep(0.4)
+					local name = ("bar tab %q"):format(tostring(row.labels[i]))
+					local sw = tab.switch
+					r:Verdict(tabs.picked == i and sw ~= nil and sw:IsShown(), name .. ": picked, its switch is shown")
+					if sw and sw:IsShown() then
+						checked = checked + 1
+						local text = tab.label
+						local textEnd = text:GetLeft() + text:GetStringWidth()
+						r:Verdict(text:GetStringWidth() > 0 and textEnd <= sw:GetLeft() + 0.5,
+							("%s: the name ends before the switch (name ends %.0f, switch starts %.0f)"):format(name, textEnd, sw:GetLeft()))
+						r:Verdict(sw:GetLeft() >= tab:GetLeft() and sw:GetRight() <= tab:GetRight(), name .. ": the switch is inside the tab")
+						r:Shot("cdm " .. tostring(row.labels[i]), { behind = panel })
+					end
+				end
+			end
+			r:Verdict(checked > 0, checked .. " bar tab(s) checked")
+		end },
 	},
 })

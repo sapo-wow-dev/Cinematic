@@ -13091,7 +13091,7 @@ function ns.FolderTabs(parent, list, onClick, width, maxWidth, onRightClick)
 		if tab.labelLeft ~= wantSwitch then
 			tab.labelLeft = wantSwitch
 			tab.label:ClearAllPoints()
-			if wantSwitch then tab.label:SetPoint("LEFT", 10, 1) else tab.label:SetPoint("CENTER", 0, 1) end
+			if wantSwitch then tab.label:SetPoint("LEFT", 10, 1) else tab.label:SetPoint("CENTER", tab.warnShift or 0, 1) end
 		end
 		local r, g, b = 1, 0.82, 0
 		if on then r, g, b = 1, 1, 1 end
@@ -13298,7 +13298,12 @@ function ns.FolderTabs(parent, list, onClick, width, maxWidth, onRightClick)
 				if tab:IsShown() then
 					-- (The picked tab with a switch of its own: 40 more, the switch's room.)
 					local extra = (not pills and tab.IsOff and tabs.picked == tab.shotIndex) and 40 or 0
-					tab:SetWidth((pad < (pills and 24 or 12) and tab.textWidth + pad or math.max(40, tab.textWidth + pad)) + extra)
+					local wide = (pad < (pills and 24 or 12) and tab.textWidth + pad or math.max(40, tab.textWidth + pad)) + extra
+						+ (tab.warnExtra or 0) -- (room for its "!", set by the page's TabWarning: a refresh never narrows the picked tab under its switch)
+					-- (A squeezed row (padding at its least) still leaves the switch 4 clear of the name: 10 in, the name,
+					-- 4, the switch's 28, 7 out.)
+					if extra > 0 then wide = math.max(wide, tab.textWidth + 49 + (tab.warnExtra or 0)) end
+					tab:SetWidth(wide)
 				end
 			end
 		end
@@ -22783,7 +22788,6 @@ function PageMakers.CreateCooldownPanel()
 	local GetSpellName = (C_Spell and C_Spell.GetSpellName) or function(id) return (GetSpellInfo(id)) end
 	local function TabWarning(tab, group)
 		if not tab.warnMark then
-			tab.baseW = tab:GetWidth()
 			tab.warnMark = tab:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 			tab.warnMark:SetText("!")
 			tab.warnMark:SetTextColor(0.88, 0.65, 0.29)
@@ -22821,11 +22825,16 @@ function PageMakers.CreateCooldownPanel()
 		end
 		tab.warnLines = lines
 		tab.warnMark:SetShown(lines ~= nil)
-		tab:SetWidth((tab.baseW or tab:GetWidth()) + (lines and 10 or 0))
-		local label = tab:GetFontString()
-		if label then
-			label:ClearAllPoints()
-			label:SetPoint("CENTER", lines and -4 or 0, 1)
+		-- (The width and the name's place are the tabs' layout's, ns.FolderTabs: a picked tab with a
+		-- switch keeps its room and its name at the left. Laid out again only when the warning changes.)
+		local extra, shift = lines and 10 or 0, lines and -4 or 0
+		if tab.warnExtra ~= extra then
+			tab.warnExtra, tab.warnShift = extra, shift
+			if groupTabs.relayout then groupTabs.relayout() end
+			if not tab.labelLeft then
+				tab.label:ClearAllPoints()
+				tab.label:SetPoint("CENTER", shift, 1)
+			end
 		end
 	end
 	grid.TabWarning = TabWarning
