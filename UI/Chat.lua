@@ -139,7 +139,12 @@ if _G.SendWho then
 	hooksecurefunc("SendWho", WhoSent)
 end
 local EVENT_PEEK_TYPE = {}
-local CHAT_PEEK_EVENTS = { "CHAT_MSG_CHANNEL" }
+-- A community's stream is a channel row on the Chat page (named "Community:<club>:<stream>" by
+-- GetChannelList), but its lines come as their own event. The game runs both through the same
+-- window match and the same arguments (ChatFrameOverrides.lua, the channelList loop). Reported
+-- 2026-12-16: the Always tick on a community did nothing.
+local CHANNEL_LINE = { CHAT_MSG_CHANNEL = true, CHAT_MSG_COMMUNITIES_CHANNEL = true }
+local CHAT_PEEK_EVENTS = { "CHAT_MSG_CHANNEL", "CHAT_MSG_COMMUNITIES_CHANNEL" }
 for _, peekType in ipairs(ns.CHAT_PEEK_TYPES) do
 	for _, event in ipairs(peekType.events) do
 		EVENT_PEEK_TYPE[event] = peekType.key
@@ -1315,7 +1320,7 @@ local function ChatPeekFilter(chatFrame, event, text, author, _, channelString, 
 		return false
 	end
 	-- (A window without the channel never draws the line, yours included.)
-	if event == "CHAT_MSG_CHANNEL" and not ShowsChannel(chatFrame, channelString, zoneChannelID, channelBaseName) then
+	if CHANNEL_LINE[event] and not ShowsChannel(chatFrame, channelString, zoneChannelID, channelBaseName) then
 		return false
 	end
 	local wanted
@@ -1331,7 +1336,7 @@ local function ChatPeekFilter(chatFrame, event, text, author, _, channelString, 
 	elseif QUEST_LINE_EVENTS[event] and IsPeekTypeOn("quests") and not IsFromPlayer(author, guid)
 			and MentionsYourQuest(text) then
 		wanted = true
-	elseif event == "CHAT_MSG_CHANNEL" then
+	elseif CHANNEL_LINE[event] then
 		wanted = IsChannelPeekNow(ChannelPeekName(channelNumber, channelBaseName, channelString))
 	elseif event == "CHAT_MSG_SYSTEM" and GetTime() < ns.levelUpUntil and IsPeekTypeOn("levelup") then
 		wanted = true
