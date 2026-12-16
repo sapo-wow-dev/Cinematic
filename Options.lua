@@ -20251,7 +20251,9 @@ end
 function ns.PageTabsBelow(content, anchor, list, id, linksTab, groupKey, adoptTab, onPick, hidden)
 	local picked = { id = id, open = 1 }
 	local Pick
-	local panel, tabFrames, ShowTab, base = ns.FolderTabs(content, list, function(i) Pick(i) end)
+	-- (maxWidth 570: a row longer than the page, Shoulder Cam's seven tabs in French or Russian, takes
+	-- its tabs' padding in first, 2026-12-16, rather than run past the page's edge.)
+	local panel, tabFrames, ShowTab, base = ns.FolderTabs(content, list, function(i) Pick(i) end, nil, 570)
 	-- (8 left of the page's margin: the box's edge out past the settings 8 in, which sit where they did.)
 	base:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", hidden and 0 or -8, hidden and 0 or -(ns.FOLDER_TAB_HEIGHT + 14))
 	panel:SetPoint("TOPLEFT", base)
