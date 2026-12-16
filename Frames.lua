@@ -18099,9 +18099,17 @@ local function GetTopLevelFrameUnderCursor(accept)
 		if not IsForbidden(frame) and frame ~= ns.letterbox and frame:GetName()
 			and ns.Flag(frame:IsVisible()) and ns.Flag(frame:IsMouseOver()) and (not accept or accept(frame)) then
 			local width, height = frame:GetSize()
-			local area = (width or 0) * (height or 0)
-			if not (issecretvalue and issecretvalue(area)) and area > 0 and (not bestArea or area < bestArea) then
-				best, bestArea = frame, area
+			-- (Asked before the multiply: a secret size errored there, and the frame is skipped.)
+			if issecretvalue and (issecretvalue(width) or issecretvalue(height)) then
+				if not ns.pickSecretSkipLogged then
+					ns.pickSecretSkipLogged = true
+					ns.Log("safety", "Frame picker: a frame with a secret size was skipped (once a session)")
+				end
+			else
+				local area = (width or 0) * (height or 0)
+				if area > 0 and (not bestArea or area < bestArea) then
+					best, bestArea = frame, area
+				end
 			end
 		end
 	end
