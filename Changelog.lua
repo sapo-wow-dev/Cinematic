@@ -11,6 +11,10 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-16", page = "Nameplates", title = "Respect Blizzard setting",
+		text = "Nameplates and names now follow your game's own options. If CineMode no longer shows a plate you used to see, " ..
+			"its game option is off: tick it in the Respect Blizzard setting box on the Nameplates or Names tab, " ..
+			"or untick the box to go by the rows alone." },
 	{ date = "2026-12-16", page = "Shoulder Cam", title = "Mouse Look",
 		text = "A key on the Shoulder Cam's Mouse Look tab hides the cursor and turns the camera with the mouse, " ..
 			"no button held. Press it again for the cursor back." },
