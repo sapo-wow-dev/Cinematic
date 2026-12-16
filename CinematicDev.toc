@@ -468,6 +468,7 @@ Dev\BlizzThreatPlatesSupportTest.lua
 Dev\StepsCheckTest.lua
 Dev\PlateCascadeTest.lua
 Dev\RXPGuidesSupportTest.lua
+Dev\WeakAurasAnchorTest.lua
 Dev\GamepadXIVSupportTest.lua
 Dev\SpellActivationOverlaySupportTest.lua
 Dev\ActionBarAurasSupportTest.lua
