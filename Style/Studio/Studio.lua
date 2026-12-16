@@ -504,7 +504,11 @@ function Studio.Body(parent, width, host)
 		for _, t in ipairs(self.tabs) do t:Hide() end
 		if self.tabBase then self.tabBase:Hide() end
 		self.cards = self.cards or {}
-		for _, card in ipairs(self.cards) do card:Hide() end
+		for _, card in ipairs(self.cards) do
+			card:Hide()
+			if card.leg then card.leg:Hide() card.legFill:Hide() card.legLine:Hide() card.stubL:Hide() card.stubR:Hide() end -- (on the legs' frame, not the card's)
+		end
+		if self.cardClip then self.cardClip:Hide() end
 		self.cardsBottom = nil
 		if partTabs and lookC then
 			-- (Look C, 2026-12-11: the parts as cards in a row, each its name and a line of what's set
@@ -525,6 +529,18 @@ function Studio.Body(parent, width, host)
 			local K = ns.LOOK_C
 			local BACK = { 0.075, 0.075, 0.085 }
 			local DOWN = 12 -- (how far the picked tab reaches into the card)
+			local CLIP_BELOW = 15 -- (how far a tab behind's box runs past its bottom, to be cut off)
+			-- (The tabs behind clip to their row; the picked one and the legs aren't: made once.)
+			local clip = self.cardClip
+			if not clip then
+				clip = CreateFrame("Frame", nil, self)
+				clip:SetClipsChildren(true)
+				self.cardClip = clip
+				self.legFrame = CreateFrame("Frame", nil, self)
+			end
+			clip:SetFrameLevel(self:GetFrameLevel() + 1)
+			self.legFrame:SetFrameLevel(self:GetFrameLevel() + 3)
+			clip:Show()
 			local function Spot(btn) return self.host and self.host.spots and btn.part and self.host.spots[btn.part] end
 			for i, p in ipairs(parts) do
 				-- (Nameplate Style: its part cards 94 ms in one frame, run qa8f3: a stop and a spot per card.)
@@ -535,38 +551,52 @@ function Studio.Body(parent, width, host)
 					card:SetHeight(50)
 					card.patch = card:CreateTexture(nil, "ARTWORK", nil, -1)
 					card.patch:SetTexture(FLAT)
-					card.patch:SetPoint("BOTTOMLEFT", 0, 0)
-					card.patch:SetPoint("BOTTOMRIGHT", 0, 0)
+					-- (1 in from each side: full width it painted over the tab's own side lines for its last 13,
+					-- so they ended ~2 px above the card's line, the user's crop 2026-12-16 "fix the corner".)
+					card.patch:SetPoint("BOTTOMLEFT", 1, 0)
+					card.patch:SetPoint("BOTTOMRIGHT", -1, 0)
 					card.patch:SetHeight(DOWN + 1)
 					card.patch:SetVertexColor(K.RAISED[1], K.RAISED[2], K.RAISED[3], 1)
-					-- (Square bottoms: a tab behind ends on the card's top edge, its rounded bottom corners
-					-- left dark notches on that line (the user's crop 2026-12-11). Its bottom 8 covered in its
-					-- color, its sides drawn down straight, its bottom row left for the card's line.)
-					-- (Its own bottom line left under the cover: the art draws its line ~1 in from a frame's
-					-- edge, so the tab's and the card's ran as two lines 2 apart (run qdbd2, enlarged). The
-					-- tab's color down to the card's line instead, 1 past its bottom, its sides meeting it.)
-					card.cover = card:CreateTexture(nil, "ARTWORK", nil, -1)
-					card.cover:SetTexture(FLAT)
-					card.cover:SetPoint("BOTTOMLEFT", 1, -1)
-					card.cover:SetPoint("BOTTOMRIGHT", -1, -1)
-					card.cover:SetHeight(9)
-					card.sideL, card.sideR = card:CreateTexture(nil, "ARTWORK"), card:CreateTexture(nil, "ARTWORK")
-					for _, t in ipairs({ card.sideL, card.sideR }) do t:SetTexture(FLAT) t:SetSize(1, 11) end
-					-- (1 in, on the art's own side line: at 0 they jogged ~1 off it, run q110d's 8x shot.)
-					card.sideL:SetPoint("BOTTOMLEFT", 1, -2)
-					card.sideR:SetPoint("BOTTOMRIGHT", -1, -2)
+					-- (Square bottoms, clipped, the user 2026-12-16 "these look really bad still": a tab behind
+					-- ends on the card's top edge. Its rounded box is a child frame run CLIP_BELOW past the tab's
+					-- bottom, cut off by the row's clip frame 1 under the tab's bottom, so its sides run straight
+					-- into the card's line, nothing patched to line up by eye (the old cover and side lines
+					-- jogged and left notches at some UI scales: the user's crop, pixels read 2026-12-16).)
+					card.shape = CreateFrame("Frame", nil, card)
+					card.shape:SetFrameLevel(math.max(0, card:GetFrameLevel() - 1)) -- (under the card's own words)
+					-- (In the gaps between tabs the card's top line was 2 rows thick (the tabs hide its upper
+					-- row, the gaps don't): this strip, the tab's color, hides it there too.)
+					card.gapCover = card:CreateTexture(nil, "ARTWORK", nil, -1)
+					card.gapCover:SetTexture(FLAT)
+					card.gapCover:SetHeight(1)
+					-- (The card's line under the tab: its fill now runs down over it (run qd3bc's crop: the line
+					-- showed only in the gaps), so the tab draws the line itself, the edge's color, on its base.)
+					card.baseLine = card:CreateTexture(nil, "ARTWORK", nil, 2)
+					card.baseLine:SetTexture(FLAT)
+					card.baseLine:SetHeight(1)
+					card.baseLine:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 0, -2)
+					card.baseLine:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", 0, -2)
 					-- (Under the first or last tab behind: the card's top line carried out to its squared
-					-- corner, which covered its curve.)
-					card.legLine = card:CreateTexture(nil, "ARTWORK", nil, 1)
+					-- corner, which covered its curve. The three pieces on the legs' frame, over the clip.)
+					local legs = self.legFrame
+					card.legLine = legs:CreateTexture(nil, "ARTWORK", nil, 1)
 					card.legLine:SetTexture(FLAT)
 					card.legLine:SetSize(12, 1)
 					-- (The first and last tab sit on the card's sides: there the card's rounded top corner
 					-- broke its edge under the tab, a gap in the line (the user's crop). Squared: the corner
 					-- filled the card's color, its side drawn up into the tab.)
-					card.leg = card:CreateTexture(nil, "ARTWORK", nil, 1)
+					card.leg = legs:CreateTexture(nil, "ARTWORK", nil, 1)
 					card.leg:SetTexture(FLAT)
 					card.leg:SetWidth(1)
-					card.legFill = card:CreateTexture(nil, "ARTWORK", nil, -2)
+					-- (The picked tab's two side pieces over the card's line: its fill patch covers the line between
+					-- its sides, which left the sides' last pixel missing where they meet it, run q03cf's crop.)
+					card.stubL = legs:CreateTexture(nil, "ARTWORK", nil, 2)
+					card.stubL:SetTexture(FLAT)
+					card.stubL:SetSize(1, 4)
+					card.stubR = legs:CreateTexture(nil, "ARTWORK", nil, 2)
+					card.stubR:SetTexture(FLAT)
+					card.stubR:SetSize(1, 4)
+					card.legFill = legs:CreateTexture(nil, "ARTWORK", nil, -2)
 					card.legFill:SetTexture(FLAT)
 					card.legFill:SetSize(11, 11)
 					card.legFill:SetVertexColor(K.RAISED[1], K.RAISED[2], K.RAISED[3], 1)
@@ -606,14 +636,15 @@ function Studio.Body(parent, width, host)
 					function card.Paint(btn)
 						local on = btn.picked
 						local fill, edge = on and K.RAISED or btn.over and K.HOVER or BACK, btn.over and not on and K.HOVER_EDGE or K.EDGE
-						ns.RoundBox(btn, fill, edge, 8)
-						btn.cover:SetVertexColor(fill[1], fill[2], fill[3], fill[4] or 1)
-						for _, t in ipairs({ btn.sideL, btn.sideR }) do t:SetVertexColor(edge[1], edge[2], edge[3], edge[4] or 1) end
-						btn.cover:SetShown(not on)
-						btn.sideL:SetShown(not on)
-						btn.sideR:SetShown(not on)
+						ns.RoundBox(btn.shape, fill, edge, 8)
+						btn.gapCover:SetVertexColor(fill[1], fill[2], fill[3], fill[4] or 1)
+						btn.gapCover:SetShown(not on)
+						btn.baseLine:SetVertexColor(K.EDGE[1], K.EDGE[2], K.EDGE[3], K.EDGE[4] or 1)
+						btn.baseLine:SetShown(not on)
 						btn.leg:SetVertexColor(K.EDGE[1], K.EDGE[2], K.EDGE[3], K.EDGE[4] or 1)
 						btn.legLine:SetVertexColor(K.EDGE[1], K.EDGE[2], K.EDGE[3], K.EDGE[4] or 1)
+						btn.stubL:SetVertexColor(K.EDGE[1], K.EDGE[2], K.EDGE[3], K.EDGE[4] or 1)
+						btn.stubR:SetVertexColor(K.EDGE[1], K.EDGE[2], K.EDGE[3], K.EDGE[4] or 1)
 						btn.patch:SetShown(on and true or false)
 						btn.top:SetShown(on and true or false)
 						local c = on and K.GOLD or btn.over and { 1, 1, 1 } or { 0.8, 0.78, 0.74 }
@@ -694,6 +725,20 @@ function Studio.Body(parent, width, host)
 				if card.name:GetStringWidth() > w - 26 then card.name:SetFontObject("GameFontNormalSmall") end
 				-- (The last one takes what rounding left, ending on the card's right edge: 2 short, run qdf5b.)
 				card:SetWidth(i == n and (self.width + eL + eR - (n - 1) * (w + GAP)) or w)
+				-- (A tab behind in the clip, its box run past the bottom to be cut; the picked one out of it,
+				-- reaching into the card, its box as tall as it is.)
+				-- (The picked one in the clip too: its box run past the clip's bottom as the others', so its sides
+				-- end on the card's line, joined to it, not on a rounded corner inside the card.)
+				card:SetParent(clip)
+				card.shape:ClearAllPoints()
+				card.shape:SetPoint("TOPLEFT", card, "TOPLEFT", 0, 0)
+				-- (The last tab on the card's right side: its box 1 in, its edge art is drawn ~1 px further out than the
+				-- card's, a 1 px step at the line though the frames match to 0.0 px, run qaf6f's log. Tuned at one
+				-- UI scale (1 unit = 1.2 px): not known at others.)
+				card.shape:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", (i == n and eR > 0) and -1 or 0, -CLIP_BELOW)
+				card.gapCover:ClearAllPoints()
+				card.gapCover:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", i == 1 and 0 or -GAP / 2, -1)
+				card.gapCover:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", i == n and 0 or GAP / 2, -1)
 				card:ClearAllPoints()
 				card:SetPoint("TOPLEFT", self, "TOPLEFT", -eL + (i - 1) * (w + GAP), -(y + (card.picked and 0 or 6)))
 				-- (The first and last on the card's sides (eL/eR past the column): their side of the card squared
@@ -704,6 +749,13 @@ function Studio.Body(parent, width, host)
 				card.leg:SetShown(side ~= nil)
 				card.legFill:SetShown(side ~= nil)
 				card.legLine:SetShown(side ~= nil and not card.picked)
+				-- (The picked tab's inner sides, from just above the card's line to just under it.)
+				card.stubL:ClearAllPoints()
+				card.stubL:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 0, DOWN - 2)
+				card.stubL:SetShown(card.picked and side ~= "LEFT" or false)
+				card.stubR:ClearAllPoints()
+				card.stubR:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", 0, DOWN - 2)
+				card.stubR:SetShown(card.picked and side ~= "RIGHT" or false)
 				if side then
 					-- (On the card's line, ~1 under its top: the art's.)
 					card.legLine:ClearAllPoints()
@@ -711,13 +763,24 @@ function Studio.Body(parent, width, host)
 				end
 				if side then
 					card.leg:ClearAllPoints()
-					card.leg:SetPoint("TOP" .. side, card, "BOTTOM" .. side, side == "LEFT" and 1 or -1, up + 8)
-					card.leg:SetHeight(20)
+					-- (On the settings card's own side, from its top line down: anchored to the card it lands on the
+					-- same pixel column as the card's edge, not 1 off it, and not up inside the tab, where the
+					-- tab's own side is: both made a line 2 thick, the user's crops 2026-12-16, run q03cf.)
+					local box = self.host and self.host.box
+					if box then
+						-- (1 in: the card's edge is drawn 1 inside its frame, run qc098's pixels: its side in column
+						-- 2193 below the leg's, which sat in 2194 beside it.)
+						card.leg:SetPoint("TOP" .. side, box, "TOP" .. side, side == "LEFT" and 1 or -1, 0)
+					else
+						card.leg:SetPoint("TOP" .. side, card, "BOTTOM" .. side, side == "LEFT" and 1 or -1, up)
+					end
+					card.leg:SetHeight(13)
 					card.legFill:ClearAllPoints()
 					card.legFill:SetPoint("TOP" .. side, card, "BOTTOM" .. side, side == "LEFT" and 1 or -1, up - 1)
 				end
 				-- (Over the card's box, which is drawn under this column: StyleEditorPage's.)
 				card:SetFrameLevel(self:GetFrameLevel() + 2)
+				card.shape:SetFrameLevel(math.max(0, card:GetFrameLevel() - 1)) -- (under the card's own words)
 				card:Paint()
 				card:Show()
 			end
@@ -725,6 +788,12 @@ function Studio.Body(parent, width, host)
 			-- (cardsBottom: where the settings card's top edge runs, the tabs' bottom; its rows start under
 			-- the picked tab's reach.)
 			self.cardsBottom = y + H
+			-- (The clip: the row's width and a little past it, to 1 under the tabs behind's bottom, where
+			-- their sides meet the settings card's line.)
+			clip:ClearAllPoints()
+			clip:SetPoint("TOPLEFT", self, "TOPLEFT", -eL - 4, 0)
+			-- (2 under, not 1: run q29ae's crop, the sides stopped ~1.5 px short of the card's line.)
+			clip:SetPoint("BOTTOMRIGHT", self, "TOPRIGHT", eR + 4, -(y + H) - 2)
 			y = y + H + DOWN + 6
 		elseif partTabs then
 			local x = 0

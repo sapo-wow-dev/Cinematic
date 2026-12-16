@@ -220,3 +220,36 @@ L10: Default's editor missing after ns.OpenOptions("Nameplate Style") (passed in
 - Covers: run 4 logs, before and right after the open, SettingsPanel shown, ns.HubTileShowing on Default's canvas, and each Nameplates-area canvas's IsVisible with its tile name, then one shot with no backing of what's on screen. Not covered: why the game and the stand-in differ, if the log shows a plain wrong tile, a code read follows.
 | qd36d | 2026-12-11 | stylestudio lookc | L10 cause: window closed before; after ns.OpenOptions("Nameplate Style") the Nameplates canvas shows at its Show tab (shot), Default's canvas hidden. Code: OpenOptions' HubTab picks Default, then ns.OpenSettingsCategory shows the left-list line, whose OnShow (menu.HubLine) runs ns.OpenFirstTabs (61dadea3 10:35, 7e096bd8 11:10): the icon's first tab over the page asked for. The stand-in fires no OnShow there: why offline showed Default | fix (OK pending): the line's OnShow keeps the page OpenOptions asked for |
 | qacfa | 2026-12-11 | stylestudio lookc | L10 fixed: Default's editor shows after 0.3 s from a closed window (HubTab keeps the asked page, menu.HubLine's OnShow picks it); 122 pass 0 fail; all 12 shots reviewed | none |
+
+## Header row, Quick switch, equal gaps, clipped part cards (2026-12-16, Nameplate style page improvements)
+Built: no title row or switch over the stage on the five tabs (a 12 px spacer); Quick has no switch of its own (it shared Default's handlePlateStyle); no Backdrop button on Quick and Auras; per-page lift so every stage sits the same under the pills; part cards clipped at the settings card's line.
+| Run | Date | Command | Answered | Still open |
+|-----|------|---------|----------|------------|
+| q841f | 2026-12-16 | stylestudio lookc | 267/0: header row, toggle and Backdrop gone on all tabs (shots) | gaps look uneven; card junction bad (user's crop) |
+| q1558 | 2026-12-16 | stylestudio lookc | gap check measured the wrong object (page frame): wasted, test-bug | gaps |
+| qe1f8 | 2026-12-16 | stylestudio lookc | gaps from the pills: Default 22, Quick/Auras/Layout 17, Cast Bars 29 | fix built: lifts 5 and 12 |
+
+## Reevaluation before run 4
+- Broke: "the part cards' patches (cover + side lines) end clean on the settings card's line" didn't hold: the user's crop shows a 1 px jog in a tab's right edge, a notch where the next tab's left edge stops 3 px short of the line, and a doubled line in the gaps.
+- Unknown: whether the clipped cards (box child cut by a clip frame 1 under the tab's bottom, gap strips, legs on their own frame) give straight edges at the user's UI scale; whether the picked tab and the first/last legs still join the card; whether the gap lifts (5, 12) make all five gaps 17.
+- Covers: lookc's gap check (all five within 4 of the first tab's) and the new tabs-square check cover the gaps and the structure; the edges themselves only a shot read pixel by pixel (the junction cropped from the Cast Bars, Default and Quick shots). Not covered: other UI scales (one run, the user's).
+| q29ae | 2026-12-16 | stylestudio lookc | clipped cards: sides straight, no jog/notch/doubled line (Cast Bars crop); gaps 19/17/17/17/29 | sides ~1.5 px short; Cast lift not applied (stack hangs from its switch) |
+| qd3bc | 2026-12-16 | stylestudio lookc | 272/0, gaps 17/17/17/17/16 | line hidden under the tabs (clip 2 under) |
+| q2ed8 | 2026-12-16 | stylestudio lookc | 272/0; Cast Bars crop: line continuous under Colors/Spell name, sides meet it | picked tab's right edge ends ~3 px above the line (Bar card) |
+
+## Reevaluation before run 7
+- Broke: "the picked tab's sides run down to the settings card's line" didn't hold: its fill patch was full width, so it painted over the tab's own side lines for its last 13 units and they ended ~2 px above the line (user's crop, Cast Bars "Bar"). Also "the first/last tab's side is one line": the leg sat 1 in from the edge, beside the tab's own side, a line 2 thick for ~24 px (user's second crop, right edge).
+- Unknown: whether the picked tab in the clip, its patch 1 in from each side and the leg on the edge give a corner joined to the line and a single side line, at the user's UI scale; whether the legFill still covers the settings card's rounded corner under the first/last tab with the leg moved 1 out.
+- Covers: lookc's tabs-square check now tests the picked card in the clip, patch inset, leg on the edge; the pixels only a shot read (Cast Bars picked corner, the last tab's right edge, Default and Quick junctions cropped). Not covered: other UI scales.
+| q03cf | 2026-12-16 | stylestudio lookc | 272/0; picked corner nearly joined (one corner pixel missing at the line); right tab: edge at 2193 + leg at 2194 doubled above the line, left: leg 1 off the card edge, doubled below it | leg on the card's own column, only below the line; picked tab stubs |
+| qc098 | 2026-12-16 | stylestudio lookc | 272/0; picked corner joined (stubs, 2 px tick under the line); leg at the card frame's column, 1 outside its drawn edge: doubled 10 px below the line on both sides | leg 1 in from the card frame |
+| q133f | 2026-12-16 | stylestudio lookc | 272/0; left edge single line; right: leg 2 wide beside a brighter overlap with the card's own edge at rows 13-21 under the line; picked corner joined, stub tick ~3 px under the line | leg 20 tall overlaps the card edge; stub 2 low |
+
+## Reevaluation before run 10
+- Broke: "the legs end where the card's own side starts": the 20 tall leg overlapped the card's straight edge for its last 8 rows (a brighter bar), and the picked tab's stubs poked ~3 px under the line.
+- Unknown: whether a 13 tall leg still covers the card's corner curve (radius 10) with no notch; whether stubs 2 higher end on the line; the 1 px step where the last tab's side meets the card's side (the tab's edge column vs the card's), UI scale dependent.
+- Covers: lookc's tabs-square check (unchanged structure) and shots of Cast Bars, Default, Quick, Layout, Auras read pixel by pixel at both edges and the picked corner. Not covered: other UI scales.
+| q8622 | 2026-12-16 | stylestudio lookc | 272/0; Cast Bars crops: picked corner joined, no tick; left edge one line; right edge one line, no bright overlap, a 1 px step at the line | the 1 px step at the last tab (scale dependent) |
+| q8622 follow-up | 2026-12-16 | stylestudio lookc | queued: junction px log (card, tabs, legs, tab-card difference) | the numbers |
+| qaf6f | 2026-12-16 | stylestudio lookc | 272/0; junction px: first tab left = card left and last tab right = card right on all 5 pages (tab-card 0.0 px); legs 1.2 px wide, 1.2 px in (1 unit = 1.2 px here) | the 1 px step is the edge art, not the frames |
+| q10ed | 2026-12-16 | stylestudio lookc | 272/0; right edge: tab side and card side in the same pixel columns (2192-2193) on Cast Bars (pixels), Default/Quick/Auras crops one line; a 1-2 px nub of the line past the side at the line row | tuned at one UI scale (1 unit = 1.2 px) |

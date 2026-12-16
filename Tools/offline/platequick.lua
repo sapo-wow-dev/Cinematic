@@ -595,6 +595,34 @@ do
 	db.othersMarkLookTextSize, db.plateStyleHeight, db.plateCastTextSize = wasName, wasTall, wasText
 end
 
+-- 3b. No Backdrop button on the Quick or Auras preview (the user 2026-12-16).
+Check(ns.plateQuickPage and ns.plateQuickPage.preview and ns.plateQuickPage.preview.backButton == nil,
+	"Quick: no Backdrop button on its preview")
+Check(not (ns.plateQuickPage and ns.plateQuickPage.preview and ns.plateQuickPage.preview.popButton == nil),
+	"Quick: its Pop out button kept")
+if ns.plateAurasPage and ns.plateAurasPage.preview then
+	Check(ns.plateAurasPage.preview.backButton == nil, "Auras: no Backdrop button on its preview")
+end
+
+-- 4. Quick has no switch of its own (2026-12-16, the user: "turning off quick turns off everything"):
+-- it shared Default's. Flipping it does nothing; Default's still flips, Quick still reads on.
+if ns.HasPageSwitch and ns.FlipPageSwitch and ns.PageSwitchOff then
+	Check(not ns.HasPageSwitch("Nameplate Quick"), "Quick: no page switch of its own")
+	Check(ns.HasPageSwitch("Nameplate Style"), "Default: still has its switch")
+	local wasGeneral = db.styleGeneral
+	db.styleGeneral, db.handlePlateStyle = true, true -- (Enable Style on, as nearly everyone's)
+	local was = db.handlePlateStyle
+	ns.FlipPageSwitch("Nameplate Quick")
+	Check(db.handlePlateStyle == was, "Quick's right-click leaves Default's look as it was")
+	Check(not ns.PageSwitchOff("Nameplate Quick"), "Quick never reads off")
+	ns.FlipPageSwitch("Nameplate Style")
+	Check(db.handlePlateStyle ~= was, "Default's own switch flips (" .. tostring(was) .. " to " .. tostring(db.handlePlateStyle) .. ")")
+	Check(not ns.PageSwitchOff("Nameplate Quick"), "Default off: Quick not turned off by it")
+	ns.FlipPageSwitch("Nameplate Style")
+	Check(db.handlePlateStyle == was, "Default back as it was")
+	db.styleGeneral = wasGeneral
+end
+
 print(("platequick %s: %d pass, %d fail"):format(client, passes, fails))
 if fails > 0 then print(fails .. " FAILED") os.exit(1) end
 print("ALL PASS")

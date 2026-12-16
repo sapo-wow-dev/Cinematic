@@ -429,8 +429,26 @@ local function LookD(r, name, frameId, host, page, preview, holder, box, n)
 		local shownTabs, bad = {}, {}
 		for _, each in ipairs(host.body.cards or {}) do if each:IsVisible() then shownTabs[#shownTabs + 1] = each end end
 		for k, each in ipairs(shownTabs) do
-			if not each.picked and not (each.cover and each.cover:IsVisible() and each.sideL:IsVisible() and each.sideR:IsVisible()) then
+			-- (2026-12-16: a tab behind clipped, its box run past its bottom and cut off by the row's clip; the
+			-- picked one out of it, its box as tall as it is.)
+			local clip = host.body.cardClip
+			local sb, cb = each.shape and each.shape:GetBottom(), each:GetBottom()
+			if not (clip and each:GetParent() == clip and each.shape and sb and cb and sb < cb - 10
+					and (each.picked or each.gapCover:IsVisible())) then
 				bad[#bad + 1] = tostring(each.partId) .. " round"
+			end
+			-- (The picked one's fill patch 1 in from each side, so its side lines run down to the card's line;
+			-- the user's crop 2026-12-16, its edge ended ~2 px above it. The legs on the edge, not 1 in: a
+			-- line 2 thick beside the tab's own side.)
+			if each.picked then
+				local pl, pr, el, er = each.patch:GetLeft(), each.patch:GetRight(), each:GetLeft(), each:GetRight()
+				if not (pl and el and pl > el + 0.2 and pr < er - 0.2) then bad[#bad + 1] = tostring(each.partId) .. " patch over sides" end
+			end
+			if each.leg and each.leg:IsVisible() then
+				-- (on the settings card's own side column, as anchored to it)
+				local e = k == 1 and card:GetLeft() + 1 or card:GetRight() - 1
+				local got = k == 1 and each.leg:GetLeft() or each.leg:GetRight()
+				if not (got and e and math.abs(got - e) <= 0.3) then bad[#bad + 1] = tostring(each.partId) .. " leg off the edge" end
 			end
 			local edgeTab = k == 1 or k == #shownTabs
 			if edgeTab ~= (each.leg and each.leg:IsVisible() or false) then bad[#bad + 1] = tostring(each.partId) .. " corner" end
@@ -440,6 +458,32 @@ local function LookD(r, name, frameId, host, page, preview, holder, box, n)
 			end
 		end
 		r:Verdict(#bad == 0, ("%s: tabs square at the card (%s)"):format(name, #bad > 0 and table.concat(bad, ", ") or "all"))
+		-- (The junction in screen pixels, so a 1 px step between a tab's side and the card's is a number, not a
+		-- crop read by eye: left/right of the settings card, each tab and the first/last leg, and the
+		-- difference to the card's edge. Post-mortem 2026-12-16, seven runs on 1-3 px.)
+		do
+			local physH = GetPhysicalScreenSize and select(2, GetPhysicalScreenSize())
+			local ui = UIParent
+			local perEff = physH and ui and (physH / (ui:GetHeight() * ui:GetEffectiveScale())) or nil
+			local function px(frame, v) return v and perEff and (v * frame:GetEffectiveScale() * perEff) or nil end
+			local function f(v) return v and ("%.1f"):format(v) or "?" end
+			local bl, br = px(card, card:GetLeft()), px(card, card:GetRight())
+			local parts = { ("card %s..%s"):format(f(bl), f(br)) }
+			for _, each in ipairs(host.body.cards or {}) do
+				if each:IsVisible() then
+					local tl, tr = px(each, each:GetLeft()), px(each, each:GetRight())
+					local s = ("%s %s..%s"):format(tostring(each.partId), f(tl), f(tr))
+					if each.leg and each.leg:IsVisible() then
+						local ll, lr = px(each.leg, each.leg:GetLeft()), px(each.leg, each.leg:GetRight())
+						s = s .. (" leg %s..%s"):format(f(ll), f(lr))
+						local edge = each == host.body.cards[1] and tl and bl and (tl - bl) or (tr and br and (tr - br))
+						s = s .. (" tab-card %s"):format(f(edge))
+					end
+					parts[#parts + 1] = s
+				end
+			end
+			r:Log(("%s: junction px (card, tabs, legs): %s"):format(name, table.concat(parts, " | ")))
+		end
 	end
 	-- (A heading named as the picked tab: gone.)
 	if pickedCard then
@@ -1181,6 +1225,7 @@ ns.TestKit.Define({
 			end
 			local function N(v) return v and math.floor(v + 0.5) or -1 end
 			local heights = {}
+			local gapRef -- (the first tab's room under the tabs' line)
 			local TABS = {
 				{ "Nameplate Style", "plates", "Default" },
 				{ "Nameplate Quick", "platequick", "Quick" },
@@ -1310,6 +1355,25 @@ ns.TestKit.Define({
 						:format(name, N(pr and pr - pl), N(cr and cr - cl)))
 					r:Verdict(pt and math.abs((pt - pb) / preview:GetEffectiveScale() - ns.LOOK_C_STAGE_H) <= 2,
 						("%s: the stage %d tall (every tab's %d)"):format(name, N(pt and (pt - pb) / preview:GetEffectiveScale()), ns.LOOK_C_STAGE_H))
+					-- (The room between the tabs' line and the stage: one gap on every tab, 2026-12-16. Run q841f's
+					-- shots: Cast Bars' ~14 px lower than Quick's, Auras' and Layout's, Default's ~6.)
+					do
+						local content = host.holder
+						for _ = 1, 12 do
+							if not content or content.pageTabs then break end
+							content = content:GetParent()
+						end
+						-- (The pills' bottom: pageTabs.panel is the whole page's frame, run q1558's -260 to -461.)
+						local _, lineB = Box(content and content.lookTabs and content.lookTabs[1])
+						local gap = lineB and pt and lineB - pt
+						if gap then
+							gapRef = gapRef or gap
+							r:Verdict(math.abs(gap - gapRef) <= 4, ("%s: %d from the tabs' line down to the stage (the first tab's %d)")
+								:format(name, N(gap), N(gapRef)))
+						else
+							r:Log(name .. ": the gap under the tabs' line not measured")
+						end
+					end
 					-- (the plate inside its stage: its health bar, the game's copy's or the drawn one's)
 					local copy = holder and holder.gamePlate and holder.gamePlate.gameCopy
 					local bar = copy and copy.HealthBarsContainer and copy.HealthBarsContainer.healthBar
@@ -1619,8 +1683,9 @@ ns.TestKit.Define({
 			end
 			local content = PageOf(host.holder, "mockHead")
 			local head = content and content.mockHead
-			r:Verdict(head and head:IsVisible() and head.title:GetText() == ns.L["Nameplate Style"]
-				and head.switch:IsVisible(), "the mock's title and On switch: " .. tostring(head and head.title:GetText()))
+			-- (No title row or On switch since 2026-12-16: a thin spacer; the pills carry the switches.)
+			r:Verdict(head and head:IsVisible() and head:GetHeight() < 20 and not head.title and not head.switch,
+				"the mock has no title row or switch, a spacer " .. tostring(head and head:GetHeight()) .. " tall")
 			-- (Folder tabs over a framed panel round the whole page, as the Nameplates page's
 			-- sections, the user 2026-11-25: "like the screenshot".)
 			local tabPanel = content and content.pageTabs and content.pageTabs.panel
@@ -1884,8 +1949,8 @@ ns.TestKit.Define({
 				for _, t in ipairs(led and led.body.tabs or {}) do if t:IsShown() then ltabs = ltabs + 1 end end
 				r:Verdict(ltabs == 0 and led.body.pickRow and led.body.pickRow.partDrop:IsShown(),
 					("Layout: ten parts in a Part picker, no tabs past the edge (%d tabs)"):format(ltabs))
-				r:Verdict(lhead and lhead:IsVisible() and lhead.title:GetText() == ns.L["Nameplate Layout"],
-					"Layout: the mock's title: " .. tostring(lhead and lhead.title:GetText()))
+				r:Verdict(lhead and lhead:IsVisible() and not lhead.title and not lhead.switch,
+					"Layout: no title row or switch over the previewer")
 				local readout = page and page.readout
 				r:Verdict(not (readout and readout.IsTruncated and readout:IsTruncated()),
 					"Layout: the stage's line whole, not cut: " .. tostring(readout and readout:GetText()))
@@ -2144,8 +2209,7 @@ ns.TestKit.Define({
 					if ns.PaintPageSwitches then ns.PaintPageSwitches() end
 					r:Sleep(0.3)
 					local on = not ns.PageSwitchOff("Cast Bar Style")
-					r:Verdict(on and chead.switch.on == true, ("Cast Bars: off and back on, its switch on again (%s, page %s)")
-						:format(tostring(chead.switch.on), on and "on" or "off"))
+					r:Verdict(on, ("Cast Bars: off and back on, the page on again (page %s)"):format(on and "on" or "off"))
 				end
 				Steady("Cast Bars", cp, GamePlateOf(clp))
 				r:Shot("Cast Bars")

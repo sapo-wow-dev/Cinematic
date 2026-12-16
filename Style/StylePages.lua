@@ -1043,12 +1043,19 @@ function ns.PageTabs(content, list, picked, noPalette)
 end
 
 -- The mock's chrome on a page (Nameplate Style's four tabs): the folder tabs' framed panel
--- round the whole page (the user 2026-11-25, "like the screenshot"), and under the tabs its title with an On switch at the right (the
--- page's own switch: ns.PageSwitchOff / ns.FlipPageSwitch). content.MockSetPage(page):
--- another page's title and switch, Default and Smart sharing one canvas.
-local MOCK_TITLES = { ["Nameplate Marks"] = "Smart Style", ["Nameplate Quick"] = "Quick Settings", ["Nameplate Auras"] = "Auras" }
+-- round the whole page (the user 2026-11-25, "like the screenshot"). content.MockSetPage(page):
+-- which page is shown, Default and Smart sharing one canvas.
+-- (The spacer's height: the page's settings start at 10 less than it under the tabs' line;
+-- was 34 with the title row.)
+local MOCK_HEAD_H = 12
+-- (Room the page's own layout puts under the spacer, taken off so every tab's stage sits the same under the
+-- pills: run qe1f8 measured Default 22, Quick/Auras/Layout 17, Cast Bars 29. Smart shares Default's canvas.)
+-- (Run q29ae: 5 units moved Default 3 on screen (scale ~0.6): now 8 for 17. Cast Bars' stack hangs from its own
+-- page switch, so its 20 (12 on screen) goes there, in MockPageHeader: the title's lift never moved it.)
+local MOCK_LIFT = { ["Nameplate Style"] = 8, ["Nameplate Marks"] = 8 }
+local SWITCH_LIFT = { ["Cast Bar Style"] = 20 }
 function ns.MockPageChrome(content, panel, page)
-	local L = ns.L
+	content.mockLift = content.mockLift or MOCK_LIFT[page]
 	-- (No solid ground under the page or its panel: it sits on the game's own window, as every
 	-- other page (no backing since 2026-12-10). Its two solids (canvas.mockSolid, panel.mockSolid)
 	-- removed, the user 2026-12-11: "why does this page have a background?" ... "remove both".
@@ -1057,63 +1064,16 @@ function ns.MockPageChrome(content, panel, page)
 		content.MockSetPage(page)
 		return
 	end
+	-- (No title row and no switch since 2026-12-16, the user: "row header above the previewer and
+	-- the toggle gone for more space". Each tab's pill carries the switch (right-click) and its
+	-- tip. What's left is a thin spacer the page's settings hang from (DropPageHeader).)
 	local head = CreateFrame("Frame", nil, content)
-	head:SetHeight(34)
-	-- (Inside the framed panel, its title gold as the Nameplates page's section titles.)
+	head:SetHeight(MOCK_HEAD_H)
 	head:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, -8)
 	head:SetPoint("RIGHT", panel, "RIGHT", -6, 0)
 	head.searchSkip = true
-	-- (Look C: the title as the welcome window's card titles, big and gold.)
-	head.title = head:CreateFontString(nil, "OVERLAY", ns.LOOK_C and "GameFontNormalLarge" or "GameFontNormal")
-	head.title:SetPoint("LEFT", 0, 0)
-	-- (The CineMode page's switch, no words: the user 2026-11-26, one look for every switch.)
-	local sw = CreateFrame("Button", nil, head)
-	ns.MakeSwitchLook(sw)
-	sw:SetPoint("RIGHT", -8, 0)
-	head.switch = sw
-	local function Paint()
-		local on = not (ns.PageSwitchOff and ns.PageSwitchOff(head.page))
-		ns.PaintSwitchLook(sw, on)
-	end
-	sw:SetScript("OnClick", function()
-		if ns.FlipPageSwitch then ns.FlipPageSwitch(head.page) end
-		Paint()
-	end)
-	sw:SetScript("OnEnter", function(self) if ns.PageSwitchTip then ns.PageSwitchTip(self, head.page) end end)
-	sw:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	head:SetScript("OnShow", Paint)
-	-- (Again whenever any page switch changes: turned back on from the off card's Turn on, or a
-	-- tab's right-click, it still said Off, the user 2026-11-25.)
-	head.Paint = Paint
-	if not ns.mockHeads then
-		ns.mockHeads = {}
-		local function PaintAll()
-			for each in pairs(ns.mockHeads) do if each.page then each.Paint() end end
-		end
-		for _, name in ipairs({ "PaintPageSwitches", "FlipPageSwitch" }) do
-			if ns[name] then hooksecurefunc(ns, name, PaintAll) end
-		end
-	end
-	ns.mockHeads[head] = true
-	-- (What the page is for: a tooltip on its title, never a line on the page (the mock's
-	-- rule). content.mockTips[page], else the page's intro.)
-	local hover = CreateFrame("Frame", nil, head)
-	hover:SetPoint("TOPLEFT", head.title, "TOPLEFT", -2, 4)
-	hover:SetPoint("BOTTOMRIGHT", head.title, "BOTTOMRIGHT", 2, -4)
-	hover:EnableMouse(true)
-	hover:SetScript("OnEnter", function(self)
-		local tip = content.mockTips and content.mockTips[head.page] or content.introText
-		if not tip then return end
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText(head.title:GetText() or "", 1, 1, 1)
-		GameTooltip:AddLine(tip, nil, nil, nil, true)
-		GameTooltip:Show()
-	end)
-	hover:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	function content.MockSetPage(name)
 		head.page = name
-		head.title:SetText(L[MOCK_TITLES[name] or name])
-		Paint()
 	end
 	content.mockHead = head
 	content.MockSetPage(page)
@@ -1321,9 +1281,9 @@ function ns.SoftEdge(frame)
 end
 
 -- A page under the mock's chrome that makes its own title, intro ("?") and Enable Page
--- switch (Nameplate Layout, Cast Bar Style): those out of sight, the chrome's title and
--- switch standing for them, the intro its title's tooltip. The switch stays, unseen, where
--- the page's settings hang from it.
+-- switch (Nameplate Layout, Cast Bar Style): those out of sight (the chrome has no title
+-- row or switch now; the tab's pill has the switch). The switch stays, unseen, where the
+-- page's settings hang from it.
 function ns.MockPageHeader(content, page, title, intro, switch)
 	if not content.mockHead then return end
 	title:SetText("")
@@ -1337,6 +1297,15 @@ function ns.MockPageHeader(content, page, title, intro, switch)
 		switch:SetAlpha(0)
 		switch:EnableMouse(false)
 		switch:SetHeight(1)
+		-- (Everything under it hangs from it: moved up so this tab's stage sits as far under the pills as the others'.)
+		local lift = SWITCH_LIFT[page]
+		if lift then
+			local point, relative, relPoint, x, y = switch:GetPoint(1)
+			if point then
+				switch:ClearAllPoints()
+				switch:SetPoint(point, relative, relPoint, x, y + lift)
+			end
+		end
 	end
 end
 
@@ -1356,7 +1325,7 @@ function ns.DropPageHeader(content)
 		if content.mockHead then
 			-- (the mock's chrome: the page's settings under its title and switch)
 			title:ClearAllPoints()
-			title:SetPoint("TOPLEFT", content.mockHead, "BOTTOMLEFT", 6, 18)
+			title:SetPoint("TOPLEFT", content.mockHead, "BOTTOMLEFT", 6, 18 + (content.mockLift or 0))
 		elseif tabs and tabs.panel then
 			title:ClearAllPoints()
 			title:SetPoint("TOPLEFT", tabs.panel, "BOTTOMLEFT", 8, 14)

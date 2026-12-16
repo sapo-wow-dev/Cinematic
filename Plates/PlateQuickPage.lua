@@ -1283,6 +1283,9 @@ function ns.CreatePlateAurasPage(kit)
 		holder.zoomSkip, holder.noAutoFit = true, true
 		holder.plainStage = true
 		if holder.sceneButton then holder.sceneButton:Hide() end
+		-- (No Backdrop button on the Nameplate tabs, the user 2026-12-16; as Default's, Layout's, Cast Bars'.)
+		if preview.backButton then preview.backButton:Hide() end
+		preview.backButton = nil
 		local lookC = ns.LookCStage and ns.LookCStage(preview, holder) -- (look C: the wide stage over the settings)
 		Redraw = function()
 			if not holder:IsVisible() then return end
@@ -1344,6 +1347,9 @@ function ns.CreatePlateQuickPage(kit)
 	holder.plainStage = true -- (the Nameplate tabs' plain stage)
 	holder.iconRows = true -- (its stand-in class icon as Class icon's rows say: PlateLayout.lua's CopyClassIcon)
 	if holder.sceneButton then holder.sceneButton:Hide() end
+	-- (No Backdrop button on the Nameplate tabs, the user 2026-12-16; as Default's, Layout's, Cast Bars'.)
+	if preview.backButton then preview.backButton:Hide() end
+	preview.backButton = nil
 	local lookC = ns.LookCStage and ns.LookCStage(preview, holder) -- (look C: the wide stage over the settings)
 	if ns.PlatePreviewStates and not ns.PlatePreviewStates(holder).casting and ns.TogglePlatePreviewState then
 		ns.TogglePlatePreviewState("casting", holder)
