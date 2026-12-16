@@ -9,7 +9,10 @@
 -- timer and the triggers), 6 map: the world map (what pauses the timer), 7
 -- recent: the Recent tab, 8 fold: the Player frame row opened and closed on
 -- each filter (its parts only while open), 9 rest: the Interface tab standing
--- still (no row "can't tell"). Numbers after it run just those
+-- still (no row "can't tell"), 10 upgrades: the top line, the filter chips
+-- beside Sort, a hidden row's "Comes back" line, Show it and its Undo, the
+-- search by what players call a row, the short report (Tools/why-upgrades/
+-- plan.md). Numbers after it run just those
 -- steps (the kit's); names ("tabs card") too: the steps not named leave
 -- themselves out. Into CinematicDB.whytestTestLog. Dev copy only.
 --
@@ -97,6 +100,48 @@ local function TabFit()
 	end
 	if #found < 7 then bad[#bad + 1] = ("%d tabs, not 7"):format(#found) end
 	return #bad > 0 and table.concat(bad, "; ") or nil
+end
+
+-- Frames under the window that pass a test (the chips, rows and buttons are the
+-- panel's own, found by what they hold).
+local function Under(frame, test, out)
+	out = out or {}
+	for _, child in ipairs({ frame:GetChildren() }) do
+		local ok, hit = pcall(test, child)
+		if ok and hit then out[#out + 1] = child end
+		Under(child, test, out)
+	end
+	return out
+end
+local function ButtonText(text)
+	return function(child)
+		return child.GetText and child:GetText() == text and child:IsShown()
+	end
+end
+-- Whether the filter chips end before the Sort button begins (the Problems chip
+-- being the fifth): "" when they do, else what overlaps.
+local function ChipFit()
+	local window = _G.CinematicWhyWindow
+	if not window then return "no Why window" end
+	local chips = Under(window, function(c) return c.key and c.edge and c.text and c:IsShown() end)
+	local sorts = Under(window, function(c) return c.edge and c.text and not c.key and c:GetObjectType() == "Button"
+		and c:IsShown() and (c.text:GetText() == ns.L["Sort"] or c.text:GetText() == ns.L["Sort by status"]) end)
+	local sort = sorts[1]
+	if #chips == 0 or not sort then return ("%d chips, sort %s"):format(#chips, tostring(sort ~= nil)) end
+	local last, problems = 0, false
+	for _, chip in ipairs(chips) do
+		last = math.max(last, chip:GetRight() or 0)
+		if chip.key == "problems" then problems = true end
+	end
+	local line = ("%d chips (Problems %s) end at %.0f, Sort (%s) begins at %.0f, window ends at %.0f"):format(#chips,
+		tostring(problems), last, sort.text:GetText(), sort:GetLeft() or 0, window:GetRight() or 0)
+	return line, last <= (sort:GetLeft() or 0) + 0.5 and problems
+end
+local bgTemp -- (the row ticked on BGs & arenas for the Comes back read: { key, had }, put back)
+local function ReportLines(text)
+	local n = 0
+	for _ in tostring(text or ""):gmatch("[^\n]+") do n = n + 1 end
+	return n
 end
 
 local STEPS = {
@@ -359,10 +404,174 @@ local STEPS = {
 			return (s.bad or 0) == 0, ("%d reads after 1.5 s, %d rows saying can't tell%s"):format(s.reads, s.bad or 0,
 				rested)
 		end },
+	-- (The upgrades of 2026-12-16, Tools/why-upgrades/plan.md. A refused call is
+	-- noted on the Player frame so the Problems chip is there for the fit check.
+	-- Show it ticks a hidden row's Always for a second, Undo puts it back, and
+	-- finish() does if the run is cut off between.)
+	{ name = "upgrades", say = "Just watch: the Why window shows its likely cause, a Show it click and a search.", length = 26,
+		prep = function() ns.WhyWindowTab("interface") end,
+		tick = function(s, t)
+			s.res = s.res or {}
+			local window = _G.CinematicWhyWindow
+			if t >= 0 and not s.marked then
+				s.marked = true
+				for _ = 1, 3 do ns.NoteBlocked("CinematicWhyTest", "PlayerFrame:Show()") end
+				ns.WhyWindowTab("interface")
+				Log("noted 3 refused calls on the Player frame (marks stay till /reload)")
+			end
+			if t >= 1.5 and not s.top then
+				s.top = true
+				local verdict = ns.WhyVerdict and ns.WhyVerdict()
+				Log("top line: " .. tostring(verdict))
+				s.res.top = verdict ~= nil and verdict ~= "" and verdict ~= "?"
+				local fit, ok = ChipFit()
+				Log("chips: " .. fit)
+				s.res.chips = ok and true or false
+				Shot("10 upgrades top and chips")
+			end
+			if t >= 6 and not s.back then
+				s.back = true
+				local ok, found = pcall(ns.WhyGather, "interface")
+				local withBack, itsBack = 0, nil
+				-- (Most hidden rows have nothing ticked, so no line: the one picked below has BGs & arenas ticked.)
+				for _, item in ipairs(ok and found or {}) do
+					if item.back then
+						withBack = withBack + 1
+						if withBack <= 4 then Log(("  comes back | %s: %s"):format(Bare(item.title), Bare(item.back))) end
+					end
+				end
+				local rows = Under(window, function(c) return c.back and c.stripe and c:IsShown() and c.back:GetText()
+					and c.back:GetText() ~= "" end)
+				local over = 0
+				for _, row in ipairs(rows) do
+					if (row.back:GetBottom() or 0) < (row:GetBottom() or 0) - 0.5 then over = over + 1 end
+				end
+				for _, item in ipairs(ok and found or {}) do
+					if item.key == s.key then itsBack = item.back end
+				end
+				Log(("rows with a Comes back line: %d in the list, %d drawn, %d running out of their row; %s: %s"):format(
+					withBack, #rows, over, tostring(s.key), tostring(itsBack)))
+				if s.key then s.res.back = itsBack == ns.L["BGs & arenas"] and #rows >= 1 and over == 0 end
+				Shot("10 upgrades comes back")
+			end
+			if t >= 5 and not s.pick then
+				s.pick = true
+				local ok, found = pcall(ns.WhyGather, "interface")
+				for _, item in ipairs(ok and found or {}) do
+					if not s.key and item.status == "hidden" and item.entry and not item.parent
+						and ns.CanShowRowAlways and ns.CanShowRowAlways(item.key) then
+						s.key, s.title = item.key, Bare(item.title)
+					end
+				end
+				if s.key then
+					s.was = ns.IsCineShowOn(s.key)
+					bgTemp = { key = s.key, had = ns.db.bgShow[s.key] }
+					ns.db.bgShow[s.key] = true -- (ticked, and not where you are: a "Comes back" to read)
+					Log(("Show it on: %s (%s), Always was %s"):format(s.title, s.key, tostring(s.was)))
+					ns.WhyWindowTab("interface", s.key)
+				else
+					Log("Show it: no hidden row it can tick (not tried)")
+				end
+			end
+			if s.key and t >= 7.5 and not s.clicked then
+				local buttons = Under(window, ButtonText(ns.L["Show it"]))
+				s.clicked = true
+				if buttons[1] then
+					buttons[1]:Click()
+					Log("clicked Show it")
+				else
+					s.res.show = false
+					Log("no Show it button on the open row")
+					s.done = true
+				end
+			end
+			if s.clicked and not s.done and t >= 9 and not s.checked then
+				s.checked = true
+				local on = ns.IsCineShowOn(s.key)
+				local undoBtn = Under(window, ButtonText(ns.L["Undo"]))[1]
+				Log(("after the click: Always %s, Undo button %s"):format(tostring(on), tostring(undoBtn ~= nil)))
+				s.res.show = on == true and undoBtn ~= nil
+				Shot("10 upgrades show it done")
+			end
+			if s.checked and t >= 10.5 and not s.undone then
+				s.undone = true
+				if bgTemp then
+					ns.db.bgShow[bgTemp.key] = bgTemp.had
+					bgTemp = nil
+				end
+				local undoBtn = Under(window, ButtonText(ns.L["Undo"]))[1]
+				if undoBtn then undoBtn:Click() end
+				local back = ns.IsCineShowOn(s.key)
+				Log(("after Undo: Always %s (was %s)"):format(tostring(back), tostring(s.was)))
+				s.res.undo = back == s.was
+			end
+			if t >= 12 and not s.search then
+				s.search = true
+				ns.WhyWindowTab("interface")
+				local box = Under(window, function(c) return c:GetObjectType() == "EditBox" end)[1]
+				if box then
+					box:SetText("health bar")
+					local ok, found = pcall(ns.WhyGatherView, "interface", "all", "health bar")
+					local keys = {}
+					for _, item in ipairs(ok and found or {}) do
+						if not item.parent then keys[#keys + 1] = tostring(item.key) end
+					end
+					Log(("search \"health bar\": %d rows (%s)"):format(#keys, table.concat(keys, ", ")))
+					s.res.search = #keys >= 1
+					s.box = box
+					Shot("10 upgrades search health bar")
+				else
+					Log("no search box found")
+				end
+			end
+			if t >= 14 and s.box and not s.cleared then
+				s.cleared = true
+				s.box:SetText("")
+			end
+			if t >= 15 and not s.report then
+				s.report = true
+				local real, got = ns.ShowReportText, nil
+				ns.ShowReportText = function(_, _, text, extra) got = { text = text, extra = extra } end
+				pcall(ns.WhyCompactReport, nil)
+				local compact = got
+				got = nil
+				pcall(ns.WhyFullReport)
+				local full = got
+				ns.ShowReportText = real
+				if compact and full then
+					local a, b = ReportLines(compact.text), ReportLines(full.text)
+					Log(("reports: short %d lines, full %d lines, Full report button %s"):format(a, b,
+						tostring(type(compact.extra) == "table" and full.extra == nil)))
+					for line in tostring(compact.text):gmatch("[^\n]+") do Log("  | " .. Bare(line):sub(1, 150)) end
+					s.res.report = a < b / 3 and type(compact.extra) == "table" and full.extra == nil
+				else
+					Log("report: no text from one of them")
+					s.res.report = false
+				end
+				-- (And the real window once, for a look.)
+				ns.WhyCompactReport(nil)
+				Shot("10 upgrades short report")
+			end
+			if t >= 21 and not s.hid then
+				s.hid = true
+				if _G.CinematicShareWindow then _G.CinematicShareWindow:Hide() end
+			end
+		end,
+		verdict = function(s)
+			local bad, good, out = {}, 0, {}
+			for _, name in ipairs({ "top", "chips", "back", "show", "undo", "search", "report" }) do
+				local v = s.res and s.res[name]
+				out[#out + 1] = ("%s %s"):format(name, v == nil and "not tried" or tostring(v))
+				if v == false then bad[#bad + 1] = name elseif v then good = good + 1 end
+			end
+			if #bad > 0 then return false, "failed: " .. table.concat(bad, ", ") .. ". " .. table.concat(out, ", ") end
+			if good < 5 then return nil, "too little tried. " .. table.concat(out, ", ") end
+			return true, table.concat(out, ", ")
+		end },
 }
 
 -- (Just watch: nothing for you to do in these.)
-local WATCH = { tabs = true, card = true, recent = true, fold = true, rest = true }
+local WATCH = { tabs = true, card = true, recent = true, fold = true, rest = true, upgrades = true }
 
 -- Named in the words typed ("tabs card"): only those; none named: all.
 local function Named(r, name)
@@ -413,7 +622,7 @@ ns.TestKit.Define({
 	name = "whytest",
 	key = "whytestTest",
 	title = "Why window",
-	about = "the Why window's tabs against the game: tabs, hearth, target, card, sit, map, recent, fold, rest (names pick steps)",
+	about = "the Why window's tabs against the game: tabs, hearth, target, card, sit, map, recent, fold, rest, upgrades (names pick steps)",
 	needs = "Out of a fight, a Hearthstone, something to target, somewhere to /sit",
 	cineMode = true, -- (as you play: the cameras and the timer are what it checks)
 	settings = { "teleportVision", "cards", "cameraModes", "pauseCamsInWindows" },
@@ -422,7 +631,17 @@ ns.TestKit.Define({
 		return ("Why page %s"):format(tostring(ns.WhyPageOn and ns.WhyPageOn()))
 	end,
 	finish = function()
+		-- (A run cut off between Show it and Undo: its Undo clicked, so Always is as it was.)
+		local window = _G.CinematicWhyWindow
+		if window and window:IsShown() then
+			for _, button in ipairs(Under(window, ButtonText(ns.L["Undo"]))) do button:Click() end
+		end
+		if bgTemp then
+			ns.db.bgShow[bgTemp.key] = bgTemp.had
+			bgTemp = nil
+		end
 		run = nil
+		if _G.CinematicShareWindow then _G.CinematicShareWindow:Hide() end
 		if _G.CinematicWhyWindow then _G.CinematicWhyWindow:Hide() end
 	end,
 	steps = kitSteps,

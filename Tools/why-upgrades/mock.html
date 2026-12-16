@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Why window upgrades: mock</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#1b1712;font:13px/1.35 "Segoe UI",Arial,sans-serif;color:#ddd;padding:20px;display:flex;gap:14px;align-items:flex-start;min-width:1250px}
+.win{background:#0e0e11;border:1px solid #3a3a3f;box-shadow:0 0 0 1px #000;height:800px;position:relative;padding:14px 16px;width:560px;flex:none;display:flex;flex-direction:column}
+h1{font:30px/1.1 Georgia,serif;color:#ffd100;margin:0;font-weight:normal}
+h2{font:22px/1.2 Georgia,serif;color:#fff;margin:0 0 10px;font-weight:normal}
+.gold{color:#ffd100}.pink{color:#f2a3a3}.green{color:#8fe39a}.grey{color:#8c8c8c}.blue{color:#9cc9ff}
+.x{position:absolute;right:10px;top:8px;color:#aaa;cursor:pointer}
+.verdict{background:rgba(255,255,255,.05);border-left:3px solid #8fe39a;padding:9px 12px;margin:6px 0 8px;display:flex;gap:12px;align-items:center}
+.verdict.bad{border-color:#f2a3a3}.verdict.warn{border-color:#ffd100}
+.verdict .body{flex:1}.verdict .k{font-size:11px;color:#888;text-transform:uppercase;letter-spacing:.05em}
+.verdict .t{font-size:14px;margin:1px 0 2px}.verdict .s{font-size:12px;color:#cfcfcf}
+.verdict .now{font-size:11px;color:#777;margin-top:4px}
+.btn{display:inline-block;padding:5px 12px;background:#1a1a1e;box-shadow:inset 0 0 0 1px #444;color:#ffd100;margin:0 6px 0 0;cursor:pointer;white-space:nowrap;font-size:12px}
+.btn:hover{background:#25252b}
+.btn.go{background:rgba(255,209,0,.14);box-shadow:inset 0 0 0 1px #ffd100}
+.vbtns{display:flex;flex-direction:column;gap:5px}.vbtns .btn{margin:0;text-align:center}
+.tabs{display:flex;gap:2px;border-bottom:1px solid #333;margin:6px 0 8px}
+.tabs span{padding:5px 8px;color:#cbb98a}.tabs .on{background:rgba(255,209,0,.12);color:#ffd100;border-bottom:2px solid #ffd100}
+.search{border:1px solid #6b5a3a;border-radius:10px;padding:5px 10px;color:#ddd;background:#050507;margin:4px 0;font-size:13px;min-height:28px}
+.search .ph{color:#777}
+.hintline{font-size:11px;color:#9cc9ff;margin:2px 4px 4px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+.chip{padding:3px 9px;background:rgba(255,255,255,.05);color:#d9d1c2;cursor:pointer}
+.chip.on{background:rgba(255,209,0,.16);color:#ffd100}.chip small{color:#888;margin-left:4px}
+.chip.prob{color:#f2a3a3}.chip.prob.on{background:rgba(242,163,163,.16)}
+.list{flex:1;overflow:auto;min-height:0}
+.lab{font-size:11px;color:#888;margin:10px 0 2px;text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid #222}
+.row{padding:6px 4px 6px 8px;border-bottom:1px solid rgba(255,255,255,.06);border-left:3px solid transparent;cursor:pointer;position:relative}
+.row:hover{background:rgba(255,255,255,.04)}
+.row.H{border-left-color:#e79a9a}.row.S{border-left-color:#ffd100}.row.G{border-left-color:#777}.row.F{border-left-color:#f2a3a3;background:rgba(242,163,163,.06)}
+.row .st{float:right;font-size:11px;text-align:right;color:#8c8c8c}
+.row .st.h{color:#f2a3a3}.row .st.s{color:#ffd100}
+.row .sub{display:block;color:#999;font-size:12px;margin-top:1px;max-width:380px}
+.row .back{display:block;font-size:11px;color:#8fe39a;margin-top:2px}
+.row .back i{font-style:normal;color:#6aa873;margin-right:3px}
+.row.new .back{outline:1px dashed rgba(143,227,154,.5);outline-offset:1px}
+.detail{display:none;margin:6px 0 2px;padding:8px 10px;background:rgba(255,255,255,.04);font-size:12px;color:#cfcfcf}
+.row.open .detail{display:block}
+.detail .hd{font-size:11px;color:#888;margin:6px 0 2px}.detail .hd:first-child{margin-top:0}
+.detail .rs{padding-left:18px;position:relative;margin-bottom:3px}
+.detail .rs:before{position:absolute;left:0;content:"\2022";color:#8fe39a}.detail .rs.off{color:#8c8c8c}.detail .rs.off:before{color:#666}
+.detail .rs.blk:before{content:"x";color:#f2a3a3}
+.showit{margin:8px 0 2px;padding:8px 10px;border:1px solid rgba(255,209,0,.35);background:rgba(255,209,0,.05)}
+.showit .pre{font-size:12px;color:#e8e0cd;margin-bottom:6px}.showit .pre b{color:#ffd100;font-weight:normal}
+.showit .btn{margin:0 6px 0 0}
+.undo{display:none;margin-top:6px;color:#8fe39a;font-size:12px}
+.foot{padding-top:8px}.foot .hint{font-size:11px;color:#777;margin-bottom:6px}
+.legend{font-size:10px;color:#9cc9ff;margin:0 0 0 6px}
+.tag{display:inline-block;background:#9cc9ff;color:#0e0e11;font-size:10px;font-weight:bold;padding:0 5px;border-radius:8px;margin-right:4px;vertical-align:1px}
+.empty{padding:20px 10px;text-align:center;color:#aaa}
+.note{max-width:420px;font-size:12px;color:#b9ad92;padding-top:6px}
+.note h3{color:#ffd100;font:15px Georgia,serif;margin:12px 0 5px}.note h3:first-child{margin-top:0}
+.note li{margin-bottom:5px}
+.scn{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px}
+.scn .btn{margin:0}.scn .btn.on{background:rgba(255,209,0,.2);box-shadow:inset 0 0 0 1px #ffd100}
+.rep{width:460px}
+.rep pre{flex:1;overflow:auto;background:#050507;border:1px solid #333;padding:10px;font:11px/1.45 Consolas,monospace;color:#d6d0c0;margin:8px 0;white-space:pre-wrap;min-height:0}
+.rep .sw{display:flex;gap:6px}
+</style></head><body>
+
+<div class="win" id="why">
+  <div class="x">x</div>
+  <h1>Cinematic</h1>
+  <h2>Why Is It Showing/Hiding?</h2>
+  <div id="verdict"></div>
+  <div class="tabs"><span class="on">Interface</span><span>Cameras</span><span>Cards</span><span>Visions</span><span>Atmosphere</span><span>Addons</span><span>Recent</span></div>
+  <div class="search" id="search"></div>
+  <div id="sh"></div>
+  <div class="chips" id="chips"></div>
+  <div class="list" id="list"></div>
+  <div class="foot">
+    <div class="hint">Click a row for its reasons and settings. Not listed? Pick it on screen.</div>
+    <span class="btn">Pick a frame on screen</span><span class="btn" id="copy">Copy report</span><span class="btn">Frame log</span>
+  </div>
+</div>
+
+<div class="win rep" id="rep" style="display:none">
+  <div class="x" id="repx">x</div>
+  <h2>Why is it showing? report</h2>
+  <div class="grey" style="font-size:12px">Press Ctrl+C to copy this, then paste it to us on Discord or in a bug report. Short on purpose: only what looks wrong, and what happened lately.</div>
+  <pre id="repText"></pre>
+  <div class="sw"><span class="btn go">Select all</span><span class="btn" id="full">Full report <span class="grey">(every row, 400+ lines)</span></span></div>
+</div>
+
+<div class="note">
+  <h3>Mock notes (try it)</h3>
+  <div class="scn" id="scn"></div>
+  <ul>
+   <li><span class="tag">1</span><b class="gold">Verdict at the top.</b> One cause, one sentence, buttons. Switch the scenarios above: an addon fighting us, the by-design answer, and CineMode off.</li>
+   <li><span class="tag">2</span><b class="gold">Show it.</b> Click "Player frame" or "Target": the button says exactly what it will tick BEFORE you click. After a click, Undo. Rows with no safe change (set by the game) get no button.</li>
+   <li><span class="tag">3</span><b class="gold">Aliases.</b> Type "health bar", "hp", "buffs", "chat" or "map" in Search. A word we don't know shows the Pick-a-frame answer.</li>
+   <li><span class="tag">5</span><b class="gold">Compact report.</b> Click Copy report: about 20 lines instead of 400. Full report is one button away and unchanged.</li>
+   <li><span class="tag">8</span><b class="gold">Comes back when.</b> The green line on each hidden row. Taken from the reasons that are already in the list.</li>
+   <li>Colors: gold = we set it, pink = a fight or a problem, green = comes back, grey = the game's.</li>
+   <li>Mock only: text and numbers are made up to show the layout.</li>
+  </ul>
+</div>
+
+<script>
+// ---- data (made up) ----
+const ROWS=[
+ {k:"player",sec:"Unit frames",title:"Player frame",al:["health bar","hp","health","my frame","unit frame","portrait"],st:"S",stl:"SET BY THE GAME",sub:"The game sets its opacity by your health (up under 95%): addo...",parts:11,back:null,
+  reasons:[["now","The game sets its opacity by your health (up under 95%)"],["now","Another addon (EllesmereUI) also sets it"]],show:null,who:"The game and EllesmereUI own this fade. Cinematic can't change it from here: ask EllesmereUI's page."},
+ {k:"pet",sec:"Unit frames",title:"Pet frame",al:["pet","hunter pet","warlock pet"],st:"H",stl:"HIDDEN",sub:"CineMode hides it: nothing ticked on its row applies right now",parts:8,back:"in combat, or when you have a target",
+  reasons:[["now","CineMode hides it"],["off","Show in: In combat (you are out of combat)"],["off","Show in: Has a target (no target)"]],show:["Show in &gt; Has a target","Pet frame's Show in row"]},
+ {k:"target",sec:"Unit frames",title:"Target",al:["target","enemy health","enemy frame","boss health","health bar"],st:"H",stl:"HIDDEN",sub:"CineMode hides it: nothing ticked on its row applies right now",parts:15,back:"when you have a target",
+  reasons:[["now","CineMode hides it"],["off","Show in: Has a target (no target)"],["off","Show in: In combat (you are out of combat)"]],show:["Show in &gt; Always","Target's Show in row, which today has only 'Has a target' ticked"]},
+ {k:"focus",sec:"Unit frames",title:"Focus",al:["focus"],st:"H",stl:"HIDDEN",sub:"CineMode hides it: nothing ticked on its row applies right now",parts:15,back:"when you have a focus",reasons:[["now","CineMode hides it"],["off","Show in: Has a focus (no focus)"]],show:["Show in &gt; In combat","Focus's Show in row"]},
+ {k:"buffs",sec:"Auras",title:"Buffs",al:["buffs","auras","debuffs","status effects"],st:"H",stl:"HIDDEN",sub:"CineMode hides it: nothing ticked on its row applies right now",parts:4,back:"in combat, or when you hover it",reasons:[["now","CineMode hides it"],["off","Show in: In combat"]],show:["Show in &gt; In combat","Buffs' Show in row"]},
+ {k:"chat",sec:"Chat",title:"Chat window",al:["chat","text","messages","whisper"],st:"H",stl:"HIDDEN",sub:"CineMode hides it: nothing ticked on its row applies right now",parts:12,back:"when a message arrives, or when you hover it",reasons:[["now","CineMode hides it"],["off","Show in: New messages"]],show:["Show in &gt; New messages","Chat's Show in row"]},
+ {k:"minimap",sec:"Map",title:"Minimap",al:["map","minimap","radar","coordinates","zone text"],st:"S",stl:"SHOWING",sub:"Shown while you are mounted",parts:9,back:null,reasons:[["now","Show in: Mounted (you are mounted)"]],show:null},
+ {k:"bars",sec:"Action bars",title:"Action bars",al:["bars","hotbar","abilities","spell bar","skills"],st:"H",stl:"HIDDEN",sub:"CineMode hides it: nothing ticked on its row applies right now",parts:10,back:"in combat, or with a target",reasons:[["now","CineMode hides it"],["off","Show in: In combat"]],show:["Show in &gt; In combat","Action bars' Show in row"]},
+ {k:"extra",sec:"Action bars",title:"Extra action and zone ability",al:["extra button","zone ability"],st:"G",stl:"NOT ON SCREEN",sub:"Cinematic isn't hiding it: the game has nothing to show there right now",parts:2,back:null,reasons:[["now","The game has nothing to show there"]],show:null},
+];
+const SCN={
+ fight:{label:"1. An addon is fighting us",
+  v:{cls:"bad",k:"Likely cause",t:'<span class="pink">EllesmereUI</span> and Cinematic keep undoing each other\'s fade on <span class="gold">Action bars</span>',
+     s:"Undone 5 times in 8 seconds. Cinematic left the frame to EllesmereUI, so it may flicker or stay visible.",btn:[["Show me where","go"],["Who changes it"],["EllesmereUI's setting"]]}},
+ design:{label:"2. Nothing wrong (by design)",
+  v:{cls:"",k:"Likely cause",t:'<span class="green">Nothing is broken.</span> CineMode hides 109 parts on purpose.',
+     s:"Right now you are out of combat, no target, mounted. Look for the part you miss below, or pick it on screen.",btn:[["Pick a frame on screen","go"],["Turn CineMode Off"]]}},
+ off:{label:"3. CineMode is off",
+  v:{cls:"warn",k:"Likely cause",t:'<span class="gold">CineMode is OFF</span>, so Cinematic is hiding nothing.',
+     s:"It turned off because you are in combat in a dungeon. It comes back on by itself when that ends.",btn:[["Turn CineMode On","go"]]}},
+};
+let scn="design",q="",filter="all",open=null,shown={};
+
+function esc(s){return s}
+function renderV(){
+  const v=SCN[scn].v;
+  document.getElementById("verdict").innerHTML=`<div class="verdict ${v.cls}"><div class="body"><div class="k"><span class="tag">1</span>${v.k}</div><div class="t">${v.t}</div><div class="s">${v.s}</div></div><div class="vbtns">${v.btn.map(b=>`<span class="btn ${b[1]||""}">${b[0]}</span>`).join("")}</div></div>`;
+}
+function matches(r){
+  if(!q)return true; const w=q.toLowerCase();
+  return r.title.toLowerCase().includes(w)||r.al.some(a=>a.includes(w));
+}
+function stOf(r){return shown[r.k]?{c:"S",l:"SHOWING",cls:"s"}:{c:r.st,l:r.stl,cls:r.st=="H"?"h":r.st=="S"?"s":""}}
+function renderList(){
+  document.getElementById("search").innerHTML=q?q:'<span class="ph">Search</span>';
+  const found=ROWS.filter(matches);
+  document.getElementById("sh").innerHTML=q&&found.length?`<div class="hintline"><span class="tag">3</span>Matched by name or by what people call it: "${q}"</div>`:"";
+  const hid=ROWS.filter(r=>stOf(r).c=="H").length;
+  document.getElementById("chips").innerHTML=
+   `<span class="chip on">All <small>221</small></span><span class="chip">Showing <small>${33+Object.keys(shown).length}</small></span><span class="chip">Hidden <small>${109-Object.keys(shown).length}</small></span><span class="chip">Addons <small>${scn=="fight"?1:0}</small></span>`+
+   (scn=="fight"?`<span class="chip prob"><span class="tag" style="background:#f2a3a3">1</span>Problems <small>2</small></span>`:`<span class="chip">Problems <small>0</small></span>`)+
+   `<span class="chip" style="margin-left:auto">Sort by status</span>`;
+  let h="",sec=null;
+  if(q&&!found.length){
+    document.getElementById("list").innerHTML=`<div class="empty">Nothing here is called "${q}".<br><span class="grey">Some things aren't in this list. Pick it on the screen and we'll tell you what it is.</span><br><br><span class="btn go">Pick a frame on screen</span></div>`;return;
+  }
+  found.forEach(r=>{
+    const st=stOf(r);
+    if(r.sec!=sec){sec=r.sec;h+=`<div class="lab">${sec}</div>`}
+    const isFight=scn=="fight"&&r.k=="bars";
+    const cls=(isFight?"F":st.c)+(open==r.k?" open":"");
+    const back=(st.c=="H"&&r.back)?`<span class="back"><span class="tag">8</span><i>&#8635;</i>Comes back: ${r.back}</span>`:"";
+    const sub=shown[r.k]?`Shown by your click: ${r.show[0].replace(/&gt;/g,">")}`:isFight?"EllesmereUI and Cinematic keep undoing each other's fade. Undone 5 times in 8 seconds.":r.sub;
+    const stl=isFight?"FIGHTING":st.l;
+    h+=`<div class="row ${cls}" data-k="${r.k}"><span class="st ${isFight?"h":st.cls}">${stl}<br><span style="color:#777">${r.parts} parts</span></span>
+      <span class="gold">${r.title}</span><span class="sub">${sub}</span>${back}
+      <div class="detail" onclick="event.stopPropagation()">${detail(r,st,isFight)}</div></div>`;
+  });
+  document.getElementById("list").innerHTML=h;
+  document.querySelectorAll(".row").forEach(e=>e.onclick=()=>{open=open==e.dataset.k?null:e.dataset.k;renderList()});
+  document.querySelectorAll("[data-show]").forEach(b=>b.onclick=ev=>{ev.stopPropagation();shown[b.dataset.show]=1;renderList()});
+  document.querySelectorAll("[data-undo]").forEach(b=>b.onclick=ev=>{ev.stopPropagation();delete shown[b.dataset.undo];renderList()});
+}
+function detail(r,st,fight){
+  let d="";
+  const now=r.reasons.filter(x=>x[0]!="off"),off=r.reasons.filter(x=>x[0]=="off");
+  d+=`<div class="hd">${st.c=="H"?"Why it's hidden now":"Why it's showing now"}</div>`+now.map(x=>`<div class="rs ${x[0]=="block"?"blk":""}">${x[1]}</div>`).join("");
+  if(off.length)d+=`<div class="hd">What would show it</div>`+off.map(x=>`<div class="rs off">${x[1]}</div>`).join("");
+  if(shown[r.k])d+=`<div class="showit"><div class="pre">Done. <b>${r.show[0]}</b> is ticked on ${r.title}.</div><span class="btn" data-undo="${r.k}">Undo</span><span class="btn">Open the setting</span></div>`;
+  else if(r.show&&st.c=="H")d+=`<div class="showit"><div class="pre"><span class="tag">2</span><b>Show it</b> will tick <b>${r.show[0]}</b> on ${r.show[1]}.<br><span class="grey">Nothing else changes. You can undo it right after.</span></div><span class="btn go" data-show="${r.k}">Show it</span><span class="btn">Open the setting</span></div>`;
+  else if(r.who)d+=`<div class="showit" style="border-color:#555;background:none"><div class="pre grey"><span class="tag">2</span>No button here. ${r.who}</div><span class="btn">Open EllesmereUI's setting</span></div>`;
+  else d+=`<div style="margin-top:8px"><span class="btn">Open the setting</span></div>`;
+  return d;
+}
+// ---- report ----
+const COMPACT=`Cinematic 2.1.41, retail
+CineMode: ON
+Right now: out of combat, no target, in the open world, mounted
+
+LIKELY CAUSE
+  [fight] Action bars: EllesmereUI and Cinematic keep undoing each other's fade (5x in 8 s)
+
+PROBLEM ROWS (2 of 221)
+  [FIGHTING] Action bars   (10 parts)
+      x CineMode fades it
+      x EllesmereUI sets its fade as well
+  [REFUSED]  Action bars   SimpleSpellEfficiency, 31 calls refused
+
+HIDDEN ROWS THE PLAYER SEARCHED OR OPENED
+  [HIDDEN] Target  (15 parts)
+      - Show in: Has a target (no target)
+
+RECENT
+  21:14:07  fight  Action bars  EllesmereUI vs Cinematic
+  21:13:52  refused  Action bars  SimpleSpellEfficiency
+  21:12:41  camera  Idle camera stopped (you moved)
+
+ADDONS ON: EllesmereUI, SimpleSpellEfficiency, Questie
+(Full report: Why window > Copy report > Full report)`;
+document.getElementById("copy").onclick=()=>{rep.style.display="";repText.textContent=COMPACT};
+document.getElementById("repx").onclick=()=>rep.style.display="none";
+document.getElementById("full").onclick=()=>{repText.textContent="Cinematic 2.1.41, retail\nCineMode: ON\n...\n#### INTERFACE ####\n== Unit frames ==\n[SET BY THE GAME] Player frame (11 parts)\n    + The game sets its opacity by your health...\n[HIDDEN] Pet frame (8 parts)\n...\n(every row, every tab: unchanged from today)"};
+// ---- scenarios + search ----
+document.getElementById("scn").innerHTML=Object.keys(SCN).map(k=>`<span class="btn" data-s="${k}">${SCN[k].label}</span>`).join("")+`<span class="btn" data-q="health bar">Search: health bar</span><span class="btn" data-q="map">Search: map</span><span class="btn" data-q="zzz">Search: zzz</span><span class="btn" data-q="">Clear search</span>`;
+function sync(){document.querySelectorAll("[data-s]").forEach(b=>b.classList.toggle("on",b.dataset.s==scn));renderV();renderList()}
+document.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{scn=b.dataset.s;sync()});
+document.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>{q=b.dataset.q;renderList()});
+document.addEventListener("keydown",e=>{if(e.key.length==1&&!e.ctrlKey){q+=e.key;renderList()}else if(e.key=="Backspace"){q=q.slice(0,-1);renderList()}});
+sync();
+</script></body></html>

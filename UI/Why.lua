@@ -120,8 +120,10 @@ local function ColorRule(text, facts)
 end
 
 -- (setting: the id of the setting behind it, for its link: ns.OpenSettingByKey.)
-local function Add(out, state, text, page, setting)
-	out[#out + 1] = { state = state, text = text, page = page, setting = setting }
+-- when: for an "off" line, in a few words what brings it back (the Why window's
+-- "Comes back: ..." under a hidden row): the grid's own column name.
+local function Add(out, state, text, page, setting, when)
+	out[#out + 1] = { state = state, text = text, page = page, setting = setting, when = when }
 end
 
 -- What the Tracking event is now (Mouseover groups): which tracking under
@@ -427,7 +429,7 @@ function ColumnsOf(key, out, always, anyFight, page)
 		if ns.IsPlaceShowOn(column.list, key) then
 			local now = column.list == here or (column.list == "groupShow" and grouped)
 			Add(out, now and "on" or "off", (now and L["%s is ticked, and you're there"]
-				or L["%s is ticked (not where you are now)"]):format(column.label), page)
+				or L["%s is ticked (not where you are now)"]):format(column.label), page, nil, not now and column.label or nil)
 			found = true
 		end
 	end
@@ -438,19 +440,20 @@ function ColumnsOf(key, out, always, anyFight, page)
 		Add(out, now and "on" or "off", (now and calm and L["In combat is ticked, and the Calm Timer after the fight is running"])
 			or (now and L["In combat is ticked, and you're fighting"])
 			or (fighting and L["In combat is ticked, but CineMode doesn't stay on in fights"])
-			or L["In combat is ticked: it shows when a fight starts, until the Calm Timer after it runs out"], page)
+			or L["In combat is ticked: it shows when a fight starts, until the Calm Timer after it runs out"], page, nil,
+			not now and L["In combat"] or nil)
 		found = true
 	end
 	if ns.IsEnemyShowOn(key) then
 		local now = not fighting and enemy
 		Add(out, now and "on" or "off", now and L["Tar enemy is ticked, and you target an enemy"]
-			or L["Tar enemy is ticked: it shows when you target an enemy"], page)
+			or L["Tar enemy is ticked: it shows when you target an enemy"], page, nil, not now and L["Tar enemy"] or nil)
 		found = true
 	end
 	if ns.IsFriendlyShowOn(key) then
 		local now = not fighting and hasTarget and not enemy
 		Add(out, now and "on" or "off", now and L["Tar friendly is ticked, and you target a friend"]
-			or L["Tar friendly is ticked: it shows when you target a friend"], page)
+			or L["Tar friendly is ticked: it shows when you target a friend"], page, nil, not now and L["Tar friendly"] or nil)
 		found = true
 	end
 	if fighting and not calm and ns.FightHold(key) and not always then

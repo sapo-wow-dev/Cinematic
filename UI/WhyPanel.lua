@@ -26,6 +26,8 @@ local TOGGLE_WIDTH = 140 -- (the big CineMode button in the top box)
 local SCROLL_ROOM = 18 -- (the list's scroll bar, right of its rows)
 local ROW_HEIGHT, HEADER_HEIGHT = 38, 24
 local HINT_HEIGHT = 14 -- (one line: the rest is in its tooltip)
+local BACK_HEIGHT = 13 -- (a hidden row's "Comes back" line, over a row's own height)
+local PINK = "|cfff2a3a3"
 local STATUS_COLOR = {
 	shown = { 0.56, 0.89, 0.60 }, partly = { 1, 0.82, 0 }, game = { 1, 0.82, 0 }, hidden = { 0.95, 0.64, 0.64 },
 	idle = { 0.5, 0.5, 0.5 }, unknown = { 0.5, 0.5, 0.5 },
@@ -48,7 +50,10 @@ for i, section in ipairs(SECTIONS) do
 end
 -- (Addons: the rows of other addons' frames, whatever they're doing, and
 -- those another addon fights over or had a change refused on: ns.ChangeMarks.)
-local FILTERS = { { "all", "All" }, { "shown", "Showing" }, { "hidden", "Hidden" }, { "addons", "Addons" } }
+-- (Problems: a row another addon fights over or had a change refused on; its chip
+-- is there only while there's one: ns.ChangeMarks.)
+local FILTERS = { { "all", "All" }, { "shown", "Showing" }, { "hidden", "Hidden" }, { "addons", "Addons" },
+	{ "problems", "Problems" } }
 -- The tabs: Interface (the frames, as above), each feature's that tells the
 -- window about itself (ns.WhyProvider: Cameras, Cards...), and Recent last.
 -- Each has its own filters, always four.
@@ -128,6 +133,7 @@ local PART_PARENT = { raid = "raidplayers", party = "party", rsparty = "rspartyp
 
 local window, flash
 local windowView -- (the window's list, for ns.WhyWindowTab)
+local showed -- (the row Show it just ticked: { key, undo }, for its Undo)
 local Fill -- (below)
 
 -- The page's switch, on everywhere to start with. Off: the page, the window
@@ -210,6 +216,19 @@ local function MainReason(reasons)
 	return reasons[1]
 end
 
+-- A hidden row's "Comes back: ..." line: the columns that would show it (each
+-- reason's `when`, the grid's own column name), up to three; else nil.
+local function BackText(reasons)
+	local list
+	for _, reason in ipairs(reasons) do
+		if reason.state == "off" and reason.when then
+			list = list or {}
+			if #list < 3 then list[#list + 1] = reason.when end
+		end
+	end
+	return list and table.concat(list, ", ") or nil
+end
+
 local function Kind(status)
 	return ((status == "shown" or status == "partly" or status == "game") and "shown")
 		or (status == "hidden" and "hidden") or nil
@@ -268,20 +287,91 @@ local function UnitPartItem(parent, info, at)
 	return { key = "part:" .. tostring(parent.key) .. ":" .. info.part, parent = parent, entry = parent.entry,
 		title = partLabels[info.part] or info.part, status = status, kind = Kind(status), reasons = reasons,
 		main = MainReason(reasons), section = parent.section, sectionLabel = parent.sectionLabel, at = at,
-		settingsPage = page }
+		settingsPage = page, back = status == "hidden" and BackText(reasons) or nil }
 end
 
 -- Whether a row passes the filter chip (All, Showing, Hidden...).
 local function PassesFilter(item, filter)
 	if item.filters then return filter == "all" or item.filters[filter] and true or false end
 	return filter == "all" or (filter == "addons" and (item.section == "addons" or item.addons ~= nil))
-		or filter == item.kind
+		or (filter == "problems" and item.addons ~= nil) or filter == item.kind
 end
--- Whether a row is in the list as filtered and searched (a part: by its own name).
+-- What players call a row, by its key: the search finds it by these as well as
+-- by its name. English only (a word in your own language finds the row by its
+-- name). Lowercase; one string per row, so a search is one plain find.
+local ALIASES = {
+	player = "health bar|health|hp|my frame|portrait|unit frame|mana",
+	petframe = "pet|pet health|hunter pet|warlock pet",
+	totemtimers = "totems|shaman",
+	prd = "personal resource|resource bar|health bar|hp",
+	prdpower = "personal resource|resource bar|energy|rage|mana|combo points",
+	prdmana = "mana",
+	target = "enemy health|enemy frame|target health|boss health|health bar|unit frame",
+	tot = "target's target|target target",
+	focus = "focus target|focus frame",
+	focustot = "focus's target",
+	targetcircle = "selection circle|ring under target",
+	selfhighlight = "circle under me|outline|my outline",
+	party = "group|party members|teammates",
+	raidplayers = "raid frames|group frames|party frames|healer frames",
+	raidmanager = "raid frames|raid manager",
+	minimap = "map|radar|mini map|coordinates|zone text",
+	minimapcoords = "coordinates|coords|map position",
+	minimapclock = "time|clock",
+	minimapmail = "mail|mailbox|new mail",
+	minimapzone = "zone name|location",
+	minimaptracking = "tracking|find herbs|find minerals",
+	minimapcalendar = "calendar|events",
+	quests = "quest|quests|objectives|quest log|tracker|quest tracker",
+	waypoint = "waypoint|quest arrow|arrow",
+	buffs = "auras|debuffs|status effects|buff bar|debuff bar",
+	swing = "auto attack|melee timer|swing",
+	castbar = "casting bar|spell cast|cast",
+	meters = "damage meter|dps|damage|healing meter",
+	cooldowns = "cooldown manager|cdm|abilities|spell cooldowns",
+	cooldownsutility = "cooldown manager|cdm|utility",
+	cooldownsbuffs = "cooldown manager|cdm|tracked buffs|procs",
+	cooldownsbars = "cooldown manager|cdm|tracked bars",
+	mirror = "breath|underwater|breath bar|fatigue",
+	encounter = "boss bar|encounter|boss power",
+	mainbar = "action bar|hotbar|abilities|spell bar|skills|bar 1|main bar",
+	art = "action bar|hotbar|bar art|gryphons|end caps",
+	bar6 = "action bar|hotbar|bar 6",
+	bar7 = "action bar|hotbar|bar 7",
+	bar8 = "action bar|hotbar|bar 8",
+	pet = "pet bar|pet abilities",
+	stance = "stance bar|forms|stances|shapeshift",
+	totems = "totem bar",
+	bags = "inventory|backpack|bag bar|bag",
+	chat = "messages|text|whisper|say|general chat|chat box",
+	chattabs = "chat tabs|channels",
+	voice = "voice chat|voice|speakers",
+	xp = "exp|level|experience|xp|leveling",
+	rep = "reputation|faction|rep bar",
+	durability = "armor|gear|broken gear|repair",
+	errors = "error messages|red text|can't do that|out of range",
+	raidwarning = "raid warning|boss warning|warning text",
+	extra = "extra button|zone ability|extra action",
+	flags = "flag|flag carrier|battleground flag",
+}
+ns.WhyAliasKeys = ALIASES -- (the offline checks)
+-- Whether the rows just listed were found by an alias, not by their name: the
+-- line under the list says so. (Set by Matches, reset by Gather.)
+local aliasMatched = false
+-- Whether a row is in the list as filtered and searched (a part: by its own
+-- name; a frame's row too by what players call it).
 local function Matches(item, words, filter)
 	if not PassesFilter(item, filter) then return false end
-	return words == "" or item.title:lower():find(words, 1, true) ~= nil
-		or (not item.parent and item.sectionLabel:lower():find(words, 1, true) ~= nil)
+	if words == "" or item.title:lower():find(words, 1, true) ~= nil
+		or (not item.parent and item.sectionLabel:lower():find(words, 1, true) ~= nil) then
+		return true
+	end
+	local aliases = not item.parent and ALIASES[item.key]
+	if aliases and aliases:find(words, 1, true) then
+		aliasMatched = true
+		return true
+	end
+	return false
 end
 
 -- A view's rows, each with its status and reasons, in the list's order, a
@@ -357,7 +447,8 @@ local function InterfaceTops()
 			local section, at, parent = RowPlace(key)
 			byKey[key] = { key = key, entry = info.entry, title = tostring(title), status = status, kind = Kind(status),
 				reasons = reasons, main = MainReason(reasons), section = section, sectionLabel = section == "raid" and raidLabel or L[SECTION_LABEL[section]],
-				at = at, parentKey = parent, addons = marks and marks[key] }
+				at = at, parentKey = parent, addons = marks and marks[key],
+				back = status == "hidden" and BackText(reasons) or nil }
 		end
 	end
 	-- The rows that are parts go under their frame's row, when it's listed.
@@ -516,7 +607,7 @@ local function Gather(view, revealAll)
 	local tab = view.tab or "interface"
 	local tops, counts
 	if tab == "interface" then
-		tops, counts = InterfaceTops(), { all = 0, shown = 0, hidden = 0, addons = 0 }
+		tops, counts = InterfaceTops(), { all = 0, shown = 0, hidden = 0, addons = 0, problems = 0 }
 		for _, provider in ipairs(providers) do
 			if provider.into == "interface" then ProviderTops(provider, tops, INTERFACE_FILTER) end
 		end
@@ -531,6 +622,7 @@ local function Gather(view, revealAll)
 	-- (The Sort button: by status within each section; not Recent's, newest first.)
 	if view.sorted and tab ~= "recent" then tops = SortTops(tops) end
 	local found = {}
+	aliasMatched = false
 	local filter = revealAll and "all" or view.filter
 	local words = revealAll and "" or view.search:lower()
 	local searched = words ~= ""
@@ -542,6 +634,7 @@ local function Gather(view, revealAll)
 		end
 		if item.kind then counts[item.kind] = counts[item.kind] + 1 end
 		if item.section == "addons" or item.addons then counts.addons = counts.addons + 1 end
+		if item.addons then counts.problems = counts.problems + 1 end
 	end
 	for _, item in ipairs(tops) do
 		Count(item)
@@ -605,8 +698,8 @@ local function PointOut(item)
 	end)
 end
 
-local function CopyReport()
-	local out = {}
+-- The report's first lines: version, client, CineMode, what you're doing, the Calm Timer.
+local function ReportHeader(out)
 	out[#out + 1] = ("Cinematic %s, %s"):format(ns.Version and ns.Version() or "?",
 		ns.isRetail and "retail" or ("game " .. tostring(select(4, GetBuildInfo()))))
 	if ns.lastCinematic then
@@ -621,6 +714,42 @@ local function CopyReport()
 		out[#out + 1] = ("Calm Timer: %.0f of %.0f sec left%s"):format(calmLeft, calmTotal,
 			full and (", health and power full: ends in %.0f"):format(full) or "")
 	end
+end
+
+-- A row as the reports have it: its status and name, then each reason.
+local function ReportItem(out, item)
+	local pad = item.parent and "    " or ""
+	out[#out + 1] = ("%s[%s] %s%s"):format(pad, Bare(StatusText(item.status, item.label)), item.title,
+		item.right and ("  (" .. Bare(item.right) .. ")") or "")
+	for _, reason in ipairs(item.reasons) do
+		out[#out + 1] = ("%s    %s %s%s"):format(pad, reason.state == "on" and "+" or (reason.state == "block" and "x") or "-",
+			Bare(reason.text), reason.page and (" (" .. ns.PageLabel(reason.page) .. ")") or "")
+	end
+end
+
+-- The addons loaded, by name (not Cinematic's own, nor the game's): who else is in the room.
+local function AddonsOn()
+	local names = {}
+	local GetNum = C_AddOns and C_AddOns.GetNumAddOns or GetNumAddOns
+	local GetInfo = C_AddOns and C_AddOns.GetAddOnInfo or GetAddOnInfo
+	local Loaded = C_AddOns and C_AddOns.IsAddOnLoaded or IsAddOnLoaded
+	if not (GetNum and GetInfo and Loaded) then return names end
+	local count = GetNum()
+	if type(count) ~= "number" then return names end
+	for i = 1, count do
+		local name = GetInfo(i)
+		if type(name) == "table" then name = name.name end
+		if type(name) == "string" and not name:find("^Blizzard_") and not name:find("^Cinematic") and Loaded(i) then
+			names[#names + 1] = name
+		end
+	end
+	return names
+end
+
+-- Every tab and every row, whatever the list is showing: the Full report.
+local function FullReport()
+	local out = {}
+	ReportHeader(out)
 	-- (Every tab and every row, whatever the list is showing.)
 	for _, tab in ipairs(Tabs()) do
 		local ok, found = pcall(Gather, { tab = tab.id, filter = "all", search = "" }, true)
@@ -634,13 +763,7 @@ local function CopyReport()
 					out[#out + 1] = ""
 					out[#out + 1] = "== " .. item.sectionLabel .. " =="
 				end
-				local pad = item.parent and "    " or ""
-				out[#out + 1] = ("%s[%s] %s%s"):format(pad, Bare(StatusText(item.status, item.label)), item.title,
-					item.right and ("  (" .. Bare(item.right) .. ")") or "")
-				for _, reason in ipairs(item.reasons) do
-					out[#out + 1] = ("%s    %s %s%s"):format(pad, reason.state == "on" and "+" or (reason.state == "block" and "x") or "-",
-						Bare(reason.text), reason.page and (" (" .. ns.PageLabel(reason.page) .. ")") or "")
-				end
+				ReportItem(out, item)
 			end
 		end
 	end
@@ -648,6 +771,63 @@ local function CopyReport()
 		"tab and row, whether each is showing or on and why, and what happened lately."],
 		table.concat(out, "\n"))
 end
+
+-- Copy report: short, for a bug report: the likely cause, the rows with a
+-- problem, the row open and those the search found, what happened lately and
+-- the addons loaded. A Full report button in its window gives every row.
+local REPORT_MOMENTS = 8
+local REPORT_ROWS = 6
+local function CopyReport(view)
+	view = view or windowView
+	local out = {}
+	ReportHeader(out)
+	out[#out + 1] = ""
+	out[#out + 1] = "LIKELY CAUSE"
+	out[#out + 1] = "  " .. (view and view.verdictLine or "?")
+	local ok, found, counts = pcall(Gather, { tab = "interface", filter = "all", search = "" }, true)
+	if ok then
+		out[#out + 1] = ""
+		out[#out + 1] = ("ROWS: %d, showing %d, hidden %d, other addons' %d, with a problem %d"):format(counts.all, counts.shown,
+			counts.hidden, counts.addons, counts.problems)
+		local problems, looked = {}, {}
+		local words = view and view.search:lower() or ""
+		for _, item in ipairs(found) do
+			if item.addons and not item.parent then problems[#problems + 1] = item end
+			if view and not item.parent and #looked < REPORT_ROWS and (item.key == view.openKey
+				or (words ~= "" and Matches(item, words, "all"))) then
+				looked[#looked + 1] = item
+			end
+		end
+		if #problems > 0 then
+			out[#out + 1] = ""
+			out[#out + 1] = "ROWS WITH A PROBLEM"
+			for _, item in ipairs(problems) do ReportItem(out, item) end
+		end
+		if #looked > 0 then
+			out[#out + 1] = ""
+			out[#out + 1] = words ~= "" and ("ROWS FOUND BY SEARCHING \"" .. words .. "\"") or "THE ROW OPEN"
+			for _, item in ipairs(looked) do ReportItem(out, item) end
+		end
+	end
+	if #moments > 0 then
+		out[#out + 1] = ""
+		out[#out + 1] = "RECENT"
+		for i = #moments, math.max(1, #moments - REPORT_MOMENTS + 1), -1 do
+			local moment = moments[i]
+			out[#out + 1] = ("  %s  %s  %s  %s%s"):format(moment.clock, moment.kind, moment.title, moment.outcome,
+				moment.text and (": " .. Bare(moment.text)) or "")
+		end
+	end
+	local addons = AddonsOn()
+	out[#out + 1] = ""
+	out[#out + 1] = ("OTHER ADDONS LOADED (%d): %s"):format(#addons, table.concat(addons, ", "))
+	out[#out + 1] = "(Every row: Why window > Copy report > Full report)"
+	ns.ShowReportText(L["Why is it showing? report"], L["Press Ctrl+C to copy this, then paste it to us on Discord or in a bug report. " ..
+		"It's short on purpose: what looks wrong, the rows you had open or searched, and what happened lately. Full report lists every row."],
+		table.concat(out, "\n"), { L["Full report"], FullReport })
+end
+ns.WhyCompactReport = CopyReport -- (the offline checks)
+ns.WhyFullReport = FullReport
 
 -- A settings link: its page opened at the setting behind it (setting: its
 -- id, ns.OpenSettingByKey), glowing; else, on the row's own page (Game
@@ -738,6 +918,25 @@ local function FillDetail(view, item)
 	end
 	for i = lines + 1, #detail.lines do detail.lines[i]:Hide() end
 	for i = headings + 1, #detail.headings do detail.headings[i]:Hide() end
+	-- Show it: for a hidden top row Always can be ticked on; after the click, Done and Undo.
+	local done = showed and showed.key == item.key
+	local canShow = not done and item.status == "hidden" and item.entry ~= nil and not item.parent
+		and ns.CanShowRowAlways and ns.CanShowRowAlways(item.key)
+	detail.showText:SetShown(done or canShow)
+	detail.showIt:SetShown(canShow)
+	detail.undoIt:SetShown(done and true or false)
+	if done or canShow then
+		detail.showText:SetWidth(width - 10)
+		detail.showText:ClearAllPoints()
+		detail.showText:SetPoint("TOPLEFT", detail, "TOPLEFT", 0, -(y + 6))
+		detail.showText:SetText(done and L["Done: Always is ticked on %s's row. Undo puts it back."]:format(item.title)
+			or L["Show it ticks Always on %s's row (Standard Frames), so it shows all through CineMode. Nothing else changes, and you can undo it."]:format(item.title))
+		y = y + 6 + detail.showText:GetStringHeight() + 4
+		local button = done and detail.undoIt or detail.showIt
+		button:ClearAllPoints()
+		button:SetPoint("TOPLEFT", detail, "TOPLEFT", 0, -y)
+		y = y + 22 + 2
+	end
 	detail.open:ClearAllPoints()
 	detail.open:SetPoint("TOPLEFT", detail, "TOPLEFT", 0, -(y + 4))
 	-- (The page of what's doing it now, else the row's own.)
@@ -753,6 +952,29 @@ local function MakeDetail(view)
 	local detail = CreateFrame("Frame", nil, view.list)
 	view.detail = detail
 	detail.lines, detail.headings = {}, {}
+	-- Show it (a hidden row whose Always can be ticked from here: ns.CanShowRowAlways):
+	-- says what it changes before the click, and Undo after it.
+	detail.showText = detail:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	detail.showText:SetJustifyH("LEFT")
+	detail.showText:SetTextColor(0.91, 0.88, 0.8)
+	detail.showIt = ns.PanelButton(detail)
+	detail.showIt:SetSize(112, 22)
+	detail.showIt:SetText(L["Show it"])
+	detail.showIt:SetScript("OnClick", function()
+		local item = detail.item
+		if not item then return end
+		local undo = ns.ShowRowAlways(item.key)
+		showed = undo and { key = item.key, undo = undo } or nil
+		Fill(view)
+	end)
+	detail.undoIt = ns.PanelButton(detail)
+	detail.undoIt:SetSize(112, 22)
+	detail.undoIt:SetText(L["Undo"])
+	detail.undoIt:SetScript("OnClick", function()
+		if showed then ns.UndoShowRowAlways(showed.undo) end
+		showed = nil
+		Fill(view)
+	end)
 	detail.open = ns.PanelButton(detail)
 	detail.open:SetSize(112, 22)
 	detail.open:SetText(L["Open settings"])
@@ -808,6 +1030,12 @@ local function Row(view, index)
 	row.reason:SetJustifyH("LEFT")
 	row.reason:SetWordWrap(false)
 	row.reason:SetTextColor(0.78, 0.76, 0.7)
+	-- (A hidden row: what brings it back, a line of its own under the reason.)
+	row.back = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	row.back:SetPoint("TOPLEFT", row.reason, "BOTTOMLEFT", 0, -2)
+	row.back:SetJustifyH("LEFT")
+	row.back:SetWordWrap(false)
+	row.back:SetTextColor(0.56, 0.89, 0.60)
 	-- (A frame with parts: how many, listed under it while it's open.)
 	row.parts = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 	row.parts:SetPoint("BOTTOMRIGHT", -6, 7)
@@ -895,33 +1123,89 @@ local function MakeChip(view, index)
 	return chip
 end
 
-function Fill(view)
-	if not (view and PageOn() and ns.Flag(view.host:IsVisible())) then return end
-	local list, detail, width = view.list, view.detail, view.listWidth
-	-- The top: CineMode on or off, and what's keeping it off.
+-- The newest fight over a frame (Recent's "fight" lines: a fade put back, a
+-- call refused) from the last few minutes, else nil.
+local FIGHT_RECENT = 600
+local function LatestFight()
+	for i = #moments, 1, -1 do
+		local moment = moments[i]
+		if moment.kind == "fight" then
+			return GetTime() - moment.at < FIGHT_RECENT and moment or nil
+		end
+	end
+end
+
+-- The top: the likely cause, in one place. CineMode off (red, and what's
+-- keeping it off); else a fight over a frame (pink, and a button to it on
+-- Recent); else, when CineMode is hiding rows, that nothing is broken (green);
+-- else the plain "CineMode is ON". Once a Fill (twice a second, while up): a
+-- few string formats, no table.
+local function FillBanner(view)
 	local banner = view.banner
+	local hidden = view.hiddenCount or 0
+	local title, text
+	local action = false
+	banner.kicker:SetText(L["LIKELY CAUSE"])
 	if ns.lastCinematic then
-		banner.stripe:SetColorTexture(0.56, 0.89, 0.60)
-		banner.back:SetColorTexture(1, 1, 1, 0.05)
-		banner.title:SetText(L["CineMode is %s"]:format(GREEN .. L["ON"] .. "|r"))
+		local fight = LatestFight()
 		-- (No cards with Visions left out, Modules.lua.)
-		banner.text:SetText(ns.ModuleLoaded("visions") and L["Cinematic is hiding parts of your interface and running its cameras and cards. " ..
+		local about = ns.ModuleLoaded("visions") and L["Cinematic is hiding parts of your interface and running its cameras and cards. " ..
 			"Each row says what it's doing right now, and why."] or L["Cinematic is hiding parts of your interface and running its cameras. " ..
-			"Each row says what it's doing right now, and why."])
-		banner.page = "CineMode"
+			"Each row says what it's doing right now, and why."]
+		if fight then
+			banner.stripe:SetColorTexture(0.95, 0.64, 0.64)
+			banner.back:SetColorTexture(0.95, 0.4, 0.4, 0.1)
+			-- (A refused call is no fight: said as it is.)
+			title = PINK .. (fight.outcome == L["Refused"] and L["A call on %s was refused"] or L["A fight over %s"])
+				:format(fight.title) .. "|r"
+			text = ("%s (%s)"):format(fight.text or "", Ago(fight.at))
+			banner.page = fight.page or "CineMode"
+			action = true
+		elseif hidden > 0 then
+			banner.stripe:SetColorTexture(0.56, 0.89, 0.60)
+			banner.back:SetColorTexture(1, 1, 1, 0.05)
+			title = GREEN .. L["Nothing is broken."] .. "|r " .. (hidden == 1 and L["CineMode hides 1 part on purpose."]
+				or L["CineMode hides %d parts on purpose."]:format(hidden))
+			text = L["Find the part you miss below, or use Pick a frame on screen."]
+			banner.page = "CineMode"
+		else
+			banner.stripe:SetColorTexture(0.56, 0.89, 0.60)
+			banner.back:SetColorTexture(1, 1, 1, 0.05)
+			title = L["CineMode is %s"]:format(GREEN .. L["ON"] .. "|r")
+			text = about
+			banner.page = "CineMode"
+		end
 	else
-		local text, page = ns.CineOffReason()
+		local reason, page = ns.CineOffReason()
 		-- (Off: red, so it can't be missed.)
 		banner.stripe:SetColorTexture(1, 0.25, 0.25)
 		banner.back:SetColorTexture(1, 0.15, 0.15, 0.18)
-		banner.title:SetText(L["CineMode is %s"]:format(RED .. L["OFF"] .. "|r"))
-		banner.text:SetText(L["So Cinematic isn't hiding anything right now."] .. " " .. text)
+		title = L["CineMode is %s"]:format(RED .. L["OFF"] .. "|r")
+		text = L["So Cinematic isn't hiding anything right now."] .. " " .. reason
 		banner.page = page
 	end
+	banner.title:SetText(title)
+	banner.text:SetText(text)
+	view.verdictLine = Bare(title) .. " " .. Bare(text) -- (the short report's)
 	banner.now:SetText(L["Right now you are: %s"]:format(NowWords()))
 	banner.toggle:SetText(ns.IsCineModeOn() and L["Turn CineMode Off"] or L["Turn CineMode On"])
-	banner:SetHeight(math.max(34 + 20, 10 + banner.title:GetStringHeight() + 4 + banner.text:GetStringHeight() + 6
-		+ banner.now:GetStringHeight() + 10))
+	-- (The button to the fight under the CineMode one; alone, that one is centered.)
+	banner.action:SetShown(action)
+	banner.toggle:ClearAllPoints()
+	if action then
+		banner.toggle:SetPoint("TOPRIGHT", banner, "TOPRIGHT", -10, -10)
+	else
+		banner.toggle:SetPoint("RIGHT", banner, "RIGHT", -10, 0)
+	end
+	local room = action and 34 + 6 + 24 + 20 or 34 + 20
+	banner:SetHeight(math.max(room, 8 + banner.kicker:GetStringHeight() + 2 + banner.title:GetStringHeight() + 4
+		+ banner.text:GetStringHeight() + 6 + banner.now:GetStringHeight() + 10))
+end
+
+function Fill(view)
+	if not (view and PageOn() and ns.Flag(view.host:IsVisible())) then return end
+	local list, detail, width = view.list, view.detail, view.listWidth
+	-- (The top, FillBanner, is filled below, once the rows are counted.)
 
 	-- The tabs, and this tab's filters and line under the list.
 	-- (Each as wide as its text and some room, the room left shared out, so a
@@ -980,21 +1264,40 @@ function Fill(view)
 	end
 
 	local found, counts = Gather(view)
+	if view.tab == "interface" then view.hiddenCount = counts.hidden end
+	FillBanner(view)
+	-- (Problems: only while a row has one, or while it's the filter picked.)
+	local showProblems = view.tab == "interface" and ((counts.problems or 0) > 0 or view.filter == "problems")
 	for i, chip in ipairs(view.filters) do
-		chip.key, chip.label = filterList[i][1], filterList[i][2]
-		local chosen = chip.key == view.filter
-		local count = counts[chip.key] or 0
-		chip.text:SetText(("%s  |cff%s%d|r"):format(L[chip.label], chosen and "e8c860" or "8a8378", count))
-		chip:SetWidth(chip.text:GetStringWidth() + 22)
-		if chosen then
-			chip.back:SetColorTexture(1, 0.82, 0, 0.16)
-			chip.text:SetTextColor(1, 0.82, 0)
-			chip.edge:SetColorTexture(1, 0.82, 0, 0.7)
+		local info = filterList[i]
+		if info and (info[1] ~= "problems" or showProblems) then
+			chip.key, chip.label = info[1], info[2]
+			local chosen = chip.key == view.filter
+			local count = counts[chip.key] or 0
+			chip.text:SetText(("%s  |cff%s%d|r"):format(L[chip.label], chosen and "e8c860" or "8a8378", count))
+			-- (Five chips with the Problems one: less room round each word, so they end before Sort,
+			-- which they overlapped by 9 units at 1613 (q2594).)
+			chip:SetWidth(chip.text:GetStringWidth() + (view.tab == "interface" and showProblems and 12 or 22))
+			if chosen then
+				chip.back:SetColorTexture(1, 0.82, 0, 0.16)
+				chip.text:SetTextColor(1, 0.82, 0)
+				chip.edge:SetColorTexture(1, 0.82, 0, 0.7)
+			else
+				chip.back:SetColorTexture(1, 1, 1, 0.05)
+				chip.text:SetTextColor(0.85, 0.82, 0.76)
+				chip.edge:SetColorTexture(1, 1, 1, 0)
+			end
+			chip:Show()
 		else
-			chip.back:SetColorTexture(1, 1, 1, 0.05)
-			chip.text:SetTextColor(0.85, 0.82, 0.76)
-			chip.edge:SetColorTexture(1, 1, 1, 0)
+			chip:Hide()
 		end
+	end
+	-- (With a fifth chip the Sort button is short, so they fit side by side.)
+	sort.text:SetText(showProblems and L["Sort"] or L["Sort by status"])
+	sort:SetWidth(sort.text:GetStringWidth() + 22)
+	-- (Found by what players call it, not by its name: said under the list.)
+	if view.tab == "interface" and view.search ~= "" and aliasMatched then
+		view.hint:SetText(L["Found by name, or by what players call it."])
 	end
 
 	local y, rows, headers, section, opened = 0, 0, 0, nil, false
@@ -1027,6 +1330,10 @@ function Fill(view)
 		row.key, row.parentKey = item.key, item.parent and item.parent.key or nil
 		local color = STATUS_COLOR[item.status] or STATUS_COLOR.unknown
 		row:SetWidth(width)
+		-- (A hidden row says what brings it back: one more line.)
+		local height = item.back and ROW_HEIGHT + BACK_HEIGHT or ROW_HEIGHT
+		row:SetHeight(height)
+		row.stripe:SetHeight(height - 6)
 		row.stripe:SetColorTexture(color[1], color[2], color[3])
 		row.stripe:SetPoint("TOPLEFT", indent, -3)
 		row.name:SetPoint("TOPLEFT", 12 + indent, -4)
@@ -1044,14 +1351,16 @@ function Fill(view)
 		end
 		row.reason:SetWidth(width - 12 - 8 - indent - room)
 		row.reason:SetText(item.main and item.main.text or "")
+		row.back:SetWidth(width - 12 - 8 - indent)
+		row.back:SetText(item.back and L["Comes back: %s"]:format(item.back) or "")
 		row.parts:SetText(right)
 		row:ClearAllPoints()
 		row:SetPoint("TOPLEFT", list, "TOPLEFT", 0, -y)
 		row:Show()
-		y = y + ROW_HEIGHT
+		y = y + height
 		if item.key == view.openKey then
 			opened = true
-			view.openedAt = y - ROW_HEIGHT
+			view.openedAt = y - height
 			local height = FillDetail(view, item)
 			detail:ClearAllPoints()
 			detail:SetPoint("TOPLEFT", list, "TOPLEFT", 14 + indent, -y)
@@ -1074,7 +1383,8 @@ function Fill(view)
 			or (view.tab ~= "interface" and counts.all == 0 and L["Nothing here right now."])
 			or (counts.all == 0 and L["Cinematic isn't fading any frames right now: its frame pages " ..
 			"are off, or it has only just started. Give it a moment."])
-			or (view.search ~= "" and L["Nothing here is called \"%s\"."]:format(view.search))
+			or (view.search ~= "" and L["Nothing here is called \"%s\". Some things aren't in this list: use Pick a frame on screen " ..
+				"and point at it, and it says what it is."]:format(view.search))
 			or (view.filter == "addons" and L["No other addon's frames are being faded. Cinematic fades the addons it " ..
 				"knows and the frames you add on Addons > Frames. For any other frame, use Pick a frame on screen."])
 			or L["Nothing in this list right now."])
@@ -1113,8 +1423,11 @@ local function MakeView(host, onPick, extra)
 	banner.stripe:SetPoint("TOPLEFT")
 	banner.stripe:SetPoint("BOTTOMLEFT")
 	banner.stripe:SetWidth(3)
+	banner.kicker = banner:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+	banner.kicker:SetPoint("TOPLEFT", 12, -8)
 	banner.title = banner:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-	banner.title:SetPoint("TOPLEFT", 12, -10)
+	banner.title:SetPoint("TOPLEFT", banner.kicker, "BOTTOMLEFT", 0, -2)
+	banner.title:SetJustifyH("LEFT")
 	-- (The text leaves room on the right for the CineMode button: sized by Resize.)
 	banner.text = banner:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	banner.text:SetPoint("TOPLEFT", banner.title, "BOTTOMLEFT", 0, -4)
@@ -1132,6 +1445,18 @@ local function MakeView(host, onPick, extra)
 		Fill(view)
 	end)
 	banner.toggle = toggle
+	-- A fight over a frame as the likely cause: this one goes to its line on Recent.
+	local action = ns.PanelButton(banner)
+	action:SetSize(TOGGLE_WIDTH, 24)
+	action:SetPoint("TOP", toggle, "BOTTOM", 0, -6)
+	action:SetText(L["See the fight"])
+	action:SetScript("OnClick", function()
+		view.tab, view.filter, view.openKey, view.openParent = "recent", "fight", nil, nil
+		view.scroll:SetVerticalScroll(0)
+		Fill(view)
+	end)
+	action:Hide()
+	banner.action = action
 	view.banner = banner
 
 	-- Find a row by name, and the filters with their counts.
@@ -1150,6 +1475,7 @@ local function MakeView(host, onPick, extra)
 	tabsLine:SetHeight(1)
 	tabsLine:SetColorTexture(1, 1, 1, 0.14)
 	view.tabsAnchor = tabsAnchor
+	view.box = box
 	box:SetHeight(20)
 	box:SetAutoFocus(false)
 	box:SetPoint("TOPLEFT", tabsAnchor, "BOTTOMLEFT", 6, -10)
@@ -1218,7 +1544,7 @@ local function MakeView(host, onPick, extra)
 	report:SetSize(120, 24)
 	report:SetText(L["Copy report"])
 	report:SetPoint("LEFT", pick, "RIGHT", 8, 0)
-	report:SetScript("OnClick", function() CopyReport() end)
+	report:SetScript("OnClick", function() CopyReport(view) end)
 	if extra then
 		local button = ns.PanelButton(host)
 		button:SetSize(extra[2], 24)
@@ -1321,6 +1647,7 @@ local function MakeView(host, onPick, extra)
 		if not width or width <= 1 then return end
 		view.width, view.listWidth = width, width - SCROLL_ROOM
 		local textWidth = width - 24 - TOGGLE_WIDTH - 10
+		banner.title:SetWidth(textWidth)
 		banner.text:SetWidth(textWidth)
 		banner.now:SetWidth(textWidth)
 		list:SetWidth(view.listWidth)
@@ -1452,6 +1779,10 @@ function ns.WhyChangesFor(entry)
 		item = { key = key, title = ok and tostring(title) or tostring(key), entry = entry }
 	end
 	ns.ShowChanges(item, true)
+end
+-- The window's top line as it reads now (its likely cause), for the offline checks.
+function ns.WhyVerdict()
+	return windowView and windowView.verdictLine
 end
 function ns.WhyGather(tab)
 	return Gather({ tab = tab, filter = "all", search = "" }, true)

@@ -260,6 +260,18 @@ Check("whytest recent: the other steps left out, DONE", done ~= nil and Has(Log(
 Check("whytest recent: its verdict", Has(Log("whytestTest"), "verdict %u+ recent:") ~= nil,
 	Has(Log("whytestTest"), "verdict"))
 
+-- (The Why window upgrades' step, 2026-12-16: it runs through on the stand-in and
+-- logs every part it tries, however little of it the stand-in can draw.)
+Run("whytest upgrades")
+Advance(60)
+done = Has(Log("whytestTest"), "DONE: ")
+Check("whytest upgrades: ran to its DONE", done ~= nil, done)
+Check("whytest upgrades: its top line and chips logged", Has(Log("whytestTest"), "top line: ") ~= nil
+	and Has(Log("whytestTest"), "chips: ") ~= nil, Has(Log("whytestTest"), "top line"))
+Check("whytest upgrades: no tick error", Has(Log("whytestTest"), "tick error") == nil, Has(Log("whytestTest"), "tick error"))
+Check("whytest upgrades: its verdict", Has(Log("whytestTest"), "verdict %u+ upgrades:") ~= nil,
+	Has(Log("whytestTest"), "verdict"))
+
 local maxLevel, level = GetMaxPlayerLevel, UnitLevel
 GetMaxPlayerLevel = function() return 60 end
 UnitLevel = function() return 60 end

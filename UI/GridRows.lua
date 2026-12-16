@@ -961,6 +961,47 @@ function ns.ListRowParts(Key, columns, columnTips, setAlways, opts)
 	return { menus = menus, words = Words, apply = Apply, grid = grid, keepFollowers = KeepFollowers }
 end
 
+-- The Why window's Show it: ticks a hidden row's Always, as its box on the
+-- Standard Frames page does (the rows that follow it keep their old tick first,
+-- ListRowParts' KeepFollowers), and keeps what it changed so Undo puts it back.
+-- Only the plain rows: not one whose Always is a setting of its own, one with a
+-- rule (a rule replaces the ticks), one a game setting turns off, or one already ticked.
+local function AlwaysRow(key)
+	for _, item in ipairs(ns.COMBAT_SHOW) do
+		if item.key == key then return item end
+	end
+end
+function ns.CanShowRowAlways(key)
+	local item = type(key) == "string" and AlwaysRow(key)
+	if not item or item.setAlways or item.alwaysOn or item.showKey or item.usable then return false end
+	if ns.CINE_SHOW_SETTING[key] or (ns.RuleTest and ns.RuleTest(key)) then return false end
+	return not ns.IsCineShowOn(key)
+end
+function ns.ShowRowAlways(key)
+	if not ns.CanShowRowAlways(key) then return nil end
+	local db, item = ns.GetDB(), AlwaysRow(key)
+	local undo = { key = key, had = db.cineShow[key], followers = {} }
+	for follower, leader in pairs(ns.ROW_FALLBACK or {}) do
+		if leader == key and db.cineShow[follower] == nil and not RaidStyleFollower(follower)
+			and not (ns.FOLLOW_DEFAULTS[follower] == key and ns.RowLeader(follower) == key) then
+			undo.followers[#undo.followers + 1] = follower
+			db.cineShow[follower] = ns.IsCineShowOn(follower) and true or false
+		end
+	end
+	db.cineShow[key] = true
+	if item.apply then item.apply() end
+	if ns.RefreshOptions then ns.RefreshOptions() end
+	return undo
+end
+function ns.UndoShowRowAlways(undo)
+	if type(undo) ~= "table" then return end
+	local db, item = ns.GetDB(), AlwaysRow(undo.key)
+	db.cineShow[undo.key] = undo.had
+	for _, follower in ipairs(undo.followers) do db.cineShow[follower] = nil end
+	if item and item.apply then item.apply() end
+	if ns.RefreshOptions then ns.RefreshOptions() end
+end
+
 -- The Standard Frames table, a row per item, as dropdowns (ShowTable does
 -- the rest: its kit is the page helpers it shares). Returns the last row's
 -- label, to place what comes below.
