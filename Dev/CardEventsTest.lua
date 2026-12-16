@@ -48,8 +48,8 @@
 --             line inside the top bar, a word to a line in the middle; shots
 --  14 rows    CineMode on: Entering combat and an error side by side in the
 --             top bar's middle (the user, 2026-12-10), the two spread round
---             the middle, apart; the error gone, Entering combat back in the
---             middle; the Sleeping bag line (its Test) and a Rested card side
+--             the middle, apart; the error gone, Entering combat staying put (2026-12-16);
+--             the Sleeping bag line (its Test) and a Rested card side
 --             by side; a long name with no room: the error left to the game;
 --             shots
 --  15 notch   no notch: the Settings tab's row shown greyed; CineMode on, a stand-in camera notch in the top bar's middle
@@ -1345,13 +1345,22 @@ ns.TestKit.Define({
 			r:Verdict(cl and el and math.abs((math.min(cl, el) + math.max(cr, er)) / 2 - screenW / 2) < screenW * 0.02,
 				"the two spread round the middle")
 			r:Verdict(cl and el and math.min(cl, el) >= 0 and math.max(cr, er) <= screenW, "both on the screen")
-			-- 2. The error goes: Entering combat slides back to the middle.
+			-- 2. The error goes: Entering combat stays where it started (the
+			-- user, 2026-12-16: cards shifted around as one faded out). Its
+			-- box read before the cut, during the fade and after it's gone.
+			local bl, br = CardEdges("combatIn")
 			ns.Cards.Cut("error")
-			r:Sleep(1.2)
+			r:Sleep(0.15)
+			local fl, fr = CardEdges("combatIn")
+			r:Sleep(1.1)
 			cl, cr = CardEdges("combatIn")
-			r:Log("error gone: " .. Box("combat", cl, cr))
-			r:Verdict(cl and math.abs((cl + cr) / 2 - screenW / 2) < screenW * 0.02 or not cl,
-				"the error gone: Entering combat back in the middle (or over already)")
+			r:Shot("the error gone: Entering combat where it was")
+			r:Log(("error gone: %s, before the cut %s, mid-fade %s; the error's lane %s"):format(Box("combat", cl, cr),
+				Box("combat", bl, br), Box("combat", fl, fr), tostring(select(3, CardEdges("error")) and "still up" or "gone")))
+			r:Verdict(bl and cl and math.abs(cl - bl) < 2 and math.abs(cr - br) < 2,
+				"the error gone: Entering combat stays where it was, not slid to the middle")
+			r:Verdict(not (fl and bl) or math.abs(fl - bl) < 2, "...and did not move while the error faded")
+			r:Verdict(bl and math.abs((bl + br) / 2 - screenW / 2) > 5, "...off the middle (it started beside the error)")
 			ns.Cards.Cut("combatIn")
 			r:Sleep(1.5)
 			-- 3. No room: a name as long as the bar, then an error: left to the game.

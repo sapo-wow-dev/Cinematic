@@ -703,7 +703,7 @@ end
 -- fits on the screen and clear of the bar's other places. The middle's row
 -- spreads evenly round the middle, the left's grows to the right, the
 -- right's to the left, the oldest card first from the side it grows from.
--- When one goes the rest slide back. One that doesn't fit: the rules as ever
+-- When one goes the rest stay put. One that doesn't fit: the rules as ever
 -- (cut in, wait, or an error left to the game), against its own event's card
 -- in the row, else the least important one. A row's waiting cards are its
 -- first lane's. Lines that aren't cards join a row too (the Sleeping bag
@@ -1084,7 +1084,7 @@ end
 -- The card done (or cut short): the next one waiting in its spot, if not
 -- waiting too long (one held through a fight waits its turn however long).
 -- In a row: beside the cards still up if it fits, else it waits on for the
--- next to go; the rest slide back.
+-- next to go; the rest stay where they are.
 function Next(slot)
 	slot.current = nil
 	local row = slot.row
@@ -1110,7 +1110,16 @@ function Next(slot)
 		table.remove(waiting, 1)
 		Note(card, L["dropped"], "off", L["It waited too long behind other cards"])
 	end
-	if row then Arrange(row) end
+	-- (A card going leaves the ones still up where they are: they slid as it
+	-- faded out. Laid out again only when the row is empty of cards, or as
+	-- the next card or line comes.)
+	if row then
+		local up = false
+		for _, lane in ipairs(row.lanes) do
+			if lane.current then up = true break end
+		end
+		if up then slot.shift = 0 else Arrange(row) end
+	end
 end
 
 -- Cards held through a fight (its In a fight: Wait till after), the newest

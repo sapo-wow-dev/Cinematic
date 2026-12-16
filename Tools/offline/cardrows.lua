@@ -173,11 +173,19 @@ do
 	Check("combat then error: Entering combat slid to its place", cue and target and target < 0
 		and math.abs(cue.shiftNow - target) < 0.5, cue and ("%s of %s"):format(tostring(cue.shiftNow), tostring(target)))
 end
--- 2. The error goes: Entering combat slides back to the middle.
-ns.Cards.Cut("error")
-Advance(1)
-Check("error gone: Entering combat back where it'd be alone", Spot("error") == "none"
-	and shifts[Lane("combatIn").frame].to == 0, tostring(shifts[Lane("combatIn").frame].to))
+-- 2. The error goes: Entering combat stays put where it started (user,
+-- 2026-12-16: cards shifted around as one faded out).
+do
+	local frame = Lane("combatIn").frame
+	local before = shifts[frame].to
+	local cueBefore = frame.cue and frame.cue.shiftNow
+	ns.Cards.Cut("error")
+	Advance(1)
+	Check("error gone: Entering combat stays where it was", Spot("error") == "none"
+		and shifts[frame].to == before and before ~= 0, tostring(shifts[frame].to) .. " was " .. tostring(before))
+	Check("error gone: its words' frame not moved", frame.cue and cueBefore and math.abs(frame.cue.shiftNow - cueBefore) < 0.5,
+		frame.cue and tostring(frame.cue.shiftNow) .. " was " .. tostring(cueBefore))
+end
 
 -- 3. An error first, then Entering combat: beside it, nothing cut.
 CutAll()
