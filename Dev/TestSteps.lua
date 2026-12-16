@@ -30,6 +30,58 @@ local function Plain(value)
 	return type(value) == "number" and not (issecretvalue and issecretvalue(value)) and value or nil
 end
 
+-- Numbers the game may keep secret (a text's GetPoint / GetBottom, a unit's
+-- health): type(v) == "number" is TRUE for a secret one, so a guard written
+-- that way lets it through and the first v - w or math.abs(v) errors "attempt
+-- to perform arithmetic on a secret number value" (q4400, 2026-12-16: a whole
+-- run lost, and the step's position log never appeared).
+--   Steps.Num(v)     the number if it is a plain one, else nil: guard with it
+--   Steps.Show(v)    any value as words for a log line: "secret", "nil", or tostring
+--   Steps.Gap(a, b)  |a - b| if both are plain, else nil (a step then says "unreadable")
+-- (Tools/offline/stepslint.py's secret-geometry rule counts the old tests'
+-- type(v) == "number" checks beside a geometry getter with none of these.)
+Steps.Num = Plain
+function Steps.Show(value)
+	if value == nil then return "nil" end
+	if issecretvalue and issecretvalue(value) then return "secret" end
+	return tostring(value)
+end
+function Steps.Gap(a, b)
+	a, b = Plain(a), Plain(b)
+	return a and b and math.abs(a - b) or nil
+end
+
+-- A wait that names a condition in its words ("TOGETHER", "at once", "the
+-- same frame") checks THAT condition with its numbers, not a looser stand-in
+-- (qfb48, 2026-12-16: "two combo texts up" matched a pair 1.3 s apart and
+-- proved nothing about two born together). items: tables with a time in
+-- items[n][key] (default "born"), in any order. Gives i, j, gap for the first
+-- pair born less than `seconds` apart; else nil, nil, nil, closest (the
+-- smallest gap seen, nil with fewer than two): put it in the log so a run that
+-- never matched says how near it came. No tables made: it runs in a WaitFor's
+-- poll.
+function Steps.Together(items, seconds, key)
+	key = key or "born"
+	local closest
+	for i = 1, #items - 1 do
+		local a = Plain(items[i][key])
+		for j = i + 1, #items do
+			local b = Plain(items[j][key])
+			if a and b then
+				local gap = math.abs(a - b)
+				if gap < seconds then return i, j, gap end
+				if not closest or gap < closest then closest = gap end
+			end
+		end
+	end
+	return nil, nil, nil, closest
+end
+-- The log line for it: which pair, how far apart, against what was asked.
+function Steps.TogetherLine(i, j, gap, seconds, closest)
+	if i then return ("pair %d and %d born %.3f s apart (asked: under %.2f s)"):format(i, j, gap, seconds) end
+	return ("no pair born under %.2f s apart (closest %s)"):format(seconds, closest and ("%.3f s"):format(closest) or "none, fewer than 2")
+end
+
 -- CineMode on or off by the switch (ns.IsCineModeOn), then waits till the
 -- game's own state (ns.lastCinematic) follows and the fade is over. Fails
 -- the step's run with why it didn't. opts: keep = a Keep key for what it was,

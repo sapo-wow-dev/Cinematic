@@ -470,6 +470,23 @@ for i = 1, 5 do ns.SelfTextSample("-" .. i, "damage") end
 Check("at most 3 at once", #Live() == 3, #Live())
 Fresh()
 
+-- Two of a kind over you at once (<2 Combo Points>): the 2nd beside the 1st,
+-- not stacked in the middle; Over you keeps both there.
+db.selfTextMerge, db.selfTextSide = false, "lanes"
+local combo1 = ns.SelfTextSample("<1 Combo Points>", "combo")
+local combo2 = ns.SelfTextSample("<2 Combo Points>", "combo")
+Frame(0.04)
+Check("two combo texts on Lanes: the 1st in the middle, the 2nd beside it",
+	math.abs(combo1.x) < 1 and math.abs(combo2.x) >= 80, ("%s, %s"):format(tostring(combo1.x), tostring(combo2.x)))
+Fresh()
+db.selfText_comboSide, db.selfTextMerge, db.selfTextSide = "over", false, "lanes"
+combo1 = ns.SelfTextSample("<1 Combo Points>", "combo")
+combo2 = ns.SelfTextSample("<2 Combo Points>", "combo")
+Frame(0.04)
+Check("combo set to Over you: both stay in the middle", math.abs(combo1.x) < 1 and math.abs(combo2.x) < 1)
+db.selfText_comboSide, db.selfTextSide = "general", "free"
+Fresh()
+
 -- A kind's own parts.
 db.selfTextMerge = false
 db.selfText_damageSize = 2
@@ -999,6 +1016,27 @@ do
 		Check("row: follows as the camera swaps, climbing on", math.abs(slid.x - 140) < 0.01
 			and math.abs(slid.y - (384 - TWIN - 20 + 225 * 0.96 / 1.9)) < 0.01, ("%s %s"):format(slid.x, slid.y))
 		Check("row: the page's own settings read as saved", ns.SelfTextPart("heal", "Show") == false)
+		Tick(3)
+		-- Two combo texts born together, the row's defaults (Over you), the user
+		-- 2026-12-16: the 1st over you, the 2nd beside it; one a second after the
+		-- two back over you; a lone one over you too.
+		db.selfTextMerge, db.selfTextSide = false, "over"
+		local c1 = ns.SelfTextSample("<1 Combo Point>", "combo")
+		local c2 = ns.SelfTextSample("<2 Combo Points>", "combo")
+		Tick(0.04)
+		Check("row: two combo texts born together, the 2nd beside the 1st (the user's q7d39)",
+			c1 and c2 and c1.side == 0 and c2.side ~= 0,
+			("%s, %s"):format(tostring(c1 and c1.side), tostring(c2 and c2.side)))
+		Tick(1)
+		local c3 = ns.SelfTextSample("<3 Combo Points>", "combo")
+		Tick(0.04)
+		Check("row: a combo text a second after, over you again", c3 and c3.side == 0, tostring(c3 and c3.side))
+		Tick(3)
+		local heal1 = ns.SelfTextSample("-5", "damage")
+		local heal2 = ns.SelfTextSample("-6", "damage")
+		Tick(0.04)
+		Check("row: other kinds born together stay over you", heal1 and heal2 and heal1.side == 0
+			and heal2.side == 0, ("%s, %s"):format(tostring(heal1 and heal1.side), tostring(heal2 and heal2.side)))
 		Tick(3)
 		db.selfTextStyle = true
 		ns.RefreshSelfTextStyle()

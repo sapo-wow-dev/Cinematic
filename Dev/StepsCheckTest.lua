@@ -6,6 +6,9 @@
 --   world  Steps.Need outOfFight meets at once out of a fight; the crowd read
 --          sees real plates (plates, reachable, players add up) without waiting
 --   watch  Steps.WatchParts over the plates there are: runs, counts looks
+--   secret Steps.Num / Gap / Show on a number this client keeps secret (your
+--          health: "secret/2116" in the context line on WoW Forever), no
+--          arithmetic error; Steps.Together on two times
 local _, ns = ...
 local Steps = ns.TestSteps
 
@@ -39,6 +42,20 @@ ns.TestKit.Define({
 			end }
 			local ok = Steps.WatchParts(r, spec, "plate watch", 2, nil, nil, false)
 			r:Log("watch ran: " .. tostring(ok) .. " (a pass or a fail by what it saw is fine; an error is not)")
+		end },
+		{ key = "secret", title = "secret numbers and 'together' as numbers", handsOff = true, run = function(r)
+			-- (Your health is secret on WoW Forever, out of a fight too: the context line's
+			-- "health secret/2116". Where it isn't, the same calls are checked on plain numbers.)
+			local a, b = UnitHealth("player"), UnitHealthMax("player")
+			local secret = issecretvalue and (issecretvalue(a) or issecretvalue(b)) or false
+			r:Log(("health %s, max %s, secret %s"):format(Steps.Show(a), Steps.Show(b), tostring(secret)))
+			local ok, gap = pcall(Steps.Gap, a, b)
+			r:Verdict(ok and (secret and gap == nil or gap ~= nil), ("Steps.Gap: no error, %s"):format(secret and "nil for a secret" or "a number"))
+			r:Verdict(secret and Steps.Num(a) == nil or (not secret and Steps.Num(a) ~= nil), "Steps.Num: nil for a secret, the number otherwise")
+			local i, j, g = Steps.Together({ { born = 10 }, { born = 10.2 } }, 0.3)
+			r:Verdict(i == 1 and j == 2 and math.abs(g - 0.2) < 1e-6, Steps.TogetherLine(i, j, g, 0.3))
+			local n, _, _, closest = Steps.Together({ { born = 10 }, { born = 11.3 } }, 0.3)
+			r:Verdict(n == nil and closest and math.abs(closest - 1.3) < 1e-6, Steps.TogetherLine(n, nil, nil, 0.3, closest))
 		end },
 	},
 })

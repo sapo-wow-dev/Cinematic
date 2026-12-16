@@ -78,7 +78,12 @@ local function ComboApart(list, least)
 	local dx = (a.x and b.x) and math.abs(a.x - b.x) or 0
 	local dy = (a.bottom and b.bottom) and math.abs(a.bottom - b.bottom) or (a.y and b.y and math.abs(a.y - b.y)) or (a.yPos and b.yPos and math.abs(a.yPos - b.yPos)) or nil
 	if dy == nil then return false, ("places unreadable (secret): across %.1f"):format(dx) end
-	return dx >= (least or 12) or dy >= (least or 12), ("apart across %.1f, up %.1f"):format(dx, dy)
+	-- (Beside: the 2nd on another side than the 1st, the user 2026-12-16; the x is
+	-- secret on the mirror, the side is ours and plain. Both q7d39 and q0105 passed
+	-- on "up" alone with the two in one column.)
+	local beside = a.side ~= nil and b.side ~= nil and a.side ~= b.side
+	return (beside or dx >= (least or 12)) and dy >= 12, ("apart across %.1f, up %.1f, sides %s and %s"):format(dx, dy,
+		tostring(a.side), tostring(b.side))
 end
 
 -- (Step 3: the game's last drawn message's color, as it gave it to its
@@ -359,7 +364,13 @@ ns.TestKit.Define({
 			ComboLines(r, list)
 			r:Shot("combo real", { behind = list[1] and list[1].text, before = 0 })
 			r:Log(("mirrored %d, unread %d"):format((stats.mirrored or 0) - mirrored0, (stats.mirrorUnread or 0) - unread0))
-			local apart, detail = ComboApart(list, 30)
+			-- (The pair that was born together, not the first two up: q1e80's 2nd and 3rd were
+			-- 0.017 s apart and the 1st 1.4 s before them; the verdict took the 1st and 2nd.)
+			local pair = list
+			for i = 2, #list do
+				if list[i].born - list[i - 1].born < 0.3 then pair = { list[i - 1], list[i] } break end
+			end
+			local apart, detail = ComboApart(pair, 30)
 			Verdict(r, apart, detail)
 		end },
 	},

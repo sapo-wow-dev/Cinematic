@@ -96,6 +96,27 @@ or a line in the ledger saying why it doesn't apply):
   mounted, flying, dead.
 - **Secret values**: every read the feature makes, in and out of combat
   (Forever makes most fight reads secret). Log type and `issecretvalue`.
+  **`type(v) == "number"` is TRUE for a secret number**, so it is not a guard:
+  a text's `GetPoint` / `GetBottom`, a plate's size, a unit's health all
+  error on the first `a - b` or `math.abs(a)` (q4400, 2026-12-16: a whole run
+  lost, and the step's position lines never reached the log). In a test use
+  `Steps.Num(v)` (the number or nil), `Steps.Gap(a, b)` (nil if either is
+  secret: the verdict then says "unreadable", never errors) and `Steps.Show(v)`
+  in log lines. `python -I Tools/offline/stepslint.py` counts the unguarded ones
+  (rule `secret-geometry`; the old tests are in its baseline and only go down).
+- **A wait is the user's condition, with its numbers** (qfb48, 2026-12-16): the
+  user said the two texts happen "at the same time", the wait said "two texts
+  up", and a pair 1.3 s apart passed it and proved nothing. Write the prompt's
+  condition as the check: `Steps.Together(items, 0.3)` gives the first pair born
+  under that apart (or the closest gap), `Steps.TogetherLine(...)` is the log
+  line saying which pair and how far apart. A wait whose words say "together /
+  at once / same time / same frame" without `Steps.Together` is counted by
+  stepslint (rule `together-wait`). A pass that did not meet the user's
+  condition is not a pass: check it before queueing, and say what the check
+  would have accepted that the user's case would not.
+- **Data before a cause**: when an offline probe cannot show the number the
+  question is about (the harness' screen scale made every height tiny), do not
+  change the code on a guess. Log the numbers in one in-game run first.
 - **Protection**: InCombatLockdown, protected / forbidden frames, taint, the
   dev error and BLOCKED counts before and after each step.
 - **Clients**: Forever first. Retail only when the user brings it up; a
@@ -182,6 +203,7 @@ Inside a step (each `run = function(r)`, in a coroutine):
 | `r:Overlaps(control, page, { its label })` | what a placed control covers on its page: every visible button, tab, box, slider and line of text it overlaps (empty: clear). **Every control you place or move on a settings page gets it**, in game (offline stand-ins have no layout) |
 | `r:Proven(what)` | true (logged "proven, not checked again") unless the run is `full`: `if not r:Proven("seen in run 3") then <check or question> end` |
 | `r:Log(text)` | anything else worth having |
+| `Steps.Num(v)`, `Steps.Gap(a, b)`, `Steps.Show(v)`, `Steps.Together(items, seconds)` + `Steps.TogetherLine(...)` | **secret-safe reads and the user's "at once" as numbers** (section 3, Secret values): never `type(v) == "number"` as a guard, never a looser stand-in for the condition a wait's words state. Checked in `Tools/offline/teststeps.lua`, counted by `stepslint.py` (`--selftest` runs the rules on q4400's and qfb48's own code) |
 | `Steps.Cine(r, on)`, `Steps.Need(r, "crowd" \| "outOfFight" \| "fight" \| "enemyTarget", opts)`, `Steps.WatchParts(...)`, `Steps.FriendRows(r, plate, name)` | **the library, `ns.TestSteps` (Dev/TestSteps.lua): take these, never write your own `Cine`, `Crowd` or "Leave the fight" wait.** A Need shows what it sees under the box once a second, logs it every 10 s, and has "Can't do it" at once (returns false: skip the step). A world wait on something the world must do (a player with a target) uses `Steps.Need`, found by the part shown, and a plate's unit is `Steps.UnitOf(plate)` (`namePlateUnitToken` is nil on Forever's plates). New piece: add it to the library with a check in `Tools/offline/teststeps.lua` and a step in `/cine debug kitparts`. `python -I Tools/offline/stepslint.py` fails a test that makes its own copy (the old ones are in its baseline and only go down) |
 
 Never call `Sleep` / `Shot` / `WaitFor` inside a pcall (Lua 5.1 can't yield

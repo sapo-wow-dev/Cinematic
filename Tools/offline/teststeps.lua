@@ -262,6 +262,51 @@ do
 		and r.sets.nameAlwaysFriends == true)
 end
 
+-- Num / Show / Gap: a secret number is a "number" to type(), so only issecretvalue tells ----
+do
+	-- (Pretend secret: a table the game would hand over as a number; the real
+	-- thing errors on arithmetic, which Gap must never reach.)
+	local secret = setmetatable({}, { __sub = function() error("attempt to perform arithmetic on a secret number value") end })
+	local realType, realSecret = type, issecretvalue
+	issecretvalue = function(v) return v == secret end
+	type = function(v) if v == secret then return "number" end return realType(v) end
+	Check("Num: a plain number comes back", Steps.Num(12.5) == 12.5)
+	Check("Num: a secret number is nil, though type() says number", realType(secret) == "table" and type(secret) == "number"
+		and Steps.Num(secret) == nil)
+	Check("Num: a string and nil are nil", Steps.Num("3") == nil and Steps.Num(nil) == nil)
+	Check("Show: plain, nil and secret as words", Steps.Show(2) == "2" and Steps.Show(nil) == "nil" and Steps.Show(secret) == "secret")
+	Check("Gap: two plain numbers", Steps.Gap(10, 4) == 6 and Steps.Gap(4, 10) == 6)
+	local ok, gap = pcall(Steps.Gap, secret, 5)
+	Check("Gap: a secret number gives nil, no arithmetic error", ok and gap == nil, tostring(gap))
+	ok, gap = pcall(Steps.Gap, 5, secret)
+	Check("Gap: the same the other way round", ok and gap == nil, tostring(gap))
+	local items = { { born = 0 }, { born = 1.293 }, { born = secret } }
+	local pOk, i, _, _, closest = pcall(Steps.Together, items, 0.3)
+	Check("Together: a secret time is skipped, no error", pOk and i == nil and closest and math.abs(closest - 1.293) < 1e-9, tostring(i))
+	type, issecretvalue = realType, realSecret
+end
+
+-- Together: the user's condition with its numbers (qfb48's pair 1.3 s apart must NOT match) ----
+do
+	local apart = { { born = 100.0 }, { born = 101.293 } }
+	local i, j, gap, closest = Steps.Together(apart, 0.3)
+	Check("Together: a pair 1.293 s apart is not 'together' (qfb48)", i == nil and gap == nil and math.abs(closest - 1.293) < 1e-9, closest)
+	Check("Together: its line says how near it came", Steps.TogetherLine(i, j, gap, 0.3, closest) == "no pair born under 0.30 s apart (closest 1.293 s)",
+		Steps.TogetherLine(i, j, gap, 0.3, closest))
+	local near = { { born = 100.0 }, { born = 100.4 }, { born = 100.55 } }
+	i, j, gap = Steps.Together(near, 0.3)
+	Check("Together: the pair under 0.3 s is found (2 and 3, 0.15 s)", i == 2 and j == 3 and math.abs(gap - 0.15) < 1e-9, tostring(i) .. "," .. tostring(j))
+	Check("Together: its line names the pair and the ask", Steps.TogetherLine(i, j, gap, 0.3) == "pair 2 and 3 born 0.150 s apart (asked: under 0.30 s)",
+		Steps.TogetherLine(i, j, gap, 0.3))
+	local unsorted = { { born = 5.1 }, { born = 9 }, { born = 5.0 } }
+	local ui, uj = Steps.Together(unsorted, 0.3)
+	Check("Together: any order", ui == 1 and uj == 3)
+	i, j, gap, closest = Steps.Together({ { born = 1 } }, 0.3)
+	Check("Together: one item is not a pair", i == nil and closest == nil and Steps.TogetherLine(i, j, gap, 0.3, closest):find("none, fewer than 2"))
+	local ai, aj = Steps.Together({ { at = 1 }, { at = 1.1 } }, 0.3, "at")
+	Check("Together: another time key", ai == 1 and aj == 2)
+end
+
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 -- luacheck: pop
 os.exit(fails == 0 and 0 or 1)

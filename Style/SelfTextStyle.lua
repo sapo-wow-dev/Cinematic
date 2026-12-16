@@ -605,6 +605,29 @@ local function Show(board, words, group, crit, r, g, b, kind, theirs)
 	-- (A board not drawn yet: where you are now, so its first text picks the right side.)
 	if board.youX == nil and board.you then board.youX = board.you() or 0 end
 	text.group, text.crit, text.side = group, crit, SideOf(group, board.youX or 0)
+	-- (Lanes: a kind with the middle lane (<2 Combo Points>) with one of its own
+	-- still up: this one beside it, the other side of the middle, so two at once
+	-- aren't stacked in one column. Only on Lanes, and not a kind set to Over you.
+	-- Free and Over you keep their middle: no side to be free on, the user 2026-11-21.)
+	-- (And the Follow HUD's row, Text on You off, its defaults put every text over
+	-- you: <1 Combo Point> and <2 Combo Points> born together then sat in one
+	-- column, the 2nd on the 1st's icons, the user 2026-12-16, q7d39 and q0105:
+	-- same x, one frame. Only a combo text born under TOGETHER s after another
+	-- one; hits seconds apart stay over you. Cost: a short walk of the texts up,
+	-- only for a combo text, no garbage.)
+	local lanes = DB().selfTextSide == "lanes"
+	local together = not lanes and held.row and not board.preview and group == "combo"
+	if text.side == 0 and Part(group, "Side") == "general" and (together or lanes) then
+		local now = together and GetTime()
+		for index = #board.live, 1, -1 do
+			local other = board.live[index]
+			if other.group == group and other.born and not other.middle
+				and (not together or now - other.born < TOGETHER) then
+				text.side = other.side ~= 0 and -other.side or (board.youX or 0) < 0 and -1 or 1
+				break
+			end
+		end
+	end
 	text.gcrit, text.gy = gameCrit, nil
 	text.mirror, text.exact = nil, nil
 	if theirs then
