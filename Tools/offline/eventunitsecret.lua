@@ -118,6 +118,9 @@ end
 
 -- A secret case: no error, nothing used the secret, issecretvalue asked about it.
 local function SecretCase(label, frame, handler, event)
+	-- (Section 12 sites: one CELL handler key per site, so the audit sees each guard alone.)
+	local site = label:match("^12%a secret (%S+)")
+	if site then section = "12-" .. site end
 	local ok, at, asked, touches, err = Fire(frame, handler, event, SECRET)
 	Check(label .. ": no error", ok, ok and nil or (at or tostring(err):match("^[^\n]*")))
 	Check(label .. ": nothing used the secret", touches == 0, touches .. " uses")
@@ -393,6 +396,8 @@ do
 	do
 		Secret.Reset()
 		local ok, answer = pcall(ns.plates.WakeFor, "NAME_PLATE_UNIT_ADDED", SECRET)
+		section = "12-WakeFor"
+		Cell("NAME_PLATE_UNIT_ADDED", SECRET, ok, Secret.asked[SECRET] or 0)
 		Check("12a WakeFor(secret): no error", ok, ok and nil or tostring(answer):match("^[^\n]*"))
 		Check("12a WakeFor(secret): wakes (true)", ok and answer == true, tostring(answer))
 		Check("12a WakeFor(secret): issecretvalue asked, nothing used it", (Secret.asked[SECRET] or 0) > 0 and Secret.touches == 0,
@@ -497,6 +502,8 @@ do
 			if type(case[2]) ~= "function" then Missing("12g " .. case[1], "not a function") else
 				Secret.Reset()
 				local ok, answer = pcall(case[2], SECRET)
+				section = "12-" .. case[1]
+				Cell("call", SECRET, ok, Secret.asked[SECRET] or 0)
 				Check("12g " .. case[1] .. "(secret): no error", ok, ok and nil or tostring(answer):match("^[^\n]*"))
 				Check("12g " .. case[1] .. "(secret): false", ok and not answer, tostring(answer))
 				Check("12g " .. case[1] .. "(secret): issecretvalue asked, nothing used it", (Secret.asked[SECRET] or 0) > 0 and Secret.touches == 0,

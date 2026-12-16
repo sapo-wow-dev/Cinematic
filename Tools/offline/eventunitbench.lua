@@ -72,3 +72,16 @@ f, h = HandlerAt("Plates/PlateGuild.lua", 'watcher:SetScript("OnEvent"')
 Bench("PlateGuild UNIT_NAME_UPDATE party1", f, h, "UNIT_NAME_UPDATE", "party1")
 f, h = HandlerAt("Frames.lua", 'durabilityWatcher:SetScript("OnEvent"')
 Bench("durability UNIT_INVENTORY_CHANGED party1", f, h, "UNIT_INVENTORY_CHANGED", "party1")
+
+-- Group C (2026-12-16, Tools/audits/2026-12-16-plate-unit-secret.md): the plate-unit guards on the hot paths.
+-- (WakeFor takes the same event and unit twice a plate: Core's tick wake and Effects' targetWatch; PlateParts' watcher
+-- and PlateSleep's get every plate added or removed, about 100 a second in a crowd.)
+Bench("WakeFor ADDED nameplate1 (memo miss)", nil, function(_, event, unit) ns.plates.wakeMemo.at = -1 return ns.plates.WakeFor(event, unit) end, "NAME_PLATE_UNIT_ADDED", "nameplate1")
+Bench("WakeFor ADDED nameplate1 (memo hit)", nil, function(_, event, unit) return ns.plates.WakeFor(event, unit) end, "NAME_PLATE_UNIT_ADDED", "nameplate1")
+f, h = HandlerAt("Plates/PlateParts.lua", 'watcher:SetScript("OnEvent", ns.Profiled("Plate parts events"')
+Bench("PlateParts watcher NAME_PLATE_UNIT_ADDED nameplate1", f, h, "NAME_PLATE_UNIT_ADDED", "nameplate1")
+Bench("PlateParts watcher NAME_PLATE_UNIT_REMOVED nameplate1", f, h, "NAME_PLATE_UNIT_REMOVED", "nameplate1")
+f, h = HandlerAt("Plates/PlateSleep.lua", 'watcher:SetScript("OnEvent", function(_, event, unit)')
+Bench("PlateSleep NAME_PLATE_UNIT_REMOVED nameplate1", f, h, "NAME_PLATE_UNIT_REMOVED", "nameplate1")
+if ns.IsQuestMob then Bench("IsQuestMob nameplate1", nil, function(_, _, unit) return ns.IsQuestMob(unit) end, nil, "nameplate1") end
+
