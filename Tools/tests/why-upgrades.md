@@ -1,0 +1,12 @@
+# Why window upgrades (whytest upgrades), 2026-12-16
+
+## Runs
+- q2594 (Forever, run 1): chips overlapped Sort by 9 (fixed), no Comes back lines (step now ticks BGs & arenas on the row), a refused call read as "A fight over" (reworded), "LIKELY CAUSE ?" in the report (view or windowView). 4 Blizzard_PrivateAurasUI errors, not ours.
+- qdadd (Forever, run 2): 7/7 parts. Shot: right after Show it the row still said HIDDEN under "Always is ticked".
+- q5e09 (Forever, run 3): everything passed but `status`: the row was still hidden 1.5 s after the click, with ns.BumpSettings() in Show it. BumpSettings is not the cause.
+- (run 4, q4c41, queued) probe: ns.WhyNote wrapped from the click on, logging each note for the row (target, row, follows, followsUp, alpha, cinematic, hovered, triggered, fightingShown).
+
+## Reevaluation before run 4
+Broke: the `status` check (the row HIDDEN 1.5 s after Show it). Not the settings stamp, not the fight cache (out of combat, CineMode on).
+Not known: what the frames pass decides for the Pet frame after the tick (target 0 from which part), whether the pass runs at all in that second, whether the Pet frame having no pet matters.
+Covers: the probe lines of one run answer all three; no code besides the Dev step changed.

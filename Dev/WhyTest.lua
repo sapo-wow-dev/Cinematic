@@ -137,6 +137,33 @@ local function ChipFit()
 		tostring(problems), last, sort.text:GetText(), sort:GetLeft() or 0, window:GetRight() or 0)
 	return line, last <= (sort:GetLeft() or 0) + 0.5 and problems
 end
+-- (The Show it status probe, 2026-12-16: ns.WhyNote wrapped from the click on, to log what the frames pass
+-- decided for that row (target, row, what it follows, the frame's alpha) in each note; put back at once after.)
+local probe -- { real, entry, t0, n }
+local function ProbeOff()
+	if probe then
+		ns.WhyNote = probe.real
+		probe = nil
+	end
+end
+local function ProbeOn(entry, t)
+	ProbeOff()
+	local real = ns.WhyNote
+	probe = { real = real, n = 0 }
+	ns.WhyNote = function(e, target, row, cinematic, hovered, triggered, tracking, listShown, fightingShown,
+			chatShowing, typingShown, deathFade, deathKept, immersive, follows, ...)
+		if probe and e == entry and probe.n < 30 then
+			probe.n = probe.n + 1
+			Log(("  probe %.1fs: target %s, row %s, follows %s, followsUp %s, alpha %s, cinematic %s, hovered %s, triggered %s, fightingShown %s"):format(
+				t(), tostring(target), tostring(row), tostring(follows),
+				tostring(follows and (hovered[follows] or triggered[follows]) or false),
+				tostring(e.alpha), tostring(cinematic), tostring(hovered[row]), tostring(triggered[row]),
+				tostring(fightingShown)))
+		end
+		return real(e, target, row, cinematic, hovered, triggered, tracking, listShown, fightingShown,
+			chatShowing, typingShown, deathFade, deathKept, immersive, follows, ...)
+	end
+end
 local bgTemp -- (the row ticked on BGs & arenas for the Comes back read: { key, had }, put back)
 local function ReportLines(text)
 	local n = 0
@@ -460,7 +487,7 @@ local STEPS = {
 				for _, item in ipairs(ok and found or {}) do
 					if not s.key and item.status == "hidden" and item.entry and not item.parent
 						and ns.CanShowRowAlways and ns.CanShowRowAlways(item.key) then
-						s.key, s.title = item.key, Bare(item.title)
+						s.key, s.title, s.entry = item.key, Bare(item.title), item.entry
 					end
 				end
 				if s.key then
@@ -477,6 +504,11 @@ local STEPS = {
 				local buttons = Under(window, ButtonText(ns.L["Show it"]))
 				s.clicked = true
 				if buttons[1] then
+					local at = GetTime()
+					ProbeOn(s.entry, function() return GetTime() - at end)
+					Log(("probe on %s: frame shown %s, alpha %s, fallback row %s"):format(tostring(s.key),
+						tostring(s.entry.frame and s.entry.frame:IsShown()), tostring(s.entry.alpha),
+						tostring(ns.ROW_FALLBACK and ns.ROW_FALLBACK[s.key])))
 					buttons[1]:Click()
 					Log("clicked Show it")
 				else
@@ -503,6 +535,7 @@ local STEPS = {
 			end
 			if s.checked and t >= 10.5 and not s.undone then
 				s.undone = true
+				ProbeOff()
 				if bgTemp then
 					ns.db.bgShow[bgTemp.key] = bgTemp.had
 					bgTemp = nil
@@ -641,6 +674,7 @@ ns.TestKit.Define({
 	finish = function()
 		-- (A run cut off between Show it and Undo: its Undo clicked, so Always is as it was.)
 		local window = _G.CinematicWhyWindow
+		ProbeOff()
 		if window and window:IsShown() then
 			for _, button in ipairs(Under(window, ButtonText(ns.L["Undo"]))) do button:Click() end
 		end
