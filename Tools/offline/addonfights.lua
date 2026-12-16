@@ -104,6 +104,19 @@ local lines = ns.AddonFightLines("fightTest")
 Check("dot lines: the count, the last minute and the pick", lines and #lines >= 3
 	and lines[1]:find("6 times", 1, true) and lines[3] and lines[3]:find("Auto", 1, true), lines and lines[1])
 
+-- The dot's pick line says when the page isn't made yet (Conflicts.lua:643): the
+-- in-game test (qfb3e..qdd81) never had the page missing, so it is pinned here.
+do
+	local was = ns.conflictsPageMade
+	ns.conflictsPageMade = false
+	local without = ns.AddonFightLines("fightTest")
+	ns.conflictsPageMade = true
+	local with = ns.AddonFightLines("fightTest")
+	ns.conflictsPageMade = was
+	Check("page not made: the pick line says (after a /reload)", without and without[3] and without[3]:find("after a /reload", 1, true), without and without[3])
+	Check("page made: no such words", with and with[3] and not with[3]:find("after a /reload", 1, true), with and with[3])
+end
+
 -- Theirs: the frames go; back to Both: faded again.
 ns.SetConflictPick(row, "theirs")
 Check("Theirs: yielded to the addon", ns.FrameYieldedTo(frame) == "FightAddon")
