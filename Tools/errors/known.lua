@@ -639,6 +639,29 @@ test stack: /cine debug secreterror, on purpose]],
     source = "test queue run 2026-12-10 15:24 (Forever), secreterror step 3; claimed by the queue's error sweep",
   },
   {
+    id = "bufframe-secret-expiration-tainted",
+    status = "open",
+    title = "Forever gamepad UI: the game's buff frame errors on secret aura times \"while execution tainted by CinematicDev\" (BuffFrame.lua 1234/1338/912), hundreds a minute till /reload, SetPreferredGamepadInteractTarget forbidden with it",
+    match = {
+      all = { "Blizzard_BuffFrame/BuffFrame.lua" },
+      any = { "tainted by 'Cinematic", "tainted by Cinematic" },
+    },
+    why = {
+      call = "arithmetic and compares on a secret expirationTime / auraInstanceID in the game's own code: CalculateTimeLeft (:1234, each button's OnUpdate), UpdateExpirationTime (:1338, from the UNIT_AURA handler :338 > :353 > :681 > :214), the gamepad aura tooltip's timer (:912)",
+      caller = "not known yet: no Cinematic frame in any stack. The UNIT_AURA path errors at :1338 after UpdatePlayerBuffs' own arithmetic on the same time ran clean, so the taint starts partway through the update, from a slot an addon wrote that the update reads (issecurevariable rule: a slot written by addon code taints every read of it)",
+      path = "not known yet. q6737: first error in the same instant as a safety stop (ns.Suspend > RestoreEverything), 7 s into the session, Warsong Gulch, raid group, CineMode on. qb2ea: after Settings opened and a MenuUtil menu shown by our code (blocked lines, a forbidden), at a fight's start. Ruled out alone, solo out of a fight in Darnassus (q3494, 0 slots, 0 errors): our pad menu opened and shut, a safety stop and resume. Ruled out by reading: CVarCallbackRegistry's cache (cached only when issecure()), the gamepad setup (secureexecuterange)",
+      rule = "not known yet: which slot. Dev/PadCloseTest.lua ns.BuffTaintCatch scans every slot the buff frame, its buttons and footer, the CVar copy, SmartNavigation, FrameControlsManager, InputBindingManager and the globals the buff code reads, on the session's first such error, into /cine log bufftaint lines",
+      pattern = "not known yet",
+    },
+    dont = "Don't patch the buff frame or quiet these errors: read the session's bufftaint lines (the slot and who wrote it), then fix the write of ours.",
+    seen = { "2026-12-05", "2026-12-16" },
+    example = [[Interface/AddOns/Blizzard_BuffFrame/BuffFrame.lua:1338: attempt to compare field 'expirationTime' (a secret number value, while execution tainted by 'CinematicDev')
+Interface/AddOns/Blizzard_BuffFrame/BuffFrame.lua:1234: attempt to perform arithmetic on local 'expirationTime' (a secret number value, while execution tainted by 'CinematicDev')
+[Blizzard_BuffFrame/BuffFrame.lua]:1234: in function 'CalculateTimeLeft'
+[Blizzard_BuffFrame/BuffFrame.lua]:1272: in function <Blizzard_BuffFrame/BuffFrame.lua:1243>]],
+    source = "test queue runs qb2ea (2026-12-05 22:29, favorites) and q6737 (2026-12-16 03:59, uncoveredcheck in Warsong Gulch); probe q3494",
+  },
+  {
     id = "script-limit-minimap-page",
     status = "open",
     title = "Forever: \"insecure scripts exceeded execution limit for addon CinematicDev\" at Diagnostics.lua:-1, x21, in one 19 s frame as the Minimap settings page opened",
@@ -901,6 +924,26 @@ test stack: /cine debug secreterror, on purpose]],
     seen = { "2026-11-20" },
     example = [[Action[SetPoint] failed because[Cannot anchor protected frames to regions]: attempted from: CinematicDev]],
     source = "memory: secure-anchor-insecure-forever",
+  },
+  {
+    id = "drunkcam-secret-chat-line",
+    status = "fixed",
+    title = "The dev copy's drunk-level listener compared a secret chat line (DrunkCamTest.lua DrunkLevel)",
+    match = { all = { "DrunkCamTest.lua", "a secret string value" } },
+    why = {
+      call = "msg == text in DrunkLevel(msg), msg a secret string",
+      caller = "the CHAT_MSG_SYSTEM / CHAT_MSG_TEXT_EMOTE OnEvent listener in Dev/DrunkCamTest.lua, always registered",
+      path = "the listener hears every system and emote line, not only drunk ones; one arrived secret and the compare errored",
+      rule = "chat event text can be secret; comparing, find or lower on it errors in tainted code. type(msg) == \"string\" is true for a secret string, so it doesn't guard",
+      pattern = "an always-on chat listener that tests its text before asking issecretvalue",
+    },
+    dont = "In any CHAT_MSG listener, ask issecretvalue(text) before comparing, find, lower or joining it; type() is no guard.",
+    fix = "2026-12-16: DrunkLevel returns nil for a secret line and the recent-lines log writes (secret); the listener now registers only while the test runs (each step on, last step and putBack off), so it no longer reads every system line of every session. ShoulderCamTest's two CHAT_MSG_SAY watchers ask issecretvalue(guid) before guid == me. Tools/offline/drunksecretchat.lua",
+    seen = { "2026-12-16" },
+    example = [[Interface/AddOns/CinematicDev/Dev/DrunkCamTest.lua:253: attempt to compare local 'msg' (a secret string value, while execution tainted by 'CinematicDev')
+[CinematicDev/Dev/DrunkCamTest.lua]:253: in function <CinematicDev/Dev/DrunkCamTest.lua:249>
+[CinematicDev/Dev/DrunkCamTest.lua]:272: in function <CinematicDev/Dev/DrunkCamTest.lua:269>]],
+    source = "the dev copy's error window, 2026-12-16 04:01 (WoW Forever)",
   },
   {
     id = "chat-send-secret",

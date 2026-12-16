@@ -9468,7 +9468,7 @@ if ns.TestKit then
 				watch:SetScript("OnEvent", function(_, event, a1, a2, ...)
 					if event == "CHAT_MSG_SAY" then
 						local guid = select(10, ...)
-						if guid == me then
+						if not (issecretvalue and issecretvalue(guid)) and guid == me then
 							says = says + 1
 							r:Log(("  said in /say (%d) at %.1f"):format(says, GetTime()))
 						end
@@ -9550,7 +9550,8 @@ if ns.TestKit then
 				watch:RegisterEvent("ADDON_ACTION_FORBIDDEN")
 				watch:SetScript("OnEvent", function(_, event, a1, _, ...)
 					if event == "CHAT_MSG_SAY" then
-						if select(10, ...) == me then says = says + 1 end
+						local guid = select(10, ...)
+						if not (issecretvalue and issecretvalue(guid)) and guid == me then says = says + 1 end
 					elseif a1 == "Cinematic" or a1 == "CinematicDev" then
 						blocks = blocks + 1
 					end

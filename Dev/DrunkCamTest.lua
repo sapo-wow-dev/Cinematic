@@ -247,6 +247,8 @@ end
 -- Drunk level from the game's system lines (no API for it).
 local DRUNK_WORDS = { "sober", "tipsy", "drunk", "smashed" }
 local function DrunkLevel(msg)
+	-- (A secret line, as in a fight: no compare, find or lower, 2026-12-16.)
+	if issecretvalue and issecretvalue(msg) then return nil end
 	if type(msg) ~= "string" then return nil end
 	for i = 1, 4 do
 		local text = _G["DRUNK_MESSAGE_SELF" .. i]
@@ -263,15 +265,25 @@ end
 -- (Run 1 caught no drunk line at all: the last few system and emote lines
 -- are kept raw, so the drink step can log what Forever really says.)
 local recentLines = {}
+-- (Listens only while the test runs: each step turns it on, the last step
+-- and putBack turn it off. It was always on, so it read every system line of
+-- every session and errored on a secret one, 2026-12-16.)
 local listener = CreateFrame("Frame")
-listener:RegisterEvent("CHAT_MSG_SYSTEM")
-listener:RegisterEvent("CHAT_MSG_TEXT_EMOTE")
+local function Listen(on)
+	if on then
+		listener:RegisterEvent("CHAT_MSG_SYSTEM")
+		listener:RegisterEvent("CHAT_MSG_TEXT_EMOTE")
+	else
+		listener:UnregisterAllEvents()
+	end
+end
 listener:SetScript("OnEvent", function(_, event, msg)
-	recentLines[#recentLines + 1] = event:gsub("CHAT_MSG_", "") .. ": " .. tostring(msg)
+	local secret = issecretvalue and issecretvalue(msg)
+	recentLines[#recentLines + 1] = event:gsub("CHAT_MSG_", "") .. ": " .. (secret and "(secret)" or tostring(msg))
 	if #recentLines > 6 then table.remove(recentLines, 1) end
 	local level = DrunkLevel(msg)
 	if level then
-		ns.drunkCamLevel = level .. " (" .. tostring(msg) .. ")"
+		ns.drunkCamLevel = level .. " (" .. tostring(msg) .. ")" -- (a level means msg was plain)
 		if rec then Event("drunk level: " .. ns.drunkCamLevel) end
 	end
 end)
@@ -309,6 +321,7 @@ ns.TestKit.Define({
 			tostring(db.runOrbit), tostring(db.outsideCineCameras), tostring(ns.drunkCamLevel))
 	end,
 	putBack = function(extra)
+		Listen(false)
 		if extra.cineWas and ns.IsCineModeOn and Cinematic_ToggleCineMode
 			and tostring(ns.IsCineModeOn()) ~= extra.cineWas then
 			Cinematic_ToggleCineMode()
@@ -317,6 +330,7 @@ ns.TestKit.Define({
 	end,
 	steps = {
 		{ key = "sober", title = "auto-run sober, CineMode on", run = function(r)
+			Listen(true)
 			results = {} -- (a fresh run)
 			CineOn(r, true)
 			local answer = r:WaitFor("Sober: start auto-running on open ground (Num Lock) and let it run. "
@@ -327,6 +341,7 @@ ns.TestKit.Define({
 				"Keep auto-running (steer as you like). Click It jumped each time the camera snaps.")
 		end },
 		{ key = "soberoff", title = "auto-run sober, CineMode off", run = function(r)
+			Listen(true)
 			if results.drunkFirst then r:Skip("already drunk: no sober run") return end
 			CineOn(r, false)
 			KeepRunning(r, "Still sober: keep (or start) auto-running.")
@@ -334,6 +349,7 @@ ns.TestKit.Define({
 				"Keep auto-running. Click It jumped each time the camera snaps.")
 		end },
 		{ key = "drunk", title = "get drunk", run = function(r)
+			Listen(true)
 			results.drunk = nil -- (set below only: skipped, the drunk steps skip)
 			local level = ns.drunkCamLevel and tonumber(ns.drunkCamLevel:match("^%d"))
 			if results.drunkFirst or (level and level >= 3) then
@@ -351,6 +367,7 @@ ns.TestKit.Define({
 			r:Pass("drunk")
 		end },
 		{ key = "cine", title = "auto-run drunk, CineMode on", run = function(r)
+			Listen(true)
 			if not results.drunk then r:Skip("not drunk (the drink step was skipped)") return end
 			CineOn(r, true)
 			r:WaitFor("Drunk: start auto-running on open ground again.", { check = function() return AutoRunning() and "running" end })
@@ -360,6 +377,7 @@ ns.TestKit.Define({
 		-- (Run 1's turn hold off and held-forward steps are gone: the turn hold
 		-- never pushed, and nothing jumped without the auto-run camera.)
 		{ key = "nocine", title = "auto-run drunk, CineMode off", run = function(r)
+			Listen(true)
 			if not results.drunk then r:Skip("not drunk (the drink step was skipped)") return end
 			CineOn(r, false)
 			KeepRunning(r, "Still drunk: keep (or start) auto-running.")
@@ -375,6 +393,7 @@ ns.TestKit.Define({
 					or (name .. ": not recorded")
 			end
 			for _, name in ipairs({ "sober", "soberoff", "cine", "nocine" }) do r:Log("compare " .. Line(name)) end
+			Listen(false)
 		end },
 	},
 })
