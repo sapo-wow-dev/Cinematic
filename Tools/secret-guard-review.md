@@ -187,6 +187,38 @@ code nobody has tested. Handled as its own stream, before any fix is written:
   (CombatSoundRules, RangeLooks, Camera 646, ShoulderCam 5976), RegisterUnitEvent("player") swaps, Skin.lua:1029
   (ns.Flag turns secret into "hidden"), Frames.lua:1703, other addons' geometry (Questie, Ellesmere, Daylight, Leatrix),
   pcall-hidden sites (left alone unless a log shows a real failure).
+- Group C result, plate-unit and secret-name family (2026-12-16, read only, no code changed; full per-site tables:
+  side-session-notes/.../groupC/sliceA.md, sliceB.md, sliceC.md; three agents read the code, the sites below were re-read by me):
+  Probe facts used: event unit args plain (0 of ~1,700, dungeon, Forever); enemy plate UnitName/UnitGUID secret 226 of 226;
+  SENT target name secret 31 of 34; own castGUID/spellID plain; `GetNamePlateForUnit(secret)`, `==`, `:find`, key read/write error.
+  Not probed: battleground; UNIT_COMBAT action; `plate.namePlateUnitToken` / `plate.UnitFrame.unit` fields.
+  - Sites that take a plate EVENT unit and use it with no secret check (all UNGUARDED; plain in the dungeon, so today they only
+    fail if an event arg is ever secret, e.g. a battleground): Core.lua:8392 and Effects.lua:6508 (`memo.unit == unit`, WakeFor, also
+    called from Core.lua:7125) and Effects.lua:1496 (markerWatcher), Plates/PlateParts.lua:4705, Plates/PlateSleep.lua:240,
+    Plates/PlateRowLook.lua:352, Plates/PlateLayout.lua:1633, Plates/NameRowLook.lua:437, Style/PlateCastStyle.lua:2037,
+    Style/PlateHealthStyle.lua:857, AddonSupport.lua:823, Support/DaylightUI.lua:882, Visions/CardMoments.lua:1882 (Spot passes the
+    unit to UnitExists/UnitIsPlayer/UnitName/UnitGUID), Visions/HealVisionFrames.lua:1382 (type check only; unit comes from a plate field).
+    Ran in the dungeon probe, so cleared for plain args: Core 8392, Effects 6508, PlateParts 4705, PlateSleep 240 (registered unconditionally).
+    Cannot tell if they ran (setting dependent): the rest.
+  - Visions/QuestMobs.lua ~480-490 `ns.IsQuestMob(unit)`: `tokenAnswers[unit]`, `:find` with no check on `unit`; TooltipParts.lua ~1455
+    passes `plate.namePlateUnitToken`. UNGUARDED; enemy plates in the dungeon took this path with 0 errors only if a quest-mob feature was on (not known).
+  - Frames.lua:6932/6977/6992/6997 and QuestMobs.lua ~703/716 (`aimed.id = castGUID`, compared later): castGUID compares; only with
+    fadeInOnHostileCast / a use-item quest. Own castGUID plain 67 of 67, so no fix is needed on the facts; a skip is insurance only.
+  - Atmosphere/LowHealth.lua:2212 `action ~= "WOUND"` on the UNIT_COMBAT action arg, no check, every hit on you; NOT KNOWN if action
+    can be secret (amount and max are already guarded). Settled by /cine debug damage (Diagnostics ns.DamageDebug logs it).
+  - GUARDED (helpers read, each is `not issecretvalue(v)`): the SENT target name in Frames.lua 6939-6940 and QuestMobs (`Known`), Effects 1222/1239/2671/2848/4472,
+    PlateParts 4531-4536, 4689/4701, 5046-5050, PlateGuild 909-913, CombatTextStyle, SpeakerWatch, EmoteVision, CombatVision/Cards name paths
+    (not seen with a secret boss name in game), about 145 more by the agents' counts (12 + 60 + 75); about 42 more use a literal token ("player", "target", "mouseover") and cannot be secret.
+    UI/TooltipParts.lua:430/729/732 read line text with no check but sit inside pcall (error caught, not reported).
+  - NOT KNOWN: whether `plate.namePlateUnitToken` / `plate.UnitFrame.unit` are ever secret (Effects 3830/3856/1827, NameRowLook 384,
+    PlateParts 5184 key on them); battleground for every row; UnitStyle.lua:3341/3344 (UNIT_FACTION/PET/DISPLAYPOWER unit arg, type check only,
+    not probed); CVAR_UPDATE name `:lower`/`~=` at FollowGame 577, PlateCopy 285, PlateParts 633/1464, UnitStyle 3338, CombatTextStyle 2875 (no evidence it is secret);
+    whether fadeInOnHostileCast, Heal Vision plates, a quest-mob feature, Rare spotted card, row looks were ON in the probe runs (decides which sites the probe cleared);
+    Effects.lua ns.EnemyNPCRank / Plates/PlateGuild.lua:613 PlateServiceUnit bodies not read.
+  - Proposed fix shape (not built, waits for the user's OK): one early return per site, `if issecretvalue(unit) then return end` (or the file's own
+    Known/Readable; PlateRowLook's Readable is declared after its watcher at 584 and must move up; PlateSleep needs a local), plus a
+    `ns.NoteSecretSkip` line. Skip only, no substitute. Test: extend Tools/offline/eventunitsecret.lua (secretstandin.lua) with a handler
+    per site fed a secret unit: no error, issecretvalue called first, plain results identical; matrix CELL lines through the audit kit for the plain case.
 - Group D, tooling (no game behavior): ratchet rules 1 and 2, built only after measuring false positives and recall.
 
 ## Tests (written first; each must FAIL on the current code, then pass after the fix)
