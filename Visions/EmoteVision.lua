@@ -2152,7 +2152,7 @@ local function Buffed(aura, refresh)
 		local plates, friends = 0, 0
 		for _, plate in ipairs(C_NamePlate and C_NamePlate.GetNamePlates and C_NamePlate.GetNamePlates() or {}) do
 			plates = plates + 1
-			local each = plate.namePlateUnitToken
+			local each = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
 			if type(each) == "string" and not (issecretvalue and issecretvalue(each)) and ns.Flag(UnitIsPlayer(each))
 				and ns.Flag(UnitIsFriend("player", each)) then
 				friends = friends + 1
