@@ -357,7 +357,11 @@ if Update and ns.plateSightNear and ns.plateSightNear.Decide then
 	ns.db.nameLookFriendlyNPCsMinPx, ns.db.plateNameMinPx = nil, nil
 	-- The Max size setting (the user, 2026-12-15, a name drawn 1.5x for a frame):
 	-- no name over it; 0 off (the default); Min wins where the two cross.
-	Check(ns.NameLookValue("all", "MaxPx") == 0, "Max size: Default's value starts off (0)")
+	-- (2026-12-16, the user: a name far too big on screen; 24 px as a safeguard.)
+	Check(ns.NameLookValue("all", "MaxPx") == 24, "Max size: Default's value starts at 24 px (a safeguard)")
+	local huge = { pxPer = 40, plate = {}, scaleRatio = 1, minPx = 8, maxPx = ns.NameLookValue("all", "MaxPx") }
+	near.out[huge.plate] = false; Update(huge)
+	Check(huge.size * 40 <= 24.5, ("Max size 24 (the default): a name drawn at 40 px held to 24 (%.1f px)"):format(huge.size * 40))
 	local capped = { pxPer = 10, plate = {}, scaleRatio = 1, minPx = 0, maxPx = 6 }
 	local crossed = { pxPer = 10, plate = {}, scaleRatio = 1, minPx = 12, maxPx = 6 }
 	local uncapped = { pxPer = 10, plate = {}, scaleRatio = 1, minPx = 0, maxPx = 0 }

@@ -354,9 +354,9 @@ ns.StyleFrame("names", {
 				-- drawn under this many pixels, whatever shrinks it. PlateParts' UpdateLook.)
 				N(R.Slider(nil, L["Min size"], 6, 30, 1, "px", { tip = L["No name is drawn smaller than this many pixels."] }),
 					"MinPx"),
-					-- (Max size: 0 is off, the default. 2026-12-15.)
-					N(R.Slider(nil, L["Max size"], 0, 120, 1, "px", { words = { [0] = L["Off"] },
-						tip = L["No name is drawn bigger than this many pixels. Off: no limit."] }), "MaxPx"),
+					-- (Max size: 24 px by default, a safeguard. 2026-12-16.)
+					N(R.Slider(nil, L["Max size"], 12, 80, 1, "px",
+						{ tip = L["No name is drawn bigger than this many pixels."] }), "MaxPx"),
 				OutlineProps("")),
 		} },
 		{ id = "color", label = L["Color"], groups = {

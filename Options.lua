@@ -15573,14 +15573,10 @@ function PageMakers.CreateNameStylePanel()
 					L["How see-through the names are, on top of their fades."])
 				look.Pair(false)
 				-- (2026-12-15: no name drawn under this many pixels. PlateParts' UpdateLook.)
+				-- (Max size beside Min, default 24 px as a safeguard, the user, 2026-12-16.)
 				look.Pair(true)
 				look.Slider("MinPx", L["Min size"], 6, 30, 1, "%d px", 1, L["No name is drawn smaller than this many pixels."])
-				look.Pair(false)
-				-- (Max size, 2026-12-15: 0 is off, the default.)
-				look.Pair(true)
-				look.Slider("MaxPx", L["Max size"], 0, 120, 1,
-					function(value) return value <= 0 and L["Off"] or ("%d px"):format(value) end, 1,
-					L["No name is drawn bigger than this many pixels. Off: no limit."])
+				look.Slider("MaxPx", L["Max size"], 12, 80, 1, "%d px", 1, L["No name is drawn bigger than this many pixels."])
 				look.Pair(false)
 			end,
 			textColor = false,
