@@ -440,9 +440,9 @@ local function UnitOf(plate)
 end
 
 -- The plate the locked object has now, and its unit, if any.
-local function LockedPlate()
+local function LockedPlate(viaPlates)
 	local guid = lock.guid
-	if GUIDOf(SOFT) == guid then
+	if not viaPlates and GUIDOf(SOFT) == guid then
 		return SoftPlate(), SOFT
 	end
 	for _, plate in ipairs(C_NamePlate and C_NamePlate.GetNamePlates and C_NamePlate.GetNamePlates() or {}) do
@@ -452,6 +452,15 @@ local function LockedPlate()
 		end
 	end
 	return nil
+end
+
+-- For /cine debug softtargetkbm's lock step (Dev/SoftTargetTest.lua): the locked object's guid and the unit
+-- its plate is found by in the plates' list alone (the way it is found once soft targeting has hopped on).
+-- Nothing runs unless asked.
+function ns.QuestGlowLockProbe()
+	if not lock then return nil end
+	local plate, unit = LockedPlate(true)
+	return lock.guid, plate and unit or nil
 end
 
 local function LockReleased()

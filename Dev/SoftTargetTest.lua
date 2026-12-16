@@ -486,6 +486,41 @@ local function HeldOver(r)
 	r:Verdict(now == stored, ("stored %s at the end: %s (was %s)"):format(ICON, tostring(now), tostring(stored)))
 end
 
+-- Step lock (gamepad UI off, a quest object near): the glow's lock finds the
+-- locked object's plate by its unit in the plates' list. Forever's plates have
+-- no namePlateUnitToken (secret probe q6b2f): the unit is on plate.UnitFrame.unit.
+-- Visions/QuestGlow.lua's LockedPlate read only the field, so once soft targeting
+-- hopped to another object the lock was lost (fixed 2026-12-16, offline
+-- Tools/offline/questglowunitof.lua). This is the same read with real plates.
+local function LockStep(r)
+	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
+	r:Set("questVision", true)
+	r:Set("hideObjectIcons", false)
+	r:Set("questObjectGlow", true)
+	ns.UpdateQuestGlow()
+	local got = r:WaitFor("Stand within a few yards of an object your quest needs (a glowing one), facing it", {
+		handsOff = true, seconds = 45, check = function()
+			ns.UpdateQuestGlow()
+			return ns.QuestGlowShown() and "glowing"
+		end })
+	local soft = UnitGUID("softinteract")
+	r:Log(("glow %s; soft target guid %s; plates up %d"):format(tostring(got), tostring(soft),
+		#(C_NamePlate.GetNamePlates() or {})))
+	if got ~= "glowing" then
+		return r:Fail("no glow came in 45 s (soft target " .. (soft and "set" or "none") .. ")")
+	end
+	r:Sleep(1)
+	local guid, unit = ns.QuestGlowLockProbe()
+	r:Log(("lock guid %s; found by the plates' list as %s"):format(tostring(guid), tostring(unit)))
+	r:Verdict(guid ~= nil, "the glow took a lock on the object")
+	r:Verdict(unit ~= nil, "the locked object's plate is found by its unit in the plates' list, plate.UnitFrame.unit read")
+	local plate = C_NamePlate.GetNamePlateForUnit("softinteract")
+	if plate then
+		r:Log(("that plate: namePlateUnitToken %s, UnitFrame.unit %s"):format(tostring(plate.namePlateUnitToken),
+			tostring(plate.UnitFrame and plate.UnitFrame.unit)))
+	end
+end
+
 ns.TestKit.Define({
 	name = "softtarget",
 	key = "softTargetTest",
@@ -528,6 +563,8 @@ ns.TestKit.Define({
 			run = ArrowTarget },
 		{ key = "highlightfight", title = "Self Highlight switched on and off from addon code in a fight",
 			run = HighlightFight },
+		{ key = "lock", title = "the quest glow's lock finds its plate by the frame's unit (a quest object near)",
+			seconds = 50, handsOff = true, run = LockStep },
 	},
 })
 
