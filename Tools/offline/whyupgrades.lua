@@ -203,6 +203,49 @@ Check("report: the short one is far shorter than the full one", compact and full
 	compact and full and (Lines(compact.text) .. " vs " .. Lines(full.text)))
 Check("report: they begin the same", compact and full and compact.text:match("^[^\n]*") == full.text:match("^[^\n]*"))
 
+-- Show it's status: a row with two frames, one noted hidden and one noted shown. The list reads the first
+-- on-screen one (else the first), so which one it is decides the row's status (q2cda: the pass said shown,
+-- the list HIDDEN 1.5 s later; not known yet whether that was this).
+do
+	local second = TestFrame("WhyUpgradesSecond")
+	ns.AddFoundFrame(second, "buffs", false, false)
+	local a, b
+	for _, each in ipairs(ns.managed) do
+		if each.group == "buffs" then
+			if not a then a = each elseif not b then b = each end
+		end
+	end
+	local key = a and ns.why.RowKey(a)
+	Check("two frames in one row", a ~= nil and b ~= nil and a ~= b and key ~= nil and ns.why.RowKey(b) == key)
+	if a and b then
+		local function Note(entry, target)
+			ns.WhyNote(entry, target, key, true, {}, {}, nil, nil, nil, nil, nil, false, nil, false, nil, {}, nil,
+				nil, nil, {}, nil, {})
+		end
+		local function StatusOf()
+			local ok, rows = pcall(ns.WhyGather, "interface")
+			for _, item in ipairs(ok and rows or {}) do
+				if item.key == key then return item.status, item.entry end
+			end
+		end
+		pcall(ns.WhyGather, "interface")
+		Note(a, 0)
+		Note(b, 1)
+		local status, entry = StatusOf()
+		print(("  two entries (first noted 0, second noted 1): status %s, the list read the %s one"):format(
+			tostring(status), entry == a and "first" or entry == b and "second" or "other"))
+		Note(a, 1)
+		Note(b, 1)
+		local after = StatusOf()
+		Check("both entries noted shown: the row is not hidden", after ~= "hidden", after)
+		Note(a, 1)
+		Note(b, 0)
+		local last, lastEntry = StatusOf()
+		print(("  two entries (first noted 1, second noted 0): status %s, the list read the %s one"):format(
+			tostring(last), lastEntry == a and "first" or lastEntry == b and "second" or "other"))
+	end
+end
+
 if fails > 0 then
 	print(fails .. " check(s) failed")
 	os.exit(1)
