@@ -2585,6 +2585,11 @@ ns.RULE_DEFAULTS["effect:frost"] = "snow"
 ns.RULE_DEFAULTS["effect:rainlens"] = "rain"
 ns.RULE_DEFAULTS["effect:lightning"] = "storm"
 ns.RULE_DEFAULTS["effect:density"] = "weather"
+-- The Revived card's Show in row (2026-12-16, the user): not in a fight, and
+-- not in a battleground or arena (bg is both): a battle res or a spirit
+-- healer's mid-match was a card over the action. New installs only: players
+-- from before keep it unset, Migrations.lua's revivedRuleOldV1.
+ns.RULE_DEFAULTS["card:revived"] = "not combat and not bg"
 do
 	local OFF_GRID_ROWS, OLD_GRID_DEFAULTS = {}, {}
 
