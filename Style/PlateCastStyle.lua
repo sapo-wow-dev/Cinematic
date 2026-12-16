@@ -16,6 +16,40 @@
 
 local _, ns = ...
 local CreateFrame, hooksecurefunc, C_Timer = ns.TimedFile("Style/PlateCastStyle.lua")
+-- (The settings each kind of bar has a copy of, and the profiles' default for the nameplates'
+-- copy: data, so above Style's code.)
+-- The look's own settings (each kind of bar has its copy: BAR_KEYS).
+local PRESET_KEYS = { "plateCastWidth", "plateCastHeight", "plateCastFill", "plateCastBack", "plateCastBorder", "plateCastSpark", "plateCastIcon", "plateCastIconSize",
+	"plateCastShield", "plateCastImportant", "plateCastTarget", "plateCastText", "plateCastFont", "plateCastTextSize", "plateCastOutline", "plateCastShadow", "plateCastTextColor", "plateCastTextR", "plateCastTextG", "plateCastTextB",
+	"plateCastTimer" }
+local COLOR_KEYS = {
+	cast = { "plateCastR", "plateCastG", "plateCastB" },
+	channel = { "plateCastChannelR", "plateCastChannelG", "plateCastChannelB" },
+	locked = { "plateCastLockedR", "plateCastLockedG", "plateCastLockedB" },
+	stop = { "plateCastStopR", "plateCastStopG", "plateCastStopB" },
+}
+-- The settings each kind of bar has a copy of.
+local BAR_KEYS = { "plateCastBorderSize", "plateCastBorderR", "plateCastBorderG", "plateCastBorderB" }
+for _, key in ipairs(PRESET_KEYS) do BAR_KEYS[#BAR_KEYS + 1] = key end
+for _, keys in pairs(COLOR_KEYS) do
+	for _, key in ipairs(keys) do BAR_KEYS[#BAR_KEYS + 1] = key end
+end
+local OWN_KEY = {}
+for _, key in ipairs(BAR_KEYS) do OWN_KEY[key] = true end
+-- The nameplates' own copy of a setting's default for profiles, sharing and backups (Core's
+-- MarkRowDefault): Default's default, so one of its kind is kept and a shared one comes in;
+-- nil for any other key. (2026-11-26: with no default of their own (above), a profile switch
+-- left them behind and carried them into the next profile, an export left them out, an older
+-- string's were skipped "from a newer Cinematic", and Profiles' "(changed)" missed them.)
+-- (Above Style's code since 2026-12-16: with Style left out, a profile switch left them behind
+-- too. Their defaults are Modules.lua's copy then. Card Tools/audits/2026-12-16-ct-cast-profiles.md.)
+function ns.CastPlateDefault(key)
+	if type(key) ~= "string" or key:sub(-6) ~= "_PLATE" then return nil end
+	local base = key:sub(1, -7)
+	if not OWN_KEY[base] then return nil end
+	return ns.DEFAULTS[base]
+end
+
 ns.Module("style", function() -- (the rest of this file: only with Style loaded, Modules.lua)
 local L = ns.L
 
@@ -66,10 +100,6 @@ local QUICK_THEMES = {
 }
 ns.CAST_QUICK_THEMES = QUICK_THEMES -- (the tests read them)
 
--- The look's own settings (each kind of bar has its copy: BAR_KEYS).
-local PRESET_KEYS = { "plateCastWidth", "plateCastHeight", "plateCastFill", "plateCastBack", "plateCastBorder", "plateCastSpark", "plateCastIcon", "plateCastIconSize",
-	"plateCastShield", "plateCastImportant", "plateCastTarget", "plateCastText", "plateCastFont", "plateCastTextSize", "plateCastOutline", "plateCastShadow", "plateCastTextColor", "plateCastTextR", "plateCastTextG", "plateCastTextB",
-	"plateCastTimer" }
 
 local FILLS = {
 	flat = "Interface\\Buttons\\WHITE8X8",
@@ -173,12 +203,6 @@ local function CastKind(bar)
 	return locked and "locked" or base
 end
 
-local COLOR_KEYS = {
-	cast = { "plateCastR", "plateCastG", "plateCastB" },
-	channel = { "plateCastChannelR", "plateCastChannelG", "plateCastChannelB" },
-	locked = { "plateCastLockedR", "plateCastLockedG", "plateCastLockedB" },
-	stop = { "plateCastStopR", "plateCastStopG", "plateCastStopB" },
-}
 local function Rgb(look, kind)
 	local keys = COLOR_KEYS[kind]
 	return look[keys[1]], look[keys[2]], look[keys[3]]
@@ -191,15 +215,8 @@ local BARS = {
 	{ "TARGET", "Target & focus" },
 	{ "BOSS", "Boss & arena" },
 }
--- The settings each has a copy of (Default's are the plain keys), starting
+-- Each copies BAR_KEYS (above Style's code; Default's are the plain keys), starting
 -- as Default's; the shared ones (General's) shared under each's name too.
-local BAR_KEYS = { "plateCastBorderSize", "plateCastBorderR", "plateCastBorderG", "plateCastBorderB" }
-for _, key in ipairs(PRESET_KEYS) do BAR_KEYS[#BAR_KEYS + 1] = key end
-for _, keys in pairs(COLOR_KEYS) do
-	for _, key in ipairs(keys) do BAR_KEYS[#BAR_KEYS + 1] = key end
-end
-local OWN_KEY = {}
-for _, key in ipairs(BAR_KEYS) do OWN_KEY[key] = true end
 for _, info in ipairs(BARS) do
 	local id = info[1]
 	DEFAULTS["plateCastOwn_" .. id] = false
@@ -217,17 +234,6 @@ for _, info in ipairs(BARS) do
 				and { kind = entry.kind, follows = entry.follows .. "_" .. id } or entry
 		end
 	end
-end
--- The nameplates' own copy of a setting's default for profiles, sharing and backups (Core's
--- MarkRowDefault): Default's default, so one of its kind is kept and a shared one comes in;
--- nil for any other key. (2026-11-26: with no default of their own (above), a profile switch
--- left them behind and carried them into the next profile, an export left them out, an older
--- string's were skipped "from a newer Cinematic", and Profiles' "(changed)" missed them.)
-function ns.CastPlateDefault(key)
-	if type(key) ~= "string" or key:sub(-6) ~= "_PLATE" then return nil end
-	local base = key:sub(1, -7)
-	if not OWN_KEY[base] then return nil end
-	return DEFAULTS[base]
 end
 
 -- Whether a kind of bar is restyled: the page on, and for any but the

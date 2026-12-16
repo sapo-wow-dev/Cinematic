@@ -1257,9 +1257,9 @@ function ns.MarkRowDefault(key)
 	-- (Name Style's rows' settings too: NameRowLook.lua.)
 	local nameDefault = ns.NameRowDefault and ns.NameRowDefault(key)
 	if nameDefault ~= nil then return nameDefault end
-	-- (Combat Text Style's spells' settings too: CombatTextTexts.lua.)
-	local spellDefault = ns.CombatTextSpellDefault and ns.CombatTextSpellDefault(key)
-	if spellDefault ~= nil then return spellDefault end
+	-- (Combat Text Style's texts' and spells' own settings too: CombatTextTexts.lua.)
+	local textDefault = ns.CombatTextOwnDefault and ns.CombatTextOwnDefault(key)
+	if textDefault ~= nil then return textDefault end
 	-- (The nameplates' own cast bar settings too: PlateCastStyle.lua, 2026-11-26.)
 	local castDefault = ns.CastPlateDefault and ns.CastPlateDefault(key)
 	if castDefault ~= nil then return castDefault end

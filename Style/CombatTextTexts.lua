@@ -23,6 +23,33 @@
 -- group: white under Swings, yellow under Spells and abilities.
 
 local _, ns = ...
+-- A text's own setting's default for profiles, sharing and backups (Core's MarkRowDefault):
+-- a value of its kind that a player's never is, so every one saved is kept and a shared one
+-- comes in; nil for any other key. A text's own look (ct_<text>_<setting>: its color, font,
+-- place, motion, a miss's word) and a spell's (ct_sp:<name>_<setting>, and its Show, crits'
+-- color and ticks) have no default: nothing saved is its group's.
+-- (2026-12-16: until then only spells', and only with Style loaded, so a text's own look stayed
+-- on as another profile loaded and codes and backups left it out; with Style left out, spells'
+-- too. Above Style's code: data only. A text is known by its Show's default, Modules.lua's copy
+-- with Style left out. Card Tools/audits/2026-12-16-ct-cast-profiles.md.)
+local OWN_KIND = { Pop = false, Font = "", Edge = "", Start = "", Move = "", Word = "" }
+for _, setting in ipairs({ "R", "G", "B", "Size", "CritScale", "CastSize", "Y", "X", "Climb", "Time",
+	"CastTime", "Fade" }) do
+	OWN_KIND[setting] = math.huge
+end
+local SPELL_KIND = { Show = true, Ticks = "", CR = math.huge, CG = math.huge, CB = math.huge }
+function ns.CombatTextOwnDefault(key)
+	if type(key) ~= "string" or key:sub(1, 3) ~= "ct_" then return nil end
+	local id, setting = key:match("^ct_(.+)_(%u%a*)$")
+	if not id then return nil end
+	if id:sub(1, 3) == "sp:" then
+		if setting == "Word" then return nil end
+		return OWN_KIND[setting] == nil and SPELL_KIND[setting] or OWN_KIND[setting]
+	end
+	if id == "all" or ns.DEFAULTS["ct_" .. id .. "_Show"] == nil then return nil end
+	return OWN_KIND[setting]
+end
+
 ns.Module("style", function() -- (the rest of this file: only with Style loaded, Modules.lua)
 local DEFAULTS = ns.DEFAULTS
 local L = ns.L
@@ -691,16 +718,4 @@ function CT.Seen()
 	return type(seen) == "table" and seen or {}
 end
 
--- A spell's setting's default for profiles and sharing (Core's
--- MarkRowDefault): a value of its type that a player's never is, so every
--- one saved is kept and a shared one comes along; nil for any other key.
-local SPELL_KEY_TYPE = { Show = true, Pop = false, Font = "", Edge = "", Start = "", Move = "", Ticks = "" }
-function ns.CombatTextSpellDefault(key)
-	if type(key) ~= "string" or key:sub(1, 6) ~= "ct_sp:" then return nil end
-	local setting = key:match("_(%u%a*)$")
-	if not setting then return nil end
-	if SPELL_KEY_TYPE[setting] ~= nil then return SPELL_KEY_TYPE[setting] end
-	if PART_OF[setting] or CT.SPELL_EXTRA_OF[setting] then return math.huge end
-	return nil
-end
 end) -- (ns.Module "style")

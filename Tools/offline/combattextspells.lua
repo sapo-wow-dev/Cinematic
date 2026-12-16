@@ -265,7 +265,9 @@ Check("B10 its crit text", CT.CritOf("heal") == "healCrit" and CT.CritOf("spellF
 -- C. Saving --------------------------------------------------------------------
 Check("C1 a spell's setting is kept with profiles", ns.MarkRowDefault(CT.Key(id, "R")) ~= nil
 	and ns.MarkRowDefault(CT.Key(id, "Show")) ~= nil and ns.MarkRowDefault(CT.Key(id, "Ticks")) ~= nil)
-Check("C1 any other ct_ key isn't", ns.MarkRowDefault("ct_spellFire_R") == nil and ns.MarkRowDefault("ct_sp:X_Nope") == nil)
+-- (A text's own setting too since 2026-12-16: card Tools/audits/2026-12-16-ct-cast-profiles.md.)
+Check("C1 a text's own setting is, a spell's unknown one isn't", ns.MarkRowDefault("ct_spellFire_R") ~= nil
+	and ns.MarkRowDefault("ct_sp:X_Nope") == nil)
 Check("C2 sharing takes a spell's color, size, switch", ns.KnownProfileSetting(CT.Key(id, "R"), 0.5)
 	and ns.KnownProfileSetting(CT.Key(id, "Size"), 1.3) and ns.KnownProfileSetting(CT.Key(id, "Show"), false)
 	and ns.KnownProfileSetting(CT.Key(id, "Ticks"), "small"))

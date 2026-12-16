@@ -8272,11 +8272,12 @@ end
 -- its settings would be lost. The old one gets the looks, and moves with them.)
 -- Cost: once ever, a pass over the keys of each copy.
 -- (db: the saved settings; Tools/offline/rowlookupdatematrix.lua hands in pretend ones.)
-function ns.RowLooksIntoProfiles(db)
+-- (IsLook(key): which settings. Combat Text Style's texts' own looks too, below.)
+local function LiveIntoProfiles(db, IsLook)
 	local function Looks(store)
 		local found = {}
 		for key, value in pairs(store) do
-			if ns.MarkLookKey(key) then found[key] = value end
+			if IsLook(key) then found[key] = value end
 		end
 		return found
 	end
@@ -8310,10 +8311,31 @@ function ns.RowLooksIntoProfiles(db)
 		if type(entry) == "table" then PutBackups(entry.backups) end
 	end
 end
+function ns.RowLooksIntoProfiles(db) LiveIntoProfiles(db, ns.MarkLookKey) end
 STEPS[#STEPS + 1] = function()
 	if ns.db.rowLooksInProfilesV1 then return end
 	if not ns.newInstall then ns.RowLooksIntoProfiles(ns.db) end
 	ns.db.rowLooksInProfilesV1 = true
+end
+
+-- Combat Text Style's texts' own looks (ct_<text>_<setting>: a school's color, a miss's word...)
+-- are part of a profile since 2026-12-16 (CombatTextTexts.lua's CombatTextOwnDefault), as the
+-- rows' Looks above, and for the same reason: the ones in use go into every place a profile
+-- can come from. Not spells' (ct_sp:...): those were in profiles already, each its own.
+-- With Style left out and no copy of its defaults (Modules.lua), a text can't be told from
+-- another key: not marked done, so it runs once they're known. Once.
+-- Cost: once ever, a pass over the keys of each copy.
+-- (Card Tools/audits/2026-12-16-ct-cast-profiles.md; Tools/offline/ctupdatematrix.lua.)
+local function TextLook(key)
+	return type(key) == "string" and key:sub(1, 3) == "ct_" and key:sub(1, 6) ~= "ct_sp:"
+		and ns.DEFAULTS[key] == nil and ns.CombatTextOwnDefault ~= nil and ns.CombatTextOwnDefault(key) ~= nil
+end
+function ns.TextLooksIntoProfiles(db) LiveIntoProfiles(db, TextLook) end
+STEPS[#STEPS + 1] = function()
+	if ns.db.textLooksInProfilesV1 then return end
+	if ns.DEFAULTS["ct_miss_Show"] == nil then return end
+	if not ns.newInstall then ns.TextLooksIntoProfiles(ns.db) end
+	ns.db.textLooksInProfilesV1 = true
 end
 
 -- Runs them all, each on its own: an error is logged and reported (the

@@ -251,10 +251,12 @@ local function EachRowSetting(t, fn)
 	for _, k in ipairs(keys) do fn(k, t[k]) end
 end
 
--- The nameplates' settings with no default that aren't a row's own: their cast
--- bars' (PlateCastStyle.lua) and the rows' Looks (PlateRowLook.lua).
-local function OwnPlateSetting(k)
+-- The looks with no default that aren't a Nameplates row's own: the nameplates' cast
+-- bars' (PlateCastStyle.lua), the rows' Looks (PlateRowLook.lua), and Combat Text Style's
+-- texts' and spells' own (CombatTextTexts.lua, 2026-12-16).
+local function OwnLookSetting(k)
 	return ns.CastPlateDefault ~= nil and ns.CastPlateDefault(k) ~= nil or ns.MarkLookKey(k)
+		or ns.CombatTextOwnDefault ~= nil and ns.CombatTextOwnDefault(k) ~= nil
 end
 
 -- A profile's settings as they'd be live: the active one's are; another's,
@@ -1389,10 +1391,10 @@ function ns.ResetAddon(settingsOnly)
 				for _, k in ipairs(RESET_PROFILE_KEEPS) do
 					if type(saved[k]) == "table" and next(saved[k]) ~= nil then mine[k] = saved[k] end
 				end
-				-- (Nameplates rows you added. Not the nameplates' own cast bar settings, nor any
-				-- row's Look: settings, reset with the rest, 2026-11-26.)
+				-- (Nameplates rows you added. Not the nameplates' own cast bar settings, any
+				-- row's Look, or a combat text's or spell's own: settings, reset with the rest, 2026-11-26.)
 				EachRowSetting(saved, function(k, v)
-					if not OwnPlateSetting(k) then mine[k] = v end
+					if not OwnLookSetting(k) then mine[k] = v end
 				end)
 				if next(mine) then
 					-- (With the once-only marks, as below: some updates mark each
@@ -1443,13 +1445,14 @@ end
 
 -- (2026-11-26: the nameplates' own cast bar settings, <key>_PLATE (PlateCastStyle.lua's
 -- CastPlateDefault): no defaults, so not in the DEFAULTS loops below. fn(key) for each the
--- live settings have otherwise than the base.) (And the rows' Looks, 2026-12-13.)
-local function PlateChanges(base, fn)
+-- live settings have otherwise than the base.) (And the rows' Looks, 2026-12-13; Combat Text
+-- Style's texts' and spells' own, 2026-12-16.)
+local function LookChanges(base, fn)
 	local seen = {}
 	for _, t in ipairs({ ns.db, base }) do
 		for k in pairs(t) do
 			-- (None of them has a default: nearly every key is passed over by that alone.)
-			if ns.DEFAULTS[k] == nil and not seen[k] and OwnPlateSetting(k) then
+			if ns.DEFAULTS[k] == nil and not seen[k] and OwnLookSetting(k) then
 				seen[k] = true
 				if ns.db[k] ~= base[k] then fn(k) end
 			end
@@ -1475,7 +1478,7 @@ function ns.ProfileChanged()
 		end
 	end
 	local changed = false
-	PlateChanges(base, function() changed = true end)
+	LookChanges(base, function() changed = true end)
 	return changed
 end
 
@@ -1490,7 +1493,7 @@ function ns.ProfileChangedDebug()
 			keys[#keys + 1] = k
 		end
 	end
-	PlateChanges(base, function(k) keys[#keys + 1] = k end)
+	LookChanges(base, function(k) keys[#keys + 1] = k end)
 	table.sort(keys)
 	local head = ("profile %s, changed %s, picked %s, new install %s, Vitals theme %s: %d setting(s) differ")
 		:format(tostring(ns.ActiveProfile()), tostring(ns.ProfileChanged()), tostring(ns.db.profileChosen), tostring(ns.newInstall),
