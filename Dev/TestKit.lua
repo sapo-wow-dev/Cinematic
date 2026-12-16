@@ -119,10 +119,15 @@ end
 local function StateLine()
 	local inside, kind = false, "?"
 	pcall(function() inside, kind = IsInInstance() end)
-	return ("combat %s, lockdown %s, %s (%s), group %s, mounted %s, dead %s, CineMode %s"):format(
+	-- Health and the main power too (2026-12-16, Polestar kit runs q78ca, q2a99:
+	-- PlayerFrame's alpha read "secret" in one stage and 1 in the next, and the
+	-- state line couldn't say whether the character's health or mana differed).
+	-- A secret value reads "secret" here, as everywhere in the log.
+	return ("combat %s, lockdown %s, %s (%s), group %s, mounted %s, dead %s, CineMode %s, health %s/%s, power %s/%s"):format(
 		Try(UnitAffectingCombat, "player"), Try(InCombatLockdown), Try(GetZoneText),
 		inside and tostring(kind) or "outside", Try(GetNumGroupMembers), Try(IsMounted),
-		Try(UnitIsDeadOrGhost, "player"), Try(ns.IsCineModeOn))
+		Try(UnitIsDeadOrGhost, "player"), Try(ns.IsCineModeOn),
+		Try(UnitHealth, "player"), Try(UnitHealthMax, "player"), Try(UnitPower, "player"), Try(UnitPowerMax, "player"))
 end
 Kit.StateLine = StateLine
 

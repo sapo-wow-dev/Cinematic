@@ -1,0 +1,44 @@
+# Polestar's named frames that Support/Polestar.lua doesn't name, each with why
+# it needs no line there (Tools/addon-check.py check 3). A new frame of its
+# that's in neither = a MISS: decide it. One per line: name or glob (*), a
+# space, why. Checked against v0.5.0.2 (Forever), 2026-12-16.
+
+# Its layer and unseen helpers.
+PolestarUIParent the layer holding all its windows and cards: never faded, or one row would take every window
+PolestarStepButton a key binding only, never shown (QoL/Buttons.lua step key)
+PolestarPad* its gamepad input, capture and hint frames (Gamepad UI only, invisible helpers)
+PolestarProfileKey a key-capture helper for its profiles
+
+# Windows a player opens, menus and tips: only up while in use.
+PolestarWelcome its Install window, opened once per character
+PolestarWhatsNew its What's New window
+PolestarReport its report window
+PolestarMark its report mark picker
+PolestarMarks its marks window
+PolestarGoTo its Go to window
+PolestarCopy its copy box
+PolestarCommandBox its command box
+PolestarAuctionBuys its auction buys window
+PolestarUpgrades its upgrades window
+PolestarQuestRoom its quest room window
+PolestarRouteChoice its route choice window
+PolestarGuideEnd its guide-end window
+PolestarLootNeeds its party loot window, up only while a roll is open
+PolestarArcadeFrame its arcade window
+PolestarArcadeOffer its arcade offer
+PolestarAtlasDungeonCards its dungeon cards window
+PolestarMovers its movers (settings, placing frames)
+PolestarMoversBar its movers bar (settings)
+PolestarOptionsMatches its settings search list
+PolestarOptionsMore its settings window's more menu
+PolestarSampleTooltip a sample tooltip in its settings
+PolestarMenu its dropdown menu
+PolestarModal its question box
+PolestarTip its tooltip
+PolestarGameMenuButton its button on the game menu (a window)
+PolestarTrailIntro its Ground Trail intro window
+PolestarOpenProfession a secure button inside its guide window (fades with the Polestar guide row)
+
+# Toasts: short alerts, up a few seconds.
+PolestarToastLine its toast anchor line
+PolestarRareCardTarget a secure button on its rare toast card

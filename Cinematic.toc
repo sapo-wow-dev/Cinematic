@@ -66,6 +66,7 @@ Support\BigWigs.lua
 Support\Questie.lua
 Support\RestedXP.lua
 Support\Guidelime.lua
+Support\Polestar.lua
 Support\OneMoreQuest.lua
 Support\BattleTextForever.lua
 Support\MikScrollingBattleText.lua

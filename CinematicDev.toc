@@ -63,6 +63,7 @@ Support\BigWigs.lua
 Support\Questie.lua
 Support\RestedXP.lua
 Support\Guidelime.lua
+Support\Polestar.lua
 Support\OneMoreQuest.lua
 Support\BattleTextForever.lua
 Support\MikScrollingBattleText.lua
@@ -468,6 +469,7 @@ Dev\BlizzThreatPlatesSupportTest.lua
 Dev\StepsCheckTest.lua
 Dev\PlateCascadeTest.lua
 Dev\RXPGuidesSupportTest.lua
+Dev\PolestarSupportTest.lua
 Dev\WeakAurasAnchorTest.lua
 Dev\GamepadXIVSupportTest.lua
 Dev\SpellActivationOverlaySupportTest.lua

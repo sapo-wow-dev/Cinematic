@@ -1,0 +1,117 @@
+# version 0.5.0.2
+EnableMouse(false or a variable) in Polestar/Alts/View.lua
+EnableMouse(false or a variable) in Polestar/Maps/MobMarkers.lua
+EnableMouse(false or a variable) in Polestar/Maps/RouteLines.lua
+EnableMouse(false or a variable) in Polestar/Nav/Arrow.lua
+EnableMouse(false or a variable) in Polestar/Nav/Pins.lua
+EnableMouse(false or a variable) in Polestar/QoL/Breath.lua
+EnableMouse(false or a variable) in Polestar/QoL/QuestXP.lua
+EnableMouse(false or a variable) in Polestar/Theme/Looks/GameSkins.lua
+EnableMouse(false or a variable) in Polestar/Theme/Widgets.lua
+EnableMouse(false or a variable) in Polestar/UI/Gamepad.lua
+EnableMouse(false or a variable) in Polestar/UI/GuideFrame.lua
+EnableMouse(false or a variable) in Polestar/UI/GuideFrameKindCraft.lua
+EnableMouse(false or a variable) in Polestar/UI/GuideFrameWindow.lua
+EnableMouse(false or a variable) in Polestar/UI/JourneyPanel.lua
+EnableMouse(false or a variable) in Polestar/UI/Welcome.lua
+EnableMouse(false or a variable) in Polestar/UI/WhatsNew.lua
+EnableMouse(false or a variable) in Polestar_GroundTrail/Render.lua
+EnableMouse(false or a variable) in Polestar_Options/Quests/GroupFinder.lua
+EnableMouse(false or a variable) in Polestar_Options/Theme/SkinPicker.lua
+EnableMouse(false or a variable) in Polestar_Options/UI/Controls.lua
+EnableMouse(false or a variable) in Polestar_Options/UI/Kit.lua
+EnableMouse(false or a variable) in Polestar_Options/UI/Looks/GuideWindow.lua
+EnableMouse(false or a variable) in Polestar_Options/UI/Movers.lua
+EnableMouse(false or a variable) in Polestar_Options/UI/Preview.lua
+EnableMouse(false or a variable) in Polestar_Skins/Skins/Celestial/Celestial.lua
+EnableMouse(false or a variable) in Polestar_Skins/Skins/Ember/Ember.lua
+EnableMouse(false or a variable) in Polestar_Skins/Skins/Folio/Folio.lua
+EnableMouse(false or a variable) in Polestar_Skins/Skins/Forest/Forest.lua
+EnableMouse(false or a variable) in Polestar_Skins/Skins/Hairline/Hairline.lua
+EnableMouse(false or a variable) in Polestar_Skins/Skins/Halo/Halo.lua
+EnableMouse(false or a variable) in Polestar_Skins/Skins/Hunter/Hunter.lua
+EnableMouse(false or a variable) in Polestar_Skins/Skins/Lanterns/Lanterns.lua
+EnableMouse(false or a variable) in Polestar_Skins/Skins/Mage/Mage.lua
+EnableMouse(false or a variable) in Polestar_Skins/Skins/Mocha/Mocha.lua
+EnableMouse(false or a variable) in Polestar_Skins/Skins/Nord/Nord.lua
+EnableMouse(false or a variable) in Polestar_Skins/Skins/Obsidian/Obsidian.lua
+EnableMouse(false or a variable) in Polestar_Skins/Skins/Paladin/Paladin.lua
+EnableMouse(false or a variable) in Polestar_Skins/Skins/Priest/Priest.lua
+EnableMouse(false or a variable) in Polestar_Skins/Skins/Rogue/Rogue.lua
+EnableMouse(false or a variable) in Polestar_Skins/Skins/RosePine/RosePine.lua
+EnableMouse(false or a variable) in Polestar_Skins/Skins/Shaman/Shaman.lua
+EnableMouse(false or a variable) in Polestar_Skins/Skins/Sheen/Sheen.lua
+EnableMouse(false or a variable) in Polestar_Skins/Skins/Tactical/Tactical.lua
+EnableMouse(false or a variable) in Polestar_Skins/Skins/Umbra/Umbra.lua
+EnableMouse(false or a variable) in Polestar_Skins/Skins/Warlock/Warlock.lua
+EnableMouse(false or a variable) in Polestar_Skins/Skins/Warrior/Warrior.lua
+EnableMouse(false or a variable) in Polestar_Skins/Skins/Waymark/Waymark.lua
+SetAlpha hook in Polestar/Nav/Prompts.lua
+SetAlpha hook in Polestar/Theme/Widgets.lua
+SetAlpha hook in Polestar/UI/GuideFrameLook.lua
+frame PolestarArcadeFrame
+frame PolestarArcadeOffer
+frame PolestarAtlasDungeonCards
+frame PolestarAuctionBuys
+frame PolestarCommandBox
+frame PolestarCopy
+frame PolestarGameMenuButton
+frame PolestarGoTo
+frame PolestarGuideEnd
+frame PolestarGuideFrame
+frame PolestarLauncher
+frame PolestarLootNeeds
+frame PolestarMark
+frame PolestarMarks
+frame PolestarMenu
+frame PolestarModal
+frame PolestarMovers
+frame PolestarMoversBar
+frame PolestarNavArrow
+frame PolestarOpenProfession
+frame PolestarOptionsMatches
+frame PolestarOptionsMore
+frame PolestarPad
+frame PolestarPad*
+frame PolestarPadCapture
+frame PolestarPadChords
+frame PolestarPadHints
+frame PolestarPadInput
+frame PolestarPadRing
+frame PolestarProfileKey
+frame PolestarQuestRoom
+frame PolestarRareCardTarget
+frame PolestarReport
+frame PolestarRouteChoice
+frame PolestarSampleTooltip
+frame PolestarStepButton
+frame PolestarTargetAnchor
+frame PolestarTargetRow
+frame PolestarTargetRow*
+frame PolestarTip
+frame PolestarToastLine
+frame PolestarTrailIntro
+frame PolestarUIParent
+frame PolestarUpgrades
+frame PolestarWelcome
+frame PolestarWhatsNew
+hooks CampaignQuestObjectiveTracker:UpdateSingle
+hooks G:ShowMark
+hooks GetQuestReward
+hooks GossipActiveQuestButtonMixin:Setup
+hooks GossipAvailableQuestButtonMixin:Setup
+hooks HandleModifiedItemClick
+hooks JP:Refresh
+hooks QuestFrameGreetingPanel_OnShow
+hooks QuestInfo_Display
+hooks QuestLogQuests_Update
+hooks QuestMapLogTitleButton_OnEnter
+hooks QuestObjectiveTracker:UpdateSingle
+hooks StaticPopup_Show
+hooks T:ClearWaypoint
+hooks T:RemoveWaypoint
+hooks T:SetCrazyArrow
+hooks TakeTaxiNode
+partial mouse handling in Polestar/UI/GuideFrame.lua
+state driver in Polestar/UI/GuideFrameKindCraft.lua
+state driver in Polestar/UI/NameTargets.lua
