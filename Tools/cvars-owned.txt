@@ -353,3 +353,11 @@ write | Visions/RangeLooks.lua | pcall(SetCVar, LEAN.pitch, "0.00") | session Ca
 write | Visions/RangeLooks.lua | pcall(SetCVar, LEAN.pitch, yours[3] or "0.4") | session Camera leans: test_ settings, which the game never saves; given back as it stops leaning (rangecameramatrix.lua)
 write | Visions/RangeLooks.lua | pcall(SetCVar, LEAN.yaw, "0.00") | session Camera leans: test_ settings, which the game never saves; given back as it stops leaning (rangecameramatrix.lua)
 write | Visions/RangeLooks.lua | pcall(SetCVar, LEAN.yaw, yours[2] or "0.5") | session Camera leans: test_ settings, which the game never saves; given back as it stops leaning (rangecameramatrix.lua)
+name | autoQuestProgress | read
+name | autoQuestWatch | read
+name | minimapInsideZoom | read
+name | minimapTrackedInfov4 | read
+name | minimapTrackingClosestOnly | read
+name | minimapTrackingShowAll | read
+name | questPOI | read
+name | ShowQuestUnitCircles | hold

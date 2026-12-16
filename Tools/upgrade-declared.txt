@@ -83,3 +83,27 @@ UPDATE emoteAllRuleOldV1 | changes nothing: Emote Vision's new Show in row over 
 NEW ON emoteVisionAllAlways | the master row's Always starts ticked, so with its rule "" every card still shows wherever it did (a fight still holds a card back)
 NEW ON emoteVisionAlwaysBoss | the boss kill's card now has a Show in row (it had none): Always ticked, so it shows after the fight as before
 NEW ON emoteVisionAlwaysDungeon | the dungeon clear's card now has a Show in row (it had none): Always ticked, so it shows as before
+CHANGED cardLookBarFallback_danger: "default" -> "bar" | keeps what they see: the Danger card brought its own letterbox bar before; now it falls to the lower third for new installs, so existing players get "bar" written where it still followed the shipped look (cardOwnBarKeptV1)
+CHANGED cardLookBarFallback_ticker: "default" -> "bar" | as cardLookBarFallback_danger above: the Ticker card
+CHANGED cardLookBarFallback_triumph: "default" -> "bar" | as cardLookBarFallback_danger above: the Triumph card
+UPDATE cardOwnBarKeptV1 | keeps what they see: the three cards' No letterbox goes to "bar" where it was unset or "default" (a pick of theirs stays), in live settings, saved profiles and reset points, and cardResultOwnBar goes on; new installs get none
+NEW ON cardResultOwnBar | the battleground Victory or Defeat card keeps its own bar for players from before (cardOwnBarKeptV1); new installs get none
+UPDATE revivedRuleOldV1 | changes nothing: the Revived card's Show in rule starts "not combat and not bg" for new installs and Reset only; live settings, saved profiles and reset points get "" where unset, so their card shows where it did
+UPDATE tooltipLevelPlayerV1 | keeps what they see: the Level (friends) row split into players and NPCs; the players' row starts as the old Level row was set, in live settings and every saved profile
+NEW ON tooltipShowLevelPlayerLater | the players' Level row copies the old Level row's Later tick (tooltipLevelPlayerV1); only a new install gets the default
+NEW ON tooltipShowLevelPlayerFirst | as tooltipShowLevelPlayerLater above: the First column
+NEW ON mouseLookComeBack | Mouse Look is a new feature whose key is unbound: nothing happens for a player until they bind it; this is one of its option boxes' default
+NEW ON mouseLookLetGo | as mouseLookComeBack above
+NEW ON addonFrames.foreverauras | a new addon row (ForeverAuras or Polestar frames): seen only on the player who flipped every setting; no existing player has it set, and it does nothing without that addon
+NEW ON addonFrames.foreveraurasMouse | a new addon row (ForeverAuras or Polestar frames): seen only on the player who flipped every setting; no existing player has it set, and it does nothing without that addon
+NEW ON addonFrames.foreveraurasPRD | a new addon row (ForeverAuras or Polestar frames): seen only on the player who flipped every setting; no existing player has it set, and it does nothing without that addon
+NEW ON addonFrames.plsArrow | a new addon row (ForeverAuras or Polestar frames): seen only on the player who flipped every setting; no existing player has it set, and it does nothing without that addon
+NEW ON addonFrames.plsBag | a new addon row (ForeverAuras or Polestar frames): seen only on the player who flipped every setting; no existing player has it set, and it does nothing without that addon
+NEW ON addonFrames.plsHearth | a new addon row (ForeverAuras or Polestar frames): seen only on the player who flipped every setting; no existing player has it set, and it does nothing without that addon
+NEW ON addonFrames.plsItem | a new addon row (ForeverAuras or Polestar frames): seen only on the player who flipped every setting; no existing player has it set, and it does nothing without that addon
+NEW ON addonFrames.plsLauncher | a new addon row (ForeverAuras or Polestar frames): seen only on the player who flipped every setting; no existing player has it set, and it does nothing without that addon
+NEW ON addonFrames.plsRare | a new addon row (ForeverAuras or Polestar frames): seen only on the player who flipped every setting; no existing player has it set, and it does nothing without that addon
+NEW ON addonFrames.plsTarget | a new addon row (ForeverAuras or Polestar frames): seen only on the player who flipped every setting; no existing player has it set, and it does nothing without that addon
+NEW ON addonFrames.plsTargets | a new addon row (ForeverAuras or Polestar frames): seen only on the player who flipped every setting; no existing player has it set, and it does nothing without that addon
+NEW ON addonFrames.plsTravel | a new addon row (ForeverAuras or Polestar frames): seen only on the player who flipped every setting; no existing player has it set, and it does nothing without that addon
+NEW ON tabOn:Shoulder Cam/page:mouselook | the Shoulder Cam page's new Mouse Look tab is on; its key is unbound, so nothing happens for a player until they bind it
