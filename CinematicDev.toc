@@ -509,6 +509,8 @@ Dev\SoftTargetTest.lua
 Dev\ShoulderPadTest.lua
 Dev\MapPinTest.lua
 Dev\QuestAreaTest.lua
+Dev\MinimapAreasTest.lua
+Dev\EqolZoneFilterTest.lua
 Dev\PaceTest.lua
 Dev\RuleWordsTest.lua
 Dev\EventFactsTest.lua
