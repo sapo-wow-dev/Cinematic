@@ -1702,4 +1702,26 @@ by [tail call]: ? < [C]: in function 'RunBinding' < [cvartrace key]:1: in main c
     example = [[ERROR: Interface/AddOns/Cinematic/Camera/Camera.lua:1658: attempt to index a secret string value (execution tainted by 'Cinematic')]],
     source = "a player log, v2.1.59, Forever, 2026-12-16 10:09:45 (bug B72)",
   },
+  -- Game code ------------------------------------------------------------
+  {
+    id = "privateaurasui-container-not-initialized",
+    status = "open",
+    title = "Blizzard_PrivateAurasUI: a container anchor's Update / ParseAllAuras runs before its tables exist (no Cinematic line in the stack)",
+    match = { all = { "Blizzard_PrivateAurasUI.lua" }, any = { "field 'containerSettings' (a nil value)", "field 'debuffs' (a nil value)" } },
+    why = {
+      call = "PrivateAuraAnchorContainerMixin: ClearPriorityTables (line 408, self.debuffs nil) and CheckUpdateBuff/Debuff/DispelIndicatorFrames (617/636/667, self.containerSettings nil), from PrivateAuraUnitWatcher:Clean's anchor:Update() and ParseAllAuras",
+      caller = "none of ours: no Cinematic frame in any of the 4 stacks, and no Cinematic code reads or writes PrivateAura anchors (only HealVisionFrames/HealAurasTest read the field NAME PrivateAuraAnchors, with rawget). Not proven that taint plays no part",
+      path = "seen on every load since 10:19:56 on 2026-12-16 (q19da, q2594, q2e1c: about 1 s and again 6-20 s after a /reload, in a party/dungeon); none in any earlier Forever log that day (all clean up to 09:53, ~2850 Forever logs have no hit)",
+      rule = "Blizzard's watcher puts an anchor in watcher.anchors BEFORE anchor:OnAnchorAdded fills containerSettings and the priority tables (PrivateAuraUnitWatcher:AddAnchor, line 1293); an anchor there without them errors in Update. NOT KNOWN: why an anchor stayed uninitialized (OnAnchorAdded erroring part way unseen, or the game's own patch: Wow.exe is newer than the export)",
+      pattern = "not known: nothing in our code matches",
+    },
+    dont = "Don't hide or wrap Blizzard_PrivateAurasUI from our code to quiet it. Before blaming the game, read /cine debug privateauras (as is / other addons off / our parts off).",
+    fix = "open: nothing of ours to fix found. /cine debug privateauras (Dev/PrivateAurasTest.lua, offline Tools/offline/privateauras.lua) reloads in a party as is, with every other addon off, and with Cinematic's parts left out, counting these errors in each",
+    seen = { "2026-12-16" },
+    example = [[.../Blizzard_PrivateAurasUI/Blizzard_PrivateAurasUI.lua:617: attempt to index field 'containerSettings' (a nil value)
+[Blizzard_PrivateAurasUI/Blizzard_PrivateAurasUI.lua]:617: in function 'CheckUpdateBuffFrames'
+[Blizzard_PrivateAurasUI/Blizzard_PrivateAurasUI.lua]:690: in function 'Update'
+[Blizzard_PrivateAurasUI/Blizzard_PrivateAurasUI.lua]:1272: in function <.../Blizzard_PrivateAurasUI/Blizzard_PrivateAurasUI.lua:1258>]],
+    source = "test queue q2e1c / q2594 / q19da, Forever, 2026-12-16 10:20-10:27",
+  },
 }
