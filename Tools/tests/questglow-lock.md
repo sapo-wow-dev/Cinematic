@@ -25,3 +25,8 @@ Code: Visions/QuestGlow.lua (LockedPlate, UnitOf, QuestReason, ns.QuestGlowLockP
 - Broke: the plan assumed the lock step would see a glow come and then test the lock. The glow never came: the trap is not recognized as a quest object, a gap older than the plate-unit fix. And the facts dump came too late, after the soft target had gone.
 - Unknown: (1) the game's answers for the trap while soft targeted: cursor, UnitIsRelatedToActiveQuest, name against objectives, tooltip lines (Q3); (2) whether the lock then works with a glow (Q1); (3) whether the trap is a quest object by any check we have at all.
 - Covers: run 4 logs the facts at the 5 s lines while a soft target exists (twice), so Q3 and unknown 3 are answered by the log; Q1 only if the trap then counts, which it cannot until a fix exists, so Q1 stays offline-proven.
+
+## Reevaluation before run 7
+- Broke: run 6 (q1396) tested the fix with no soft target at all: the 12 s clock started at the prompt, and nothing was picked in it (0 plates up). The fix itself was not exercised, so it is neither shown working nor failing in game. Offline it passes (questglowtooltip.lua).
+- Unknown: (1) whether the glow comes for the Fishing Trap with the game tooltip fix (Q5); (2) whether the lock then finds its plate by the frame's unit in game (Q1); (3) whether a different object's tooltip with the same objective line could match (not tested).
+- Covers: run 7's step waits up to 45 s for a pick and then 12 s of glow, so Q5 and Q1 are answered by one pass or by the facts of a fail; (3) is not covered: it needs a second object, not near.
