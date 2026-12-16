@@ -159,8 +159,11 @@ local EVENTS = {
 		icon = "Interface\\Icons\\Ability_Warrior_Rampage", fight = true },
 	{ id = "death", name = "Death", on = "cardDeathOn", priority = 100,
 		icon = "Interface\\Icons\\Ability_Rogue_FeignDeath" },
+	-- (Not in a fight: a battle res in the middle of one was a card over it.
+	-- Skip, not wait: it would show late, a stale line. Not in a battleground
+	-- or arena either: CardMoments.lua.)
 	{ id = "revived", name = "Revived", on = "cardRevivedOn", priority = 100,
-		icon = "Interface\\Icons\\Spell_Holy_Resurrection" },
+		icon = "Interface\\Icons\\Spell_Holy_Resurrection", inFight = "skip" },
 }
 for i = #EVENTS, 1, -1 do
 	if EVENTS[i].has == false then table.remove(EVENTS, i) end

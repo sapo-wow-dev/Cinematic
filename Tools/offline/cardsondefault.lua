@@ -124,5 +124,9 @@ for _, id in ipairs({ "levelUp", "rested", "streak", "death", "duel", "combatIn"
 	Check(id .. " card on with Card Vision on", ns.CardOn(id) == true, tostring(ns.CardOn(id)))
 end
 
+-- 7: Revived: not shown in a fight (In a fight: Don't show) to start with.
+Check("Revived: In a fight starts at Don't show", ns.Setting("cardFight_revived") == "skip",
+	tostring(ns.Setting("cardFight_revived")))
+
 print(fails == 0 and "ALL PASS" or (fails .. " FAIL"))
 os.exit(fails == 0 and 0 or 1)

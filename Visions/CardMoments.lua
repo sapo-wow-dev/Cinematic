@@ -1662,6 +1662,12 @@ local function ReviveCard() return { name = (ns.SoulsWords("revived")) } end
 local function AliveCheck()
 	local now = ns.Flag(UnitIsDeadOrGhost("player")) and true or false
 	if dead and not now and ns.CardOn("revived") then
+		-- (None in a battleground or arena: you go down and come back all match.)
+		local inInstance, kind = IsInInstance()
+		if ns.Flag(inInstance) and (kind == "pvp" or kind == "arena") then
+			dead = now
+			return
+		end
 		local card = ReviveCard()
 		card.delay = 1
 		ns.Cards.Fire("revived", card)
