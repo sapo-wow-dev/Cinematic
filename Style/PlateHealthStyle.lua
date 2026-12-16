@@ -854,6 +854,7 @@ watcher:SetScript("OnEvent", function(self, event, unit)
 		return
 	end
 	if not (ns.db and C_NamePlate and C_NamePlate.GetNamePlateForUnit) then return end
+	if issecretvalue and issecretvalue(unit) then return ns.NoteSecretSkip("Plate health style plate events") end
 	local plate = C_NamePlate.GetNamePlateForUnit(unit)
 	-- (Showing nothing: dressed as it wakes. PlateSleep.lua.)
 	if not ns.PlateAsleep(plate) then TryPlate(plate) end

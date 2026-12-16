@@ -349,6 +349,7 @@ watcher:SetScript("OnEvent", function(_, event, unit)
 	-- Tools/inert-plan.md, 2026-12-12.)
 	local looksOn = event == "NAME_PLATE_UNIT_ADDED" and ns.RefreshPlateLook and ns.PlateLooksOn()
 	if not looksOn and not next(applied) then return end
+	if issecretvalue and issecretvalue(unit) then return ns.NoteSecretSkip("Row look plate events") end
 	local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit(unit)
 	if not plate then return end
 	if applied[plate] then

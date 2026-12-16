@@ -459,6 +459,7 @@ function ns.IsQuestMob(unit, fresh)
 	if not unit then
 		return false
 	end
+	if issecretvalue and issecretvalue(unit) then ns.NoteSecretSkip("Quest mob read") return false end
 	if not listen.on then Listen(true) end -- (its events from the first ask: see Listen)
 	-- (Asked every time, not kept: a mob killed with others in the fight
 	-- doesn't always change the quest log, and its yes would keep its plate up.)

@@ -1544,6 +1544,7 @@ end
 -- 2026-12-06. ns.perfOld.plateReads: in the old order.)
 local function Spot(unit, byPlate)
 	if not ns.CardOn("rare") then return end
+	if issecretvalue and issecretvalue(unit) then return ns.NoteSecretSkip("Rare spotted card plate added") end
 	local old = ns.perfOld and ns.perfOld.plateReads
 	if old and byPlate and Fight() then return end
 	if old and not ns.Flag(UnitExists(unit)) then return end

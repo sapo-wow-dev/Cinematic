@@ -1379,6 +1379,7 @@ end
 -- keeps its whole plate up, and the fade alone decides what shows
 -- (Effects.lua's PlateAlpha).
 function ns.HealVisionPlateUnit(unit)
+	if issecretvalue and issecretvalue(unit) then ns.NoteSecretSkip("Heal Vision plate unit") return false end
 	return PlatesOn() and type(unit) == "string" and PlateKindOf(unit) ~= nil and PlateFrame(unit) ~= nil
 end
 

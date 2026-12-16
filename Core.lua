@@ -8388,7 +8388,9 @@ ticker:SetScript("OnEvent", ns.Profiled("Core events", function(self, event, arg
 	elseif event == "NAME_PLATE_UNIT_ADDED" then
 		-- New plates start fully visible; match them to the current fade and
 		-- the Nameplates page's choices.
-		if C_NamePlate then
+		if C_NamePlate and issecretvalue and issecretvalue(arg1) then
+			ns.NoteSecretSkip("Core plate added")
+		elseif C_NamePlate then
 			ns.RefreshPlate(C_NamePlate.GetNamePlateForUnit(arg1), arg1)
 		end
 	elseif event == "PLAYER_REGEN_DISABLED" then

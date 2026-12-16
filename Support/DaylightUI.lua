@@ -879,6 +879,7 @@ do
 		local DUI = _G.DaylightUI
 		if DUI and DUI.RegisterEvent then
 			DUI.RegisterEvent("NAME_PLATE_UNIT_ADDED", function(_, unit)
+				if issecretvalue and issecretvalue(unit) then return ns.NoteSecretSkip("Addon support plate added") end
 				local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit(unit)
 				if ns.db and ns.db.enabled and type(plate) == "table"
 					and ns.Reachable(plate) then

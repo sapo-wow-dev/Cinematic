@@ -433,6 +433,7 @@ watcher:SetScript("OnEvent", function(_, event, unit)
 	-- anew. Every plate's, each of the ~100 a second turning in a crowd, was
 	-- the top cost there: 2026-11-17.)
 	if event == "NAME_PLATE_UNIT_ADDED" or event == "NAME_PLATE_UNIT_REMOVED" then
+		if issecretvalue and issecretvalue(unit) then return ns.NoteSecretSkip("Name row look plate events") end
 		local get = C_NamePlate and C_NamePlate.GetNamePlateForUnit
 		local plate = get and get(unit)
 		local unitFrame = plate and plate.UnitFrame

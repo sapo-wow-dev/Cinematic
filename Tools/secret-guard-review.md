@@ -215,6 +215,10 @@ code nobody has tested. Handled as its own stream, before any fix is written:
     not probed); CVAR_UPDATE name `:lower`/`~=` at FollowGame 577, PlateCopy 285, PlateParts 633/1464, UnitStyle 3338, CombatTextStyle 2875 (no evidence it is secret);
     whether fadeInOnHostileCast, Heal Vision plates, a quest-mob feature, Rare spotted card, row looks were ON in the probe runs (decides which sites the probe cleared);
     Effects.lua ns.EnemyNPCRank / Plates/PlateGuild.lua:613 PlateServiceUnit bodies not read.
+  - BUILT 2026-12-16 (user OK): skip guards at Core 8392, Effects WakeFor (secret = wakes) and 1496 (secret = every plate), PlateParts 4705, PlateSleep, PlateRowLook,
+    PlateLayout, NameRowLook, PlateCastStyle, PlateHealthStyle, AddonSupport, DaylightUI, CardMoments Spot, HealVisionPlateUnit, IsQuestMob; each logs once under `safety`.
+    Test: Tools/offline/eventunitsecret.lua section 12 (174 checks forever and retail; 49 failed before the guards). Not built: the LowHealth `action` guard
+    (waits for the /cine debug damage answer, user decision), castGUID compares (plain in every probe, no fix needed). DaylightUI has no offline handler test (needs the addon loaded).
   - Proposed fix shape (not built, waits for the user's OK): one early return per site, `if issecretvalue(unit) then return end` (or the file's own
     Known/Readable; PlateRowLook's Readable is declared after its watcher at 584 and must move up; PlateSleep needs a local), plus a
     `ns.NoteSecretSkip` line. Skip only, no substitute. Test: extend Tools/offline/eventunitsecret.lua (secretstandin.lua) with a handler

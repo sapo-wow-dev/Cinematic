@@ -201,7 +201,7 @@ do
 		Check("3 plain GROUP_ROSTER_UPDATE nil: no error", ok)
 		-- (THREAT and TARGET reach the unit only with a Target Arrow level and an aggro row on: the levels table is
 		-- shared for tests, AggroRowsOn is a file local set through the handler's own upvalue, no code change.
-		-- ADDED / REMOVED hand the unit only to GetNamePlateForUnit: left as it is, Group C, not asserted.)
+		-- ADDED / REMOVED hand the unit to GetNamePlateForUnit: section 12.)
 		ns.plateMarkCheck.levels.TargetArrow = 1
 		for i = 1, 60 do
 			local name = debug.getupvalue(handler, i)
@@ -376,12 +376,148 @@ do
 	end
 end
 
+-- 12. Group C (2026-12-16, user OK): plate EVENT units handed to C_NamePlate.GetNamePlateForUnit (and WakeFor's memo
+--     compare) with no secret check. Event unit args were plain in the dungeon probes (0 of ~1,700); this is insurance
+--     for a place where one comes secret (a battleground is untested). GetNamePlateForUnit is wrapped here to raise on
+--     a secret as the game's does (rule forever.secrets.string-operations-tainted). Skip only, no substitute.
+Section("12 Group C plate event units")
+-- luacheck: push ignore 122
+do
+	local real = C_NamePlate.GetNamePlateForUnit
+	C_NamePlate.GetNamePlateForUnit = function(unit)
+		if Secret.Is(unit) then Secret.touches = Secret.touches + 1 error("GetNamePlateForUnit on a secret value", 2) end
+		return real and real(unit) or nil
+	end
+	-- 12a WakeFor (Effects targetWatch and Core's tick wake both call it): a secret unit wakes (what WakeForNow answers when
+	--     the game won't say); the memo is not touched with it. Plain answers are the old code's.
+	do
+		Secret.Reset()
+		local ok, answer = pcall(ns.plates.WakeFor, "NAME_PLATE_UNIT_ADDED", SECRET)
+		Check("12a WakeFor(secret): no error", ok, ok and nil or tostring(answer):match("^[^\n]*"))
+		Check("12a WakeFor(secret): wakes (true)", ok and answer == true, tostring(answer))
+		Check("12a WakeFor(secret): issecretvalue asked, nothing used it", (Secret.asked[SECRET] or 0) > 0 and Secret.touches == 0,
+			(Secret.asked[SECRET] or 0) .. " asked, " .. Secret.touches .. " uses")
+		Check("12a WakeFor(secret): the memo does not keep the secret", ns.plates.wakeMemo.unit ~= SECRET)
+		local ok2, plain = pcall(ns.plates.WakeFor, "NAME_PLATE_UNIT_ADDED", "nameplate1")
+		Check("12a WakeFor(plain): no error, a boolean", ok2 and type(plain) == "boolean")
+	end
+	-- 12b Effects targetWatch and markerWatcher, Core's tick event handler
+	do
+		local frame, handler = HandlerAt("Effects.lua", 'targetWatch:SetScript("OnEvent"')
+		if not frame then Missing("12b targetWatch", handler) else
+			SecretCase("12b secret targetWatch ADDED", frame, handler, "NAME_PLATE_UNIT_ADDED")
+			SecretCase("12b secret targetWatch REMOVED", frame, handler, "NAME_PLATE_UNIT_REMOVED")
+		end
+		frame, handler = HandlerAt("Effects.lua", 'markerWatcher:SetScript("OnEvent"')
+		if not frame then Missing("12b markerWatcher", handler) else
+			frame.all = false
+			SecretCase("12b secret markerWatcher ADDED", frame, handler, "NAME_PLATE_UNIT_ADDED")
+			Check("12b secret markerWatcher ADDED: falls back to every plate (all = true)", frame.all == true)
+		end
+		frame, handler = HandlerAt("Core.lua", 'ticker:SetScript("OnEvent", ns.Profiled("Core events"')
+		if not frame then Missing("12b Core ticker", handler) else
+			SecretCase("12b secret Core ADDED", frame, handler, "NAME_PLATE_UNIT_ADDED")
+		end
+	end
+	-- 12c Plates/PlateParts main watcher: the unit goes to GetNamePlateForUnit after the UNIT_FACTION filter
+	do
+		local frame, handler = HandlerAt("Plates/PlateParts.lua", 'watcher:SetScript("OnEvent", ns.Profiled("Plate parts events"')
+		if not frame then Missing("12c PlateParts watcher", handler) else
+			for _, event in ipairs({ "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED" }) do
+				SecretCase("12c secret PlateParts " .. event, frame, handler, event)
+			end
+		end
+	end
+	-- 12d the per-feature plate watchers: each runs only while its feature is live (gates set through upvalues, no code change)
+	do
+		local frame, handler = HandlerAt("Plates/PlateSleep.lua", 'watcher:SetScript("OnEvent", function(_, event, unit)')
+		if not frame then Missing("12d PlateSleep", handler) else
+			SecretCase("12d secret PlateSleep REMOVED", frame, handler, "NAME_PLATE_UNIT_REMOVED")
+		end
+		frame, handler = HandlerAt("Plates/PlateRowLook.lua", 'watcher:SetScript("OnEvent", function(_, event, unit)')
+		if not frame then Missing("12d PlateRowLook", handler) else
+			local applied = Upvalue(handler, "applied")
+			Check("12d setup: PlateRowLook applied is reachable", type(applied) == "table")
+			if type(applied) == "table" then
+				applied[{}] = true
+				for _, event in ipairs({ "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED" }) do
+					SecretCase("12d secret PlateRowLook " .. event, frame, handler, event)
+				end
+			end
+		end
+		frame, handler = HandlerAt("Plates/PlateLayout.lua", 'events:SetScript("OnEvent", function(self, event, name)')
+		if not frame then Missing("12d PlateLayout", handler) else
+			SecretCase("12d secret PlateLayout ADDED", frame, handler, "NAME_PLATE_UNIT_ADDED")
+		end
+		frame, handler = HandlerAt("Plates/NameRowLook.lua", 'watcher:SetScript("OnEvent", function(_, event, unit)')
+		if not frame then Missing("12d NameRowLook", handler) else
+			local rowOf = Upvalue(handler, "rowOf")
+			Check("12d setup: NameRowLook rowOf is reachable", type(rowOf) == "table")
+			if type(rowOf) == "table" then
+				rowOf[{}] = true
+				for _, event in ipairs({ "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED" }) do
+					SecretCase("12d secret NameRowLook " .. event, frame, handler, event)
+				end
+			end
+		end
+		frame, handler = HandlerAt("Style/PlateCastStyle.lua", 'watcher:SetScript("OnEvent", function(self, event, unit)')
+		if not frame then Missing("12d PlateCastStyle", handler) else
+			SecretCase("12d secret PlateCastStyle ADDED", frame, handler, "NAME_PLATE_UNIT_ADDED")
+		end
+		frame, handler = HandlerAt("Style/PlateHealthStyle.lua", 'watcher:SetScript("OnEvent", function(self, event, unit)')
+		if not frame then Missing("12d PlateHealthStyle", handler) else
+			SecretCase("12d secret PlateHealthStyle ADDED", frame, handler, "NAME_PLATE_UNIT_ADDED")
+		end
+	end
+	-- 12e AddonSupport.AfterPlateAdded (a watcher made per calling addon); the callback must not run for a secret unit
+	do
+		local ran = 0
+		local before = #wow.frames
+		ns.AfterPlateAdded(function() ran = ran + 1 end)
+		local frame = wow.frames[#wow.frames]
+		local handler = #wow.frames > before and Unwrapped(frame._scripts and frame._scripts.OnEvent)
+		if not handler then Missing("12e AfterPlateAdded", "no new frame") else
+			SecretCase("12e secret AfterPlateAdded ADDED", frame, handler, "NAME_PLATE_UNIT_ADDED")
+			Check("12e secret AfterPlateAdded: the callback did not run", ran == 0, ran)
+		end
+	end
+	-- 12f CardMoments Spot (the Rare spotted card, per plate added): the unit goes to UnitClassification, UnitExists, UnitName ...
+	do
+		local frame, handler = HandlerAt("Visions/CardMoments.lua", 'watcher:SetScript("OnEvent", ns.Profiled("Card moments events"')
+		if not frame then Missing("12f CardMoments", handler) else
+			local was = ns.CardOn
+			ns.CardOn = function() return true end
+			SecretCase("12f secret CardMoments ADDED", frame, handler, "NAME_PLATE_UNIT_ADDED")
+			ns.CardOn = was
+		end
+	end
+	-- 12g functions that take a plate's unit token (a plate field or an event arg): a secret answers "no" and touches nothing
+	do
+		for _, case in ipairs({ { "HealVisionPlateUnit", ns.HealVisionPlateUnit }, { "IsQuestMob", ns.IsQuestMob } }) do
+			if type(case[2]) ~= "function" then Missing("12g " .. case[1], "not a function") else
+				Secret.Reset()
+				local ok, answer = pcall(case[2], SECRET)
+				Check("12g " .. case[1] .. "(secret): no error", ok, ok and nil or tostring(answer):match("^[^\n]*"))
+				Check("12g " .. case[1] .. "(secret): false", ok and not answer, tostring(answer))
+				Check("12g " .. case[1] .. "(secret): issecretvalue asked, nothing used it", (Secret.asked[SECRET] or 0) > 0 and Secret.touches == 0,
+					(Secret.asked[SECRET] or 0) .. " asked, " .. Secret.touches .. " uses")
+			end
+		end
+	end
+	C_NamePlate.GetNamePlateForUnit = real
+end
+-- luacheck: pop
+
 -- 11. The skip's log: one 'safety' line per place, once a session, counted over the whole run.
 do
 	local places = { "Enemies in yd fade plate events", "Plate marks counter", "Plate parts threat and target events",
 		"Plate parts faction events", "Plate health fill events", "Plate guild events", "Durability watcher",
 		"Pet happiness watcher", "Quest givers plate look events", "Quest mobs token watcher", "Heal Vision plate events",
-		"Emote Vision level events" }
+		"Emote Vision level events",
+		"Plate wake", "Plate parts plate events", "Plate sleep events", "Row look plate events", "Plate layout plate events",
+		"Name row look plate events", "Plate cast style plate events", "Plate health style plate events",
+		"Addon support plate added", "Rare spotted card plate added", "Heal Vision plate unit", "Quest mob read",
+		"Marker watcher plate added", "Core plate added" }
 	local seen = {}
 	for _, line in ipairs(safetyLines) do
 		for _, place in ipairs(places) do

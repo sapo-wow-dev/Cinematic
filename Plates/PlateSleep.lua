@@ -237,6 +237,7 @@ watcher:SetScript("OnEvent", function(_, event, unit)
 		sleep.WakeAll()
 		return
 	end
+	if issecretvalue and issecretvalue(unit) then return ns.NoteSecretSkip("Plate sleep events") end
 	local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit(unit)
 	if not plate then return end
 	sleep.pending[plate], sleep.drawn[plate], sleep.after[plate] = nil, nil, nil

@@ -4702,6 +4702,7 @@ watcher:SetScript("OnEvent", ns.Profiled("Plate parts events", function(_, event
 		if not Known(unit) then ns.NoteSecretSkip("Plate parts faction events") end
 		return
 	end
+	if issecretvalue and issecretvalue(unit) then return ns.NoteSecretSkip("Plate parts plate events") end
 	local plate = C_NamePlate.GetNamePlateForUnit(unit)
 	if not plate then
 		-- (The names test's trail: a plate event with no plate found for it.)

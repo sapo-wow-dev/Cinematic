@@ -2033,6 +2033,7 @@ watcher:SetScript("OnEvent", function(self, event, unit)
 		return
 	end
 	if event == "NAME_PLATE_UNIT_ADDED" then
+		if issecretvalue and issecretvalue(unit) then return ns.NoteSecretSkip("Plate cast style plate events") end
 		if C_NamePlate and C_NamePlate.GetNamePlateForUnit then
 			local plate = C_NamePlate.GetNamePlateForUnit(unit)
 			-- (Showing nothing: styled as it wakes. PlateSleep.lua.)

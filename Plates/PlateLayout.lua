@@ -1630,6 +1630,7 @@ events:SetScript("OnEvent", function(self, event, name)
 		return
 	end
 	if event == "NAME_PLATE_UNIT_ADDED" then
+		if issecretvalue and issecretvalue(name) then return ns.NoteSecretSkip("Plate layout plate events") end
 		local plate = C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit(name)
 		-- (Its aura icons' looks with the layout off too: Debuff numbers is Nameplate Style's.)
 		if plate and plate.UnitFrame then HookAuras(plate, plate.UnitFrame) end

@@ -1493,7 +1493,10 @@ function markerWatcher.RefreshOnce()
 end
 markerWatcher:SetScript("OnEvent", function(_, event, unit)
 	if event == "NAME_PLATE_UNIT_ADDED" then
-		local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit and unit and C_NamePlate.GetNamePlateForUnit(unit)
+		local secret = issecretvalue and issecretvalue(unit)
+		if secret then ns.NoteSecretSkip("Marker watcher plate added") end
+		-- (A secret unit finds no plate: every plate's marks looked at, as for a plate not found.)
+		local plate = not secret and C_NamePlate and C_NamePlate.GetNamePlateForUnit and unit and C_NamePlate.GetNamePlateForUnit(unit)
 		if plate then markerWatcher.added[plate] = true else markerWatcher.all = true end
 	else
 		markerWatcher.all = true
@@ -6504,6 +6507,8 @@ end
 -- gone. A few game questions each; no garbage.)
 ns.plates.wakeMemo = { at = -1 }
 function ns.plates.WakeFor(event, unit)
+	-- (A secret unit: wakes, as WakeForNow answers when the game won't say; not compared with the memo's, not kept.)
+	if issecretvalue and issecretvalue(unit) then ns.NoteSecretSkip("Plate wake") return true end
 	local memo, now = ns.plates.wakeMemo, GetTime()
 	if memo.at == now and memo.event == event and memo.unit == unit then return memo.answer end
 	local answer = ns.plates.WakeForNow(event, unit) and true or false
