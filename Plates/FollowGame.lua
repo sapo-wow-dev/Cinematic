@@ -447,6 +447,64 @@ function follow.NPCChoice(enemy)
 	return choice, some and "some" or "off"
 end
 
+-- Your own game options, set from the boxes by the Respect Blizzard setting
+-- boxes (Options.lua's RespectBox): what the game's options window writes,
+-- through ns.SetYourCVar (a setting CineMode holds keeps yours to put back; in
+-- a fight the game refuses plate and name settings: false, nothing written).
+-- A held setting never changes live, so no CVAR_UPDATE tells the page: Changed
+-- does, once a write. Run on a click only: no cost anywhere else.
+-- The first of a list of settings this client has (nil: none), and whether it's on.
+function follow.FirstHave(cvars)
+	for _, cvar in ipairs(cvars) do
+		if Shown(cvar) ~= nil then return cvar end
+	end
+end
+function follow.IsOn(cvar)
+	local value = Shown(cvar)
+	return value ~= nil and IsOn(value)
+end
+-- One setting to yours. Held by CineMode: yours saved to put back and ours left
+-- as it is, never written live (a hold that isn't one of CineMode's own, the
+-- enemy nameplates', took a live write for the game's options and let go: run
+-- q0d04). Else ns.SetYourCVar. false: a fight, or this client lacks it.
+local function WriteYours(cvar, value)
+	if ns.IsCVarHeld(cvar) and ns.SetYoursInCine then
+		if GetCVar(cvar) == nil or ns.CVarFightStops(cvar) then return false end
+		ns.SetYoursInCine(cvar, value)
+		return true
+	end
+	return ns.SetYourCVar(cvar, value)
+end
+function follow.SetGame(cvar, on)
+	local ok = WriteYours(cvar, on and "1" or "0")
+	follow.Changed()
+	return ok
+end
+-- The NPC Names dropdown's five choices, as Blizzard_SettingsDefinitions_Frame/
+-- Nameplates.lua sets them: the four name settings, then the quest circles.
+follow.NPC_ORDER = { "UnitNameFriendlySpecialNPCName", "UnitNameHostleNPC", "UnitNameInteractiveNPC", "UnitNameNPC",
+	"ShowQuestUnitCircles" }
+follow.NPC_PICKS = {
+	{ "1", "0", "0", "0", "0" }, -- Quest NPCs
+	{ "1", "1", "0", "0", "1" }, -- Hostile and Quest NPCs
+	{ "1", "1", "1", "0", "1" }, -- Hostile, Quest, and Interactive NPCs
+	{ "0", "0", "0", "1", "1" }, -- All NPCs
+	{ "0", "0", "0", "0", "1" }, -- None
+}
+-- true if written; false in a fight (none of the five written, not half of them).
+function follow.SetNPCNames(choice)
+	local pick = follow.NPC_PICKS[choice]
+	if not pick then return false end
+	for _, cvar in ipairs(follow.NPC_ORDER) do
+		if ns.CVarFightStops(cvar) then return false end
+	end
+	for i, cvar in ipairs(follow.NPC_ORDER) do
+		WriteYours(cvar, pick[i])
+	end
+	follow.Changed()
+	return true
+end
+
 -- The game's nameplate keys in CineMode (Core.lua's settings check tells of
 -- one, whatever it's bound to). CineMode holds the settings on, so a key only
 -- ever finds them on and says off: with the box ticked it turns the player's

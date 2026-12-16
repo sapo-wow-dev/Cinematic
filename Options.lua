@@ -13618,7 +13618,7 @@ function PageMakers.CreatePlatesPanel()
 			end
 			return text
 		end
-		local function RespectBox(section, key, each, names)
+		local function RespectBox(section, key, each, names, edit)
 			local box = FollowBox(key, names
 				and L["Names you have off in the game's options don't show. The rows below decide when the others do."]
 				or L["Nameplates you have off in the game's options don't show. The rows below decide when the others do."])
@@ -13670,6 +13670,132 @@ function PageMakers.CreatePlatesPanel()
 				if want ~= drop then
 					drop = want
 					under:SetPoint("TOPLEFT", section.frame, "BOTTOMLEFT", 0, -drop)
+				end
+			end
+			-- Your own game options, edited right here while the box is ticked (the
+			-- rows then write none of theirs, so a change stays): a box for each
+			-- setting the game's options window has a box for, Always show
+			-- nameplates on a plates tab, the NPC Names dropdown on the names tabs
+			-- that have it. Unticked: the line above, said again. Built once; a
+			-- refresh only sets boxes and places what's there (ns.follow.SetGame).
+			-- edit: { { label, cvars = { settings, the first this client has }, parent = index }, ...,
+			-- always = true, npc = "enemy" or "friendly" (its dropdown, last) }
+			if edit then
+				local ROW, items = 24, {}
+				local function FightNote()
+					ns.Print(L["the game won't change nameplate and name settings in a fight: try again once it's over"])
+				end
+				local function SetDrop(value)
+					if value ~= drop then
+						drop = value
+						under:SetPoint("TOPLEFT", section.frame, "BOTTOMLEFT", 0, -drop)
+					end
+				end
+				for _, spec in ipairs(edit) do
+					local item = { spec = spec, text = Label(content, "GameFontHighlightSmall", spec.label) }
+					item.text.searchSkip = true
+					item.check = ns.SkinCheck(CreateFrame("CheckButton", nil, content, "UICheckButtonTemplate"))
+					item.check:SetSize(22, 22)
+					item.check.searchSkip, item.check.noSettingId = true, true
+					item.check:SetScript("OnClick", function(self)
+						local cvar = item.cvar
+						if cvar and not ns.follow.SetGame(cvar, self:GetChecked()) then
+							FightNote()
+							self:SetChecked(ns.follow.IsOn(cvar))
+						end
+					end)
+					item.check:SetScript("OnEnter", function(self)
+						GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+						GameTooltip:SetText(spec.label, 1, 1, 1)
+						GameTooltip:AddLine(L["Your own setting, as in the game's options window."], nil, nil, nil, true)
+						GameTooltip:Show()
+					end)
+					item.check:SetScript("OnLeave", function() GameTooltip:Hide() end)
+					items[#items + 1] = item
+				end
+				if edit.npc then
+					local enemy = edit.npc == "enemy"
+					local item = { npc = true, text = Label(content, "GameFontHighlightSmall", L["NPC names"]) }
+					item.text.searchSkip = true
+					local okMenu, menu = ns.MenuDropdown(content)
+					if okMenu and menu and menu.SetupMenu then
+						menu:SetWidth(230)
+						menu.searchSkip = true
+						if menu.SetDefaultText then menu:SetDefaultText(L["Custom"]) end
+						menu:SetupMenu(function(_, root)
+							for choice, words in ipairs(NPC_CHOICES) do
+								root:CreateRadio(_G[words[1]] or words[2], function()
+									return ns.db ~= nil and ns.follow.NPCChoice(enemy) == choice
+								end, function()
+									if not ns.follow.SetNPCNames(choice) then FightNote() end
+								end)
+							end
+						end)
+						item.menu = menu
+						items[#items + 1] = item
+					else
+						item.text:Hide()
+					end
+				end
+				-- (The tests' handle on them: /cine debug respectedit.)
+				ns.follow.edits = ns.follow.edits or {}
+				ns.follow.edits[key] = items
+				-- Laid out as the page refreshes: wrapped at the section's right edge.
+				local function LayoutEdit(editing)
+					local limit, x, line = section.frame:GetWidth(), 0, 0
+					for _, item in ipairs(items) do
+						local have = editing
+						if have and not item.npc then
+							item.cvar = item.spec.always and ns.follow.ALWAYS or ns.follow.FirstHave(item.spec.cvars)
+							have = item.cvar ~= nil
+						end
+						item.check = item.check or false
+						if not have then
+							item.text:Hide()
+							if item.check then item.check:Hide() end
+							if item.menu then item.menu:Hide() end
+						else
+							local width = item.text:GetStringWidth() + (item.npc and 236 or 28)
+							if x > 0 and x + width > limit then x, line = 0, line + 1 end
+							local y = -27 - line * ROW
+							item.text:ClearAllPoints()
+							if item.npc then
+								item.text:SetPoint("TOPLEFT", section.frame, "BOTTOMLEFT", x, y - 6)
+								item.menu:ClearAllPoints()
+								item.menu:SetPoint("LEFT", item.text, "RIGHT", 6, 0)
+								item.menu:Show()
+								if item.menu.GenerateMenu then item.menu:GenerateMenu() end
+							else
+								item.check:ClearAllPoints()
+								item.check:SetPoint("TOPLEFT", section.frame, "BOTTOMLEFT", x, y - 1)
+								item.text:SetPoint("LEFT", item.check, "RIGHT", 2, 0)
+								-- (Under a parent that's off, as the game greys it.)
+								local parent = item.spec.parent and items[item.spec.parent]
+								local open = not (parent and parent.cvar and not ns.follow.IsOn(parent.cvar))
+								item.check:SetChecked(ns.follow.IsOn(item.cvar))
+								item.check:SetEnabled(open)
+								item.text:SetAlpha(open and 1 or 0.5)
+								item.check:Show()
+							end
+							item.text:Show()
+							x = x + width + 18
+						end
+					end
+					return editing and (line + 1) * ROW + 3 or 0
+				end
+				local base = state.Refresh
+				function state:Refresh()
+					if not ns.db then return end
+					-- (Its words still made, hidden while the boxes say the same.)
+					local editing = ns.db[key] == true
+					if not editing and not names then SetDrop(27) end
+					base(self)
+					self:SetShown(not editing)
+					if editing then
+						SetDrop(27 + LayoutEdit(true))
+					else
+						LayoutEdit(false)
+					end
 				end
 			end
 			return under
@@ -13796,7 +13922,10 @@ function PageMakers.CreatePlatesPanel()
 		}
 		BeginSection(friendlySection)
 		local columnTop = TableTop(RespectBox(friendlySection, "followFriendlyPlates",
-			{ { "Friends", L["Friendly players"], subs = { { "FriendlyMinions", L["Minions"] } } } }), PLATE_LAYOUT)
+			{ { "Friends", L["Friendly players"], subs = { { "FriendlyMinions", L["Minions"] } } } }, nil, {
+				{ label = L["Friendly players"], cvars = { "nameplateShowFriendlyPlayers", "nameplateShowFriends" } },
+				{ label = L["Minions"], cvars = { "nameplateShowFriendlyPlayerMinions", "nameplateShowFriendlyMinions" }, parent = 1 },
+				{ label = L["Always show nameplates"], always = true } }), PLATE_LAYOUT)
 
 		-- Two grids: friendly units, then enemy and neutral ones (below Friendly
 		-- Plates in Dungeons and Raids). Rows for particular units (your pet first,
@@ -14227,7 +14356,9 @@ function PageMakers.CreatePlatesPanel()
 		local friendlyNPCSection = Section(L["Friendly NPC nameplates"], "FriendlyNPCs", L["Friendly NPCs"])
 		BeginSection(friendlyNPCSection)
 		local friendlyNPCTop = TableTop(RespectBox(friendlyNPCSection, "followFriendlyNPCs",
-			{ { "FriendlyNPCs", L["Friendly NPCs"] } }), PLATE_LAYOUT)
+			{ { "FriendlyNPCs", L["Friendly NPCs"] } }, nil, {
+				{ label = L["Friendly NPCs"], cvars = { "nameplateShowFriendlyNPCs" } },
+				{ label = L["Always show nameplates"], always = true } }), PLATE_LAYOUT)
 		local friendlyNPCFoot = AddKindRows(friendlyNPCTop, NPC_KINDS)
 		EndSection(friendlyNPCSection, friendlyNPCFoot)
 
@@ -14271,7 +14402,11 @@ function PageMakers.CreatePlatesPanel()
 		BeginSection(enemySection)
 		local enemyTop = TableTop(RespectBox(enemySection, "followEnemyPlates",
 			{ { "EnemyNPCs", L["Enemy nameplates"],
-				subs = { { "EnemyMinions", L["Minions"] }, { "EnemyMinor", L["Minor"] } } } }), PLATE_LAYOUT)
+				subs = { { "EnemyMinions", L["Minions"] }, { "EnemyMinor", L["Minor"] } } } }, nil, {
+				{ label = L["Enemy nameplates"], cvars = { "nameplateShowEnemies" } },
+				{ label = L["Minions"], cvars = { "nameplateShowEnemyMinions" }, parent = 1 },
+				{ label = L["Minor"], cvars = { "nameplateShowEnemyMinus" }, parent = 1 },
+				{ label = L["Always show nameplates"], always = true } }), PLATE_LAYOUT)
 		local enemyFoot = AddKindRows(enemyTop, ENEMY_KINDS)
 		EndSection(enemySection, enemyFoot)
 
@@ -14339,7 +14474,10 @@ function PageMakers.CreatePlatesPanel()
 		namesNote.searchEdges = { top = namesHeader, bottom = namesHeader, left = namesHeader, right = namesNote }
 		BeginSection(playersSection)
 		playersTop = TableTop(RespectBox(playersSection, "followFriendlyNames", nil, { main = { "Friends", L["Friendly players"] },
-			offs = { { "FriendlyMinions", L["Minions"] }, { "Self", L["My name"] } } }), NAME_LAYOUT)
+			offs = { { "FriendlyMinions", L["Minions"] }, { "Self", L["My name"] } } }, {
+				{ label = L["Friendly players"], cvars = { "UnitNameFriendlyPlayerName" } },
+				{ label = L["Minions"], cvars = { "UnitNameFriendlyMinionName" }, parent = 1 },
+				{ label = L["My name"], cvars = { "UnitNameOwn" } } }), NAME_LAYOUT)
 		local nameTip = L[" Ticking any box turns these names on in the game's options."]
 		-- (Units with plates show a kept name on theirs in CineMode: see Effects.)
 		-- A row of boxes (keys name<column><key>) for a names group: the Target
@@ -14465,7 +14603,10 @@ function PageMakers.CreatePlatesPanel()
 		local npcSection = Section(L["Enemy names"], "Names", L["Enemy"])
 		BeginSection(npcSection)
 		npcTop = TableTop(RespectBox(npcSection, "followEnemyNames", nil, { main = { "Enemies", L["Enemy players"] },
-			offs = { { "EnemyMinions", L["Minions"] }, { "Critters", L["Critters and pets"] } }, npc = "enemy" }), NAME_LAYOUT)
+			offs = { { "EnemyMinions", L["Minions"] }, { "Critters", L["Critters and pets"] } }, npc = "enemy" }, {
+				{ label = L["Enemy players"], cvars = { "UnitNameEnemyPlayerName" } },
+				{ label = L["Minions"], cvars = { "UnitNameEnemyMinionName" }, parent = 1 },
+				{ label = L["Critters and pets"], cvars = { "UnitNameNonCombatCreatureName" } }, npc = "enemy" }), NAME_LAYOUT)
 		AddRows(npcTop, "npcs")
 		EndSection(npcSection, lastLabel)
 
@@ -14484,7 +14625,7 @@ function PageMakers.CreatePlatesPanel()
 		-- (Friendly NPCs since 2026-11-16: their row first, Service NPCs under it; ids kept.)
 		local serviceSection = Section(L["Friendly NPCs"], "NamesService", L["Friendly NPCs"])
 		BeginSection(serviceSection)
-		serviceTop = TableTop(RespectBox(serviceSection, "followFriendlyNPCNames", nil, { npc = "friendly" }), NAME_LAYOUT)
+		serviceTop = TableTop(RespectBox(serviceSection, "followFriendlyNPCNames", nil, { npc = "friendly" }, { npc = "friendly" }), NAME_LAYOUT)
 		AddRows(serviceTop, "service")
 		local serviceShowLabel = Label(content, "GameFontHighlight", L["Show"])
 		serviceShowLabel:SetPoint("TOPLEFT", lastLabel, "BOTTOMLEFT", 0, -20)
