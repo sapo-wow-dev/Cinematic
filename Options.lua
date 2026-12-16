@@ -12375,8 +12375,11 @@ function PageMakers.CreateQualityPanel()
 		canvas, content = CreateScrollPage()
 		title = Label(content, "GameFontNormalLarge", L["Hunter"])
 		title:SetPoint("TOPLEFT", 16, -16)
+		-- (The "?" is what the page's on/off switch is drawn beside: without it
+		-- the switch was never shown, a player's report 2026-12-15, B70.)
+		local intro = PageIntro(content, title, L["Helpers for hunters: ammo, the quiver and your pet."])
 		switch = PageSwitch(content, "handleHunter", L["Enable Page"],
-			L["Turns the Hunter helpers on or off."], title, function()
+			L["Turns the Hunter helpers on or off."], intro, function()
 			-- (Audit 2026-11-25: a vendor's Fill buttons and the right-click pull follow it at once.)
 			if ns.RefreshHunterFill then ns.RefreshHunterFill() end
 			if ns.RefreshHunterPull then ns.RefreshHunterPull() end
@@ -12416,8 +12419,9 @@ function PageMakers.CreateQualityPanel()
 		canvas, content = CreateScrollPage()
 		title = Label(content, "GameFontNormalLarge", L["Druid"])
 		title:SetPoint("TOPLEFT", 16, -16)
+		local intro = PageIntro(content, title, L["Helpers for druids: Cat Form and Prowl."])
 		switch = PageSwitch(content, "handleDruid", L["Enable Page"],
-			L["Turns the Druid helpers on or off."], title, function()
+			L["Turns the Druid helpers on or off."], intro, function()
 			if ns.RefreshDruidProwl then ns.RefreshDruidProwl() end
 		end)
 		-- (Built at login: druids only, and Dev/DruidProwlTest.lua reads its rows.)

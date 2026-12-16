@@ -14,6 +14,10 @@
 rawset(_G, "CinematicDB", { loadQoL = true, resetKept = true })
 local client = arg and arg[1] or "forever"
 local listing = arg and arg[2] == "list"
+-- (... forever list HUNTER (or DRUID): played as that class, whose page only it has.
+-- 2026-12-16: the Hunter page, and Druid's, drew no switch (B70); this check never
+-- opened them as the character here is no hunter or druid.)
+if arg and arg[3] then rawset(_G, "MENU_DUMP_CLASS", arg[3]) end
 local failed = 0
 local function Fail(text)
 	failed = failed + 1

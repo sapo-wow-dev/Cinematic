@@ -294,6 +294,9 @@ local function Long(text)
 end
 -- (CINE_TOC: another .toc, a file left out while another session has it half done.)
 local ns, wow = dofile("Tools/offline/load.lua")(client, os.getenv("CINE_TOC") or "CinematicDev.toc", function(w, addonNs)
+	-- (MENU_DUMP_CLASS: played as that class, for the Hunter and Druid pages, only theirs. pageswitchline.lua.)
+	local asClass = rawget(_G, "MENU_DUMP_CLASS")
+	if asClass then UnitClass = function() return asClass:lower(), asClass end end -- luacheck: ignore 121
 	if state.lang == "long" then
 		-- (Locales.lua makes ns.L once: its English fallback made long as it's made.)
 		setmetatable(addonNs, { __newindex = function(t, k, v)
