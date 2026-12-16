@@ -1,2 +1,70 @@
 # Game frames Tools/uncovered.py leaves out on purpose: one per line, the frame's name (or a prompt's
 # label), then why we leave it alone. Hand kept. The rest of its list: Tools/uncovered-<client>.txt.
+# (Triage 2026-12-16, ledger Tools/tests/uncovered-frames.md; the frames only another game type loads
+# are left out by the script itself, from the game's .toc files.)
+
+# Faded, by a row that finds them without a name (the script reads names only):
+RaidTargetingFooter the Group targeting prompt (LB) row fades it (Frames.lua ns.FindGroupTargeting: the footer's inputLegend)
+TargetingActiveDPadFooter the Group targeting prompt (LB) row fades it too (ns.FindGroupTargeting), shown only while picking a member
+RaidTargetingFreeSelection the LB prompt's holder: hidden, draws nothing; its prompt is the Group targeting prompt (LB) row's
+BackpackTokenFrame the bags' currency box: on UIParent with no place until a bag opens, then moved into the bag window
+
+# Windows, dialogs and what needs your input:
+ContainerFrameContainer the bag windows' holder
+GamepadGroupLootRollFrame the gamepad loot roll: waits for your pick
+GhostFrame the Return to graveyard button while you're a ghost: needed to get back
+SoftCursor the gamepad's soft cursor: what you're aiming at
+GamepadHudMode the gamepad's pointer while picking on the screen
+GamepadScrollBarHint the gamepad's scroll hint inside windows
+PetBattleFrame the pet battle screen: you fight from it
+StartSplash the pet battle's start splash, with the pet battle screen
+QuickJoinRoleSelectionFrame a dialog: pick a role to join
+QuestSessionManager party sync's bar: you start and leave it from there
+OpacityFrameCloseButton the color picker's opacity box, a window's part
+BattlefieldMapFrame the battlefield map: a window you open
+BattlefieldMapTab the battlefield map's tab, with it
+MovePadFrame the move pad: a window you open
+CharCustomizeFrame the barber shop's window
+Commentator the arena commentator's view (spectating tournaments)
+CommentatorVictoryFanfareFrame with the arena commentator's view
+IslandsPartyPoseFrame an end-of-event window you close
+WarfrontsPartyPoseFrame an end-of-event window you close
+MatchCelebrationPartyPoseFrame an end-of-match window you close
+AuraButtonTooltip a tooltip
+PrivateAurasTooltip a tooltip
+GameTooltipDefaultContainer where the tooltip sits: a tooltip
+PTRIssueReporterAlertFrame the test realms' bug reporter (Advanced Frames fades the reporter)
+
+# Draw nothing, or are moved into a frame a row fades:
+ActionBarController no art: runs the action bars
+UIPanelLayoutFrame no art: lays out windows
+GlobalFXBackgroundModelScene the game's screen effects (spell flashes), not a panel
+GlobalFXMediumModelScene the game's screen effects (spell flashes), not a panel
+PrivateRaidBossEmoteFrameAnchor no art: where private boss emotes go
+RoleChangedFrame no art: an event handler (role changes go to chat)
+ObjectiveTrackerUIWidgetContainer moved into the quest tracker's block it shows for (SetParent), faded with the tracker
+CombatLogQuickButtonFrame moved onto the combat log's tab (SetParent), faded with the chat tabs
+
+# A moment, then gone (banners, toasts, tutorials):
+BossBanner the boss kill and loot banner: a few seconds after a kill
+ObjectiveTrackerTopBannerFrame the quest area banner: a few seconds as you come in or finish
+PvPObjectiveBannerFrame a battleground's banner: a few seconds
+ArtifactLevelUpToast a toast: a few seconds
+AzeriteIslandsToast a toast: a few seconds
+AzeriteLevelUpToast a toast: a few seconds
+CovenantChoiceToast a toast: a few seconds
+CovenantRenownToast a toast: a few seconds
+MajorFactionUnlockToast a toast: a few seconds
+MajorFactionsRenownToast a toast: a few seconds
+ScenarioRewardsFrame a scenario's rewards toast: a few seconds
+AzeriteEssenceLearnAnimFrame an animation as you learn an essence
+ArtifactFrameUnderlay behind the artifact window, with it
+GarrisonFollowerPlacerFrame a follower on the cursor while you drag it in a mission window
+AutoFollowStatus the "following" text while you follow someone: a few seconds
+TutorialDoubleKey_Frame a new player's tutorial
+TutorialSingleKey_Frame a new player's tutorial
+TutorialWalk_Frame a new player's tutorial
+NPE_TutorialInterfaceHelp a new player's tutorial
+BehavioralMessagingTray a notice from the game about your account
+TexelSnappingVisualizer a debug tool
+MotionSicknessFrame the motion sickness focus dot: the player's own accessibility setting

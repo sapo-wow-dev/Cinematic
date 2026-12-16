@@ -9,9 +9,17 @@
 --             its alpha. Listed: the drawing one, the child by its global
 --             path, the one ignoring the fade. Not: the box, the plain child,
 --             a frame of ours (PASS/FAIL)
---   real      a look at the real screen over frames: none of ours or named
---             Cinematic listed, no slice over 50 ms; how long, how many
---             (PASS/FAIL)
+--   rowsfade  CineMode on, the rows below hidden (2026-12-16, the finds of
+--             run q9b1e and the rows made for them): the XP bar slot's art,
+--             the minimap header's tracking square and zone bar read alpha
+--             0; Raid warnings, the external defensives, the center-screen
+--             widgets, the alternate power buff timers, the archaeology bar,
+--             the text to speech button and the LB prompt (when the game has
+--             made it) are ours and gone; where the bags' currency box sits
+--             (PASS/FAIL; a frame the game hasn't shown is logged, not judged)
+--   real      a look at the real screen over frames, in that state: none of
+--             ours or named Cinematic listed, nor run q9b1e's four, no slice
+--             over 50 ms; how long, how many (PASS/FAIL)
 --   again     the same screen looked at again: nothing new, so the kept
 --             list's keys hold (PASS/FAIL)
 --   lbprompt  in a group with raid-style party frames: the LB prompt is
@@ -26,6 +34,30 @@ local function RaidStyle()
 end
 
 local DECOYS = "CinematicUncoveredDecoys" -- (a global holding a stand-in, as the game's footers are held)
+
+local Steps = ns.TestSteps
+
+-- The rows hidden for rowsfade (their Always tick off, no rule, following nothing).
+local HIDE = { "xp", "gamepadxp", "minimapheader", "minimaptracking", "minimapzone", "raidwarning", "buffs",
+	"encounter", "chat", "chattts", "raidplayers", "grouptargeting" }
+-- Run q9b1e's four (listed with CineMode off): faded by our stand-ins, or no place.
+local Q9B1E = { "BackpackTokenFrame.Border", "MainStatusTrackingBarContainer", "MinimapCluster.Tracking.Background",
+	"MinimapCluster.ZoneTextButton.StateTexture" }
+
+local function Copy(t)
+	local out = {}
+	for k, v in pairs(t or {}) do out[k] = v end
+	return out
+end
+local function Num(v) return type(v) == "number" and ("%.2f"):format(v) or tostring(v) end
+local function Field(root, ...)
+	local step = root
+	for i = 1, select("#", ...) do
+		if type(step) ~= "table" then return nil end
+		step = step[select(i, ...)]
+	end
+	return type(step) == "table" and step or nil
+end
 
 local function Has(found, fn)
 	for _, item in ipairs(found or {}) do
@@ -49,6 +81,7 @@ ns.TestKit.Define({
 	title = "Uncovered frames finder",
 	about = "the uncovered-frames finder on stand-ins and on the real screen, nothing to do",
 	gamepad = true,
+	settings = { "cineShow", "frameRules", "rowFollow" }, -- (rowsfade's rows: put back after)
 	context = function()
 		return ("gamepad UI %s, %s, raid-style party %s, CineMode %s"):format(
 			tostring(ns.IsGamePadOn and ns.IsGamePadOn()), IsInRaid() and "raid" or IsInGroup() and "party" or "solo",
@@ -134,10 +167,60 @@ ns.TestKit.Define({
 			end
 			rawset(_G, DECOYS, nil)
 		end },
+		{ key = "rowsfade", title = "CineMode on, the rows hidden: each part gone", handsOff = true, run = function(r)
+			local show, rules, follow = Copy(ns.db.cineShow), Copy(ns.db.frameRules), Copy(ns.db.rowFollow)
+			for _, key in ipairs(HIDE) do show[key], rules[key], follow[key] = false, nil, nil end
+			-- (The LB prompt as it starts: following the raid frames' Players row.)
+			show.grouptargeting = nil
+			r:Set("cineShow", show)
+			r:Set("frameRules", rules)
+			r:Set("rowFollow", follow)
+			if not Steps.Cine(r, true) then return end
+			r:Sleep(2)
+			-- A region we fade by its own alpha: shown, it must read 0.
+			local function Gone(label, region)
+				if not region then return r:Log("  " .. label .. ": not there") end
+				local shown = ns.Flag(region:IsVisible())
+				local alpha = region:GetAlpha()
+				r:Log(("  %s: visible %s, alpha %s, effective %s"):format(label, tostring(shown), Num(alpha),
+					Num(region.GetEffectiveAlpha and region:GetEffectiveAlpha())))
+				if not shown then return end
+				r:Verdict(type(alpha) == "number" and alpha < 0.05, label .. " gone: alpha " .. Num(alpha))
+			end
+			local slot = rawget(_G, "MainStatusTrackingBarContainer")
+			Gone("XP bar slot's frame art", slot and ns.Flag(slot:IsVisible()) and slot.BarFrameTexture or nil)
+			local cluster = rawget(_G, "MinimapCluster")
+			Gone("minimap tracking square", Field(cluster, "Tracking", "Background"))
+			Gone("minimap zone bar", Field(cluster, "ZoneTextButton", "StateTexture"))
+			-- The new rows' frames: ours, and gone while shown.
+			local function Ours(label, frame)
+				if not frame then return r:Log("  " .. label .. ": not made (the game hasn't shown it yet)") end
+				r:Verdict(ns.IsFaded(frame), label .. " is faded by a row")
+				Gone(label, frame)
+			end
+			for _, name in ipairs({ "RaidWarningFrame", "ExternalDefensivesFrame", "UIWidgetCenterScreenContainerFrame",
+				"PlayerBuffTimerManager", "ArcheologyDigsiteProgressBar", "TextToSpeechButtonFrame" }) do
+				Ours(name, rawget(_G, name))
+			end
+			Ours("the LB prompt", Field(rawget(_G, "RaidTargetingFreeSelection"), "raidTargetingFooter", "inputLegend"))
+			Ours("the D-pad prompt", Field(rawget(_G, "GroupTargeting"), "targetingActiveDPadFooter", "inputLegend"))
+			-- The bags' currency box: where it sits (no place: draws nothing).
+			local token = rawget(_G, "BackpackTokenFrame")
+			if token then
+				local parent = token:GetParent()
+				r:Log(("  BackpackTokenFrame: rect %s, shown %s, visible %s, parent %s"):format(
+					tostring(token:GetRect() or "none"), tostring(token:IsShown()), tostring(token:IsVisible()),
+					tostring(parent and parent:GetDebugName())))
+			end
+		end },
 		{ key = "real", title = "the real screen, over frames", handsOff = true, run = function(r)
 			local result = Look(r)
 			if not result or not result.found then return r:Fail("the look didn't finish") end
 			local found = result.found
+			for _, path in ipairs(Q9B1E) do
+				local item = Has(found, function(each) return (each.hint or each.path) == path end)
+				r:Verdict(not item, path .. " isn't listed" .. (item and (": " .. item.why) or ""))
+			end
 			r:Log(("%d found (%d new), %d frames looked at, %.1f ms over %d slices, max slice %.1f ms, situation %s"):format(
 				#found, result.new or 0, result.counts.visited, result.ms, result.slices, result.maxSlice or -1,
 				result.situation))

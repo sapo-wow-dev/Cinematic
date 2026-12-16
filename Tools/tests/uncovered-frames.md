@@ -35,6 +35,25 @@ Unknown: how many more the real screen lists now that every child is looked at (
 partial walk), and whether it stays under 50 ms a frame.
 Covers: run 4 = decoys, real, again: the stand-in listed, the full walk's cost and list, keys stable.
 
+## Rows for what it found (2026-12-16)
+
+Triage of all 86 (Forever = game type camelot, family mainline, from the .toc lines; Tools/uncovered.py now
+checks that itself): rows Group targeting prompt (LB) (Gamepad, follows the raid frames' Players), Raid warnings
+(Menus & Info, Always), Text to speech button (chat part); external defensives with Buffs; center-screen widgets,
+alternate power buff timers and archaeology bar with the Encounter bar; the rest in Tools/uncovered-ok.txt.
+Run q9b1e's four were taken with CineMode off: the XP slot art and the minimap header's two are faded by our
+stand-ins (StatusBars.lua, ns.DetachWhileFading), the bags' currency box has no place till a bag opens; the
+finder now knows (offline: uncovered.lua). Offline: uncoveredrows.lua (both clients).
+Open for the game: with CineMode on and the rows hidden, does each read alpha 0 (step rowsfade); where the
+currency box sits; is the LB prompt faded once the game has made it (needs a group with raid-style frames).
+
+- qcd67 (rows run 1, new-question): 18 pass, 0 fail, no errors. CineMode on, rows hidden (Elwynn, solo, gamepad):
+  XP slot art, minimap tracking square and zone bar read 0; RaidWarningFrame, ExternalDefensivesFrame,
+  UIWidgetCenterScreenContainerFrame, PlayerBuffTimerManager, ArcheologyDigsiteProgressBar, TextToSpeechButtonFrame
+  (shown, 0), and both gamepad prompts' legends (already made by the game, solo: not shown) all faded by their rows.
+  BackpackTokenFrame: no rect, on UIParent: draws nothing (left alone). q9b1e's four not listed. The look found one
+  new: PersonalResourceDisplayFrame.PowerBar ignores its faded parent's alpha (atlas UI-HUD-CoolDownManager-Bar-BG):
+  open, not this work. The prompt's fade while up in a group: offline only (uncoveredrows.lua).
 - q9b1e (run 4, next-build): 11 pass, 0 fail. The stand-in ignoring the PRD's fade listed; the full walk looked
   at 1206 frames (653 before), 245 ms over 36 frames, max 17.5 ms one frame; the same 4 real ones listed
   (BackpackTokenFrame.Border, MainStatusTrackingBarContainer, MinimapCluster.Tracking.Background and

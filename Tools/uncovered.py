@@ -35,6 +35,21 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WOW = os.environ.get("CINE_WOW", r"C:\Program Files (x86)\World of Warcraft")
 CLIENTS = {"forever": "_forever_", "retail": "_retail_"}
+# Each client's game type, the words its .toc lines may name for it (the type
+# and its family), and its [Game] folder. The export holds every game type's
+# files (Classic, Mists, Plunderstorm...): only those a client loads count,
+# 2026-12-16 (half the first list never loaded on Forever). Forever is
+# "camelot" in the "mainline" family: its game runs Mainline's ContainerFrame
+# (the bags' BackpackTokenFrame, seen in game, run q9b1e).
+GAME_TYPES = {
+    "forever": ("Camelot", {"camelot", "mainline"}),
+    "retail": ("Standard", {"standard", "mainline"}),
+}
+FAMILY_FOLDER = "Mainline"
+TOC_TAG = re.compile(r"\[(AllowLoadGameType|ExcludeLoadGameType)\s+([^\]]*)\]")
+TOC_ANY_TAG = re.compile(r"\s*\[(?:Allow|Exclude)\w*\s[^\]]*\]")
+TOC_HEADER = re.compile(r"^##\s*(AllowLoadGameType|ExcludeLoadGameType)\s*:\s*(.+)$")
+XML_FILE = re.compile(r'<(?:Include|Script)\s+file="([^"]+)"', re.I)
 OK_FILE = os.path.join(ROOT, "Tools", "uncovered-ok.txt")
 FORMAT = 1
 
@@ -140,10 +155,67 @@ def scan_lua(text, rel, frames, windows, prompts):
             prompt["on"].append(expr or arg)
 
 
-def collect(base):
+def kind_ok(kind, words, kinds):
+    """A toc tag's verdict: AllowLoadGameType needs one of ours, Exclude none."""
+    named = {w.strip().lower() for w in words.split(",") if w.strip()}
+    hit = bool(named & kinds)
+    return hit if kind == "AllowLoadGameType" else not hit
+
+
+def loaded_files(base, client):
+    """The files a client loads: each addon's .toc lines its game type passes
+    ([Family] and [Game] folders filled in), and what their XML includes.
+    Paths relative to base, lower case, with /."""
+    game_folder, kinds = GAME_TYPES[client]
+    loaded = set()
+
+    def follow(rel):
+        key = rel.lower()
+        if key in loaded:
+            return
+        loaded.add(key)
+        if not key.endswith(".xml"):
+            return
+        path = os.path.join(base, rel)
+        if not os.path.exists(path):
+            return
+        here = os.path.dirname(rel)
+        for inc in XML_FILE.findall(read(path)):
+            follow(os.path.normpath(os.path.join(here, inc.replace("\\", "/"))).replace("\\", "/"))
+
+    for addon in sorted(os.listdir(base)):
+        folder = os.path.join(base, addon)
+        if not os.path.isdir(folder):
+            continue
+        for toc in sorted(f for f in os.listdir(folder) if f.lower().endswith(".toc")):
+            lines = read(os.path.join(folder, toc)).splitlines()
+            header_ok = True
+            for line in lines:
+                m = TOC_HEADER.match(line.strip())
+                if m and not kind_ok(m.group(1), m.group(2), kinds):
+                    header_ok = False
+            if not header_ok:
+                continue
+            for line in lines:
+                line = line.strip()
+                if not line or line.startswith("#"):
+                    continue
+                if not all(kind_ok(k, w, kinds) for k, w in TOC_TAG.findall(line)):
+                    continue
+                file = TOC_ANY_TAG.sub("", line).strip()
+                file = file.replace("[Family]", FAMILY_FOLDER).replace("[Game]", game_folder).replace("\\", "/")
+                if file:
+                    follow(addon + "/" + file)
+    return loaded
+
+
+def collect(base, client=None):
     frames, windows, prompts = {}, set(), []
+    loads = loaded_files(base, client) if client else None
     for path in game_files(base):
         rel = os.path.relpath(path, base).replace("\\", "/")
+        if loads is not None and rel.lower() not in loads:
+            continue  # (another game type's file: never loads on this client)
         text = read(path)
         if path.lower().endswith(".xml"):
             scan_xml(text, rel, frames)
@@ -235,7 +307,7 @@ def run(update, show_all):
             print("uncovered %s: SKIP, no BlizzardInterfaceCode export (in game: exportInterfaceFiles code)" % client)
             continue
         ran += 1
-        frames, windows, prompts = collect(base)
+        frames, windows, prompts = collect(base, client)
         out, skipped = entries(frames, windows, prompts, ours, ok)
         print("uncovered %s: %d on UIParent by name (%d windows, %d named by our code, %d left alone on purpose), "
               "%d gamepad prompts; %d uncovered" % (client, len(frames), skipped["window"], skipped["ours"],
@@ -325,10 +397,24 @@ def selftest():
     # The real export, when there is one: the LB prompt must be in it.
     base = os.path.join(WOW, CLIENTS["forever"], "BlizzardInterfaceCode", "Interface", "AddOns")
     if os.path.isdir(base):
-        frames, windows, prompts = collect(base)
+        frames, windows, prompts = collect(base, "forever")
         out, _ = entries(frames, windows, prompts, tp.code_names(), {})
         hit = [k for k in out if k.startswith("prompt RaidTargetingFooter on ")]
         check("Forever's export: the LB prompt listed", len(hit) == 1, hit)
+        # What Forever loads (the .toc lines and their XML includes), 2026-12-16.
+        loads = loaded_files(base, "forever")
+        for rel, want, why in (
+                ("Blizzard_GamepadTargeting/RaidPartyTargeting/RaidTargetDPAD.lua", True, "camelot only: loads"),
+                ("Blizzard_UIPanels_Game/Mainline/ContainerFrame.lua", True, "[Family] mainline: loads"),
+                ("Blizzard_UIPanels_Game/Camelot/ContainerFrame.lua", True, "[Game] camelot: loads"),
+                ("Blizzard_EncounterWarnings/EncounterWarnings.xml", False, "standard only: not"),
+                ("Blizzard_ItemBeltFrame/ItemBeltFrame.xml", False, "plunderstorm only: not"),
+                ("Blizzard_FrameXML/Mists/WorldStateFrame.xml", False, "a Mists line: not"),
+                ("Blizzard_BattlefieldMap/Classic/Blizzard_BattlefieldMap.xml", False, "another family's folder: not"),
+                ("Blizzard_GarrisonUI/Mainline/Blizzard_GarrisonShipyardUI.xml", False, "excludes camelot: not")):
+            check("Forever's loads: %s (%s)" % (rel, why), (rel.lower() in loads) == want)
+        check("Forever: a frame only another game type has is left out", "frame CriticalEncounterWarnings" not in out
+              and "frame ItemBeltFrame" not in out)
     else:
         print("SKIP Forever's export: none on this PC")
     print("uncovered selftest: %s" % ("all PASS" if not fails else "%d FAIL" % fails))

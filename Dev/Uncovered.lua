@@ -183,6 +183,32 @@ local function OwnerOf(frame, named)
 	return "?", "nothing tells"
 end
 
+-- Faded by us, though not a row's frame (2026-12-16, run q9b1e listed them):
+-- the XP and rep bars' slots, whose insides their stand-ins fade
+-- (StatusBars.lua: the slots' own alpha is the game's), and parts we detach
+-- to fade apart (ns.DetachWhileFading: the minimap header's art).
+local function FadedByUs(object)
+	if ns.IsOwnDetached and ns.IsOwnDetached(object) then return true end
+	local bars = ns.StatusBars
+	if bars and bars.SLOTS then
+		local name = Call(object, "GetName")
+		for _, slot in ipairs(bars.SLOTS) do
+			if name == slot then return true end
+		end
+	end
+	return false
+end
+ns.UncoveredFadedByUs = FadedByUs -- (Tools/offline/uncovered.lua)
+
+-- No place on screen (no points, as the bags' currency box before a bag
+-- opens): draws nothing. A secret answer isn't taken for none.
+local function Placed(frame)
+	local fn = frame.GetRect
+	if type(fn) ~= "function" then return true end
+	local ok, left = pcall(fn, frame)
+	return not ok or left ~= nil
+end
+
 local function Rect(frame)
 	local left, bottom, width, height = Call(frame, "GetRect")
 	if not (Plain(left) and Plain(bottom) and Plain(width) and Plain(height)) then return nil end
@@ -243,7 +269,7 @@ local function Walk(yield, watch)
 			else
 				local alpha = Call(frame, "GetEffectiveAlpha")
 				local ignores = Flag(Call(frame, "IsIgnoringParentAlpha"))
-				local faded = ns.IsFaded(frame)
+				local faded = ns.IsFaded(frame) or FadedByUs(frame)
 				local listed = false
 				if covered and ignores and not faded then
 					-- (Inside a faded frame, but its alpha doesn't follow.)
@@ -259,12 +285,13 @@ local function Walk(yield, watch)
 					counts.faded = counts.faded + 1
 					-- Its own parts that ignore its alpha.
 					for _, region in ipairs(List(frame, "GetRegions")) do
-						if type(region) == "table" and Reachable(region) and Flag(Call(region, "IsIgnoringParentAlpha")) then
+						if type(region) == "table" and Reachable(region) and Flag(Call(region, "IsIgnoringParentAlpha"))
+							and not FadedByUs(region) then
 							local art = Art(region)
 							if art then Report(region, "a part ignoring its faded frame's alpha", art) end
 						end
 					end
-				elseif not inside and not listed and not (Plain(alpha) and alpha <= 0.01) then
+				elseif not inside and not listed and not (Plain(alpha) and alpha <= 0.01) and Placed(frame) then
 					local art = DrawsSelf(frame)
 					if art then
 						-- (What's inside goes with it in a fix: one line for a

@@ -58,7 +58,9 @@ local FRAME_GROUPS = {
 		"MinimapCluster", "Minimap",
 		"LFGMinimapFrame", "MiniMapLFGFrame", "QueueStatusMinimapButton", "MiniMapBattlefieldFrame",
 	},
-	buffs = { "BuffFrame", "DebuffFrame", "TemporaryEnchantFrame" },
+	-- (And the box of defensives others cast on you, by the buffs: retail's
+	-- and Forever's ExternalDefensivesFrame, 2026-12-16.)
+	buffs = { "BuffFrame", "DebuffFrame", "TemporaryEnchantFrame", "ExternalDefensivesFrame" },
 	-- Retail's arrow by the buffs that folds them away (BuffFrame.CollapseAndExpandButton,
 	-- no name: found in BuildManagedList).
 	buffcollapse = {},
@@ -86,7 +88,13 @@ local FRAME_GROUPS = {
 	-- The encounter bar: the extra power bar some bosses, quests and vehicles
 	-- bring up. Retail's PlayerPowerBarAlt sits inside EncounterBar, which
 	-- Edit Mode places (one of them, so it isn't faded twice).
-	encounter = { _G.EncounterBar and "EncounterBar" or "PlayerPowerBarAlt" },
+	-- With it (2026-12-16, frames no row had): the boxes the game puts in the
+	-- middle of the screen for a quest or fight (a channel bar, a counter),
+	-- that bar's buff timers and archaeology's dig bar.
+	encounter = { _G.EncounterBar and "EncounterBar" or "PlayerPowerBarAlt", "UIWidgetCenterScreenContainerFrame",
+		"PlayerBuffTimerManager", "ArcheologyDigsiteProgressBar" },
+	-- Raid warnings and boss emotes in the middle of the screen (RaidWarningFrame).
+	raidwarning = { "RaidWarningFrame" },
 	-- Voice chat's notices of who's talking (above the chat): the game makes
 	-- them inside this frame.
 	voice = { "VoiceActivityManager" },
@@ -103,6 +111,9 @@ local FRAME_GROUPS = {
 	gamepadbars = { "GamepadMainActionBarFrame" },
 	gamepadlegend = { "GamepadPersistentInputLegend" },
 	gamepadreticle = { "GamepadReticle" },
+	-- Its LB prompt under the raid-style party or raid frames, and the D-pad
+	-- one while picking a member (no names: found by FindGroupTargeting).
+	grouptargeting = {},
 	-- Action bar art from addons (Bartender4's art bar); the game's own is
 	-- found by FindBarArt.
 	barart = {},
@@ -130,6 +141,8 @@ local FRAME_GROUPS = {
 		"GeneralDockManager", "ChatFrameMenuButton", "ChatFrameChannelButton",
 		"QuickJoinToastButton", "ChatFrameToggleVoiceDeafenButton", "ChatFrameToggleVoiceMuteButton",
 		"FriendsMicroButton",
+		-- (Its text to speech button, up only with text to speech on, 2026-12-16.)
+		"TextToSpeechButtonFrame",
 	},
 }
 
@@ -895,8 +908,9 @@ local GROUP_SWITCH = {
 	minimapdial = "handleMinimap", minimapaddons = "handleMinimap", minimapcompartment = "handleMinimap", minimapcoords = "handleMinimap", minimapmail = "handleMinimap", belowminimap = "handleMinimap", quests = "handleQuests", questtimer = "handleQuests", waypoint = "handleQuests",
 	buffs = "handleBuffs", cooldowns = "handleCooldowns", chat = "handleChat", swing = "handleSwing",
 	gamepadbars = "handleGamepad", gamepadlegend = "handleGamepad", gamepadreticle = "handleGamepad",
+	grouptargeting = "handleGamepad",
 }
-local OWN_PAGE_GROUPS = { gamepadbars = true, gamepadlegend = true, gamepadreticle = true }
+local OWN_PAGE_GROUPS = { gamepadbars = true, gamepadlegend = true, gamepadreticle = true, grouptargeting = true }
 ns.HANDLE_SWITCHES = {
 	"handleFrames", "handleAddonFrames", "handleGamepad", "handleMinimap", "handleQuests", "handleBuffs",
 	"handleCooldowns", "handleChat", "handleSwing",
@@ -3090,7 +3104,7 @@ ns.COMBAT_SHOW = {
 		frames = FRAME_GROUPS.topcenter,
 		tip = L["Bars and boxes at the top of the screen for zone events and scenarios."] },
 	{ key = "buffs", label = L["Buffs and debuffs"], default = true, morePage = "Buffs/debuffs",
-		frames = { "BuffFrame", "DebuffFrame", "TemporaryEnchantFrame" } },
+		frames = FRAME_GROUPS.buffs },
 	-- Hidden even while the buffs are up: hovering the buffs brings it (it's in
 	-- their Mouseover group), a buff peek doesn't (see the aura trigger).
 	{ key = "buffcollapse", label = L["Collapse buffs button"], default = false, retail = true,
@@ -3195,6 +3209,11 @@ ns.COMBAT_SHOW = {
 	{ key = "chatmute", label = L["Voice mute button"], default = false, part = true,
 		frames = { "ChatFrameToggleVoiceMuteButton" },
 		tip = L["The voice chat mute button beside the chat window."] },
+	-- (2026-12-16. noHoverRow: no Mouseover row of its own; hovering the chat
+	-- brings it, its fade group's row, so saved Mouseover groups need nothing.)
+	{ key = "chattts", label = L["Text to speech button"], default = false, part = true, noHoverRow = true,
+		frames = { "TextToSpeechButtonFrame" },
+		tip = L["The text to speech button beside the chat window, there while text to speech is on."] },
 	-- (Not a frame: the windows' own background textures, UpdateFrames.)
 	{ key = "chatbackground", label = L["Chat background"], default = false, part = true,
 		groups = { "chatbackground" }, noHoverRow = true,
@@ -3228,6 +3247,11 @@ ns.COMBAT_SHOW = {
 	-- of Life's Hide error messages till 2026-12-11.
 	{ key = "errors", label = L["Error messages"], default = false, noHoverRow = true,
 		tip = L["The red error text at the top of the screen, and the yellow quest lines with it."] },
+	-- The game's raid warnings and boss emotes. Always ticked to start with
+	-- (CINE_SHOW_DEFAULT), as before it had a row (2026-12-16).
+	{ key = "raidwarning", label = L["Raid warnings"], default = false, noHoverRow = true,
+		frames = FRAME_GROUPS.raidwarning,
+		tip = L["Raid warnings and boss emotes in the middle of the screen."] },
 	-- Always ticked to start with (CINE_SHOW_DEFAULT): it's what a quest or fight asks you to press.
 	{ key = "extra", label = L["Extra action and zone ability"], default = false, retail = true,
 		frames = { "ExtraActionBarFrame", "ZoneAbilityFrame" } },
@@ -3237,6 +3261,14 @@ ns.COMBAT_SHOW = {
 		frames = FRAME_GROUPS.gamepadbars },
 	{ key = "gamepadlegend", label = L["Button hints (top left)"], default = false, retail = false, page = "gamepad",
 		frames = FRAME_GROUPS.gamepadlegend },
+	-- The LB prompt under the raid-style party or raid frames (and the D-pad
+	-- one while picking a member), 2026-12-16: the game hangs it on their box,
+	-- which isn't faded (its members are), so it stayed up. Follows the raid
+	-- frames' Players row until set (ROW_FALLBACK); hovering them brings it
+	-- (noHoverRow: its fade group's row is theirs, HOVER_ROW_BY_GROUP).
+	{ key = "grouptargeting", label = L["Group targeting prompt (LB)"], default = true, retail = false,
+		page = "gamepad", groups = { "grouptargeting" }, noHoverRow = true,
+		tip = L["The LB prompt under your raid-style party or raid frames, to pick a member with the D-pad."] },
 	{ key = "gamepadreticle", label = L["Reticle (center dot)"], default = true, retail = false, page = "gamepad",
 		frames = FRAME_GROUPS.gamepadreticle },
 	-- The game's XP and rep bars again, used only in gamepad mode (gamepadOnly).
@@ -3323,12 +3355,13 @@ local ROW_SECTIONS = {
 	-- in its frame's band on the Interface hub, 2026-11-16. The chat window's
 	-- row, "chat": its own section, the Chat icon's Show in tab.)
 	quests = "quests", waypoint = "minimap", topcenter = "interface", micro = "interface", bags = "interface", xp = "interface", rep = "interface",
-	durability = "interface", errors = "interface",
+	durability = "interface", errors = "interface", raidwarning = "interface",
 	chat = "chat", voice = "interface",
 }
 -- The chat window's parts with frames: its tabs and each button beside it
 -- (and its background, no frame), in the chat window's section.
-ns.CHAT_PART_ROWS = { "chattabs", "chatmenu", "chatchannels", "chatquickjoin", "chatfriends", "chatdeafen", "chatmute" }
+ns.CHAT_PART_ROWS = { "chattabs", "chatmenu", "chatchannels", "chatquickjoin", "chatfriends", "chatdeafen", "chatmute",
+	"chattts" }
 -- Their frames -> their rows: only those rows count for them, not the chat
 -- window's (its fade group's), and only while a chat window is up (UpdateFrames).
 ns.CHAT_PART_ROW = {}
@@ -3844,7 +3877,9 @@ local ROW_FALLBACK = {
 	minimapcompartment = "minimap", minimapcoords = "minimap", minimapmail = "minimap", bags = "micro",
 	belowminimap = "minimap", topcenter = "quests",
 	chattabs = "chat", chatmenu = "chat", chatchannels = "chat", chatquickjoin = "chat", chatfriends = "chat",
-	chatdeafen = "chat", chatmute = "chat", chatbackground = "chat",
+	chatdeafen = "chat", chatmute = "chat", chatbackground = "chat", chattts = "chat",
+	-- (The gamepad LB prompt under the raid frames goes with them, 2026-12-16.)
+	grouptargeting = "raidplayers",
 	cooldownsutility = "cooldowns", cooldownsbuffs = "cooldowns", cooldownsbars = "cooldowns",
 	["addon:fecmAuras"] = "addon:fecm",
 	-- (The XP and rep bars, one row till 2026-12-06: the Reputation bar row
@@ -4329,7 +4364,7 @@ local CINE_SHOW_DEFAULT = {
 	raidroles = true, raidnames = true, raidpetnames = true, raidtitles = true, raidbuffs = true,
 	raiddebuffs = true, raidthreat = true, raidtarget = true, raidready = true, extra = true, voice = true,
 	encounter = true, targetcircle = true, selfhighlight = true, focustot = true, mirror = true,
-	errors = true,
+	errors = true, raidwarning = true,
 }
 function ns.IsCineShowOn(key, turns)
 	if not turns or turns < ns.FOLLOW_TURNS then key = ns.FollowKey(key) end -- (turns: ns.IsCombatShowOn's)
@@ -18561,6 +18596,30 @@ end
 -- fn runs with each scan for the frames to fade.
 function ns.AddScanner(fn)
 	table.insert(scanners, fn)
+end
+
+-- WoW Forever's gamepad LB prompt under the raid-style party or raid frames,
+-- and the D-pad one while picking a member (Blizzard_GamepadTargeting): each
+-- footer's inputLegend, no name, made the first time it shows and moved
+-- between CompactPartyFrame and CompactRaidFrameContainer, whose box isn't
+-- faded (its members are). The Group targeting prompt (LB) row's.
+-- Cost: a scan step reads four fields till both are found, then AddFrame's
+-- seen check; no garbage, no game call.
+do
+	local function AddLegend(footer)
+		local legend = type(footer) == "table" and footer.inputLegend
+		if type(legend) == "table" and legend.SetAlpha then
+			ns.AddFoundFrame(legend, "grouptargeting")
+		end
+	end
+	function ns.FindGroupTargeting()
+		local selection = _G.RaidTargetingFreeSelection
+		AddLegend(type(selection) == "table" and selection.raidTargetingFooter)
+		local targeting = _G.GroupTargeting
+		AddLegend(type(targeting) == "table" and targeting.targetingActiveDPadFooter)
+	end
+	-- (Retail's game hasn't this prompt: Blizzard_GamepadTargeting is Forever's.)
+	if not ns.isRetail then ns.AddScanner(ns.FindGroupTargeting) end
 end
 
 -- fn runs each time the minimap gets its size back after being faded.

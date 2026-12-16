@@ -49,7 +49,8 @@ local function RunClient(client)
 	UIPanelWindows, UISpecialFrames = { GameMenuFrame = { area = "center" } }, {}
 	Check("the finder is loaded", type(ns.FindUncovered) == "function" and type(ns.ReportUncovered) == "function")
 	local kit = ns.TestKit.Has("uncoveredcheck")
-	Check("its in-game test is a kit test with its 4 steps", kit and #kit.steps == 4 and kit.gamepad == true)
+	Check("its in-game test is a kit test with its 5 steps", kit and #kit.steps == 5 and kit.gamepad == true
+		and kit.steps[2].key == "rowsfade" and kit.steps[3].key == "real")
 
 	-- Who made a frame, off the call stack.
 	local function Stack(...) return table.concat({ ... }, "\n") end
@@ -155,6 +156,27 @@ local function RunClient(client)
 	-- A drawing frame of an addon's, named.
 	local addon = CreateFrame("Frame", "SomeAddonBar", UIParent)
 	addon:CreateTexture():SetAtlas("addon-bar")
+	-- Faded by us though no row's frame (run q9b1e listed them, 2026-12-16):
+	-- the XP bar's slot, its art faded by its stand-in (StatusBars.lua), and a
+	-- part we detach to fade apart (the minimap header's art), in a faded frame.
+	local manager = CreateFrame("Frame", "StatusTrackingBarManager", UIParent)
+	GAME.StatusTrackingBarManager = true
+	local slot = CreateFrame("Frame", "MainStatusTrackingBarContainer", manager)
+	GAME.MainStatusTrackingBarContainer = true
+	slot:CreateTexture():SetAtlas("UI-HUD-ExperienceBar-Frame")
+	local cluster = CreateFrame("Frame", "GameCluster", UIParent)
+	GAME.GameCluster = true
+	local headerArt = cluster:CreateTexture()
+	headerArt:SetAtlas("ui-hud-minimap-header-button")
+	headerArt:SetIgnoreParentAlpha(true)
+	local wasDetached, wasFaded4 = ns.IsOwnDetached, ns.IsFaded
+	ns.IsOwnDetached = function(region) return region == headerArt or wasDetached(region) end
+	ns.IsFaded = function(frame) return frame == cluster or wasFaded4(frame) end
+	-- No place on screen (the bags' currency box before a bag opens).
+	local unplaced = CreateFrame("Frame", "GameUnplaced", UIParent)
+	GAME.GameUnplaced = true
+	unplaced:CreateTexture():SetAtlas("common-currencybox-left")
+	unplaced.GetRect = function() return nil end
 
 	CinematicDB.uncoveredSeen = nil
 	local result
@@ -201,6 +223,9 @@ local function RunClient(client)
 	Check("ours isn't", not Listed(mine))
 	item = Listed(addon)
 	Check("an addon's frame is, as its", item and item.owner == "SomeAddon", item and item.owner)
+	Check("the XP bar's slot isn't (its stand-in fades its art)", not Listed(slot) and not Listed(manager))
+	Check("a part we detach to fade isn't", not Listed(headerArt))
+	Check("a frame with no place on screen isn't", not Listed(unplaced))
 	Check("counted what it passed over", result and result.counts.windows >= 2 and result.counts.ours >= 1,
 		result and ("windows %d, ours %d"):format(result.counts.windows, result.counts.ours))
 	Check("all new the first time", result and result.new == #found, result and result.new)
@@ -247,6 +272,7 @@ local function RunClient(client)
 	Check("clear forgets them", CinematicDB.uncoveredSeen == nil)
 	ns.Print = wasPrint
 	ns.IsFaded = wasFaded
+	ns.IsOwnDetached = wasDetached
 end
 
 RunClient("forever")
