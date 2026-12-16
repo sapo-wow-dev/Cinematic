@@ -171,6 +171,10 @@ for key in pairs(db) do
 		db[key] = false
 	end
 end
+-- (The Names page's "follow the game" box for friendly names off: with it on, the game's own
+-- UnitNameFriendlyPlayerName holds the row back, Plates/FollowGame.lua HoldsName, and checks
+-- 17-18 read false in this stand-in game. They failed since at least 6b647cd1; found 2026-12-16.)
+db.followFriendlyNames = false
 db.nameAlwaysTRP3Players = false
 local off, offWant = Players()
 db.nameAlwaysTRP3Players = true
