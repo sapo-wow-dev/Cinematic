@@ -13682,6 +13682,21 @@ function PageMakers.CreatePlatesPanel()
 			-- always = true, npc = "enemy" or "friendly" (its dropdown, last) }
 			if edit then
 				local ROW, items = 24, {}
+				-- (The look: a faint gold frame round them with a caption, so they read as
+				-- the game's own settings the Respect box above stands for. Built once; a
+				-- refresh sizes it.)
+				local PAD, CAPTION = 12, 20
+				local group = CreateFrame("Frame", nil, content, BackdropTemplateMixin and "BackdropTemplate")
+				group:Hide()
+				if group.SetBackdrop then
+					group:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+					group:SetBackdropColor(1, 0.82, 0, 0.04)
+					group:SetBackdropBorderColor(0.42, 0.35, 0.12, 1)
+				end
+				local caption = Label(content, "GameFontNormalSmall", L["Your game options"])
+				caption.searchSkip = true
+				caption:SetPoint("TOPLEFT", group, "TOPLEFT", 10, -6)
+				caption:Hide()
 				local function FightNote()
 					ns.Print(L["the game won't change nameplate and name settings in a fight: try again once it's over"])
 				end
@@ -13740,9 +13755,10 @@ function PageMakers.CreatePlatesPanel()
 				-- (The tests' handle on them: /cine debug respectedit.)
 				ns.follow.edits = ns.follow.edits or {}
 				ns.follow.edits[key] = items
+				items.group, items.caption = group, caption
 				-- Laid out as the page refreshes: wrapped at the section's right edge.
 				local function LayoutEdit(editing)
-					local limit, x, line = section.frame:GetWidth(), 0, 0
+					local limit, x, line = section.frame:GetWidth() - PAD, PAD, 0
 					for _, item in ipairs(items) do
 						local have = editing
 						if have and not item.npc then
@@ -13756,8 +13772,8 @@ function PageMakers.CreatePlatesPanel()
 							if item.menu then item.menu:Hide() end
 						else
 							local width = item.text:GetStringWidth() + (item.npc and 236 or 28)
-							if x > 0 and x + width > limit then x, line = 0, line + 1 end
-							local y = -27 - line * ROW
+							if x > PAD and x + width > limit then x, line = PAD, line + 1 end
+							local y = -27 - CAPTION - line * ROW
 							item.text:ClearAllPoints()
 							if item.npc then
 								item.text:SetPoint("TOPLEFT", section.frame, "BOTTOMLEFT", x, y - 6)
@@ -13781,7 +13797,14 @@ function PageMakers.CreatePlatesPanel()
 							x = x + width + 18
 						end
 					end
-					return editing and (line + 1) * ROW + 3 or 0
+					group:SetShown(editing)
+					caption:SetShown(editing)
+					if not editing then return 0 end
+					local height = CAPTION + (line + 1) * ROW + 4
+					group:ClearAllPoints()
+					group:SetPoint("TOPLEFT", section.frame, "BOTTOMLEFT", 0, -26)
+					group:SetSize(section.frame:GetWidth(), height)
+					return height + 6
 				end
 				local base = state.Refresh
 				function state:Refresh()

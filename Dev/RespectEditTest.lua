@@ -142,6 +142,27 @@ local function Tab(r, tab)
 	end
 	r:Log(("%s: %d boxes/dropdown shown of %d made, %d with nothing over them"):format(name, shown, #items, clear))
 	r:Verdict(shown > 0 and shown == clear, name .. ": its boxes shown with nothing over them")
+	-- The grouping frame and its caption "Your game options": shown, the caption clear, every box inside it.
+	local group, caption = items.group, items.caption
+	r:Verdict(group and group:IsVisible() and caption and caption:IsVisible() or false, name .. ": the group frame and caption are shown")
+	if group and caption then
+		local hits = r:Overlaps(caption, panel)
+		r:Verdict(#hits == 0, ("%s: nothing over the caption%s"):format(name, #hits > 0 and (": " .. table.concat(hits, ", ")) or ""))
+		local gl, gr, gt, gb = group:GetLeft(), group:GetRight(), group:GetTop(), group:GetBottom()
+		local out = 0
+		for _, item in ipairs(items) do
+			local control = item.check or item.menu
+			if control and control:IsVisible() then
+				local l, rr, t, b = control:GetLeft(), control:GetRight(), control:GetTop(), control:GetBottom()
+				if item.text and item.text:IsVisible() then rr = math.max(rr or 0, item.text:GetRight() or 0) end
+				if not (gl and l and l >= gl and rr <= gr and t <= gt and b >= gb) then
+					out = out + 1
+					r:Log(("  %s sticks out of the group frame"):format(item.spec and item.spec.label or "NPC names"))
+				end
+			end
+		end
+		r:Verdict(out == 0, name .. ": every box and its words inside the group frame")
+	end
 	r:Shot(name .. ", boxes", { behind = panel })
 	for _, item in ipairs(items) do
 		if item.check and item.check:IsVisible() then Click(r, item, name)
