@@ -111,3 +111,5 @@ Cinematic supports every WoW game mode, from retail to the Classic versions. It'
 If the addon keeps hitting an error, it stops itself for the session and puts your UI and game settings back. **`/cine panic`** does the same by hand, and **`/cine resume`** starts it again.
 
 Made with AI assistance. Feedback and ideas welcome, here or on **[Discord](https://sapo-wow-dev.github.io/Cinematic/discord.html)**, where new versions are announced too!
+
+Cinematic is free and always will be. If you enjoy it and want to say thanks, you can **[leave a tip on Ko-fi](https://ko-fi.com/sapowowdev)**. Tips don't unlock anything; they just help me keep working on it.
