@@ -1285,5 +1285,4 @@ end
 ns.selfTextFrames = { layer, mirrorLayer, settler } -- (the offline test runs just these)
 ns.SelfTextScreenBoard = screen
 ns.SelfTextMirrorBoard = mirror -- (Dev/SelfTextStyleTest.lua's combo step reads both boards)
-ns.SelfTextMirrorBoard = mirror
 end) -- (ns.Module "style")

@@ -329,6 +329,7 @@ end
 
 -- Answers by GUID until the quest log changes.
 local answers = {}
+local askedAt = {} -- guid -> when a "no" was last asked again (twice a second at most, not every frame)
 
 local function IsQuestObject(unit)
 	local ok, guid = pcall(UnitGUID, unit)
@@ -336,7 +337,8 @@ local function IsQuestObject(unit)
 		return QuestReason(unit) ~= nil
 	end
 	-- (A "no" is asked again while the game's tooltip is up for this unit: it comes after the object is picked.)
-	if answers[guid] == nil or (answers[guid] == false and TipNames(unit)) then
+	if answers[guid] == nil or (answers[guid] == false and (askedAt[guid] or 0) + 0.5 <= GetTime() and TipNames(unit)) then
+		askedAt[guid] = GetTime()
 		answers[guid] = QuestReason(unit) ~= nil
 	end
 	return answers[guid]
@@ -894,6 +896,7 @@ for _, event in ipairs({ "QUEST_LOG_UPDATE", "UNIT_QUEST_LOG_CHANGED", "QUEST_AC
 end
 watcher:SetScript("OnEvent", function()
 	wipe(answers)
+	wipe(askedAt)
 	objectives = nil
 	needed = nil
 end)
