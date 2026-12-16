@@ -271,7 +271,7 @@ ns.WhenAddonLoads("totalRP3", function()
 	local plates = rawget(_G, "TRP3_BlizzardNamePlates")
 	if type(plates) ~= "table" or type(plates.UpdateNamePlateSubText) ~= "function" then return end
 	ns.TimedHook("Support/TotalRP3.lua", plates, "UpdateNamePlateSubText", function(_, plate)
-		local unit = plate and plate.namePlateUnitToken
+		local unit = plate and (plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit))
 		if not unit or not ns.TRP3LineText(unit) then return end
 		local unitFrame = plate.UnitFrame
 		local title, guild = unitFrame and unitFrame.TRP3_Title, unitFrame and unitFrame.TRP3_Guild

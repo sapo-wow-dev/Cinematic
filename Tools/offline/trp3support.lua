@@ -277,6 +277,14 @@ trpPlate.UnitFrame.TRP3_Title:Show() trpPlate.UnitFrame.TRP3_Guild:Show()
 rawget(_G, "TRP3_BlizzardNamePlates"):UpdateNamePlateSubText(trpPlate)
 Check("32 ticked: its own two lines hidden after its update",
 	not trpPlate.UnitFrame.TRP3_Title:IsShown() and not trpPlate.UnitFrame.TRP3_Guild:IsShown())
+-- 32b: Forever's plates have no namePlateUnitToken (secret probe q6b2f): the
+-- unit is on the unit frame only, and its lines must be held hidden there too.
+local foreverPlate = { UnitFrame = { unit = "nameplate1", TRP3_Title = trpPlate.UnitFrame.TRP3_Title,
+	TRP3_Guild = trpPlate.UnitFrame.TRP3_Guild } }
+foreverPlate.UnitFrame.TRP3_Title:Show() foreverPlate.UnitFrame.TRP3_Guild:Show()
+rawget(_G, "TRP3_BlizzardNamePlates"):UpdateNamePlateSubText(foreverPlate)
+Check("32b ticked, plate with no namePlateUnitToken (unit on its frame): its two lines hidden",
+	not foreverPlate.UnitFrame.TRP3_Title:IsShown() and not foreverPlate.UnitFrame.TRP3_Guild:IsShown())
 db.nameTRP3FullTitle, db.nameTRP3Guild = false, false
 ns.TRP3LineTicksChanged()
 Check("33 ticks off: its lines come back, as with no help from us",

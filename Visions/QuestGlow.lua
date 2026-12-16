@@ -433,6 +433,12 @@ local function GUIDOf(unit)
 	return ok and type(guid) == "string" and Known(guid) and guid or nil
 end
 
+-- A plate's unit (some clients only give it on the unit frame: Forever's
+-- plates have no namePlateUnitToken, secret probe run q6b2f).
+local function UnitOf(plate)
+	return plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+end
+
 -- The plate the locked object has now, and its unit, if any.
 local function LockedPlate()
 	local guid = lock.guid
@@ -440,7 +446,7 @@ local function LockedPlate()
 		return SoftPlate(), SOFT
 	end
 	for _, plate in ipairs(C_NamePlate and C_NamePlate.GetNamePlates and C_NamePlate.GetNamePlates() or {}) do
-		local unit = plate.namePlateUnitToken
+		local unit = UnitOf(plate)
 		if unit and GUIDOf(unit) == guid then
 			return plate, unit
 		end
@@ -495,7 +501,7 @@ local hiddenSoftPlate
 
 local function UpdateHiddenSoftPlate()
 	local plate = SoftPlate()
-	local unit = plate and plate.namePlateUnitToken
+	local unit = plate and UnitOf(plate)
 	if not (unit and ns.SoftPlateHidden(unit)) then
 		plate = nil
 	end
@@ -506,7 +512,7 @@ local function UpdateHiddenSoftPlate()
 	hiddenSoftPlate = plate
 	for _, changed in ipairs({ old or false, plate or false }) do
 		if changed and ns.RefreshPlate and ns.Reachable(changed) then
-			ns.RefreshPlate(changed, changed.namePlateUnitToken)
+			ns.RefreshPlate(changed, UnitOf(changed))
 		end
 	end
 end
@@ -555,11 +561,6 @@ local function IconOf(plate)
 		return frame
 	end
 	return nil
-end
-
--- A plate's unit (some clients only give it on the unit frame).
-local function UnitOf(plate)
-	return plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
 end
 
 -- The game sets an icon's alpha back as it updates it (a dead mob's skinning
