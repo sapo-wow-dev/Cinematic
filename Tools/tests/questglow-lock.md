@@ -7,7 +7,8 @@ Code: Visions/QuestGlow.lua (LockedPlate, UnitOf, QuestReason, ns.QuestGlowLockP
 |---|----------|--------|--------|------|
 | Q1 | Does LockedPlate find the locked plate by plate.UnitFrame.unit? | forever | offline yes (fails on the old read); in game NOT seen: no glow ever came | questglowunitof.lua, questglowlockkit.lua |
 | Q2 | Why does no glow come for the Fishing Trap (A Net Disaster, 4/7 Half-Eaten Fish)? | forever | open: soft target "Fishing Trap", object true, quest needs objects, switch on, reason nil (counts nil) | q33db skipped, qa75b 10 lines |
-| Q3 | Which of cursor, UnitIsRelatedToActiveQuest, name vs objective, tooltip says it is a quest object, as the game answers while it is soft targeted? | forever | open: q7e60 dumped the facts 12 s on, soft target gone (name nil), so nothing read | q7e60 |
+| Q3 | Which of cursor, UnitIsRelatedToActiveQuest, name vs objective, tooltip says it is a quest object, as the game answers while it is soft targeted? | forever | NONE of our four: cursor Crosshair_UnableInteract_64, UnitIsRelatedToActiveQuest false, name not in the objectives ("4/7 half-eaten fish"), C_TooltipInfo.GetUnit data nil | qad88 |
+| Q4 | Which way of reading the game's own tooltip for the object (it lists A Net Disaster) works: GetHyperlink(unit:guid), a private GameTooltip:SetUnit, the shown GameTooltip's lines? | forever | open | run 5 |
 
 ## Runs
 | Run | Date | Command | Answered | Still open, and why this run couldn't |
@@ -15,6 +16,7 @@ Code: Visions/QuestGlow.lua (LockedPlate, UnitOf, QuestReason, ns.QuestGlowLockP
 | q33db | 2026-12-16 | softtargetkbm lock | nothing (skipped by hand after 43 s) | no reason logged for the missing glow |
 | qa75b | 2026-12-16 | softtargetkbm lock | the soft target is "Fishing Trap", an object, quests need objects, counts nil | not which check should say yes: only a summary line |
 | q7e60 | 2026-12-16 | softtargetkbm lock | nothing new: the facts were asked at the end of a 12 s wait when nothing was soft targeted | the facts must be read while the trap is soft targeted |
+| qad88 | 2026-12-16 | softtargetkbm lock | Q3: none of our four checks sees the trap as a quest object | how to read what the game's tooltip says about an object (Q4) |
 
 ## Reevaluation before run 4
 - Broke: the plan assumed the lock step would see a glow come and then test the lock. The glow never came: the trap is not recognized as a quest object, a gap older than the plate-unit fix. And the facts dump came too late, after the soft target had gone.

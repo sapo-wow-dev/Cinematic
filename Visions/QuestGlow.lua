@@ -508,6 +508,43 @@ function ns.QuestGlowFacts()
 			end
 		end
 	end
+	-- (More ways to read what the game says about the object, run qad88: C_TooltipInfo.GetUnit gave nothing for the
+	-- Fishing Trap, its cursor said "UnableInteract", UnitIsRelatedToActiveQuest false, yet the game's own tooltip
+	-- for it lists A Net Disaster. None of these is used by the glow: they are read here to see which one works.)
+	local okMore, moreErr = pcall(function()
+		local okG, guid = pcall(UnitGUID, SOFT)
+		if okG and type(guid) == "string" and Known(guid) and info and info.GetHyperlink then
+			local okH, data = pcall(info.GetHyperlink, "unit:" .. guid)
+			local lines = okH and type(data) == "table" and type(data.lines) == "table" and data.lines or nil
+			Add(("GetHyperlink(unit:guid): ok %s, %s"):format(tostring(okH), lines and (#lines .. " lines") or "no data"))
+			for i, line in ipairs(lines or {}) do
+				if i > 8 then break end
+				Add(("  hyperlink line %d: type %s, text %s"):format(i, Show(line.type), Show(line.leftText)))
+			end
+		end
+		local tip = ns.questFactsTip
+		if not tip then
+			tip = CreateFrame("GameTooltip", "CinematicQuestFactsTip", UIParent, "GameTooltipTemplate")
+			ns.questFactsTip = tip
+		end
+		tip:SetOwner(UIParent, "ANCHOR_NONE")
+		local okS, setErr = pcall(tip.SetUnit, tip, SOFT)
+		local shown = okS and tip:NumLines() or 0
+		Add(("private tooltip SetUnit: ok %s, %d lines%s"):format(tostring(okS), shown, okS and "" or (" (" .. tostring(setErr) .. ")")))
+		for i = 1, math.min(shown, 8) do
+			local left = _G["CinematicQuestFactsTipTextLeft" .. i]
+			Add(("  private line %d: %s"):format(i, left and Show(left:GetText()) or "?"))
+		end
+		tip:Hide()
+		local game = GameTooltip
+		local gameLines = game and game:IsShown() and game:NumLines() or 0
+		Add(("the game's own tooltip: shown %s, %d lines"):format(tostring(game and game:IsShown() or false), gameLines))
+		for i = 1, math.min(gameLines, 8) do
+			local left = _G["GameTooltipTextLeft" .. i]
+			Add(("  game line %d: %s"):format(i, left and Show(left:GetText()) or "?"))
+		end
+	end)
+	if not okMore then Add("more reads failed: " .. tostring(moreErr)) end
 	Add(("reason %s, isObject %s"):format(tostring(QuestReason(SOFT)), tostring(IsObject(SOFT))))
 	return out
 end
