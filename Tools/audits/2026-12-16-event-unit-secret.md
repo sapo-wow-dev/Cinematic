@@ -34,15 +34,24 @@ Base: 5532a8fa
 Note: `==` and key writes on a plain table with a secret do not raise offline (plain Lua); the test uses the tripwire "issecretvalue was asked about the unit" for those. The game's own `==` / key behavior: NOT KNOWN.
 
 ## States (the matrix)
-Each handler x event x unit {secret, nil, "player", "nameplate1", "party1"} (the units that handler uses), on both clients.
-Checked by (a pass/fail check, not a matrix): Tools/offline/eventunitsecret.lua forever
-Checked by (a pass/fail check, not a matrix): Tools/offline/eventunitsecret.lua retail
+Each handler x event x unit kind, on both clients: the secret unit and the plain ones (nil, "player", "nameplate1", "party1": the units that handler uses). One CELL each, printed by the test: outcome `error` (the handler raised), `used` (no error offline, but issecretvalue was never asked: the secret was used as a key or compared, which plain Lua cannot catch), `skipped` (issecretvalue asked, nothing used the secret), `ok` (plain unit, no error). Plain cells are the same before and after, so they are not in the table. The test also keeps its PASS/FAIL checks (state asserted per handler) and the tripwire.
+Test: Tools/offline/eventunitsecret.lua forever
+Test: Tools/offline/eventunitsecret.lua retail
 
 ## Meant to change
+Every secret-unit cell of the ten handlers. Before is `error` where plain Lua raises on the old line (index), `used` where it only used the secret as a key or compare.
 | Matrix | Cell | Before | After |
 |--------|------|--------|-------|
-| eventunitsecret | unit=secret, every handler above | error (index) or used the secret as key/compare | skipped, logged once |
-| eventunitsecret | unit=nil/"player"/"nameplate1"/"party1" | as before | as before (state asserted per handler) |
+| eventunitsecret | handler=1-Effects unit=secret | used | skipped |
+| eventunitsecret | handler=2-PlateParts unit=secret | used | skipped |
+| eventunitsecret | handler=3-PlateParts unit=secret | error | skipped |
+| eventunitsecret | handler=4-PlateParts unit=secret | error | skipped |
+| eventunitsecret | handler=5-PlateGuild unit=secret | error | skipped |
+| eventunitsecret | handler=6-Frames unit=secret | used | skipped |
+| eventunitsecret | handler=7-QuestGlow unit=secret | used | skipped |
+| eventunitsecret | handler=8-QuestMobs unit=secret | used | skipped |
+| eventunitsecret | handler=9-HealVisionFrames unit=secret | used | skipped |
+| eventunitsecret | handler=10-EmoteVision unit=secret | error | skipped |
 
 ## Expectations changed
 | File | Check | Was | Now | OK'd |

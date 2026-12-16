@@ -93,12 +93,26 @@ end
 local SECRET = Secret.New("string")
 
 -- One event with a unit; returns ok, the first Lua file:line of the error (from a traceback), asked, touches.
+-- One CELL line per handler x event x unit kind (Tools/audit.py compares them old code vs new): secret units say
+-- "error" (the old code), "used" (no error but issecretvalue never asked: a key or compare plain Lua cannot catch)
+-- or "skipped" (asked about, nothing used it); every other unit says "ok" or "error".
+local section, cellSeen = "", {}
+local function Cell(event, unit, ok, asked)
+	local kind = Secret.Is(unit) and "secret" or tostring(unit)
+	local key = ("client=%s handler=%s event=%s unit=%s"):format(client, section, event, kind)
+	if cellSeen[key] then return end
+	cellSeen[key] = true
+	local outcome = not ok and "error" or (Secret.Is(unit) and (asked > 0 and "skipped" or "used")) or "ok"
+	print(("CELL eventunitsecret | %s: %s"):format(key, outcome))
+end
+
 local function Fire(frame, handler, event, unit, ...)
 	Secret.Reset()
 	local extra = { ... }
 	local ok, err = xpcall(function() return handler(frame, event, unit, unpack(extra)) end, debug.traceback)
 	local at = not ok and tostring(err):match("([%w_]+%.lua:%d+)") or nil
 	local asked = Secret.Is(unit) and (Secret.asked[unit] or 0) or 0
+	Cell(event, unit, ok, asked)
 	return ok, at, asked, Secret.touches, err
 end
 
@@ -110,7 +124,10 @@ local function SecretCase(label, frame, handler, event)
 	Check(label .. ": issecretvalue asked about the unit", asked > 0)
 end
 
-local function Section(name) print("-- " .. name) end
+local function Section(name)
+	section = name:match("^%S+") .. "-" .. (name:match("^%S+%s+(%S+)") or "")
+	print("-- " .. name)
+end
 local function Missing(label, why)
 	Check(label .. ": handler found", false, why)
 end
