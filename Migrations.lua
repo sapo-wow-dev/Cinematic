@@ -8238,19 +8238,50 @@ end
 
 -- Friendly plates in dungeons and raids start all Hidden (2026-12-15; they
 -- were "target" for players and NPCs). Players from before keep what they
--- had: "target" is written where the account or a saved profile left the
--- row out, so the changed default doesn't move them. Once.
+-- had: "target" written where a setup left the row out and its profile's
+-- old base had "target" (Cinema's and Shoulder Cam's always had "hide":
+-- they follow it as before; 2026-12-16, the first build wrote "target" into
+-- every saved profile, those two included, and Tools/upgrade-check.py caught
+-- it). The live settings (by the active profile's base), saved profiles and
+-- reset points (by their base), backups and older shared codes (stored
+-- against the defaults, where a missing one meant "target"). Once.
+-- Cost: once ever, a base per saved profile and reset point.
+-- (db: the saved settings; Tools/offline/plateinstancekeep.lua hands in old ones.)
+local PLATE_INSTANCE_KEYS = { "plateInstanceFriends", "plateInstanceFriendlyNPCs" }
+local PLATE_INSTANCE_OLD = { plateInstanceFriends = "target", plateInstanceFriendlyNPCs = "target" }
+function ns.PlateInstanceTargetForImport(settings)
+	if type(settings) ~= "table" then return end
+	for _, key in ipairs(PLATE_INSTANCE_KEYS) do
+		if settings[key] == nil then settings[key] = "target" end
+	end
+end
+function ns.PlateInstanceKeep(db)
+	local function Keep(store, name)
+		if type(store) ~= "table" then return end
+		local ok, old = pcall(ns.RawProfileBase, name, PLATE_INSTANCE_OLD)
+		for _, key in ipairs(PLATE_INSTANCE_KEYS) do
+			if store[key] == nil and (not ok or type(old) ~= "table" or old[key] == "target") then store[key] = "target" end
+		end
+	end
+	Keep(db, db.liveProfile or db.profile)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for name, copy in pairs(type(list) == "table" and list or {}) do
+			Keep(type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy, name)
+		end
+	end
+	local function KeepBackups(list)
+		for _, backup in ipairs(type(list) == "table" and list or {}) do
+			if type(backup) == "table" then ns.PlateInstanceTargetForImport(backup.settings) end
+		end
+	end
+	for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do KeepBackups(list) end
+	for _, entry in pairs(type(db.deletedProfiles) == "table" and db.deletedProfiles or {}) do
+		if type(entry) == "table" then KeepBackups(entry.backups) end
+	end
+end
 STEPS[#STEPS + 1] = function()
 	if ns.db.plateInstanceHiddenV1 then return end
-	local function Keep(settings)
-		if type(settings) ~= "table" then return end
-		if settings.plateInstanceFriends == nil then settings.plateInstanceFriends = "target" end
-		if settings.plateInstanceFriendlyNPCs == nil then settings.plateInstanceFriendlyNPCs = "target" end
-	end
-	if not ns.newInstall then
-		Keep(ns.db)
-		for _, profile in pairs(type(ns.db.profiles) == "table" and ns.db.profiles or {}) do Keep(profile) end
-	end
+	if not ns.newInstall then ns.PlateInstanceKeep(ns.db) end
 	ns.db.plateInstanceHiddenV1 = true
 end
 
