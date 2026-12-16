@@ -13,14 +13,39 @@
 --              Cameras, Style, Atmosphere, QoL: Modules.lua); Reload
 --   6 partsoff 30 s watch: Cinematic loaded, its parts not
 --   7 back     the parts back on; Reload; the answer: the errors in each state
+--   Run 4 (steps 8 to 11): are Frames.lua's raid aura CVar switches (raidFramesDisplayBuffs/Debuffs 1 -> 0 and
+--   back in a group, at each fight's start and end) behind them?
+--   8 fighton   a fight through (you fight ~10 s, leave it), 20 s watch, errors counted: switching ON
+--   9 hold      the two switch sets held off (a wrapper here, ns.privateAurasHeld counts what it stopped); Reload
+--   10 fightoff the same fight through, switching HELD OFF
+--   11 unhold   the hold off, the answer: errors on and none held off = ours; both = not ours
 -- Settings and the addon list are put back at the end and at the next login
 -- if a run is stopped. Counts only; nothing is fixed. Into
 -- CinematicDB.privateAurasTestLog (the numbers between reloads in
 -- CinematicDB.privateAurasTestData). Dev copy only.
 local _, ns = ...
 
+-- Run 4 (steps 8 to 11): are the raid aura CVar switches (Frames.lua's "Raid raidbuffs off" and "Raid
+-- raiddebuffs off" sets: raidFramesDisplayBuffs / Debuffs 1 -> 0 and back in a group, at each fight's start and
+-- end) behind the errors? While CinematicDB.privateAurasHold is set, ns.ApplyCVarSet ignores those two
+-- sets (counted in ns.privateAurasHeld) and the game's own settings stay as they are. Dev copy: the wrapper is
+-- here, no release code is touched.
+local realApply = ns.ApplyCVarSet
+ns.privateAurasHeld = 0
+if realApply then
+	ns.ApplyCVarSet = function(set, want)
+		if CinematicDB and CinematicDB.privateAurasHold and type(set) == "table" and type(set.label) == "string"
+			and set.label:find("^Raid raid") then
+			ns.privateAurasHeld = ns.privateAurasHeld + 1
+			return
+		end
+		return realApply(set, want)
+	end
+end
+
 local PARTS = { "loadVisions", "loadCameras", "loadStyle", "loadAtmosphere", "loadQoL" }
 local WATCH = 30
+local FightPass
 
 local function Data()
 	CinematicDB.privateAurasTestData = CinematicDB.privateAurasTestData or {}
@@ -58,6 +83,20 @@ end
 
 -- (The kit's Reload button is a secure one: it can't be made in a fight, run qcf91 showed a box with no
 -- Reload button because the run began mid-fight. So out of a fight first.)
+-- One fight through: count the session's errors, ask for a fight and its end, wait 20 s, count again.
+FightPass = function(r, name)
+	local before = Count()
+	if not ns.TestSteps.Need(r, "fight") then return r:Abort("no fight") end
+	r:Sub("Fight about 10 s, then leave it. Watching afterward.")
+	if not ns.TestSteps.Need(r, "outOfFight") then return r:Abort("still in a fight") end
+	r:Sleep(20)
+	local total, kinds = Count()
+	Data()[name] = { total = total, kinds = kinds, delta = total - before, held = ns.privateAurasHeld, group = GetNumGroupMembers() }
+	r:Log(("%s: Blizzard_PrivateAurasUI errors this session: %d (%s), %d since the fight began; raid aura switches held off: %d; raidFramesDisplayBuffs %s"):format(
+		name, total, kinds, total - before, ns.privateAurasHeld, tostring(GetCVar("raidFramesDisplayBuffs"))))
+	r:Verdict(true, ("%s: %d error(s) in the fight pass"):format(name, total - before))
+end
+
 local function Reload(r, text)
 	if not ns.TestSteps.Need(r, "outOfFight") then return r:Abort("still in a fight: no Reload button can be made") end
 	r:WaitFor(text, { check = function() return false end, buttons = { { kind = "reload" } } })
@@ -76,6 +115,7 @@ ns.TestKit.Define({
 			tostring(select(2, IsInInstance())), tostring(type(CinematicDB.soloAddons) == "table"))
 	end,
 	putBack = function()
+		CinematicDB.privateAurasHold = nil
 		if type(CinematicDB.soloAddons) == "table" and ns.SoloAddons then pcall(ns.SoloAddons, "off", true) end
 		return "the addon list back if it was solo; the parts back through the kit's undo (a Reload brings them)"
 	end,
@@ -124,6 +164,44 @@ ns.TestKit.Define({
 					or "gone with Cinematic's parts left out: a part of ours is in it (Visions, Cameras, Style, Atmosphere or QoL)")
 			end
 			Reload(r, "Click Reload (the parts back on).")
+		end },
+		-- Run 4: the raid aura switching, on and held off, each through one fight.
+		{ key = "fighton", title = "a fight with the switching on", run = function(r)
+			if ns.isRetail then return r:Skip("Forever only") end
+			CinematicDB.privateAurasHold = nil
+			FightPass(r, "fighton")
+		end },
+		{ key = "hold", title = "the switching held off, Reload", run = function(r)
+			if not ns.TestSteps.Need(r, "outOfFight") then return r:Abort("still in a fight") end
+			-- (Any of the two sets holding the settings at 0 now: let go first, the settings back to 1.)
+			for _, set in ipairs(ns.cvarSets or {}) do
+				if type(set.label) == "string" and set.label:find("^Raid raid") and set.active then realApply(set, false) end
+			end
+			CinematicDB.privateAurasHold = true
+			ns.privateAurasHeld = 0
+			r:Log(("held off: raidFramesDisplayBuffs %s, raidFramesDisplayDebuffs %s"):format(tostring(GetCVar("raidFramesDisplayBuffs")),
+				tostring(GetCVar("raidFramesDisplayDebuffs"))))
+			Reload(r, "Click Reload (the raid aura switching held off from the start of the next session).")
+		end },
+		{ key = "fightoff", title = "a fight with the switching held off", run = function(r)
+			if not CinematicDB.privateAurasHold then return r:Abort("the hold was lost") end
+			FightPass(r, "fightoff")
+		end },
+		{ key = "unhold", title = "the switching back, the answer", run = function(r)
+			CinematicDB.privateAurasHold = nil
+			local d = Data()
+			for _, name in ipairs({ "fighton", "fightoff" }) do
+				local v = d[name]
+				r:Log(("ANSWER %s: %s"):format(name, v and ("%d error(s) in the session so far (%s), %d in the fight pass; switches held %d"):format(
+					v.total, v.kinds, v.delta, v.held or 0) or "not run"))
+			end
+			local on, off = d.fighton, d.fightoff
+			if on and off then
+				r:Log(on.total == 0 and "no errors with the switching on: nothing to compare, not reproduced in this run"
+					or off.total > 0 and "errors with the switching HELD OFF too: not our raid aura CVar switching"
+					or "errors with the switching on, none with it held off: our raid aura CVar switching is in it")
+			end
+			r:Log("the held counter proves the hold was in the way: " .. tostring(ns.privateAurasHeld))
 		end },
 	},
 })

@@ -92,6 +92,26 @@ log = CinematicDB.privateAurasTestLog
 Check("answer: gone with every other addon off -> another addon's", Has(log, "gone with every other addon off") ~= nil)
 Check("the parts are set true again in the last step", ns.db.loadVisions == true and ns.db.loadCameras == true)
 
+-- Run 4: the raid aura CVar switching held off while privateAurasHold is set, passed through otherwise.
+local set = ns.CVarSet("Raid raidbuffs off", "test", { values = { raidFramesDisplayBuffs = "0" }, playerWins = true })
+local other = ns.CVarSet("Some other set", "test", { values = { raidFramesDisplayDebuffs = "0" } })
+CinematicDB.privateAurasHold = true
+ns.privateAurasHeld = 0
+ns.ApplyCVarSet(set, true)
+Check("held: the raid aura set is not applied and is counted", not set.active and ns.privateAurasHeld == 1, tostring(set.active) .. " / " .. tostring(ns.privateAurasHeld))
+local okOther = pcall(ns.ApplyCVarSet, other, true)
+Check("held: a set that is not a raid aura one still goes through", okOther and other.active == true and ns.privateAurasHeld == 1, tostring(other.active))
+CinematicDB.privateAurasHold = nil
+local okRaid = pcall(ns.ApplyCVarSet, set, true)
+Check("not held: the raid aura set is applied", okRaid and set.active == true, tostring(set.active))
+CinematicDB.privateAurasTestData = { fighton = { total = 3, kinds = "line 408 x3", delta = 3, held = 0 }, fightoff = { total = 0, kinds = "none", delta = 0, held = 4 } }
+ns.TestKit.Finish(ns.TestKit.Running(), false)
+Advance(2)
+ns.HandleSlash("debug privateauras 11")
+Advance(8)
+Check("answer: errors on, none held off -> our switching is in it", Has(CinematicDB.privateAurasTestLog, "our raid aura CVar switching is in it") ~= nil, table.concat(CinematicDB.privateAurasTestLog or {}, " | "):sub(-700))
+Check("the hold is cleared after the last step", CinematicDB.privateAurasHold == nil)
+
 if fails > 0 then error(fails .. " check(s) failed") end
 print("ALL PASS")
 -- luacheck: pop
