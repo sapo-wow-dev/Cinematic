@@ -4722,7 +4722,21 @@ function ns.ApplyCVarSet(set, want)
 		set.letGoAt = GetTime()
 	end
 	local leftAlone = ns.db.cvarsLeftAlone or {}
-	for cvar, value in pairs(set.values) do
+	-- (WoW Forever: writing a Minions setting moves that side's pets, guardians
+	-- and totems with it. So yours are all read before the first write, and the
+	-- Minions go first in a take and a let go, the others after them, written
+	-- as asked: kit runs q0b35, q9138, 2026-12-16, EnemyTotems and
+	-- FriendlyPlayerPets taken as 1 after Minions was written, the put back's
+	-- Minions 0 undoing the guardians and totems it had just put back.)
+	if want then
+		for cvar in pairs(set.values) do
+			if not leftAlone[cvar] and ns.db.savedCVars[cvar] == nil and not ns.PadLays(cvar) then
+				local original = GetCVar(cvar)
+				if original ~= nil then ns.db.savedCVars[cvar] = original end
+			end
+		end
+	end
+	for pass = 1, 2 do for cvar, value in pairs(set.values) do if (pass == 1) == (cvar:find("Minions$") ~= nil) then
 		-- (Two sets can hold one setting, sharing one saved value of yours:
 		-- the last to let go puts yours back. One letting go before then
 		-- writes the other's value, and leaves yours saved.)
@@ -4773,7 +4787,7 @@ function ns.ApplyCVarSet(set, want)
 				ns.db.savedCVars[cvar] = nil
 			end
 		end
-	end
+	end end end
 end
 
 -- The Game Settings page (GameSettingsPage.lua): the set holding a setting
