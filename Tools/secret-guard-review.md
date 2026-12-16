@@ -221,6 +221,9 @@ code nobody has tested. Handled as its own stream, before any fix is written:
     (waits for the /cine debug damage answer, user decision), castGUID compares (plain in every probe, no fix needed). DaylightUI has no offline handler test (needs the addon loaded).
   - ANSWERED 2026-12-16 (run q9ee1 `/cine debug hitaction`, Forever, party dungeon, 6 events, 4 in a fight): LowHealth.lua:2212 `action` plain 6 of 6, the compare did not error
     (6 ok), amount secret 6 of 6 (already guarded). No fix on these facts; battleground untested. Rule forever.unit-combat.player-action-plain-in-dungeon.
+  - ANSWERED 2026-12-16 (run q6b2f, solo dungeon): plate.UnitFrame.unit plain 98 of 98, plate.namePlateUnitToken NIL 98 of 98, CVAR_UPDATE name plain 5 of 5;
+    fadeInOnHostileCast and the Rare card were ON (castGUID plain 62 of 62; plate events 7), plate row looks and Heal Vision plates OFF (not exercised).
+    Still not known: UNIT_FACTION/PET/DISPLAYPOWER/LEVEL args (never fired), bubble, friendly nameplate and chat tab tooltips, battleground.
   - Proposed fix shape (not built, waits for the user's OK): one early return per site, `if issecretvalue(unit) then return end` (or the file's own
     Known/Readable; PlateRowLook's Readable is declared after its watcher at 584 and must move up; PlateSleep needs a local), plus a
     `ns.NoteSecretSkip` line. Skip only, no substitute. Test: extend Tools/offline/eventunitsecret.lua (secretstandin.lua) with a handler
