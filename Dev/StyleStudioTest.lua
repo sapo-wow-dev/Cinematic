@@ -544,6 +544,14 @@ local function LookD(r, name, frameId, host, page, preview, holder, box, n)
 		end
 	end
 	r:Log(("%s: %d click boxes on the stage"):format(name, stageBoxes))
+	-- (One plate size on every Nameplate tab, Layout's, the user 2026-12-16: "i thought i said i wanted the layout
+	-- previewer to be the standard". Each tab's plate scale against Layout's, drawn the same way.)
+	local stage = host.preview and (host.preview.lookPreview or host.preview.plateStage)
+	local lay = ns.plateLayoutPage and ns.plateLayoutPage.holder
+	if stage and stage.gameScale and lay and lay.gameScale and stage ~= lay then
+		r:Verdict(math.abs(stage.gameScale - lay.gameScale) <= 0.05,
+			("%s: its plate the size of Layout's (scale %.2f, Layout's %.2f)"):format(name, stage.gameScale, lay.gameScale))
+	end
 	if clicked and host.preview and (host.preview.lookPreview or host.preview.plateStage) then
 		local was = host.partId
 		clicked.spot:GetScript("OnClick")(clicked.spot)

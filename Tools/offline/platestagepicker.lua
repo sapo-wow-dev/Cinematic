@@ -61,7 +61,8 @@ end
 
 if client == "forever" then
 	ns.MakeLazyPages("platestagepicker", { { canvas = ns.SettingsPageCanvas("Nameplate Quick") },
-		{ canvas = ns.SettingsPageCanvas("Nameplate Auras") }, { canvas = ns.SettingsPageCanvas("Nameplate Layout") } })
+		{ canvas = ns.SettingsPageCanvas("Nameplate Auras") }, { canvas = ns.SettingsPageCanvas("Nameplate Layout") },
+		{ canvas = ns.SettingsPageCanvas("Nameplate Style") } })
 
 	-- 2. Quick.
 	local quick = ns.plateQuickPage
@@ -106,6 +107,40 @@ if client == "forever" then
 		icon:Hide()
 		ns.PlatePreviewFit(auras.holder, 560, 274, 38)
 		Check("Auras: the icon gone and fitted, the boxes gone", not Ids(Spots(auras.editor)):find("place", 1, true))
+	end
+
+	-- 3b. One plate size: each Nameplate tab drawn by its own code into a stage the same size, the plate's
+	-- scale the same on all (Layout's, which reserves the top and bottom strips; Quick, Auras and Default's
+	-- reserved the same by PlatePreviewFit: the user 2026-12-16 "the layout previewer ... the standard").
+	do
+		-- (The stand-in's frames all read 20 high, so each tab's own Redraw can't be measured: the same room
+		-- given to the fit, as each page's Redraw gives it: Layout's less its strips itself.)
+		local scales, names = {}, {}
+		local function Take(name, holder, height, lift)
+			holder.fitToHeight = true
+			holder:Show()
+			ns.PlatePreviewFit(holder, 590, height, lift)
+			scales[#scales + 1] = holder.gameScale
+			names[#names + 1] = ("%s %.2f"):format(name, holder.gameScale or -1)
+		end
+		local lay = ns.plateLayoutPage
+		Take("quick", quick.holder, 274, 38)
+		Take("auras", auras.holder, 274, 38)
+		if lay and lay.holder then
+			Take("layout", lay.holder, 274 - ns.PLATE_STAGE_TOP, 38 + ns.PLATE_STAGE_BOTTOM)
+		end
+		local sc = ns.SettingsPageCanvas("Nameplate Style")
+		local ed = sc and sc.content and sc.content.plateEditor
+		if ed and ed.preview and ed.preview.lookPreview then Take("default", ed.preview.lookPreview, 274, 38) end
+		local same = #scales >= 4
+		for _, each in ipairs(scales) do
+			if not each or math.abs(each - scales[1]) > 0.01 then same = false end
+		end
+		Check("every Nameplate tab's plate is Layout's size (scale)", same, table.concat(names, ", "))
+		Check("a fit again keeps the room as given (reserved once)", quick.holder.fitH == 274 and quick.holder.fitLift == 38,
+			tostring(quick.holder.fitH) .. "/" .. tostring(quick.holder.fitLift))
+		Check("Layout's room is kept as it gave it (it reserves its own strips)", lay and lay.holder.fitH == 274 - ns.PLATE_STAGE_TOP,
+			tostring(lay and lay.holder.fitH))
 	end
 
 	-- 4. Layout.

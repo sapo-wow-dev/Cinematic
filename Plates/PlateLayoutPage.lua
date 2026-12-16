@@ -219,6 +219,7 @@ function ns.CreatePlateLayoutPage(kit)
 	-- (PlateRowLook.lua's ns.PlacePlateGuides) add only the width under the plate here, on or off with
 	-- the rest, the user 2026-12-02: "lets standardize the guide".)
 	holder.ownGuides = true
+	holder.ownReserve = true -- (its fit takes the top and bottom strips off itself: PlatePreviewFit)
 	if holder.sceneButton then holder.sceneButton:Hide() end
 	-- (Look C: the wide stage over the settings; its Unit list kept, Layout for's.)
 	local lookC = ns.LookCStage and ns.LookCStage(preview, holder, true)
@@ -281,7 +282,8 @@ function ns.CreatePlateLayoutPage(kit)
 	-- (BOTTOM_STRIP: room over the Preview list for the Guides button, the user 2026-11-25 "put
 	-- guides button above dropdown left justified"; 14 before, for the lower ticks.)
 	-- (TOP 50: the status and the names; the ticks under them gone to the lines, 2026-11-26.)
-	local TOP, BOTTOM_STRIP, TICK = 40, 28, 10
+	-- (TOP and BOTTOM_STRIP: every Nameplate tab's, PlateRowLook.lua: the plate the same size on all.)
+	local TOP, BOTTOM_STRIP, TICK = ns.PLATE_STAGE_TOP, ns.PLATE_STAGE_BOTTOM, 10
 	local NAME_Y, TICK_Y = 46, 48 -- (down from the stage's top: names' bottom, ticks' top)
 	-- (The guides behind the plate and its cast bar, the user 2026-11-25: "vertical and horizontal
 	-- lines behind the plate and cast bar that show its anchor point". On a layer of their own

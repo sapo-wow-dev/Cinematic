@@ -1589,8 +1589,21 @@ local function FitPlate(holder, width, height, lift)
 end
 -- (holder.onFit: the plate's parts are where they are now, the stage's click boxes (Studio.lua's Hotspots,
 -- the Nameplate tabs) to be laid over them again. Once per fit, never per frame.)
+-- (The plate the same size on every Nameplate tab's stage, the user 2026-12-16: "i thought i said i wanted
+-- the layout previewer to be the standard". Layout's plate sat in the stage less its top strip (the status
+-- and the guide names) and its bottom strip (the Guides button), 40 and 28; the others used the whole
+-- stage, their plate 25% bigger (scale 2.06 against 1.64 on the stand-in). A look D stage (LookCStage)
+-- reserves the same two strips; Layout, which reserves them itself, says so (holder.ownReserve). The room
+-- kept for a fit again (holder.fitH, fitLift: PlateCopy.lua's, the tests') is the room as given, so it
+-- reserves once.)
+ns.PLATE_STAGE_TOP, ns.PLATE_STAGE_BOTTOM = 40, 28
 function ns.PlatePreviewFit(holder, width, height, lift)
-	FitPlate(holder, width, height, lift)
+	if holder.lookD and holder.oneList and not holder.ownReserve then
+		FitPlate(holder, width, height - ns.PLATE_STAGE_TOP, lift + ns.PLATE_STAGE_BOTTOM)
+		holder.fitH, holder.fitLift = height, lift
+	else
+		FitPlate(holder, width, height, lift)
+	end
 	if holder.onFit then holder.onFit(holder) end
 end
 
