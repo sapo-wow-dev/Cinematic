@@ -65,3 +65,17 @@ run queued again on the real one: qc0e2, DONE 3 pass, 0 fail, no errors
 - Covers: yes. barhide now turns the row on (kept and put back), hides it,
   logs the bar's and its glance bar's alpha, lists every frame drawn over its
   spot (secret rects left out), screenshots, and checks it comes back.
+
+## TRP3 lines ticks (Full title, Guild; 2026-12-16): runs q8cf0, q456d, q8f50
+
+- q8cf0: ours PASS (both ticked: our line says title then guild in TRP3's colors); TRP3's two lines read hidden, but with the ticks off they also read hidden: TRP3 drew nothing (its subtext mode was Nothing here).
+- q456d: same; one FAIL was a wrong verdict (it assumed TRP3 draws).
+- q8f50: subtext set to Full title and guild, name-only on for the run (put back): TRP3's two lines still never drew (shown false, no text). Cause not known.
+
+## Reevaluation before run 4
+- Broke: the plan assumed that giving TRP3 display info with a Full title and guild and calling its plate update would make it draw its two lines. It didn't, so "do they double up" and "does our hide matter" were never observed.
+- Unknown:
+  - Which gate of TRP3's UpdateNamePlateSubText says no (plate shown, unit frame found/initialized, ShouldShowName, display info kept for the unit, name-only, subtext mode)?
+  - When it passes, do TRP3's own lines show beside our name today (with our ticks off)?
+  - With both ticked, are they hidden after TRP3's own update?
+- Covers: the lines step now logs every gate as TRP3 reads it, then calls its subtext update by hand and reads its Full title. That answers 1 and, if it draws, 2; then the existing both-ticked half answers 3. If a gate can't be passed on a stand-in (for example ShouldShowName false because our name hides the game's), the log names it and the offline check (trp3support 32-33) stays the proof of the hide.

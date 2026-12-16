@@ -364,6 +364,10 @@ local DEFAULTS = {
 	nameKeepRecentAllies = false, -- (Recent allies, WoW Forever: on plates only, Always ticked below)
 	nameKeepTRP3Players = false, -- (TRP3 players, with Total RP 3: on plates only, off by default)
 	nameKeepFriendlyMinions = false,
+	-- (Total RP 3 players' plate line under the name: its Full title and its guild line, with its colors. Off by
+	-- default: the line is the game's guild line then. Names > Friendly, only with Total RP 3. 2026-12-16.)
+	nameTRP3FullTitle = false,
+	nameTRP3Guild = false,
 	nameKeepEnemies = false,
 	nameKeepEnemyMinions = false,
 	nameKeepGuild = false,

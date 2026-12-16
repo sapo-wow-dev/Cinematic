@@ -95,6 +95,26 @@ rawset(_G, "TRP3_API", {
 	profile = { isDefaultProfile = function(id) return id:sub(-1) == "*" end },
 	RegisterCallback = function(_, event, fn) callbacks[event] = fn end,
 })
+-- (Its plates' subtext update and the two lines it draws: the stand-in's
+-- update shows them both, as TRP3 does with its Full title and guild on.)
+rawset(_G, "hooksecurefunc", function(target, name, post)
+	local original = target[name]
+	target[name] = function(...)
+		local a, b, c = original(...)
+		post(...)
+		return a, b, c
+	end
+end)
+local trpPlate = { namePlateUnitToken = "nameplate1", UnitFrame = {} }
+trpPlate.UnitFrame.TRP3_Title = CreateFrame("Frame", nil, UIParent)
+trpPlate.UnitFrame.TRP3_Guild = CreateFrame("Frame", nil, UIParent)
+rawset(_G, "TRP3_BlizzardNamePlates", {
+	UpdateNamePlateSubText = function(_, plate)
+		plate.UnitFrame.TRP3_Title:Show()
+		plate.UnitFrame.TRP3_Guild:Show()
+	end,
+	UpdateAllNamePlates = function(self) self:UpdateNamePlateSubText(trpPlate) end,
+})
 LOADED.totalRP3 = true
 wow.Fire("ADDON_LOADED", "totalRP3")
 
@@ -192,6 +212,75 @@ for key, name in pairs(bars) do
 end
 Check("21 its toolbar's row hidden: aimed at 0", hidden.trp3Toolbar == 0, tostring(hidden.trp3Toolbar))
 Check("22 its target bar's row hidden: aimed at 0", hidden.trp3TargetBar == 0, tostring(hidden.trp3TargetBar))
+
+-- 23-33: the line under a roleplayer's name (nameTRP3FullTitle,
+-- nameTRP3Guild): TRP3's Full title and guild, in its colors.
+local profiles = {
+	["Aerin-Realm"] = { title = "  Blessed by   Elune ", guildName = "The Celestial Order" },
+	["Cole-Realm"] = { title = "", guildName = nil },
+}
+local realGuild, builds = nil, 0
+local Player = {}
+Player.__index = Player
+function Player:GetFullTitle() return self.p and self.p.title end
+function Player:GetCustomGuildMembership() return { name = self.p and self.p.guildName } end
+rawset(_G, "AddOn_TotalRP3", { Player = { CreateFromCharacterID = function(id)
+	builds = builds + 1
+	return setmetatable({ p = profiles[id] }, Player)
+end } })
+rawset(_G, "TRP3_NamePlatesSettings", { CustomizeGuild = true, TooltipFullTitleColor = "ffffffff",
+	TooltipGuildNameColor = "ffffd200" })
+rawset(_G, "TRP3_NamePlatesUtil", {
+	GenerateCroppedTitleText = function(text) return (text:gsub("%s+", " ")) end,
+	GenerateCroppedGuildName = function(text) return text end,
+})
+rawget(_G, "TRP3_API").CreateColorFromHexString = function(hex)
+	return { WrapTextInColorCode = function(_, text) return "|c" .. hex .. text .. "|r" end }
+end
+rawset(_G, "GetGuildInfo", function() return realGuild end)
+ns.TRP3PlayersChanged()
+Check("23 ticks off: no line of ours", ns.TRP3LineText("nameplate1") == nil)
+db.nameTRP3FullTitle = true
+Check("24 Full title ticked: its title in its color, spaces tidied",
+	ns.TRP3LineText("nameplate1") == "|cffffffffBlessed by Elune|r", tostring(ns.TRP3LineText("nameplate1")))
+db.nameTRP3Guild = true
+Check("25 both ticked: title, then guild, in their colors",
+	ns.TRP3LineText("nameplate1") == "|cffffffffBlessed by Elune|r\n|cffffd200The Celestial Order|r",
+	tostring(ns.TRP3LineText("nameplate1")))
+db.nameTRP3FullTitle = false
+Check("26 only the guild ticked: the guild alone",
+	ns.TRP3LineText("nameplate1") == "|cffffd200The Celestial Order|r", tostring(ns.TRP3LineText("nameplate1")))
+db.nameTRP3FullTitle = true
+Check("27 not a roleplayer: none, so the game's guild line stays",
+	ns.TRP3LineText("nameplate2") == nil and ns.TRP3LineText("nameplate9") == nil)
+local built = builds
+for _ = 1, 100 do ns.TRP3LineText("nameplate1") end
+Check("28 kept per player: built once", builds == built, builds - built .. " more builds")
+rawget(_G, "TRP3_NamePlatesSettings").TooltipFullTitleColor = "ff00ff00"
+Check("29 its colors changed: the line follows",
+	(ns.TRP3LineText("nameplate1") or ""):find("|cff00ff00Blessed", 1, true) ~= nil)
+-- A roleplayer with no title and no profile guild: the game's guild, late.
+ns.TRP3PlayersChanged()
+Check("30 nothing to say yet: none", ns.TRP3LineText("nameplate3") == nil)
+realGuild = "Real Guild"
+wow.Advance = wow.Advance
+Check("31 the game's guild is used when the profile has none (asked again after 2 s)",
+	(function()
+		local now = GetTime()
+		rawset(_G, "GetTime", function() return now + 3 end)
+		local text = ns.TRP3LineText("nameplate3")
+		rawset(_G, "GetTime", function() return now end)
+		return text and text:find("Real Guild", 1, true) ~= nil
+	end)())
+-- 32-33: its own two lines held hidden while ours shows (after its update).
+trpPlate.UnitFrame.TRP3_Title:Show() trpPlate.UnitFrame.TRP3_Guild:Show()
+rawget(_G, "TRP3_BlizzardNamePlates"):UpdateNamePlateSubText(trpPlate)
+Check("32 ticked: its own two lines hidden after its update",
+	not trpPlate.UnitFrame.TRP3_Title:IsShown() and not trpPlate.UnitFrame.TRP3_Guild:IsShown())
+db.nameTRP3FullTitle, db.nameTRP3Guild = false, false
+ns.TRP3LineTicksChanged()
+Check("33 ticks off: its lines come back, as with no help from us",
+	trpPlate.UnitFrame.TRP3_Title:IsShown() and trpPlate.UnitFrame.TRP3_Guild:IsShown())
 
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 os.exit(fails == 0 and 0 or 1)

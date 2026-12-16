@@ -19,6 +19,8 @@
 --              stand-in's plate by its own calls, then your mouse over people:
 --              the held name's alpha each frame after the game's repaint,
 --              without Support/TotalRP3.lua's fix and with it
+--   6 lines    the Names grid's TRP3 lines ticks (Full title, Guild) on a stand-in
+--              roleplayer: our line says both, TRP3's own two lines hidden
 -- Into CinematicDB.trp3SupportTestLog.
 local _, ns = ...
 
@@ -441,6 +443,130 @@ local function Blink(r)
 	r.cineAllowed = nil
 end
 
+-- 6 lines: the Names grid's TRP3 lines ticks (2026-12-16, a player). A friendly
+-- player near you made a roleplayer with a Full title and a guild line of the
+-- test's (ns.trp3PlayerStandIn, ns.trp3LineStandIn): TRP3's own two lines on
+-- their plate as it draws them with the ticks off (does it show beside our
+-- name in CineMode today?), then with both ticked: ours says both, its own
+-- two hidden.
+local function Lines(r)
+	local trp = rawget(_G, "TRP3_BlizzardNamePlates")
+	if not (ns.TRP3_NAMES_ON and trp) then return r:Skip("no Total RP 3 nameplates here") end
+	if InCombatLockdown() then return r:Skip("in a fight: plate settings can't change") end
+	r.cineAllowed = true
+	r:Keep("cineWas", ns.IsCineModeOn and ns.IsCineModeOn() or false)
+	if ns.IsCineModeOn and not ns.IsCineModeOn() then pcall(Cinematic_ToggleCineMode) end
+	r:Set("nameAlwaysTRP3Players", true)
+	r:Set("nameTRP3FullTitle", false)
+	r:Set("nameTRP3Guild", false)
+	ns.plates.friendWants.at = -math.huge
+	r:Sleep(3)
+	if #FriendlyPlayerPlates() == 0 then
+		r:WaitFor("Waiting for a friendly player near. Hands off", { handsOff = true, seconds = 30,
+			check = function() return #FriendlyPlayerPlates() > 0 or nil end })
+	end
+	local rp = FriendlyPlayerPlates()[1]
+	if not rp then r.cineAllowed = nil return r:Skip("no friendly player plate near") end
+	ns.trp3PlayerStandIn = rp.guid
+	ns.trp3LineStandIn = { title = "Blessed by Elune", guild = "The Celestial Order" }
+	ns.TRP3PlayersChanged()
+	local function Read(what)
+		if not Fresh(rp) then return nil end
+		local frame = rp.plate.UnitFrame
+		local title, guild = frame and frame.TRP3_Title, frame and frame.TRP3_Guild
+		local line = ns.PlateLine2Text and ns.PlateLine2Text(rp.plate)
+		local ours = line and Ask(line.GetText, line) or "none"
+		local mode = rawget(_G, "TRP3_NamePlatesSettings")
+		r:Log(("%s: our name %.2f; our line %s; TRP3's Full title %s (%s), its guild %s (%s); its subtext mode %s"):format(what,
+			(NameRead(rp)), ours, title and Ask(title.IsShown, title) or "none", title and Ask(title.GetText, title) or "-",
+			guild and Ask(guild.IsShown, guild) or "none", guild and Ask(guild.GetText, guild) or "-",
+			mode and tostring(mode.CustomizeSubText) or "?"))
+		return ours, title and Ask(title.IsShown, title) == "true", guild and Ask(guild.IsShown, guild) == "true"
+	end
+	-- (TRP3's own lines for this player, as its plates draw them with Full
+	-- title and guild on: display info with both, its update of the plate.
+	-- Does its text show beside our name with our ticks off?)
+	local info = { isPlayerUnit = true, isRoleplayUnit = true, name = rp.name, fullTitle = "Blessed by Elune",
+		guildName = "The Celestial Order" }
+	local modes = rawget(_G, "TRP3_NamePlateSubTextDisplayMode")
+	local util = rawget(_G, "TRP3_NamePlatesUtil")
+	local nameOnly = util and Ask(util.IsNameOnlyModeEnabled) or "?"
+	local modeName = "?"
+	for key, value in pairs(type(modes) == "table" and modes or {}) do
+		local settings = rawget(_G, "TRP3_NamePlatesSettings")
+		if settings and settings.CustomizeSubText == value then modeName = key end
+	end
+	r:Log(("TRP3 here: subtext mode %s, name-only mode %s, its Full title on %s, guild on %s"):format(modeName, nameOnly,
+		util and Ask(util.IsFullTitleEnabled) or "?", util and Ask(util.IsGuildNameEnabled) or "?"))
+	-- (Run q456d: this player's TRP3 had its subtext on Nothing and its
+	-- name-only mode off, so it drew nothing. Both turned on for the run,
+	-- put back by putBack and at the end.)
+	local settings = rawget(_G, "TRP3_NamePlatesSettings")
+	local wasSub, wasOnly
+	if settings and modes and modes.FullTitleAndGuildName ~= nil and util then
+		wasSub, wasOnly = settings.CustomizeSubText, util.IsNameOnlyModeEnabled() and true or false
+		r:Keep("trp3SubText", wasSub)
+		r:Keep("trp3NameOnly", wasOnly)
+		settings.CustomizeSubText = modes.FullTitleAndGuildName
+		pcall(util.SetNameOnlyModeEnabled, true)
+		r:Log("TRP3's subtext set to Full title and guild, name-only mode on, for the run")
+		r:Sleep(1)
+	end
+	pcall(trp.SetUnitDisplayInfo, trp, rp.unit, info)
+	pcall(trp.UpdateNamePlate, trp, rp.plate)
+	r:Sleep(1.5)
+	-- (Run q8f50: TRP3's two lines never drew. Each gate its UpdateNamePlateSubText
+	-- (NamePlatesBlizzard.lua:451) passes, read as it reads them: which says no?)
+	do
+		local frame = Fresh(rp) and rp.plate.UnitFrame
+		local got = frame and Ask(trp.GetNamePlateUnitFrame, trp, rp.plate)
+		local shown = frame and Ask(frame.ShouldShowName, frame)
+		local mine = Ask(trp.GetUnitDisplayInfo, trp, rp.unit)
+		local their = frame and Ask(trp.GetUnitFrameUnit, trp, frame)
+		r:Log(("TRP3's gates: plate shown %s; its unit frame found %s (initialized %s); ShouldShowName %s; display info kept for %s: %s; "
+			.. "its unit for the frame %s; Subtext disabled %s; name-only %s; Full title %s guild %s; wanted Full title %s guild %s"):format(
+			Ask(rp.plate.IsShown, rp.plate), got and "yes" or "no", frame and Ask(trp.HasInitializedUnitFrame, trp, frame) or "?",
+			tostring(shown), tostring(rp.unit), tostring(mine ~= "nil" and mine ~= "false"), tostring(their),
+			util and Ask(util.IsSubtextDisabled) or "?", util and Ask(util.IsNameOnlyModeEnabled) or "?",
+			util and Ask(util.IsFullTitleEnabled) or "?", util and Ask(util.IsGuildNameEnabled) or "?", tostring(info.fullTitle),
+			tostring(info.guildName)))
+		if frame then
+			pcall(trp.UpdateNamePlateSubText, trp, rp.plate)
+			local t = frame.TRP3_Title
+			r:Log(("after calling its UpdateNamePlateSubText by hand: Full title shown %s text %s"):format(
+				t and Ask(t.IsShown, t) or "none", t and Ask(t.GetText, t) or "-"))
+		end
+	end
+	local _, ownTitle, ownGuild = Read("ticks off, TRP3's own lines asked for")
+	r:Log(("ticks off: TRP3's own lines on this plate: title %s, guild %s (true = they draw beside our name today)"):format(
+		tostring(ownTitle), tostring(ownGuild)))
+	r:Set("nameTRP3FullTitle", true)
+	r:Set("nameTRP3Guild", true)
+	ns.TRP3LineTicksChanged()
+	pcall(trp.UpdateNamePlate, trp, rp.plate)
+	r:Sleep(3)
+	local ours, titleUp, guildUp = Read("both ticked")
+	if ours then
+		r:Verdict(ours:find("Blessed by Elune", 1, true) ~= nil and ours:find("The Celestial Order", 1, true) ~= nil,
+			"both ticked: our line says the Full title and the guild: " .. tostring(ours))
+		r:Verdict(not titleUp and not guildUp, ("both ticked: TRP3's own two lines hidden (title %s, guild %s)"):format(
+			tostring(titleUp), tostring(guildUp)))
+	end
+	ns.trp3LineStandIn, ns.trp3PlayerStandIn = nil, nil
+	ns.TRP3PlayersChanged()
+	do
+		local settingsNow, utilNow = rawget(_G, "TRP3_NamePlatesSettings"), rawget(_G, "TRP3_NamePlatesUtil")
+		if settingsNow and wasSub ~= nil then settingsNow.CustomizeSubText = wasSub end
+		if utilNow and wasOnly ~= nil then pcall(utilNow.SetNameOnlyModeEnabled, wasOnly) end
+	end
+	if Fresh(rp) then
+		pcall(trp.SetUnitDisplayInfo, trp, rp.unit, nil)
+		pcall(trp.UpdateNamePlate, trp, rp.plate)
+	end
+	if ns.IsCineModeOn and ns.IsCineModeOn() then pcall(Cinematic_ToggleCineMode) end
+	r.cineAllowed = nil
+end
+
 ns.TestKit.Define({
 	name = "trp3support",
 	key = "trp3SupportTest",
@@ -448,12 +574,21 @@ ns.TestKit.Define({
 	about = "its ready recipe, its register's answers, and the Names grid's TRP3 players row on a stand-in roleplayer",
 	needs = "out of a fight, near friendly players (a city works)",
 	gamepad = false,
-	settings = { "duelPlates", "nameAlwaysTRP3Players", "nameAlwaysFriends", "nameKeepFriends", "nameInCitiesFriends",
+	settings = { "duelPlates", "nameAlwaysTRP3Players", "nameTRP3FullTitle", "nameTRP3Guild", "nameAlwaysFriends", "nameKeepFriends", "nameInCitiesFriends",
 		"nameGroupFriends", "nameTargetFriendlyFriends", "nameTargetEnemyFriends" },
 	cvars = { "nameplateShowFriendlyPlayers", "nameplateShowFriends" },
-	files = { "Support/TotalRP3.lua", "Effects.lua", "Plates/PlateParts.lua" },
+	files = { "Support/TotalRP3.lua", "Effects.lua", "Plates/PlateParts.lua", "Plates/PlateGuild.lua" },
 	putBack = function(extra)
 		local said = {}
+		local settingsNow, utilNow = rawget(_G, "TRP3_NamePlatesSettings"), rawget(_G, "TRP3_NamePlatesUtil")
+		if settingsNow and extra.trp3SubText ~= nil then
+			settingsNow.CustomizeSubText = extra.trp3SubText
+			said[#said + 1] = "TRP3's subtext as it was"
+		end
+		if utilNow and extra.trp3NameOnly ~= nil then
+			pcall(utilNow.SetNameOnlyModeEnabled, extra.trp3NameOnly)
+			said[#said + 1] = "TRP3's name-only mode as it was"
+		end
 		if BlinkOff() then said[#said + 1] = "TRP3's color off the stand-in's plate" end
 		if StubOff() then said[#said + 1] = "the stand-in roleplayer gone" end
 		if extra.trp3BarForce ~= nil and ns.db.frameForce then
@@ -493,6 +628,8 @@ ns.TestKit.Define({
 		{ key = "barhide", title = "its target bar's row hidden: nothing of it left on screen", handsOff = true,
 			seconds = 20, run = BarHide },
 		{ key = "blink", title = "TRP3's name over ours as the mouse moves, without and with the fix", run = Blink },
+		{ key = "lines", title = "the TRP3 lines ticks: our line says the Full title and guild, its own two hidden",
+			handsOff = true, seconds = 40, run = Lines },
 		{ key = "back", title = "your addon list back", run = function(r)
 			if not CinematicDB.trp3SupportSolo then return r:Log("solo wasn't set by this test") end
 			CinematicDB.trp3SupportSolo = nil

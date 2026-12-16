@@ -258,6 +258,11 @@ end
 -- whether it's a guild (with the Guild names row, then).
 local function LineText(plate, unit)
 	if IsPlayer(unit) then
+		-- (A roleplayer's Full title and guild line from Total RP 3, as the
+		-- Names grid's two ticks ask, in its colors: not the Guild names
+		-- row's line, so false. Support/TotalRP3.lua; nil with no ticks.)
+		local own = ns.TRP3LineText and ns.TRP3LineText(unit)
+		if own then return own, false end
 		return GuildText(unit), true
 	end
 	local title = PlateTitle(plate, unit)

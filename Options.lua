@@ -14307,13 +14307,37 @@ function PageMakers.CreatePlatesPanel()
 			return count
 		end
 		AddRows(playersTop, "players")
+		-- (Total RP 3's line under a roleplayer's name: its Full title and its guild
+		-- line, in its plate colors. Only with Total RP 3, as the TRP3 players row.
+		-- 2026-12-16, a player.)
+		if ns.TRP3_NAMES_ON then
+			local trpLabel = Label(content, "GameFontHighlight", L["TRP3 lines"])
+			trpLabel:SetPoint("TOPLEFT", lastLabel, "BOTTOMLEFT", 0, -22)
+			local function Changed(key)
+				return function(value)
+					ns.GetDB()[key] = value
+					if ns.TRP3LineTicksChanged then ns.TRP3LineTicksChanged() end
+					if ns.RefreshAllPlates then ns.RefreshAllPlates() end
+				end
+			end
+			local trpTitle = Check(content, "nameTRP3FullTitle", L["Full title"],
+				L["Under a roleplayer's name, the Full title from their Total RP 3 profile, in the color set in its nameplate settings."],
+				Changed("nameTRP3FullTitle"))
+			trpTitle:SetPoint("TOPLEFT", trpLabel, "TOPLEFT", GRID_LABEL + 26, 6)
+			local trpGuild = Check(content, "nameTRP3Guild", L["Guild"],
+				L["Under a roleplayer's name, their guild from their Total RP 3 profile, else the game's, in the color set in its nameplate settings."],
+				Changed("nameTRP3Guild"))
+			trpGuild:SetPoint("TOPLEFT", trpTitle, "BOTTOMLEFT", 0, 0)
+			lastLabel = trpGuild
+		end
 		EndSection(playersSection, lastLabel)
 
 		-- (Enemy NPCs since 2026-11-16: hostile, neutral and critters; the Enemy tab
 		-- since 2026-12-15, with the enemy players; ids kept.)
 		local npcSection = Section(L["Enemy names"], "Names", L["Enemy"])
 		BeginSection(npcSection)
-		npcTop = TableTop(npcSection.frame, NAME_LAYOUT)
+		npcTop = TableTop(RespectBox(npcSection, "followEnemyNames", nil, { main = { "Enemies", L["Enemy players"] },
+			offs = { { "EnemyMinions", L["Minions"] }, { "Critters", L["Critters and pets"] } }, npc = "enemy" }), NAME_LAYOUT)
 		AddRows(npcTop, "npcs")
 		EndSection(npcSection, lastLabel)
 
