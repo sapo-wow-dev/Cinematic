@@ -500,13 +500,18 @@ local function LockStep(r)
 	ns.UpdateQuestGlow()
 	-- (A wait that ends with no glow says why every 5 s: the run q33db, 2026-12-16, was skipped by hand after
 	-- 43 s with nothing logged about why no glow came.)
-	local lastWhy, startedAt = -math.huge, GetTime()
+	local lastWhy, startedAt, dumped = -math.huge, GetTime(), 0
 	local got = r:WaitFor("Stand within a few yards of an object your quest needs (a glowing one), facing it", {
 		handsOff = true, seconds = 20, check = function()
 			ns.UpdateQuestGlow()
 			if GetTime() - lastWhy >= 5 then
 				lastWhy = GetTime()
 				r:Log("waiting: " .. ns.QuestGlowWhy())
+				-- (The facts while something IS soft targeted: q7e60's came 12 s on, with the soft target gone, name nil.)
+				if dumped < 2 and UnitName("softinteract") ~= nil then
+					dumped = dumped + 1
+					for _, line in ipairs(ns.QuestGlowFacts()) do r:Log("fact: " .. line) end
+				end
 			end
 			if ns.QuestGlowShown() then return "glowing" end
 			return GetTime() - startedAt >= 12 and "no glow"
