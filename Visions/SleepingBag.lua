@@ -53,6 +53,14 @@ local UNROLL = 429961
 local LEARN_TIME = 5
 local RESTING_EN = "Resting"
 
+-- Shapeshift buffs are never the bag's Resting aura (a player, 2026-12-16:
+-- Ghost Wolf, shifted into within LEARN_TIME of Unroll Bag, was learned as it,
+-- and the card stuck on "Well-Rested 0/3" in wolf form). Skipped as it learns,
+-- and one already saved is forgotten.
+local FORM_BUFFS = { [768] = true, [5487] = true, [9634] = true, [783] = true, [1066] = true,
+	[2645] = true, [24858] = true, [33943] = true, [40120] = true, [114282] = true, [210053] = true,
+	[15473] = true }
+
 -- Your buffs now, each { id, name, count, duration, ends } (what the game
 -- will say: nil where it won't).
 local function Buffs()
@@ -79,6 +87,10 @@ end
 -- English), learned then too. Nil till then.
 local function RestingID()
 	local saved = ns.db and Number(ns.db.sleepBagRestingID)
+	if saved and FORM_BUFFS[saved] then
+		ns.db.sleepBagRestingID, saved = nil, nil
+		ns.Log("sleepbag", "saved Resting aura was a shapeshift buff: forgotten")
+	end
 	if saved then return saved end
 	if not GetLocale():match("^en") then return nil end
 	for _, buff in ipairs((Buffs())) do
@@ -105,7 +117,7 @@ local function Learn()
 		-- cast's event came, its time started since.)
 		local fresh = buff.duration and buff.duration > 0 and buff.ends
 			and buff.duration - (buff.ends - now) <= now - learn.at + 1.5
-		if buff.id and (not learn.had[buff.id] or fresh) and buff.id ~= WELL_RESTED then
+		if buff.id and not FORM_BUFFS[buff.id] and (not learn.had[buff.id] or fresh) and buff.id ~= WELL_RESTED then
 			if ns.db then ns.db.sleepBagRestingID = buff.id end
 			ns.Log("sleepbag", ("Resting aura learned after Unroll Bag: %d %s, %s s"):format(buff.id,
 				tostring(buff.name), tostring(buff.duration)))
