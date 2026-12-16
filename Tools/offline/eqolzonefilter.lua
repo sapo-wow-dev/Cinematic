@@ -10,7 +10,8 @@
 --      and (stand-in) its super tracking with it, the option off puts the watch back; the run ends
 --      with the same watches, super tracking (another quest) and option as before
 --   B2 the same quest NOT watched and nothing super tracked: ends unwatched and nothing super tracked
---   C  the filter already on: the scan step fails (its "before" is filtered), nothing is moved
+--   C  the filter already on (q2e42): turned off for the run, the run goes on, the option is back on
+--      at the end
 --   python -I Tools/offline/run.py Tools/offline/eqolzonefilter.lua < /dev/null
 -- luacheck: push ignore 111 112 113 121 122 212 431
 local fails = 0
@@ -207,12 +208,15 @@ do
 end
 -- C: the filter is already on.
 do
-	local _, log, _, _, db = Case("C filter already on", function(_, watched)
+	local _, log, _, watched, db = Case("C filter already on", function(_, watched)
 		watched[101] = true
 		return { filterOn = true }
 	end)
-	Check("C: the scan step stops with the filter-on line", Has(log, "the filter is already on") ~= nil)
+	Check("C: turned off for the run", Has(log, "the filter was on: turned off for the run") ~= nil)
+	Check("C: the run went on", Has(log, "the run uses Far Letter %(202%)") ~= nil)
 	Check("C: option put back to on", db.questTrackerZoneFilter == true)
+	Check("C: the candidate's watch put back (off)", watched[202] == nil and watched[101] == true)
+	Check("C: no Lua error", Has(log, "[Ee]rror:") == nil, Has(log, "[Ee]rror:"))
 end
 print(fails == 0 and "all passed" or (fails .. " failed"))
 if fails > 0 then os.exit(1) end

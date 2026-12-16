@@ -264,13 +264,19 @@ ns.TestKit.Define({
 		end
 		for key, was in pairs(extra) do
 			local id = tonumber(key:match("^watch:(%d+)$") or "")
-			if id and was == "yes" and C_QuestLog.GetQuestWatchType(id) == nil
+			-- (Filter on at the start: its own Refresh above took the off-zone watches again and holds
+			-- them pending; adding them here would undo it.)
+			if id and was == "yes" and extra.eqolFilter ~= "on" and C_QuestLog.GetQuestWatchType(id) == nil
 				and (C_QuestLog.GetLogIndexForQuestID(id) or 0) > 0 then
 				C_QuestLog.AddQuestWatch(id)
 				said[#said + 1] = "watch " .. id .. " on"
-			elseif id and was == "no" and C_QuestLog.GetQuestWatchType(id) ~= nil then
-				C_QuestLog.RemoveQuestWatch(id)
-				said[#said + 1] = "watch " .. id .. " off"
+			elseif id and was == "no" then
+				local pending = qf and qf.Pending and qf.Pending()
+				if pending then pending[id] = nil end
+				if C_QuestLog.GetQuestWatchType(id) ~= nil then
+					C_QuestLog.RemoveQuestWatch(id)
+					said[#said + 1] = "watch " .. id .. " off"
+				end
 			end
 		end
 		-- (After the watches: taking a super tracked quest off the tracker clears its super tracking.)
@@ -298,9 +304,25 @@ ns.TestKit.Define({
 				tostring(addon.db.questTrackerZoneFilter), tostring(qf.active),
 				type(addon.db.questTrackerZonePins) == "table" and "a table" or "none", tostring(qf.Pending() ~= nil)))
 			if addon.db.questTrackerZoneFilter == true then
-				return r:Fail("the filter is already on: its 'before' would already be filtered; run it with the option off")
+				-- (q2e42: it was already on, with watches pending: its 'before' would be filtered. Turned off
+				-- here, the watches it holds come back; the player's "on" is kept first and put back.)
+				if InCombatLockdown() then return r:Skip("in a fight") end
+				r:Keep("eqolFilter", "on")
+				for _, id in ipairs((Watches())) do r:Keep("watch:" .. id, "yes") end
+				addon.db.questTrackerZoneFilter = false
+				qf.Init()
+				pcall(qf.Refresh)
+				local last = ""
+				r:WaitStable(function()
+					local _, sig = Watches()
+					local same = sig == last
+					last = sig
+					return same
+				end, 3, 20)
+				r:Log(("the filter was on: turned off for the run; watched now [%s], pending %s"):format(
+					select(2, Watches()), tostring(qf.Pending() ~= nil)))
 			end
-			-- (Read only: nothing is changed until a candidate is found.)
+			-- (Read only from here until a candidate is found.)
 			local pick, count = Scan(r, qf)
 			if not pick then
 				return r:Skip("no quest is off-zone for the filter and near you (the full list is above): accept a quest at a zone edge or a map boundary, stand within the minimap's view of its spot, and run again")
