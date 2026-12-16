@@ -174,6 +174,26 @@ Steps.DefineNeed("enemyTarget", {
 	end,
 	line = function(info) return info.enemy and "an enemy targeted" or (info.has and "a target that isn't an enemy" or "no target") end,
 })
+-- instance: inside a dungeon (party, raid or scenario), a battleground (pvp or
+-- arena), or either (opts.kind = "dungeon" | "bg"; nil: either). The line says
+-- what you are in now, so the log shows a place that was the wrong kind.
+Steps.DefineNeed("instance", {
+	ask = "Go into a dungeon or a battleground. It goes on by itself once you are in.",
+	read = function(opts, info)
+		local inside, kind = IsInInstance()
+		info.inside, info.kind, info.want = inside and true or false, kind, opts.kind
+		if not info.inside then return false end
+		local dungeon = kind == "party" or kind == "raid" or kind == "scenario"
+		local bg = kind == "pvp" or kind == "arena"
+		if opts.kind == "dungeon" then return dungeon end
+		if opts.kind == "bg" then return bg end
+		return dungeon or bg
+	end,
+	line = function(info)
+		return ("%s; need %s"):format(info.inside and ("inside a " .. tostring(info.kind)) or "not in an instance",
+			info.want == "dungeon" and "a dungeon" or info.want == "bg" and "a battleground" or "a dungeon or a battleground")
+	end,
+})
 
 -- Plate parts -------------------------------------------------------------------
 -- Watches every plate for some seconds. spec: parts = function(plate, fn(kind,

@@ -173,6 +173,31 @@ do
 	target = false
 end
 
+-- instance: a dungeon, a battleground, either
+do
+	local inside, kind = false, nil
+	IsInInstance = function() return inside, kind end
+	local yes, line = Steps.Read("instance", { kind = "dungeon" })
+	Check("instance: not in one is no, and says so", yes == false and line:find("not in an instance"), line)
+	inside, kind = true, "pvp"
+	yes = Steps.Read("instance", { kind = "dungeon" })
+	Check("instance dungeon: a battleground is no", yes == false)
+	yes = Steps.Read("instance", { kind = "bg" })
+	Check("instance bg: a battleground is yes", yes == true)
+	yes = Steps.Read("instance")
+	Check("instance any: a battleground is yes", yes == true)
+	kind = "party"
+	yes, line = Steps.Read("instance", { kind = "dungeon" })
+	Check("instance dungeon: a party instance is yes, the line names it", yes == true and line:find("inside a party"), line)
+	yes = Steps.Read("instance", { kind = "bg" })
+	Check("instance bg: a party instance is no", yes == false)
+	local r = NewRun()
+	inside = false
+	local _, res = Drive(r, function(run) return Steps.Need(run, "instance", { kind = "dungeon" }) end,
+		{ { 2, function() inside, kind = true, "raid" end } })
+	Check("instance Need: met when you walk into a dungeon", res and res[1] == true)
+end
+
 -- crowd: the plate with no namePlateUnitToken (Forever's) ------------------------
 local function Plate(unitOnFrame, token, nameUp)
 	local plate = { UnitFrame = { unit = unitOnFrame }, namePlateUnitToken = token, up = nameUp }
