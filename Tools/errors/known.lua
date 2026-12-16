@@ -62,6 +62,11 @@ return {
       pattern = "a test opening a game window for a player's action by calling the game's toggle itself",
     },
     dont = "Never open the character window (or another game window that shows unit values) from our code; to stand in for a window, open our own settings (ns.OpenOptions).",
+    -- (Allowed: the Menu wheel's and the reload list's, opened by the player's
+    -- click through our code: whether those run tainted too is NOT KNOWN yet;
+    -- MouseWordsTest's, another test that needs the character window itself.)
+    check = { pattern = [[ToggleCharacter\(]],
+      allow = { "QoL/MenuWheel.lua", "QoL/Reload.lua", "Dev/MouseWordsTest.lua" } },
     fix = "2026-12-16: mlwindow opens our settings window instead. Mouse Look itself opens no window",
     engine = { "forever.taint.character-window-from-addon" },
     seen = { "2026-12-16" },
