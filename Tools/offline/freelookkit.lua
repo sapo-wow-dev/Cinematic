@@ -61,13 +61,19 @@ ns.GamepadUIOn = function() return false end
 ns.PadTestBoxHide = function() end
 local rule = function() return ns.db.frameRules and ns.db.frameRules["effect:vignette"] end
 -- The frame the probe listens for clicks on.
-local click, asked = nil, nil
+local click, asked, sampler, pressAt = nil, nil, nil, nil
 local Make = CreateFrame
 CreateFrame = function(...)
 	local frame = Make(...)
 	local Set = frame.SetScript
 	frame.SetScript = function(self, what, fn)
 		if what == "OnEvent" and fn and debug.getinfo(fn, "S").source:find("CursorDriverTest", 1, true) then click = fn end
+		-- (mlrightframes' frame sampler: run each step of the clock, as the game runs OnUpdates.)
+		if what == "OnUpdate" and fn and debug.getinfo(fn, "S").source:find("CursorDriverTest", 1, true) then
+			sampler = { frame = self, fn = fn }
+		elseif what == "OnUpdate" and fn == nil and sampler and sampler.frame == self then
+			sampler = nil
+		end
 		return Set(self, what, fn)
 	end
 	return frame
@@ -119,6 +125,19 @@ local function Advance(seconds)
 				if button == "Left" then fight = false end
 			end
 		end
+		-- (mlrightframes: a right click held 0.3 s, as you'd turn; the game ends the
+		-- turning as it comes up, as q4550 saw.)
+		if clicks and click and asked and asked:find("Right-click the way you play", 1, true) then
+			asked, pressAt, held = nil, now, true
+			click(nil, "GLOBAL_MOUSE_DOWN", "RightButton")
+		elseif pressAt and now - pressAt >= 0.3 then
+			pressAt, held = nil, false
+			if ends then looking = false end
+			click(nil, "GLOBAL_MOUSE_UP", "RightButton")
+			local ml = drive and drive.frame:GetScript("OnEvent")
+			if ml then ml(drive.frame, "GLOBAL_MOUSE_UP", "RightButton") end
+		end
+		if sampler then sampler.fn(sampler.frame, 0.1) end
 		if drive then drive.fn(drive.frame, 0.1) end
 		local due = {}
 		for i = #timers, 1, -1 do
@@ -167,7 +186,7 @@ for _, line in ipairs(log or {}) do
 end
 Check("runs to DONE, no fail but the menu's laid-out checks", done ~= nil and #otherFails == 0 and menuFails <= 5,
 	#otherFails > 0 and table.concat(otherFails, "; ") or done)
-Check("the Mouse Look tab: its key, row and two boxes found and shown", #unseen == 0 and Has(log, "mlmenu: the Shoulder Cam page didn't open") == nil,
+Check("the Mouse Look tab: its key and two boxes found and shown", #unseen == 0 and Has(log, "mlmenu: the Shoulder Cam page didn't open") == nil,
 	table.concat(unseen, "; "))
 if os.getenv("FL_DUMP") then for _, l in ipairs(log) do print("  | " .. l) end end
 Check("the right click read as ending it", Has(log, "RightButton read: the turning ends with it") ~= nil)
@@ -178,7 +197,8 @@ for _, line in ipairs({ "PASS mlkey: key on: turning by the mouse alone", "PASS 
 	"PASS mlwords: Mouse Look off: gone", "PASS mlwindow: settings window: let go",
 	"PASS mlwindow: chat box closed: Mouse Look back", "PASS mlafk: the AFK camera never turned the view",
 	"PASS mlright: Mouse Look back after the right click", "PASS mlright: in a fight: the key off",
-	"PASS mlfight: in a fight: on after" }) do
+	"PASS mlfight: in a fight: on after", "PASS mlmenu: no Show in row on the tab",
+	"PASS mlrightframes: back after the let-go in" }) do
 	Check("log: " .. line, Has(log, line) ~= nil)
 end
 Clean("after DONE")
@@ -198,6 +218,9 @@ Clean("no clicks")
 clicks, sticks = true, false
 log = Run("the turning won't stay on", 120)
 Check("a game that won't stay turning fails", Has(log, "FAIL look: stayed on") ~= nil, Has(log, "stayed on"))
+-- (The user's report, 2026-12-16: never back after a right click. The frames step must say so.)
+Check("never back after the right click: mlrightframes fails, says never",
+	Has(log, "FAIL mlrightframes: back after the let-go in never") ~= nil, Has(log, "mlrightframes"))
 Clean("won't stay on")
 
 sticks = true

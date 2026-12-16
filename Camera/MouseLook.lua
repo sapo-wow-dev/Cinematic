@@ -4,8 +4,8 @@
 -- no button held, till it's pressed again. It's the game's own mouselook
 -- (MouselookStart): it stays on by itself, in fights too (rule
 -- forever.mouselook.start-stays-on, probe q3ca7). Only with the Shoulder Cam
--- on and its tab on, where its Show in row says (Always to start with).
---   Come back after a right click (mouseLookComeBack, on): the game ends it as
+-- on and its tab on (no Show in row: the key says where, user 2026-12-16).
+--   Stay on after a right click (mouseLookComeBack, on): the game ends it as
 --     a right click comes up; it starts again the next frame. Off: a right
 --     click ends Mouse Look, as the game does.
 --   Let go for windows, chat and ground spells (mouseLookLetGo, on): the
@@ -20,26 +20,23 @@
 -- cam_mouselook: the rule word (the rule editor's Camera words), true while
 -- it's on, so the Vignette or any row can go by it (Frames.lua's facts).
 -- Cost: nothing while off (no frame runs, no event but the key). On: one
--- OnUpdate, IsMouselooking each frame; the place and let-go looks (a row's
--- answer, a dozen IsShown) every LOOK seconds; no tables, no strings made.
+-- OnUpdate, IsMouselooking each frame; the let-go looks (a dozen IsShown)
+-- every LOOK seconds; no tables, no strings made.
 -- /cine debug freelook (Dev/CursorDriverTest.lua) tests it in game;
 -- Tools/offline/mouselook.lua offline.
 local _, ns = ...
 local CreateFrame = ns.TimedFile("Camera/MouseLook.lua")
 
 local DEFAULTS = ns.DEFAULTS
-DEFAULTS.mouseLookAlways = true    -- its Show in row's Always: wherever the Shoulder Cam is
 DEFAULTS.mouseLookComeBack = true  -- back after a right click ends it
 DEFAULTS.mouseLookLetGo = true     -- the cursor back for windows, chat and ground spells
 
 ns.Module("cameras", function() -- (the rest of this file: only with Cameras loaded, Modules.lua)
 local L = ns.L
 
-local ROW_KEY = "shoulder:mouselook"
-ns.CINE_SHOW_SETTING[ROW_KEY] = "mouseLookAlways"
 local TAB_KEY = "tabOn:Shoulder Cam/page:mouselook" -- (its tab's own switch, ShoulderCam.lua's tab list)
-ns.MOUSE_LOOK_ROW, ns.MOUSE_LOOK_TAB_KEY = ROW_KEY, TAB_KEY
-local LOOK = 0.1 -- seconds between the place and let-go looks
+ns.MOUSE_LOOK_TAB_KEY = TAB_KEY
+local LOOK = 0.1 -- seconds between the let-go looks
 local RIGHT_UP_HOLD = 0.3 -- a turning that ends this soon after a right click came up: the click's doing
 
 -- wanted: the key turned it on; ours: we hold the game's mouselook now;
@@ -55,14 +52,12 @@ function ns.MouseLookWhy() return state.why end
 function ns.MouseLookLastChange() return state.changedAt, state.changedWhy, state.changedLooking, state.restarts,
 	state.restartAt end
 
--- Why it can't be on at all here (or nil). The key, the tab, the Shoulder Cam, its row.
+-- Why it can't be on at all (or nil): Cinematic, the Shoulder Cam, the tab.
 local function Blocked()
 	local db = ns.db
 	if not db or not ns.ModuleLoaded("cameras") or ns.IsSuspended() then return "Cinematic stopped" end
 	if not ns.ShoulderCamOn() then return "the Shoulder Cam is off" end
 	if db[TAB_KEY] == false then return "its tab is off" end
-	local ok, here = pcall(ns.RowOnNow, ROW_KEY, db.mouseLookAlways ~= false, true)
-	if ok and not here then return "its Show in row is off here" end
 end
 ns.MouseLookBlocked = Blocked
 
@@ -138,13 +133,11 @@ function Tick(_, elapsed)
 		state.lookIn = LOOK
 		local blocked = Blocked()
 		-- (The Shoulder Cam or the tab off, Cinematic stopped: off for good,
-		-- the key's to press again. A place its row leaves out only waits.)
-		if blocked and blocked ~= "its Show in row is off here" then
-			return ns.MouseLookSet(false)
-		end
-		-- (On a flight path it waits too: held, our flight camera would take
+		-- the key's to press again.)
+		if blocked then return ns.MouseLookSet(false) end
+		-- (On a flight path it waits: held, our flight camera would take
 		-- it for you holding the view and never play.)
-		why = blocked or (ns.OnTaxi() and "on a flight path") or LetGo()
+		why = (ns.OnTaxi() and "on a flight path") or LetGo()
 	end
 	local looking = IsMouselooking()
 	if why then
@@ -193,24 +186,15 @@ function ns.BuildShoulderMouseLookTab(host, kit)
 	local second = kit.CreateKeybindButton(host, "CINEMATIC_MOUSELOOK", 2)
 	second:SetPoint("LEFT", first, "RIGHT", 8, 0)
 
-	local rowHeader = stack:Header(host, L["Where it stays on"])
-	local row = ns.ShowTable(host, rowHeader, {
-		opts = { anyFight = true }, underHeader = true, layout = ns.GRID_PLACE_COMBAT_EDIT_LAYOUT, labelWidth = 200,
-		{ key = ROW_KEY, label = L["Mouse Look"], alwaysKey = "mouseLookAlways",
-			alwaysOn = function() return ns.GetDB().mouseLookAlways end,
-			setAlways = function(value) ns.GetDB().mouseLookAlways = value end,
-			alwaysTip = L["Wherever the Shoulder Cam is, so the other columns don't matter."],
-			tip = L["Where Mouse Look stays on. Outside these places the key does nothing, and Mouse Look lets go " ..
-				"until you're back in one."] },
-	}, "Shoulder Cam")
-	stack:Continue(row, "label")
-
 	stack:Header(host, L["While it's on"])
-	stack:Add(kit.Check(host, "mouseLookComeBack", L["Come back after a right click"],
-		L["A right click ends the game's mouse turning. This starts it again as you let go."]), "check")
+	-- (Named for what you see, user 2026-12-16: the old "Come back" told of the game's
+	-- turning ending and ours starting it again a frame later, which no one sees.)
+	stack:Add(kit.Check(host, "mouseLookComeBack", L["Stay on after a right click"],
+		L["Mouse Look stays on when you right-click. Off: a right click turns it off and brings the cursor back."]),
+		"check")
 	stack:Add(kit.Check(host, "mouseLookLetGo", L["Let go for windows, chat and ground spells"],
 		L["The cursor comes back while a window, a popup or your bags are open, you type, or a spell waits for " ..
 		"its spot on the ground, and goes again after."]), "check")
-	ns.mouseLookTab = { first = first, second = second, row = row, keyLabel = keyLabel } -- (the test's r:Overlaps)
+	ns.mouseLookTab = { first = first, second = second, keyLabel = keyLabel } -- (the test's r:Overlaps)
 end
 end) -- (ns.Module "cameras")

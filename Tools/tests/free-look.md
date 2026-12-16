@@ -18,6 +18,7 @@ Code: Camera/MouseLook.lua (the Shoulder Cam's Mouse Look tab, 2026-12-16), Came
 | Q11 | A window and the chat box let go, Mouse Look back after each? | forever | YES (0.10-0.16 s each), but the TEST's ToggleCharacter tainted the character window: TextStatusBar.lua:110 x2 (known freelook-test-character-window-taint); q6152 with our settings window: YES, no errors | q4550, q6152 mlwindow |
 | Q12 | The AFK camera never turns the view with Mouse Look on? | forever | YES, our turning never on in 4 s | q4550 mlafk |
 | Q13 | Back after a right click (our restart); does that click attack the mob it faces; the key off and on in a fight? | forever | back after 0.60 s YES; facing the mob it targeted nothing, no fight; the key in a fight YES (on, stays, off, nothing blocked) | q4550 mlright, q6152 mlfight |
+| Q14 | The user (2026-12-16): "come back after right click does not work". What each frame does from a right click as they play (press, hold, let-go): does the game end it, do we start it again, what holds it (a button read down, a let-go, our state)? And the tab with no Show in row (removed, user same day) shown clean? | forever | tab clean, no row: YES (shot reviewed). Three right clicks (a click, a 0.16 s hold, another): the game ends the turning as each comes up, we start it again 0.014-0.018 s later (one frame), nothing held it. The user's case NOT reproduced; what they saw is not known yet | q3ee1 mlmenu, mlrightframes |
 
 ## Plan tree
 Q1/Q2 no -> can't be done in fights, offer it out of fights only. Yes -> a keybind.
@@ -31,3 +32,4 @@ Q6 yes -> no new vignette setting needed.
 | 1 | 2026-12-12 | q3ca7, Forever 71346 | Q1-Q7 | Retail not run (Forever first). For the build's own run: starting again the moment a right click ends it, whether a right click still attacks or talks, windows opening |
 | 2 | 2026-12-16 | q4550, Forever | Q8, Q10, Q12, most of Q9, Q11, Q13 | mlkey dropped within a second, no reason logged (now logged: last change, restarts, buttons, windows); the key in a fight needs a fight the click didn't start (mlfight); the test's own taint error |
 | 3 | 2026-12-16 | q6152, Forever: mlkey, mlwindow, mlfight | Q9, Q11, Q13 | Retail not run in game (offline mouselook.lua on both). q4550's one drop not explained |
+| 4 | 2026-12-16 | q3ee1, Forever: mlmenu, mlrightframes | Q14 in part | q4550's mlright read "back 0.60 s" by a 0.05 s poll started after the wait ended, a hold never tried; the user's own right click isn't back. Now every frame logged |

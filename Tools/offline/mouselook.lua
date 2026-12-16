@@ -1,6 +1,6 @@
 -- Mouse Look (Camera/MouseLook.lua, the Shoulder Cam's Mouse Look tab) on a
 -- stand-in game: the key turns the game's mouselook on and off; a right
--- click ends it and it comes back (or, with Come back after a right click
+-- click ends it and it comes back (or, with Stay on after a right click
 -- off, Mouse Look ends); a popup, typing, a ground spell, a held item or a
 -- flight path lets go and it comes back after; Let go off holds on; the
 -- Shoulder Cam or its tab off ends it; a Show in row that leaves the place
@@ -74,17 +74,15 @@ local function Key() Cinematic_ToggleMouseLook() Run(0.05) end
 local function Reset()
 	if ns.MouseLookWanted() then Key() end
 	looking, popup, typing, targeting, holding, taxi = false, false, false, false, nil, false
-	db.mouseLookComeBack, db.mouseLookLetGo, db.mouseLookAlways = true, true, true
-	db.frameRules = db.frameRules or {}
-	db.frameRules[ns.MOUSE_LOOK_ROW] = nil
+	db.mouseLookComeBack, db.mouseLookLetGo = true, true
 	db[ns.MOUSE_LOOK_TAB_KEY] = nil
 	db.cameraModes, db.shoulderCam = true, true
 	if ns.BumpSettings then ns.BumpSettings() end
 end
 
 -- A fresh install: nothing on, nothing running, the key unbound.
-Check("defaults: Always, Come back and Let go on", ns.DEFAULTS.mouseLookAlways and ns.DEFAULTS.mouseLookComeBack
-	and ns.DEFAULTS.mouseLookLetGo)
+Check("defaults: Come back and Let go on; no Show in row (user, 2026-12-16)", ns.DEFAULTS.mouseLookComeBack
+	and ns.DEFAULTS.mouseLookLetGo and ns.DEFAULTS.mouseLookAlways == nil and ns.MOUSE_LOOK_ROW == nil)
 Check("off: nothing runs and nothing's turning", tick == nil and not looking and not ns.MouseLookOn())
 Check("the key's binding is in Bindings.xml and named", io.open("Bindings.xml"):read("*a"):find(
 	'name="CINEMATIC_MOUSELOOK"', 1, true) ~= nil and BINDING_NAME_CINEMATIC_MOUSELOOK ~= nil, BINDING_NAME_CINEMATIC_MOUSELOOK)
@@ -161,31 +159,6 @@ Key()
 db[ns.MOUSE_LOOK_TAB_KEY] = false
 Run(0.2)
 Check("its tab off: Mouse Look off", not looking and not ns.MouseLookWanted())
-Reset()
-db.mouseLookAlways = false
-db.frameRules[ns.MOUSE_LOOK_ROW] = "never"
-ns.BumpSettings()
-local said = #printed
-Key()
-Check("its row off here: the key does nothing and says why", not looking and not ns.MouseLookWanted()
-	and #printed == said + 1, printed[#printed])
--- (A row's answer is kept up to 0.5 s, Frames.lua's SHOWN_KEEP: each change waited out.)
-db.frameRules[ns.MOUSE_LOOK_ROW] = nil
-db.mouseLookAlways = true
-ns.BumpSettings()
-Run(0.6)
-Key()
-db.mouseLookAlways = false
-db.frameRules[ns.MOUSE_LOOK_ROW] = "never"
-ns.BumpSettings()
-Run(0.8)
-local held = not looking and ns.MouseLookWanted()
-db.frameRules[ns.MOUSE_LOOK_ROW] = nil
-db.mouseLookAlways = true
-ns.BumpSettings()
-Run(0.8)
-Check("the row going off while on: waits, back as it's on", held and looking and ns.MouseLookOn(),
-	("held %s, looking %s, why %s"):format(tostring(held), tostring(looking), tostring(ns.MouseLookWhy())))
 Reset()
 
 Check("the buttons' jobs never touched (blocked in fights)", overrides == 0, overrides)

@@ -167,8 +167,8 @@ ns.TestKit.Define({
 -- Then the Shoulder Cam's Mouse Look built from it (Camera/MouseLook.lua,
 -- 2026-12-16; offline Tools/offline/mouselook.lua). Shoulder Cam, its Mouse
 -- Look tab and CineMode on; the key's job called as its binding does:
---   4 mlmenu  the Mouse Look tab: its key, Show in row and two boxes shown,
---             nothing over them (PASS/FAIL, a shot)
+--   4 mlmenu  the Mouse Look tab: its key and two boxes shown, nothing over
+--             them, no Show in row (gone, user 2026-12-16) (PASS/FAIL, a shot)
 --   5 mlkey   the key on: turning, the word cam_mouselook true, our cameras
 --             take it as you on the camera (GamePadEnable read); off: all back
 --   6 mlwords the Vignette row's rule cam_mouselook: dark edges with Mouse
@@ -180,11 +180,17 @@ ns.TestKit.Define({
 --   9 mlright you click the right button once, facing the mob: Mouse Look
 --             back after it; what the click did (a target, a fight) read; in
 --             a fight then, the key off and on there (PASS/FAIL)
+--  10 mlfight you hit the mob: the key on and off in the fight (PASS/FAIL)
+--  11 mlrightframes you right-click as you play (a click or a hold to turn):
+--             every frame from the press to 2 s after logged where anything
+--             changed (turning, ours, why held, the buttons, our starts and
+--             the game's stops); back at once and still on (PASS/FAIL). The
+--             user: "come back after right click does not work" (2026-12-16)
 -- A look left on hides the pointer, so each wait on you in it ends by itself
 -- after 20 s. Into CinematicDB.freeLookTestLog. Dev copy only.
 local EDGES = "effect:vignette"
 local KEY = "BUTTON3"
-local watcher, seen
+local watcher, seen, calls
 
 local function StopLook()
 	-- (Set out of a fight only, and taken back in the same breath: in a fight
@@ -276,7 +282,6 @@ local function LookReady(r)
 	r:Set("cameraModes", true)
 	r:Set("shoulderCam", true)
 	r:Set(ns.MOUSE_LOOK_TAB_KEY, true)
-	r:Set("mouseLookAlways", true)
 	r:Set("mouseLookComeBack", true)
 	r:Set("mouseLookLetGo", true)
 	CineOn(r, true)
@@ -291,7 +296,7 @@ ns.TestKit.Define({
 	needs = "Out of a fight, next to a mob you can hit (a training dummy does)",
 	gamepad = false,
 	settings = { "vignette", "vignetteAlways", "vignetteStrength", "visualEffects", "screenEffectsPage", "cameraModes",
-		"shoulderCam", "tabOn:Shoulder Cam/page:mouselook", "mouseLookAlways", "mouseLookComeBack", "mouseLookLetGo" },
+		"shoulderCam", "tabOn:Shoulder Cam/page:mouselook", "mouseLookComeBack", "mouseLookLetGo" },
 	cvars = { "CursorFreelookCentering", "CursorStickyCentering", "cameraYawMoveSpeed", "test_cameraOverShoulder",
 		"GamePadEnable" },
 	files = { "Dev/CursorDriverTest.lua", "Camera/MouseLook.lua", "Camera/Camera.lua", "Frames.lua", "Atmosphere/Tint.lua" },
@@ -379,8 +384,9 @@ ns.TestKit.Define({
 			StopLook()
 			r:Verdict(not IsMouselooking(), "MouselookStop ends it in a fight")
 		end },
-		{ key = "mlmenu", title = "the Mouse Look tab as shown", seconds = 3,
-			proven = "q4550, 2026-12-16: the key, the row and both boxes shown, nothing over them (shot reviewed)", run = function(r)
+		-- (q4550 proved it with a Show in row; the row's gone (user, 2026-12-16): shown again.)
+		{ key = "mlmenu", title = "the Mouse Look tab as shown, no Show in row", seconds = 3,
+			proven = "q3ee1, 2026-12-16: the key and both boxes shown, nothing over them, no row (shot reviewed)", run = function(r)
 			LookReady(r)
 			local ok, err = pcall(ns.OpenOptions, "Shoulder Cam")
 			r:Sleep(0.6)
@@ -398,7 +404,7 @@ ns.TestKit.Define({
 			end
 			Clear(tab and tab.keyLabel, "the key's name")
 			Clear(tab and tab.second, "the key's second button")
-			Clear(tab and tab.row, "the Show in row")
+			r:Verdict(tab and tab.row == nil, "no Show in row on the tab")
 			local host = page.hosts[page.MOUSE_LOOK_TAB]
 			local function Find(frame, key, depth)
 				if (depth or 0) > 30 then return nil end
@@ -408,7 +414,7 @@ ns.TestKit.Define({
 					if hit then return hit end
 				end
 			end
-			Clear(Find(host, "mouseLookComeBack"), "Come back after a right click")
+			Clear(Find(host, "mouseLookComeBack"), "Stay on after a right click")
 			Clear(Find(host, "mouseLookLetGo"), "Let go for windows, chat and ground spells")
 			r:Shot("the Mouse Look tab", { behind = panel })
 			ns.TestKit.CloseSettings()
@@ -573,6 +579,69 @@ ns.TestKit.Define({
 			r:Verdict(on ~= nil and stayed and off ~= nil and InCombatLockdown(),
 				("in a fight: on after %s, still on a second later %s, off after %s, still fighting %s"):format(Took(on),
 				tostring(stayed), Took(off), tostring(InCombatLockdown())))
+			StopLook()
+		end },
+		-- (The user, 2026-12-16: "come back after right click does not work". q4550's
+		-- mlright saw it back 0.60 s after a click, read at a 0.05 s poll after the
+		-- wait: what each frame does is logged, the click as the user plays.)
+		{ key = "mlrightframes", title = "a right click as you play: every frame logged", seconds = 30,
+			proven = "q3ee1, 2026-12-16: three clicks, each back 0.014-0.018 s after the let-go, nothing held it", run = function(r)
+			LookReady(r)
+			Watch(r)
+			-- (Our starts and the game's stops counted: hooked once, Dev copy only.)
+			calls = calls or { start = 0, stop = 0 }
+			if not calls.hooked then
+				calls.hooked = true
+				hooksecurefunc("MouselookStart", function() calls.start = calls.start + 1 end)
+				hooksecurefunc("MouselookStop", function() calls.stop = calls.stop + 1 end)
+			end
+			KeyTo(r, true)
+			LookLine(r, "before the click")
+			seen.down.RightButton, seen.up.RightButton = nil, nil
+			-- (The first click's times, kept: q3ee1's later clicks wrote over seen's and logged "held -0.22 s".)
+			local lines, last, firstDown, firstUp = {}, nil, nil, nil
+			local sampler = CreateFrame("Frame")
+			sampler:SetScript("OnUpdate", function()
+				firstDown = firstDown or seen.down.RightButton
+				firstUp = firstUp or (firstDown and seen.up.RightButton)
+				local now, downAt, upAt = GetTime(), firstDown, firstUp
+				if not downAt or (upAt and now - upAt > 2) then return end
+				local line = ("turning %s, ours %s, wanted %s, held by %s, let go %s, right %s, left %s, starts %d, stops %d"):format(
+					tostring(IsMouselooking()), tostring(ns.MouseLookOn()), tostring(ns.MouseLookWanted()),
+					tostring((ns.MouseLookWhy())), tostring((ns.MouseLookLetGoWhy())), tostring(IsMouseButtonDown("RightButton")),
+					tostring(IsMouseButtonDown("LeftButton")), calls.start, calls.stop)
+				if line ~= last and #lines < 120 then
+					last = line
+					lines[#lines + 1] = { at = now - (upAt or downAt), after = upAt ~= nil, line = line }
+				end
+			end)
+			local start = GetTime()
+			local got = r:WaitFor("Right-click the way you play (a click, or hold it and turn), then let go", {
+				check = function()
+					return seen.up.RightButton and "clicked" or GetTime() - start > 20 and "no click in 20 s"
+				end })
+			if got ~= "clicked" then
+				sampler:SetScript("OnUpdate", nil)
+				KeyTo(r, false)
+				return r:Skip("no right click seen in 20 s")
+			end
+			r:Sleep(2.2)
+			sampler:SetScript("OnUpdate", nil)
+			r:Log(("held %.2f s; each change (seconds from the press while held, from the let-go after):"):format(
+				(firstUp or 0) - (firstDown or 0)))
+			local back, anyAfter, lastHeld
+			for _, entry in ipairs(lines) do
+				r:Log(("  %s %+.3f %s"):format(entry.after and "after" or "held ", entry.at, entry.line))
+				if entry.after then anyAfter = true else lastHeld = entry.line end
+				if not back and entry.after and entry.line:find("^turning true, ours true") then back = entry.at end
+			end
+			-- (Nothing changed after the let-go and it was on then: never off.)
+			if not anyAfter and lastHeld and lastHeld:find("^turning true, ours true") then back = 0 end
+			LookLine(r, "2 s after the click")
+			r:Verdict(back ~= nil and back <= 0.3 and IsMouselooking() and ns.MouseLookOn(),
+				("back after the let-go in %s, still on 2 s later %s"):format(back and ("%.3f s"):format(back) or "never",
+				tostring(IsMouselooking() and ns.MouseLookOn())))
+			KeyTo(r, false)
 			StopLook()
 		end },
 	},

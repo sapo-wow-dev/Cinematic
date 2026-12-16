@@ -52,8 +52,8 @@ for _, key in ipairs({ "shoulderCamEscTarget", "shoulderCamTalkIn", "shoulderCam
 end
 -- (Head Sway third, on Forever since 2026-12-11, on retail since 2026-12-12:
 -- Tools/offline/headsway.lua checks it.)
--- (Mouse Look fourth, after Head Sway, 2026-12-16: its key, its Show in row
--- and its two boxes; Tools/offline/mouselook.lua checks what they do.)
+-- (Mouse Look fourth, after Head Sway, 2026-12-16: its key and its two boxes,
+-- no Show in row (user, same day); Tools/offline/mouselook.lua checks what they do.)
 local follow = 5
 Check(page.HEAD_SWAY_TAB == 3, "Head Sway is the third tab ("
 	.. tostring(page.HEAD_SWAY_TAB) .. ")")
