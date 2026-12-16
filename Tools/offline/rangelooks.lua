@@ -2363,22 +2363,9 @@ do
 		preview:Refresh()
 		Check(test:GetText() == ns.L["Test"], "the Test reads Test once stopped (" .. tostring(test:GetText()) .. ")")
 	end
-	-- Each palette lit once its list has a look picked, as the kit test's
-	-- lookstyles clicks them (runs q80dc, qda23: greyed in game but Nameplate's).
 	ns.db.handleRangeHint = true
-	local PICK = { { "rangeLookYou", "trail:dots" }, { "rangeLookYou", "ripple" }, { "rangeLookPlate", "brackets" },
-		{ "rangeLookEdge", "vignette" }, { "rangeLookCamera", "lean" }, { "rangeLookClick", "lightning" },
-		{ "rangeLookClick", "ring" }, { "rangeLookFrame", "fade" }, { "rangeLookFrame", "portraitring" } } -- (Self highlight: no palette since its own row, its parts its list)
-	for _, each in ipairs(PICK) do
-		ns.db[each[1]] = each[2]
-		if ns.RefreshOptions then ns.RefreshOptions() end
-		local icon = ns.rangeLookPalettes and ns.rangeLookPalettes[each[1]]
-		local enabled = icon and icon.IsEnabled and icon:IsEnabled()
-		if icon and icon.Refresh then icon:Refresh() end
-		local after = icon and icon.IsEnabled and icon:IsEnabled()
-		Check(icon ~= nil and enabled and after, ("%s = %s: its palette lit (after the menu's refresh %s, after its own %s)"):format(
-			each[1], tostring(each[2]), tostring(enabled), tostring(after)))
-	end
+	-- (No palette beside a look since 2026-12-16: none made.)
+	Check(next(ns.rangeLookPalettes or {}) == nil, "no palette beside any look")
 	-- Its tab switched off: its look off on the screen; on again: back. (The
 	-- cause of qda23's 16 fails: the player's tabs off. The palette's greying
 	-- with it is the kit test's: this stand-in's menu refreshes only pages on

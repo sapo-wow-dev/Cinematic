@@ -13031,13 +13031,17 @@ function ns.FolderTabs(parent, list, onClick, width, maxWidth, onRightClick)
 		-- bottom is cut off by a clipping frame, so only the top corners show; its flat
 		-- lines and ground are hidden meanwhile. Made when first picked, switched only on a
 		-- change of state: a hover repaint touches none of it.)
+		-- (ns.RoundBox is Style's: with Style left out (Modules.lua) the picked tab stays the
+		-- flat one, its lines and ground shown, no card and no switch inside it.)
+		local round = ns.RoundBox ~= nil
 		if tab.lit ~= on then
 			tab.lit = on
-			tab.bg:SetShown(not on)
-			tab.left:SetShown(not on)
-			tab.right:SetShown(not on)
-			tab.top:SetShown(not on)
-			if on then
+			local flat = not (on and round)
+			tab.bg:SetShown(flat)
+			tab.left:SetShown(flat)
+			tab.right:SetShown(flat)
+			tab.top:SetShown(flat)
+			if on and round then
 				if not tab.clip then
 					local clip = CreateFrame("Frame", nil, tab)
 					clip:SetAllPoints()
@@ -13057,7 +13061,7 @@ function ns.FolderTabs(parent, list, onClick, width, maxWidth, onRightClick)
 		end
 		-- (A tab with a switch of its own (tab.IsOff): the switch inside it while picked, the
 		-- name moved left of it. Made when first needed; a click on it is the right-click's.)
-		local wantSwitch = on and tab.IsOff and true or false
+		local wantSwitch = on and round and tab.IsOff and true or false
 		if wantSwitch and not tab.switch then
 			local sw = CreateFrame("Button", nil, tab)
 			sw:SetSize(28, 14)
@@ -21073,41 +21077,7 @@ function PageMakers.CreateRangeHintPanel()
 			{ value = "in", text = L["Only clicks while your target's in range"] },
 		}
 		local function WhenList(place) return place == "Click" and CLICK_WHEN_LIST or WHEN_LIST end
-		-- Each look's style: a palette by the picked row's look and by its tick,
-		-- opening Range Look Style on that look (the user, 2026-12-02: "each
-		-- setting gets its own style page with an easy link"). None picked:
-		-- greyed. With Style left out: hidden (no page).
-		local LOOK_OF = { spell = "spell", reticle = "rangeLookReticle", ripple = "rangeLookRippleYou",
-			march = "rangeLookMarch", halo = "rangeLookHalo",
-			brackets = "rangeLookBrackets", arrows = "rangeLookArrows", beacon = "rangeLookBeacon",
-			vignette = "rangeLookVignette", letterbox = "rangeLookLetterbox",
-			breathe = "rangeLookBreathe", lean = "rangeLookLean",
-			fade = "rangeLookFrameFade", portraitring = "rangeLookFrameRing",
-			ring = "rangeLookClick", tracer = "rangeLookClick", bolt = "rangeLookClick", lightning = "rangeLookClick" }
-		local function LookOf(value)
-			value = tostring(value)
-			if value:sub(1, 6) == "trail:" then return "rangeLookTrail" end
-			return LOOK_OF[value]
-		end
-		ns.rangeLookPalettes = {} -- (the kit test: [setting key] = its palette)
-		local function Palette(host, anchor, key, lookFor)
-			if not (ns.StyleIcon and ns.OpenRangeLookStyle) then return nil end
-			local icon = ns.StyleIcon(host, anchor, function()
-				ns.rangeLookWanted = lookFor()
-				if ns.rangeLookPick then ns.rangeLookPick(ns.rangeLookWanted) end
-				return "Range Hint Style"
-			end, Tooltip)
-			Tooltip(icon, L["Opens this look's style."])
-			icon.Refresh = function(self)
-				local look = lookFor()
-				self:SetEnabled(look ~= nil)
-				self:SetAlpha(look and 1 or 0.35)
-			end
-			icon:SetScript("OnShow", function(self) self:Refresh() end)
-			controls[#controls + 1] = icon
-			ns.rangeLookPalettes[key] = icon
-			return icon
-		end
+		-- (No palette beside a look any more, the user 2026-12-16: "we dont need that style link anymore".)
 		local function PlaceUsed(place)
 			if place == "Sound" then return ns.RangeSoundOn() end
 			return ns.RangePlaceOn and ns.RangePlaceOn(place) or false
@@ -21687,18 +21657,6 @@ function PageMakers.CreateRangeHintPanel()
 				Gold(self.words, self.picked)
 			end
 			GreyUnless(when, UsedTest(place))
-			-- (The picked look's style, after the row. Self highlight: none, the game draws it.)
-			local key = CHOICE_OF[place].key
-			local palette = place ~= "Self" and Palette(alerts, look, key, function()
-				local db = ns.GetDB()
-				local value = db and db[key]
-				if value == nil then value = ns.DEFAULTS[key] end
-				return LookOf(value)
-			end)
-			if palette then
-				palette:ClearAllPoints()
-				palette:SetPoint("LEFT", nameOf[place], "LEFT", WHEN_X + WHEN_W + 4, 0)
-			end
 			if preview then
 				preview:Watch(nameOf[place], place)
 				for _, part in ipairs({ "look", "range", "when" }) do

@@ -1300,6 +1300,11 @@ def main():
         print("queued %s: %s %s (%d in the queue), the session's run %d. The user: /reload, then Run all." % (
             qid, o.test, " ".join(o.args), n, run))
         print("then: python -I Tools/testqueue.py wait %s   (in the background)" % qid)
+        if o.client == "either" and not client_from_needs(o.needs):
+            # (2026-12-16, run q861d of "Dedupe tab toggles and drop style link": no --client, the retail game took it
+            # and a reload cut it off; nothing ran. The user plays Forever mainly.)
+            print("note: no --client, so whichever client runs it first takes it (a retail run can be cut off by a "
+                  "reload and tests nothing). A Forever check: add --client forever.")
         return 0
     if o.cmd == "wait":
         return wait(QUEUE, o.id, o.timeout, o.keep)

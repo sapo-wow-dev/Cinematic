@@ -2882,7 +2882,7 @@ ns.TestKit.Define({
 		-- everything; each look's page with a shot of its preview; a setting
 		-- changed shows on the real screen; the page off puts every look back.
 		-- Hands off.
-		{ key = "lookstyles", title = "Range Look Style: each look's own page, from its palette", run = function(r)
+		{ key = "lookstyles", title = "Range Look Style: each look's own page", run = function(r)
 			local RL = ns.RangeLooks
 			if not (RL and ns.OpenRangeLookStyle and ns.RANGE_LOOK_ORDER) then
 				return r:Skip("no Range Look Style (Style or Visions left out)")
@@ -2902,46 +2902,7 @@ ns.TestKit.Define({
 				if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
 				if ns.RefreshOptions then ns.RefreshOptions() end
 			end
-			-- The palettes: each tab's list (a look picked there) and each tick.
-			-- (Each: the setting, a value picked (nil: a tick), the look its palette
-			-- opens. Proven q3a92 2026-12-02, all 7 palettes; run again since
-			-- 2026-12-05: the ripple a choice, Vignette new, the Click tab's Line
-			-- a list, the ripple and edge flash ticks gone.)
-			local PICK = {
-				{ "rangeLookYou", "trail:dots", "rangeLookTrail" }, { "rangeLookYou", "ripple", "rangeLookRippleYou" },
-				{ "rangeLookPlate", "brackets", "rangeLookBrackets" }, { "rangeLookEdge", "vignette", "rangeLookVignette" },
-				{ "rangeLookCamera", "lean", "rangeLookLean" }, { "rangeLookClick", "lightning", "rangeLookClick" },
-				{ "rangeLookClick", "ring", "rangeLookClick" }, -- (one page, its line and ring, since 2026-12-12)
-			}
-			for _, each in ipairs(PICK) do
-				local key, want = each[1], { each[2], each[3] }
-				pcall(ns.OpenOptions, "Range Vision")
-				SetLook(key, want[1] == nil or want[1])
-				r:Sleep(0.6)
-				-- (Every row's palette at its row's end since 2026-12-11: nothing to pick first.)
-				local icon = ns.rangeLookPalettes and ns.rangeLookPalettes[key]
-				if not (icon and icon:IsVisible()) then
-					r:Fail(key .. ": no palette shown")
-				else
-					local hits = r:Overlaps(icon, _G.SettingsPanel or UIParent)
-					r:Verdict(#hits == 0, key .. ": its palette clear" .. (#hits > 0 and (": " .. table.concat(hits, ", ")) or ""))
-					r:Verdict(icon:IsEnabled(), key .. ": its palette lit once a look's picked")
-					icon:Click()
-					r:Sleep(0.8)
-					local page = ns.rangeHintStyleContent
-					-- (q80dc: picked nil or the last one, page hidden, for all but
-					-- brackets; passed in q861f. What the click left, logged.)
-					local panel = _G.SettingsPanel
-					local cat = panel and panel.GetCurrentCategory and panel:GetCurrentCategory()
-					r:Log(("%s's palette clicked: picked %s, wanted %s, page made %s shown %s, Settings shown %s, category %s"):format(
-						key, tostring(ns.rangeLookPicked), tostring(ns.rangeLookWanted), tostring(page ~= nil),
-						tostring(page and page:IsVisible()), tostring(panel and panel:IsShown()),
-						tostring(cat and cat.GetName and cat:GetName())))
-					r:Verdict(ns.rangeLookPicked == want[2] and page and page:IsVisible(),
-						("%s's palette opens Range Look Style on %s (picked %s, page shown %s)"):format(key, want[2],
-						tostring(ns.rangeLookPicked), tostring(page and page:IsVisible())))
-				end
-			end
+			-- (No palettes beside the looks since 2026-12-16: nothing to click to open a look's style.)
 			-- Each look's page: its preview drawing its look and nothing else, the
 			-- editor under it, a shot. (Fast since 2026-12-02, the user: "this
 			-- test takes a while". Two moments of the walk in jumped to, 3 steps
@@ -2963,7 +2924,20 @@ ns.TestKit.Define({
 				if not (PROVEN_LOOKS[each[1]] and r:Proven(PROVEN_LOOKS[each[1]])) then
 				ns.OpenRangeLookStyle(each[1])
 				r:Sleep(0.6)
+				-- (The first one builds the page: run q4ea4 read the Range Vision page, the Trail's page not up yet.)
+				local function Up()
+					local m = ns.rangeLookMade and ns.rangeLookMade(each[1])
+					return m and m.stage:IsVisible() and m.editor.holder:IsVisible() and true or false
+				end
+				for _ = 1, 10 do -- (at most 5 s more: then the verdict below says it)
+					if Up() then break end
+					r:Sleep(0.5)
+				end
 				local made = ns.rangeLookMade and ns.rangeLookMade(each[1])
+				if not Up() then
+					r:Log(("%s's page not up: made %s, Range Hint Style on screen %s, picked %s"):format(each[1], tostring(made ~= nil),
+						tostring(ns.PageOnScreen and ns.PageOnScreen("Range Hint Style")), tostring(ns.rangeLookPicked)))
+				end
 				local ok = made and made.stage:IsVisible() and made.editor.holder:IsVisible()
 				r:Verdict(ok, each[2] .. ": its preview and settings shown")
 				if made and made.stage.rig and made.stage.Seek then
@@ -3063,7 +3037,7 @@ ns.TestKit.Define({
 				if entry.value == "rangeLookClickRing" or entry.value == "rangeLookClickLine" then apart = true end
 			end
 			r:Log("picker: " .. table.concat(values, ", "))
-			r:Verdict(#heads == 5, "picker: a heading per tab (" .. table.concat(heads, ", ") .. ")")
+			r:Verdict(#heads == #ns.RANGE_PLACES, "picker: a heading per place (" .. table.concat(heads, ", ") .. ")")
 			r:Verdict(click and not apart, "picker: Click, one look (its line and ring on one page)")
 			r:Verdict(values[1] == "spell" and #gone == 0, ("picker: the Spell icon first, no gone look (first %s%s)"):format(
 				tostring(values[1]), #gone > 0 and ("; still there: " .. table.concat(gone, ", ")) or ""))
@@ -3533,18 +3507,6 @@ ns.TestKit.Define({
 				table.concat(names, ", "), #hits > 0 and table.concat(hits, ", ") or "none"))
 			r:Shot("Range Vision > Alerts: Click's row, its When open", { behind = panel })
 			if ns.rangePlaceClose then ns.rangePlaceClose() end
-			-- Its style: one page, the line's part and the ring's.
-			local palette = ns.rangeLookPalettes and ns.rangeLookPalettes.rangeLookClick
-			if palette then palette:Click() end
-			r:Sleep(0.8)
-			local made = ns.rangeLookMade and ns.rangeLookMade("rangeLookClick")
-			r:Verdict(ns.rangeLookPicked == "rangeLookClick" and made ~= nil and made.stage:IsVisible() and made.editor.holder:IsVisible(),
-				"its palette opens Click's style: the preview and its settings (picked " .. tostring(ns.rangeLookPicked) .. ")")
-			r:Shot("Range Look Style: Click, its Line part", { behind = panel })
-			if made and made.editor.Pick then made.editor:Pick("ring") end
-			r:Sleep(0.3)
-			r:Shot("Range Look Style: Click, its Ring part", { behind = panel })
-			if made and made.editor.Pick then made.editor:Pick("line") end
 			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then HideUIPanel(_G.SettingsPanel) end
 			r:Sleep(0.3)
 			local _, spell = ns.RangeClickAnswer()

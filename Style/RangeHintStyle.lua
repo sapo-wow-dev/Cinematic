@@ -106,8 +106,8 @@ local function MakePreview(parent, width)
 end
 ns.MakeRangeHintStylePreview = MakePreview
 
--- Range Look Style opened with a look picked (its palette on Range Vision's
--- tabs): "chevron" or a look's name (rangeLookTrail, rangeLookRippleYou ...).
+-- Range Look Style opened with a look picked (the tests'; no palette
+-- on Range Vision's tabs any more): "chevron" or a look's name (rangeLookTrail, rangeLookRippleYou ...).
 function ns.OpenRangeLookStyle(look)
 	ns.rangeLookWanted = look or "spell"
 	if ns.rangeLookPick and ns.PageMade and ns.PageMade("Range Hint Style") then ns.rangeLookPick(ns.rangeLookWanted) end
@@ -124,7 +124,7 @@ function ns.CreateRangeHintStylePanel(kit)
 	local tabs = ns.PageTabs(content, ns.RangeVisionTabs(), 2) -- (Range Vision's Look tab)
 	title:SetPoint("TOPLEFT", tabs, "BOTTOMLEFT", 8, -14)
 	local intro = kit.PageIntro(content, title,
-		L["How each of Range Vision's looks is drawn. Pick one below, or open it from its palette on Range Vision's tabs."])
+		L["How each of Range Vision's looks is drawn. Pick one below."])
 	local preview
 	local function Changed()
 		if ns.RangeHintRefresh then ns.RangeHintRefresh() end
