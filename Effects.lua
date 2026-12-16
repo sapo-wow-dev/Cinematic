@@ -1726,8 +1726,9 @@ do
 		end
 		for _, kind in ipairs(NAME_PLATE_KINDS[key] or {}) do
 			if KindShown(kind, inCombat) then return true end
-			-- (An enemy held back: its name in fights, past plate range too.)
-			if (inCombat or ns.FightLingering()) and ns.follow.NameForBar(kind) then return true end
+			-- (An enemy held back: its name in fights, past plate range too, where its Names row keeps names up:
+			-- a row with nothing ticked shows none, 2026-12-16.)
+			if (inCombat or ns.FightLingering()) and ns.follow.NameForBar(kind) and NameKeptHere(key, inCombat) then return true end
 		end
 		return false
 	end
@@ -6740,11 +6741,14 @@ function ns.UpdatePlates(cinematic, elapsed)
 		local combat = ShownInFights(kind)
 		local cinematicKept = KeptHere(kind)
 		-- (An enemy held back: its name in fights and their Calm Timer, while
-		-- its plate is up for our hold, unless All names says none now.)
+		-- its plate is up for our hold, unless All names says none now, or its
+		-- own Names row has nothing ticked: 2026-12-16, the user.)
 		local heldNames = ns.plates.heldNames
 		local heldName = heldNames[kind]
+		local nameGroup = KIND_NAME_GROUP[kind]
 		local heldGoal = FORCED_PLATE_CVARS.active and not alone and (inCombat or lingering) and ns.follow.NameForBar(kind)
-			and NameKeptHere("AllNames", inCombat) and 1 or 0
+			and NameKeptHere("AllNames", inCombat) and (nameGroup == nil or ns.NameTabOff(nameGroup) or NameKeptHere(nameGroup, inCombat))
+			and 1 or 0
 		if heldName ~= heldGoal and (heldName or heldGoal > 0) then
 			local level = ns.Approach(heldName or 0, heldGoal, elapsed, heldGoal == 1 and ns.FadeInTime() or ns.FadeOutTime())
 			heldNames[kind] = level > 0 and level or nil

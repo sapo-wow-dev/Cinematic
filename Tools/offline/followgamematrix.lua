@@ -233,22 +233,23 @@ Matrix.Run({
 				or (dungeon and NONE or E and TARGETUP or "BAR - BAR - BAR")
 			fight, left = "BAR BAR BAR BAR -", ALL
 		else
-			local name = names and not dungeon and "n" or "-"
+			-- (A held back kind's name alone, in a fight, the Calm Timer's end and after it: only where its Names row keeps names up
+			-- (2026-12-16, the user), and these rows have nothing ticked there: just your target's, as in CineMode.)
 			cine = dungeon and NONE or TARGETUP
-			fight = dungeon and NONE or ("%s %s %s - %s"):format(name, name, name, name)
-			left = fight
+			fight = cine
+			left = dungeon and NONE or "- - - - -"
 		end
 		local here, after, hereFight = " . . .", " . . .", " . . ."
 		if not dungeon then
 			local bar, name = grouped and (friends or not F), names or not N
 			local up = friends or grouped and (name or not F)
 			here = (up and " - " .. (bar and "BAR" or grouped and "n" or "-") or " . .") .. (name and " n" or " -")
-			hereFight = (up and (F and not friends and name and " n " or " - ") .. (bar and "BAR" or grouped and "n" or "-")
-				or " . .") .. ((F and not vendors or name) and " n" or " -")
+			-- (2026-12-16: Friendly players' and vendors' name alone in a fight, only where their Names rows keep names up: not these.)
+			hereFight = (up and " - " .. (bar and "BAR" or grouped and "n" or "-") or " . .") .. (name and " n" or " -")
 			-- (2026-12-15, the user's rule: a kind held back whose game name option is on shows its name alone, follow.Shows.
 			-- Friendly players': UnitNameFriendlyPlayerName, vendors': UnitNameFriendlySpecialNPCName, on in every setup here.)
-			after = (up and ((friends or not F) and " BAR BAR" or (name and " n n" or " - -")) or " . .")
-				.. ((vendors or not F) and " BAR" or " n")
+			after = (up and ((friends or not F) and " BAR BAR" or " - -") or " . .")
+				.. ((vendors or not F) and " BAR" or " -")
 		end
 		return ("out [%s], cine [%s%s], fight [%s%s], left [%s%s], yours back"):format(out, cine, here, fight, hereFight, left, after)
 	end,

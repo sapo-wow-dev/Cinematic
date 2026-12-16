@@ -265,8 +265,13 @@ local function PassCells()
 							-- name comes as its row's own ticks say, so it is not read there.)
 							if shows ~= "plate" then Cell(tag .. " " .. u .. " " .. kind .. " (" .. shows .. "): no bar", bar < 0.05, "bar " .. bar) end
 							if shows == "none" then Cell(tag .. " " .. u .. " " .. kind .. ": nothing, no name", name < 0.05, "name " .. name) end
-							if shows == "name" and inFight then
-								Cell(tag .. " " .. u .. " " .. kind .. ": the name alone", name > 0.5, "name " .. name)
+							-- (2026-12-16, the user: the name alone only where the kind's Names row keeps names up; here every
+							-- Names row is empty, so none, and the Calm Timer's end and after it none either.)
+							if shows == "name" and inFight and u == "nameplate1" then
+								-- (Your target goes by its own rule: its name alone, whatever its kind's row says.)
+								Cell(tag .. " " .. u .. " " .. kind .. ": your target's name alone", name > 0.5, "name " .. name)
+							elseif shows == "name" and inFight then
+								Cell(tag .. " " .. u .. " " .. kind .. ": no name (its Names row is empty)", name < 0.05, "name " .. name)
 							end
 							if shows == "plate" and inFight and always and u == "nameplate1" then
 								Cell(tag .. " " .. u .. ": the plate", bar > 0.5, "bar " .. bar)
@@ -307,6 +312,21 @@ local function Lines()
 	end
 end
 
+-- The same, the kinds' Names rows ticked for fights: the name alone, as the user's 2026-12-15 rule had it.
+local function RowsTicked()
+	for _, inFight in ipairs({ true, false }) do
+		Setup(false, true, true, true)
+		for _, key in ipairs({ "HostileNPCs", "NeutralNPCs", "Enemies" }) do ns.db["nameCombat" .. key] = true end
+		ns.BumpSettings()
+		if inFight then Go(true) end
+		for u, kind in pairs(UNIT_KIND) do
+			local bar, name = Levels(u)
+			if inFight then Cell(("%s: Names rows ticked in fights, %s %s: the name alone"):format(client, u, kind), name > 0.5 and bar < 0.05, ("bar %s name %s"):format(bar, name)) end
+		end
+		Go(false)
+	end
+end
+
 local bad = 0
 for _, isBroken in ipairs({ false, true }) do
 	broken = isBroken
@@ -321,6 +341,7 @@ for _, isBroken in ipairs({ false, true }) do
 	RunDropdown()
 	PassCells()
 	Lines()
+	RowsTicked()
 	ns.follow.Shows, ns.follow.TargetNameHeld = real, realHeld
 	local ok = broken and fails > 0 or not broken and fails == 0
 	if not ok then bad = bad + 1 end
