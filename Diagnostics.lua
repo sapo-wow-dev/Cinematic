@@ -891,6 +891,15 @@ local function Summary()
 		add("game settings held: " .. table.concat(left, ", "))
 	end
 
+	-- (B75: the game's settings behind the minimap's quest areas and ? marks.)
+	if ns.MinimapGameSettings then
+		local ok, found = pcall(ns.MinimapGameSettings)
+		if ok and type(found) == "table" then
+			add(found[1])
+			add(found[3])
+		end
+	end
+
 	add("profile: " .. (ns.ActiveProfile and ns.ActiveProfile() or "?"))
 	-- Settings changed from the defaults (tables, like frame lists, left out).
 	local changed = {}

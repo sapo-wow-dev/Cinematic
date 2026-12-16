@@ -14959,6 +14959,18 @@ function ns.ReportMinimap()
 		Value(frame:IsShown()), Value(frame:IsVisible()), Value(frame:GetAlpha()),
 		Value(frame.GetEffectiveAlpha and frame:GetEffectiveAlpha()), Value(frame:GetScale()),
 		Value(frame:GetWidth()), Value(frame:GetHeight())))
+	-- (B75: read now, so the state it was read in is named: a paste taken faded
+	-- has its quest areas gone by our own hide, not the game's.)
+	local okAlpha, seen = pcall(function() return frame:GetEffectiveAlpha() end)
+	local up = okAlpha and type(seen) == "number" and not (issecretvalue and issecretvalue(seen)) and seen > 0.5
+	ns.Print(("read with the map %s (on screen alpha %s)"):format(up and "UP" or "FADED, not the map-up state",
+		okAlpha and Value(seen) or "?"))
+	if ns.MinimapGameSettings then
+		for _, line in ipairs(ns.MinimapGameSettings()) do ns.Print("  " .. line) end
+	end
+	if ns.MinimapIconState then
+		ns.Print("  quest areas, read " .. (up and "with the map up" or "FADED") .. ": " .. ns.MinimapIconState())
+	end
 	local count = ns.NumPoints(frame)
 	ns.Print(("  %d anchor%s"):format(count, count == 1 and "" or "s"))
 	for i = 1, count do

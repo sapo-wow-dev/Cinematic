@@ -934,6 +934,67 @@ function ns.MinimapIconState()
 		#methods > 0 and table.concat(methods, ", ") or "none on this client")
 end
 
+-- The game's own settings that decide whether the minimap draws quest areas and
+-- the ? marks (B75), for /cine debug minimap and the /cine log summary. Read-only,
+-- typed-command cost: a few GetCVar calls and one pass over the tracking list.
+local GAME_CVARS = { "questPOI", "minimapTrackedInfov4", "autoQuestWatch", "autoQuestProgress", "rotateMinimap",
+	"minimapZoom", "minimapInsideZoom", "minimapTrackingClosestOnly", "minimapTrackingShowAll" }
+local function CVarText(name)
+	if not GetCVar then return "no GetCVar" end
+	local ok, value = pcall(GetCVar, name)
+	if not ok then return "error" end
+	if issecretvalue and issecretvalue(value) then return "secret" end
+	return value == nil and "missing" or tostring(value)
+end
+-- (The tracking menu's entries: name=on/off(filter id), and whether a QuestPOIs one exists.)
+local function TrackingText()
+	local C = C_Minimap
+	if not (C and C.GetNumTrackingTypes and C.GetTrackingInfo) then return "no tracking API", false end
+	local okCount, count = pcall(C.GetNumTrackingTypes)
+	if not (okCount and type(count) == "number") then return "tracking count unreadable", false end
+	local questFilter = Enum and Enum.MinimapTrackingFilter and Enum.MinimapTrackingFilter.QuestPOIs
+	local list, questEntry = {}, nil
+	for i = 1, count do
+		local okInfo, info = pcall(C.GetTrackingInfo, i)
+		local filterID
+		if C.GetTrackingFilter then
+			local okFilter, filter = pcall(C.GetTrackingFilter, i)
+			if okFilter and type(filter) == "table" then filterID = filter.filterID end
+		end
+		local name = okInfo and type(info) == "table" and type(info.name) == "string" and info.name or "?"
+		local active = okInfo and type(info) == "table" and info.active == true
+		if questFilter and filterID == questFilter then questEntry = active and "on" or "off" end
+		list[#list + 1] = ("%s=%s%s"):format(name, active and "on" or "off", filterID and ("(" .. filterID .. ")") or "")
+	end
+	return ("%d entries: %s"):format(count, #list > 0 and table.concat(list, ", ") or "none"), questEntry
+end
+-- (The saved tracking bitmask by the game's own filter names; its default,
+-- 2162728, decodes as TaxiNode, Innkeeper, QuestPOIs, AccountCompletedQuests.)
+local function MaskText(raw)
+	local n = tonumber(raw)
+	local filters = Enum and Enum.MinimapTrackingFilter
+	if not (n and filters) then return "" end
+	local names = {}
+	for name, id in pairs(filters) do
+		-- (Each id is one bit, a power of two: that bit set = the quotient is odd.)
+		if type(id) == "number" and id > 0 and math.floor(n / id) % 2 == 1 then names[#names + 1] = name end
+	end
+	table.sort(names)
+	return " = " .. (#names > 0 and table.concat(names, "+") or "nothing")
+end
+function ns.MinimapGameSettings()
+	local lines = {}
+	local parts = {}
+	for _, name in ipairs(GAME_CVARS) do
+		parts[#parts + 1] = name .. "=" .. CVarText(name) .. (name == "minimapTrackedInfov4" and MaskText(CVarText(name)) or "")
+	end
+	lines[1] = "game settings for quest areas and ? marks: " .. table.concat(parts, ", ")
+	local text, questEntry = TrackingText()
+	lines[2] = "minimap tracking menu, " .. text
+	lines[3] = "tracking menu QuestPOIs entry: " .. (questEntry and ("yes, " .. questEntry) or "NONE in the list")
+	return lines
+end
+
 -- The quest, task and dig site areas (the blue shapes) ignore the minimap's
 -- alpha as well: their own alphas and ring sizes go to 0 while it's faded
 -- full size. The game can't say what they were, and Blizzard's UI never sets
