@@ -1,0 +1,7 @@
+# BlizzThreatPlates-Forever's named frames that Support/BlizzThreatPlates.lua
+# doesn't name, each with why it needs no line there (Tools/addon-check.py
+# check 3). Its parts on the nameplates have no names. One per line: name or
+# glob (*), a space, why. Checked against v1.4.17.7, 2026-12-12 (code read).
+
+BTP* its settings windows, menus, previews and monitors, opened by the player; BTPThreatWelcome is its welcome window, closed once
+ForeverNameplatesOptions its settings window

@@ -55,6 +55,7 @@ Support\DaylightUI.lua
 Support\Plater.lua
 Support\Platynator.lua
 Support\ThreatPlates.lua
+Support\BlizzThreatPlates.lua
 Support\HorizonSuite.lua
 Support\FlareUI.lua
 Support\FramesForever.lua

@@ -1,0 +1,50 @@
+# version 1.4.17.7
+EnableMouse(false or a variable) in BlizzThreatPlates-Forever/ATDCastbar.lua
+EnableMouse(false or a variable) in BlizzThreatPlates-Forever/ATDStyle.lua
+EnableMouse(false or a variable) in BlizzThreatPlates-Forever/BorderOptions.lua
+EnableMouse(false or a variable) in BlizzThreatPlates-Forever/ComboPoints.lua
+EnableMouse(false or a variable) in BlizzThreatPlates-Forever/DungeonQuestDisplayTrial.lua
+EnableMouse(false or a variable) in BlizzThreatPlates-Forever/FriendlyGuild.lua
+EnableMouse(false or a variable) in BlizzThreatPlates-Forever/FriendlyInjured.lua
+EnableMouse(false or a variable) in BlizzThreatPlates-Forever/GradientStyle.lua
+EnableMouse(false or a variable) in BlizzThreatPlates-Forever/JundiesStyle.lua
+EnableMouse(false or a variable) in BlizzThreatPlates-Forever/ModernNameplatesOptions.lua
+EnableMouse(false or a variable) in BlizzThreatPlates-Forever/ModernThreatOptions.lua
+EnableMouse(false or a variable) in BlizzThreatPlates-Forever/MoveAnythingPrototype.lua
+EnableMouse(false or a variable) in BlizzThreatPlates-Forever/NameplateAttachments.lua
+EnableMouse(false or a variable) in BlizzThreatPlates-Forever/NameplateBorders.lua
+EnableMouse(false or a variable) in BlizzThreatPlates-Forever/Options.lua
+EnableMouse(false or a variable) in BlizzThreatPlates-Forever/OptionsLauncher.lua
+EnableMouse(false or a variable) in BlizzThreatPlates-Forever/OptionsPrototype.lua
+EnableMouse(false or a variable) in BlizzThreatPlates-Forever/OptionsSidebar.lua
+EnableMouse(false or a variable) in BlizzThreatPlates-Forever/PerformanceMonitor.lua
+EnableMouse(false or a variable) in BlizzThreatPlates-Forever/QuestIconChoice.lua
+EnableMouse(false or a variable) in BlizzThreatPlates-Forever/QuickEditElementOptions.lua
+EnableMouse(false or a variable) in BlizzThreatPlates-Forever/StyleTextEditor.lua
+EnableMouse(false or a variable) in BlizzThreatPlates-Forever/TargetNames.lua
+EnableMouse(false or a variable) in BlizzThreatPlates-Forever/TargetOfTargetOptions.lua
+SetAlpha hook in BlizzThreatPlates-Forever/NameplateBorders.lua
+SetAlpha hook in BlizzThreatPlates-Forever/OptionsLauncher.lua
+SetAlpha hook in BlizzThreatPlates-Forever/OptionsTransitions.lua
+SetAlphaFromBoolean (secret alpha) in BlizzThreatPlates-Forever/ATDCastbar.lua
+SetIgnoreParentAlpha(true) in BlizzThreatPlates-Forever/ModernNameplatesOptions.lua
+frame BTPCastbarStyleDropdown
+frame BTPModernNameplateMenu
+frame BTPModernSelectorPopup
+frame BTPNameplateStyleDropdown
+frame BTPOverlayPositionOptions
+frame BTPPerformanceMonitor
+frame BTPPerformanceReport
+frame BTPQuestIconOptions
+frame BTPQuickEditResetConfirmation
+frame BTPThreatDisplayDropdown
+frame BTPThreatWelcome
+frame ForeverNameplatesOptions
+hooks CompactUnitFrame_OnShow
+hooks CompactUnitFrame_UpdateAll
+hooks CompactUnitFrame_UpdateHealth
+hooks CompactUnitFrame_UpdateHealthColor
+hooks CompactUnitFrame_UpdateLevel
+hooks CompactUnitFrame_UpdateMaxHealth
+hooks CompactUnitFrame_UpdateName
+partial mouse handling in BlizzThreatPlates-Forever/OptionsPrototype.lua

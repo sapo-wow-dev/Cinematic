@@ -731,13 +731,18 @@ end
 -- Nameplate addons drawing plates of their own (see ns.SetPlateAlpha in
 -- Effects.lua). Each joins the ones already there, as more than one can be
 -- loaded (a whole-UI suite with its nameplates part, and Plater).
--- fn(plate, alpha): alpha nil to let go of the plate.
-function ns.AddPlateAlpha(fn)
+-- fn(plate, alpha, bodyAlpha): alpha nil to let go of the plate. bodyAlpha:
+-- how far all but the name shows, on a plate kept up for its name alone (nil:
+-- as alpha).
+-- sleeps: it only adds parts to the game's own plate, so one that shows
+-- nothing may sleep (Plates/PlateSleep.lua), the game's unit frame hidden.
+function ns.AddPlateAlpha(fn, sleeps)
 	local other = ns.addonPlateAlpha
-	ns.addonPlateAlpha = other and function(plate, alpha)
-		other(plate, alpha)
-		fn(plate, alpha)
+	ns.addonPlateAlpha = other and function(plate, alpha, bodyAlpha)
+		other(plate, alpha, bodyAlpha)
+		fn(plate, alpha, bodyAlpha)
 	end or fn
+	if not sleeps then ns.addonPlatesAwake = true end
 end
 
 -- fn(plate): true if it keeps the game's unit frame at alpha 0 under its own.

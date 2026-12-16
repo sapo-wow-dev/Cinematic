@@ -1490,7 +1490,7 @@ markerWatcher:SetScript("OnEvent", function(_, event, unit)
 end)
 
 -- A nameplate addon drawing plates of its own sets this (see Support/Plater.lua):
--- fn(plate, alpha), alpha nil to let go of the plate.
+-- fn(plate, alpha, bodyAlpha), alpha nil to let go of the plate (ns.AddPlateAlpha).
 ns.addonPlateAlpha = nil
 -- And this, if it keeps the game's unit frame at alpha 0 under its own
 -- (Support/DaylightUI.lua): fn(plate), true to leave that frame's alpha be.
@@ -1500,7 +1500,7 @@ ns.addonPlateHidden = nil
 function ns.SetPlateAlpha(plate, alpha, bodyAlpha)
 	if alpha > 0 and plate then ns.plateSleep.Shown(plate) end -- (PlateSleep.lua)
 	if ns.addonPlateAlpha and plate and ns.Reachable(plate) then
-		ns.addonPlateAlpha(plate, alpha)
+		ns.addonPlateAlpha(plate, alpha, bodyAlpha)
 	end
 	if ns.addonPlateHidden and plate and ns.Reachable(plate)
 		and ns.addonPlateHidden(plate) then
