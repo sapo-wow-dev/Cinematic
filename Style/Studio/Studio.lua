@@ -506,7 +506,7 @@ function Studio.Body(parent, width, host)
 		self.cards = self.cards or {}
 		for _, card in ipairs(self.cards) do
 			card:Hide()
-			if card.leg then card.leg:Hide() card.legFill:Hide() card.legLine:Hide() card.stubL:Hide() card.stubR:Hide() end -- (on the legs' frame, not the card's)
+			if card.leg then card.leg:Hide() card.legFill:Hide() card.legLine:Hide() card.stubL:Hide() card.stubR:Hide() card.under:Hide() end -- (on the legs' frame, not the card's)
 		end
 		if self.cardClip then self.cardClip:Hide() end
 		self.cardsBottom = nil
@@ -530,6 +530,10 @@ function Studio.Body(parent, width, host)
 			local BACK = { 0.075, 0.075, 0.085 }
 			local DOWN = 12 -- (how far the picked tab reaches into the card)
 			local CLIP_BELOW = 15 -- (how far a tab behind's box runs past its bottom, to be cut off)
+			-- (The tabs' round box and the settings card's (below, ns.RoundBox(box, ..., 10)) the same corner: the
+			-- art's edge sits at a fixed share of it (texel 1.5 to 6 of 32), so a different corner put the two edges
+			-- in different pixel columns at some UI scales, 1 px apart: the user's shot 2026-12-16.)
+			local CORNER = 10
 			-- (The tabs behind clip to their row; the picked one and the legs aren't: made once.)
 			local clip = self.cardClip
 			if not clip then
@@ -537,7 +541,9 @@ function Studio.Body(parent, width, host)
 				clip:SetClipsChildren(true)
 				self.cardClip = clip
 				self.legFrame = CreateFrame("Frame", nil, self)
+				self.underFrame = CreateFrame("Frame", nil, self)
 			end
+			self.underFrame:SetFrameLevel(self:GetFrameLevel() + 2)
 			clip:SetFrameLevel(self:GetFrameLevel() + 1)
 			self.legFrame:SetFrameLevel(self:GetFrameLevel() + 3)
 			clip:Show()
@@ -564,6 +570,13 @@ function Studio.Body(parent, width, host)
 					-- jogged and left notches at some UI scales: the user's crop, pixels read 2026-12-16).)
 					card.shape = CreateFrame("Frame", nil, card)
 					card.shape:SetFrameLevel(math.max(0, card:GetFrameLevel() - 1)) -- (under the card's own words)
+					-- (The picked tab's fill under its clip's line, over the settings card's top edge: its patch is
+					-- cut off 2 under the tab, the edge band is thicker than that at some UI scales, so a faint line
+					-- crossed the tab's opening at x past the card's corner: the user's shot 2026-12-16, row 79. On a
+					-- frame outside the clip, 2 in from each side so the tab's own sides stay whole.)
+					card.under = self.underFrame:CreateTexture(nil, "ARTWORK", nil, -1)
+					card.under:SetTexture(FLAT)
+					card.under:SetVertexColor(K.RAISED[1], K.RAISED[2], K.RAISED[3], 1)
 					-- (In the gaps between tabs the card's top line was 2 rows thick (the tabs hide its upper
 					-- row, the gaps don't): this strip, the tab's color, hides it there too.)
 					card.gapCover = card:CreateTexture(nil, "ARTWORK", nil, -1)
@@ -585,9 +598,17 @@ function Studio.Body(parent, width, host)
 					-- (The first and last tab sit on the card's sides: there the card's rounded top corner
 					-- broke its edge under the tab, a gap in the line (the user's crop). Squared: the corner
 					-- filled the card's color, its side drawn up into the tab.)
+					-- (2026-12-16, the user's shot at another UI scale: a flat 1-unit line is never in the card's own
+					-- pixel column. The leg is the settings card's own side, cut from the same Round art
+					-- (its side strip, the edge and the fill), same corner, at the same place: one column by
+					-- construction, at any UI scale. The tab behind is the same art at the same corner.)
 					card.leg = legs:CreateTexture(nil, "ARTWORK", nil, 1)
-					card.leg:SetTexture(FLAT)
-					card.leg:SetWidth(1)
+					card.leg:SetTexture(ns.TEXTURES .. "Themes\\Shapes\\PanelRoundEdge")
+					ns.ThemeNoSnap(card.leg)
+					-- (19.5 tall, from 4 above the card's top: run q8780's pixels, 2 px gaps at both ends of a 13 tall leg,
+					-- the tab's side ends ~3 px above the card's top and the card's own straight side starts 14 units
+					-- under it. Overlaps in one opaque color, so they don't show.)
+					card.leg:SetSize(CORNER, 19.5)
 					-- (The picked tab's two side pieces over the card's line: its fill patch covers the line between
 					-- its sides, which left the sides' last pixel missing where they meet it, run q03cf's crop.)
 					card.stubL = legs:CreateTexture(nil, "ARTWORK", nil, 2)
@@ -597,8 +618,9 @@ function Studio.Body(parent, width, host)
 					card.stubR:SetTexture(FLAT)
 					card.stubR:SetSize(1, 4)
 					card.legFill = legs:CreateTexture(nil, "ARTWORK", nil, -2)
-					card.legFill:SetTexture(FLAT)
-					card.legFill:SetSize(11, 11)
+					card.legFill:SetTexture(ns.TEXTURES .. "Themes\\Shapes\\PanelRound")
+					ns.ThemeNoSnap(card.legFill)
+					card.legFill:SetSize(CORNER, 13)
 					card.legFill:SetVertexColor(K.RAISED[1], K.RAISED[2], K.RAISED[3], 1)
 					card.top = card:CreateTexture(nil, "ARTWORK")
 					card.top:SetTexture(FLAT)
@@ -636,12 +658,17 @@ function Studio.Body(parent, width, host)
 					function card.Paint(btn)
 						local on = btn.picked
 						local fill, edge = on and K.RAISED or btn.over and K.HOVER or BACK, btn.over and not on and K.HOVER_EDGE or K.EDGE
-						ns.RoundBox(btn.shape, fill, edge, 8)
+						ns.RoundBox(btn.shape, fill, edge, CORNER)
+						btn.under:SetShown(on and true or false)
 						btn.gapCover:SetVertexColor(fill[1], fill[2], fill[3], fill[4] or 1)
 						btn.gapCover:SetShown(not on)
 						btn.baseLine:SetVertexColor(K.EDGE[1], K.EDGE[2], K.EDGE[3], K.EDGE[4] or 1)
 						btn.baseLine:SetShown(not on)
-						btn.leg:SetVertexColor(K.EDGE[1], K.EDGE[2], K.EDGE[3], K.EDGE[4] or 1)
+						-- (The edge's color over the card's fill, opaque: where the leg overlaps the tab's side or the card's
+						-- own, two layers of a translucent edge made a brighter row.)
+						local ea = K.EDGE[4] or 1
+						btn.leg:SetVertexColor(K.EDGE[1] * ea + K.RAISED[1] * (1 - ea), K.EDGE[2] * ea + K.RAISED[2] * (1 - ea),
+							K.EDGE[3] * ea + K.RAISED[3] * (1 - ea), 1)
 						btn.legLine:SetVertexColor(K.EDGE[1], K.EDGE[2], K.EDGE[3], K.EDGE[4] or 1)
 						btn.stubL:SetVertexColor(K.EDGE[1], K.EDGE[2], K.EDGE[3], K.EDGE[4] or 1)
 						btn.stubR:SetVertexColor(K.EDGE[1], K.EDGE[2], K.EDGE[3], K.EDGE[4] or 1)
@@ -732,10 +759,18 @@ function Studio.Body(parent, width, host)
 				card:SetParent(clip)
 				card.shape:ClearAllPoints()
 				card.shape:SetPoint("TOPLEFT", card, "TOPLEFT", 0, 0)
-				-- (The last tab on the card's right side: its box 1 in, its edge art is drawn ~1 px further out than the
-				-- card's, a 1 px step at the line though the frames match to 0.0 px, run qaf6f's log. Tuned at one
-				-- UI scale (1 unit = 1.2 px): not known at others.)
-				card.shape:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", (i == n and eR > 0) and -1 or 0, -CLIP_BELOW)
+				-- (Its box the tab's own width, no pull-in for the last: the same corner as the settings card's puts both
+				-- edges in one column at any UI scale; the -1 was tuned to one scale, run qaf6f.)
+				card.shape:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", 0, -CLIP_BELOW)
+				-- (The tab's base line stops where the art's edge band starts (texel 1.5 of 32 of the corner, 0.47 units): carried
+				-- to the frame's side it stuck ~0.6 px out past the side's column, run q8eaf's right end.)
+				local LIP = 1.5 * CORNER / 32
+				card.baseLine:ClearAllPoints()
+				card.baseLine:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", (i == 1 and eL > 0) and LIP or 0, -2)
+				card.baseLine:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", (i == n and eR > 0) and -LIP or 0, -2)
+				card.under:ClearAllPoints()
+				card.under:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 2, DOWN - 6)
+				card.under:SetPoint("TOPRIGHT", card, "BOTTOMRIGHT", -2, DOWN + 1)
 				card.gapCover:ClearAllPoints()
 				card.gapCover:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", i == 1 and 0 or -GAP / 2, -1)
 				card.gapCover:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", i == n and 0 or GAP / 2, -1)
@@ -759,7 +794,7 @@ function Studio.Body(parent, width, host)
 				if side then
 					-- (On the card's line, ~1 under its top: the art's.)
 					card.legLine:ClearAllPoints()
-					card.legLine:SetPoint("TOP" .. side, card, "BOTTOM" .. side, 0, -1)
+					card.legLine:SetPoint("TOP" .. side, card, "BOTTOM" .. side, side == "LEFT" and LIP or -LIP, -1) -- (LIP: as the base line's)
 				end
 				if side then
 					card.leg:ClearAllPoints()
@@ -767,16 +802,15 @@ function Studio.Body(parent, width, host)
 					-- same pixel column as the card's edge, not 1 off it, and not up inside the tab, where the
 					-- tab's own side is: both made a line 2 thick, the user's crops 2026-12-16, run q03cf.)
 					local box = self.host and self.host.box
-					if box then
-						-- (1 in: the card's edge is drawn 1 inside its frame, run qc098's pixels: its side in column
-						-- 2193 below the leg's, which sat in 2194 beside it.)
-						card.leg:SetPoint("TOP" .. side, box, "TOP" .. side, side == "LEFT" and 1 or -1, 0)
-					else
-						card.leg:SetPoint("TOP" .. side, card, "BOTTOM" .. side, side == "LEFT" and 1 or -1, up)
-					end
-					card.leg:SetHeight(13)
+					-- (The art's side strip at the box's own side: the same pixels as the box's.)
+					local anchor, at = box or card, box and "TOP" or "BOTTOM"
+					card.leg:SetPoint("TOP" .. side, anchor, at .. side, 0, (box and 0 or up) + 4)
 					card.legFill:ClearAllPoints()
-					card.legFill:SetPoint("TOP" .. side, card, "BOTTOM" .. side, side == "LEFT" and 1 or -1, up - 1)
+					card.legFill:SetPoint("TOP" .. side, anchor, at .. side, 0, box and -2 or up - 2) -- (2 under: the tab's own fill covers the first 2)
+					local u0, u1 = 0, 0.25
+					if side == "RIGHT" then u0, u1 = 0.75, 1 end
+					card.leg:SetTexCoord(u0, u1, 0.25, 0.75)
+					card.legFill:SetTexCoord(u0, u1, 0.25, 0.75)
 				end
 				-- (Over the card's box, which is drawn under this column: StyleEditorPage's.)
 				card:SetFrameLevel(self:GetFrameLevel() + 2)

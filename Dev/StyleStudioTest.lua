@@ -446,7 +446,7 @@ local function LookD(r, name, frameId, host, page, preview, holder, box, n)
 			end
 			if each.leg and each.leg:IsVisible() then
 				-- (on the settings card's own side column, as anchored to it)
-				local e = k == 1 and card:GetLeft() + 1 or card:GetRight() - 1
+				local e = k == 1 and card:GetLeft() or card:GetRight()
 				local got = k == 1 and each.leg:GetLeft() or each.leg:GetRight()
 				if not (got and e and math.abs(got - e) <= 0.3) then bad[#bad + 1] = tostring(each.partId) .. " leg off the edge" end
 			end
@@ -483,6 +483,30 @@ local function LookD(r, name, frameId, host, page, preview, holder, box, n)
 				end
 			end
 			r:Log(("%s: junction px (card, tabs, legs): %s"):format(name, table.concat(parts, " | ")))
+			-- (The art's edge band, in screen pixels: the Round art's line lies from texel 1.5 to 6 of the 32 a corner
+			-- covers, so its columns are the frame's side + 1.5t .. 6t, t = corner / 32 units. The first and last
+			-- tab's shape against the box's, on their outer side: one column, any UI scale; 2026-12-16.)
+			local function band(frame, corner, left)
+				local t = corner / 32
+				local edge = px(frame, left and frame:GetLeft() or frame:GetRight())
+				local u = px(frame, 1)
+				if not (edge and u) then return nil end
+				if left then return edge + 1.5 * t * u, edge + 6 * t * u end
+				return edge - 6 * t * u, edge - 1.5 * t * u
+			end
+			local steps, cols, shown = {}, {}, {}
+			for _, each in ipairs(host.body.cards or {}) do if each:IsVisible() then shown[#shown + 1] = each end end
+			for k, each in ipairs(shown) do
+				if (k == 1 or k == #shown) and each.shape then
+					local left = k == 1
+					local t0, t1 = band(each.shape, 10, left)
+					local b0, b1 = band(card, 10, left)
+					steps[#steps + 1] = ("%s %s tab %s..%s box %s..%s"):format(tostring(each.partId), left and "L" or "R", f(t0), f(t1), f(b0), f(b1))
+					if not (t0 and b0 and math.abs(t0 - b0) < 0.05 and math.abs(t1 - b1) < 0.05) then cols[#cols + 1] = tostring(each.partId) .. " " .. (left and "L" or "R") end
+				end
+			end
+			r:Log(("%s: edge band px: %s"):format(name, table.concat(steps, " | ")))
+			r:Verdict(#cols == 0, ("%s: tab edge and card edge in the same pixel columns (%s)"):format(name, #cols > 0 and table.concat(cols, ", ") or "first and last"))
 		end
 	end
 	-- (A heading named as the picked tab: gone.)

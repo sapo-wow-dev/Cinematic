@@ -253,3 +253,17 @@ Built: no title row or switch over the stage on the five tabs (a 12 px spacer); 
 | q8622 follow-up | 2026-12-16 | stylestudio lookc | queued: junction px log (card, tabs, legs, tab-card difference) | the numbers |
 | qaf6f | 2026-12-16 | stylestudio lookc | 272/0; junction px: first tab left = card left and last tab right = card right on all 5 pages (tab-card 0.0 px); legs 1.2 px wide, 1.2 px in (1 unit = 1.2 px here) | the 1 px step is the edge art, not the frames |
 | q10ed | 2026-12-16 | stylestudio lookc | 272/0; right edge: tab side and card side in the same pixel columns (2192-2193) on Cast Bars (pixels), Default/Quick/Auras crops one line; a 1-2 px nub of the line past the side at the line row | tuned at one UI scale (1 unit = 1.2 px) |
+
+## Junction at any UI scale (2026-12-16, the user's shot at another scale)
+Built: tab boxes use corner 10 like the settings card (the art's edge sits at a fixed share of the corner, so 8 vs 10 put the edges in different pixel columns); the leg is the card's own side strip of the Round art, anchored to the card's side (19.5 tall from 4 above its top, opaque edge color); an unclipped fill strip under the picked tab covers the card's top edge; the first/last tab's base line stops 0.47 units short of the side; lookc logs `edge band px` and a verdict that tab and card edge columns match.
+| Run | Date | Command | Answered | Still open |
+|-----|------|---------|----------|------------|
+| q8780 | 2026-12-16 | stylestudio lookc | 277/0; edge band px tab = card on Default, Quick, Auras, Cast Bars; faint line gone; side column 1480 on all, but 2 px gaps at both ends of a 13 tall leg (pixels) | gaps |
+| q8eaf | 2026-12-16 | stylestudio lookc | 277/0; leg 19.5 tall: side unbroken left and right on all four pages (pixels) | a 1 px nub of the top line past the last tab's side |
+| q08fb | 2026-12-16 | stylestudio lookc | 277/0 (log no longer readable; pixels only): base line inset; nub still in the Quick crop | legLine inset untested |
+
+## Reevaluation before run 4 (junction at any UI scale)
+- Broke: "the last tab's top line ends on its side's column" didn't hold: the baseLine inset alone left a 1 px nub at the line row, so another piece (legLine, carried to the frame's side) sticks out; and q08fb's log was gone when read, so its verdicts are unread.
+- Unknown: is the nub gone with legLine inset 0.47 units (Quick, Default, Auras, Cast Bars, right end and the left end of a non-picked first tab)? do the edge band verdicts still pass? any other UI scale (not testable here)?
+- Covers: this run's pixels at both ends on four pages and its log, read the same turn it ends; other scales are not covered.
+| qd731 | 2026-12-16 | stylestudio lookc | 277/0, edge band tab = card on all four pages; side column unbroken both sides (pixels, Default, Quick, Auras, Cast Bars); the top line now ends inside the side's band (column 2194 = 56, 2195 = background) | right side steps 52 to 55 at the line; other UI scales not seen |
