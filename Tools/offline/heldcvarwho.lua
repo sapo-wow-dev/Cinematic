@@ -112,7 +112,8 @@ end]], "@Interface/AddOns/Blizzard_SharedXMLBase/CvarUtil.lua"))()
 end
 local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", Install)
 -- (The keys by Core.lua's own handling: Respect Blizzard setting off; its section below ticks them.)
-ns.db.followEnemyPlates, ns.db.followFriendlyPlates, ns.db.followFriendlyNPCs, ns.db.followGameNames = false, false, false, false
+ns.db.followEnemyPlates, ns.db.followFriendlyPlates, ns.db.followFriendlyNPCs, ns.db.followEnemyNames, ns.db.followFriendlyNames,
+	ns.db.followFriendlyNPCNames = false, false, false, false, false, false
 
 -- A chunk of code run as `source`: "@Interface/..." a file, else a string
 -- chunk. padding: blank lines first, for a line number of its own.

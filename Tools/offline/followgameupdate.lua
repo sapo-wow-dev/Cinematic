@@ -21,7 +21,8 @@ local function Load(db)
 end
 local function Both(settings, value) return settings.followEnemyPlates == value
 	and settings.followFriendlyPlates == value and settings.followFriendlyNPCs == value
-	and settings.followGameNames == value end
+	and settings.followEnemyNames == value and settings.followFriendlyNames == value
+	and settings.followFriendlyNPCNames == value end
 
 -- From before: an account with settings, a saved profile and no mark.
 local old = Load({ handlePlates = true, plateCombatEnemyNPCs = true, profile = "Mine", profiles = { Mine = { handlePlates = true } } })
@@ -34,7 +35,7 @@ Check("from before: their saved profile reads it on", old.db.profiles.Mine.follo
 old.db.followEnemyPlates = false
 local again = Load(old.db)
 Check("from before: unticked, still unticked after a reload", again.db.followEnemyPlates == false
-	and again.db.followFriendlyPlates == true and again.db.followGameNames == true)
+	and again.db.followFriendlyPlates == true and again.db.followEnemyNames == true)
 
 -- The Friendly NPCs tab's own switch (2026-12-15): a player who had the Friendly tab off had its NPC rows
 -- off with it, so the new tab starts off too (account and saved profile); one with it on keeps it on.
@@ -61,7 +62,8 @@ local function Import(since, settings)
 end
 local from = Import(20261214, { handlePlates = true })
 Check("a code from before: nothing turned off (reads the default, on)", from.followEnemyPlates ~= false
-	and from.followFriendlyPlates ~= false and from.followFriendlyNPCs ~= false and from.followGameNames ~= false
+	and from.followFriendlyPlates ~= false and from.followFriendlyNPCs ~= false and from.followEnemyNames ~= false
+	and from.followFriendlyNames ~= false and from.followFriendlyNPCNames ~= false
 	and ns.DEFAULTS.followEnemyPlates == true and ns.DEFAULTS.followFriendlyNPCs == true)
 local code = ns.ExportProfile(ns.ActiveProfile(), true)
 local read = ns.ReadSharedProfile(code)
@@ -111,9 +113,10 @@ local function Boxes(key)
 	end
 	return found
 end
-local enemyBox, friendBox, nameBox = Boxes("followEnemyPlates")[1], Boxes("followFriendlyPlates")[1], Boxes("followGameNames")[1]
+local enemyBox, friendBox, nameBox = Boxes("followEnemyPlates")[1], Boxes("followFriendlyPlates")[1], Boxes("followEnemyNames")[1]
 local npcBox = Boxes("followFriendlyNPCs")[1]
-Check("one box each", #Boxes("followEnemyPlates") == 1 and #Boxes("followFriendlyPlates") == 1 and #Boxes("followGameNames") == 1
+Check("one box each", #Boxes("followEnemyPlates") == 1 and #Boxes("followFriendlyPlates") == 1 and #Boxes("followEnemyNames") == 1
+	and #Boxes("followFriendlyNames") == 1 and #Boxes("followFriendlyNPCNames") == 1 and #Boxes("followGameNames") == 0
 	and #Boxes("followFriendlyNPCs") == 1)
 if enemyBox and friendBox and nameBox and npcBox then
 	-- (The stand-in never shows the window, so nothing on the page is painted: here.)
@@ -244,10 +247,46 @@ if enemyBox and friendBox and nameBox and npcBox then
 	Check("Friendly line, Minions off: " .. Line(friendBox), Line(friendBox) == "Friendly players: On    Minions: Off")
 	Set({ nameplateShowFriendlyPlayers = "0" })
 	Check("Friendly line, main off: it alone: " .. Line(friendBox), Line(friendBox) == "Friendly players: Off")
+	-- The Names tabs' lines (2026-12-15): the players' option always, the rest where off, the NPC Names dropdown's
+	-- choice always, as the game's own window has it, in its color: green all the tab's NPC rows, yellow some, red none.
+	local friendNames, npcNames = Boxes("followFriendlyNames")[1], Boxes("followFriendlyNPCNames")[1]
+	Set({ UnitNameEnemyPlayerName = "1", UnitNameEnemyMinionName = "1", UnitNameNonCombatCreatureName = "1",
+		UnitNameFriendlyPlayerName = "1", UnitNameFriendlyMinionName = "1", UnitNameOwn = "1" })
+	local CHOICES = { { "1000", "Quest NPCs", "red", "yellow" }, { "1100", "Hostile and Quest NPCs", "yellow", "yellow" },
+		{ "1110", "Hostile, Quest, and Interactive NPCs", "yellow", "yellow" }, { "0001", "All NPCs", "green", "green" },
+		{ "0000", "None", "red", "red" }, { "0110", "Custom", "yellow", "yellow" }, { "0100", "Custom", "yellow", "red" } }
+	local COLORS = { green = "|cff40e040", yellow = "|cffffd100", red = "|cffff6040" }
+	for _, each in ipairs(CHOICES) do
+		local map = {}
+		for i, cvar in ipairs({ "UnitNameFriendlySpecialNPCName", "UnitNameHostleNPC", "UnitNameInteractiveNPC", "UnitNameNPC" }) do
+			map[cvar] = each[1]:sub(i, i)
+		end
+		Set(map)
+		Check("Names Enemy line, " .. each[2] .. ": " .. Line(nameBox):gsub("\n", " / "),
+			Line(nameBox) == "Enemy players: On\nNPC names: " .. each[2]
+			and nameBox.state:GetText():find("NPC names: " .. COLORS[each[3]] .. each[2], 1, true) ~= nil)
+		Check("Names Friendly NPCs line, " .. each[2] .. ": " .. Line(npcNames), Line(npcNames) == "NPC names: " .. each[2]
+			and npcNames.state:GetText():find("NPC names: " .. COLORS[each[4]] .. each[2], 1, true) ~= nil)
+	end
+	Check("Names Friendly line, all on: the players alone: " .. Line(friendNames), Line(friendNames) == "Friendly players: On")
+	-- (The Minions boxes alone: pets, guardians and totems still on beside them.)
+	Set({ UnitNameEnemyMinionName = "0", UnitNameFriendlyMinionName = "0", UnitNameEnemyPetName = "1", UnitNameFriendlyPetName = "1",
+		UnitNameOwn = "0", UnitNameNonCombatCreatureName = "0" })
+	Check("Names Friendly line, Minions and My name off: " .. Line(friendNames),
+		Line(friendNames) == "Friendly players: On    Minions: Off    My name: Off")
+	Check("Names Enemy line, Minions and Critters off: " .. Line(nameBox):gsub("\n", " / "),
+		Line(nameBox) == "Enemy players: On    Minions: Off    Critters and pets: Off\nNPC names: Custom")
+	Check("the Minions rows follow the game's Minions boxes, pets still on: held back",
+		ns.follow.HoldsName("EnemyMinions") and ns.follow.HoldsName("FriendlyMinions") and ns.follow.HoldsName("GroupMinions"))
+	Set({ UnitNamePlayerGuild = "0" })
+	Check("Guild names never held back (the game's window has no box for them)", not ns.follow.HoldsName("Guild")
+		and not ns.follow.RowOff("name", "Guild"))
+	Click(friendNames, false)
+	Click(npcNames, false)
 	Click(nameBox, false)
 	Click(friendBox, false)
 	Click(npcBox, false)
-	StaticPopupDialogs.CINEMATIC_RESET_PAGE.OnAccept(nil, nameBox:GetParent())
+	StaticPopupDialogs.CINEMATIC_RESET_PAGE.OnAccept(nil, ns.follow.page)
 	Check("the page's Reset: every box as it started", Both(ns.db, true))
 end
 print(fails == 0 and "ALL PASS" or (fails .. " FAIL"))

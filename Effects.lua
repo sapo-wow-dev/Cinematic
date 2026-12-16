@@ -529,8 +529,8 @@ function ns.SyncNameRow(group)
 		end
 		return
 	end
-	-- (The Names page respecting the game's options: they're yours alone.)
-	if ns.follow.Names() then return end
+	-- (Its tab respecting the game's options: they're yours alone.)
+	if ns.follow.Names(group.key) or group.cvars[1] and ns.follow.KeepsName(group.cvars[1]) then return end
 	ns.SyncNameRowAlone(group)
 	for _, cvar in ipairs(group.cvars) do
 		for _, other in ipairs(ns.NAME_GROUPS) do
@@ -559,7 +559,7 @@ function ns.SyncNameRowAlone(group)
 			for _, cvar in ipairs(group.cvars) do
 				SetOwnValue(cvar, "1")
 			end
-			if AllNPCRowsTicked() then
+			if AllNPCRowsTicked() and not ns.follow.KeepsName(NPC_ALL) then
 				SetOwnValue(NPC_ALL, "1")
 			end
 		end
@@ -568,6 +568,8 @@ function ns.SyncNameRowAlone(group)
 	for _, cvar in ipairs(group.cvars) do
 		SetOwnValue(cvar, "0")
 	end
+	-- (All NPCs is the other NPC tab's too: yours while that one respects the game's options.)
+	if ns.follow.KeepsName(NPC_ALL) then return end
 	SetOwnValue(NPC_ALL, "0")
 	if all then
 		for _, other in ipairs(ns.NAME_GROUPS) do
@@ -576,6 +578,23 @@ function ns.SyncNameRowAlone(group)
 					SetOwnValue(cvar, "1")
 				end
 			end
+		end
+	end
+end
+
+-- A Names tab's Respect Blizzard box unticked: its ticked rows' settings on,
+-- as the Nameplates page's do (ns.EnsurePlateRows). Only ever on: an unticked
+-- row's are left as they are. In a fight, as it ends (pendingPlateRows.names).
+function ns.EnsureNameRows(box)
+	if ns.db.handleNames == false or ns.db[box] == true then return end
+	if InCombatLockdown() then
+		ns.plates.NamesPending(box)
+		return
+	end
+	for _, group in ipairs(ns.NAME_GROUPS) do
+		if ns.follow.nameBoxOf[group.key] == box and not group.ofKind and not ns.NameTabOff(group.key)
+			and NameRowTicked(group) then
+			ns.SyncNameRow(group)
 		end
 	end
 end
@@ -5345,6 +5364,11 @@ local PLATE_ROW_PARENT = { EnemyMinions = "Enemies", EnemyMinor = "EnemyNPCs", N
 local UNIT_ROW_KIND = { MyPet = "FriendlyMinions", GroupMembers = "Friends", GroupMinions = "FriendlyMinions",
 	NearbyEnemies = "EnemyNPCs", ServiceNPCs = "FriendlyNPCs", RecentAllies = "Friends", TRP3Players = "Friends" } -- (enemy players' too: EnablePlateRow)
 local pendingPlateRows = {}
+-- (names: the Names tabs' boxes unticked in the fight, ns.EnsureNameRows.)
+function ns.plates.NamesPending(box)
+	pendingPlateRows.names = pendingPlateRows.names or {}
+	pendingPlateRows.names[box] = true
+end
 
 -- The Game Settings page: the HUD row that sets your own value of a name or
 -- plate setting (SetOwnValue wrote it: cvarsOurs), as its id (name:<row>,
@@ -5459,7 +5483,7 @@ end
 
 -- Whether none of the rows writes this setting of the player's now.
 function ns.plates.NoRowWrites(cvar)
-	return ns.plates.RowsStillWant(cvar) == false or ns.follow.Names() and cvar:find("^UnitName") ~= nil
+	return ns.plates.RowsStillWant(cvar) == false or ns.follow.KeepsName(cvar)
 end
 
 -- A page's Respect Blizzard setting ticked (Plates/FollowGame.lua): what the
@@ -6663,9 +6687,12 @@ function ns.UpdatePlates(cinematic, elapsed)
 		ns.ShowPlatesNow()
 	end
 	if next(pendingPlateRows) and not inCombat then
+		local names = pendingPlateRows.names
+		pendingPlateRows.names = nil
 		for kind, only in pairs(pendingPlateRows) do
 			ns.EnablePlateRow(kind, only ~= true and only or nil)
 		end
+		for box in pairs(names or {}) do ns.EnsureNameRows(box) end
 	end
 
 	local target = hide and 0 or 1

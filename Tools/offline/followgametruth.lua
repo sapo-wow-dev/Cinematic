@@ -132,14 +132,13 @@ local KIND = {
 	EnemyNPCs = { plate = { "nameplateShowEnemies" }, name = { "UnitNameHostleNPC", "UnitNameNPC" } },
 	NeutralNPCs = { plate = { "nameplateShowEnemies" }, name = { "UnitNameNPC" } },
 	EnemyMinions = { plate = { "nameplateShowEnemies" }, any = { "nameplateShowEnemyMinions", "nameplateShowEnemyPets",
-		"nameplateShowEnemyGuardians", "nameplateShowEnemyTotems" }, name = { "UnitNameEnemyMinionName", "UnitNameEnemyPetName",
-		"UnitNameEnemyGuardianName", "UnitNameEnemyTotemName" } },
+		"nameplateShowEnemyGuardians", "nameplateShowEnemyTotems" }, name = { "UnitNameEnemyMinionName" } },
 	EnemyMinor = { plate = { "nameplateShowEnemies", "nameplateShowEnemyMinus" }, name = { "UnitNameHostleNPC", "UnitNameNPC" } },
 	NeutralMinor = { plate = { "nameplateShowEnemies", "nameplateShowEnemyMinus" }, name = { "UnitNameNPC" } },
 	Friends = { plate = { "nameplateShowFriendlyPlayers" }, name = { "UnitNameFriendlyPlayerName" } },
 	FriendlyMinions = { plate = { "nameplateShowFriendlyPlayers" }, any = { "nameplateShowFriendlyPlayerMinions",
 		"nameplateShowFriendlyPlayerPets", "nameplateShowFriendlyPlayerGuardians", "nameplateShowFriendlyPlayerTotems" },
-		name = { "UnitNameFriendlyMinionName", "UnitNameFriendlyPetName", "UnitNameFriendlyGuardianName", "UnitNameFriendlyTotemName" } },
+		name = { "UnitNameFriendlyMinionName" } },
 	FriendlyNPCs = { plate = { "nameplateShowFriendlyNPCs" }, name = { "UnitNameInteractiveNPC", "UnitNameFriendlySpecialNPCName", "UnitNameNPC" } },
 }
 local ENEMY_KIND = { Enemies = true, EnemyNPCs = true, NeutralNPCs = true, EnemyMinions = true, EnemyMinor = true, NeutralMinor = true }
@@ -178,13 +177,47 @@ local function RunTable()
 						ns.db.followEnemyPlates = ENEMY_KIND[kind] and tabBox or false
 						ns.db.followFriendlyPlates = not ENEMY_KIND[kind] and kind ~= "FriendlyNPCs" and tabBox or false
 						ns.db.followFriendlyNPCs = kind == "FriendlyNPCs" and tabBox or false
-						ns.db.followGameNames = namesBox
+						-- (Its own Names tab's box; the other two the other way, so a kind going by one of those fails.)
+						local mine = ENEMY_KIND[kind] and "followEnemyNames" or kind == "FriendlyNPCs" and "followFriendlyNPCNames"
+							or "followFriendlyNames"
+						for _, box in ipairs({ "followEnemyNames", "followFriendlyNames", "followFriendlyNPCNames" }) do
+							if box == mine then ns.db[box] = namesBox else ns.db[box] = not namesBox end
+						end
 						ns.follow.Changed()
 						local want, got = Truth(plateOn, nameOn, tabBox, namesBox), ns.follow.Shows(kind)
 						Cell(("%s: %s plate %s, name %s, tab box %s, Names box %s"):format(client, kind, plateOn and "on" or "off",
 							nameOn and "on" or "off", tostring(tabBox), tostring(namesBox)), got == want,
 							("shows %s, the rule says %s"):format(tostring(got), want))
 					end
+				end
+			end
+		end
+	end
+end
+-- The game's NPC Names dropdown: what each choice lets show (the settings as the game writes them, All NPCs turning
+-- the other three off), per row, x its tab's box. mixed: none of the five.
+local DROPDOWN = {
+	quest = { "1000", FriendlyNPCs = true },
+	hostile = { "1100", HostileNPCs = true, FriendlyNPCs = true },
+	interactive = { "1110", HostileNPCs = true, FriendlyNPCs = true, ServiceNPCs = true },
+	all = { "0001", HostileNPCs = true, NeutralNPCs = true, FriendlyNPCs = true, ServiceNPCs = true },
+	none = { "0000" },
+	mixed = { "0110", HostileNPCs = true, FriendlyNPCs = true, ServiceNPCs = true },
+}
+local function RunDropdown()
+	for choice, shows in pairs(DROPDOWN) do
+		Reset()
+		for i, cvar in ipairs({ "UnitNameFriendlySpecialNPCName", "UnitNameHostleNPC", "UnitNameInteractiveNPC", "UnitNameNPC" }) do
+			SetCVar(cvar, shows[1]:sub(i, i))
+		end
+		for _, enemy in ipairs({ true, false }) do
+			for _, npc in ipairs({ true, false }) do
+				ns.db.followEnemyNames, ns.db.followFriendlyNPCNames, ns.db.followFriendlyNames = enemy, npc, true
+				ns.follow.Changed()
+				for row, box in pairs({ HostileNPCs = enemy, NeutralNPCs = enemy, FriendlyNPCs = npc, ServiceNPCs = npc }) do
+					local want = box and not shows[row] or false
+					Cell(("%s: NPC Names %s, enemy box %s, NPC box %s, %s"):format(client, choice, tostring(enemy), tostring(npc), row),
+						ns.follow.HoldsName(row) == want, "held back should be " .. tostring(want))
 				end
 			end
 		end
@@ -207,7 +240,8 @@ local function Setup(plateOn, nameOn, always, boxes)
 	for key, val in pairs(KEYS) do ns.db[key] = val end
 	ns.db.frameRules = {}
 	ns.db.savedCVars, ns.db.cvarsLeftAlone, ns.db.cvarsBefore = {}, {}, nil
-	ns.db.followEnemyPlates, ns.db.followFriendlyPlates, ns.db.followFriendlyNPCs, ns.db.followGameNames = boxes, boxes, boxes, boxes
+	ns.db.followEnemyPlates, ns.db.followFriendlyPlates, ns.db.followFriendlyNPCs = boxes, boxes, boxes
+	ns.db.followEnemyNames, ns.db.followFriendlyNames, ns.db.followFriendlyNPCNames = boxes, boxes, boxes
 	ns.BumpSettings()
 	ns.follow.Changed()
 	now = now + 20
@@ -284,6 +318,7 @@ for _, isBroken in ipairs({ false, true }) do
 		ns.follow.TargetNameHeld = function() return true end
 	end
 	RunTable()
+	RunDropdown()
 	PassCells()
 	Lines()
 	ns.follow.Shows, ns.follow.TargetNameHeld = real, realHeld

@@ -1522,7 +1522,8 @@ function AgainstDefaults(saved, base)
 	end
 	EachRowSetting(saved, function(k, v) shared[k] = v end)
 	-- (Always said, so a code keeps each box as its maker had it.)
-	for _, k in ipairs({ "followEnemyPlates", "followFriendlyPlates", "followFriendlyNPCs", "followGameNames" }) do
+	for _, k in ipairs({ "followEnemyPlates", "followFriendlyPlates", "followFriendlyNPCs", "followEnemyNames",
+		"followFriendlyNames", "followFriendlyNPCNames" }) do
 		shared[k] = saved[k]
 		if shared[k] == nil then shared[k] = base[k] end
 	end

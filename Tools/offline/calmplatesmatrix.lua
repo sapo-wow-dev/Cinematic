@@ -25,7 +25,8 @@ local function Install()
 end
 local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", Install)
 -- (Its rows by their ticks alone, not by the game's own options: Respect Blizzard setting off.)
-ns.db.followEnemyPlates, ns.db.followFriendlyPlates, ns.db.followFriendlyNPCs, ns.db.followGameNames = false, false, false, false
+ns.db.followEnemyPlates, ns.db.followFriendlyPlates, ns.db.followFriendlyNPCs, ns.db.followEnemyNames, ns.db.followFriendlyNames,
+	ns.db.followFriendlyNPCNames = false, false, false, false, false, false
 local db = ns.db
 db.handlePlates, db.calmTime = true, 10
 ns.PlateSuffix = function() return "World" end

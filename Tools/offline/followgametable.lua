@@ -73,6 +73,32 @@ Check("Friendly NPCs' box off: Service NPCs not held (its kinds: Friendly NPCs b
 ns.db.followEnemyPlates, ns.db.followFriendlyPlates, ns.db.followFriendlyNPCs = true, true, true
 GetCVar = real
 
+-- The Names page's rows the same way, by its own boxes: Target, the mouse's, All names and Guild names by none.
+local NAME_BOX = { Enemies = "followEnemyNames", EnemyMinions = "followEnemyNames", HostileNPCs = "followEnemyNames",
+	NeutralNPCs = "followEnemyNames", Critters = "followEnemyNames", FriendlyNPCs = "followFriendlyNPCNames",
+	ServiceNPCs = "followFriendlyNPCNames", YourTarget = "none", YourMouseover = "none", AllNames = "none", Guild = "none" }
+local realGet = GetCVar
+GetCVar = function(name) if name:lower():find("^unitname") then return "0" end return realGet(name) end
+follow.Changed()
+for _, box in ipairs({ "followEnemyNames", "followFriendlyNames", "followFriendlyNPCNames" }) do
+	for _, each in ipairs({ "followEnemyNames", "followFriendlyNames", "followFriendlyNPCNames" }) do ns.db[each] = each == box end
+	local wrong = {}
+	for row in pairs(names) do
+		if follow.HoldsName(row) ~= ((NAME_BOX[row] or "followFriendlyNames") == box) then wrong[#wrong + 1] = row end
+	end
+	Check(box .. " alone: its tab's rows, no other's", wrong)
+end
+GetCVar = realGet
+-- Every setting a Names row writes goes by its tab's box (Guild names' by none).
+local loose = {}
+for _, each in ipairs({ "followEnemyNames", "followFriendlyNames", "followFriendlyNPCNames" }) do ns.db[each] = true end
+for _, group in ipairs(ns.NAME_GROUPS) do
+	for _, cvar in ipairs(group.cvars) do
+		if follow.KeepsName(cvar) ~= (group.key ~= "Guild") then loose[#loose + 1] = cvar end
+	end
+end
+Check("every box ticked: no name setting is ours to write, Guild names' aside", loose)
+
 -- Every kind with plate options has name options too (follow.Shows reads both sides).
 local oneSided = {}
 for row, line in pairs(follow.PLATES) do

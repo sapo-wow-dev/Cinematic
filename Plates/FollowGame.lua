@@ -1,8 +1,10 @@
 -- The Nameplates and Names pages respecting the player's own game options:
 -- Respect Blizzard setting, a box on the Enemy tab (followEnemyPlates), one on
 -- the Friendly tab (followFriendlyPlates), one on the Friendly NPCs tab
--- (followFriendlyNPCs) and one for the Names page (followGameNames). Ticked: the game's option says whether a row can show at
--- all, the row's own boxes when. With enemy nameplates off in the game,
+-- (followFriendlyNPCs), and the same three on the Names page (followEnemyNames,
+-- followFriendlyNames, followFriendlyNPCNames; its Target and Extras tabs have
+-- none). Ticked: the game's option says whether a row can show at all, the
+-- row's own boxes when. With enemy nameplates off in the game,
 -- CineMode shows no enemy bars (till 2026-12-13 its default rows put them on
 -- for everyone). Unticked: the rows alone. Your target goes by the side it's
 -- on. It only ever holds a row back: it never adds a plate and never pushes
@@ -29,10 +31,9 @@ local ENEMIES = { "nameplateShowEnemies" }
 local PLAYERS = { "nameplateShowFriends", "nameplateShowFriendlyPlayers" }
 local NPC_NAMES = { "UnitNameInteractiveNPC", "UnitNameFriendlySpecialNPCName", "UnitNameNPC" }
 local FRIEND_NAMES = { "UnitNameFriendlyPlayerName" }
-local FRIEND_MINION_NAMES = { "UnitNameFriendlyMinionName", "UnitNameFriendlyPetName", "UnitNameFriendlyGuardianName",
-	"UnitNameFriendlyTotemName" }
-local ENEMY_MINION_NAMES = { "UnitNameEnemyMinionName", "UnitNameEnemyPetName", "UnitNameEnemyGuardianName",
-	"UnitNameEnemyTotemName" }
+-- (The Minions rows: the game's Minions box alone, as the plates', not the pets, guardians and totems beside it.)
+local FRIEND_MINION_NAMES = { "UnitNameFriendlyMinionName" }
+local ENEMY_MINION_NAMES = { "UnitNameEnemyMinionName" }
 
 -- "Always show nameplates": off, plates show in fights alone. For every plates row.
 follow.ALWAYS = "nameplateShowAll"
@@ -96,7 +97,7 @@ follow.NAMES = {
 	GroupMinions = { any = FRIEND_MINION_NAMES },
 	Enemies = { any = { "UnitNameEnemyPlayerName" } },
 	EnemyMinions = { any = ENEMY_MINION_NAMES },
-	Guild = { any = { "UnitNamePlayerGuild" } },
+	Guild = { always = true }, -- (UnitNamePlayerGuild has no box in the game's options window: its row alone)
 	-- (Your target's name goes by its kind's: follow.TargetNameHeld.)
 	YourTarget = { always = true },
 	YourMouseover = { always = true }, -- (off to start: only ever on by choice)
@@ -112,6 +113,9 @@ follow.LOOKS = {
 	nameplateShowSelf = true, -- (the personal resource display: its own rows)
 	UnitNameFocused = true, -- (the FOCUS unit's name, not your target's: run qce15, 2026-12-15)
 	UnitNameForceHideMinus = true, UnitNameGuildTitle = true, UnitNamePlayerPVPTitle = true,
+	UnitNamePlayerGuild = true, -- (no box in the game's options window: the Guild names row alone)
+	UnitNameFriendlyPetName = true, UnitNameFriendlyGuardianName = true, UnitNameFriendlyTotemName = true,
+	UnitNameEnemyPetName = true, UnitNameEnemyGuardianName = true, UnitNameEnemyTotemName = true,
 	-- (The pets, guardians and totems beside the Minions boxes: the game's options window has no box for
 	-- them, and our rows turn them on themselves, so the Minions rows go by the Minions box alone. 2026-12-15.)
 	nameplateShowEnemyPets = true, nameplateShowEnemyGuardians = true, nameplateShowEnemyTotems = true,
@@ -226,8 +230,42 @@ function follow.Plates(row)
 	local box = boxOf[row]
 	return box ~= nil and ns.db[box] == true
 end
-function follow.Names()
-	return ns.db.followGameNames == true
+-- The Names page's: each row's box, and each kind's (PLATES' names for them, for follow.Shows).
+local ENEMY_NAMES, FRIENDLY_NAMES, NPC_NAMES_BOX = "followEnemyNames", "followFriendlyNames", "followFriendlyNPCNames"
+local nameBoxOf = {
+	Enemies = ENEMY_NAMES, EnemyMinions = ENEMY_NAMES, HostileNPCs = ENEMY_NAMES, NeutralNPCs = ENEMY_NAMES,
+	Critters = ENEMY_NAMES, EnemyNPCs = ENEMY_NAMES, EnemyMinor = ENEMY_NAMES, NeutralMinor = ENEMY_NAMES,
+	Self = FRIENDLY_NAMES, Friends = FRIENDLY_NAMES, FriendlyMinions = FRIENDLY_NAMES, GroupMembers = FRIENDLY_NAMES,
+	GroupMinions = FRIENDLY_NAMES, RecentAllies = FRIENDLY_NAMES, TRP3Players = FRIENDLY_NAMES,
+	FriendlyNPCs = NPC_NAMES_BOX, ServiceNPCs = NPC_NAMES_BOX,
+}
+follow.nameBoxOf = nameBoxOf
+function follow.Names(row)
+	local box = nameBoxOf[row]
+	return box ~= nil and ns.db[box] == true
+end
+-- The name settings the rows write, by the boxes that keep each yours: none
+-- is written while one of its boxes is ticked. All NPCs is both NPC tabs'.
+-- The focus unit's (the Target row writes it, its tab has no box): any box's.
+local nameWriteBoxes = {
+	UnitNameNPC = { ENEMY_NAMES, NPC_NAMES_BOX },
+	UnitNameFocused = { ENEMY_NAMES, FRIENDLY_NAMES, NPC_NAMES_BOX },
+}
+for box, cvars in pairs({
+	[ENEMY_NAMES] = { "UnitNameHostleNPC", "UnitNameNonCombatCreatureName", "UnitNameEnemyPlayerName",
+		"UnitNameEnemyMinionName", "UnitNameEnemyPetName", "UnitNameEnemyGuardianName", "UnitNameEnemyTotemName" },
+	[FRIENDLY_NAMES] = { "UnitNameOwn", "UnitNameFriendlyPlayerName", "UnitNameFriendlyMinionName",
+		"UnitNameFriendlyPetName", "UnitNameFriendlyGuardianName", "UnitNameFriendlyTotemName" },
+	[NPC_NAMES_BOX] = { "UnitNameInteractiveNPC", "UnitNameFriendlySpecialNPCName" },
+}) do
+	for _, cvar in ipairs(cvars) do nameWriteBoxes[cvar] = { box } end
+end
+-- Whether a name setting is left to you: a box it goes by is ticked.
+function follow.KeepsName(cvar)
+	for _, box in ipairs(nameWriteBoxes[cvar] or {}) do
+		if ns.db[box] == true then return true end
+	end
+	return false
 end
 -- Whether a Nameplates row is held back: its options are off (fight false: or
 -- "Always show nameplates" is, plates in fights alone). A row for particular
@@ -261,14 +299,14 @@ function follow.HoldsTarget(kind, fight)
 	return plates[kind] == false or (not fight and not follow.always)
 end
 function follow.HoldsName(row)
-	if not follow.Names() then return false end
+	if not follow.Names(row) then return false end
 	if dirty then Work() end
 	return names[row] == false
 end
 -- What the game's own options let a kind show, from the plate option and the
 -- name option together: "plate" (the bar, and its name as our rows say),
 -- "name" (no bar, the name alone) or "none". A tab with its box unticked
--- shows "plate" (the rows alone); the Names box unticked counts a kind's name
+-- shows "plate" (the rows alone); its Names tab's box unticked counts a kind's name
 -- option as on. Run qce15 (2026-12-15): with the plate off and the name on the
 -- game draws the name alone. Table reads only, the three answers constants.
 function follow.Shows(kind)
@@ -276,7 +314,7 @@ function follow.Shows(kind)
 	if not (line and line.all) or not follow.Plates(kind) then return "plate" end
 	if dirty then Work() end
 	if plates[kind] then return "plate" end
-	if not follow.Names() or heads[kind] then return "name" end
+	if not follow.Names(kind) or heads[kind] then return "name" end
 	return "none"
 end
 -- Whether a kind's plate is held back and its name alone stands in for the
@@ -321,7 +359,9 @@ function follow.SetBox(key, value)
 	ns.GetDB()[key] = value and true or false
 	if value then
 		ns.plates.GiveBackRows()
-	elseif key ~= "followGameNames" then
+	elseif key == ENEMY_NAMES or key == FRIENDLY_NAMES or key == NPC_NAMES_BOX then
+		ns.EnsureNameRows(key)
+	else
 		ns.EnsurePlateRows()
 	end
 	follow.Switched()
@@ -374,6 +414,37 @@ function follow.SubOff(kind)
 		if value ~= nil then return not IsOn(value) end
 	end
 	return false
+end
+
+-- The same for the Names page's lines. Whether a row's own option is off in
+-- the game's options window (its first setting: the one with a box there).
+function follow.NameOff(row)
+	local value = Shown(follow.NAMES[row].any[1])
+	return value ~= nil and not IsOn(value)
+end
+-- The game's NPC Names dropdown, one choice for four settings: which is
+-- picked, 1 to 5 as it numbers them (quest; hostile and quest; those and
+-- interactive; all; none), nil for a mix none of them makes (the game says
+-- None there, with some names still on). And how much of a tab's NPC rows it
+-- lets show: "on", "some" or "off" (enemy: Hostile and Neutral, else
+-- Friendly and Service). All NPCs turns the other three off.
+local function NameShown(cvar)
+	local value = Shown(cvar)
+	return value ~= nil and IsOn(value)
+end
+function follow.NPCChoice(enemy)
+	if NameShown("UnitNameNPC") then return 4, "on" end
+	local quest, hostile = NameShown("UnitNameFriendlySpecialNPCName"), NameShown("UnitNameHostleNPC")
+	local interactive = NameShown("UnitNameInteractiveNPC")
+	local choice
+	if quest then
+		choice = hostile and (interactive and 3 or 2) or (not interactive and 1 or nil)
+	elseif not hostile and not interactive then
+		choice = 5
+	end
+	local some
+	if enemy then some = hostile else some = quest or interactive end
+	return choice, some and "some" or "off"
 end
 
 -- The game's nameplate keys in CineMode (Core.lua's settings check tells of

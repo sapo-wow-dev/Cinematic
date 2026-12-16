@@ -150,7 +150,8 @@ ns.PadTestBox = function() end
 ns.PadTestBoxHide = function() end
 ns.db.handlePlates, ns.db.handleNames = true, true
 -- (The keys by Core.lua's own handling: Respect Blizzard setting off. Plates/FollowGame.lua's keys: followgamematrix, friendretakematrix.)
-ns.db.followEnemyPlates, ns.db.followFriendlyPlates, ns.db.followFriendlyNPCs, ns.db.followGameNames = false, false, false, false
+ns.db.followEnemyPlates, ns.db.followFriendlyPlates, ns.db.followFriendlyNPCs, ns.db.followEnemyNames, ns.db.followFriendlyNames,
+	ns.db.followFriendlyNPCNames = false, false, false, false, false, false
 
 local function Advance(seconds)
 	local stop = now + seconds

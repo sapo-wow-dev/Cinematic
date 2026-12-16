@@ -13426,11 +13426,10 @@ function PageMakers.CreatePlatesPanel()
 		local foot = CreateFrame("Frame", nil, content)
 		foot:SetSize(1, 1)
 		local panel, ShowTab, folderTabs, folderHeight
-		-- Respect Blizzard setting (Plates/FollowGame.lua): the Names icon's over
-		-- its tabs, the tabs and the All names row this much lower; the Enemy and
-		-- Friendly tabs' over their rows (RespectBox). Beside those, what the
-		-- game's own options have: said again as they change (ns.follow.Changed).
-		local FOLLOW_HEIGHT = 30
+		-- Respect Blizzard setting (Plates/FollowGame.lua): the Enemy, Friendly and
+		-- Friendly NPCs tabs' of both icons, over their rows (RespectBox). Beside
+		-- it, what the game's own options have: said again as they change
+		-- (ns.follow.Changed).
 		ns.follow.page = content
 		local function FollowBox(key, tip)
 			return Check(content, key, L["Respect Blizzard setting"], tip, function(value)
@@ -13438,22 +13437,58 @@ function PageMakers.CreatePlatesPanel()
 				Refresh()
 			end)
 		end
-		local followNames = FollowBox("followGameNames",
-			L["Names you have off in the game's options don't show. The rows below decide when the others do."])
-		followNames:SetPoint("TOPLEFT", handleCheck, "BOTTOMLEFT", 0, -6)
-		followNames:Hide()
 		-- each: { { kind, what the line calls it }, ... }. Gives what the rows hang under.
 		local STATE_WORDS = { on = { L["On"], "ff40e040" }, fights = { L["On, in fights only"], "ffffd100" },
 			off = { L["Off"], "ffff6040" } }
-		local function RespectBox(section, key, each)
-			local box = FollowBox(key,
-				L["Nameplates you have off in the game's options don't show. The rows below decide when the others do."])
+		-- names: a Names tab's in place of each: main (a Names row, its name), always
+		-- said; offs, each said only where it's off; npc ("enemy" or "friendly"): what
+		-- the game's NPC Names dropdown has picked, in the game's own words, green
+		-- where all of the tab's NPC rows can show, yellow some, red none. With a
+		-- main too, on a line of its own under it.
+		local NPC_TONES = { on = "ff40e040", some = "ffffd100", off = "ffff6040" }
+		-- (The game's strings; the English only where a client hasn't got them.)
+		local NPC_CHOICES = { { "NPC_NAMES_DROPDOWN_TRACKED", "Quest NPCs" },
+			{ "NPC_NAMES_DROPDOWN_HOSTILE", "Hostile and Quest NPCs" },
+			{ "NPC_NAMES_DROPDOWN_INTERACTIVE", "Hostile, Quest, and Interactive NPCs" },
+			{ "NPC_NAMES_DROPDOWN_ALL", "All NPCs" }, { "NPC_NAMES_DROPDOWN_NONE", "None" } }
+		local function NamesLine(names)
+			local said, text = {}, ""
+			local function Say(what, off)
+				local words = STATE_WORDS[off and "off" or "on"]
+				said[#said + 1] = ("%s: |c%s%s|r"):format(what, words[2], words[1])
+			end
+			if names.main then
+				Say(names.main[2], ns.follow.NameOff(names.main[1]))
+				for _, row in ipairs(names.offs) do
+					if ns.follow.NameOff(row[1]) then Say(row[2], true) end
+				end
+				text = table.concat(said, "    ")
+			end
+			if names.npc then
+				local choice, tone = ns.follow.NPCChoice(names.npc == "enemy")
+				local words = NPC_CHOICES[choice]
+				text = ("%s%s%s: |c%s%s|r"):format(text, names.main and "\n" or "", L["NPC names"], NPC_TONES[tone],
+					words and (_G[words[1]] or words[2]) or L["Custom"])
+			end
+			return text
+		end
+		local function RespectBox(section, key, each, names)
+			local box = FollowBox(key, names
+				and L["Names you have off in the game's options don't show. The rows below decide when the others do."]
+				or L["Nameplates you have off in the game's options don't show. The rows below decide when the others do."])
 			box:SetPoint("TOPLEFT", section.frame, "BOTTOMLEFT", -2, -2)
 			local state = Label(content, "GameFontHighlightSmall", "")
 			state:SetPoint("LEFT", box.labelText, "RIGHT", 14, 0)
 			state.searchSkip = true
+			if names then
+				state:ClearAllPoints()
+				state:SetPoint("TOPLEFT", box.labelText, "TOPRIGHT", 14, -1)
+				state:SetJustifyH("LEFT")
+				state:SetSpacing(4)
+			end
 			function state:Refresh()
 				if not ns.db then return end
+				if names then return self:Fit(NamesLine(names)) end
 				local said = {}
 				for _, kind in ipairs(each) do
 					local state = ns.follow.State(kind[1])
@@ -13476,6 +13511,21 @@ function PageMakers.CreatePlatesPanel()
 			local under = CreateFrame("Frame", nil, content)
 			under:SetSize(1, 1)
 			under:SetPoint("TOPLEFT", section.frame, "BOTTOMLEFT", 0, -27)
+			box.under = under -- (/cine debug findtabs respect)
+			-- (A Names line: wrapped at the section's right edge, longer languages
+			-- ran past it, and the rows under it as far down as its lines need.)
+			local drop = 27
+			function state:Fit(text)
+				self:SetWidth(0)
+				self:SetText(text)
+				local left, right = self:GetLeft(), section.frame:GetRight()
+				if left and right and self:GetStringWidth() > right - left then self:SetWidth(right - left) end
+				local want = math.max(27, math.ceil(self:GetStringHeight()) + 12)
+				if want ~= drop then
+					drop = want
+					under:SetPoint("TOPLEFT", section.frame, "BOTTOMLEFT", 0, -drop)
+				end
+			end
 			return under
 		end
 		local namesAllBox -- (the Names icon's All names row, over its tabs: below)
@@ -13527,11 +13577,10 @@ function PageMakers.CreatePlatesPanel()
 			end
 			-- (The Names icon's All names row over its tabs: the tabs under it.)
 			if namesAllBox then namesAllBox:SetShown(names and true or false) end
-			followNames:SetShown(names and true or false)
 			if folderTabs then
 				panelTop:ClearAllPoints()
 				panelTop:SetPoint("TOPLEFT", handleCheck, "BOTTOMLEFT", 2,
-					-14 - folderHeight - (names and FOLLOW_HEIGHT + (namesAllBox and namesAllBox.height or 0) or 0))
+					-14 - folderHeight - (names and namesAllBox and namesAllBox.height or 0))
 			end
 			LayoutSections()
 		end
@@ -14143,7 +14192,8 @@ function PageMakers.CreatePlatesPanel()
 		namesNote.searchNote = namesNoteText
 		namesNote.searchEdges = { top = namesHeader, bottom = namesHeader, left = namesHeader, right = namesNote }
 		BeginSection(playersSection)
-		playersTop = TableTop(playersSection.frame, NAME_LAYOUT)
+		playersTop = TableTop(RespectBox(playersSection, "followFriendlyNames", nil, { main = { "Friends", L["Friendly players"] },
+			offs = { { "FriendlyMinions", L["Minions"] }, { "Self", L["My name"] } } }), NAME_LAYOUT)
 		local nameTip = L[" Ticking any box turns these names on in the game's options."]
 		-- (Units with plates show a kept name on theirs in CineMode: see Effects.)
 		-- A row of boxes (keys name<column><key>) for a names group: the Target
@@ -14264,7 +14314,7 @@ function PageMakers.CreatePlatesPanel()
 		-- (Friendly NPCs since 2026-11-16: their row first, Service NPCs under it; ids kept.)
 		local serviceSection = Section(L["Friendly NPCs"], "NamesService", L["Friendly NPCs"])
 		BeginSection(serviceSection)
-		serviceTop = TableTop(serviceSection.frame, NAME_LAYOUT)
+		serviceTop = TableTop(RespectBox(serviceSection, "followFriendlyNPCNames", nil, { npc = "friendly" }), NAME_LAYOUT)
 		AddRows(serviceTop, "service")
 		local serviceShowLabel = Label(content, "GameFontHighlight", L["Show"])
 		serviceShowLabel:SetPoint("TOPLEFT", lastLabel, "BOTTOMLEFT", 0, -20)
@@ -14373,7 +14423,7 @@ function PageMakers.CreatePlatesPanel()
 		-- box of their own, shown with the Names icon, the tabs under it.
 		local allNamesBox = CreateFrame("Frame", nil, content)
 		allNamesBox:SetSize(SECTION_WIDTH, 1)
-		allNamesBox:SetPoint("TOPLEFT", handleCheck, "BOTTOMLEFT", 2, -10 - FOLLOW_HEIGHT)
+		allNamesBox:SetPoint("TOPLEFT", handleCheck, "BOTTOMLEFT", 2, -10)
 		local allNamesBefore = Widgets()
 		local allNamesTop = TableTop(allNamesBox, NAME_LAYOUT)
 		allNamesTop:ClearAllPoints()

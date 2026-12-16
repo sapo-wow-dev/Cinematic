@@ -170,7 +170,9 @@ local function Reset(c)
 	ns.db.followEnemyPlates = c.boxes == "all" or c.boxes == "enemy"
 	ns.db.followFriendlyPlates = c.boxes == "all" or c.boxes == "friendly"
 	ns.db.followFriendlyNPCs = c.boxes == "all" or c.boxes == "friendly" -- (the Friendly NPCs tab's box goes with it: same cells)
+	-- (The Names page's three boxes together: the same cells as its one box's, the base's key, gave.)
 	ns.db.followGameNames = c.boxes ~= "none"
+	for _, box in ipairs({ "followEnemyNames", "followFriendlyNames", "followFriendlyNPCNames" }) do ns.db[box] = c.boxes ~= "none" end
 	if ns.BumpSettings then ns.BumpSettings() end
 	group = c.group == "yes"
 	place = c.place == "dungeon" and "Instances" or nil

@@ -255,7 +255,7 @@ ns.TestKit.Define({
 	needs = "Open world, out of a fight, two or more mobs you can attack in view; for the friendly key's bars, a group member close by (skipped without)",
 	settings = { "handlePlates", "handleNames", "nameAlwaysYourTarget", "nameAlwaysAllNames", "frameRules",
 		"stayInCombat", "namesAlone",
-		"followEnemyPlates", "followFriendlyPlates", "followFriendlyNPCs", "followGameNames", "plateAlwaysYourTarget",
+		"followEnemyPlates", "followFriendlyPlates", "followFriendlyNPCs", "followEnemyNames", "followFriendlyNames", "followFriendlyNPCNames", "plateAlwaysYourTarget",
 		"plateCombatEnemyNPCs", "nameCombatHostileNPCs", "plateAlwaysGroupMembers" },
 	cvars = { ENEMIES, FRIENDS, "nameplateShowAll", "UnitNameHostleNPC", "UnitNameNPC", "UnitNameFocused" },
 	files = { "Plates/FollowGame.lua", "Effects.lua", "Migrations.lua", "Options.lua" },
@@ -275,7 +275,7 @@ ns.TestKit.Define({
 		r:Set("followEnemyPlates", false) -- (steps 1 to 5: the rows by their own ticks)
 		r:Set("followFriendlyPlates", false)
 		r:Set("followFriendlyNPCs", false)
-		r:Set("followGameNames", false)
+		for _, key in ipairs({ "followEnemyNames", "followFriendlyNames", "followFriendlyNPCNames" }) do r:Set(key, false) end
 		r:Set("frameRules", {}) -- (your own rules out of the way for the run)
 	end,
 	putBack = function(extra)
@@ -396,7 +396,7 @@ ns.TestKit.Define({
 		end },
 		{ key = "follow", title = "Nameplates on, Respect Blizzard setting ticked, the game's nameplate keys",
 			proven = "runs q4df6, q8566, q21dc (39 pass); the friendly key part skipped, no group", run = function(r)
-			for _, key in ipairs({ "handlePlates", "handleNames", "followEnemyPlates", "followFriendlyPlates", "followFriendlyNPCs", "followGameNames",
+			for _, key in ipairs({ "handlePlates", "handleNames", "followEnemyPlates", "followFriendlyPlates", "followFriendlyNPCs", "followEnemyNames", "followFriendlyNames", "followFriendlyNPCNames",
 				"plateAlwaysYourTarget", "plateCombatEnemyNPCs", "nameCombatHostileNPCs", "plateAlwaysGroupMembers" }) do r:Set(key, true) end
 			pcall(SetCVar, "UnitNameHostleNPC", "1")
 			ns.BumpSettings()
@@ -545,7 +545,7 @@ ns.TestKit.Define({
 				for _, cvar in ipairs(NAMES) do SetOwn(cvar, name) end
 				SetOwn("UnitNameFocused", focused)
 				r:Set("followEnemyPlates", boxes)
-				r:Set("followGameNames", boxes)
+				for _, key in ipairs({ "followEnemyNames", "followFriendlyNames", "followFriendlyNPCNames" }) do r:Set(key, boxes) end
 				ns.BumpSettings()
 				r:Sleep(1.5)
 				label = ("%s, boxes %s"):format(label, boxes and "ticked" or "unticked")

@@ -1043,7 +1043,10 @@ DEFAULTS.namesAlone = true
 DEFAULTS.followEnemyPlates = true
 DEFAULTS.followFriendlyPlates = true
 DEFAULTS.followFriendlyNPCs = true -- (the Friendly NPCs tab's own box, split from the Friendly tab's 2026-12-15)
-DEFAULTS.followGameNames = true
+-- (The Names page's, a box a tab as the Nameplates page's, 2026-12-15: one for the whole page before, never released.)
+DEFAULTS.followEnemyNames = true
+DEFAULTS.followFriendlyNames = true
+DEFAULTS.followFriendlyNPCNames = true
 DEFAULTS.targetArrowShow = true
 -- "arrow", "chevron", "diamond" (over the plate), "glow" (behind its bar),
 -- "brackets", "carets", "corners" (round it), "underline" or "none"

@@ -26,7 +26,8 @@ local ns, wow = dofile("Tools/offline/load.lua")(client, "Cinematic.toc", functi
 	UnitAffectingCombat = function() return false end
 end)
 -- (Its rows by their ticks alone, not by the game's own options: Respect Blizzard setting off.)
-ns.db.followEnemyPlates, ns.db.followFriendlyPlates, ns.db.followFriendlyNPCs, ns.db.followGameNames = false, false, false, false
+ns.db.followEnemyPlates, ns.db.followFriendlyPlates, ns.db.followFriendlyNPCs, ns.db.followEnemyNames, ns.db.followFriendlyNames,
+	ns.db.followFriendlyNPCNames = false, false, false, false, false, false
 local function Index(unit)
 	if unit == "target" then return targetAt end
 	if unit == "mouseover" then return mouseAt end

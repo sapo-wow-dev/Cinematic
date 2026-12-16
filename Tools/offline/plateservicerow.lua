@@ -81,7 +81,8 @@ local function RunClient(client, toc)
 		return
 	end
 	-- (Its rows by their ticks alone, not by the game's own options: Respect Blizzard setting off, Friendly NPCs' box too.)
-	ns.db.followEnemyPlates, ns.db.followFriendlyPlates, ns.db.followFriendlyNPCs, ns.db.followGameNames = false, false, false, false
+	ns.db.followEnemyPlates, ns.db.followFriendlyPlates, ns.db.followFriendlyNPCs, ns.db.followEnemyNames, ns.db.followFriendlyNames,
+	ns.db.followFriendlyNPCNames = false, false, false, false, false, false
 	ns.db.npcTitles = nil -- (titles read afresh: none saved)
 
 	-- The row itself ---------------------------------------------------------

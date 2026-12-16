@@ -44,7 +44,8 @@ local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", fun
 	end
 end)
 -- (Its rows by their ticks alone, not by the game's own options: Respect Blizzard setting off.)
-ns.db.followEnemyPlates, ns.db.followFriendlyPlates, ns.db.followFriendlyNPCs, ns.db.followGameNames = false, false, false, false
+ns.db.followEnemyPlates, ns.db.followFriendlyPlates, ns.db.followFriendlyNPCs, ns.db.followEnemyNames, ns.db.followFriendlyNames,
+	ns.db.followFriendlyNPCNames = false, false, false, false, false, false
 local now, timers, tickers, cvars, cine, fight = 100, {}, {}, {}, false, false
 local fightEnds
 GetTime = function() return now end

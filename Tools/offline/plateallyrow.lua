@@ -56,7 +56,8 @@ local function RunClient(client)
 		Check("loads", false)
 		return
 	end
-	ns.db.followEnemyPlates, ns.db.followFriendlyPlates, ns.db.followFriendlyNPCs, ns.db.followGameNames = false, false, false, false
+	ns.db.followEnemyPlates, ns.db.followFriendlyPlates, ns.db.followFriendlyNPCs, ns.db.followEnemyNames, ns.db.followFriendlyNames,
+	ns.db.followFriendlyNPCNames = false, false, false, false, false, false
 
 	-- The rows: listed where the client has them, off to start -----------------------------
 	local on = { RecentAllies = ns.RECENT_ALLIES_ON and true or false, TRP3Players = ns.TRP3_NAMES_ON and true or false }

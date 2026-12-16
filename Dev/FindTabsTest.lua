@@ -189,6 +189,7 @@ ns.TestKit.Define({
 	title = "/cine find lands on its tab",
 	about = "/cine find on ids in Nameplates, Names and Card Vision tabs: each control on screen, nothing to do",
 	settings = { "cardDepartureLineEdges", "prdStyle", "prdBorder", "plateAlwaysRecentAllies" },
+	cvars = { "UnitNameFriendlySpecialNPCName", "UnitNameHostleNPC", "UnitNameInteractiveNPC", "UnitNameNPC" }, -- (respect)
 	gamepad = false, -- (the gamepad UI's Settings opens its own way)
 	finish = function()
 		tracing = nil
@@ -241,6 +242,70 @@ ns.TestKit.Define({
 			end
 			if ns.TRP3_NAMES_ON then
 				Cases({ { "row:plate:TRP3Players", "Nameplates, Friendly tab (TRP3 players)" } })(r)
+			end
+		end },
+		-- (2026-12-15: each Names tab its own Respect Blizzard box, the game's options beside it. The NPC Names
+		-- dropdown is four settings: each of its five choices written as the game writes it, then what the GAME
+		-- says is picked (its own setting, PROXY_NPC_NAMES) against our line's words.)
+		{ key = "respect", title = "Names tabs' Respect Blizzard boxes and the NPC Names choice", run = function(r)
+			Cases({
+				{ "followFriendlyNames", "Names, Friendly tab, its box (your own options)" },
+				{ "followFriendlyNPCNames", "Names, Friendly NPCs tab, its box (your own options)" },
+				{ "followEnemyNames", "Names, Enemy tab, its box (your own options)" },
+			})(r)
+			local NPC = { "UnitNameFriendlySpecialNPCName", "UnitNameHostleNPC", "UnitNameInteractiveNPC", "UnitNameNPC" }
+			local WORDS = { "NPC_NAMES_DROPDOWN_TRACKED", "NPC_NAMES_DROPDOWN_HOSTILE", "NPC_NAMES_DROPDOWN_INTERACTIVE",
+				"NPC_NAMES_DROPDOWN_ALL", "NPC_NAMES_DROPDOWN_NONE" }
+			local function Line(id)
+				local entry = ns.FindEntryOf(id)
+				local box = entry and entry.edges and entry.edges.top
+				local state = box and box.state
+				local text = state and state:GetText()
+				return text and text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("\n", " / ") or nil, state
+			end
+			for choice, digits in ipairs({ "1000", "1100", "1110", "0001", "0000" }) do
+				if InCombatLockdown() then return r:Fail("in a fight: the name options can't change") end
+				for i, cvar in ipairs(NPC) do SetCVar(cvar, digits:sub(i, i)) end
+				r:Sleep(0.5)
+				local words = _G[WORDS[choice]]
+				local okGame, game = pcall(function() return Settings.GetValue("PROXY_NPC_NAMES") end)
+				local ours = ns.follow.NPCChoice(true)
+				r:Log(("  choice %d: the game's words %s, the game says %s, ours %s"):format(choice, tostring(words),
+					okGame and tostring(game) or "can't be read", tostring(ours)))
+				r:Verdict(type(words) == "string" and words ~= "", ("choice %d has the game's own words here"):format(choice))
+				if okGame and game ~= nil then
+					r:Verdict(game == ours, ("choice %d: the game's dropdown and our line agree"):format(choice))
+				end
+				for _, id in ipairs({ "followEnemyNames", "followFriendlyNPCNames" }) do
+					-- (A tab not picked refreshes as it shows: q9021 read the Friendly NPCs line stale from the tab the
+					-- run left. Picked first, as the player does.)
+					Find(r, id, ("Names, %s tab, choice %d"):format(id == "followEnemyNames" and "Enemy" or "Friendly NPCs", choice))
+					local text, state = Line(id)
+					r:Verdict(text ~= nil and words ~= nil and text:find(words, 1, true) ~= nil,
+						("%s, choice %d, its line: %s"):format(id, choice, tostring(text)))
+					if id == "followEnemyNames" and state and state:IsVisible() then
+						local right, edge = state:GetRight(), ns.follow.page and ns.follow.page:GetRight()
+						r:Verdict(right and edge and right <= edge, ("its line ends inside the page (%s, page %s)"):format(
+							tostring(right), tostring(edge)))
+						r:Shot("Names, Enemy tab, " .. tostring(words), { behind = SettingsPanel })
+					end
+				end
+			end
+			-- (A line as long as French makes it: three lines, the rows under it moved down. The offline lab can't measure it.)
+			Find(r, "followEnemyNames", "Names, Enemy tab, for the long line (the loop ended on the Friendly NPCs tab)")
+			local _, state = Line("followEnemyNames")
+			local box = ns.FindEntryOf("followEnemyNames").edges.top
+			if state and state:IsVisible() and box.under then
+				state:Fit("Joueurs ennemis: Désactivé    Serviteurs: Désactivé    Bestioles et mascottes: Désactivé\n"
+					.. "Noms des PNJ: PNJ hostiles, de quête et interactifs")
+				r:Sleep(0.3)
+				local bottom, rows = state:GetBottom(), box.under:GetTop()
+				r:Verdict(bottom and rows and bottom >= rows, ("a French-length line (%s lines) ends above the rows (%s, rows %s)"):format(
+					tostring(state:GetNumLines()), tostring(bottom), tostring(rows)))
+				r:Shot("Names, Enemy tab, a French-length line", { behind = SettingsPanel })
+				state:Refresh()
+			else
+				r:Fail("the Enemy tab's line isn't on screen for the long one")
 			end
 		end },
 		{ key = "cards", title = "Card Vision events", run = Cases({
