@@ -13,6 +13,25 @@ local overlays = {}  -- frame -> { parent, strata, level }
 local holder
 local hidden = false
 
+-- With CineMode off, the game's own names over heads (players, NPCs, pets...)
+-- stay on screen over a hidden UI: they're set by these settings, not plates
+-- (none are left by then), and SetInWorldUIVisibility hides none of them
+-- (kit runs q6ee0, qeafd, q837c, 2026-12-16, Forever). Held at 0 while the UI
+-- is hidden by our key: yours back as it shows, however it shows. The set
+-- keeps yours saved, puts them back at logout and on /cine stop, and leaves
+-- alone any you keep on the Game Settings page. In CineMode they're off
+-- already. (Locked in a fight: ends when it does, see the watcher below.)
+local NAMES_OFF = ns.CVarSet("Names over heads off", "Hide the UI key: the game's own names go with the UI", {
+	secure = true,
+	values = {
+		UnitNameFriendlyPlayerName = "0", UnitNameEnemyPlayerName = "0", UnitNameNPC = "0",
+		UnitNameFriendlyPetName = "0", UnitNameFriendlyMinionName = "0", UnitNameFriendlyGuardianName = "0",
+		UnitNameFriendlyTotemName = "0", UnitNameEnemyPetName = "0", UnitNameEnemyMinionName = "0",
+		UnitNameEnemyGuardianName = "0", UnitNameEnemyTotemName = "0", UnitNameNonCombatCreatureName = "0",
+	},
+})
+ns.HIDE_UI_NAMES_OFF = NAMES_OFF
+
 local function SyncHolder()
 	holder:SetScale(UIParent:GetScale())
 	holder:ClearAllPoints()
@@ -27,6 +46,7 @@ local function Move(frame, parent)
 end
 
 local function Restore()
+	ns.ApplyCVarSet(NAMES_OFF, false) -- (nothing to do when it isn't held)
 	if not hidden then
 		return
 	end
@@ -103,6 +123,9 @@ for _, event in ipairs({ "PLAYER_DEAD", "RESURRECT_REQUEST", "CORPSE_IN_RANGE", 
 	pcall(resWatcher.RegisterEvent, resWatcher, event) -- (each client that has them)
 end
 resWatcher:SetScript("OnEvent", function(_, event)
+	if event == "PLAYER_REGEN_ENABLED" and UIParent:IsShown() then
+		ns.ApplyCVarSet(NAMES_OFF, false) -- (the UI came back in the fight: its names now)
+	end
 	if event ~= "PLAYER_REGEN_ENABLED" or showAfterFight then
 		BringBack()
 	end
@@ -125,6 +148,8 @@ function ns.ToggleUI()
 	end
 	if UIParent:IsShown() then
 		Restore() -- shown, or the hide was blocked
+	else
+		ns.ApplyCVarSet(NAMES_OFF, true)
 	end
 end
 

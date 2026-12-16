@@ -39,7 +39,7 @@ Cinematic_ToggleCineMode = function() cine = not cine end
 ns.PadTestBox, ns.PadTestBoxHide = function() end, function() end
 SetUIVisibility = function(on) UIParent:SetShown(on) end
 local inWorld = 0
-SetInWorldUIVisibility = function() inWorld = inWorld + 1 end
+SetInWorldUIVisibility = function(on) if on == false then inWorld = inWorld + 1 end end
 C_NamePlate.GetNamePlates = function() return {} end
 local shots, hidden = 0, 0
 Screenshot = function()
@@ -47,7 +47,11 @@ Screenshot = function()
 	if not UIParent:IsShown() then hidden = hidden + 1 end
 end
 local NAMES = { "UnitNameFriendlyPetName", "UnitNameEnemyPetName", "UnitNameNonCombatCreatureName",
-	"nameplateShowFriendlyPlayerPets", "nameplateShowEnemyPets" }
+	"nameplateShowFriendlyPlayerPets", "nameplateShowEnemyPets",
+	-- (what the Hide the UI key holds off too: players', NPCs', minions', guardians', totems')
+	"UnitNameFriendlyPlayerName", "UnitNameEnemyPlayerName", "UnitNameNPC", "UnitNameFriendlyMinionName",
+	"UnitNameFriendlyGuardianName", "UnitNameFriendlyTotemName", "UnitNameEnemyMinionName",
+	"UnitNameEnemyGuardianName", "UnitNameEnemyTotemName" }
 local store = {}
 GetCVar = function(name) return store[name] or "0" end
 SetCVar = function(name, value) store[name] = tostring(value) return true end
@@ -74,12 +78,12 @@ Advance(3)
 Check("it waits for Ready", ns.TestKit.Running() and ns.TestKit.Running().waiting ~= nil and shots == 0)
 Ready()
 Advance(80)
-Check("DONE: 2 pass", Has("DONE: 2 pass, 0 fail, 0 skip") ~= nil, Has("DONE: ") or (CinematicDB.petNameLog or {})[#(CinematicDB.petNameLog or {})])
-Check("7 shots, 6 with the UI hidden", shots == 7 and hidden == 6, shots .. "/" .. hidden)
-Check("in-world UI turned off once", inWorld == 1, inWorld)
+Check("DONE: 6 pass (2 as before, 4 for the key holding the names)", Has("DONE: 6 pass, 0 fail, 0 skip") ~= nil, Has("DONE: ") or (CinematicDB.petNameLog or {})[#(CinematicDB.petNameLog or {})])
+Check("5 shots, 4 with the UI hidden", shots == 5 and hidden == 4, shots .. "/" .. hidden)
+Check("in-world UI turned off once (not with CineMode off: run qeafd, it puts plates back)", inWorld == 1, inWorld)
 Check("way 4: pet plates off", (Has("^.-4 CineMode on.-: UI shown") or ""):find("nameplateShowFriendlyPlayerPets=0", 1, true) ~= nil)
-Check("way 6: pet names on", (Has("^.-6 CineMode off.-: UI shown") or ""):find("UnitNameFriendlyPetName=1", 1, true) ~= nil)
-Check("way 7: pet names off", (Has("^.-7 CineMode off.-: UI shown") or ""):find("UnitNameEnemyPetName=0", 1, true) ~= nil)
+Check("way 5: names held at 0 as the key hid the UI, CineMode off", (Has("^.-5 CineMode off.-: UI shown") or ""):find("UnitNameFriendlyPlayerName=0", 1, true) ~= nil)
+Check("the key's name set let go", ns.HIDE_UI_NAMES_OFF and not ns.HIDE_UI_NAMES_OFF.active)
 Check("the UI back", UIParent:IsShown() == true)
 Check("game settings back", Values() == before, Values())
 Check("CineMode back on", cine == true)

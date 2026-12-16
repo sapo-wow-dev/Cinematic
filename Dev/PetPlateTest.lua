@@ -433,13 +433,19 @@ do
 	end
 	local NAMES_ON, NAMES_OFF = Held("pet names on", PET_NAMES, "1"), Held("pet names off", PET_NAMES, "0")
 	local PLATES_OFF = Held("pet plates off", PET_PLATES, "0")
+	-- (Players' and NPCs' names too: the Hide UI key was asked to hide every name.)
+	local ALL_NAMES = { "UnitNameFriendlyPlayerName", "UnitNameEnemyPlayerName", "UnitNameNPC",
+		"UnitNameFriendlyPetName", "UnitNameFriendlyMinionName", "UnitNameFriendlyGuardianName",
+		"UnitNameFriendlyTotemName", "UnitNameEnemyPetName", "UnitNameEnemyMinionName", "UnitNameEnemyGuardianName",
+		"UnitNameEnemyTotemName", "UnitNameNonCombatCreatureName" }
+	local ALL_NAMES_OFF = Held("all names off", ALL_NAMES, "0")
 	local function InWorld(on)
 		if _G.SetInWorldUIVisibility then return pcall(_G.SetInWorldUIVisibility, on) end
 		return false, "not on this client"
 	end
 	-- Everything step hidden changed, put back (its end, a stop).
 	local function HiddenBack()
-		for _, set in ipairs({ NAMES_ON, NAMES_OFF, PLATES_OFF }) do ns.ApplyCVarSet(set, false) end
+		for _, set in ipairs({ NAMES_ON, NAMES_OFF, PLATES_OFF, ALL_NAMES_OFF }) do ns.ApplyCVarSet(set, false) end
 		if not UIParent:IsShown() then
 			ns.BringBackUI() -- (the game's in-world part with it; in a fight, as it ends)
 		end
@@ -454,7 +460,7 @@ do
 			if Call(plate, "IsVisible") == true then visible = visible + 1 end
 		end
 		local values = {}
-		for _, list in ipairs({ PET_NAMES, PET_PLATES, { "UnitNameNPC", "UnitNameFocused", "nameplateShowAll" } }) do
+		for _, list in ipairs({ ALL_NAMES, PET_PLATES, { "UnitNameFocused", "nameplateShowAll" } }) do
 			for _, name in ipairs(list) do values[#values + 1] = name .. "=" .. tostring(CVar(name)) end
 		end
 		r:Log(("%s: UI shown %s, WorldFrame shown %s, CineMode %s, fight %s, plates shown %d visible %d | %s"):format(label,
@@ -532,11 +538,18 @@ do
 				r:Shot("CineMode off")
 			end },
 			{ key = "hidden", title = "the UI hidden", run = function(r)
-				r:WaitFor("Stand by the pet whose name stays up, in view and not targeted, out of a fight. "
+				r:WaitFor("Stand by a pet (another player's or your own) with other players near, in view, out of a fight, "
+					.. "and TARGET the pet (CineMode shows its name then). "
 					.. "Then hands off for about a minute: the UI goes and comes back by itself.",
-					{ buttons = { "Ready" } })
+					{ check = function() return UnitExists("target") and Kind("target") == "pet" end })
 				if InCombatLockdown() then return r:Skip("in a fight: the UI can't be hidden") end
 				r:Prompt("Hiding the UI, hands off.", nil, nil, nil, true)
+				-- (Yours: saved while CineMode or a held set has them, else as they are.)
+				local yours = {}
+				for _, name in ipairs(ALL_NAMES) do
+					local saved = ns.db and ns.db.savedCVars and ns.db.savedCVars[name]
+					if saved ~= nil then yours[name] = saved else yours[name] = CVar(name) end
+				end
 				SetCine(true)
 				ReadHidden(r, "1 CineMode on, UI up")
 				ns.ToggleUI()
@@ -554,13 +567,29 @@ do
 				ns.ApplyCVarSet(PLATES_OFF, false)
 				SetCine(false)
 				ReadHidden(r, "5 CineMode off, UI hidden, as yours")
-				ns.ApplyCVarSet(NAMES_ON, true)
-				ReadHidden(r, "6 CineMode off, UI hidden, pet names on")
-				ns.ApplyCVarSet(NAMES_ON, false)
-				ns.ApplyCVarSet(NAMES_OFF, true)
-				ReadHidden(r, "7 CineMode off, UI hidden, pet names off")
+				-- Runs q6ee0, qeafd, q837c: with CineMode off the game's own names stayed up
+				-- over a hidden UI, the in-world call hid none, the name settings at 0 hid
+				-- all. Built in HideUI.lua (NAMES_OFF): our key holds them at 0 while hidden.
+				-- So here, with CineMode off: held at 0 now, and yours back as the UI is.
+				local held, bad = true, {}
+				for _, name in ipairs(ALL_NAMES) do
+					local now = CVar(name)
+					if now ~= "?" and tostring(now) ~= "0" then held, bad[#bad + 1] = false, name .. "=" .. tostring(now) end
+				end
+				r:Verdict(held, "every name setting held at 0 over the hidden UI, CineMode off"
+					.. (#bad > 0 and (" (not: " .. table.concat(bad, " ") .. ")") or ""))
+				r:Verdict(ns.HIDE_UI_NAMES_OFF and ns.HIDE_UI_NAMES_OFF.active == true, "the key's name set is on")
 				HiddenBack()
 				r:Sleep(1)
+				local back, off = true, {}
+				for _, name in ipairs(ALL_NAMES) do
+					local now = CVar(name)
+					if yours[name] ~= "?" and now ~= "?" and tostring(now) ~= tostring(yours[name]) then
+						back, off[#off + 1] = false, ("%s=%s (yours %s)"):format(name, tostring(now), tostring(yours[name]))
+					end
+				end
+				r:Verdict(back, "your name settings back with the UI" .. (#off > 0 and (": " .. table.concat(off, " ")) or ""))
+				r:Verdict(ns.HIDE_UI_NAMES_OFF and not ns.HIDE_UI_NAMES_OFF.active, "the key's name set let go")
 				r:Verdict(UIParent:IsShown() == true, "the UI back")
 			end },
 		},
