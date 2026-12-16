@@ -463,6 +463,18 @@ function ns.QuestGlowLockProbe()
 	return lock.guid, plate and unit or nil
 end
 
+-- Why the glow is or isn't on, as one line, for the same step's wait (asked only by it): the switch,
+-- whether a quest of yours needs objects, what soft targeting picked and whether it counts.
+function ns.QuestGlowWhy()
+	local okName, name = pcall(UnitName, SOFT)
+	local picked = okName and name ~= nil
+	return ("wanted %s, switch %s, quest needs objects %s, settings held %s, soft target %s, object %s, counts %s, glow shown %s"):format(
+		tostring(Wanted()), tostring(ns.db and ns.QuestVisionSetting("questObjectGlow")), tostring(NeededFor()),
+		tostring(CVARS.active), picked and (Known(name) and tostring(name) or "(secret)") or "none",
+		picked and tostring(IsObject(SOFT)) or "-", picked and tostring(QuestReason(SOFT)) or "-",
+		tostring(glow:IsShown()))
+end
+
 local function LockReleased()
 	if GetTime() - lock.at < LOCK_TIME then
 		return false

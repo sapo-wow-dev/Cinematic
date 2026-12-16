@@ -498,9 +498,16 @@ local function LockStep(r)
 	r:Set("hideObjectIcons", false)
 	r:Set("questObjectGlow", true)
 	ns.UpdateQuestGlow()
+	-- (A wait that ends with no glow says why every 5 s: the run q33db, 2026-12-16, was skipped by hand after
+	-- 43 s with nothing logged about why no glow came.)
+	local lastWhy = -math.huge
 	local got = r:WaitFor("Stand within a few yards of an object your quest needs (a glowing one), facing it", {
 		handsOff = true, seconds = 45, check = function()
 			ns.UpdateQuestGlow()
+			if GetTime() - lastWhy >= 5 then
+				lastWhy = GetTime()
+				r:Log("waiting: " .. ns.QuestGlowWhy())
+			end
 			return ns.QuestGlowShown() and "glowing"
 		end })
 	local soft = UnitGUID("softinteract")

@@ -5,7 +5,7 @@
 --   python -I Tools/offline/run.py Tools/offline/questglowlockkit.lua < /dev/null
 local clock = dofile("Tools/offline/restclock.lua")
 local pad = dofile("Tools/offline/gamepadmode.lua")
-local noUnit = false
+local noUnit, noSoft = false, false
 local plate = { UnitFrame = { unit = "nameplate1" } }
 local ns, wow = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc", function(w)
 	clock.Install()
@@ -13,7 +13,7 @@ local ns, wow = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc", 
 	-- luacheck: push ignore 111 112 113 121 122
 	GetGameTime = function() return 12, 0 end
 	UnitGUID = function(unit)
-		if unit == "softinteract" or (unit == "nameplate1" and not noUnit) then return "GameObject-0-1-2-3-100-0" end
+		if (unit == "softinteract" and not noSoft) or (unit == "nameplate1" and not noUnit) then return "GameObject-0-1-2-3-100-0" end
 	end
 	UnitExists = function() return false end -- (an object: not a creature)
 	UnitIsGameObject = function() return true end
@@ -48,6 +48,7 @@ local function Go(name, wantFails)
 		if line:find("FAIL") then fail = fail + 1 print("  | " .. line) end
 	end
 	local ok = pass >= 2 and (fail > 0) == wantFails
+	if wantFails == "nothing" then ok = fail > 0 end
 	if not ok then failed = failed + 1 end
 	print(("%s %s: %d pass, %d fail (log lines %d)"):format(ok and "PASS" or "FAIL", name, pass, fail, #log))
 end
@@ -56,4 +57,14 @@ plate.namePlateUnitToken = "nameplate1"
 Go("retail plate (field set)", false)
 plate.namePlateUnitToken, plate.UnitFrame.unit, noUnit = nil, nil, true
 Go("a plate with no unit anywhere", true)
+-- Nothing soft targeted: no glow comes, the wait says why in its log (the run q33db was skipped by hand
+-- after 43 s with nothing logged about it).
+noSoft = true
+Go("nothing soft targeted", "nothing")
+local said = false
+for _, line in ipairs(CinematicDB.softTargetKbmTestLog or CinematicDB.softTargetTestLog or {}) do
+	if tostring(line):find("waiting: wanted", 1, true) then said = true end
+end
+if not said then failed = failed + 1 end
+print((said and "PASS" or "FAIL") .. " the wait for a glow says why none came")
 if failed > 0 then os.exit(1) end
