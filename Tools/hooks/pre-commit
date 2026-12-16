@@ -134,6 +134,9 @@ else
 		# (The settings Forever's gamepad UI lays its own values over: each file
 		# of ours naming one says what it does there, Tools/gamepad-kit.md.)
 		if [ -f Tools/padcheck.py ]; then check padcheck "$python" -I Tools/padcheck.py; fi
+		# (A Dev test making its own copy of a library step, Dev/TestSteps.lua: more
+		# copies than Tools/offline/stepslint-baseline.txt holds. They only go down.)
+		if [ -f Tools/offline/stepslint.py ]; then check stepslint "$python" -I Tools/offline/stepslint.py; fi
 		if [ -z "$load" ]; then
 			echo "pre-commit: tools only, the addon load isn't checked"
 		elif command -v lua5.1 >/dev/null 2>&1; then
