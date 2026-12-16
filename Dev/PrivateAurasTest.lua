@@ -15,7 +15,8 @@
 --   7 back     the parts back on; Reload; the answer: the errors in each state
 --   Run 4 (steps 8 to 11): are Frames.lua's raid aura CVar switches (raidFramesDisplayBuffs/Debuffs 1 -> 0 and
 --   back in a group, at each fight's start and end) behind them?
---   8 fighton   a fight through (you fight ~10 s, leave it), 20 s watch, errors counted: switching ON
+--   8 fighton   a fight through (you fight ~10 s, leave it), 20 s watch, errors counted: switching ON (it only
+--               happens in a group: the log says how often the sets took hold, alone it is 0)
 --   9 hold      the two switch sets held off (a wrapper here, ns.privateAurasHeld counts what it stopped); Reload
 --   10 fightoff the same fight through, switching HELD OFF
 --   11 unhold   the hold off, the answer: errors on and none held off = ours; both = not ours
@@ -83,27 +84,31 @@ end
 
 -- (The kit's Reload button is a secure one: it can't be made in a fight, run qcf91 showed a box with no
 -- Reload button because the run began mid-fight. So out of a fight first.)
--- Frames.lua switches the raid aura CVars only in a group (IsInGroup), so a pass alone proves nothing: run qa16d
--- (2026-12-16) read "group 0" in every step and counted 0 errors in both passes for that reason.
-local function NeedGroup(r)
-	if GetNumGroupMembers() >= 2 then return true end
-	r:WaitFor("Join a party first (the switching only happens in a group). It goes on by itself.",
-		{ check = function() return GetNumGroupMembers() >= 2 end })
-	return GetNumGroupMembers() >= 2
+-- How often Frames.lua's two raid aura sets actually took hold (set.holds counts each take): the switching
+-- only happens in a group (IsInGroup), so a pass alone can have none, and says so (user, 2026-12-16: the errors
+-- came alone in a dungeon, no group needed; run q924f was skipped for asking for one).
+local function Takes()
+	local n = 0
+	for _, set in ipairs(ns.cvarSets or {}) do
+		if type(set.label) == "string" and set.label:find("^Raid raid") then n = n + (set.holds or 0) end
+	end
+	return n
 end
 
 -- One fight through: count the session's errors, ask for a fight and its end, wait 20 s, count again.
 FightPass = function(r, name)
-	if not NeedGroup(r) then return r:Abort("not in a group: the switching can't happen") end
-	local before = Count()
+	local before, takesBefore = Count(), Takes()
 	if not ns.TestSteps.Need(r, "fight") then return r:Abort("no fight") end
 	r:Sub("Fight about 10 s, then leave it. Watching afterward.")
 	if not ns.TestSteps.Need(r, "outOfFight") then return r:Abort("still in a fight") end
 	r:Sleep(20)
 	local total, kinds = Count()
-	Data()[name] = { total = total, kinds = kinds, delta = total - before, held = ns.privateAurasHeld, group = GetNumGroupMembers() }
-	r:Log(("%s: Blizzard_PrivateAurasUI errors this session: %d (%s), %d since the fight began; raid aura switches held off: %d; raidFramesDisplayBuffs %s"):format(
-		name, total, kinds, total - before, ns.privateAurasHeld, tostring(GetCVar("raidFramesDisplayBuffs"))))
+	local takes = Takes() - takesBefore
+	Data()[name] = { total = total, kinds = kinds, delta = total - before, held = ns.privateAurasHeld, group = GetNumGroupMembers(),
+		takes = takes }
+	r:Log(("%s: Blizzard_PrivateAurasUI errors this session: %d (%s), %d since the fight began; the raid aura sets took hold %d time(s) (IsInGroup %s, group %d); switches held off: %d; raidFramesDisplayBuffs %s"):format(
+		name, total, kinds, total - before, takes, tostring(IsInGroup()), GetNumGroupMembers(), ns.privateAurasHeld,
+		tostring(GetCVar("raidFramesDisplayBuffs"))))
 	r:Verdict(true, ("%s: %d error(s) in the fight pass"):format(name, total - before))
 end
 
@@ -179,6 +184,7 @@ ns.TestKit.Define({
 		{ key = "fighton", title = "a fight with the switching on", run = function(r)
 			if ns.isRetail then return r:Skip("Forever only") end
 			CinematicDB.privateAurasHold = nil
+			Data().fighton, Data().fightoff = nil, nil -- (a run's own numbers, never an earlier run's)
 			FightPass(r, "fighton")
 		end },
 		{ key = "hold", title = "the switching held off, Reload", run = function(r)
@@ -189,7 +195,6 @@ ns.TestKit.Define({
 			end
 			CinematicDB.privateAurasHold = true
 			ns.privateAurasHeld = 0
-			if not NeedGroup(r) then return r:Abort("not in a group") end
 			r:Log(("held off: raidFramesDisplayBuffs %s, raidFramesDisplayDebuffs %s"):format(tostring(GetCVar("raidFramesDisplayBuffs")),
 				tostring(GetCVar("raidFramesDisplayDebuffs"))))
 			Reload(r, "Click Reload (the raid aura switching held off from the start of the next session).")
@@ -203,14 +208,18 @@ ns.TestKit.Define({
 			local d = Data()
 			for _, name in ipairs({ "fighton", "fightoff" }) do
 				local v = d[name]
-				r:Log(("ANSWER %s: %s"):format(name, v and ("%d error(s) in the session so far (%s), %d in the fight pass; switches held %d"):format(
-					v.total, v.kinds, v.delta, v.held or 0) or "not run"))
+				r:Log(("ANSWER %s: %s"):format(name, v and ("%d error(s) in the session so far (%s), %d in the fight pass; the sets took hold %d time(s); switches held %d"):format(
+					v.total, v.kinds, v.delta, v.takes or 0, v.held or 0) or "not run"))
 			end
 			local on, off = d.fighton, d.fightoff
 			if on and off then
-				r:Log(on.total == 0 and "no errors with the switching on: nothing to compare, not reproduced in this run"
-					or off.total > 0 and "errors with the switching HELD OFF too: not our raid aura CVar switching"
-					or "errors with the switching on, none with it held off: our raid aura CVar switching is in it")
+				if on.takes == 0 and on.total > 0 then
+					r:Log("errors came and the raid aura switching never took hold in that pass (alone, no group): NOT our raid aura CVar switching")
+				else
+					r:Log(on.total == 0 and "no errors with the switching on: nothing to compare, not reproduced in this run"
+						or off.total > 0 and "errors with the switching HELD OFF too: not our raid aura CVar switching"
+						or "errors with the switching on, none with it held off: our raid aura CVar switching is in it")
+				end
 			end
 			r:Log("the held counter proves the hold was in the way: " .. tostring(ns.privateAurasHeld))
 		end },

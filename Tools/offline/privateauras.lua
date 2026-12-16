@@ -93,20 +93,25 @@ log = CinematicDB.privateAurasTestLog
 Check("answer: gone with every other addon off -> another addon's", Has(log, "gone with every other addon off") ~= nil)
 Check("the parts are set true again in the last step", ns.db.loadVisions == true and ns.db.loadCameras == true)
 
--- Run qa16d read "group 0" in every step: steps 8 to 11 now wait for a group before a fight pass.
+-- Run q924f was skipped: steps 8 to 11 asked for a group and the user plays alone in a dungeon. Now no group is
+-- asked; each pass logs how often the raid aura sets took hold, and an old run's numbers never reach the answer.
 StopRun()
 Advance(2)
-local members = 0
-GetNumGroupMembers = function() return members end
+GetNumGroupMembers = function() return 0 end
 InCombatLockdown = function() return false end
+IsInGroup = function() return false end
 ns.HandleSlash("debug privateauras 8")
 Advance(8)
-Check("run 4: alone, step 8 asks to join a party and does not ask for a fight",
-	Has(CinematicDB.privateAurasTestLog, "Join a party first") ~= nil and Has(CinematicDB.privateAurasTestLog, "Hit any mob") == nil,
+Check("run 5: alone, step 8 goes straight to asking for the fight, no party asked",
+	Has(CinematicDB.privateAurasTestLog, "Hit any mob") ~= nil and Has(CinematicDB.privateAurasTestLog, "Join a party") == nil,
 	Has(CinematicDB.privateAurasTestLog, "asked"))
-members = 4
-Advance(5)
-Check("run 4: once in a group, it asks for the fight", Has(CinematicDB.privateAurasTestLog, "Hit any mob") ~= nil, Has(CinematicDB.privateAurasTestLog, "asked"))
+StopRun()
+Advance(2)
+CinematicDB.privateAurasTestData = { fighton = { total = 9, kinds = "old", delta = 9 } }
+ns.HandleSlash("debug privateauras 8")
+Advance(3)
+Check("run 5: a new run clears the earlier run's fight numbers", CinematicDB.privateAurasTestData.fighton == nil
+	or CinematicDB.privateAurasTestData.fighton.total ~= 9, tostring(CinematicDB.privateAurasTestData.fighton and CinematicDB.privateAurasTestData.fighton.total))
 StopRun()
 Advance(2)
 
@@ -122,12 +127,19 @@ Check("held: a set that is not a raid aura one still goes through", okOther and 
 CinematicDB.privateAurasHold = nil
 local okRaid = pcall(ns.ApplyCVarSet, set, true)
 Check("not held: the raid aura set is applied", okRaid and set.active == true, tostring(set.active))
-CinematicDB.privateAurasTestData = { fighton = { total = 3, kinds = "line 408 x3", delta = 3, held = 0 }, fightoff = { total = 0, kinds = "none", delta = 0, held = 4 } }
+CinematicDB.privateAurasTestData = { fighton = { total = 3, kinds = "line 408 x3", delta = 3, held = 0, takes = 2 }, fightoff = { total = 0, kinds = "none", delta = 0, held = 4 } }
 StopRun()
 Advance(2)
 ns.HandleSlash("debug privateauras 11")
 Advance(8)
 Check("answer: errors on, none held off -> our switching is in it", Has(CinematicDB.privateAurasTestLog, "our raid aura CVar switching is in it") ~= nil, table.concat(CinematicDB.privateAurasTestLog or {}, " | "):sub(-700))
+StopRun()
+Advance(2)
+CinematicDB.privateAurasTestData = { fighton = { total = 2, kinds = "line 617 x2", delta = 2, held = 0, takes = 0 }, fightoff = { total = 1, kinds = "x", delta = 1, held = 3, takes = 0 } }
+ns.HandleSlash("debug privateauras 11")
+Advance(8)
+Check("answer: errors while the switching never took hold (alone) -> not our switching",
+	Has(CinematicDB.privateAurasTestLog, "never took hold in that pass") ~= nil)
 Check("the hold is cleared after the last step", CinematicDB.privateAurasHold == nil)
 
 if fails > 0 then error(fails .. " check(s) failed") end
