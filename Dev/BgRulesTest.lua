@@ -20,6 +20,7 @@
 --              until the match ends or 4 minutes pass
 -- Reads only. Into CinematicDB.bgRulesTestLog. Dev copy only.
 local _, ns = ...
+local Steps = ns.TestSteps
 
 local FORCED = { -- { CVar, Enum.AddOnRestrictionType's name }
 	{ "addonPvPMatchRestrictionsForced", "PvPMatch" }, { "addonEncounterRestrictionsForced", "Encounter" },
@@ -211,9 +212,7 @@ ns.TestKit.Define({
 		end },
 		{ key = "forced", title = "each restriction forced on, out of a fight", handsOff = true, run = function(r)
 			if type(C_Secrets) ~= "table" then return r:Skip("this client has no C_Secrets table") end
-			if InCombatLockdown() then
-				r:WaitFor("Leave the fight first", { handsOff = true, check = function() return not InCombatLockdown() end })
-			end
+			Steps.Need(r, "outOfFight", { ask = "Leave the fight first", handsOff = true })
 			local inside = IsInInstance()
 			if inside then r:Log("inside an instance: the plain world below is this place's, not the open world's") end
 			local plain = Matrix()
@@ -240,9 +239,7 @@ ns.TestKit.Define({
 		{ key = "aura", title = "UNIT_AURA payloads with PvPMatch forced", run = function(r)
 			local name = FORCED[1][1]
 			if CVarOf(name) == nil then return r:Skip(name .. " isn't a CVar on this client") end
-			if InCombatLockdown() then
-				r:WaitFor("Leave the fight first", { handsOff = true, check = function() return not InCombatLockdown() end })
-			end
+			Steps.Need(r, "outOfFight", { ask = "Leave the fight first", handsOff = true })
 			local was = CVarOf(name) or "0"
 			r:Keep("force:" .. name, was)
 			SetCVarTo(name, "1")
