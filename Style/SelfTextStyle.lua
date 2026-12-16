@@ -1093,7 +1093,15 @@ local function HideGame(want)
 	local frame = _G.CombatText
 	if type(frame) ~= "table" then return end
 	if want and not hidden.on then
-		hidden.was = frame:GetAlpha()
+		-- (A secret alpha is not kept: put back at 1 below, as for no copy. Not
+		-- seen on this frame; rule forever.alpha.secret-sticks says it can come.)
+		local alpha = frame:GetAlpha()
+		if Secret(alpha) then
+			hidden.was = nil
+			ns.NoteSecretSkip("Text on You game alpha")
+		else
+			hidden.was = alpha
+		end
 		hidden.on = true
 		frame:SetAlpha(0)
 		if not hidden.hooked then
