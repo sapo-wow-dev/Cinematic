@@ -148,6 +148,26 @@ local function Dump(r, label)
 					if line2Shown then lined = lined + 1 end
 				end
 			end
+			-- (The user, 2026-12-16, a title 1.5x its name in CineMode, twice: both
+			-- texts' font height, drawn height and scales, side by side, and the
+			-- name's own size, pixel hold and Min/Max.)
+			if visible and ours and line2 and line2Shown then
+				local function Measure(fs)
+					local okFont, _, height = pcall(fs.GetFont, fs) -- (Ask gives one value)
+					height = okFont and Plain(height) or nil
+					return ("font %s string %s scale %s effective %s ignore %s"):format(tostring(height),
+						tostring(Ask(fs.GetStringHeight, fs)), tostring(Ask(fs.GetScale, fs)),
+						tostring(Ask(fs.GetEffectiveScale, fs)), tostring(Ask(fs.IsIgnoringParentScale, fs)))
+				end
+				local row = ns.NameRowOf and Ask(ns.NameRowOf, frame, unit)
+				local function Look(setting) return tostring(ns.NameLookValue and Ask(ns.NameLookValue, row, setting)) end
+				r:Log(("%s SIZES %s: name [%s] title [%s] game name [%s] alpha %s; name size %s px %s pxPer %s min %s max %s"
+					.. " ratio %s; row %s Size %s Line2Size %s Line2Match %s"):format(
+					label, tostring(Ask(UnitName, unit)), Measure(ours), Measure(line2), name and Measure(name) or "none",
+					Alpha(name), tostring(ours.size), tostring(ours.px), tostring(ours.pxPer), tostring(ours.minPx),
+					tostring(ours.maxPx), tostring(ours.scaleRatio), tostring(row), Look("Size"), Look("Line2Size"),
+					Look("Line2Match")))
+			end
 			r:Log(("%s %s: plate visible %s alpha %s; game name visible %s alpha %s; our name %s; title line %s; %s"
 				.. "; target %s"):format(label, tostring(Ask(UnitName, unit)), tostring(visible), Alpha(plate),
 				tostring(name and Ask(name.IsVisible, name)), Alpha(name), ours and ("alpha " .. Alpha(ours)) or "none",
@@ -651,6 +671,44 @@ ns.TestKit.Define({
 			seconds = CINE, run = function(r) RunStep(r, 7) end },
 		{ key = "service row", title = "the Nameplates page's Service NPCs row on, then off", handsOff = true,
 			seconds = 28, run = RunServiceRow },
+		-- (The user, 2026-12-16: a title 1.5x its name in play, not in the steps above,
+		-- which set their own CVars and stand still. This one changes NOTHING: your
+		-- settings, CineMode and CVars as they are, every NPC plate with a title
+		-- line measured four times, two seconds apart, a shot at the start.)
+		{ key = "mine", title = "your own state: the names and titles measured as they are", handsOff = true,
+			seconds = 50, proven = "on request: asks for it by name, changes nothing", run = function(r)
+				r:Log(("your state: CineMode %s, target %s, camera zoom %s, UI scale %s, size by %s, plates up %d; settings: %s")
+					:format(tostring(CineOn()), tostring(Ask(UnitExists, "target") or false), tostring(Ask(GetCameraZoom)),
+					tostring(Ask(UIParent.GetEffectiveScale, UIParent)), tostring(ns.db.plateNameSizeBy),
+					#(C_NamePlate.GetNamePlates() or {}), CVarLine()))
+				-- (q3aba, 2026-12-16: nothing was drawn over any NPC with no target and nothing
+				-- pointed at: our name and title line none. So it waits, up to 40 s, for one
+				-- NPC plate with our title line showing: you target or point at the NPC
+				-- whose title looks too big, as you do in play, and the step goes on.)
+				local function LineUp()
+					for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+						local line2 = ns.PlateLine2Text and ns.PlateLine2Text(plate)
+						if line2 and Ask(line2.IsVisible, line2) then return true end
+					end
+					return false
+				end
+				r:Prompt("TARGET (or point at) the NPC whose title looks too big, as you do in play. Nothing is changed.",
+					"Waiting for a title under a name...", 40, nil, true)
+				local waited = 0
+				while not LineUp() and waited < 40 do
+					r:Sleep(0.5)
+					waited = waited + 0.5
+				end
+				r:Log(("a title line showing: %s, after %.1f s"):format(tostring(LineUp()), waited))
+				r:Sleep(1) -- (the name and line settle)
+				Dump(r, "mine 1")
+				r:Shot("mine")
+				for n = 2, 4 do
+					r:Sleep(2)
+					Dump(r, "mine " .. n)
+				end
+				r:Log("RESULT mine: compare each SIZES line's name and title font and string heights with the shot")
+			end },
 		{ key = "auctioneer", title = "an auctioneer's name with Bankers and auctioneers ticked",
 			proven = "q54bf 2026-12-11 5/5", run = RunAuctioneer },
 		{ key = "one plate", title = "one NPC's plate hidden: does the game's own name come back", handsOff = true,

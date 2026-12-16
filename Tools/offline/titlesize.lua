@@ -176,6 +176,56 @@ Step("its row's Size changed", function()
 	ns.DirtyPlateName(plate)
 end)
 
+-- The Min and Max size settings (the user, 2026-12-16, a title far bigger than
+-- its name in CineMode): the name held at a pixel size, the title its share of
+-- the name's held size, not of the size it would have been.
+local base = ns.NameLookValue
+local function Limits(maxPx, minPx)
+	ns.NameLookValue = function(row, key)
+		if key == "MaxPx" then return maxPx end
+		if key == "MinPx" then return minPx end
+		return base(row, key)
+	end
+	ns.RefreshPlateNameStyle()
+end
+Step("its row's Max size 7", function() Limits(7, 0) end)
+Step("its row's Min size 30", function() Limits(0, 30) end)
+-- (Both off: the name goes back to its own size, which on retail is the one Min 30
+-- raised it to, so it needn't move: the title is checked against it only.)
+Limits(0, 0)
+Wait(2)
+do
+	local name, title = Sizes()
+	Check(math.abs(title - name) < 0.06, ("Max and Min size off: the title is the name's size (%.1f of %.1f)"):format(title, name))
+end
+
+-- The scale on screen (q3ec9, Forever, 2026-12-16): a plate drawn at 0.64 of the
+-- UI's, the name's effective scale 0.64 and the title's 1 (same font height, same
+-- GetScale, same ignore): the title drew 1.56x its name. The mock's title is made
+-- to read as the game's did, its effective scale just its own; after the title is
+-- drawn again, the two must match.
+do
+	local nameText, line = ns.PlateNameText(plate), ns.PlateLine2Text(plate)
+	local lineScale = 1
+	rawset(nameText, "GetEffectiveScale", function() return 0.64 end)
+	-- (The UI's scale 0.64 too, as on the user's: the name's scale chain finds the
+	-- name already at it and leaves the title alone.)
+	rawset(UIParent, "GetEffectiveScale", function() return 0.64 end)
+	rawset(line, "SetScale", function(_, scale) lineScale = scale end)
+	rawset(line, "GetScale", function() return lineScale end)
+	rawset(line, "GetEffectiveScale", function() return lineScale end)
+	ns.NameLookValue = function(row, setting)
+		if setting == "Line2Size" then return 0.9 end
+		return base(row, setting)
+	end
+	ns.RefreshPlateNameStyle()
+	Wait(2)
+	Check(math.abs(line:GetEffectiveScale() / nameText:GetEffectiveScale() - 1) < 0.01,
+		("the title is drawn at the name's scale on screen (name %.2f, title %.2f)"):format(nameText:GetEffectiveScale(),
+		line:GetEffectiveScale()))
+	ns.NameLookValue = base
+end
+
 -- Cost: nothing resized, the title's font not set again.
 local title = ns.PlateLine2Text(plate)
 local sets = fontSets[title]

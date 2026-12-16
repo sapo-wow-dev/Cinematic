@@ -1215,13 +1215,21 @@ local function DrawName(text, name, unit)
 		-- (An outline in a color of its own: copies of the name round it, the
 		-- name itself unoutlined. ns.SetTextRim.)
 		local rim = outline > 0 and NameStyle(row, "OutlineColor") == "custom"
+		-- (Its row's Min and Max size, read before the size is used: UpdateLook ran
+		-- before them. A changed one works the size out again now, not a layout
+		-- later (the user, 2026-12-16). Only when they changed: no extra pass.)
+		local minPx, maxPx = tonumber(NameStyle(row, "MinPx")) or 0, tonumber(NameStyle(row, "MaxPx")) or 0
+		if (minPx ~= text.minPx or maxPx ~= text.maxPx) and text.pxPer and ns.PlateNameUpdateLook then
+			text.minPx, text.maxPx = minPx, maxPx
+			ns.PlateNameUpdateLook(text)
+			text.dirty = nil -- (this draw takes the new size)
+		end
+		text.minPx, text.maxPx = minPx, maxPx
 		local scale = text.size * (tonumber(NameStyle(row, "Size")) or 1) * (look and look.size or 1)
 		SetNameFont(text, object, file, size, scale, Outlined(flags, rim and 0 or outline))
 		-- (Its font's height per unit of text.size, for pxPer below.)
 		text.pxBase = text.size > 0 and size * (scale / text.size) or nil -- (0: no NaN measure)
 		text.rowMul = text.size > 0 and scale / text.size or nil -- (its row's Size and Look size, for /cine why)
-		text.minPx = tonumber(NameStyle(row, "MinPx")) or 0 -- (its row's Min size, UpdateLook's pixel floor)
-		text.maxPx = tonumber(NameStyle(row, "MaxPx")) or 0 -- (its row's Max size, the pixel ceiling; 0 off)
 		if text.SetTextScale then text:SetTextScale(1) end
 		if rim then
 			ns.SetTextRim(text, outline, ns.NameLookColor(row, "OutlineColor"))
@@ -1403,16 +1411,20 @@ function ns.plateNameCounter.Apply(text)
 	-- (The title line takes the name's as it's drawn too: PlateGuild's Dress.)
 	local line = text.plate and ns.PlateLine2Text and ns.PlateLine2Text(text.plate)
 	for _, region in pairs({ text, fill and fill.lit or false, line or false }) do
-		if region and region.SetIgnoreParentScale then
-			region:SetIgnoreParentScale(ignore)
-			region:SetScale(1)
-			if ignore then
-				local okUnit, unit = pcall(region.GetEffectiveScale, region)
-				if okUnit and Known(unit) and Known(ui) and unit > 0 then region:SetScale(ui / unit) end
-			end
-		end
+		counter.Set(region, ignore, ui)
 	end
 	return true
+end
+-- One text set to ignore its plate's scale or not, at the UI's own scale when it does.
+function ns.plateNameCounter.Set(region, ignore, ui)
+	if region and region.SetIgnoreParentScale then
+		region:SetIgnoreParentScale(ignore)
+		region:SetScale(1)
+		if ignore then
+			local okUnit, unit = pcall(region.GetEffectiveScale, region)
+			if okUnit and Known(unit) and Known(ui) and unit > 0 then region:SetScale(ui / unit) end
+		end
+	end
 end
 -- Every frame till the plates' scales have held STILL seconds.
 function ns.plateNameCounter.Watch()
@@ -1638,6 +1650,8 @@ do
 					DressShown(text, held.alpha, held.line)
 					local fill = Fill.texts[text]
 					if fill and fill.bar:IsShown() then fill.bar:SetAlpha(held.alpha) end
+					-- (Its second line was held with it: PlateGuild.lua.)
+					if text.plate and ns.RefreshPlateGuild then ns.RefreshPlateGuild(text.plate) end
 				end
 			else
 				waiting = true
@@ -1682,6 +1696,12 @@ local function OwnName(plate, alpha, lineAlpha)
 		ns.plateNameTrail(plate, alpha and ("own name at %.2f"):format(alpha) or "own name hidden")
 	end
 	if not (alpha and alpha >= 0 and unit and Usable(name)) then
+		-- (Why, for the names test's trail: run qf415 had "own name at 1.00" and our name never
+		-- drawn on 8 of 8 titled targets, no word of why.)
+		if ns.plateNameTrail then
+			ns.plateNameTrail(plate, ("own name not drawn: alpha %s, unit %s, game name usable %s"):format(
+				tostring(alpha), tostring(unit and true or false), tostring(Usable(name) and true or false)))
+		end
 		ns.HidePlateOwnName(unitFrame)
 		return
 	end
@@ -4533,9 +4553,12 @@ ns.plateMarkCheck.counter:SetScript("OnEvent", function(_, event, unit)
 	local was = markCheck.up
 	if event == "NAME_PLATE_UNIT_ADDED" then
 		markCheck.up = was + 1
+		-- (A secret unit can't key the list: counted, left out of it, and the rest left as an error left it. 2026-12-16.)
+		if not Known(unit) then return ns.NoteSecretSkip("Plate marks counter") end
 		if type(unit) == "string" then markCheck.units[unit] = true end
 	elseif event == "NAME_PLATE_UNIT_REMOVED" then
 		markCheck.up = math.max(0, was - 1)
+		if not Known(unit) then return ns.NoteSecretSkip("Plate marks counter") end
 		if type(unit) == "string" then markCheck.units[unit] = nil end
 	elseif C_NamePlate and C_NamePlate.GetNamePlates then
 		local plates = C_NamePlate.GetNamePlates()
@@ -4680,6 +4703,7 @@ watcher:SetScript("OnEvent", ns.Profiled("Plate parts events", function(_, event
 	-- an enemy's own when it picks a new target, every plate when threat moves.)
 	if event == "UNIT_THREAT_SITUATION_UPDATE" or event == "UNIT_TARGET" then
 		if (levels.TargetArrow or 0) > 0 and AggroRowsOn() and type(unit) == "string" then
+			if not Known(unit) then return ns.NoteSecretSkip("Plate parts threat and target events") end
 			if unit:find("^nameplate") then
 				RefreshTargetArrow(C_NamePlate.GetNamePlateForUnit(unit))
 			elseif SELF_UNITS[unit] then
@@ -4691,7 +4715,8 @@ watcher:SetScript("OnEvent", ns.Profiled("Plate parts events", function(_, event
 		end
 		return
 	end
-	if event == "UNIT_FACTION" and not (type(unit) == "string" and unit:find("^nameplate")) then
+	if event == "UNIT_FACTION" and not (type(unit) == "string" and Known(unit) and unit:find("^nameplate")) then
+		if not Known(unit) then ns.NoteSecretSkip("Plate parts faction events") end
 		return
 	end
 	local plate = C_NamePlate.GetNamePlateForUnit(unit)
@@ -5034,7 +5059,8 @@ do
 			watching = false
 			return
 		end
-		if type(unit) ~= "string" or not unit:find("^nameplate") then
+		if type(unit) ~= "string" or not Known(unit) or not unit:find("^nameplate") then
+			if not Known(unit) then ns.NoteSecretSkip("Plate health fill events") end
 			return
 		end
 		local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit(unit)

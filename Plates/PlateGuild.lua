@@ -746,6 +746,21 @@ function guildLine.Dress(line, name, look, lineColor, row, isIcon)
 		end
 	end
 	if matched and name.GetScale then line:SetScale(name:GetScale()) end
+	-- (And drawn at the same size on screen: the same scale and the same ignore
+	-- still left a title 1.56x its name, Forever, 2026-12-16 q3ec9: name
+	-- effective 0.64, title 1, on a plate drawn at 0.64 of the UI's. The name's
+	-- own scale chain (PlateParts' ns.plateNameCounter) is what brings it to
+	-- the UI's, and it doesn't run again for the title once the name is right.
+	-- So the title's scale is made up to the name's effective one, read now.
+	-- Per Refresh (a name sized or a plate laid out): two reads.)
+	if matched and line.GetEffectiveScale and name.GetEffectiveScale then
+		local okName, nameScale = pcall(name.GetEffectiveScale, name)
+		local okLine, lineScale = pcall(line.GetEffectiveScale, line)
+		if okName and okLine and Known(nameScale) and Known(lineScale) and nameScale > 0 and lineScale > 0
+			and math.abs(lineScale / nameScale - 1) > 0.01 then
+			line:SetScale(line:GetScale() * nameScale / lineScale)
+		end
+	end
 end
 local function Refresh(plate)
 	local share = shares[plate] or 0
@@ -828,7 +843,14 @@ local function Refresh(plate)
 	end
 	pcall(guildLine.Dress, line, name, look, lineColor, row, isIcon)
 	line:SetText(text)
-	line:SetAlpha(share * (look and look.alpha or 1))
+	-- (Held at nothing with its name's first frame back: the game draws a text's
+	-- first shown frame at the wrong scale, 1.56x here, and ns.plateNameSettle
+	-- holds the name for it; the line was drawn at once, its first frame big and
+	-- low. The user's video 2026-12-16 03-55-10, run q3ee8: the line at alpha 1 on
+	-- 31.25 px against 20 settled while its name was held at 0. The hold's release
+	-- refreshes the line again, PlateParts.)
+	local hold = ns.plateNameSettle and ns.plateNameSettle.set[name]
+	line:SetAlpha(hold and 0 or share * (look and look.alpha or 1))
 	line:Show()
 	-- (Keyed by what changes its box: its words, size and row.)
 	-- (And whether its name shows: your target's comes in over its title.)
@@ -876,7 +898,8 @@ watcher:SetScript("OnEvent", function(_, event, unit)
 		end
 		return
 	end
-	if not (type(unit) == "string" and unit:find("^nameplate") and C_NamePlate and C_NamePlate.GetNamePlateForUnit) then
+	if not (type(unit) == "string" and Known(unit) and unit:find("^nameplate") and C_NamePlate and C_NamePlate.GetNamePlateForUnit) then
+		if not Known(unit) then ns.NoteSecretSkip("Plate guild events") end
 		return
 	end
 	local plate = C_NamePlate.GetNamePlateForUnit(unit)
