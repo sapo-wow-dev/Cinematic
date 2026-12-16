@@ -614,6 +614,8 @@ local function Watch(r, kind)
 		if not d.fightSeen then list[#list + 1] = "a fight" end
 		if d.casts == 0 then list[#list + 1] = "a cast of yours" end
 		if not (d.tip.friendlyPlayer or d.tip.friendlyNPC) then list[#list + 1] = "the mouse over a friendly player or NPC" end
+		if not d.tip.chatTab then list[#list + 1] = "the mouse over a chat tab" end
+		if d.loot.rolls == 0 then list[#list + 1] = "a loot roll" end
 		if d.bub.seen == 0 then list[#list + 1] = "a chat bubble" end
 		return #list > 0 and table.concat(list, ", ") or "everything seen"
 	end
@@ -625,7 +627,7 @@ local function Watch(r, kind)
 		r:Sub(("%d s in. Still unseen: %s. Ends by itself after %d s once you fought and cast."):format(
 			math.floor(GetTime() - d.began), Missing(), MIN_SECONDS))
 	end)
-	r:WaitFor(("In this %s: fight, cast, move about, hover friendly players and NPCs, /say once if you can. Nothing is changed."):format(
+	r:WaitFor(("In this %s: fight, cast, move about, hover friendly players, NPCs and nameplates, and the tab of a chat window, /say once if you can; group loot rolls help. Nothing is changed."):format(
 		kind == "dungeon" and "dungeon" or "battleground"), { check = Enough, buttons = { "Done here" } })
 	live:Cancel()
 	pcall(LootSweep, d, "end")
