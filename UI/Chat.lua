@@ -1603,6 +1603,7 @@ do
 
 	-- What the last tooltip with a hint line was (/cine debug tiphint).
 	local last
+	local skipLogged -- (a secret line left the tooltip as it is: said once a session)
 
 	local function DropTabHint(tooltip)
 		local owner = tooltip:GetOwner()
@@ -1633,8 +1634,14 @@ do
 				dropped = true
 			else
 				local text = fs and fs:GetText()
-				if type(text) ~= "string" then
-					return -- (a line we can't copy: left as it is)
+				-- (A secret line can't be copied or searched: left as it is. A type check lets
+				-- one through, and the :find below errored on it. 2026-12-16.)
+				if type(text) ~= "string" or (issecretvalue and issecretvalue(text)) then
+					if not skipLogged and type(text) == "string" then
+						skipLogged = true
+						ns.Log("safety", "Tooltip hint removal: a secret tooltip line was left as it is (once a session)")
+					end
+					return
 				end
 				keep[#keep + 1] = { text, fs:GetTextColor() }
 			end

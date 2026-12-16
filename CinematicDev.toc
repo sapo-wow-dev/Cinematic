@@ -372,6 +372,7 @@ Dev\SpellScanTest.lua
 Dev\CdmRingTest.lua
 Dev\CdmBothTest.lua
 Dev\ReachFightTest.lua
+Dev\BgRulesTest.lua
 Dev\PrdKillTest.lua
 Dev\PlateMatchTest.lua
 Dev\KeepSourceTest.lua
