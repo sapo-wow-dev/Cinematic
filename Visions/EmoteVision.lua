@@ -2269,20 +2269,6 @@ local function AurasChanged(info)
 		auraSeen.last = auraSeen.last .. "; skipped, fighting"
 		return
 	end
-	-- (A battleground's or arena's match, a dungeon's boss or key hides auras with no fight on: the game
-	-- says so, plain yes/no, rule forever.pvpmatch.auras-secret, 2026-12-16. Skipped quietly; learnt
-	-- again at the first update after.)
-	local hidden = C_Secrets and C_Secrets.ShouldAurasBeSecret
-	if hidden and hidden() then
-		auraSeen.last = (auraSeen.last or "") .. "; skipped, the game hides auras (restriction)"
-		auraSeen.relearn = true
-		return
-	end
-	if auraSeen.relearn then
-		auraSeen.relearn = nil
-		LearnEnds()
-		return
-	end
 	if type(info) ~= "table" then
 		ScanOld(false)
 		return

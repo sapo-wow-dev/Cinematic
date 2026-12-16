@@ -59,20 +59,11 @@ for key, each in pairs(KEY_SETTINGS) do
 end
 local said = {}
 local function WatchWords()
-	said.last, said.count, said.plates = nil, 0, nil
+	said.last, said.count = nil, 0
 	if said.hooked then return end
 	said.hooked = true
 	hooksecurefunc(UIErrorsFrame, "AddMessage", function(_, text)
-		if not (issecretvalue and issecretvalue(text)) then
-			said.last, said.count = text, (said.count or 0) + 1
-			-- (The game's own line after it in a fight, "You are facing the wrong way!", took "last" in run qb433: the
-			-- message of the key is the last of the NAMEPLATES_MESSAGE_ ones.)
-			for _, each in pairs(KEY_SETTINGS) do
-				if text == _G["NAMEPLATES_MESSAGE_" .. each[1] .. "_ON"] or text == _G["NAMEPLATES_MESSAGE_" .. each[1] .. "_OFF"] then
-					said.plates = text
-				end
-			end
-		end
+		if not (issecretvalue and issecretvalue(text)) then said.last, said.count = text, (said.count or 0) + 1 end
 	end)
 end
 
@@ -436,7 +427,7 @@ ns.TestKit.Define({
 					tostring(Own(FRIENDS)), tostring(Value(ENEMIES)), tostring(Value(FRIENDS)), tostring(InCombatLockdown()),
 					said.count or 0, tostring(said.last)))
 				r:Verdict(Own(ENEMIES) == e and Own(FRIENDS) == f, ("%s: your own now %s %s"):format(label, e, f))
-				r:Verdict(want ~= nil and said.plates == want, label .. ": the message says " .. (on == "1" and "on" or "off"))
+				r:Verdict(want ~= nil and said.last == want, label .. ": the message says " .. (on == "1" and "on" or "off"))
 				if not (Mob() and now.plate or e == "0" and Mob()) then return r:Skip(label .. ": the target's gone, its bar not read") end
 				r:Verdict(e == "1" and (now.bar or 0) > 0.8 or e == "0" and (now.bar or 0) < 0.05,
 					label .. ": your target's bar " .. (e == "1" and "shows" or "doesn't show"))
@@ -511,12 +502,6 @@ ns.TestKit.Define({
 				ns.BumpSettings()
 				r:Sleep(1.5)
 				local empty = Read(r, "in the fight, every enemy Names row empty")
-				-- (Run qb433: the only mob fighting, no other plate yet; one came into range seconds later. Up to 8 s for one.)
-				for i = 1, 16 do
-					if empty.others > 0 or not (InCombatLockdown() and Mob()) then break end
-					r:Sleep(0.5)
-					empty = Read(r, ("in the fight, every enemy Names row empty, %.1f s on"):format(i / 2))
-				end
 				if not (InCombatLockdown() and Mob()) then
 					r:Skip("the mob died first: the empty rows not read")
 				elseif empty.others == 0 then
