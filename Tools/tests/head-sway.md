@@ -128,3 +128,44 @@ headsway.lua retail). Offline headsway.lua takes a client, run for both.
   dot, "in use" and our one Reload box as on Forever. Its 4 shots
   (WoWScrnShot_121226_070045 to 070117) reviewed: layout as Forever's. Nothing
   open for retail but live raises, kept as needing a reload.
+
+## Head Sway by zone (2026-12-16, a player's wish: off while housing; session "Sway show-in by zone name")
+- q553e, qa945 (Forever, step partial): STOPPED at the second "Say it again" prompt,
+  cause not in the log. Their first bubble only: Strength 0.01 live read 0.0008 / 0.0002
+  a frame against 0.0018 / 0.0011 as loaded.
+- q2998 (Forever, steps backsetup + partial, Elwynn): DONE 1/1, 0 errors. Loaded at 4: 0.0035
+  a frame (x 0.144); Strength 0.01 written live 0.0003 (x 0.017); Strength 4 written back
+  live 0.0038 (x 0.177); Standing 0 live 0.0003; Standing back live 0.0014 (0.29 of loaded:
+  not settled, single read, loaded reads varied 0.0011-0.0035 across runs); 0 live 0.0005
+  (off ref). Q1 yes: a tiny NONZERO Strength live turns sway off and the loaded value
+  written back turns it fully on again. Only 0 is one-way (q24dd). So a zone rule can go off
+  and on with no reload by writing 0.01 and the loaded value. Not tested: retail, the real
+  zone change (loading screen), other knobs. Single run.
+
+## Reevaluation before run 4
+- Broke: nothing; runs 1-2 (q553e, qa945) stopped at the second "Say it again" prompt, q2998 ran to the end.
+- Unknown: does 0.01 live / loaded value back work on retail; does a real zone change keep the written value.
+- Covers: Probe A (steps backsetup + partial on retail) covers the first; the second is the step hearth (Forever: 0.01 written, a hearth or portal, settings read back, bubble as left and with 4 written back). Run 4 is hearth on Forever; Probe A is still to queue.
+- q4322 (Forever, steps backsetup + hearth, Darnassus to Lakeshire by hearthstone, 1 world load): DONE 1/1,
+  0 errors. Loaded at 4, Strength 0.01 written live, then the hearth: all eight head settings read
+  back the same after the loading screen (Strength still 0.01). Dance: as left 0.0007 a frame (off),
+  4 written back 0.0048 (on; q2998: off 0.0003, on 0.0038). So a loading screen keeps a live write
+  and the loaded value written back after it turns sway on. One run, Forever, hearth only (not a
+  house, not retail).
+- q3a98 (RETAIL, steps backsetup + hearth + partial, Eversong Woods to Silvermoon by hearth): DONE 2/2, 0 errors.
+  TEST/QUEUE BUG: steps run in the test file's order, not the order queued, so partial (step 11) ran BEFORE
+  hearth (step 12); partial ends with 0 written live, one-way, so the hearth result is void (as left 0.0010,
+  4 back 0.0005, no clear difference: sway was already dead). Settings read back unchanged across the
+  loading screen (none changed), which is the only part of hearth that stands.
+  partial on retail: loaded 0.0012 a frame, 0.01 live 0.0003 (off, = off ref 0.0003), 4 written back 0.0007
+  (0.41 of the way: not settled, retail's loaded level is only 4x off and its same-setting spread was 0.0012
+  in q4292), Standing 0 live 0.0000 (off), Standing back 0.0012 (on). So on retail the 0.01 off is clear;
+  the write back is unsettled. Next: retail `backsetup hearth` alone (hearth's own 4-written-back trial is
+  the back-on read).
+- q0496 (RETAIL, steps backsetup + hearth, Eversong Woods to Silvermoon by hearth): DONE 1/1, 0 errors. All eight
+  settings unchanged after the loading screen. Dance: as left (0.01) 0.0005 a frame (off), 4 written back
+  0.0003 (still off; Forever q4322 read 0.0048 there). With q3a98's 0.0007 (partway), two retail reads of
+  the write-back both stayed near off (loaded was 0.0012, off 0.0003; retail is noisy). So on RETAIL, 0.01
+  turns sway off and a loading screen keeps it, but writing the loaded value back does NOT clearly turn
+  it on again: off-only till a reload on retail, on again on Forever. No retail "loaded" trial in this run,
+  so sway being on at the start rests on q3a98's 0.0012.

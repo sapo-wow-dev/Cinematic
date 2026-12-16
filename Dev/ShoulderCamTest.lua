@@ -12505,6 +12505,148 @@ do
 		r:Verdict(true, ("the loaded value written back live %s (as loaded %.4f, off %.4f, back %.4f)"):format(
 			on and "turns it back on" or "does not clearly turn it back on", loaded.step, zero, back.step))
 	end
+	-- Step 11 (2026-12-16, a player's wish: turn Head Sway off by zone, e.g.
+	-- housing; Tools/tests/head-sway.md). Only "off" works live and it never
+	-- comes back (q24dd: 0 live, then 4 written back live, stayed off). Two
+	-- things nobody has tried, for a zone rule that needs no reload: (1) a tiny
+	-- but NONZERO Strength live, then 4 back (is the one-way only about 0?);
+	-- (2) the other knob the dance reads, Standing Strength: 0 live, then its
+	-- loaded value back. Loaded at 4 (backsetup first). Three bubbles of two
+	-- trials, 0 last as the off reference, since 0 can't be undone.
+	local STAND = "test_cameraHeadMovementStandingStrength"
+	local function Partial(r)
+		r:Log(("after the reload: %s = %s, %s = %s, loaded as %s"):format(HEAD, Text(GetCVar(HEAD)), STAND,
+			Text(GetCVar(STAND)), Text(ns.HeadSwayLoadedState())))
+		if tonumber(GetCVar(HEAD)) ~= 4 then return r:Fail("not loaded at Strength 4: step backsetup didn't run first?") end
+		local zoom = Zoom()
+		if math.abs(6 - zoom) > 0.1 then ns.CallCameraFunction(zoom < 6 and "CameraZoomOut" or "CameraZoomIn", math.abs(6 - zoom)) end
+		Hold()
+		local standLoaded = GetCVar(STAND)
+		r:Sleep(1)
+		local plan = {
+			{ { "loaded", "4 as loaded", function() end },
+				{ "tiny", "Strength 0.01 live", function() SetCVar(HEAD, "0.01") end } },
+			{ { "back", "Strength 4 back after 0.01", function() SetCVar(HEAD, "4") end },
+				{ "stand0", "Standing 0 live", function() SetCVar(STAND, "0") end } },
+			{ { "standback", "Standing back live", function() SetCVar(STAND, standLoaded) end },
+				{ "off", "Strength 0 live (off reference)", function() SetCVar(HEAD, "0") end } },
+		}
+		local got = {}
+		for round, pair in ipairs(plan) do
+			r:Click(("Click %s: it says a line in /say and you /dance. Stand still, hands off the mouse and keys.")
+				:format(round == 1 and "Start" or "Say it again"), function()
+				SendLine("partial " .. round)
+				pcall(DoEmote, "DANCE")
+			end, round == 1 and "Start" or "Say it")
+			r:Sleep(0.6)
+			if not BubbleSpot() then
+				Stand()
+				GiveBackHead()
+				return r:Fail("no bubble of yours to read (chat bubbles on?)")
+			end
+			for _, trial in ipairs(pair) do
+				trial[3]()
+				got[trial[1]] = Trial(r, trial[2], nil, 2.2)
+			end
+			Stand()
+			r:Sleep(1.5)
+		end
+		GiveBackHead()
+		for _, key in ipairs({ "loaded", "tiny", "back", "stand0", "standback", "off" }) do
+			if not got[key] then return r:Fail("a trial had no bubble to read: " .. key) end
+		end
+		local span = got.loaded.step - got.off.step
+		-- (Loaded 0.0029 / 0.0012 against off 0.0002-0.0007 in earlier runs: under
+		-- 0.0008 apart, nothing here could be told from off.)
+		if span < 0.0008 then
+			return r:Fail(("loaded %.4f a frame is not clearly over off %.4f: this run can't tell on from off"):format(
+				got.loaded.step, got.off.step))
+		end
+		local function Level(key)
+			local level = (got[key].step - got.off.step) / span
+			return level, level >= 0.6 and "on" or level <= 0.3 and "off" or "partway"
+		end
+		local parts = {}
+		for _, key in ipairs({ "tiny", "back", "stand0", "standback" }) do
+			local level, word = Level(key)
+			parts[#parts + 1] = ("%s %s (%.2f of loaded)"):format(key, word, level)
+		end
+		r:Log(("ANSWER partial live: loaded %.4f, off ref %.4f; %s; frame moves: tiny %.4f, back %.4f, stand0 %.4f, standback %.4f")
+			:format(got.loaded.step, got.off.step, table.concat(parts, ", "), got.tiny.step, got.back.step,
+			got.stand0.step, got.standback.step))
+		r:Verdict(true, table.concat(parts, ", "))
+	end
+	-- Step 12 (2026-12-16, after q2998: 0.01 live turns sway off and the loaded
+	-- value back on): does a LOADING SCREEN (a hearth, a portal: a new zone, a
+	-- house) keep what was written live? Neither the game's console export nor
+	-- our CVar list say (the settings are engine CVars with no Lua). Loaded at
+	-- 4 (backsetup first), 0.01 written, one real action (the player's own
+	-- hearth or portal: protected, we can't cast it), then every head setting
+	-- read back and one dance bubble of two trials: as it was left, then 4
+	-- written back. A zone rule needs: left = off (kept), 4 back = on.
+	local worlds = 0
+	local worldWatch = CreateFrame("Frame")
+	worldWatch:RegisterEvent("PLAYER_ENTERING_WORLD")
+	worldWatch:SetScript("OnEvent", function() worlds = worlds + 1 end)
+	local function Where()
+		local map = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+		return ("%s / %s (map %s)"):format(Text(GetRealZoneText and GetRealZoneText()),
+			Text(GetSubZoneText and GetSubZoneText()), Text(map))
+	end
+	local function HeadLine()
+		local line = {}
+		for _, name in ipairs(HEAD_CVARS) do line[#line + 1] = ("%s=%s"):format((name:gsub("^test_cameraHeadMovement", "")), Text(GetCVar(name))) end
+		return table.concat(line, " ")
+	end
+	local function Hearth(r)
+		r:Log(("after the reload: %s, loaded as %s"):format(HeadLine(), Text(ns.HeadSwayLoadedState())))
+		if tonumber(GetCVar(HEAD)) ~= 4 then return r:Fail("not loaded at Strength 4: step backsetup didn't run first?") end
+		Hold()
+		SetCVar(HEAD, "0.01")
+		r:Sleep(0.3)
+		local before, beforeLine, beforeVals = Where(), HeadLine(), {}
+		for _, name in ipairs(HEAD_CVARS) do beforeVals[name] = GetCVar(name) end
+		r:Log(("before the loading screen: %s, %s"):format(before, beforeLine))
+		local seen = worlds
+		r:WaitFor("Head Sway is set off (Strength 0.01 live). Use your Hearthstone, or any portal or teleport that gives a "
+			.. "loading screen. The test goes on after you arrive.", { check = function() return worlds > seen end })
+		r:Sleep(4)
+		local after, afterLine = Where(), HeadLine()
+		r:Log(("after the loading screen (%d world load(s)): %s, %s"):format(worlds - seen, after, afterLine))
+		local changed = {}
+		for _, name in ipairs(HEAD_CVARS) do
+			if GetCVar(name) ~= beforeVals[name] then changed[#changed + 1] = name end
+		end
+		r:Log(("ANSWER loading screen, settings read back: %s (%s -> %s)"):format(
+			#changed == 0 and "none changed" or ("changed: " .. table.concat(changed, ", ")), before, after))
+		local zoom = Zoom()
+		if math.abs(6 - zoom) > 0.1 then ns.CallCameraFunction(zoom < 6 and "CameraZoomOut" or "CameraZoomIn", math.abs(6 - zoom)) end
+		r:Sleep(1)
+		r:Click("Click Start: it says a line in /say and you /dance. Stand still, hands off the mouse and keys.", function()
+			SendLine("hearth")
+			pcall(DoEmote, "DANCE")
+		end, "Start")
+		r:Sleep(0.6)
+		if not BubbleSpot() then
+			Stand()
+			GiveBackHead()
+			return r:Fail("no bubble of yours to read (chat bubbles on?)")
+		end
+		local left = Trial(r, "as left after the loading screen", nil, 2.2)
+		local back = Trial(r, "Strength 4 written back", "4", 2.2)
+		Stand()
+		GiveBackHead()
+		if not (left and back) then return r:Fail("a trial had no bubble to read") end
+		local gap = back.step - left.step
+		-- (0.0008: the gap between 4 and 0.01 in run q2998 was 0.0035.)
+		local word = gap > 0.0008 and "kept off across the loading screen, and 4 written back turned it on"
+			or -gap > 0.0008 and "read ABOVE 4 written back: it was on after the loading screen"
+			or "no clear difference between as left and 4 written back"
+		r:Log(("ANSWER hearth: as left %.4f (x %.3f), 4 written back %.4f (x %.3f); q2998: off 0.0003, on 0.0038"):format(
+			left.step, left.x, back.step, back.x))
+		r:Verdict(true, ("%s (left %.4f, back %.4f; settings %s)"):format(word, left.step, back.step,
+			#changed == 0 and "unchanged" or "changed: " .. table.concat(changed, ", ")))
+	end
 	-- The reload ask (2026-12-11, the user: "let people know it will require
 	-- a reload better", the box "on Reload or close"): a change on the tab
 	-- shows what waits (the line, the tab's gold dot, the slider's "in use"),
@@ -12658,7 +12800,11 @@ do
 					say = "Hands off. Click Reload when asked.", run = BackSetup },
 				{ key = "backon", title = "loaded at 4: your bubble at 4, then 0 live, then 4 written back live",
 					say = "Stand still outdoors, on foot, nothing targeted. Click Start when asked.", run = BackOn },
-				{ key = "reloadask", title = "the reload ask: a change's line, dot and in use, its button's box, the box as the settings close",
+				{ key = "partial", title = "loaded at 4: your bubble at 4, Strength 0.01 live, 4 back, Standing 0 live and back, then 0 for reference",
+						say = "Stand still outdoors, on foot, nothing targeted. Click Start when asked.", run = Partial },
+					{ key = "hearth", title = "loaded at 4: Strength 0.01 live, your hearth or portal, then the settings read back and your bubble as left and with 4 written back",
+						say = "Have your Hearthstone or a portal ready. Click Start when asked.", run = Hearth },
+					{ key = "reloadask", title = "the reload ask: a change's line, dot and in use, its button's box, the box as the settings close",
 					say = "Hands off.", handsOff = true, run = ReloadAsk },
 			},
 		})
