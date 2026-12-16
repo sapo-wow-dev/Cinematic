@@ -489,7 +489,15 @@ local STEPS = {
 				s.checked = true
 				local on = ns.IsCineShowOn(s.key)
 				local undoBtn = Under(window, ButtonText(ns.L["Undo"]))[1]
-				Log(("after the click: Always %s, Undo button %s"):format(tostring(on), tostring(undoBtn ~= nil)))
+				local okRow, rows = pcall(ns.WhyGather, "interface")
+				local status
+				for _, item in ipairs(okRow and rows or {}) do
+					if item.key == s.key then status = item.status end
+				end
+				Log(("after the click: Always %s, Undo button %s, the row %s 1.5 s later"):format(tostring(on),
+					tostring(undoBtn ~= nil), tostring(status)))
+				-- (Not still HIDDEN with Always ticked: the row's status lagged the click by seconds, qdadd's shot.)
+				s.res.status = status ~= nil and status ~= "hidden"
 				s.res.show = on == true and undoBtn ~= nil
 				Shot("10 upgrades show it done")
 			end
@@ -559,7 +567,7 @@ local STEPS = {
 		end,
 		verdict = function(s)
 			local bad, good, out = {}, 0, {}
-			for _, name in ipairs({ "top", "chips", "back", "show", "undo", "search", "report" }) do
+			for _, name in ipairs({ "top", "chips", "back", "show", "status", "undo", "search", "report" }) do
 				local v = s.res and s.res[name]
 				out[#out + 1] = ("%s %s"):format(name, v == nil and "not tried" or tostring(v))
 				if v == false then bad[#bad + 1] = name elseif v then good = good + 1 end

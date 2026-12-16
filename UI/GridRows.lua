@@ -990,6 +990,9 @@ function ns.ShowRowAlways(key)
 	end
 	db.cineShow[key] = true
 	if item.apply then item.apply() end
+	-- (The frames' pass at once, as any row change: else the frame fades at its safety timer, up to
+	-- 5 s later, and the Why window reads its old note meanwhile: HIDDEN under "Always is ticked", q-dadd.)
+	if ns.BumpSettings then ns.BumpSettings() end
 	if ns.RefreshOptions then ns.RefreshOptions() end
 	return undo
 end
@@ -999,6 +1002,7 @@ function ns.UndoShowRowAlways(undo)
 	db.cineShow[undo.key] = undo.had
 	for _, follower in ipairs(undo.followers) do db.cineShow[follower] = nil end
 	if item and item.apply then item.apply() end
+	if ns.BumpSettings then ns.BumpSettings() end
 	if ns.RefreshOptions then ns.RefreshOptions() end
 end
 

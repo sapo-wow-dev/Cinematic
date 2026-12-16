@@ -105,14 +105,19 @@ do
 	ns.RuleTest = function(key) return key == "target" end
 	Check("show it: not for a row with a rule (it replaces the ticks)", ns.CanShowRowAlways("target") == false)
 	ns.RuleTest = ruleReal
+	local stamp = ns.settingsStamp
 	local undo = ns.ShowRowAlways("player")
+	Check("show it: the frames' pass is asked for at once (settings bumped)", ns.settingsStamp == stamp + 1
+		and ns.framesWake == "settings", tostring(ns.settingsStamp - stamp))
 	Check("show it: ticks Always", undo and db.cineShow.player == true and ns.IsCineShowOn("player") == true)
 	if followed then
 		Check("show it: the row that follows it keeps its old tick", db.cineShow.petframe == false
 			and ns.IsCineShowOn("petframe") == false, tostring(db.cineShow.petframe))
 	end
 	Check("show it: nothing more to tick once it is", ns.CanShowRowAlways("player") == false and ns.ShowRowAlways("player") == nil)
+	stamp = ns.settingsStamp
 	ns.UndoShowRowAlways(undo)
+	Check("undo: the frames' pass is asked for at once too", ns.settingsStamp == stamp + 1)
 	Check("undo: Always as it was, the follower's own tick gone again", db.cineShow.player == false
 		and db.cineShow.petframe == nil)
 	db.cineShow.player = nil
