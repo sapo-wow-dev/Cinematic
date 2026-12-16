@@ -40,6 +40,14 @@ local chat = { active = false, frame = window, input = prompt, body = body, offs
 rawset(_G, "EnhanceQoL", { ChatFramePrototype = chat })
 local IsLoaded = C_AddOns.IsAddOnLoaded
 C_AddOns.IsAddOnLoaded = function(name) return name == "EnhanceQoLChatSocial" or IsLoaded(name) end
+-- (How each frame was handed over: the prompt line must follow its own alpha, or its
+-- SetAlpha(1) wake shows it under a hidden row: run q8089, B44, 2 s at 1.00.)
+local handed = {}
+local plainFound = ns.AddFoundFrame
+ns.AddFoundFrame = function(frame, group, own, hook)
+	handed[frame] = { own = own, hook = hook }
+	return plainFound(frame, group, own, hook)
+end
 -- (Its scanner, caught as the support file adds it, for the garbage check.)
 local scanner
 local plainAdd = ns.AddScanner
@@ -75,6 +83,7 @@ Check("2 window on: window and prompt line found", Faded(window) and Faded(promp
 local entry = Managed(window)
 Check("2 window is a Chat window row frame", entry ~= nil and entry.group == "chat", entry and entry.group)
 Check("2 prompt line is one too", Managed(prompt) ~= nil and Managed(prompt).group == "chat")
+Check("2 prompt line follows its own alpha and its hook (it ignores the window's)", handed[prompt] ~= nil and handed[prompt].own == true and handed[prompt].hook == true)
 Check("2 claimed as the main window's panel", ns.chatPeekPanels[_G.ChatFrame1] == window)
 Check("2 and its input box's holder", ns.chatPeekPanels[_G.ChatFrame1EditBox] == window)
 Check("2 scroll read: at the bottom", ns.chatPanelAtBottom[window] and ns.chatPanelAtBottom[window]() == true)

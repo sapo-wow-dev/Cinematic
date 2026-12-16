@@ -138,8 +138,19 @@ def expectations(root=ROOT):
         with open(path, encoding="utf-8", errors="replace") as f:
             text = f.read()
         text = re.sub(r"--[^\n]*", "", text)
+        got = 0
         for m in EXPECT.finditer(text):
             out.append((m.group(1), m.group(2), m.group(3), m.group(4), os.path.relpath(path, root)))
+            got += 1
+        # A call this can't read (a variable for the addon name, a string made with ..) would be
+        # skipped silently and its rows would FAIL as "no ns.AddonKitExpect declares it" (q0895/q991b,
+        # 2026-12-16, B44: `local KIT = "..."` cost a whole kit run). Say so, by file and line.
+        calls = len(re.findall(r"(?<!function )ns\.AddonKitExpect\(", text))
+        if calls != got:
+            for m in re.finditer(r"(?<!function )ns\.AddonKitExpect\(", text):
+                if not EXPECT.match(text, m.start()):
+                    print("BAD ns.AddonKitExpect in %s:%d: all four arguments must be literal strings (diff.py reads the text)"
+                          % (os.path.relpath(path, root), text.count("\n", 0, m.start()) + 1))
     return out
 
 
