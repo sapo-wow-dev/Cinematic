@@ -153,6 +153,138 @@ local function CaughtSince(r, mark, label)
 	return n
 end
 
+-- The game's buff frame tainted (runs qb2ea 2026-12-05, q6737 2026-12-16):
+-- BuffFrame.lua:1234 / 1338 "secret expirationTime, while execution tainted
+-- by CinematicDev", hundreds a minute from the game's UNIT_AURA handler and
+-- the buttons' OnUpdate, then SetPreferredGamepadInteractTarget forbidden.
+-- Both with the gamepad UI on; q6737's started on a safety stop
+-- (ns.Suspend > RestoreEverything), qb2ea's after our popups and menu.
+-- Which of our writes the buff frame then reads isn't known: these are the
+-- slots it reads (an addon-written one taints every read of it, till the
+-- game writes it again from clean code), by issecurevariable. Each scan
+-- logs the slots written by an addon, and which are new since the last.
+-- (q3494: the menu and the safety stop alone, solo out of a fight, wrote
+-- none. So the scan also runs by itself the first time a session has the
+-- error, BuffTaintCatch below, and names the slot there and then.)
+-- Globals the buff code reads on the error's way (BuffFrame.lua 338-353,
+-- 667-830, 1231-1361; the footer, PromptedBindingFooter.lua): one of ours
+-- by the same name would taint every read.
+local BUFF_GLOBALS = { "PlayerFrame", "BuffFrame", "DebuffFrame", "ExternalDefensivesFrame", "AuraUtil",
+	"CVarCallbackRegistry", "SmartNavigation", "InputUtil", "GameTooltip", "BuffFrameTooltip", "GamepadMode",
+	"GamepadSharedUtility", "BUFF_WARNING_TIME", "BUFF_DURATION_WARNING_TIME", "BUFF_TOOLTIP_DELAY",
+	"BUFF_TOOLTIP_DISPLAY_TIME", "BUFF_TOOLTIP_QUEUE_SIZE", "SMALLER_AURA_DURATION_FONT_MIN_THRESHOLD",
+	"SMALLER_AURA_DURATION_FONT_MAX_THRESHOLD", "SMALLER_AURA_DURATION_FONT", "SMALLER_AURA_DURATION_OFFSET_Y",
+	"DEFAULT_AURA_DURATION_FONT", "HIGHLIGHT_FONT_COLOR", "NORMAL_FONT_COLOR", "SecondsToTimeAbbrev", "Lerp",
+	"HelpTip", "GetCVarBitfield", "EventRegistry", "AuraFrameMixin", "AuraButtonMixin", "BuffFrameMixin",
+	"AuraFrameEditModeMixin", "AuraContainerMixin", "Enum", "C_Timer", "C_UnitAuras", "GetTime", "securecall",
+	"tostring", "ipairs", "pairs", "table", "math", "type", "select", "PromptedBindingFooterMixin" }
+-- { path = who } for every slot written by an addon, or nil with no
+-- issecurevariable on this client.
+function ns.BuffTaintScan()
+	if type(issecurevariable) ~= "function" then return nil end
+	local found, seen = {}, {}
+	local function Check(t, key, path)
+		local ok, secure, who = pcall(issecurevariable, t, key)
+		if ok and not secure then found[path] = tostring(who or "?") end
+	end
+	local function Walk(t, path, depth)
+		if type(t) ~= "table" or seen[t] or depth < 1 or (issecretvalue and issecretvalue(t)) then return end
+		seen[t] = true
+		pcall(function()
+			for key, value in pairs(t) do
+				local name = path .. (type(key) == "string" and ("." .. key) or ("[" .. tostring(key) .. "]"))
+				if type(key) == "string" or type(key) == "number" then Check(t, key, name) end
+				if type(value) == "table" and type(key) ~= "table" then Walk(value, name, depth - 1) end
+			end
+		end)
+	end
+	-- (The buff frames: their fields, the footer, auraInfo, the tooltip
+	-- queue, and each button's buttonInfo three deep.)
+	for _, name in ipairs({ "BuffFrame", "DebuffFrame", "ExternalDefensivesFrame" }) do
+		local frame = _G[name]
+		if type(frame) == "table" then
+			Walk(frame, name, 2)
+			for i, button in ipairs(type(frame.auraFrames) == "table" and frame.auraFrames or {}) do
+				Walk(button, name .. ".auraFrames[" .. i .. "]", 2)
+			end
+		end
+	end
+	if _G.PlayerFrame then Check(_G.PlayerFrame, "unit", "PlayerFrame.unit") end
+	local cvars = _G.CVarCallbackRegistry
+	if cvars then Walk(cvars.cvarValueCache, "CVarCallbackRegistry.cvarValueCache", 1) end
+	Walk(_G.SmartNavigation, "SmartNavigation", 2)
+	local manager = _G.GamepadMode and _G.GamepadMode.FrameControlsManager
+	Walk(manager, "FrameControlsManager", 2)
+	local bindings = _G.GamepadSharedUtility and _G.GamepadSharedUtility.InputBindingManager
+	Walk(bindings, "InputBindingManager", 2)
+	for _, name in ipairs(BUFF_GLOBALS) do Check(_G, name, "_G." .. name) end
+	return found
+end
+
+local lastBuffTaint = {}
+local function BuffTaint(r, label)
+	local found = ns.BuffTaintScan()
+	if not found then r:Log(label .. ": no issecurevariable") return 0, 0 end
+	local paths, new = {}, 0
+	for path in pairs(found) do paths[#paths + 1] = path end
+	table.sort(paths)
+	r:Log(("%s: %d slot(s) the buff frame or the controller reads written by an addon"):format(label, #paths))
+	for i, path in ipairs(paths) do
+		local isNew = not lastBuffTaint[path]
+		if isNew then new = new + 1 end
+		if i <= 60 then r:Log(("  %s%s (by %s)"):format(isNew and "NEW " or "", path, found[path])) end
+	end
+	lastBuffTaint = found
+	return #paths, new
+end
+
+-- The game's buff errors in the dev log since a mark (the kit's own count
+-- by text; the step's "errors +N" line counts all).
+local function BuffErrors()
+	local n = 0
+	for _, entry in ipairs(ns.DevErrorEntries and ns.DevErrorEntries() or {}) do
+		local text = tostring(entry.message) .. " " .. tostring(entry.stack)
+		if text:find("Blizzard_BuffFrame", 1, true) then n = n + (entry.count or 1) end
+	end
+	return n
+end
+
+-- The catch: the first buff frame error or SetPreferredGamepadInteractTarget
+-- forbidden of a session (ErrorWindow.lua ns.DevTap calls this for every
+-- entry) scans at once, while the taint is still there, into /cine log's
+-- "bufftaint" lines with the state. Once a session: the rest of a burst
+-- (hundreds a minute) costs one flag check.
+local buffCaught = false
+function ns.BuffTaintCatch(kind, message)
+	if buffCaught or type(message) ~= "string" then return end
+	if not (message:find("Blizzard_BuffFrame", 1, true) or message:find("SetPreferredGamepadInteractTarget", 1, true)) then
+		return
+	end
+	buffCaught = true
+	local found = ns.BuffTaintScan()
+	if not found then
+		ns.Log("bufftaint", "first " .. tostring(kind) .. ": no issecurevariable on this client, no scan")
+		return
+	end
+	local paths, ours = {}, 0
+	for path, who in pairs(found) do
+		paths[#paths + 1] = path
+		if who:find("^Cinematic") then ours = ours + 1 end
+	end
+	table.sort(paths)
+	ns.Log("bufftaint", ("first this session: %s: %s | fight %s, lockdown %s, gamepad UI %s, CineMode %s, suspended %s,"
+		.. " group %d, zone %s: %d slot(s) written by an addon, %d by Cinematic"):format(tostring(kind),
+		message:sub(1, 160), tostring(ns.Flag and ns.Flag(UnitAffectingCombat("player")) or false),
+		tostring(InCombatLockdown()), tostring(PadUI()), tostring(ns.IsCineModeOn and ns.IsCineModeOn() or false),
+		tostring(ns.IsSuspended and ns.IsSuspended() or false), GetNumGroupMembers and GetNumGroupMembers() or 0,
+		tostring(GetRealZoneText and GetRealZoneText()), #paths, ours))
+	for i = 1, math.min(#paths, 60) do
+		ns.Log("bufftaint", ("  %s (by %s)"):format(paths[i], found[paths[i]]))
+	end
+	if #paths > 60 then ns.Log("bufftaint", ("  ... and %d more"):format(#paths - 60)) end
+end
+function ns.BuffTaintCaught() return buffCaught end
+
 -- The game's menu (MenuUtil) open, or our own small one (the minimap
 -- button's, with the gamepad UI on).
 local function GameMenuUp()
@@ -494,6 +626,111 @@ ns.TestKit.Define({
 			local nClose = CaughtSince(r, mark2, "Game Menu from the wheel, close")
 			r:Verdict(nOpen == 0 and cleanOpen, "the wheel's Game Menu open blocked nothing and left the bindings the game's")
 			r:Verdict(nClose == 0 and cleanClose, "its close blocked nothing and left the bindings the game's")
+		end },
+		-- The buff frame's taint (BuffTaint above). Queue "buffbase buffpad
+		-- buffstop buffcast" on a fresh /reload, CineMode on: each suspect
+		-- of ours alone, hands off, the slots scanned after each; then one
+		-- buff of yours, so the game's own UNIT_AURA update runs and shows
+		-- whether a slot of ours carried into it.
+		{ key = "buffbase", title = "the buff frame's slots at the start, CineMode on", handsOff = true, run = function(r)
+			r:Require(PadUI(), "the gamepad UI is on")
+			lastBuffTaint = {}
+			if not ns.TestSteps.Cine(r, true) then return end
+			State(r, "buff start")
+			Bindings(r, "bindings at the buff start")
+			local n = BuffTaint(r, "buff slots at the start")
+			r:Log(("buff errors so far %d"):format(BuffErrors()))
+			r:Verdict(n == 0, "no slot the buff frame or the controller reads was written by an addon at the start")
+		end },
+		{ key = "buffpad", title = "our controller window (the minimap menu) opened and shut by code", handsOff = true, run = function(r)
+			r:Require(PadUI(), "the gamepad UI is on")
+			local button = _G.CinematicMinimapButton
+			r:Require(button and button:GetScript("OnClick") and true or false, "the minimap button is made")
+			local mark, e0 = #caught + 1, BuffErrors()
+			button:GetScript("OnClick")(button, "LeftButton")
+			r:Sleep(1)
+			r:Log(("our menu open %s, controller on it %s"):format(tostring(PadMenuUp()),
+				tostring(_G.SmartNavigation and _G.SmartNavigation.activeInfo
+					and _G.SmartNavigation.activeInfo.frame == ns.PadMenuWindow() or false)))
+			BuffTaint(r, "buff slots, our menu open")
+			button:GetScript("OnClick")(button, "LeftButton") -- (a second click shuts it: FrameHidden from our code)
+			r:Sleep(1)
+			local clean = Bindings(r, "our menu shut")
+			local _, new = BuffTaint(r, "buff slots, our menu shut")
+			local n = CaughtSince(r, mark, "our menu, open and shut")
+			r:Verdict(new == 0 and clean and n == 0 and BuffErrors() == e0,
+				"our controller window wrote no slot the buff frame or the controller reads, blocked nothing")
+		end },
+		{ key = "buffstop", title = "the safety stop's restore, then resume, CineMode on", handsOff = true, run = function(r)
+			r:Require(PadUI(), "the gamepad UI is on")
+			r:Require(ns.Suspend and ns.Resume and not ns.IsSuspended() and true or false, "Cinematic is running")
+			if not ns.TestSteps.Need(r, "outOfFight") then return end
+			if not ns.TestSteps.Cine(r, true) then return end
+			local mark, e0 = #caught + 1, BuffErrors()
+			-- (Quiet: a test line, no red chat line or error window; the
+			-- restore is the same RestoreEverything a real stop runs.)
+			ns.suspendQuiet = true
+			ns.Suspend("padclose bufftaint: the safety stop's restore")
+			ns.suspendQuiet = nil
+			r:Sleep(1)
+			local cleanStop = Bindings(r, "after the stop")
+			local _, newStop = BuffTaint(r, "buff slots after the stop")
+			ns.suspendQuiet = true
+			ns.Resume()
+			ns.suspendQuiet = nil
+			ns.TestSteps.Cine(r, true)
+			local cleanResume = Bindings(r, "after the resume")
+			local _, newResume = BuffTaint(r, "buff slots after the resume")
+			local n = CaughtSince(r, mark, "the stop and the resume")
+			r:Log(("buff errors +%d"):format(BuffErrors() - e0))
+			r:Verdict(newStop == 0 and cleanStop, "the safety stop's restore wrote no slot the buff frame or the controller reads")
+			r:Verdict(newResume == 0 and cleanResume, "the resume wrote none either")
+			r:Verdict(n == 0 and BuffErrors() == e0, "nothing blocked, no buff frame error")
+		end },
+		{ key = "buffcast", title = "one buff of yours: the game's own update after all that", run = function(r)
+			r:Require(PadUI(), "the gamepad UI is on")
+			-- (CineMode on, as the steps before it: q3c51 ran this one alone
+			-- after a reload with it off.)
+			if not ns.TestSteps.Cine(r, true) then return end
+			local mark, e0 = #caught + 1, BuffErrors()
+			local added = false
+			local listen = CreateFrame("Frame")
+			listen:RegisterUnitEvent("UNIT_AURA", "player")
+			-- (Any change to your buffs: a recast that refreshes one you have
+			-- comes as an update, not an added aura - q3494 waited on that
+			-- forever. The event alone is the game's update running.)
+			-- (Each update is logged, up to 12 (q3494: 75 s of waiting left
+			-- nothing in the log to say whether the game sent any), and a
+			-- "My buff is on" button ends the wait if the event never came,
+			-- so a cast that went unseen still lets the step judge the
+			-- buff frame's errors and slots.)
+			local seen = 0
+			listen:SetScript("OnEvent", function(_, _, unit, info)
+				added = true
+				seen = seen + 1
+				if seen <= 12 then
+					local function Count(t) return type(t) == "table" and #t or 0 end
+					r:Log(("  UNIT_AURA %s: full %s, added %d, updated %d, removed %d"):format(tostring(unit),
+						tostring(info and info.isFullUpdate), Count(info and info.addedAuras),
+						Count(info and info.updatedAuraInstanceIDs), Count(info and info.removedAuraInstanceIDs)))
+				end
+			end)
+			local how, label = r:WaitFor("Cast a buff on yourself (a shield, a blessing, any self-buff), nothing else",
+				{ check = function() return added end, buttons = { "My buff is on", "Can't do it" } })
+			listen:UnregisterAllEvents()
+			r:Log(("buff wait ended: %s, %d aura update(s) seen"):format(how == "button" and tostring(label) or "the update", seen))
+			if how == "button" and label ~= "My buff is on" then r:Skip("no buff cast (you said you can't)") return end
+			r:Sleep(3) -- (the buttons' OnUpdate runs each frame: errors show at once if tainted)
+			BuffTaint(r, "buff slots after your buff")
+			local clean = Bindings(r, "after your buff")
+			local n = CaughtSince(r, mark, "your buff")
+			local tainted = 0
+			for path in pairs(lastBuffTaint) do
+				if path:find("^BuffFrame") or path:find("^DebuffFrame") then tainted = tainted + 1 end
+			end
+			r:Log(("buff errors +%d, buff frame slots written by an addon %d"):format(BuffErrors() - e0, tainted))
+			r:Verdict(BuffErrors() == e0 and tainted == 0, "the game's buff update ran clean: no buff frame error, no slot of an addon's in it")
+			r:Verdict(n == 0 and clean, "nothing blocked, the bindings the game's")
 		end },
 	},
 })
