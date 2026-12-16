@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Frame log: mock</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#1b1712 url() ;font:13px/1.35 "Segoe UI",Arial,sans-serif;color:#ddd;padding:24px;display:flex;gap:6px;align-items:flex-start}
+.win{background:#0e0e11;border:1px solid #3a3a3f;box-shadow:0 0 0 1px #000;height:720px;position:relative;padding:14px 16px}
+.win,.note{flex:none}.why{width:560px}.log{width:440px}.sw label{white-space:nowrap}body{min-width:1500px}
+h1{font:20px/1.2 Georgia,serif;color:#ffd100;margin:0 0 10px;font-weight:normal}
+.x{position:absolute;right:8px;top:8px;width:22px;height:22px;border:1px solid #888;text-align:center;line-height:20px;color:#ddd;cursor:pointer}
+.gold{color:#ffd100}.pink{color:#f2a3a3}.green{color:#8fe39a}.grey{color:#8c8c8c}
+.verdict{background:rgba(255,255,255,.05);border-left:3px solid #8fe39a;padding:8px 10px;margin-bottom:8px}
+.verdict.bad{border-color:#f2a3a3}
+.verdict .t{color:#ffd100;font-size:14px}.verdict .h{font-size:14px;margin:2px 0}.verdict .s{font-size:12px}
+.tabs{display:flex;gap:2px;border-bottom:1px solid #333;margin:10px 0}
+.tabs span{padding:5px 9px;color:#cbb98a}.tabs .on{background:rgba(255,209,0,.12);color:#ffd100;border-bottom:2px solid #ffd100}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+.chip{padding:3px 9px;background:rgba(255,255,255,.05);color:#d9d1c2;cursor:pointer;user-select:none}
+.chip.on{background:rgba(255,209,0,.16);color:#ffd100}
+.chip small{color:#888;margin-left:4px}
+.lab{font-size:11px;color:#888;margin:8px 0 2px;text-transform:uppercase;letter-spacing:.04em}
+.log{display:flex;flex-direction:column}
+.list{overflow:auto;flex:1;min-height:0;margin-bottom:8px}
+.log .foot{position:static}
+.line{border-bottom:1px solid rgba(255,255,255,.08);padding:4px 2px 5px;cursor:pointer;position:relative;padding-left:64px;min-height:38px}
+.line:hover{background:rgba(255,255,255,.04)}
+.line .c{position:absolute;left:2px;top:5px;font-size:11px;color:#777}
+.line .f{color:#ffd100}
+.line .w{font-size:12px;margin-left:6px}
+.line .what{font-size:12px}
+.line.refused .what{color:#f2a3a3}
+.line .n{color:#aaa}
+.line.new{animation:flash 1.2s}
+@keyframes flash{from{background:rgba(255,209,0,.25)}to{background:transparent}}
+.detail{display:none;margin:4px 0 2px;padding:6px 8px;background:rgba(255,255,255,.04);font-size:12px;color:#cfcfcf}
+.line.open .detail{display:block}
+.detail b{color:#ffd100;font-weight:normal}
+.btn{display:inline-block;padding:4px 12px;background:linear-gradient(#5a1010,#2a0606);border:1px solid #000;box-shadow:inset 0 0 0 1px #8a3a3a;color:#ffd100;margin-right:6px;cursor:pointer}
+.btn.dark{background:#1a1a1e;box-shadow:inset 0 0 0 1px #444}
+.foot{position:absolute;left:16px;right:16px;bottom:12px}
+.hint{font-size:11px;color:#777;margin-bottom:6px}
+.search{border:1px solid #6b5a3a;border-radius:10px;padding:4px 10px;color:#777;margin:6px 0}
+.row{padding:5px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+.row .st{float:right;font-size:11px;color:#8c8c8c}
+.row .st.h{color:#f2a3a3}.row .st.s{color:#8fe39a}
+.row small{display:block;color:#999;font-size:11px}
+.lk{color:#ffd100;text-decoration:none}.row.fight{border-left:3px solid #f2a3a3;padding-left:8px}
+.note{margin:0 0 0 0;max-width:330px;font-size:12px;color:#b9ad92;align-self:flex-start;padding-left:16px}
+.note h3{color:#ffd100;font:14px Georgia,serif;margin:0 0 6px}
+.note li{margin-bottom:5px}
+.mode{display:flex;margin:0 0 8px}
+.mode span{flex:1;text-align:center;padding:4px;background:rgba(255,255,255,.05);cursor:pointer}
+.mode .on{background:rgba(255,209,0,.16);color:#ffd100}
+.cap{font-size:11px;color:#777;margin-bottom:6px}
+.sw{display:flex;gap:10px;font-size:12px;color:#cfc7b6;margin:6px 0}
+.sw label{cursor:pointer}
+</style></head><body>
+
+<!-- THE WHY WINDOW, with the new button -->
+<div class="win why">
+  <div class="x">X</div>
+  <h1>Why Is It Showing/Hiding?</h1>
+  <div class="verdict"><div class="t" style="font-size:13px">CineMode is <span class="green">ON</span></div>
+    <div class="s">Cinematic is hiding parts of your interface and running its cameras and cards.</div></div>
+  <div class="tabs"><span class="on" id="tI">Interface</span><span>Cameras</span><span>Cards</span><span>Visions</span><span>Atmosphere</span><span>Addons</span><span id="tR">Recent</span></div>
+  <div id="recent" style="display:none">
+    <div class="chips"><span class="chip on">All <small>7</small></span><span class="chip">Cards <small>2</small></span><span class="chip">Cameras <small>2</small></span><span class="chip" style="color:#f2a3a3">Frame fights <small>3</small></span></div>
+    <div class="lab">Frame fights</div>
+    <div class="row fight"><span class="st h">FIGHTING</span><span class="gold">Action bar art</span> <span class="grey" style="font-size:11px">21:14:07</span>
+      <small class="pink" style="font-size:12px">EllesmereUI and Cinematic keep undoing each other's fade. Undone 5 times in 8 seconds.</small>
+      <small><a href="#" class="lk" onclick="openLog('Action bar art');return false">Open its Who changes it</a> · <a href="#" class="lk">Open Addon Conflicts</a></small></div>
+    <div class="row fight"><span class="st h">REFUSED</span><span class="gold">Action bar art</span> <span class="grey" style="font-size:11px">21:13:52</span>
+      <small class="pink" style="font-size:12px">The game refused SimpleSpellEfficiency showing or placing it (31 times). It can go missing until the fight ends.</small>
+      <small><a href="#" class="lk" onclick="openLog('Action bar art');return false">Open its Who changes it</a></small></div>
+    <div class="row fight"><span class="st h">FIGHTING</span><span class="gold">Player frame</span> <span class="grey" style="font-size:11px">21:12:30</span>
+      <small>EllesmereUI keeps putting this frame's fade back. Cinematic left the frame to it.</small></div>
+    <div class="lab">Cameras</div>
+    <div class="row"><span class="st s">STARTED</span><span class="gold">Idle camera</span> <span class="grey" style="font-size:11px">21:12:03</span><small>You stood still for 20 seconds</small></div>
+    <div class="row"><span class="st">STOPPED</span><span class="gold">Idle camera</span> <span class="grey" style="font-size:11px">21:12:41</span><small>You moved</small></div>
+    <div class="lab">Cards</div>
+    <div class="row"><span class="st s">SHOWN</span><span class="gold">Zone card: Elwynn Forest</span> <span class="grey" style="font-size:11px">21:11:20</span><small>First time in this zone</small></div>
+    <div class="row"><span class="st">SKIPPED</span><span class="gold">Zone card: Goldshire</span> <span class="grey" style="font-size:11px">21:11:44</span><small>Shown a minute ago</small></div>
+  </div>
+  <div id="iface">
+  <div class="search">Search</div>
+  <div class="chips"><span class="chip on">All <small>116</small></span><span class="chip">Showing <small>25</small></span><span class="chip">Hidden <small>24</small></span><span class="chip">Addons <small>1</small></span></div>
+  <div class="lab" style="margin-top:12px">Action bars</div>
+  <div class="row"><span class="st h">HIDDEN</span><span class="gold">Action bar art</span><small>CineMode hides it: nothing ticked on its row applies right now</small></div>
+  <div class="row"><span class="st">NOT ON SCREEN</span><span class="gold">Extra action and zone ability</span><small>Cinematic isn't hiding it: the game has nothing to show there right now</small></div>
+  <div class="lab">Cooldown manager</div>
+  <div class="row"><span class="st h">HIDDEN</span><span class="gold">Essential Cooldowns</span><small>CineMode hides it: nothing ticked on its row applies right now</small></div>
+  <div class="row"><span class="st h">HIDDEN</span><span class="gold">Utility Cooldowns</span><small>CineMode hides it: nothing ticked on its row applies right now</small></div>
+  </div>
+  <div class="foot">
+    <div class="hint">Click a row for its reasons and settings. Not listed? Pick it on screen.</div>
+    <span class="btn dark">Pick a frame on screen</span><span class="btn dark">Copy report</span><span class="btn" style="background:rgba(255,209,0,.14);box-shadow:inset 0 0 0 1px #ffd100">Frame log</span>
+  </div>
+</div>
+
+<!-- THE FRAME LOG -->
+<div class="win log" id="log">
+  <div class="x">X</div>
+  <h1>Frame log</h1>
+  <div class="mode"><span id="mAll" class="on">All frames</span><span id="mOne">Just "Action bar art"</span></div>
+  <div class="verdict bad" id="verdict"></div>
+  <div class="lab">Who</div><div class="chips" id="whoChips"></div>
+  <div class="lab">What</div><div class="chips" id="kindChips"></div>
+  <div class="sw"><label><input type="checkbox" id="onlyProblems"> Only fights and refused</label>
+    <label><input type="checkbox" id="moves"> Record moves <span class="grey">(busy)</span></label></div>
+  <div class="list" id="list"></div>
+  <div class="foot">
+    <div class="hint" id="hint">Recording 94 frames. Nothing here is saved past a /reload.</div>
+    <span class="btn dark" id="pause">Pause</span><span class="btn dark" id="clear">Clear</span><span class="btn dark">Copy log</span>
+  </div>
+</div>
+
+<div class="note">
+  <h3>Mock notes (try it)</h3>
+  <ul>
+   <li>Lines arrive by themselves, like the real log would. Click a Who or What chip to filter, or Pause.</li>
+   <li>Click a line to open it: the nearest addon files in the call, and a button that jumps to that frame's own "Who changes it" log.</li>
+   <li>A burst is one line with a count (<span class="n">x14</span>), as the current log does: same frame, same who, same kind, within 1 s.</li>
+   <li>The header verdict counts frames, fights and refused calls across everything recorded.</li>
+   <li><b class="gold">Record moves</b> is off by default: SetPoint is the loudest call the game makes.</li>
+   <li><b class="gold">Recent tab</b> (click it, left window): fight lines sit among the cards and cameras, with a pink stripe. One line per fight start, refusal batch, and end. Click a link to open that frame's log.</li>
+   <li>"Just ..." switches to today's single-row log, same panel.</li>
+  </ul>
+</div>
+
+<script>
+const WHO={ours:["Cinematic","gold"],game:["The game","w"],ell:["EllesmereUI","pink"],sse:["SimpleSpellEfficiency","pink"],unk:["Unknown","grey"]};
+const FR=["Action bar art","Essential Cooldowns","Buffs","Player frame","Minimap","Objective tracker","Chat window","Target frame"];
+const KIND={fade:"fade",show:"show",size:"size",move:"move",parent:"parent"};
+const WHAT={fade:v=>v==null?"set its opacity":"faded it to "+v+"%",show:v=>v?"showed it":"hid it",size:v=>"sized it to "+v+"%",move:()=>"moved it",parent:()=>"put it in another frame"};
+let lines=[],paused=false,whoF="all",kindF="all",stamp=Date.now();
+let refused=2,fights=1;
+function clock(t){return new Date(t).toTimeString().slice(0,8)}
+function seed(){
+  const now=Date.now();
+  const s=[[0,"Action bar art","ours","fade",0,14],[1,"Action bar art","ell","fade",100,14],[2,"Essential Cooldowns","ours","show",false,1],
+   [4,"Buffs","game","show",true,1],[6,"Player frame","sse","size",90,3],[9,"Minimap","game","move",null,2],[12,"Objective tracker","ours","fade",30,1]];
+  s.forEach(a=>lines.unshift({t:now-a[0]*1000-3000,f:a[1],w:a[2],k:a[3],v:a[4],n:a[5],ref:false}));
+  lines.unshift({t:now-2000,f:"Action bar art",w:"sse",k:"show",v:null,n:31,ref:true,stack:"SimpleSpellEfficiency/Bars.lua:212"});
+  lines.unshift({t:now-1500,f:"Action bar art",w:"sse",k:"move",v:null,n:9,ref:true,stack:"SimpleSpellEfficiency/Bars.lua:240"});
+  lines.push({t:now-20000,f:"168 frames",w:"ours",k:"fade",v:0,n:1,ref:false,group:["Chat window","Chat tabs","Chat menu button","Channels button","Quick Join button","Voice mute button","Voice deafen button","Text to speech button","Bag bar","Micro menu","...and 158 more"]});
+  lines.sort((a,b)=>b.t-a.t);
+}
+function stackOf(l){return l.stack||(l.w=="ours"?"Cinematic/Frames.lua:1187 (Fade)\nCinematic/Core.lua:402":l.w=="game"?"Blizzard_ActionBar/Mainline/ActionBar.lua:77":l.w=="ell"?"EllesmereUI/Bars/Fader.lua:58\nEllesmereUI/Core.lua:301":"EllesmereUI/Bars/Fader.lua:58")}
+function render(){
+  const moves=document.getElementById("moves").checked, prob=document.getElementById("onlyProblems").checked;
+  const one=document.getElementById("mOne").classList.contains("on");
+  let L=lines.filter(l=>(moves||l.k!="move"||l.ref)&&(!one||l.f=="Action bar art"));
+  const whos={},kinds={};L.forEach(l=>{whos[l.w]=(whos[l.w]||0)+1;kinds[l.k]=(kinds[l.k]||0)+1});
+  const frames=new Set(L.map(l=>l.f)).size;
+  const v=document.getElementById("verdict");
+  v.innerHTML=`<div class="t">${one?"Action bar art":"All recorded frames"}</div><div class="h pink">${fights} fight, ${refused} refused calls</div>
+   <div class="s">EllesmereUI and Cinematic keep undoing each other's fade on Action bar art. SimpleSpellEfficiency had its showing and placing of it refused. ${one?"":frames+" frames changed since you opened this."}</div>`;
+  const wc=document.getElementById("whoChips");
+  wc.innerHTML=`<span class="chip ${whoF=="all"?"on":""}" data-w="all">All<small>${L.length}</small></span>`+Object.keys(whos).map(w=>`<span class="chip ${whoF==w?"on":""}" data-w="${w}">${WHO[w][0]}<small>${whos[w]}</small></span>`).join("");
+  const kc=document.getElementById("kindChips");
+  kc.innerHTML=`<span class="chip ${kindF=="all"?"on":""}" data-k="all">All</span>`+Object.keys(kinds).map(k=>`<span class="chip ${kindF==k?"on":""}" data-k="${k}">${k}<small>${kinds[k]}</small></span>`).join("");
+  wc.querySelectorAll(".chip").forEach(c=>c.onclick=()=>{whoF=c.dataset.w;render()});
+  kc.querySelectorAll(".chip").forEach(c=>c.onclick=()=>{kindF=c.dataset.k;render()});
+  L=L.filter(l=>(whoF=="all"||l.w==whoF)&&(kindF=="all"||l.k==kindF)&&(!prob||l.ref||(l.f=="Action bar art"&&(l.w=="ell"||l.w=="ours")&&l.k=="fade")));
+  const list=document.getElementById("list");
+  list.innerHTML=L.slice(0,60).map((l,i)=>{
+    const w=WHO[l.w];const txt=l.ref?`${{fade:"fading it",show:"showing or hiding it",move:"placing it",size:"sizing it"}[l.k]} refused`:WHAT[l.k](l.v);
+    return `<div class="line ${l.ref?"refused":""} ${l.fresh?"new":""}" data-i="${i}"><span class="c">${clock(l.t)}</span>
+      <span class="f">${l.f}</span><span class="w ${w[1]=="w"?"":w[1]}">${w[0]}</span>
+      <div class="what">${l.group?"faded all of them to 0%  <span class='grey'>[+]</span>":txt}${l.n>1?`  <span class="n">x${l.n}</span>`:""}</div>
+      ${l.group?`<div class="detail"><b>Frames</b><br>${l.group.join(", ")}<br><br>Click a name to open that frame's own log. Click the line again to fold ([-]). The log never says why they faded together: it doesn't know.</div>`:""}
+      ${l.group?"":`<div class="detail"><b>Call from</b><br>${stackOf(l).replace(/\n/g,"<br>")}<br><br><span class="btn dark" style="margin:0">Open its Who changes it</span> <span class="btn dark" style="margin:0">Show me where it is</span></div>`}</div>`}).join("");
+  list.querySelectorAll(".line").forEach(e=>e.onclick=()=>e.classList.toggle("open"));
+  L.forEach(l=>l.fresh=false);
+  document.getElementById("hint").textContent=paused?"Paused.":"Recording 94 frames. Nothing here is saved past a /reload.";
+  document.getElementById("pause").textContent=paused?"Resume":"Pause";
+}
+const feed=[["Buffs","game","show",true],["Target frame","ours","fade",0],["Target frame","game","fade",100],["Chat window","ell","fade",40],["Minimap","ours","size",85],["Essential Cooldowns","ours","fade",0],["Player frame","sse","size",90],["Objective tracker","game","parent",null],["Action bar art","ell","fade",100],["Action bar art","ours","fade",0]];
+let fi=0;
+setInterval(()=>{if(paused)return;const a=feed[fi++%feed.length];
+  const top=lines.find(l=>l.f==a[0]&&l.w==a[1]&&l.k==a[2]&&Date.now()-l.t<4000);
+  if(top){top.n++;top.t=Date.now();lines.sort((x,y)=>y.t-x.t)}else lines.unshift({t:Date.now(),f:a[0],w:a[1],k:a[2],v:a[3],n:1,ref:false,fresh:true});
+  if(lines.length>200)lines.pop();render()},1400);
+document.getElementById("pause").onclick=()=>{paused=!paused;render()};
+document.getElementById("clear").onclick=()=>{lines=[];fights=0;refused=0;render()};
+document.getElementById("moves").onchange=render;document.getElementById("onlyProblems").onchange=render;
+document.getElementById("mAll").onclick=()=>{mAll.classList.add("on");mOne.classList.remove("on");render()};
+document.getElementById("mOne").onclick=()=>{mOne.classList.add("on");mAll.classList.remove("on");render()};
+function tab(r){iface.style.display=r?"none":"";recent.style.display=r?"":"none";tR.className=r?"on":"";tI.className=r?"":"on"}
+tI.onclick=()=>tab(false);tR.onclick=()=>tab(true);
+function openLog(f){mOne.textContent='Just "'+f+'"';mOne.click()}
+if(location.hash=="#recent")tab(true);
+seed();render();
+</script></body></html>

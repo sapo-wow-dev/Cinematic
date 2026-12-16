@@ -53,7 +53,8 @@ local FILTERS = { { "all", "All" }, { "shown", "Showing" }, { "hidden", "Hidden"
 -- window about itself (ns.WhyProvider: Cameras, Cards...), and Recent last.
 -- Each has its own filters, always four.
 local PROVIDER_FILTERS = { { "all", "All" }, { "on", "On now" }, { "ready", "Ready" }, { "off", "Off or held" } }
-local RECENT_FILTERS = { { "all", "All" }, { "card", "Cards" }, { "camera", "Cameras" }, { "missed", "Skipped or held" } }
+local RECENT_FILTERS = { { "all", "All" }, { "card", "Cards" }, { "camera", "Cameras" }, { "missed", "Skipped or held" },
+	{ "fight", "Frame fights" } }
 local providers = {} -- { id, label, hint, fn }, in the order they came
 -- A tab of its own: fn() gives its sections, in order, each { label, rows },
 -- a row { key, title, status ("on", "ready", "held", "off" or "idle"), label
@@ -500,7 +501,7 @@ local function RecentTops()
 		if moment.text then reasons[1] = { state = moment.status == "on" and "on" or "block", text = moment.text } end
 		reasons[#reasons + 1] = { state = "off", text = L["At %s (%s)"]:format(moment.clock, Ago(moment.at)),
 			page = moment.page }
-		local missed = moment.status == "held" or moment.status == "off"
+		local missed = (moment.status == "held" or moment.status == "off") and moment.kind ~= "fight"
 		tops[#tops + 1] = { key = "moment:" .. i .. ":" .. tostring(moment.at), title = moment.title,
 			status = moment.status, label = moment.outcome, reasons = reasons, main = reasons[1],
 			section = "recent", sectionLabel = L["Last few minutes"], at = #tops + 1, wholePage = true,
@@ -520,7 +521,7 @@ local function Gather(view, revealAll)
 			if provider.into == "interface" then ProviderTops(provider, tops, INTERFACE_FILTER) end
 		end
 	elseif tab == "recent" then
-		tops, counts = RecentTops(), { all = 0, card = 0, camera = 0, missed = 0 }
+		tops, counts = RecentTops(), { all = 0, card = 0, camera = 0, missed = 0, fight = 0 }
 	else
 		tops, counts = {}, { all = 0, on = 0, ready = 0, off = 0 }
 		for _, provider in ipairs(providers) do
@@ -1419,7 +1420,7 @@ local function MakeWindow()
 	windowView = MakeView(host, function()
 		window:Hide()
 		ns.whyBackToWindow = true -- (stopped by hand, it comes back here: Why.lua)
-	end)
+	end, { L["Frame log"], 100, function() ns.ShowChanges(nil, true, true) end })
 end
 
 -- For the dev copy's test run (WhyTest.lua): the window up at a tab (and a

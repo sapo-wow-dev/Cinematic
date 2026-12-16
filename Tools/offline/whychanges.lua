@@ -109,6 +109,22 @@ bar:SetAlpha(0.5)
 bar:SetAlpha(1)
 Check("shut: no stack read", reads == before)
 Check("marks: none yet", next(ns.ChangeMarks()) == nil)
+-- (Recent's lines for a refused call: the first, the 10th, 100th, 1000th; no stack read.)
+do
+	local loud = TestFrame("WhyTestLoud")
+	local moments, real = {}, ns.WhyMoment
+	ns.WhyMoment = function(kind, momentKey, title, _, status, text)
+		moments[#moments + 1] = { kind = kind, key = momentKey, title = title, status = status, text = text }
+	end
+	local readsBefore = reads
+	for _ = 1, 1000 do ns.NoteBlocked("LoudAddon", "WhyTestLoud:Show()") end
+	ns.WhyMoment = real
+	Check("recent: a refused call noted at 1, 10, 100 and 1000, no stack read", #moments == 4 and reads == readsBefore, #moments)
+	Check("recent: it says who, what and how many", moments[4] and moments[4].kind == "fight" and moments[4].status == "off"
+		and moments[4].text:find("LoudAddon", 1, true) and moments[4].text:find("1000", 1, true), moments[4] and moments[4].text)
+	Check("recent: one key per addon and frame", moments[1] and moments[1].key == "refused:LoudAddon:WhyTestLoud" and moments[1].title == "WhyTestLoud")
+	rawset(loud, "_done", true)
+end
 for _ = 1, 3 do ns.NoteBlocked("BadBars", "WhyTestBar:SetPointBase()") end
 for _ = 1, 24 do ns.NoteBlocked("BadBars", "WhyTestBarButton1:SetShown()") end
 ns.NoteBlocked("BadBars", "UNKNOWN()")
@@ -281,6 +297,342 @@ local okGather, found, counts = pcall(ns.WhyGatherView, "interface", "addons")
 local listed
 for _, each in ipairs(okGather and found or {}) do listed = listed or each.key == key and each end
 Check("the Addons filter lists the marked row", listed and listed.addons == 1, okGather and counts and counts.addons or found)
+
+-- 11. The frame log: every row's frame at once, its frame named on each line,
+-- one shared stack budget, moves only when asked for, fights and refused calls
+-- counted across all of them.
+ns.HideChanges()
+if panel:GetScript("OnHide") then panel:GetScript("OnHide")(panel) end
+local second = TestFrame("WhyTestSecond")
+Entry(second, "WhyTestSecond")
+Check("the frame log: opens with no row", ns.ShowChanges(nil, true, true) == true)
+local _, _, _, panelAll, all = ns.ChangeLog()
+Check("the frame log: recording the frames of the rows", all and all.all and all.nframes >= 3 and all.nframes <= 300,
+	all and all.nframes)
+Check("the frame log: our frames among them", all.frames[bar] and all.frames[other] and all.frames[second])
+panelAll.clear:GetScript("OnClick")(panelAll.clear) -- (the refused calls so far are from earlier in this check)
+clock = clock + 5
+before = reads
+As(THEM, function() second:SetPoint("CENTER", UIParent, "CENTER", 90, 90) end)
+Check("the frame log: a move isn't read till asked for", reads == before and #ns.ChangeLog() == 0, reads - before)
+As(THEM, function() other:SetAlpha(0.2) end)
+As(GAME, function() second:SetShown(false) end)
+local lines = ns.ChangeLog()
+local byFrame = {}
+for _, each in ipairs(lines) do byFrame[each.frame or "?"] = each end
+local seen = 0
+for _ in pairs(byFrame) do seen = seen + 1 end
+Check("the frame log: two frames, each line says whose frame", #lines == 2 and seen == 2 and not byFrame["?"], Text())
+local _, headingAll, saysAll = ns.ChangeLog()
+Check("the frame log: verdict says how many frames changed", headingAll == "No one is fighting over a frame"
+	and saysAll:find("2 frames changed", 1, true) and saysAll:find("OtherFader", 1, true), saysAll)
+-- (Chips: Who, then the kinds, then the two switches.)
+ns.RedrawChanges() -- (the panel does this four times a second)
+local function ChipOf(words)
+	for _, chip in ipairs(panelAll.chips) do
+		if chip:IsShown() and chip.words == words then return chip end
+	end
+end
+Check("the frame log: chips for what changed and the switches", ChipOf("Fades") and ChipOf("Shows and hides")
+	and ChipOf("Only fights and refused") and ChipOf("Record moves") and ChipOf("OtherFader"),
+	(function()
+		local names = {}
+		for _, chip in ipairs(panelAll.chips) do names[#names + 1] = chip:IsShown() and tostring(chip.words) or "-" end
+		return table.concat(names, ",")
+	end)())
+-- A fight on one of them, and refused calls on another.
+clock = clock + 20
+for _ = 1, 6 do
+	clock = clock + 0.2
+	As(THEM, function() other:SetAlpha(1) end)
+	other:SetAlpha(0)
+end
+local fightsHeading
+_, fightsHeading, saysAll = ns.ChangeLog()
+Check("the frame log: a fight on one frame, its name in the verdict", fightsHeading == "Fights: 1. Calls refused: 0."
+	and saysAll:find("OtherFader", 1, true) and saysAll:find("%(") ~= nil, fightsHeading .. " / " .. tostring(saysAll))
+Check("the frame log: the fight marks its row", ns.ChangeMarks()[ns.why.RowKey(Entry(other, "WhyTestOther"))] == 1)
+for _ = 1, 3 do ns.NoteBlocked("BadBars", "WhyTestBar:SetPointBase()") end
+_, fightsHeading = ns.ChangeLog()
+Check("the frame log: refused calls counted beside the fight", fightsHeading == "Fights: 1. Calls refused: 3."
+	or fightsHeading:find("Calls refused: %d+") ~= nil, fightsHeading)
+local refusedFrame
+for _, each in ipairs(ns.ChangeLog()) do
+	if each.refused then refusedFrame = refusedFrame or each.frame end
+end
+Check("the frame log: a refused line names its frame too", type(refusedFrame) == "string" and refusedFrame ~= "", refusedFrame)
+local onlyChip = ChipOf("Only fights and refused")
+onlyChip.pick()
+local problemRows = 0
+for _, row in ipairs(panelAll.rows) do
+	if row:IsShown() then problemRows = problemRows + 1 end
+end
+Check("the frame log: only fights and refused leaves their lines, not the game's hide", problemRows >= 2
+	and problemRows < #ns.ChangeLog(), problemRows .. " of " .. #ns.ChangeLog())
+onlyChip.pick()
+-- Moves on: hooked now, read from now on.
+ChipOf("Record moves").pick()
+clock = clock + 3
+As(THEM, function() second:SetPoint("CENTER", UIParent, "CENTER", 10, 10) end)
+Check("the frame log: moves, once asked for", Find("OtherFader", "move") ~= nil, Text())
+-- One stack budget for all the frames: 40 a second in all.
+clock = clock + 5
+before = reads
+for i = 1, 100 do
+	other:SetAlpha((i % 2) * 0.4 + 0.1)
+	second:SetAlpha((i % 2) * 0.4 + 0.2)
+end
+Check("the frame log: 40 stacks a second across every frame", reads - before == 40, reads - before)
+-- Pause, clear, copy.
+Check("the frame log: lines kept to 200 at most", #all.lines <= 200, #all.lines)
+local oneChip = panelAll.modeOne
+Check("the frame log: Just this row is there, once a row was asked for", oneChip:IsShown() and tostring(oneChip.words):find("Just ", 1, true) ~= nil,
+	oneChip.words)
+oneChip:GetScript("OnClick")(oneChip)
+local _, _, _, _, now = ns.ChangeLog()
+Check("the frame log: back to one row's own log", now and not now.all and now.key ~= "*")
+panelAll.modeAll:GetScript("OnClick")(panelAll.modeAll)
+local _, _, _, _, again = ns.ChangeLog()
+Check("the frame log: all frames again, a fresh log", again and again.all and #again.lines == 0)
+
+-- 12. Recent's fight lines: from login, with no panel and no hook of ours.
+ns.HideChanges()
+if panel:GetScript("OnHide") then panel:GetScript("OnHide")(panel) end
+local moments = {}
+local realMoment = ns.WhyMoment
+ns.WhyMoment = function(kind, momentKey, title, outcome, status, text, page)
+	moments[#moments + 1] = { kind = kind, key = momentKey, title = title, outcome = outcome, status = status, text = text,
+		page = page }
+end
+moments = {}
+ns.NoteFight("WhyTestBar", entry)
+ns.NoteFight("WhyTestBar", nil, "OtherFader")
+ns.NoteFight("WhyTestBar", nil, false)
+Check("recent: a fight found, named, and not named: one key, three texts", #moments == 3 and moments[1].key == "fight:WhyTestBar"
+	and moments[2].key == moments[1].key and moments[2].text:find("OtherFader", 1, true)
+	and moments[3].text:find("no addon is named", 1, true) and moments[1].title == moments[2].title, #moments)
+Check("recent: kind fight, so the Frame fights chip finds it", moments[1].kind == "fight" and moments[1].outcome == "Fighting")
+ns.WhyMoment = realMoment
+local okRows, rows = pcall(ns.WhyGatherView, "recent", "fight")
+Check("recent: the tab lists them under the Frame fights chip", okRows, rows)
+
+-- 13. The fold: Cinematic's own fades of many frames in a moment are one line,
+-- with no stack read for them; an addon's fade among them isn't folded and is
+-- still named; a fight is still found; the line opens to the frames' names, each
+-- opening that frame's own log; Copy log has them.
+ns.HideChanges()
+if panel:GetScript("OnHide") then panel:GetScript("OnHide")(panel) end
+local folded, entries = {}, {}
+for i = 1, 168 do
+	folded[i] = TestFrame("WhyFold" .. i)
+	entries[i] = Entry(folded[i], "WhyFold" .. i)
+end
+local function Ours(i, alpha)
+	local e = entries[i]
+	e.applied, e.settingAlpha = alpha, true -- (Frames.lua's ApplyAlpha: applied, then the write)
+	folded[i]:SetAlpha(alpha)
+	e.settingAlpha = nil
+end
+ns.ShowChanges(nil, true, true)
+local _, _, _, foldPanel, foldW = ns.ChangeLog()
+foldPanel.clear:GetScript("OnClick")(foldPanel.clear)
+Check("fold: every frame recorded", foldW.nframes >= 168 and foldW.nframes <= 300, foldW.nframes)
+clock = clock + 10
+before = reads
+for i = 1, 168 do
+	clock = clock + 0.004
+	Ours(i, 0)
+end
+Check("fold: ours, 168 frames in a second: no stack read", reads == before, reads - before)
+lines = ns.ChangeLog()
+Check("fold: one line for all of them", #lines == 1 and lines[1].group == 168 and lines[1].who == "Cinematic"
+	and lines[1].text == "faded all of them to 0%", #lines .. " " .. tostring(lines[1] and lines[1].text))
+Check("fold: no change skipped as too fast", foldW.skipped == 0, foldW.skipped)
+-- An addon's fade among ours: its own line, named, with a stack read; a fight found.
+clock = clock + 0.1
+before = reads
+for _ = 1, 4 do
+	clock = clock + 0.2
+	As(THEM, function() folded[100]:SetAlpha(1) end)
+	Ours(100, 0)
+end
+lines = ns.ChangeLog()
+local theirs, groupLine
+for _, each in ipairs(lines) do
+	if each.who == "OtherFader" then theirs = each end
+	if each.group then groupLine = each end
+end
+Check("fold: an addon's fade isn't folded, and is named", theirs and theirs.frame and theirs.frame ~= "" and theirs.text:find("100%%"),
+	theirs and theirs.text)
+Check("fold: only its own stacks were read", reads - before == 4, reads - before)
+Check("fold: the fold is still there, one line", groupLine and groupLine.group == 168)
+_, headingAll, saysAll = ns.ChangeLog()
+Check("fold: the fight is still found", headingAll:find("^Fights: 1") ~= nil and saysAll:find("OtherFader", 1, true),
+	headingAll .. " / " .. tostring(saysAll))
+Check("fold: 168 frames changed counted once each", foldW.changed == 168, foldW.changed)
+-- Ours by the write's own words only: an addon's hook inside our call sets another value.
+clock = clock + 5
+before = reads
+entries[3].applied, entries[3].settingAlpha = 0, true
+As(THEM, function() folded[3]:SetAlpha(1) end)
+entries[3].settingAlpha = nil
+Check("fold: another value inside our write isn't ours", reads - before == 1, reads - before)
+-- Opening it.
+ns.RedrawChanges()
+local function Shown()
+	local out = {}
+	for _, row in ipairs(foldPanel.rows) do
+		if row:IsShown() then out[#out + 1] = row end
+	end
+	return out
+end
+local closedRows = #Shown()
+local groupRow
+for _, row in ipairs(Shown()) do
+	if row.line and row.line.group then groupRow = row end
+end
+Check("fold: its row is clickable", groupRow ~= nil)
+-- (A pool with no spare rows, as the game's first fill has: dropped, they're made again as needed.)
+for i = #foldPanel.rows, closedRows + 1, -1 do
+	foldPanel.rows[i]:Hide()
+	foldPanel.rows[i] = nil
+end
+-- Opened, its names are read a few a frame (not all on the click).
+local function FoldLine()
+	for _, each in ipairs(ns.ChangeLog()) do
+		if each.group then return each end
+	end
+end
+local function Ticks(most)
+	local n = 0
+	while ns.FillChanges() and n < most do n = n + 1 end
+	return n
+end
+groupRow:GetScript("OnClick")(groupRow)
+Check("fold: opened: none of its names read on the click", #Shown() == closedRows and FoldLine().open and FoldLine().filled == 0,
+	#Shown() - closedRows)
+ns.FillChanges()
+local firstFrame = #Shown() - closedRows
+Check("fold: a frame reads a few names at most (6)", firstFrame >= 1 and firstFrame <= 6, firstFrame)
+for _ = 1, 2 do ns.FillChanges() end
+local midFill = FoldLine().filled
+Check("fold: three frames in, a few more names, the rest not yet", midFill >= 3 and midFill <= 18 and #Shown() == closedRows + midFill,
+	midFill)
+-- Shut mid-fill: it stops cleanly, what was read stays.
+groupRow:GetScript("OnClick")(groupRow)
+Ticks(10)
+Check("fold: shut mid-fill: the fill stops, none read after", FoldLine().filled == midFill and not FoldLine().open
+	and #Shown() == closedRows, FoldLine().filled .. " vs " .. midFill)
+Check("fold: and nothing waits to be read", ns.FillChanges() == false)
+-- Opened again: the names read are there at once, the fill goes on from them.
+groupRow:GetScript("OnClick")(groupRow)
+Check("fold: opened again: the names read are still there", #Shown() == closedRows + midFill, #Shown() - closedRows)
+-- (The list's row pool grows a few rows a frame at most, as the fill goes: the first frames
+-- of the first fill cost most in game, q6a74's worst 1.60 ms.)
+local ticks, mostNew, pool = 0, 0, #foldPanel.rows
+ns.profileFill = true
+local plainTrace = FoldLine().fillTrace
+while ns.FillChanges() and ticks < 300 do
+	ticks = ticks + 1
+	mostNew = math.max(mostNew, #foldPanel.rows - pool)
+	pool = #foldPanel.rows
+end
+ns.profileFill = nil
+Check("fold: the row pool grew 3 rows a frame at most", mostNew <= 3, mostNew)
+-- Only the new rows drawn, after the first full draw: almost every frame of the fill.
+Check("fold: the fill drew only new rows (a fast frame for nearly all)", (FoldLine().fillFast or 0) >= ticks - 3, FoldLine().fillFast)
+local trace = FoldLine().fillTrace
+Check("fold: the dev trace: nothing kept unasked, a line a frame asked", plainTrace == nil and trace and #trace == ticks
+	and trace[1].read and trace[1].draw and trace[1].pool and trace[1].upto
+	and (trace[1].how == "fast" or (trace[1].how == "full" and trace[1].why)), trace and #trace)
+local openRows = Shown()
+Check("fold: opened, a row for each frame", #openRows == closedRows + 168, #openRows - closedRows)
+Check("fold: the fill ended, in several frames, not one", ticks >= 20 and ticks <= 60, ticks)
+local seenState, twice = {}, false
+for _, row in ipairs(openRows) do
+	if row.state then
+		twice = twice or seenState[row.state] == true
+		seenState[row.state] = true
+	end
+end
+Check("fold: no name twice", not twice)
+local filledLine = FoldLine()
+Check("fold: the fill's frames and its worst are kept", filledLine.fillFrames and filledLine.fillFrames >= 20
+	and filledLine.fillWorst ~= nil, tostring(filledLine.fillFrames))
+local at, laid = 0, true
+for _, row in ipairs(openRows) do
+	laid = laid and row.top == at
+	at = at + row.height
+end
+Check("fold: the rows one under the other, none over another", laid, at)
+local nameRow
+for _, row in ipairs(openRows) do
+	if row.state == entries[7] and false then nameRow = row end
+	if row.state and row.state.entry == entries[7] then nameRow = row end
+end
+Check("fold: a name per frame, each clickable", nameRow ~= nil)
+-- Copy log: the line, then the names.
+local copied
+local realShow = ns.ShowReportText
+ns.ShowReportText = function(_, _, text) copied = text end
+foldPanel.copy:GetScript("OnClick")(foldPanel.copy)
+ns.ShowReportText = realShow
+local _, nameCount = (copied or ""):gsub("\n    [^\n]+", "")
+Check("fold: Copy log has the line with its count, then the names", copied and copied:find("168 frames, Cinematic: faded all of them to 0%", 1, true)
+	and nameCount == 168, nameCount)
+-- Shut by a click on its line again, and opened once more.
+groupRow:GetScript("OnClick")(groupRow)
+local shutRows = #Shown()
+Check("fold: clicked again, shut: its names gone", shutRows == closedRows, shutRows .. " vs " .. closedRows)
+groupRow:GetScript("OnClick")(groupRow)
+Check("fold: and opened once more", #Shown() == closedRows + 168)
+-- A newer line comes above the fold: its row is another row now. A row kept from before
+-- (the in-game step did, q45c4/q5de6: "a second click doesn't shut it") is some other line's.
+clock = clock + 3
+As(THEM, function() other:SetAlpha(0.77) end)
+ns.RedrawChanges()
+local freshRow
+for _, row in ipairs(Shown()) do
+	if row.line and row.line.group then freshRow = row end
+end
+Check("fold: a newer line above it moves the fold's row", freshRow ~= nil and freshRow ~= groupRow and groupRow.line ~= nil
+	and not groupRow.line.group)
+freshRow:GetScript("OnClick")(freshRow)
+Check("fold: the row found again shuts it", not FoldLine().open and #Shown() == closedRows + 1, #Shown())
+freshRow:GetScript("OnClick")(freshRow)
+Ticks(200)
+nameRow = nil
+for _, row in ipairs(Shown()) do
+	if row.state and row.state.entry == entries[7] then nameRow = row end
+end
+Check("fold: opened again with its names", nameRow ~= nil)
+-- A name opens that frame's own log.
+nameRow:GetScript("OnClick")(nameRow)
+local _, _, _, _, one = ns.ChangeLog()
+Check("fold: a name opens that frame's own log", one and not one.all and one.frames[folded[7]] ~= nil)
+-- Shut again, by the same row object (as the in-game step clicks it).
+ns.ShowChanges(nil, true, true)
+foldPanel.clear:GetScript("OnClick")(foldPanel.clear)
+clock = clock + 10
+for i = 1, 9 do
+	clock = clock + 0.01
+	Ours(i, 0.3)
+end
+lines = ns.ChangeLog()
+local groups = 0
+for _, each in ipairs(lines) do groups = groups + (each.group and 1 or 0) end
+Check("fold: 9 frames are 9 lines, none folded", #lines == 9 and groups == 0, #lines)
+clock = clock + 10
+for i = 1, 12 do
+	clock = clock + 2
+	Ours(i, 0.6)
+end
+lines = ns.ChangeLog()
+groups = 0
+for _, each in ipairs(lines) do groups = groups + (each.group and 1 or 0) end
+Check("fold: 12 frames two seconds apart are not a burst", groups == 0 and #lines == 21, #lines)
+ns.RedrawChanges()
+ns.HideChanges()
 
 print(fails == 0 and "all checks passed" or (fails .. " check(s) failed"))
 os.exit(fails == 0 and 0 or 1)

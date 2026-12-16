@@ -6,6 +6,8 @@
 --            shut: the log stays where it was, still recording
 --   2 named  a stand-in addon (a function made under a made-up addon's path)
 --            fights CineMode over a faded frame: named, the verdict a fight
+--   all      the Why window's Frame log button: every row's frame recorded, the
+--            stand-in named on its own frame, the verdict counting the fight
 --   3 fight  one short fight of yours with the log on the action bar: its
 --            hooks there clean (no blocked call, no error), who changed it
 --            listed; what the log costs
@@ -159,6 +161,176 @@ ns.TestKit.Define({
 			r:Shot("a fight named, the row marked", { behind = { _G.CinematicWhyWindow, panel } })
 			ticker:Cancel()
 			ticker, ns.clashOff = nil, nil
+		end },
+		{ key = "all", title = "the frame log: every row's frame, the stand-in named on its own frame", handsOff = true,
+			run = function(r)
+			CineOn()
+			r:Sleep(1)
+			ns.ShowWhyWindow()
+			r:Sleep(0.6)
+			local window = _G.CinematicWhyWindow
+			local button = window and FindButton(window, ns.L["Frame log"])
+			r:Verdict(button ~= nil, "the Why window has a Frame log button")
+			local hits = button and r:Overlaps(button, window) or { "no button" }
+			r:Verdict(#hits == 0, "the button covers nothing: " .. (hits[1] or "clear"))
+			r:Verdict(button and button:GetRight() <= window:GetRight() - 16, "and is inside the window")
+			if not button then return end
+			button:Click()
+			r:Sleep(0.6)
+			local _, _, _, panel, w = ns.ChangeLog()
+			r:Verdict(w and w.all and panel:IsShown(), "the frame log is up, on every row's frame")
+			r:Log(("recording %d frames (cap 300)"):format(w and w.nframes or 0))
+			r:Verdict(w and w.nframes >= 20 and w.nframes <= 300, "a real number of frames hooked")
+			r:Verdict(Near(panel:GetTop(), window:GetTop()) and Near(panel:GetBottom(), window:GetBottom()), "docked, as tall")
+			for label, control in pairs({ pause = panel.pause, verdict = panel.verdict, list = panel.scroll,
+				hint = panel.hint, all = panel.modeAll, one = panel.modeOne }) do
+				local covers = r:Overlaps(control, panel)
+				r:Verdict(#covers == 0, label .. " covers nothing: " .. (covers[1] or "clear"))
+			end
+			-- The fold: CineMode off, then on, fades every frame at once: one line, not
+			-- ~170, and the stack budget not used up by Cinematic's own changes.
+			if ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
+			r:Sleep(3)
+			panel.clear:GetScript("OnClick")(panel.clear)
+			_G.Cinematic_ToggleCineMode()
+			r:Sleep(3)
+			ns.RedrawChanges()
+			local foldLines, _, _, _, foldW = ns.ChangeLog()
+			local fold
+			for _, line in ipairs(foldLines or {}) do
+				if line.group and not fold then fold = line end
+			end
+			r:Log(("switched on: %d lines, %d changes too fast to read, a fold of %s frames"):format(#(foldLines or {}),
+				foldW and foldW.skipped or -1, fold and fold.group or "no"))
+			r:Verdict(fold and fold.group >= 10, "CineMode's fades of the frames are one line")
+			r:Verdict(foldW and foldW.skipped <= 5, ("almost none skipped as too fast (%d; q925b had 1192)"):format(foldW and foldW.skipped or -1))
+			-- (The fold's row is found again each time: a newer line above it moves it, and a row
+			-- kept from before is another line's: q45c4 and q5de6's "second click doesn't shut it".)
+			local function FoldRow()
+				for _, row in ipairs(panel.rows) do
+					if row:IsShown() and row.line and row.line.group then return row end
+				end
+			end
+			local function FoldNow()
+				for _, line in ipairs(ns.ChangeLog() or {}) do
+					if line.group then return line end
+				end
+			end
+			local function Click()
+				local row = FoldRow()
+				if row then row:GetScript("OnClick")(row) end
+				return row ~= nil
+			end
+			if not (fold and FoldRow()) then
+				r:Fail("no fold row on screen")
+			else
+				ns.profileFill = true
+				local t0 = debugprofilestop()
+				Click()
+				r:Log(("cost: the click opening the fold %.2f ms (its names come a few a frame)"):format(debugprofilestop() - t0))
+				r:Verdict(FoldNow().open and FoldNow().filled < fold.group, "the click opened it, its names not all read at once")
+				r:WaitFor("the fold's first names read", { handsOff = true, seconds = 5,
+					check = function() return FoldNow().filled >= 4 end })
+				-- Shut while it fills: the fill stops.
+				Click()
+				local readThen = FoldNow().filled
+				r:Verdict(not FoldNow().open and readThen < fold.group,
+					("a click shut it mid-fill (%d of %d names read)"):format(readThen, fold.group))
+				r:Sleep(0.5)
+				r:Verdict(FoldNow().filled == readThen, ("the fill stopped when shut (%d read, then %d)"):format(readThen, FoldNow().filled))
+				-- Opened again: it goes on from there, to the end.
+				Click()
+				local openedAt = GetTime()
+				r:WaitFor("the rest of the names read", { handsOff = true, seconds = 10,
+					check = function() return FoldNow().filled >= fold.group end })
+				local done = FoldNow()
+				r:Log(("fill: %d names in %d frames, %.2f s; the worst single frame %.2f ms (worst names read %.2f, worst list drawn %.2f; q6a74: 1.60 worst in 40 frames, q45c4 did it all in one: 38.5 ms)")
+					:format(done.group, done.fillFrames or 0, GetTime() - openedAt, done.fillWorst or -1, done.fillRead or -1,
+					done.fillDraw or -1))
+				r:Verdict(done.filled >= done.group, "every name read")
+				ns.profileFill = nil
+				-- Where the time goes: each frame's read and draw, the slowest six and the first three,
+				-- with the pool growth (rows made) and how far the fill had got.
+				local trace = done.fillTrace or {}
+				local byTime = {}
+				for _, t in ipairs(trace) do byTime[#byTime + 1] = t end
+				table.sort(byTime, function(a, b) return a.read + a.draw > b.read + b.draw end)
+				local function Show(label, t)
+					r:Log(("  %s frame %d: %s%s, %d names (to %d), read %.2f ms, draw %.2f ms, rows %d (+%d)"):format(label, t.frame,
+						t.how or "?", t.why and (" (" .. t.why .. ")") or "", t.names, t.upto, t.read, t.draw, t.pool, t.grew))
+				end
+				-- Fast against full: how many of each, the worst and the mean draw of each, and the reasons.
+				local sums, reasons = { fast = { 0, 0, 0 }, full = { 0, 0, 0 } }, {}
+				for _, t in ipairs(trace) do
+					local s = sums[t.how or "full"]
+					s[1], s[2], s[3] = s[1] + 1, s[2] + t.draw, math.max(s[3], t.draw)
+					if t.why then reasons[t.why] = (reasons[t.why] or 0) + 1 end
+				end
+				for _, how in ipairs({ "fast", "full" }) do
+					local s = sums[how]
+					r:Log(("  %s frames: %d, draw mean %.2f ms, worst %.2f ms"):format(how, s[1], s[1] > 0 and s[2] / s[1] or 0, s[3]))
+				end
+				for why, n in pairs(reasons) do r:Log(("  not fast: %d frames, %s"):format(n, why)) end
+				for i = 1, math.min(6, #byTime) do Show("slow", byTime[i]) end
+				for i = 1, math.min(3, #trace) do Show("first", trace[i]) end
+				local late, lateN = 0, 0
+				for i = #trace - 9, #trace do
+					if trace[i] then late, lateN = late + trace[i].draw, lateN + 1 end
+				end
+				r:Log(("  the last %d frames' draw averaged %.2f ms (rows then %d)"):format(lateN, lateN > 0 and late / lateN or -1,
+					trace[#trace] and trace[#trace].pool or -1))
+				r:Log(("  %d of %d frames drew only the new rows (qc31a: none did; its draw 0.82 worst, 0.54 late)"):format(done.fillFast or 0,
+					done.fillFrames or 0))
+				-- (Settled with the user, run 8: the fill's worst frame is 1.2 to 1.4 ms, names read plus the
+				-- rows made; q34ae 1.40, q3594 1.40, qc31a 1.17. The limit is 1.5 ms, a guard against it
+				-- getting worse; the 25 to 38 ms of opening all at once is what it replaced.)
+				r:Verdict((done.fillFast or 0) * 2 >= (done.fillFrames or 0), "at least half the frames drew only the new rows")
+				r:Verdict((done.fillWorst or 99) < 1.5, ("no frame took 1.5 ms or more (worst %.2f ms; q34ae 1.40)")
+					:format(done.fillWorst or -1))
+				r:Sleep(0.4)
+				r:Shot("the fold opened to its frames' names", { behind = { window, panel } })
+				Click()
+				r:Verdict(FoldNow() and not FoldNow().open, "a second click shut it")
+			end
+			CineOn()
+			local entry, name
+			r:WaitFor("CineMode fading your frames", { handsOff = true, seconds = 8, check = Within(8, function()
+				entry, name = EntryOf(FOUGHT, function(e)
+					return e.alpha == 0 and e.applied == 0 and not e.ownAlpha and not ns.FrameYieldedTo(e.frame)
+				end)
+				return entry ~= nil
+			end) })
+			if not entry then return r:Fail("CineMode faded none of " .. table.concat(FOUGHT, ", ")) end
+			ns.clashOff = true -- (the clash finder off: it would hand the frame over and end the fight)
+			ticker = C_Timer.NewTicker(0.25, function() theirs(entry.frame) end)
+			local started, heading, text = GetTime(), nil, nil
+			r:WaitFor("The stand-in fighting over " .. name .. ", seen in the frame log", { handsOff = true, seconds = 25,
+				check = Within(25, function()
+					heading, text = select(2, ns.ChangeLog())
+					return heading and heading:find("^" .. ns.L["Fights: %d. Calls refused: %d."]:gsub("%%d", "%%d+")) ~= nil
+				end) })
+			r:Verdict(heading and text and text:find(STANDIN, 1, true),
+				("a fight named in %.1f s: %s / %s"):format(GetTime() - started, tostring(heading), tostring(text)))
+			local lines = ns.ChangeLog()
+			local named
+			for _, line in ipairs(lines) do
+				if line.who == STANDIN and line.frame then named = line end
+			end
+			r:Verdict(named ~= nil, "a line of the stand-in, with its frame's name: " .. tostring(named and named.frame))
+			LogLines(r, "all")
+			r:Verdict(ns.ChangeMarks()[ns.why.RowKey(entry)] == 1, "its row marked 1 addon")
+			ns.RedrawChanges()
+			r:Sleep(0.6)
+			r:Shot("the frame log, a fight named on its frame", { behind = { window, panel } })
+			ticker:Cancel()
+			ticker, ns.clashOff = nil, nil
+			-- Recent: the Frame fights chip is there, and what the finder noted.
+			local ok, rows = pcall(ns.WhyGatherView, "recent", "fight")
+			r:Verdict(ok, "Recent lists its Frame fights chip: " .. (ok and (#rows .. " lines") or tostring(rows)))
+			-- Cost: the panel's redraw with a full log.
+			local t0 = debugprofilestop()
+			for _ = 1, 50 do ns.RedrawChanges() end
+			r:Log(("cost: the frame log redrawn %.3f ms (4 a second at most)"):format((debugprofilestop() - t0) / 50))
 		end },
 		{ key = "fight", title = "an action bar through one short fight: clean hooks",
 			proven = "q56a1: blocked +0, errors +0 through a 23 s fight; 4.7 us a caller, the list 0.009 ms", run = function(r)
