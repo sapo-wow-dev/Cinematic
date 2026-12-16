@@ -154,6 +154,7 @@ Camera\ZoomGuard.lua
 Camera\QuestCam.lua
 Camera\ShoulderCam.lua
 Camera\ShoulderCalibrate.lua
+Camera\MouseLook.lua
 Dev\ShoulderCamTest.lua
 Dev\ShoulderSelfFrontTest.lua
 Camera\MultiQuestFix.lua

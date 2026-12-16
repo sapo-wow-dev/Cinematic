@@ -164,6 +164,22 @@ ns.TestKit.Define({
 --             read, the rest PASS/FAIL). The button's job isn't touched in a
 --             fight: blocked there, though the call says ok (run q3ca7, rule
 --             forever.mouselook.override-binding-fight)
+-- Then the Shoulder Cam's Mouse Look built from it (Camera/MouseLook.lua,
+-- 2026-12-16; offline Tools/offline/mouselook.lua). Shoulder Cam, its Mouse
+-- Look tab and CineMode on; the key's job called as its binding does:
+--   4 mlmenu  the Mouse Look tab: its key, Show in row and two boxes shown,
+--             nothing over them (PASS/FAIL, a shot)
+--   5 mlkey   the key on: turning, the word cam_mouselook true, our cameras
+--             take it as you on the camera (GamePadEnable read); off: all back
+--   6 mlwords the Vignette row's rule cam_mouselook: dark edges with Mouse
+--             Look on, gone with it off (PASS/FAIL, a shot)
+--   7 mlwindow the character window and the chat box opened: lets go, back
+--             after each closes (PASS/FAIL)
+--   8 mlafk   the AFK camera started with Mouse Look on: it never turns the
+--             view (it would turn you) (PASS/FAIL)
+--   9 mlright you click the right button once, facing the mob: Mouse Look
+--             back after it; what the click did (a target, a fight) read; in
+--             a fight then, the key off and on there (PASS/FAIL)
 -- A look left on hides the pointer, so each wait on you in it ends by itself
 -- after 20 s. Into CinematicDB.freeLookTestLog. Dev copy only.
 local EDGES = "effect:vignette"
@@ -227,6 +243,45 @@ local function ClickDoes(r, button, words)
 		r:Pass(("%s read: the turning %s"):format(button, IsMouselooking() and "goes on after it" or "ends with it"))
 	end
 end
+-- Mouse Look's line: wanted, ours, turning, why held, the word, our cameras' read.
+local function LookLine(r, label)
+	local facts = ns.sharedFacts
+	r:Log(("%s: Mouse Look wanted %s, on %s, turning %s, held by %s, cam_mouselook %s, ours takes it for you %s"):format(
+		label, tostring(ns.MouseLookWanted()), tostring(ns.MouseLookOn()), tostring(IsMouselooking()),
+		tostring(ns.MouseLookWhy()), tostring(facts and facts.cam_mouselook), tostring(ns.IsMouseOnCamera())))
+	-- (q4550's "still on a second later" failed with no reason in the log: the last change and the buttons.)
+	local at, why, wasLooking, restarts, restartAt = ns.MouseLookLastChange()
+	r:Log(("  last change %s s ago (%s, the game turning then %s); restarts after the game ended it %s, the last %s s ago;" ..
+		" buttons left %s right %s; settings open %s, a window %s, typing %s"):format(
+		at and ("%.2f"):format(GetTime() - at) or "-", why == nil and "on" or "off: " .. tostring(why), tostring(wasLooking),
+		tostring(restarts or 0), restartAt and ("%.2f"):format(GetTime() - restartAt) or "-",
+		tostring(IsMouseButtonDown("LeftButton")), tostring(IsMouseButtonDown("RightButton")),
+		tostring(SettingsPanel and SettingsPanel:IsShown()), tostring(ns.MenuWindowOpen()), tostring(ns.IsChatActive())))
+end
+-- Seconds till Mouse Look is on (or off), up to limit; nil if never.
+local function LookTill(r, on, limit)
+	local start = GetTime()
+	while GetTime() - start <= limit do
+		if (ns.MouseLookOn() and IsMouselooking() and true or false) == on then return GetTime() - start end
+		r:Sleep(0.05)
+	end
+end
+local function Took(took) return took and ("%.2f s"):format(took) or "never" end
+local function KeyTo(r, on)
+	if ns.MouseLookWanted() ~= on then Cinematic_ToggleMouseLook() end -- (the key's binding calls this)
+	return LookTill(r, on, 1)
+end
+-- Shoulder Cam, its Mouse Look tab and CineMode on, Mouse Look's boxes as shipped.
+local function LookReady(r)
+	r:Set("cameraModes", true)
+	r:Set("shoulderCam", true)
+	r:Set(ns.MOUSE_LOOK_TAB_KEY, true)
+	r:Set("mouseLookAlways", true)
+	r:Set("mouseLookComeBack", true)
+	r:Set("mouseLookLetGo", true)
+	CineOn(r, true)
+	r:Sleep(0.5)
+end
 
 ns.TestKit.Define({
 	name = "freelook",
@@ -235,9 +290,11 @@ ns.TestKit.Define({
 	about = "what the game does with the camera turned by the mouse alone: out of a fight, in one, and with clicks",
 	needs = "Out of a fight, next to a mob you can hit (a training dummy does)",
 	gamepad = false,
-	settings = { "vignette", "vignetteAlways", "vignetteStrength", "visualEffects", "screenEffectsPage" },
-	cvars = { "CursorFreelookCentering", "CursorStickyCentering", "cameraYawMoveSpeed", "test_cameraOverShoulder" },
-	files = { "Dev/CursorDriverTest.lua", "Camera/Camera.lua", "Atmosphere/Tint.lua" },
+	settings = { "vignette", "vignetteAlways", "vignetteStrength", "visualEffects", "screenEffectsPage", "cameraModes",
+		"shoulderCam", "tabOn:Shoulder Cam/page:mouselook", "mouseLookAlways", "mouseLookComeBack", "mouseLookLetGo" },
+	cvars = { "CursorFreelookCentering", "CursorStickyCentering", "cameraYawMoveSpeed", "test_cameraOverShoulder",
+		"GamePadEnable" },
+	files = { "Dev/CursorDriverTest.lua", "Camera/MouseLook.lua", "Camera/Camera.lua", "Frames.lua", "Atmosphere/Tint.lua" },
 	context = function()
 		return ("Shoulder Cam %s, paused by %s, combatmode %s"):format(tostring(ns.Setting("shoulderCam")),
 			tostring(ns.ShoulderPauseReason and ns.ShoulderPauseReason()), tostring(ns.AddonUp and ns.AddonUp("CombatMode")))
@@ -248,6 +305,9 @@ ns.TestKit.Define({
 		r:Keep("ruleWas", was == nil and "<none>" or was)
 	end,
 	putBack = function(extra)
+		if ns.MouseLookSet and ns.MouseLookWanted() then ns.MouseLookSet(false, true) end
+		if extra.afkStarted and ns.manualCam == "afk" then ns.manualCam = nil end
+		if ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow() then pcall(ChatEdit_DeactivateChat, ChatEdit_GetActiveWindow()) end
 		StopLook()
 		if extra.ruleWas ~= nil then
 			ns.db.frameRules = ns.db.frameRules or {}
@@ -255,7 +315,7 @@ ns.TestKit.Define({
 		end
 		if extra.cineTurnedOn and ns.IsCineModeOn() and Cinematic_ToggleCineMode then pcall(Cinematic_ToggleCineMode) end
 		if ns.BumpSettings then ns.BumpSettings() end
-		return "turning stopped, the button's job and the Vignette row's rule as they were"
+		return "Mouse Look and the AFK camera off, turning stopped, the button's job and the Vignette row's rule as they were"
 	end,
 	steps = {
 		{ key = "look", title = "turning by the mouse alone, out of a fight", seconds = 4,
@@ -304,7 +364,9 @@ ns.TestKit.Define({
 			r:Verdict(took ~= nil, ("stopped: gone after %s s"):format(took and ("%.1f"):format(took) or "never"))
 			CineOn(r, false)
 		end },
-		{ key = "fight", title = "in a fight, and what clicks do", run = function(r)
+		{ key = "fight", title = "in a fight, and what clicks do",
+			proven = "q3ca7, 2026-12-12: on in a fight, a right click ends it as it comes up, a left click doesn't",
+			run = function(r)
 			r:WaitFor("Hit the mob, then let go of the mouse", { check = function()
 				return InCombatLockdown() and not IsMouseButtonDown()
 			end })
@@ -316,6 +378,202 @@ ns.TestKit.Define({
 			ClickDoes(r, "LeftButton", "Click the LEFT mouse button once")
 			StopLook()
 			r:Verdict(not IsMouselooking(), "MouselookStop ends it in a fight")
+		end },
+		{ key = "mlmenu", title = "the Mouse Look tab as shown", seconds = 3,
+			proven = "q4550, 2026-12-16: the key, the row and both boxes shown, nothing over them (shot reviewed)", run = function(r)
+			LookReady(r)
+			local ok, err = pcall(ns.OpenOptions, "Shoulder Cam")
+			r:Sleep(0.6)
+			local page = ns.shoulderCamPage
+			if not (ok and page and page.MOUSE_LOOK_TAB) then
+				return r:Fail("the Shoulder Cam page didn't open: " .. tostring(err or "no Mouse Look tab"))
+			end
+			page.Pick(page.MOUSE_LOOK_TAB)
+			r:Sleep(0.4)
+			local tab, panel = ns.mouseLookTab, SettingsPanel or UIParent
+			local function Clear(frame, name)
+				local hits = frame and frame:IsVisible() and r:Overlaps(frame, panel)
+				r:Verdict(hits and #hits == 0, ("%s shown, nothing over it (%s)"):format(name,
+					hits and table.concat(hits, ", ") or "not shown"))
+			end
+			Clear(tab and tab.keyLabel, "the key's name")
+			Clear(tab and tab.second, "the key's second button")
+			Clear(tab and tab.row, "the Show in row")
+			local host = page.hosts[page.MOUSE_LOOK_TAB]
+			local function Find(frame, key, depth)
+				if (depth or 0) > 30 then return nil end
+				if frame.settingKey == key then return frame end
+				for _, child in ipairs({ frame:GetChildren() }) do
+					local hit = Find(child, key, (depth or 0) + 1)
+					if hit then return hit end
+				end
+			end
+			Clear(Find(host, "mouseLookComeBack"), "Come back after a right click")
+			Clear(Find(host, "mouseLookLetGo"), "Let go for windows, chat and ground spells")
+			r:Shot("the Mouse Look tab", { behind = panel })
+			ns.TestKit.CloseSettings()
+			r:Sleep(0.3)
+		end },
+		{ key = "mlkey", title = "the key on and off", seconds = 4,
+			proven = "q6152, 2026-12-16: on at once, still on a second later, off at once; cam_mouselook and our cameras with it (q4550 dropped once, cause not logged then)", run = function(r)
+			LookReady(r)
+			LookLine(r, "before")
+			-- (q4550: on only after 0.96 s; what held it is logged at once.)
+			Cinematic_ToggleMouseLook()
+			LookLine(r, "right after the key")
+			local took = LookTill(r, true, 1.5)
+			LookLine(r, "key on")
+			r:Log("GamePadEnable " .. tostring(GetCVar("GamePadEnable")))
+			r:Verdict(took ~= nil, "key on: turning by the mouse alone after " .. Took(took))
+			r:Verdict(ns.sharedFacts and ns.sharedFacts.cam_mouselook == true, "the word cam_mouselook true while on")
+			r:Verdict(ns.IsMouseOnCamera() == true and ns.CameraHolder("idle") == "you",
+				("our cameras take it as you on the camera (holder %s)"):format(tostring((ns.CameraHolder("idle")))))
+			-- (Watched through the second, the first drop logged: q4550 failed here with no reason.)
+			local start, dropped = GetTime(), nil
+			while GetTime() - start < 1 do
+				r:Sleep(0.05)
+				if not dropped and not (IsMouselooking() and ns.MouseLookOn()) then
+					dropped = GetTime() - start
+					LookLine(r, ("dropped after %.2f s"):format(dropped))
+				end
+			end
+			LookLine(r, "a second later")
+			r:Verdict(IsMouselooking() and ns.MouseLookOn(), ("still on a second later, nothing held (first drop %s)"):format(
+				dropped and ("%.2f s"):format(dropped) or "none"))
+			took = KeyTo(r, false)
+			LookLine(r, "key off")
+			r:Verdict(took ~= nil and not IsMouselooking(), "key off: the cursor back after " .. Took(took))
+			r:Verdict(ns.sharedFacts and ns.sharedFacts.cam_mouselook == false and not ns.IsMouseOnCamera(),
+				"off: cam_mouselook false, our cameras free again")
+		end },
+		{ key = "mlwords", title = "the Vignette row's rule cam_mouselook", seconds = 8,
+			proven = "q4550, 2026-12-16: dark edges 0.21 s after on, gone 0.11 s after off (shot reviewed)", run = function(r)
+			LookReady(r)
+			r:Set("visualEffects", true)
+			r:Set("screenEffectsPage", true)
+			r:Set("vignette", true)
+			r:Set("vignetteAlways", false)
+			r:Set("vignetteStrength", 0.5)
+			ns.db.frameRules[EDGES] = "cam_mouselook"
+			ns.BumpSettings()
+			r:Sleep(1)
+			r:Verdict(not ns.effectWanted.vignette, "Mouse Look off: no dark edges")
+			KeyTo(r, true)
+			local start, took = GetTime(), nil
+			while GetTime() - start < 3 and not took do
+				r:Sleep(0.1)
+				if ns.effectWanted.vignette then took = GetTime() - start end
+			end
+			r:Verdict(took ~= nil, "Mouse Look on: dark edges wanted after " .. Took(took))
+			r:Shot("Mouse Look on, dark edges")
+			KeyTo(r, false)
+			start, took = GetTime(), nil
+			while GetTime() - start < 3 and not took do
+				r:Sleep(0.1)
+				if not ns.effectWanted.vignette then took = GetTime() - start end
+			end
+			r:Verdict(took ~= nil, "Mouse Look off: gone after " .. Took(took))
+		end },
+		{ key = "mlwindow", title = "a window and the chat box: lets go, back after", seconds = 6,
+			proven = "q6152, 2026-12-16: our settings window and the chat box each let go, back 0.10-0.12 s after, no errors", run = function(r)
+			LookReady(r)
+			KeyTo(r, true)
+			-- (Our settings window, not the character window: that one opened from
+			-- our code ran its status bars tainted, TextStatusBar.lua:110 x2 in q4550,
+			-- errors/known.lua freelook-test-character-window-taint.)
+			pcall(ns.OpenOptions, "Shoulder Cam")
+			local off = LookTill(r, false, 1)
+			LookLine(r, "settings window open")
+			r:Verdict(off ~= nil and ns.MouseLookWanted() and ns.MouseLookWhy() == "a window",
+				("settings window: let go after %s (held by %s)"):format(Took(off), tostring(ns.MouseLookWhy())))
+			ns.TestKit.CloseSettings()
+			local back = LookTill(r, true, 1.5)
+			LookLine(r, "settings window closed")
+			r:Verdict(back ~= nil, "closed: Mouse Look back after " .. Took(back))
+			ChatFrame_OpenChat("")
+			off = LookTill(r, false, 1)
+			LookLine(r, "chat box open")
+			r:Verdict(off ~= nil and ns.MouseLookWhy() == "typing",
+				("chat box: let go after %s (held by %s)"):format(Took(off), tostring(ns.MouseLookWhy())))
+			local box = ChatEdit_GetActiveWindow()
+			if box then ChatEdit_DeactivateChat(box) end
+			back = LookTill(r, true, 1)
+			r:Verdict(back ~= nil, "chat box closed: Mouse Look back after " .. Took(back))
+			KeyTo(r, false)
+		end },
+		{ key = "mlafk", title = "the AFK camera waits while Mouse Look is on", seconds = 6,
+			proven = "q4550, 2026-12-16: the AFK camera asked, our turning never on in 4 s", run = function(r)
+			LookReady(r)
+			KeyTo(r, true)
+			local facing = GetPlayerFacing()
+			r:Keep("afkStarted", true)
+			Cinematic_StartCam("idle", true, "test")
+			local turned = false
+			local start = GetTime()
+			while GetTime() - start < 4 do
+				r:Sleep(0.05)
+				if ns.yawAxis and ns.yawAxis.moving then turned = true end
+			end
+			local now = GetPlayerFacing()
+			r:Log(("AFK camera asked (manual %s); our turning ever on %s; facing %.3f to %.3f"):format(
+				tostring(ns.manualCam), tostring(turned), facing or -1, now or -1))
+			r:Verdict(not turned, "the AFK camera never turned the view with Mouse Look on")
+			if ns.manualCam == "afk" then ns.manualCam = nil end
+			KeyTo(r, false)
+		end },
+		{ key = "mlright", title = "one right click: back after it; the key in a fight",
+			proven = "q4550, 2026-12-16: back 0.60 s after the click; the click facing the mob targeted nothing and started no fight (the key in a fight: mlfight)",
+			run = function(r)
+			LookReady(r)
+			Watch(r)
+			KeyTo(r, true)
+			seen.up.RightButton = nil
+			local start = GetTime()
+			local got = r:WaitFor("Face the mob and click the RIGHT mouse button once", { check = function()
+				return seen.up.RightButton and "clicked" or GetTime() - start > 20 and "no click in 20 s"
+			end })
+			if got ~= "clicked" then
+				return r:Skip("no right click seen in 20 s")
+			end
+			local back = LookTill(r, true, 1)
+			LookLine(r, "after the right click")
+			r:Log(("the click: a target %s (%s), in a fight %s"):format(tostring(UnitExists("target")),
+				tostring((UnitName("target"))), tostring(InCombatLockdown())))
+			r:Verdict(back ~= nil, "Mouse Look back after the right click, after " .. Took(back))
+			if not InCombatLockdown() then
+				r:Sleep(1.5)
+			end
+			if not InCombatLockdown() then
+				KeyTo(r, false)
+				return r:Skip("the click started no fight: the key in a fight not tried")
+			end
+			local off = KeyTo(r, false)
+			local on = KeyTo(r, true)
+			LookLine(r, "in a fight, key off and on")
+			r:Verdict(off ~= nil and on ~= nil and InCombatLockdown(),
+				("in a fight: the key off after %s, on again after %s"):format(Took(off), Took(on)))
+			KeyTo(r, false)
+			StopLook()
+		end },
+		-- (q4550's right click facing the mob started no fight, so the key in a
+		-- fight wasn't tried: its own step, the one thing asked being the hit.)
+		{ key = "mlfight", title = "the key on and off in a fight",
+			proven = "q6152, 2026-12-16: on at once in a fight, still on a second later, off at once, nothing blocked", run = function(r)
+			LookReady(r)
+			r:WaitFor("Hit the mob, then let go of the mouse", { check = function()
+				return InCombatLockdown() and not IsMouseButtonDown()
+			end })
+			local on = KeyTo(r, true)
+			LookLine(r, "in a fight, key on")
+			r:Sleep(1)
+			local stayed = IsMouselooking() and ns.MouseLookOn()
+			LookLine(r, "a second later")
+			local off = KeyTo(r, false)
+			LookLine(r, "in a fight, key off")
+			r:Verdict(on ~= nil and stayed and off ~= nil and InCombatLockdown(),
+				("in a fight: on after %s, still on a second later %s, off after %s, still fighting %s"):format(Took(on),
+				tostring(stayed), Took(off), tostring(InCombatLockdown())))
+			StopLook()
 		end },
 	},
 })

@@ -4742,6 +4742,9 @@ for _, cam in ipairs(ns.CAMERA_OFF_CAMS) do
 end
 ns.RULE_CAMERAS[#ns.RULE_CAMERAS + 1] = { "cam_chatcam", "chatcam" }
 ns.RULE_CAMERAS[#ns.RULE_CAMERAS + 1] = { "cam_script" }
+-- (cam_mouselook: the Shoulder Cam's Mouse Look on, Camera/MouseLook.lua; 2026-12-16,
+-- the user: a rule word, so the Vignette and any row can go by it. Its third field: its name.)
+ns.RULE_CAMERAS[#ns.RULE_CAMERAS + 1] = { "cam_mouselook", nil, "Mouse Look" }
 for _, cam in ipairs(ns.RULE_CAMERAS) do
 	ns.RULE_WORDS[cam[1]] = cam[1]
 end
@@ -6627,8 +6630,9 @@ do
 				factsCameraAt = now
 				local script = ns.PlayingCameraScript ~= nil and ns.PlayingCameraScript() ~= nil
 				local camera = ns.activeCam ~= nil or script
-				local changed = facts.camera ~= camera or facts.cam_script ~= script
-				facts.camera, facts.cam_script = camera, script
+				local look = ns.MouseLookOn ~= nil and ns.MouseLookOn() or false
+				local changed = facts.camera ~= camera or facts.cam_script ~= script or facts.cam_mouselook ~= look
+				facts.camera, facts.cam_script, facts.cam_mouselook = camera, script, look
 				local scripted = ns.PlayingCameraKey and ns.PlayingCameraKey()
 				for _, cam in ipairs(ns.RULE_CAMERAS) do
 					if cam[2] then
@@ -6666,6 +6670,7 @@ do
 			if cam[2] then facts[cam[1]] = ns.activeCam == cam[2] or scripted == cam[2] end
 		end
 		facts.cam_script = script
+		facts.cam_mouselook = ns.MouseLookOn ~= nil and ns.MouseLookOn() or false
 		facts.calm = ns.InCalm and ns.InCalm() or false -- (just after a fight, till the Calm Timer runs out)
 		-- (Out of combat: no fight, and the Calm Timer after one run out.)
 		facts.nocombat = not facts.combat and not facts.calm

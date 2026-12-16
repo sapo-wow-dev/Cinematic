@@ -1858,7 +1858,10 @@ local function MouselookIsYou()
 	if not (IsMouselooking and IsMouselooking()) then
 		return false
 	end
-	if MouseButtonDown() then
+	-- (The Shoulder Cam's Mouse Look on, MouseLook.lua: you, gamepad or not.
+	-- With GamePadEnable on, Forever's default, it read as not you, so a
+	-- camera of ours turning the view would have turned you: run q3ca7.)
+	if MouseButtonDown() or (ns.MouseLookOn and ns.MouseLookOn()) then
 		return true
 	end
 	local padOn, stick = PadState()

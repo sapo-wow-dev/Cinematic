@@ -64,6 +64,7 @@ local function ShoulderOn()
 	if ns.IsSuspended() then return false end
 	return demo ~= nil or ns.Setting("shoulderCam")
 end
+ns.ShoulderCamOn = ShoulderOn -- (MouseLook.lua: Mouse Look only with it on)
 
 local POLL = 0.2 -- seconds between checks for a pause (mounting, a camera starting)
 -- Resting (settled, nothing easing), the full look every REST_POLL instead:
@@ -6298,7 +6299,10 @@ function ns.CreateShoulderCamPanel(kit)
 	table.insert(tabList, 3, { L["Head Sway"],
 		L["The camera follows your character's head, so the view bobs with your steps. Changes here apply after a reload or your next login."],
 		switchId = "headsway" })
-	local TURNING_TAB, HEAD_SWAY_TAB, FOLLOW_TAB = 2, 3, 4
+	-- (Mouse Look after Head Sway, 2026-12-16, the user: MouseLook.lua builds it.)
+	table.insert(tabList, 4, { L["Mouse Look"],
+		L["A key hides the cursor and turns the camera with the mouse, with no button held."], switchId = "mouselook" })
+	local TURNING_TAB, HEAD_SWAY_TAB, MOUSE_LOOK_TAB, FOLLOW_TAB = 2, 3, 4, 5
 	local CAMERAS_TAB = FOLLOW_TAB + 1
 	local calibrateTab = #tabList
 	local tabHosts, PickTab, TabsShown, Adopt, _, _, tabFrames = ns.PageTabsBelow(content, switch, tabList, "Shoulder Cam/page", nil, nil, 1)
@@ -6309,7 +6313,8 @@ function ns.CreateShoulderCamPanel(kit)
 	ns.TabContainer(tabFrames[FOLLOW_TAB], tabHosts[FOLLOW_TAB], "shoulderCamFrames", "shoulderCam")
 	-- (For Dev/ShoulderCamTest.lua's shoulderpage: the tabs and the little screen.)
 	ns.shoulderCamPage = { hosts = tabHosts, Pick = PickTab, TURNING_TAB = TURNING_TAB, CALIBRATE_TAB = calibrateTab,
-		HEAD_SWAY_TAB = HEAD_SWAY_TAB, FOLLOW_TAB = FOLLOW_TAB, followTab = tabFrames[FOLLOW_TAB] }
+		HEAD_SWAY_TAB = HEAD_SWAY_TAB, FOLLOW_TAB = FOLLOW_TAB, followTab = tabFrames[FOLLOW_TAB],
+		MOUSE_LOOK_TAB = MOUSE_LOOK_TAB }
 	local stack = kit.Stack(switch, "check", true)
 
 	-- Show in first (the user, 2026-12-11: "can we put the show in row at the
@@ -6975,6 +6980,7 @@ function ns.CreateShoulderCamPanel(kit)
 	end
 
 	if ns.BuildShoulderCalibrateTab then ns.BuildShoulderCalibrateTab(tabHosts[calibrateTab], kit) end
+	if ns.BuildShoulderMouseLookTab then ns.BuildShoulderMouseLookTab(tabHosts[MOUSE_LOOK_TAB], kit) end
 
 	canvas:SetScript("OnShow", kit.PageShown(function()
 		kit.Refresh()

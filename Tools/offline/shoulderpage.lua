@@ -52,9 +52,13 @@ for _, key in ipairs({ "shoulderCamEscTarget", "shoulderCamTalkIn", "shoulderCam
 end
 -- (Head Sway third, on Forever since 2026-12-11, on retail since 2026-12-12:
 -- Tools/offline/headsway.lua checks it.)
-local follow = 4
+-- (Mouse Look fourth, after Head Sway, 2026-12-16: its key, its Show in row
+-- and its two boxes; Tools/offline/mouselook.lua checks what they do.)
+local follow = 5
 Check(page.HEAD_SWAY_TAB == 3, "Head Sway is the third tab ("
 	.. tostring(page.HEAD_SWAY_TAB) .. ")")
+Check(page.MOUSE_LOOK_TAB == 4 and Find(page.hosts[4], "mouseLookComeBack") ~= nil
+	and Find(page.hosts[4], "mouseLookLetGo") ~= nil, "Mouse Look is tab 4, with its two boxes")
 Check(Find(page.hosts[follow], "shoulderCamFrames") ~= nil, "Follow HUD is tab " .. follow)
 Check(Find(page.hosts[follow + 1], "shoulderCamAllowVista") ~= nil, "Cameras is tab " .. (follow + 1))
 

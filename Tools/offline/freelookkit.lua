@@ -18,6 +18,7 @@ local function Has(log, text)
 end
 
 local looking, fight, held, bound, sticks, ends, blocked = false, false, false, {}, true, true, 0
+charOpen, chatBox = false, nil
 local ns = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc", function()
 	IsMouselooking = function() return looking end
 	MouselookStart = function() looking = sticks end
@@ -28,6 +29,18 @@ local ns = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc", funct
 	end
 	IsMouseButtonDown = function() return held end
 	GetCursorPosition = function() return 100, 100 end
+	-- (Mouse Look's let-go: the character window and the chat box, as the steps open them.)
+	ToggleCharacter = function() charOpen = not charOpen end
+	GetUIPanel = function(side) return side == "left" and charOpen and {} or nil end
+	ChatFrame_OpenChat = function() chatBox = {} end
+	ChatEdit_GetActiveWindow = function() return chatBox end
+	ChatEdit_DeactivateChat = function() chatBox = nil end
+	StaticPopup_IsAnyDialogShown = function() return false end
+	IsAnyBagOpen = function() return false end
+	SpellIsTargeting = function() return false end
+	GetCursorInfo = function() return nil end
+	GetPlayerFacing = function() return 1 end
+	UnitOnTaxi = function() return false end -- (the stand-in's answer is a table: on a flight path)
 end)
 C_EditMode = C_EditMode or {}
 C_EditMode.GetLayouts = function() return { layouts = {}, activeLayout = 1 } end
@@ -60,23 +73,53 @@ CreateFrame = function(...)
 	return frame
 end
 local clicks = true
-ns.PadTestBox = function(text) asked = tostring(text) end
+ns.PadTestBox = function(text) asked, hitAsk = tostring(text), nil end
+ns.db.shoulderCamNoticed, ns.db.profileChosen, ns.db.offUntilPicked = true, true, nil
+-- (The settings window opening builds its pages in game; here, the Shoulder Cam's built first.)
+ns.MakeLazyPages("test", { { canvas = ns.settingsCanvases["Shoulder Cam"] } })
+ns.OpenOptions = function() SettingsPanel:Show() end -- (the settings window: our canvas stands in)
+HideUIPanel = function(frame) frame:Hide() end
+SettingsPanel = ns.settingsCanvases["Shoulder Cam"] -- (the page's canvas stands in for the settings window)
+SettingsPanel:Hide()
+-- Mouse Look's driver (its OnUpdate, MouseLook.lua), run each step of the clock.
+local drive
+local SetOnUpdate = ns.SetOnUpdate
+ns.SetOnUpdate = function(frame, fn, ...)
+	local info = fn and debug.getinfo(fn, "S")
+	if fn == nil and drive and drive.frame == frame then drive = nil end
+	if info and info.source:find("MouseLook", 1, true) then drive = { frame = frame, fn = fn } end
+	return SetOnUpdate(frame, fn, ...)
+end
 
 local function Advance(seconds)
 	local stop = now + seconds
 	while now < stop do
 		now = now + 0.1
 		-- (the Vignette row as its rule says: its own working out is ruletests')
-		ns.effectWanted.vignette = cine and rule() == "mouselook" and looking
-		if asked and asked:find("Hit the mob", 1, true) then fight = true end
+		local facts = ns.sharedFacts
+		ns.effectWanted.vignette = cine and (rule() == "mouselook" and looking
+			or rule() == "cam_mouselook" and facts ~= nil and facts.cam_mouselook == true)
+		-- (Each "Hit the mob" a fight of its own: out of the last one first, then in.)
+		if asked and asked:find("Hit the mob", 1, true) then
+			if hitAsk ~= asked then hitAsk, hitAt = asked, now end
+			fight = now - hitAt >= 0.6 -- (out long enough for the kit's 0.2 s look to see it)
+		end
 		for _, button in ipairs({ "Right", "Left" }) do
 			if clicks and click and asked and asked:find("the " .. button:upper() .. " mouse button", 1, true) then
+				-- (Facing the mob, the right click attacks it: a fight, clickFights.)
+				if clickFights and asked:find("Face the mob", 1, true) then fight = true end
 				asked = nil
 				click(nil, "GLOBAL_MOUSE_DOWN", button .. "Button")
 				if ends and button == "Right" then looking = false end
 				click(nil, "GLOBAL_MOUSE_UP", button .. "Button")
+				-- (MouseLook.lua hears the same event, on its own frame.)
+				local ml = drive and drive.frame:GetScript("OnEvent")
+				if ml then ml(drive.frame, "GLOBAL_MOUSE_UP", button .. "Button") end
+				-- (The fight step's mob dies after its last click.)
+				if button == "Left" then fight = false end
 			end
 		end
+		if drive then drive.fn(drive.frame, 0.1) end
 		local due = {}
 		for i = #timers, 1, -1 do
 			if timers[i].at <= now then due[#due + 1] = table.remove(timers, i) end
@@ -91,12 +134,14 @@ local function Advance(seconds)
 	end
 end
 local function Clean(name)
-	Check(name .. ": nothing left on", not looking and next(bound) == nil and rule() == "combat" and cine == true,
-		("turning %s, job %s, rule %s, CineMode %s"):format(tostring(looking), tostring(next(bound)), tostring(rule()),
-			tostring(cine)))
+	Check(name .. ": nothing left on", not looking and next(bound) == nil and rule() == "combat" and cine == true
+		and not ns.MouseLookWanted() and drive == nil and ns.manualCam ~= "afk" and chatBox == nil,
+		("turning %s, job %s, rule %s, CineMode %s, Mouse Look %s, driver %s, AFK %s, chat %s"):format(tostring(looking),
+			tostring(next(bound)), tostring(rule()), tostring(cine), tostring(ns.MouseLookWanted()), tostring(drive ~= nil),
+			tostring(ns.manualCam), tostring(chatBox ~= nil)))
 end
 local function Run(name, seconds)
-	fight, click, asked = false, nil, nil
+	fight, click, asked, hitAsk = false, nil, nil, nil
 	ns.db.frameRules = ns.db.frameRules or {}
 	ns.db.frameRules["effect:vignette"] = "combat"
 	ns.HandleSlash("debug freelook full")
@@ -104,12 +149,45 @@ local function Run(name, seconds)
 	return CinematicDB.freeLookTestLog
 end
 
-local log = Run("a right click ends it", 90)
+clickFights = true
+local log = Run("a right click ends it", 150)
 local done = Has(log, "DONE: ")
-Check("runs to DONE with no fail", done ~= nil and done:find(" 0 fail", 1, true) ~= nil, done or log and log[#log])
+-- (The Mouse Look tab's "nothing over it": no layout here, every frame at one
+-- spot, so its five fail; the Menu Lab, build.py --menu, checks them laid out.
+-- Here: each found and shown, the step's other fails none.)
+local menuFails, otherFails, unseen = 0, {}, {}
+for _, line in ipairs(log or {}) do
+	local what = line:match("verdict FAIL (.*)")
+	if what and what:find("^mlmenu: .* shown, nothing over it %(") then
+		menuFails = menuFails + 1
+		if what:find("not shown)", 1, true) then unseen[#unseen + 1] = what end
+	elseif what then
+		otherFails[#otherFails + 1] = what
+	end
+end
+Check("runs to DONE, no fail but the menu's laid-out checks", done ~= nil and #otherFails == 0 and menuFails <= 5,
+	#otherFails > 0 and table.concat(otherFails, "; ") or done)
+Check("the Mouse Look tab: its key, row and two boxes found and shown", #unseen == 0 and Has(log, "mlmenu: the Shoulder Cam page didn't open") == nil,
+	table.concat(unseen, "; "))
+if os.getenv("FL_DUMP") then for _, l in ipairs(log) do print("  | " .. l) end end
 Check("the right click read as ending it", Has(log, "RightButton read: the turning ends with it") ~= nil)
 Check("the left click read as leaving it on", Has(log, "LeftButton read: the turning goes on after it") ~= nil)
+-- Mouse Look's steps (each a PASS line in the log; a FAIL would have failed the DONE above).
+for _, line in ipairs({ "PASS mlkey: key on: turning by the mouse alone", "PASS mlkey: our cameras take it as you on the camera",
+	"PASS mlkey: off: cam_mouselook false", "PASS mlwords: Mouse Look on: dark edges wanted",
+	"PASS mlwords: Mouse Look off: gone", "PASS mlwindow: settings window: let go",
+	"PASS mlwindow: chat box closed: Mouse Look back", "PASS mlafk: the AFK camera never turned the view",
+	"PASS mlright: Mouse Look back after the right click", "PASS mlright: in a fight: the key off",
+	"PASS mlfight: in a fight: on after" }) do
+	Check("log: " .. line, Has(log, line) ~= nil)
+end
 Clean("after DONE")
+
+clickFights = false
+log = Run("a right click starting no fight", 150)
+Check("no fight from the click: the key in a fight skipped, said why",
+	Has(log, "the click started no fight: the key in a fight not tried") ~= nil)
+Clean("no fight from the click")
 
 clicks = false
 log = Run("no clicks", 120)

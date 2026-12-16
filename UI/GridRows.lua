@@ -23,7 +23,7 @@ function ns.RuleCameraList()
 	for _, cam in ipairs(ns.CAMERA_OFF_CAMS) do names[cam[1]] = cam[2] end
 	local list = {}
 	for _, cam in ipairs(ns.RULE_CAMERAS) do
-		list[#list + 1] = { cam[1], cam[2] and names[cam[2]] or L["A camera script"] }
+		list[#list + 1] = { cam[1], cam[2] and names[cam[2]] or cam[3] and L[cam[3]] or L["A camera script"] }
 	end
 	return list
 end

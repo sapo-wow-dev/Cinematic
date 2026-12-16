@@ -50,6 +50,29 @@ return {
     source = "test queue q3ca7, /cine debug freelook, Forever, 2026-12-12 19:09:16",
   },
   {
+    id = "freelook-test-character-window-taint",
+    status = "fixed",
+    title = "The Mouse Look test opened the character window from our code: its status bars' secret compare errored (TextStatusBar.lua:110)",
+    match = { all = { "TextStatusBar.lua:110", "attempt to compare a secret number value", "tainted by 'CinematicDev'" } },
+    why = {
+      call = "ToggleCharacter(\"PaperDollFrame\") from Dev/CursorDriverTest.lua (step mlwindow)",
+      caller = "Dev/CursorDriverTest.lua mlwindow, /cine debug freelook",
+      path = "the window shown from addon code runs its health/mana status bars tainted by CinematicDev; ShowStatusBarText -> UpdateTextString -> UpdateTextStringWithValues compares the secret value (x2, run q4550, 2026-12-16 07:00:45). No Cinematic line in the stack",
+      rule = "a game window opened from addon code runs tainted; its compares on secret values error (rule forever.taint.character-window-from-addon)",
+      pattern = "a test opening a game window for a player's action by calling the game's toggle itself",
+    },
+    dont = "Never open the character window (or another game window that shows unit values) from our code; to stand in for a window, open our own settings (ns.OpenOptions).",
+    fix = "2026-12-16: mlwindow opens our settings window instead. Mouse Look itself opens no window",
+    engine = { "forever.taint.character-window-from-addon" },
+    seen = { "2026-12-16" },
+    example = [[...face/AddOns/Blizzard_TextStatusBar/TextStatusBar.lua:110: attempt to compare a secret number value (execution tainted by 'CinematicDev')
+      [C]: ?
+      [Blizzard_TextStatusBar/TextStatusBar.lua]:110: in function 'UpdateTextStringWithValues'
+      [Blizzard_TextStatusBar/TextStatusBar.lua]:89: in function 'UpdateTextString'
+      [Blizzard_TextStatusBar/TextStatusBar.lua]:261: in function 'ShowStatusBarText']],
+    source = "test queue q4550, /cine debug freelook, Forever, 2026-12-16 07:00:45",
+  },
+  {
     id = "buffwatch-secret-update-list",
     status = "fixed",
     title = "The dev copy's buff watcher walked a secret list of updated buffs (BuffFadeTest.lua, caught: a buffwatch line, not an error)",

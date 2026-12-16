@@ -1,0 +1,195 @@
+-- Mouse Look (Camera/MouseLook.lua, the Shoulder Cam's Mouse Look tab) on a
+-- stand-in game: the key turns the game's mouselook on and off; a right
+-- click ends it and it comes back (or, with Come back after a right click
+-- off, Mouse Look ends); a popup, typing, a ground spell, a held item or a
+-- flight path lets go and it comes back after; Let go off holds on; the
+-- Shoulder Cam or its tab off ends it; a Show in row that leaves the place
+-- out holds it off and lets the key do nothing; the rule word cam_mouselook
+-- follows it, with the rows' facts moved; our cameras take it as you on the
+-- camera with GamePadEnable on; nothing runs while it's off; the buttons'
+-- jobs are never touched. What the real game does with these calls is the
+-- probe's (rule forever.mouselook.start-stays-on, run q3ca7).
+--   python -I Tools/offline/run.py Tools/offline/mouselook.lua [forever|retail] < /dev/null
+-- luacheck: push ignore 111 112 113 121 122 212 431
+local client = arg and arg[1] or "forever"
+local fails = 0
+local function Check(name, ok, detail)
+	if not ok then fails = fails + 1 end
+	print((ok and "PASS " or "FAIL ") .. name .. (detail ~= nil and (" (" .. tostring(detail) .. ")") or ""))
+end
+
+local looking, down, popup, typing, targeting, holding, taxi, padOn = false, {}, false, false, false, nil, false, false
+local starts, stops, overrides = 0, 0, 0
+local ns, wow = dofile("Tools/offline/load.lua")(client, "Cinematic.toc", function()
+	IsMouselooking = function() return looking end
+	MouselookStart = function() starts = starts + 1 looking = true end
+	MouselookStop = function() stops = stops + 1 looking = false end
+	SetMouselookOverrideBinding = function() overrides = overrides + 1 end
+	IsMouseButtonDown = function(button) return down[button or "LeftButton"] or false end
+	StaticPopup_IsAnyDialogShown = function() return popup end
+	SpellIsTargeting = function() return targeting end
+	GetCursorInfo = function() return holding end
+	IsAnyBagOpen = function() return false end
+	GetUIPanel = function() return nil end
+	UnitOnTaxi = function() return taxi end
+end)
+local now = 1000
+GetTime = function() return now end
+local Bool = GetCVarBool
+GetCVarBool = function(name) if name == "GamePadEnable" then return padOn end return Bool(name) end
+local printed = {}
+ns.Print = function(text) printed[#printed + 1] = tostring(text) end
+ns.IsChatActive = function() return typing end
+local db = ns.db
+db.profileChosen, db.offUntilPicked, db.cameraModes, db.shoulderCam = true, nil, true, true
+ns.lastCinematic = true -- (the player plays in CineMode)
+db.shoulderCamNoticed = true
+
+-- The driver's OnUpdate, as MouseLook.lua sets it.
+local tick
+local SetOnUpdate = ns.SetOnUpdate
+ns.SetOnUpdate = function(frame, fn, ...)
+	local info = fn and debug.getinfo(fn, "S")
+	if fn == nil or (info and info.source:find("MouseLook", 1, true)) then
+		if fn ~= nil or tick ~= nil then tick = fn and function(e) fn(frame, e) end or nil end
+	end
+	return SetOnUpdate(frame, fn, ...)
+end
+local function Run(seconds)
+	local stop = now + seconds
+	while now < stop do
+		now = now + 0.02
+		if tick then tick(0.02) end
+	end
+end
+local function Right()
+	down.RightButton = true
+	Run(0.1)
+	down.RightButton = false
+	looking = false -- (the game: a right click's end ends mouselook)
+	wow.Fire("GLOBAL_MOUSE_UP", "RightButton")
+	Run(0.1)
+end
+local function Key() Cinematic_ToggleMouseLook() Run(0.05) end
+local function Reset()
+	if ns.MouseLookWanted() then Key() end
+	looking, popup, typing, targeting, holding, taxi = false, false, false, false, nil, false
+	db.mouseLookComeBack, db.mouseLookLetGo, db.mouseLookAlways = true, true, true
+	db.frameRules = db.frameRules or {}
+	db.frameRules[ns.MOUSE_LOOK_ROW] = nil
+	db[ns.MOUSE_LOOK_TAB_KEY] = nil
+	db.cameraModes, db.shoulderCam = true, true
+	if ns.BumpSettings then ns.BumpSettings() end
+end
+
+-- A fresh install: nothing on, nothing running, the key unbound.
+Check("defaults: Always, Come back and Let go on", ns.DEFAULTS.mouseLookAlways and ns.DEFAULTS.mouseLookComeBack
+	and ns.DEFAULTS.mouseLookLetGo)
+Check("off: nothing runs and nothing's turning", tick == nil and not looking and not ns.MouseLookOn())
+Check("the key's binding is in Bindings.xml and named", io.open("Bindings.xml"):read("*a"):find(
+	'name="CINEMATIC_MOUSELOOK"', 1, true) ~= nil and BINDING_NAME_CINEMATIC_MOUSELOOK ~= nil, BINDING_NAME_CINEMATIC_MOUSELOOK)
+
+-- The key on and off.
+local gen = ns.factsGen
+Key()
+Check("key: turning, Mouse Look on", looking and ns.MouseLookOn() and starts == 1, ("looking %s, starts %d"):format(
+	tostring(looking), starts))
+Check("key: the rows' facts moved", ns.factsGen ~= gen, ns.factsGen)
+local facts = ns.RuleFacts(false, false)
+Check("cam_mouselook true while on", facts.cam_mouselook == true)
+Check("the rule word is a word, named in the Camera picker", ns.RULE_WORDS.cam_mouselook ~= nil)
+local named
+for _, cam in ipairs(ns.RuleCameraList()) do if cam[1] == "cam_mouselook" then named = cam[2] end end
+Check("its name in the picker: Mouse Look", named == "Mouse Look", named)
+padOn = true
+Run(1.1) -- (Camera.lua reads GamePadEnable once a second)
+Check("GamePadEnable on: our cameras take it as you on the camera", ns.IsMouseOnCamera() == true)
+Check("...so a camera of ours waits (the AFK camera's holder: you)", ns.CameraHolder("idle") == "you",
+	ns.CameraHolder("idle"))
+Key()
+Check("key again: not turning, off, nothing runs", not looking and not ns.MouseLookOn() and tick == nil)
+Check("off: our cameras' holder no longer you", ns.IsMouseOnCamera() == false)
+facts = ns.RuleFacts(false, false)
+Check("cam_mouselook false while off", facts.cam_mouselook == false)
+padOn = false
+
+-- A right click.
+Reset()
+Key()
+starts = 0
+Right()
+Check("right click: turning again after it (Come back on)", looking and ns.MouseLookOn() and starts == 1, starts)
+db.mouseLookComeBack = false
+Right()
+Check("Come back off: a right click ends Mouse Look", not looking and not ns.MouseLookWanted() and tick == nil)
+Reset()
+Key()
+down.LeftButton = true
+Run(0.2)
+down.LeftButton = false
+Run(0.2)
+Check("a left click: still on", looking and ns.MouseLookOn())
+
+-- Letting go.
+for _, case in ipairs({ { "a popup", function(v) popup = v end }, { "typing", function(v) typing = v end },
+	{ "a ground spell", function(v) targeting = v end }, { "something on the cursor", function(v) holding = v and "item" or nil end },
+	{ "a flight path", function(v) taxi = v end } }) do
+	Reset()
+	Key()
+	case[2](true)
+	Run(0.2)
+	local off = not looking and not ns.MouseLookOn() and ns.MouseLookWanted()
+	case[2](false)
+	Run(0.2)
+	Check(case[1] .. ": lets go, back after", off and looking and ns.MouseLookOn(), ns.MouseLookWhy())
+end
+Reset()
+db.mouseLookLetGo = false
+Key()
+popup = true
+Run(0.2)
+Check("Let go off: a popup doesn't stop it", looking and ns.MouseLookOn())
+
+-- What turns it off or holds it.
+Reset()
+Key()
+db.shoulderCam = false
+Run(0.2)
+Check("the Shoulder Cam off: Mouse Look off", not looking and not ns.MouseLookWanted() and tick == nil)
+Reset()
+Key()
+db[ns.MOUSE_LOOK_TAB_KEY] = false
+Run(0.2)
+Check("its tab off: Mouse Look off", not looking and not ns.MouseLookWanted())
+Reset()
+db.mouseLookAlways = false
+db.frameRules[ns.MOUSE_LOOK_ROW] = "never"
+ns.BumpSettings()
+local said = #printed
+Key()
+Check("its row off here: the key does nothing and says why", not looking and not ns.MouseLookWanted()
+	and #printed == said + 1, printed[#printed])
+-- (A row's answer is kept up to 0.5 s, Frames.lua's SHOWN_KEEP: each change waited out.)
+db.frameRules[ns.MOUSE_LOOK_ROW] = nil
+db.mouseLookAlways = true
+ns.BumpSettings()
+Run(0.6)
+Key()
+db.mouseLookAlways = false
+db.frameRules[ns.MOUSE_LOOK_ROW] = "never"
+ns.BumpSettings()
+Run(0.8)
+local held = not looking and ns.MouseLookWanted()
+db.frameRules[ns.MOUSE_LOOK_ROW] = nil
+db.mouseLookAlways = true
+ns.BumpSettings()
+Run(0.8)
+Check("the row going off while on: waits, back as it's on", held and looking and ns.MouseLookOn(),
+	("held %s, looking %s, why %s"):format(tostring(held), tostring(looking), tostring(ns.MouseLookWhy())))
+Reset()
+
+Check("the buttons' jobs never touched (blocked in fights)", overrides == 0, overrides)
+Check("nothing runs at the end", tick == nil and not looking)
+print(fails == 0 and "ALL PASS" or fails .. " FAILED")
+os.exit(fails == 0 and 0 or 1)
+-- luacheck: pop

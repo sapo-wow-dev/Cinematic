@@ -156,6 +156,7 @@ Camera\ZoomGuard.lua
 Camera\QuestCam.lua
 Camera\ShoulderCam.lua
 Camera\ShoulderCalibrate.lua
+Camera\MouseLook.lua
 Camera\MultiQuestFix.lua
 Camera\SkyrideCam.lua
 Camera\CameraRows.lua

@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-16", page = "Shoulder Cam", title = "Mouse Look",
+		text = "A key on the Shoulder Cam's Mouse Look tab hides the cursor and turns the camera with the mouse, " ..
+			"no button held. Press it again for the cursor back." },
 	{ date = "2026-12-16", page = "Addon Support", client = "forever", title = "EnhanceQoL chat window",
 		text = "Its chat window, tabs and detached tab windows now fade with the Chat window row " ..
 			"and come up for new messages and typing." },
