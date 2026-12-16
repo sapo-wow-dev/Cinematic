@@ -24,6 +24,9 @@
 --              says the right thing and the bar stays (skipped without one);
 --              in the fight the held back plates are read for clicks, and
 --              whether this client lets plate settings change there is logged;
+--              the enemy Names rows emptied in that fight: your target keeps
+--              its name, no other plate shows one; ticked again, a shot of
+--              the others' (2026-12-16);
 --              CineMode off, your own as the keys left them; shots
 --   7 truth    read only (Tools/follow-game-logic-plan.md, "Probes first"):
 --              a mob targeted, your own enemy plates and NPC names each on or
@@ -492,6 +495,28 @@ ns.TestKit.Define({
 				if OutOfSight() then r:Skip("the mob out of sight: its name hides there")
 				else r:Verdict(s.name ~= nil and s.name > 0.8, "in the fight: its name shows, as the game writes it") end
 				r:Shot("following, in the fight: the name alone")
+				-- (2026-12-16, the user: a kind's name alone in a fight only where its Names row keeps names up. Its rows emptied
+				-- here: your target keeps its name, no other plate shows one; the Hostile NPCs row ticked again, the others'
+				-- name comes back. Offline: Tools/offline/namesemptyrows.lua, followgametruth.)
+				for _, key in ipairs({ "nameCombatHostileNPCs", "nameCombatNeutralNPCs", "nameCombatEnemies" }) do r:Set(key, false) end
+				ns.BumpSettings()
+				r:Sleep(1.5)
+				local empty = Read(r, "in the fight, every enemy Names row empty")
+				if not (InCombatLockdown() and Mob()) then
+					r:Skip("the mob died first: the empty rows not read")
+				elseif empty.others == 0 then
+					r:Skip("no other plate in view: the empty rows not read")
+				else
+					r:Verdict(empty.otherName < 0.05, ("in the fight, the rows empty: no other plate shows a name (most %s)"):format(Text(empty.otherName)))
+					if not OutOfSight() then r:Verdict(empty.name ~= nil and empty.name > 0.8, "in the fight, the rows empty: your target keeps its name") end
+					r:Shot("in the fight, the rows empty: only your target's name")
+					for _, key in ipairs({ "nameCombatHostileNPCs", "nameCombatNeutralNPCs" }) do r:Set(key, true) end
+					ns.BumpSettings()
+					r:Sleep(1.5)
+					local ticked = Read(r, "in the fight, Hostile and Neutral NPCs ticked")
+					r:Log(("  other plates' names with the rows ticked: most %s (a mob out of sight or not hostile shows none)"):format(Text(ticked.otherName)))
+					r:Shot("in the fight, the rows ticked")
+				end
 				r:Prompt("Hands off, stay in the fight: the test presses the nameplate keys", nil, nil, nil, true)
 				local stops = ns.CVarFightStops(ENEMIES) or ns.CVarFightStops(FRIENDS)
 				r:Log(("  plate settings in a fight on this client: %s (enemies %s, friendly players %s)"):format(
