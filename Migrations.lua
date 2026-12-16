@@ -8414,6 +8414,38 @@ STEPS[#STEPS + 1] = function()
 	ns.db.textLooksInProfilesV1 = true
 end
 
+-- The Ticker, Danger and Triumph card types and a battleground's Victory or Defeat card
+-- no longer bring in a letterbox bar of their own with none up: they fall to the lower
+-- third (2026-12-16, Cards.lua, CardMoments.lua). A player already here keeps the bar they
+-- had: the type's No letterbox goes to "bar" where it still followed the shipped look
+-- (nil or "default"; a pick of theirs stays), in the saved settings, saved profiles and
+-- reset points, and the result card's own-bar flag (cardResultOwnBar, read by
+-- CardMoments.lua) goes on. A new install gets none. Once.
+-- Cost: once ever, a few keys in each copy.
+-- (Card Tools/audits/2026-12-16-card-own-bar-default.md; Tools/offline/cardsondefault.lua.)
+STEPS[#STEPS + 1] = function()
+	if ns.db.cardOwnBarKeptV1 then return end
+	if not ns.newInstall then
+		local function Keep(t)
+			if type(t) ~= "table" then return end
+			for _, style in ipairs({ "ticker", "danger", "triumph" }) do
+				local key = "cardLookBarFallback_" .. style
+				if t[key] == nil or t[key] == "default" then t[key] = "bar" end
+			end
+		end
+		Keep(ns.db)
+		for _, saved in pairs(ns.db.profiles or {}) do
+			if type(saved) == "table" then
+				Keep(saved)
+				Keep(saved.settings)
+			end
+		end
+		for _, point in pairs(ns.db.profileResetPoints or {}) do Keep(point) end
+		ns.db.cardResultOwnBar = true
+	end
+	ns.db.cardOwnBarKeptV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

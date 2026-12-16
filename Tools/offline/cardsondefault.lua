@@ -124,5 +124,23 @@ for _, id in ipairs({ "levelUp", "rested", "streak", "death", "duel", "combatIn"
 	Check(id .. " card on with Card Vision on", ns.CardOn(id) == true, tostring(ns.CardOn(id)))
 end
 
+-- 7: no letterbox up, no card draws bars of its own on the shipped look: a top bar
+-- falls to the lower third (Ticker, Danger, Triumph, a battleground's result;
+-- 2026-12-16), and Entering/Leaving combat and Error messages show nothing.
+-- (This save is a player from before: the update kept their bar, so the shipped look is
+-- read with its pins taken off. cardownbarupdate.lua checks the pins.)
+for _, style in ipairs({ "ticker", "danger", "triumph" }) do db["cardLookBarFallback_" .. style] = nil end
+for _, id in ipairs({ "attack", "reputation", "collect", "explore", "almost", "step", "profession", "rested",
+	"sleepBag", "questProgress", "streak", "bossDown" }) do
+	local value = ns.CardValue(id, "BarFallback")
+	print(("CELL cardsondefault | shipped look event=%s: %s"):format(id, tostring(value)))
+	Check(id .. ": no bar of its own with no letterbox", value == "third", tostring(value))
+end
+for _, id in ipairs({ "combatIn", "combatOut", "error" }) do
+	local value = ns.CardValue(id, "BarFallback")
+	print(("CELL cardsondefault | shipped look event=%s: %s"):format(id, tostring(value)))
+	Check(id .. ": not shown with no letterbox", value == "none", tostring(value))
+end
+
 print(fails == 0 and "ALL PASS" or (fails .. " FAIL"))
 os.exit(fails == 0 and 0 or 1)

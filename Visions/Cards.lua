@@ -272,10 +272,10 @@ local STYLES = {
 	-- (Its words drawn at the chapter line's 65%: 52 for them to read.)
 	{ id = "place", name = "Place", look = { Size = 52, Outline = 1, SmallSize = 1.3, R = 0.95, G = 0.88, B = 0.65,
 		PulseR = 0.95, PulseG = 0.88, PulseB = 0.65 } },
-	{ id = "ticker", name = "Ticker", look = { Place = "top", Align = "left", BarScale = 0.55, BarFallback = "bar",
+	{ id = "ticker", name = "Ticker", look = { Place = "top", Align = "left", BarScale = 0.55, BarFallback = "third",
 		Style = "title", Anim = "fade", Outline = 1, Hold = 2.5, SmallColor = "custom", SmallR = 1, SmallG = 0.82,
 		SmallB = 0.35, R = 0.95, G = 0.88, B = 0.65 } },
-	{ id = "danger", name = "Danger", look = { Place = "top", BarScale = 0.62, BarFallback = "bar", Style = "title",
+	{ id = "danger", name = "Danger", look = { Place = "top", BarScale = 0.62, BarFallback = "third", Style = "title",
 		Anim = "fade", Size = 34, Outline = 1, R = 0.89, G = 0.13, B = 0.22, Hold = 1.5, Pulse = 0.03 } },
 	{ id = "third", name = "Lower third", look = { Outline = 0 } },
 	{ id = "combat", name = "Combat", look = { Place = "top", BarScale = 0.62, BarFallback = "bar", Style = "title",
@@ -298,7 +298,7 @@ local STYLES = {
 		R = 0.93, G = 0.76, B = 0.3 } },
 	-- (Victory's small one, for a win on the way to the big one: a boss down
 	-- mid-dungeon, in the top bar's middle, out of the way.)
-	{ id = "triumph", name = "Triumph", look = { Place = "top", BarScale = 0.62, BarFallback = "bar", Style = "title",
+	{ id = "triumph", name = "Triumph", look = { Place = "top", BarScale = 0.62, BarFallback = "third", Style = "title",
 		Anim = "fade", Size = 34, Outline = 1, Hold = 2.5, R = 0.93, G = 0.76, B = 0.3, PulseR = 0.93, PulseG = 0.76,
 		PulseB = 0.3 } },
 	{ id = "film", name = "Film", look = { Place = "screen", Style = "title", Anim = "fade", Font = "morpheus",

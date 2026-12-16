@@ -1676,11 +1676,14 @@ samples.revived = function() return ReviveCard() end
 local match = { started = false, ended = false }
 -- (The result in the top bar's middle: the game's scoreboard takes the
 -- middle of the screen as a match ends.)
-local RESULT_LOOK = { Place = "top", Align = "center", BarScale = 0.62, BarFallback = "bar" }
+-- (With no letterbox up: the lower third; a player from before 2026-12-16 keeps the bar of
+-- its own, ns.db.cardResultOwnBar, Migrations.lua's cardOwnBarKeptV1.)
+local RESULT_LOOK = { Place = "top", Align = "center", BarScale = 0.62, BarFallback = "third" }
+local RESULT_LOOK_BAR = { Place = "top", Align = "center", BarScale = 0.62, BarFallback = "bar" }
 local function BattleCard(moment, name)
 	if moment == "start" then return { meta = L["Battleground"], name = name, sub = L["The battle begins"] } end
 	local card = { meta = name, name = moment == "won" and L["Victory"] or L["Defeat"], sub = name,
-		look = ns.CardLookWith("battleground", RESULT_LOOK) }
+		look = ns.CardLookWith("battleground", ns.db and ns.db.cardResultOwnBar and RESULT_LOOK_BAR or RESULT_LOOK) }
 	if moment == "won" then return ns.SoulsCard("battleground", card, "VICTORY ACHIEVED") end
 	return ns.SoulsCard("battleground", card, "DEFEATED", true)
 end
