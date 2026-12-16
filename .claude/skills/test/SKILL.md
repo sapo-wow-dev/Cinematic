@@ -182,6 +182,7 @@ Inside a step (each `run = function(r)`, in a coroutine):
 | `r:Overlaps(control, page, { its label })` | what a placed control covers on its page: every visible button, tab, box, slider and line of text it overlaps (empty: clear). **Every control you place or move on a settings page gets it**, in game (offline stand-ins have no layout) |
 | `r:Proven(what)` | true (logged "proven, not checked again") unless the run is `full`: `if not r:Proven("seen in run 3") then <check or question> end` |
 | `r:Log(text)` | anything else worth having |
+| `Steps.Cine(r, on)`, `Steps.Need(r, "crowd" \| "outOfFight" \| "fight" \| "enemyTarget", opts)`, `Steps.WatchParts(...)`, `Steps.FriendRows(r, plate, name)` | **the library, `ns.TestSteps` (Dev/TestSteps.lua): take these, never write your own `Cine`, `Crowd` or "Leave the fight" wait.** A Need shows what it sees under the box once a second, logs it every 10 s, and has "Can't do it" at once (returns false: skip the step). A world wait on something the world must do (a player with a target) uses `Steps.Need`, found by the part shown, and a plate's unit is `Steps.UnitOf(plate)` (`namePlateUnitToken` is nil on Forever's plates). New piece: add it to the library with a check in `Tools/offline/teststeps.lua` and a step in `/cine debug kitparts`. `python -I Tools/offline/stepslint.py` fails a test that makes its own copy (the old ones are in its baseline and only go down) |
 
 Never call `Sleep` / `Shot` / `WaitFor` inside a pcall (Lua 5.1 can't yield
 across it).

@@ -183,18 +183,7 @@ local function NameText(plate)
 end
 
 -- CineMode on or off, settled; false (and a FAIL) if it never gets there.
-local function Cine(r, want)
-	if (ns.IsCineModeOn() and true or false) ~= want then _G.Cinematic_ToggleCineMode() end
-	for _ = 1, 16 do
-		if (ns.lastCinematic and true or false) == want then
-			r:Sleep(2.5) -- (the fade, and the plates coming in)
-			return true
-		end
-		r:Sleep(0.5)
-	end
-	r:Fail(("CineMode never came %s (%s)"):format(want and "on" or "off", tostring(ns.cineOffWhy)))
-	return false
-end
+local Cine = ns.TestSteps.Cine -- (the library's: Dev/TestSteps.lua)
 -- Your own plate settings, changed with CineMode off, as a player would.
 local function OwnPlates(r, value)
 	if InCombatLockdown() then

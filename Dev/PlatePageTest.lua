@@ -244,17 +244,9 @@ local function Plates()
 		n.npcBars)
 end
 
-local function Cine(r, on)
-	if CineOn() ~= on then _G.Cinematic_ToggleCineMode() end
-	local till = GetTime() + 12
-	while (ns.lastCinematic and true or false) ~= on and GetTime() < till do r:Sleep(0.2) end
-	r:Sleep(on and 3 or 2.5) -- (the sets go on and off with the tick after it)
-	if (ns.lastCinematic and true or false) ~= on then
-		r:Fail(("the setup: CineMode not %s (%s)"):format(on and "on" or "off", tostring(ns.cineOffWhy)))
-		return false
-	end
-	return true
-end
+local PAGE_CINE = { timeout = 12 }
+local function CineStep(r, on) return ns.TestSteps.Cine(r, on, PAGE_CINE) end -- (the library's: Dev/TestSteps.lua)
+local Cine = CineStep
 
 -- What isn't as the player last set it, why, and who wrote it. known: the
 -- reasons that aren't a surprise here ("held", "no click"); nil: none is.

@@ -1357,11 +1357,22 @@ function Run:Prompt(text, sub, seconds, buttons, handsOff)
 		default = ("Your turn: click %s below."):format(#big == 1 and big[1]
 			or (table.concat(big, ", ", 1, #big - 1) .. " or " .. big[#big]))
 	end
-	Box(self, ("%s, step %d/%d: %s"):format(self.def.title, n, #self.def.steps, text), sub or default,
-		mode == "you" and 1 or 0.6, mode == "you" and 0.82 or 0.9, mode == "you" and 0 or 1, mode)
+	local boxText = ("%s, step %d/%d: %s"):format(self.def.title, n, #self.def.steps, text)
+	local br, bg, bb = mode == "you" and 1 or 0.6, mode == "you" and 0.82 or 0.9, mode == "you" and 0 or 1
+	-- (Kept so Run:Sub can change the small line under it as a wait goes on.)
+	self.boxText, self.boxDefault, self.boxR, self.boxG, self.boxB, self.boxMode = boxText, sub or default, br, bg, bb, mode
+	Box(self, boxText, sub or default, br, bg, bb, mode)
 	Say(self, ("  %s: %s%s"):format(mode == "you" and "asked" or "hands off", text,
 		buttons and (" [buttons: " .. table.concat(labels, ", ") .. "]") or ""))
 	self.asked = text -- (the report box shows it)
+end
+
+-- The small line under the box's words, changed while a wait goes on (what the
+-- test sees now: "12 plates, 3 players, 0 with a target name"). nil: the
+-- line the box opened with. Only the box's text is drawn again.
+function Run:Sub(line)
+	if not self.boxText or self.stopped then return end
+	Box(self, self.boxText, line or self.boxDefault, self.boxR, self.boxG, self.boxB, self.boxMode)
 end
 
 -- A call the game only takes from your click (a hardware event):

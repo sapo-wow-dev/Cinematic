@@ -14,6 +14,7 @@ Dev\ErrorWindow.lua
 Dev\Uncovered.lua
 Dev\TestKit.lua
 Dev\TestKitWrap.lua
+Dev\TestSteps.lua
 Dev\CVarTraceTest.lua
 Modules.lua
 Checks.lua
@@ -460,6 +461,8 @@ Dev\EllesmereUISupportTest.lua
 Dev\ElvUISupportTest.lua
 Dev\MikScrollingBattleText_ForeverSupportTest.lua
 Dev\PlatynatorSupportTest.lua
+Dev\StepsCheckTest.lua
+Dev\PlateCascadeTest.lua
 Dev\RXPGuidesSupportTest.lua
 Dev\GamepadXIVSupportTest.lua
 Dev\SpellActivationOverlaySupportTest.lua

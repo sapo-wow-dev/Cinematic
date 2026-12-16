@@ -1,0 +1,235 @@
+-- The test steps library (dev copy only): the pieces tests kept making again,
+-- made once, proven once (Tools/offline/teststeps.lua offline, /cine debug
+-- kitparts in game), and used by name. A test file says what is its own (how
+-- to find its addon's parts on a plate) and takes the rest from here:
+--   local Steps = ns.TestSteps
+--   Steps.Cine(r, true)                       CineMode on or off, confirmed, settled
+--   Steps.Need(r, "crowd", { part = fn })     a place or a state in the world (below)
+--   Steps.WatchParts(r, spec, label, secs, want, need, players, only)
+--                                             every part on every plate at its bar's strength
+--   Steps.FriendRows(r, plate, name)          friendly players: plate and name, name only, or neither
+--
+-- A Need is a wait on the world that always tells what it sees: it names the
+-- requirement in the box, shows the live numbers under the words once a
+-- second, writes them to the log every 10 s, and has "Can't do it" at once
+-- (the step is then skipped, never stuck). Need() returns true when it holds,
+-- false when you said you can't. Add one with Steps.DefineNeed(name, {
+--   ask = "words in the box", handsOff = false,
+--   read = function(opts, info) ... return yes end,  -- fills `info` in place (no garbage per read)
+--   line = function(info) return "what it sees now" end }).
+-- (The user, 2026-12-16: "half the time a simple thing just does not work":
+-- the crowd wait read a target out of the world and sat for ever, twice.)
+local _, ns = ...
+local Kit = ns.TestKit
+
+local Steps = {}
+ns.TestSteps = Steps
+Kit.Steps = Steps
+
+local function Plain(value)
+	return type(value) == "number" and not (issecretvalue and issecretvalue(value)) and value or nil
+end
+
+-- CineMode on or off by the switch (ns.IsCineModeOn), then waits till the
+-- game's own state (ns.lastCinematic) follows and the fade is over. Fails
+-- the step's run with why it didn't. opts: keep = a Keep key for what it was,
+-- timeout (8 s), settle (3 s on, 2.5 s off: the fade, and the plates coming in).
+function Steps.Cine(r, want, opts)
+	opts = opts or {}
+	want = want and true or false
+	local toggle = rawget(_G, "Cinematic_ToggleCineMode")
+	if not (ns.IsCineModeOn and toggle) then
+		r:Fail("CineMode can't be switched here (no ns.IsCineModeOn or Cinematic_ToggleCineMode)")
+		return false
+	end
+	r.cineAllowed = want or nil
+	if opts.keep then r:Keep(opts.keep, ns.IsCineModeOn() and true or false) end
+	if (ns.IsCineModeOn() and true or false) ~= want then toggle() end
+	local till = GetTime() + (opts.timeout or 8)
+	while (ns.lastCinematic and true or false) ~= want do
+		if GetTime() >= till then
+			r:Fail(("CineMode never came %s (%s)"):format(want and "on" or "off", tostring(ns.cineOffWhy)))
+			return false
+		end
+		r:Sleep(0.25)
+	end
+	r:Sleep(opts.settle or (want and 3 or 2.5))
+	return true
+end
+
+-- The unit a plate shows: plate.namePlateUnitToken is nil on Forever's own
+-- plates (the offline stand-in, Tools/offline/blizzthreatplateskit.lua, says
+-- so from q0863), the unit frame's .unit is there.
+function Steps.UnitOf(plate)
+	return plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+end
+
+-- Needs ------------------------------------------------------------------------
+local needs = {}
+function Steps.DefineNeed(name, def)
+	assert(type(name) == "string" and type(def) == "table" and def.read and def.line and def.ask, "DefineNeed: name, ask, read, line")
+	needs[name] = def
+end
+function Steps.HasNeed(name) return needs[name] ~= nil end
+
+-- What a need sees now, without waiting: yes, its line, its info table.
+function Steps.Read(name, opts)
+	local def = needs[name]
+	assert(def, "no need called " .. tostring(name))
+	local info = {}
+	local ok, yes = pcall(def.read, opts or {}, info)
+	if not ok then return false, "read error: " .. tostring(yes), info end
+	return yes and true or false, def.line(info), info
+end
+
+local GIVE_UP = "Can't do it"
+function Steps.Need(r, name, opts)
+	local def = needs[name]
+	assert(def, "no need called " .. tostring(name))
+	opts = opts or {}
+	local info = {}
+	local function Read()
+		local ok, yes = pcall(def.read, opts, info)
+		return ok and yes and true or false
+	end
+	local function Line()
+		local ok, text = pcall(def.line, info)
+		return ok and text or ("(line error: " .. tostring(text) .. ")")
+	end
+	if Read() then
+		r:Log(("need %s: already (%s)"):format(name, Line()))
+		return true
+	end
+	r:Log(("need %s: not yet (%s)"):format(name, Line()))
+	local handsOff = opts.handsOff
+	if handsOff == nil then handsOff = def.handsOff end
+	local began, logged = GetTime(), GetTime()
+	local ticker
+	ticker = C_Timer.NewTicker(1, function()
+		if Kit.Running() ~= r or r.stopped then ticker:Cancel() return end
+		local line = Line()
+		r:Sub(handsOff and line or (line .. ". Your turn. No time limit."))
+		if GetTime() - logged >= 10 then
+			logged = GetTime()
+			r:Log(("need %s: still waiting after %d s (%s)"):format(name, math.floor(GetTime() - began), line))
+		end
+	end)
+	local _, answer = r:WaitFor(opts.ask or def.ask, { check = Read, buttons = { GIVE_UP }, handsOff = handsOff })
+	ticker:Cancel()
+	if answer == GIVE_UP then
+		r:Log(("need %s: you couldn't (%s)"):format(name, Line()))
+		return false
+	end
+	r:Log(("need %s: met after %d s (%s)"):format(name, math.floor(GetTime() - began), Line()))
+	return true
+end
+
+-- crowd: a friendly or hostile player's plate with opts.part(plate) up (the
+-- part the test is about: its addon's target name, say). Counted by the part
+-- being shown, not by UnitExists(unit .. "target") (that read no on a plate's
+-- unit with 1450 target names up: q0b35, Stormwind, 2026-12-16); that count
+-- stays in the line, for the log to compare.
+Steps.DefineNeed("crowd", {
+	ask = "Stand among players who have someone targeted (a bank or an auction house). It goes on by itself.",
+	read = function(opts, info)
+		info.plates, info.reach, info.players, info.parts, info.exists = 0, 0, 0, 0, 0
+		info.partName = opts.partName or "part"
+		for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+			info.plates = info.plates + 1
+			local unit = Steps.UnitOf(plate)
+			if unit and ns.Reachable(plate) then
+				info.reach = info.reach + 1
+				local player = ns.Flag(UnitIsPlayer(unit))
+				local up = opts.part and opts.part(plate) and true or false
+				if player then info.players = info.players + 1 end
+				if up then info.parts = info.parts + 1 end
+				if ns.Flag(UnitExists(unit .. "target")) then info.exists = info.exists + 1 end
+				if player and up then return true end
+			end
+		end
+		return false
+	end,
+	line = function(info)
+		return ("%d plates, %d reachable, %d players, %d with %s up, %d with a target by UnitExists; need a player with %s up"):format(
+			info.plates or 0, info.reach or 0, info.players or 0, info.parts or 0, info.partName or "a part",
+			info.exists or 0, info.partName or "a part")
+	end,
+})
+Steps.DefineNeed("outOfFight", {
+	ask = "Leave the fight first.",
+	read = function(_, info) info.fight = InCombatLockdown() and true or false return not info.fight end,
+	line = function(info) return info.fight and "in a fight" or "out of a fight" end,
+})
+Steps.DefineNeed("fight", {
+	ask = "Hit any mob once, then keep fighting about 10 s",
+	read = function(_, info) info.fight = InCombatLockdown() and true or false return info.fight end,
+	line = function(info) return info.fight and "in a fight" or "not in a fight" end,
+})
+Steps.DefineNeed("enemyTarget", {
+	ask = "Target any enemy (any distance).",
+	read = function(_, info)
+		info.has = ns.Flag(UnitExists("target")) and true or false
+		info.enemy = info.has and ns.Flag(UnitCanAttack("player", "target")) and true or false
+		return info.enemy
+	end,
+	line = function(info) return info.enemy and "an enemy targeted" or (info.has and "a target that isn't an enemy" or "no target") end,
+})
+
+-- Plate parts -------------------------------------------------------------------
+-- Watches every plate for some seconds. spec: parts = function(plate, fn(kind,
+-- part)) (the test's own: how it finds its addon's parts), share = function(plate)
+-- (how far the plate's bar shows: 1 full, 0 gone; nil skips it). want: "hidden"
+-- or "shown": only plates whose bar is that count; nil: all. need: a kind that
+-- must be seen at least once, else nothing was proven. players: players only.
+-- only: function(plate) -> bool. Each part must sit at its plate's share times
+-- its own alpha (part.cinematicOwnAlpha) at every look.
+function Steps.WatchParts(r, spec, label, seconds, want, need, players, only)
+	local seen, off, worst, example, plates = {}, 0, 0, nil, 0
+	for _ = 1, seconds * 10 do
+		for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+			local unit = Steps.UnitOf(plate)
+			local share = ns.Reachable(plate) and unit and (not players or ns.Flag(UnitIsPlayer(unit)))
+				and (not only or only(plate)) and spec.share(plate)
+			if share and (not want or (want == "hidden" and share == 0) or (want == "shown" and share == 1)) then
+				plates = plates + 1
+				spec.parts(plate, function(kind, part)
+					local alpha = Plain(part:GetAlpha())
+					if not (ns.Flag(part:IsShown()) and alpha) then return end
+					seen[kind] = (seen[kind] or 0) + 1
+					local wrong = math.abs(alpha - share * (Plain(part.cinematicOwnAlpha) or 1))
+					if wrong > 0.02 then
+						off = off + 1
+						if wrong > worst then
+							worst, example = wrong, ("%s at %.2f, its bar at %.2f"):format(kind, alpha, share)
+						end
+					end
+				end)
+			end
+		end
+		r:Sleep(0.1)
+	end
+	local kinds = {}
+	for kind, n in pairs(seen) do kinds[#kinds + 1] = kind .. " " .. n end
+	table.sort(kinds)
+	local said = ("%s: %d looks at %s plates; parts %s"):format(label, plates, want or "all",
+		#kinds > 0 and table.concat(kinds, ", ") or "none")
+	if need and not seen[need] then
+		r:Fail(said .. "; no " .. need .. " seen on one: nothing proven")
+		return false
+	end
+	return r:Verdict(off == 0, said .. (off > 0 and ("; %d wrong, worst %s"):format(off, example) or "; all with their bar"))
+end
+
+-- Friendly players in CineMode: plate and name, or only the name, or neither
+-- (the player's own rows set through r:Set, so they're put back).
+local FRIEND_ROWS = { "plateAlwaysFriends", "plateKeepFriends", "plateInCitiesFriends", "plateGroupFriends", "nameAlwaysFriends",
+	"nameKeepFriends", "nameInCitiesFriends", "nameGroupFriends", "nameAlwaysAllNames" }
+Steps.FRIEND_ROWS = FRIEND_ROWS
+function Steps.FriendRows(r, plate, name)
+	for _, key in ipairs(FRIEND_ROWS) do
+		if ns.db[key] ~= nil and ns.db[key] ~= false then r:Set(key, false) end
+	end
+	if plate then r:Set("plateAlwaysFriends", true) end
+	if name then r:Set("nameAlwaysFriends", true) end
+	r:Sleep(2.5)
+end
