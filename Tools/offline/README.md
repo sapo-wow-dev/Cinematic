@@ -78,6 +78,11 @@ looks for `lua5.1`. (Don't put a `lua5.1` stand-in on PATH: Windows asks what to
 - `testkit.lua`: the test kit (Dev/TestKit.lua) through `/cine debug kitcheck` with pretend time, both clients: every
   step passes, context and probe lines (mana secret on Forever), the undo put back at the end, on a stop and at the
   next login after a cut-off run, CineMode kept off and back after. Copy it for a kit test's own offline run.
+- `uncovered.lua`: the dev copy's uncovered-frames finder (Dev/Uncovered.lua, `/cine debug uncovered`) on a copy
+  of Forever's LB prompt hung on the raid-style party box: listed by its global path as the game's; a faded member,
+  its plain parts, windows, tooltips, empty boxes and our own frames not; a part ignoring its frame's fade listed;
+  who made a frame read off the call stack; the kept list once per frame across looks; list, clear and the slash
+  command a slice at a time. Both clients. Its game-code half is `Tools/uncovered.py` (`--selftest`, `--update`).
 - `simprobe.lua`: the simulation recorder's probe (Dev/SimProbeTest.lua, `/cine debug simprobe`, ledger
   Tools/tests/sim-probe.md) on a small pretend world: game settings that hold their values, plates sent while plates
   are on, soft target events while soft targeting is on, city chat, fights with secret reads and the combat log.

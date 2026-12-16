@@ -1,0 +1,2 @@
+# Game frames Tools/uncovered.py leaves out on purpose: one per line, the frame's name (or a prompt's
+# label), then why we leave it alone. Hand kept. The rest of its list: Tools/uncovered-<client>.txt.

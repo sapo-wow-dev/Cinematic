@@ -11,6 +11,7 @@
 # ## X-Cinematic-Locale: esES
 
 Dev\ErrorWindow.lua
+Dev\Uncovered.lua
 Dev\TestKit.lua
 Dev\TestKitWrap.lua
 Dev\CVarTraceTest.lua
@@ -539,3 +540,4 @@ Dev\TestQueue.lua
 Dev\WorldViewTest.lua
 Dev\LazyPageFailTest.lua
 Dev\SearchSpeedTest.lua
+Dev\UncoveredTest.lua

@@ -271,6 +271,7 @@ OFFLINE_TESTS = [
     ("Questie's 40 quest item buttons fade with the Quest tracker row", "Tools/offline/questieitembuttons.lua"),
     ("addon test: steps that showed nothing skipped, frames never made can't pass", "Tools/offline/addontestsmarts.lua"),
     ("test kit (/cine debug kitcheck): steps, undo, stop, login put back", "Tools/offline/testkit.lua"),
+    ("uncovered frames finder (/cine debug uncovered): the LB prompt on the party box listed, ours not", "Tools/offline/uncovered.lua"),
     ("Dot names: Name it / Reveal ticks, gather-only, unknown dots, learned names", "Tools/offline/dotnames.lua"),
     ("Nearby Dots: a quest of yours on the minimap isn't a node (no ore ping)", "Tools/offline/dotquest.lua"),
     ("old tests on the kit's logs (Dev/TestKitWrap.lua): context, run before kept, totals", "Tools/offline/testkitwrap.lua"),
@@ -926,6 +927,10 @@ def main():
         jobs.append(Job("player impact scan (labels, pages, commands, keys, CVars, hooks, load)",
                         [PY, "-I", "Tools/release-audit.py", "impact"], judge_impact))
         jobs.append(Job("other addons vs our support", [PY, "-I", "Tools/addon-check.py"], judge_addons))
+        jobs.append(Job("the game's on-screen frames no row names vs Tools/uncovered-<client>.txt (Tools/uncovered.py)",
+                        [PY, "-I", "Tools/uncovered.py"], lambda ok, out: (ok, last_line(out))))
+        jobs.append(Job("uncovered frames check's own checks (Tools/uncovered.py --selftest)",
+                        [PY, "-I", "Tools/uncovered.py", "--selftest"], judge_test))
         jobs.append(Job("addon kit: game frames we touch vs Tools/addon-kit/touchpoints.txt",
                         [PY, "-I", "Tools/addon-kit/touchpoints.py"], lambda ok, out: (ok, last_line(out)), cores=4))
         jobs.append(Job("addon kit: past addon misses replayed (Tools/addon-kit/misses)",

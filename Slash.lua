@@ -116,6 +116,9 @@ local function PrintDebugHelp()
 	print("  /cine debug peeks log - the same, quietly into the log only (plus your casts in fights), kept over /reload")
 	print("  /cine debug cast - print each cast at an enemy that fades in the In combat rows, and how long it takes (again to stop)")
 	print("  /cine debug frames - log the shown frames that aren't faded, and gamepad frames")
+	if ns.ReportUncovered then
+		print("  /cine debug uncovered [list | clear] - log what draws on screen with nothing fading it, at any depth (kept across runs)")
+	end
 	print("  /cine debug guess - log other addons' shown frames that nothing fades, whose each is, and the row it might follow")
 	print("  /cine debug guess <frame> - why the frame guesser lists that frame or passes it by")
 	print("  /cine debug alpha -print frames setting their own alpha (again to stop)")
@@ -723,6 +726,10 @@ local function HandleSlash(msg)
 		ns.Print(("print gamepad presses: %s (until you /reload). button event: %s, button reading: %s, " ..
 			"gamepad mode: %s"):format(OnOff(ns.padDebug), tostring(ns.padEventOK), tostring(hasState),
 			tostring(ns.IsGamePadOn())))
+	elseif cmd == "debug" and (arg == "uncovered" or arg == "uncovered list" or arg == "uncovered clear")
+		and ns.ReportUncovered then
+		-- (Dev copy: Dev/Uncovered.lua.)
+		ns.ReportUncovered(arg)
 	elseif cmd == "debug" and arg == "frames" then
 		ns.ReportUnfadedFrames()
 	elseif cmd == "debug" and arg == "guess" then

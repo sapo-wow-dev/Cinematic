@@ -87,6 +87,20 @@ local function Plain(value)
 	return type(value) == "number" and not (issecretvalue and issecretvalue(value))
 end
 
+local NamedOwner, UnnamedOwner -- (below)
+
+-- Whose a frame is and how that's known (the dev copy's /cine debug
+-- uncovered, Dev/Uncovered.lua): "game", an addon's folder ("Cinematic" for
+-- ours), or nil when nothing tells.
+function ns.FrameOwner(frame)
+	local name = frame:GetName()
+	if name then
+		return NamedOwner(frame, name)
+	end
+	return UnnamedOwner(frame)
+end
+ns.FRAME_OWNER_GAME = GAME
+
 -- Whether the game made the global, and if not, the addon that did.
 local function GlobalSource(name)
 	if type(issecurevariable) ~= "function" then
@@ -136,7 +150,7 @@ end
 -- else who wrote its global. GAME for the game's; nil if none tells. (Made
 -- by the game only counts if its global says so too: a long file path can
 -- be cut short on the call stack, leaving no addon to read there.)
-local function NamedOwner(frame, name)
+function NamedOwner(frame, name)
 	local maker = madeBy[frame]
 	if maker and maker ~= GAME then
 		return maker, "made by it"
@@ -261,7 +275,7 @@ end
 -- taint them; ours on others' frames, cinematic..., are left out). nil if
 -- neither tells.
 local MAX_FIELDS = 60
-local function UnnamedOwner(frame)
+function UnnamedOwner(frame)
 	local maker = madeBy[frame]
 	if maker then
 		return maker, "made by it"
