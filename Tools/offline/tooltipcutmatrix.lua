@@ -199,7 +199,10 @@ Matrix.Run({
 		{ "shape=mobquest out=Quest", "3,4" },
 		{ "shape=mobquest out=Rep", "5" },
 		{ "shape=guildplayer out=Guild", "2" },
-		{ "shape=guildplayer out=Level", "3" },
+		{ "shape=guildplayer out=LevelPlayer", "3" }, -- (a friendly player's level: LevelPlayer's, not Level's)
+		{ "shape=guildplayer out=Level", "-" }, -- (Level is friendly NPCs')
+		{ "shape=npctitle out=Level", "3" }, -- (a friendly NPC's level: Level's)
+		{ "shape=npctitle out=LevelPlayer", "-" },
 		{ "shape=guildplayer out=Faction", "4,5" },
 		{ "shape=hordeplayer out=LevelEnemy", "2" },
 		{ "shape=hordeplayer out=FactionEnemy", "3,4" },

@@ -54,6 +54,8 @@ rawset(tip, "SetAlpha", function(_, a) alpha = a end)
 rawset(tip, "GetAlpha", function() return alpha end)
 UnitExists = function(unit) return unit == "mouseover" end
 UnitCanAttack = function() return false end
+UnitIsPlayer = function() return false end
+UnitGUID = function() return "Creature-0-1-2-3-4-555" end -- (a friendly NPC: its level is Level's)
 ns.IsQuestMob = function() return quest end
 db.enabled, db.handleTooltips, db.tooltipNoWaitQuest, db.tooltipFullAfter = true, true, true, 2
 db.mouseover = true

@@ -846,13 +846,14 @@ ns.EFFECT_GRID = { "letterbox", "tint", "vignette", "weather" }
 -- The Tooltips page's parts grid (TooltipParts.lua): each part shows on
 -- first hover (tooltipShow<part>First) and after tooltipFullAfter seconds
 -- (...Later). To start with, just the border at first and all after.
--- (Level: units you can't attack; LevelEnemy: ones you can. Hint: the
+-- (Level: NPCs you can't attack; LevelPlayer: players you can't; LevelEnemy:
+-- ones you can. Hint: the
 -- "<Right click for Frame Settings>" line on unit frames' tooltips, and
 -- items' green "<Right Click to Read>"-style lines. Location: the zone line
 -- under a party member's class on their short tooltip. Faction: the
 -- Horde/Alliance and PvP lines of your faction's units and neutral ones;
 -- FactionEnemy: the other faction's.)
-ns.TOOLTIP_PARTS = { "Border", "Health", "Guild", "Level", "LevelEnemy", "Spec", "Location", "Type", "Corpse", "Faction",
+ns.TOOLTIP_PARTS = { "Border", "Health", "Guild", "LevelPlayer", "Level", "LevelEnemy", "Spec", "Location", "Type", "Corpse", "Faction",
 	"FactionEnemy", "Rep", "Threat", "Quest", "ObjQuest", "Hint" }
 for _, part in ipairs(ns.TOOLTIP_PARTS) do
 	DEFAULTS["tooltipShow" .. part .. "First"] = part == "Border"

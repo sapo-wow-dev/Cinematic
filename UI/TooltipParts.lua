@@ -422,7 +422,7 @@ local function LinePart(text, i)
 	elseif facts.guildName and text:find(facts.guildName, 1, true) then
 		return "Guild" -- (a player's guild with no brackets, as on retail: "Top Opp")
 	elseif text:find(facts.level, 1, true) then
-		return facts.enemy and "LevelEnemy" or "Level"
+		return facts.enemy and "LevelEnemy" or facts.isPlayer and "LevelPlayer" or "Level"
 	elseif facts.className and facts.isPlayer and text:find(facts.className, 1, true) then
 		return "Spec" -- (a player's "Fury Warrior")
 	elseif unit and IsClassName(text) then
@@ -721,7 +721,7 @@ function LinesToCutOld(tooltip, count, unit, object)
 			elseif guildName and text:find(guildName, 1, true) then
 				return "Guild" -- (a player's guild with no brackets, as on retail: "Top Opp")
 			elseif text:find(level, 1, true) then
-				return enemy and "LevelEnemy" or "Level"
+				return enemy and "LevelEnemy" or isPlayer and "LevelPlayer" or "Level"
 			elseif className and isPlayer and text:find(className, 1, true) then
 				return "Spec" -- (a player's "Fury Warrior")
 			elseif unit and IsClassName(text) then
@@ -1076,7 +1076,7 @@ local function CutWhenShown(tooltip, kind)
 	C_Timer.After(0, function() RunPendingCut(tooltip) end)
 end
 
-local LINE_PARTS = { "Guild", "Level", "LevelEnemy", "Spec", "Location", "Type", "Corpse", "Faction", "FactionEnemy", "Rep",
+local LINE_PARTS = { "Guild", "Level", "LevelPlayer", "LevelEnemy", "Spec", "Location", "Type", "Corpse", "Faction", "FactionEnemy", "Rep",
 	"Threat", "Quest", "Hint" }
 local function AnyLineCut()
 	for _, part in ipairs(LINE_PARTS) do

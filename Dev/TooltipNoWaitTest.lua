@@ -527,7 +527,8 @@ ns.TestKit.Define({
 	about = "the lines the Tooltips page takes out: their garbage, and the game's line labels",
 	needs = "Out of a fight, a mob you need for a quest nearby",
 	settings = { "handleTooltips", "tooltipFullAfter", "tooltipShowLevelFirst", "tooltipShowLevelEnemyFirst",
-		"tooltipShowQuestFirst", "tooltipShowLevelLater", "tooltipShowLevelEnemyLater", "tooltipShowQuestLater" },
+		"tooltipShowLevelPlayerFirst", "tooltipShowQuestFirst", "tooltipShowLevelLater", "tooltipShowLevelEnemyLater",
+		"tooltipShowLevelPlayerLater", "tooltipShowQuestLater" },
 	cineMode = false, -- (CineMode hides a tooltip when the mouse rests: it would cut the refills short)
 	gamepad = false, -- (every step hovers with the mouse)
 	putBack = function()
@@ -649,6 +650,55 @@ ns.TestKit.Define({
 			-- was noise, the KB counter's own step.)
 			r:Verdict(new.cutKB >= 0 and new.cutKB <= old.cutKB + 0.05,
 				("the cut alone no more garbage (0.05 KB leeway): %.2f -> %.2f KB a call"):format(old.cutKB, new.cutKB))
+		end },
+		{ key = "levelsplit", title = "a friendly player's level and a friendly NPC's: each row on its own",
+			run = function(r)
+			-- (Level (friendly players) and Level (friendly NPCs), 2026-12-16;
+			-- offline: Tools/offline/tooltipcutmatrix.lua, tooltiplevelplayer.lua.
+			-- Yourself is the friendly player, set on the tooltip with no hover; the
+			-- NPC is the one hover.)
+			r:Set("handleTooltips", true)
+			r:Set("tooltipFullAfter", 30) -- (the First column all through)
+			local word = LEVEL or "Level"
+			local function LevelShown(rows)
+				for _, row in ipairs(rows) do
+					if row.shown and type(row.text) == "string" and row.text:find(word, 1, true) then
+						return row.text
+					end
+				end
+				return nil
+			end
+			local function Rows(setter)
+				r:Set("tooltipShowLevelPlayerFirst", setter.player)
+				r:Set("tooltipShowLevelFirst", setter.npc)
+				setter.show()
+				r:Sleep(0.4)
+				return TipRows(GameTooltip)
+			end
+			local function Self()
+				GameTooltip:SetOwner(UIParent, "ANCHOR_CURSOR")
+				GameTooltip:SetUnit("player")
+			end
+			local on = LevelShown(Rows({ player = true, npc = false, show = Self }))
+			r:Verdict(on ~= nil, "yourself: Level (friendly players) on, Level (friendly NPCs) off: your level shows (" .. tostring(on) .. ")")
+			local off = LevelShown(Rows({ player = false, npc = true, show = Self }))
+			r:Verdict(off == nil, "yourself: Level (friendly players) off, Level (friendly NPCs) on: your level is gone (" .. tostring(off) .. ")")
+			r:Shot("yourself, the players' Level row off", { behind = GameTooltip })
+			local name = r:WaitFor("Put your mouse on a friendly NPC (a vendor, a trainer, a guard), out of a fight, "
+				.. "and KEEP it there till this box moves on", { check = function()
+					local hovered = HoveredName()
+					if not hovered or not UnitExists("mouseover") then return nil end
+					local okA, attack = pcall(UnitCanAttack, "player", "mouseover")
+					local okP, player = pcall(UnitIsPlayer, "mouseover")
+					if okA and okP and attack == false and player == false then return hovered end
+				end })
+			r:Log("hovered " .. tostring(name))
+			local function Refresh() pcall(GameTooltip.RefreshData, GameTooltip) end
+			local npcOn = LevelShown(Rows({ player = false, npc = true, show = Refresh }))
+			r:Verdict(npcOn ~= nil, "the NPC: Level (friendly NPCs) on, players' off: its level shows (" .. tostring(npcOn) .. ")")
+			local npcOff = LevelShown(Rows({ player = true, npc = false, show = Refresh }))
+			r:Verdict(npcOff == nil, "the NPC: Level (friendly NPCs) off, players' on: its level is gone (" .. tostring(npcOff) .. ")")
+			r:Shot("the NPC, its Level row off", { behind = GameTooltip })
 		end },
 		{ key = "labels", title = "the game's line labels, and quest lines skipped before they're added",
 			proven = "q8826: 4 quest lines skipped on Defias Trapper, each gone, no blank row, all back after; "

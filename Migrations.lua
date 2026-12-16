@@ -1908,6 +1908,25 @@ STEPS[#STEPS + 1] = function()
 		end
 		ns.db.tooltipLevelEnemyV1 = true
 	end
+	-- The friends' Level row split in two, players and NPCs: the players' row
+	-- starts as the Level row was set, here and in saved profiles. Once.
+	if not ns.db.tooltipLevelPlayerV1 then
+		local function Copy(t)
+			for _, column in ipairs({ "First", "Later" }) do
+				if t["tooltipShowLevel" .. column] ~= nil then
+					t["tooltipShowLevelPlayer" .. column] = t["tooltipShowLevel" .. column]
+				end
+			end
+		end
+		Copy(ns.db)
+		for _, saved in pairs(ns.db.profiles or {}) do
+			if type(saved) == "table" then
+				Copy(saved)
+				if type(saved.settings) == "table" then Copy(saved.settings) end
+			end
+		end
+		ns.db.tooltipLevelPlayerV1 = true
+	end
 	-- The dev copy starts with it on, now its tick shows there too. Once: untick
 	-- it and it stays.
 	if ns.isDev and not ns.db.chatCopyDevOnV1 then
