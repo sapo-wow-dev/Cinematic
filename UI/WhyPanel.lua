@@ -1384,12 +1384,28 @@ local function MakeWindow()
 	if ns.SkinWindow then ns.SkinWindow(window) end
 	tinsert(UISpecialFrames, "CinematicWhyWindow") -- Escape closes it
 
-	local title = window:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-	title:SetPoint("TOPLEFT", 16, -14)
-	title:SetText(L["Why Is It Showing/Hiding?"])
-	local close = CreateFrame("Button", nil, window, "UIPanelCloseButton")
-	if ns.SkinClose then ns.SkinClose(close) end
-	close:SetPoint("TOPRIGHT", -2, -2)
+	-- (The header as the Conflicts window's: "Cinematic" in gold, the title white under it.)
+	local F = ns.FlatStyle
+	local title, close
+	if F then
+		local brand = F.Text(window, "GameFontNormalHuge", "Cinematic", F.GOLD)
+		brand:SetPoint("TOPLEFT", 16, -14)
+		local font, size, flags = brand:GetFont()
+		if font and size then brand:SetFont(font, math.floor(size * 1.4 + 0.5), flags) end
+		title = F.Text(window, "GameFontNormalHuge", L["Why Is It Showing/Hiding?"], F.WHITE)
+		title:SetPoint("TOPLEFT", brand, "BOTTOMLEFT", 0, -4)
+		close = F.Button(window, "x", nil, function() window:Hide() end)
+		close.text:SetFontObject("GameFontHighlightLarge")
+		close:SetSize(28, 28)
+		close:SetPoint("TOPRIGHT", -6, -6)
+	else
+		title = window:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+		title:SetPoint("TOPLEFT", 16, -14)
+		title:SetText(L["Why Is It Showing/Hiding?"])
+		close = CreateFrame("Button", nil, window, "UIPanelCloseButton")
+		if ns.SkinClose then ns.SkinClose(close) end
+		close:SetPoint("TOPRIGHT", -2, -2)
+	end
 	-- (The log panel stays up where it was with the window shut, docked again with it.)
 	window:SetScript("OnHide", function()
 		window:StopMovingOrSizing()
