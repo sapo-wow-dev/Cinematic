@@ -56,7 +56,10 @@ local function Watch(r, name)
 	r:Verdict(true, ("%s watched: %d error(s)"):format(name, total))
 end
 
+-- (The kit's Reload button is a secure one: it can't be made in a fight, run qcf91 showed a box with no
+-- Reload button because the run began mid-fight. So out of a fight first.)
 local function Reload(r, text)
+	if not ns.TestSteps.Need(r, "outOfFight") then return r:Abort("still in a fight: no Reload button can be made") end
 	r:WaitFor(text, { check = function() return false end, buttons = { { kind = "reload" } } })
 end
 

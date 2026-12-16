@@ -21,6 +21,12 @@ local now = 100
 local timers = {}
 GetTime = function() return now end
 C_Timer.After = function(delay, fn) timers[#timers + 1] = { at = now + delay, fn = fn } end
+local tickers = {}
+C_Timer.NewTicker = function(every, fn)
+	local t = { every = every, next = now + every, fn = fn, Cancel = function(self) self.cancelled = true end }
+	tickers[#tickers + 1] = t
+	return t
+end
 local function Advance(seconds)
 	local stop = now + seconds
 	while now < stop do
@@ -30,6 +36,12 @@ local function Advance(seconds)
 			if timers[i].at <= now then due[#due + 1] = table.remove(timers, i) end
 		end
 		for i = #due, 1, -1 do due[i].fn() end
+		for _, t in ipairs(tickers) do
+			if not t.cancelled and t.next <= now then
+				t.next = now + t.every
+				t.fn(t)
+			end
+		end
 	end
 end
 Screenshot = function() end
@@ -48,6 +60,22 @@ Err(408, 3)
 entries[#entries + 1] = { kind = "error", count = 5, message = "Interface/AddOns/Other/Other.lua:1: not ours" }
 
 Check("0: the test is listed", ns.TestKit.Has("privateauras") ~= nil)
+
+-- Run qcf91: begun in a fight, the box had no Reload button (a secure button can't be made in a fight) and
+-- the user's typed /reload cut the run off. A Reload step now waits for the fight to end, then asks.
+local fight = true
+InCombatLockdown = function() return fight end
+ns.HandleSlash("debug privateauras 1")
+Advance(5)
+local log0 = CinematicDB.privateAurasTestLog
+Check("in a fight: it asks to leave the fight, and has not asked to click Reload", Has(log0, "need outOfFight: not yet") ~= nil
+	and Has(log0, "asked: Click Reload") == nil, Has(log0, "need outOfFight"))
+fight = false
+Advance(5)
+log0 = CinematicDB.privateAurasTestLog
+Check("out of the fight: it asks to click Reload", Has(log0, "asked: Click Reload") ~= nil, Has(log0, "asked"))
+ns.TestKit.Finish(ns.TestKit.Running(), false)
+Advance(2)
 ns.HandleSlash("debug privateauras 2")
 Advance(40)
 local log = CinematicDB.privateAurasTestLog
