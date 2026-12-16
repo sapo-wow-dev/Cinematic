@@ -120,6 +120,13 @@ Check("marks: ours is no other addon", ns.ChangeMarks()[key] == 1)
 
 -- 3. The panel: opened, the refused calls on it already.
 Check("opened", ns.ShowChanges(item, true) == true)
+do -- Escape (CloseSpecialWindows) closes the log, as it does the Why window
+	local listed = false
+	for _, name in ipairs(UISpecialFrames or {}) do
+		if name == "CinematicWhyChanges" then listed = true end
+	end
+	Check("Escape: the log is in UISpecialFrames", listed)
+end
 local line = Find("BadBars", "move", true)
 Check("refused: the bar's placing, x3", line and line.count == 3 and line.text:find("placing it refused", 1, true), Text())
 line = Find("BadBars", "show", true)

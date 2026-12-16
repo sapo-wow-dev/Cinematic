@@ -623,6 +623,7 @@ local function MakePanel()
 	panel:SetPoint("CENTER")
 	panel:SetFrameStrata("HIGH")
 	panel:EnableMouse(true)
+	tinsert(UISpecialFrames, "CinematicWhyChanges") -- Escape closes it, as it does the Why window
 	panel:SetMovable(true)
 	panel:RegisterForDrag("LeftButton")
 	-- (Docked, dragging it drags the two.)
