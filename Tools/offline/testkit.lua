@@ -710,6 +710,108 @@ local function RunClient(client)
 	Advance(1)
 	Check("needs: on again, the step goes on", steps.two == true and Has(nlog, "needs Shoulder Cam: on now") ~= nil)
 	Check("needs: no FAIL for a pause", not Has(nlog, "verdict FAIL"))
+	-- addons = { ... } (2026-12-16, q2776 minimapareas): one installed but not
+	-- loaded is enabled by the kit (no character argument, saved), the run
+	-- saved and a Reload asked for; after it the step runs and the addon is
+	-- turned off again at the end. Not installed, still not loaded after the
+	-- reload, or addonsEnable = false = ONE line "setup not met: X not loaded",
+	-- no step run, nothing enabled.
+	local addonUpWas = ns.AddonUp
+	local loaded = { Here = true }
+	local installed = { Here = true, GoneA = true, GoneB = true }
+	local enabledCalls, disabledCalls, savedCalls = {}, {}, 0
+	local aWas = {}
+	for _, k in ipairs({ "GetAddOnInfo", "EnableAddOn", "DisableAddOn", "SaveAddOns" }) do aWas[k] = rawget(C_AddOns, k) end
+	rawset(C_AddOns, "GetAddOnInfo", function(name) if installed[name] then return name, name, "", true, nil end end)
+	rawset(C_AddOns, "EnableAddOn", function(name, extra)
+		if extra ~= nil then error("EnableAddOn must have no character argument") end
+		enabledCalls[#enabledCalls + 1] = name
+	end)
+	rawset(C_AddOns, "DisableAddOn", function(name) disabledCalls[#disabledCalls + 1] = name end)
+	rawset(C_AddOns, "SaveAddOns", function() savedCalls = savedCalls + 1 end)
+	ns.AddonUp = function(name) return loaded[name] == true end
+	local ranStep = 0
+	local function Verdicts(log)
+		local n = 0
+		for _, line in ipairs(log or {}) do if line:find("verdict FAIL", 1, true) then n = n + 1 end end
+		return n
+	end
+	local function Reloaded()
+		ns.TestKit.Running().stopped = true -- (the reload)
+		ns.TestKit.ResetLogin()
+		wow.Fire("PLAYER_ENTERING_WORLD", false, true)
+		Advance(3)
+	end
+	ns.TestKit.Define({ name = "kitaddons", key = "kitAddonsTest", title = "Kit addons", addons = { "Here", "GoneA", "GoneB" },
+		steps = { { key = "one", run = function(r) ranStep = ranStep + 1 r:Pass("ran") end } } })
+	ns.HandleSlash("debug kitaddons")
+	Advance(3)
+	local alog = CinematicDB.kitAddonsTestLog
+	Check("addons: installed but not loaded: enabled with no character, saved, Reload asked, no step yet",
+		ranStep == 0 and table.concat(enabledCalls, ",") == "GoneA,GoneB" and savedCalls == 1
+			and Has(alog, "asked: GoneA, GoneB were not enabled for this character") ~= nil
+			and CinematicDB.kitAddonsTestResume ~= nil and #disabledCalls == 0, Has(alog, "asked:"))
+	loaded.GoneA, loaded.GoneB = true, true
+	Reloaded()
+	alog = CinematicDB.kitAddonsTestLog
+	Check("addons: after the reload the step runs, the addons are turned off again, one run's log",
+		ranStep == 1 and table.concat(disabledCalls, ",") == "GoneA,GoneB" and Verdicts(alog) == 0
+			and Has(alog, "addons turned off again: GoneA, GoneB") ~= nil, table.concat(disabledCalls, ","))
+	-- Still not loaded after the reload: stop, ONE FAIL, put back.
+	loaded.GoneA, loaded.GoneB = false, false
+	enabledCalls, disabledCalls, ranStep = {}, {}, 0
+	ns.HandleSlash("debug kitaddons")
+	Advance(3)
+	Reloaded()
+	alog = CinematicDB.kitAddonsTestLog
+	Check("addons: enabled but still not loaded after the reload: ONE FAIL, no step, put back, not enabled twice",
+		ranStep == 0 and Verdicts(alog) == 1 and #enabledCalls == 2
+			and Has(alog, "setup not met: GoneA, GoneB not loaded %(enabled and saved, still not loaded") ~= nil
+			and #disabledCalls == 2, Has(alog, "setup not met"))
+	-- Not installed: stop with one line, nothing enabled.
+	installed.GoneA, installed.GoneB = nil, nil
+	enabledCalls, disabledCalls, ranStep = {}, {}, 0
+	ns.HandleSlash("debug kitaddons")
+	Advance(3)
+	alog = CinematicDB.kitAddonsTestLog
+	Check("addons: not installed: ONE FAIL naming them, nothing enabled, no step",
+		ranStep == 0 and Verdicts(alog) == 1 and #enabledCalls == 0
+			and Has(alog, "setup not met: GoneA, GoneB not loaded %(not installed%)") ~= nil, Has(alog, "setup not met"))
+	-- addonsEnable = false: never turned on, just stops.
+	installed.GoneA = true
+	ns.TestKit.Define({ name = "kitaddonsoff", key = "kitAddonsOffTest", title = "Kit addons off", addons = { "GoneA" },
+		addonsEnable = false, steps = { { key = "one", run = function(r) ranStep = ranStep + 1 r:Pass("ran") end } } })
+	ns.HandleSlash("debug kitaddonsoff")
+	Advance(3)
+	alog = CinematicDB.kitAddonsOffTestLog
+	Check("addons: addonsEnable = false: stops with the tick-it line, nothing enabled",
+		ranStep == 0 and #enabledCalls == 0 and Verdicts(alog) == 1
+			and Has(alog, "setup not met: GoneA not loaded %(not enabled for this character: tick it") ~= nil, Has(alog, "setup not met"))
+	-- All loaded: just runs, nothing touched.
+	loaded.GoneA = true
+	ns.HandleSlash("debug kitaddonsoff")
+	Advance(3)
+	Check("addons: all loaded, the step runs, nothing enabled", ranStep == 1 and #enabledCalls == 0)
+	ns.AddonUp = addonUpWas
+	for k, v in pairs(aWas) do rawset(C_AddOns, k, v) end
+	local stableAt, stable, never, t0
+	local flap = 0
+	ns.TestKit.Define({ name = "kitstable", key = "kitStableTest", title = "Kit stable", steps = {
+		{ key = "stable", run = function(r)
+			t0 = GetTime()
+			-- (true at 0.5 s, false 1.0 to 1.5 s, true for good from 1.5 s)
+			stable = r:WaitStable(function()
+				local t = GetTime() - t0
+				return not (t < 0.5 or (t >= 1.0 and t < 1.5))
+			end, 2, 10)
+			stableAt = GetTime() - t0
+			never = r:WaitStable(function() flap = flap + 1 return flap % 2 == 0 end, 1, 4)
+		end } } })
+	ns.HandleSlash("debug kitstable")
+	Advance(20)
+	Check("waitstable: the flap resets the count: held 2 s only from 1.5 s on, so not before 3.5 s",
+		stable == true and stableAt >= 3.4 and stableAt < 4.5, stableAt)
+	Check("waitstable: a reading that never holds is false at the timeout", never == false)
 	-- The in-game overlay test (Dev/OverlayStackTest.lua) runs to its end here: its three
 	-- steps, no Lua error. (The stand-in has no geometry, so its verdicts are for the game.)
 	ns.HandleSlash("debug overlaystack")

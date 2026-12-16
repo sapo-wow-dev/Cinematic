@@ -114,6 +114,18 @@ or a line in the ledger saying why it doesn't apply):
   stepslint (rule `together-wait`). A pass that did not meet the user's
   condition is not a pass: check it before queueing, and say what the check
   would have accepted that the user's case would not.
+- **Declare the addons, never trust one reading** (q2776 minimapareas,
+  2026-12-16: its three addons were off in AddOns.txt, 3 FAILs and 4 steps that
+  could not answer; a "settled" wait took one reading, 0 then 0.39 a read
+  later). A test that needs addons says `addons = { "X" }` in Define: the kit
+  enables an installed-but-off X itself (no character argument, SaveAddOns,
+  Reload, off again at the end) and stops with ONE line, "setup not met: X not
+  loaded", when X is not installed or still not loaded after the reload
+  (`addonsEnable = false`: never turn on, just stop). `testqueue.py add`
+  refuses an X not installed (`--no-addons-check "why"` overrides). A test
+  with a solo step leaves `addons` out. A value that moves (a fade, a count) is waited with
+  `r:WaitStable(fn, holdSecs, timeoutSecs)`, never one read. Pinned by
+  Tools/offline/testkit.lua and `testqueue.py selftest`.
 - **Data before a cause**: when an offline probe cannot show the number the
   question is about (the harness' screen scale made every height tiny), do not
   change the code on a guess. Log the numbers in one in-game run first.

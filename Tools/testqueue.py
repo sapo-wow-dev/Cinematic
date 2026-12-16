@@ -347,6 +347,90 @@ def protected_problem(test, root=ROOT):
     return ""
 
 
+WOW = os.environ.get("CINE_WOW", r"C:\Program Files (x86)\World of Warcraft")
+CLIENT_DIR = {"forever": "_forever_", "retail": "_retail_", "classic_era": "_classic_era_"}
+
+
+def declared_addons(test, root=ROOT):
+    """The addons a kit test lists in its Define (addons = { "A", "B" } or addons = NAME with a local NAME = { ... }
+    above it), or []. Read from the test's file, no game needed."""
+    dev = os.path.join(root, "Dev")
+    if not os.path.isdir(dev):
+        return []
+    for fname in sorted(os.listdir(dev)):
+        if not fname.endswith("Test.lua"):
+            continue
+        text = open(os.path.join(dev, fname), encoding="utf-8", errors="ignore").read()
+        if not re.search(r'\bname\s*=\s*"%s"' % re.escape(test), text) or "TestKit.Define" not in text:
+            continue
+        at = re.search(r'\bname\s*=\s*"%s"' % re.escape(test), text).start()
+        begin = text.rfind("TestKit.Define", 0, at)
+        end = text.find("TestKit.Define", at)
+        block = text[begin:end if end > 0 else len(text)]
+        m = re.search(r"^\s*addons\s*=\s*(\{[^}]*\}|\w+)\s*,", block, re.M)
+        if not m:
+            return []
+        body = m.group(1)
+        if not body.startswith("{"):
+            d = re.search(r"\blocal\s+%s\s*=\s*(\{[^}]*\})" % re.escape(body), text)
+            body = d.group(1) if d else ""
+        return re.findall(r'"([^"]+)"', body)
+    return []
+
+
+def addons_enable_off(test, root=ROOT):
+    """True when the test's Define says addonsEnable = false (the kit then never turns its addons on)."""
+    dev = os.path.join(root, "Dev")
+    for fname in sorted(os.listdir(dev)) if os.path.isdir(dev) else []:
+        if not fname.endswith("Test.lua"):
+            continue
+        text = open(os.path.join(dev, fname), encoding="utf-8", errors="ignore").read()
+        m = re.search(r'\bname\s*=\s*"%s"' % re.escape(test), text)
+        if m and "TestKit.Define" in text:
+            end = text.find("TestKit.Define", m.start())
+            return re.search(r"\baddonsEnable\s*=\s*false\b", text[text.rfind("TestKit.Define", 0, m.start()):
+                                                                   end if end > 0 else len(text)]) is not None
+    return False
+
+
+def addons_problem(test, client, wow=None, root=ROOT):
+    """Why a run is refused for addons its test needs (Define's addons = { ... }) that the client can't have loaded,
+    or "". On disk: the addon's folder under Interface/AddOns; a not installed one is refused. One disabled in the
+    newest character's WTF/Account/*/*/*/AddOns.txt is the kit's to turn on (a Reload, off again at the end), so
+    it is refused only for a test that says addonsEnable = false. (2026-12-16, q2776 minimapareas: three addons off in that list, three FAILs and four
+    steps that could not answer.) Which character logs in isn't known here: the newest AddOns.txt is taken."""
+    need = declared_addons(test, root)
+    base = os.path.join(wow or WOW, CLIENT_DIR.get(client or "forever", "_forever_"))
+    if not need or not os.path.isdir(base):
+        return ""
+    bad = [n for n in need if not os.path.isdir(os.path.join(base, "Interface", "AddOns", n))]
+    lists = []
+    wtf = os.path.join(base, "WTF", "Account")
+    if os.path.isdir(wtf):
+        for acct in os.listdir(wtf):
+            for dirpath, _, files in os.walk(os.path.join(wtf, acct)):
+                if "AddOns.txt" in files and dirpath.count(os.sep) - wtf.count(os.sep) <= 4:
+                    lists.append(os.path.join(dirpath, "AddOns.txt"))
+    off, who = [], ""
+    if lists:
+        newest = max(lists, key=os.path.getmtime)
+        who = os.path.basename(os.path.dirname(newest))
+        text = open(newest, encoding="utf-8", errors="ignore").read()
+        if addons_enable_off(test, root):
+            off = [n for n in need if n not in bad and re.search(r"^%s:\s*disabled\s*$" % re.escape(n), text, re.M)]
+    if not bad and not off:
+        return ""
+    parts = []
+    if bad:
+        parts.append("not installed: " + ", ".join(bad))
+    if off:
+        parts.append("%s not enabled for %s" % (", ".join(off), who))
+    return ("the test needs addons (its Define's addons) the client doesn't have: %s. The player installs or enables them for "
+            "that character (AddOns button at the character screen, tick them), then /reload (this test never turns "
+            "them on itself); or say why not with --no-addons-check \"...\"."
+            % "; ".join(parts))
+
+
 def solo_problem(words, steps, no_solo="", test=None, ahead=0):
     """Why a run is refused for leaving out its test's solo step, or "" when fine. A test with a step keyed "solo"
     (its addon loaded alone with Cinematic, a Reload) run as picked steps without it starts in whatever addon list
@@ -1029,6 +1113,35 @@ def _selftest(fails, sweep):
               and runs_ahead(line, "forever", {"q4"}) == 2 and runs_ahead(line, "retail", set()) == 2
               and runs_ahead(line, "", set()) == 4 and runs_ahead([], "forever", set()) == 0,
               runs_ahead(line, "forever", {"q4"}))
+        with tempfile.TemporaryDirectory() as scratch:
+            # (2026-12-16, q2776 minimapareas: its addons off in AddOns.txt, three FAILs and four useless steps.)
+            os.makedirs(os.path.join(scratch, "Dev"))
+            with open(os.path.join(scratch, "Dev", "NeedyTest.lua"), "w", encoding="utf-8") as f:
+                f.write('local ADDONS = { "Aone", "Btwo" }\nns.TestKit.Define({\n\tname = "needy",\n\taddons = ADDONS,\n})\n'
+                        'ns.TestKit.Define({\n\tname = "literal",\n\taddons = { "Aone" },\n})\n'
+                        'ns.TestKit.Define({\n\tname = "strict",\n\taddons = ADDONS,\n\taddonsEnable = false,\n})\n'
+                        'ns.TestKit.Define({\n\tname = "plain",\n})\n')
+            wow = os.path.join(scratch, "wow")
+            for a in ("Aone", "Btwo"):
+                os.makedirs(os.path.join(wow, "_forever_", "Interface", "AddOns", a))
+            char = os.path.join(wow, "_forever_", "WTF", "Account", "ACCT", "91", "Me-Realm")
+            os.makedirs(char)
+            lst = os.path.join(char, "AddOns.txt")
+            with open(lst, "w") as f:
+                f.write("Aone: enabled\nBtwo: disabled\n")
+            off = addons_problem("strict", "forever", wow, scratch)
+            kit_on = addons_problem("needy", "forever", wow, scratch)
+            with open(lst, "w") as f:
+                f.write("Aone: enabled\nBtwo: enabled\n")
+            on = addons_problem("needy", "forever", wow, scratch)
+            os.rmdir(os.path.join(wow, "_forever_", "Interface", "AddOns", "Btwo"))
+            gone = addons_problem("needy", "forever", wow, scratch)
+            check("addons: a test's declared addons (list, local name, none) read from its file; one disabled or "
+                  "missing on disk is refused with the reason, all on is fine, an untouched test is not asked",
+                  declared_addons("needy", scratch) == ["Aone", "Btwo"] and declared_addons("literal", scratch) == ["Aone"]
+                  and declared_addons("plain", scratch) == [] and "Btwo not enabled for Me-Realm" in off and kit_on == "" and on == ""
+                  and "not installed: Btwo" in gone and addons_problem("plain", "forever", wow, scratch) == ""
+                  and addons_problem("needy", "retail", wow, scratch) == "", (off, on, gone))
         turn ="a busy spot with 20+ nameplates up (any city), out of a fight"
         check("pin: a zone or class the test's needs don't name is refused; named, or with a why, is fine",
               "--zone 'Stormwind City'" in pin_problem(turn, "Stormwind City", "")
@@ -1235,6 +1348,8 @@ def main():
     a.add_argument("--class", dest="cls", default="", help="the class it must be run on (mage, druid...)")
     a.add_argument("--pin-why", default="", help="why a --zone/--class the test's own needs don't name is needed")
     a.add_argument("--user-asked", default="", help="the user's own words asking for a blocked step (perf reststill)")
+    a.add_argument("--no-addons-check", default="",
+                   help="why the addons the test declares are queued although the AddOns list has them off")
     a.add_argument("--no-solo", default="", help="why an addon test's steps are queued without its solo step")
     a.add_argument("--why", default="", choices=[""] + list(testhistory.WHYS),
                    help="from run 2 on: why the last run couldn't settle it")

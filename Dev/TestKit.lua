@@ -52,6 +52,12 @@
 --     console = false,                           -- (only to leave out the live console: / cvar: lines)
 --     cineMode = true,                           -- (only to leave CineMode alone)
 --     needs = "be in a city",                    -- where to be / what to have: the test queue shows it
+--     addons = { "Leatrix_Plus" },               -- addons that must be loaded (ns.AddonUp) at the start: else the run
+--                                                -- stops with ONE line, "setup not met: X not loaded" (and
+--                                                -- testqueue.py refuses one that is not installed).
+--                                                -- Installed but not enabled: the kit enables it, saves, asks for
+--                                                -- a Reload and turns it off again at the end (addonsEnable = false
+--                                                -- stops instead). Leave it out on a test with a solo step.
 --     character = function() return ok, "a character with X" end, -- the queue holds it till ok (Q.Place)
 --     gamepad = false,                           -- the gamepad UI off (true: on) before step 1, asked for
 --                                                -- if not; set it on EVERY test whose result can differ
@@ -483,6 +489,13 @@ local function PutBack(def)
 	if def.putBack then
 		local ok, text = pcall(def.putBack, undo.extra or {})
 		said[#said + 1] = ok and tostring(text or "own state put back") or ("own put back failed: " .. tostring(text))
+	end
+	-- (Addons the kit's own addons gate turned on: off again, loaded till the next reload.)
+	local turnedOn = undo.extra and undo.extra.kitAddonsEnabled
+	if type(turnedOn) == "table" and C_AddOns and C_AddOns.DisableAddOn then
+		for _, name in ipairs(turnedOn) do pcall(C_AddOns.DisableAddOn, name) end
+		if C_AddOns.SaveAddOns then pcall(C_AddOns.SaveAddOns) end
+		said[#said + 1] = "addons turned off again: " .. table.concat(turnedOn, ", ")
 	end
 	-- (What an addon's ready recipe changed, whichever test made it ready.)
 	for key in pairs(undo.extra or {}) do
@@ -1455,6 +1468,81 @@ function Run:Sleep(seconds)
 	return coroutine.yield()
 end
 
+-- Waits until ok() has held for `hold` seconds in a row (a read that flaps,
+-- like a fade passing through 0, resets the count): true, or false once
+-- `timeout` seconds pass without. Never trust one reading of a value that is
+-- moving (minimapareas q2776: "seen < 0.02" taken once, 0.39 the next read).
+-- Polls every `every` seconds (default 0.25). Dev only: a read per poll.
+function Run:WaitStable(ok, hold, timeout, every)
+	every = every or 0.25
+	local start, since = GetTime(), nil
+	while GetTime() - start < timeout do
+		local good, value = pcall(ok)
+		if good and value then
+			since = since or GetTime()
+			if GetTime() - since >= hold then return true end
+		else
+			since = nil
+		end
+		self:Sleep(every)
+	end
+	return false
+end
+
+-- A test that lists addons = { ... } needs them loaded now. One that is
+-- installed but not enabled for this character is turned on by the kit
+-- (EnableAddOn with no character argument, then SaveAddOns: rule
+-- forever.addons.enable-no-character), the run saved and a Reload asked for,
+-- and the addon is turned off again when the test ends (PutBack, its undo).
+-- One not installed, or still not loaded after that reload, stops the run
+-- with ONE line, "setup not met: X not loaded", instead of a FAIL per addon
+-- and steps that go on (minimapareas q2776: three FAILs, then four steps that
+-- could not say anything). addonsEnable = false in Define: never turn any on,
+-- just stop. Not asked again after a step's own reload (midRun): the test's
+-- own solo steps change the list.
+local function AddonInstalled(name)
+	local A = C_AddOns
+	if not (A and A.GetAddOnInfo) then return false end
+	local ok, found, _, _, _, reason = pcall(A.GetAddOnInfo, name)
+	return ok and found ~= nil and reason ~= "MISSING"
+end
+function Kit.AddonsGate(run)
+	local list = run.def.addons
+	if type(list) ~= "table" or run.midRun then return end
+	local missing = {}
+	for _, name in ipairs(list) do
+		if not (ns.AddonUp and ns.AddonUp(name)) then missing[#missing + 1] = name end
+	end
+	Say(run, ("addons needed: %s; not loaded: %s"):format(table.concat(list, ", "),
+		#missing > 0 and table.concat(missing, ", ") or "none"))
+	if #missing == 0 then return end
+	local A = C_AddOns
+	local undo = CinematicDB[UndoKey(run.def)]
+	local tried = undo and undo.extra and undo.extra.kitAddonsEnabled
+	local can, absent, again = run.def.addonsEnable ~= false and A and A.EnableAddOn, {}, {}
+	for _, name in ipairs(missing) do
+		if not AddonInstalled(name) then absent[#absent + 1] = name end
+		for _, was in ipairs(type(tried) == "table" and tried or {}) do
+			if was == name then again[#again + 1] = name end
+		end
+	end
+	if not can or #absent > 0 or #again > 0 then
+		local why = #absent > 0 and "not installed"
+			or #again > 0 and "enabled and saved, still not loaded after the reload"
+			or "not enabled for this character: tick it in the AddOns list, then /reload"
+		run:Abort(("setup not met: %s not loaded (%s)"):format(table.concat(missing, ", "), why))
+		return
+	end
+	for _, name in ipairs(missing) do pcall(A.EnableAddOn, name) end
+	if A.SaveAddOns then pcall(A.SaveAddOns) end
+	run:Keep("kitAddonsEnabled", missing)
+	Say(run, ("enabled for this character (turned off again at the end): %s"):format(table.concat(missing, ", ")))
+	run:SaveResume()
+	run:WaitFor(("%s %s not enabled for this character: turned on for this test and off again when it ends. Click Reload."):format(
+		table.concat(missing, ", "), #missing > 1 and "were" or "was"),
+		{ check = function() return false end, buttons = { { kind = "reload" } } })
+end
+
 -- A plain solid panel behind the frames a shot is about, so they read
 -- clearly against the busy world (the user, 2026-11-21: "this helps a lot").
 -- Anchored to each frame (nothing read off it: works with secret places),
@@ -2056,6 +2144,7 @@ function Kit.Start(name, arg, resume)
 	run.co = coroutine.create(function()
 		Kit.LoadGate(run)
 		Kit.GamepadGate(run)
+		Kit.AddonsGate(run)
 		-- (CineMode just turned off hands your game settings back the next frame
 		-- and on, up to a second: a step that read them before that took
 		-- CineMode's for yours and "put back" its names off, saved at the reload,
