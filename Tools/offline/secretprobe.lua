@@ -81,7 +81,8 @@ UnitGUID = function() return "Creature-0-1" end
 UnitExists = function(unit) return unit == "mouseover" end
 UnitIsFriend = function() return true end
 UnitIsPlayer = function() return true end
-C_NamePlate.GetNamePlates = function() return { { namePlateUnitToken = "nameplate1" }, { namePlateUnitToken = "nameplate2" } } end
+C_NamePlate.GetNamePlates = function() return { { namePlateUnitToken = "nameplate1" }, { namePlateUnitToken = "nameplate2", UnitFrame = { unit = "nameplate2" } },
+	{ namePlateUnitToken = SECRET, UnitFrame = { unit = SECRET } } } end
 C_NamePlate.GetNamePlateForUnit = function(unit)
 	if rawequal(unit, SECRET) then Refuse() end
 	return nil
@@ -152,6 +153,9 @@ Fire("UNIT_HEALTH", "player")
 Fire("UNIT_HEALTH", "party1")
 Fire("UNIT_HEALTH", SECRET)
 Fire("UNIT_TARGET", SECRET)
+Fire("UNIT_DISPLAYPOWER", "player")
+Fire("CVAR_UPDATE", "nameplateShowAll", "1")
+Fire("CVAR_UPDATE", SECRET, "1")
 Fire("NAME_PLATE_UNIT_ADDED", "nameplate3")
 Fire("UNIT_SPELLCAST_SENT", "player", SECRET, "Cast-1", 123)
 Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-1", 123)
@@ -189,6 +193,14 @@ Check("Q5: loot names counted: secret ones and a table key that works (a plain t
 		d.loot.secret, d.loot.plain))
 Check("Q6: plate names: a secret enemy... friend/enemy split, the secret name counted",
 	d and d.nm.friend and d.nm.enemy and (d.nm.friend.nameSecret + d.nm.enemy.nameSecret) >= 1)
+Check("Q9: plate token fields counted: the frame field plain 2 / secret 1 samples each round, UnitFrame.unit plain 1, secret 1, nil 1",
+	d and d.tok.n >= 3 and d.tok.frameSecret >= 1 and d.tok.framePlain >= 2 and d.tok.ufSecret >= 1 and d.tok.ufPlain >= 1 and d.tok.ufNil >= 1,
+	d and ("n %d frame plain %d secret %d uf plain %d secret %d nil %d"):format(d.tok.n, d.tok.framePlain, d.tok.frameSecret, d.tok.ufPlain, d.tok.ufSecret, d.tok.ufNil))
+Check("Q10: UNIT_DISPLAYPOWER counted plain player; CVAR_UPDATE counted one plain name and one SECRET name",
+	d and d.ev.UNIT_DISPLAYPOWER and d.ev.UNIT_DISPLAYPOWER.player == 1 and d.ev.CVAR_UPDATE and d.ev.CVAR_UPDATE.secret == 1
+	and d.ev.CVAR_UPDATE.other >= 1,
+	d and (("dp %s cvar n %s secret %s other %s"):format(tostring(d.ev.UNIT_DISPLAYPOWER and d.ev.UNIT_DISPLAYPOWER.player), tostring(d.ev.CVAR_UPDATE and d.ev.CVAR_UPDATE.n), tostring(d.ev.CVAR_UPDATE and d.ev.CVAR_UPDATE.secret), tostring(d.ev.CVAR_UPDATE and d.ev.CVAR_UPDATE.other))))
+Check("Q11: the features-on line is logged", Has(log, "Q11 features on") ~= nil)
 Check("Q8: the hook saw a read-back that differs once, one that matches", d and d.cv.test_cameraTargetFocusEnemyEnable
 	and d.cv.test_cameraTargetFocusEnemyEnable.changed == 1 and d.cv.Sound_AmbienceVolume.changed == 0)
 Check("Q8: own-value write done out of a fight and in one, each CVar's own value", d and d.cvOut and d.cvFight

@@ -40,7 +40,9 @@ local function Secret(value) return issecretvalue and issecretvalue(value) and t
 -- Events with a unit argument, asked of every unit (what the guarded handlers listen to).
 local UNIT_EVENTS = { "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "FORBIDDEN_NAME_PLATE_UNIT_ADDED",
 	"FORBIDDEN_NAME_PLATE_UNIT_REMOVED", "UNIT_FACTION", "UNIT_THREAT_SITUATION_UPDATE", "UNIT_TARGET", "UNIT_HEALTH",
-	"UNIT_INVENTORY_CHANGED", "UNIT_PET", "UNIT_LEVEL", "UNIT_AURA" }
+	"UNIT_INVENTORY_CHANGED", "UNIT_PET", "UNIT_LEVEL", "UNIT_AURA", "UNIT_DISPLAYPOWER",
+	-- (CVAR_UPDATE: its first argument is the CVar NAME, not a unit; counted the same way: secret or plain. Run 4, 2026-12-16.)
+	"CVAR_UPDATE" }
 -- The player's casts, as Frames.lua's watcher registers them (RegisterUnitEvent "player").
 local CAST_EVENTS = { "UNIT_SPELLCAST_SENT", "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_DELAYED",
 	"UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_INTERRUPTED",
@@ -69,7 +71,9 @@ local function Data(p)
 			textSecret = 0, leftPlain = 0, leftSecret = 0, pointPlain = 0, pointSecret = 0, topPlainTextSecret = 0,
 			topPlainLeftSecret = 0, topPlainPointSecret = 0, topSecretTextPlain = 0 },
 			loot = { sweeps = 0, rolls = 0, plain = 0, secret = 0, nilName = 0, keyOk = 0, keyErr = 0, errs = 0 },
-			casts = 0, fightSeen = false, errs = 0 }
+			casts = 0, fightSeen = false, errs = 0,
+			-- (Run 4: the unit token READ OFF the plate (plate.namePlateUnitToken, plate.UnitFrame.unit): secret or plain)
+			tok = { n = 0, frameSecret = 0, framePlain = 0, frameNil = 0, ufSecret = 0, ufPlain = 0, ufNil = 0 } }
 		data[p] = d
 	end
 	return d
@@ -119,6 +123,8 @@ local function OnEvent(_, event, unit, a, b, c)
 			row.said = true
 			Log(("%s: a SECRET unit argument (%s)"):format(event, fight and "in a fight" or "out of a fight"))
 		end
+	elseif event == "CVAR_UPDATE" then
+		row.other = row.other + 1 -- (a CVar NAME, plain: not sorted as a unit token)
 	elseif type(unit) ~= "string" then
 		if unit == nil then row.nilUnit = row.nilUnit + 1 else row.nonString = row.nonString + 1 end
 	elseif unit == "player" then
@@ -295,6 +301,16 @@ local function SampleNames(d)
 	local fight = InCombatLockdown()
 	local plates = C_NamePlate.GetNamePlates() or {}
 	for i = 1, math.min(#plates, 8) do
+		local tok = d.tok
+		tok.n = tok.n + 1
+		local okf, frameUnit = pcall(function() return plates[i].namePlateUnitToken end)
+		if not okf or frameUnit == nil then tok.frameNil = tok.frameNil + 1
+		elseif Secret(frameUnit) then tok.frameSecret = tok.frameSecret + 1
+		else tok.framePlain = tok.framePlain + 1 end
+		local oku, ufUnit = pcall(function() return plates[i].UnitFrame and plates[i].UnitFrame.unit end)
+		if not oku or ufUnit == nil then tok.ufNil = tok.ufNil + 1
+		elseif Secret(ufUnit) then tok.ufSecret = tok.ufSecret + 1
+		else tok.ufPlain = tok.ufPlain + 1 end
 		local unit = Steps.UnitOf(plates[i])
 		if unit then
 			local attack = Flag(UnitCanAttack, "player", unit)
@@ -520,6 +536,17 @@ local function Report(r, p)
 	for _, event in ipairs(UNIT_EVENTS) do
 		if not d.ev[event] then r:Log(("Q1 unit arg %s: no event came in this place"):format(event)) end
 	end
+	-- Q9 the unit token read off the plates
+	local tk = d.tok
+	if tk.n == 0 then
+		r:Log("Q9 plate token fields: NOT ANSWERED, no plate was sampled in this place")
+	else
+		r:Log(("Q9 plate token fields over %d plate samples: plate.namePlateUnitToken plain %d / SECRET %d / nil %d; plate.UnitFrame.unit plain %d / SECRET %d / nil %d"):format(
+			tk.n, tk.framePlain, tk.frameSecret, tk.frameNil, tk.ufPlain, tk.ufSecret, tk.ufNil))
+	end
+	for _, event in ipairs({ "UNIT_DISPLAYPOWER", "UNIT_FACTION", "UNIT_PET", "CVAR_UPDATE" }) do
+		if not d.ev[event] then r:Log(("Q10 %s: NOT ANSWERED, none came in this place (shapeshift for DISPLAYPOWER, change the PvP flag for FACTION, summon or dismiss a pet for PET)"):format(event)) end
+	end
 	-- Q2 casts
 	local casts = 0
 	for _, event in ipairs(CAST_EVENTS) do
@@ -612,6 +639,17 @@ local function Watch(r, kind)
 		kind, tostring(select(2, IsInInstance())), tostring(ns.IsCineModeOn()), tostring(GetCVar("chatBubbles")),
 		tostring(GetCVar("nameplateShowEnemies")), tostring(GetCVar("nameplateShowFriends"))))
 	pcall(LootSweep, d, "start")
+	-- (Run 4: which features were ON, so a clean result says what it covered)
+	local function On(label, fn, ...)
+		local ok, value = pcall(fn, ...)
+		return ("%s %s"):format(label, ok and tostring(value) or "?")
+	end
+	r:Log("Q11 features on: " .. table.concat({
+		"fadeInOnHostileCast " .. tostring(ns.db.fadeInOnHostileCast),
+		ns.CardOn and On("rare card", ns.CardOn, "rare") or "rare card ?",
+		ns.PlateLooksOn and On("plate row looks", ns.PlateLooksOn) or "plate row looks ?",
+		ns.HealVisionPlatesOn and On("heal vision plates", ns.HealVisionPlatesOn) or "heal vision plates (no query)",
+	}, "; "))
 	local function Missing()
 		local list = {}
 		if not d.fightSeen then list[#list + 1] = "a fight" end
@@ -631,7 +669,7 @@ local function Watch(r, kind)
 		r:Sub(("%d s in. Still unseen: %s. Ends by itself after %d s once you fought and cast."):format(
 			math.floor(GetTime() - d.began), Missing(), MIN_SECONDS))
 	end)
-	r:WaitFor(("In this %s: fight, cast, move about, hold the mouse a few seconds on a friendly nameplate (the bar over a party member or NPC) and on a chat window tab, /say once (a talking NPC works too), roll on loot if any drops. The line under it lists what is still unseen. Nothing is changed."):format(
+	r:WaitFor(("In this %s: fight, cast, move about, hold the mouse a few seconds on a friendly nameplate (the bar over a party member or NPC) and on a chat window tab, /say once (a talking NPC works too), shapeshift once if you can (a druid), toggle your PvP flag once if you like, roll on loot if any drops. The line under it lists what is still unseen. Nothing is changed."):format(
 		kind == "dungeon" and "dungeon" or "battleground"), { check = Enough, buttons = { "Done here" } })
 	live:Cancel()
 	pcall(LootSweep, d, "end")
