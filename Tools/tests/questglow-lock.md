@@ -20,6 +20,7 @@ Code: Visions/QuestGlow.lua (LockedPlate, UnitOf, QuestReason, ns.QuestGlowLockP
 | qad88 | 2026-12-16 | softtargetkbm lock | Q3: none of our four checks sees the trap as a quest object | how to read what the game's tooltip says about an object (Q4) |
 | qcd40 | 2026-12-16 | softtargetkbm lock | Q4: only the shown game tooltip's lines carry the quest line | the fix itself (Q5) |
 | q1396 | 2026-12-16 | softtargetkbm lock | nothing: soft target none and 0 plates up for the whole 12 s, so the fix was not exercised | the 12 s clock ran from the prompt, not from a soft target (fixed: 12 s from the first pick, up to 45 s to get one) |
+| q8275 | 2026-12-16 | softtargetkbm lock | the Fishing Trap picked, cursor Interact (in range), the game's tooltip NOT shown this time (it was in qcd40), so no glow: QuestInGameTooltip needs the tooltip up, which is not always | the lock read was tied to the glow coming: split (run 8 reads the lock for any picked object with a plate; glow only logged) |
 
 ## Reevaluation before run 4
 - Broke: the plan assumed the lock step would see a glow come and then test the lock. The glow never came: the trap is not recognized as a quest object, a gap older than the plate-unit fix. And the facts dump came too late, after the soft target had gone.
@@ -30,3 +31,5 @@ Code: Visions/QuestGlow.lua (LockedPlate, UnitOf, QuestReason, ns.QuestGlowLockP
 - Broke: run 6 (q1396) tested the fix with no soft target at all: the 12 s clock started at the prompt, and nothing was picked in it (0 plates up). The fix itself was not exercised, so it is neither shown working nor failing in game. Offline it passes (questglowtooltip.lua).
 - Unknown: (1) whether the glow comes for the Fishing Trap with the game tooltip fix (Q5); (2) whether the lock then finds its plate by the frame's unit in game (Q1); (3) whether a different object's tooltip with the same objective line could match (not tested).
 - Covers: run 7's step waits up to 45 s for a pick and then 12 s of glow, so Q5 and Q1 are answered by one pass or by the facts of a fail; (3) is not covered: it needs a second object, not near.
+
+- Run 8 (2026-12-16): the lock read no longer needs the glow. The glow for the Fishing Trap is a separate open question (Q6): the game's tooltip was shown in qcd40 and not in q8275, same soft target; why is not known (a mouse over the object in qcd40 is a guess, not checked).

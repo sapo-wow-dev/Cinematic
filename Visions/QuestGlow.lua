@@ -486,8 +486,8 @@ local function UnitOf(plate)
 end
 
 -- The plate the locked object has now, and its unit, if any.
-local function LockedPlate(viaPlates)
-	local guid = lock.guid
+local function LockedPlate(viaPlates, guidAsked)
+	local guid = guidAsked or lock.guid
 	if not viaPlates and GUIDOf(SOFT) == guid then
 		return SoftPlate(), SOFT
 	end
@@ -503,10 +503,10 @@ end
 -- For /cine debug softtargetkbm's lock step (Dev/SoftTargetTest.lua): the locked object's guid and the unit
 -- its plate is found by in the plates' list alone (the way it is found once soft targeting has hopped on).
 -- Nothing runs unless asked.
-function ns.QuestGlowLockProbe()
-	if not lock then return nil end
-	local plate, unit = LockedPlate(true)
-	return lock.guid, plate and unit or nil
+function ns.QuestGlowLockProbe(guid)
+	if not (guid or lock) then return nil end
+	local plate, unit = LockedPlate(true, guid)
+	return guid or lock.guid, plate and unit or nil
 end
 
 -- Why the glow is or isn't on, as one line, for the same step's wait (asked only by it): the switch,

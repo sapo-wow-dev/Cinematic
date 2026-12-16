@@ -15,6 +15,7 @@ local ns, wow = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc", 
 	UnitGUID = function(unit)
 		if (unit == "softinteract" and not noSoft) or (unit == "nameplate1" and not noUnit) then return "GameObject-0-1-2-3-100-0" end
 	end
+	UnitName = function(unit) if unit == "softinteract" and not noSoft then return "Fishing Trap" end end
 	UnitExists = function() return false end -- (an object: not a creature)
 	UnitIsGameObject = function() return true end
 	InCombatLockdown = function() return false end
@@ -47,7 +48,7 @@ local function Go(name, wantFails)
 		if line:find("PASS") then pass = pass + 1 end
 		if line:find("FAIL") then fail = fail + 1 print("  | " .. line) end
 	end
-	local ok = pass >= 2 and (fail > 0) == wantFails
+	local ok = pass >= 1 and (fail > 0) == wantFails
 	if wantFails == "nothing" then ok = fail > 0 end
 	if not ok then failed = failed + 1 end
 	print(("%s %s: %d pass, %d fail (log lines %d)"):format(ok and "PASS" or "FAIL", name, pass, fail, #log))
@@ -56,19 +57,21 @@ Go("Forever plate (unit on its frame only)", false)
 plate.namePlateUnitToken = "nameplate1"
 Go("retail plate (field set)", false)
 plate.namePlateUnitToken, plate.UnitFrame.unit, noUnit = nil, nil, true
-Go("a plate with no unit anywhere", true)
--- Nothing soft targeted: no glow comes, the wait says why in its log (the run q33db was skipped by hand
--- after 43 s with nothing logged about it).
-noSoft = true
-ns.QuestGlowShown = function() return false end -- (the glow of the cases before is still up in this stand-in)
-Go("nothing soft targeted", "nothing")
+Go("a plate with no unit anywhere", "nothing")
+plate.UnitFrame.unit, noUnit = "nameplate1", false
+-- No glow (the glow of the cases before is still up in this stand-in, hidden here): the lock read still passes
+-- and the game's answers for each check are logged, as information.
+ns.QuestGlowShown = function() return false end
+Go("soft target picked, no glow", false)
 local said, facts = false, 0
 for _, line in ipairs(CinematicDB.softTargetKbmTestLog or CinematicDB.softTargetTestLog or {}) do
 	if tostring(line):find("waiting: wanted", 1, true) then said = true end
 	if tostring(line):find("fact: ", 1, true) then facts = facts + 1 end
 end
-if facts < 4 then failed = failed + 1 end
-print((facts >= 4 and "PASS" or "FAIL") .. " no glow in 12 s: the facts of each check are logged (" .. facts .. " lines)")
-if not said then failed = failed + 1 end
-print((said and "PASS" or "FAIL") .. " the wait for a glow says why none came")
+print((said and "PASS" or "FAIL") .. " no glow: the glow's why-line is logged")
+print((facts >= 4 and "PASS" or "FAIL") .. " no glow: the facts of each check are logged (" .. facts .. " lines)")
+if not said or facts < 4 then failed = failed + 1 end
+-- Nothing soft targeted at all: the step says so and fails, after 45 s.
+noSoft = true
+Go("nothing soft targeted", "nothing")
 if failed > 0 then os.exit(1) end

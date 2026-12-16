@@ -498,43 +498,30 @@ local function LockStep(r)
 	r:Set("hideObjectIcons", false)
 	r:Set("questObjectGlow", true)
 	ns.UpdateQuestGlow()
-	-- (A wait that ends with no glow says why every 5 s: the run q33db, 2026-12-16, was skipped by hand after
-	-- 43 s with nothing logged about why no glow came.)
-	local lastWhy, startedAt, dumped, pickedAt = -math.huge, GetTime(), 0, nil
-	local got = r:WaitFor("Stand within a few yards of an object your quest needs (a glowing one), facing it", {
+	-- (The lock read needs only something soft targeted that has a plate: not the glow. Runs q33db to q8275,
+	-- 2026-12-16, waited on the glow and it came for none of them: the Fishing Trap of A Net Disaster is no quest
+	-- object to our checks unless the game's tooltip is up for it, which was true in qcd40 and false in q8275.)
+	local startedAt = GetTime()
+	local got = r:WaitFor("Stand within a few yards of any object or creature, facing it, until something is picked", {
 		handsOff = true, seconds = 45, check = function()
 			ns.UpdateQuestGlow()
-			if GetTime() - lastWhy >= 5 then
-				lastWhy = GetTime()
-				r:Log("waiting: " .. ns.QuestGlowWhy())
-				-- (The facts while something IS soft targeted: q7e60's came 12 s on, with the soft target gone, name nil.)
-				if dumped < 2 and UnitName("softinteract") ~= nil then
-					dumped = dumped + 1
-					for _, line in ipairs(ns.QuestGlowFacts()) do r:Log("fact: " .. line) end
-				end
-			end
-			if ns.QuestGlowShown() then return "glowing" end
-			-- (12 s from the first soft target, not from the start: q1396 had none for its whole 12 s, 0 plates up,
-			-- so nothing was read. Up to 45 s for something to be picked.)
-			if UnitName("softinteract") ~= nil then pickedAt = pickedAt or GetTime() end
-			if pickedAt then return GetTime() - pickedAt >= 12 and "no glow" end
+			if UnitName("softinteract") ~= nil and C_NamePlate.GetNamePlateForUnit("softinteract") then return "picked" end
 			return GetTime() - startedAt >= 45 and "nothing picked"
 		end })
-	if got == "no glow" or got == "nothing picked" then
+	local soft = UnitGUID("softinteract")
+	r:Log(("soft target %s; guid %s; plates up %d; glow shown %s"):format(tostring(got), tostring(soft),
+		#(C_NamePlate.GetNamePlates() or {}), tostring(ns.QuestGlowShown())))
+	if got ~= "picked" then
+		return r:Fail("nothing with a plate was soft targeted in 45 s: stand facing the object, within a few yards")
+	end
+	-- (Information, not a verdict: whether the glow came, and the game's answers if not.)
+	r:Log("waiting: " .. ns.QuestGlowWhy())
+	if not ns.QuestGlowShown() then
 		for _, line in ipairs(ns.QuestGlowFacts()) do r:Log("fact: " .. line) end
 	end
-	local soft = UnitGUID("softinteract")
-	r:Log(("glow %s; soft target guid %s; plates up %d"):format(tostring(got), tostring(soft),
-		#(C_NamePlate.GetNamePlates() or {})))
-	if got ~= "glowing" then
-		return r:Fail(got == "nothing picked" and "nothing was soft targeted in 45 s: stand facing the object, within a few yards"
-			or ("no glow came in 12 s of a soft target (" .. (soft and "set" or "none") .. ")"))
-	end
-	r:Sleep(1)
-	local guid, unit = ns.QuestGlowLockProbe()
-	r:Log(("lock guid %s; found by the plates' list as %s"):format(tostring(guid), tostring(unit)))
-	r:Verdict(guid ~= nil, "the glow took a lock on the object")
-	r:Verdict(unit ~= nil, "the locked object's plate is found by its unit in the plates' list, plate.UnitFrame.unit read")
+	local guid, unit = ns.QuestGlowLockProbe(soft)
+	r:Log(("lock probe for guid %s: found by the plates' list as %s"):format(tostring(guid), tostring(unit)))
+	r:Verdict(unit ~= nil, "the soft target's plate is found by its unit in the plates' list (the lock's read), plate.UnitFrame.unit")
 	local plate = C_NamePlate.GetNamePlateForUnit("softinteract")
 	if plate then
 		r:Log(("that plate: namePlateUnitToken %s, UnitFrame.unit %s"):format(tostring(plate.namePlateUnitToken),
