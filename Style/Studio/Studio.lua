@@ -1295,15 +1295,45 @@ local function Lit(host, part)
 	if host.partId ~= part.id or host.lookC then return 0 end
 	return 0.95
 end
+-- (On a Nameplate tab's stage (preview.lookPreview, the plate's copy built) the Layout tab's click layer
+-- (PlateStagePicker.lua): a part's `plate` = the plate parts (PlateLayout.lua's keys) it owns, a box over each
+-- that is up, none over one that isn't (an aura list with no icon), smaller over bigger; a box's click picks
+-- the part's tab. Drawn again at every fit of the plate (holder.onFit, PlateRowLook.lua), so a state turned
+-- on shows its box. A part with `region` only keeps its one box, as on every other Style page.)
+local plateByKey
+local function PlatePath(key)
+	if not plateByKey then
+		plateByKey = {}
+		for _, each in ipairs(ns.PLATE_LAYOUT_PARTS or {}) do plateByKey[each.key] = each.path end
+	end
+	return plateByKey[key]
+end
 function Studio.Hotspots(host, holder)
 	host.spots = host.spots or {}
 	for _, spot in pairs(host.spots) do spot:Hide() end
 	local f, preview = host.f, host.preview
-	if not (f and preview) then return end
+	if not (f and preview) or host.noSpots then return end -- (noSpots: a Smart row's editor, the stage the page's)
+	local look = preview.lookPreview or preview.plateStage
+	-- (The hook before the copy is built: the fit that builds it draws the boxes.)
+	if look then look.onFit = function() if host.preview == preview then Studio.Hotspots(host, holder) end end end
+	local game = look and look.gamePlate
+	local copy = game and game.gameCopy
+	if not copy then look = nil end
 	for _, part in ipairs(f.parts or {}) do
-		local region = part.region and select(2, pcall(part.region, preview))
-		if region and region.GetObjectType then
-			local spot = host.spots[part]
+		local count = 0
+		local function Put(region, plateKey)
+			if not (region and region.GetObjectType) then return end
+			if look and plateKey and not ns.PlateStagePartUp(region, plateKey) then return end
+			count = count + 1
+			-- (A part's second box and on: a key of its own in the same list, the part's id and name.)
+			local slot = part
+			if count > 1 then
+				host.extra = host.extra or {}
+				host.extra[part] = host.extra[part] or {}
+				slot = host.extra[part][count] or { id = part.id, label = part.label, extraOf = part }
+				host.extra[part][count] = slot
+			end
+			local spot = host.spots[slot]
 			if not spot then
 				spot = CreateFrame("Button", nil, holder)
 				spot.edge = C.Edge(spot, C.Role("accent"), 0)
@@ -1314,16 +1344,33 @@ function Studio.Hotspots(host, holder)
 					self.edge.Paint(C.Role("accent"), Lit(host, part))
 					self.name:SetText("")
 				end)
-				spot:SetScript("OnClick", function() host:Pick(part.id) end)
+				-- (host.onSpot: the page's own answer to a click, Smart's stage opening the row's look.)
+				spot:SetScript("OnClick", function()
+					if host.onSpot then host.onSpot(part.id) else host:Pick(part.id) end
+				end)
 				spot:RegisterForClicks("LeftButtonUp")
-				host.spots[part] = spot
+				host.spots[slot] = spot
 			end
-			spot:SetFrameLevel(preview:GetFrameLevel() + 30)
+			local level = preview:GetFrameLevel() + 30
+			if look then
+				local ok, w = pcall(region.GetWidth, region)
+				level = ns.PlateStageLevel(level, ok and w or 0)
+			end
+			spot:SetFrameLevel(level)
 			spot:ClearAllPoints()
 			spot:SetPoint("TOPLEFT", region, "TOPLEFT", -2, 2)
 			spot:SetPoint("BOTTOMRIGHT", region, "BOTTOMRIGHT", 2, -2)
 			spot.edge.Paint(C.Role("accent"), Lit(host, part))
 			spot:Show()
+		end
+		if look and part.plate then
+			for _, key in ipairs(part.plate) do
+				local path = PlatePath(key)
+				Put(path and ns.PlateStageField(copy, path), key)
+			end
+		else
+			local region = part.region and select(2, pcall(part.region, preview))
+			Put(region)
 		end
 	end
 end
@@ -1341,7 +1388,8 @@ function ns.StyleEditorPage(kit, content, stack, frameId, opts)
 	assert(f, "no Style frame " .. tostring(frameId))
 	if not opts.free then f.pageCanvas = opts.canvas or content end -- (a drawer's editor isn't its page)
 	local host = setmetatable({ f = f, variant = opts.variant ~= nil and opts.variant or Studio.FirstVariant(f), partId = nil,
-		preview = opts.preview, kit = kit, only = opts.only, pickers = opts.pickers, lookC = opts.lookC }, { __index = Host })
+		preview = opts.preview, kit = kit, only = opts.only, pickers = opts.pickers, lookC = opts.lookC,
+		noSpots = opts.noSpots }, { __index = Host })
 	-- (Look D: the section's quick switches on its stage, StylePages.lua's LookDChips; a page's own stage only.)
 	if opts.lookC and not opts.free and opts.preview and ns.LookDChips then ns.LookDChips(opts.preview, frameId) end
 	-- (opts.side: the editor right of the page's preview, not under it (the mock,

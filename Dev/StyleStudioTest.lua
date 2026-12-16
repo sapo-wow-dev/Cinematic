@@ -533,6 +533,24 @@ local function LookD(r, name, frameId, host, page, preview, holder, box, n)
 		end
 	end
 	if not lit then r:Log(name .. ": no tab with a spot on the stage to hover") end
+	-- (The Layout tab's click layer on every Nameplate tab's stage, the user 2026-12-16: a box over each
+	-- part that's up, none over one that isn't, a click opening that part's tab; Layout's own are the same
+	-- layer (PlateStagePicker.lua). Counted and clicked once per tab.)
+	local stageBoxes, clicked = 0, nil
+	for part, spot in pairs(host.spots or {}) do
+		if spot:IsShown() then
+			stageBoxes = stageBoxes + 1
+			clicked = clicked or { part = part, spot = spot }
+		end
+	end
+	r:Log(("%s: %d click boxes on the stage"):format(name, stageBoxes))
+	if clicked and host.preview and (host.preview.lookPreview or host.preview.plateStage) then
+		local was = host.partId
+		clicked.spot:GetScript("OnClick")(clicked.spot)
+		r:Verdict(host.partId == clicked.part.id, ("%s: a click on the stage's %s box opens its tab (%s)"):format(name,
+			tostring(clicked.part.id), tostring(host.partId)))
+		if was and was ~= host.partId then host:Pick(was) end -- (put back: the checks after read the tab picked)
+	end
 	-- (The user's shot 2026-12-11: the tabs, the settings card and the stage each started and ended at their
 	-- own x. The card's sides the stage's; the first tab's left the card's, the last's right.)
 	local kl, _, kr = box(card)
@@ -2082,33 +2100,43 @@ ns.TestKit.Define({
 				r:Sleep(0.2)
 				r:Shot("Nameplate Layout")
 			end
-			-- (Smart: no page preview, a row's drawer with its own preview and its settings.)
+			-- (Smart: the page's one stage over the rows, as Default's, the user 2026-12-16 "we had it before where
+			-- the previewer would start with our default row. then as you clicked it would adapt"; a row's drawer
+			-- holds its settings only.)
 			r:Probe("open Smart", ns.OpenOptions, "Nameplate Marks")
 			r:Sleep(0.4)
 			local grid = content and PageOf(content, "markGrid") and PageOf(content, "markGrid").markGrid
-			r:Verdict(not (preview and preview:IsVisible()), "Smart: no page preview over the rows")
+			r:Verdict(preview and preview:IsVisible(), "Smart: the stage is up over the rows")
+			local stageLook = preview and preview.lookPreview
+			r:Verdict(stageLook and stageLook.kind == "others", ("Smart: the stage starts on the Default row (%s)"):format(
+				tostring(stageLook and stageLook.kind)))
+			r:Shot("Smart, the stage on the Default row")
 			local first = ns.TargetMarkOrder and ns.TargetMarkOrder()[1]
 			if grid and grid.Open and first then
 				grid.Open(first)
+				preview:Pick(first) -- (what a click on the row does: PlateRowLook's Toggle)
 				r:Sleep(0.6)
+				r:Verdict(stageLook and stageLook.kind == first, ("Smart: a row picked, the stage shows it (%s, wanted %s)"):format(
+					tostring(stageLook and stageLook.kind), tostring(first)))
 				-- (Nothing cut off, the user 2026-11-25: the row's plate inside its stage, level box too.)
-				local drawerLook
+				local dr
 				for _, child in ipairs({ grid:GetChildren() }) do
-					if child:IsShown() and child.rowPreview then drawerLook = child.rowPreview end
+					if child:IsShown() and child.rowEditor then dr = child end
 				end
-				local copy = drawerLook and drawerLook.gamePlate and drawerLook.gamePlate.gameCopy
+				r:Verdict(dr ~= nil and dr.rowPreview == nil, "Smart row: its drawer has no previewer of its own")
+				local copy = stageLook and stageLook.gamePlate and stageLook.gamePlate.gameCopy
 				local lvl = copy and copy.PlayerLevelDiffFrame
-				local lr, sr = lvl and lvl:IsVisible() and lvl:GetRight(), drawerLook and drawerLook:GetRight()
-				r:Verdict(drawerLook ~= nil and (not lr or (sr and lr * lvl:GetEffectiveScale() <= sr * drawerLook:GetEffectiveScale() + 1)),
-					("Smart: the row's plate inside its stage (level box right %s, stage right %s)"):format(
-					tostring(lr and math.floor(lr * lvl:GetEffectiveScale())), tostring(sr and math.floor(sr * drawerLook:GetEffectiveScale()))))
-				-- (Its preview smaller than the tabs' and inside its drawer, the user 2026-11-25: "smarty
-				-- dropdown previewer is too big", it ran over the rows under it.)
-				local dr = drawerLook and drawerLook:GetParent()
-				local lb, db2 = drawerLook and drawerLook:GetBottom(), dr and dr:GetBottom()
-				r:Verdict(drawerLook and drawerLook:GetHeight() <= 160 and lb and db2 and lb >= db2,
-					("Smart row: its preview %s tall, inside its drawer (bottom %s over %s)"):format(
-					tostring(drawerLook and math.floor(drawerLook:GetHeight())), tostring(lb and math.floor(lb)), tostring(db2 and math.floor(db2))))
+				local lr, sr = lvl and lvl:IsVisible() and lvl:GetRight(), stageLook and stageLook:GetRight()
+				r:Verdict(stageLook ~= nil and (not lr or (sr and lr * lvl:GetEffectiveScale() <= sr * stageLook:GetEffectiveScale() + 1)),
+					("Smart: the row's plate inside the stage (level box right %s, stage right %s)"):format(
+					tostring(lr and math.floor(lr * lvl:GetEffectiveScale())), tostring(sr and math.floor(sr * stageLook:GetEffectiveScale()))))
+				-- (The click boxes on the stage's parts: each opens that row's look; the drawer's editor draws none.)
+				local boxes = 0
+				for _, spot in pairs(content.plateEditor and content.plateEditor.spots or {}) do
+					if spot:IsShown() then boxes = boxes + 1 end
+				end
+				r:Verdict(boxes >= 2, ("Smart: the stage's parts have click boxes (%d)"):format(boxes))
+				r:Verdict(dr and dr.rowEditor and dr.rowEditor.noSpots == true, "Smart row: its editor draws no boxes of its own")
 				-- (Each row's grip to drag it, level with its tick box; no arrows.)
 				local level, gripped = true, 0
 				for _, grip in ipairs(grid.grips or {}) do
@@ -2120,29 +2148,10 @@ ns.TestKit.Define({
 					end
 				end
 				r:Verdict(gripped >= 2 and level, ("Smart: %d rows with a grip, each level with its row"):format(gripped))
-				-- (Its settings boxed all round, the user 2026-11-26 "finish this rectangle"; its preview
-				-- out in a window and back, "need to be able to popout the smart preivewer".)
+				-- (Its settings boxed all round, the user 2026-11-26 "finish this rectangle".)
 				local rowEd = dr and dr.rowEditor
 				r:Verdict(rowEd and rowEd.box and rowEd.box:IsVisible(), "Smart row: its settings in a box of their own")
-				if drawerLook and drawerLook.popButton then
-					drawerLook.popButton:Click()
-					r:Sleep(0.4)
-					local out = drawerLook:GetParent() ~= dr and drawerLook:IsVisible()
-					-- (docked beside the settings window to start with, the user 2026-11-26)
-					local win = _G.CinematicRowPreviewWindow
-					local sw = SettingsPanel
-					local wl, wr, sl, sr = win and win:GetLeft(), win and win:GetRight(), sw and sw:GetLeft(), sw and sw:GetRight()
-					r:Verdict(win and win.docked and wl and sr and (math.abs(wl - sr) <= 8 or math.abs(wr - sl) <= 8),
-						("Smart row: its window docked beside the settings (%s..%s by %s..%s)"):format(tostring(wl and math.floor(wl)),
-						tostring(wr and math.floor(wr)), tostring(sl and math.floor(sl)), tostring(sr and math.floor(sr))))
-					r:Shot("Smart row, its preview popped out")
-					drawerLook.popButton:Click()
-					r:Sleep(0.3)
-					r:Verdict(out and drawerLook:GetParent() == dr, ("Smart row: its preview pops out and back (%s)"):format(tostring(out)))
-				else
-					r:Verdict(false, "Smart row: no pop-out button on its preview")
-				end
-				Steady("Smart row", drawerLook, GamePlateOf(drawerLook))
+				Steady("Smart row", stageLook, GamePlateOf(stageLook))
 				r:Shot("Smart Style, a row open")
 			else
 				r:Verdict(false, "Smart: no row to open")

@@ -17265,49 +17265,20 @@ do
 			-- list) and Nameplate Style's editor on that row alone, made as the drawer first
 			-- opens; the drawer as tall as they need, the grid laid out again as it changes.
 			function grid.BuildRowEditor(kind, drawer, width, top)
-				local PREVIEW_W, made = 230, false
+				-- (No previewer of its own since 2026-12-16, the user: the Smart tab's one stage over the rows,
+				-- starting on the Default row, follows the row picked (preview:Pick, Toggle's click). Its editor
+				-- takes that stage for its hover looks; the click boxes on it are the page's, noSpots.)
+				local made = false
 				local function Make()
-					if made or not (ns.StyleEditorPage and ns.MakePlateRowLookPreview) then return end
+					if made or not ns.StyleEditorPage then return end
 					made = true
-					local look = ns.MakePlateRowLookPreview(drawer, PREVIEW_W, kind, { oneList = true })
-					look:ClearAllPoints()
-					look:SetPoint("TOPLEFT", drawer, "TOPLEFT", 6, -top)
-					look.kind = kind
 					local host = ns.StyleEditorPage(nil, drawer, nil, "plates", { free = true, variant = kind, only = true,
-						preview = look, width = width - PREVIEW_W - 24, lookC = ns.LOOK_C and true or nil })
-					host.holder:SetPoint("TOPLEFT", look, "TOPRIGHT", 12, 0)
-					drawer.rowEditor, drawer.rowPreview = host, look
-					-- (Its plate fitted as the Default tab's: as big as the stage is wide with its
-					-- level box, the stage as tall as what shows. Unfitted, the level box ran past
-					-- the stage's edge, the user 2026-11-25: "things are getting cutoff".)
-					local function FitPlate()
-						if not (ns.PlatePreviewFit and look.gamePlate) then return end
-						ns.PlatePreviewFit(look, PREVIEW_W, look:GetHeight() or 150, look.plateLift or 38)
-						if look.fitHeight and math.abs((look:GetHeight() or 0) - look.fitHeight) > 1.5 then -- (not for a pixel: run q85bc)
-							look:SetHeight(look.fitHeight)
-							ns.PlatePreviewFit(look, PREVIEW_W, look.fitHeight, look.plateLift or 38)
-							-- (the drawer as tall as its new stage: sized before it, the stage ran over the
-							-- rows under it, the user's shot 2026-11-25)
-							if drawer.FitRow then drawer.FitRow() end
-						end
-					end
-					look.stageH = 150 -- (smaller than the tabs' stage: a row's drawer, the user 2026-11-25)
-					-- (Out in a window of its own and back, the user 2026-11-26.)
-					if ns.StyleIconButton and ns.PopPreviewOut then
-						local pop = ns.StyleIconButton(look, "pop", L["Pop out: this row's preview in a window of its own."])
-						pop:SetPoint("TOPRIGHT", -6, -6)
-						pop:SetFrameLevel(look:GetFrameLevel() + 30)
-						pop.zoomSkip = true
-						pop:SetScript("OnClick", function() ns.PopPreviewOut(look, AutoRowInfo(kind).full) end)
-						look.popButton = pop
-					end
-					if ns.SoftEdge then ns.SoftEdge(look) end
-					look.onStates = FitPlate
-					look:HookScript("OnShow", function() C_Timer.After(0, FitPlate) end)
-					C_Timer.After(0, FitPlate)
+						preview = preview, noSpots = true, width = width - 12, lookC = ns.LOOK_C and true or nil })
+					host.holder:SetPoint("TOPLEFT", drawer, "TOPLEFT", 6, -top)
+					drawer.rowEditor = host
 					local fitting
 					local function Fit()
-						local h = math.max(look:GetHeight() or 0, host.holder:GetHeight() or 0)
+						local h = host.holder:GetHeight() or 0
 						local want = top + h + 10
 						if math.abs((drawer:GetHeight() or 0) - want) > 0.5 then
 							drawer:SetHeight(want)
@@ -18271,7 +18242,20 @@ do
 				spotX, each = spotX + (ox or 0), rel
 			end
 			if each ~= showHeader then spotX = 0 end
+			local onSmart = false
+			-- (A part clicked on the stage: on Smart the row's look, the Default tab's editor on the row
+			-- the stage shows, as the row's Customize button; on Default its own tab, Studio.lua's Hotspots.)
+			if content.plateEditor then
+				local editorOf = content.plateEditor
+				editorOf.onSpot = function(partId)
+					if not onSmart then return editorOf:Pick(partId) end
+					ShowPart(1)
+					if ns.SetPageSwitchKey and switch then ns.SetPageSwitchKey(content, "handlePlateStyle", switch) end
+					editorOf:Pick(partId, previewed)
+				end
+			end
 			function ShowPart(i)
+				onSmart = i == 2
 				if spot and spotHome[2] then
 					spot:ClearAllPoints()
 					if i == 2 then
@@ -18282,14 +18266,10 @@ do
 						spot:SetPoint(unpack(spotHome))
 					end
 				end
-				-- (The mock, 2026-11-25: on Smart no page preview; each row's drawer has
-				-- its own beside its settings, so the rows start at the top.)
-				if i == 2 then
-					hosts[2]:ClearAllPoints()
-					hosts[2]:SetPoint("TOPLEFT", relative, relPoint, x, y)
-				end
-				if spot then spot:SetShown(i == 1) end
-				preview:SetShown(i == 1)
+				-- (The stage on Smart too, the user 2026-12-16: it starts on the Default row and follows the
+				-- row picked (preview:Pick); the rows' own previewers in their drawers are gone.)
+				if spot then spot:SetShown(true) end
+				preview:SetShown(true)
 				hosts[1]:SetShown(i == 1)
 				hosts[2]:SetShown(i == 2)
 				-- (Its intro, the "?": the tab's own.)

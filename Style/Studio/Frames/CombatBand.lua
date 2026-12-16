@@ -589,7 +589,7 @@ ns.StyleFrame("cast", {
 		{ id = "TARGET", label = L["Target & focus"] }, { id = "BOSS", label = L["Boss & arena"] },
 		{ id = "PLATE", label = L["Nameplates"] } },
 	parts = {
-		{ id = "bar", label = L["Bar"], region = CastSample, groups = {
+		{ id = "bar", label = L["Bar"], region = CastSample, plate = { "cast" }, groups = {
 			R.Group("Look",
 				LookFrom("cast", "default", CastLookField, CastLookOptions, { free = true, hideOn = { PLATE = true },
 					tip = L["Pick how these cast bars look."] })),
@@ -627,7 +627,8 @@ ns.StyleFrame("cast", {
 				VariantSwatch("cast", L["Interrupted"], RgbOf(CK, "plateCastStop"), { test = CastFilled,
 					tip = L["The color of an interrupted cast. The game doesn't report this in every fight."] })),
 		} },
-		{ id = "text", label = L["Spell name"], region = function(p) local s = CastSample(p) return s and s.Text end, groups = {
+		{ id = "text", label = L["Spell name"], region = function(p) local s = CastSample(p) return s and s.Text end,
+			plate = { "castText" }, groups = {
 			R.Group("Text",
 				R.Switch(CK("plateCastText"), L["Shown"], { test = CastTest, tip = L["The spell's name."],
 					tag = GameCastOff(1) }),
@@ -642,7 +643,8 @@ ns.StyleFrame("cast", {
 				R.Switch(CK("plateCastTimer"), L["Seconds left"], { test = CastTest,
 					tip = L["Shows the seconds left at the cast bar's right end."] })),
 		} },
-		{ id = "icon", label = L["Icon"], region = function(p) local s = CastSample(p) return s and s.Icon end, groups = {
+		{ id = "icon", label = L["Icon"], region = function(p) local s = CastSample(p) return s and s.Icon end,
+			plate = { "castIcon" }, groups = {
 			R.Group("Icon",
 				R.Switch(CK("plateCastIcon"), L["Shown"], { test = CastTest, tip = L["The spell's icon."],
 					tag = GameCastOff(2) }),

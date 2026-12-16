@@ -1469,7 +1469,7 @@ function ns.PlateGuideHolders()
 	return out
 end
 
-function ns.PlatePreviewFit(holder, width, height, lift)
+local function FitPlate(holder, width, height, lift)
 	local game = holder.gamePlate
 	-- (Its copy built or its settings taken again first (GamePlateReady, as holder:Refresh below does):
 	-- the game's Size changed while the page was closed, its size read below was the old one, Huge
@@ -1586,6 +1586,12 @@ function ns.PlatePreviewFit(holder, width, height, lift)
 	holder:Refresh()
 	if ns.PlateLayoutApply then ns.PlateLayoutApply(game, layout) end
 	if holder.oneList then PlaceGuides(holder) end
+end
+-- (holder.onFit: the plate's parts are where they are now, the stage's click boxes (Studio.lua's Hotspots,
+-- the Nameplate tabs) to be laid over them again. Once per fit, never per frame.)
+function ns.PlatePreviewFit(holder, width, height, lift)
+	FitPlate(holder, width, height, lift)
+	if holder.onFit then holder.onFit(holder) end
 end
 
 -- What a row's usual gives for one Look setting (the Look panel's Inherit

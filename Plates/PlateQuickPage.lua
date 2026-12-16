@@ -1080,6 +1080,12 @@ local PARTS = {
 	{ id = "size", label = L["Size"], tip = L["This changes the bars' size, as Default's Width and Height do."] },
 }
 local parts = {}
+local PLATE_OF = {
+	name = { "name" },
+	cast = { "cast", "castIcon", "castText", "castShield" },
+	parts = { "level", "marker", "elite", "debuffs", "buffs", "crowd", "softTarget", "classIcon" },
+	size = { "health" },
+}
 for _, part in ipairs(PARTS) do
 	local props = {}
 	if part.id == "themes" then
@@ -1147,7 +1153,8 @@ for _, part in ipairs(PARTS) do
 	end
 	local group = R.Group("Look", unpack(props))
 	group.label, group.tip = part.label, part.tip
-	parts[#parts + 1] = { id = part.id, label = part.label, groups = { group } }
+	-- (The plate parts each tab owns: a click on one of them on the stage opens its tab, Studio.lua's Hotspots.)
+	parts[#parts + 1] = { id = part.id, label = part.label, groups = { group }, plate = PLATE_OF[part.id] }
 end
 
 ns.StyleFrame("platequick", {
@@ -1204,10 +1211,12 @@ do
 			end
 		end
 	end
+	-- (The plate parts a tab owns, for a click on the stage: Studio.lua's Hotspots.)
+	local AURAS_OF = { size = { "debuffs", "buffs", "crowd" }, place = { "debuffs", "buffs", "crowd" } }
 	local function Part(id, label, tip, ...)
 		local group = R.Group("Look", ...)
 		group.label, group.tip = label, tip
-		return { id = id, label = label, groups = { group } }
+		return { id = id, label = label, groups = { group }, plate = AURAS_OF[id] }
 	end
 	ns.StyleFrame("plateauras", {
 		label = L["Auras"], band = "Interface", sub = "Nameplates", subRank = 1, page = AURAS_PAGE,
@@ -1287,6 +1296,7 @@ function ns.CreatePlateAurasPage(kit)
 		if preview.backButton then preview.backButton:Hide() end
 		preview.backButton = nil
 		local lookC = ns.LookCStage and ns.LookCStage(preview, holder) -- (look C: the wide stage over the settings)
+		preview.plateStage = holder -- (the stage's click boxes: Studio.lua's Hotspots)
 		Redraw = function()
 			if not holder:IsVisible() then return end
 			holder.fitToHeight = true
@@ -1351,6 +1361,7 @@ function ns.CreatePlateQuickPage(kit)
 	if preview.backButton then preview.backButton:Hide() end
 	preview.backButton = nil
 	local lookC = ns.LookCStage and ns.LookCStage(preview, holder) -- (look C: the wide stage over the settings)
+	preview.plateStage = holder -- (the stage's click boxes: Studio.lua's Hotspots)
 	if ns.PlatePreviewStates and not ns.PlatePreviewStates(holder).casting and ns.TogglePlatePreviewState then
 		ns.TogglePlatePreviewState("casting", holder)
 	end

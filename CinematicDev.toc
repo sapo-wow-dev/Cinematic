@@ -234,6 +234,7 @@ Style\PlateHealthStyle.lua
 Plates\PlateCopy.lua
 Plates\PlateRowLook.lua
 Plates\PlateLayout.lua
+Plates\PlateStagePicker.lua
 Plates\PlateLayoutPage.lua
 Style\CombatTextTexts.lua
 Style\CombatTextStyle.lua

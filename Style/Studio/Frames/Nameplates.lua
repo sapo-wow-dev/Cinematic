@@ -304,7 +304,7 @@ local markPart = { id = "mark", label = L["Mark"], groups = {
 
 local plateParts = {
 	markPart,
-	{ id = "bar", label = L["Bar"], region = Region("HealthBarsContainer"), groups = {
+	{ id = "bar", label = L["Bar"], region = Region("HealthBarsContainer"), plate = { "health" }, groups = {
 		Group("Look", "Theme", L["Texture and border in one pick. Change either below on its own."],
 			{ kind = "tiles", label = L["Theme"], key = Global("plateTheme"), options = function()
 					local list = ThemeTiles()
@@ -419,7 +419,7 @@ local plateParts = {
 			end, function(v) v = Note(v) return { LookField(v, "LookGradR"), LookField(v, "LookGradG"), LookField(v, "LookGradB") } end,
 				"on", { inherit = "default", shown = OnlyRow, tip = L["How this row's bar color runs along it, left to right."] })),
 	} },
-	{ id = "name", label = L["Name"], region = Region("name"), groups = {
+	{ id = "name", label = L["Name"], region = Region("name"), plate = { "name" }, groups = {
 		Group("Text", "Text", nil,
 			{ kind = "tiles", label = L["Font"], key = Look("LookFont"), inherit = "default",
 				tip = L["The name's font."],

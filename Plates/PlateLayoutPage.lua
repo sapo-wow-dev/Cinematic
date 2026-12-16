@@ -321,120 +321,30 @@ function ns.CreatePlateLayoutPage(kit)
 	status.searchSkip = true
 	local offText = status -- (the tests read the page's readout)
 	local guides = true
-	local outline = {}
-	for i = 1, 4 do
-		outline[i] = overlay:CreateTexture(nil, "OVERLAY")
-		outline[i]:SetColorTexture(1, 0.85, 0.2, 0.95)
-	end
-	local hits = {} -- [key] = a button over that part
-
-	-- A part's frame on the preview's copy.
-	local function Field(root, path)
-		local value = root
-		for name in path:gmatch("[^.]+") do
-			if type(value) ~= "table" then return nil end
-			value = value[name]
-		end
-		return value
-	end
+	local Field = ns.PlateStageField
 	local function CopyOf() return game and game.gameCopy end
-	-- A frame's rect in the overlay's units (nil when it can't be measured).
-	local function Rect(frame)
-		if not (frame and frame.GetLeft) then return nil end
-		local ok, l, r, b, t, eff = pcall(function()
-			return frame:GetLeft(), frame:GetRight(), frame:GetBottom(), frame:GetTop(), frame:GetEffectiveScale()
-		end)
-		if not (ok and type(l) == "number" and type(r) == "number" and type(b) == "number" and type(t) == "number") then
-			return nil
+	-- The click layer (PlateStagePicker.lua, every Nameplate tab's): the boxes over the parts, the
+	-- picked one's outline. Its Update hands each box shown back, for the balance below.
+	local gl, gr
+	local function Visit(part, l, r)
+		-- (The readout counts as Balanced does: a part set to Doesn't count left
+		-- out. Run q2b06: it said 38 right of a balanced plate.)
+		local p = ns.PlateLayoutPart(Shown(), part.key)
+		if not (p and p.count == "never") then
+			gl, gr = gl and math.min(gl, l) or l, gr and math.max(gr, r) or r
 		end
-		local oe = overlay:GetEffectiveScale()
-		local ol, ob = overlay:GetLeft(), overlay:GetBottom()
-		if not (ol and ob) then return nil end
-		return l * eff / oe - ol, r * eff / oe - ol, b * eff / oe - ob, t * eff / oe - ob
 	end
-	local function Visible(frame)
-		local ok, shown = pcall(frame.IsVisible, frame)
-		-- (and not faded away by its Shown: no box to click over a hidden part, 2026-11-25)
-		local okA, alpha = pcall(frame.GetEffectiveAlpha, frame)
-		return ok and shown and not (okA and alpha and alpha < 0.05)
-	end
-	-- (An aura list is up the whole time, empty or not: a box over an empty one
-	-- sat over nothing at the plate's top, run q93c1. Up only with an icon shown.)
-	local LISTS = { debuffs = true, buffs = true, crowd = true }
-	local function HasIcon(frame)
-		local ok, kids = pcall(function() return { frame:GetChildren() } end)
-		for _, kid in ipairs(ok and kids or {}) do
-			if Visible(kid) then return true end
-		end
-		return false
-	end
-
-	-- (Over every frame of the plate, so nothing of ours is under one part and over
-	-- another: the game's cast bar is its own frame, drawn higher than the bar.)
-	local function TopLevel(frame, depth)
-		local top = frame:GetFrameLevel()
-		if depth < 4 then
-			for _, kid in ipairs({ frame:GetChildren() }) do top = math.max(top, TopLevel(kid, depth + 1)) end
-		end
-		return top
-	end
+	local picker = ns.PlateStagePicker(holder, { parts = PARTS, overlay = overlay, copyOf = CopyOf,
+		selected = function() return selected end, tooltip = kit.Tooltip,
+		onDown = function(key) ns.PlateLayoutPageDrag(key) end,
+		onUp = function() ns.PlateLayoutPageDrag(nil) end,
+		onEnter = function() if ns.PlateLayoutPageKeys then ns.PlateLayoutPageKeys() end end })
+	local hits = picker.hits -- [key] = a button over that part
 	RedrawOverlay = function()
 		local copy = CopyOf()
-		overlay:SetShown(copy ~= nil and game:IsShown())
-		if not copy then return end
-		local okTop, top = pcall(TopLevel, copy, 0)
-		if okTop and top >= overlay:GetFrameLevel() then overlay:SetFrameLevel(math.min(top + 5, 9000)) end
-		local cl, cr, cb, ct = Rect(copy)
-		local gl, gr
-		for _, part in ipairs(PARTS) do
-			local frame = Field(copy, part.path)
-			local hit = hits[part.key]
-			local l, r, b, t
-			-- (The soft target's frame is up with no icon in it: counted only with its icon
-			-- shown, run q0fbf.)
-			local up = frame and Visible(frame) and (not LISTS[part.key] or HasIcon(frame))
-				and (part.key ~= "softTarget" or (frame.Icon and Visible(frame.Icon)))
-			if up then l, r, b, t = Rect(frame) end
-			if l and r - l > 1 then
-				-- (The readout counts as Balanced does: a part set to Doesn't count left
-				-- out. Run q2b06: it said 38 right of a balanced plate.)
-				local p = ns.PlateLayoutPart(Shown(), part.key)
-				if not (p and p.count == "never") then
-					gl, gr = gl and math.min(gl, l) or l, gr and math.max(gr, r) or r
-				end
-				if not hit then
-					hit = CreateFrame("Button", nil, overlay)
-					hit.key = part.key
-					hit:RegisterForClicks("LeftButtonUp")
-					hit:SetScript("OnMouseDown", function(self) ns.PlateLayoutPageDrag(self.key) end)
-					hit:SetScript("OnMouseUp", function() ns.PlateLayoutPageDrag(nil) end)
-					kit.Tooltip(hit, L[part.label])
-					hit:HookScript("OnEnter", function() if ns.PlateLayoutPageKeys then ns.PlateLayoutPageKeys() end end)
-					hits[part.key] = hit
-				end
-				hit:ClearAllPoints()
-				hit:SetPoint("BOTTOMLEFT", overlay, "BOTTOMLEFT", l - 2, b - 2)
-				hit:SetSize(math.max(6, r - l + 4), math.max(6, t - b + 4))
-				-- (Smaller parts over bigger ones: the bar under its level box.)
-				hit:SetFrameLevel(overlay:GetFrameLevel() + math.max(1, 40 - math.floor((r - l) / 8)))
-				hit:Show()
-				if part.key == selected then
-					outline[1]:SetPoint("BOTTOMLEFT", overlay, "BOTTOMLEFT", l - 2, t + 1)
-					outline[1]:SetSize(r - l + 4, 1)
-					outline[2]:SetPoint("BOTTOMLEFT", overlay, "BOTTOMLEFT", l - 2, b - 2)
-					outline[2]:SetSize(r - l + 4, 1)
-					outline[3]:SetPoint("BOTTOMLEFT", overlay, "BOTTOMLEFT", l - 2, b - 2)
-					outline[3]:SetSize(1, t - b + 4)
-					outline[4]:SetPoint("BOTTOMLEFT", overlay, "BOTTOMLEFT", r + 1, b - 2)
-					outline[4]:SetSize(1, t - b + 4)
-				end
-			elseif hit then
-				hit:Hide()
-			end
-			if part.key == selected then
-				for _, edge in ipairs(outline) do edge:SetShown(l ~= nil and r - l > 1) end
-			end
-		end
+		if not copy then overlay:Hide() return end
+		gl, gr = nil, nil
+		local cl, cr, cb, ct = picker.Update(Visit)
 		-- The marks and the status.
 		local height = overlay:GetHeight()
 		local lift = holder.plateLift or 38
