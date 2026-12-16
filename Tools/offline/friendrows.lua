@@ -79,6 +79,11 @@ local function OldScan(rows, names, suffix)
 end
 -- (The rule half is the same in both: only the scan is compared.)
 ns.RuleTest = function() return false end
+-- (And the other half: Respect Blizzard setting's holds, Plates/FollowGame.lua,
+-- are asked in the rule code, not the scan; the old scan has none, so none here.)
+ns.follow.HoldsPlate = function() return false end
+ns.follow.HoldsName = function() return false end
+ns.follow.HoldsTarget = function() return false end
 UnitIsPVP = function() return pvpNow end -- luacheck: ignore 121
 
 local suffixes = { "", "Cities", "Dungeons", "Raids", "World", "BGs", "Arenas", "PvP", "Instances" }

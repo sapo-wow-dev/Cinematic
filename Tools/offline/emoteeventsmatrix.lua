@@ -26,6 +26,8 @@ local function Install()
 	UnitAura = Count(nil)
 	UnitGUID = Count(function(unit) return unit == "party1" and "Player-1-0001" or nil end)
 	UnitLevel = Count(60)
+	-- (The plain world: the game hides no auras. Emote Vision's aura handler skips while it says so, 479f3177.)
+	C_Secrets = { ShouldAurasBeSecret = function() return false end }
 	C_UnitAuras = {
 		GetAuraDataByIndex = Count(nil),
 		GetAuraDataByAuraInstanceID = Count(function(_, id)

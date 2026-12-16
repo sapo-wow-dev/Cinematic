@@ -107,6 +107,9 @@ CELL addon:fecmAuras none=----- always=+++++ combat=-+--- enemy=---+- friendly=-
 CELL addon:flareBoss none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:flareLootFeed none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:flareReminders none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:foreverauras none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:foreveraurasMouse none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:foreveraurasPRD none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:glArrow none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:glGuide none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+ follows=quests+
 CELL addon:glOngoing none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+ follows=quests+
@@ -161,6 +164,16 @@ CELL addon:naowhTopBar none=----- always=+++++ combat=-+--- enemy=---+- friendly
 CELL addon:naowhTrinkets none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:naowhXPBar none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:naowhXPTicker none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:plsArrow none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:plsBag none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:plsGuide none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+ follows=quests+
+CELL addon:plsHearth none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:plsItem none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:plsLauncher none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:plsRare none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:plsTarget none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:plsTargets none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:plsTravel none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:rarescanner none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:rxpArrow none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:rxpGuide none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+ follows=quests+
@@ -214,6 +227,7 @@ CELL chatmenu none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+ fo
 CELL chatmute none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+ follows=chat+
 CELL chatquickjoin none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+ follows=chat+
 CELL chattabs none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+ follows=chat+
+CELL chattts none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+ follows=chat+
 CELL cooldowns none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL cooldownsbars none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+ follows=cooldowns+
 CELL cooldownsbuffs none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+ follows=cooldowns+
@@ -227,6 +241,7 @@ CELL focustot none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+ fo
 CELL gamepadbars none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL gamepadlegend none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL gamepadreticle none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL grouptargeting none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+ follows=raidplayers+
 CELL mainbar none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL meters none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL micro none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
@@ -265,6 +280,7 @@ CELL raidroles none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL raidtarget none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL raidthreat none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL raidtitles none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL raidwarning none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL rep none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+ follows=xp+
 CELL right1 none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL right2 none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+

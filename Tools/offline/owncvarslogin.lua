@@ -49,7 +49,11 @@ local function Install()
 	CinematicCharDB = { cvarsOurs = { [STALE] = "1", [KEPT] = "1" } }
 	local db = { enabled = true, profileChosen = true, handlePlates = true,
 		cvarsBefore = { [STALE] = "0", [KEPT] = "0" },
-		plateAlwaysEnemyMinor = true }
+		plateAlwaysEnemyMinor = true,
+		-- (Its rows by their ticks alone, not by the game's own options, which the account here has off: Respect
+		-- Blizzard setting, on for everyone since 2026-12-15, holds a plate its option hides, Plates/FollowGame.lua.)
+		followEnemyPlates = false, followFriendlyPlates = false, followFriendlyNPCs = false,
+		followEnemyNames = false, followFriendlyNames = false, followFriendlyNPCNames = false }
 	for _, prefix in ipairs({ "plateAlways", "plateGroup", "plateCombat", "plateCombatPvP", "plateCinematic",
 		"plateInCities", "plateInInstances", "plateInPvP", "plateInBGs", "plateTargetEnemy", "plateTargetFriendly" }) do
 		for _, row in ipairs({ "Friends", "GroupMembers", "FriendlyMinions", "GroupMinions", "MyPet" }) do

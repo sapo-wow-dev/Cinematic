@@ -22,6 +22,7 @@ ControllerForeverTotemRecall shown only while its Totem Selector is open (Totems
 ControllerForeverEnemyTarget* secure keys of its enemy list, 1x1 off screen (EnemyList/EnemyTargets.lua:174, 189)
 
 # Windows, wheels, editors and popups opened on purpose or for a moment
+ControllerForeverShipTimer its ship and zeppelin wait bar, a sibling of its flight timer at the flight timer's spot, hidden unless you wait at a dock or ride one, and with a flight picked or its sample up the flight timer has the place (FlightTimer/ShipTimer.lua:775); no row of ours yet (decided 2026-12-16: a row is a new setting, a later one)
 ControllerForeverAHWindow its auction house window (AuctionHouse/AH_Window.lua:1137)
 ControllerForeverAHCatcher a mouse catcher under that window, hidden till it opens (AuctionHouse/AH_Window.lua:1127)
 ControllerForeverBackButton* its back-button setup dialogs (BackButtonSetup.lua:343; Shoulders.lua:20740)
@@ -87,6 +88,7 @@ ControllerForeverDrawnPointer its stick pointer: the cursor you use (Pointer.lua
 ControllerForeverMinimapDocker* its addon drawer and keys; its toggle copies the minimap's alpha (MinimapDocker.lua:1172, 1260)
 
 # Invisible: secure keys, headers, drivers, clocks, scan tooltips
+ControllerForeverLayoutGuard a secure state driver with no picture, it puts its bars back after a fight (Layout.lua:1972)
 ControllerForeverAHAct_A a secure key, 1x1 off screen (AuctionHouse/AH_Act.lua:164)
 ControllerForeverAHKey_* secure keys (AuctionHouse)
 ControllerForeverAuction_* secure keys (AuctionHouse/AH_Act.lua:218)

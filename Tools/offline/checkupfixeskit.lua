@@ -159,6 +159,8 @@ local function Settings()
 	if out["(char)"] then out["(char)"].cardSeen = nil end -- (the zone's card, at the "login")
 	return out
 end
+-- (The favorites list is made empty by its first read, by itself: read first, as Dev/CheckupFixesTest.lua's snapshot does.)
+if ns.Favorites then ns.Favorites() end
 local before = Settings()
 local function AsBefore(what)
 	local diff = Diff(before, Settings(), "", {})

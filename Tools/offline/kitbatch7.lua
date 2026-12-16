@@ -321,7 +321,7 @@ do
 			ns.onePlateTestWatchers = watchers
 		end
 		-- (From the place step: you're there from the start, so it must not ask and wait, q2ea4.)
-		Run("npctitle place 11")
+		Run("npctitle place 12") -- (12: "one plate", after "mine" and "auctioneer" came in at 10 and 11)
 		Advance(60)
 		tick.cancelled = true
 		local log = Log("npcTitle")

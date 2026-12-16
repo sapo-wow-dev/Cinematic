@@ -174,6 +174,20 @@ local function RunClient(client, toc)
 	Check("a profile that had it on keeps it", old.profiles.B.plateAlwaysNearbyEnemies == true)
 	SetCVar("nameplateShowEnemies", "0")
 	SetCVar("nameplateShowEnemyPlayers", "0")
+	-- (Respect Blizzard setting, on for everyone since 2026-12-15: the Enemy tab follows the game's options, so the row
+	-- writes none of them. Then its box off: the row's own values, as below.)
+	-- (Set outright: both clients run in one process, the first one's saved box off carries to the second's.)
+	ns.db.followEnemyPlates = true
+	if ns.BumpSettings then ns.BumpSettings() end
+	if ns.follow.Changed then ns.follow.Changed() end
+	ns.EnablePlateRow("NearbyEnemies")
+	local oursFollowing = (ns.chardb or ns.db).cvarsOurs or {}
+	Check("Respect Blizzard setting on: the row writes none of the game's options",
+		oursFollowing.nameplateShowEnemies == nil and oursFollowing.nameplateShowEnemyPlayers == nil,
+		tostring(oursFollowing.nameplateShowEnemies) .. " " .. tostring(oursFollowing.nameplateShowEnemyPlayers))
+	ns.db.followEnemyPlates = false
+	if ns.BumpSettings then ns.BumpSettings() end
+	if ns.follow.Changed then ns.follow.Changed() end
 	ns.EnablePlateRow("NearbyEnemies")
 	-- (Recorded as the addon's own value: written now, or once a hold on it lets go.)
 	local ours = (ns.chardb or ns.db).cvarsOurs or {}
@@ -181,6 +195,9 @@ local function RunClient(client, toc)
 		ours.nameplateShowEnemies == "1" and ours.nameplateShowEnemyPlayers == "1",
 		tostring(ours.nameplateShowEnemies) .. " " .. tostring(ours.nameplateShowEnemyPlayers))
 	Check("the page's settings switch knows it", ns.HasPlateSettings("NearbyEnemies") == true)
+	ns.db.followEnemyPlates = true -- (as shipped again for what follows)
+	if ns.BumpSettings then ns.BumpSettings() end
+	if ns.follow.Changed then ns.follow.Changed() end
 
 	-- Its plates fade in and out (ns.plates.NearUpdate), not pop -------------
 	-- (A hostile NPC's plate; the plate itself not touched here: Reachable

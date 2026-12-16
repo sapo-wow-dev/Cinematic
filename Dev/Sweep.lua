@@ -890,7 +890,9 @@ local function TreeCheck()
 				run.current = { id = "tree", page = ("%s (%s hub)"):format(Plain(list[1][1] and name or name), hub),
 					label = Plain(tabs[j][1]) }
 				local key = KeyOf(page)
-				if not key then
+				if not key and ns.PageHasNoSwitchByDesign and ns.PageHasNoSwitchByDesign(page) then
+					-- (A tab with no switch by design, the user 2026-12-16: Nameplate Quick, shortcuts that set the other tabs.)
+				elseif not key then
 					Note("WARN", ("tree: no switch of its own (page %s)"):format(page))
 				elseif isRoot[key] then
 					Note("WARN", ("tree: shares its icon's switch %s"):format(key))

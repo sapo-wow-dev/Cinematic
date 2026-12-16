@@ -441,7 +441,7 @@ function M.Install(client)
 		GetServerTime = os.time,
 		debugprofilestop = function() return 0 end,
 		GetLocale = function() return "enUS" end,
-		GetCVar = function() return "0" end,
+		GetCVar = function(name) return type(name) == "string" and (name:find("^nameplateShow") or name:find("^UnitName")) and "1" or "0" end, -- (the game ships its nameplate show and unit name options on; Respect Blizzard setting, on for everyone, holds a plate or name its option hides)
 		geterrorhandler = function() return function() end end,
 		seterrorhandler = function() end,
 		GetCVarBool = function() return false end,

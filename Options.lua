@@ -6712,6 +6712,12 @@ do
 		end
 		return false
 	end
+	-- Whether a page is one by design with no switch at all (tile.noSwitch: Nameplate Quick, 2026-12-16).
+	-- (Dev/Sweep.lua's switch tree skips it. Asked only by that check.)
+	function ns.PageHasNoSwitchByDesign(name)
+		local tile = byName[name]
+		return tile ~= nil and tile.noSwitch == true
+	end
 	-- Whether a page has a switch a right-click on its icon or tab flips.
 	function ns.HasPageSwitch(name)
 		local tile = byName[name]

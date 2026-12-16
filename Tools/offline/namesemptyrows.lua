@@ -152,7 +152,9 @@ local function Setup(plateOn, nameOn, boxes, targetAlways)
 	cine = true Pass() Added() Pass()
 	ns.cvarsSeen.at = -math.huge ns.UpdateCVars(true) Pass()
 end
-local only = arg and arg[2] -- (one setup a process: the sets hold settings between setups, so each is read fresh) "boxes,plate,name,target" as 1/0
+-- (No setup given, as the prerelease run asks: the reported one, boxes ticked, the game's plates off and its names on, Target Always
+-- ticked: "1011". It printed nothing, exit 0, before: the loop below only prints the one id asked for.)
+local only = arg and arg[2] or "1011" -- (one setup a process: the sets hold settings between setups, so each is read fresh) "boxes,plate,name,target" as 1/0
 for _, boxes in ipairs({ true, false }) do
 	for _, plateOn in ipairs({ true, false }) do
 		for _, nameOn in ipairs({ true, false }) do

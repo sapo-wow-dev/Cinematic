@@ -62,6 +62,9 @@ local function Same(a, b)
 	return true
 end
 local function Snapshot()
+	-- (The favorites list is made empty by its first read, by itself, never by a change of yours: read it first,
+	-- or a save that never starred a page shows "favorites (new)" at the end. 2026-12-16.)
+	if ns.Favorites then ns.Favorites() end
 	local snap = { db = {}, char = ns.chardb and ns.chardb.profile or NIL }
 	for k, v in pairs(ns.db) do
 		if Setting(k) then snap.db[k] = Copy(v) end

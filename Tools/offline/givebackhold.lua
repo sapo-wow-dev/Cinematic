@@ -48,7 +48,11 @@ local function Install()
 		cvarsOurs = { nameplateShowEnemyMinions = "1" } }
 	cvars.nameplateShowEnemyMinions, cvars.UnitNameNPC = "1", "1"
 	-- (A player past the profile pick, Nameplates page on: their rows' values wanted.)
-	CinematicDB = { enabled = true, profileChosen = true, handlePlates = true }
+	-- (Its rows by their ticks alone, not by the game's own options: Respect Blizzard setting, on for everyone since
+	-- 2026-12-15, writes none of them, Plates/FollowGame.lua.)
+	CinematicDB = { enabled = true, profileChosen = true, handlePlates = true,
+		followEnemyPlates = false, followFriendlyPlates = false, followFriendlyNPCs = false,
+		followEnemyNames = false, followFriendlyNames = false, followFriendlyNPCNames = false }
 	-- luacheck: pop
 end
 CHAR_NAME = "Druid" -- luacheck: ignore 111

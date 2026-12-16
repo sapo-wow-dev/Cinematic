@@ -66,6 +66,10 @@ UnitExists = function(unit) return unit == "target" or unit == "player" end
 UnitCanAttack = function(_, unit) return unit == "target" end
 UnitIsDeadOrGhost = function() return false end
 local plate = { UnitFrame = { IsVisible = function() return true end, GetEffectiveAlpha = function() return 1 end } }
+-- (Its rows by their ticks alone, not by the game's own options, which are off in this setup: Respect Blizzard setting,
+-- on for everyone since 2026-12-15, holds an enemy plate back when the game's enemy plates are off, Plates/FollowGame.lua.)
+ns.db.followEnemyPlates, ns.db.followFriendlyPlates, ns.db.followFriendlyNPCs = false, false, false
+ns.db.followEnemyNames, ns.db.followFriendlyNames, ns.db.followFriendlyNPCNames = false, false, false
 for _, broken in ipairs({ false, true }) do
 	if broken then ns.EnemyPlatesForcedHere = function() return false end end
 	cine = false

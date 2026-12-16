@@ -77,6 +77,14 @@ if childMode == "old" or childMode == "new" then
 		return table.concat(parts, " ")
 	end
 	local passes = 0
+	-- (TRM_WAKES=1: each ns.WakeFramesAt asked, with the frame, the time asked and its reason.)
+	if os.getenv("TRM_WAKES") and ns.WakeFramesAt then
+		local wake = ns.WakeFramesAt
+		ns.WakeFramesAt = function(t, why, ...)
+			print(("WAKEAT frame=%d now=%.2f t=%.2f %s"):format(bench.frameNo or 0, GetTime(), t, tostring(why)))
+			return wake(t, why, ...)
+		end
+	end
 	-- (Settled: no frame fading and nothing of the second half moving (a
 	-- music fade sampled mid-way differs by when it ran). Sampled after each
 	-- whole pass and each second-half run: a fade ending between passes.)
@@ -328,6 +336,7 @@ for _, path in ipairs(SCENARIOS) do
 	-- frame or two, sampled or not by a pass a frame either side, isn't a
 	-- difference; one held a second the other never shows is.)
 	local HELD, SLACK = 30, 36
+	local SAFE_FRAMES = 150 + SLACK -- (framesPass.SAFE, 5 s at the bench's 30 frames a second)
 	local function Diff(a, b)
 		local o, w = {}, {}
 		for part in (a or ""):gmatch("%S+") do o[#o + 1] = part end
@@ -364,6 +373,16 @@ for _, path in ipairs(SCENARIOS) do
 					local tEnd = to[j + 1] and to[j + 1].at or math.huge
 					-- (Held over some of the time around it.)
 					if t.sig == s.sig and t.at <= s.at + SLACK and tEnd >= s.at - SLACK then found = true break end
+					-- (old -> new: a change with no event of its own (a hold's end: the
+					-- game's recovery window, no wake) waits for the frames pass's safety
+					-- timer, framesPass.SAFE 5 s: a pass either side of the hold's end by
+					-- where a scan's pieces left the tick, so new may reach it up to that
+					-- timer later than old. Adding a scanner (3e99c76c's, FindGroupTargeting)
+					-- moved the phase 120 frames here; asleep or awake, the same bound.)
+					if ahead and t.sig == s.sig and t.at > s.at + SLACK and t.at <= s.at + SAFE_FRAMES and tEnd >= s.at - SLACK then
+						found = true
+						break
+					end
 					if ahead and from[i + 1] and t.sig == from[i + 1].sig and t.at <= from[i + 1].at then
 						found = true
 						break
@@ -420,7 +439,9 @@ for _, path in ipairs(SCENARIOS) do
 	-- Wakes: each no later than the old code's, a frame's slack (two for the mouse: its 0.06 s look).
 	for _, probe in ipairs({ "target", "settings", "modifier", "mouse", "durability", "camerapress", "fight" }) do
 		local o, n = old.lat[probe], new.lat[probe]
-		local slack = probe == "mouse" and 2 or 1
+		-- (And the modifier: it comes at the tick's next run, up to 0.1 s (3 frames) away by where a scan's
+		-- piece left the tick; an added scanner (3e99c76c's) moved that phase, 1 -> 3 frames here.)
+		local slack = (probe == "mouse" or probe == "modifier") and 2 or 1
 		-- (The old code never woke for it either (the scene there holds a camera press back, as fishing or the
 		-- quest camera do): nothing to compare, said so.)
 		local never = o ~= nil and o > 30 and n ~= nil and n > 30

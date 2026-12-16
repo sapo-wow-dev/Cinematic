@@ -10,7 +10,14 @@ local function Check(name, ok, detail)
 	if not ok then fails = fails + 1 end
 	print((ok and "PASS " or "FAIL ") .. name .. (detail and (" (" .. tostring(detail) .. ")") or ""))
 end
-local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
+-- (A click runs the button's OnClick: the stand-in's own does nothing, so the Frame log
+-- button's step ran on the one row's log, with no frame count: "attempt to compare number with nil".)
+local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function(w)
+	w.Methods.Click = function(self)
+		local click = self:GetScript("OnClick")
+		if click then click(self, "LeftButton") end
+	end
+end)
 local now, timers, tickers = 100, {}, {}
 GetTime = function() return now end
 debugprofilestop = debugprofilestop or function() return now * 1000 end

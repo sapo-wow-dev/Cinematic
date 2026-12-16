@@ -60,6 +60,14 @@ end
 local applies = 0
 local HookAuras = ns.PlateHookAuras
 ns.PlateHookAuras = function(...) applies = applies + 1 return HookAuras(...) end
+-- (The layout under test needs a layout that moves something: the dev copy's saved settings may hold none
+-- now, and the layout then never listens for the added event. A saved one is kept; else balanced, 2026-12-16.)
+if ns.PlateLayoutActive and not ns.PlateLayoutActive() and ns.db then
+	ns.db.plateLayoutData = { all = { parts = { cast = { y = -12.2 }, debuffs = { align = "center", to = "healthBar", gap = 5, side = "aboveleft" },
+		name = { width = 0.8, inbar = true }, castIcon = { scale = 0.98 }, crowd = { center = true }, health = { y = -12.5 },
+		castText = { y = -2.3 } } } }
+	if ns.PlateLayoutChanged then ns.PlateLayoutChanged() end
+end
 local layoutEvents
 for f in pairs(bench.byEvent.NAME_PLATE_UNIT_ADDED or {}) do
 	if tostring(rawget(f, "_simMade")):find("PlateLayout%.lua") then layoutEvents = f end

@@ -75,6 +75,9 @@ local function Run(ns, _, _, Flush)
 		end
 		if key and #line == 1 then
 			seen = seen + 1
+		elseif key and #line == 0 and #keys == 1 and ns.TabCarriesSwitch(key) then
+			-- (2026-12-16, 4dce64cc: a folder tab carrying the page's switch in itself: the line has none, not twice.)
+			seen = seen + 1
 		elseif key or #line > 0 then
 			Fail(("%s > %s (tab %s): %d switches in its top line, its page has %s"):format(hub, root, name, #line, tostring(key)))
 		end
@@ -154,7 +157,10 @@ local function Run(ns, _, _, Flush)
 	for _, switch in ipairs(Switches(panel, {})) do
 		if switch.key == "showInRaid" then raid = raid + 1 elseif switch.key == "showInParty" then party = party + 1 end
 	end
-	Check(raid == 1 and party == 0, ("Raid's own switch by its heading (%d), Party's not there too (%d)"):format(raid, party))
+	-- (2026-12-16, 4dce64cc: the Raid tab carries its switch inside itself while picked; the heading's is hidden, so not twice.)
+	local carried = ns.TabCarriesSwitch("showInRaid")
+	Check((raid == 1 or (raid == 0 and carried)) and party == 0,
+		("Raid's own switch by its heading (%d) or carried by its tab (%s), Party's not there too (%d)"):format(raid, tostring(carried), party))
 	-- A favorite: the star by the name, the switch right of it.
 	bar = Open("Card Vision")
 	ns.SetFavorite(ns.FavoriteHere(), true)

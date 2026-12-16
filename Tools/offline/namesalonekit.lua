@@ -196,13 +196,15 @@ for _, broken in ipairs({ false, true }) do
 	cine = true
 	Advance(10)
 	ns.TestKitRun("namesalone full") -- (every step, the proven ones too)
-	for _ = 1, 300 do
+	for _ = 1, 600 do
 		Advance(1)
 		-- (You attacking, when its box asks; 20 s of fight.)
 		local log = CinematicDB.namesAloneTestLog or {}
 		if not fight and not fightEnds and tostring(log[#log] or ""):find("ATTACK", 1, true) then
 			ns.ShowPlatesNow()
-			fight, fightEnds = true, now + 20
+			-- (60 s: the follow step's keys take longer than 20 s of pretend time, and the kit's
+			-- "Finish the fight" wait, since 2026-12-10, waits for a fight that is still on.)
+			fight, fightEnds = true, now + 60
 			wow.Fire("PLAYER_REGEN_DISABLED")
 		end
 	end
@@ -218,7 +220,7 @@ for _, broken in ipairs({ false, true }) do
 	cine = false
 	Advance(10)
 	local back = Get(ENEMIES) == "1" and Get("nameplateShowAll") == "0" and ns.db.handleNames == false
-	local ok = back and (broken and fail > 0 or not broken and done ~= nil and fail == 0 and pass == 72)
+	local ok = back and (broken and fail > 0 or not broken and done ~= nil and fail == 0 and pass == 74)
 	if not ok then fails = fails + 1 end
 	print(("%s %s (%d pass, %d fail, own back %s; %s)"):format(ok and "PASS" or "FAIL",
 		broken and "names never on their own: told" or "every verdict passes", pass, fail, tostring(back), tostring(done)))

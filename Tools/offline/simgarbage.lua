@@ -333,7 +333,11 @@ do
 	-- its addon loads; the raid scanner's throwaway tables gone.)
 	local ROUND_CUT = { ["scanner 1"] = true, ["issue reporter, bar art, detached"] = true }
 	for part, game in pairs(ROUND) do
-		local kb = parts[part] or 0
+		-- (The recorded minute's scanners are numbered as they were then. Forever's own scanner, the group targeting
+		-- prompt's (3e99c76c, 2026-12-16), went in first since: the recorded 1 is now 2 and 3 is 4. A minute
+		-- recorded again on this code is numbered as the code is: take this shift out then.)
+		local at = part:gsub("^scanner (%d+)$", function(n) return "scanner " .. (tonumber(n) + (ns.isRetail and 0 or 1)) end)
+		local kb = parts[at] or 0
 		if ROUND_CUT[part] then
 			Check(("BuildManagedListStep's %s well under the game's %.2f KB a round from before %s (recorded again: "
 				.. "move it back to held)"):format(part, game, CUT2), kb < game / 2, ("%.3f"):format(kb))

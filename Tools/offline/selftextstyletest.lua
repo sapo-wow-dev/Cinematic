@@ -144,7 +144,9 @@ local function Message()
 end
 -- (The kit, not the old start function; Slash.lua's old branch catches the
 -- command till it's gone, so through the kit's own entry.)
-local function Start() ns.TestKitRun("selftextstyle") end
+-- (Steps 1-4 and 6 by name: 7 combopair and 8 comboreal, added 2026-12-16, judge the real layout and the
+-- game's own combo texts, which this stand-in has neither of; they ask for the Follow HUD row here, as they should.)
+local function Start() ns.TestKitRun("selftextstyle samples looks real games mirror") end
 
 Check("the old start function is gone", ns.SelfTextStyleTest == nil)
 Check("a kit test", ns.TestKit.Has("selftextstyle") ~= nil)
