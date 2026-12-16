@@ -137,6 +137,10 @@ else
 		# (A Dev test making its own copy of a library step, Dev/TestSteps.lua: more
 		# copies than Tools/offline/stepslint-baseline.txt holds. They only go down.)
 		if [ -f Tools/offline/stepslint.py ]; then check stepslint "$python" -I Tools/offline/stepslint.py; fi
+		# (Secret values: an event handler using its unit before a secret check, or a
+		# stored GetText/GetAlpha with no check, more than Tools/offline/secretlint-baseline.txt
+		# holds. They only go down. Source lint, under a second.)
+		if [ -f Tools/offline/secretlint.py ]; then check secretlint "$python" -I Tools/offline/secretlint.py; fi
 		if [ -z "$load" ]; then
 			echo "pre-commit: tools only, the addon load isn't checked"
 		elif command -v lua5.1 >/dev/null 2>&1; then

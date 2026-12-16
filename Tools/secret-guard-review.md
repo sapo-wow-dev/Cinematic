@@ -229,6 +229,12 @@ code nobody has tested. Handled as its own stream, before any fix is written:
     `ns.NoteSecretSkip` line. Skip only, no substitute. Test: extend Tools/offline/eventunitsecret.lua (secretstandin.lua) with a handler
     per site fed a secret unit: no error, issecretvalue called first, plain results identical; matrix CELL lines through the audit kit for the plain case.
 - Group D, tooling (no game behavior): ratchet rules 1 and 2, built only after measuring false positives and recall.
+  - BUILT 2026-12-16 (d4a01e5d): Tools/offline/secretlint.py + secretlint-baseline.txt, measured in Tools/audits/2026-12-16-secret-ratchet.md.
+    Handler rule: 8 of the 11 Group B handlers found on the old code; misses the far use (past 40 lines), an alias (`token = unit`) and a named function.
+    Store rule: a pattern guard, recall not measured on a known finding. Baseline went 5 -> 3 (c5f7ac87 guarded CooldownRing and Tracking) -> 2 (34d82120 SelfTextStyle);
+    the 2 left are QoL/WheelsPage.lua EditBox text (false positives, never secret).
+  - Wired into Tools/hooks/pre-commit (check secretlint, with stepslint) so a rise in the count refuses the commit; `--selftest` has 10 cases (7 handler, 3 store).
+  - Not built: the "15 known findings" and "50 guarded sites" tests below (the card's measured recall stands in); recall for aliases and named handlers.
 
 ## Tests (written first; each must FAIL on the current code, then pass after the fix)
 
