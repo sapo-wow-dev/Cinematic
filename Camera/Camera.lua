@@ -1655,7 +1655,12 @@ function ns.HookCameraInput()
 		local editBox = _G["ChatFrame" .. i .. "EditBox"]
 		if editBox then
 			editBox:HookScript("OnTextChanged", function(self)
-				local command = (self:GetText() or ""):match("^(/%S+)")
+				-- (The text can be secret (a player's log, 2026-12-16: 80 errors, in a
+				-- battleground; what made it secret isn't known): a secret can't be
+				-- matched, so that keystroke is skipped.)
+				local text = self:GetText()
+				if issecretvalue and issecretvalue(text) then return end
+				local command = (text or ""):match("^(/%S+)")
 				if command then
 					typedCommand, typedAt = command:lower(), GetTime()
 				end

@@ -1613,4 +1613,22 @@ by [tail call]: ? < [C]: in function 'RunBinding' < [cvartrace key]:1: in main c
 [CinematicDev/Style/StylePages.lua]:4168: in function 'Refresh']],
     source = "a pasted error, 2026-12-15 (Name Style Max size, uncommitted)",
   },
+  {
+    id = "chat-edit-box-secret-text",
+    status = "fixed",
+    title = "Typed-emote note read a chat edit box's secret text (Camera.lua OnTextChanged), x80, the error guard stopped Cinematic",
+    match = { all = { "Camera/Camera.lua", "attempt to index a secret string value" } },
+    why = {
+      call = "self:GetText():match(...) in the OnTextChanged hook on ChatFrameNEditBox",
+      caller = "the game's edit box, on every text change",
+      path = "in a battleground -> Guild & Communities (J) opened -> the edit box text read secret -> match indexed it, 5 errors in 3 sec -> the guard stopped Cinematic until /reload",
+      rule = "a secret string can't be indexed or matched; ask issecretvalue first (what makes this text secret is not known)",
+      pattern = "a GetText() on a game edit box matched without issecretvalue",
+    },
+    dont = "Ask issecretvalue of any text read from a game frame before matching, indexing or joining it.",
+    fix = "2026-12-16: the hook skips a secret text. Tools/offline/typedemotesecret.lua 4 (fails on the old code)",
+    seen = { "2026-12-16" },
+    example = [[ERROR: Interface/AddOns/Cinematic/Camera/Camera.lua:1658: attempt to index a secret string value (execution tainted by 'Cinematic')]],
+    source = "a player log, v2.1.59, Forever, 2026-12-16 10:09:45 (bug B72)",
+  },
 }
