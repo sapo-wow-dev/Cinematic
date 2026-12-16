@@ -922,7 +922,11 @@ end
 -- For /cine debug minimap.
 function ns.MinimapIconState()
 	local methods = {}
-	for method in pairs(ns.BLOB_ALPHAS) do methods[#methods + 1] = method:gsub("^Set", ""):gsub("Alpha$", "") end
+	-- (With the value put back to: a 0 there, kept from something that set it, would
+	-- leave the areas gone with the map up, B75.)
+	for method, value in pairs(ns.BLOB_ALPHAS) do
+		methods[#methods + 1] = method:gsub("^Set", ""):gsub("Alpha$", "") .. "=" .. tostring(value)
+	end
 	table.sort(methods)
 	return ("icons hidden %s (scale %s, put back to %s), kept full size %s; quest areas hidden %s (%s)"):format(
 		tostring(iconsHidden), tostring(iconsHidden and tinyUsed or iconScale), tostring(iconScale),
