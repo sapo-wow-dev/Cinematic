@@ -351,6 +351,62 @@ local function RunClient(client)
 	Advance(40)
 	Check("nothing starts after the stop", Kit.Running() == nil and Result("qe") == nil)
 
+	-- Unqueue (the user, 2026-12-16: "there is no way to unqueue a test"): a row's x
+	-- takes one waiting test off the queue, Clear waiting the rest; each gets the
+	-- result line CANCELLED, never runs, and the end counts only what could run.
+	ns.TestQueueList = { { id = "ux1", test = "kitcheck", args = "", session = "S" },
+		{ id = "ux2", test = "kitcheck", args = "", session = "S" },
+		{ id = "ux3", test = "kitcheck", args = "", session = "S" },
+		{ id = "ux4", test = "kitcheck", args = "", session = "S" } }
+	Q.Start()
+	Advance(4)
+	run = Kit.Running()
+	Q.UpdateTracker()
+	local xRow
+	for _, row in ipairs(Q.tracker.rows) do if row.id == "ux2" then xRow = row end end
+	local runRow
+	for _, row in ipairs(Q.tracker.rows) do if row.id == "ux1" then runRow = row end end
+	Check("unqueue: a waiting row has its x, the running one hasn't", xRow and xRow.x:IsShown() and runRow and not runRow.x:IsShown())
+	Check("unqueue: Clear waiting is up", Q.tracker.clear:IsShown())
+	Click(xRow.x)
+	Check("unqueue: ux2 CANCELLED, not run", (Result("ux2") or ""):find("result=CANCELLED", 1, true) ~= nil, Result("ux2"))
+	Check("unqueue: the one running isn't touched, ux3 still waits", Kit.Running() == run and Result("ux1") == nil and Result("ux3") == nil)
+	Check("unqueue: the one going can't be taken off", Q.Unqueue("ux1") == false)
+	Click(Q.tracker.clear)
+	Check("Clear waiting: ux3 and ux4 CANCELLED", (Result("ux3") or ""):find("result=CANCELLED", 1, true) ~= nil
+		and (Result("ux4") or ""):find("result=CANCELLED", 1, true) ~= nil, tostring(Result("ux3")) .. " | " .. tostring(Result("ux4")))
+	Advance(120)
+	Check("unqueue: ux1 DONE, the queue ends counting only it", (Result("ux1") or ""):find("result=DONE", 1, true) ~= nil
+		and box:find("Test queue done: 1 of 1 run", 1, true) ~= nil, box .. " | " .. tostring(Has(CinematicDB.testQueue_ux1Log, "FAIL")))
+	Check("unqueue: nothing left to offer", #Q.Pending() == 0)
+	Kit.HideButtons()
+	Q.HideTracker()
+	CinematicDB.testQueueRun = nil
+
+	-- Stop and drop rest: this one STOPPED, the rest CANCELLED (Stop queue keeps them).
+	ns.TestQueueList = { { id = "ud1", test = "kitcheck", args = "", session = "S" }, { id = "ud2", test = "kitcheck", args = "", session = "S" } }
+	Q.Start()
+	Advance(4)
+	run = Kit.Running()
+	Check("the test's row has Stop and drop rest", run and run.buttons and run.buttons["Stop and drop rest"] ~= nil)
+	Click(run.buttons["Stop and drop rest"])
+	Check("Stop and drop rest: ud1 STOPPED, ud2 CANCELLED, nothing left", (Result("ud1") or ""):find("result=STOPPED", 1, true) ~= nil
+		and (Result("ud2") or ""):find("result=CANCELLED", 1, true) ~= nil and #Q.Pending() == 0,
+		tostring(Result("ud1")) .. " | " .. tostring(Result("ud2")))
+	Advance(40)
+	Check("nothing starts after it", Kit.Running() == nil)
+	Kit.HideButtons()
+	Q.HideTracker()
+
+	-- The picker's Drop checked: the checked queued tests off the queue for good.
+	ns.TestQueueList = { { id = "pk1", test = "kitcheck", args = "", session = "S" }, { id = "pk2", test = "kitcheck", args = "", session = "S" } }
+	Q.Open()
+	Check("picker: a Drop checked button", Q.buttons and Q.buttons["Drop checked"] ~= nil)
+	Click(Q.buttons["Drop checked"])
+	Check("Drop checked: both CANCELLED, none left, the picker shows none queued", (Result("pk1") or ""):find("result=CANCELLED", 1, true) ~= nil
+		and (Result("pk2") or ""):find("result=CANCELLED", 1, true) ~= nil and #Q.Pending() == 0)
+	Q.Close()
+
 	-- Requeue: stopped with no result, the next runs, then it runs again at the end.
 	ns.TestQueueList = { { id = "rq1", test = "kitcheck", args = "", session = "S" }, { id = "rq2", test = "kitcheck", args = "1", session = "S" } }
 	Q.Start()

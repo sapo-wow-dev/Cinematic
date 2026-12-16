@@ -206,8 +206,15 @@ local function RunClient(client)
 	local labels = {}
 	for label in pairs(run.buttons or {}) do labels[#labels + 1] = label end
 	table.sort(labels)
-	Check("row: answers, Edit Mode, Skip step, Stop, Report issue", table.concat(labels, ",") == "No,Open Edit Mode,Report issue,Skip step,Stop,Yes",
+	Check("row: answers, Edit Mode, Skip step, Stop, More (Report issue behind it)", table.concat(labels, ",") == "More,No,Open Edit Mode,Report issue,Skip step,Stop,Yes",
 		table.concat(labels, ","))
+	-- (The small row is Skip step, Stop, More; More opens the rest in the same row, Less closes it.)
+	local more, report = run.buttons.More, run.buttons["Report issue"]
+	Check("More: Report issue hidden until it's opened", more and more:IsShown() and report and not report:IsShown())
+	Click(more)
+	Check("More opened: Report issue shown, the button says Less", report:IsShown() and more:GetText() == "Less", more:GetText())
+	Click(more)
+	Check("Less: Report issue hidden again, the button says More", not report:IsShown() and more:GetText() == "More", more:GetText())
 	-- (What you're asked to click: big, under the box, glowing; the controls small up top. 2026-11-25.)
 	local yes, stop = run.buttons.Yes, run.buttons.Stop
 	Check("the answers and Edit Mode are big, in their own row", table.concat(ns.TestKit.bigLabels or {}, ",") == "No,Open Edit Mode,Yes"
@@ -703,6 +710,13 @@ local function RunClient(client)
 	Advance(1)
 	Check("needs: on again, the step goes on", steps.two == true and Has(nlog, "needs Shoulder Cam: on now") ~= nil)
 	Check("needs: no FAIL for a pause", not Has(nlog, "verdict FAIL"))
+	-- The in-game overlay test (Dev/OverlayStackTest.lua) runs to its end here: its three
+	-- steps, no Lua error. (The stand-in has no geometry, so its verdicts are for the game.)
+	ns.HandleSlash("debug overlaystack")
+	Advance(30)
+	local olog = CinematicDB.overlayStackTestLog
+	Check("overlaystack: its three steps ran, no Lua error", Has(olog, "step 3 later") ~= nil and not Has(olog, "[Ee]rror:"),
+		Has(olog, "[Ee]rror:"))
 end
 
 RunClient("forever")

@@ -964,6 +964,12 @@ end
 -- 2026-11-25: "reload needs to be more obvious ... when you need me to hit a
 -- button it needs to be easily readable"; it was one of six small red
 -- buttons above the box). Skip step / Stop / Stop queue... stay up top, small.
+local moreOpen, relay = false, nil
+-- The "More" button's click: opens or closes the rest of the small row.
+function Kit.ToggleMore()
+	moreOpen = not moreOpen
+	if relay then relay() end
+end
 local BIG_W, BIG_H, BIG_FONT = 240, 46, 20
 local bigHolder, glows = nil, {}
 local function BigHolder()
@@ -1023,6 +1029,25 @@ local function Style(button, big)
 	button:SetSize(big and math.max(BIG_W, width) or math.max(90, width), big and BIG_H or 26)
 end
 
+-- The lowest edge of what the kit has on screen (its box, the big buttons
+-- under it), in screen units; nil when none is up. Banners (ns.TestPrompt)
+-- place themselves under it, so nothing covers Reload. Asked at 4 a second
+-- by a shown banner only.
+function Kit.StackBottom()
+	local low
+	for _, frame in ipairs({ ns.padTestBox or false, bigHolder or false }) do
+		if frame and frame:IsShown() then
+			local bottom, scale = frame:GetBottom(), frame:GetEffectiveScale()
+			if bottom and scale then
+				bottom = bottom * scale
+				if not low or bottom < low then low = bottom end
+			end
+		end
+	end
+	return low
+end
+ns.TestStackBottom = Kit.StackBottom
+
 local function HideButtons()
 	for _, button in ipairs(plain) do button:Hide() end
 	if not InCombatLockdown() then for _, button in pairs(secure) do button:Hide() end end
@@ -1062,6 +1087,7 @@ function Kit.ShowButtons(entries)
 	bar:SetScale(UIParent:GetEffectiveScale())
 	bigBar:SetScale(UIParent:GetEffectiveScale())
 	local small, big, byLabel, n = {}, {}, {}, 0
+	local menuList = {} -- (the "More" menu's buttons: made, clickable by label, shown only while it's open)
 	local fight = InCombatLockdown()
 	for _, entry in ipairs(entries or {}) do
 		if type(entry) == "string" then entry = { label = entry, big = true } end
@@ -1084,8 +1110,9 @@ function Kit.ShowButtons(entries)
 			end
 			isBig = button:GetParent() == bigBar
 			Style(button, isBig)
-			local list = isBig and big or small
+			local list = isBig and big or (entry.menu and menuList or small)
 			list[#list + 1] = button
+			if entry.more then Kit.moreButton = button end
 			byLabel[entry.label or (SECURE[entry.kind] and SECURE[entry.kind].label) or "?"] = button
 		end
 	end
@@ -1101,7 +1128,22 @@ function Kit.ShowButtons(entries)
 		end
 		if #buttons > 0 then row:Show() end
 	end
-	Lay(bar, small, GAP)
+	-- The small row: Skip step, Stop and More; More opens the rest in the
+	-- same row (Stop queue, Stop and drop rest, Requeue, Later, Report issue).
+	if #menuList == 0 then moreOpen, Kit.moreButton = false, nil end
+	relay = function()
+		local row = {}
+		for _, button in ipairs(small) do row[#row + 1] = button end
+		for _, button in ipairs(menuList) do
+			if moreOpen then row[#row + 1] = button else button:Hide() end
+		end
+		if Kit.moreButton then
+			Kit.moreButton:SetText(moreOpen and "Less" or "More")
+			Style(Kit.moreButton, false)
+		end
+		Lay(bar, row, GAP)
+	end
+	relay()
 	Lay(bigBar, big, 22)
 	Kit.bigLabels = {}
 	for label, button in pairs(byLabel) do
@@ -1227,15 +1269,26 @@ function Run:Buttons(extra)
 	end
 	if run.step then entries[#entries + 1] = { label = "Skip step", fn = function() run:SkipStep() end } end
 	entries[#entries + 1] = { label = "Stop", fn = function() Kit.Finish(run, false) end }
-	-- (A run from the test queue, Dev/TestQueue.lua: stops the rest too.)
-	if Kit.queueStop then entries[#entries + 1] = { label = "Stop queue", fn = function() Kit.queueStop(run) end } end
+	-- The rest sit behind "More" (the small row was six buttons wide, over the
+	-- box's edge; the user, 2026-12-16: the frames clash). Still made, so
+	-- they're clickable by label.
+	local menu = {}
+	local function Menu(label, fn) menu[#menu + 1] = { label = label, menu = true, fn = fn } end
+	-- (A run from the test queue, Dev/TestQueue.lua: stops the rest too; they wait for the next /reload.)
+	if Kit.queueStop then Menu("Stop queue", function() Kit.queueStop(run) end) end
+	-- (Stops it and takes every test not run off the queue.)
+	if Kit.queueDrop then Menu("Stop and drop rest", function() Kit.queueDrop(run) end) end
 	-- (Messed it up: this one stopped, unrecorded, and run again at the queue's end.)
-	if Kit.queueRequeue then entries[#entries + 1] = { label = "Requeue", fn = function() Kit.queueRequeue(run) end } end
+	if Kit.queueRequeue then Menu("Requeue", function() Kit.queueRequeue(run) end) end
 	-- (Wrong character or place: this one stopped, unrecorded, kept queued for the next login.)
-	if Kit.queueLater then entries[#entries + 1] = { label = "Later", fn = function() Kit.queueLater(run) end } end
+	if Kit.queueLater then Menu("Later", function() Kit.queueLater(run) end) end
 	-- (Something wrong with the test itself: say so, with its step. The
 	-- report box is the test queue's, Dev/TestQueue.lua.)
-	if Kit.reportIssue then entries[#entries + 1] = { label = "Report issue", fn = function() Kit.reportIssue(run) end } end
+	if Kit.reportIssue then Menu("Report issue", function() Kit.reportIssue(run) end) end
+	if #menu > 0 then
+		entries[#entries + 1] = { label = "More", more = true, fn = function() Kit.ToggleMore() end }
+		for _, entry in ipairs(menu) do entries[#entries + 1] = entry end
+	end
 	self.buttons = Kit.ShowButtons(entries)
 	local labels = {}
 	for label in pairs(self.buttons) do labels[#labels + 1] = label end
@@ -2071,6 +2124,7 @@ function Kit.WrapTestPrompt()
 	local base = ns.TestPrompt
 	if Kit.testPromptWrapped or type(base) ~= "function" then return end
 	Kit.testPromptWrapped = true
+	Kit.RawTestPrompt = base -- (the banner itself: the SOLO notice at login comes before any run, so it is one; the overlay test shows it)
 	ns.TestPrompt = function(msg, seconds)
 		local run, box = current, ns.padTestBox
 		if run and not run.stopped and box and box.sub and box:IsShown() then

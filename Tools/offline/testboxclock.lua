@@ -51,5 +51,32 @@ if prompt then
 	Check("the panel around the words", prompt.panel:GetWidth() > prompt.text:GetWidth()
 		and prompt.panel:GetHeight() > prompt.text:GetStringHeight(), ("%.0fx%.0f"):format(prompt.panel:GetWidth(), prompt.panel:GetHeight()))
 end
+-- (The banner sits under the kit's box and big buttons, never over Reload: the
+-- SOLO banner covered both, the user, 2026-12-16. The stand-in has no real
+-- geometry: the box's bottom and the banner frame's top are set here.)
+if prompt then
+	local function Y() local _, _, _, _, y = prompt.text:GetPoint(1) return y end
+	local boxBottom, promptTop, promptHeight, promptScale = rawget(box, "GetBottom"), rawget(prompt, "GetTop"), rawget(prompt, "GetHeight"), rawget(prompt, "GetEffectiveScale")
+	rawset(box, "GetBottom", function() return 500 end)
+	rawset(box, "GetEffectiveScale", function() return 1 end)
+	rawset(box, "IsShown", function() return true end)
+	rawset(prompt, "GetTop", function() return 1000 end)
+	rawset(prompt, "GetHeight", function() return 1000 end)
+	rawset(prompt, "GetEffectiveScale", function() return 1 end)
+	prompt.placedY = nil
+	ns.TestPromptPlace()
+	Check("banner: under the box's bottom (500 - 1000 - 24), not 20% down over it", Y() == -524, tostring(Y()))
+	rawset(box, "GetBottom", function() return 900 end)
+	ns.TestPromptPlace()
+	Check("banner: a box higher up leaves it at its own 20% spot", Y() == -200, tostring(Y()))
+	rawset(box, "IsShown", function() return false end)
+	rawset(box, "GetBottom", function() return 100 end)
+	ns.TestPromptPlace()
+	Check("banner: a hidden box doesn't push it", Y() == -200, tostring(Y()))
+	rawset(box, "GetBottom", boxBottom)
+	rawset(prompt, "GetTop", promptTop)
+	rawset(prompt, "GetHeight", promptHeight)
+	rawset(prompt, "GetEffectiveScale", promptScale)
+end
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 if fails > 0 then os.exit(1) end

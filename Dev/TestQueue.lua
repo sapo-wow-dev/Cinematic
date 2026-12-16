@@ -362,6 +362,22 @@ end
 
 local function State() return CinematicDB.testQueueRun end
 
+-- The row between tests (the next one's name on the box): the two ways out.
+function Q.StopButtons()
+	return {
+		{ label = "Stop queue", fn = function() Q.Stop() end },
+		{ label = "Stop and drop rest", fn = function() Q.StopDrop() end },
+	}
+end
+
+-- The next test that will run: one taken off the queue by you is passed over.
+local function NextEntry(state)
+	for i = (state.index or 0) + 1, #state.ids do
+		local id = state.ids[i]
+		if not (state.cancelled and state.cancelled[id]) then return ById(id) end
+	end
+end
+
 -- The queue moved on since this login (a test resumed by its Reload button
 -- ended, the next one started): it's going, not cut off. (The kit resumes a
 -- test 2 s after the reload, Q.Login looks at 5 s: a test whose last steps
@@ -386,7 +402,7 @@ function Q.Position(state)
 	local seen, at, total, tries = {}, 0, 0, 0
 	local id = state.ids[state.index or 0]
 	for i, each in ipairs(state.ids) do
-		if not seen[each] then
+		if not seen[each] and not (state.cancelled and state.cancelled[each]) then
 			seen[each] = true
 			total = total + 1
 			if i <= (state.index or 0) then at = at + 1 end
@@ -411,6 +427,7 @@ end
 -- is on"; a test's own DONE box read as the end of the queue).
 local function Hook(on)
 	Kit.queueStop = on and function(run) Q.Stop(run) end or nil
+	Kit.queueDrop = on and function(run) Q.StopDrop(run) end or nil
 	Kit.queueRequeue = on and function(run) Q.Requeue(run) end or nil
 	Kit.queueLater = on and function(run) Q.Later(run) end or nil
 	Kit.boxPrefix = on and function()
@@ -462,7 +479,7 @@ function Q.Finish(how)
 	-- (Each test once: a requeued one is in ids twice.)
 	local fails, ran, total, done, seen = 0, 0, 0, DoneIds(), {}
 	for _, id in ipairs(state.ids) do
-		if not seen[id] then
+		if not seen[id] and not (state.cancelled and state.cancelled[id]) then
 			seen[id] = true
 			total = total + 1
 			if state.failed and state.failed[id] then fails = fails + 1 end
@@ -565,7 +582,7 @@ function Q.Next()
 	local id = state.ids[state.index]
 	if not id then return Q.Finish("done") end
 	local entry = ById(id)
-	if not entry then return Q.Next() end
+	if not entry or (state.cancelled and state.cancelled[id]) then return Q.Next() end
 	if (Kit.Has(entry.test) or (Kit.OldTest and Kit.OldTest(entry.test))) and not state.fightOk and Q.InFight() then
 		return Q.WaitFight(state, entry)
 	end
@@ -598,7 +615,7 @@ function Q.Next()
 			or ("Not known if it needs you (" .. words .. ")"),
 			SessionOf(entry), entry.note and entry.note ~= "" and (" (" .. entry.note .. ")") or ""),
 		kind == "off" and 0.4 or 1, kind == "off" and 1 or 0.82, kind == "off" and 0.55 or 0)
-	Kit.ShowButtons({ { label = "Stop queue", fn = function() Q.Stop() end } })
+	Kit.ShowButtons(Q.StopButtons())
 	C_Timer.After(GAP, function()
 		local now = State()
 		if now ~= state or state.stopped or state.current ~= id or Going() then return end
@@ -807,7 +824,7 @@ function Q.StartOld(state, entry)
 	Box(("%s\n%s"):format(Where(state, entry), Title(entry)),
 		("Older test: %s. From %s%s. Starting..."):format(words, entry.session or "?",
 			entry.note and entry.note ~= "" and (" (" .. entry.note .. ")") or ""), 0.55, 0.7, 1)
-	Kit.ShowButtons({ { label = "Stop queue", fn = function() Q.Stop() end } })
+	Kit.ShowButtons(Q.StopButtons())
 	C_Timer.After(GAP, function()
 		local now = State()
 		if now ~= state or state.stopped or state.current ~= entry.id then return end
@@ -846,7 +863,7 @@ function Q.OldDone()
 	if not entry then return Q.Next() end
 	local pass, fail = OldResult(entry, "done")
 	if fail > 0 then state.failed = state.failed or {}; state.failed[entry.id] = true end
-	local nextEntry = ById(state.ids[(state.index or 0) + 1])
+	local nextEntry = NextEntry(state)
 	Box(("%s\n%s done: %d PASS, %d FAIL lines."):format(Where(state, entry), Title(entry), pass, fail),
 		nextEntry and ("Next: %s, from %s. Starting in a moment..."):format(Title(nextEntry), tostring(nextEntry.session or "?"))
 			or "That was the last one. Wrapping up...",
@@ -891,7 +908,7 @@ function Q.Requeue(run)
 		run:Log("REQUEUED by you at step " .. tostring(run.stepNumber or "-") .. ": this run doesn't count")
 		Kit.Finish(run, false)
 	end
-	local nextEntry = ById(state.ids[(state.index or 0) + 1])
+	local nextEntry = NextEntry(state)
 	-- (The whole test again, as queued: its settings put back by the stop, then
 	-- every step from the first. A quick hands-off first step lands you on the
 	-- same YOUR TURN step at once, which read as "just that one step".)
@@ -901,7 +918,7 @@ function Q.Requeue(run)
 	Box(("%s\n%s requeued: %s."):format(Where(state, entry), Title(entry), again),
 		nextEntry and nextEntry ~= entry and ("At the end of the queue. Next: %s, from %s. Starting in a moment...")
 			:format(Title(nextEntry), tostring(nextEntry.session or "?")) or "Starting it over in a moment...", 1, 0.82, 0)
-	Kit.ShowButtons({ { label = "Stop queue", fn = function() Q.Stop() end } })
+	Kit.ShowButtons(Q.StopButtons())
 	C_Timer.After(GAP, Q.Next)
 end
 
@@ -927,6 +944,56 @@ function Q.Later(run)
 	Q.Stop()
 end
 
+-- Taking tests off the queue (the user, 2026-12-16: "there is no way to
+-- unqueue a test"). A test not run yet is marked done with the result line
+-- CANCELLED by you, so the session waiting on it sees it ended (testqueue.py
+-- wait prints it) and it's never offered again. Mid-run, it stays in the
+-- run's list (the panel shows it SKIPPED) and Q.Next passes it by.
+local CANCELLED = "CANCELLED by you (taken off the queue before it ran)"
+function Q.Cancel(entry)
+	if not (entry and entry.id) then return end
+	Record(entry, CANCELLED)
+end
+
+-- One waiting test of the run going. False when it can't be: it is the one
+-- going, it has a result, or no run.
+function Q.Unqueue(id)
+	local state = State()
+	if not (state and id and not state.stopped and not state.ended) then return false end
+	if state.current == id or (state.results and state.results[id]) then return false end
+	local waiting = false
+	for i = (state.index or 0) + 1, #state.ids do
+		if state.ids[i] == id then waiting = true break end
+	end
+	local entry = ById(id)
+	if not (waiting and entry) then return false end
+	state.cancelled = state.cancelled or {}
+	state.cancelled[id] = true
+	if state.requeued then state.requeued[id] = nil end
+	Q.KeepResult(entry, "skipped", nil, "cancelled by you")
+	Q.Cancel(entry)
+	Note(("cancelled by you: id=%s test=%s, taken off the queue"):format(id, entry.test))
+	if tracker and tracker:IsShown() then Q.UpdateTracker() end
+	return true
+end
+
+-- Every waiting test of the run going: how many.
+function Q.DropRest()
+	local state = State()
+	if not state then return 0 end
+	local ids, n = {}, 0
+	for i = (state.index or 0) + 1, #state.ids do ids[#ids + 1] = state.ids[i] end
+	for _, id in ipairs(ids) do if Q.Unqueue(id) then n = n + 1 end end
+	return n
+end
+
+-- Stop queue, and the rest off the queue too (Stop queue alone leaves them
+-- for the next /reload).
+function Q.StopDrop(run)
+	Q.DropRest()
+	Q.Stop(run)
+end
+
 -- The kit's end of a run: this queue's, if it's the one going.
 Kit.onFinish = function(run, done, summary)
 	local state = State()
@@ -942,14 +1009,14 @@ Kit.onFinish = function(run, done, summary)
 		tostring(summary or "")), run)
 	if state.stopped then return end
 	-- (Between tests: this one's result and what comes next, never "/reload".)
-	local nextEntry = ById(state.ids[(state.index or 0) + 1])
+	local nextEntry = NextEntry(state)
 	Box(("%s\n%s %s: %d pass, %d fail, %d skip."):format(Where(state, entry), Title(entry),
 		done and "done" or "stopped", run.pass, run.fail, run.skip),
 		nextEntry and ("Next: %s, from %s (%s). Starting in a moment..."):format(Title(nextEntry), tostring(nextEntry.session or "?"),
 			({ off = "hands off", you = "needs you" })[Q.Needs(nextEntry.test, nextEntry)] or "not known if it needs you")
 			or "That was the last one. Wrapping up...",
 		run.fail > 0 and 1 or 0.3, run.fail > 0 and 0.4 or 1, 0.3)
-	Kit.ShowButtons(nextEntry and { { label = "Stop queue", fn = function() Q.Stop() end } } or {})
+	Kit.ShowButtons(nextEntry and Q.StopButtons() or {})
 	C_Timer.After(GAP, Q.Next)
 end
 
@@ -1455,6 +1522,14 @@ local function Build()
 	later:SetText("Not now")
 	later:SetScript("OnClick", function() Q.Close() end)
 	panel.buttons["Not now"] = later
+	-- Off the queue for good: the checked ones a session queued (not "Not now",
+	-- which keeps them for the next login).
+	local drop = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+	drop:SetSize(150, 24)
+	drop:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -40, -12)
+	drop:SetText("Drop checked")
+	drop:SetScript("OnClick", function() Q.DropChecked() end)
+	panel.buttons["Drop checked"] = drop
 end
 
 function Q.Close()
@@ -1482,6 +1557,21 @@ function Q.RunChecked()
 	if #list == 0 then return end
 	Q.Close()
 	Q.Start(list)
+end
+
+-- The picker: the checked tests a session queued, off the queue for good
+-- (each gets the result line CANCELLED by you). Returns how many.
+function Q.DropChecked()
+	if State() then return 0 end
+	local n = 0
+	for _, item in ipairs(model.items or {}) do
+		if item.kind == "test" and item.entry and model.checked[Key(item)] then
+			Q.Cancel(item.entry)
+			n = n + 1
+		end
+	end
+	if n > 0 then Q.Open() end
+	return n
 end
 
 -- Opens the picker (not while a run goes). Returns its buttons by label.
@@ -1611,6 +1701,13 @@ local function Tracker()
 	f.count:SetPoint("TOPRIGHT", -14, -14)
 	if f.count.SetJustifyH then f.count:SetJustifyH("RIGHT") end
 	-- What's going now: the big chip and its words.
+	-- Every waiting test off the queue at once.
+	f.clear = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+	f.clear:SetSize(120, 22)
+	f.clear:SetPoint("TOPLEFT", 110, -9)
+	f.clear:SetText("Clear waiting")
+	f.clear:SetScript("OnClick", function() Q.DropRest() end)
+	f.clear:Hide()
 	f.chip = CreateFrame("Frame", nil, f)
 	f.chip:SetSize(TW - 28, 30)
 	f.chip:SetPoint("TOPLEFT", 14, -38)
@@ -1631,10 +1728,28 @@ local function Tracker()
 		row.status:SetWidth(62)
 		row.title = Text(row, 13, 1, 1, 1)
 		row.title:SetPoint("TOPLEFT", 66, -2)
-		row.title:SetWidth(TW - 28 - 66)
+		row.title:SetWidth(TW - 28 - 66 - 24)
 		row.detail = Text(row, 11, 0.6, 0.6, 0.6)
 		row.detail:SetPoint("TOPLEFT", 66, -18)
 		row.detail:SetWidth(TW - 28 - 66)
+		-- A waiting test's x: takes it off the queue (Q.Unqueue).
+		row.x = CreateFrame("Button", nil, row)
+		row.x:SetSize(22, 22)
+		row.x:SetPoint("TOPRIGHT", row, "TOPRIGHT", 0, -1)
+		row.x.back = Fill(row.x, "BACKGROUND", 1, 0.4, 0.35, 0.18)
+		row.x.back:SetAllPoints()
+		row.x.mark = Text(row.x, 14, 1, 0.5, 0.45)
+		row.x.mark:SetPoint("CENTER", 0, 1)
+		row.x.mark:SetText("x")
+		row.x:SetScript("OnClick", function() if row.id then Q.Unqueue(row.id) end end)
+		row.x:SetScript("OnEnter", function(self)
+			if not GameTooltip then return end
+			GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+			GameTooltip:SetText("Take this test off the queue")
+			GameTooltip:Show()
+		end)
+		row.x:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+		row.x:Hide()
 		row.line = Fill(row, "BORDER", 1, 1, 1, 0.06)
 		row.line:SetPoint("BOTTOMLEFT")
 		row.line:SetPoint("BOTTOMRIGHT")
@@ -1690,7 +1805,7 @@ function Q.TrackerNow(state)
 		local asked = mode == "you" and run.asked and ("\n|cffffc070%s|r"):format(run.asked) or ""
 		return mode, ("%s, %s%s"):format(Title(entry), step, asked)
 	end
-	local nextEntry = ById(state.ids[(state.index or 0) + 1])
+	local nextEntry = NextEntry(state)
 	return "starting", nextEntry and ("%s, from %s"):format(Title(nextEntry), Short(nextEntry.session)) or "Wrapping up..."
 end
 
@@ -1725,6 +1840,7 @@ function Q.UpdateTracker()
 		local entry = id and ById(id)
 		if entry then
 			shown = shown + 1
+			row.id = id
 			row:ClearAllPoints()
 			row:SetPoint("TOPLEFT", f, "TOPLEFT", 14, y)
 			y = y - TROW_H
@@ -1753,11 +1869,20 @@ function Q.UpdateTracker()
 					or needWords
 			end
 			row.detail:SetText(("|cff9a9a9a%s|r  %s"):format(Short(entry.session), detail or ""))
+			-- (The x only on a test that hasn't run, in a run that's still going.)
+			row.x:SetShown(key == "waiting" and State() == state and not state.stopped and not state.ended)
 			row:Show()
 		else
+			row.id = nil
+			row.x:Hide()
 			row:Hide()
 		end
 	end
+	local waitingCount = 0
+	for _, id in ipairs(ids) do
+		if not results[id] and id ~= state.current then waitingCount = waitingCount + 1 end
+	end
+	f.clear:SetShown(waitingCount > 0 and State() == state and not state.stopped and not state.ended)
 	if #ids > TROWS then
 		f.rows[TROWS].detail:SetText(f.rows[TROWS].detail:GetText() .. ("  |cff6e6e6e(%d more)|r"):format(#ids - TROWS))
 	end

@@ -1680,6 +1680,33 @@ local listParts = false
 -- when chat is hidden (a profile that fades it): on WorldFrame, so a
 -- hidden UI doesn't take it too. Gone after a few seconds.
 local promptFrame
+-- Where the words sit: 20% down, but below any of the game's popups that are
+-- up (not over its buttons: a test asking to click one hid it, the user,
+-- 2026-11-23) and below the test kit's box and the big buttons under it (the
+-- SOLO banner covered Reload, the user, 2026-12-16). Points are set only when
+-- the spot changed.
+function ns.TestPromptPlace()
+	local frame = promptFrame
+	if not (frame and frame.text) then return end
+	local y = -frame:GetHeight() * 0.2
+	local scale, top = frame:GetEffectiveScale(), frame:GetTop()
+	for i = 1, (_G.STATICPOPUP_NUMDIALOGS or 4) do
+		local popup = _G["StaticPopup" .. i]
+		local bottom = popup and popup:IsShown() and popup:GetBottom()
+		if bottom and top and scale > 0 then
+			y = math.min(y, bottom * popup:GetEffectiveScale() / scale - top - 40)
+		end
+	end
+	local kitBottom = ns.TestStackBottom and ns.TestStackBottom()
+	if kitBottom and top and scale > 0 then
+		y = math.min(y, kitBottom / scale - top - 24)
+	end
+	y = math.floor(y + 0.5)
+	if frame.placedY == y then return end
+	frame.placedY = y
+	frame.text:ClearAllPoints()
+	frame.text:SetPoint("TOP", frame, "TOP", 0, y)
+end
 function ns.TestPrompt(msg, seconds)
 	-- (A test with on-screen steps never gets the Ctrl+C copy window over the
 	-- game: its lines are in chat and the log. The user's rule, 2026-11-19.)
@@ -1716,20 +1743,19 @@ function ns.TestPrompt(msg, seconds)
 			promptFrame:SetFrameStrata("TOOLTIP")
 		end
 		promptFrame.text:SetText(msg)
-		-- (Below any of the game's popups that are up, not over its buttons: a
-		-- test asking to click one hid it, the user, 2026-11-23.)
-		local y = -promptFrame:GetHeight() * 0.2
-		local scale, top = promptFrame:GetEffectiveScale(), promptFrame:GetTop()
-		for i = 1, (_G.STATICPOPUP_NUMDIALOGS or 4) do
-			local popup = _G["StaticPopup" .. i]
-			local bottom = popup and popup:IsShown() and popup:GetBottom()
-			if bottom and top and scale > 0 then
-				y = math.min(y, bottom * popup:GetEffectiveScale() / scale - top - 40)
-			end
-		end
-		promptFrame.text:ClearAllPoints()
-		promptFrame.text:SetPoint("TOP", promptFrame, "TOP", 0, y)
+		ns.TestPromptPlace()
 		promptFrame:Show()
+		if not promptFrame.placeTick then
+			-- (Re-placed 4 a second while it's up: the test's box and Reload can come
+			-- after it, and it must stay under them. Nothing runs while it's hidden.)
+			promptFrame.placeTick = 0
+			promptFrame:SetScript("OnUpdate", function(self, dt)
+				self.placeTick = self.placeTick + dt
+				if self.placeTick < 0.25 then return end
+				self.placeTick = 0
+				ns.TestPromptPlace()
+			end)
+		end
 		local shown = msg
 		C_Timer.After(seconds or 4, function()
 			if promptFrame.text:GetText() == shown then
