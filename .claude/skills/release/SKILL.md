@@ -341,6 +341,10 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
      and stops again if there's a NEW FAIL),
    - translations: how many keys missing / stale, per language,
    - review findings, worst first, each with file:line and a proposed fix,
+   - **checks the user put off** (2026-12-16): `grep -l "OPEN BEFORE A RELEASE" Tools/tests/*.md`;
+     for each ledger, its section's lines (what to run, where), so the user can
+     do them now or say to ship without; one line each (the secret probe's
+     battleground, bubbles, loot names and tab hovers are the first),
    - bugs still open, priority 1 and 2 (`python -I Tools/bugs.py list --p 1,2`):
      one line each, and which of them this release fixes,
    - untracked files you'd leave out, and why,
