@@ -33,3 +33,9 @@ Code: Visions/QuestGlow.lua (LockedPlate, UnitOf, QuestReason, ns.QuestGlowLockP
 - Covers: run 7's step waits up to 45 s for a pick and then 12 s of glow, so Q5 and Q1 are answered by one pass or by the facts of a fail; (3) is not covered: it needs a second object, not near.
 
 - Run 8 (2026-12-16): the lock read no longer needs the glow. The glow for the Fishing Trap is a separate open question (Q6): the game's tooltip was shown in qcd40 and not in q8275, same soft target; why is not known (a mouse over the object in qcd40 is a guess, not checked).
+
+## Answers since (2026-12-16, appended: the rows above are the questions as asked)
+- Q1: YES in game. q69e8 PASS: a real Forever plate has namePlateUnitToken nil and UnitFrame.unit nameplate1, and the lock's plates-list search found it as nameplate1. (Offline: the old read fails, the new one passes.)
+- Q5: YES when the game's tooltip is up for the object: q69e8 glow shown true, counts "game tooltip". Not when it is not up (q8275).
+- Q6 (new, open): why the game's tooltip is up for the Fishing Trap in qcd40 and q69e8 but not in q8275: NOT KNOWN. A mouse over the object is a guess, unchecked.
+- q69e8 (run 8): Q1 yes, Q5 yes with the tooltip up; 1 PASS, glow shown.
