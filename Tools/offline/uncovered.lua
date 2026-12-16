@@ -121,6 +121,37 @@ local function RunClient(client)
 	local mine = CreateFrame("Frame", nil, party)
 	mine:CreateTexture():SetAtlas("our-overlay")
 	ns.uncoveredOurs[mine] = true
+	-- A drawing game frame nothing fades, holding a frame a row fades (with a
+	-- part that ignores that fade) and a plain drawing child: run qcb4a's case,
+	-- the walk stopped at the outer one and never saw the faded one inside.
+	local outer = CreateFrame("Frame", "GameHolder", UIParent)
+	GAME.GameHolder = true
+	outer:CreateTexture():SetAtlas("holder-bg")
+	local innerFaded = CreateFrame("Frame", "GameHolderBar", outer)
+	GAME.GameHolderBar = true
+	innerFaded:CreateTexture():SetAtlas("bar-fill")
+	local innerBright = innerFaded:CreateTexture()
+	innerBright:SetAtlas("bar-spark")
+	innerBright:SetIgnoreParentAlpha(true)
+	local outerKid = CreateFrame("Frame", nil, outer)
+	outerKid:CreateTexture():SetAtlas("holder-icon")
+	local wasFaded2 = ns.IsFaded
+	ns.IsFaded = function(frame) return frame == innerFaded or wasFaded2(frame) end
+	-- Many children and parts (run q82c4: a frame's 5th child on was never
+	-- looked at). A faded frame with five plain children, the sixth ignoring
+	-- its fade; a game frame whose only drawing part is its fifth.
+	local crowd = CreateFrame("Frame", "GameCrowd", UIParent)
+	GAME.GameCrowd = true
+	for _ = 1, 5 do CreateFrame("Frame", nil, crowd):CreateTexture():SetAtlas("crowd-plain") end
+	local sixth = CreateFrame("Frame", nil, crowd)
+	sixth:CreateTexture():SetAtlas("crowd-sixth")
+	sixth:SetIgnoreParentAlpha(true)
+	local wasFaded3 = ns.IsFaded
+	ns.IsFaded = function(frame) return frame == crowd or wasFaded3(frame) end
+	local partsFrame = CreateFrame("Frame", "GameParts", UIParent)
+	GAME.GameParts = true
+	for _ = 1, 4 do partsFrame:CreateTexture():Hide() end
+	partsFrame:CreateTexture():SetAtlas("parts-fifth")
 	-- A drawing frame of an addon's, named.
 	local addon = CreateFrame("Frame", "SomeAddonBar", UIParent)
 	addon:CreateTexture():SetAtlas("addon-bar")
@@ -148,6 +179,20 @@ local function RunClient(client)
 	Check("the faded member isn't", not Listed(member))
 	Check("nor its plain child", not Listed(plainKid))
 	Check("which was looked at (watch)", result and result.counts.watched[plainKid] == true)
+	Check("a drawing frame nothing fades is listed", Listed(outer) ~= nil)
+	Check("its plain drawing child isn't again (one line a box)", not Listed(outerKid))
+	Check("the faded frame inside it isn't", not Listed(innerFaded))
+	item = Listed(innerBright)
+	Check("but its part ignoring its fade is (the walk goes on inside a listed frame)",
+		item and item.why:find("ignoring", 1, true) ~= nil, item and item.why)
+	item = Listed(sixth)
+	Check("a faded frame's 6th child ignoring its fade is listed", item and item.why:find("ignores", 1, true) ~= nil,
+		item and item.why)
+	item = Listed(partsFrame)
+	Check("a frame drawing only with its 5th part is listed", item and item.art == "atlas parts-fifth", item and item.art)
+	local explain = ns.UncoveredExplain(innerFaded)
+	Check("explain: a line a frame from UIParent down", #explain == 2 and explain[1]:find("GameHolder: draws", 1, true)
+		and explain[2]:find("faded", 1, true), table.concat(explain, " / "))
 	item = Listed(ignoring)
 	Check("its part ignoring the fade is", item and item.why:find("ignoring", 1, true) ~= nil, item and item.why)
 	Check("an empty box isn't", not Listed(empty))

@@ -88,6 +88,18 @@ local function Call(object, method, ...)
 	return nil
 end
 
+-- A frame's children or regions, every one: Call keeps 4 answers, and run
+-- q82c4's stand-ins, a frame's 5th child on, were never looked at.
+local NONE = {}
+local function List(object, method)
+	local fn = object[method]
+	if type(fn) ~= "function" then return NONE end
+	local all = { pcall(fn, object) }
+	if not all[1] then return NONE end
+	table.remove(all, 1)
+	return all
+end
+
 -- What a region draws, for the list: its atlas, file or text; nil if nothing.
 local function Art(region)
 	if not Flag(Call(region, "IsShown")) then return nil end
@@ -110,7 +122,7 @@ end
 
 -- The first thing a frame draws itself (its own regions), or nil.
 local function DrawsSelf(frame)
-	for _, region in ipairs({ Call(frame, "GetRegions") }) do
+	for _, region in ipairs(List(frame, "GetRegions")) do
 		if type(region) == "table" and Reachable(region) then
 			local art = Art(region)
 			if art then return art end
@@ -196,9 +208,12 @@ local function Walk(yield, watch)
 	local found, counts = {}, { visited = 0, windows = 0, kept = 0, ours = 0, faded = 0, watched = {} }
 	local leftAlone = ns.IsLeftAlone
 	local ignored = ns.db and ns.db.ignoredFrames or {}
+	-- (Each: frame, covered (a faded frame at or above it), depth, inside (a
+	-- listed frame above it: what it draws is that one's line, but a faded
+	-- frame inside still has its own, and its parts ignoring its fade).)
 	local stack = {}
 	for _, child in ipairs({ UIParent:GetChildren() }) do
-		stack[#stack + 1] = { child, false, 1 }
+		stack[#stack + 1] = { child, false, 1, false }
 	end
 	local function Report(frame, why, art)
 		local path, named = PathOf(frame)
@@ -212,7 +227,7 @@ local function Walk(yield, watch)
 	end
 	while #stack > 0 do
 		local item = table.remove(stack)
-		local frame, covered, depth = item[1], item[2], item[3]
+		local frame, covered, depth, inside = item[1], item[2], item[3], item[4]
 		counts.visited = counts.visited + 1
 		if watch and watch[frame] then counts.watched[frame] = true end
 		if yield and counts.visited % VISITS_PER_SLICE == 0 then yield() end
@@ -229,37 +244,43 @@ local function Walk(yield, watch)
 				local alpha = Call(frame, "GetEffectiveAlpha")
 				local ignores = Flag(Call(frame, "IsIgnoringParentAlpha"))
 				local faded = ns.IsFaded(frame)
+				local listed = false
 				if covered and ignores and not faded then
 					-- (Inside a faded frame, but its alpha doesn't follow.)
 					local art = DrawsSelf(frame)
 					if art then
 						Report(frame, "ignores its faded parent's alpha", art)
+						listed = true
 					end
 					covered = false
 				end
-				local here, listed = covered or faded, false
+				local here = covered or faded
 				if here then
 					counts.faded = counts.faded + 1
 					-- Its own parts that ignore its alpha.
-					for _, region in ipairs({ Call(frame, "GetRegions") }) do
+					for _, region in ipairs(List(frame, "GetRegions")) do
 						if type(region) == "table" and Reachable(region) and Flag(Call(region, "IsIgnoringParentAlpha")) then
 							local art = Art(region)
 							if art then Report(region, "a part ignoring its faded frame's alpha", art) end
 						end
 					end
-				elseif not (Plain(alpha) and alpha <= 0.01) then
+				elseif not inside and not listed and not (Plain(alpha) and alpha <= 0.01) then
 					local art = DrawsSelf(frame)
 					if art then
 						-- (What's inside goes with it in a fix: one line for a
-						-- box and its icons, not ten.)
+						-- box and its icons, not ten. Still walked: a faded
+						-- frame in it has its own lines. Run qcb4a's stand-ins
+						-- weren't looked at with it cut off there.)
 						Report(frame, "draws, nothing above it fades", art)
 						listed = true
 					end
 				end
-				if depth < MAX_DEPTH and not listed then
-					for _, child in ipairs({ Call(frame, "GetChildren") }) do
+				if depth < MAX_DEPTH then
+					-- (A faded frame starts afresh: inside it is covered, not "inside".)
+					local childInside = not here and (inside or listed)
+					for _, child in ipairs(List(frame, "GetChildren")) do
 						if type(child) == "table" then
-							stack[#stack + 1] = { child, here, depth + 1 }
+							stack[#stack + 1] = { child, here, depth + 1, childInside }
 						end
 					end
 				end
@@ -267,6 +288,37 @@ local function Walk(yield, watch)
 		end
 	end
 	return found, counts
+end
+
+-- How the walk sees each frame from UIParent down to this one: one line
+-- each, for a test (or you) asking why a frame wasn't looked at or listed.
+function ns.UncoveredExplain(frame)
+	local chain, step = {}, frame
+	for _ = 1, MAX_DEPTH + 2 do
+		if type(step) ~= "table" or step == UIParent then break end
+		table.insert(chain, 1, step)
+		step = Call(step, "GetParent")
+	end
+	local lines = {}
+	if step ~= UIParent then lines[1] = "not under UIParent (the walk starts there): top " .. tostring(chain[1]) end
+	local leftAlone, ignored = ns.IsLeftAlone, ns.db and ns.db.ignoredFrames or {}
+	for depth, each in ipairs(chain) do
+		local name = Call(each, "GetName")
+		local why = {}
+		if not Reachable(each) then why[#why + 1] = "unreachable" end
+		if not Flag(Call(each, "IsVisible")) then why[#why + 1] = "not visible" end
+		if ours[each] then why[#why + 1] = "ours" end
+		if type(name) == "string" and (ignored[name] or (leftAlone and leftAlone(name))) then why[#why + 1] = "kept" end
+		if Call(each, "GetFrameStrata") == "TOOLTIP" then why[#why + 1] = "tooltip strata" end
+		if depth == 1 and ns.IsWindow and ns.IsWindow(each, name) then why[#why + 1] = "a window" end
+		if ns.IsFaded(each) then why[#why + 1] = "faded" end
+		if Flag(Call(each, "IsIgnoringParentAlpha")) then why[#why + 1] = "ignores parent alpha" end
+		local art = DrawsSelf(each)
+		if art then why[#why + 1] = "draws " .. art end
+		if depth > MAX_DEPTH then why[#why + 1] = "past the walk's depth" end
+		lines[#lines + 1] = ("%d %s: %s"):format(depth, (PathOf(each)), #why > 0 and table.concat(why, ", ") or "-")
+	end
+	return lines
 end
 
 -- Names for the unnamed ones: a global table holding them two fields deep

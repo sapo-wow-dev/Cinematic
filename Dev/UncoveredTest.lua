@@ -113,6 +113,9 @@ ns.TestKit.Define({
 			local watched = result and result.counts.watched or {}
 			r:Verdict(watched[plain] and watched[bright],
 				"both children of the faded frame were looked at (else the two checks on them tell nothing)")
+			-- (How the walk saw each frame down to them: run qcb4a missed them
+			-- under the Personal Resource Display and couldn't say why.)
+			for _, line in ipairs(ns.UncoveredExplain(bright)) do r:Log("  path " .. line) end
 			local found = result and result.found or {}
 			local function Listed(f) return Has(found, function(item) return item.frame == f end) end
 			r:Verdict(Listed(alone) ~= nil, "a drawing frame on UIParent is listed")
