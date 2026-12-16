@@ -1,10 +1,16 @@
 -- The eqolzonefilter test (Dev/EqolZoneFilterTest.lua) on a stand-in game with a
 -- stand-in EnhanceQoL zone filter (the real one's Refresh rules, Settings/QuestZoneFilter.lua)
--- and a stand-in quest log. Three cases, Forever:
---   A  nothing watched outside the zone: ONE "setup not met" skip, steps 2 and 3 skip, watches untouched
---   B  one quest watched outside: the filter takes it off, the option off puts it back; the run
---      ends with the same watches and the option as before
---   C  the filter already on: step 1 fails (its "before" is filtered), nothing is moved
+-- and a stand-in quest log (spots in yards, super tracking: RemoveQuestWatch on the super
+-- tracked quest clears it, as the real game did, ledger Tools/tests/quest-area-reveal.md run 6).
+-- Cases, Forever:
+--   A  no quest off-zone for the filter and near you (the off-zone one is 900 yd away): the scan
+--      step skips with ONE "no quest is off-zone for the filter and near you" line, the rest skip,
+--      nothing changed (watches, super tracking, option)
+--   B  an off-zone quest 120 yd away, watched: it is super tracked, the filter takes its watch off
+--      and (stand-in) its super tracking with it, the option off puts the watch back; the run ends
+--      with the same watches, super tracking (another quest) and option as before
+--   B2 the same quest NOT watched and nothing super tracked: ends unwatched and nothing super tracked
+--   C  the filter already on: the scan step fails (its "before" is filtered), nothing is moved
 --   python -I Tools/offline/run.py Tools/offline/eqolzonefilter.lua < /dev/null
 -- luacheck: push ignore 111 112 113 121 122 212 431
 local fails = 0
@@ -18,6 +24,7 @@ local function Has(log, pattern)
 	end
 end
 
+local superNow = nil
 local function Case(name, setup)
 	print("== " .. name)
 	local ns = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc", function() end)
@@ -45,9 +52,24 @@ local function Case(name, setup)
 	Cinematic_ToggleCineMode = function() cine = not cine end
 	ns.AddonUp = function() return true end
 	-- The quest log: id -> { title, zone, onMap }; the watch list.
-	local quests = { [101] = { "Wolves", "Elwynn Forest", true }, [202] = { "Far Letter", "Duskwood", false } }
+	local quests = { [101] = { "Wolves", "Elwynn Forest", true, 300 }, [202] = { "Far Letter", "Duskwood", false, 120 } }
 	local watched = {}
+	superNow = nil
 	local cfg = setup(quests, watched)
+	superNow = cfg.super
+	C_SuperTrack = {
+		GetSuperTrackedQuestID = function() return superNow or 0 end,
+		SetSuperTrackedQuestID = function(id) superNow = id ~= 0 and id or nil end,
+	}
+	C_Minimap.GetViewRadius = function() return 233 end
+	C_Minimap.IsInsideQuestBlob = function() return false end
+	CreateVector2D = CreateVector2D or function(x, y) return { x = x, y = y } end
+	Enum = Enum or {}
+	Enum.UIMapType = Enum.UIMapType or { Micro = 5 }
+	C_Map.GetPlayerMapPosition = function() return { x = 0.5, y = 0.5 } end
+	C_Map.GetWorldPosFromMapPos = function() return 1, { x = 0, y = 0 } end
+	C_Map.GetMapInfo = function() return { mapType = 3, parentMapID = 0 } end
+	C_Map.GetMapChildrenInfo = function() return {} end
 	local order = {}
 	for id in pairs(quests) do order[#order + 1] = id end
 	table.sort(order)
@@ -77,10 +99,16 @@ local function Case(name, setup)
 		end,
 		GetQuestWatchType = function(id) return watched[id] and 1 or nil end,
 		AddQuestWatch = function(id) watched[id] = true end,
-		RemoveQuestWatch = function(id) watched[id] = nil end,
-		GetQuestsOnMap = function()
+		RemoveQuestWatch = function(id)
+			watched[id] = nil
+			if superNow == id then superNow = nil end -- (the game: no watch, no super tracking)
+		end,
+		GetDistanceSqToQuest = function(id) return quests[id][4] ^ 2, true end,
+		GetQuestsOnMap = function(map)
 			local list = {}
-			for id, q in pairs(quests) do if q[3] then list[#list + 1] = { questID = id } end end
+			if map == 1429 then
+				for id, q in pairs(quests) do if q[3] then list[#list + 1] = { questID = id, x = 0.5, y = 0.5 } end end
+			end
 			return list
 		end,
 	}
@@ -100,7 +128,7 @@ local function Case(name, setup)
 		for id in pairs({ [101] = 1, [202] = 1 }) do
 			if watched[id] and qf.active and not qf.quests[id] then
 				pending[id] = true
-				watched[id] = nil
+				C_QuestLog.RemoveQuestWatch(id)
 			end
 		end
 		for id in pairs(pending) do
@@ -125,32 +153,57 @@ local function Case(name, setup)
 	return ns, log, done, watched, db, before, cine
 end
 
--- A: all watched quests on the map.
+-- A: the only off-zone quest is far away.
 do
-	local _, log, done, watched, db = Case("A none outside", function(quests, watched)
-		watched[101] = true
-		return {}
-	end)
-	Check("A: finished", done ~= nil, done)
-	Check("A: one setup-not-met skip", Has(log, "SKIP before: setup not met: no watched quest outside this zone") ~= nil)
-	Check("A: steps 2 and 3 skip", Has(log, "SKIP on:") ~= nil and Has(log, "SKIP off:") ~= nil)
-	Check("A: watch and option untouched", watched[101] == true and db.questTrackerZoneFilter == false)
-end
--- B: one quest watched in another zone.
-do
-	local _, log, done, watched, db = Case("B one outside", function(quests, watched)
+	local _, log, done, watched, db = Case("A none near", function(quests, watched)
+		quests[202][4] = 900
 		watched[101] = true
 		watched[202] = true
-		return {}
+		return { super = 101 }
+	end)
+	Check("A: finished", done ~= nil, done)
+	local stop = Has(log, "SKIP scan: no quest is off%-zone for the filter and near you")
+	Check("A: ONE stop line", stop ~= nil)
+	local n = 0
+	for _, line in ipairs(log or {}) do if line:find("verdict SKIP scan: no quest is off%-zone for the filter and near you") then n = n + 1 end end
+	Check("A: said once", n == 1, n)
+	Check("A: the full list is in the log", Has(log, "Far Letter %(202%) in Duskwood | spot on maps %[none read%]") ~= nil, Has(log, "Far Letter"))
+	Check("A: the later steps skip", Has(log, "SKIP before:") ~= nil and Has(log, "SKIP track:") ~= nil
+		and Has(log, "SKIP on:") ~= nil and Has(log, "SKIP off:") ~= nil)
+	Check("A: nothing changed", watched[101] == true and watched[202] == true and db.questTrackerZoneFilter == false
+		and superNow == 101)
+end
+-- B: an off-zone quest 120 yd away, watched; something else super tracked first.
+do
+	local _, log, done, watched, db = Case("B near, watched", function(quests, watched)
+		watched[101] = true
+		watched[202] = true
+		return { super = 101 }
 	end)
 	Check("B: finished", done ~= nil, done)
-	Check("B: the table names the other zone", Has(log, "Far Letter %(202%) in Duskwood | watched true | on this map false") ~= nil,
+	Check("B: the table names the other zone", Has(log, "Far Letter %(202%) in Duskwood | spot on maps %[none read%]") ~= nil,
 		Has(log, "Far Letter"))
+	Check("B: candidate chosen", Has(log, "the run uses Far Letter %(202%), 120 yd away") ~= nil)
+	Check("B: super tracked before the filter", Has(log, "PASS track: the candidate Far Letter %(202%) is super tracked") ~= nil)
 	Check("B: removed by the filter named", Has(log, "removed by the filter: Far Letter %(202%)") ~= nil)
-	Check("B: the option took the watch off", Has(log, "PASS on: the option took 1 of 1") ~= nil or Has(log, "the option took 1 of 1") ~= nil)
+	Check("B: super tracking gone with the watch", Has(log, "ANSWER on: candidate watch taken off; super tracking none %(was 202%)") ~= nil,
+		Has(log, "ANSWER on"))
 	Check("B: filter off, watch back", Has(log, "the filter off: 1 of 1 watches back") ~= nil)
-	Check("B: put back at the end", watched[101] == true and watched[202] == true and db.questTrackerZoneFilter == false)
+	Check("B: put back at the end", watched[101] == true and watched[202] == true and db.questTrackerZoneFilter == false
+		and superNow == 101, superNow)
 	Check("B: no Lua error", Has(log, "[Ee]rror:") == nil, Has(log, "[Ee]rror:"))
+end
+-- B2: the same quest not watched, nothing super tracked.
+do
+	local _, log, done, watched, db = Case("B2 near, not watched", function(quests, watched)
+		watched[101] = true
+		return {}
+	end)
+	Check("B2: finished", done ~= nil, done)
+	Check("B2: removed by the filter named", Has(log, "removed by the filter: Far Letter %(202%)") ~= nil)
+	Check("B2: put back: unwatched, nothing super tracked", watched[101] == true and watched[202] == nil
+		and db.questTrackerZoneFilter == false and superNow == nil, tostring(superNow))
+	Check("B2: no Lua error", Has(log, "[Ee]rror:") == nil, Has(log, "[Ee]rror:"))
 end
 -- C: the filter is already on.
 do
@@ -158,7 +211,7 @@ do
 		watched[101] = true
 		return { filterOn = true }
 	end)
-	Check("C: step 1 stops with the filter-on line", Has(log, "the filter is already on") ~= nil)
+	Check("C: the scan step stops with the filter-on line", Has(log, "the filter is already on") ~= nil)
 	Check("C: option put back to on", db.questTrackerZoneFilter == true)
 end
 print(fails == 0 and "all passed" or (fails .. " failed"))
