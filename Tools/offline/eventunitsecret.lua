@@ -1,0 +1,385 @@
+-- Group B of Tools/secret-guard-review.md: event handlers that take the event's `unit` and use it with only a
+-- type check, run with the unit secret (offline, Lua 5.1 via Tools/offline/run.py):
+--   python -I Tools/offline/run.py Tools/offline/eventunitsecret.lua [forever|retail] < /dev/null
+-- 2026-12-16 review (U-E1/E2/E3): rule retail.events.secret-unit-arg says an event's unit argument can come
+-- secret on retail. WHICH events send one is NOT KNOWN. A type() check is no guard (a secret keeps its type), so
+-- these handlers index it (unit:find), use it as a table key, or compare it. The guard is cheap insurance, not a
+-- known cause: each handler returns early (or skips only the line that used the unit) when issecretvalue(unit).
+-- The stand-in secret (Tools/offline/secretstandin.lua) raises on index, join, arithmetic and order compares.
+-- LIMIT: plain Lua 5.1 cannot make == / ~= on a secret raise, and a plain table takes a secret as a key without
+-- an error, so for those uses the tripwire is Secret.asked: issecretvalue must have been asked about the unit.
+-- The game's own == and key behavior on a secret is an in-game question (NOT KNOWN).
+--   FAIL = the failure we are after (old code). Plain cases (no error, same state as before) must PASS on both.
+--   The once-only skip log is counted over the whole run.
+local client = arg and arg[1] or "forever"
+local Secret = dofile("Tools/offline/secretstandin.lua")
+-- luacheck: push ignore 111 112 113 121 122
+local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function()
+	Secret.Install()
+end)
+-- luacheck: pop
+
+local fails = 0
+local function Check(name, ok, detail)
+	if not ok then fails = fails + 1 end
+	print((ok and "PASS " or "FAIL ") .. name .. (detail and (" (" .. tostring(detail) .. ")") or ""))
+end
+
+-- (Every 'safety' line of the whole run: a skip is logged once a session per handler file.)
+local safetyLines = {}
+do
+	local realLog = ns.Log
+	ns.Log = function(category, text)
+		if category == "safety" then safetyLines[#safetyLines + 1] = tostring(text) end
+		return realLog(category, text)
+	end
+end
+
+local function Unwrapped(fn)
+	for _ = 1, 4 do
+		local wrapped = fn and ((ns.timedWrappers and ns.timedWrappers[fn]) or debug.getinfo(fn, "S").source:find("wow.lua", 1, true))
+		if not wrapped then break end
+		local inner
+		for i = 1, 12 do
+			local name, value = debug.getupvalue(fn, i)
+			if not name then break end
+			-- (A HookScript chain is wow.lua's wrapper of old then fn: the handler we want is old.)
+			if name == "old" and type(value) == "function" then inner = value break end
+			if name == "fn" and type(value) == "function" then inner = inner or value end
+		end
+		if not inner then break end
+		fn = inner
+	end
+	return fn
+end
+-- An upvalue of a handler by name (the smallest hook: no code change; the test reads and sets file locals).
+local function Upvalue(fn, wanted)
+	for i = 1, 60 do
+		local name, value = debug.getupvalue(fn, i)
+		if not name then return nil end
+		if name == wanted then return value end
+	end
+end
+
+local fileLines = {}
+local function LineOf(file, anchor, nth)
+	local lines = fileLines[file]
+	if not lines then
+		lines = {}
+		for line in io.lines(file) do lines[#lines + 1] = line end
+		fileLines[file] = lines
+	end
+	local seen = 0
+	for i, line in ipairs(lines) do
+		if line:find(anchor, 1, true) then
+			seen = seen + 1
+			if seen == (nth or 1) then return i end
+		end
+	end
+end
+-- The OnEvent handler (unwrapped) of the frame whose function starts on the line of `anchor` in `file`.
+local function HandlerAt(file, anchor, nth)
+	local line = LineOf(file, anchor, nth)
+	if not line then return nil, "no line '" .. anchor .. "' in " .. file end
+	for _, frame in ipairs(wow.frames) do
+		local onEvent = frame._scripts and frame._scripts.OnEvent
+		local inner = Unwrapped(onEvent)
+		local info = inner and debug.getinfo(inner, "S")
+		if info and info.source:find(file, 1, true) and info.linedefined == line then return frame, inner, line end
+	end
+	return nil, "no frame whose OnEvent starts at " .. file .. ":" .. line
+end
+
+local SECRET = Secret.New("string")
+
+-- One event with a unit; returns ok, the first Lua file:line of the error (from a traceback), asked, touches.
+local function Fire(frame, handler, event, unit, ...)
+	Secret.Reset()
+	local extra = { ... }
+	local ok, err = xpcall(function() return handler(frame, event, unit, unpack(extra)) end, debug.traceback)
+	local at = not ok and tostring(err):match("([%w_]+%.lua:%d+)") or nil
+	local asked = Secret.Is(unit) and (Secret.asked[unit] or 0) or 0
+	return ok, at, asked, Secret.touches, err
+end
+
+-- A secret case: no error, nothing used the secret, issecretvalue asked about it.
+local function SecretCase(label, frame, handler, event)
+	local ok, at, asked, touches, err = Fire(frame, handler, event, SECRET)
+	Check(label .. ": no error", ok, ok and nil or (at or tostring(err):match("^[^\n]*")))
+	Check(label .. ": nothing used the secret", touches == 0, touches .. " uses")
+	Check(label .. ": issecretvalue asked about the unit", asked > 0)
+end
+
+local function Section(name) print("-- " .. name) end
+local function Missing(label, why)
+	Check(label .. ": handler found", false, why)
+end
+
+local db = ns.db
+db.enabled = true
+
+-- 1. Effects.lua nearFrame (NAME_PLATE_UNIT_ADDED / REMOVED / UNIT_FACTION): the unit is compared with "player"
+--    and keys nearKinds, nearLevels, nearPlates, nearEnemies, nearSeen. Partial work before the unit: none.
+Section("1 Effects nearFrame")
+do
+	local frame, handler = HandlerAt("Effects.lua", 'ns.plates.nearFrame:SetScript("OnEvent"')
+	if not frame then Missing("1 nearFrame", handler) else
+		local p = ns.plates
+		-- plain: a faction change of "player" clears every kept kind; a kept plate unit's own kind goes; a unit with no plate is left
+		p.nearKinds = { nameplate1 = true, nameplate2 = false }
+		local ok = Fire(frame, handler, "UNIT_FACTION", "player")
+		Check("1 plain UNIT_FACTION player: no error, kinds cleared", ok and next(p.nearKinds) == nil)
+		p.nearKinds = { nameplate1 = true, nameplate2 = false }
+		ok = Fire(frame, handler, "UNIT_FACTION", "nameplate1")
+		Check("1 plain UNIT_FACTION nameplate1: its kind goes, the other stays", ok and p.nearKinds.nameplate1 == nil and p.nearKinds.nameplate2 == false)
+		p.nearKinds = { nameplate1 = true }
+		ok = Fire(frame, handler, "UNIT_FACTION", "party1")
+		Check("1 plain UNIT_FACTION party1 (no plate): nothing changed", ok and p.nearKinds.nameplate1 == true)
+		p.nearLevels, p.nearPlates = { nameplate1 = 5 }, { nameplate1 = {} }
+		ok = Fire(frame, handler, "NAME_PLATE_UNIT_REMOVED", "nameplate1")
+		Check("1 plain REMOVED nameplate1: kept data cleared", ok and p.nearLevels.nameplate1 == nil and p.nearPlates.nameplate1 == nil)
+		ok = Fire(frame, handler, "UNIT_FACTION", nil)
+		Check("1 plain UNIT_FACTION nil: no error", ok)
+		for _, event in ipairs({ "UNIT_FACTION", "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED" }) do
+			SecretCase("1 secret " .. event, frame, handler, event)
+		end
+	end
+end
+
+
+-- 2. PlateParts.lua plate counter (NAME_PLATE_UNIT_ADDED / REMOVED / PLAYER_ENTERING_WORLD): up counts, units[unit]
+--    is the kept list. The count is done BEFORE the unit is used, so a skip keeps the count (the partial work that
+--    ran before the failing line stays) and only leaves the secret out of the list.
+Section("2 PlateParts counter")
+do
+	local frame, handler = HandlerAt("Plates/PlateParts.lua", 'ns.plateMarkCheck.counter:SetScript("OnEvent"')
+	if not frame then Missing("2 counter", handler) else
+		local mc = ns.plateMarkCheck
+		mc.up, mc.units = 0, {}
+		local ok = Fire(frame, handler, "NAME_PLATE_UNIT_ADDED", "nameplate1")
+		Check("2 plain ADDED nameplate1: counted and listed", ok and mc.up == 1 and mc.units.nameplate1 == true)
+		ok = Fire(frame, handler, "NAME_PLATE_UNIT_REMOVED", "nameplate1")
+		Check("2 plain REMOVED nameplate1: counted down and unlisted", ok and mc.up == 0 and mc.units.nameplate1 == nil)
+		mc.up, mc.units = 0, {}
+		SecretCase("2 secret ADDED", frame, handler, "NAME_PLATE_UNIT_ADDED")
+		Check("2 secret ADDED: still counted (the work before the unit stays), not listed", mc.up == 1 and next(mc.units) == nil, mc.up)
+		SecretCase("2 secret REMOVED", frame, handler, "NAME_PLATE_UNIT_REMOVED")
+		Check("2 secret REMOVED: still counted down", mc.up == 0, mc.up)
+	end
+end
+
+-- 3. PlateParts.lua main watcher (UNIT_FACTION, UNIT_THREAT_SITUATION_UPDATE, UNIT_TARGET, plate events ...): unit:find,
+--    SELF_UNITS[unit], GetNamePlateForUnit(unit). The guard goes first (events with no unit pass nil).
+Section("3 PlateParts watcher")
+do
+	local frame, handler = HandlerAt("Plates/PlateParts.lua", 'watcher:SetScript("OnEvent", ns.Profiled("Plate parts events"')
+	if not frame then Missing("3 watcher", handler) else
+		for _, event in ipairs({ "UNIT_FACTION", "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED" }) do
+			local ok = Fire(frame, handler, event, "nameplate1")
+			Check("3 plain " .. event .. " nameplate1: no error", ok)
+		end
+		local ok = Fire(frame, handler, "UNIT_FACTION", "party1")
+		Check("3 plain UNIT_FACTION party1: no error", ok)
+		ok = Fire(frame, handler, "GROUP_ROSTER_UPDATE", nil)
+		Check("3 plain GROUP_ROSTER_UPDATE nil: no error", ok)
+		-- (THREAT and TARGET reach the unit only with a Target Arrow level and an aggro row on: the levels table is
+		-- shared for tests, AggroRowsOn is a file local set through the handler's own upvalue, no code change.
+		-- ADDED / REMOVED hand the unit only to GetNamePlateForUnit: left as it is, Group C, not asserted.)
+		ns.plateMarkCheck.levels.TargetArrow = 1
+		for i = 1, 60 do
+			local name = debug.getupvalue(handler, i)
+			if not name then break end
+			if name == "AggroRowsOn" then debug.setupvalue(handler, i, function() return true end) end
+		end
+		for _, event in ipairs({ "UNIT_FACTION", "UNIT_THREAT_SITUATION_UPDATE", "UNIT_TARGET" }) do
+			SecretCase("3 secret " .. event, frame, handler, event)
+		end
+		ns.plateMarkCheck.levels.TargetArrow = nil
+	end
+end
+
+-- 4. PlateParts.lua healthWatch (UNIT_HEALTH, UNIT_MAXHEALTH, UNIT_HEALTH_FREQUENT, every unit): the hottest. The Fill
+--    tick off still unregisters first (that stays); only the unit line is guarded.
+Section("4 PlateParts healthWatch")
+do
+	local frame, handler = HandlerAt("Plates/PlateParts.lua", 'healthWatch:SetScript("OnEvent"')
+	if not frame then Missing("4 healthWatch", handler) else
+		-- (The Fill tick is a setting behind a page switch; the handler asks Fill.On() first, a field of the
+		-- handler's own Fill table: set here so the handler goes on to the unit, no code change.)
+		local Fill = Upvalue(handler, "Fill")
+		Check("4 setup: Fill is reachable as an upvalue", type(Fill) == "table")
+		if type(Fill) == "table" then Fill.On = function() return true end end
+		for _, unit in ipairs({ "nameplate1", "player", "party1" }) do
+			local ok = Fire(frame, handler, "UNIT_HEALTH", unit)
+			Check("4 plain UNIT_HEALTH " .. unit .. ": no error", ok)
+		end
+		local ok = Fire(frame, handler, "UNIT_HEALTH", nil)
+		Check("4 plain UNIT_HEALTH nil: no error", ok)
+		for _, event in ipairs({ "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_HEALTH_FREQUENT" }) do
+			SecretCase("4 secret " .. event, frame, handler, event)
+		end
+	end
+end
+
+-- 5. PlateGuild.lua watcher (NAME_PLATE_UNIT_ADDED / REMOVED, UNIT_NAME_UPDATE: every unit): unit:find.
+Section("5 PlateGuild watcher")
+do
+	local frame, handler = HandlerAt("Plates/PlateGuild.lua", 'watcher:SetScript("OnEvent"')
+	if not frame then Missing("5 watcher", handler) else
+		for _, unit in ipairs({ "nameplate1", "party1" }) do
+			local ok = Fire(frame, handler, "UNIT_NAME_UPDATE", unit)
+			Check("5 plain UNIT_NAME_UPDATE " .. unit .. ": no error", ok)
+		end
+		local ok = Fire(frame, handler, "PLAYER_REGEN_ENABLED", nil)
+		Check("5 plain PLAYER_REGEN_ENABLED: no error", ok)
+		for _, event in ipairs({ "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "UNIT_NAME_UPDATE" }) do
+			SecretCase("5 secret " .. event, frame, handler, event)
+		end
+	end
+end
+
+-- 6. Frames.lua durability and pet watchers: unit == "player" (unfiltered events, so other units arrive).
+Section("6 Frames durability and pet")
+do
+	local frame, handler = HandlerAt("Frames.lua", 'durabilityWatcher:SetScript("OnEvent"')
+	if not frame then Missing("6 durability", handler) else
+		for _, unit in ipairs({ "player", "party1" }) do
+			local ok = Fire(frame, handler, "UNIT_INVENTORY_CHANGED", unit)
+			Check("6 plain durability UNIT_INVENTORY_CHANGED " .. unit .. ": no error", ok)
+		end
+		SecretCase("6 secret durability UNIT_INVENTORY_CHANGED", frame, handler, "UNIT_INVENTORY_CHANGED")
+	end
+	frame, handler = HandlerAt("Frames.lua", 'petWatcher:SetScript("OnEvent", function(_, event, unit)')
+	if not frame then Missing("6 pet", handler) else
+		for _, unit in ipairs({ "player", "party1" }) do
+			local ok = Fire(frame, handler, "UNIT_PET", unit)
+			Check("6 plain pet UNIT_PET " .. unit .. ": no error", ok)
+		end
+		SecretCase("6 secret pet UNIT_PET", frame, handler, "UNIT_PET")
+	end
+end
+
+-- 7. QuestGlow.lua plate look events (NAME_PLATE_UNIT_ADDED / REMOVED / UNIT_QUEST_LOG_CHANGED): glow.plateIndex[unit],
+--    recheck[unit], givers[unit], unit == "player". Reached only while listening; the gates (FeatureOn, OldWay, look.askedAt)
+--    are file locals: the test sets them through the handler's own upvalues, no code change.
+Section("7 QuestGlow events")
+do
+	local frame, handler = HandlerAt("Visions/QuestGlow.lua", 'events:SetScript("OnEvent", ns.Profiled("Quest givers plate look"')
+	if not frame then Missing("7 QuestGlow", handler) else
+		local glow, look = Upvalue(handler, "glow"), Upvalue(handler, "look")
+		local setup = glow and look and Upvalue(handler, "FeatureOn") and Upvalue(handler, "OldWay")
+		Check("7 setup: glow, look, FeatureOn and OldWay are reachable as upvalues", setup ~= nil and setup ~= false)
+		if setup then
+			local function Gates()
+				glow.listening = true
+				look.askedAt = GetTime()
+				for i = 1, 60 do
+					local name = debug.getupvalue(handler, i)
+					if not name then break end
+					if name == "FeatureOn" then debug.setupvalue(handler, i, function() return true end) end
+					if name == "OldWay" then debug.setupvalue(handler, i, function() return false end) end
+				end
+			end
+			Gates()
+			glow.plateIndex, glow.recheck, glow.givers = { nameplate1 = true }, {}, { nameplate1 = true }
+			local ok = Fire(frame, handler, "NAME_PLATE_UNIT_REMOVED", "nameplate1")
+			Check("7 plain REMOVED nameplate1: giver let go", ok and glow.givers.nameplate1 == nil)
+			Gates()
+			for _, event in ipairs({ "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "UNIT_QUEST_LOG_CHANGED" }) do
+				Gates()
+				SecretCase("7 secret " .. event, frame, handler, event)
+			end
+		end
+	end
+end
+
+-- 8. QuestMobs.lua token watcher (plate events and the unit-token changes): tokenAnswers[token] = nil with the event's unit.
+Section("8 QuestMobs token watcher")
+do
+	local frame, handler = HandlerAt("Visions/QuestMobs.lua", 'tokenWatcher:SetScript("OnEvent"')
+	if not frame then Missing("8 tokenWatcher", handler) else
+		local answers = Upvalue(handler, "tokenAnswers")
+		Check("8 setup: tokenAnswers is reachable as an upvalue", type(answers) == "table")
+		if type(answers) == "table" then
+			answers.nameplate1, answers.targettarget, answers.keep = {}, {}, {}
+			local ok = Fire(frame, handler, "NAME_PLATE_UNIT_REMOVED", "nameplate1")
+			Check("8 plain REMOVED nameplate1: its answer goes, others stay", ok and answers.nameplate1 == nil and answers.keep ~= nil)
+			ok = Fire(frame, handler, "PLAYER_TARGET_CHANGED", nil)
+			Check("8 plain PLAYER_TARGET_CHANGED: target and targettarget go", ok and answers.targettarget == nil and answers.keep ~= nil)
+			for _, event in ipairs({ "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED" }) do
+				SecretCase("8 secret " .. event, frame, handler, event)
+			end
+		end
+	end
+end
+
+-- 9. HealVisionFrames.lua plate watcher (NAME_PLATE_UNIT_REMOVED): ReleasePlate(unit), plateParts/plateSeen/keptLevels[unit], hoverUnit == unit.
+Section("9 HealVisionFrames plate watcher")
+do
+	-- (The file's own test hook, ns.HealVisionTestEvent, holds the frame as its upvalue.)
+	local frame = Upvalue(ns.HealVisionTestEvent, "plateWatch")
+	local handler = frame and Unwrapped(frame:GetScript("OnEvent"))
+	if not (frame and handler) then Missing("9 plateWatch", "ns.HealVisionTestEvent has no plateWatch upvalue") else
+		local parts = Upvalue(handler, "plateParts")
+		Check("9 setup: plateParts is reachable as an upvalue", type(parts) == "table")
+		if type(parts) == "table" then
+			parts.nameplate1 = {}
+			local ok = Fire(frame, handler, "NAME_PLATE_UNIT_REMOVED", "nameplate1")
+			Check("9 plain REMOVED nameplate1: its parts go", ok and parts.nameplate1 == nil)
+			SecretCase("9 secret REMOVED", frame, handler, "NAME_PLATE_UNIT_REMOVED")
+		end
+	end
+end
+
+-- 10. EmoteVision.lua LevelChanged (UNIT_LEVEL, with the Level moment ticked): unit:find("^party%d").
+Section("10 EmoteVision UNIT_LEVEL")
+do
+	local watcher
+	for _, frame in ipairs(wow.frames) do
+		local onEvent = Unwrapped(frame._scripts and frame._scripts.OnEvent)
+		local info = onEvent and debug.getinfo(onEvent, "S")
+		if info and info.source:find("EmoteVision.lua", 1, true) and frame._events.CHAT_MSG_TEXT_EMOTE then watcher = frame end
+	end
+	if not watcher then Missing("10 EmoteVision", "no watcher frame") else
+		local handler = Unwrapped(watcher._scripts.OnEvent)
+		local nameLink = Upvalue(handler, "nameLink")
+		local MOMENT = nameLink and Upvalue(nameLink.Ticked, "MOMENT")
+		Check("10 setup: the Level moment is reachable", MOMENT ~= nil and MOMENT.Level ~= nil)
+		if MOMENT and MOMENT.Level then
+			db[MOMENT.Level.on] = true
+			db.enabled, db.visions, db.emoteVision = true, true, true
+			ns.BumpSettings()
+			Check("10 setup: the Level moment is ticked", nameLink.Ticked("Level") == true)
+			for _, unit in ipairs({ "party1", "raid2", "player", "nameplate1" }) do
+				local ok = Fire(watcher, handler, "UNIT_LEVEL", unit)
+				Check("10 plain UNIT_LEVEL " .. unit .. ": no error", ok)
+			end
+			SecretCase("10 secret UNIT_LEVEL", watcher, handler, "UNIT_LEVEL")
+		end
+	end
+end
+
+-- 11. The skip's log: one 'safety' line per place, once a session, counted over the whole run.
+do
+	local places = { "Enemies in yd fade plate events", "Plate marks counter", "Plate parts threat and target events",
+		"Plate parts faction events", "Plate health fill events", "Plate guild events", "Durability watcher",
+		"Pet happiness watcher", "Quest givers plate look events", "Quest mobs token watcher", "Heal Vision plate events",
+		"Emote Vision level events" }
+	local seen = {}
+	for _, line in ipairs(safetyLines) do
+		for _, place in ipairs(places) do
+			if line:find(place, 1, true) == 1 then seen[place] = (seen[place] or 0) + 1 end
+		end
+	end
+	local missing, twice = {}, {}
+	for _, place in ipairs(places) do
+		if not seen[place] then missing[#missing + 1] = place elseif seen[place] > 1 then twice[#twice + 1] = place end
+	end
+	Check("11 every place logged its skip", #missing == 0, table.concat(missing, "; "))
+	Check("11 each logged once (the cases fired each several times)", #twice == 0, table.concat(twice, "; "))
+	Check("11 no other safety line", #safetyLines == #places, #safetyLines .. " lines")
+end
+
+
+print(fails == 0 and "all passed" or (fails .. " failed"))
+if fails > 0 then os.exit(1) end
