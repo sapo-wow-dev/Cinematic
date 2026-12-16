@@ -463,6 +463,7 @@ Dev\EllesmereUISupportTest.lua
 Dev\ElvUISupportTest.lua
 Dev\MikScrollingBattleText_ForeverSupportTest.lua
 Dev\PlatynatorSupportTest.lua
+Dev\BlizzThreatPlatesSupportTest.lua
 Dev\StepsCheckTest.lua
 Dev\PlateCascadeTest.lua
 Dev\RXPGuidesSupportTest.lua
