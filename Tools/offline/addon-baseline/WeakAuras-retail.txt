@@ -1,0 +1,19 @@
+# version 5.21.1
+EnableMouse(false or a variable) in WeakAuras/RegionTypes/Icon.lua
+EnableMouse(false or a variable) in WeakAuras/RegionTypes/RegionPrototype.lua
+frame WeakAurasAttachToMouseFrame
+frame WeakAurasAttachToPRD
+frame WeakAurasCooldown
+frame WeakAurasCooldown*
+frame WeakAurasFrame
+frame WeakAurasHiddenFrames
+frame WeakAurasMousePointerFrame
+frame WeakAurasPRDMoverFrame
+frame WeakAurasProfilingFrame
+frame WeakAurasProfilingLineTemplate
+frame WeakAurasProfilingReport
+frame WeakAurasTooltip
+hooks SetItemRef
+partial mouse handling in WeakAuras/RegionTypes/AuraBar.lua
+partial mouse handling in WeakAuras/RegionTypes/Icon.lua
+partial mouse handling in WeakAuras/RegionTypes/Text.lua

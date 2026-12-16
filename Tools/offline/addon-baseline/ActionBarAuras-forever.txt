@@ -1,4 +1,4 @@
-# version 12.1.7-4
+# version 12.1.7-6
 EnableMouse(false or a variable) in ActionBarAuras/Overlay.lua
 frame ABAAbilitiesPanel
 frame ABAAbilityHeaderTemplate

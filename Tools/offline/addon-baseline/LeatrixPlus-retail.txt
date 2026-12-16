@@ -1,0 +1,85 @@
+# version 12.1.25
+EnableMouse(false or a variable) in Leatrix_Plus/Leatrix_Plus.lua
+frame LeaPlus
+frame LeaPlusConfigurationPanelScrollFrameTemplate
+frame LeaPlusConfigurationPanelSliderTemplate
+frame LeaPlusEnhanceMinimapExcludeButtonsScrollFrameTemplate
+frame LeaPlusGlobalFlare
+frame LeaPlusGlobalInfoButton
+frame LeaPlusGlobalInfoCard
+frame LeaPlusMuteCustomSoundsScrollFrameTemplate
+frame LeaPlusRecentChatScrollFrameTemplate
+frame LeaPlusSellJunkListTooltip
+frame LibDBIcon10_
+frame LibDBIconTooltip
+hooks AcceptResurrect
+hooks AchievementFrameComparisonTab_OnClick
+hooks AchievementTemplateMixin:DisplayObjectives
+hooks ActionButton_UpdateCooldown
+hooks ActionButton_UpdateRangeIndicator
+hooks AddonList_Update
+hooks AlertFrame:RegisterEvent
+hooks C_PetJournal:SetPetLoadOutInfo
+hooks CinematicFrame:Hide
+hooks CinematicFrame:Show
+hooks ClassTrainerFrame_Update
+hooks CompactRaidFrameManager_UpdateOptionsFlowContainer
+hooks ContainerFrame1:SetSearchBoxPoint
+hooks ExpansionLandingPageMinimapButton:SetSize
+hooks ExpansionLandingPageMinimapButton:UpdateIcon
+hooks FCF_OpenTemporaryWindow
+hooks FCF_SetTabPosition
+hooks FloatingChatFrame_UpdateBackgroundAnchors
+hooks GameTimeFrame_SetDate
+hooks GameTooltip_SetDefaultAnchor
+hooks Minimap:SetMaskTexture
+hooks MinimapCluster:SetEditModeScale
+hooks MinimapCluster:SetHeaderUnderneath
+hooks MinimapCompassTexture:Show
+hooks MinimapCompassTextureUnderlay:Show
+hooks MovieFrame:Hide
+hooks MovieFrame:Show
+hooks PVPReadyDialog_Display
+hooks PartyFrame:InitializePartyMemberFrames
+hooks PetBattleFrame_Display
+hooks PetBattleFrame_Remove
+hooks PetHitIndicator:Show
+hooks PlayerFrame_ToPlayerArt
+hooks PlayerFrame_ToVehicleArt
+hooks PlayerFrame_UpdateStatus
+hooks QuestInfo_Display
+hooks QuestMapFrame_CloseQuestDetails
+hooks QuestMapFrame_ShowQuestDetails
+hooks SetCVar
+hooks StaticPopup_Show
+hooks TutorialPointerFrame:Show
+hooks UnitFrame_UpdateTooltip
+hooks WorldMapFrame:OnCanvasScaleChanged
+hooks WorldMapFrame:OnMapChanged
+hooks ZGV_Notification_Entry_Template_Mixin:UpdateHeight
+partial mouse handling in Leatrix_Plus/Leatrix_Plus.lua
+sets CVar RAIDweatherDensity
+sets CVar Sound_AmbienceVolume
+sets CVar Sound_EnableAllSound
+sets CVar Sound_EnableAmbience
+sets CVar Sound_EnableEmoteSounds
+sets CVar Sound_EnableMusic
+sets CVar Sound_MasterVolume
+sets CVar Sound_OutputDriverIndex
+sets CVar WeatherDensity
+sets CVar addonChallengeModeRestrictionsForced
+sets CVar addonChatRestrictionsForced
+sets CVar addonCombatRestrictionsForced
+sets CVar addonEncounterRestrictionsForced
+sets CVar addonMapRestrictionsForced
+sets CVar addonPvPMatchRestrictionsForced
+sets CVar autoLootDefault
+sets CVar cameraDistanceMaxZoomFactor
+sets CVar ffxDeath
+sets CVar ffxGlow
+sets CVar ffxLingeringVenari
+sets CVar ffxNether
+sets CVar ffxVenari
+sets CVar gamma
+sets CVar gxMaximize
+sets CVar nameplateShowEnemies

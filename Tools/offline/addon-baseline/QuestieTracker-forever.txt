@@ -1,4 +1,4 @@
-# version 12.19.1
+# version 12.20.0
 EnableMouse(false or a variable) in Questie/Modules/Journey/Window/JourneyPanes.lua
 EnableMouse(false or a variable) in Questie/Modules/Journey/tabs/Quests/JourneyTabBar.lua
 EnableMouse(false or a variable) in Questie/Modules/Options/QuestieOptionsControls.lua

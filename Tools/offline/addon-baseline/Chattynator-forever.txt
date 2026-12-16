@@ -1,4 +1,4 @@
-# version 247
+# version 249
 SetIgnoreParentAlpha(true) in Chattynator/Display/Main.lua
 SetIgnoreParentAlpha(true) in Chattynator/Skins/Dark.lua
 frame BaganatorCustomiseDialogImportDialog

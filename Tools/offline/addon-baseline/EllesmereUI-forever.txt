@@ -1,4 +1,4 @@
-# version 10.1.2
+# version 10.1.4
 EnableMouse(false or a variable) in EllesmereUI/EUI_SpecOverrides_Session.lua
 EnableMouse(false or a variable) in EllesmereUI/EUI_UnlockMode_PointPicker.lua
 EnableMouse(false or a variable) in EllesmereUI/EUI_UnlockMode_PointVisuals.lua
@@ -304,7 +304,6 @@ frame EUI_MovementAlertFrame
 frame EUI_NoRightClickState
 frame EUI_QuestDetails
 frame EUI_QuestItemHotkeyBtn
-frame EUI_QuestTrackerProbeButton
 frame EUI_RepairTopUp
 frame EUI_RepairWatcher
 frame EUI_SecondaryStats
@@ -344,6 +343,7 @@ frame EllesmereUIDataBarsTip
 frame EllesmereUIDataBarsTipActions
 frame EllesmereUIDragonRidingAnchor
 frame EllesmereUIFishingCastButton
+frame EllesmereUIFishingRestoreButton
 frame EllesmereUIFrame
 frame EllesmereUIJunkList
 frame EllesmereUILootRolls

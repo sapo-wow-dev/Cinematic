@@ -1,4 +1,4 @@
-# version 1.24.0
+# version 1.25.0
 EnableMouse(false or a variable) in HealKit/BuffsTab.lua
 EnableMouse(false or a variable) in HealKit/FrameAuras.lua
 EnableMouse(false or a variable) in HealKit/Frames.lua

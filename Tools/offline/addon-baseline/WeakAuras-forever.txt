@@ -1,0 +1,40 @@
+# version 1.4.69
+EnableMouse(false or a variable) in ForeverAuras/AuraOverlay.lua
+EnableMouse(false or a variable) in ForeverAuras/BlizzardAuraDisplay.lua
+EnableMouse(false or a variable) in ForeverAuras/CDMAuraProgress.lua
+EnableMouse(false or a variable) in ForeverAuras/RegionTypes/Icon.lua
+EnableMouse(false or a variable) in ForeverAuras/RegionTypes/RegionPrototype.lua
+EnableMouse(false or a variable) in ForeverAuras/SecretAuraChain.lua
+EnableMouse(false or a variable) in ForeverAuras/SecretAuraFlow.lua
+EnableMouse(false or a variable) in ForeverAuras/SecretAuraGroupClones.lua
+EnableMouse(false or a variable) in ForeverAuras/SecretAuraGroupDetails.lua
+EnableMouse(false or a variable) in ForeverAuras/SecretAuraGroupResult.lua
+EnableMouse(false or a variable) in ForeverAuras/SecretAuraLinkedText.lua
+EnableMouse(false or a variable) in ForeverAuras/SecretAuraPreview.lua
+EnableMouse(false or a variable) in ForeverAuras/SecretAuraSharedRow.lua
+EnableMouse(false or a variable) in ForeverAuras/SecretAuraSingle.lua
+EnableMouse(false or a variable) in ForeverAuras/SecretAuraStand.lua
+SetAlpha hook in ForeverAuras/CDMBackground.lua
+frame BackdropTemplateWeakAuras
+frame WeakAurasAttachToMouseFrame
+frame WeakAurasAttachToPRD
+frame WeakAurasCooldown
+frame WeakAurasCooldown*
+frame WeakAurasFrame
+frame WeakAurasHiddenFrames
+frame WeakAurasMousePointerFrame
+frame WeakAurasPRDMoverFrame
+frame WeakAurasProfilingFrame
+frame WeakAurasProfilingLineTemplate
+frame WeakAurasProfilingReport
+frame WeakAurasTooltip
+hooks C_UnitAuras:SetHiddenGroupBuffs
+hooks CompactUnitFrame_SetUnit
+hooks UnitFrame_SetUnit
+hooks WeakAuras:ShowOptions
+partial mouse handling in ForeverAuras/RegionTypes/AuraBar.lua
+partial mouse handling in ForeverAuras/RegionTypes/Icon.lua
+partial mouse handling in ForeverAuras/RegionTypes/Text.lua
+partial mouse handling in ForeverAuras/SecretAuraAppearance.lua
+sets CVar cooldownViewerEnabled
+state driver in ForeverAuras/RegionTypes/RegionPrototype.lua

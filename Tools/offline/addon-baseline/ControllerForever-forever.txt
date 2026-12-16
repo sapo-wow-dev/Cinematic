@@ -1,10 +1,11 @@
-# version 3.9.68
+# version 3.9.72
 EnableMouse(false or a variable) in ControllerForever/ControllerForever_AKBView.lua
 EnableMouse(false or a variable) in ControllerForever/ControllerForever_ActionBars.lua
 EnableMouse(false or a variable) in ControllerForever/ControllerForever_ButtonShape.lua
 EnableMouse(false or a variable) in ControllerForever/ControllerForever_Focus.lua
 EnableMouse(false or a variable) in ControllerForever/ControllerForever_Forms.lua
 EnableMouse(false or a variable) in ControllerForever/ControllerForever_HealFocus.lua
+EnableMouse(false or a variable) in ControllerForever/ControllerForever_Host.lua
 EnableMouse(false or a variable) in ControllerForever/ControllerForever_Kit_Look.lua
 EnableMouse(false or a variable) in ControllerForever/ControllerForever_Layout.lua
 EnableMouse(false or a variable) in ControllerForever/ControllerForever_LongPress.lua
@@ -149,6 +150,8 @@ frame ControllerForeverHealPick*
 frame ControllerForeverHealR3
 frame ControllerForeverHealSelf5
 frame ControllerForeverHealSetFriendly
+frame ControllerForeverHealStick
+frame ControllerForeverHealStick*
 frame ControllerForeverHeldTriggerKeys
 frame ControllerForeverHoldGuard
 frame ControllerForeverHoldMap
@@ -166,6 +169,7 @@ frame ControllerForeverLBTriggerBinder
 frame ControllerForeverLTLBLate
 frame ControllerForeverLayerCooldowns
 frame ControllerForeverLayerName
+frame ControllerForeverLayoutGuard
 frame ControllerForeverLayoutSwitcher
 frame ControllerForeverLeaveGroupAsk
 frame ControllerForeverLongPressClock
@@ -216,6 +220,7 @@ frame ControllerForeverPartyFiveKeys
 frame ControllerForeverPartyPet
 frame ControllerForeverPartyPet*
 frame ControllerForeverPartyRing
+frame ControllerForeverPartyRingTick
 frame ControllerForeverPartyWheelMark
 frame ControllerForeverPartyWheelToggle
 frame ControllerForeverPetAbilities
@@ -249,6 +254,7 @@ frame ControllerForeverShareAlt
 frame ControllerForeverShareClose
 frame ControllerForeverShareGo
 frame ControllerForeverShareWindow
+frame ControllerForeverShipTimer
 frame ControllerForeverShortcutLBPage
 frame ControllerForeverShortcutPage
 frame ControllerForeverShoulder
@@ -364,6 +370,7 @@ partial mouse handling in ControllerForever/ControllerForever_Kit.lua
 partial mouse handling in ControllerForever/ControllerForever_Lockouts.lua
 partial mouse handling in ControllerForever/ControllerForever_MissingBuffs.lua
 partial mouse handling in ControllerForever/ControllerForever_ProcAlerts.lua
+partial mouse handling in ControllerForever/ControllerForever_StickCursor.lua
 partial mouse handling in ControllerForever_EnemyList/ControllerForever_EnemyAuras.lua
 partial mouse handling in ControllerForever_TalkBox/ControllerForever_TalkBox.lua
 partial mouse handling in ControllerForever_Totems/ControllerForever_TotemRange.lua
@@ -378,10 +385,12 @@ state driver in ControllerForever/ControllerForever_Layout.lua
 state driver in ControllerForever/ControllerForever_LongPress.lua
 state driver in ControllerForever/ControllerForever_Menu.lua
 state driver in ControllerForever/ControllerForever_PartyPets.lua
+state driver in ControllerForever/ControllerForever_PartyWheel.lua
 state driver in ControllerForever/ControllerForever_RuleBar.lua
 state driver in ControllerForever/ControllerForever_Shoulders.lua
 state driver in ControllerForever/ControllerForever_SideBars.lua
 state driver in ControllerForever/ControllerForever_Stances.lua
+state driver in ControllerForever/ControllerForever_StickCursor.lua
 state driver in ControllerForever/ControllerForever_TriggerHold.lua
 state driver in ControllerForever/ControllerForever_TriggerTap.lua
 state driver in ControllerForever/ControllerForever_Wheel.lua
