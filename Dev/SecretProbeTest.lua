@@ -657,8 +657,10 @@ local function Watch(r, kind)
 		if not (d.tip.friendlyPlayer or d.tip.friendlyNPC) then list[#list + 1] = "the mouse over a friendly player or NPC"
 			elseif FriendlyPlateTips(d) == 0 then list[#list + 1] = "the mouse over a friendly NAMEPLATE (its bar, not the model)" end
 		if not d.tip.chatTab then list[#list + 1] = "the mouse over a chat tab" end
-		if d.loot.rolls == 0 then list[#list + 1] = "a loot roll" end
-		if d.bub.seen == 0 then list[#list + 1] = "a chat bubble" end
+		if kind ~= "bg" then -- (no /say and no group roll in a battleground: not asked there)
+			if d.loot.rolls == 0 then list[#list + 1] = "a loot roll" end
+			if d.bub.seen == 0 then list[#list + 1] = "a chat bubble" end
+		end
 		return #list > 0 and table.concat(list, ", ") or "everything seen"
 	end
 	local function Enough()
@@ -669,8 +671,15 @@ local function Watch(r, kind)
 		r:Sub(("%d s in. Still unseen: %s. Ends by itself after %d s once you fought and cast."):format(
 			math.floor(GetTime() - d.began), Missing(), MIN_SECONDS))
 	end)
-	r:WaitFor(("In this %s: fight, cast, move about, hold the mouse a few seconds on a friendly nameplate (the bar over a party member or NPC) and on a chat window tab, /say once (a talking NPC works too), shapeshift once if you can (a druid), toggle your PvP flag once if you like, roll on loot if any drops. The line under it lists what is still unseen. Nothing is changed."):format(
-		kind == "dungeon" and "dungeon" or "battleground"), { check = Enough, buttons = { "Done here" } })
+	local ask
+	if kind == "bg" then
+		-- (A battleground gives fights, casts, friendly plates, shapeshifts and the PvP flag: no /say, no loot roll, no group needed.
+		-- UNIT_PET can't fire for a druid, there is no pet to summon.)
+		ask = "In this battleground: fight, cast, move about, hold the mouse a few seconds on a friendly nameplate (the bar over a teammate, not the model) and on a chat window tab, shapeshift twice if you can (a druid), toggle your PvP flag once if the class allows. A druid has no pet, so UNIT_PET will not fire: that is expected. The line under it lists what is still unseen. Nothing is changed."
+	else
+		ask = "In this dungeon: fight, cast, move about, hold the mouse a few seconds on a friendly nameplate (the bar over a party member or NPC) and on a chat window tab, /say once (a talking NPC works too), shapeshift once if you can (a druid), toggle your PvP flag once if you like, roll on loot if any drops. The line under it lists what is still unseen. Nothing is changed."
+	end
+	r:WaitFor(ask, { check = Enough, buttons = { "Done here" } })
 	live:Cancel()
 	pcall(LootSweep, d, "end")
 	r:Log(("%s: collected for %d s; still unseen at the end: %s"):format(kind, math.floor(GetTime() - d.began), Missing()))

@@ -275,6 +275,19 @@ Check("run 2: no bubble, no loot: NOT ANSWERED lines, not FAILs", Has(log, "Q4 b
 	and Has(log, "Q5 loot names: NOT ANSWERED") ~= nil and Has(log, "verdict FAIL") == nil, Has(log, "verdict FAIL"))
 Check("run 2: its counts are its own (nothing of run 1's dungeon)", P.data.dungeon == nil and P.data.bg and P.data.bg.ev.UNIT_HEALTH.n == 1)
 Check("run 2 finished DONE", Has(log, "DONE: ") ~= nil, Has(log, "DONE: "))
+-- The battleground box asks only what a battleground gives (run 5 plan, 2026-12-16): no /say, no loot roll, no bubble in
+-- its unseen list, and it says a druid's UNIT_PET cannot fire. The dungeon box still asks for them.
+local bgAsk
+for _, l in ipairs(log) do
+	if l:find("asked: In this battleground", 1, true) then bgAsk = l end
+end
+Check("bg box: asks a nameplate hover, a chat tab, shapeshift twice, the PvP flag; says UNIT_PET can't fire for a druid",
+	bgAsk and bgAsk:find("friendly nameplate", 1, true) and bgAsk:find("chat window tab", 1, true) and bgAsk:find("shapeshift twice", 1, true)
+	and bgAsk:find("PvP flag", 1, true) and bgAsk:find("UNIT_PET will not fire", 1, true), bgAsk)
+Check("bg box: no /say, no loot roll, no bubble", bgAsk and not bgAsk:find("/say", 1, true) and not bgAsk:find("loot", 1, true)
+	and not bgAsk:find("bubble", 1, true), bgAsk)
+local unseenBg = Has(log, "bg: collected for")
+Check("bg unseen list never names a loot roll or a bubble", unseenBg and not unseenBg:find("loot roll", 1, true) and not unseenBg:find("bubble", 1, true), unseenBg)
 
 if os.getenv("PROBE_DUMP") then for _, l in ipairs(CinematicDB.secretProbeLog) do print("  | " .. l) end end
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
