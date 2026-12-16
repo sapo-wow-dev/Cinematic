@@ -263,6 +263,48 @@ local function QuestInTooltip(unit)
 	return false
 end
 
+-- Whether the game's own tooltip, shown for this unit, lists one of your open objectives. A game object has no
+-- unit tooltip data (C_TooltipInfo.GetUnit nil, GetHyperlink nil, a private SetUnit 0 lines), no quest cursor
+-- (UnableInteract) and "related" false, yet the tooltip the game shows for it reads, for the Fishing Trap of A Net
+-- Disaster: "Fishing Trap", "A Net Disaster", "4/7 Half-Eaten Fish" (run qcd40, 2026-12-16, Forever). Reads only the
+-- tooltip's own lines, when it names this unit.
+local function TipNames(unit)
+	local tip = GameTooltip
+	if not (tip and tip.IsShown and tip:IsShown()) then
+		return false
+	end
+	local line = _G.GameTooltipTextLeft1
+	local text = line and line.GetText and line:GetText()
+	if not (type(text) == "string" and Known(text)) then
+		return false
+	end
+	local ok, name = pcall(UnitName, unit)
+	return ok and type(name) == "string" and Known(name) and name == text
+end
+
+local function QuestInGameTooltip(unit)
+	if not TipNames(unit) then
+		return false
+	end
+	local open = Objectives()
+	for index = 2, 6 do
+		local line = _G["GameTooltipTextLeft" .. index]
+		local text = line and line.GetText and line:GetText()
+		if type(text) ~= "string" then
+			break
+		end
+		if Known(text) then
+			text = text:lower()
+			for _, objective in ipairs(open) do
+				if objective == text then
+					return true
+				end
+			end
+		end
+	end
+	return false
+end
+
 -- Why an object counts (for the debug line), or nil.
 local function QuestReason(unit)
 	local cursor = CursorOf(unit)
@@ -279,6 +321,9 @@ local function QuestReason(unit)
 	if QuestInTooltip(unit) then
 		return "tooltip"
 	end
+	if QuestInGameTooltip(unit) then
+		return "game tooltip"
+	end
 	return nil
 end
 
@@ -290,7 +335,8 @@ local function IsQuestObject(unit)
 	if not (ok and type(guid) == "string" and Known(guid)) then
 		return QuestReason(unit) ~= nil
 	end
-	if answers[guid] == nil then
+	-- (A "no" is asked again while the game's tooltip is up for this unit: it comes after the object is picked.)
+	if answers[guid] == nil or (answers[guid] == false and TipNames(unit)) then
 		answers[guid] = QuestReason(unit) ~= nil
 	end
 	return answers[guid]
