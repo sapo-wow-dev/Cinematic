@@ -374,6 +374,22 @@ def solo_problem(words, steps, no_solo="", test=None, ahead=0):
             "addons are loaded then. %s, or say why not with --no-solo \"...\"." % queue_it)
 
 
+def order_problem(steps, words):
+    """Why a run is refused for naming steps in another order than the test file lists them, or "" when fine. The
+    game runs the picked steps in the FILE's order, not the order queued: 2026-12-16, q3a98 queued "backsetup hearth
+    partial", partial ran first and wrote 0 live (one-way), voiding hearth, a wasted run."""
+    keys = [s.get("key") for s in steps]
+    at = []
+    for w in words:
+        i = keys.index(w) if w in keys else (int(w) - 1 if w.isdigit() and 0 < int(w) <= len(keys) else None)
+        if i is not None:
+            at.append((i, keys[i]))
+    if [i for i, _ in at] == sorted(i for i, _ in at):
+        return ""
+    return ("the game runs steps in the test file's order, not the order given: queue \"%s\" (a step that ends in a "
+            "one-way write goes last in the file, or gets its own run)." % " ".join(k for _, k in sorted(at)))
+
+
 def runs_ahead(entries, client, done):
     """How many entries of the queue not run yet (no result saved under their id: done) the game would run before
     a new one for this client: one for any client, or for the same one."""
@@ -833,6 +849,10 @@ def _selftest(fails, sweep):
         check("a step's key kept as its key (a number moves); a loop-made key as its number; numbers as given",
               words == ["hit", "2", "2", "full"] and bad is None, (words, bad))
         check("a word that's no step: refused", step_words(steps, ["nosuch"])[1] == "nosuch")
+        ordd = [{"key": "a"}, {"key": "b"}, {"key": "c"}]
+        check("steps queued out of the file's order: refused, file order named (q3a98, 2026-12-16)",
+              order_problem(ordd, ["a", "c", "b"]).count('"a b c"') == 1 and order_problem(ordd, ["a", "b", "full"]) == ""
+              and order_problem(ordd, ["3", "1"]) != "" and order_problem(ordd, []) == "")
         spaced = [{"key": "place", "exact": True}, {"key": "service row", "exact": True}]
         check("a key with a space goes as its number (the game splits words at spaces: qe018 ran step 1 alone)",
               step_words(spaced, ["place", "service row"]) == (["place", "2"], None),
@@ -1270,6 +1290,10 @@ def main():
         if bad:
             print("not a step of %s: %r. Its steps: %s" % (o.test, bad,
                   ", ".join("%d %s" % (i + 1, s.get("key")) for i, s in enumerate(info.get("steps") or []))))
+            return 1
+        why = order_problem(info.get("steps") or [], fixed) if o.test not in NAMES_TAKEN else ""
+        if why:
+            print("testqueue: not queued, " + why)
             return 1
         why = blocked_problem(o.test, fixed, info.get("steps") or [], o.user_asked)
         if why:
