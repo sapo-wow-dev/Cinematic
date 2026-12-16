@@ -10583,6 +10583,8 @@ do
 		pcall(durabilityWatcher.RegisterEvent, durabilityWatcher, event)
 	end
 	durabilityWatcher:SetScript("OnEvent", function(_, event, unit)
+		-- (A secret unit counts as another unit's: no check. 2026-12-16, Tools/audits/2026-12-16-event-unit-secret.md.)
+		if issecretvalue and issecretvalue(unit) then return ns.NoteSecretSkip("Durability watcher") end
 		if event ~= "UNIT_INVENTORY_CHANGED" or unit == "player" then
 			Check()
 		end
@@ -10624,6 +10626,7 @@ do
 		pcall(petWatcher.RegisterEvent, petWatcher, event)
 	end
 	petWatcher:SetScript("OnEvent", function(_, event, unit)
+		if issecretvalue and issecretvalue(unit) then return ns.NoteSecretSkip("Pet happiness watcher") end
 		if event == "UNIT_PET" and unit ~= "player" then
 			return
 		end

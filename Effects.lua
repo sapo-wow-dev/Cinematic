@@ -4468,6 +4468,8 @@ ns.plates.nearFrame:RegisterEvent("UNIT_FACTION")
 ns.plates.nearFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
 ns.plates.nearFrame:SetScript("OnEvent", function(_, event, unit)
 	local p = ns.plates
+	-- (A secret unit can't key the kept tables or be compared: left out, as an error left it. 2026-12-16.)
+	if issecretvalue and issecretvalue(unit) then return ns.NoteSecretSkip("Enemies in yd fade plate events") end
 	if event == "UNIT_FACTION" or event == "PLAYER_ENTERING_WORLD" then
 		if ns.perfOld and ns.perfOld.nearList then return end -- (the old way: every look reads them)
 		if event == "PLAYER_ENTERING_WORLD" or unit == "player" then

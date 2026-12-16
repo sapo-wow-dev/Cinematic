@@ -656,6 +656,16 @@ function ns.Guard(fn, ...)
 	end
 end
 
+-- A handler left out a secret value it can't use (an event's unit used as a key, indexed or compared): said
+-- once a session per place, under 'safety', so a feature gone quiet shows in the log. Cheap insurance
+-- (Tools/audits/2026-12-16-event-unit-secret.md); no string made unless it is the first.
+local secretSkips = {}
+function ns.NoteSecretSkip(place)
+	if secretSkips[place] then return end
+	secretSkips[place] = true
+	ns.Log("safety", place .. ": a secret value was skipped (said once a session)")
+end
+
 -- State held by a game event that may never come (a cast's end, a key let go)
 -- ended by a loading screen too: fn() as one starts (each guarded). Something
 -- still on screen from such a state (Teleport Vision held at full) stayed
