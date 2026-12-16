@@ -8044,6 +8044,9 @@ ticker:SetScript("OnEvent", ns.Profiled("Core events", function(self, event, arg
 			if type(ns.db.frameForceAt) == "table" then wipe(ns.db.frameForceAt) end
 		end
 		ns.EnsureTables()
+		-- A new install's Advanced Frames > Loaded Default row starts In combat and
+		-- Enemy target ticked, Always off (existing players keep theirs: this runs
+		-- for a fresh install or Reset addon only). Costs 3 table writes, once.
 		ns.MigrateRoleHides() -- (the grids' old Roles column, as rules: Frames.lua)
 		-- (Other addons' rows split a frame a row: theirs, the live settings'
 		-- and each saved profile's, so none shows as changed for it.)
@@ -8055,6 +8058,14 @@ ticker:SetScript("OnEvent", ns.Profiled("Core events", function(self, event, arg
 			end
 		end
 		ns.InitProfiles()
+		-- (After InitProfiles: it loads the profile's settings over the lists.)
+		if ns.newInstall and ns.EXTRA_DEFAULT_KEY then
+			ns.db.addonDefaultAlways = false
+			ns.db.combatShow = ns.db.combatShow or {}
+			ns.db.combatShow[ns.EXTRA_DEFAULT_KEY] = true
+			ns.db.enemyShow = ns.db.enemyShow or {}
+			ns.db.enemyShow[ns.EXTRA_DEFAULT_KEY] = true
+		end
 		-- (The blank font from the settings this character logs in with: after
 		-- its own profile is loaded over the last character's. Picked before,
 		-- one character's XP choice went to the next: Tools/offline/xpfont.lua.)
