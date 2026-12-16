@@ -1901,10 +1901,17 @@ watcher:SetScript("OnEvent", ns.Profiled("Card moments events", function(_, even
 	elseif event == "COMBAT_LOG_EVENT_UNFILTERED" then
 		if not (ns.CardOn("streak") and CombatLogGetCurrentEventInfo) then return end
 		local _, sub, _, source, _, _, _, dest, victim = CombatLogGetCurrentEventInfo()
-		if sub == "PARTY_KILL" and source == UnitGUID("player") and type(dest) == "string"
-			and dest:find("^Player%-") then
-			logKillAt = GetTime()
-			Killed(Plain(victim) and Plain(victim):match("^[^%-]+"))
+		-- (A secret field is left out, said once: == and :find on one error, in a handler that runs
+		-- for every combat log event. Plain: one issecretvalue call per event, three on a kill.)
+		if issecretvalue and issecretvalue(sub) then return ns.NoteSecretSkip("Kill streak combat log") end
+		if sub == "PARTY_KILL" then
+			if issecretvalue and (issecretvalue(source) or issecretvalue(dest)) then
+				return ns.NoteSecretSkip("Kill streak combat log")
+			end
+			if source == UnitGUID("player") and type(dest) == "string" and dest:find("^Player%-") then
+				logKillAt = GetTime()
+				Killed(Plain(victim) and Plain(victim):match("^[^%-]+"))
+			end
 		end
 	end
 end))

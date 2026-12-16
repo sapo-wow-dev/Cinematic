@@ -548,6 +548,153 @@ do
 	end
 end
 
+-- 14. Plate name / GUID values (Tools/secret-guard-review.md, Group C "plate name / GUID values", 2026-12-16). Not event units:
+--     the VALUES a handler reads. A secret string's tostring/find/index errors; each site asks issecretvalue first and skips
+--     (same outcome as the error it used to throw or swallow). LIMIT as above: == cannot raise in Lua 5.1, so for a compare the
+--     tripwire is "issecretvalue asked" (CELL "used" = no error but never asked, the old code).
+-- luacheck: push ignore 121 122
+Section("14 plate name and GUID values")
+do
+	-- (a) CardMoments combat log (COMBAT_LOG_EVENT_UNFILTERED): sub, source and dest are plain or secret.
+	local frame, handler = HandlerAt("Visions/CardMoments.lua", 'watcher:SetScript("OnEvent", ns.Profiled("Card moments events"')
+	if not frame then Missing("14a CardMoments combat log", handler) else
+		local realOn, realInfo = ns.CardOn, CombatLogGetCurrentEventInfo
+		ns.CardOn = function(id) return id == "streak" end
+		local mine, realGuid = "Player-1-A", UnitGUID
+		UnitGUID = function() return mine end
+		local function Streak()
+			for i = 1, 60 do
+				local name, value = debug.getupvalue(handler, i)
+				if not name then break end
+				if name == "streak" then return value end
+			end
+		end
+		local function Cle(sub, source, dest)
+			CombatLogGetCurrentEventInfo = function() return 0, sub, false, source, "", 0, 0, dest, nil end
+			Secret.Reset()
+			local ok, err = xpcall(function() return handler(frame, "COMBAT_LOG_EVENT_UNFILTERED") end, debug.traceback)
+			local asked = 0
+			for _, v in ipairs({ sub, source, dest }) do
+				if Secret.Is(v) then asked = asked + (Secret.asked[v] or 0) end
+			end
+			return ok, err, asked, Secret.touches
+		end
+		local function Kind(_, event, kind, ok, asked)
+			section = "14a-cardmoments-cleu"
+			local key = ("client=%s handler=%s event=%s unit=%s"):format(client, section, event, kind)
+			print(("CELL eventunitsecret | %s: %s"):format(key, not ok and "error" or (kind == "secret" and (asked > 0 and "skipped" or "used")) or "ok"))
+		end
+		local before = Streak()
+		local ok, err = Cle("PARTY_KILL", mine, "Creature-0-1")
+		Check("14a plain PARTY_KILL of a creature: no error, no kill counted", ok and Streak() == before, ok and nil or tostring(err):match("^[^\n]*"))
+		Kind("14a", "PARTY_KILL-creature", "plain", ok, 0)
+		ok, err = Cle("PARTY_KILL", mine, "Player-1-2B")
+		Check("14a plain PARTY_KILL of a player: no error, kill counted (same as before)", ok and Streak() == before + 1, ok and nil or tostring(err):match("^[^\n]*"))
+		Kind("14a", "PARTY_KILL-player", "plain", ok, 0)
+		ok = Cle("SPELL_DAMAGE", "x", "y")
+		Check("14a plain other event: no error", ok)
+		for _, case in ipairs({ { "sub", SECRET, mine, "Player-1-2B" }, { "source", "PARTY_KILL", SECRET, "Player-1-2B" },
+			{ "dest", "PARTY_KILL", mine, SECRET } }) do
+			local streakBefore = Streak()
+			local ok2, err2, asked, touches = Cle(case[2], case[3], case[4])
+			Check("14a secret " .. case[1] .. ": no error", ok2, ok2 and nil or tostring(err2):match("^[^\n]*"))
+			Check("14a secret " .. case[1] .. ": nothing used the secret", touches == 0, touches .. " uses")
+			Check("14a secret " .. case[1] .. ": issecretvalue asked", asked > 0)
+			Check("14a secret " .. case[1] .. ": no kill counted", Streak() == streakBefore)
+			Kind("14a", "PARTY_KILL-" .. case[1], "secret", ok2, asked)
+		end
+		ns.CardOn, CombatLogGetCurrentEventInfo, UnitGUID = realOn, realInfo, realGuid
+	end
+
+	-- (b) TooltipParts IsPlayerUnit (upvalue of ns.TooltipLinesToCut): a secret GUID answers false, never an error.
+	section = "14b-tooltipparts-isplayer"
+	local isPlayer = ns.TooltipLinesToCut and Upvalue(ns.TooltipLinesToCut, "IsPlayerUnit")
+	if type(isPlayer) ~= "function" then Missing("14b TooltipParts IsPlayerUnit", "no upvalue IsPlayerUnit of ns.TooltipLinesToCut") else
+		local realGuid, realIsPlayer = UnitGUID, UnitIsPlayer
+		local function Run(guid, flag)
+			UnitGUID = function() return guid end
+			UnitIsPlayer = function() return flag end
+			Secret.Reset()
+			local ok, res = pcall(isPlayer, "mouseover")
+			return ok, res, (Secret.Is(guid) and (Secret.asked[guid] or 0) or 0), Secret.touches
+		end
+		local ok, res = Run("Player-1-2B", false)
+		Check("14b plain player GUID (flag false): true as before", ok and res == true)
+		ok, res = Run("Creature-0-1", false)
+		Check("14b plain creature GUID: false as before", ok and res == false)
+		ok, res = Run("Creature-0-1", true)
+		Check("14b UnitIsPlayer true: true, GUID not needed", ok and res == true)
+		local ok2, res2, asked, touches = Run(SECRET, false)
+		Check("14b secret GUID: no error", ok2, ok2 and nil or tostring(res2):match("^[^\n]*"))
+		Check("14b secret GUID: answers false (what the swallowed error gave)", ok2 and res2 == false)
+		Check("14b secret GUID: nothing used the secret", touches == 0, touches .. " uses")
+		Check("14b secret GUID: issecretvalue asked", asked > 0)
+		print(("CELL eventunitsecret | client=%s handler=%s event=IsPlayerUnit unit=secret: %s"):format(client, section,
+			not ok2 and "error" or (asked > 0 and "skipped" or "used")))
+		UnitGUID, UnitIsPlayer = realGuid, realIsPlayer
+	end
+
+	-- (c) Effects ShowsQuestObjective (test of the "tipquest" kind in HIDE_KINDS): a secret line answers false, never an error.
+	section = "14c-effects-questobjective"
+	local function FindUpvalue(root, wanted, seen, depth)
+		seen = seen or {}
+		if type(root) ~= "function" or seen[root] or depth > 5 then return nil end
+		seen[root] = true
+		for i = 1, 80 do
+			local name, value = debug.getupvalue(root, i)
+			if not name then break end
+			if name == wanted then return value end
+			local found = type(value) == "function" and FindUpvalue(value, wanted, seen, depth + 1)
+			if found then return found end
+		end
+	end
+	local kinds
+	do
+		local seen = {}
+		for _, fn in pairs(ns) do
+			if type(fn) == "function" then kinds = kinds or FindUpvalue(fn, "HIDE_KINDS", seen, 0) end
+		end
+	end
+	local test
+	for _, kind in ipairs(kinds or {}) do if kind.word == "tipquest" then test = kind.test end end
+	if not test then Missing("14c Effects ShowsQuestObjective", "no HIDE_KINDS tipquest test reachable from an ns function") else
+		local function Tip(lines)
+			return { NumLines = function() return #lines end }
+		end
+		local realG = {}
+		local function Set(texts)
+			for i = 1, 4 do
+				local key = "GameTooltipTextLeft" .. i
+				realG[key] = realG[key] == nil and (_G[key] == nil and false or _G[key]) or realG[key]
+				_G[key] = texts[i] ~= nil and { GetText = function() return texts[i] end } or nil
+			end
+		end
+		local function Run(texts)
+			Set(texts)
+			Secret.Reset()
+			local ok, res = pcall(test, Tip(texts))
+			local asked = 0
+			for _, v in ipairs(texts) do if Secret.Is(v) then asked = asked + (Secret.asked[v] or 0) end end
+			return ok, res, asked, Secret.touches
+		end
+		-- (The harness's catch-all stubs make the quest log loop raise inside the code's own pcall: give it an empty log.)
+		local realLog = C_QuestLog
+		C_QuestLog = { GetNumQuestLogEntries = function() return 0 end, GetInfo = function() end }
+		local ok, res = Run({ "Mob Name", "Level 3" })
+		Check("14c plain lines, no quest line: false, no error", ok and not res)
+		local ok2, res2, asked, touches = Run({ SECRET, " - 1/2 Boars slain" })
+		Check("14c secret line: no error", ok2, ok2 and nil or tostring(res2):match("^[^\n]*"))
+		Check("14c secret line: answers no", ok2 and not res2)
+		Check("14c secret line: nothing used the secret", touches == 0, touches .. " uses")
+		Check("14c secret line: issecretvalue asked", asked > 0)
+		print(("CELL eventunitsecret | client=%s handler=%s event=ShowsQuestObjective unit=secret: %s"):format(client, section,
+			not ok2 and "error" or (asked > 0 and "skipped" or "used")))
+		for key, value in pairs(realG) do _G[key] = value or nil end
+		C_QuestLog = realLog
+	end
+end
+
+-- luacheck: pop
 -- 11. The skip's log: one 'safety' line per place, once a session, counted over the whole run.
 do
 	local places = { "Enemies in yd fade plate events", "Plate marks counter", "Plate parts threat and target events",
@@ -558,7 +705,8 @@ do
 		"Name row look plate events", "Plate cast style plate events", "Plate health style plate events",
 		"Addon support plate added", "Rare spotted card plate added", "Heal Vision plate unit", "Quest mob read",
 		"Marker watcher plate added", "Core plate added",
-		"Drain ring events", "Tracking change events" }
+		"Drain ring events", "Tracking change events",
+		"Kill streak combat log", "Tooltip player unit", "Quest objective tooltip" }
 	local seen = {}
 	for _, line in ipairs(safetyLines) do
 		for _, place in ipairs(places) do

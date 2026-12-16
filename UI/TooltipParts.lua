@@ -374,7 +374,15 @@ local NO_QUESTIE_LINES = {} -- (Questie not in: no lines of its own. Read only.)
 -- again (filled at the cut's start, read only within it).
 local facts = {}
 local function IsPlayerUnit(unit)
-	return ns.Flag(UnitIsPlayer(unit)) or tostring(UnitGUID(unit)):find("^Player%-") ~= nil
+	if ns.Flag(UnitIsPlayer(unit)) then return true end
+	-- (A secret GUID: tostring of it is secret, so :find errors. False, as the error the caller's pcall
+	-- swallowed gave; said once.)
+	local guid = UnitGUID(unit)
+	if issecretvalue and issecretvalue(guid) then
+		ns.NoteSecretSkip("Tooltip player unit")
+		return false
+	end
+	return tostring(guid):find("^Player%-") ~= nil
 end
 local function CanAttackUnit(unit)
 	return ns.Flag(UnitCanAttack("player", unit))

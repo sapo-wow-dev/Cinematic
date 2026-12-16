@@ -7131,6 +7131,11 @@ local function ShowsQuestObjective(tooltip)
 		for i = 1, tooltip:NumLines() - 1 do
 			local line, under = _G["GameTooltipTextLeft" .. i], _G["GameTooltipTextLeft" .. (i + 1)]
 			local text, below = line and line:GetText(), under and under:GetText()
+			if issecretvalue and issecretvalue(text) then
+				-- (The same "no" the pcall's swallowed error gave; said once.)
+				ns.NoteSecretSkip("Quest objective tooltip")
+				return false
+			end
 			if text and titles[text] and below and below:find("^%s*%-") then
 				return true
 			end
