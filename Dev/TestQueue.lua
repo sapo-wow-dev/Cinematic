@@ -1169,7 +1169,9 @@ end
 -- to do, where i need to be"; on one line the "be:" was cut off. AREA: the
 -- list's height; VISIBLE: rows made, enough for AREA of one-line rows.)
 local W, ROW_H, LINE, AREA, TOP, BOTTOM = 800, 40, 16, 440, 76, 60
-local VISIBLE = math.floor(AREA / ROW_H)
+local MIN_W, MIN_AREA = 780, 120
+local VISIBLE = 24 -- (rows made: enough for the tallest the window can be, of one-line rows)
+local MAX_AREA = VISIBLE * ROW_H
 local PILL = {
 	off = { "Hands off", 0.35, 0.85, 0.45 },
 	you = { "Needs you", 1, 0.72, 0.2 },
@@ -1236,13 +1238,13 @@ local function MakeRow(i)
 	row.check:SetPoint("TOPLEFT", row, "TOPLEFT", 10, -8)
 	row.title = Text(row, 15, 1, 1, 1)
 	row.title:SetPoint("TOPLEFT", row, "TOPLEFT", 42, -5)
-	row.title:SetWidth(W - 170)
+	row.title:SetPoint("TOPRIGHT", row, "TOPRIGHT", -100, -5)
 	-- (lines[1] is row.detail: the one line a hands-off kit row has.)
 	row.lines = {}
 	for n = 1, 3 do
 		local line = Text(row, 12, 0.55, 0.55, 0.55)
 		line:SetPoint("TOPLEFT", row, "TOPLEFT", 42, -23 - (n - 1) * LINE)
-		line:SetWidth(W - 80)
+		line:SetPoint("TOPRIGHT", row, "TOPRIGHT", -38, -23 - (n - 1) * LINE)
 		row.lines[n] = line
 	end
 	row.detail = row.lines[1]
@@ -1381,7 +1383,7 @@ local function ShowRow(row, item)
 end
 
 Refresh = function()
-	if not panel then return end
+	if not (panel and panel.track) then return end
 	local items = model.items
 	-- (The last offset: the most items from the end that fit in AREA.)
 	local fill, last = 0, #items
@@ -1399,6 +1401,7 @@ Refresh = function()
 		if item and y + h <= AREA then
 			row:ClearAllPoints()
 			row:SetPoint("TOPLEFT", panel, "TOPLEFT", 6, -(TOP + y))
+			row:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -18, -(TOP + y))
 			row:SetHeight(h)
 			row.y, row.h = y, h -- (kept: the offline check reads the stack)
 			ShowRow(row, item)
@@ -1411,6 +1414,7 @@ Refresh = function()
 	local track = panel.track
 	if maxOffset > 0 then
 		local height = AREA
+		track:SetHeight(AREA)
 		local thumb = math.max(24, height * shown / #items)
 		panel.thumb:SetHeight(thumb)
 		panel.thumb:ClearAllPoints()
@@ -1449,6 +1453,40 @@ local function Build()
 	panel:RegisterForDrag("LeftButton")
 	panel:SetScript("OnDragStart", panel.StartMoving)
 	panel:SetScript("OnDragStop", panel.StopMovingOrSizing)
+	-- Resizable: the corner grip (the chat frames' own) drags the size; the
+	-- list shows as many rows as the new height holds, and the size is kept.
+	if panel.SetResizable then
+		panel:SetResizable(true)
+		local maxW = math.max(MIN_W, UIParent:GetWidth() * 0.95)
+		local maxH = math.min(TOP + MAX_AREA + BOTTOM, math.max(TOP + MIN_AREA + BOTTOM, UIParent:GetHeight() * 0.95))
+		if panel.SetResizeBounds then
+			panel:SetResizeBounds(MIN_W, TOP + MIN_AREA + BOTTOM, maxW, maxH)
+		elseif panel.SetMinResize then
+			panel:SetMinResize(MIN_W, TOP + MIN_AREA + BOTTOM)
+			if panel.SetMaxResize then panel:SetMaxResize(maxW, maxH) end
+		end
+		local grip = CreateFrame("Button", nil, panel)
+		grip:SetSize(16, 16)
+		grip:SetPoint("BOTTOMRIGHT", -3, 3)
+		grip:SetFrameLevel(panel:GetFrameLevel() + 20)
+		grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+		grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+		grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+		grip:SetScript("OnMouseDown", function() panel:StartSizing("BOTTOMRIGHT") end)
+		grip:SetScript("OnMouseUp", function()
+			panel:StopMovingOrSizing()
+			CinematicDB.testQueueSize = { w = math.floor(panel:GetWidth() + 0.5), h = math.floor(panel:GetHeight() + 0.5) }
+		end)
+		panel:SetScript("OnSizeChanged", function(_, w, h)
+			W = math.max(MIN_W, w)
+			AREA = math.max(MIN_AREA, math.min(MAX_AREA, h - TOP - BOTTOM))
+			Refresh()
+		end)
+		local size = CinematicDB and CinematicDB.testQueueSize
+		if type(size) == "table" and tonumber(size.w) and tonumber(size.h) then
+			panel:SetSize(math.max(MIN_W, math.min(maxW, size.w)), math.max(TOP + MIN_AREA + BOTTOM, math.min(maxH, size.h)))
+		end
+	end
 	local edge = Fill(panel, "BACKGROUND", 1, 0.82, 0, 1, -8)
 	edge:SetPoint("TOPLEFT", -2, 2)
 	edge:SetPoint("BOTTOMRIGHT", 2, -2)
