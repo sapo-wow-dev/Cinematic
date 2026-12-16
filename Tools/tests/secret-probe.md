@@ -49,3 +49,12 @@ Go into a dungeon or a battleground (either first; the test starts where they ar
 ## After run 1: what a run 2 would be for (only if you want these closed)
 - A battleground (Q1, Q3, Q6 there), a bubble (stand by an NPC that talks, or /say once: Q4), a group roll (Q5), a hover over a friendly PLATE and the chat tab (Q3). Nothing else is open. Everything probed changed no setting.
 - Improvement for the test (run 2, `--why missed-state`): the box could say "hover the chat tab" and count a tooltip owned by a plate; Done here at 53 s was early because bubbles and loot were not in the Missing list's auto-end; both stay optional.
+
+| 2 | 2026-12-16 | qb425 `secretprobe 1 3` | Dungeon again (Stormwind Stockade, level 42 druid, 50 s): same answers as run 1 (123 unit events 0 secret; castGUID plain 67 of 67; enemy NPC tooltips secret 15 of 15; enemy plate name and GUID secret 52 of 52; 9 CVars never refused; Q7 battery identical). 0 errors, 0 blocked | Nothing new: the user pressed Done here at 50 s. Still open: chat tab tooltip, bubbles, loot names, friendly plate tooltip, UNIT_LEVEL |
+
+## OPEN BEFORE A RELEASE (user decision 2026-12-16: "move on but take note before a release to check back")
+The user can't do a full dungeon or battleground now. Nothing is fixed or queued. Before a release, check these back (run `/cine debug secretprobe 2 3` in a battleground, and `1 3` in a grouped dungeon with an NPC that talks):
+- Q1, Q3, Q6, Q8 in a BATTLEGROUND: unknown. Group B swaps and the Group C plate sites are only proven for dungeons.
+- Q4 bubbles and Q5 loot names: NOT a battleground matter (people don't /say there, no group rolls): a talking NPC and a group roll in a dungeon, or a city NPC for the bubble.
+- Q3 friendly plate tooltip, chat tab tooltip: still unseen; hover them for a few seconds in any place.
+- The step 2 box still asks for /say and a loot roll; drop those lines for the battleground before the next run. The queue entry q61b0 was removed; re-add with `--why new-question`. This session is at run 2; a run 4 needs the Reevaluation section.
