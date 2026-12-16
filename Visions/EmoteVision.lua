@@ -2257,13 +2257,30 @@ local function Count(list)
 end
 local function AurasChanged(info)
 	auraSeen.events = auraSeen.events + 1
+	-- (isFullUpdate too: a removal-only update has no lists, and its isFullUpdate is secret in a fight,
+	-- so the note's tostring of it errored on every aura change. 2026-12-16, Tools/secret-guard-review.md.)
+	local secret = type(info) == "table" and issecretvalue
+		and (issecretvalue(info.addedAuras) or issecretvalue(info.updatedAuraInstanceIDs) or issecretvalue(info.isFullUpdate))
 	auraSeen.last = type(info) ~= "table" and "no info (old client: scanned)"
-		or (issecretvalue and (issecretvalue(info.addedAuras) or issecretvalue(info.updatedAuraInstanceIDs)))
-		and "secret" or ("full %s, added %s, updated %s, removed %s"):format(tostring(info.isFullUpdate),
+		or secret and "secret" or ("full %s, added %s, updated %s, removed %s"):format(tostring(info.isFullUpdate),
 			Count(info.addedAuras), Count(info.updatedAuraInstanceIDs), Count(info.removedAuraInstanceIDs))
 	-- (In a fight they're secret on retail: learnt again, quietly, after it.)
 	if Fighting() then
 		auraSeen.last = auraSeen.last .. "; skipped, fighting"
+		return
+	end
+	-- (A battleground's or arena's match, a dungeon's boss or key hides auras with no fight on: the game
+	-- says so, plain yes/no, rule forever.pvpmatch.auras-secret, 2026-12-16. Skipped quietly; learnt
+	-- again at the first update after.)
+	local hidden = C_Secrets and C_Secrets.ShouldAurasBeSecret
+	if hidden and hidden() then
+		auraSeen.last = (auraSeen.last or "") .. "; skipped, the game hides auras (restriction)"
+		auraSeen.relearn = true
+		return
+	end
+	if auraSeen.relearn then
+		auraSeen.relearn = nil
+		LearnEnds()
 		return
 	end
 	if type(info) ~= "table" then
