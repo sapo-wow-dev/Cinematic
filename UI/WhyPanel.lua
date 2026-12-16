@@ -46,7 +46,8 @@ local SECTION_ORDER, SECTION_LABEL = {}, {}
 for i, section in ipairs(SECTIONS) do
 	SECTION_ORDER[section[1]], SECTION_LABEL[section[1]] = i, section[2]
 end
--- (Addons: the rows of other addons' frames, whatever they're doing.)
+-- (Addons: the rows of other addons' frames, whatever they're doing, and
+-- those another addon fights over or had a change refused on: ns.ChangeMarks.)
 local FILTERS = { { "all", "All" }, { "shown", "Showing" }, { "hidden", "Hidden" }, { "addons", "Addons" } }
 -- The tabs: Interface (the frames, as above), each feature's that tells the
 -- window about itself (ns.WhyProvider: Cameras, Cards...), and Recent last.
@@ -272,7 +273,8 @@ end
 -- Whether a row passes the filter chip (All, Showing, Hidden...).
 local function PassesFilter(item, filter)
 	if item.filters then return filter == "all" or item.filters[filter] and true or false end
-	return filter == "all" or (filter == "addons" and item.section == "addons") or filter == item.kind
+	return filter == "all" or (filter == "addons" and (item.section == "addons" or item.addons ~= nil))
+		or filter == item.kind
 end
 -- Whether a row is in the list as filtered and searched (a part: by its own name).
 local function Matches(item, words, filter)
@@ -327,6 +329,7 @@ ns.WhyRaidSectionLabel = RaidSectionLabel -- (for the offline checks)
 local function InterfaceTops()
 	local order, first = why.RowEntries()
 	why.LookAtRows(order, first)
+	local marks = ns.ChangeMarks and ns.ChangeMarks()
 	local byKey, tops = {}, {}
 	local raidLabel = RaidSectionLabel(first)
 	for _, key in ipairs(order) do
@@ -353,7 +356,7 @@ local function InterfaceTops()
 			local section, at, parent = RowPlace(key)
 			byKey[key] = { key = key, entry = info.entry, title = tostring(title), status = status, kind = Kind(status),
 				reasons = reasons, main = MainReason(reasons), section = section, sectionLabel = section == "raid" and raidLabel or L[SECTION_LABEL[section]],
-				at = at, parentKey = parent }
+				at = at, parentKey = parent, addons = marks and marks[key] }
 		end
 	end
 	-- The rows that are parts go under their frame's row, when it's listed.
@@ -537,7 +540,7 @@ local function Gather(view, revealAll)
 			return
 		end
 		if item.kind then counts[item.kind] = counts[item.kind] + 1 end
-		if item.section == "addons" then counts.addons = counts.addons + 1 end
+		if item.section == "addons" or item.addons then counts.addons = counts.addons + 1 end
 	end
 	for _, item in ipairs(tops) do
 		Count(item)
@@ -750,17 +753,32 @@ local function MakeDetail(view)
 	view.detail = detail
 	detail.lines, detail.headings = {}, {}
 	detail.open = ns.PanelButton(detail)
-	detail.open:SetSize(120, 22)
+	detail.open:SetSize(112, 22)
 	detail.open:SetText(L["Open settings"])
 	detail.open:SetScript("OnClick", function(self)
 		if self.page then OpenAtRow(view, self.page, self.setting) end
 	end)
 	detail.point = ns.PanelButton(detail)
-	detail.point:SetSize(150, 22)
+	detail.point:SetSize(144, 22)
 	detail.point:SetText(L["Show me where it is"])
 	detail.point:SetPoint("LEFT", detail.open, "RIGHT", 8, 0)
 	detail.point:SetScript("OnClick", function()
 		if detail.item then PointOut(detail.item) end
+	end)
+	-- The log of what changes it and whose code did (UI/WhyChanges.lua): beside
+	-- the window, so the page's opens the window first.
+	detail.changes = ns.PanelButton(detail)
+	detail.changes:SetSize(114, 22)
+	detail.changes:SetText(L["Who changes it"])
+	detail.changes:SetPoint("LEFT", detail.point, "RIGHT", 8, 0)
+	detail.changes:SetScript("OnClick", function()
+		local item = detail.item
+		if not (item and item.entry) then return end
+		if view ~= windowView then
+			if view.away then view.away() end
+			ns.WhyWindowTab("interface", item.key, nil, item.parent and item.parent.key)
+		end
+		ns.ShowChanges(item, true)
 	end)
 end
 
@@ -801,6 +819,9 @@ local function Row(view, index)
 			view.openKey, view.openParent = self.parentKey, nil
 		end
 		Fill(view)
+		-- (In the window, the row just opened has its log beside it.)
+		local item = view == windowView and view.openKey == self.key and view.detail.item
+		if item and item.key == self.key then ns.ShowChanges(item) end
 	end)
 	list.rows[index] = row
 	return row
@@ -1013,7 +1034,14 @@ function Fill(view)
 		if item.parent then row.name:SetTextColor(0.9, 0.86, 0.74) else row.name:SetTextColor(1, 0.82, 0) end
 		row.status:SetText(StatusText(item.status, item.label))
 		local right = (count > 0 and (item.partsLabel or L["%d parts"]):format(count)) or item.right or ""
-		row.reason:SetWidth(width - 12 - 8 - indent - (right ~= "" and 76 or 0))
+		local room = right ~= "" and 76 or 0
+		-- (Other addons fighting over it, or with a change of it refused.)
+		if item.addons then
+			right = ("|cfff2a3a3%s|r%s"):format(item.addons == 1 and L["1 addon"] or L["%d addons"]:format(item.addons),
+				right ~= "" and "  " .. right or "")
+			room = room + 64
+		end
+		row.reason:SetWidth(width - 12 - 8 - indent - room)
 		row.reason:SetText(item.main and item.main.text or "")
 		row.parts:SetText(right)
 		row:ClearAllPoints()
@@ -1022,10 +1050,12 @@ function Fill(view)
 		y = y + ROW_HEIGHT
 		if item.key == view.openKey then
 			opened = true
+			view.openedAt = y - ROW_HEIGHT
 			local height = FillDetail(view, item)
 			detail:ClearAllPoints()
 			detail:SetPoint("TOPLEFT", list, "TOPLEFT", 14 + indent, -y)
 			detail.point:SetShown(item.entry ~= nil)
+			detail.changes:SetShown(item.entry ~= nil)
 			detail:Show()
 			y = y + height
 		end
@@ -1339,7 +1369,10 @@ local function MakeWindow()
 	window:SetMovable(true)
 	window:RegisterForDrag("LeftButton")
 	window:SetScript("OnDragStart", window.StartMoving)
-	window:SetScript("OnDragStop", window.StopMovingOrSizing)
+	window:SetScript("OnDragStop", function(self)
+		self:StopMovingOrSizing()
+		ns.DockChanges()
+	end)
 	if window.SetBackdrop then
 		window:SetBackdrop({
 			bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
@@ -1357,7 +1390,12 @@ local function MakeWindow()
 	local close = CreateFrame("Button", nil, window, "UIPanelCloseButton")
 	if ns.SkinClose then ns.SkinClose(close) end
 	close:SetPoint("TOPRIGHT", -2, -2)
-	window:SetScript("OnHide", function() window:StopMovingOrSizing() end)
+	-- (The log panel stays up where it was with the window shut, docked again with it.)
+	window:SetScript("OnHide", function()
+		window:StopMovingOrSizing()
+		ns.DockChanges()
+	end)
+	window:HookScript("OnShow", function() ns.DockChanges() end)
 
 	local host = CreateFrame("Frame", nil, window)
 	host:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -10)
@@ -1370,11 +1408,33 @@ end
 
 -- For the dev copy's test run (WhyTest.lua): the window up at a tab (and a
 -- row open), and a tab's rows as Copy report has them.
-function ns.WhyWindowTab(tab, openKey, filter)
+function ns.WhyWindowTab(tab, openKey, filter, openParent)
 	ns.ShowWhyWindow()
 	if not windowView then return end
-	windowView.tab, windowView.filter, windowView.openKey, windowView.openParent = tab, filter or "all", openKey, nil
+	windowView.tab, windowView.filter, windowView.openKey, windowView.openParent = tab, filter or "all", openKey, openParent
+	windowView.openedAt = nil
 	Fill(windowView)
+	-- (Opened at a row: the list scrolled to it, or it was open out of sight.)
+	local scroll = windowView.scroll
+	if openKey and windowView.openedAt then
+		if scroll.UpdateScrollChildRect then scroll:UpdateScrollChildRect() end
+		local most = math.max(0, (windowView.list:GetHeight() or 0) - (scroll:GetHeight() or 0))
+		scroll:SetVerticalScroll(math.min(windowView.openedAt, most))
+	end
+end
+-- Inspect's "Who changes it" (Why.lua): the window at the picked frame's row,
+-- the log beside it.
+function ns.WhyChangesFor(entry)
+	local key = why.RowKey(entry)
+	local _, _, parent = RowPlace(key)
+	ns.WhyWindowTab("interface", key, nil, parent ~= key and parent or nil)
+	if not windowView then return end
+	local item = windowView.detail:IsShown() and windowView.detail.item
+	if not (item and item.key == key) then
+		local ok, title = pcall(why.Explain, entry)
+		item = { key = key, title = ok and tostring(title) or tostring(key), entry = entry }
+	end
+	ns.ShowChanges(item, true)
 end
 function ns.WhyGather(tab)
 	return Gather({ tab = tab, filter = "all", search = "" }, true)
@@ -1414,6 +1474,7 @@ end
 local function SwitchedOff()
 	if PageOn() then return end
 	if window then window:Hide() end
+	ns.HideChanges()
 	if ns.whyPicking then ns.ToggleInspect() end
 	why.LookAway()
 end
@@ -1447,13 +1508,14 @@ function ns.CreateWhyPanel(kit)
 		local panel = _G.SettingsPanel or _G.InterfaceOptionsFrame
 		if panel and not InCombatLockdown() then pcall(HideUIPanel, panel) end
 	end
-	MakeView(host, function()
+	local view = MakeView(host, function()
 		AwayWithSettings()
 		ns.whyBackToWindow = nil -- (stopped by hand: nothing to come back to)
 	end, { L["Open as a window"], 150, function()
 		AwayWithSettings()
 		ns.ShowWhyWindow()
 	end })
+	view.away = AwayWithSettings
 	-- (Made as the page first shows: the list's OnShow (filled at once) run as
 	-- if shown after, its hook being set only now. Hidden, it runs as it shows.)
 	host:Hide()

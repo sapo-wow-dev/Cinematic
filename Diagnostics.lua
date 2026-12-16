@@ -797,6 +797,7 @@ watcher:SetScript("OnEvent", function(_, event, addon, action)
 			ns.Log("errors", line)
 		end
 	elseif event ~= "PLAYER_LOGOUT" and addon ~= ADDON_NAME then
+		if ns.NoteBlocked then ns.NoteBlocked(addon, action) end -- (counted by frame: UI/WhyChanges.lua)
 		-- (Another addon's: the game's "Interface action failed because of an
 		-- AddOn" names no one, so it's logged whose it was.)
 		ns.Log("blocked", ("%s by %s: %s (%s)"):format(event, tostring(addon), tostring(action),
@@ -810,6 +811,7 @@ watcher:SetScript("OnEvent", function(_, event, addon, action)
 		-- not logged: Options.lua ns.QuietSettingsBlock.)
 		if ns.QuietSettingsBlock and ns.QuietSettingsBlock(ns.Stack(3, 30, 0)) then return end
 		ns.Log("BLOCKED", ("%s: %s"):format(event, tostring(action)))
+		if ns.NoteBlocked then ns.NoteBlocked(addon, action) end
 		if type(stack) == "string" and not blockedStacks[stack] then
 			blockedStacks[stack] = true
 			ns.Log("BLOCKED", "by " .. stack:gsub("Interface[/\\]AddOns[/\\]", ""):gsub("\n", " < "))

@@ -8,14 +8,20 @@
 -- never makes a row, fewer put-backs than the count never listen, a stack
 -- with Blizzard_ and our folders is skipped. Says PASS or FAIL per check.
 -- (Optional first argument: another .toc to load, to run it on older code.)
-local THEM = "Interface/AddOns/OtherFader/Fader.lua:12: in function 'Tick'\n"
-local GAME = "Interface/AddOns/Blizzard_UnitFrame/PlayerFrame.lua:80: in function 'Update'\n"
-local OURS = "Interface/AddOns/Cinematic/Frames.lua:440: in function 'ApplyAlpha'\n"
+-- (The stacks as the game writes them, the file in brackets, our hook's own
+-- lines first: without both, the finder named no one in game from v2.1.51 on
+-- and passed here, found 2026-12-15.)
+local THEM = "[Interface/AddOns/OtherFader/Fader.lua]:12: in function 'Tick'\n"
+local GAME = "[Interface/AddOns/Blizzard_UnitFrame/PlayerFrame.lua]:80: in function 'Update'\n"
+local OURS = "[Interface/AddOns/Cinematic/Frames.lua]:440: in function 'ApplyAlpha'\n"
+local HOOK = "[Interface/AddOns/Cinematic/Checks.lua]:50: in function <Interface/AddOns/Cinematic/Checks.lua:49>\n"
+	.. "[Interface/AddOns/Cinematic/Conflicts.lua]:395: in function <Interface/AddOns/Cinematic/Conflicts.lua:380>\n"
+	.. "[C]: in function 'SetAlpha'\n"
 local stack = OURS
 
 -- luacheck: push ignore 111 112 113 121 122 212
 local ns = dofile("Tools/offline/load.lua")("forever", arg and arg[1], function()
-	debugstack = function() return stack end
+	debugstack = function() return HOOK .. stack end
 	-- (Real hooks only on the test frames: the rest of the stand-in as before.)
 	hooksecurefunc = function(target, method, fn)
 		if type(target) == "table" and rawget(target, "_clashTest") then
@@ -79,9 +85,6 @@ end
 -- one, not the addon under it. Was "OtherFader" till the audit 2026-12-10,
 -- the user's OK: card Tools/audits/2026-12-10-clash-owner-ours.md.)
 Check("owner: ours above the game and theirs names no one", ns.ClashOwnerOf(OURS .. GAME .. THEM) == nil)
-local HOOK = "Interface/AddOns/Cinematic/Checks.lua:50: in function 'Stack'\n"
-	.. "Interface/AddOns/Cinematic/Conflicts.lua:395: in function <Interface/AddOns/Cinematic/Conflicts.lua:380>\n"
-	.. "[C]: in function 'SetAlpha'\n"
 Check("owner: their folder past our hook's lines and the game's", ns.ClashOwnerOf(HOOK .. GAME .. THEM) == "OtherFader")
 Check("owner: backslashes", ns.ClashOwnerOf("Interface\\AddOns\\OtherFader\\x.lua:1") == "OtherFader")
 Check("owner: the game's and ours named no one", ns.ClashOwnerOf(OURS .. GAME) == nil)

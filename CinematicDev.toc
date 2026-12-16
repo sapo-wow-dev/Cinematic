@@ -270,6 +270,7 @@ Support\QuestieMinimap.lua
 Slash.lua
 SlashComplete.lua
 UI\Why.lua
+UI\WhyChanges.lua
 UI\WhyPanel.lua
 UI\WhyFeatures.lua
 UI\CursorHide.lua
@@ -294,6 +295,7 @@ Dev\MinimapTiles.lua
 Dev\MinimapCopy.lua
 Dev\LowManaTest.lua
 Dev\WhyTest.lua
+Dev\WhyChangesTest.lua
 Dev\AggroTest.lua
 Dev\PlateRingsProbe.lua
 Dev\PlateRangeTest.lua

@@ -37,7 +37,7 @@ local WATCH = 3
 local COST_FOR = 90
 local FIGHT_MAX, AFTER_FIGHT = 60, 5
 -- Frames tried first: up in most setups, faded by CineMode out of a fight.
-local PREFERRED = { "PlayerFrame", "MinimapCluster", "MainActionBar", "MainMenuBar", "ObjectiveTrackerFrame",
+local PREFERRED = { "MinimapCluster", "MainActionBar", "MainMenuBar", "ObjectiveTrackerFrame",
 	"BuffFrame", "ChatFrame1" }
 
 local theirs = loadstring([[
@@ -54,8 +54,14 @@ end
 -- A frame CineMode has fully faded and puts back by itself (not one that
 -- sets its own alpha, nor one another addon has already).
 local function Fit(entry)
-	return entry and not entry.removed and entry.name and not entry.ownAlpha and entry.alpha == 0
-		and entry.applied == 0 and not (entry.hiddenFloor and entry.hiddenFloor > 0)
+	-- (Not one the game's health curve draws, nor whose alpha reads secret: the finder
+	-- counts put-backs by reading it, so on PlayerFrame it can't, q0df4 2026-12-16.)
+	if entry and entry.frame and not entry.curveDrawn then
+		local alpha = entry.frame:GetAlpha()
+		if issecretvalue and issecretvalue(alpha) then return false end
+	end
+	return entry and not entry.removed and entry.name and not entry.ownAlpha and not entry.curveDrawn
+		and entry.alpha == 0 and entry.applied == 0 and not (entry.hiddenFloor and entry.hiddenFloor > 0)
 		and not ns.FrameYieldedTo(entry.frame) and not (ns.db.clashesFound or {})[entry.name]
 end
 local function Pick()

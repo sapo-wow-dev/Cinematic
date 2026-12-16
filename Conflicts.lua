@@ -301,9 +301,12 @@ local listenHooked = setmetatable({}, { __mode = "k" })
 -- the addon whose Show set it off further down was blamed, the frame left to
 -- it for good (audit 2026-12-10, card 2026-12-10-clash-owner-ours.md).
 local HOOK_FILES = { ["Checks.lua"] = true, ["Conflicts.lua"] = true, ["Profiler.lua"] = true, ["Modules.lua"] = true }
+-- (In game a line is "[Interface/AddOns/Cinematic/Checks.lua]:50: ...": the "]"
+-- kept on the file's name made the hook's own lines count as our code calling,
+-- so no one was ever named, v2.1.51 to v2.1.59.)
 local function OwnerOf(stack)
 	local leading = true
-	for folder, file in stack:gmatch("AddOns[\\/]([^\\/]+)[\\/]([^:\n]+):") do
+	for folder, file in stack:gmatch("AddOns[\\/]([^\\/]+)[\\/]([^:%]\"\n]+)\"?%]?:") do
 		if not (leading and OWN_FOLDERS[folder] and HOOK_FILES[file]) then
 			leading = false
 			if not folder:find("^Blizzard_") then

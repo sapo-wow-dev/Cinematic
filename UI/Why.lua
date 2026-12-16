@@ -1122,7 +1122,7 @@ end
 
 local function CardButton(text, onClick)
 	local button = CreateFrame("Button", nil, card, "UIPanelButtonTemplate")
-	button:SetSize(108, 24)
+	button:SetSize(101, 24) -- (three in the card's width)
 	button:SetText(text)
 	button:SetScript("OnClick", onClick)
 	if ns.SkinButton then ns.SkinButton(button) end
@@ -1171,6 +1171,13 @@ local function MakeCard()
 	card.print = CardButton(L["Print to chat"], PrintCard)
 	card.open:SetPoint("BOTTOMLEFT", 16, 14)
 	card.print:SetPoint("LEFT", card.open, "RIGHT", 8, 0)
+	-- (Its log beside the Why window, at its row there: UI/WhyChanges.lua.)
+	card.changes = CardButton(L["Who changes it"], function()
+		local entry = picked
+		Stop()
+		if entry and ns.WhyChangesFor then ns.WhyChangesFor(entry) end
+	end)
+	card.changes:SetPoint("LEFT", card.print, "RIGHT", 8, 0)
 	card.hint = card:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 	card.hint:SetPoint("BOTTOMLEFT", card.open, "TOPLEFT", 0, 8)
 	card.hint:SetText(L["Click a line to open its setting. Click another frame to look at it."])
@@ -1203,6 +1210,7 @@ function Refresh()
 		card.row:SetText(L["%s row, %s page"]:format(RowLabel(key) or title, L[FramePage(key)]))
 	end
 	card.page = FramePage(key)
+	card.changes:SetShown(not (picked.tooltip or picked.unmanaged or picked.own) and picked.frame ~= nil)
 	card.headingsUsed = 0
 	for _, heading in ipairs(card.headings) do heading:Hide() end
 	local anchor, height = card.row, 44
@@ -1457,11 +1465,14 @@ end
 
 -- One entry for each row of frames, for the lists of them all (the Why window
 -- and the Why Is It Showing? page, WhyPanel.lua): the first that's on screen, else the first.
+local function RowKey(entry)
+	local item = RowItem(entry)
+	return item and item.key or (ns.HoverRowFor and ns.HoverRowFor(entry)) or entry.group
+end
 local function RowEntries()
 	local order, first = {}, {}
 	for _, entry in ipairs(ns.managed or NONE) do
-		local item = RowItem(entry)
-		local key = item and item.key or (ns.HoverRowFor and ns.HoverRowFor(entry)) or entry.group
+		local key = RowKey(entry)
 		local ok, left = pcall(EntryRect, entry)
 		local onScreen = ok and left ~= nil
 		-- (Drawn where the game won't say, as in fights on WoW Forever.)
@@ -1523,7 +1534,7 @@ end
 -- For WhyPanel.lua, the Why window and page.
 ns.why = {
 	Explain = Explain, RowEntries = RowEntries, LookAtRows = LookAtRows, LookAway = LookAway,
-	RowItem = RowItem, FramePage = FramePage, EntryRect = EntryRect, StatusText = StatusText,
+	RowItem = RowItem, RowKey = RowKey, FramePage = FramePage, EntryRect = EntryRect, StatusText = StatusText,
 	MakeBox = MakeBox, PlaceOver = PlaceOver, ICON = ICON, Columns = Columns, BubblesWhy = BubblesWhy,
 	NOTE_FRESH = NOTE_FRESH, NOTE_REFRESH = NOTE_REFRESH,
 }

@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-16", title = "Who changes it",
+		text = "Click a frame in /cine why and a log opens beside it: which addon, the game or Cinematic is fading, " ..
+			"moving or showing it, and when another addon is fighting Cinematic over it." },
 	{ date = "2026-12-12", page = "Range Vision", title = "Range Vision",
 		text = "See when your target is too far for your attack: chevrons under your character that go away as you walk into range, " ..
 			"or a look you pick. It's off to start with: turn it on under Visions." },
