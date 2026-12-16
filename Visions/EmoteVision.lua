@@ -2434,6 +2434,8 @@ local function LearnLevels()
 	end
 end
 local function LevelChanged(unit)
+	-- (A secret unit can't be searched: left, as an error left it. 2026-12-16.)
+	if issecretvalue and issecretvalue(unit) then return ns.NoteSecretSkip("Emote Vision level events") end
 	if not (type(unit) == "string" and (unit:find("^party%d") or unit:find("^raid%d"))) then return end
 	if ns.Flag(UnitIsUnit(unit, "player")) then return end
 	local guid = Plain(UnitGUID(unit))

@@ -1568,6 +1568,8 @@ end
 
 plateWatch:SetScript("OnEvent", function(_, event, unit)
 	if event == "NAME_PLATE_UNIT_REMOVED" then
+		-- (A secret unit can't key the plate tables: left, as an error left it; the 0.5 s tick redoes the plates. 2026-12-16.)
+		if issecretvalue and issecretvalue(unit) then return ns.NoteSecretSkip("Heal Vision plate events") end
 		ReleasePlate(unit) -- (the plate goes back to the game for another unit)
 		plateParts[unit] = nil
 		plateSeen[unit] = nil

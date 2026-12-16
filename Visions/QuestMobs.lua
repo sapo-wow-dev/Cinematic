@@ -777,7 +777,9 @@ tokenWatcher:SetScript("OnEvent", function(_, event, unit)
 	local token = TOKEN_EVENTS[event]
 	if token == true then token = unit end
 	if type(token) == "string" then
-		tokenAnswers[token] = nil
+		-- (A secret token can't key the table: left out, as an error left it. 2026-12-16.)
+		if issecretvalue and issecretvalue(token) then ns.NoteSecretSkip("Quest mobs token watcher")
+		else tokenAnswers[token] = nil end
 	end
 	-- (targettarget and the like follow the target: those go too.)
 	if event == "PLAYER_TARGET_CHANGED" then

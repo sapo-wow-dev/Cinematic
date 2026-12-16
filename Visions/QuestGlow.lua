@@ -1484,6 +1484,8 @@ do
 		if not glow.listening then return end
 		-- (Off, the old way, or not asked for a while: let go till asked again.)
 		if OldWay() or not FeatureOn() or GetTime() - look.askedAt >= ASK_STALE then return glow.Listen(false) end
+		-- (A secret unit can't key the tables or be compared: left out, as an error left it. 2026-12-16.)
+		if issecretvalue and issecretvalue(unit) then return ns.NoteSecretSkip("Quest givers plate look events") end
 		if event == "NAME_PLATE_UNIT_ADDED" then
 			if not glow.plateIndex[unit] then return end
 			glow.recheck[unit] = true
