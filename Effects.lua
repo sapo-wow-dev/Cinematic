@@ -6378,6 +6378,7 @@ do
 	end
 	targetWatch:SetScript("OnEvent", function(_, event, unit)
 		if ns.plates.WakeFor(event, unit) then ns.plates.seen.at = nil end
+		if event == "PLAYER_TARGET_CHANGED" then ns.plates.RefreshTargetNow() end
 	end)
 end
 -- Whether a plate coming or going, or the mouse on another unit, can change
@@ -6390,6 +6391,26 @@ end
 -- refresh when due (so they keep their pace), and the rule words that
 -- count plates (elite11/28/40). The mouse: the Mouseover rows and the mouse
 -- words.
+-- Your new target's plate and the old one's, set again as the target changes. The pass sets a
+-- plate again only when a row level or a fade moved: your target's name text share (a Service
+-- NPC's name against its title) changes with who is targeted and nothing moves, so the plate kept
+-- the share of before for 0.15 to 1.6 s (run q5539, ms from the click: our name at alpha 0 for 10
+-- frames, the plate's text share 0 until then, PlateAlphas right at 0 ms). Two plates' alphas
+-- worked out, once a target change. ns.plateTargetFadeOld: as before.
+function ns.plates.RefreshTargetNow()
+	if ns.plateTargetFadeOld or not (ns.db and (ns.db.handlePlates or ns.plates.alone)) then return end
+	local okNow, now = pcall(C_NamePlate.GetNamePlateForUnit, "target")
+	now = okNow and now or nil
+	local was = ns.plates.targetWas
+	ns.plates.targetWas = now
+	for i = 1, 2 do
+		local plate = i == 1 and now or was
+		if plate and (i == 1 or plate ~= now) and ns.Reachable(plate) then
+			local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+			if unit then SetPlateAlphas(plate, PlateAlphas(unit, plate)) end
+		end
+	end
+end
 ns.plates.WAKE_UNITS = { "target", "focus", "mouseover" }
 ns.plates.ELITE_WAKE = 0.25
 ns.plates.passAt = -math.huge -- (the last full pass: ns.UpdatePlates)
@@ -6814,6 +6835,12 @@ function ns.UpdatePlates(cinematic, elapsed)
 				local level = nameLevel[key]
 				if level == nil then
 					nameLevel[key] = nameTarget
+				elseif key == "YourTarget" and nameTarget > level and not ns.plateTargetFadeOld then
+					-- (Your target's name comes in at once, no fade: its first frame is the final
+					-- one. The user's decision 2026-12-16; run q65b3: the name came in over the
+					-- Target row's fade, more than 10 frames after the click. Fading out stays.)
+					nameLevel[key] = nameTarget
+					changed = true
 				elseif level ~= nameTarget then
 					nameLevel[key] = ns.Approach(level, nameTarget, elapsed,
 						nameTarget > level and ns.FadeInTime() or ns.FadeOutTime())

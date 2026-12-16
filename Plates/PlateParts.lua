@@ -1150,7 +1150,7 @@ end
 -- changed: PlateGuild.lua.)
 function ns.RedressPlateName(unitFrame)
 	local text = unitFrame and texts[unitFrame]
-	if text and text.cineDress and text.cineDress.on and text:IsShown() then DressName(text, text.nameRow) end
+	if text and text.cineDress and text.cineDress.on and text.drawn then DressName(text, text.nameRow) end
 end
 -- (The dress follows its name: shown and faded with it. A piece round the
 -- second line alone (its title shown without the name: NameRowLook's
@@ -1440,7 +1440,7 @@ ns.plateNameCounter.frame:Hide()
 ns.SetOnUpdate(ns.plateNameCounter.frame, ns.Profiled("Plate names target scale", function(self)
 	local counter, now = ns.plateNameCounter, GetTime()
 	for _, text in pairs(texts) do
-		if (text:IsShown() or text.counterIgnore) and counter.Apply(text) then
+		if (text.drawn or text.counterIgnore) and counter.Apply(text) then
 			counter.movedAt = now
 		end
 	end
@@ -1621,46 +1621,6 @@ function ns.PlateNamePxPer(text)
 end
 function ns.PlateNameZoom(yards) zoom = yards end -- (the same: the camera's zoom, which farWatch reads in game)
 
--- A name's first frame after it was hidden (your target, a plate coming in) is
--- drawn at the wrong effective scale: the game reads the text's scale as 1.0 for
--- that one frame, 0.64 from the next with every setting the same (the user's video
--- 2026-12-15 13-27-19, run qc29b: 7 of 8 targets of a boar, drawn 25 px against
--- 16, 1.56x, bigger and lower). So a name ignoring its plate's scale (the counter's
--- text.counterIgnore) shown after being hidden is held at alpha 0 until a frame has
--- passed and its effective scale reads what it should (scale x the UI's), at most 3
--- frames; then given the alpha OwnName last asked for. Cost: one IsShown a call to
--- OwnName, one table write a show, one scale read a show, an OnUpdate only while a
--- name is held (a frame or two).
-ns.plateNameSettle = { set = {}, frame = CreateFrame("Frame") }
-do
-	local settle = ns.plateNameSettle
-	settle.frame:Hide()
-	settle.frame:SetScript("OnUpdate", function(frame)
-		local waiting = false
-		for text, held in pairs(settle.set) do
-			held.tries = held.tries + 1
-			local ok, es = pcall(text.GetEffectiveScale, text)
-			local ui = UIParent:GetEffectiveScale()
-			local scale = text:GetScale()
-			local right = ok and Known(es) and Known(ui) and Known(scale) and math.abs(es - scale * ui) <= 0.01 * ui
-			if right or held.tries >= 3 then
-				settle.set[text] = nil
-				if text:IsShown() then
-					text:SetAlpha(held.alpha)
-					DressShown(text, held.alpha, held.line)
-					local fill = Fill.texts[text]
-					if fill and fill.bar:IsShown() then fill.bar:SetAlpha(held.alpha) end
-					-- (Its second line was held with it: PlateGuild.lua.)
-					if text.plate and ns.RefreshPlateGuild then ns.RefreshPlateGuild(text.plate) end
-				end
-			else
-				waiting = true
-			end
-		end
-		if not waiting then frame:Hide() end
-	end)
-end
-
 -- Shows or hides our text for a plate, at alpha (nil: hidden), and while
 -- its band swaps, its copy in the old look fading out under it.
 -- (lineAlpha: how far its second line shows, for a glow or band round the
@@ -1670,12 +1630,13 @@ end
 function ns.HidePlateOwnName(unitFrame)
 	local text, ghost = texts[unitFrame], ghosts[unitFrame]
 	if text then
-		text:Hide()
-		-- (Its measure forgotten: a showing again is measured before it is sized,
-		-- the plate's scale being another then. The user's video 2026-12-15: a
-		-- name drawn 1.5x for its first frame back.)
-		if text.pxPer then text.pxPer, text.px, text.scaleRatio, text.pxAt = nil, nil, nil, nil end
-		ns.plateNameSettle.set[text] = nil
+		-- (Parked, not hidden: shown at alpha 0, so appearing later is an alpha
+		-- change and the game has no first frame after a Show to draw at the
+		-- wrong scale, 1.56x. The user's plan 2026-12-16. Drawn: text.drawn, an
+		-- explicit flag; nothing reads IsShown for it. ns.plateNameParkOff: the
+		-- old way (tests).)
+		text.drawn = false
+		if ns.plateNameParkOff then text:Hide() else text:SetAlpha(ns.plateNameParkAlpha or 0) end
 		DressShown(text, nil)
 		if Fill.texts[text] then
 			Fill.texts[text].bar:Hide()
@@ -1702,6 +1663,19 @@ local function OwnName(plate, alpha, lineAlpha)
 			ns.plateNameTrail(plate, ("own name not drawn: alpha %s, unit %s, game name usable %s"):format(
 				tostring(alpha), tostring(unit and true or false), tostring(Usable(name) and true or false)))
 		end
+		-- (Our text made now, parked, where it may be asked for: a name drawn later
+		-- is an alpha change, not a first frame after a Show. A plate the game
+		-- draws its own name on, a target with its bar up, has one waiting.
+		-- Whether ours should is Name Style's switch; the object is one a plate.)
+		if not text and unit and Usable(name) and not ns.plateNameParkOff and ns.NameStyleOn() then
+			text = unitFrame:CreateFontString(nil, "OVERLAY")
+			text.dirty = true
+			texts[unitFrame] = text
+			if ns.WhyRegister then ns.WhyRegister(text, ns.L["Name over a head"], "Name Style", ns.PlateNameWhyLines) end
+			text:SetAlpha(ns.plateNameParkAlpha or 0)
+			text:Show()
+			text.drawn = false
+		end
 		ns.HidePlateOwnName(unitFrame)
 		return
 	end
@@ -1712,6 +1686,10 @@ local function OwnName(plate, alpha, lineAlpha)
 		-- (/cine why on a name: what made its size. Once per text; weak table.)
 		if ns.WhyRegister then ns.WhyRegister(text, ns.L["Name over a head"], "Name Style", ns.PlateNameWhyLines) end
 	end
+	-- (Measured again on reveal, a parked text from alpha 0 to seen: the plate's
+	-- scale is another by now. The user's video 2026-12-15: a name drawn 1.5x for
+	-- its first frame back. Once per reveal.)
+	if not text.drawn and text.pxPer then text.pxPer, text.px, text.scaleRatio, text.pxAt = nil, nil, nil, nil end
 	local share = SwapFade(plate)
 	local into, out = SwapShares(share)
 	text.plate = plate -- (its plate: UpdateLook's far step, plateSightNear.out)
@@ -1733,20 +1711,11 @@ local function OwnName(plate, alpha, lineAlpha)
 		if text.dirty then DrawName(text, name, unit) end
 	end
 	local shownAlpha, shownLine = alpha * into, lineAlpha and lineAlpha * into
-	-- (First frame after a hide: held at nothing, see ns.plateNameSettle.)
-	local settle = ns.plateNameSettle
-	local held = settle.set[text]
-	if held or (text.counterIgnore and not text:IsShown() and not ns.plateNameNoSettle) then
-		if not held then
-			held = { tries = 0 }
-			settle.set[text] = held
-			settle.frame:Show()
-		end
-		held.alpha, held.line = shownAlpha, shownLine
-		shownAlpha, shownLine = 0, lineAlpha and 0
-	end
+	-- (No hold: a parked text has no first frame after a Show, drawn by an alpha change, q17cc.
+	-- A text made this very call is drawn at once. The holds were deleted 2026-12-16.)
 	text:SetAlpha(shownAlpha)
-	text:Show()
+	text.drawn = true
+	if not text:IsShown() then text:Show() end
 	DressShown(text, shownAlpha, shownLine)
 	local fill = Fill.texts[text]
 	if fill and fill.bar:IsShown() then
@@ -1787,7 +1756,7 @@ end
 -- Our text for a plate while it shows (the guild line goes under it).
 function ns.PlateNameText(plate)
 	local text = plate and plate.UnitFrame and texts[plate.UnitFrame]
-	return text and text:IsShown() and text or nil
+	return text and text.drawn and text or nil
 end
 
 local RefreshQuestIcon -- (below: its quest mark goes by the name shown alone)
@@ -1836,6 +1805,11 @@ local function ApplyPlate(plate, personal)
 	if ours and nameAlpha > 0 then
 		nameOpacity = tonumber(NameStyle(ns.NameRowOf(unitFrame, plate.namePlateUnitToken or unitFrame.unit),
 			"Alpha")) or 1
+	end
+	-- (Why ours is not asked for, for the names test: the game's name draws then.)
+	if trail and not (ours and nameAlpha > 0) then
+		trail(plate, ("game name drawn: nameOnly %s (kept %s, body %.2f) ours %s nameAlpha %.2f"):format(
+			tostring(nameOnly), tostring(kept), body, tostring(ours and true or false), nameAlpha))
 	end
 	OwnName(plate, ours and nameAlpha > 0 and textAlpha * nameOpacity or nil, nameAlpha)
 	-- (A kind with parts of its own: its levels in place of the default ones.)
@@ -2313,7 +2287,7 @@ local function QuestIconSpot(icon, plate, body, kept, shown, mark)
 		local unitFrame = plate.UnitFrame
 		local text = texts[unitFrame]
 		local left, nameY
-		if text and text:IsShown() then
+		if text and text.drawn then
 			left = Measure(text, "GetLeft")
 			nameY = select(2, Measure(text, "GetCenter"))
 		elseif Usable(unitFrame.name) then
@@ -2331,7 +2305,7 @@ local function QuestIconSpot(icon, plate, body, kept, shown, mark)
 			x, y = nameX + (x - nameX) * t, (nameY - barY) * (1 - t)
 		else
 			icon.spotMiss = ("bar=%s nameLeft=%s nameY=%s textShown=%s"):format(tostring(barX), tostring(left),
-				tostring(nameY), tostring(text and text:IsShown()))
+				tostring(nameY), tostring(text and text.drawn))
 		end
 	end
 	if mark > 0 then
@@ -2377,7 +2351,7 @@ function PlaceQuestIcon(icon, plate, body, kept, shown, mark)
 		return -- (unreadable for a moment: kept where it was, not jumped to the fallback spots)
 	else
 		local text = kept and body < 0.5 and texts[plate.UnitFrame]
-		anchor = (text and text:IsShown()) and text or icon.bar
+		anchor = (text and text.drawn) and text or icon.bar
 		x, y = mark > shown and "alone" or "left", 0
 	end
 	if icon.anchor == anchor and icon.x == x and icon.y == y then
@@ -3074,7 +3048,7 @@ local function PlateDrawn(plate)
 		return true
 	end
 	local text = texts[unitFrame]
-	if text and text:IsShown() then
+	if text and text.drawn then
 		return true
 	end
 	local bar = Seen(unitFrame.HealthBarsContainer or unitFrame.healthBar)
@@ -4671,6 +4645,15 @@ watcher:SetScript("OnEvent", ns.Profiled("Plate parts events", function(_, event
 	-- (The old target's plate and the new one's ease their scales: our names on
 	-- them kept one size through it. See ns.plateNameCounter.)
 	if FAR_USED and event == "PLAYER_TARGET_CHANGED" then ns.plateNameCounter.Watch() end
+	-- (Your new target's name still fading in: shown at once. One plate lookup a
+	-- target change, an apply only when it was fading.)
+	if event == "PLAYER_TARGET_CHANGED" and not ns.plateTargetFadeOld then
+		local okPlate, targetPlate = pcall(C_NamePlate.GetNamePlateForUnit, "target")
+		if okPlate and targetPlate and sight[targetPlate] then
+			sight[targetPlate] = nil
+			ApplyPlate(targetPlate, PersonalPlate())
+		end
+	end
 	-- (The marks move to the new target's, focus's or mouseover's plate.)
 	-- (The mouse on a new unit: only the plates it left and reached. Mouseover enters a plate's mark only
 	-- through its own plate (FittingRow's PlateOf("mouseover"), Effects' hover.leaving, which refreshes the
@@ -4730,10 +4713,11 @@ watcher:SetScript("OnEvent", ns.Profiled("Plate parts events", function(_, event
 	if event == "NAME_PLATE_UNIT_ADDED" then
 		-- (Your target's plate coming into range grows to its scale: our name kept
 		-- one size through it. See ns.plateNameCounter.)
-		if FAR_USED then
-			local okTarget, isTarget = pcall(UnitIsUnit, unit, "target")
-			if okTarget and Known(isTarget) and isTarget then ns.plateNameCounter.Watch() end
-		end
+		-- (And no sight fade for it: its name shows at once, decided 2026-12-16.
+		-- One UnitIsUnit a plate added.)
+		local okTarget, isTarget = pcall(UnitIsUnit, unit, "target")
+		local isYourTarget = okTarget and Known(isTarget) and isTarget and true or false
+		if FAR_USED and isYourTarget then ns.plateNameCounter.Watch() end
 		-- (The unit frame the game gave it from its pool: our text from the plate
 		-- that had it before, hidden, should a removal ever have missed it. One
 		-- drawn for this plate already is kept. See the removal below.)
@@ -4744,7 +4728,7 @@ watcher:SetScript("OnEvent", ns.Profiled("Plate parts events", function(_, event
 		end
 		-- (The same for target colors another plate left on it.)
 		if Usable(plate.UnitFrame) and not ns.plateGoneFrameOld then ns.PlateTintLeft(plate, plate.UnitFrame) end
-		sight[plate] = not ns.namesTestNoSight and 0 or nil -- (the names test's no sight check step: shown)
+		sight[plate] = not ns.namesTestNoSight and not (isYourTarget and not ns.plateTargetFadeOld) and 0 or nil -- (the names test's no sight check step: shown)
 		local near = ns.plateSightNear
 		near.is[plate], near.at[plate], near.back[plate] = nil, nil, nil -- (a new unit: asked again)
 		-- (Back from a moment out of view with its name showing: shown at once.)
@@ -4904,7 +4888,7 @@ ns.SetOnUpdate(farWatch, ns.Profiled("Plate names", function(self, elapsed)
 	if type(nowZoom) == "number" and Known(nowZoom) and nowZoom ~= zoom then
 		zoom = nowZoom
 		for unitFrame, text in pairs(texts) do
-			if text:IsShown() and Usable(unitFrame.name) and unitFrame.unit then
+			if text.drawn and Usable(unitFrame.name) and unitFrame.unit then
 				UpdateLook(text)
 				if text.dirty then
 					ns.platePartsDrawLines(text, unitFrame.name, unitFrame.unit)
@@ -4930,7 +4914,7 @@ ns.SetOnUpdate(farWatch, ns.Profiled("Plate names", function(self, elapsed)
 			-- first, the first reading at once. Its name sized again.
 			if unit and not fighting and near.Decide(plate, not close, now) then
 				local text = plate.UnitFrame and texts[plate.UnitFrame]
-				if text and text:IsShown() and Usable(plate.UnitFrame.name) then
+				if text and text.drawn and Usable(plate.UnitFrame.name) then
 					UpdateLook(text)
 					if text.dirty then ns.platePartsDrawLines(text, plate.UnitFrame.name, unit) end
 				end
@@ -4971,7 +4955,7 @@ ns.SetOnUpdate(farWatch, ns.Profiled("Plate names", function(self, elapsed)
 	if now >= farCheckAt then
 		farCheckAt = now + FAR_CHECK
 		for unitFrame, text in pairs(texts) do
-			if text:IsShown() and Usable(unitFrame.name) and unitFrame.unit then
+			if text.drawn and Usable(unitFrame.name) and unitFrame.unit then
 				if ns.plateNameTrail and text.plate then
 					ns.plateNameTrail(text.plate, "words redrawn (far check)")
 				end
@@ -4998,7 +4982,7 @@ function ns.PlateNameOurs(plate)
 	local text, ghost = texts[unitFrame], ghosts[unitFrame]
 	local fill = text and Fill.texts[text]
 	local function On(region)
-		if not region then return false end
+		if not region or region.drawn == false then return false end -- (a parked text: shown at alpha 0, not drawn)
 		local okShown, shown = pcall(region.IsVisible, region)
 		local okAlpha, alpha = pcall(region.GetAlpha, region)
 		return okShown and shown == true and okAlpha and Known(alpha) and alpha > 0.05 or false
@@ -5034,7 +5018,7 @@ function ns.DescribePlateSight(plate)
 		tostring(ns.plateSightNear.is[plate]), tostring(ns.plateSightNear.service[plate] or false),
 		tostring(ns.plateSightNear.far[plate] or false), since and ("%.1fs"):format(GetTime() - since) or "no",
 		tostring(nameShare[plate]), tostring(bodyShare[plate]),
-		text and (text:IsShown() and ("a%.2f"):format(text:GetAlpha()) or "hidden") or "none"),
+		text and (text.drawn and ("a%.2f"):format(text:GetAlpha()) or "hidden") or "none"),
 		-- (Not GetEffectiveAlpha: it errored on our text, 2026-11-15 run.)
 		text and text:IsVisible() and text:GetAlpha() > 0.05 or false
 end
@@ -5196,7 +5180,7 @@ function ns.ToggleNamesDebug()
 					tostring(nameShare[plate]), tostring(bodyShare[plate]),
 					okAlpha and Known(alpha) and ("%.2f"):format(alpha) or "?", tostring(sight[plate]),
 					tostring(bandOf[plate]), tostring(swaps[plate] and swaps[plate].to),
-					text and (text:IsShown() and ("%.2f"):format(text:GetAlpha()) or "hidden") or "none")
+					text and (text.drawn and ("%.2f"):format(text:GetAlpha()) or "hidden") or "none")
 				if namesLast[unit] ~= line then
 					namesLast[unit] = line
 					ns.Log("names", line)
@@ -5457,7 +5441,7 @@ function ns.DescribePlateName(unitFrame)
 	end)
 	return ("%s, game %s, ours=%s band=%s size=%s height=%s unit=%s tint unit=%s body=%s name=%s"):format(
 		ok and colours or ("error " .. tostring(colours)), okGame and game or ("error " .. tostring(game)),
-		tostring(text ~= nil and text:IsShown()), tostring(bandOf[plate] or 2), tostring(text and text.size),
+		tostring(text ~= nil and text.drawn), tostring(bandOf[plate] or 2), tostring(text and text.size),
 		tostring(text and text.y), tostring(unit),
 		tostring(unit and TintUnit(unit)), tostring(bodyShare[plate]), tostring(nameShare[plate]))
 end

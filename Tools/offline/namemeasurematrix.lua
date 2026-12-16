@@ -94,12 +94,26 @@ local STATES = {
 Matrix.Run({
 	name = client == "retail" and "name-measure-retail" or "name-measure",
 	fixed = { client = client },
-	dims = { { "state", client == "retail" and { "fresh", "small" } or { "fresh", "ignoring1", "settled", "small" } } },
+	dims = { { "state", client == "retail" and { "fresh", "small" } or { "fresh", "ignoring1", "settled", "small" } },
+			-- when: "direct" a first measure; "parked" drawn once at another plate scale, parked (shown at
+			-- alpha 0), the plate's scale changing while parked, then revealed: measured again on the
+			-- reveal (PlateParts' OwnName), not kept from before the park (2026-12-16 plan).
+			{ "when", { "direct", "parked" } } },
 	cell = function(c)
 		local s = STATES[c.state]
 		ns.HidePlateOwnName(frame)
 		-- (A first measure: forgotten here too, so the old code's hide, which kept it, gives the same cell.)
-		text.pxPer, text.px, text.scaleRatio, text.pxAt = nil, nil, nil, nil
+		if c.when == "direct" then
+			text.pxPer, text.px, text.scaleRatio, text.pxAt = nil, nil, nil, nil
+		else
+			-- (Drawn once at the opposite scale and parked, its measure left as it is.)
+			plateScale = s.plate == 1.0 and UI * 0.5 or 1.0
+			text.ignore, text.set, text.counterIgnore = false, 1, nil
+			pcall(Draw)
+			ns.HidePlateOwnName(frame)
+			if text.drawn ~= false then return "not parked" end
+			if not text:IsShown() then return "hidden, not parked" end
+		end
 		plateScale = s.plate
 		text.ignore, text.set, text.counterIgnore = s.ignore, s.set, s.counter
 		local ok, err = pcall(Draw)

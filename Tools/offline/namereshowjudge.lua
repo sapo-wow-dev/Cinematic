@@ -106,29 +106,9 @@ do
 	R.Judge(r, "on")
 	Check("a 1.5x first frame held at alpha 0 passes", v == true)
 end
--- The settle hold (PlateParts.lua ns.plateNameSettle): a name held at nothing is given its alpha
--- back once its effective scale reads scale x the UI's, or after 3 frames.
+-- (The settle hold, ns.plateNameSettle, was deleted 2026-12-16: parked texts have no wrong first frame, q17cc.)
 do
-	local settle = ns.plateNameSettle
-	Check("the settle hold is there", settle ~= nil and settle.frame ~= nil)
-	if settle then
-		local es, alpha = 0.5, nil
-		local text = { GetEffectiveScale = function() return es end, GetScale = function() return 1 end,
-			IsShown = function() return true end, SetAlpha = function(_, a) alpha = a end, GetAlpha = function() return alpha end }
-		local ui = UIParent:GetEffectiveScale()
-		settle.set[text] = { tries = 0, alpha = 0.8 }
-		local onUpdate = settle.frame:GetScript("OnUpdate")
-		local ok1 = pcall(onUpdate, settle.frame)
-		Check("held: a wrong scale keeps it at nothing (frame 1)", ok1 and settle.set[text] ~= nil and alpha == nil, tostring(alpha))
-		pcall(onUpdate, settle.frame)
-		Check("held: still held on frame 2", settle.set[text] ~= nil and alpha == nil)
-		pcall(onUpdate, settle.frame)
-		Check("held: let go on frame 3 whatever it reads, with its alpha", settle.set[text] == nil and alpha == 0.8, tostring(alpha))
-		es, alpha = ui, nil
-		settle.set[text] = { tries = 0, alpha = 0.6 }
-		pcall(onUpdate, settle.frame)
-		Check("held: a scale reading right is let go at once, with its alpha", settle.set[text] == nil and alpha == 0.6, tostring(alpha))
-	end
+	Check("the settle hold is gone", ns.plateNameSettle == nil)
 end
 -- The 90-frame recorder of our text from a target: seen frames drawn off the held px fail.
 do
@@ -148,6 +128,56 @@ do
 	Check("long: steady passes", LJudge(Ev(0, 1)) == true)
 	Check("long: 8 seen frames 1.56x off the held px fails", LJudge(Ev(8, 0.2)) == false)
 	Check("long: the same unseen (alpha 0.01) passes", LJudge(Ev(8, 0.01)) == true)
+end
+-- The title-line recorder: a seen first frame of the second line 1.54x wide and 64 px low
+-- (the user's video 2026-12-16) fails; unseen, steady, or no line at all do not.
+do
+	local function Ev(first, alpha1, drop, lineShown)
+		local rows = {}
+		for i = 1, 10 do
+			local one = i == 1
+			local line = lineShown and { shown = true, alpha = one and alpha1 or 1, drawn = one and 10 * first or 10, y = 500 - (one and drop or 0) } or { shown = false }
+			rows[i] = { n = i, line = line, ours = { shown = false }, game = { shown = false } }
+		end
+		return { rows = rows, who = "Pherry" }
+	end
+	local function TitleJudge(ev)
+		local v
+		local r = { Log = function() end, Verdict = function(_, ok) v = ok end, Skip = function() v = "skip" end }
+		R.TitleJudge(r, { ev })
+		return v
+	end
+	Check("title: steady passes", TitleJudge(Ev(1, 1, 0, true)) == true)
+	Check("title: line 1.54x on frame 1 fails", TitleJudge(Ev(1.54, 1, 0, true)) == false)
+	Check("title: line 64 px low on frame 1 fails", TitleJudge(Ev(1, 1, 64, true)) == false)
+	Check("title: 1.54x at alpha 0 passes", TitleJudge(Ev(1.54, 0, 0, true)) == true)
+	Check("title: no line seen skips", TitleJudge(Ev(1, 1, 0, false)) == "skip")
+end
+-- The parked-text judge (plan 2026-12-16): our name visible by frame 2, never off size or place,
+-- never beside the game's name; its line visible by frame 2 where there is one.
+do
+	local function Ev(oursFrom, gameBoth, lineFrom, firstScale)
+		local rows = {}
+		for i = 1, 10 do
+			local ours = i >= oursFrom and { shown = true, alpha = 1, drawn = (i == oursFrom and firstScale or 1) * 20, y = 500 } or { shown = true, alpha = 0, drawn = 20, y = 500 }
+			local line = lineFrom and (i >= lineFrom and { shown = true, alpha = 1, drawn = 12, y = 480 } or { shown = true, alpha = 0, drawn = 12, y = 480 }) or { shown = false }
+			rows[i] = { n = i, ours = ours, line = line, game = { shown = true, alpha = (gameBoth and i >= oursFrom) and 1 or 0, drawn = 21, y = 500 } }
+		end
+		return { rows = rows, who = "Boar" }
+	end
+	local function Park(ev)
+		local v
+		local r = { Log = function() end, Verdict = function(_, ok) v = ok end, Skip = function() v = "skip" end }
+		R.ParkJudge(r, { ev })
+		return v
+	end
+	Check("park: ours and its line on frame 1 pass", Park(Ev(1, false, 1, 1)) == true)
+	Check("park: ours on frame 2 passes", Park(Ev(2, false, nil, 1)) == true)
+	Check("park: ours first visible on frame 4 fails (the hold's delay)", Park(Ev(4, false, nil, 1)) == false)
+	Check("park: its line first visible on frame 3 fails", Park(Ev(1, false, 3, 1)) == false)
+	Check("park: ours never visible fails (the game's name drew)", Park(Ev(11, false, nil, 1)) == false)
+	Check("park: the game's name and ours both showing fails", Park(Ev(1, true, nil, 1)) == false)
+	Check("park: a seen first frame 1.56x fails", Park(Ev(1, false, nil, 1.56)) == false)
 end
 print(fails == 0 and "ALL PASS" or ("FAILED " .. fails))
 os.exit(fails == 0 and 0 or 1)

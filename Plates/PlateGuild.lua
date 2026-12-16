@@ -665,9 +665,14 @@ local function Redress(plate, line, key)
 end
 
 local function Hide(plate)
-	if lines[plate] then
-		lines[plate]:Hide()
-		Redress(plate, lines[plate], nil)
+	local line = lines[plate]
+	if line then
+		-- (Parked, as our name's: shown at alpha 0, so its coming back is an alpha
+		-- change with no first frame after a Show, drawn at the wrong scale.
+		-- line.drawn is whether it shows. ns.plateNameParkOff: the old way.)
+		line.drawn = false
+		if ns.plateNameParkOff then line:Hide() else line:SetAlpha(ns.plateNameParkAlpha or 0) end
+		Redress(plate, line, nil)
 	end
 end
 
@@ -677,7 +682,7 @@ end
 function ns.PlateLine2Box(unitFrame)
 	local plate = unitFrame and unitFrame.GetParent and unitFrame:GetParent()
 	local line = plate and lines[plate]
-	if not (line and line:IsShown()) then return nil end
+	if not (line and line.drawn) then return nil end
 	local ok, width = pcall(line.GetStringWidth, line)
 	if not (ok and type(width) == "number" and Known(width) and width > 0) then width = 90 end
 	local _, height = line:GetFont()
@@ -693,7 +698,7 @@ end
 -- copy's /cine debug npcnames (NpcNamesTest.lua).
 function ns.PlateLine2Text(plate)
 	local line = plate and lines[plate]
-	return line and line:IsShown() and line or nil
+	return line and line.drawn and line or nil
 end
 
 -- (Refresh runs every frame of a plate's fade (PlateParts' ApplyPlate): none
@@ -772,6 +777,18 @@ local function Refresh(plate)
 		Hide(plate)
 		return
 	end
+	-- (Made parked, shown at alpha 0, before it has anything to say: a title coming
+	-- later is an alpha change, with no first frame after a Show.)
+	local line = lines[plate]
+	if not line then
+		line = unitFrame:CreateFontString(nil, "OVERLAY")
+		lines[plate] = line
+		line.drawn = false
+		if not ns.plateNameParkOff then
+			line:SetAlpha(ns.plateNameParkAlpha or 0)
+			line:Show()
+		end
+	end
 	local text, guild, isIcon = LineText(plate, unit)
 	if guild then
 		share = share * (ns.plateGuildLevel or 0)
@@ -780,11 +797,7 @@ local function Refresh(plate)
 		Hide(plate)
 		return
 	end
-	local line = lines[plate]
-	if not line then
-		line = unitFrame:CreateFontString(nil, "OVERLAY")
-		lines[plate] = line
-	elseif line:GetParent() ~= unitFrame then
+	if line:GetParent() ~= unitFrame then
 		-- (Moved onto the plate's unit frame of now. On WoW Forever the game
 		-- hands a plate whichever unit frame its pool has, each time a unit
 		-- comes: left on the one it was made on, the line showed and faded
@@ -843,15 +856,10 @@ local function Refresh(plate)
 	end
 	pcall(guildLine.Dress, line, name, look, lineColor, row, isIcon)
 	line:SetText(text)
-	-- (Held at nothing with its name's first frame back: the game draws a text's
-	-- first shown frame at the wrong scale, 1.56x here, and ns.plateNameSettle
-	-- holds the name for it; the line was drawn at once, its first frame big and
-	-- low. The user's video 2026-12-16 03-55-10, run q3ee8: the line at alpha 1 on
-	-- 31.25 px against 20 settled while its name was held at 0. The hold's release
-	-- refreshes the line again, PlateParts.)
-	local hold = ns.plateNameSettle and ns.plateNameSettle.set[name]
-	line:SetAlpha(hold and 0 or share * (look and look.alpha or 1))
-	line:Show()
+	-- (No hold: parked, drawn by an alpha change, q17cc; the holds were deleted 2026-12-16.)
+	line:SetAlpha(share * (look and look.alpha or 1))
+	line.drawn = true
+	if not line:IsShown() then line:Show() end
 	-- (Keyed by what changes its box: its words, size and row.)
 	-- (And whether its name shows: your target's comes in over its title.)
 	Redress(plate, line, tostring(row) .. "|" .. lineSize .. "|" .. (Known(text) and text or "?") .. "|"

@@ -29,6 +29,7 @@ local CYCLES, WATCH = 6, 20
 -- AND ~40 px lower, the same centre.)
 local POSPX = 6
 local TARGETS = 8 -- the user's targets in the target step
+local TITLE_TARGETS = 8 -- and in the title step
 local POSGROUPS = { target = true, switch = true }
 
 local function Plain(value)
@@ -65,7 +66,8 @@ local function Chain(plate, text)
 	local counter = ns.plateNameCounter
 	return {
 		scale = Ask(text, "GetScale"), ignoring = Ask(text, "IsIgnoringParentScale"), flag = text.counterIgnore,
-		wanted = counter and counter.Wanted and Ask(counter, "Wanted", text),
+		textEs = Ask(text, "GetEffectiveScale"),
+		wanted = counter and counter.Wanted and select(2, pcall(counter.Wanted, text)),
 		parentScale = Ask(parent, "GetScale"), parentEs = Ask(parent, "GetEffectiveScale"),
 		plateScale = Ask(plate, "GetScale"), plateEs = Ask(plate, "GetEffectiveScale"), ui = UIParent:GetEffectiveScale(),
 	}
@@ -152,8 +154,8 @@ end
 watcher:SetScript("OnUpdate", Tick)
 
 local function Chains(c)
-	return ("text scale %s ignoring %s flag %s wanted %s | UnitFrame scale %s eff %s | plate scale %s eff %s | UI %s")
-		:format(Plain(c.scale), Plain(c.ignoring), Plain(c.flag), Plain(c.wanted), Plain(c.parentScale),
+	return ("text scale %s es %s ignoring %s flag %s wanted %s | UnitFrame scale %s eff %s | plate scale %s eff %s | UI %s")
+		:format(Plain(c.scale), Plain(c.textEs), Plain(c.ignoring), Plain(c.flag), Plain(c.wanted), Plain(c.parentScale),
 			Plain(c.parentEs), Plain(c.plateScale), Plain(c.plateEs), Plain(c.ui))
 end
 
@@ -244,7 +246,9 @@ local function Stop()
 	watcher:Hide()
 	if ns.NameReshow and ns.NameReshow.TargetStop then ns.NameReshow.TargetStop() end
 	ns.plateNameTrail = nil
+	ns.plateNameNoSettle = nil
 	ns.plateNameNoCounter = nil
+	ns.plateNameParkAlpha = nil
 	if realApply and ns.plateNameCounter then ns.plateNameCounter.Apply = realApply end
 	realApply = nil
 	rec = nil
@@ -288,7 +292,7 @@ local function Hook(r, phase, group)
 	if counter and counter.Apply then
 		realApply = counter.Apply
 		counter.Apply = function(text)
-			local wanted = counter.Wanted and Ask(counter, "Wanted", text)
+			local wanted = counter.Wanted and select(2, pcall(counter.Wanted, text))
 			local changed = realApply(text)
 			if rec and text.plate then
 				local list = rec.applies[text.plate] or {}
@@ -416,6 +420,15 @@ ns.NameReshow.Trail = function(plate, what)
 	if cur and #cur.trail < 60 and plate == C_NamePlate.GetNamePlateForUnit("target") then
 		cur.trail[#cur.trail + 1] = ("f%d %s"):format(lg.frame, tostring(what))
 	end
+	-- (And the title step's: what the target's plate said each frame, for an event where our
+	-- name never showed, run q7b74.)
+	local tle = ns.NameReshow.TitleCur and ns.NameReshow.TitleCur()
+	-- (Stamped with the ms since the target event, the frame stopping at 10: run q6e19's lines
+	-- all read f10, the name's arrival after the recorded frames unplaced. The far check's
+	-- redraws left out: they filled the cap.)
+	if tle and #tle.trail < 60 and plate == C_NamePlate.GetNamePlateForUnit("target") and not tostring(what):find("far check", 1, true) then
+		tle.trail[#tle.trail + 1] = ("%dms f%d %s"):format((GetTime() - (tle.t0 or GetTime())) * 1000 + 0.5, tle.frameNow or 0, tostring(what))
+	end
 end
 local function LgSample()
 	local cur = lg.cur
@@ -490,8 +503,208 @@ local function LgJudge(r, list)
 	r:Verdict(bad == 0, ("[long] our name never drew %d%% off its held px while seen, %d of %d events"):format(SPIKE * 100, bad, complete))
 end
 ns.NameReshow.LongJudge = LgJudge
+
+-- THE TITLE LINE (the user's video 2026-12-16 03-55-10, Pherry Leftee <Darkspear Islands
+-- Battlemaster> targeted: frame 81 drew the wide line 1.54x its settled width and ~64 px
+-- lower at 1920 wide, frame 83 right, with the 2026-12-15 settle hold loaded). The
+-- second line (PlateGuild.lua) is its own text, set to ignore its plate's scale like the
+-- name and shown at its alpha at once: ns.plateNameSettle holds only the NAME. From every
+-- target change, 10 frames of the line, the name of ours and the game's: alpha, drawn
+-- height, place, ignoring flag, scales. A frame counts where alpha is over 5%.
+local TL_FRAMES = 10
+local tl = { list = {}, cur = nil, frame = 0 }
+local tlWatcher = CreateFrame("Frame")
+local function LineRead(fs)
+	if not fs then return { shown = false } end
+	local read = NameRead(fs)
+	read.ignoring, read.scale = Ask(fs, "IsIgnoringParentScale"), Ask(fs, "GetScale")
+	return read
+end
+local function TlSample()
+	local cur = tl.cur
+	if not cur or #cur.rows >= TL_FRAMES then return end
+	tl.frame = tl.frame + 1
+	cur.frameNow = #cur.rows + 1
+	local plate = C_NamePlate.GetNamePlateForUnit("target")
+	local uf = plate and plate.UnitFrame
+	cur.rows[#cur.rows + 1] = {
+		n = #cur.rows + 1, frame = tl.frame, plate = plate and true or false,
+		line = LineRead(plate and ns.PlateLine2Text and ns.PlateLine2Text(plate)),
+		ours = LineRead(plate and ns.PlateNameText(plate)), game = LineRead(uf and uf.name),
+		plateScale = Ask(plate, "GetScale"), ui = UIParent:GetEffectiveScale(),
+		bar = uf and Ask(uf.healthBar or uf.HealthBarsContainer and uf.HealthBarsContainer.healthBar, "IsVisible"),
+	}
+	-- (The scale counter's latest call on this plate's text, if it ran since the row before:
+	-- what it saw (wanted), whether it set anything, and the text's scale chain right after.)
+	-- (Why the plate keeps its name, at frame 1 and 10: nameLevel.YourTarget, the alphas, the rows.)
+	if plate and (#cur.rows == 1 or #cur.rows == TL_FRAMES) and ns.DescribePlateNameKept then
+		local okKept, kept = pcall(ns.DescribePlateNameKept, plate.namePlateUnitToken or (uf and uf.unit), plate)
+		cur.trail[#cur.trail + 1] = ("%dms f%d kept: %s"):format((GetTime() - (cur.t0 or GetTime())) * 1000 + 0.5, #cur.rows,
+			okKept and tostring(kept) or ("error " .. tostring(kept)))
+	end
+	local calls = plate and rec and rec.applies[plate]
+	local last = calls and calls[#calls]
+	local row = cur.rows[#cur.rows]
+	if last and last ~= cur.lastCall then row.call, cur.lastCall = last, last end
+end
+tlWatcher:SetScript("OnEvent", function()
+	if not UnitExists("target") then tl.cur = nil return end
+	local name = UnitName("target")
+	tl.cur = { rows = {}, trail = {}, t0 = GetTime(), who = (type(name) == "string" and not (issecretvalue and issecretvalue(name))) and name or "?" }
+	tl.list[#tl.list + 1] = tl.cur
+	TlSample()
+end)
+tlWatcher:SetScript("OnUpdate", function() if tl.cur then TlSample() end end)
+-- One text's frames against its settled size (the mean of the last 3 seen) and place:
+-- the seen frames off, as "who frame size a vs b" or "who frame place".
+local function TlOff(rows, who, out)
+	local settled, count, sy = 0, 0, nil
+	for i = TL_FRAMES - 2, TL_FRAMES do
+		local x = rows[i][who]
+		if Visible(x) and x.drawn then settled, count = settled + x.drawn, count + 1; sy = x.y or sy end
+	end
+	if count == 0 then return end
+	settled = settled / count
+	for i = 1, TL_FRAMES - 3 do
+		local x = rows[i][who]
+		if Visible(x) and x.drawn and math.abs(x.drawn / settled - 1) > SPIKE then
+			out[#out + 1] = ("%s frame %d size %.1f vs %.1f"):format(who, i, x.drawn, settled)
+		elseif Visible(x) and sy and x.y and math.abs(x.y - sy) > POSPX then
+			out[#out + 1] = ("%s frame %d place %.0f vs %.0f"):format(who, i, x.y, sy)
+		end
+	end
+end
+local function TlJudge(r, list)
+	local bad, complete, withLine = 0, 0, 0
+	for index, ev in ipairs(list) do
+		local rows = ev.rows
+		if #rows >= TL_FRAMES then
+			complete = complete + 1
+			local seenLine
+			for _, row in ipairs(rows) do if Visible(row.line) then seenLine = true end end
+			if seenLine then withLine = withLine + 1 end
+			local spikes = {}
+			for _, who in ipairs({ "line", "ours", "game" }) do TlOff(rows, who, spikes) end
+			local function Row(row)
+				local call = row.call
+				local function One(label, x)
+					return ("%s: shown %s a %s px %s y %s ign %s sc %s"):format(label, tostring(x.shown), Plain(x.alpha), Plain(x.drawn),
+						Plain(x.y), tostring(x.ignoring), Plain(x.scale))
+				end
+				return ("f%d plate %s | %s | %s | %s%s"):format(row.n, Plain(row.plateScale), One("line", row.line), One("ours", row.ours), One("game", row.game),
+					call and (" | Apply wanted %s changed %s after: scale %s es %s ignoring %s"):format(Plain(call.wanted), Plain(call.changed),
+						Plain(call.after.scale), Plain(call.after.textEs), Plain(call.after.ignoring)) or "")
+			end
+			-- (An event where our name never showed in its 10 frames: why not. Run q7b74 had 4 of 6.)
+			local oursSeen
+			for _, row in ipairs(rows) do if Visible(row.ours) then oursSeen = true end end
+			if not oursSeen then
+				r:Log(("  [title] event %d: OUR NAME NEVER SHOWED; game's name %s, bar visible f1 %s f10 %s; what the plate said:"):format(index,
+					Visible(rows[TL_FRAMES].game) and "showing" or "not showing", tostring(rows[1].bar), tostring(rows[TL_FRAMES].bar)))
+				for i, line in ipairs(ev.trail or {}) do if i <= 25 then r:Log("    " .. line) end end
+			end
+			r:Log(("[title] event %d (%s) %s%s | frame 1: %s"):format(index, ev.who,
+				#spikes > 0 and ("SPIKE: " .. table.concat(spikes, "; ")) or "steady", seenLine and "" or " (no line seen)", Row(rows[1])))
+			-- (Run q924a: "no line seen" with nothing else logged: the last frame always, so
+			-- a line or name that never came shows as that.)
+			if #spikes == 0 then r:Log("  " .. Row(rows[TL_FRAMES])) end
+			if #spikes > 0 then
+				bad = bad + 1
+				for _, row in ipairs(rows) do r:Log("  " .. Row(row)) end
+			end
+		end
+	end
+	r:Log(("[title] %d target events, %d with all %d frames, %d with the line seen, %d spiked"):format(#list, complete, TL_FRAMES, withLine, bad))
+	if withLine == 0 then return r:Skip("title: no target showed a second line (target an NPC with a <title>)") end
+	r:Verdict(bad == 0, ("[title] the second line, our name and the game's never drew %d%% off their size or %d px off their place, %d of %d events")
+		:format(SPIKE * 100, POSPX, bad, complete))
+end
+ns.NameReshow.TitleJudge = TlJudge
+-- THE PARKED TEXT (plan 2026-12-16): our name and its line are shown at alpha 0 and drawn by an
+-- alpha change, so no first frame after a Show. From every target change (hostile, untitled and
+-- titled alike) 10 frames. Fails: our name (or its line, where one is seen) not visible by frame 2;
+-- a visible frame off its settled size by SPIKE or its place by POSPX; the game's name and ours both
+-- showing on one frame.
+local function ParkJudge(r, list)
+	local bad, complete = 0, 0
+	for index, ev in ipairs(list) do
+		local rows = ev.rows
+		if #rows >= TL_FRAMES then
+			complete = complete + 1
+			local problems = {}
+			local function First(who)
+				for i, row in ipairs(rows) do if Visible(row[who]) then return i end end
+			end
+			local ours, line = First("ours"), First("line")
+			if not ours then problems[#problems + 1] = "our name never visible in 10 frames"
+			elseif ours > 2 then problems[#problems + 1] = ("our name first visible on frame %d"):format(ours) end
+			if line and line > 2 then problems[#problems + 1] = ("its line first visible on frame %d"):format(line) end
+			for i, row in ipairs(rows) do
+				if Visible(row.ours) and Visible(row.game) then problems[#problems + 1] = ("the game's name and ours both show on frame %d"):format(i) break end
+			end
+			TlOff(rows, "ours", problems)
+			TlOff(rows, "line", problems)
+			if #problems > 0 then
+				bad = bad + 1
+				r:Log(("[park] event %d (%s) FAIL: %s"):format(index, ev.who, table.concat(problems, "; ")))
+				for _, row in ipairs(rows) do
+					r:Log(("  f%d ours: shown %s a %s px %s | line: shown %s a %s px %s | game: shown %s a %s px %s"):format(row.n,
+						tostring(row.ours.shown), Plain(row.ours.alpha), Plain(row.ours.drawn), tostring(row.line.shown), Plain(row.line.alpha),
+						Plain(row.line.drawn), tostring(row.game.shown), Plain(row.game.alpha), Plain(row.game.drawn)))
+				end
+				for i, text in ipairs(ev.trail or {}) do if i <= 25 then r:Log("    " .. text) end end
+			end
+		end
+	end
+	r:Log(("[park] %d target events, %d with all %d frames, %d failed"):format(#list, complete, TL_FRAMES, bad))
+	if complete == 0 then return r:Skip("park: no target event recorded its frames") end
+	r:Verdict(bad == 0, ("[park] our name and its line visible by frame 2, never %d%% off size or %d px off place, never with the game's name, %d of %d events"):format(SPIKE * 100, POSPX, bad, complete))
+end
+ns.NameReshow.ParkJudge = ParkJudge
+ns.NameReshow.TitleCur = function() return tl.cur end
 local prevStop = ns.NameReshow.TargetStop
-ns.NameReshow.TargetStop = function() prevStop(); lgWatcher:UnregisterAllEvents(); lg.cur = nil end
+ns.NameReshow.TargetStop = function()
+	prevStop(); lgWatcher:UnregisterAllEvents(); lg.cur = nil
+	tlWatcher:UnregisterAllEvents(); tl.cur = nil
+end
+
+local function TitleRun(r, probe, park)
+					if InCombatLockdown() then return r:Skip("in a fight") end
+					r:Keep("cine", ns.lastCinematic and true or false)
+					CineOn(true)
+					r:Sleep(1.5)
+					if #Targets() < 1 then
+						r:WaitFor("Walk to an NPC with a <title> under its name (a battlemaster, flight master, innkeeper)."
+							.. " It goes on by itself.", { handsOff = true, check = function() local n = #Targets(); return n >= 1 and n end })
+						r:Sleep(1)
+					end
+					r:Log(("targets: %d unit(s); Name Style %s; Guild names level %s"):format(#Targets(),
+						tostring(ns.NameStyleOn and ns.NameStyleOn()), tostring(ns.plateGuildLevel)))
+					Hook(r, "setup", "title")
+					-- (Run q4f11 passed with the holds on. This run is the PROBE of why the first
+					-- frames are wrong: the holds off, so every spike shows, each row with the scale
+					-- counter's call and its result. Put back by Stop.)
+					ns.plateNameNoSettle = probe or nil
+					-- (The parked step: what a parked text sits at, 0 or a tiny alpha, in case the game
+					-- skips drawing a text at alpha 0. Put back by Stop.)
+					ns.plateNameParkAlpha = park and park.alpha or nil
+					tl.list, tl.cur, tl.frame = {}, nil, 0
+					tlWatcher:RegisterEvent("PLAYER_TARGET_CHANGED")
+					r:Sleep(1)
+					for i = 1, TITLE_TARGETS do
+						rec.phase, rec.group = "title " .. i, "title"
+						r:WaitFor((park and "Target (%d of %d): click or Tab to any NPC or mob: hostile, friendly, with or without a <title>, a different one than the last. Then leave it a second."
+							or "Target (%d of %d): click or Tab to an NPC with a <title> under its name. Then leave it a second."):format(i, TITLE_TARGETS),
+							{ check = function() return UnitExists("target") and true or false end })
+						r:Sleep(1.2)
+						r:Log(("  target %d: %s"):format(i, tostring(UnitName("target"))))
+						r:WaitFor("Press Escape to clear your target.", { check = function() return not UnitExists("target") end })
+						r:Sleep(0.8)
+					end
+					tlWatcher:UnregisterAllEvents()
+					if park then ParkJudge(r, tl.list) else TlJudge(r, tl.list) end
+					Stop()
+end
 
 ns.TestKit.Define({
 	name = "namereshow",
@@ -624,5 +837,22 @@ ns.TestKit.Define({
 				LgJudge(r, lg.list)
 				Stop()
 			end },
+			-- The user's video 2026-12-16 03-55-10: a battlemaster targeted, its TITLE line
+			-- drawn 1.54x and lower for one frame. The step before watches names; this
+			-- one watches the second line, ours and the game's name, on FRIENDLY NPCs with
+			-- a <title> (the player does the targeting: protected).
+			{ key = "title", title = "targeting an NPC with a title: the second line's first frames",
+				run = function(r) TitleRun(r, false) end },
+			-- The same with the holds OFF: the glitch is back on purpose, every spike logged with the scale
+			-- counter's calls (the probe of WHY the first frames are wrong; its verdict is expected to fail).
+			{ key = "titleprobe", title = "targeting an NPC with a title, holds off: why the first frames are wrong",
+				run = function(r) TitleRun(r, true) end },
+			-- The 2026-12-16 plan: our name and its line parked (shown at alpha 0), drawn by an alpha
+			-- change; hostile, untitled and titled targets, each recorded 10 frames from the target event.
+			-- Alpha 0 first, then a tiny alpha (0.004) in case the game skips drawing a text at alpha 0.
+			{ key = "park", title = "any target, parked text at alpha 0: visible by frame 2, right size and place",
+				run = function(r) TitleRun(r, false, { alpha = 0 }) end },
+			{ key = "parktiny", title = "any target, parked text at alpha 0.004: the same",
+				run = function(r) TitleRun(r, false, { alpha = 0.004 }) end },
 	},
 })
