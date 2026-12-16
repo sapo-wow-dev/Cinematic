@@ -267,3 +267,11 @@ Built: tab boxes use corner 10 like the settings card (the art's edge sits at a 
 - Unknown: is the nub gone with legLine inset 0.47 units (Quick, Default, Auras, Cast Bars, right end and the left end of a non-picked first tab)? do the edge band verdicts still pass? any other UI scale (not testable here)?
 - Covers: this run's pixels at both ends on four pages and its log, read the same turn it ends; other scales are not covered.
 | qd731 | 2026-12-16 | stylestudio lookc | 277/0, edge band tab = card on all four pages; side column unbroken both sides (pixels, Default, Quick, Auras, Cast Bars); the top line now ends inside the side's band (column 2194 = 56, 2195 = background) | right side steps 52 to 55 at the line; other UI scales not seen |
+
+## Reevaluation before run 13
+- Broke: "the card's top line ends inside the last tab's side": after q08fb a 1 px nub of the line was still visible past the last tab's right side in the Quick crop. The junction fix (776522d6) then inset the first and last tab's top line by 0.47 units, as the base line already was; not run in game yet.
+- Unknown: whether that inset removes the nub on Quick, Default, Auras and Cast Bars; whether it leaves a 1 px gap in the line at the tab's side instead; the junction at other UI scales; the middle tabs' stubs (hand-tuned); the brightness step 52 to 55 at the right side.
+- Covers: the lookc run (same step as q08fb) with shots of the four pages read pixel by pixel at the first and last tab's sides and the line row. Not covered: other UI scales, the middle stubs.
+| q73c9 | 2026-12-16 | stylestudio lookc | 278/0; left side clean; right side: the top line still 1 px into the column past the side on Default, Quick, Auras, Cast Bars (Quick: side col 2193, stub col 2194 on the line row) | right inset 1 unit (RIP) built |
+| q19da | 2026-12-16 | stylestudio lookc | invalid: run in a fight (combat true, lockdown true, The Hall of Thanes, party): the options window would not open, Default and Quick editors NOT showing after 6 s (2 fails, 165 pass), Auras/Cast Bars shots not the page; no pixels read | rerun out of combat, outside the dungeon |
+| q4ac5 | 2026-12-16 | stylestudio lookc | 281/0, no combat; right side: the line row ends in the side column (2193), col 2194 38 as on the rows above, no stub on Default, Quick, Auras, Cast Bars; left clean | tuned at one UI scale |

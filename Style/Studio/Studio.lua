@@ -767,7 +767,10 @@ function Studio.Body(parent, width, host)
 				local LIP = 1.5 * CORNER / 32
 				card.baseLine:ClearAllPoints()
 				card.baseLine:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", (i == 1 and eL > 0) and LIP or 0, -2)
-				card.baseLine:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", (i == n and eR > 0) and -LIP or 0, -2)
+				-- (The right end 1 unit short, not LIP: LIP still left a 1 px stub of the line in the column past the side on
+				-- the right, run q73c9's pixels; the left, one column in, was clean. Tuned at one UI scale.)
+				local RIP = 1
+				card.baseLine:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", (i == n and eR > 0) and -RIP or 0, -2)
 				card.under:ClearAllPoints()
 				card.under:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 2, DOWN - 6)
 				card.under:SetPoint("TOPRIGHT", card, "BOTTOMRIGHT", -2, DOWN + 1)
@@ -794,7 +797,7 @@ function Studio.Body(parent, width, host)
 				if side then
 					-- (On the card's line, ~1 under its top: the art's.)
 					card.legLine:ClearAllPoints()
-					card.legLine:SetPoint("TOP" .. side, card, "BOTTOM" .. side, side == "LEFT" and LIP or -LIP, -1) -- (LIP: as the base line's)
+					card.legLine:SetPoint("TOP" .. side, card, "BOTTOM" .. side, side == "LEFT" and LIP or -RIP, -1) -- (LIP/RIP: as the base line's)
 				end
 				if side then
 					card.leg:ClearAllPoints()
