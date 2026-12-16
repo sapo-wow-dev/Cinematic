@@ -1716,7 +1716,7 @@ by [tail call]: ? < [C]: in function 'RunBinding' < [cvartrace key]:1: in main c
       pattern = "not known: nothing in our code matches",
     },
     dont = "Don't hide or wrap Blizzard_PrivateAurasUI from our code to quiet it. Before blaming the game, read /cine debug privateauras (as is / other addons off / our parts off).",
-    fix = "open: nothing of ours to fix found. /cine debug privateauras (Dev/PrivateAurasTest.lua, offline Tools/offline/privateauras.lua) reloads in a party as is, with every other addon off, and with Cinematic's parts left out, counting these errors in each",
+    fix = "open: nothing of ours to fix found. Run qb008 (privateauras, 2026-12-16 10:43-10:45, Forever, party of 5, one addon loaded: CinematicDev): the errors came in the session that began at the typed /reload before the run (408 x2, 617 x1) and NOT in the three 30 s watches after the Reload-button reloads (as is, Cinematic alone, parts left out: 0, 0, 0). So they are not shown to depend on another addon or on our parts; what differs in the first session is NOT known (a typed /reload vs the macro, a group change, a fight at login: none tested). /cine debug privateauras (Dev/PrivateAurasTest.lua, offline Tools/offline/privateauras.lua) reloads in a party as is, with every other addon off, and with Cinematic's parts left out, counting these errors in each",
     seen = { "2026-12-16" },
     example = [[.../Blizzard_PrivateAurasUI/Blizzard_PrivateAurasUI.lua:617: attempt to index field 'containerSettings' (a nil value)
 [Blizzard_PrivateAurasUI/Blizzard_PrivateAurasUI.lua]:617: in function 'CheckUpdateBuffFrames'
