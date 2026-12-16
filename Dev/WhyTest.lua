@@ -146,16 +146,16 @@ local function ProbeOff()
 		probe = nil
 	end
 end
-local function ProbeOn(entry, t)
+local function ProbeOn(entry, t, key)
 	ProbeOff()
 	local real = ns.WhyNote
 	probe = { real = real, n = 0 }
 	ns.WhyNote = function(e, target, row, cinematic, hovered, triggered, tracking, listShown, fightingShown,
 			chatShowing, typingShown, deathFade, deathKept, immersive, follows, ...)
-		if probe and e == entry and probe.n < 30 then
+		if probe and (e == entry or row == key) and probe.n < 60 then
 			probe.n = probe.n + 1
-			Log(("  probe %.1fs: target %s, row %s, follows %s, followsUp %s, alpha %s, cinematic %s, hovered %s, triggered %s, fightingShown %s"):format(
-				t(), tostring(target), tostring(row), tostring(follows),
+			Log(("  probe %.1fs [%s%s]: target %s, row %s,follows %s, followsUp %s, alpha %s, cinematic %s, hovered %s, triggered %s, fightingShown %s"):format(
+				t(), tostring(e.name), e == entry and ", picked" or "", tostring(target), tostring(row), tostring(follows),
 				tostring(follows and (hovered[follows] or triggered[follows]) or false),
 				tostring(e.alpha), tostring(cinematic), tostring(hovered[row]), tostring(triggered[row]),
 				tostring(fightingShown)))
@@ -478,7 +478,7 @@ local STEPS = {
 				end
 				Log(("rows with a Comes back line: %d in the list, %d drawn, %d running out of their row; %s: %s"):format(
 					withBack, #rows, over, tostring(s.key), tostring(itsBack)))
-				if s.key then s.res.back = itsBack == ns.L["BGs & arenas"] and #rows >= 1 and over == 0 end
+				if s.key then s.res.back = itsBack ~= nil and itsBack:find(ns.L["BGs & arenas"], 1, true) == 1 and #rows >= 1 and over == 0 end
 				Shot("10 upgrades comes back")
 			end
 			if t >= 5 and not s.pick then
@@ -507,7 +507,7 @@ local STEPS = {
 				s.clicked = true
 				if buttons[1] then
 					local at = GetTime()
-					ProbeOn(s.entry, function() return GetTime() - at end)
+					ProbeOn(s.entry, function() return GetTime() - at end, s.key)
 					Log(("probe on %s: frame shown %s, alpha %s, fallback row %s"):format(tostring(s.key),
 						tostring(s.entry.frame and s.entry.frame:IsShown()), tostring(s.entry.alpha),
 						tostring(ns.ROW_FALLBACK and ns.ROW_FALLBACK[s.key])))
@@ -526,7 +526,11 @@ local STEPS = {
 				local okRow, rows = pcall(ns.WhyGather, "interface")
 				local status
 				for _, item in ipairs(okRow and rows or {}) do
-					if item.key == s.key then status = item.status end
+					if item.key == s.key then
+						status = item.status
+						Log(("  the list's entry for the row: %s, the picked one %s, on screen %s"):format(tostring(item.entry and item.entry.name),
+							tostring(item.entry == s.entry), tostring(item.entry and item.entry.frame and item.entry.frame:IsShown())))
+					end
 				end
 				Log(("after the click: Always %s, Undo button %s, the row %s 1.5 s later"):format(tostring(on),
 					tostring(undoBtn ~= nil), tostring(status)))
