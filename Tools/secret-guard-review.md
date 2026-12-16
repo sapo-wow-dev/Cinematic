@@ -228,6 +228,59 @@ code nobody has tested. Handled as its own stream, before any fix is written:
     Known/Readable; PlateRowLook's Readable is declared after its watcher at 584 and must move up; PlateSleep needs a local), plus a
     `ns.NoteSecretSkip` line. Skip only, no substitute. Test: extend Tools/offline/eventunitsecret.lua (secretstandin.lua) with a handler
     per site fed a secret unit: no error, issecretvalue called first, plain results identical; matrix CELL lines through the audit kit for the plain case.
+  - PLATE NAME / GUID VALUES (2026-12-16, read only, no code changed; three agents read the code, reports in
+    side-session-notes/.../plateName/sliceA.md, sliceB.md, sliceC.md; I re-read the findings below myself). Scope: a name or GUID
+    STRING read from a plate's unit (UnitName, UnitGUID, plate name text, ns.UnitNameKey/NameKey) used where a secret errors
+    (key, == ~= <, :find :match :lower #, UnitExists/UnitIsPlayer/GetNamePlateForUnit(secret)). Checked facts used: dungeon enemy
+    name/GUID secret 226 of 226, friendly plain 12 of 12; Warsong Gulch out of a fight: friendly plain 753 / SECRET 124 of 877,
+    enemy name plain 11 / secret 7, enemy GUID secret 18 of 18 (run q0628, rule forever.plate.names-in-battleground); on a
+    secret string tostring/../format RESULTS are secret too (rule line 1553), so `tostring(secret):find` errors.
+    RESULT: UNGUARDED 0 sites that run per plate, per frame or per event. About 163 sites read in full by the agents (A about 48, B about 45,
+    C about 70; C also grep-classified about 25 literal-token reads); guarded or safe by design: A 46, B 33 + 7, C about 52.
+    Every guard helper's body was read and is `not issecretvalue(v)` (B: Known, Ask, Plain, Readable, Answer; A: ns.NameKey /
+    ns.UnitNameKey Core.lua:35-48, Known Effects.lua:1552, Plain Frames.lua:5996/6907, RuleAxes.lua:23; C: Plain, Clean, Known, NameOf,
+    GUIDOf, PlainGuid, NpcGuid, Readable, Secret, Text, WhoOf). Name-keyed tables (PlateGuild questie[name] 328/553, allyOf[guid],
+    answers[guid], spent[guid], met, stalk, levels, raresSeen, glow.givers, targetNames, byName/duels.ended) are written and read
+    only after such a gate; QuestMobs falls back to tokenAnswers keyed by unit token when the GUID is secret. The duel scan
+    (Effects.lua:2439-2458, the one place that works on FRIENDLY plates by name) takes `ns.UnitNameKey(unit)` (nil when secret) and
+    falls back to a plate-keyed pair, so the Warsong secret-friend case is handled. Plate name TEXT is only passed to SetText,
+    GetStringWidth, GetTextColor, SetAlpha, tostring or a boolean test, never compared or keyed (PlateParts 836 asks first; 5377 prints
+    "(secret)"). PlateParts.lua:2295 Measure() re-read by me: pcall + `Known(a)` on the number, then arithmetic: guarded.
+    Sites left, ranked by player cost (none is per frame or per plate; none can reach the 5-in-3-s stop; none runs in the dungeon or
+    Warsong probes as a proven error):
+    1. Visions/CardMoments.lua:1902-1905 (NOT KNOWN, COMBAT_LOG_EVENT_UNFILTERED, only while the Kill streak card is on): `sub == "PARTY_KILL"
+       and source == UnitGUID("player") and type(dest) == "string" and dest:find(...)` with no issecretvalue. These are combat-log
+       fields, not plate values; whether they arrive secret is NOT KNOWN (no probe). Runs per combat-log event (hundreds/s in a fight),
+       in a plain OnEvent, so IF secret it errors every event and suspends the addon: highest cost IF the premise holds. Fix: after the
+       CLEU read, `if issecretvalue(sub) or issecretvalue(source) or issecretvalue(dest) then return end`. Applies to friend and enemy.
+    2. UI/TooltipParts.lua:377 and 652 (pcall-hidden): `tostring(UnitGUID(unit)):find("^Player%-")` reached only when
+       `ns.Flag(UnitIsPlayer(unit))` is false. A secret GUID makes tostring's result secret, so find errors inside pcall (577, 651):
+       isPlayer reads false, no report. Per tooltip over a plate/unit. Not an addon stop. Fix if wanted: `local g = UnitGUID(unit);
+       if issecretvalue(g) then return false end` before the find (changes nothing but the swallowed error).
+    3. Effects.lua:7133-7134 ShowsQuestObjective (pcall-hidden): `titles[text]` with tooltip line text as key, no issecretvalue.
+       A secret line fails the pcall, answer becomes "no". Tooltip text, not a plate name. Fix: `and not issecretvalue(text)` first.
+    4. Camera/ShoulderCam.lua:1379 (`g:match` on UnitGUID("npc")), Camera/Camera.lua:1678 (`guid == UnitGUID("player")`), QoL/MarkerWheel.lua:868
+       (SetText of UnitName, a secret is fine there): pcall-hidden by design, left alone (Plan v2 rule 6).
+    5. Visions/CombatVision.lua:1445 `BossCard({name = (UnitName(unit))})`: a possibly secret enemy plate name goes into a card;
+       Cards.lua:1050 Beside() guards the dedupe compare (`plain = not issecretvalue(name)`); other card renderers NOT read. NOT KNOWN.
+    6. Support/TotalRP3.lua:68/120: our side asks Known(id) first; whether TRP3's own getUnitID handles a secret name is NOT KNOWN
+       (our pcall swallows it). Plates/PlateCastStyle.lua:1618 SetText of a possibly secret GetText outside a pcall: SetText takes a secret; fine.
+    7. Perf note, not an error: Frames.lua:4810-4817 mouseover state: with a secret GUID (instances) the unchanged-state early return
+       never fires, so the state is recomputed on each ask.
+    WHAT THE PROBES CLEAR: only that the 14 plate guards (c78625d6) and the sites above logged 0 errors in the dungeon (enemy secret, friend
+    plain) and Warsong Gulch out of a fight (friend secret 124, enemy secret 7/18). A site is cleared only if it ran with a secret there:
+    PlateGuild (guild rows) and plate row looks were OFF in q0628, so the guild/name-keyed paths are cleared by reading, not by the probe;
+    fadeInOnHostileCast and the Rare card were ON. The duel scan needs a duel: not seen. 0 in a fight in the battleground.
+    NOT KNOWN LIST (plate-name family): any secret name or GUID IN A FIGHT in a battleground; whether CLEU fields (item 1) can be secret;
+    whether the friendly plate or chat tab tooltip lines are secret; TRP3's own handling; the other card renderers (item 5).
+    TESTS PROPOSED (only for what could be built; nothing to guard for the 0 unguarded): extend Tools/offline/eventunitsecret.lua with
+    Tools/offline/secretstandin.lua: (a) CardMoments CLEU handler fed `sub`, `source`, `dest` each SECRET, Kill streak on: no error,
+    issecretvalue asked first, plain PARTY_KILL still calls Killed with the same name; CELL lines `client=%s handler=13-cardmoments-cleu event=CLEU
+    unit=secret|plain`; (b) TooltipParts IsPlayerUnit with UnitGUID returning SECRET: returns false, no pcall needed, plain GUID "Player-..." true
+    as before; (c) ShowsQuestObjective with a SECRET tooltip line: false, no error, plain identical. Impact on existing players: none
+    (a secret case only changes error or swallowed-error to skipped; no setting, no saved variable). Performance, per fix: (a) one
+    issecretvalue call per combat-log event (up to a few hundred/s in a fight, no garbage; saves the work after it when secret); (b) one
+    call per tooltip; (c) one call per tooltip line scanned. Not built; waits for the user's OK on items 1-3.
 - Group D, tooling (no game behavior): ratchet rules 1 and 2, built only after measuring false positives and recall.
   - BUILT 2026-12-16 (d4a01e5d): Tools/offline/secretlint.py + secretlint-baseline.txt, measured in Tools/audits/2026-12-16-secret-ratchet.md.
     Handler rule: 8 of the 11 Group B handlers found on the old code; misses the far use (past 40 lines), an alias (`token = unit`) and a named function.
