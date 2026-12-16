@@ -485,7 +485,9 @@ local STEPS = {
 				s.pick = true
 				local ok, found = pcall(ns.WhyGather, "interface")
 				for _, item in ipairs(ok and found or {}) do
+					-- (On screen: a frame the game isn't showing, a Pet frame with no pet, reads NOT ON SCREEN, which can't show a lag.)
 					if not s.key and item.status == "hidden" and item.entry and not item.parent
+						and item.entry.frame and item.entry.frame.IsShown and item.entry.frame:IsShown()
 						and ns.CanShowRowAlways and ns.CanShowRowAlways(item.key) then
 						s.key, s.title, s.entry = item.key, Bare(item.title), item.entry
 					end
@@ -529,7 +531,7 @@ local STEPS = {
 				Log(("after the click: Always %s, Undo button %s, the row %s 1.5 s later"):format(tostring(on),
 					tostring(undoBtn ~= nil), tostring(status)))
 				-- (Not still HIDDEN with Always ticked: the row's status lagged the click by seconds, qdadd's shot.)
-				s.res.status = status ~= nil and status ~= "hidden"
+				s.res.status = status == "shown" or status == "partly" or status == "game"
 				s.res.show = on == true and undoBtn ~= nil
 				Shot("10 upgrades show it done")
 			end
