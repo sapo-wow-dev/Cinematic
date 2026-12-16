@@ -4868,7 +4868,10 @@ do
 			-- (Nameplates' looks: one Style tab, their row under it. Smart (Nameplate Marks)
 			-- a second icon of Nameplate Style's canvas, tabOf Nameplates too.)
 			{ "Nameplate Style", "Interface\\Icons\\Ability_Marksmanship", label = "Nameplates", tabOf = "Nameplates" },
-			{ "Nameplate Quick", "Interface\\Icons\\Ability_Marksmanship", label = "Quick", tabOf = "Nameplates" },
+			-- (Quick: shortcuts that set the other tabs, no look of its own, so no switch: it shared
+			-- Default's, and turning it off turned Default's look off too. 2026-12-16.)
+			{ "Nameplate Quick", "Interface\\Icons\\Ability_Marksmanship", label = "Quick", tabOf = "Nameplates",
+				noSwitch = true },
 			{ "Nameplate Auras", "Interface\\Icons\\Spell_Holy_InnerFire", label = "Auras", tabOf = "Nameplates" },
 			-- (Forever only for now: no page on retail.)
 			{ "Nameplate Layout", "Interface\\Icons\\INV_Misc_Spyglass_03", label = "Layout", tabOf = "Nameplates" },
@@ -6010,7 +6013,7 @@ do
 					-- An icon for the page, or one for each of its tabs (canvas.hubTabs:
 					-- { name, icon, onSelect, resetContent, setSelect, section }, sharing the page).
 					local icon = type(page[2]) == "function" and page[2]() or page[2]
-					local tabs = canvas.hubTabs or { { name = english, icon = icon, label = page.label } }
+					local tabs = canvas.hubTabs or { { name = english, icon = icon, label = page.label, noSwitch = page.noSwitch } }
 					for i, tab in ipairs(tabs) do
 						local tile = CreateTile(hub, canvas, tab.name, tab.icon, tab.label)
 						tile.order = order + i / 100
@@ -12987,6 +12990,68 @@ function ns.FolderTabs(parent, list, onClick, width, maxWidth, onRightClick)
 		end
 		if on then tab.top:SetColorTexture(1, 0.82, 0, 1) end
 		tab.top:SetHeight(on and 2 or 1)
+		-- (The picked tab drawn as a rounded card, gold round it, 2026-12-16: the round art's
+		-- bottom is cut off by a clipping frame, so only the top corners show; its flat
+		-- lines and ground are hidden meanwhile. Made when first picked, switched only on a
+		-- change of state: a hover repaint touches none of it.)
+		if tab.lit ~= on then
+			tab.lit = on
+			tab.bg:SetShown(not on)
+			tab.left:SetShown(not on)
+			tab.right:SetShown(not on)
+			tab.top:SetShown(not on)
+			if on then
+				if not tab.clip then
+					local clip = CreateFrame("Frame", nil, tab)
+					clip:SetAllPoints()
+					clip:SetClipsChildren(true)
+					clip:SetFrameLevel(math.max(0, tab:GetFrameLevel() - 1))
+					local shape = CreateFrame("Frame", nil, clip)
+					shape:SetPoint("TOPLEFT")
+					shape:SetPoint("TOPRIGHT")
+					shape:SetHeight(TAB_H + 24)
+					tab.clip, tab.shape = clip, shape
+				end
+				ns.RoundBox(tab.shape, PANEL_BG, { 1, 0.82, 0, 0.9 }, 6)
+				tab.clip:Show()
+			elseif tab.clip then
+				tab.clip:Hide()
+			end
+		end
+		-- (A tab with a switch of its own (tab.IsOff): the switch inside it while picked, the
+		-- name moved left of it. Made when first needed; a click on it is the right-click's.)
+		local wantSwitch = on and tab.IsOff and not width and true or false
+		if wantSwitch and not tab.switch then
+			local sw = CreateFrame("Button", nil, tab)
+			sw:SetSize(28, 14)
+			sw:SetPoint("RIGHT", -7, 0)
+			sw.knob = sw:CreateTexture(nil, "OVERLAY")
+			sw.knob:SetTexture(ns.TEXTURES .. "ActionRoundMask")
+			sw.knob:SetSize(10, 10)
+			sw:SetScript("OnClick", function() tab.Flip(tab) end)
+			sw:SetScript("OnEnter", function() local f = tab:GetScript("OnEnter") if f then f(tab) end end)
+			sw:SetScript("OnLeave", function() GameTooltip:Hide() end)
+			tab.switch = sw
+		end
+		if tab.switch then
+			tab.switch:SetShown(wantSwitch)
+			if wantSwitch then
+				local isOn = not tab.IsOff()
+				if tab.switchOn ~= isOn then
+					tab.switchOn = isOn
+					ns.RoundBox(tab.switch, isOn and { 0.18, 0.48, 0.24 } or { 0.23, 0.21, 0.17 },
+						isOn and { 0.31, 0.68, 0.38 } or { 0.35, 0.31, 0.25 }, 5)
+					tab.switch.knob:ClearAllPoints()
+					tab.switch.knob:SetPoint(isOn and "RIGHT" or "LEFT", isOn and -2 or 2, 0)
+					tab.switch.knob:SetVertexColor(isOn and 0.92 or 0.6, isOn and 0.97 or 0.56, isOn and 0.91 or 0.47)
+				end
+			end
+		end
+		if tab.labelLeft ~= wantSwitch then
+			tab.labelLeft = wantSwitch
+			tab.label:ClearAllPoints()
+			if wantSwitch then tab.label:SetPoint("LEFT", 10, 1) else tab.label:SetPoint("CENTER", 0, 1) end
+		end
 		local r, g, b = 1, 0.82, 0
 		if on then r, g, b = 1, 1, 1 end
 		-- (Its feature off (each.off / each.flip): its name greyed, so it reads as off.)
@@ -13062,7 +13127,12 @@ function ns.FolderTabs(parent, list, onClick, width, maxWidth, onRightClick)
 			self.canFlip = true
 			self.IsOff = function() return not KeyGet(key) end
 			self:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-			PaintTab(self, tabs.picked == self.shotIndex)
+			-- (Picked: its switch needs room, laid out again. Not picked: painted as it was.)
+			if tabs.picked and tabs.picked == self.shotIndex and tabs.relayout then
+				tabs.relayout()
+			else
+				PaintTab(self, tabs.picked == self.shotIndex)
+			end
 		end
 		if tab.IsOff and not each.quietOff then
 			local function OffLine(self)
@@ -13087,12 +13157,16 @@ function ns.FolderTabs(parent, list, onClick, width, maxWidth, onRightClick)
 		-- (onRightClick(i): a right-click on a tab, its tip shown again after)
 		if onRightClick or flip then tab:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
 		tab.canFlip = (onRightClick or flip) and true or nil -- (/cine debug sweep: every tab must, user rule)
-		tab:SetScript("OnClick", function(self, button)
-			if button ~= "RightButton" then return onClick(i) end
+		-- (The right-click's flip, also the switch inside the picked tab's click.)
+		function tab.Flip(self)
 			if self.flipKey then ns.FlipSettingKey(self.flipKey)
 			elseif onRightClick then onRightClick(i) else ns.FlipSettingKey(flip) end
 			PaintTab(self, tabs.picked == i)
 			if GameTooltip:IsOwned(self) and self:GetScript("OnEnter") then self:GetScript("OnEnter")(self) end
+		end
+		tab:SetScript("OnClick", function(self, button)
+			if button ~= "RightButton" then return onClick(i) end
+			self:Flip()
 		end)
 		tabs[i] = tab
 		tab.shotSet, tab.shotIndex = tabs, i -- (PageShots.lua clicks through them)
@@ -13179,7 +13253,9 @@ function ns.FolderTabs(parent, list, onClick, width, maxWidth, onRightClick)
 			end
 			for _, tab in ipairs(tabs) do
 				if tab:IsShown() then
-					tab:SetWidth((pad < (pills and 24 or 12) and tab.textWidth + pad or math.max(40, tab.textWidth + pad)))
+					-- (The picked tab with a switch of its own: 40 more, the switch's room.)
+					local extra = (not pills and tab.IsOff and tabs.picked == tab.shotIndex) and 40 or 0
+					tab:SetWidth((pad < (pills and 24 or 12) and tab.textWidth + pad or math.max(40, tab.textWidth + pad)) + extra)
 				end
 			end
 		end
@@ -13267,6 +13343,7 @@ function ns.FolderTabs(parent, list, onClick, width, maxWidth, onRightClick)
 		topRight:SetShown(open)
 	end
 	Show(1)
+	tabs.relayout = function() if tabs.picked then Show(tabs.picked) end end
 	if segBar then
 		-- (Laid out again as the page's width changes: made before it has one. A repaint for its dots,
 		-- tabs.Repaint, called on a change: StylePages.lua.)
@@ -24720,6 +24797,7 @@ function PageMakers.CreateExtrasPanel()
 		local parts = ns.ListRowParts(Key, COLUMNS, nil, SetAlways)
 		row.grid = ns.GridRow(ns.GRID_KIT, box, LABEL_WIDTH, THIRD_PARTY_LAYOUT, {
 			band = 1, dot = true,
+			dotInfo = function() return ns.AddonFightLines(known.key) end, -- (Conflicts.lua)
 			enabled = function() return not row.unloaded end, -- (greyed on the Not running tab)
 			always = { isOn = function() return not ns.IsAddonFramesOn(known.key) end, set = SetAlways,
 				tip = (L["Show %s the whole time in CineMode.%s"]):format(known.about,
@@ -25590,6 +25668,8 @@ local KEYBINDS = {
 		tip = L["Pretends you're dead for 30 seconds to test the death camera."] },
 	{ action = "CINEMATIC_SHOULDERCAM", show = function() return ns.ModuleLoaded("cameras") end, label = L["Toggle Shoulder Cam"],
 		tip = L["Turns the Shoulder Cam on or off (its Enable Page switch)."] },
+	{ action = "CINEMATIC_MOUSELOOK", show = function() return ns.ModuleLoaded("cameras") end, label = L["Mouse Look on and off"],
+		tip = L["Hides the cursor and turns the camera with the mouse, with no button held (Shoulder Cam, Mouse Look tab)."] },
 	{ action = "CINEMATIC_STOPCAM", show = function() return ns.ModuleLoaded("cameras") end, label = L["Stop the camera"],
 		tip = L["Stops whichever of Cinematic's cameras is running now, however it started."] },
 }

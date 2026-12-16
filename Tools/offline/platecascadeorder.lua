@@ -23,7 +23,6 @@ local YOURS = {
 	nameplateShowAll = "1", nameplateShowEnemies = "0", nameplateShowEnemyMinus = "0", nameplateShowFriendlyNPCs = "1",
 	nameplateShowFriendlyPlayers = "1",
 }
-local ALSO_VALUE = { nameplateShowOnlyNameForFriendlyPlayerUnits = "0", nameplateMaxDistance = "100", nameplatePlayerMaxDistance = "100" }
 local names = {}
 for k in pairs(YOURS) do names[#names + 1] = k end
 table.sort(names)
@@ -47,19 +46,6 @@ local ns = dofile("Tools/offline/load.lua")("forever", "Cinematic.toc", function
 		end
 	end
 end)
-local function Run(order)
-	for k, v in pairs(YOURS) do cvars[k] = v end
-	local values = {}
-	for _, k in ipairs(order) do values[k] = (ALSO_VALUE or {})[k] or "1" end
-	local set = ns.CVarSet("order test", "an offline order check", { secure = true, playerWins = true, values = values })
-	ns.ApplyCVarSet(set, true)
-	ns.ApplyCVarSet(set, false)
-	local wrong = {}
-	for _, k in ipairs(names) do
-		if cvars[k] ~= YOURS[k] then wrong[#wrong + 1] = ("%s %s->%s"):format(k:gsub("nameplateShow", ""), YOURS[k], cvars[k]) end
-	end
-	return table.concat(wrong, "; ")
-end
 
 -- The orders the set is written in (pairs() on its values, and again as it lets go): a
 -- table's walk is the game's to choose, so each order is forced here by a stand-in pairs.

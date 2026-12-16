@@ -62,6 +62,9 @@
 	<Binding name="CINEMATIC_SHOULDERCAM" category="Cinematic">
 		if not Cinematic_KeyOn or Cinematic_KeyOn("CINEMATIC_SHOULDERCAM") then Cinematic_ToggleShoulderCam() end
 	</Binding>
+	<Binding name="CINEMATIC_MOUSELOOK" category="Cinematic">
+		if Cinematic_ToggleMouseLook and (not Cinematic_KeyOn or Cinematic_KeyOn("CINEMATIC_MOUSELOOK")) then Cinematic_ToggleMouseLook() end
+	</Binding>
 	<Binding name="CLICK CinematicShoulderSwapButton:LeftButton" category="Cinematic">
 	</Binding>
 	<Binding name="CINEMATIC_CUSTOMTRIGGER1" category="Cinematic">
