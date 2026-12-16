@@ -459,6 +459,16 @@ local function TwinBottom(game)
 	return bottom, bottom + (twin:GetStringHeight() or 0)
 end
 ns.SelfTextTwinBottom = TwinBottom
+-- Texts born together (<2 Combo Points> and <3 Combo Points>, the user 2026-12-16):
+-- the game puts a new one 16 + its spacing under the last (CombatText.lua), but a
+-- line is ~25 tall, so two in one moment touch. Ours leaves the missing height
+-- (a line less 16) between them, only for one born under TOGETHER s before it;
+-- hits seconds apart stay as the game has them. Cost: one subtraction per text up.
+local TOGETHER = 0.3
+local function Together(v, line)
+	if not v.born or GetTime() - v.born >= TOGETHER then return 0 end
+	return line > 16 and line - 16 or 0
+end
 -- Where a mirrored text's top starts (the game's AddMessage, word for word,
 -- over our own texts up): nil if unread.
 local function MirrorStart(board, game, crit)
@@ -471,13 +481,19 @@ local function MirrorStart(board, game, crit)
 	if loc.startY < loc.endY then
 		lowest = bottom
 		for _, v in ipairs(board.live) do
-			if v.mirror and lowest >= v.yPos - 16 - spacing then lowest = v.yPos - 16 - spacing end
+			if v.mirror then
+				local gap = 16 + spacing + Together(v, top - bottom)
+				if lowest >= v.yPos - gap then lowest = v.yPos - gap end
+			end
 		end
 		if lowest < loc.startY - most then lowest = crit and bottom or (loc.startY - most) end
 	else
 		lowest = top
 		for _, v in ipairs(board.live) do
-			if v.mirror and lowest <= v.yPos + 16 + spacing then lowest = v.yPos + 16 + spacing end
+			if v.mirror then
+				local gap = 16 + spacing + Together(v, top - bottom)
+				if lowest <= v.yPos + gap then lowest = v.yPos + gap end
+			end
 		end
 		if lowest > loc.startY + most then lowest = crit and top or (loc.startY + most) end
 	end
@@ -1237,5 +1253,6 @@ function ns.SelfTextState()
 end
 ns.selfTextFrames = { layer, mirrorLayer, settler } -- (the offline test runs just these)
 ns.SelfTextScreenBoard = screen
+ns.SelfTextMirrorBoard = mirror -- (Dev/SelfTextStyleTest.lua's combo step reads both boards)
 ns.SelfTextMirrorBoard = mirror
 end) -- (ns.Module "style")

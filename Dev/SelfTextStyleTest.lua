@@ -32,7 +32,54 @@ local _, ns = ...
 
 local KEYS = { "styleGeneral", "selfTextStyle", "selfTextBy", "selfTextSide", "selfTextMotion", "selfText_damageColor",
 	"selfText_damageR", "selfText_damageG", "selfText_damageB", "selfTextFollow", "selfText_healColor", "selfTextAcross", "selfTextMerge",
-	"selfTextSize", "selfTextFont", "selfTextEdge", "selfTextHeight", "selfText_healMotion", "selfText_damageMotion" }
+	"selfTextSize", "selfTextFont", "selfTextEdge", "selfTextHeight", "selfText_healMotion", "selfText_damageMotion",
+	"shoulderCam", "shoulderCamFrames", "shoulderCamFollowSelfText", "selfTextAlways" }
+
+-- Every combo text up, on the screen's board and the mirror's: one line each
+-- (its board, motion, side, mirrored, age, where it sits, where it started).
+-- (A number we can read: the game's places are secret in fights, ours from its start.)
+local function Num(v)
+	if type(v) ~= "number" or (issecretvalue and issecretvalue(v)) then return nil end
+	return v
+end
+local function Show(v)
+	if v == nil then return "nil" end
+	if issecretvalue and issecretvalue(v) then return "secret" end
+	return tostring(v)
+end
+local function ComboTexts()
+	local list = {}
+	for name, board in pairs({ screen = ns.SelfTextScreenBoard, mirror = ns.SelfTextMirrorBoard }) do
+		for _, text in ipairs(board and board.live or {}) do
+			if text.group == "combo" then
+				local _, _, _, x, y = text:GetPoint(1)
+				local okB, bottom = pcall(text.GetBottom, text)
+				list[#list + 1] = { board = name, text = text, motion = text.motion, side = text.side, mirror = text.mirror and true or false,
+					born = text.born or 0, x = Num(x), y = Num(y), rawX = x, rawY = y,
+					bottom = okB and Num(bottom) or nil, gy0 = Num(text.gy0), startY = Num(text.startY), yPos = Num(text.yPos) }
+			end
+		end
+	end
+	table.sort(list, function(a, b) return a.born < b.born end)
+	return list
+end
+local function ComboLines(r, list)
+	local t0 = list[1] and list[1].born or 0
+	for index, c in ipairs(list) do
+		r:Log(("combo %d: board %s, motion %s, side %s, mirrored %s, +%.3f s, point x %s y %s, bottom %s, gy0 %s, startY %s, yPos %s"):format(
+			index, c.board, tostring(c.motion), tostring(c.side), tostring(c.mirror), c.born - t0, Show(c.rawX), Show(c.rawY),
+			Show(c.bottom), Show(c.gy0), Show(c.startY), Show(c.yPos)))
+	end
+end
+-- Two combo texts told apart: 12 UI units either way (a line is 25 tall).
+local function ComboApart(list, least)
+	if #list < 2 then return false, "fewer than 2 up" end
+	local a, b = list[1], list[2]
+	local dx = (a.x and b.x) and math.abs(a.x - b.x) or 0
+	local dy = (a.bottom and b.bottom) and math.abs(a.bottom - b.bottom) or (a.y and b.y and math.abs(a.y - b.y)) or (a.yPos and b.yPos and math.abs(a.yPos - b.yPos)) or nil
+	if dy == nil then return false, ("places unreadable (secret): across %.1f"):format(dx) end
+	return dx >= (least or 12) or dy >= (least or 12), ("apart across %.1f, up %.1f"):format(dx, dy)
+end
 
 -- (Step 3: the game's last drawn message's color, as it gave it to its
 -- AddMessage, to hold ours against. Audit 2026-12-03: mana gains showed red.)
@@ -257,6 +304,63 @@ ns.TestKit.Define({
 				and state.twinAlpha == 0,
 				("mirrored %d, unread %d, a crit %s, the twin unseen %s"):format(mirrored, unread,
 					tostring((stats.mirrorCrits or 0) > crits0), tostring(state.twinAlpha == 0)))
+		end },
+		-- Two combo texts at once with the page OFF (the Follow HUD's row draws
+		-- them, WoW Forever, defaults): the user 2026-12-16, "<2 Combo Points>"
+		-- and "<3 Combo Points>" stack on each other. Asked: are the 2nd's
+		-- start and place set from the 1st (GameStart / MirrorStart), or one
+		-- event? First two of ours made by hand in one frame, then the real ones.
+		{ key = "combopair", title = "row on, page off: two combo texts in one frame, apart?", handsOff = true, run = function(r)
+			r:Set("selfTextStyle", false)
+			r:Set("shoulderCam", true)
+			r:Set("shoulderCamFrames", true)
+			r:Set("shoulderCamFollowSelfText", true)
+			ns.RefreshSelfTextStyle()
+			r:NeedsOn("Text on You's row on the Follow HUD", function()
+				local on = ns.ShoulderTextFollows and ns.ShoulderTextFollows()
+				return on, on and "on" or "off here (retail, or the Shoulder Cam paused)"
+			end)
+			local state = ns.SelfTextState()
+			r:Log(("row %s, by %s, page draws %s, side %s, merge %s, Float mode %s, UIParent %.0f tall"):format(
+				tostring(state.row), tostring(state.by), tostring(ns.SelfTextPageDraws()),
+				tostring(ns.db.selfTextSide), tostring(ns.db.selfTextMerge), tostring(GetCVar("floatingCombatTextFloatMode_v2")),
+				UIParent:GetHeight()))
+			-- (The row's own defaults: the same words the game gives, one frame.)
+			ns.SelfTextSample("<2 Combo Points>", "combo")
+			ns.SelfTextSample("<3 Combo Points>", "combo")
+			r:Sleep(0.3)
+			local list = ComboTexts()
+			ComboLines(r, list)
+			r:Shot("combopair made by hand", { behind = list[1] and list[1].text })
+			local apart, detail = ComboApart(list)
+			Verdict(r, apart, detail)
+		end },
+		{ key = "comboreal", title = "row on, page off: the game's real two combo texts, apart?", run = function(r)
+			r:Set("selfTextStyle", false)
+			r:Set("shoulderCam", true)
+			r:Set("shoulderCamFrames", true)
+			r:Set("shoulderCamFollowSelfText", true)
+			ns.RefreshSelfTextStyle()
+			r:NeedsOn("Text on You's row on the Follow HUD", function()
+				local on = ns.ShoulderTextFollows and ns.ShoulderTextFollows()
+				return on, on and "on" or "off here (retail, or the Shoulder Cam paused)"
+			end)
+			local stats = ns.SelfTextState().stats
+			local mirrored0, unread0 = stats.mirrored or 0, stats.mirrorUnread or 0
+			r:WaitFor("GAIN 2 COMBO POINTS TOGETHER, the way it stacks for you\n(two <N Combo Points> texts born within 0.3 s; later pairs are ignored).",
+				{ check = function()
+					-- (Together: born within 0.3 s, the user's case. qfb48 took a pair 1.3 s apart.)
+					local list = ComboTexts()
+					for i = 2, #list do
+						if list[i].born - list[i - 1].born < 0.3 then return "two combo texts up together" end
+					end
+				end })
+			local list = ComboTexts()
+			ComboLines(r, list)
+			r:Shot("combo real", { behind = list[1] and list[1].text, before = 0 })
+			r:Log(("mirrored %d, unread %d"):format((stats.mirrored or 0) - mirrored0, (stats.mirrorUnread or 0) - unread0))
+			local apart, detail = ComboApart(list, 30)
+			Verdict(r, apart, detail)
 		end },
 	},
 })

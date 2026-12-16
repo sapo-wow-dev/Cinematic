@@ -52,3 +52,11 @@ shift added.
 ## Runs
 - q8506 (2026-12-09): writing textLocations taints AddMessage. Read: textLocations 0/384/0/609 at scale y 1.0, x 1.8; constants 20 lines, 1.9 s, fade 1.3, 25, crit 30-60.
 - qb2b9, q8677, q1a0e (2026-12-09): the imitation (Motion The game's) matched side, size and climb by pixels; start 27.5 units high until the drop was set to 52.5 (q1a0e level, stacked texts level).
+
+## Combo texts together (2026-12-16, session "Shoulder cam hub combo point offset")
+- q4400 (test bug: arithmetic on a secret place), qfb48 (missed-state: a pair 1.3 s apart), q7d39 (the pair born together: same x, starts 26 apart = the game's own 16 + 10, a line is ~25 tall, so they touch; PASS but the screenshot shows the overlap).
+
+## Reevaluation before run 4
+- Broke: I guessed a cause (Lanes placement, "one event") before reading the game's CombatText.lua; its AddMessage spaces by a fixed 16 + textSpacing, and ours copies it word for word, so the overlap is the game's own. The first two runs also checked a looser condition than the user's.
+- Unknown: do two texts born together stay apart by a line after MirrorStart adds (line - 16)? Do texts seconds apart keep the game's 26? Is a twin's height the real line height in WorldFrame units on Forever (offline TWIN is 53.3, made up)?
+- Covers: comboreal (up >= 30 and the shot) answers the first and the third (its log lines give yPos for both); the second is pinned offline (selftextstyle.lua: a text 0.5 s later under the lowest at 26). Nothing else is open.

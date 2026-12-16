@@ -891,15 +891,24 @@ do
 	-- The next in the same frame: under it, as the game's.
 	staggerNext = 3
 	local second = Draw("DAMAGE", S("-23"), { 1, 0.1, 0.1 }, nil, 1)
-	Check("mirror: the next under the one up (16 + 10)", math.abs(second.y - (384 - TWIN - 26)) < 0.01, second.y)
-	Tick(0.96)
+	-- (Born together: the line's missing height added, the user 2026-12-16, two
+	-- combo texts touched at the game's 16 + 10. Seconds apart: the game's own.)
+	Check("mirror: the next, born together, under the one up (16 + 10 + the line less 16)",
+		math.abs(second.y - (384 - TWIN - 26 - (TWIN - 16))) < 0.01, second.y)
+	Tick(0.5)
+	local apart = Draw("DAMAGE", S("-24"), { 1, 0.1, 0.1 }, nil, 1)
+	local lowestUp = math.min(hit.yPos, second.yPos)
+	Check("mirror: one born 0.5 s later under the lowest at the game's 16 + 10",
+		math.abs(apart.y - (lowestUp - 26)) < 0.01, ("%s vs %s"):format(tostring(apart.y), tostring(lowestUp - 26)))
+	Tick(0.46)
 	Check("mirror: climbs as the game's scroll (225 over 1.9 s)", math.abs(hit.y - (384 - TWIN + 225 * 0.96 / 1.9)) < 0.01,
 		hit.y)
 	Check("mirror: whole till 1.3 s", hit.alpha == 1, hit.alpha)
 	Tick(0.64)
 	Check("mirror: fading as the game's (1.3 s to 1.9 s)", hit.alpha and math.abs(hit.alpha - 0.5) < 0.04, hit.alpha)
 	Tick(0.4)
-	Check("mirror: gone after 1.9 s", not hit.shown and #board.live == 0, #board.live)
+	Check("mirror: gone after 1.9 s", not hit.shown and not second.shown, #board.live)
+	Tick(0.6) -- (the one born 0.5 s later, gone too)
 
 	-- A crit: 30, popping to 60 and back, no climb (its endY the start).
 	Tick(1)
