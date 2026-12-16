@@ -59,6 +59,7 @@ Err(617, 1)
 Err(408, 3)
 entries[#entries + 1] = { kind = "error", count = 5, message = "Interface/AddOns/Other/Other.lua:1: not ours" }
 
+local function StopRun() local run = ns.TestKit.Running() if run then ns.TestKit.Finish(run, false) end end
 Check("0: the test is listed", ns.TestKit.Has("privateauras") ~= nil)
 
 -- Run qcf91: begun in a fight, the box had no Reload button (a secure button can't be made in a fight) and
@@ -74,7 +75,7 @@ fight = false
 Advance(5)
 log0 = CinematicDB.privateAurasTestLog
 Check("out of the fight: it asks to click Reload", Has(log0, "asked: Click Reload") ~= nil, Has(log0, "asked"))
-ns.TestKit.Finish(ns.TestKit.Running(), false)
+StopRun()
 Advance(2)
 ns.HandleSlash("debug privateauras 2")
 Advance(40)
@@ -92,6 +93,23 @@ log = CinematicDB.privateAurasTestLog
 Check("answer: gone with every other addon off -> another addon's", Has(log, "gone with every other addon off") ~= nil)
 Check("the parts are set true again in the last step", ns.db.loadVisions == true and ns.db.loadCameras == true)
 
+-- Run qa16d read "group 0" in every step: steps 8 to 11 now wait for a group before a fight pass.
+StopRun()
+Advance(2)
+local members = 0
+GetNumGroupMembers = function() return members end
+InCombatLockdown = function() return false end
+ns.HandleSlash("debug privateauras 8")
+Advance(8)
+Check("run 4: alone, step 8 asks to join a party and does not ask for a fight",
+	Has(CinematicDB.privateAurasTestLog, "Join a party first") ~= nil and Has(CinematicDB.privateAurasTestLog, "Hit any mob") == nil,
+	Has(CinematicDB.privateAurasTestLog, "asked"))
+members = 4
+Advance(5)
+Check("run 4: once in a group, it asks for the fight", Has(CinematicDB.privateAurasTestLog, "Hit any mob") ~= nil, Has(CinematicDB.privateAurasTestLog, "asked"))
+StopRun()
+Advance(2)
+
 -- Run 4: the raid aura CVar switching held off while privateAurasHold is set, passed through otherwise.
 local set = ns.CVarSet("Raid raidbuffs off", "test", { values = { raidFramesDisplayBuffs = "0" }, playerWins = true })
 local other = ns.CVarSet("Some other set", "test", { values = { raidFramesDisplayDebuffs = "0" } })
@@ -105,7 +123,7 @@ CinematicDB.privateAurasHold = nil
 local okRaid = pcall(ns.ApplyCVarSet, set, true)
 Check("not held: the raid aura set is applied", okRaid and set.active == true, tostring(set.active))
 CinematicDB.privateAurasTestData = { fighton = { total = 3, kinds = "line 408 x3", delta = 3, held = 0 }, fightoff = { total = 0, kinds = "none", delta = 0, held = 4 } }
-ns.TestKit.Finish(ns.TestKit.Running(), false)
+StopRun()
 Advance(2)
 ns.HandleSlash("debug privateauras 11")
 Advance(8)

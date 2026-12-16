@@ -83,8 +83,18 @@ end
 
 -- (The kit's Reload button is a secure one: it can't be made in a fight, run qcf91 showed a box with no
 -- Reload button because the run began mid-fight. So out of a fight first.)
+-- Frames.lua switches the raid aura CVars only in a group (IsInGroup), so a pass alone proves nothing: run qa16d
+-- (2026-12-16) read "group 0" in every step and counted 0 errors in both passes for that reason.
+local function NeedGroup(r)
+	if GetNumGroupMembers() >= 2 then return true end
+	r:WaitFor("Join a party first (the switching only happens in a group). It goes on by itself.",
+		{ check = function() return GetNumGroupMembers() >= 2 end })
+	return GetNumGroupMembers() >= 2
+end
+
 -- One fight through: count the session's errors, ask for a fight and its end, wait 20 s, count again.
 FightPass = function(r, name)
+	if not NeedGroup(r) then return r:Abort("not in a group: the switching can't happen") end
 	local before = Count()
 	if not ns.TestSteps.Need(r, "fight") then return r:Abort("no fight") end
 	r:Sub("Fight about 10 s, then leave it. Watching afterward.")
@@ -179,6 +189,7 @@ ns.TestKit.Define({
 			end
 			CinematicDB.privateAurasHold = true
 			ns.privateAurasHeld = 0
+			if not NeedGroup(r) then return r:Abort("not in a group") end
 			r:Log(("held off: raidFramesDisplayBuffs %s, raidFramesDisplayDebuffs %s"):format(tostring(GetCVar("raidFramesDisplayBuffs")),
 				tostring(GetCVar("raidFramesDisplayDebuffs"))))
 			Reload(r, "Click Reload (the raid aura switching held off from the start of the next session).")

@@ -20,6 +20,7 @@ Client: Forever, Dev build, gamepad UI off, in a party, out of a fight when a Re
 | 1 | 2026-12-16 | q2e1c `secretprobe 1 3` (not this test; the errors were in its queue errors) | the errors exist | everything |
 | 2 | 2026-12-16 | qcf91 `privateauras` | nothing (cut off at the first reload: begun in a fight, no Reload button) | all |
 | 3 | 2026-12-16 | qb008 `privateauras` | Q1 (nothing else loaded); 3 watches after button reloads 0, 0, 0; errors DID come in the first session after a typed /reload (408 x2, 617 x1) | Q2, Q3, what differs in that first session |
+| 4 | 2026-12-16 | qa16d `privateauras 8 9 10 11` | NOTHING: void. 0 errors in both fight passes (switching on / held off, 45 sets held), but the log reads `group 0` in every step: not in a group, Frames.lua switches only in a group, so no switch happened in the 'on' pass either. Test bug: steps 8-11 did not require a group (step 1 did, not run) | Q2, Q3 |
 
 ## Reevaluation before run 4
 - Broke: the plan was one 30 s watch after each Reload-button reload, three states; the errors did not come in any of them, only in the session after a typed /reload and at later moments (10:32:49, 10:49:20), so the watches looked at the wrong moment and the state (as is / alone / parts off) never had an error to remove.
