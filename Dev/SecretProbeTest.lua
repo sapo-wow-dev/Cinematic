@@ -162,6 +162,15 @@ local function OnEvent(_, event, unit, a, b, c)
 end
 
 -- Tooltips ----------------------------------------------------------------------
+-- Tooltips over a friendly player or NPC that a nameplate owned (the plate hovered, not the model).
+local function FriendlyPlateTips(d)
+	local n = 0
+	for _, kind in ipairs({ "friendlyPlayer", "friendlyNPC" }) do
+		if d.tip[kind] then n = n + d.tip[kind].plateOwner end
+	end
+	return n
+end
+
 local function Flag(fn, ...)
 	local ok, value = pcall(fn, ...)
 	if not ok or Secret(value) then return nil end
@@ -534,6 +543,8 @@ local function Report(r, p)
 	end
 	if not (d.tip.friendlyPlayer or d.tip.friendlyNPC) then
 		r:Log("Q3 friendly plate tooltip: NOT ANSWERED, no tooltip over a friendly player or NPC in this place")
+	elseif FriendlyPlateTips(d) == 0 then
+		r:Log("Q3 friendly plate tooltip: NOT ANSWERED, friendly tooltips came, none owned by a nameplate")
 	end
 	if not d.tip.chatTab then r:Log("Q3 chat tab tooltip: not seen in this place") end
 	-- Q4 bubbles
@@ -605,7 +616,8 @@ local function Watch(r, kind)
 		local list = {}
 		if not d.fightSeen then list[#list + 1] = "a fight" end
 		if d.casts == 0 then list[#list + 1] = "a cast of yours" end
-		if not (d.tip.friendlyPlayer or d.tip.friendlyNPC) then list[#list + 1] = "the mouse over a friendly player or NPC" end
+		if not (d.tip.friendlyPlayer or d.tip.friendlyNPC) then list[#list + 1] = "the mouse over a friendly player or NPC"
+			elseif FriendlyPlateTips(d) == 0 then list[#list + 1] = "the mouse over a friendly NAMEPLATE (its bar, not the model)" end
 		if not d.tip.chatTab then list[#list + 1] = "the mouse over a chat tab" end
 		if d.loot.rolls == 0 then list[#list + 1] = "a loot roll" end
 		if d.bub.seen == 0 then list[#list + 1] = "a chat bubble" end
@@ -619,7 +631,7 @@ local function Watch(r, kind)
 		r:Sub(("%d s in. Still unseen: %s. Ends by itself after %d s once you fought and cast."):format(
 			math.floor(GetTime() - d.began), Missing(), MIN_SECONDS))
 	end)
-	r:WaitFor(("In this %s: fight, cast, move about, hover friendly players, NPCs and nameplates, and the tab of a chat window, /say once if you can; group loot rolls help. Nothing is changed."):format(
+	r:WaitFor(("In this %s: fight, cast, move about, hold the mouse a few seconds on a friendly nameplate (the bar over a party member or NPC) and on a chat window tab, /say once (a talking NPC works too), roll on loot if any drops. The line under it lists what is still unseen. Nothing is changed."):format(
 		kind == "dungeon" and "dungeon" or "battleground"), { check = Enough, buttons = { "Done here" } })
 	live:Cancel()
 	pcall(LootSweep, d, "end")

@@ -210,6 +210,8 @@ Check("answers logged: Q1 UNIT_HEALTH, Q2, Q3, Q4, Q5, Q8", Has(log, "Q1 unit ar
 	and Has(log, "Q4 bubbles: ") ~= nil and Has(log, "Q5 loot names") ~= nil and Has(log, "Q8 Sound_AmbienceVolume") ~= nil,
 	Has(log, "Q1 unit arg UNIT_HEALTH"))
 Check("answers say what never came: no friendly player tooltip is not claimed as answered nor missing here", true)
+Check("answers: a friendly tooltip owned by a nameplate (the stand-in's owner has a UnitFrame) is NOT reported as unanswered",
+	Has(log, "friendly plate tooltip: NOT ANSWERED") == nil, Has(log, "friendly plate tooltip"))
 Check("the bg is asked for next (the other place)", ns.TestKit.Running() and Has(log, "need instance: not yet") ~= nil, Has(log, "need instance"))
 instance = "pvp"
 fight = false
