@@ -350,6 +350,7 @@ end
 local function TakeOwnAlpha(entry)
 	local alpha = entry.frame:GetAlpha()
 	if issecretvalue and issecretvalue(alpha) then
+		-- (Not counted: a secret one reads secret each pass, not once per set.)
 		ReportOwnAlpha(entry, alpha, "seen")
 		return true, true
 	elseif math.abs(alpha - (entry.applied or -1)) > ALPHA_SLACK then
@@ -684,7 +685,14 @@ function ns.FadeRelative(part, alpha)
 end
 
 local function SyncOwnAlpha(entry)
-	if TakeOwnAlpha(entry) then
+	local taken, secret = TakeOwnAlpha(entry)
+	if taken then
+		-- (An addon row's frame the addon set itself, found here and not by the
+		-- hook: counted, and followed at once once it keeps doing it,
+		-- ns.NoteAddonFight, Conflicts.lua. Not a secret one: it reads secret each
+		-- pass, not once per set. Counted here, not in TakeOwnAlpha: ApplyAlpha's
+		-- own read of the same change would count it twice.)
+		if entry.addonKey and not secret then ns.NoteAddonFight(entry, false) end
 		ApplyAlpha(entry)
 	end
 end
@@ -809,7 +817,9 @@ local alphaHooked = {} -- frame -> its entry while managed (false once not)
 
 local OnOwnSetAlpha = ns.Profiled("Own SetAlpha hook", function(frame, alpha)
 	local entry = alphaHooked[frame]
-	if not entry or entry.settingAlpha or (entry.gameTile and VisualAlpha(entry) >= 1) then
+	-- (entry.backoff: an addon row's frame set at more than 30 a second is let be
+	-- for 5 s, the pass puts ours back after: ns.NoteAddonFight, Conflicts.lua.)
+	if not entry or entry.settingAlpha or entry.backoff or (entry.gameTile and VisualAlpha(entry) >= 1) then
 		return
 	end
 	if ns.AlphaTrace then ns.AlphaTrace(entry, "SetAlpha", alpha) end
@@ -826,6 +836,8 @@ local OnOwnSetAlpha = ns.Profiled("Own SetAlpha hook", function(frame, alpha)
 	end
 	if (issecretvalue and issecretvalue(alpha)) or math.abs(alpha - (entry.applied or -1)) > ALPHA_SLACK then
 		ReportOwnAlpha(entry, alpha, "hooked")
+		-- (An addon row's frame: counted, ns.NoteAddonFight. A field read when not.)
+		if entry.addonKey then ns.NoteAddonFight(entry, true) end
 	end
 	if not (issecretvalue and issecretvalue(alpha)) then
 		entry.baseAlpha = alpha
@@ -866,6 +878,10 @@ local function HookOwnAlpha(entry)
 	end
 	alphaHooked[entry.frame] = entry
 end
+-- (For Conflicts.lua's fight meter: a frame seen fighting is followed at once
+-- from then on. On ns: this file is at the 200 locals cap.)
+ns.HookEntryAlpha = HookOwnAlpha
+function ns.EntryHooked(entry) return alphaHooked[entry.frame] == entry end
 
 -- The game's raid-style party and raid frames are the one exception to "never
 -- the game's": it sets a member's alpha (1, or 0.5 out of range) each time
@@ -1208,6 +1224,8 @@ local function AddFrame(frame, group)
 		shrinkWhenFaded = frame == Minimap,
 	}
 	ns.managed[#ns.managed + 1] = entry
+	-- (An addon row's frame: its key, for the fight meter, Conflicts.lua.)
+	if group:sub(1, 6) == "addon:" then entry.addonKey = group:sub(7) end
 	ns.managedVersion = (ns.managedVersion or 0) + 1 -- (the hover probe's lists made again: ns.HoverProbe)
 	-- (Cast bars too, so their row alone decides: see castBars. And what's on
 	-- the minimap's header (minimapzone, minimapclock...), so it can go while
@@ -1241,7 +1259,9 @@ local function AddFrame(frame, group)
 	-- by hooking SetAlpha: hooking a game frame's methods breaks the game's
 	-- own calls to them ("attempt to call a nil value"). Some addons' own
 	-- frames are hooked as well (see HookOwnAlpha).
+	-- (Or a row seen fighting, its pick not Theirs: ns.AddonFightHooked.)
 	local hooked = (name and hookedNames[name]) or hookedFrames[frame] or HOOKED_GROUPS[group]
+		or (entry.addonKey and ns.AddonFightHooked(entry.addonKey))
 	if hooked or OWN_ALPHA[group] or group:find("^addon:") or (name and ownAlphaNames[name])
 		or ownAlphaFrames[frame] then
 		local alpha = frame:GetAlpha()

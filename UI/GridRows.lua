@@ -482,6 +482,16 @@ function ns.GridRow(kit, parent, labelWidth, layout, spec)
 		hover:SetPoint("CENTER", live, "CENTER")
 		hover:EnableMouse(true)
 		Tooltip(hover, L["Green means it would show in CineMode now, gray means hidden, and no dot means the rule isn't finished."])
+		-- (spec.dotInfo(): more lines under it, from the row's frames, only when
+		-- hovered: the addon rows' fight counts, ns.AddonFightLines.)
+		if spec.dotInfo then
+			hover:HookScript("OnEnter", function()
+				local lines = spec.dotInfo()
+				if not lines then return end
+				for _, line in ipairs(lines) do GameTooltip:AddLine(line, 0.8, 0.8, 0.8, true) end
+				GameTooltip:Show()
+			end)
+		end
 	end
 
 	local always

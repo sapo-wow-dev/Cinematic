@@ -481,6 +481,7 @@ Dev\TotalRP3SupportTest.lua
 Dev\WhisperMessengerSupportTest.lua
 Dev\LeatrixPlusSupportTest.lua
 Dev\AddonClashTest.lua
+Dev\AddonFightTest.lua
 Dev\ControllerForeverFlickerTest.lua
 Dev\ControllerForeverSupportTest.lua
 Dev\AddonTest.lua

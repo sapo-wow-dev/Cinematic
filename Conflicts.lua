@@ -214,8 +214,10 @@ function ns.ConflictOfFrame(frame)
 	end
 	return nil
 end
-function ns.ConflictPickLabel(pick)
-	return L[PICK_LABELS[pick] or pick]
+-- (row.labels: a row's own word for a pick, the fight rows' Auto for Both.)
+function ns.ConflictPickLabel(pick, row)
+	local own = row and row.labels and row.labels[pick]
+	return own or L[PICK_LABELS[pick] or pick]
 end
 
 -- A tip on hover, beside a flat button's own lighting up.
@@ -246,7 +248,7 @@ local function PickButtons(parent, onPick)
 		b:HookScript("OnEnter", function(self)
 			if not holder.row then return end
 			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-			GameTooltip:SetText(L[PICK_LABELS[pick]], 1, 1, 1)
+			GameTooltip:SetText(ns.ConflictPickLabel(pick, holder.row), 1, 1, 1)
 			-- (A row's own words for a pick, row.tips[pick], where the usual ones
 			-- don't fit: ForeverImmersion's Ours ticks its Don't fade.)
 			local tip = holder.row.tips and holder.row.tips[pick]
@@ -262,6 +264,7 @@ local function PickButtons(parent, onPick)
 		local pick, picked = ns.ConflictPick(row)
 		for _, b in ipairs(holder.buttons) do
 			b:SetShown(not (b.pick == "both" and row.noBoth))
+			b.text:SetText(ns.ConflictPickLabel(b.pick, row))
 			local on = b.pick == pick
 			F.Flat(b, (on and picked) and GOLD_FILL or F.RAISED, on and GOLD_EDGE or F.EDGE)
 			F.Color(b.text, on and F.WHITE or F.SOFT)
@@ -378,6 +381,7 @@ local function Found(frame, name, folder)
 	db.conflictPicks[folder .. ":clash:" .. name] = "theirs"
 	local clash = ClashRow(name, folder)
 	clash.live = true
+	if ns.NoteFight then ns.NoteFight(name, nil, folder) end
 	clashOf[frame] = clash
 	ApplyClash(clash)
 	ns.Log("support", ("Clash: %s sets %s's alpha against CineMode's fade: left to it (Theirs)"):format(folder, name))
@@ -391,6 +395,7 @@ local function StopListening(frame, l, why)
 	listening[frame] = nil
 	ns.Log("support", ("Clash: %s put back %d times in %d s, %s"):format(l.name, ns.CLASH_PUTBACKS,
 		ns.CLASH_WINDOW, why))
+	if ns.NoteFight then ns.NoteFight(l.name, nil, false) end
 end
 
 -- (ns.clashStats: the dev test's cost count, nil in play: idle hook calls,
@@ -434,6 +439,7 @@ function ns.OnFrameFought(entry)
 		return
 	end
 	judged[frame] = true
+	if ns.NoteFight then ns.NoteFight(name, entry) end -- (Recent's line, Why window)
 	local stats = ns.clashStats
 	if stats then stats.flagged[#stats.flagged + 1] = name end
 	listening[frame] = { name = name, ends = GetTime() + LISTEN_FOR, calls = 0, named = {} }
@@ -441,6 +447,249 @@ function ns.OnFrameFought(entry)
 		listenHooked[frame] = true
 		ns.TimedHook("Conflicts.lua", frame, "SetAlpha", OnListenedAlpha)
 	end
+end
+
+-- Addons rows' fights ------------------------------------------------------------
+-- The frames on the Addons > Loaded rows, counted while they set their own alpha
+-- against the fade (Frames.lua calls ns.NoteAddonFight: when a hook sees the
+-- addon set it, hooked, or the pass finds it changed, not). Counted on the
+-- frame's entry, no table: totals, two 30 s buckets and a per-second count. A
+-- row seen doing it FIGHT_FLAG times gets a row of its own on Addons > Conflicts
+-- (saved, db.addonFights, so it's back at each login), its pick:
+--   Both (the start): Auto. One that keeps doing it (PROMOTE_AT in a minute or
+--     so) is followed at once from then on, and from the next login; a frame set
+--     more than BACKOFF_PER_S times a second is let be for BACKOFF_FOR s (the
+--     pass puts ours back), so the two don't undo each other every frame.
+--   Ours: followed at once, never let be.
+--   Theirs: the frames are let go (a frame yield), the addon has them.
+-- The owner is the row's addon (the support file says whose frames they are):
+-- no stack is read. The numbers are in the Loaded row's dot tooltip
+-- (ns.AddonFightLines) and the log.
+local FIGHT_FLAG, PROMOTE_AT, BACKOFF_PER_S, BACKOFF_FOR, BUCKET = 6, 3, 30, 5, 30
+local fightKnown -- row key -> its ns.ADDON_FRAMES entry (made once, at the first fight)
+local fightRows, pickIds = {}, {}
+local nameKey -- name -> row key, for the Theirs yield (made again when a row is added)
+function ns.ForgetFightNames() nameKey, fightKnown = nil, nil end
+local fightOf = setmetatable({}, { __mode = "k" }) -- frame -> row key (unnamed frames)
+
+local function KnownOf(key)
+	if not fightKnown then
+		fightKnown = {}
+		for _, known in ipairs(ns.ADDON_FRAMES) do fightKnown[known.key] = known end
+	end
+	return fightKnown[key]
+end
+
+-- "theirs", "ours" or "both" (Auto: the start, and a row with no pick).
+local function FightPick(key)
+	local db = ns.db
+	local folder = db and type(db.addonFights) == "table" and db.addonFights[key]
+	if not folder then return "both" end
+	-- (The id kept: a new string each time otherwise.)
+	local id = pickIds[key]
+	if not id or id.folder ~= folder then
+		id = { folder = folder, text = folder .. ":fight:" .. key }
+		pickIds[key] = id
+	end
+	local pick = db.conflictPicks[id.text]
+	return (pick == "theirs" or pick == "ours") and pick or "both"
+end
+
+-- Frames.lua, as a frame of the row is added: followed at once from the start.
+function ns.AddonFightHooked(key)
+	local db = ns.db
+	return db and type(db.addonFights) == "table" and db.addonFights[key] and FightPick(key) ~= "theirs" or false
+end
+
+local function ApplyFight(key)
+	if FightPick(key) ~= "theirs" then
+		for _, entry in ipairs(ns.managed) do
+			if entry.addonKey == key and not ns.EntryHooked(entry) then ns.HookEntryAlpha(entry) end
+		end
+	end
+	ns.frameYieldStamp = (ns.frameYieldStamp or 0) + 1
+	ns.framesWake = "addon fight"
+	if ns.WakeTick then ns.WakeTick("addon fight") end
+end
+
+local function FightRow(key, known)
+	if fightRows[key] then return fightRows[key] end
+	local addon = known.addon
+	local row = ns.AddConflict({ key = "fight:" .. key, addon = addon, label = known.label, group = "frames",
+		found = true, translated = true, default = "both", labels = { both = L["Auto"] },
+		about = L["%s sets %s's alpha while CineMode fades it"]:format(addon, known.label),
+		theirs = function() return known.loaded or ns.AddOnLoaded(addon) end,
+		tips = {
+			theirs = L["CineMode lets these frames go: %s has them, and nothing is put back."]:format(addon),
+			ours = L["CineMode puts its fade back each time %s sets the alpha, however often."]:format(addon),
+			both = L["Auto: CineMode follows it at once once it keeps doing it, and eases off while it sets it more than 30 times a second."],
+		},
+		onPick = function() ApplyFight(key) end })
+	fightRows[key] = row
+	return row
+end
+
+local function FlagFight(entry)
+	local key = entry.addonKey
+	local known = KnownOf(key)
+	local db = ns.db
+	if not known or not db or type(db.addonFights) ~= "table" then return end
+	if db.addonFights[key] ~= known.addon then db.addonFights[key] = known.addon end
+	ns.ForgetFightNames()
+	FightRow(key, known)
+	if not entry.name then fightOf[entry.frame] = key end
+	ns.Log("support", ("Fight: %s's frame %s set its own alpha %d times against the fade (%d at once, %d in the last minute): row on Addons > Conflicts, pick %s"):format(
+		known.addon, tostring(entry.name or "(unnamed)"), entry.fN, entry.fH or 0, (entry.fC or 0) + (entry.fP or 0), FightPick(key)))
+	if ns.ConflictsChanged then ns.ConflictsChanged() end
+end
+
+-- Frames.lua: a faded addon frame's alpha was set by the addon. hooked: seen by
+-- the hook, else found by the pass. Per fight: a few number writes, one GetTime.
+function ns.NoteAddonFight(entry, hooked)
+	local now = GetTime()
+	entry.fN = (entry.fN or 0) + 1
+	if hooked then entry.fH = (entry.fH or 0) + 1 end
+	entry.fAt = now
+	local start = entry.fB
+	if not start or now - start >= BUCKET then
+		entry.fP = (start and now - start < 2 * BUCKET) and entry.fC or 0
+		entry.fB, entry.fC = now, 0
+	end
+	entry.fC = entry.fC + 1
+	if now - (entry.fS or -99) >= 1 then entry.fS, entry.fSn = now, 0 end
+	entry.fSn = entry.fSn + 1
+	local key = entry.addonKey
+	if entry.fSn > BACKOFF_PER_S and not entry.backoff and FightPick(key) ~= "ours" then
+		entry.backoff = true
+		entry.backoffs = (entry.backoffs or 0) + 1
+		C_Timer.After(BACKOFF_FOR, function() entry.backoff = nil end)
+		if entry.backoffs == 1 then
+			ns.Log("support", ("Fight: %s's frame %s set at more than %d a second: let be for %d s at a time"):format(
+				key, tostring(entry.name or "(unnamed)"), BACKOFF_PER_S, BACKOFF_FOR))
+		end
+	end
+	if entry.fN >= FIGHT_FLAG and not entry.fFlagged then
+		entry.fFlagged = true
+		FlagFight(entry)
+	end
+	if not hooked and entry.fC + (entry.fP or 0) >= PROMOTE_AT and FightPick(key) ~= "theirs"
+		and not ns.EntryHooked(entry) then
+		ns.HookEntryAlpha(entry)
+		ns.Log("support", ("Fight: %s's frame %s followed at once from now on (set %d times in a minute)"):format(
+			key, tostring(entry.name or "(unnamed)"), entry.fC + (entry.fP or 0)))
+	end
+end
+
+-- The Theirs pick: the row's frames let go (named ones by the row's names and
+-- patterns, unnamed by the frame itself, found fighting).
+ns.AddFrameYield(function(frame)
+	local fights = ns.db and ns.db.addonFights
+	if type(fights) ~= "table" or not next(fights) then return nil end
+	local key = fightOf[frame]
+	local name = frame.GetName and frame:GetName()
+	if not key and name then
+		if not nameKey then
+			nameKey = {}
+			for found in pairs(fights) do
+				local known = KnownOf(found)
+				for _, each in ipairs(known and known.names or NONE) do nameKey[each] = found end
+			end
+		end
+		key = nameKey[name]
+		if not key then
+			for found in pairs(fights) do
+				local known = KnownOf(found)
+				for _, pattern in ipairs(known and known.patterns or NONE) do
+					if name:find(pattern) then key = found break end
+				end
+				if key then break end
+			end
+		end
+	end
+	if key and fights[key] and FightPick(key) == "theirs" then return fights[key] end
+	return nil
+end)
+
+-- The Loaded row's dot tooltip lines: what its frames did, or nil.
+function ns.AddonFightLines(key)
+	local known = KnownOf(key)
+	if not known then return nil end
+	local now = GetTime()
+	local total, hooked, minute, last, backoffs = 0, 0, 0, nil, 0
+	for _, entry in ipairs(ns.managed) do
+		if entry.addonKey == key and entry.fN then
+			total, hooked = total + entry.fN, hooked + (entry.fH or 0)
+			backoffs = backoffs + (entry.backoffs or 0)
+			if entry.fB and now - entry.fB < 2 * BUCKET then
+				minute = minute + (entry.fC or 0) + (now - entry.fB < BUCKET and (entry.fP or 0) or 0)
+			end
+			if not last or (entry.fAt or 0) > last then last = entry.fAt end
+		end
+	end
+	local lines
+	if total > 0 then
+		lines = {
+			L["Its frames set their own alpha against CineMode's fade %d times this session (%d seen at once)."]:format(total, hooked),
+			L["In the last 30 to 60 s: %d. Last: %d s ago."]:format(minute, math.floor(now - (last or now))),
+		}
+		if backoffs > 0 then
+			lines[#lines + 1] = L["Let be for a few seconds %d times, when it set it more than 30 times a second."]:format(backoffs)
+		end
+		local pick = FightPick(key)
+		if fightRows[key] then
+			-- (The page is made at login, with an addon of its list loaded or a saved
+			-- row: a first fight in a session with neither has none till a reload.)
+			lines[#lines + 1] = L["Pick: %s (Addons > Conflicts%s)."]:format(ns.ConflictPickLabel(pick, fightRows[key]),
+				ns.conflictsPageMade and "" or L[" (after a /reload)"])
+		end
+	end
+	if known.loaded and known.names then
+		local missing
+		for _, name in ipairs(known.names) do
+			-- (rawget: a plain read, so a stand-in's auto-made globals can't answer.)
+			if rawget(_G, name) == nil then missing = (missing and missing .. ", " or "") .. name end
+		end
+		if missing then
+			lines = lines or {}
+			lines[#lines + 1] = L["Not there now: %s. It may be made only when used, or an update renamed it."]:format(missing)
+		end
+	end
+	return lines
+end
+
+-- A row's fights forgotten (the dev test's clean-up; its row stays on the page
+-- till a /reload, as a clash's): saved entry and pick gone, its frames let go
+-- or taken up as the pick now says.
+function ns.ForgetAddonFight(key)
+	local db = ns.db
+	local folder = db and type(db.addonFights) == "table" and db.addonFights[key]
+	if folder then
+		db.conflictPicks[folder .. ":fight:" .. key] = nil
+		db.addonFights[key] = nil
+	end
+	pickIds[key] = nil
+	ns.ForgetFightNames()
+	ns.frameYieldStamp = (ns.frameYieldStamp or 0) + 1
+	for _, entry in ipairs(ns.managed) do
+		if entry.addonKey == key then
+			entry.fN, entry.fH, entry.fB, entry.fC, entry.fP, entry.fS, entry.fSn = nil, nil, nil, nil, nil, nil, nil
+			entry.fFlagged, entry.backoff, entry.backoffs = nil, nil, nil
+		end
+	end
+end
+
+-- The rows saved before, for addons loaded now; their picks put to work.
+local function RestoreFights()
+	local db = ns.db
+	if not (db and type(db.addonFights) == "table") then return end
+	for key, folder in pairs(db.addonFights) do
+		local known = type(key) == "string" and KnownOf(key)
+		if known and type(folder) == "string" and ns.AddOnLoaded(folder) then
+			FightRow(key, known)
+			ApplyFight(key)
+		end
+	end
+	nameKey = nil
 end
 
 -- The rows saved before, for addons loaded now; their picks put to work.
@@ -461,6 +710,7 @@ clashWatcher:RegisterEvent("PLAYER_ENTERING_WORLD")
 clashWatcher:SetScript("OnEvent", function(_, event)
 	if event == "PLAYER_LOGIN" then
 		RestoreClashes()
+		RestoreFights()
 		return
 	end
 	for name, clash in pairs(clashes) do
@@ -489,10 +739,13 @@ end
 -- The settings page ------------------------------------------------------------
 
 local function SavedClashLoads()
-	local found = ns.db and ns.db.clashesFound
-	if type(found) ~= "table" then return false end
-	for _, folder in pairs(found) do
-		if type(folder) == "string" and ns.AddOnWillLoad(folder) then return true end
+	-- (The rows seen fighting too: db.addonFights.)
+	for _, list in ipairs({ ns.db and ns.db.clashesFound or NONE, ns.db and ns.db.addonFights or NONE }) do
+		if type(list) == "table" then
+			for _, folder in pairs(list) do
+				if type(folder) == "string" and ns.AddOnWillLoad(folder) then return true end
+			end
+		end
 	end
 	return false
 end
@@ -514,6 +767,7 @@ function ns.CreateConflictsPanel(kit)
 	-- step more, to keep the change small.)
 	local function MakeBody()
 	local rows, headers = {}, {}
+	ns.conflictPageRows = rows -- (the page's row frames, for the dev test)
 	local function Pick(row, pick)
 		ns.SetConflictPick(row, pick)
 		Build()
@@ -549,6 +803,9 @@ function ns.CreateConflictsPanel(kit)
 	local note = kit.Label(content, "GameFontDisableSmall", L["Style rows have no Both option, since only one look can win. A row you haven't picked uses " ..
 		"theirs, like Theirs does."])
 	note:SetWidth(600)
+	-- (The fight rows' own word: they have Both, called Auto, and start at it.)
+	local fightNote = kit.Label(content, "GameFontDisableSmall", L["A row for an addon setting its frames' alpha has Auto in place of Both, and starts at Auto."])
+	fightNote:SetWidth(600)
 
 	local function Row(i)
 		local row = rows[i]
@@ -628,6 +885,11 @@ function ns.CreateConflictsPanel(kit)
 		heads:SetShown(used > 0)
 		note:ClearAllPoints()
 		note:SetPoint("TOPLEFT", used > 0 and anchor or empty, "BOTTOMLEFT", 0, -14)
+		local anyFight = false
+		for _, conflict in ipairs(list) do if conflict.labels then anyFight = true end end
+		fightNote:ClearAllPoints()
+		fightNote:SetPoint("TOPLEFT", note, "BOTTOMLEFT", 0, -6)
+		fightNote:SetShown(anyFight)
 	end
 
 	-- (Built afresh as it shows: rows come as their addons load, after the
