@@ -475,6 +475,43 @@ function ns.QuestGlowWhy()
 		tostring(glow:IsShown()))
 end
 
+-- Every check that decides "a quest object", each answer as the game gave it, in lines, for the lock step when no
+-- glow comes (q33db and qa75b, 2026-12-16: a Fishing Trap for A Net Disaster, an object, counts nil). Asked only by it.
+function ns.QuestGlowFacts()
+	local out = {}
+	local function Add(text) out[#out + 1] = text end
+	local function Show(value)
+		if not Known(value) then return "(secret)" end
+		return tostring(value)
+	end
+	local cursor = CursorOf(SOFT)
+	Add(("cursor %s -> quest cursor %s"):format(Show(cursor), tostring(QuestCursor(cursor))))
+	local log = C_QuestLog
+	local okR, related = pcall(log and log.UnitIsRelatedToActiveQuest or function() return "no function" end, SOFT)
+	Add(("UnitIsRelatedToActiveQuest: ok %s, answer %s"):format(tostring(okR), Show(related)))
+	local okN, name = pcall(UnitName, SOFT)
+	Add(("name %s (ok %s), named in an objective: %s"):format(Show(name), tostring(okN), tostring(NamedInObjective(SOFT))))
+	for _, text in ipairs(Objectives()) do Add("open objective: " .. text) end
+	local info = C_TooltipInfo
+	if not (info and info.GetUnit) then
+		Add("tooltip: no C_TooltipInfo.GetUnit")
+	else
+		local okT, data = pcall(info.GetUnit, SOFT)
+		if not (okT and type(data) == "table") then
+			Add(("tooltip: ok %s, data %s"):format(tostring(okT), type(data) == "table" and "table" or Show(data)))
+		else
+			local lines = type(data.lines) == "table" and data.lines or {}
+			Add(("tooltip: %d lines, quest line found %s"):format(#lines, tostring(QuestInTooltip(SOFT))))
+			for i, line in ipairs(lines) do
+				if i > 8 then break end
+				Add(("  line %d: type %s, text %s"):format(i, Show(line.type), Show(line.leftText)))
+			end
+		end
+	end
+	Add(("reason %s, isObject %s"):format(tostring(QuestReason(SOFT)), tostring(IsObject(SOFT))))
+	return out
+end
+
 local function LockReleased()
 	if GetTime() - lock.at < LOCK_TIME then
 		return false

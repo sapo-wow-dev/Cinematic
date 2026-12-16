@@ -60,11 +60,15 @@ Go("a plate with no unit anywhere", true)
 -- Nothing soft targeted: no glow comes, the wait says why in its log (the run q33db was skipped by hand
 -- after 43 s with nothing logged about it).
 noSoft = true
+ns.QuestGlowShown = function() return false end -- (the glow of the cases before is still up in this stand-in)
 Go("nothing soft targeted", "nothing")
-local said = false
+local said, facts = false, 0
 for _, line in ipairs(CinematicDB.softTargetKbmTestLog or CinematicDB.softTargetTestLog or {}) do
 	if tostring(line):find("waiting: wanted", 1, true) then said = true end
+	if tostring(line):find("fact: ", 1, true) then facts = facts + 1 end
 end
+if facts < 4 then failed = failed + 1 end
+print((facts >= 4 and "PASS" or "FAIL") .. " no glow in 12 s: the facts of each check are logged (" .. facts .. " lines)")
 if not said then failed = failed + 1 end
 print((said and "PASS" or "FAIL") .. " the wait for a glow says why none came")
 if failed > 0 then os.exit(1) end
