@@ -2148,14 +2148,12 @@ end
 -- by name when it's known. (Load said only "a row": a player with
 -- Chattynator, whose windows hold the game's chat buttons, couldn't tell
 -- which, 2026-12-11.)
+-- (The place it names: ns.RowWhere's, the row's own icon in the Interface hub and
+-- the exact /cine find id. B45, 2026-12-16: it said "on the HUD page", and no icon
+-- has that name since the HUD's sections became icons of their own, 2026-11-16.)
 function ns.HeldRowMessage(name, held)
-	local label
 	local key = type(held) == "table" and ns.HoverRowFor and ns.HoverRowFor(held)
-	for _, row in ipairs(ns.HOVER_ROWS or {}) do
-		if row.key == key then label = row.label end
-	end
-	return label and L["%s holds frames that fade with the %s row on the HUD page: set it there."]:format(name, label)
-		or L["%s holds frames that fade with a row on the HUD page: set them there."]:format(name)
+	return ns.RowMessage(name, key)
 end
 
 local function SyncAllOwnAlpha()
@@ -3436,10 +3434,76 @@ local HOVER_ROW_BY_GROUP = {
 	swing = "swing", castbar = "castbar", meters = "meters", cooldowns = "cooldowns", waypoint = "waypoint",
 	gamepadbars = "gamepadbars", gamepadlegend = "gamepadlegend", gamepadreticle = "gamepadreticle",
 	chat = "chat", barart = "mainbar", voice = "voice", encounter = "encounter",
+	grouptargeting = "raidplayers", raidwarning = "raidwarning",
 }
 function ns.HoverRowFor(entry)
 	-- (The XP and rep bars' slots: the row of the bar each shows now, StatusBars.lua.)
 	return (entry.name and (ns.statusSlotRow and ns.statusSlotRow[entry.name] or HOVER_ROW_BY_NAME[entry.name])) or HOVER_ROW_BY_GROUP[entry.group] or entry.group
+end
+
+-- Where a Show in row is in the menu, as a player reads it: "Interface > Chat", the hub and
+-- the icon its section is (ns.HUD_ICONS: Options.lua's table the icons are built from, reached
+-- by the row's page, ROW_SECTIONS), or nil for a key with no Show in row (Mouseover's two
+-- extra rows have none). The Gamepad and addon rows are icons of their own pages. Kept per
+-- key (false: none): asked when a message is printed, a click on Load or a first hover, never
+-- in a frame. (B45, 2026-12-16: "the HUD page", which no icon is called.)
+-- (On ns: this file is at Lua's 200-local cap.)
+ns.rowWhereKept = {}
+function ns.RowWhere(key)
+	if type(key) ~= "string" then return nil end
+	local kept = ns.rowWhereKept[key]
+	if kept ~= nil then return kept or nil end
+	local icon
+	if key:find("^addon:") then
+		icon = "Addon Frames"
+	else
+		for _, item in ipairs(ns.COMBAT_SHOW) do
+			if item.key == key then
+				local page = item.page or ROW_SECTIONS[key] or "other"
+				if page == "gamepad" then
+					icon = "Gamepad Frames"
+				else
+					for _, each in ipairs(ns.HUD_ICONS or {}) do
+						for _, section in ipairs(each.keys) do
+							if section == page then icon = each.label end
+						end
+						if icon then break end
+					end
+				end
+				break
+			end
+		end
+	end
+	local where = icon and (L["Interface"] .. " > " .. L[icon]) or false
+	ns.rowWhereKept[key] = where
+	return where or nil
+end
+
+-- What to tell a player about a row they must set: its name, its place and the exact
+-- id to type (/cine find row:chat takes them to it). key: a row key, or nil when no row is
+-- known (the Interface page's rows then).
+function ns.RowMessage(name, key)
+	local label
+	for _, row in ipairs(ns.HOVER_ROWS or {}) do
+		if row.key == key then label = row.label end
+	end
+	local where = ns.RowWhere(key)
+	if label and where then
+		return L["%s holds frames that fade with the %s row: set it in %s, or type /cine find row:%s."]
+			:format(name, label, where, key)
+	end
+	return L["%s holds frames that fade with rows on the Interface page: set them there."]:format(name)
+end
+
+-- The add mode's line for a frame already faded as a row (an addon's unit frames
+-- standing in for the game's): the same place and id.
+function ns.FollowedRowMessage(row)
+	local where = ns.RowWhere(row.key)
+	if where then
+		return L["This frame fades with the %s row: set it in %s, or type /cine find row:%s."]
+			:format(row.label, where, row.key)
+	end
+	return L["This frame fades with the %s row of the Interface page: set it there."]:format(row.label)
 end
 
 -- The events that can bring a group up besides the mouse ("Also bring this
@@ -18162,8 +18226,7 @@ do
 						for _, row in ipairs(ns.HOVER_ROWS) do
 							if row.key == key and not told[key] then
 								told[key] = true
-								ns.Print(L["This frame fades with the %s row on the HUD page: set it there."]
-									:format(row.label))
+								ns.Print(ns.FollowedRowMessage(row))
 							end
 						end
 						return

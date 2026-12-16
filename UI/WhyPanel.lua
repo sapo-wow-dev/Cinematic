@@ -233,7 +233,7 @@ local function UnitPartItem(parent, info, at)
 	elseif info.over then
 		Add("on", L["The Style hub's Overrides tab keeps it shown, whatever its row says"], "Style Overrides")
 	elseif info.pageOff then
-		Add("on", L["The HUD page is switched off, so every part shows as the game has it"], page)
+		Add("on", L["The switch on the Interface page's General icon is off, so every part shows as the game has it"], page)
 	else
 		status = (info.hidden or info.held) and "hidden" or "shown"
 		if info.held then

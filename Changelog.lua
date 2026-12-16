@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-16", page = "Addon Support", client = "forever", title = "EnhanceQoL chat window",
+		text = "Its chat window, tabs and detached tab windows now fade with the Chat window row " ..
+			"and come up for new messages and typing." },
 	{ date = "2026-12-16", title = "Who changes it",
 		text = "Click a frame in /cine why and a log opens beside it: which addon, the game or Cinematic is fading, " ..
 			"moving or showing it, and when another addon is fighting Cinematic over it." },

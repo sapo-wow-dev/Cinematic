@@ -187,7 +187,7 @@ ns.WhenAddonLoads(ADDON, function()
 	end
 
 	row = ns.AddConflict({ key = "fadeUI", addon = LABEL, label = "UI fading", group = "frames", noBoth = true,
-		about = "Fading the action bars, minimap, chat, unit frames and the rest of the HUD: CineMode's HUD page, " ..
+		about = "Fading the action bars, minimap, chat, unit frames and the rest of the HUD: CineMode's Interface page, " ..
 			"or Forever Immersion's own fading. Both on one frame, it flickers",
 		theirs = FadingOn,
 		ours = OursOn,

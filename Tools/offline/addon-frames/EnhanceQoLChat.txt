@@ -1,0 +1,15 @@
+# EnhanceQoL's chat module (EnhanceQoLChatSocial) named frames that Support/EnhanceQoLChat.lua
+# doesn't name, each with why it needs no line there (Tools/addon-check.py check 3). A new frame
+# of its that's in neither = a MISS: decide it (a row, a fade, or here with why).
+# One per line: name or glob (*), a space, why. Checked against v13.30.1 on Forever, 2026-12-16
+# (from reading its code; the run is noted in Tools/addon-kit/addons/EnhanceQoLChat.md).
+
+EQOLChatLinkReceiver a hidden helper (alpha 0) that only receives hyperlink clicks; the window is its child and is found by our scanner through the chat object's frame field (ChatFrameLinkReceiver.xml:2, ChatFramePrototype.lua:1755)
+EQOLChatFramePrototype the chat window itself: found by our scanner through the chat object's frame field and faded with the Chat window row (ChatFramePrototype.lua:1755)
+EQOLChatSettings its chat settings window, opened by the player: a window, never faded (ChatFrameEditors.lua:2096)
+EQOLIgnoreFrame its ignore list window, opened by the player: a window (Ignore/Ignore_Camelot.xml:61)
+EQOLIgnoreFrame* parts of its ignore list window (Ignore/Ignore_Camelot.xml)
+EQOLMailbox* its mailbox window parts, shown at a mailbox: a window (Mailbox.xml, MailboxBulkSend_Camelot.lua:546)
+EQOL_MailPreviewFrame its mail log preview, opened by the player: a window (TradeMailLog.xml:6)
+EQOL_TradePreviewFrame its trade log preview, opened by the player: a window (TradeMailLog.xml:122)
+EnhanceQoLChannelHistory* its channel history window and copy box, opened by the player: windows (ChatIM/ChannelHistory.lua:3473)

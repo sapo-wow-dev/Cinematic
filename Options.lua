@@ -7,6 +7,58 @@ ns.HELP_DISC = "Interface\\AddOns\\" .. (...) .. "\\Textures\\HelpDisc"
 -- (Our textures' folder, for art named by the pages: the section bar's icons and dots, FolderTabs.)
 ns.TEXTURES = "Interface\\AddOns\\" .. (...) .. "\\Textures\\"
 
+-- The Interface hub's HUD sections, an icon each in their frame's band (2026-11-16): keys, the
+-- sections on it (sharing one, as the party frames' two); before, the page in HUBS it's listed
+-- right before; section, its band. Each the HUD's banner: a band's banner is when its frames
+-- show. (The first is the page's own, ns.OpenOptions("Standard Frames"): HUD, its switch for all
+-- of them and no rows; hud = true. The others have no switch of their own: no dot on their icon,
+-- and the HUD's off card while it's off.) On ns, made here and not on the HUD page's first
+-- build: the messages that send a player to a row's icon (ns.RowWhere, Frames.lua) read it,
+-- and the page is built lazily. (B45, 2026-12-16.)
+ns.HUD_ICONS = {
+	-- (General since 2026-11-16: the hub's first icon, on its own before the groups; its switch still all the HUD's.)
+	-- (before = "Standard Frames": first of all; Gamepad's until it moved, 2026-11-17.)
+	{ keys = { "hud" }, label = "General", section = "What Shows", before = "Standard Frames", hud = true },
+	-- (tabs: one page with the frame's own page's parts, its tabs: ns.ShowInTabs.)
+	-- (before: an Interface page; Party & Raid and Action Bars, their looks moved
+	-- to the Style hub 2026-11-17, before Personal Resources too, after Unit Frames.)
+	{ keys = { "units", "playercast", "highlight" }, label = "Unit Frames", section = "Unit Frames", before = "Personal Resources",
+		icon = "Interface\\Icons\\INV_Misc_Head_Human_01",
+		tabs = "units" },
+	-- (The personal resource display its own icon since 2026-11-17: the HUD's
+	-- PRD section, PersonalResources.lua's page at its PRD parts.)
+	{ keys = { "prd" }, label = "Personal Resources", section = "Unit Frames", before = "Personal Resources",
+		icon = ns.HELP_DISC:gsub("HelpDisc$", "PersonalResources"), tabs = "prd" },
+	-- (Party & Raid: one icon, its tabs Party, Raid and Raid Style; Raid's
+	-- icon hidden under it, tabOf, picked by its tab: tabIndex.)
+	{ keys = { "party", "rsparty" }, label = "Party & Raid", section = "Party & Raid", before = "Personal Resources",
+		icon = "Interface\\Icons\\INV_Misc_GroupNeedMore",
+		tabs = "party" },
+	{ keys = { "raid" }, label = "Party & Raid", section = "Party & Raid", before = "Personal Resources",
+		tabs = "party", tabIndex = 2, tabOf = "HUD:party", switchLabel = "Raid" },
+	{ keys = { "bars" }, label = "Action Bars", section = "Action Bars", before = "Personal Resources", tabs = "bars",
+		icon = "Interface\\Icons\\Ability_DualWield" },
+	{ keys = { "chat" }, label = "Chat", section = "Chat", before = "Chat", tabs = "chat",
+		icon = "Interface\\Icons\\INV_Scroll_03" },
+	{ keys = { "minimap" }, label = "Minimap", section = "Map & Quests", before = "Minimap", tabs = "minimap",
+		icon = "Interface\\Icons\\INV_Misc_Map_01" },
+	{ keys = { "quests" }, label = "Quest Tracker", section = "Map & Quests", before = "Quest tracker", tabs = "quests",
+		-- (A quest giver's "!", drawn sharp at 128 px: Media/make_quest_icon.py, 2026-11-16.)
+		icon = ns.HELP_DISC:gsub("HelpDisc$", "QuestTracker") },
+	{ keys = { "buffs" }, label = "Buffs & Debuffs", section = "Buffs & Debuffs", before = "Buffs/debuffs", tabs = "buffs",
+		icon = "Interface\\Icons\\Spell_Holy_WordFortitude" },
+	{ keys = { "combat" }, label = "Timers", section = "Timers", before = "Cooldown Manager", tabs = "timers",
+		icon = "Interface\\Icons\\INV_Misc_PocketWatch_01" },
+	-- (Their own sections and icons, out of Timers', 2026-11-17.)
+	{ keys = { "cdm" }, label = "Cooldown Manager", section = "Cooldown Manager", before = "Cooldown Manager",
+		tabs = "cdm", icon = "Interface\\Icons\\Spell_Nature_TimeStop" },
+	{ keys = { "swingtimer" }, label = "Swing Timer", section = "Swing Timer", before = "Swing timer",
+		tabs = "swing", icon = "Interface\\Icons\\INV_Sword_04" },
+	{ keys = { "interface" }, label = "Menus & Info", section = "Menus & Info", last = true, tabs = "interface",
+		icon = "Interface\\Icons\\INV_Misc_Bag_07" },
+	{ keys = { "other" }, label = "Other Frames in CineMode", section = "What Shows", before = "Standard Frames" },
+}
+
 -- Each page is a canvas (registered with the Settings panel) holding a scroll
 -- frame; the panel/extrasPanel variables are the scrolling content
 -- that the widgets are built on.
@@ -212,11 +264,19 @@ function ns.LabelHover(parent, label, tip)
 end
 
 -- The way back from a frame's own page: a button right of its title (or after, a
--- button there already) to the HUD page at its rows' tab (section:
--- its key there, as Frames.lua's ROW_SECTIONS).
+-- button there already) to its icon in the Interface hub at its rows' tab (section:
+-- its key there, as Frames.lua's ROW_SECTIONS), named by that icon
+-- (ns.OpenFramesSection opens the section's icon, not a page called HUD). No caller
+-- today (2026-12-16).
 function ns.FramesLink(content, title, section, after)
-	local button = ns.StyleLink(content, title, "Standard Frames", L["Its rows on the HUD page set when it shows in CineMode: always, in fights, or in certain " ..
-		"places."], Tooltip, L["HUD"] .. " »", after)
+	local label = "Interface"
+	for _, icon in ipairs(ns.HUD_ICONS) do
+		for _, key in ipairs(icon.keys) do
+			if key == section then label = icon.label end
+		end
+	end
+	local button = ns.StyleLink(content, title, "Standard Frames", L["Its rows in the Interface hub set when it shows in CineMode: always, in fights, or in certain " ..
+		"places."], Tooltip, L[label] .. " »", after)
 	button:SetScript("OnClick", function() ns.OpenFramesSection(section) end)
 	return button
 end
@@ -11271,49 +11331,7 @@ function PageMakers.CreateCombatPanel()
 	-- ns.OpenOptions("Standard Frames"): HUD, its switch for all of them and
 	-- no rows; hud = true. The others have no switch of their own: no dot on
 	-- their icon, and the HUD's off card while it's off.)
-	local HUD_ICONS = {
-		-- (General since 2026-11-16: the hub's first icon, on its own before the groups; its switch still all the HUD's.)
-		-- (before = "Standard Frames": first of all; Gamepad's until it moved, 2026-11-17.)
-		{ keys = { "hud" }, label = "General", section = "What Shows", before = "Standard Frames", hud = true },
-		-- (tabs: one page with the frame's own page's parts, its tabs: ns.ShowInTabs.)
-		-- (before: an Interface page; Party & Raid and Action Bars, their looks moved
-		-- to the Style hub 2026-11-17, before Personal Resources too, after Unit Frames.)
-		{ keys = { "units", "playercast", "highlight" }, label = "Unit Frames", section = "Unit Frames", before = "Personal Resources",
-			icon = "Interface\\Icons\\INV_Misc_Head_Human_01",
-			tabs = "units" },
-		-- (The personal resource display its own icon since 2026-11-17: the HUD's
-		-- PRD section, PersonalResources.lua's page at its PRD parts.)
-		{ keys = { "prd" }, label = "Personal Resources", section = "Unit Frames", before = "Personal Resources",
-			icon = ns.HELP_DISC:gsub("HelpDisc$", "PersonalResources"), tabs = "prd" },
-		-- (Party & Raid: one icon, its tabs Party, Raid and Raid Style; Raid's
-		-- icon hidden under it, tabOf, picked by its tab: tabIndex.)
-		{ keys = { "party", "rsparty" }, label = "Party & Raid", section = "Party & Raid", before = "Personal Resources",
-			icon = "Interface\\Icons\\INV_Misc_GroupNeedMore",
-			tabs = "party" },
-		{ keys = { "raid" }, label = "Party & Raid", section = "Party & Raid", before = "Personal Resources",
-			tabs = "party", tabIndex = 2, tabOf = "HUD:party", switchLabel = "Raid" },
-		{ keys = { "bars" }, label = "Action Bars", section = "Action Bars", before = "Personal Resources", tabs = "bars",
-			icon = "Interface\\Icons\\Ability_DualWield" },
-		{ keys = { "chat" }, label = "Chat", section = "Chat", before = "Chat", tabs = "chat",
-			icon = "Interface\\Icons\\INV_Scroll_03" },
-		{ keys = { "minimap" }, label = "Minimap", section = "Map & Quests", before = "Minimap", tabs = "minimap",
-			icon = "Interface\\Icons\\INV_Misc_Map_01" },
-		{ keys = { "quests" }, label = "Quest Tracker", section = "Map & Quests", before = "Quest tracker", tabs = "quests",
-			-- (A quest giver's "!", drawn sharp at 128 px: Media/make_quest_icon.py, 2026-11-16.)
-			icon = ns.HELP_DISC:gsub("HelpDisc$", "QuestTracker") },
-		{ keys = { "buffs" }, label = "Buffs & Debuffs", section = "Buffs & Debuffs", before = "Buffs/debuffs", tabs = "buffs",
-			icon = "Interface\\Icons\\Spell_Holy_WordFortitude" },
-		{ keys = { "combat" }, label = "Timers", section = "Timers", before = "Cooldown Manager", tabs = "timers",
-			icon = "Interface\\Icons\\INV_Misc_PocketWatch_01" },
-		-- (Their own sections and icons, out of Timers', 2026-11-17.)
-		{ keys = { "cdm" }, label = "Cooldown Manager", section = "Cooldown Manager", before = "Cooldown Manager",
-			tabs = "cdm", icon = "Interface\\Icons\\Spell_Nature_TimeStop" },
-		{ keys = { "swingtimer" }, label = "Swing Timer", section = "Swing Timer", before = "Swing timer",
-			tabs = "swing", icon = "Interface\\Icons\\INV_Sword_04" },
-		{ keys = { "interface" }, label = "Menus & Info", section = "Menus & Info", last = true, tabs = "interface",
-			icon = "Interface\\Icons\\INV_Misc_Bag_07" },
-		{ keys = { "other" }, label = "Other Frames in CineMode", section = "What Shows", before = "Standard Frames" },
-	}
+	local HUD_ICONS = ns.HUD_ICONS -- (made at the top of this file: ns.RowWhere reads it too)
 	-- (A section's icon's name: "HUD:" and its first key.)
 	local function IconOf(key)
 		for _, icon in ipairs(HUD_ICONS) do

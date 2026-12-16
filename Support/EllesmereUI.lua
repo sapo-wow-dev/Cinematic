@@ -277,12 +277,12 @@ for _, known in ipairs({
 	table.insert(ns.ADDON_FRAMES, known)
 end
 
--- Its unit frames have no row here: they follow the game's on the HUD
--- page. A note says so, so they're not looked for on this page.
+-- Its unit frames have no row here: they follow the game's on the Interface
+-- page's Unit Frames icon. A note says so, so they're not looked for on this page.
 table.insert(ns.ADDON_NOTES, {
 	addon = "EllesmereUIUnitFrames", label = "Unit Frames",
-	works = L["Follow the HUD page's rows"],
-	about = L["Its unit frames fade with the matching rows on the HUD page."],
+	works = L["Follow the game's rows"],
+	about = L["Its unit frames fade with the matching rows on the Interface page's Unit Frames icon."],
 })
 
 -- The core: its visibility pass sets its frames' alpha (and some of the
@@ -643,7 +643,7 @@ ns.AddFeatureYield("cooldownCenter", CooldownsTheirs)
 ns.AddFeatureYield("cooldownDefaults", CooldownsTheirs)
 
 -- Its resource bars ("Main Resources" on WoW Forever) stand in for the
--- personal bars, so they follow those rows on the HUD page, as its unit
+-- personal bars, so they follow those rows on the Interface page's Personal Resources icon, as its unit
 -- frames do theirs: its health bar the personal health bar, its power bar
 -- and class resource the personal resource bar. (Till 2026-11-14 they were
 -- one row of their own here, which started on Always when it was installed
@@ -651,8 +651,8 @@ ns.AddFeatureYield("cooldownDefaults", CooldownsTheirs)
 -- find them.) The bars sit in its 1x1 holder, never faded itself.
 table.insert(ns.ADDON_NOTES, {
 	addon = "EllesmereUIResourceBars", label = "Resource Bars",
-	works = L["Follow the HUD page's rows"],
-	about = L["Its resource bars fade with the matching personal bar rows on the HUD page."],
+	works = L["Follow the game's rows"],
+	about = L["Its resource bars fade with the matching rows on the Interface page's Personal Resources icon."],
 })
 
 ns.WhenAddonLoads("EllesmereUIResourceBars", function()

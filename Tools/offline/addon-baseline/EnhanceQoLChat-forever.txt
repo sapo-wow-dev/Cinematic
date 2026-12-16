@@ -1,0 +1,41 @@
+# version 13.30.1
+EnableMouse(false or a variable) in EnhanceQoLChatSocial/ChatControlVisibility.lua
+EnableMouse(false or a variable) in EnhanceQoLChatSocial/ChatFrameEditors.lua
+EnableMouse(false or a variable) in EnhanceQoLChatSocial/ChatIM/ChannelHistory.lua
+EnableMouse(false or a variable) in EnhanceQoLChatSocial/CommunityChatPrivacy.lua
+EnableMouse(false or a variable) in EnhanceQoLChatSocial/Init.lua
+SetAlpha hook in EnhanceQoLChatSocial/ChatControlVisibility.lua
+SetIgnoreParentAlpha(true) in EnhanceQoLChatSocial/ChatFramePrototype.lua
+frame EQOLChatFramePrototype
+frame EQOLChatSettings
+frame EQOLIgnoreColumnHeaderTemplate
+frame EQOLIgnoreFrame
+frame EQOLIgnoreRowTemplate
+frame EQOLMailboxBulkSendFrame
+frame EQOLMailboxBulkSendScroll
+frame EQOLMailboxBulkSendSearch
+frame EQOLMailboxFrame
+frame EQOLMailboxLayoutTemplate
+frame EQOLMailboxRowTemplate
+frame EQOL_MailPreviewFrame
+frame EQOL_TradePreviewFrame
+frame EnhanceQoLChannelHistoryCopy
+frame EnhanceQoLChannelHistoryCopyEditBox
+frame EnhanceQoLChannelHistoryCopyScrollFrame
+frame EnhanceQoLChannelHistoryFrame
+hooks C_FriendList:SendWho
+hooks C_FriendList:SetWhoToUi
+hooks ChatFrameUtil:InsertLink
+hooks ChatFrameUtil:ReplyTell2
+hooks ChatFrameUtil:SendBNetTell
+hooks ChatFrameUtil:SendTell
+hooks FCF_OpenTemporaryWindow
+hooks FCF_SetTabPosition
+hooks FriendsFrame_UpdateFriendButton
+hooks InboxFrame_OnClick
+hooks MailFrameTab_OnClick
+hooks SendMailFrame_Reset
+hooks SendMailFrame_SendMail
+partial mouse handling in EnhanceQoLChatSocial/ChatFrameEditors.lua
+partial mouse handling in EnhanceQoLChatSocial/ChatFramePrototype.lua
+sets CVar whisperMode
