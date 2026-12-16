@@ -500,9 +500,9 @@ local function LockStep(r)
 	ns.UpdateQuestGlow()
 	-- (A wait that ends with no glow says why every 5 s: the run q33db, 2026-12-16, was skipped by hand after
 	-- 43 s with nothing logged about why no glow came.)
-	local lastWhy, startedAt, dumped = -math.huge, GetTime(), 0
+	local lastWhy, startedAt, dumped, pickedAt = -math.huge, GetTime(), 0, nil
 	local got = r:WaitFor("Stand within a few yards of an object your quest needs (a glowing one), facing it", {
-		handsOff = true, seconds = 20, check = function()
+		handsOff = true, seconds = 45, check = function()
 			ns.UpdateQuestGlow()
 			if GetTime() - lastWhy >= 5 then
 				lastWhy = GetTime()
@@ -514,16 +514,21 @@ local function LockStep(r)
 				end
 			end
 			if ns.QuestGlowShown() then return "glowing" end
-			return GetTime() - startedAt >= 12 and "no glow"
+			-- (12 s from the first soft target, not from the start: q1396 had none for its whole 12 s, 0 plates up,
+			-- so nothing was read. Up to 45 s for something to be picked.)
+			if UnitName("softinteract") ~= nil then pickedAt = pickedAt or GetTime() end
+			if pickedAt then return GetTime() - pickedAt >= 12 and "no glow" end
+			return GetTime() - startedAt >= 45 and "nothing picked"
 		end })
-	if got == "no glow" then
+	if got == "no glow" or got == "nothing picked" then
 		for _, line in ipairs(ns.QuestGlowFacts()) do r:Log("fact: " .. line) end
 	end
 	local soft = UnitGUID("softinteract")
 	r:Log(("glow %s; soft target guid %s; plates up %d"):format(tostring(got), tostring(soft),
 		#(C_NamePlate.GetNamePlates() or {})))
 	if got ~= "glowing" then
-		return r:Fail("no glow came in 12 s (soft target " .. (soft and "set" or "none") .. ")")
+		return r:Fail(got == "nothing picked" and "nothing was soft targeted in 45 s: stand facing the object, within a few yards"
+			or ("no glow came in 12 s of a soft target (" .. (soft and "set" or "none") .. ")"))
 	end
 	r:Sleep(1)
 	local guid, unit = ns.QuestGlowLockProbe()
@@ -580,7 +585,7 @@ ns.TestKit.Define({
 		{ key = "highlightfight", title = "Self Highlight switched on and off from addon code in a fight",
 			run = HighlightFight },
 		{ key = "lock", title = "the quest glow's lock finds its plate by the frame's unit (a quest object near)",
-			seconds = 50, handsOff = true, run = LockStep },
+			seconds = 60, handsOff = true, run = LockStep },
 	},
 })
 

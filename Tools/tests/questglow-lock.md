@@ -19,6 +19,7 @@ Code: Visions/QuestGlow.lua (LockedPlate, UnitOf, QuestReason, ns.QuestGlowLockP
 | q7e60 | 2026-12-16 | softtargetkbm lock | nothing new: the facts were asked at the end of a 12 s wait when nothing was soft targeted | the facts must be read while the trap is soft targeted |
 | qad88 | 2026-12-16 | softtargetkbm lock | Q3: none of our four checks sees the trap as a quest object | how to read what the game's tooltip says about an object (Q4) |
 | qcd40 | 2026-12-16 | softtargetkbm lock | Q4: only the shown game tooltip's lines carry the quest line | the fix itself (Q5) |
+| q1396 | 2026-12-16 | softtargetkbm lock | nothing: soft target none and 0 plates up for the whole 12 s, so the fix was not exercised | the 12 s clock ran from the prompt, not from a soft target (fixed: 12 s from the first pick, up to 45 s to get one) |
 
 ## Reevaluation before run 4
 - Broke: the plan assumed the lock step would see a glow come and then test the lock. The glow never came: the trap is not recognized as a quest object, a gap older than the plate-unit fix. And the facts dump came too late, after the soft target had gone.
