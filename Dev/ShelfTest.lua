@@ -141,7 +141,7 @@ local function PlatesNow()
 		end)
 		if ok and type(alpha) == "number" and alpha < 0.5 then
 			faded = faded + 1
-			local unit = plate.namePlateUnitToken
+			local unit = ns.TestSteps.UnitOf(plate)
 			local isTarget = unit and UnitIsUnit(unit, "target")
 			if isTarget and not (issecretvalue and issecretvalue(isTarget)) then targetFaded = true end
 		end

@@ -186,7 +186,7 @@ local function Plates()
 	local get = C_NamePlate and C_NamePlate.GetNamePlates
 	local ok, plates = pcall(get or function() return {} end)
 	for _, plate in ipairs(ok and type(plates) == "table" and plates or {}) do
-		local unit = plate.namePlateUnitToken
+		local unit = ns.TestSteps.UnitOf(plate)
 		local frame = plate.UnitFrame
 		if unit and frame and (not ns.Reachable or ns.Reachable(frame)) then
 			local friend, player = Try(UnitIsFriend, "player", unit), Try(UnitIsPlayer, unit)

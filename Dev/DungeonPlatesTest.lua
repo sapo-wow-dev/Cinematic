@@ -605,7 +605,7 @@ ns.TestKit.Define({
 				local all = C_NamePlate.GetNamePlates(true) or {}
 				local bars = {}
 				for _, plate in ipairs(open) do
-					local token = plate.namePlateUnitToken or "?"
+					local token = ns.TestSteps.UnitOf(plate) or "?"
 					bars[#bars + 1] = ("%s %s bar %s"):format(tostring(token), tostring(ns.PlateKind and ns.PlateKind(token)),
 						Text(BarAlpha(plate)))
 				end

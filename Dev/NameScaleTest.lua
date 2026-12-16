@@ -1510,7 +1510,7 @@ if ns.TestKit and not ns.isRetail then ns.TestKit.Define({
 			local state = ns.NameRulerState() or {}
 			local out = ns.plateSightNear and ns.plateSightNear.out
 			for plate, isOut in pairs(out or {}) do
-				if plate.namePlateUnitToken == state.unit and isOut ~= true then past = false end
+				if ns.TestSteps.UnitOf(plate) == state.unit and isOut ~= true then past = false end
 			end
 			r:Verdict(#steps == 0 and sizeCount == 1 and most < 0.3, ("standing still, zooming changed neither the plate "
 				.. "(steps: %s) nor our name (%d size(s))"):format(#lines > 0 and table.concat(lines, "; ") or "none", sizeCount))

@@ -5236,7 +5236,8 @@ function ns.PrintDuelsDebug()
 	-- under a duel, it used to empty a duelist's plate.)
 	ns.Print(("your target's plate: kept up=%s, held down=%s (level %.2f, on %s), fade %.2f"):format(
 		tostring(TargetKeptUp()), tostring(TargetHeldDown()), targetHidden.level,
-		targetHidden.plate and (targetHidden.plate.namePlateUnitToken or "a plate") or "none", targetFade.level))
+		targetHidden.plate and (targetHidden.plate.namePlateUnitToken or (targetHidden.plate.UnitFrame
+		and targetHidden.plate.UnitFrame.unit) or "a plate") or "none", targetFade.level))
 	local found, fighters = duels.Scan()
 	ns.Print(("%d friendly players in combat with a plate"):format(#fighters))
 	for i, a in ipairs(fighters) do

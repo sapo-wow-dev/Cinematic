@@ -50,7 +50,7 @@ local function Read(r, label)
 	local plate = TargetPlate()
 	local facts = { label = label, plate = plate ~= nil }
 	local parts = { ("%s: target %s, plate %s, CineMode %s, combat %s"):format(label, Say(UnitName("target")),
-		plate and (plate.namePlateUnitToken or "?") or "NONE", tostring(CineOn()), tostring(InCombatLockdown())) }
+		plate and (ns.TestSteps.UnitOf(plate) or "?") or "NONE", tostring(CineOn()), tostring(InCombatLockdown())) }
 	if plate and plate.UnitFrame then
 		local frame = plate.UnitFrame
 		facts.alpha = Alpha(frame)

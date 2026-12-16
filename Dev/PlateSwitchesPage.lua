@@ -216,7 +216,7 @@ end
 local function Counts()
 	local counts = {}
 	for _, plate in ipairs(C_NamePlate and C_NamePlate.GetNamePlates and C_NamePlate.GetNamePlates() or {}) do
-		local unit = plate.namePlateUnitToken
+		local unit = ns.TestSteps.UnitOf(plate)
 		local kind = type(unit) == "string" and ns.PlateKind and ns.PlateKind(unit)
 		if kind then counts[kind] = (counts[kind] or 0) + 1 end
 	end

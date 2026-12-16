@@ -1297,7 +1297,8 @@ ns.TestKit.Define({
 					end
 					for _, unit in ipairs({ "target", "mouseover", "softenemy", "softfriend", "focus" }) do TryUnit(unit) end
 					for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
-						if plate.namePlateUnitToken then TryUnit(plate.namePlateUnitToken) end
+						local each = ns.TestSteps.UnitOf(plate)
+						if each then TryUnit(each) end
 					end
 					table.sort(near, function(a, b) return a.gap < b.gap end)
 					local parts = {}

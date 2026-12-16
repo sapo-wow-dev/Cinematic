@@ -569,7 +569,7 @@ local function Probes()
 			if not probeMade[parent] then
 				local set = {}
 				for j = 1, COST.perPlate do
-					local p = { parent = parent, y = 4 + j * 9, unit = plate.namePlateUnitToken or "player",
+					local p = { parent = parent, y = 4 + j * 9, unit = ns.TestSteps.UnitOf(plate) or "player",
 						fs = parent:CreateFontString(nil, "OVERLAY"), tx = parent:CreateTexture(nil, "OVERLAY"),
 						rfs = ReadText() }
 					p.textA = "probe " .. j
@@ -583,7 +583,7 @@ local function Probes()
 		end)
 		if okMade and made then
 			for _, p in ipairs(made) do
-				p.unit = plate.namePlateUnitToken or p.unit
+				p.unit = ns.TestSteps.UnitOf(plate) or p.unit
 				if pcall(ProbeReset, p) then
 					p.font, p.size, p.flags = p.fs:GetFont()
 					p.size = p.size or 10
