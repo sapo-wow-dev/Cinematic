@@ -142,7 +142,7 @@ Advance(12)
 local log = CinematicDB.secretProbeLog
 Check("run 1: CineMode on in the dungeon, the off switch released for the run", cine == true and ns.db.offInDungeons == false,
 	("cine %s, offInDungeons %s"):format(tostring(cine), tostring(ns.db.offInDungeons)))
-Check("run 1: started where I am, no ask for a place", Has(log, "dungeon: collecting") ~= nil and Has(log, "need instance") == nil,
+Check("run 1: started where I am, no ask for a place", Has(log, "dungeon: collecting") ~= nil and Has(log, "need instance: not yet") == nil,
 	Has(log, "collecting"))
 -- Events: the same shapes the game sends.
 C_ChatBubbles = { GetAllChatBubbles = function() return { bubble } end }
@@ -239,33 +239,27 @@ Check("collectors off after the run: an event counts nothing", P.data.bg.ev.UNIT
 local errs = Has(log, "probe error") or Has(log, "sampler error") or Has(log, "tooltip sampler error")
 Check("no sampler or tooltip error in the log", errs == nil, errs)
 
--- Run 2: in a battleground first, then the dungeon; no secret anywhere: NOT ANSWERED, nothing fails. ----
+-- Run 2: only the battleground (steps 2 and 3), no secret anywhere: NOT ANSWERED, nothing fails, no dungeon asked. ----
 instance = "pvp"
 fight = false
 for k in pairs(P.data) do P.data[k] = nil end
 C_LootHistory = { GetAllEncounterInfos = function() return {} end }
 C_ChatBubbles = { GetAllChatBubbles = function() return {} end }
 UnitName = function() return "Somebody" end
-Run("debug secretprobe")
+Run("debug secretprobe 2 3")
 Advance(12)
 Fire("UNIT_HEALTH", "nameplate1")
 fight = true
 Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-3", 5)
 Advance(160)
 log = CinematicDB.secretProbeLog
-Check("run 2: started in the battleground, then asks for the dungeon", Has(log, "bg: collecting") ~= nil
-	and Has(log, "need instance: not yet %(inside a pvp; need a dungeon") ~= nil, Has(log, "need instance"))
-instance = "party"
-fight = false
-Advance(9)
-Fire("UNIT_HEALTH", "nameplate1")
-fight = true
-Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-4", 5)
-Advance(160)
-log = CinematicDB.secretProbeLog
+Check("run 2 (steps 2 3): the battleground only, the dungeon never asked", Has(log, "bg: collecting") ~= nil
+	and Has(log, "need a dungeon") == nil and Has(log, "dungeon: collecting") == nil, Has(log, "need"))
+Check("run 2: step 1 not run", Has(log, "step 1 ") == nil and Has(log, "2 of 3 step") ~= nil, Has(log, "of 3 step"))
 Check("run 2: no secret anywhere: the battery says NOT ANSWERED", Has(log, "Q7 battery: NOT ANSWERED") ~= nil, Has(log, "Q7"))
 Check("run 2: no bubble, no loot: NOT ANSWERED lines, not FAILs", Has(log, "Q4 bubbles: NOT ANSWERED") ~= nil
 	and Has(log, "Q5 loot names: NOT ANSWERED") ~= nil and Has(log, "verdict FAIL") == nil, Has(log, "verdict FAIL"))
+Check("run 2: its counts are its own (nothing of run 1's dungeon)", P.data.dungeon == nil and P.data.bg and P.data.bg.ev.UNIT_HEALTH.n == 1)
 Check("run 2 finished DONE", Has(log, "DONE: ") ~= nil, Has(log, "DONE: "))
 
 if os.getenv("PROBE_DUMP") then for _, l in ipairs(CinematicDB.secretProbeLog) do print("  | " .. l) end end

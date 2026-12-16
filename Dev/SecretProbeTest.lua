@@ -2,7 +2,7 @@
 -- (Group C and its NOT KNOWN list; the user said yes 2026-12-16). A probe: it
 -- changes no setting of Cinematic's player-facing behavior (CineMode and the
 -- plate setup are the kit's, put back) and fixes nothing. In a dungeon and in a
--- battleground (either order: it starts where you are) it counts, per place,
+-- battleground (steps 1 and 3 for the dungeon, 2 and 3 for the battleground, or all) it counts, per place,
 -- and tells what the game gave:
 --   Q1 events    issecretvalue of the unit argument of NAME_PLATE_UNIT_ADDED/REMOVED (and the FORBIDDEN_
 --                pair: friendly plates in a dungeon), UNIT_FACTION, UNIT_THREAT_SITUATION_UPDATE,
@@ -56,7 +56,7 @@ for _, name in ipairs(CVARS) do CVAR_SET[name] = true end
 -- CineMode's own off switches: any of them true would keep CineMode off in the place (put back by the kit).
 local OFF_KEYS = { "offInDungeons", "offInRaids", "offInBGs", "offInParty", "offInRaidGroup" }
 
-local active, place, runRef, secretStr, secretSrc, ownWrite, firstKind, cineWas
+local active, place, runRef, secretStr, secretSrc, ownWrite, cineWas
 local hooked, frame, ticker
 local data = {}
 
@@ -579,14 +579,6 @@ local function Report(r, p)
 end
 
 -- One place -----------------------------------------------------------------------
-local function KindNow()
-	local inside, kind = IsInInstance()
-	if not inside then return nil end
-	if kind == "party" or kind == "raid" or kind == "scenario" then return "dungeon" end
-	if kind == "pvp" or kind == "arena" then return "bg" end
-	return nil
-end
-
 local MIN_SECONDS = 150
 
 local function Watch(r, kind)
@@ -688,6 +680,15 @@ local function Battery(r)
 	end
 end
 
+-- A new run starts with nothing counted (steps may be asked one by one: "1 3" the dungeon, "2 3" the battleground).
+local lastRun
+local function Fresh(r)
+	if lastRun == r then return end
+	lastRun = r
+	wipe(data)
+	secretStr, secretSrc, cineWas = nil, nil, nil
+end
+
 -- (The offline check, Tools/offline/secretprobe.lua, drives these by hand: hooks never run there.)
 ns.SecretProbe = { OnEvent = OnEvent, TipShow = TipShow, SetCVarHook = SetCVarHook, data = data }
 
@@ -697,7 +698,7 @@ ns.TestKit.Define({
 	key = "secretProbe",
 	title = "Secret values probe: dungeon and battleground",
 	about = "which values are secret in a dungeon and a battleground (event units, castGUID, tooltips, bubbles, loot names, CVar writes); counts only, changes nothing",
-	needs = "in a dungeon or a battleground, either first: fight, cast, hover friendly players and NPCs (2:30 each; the other one after)",
+	needs = "step 1 in a dungeon, step 2 in a battleground (queued as two runs: 1 3 and 2 3): fight, cast, hover friendly players, NPCs and nameplates, a chat tab; 2:30 each",
 	gamepad = false,
 	cineMode = true, -- (the test turns CineMode on itself and back)
 	settings = OFF_KEYS,
@@ -717,27 +718,21 @@ ns.TestKit.Define({
 			tostring(select(2, IsInInstance())), tostring(GetCVar("chatBubbles")))
 	end,
 	steps = {
-		{ key = "first", title = "the place you are in (a dungeon or a battleground)", run = function(r)
+		{ key = "dungeon", title = "a dungeon", run = function(r)
 			if ns.isRetail then return r:Skip("Forever probe: the questions are Forever's") end
-			wipe(data)
-			secretStr, secretSrc, firstKind, cineWas = nil, nil, nil, nil
-			local kind = KindNow()
-			if not kind then
-				if not Steps.Need(r, "instance", {}) then return r:Skip("you couldn't go into a dungeon or a battleground") end
-				kind = KindNow()
+			Fresh(r)
+			if not Steps.Need(r, "instance", { kind = "dungeon", ask = "Go into a dungeon. It goes on by itself once you are in." }) then
+				return r:Skip("you couldn't go into a dungeon")
 			end
-			firstKind = kind
-			Watch(r, kind)
+			Watch(r, "dungeon")
 		end },
-		{ key = "second", title = "the other place", run = function(r)
-			if not firstKind then return r:Skip("no first place was watched") end
-			local other = firstKind == "dungeon" and "bg" or "dungeon"
-			local words = other == "dungeon" and "Now go into a dungeon (it goes on by itself)."
-				or "Now go into a battleground (it goes on by itself)."
-			if not Steps.Need(r, "instance", { kind = other, ask = words }) then
-				return r:Skip("you couldn't go into the other place: " .. other .. " not watched")
+		{ key = "bg", title = "a battleground", run = function(r)
+			if ns.isRetail then return r:Skip("Forever probe: the questions are Forever's") end
+			Fresh(r)
+			if not Steps.Need(r, "instance", { kind = "bg", ask = "Go into a battleground. It goes on by itself once you are in." }) then
+				return r:Skip("you couldn't go into a battleground")
 			end
-			Watch(r, other)
+			Watch(r, "bg")
 		end },
 		{ key = "end", title = "the secret string through every operation, the summary", handsOff = true, run = function(r)
 			Off()
