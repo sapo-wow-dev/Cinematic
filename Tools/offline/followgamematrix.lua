@@ -171,7 +171,6 @@ local function Reset(c)
 	ns.db.followFriendlyPlates = c.boxes == "all" or c.boxes == "friendly"
 	ns.db.followFriendlyNPCs = c.boxes == "all" or c.boxes == "friendly" -- (the Friendly NPCs tab's box goes with it: same cells)
 	-- (The Names page's three boxes together: the same cells as its one box's, the base's key, gave.)
-	ns.db.followGameNames = c.boxes ~= "none"
 	for _, box in ipairs({ "followEnemyNames", "followFriendlyNames", "followFriendlyNPCNames" }) do ns.db[box] = c.boxes ~= "none" end
 	if ns.BumpSettings then ns.BumpSettings() end
 	group = c.group == "yes"
@@ -220,17 +219,22 @@ Matrix.Run({
 		local always, names = c.own ~= "fights", c.own ~= "namesoff"
 		local friends, vendors = c.own == "friends" or c.own == "all", c.own == "all"
 		local grouped, dungeon = c.group == "yes", c.place == "dungeon"
-		local ALL, NONE, UP = "BAR BAR BAR BAR BAR", ". . . . .", "- - - - -"
+		local ALL, NONE = "BAR BAR BAR BAR BAR", ". . . . ."
 		local out = (enemies and always and ALL or NONE) .. " "
 			.. ((friends or not F and grouped and always and not dungeon) and "BAR BAR " or ". . ") .. (vendors and "BAR" or ".")
 		local cine, fight, left
+		-- (Your target, a hostile mob, in CineMode with its kind held back: its name alone when the game's name option for
+		-- it is on, the rule 2026-12-15 (follow.Shows, "your target goes by its kind"); the others are far or near ones
+		-- CineMode hides. Was "-" for it here until 2026-12-16: this pin hadn't followed the rule.)
+		local mine = names and not dungeon and "n" or "-"
+		local TARGETUP = mine .. " - - - -"
 		if not E or enemies then
 			cine = always and (dungeon and "BAR - BAR - -" or "BAR - BAR - BAR")
-				or (dungeon and NONE or E and UP or "BAR - BAR - BAR")
+				or (dungeon and NONE or E and TARGETUP or "BAR - BAR - BAR")
 			fight, left = "BAR BAR BAR BAR -", ALL
 		else
 			local name = names and not dungeon and "n" or "-"
-			cine = dungeon and NONE or UP
+			cine = dungeon and NONE or TARGETUP
 			fight = dungeon and NONE or ("%s %s %s - %s"):format(name, name, name, name)
 			left = fight
 		end
