@@ -1040,6 +1040,7 @@ end
 -- { key, check }. While one is off, every other control on its page greys
 -- out, keeping its value; switched on, each is back as its own settings say.
 local pageSwitches = {}
+ns.pageSwitches = pageSwitches -- (Tools/offline/tabswitchdupes.lua: which in-page switch a tab's switch repeats)
 -- Whether a switch, or one on a frame around its own (a tab's inside its
 -- page, 2026-11-17), is off: each with every switch it's under.
 local function SwitchHeldOff(switch)
@@ -1306,6 +1307,13 @@ local function MakeHeaderSwitch(content, switch)
 		if ns.PaintPageSwitches then ns.PaintPageSwitches() end
 	end)
 	toggle:SetScript("OnShow", PaintHeaderSwitch)
+	-- (content.headerSwitchTwin: the key of a folder tab's own switch on this page, the Cameras
+	-- page's General tab: the tab carries it, so this one stays hidden, 2026-12-16.)
+	if not at and content.headerSwitchTwin == switch.key then
+		toggle:Hide()
+		toggle.Show = toggle.Hide
+		toggle.SetShown = function() end
+	end
 	if at then
 		switch.header = toggle
 		PaintHeaderSwitch(toggle)
@@ -1914,6 +1922,12 @@ end
 -- Size the scrolling content to reach just past its lowest widget, so the
 -- scroll range always fits however many settings a page has.
 local function FitContentHeight(content)
+	-- (The folder tabs' boxes (ns.PageTabsBelow) sized to their tab first, so the page's
+	-- height counts them. One field read when a page has none.)
+	local fits = content.boxFits
+	if fits then
+		for i = 1, #fits do fits[i]() end
+	end
 	local depth = ContentDepth(content)
 	if depth then
 		content:SetHeight(depth + 16)
@@ -6678,6 +6692,26 @@ do
 		end
 		return list
 	end
+	-- The one key a folder tab's switch flips, or nil (none, or a group's: several keys). A tab made
+	-- by FolderTabs says it (switchKey); a page tab (ns.PageTabs, switchPage) by its page's switch.
+	function ns.TabSwitchKey(tab)
+		if tab.switchKey then return tab.switchKey end
+		if tab.switchPage then
+			local keys = ns.PageSwitchKeys(tab.switchPage)
+			if #keys == 1 then return keys[1] end
+		end
+	end
+	-- Whether a shown folder tab carries the switch of key (its picked tab's own switch).
+	function ns.TabCarriesSwitch(key)
+		for _, row in ipairs(ns.tabRows or {}) do
+			if row.parent and row.parent:IsVisible() then
+				for _, tab in ipairs(row.tabs or {}) do
+					if tab.IsOff and tab:IsShown() and ns.TabSwitchKey(tab) == key then return true end
+				end
+			end
+		end
+		return false
+	end
 	-- Whether a page has a switch a right-click on its icon or tab flips.
 	function ns.HasPageSwitch(name)
 		local tile = byName[name]
@@ -9939,7 +9973,7 @@ function PageMakers.CreateGraphicsPanel()
 						Changed()
 						slider:Refresh() -- (its label: moved now, and against the game's own)
 					end)
-				slider:SetWidth(130)
+				slider:SetWidth(110) -- (130 before the tabs' box, 2026-12-16: the values ran past it)
 				slider.title:ClearAllPoints()
 				slider.title:SetPoint("LEFT", slider, "RIGHT", 10, 0)
 				rows[#rows + 1] = { check = check, slider = slider }
@@ -11516,6 +11550,16 @@ function PageMakers.CreateCombatPanel()
 				for i, tab in ipairs(tabs) do
 					subTabs[i]:SetShown(subTabsShown and IconOf(tab.sections[1].key) == icon)
 				end
+				-- (A sub-tab carries its first section's On/Off switch (FolderTabs' picked tab, the list's
+				-- switchKey), so that section's heading switch isn't shown a second time: the user 2026-12-16.
+				-- Hidden, not gone: FlipTab and the tab's switch click it, its painting stays right.)
+				for _, tab in ipairs(tabs) do
+					local first = tab.sections[1]
+					local header = first.switch and not first.switchOnTop and first.switch.header
+					if header then
+						header:SetShown(not ((subTabsShown and IconOf(first.key) == icon) or ns.TabCarriesSwitch(first.switch.key)))
+					end
+				end
 			end
 			ShowTab(shown)
 			if PlaceTop then PlaceTop() end -- (the tabs' rows, measured again as they're shown)
@@ -11752,9 +11796,6 @@ function PageMakers.CreateCombatPanel()
 		-- (tab: its tab's name, nil: heading. link: { page, tip, label }, a button
 		-- to the page with the rest of its settings, right of its heading, named
 		-- label or the page.)
-		-- (Each section's frames' Style page, a palette by its heading: ns.StyleIcon.)
-		local SECTION_STYLES = { units = "Unit Style", prd = "Personal Style", playercast = "Player Cast Style",
-			bars = "Action Style", raid = "Raid Style" }
 		-- (Whether a section's switch is its icon's only one, the top line's: every
 		-- key of the icon under the same switch, and the icon no tab of another.)
 		local function SwitchOnTop(key)
@@ -11833,12 +11874,8 @@ function PageMakers.CreateCombatPanel()
 					section.firstLink:SetPoint("LEFT", sectionSwitch.header, "RIGHT", 8, 0)
 				end
 			end
-			-- (A palette past its switch to its frames' Style page, 2026-11-17.)
-			local stylePage = SECTION_STYLES[section.key]
-			if stylePage and not section.firstLink then
-				ns.StyleIcon(frame, section.switch and not section.switchOnTop and section.switch.header or section.helpSpot,
-					stylePage, Tooltip)
-			end
+			-- (No palette past its switch to its frames' Style page any more, the user 2026-12-16: "we
+			-- dont need that style link anymore". Its look is the Style tab beside Show.)
 			section.body:SetPoint("TOPLEFT", frame, "TOPLEFT")
 			section.body:SetSize(1, 1)
 			section.body.searchAlways = true
@@ -12031,7 +12068,7 @@ function PageMakers.CreateCombatPanel()
 				tabs[#tabs + 1] = tab
 				-- (Off: its first section's switch off, its name greyed.)
 				local first = section
-				list[#list + 1] = { section.tab, off = first.switch and function()
+				list[#list + 1] = { section.tab, switchKey = first.switch and first.switch.key or nil, off = first.switch and function()
 					return not KeyGet(first.switch.key)
 				end or nil }
 			end
@@ -13020,7 +13057,7 @@ function ns.FolderTabs(parent, list, onClick, width, maxWidth, onRightClick)
 		end
 		-- (A tab with a switch of its own (tab.IsOff): the switch inside it while picked, the
 		-- name moved left of it. Made when first needed; a click on it is the right-click's.)
-		local wantSwitch = on and tab.IsOff and not width and true or false
+		local wantSwitch = on and tab.IsOff and true or false
 		if wantSwitch and not tab.switch then
 			local sw = CreateFrame("Button", nil, tab)
 			sw:SetSize(28, 14)
@@ -13115,6 +13152,7 @@ function ns.FolderTabs(parent, list, onClick, width, maxWidth, onRightClick)
 		-- flipped by onRightClick. Off, its name greyed and its tip says so.
 		-- 2026-11-17.)
 		local flip = each.flip
+		tab.switchKey = each.switchKey or flip -- (the key its switch flips: ns.TabContainer's, SetFlip, or the HUD section's)
 		if flip then
 			tab.IsOff = function() return not KeyGet(flip) end
 		elseif each.off then
@@ -13124,6 +13162,7 @@ function ns.FolderTabs(parent, list, onClick, width, maxWidth, onRightClick)
 		-- ns.TabContainer, 2026-11-17. Right-click flips it, off greys its name.)
 		function tab.SetFlip(self, key)
 			self.flipKey = key
+			self.switchKey = key
 			self.canFlip = true
 			self.IsOff = function() return not KeyGet(key) end
 			self:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -13256,6 +13295,14 @@ function ns.FolderTabs(parent, list, onClick, width, maxWidth, onRightClick)
 					-- (The picked tab with a switch of its own: 40 more, the switch's room.)
 					local extra = (not pills and tab.IsOff and tabs.picked == tab.shotIndex) and 40 or 0
 					tab:SetWidth((pad < (pills and 24 or 12) and tab.textWidth + pad or math.max(40, tab.textWidth + pad)) + extra)
+				end
+			end
+		end
+		-- (Tabs of one width: the picked one with a switch of its own gets its room too.)
+		if width and not pills then
+			for _, tab in ipairs(tabs) do
+				if tab:IsShown() then
+					tab:SetWidth(width + ((tab.IsOff and tabs.picked == tab.shotIndex) and 40 or 0))
 				end
 			end
 		end
@@ -20205,10 +20252,32 @@ function ns.PageTabsBelow(content, anchor, list, id, linksTab, groupKey, adoptTa
 	local picked = { id = id, open = 1 }
 	local Pick
 	local panel, tabFrames, ShowTab, base = ns.FolderTabs(content, list, function(i) Pick(i) end)
-	base:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, hidden and 0 or -(ns.FOLDER_TAB_HEIGHT + 14))
+	-- (8 left of the page's margin: the box's edge out past the settings 8 in, which sit where they did.)
+	base:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", hidden and 0 or -8, hidden and 0 or -(ns.FOLDER_TAB_HEIGHT + 14))
 	panel:SetPoint("TOPLEFT", base)
-	panel:SetPoint("RIGHT", content, "RIGHT", -8, 0)
-	panel:SetHeight(1) -- (just its top edge, a line under the tabs)
+	panel:SetPoint("RIGHT", content, "RIGHT", 0, 0)
+	panel:SetHeight(1) -- (just its top edge, a line under the tabs, until the tab's sized)
+	-- (A framed box round the tab's settings, 2026-12-16, the user: "box everywhere". The panel is as
+	-- tall as the picked tab's settings, 14 above and 12 under; a page that sets the panel's height
+	-- itself (the Cooldown Manager's grid, Camera's sections) keeps it: panel.sized. Worked out when a
+	-- tab is picked and with every FitContentHeight, never per frame.)
+	local hosts = {}
+	local PanelHeight, current = panel.SetHeight, 1
+	panel.SetHeight = function(self, height)
+		self.sized = true
+		PanelHeight(self, height)
+	end
+	local function FitBox()
+		if panel.sized or hidden or not panel:IsVisible() then return end
+		local host = hosts[current]
+		local depth = host and ContentDepth(host)
+		if depth and depth > 0 then
+			local height = math.ceil(depth) + 14 + 12
+			if math.abs((panel:GetHeight() or 0) - height) > 0.5 then PanelHeight(panel, height) end
+		end
+	end
+	content.boxFits = content.boxFits or {}
+	content.boxFits[#content.boxFits + 1] = FitBox
 	if hidden then
 		panel:Hide()
 		for _, tab in ipairs(tabFrames) do
@@ -20216,11 +20285,10 @@ function ns.PageTabsBelow(content, anchor, list, id, linksTab, groupKey, adoptTa
 			tab.Show = tab.Hide
 		end
 	end
-	local hosts = {}
 	for i = 1, #list do
 		local host = CreateFrame("Frame", nil, content)
 		host:SetSize(1, 1)
-		host:SetPoint("TOPLEFT", base, "TOPLEFT", 0, -14)
+		host:SetPoint("TOPLEFT", base, "TOPLEFT", hidden and 0 or 8, -14) -- (8 in from the box's left edge)
 		host.recordAs = content -- (its settings are the page's: its Reset puts them back)
 		host.searchAlways = true
 		host.openSection = function() Pick(i) end
@@ -20277,6 +20345,7 @@ function ns.PageTabsBelow(content, anchor, list, id, linksTab, groupKey, adoptTa
 		if not hosts[i] then i = 1 end
 		SectionState.Save(picked, i)
 		ShowTab(i)
+		current = i
 		for n, host in ipairs(hosts) do host:SetShown(n == i) end
 		if links and i == linksTab then links.Show() end
 		if onPick then onPick(i) end
