@@ -220,6 +220,19 @@ local function SlamScale(cue, scale)
 	for _, bleed in ipairs(text.bleed) do bleed:SetTextScale(scale) end
 end
 
+-- A small line's font (the line over or under the words) at lineSize, as
+-- the words get theirs: no taller than FONT_MAX, grown past it by its text
+-- scale. Set above FONT_MAX, the size went to SetTextHeight (PlateParts'
+-- SetNameFont), and Discovered at 300 drew blocky beside the sharp name
+-- (player report, 2026-12-13); grown this way it's sharp, but no taller than
+-- 213.3, as the words (run q5313). (Its GetStringWidth has the scale in
+-- already: rule forever.font.past-120-textheight-blurry-textscale-cap.)
+local function SmallLineFont(line, font, lineSize, flags)
+	local want = math.floor(lineSize + 0.5)
+	ns.SetPlateNameFont(line, GameFontNormalHuge, font, math.min(want, FONT_MAX), 1, flags)
+	if line.SetTextScale then line:SetTextScale(want > FONT_MAX and want / FONT_MAX or 1) end
+end
+
 -- word in capitals: string.upper only knows A-Z, so the accented Latin
 -- letters (à-þ) and the Russian ones (а-я, ё) too, as UTF-8 bytes.
 local function Capitals(word)
@@ -360,6 +373,14 @@ local function Setup(cue, look, enter, width, height, scale, boss)
 	local gap = math.min(size, FONT_MAX * scale)
 	ns.SetPlateNameFont(text, GameFontNormalHuge, FontFile(look), fontSize, 1, rimmed and "" or outline)
 	ns.SetTextShadow(text, look.combatShadow)
+	-- (The words' width as they'll stand, read once at their own text scale:
+	-- GetStringWidth has the scale in, and grows no further than the game
+	-- draws them (213.3 tall at most, run q5313). Read at the last card's
+	-- scale, or times textBoost again, a long name at 300 measured 2.5 times
+	-- too wide: rule forever.font.past-120-textheight-blurry-textscale-cap.
+	-- Slam's start scale is set after, SlamScale below. Secret: secret.)
+	if text.SetTextScale then text:SetTextScale(cue.textBoost) end
+	local wordsWide = text:GetStringWidth()
 	-- (A banner's words a touch see-through, its copies faint: as SetAlpha,
 	-- below. A color's alpha is the same thing on text, and SetAlpha after
 	-- undid it: tested.)
@@ -401,7 +422,7 @@ local function Setup(cue, look, enter, width, height, scale, boss)
 		LineColor(line, r, g, b, cue.third)
 		line:SetHeight(math.max(1, scale))
 		-- (A secret name's width is secret too: then a fixed share of the screen.)
-		local textWidth = text:GetStringWidth()
+		local textWidth = wordsWide
 		if issecretvalue and issecretvalue(textWidth) then textWidth = width * 0.2 end
 		cue.lineWidth = cue.barSide and width * 0.6 or cue.third and width * 0.26
 			or math.max(textWidth * 1.6, width * 0.3)
@@ -447,7 +468,7 @@ local function Setup(cue, look, enter, width, height, scale, boss)
 		-- (Beside the words in a bar: never grown, or it's as big as they are.)
 		local subSize = cue.barSide and size * 0.85 * math.min(smallSize, 1)
 			or math.max(size * 0.42, 10 * scale) * smallSize
-		ns.SetPlateNameFont(sub, GameFontNormalHuge, smallFont, math.floor(subSize + 0.5), 1, SmallOutline(subSize))
+		SmallLineFont(sub, smallFont, subSize, SmallOutline(subSize))
 		ns.SetTextShadow(sub, smallShadow)
 		sub:SetText(subText)
 		sub:SetTextColor(subR, subG, subB, 1)
@@ -476,7 +497,7 @@ local function Setup(cue, look, enter, width, height, scale, boss)
 	end
 	if metaText ~= "" then
 		local metaSize = math.max(size * 0.36, 8 * scale) * smallSize
-		ns.SetPlateNameFont(meta, GameFontNormalHuge, smallFont, math.floor(metaSize + 0.5), 1, SmallOutline(metaSize))
+		SmallLineFont(meta, smallFont, metaSize, SmallOutline(metaSize))
 		ns.SetTextShadow(meta, smallShadow)
 		meta:SetText(metaText)
 		meta:SetTextColor(metaR, metaG, metaB, 1)
@@ -609,9 +630,9 @@ local function Setup(cue, look, enter, width, height, scale, boss)
 	-- line, 60% of the screen wide: only the words need clear a notch.)
 	cue.spanLeft, cue.spanRight, cue.spanTop, cue.wordsLeft, cue.wordsRight = nil, nil, nil, nil, nil
 	if cue.barSide and style ~= "none" then
-		local wordsWidth, subWidth = text:GetStringWidth(), subText ~= "" and sub:GetStringWidth() or 0
+		local wordsWidth, subWidth = wordsWide, subText ~= "" and sub:GetStringWidth() or 0
 		if not (issecretvalue and (issecretvalue(wordsWidth) or issecretvalue(subWidth))) then
-			local pair = wordsWidth * cue.textBoost + (subText ~= "" and size * 0.8 + subWidth or 0)
+			local pair = wordsWidth + (subText ~= "" and size * 0.8 + subWidth or 0)
 			local left = point == "LEFT" and x or point == "RIGHT" and width + x - pair or width / 2 + x - pair / 2
 			local right = left + pair
 			if showIcon then left = left - size * 1.45 end
@@ -668,9 +689,8 @@ local function Setup(cue, look, enter, width, height, scale, boss)
 	-- they put it, as Edit Mode does for the lower third.)
 	if style == "subtitle" and scale == 1 and not cue.barSide and not cue.third and dy == 0 and ns.BarsLift then
 		local k = cue.over:GetEffectiveScale() / UIParent:GetEffectiveScale()
-		local wordsWidth = text:GetStringWidth()
+		local wordsWidth = wordsWide
 		if issecretvalue and issecretvalue(wordsWidth) then wordsWidth = width * 0.3 end
-		wordsWidth = wordsWidth * cue.textBoost
 		local bottom = y
 		if subText ~= "" then
 			local subHeight = sub:GetStringHeight()
