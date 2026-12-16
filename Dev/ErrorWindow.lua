@@ -221,6 +221,8 @@ function ns.DevTap(kind, message, stack)
 	if kind == "error" then lastHandler.message, lastHandler.at = message, GetTime() end
 	pcall(Add, kind, message, stack)
 	pcall(SaveToLog, kind, message, stack)
+	-- (The buff frame's taint: scanned on its first error of a session, PadCloseTest.lua.)
+	if ns.BuffTaintCatch then pcall(ns.BuffTaintCatch, kind, message) end
 	busy = false
 end
 
