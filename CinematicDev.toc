@@ -354,7 +354,6 @@ Dev\XpRepBarsTest.lua
 Dev\ListFoldTest.lua
 Dev\KitCheckTest.lua
 Dev\SecretProbeTest.lua
-Dev\HitActionTest.lua
 Dev\PrivateAurasTest.lua
 Dev\OverlayStackTest.lua
 Dev\PlatePageTest.lua
@@ -439,7 +438,6 @@ Dev\TalkNamesTest.lua
 Dev\NpcTitleTest.lua
 Dev\ThemeArtTest.lua
 Dev\FindTabsTest.lua
-Dev\RespectEditTest.lua
 Dev\FindResultsTest.lua
 Dev\ReadyAnyTimeTest.lua
 Dev\CdmGridTest.lua

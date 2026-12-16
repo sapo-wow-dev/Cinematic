@@ -11467,3 +11467,213 @@ L["Held at %.1f: the smallest a name goes"] = "Se mantiene en %.1f: lo más pequ
 L["Min size"] = "Tamaño mínimo"
 L["No name is drawn smaller than this many pixels."] = "Ningún nombre se dibuja más pequeño que este número de píxeles."
 L["Friendly players by class while the game's Use Class Color for Names is on."] = "Jugadores amistosos por clase mientras la opción del juego Usar color de clase para los nombres esté activada."
+
+-- Camera/MouseLook.lua
+L["Let go for windows, chat and ground spells"] = "Soltar para ventanas, chat y hechizos de suelo"
+L["Mouse Look"] = "Vista con ratón"
+L["Mouse Look can't start here: %s."] = "La vista con ratón no puede empezar aquí: %s."
+L["Mouse Look stays on when you right-click. Off: a right click turns it off and brings the cursor back."] = "La vista con ratón sigue activa al hacer clic derecho. Desactivado: un clic derecho la desactiva y devuelve el cursor."
+L["Stay on after a right click"] = "Seguir activa tras un clic derecho"
+L["While it's on"] = "Mientras está activa"
+
+-- Camera/ShoulderCam.lua
+L["A key hides the cursor and turns the camera with the mouse, with no button held."] = "Una tecla oculta el cursor y gira la cámara con el ratón, sin mantener ningún botón."
+
+-- Conflicts.lua
+L["%s sets %s's alpha while CineMode fades it"] = "%s fija la opacidad de %s mientras CineMode lo atenúa"
+L["A row for an addon setting its frames' alpha has Auto in place of Both, and starts at Auto."] = "Una fila para un addon que fija la opacidad de sus marcos tiene Auto en lugar de Ambos, y empieza en Auto."
+L["Auto: CineMode follows it at once once it keeps doing it, and eases off while it sets it more than 30 times a second."] = "Auto: CineMode lo sigue al instante cuando lo hace sin parar, y afloja mientras lo fija más de 30 veces por segundo."
+L["CineMode lets these frames go: %s has them, and nothing is put back."] = "CineMode suelta estos marcos: %s los tiene, y no se repone nada."
+L["CineMode puts its fade back each time %s sets the alpha, however often."] = "CineMode repone su atenuación cada vez que %s fija la opacidad, con la frecuencia que sea."
+L["In the last 30 to 60 s: %d. Last: %d s ago."] = "En los últimos 30 a 60 s: %d. Último: hace %d s."
+L["Its frames set their own alpha against CineMode's fade %d times this session (%d seen at once)."] = "Sus marcos fijaron su propia opacidad contra la atenuación de CineMode %d veces en esta sesión (%d vistas a la vez)."
+L["Let be for a few seconds %d times, when it set it more than 30 times a second."] = "Se dejó en paz unos segundos %d veces, cuando lo fijaba más de 30 veces por segundo."
+L["Not there now: %s. It may be made only when used, or an update renamed it."] = "No está ahora: %s. Puede crearse solo al usarse, o una actualización lo renombró."
+L["Pick: %s (Addons > Conflicts%s)."] = "Elegir: %s (Addons > Conflictos%s)."
+
+-- Core.lua
+L["Mouse Look on and off"] = "Vista con ratón activada y desactivada"
+
+-- Dev/WhyChangesTest.lua
+L["Fighting over it"] = "Disputa por él"
+L["Fights: %d. Calls refused: %d."] = "Peleas: %d. Llamadas rechazadas: %d."
+L["Frame log"] = "Registro del marco"
+L["Who changes it"] = "Quién lo cambia"
+
+-- Dev/WhyTest.lua
+L["Sort"] = "Ordenar"
+
+-- Effects.lua
+L["%s (off in your game settings)"] = "%s (desactivado en tus ajustes del juego)"
+
+-- Frames.lua
+L["%s holds frames that fade with rows on the Interface page: set them there."] = "%s contiene marcos que se atenúan con filas de la página Interfaz: ajústalos allí."
+L["%s holds frames that fade with the %s row: set it in %s, or type /cine find row:%s."] = "%s contiene marcos que se atenúan con la fila %s: ajústalo en %s, o escribe /cine find row:%s."
+L["Group targeting prompt (LB)"] = "Aviso de selección grupal (LB)"
+L["Raid warnings and boss emotes in the middle of the screen."] = "Avisos de banda y emotes de jefe en medio de la pantalla."
+L["Text to speech button"] = "Botón de texto a voz"
+L["The LB prompt under your raid-style party or raid frames, to pick a member with the D-pad."] = "El aviso LB bajo tus marcos de grupo o banda de estilo banda, para elegir a un miembro con la cruceta."
+L["The text to speech button beside the chat window, there while text to speech is on."] = "El botón de texto a voz junto a la ventana de chat, presente mientras el texto a voz está activado."
+L["This frame fades with the %s row of the Interface page: set it there."] = "Este marco se atenúa con la fila %s de la página Interfaz: ajústalo allí."
+L["This frame fades with the %s row: set it in %s, or type /cine find row:%s."] = "Este marco se atenúa con la fila %s: ajústalo en %s, o escribe /cine find row:%s."
+
+-- Options.lua
+L[" Players with a Total RP 3 profile, whatever Friendly players says."] = " Jugadores con un perfil de Total RP 3, diga lo que diga Jugadores amistosos."
+L[" The players on your Recent allies list, whatever Friendly players says."] = " Los jugadores de tu lista de Aliados recientes, diga lo que diga Jugadores amistosos."
+L["Enemy names"] = "Nombres de enemigos"
+L["Friendly names"] = "Nombres de amistosos"
+L["Full title"] = "Título completo"
+L["Helpers for druids: Cat Form and Prowl."] = "Ayudas para druidas: Forma felina y Acechar."
+L["Helpers for hunters: ammo, the quiver and your pet."] = "Ayudas para cazadores: munición, la aljaba y tu mascota."
+L["Hides the cursor and turns the camera with the mouse, with no button held (Shoulder Cam, Mouse Look tab)."] = "Oculta el cursor y gira la cámara con el ratón, sin mantener ningún botón (Cámara al hombro, pestaña Vista con ratón)."
+L["Level (friendly NPCs)"] = "Nivel (PNJ amistosos)"
+L["Level (friendly players)"] = "Nivel (jugadores amistosos)"
+L["Max size"] = "Tamaño máximo"
+L["NPC names"] = "Nombres de PNJ"
+L["Nameplates you have off in the game's options don't show. The rows below decide when the others do."] = "Las placas de nombre que desactivas en las opciones del juego no se muestran. Las filas de abajo deciden cuándo se muestran las demás."
+L["Names you have off in the game's options don't show. The rows below decide when the others do."] = "Los nombres que desactivas en las opciones del juego no se muestran. Las filas de abajo deciden cuándo se muestran los demás."
+L["No name is drawn bigger than this many pixels."] = "Ningún nombre se dibuja más grande que este número de píxeles."
+L["On, in fights only"] = "Activado, solo en combates"
+L["Respect Blizzard setting"] = "Respetar ajuste de Blizzard"
+L["TRP3 lines"] = "Líneas de TRP3"
+L["The level line of NPCs you can't attack."] = "La línea de nivel de los PNJ a los que no puedes atacar."
+L["The level line of players you can't attack."] = "La línea de nivel de los jugadores a los que no puedes atacar."
+L["Under a roleplayer's name, the Full title from their Total RP 3 profile, in the color set in its nameplate settings."] = "Bajo el nombre de un rolero, el Título completo de su perfil de Total RP 3, con el color fijado en sus ajustes de placas de nombre."
+L["Under a roleplayer's name, their guild from their Total RP 3 profile, else the game's, in the color set in its nameplate settings."] = "Bajo el nombre de un rolero, su hermandad según su perfil de Total RP 3, o la del juego si no, con el color fijado en sus ajustes de placas de nombre."
+L["Your game options"] = "Tus opciones del juego"
+L["Your own setting, as in the game's options window."] = "Tu propio ajuste, como en la ventana de opciones del juego."
+
+-- Plates/PlateParts.lua
+L["Held at %d pixels: your Max size"] = "Se mantiene en %d píxeles: tu Tamaño máximo"
+
+-- Style/RangeHintStyle.lua
+L["How each of Range Vision's looks is drawn. Pick one below."] = "Cómo se dibuja cada aspecto de Visión de alcance. Elige uno abajo."
+
+-- Support/BlizzThreatPlates.lua
+L["BlizzThreatPlates' threat numbers, target names and quest icons fade in CineMode with their nameplates."] = "Los números de amenaza, los nombres de objetivo y los iconos de misión de BlizzThreatPlates se atenúan en CineMode con sus placas de nombre."
+
+-- Support/CooldownManagerCentered.lua
+L["The game's Cooldown Manager itself is a row on the Interface page's Cooldown Manager icon."] = "El propio Gestor de reutilización del juego es una fila del icono Gestor de reutilización de la página Interfaz."
+
+-- Support/EllesmereUI.lua
+L["Follow the game's rows"] = "Seguir las filas del juego"
+L["Its resource bars fade with the matching rows on the Interface page's Personal Resources icon."] = "Sus barras de recursos se atenúan con las filas correspondientes del icono Recursos personales de la página Interfaz."
+L["Its unit frames fade with the matching rows on the Interface page's Unit Frames icon."] = "Sus marcos de unidad se atenúan con las filas correspondientes del icono Marcos de unidad de la página Interfaz."
+
+-- Support/EnhanceQoLChat.lua
+L["EnhanceQoL's chat window fades and comes up as the Chat page says."] = "La ventana de chat de EnhanceQoL se atenúa y reaparece como indica la página Chat."
+
+-- Support/Polestar.lua
+L["its bag button"] = "su botón de bolsa"
+L["its floating button"] = "su botón flotante"
+L["its hearthstone button"] = "su botón de piedra de hogar"
+L["its rare button"] = "su botón de raros"
+L["its target button"] = "su botón de objetivo"
+L["its travel button"] = "su botón de viaje"
+
+-- UI/WhyChanges.lua
+L["%d frames"] = "%d marcos"
+L["%d frames changed."] = "%d marcos cambiados."
+L["%s keeps putting this frame's fade back. Cinematic left the frame to it."] = "%s sigue reponiendo la atenuación de este marco. Cinematic se lo dejó a él."
+L["%s refused"] = "%s rechazado"
+L["%s: %s (%d times). It can go missing or out of place until the fight ends."] = "%s: %s (%d veces). Puede desaparecer o quedar fuera de sitio hasta que acabe el combate."
+L["Also changed by %s."] = "También cambiado por %s."
+L["Another addon keeps putting this frame's fade back. Cinematic is finding out which one."] = "Otro addon sigue reponiendo la atenuación de este marco. Cinematic está averiguando cuál."
+L["Any change"] = "Cualquier cambio"
+L["Changes refused by the game"] = "Cambios rechazados por el juego"
+L["Click to pick whose wins."] = "Haz clic para elegir cuál gana."
+L["Copy log"] = "Copiar registro"
+L["Fighting"] = "Peleando"
+L["It names %s. The frame can go missing or out of place until the fight ends."] = "Nombra a %s. El marco puede desaparecer o quedar fuera de sitio hasta que acabe el combate."
+L["Keep playing: this fills in by itself."] = "Sigue jugando: esto se rellena solo."
+L["No one is fighting over a frame"] = "Nadie se disputa un marco"
+L["No one is fighting over it"] = "Nadie se lo disputa"
+L["No other addon has changed it."] = "Ningún otro addon lo ha cambiado."
+L["Nothing has changed it yet"] = "Aún nada lo ha cambiado"
+L["Nothing has changed yet"] = "Aún no ha cambiado nada"
+L["One row"] = "Una fila"
+L["Only fights and refused"] = "Solo peleas y rechazados"
+L["Paused."] = "En pausa."
+L["Press Ctrl+C to copy this, then paste it to us on Discord or in a bug report."] = "Pulsa Ctrl+C para copiar esto y pégalo en Discord o en un informe de error."
+L["Record moves"] = "Grabar movimientos"
+L["Recording %d frames. Nothing here is kept past a /reload."] = "Grabando %d marcos. Nada de esto se conserva tras un /reload."
+L["Recording while this is open."] = "Grabando mientras esto está abierto."
+L["Recording. %d changes came too fast to read."] = "Grabando. %d cambios llegaron demasiado rápido para leerlos."
+L["Refused"] = "Rechazado"
+L["Resume"] = "Reanudar"
+L["Something keeps putting this frame's fade back, and no addon is named (the game's own code, an animation or a secret stack)."] = "Algo sigue reponiendo la atenuación de este marco, y no se nombra ningún addon (el propio código del juego, una animación o una pila secreta)."
+L["The game"] = "El juego"
+L["Unknown"] = "Desconocido"
+L["faded all of them"] = "los atenuó todos"
+L["faded all of them to %d%%"] = "los atenuó todos a %d%%"
+L["faded it to %d%%"] = "lo atenuó a %d%%"
+L["hid it"] = "lo ocultó"
+L["moved it"] = "lo movió"
+L["put it in another frame"] = "lo puso en otro marco"
+L["set its opacity"] = "fijó su opacidad"
+L["showed it"] = "lo mostró"
+L["sized it to %d%%"] = "lo dimensionó a %d%%"
+
+-- UI/WhyPanel.lua
+L["1 addon"] = "1 addon"
+L["A call on %s was refused"] = "Se rechazó una llamada a %s"
+L["A fight over %s"] = "Una disputa por %s"
+L["CineMode hides %d parts on purpose."] = "CineMode oculta %d partes a propósito."
+L["CineMode hides 1 part on purpose."] = "CineMode oculta 1 parte a propósito."
+L["Comes back: %s"] = "Vuelve: %s"
+L["Done: Always is ticked on %s's row. Undo puts it back."] = "Hecho: Siempre está marcado en la fila de %s. Deshacer lo devuelve."
+L["Find the part you miss below, or use Pick a frame on screen."] = "Busca abajo la parte que echas de menos, o usa Elegir un marco en pantalla."
+L["Found by name, or by what players call it."] = "Se encuentra por nombre, o por cómo lo llaman los jugadores."
+L["LIKELY CAUSE"] = "CAUSA PROBABLE"
+L["Nothing is broken."] = "Nada está roto."
+L["See the fight"] = "Ver la disputa"
+L["Show it ticks Always on %s's row (Standard Frames), so it shows all through CineMode. Nothing else changes, and you can undo it."] = "Mostrar marca Siempre en la fila de %s (Marcos estándar), así se muestra durante todo CineMode. No cambia nada más, y puedes deshacerlo."
+L["The switch on the Interface page's General icon is off, so every part shows as the game has it"] = "El interruptor del icono General de la página Interfaz está desactivado, así que cada parte se muestra como la tiene el juego"
+
+-- Camera/MouseLook.lua
+L["Cinematic stopped"] = "Cinematic detenido"
+L["Hides the cursor and turns the camera with the mouse, with no button held. Press the key again to get the cursor back."] = "Oculta el cursor y gira la cámara con el ratón, sin mantener ningún botón. Pulsa la tecla otra vez para recuperar el cursor."
+L["The cursor comes back while a window, a popup or your bags are open, you type, or a spell waits for its spot on the ground, and goes again after."] = "El cursor vuelve mientras hay una ventana, un aviso o tus bolsas abiertos, escribes, o un hechizo espera su punto en el suelo, y se va otra vez después."
+L["a popup"] = "un aviso"
+L["a spell waits for its spot"] = "un hechizo espera su punto"
+L["a window"] = "una ventana"
+L["its tab is off"] = "su pestaña está desactivada"
+L["on a flight path"] = "en una ruta de vuelo"
+L["the Shoulder Cam is off"] = "la Cámara al hombro está desactivada"
+L["the bags"] = "las bolsas"
+L["the cursor holds something"] = "el cursor sostiene algo"
+L["the key"] = "la tecla"
+L["the rule editor"] = "el editor de reglas"
+L["the settings"] = "los ajustes"
+L["typing"] = "escribes"
+
+-- Options.lua
+L["Its rows in the Interface hub set when it shows in CineMode: always, in fights, or in certain places."] = "Sus filas del centro Interfaz fijan cuándo se muestra en CineMode: siempre, en combates o en ciertos lugares."
+
+-- UI/WhyChanges.lua
+L["%s and Cinematic keep moving it back."] = "%s y Cinematic siguen devolviéndolo a su sitio."
+L["%s and Cinematic keep showing and hiding it against each other."] = "%s y Cinematic siguen mostrándolo y ocultándolo el uno contra el otro."
+L["%s and Cinematic keep sizing it back."] = "%s y Cinematic siguen devolviéndole su tamaño."
+L["%s and Cinematic keep taking it from each other."] = "%s y Cinematic siguen quitándoselo el uno al otro."
+L["%s and Cinematic keep undoing each other's fade."] = "%s y Cinematic siguen deshaciendo la atenuación del otro."
+L["Fades"] = "Atenúa"
+L["Reparents"] = "Cambia de marco padre"
+L["Shows and hides"] = "Muestra y oculta"
+L["Sizes"] = "Cambia el tamaño"
+L["fading a part of it refused"] = "se rechazó atenuar una parte"
+L["fading it refused"] = "se rechazó atenuarlo"
+L["placing a part of it refused"] = "se rechazó colocar una parte"
+L["placing it refused"] = "se rechazó colocarlo"
+L["putting a part of it in another frame refused"] = "se rechazó poner una parte en otro marco"
+L["putting it in another frame refused"] = "se rechazó ponerlo en otro marco"
+L["showing or hiding a part of it refused"] = "se rechazó mostrar u ocultar una parte"
+L["showing or hiding it refused"] = "se rechazó mostrarlo u ocultarlo"
+L["sizing a part of it refused"] = "se rechazó cambiar el tamaño de una parte"
+L["sizing it refused"] = "se rechazó cambiarle el tamaño"
+
+-- UI/WhyPanel.lua
+L["Frame fights"] = "Disputas de marcos"
+L["Nothing here is called \"%s\". Some things aren't in this list: use Pick a frame on screen and point at it, and it says what it is."] = "Aquí nada se llama \"%s\". Algunas cosas no están en esta lista: usa Elegir un marco en pantalla y señálalo, y te dice qué es."
+L["Press Ctrl+C to copy this, then paste it to us on Discord or in a bug report. It's short on purpose: what looks wrong, the rows you had open or searched, and what happened lately. Full report lists every row."] = "Pulsa Ctrl+C para copiar esto y pégalo en Discord o en un informe de error. Es corto a propósito: lo que parece mal, las filas que tenías abiertas o buscadas, y lo que pasó hace poco. El informe completo lista cada fila."
+L["Problems"] = "Problemas"
+L["Skipped or held"] = "Omitidos o retenidos"
