@@ -193,6 +193,8 @@ OFFLINE_TESTS = [
     ("You level up card: Cheer, Congratulate, Commend", "Tools/offline/youlevelemotes.lua"),
     ("Emote Vision guild card: on the guild list too (Forever's Horde Lilith), forever", "Tools/offline/emoteguild.lua", "forever"),
     ("Emote Vision guild card: on the guild list too, retail", "Tools/offline/emoteguild.lua", "retail"),
+    ("Emote Vision: one Show in row over every moment, a row for each (boss kill's too), not bg for new installs, forever", "Tools/offline/emoteallrow.lua", "forever"),
+    ("Emote Vision: one Show in row over every moment, retail", "Tools/offline/emoteallrow.lua", "retail"),
     ("Players by their whole name (Forever surnames): name key, duels, forever", "Tools/offline/forevernames.lua", "forever"),
     ("Players by their whole name: name key, duels, retail", "Tools/offline/forevernames.lua", "retail"),
     ("Auto-Hide UI: Mouseover groups on, and back on for players on it", "Tools/offline/autohidemouseover.lua"),

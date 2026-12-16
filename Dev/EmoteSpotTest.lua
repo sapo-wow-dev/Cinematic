@@ -56,12 +56,45 @@ end
 
 local dropped -- { x, y } where step 1 left it
 
+-- The first visible text on the window with this words (a heading, a row's name).
+local function FindText(root, text)
+	if not root then return nil end
+	for _, region in ipairs({ root:GetRegions() }) do
+		if region.GetText and region:IsVisible() and region:GetText() == text then return region end
+	end
+	for _, child in ipairs({ root:GetChildren() }) do
+		local found = FindText(child, text)
+		if found then return found end
+	end
+end
+
+-- The master row's rule set for the test: yours kept, put back by the def's putBack.
+local function SetMasterRule(r, rule)
+	ns.db.frameRules = ns.db.frameRules or {}
+	r:Keep("rule:emote:all", ns.db.frameRules["emote:all"])
+	ns.db.frameRules["emote:all"] = rule
+end
+
 ns.TestKit.Define({
 	name = "emotespot",
 	key = "emoteSpotTest",
 	title = "Emote Vision card keeps its dragged spot",
 	about = "a dragged Emote card stays put with Look and Enable Style off; Position row on Works Everywhere",
-	settings = { "emoteVision", "emoteStyle", "styleGeneral", "emoteVisionSpot", "emoteVisionX", "emoteVisionY" },
+	-- (Every Emote Vision card was gated behind the one Show in row, 2026-12-16: its steps below.)
+	gamepad = false,
+	settings = { "emoteVision", "emoteStyle", "styleGeneral", "emoteVisionSpot", "emoteVisionX", "emoteVisionY",
+		"emoteVisionAllAlways" },
+	putBack = function(extra)
+		local n = 0
+		for key, rule in pairs(extra) do
+			if key == "rule:emote:all" then
+				ns.db.frameRules = ns.db.frameRules or {}
+				ns.db.frameRules["emote:all"] = rule ~= "<nil>" and rule or nil
+				n = n + 1
+			end
+		end
+		return n .. " row rule(s) put back"
+	end,
 	context = function()
 		local db = ns.db or {}
 		return ("emoteVision %s, emoteStyle %s, styleGeneral %s, spot %s %s,%s"):format(tostring(db.emoteVision),
@@ -133,6 +166,97 @@ ns.TestKit.Define({
 			r:Sleep(1.5)
 			r:Verdict(ok and FindButton(panel, "Move") == nil, "Look tab has no Move button now")
 			r:Shot("Look tab", { behind = panel })
+			Close()
+		end },
+		-- (The one Show in row over every moment, 2026-12-16: its rule "" and
+		-- Always off says no to every moment, the boss kill's Dungeon and Boss
+		-- too; Always on is not what holds any of them. Offline:
+		-- Tools/offline/emoteallrow.lua. Here the real game's rows.)
+		{ key = "master", title = "the master Show in row gates every moment", handsOff = true, run = function(r)
+			r:Set("emoteVision", true)
+			SetMasterRule(r, "")
+			r:Set("emoteVisionAllAlways", false)
+			ns.BumpSettings()
+			local keys = ns.EmoteVisionRowKeys and ns.EmoteVisionRowKeys() or {}
+			r:Verdict(#keys > 10, "rows listed: " .. #keys)
+			local held, notHeld = 0, {}
+			for _, key in ipairs(keys) do
+				local id = key:match("^emote:(.+)$")
+				if id and id ~= "all" then
+					local why = ns.EmoteVisionWhy({ kind = id })
+					r:Log(("  Always off: %s -> %s"):format(id, tostring(why)))
+					if type(why) == "string" and why:find("Emote Vision Show in row", 1, true) then
+						held = held + 1
+					else
+						notHeld[#notHeld + 1] = id
+					end
+				end
+			end
+			r:Verdict(#notHeld == 0 and held == #keys - 1,
+				("master off holds every moment: %d of %d (not held: %s)"):format(held, #keys - 1,
+				table.concat(notHeld, ", ")))
+			r:Set("emoteVisionAllAlways", true)
+			ns.BumpSettings()
+			local blamed = {}
+			for _, key in ipairs(keys) do
+				local id = key:match("^emote:(.+)$")
+				if id and id ~= "all" then
+					local why = ns.EmoteVisionWhy({ kind = id })
+					if type(why) == "string" and why:find("Emote Vision Show in row", 1, true) then blamed[#blamed + 1] = id end
+				end
+			end
+			r:Verdict(#blamed == 0, "master Always on: held by it: " .. (#blamed == 0 and "none" or table.concat(blamed, ", ")))
+			-- (As new installs have it: the rule "not bg" in the open world says yes.)
+			SetMasterRule(r, "not bg")
+			ns.BumpSettings()
+			-- (The game's own word for where you are: a battleground or arena says "pvp"/"arena".)
+			local _, kind = IsInInstance()
+			local inPvp = kind == "pvp" or kind == "arena"
+			local on = ns.RowOnNow("emote:all", nil, true)
+			r:Log(("  rule not bg here (instance type %s): master row %s"):format(tostring(kind), tostring(on)))
+			r:Verdict(on == (not inPvp),
+				("not bg: the master row says %s here (%s)"):format(on and "yes" or "no", inPvp and "a battleground or arena" or "not one"))
+		end },
+		{ key = "masterpage", title = "the master row on the page", handsOff = true, run = function(r)
+			local panel = _G.SettingsPanel or UIParent
+			local ok = pcall(ns.OpenOptions, "Emote Vision")
+			r:Sleep(1.5)
+			r:Verdict(ok, "Emote Vision opened")
+			local header = FindText(panel, "Show in")
+			-- (The page's title says Emote Vision too: the one under the header.)
+			local row
+			local function Under(root)
+				for _, region in ipairs({ root:GetRegions() }) do
+					if region.GetText and region:IsVisible() and region:GetText() == "Emote Vision" and header
+						and region:GetTop() and region:GetTop() < header:GetTop() then
+						row = row or region
+					end
+				end
+				for _, child in ipairs({ root:GetChildren() }) do Under(child) end
+			end
+			if header then Under(panel) end
+			r:Verdict(header ~= nil, "a Show in header is on the page")
+			r:Verdict(row ~= nil, "the Emote Vision row is under it")
+			-- (Under its header, over the Moments header: the column headings sit between
+			-- the header and the row, so no fixed distance. q8875 run 1 failed an 80 px guess.)
+			-- (The breadcrumb at the top says Moments too, q2bb8: the one under the row.)
+			local moments
+			local function Below(root)
+				for _, region in ipairs({ root:GetRegions() }) do
+					if region.GetText and region:IsVisible() and region:GetText() == "Moments" and row
+						and region:GetTop() and region:GetTop() < row:GetTop() then
+						moments = moments or region
+					end
+				end
+				for _, child in ipairs({ root:GetChildren() }) do Below(child) end
+			end
+			if row then Below(panel) end
+			if header and row then
+				r:Verdict(row:GetTop() < header:GetTop() and moments ~= nil,
+					("the row sits under its header (%d px) and over the Moments header (%s)"):format(
+					math.floor(header:GetTop() - row:GetTop()), moments and "found below it" or "none below it"))
+			end
+			r:Shot("Emote Vision page: Show in row", { behind = panel })
 			Close()
 		end },
 	},

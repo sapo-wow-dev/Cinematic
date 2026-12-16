@@ -7253,6 +7253,33 @@ STEPS[#STEPS + 1] = function()
 	ns.db.revivedRuleOldV1 = true
 end
 
+-- Emote Vision's one Show in row over every moment ("emote:all") starts as
+-- "not bg" since 2026-12-16 (Visions/EmoteVision.lua's RULE_DEFAULTS), for new
+-- installs and a Reset only: a player from before keeps it unset, so their
+-- cards show everywhere as they did (its Always starts ticked). Their
+-- settings, saved profiles and reset points get "" where unset (a rule they
+-- cleared stays ""). Once.
+-- Cost: once ever, one table read per saved profile.
+-- (db: the saved settings; Tools/offline/emoteallrule.lua hands in pretend ones.)
+function ns.EmoteAllRuleOldForOld(db)
+	local function Pin(store)
+		if type(store) ~= "table" then return end
+		store.frameRules = type(store.frameRules) == "table" and store.frameRules or {}
+		if store.frameRules["emote:all"] == nil then store.frameRules["emote:all"] = "" end
+	end
+	Pin(db)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for _, saved in pairs(type(list) == "table" and list or {}) do
+			if type(saved) == "table" then Pin(type(saved.settings) == "table" and saved.settings or saved) end
+		end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.emoteAllRuleOldV1 then return end
+	if not ns.newInstall then ns.EmoteAllRuleOldForOld(ns.db) end
+	ns.db.emoteAllRuleOldV1 = true
+end
+
 -- The Icons tab's rows (PlateIcons.lua) all off to start with since
 -- 2026-12-09 (the user: the welcome window's setups, Cinematic layout or
 -- not). A new install and a Reset get them off; a player from before keeps

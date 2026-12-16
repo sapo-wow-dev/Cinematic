@@ -399,27 +399,41 @@ end
 -- Where: a Show in row for each moment ("emote:<id>", its Always
 -- emoteVisionAlways<Id>), Always ticked to start with (a fight still holds a
 -- card back: WhyWaiting); unticked, Out of combat is. An outside moment's
--- (Buff): World and City, no Always. A soon moment (a boss kill's) has none:
--- it waits for no Show in row.
+-- (Buff): World and City, no Always. A soon moment (a boss kill's, 2026-12-16)
+-- has one too, Always ticked to start with: it still waits for the fight and
+-- its "after" time, as it did before it had a row.
+-- And above them all, one row for the whole page (ns.EMOTE_MASTER_KEY, its Always
+-- emoteVisionAllAlways): every moment waits for it too (WhyWaiting). Its start
+-- is "not bg" (no battlegrounds or arenas) for new installs and a Reset only;
+-- a player from before keeps it unset, Migrations.lua's emoteAllRuleOldV1.
 local function RowKey(id) return "emote:" .. id end
 local function AlwaysKey(id) return "emoteVisionAlways" .. id end
+-- (Fields of ns, not locals: this chunk is at the local cap.)
+ns.EMOTE_MASTER_KEY, ns.EMOTE_MASTER_ALWAYS = "emote:all", "emoteVisionAllAlways"
+DEFAULTS[ns.EMOTE_MASTER_ALWAYS] = true
+ns.CINE_SHOW_SETTING[ns.EMOTE_MASTER_KEY] = ns.EMOTE_MASTER_ALWAYS
+ns.RULE_DEFAULTS[ns.EMOTE_MASTER_KEY] = "not bg"
 for _, moment in ipairs(MOMENTS) do
-	if not moment.soon then
-		local key = RowKey(moment.id)
-		DEFAULTS[AlwaysKey(moment.id)] = not (moment.outside or moment.rule or moment.places)
-		ns.CINE_SHOW_SETTING[key] = AlwaysKey(moment.id)
-		if moment.rule then
-			ns.RULE_DEFAULTS[key] = moment.rule
-		elseif moment.places then
-			-- (Its own place columns to start with: Migrations.lua's emotePlateCardsCitiesV1.)
-			for _, list in ipairs(moment.places) do ns.LIST_DEFAULTS[list][key] = true end
-		elseif moment.outside then
-			ns.LIST_DEFAULTS.worldShow[key] = true
-			ns.LIST_DEFAULTS.cityShow[key] = true
-		else
-			ns.LIST_DEFAULTS.quietShow[key] = true
-		end
+	local key = RowKey(moment.id)
+	DEFAULTS[AlwaysKey(moment.id)] = not (moment.outside or moment.rule or moment.places)
+	ns.CINE_SHOW_SETTING[key] = AlwaysKey(moment.id)
+	if moment.rule then
+		ns.RULE_DEFAULTS[key] = moment.rule
+	elseif moment.places then
+		-- (Its own place columns to start with: Migrations.lua's emotePlateCardsCitiesV1.)
+		for _, list in ipairs(moment.places) do ns.LIST_DEFAULTS[list][key] = true end
+	elseif moment.outside then
+		ns.LIST_DEFAULTS.worldShow[key] = true
+		ns.LIST_DEFAULTS.cityShow[key] = true
+	else
+		ns.LIST_DEFAULTS.quietShow[key] = true
 	end
+end
+-- (Dev's emoterowgate.lua: every moment has its row.)
+function ns.EmoteVisionRowKeys()
+	local keys = { ns.EMOTE_MASTER_KEY }
+	for _, moment in ipairs(MOMENTS) do keys[#keys + 1] = RowKey(moment.id) end
+	return keys
 end
 -- The one row all the moments had before (its Always: emoteVisionAlways).
 local OLD_ROW = "emote:vision"
@@ -1915,8 +1929,8 @@ end
 -- Whether it shows here now (its page, its Show in row, standing still if
 -- it says so).
 -- (Why not, for the log: nil when it can. A boss kill's own card (kind.soon):
--- out of the fight and its "after" time come, no calm or Show in row to wait
--- for.)
+-- out of the fight and its "after" time come, then its Show in row as any
+-- moment's: Always to start with, so no calm to wait for unless you untick it.)
 local function WhyWaiting(moment)
 	if not ns.EmoteVisionOnFor(moment and moment.kind) then return "page off (or CineMode off)" end
 	if Fighting() then return "in a fight" end
@@ -1924,17 +1938,20 @@ local function WhyWaiting(moment)
 	if ns.Flag(UnitIsDeadOrGhost("player")) then return "dead" end
 	if ns.EmoteOpt("emoteVisionStill") and ns.playerMoving then return "moving" end
 	local kind = moment and MOMENT[moment.kind]
-	if kind and kind.soon then
-		if moment.after and GetTime() < moment.after then return "just killed" end
-		return nil
-	end
 	if not kind then return nil end
+	-- (A boss kill's card: its "after" time first, then its row as any.)
+	if kind.soon and moment.after and GetTime() < moment.after then return "just killed" end
+	-- (The page's one row over them all, then the moment's own.)
+	local allOk, allHere = pcall(ns.RowOnNow, ns.EMOTE_MASTER_KEY, nil, true)
+	if not (allOk and allHere) then return "the Emote Vision Show in row says no (the place, the calm after a fight, or its rule)" end
 	local ok, here = pcall(ns.RowOnNow, RowKey(kind.id), nil, true)
 	if not (ok and here) then return "its Show in row says no (the place, the calm after a fight, or its rule)" end
 end
 local function Allowed(moment)
 	return WhyWaiting(moment) == nil
 end
+-- (Dev's and the offline emoteallrow.lua: why a moment { kind, after } waits.)
+function ns.EmoteVisionWhy(moment) return WhyWaiting(moment) end
 
 -- The next queued moment once it can show (out of a fight and the calm
 -- after it, standing still...); the old ones dropped. Asks again each
@@ -3345,16 +3362,16 @@ function ns.EmoteVisionDebug()
 	nameLink.Report("emotevision: ")
 	-- (Each row's answer now: the moments that say no.)
 	local no = {}
-	for _, moment in ipairs(MOMENTS) do
-		if not moment.soon then
-			local ok, here = pcall(ns.RowOnNow, RowKey(moment.id), nil, true)
-			if not ok then
-				no[#no + 1] = moment.id .. " (error)"
-			elseif not here then
-				no[#no + 1] = moment.id
-			end
+	local function Ask(label, key)
+		local ok, here = pcall(ns.RowOnNow, key, nil, true)
+		if not ok then
+			no[#no + 1] = label .. " (error)"
+		elseif not here then
+			no[#no + 1] = label
 		end
 	end
+	Ask("ALL", ns.EMOTE_MASTER_KEY)
+	for _, moment in ipairs(MOMENTS) do Ask(moment.id, RowKey(moment.id)) end
 	ns.Print(("emotevision: page %s; Show in says no for %s; place %s; fighting %s; moving %s (still only %s); " ..
 		"queued %d; card %s"):format(
 		tostring(ns.Setting("emoteVision")), #no > 0 and table.concat(no, ", ") or "none", tostring(ns.GetPlaceType()),
@@ -4044,15 +4061,15 @@ local function MomentsGrid(kit, content, stack, plates)
 	end
 
 	-- Each moment's Show in row, a When line at the top of its open section, as
-	-- a scene's or a card's drawer has it (a boss kill's: none, it waits for no
-	-- row). Its lists kept for the page's Reset.
+	-- a scene's or a card's drawer has it (a boss kill's too, 2026-12-16). Its
+	-- lists kept for the page's Reset.
 	local grid = ns.GRID_KIT
 	local WHEN_OPTS = { anyFight = true, quiet = true, omit = { enemyShow = true, friendlyShow = true } }
 	local WHEN_LAYOUT = { groups = { ns.GRID_COMBAT, ns.GRID_LOCATION }, edit = true }
 	local WHEN_LABEL_W = 60
 	local whens = {}
 	for _, moment in ipairs(MOMENTS) do
-		if not moment.soon and Here(moment) then
+		if Here(moment) then
 			local key = RowKey(moment.id)
 			kit.RecordKey(content, AlwaysKey(moment.id))
 			for _, list in ipairs({ "combatShow", "calmShow", "quietShow", "camShow", "enemyShow", "friendlyShow",
@@ -4063,7 +4080,7 @@ local function MomentsGrid(kit, content, stack, plates)
 		end
 	end
 	local function When(moment)
-		if moment.soon or not ns.GRID_MENUS then return nil end
+		if not ns.GRID_MENUS then return nil end
 		if whens[moment.id] then return whens[moment.id] end
 		local key, alwaysKey = RowKey(moment.id), AlwaysKey(moment.id)
 		local function Key() return key end
@@ -4597,6 +4614,19 @@ function ns.CreateEmoteVisionPanel(kit)
 	-- login: Options.lua's lazyPages, 2026-12-03. Not indented a step more.)
 	local function MakeBody()
 	local stack = kit.Stack(switch, "check")
+	-- Where: the one Show in row over every moment (the default one, as Damage
+	-- Vision's): "not bg" to start with for new installs. Each moment's own
+	-- When line is in its section below, and has to say yes too.
+	local header = stack:Header(content, L["Show in"])
+	local lastRow = ns.ShowTable(content, header, {
+		opts = { anyFight = true }, underHeader = true,
+		{ key = ns.EMOTE_MASTER_KEY, label = L["Emote Vision"], alwaysKey = ns.EMOTE_MASTER_ALWAYS,
+			alwaysOn = function() return ns.GetDB()[ns.EMOTE_MASTER_ALWAYS] end,
+			setAlways = function(value) ns.GetDB()[ns.EMOTE_MASTER_ALWAYS] = value Changed() end,
+			alwaysTip = L["Shows wherever you are, but never in a fight. A card that comes up in a fight waits for it to end."],
+			apply = Changed },
+	}, L["Emote Vision"])
+	stack:Continue(lastRow, "label")
 	-- The preview (ns.MakeEmoteVisionPreview, above): under the switch, the
 	-- moments under it; a moment's band pointed at shows its card.
 	local preview = ns.MakeEmoteVisionPreview(content)
