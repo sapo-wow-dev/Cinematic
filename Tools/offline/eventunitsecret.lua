@@ -119,8 +119,8 @@ end
 -- A secret case: no error, nothing used the secret, issecretvalue asked about it.
 local function SecretCase(label, frame, handler, event)
 	-- (Section 12 sites: one CELL handler key per site, so the audit sees each guard alone.)
-	local site = label:match("^12%a secret (%S+)")
-	if site then section = "12-" .. site end
+	local site = label:match("^1[23]%a secret (%S+)")
+	if site then section = (label:sub(1, 2) == "13" and "13-" or "12-") .. site end
 	local ok, at, asked, touches, err = Fire(frame, handler, event, SECRET)
 	Check(label .. ": no error", ok, ok and nil or (at or tostring(err):match("^[^\n]*")))
 	Check(label .. ": nothing used the secret", touches == 0, touches .. " uses")
@@ -515,6 +515,39 @@ do
 end
 -- luacheck: pop
 
+-- 13. Group D hits (2026-12-16, Tools/offline/secretlint.py): two handlers that compared the event's unit with "player"
+--     unguarded. A secret unit counts as "not the player's": skipped, as the old compare's error stopped them at the same line.
+Section("13 Group D unit compares")
+do
+	local frame, handler = HandlerAt("UI/CooldownRing.lua", 'watcher:SetScript("OnEvent", function(_, event, unit, _, spellID)')
+	if not frame then Missing("13a CooldownRing", handler) else
+		local ok = Fire(frame, handler, "UNIT_AURA", "party1")
+		Check("13a plain UNIT_AURA party1: no error", ok)
+		for _, event in ipairs({ "UNIT_AURA", "UNIT_ABSORB_AMOUNT_CHANGED", "UNIT_SPELLCAST_SUCCEEDED" }) do
+			SecretCase("13a secret CooldownRing " .. event, frame, handler, event)
+		end
+	end
+	frame, handler = HandlerAt("UI/Tracking.lua", 'changeWatcher:SetScript("OnEvent", function(_, event, unit)')
+	if not frame then Missing("13b Tracking", handler) else
+		local idx
+		for i = 1, 20 do
+			if debug.getupvalue(handler, i) == "trackingChanged" then idx = i break end
+		end
+		Check("13b setup: trackingChanged is an upvalue", idx ~= nil)
+		if idx then
+			local function Changed() return select(2, debug.getupvalue(handler, idx)) end
+			debug.setupvalue(handler, idx, false)
+			Fire(frame, handler, "UNIT_AURA", "party1")
+			Check("13b plain UNIT_AURA party1: not marked changed", Changed() == false)
+			Fire(frame, handler, "UNIT_AURA", "player")
+			Check("13b plain UNIT_AURA player: marked changed", Changed() == true)
+			debug.setupvalue(handler, idx, false)
+			SecretCase("13b secret Tracking UNIT_AURA", frame, handler, "UNIT_AURA")
+			Check("13b secret UNIT_AURA: not marked changed (skipped)", Changed() == false)
+		end
+	end
+end
+
 -- 11. The skip's log: one 'safety' line per place, once a session, counted over the whole run.
 do
 	local places = { "Enemies in yd fade plate events", "Plate marks counter", "Plate parts threat and target events",
@@ -524,7 +557,8 @@ do
 		"Plate wake", "Plate parts plate events", "Plate sleep events", "Row look plate events", "Plate layout plate events",
 		"Name row look plate events", "Plate cast style plate events", "Plate health style plate events",
 		"Addon support plate added", "Rare spotted card plate added", "Heal Vision plate unit", "Quest mob read",
-		"Marker watcher plate added", "Core plate added" }
+		"Marker watcher plate added", "Core plate added",
+		"Drain ring events", "Tracking change events" }
 	local seen = {}
 	for _, line in ipairs(safetyLines) do
 		for _, place in ipairs(places) do

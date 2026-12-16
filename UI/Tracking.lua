@@ -94,6 +94,7 @@ for _, event in ipairs({ "MINIMAP_UPDATE_TRACKING", "PLAYER_ENTERING_WORLD" }) d
 	pcall(changeWatcher.RegisterEvent, changeWatcher, event)
 end
 changeWatcher:SetScript("OnEvent", function(_, event, unit)
+	if issecretvalue and issecretvalue(unit) then return ns.NoteSecretSkip("Tracking change events") end
 	if event ~= "UNIT_AURA" or unit == "player" then
 		trackingChanged = true
 	end

@@ -854,6 +854,7 @@ ns.CooldownRingSoon = Soon -- (Update: a tooltip left for the next look)
 if ns.OnCooldownViewerChange then ns.OnCooldownViewerChange(function() Soon("viewer hook") end) end
 watcher:SetScript("OnEvent", function(_, event, unit, _, spellID)
 	if event == "PLAYER_REGEN_ENABLED" then return Soon("fight over") end
+	if issecretvalue and issecretvalue(unit) then return ns.NoteSecretSkip("Drain ring events") end
 	if unit ~= "player" then return end
 	if event == "UNIT_SPELLCAST_SUCCEEDED" then
 		local id = Plain(spellID)
