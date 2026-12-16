@@ -22,8 +22,12 @@
 --             over 50 ms; how long, how many (PASS/FAIL)
 --   again     the same screen looked at again: nothing new, so the kept
 --             list's keys hold (PASS/FAIL)
---   lbprompt  in a group with raid-style party frames: the LB prompt is
---             listed by its global path; else SKIP, with why
+--             nor the PRD's power bar the Personal resource bar row holds
+--             (run qcd67 listed it: it ignores the display's alpha on purpose)
+--   lbprompt  in a group with raid-style party frames, CineMode on: Players
+--             hidden (its In a group, Battlegrounds and Instances ticks too), the LB prompt shown, faded by its row (effective alpha
+--             0) and not listed; Players on Always, it's back up; a shot each.
+--             Solo: SKIP, with why
 -- Into CinematicDB.uncoveredTestLog. Dev copy only.
 local ADDON_NAME, ns = ...
 
@@ -32,6 +36,9 @@ local function RaidStyle()
 	local editMode = rawget(_G, "EditModeManagerFrame")
 	return editMode and editMode.UseRaidStylePartyFrames and editMode:UseRaidStylePartyFrames() or false
 end
+
+-- The place lists whose ticks start on for the raid frames' Players (Frames.lua PLACE_SHOW_DEFAULTS).
+local PLACES = { "groupShow", "bgShow", "instanceShow" }
 
 local DECOYS = "CinematicUncoveredDecoys" -- (a global holding a stand-in, as the game's footers are held)
 
@@ -81,7 +88,7 @@ ns.TestKit.Define({
 	title = "Uncovered frames finder",
 	about = "the uncovered-frames finder on stand-ins and on the real screen, nothing to do",
 	gamepad = true,
-	settings = { "cineShow", "frameRules", "rowFollow" }, -- (rowsfade's rows: put back after)
+	settings = { "cineShow", "frameRules", "rowFollow", "groupShow", "bgShow", "instanceShow" }, -- (rowsfade's and lbprompt's rows: put back after)
 	context = function()
 		return ("gamepad UI %s, %s, raid-style party %s, CineMode %s"):format(
 			tostring(ns.IsGamePadOn and ns.IsGamePadOn()), IsInRaid() and "raid" or IsInGroup() and "party" or "solo",
@@ -221,6 +228,16 @@ ns.TestKit.Define({
 				local item = Has(found, function(each) return (each.hint or each.path) == path end)
 				r:Verdict(not item, path .. " isn't listed" .. (item and (": " .. item.why) or ""))
 			end
+			-- Run qcd67's: the PRD power bar the resource row holds (ignoring the display's alpha on purpose).
+			local power = Field(rawget(_G, "PersonalResourceDisplayFrame"), "PowerBar")
+			if power then
+				local item = Has(found, function(each) return each.frame == power end)
+				r:Log(("  PRD PowerBar: visible %s, held by its row %s, ignores parent alpha %s, alpha %s"):format(
+					tostring(ns.Flag(power:IsVisible())), tostring(ns.IsHeldPowerBar(power)),
+					tostring(ns.Flag(power:IsIgnoringParentAlpha())), Num(power:GetAlpha())))
+				r:Verdict(not item, "the PRD power bar isn't listed"
+					.. (item and (": " .. item.why) or ""))
+			end
 			r:Log(("%d found (%d new), %d frames looked at, %.1f ms over %d slices, max slice %.1f ms, situation %s"):format(
 				#found, result.new or 0, result.counts.visited, result.ms, result.slices, result.maxSlice or -1,
 				result.situation))
@@ -243,16 +260,57 @@ ns.TestKit.Define({
 				#result.found))
 		end },
 		{ key = "lbprompt", title = "the LB prompt on the party frames", handsOff = true, run = function(r)
+			-- (Shown by the game whenever the gamepad UI is on in a group with
+			-- raid-style frames: RaidTargetDPAD.lua, UpdateVisibility. Not the LB press.)
 			local raidStyle = RaidStyle()
 			if not (ns.IsGamePadOn() and IsInGroup() and (IsInRaid() or raidStyle)) then
 				return r:Skip(("needs the gamepad UI on, in a group with raid-style frames (gamepad %s, group %s, raid-style %s)")
 					:format(tostring(ns.IsGamePadOn()), tostring(IsInGroup()), tostring(raidStyle)))
 			end
-			local result = Look(r)
+			-- Players hidden, the prompt following it (its row's start). (Players'
+			-- In a group, Battlegrounds and Instances ticks are on to start with:
+			-- off too, or grouped, in a battleground or a dungeon it shows.)
+			local show, rules, follow = Copy(ns.db.cineShow), Copy(ns.db.frameRules), Copy(ns.db.rowFollow)
+			show.raidplayers, rules.raidplayers, follow.raidplayers = false, nil, nil
+			show.grouptargeting, rules.grouptargeting, follow.grouptargeting = nil, nil, nil
+			for _, list in ipairs(PLACES) do
+				local place = Copy(ns.db[list])
+				place.raidplayers, place.grouptargeting = false, nil
+				r:Set(list, place)
+			end
+			r:Set("cineShow", show)
+			r:Set("frameRules", rules)
+			r:Set("rowFollow", follow)
+			if not Steps.Cine(r, true) then return end
+			r:Sleep(2)
+			local legend = Field(rawget(_G, "RaidTargetingFreeSelection"), "raidTargetingFooter", "inputLegend")
+			if not legend then return r:Fail("the game hasn't made the LB prompt (RaidTargetingFreeSelection.raidTargetingFooter.inputLegend)") end
+			local function Read(label)
+				local parent = legend:GetParent()
+				local alpha, effective = legend:GetAlpha(), legend:GetEffectiveAlpha()
+				r:Log(("  %s: shown %s, alpha %s, effective %s, parent %s (visible %s)"):format(label,
+					tostring(ns.Flag(legend:IsShown())), Num(alpha), Num(effective),
+					tostring(parent and parent:GetDebugName()), tostring(parent and ns.Flag(parent:IsVisible()))))
+				return alpha, effective
+			end
+			local _, effective = Read("Players hidden")
+			r:Verdict(ns.Flag(legend:IsShown()) == true, "the game shows the LB prompt in this group")
+			r:Verdict(ns.IsFaded(legend), "the LB prompt is faded by a row")
+			r:Verdict(type(effective) == "number" and effective < 0.05, "Players hidden: the LB prompt gone, effective " .. Num(effective))
+			r:Shot("LB prompt, Players hidden: gone", { before = 0.5 })
+			local result = Look(r, { noSave = true })
 			local item = Has(result and result.found, function(each)
-				return (each.hint or ""):find("^RaidTargetingFreeSelection%.raidTargetingFooter") ~= nil
+				return (each.hint or each.path or ""):find("raidTargetingFooter", 1, true) ~= nil
 			end)
-			r:Verdict(item ~= nil, "the LB prompt is listed: " .. tostring(item and (item.hint .. ", " .. item.why)))
+			r:Verdict(not item, "the LB prompt isn't listed" .. (item and (": " .. item.why) or ""))
+			-- Players on Always: the prompt comes up with them.
+			show = Copy(ns.db.cineShow)
+			show.raidplayers = true
+			r:Set("cineShow", show)
+			r:Sleep(3)
+			_, effective = Read("Players on Always")
+			r:Verdict(type(effective) == "number" and effective > 0.95, "Players on Always: the LB prompt up, effective " .. Num(effective))
+			r:Shot("LB prompt, Players on Always: up", { before = 0.5 })
 		end },
 	},
 })

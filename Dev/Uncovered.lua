@@ -186,9 +186,12 @@ end
 -- Faded by us, though not a row's frame (2026-12-16, run q9b1e listed them):
 -- the XP and rep bars' slots, whose insides their stand-ins fade
 -- (StatusBars.lua: the slots' own alpha is the game's), and parts we detach
--- to fade apart (ns.DetachWhileFading: the minimap header's art).
+-- to fade apart (ns.DetachWhileFading: the minimap header's art), and the
+-- personal resource display's power bars the Personal resource bar row holds
+-- (ignoring the display's alpha on purpose: run qcd67 listed PowerBar).
 local function FadedByUs(object)
 	if ns.IsOwnDetached and ns.IsOwnDetached(object) then return true end
+	if ns.IsHeldPowerBar and ns.IsHeldPowerBar(object) then return true end
 	local bars = ns.StatusBars
 	if bars and bars.SLOTS then
 		local name = Call(object, "GetName")

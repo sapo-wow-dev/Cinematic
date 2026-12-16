@@ -13539,6 +13539,11 @@ do
 		bar:SetAlpha(1)
 	end
 
+	-- Whether the resource row holds this bar (its alpha ours, not its display's):
+	-- the uncovered finder, Dev/Uncovered.lua, listed the held bar as ignoring its
+	-- faded display (run qcd67, 2026-12-16). One lookup.
+	function ns.IsHeldPowerBar(bar) return held[bar] ~= nil end
+
 	-- (Between passes, while the bars' secret alpha fades: PersonalResources.lua's driver.)
 	function ns.RedrawPowerBars()
 		local ease = personalPower.secretEase

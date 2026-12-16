@@ -59,3 +59,31 @@ currency box sits; is the LB prompt faded once the game has made it (needs a gro
   (BackpackTokenFrame.Border, MainStatusTrackingBarContainer, MinimapCluster.Tracking.Background and
   .ZoneTextButton.StateTexture ignoring their faded frames); nothing new a second time. Open: the LB prompt in a
   group with raid-style frames (step lbprompt).
+
+## The three left open by 3e99c76c (2026-12-16)
+
+- PRD power bar (qcd67's one new): not a leak. The Personal resource bar row holds the display's power bars
+  (Frames.lua personalPower: SetIgnoreParentAlpha(true) on purpose, alpha = its row's), so the finder saw a part
+  ignoring its faded display. The finder now asks ns.IsHeldPowerBar (one lookup a frame looked at). Offline:
+  uncoveredprd.lua on the real frames pass (both rows hidden: held, out, not listed; resource row Always: held,
+  up, not listed; a part we don't hold still listed); fails without the fix. Game: step real logs the bar.
+- LB prompt in a group: the game shows it whenever the gamepad UI is on in a group with raid-style frames
+  (RaidTargetDPAD.lua UpdateVisibility), no LB press. Found offline: Players' In a group tick (groupShow) is on to
+  start with, so grouped the Players row, and the prompt with it, stays up unless that's unticked too. Step
+  lbprompt (expectation changed with the user's OK: was "listed", now "faded by its row, not listed, back up with
+  Players on Always") hides Players in cineShow and groupShow. Offline replay of the real step:
+  uncoveredlbkit.lua (good 5 pass; solo SKIP; a prompt that keeps its alpha FAILs).
+- Retail's list: waits on the user's export (exportInterfaceFiles code).
+- qc43b (run 6, new-question): 19 pass, 0 fail, 1 skip. Solo in Ironforge: lbprompt SKIP; the PRD display wasn't up
+  (PowerBar not visible, not held): its check passed without the case; it stays proven offline (uncoveredprd.lua).
+- q6737 (run 7, setup): Warsong Gulch: 0 pass, 2 fail, CineMode never came on. Not this work: a dev test's chat
+  listener (Dev/DrunkCamTest.lua) compared a secret system line, 5 in 3 s, the guard stopped Cinematic, and the
+  buff frame then errored tainted (also seen without a stop, qb2ea 2026-12-05): its own session.
+- q2957, qd46c (runs 8-9): stopped before any step: another session's Support/Polestar.lua called ns.LeaveAlone at
+  load (made in Frames.lua, later in the .toc); then the gamepad UI was off and the battleground ended. In a
+  battleground Players' Battlegrounds tick (on to start with) keeps it up too: the step now unticks group,
+  battleground and instance ticks (uncoveredlbkit.lua bg; fails without).
+- q9cb2 (run 10, setup): 5 pass, 0 fail, no errors. Warsong Gulch, raid, gamepad UI on, CineMode on: the LB prompt
+  shown, on CompactRaidFrameContainer, faded by its row (effective 0) with Players hidden, not listed; Players on
+  Always: back at 1. Shots: hidden, no raid frames, no LB box; Always, raid frames with the LB box under them.
+  The LB prompt in a group: settled. Open: retail's list (no export on this PC yet).
