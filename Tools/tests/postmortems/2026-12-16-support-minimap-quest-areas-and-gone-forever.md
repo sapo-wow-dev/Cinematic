@@ -25,6 +25,17 @@ Date: 2026-12-16. Runs: 9 (budget 3), 3 wasted. Ledger: Tools/tests/quest-area-r
 - Dev/QuestAreaTest.lua step 9 raises the map before CineMode comes on and logs "map up at start" and "areas hidden by us" so a baseline is checked in the log.
 - Not made: a kit-wide check that a managed entry exists before any fade question; it would need each test to name the frame it expects, which is a later kit change.
 
+## Runs 10 to 23 (added when the fix landed; 23 runs in all, budget 3)
+- Runs 10-16 (q8774, qbb92, q319a, q87c5, qdbac, q4d74, q99b1): one guess per run (managed, cleared, order, values, redraw). Run 13 (q87c5) wasted: queued step 12 by number after a step was added before it.
+- Run 17 (qe6cf): the write list of the Minimap at the moment the rings go. It named the hide-then-show cycle; it should have been run 10.
+- Run 18 (q2ede): each write alone with a reload between (mask, icon scale keep the rings). Its blob step was wrong: our hook on every setter recorded the zeros, so "back" wrote 0. Caught before the next run.
+- Run 19 (qa1cc): by kind and by setter: only SetQuestBlobOutsideAlpha loses the rings. Run 20 (q8438): the other 11 do not hide the outline; no value written after brings the rings back. Run 21 (q9a88): no blob writes keeps the rings but the outline stays on screen (second pass void: the entry was made at login). Run 22 (q821f): parking the map off screen hides it and keeps the rings. Run 23 (q50f0): the shipped fix, 3 pass.
+
+## Changes made, runs 10 to 23
+- Tools/testqueue.py number_problem (refuses a bare step number when the step has a key; selftest pin): the run 13 waste.
+- Dev/QuestAreaTest.lua CycleProbe, BlobWrite, RealFade: a one-way state (the loss lasts until a /reload) is probed one write per step with the kit's Reload button between, and values taken before a hooked setter is written. Not made: a kit rule that a write list comes before any one-guess run; it is in the /test skill's plan step already (probe every unknown in one run) and was not followed.
+- fadepark is the permanent check of the shipped fade; Tools/offline/blobsparked.lua pins the setter writes.
+
 ## Cause
 <!-- One of: test-bug, setup, missed-state, new-question, user-redo, game-fact, other. -->
 cause: setup

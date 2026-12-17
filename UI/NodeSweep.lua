@@ -1055,14 +1055,25 @@ local function MaskBack()
 	if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(FOREVER_MASK) then return FOREVER_MASK end
 	return "Textures\\MinimapMask"
 end
+-- (For /cine debug questarea: the two mask values, to try them one at a time, B75.)
+ns.MinimapMaskValues = function() return BLANK_MASK, MaskBack() end
 
-function ns.SetMinimapBlobsHidden(hidden)
+-- parked: the faded map is off the screen (Frames.lua ParkFullSize), which hides the areas by itself. Any
+-- write of the quest blob's outside alpha, 0 or 1 or anything between, takes the areas of quests you have
+-- not super tracked until a /reload (B75, tested on WoW Forever, q8438), so the alphas are written only
+-- where the map can't be parked (a protected map in a fight) and on retail (not tested there).
+local alphasWritten = false
+function ns.SetMinimapBlobsHidden(hidden, parked)
 	if hidden == blobsHidden then return end
 	blobsHidden = hidden
 	ns.minimapBlobsHidden = hidden
 	settingBlobs = true
-	for method, alpha in pairs(BLOB_ALPHAS) do
-		pcall(Minimap[method], Minimap, hidden and 0 or alpha)
+	if hidden and (ns.isRetail or not parked) then
+		alphasWritten = true
+		for method in pairs(BLOB_ALPHAS) do pcall(Minimap[method], Minimap, 0) end
+	elseif not hidden and alphasWritten then
+		alphasWritten = false
+		for method, alpha in pairs(BLOB_ALPHAS) do pcall(Minimap[method], Minimap, alpha) end
 	end
 	if Minimap.SetMaskTexture and not ns.isRetail then
 		pcall(Minimap.SetMaskTexture, Minimap, hidden and BLANK_MASK or MaskBack())

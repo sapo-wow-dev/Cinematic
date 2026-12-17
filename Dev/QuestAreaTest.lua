@@ -189,6 +189,136 @@ local function MinimapShot(r, label)
 	r:Shot(label, { behind = Minimap })
 end
 
+-- One write to the Minimap frame from a state with the quest rings drawn, no entry, CineMode off,
+-- a shot before and after, then (unless last) the Reload button so the next probe starts from the
+-- rings again: the loss is permanent until a /reload, so probes in one step contaminate each other.
+local function CycleProbe(r, what, write, last)
+	if ns.isRetail then return r:Skip("retail: not the report's client") end
+	local target
+	for _, q in ipairs(select(2, Look(r, "before")) or {}) do
+		if not C_QuestLog.IsComplete(q.id) then
+			local ok, isIn = pcall(C_Minimap.IsInsideQuestBlob, q.id)
+			if ok and isIn == true then target = target or q end
+		end
+	end
+	if not target then return r:Skip("not inside any unfinished quest's blue outline: stand inside one") end
+	if not (ns.MinimapMaskValues and Minimap.SetMaskTexture and Minimap.SetIconScale and ns.BLOB_ALPHAS) then
+		return r:Skip("the mask, icon or blob setters are not here")
+	end
+	local superWas = SuperTracked()
+	r:Keep("superTracked", superWas or "<nil>")
+	pcall(C_SuperTrack.SetSuperTrackedQuestID, 0)
+	r:Set("showInMinimap", false)
+	ns.BumpSettings()
+	if not Steps.Cine(r, false, { keep = "areaCine" }) then return end
+	local blank, back = ns.MinimapMaskValues()
+	local function Mark(label)
+		r:Sleep(2)
+		local ok, isIn = pcall(C_Minimap.IsInsideQuestBlob, target.id)
+		r:Log(("%s: on screen %.2f; inside %s %s"):format(label, Seen(), tostring(ok), tostring(isIn)))
+		MinimapShot(r, label)
+	end
+	Mark(what .. " start (rings expected)")
+	write(blank, back)
+	Mark(what .. " after (rings gone = this write loses them)")
+	pcall(C_SuperTrack.SetSuperTrackedQuestID, superWas or 0)
+	r:Sleep(1)
+	r:Verdict(SuperTracked() == superWas, ("super tracking back as it was (%s)"):format(tostring(superWas)))
+	if not last then
+		r:WaitFor("Reload, so the next write starts from the rings again", { check = function() return false end,
+			buttons = { { kind = "reload" } } })
+	end
+end
+
+-- The real fade (the player's flow): rings, the entry made, CineMode on, the map fades, shot (the outline
+-- must be hidden), the map raised, shot (the rings must be back). Ends with the Reload button unless last.
+local function RealFade(r, what, last)
+	if ns.isRetail then return r:Skip("retail: not the report's client") end
+	local target
+	for _, q in ipairs(select(2, Look(r, "before")) or {}) do
+		if not C_QuestLog.IsComplete(q.id) then
+			local ok, isIn = pcall(C_Minimap.IsInsideQuestBlob, q.id)
+			if ok and isIn == true then target = target or q end
+		end
+	end
+	if not target then return r:Skip("not inside any unfinished quest's blue outline: stand inside one") end
+	local superWas = SuperTracked()
+	r:Keep("superTracked", superWas or "<nil>")
+	pcall(C_SuperTrack.SetSuperTrackedQuestID, 0)
+	local function Mark(label)
+		r:Sleep(1)
+		local ok, isIn = pcall(C_Minimap.IsInsideQuestBlob, target.id)
+		local entry = EntryOf(Minimap)
+		local left, bottom = Minimap:GetCenter()
+		r:Log(("%s: on screen %.2f; entry %s; CineMode %s; inside %s %s; blobs hidden by us %s; shrunk %s parked full size %s; scale %.3f centre %s,%s"):format(
+			label, Seen(), tostring(entry ~= nil), tostring(ns.IsCineModeOn and ns.IsCineModeOn()), tostring(ok), tostring(isIn),
+			tostring(ns.minimapBlobsHidden), tostring(entry and entry.shrunk), tostring(entry and entry.parkedFullSize),
+			Minimap:GetScale(), tostring(left and math.floor(left)), tostring(bottom and math.floor(bottom))))
+		MinimapShot(r, label)
+	end
+	r:Set("showInMinimap", false)
+	ns.BumpSettings()
+	if not Steps.Cine(r, false, { keep = "areaCine" }) then return end
+	r:Sleep(2)
+	Mark(what .. ": F0 rings expected")
+	MapShows(r, false)
+	r:Sleep(1)
+	if not Steps.Cine(r, true) then return end
+	local waited = 0
+	while Seen() > 0.05 and waited < 12 do r:Sleep(1) waited = waited + 1 end
+	local faded = EntryOf(Minimap)
+	r:Verdict(faded and faded.parkedFullSize == true and Seen() <= 0.05,
+		"faded: the map is parked off screen and nothing of it is on screen")
+	Mark(what .. ": F1 map faded (outline hidden?)")
+	MapShows(r, true)
+	waited = 0
+	while Seen() < 0.95 and waited < 12 do r:Sleep(1) waited = waited + 1 end
+	r:Sleep(3)
+	Mark(what .. ": F2 map raised (rings back?)")
+	local raised = EntryOf(Minimap)
+	r:Verdict(raised and not raised.parkedFullSize and ns.minimapBlobsHidden == false, "raised: the map is back in its place")
+	pcall(C_SuperTrack.SetSuperTrackedQuestID, superWas or 0)
+	r:Sleep(1)
+	r:Verdict(SuperTracked() == superWas, ("super tracking back as it was (%s)"):format(tostring(superWas)))
+	if not last then
+		-- (The entry must not exist at the next login: run q9a88's second pass began with the rings
+		-- already lost, the entry made at login with CineMode on, "showInMinimap" still true.)
+		r:Set("showInMinimap", false)
+		ns.BumpSettings()
+		r:WaitFor("Reload, so the next fade starts from the rings again", { check = function() return false end,
+			buttons = { { kind = "reload" } } })
+	end
+end
+
+-- The write for CycleProbe: the blob setters whose name matches the pattern, 0, half a second, back
+-- to the values we restore (ns.BLOB_ALPHAS).
+local function BlobWrite(r, pattern, midShot)
+	return function()
+		local names = {}
+		for method in pairs(ns.BLOB_ALPHAS) do
+			if (type(pattern) == "function" and pattern(method)) or (type(pattern) == "string" and method:find(pattern)) then
+				names[#names + 1] = method
+			end
+		end
+		table.sort(names)
+		-- (Taken BEFORE the zero: our own hook on each setter records what Lua writes into
+		-- ns.BLOB_ALPHAS, so reading it after the zero gives 0 back. The q2ede run's cycleblob did
+		-- exactly that: its "back" wrote 0.)
+		local saved = {}
+		for _, method in ipairs(names) do saved[method] = ns.BLOB_ALPHAS[method] end
+		r:Log(("writing %d setter(s): %s; back to %s"):format(#names, table.concat(names, ", "),
+			tostring(saved[names[1]])))
+		for _, method in ipairs(names) do pcall(Minimap[method], Minimap, 0) end
+		r:Sleep(0.5)
+		if midShot then
+			r:Sleep(1)
+			MinimapShot(r, midShot)
+		end
+		for _, method in ipairs(names) do pcall(Minimap[method], Minimap, saved[method]) end
+		for _, method in ipairs(names) do ns.BLOB_ALPHAS[method] = saved[method] end
+	end
+end
+
 ns.TestKit.Define({
 	name = "questarea",
 	key = "questAreaTest",
@@ -231,6 +361,10 @@ ns.TestKit.Define({
 		if extra.areaCine == false and ns.IsCineModeOn and ns.IsCineModeOn() and Cinematic_ToggleCineMode then
 			Cinematic_ToggleCineMode()
 			said[#said + 1] = "CineMode off again"
+		end
+		if extra.redrawHold ~= nil then
+			ns.devHoldMinimapRedraw = nil
+			said[#said + 1] = "minimap redraw released"
 		end
 		return #said > 0 and table.concat(said, ", ") or "nothing changed"
 	end,
@@ -727,6 +861,538 @@ ns.TestKit.Define({
 			r:Sleep(1.5)
 			InArea("G cleared again")
 			MinimapShot(r, "G cleared again")
+			pcall(C_SuperTrack.SetSuperTrackedQuestID, superWas or 0)
+			r:Sleep(1)
+			r:Verdict(SuperTracked() == superWas, ("super tracking back as it was (%s)"):format(tostring(superWas)))
+		end },
+		-- (The user, 2026-12-16: Cinematic turned off, nothing super tracked ("1 nil"), the rings ARE
+		-- drawn. Runs q55da, q44b5, q174c with the minimap managed (Show in: Minimap on): none, even
+		-- up and never faded. Run qe11a with it unmanaged (Show in: Minimap off): both rings. So
+		-- Cinematic managing the minimap is what takes them, with the map up. Which part of it?
+		-- X0 unmanaged, CineMode on, map up (expect rings); X1 managed, up; X2 unmanaged again;
+		-- X3 managed with CineMode off. A shot each and the minimap's own numbers, nothing
+		-- super tracked. Stand inside one unfinished quest's outline, hands off.)
+		{ key = "managed", title = "rings with the minimap managed or not, map up", run = function(r)
+			if ns.isRetail then return r:Skip("retail: not the report's client") end
+			local target
+			for _, q in ipairs(select(2, Look(r, "before")) or {}) do
+				if not C_QuestLog.IsComplete(q.id) then
+					local ok, isIn = pcall(C_Minimap.IsInsideQuestBlob, q.id)
+					if ok and isIn == true then target = target or q end
+				end
+			end
+			if not target then return r:Skip("not inside any unfinished quest's blue outline: stand inside one") end
+			local superWas = SuperTracked()
+			r:Keep("superTracked", superWas or "<nil>")
+			pcall(C_SuperTrack.SetSuperTrackedQuestID, 0)
+			-- (The map up, never faded: rows up and always-show first, then CineMode.)
+			local show = {}
+			for key, value in pairs(ns.db.cineShow or {}) do show[key] = value end
+			for _, key in ipairs(MAP_ROWS) do show[key] = true end
+			r:Set("cineShow", show)
+			r:Set("alwaysShowMinimap", true)
+			local function Numbers(label)
+				local entry = EntryOf(Minimap)
+				local point, rel, relPoint, x, y = Minimap:GetPoint()
+				local fields = {}
+				for key, value in pairs(entry or {}) do
+					local kind = type(value)
+					if kind == "boolean" or kind == "number" or kind == "string" then fields[#fields + 1] = key .. "=" .. tostring(value) end
+				end
+				table.sort(fields)
+				local ok, isIn = pcall(C_Minimap.IsInsideQuestBlob, target.id)
+				r:Log(("%s: entry %s; CineMode %s; showInMinimap %s; on screen %.2f; alpha %s, effective %s, scale %s, shown %s, level %s, point %s/%s/%s %s %s; areas hidden by us %s; inside %s %s; super tracked %s"):format(
+					label, tostring(entry ~= nil), tostring(ns.IsCineModeOn and ns.IsCineModeOn()), tostring(ns.db.showInMinimap),
+					Seen(), tostring(Minimap:GetAlpha()), tostring(Minimap:GetEffectiveAlpha()), tostring(Minimap:GetScale()),
+					tostring(Minimap:IsShown()), tostring(Minimap:GetFrameLevel()), tostring(point), tostring(rel and rel.GetName and rel:GetName()),
+					tostring(relPoint), tostring(x), tostring(y), tostring(ns.minimapBlobsHidden == true), tostring(ok), tostring(isIn),
+					tostring(SuperTracked())))
+				r:Log("    entry: " .. (#fields > 0 and table.concat(fields, " ") or "none"))
+			end
+			-- X0
+			r:Set("showInMinimap", false)
+			ns.BumpSettings()
+			if not CineOn(r) then return end
+			r:Sleep(4)
+			Numbers("X0 unmanaged, CineMode on, map up")
+			MinimapShot(r, "X0 unmanaged, map up")
+			-- X1
+			r:Set("showInMinimap", true)
+			ns.BumpSettings()
+			r:Sleep(4)
+			Numbers("X1 managed, map up")
+			MinimapShot(r, "X1 managed, map up")
+			-- X2
+			r:Set("showInMinimap", false)
+			ns.BumpSettings()
+			r:Sleep(4)
+			Numbers("X2 unmanaged again")
+			MinimapShot(r, "X2 unmanaged again")
+			-- X3
+			r:Set("showInMinimap", true)
+			Steps.Cine(r, false)
+			ns.BumpSettings()
+			r:Sleep(4)
+			Numbers("X3 managed, CineMode off")
+			MinimapShot(r, "X3 managed, CineMode off")
+			pcall(C_SuperTrack.SetSuperTrackedQuestID, superWas or 0)
+			r:Sleep(1)
+			r:Verdict(SuperTracked() == superWas, ("super tracking back as it was (%s)"):format(tostring(superWas)))
+		end },
+		-- (Runs q8774 and qbb92: rings in every state, where the entry was made while CineMode
+		-- was ALREADY on. Runs q174c and q319a: no ring at once, where the entry was made while
+		-- CineMode was OFF (MapShows before CineOn) and CineMode came on after it. A player's
+		-- Minimap entry exists from login and CineMode comes on later: the second order. Here
+		-- the orders on their own, nothing super tracked, the map up all the time (always-show):
+		-- Y0 no entry, CineMode off; Y1 entry made, CineMode off; Y2 CineMode on; Y3 off again;
+		-- Y4 on again; Y5 entry removed (CineMode on); Y6 entry made while CineMode on.
+		-- A shot each. Stand inside one unfinished quest's outline, hands off.)
+		{ key = "order", title = "rings: the minimap entry made before or after CineMode comes on", run = function(r)
+			if ns.isRetail then return r:Skip("retail: not the report's client") end
+			local target
+			for _, q in ipairs(select(2, Look(r, "before")) or {}) do
+				if not C_QuestLog.IsComplete(q.id) then
+					local ok, isIn = pcall(C_Minimap.IsInsideQuestBlob, q.id)
+					if ok and isIn == true then target = target or q end
+				end
+			end
+			if not target then return r:Skip("not inside any unfinished quest's blue outline: stand inside one") end
+			local superWas = SuperTracked()
+			r:Keep("superTracked", superWas or "<nil>")
+			pcall(C_SuperTrack.SetSuperTrackedQuestID, 0)
+			local show = {}
+			for key, value in pairs(ns.db.cineShow or {}) do show[key] = value end
+			for _, key in ipairs(MAP_ROWS) do show[key] = true end
+			r:Set("cineShow", show)
+			r:Set("alwaysShowMinimap", true)
+			local function Line(label)
+				local ok, isIn = pcall(C_Minimap.IsInsideQuestBlob, target.id)
+				r:Log(("%s: entry %s; CineMode %s; showInMinimap %s; on screen %.2f; areas hidden by us %s; inside %s %s; super tracked %s"):format(
+					label, tostring(EntryOf(Minimap) ~= nil), tostring(ns.IsCineModeOn and ns.IsCineModeOn()), tostring(ns.db.showInMinimap),
+					Seen(), tostring(ns.minimapBlobsHidden == true), tostring(ok), tostring(isIn), tostring(SuperTracked())))
+			end
+			local function Mark(label)
+				r:Sleep(3)
+				Line(label)
+				MinimapShot(r, label)
+			end
+			-- Y0
+			r:Set("showInMinimap", false)
+			ns.BumpSettings()
+			if not Steps.Cine(r, false, { keep = "areaCine" }) then return end
+			Mark("Y0 no entry, CineMode off")
+			-- Y1
+			r:Set("showInMinimap", true)
+			ns.BumpSettings()
+			Mark("Y1 entry made, CineMode off")
+			-- Y2
+			if not Steps.Cine(r, true) then return end
+			Mark("Y2 CineMode on")
+			-- Y3
+			if not Steps.Cine(r, false) then return end
+			Mark("Y3 CineMode off again")
+			-- Y4
+			if not Steps.Cine(r, true) then return end
+			Mark("Y4 CineMode on again")
+			-- Y5
+			r:Set("showInMinimap", false)
+			ns.BumpSettings()
+			Mark("Y5 entry removed, CineMode on")
+			-- Y6
+			r:Set("showInMinimap", true)
+			ns.BumpSettings()
+			Mark("Y6 entry made while CineMode on")
+			pcall(C_SuperTrack.SetSuperTrackedQuestID, superWas or 0)
+			r:Sleep(1)
+			r:Verdict(SuperTracked() == superWas, ("super tracking back as it was (%s)"):format(tostring(superWas)))
+		end },
+		-- (Run qdbac: the rings are there with no entry or with the entry while CineMode is off
+		-- (Y0, Y1) and GONE the moment CineMode comes on with the entry there (Y2); they stay
+		-- gone with CineMode off again, the entry removed, the entry made again (Y3 to Y6). So
+		-- the CineMode-on fade of the Minimap entry is what takes them, for good. Its path
+		-- writes the blob alphas (0 then back to the saved values, which are 1 unless an addon
+		-- set them: the game has no getter). Here: lose them that way, then try what brings
+		-- them back with no super tracking: the setters given nil (default?), then every
+		-- setter at one value, 0.1 to 0.8. A shot each. The saved values are put back after.
+		-- Stand inside one unfinished quest's outline, hands off.)
+		{ key = "values", title = "rings lost by the CineMode fade: which blob values bring them back", run = function(r)
+			if ns.isRetail then return r:Skip("retail: not the report's client") end
+			local target
+			for _, q in ipairs(select(2, Look(r, "before")) or {}) do
+				if not C_QuestLog.IsComplete(q.id) then
+					local ok, isIn = pcall(C_Minimap.IsInsideQuestBlob, q.id)
+					if ok and isIn == true then target = target or q end
+				end
+			end
+			if not target then return r:Skip("not inside any unfinished quest's blue outline: stand inside one") end
+			if not ns.BLOB_ALPHAS then return r:Skip("no blob setters here") end
+			local superWas = SuperTracked()
+			r:Keep("superTracked", superWas or "<nil>")
+			pcall(C_SuperTrack.SetSuperTrackedQuestID, 0)
+			local methods, saved = {}, {}
+			for method, value in pairs(ns.BLOB_ALPHAS) do methods[#methods + 1] = method saved[method] = value end
+			table.sort(methods)
+			local show = {}
+			for key, value in pairs(ns.db.cineShow or {}) do show[key] = value end
+			for _, key in ipairs(MAP_ROWS) do show[key] = true end
+			r:Set("cineShow", show)
+			r:Set("alwaysShowMinimap", true)
+			local function Line(label)
+				r:Log(("%s: entry %s; CineMode %s; on screen %.2f; areas hidden by us %s; saved values %s"):format(label,
+					tostring(EntryOf(Minimap) ~= nil), tostring(ns.IsCineModeOn and ns.IsCineModeOn()), Seen(),
+					tostring(ns.minimapBlobsHidden == true), tostring(ns.BLOB_ALPHAS[methods[1]])))
+			end
+			local function Mark(label)
+				r:Sleep(2)
+				Line(label)
+				MinimapShot(r, label)
+			end
+			local function SetAll(value)
+				for _, method in ipairs(methods) do pcall(Minimap[method], Minimap, value) end
+			end
+			-- V0: entry made with CineMode off, rings there; then CineMode on
+			r:Set("showInMinimap", true)
+			ns.BumpSettings()
+			if not Steps.Cine(r, false, { keep = "areaCine" }) then return end
+			Mark("V0 entry made, CineMode off (rings expected)")
+			if not Steps.Cine(r, true) then return end
+			Mark("V1 CineMode on (rings gone expected)")
+			-- V2: nil
+			local results = {}
+			for _, method in ipairs(methods) do
+				local ok, err = pcall(Minimap[method], Minimap, nil)
+				results[#results + 1] = method:gsub("^Set", "") .. "=" .. (ok and "ok" or ("error " .. tostring(err):sub(1, 60)))
+			end
+			r:Log("V2 setters given nil: " .. table.concat(results, "; "))
+			Mark("V2 every setter given nil")
+			-- V3: one value for all
+			for _, v in ipairs({ 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.8 }) do
+				SetAll(v)
+				Mark(("V3 every blob setter at %.1f"):format(v))
+			end
+			-- put the saved values back (the hooks recorded the test values as saved)
+			for _, method in ipairs(methods) do pcall(Minimap[method], Minimap, saved[method]) end
+			r:Log("values put back to the saved ones (" .. tostring(saved[methods[1]]) .. " ...)")
+			pcall(C_SuperTrack.SetSuperTrackedQuestID, superWas or 0)
+			r:Sleep(1)
+			r:Verdict(SuperTracked() == superWas, ("super tracking back as it was (%s)"):format(tostring(superWas)))
+		end },
+		-- (Run q4d74: no blob value brings the rings back (nil errors, 0.1 to 0.8 nothing), so it
+		-- is not the blob alphas. Left in the CineMode-on path of the Minimap entry: the
+		-- minimap redraw (Frames.lua RedrawMinimapWhenShown: a zoom step and back, on Forever
+		-- every time the map comes up, so also when CineMode fades the entry in), the icons
+		-- hide, the mask. Here the redraw alone: W0 no entry, CineMode off (rings); W1 the redraw
+		-- HELD (ns.devHoldMinimapRedraw), entry made, CineMode on (rings stay if the redraw is
+		-- it); W2 released, the redraw runs on the next tick (rings gone if it is). Logs the
+		-- redraw counts. Stand inside one unfinished quest's outline, hands off.)
+		{ key = "hold", title = "rings: is it the minimap redraw (zoom step) after CineMode comes on", run = function(r)
+			if ns.isRetail then return r:Skip("retail: not the report's client") end
+			local target
+			for _, q in ipairs(select(2, Look(r, "before")) or {}) do
+				if not C_QuestLog.IsComplete(q.id) then
+					local ok, isIn = pcall(C_Minimap.IsInsideQuestBlob, q.id)
+					if ok and isIn == true then target = target or q end
+				end
+			end
+			if not target then return r:Skip("not inside any unfinished quest's blue outline: stand inside one") end
+			local superWas = SuperTracked()
+			r:Keep("superTracked", superWas or "<nil>")
+			pcall(C_SuperTrack.SetSuperTrackedQuestID, 0)
+			local show = {}
+			for key, value in pairs(ns.db.cineShow or {}) do show[key] = value end
+			for _, key in ipairs(MAP_ROWS) do show[key] = true end
+			r:Set("cineShow", show)
+			r:Set("alwaysShowMinimap", true)
+			local function Line(label)
+				local stats = ns.minimapRedrawStats or {}
+				r:Log(("%s: entry %s; CineMode %s; on screen %.2f; redraw held %s; redraws drawn %s, world %s; zoom %s"):format(label,
+					tostring(EntryOf(Minimap) ~= nil), tostring(ns.IsCineModeOn and ns.IsCineModeOn()), Seen(),
+					tostring(ns.devHoldMinimapRedraw == true), tostring(stats.drawn), tostring(stats.world), tostring(Minimap:GetZoom())))
+			end
+			local function Mark(label)
+				r:Sleep(3)
+				Line(label)
+				MinimapShot(r, label)
+			end
+			-- W0
+			r:Set("showInMinimap", false)
+			ns.BumpSettings()
+			if not Steps.Cine(r, false, { keep = "areaCine" }) then return end
+			Mark("W0 no entry, CineMode off (rings expected)")
+			-- W1
+			r:Keep("redrawHold", "yes")
+			ns.devHoldMinimapRedraw = true
+			r:Set("showInMinimap", true)
+			ns.BumpSettings()
+			r:Sleep(2)
+			if not Steps.Cine(r, true) then return end
+			Mark("W1 redraw held, entry made, CineMode on")
+			-- W2
+			ns.devHoldMinimapRedraw = nil
+			Mark("W2 redraw released")
+			pcall(C_SuperTrack.SetSuperTrackedQuestID, superWas or 0)
+			r:Sleep(1)
+			r:Verdict(SuperTracked() == superWas, ("super tracking back as it was (%s)"):format(tostring(superWas)))
+		end },
+		-- (Run q99b1: with the redraw HELD the rings still go when CineMode comes on with the entry,
+		-- so it is not the redraw. Not the blob values either (q4d74). Here every write to the
+		-- Minimap frame (all its Set*, Show, Hide, Clear*, Enable*, Disable*, Add*, Remove*
+		-- methods, hooked once, recorded only while a stage runs) is listed for the two stages:
+		-- S1 the entry made with CineMode off (rings stay, run qdbac Y1), S2 CineMode on (rings
+		-- go, Y2). The calls only in S2 are the suspects. Stand inside one unfinished quest's
+		-- outline, hands off.)
+		{ key = "writes", title = "rings: every write to the minimap when CineMode comes on with the entry", run = function(r)
+			if ns.isRetail then return r:Skip("retail: not the report's client") end
+			local target
+			for _, q in ipairs(select(2, Look(r, "before")) or {}) do
+				if not C_QuestLog.IsComplete(q.id) then
+					local ok, isIn = pcall(C_Minimap.IsInsideQuestBlob, q.id)
+					if ok and isIn == true then target = target or q end
+				end
+			end
+			if not target then return r:Skip("not inside any unfinished quest's blue outline: stand inside one") end
+			local superWas = SuperTracked()
+			r:Keep("superTracked", superWas or "<nil>")
+			pcall(C_SuperTrack.SetSuperTrackedQuestID, 0)
+			local show = {}
+			for key, value in pairs(ns.db.cineShow or {}) do show[key] = value end
+			for _, key in ipairs(MAP_ROWS) do show[key] = true end
+			r:Set("cineShow", show)
+			r:Set("alwaysShowMinimap", true)
+			-- the hooks, once per session
+			local hooked = 0
+			if not ns.questAreaWriteHooks then
+				ns.questAreaWriteHooks = true
+				local mt = getmetatable(Minimap)
+				local idx = mt and type(mt.__index) == "table" and mt.__index or nil
+				local PREFIX = { "Set", "Show", "Hide", "Clear", "Enable", "Disable", "Add", "Remove" }
+				for name, fn in pairs(idx or {}) do
+					if type(fn) == "function" then
+						for _, p in ipairs(PREFIX) do
+							if name:sub(1, #p) == p then
+								hooked = hooked + 1
+								hooksecurefunc(Minimap, name, function(_, a, b)
+									local rec = ns.questAreaRec
+									if not rec or rec.n > 600 then return end
+									rec.n = rec.n + 1
+									local function V(x)
+										local t = type(x)
+										if t == "number" then return ("%.3g"):format(x) end
+										if t == "string" then return x:sub(1, 28) end
+										return tostring(x):sub(1, 14)
+									end
+									local line = rec.by[name]
+									if not line then
+										line = { count = 0, first = V(a) .. (b ~= nil and ("," .. V(b)) or ""), at = GetTime() - rec.t0 }
+										rec.by[name] = line
+										rec.order[#rec.order + 1] = name
+									end
+									line.count = line.count + 1
+									line.last = V(a)
+								end)
+								break
+							end
+						end
+					end
+				end
+			end
+			r:Log("write hooks: " .. (ns.questAreaWriteHooks and ("set " .. hooked .. " new this session") or "none"))
+			local function Stage(label, action)
+				ns.questAreaRec = { n = 0, by = {}, order = {}, t0 = GetTime() }
+				action()
+				r:Sleep(4)
+				local rec = ns.questAreaRec
+				ns.questAreaRec = nil
+				r:Log(("%s: %d writes in 4 s, %d kinds; entry %s; CineMode %s; on screen %.2f; areas hidden by us %s"):format(label, rec.n,
+					#rec.order, tostring(EntryOf(Minimap) ~= nil), tostring(ns.IsCineModeOn and ns.IsCineModeOn()), Seen(),
+					tostring(ns.minimapBlobsHidden == true)))
+				table.sort(rec.order, function(a, b) return rec.by[a].at < rec.by[b].at end)
+				for _, name in ipairs(rec.order) do
+					local line = rec.by[name]
+					r:Log(("    %s x%d first (%s) last (%s) at +%.2fs"):format(name, line.count, line.first, tostring(line.last), line.at))
+				end
+				MinimapShot(r, label)
+			end
+			r:Set("showInMinimap", false)
+			ns.BumpSettings()
+			if not Steps.Cine(r, false, { keep = "areaCine" }) then return end
+			r:Sleep(3)
+			MinimapShot(r, "S0 no entry, CineMode off (rings expected)")
+			Stage("S1 entry made, CineMode off", function()
+				r:Set("showInMinimap", true)
+				ns.BumpSettings()
+			end)
+			Stage("S2 CineMode on", function()
+				Steps.Cine(r, true, { settle = 0.5 })
+			end)
+			pcall(C_SuperTrack.SetSuperTrackedQuestID, superWas or 0)
+			r:Sleep(1)
+			r:Verdict(SuperTracked() == superWas, ("super tracking back as it was (%s)"):format(tostring(superWas)))
+		end },
+		-- (Run qe6cf: the shots show it: S0, S1 rings, S2 (CineMode on, entry) none; the write list
+		-- of S2 is our hide then show at +0.00 s (the entry starts at alpha 0): the icon scale
+		-- 0 then 1, all 12 blob setters 0 then 1, the mask blank then the game's, and 38 alphas
+		-- 0 to 1; the redraw's zoom step comes later. So every normal fade does it. Which of the
+		-- three loses the rings? From a state with the rings, no entry, CineMode off, one at a
+		-- time, a shot after each, the order mask, icon scale, blobs; the first one after which
+		-- the rings are gone is it (the later ones then say nothing). Reload and rerun to
+		-- bisect further. Stand inside one unfinished quest's outline, hands off.)
+		-- (2026-12-16 audit: the first build did the three writes one after the other, but the loss
+		-- lasts until a /reload, so after the first write that loses the rings the others say
+		-- nothing. Now each write is its own step and ends with the Reload button, so every
+		-- one starts from the rings; the last step does all three together as the control.)
+		{ key = "cyclemask", title = "rings: the mask blank then back, alone", run = function(r)
+			CycleProbe(r, "mask", function(blank, back)
+				pcall(Minimap.SetMaskTexture, Minimap, blank)
+				r:Sleep(0.5)
+				pcall(Minimap.SetMaskTexture, Minimap, back)
+			end)
+		end },
+		{ key = "cycleicon", title = "rings: the icon scale 0 then 1, alone", run = function(r)
+			CycleProbe(r, "icon scale", function()
+				pcall(Minimap.SetIconScale, Minimap, 0)
+				r:Sleep(0.5)
+				pcall(Minimap.SetIconScale, Minimap, 1)
+			end)
+		end },
+		{ key = "cycleblob", title = "rings: the 12 blob alphas 0 then back, alone", run = function(r)
+			CycleProbe(r, "blob alphas", BlobWrite(r, "^Set%a+Blob"))
+		end },
+		-- (Run q2ede: only the blob alphas lose the rings. Which of the 12? By kind of blob first,
+		-- then the quest blob's four setters alone; each from the rings, a reload between.)
+		{ key = "blobquest", title = "rings: the quest blob setters (4) 0 then back, alone", run = function(r)
+			CycleProbe(r, "quest blob", BlobWrite(r, "^SetQuestBlob"))
+		end },
+		{ key = "blobtask", title = "rings: the task blob setters (4) 0 then back, alone", run = function(r)
+			CycleProbe(r, "task blob", BlobWrite(r, "^SetTaskBlob"))
+		end },
+		{ key = "blobarch", title = "rings: the arch blob setters (4) 0 then back, alone", run = function(r)
+			CycleProbe(r, "arch blob", BlobWrite(r, "^SetArchBlob"))
+		end },
+		{ key = "qinside", title = "rings: SetQuestBlobInsideAlpha 0 then back, alone", run = function(r)
+			CycleProbe(r, "quest inside alpha", BlobWrite(r, "^SetQuestBlobInsideAlpha$"))
+		end },
+		{ key = "qoutside", title = "rings: SetQuestBlobOutsideAlpha 0 then back, alone", run = function(r)
+			CycleProbe(r, "quest outside alpha", BlobWrite(r, "^SetQuestBlobOutsideAlpha$"))
+		end },
+		{ key = "qringalpha", title = "rings: SetQuestBlobRingAlpha 0 then back, alone", run = function(r)
+			CycleProbe(r, "quest ring alpha", BlobWrite(r, "^SetQuestBlobRingAlpha$"))
+		end },
+		{ key = "qringscalar", title = "rings: SetQuestBlobRingScalar 0 then back, alone", run = function(r)
+			CycleProbe(r, "quest ring scalar", BlobWrite(r, "^SetQuestBlobRingScalar$"), true)
+		end },
+		-- (Run qa1cc: SetQuestBlobOutsideAlpha 0 then 1, alone, loses the rings; the other 11 setters
+		-- (task, arch, quest inside, ring alpha, ring scalar) do not. 1 is not what the game had.
+		-- Next: the other 11 with a shot while they are 0 (do the outlines hide without it? then
+		-- the fix is not to touch that one), 1 written to it directly, and a ladder of values
+		-- written to it after 0 to see whether one draws the rings again.)
+		{ key = "others11", title = "rings: the 11 blob setters but quest outside alpha, 0 then back, a shot while 0", run = function(r)
+			local others = function(method) return method:find("^Set%a+Blob") ~= nil and method ~= "SetQuestBlobOutsideAlpha" end
+			CycleProbe(r, "11 setters", function()
+				BlobWrite(r, others, "the 11 at 0 (do the outlines hide?)")()
+			end)
+		end },
+		{ key = "outsideone", title = "rings: quest outside alpha written 1 straight from the rings", run = function(r)
+			CycleProbe(r, "outside alpha 1 directly", function()
+				pcall(Minimap.SetQuestBlobOutsideAlpha, Minimap, 1)
+			end)
+		end },
+		{ key = "outsideladder", title = "rings: quest outside alpha 0, then 0.1, 0.25, 0.5, 0.75: a shot each", run = function(r)
+			CycleProbe(r, "outside alpha ladder", function()
+				local saved = ns.BLOB_ALPHAS.SetQuestBlobOutsideAlpha
+				pcall(Minimap.SetQuestBlobOutsideAlpha, Minimap, 0)
+				r:Sleep(2)
+				MinimapShot(r, "outside 0")
+				for _, v in ipairs({ 0.1, 0.25, 0.5, 0.75 }) do
+					pcall(Minimap.SetQuestBlobOutsideAlpha, Minimap, v)
+					r:Sleep(2)
+					MinimapShot(r, "outside " .. v)
+				end
+				ns.BLOB_ALPHAS.SetQuestBlobOutsideAlpha = saved
+			end, true)
+		end },
+		-- (B75, runs q8438 to q821f: any write of the quest blob's outside alpha loses the areas of
+		-- quests you have not super tracked, so the shipped fade hides the faded map by parking it off
+		-- screen (Frames.lua) and writes none of the 12 blob setters. This is the check of that: from
+		-- the rings, the real fade, the outline must be gone while faded (shot) and the rings back after
+		-- (shot); the verdicts check the map was parked and the setters untouched. Stand inside one
+		-- unfinished quest's outline, hands off.)
+		{ key = "fadepark", title = "rings kept by the real fade: the map parked, no blob setter written", run = function(r)
+			RealFade(r, "shipped fade", true)
+		end },
+		{ key = "cycleall", title = "rings: mask, icon scale and blob alphas together (the control)", run = function(r)
+			CycleProbe(r, "all three", function(blank, back)
+				pcall(Minimap.SetMaskTexture, Minimap, blank)
+				pcall(Minimap.SetIconScale, Minimap, 0)
+				BlobWrite(r, "^Set%a+Blob")()
+				pcall(Minimap.SetMaskTexture, Minimap, back)
+				pcall(Minimap.SetIconScale, Minimap, 1)
+			end, true)
+		end },
+		-- (Run q8774: all four shots drew both rings, managed or not, with the super tracking
+		-- already clear when the step began (the user had cleared it by hand). Runs q55da, q44b5 and
+		-- q174c: managed, the test CLEARED a super tracked quest (621): no ring. Run qe11a:
+		-- unmanaged, the test cleared 621: rings. So the ring may depend on how the selection
+		-- went away together with the minimap being managed at that moment. Here, in one run,
+		-- the four combinations: R1 unmanaged then clear 621; R2 switched to managed; R3 managed,
+		-- 621 picked again then clear; R4 switched to unmanaged. A shot each, 4 s after.
+		-- Stand inside one unfinished quest's outline, hands off.)
+		{ key = "cleared", title = "rings after clearing the super tracked quest, minimap managed or not", run = function(r)
+			if ns.isRetail then return r:Skip("retail: not the report's client") end
+			local target
+			for _, q in ipairs(select(2, Look(r, "before")) or {}) do
+				if not C_QuestLog.IsComplete(q.id) then
+					local ok, isIn = pcall(C_Minimap.IsInsideQuestBlob, q.id)
+					if ok and isIn == true then target = target or q end
+				end
+			end
+			if not target then return r:Skip("not inside any unfinished quest's blue outline: stand inside one") end
+			local superWas = SuperTracked()
+			r:Keep("superTracked", superWas or "<nil>")
+			local show = {}
+			for key, value in pairs(ns.db.cineShow or {}) do show[key] = value end
+			for _, key in ipairs(MAP_ROWS) do show[key] = true end
+			r:Set("cineShow", show)
+			r:Set("alwaysShowMinimap", true)
+			local function Line(label)
+				local ok, isIn = pcall(C_Minimap.IsInsideQuestBlob, target.id)
+				r:Log(("%s: entry %s; showInMinimap %s; on screen %.2f; areas hidden by us %s; %s inside %s %s; super tracked %s"):format(
+					label, tostring(EntryOf(Minimap) ~= nil), tostring(ns.db.showInMinimap), Seen(), tostring(ns.minimapBlobsHidden == true),
+					target.title, tostring(ok), tostring(isIn), tostring(SuperTracked())))
+			end
+			local function Pick(label)
+				pcall(C_SuperTrack.SetSuperTrackedQuestID, target.id)
+				r:Sleep(2)
+				Line(label .. " picked")
+			end
+			local function Clear(label)
+				pcall(C_SuperTrack.SetSuperTrackedQuestID, 0)
+				r:Sleep(4)
+				Line(label)
+				MinimapShot(r, label)
+			end
+			if not CineOn(r) then return end
+			-- R1
+			r:Set("showInMinimap", false)
+			ns.BumpSettings()
+			r:Sleep(2)
+			Pick("R1 unmanaged")
+			Clear("R1 unmanaged, 621 cleared")
+			-- R2
+			r:Set("showInMinimap", true)
+			ns.BumpSettings()
+			r:Sleep(4)
+			Line("R2 switched to managed")
+			MinimapShot(r, "R2 switched to managed")
+			-- R3
+			Pick("R3 managed")
+			Clear("R3 managed, 621 cleared")
+			-- R4
+			r:Set("showInMinimap", false)
+			ns.BumpSettings()
+			r:Sleep(4)
+			Line("R4 switched to unmanaged")
+			MinimapShot(r, "R4 switched to unmanaged")
 			pcall(C_SuperTrack.SetSuperTrackedQuestID, superWas or 0)
 			r:Sleep(1)
 			r:Verdict(SuperTracked() == superWas, ("super tracking back as it was (%s)"):format(tostring(superWas)))

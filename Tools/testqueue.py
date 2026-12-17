@@ -528,6 +528,23 @@ def step_words(steps, words, test=None):
     return out, None
 
 
+def number_problem(steps, words, test=None):
+    """Why a run is refused for naming a step by its number when it has a key, or "" when fine. A number is the
+    list's position at this moment: 2026-12-16, q87c5 ("questarea 12" meant "order", but a step added before it
+    made 12 "cleared"): a whole run spent on a step already seen. A step with a space or a repeated key (a loop's
+    "row" .. i) has no key to type, so its number goes through."""
+    if test in NAMES_TAKEN:
+        return ""
+    keys = [s.get("key") for s in steps]
+    for word in words:
+        if word.isdigit() and 1 <= int(word) <= len(keys):
+            key = keys[int(word) - 1]
+            if key and " " not in key and keys.count(key) == 1:
+                return ("step %s is %r today: queue the key, not the number (a number moves when a step is added "
+                        "before it, q87c5 ran the wrong step): %s %s" % (word, key, test, key))
+    return ""
+
+
 def add(path, test, args, session, note, known=None, needs="", catalog=None, client="", zone="", cls=""):
     known = kit_tests() if known is None else known
     if test not in known:
@@ -933,6 +950,12 @@ def _selftest(fails, sweep):
         check("a step's key kept as its key (a number moves); a loop-made key as its number; numbers as given",
               words == ["hit", "2", "2", "full"] and bad is None, (words, bad))
         check("a word that's no step: refused", step_words(steps, ["nosuch"])[1] == "nosuch")
+        check("a bare number for a keyed step: refused, the key named (q87c5, 2026-12-16); the key, a space key, "
+              "a number past the list, full and key=value: through",
+              "'hit'" in number_problem(steps, ["3"], "x") and number_problem(steps, ["hit"], "x") == ""
+              and number_problem(steps, ["9", "full", "ids=1"], "x") == ""
+              and number_problem([{"key": "service row"}], ["1"], "x") == ""
+              and number_problem(steps, ["3"], "addonkit") == "", number_problem(steps, ["3"], "x"))
         ordd = [{"key": "a"}, {"key": "b"}, {"key": "c"}]
         check("steps queued out of the file's order: refused, file order named (q3a98, 2026-12-16)",
               order_problem(ordd, ["a", "c", "b"]).count('"a b c"') == 1 and order_problem(ordd, ["a", "b", "full"]) == ""
@@ -1398,6 +1421,10 @@ def main():
             print("testqueue: not queued, a hands-off --needs: " + why)
             return 1
         why = syntax_problem()
+        if why:
+            print("testqueue: not queued, " + why)
+            return 1
+        why = number_problem(info.get("steps") or [], o.args, o.test)
         if why:
             print("testqueue: not queued, " + why)
             return 1

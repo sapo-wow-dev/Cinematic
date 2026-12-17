@@ -2646,7 +2646,9 @@ function ns.SetEntryAlpha(entry, alpha)
 			-- blue outline shows through alpha 0) is on it, tested. Not for
 			-- /cine debug nodes stay, which tests it in its place.)
 			if not entry.shrunk and entry.frame == Minimap and not ns.ScaleBlocked(entry.frame) then
-				if ns.MinimapAreaShown() and not ns.minimapStayFullSize then
+				-- (Parked at every fade on WoW Forever: an area of a quest you have not super tracked is
+				-- not heard by the sweep, and hiding it with the blob setters loses it for good, B75.)
+				if (ns.MinimapAreaShown() or not ns.isRetail) and not ns.minimapStayFullSize then
 					ns.ParkFullSize(entry)
 				elseif entry.parkedFullSize then
 					ns.UnparkFullSize(entry)
@@ -2672,7 +2674,7 @@ function ns.SetEntryAlpha(entry, alpha)
 		-- map out again can keep it on the screen. And in combat it's faded full size.)
 		ns.SetMinimapIconsHidden(alpha <= 0)
 		-- (Its blue quest areas too, whenever it's faded full size.)
-		ns.SetMinimapBlobsHidden(alpha <= 0 and not entry.shrunk)
+		ns.SetMinimapBlobsHidden(alpha <= 0 and not entry.shrunk, entry.parkedFullSize)
 	end
 	entry.easeStep = entry.ease and true or nil
 	ApplyAlpha(entry)
