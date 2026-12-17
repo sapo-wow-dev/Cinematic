@@ -998,20 +998,13 @@ elseif mode == "settings" or mode == "values" or mode == "plant" or mode == "pla
 	end
 	-- The change itself, as a player makes it. Says what went wrong, and whether it took.
 	local function Change(bench, c, item)
-		local asked
 		local popup = bench.ns.ShowPopup
-		bench.ns.ShowPopup = function(which, ...)
-			asked = which
-			if popup then return popup(which, ...) end
-		end
 		Again(c.frame)
 		local was = c.kind.read(c)
 		local good, err
 		if c.kind == KINDS.check then
 			c.frame:SetChecked(not was)
 			good, err = pcall(c.frame:GetScript("OnClick"), c.frame, "LeftButton")
-			-- (A switch that asks first, Enable Style's "Turn it off?": answered yes.)
-			if good and asked == "CINEMATIC_NAMES_OFF" then good, err = pcall(StaticPopupDialogs[asked].OnAccept) end
 		else
 			good, err = pcall(c.kind.set, c, item[2])
 		end

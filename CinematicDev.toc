@@ -322,7 +322,6 @@ Dev\StyleRevampTest.lua
 Dev\StyleSixTest.lua
 Dev\MyThemesTest.lua
 Dev\StyleGameOffTest.lua
-Dev\NamesOffWarnTest.lua
 Dev\KeysBarsTest.lua
 Dev\DimNameTest.lua
 Dev\EmoteFitTest.lua

@@ -194,8 +194,6 @@ local function Click(bench, key)
 				f:Refresh()
 				f:SetChecked(not was)
 				f:GetScript("OnClick")(f, "LeftButton")
-				-- (Enable Style asks first while names are styled: yes.)
-				if (ns.db[key] and true or false) == was then StaticPopupDialogs.CINEMATIC_NAMES_OFF.OnAccept() end
 				assert((ns.db[key] and true or false) ~= was, key .. " not switched")
 			end
 			for _, child in ipairs({ f:GetChildren() }) do Walk(child, depth + 1) end

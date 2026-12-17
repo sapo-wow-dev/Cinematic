@@ -513,38 +513,10 @@ local function Stack(anchor, kind, inline)
 	return stack
 end
 
--- Name Style's warning (2026-12-10, the user: "most people might not know or
--- realize we need this to make a lot happen"): a click turning off a switch
--- names' look needs (Name Style's own, the Names icon's, Enable Style) while
--- names are styled asks first. Every switch click comes here (a box, a page's
--- header switch, a hub card's Off, an icon's right-click: they all click the
--- box); profiles, Reset, migrations and tests set the key and never ask.
--- (Per click on a box: one table read, NameStyleOn's few more for these three.)
-local NAME_STYLE_GATES = { plateNameStyle = true, handleNames = true, styleGeneral = true }
--- Whether turning key off now unstyles names: each of the three is needed
--- (Core.lua ns.NameStyleOn), so any one off while it says on does.
-function ns.NamesOffWouldUnstyle(key, value)
-	if value or not NAME_STYLE_GATES[key] or not ns.NameStyleOn then return false end
-	return ns.NameStyleOn() and true or false
-end
-local function AskNamesOff(cb, apply)
-	cb:SetChecked(true) -- (on till the answer)
-	StaticPopupDialogs.CINEMATIC_NAMES_OFF = {
-		text = L["Names over heads go back to the game's own text: no name colors or styled guild lines, and in CineMode their size changes with distance again. Turn it off?"],
-		button1 = L["Turn off"], button2 = L["Keep"],
-		OnAccept = function()
-			cb:SetChecked(false)
-			apply(false)
-			if ns.RefreshOptions then ns.RefreshOptions() end -- (Refresh: made below this)
-			if ns.PaintHeaderSwitches then ns.PaintHeaderSwitches() end
-			if ns.PaintPageSwitches then ns.PaintPageSwitches() end
-			if ns.RefillOverview then ns.RefillOverview() end
-			if ns.NameStyleOffNote then ns.NameStyleOffNote() end
-		end,
-		timeout = 0, whileDead = true, hideOnEscape = true,
-	}
-	ns.ShowPopup("CINEMATIC_NAMES_OFF")
-end
+-- (No warning when names' look is turned off: 2026-12-17, the user: style is
+-- per feature now, "if someone turns off names we should turn off its style
+-- too. no warning needed". Names off holds Name Style off: LOOK_FEATURE, Core.lua.
+-- Before, Options.lua asked first, CINEMATIC_NAMES_OFF, 2026-12-10.)
 -- The confirm before a click changes one of the game's own settings (the Respect boxes' Your game
 -- options and the NPC names dropdown; the Style page's Game class color asks the same way). apply
 -- runs on Accept only; Cancel changes nothing. One dialog, its words given each time (data = apply).
@@ -574,9 +546,6 @@ local function Check(parent, key, label, tip, onChange)
 
 	cb:SetScript("OnClick", function(self)
 		local value = self:GetChecked() and true or false
-		if ns.NamesOffWouldUnstyle(key, value) then
-			return AskNamesOff(self, function(v) if onChange then onChange(v) else KeyPut(key, v) end end)
-		end
 		if onChange then onChange(value) else KeyPut(key, value) end
 	end)
 	cb.Refresh = function(self) self:SetChecked(KeyGet(key)) end
@@ -5902,7 +5871,7 @@ do
 		card.button:ClearAllPoints()
 		card.button:SetPoint("RIGHT", -12, 0)
 		ns.offCardBox = card.box -- (the tests': the card as it shows)
-		ns.offCardText = card.text -- (its line: /cine debug namesoffwarn)
+		ns.offCardText = card.text -- (its line: Tools/offline/namesoffwarning.lua)
 		card.box:SetHeight(height)
 		-- A page split into tabs (HUD, Gamepad, Cursor) keeps them over the
 		-- card, still clickable, so the other tabs' pages are a click away.
