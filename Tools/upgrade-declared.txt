@@ -107,3 +107,7 @@ NEW ON addonFrames.plsTarget | a new addon row (ForeverAuras or Polestar frames)
 NEW ON addonFrames.plsTargets | a new addon row (ForeverAuras or Polestar frames): seen only on the player who flipped every setting; no existing player has it set, and it does nothing without that addon
 NEW ON addonFrames.plsTravel | a new addon row (ForeverAuras or Polestar frames): seen only on the player who flipped every setting; no existing player has it set, and it does nothing without that addon
 NEW ON tabOn:Shoulder Cam/page:mouselook | the Shoulder Cam page's new Mouse Look tab is on; its key is unbound, so nothing happens for a player until they bind it
+
+since v2.1.62
+UPDATE hoverWhenV1 | Hover Groups' When button (Any time, Only out of combat, Only in combat) became the Show in row every page has; the once-only update writes each group's old when as the same rule ("not combat" / "combat") over live settings, saved profiles and reset points, so what the mouse brings up and when stays the same (b80d861f, the user's OK 2026-12-17)
+DROPPED hoverGroups.11.when | the Raid Frame Manager group's when ("calm") moves into its Show in row as the rule "not combat" by hoverWhenV1, so nothing changes for the player (b80d861f, the user's OK 2026-12-17)

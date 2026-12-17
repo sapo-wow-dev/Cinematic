@@ -369,6 +369,7 @@ ns.LAZY_PAGE_SWITCHES = {
 		["plateInstanceFriendlyMinions"] = "tabOn:Nameplates:Instances",
 		["plateInstanceFriendlyNPCs"] = "tabOn:Nameplates:Instances",
 		["plateInstanceFriends"] = "tabOn:Nameplates:Instances",
+		["plateNameFlatPx"] = "tabOn:Name Style/page:2",
 		["plateOffscreen"] = "tabOn:CineMode/settings:3",
 		["plateOwnPartsEnemies"] = "tabOn:Nameplates:Enemy",
 		["plateOwnPartsEnemyMinions"] = "tabOn:Nameplates:Enemy",

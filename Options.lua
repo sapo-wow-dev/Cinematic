@@ -28125,7 +28125,10 @@ function PageMakers.CreateMouseoverPanel()
 					box:SetWidth(CARD_WIDTH)
 					return box
 				end)
-				ns.RoundBox(card, group.off and ns.LOOK_C.GROUND or ns.LOOK_C.RAISED, ns.LOOK_C.EDGE)
+				-- (Style can be left out: its RoundBox and colors aren't there then.)
+				if ns.RoundBox and ns.LOOK_C then
+					ns.RoundBox(card, group.off and ns.LOOK_C.GROUND or ns.LOOK_C.RAISED, ns.LOOK_C.EDGE)
+				end
 				At(card, CARD_LEFT, 0)
 				-- (The heading: a click opens or shuts the card; pointing at it holds
 				-- the group's frames up, the watcher below.)
