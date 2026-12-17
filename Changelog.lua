@@ -11,6 +11,10 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-17", page = "Profiler", title = "Performance mode",
+		text = "A new Performance mode tab on the Profiler page: three switches that make Cinematic's costliest loops " ..
+			"run half as often (plate names, the Shoulder Cam standing still, cooldown icons). All off to start with; " ..
+			"the Profiler's By feature tab shows what each one costs." },
 	{ date = "2026-12-17", page = "Shoulder Cam", title = "Wheel Zoom",
 		text = "A new Wheel Zoom tab on the Shoulder Cam page: a smooth mouse wheel zoom. Choose how far each notch goes " ..
 			"and how long it glides, and it goes further when you scroll fast." },
