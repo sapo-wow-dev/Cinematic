@@ -117,6 +117,25 @@ do
 	Check("defaults in use: a default's frame comes up", ns.HoverRowBlocked("quests") == false)
 end
 
+-- 2b. What the page's try-it stage says comes up (ns.HoverComesUp).
+do
+	local function Up(...) db.hoverGroups = { ... } end
+	local function G(name, members, off) return { name = name, members = members, off = off } end
+	local out = {}
+	Up(G("a", { "quests", "buffs" }), G("b", { "minimap" }, true))
+	Check("stage: On group brings its others", ns.HoverComesUp("quests", false, wipe(out)) == "group" and out[1] == "buffs")
+	Check("stage: Off group brings nothing", ns.HoverComesUp("minimap", false, wipe(out)) == "blocked")
+	Check("stage: in no group, alone", ns.HoverComesUp("chat", false, wipe(out)) == "alone")
+	Up(G("a", { "quests", "buffs" }), G("b", { "quests", "bags" }, true))
+	Check("stage: Off + On, the On one's frames only",
+		ns.HoverComesUp("quests", false, wipe(out)) == "group" and #out == 1 and out[1] == "buffs")
+	Up(G("a", { "quests", "buffs" }))
+	db.frameRules["hover:a"] = "combat"
+	Check("stage: a group not working here, alone", ns.HoverComesUp("quests", false, wipe(out)) == "alone")
+	Check("stage: the same in a fight, its frames", ns.HoverComesUp("quests", true, wipe(out)) == "group")
+	db.frameRules["hover:a"] = nil
+end
+
 -- 3. The migration over every shape.
 do
 	local function Shape(whenA, whenB)

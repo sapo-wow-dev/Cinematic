@@ -27504,7 +27504,7 @@ function PageMakers.CreateMouseoverPanel()
 	title:SetPoint("TOPLEFT", mouseTabs, "BOTTOMLEFT", 8, -14)
 	local subtitle = PageIntro(content, title,
 		L["Frames in the same group come up together when you mouse over any of them."] .. " " ..
-		L["Click a group's icon below to go to it, or the + to make one of your own."])
+		L["Point at a frame below to see what comes up, open a group to change it, or make one of your own."])
 
 	local mouseover = Check(content, "mouseover", L["Enable Page"],
 		L["Pointing at a faded frame shows it, along with the other frames in its groups."], function(value)
@@ -27513,7 +27513,7 @@ function PageMakers.CreateMouseoverPanel()
 		end)
 	mouseover:SetPoint("TOPLEFT", subtitle, "BOTTOMLEFT", -2, -14)
 	RegisterPageSwitch(content, "mouseover", mouseover)
-	local hold = Slider(content, "mouseoverHold", L["Stays after mouseover"], 0, 30, 1, L["%d sec"])
+	local hold = Slider(content, "mouseoverHold", L["Stays after mouseover (default)"], 0, 30, 1, L["%d sec"])
 	hold:SetPoint("TOPLEFT", mouseover, "BOTTOMLEFT", 4, -26)
 	Tooltip(hold, L["How long a frame stays after your mouse leaves it."])
 	GreyUnless(hold, function(db) return db.mouseover end)
@@ -27886,16 +27886,6 @@ function PageMakers.CreateMouseoverPanel()
 			return tile
 		end
 
-		-- Scrolls the page to a group's heading.
-		local headingY = {}
-		local function JumpTo(index)
-			local scroll = canvas.scroll
-			local y = headingY[index]
-			if not (scroll and y) then return end
-			local range = scroll:GetVerticalScrollRange() or 0
-			scroll:SetVerticalScroll(math.max(0, math.min(range, y - 8)))
-		end
-
 		-- A row in a group: remove button, label, a note after it.
 		local function MemberRow()
 			local frame = CreateFrame("Frame", nil, content)
@@ -27995,58 +27985,108 @@ function PageMakers.CreateMouseoverPanel()
 				widget:SetAlpha(dim)
 			end
 
-			-- A row of every group's icon: click one to go to it. The + at the
-			-- end makes a new group.
-			local TILE, GAP = 32, 6
-			local perRow = math.max(1, math.floor((WIDTH + GAP) / (TILE + GAP)))
 			local groups = Groups()
-			local function TileAt(tile, i)
-				tile:SetPoint("TOPLEFT", content, "TOPLEFT", LEFT + ((i - 1) % perRow) * (TILE + GAP),
-					-(y + math.floor((i - 1) / perRow) * (TILE + GAP)))
-			end
-			for index, group in ipairs(groups) do
-				local tile = Take("tile", function() return IconTile(TILE) end)
-				TileAt(tile, index)
-				tile.icon:SetTexture(ns.HoverGroupIcon(group))
-				tile.icon:SetDesaturated(group.off and true or false)
-				tile.tipTitle = group.off and group.name .. " |cff808080(" .. L["Off"] .. ")|r" or group.name
-				local names = {}
-				for _, key in ipairs(group.members) do
-					local item = byKey[key]
-					if item or key:find("^extra:") then
-						names[#names + 1] = item and item.label or key:gsub("^extra:", "")
+			-- The try-it stage: a chip for every frame in a group, and what comes
+			-- up when the mouse is on it (ns.HoverComesUp, the game's own answer).
+			-- Drawn here once a layout; a hover or click only changes its result
+			-- line (no timer).
+			local stageTitle = Take("stageTitle", function()
+				return Label(content, "GameFontNormalSmall", L["Try it: point at a frame to see what comes up"])
+			end)
+			At(stageTitle, LEFT + 4)
+			y = y + 18
+			local chipKeys, seenChip = {}, {}
+			-- (A few of each group's frames, round and round, up to 20: the
+			-- stage is a taste, a group's own list has them all.)
+			for round = 1, 6 do
+				for _, group in ipairs(groups) do
+					local key = group.members[round]
+					if key and byKey[key] and not seenChip[key] and #chipKeys < 20 then
+						seenChip[key], chipKeys[#chipKeys + 1] = true, key
 					end
 				end
-				tile.tipLines = { #names > 0 and table.concat(names, ", ") or L["No frames yet."],
-					"|cff808080" .. L["Click to go to it."] .. "|r" }
-				tile:SetScript("OnClick", function()
-					if IsOpen(group) then
-						JumpTo(index)
-					else
-						SectionState.Save(GroupSection(group), true)
-						Layout()
-						-- (Once the page has grown to fit it.)
-						C_Timer.After(0, function() JumpTo(index) end)
-					end
-				end)
 			end
-			local add = Take("tile", function() return IconTile(TILE) end)
-			TileAt(add, #groups + 1)
-			add.icon:SetTexture("Interface\\Icons\\Spell_ChargePositive")
-			add.icon:SetDesaturated(false)
-			add.tipTitle, add.tipLines = L["New group"], { L["A group of your own, to pick its frames and icon."] }
-			add:SetScript("OnClick", function()
-				newGroup:Click()
-				-- (Once the page has grown to fit it.)
-				C_Timer.After(0, function() JumpTo(#Groups()) end)
+			local result = Take("stageResult", function()
+				local text = Label(content, "GameFontHighlightSmall", "")
+				text:SetWidth(WIDTH - 20)
+				text:SetJustifyH("LEFT")
+				return text
 			end)
-			y = y + math.ceil((#groups + 1) / perRow) * (TILE + GAP) + 14
+			local function Name(key) return byKey[key] and byKey[key].label or key end
+			-- (The words for a frame the mouse is on: what comes up with it.)
+			local picked
+			local comesUp = {}
+			local function Describe(key)
+				picked = key
+				if not key then
+					result:SetText("|cff808080" .. L["Nothing picked."] .. "|r")
+					return
+				end
+				wipe(comesUp)
+				local fight = InCombatLockdown() and true or false
+				local kind = ns.HoverComesUp(key, fight, comesUp)
+				if kind == "blocked" then
+					result:SetText(("%s: |cffff8080%s|r"):format(Name(key), L["nothing comes up: its groups are Off."]))
+				elseif kind == "alone" then
+					result:SetText(("%s: %s"):format(Name(key), L["comes up on its own."]))
+				else
+					local names = {}
+					for i, member in ipairs(comesUp) do names[i] = Name(member) end
+					result:SetText(("%s: %s |cff80ff80%s|r"):format(Name(key), L["comes up with"], table.concat(names, ", ")))
+				end
+			end
+			local chipX, chipY = LEFT + 4, 0
+			for _, key in ipairs(chipKeys) do
+				local chip = Take("chip", function()
+					local button = ns.PanelButton(content)
+					button:SetHeight(20)
+					button:SetScript("OnEnter", function(self) Describe(self.key) end)
+					button:SetScript("OnClick", function(self) Describe(self.key) end)
+					return button
+				end)
+				chip.key = key
+				chip:SetText(Name(key))
+				local w = chip:GetWidth()
+				if chipX + w > LEFT + WIDTH then chipX, chipY = LEFT + 4, chipY + 24 end
+				At(chip, chipX, chipY)
+				chipX = chipX + w + 4
+			end
+			y = y + chipY + 28
+			At(result, LEFT + 4)
+			Describe(picked and seenChip[picked] and picked or nil)
+			y = y + 26
 
-			wipe(headingY)
+			-- Frames in no group come up on their own: a line, not a card.
+			local grouped = {}
+			for _, group in ipairs(groups) do
+				for _, key in ipairs(group.members) do grouped[key] = true end
+			end
+			local own = {}
+			for _, item in ipairs(catalog) do
+				if not grouped[item.key] and not item.key:find("^frame:") then own[#own + 1] = item.label end
+			end
+			local ownLine = Take("ownLine", function()
+				local text = Label(content, "GameFontDisableSmall", "")
+				text:SetWidth(WIDTH - 20)
+				text:SetJustifyH("LEFT")
+				text:SetWordWrap(false)
+				return text
+			end)
+			-- (A few, then how many more: the supported addons' frames are hundreds.)
+			local shownOwn = {}
+			local chars = 0
+			for i, name in ipairs(own) do
+				if chars + #name > 40 and #shownOwn > 0 then break end
+				shownOwn[i], chars = name, chars + #name + 2
+			end
+			ownLine:SetText(#own > 0 and (L["On their own (in no group): %s"]:format(table.concat(shownOwn, ", ")
+				.. (#own > #shownOwn and (" +" .. (#own - #shownOwn)) or ""))) or L["Every frame is in a group."])
+			At(ownLine, LEFT + 4)
+			y = y + 24
+
 			for index, group in ipairs(groups) do
-				-- Heading, on its band: icon, name box, when, on/off, delete.
+				-- Heading, on its band: icon, name box, on/off, delete.
 				dim = 1
-				headingY[index] = y
 				y = y + 4
 				local open = IsOpen(group)
 				local band = Take("band", function()
@@ -28161,6 +28201,34 @@ function PageMakers.CreateMouseoverPanel()
 					Layout()
 				end)
 				y = y + 28
+				-- Its frames in a line under the card, a closed one's whole story.
+				if not open then
+					local names = {}
+					for _, key in ipairs(group.members) do
+						if byKey[key] or key:find("^extra:") then
+							names[#names + 1] = byKey[key] and byKey[key].label or key:gsub("^extra:", "")
+						end
+					end
+					local line = Take("summary", function()
+						local text = Label(content, "GameFontDisableSmall", "")
+						text:SetWidth(WIDTH - 20)
+						text:SetJustifyH("LEFT")
+						text:SetWordWrap(false)
+						return text
+					end)
+					-- (As many as fit the line, then how many more: a cut-off name
+					-- reads as a mistake.)
+					local text, shown = "", 0
+					for i, name in ipairs(names) do
+						local more = i < #names and (" +" .. (#names - i)) or ""
+						if #text + #name + 2 + #more > 66 and shown > 0 then break end
+						text, shown = text .. (shown > 0 and ", " or "") .. name, i
+					end
+					if shown < #names then text = text .. " +" .. (#names - shown) end
+					line:SetText(#names > 0 and text or L["No frames yet."])
+					At(line, LEFT + 40, -2)
+					y = y + 16
+				end
 				if open then
 					-- Show in: where and when this group works (its fights and
 					-- places, or a rule): the row every other page has, its key
