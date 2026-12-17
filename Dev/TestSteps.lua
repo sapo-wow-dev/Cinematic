@@ -207,6 +207,20 @@ Steps.DefineNeed("crowd", {
 			info.exists or 0, info.partName or "a part")
 	end,
 })
+-- nameDrawn: names over heads of ours drawn now (opts.count, default 1): a plate with
+-- Name Style's own text showing. Counted from PlateParts' own texts, not the game's plates.
+Steps.DefineNeed("nameDrawn", {
+	ask = "Have a plate with a name up (CineMode on, a unit in view). It goes on by itself.",
+	read = function(opts, info)
+		info.drawn = 0
+		if ns.PlateNameEach then
+			ns.PlateNameEach(function(_, text) if text.drawn then info.drawn = info.drawn + 1 end end)
+		end
+		info.want = opts.count or 1
+		return info.drawn >= info.want
+	end,
+	line = function(info) return ("%d of our names drawn, need %d"):format(info.drawn or 0, info.want or 1) end,
+})
 Steps.DefineNeed("outOfFight", {
 	ask = "Leave the fight first.",
 	read = function(_, info) info.fight = InCombatLockdown() and true or false return not info.fight end,

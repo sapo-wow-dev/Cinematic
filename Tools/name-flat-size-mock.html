@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Names: Size tab with a flat option (mock)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#0d0c0b;--panel:#16130f;--card:#1d1913;--line:#3a3022;--gold:#e2b53f;--ink:#e9e3d6;--dim:#a39a88;--warn:#e0a43a;--bad:#d55a4a;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,sans-serif}
+.wrap{max-width:900px;margin:0 auto;padding:24px 16px 60px}h1{font:400 26px Georgia,serif;color:var(--gold);margin:0 0 4px}
+.lede{color:var(--dim);margin:0 0 14px}
+.win{background:var(--panel);border:1px solid #5b4a2b;border-radius:10px;overflow:hidden}
+.title{padding:10px 16px;border-bottom:1px solid var(--line);background:#120f0b;font:400 18px Georgia,serif;color:var(--gold)}
+.tabs{display:flex;gap:6px;padding:10px 16px 0}.tab{padding:5px 16px;border-radius:999px;border:1px solid var(--line);color:var(--dim);font-size:13px}.tab.on{background:#2a2216;color:var(--gold);border-color:#6b5326}
+.card{margin:10px 16px 16px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+.row{display:flex;align-items:center;gap:12px;margin:10px 0}.row>label{width:140px;color:var(--dim)}
+.seg{display:inline-flex}.seg button{font:500 13px system-ui;background:var(--panel);color:var(--dim);border:1px solid var(--line);padding:6px 14px;cursor:pointer}
+.seg button:first-child{border-radius:6px 0 0 6px}.seg button:last-child{border-radius:0 6px 6px 0}.seg button[aria-pressed=true]{background:var(--gold);color:var(--bg);border-color:var(--gold)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+input[type=range]{width:240px}.val{font-variant-numeric:tabular-nums;width:60px}
+.dim{opacity:.45}.note{color:#cfc6b4;font-size:13px;margin:6px 0 0 152px}.warn{color:var(--warn)}
+.stage{height:130px;border-radius:10px;background:radial-gradient(ellipse at 50% 130%,#4b5a39,#26301a 55%,#0c0f08);position:relative;border:1px solid #000;margin-top:14px;overflow:hidden}
+.nm{position:absolute;transform:translateX(-50%);color:#ffd24a;text-shadow:0 1px 2px #000;white-space:nowrap;font-weight:600}
+.hint{position:absolute;right:10px;top:8px;font-size:12px;color:#cfc6b4}
+.sw{display:flex;gap:6px;margin:4px 0}.sw button{font:12px system-ui;background:var(--panel);color:var(--dim);border:1px solid var(--line);border-radius:999px;padding:3px 10px;cursor:pointer}
+.sw button[aria-pressed=true]{color:var(--gold);border-color:#6b5326}
+</style></head><body><div class="wrap">
+<h1>Names: Size tab with a flat option</h1>
+<p class="lede">Mock. Choose Size by, move the letter height, and see the stage and the line under it. The names here are drawn at the real pixel heights; in the game the camera and distance are the real ones. Where it goes is for the author to decide.</p>
+<div class="win"><div class="title">Name Style</div>
+<div class="tabs"><span class="tab">Look</span><span class="tab on">Size</span></div>
+<div class="card">
+<div class="row"><label>Size by</label><span class="seg" id="by"><button data-v="zoom" aria-pressed="false">Zoom</button><button data-v="fixed" aria-pressed="false">Fixed</button><button data-v="flat" aria-pressed="true">Flat pixels</button></span></div>
+<div class="row" id="flatRow"><label>Letter height</label><input type="range" id="px" min="6" max="60" value="16"><span class="val" id="pxv"></span></div>
+<div class="note" id="line"></div>
+<div class="row" id="farRow"><label>Far names</label><span class="seg" id="far"><button data-v="1" aria-pressed="false">Same size</button><button data-v=".9" aria-pressed="false">A bit smaller</button><button data-v=".8" aria-pressed="true">Smaller</button><button data-v=".65" aria-pressed="false">Much smaller</button></span></div>
+<div class="note" id="farNote"></div>
+<div class="row"><label>Try the camera</label><span class="sw" id="zm"><button data-z="0">Zoom 0</button><button data-z="4" aria-pressed="true">Zoom 4</button><button data-z="8">Zoom 8</button><button data-z="15">Zoom 15</button></span></div>
+<div class="stage" id="stage"><span class="hint" id="hint"></span></div>
+<div class="note" style="margin-left:0">Min size 8 px and Max size 24 px (Text tab) still apply. Tooltip on Letter height: "Every name is this many pixels high at any zoom or distance."</div>
+</div></div></div>
+<script>
+const $=id=>document.getElementById(id);let by='flat',far=.8,zoom=4;
+const pxPer=21,ui=.64;
+function curve(z){const cam=Math.max(1,z+8)+3.4,f=53.4;const t=Math.min(1,(1/cam-1/f)/(1/11.4-1/f));let s=(0.27+t*1.03)*0.64/ui;return Math.min(3,Math.max(.5,s))}
+function render(){
+ const flat=+$('px').value;$('pxv').textContent=flat+' px';
+ $('flatRow').style.display=by==='flat'?'flex':'none';
+ const mn=8,mx=24;let px;
+ if(by==='flat')px=flat;else if(by==='fixed')px=curve(4)*pxPer;else px=curve(zoom)*pxPer;
+ [['zoom',0],['fixed',0]].forEach(()=>{});
+ let held='';const raw=px;px=Math.max(mn,Math.min(mx,px));px=Math.round(px);
+ if(Math.round(raw)!==px)held=` <span class="warn">Held to ${px} px by your Min or Max size.</span>`;
+ $('line').innerHTML=`Names are ${px} px high${by==='flat'?' at any zoom or distance':by==='fixed'?' (one size, set by the curve at zoom 4)':' (follows the camera zoom: zoom '+zoom+')'}.${held}`;
+ $('farRow').classList.toggle('dim',by==='flat');
+ $('farNote').textContent=by==='flat'?'Flat pixels: every name is the same height, so Far names does not apply.':'Names more than 28 yards from you get smaller by this step.';
+ $('stage').querySelectorAll('.nm').forEach(n=>n.remove());
+ const kinds=[['Ironforge Guard',22,0],['Naga Explorer',50,1],['Booty Bay Bruiser',78,1]];
+ kinds.forEach(([n,x,isFar])=>{let p=px;if(by!=='flat'&&isFar)p=Math.max(8,Math.round(p*far));const e=document.createElement('div');e.className='nm';e.style.left=x+'%';e.style.bottom=(40+(isFar?8:0))+'px';e.style.fontSize=Math.min(60,p)+'px';e.textContent=n;$('stage').appendChild(e)});
+ $('hint').textContent='first name near, the other two past 28 yd';
+}
+document.querySelectorAll('#by button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#by button').forEach(x=>x.setAttribute('aria-pressed',x===b));by=b.dataset.v;render()});
+document.querySelectorAll('#far button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#far button').forEach(x=>x.setAttribute('aria-pressed',x===b));far=+b.dataset.v;render()});
+document.querySelectorAll('#zm button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#zm button').forEach(x=>x.setAttribute('aria-pressed',x===b));zoom=+b.dataset.z;render()});
+$('px').oninput=render;render();
+</script></body></html>

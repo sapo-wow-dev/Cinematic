@@ -965,12 +965,17 @@ end
 -- A name's size (times the plate's) and height at the camera's distance
 -- now, for a unit away yards from you (nil: UNIT_YARDS); retail's, as the
 -- page says. smooth: the size as it is (eased in UpdateLook), else in steps.
-local function Look(away, smooth)
+-- what (nil in the game: only the Name Sizing dev page, Dev/NameSizingPage.lua):
+-- inputs to try instead, { zoom, sizeBy, ui }. trace (nil in the game): a table
+-- each stage writes its value into, for that page; read only, nothing is kept.
+local function Look(away, smooth, what, trace)
 	if not FAR_USED then
 		return 1, Style("plateNameY") -- (the size: the row's, in DrawName)
 	end
 	-- (Size by Fixed, the Name Style page: one size, as at FIXED_ZOOM.)
-	local cameraZoom = Style("plateNameSizeBy") == "fixed" and ns.PLATE_NAME_REACH.FIXED_ZOOM or zoom
+	local sizeBy = what and what.sizeBy or Style("plateNameSizeBy")
+	-- (Flat pixels: its size is worked out in Solve; here it takes Fixed's, and Fixed's Raise.)
+	local cameraZoom = (sizeBy == "fixed" or sizeBy == "flat") and ns.PLATE_NAME_REACH.FIXED_ZOOM or (what and what.zoom or zoom)
 	local camera = math.max(1, cameraZoom + (away or UNIT_YARDS)) + ns.PLATE_NAME_REACH.PAD
 	local far = FAR_YARDS + ns.PLATE_NAME_REACH.PAD
 	-- (No bigger or higher than the close point: with the camera pushed in by
@@ -978,18 +983,25 @@ local function Look(away, smooth)
 	local t = math.min(1, (1 / camera - 1 / far) / (1 / (ns.PLATE_NAME_REACH.SIZE_CLOSE + ns.PLATE_NAME_REACH.PAD) - 1 / far))
 	local size = Style("plateNameFarSize") + t * (Style("plateNameCloseSize") - Style("plateNameFarSize"))
 	local y = Style("plateNameFarY") + t * (Style("plateNameCloseY") - Style("plateNameFarY"))
+	if trace then
+		trace.zoomUsed, trace.camera, trace.far, trace.t, trace.s0, trace.y0 = cameraZoom, camera, far, t, size, y
+	end
 	-- (The same on screen at any UI scale: see above.)
-	local ui = UIParent:GetEffectiveScale()
+	local ui = what and what.ui or UIParent:GetEffectiveScale()
 	if ns.plateNameNoUiFix or not (Known(ui) and ui > 0) then ui = ns.PLATE_NAME_REACH.REF_SCALE end
 	size = size * ns.PLATE_NAME_REACH.REF_SCALE / ui
 	y = y * ns.PLATE_NAME_REACH.REF_SCALE / ui
+	if trace then trace.ui, trace.s1, trace.y1 = ui, size, y end
 	-- (No smaller than half: a name at the old 0.2 floor was too small to
 	-- read, the user's screenshot 2026-12-15. Zoomed far out, or a low
 	-- Far size, now stops here.)
 	size = math.min(3, math.max(ns.PLATE_NAME_REACH.FLOOR, size))
+	if trace then trace.s2 = size end
 	-- (Steps even in proportion: 4% at any size.)
 	if not smooth then size = math.exp(math.floor(math.log(size) / SIZE_STEP + 0.5) * SIZE_STEP) end
-	return math.floor(size * 1000 + 0.5) / 1000, math.floor(math.min(150, math.max(-150, y)) + 0.5)
+	local outSize, outY = math.floor(size * 1000 + 0.5) / 1000, math.floor(math.min(150, math.max(-150, y)) + 0.5)
+	if trace then trace.s3, trace.size, trace.y = size, outSize, outY end
+	return outSize, outY
 end
 
 -- A plate's name as sized now: its band, eased yards, size and height (for
@@ -1467,41 +1479,65 @@ if FAR_USED then
 	end)
 end
 
--- A text's size and height as the camera's zoom has them now (dirty when
--- they changed), on whole-pixel heights (see below). ns.plateNameSteps: the
--- old 4% steps; ns.plateNameSizeTest(text): a size forced (tests).
-local function UpdateLook(text)
-	local smooth = FAR_USED and not ns.plateNameSteps
-	local size, y = Look(nil, smooth)
+-- A text's size, height and held pixel height as the camera's zoom has them
+-- now: every stage after Look, WRITING NOTHING (UpdateLook does the writes).
+-- Also what the Name Sizing dev page calls, with a trace table (each stage's
+-- value, kept in it) and what (Look's what; out, farStep: past 28 yards and the
+-- step to try). In the game trace and what are nil: no table, no extra work.
+function ns.PlateNameSolve(text, smooth, trace, what)
+	local size, y = Look(nil, smooth, what, trace)
 	if ns.plateNameSizeTest then size = ns.plateNameSizeTest(text, smooth) or size end
+	if trace then trace.sizeLook = size end
 	-- (Far names: past 28 yards from you, a step smaller. See plateSightNear.out.)
-	if FAR_USED and text.plate and ns.plateSightNear.out[text.plate] and ns.plates and ns.plates.FarStep then
+	local out = what and what.out
+	if out == nil then out = text.plate and ns.plateSightNear.out[text.plate] end
+	-- Flat pixels (Size by "flat"): the letters are the setting's pixels times the row's Size, whatever the
+	-- zoom, UI scale or distance, so no Far step and no floor on screen. Not before the first pixel measure:
+	-- Fixed's size till then (the first frames of a plate).
+	local per0 = text.pxPer
+	local flat = FAR_USED and (what and what.sizeBy or Style("plateNameSizeBy")) == "flat" and per0 and per0 > 0
+	local step = not flat and out and (what and what.farStep or ns.plates and ns.plates.FarStep and ns.plates.FarStep())
+	if trace then trace.flat = flat and true or false end
+	if flat then
+		local px = tonumber(what and what.flatPx or Style("plateNameFlatPx")) or 16
+		size = px * (text.rowMul or 1) / per0
+		if trace then trace.flatPx = px end
+	end
+	if FAR_USED and step then
 		-- (Not under the floor Look holds: the step on a name near it made 0.4
 		-- and 0.33, the user, 2026-12-15, names too small.)
-		size = math.max(size * ns.plates.FarStep(), ns.PLATE_NAME_REACH.FLOOR)
+		size = math.max(size * step, ns.PLATE_NAME_REACH.FLOOR)
 	end
+	if trace then trace.farOut, trace.farStep, trace.sizeFar = out and FAR_USED and not flat or false, step, size end
 	-- On screen too (the user, 2026-12-15, a player's names "really tiny" until
 	-- targeted: an untargeted plate the game scales down, our name on it): the
 	-- size times how much smaller than the UI's scale the name is drawn at
 	-- (text.scaleRatio, measured with pxPer) never goes under the floor. The
 	-- size grows to make up for the plate, so the name holds one size on screen.
-	local ratio = text.scaleRatio
+	local ratio = not flat and text.scaleRatio
 	if ratio and ratio > 0 and size * ratio < ns.PLATE_NAME_REACH.FLOOR then
 		size = math.min(3, ns.PLATE_NAME_REACH.FLOOR / ratio)
 	end
+	if trace then trace.ratio, trace.sizeRatio = ratio, size end
 	-- The Max size setting (the user, 2026-12-15, a name drawn 1.5x its size for
 	-- a frame): no name over this many pixels of letter height, whatever grew
 	-- it. 0: off (the default). Before the Min size, so Min wins if the two cross.
 	local minPx, per, maxPx = text.minPx, text.pxPer, text.maxPx
+	local maxHeld = false
 	if maxPx and maxPx > 0 and per and per > 0 and size * per > maxPx then
-		size = math.max(ns.PLATE_NAME_REACH.FLOOR, maxPx / per)
+		size = flat and maxPx / per or math.max(ns.PLATE_NAME_REACH.FLOOR, maxPx / per)
+		maxHeld = true
 	end
+	if trace then trace.maxPx, trace.pxPer, trace.maxHeld, trace.sizeMax = maxPx, per, maxHeld, size end
 	-- The Min size setting (pixels of letter height on screen, the user,
 	-- 2026-12-15): no name under it, whatever shrank it. pxPer is the measure
 	-- taken already (none yet or too small: no pixel floor, the two above hold).
+	local minHeld = false
 	if minPx and minPx > 0 and per and per > 0 and size * per < minPx then
-		size = math.min(3, minPx / per)
+		size = flat and minPx / per or math.min(3, minPx / per)
+		minHeld = true
 	end
+	if trace then trace.minPx, trace.minHeld, trace.sizeMin = minPx, minHeld, size end
 	-- Whole pixels: the game draws letters at whole-pixel heights only (rule
 	-- all.fontstring.scale-steps-by-font-size, /cine debug fontstep), so the
 	-- size is set on one (every font set is one that shows) and held there
@@ -1509,28 +1545,51 @@ local function UpdateLook(text)
 	-- hovering at the line doesn't flip between two heights. (A crossfade of
 	-- two heights a pixel apart was tried, 2026-11-23: the taller is ~5%
 	-- wider too, so the name showed doubled.)
-	local px = smooth and text.pxPer and text.pxPer > 0 and size * text.pxPer
+	if trace then trace.pxDropped = false end
+	local px = smooth and per and per > 0 and size * per
+	local keptPx
 	if px then
 		local held = text.px
-		if not (held and math.abs(px - held) < 0.5 + ns.PLATE_NAME_REACH.PIXEL_HOLD) then
+		local kept = held and math.abs(px - held) < 0.5 + ns.PLATE_NAME_REACH.PIXEL_HOLD
+		if trace then trace.pxRaw, trace.pxBefore, trace.pxKept = px, held, kept and true or false end
+		if not kept then
 			held = math.max(1, math.floor(px + 0.5))
 		end
 		-- (Never far from the zoom's size: a whole pixel is a few percent of
 		-- a name. A wrong measure (a name a pixel high, raised to 1) drew
 		-- names many times their size: the zoom's size as it is then.)
 		if math.abs(held / px - 1) > 0.25 then
-			text.px = nil
+			keptPx = nil
+			if trace then trace.pxDropped = true end
 		else
-			text.px = held
-			size = held / text.pxPer
+			keptPx = held
+			size = held / per
 		end
-	else
-		text.px = nil
+	elseif trace then
+		trace.pxRaw, trace.pxBefore, trace.pxKept = nil, text.px, nil
 	end
+	if trace then trace.px, trace.finalSize, trace.finalY = keptPx, size, y end
+	return size, y, keptPx
+end
+
+-- A text's size and height as the camera's zoom has them now (dirty when
+-- they changed), on whole-pixel heights (see Solve). ns.plateNameSteps: the
+-- old 4% steps; ns.plateNameSizeTest(text): a size forced (tests).
+local function UpdateLook(text)
+	local smooth = FAR_USED and not ns.plateNameSteps
+	local size, y, px = ns.PlateNameSolve(text, smooth)
+	text.px = px
 	if text.size == size and text.y == y then return end
 	text.size, text.y, text.dirty = size, y, true
 end
 ns.PlateNameUpdateLook = UpdateLook -- (Tools/offline/namescale.lua)
+-- Each of our names over heads: f(plate, text). Read only, no table made (the
+-- Name Sizing dev page's list of plates).
+function ns.PlateNameEach(f)
+	for _, text in pairs(texts) do
+		if text.plate then f(text.plate, text) end
+	end
+end
 
 -- The lines /cine why gives for a name over a head: its size now and each
 -- thing that made it (Why.lua's ExplainOwn calls this with the text, only
@@ -1556,7 +1615,9 @@ function ns.PlateNameWhyLines(text)
 		out[#out + 1] = L["The game's own nameplates set its size (not WoW Forever)"]
 		return out
 	end
-	if Style("plateNameSizeBy") == "fixed" then
+	if Style("plateNameSizeBy") == "flat" then
+		out[#out + 1] = L["Size by Flat pixels: %d px high at any zoom"]:format(tonumber(Style("plateNameFlatPx")) or 16)
+	elseif Style("plateNameSizeBy") == "fixed" then
 		out[#out + 1] = L["Size by Fixed: one size at any zoom, as at zoom %d"]:format(ns.PLATE_NAME_REACH.FIXED_ZOOM)
 	else
 		out[#out + 1] = L["Size by Zoom: the camera is %.1f yards from you"]:format(zoom)
@@ -4888,11 +4949,14 @@ ns.SetOnUpdate(farWatch, ns.Profiled("Plate names", function(self, elapsed)
 	local nowZoom = FAR_USED and GetCameraZoom and GetCameraZoom() or 0
 	if type(nowZoom) == "number" and Known(nowZoom) and nowZoom ~= zoom then
 		zoom = nowZoom
-		for unitFrame, text in pairs(texts) do
-			if text.drawn and Usable(unitFrame.name) and unitFrame.unit then
-				UpdateLook(text)
-				if text.dirty then
-					ns.platePartsDrawLines(text, unitFrame.name, unitFrame.unit)
+		-- (Flat pixels: nothing about a name depends on the zoom, so none is sized again for it.)
+		if Style("plateNameSizeBy") ~= "flat" then
+			for unitFrame, text in pairs(texts) do
+				if text.drawn and Usable(unitFrame.name) and unitFrame.unit then
+					UpdateLook(text)
+					if text.dirty then
+						ns.platePartsDrawLines(text, unitFrame.name, unitFrame.unit)
+					end
 				end
 			end
 		end

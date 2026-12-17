@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Name Sizing (dev page) mock</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/* Mock of the dev-only "Name Sizing" page. The formulas here are a COPY for the mock only;
+   the real page calls the game code (ns.PlateNameSolve), so it cannot drift. Constants come
+   from Plates/PlateParts.lua (2026-12-17). */
+:root{--bg:#0d0c0b;--panel:#16130f;--card:#1d1913;--line:#3a3022;--gold:#e2b53f;--ink:#e9e3d6;--dim:#a39a88;--good:#6fbf73;--warn:#e0a43a;--bad:#d55a4a;--blue:#6aa8e0;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:24px 16px 60px}
+h1{font:400 28px Georgia,serif;color:var(--gold);margin:0 0 4px}
+.lede{color:var(--dim);margin:0 0 14px;max-width:80ch}
+.win{background:var(--panel);border:1px solid #5b4a2b;border-radius:10px;overflow:hidden;box-shadow:0 14px 40px rgba(0,0,0,.6)}
+.title{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);background:#120f0b}
+.title h2{font:400 18px Georgia,serif;color:var(--gold);margin:0}
+.x{color:#fff;background:var(--bad);border-radius:3px;padding:0 6px;font-size:12px}
+.pill{margin-left:auto;font-size:12px;color:var(--dim)}
+.body{padding:12px 16px 16px;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:860px){.body{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.card h3{font:600 12px system-ui;letter-spacing:.06em;text-transform:uppercase;color:var(--gold);margin:0 0 8px}
+.full{grid-column:1/-1}
+.row{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:13px}
+.row label{width:130px;color:var(--dim)}
+.row input[type=range]{flex:1}
+.row output{width:64px;text-align:right;font-variant-numeric:tabular-nums}
+.seg button,.btn{font:500 12px system-ui;background:var(--panel);color:var(--dim);border:1px solid var(--line);border-radius:999px;padding:4px 12px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--gold);color:var(--bg);border-color:var(--gold)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+th{font:600 11px system-ui;text-align:left;color:var(--dim);padding:3px 6px;border-bottom:1px solid var(--line)}
+td{padding:3px 6px;border-bottom:1px solid #2a2318;vertical-align:top}
+td.n{text-align:right;white-space:nowrap}
+td.why{color:var(--dim);font-size:12px}
+tr.chg td.n.now{color:var(--gold)}
+tr.na td{opacity:.45}
+.bar{display:inline-block;height:8px;background:var(--gold);border-radius:2px;vertical-align:middle;min-width:1px}
+.up{color:var(--good)}.dn{color:var(--bad)}.fl{color:var(--warn)}
+.unk li{margin:3px 0;color:#cfc6b4}
+.stage{height:120px;border-radius:10px;background:radial-gradient(ellipse at 50% 130%,#4b5a39,#26301a 55%,#0c0f08);position:relative;overflow:hidden;border:1px solid #000}
+.stage .nm{position:absolute;left:50%;transform:translateX(-50%);color:#ffd24a;text-shadow:0 1px 2px #000,0 0 3px #000;white-space:nowrap;font-weight:600}
+.stage .head{position:absolute;left:50%;bottom:8px;width:10px;height:44px;background:#222;border-radius:5px 5px 0 0;transform:translateX(-50%)}
+.mono{font-family:Consolas,monospace;font-size:12px;color:#cfc6b4;white-space:pre-wrap}
+svg text{fill:#a39a88;font-size:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Name Sizing <span class="x">X dev only</span></h1>
+<p class="lede">Mock of the dev-only page that shows, in numbers, how a name over a head is sized on WoW Forever. Move the sliders: each row of the waterfall is one thing the code does, in the order it does it. In the real page every number comes from the real code for a plate you pick; here the formulas are a copy so you can play with the layout.</p>
+
+<div class="win">
+<div class="title"><h2>Name Sizing</h2><span class="pill" id="mode">live: target "Ironforge Guard" (mock)</span></div>
+<div class="body">
+
+<div class="card">
+<h3>Pick a plate and its inputs</h3>
+<div class="row"><label>Plate</label>
+ <span class="seg" id="pick"><button aria-pressed="true">Target</button><button aria-pressed="false">Mouseover</button><button aria-pressed="false">List (14)</button></span></div>
+<div class="row"><label>Camera zoom</label><input type="range" id="zoom" min="0" max="39" step="0.5" value="8"><output id="zoomO"></output></div>
+<div class="row"><label>Unit yards (code: 8)</label><input type="range" id="yards" min="0" max="50" step="1" value="8"><output id="yardsO"></output></div>
+<div class="row"><label>UI scale</label><input type="range" id="ui" min="0.4" max="1.2" step="0.01" value="0.64"><output id="uiO"></output></div>
+<div class="row"><label>Size by</label><span class="seg" id="by"><button data-v="fixed" aria-pressed="true">Fixed</button><button data-v="zoom" aria-pressed="false">Zoom</button></span></div>
+<div class="row"><label>Past 28 yd from you</label><span class="seg" id="out"><button data-v="0" aria-pressed="true">No</button><button data-v="1" aria-pressed="false">Yes</button></span></div>
+<div class="row"><label>Far step</label><input type="range" id="fs" min="0.5" max="1" step="0.05" value="0.8"><output id="fsO"></output></div>
+<div class="row"><label>Row Size</label><input type="range" id="rs" min="0.5" max="2" step="0.05" value="1"><output id="rsO"></output></div>
+<div class="row"><label>Min px / Max px</label><input type="range" id="mn" min="0" max="30" step="1" value="8" style="max-width:90px"><output id="mnO"></output><input type="range" id="mx" min="0" max="80" step="1" value="24" style="max-width:90px"><output id="mxO"></output></div>
+<div class="row"><label>Font height (stand-in)</label><input type="range" id="fh" min="6" max="20" step="0.5" value="10"><output id="fhO"></output></div>
+<div class="row"><label>Screen height px</label><input type="range" id="sh" min="768" max="2160" step="1" value="1440"><output id="shO"></output></div>
+<p class="mono" style="margin:6px 0 0">Real page: font height, screen height, UI scale, zoom, row, Far state come from the game. These sliders are what-ifs, run through the same real code.</p>
+</div>
+
+<div class="card">
+<h3>What it looks like (to scale on screen)</h3>
+<div class="stage"><div class="head"></div><div class="nm" id="stName">Ironforge Guard</div></div>
+<div class="mono" id="stLine" style="margin-top:8px"></div>
+<div class="row" style="margin-top:8px"><button class="btn" id="freeze">Freeze snapshot</button><button class="btn" id="clear">Clear</button><button class="btn" id="copy">Copy text</button></div>
+<div class="mono" id="snapLine">No snapshot yet. Freeze one when a name looks wrong in game, then compare it with the live column.</div>
+</div>
+
+<div class="card full">
+<h3>Waterfall: the order the code applies</h3>
+<table id="wf"><thead><tr><th>#</th><th>Stage</th><th>In</th><th>Out</th><th>Frozen</th><th>Why (live)</th></tr></thead><tbody></tbody></table>
+</div>
+
+<div class="card full">
+<h3>Curve: name size against camera zoom (unit 8 yd), Zoom and Fixed</h3>
+<svg id="plot" viewBox="0 0 700 220" width="100%" height="220" role="img" aria-label="Name size against camera zoom"></svg>
+<div class="mono" id="plotLine"></div>
+</div>
+
+<div class="card full">
+<h3>Not known (probe in game, one batched run)</h3>
+<ol class="unk">
+<li>How big the game's own head name is at the same camera distance, on screen, at this UI scale. The ledger has one screen (3440x1440, UI 0.64): width about 3510 px / (camera to unit + 3.4).</li>
+<li>Whether Fixed zoom 4 is right: which zoom the author actually plays at, and how the name looks at it.</li>
+<li>What the 0.5 floor does in practice: how often a name sits on it, at which zoom and UI scale.</li>
+<li>The real font height the game gives a name (pxBase), and how often the measured pixels differ from the solved pixels.</li>
+<li>How far a unit really is from the camera on screen for each plate (the code assumes 8 yd for every unit).</li>
+<li>Highest camera zoom on this client, and what the Zoom curve gives there.</li>
+</ol>
+</div>
+</div>
+</div>
+</div>
+<script>
+// MOCK ONLY: a copy of Look / UpdateLook so the layout can be tried. The real page calls the game's code.
+const C={PAD:3.4,SIZE_CLOSE:8,REF:0.64,FIXED:4,FLOOR:0.5,FAR_YARDS:50,PIXEL_HOLD:0.35,CLOSE:1.3,FARSZ:0.27,CLOSEY:-45,FARY:-38};
+const $=id=>document.getElementById(id);
+const S={by:'fixed',out:0,held:null,snap:null};
+function val(id){return +$(id).value}
+function solve(zoom,o){
+  const T=[];
+  const zUsed=o.by==='fixed'?C.FIXED:zoom;
+  const cam=Math.max(1,zUsed+o.yards)+C.PAD, far=C.FAR_YARDS+C.PAD;
+  const t=Math.min(1,(1/cam-1/far)/(1/(C.SIZE_CLOSE+C.PAD)-1/far));
+  const s0=C.FARSZ+t*(C.CLOSE-C.FARSZ), y0=C.FARY+t*(C.CLOSEY-C.FARY);
+  T.push(['Camera and unit',`zoom ${zoom.toFixed(1)}${o.by==='fixed'?' (Fixed: '+C.FIXED+')':''}, unit ${o.yards} yd`,`camera ${cam.toFixed(1)} (incl. PAD ${C.PAD}); far ${far.toFixed(1)}`,'', `Size by ${o.by==='fixed'?'Fixed pins zoom at 4':'Zoom uses the live zoom'}; every unit counts as ${o.yards} yd`]);
+  T.push(['Perspective t',`1/camera - 1/far`,`t = ${t.toFixed(3)}`,'',t>=1?'at the close point: never bigger than Close':'between Far and Close']);
+  T.push(['Close/Far interpolation',`far ${C.FARSZ} .. close ${C.CLOSE}`,`size ${s0.toFixed(3)}, raise ${y0.toFixed(1)}`,'','Close 1.3 / Far 0.27, Raise -45 / -38 (boxes hidden since 2026-11-16)']);
+  const k=C.REF/o.ui; let s1=s0*k, y1=y0*k;
+  T.push(['UI scale correction',`x ${C.REF} / ${o.ui.toFixed(2)}`,`size ${s1.toFixed(3)}, raise ${y1.toFixed(1)}`,'',`same on screen at any UI scale (factor ${k.toFixed(3)})`]);
+  let s2=Math.min(3,Math.max(C.FLOOR,s1)); const y2=Math.round(Math.min(150,Math.max(-150,y1)));
+  T.push(['Floor 0.5 / cap 3 (raise +-150)',`size ${s1.toFixed(3)}`,`size ${s2.toFixed(3)}, raise ${y2}`,'',s2!==s1?(s1<C.FLOOR?'HELD AT THE FLOOR':'held at cap 3'):'not held']);
+  const s3=s2; T.push(['4% steps (only when not smooth)','Forever default: smooth','skipped','','steps only with ns.plateNameSteps']);
+  let s4=s3; if(o.out){s4=Math.max(s3*o.fs,C.FLOOR)}
+  T.push(['Far step (past 28 yd from you)',`x ${o.fs.toFixed(2)} if out`,`size ${s4.toFixed(3)}`,'',o.out?'out of fights only; flips after OUT_HOLD 1 s':'near: no step']);
+  const per=o.fh*o.rs*o.ui*o.sh/768;
+  let s5=s4;
+  T.push(['Plate-scale floor on screen','ratio 1.00 (stand-in)',`size ${s5.toFixed(3)}`,'','real page shows text.scaleRatio']);
+  let px=s5*per, s6=s5;
+  if(o.mx>0&&per>0&&px>o.mx){s6=Math.max(C.FLOOR,o.mx/per)}
+  T.push(['Max px',`${o.mx||'off'} px`,`size ${s6.toFixed(3)} (${(s6*per).toFixed(1)} px)`,'',s6!==s5?'CLAMPED to Max':'not held']);
+  let s7=s6; if(o.mn>0&&per>0&&s7*per<o.mn){s7=Math.min(3,o.mn/per)}
+  T.push(['Min px',`${o.mn||'off'} px`,`size ${s7.toFixed(3)} (${(s7*per).toFixed(1)} px)`,'',s7!==s6?'CLAMPED to Min':'not held']);
+  const raw=s7*per; let held=S.held; if(!(held&&Math.abs(raw-held)<0.5+C.PIXEL_HOLD)) held=Math.max(1,Math.floor(raw+0.5));
+  S.held=held; const s8=held/per;
+  T.push(['Whole pixel + hold',`${raw.toFixed(2)} px raw, held ${held}`,`${held} px, size ${s8.toFixed(3)}`,'',`kept while within ${(0.5+C.PIXEL_HOLD).toFixed(2)} px of the held height`]);
+  T.push(['Row Size (inside px above)',`x ${o.rs.toFixed(2)}`,`font ${(o.fh*o.rs*s8).toFixed(2)}`,'','applied in DrawName; already part of the px maths']);
+  T.push(['On screen',`${held} px letter height`,`raise ${y2}`,'','what you see, to compare with the game']);
+  return {rows:T,final:s8,px:held,y:y2,per};
+}
+function inputs(){return {by:S.by,out:S.out,fs:val('fs'),rs:val('rs'),mn:val('mn'),mx:val('mx'),fh:val('fh'),sh:val('sh'),ui:val('ui'),yards:val('yards')}}
+function render(){
+  const o=inputs(); const z=val('zoom');
+  $('zoomO').textContent=z.toFixed(1);$('yardsO').textContent=o.yards;$('uiO').textContent=o.ui.toFixed(2);$('fsO').textContent=o.fs.toFixed(2);
+  $('rsO').textContent=o.rs.toFixed(2);$('mnO').textContent=o.mn;$('mxO').textContent=o.mx||'off';$('fhO').textContent=o.fh;$('shO').textContent=o.sh;
+  const r=solve(z,o); const tb=$('wf').tBodies[0]; tb.innerHTML='';
+  r.rows.forEach((row,i)=>{const tr=document.createElement('tr');const sk=row[2]==='skipped';if(sk)tr.className='na';
+    const fro=S.snap?S.snap.rows[i][2]:'';
+    tr.innerHTML=`<td class="n">${i+1}</td><td>${row[0]}</td><td class="n">${row[1]}</td><td class="n now">${row[2]}</td><td class="n" style="color:#6aa8e0">${fro}</td><td class="why">${row[4]}</td>`;
+    if(S.snap&&fro&&fro!==row[2])tr.className+=' chg';tb.appendChild(tr);});
+  const nm=$('stName');nm.style.fontSize=r.px+'px';nm.style.bottom=(52+(-r.y)/3)+'px';
+  $('stLine').textContent=`final: ${r.px} px letters, raise ${r.y}, size ${r.final.toFixed(3)} of the game's name font`;
+  plot(z,o,r);
+}
+function plot(z,o,r){
+  const W=700,H=220,L=36,B=24,xs=zz=>L+zz/40*(W-L-8),ys=s=>H-B-s/1.6*(H-B-8);
+  let g='';for(let s=0;s<=1.5;s+=0.5)g+=`<line x1="${L}" x2="${W-8}" y1="${ys(s)}" y2="${ys(s)}" stroke="#2a2318"/><text x="2" y="${ys(s)+3}">${s.toFixed(1)}</text>`;
+  for(let zz=0;zz<=40;zz+=10)g+=`<text x="${xs(zz)-4}" y="${H-8}">${zz}</text>`;
+  g+=`<line x1="${L}" x2="${W-8}" y1="${ys(C.FLOOR)}" y2="${ys(C.FLOOR)}" stroke="#d55a4a" stroke-dasharray="3 3"/><text x="${W-60}" y="${ys(C.FLOOR)-3}" style="fill:#d55a4a">floor 0.5</text>`;
+  const k=C.REF/o.ui;
+  const curve=(by,col)=>{let d='';for(let zz=0;zz<=40;zz+=1){const o2=Object.assign({},o,{by});const zU=by==='fixed'?C.FIXED:zz;const cam=Math.max(1,zU+o.yards)+C.PAD,far=C.FAR_YARDS+C.PAD;
+    const t=Math.min(1,(1/cam-1/far)/(1/(C.SIZE_CLOSE+C.PAD)-1/far));let s=(C.FARSZ+t*(C.CLOSE-C.FARSZ))*k;s=Math.min(3,Math.max(C.FLOOR,s));d+=(d?'L':'M')+xs(zz)+' '+ys(s)}return `<path d="${d}" fill="none" stroke="${col}" stroke-width="2"/>`};
+  g+=curve('zoom','#e2b53f')+curve('fixed','#6aa8e0');
+  const sNow=Math.min(3,Math.max(C.FLOOR,r.final));
+  g+=`<circle cx="${xs(z)}" cy="${ys(sNow)}" r="5" fill="#fff" stroke="#000"/><text x="${L+6}" y="14" style="fill:#e2b53f">Zoom curve</text><text x="${L+90}" y="14" style="fill:#6aa8e0">Fixed (pinned at zoom 4)</text>`;
+  $('plot').innerHTML=g;
+  const cl=(zz)=>{const cam=Math.max(1,zz+o.yards)+C.PAD,far=C.FAR_YARDS+C.PAD;const t=Math.min(1,(1/cam-1/far)/(1/(C.SIZE_CLOSE+C.PAD)-1/far));return Math.max(C.FLOOR,(C.FARSZ+t*(C.CLOSE-C.FARSZ))*k)};
+  $('plotLine').textContent=`Zoom curve: zoom 0 ${cl(0).toFixed(2)}, 4 ${cl(4).toFixed(2)}, 10 ${cl(10).toFixed(2)}, 20 ${cl(20).toFixed(2)}, 39 ${cl(39).toFixed(2)}. The camera is never closer than the close point, so zoom 0 is the only place Close 1.3 is reached.`;
+}
+document.querySelectorAll('input[type=range]').forEach(e=>e.addEventListener('input',()=>{S.held=null;render()}));
+document.querySelectorAll('#by button,#out button').forEach(b=>b.addEventListener('click',()=>{const grp=b.parentNode;grp.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));if(grp.id==='by')S.by=b.dataset.v;else S.out=+b.dataset.v;S.held=null;render()}));
+document.querySelectorAll('#pick button').forEach(b=>b.addEventListener('click',()=>{b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));$('mode').textContent='live: '+b.textContent+' (mock)'}));
+$('freeze').onclick=()=>{S.snap=solve(val('zoom'),inputs());$('snapLine').textContent='Frozen: '+S.snap.px+' px, raise '+S.snap.y+' (zoom '+val('zoom')+', UI '+val('ui')+', '+S.by+'). Rows that differ now are lit.';render()};
+$('clear').onclick=()=>{S.snap=null;$('snapLine').textContent='No snapshot yet.';render()};
+$('copy').onclick=()=>{const o=inputs();navigator.clipboard&&navigator.clipboard.writeText(JSON.stringify({zoom:val('zoom'),...o}));$('snapLine').textContent='Copied inputs (real page copies every stage).'};
+render();
+</script>
+</body>
+</html>

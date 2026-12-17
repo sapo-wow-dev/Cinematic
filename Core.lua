@@ -1531,6 +1531,9 @@ DEFAULTS.plateNameFarY = -38
 -- above), "fixed" one size, as at zoom 4 (PlateParts' FIXED_ZOOM).
 -- Fixed to start (the user, 2026-11-23: "make fixed zoom default").
 DEFAULTS.plateNameSizeBy = "fixed"
+-- ("flat": every name that many letter pixels high at any zoom or distance, times its row's
+-- Size, inside Min and Max size; Fixed's Raise. 2026-12-17, the user's ask. Read only with Flat.)
+DEFAULTS.plateNameFlatPx = 16
 -- Forever: Far names smaller's one step past ~40 yards from the camera
 -- (Effects.lua FAR_NAME_CVARS' nameplateMinScale): 1 = no step; 0.9, 0.8
 -- (since 2026-11-23, fix card 2026-11-23-far-names-step) or 0.65 (before).

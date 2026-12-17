@@ -15816,13 +15816,39 @@ function PageMakers.CreateNameStylePanel()
 		sizeRows.Segments(L["Size by"], "plateNameSizeBy", {
 			{ "zoom", L["Zoom"], L["Names grow as you zoom in and shrink as you zoom out."] },
 			{ "fixed", L["Fixed"], L["Names keep one size at any zoom."] },
+			{ "flat", L["Flat pixels"], L["Every name is the same number of pixels high, whatever the zoom or distance."] },
 		})
+		-- (Flat pixels only: the height. Greyed under the other two.)
+		local function FlatOn(db) return sizeRows.On(db) and db.plateNameSizeBy == "flat" end
+		sizeRows.Slider("plateNameFlatPx", L["Letter height"], 6, 60, 1, "%d px", 1,
+			L["Every name is this many pixels high at any zoom or distance."], FlatOn)
+		local flatNote = sizeStack:Note(sizeHost, "", 460)
+		flatNote.searchSkip = true
 		sizeRows.Segments(L["Far names"], "plateNameFarStep", {
 			{ 1, L["Same size"], L["Far names stay the size of near ones."] },
 			{ 0.9, L["A bit smaller"], L["Names more than 28 yards from you get 10% smaller, in one step."] },
 			{ 0.8, L["Smaller"], L["Names more than 28 yards from you get 20% smaller, in one step."] },
 			{ 0.65, L["Much smaller"], L["Names more than 28 yards from you get 35% smaller, in one step."] },
-		})
+		}, nil, function(db) return sizeRows.On(db) and db.plateNameSizeBy ~= "flat" end)
+		-- (What Flat pixels gives, under the controls: its own height, held by Min and Max size.)
+		local noteAt = 0
+		ns.HookOnUpdate(canvas, function()
+			if GetTime() < noteAt then return end
+			noteAt = GetTime() + 0.5
+			if ns.db.plateNameSizeBy ~= "flat" then
+				flatNote:SetText("")
+				return
+			end
+			local flat = tonumber(ns.db.plateNameFlatPx) or 16
+			local minValue = (ns.NameLookValue("all", "MinPx")) -- (two returns: parentheses, or tonumber takes the 2nd as a base)
+			local maxValue = (ns.NameLookValue("all", "MaxPx"))
+			local min, max = tonumber(minValue) or 0, tonumber(maxValue) or 0
+			local shown = flat
+			if max > 0 and shown > max then shown = max end
+			if min > 0 and shown < min then shown = min end
+			flatNote:SetText(shown == flat and L["Names are %d px high at any zoom or distance."]:format(flat)
+				or L["Names are %d px high: your Min and Max size (%d and %d px) hold %d px."]:format(shown, min, max, flat))
+		end)
 		ns.nameSizeChoices = {}
 		local children = { sizeHost:GetChildren() }
 		for i = made + 1, #children do

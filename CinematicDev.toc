@@ -298,6 +298,7 @@ Profiles\Layouts.lua
 Dev\ModuleEditor.lua
 Dev\HeldSettingsPage.lua
 Dev\PlateSwitchesPage.lua
+Dev\NameSizingPage.lua
 Dev\FakeNotch.lua
 Dev\DemoHub.lua
 Dev\MinimapTiles.lua
@@ -431,6 +432,7 @@ Dev\DungeonPlatesTest.lua
 Dev\NpcNamesTest.lua
 Dev\NameScaleTest.lua
 Dev\NameReshowTest.lua
+Dev\NameSizingPageTest.lua
 Dev\NamesAloneTest.lua
 Dev\FontStepTest.lua
 Dev\NameConsoleTest.lua
