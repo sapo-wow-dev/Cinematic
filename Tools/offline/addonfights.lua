@@ -137,6 +137,26 @@ for _ = 1, 31 do ns.NoteAddonFight(entry, true) end
 Check("Ours: never let be", entry.backoff == nil)
 ns.SetConflictPick(row, "both")
 
+-- A row with noBackoff (HealKit's cooldown icons, set every frame by design):
+-- never let be, even on Both; the count and the flag still run.
+do
+	local known
+	for _, each in ipairs(ns.ADDON_FRAMES) do
+		if each.key == "fightTest" then known = each end
+	end
+	known.noBackoff = true
+	entry.backoff, entry.noBackoff, entry.fS, entry.fSn = nil, nil, GetTime(), 0
+	local before = entry.fN
+	for _ = 1, 100 do ns.NoteAddonFight(entry, true) end
+	Check("noBackoff: 100 in a second, never let be", entry.backoff == nil and (entry.backoffs or 0) == 1
+		and entry.fN == before + 100, tostring(entry.backoffs))
+	known.noBackoff, entry.noBackoff = nil, nil
+	entry.fS, entry.fSn = GetTime(), 0
+	for _ = 1, 31 do ns.NoteAddonFight(entry, true) end
+	Check("without noBackoff: let be again", entry.backoff == true)
+	entry.backoff, entry.noBackoff, entry.fS, entry.fSn = nil, nil, GetTime(), 0
+end
+
 -- Nothing for a row that isn't an addon's.
 local plain = CreateFrame("Frame", "FightPlainFrame", UIParent)
 plain._alpha = 1

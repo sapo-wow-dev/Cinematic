@@ -47,3 +47,8 @@ State drivers show and hide the holders, in fights too (Frames.lua:1361-1390).
 - Cooldown icons set their own alpha every frame while up (Cooldowns.lua:420); our fade holds over it (q6eb1). They hang by its party frames but have their own row, so they stay up when only Party frames is hidden.
 - The blue glow takes a secret alpha from a mana curve (LowMana.lua:154): its GetAlpha can read secret.
 - `autoSelfCast` is set only when the player clicks its "Set to Auto" button (Config.lua:1704).
+
+## 2026-12-17 (v1.26.0, Heal Vision on HealKit)
+- Heal Vision now fades HealKit's party/raid cells by health: Addon Conflicts row "healVisionFrames" defaults to Both (Theirs = stands aside, Ours = game's frames only). Proven: rule "health" and the faded shot (q26d0, qfd56). Cell alpha reads secret in game, so tests use the rule plus a shot. The `content` range-fade part is left alone (not proven by value).
+- Cooldown icons set their alpha every frame by design. Conflicts.lua let them be after 30 sets a second (3043dcef), showing them at 1.00 while hidden (q26d0, qfd56). The row has `noBackoff` now: all 6 icons at 0.00, no let-be line (q9689).
+- Not tested: a real raid, raid pets, other players' frames. "Keep auras shown" can't be honored on cells (auras sit inside the cell).

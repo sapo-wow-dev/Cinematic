@@ -108,6 +108,11 @@ local iconEntry = EntryOf(icon)
 Check("an unnamed cooldown icon is found by its fields", iconEntry and iconEntry.group == "addon:healkitCooldowns",
 	iconEntry and iconEntry.group)
 Check("its other unnamed frames are left alone", EntryOf(other) == nil)
+Check("the icons' row is never let be (they set alpha every frame by design)", (function()
+	for _, known in ipairs(ns.ADDON_FRAMES) do
+		if known.key == "healkitCooldowns" then return known.noBackoff == true and known.hookAlpha == true end
+	end
+end)())
 
 -- Nothing ticked, so only the mouse brings anything up.
 for _, list in ipairs({ "cineShow", "combatShow", "calmShow", "enemyShow", "friendlyShow" }) do
@@ -143,7 +148,10 @@ end)
 Check("a cooldown icon setting its own alpha every frame stays gone", most == 0, most)
 
 local saved = _G.HealKitDB
-Check("Heal Vision stands aside", ns.FeatureYieldedTo("healVisionFrames") == "HealKit")
+-- (Both is the default now, Heal Vision on its frames: healkitvision.lua. Theirs is the stand-aside.)
+Check("by default Heal Vision doesn't stand aside (it fades its frames)", ns.FeatureYieldedTo("healVisionFrames") == nil)
+ns.db.conflictPicks = { ["HealKit:healVisionFrames"] = "theirs" }
+Check("picked Theirs, Heal Vision stands aside", ns.FeatureYieldedTo("healVisionFrames") == "HealKit")
 saved.keepBlizzard = true
 local row
 for _, each in ipairs(ns.CONFLICTS or {}) do

@@ -543,6 +543,20 @@ local function FlagFight(entry)
 	if ns.ConflictsChanged then ns.ConflictsChanged() end
 end
 
+-- A row with noBackoff (its support file says so: HealKit's cooldown icons set
+-- their alpha every frame, on purpose, and letting them be showed them at full
+-- while hidden) is never let be, like Ours. Read from the row once, kept on the
+-- entry; only asked once a frame is past the rate.
+local function NeverLetBe(entry, key)
+	local never = entry.noBackoff
+	if never == nil then
+		local known = KnownOf(key)
+		never = known and known.noBackoff or false
+		entry.noBackoff = never
+	end
+	return never
+end
+
 -- Frames.lua: a faded addon frame's alpha was set by the addon. hooked: seen by
 -- the hook, else found by the pass. Per fight: a few number writes, one GetTime.
 function ns.NoteAddonFight(entry, hooked)
@@ -559,7 +573,7 @@ function ns.NoteAddonFight(entry, hooked)
 	if now - (entry.fS or -99) >= 1 then entry.fS, entry.fSn = now, 0 end
 	entry.fSn = entry.fSn + 1
 	local key = entry.addonKey
-	if entry.fSn > BACKOFF_PER_S and not entry.backoff and FightPick(key) ~= "ours" then
+	if entry.fSn > BACKOFF_PER_S and not entry.backoff and not NeverLetBe(entry, key) and FightPick(key) ~= "ours" then
 		entry.backoff = true
 		entry.backoffs = (entry.backoffs or 0) + 1
 		C_Timer.After(BACKOFF_FOR, function() entry.backoff = nil end)

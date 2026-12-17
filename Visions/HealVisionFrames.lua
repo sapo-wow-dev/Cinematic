@@ -445,6 +445,18 @@ local function AddMember(frame, kind, found, whole)
 	HookEnter(frame)
 end
 
+-- An addon's own member frame (ns.AddHealVisionCells: HealKit's cells): faded
+-- whole by its member's health, like a raid-style frame, but with no part
+-- pass (the addon dims its own parts for range and opacity: ours would undo
+-- that), no script hooks (it never sets the frame's alpha) and no range dim.
+local function AddCell(frame, found)
+	if Forbidden(frame) or not Wanted("healVision") then return end
+	local unit = rawget(frame, "unit")
+	if type(unit) ~= "string" or Secret(unit) or rawget(frame, "fake") then return end
+	found[frame] = { unit = unit, parts = {}, whole = true, cell = true }
+	HookEnter(frame)
+end
+
 -- A group's title ("Group 1", "Party"): hidden while its kind is on, as the
 -- members under it come and go.
 local function GroupTitle(group)
@@ -470,6 +482,17 @@ local function Hovered()
 		if holder and not Forbidden(holder) then
 			local okVisible, visible = pcall(holder.IsVisible, holder)
 			local okOver, over = pcall(holder.IsMouseOver, holder)
+			if okVisible and okOver and not Secret(visible) and not Secret(over) and visible and over then
+				return true
+			end
+		end
+	end
+	-- An addon's own frames: their holders are 1x1, so the mouse is asked of
+	-- each member (one call each, out of combat only, and only with some).
+	for frame, member in pairs(members) do
+		if member.cell then
+			local okVisible, visible = pcall(frame.IsVisible, frame)
+			local okOver, over = pcall(frame.IsMouseOver, frame)
 			if okVisible and okOver and not Secret(visible) and not Secret(over) and visible and over then
 				return true
 			end
@@ -510,6 +533,18 @@ local function Scan()
 				end
 			else
 				AddMember(child, "healVision", found, true)
+			end
+		end
+	end
+	-- An addon's own frames (HealKit's), where its Addon Conflicts pick says.
+	for _, holders in ipairs(ns.HEAL_VISION_CELLS) do
+		local ok, names = pcall(holders)
+		if ok and type(names) == "table" then
+			for _, name in ipairs(names) do
+				holder = _G[name]
+				if holder and not Forbidden(holder) then
+					for _, child in ipairs({ holder:GetChildren() }) do AddCell(child, found) end
+				end
 			end
 		end
 	end
@@ -815,7 +850,7 @@ local function Update(frame)
 		-- of their slider's opacity, it's theirs as set.)
 		-- (Battlegrounds: out of range dims to Far away, see RangeFar.)
 		local inRange = nil
-		if not gone then inRange = InRange(unit) end
+		if not gone and not member.cell then inRange = InRange(unit) end
 		local dim = RangeFar(unit, rule) and Shown(revealStep, FAR) or RANGE_DIM
 		for _, part in ipairs(member.parts) do
 			if Free(part) then

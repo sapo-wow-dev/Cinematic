@@ -7,8 +7,11 @@
 --    and its cooldown icons are a row each: the game's own frames for those
 --    stay up beside them.
 --
--- Its range fade and opacity go on a part inside each frame, never on the
--- holders, so nothing here fights them. A ready check, resurrection or summon
+-- Heal Vision fades its party, pet, raid and raid pet frames one by one by
+-- their member's health (Addon Conflicts: Heal Vision on group frames, Both
+-- by default). Its range fade and opacity go on a part inside each frame,
+-- never on the frame or the holders, so nothing here fights them: they
+-- multiply. A ready check, resurrection or summon
 -- mark ignores its frame's fade and stays up (its own choice, left so: the
 -- game's ready check stays up too until its row says otherwise).
 -- Its windows, minimap button and blue low mana glow aren't touched.
@@ -32,7 +35,7 @@ for _, known in ipairs({
 	-- (Unnamed, and it sets their alpha every frame: found by two fields it
 	-- gives each one as it's placed, and followed at once.)
 	{ key = "healkitCooldowns", label = "HealKit cooldowns", about = L["its icons for your cooldowns"],
-		hookAlpha = true,
+		hookAlpha = true, noBackoff = true,
 		match = function(frame)
 			return type(rawget(frame, "hkRow")) == "number" and rawget(frame, "hkCell") ~= nil
 		end },
@@ -47,24 +50,41 @@ ns.WhenAddonLoads("HealKit", function()
 	ns.FadeFoundByName("raidpets", { "HealKitRaidPets" })
 
 	-- Heal Vision fades the game's party and raid frames, which HealKit hides
-	-- unless told to keep them, or to show none of its own. (Its settings as
-	-- they are now, not as they were at login. Heal Vision's nameplates go on.)
+	-- unless told to keep them, or to show none of its own. The pick says
+	-- whose: Both (the default: HealKit's frames and the game's), Ours (the
+	-- game's only: what Ours was before) or Theirs (none: HealKit's shown as
+	-- they are). (Its settings as they are now, not as they were at login.
+	-- Heal Vision's nameplates go on.)
 	ns.AddFeatureYield("healVisionFrames", function()
 		local db = _G.HealKitDB
 		if type(db) ~= "table" or db.keepBlizzard or db.showFrames == "never" then return nil end
 		return "HealKit"
 	end, {
 		key = "healVisionFrames", addon = "HealKit", label = "Heal Vision on group frames", group = "frames",
-		noBoth = true,
-		-- (Not the usual "theirs is hidden": nothing of ours hides its frames, and it keeps the game's hidden.)
+		default = "both",
+		-- (Not the usual picks: nothing of ours hides its frames, and it keeps the game's hidden.)
 		tips = {
-			ours = "Heal Vision works on the game's party and raid frames again. HealKit hides those unless its " ..
+			theirs = "Heal Vision leaves group frames alone: HealKit's own replace the game's, shown as they are.",
+			ours = "Heal Vision works on the game's party and raid frames only. HealKit hides those unless its " ..
 				"\"Also show Blizzard's group frames\" is ticked.",
+			both = "Heal Vision fades HealKit's frames by health, and the game's too where HealKit keeps them.",
 		},
-		about = "Heal Vision works on the game's party and raid frames, which HealKit's own replace",
+		about = "Heal Vision works on HealKit's party and raid frames, and the game's",
 		ours = function() return ns.db and ns.HealVisionAny and ns.HealVisionAny() or false end,
 		onPick = function() if ns.ApplyHealVisionFrames then ns.ApplyHealVisionFrames() end end,
 	})
+
+	-- Heal Vision's fade on its member frames, where the pick is Both. (The
+	-- holders, which hold the cells one each: a 1x1 holder per kind.)
+	local row
+	for _, each in ipairs(ns.CONFLICTS) do
+		if each.addon == "HealKit" and each.key == "healVisionFrames" then row = each end
+	end
+	local HOLDERS = { "HealKitParty", "HealKitPets", "HealKitRaid", "HealKitRaidPets" }
+	ns.AddHealVisionCells(function()
+		if row and ns.ConflictPick(row) == "both" then return HOLDERS end
+		return nil
+	end)
 end)
 
 -- What the addon kit is meant to find different with it loaded. (Read from

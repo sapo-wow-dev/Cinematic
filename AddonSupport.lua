@@ -17,6 +17,8 @@ local L = ns.L
 -- suite: listed once, under this name, among the addons not installed.
 -- hookAlpha: its frames set their own alpha all the time, so follow it at once
 -- (see HookOwnAlpha in Frames.lua). loaded: set once its addon has loaded.
+-- noBackoff: its frames set their alpha every frame by design, so they're never
+-- let be for a few seconds when they pass 30 a second (Conflicts.lua, as Ours).
 -- shownByDefault: its Always on to start with (left alone till you switch
 -- it), for frames there to be read while they're up (Spoken's subtitles).
 -- follows: a HUD row key whose ticks (Always too) it takes until set
@@ -331,6 +333,17 @@ end
 ns.QUEST_TALK_PARTS = {}
 function ns.AddQuestTalkPart(part)
 	table.insert(ns.QUEST_TALK_PARTS, part)
+end
+
+-- Party and raid frames an addon draws itself, for Heal Vision to fade like the
+-- game's (Visions/HealVisionFrames.lua, Scan). fn() returns the global names
+-- of the frames HOLDING its member frames (a member = a child with a plain
+-- `unit` string, not a `fake` one), or nil while Heal Vision isn't to touch
+-- them (its Addon Conflicts pick). Asked at each Heal Vision scan (5 s, and a
+-- setting change): keep it to a table read, no garbage.
+ns.HEAL_VISION_CELLS = {}
+function ns.AddHealVisionCells(fn)
+	table.insert(ns.HEAL_VISION_CELLS, fn)
 end
 
 -- Features another addon has its own version of: the Addon Conflicts page and

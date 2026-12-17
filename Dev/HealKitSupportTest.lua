@@ -234,6 +234,19 @@ local function CooldownIcons(r)
 	local up = 0
 	for _, icon in ipairs(icons) do if ns.Flag(icon:IsShown()) then up = up + 1 end end
 	r:Verdict(up > 0, ("its cooldown icons found by shape: %d, %d shown"):format(#icons, up))
+	-- (Who sets an icon's alpha above 0 while it's forced hidden: the first caller's stack, kept.)
+	local culprit
+	for _, icon in ipairs(icons) do
+		if not rawget(icon, "kitHooked") then
+			rawset(icon, "kitHooked", true)
+			hooksecurefunc(icon, "SetAlpha", function(self, alpha)
+				if not culprit and type(alpha) == "number" and alpha > 0.02 and ns.kitIconsHidden then
+					culprit = debugstack(2, 4, 0)
+				end
+			end)
+		end
+	end
+	ns.kitIconsHidden = true
 	Force(r, ICONS, "hide")
 	r:Sleep(2)
 	local most = 0
@@ -244,6 +257,25 @@ local function CooldownIcons(r)
 		r:Sleep(0.1)
 	end
 	r:Verdict(most < 0.02, ("they stay hidden while it sets their alpha (most %.2f)"):format(most))
+	ns.kitIconsHidden = nil
+	if most >= 0.02 then
+		r:Log("first SetAlpha above 0 while forced hidden: " .. tostring(culprit and culprit:gsub("\n", " | ") or "none seen"))
+		for _, entry in ipairs(ns.managed) do
+			if entry.group == ICONS then
+				local ok, _, status, reasons = pcall(ns.WhyExplainForTest, entry)
+				local lines = {}
+				for _, reason in ipairs(ok and reasons or {}) do lines[#lines + 1] = tostring(reason.text) end
+				r:Log("inspect: " .. tostring(status) .. ": " .. table.concat(lines, "; "))
+				break
+			end
+		end
+		for _, icon in ipairs(icons) do
+			local entry = Entry(icon)
+			r:Log(("icon: shown %s, alpha %s, its entry %s (group %s, alpha %s, hooked %s)"):format(
+				tostring(ns.Flag(icon:IsShown())), tostring(Plain(icon:GetAlpha())), tostring(entry ~= nil),
+				tostring(entry and entry.group), tostring(entry and Plain(entry.alpha)), tostring(entry and entry.hookAlpha)))
+		end
+	end
 	r:Shot("cooldown icons hidden", { before = 0.3 })
 	Force(r, ICONS, nil)
 	r:Sleep(2)
@@ -263,11 +295,41 @@ local function Vision(r)
 	if not r:Verdict(row ~= nil, "its Addon Conflicts row is in") and not row then return end
 	local pick = ns.ConflictPick(row)
 	r:Verdict((ns.FeatureYieldedTo("healVisionFrames") == ADDON) == (pick == "theirs"),
-		"Heal Vision stands aside on group frames (pick: " .. pick .. ")")
+		"Heal Vision stands aside on group frames only with Theirs (pick: " .. pick .. ")")
 	local db = Settings()
 	db.keepBlizzard = true
 	r:Verdict(ns.FeatureYieldedTo("healVisionFrames") == nil, "not with the game's group frames kept")
 	db.keepBlizzard = false
+	-- Heal Vision on its own frames (the pick's default is Both): yours, solo,
+	-- at full health, faded out whole, its own range fade part left alone.
+	if pick == "both" then
+		local cell = _G.HealKitParty1
+		if type(cell) == "table" then
+			local content = rawget(cell, "content")
+			local before = content and Plain(content:GetAlpha())
+			r:Set("handleHealVision", true)
+			r:Set("healVision", true) -- (its row's Always)
+			ns.db.frameRules = ns.db.frameRules or {}
+			r:Keep("rule", ns.db.frameRules.healVision)
+			ns.db.frameRules.healVision = "not dead"
+			ns.ApplyHealVisionFrames()
+			r:Sleep(1.5)
+			local member = ns.HealVisionMembers()[cell]
+			r:Verdict(member ~= nil and member.cell == true, "Heal Vision fades its party frame (you, solo)")
+			-- (Its alpha is a secret in game, from the health curve: the rule it
+			-- went by says Heal Vision owns it, the shot shows it faded.)
+			local rule = ns.HealVisionWhy and ns.HealVisionWhy(cell)
+			r:Verdict(rule == "health", "Heal Vision owns it by health (rule: " .. tostring(rule) .. ")")
+			local now = content and Plain(content:GetAlpha())
+			r:Log(("its content part's alpha: before %s, after %s"):format(tostring(before), tostring(now)))
+			r:Verdict(not content or now == before or (before ~= nil and now == nil),
+				("its own range fade part left alone (before %s, after %s)"):format(tostring(before), tostring(now)))
+			r:Shot("Heal Vision on HealKit, full health", { before = 0.3 })
+			-- (The rule and the settings are put back by the kit, r:Keep and r:Set.)
+		else
+			r:Skip("HealKitParty1 isn't made")
+		end
+	end
 	for _, name in ipairs({ "PartyFrame", "CompactRaidFrameContainer" }) do
 		local frame = _G[name]
 		if type(frame) == "table" then
