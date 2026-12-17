@@ -191,6 +191,16 @@ ns.TestKit.Define({
 local EDGES = "effect:vignette"
 local KEY = "BUTTON3"
 local watcher, seen, calls
+-- (The player's turning speeds, kept while mlsmooth lowers them; put back by the step and by putBack.)
+local speedWas
+
+local function PutSpeedsBack()
+	if speedWas then
+		pcall(SetCVar, "cameraYawMoveSpeed", speedWas.yaw)
+		pcall(SetCVar, "cameraPitchMoveSpeed", speedWas.pitch)
+		speedWas = nil
+	end
+end
 
 local function StopLook()
 	-- (Set out of a fight only, and taken back in the same breath: in a fight
@@ -297,7 +307,7 @@ ns.TestKit.Define({
 	gamepad = false,
 	settings = { "vignette", "vignetteAlways", "vignetteStrength", "visualEffects", "screenEffectsPage", "cameraModes",
 		"shoulderCam", "tabOn:Shoulder Cam/page:mouselook", "mouseLookComeBack", "mouseLookLetGo" },
-	cvars = { "CursorFreelookCentering", "CursorStickyCentering", "cameraYawMoveSpeed", "test_cameraOverShoulder",
+	cvars = { "CursorFreelookCentering", "CursorStickyCentering", "cameraYawMoveSpeed", "cameraPitchMoveSpeed", "test_cameraOverShoulder",
 		"GamePadEnable" },
 	files = { "Dev/CursorDriverTest.lua", "Camera/MouseLook.lua", "Camera/Camera.lua", "Frames.lua", "Atmosphere/Tint.lua" },
 	context = function()
@@ -314,6 +324,9 @@ ns.TestKit.Define({
 		if extra.afkStarted and ns.manualCam == "afk" then ns.manualCam = nil end
 		if ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow() then pcall(ChatEdit_DeactivateChat, ChatEdit_GetActiveWindow()) end
 		StopLook()
+		PutSpeedsBack()
+		pcall(ns.CallCameraFunction, "MoveViewRightStop")
+		pcall(ns.CallCameraFunction, "MoveViewLeftStop")
 		if extra.ruleWas ~= nil then
 			ns.db.frameRules = ns.db.frameRules or {}
 			ns.db.frameRules[EDGES] = extra.ruleWas ~= "<none>" and extra.ruleWas or nil
@@ -451,6 +464,378 @@ ns.TestKit.Define({
 			r:Verdict(took ~= nil and not IsMouselooking(), "key off: the cursor back after " .. Took(took))
 			r:Verdict(ns.sharedFacts and ns.sharedFacts.cam_mouselook == false and not ns.IsMouseOnCamera(),
 				"off: cam_mouselook false, our cameras free again")
+		end },
+		-- (Mouse Look smoothing, asked 2026-12-17: smoothing needs the mouse's movement
+		-- readable while the game holds the mouselook. Retail's rule says GetCursorDelta
+		-- reads nothing while a button drags the camera; whether it does in Mouse Look,
+		-- and on Forever, is the one thing this reads. One real action: move the mouse.)
+		{ key = "mlmove", title = "is the mouse's movement readable in Mouse Look", seconds = 12,
+			run = function(r)
+			LookReady(r)
+			local names = {}
+			for _, name in ipairs({ "GetCursorDelta", "GetMouseDelta", "GetCursorMovement", "GetMouseMotion" }) do
+				names[#names + 1] = name .. "=" .. tostring(type(_G[name]))
+			end
+			r:Log("functions: " .. table.concat(names, ", "))
+			local Delta = _G.GetCursorDelta
+			local took = KeyTo(r, true)
+			r:Verdict(took ~= nil, "Mouse Look on after " .. Took(took))
+			local sum = { dx = 0, dy = 0, frames = 0, moved = 0, posMoved = 0, errors = 0, max = 0 }
+			local lastX, lastY = GetCursorPosition()
+			local sampler = CreateFrame("Frame")
+			sampler:SetScript("OnUpdate", function()
+				sum.frames = sum.frames + 1
+				if Delta then
+					local ok, dx, dy = pcall(Delta)
+					if not ok then
+						sum.errors = sum.errors + 1
+					else
+						dx, dy = tonumber(dx) or 0, tonumber(dy) or 0
+						sum.dx, sum.dy = sum.dx + math.abs(dx), sum.dy + math.abs(dy)
+						if dx ~= 0 or dy ~= 0 then sum.moved = sum.moved + 1 end
+						sum.max = math.max(sum.max, math.abs(dx), math.abs(dy))
+					end
+				end
+				local x, y = GetCursorPosition()
+				if x ~= lastX or y ~= lastY then sum.posMoved, lastX, lastY = sum.posMoved + 1, x, y end
+			end)
+			-- (qc5dd read 0 deltas after a timed 3 s, but nothing proved the mouse moved then:
+			-- it now ends on your left click, so the sampling covered a mouse you were moving.)
+			local clicked
+			local clickWatch = CreateFrame("Frame")
+			clickWatch:RegisterEvent("GLOBAL_MOUSE_UP")
+			clickWatch:SetScript("OnEvent", function(_, _, button) if button == "LeftButton" then clicked = GetTime() end end)
+			local start = GetTime()
+			local got = r:WaitFor("Move the mouse left and right so the camera turns, then LEFT-click once", { check = function()
+				return clicked and "clicked" or GetTime() - start > 20 and "no click in 20 s"
+			end })
+			clickWatch:UnregisterAllEvents()
+			sampler:SetScript("OnUpdate", nil)
+			if got ~= "clicked" then
+				KeyTo(r, false)
+				return r:Skip("no left click seen in 20 s: nothing proves the mouse moved")
+			end
+			r:Log(("sampled %.1f s of you moving the mouse (ended by your click)"):format(clicked - start))
+			r:Log(("frames %d: GetCursorDelta read %s | frames with a delta %d, sum |x| %.1f, sum |y| %.1f, biggest %.1f, errors %d | " ..
+				"frames the cursor position changed %d | still turning %s"):format(sum.frames, Delta and "there" or "missing",
+				sum.moved, sum.dx, sum.dy, sum.max, sum.errors, sum.posMoved, tostring(IsMouselooking())))
+			r:Verdict(Delta ~= nil and sum.moved > 0,
+				("the mouse's movement readable in Mouse Look: %d frames with a delta"):format(sum.moved))
+			KeyTo(r, false)
+		end },
+		-- (Probe 2 for Mouse Look smoothing, 2026-12-17. qcd6b: GetCursorDelta reads the mouse in
+		-- Mouse Look. The game still turns the camera by the whole move, so smoothing means
+		-- cutting that turn and driving it ourselves. Blizzard's Mouse Look Speed slider IS
+		-- cameraYawMoveSpeed (pitch = half of it, Controls.lua), the same CVar the MoveView
+		-- calls multiply. Two questions in one run, one real action (move the mouse, click):
+		--  A the game's own turn per mouse pixel with the CVar normal and with it low, the
+		--    two swapped every 2 s while you turn the mouse (your facing turns with the camera);
+		--  B with it low and the mouse still: a MoveView drive at 1x and at a big multiplier
+		--    (deg/s over the low CVar), the turn it makes read from your facing.)
+		{ key = "mlsmooth", title = "can the game's mouse turn be cut and driven by us", seconds = 40,
+			run = function(r)
+			LookReady(r)
+			local LOW = 10
+			local yaw, pitch = GetCVar("cameraYawMoveSpeed"), GetCVar("cameraPitchMoveSpeed")
+			speedWas = speedWas or { yaw = yaw, pitch = pitch }
+			r:Log(("CVars before: cameraYawMoveSpeed %s, cameraPitchMoveSpeed %s, mouseSpeed %s, enableMouseSpeed %s"):format(
+				tostring(yaw), tostring(pitch), tostring(GetCVar("mouseSpeed")), tostring(GetCVar("enableMouseSpeed"))))
+			if GetPlayerFacing() == nil then return r:Skip("no facing to read here") end
+			local Delta = _G.GetCursorDelta
+			if not Delta then return r:Fail("no GetCursorDelta") end
+			local took = KeyTo(r, true)
+			r:Verdict(took ~= nil, "Mouse Look on after " .. Took(took))
+			local function SetLow(low)
+				local v = low and LOW or speedWas.yaw
+				pcall(SetCVar, "cameraYawMoveSpeed", v)
+				pcall(SetCVar, "cameraPitchMoveSpeed", low and LOW / 2 or speedWas.pitch)
+			end
+			local TWO_PI = 2 * math.pi
+			local function Diff(now, was)
+				local d = now - was
+				if d > math.pi then d = d - TWO_PI elseif d < -math.pi then d = d + TWO_PI end
+				return d
+			end
+			-- A: two windows, swapped every 2 s; px = the mouse's sideways pixels, turn = facing, radians.
+			local win = { normal = { px = 0, turn = 0, frames = 0 }, low = { px = 0, turn = 0, frames = 0 } }
+			local cur, lastFacing = "normal", GetPlayerFacing()
+			local sampler = CreateFrame("Frame")
+			sampler:SetScript("OnUpdate", function()
+				local f = GetPlayerFacing()
+				local ok, dx = pcall(Delta)
+				local w = win[cur]
+				w.frames = w.frames + 1
+				if f and lastFacing then w.turn = w.turn + math.abs(Diff(f, lastFacing)) end
+				if ok then w.px = w.px + math.abs(tonumber(dx) or 0) end
+				lastFacing = f
+			end)
+			local clicked
+			local clickWatch = CreateFrame("Frame")
+			clickWatch:RegisterEvent("GLOBAL_MOUSE_UP")
+			clickWatch:SetScript("OnEvent", function(_, _, button) if button == "LeftButton" then clicked = GetTime() end end)
+			local start = GetTime()
+			local got = r:WaitFor("Turn the mouse left and right steadily for about 10 seconds, then LEFT-click once", { check = function()
+				local t = GetTime() - start
+				local want = (math.floor(t / 2) % 2 == 1) and "low" or "normal"
+				if want ~= cur then
+					cur = want
+					SetLow(want == "low")
+				end
+				return clicked and "clicked" or t > 30 and "no click in 30 s"
+			end })
+			clickWatch:UnregisterAllEvents()
+			sampler:SetScript("OnUpdate", nil)
+			SetLow(true)
+			r:Log(("CVars with the low value set: cameraYawMoveSpeed %s (asked %d), cameraPitchMoveSpeed %s"):format(
+				tostring(GetCVar("cameraYawMoveSpeed")), LOW, tostring(GetCVar("cameraPitchMoveSpeed"))))
+			if got ~= "clicked" then
+				PutSpeedsBack()
+				KeyTo(r, false)
+				return r:Skip("no left click seen in 30 s: nothing proves the mouse moved")
+			end
+			local function PerPx(w) return w.px > 0 and w.turn * 180 / math.pi / w.px or 0 end
+			for _, name in ipairs({ "normal", "low" }) do
+				local w = win[name]
+				r:Log(("A %s: %d frames, mouse %.0f px, facing turned %.1f deg, %.4f deg per px"):format(name, w.frames, w.px,
+					w.turn * 180 / math.pi, PerPx(w)))
+			end
+			if win.normal.px < 50 or win.low.px < 50 then
+				r:Skip(("A: too little mouse in one window to compare (normal %.0f px, low %.0f px, 50 wanted each)"):format(
+					win.normal.px, win.low.px))
+			else
+				local ratio = PerPx(win.low) / math.max(PerPx(win.normal), 1e-9)
+				r:Verdict(ratio <= 0.25, ("A: with the CVar at %d the game's mouse turn per pixel is %.0f%% of normal (25%% or less wanted)"):
+					format(LOW, ratio * 100))
+			end
+			-- B: the mouse is still now; the CVar low; our drive at 1x and at a big multiplier.
+			r:Sleep(0.5)
+			local function Drive(mult)
+				ns.CallCameraFunction("MoveViewRightStart", mult)
+				r:Sleep(0.3)
+				local f0, t0, turned = GetPlayerFacing(), GetTime(), 0
+				local last = f0
+				local s2 = CreateFrame("Frame")
+				s2:SetScript("OnUpdate", function()
+					local f = GetPlayerFacing()
+					if f and last then turned = turned + Diff(f, last) end
+					last = f
+				end)
+				r:Sleep(1)
+				s2:SetScript("OnUpdate", nil)
+				local seconds = GetTime() - t0
+				ns.CallCameraFunction("MoveViewRightStop")
+				r:Sleep(0.3)
+				return turned * 180 / math.pi / seconds
+			end
+			local low = tonumber(GetCVar("cameraYawMoveSpeed")) or LOW
+			for _, mult in ipairs({ 1, 18 }) do
+				local rate = Drive(mult)
+				local expect = mult * low
+				r:Log(("B: MoveViewRightStart(%g) with the CVar at %g: your facing turned %.1f deg/s (the CVar times the multiplier: %.1f)"):
+					format(mult, low, rate, expect))
+				if mult == 18 then
+					r:Verdict(math.abs(math.abs(rate) - expect) <= expect * 0.3,
+						("B: a %gx drive at the low CVar turned %.1f deg/s, %.1f wanted (30%% off at most)"):format(mult, math.abs(rate), expect))
+				end
+			end
+			PutSpeedsBack()
+			r:Log(("CVars put back: cameraYawMoveSpeed %s, cameraPitchMoveSpeed %s"):format(tostring(GetCVar("cameraYawMoveSpeed")),
+				tostring(GetCVar("cameraPitchMoveSpeed"))))
+			KeyTo(r, false)
+		end },
+		-- (Probe 3 for Mouse Look smoothing, 2026-12-17. q3b35: the mouse's movement is NOT
+		-- readable while the game turns (0 px with 467 deg turned), but your facing turns with
+		-- the camera, so the facing is the sensor: with the CVar low the game's own turn is
+		-- g = low/normal of the mouse's, so input = (facing rate - our drive) / g; it's
+		-- smoothed (tau) and the difference driven with MoveView (c measured first: q3b35
+		-- read about half the CVar x multiplier). Guards: the drive is clamped, a runaway
+		-- (900 deg/s on 5 frames) stops it, 30 s cap, the CVars always put back.
+		-- One real action: flick the mouse left and right ~15 s (the first 5 s the game's
+		-- own turn for comparison, then ours), then left-click.)
+		{ key = "mlsensor", title = "facing as the sensor: smoothing the mouse's turn", seconds = 45,
+			run = function(r)
+			LookReady(r)
+			local LOW, TAU, MAXD, PLAIN_S = 10, 0.08, 300, 5
+			local yaw, pitch = GetCVar("cameraYawMoveSpeed"), GetCVar("cameraPitchMoveSpeed")
+			speedWas = speedWas or { yaw = yaw, pitch = pitch }
+			local normal = tonumber(speedWas.yaw) or 100
+			local g = LOW / normal
+			if GetPlayerFacing() == nil then return r:Skip("no facing to read here") end
+			if InCombatLockdown() then return r:Skip("out of a fight only") end
+			local took = KeyTo(r, true)
+			r:Verdict(took ~= nil, "Mouse Look on after " .. Took(took))
+			local TWO_PI = 2 * math.pi
+			local RAD = math.pi / 180
+			local function Diff(now, was)
+				local d = now - was
+				if d > math.pi then d = d - TWO_PI elseif d < -math.pi then d = d + TWO_PI end
+				return d
+			end
+			local function Stops()
+				ns.CallCameraFunction("MoveViewRightStop")
+				ns.CallCameraFunction("MoveViewLeftStop")
+			end
+			-- c: the drive's turn over CVar x multiplier, measured with the mouse still.
+			-- (qbf2a: at the start, before any turning, an 18x drive turned the facing 0.0 deg/s;
+			-- q3b35's, after you had turned the mouse, 52 to 58%. So it's read at the start for
+			-- the log only, 0.55 is used if it reads nothing, and read again at the end.)
+			local function Calibrate()
+				pcall(SetCVar, "cameraYawMoveSpeed", LOW)
+				r:Sleep(0.3)
+				local last = GetPlayerFacing()
+				local turned, secs = 0, 0
+				local cal = CreateFrame("Frame")
+				cal:SetScript("OnUpdate", function(_, dt)
+					local f = GetPlayerFacing()
+					if f and last then
+						turned = turned + Diff(f, last)
+						secs = secs + dt
+					end
+					last = f
+				end)
+				ns.CallCameraFunction("MoveViewRightStart", 18)
+				r:Sleep(0.4)
+				turned, secs = 0, 0
+				r:Sleep(1)
+				cal:SetScript("OnUpdate", nil)
+				Stops()
+				local rate = secs > 0 and turned / secs / RAD or 0
+				return rate / (LOW * 18), rate
+			end
+			local c0, rate0 = Calibrate()
+			r:Log(("calibration at the start: a 18x drive at the CVar %d turned %.1f deg/s: c = %.2f, turning %s"):format(LOW, rate0, c0,
+				tostring(IsMouselooking())))
+			local c = (c0 > 0.2 and c0 < 1.2) and c0 or 0.55
+			r:Log(("the loop uses c = %.2f"):format(c))
+			pcall(SetCVar, "cameraYawMoveSpeed", normal) -- (the first window is the game's own turn)
+			r:Sleep(0.3)
+			-- The loop.
+			local S = { smooth = false, driveD = 0, s = 0, lastRate = 0, lastInput = 0, calls = 0, over = 0, runaway = false,
+				plain = { dist = 0, rev = 0, dir = 0, frames = 0 }, ours = { dist = 0, rev = 0, dir = 0, frames = 0,
+				jerkTotal = 0, jerkInput = 0, inputDist = 0, maxD = 0, maxRate = 0 }, trace = {}, nextTrace = 0 }
+			local active = 0
+			local function Drive(deg)
+				if deg > MAXD then deg = MAXD elseif deg < -MAXD then deg = -MAXD end
+				S.driveD = deg
+				local mult = math.abs(deg) / (c * LOW)
+				if mult < 0.02 then
+					if active ~= 0 then Stops() S.calls = S.calls + 1 end
+					active = 0
+					S.driveD = 0
+					return
+				end
+				local sign = deg > 0 and 1 or -1
+				if active ~= sign then
+					Stops()
+					active = sign
+				end
+				ns.CallCameraFunction(sign > 0 and "MoveViewRightStart" or "MoveViewLeftStart", mult)
+				S.calls = S.calls + 1
+			end
+			local t0, clicked = GetTime(), nil
+			local last = GetPlayerFacing()
+			local loop = CreateFrame("Frame")
+			loop:SetScript("OnUpdate", function(_, dt)
+				if dt <= 0 or S.runaway then return end
+				local f = GetPlayerFacing()
+				if not (f and last) then last = f return end
+				local rate = Diff(f, last) / dt -- rad/s, the whole facing
+				last = f
+				local now = GetTime() - t0
+				local win = S.smooth and S.ours or S.plain
+				win.frames = win.frames + 1
+				win.dist = win.dist + math.abs(rate) * dt
+				local dir = rate > 30 * RAD and 1 or rate < -30 * RAD and -1 or 0
+				if dir ~= 0 and dir ~= win.dir then
+					if win.dir ~= 0 then win.rev = win.rev + 1 end
+					win.dir = dir
+				end
+				if math.abs(rate) > 900 * RAD then
+					S.over = S.over + 1
+					if S.over >= 5 then S.runaway = true Drive(0) Stops() return end
+				else
+					S.over = 0
+				end
+				if not S.smooth then return end
+				local own = rate - S.driveD * RAD -- what the game's own turn did this frame
+				local input = own / g
+				S.s = S.s + (input - S.s) * (1 - math.exp(-dt / TAU))
+				local wantD = (S.s - own) / RAD
+				Drive(wantD)
+				win.jerkTotal = win.jerkTotal + math.abs(rate - S.lastRate)
+				win.jerkInput = win.jerkInput + math.abs(S.s - S.lastInput)
+				win.inputDist = win.inputDist + math.abs(input) * dt
+				S.lastRate, S.lastInput = rate, S.s
+				win.maxD = math.max(win.maxD, math.abs(S.driveD))
+				win.maxRate = math.max(win.maxRate, math.abs(rate) / RAD)
+				if now >= S.nextTrace and #S.trace < 160 then
+					S.nextTrace = now + 0.1
+					S.trace[#S.trace + 1] = ("%.1f s: game's own %.0f, input %.0f, smoothed %.0f, our drive %.0f, whole %.0f deg/s"):format(
+						now, own / RAD, input / RAD, S.s / RAD, S.driveD, rate / RAD)
+				end
+			end)
+			local clickWatch = CreateFrame("Frame")
+			clickWatch:RegisterEvent("GLOBAL_MOUSE_UP")
+			clickWatch:SetScript("OnEvent", function(_, _, button) if button == "LeftButton" then clicked = GetTime() end end)
+			local got = r:WaitFor("Flick the mouse left and right for about 15 seconds, then LEFT-click once", { check = function()
+				local t = GetTime() - t0
+				if not S.smooth and t >= PLAIN_S then
+					S.smooth = true
+					pcall(SetCVar, "cameraYawMoveSpeed", LOW)
+					r:Log(("--- %.1f s: the CVar to %d, our smoothing on"):format(t, LOW))
+				end
+				return S.runaway and "runaway" or clicked and "clicked" or t > 30 and "no click in 30 s"
+			end })
+			clickWatch:UnregisterAllEvents()
+			-- The tail: the mouse still, our loop on for 2 s; the whole rate should die away.
+			local tailRate
+			if got == "clicked" then
+				r:Sleep(1.5)
+				tailRate = S.lastRate / RAD
+				r:Sleep(0.5)
+			end
+			loop:SetScript("OnUpdate", nil)
+			Drive(0)
+			Stops()
+			local c1, rate1 = 0, 0
+			if not S.runaway then c1, rate1 = Calibrate() end
+			r:Log(("calibration at the end (after your turning): an 18x drive turned %.1f deg/s: c = %.2f"):format(rate1, c1))
+			r:Verdict(c1 > 0.2 and c1 < 1.2, ("the drive's factor c at the end = %.2f (0.2 to 1.2 expected; q3b35 read 0.52 to 0.58; at the start %.2f)"):format(c1, c0))
+			PutSpeedsBack()
+			r:Log(("CVars put back: cameraYawMoveSpeed %s, cameraPitchMoveSpeed %s; MoveView calls made %d"):format(
+				tostring(GetCVar("cameraYawMoveSpeed")), tostring(GetCVar("cameraPitchMoveSpeed")), S.calls))
+			for _, line in ipairs(S.trace) do r:Log("  " .. line) end
+			local P, O = S.plain, S.ours
+			r:Log(("plain window (the game's own turn): %d frames, turned %.0f deg, %d reversals, %.0f deg per reversal"):format(
+				P.frames, P.dist / RAD, P.rev, P.rev > 0 and P.dist / RAD / P.rev or 0))
+			r:Log(("our window: %d frames, turned %.0f deg (the sensor's input %.0f deg), %d reversals, %.0f deg per reversal, " ..
+				"biggest drive %.0f deg/s, biggest whole rate %.0f deg/s"):format(O.frames, O.dist / RAD, O.inputDist / RAD, O.rev,
+				O.rev > 0 and O.dist / RAD / O.rev or 0, O.maxD, O.maxRate))
+			r:Log(("jerk (sum of the frame to frame rate change): the whole %.0f, the sensor's smoothed input %.0f deg/s"):format(
+				O.jerkTotal / RAD, O.jerkInput / RAD))
+			if got ~= "clicked" then
+				return r:Fail(S.runaway and "runaway: the rate passed 900 deg/s on 5 frames, stopped" or "no left click in 30 s")
+			end
+			r:Verdict(not S.runaway, "no runaway (900 deg/s on 5 frames)")
+			if O.frames < 60 or O.dist / RAD < 90 then
+				return r:Skip(("too little turning in our window to judge (%d frames, %.0f deg; 60 frames and 90 deg wanted)"):format(
+					O.frames, O.dist / RAD))
+			end
+			-- Distance kept: what you turned (the sensor's input) against what came out.
+			local kept = O.inputDist > 0 and O.dist / O.inputDist or 0
+			r:Verdict(kept > 0.7 and kept < 1.3, ("distance kept: the whole turn is %.0f%% of the sensor's input (70 to 130 wanted)"):format(kept * 100))
+			-- Smoother: the whole rate changes less frame to frame than the sensor's raw feel would.
+			r:Verdict(O.jerkTotal > 0 and O.jerkTotal <= O.jerkInput * 1.5 + 1e-9,
+				("the whole rate's jerk is %.0f deg/s against the smoothed input's %.0f (1.5 times at most)"):format(O.jerkTotal / RAD, O.jerkInput / RAD))
+			-- Same feel: your flicks cover about the same angle with our smoothing as with the game's own.
+			if P.rev >= 3 and O.rev >= 3 then
+				local ratio = (O.dist / O.rev) / math.max(P.dist / P.rev, 1e-9)
+				r:Verdict(ratio > 0.5 and ratio < 2, ("a flick turns %.0f%% as far with ours as with the game's own (50 to 200 wanted)"):format(ratio * 100))
+			else
+				r:Log(("flicks too few to compare (plain %d, ours %d reversals, 3 wanted)"):format(P.rev, O.rev))
+			end
+			r:Verdict(tailRate ~= nil and math.abs(tailRate) < 10, ("the mouse still for 1.5 s: the whole rate %.1f deg/s (10 or less wanted)"):format(tailRate or 0))
+			KeyTo(r, false)
 		end },
 		{ key = "mlwords", title = "the Vignette row's rule cam_mouselook", seconds = 8,
 			proven = "q4550, 2026-12-16: dark edges 0.21 s after on, gone 0.11 s after off (shot reviewed)", run = function(r)

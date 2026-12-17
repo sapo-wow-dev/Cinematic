@@ -233,6 +233,9 @@ local function Look(plate)
 		tags = ("soft interact %s, soft friend %s, mouseover %s, target %s"):format(
 			tostring(Ask(UnitIsUnit, unit, "softinteract")), tostring(Ask(UnitIsUnit, unit, "softfriend")),
 			tostring(Ask(UnitIsUnit, unit, "mouseover")), tostring(Ask(UnitIsUnit, unit, "target"))),
+		hover = Ask(UnitIsUnit, unit, "mouseover") and true or false,
+		-- (How much of the name is seen: the video's dim is a name that stays drawn at a fraction of its alpha.)
+		nameAlpha = math.max((textShown and Alpha(text) or 0), (line2Shown and Alpha(line2) or 0)),
 	}
 end
 
@@ -286,6 +289,10 @@ ns.SetOnUpdate(sampler, function()
 		end
 		-- (Playing: strays only, no flash or drop checks, whose own screenshots hide the box.)
 		local look = not step.play and Look(plate) or nil
+		-- (2026-12-17, q18da / qb42e: a unit under the mouse shows its name by design and drops it when the mouse
+		-- leaves: counted apart as "mouseover", never as a flash, drop or late. Within 2 s of the mouse on it.)
+		if look and look.hover then run.hoverAt[plate] = now end
+		local hovered = look and run.hoverAt[plate] and now - run.hoverAt[plate] < 2
 		if look then
 			npcs = npcs + 1
 			if look.drawn then drawnNow = drawnNow + 1 end
@@ -293,8 +300,12 @@ ns.SetOnUpdate(sampler, function()
 		local bad = look and not look.match and (look.worked or look.drawn)
 		local open = run.open[plate]
 		if bad and not open then
-			step.flashes = step.flashes + 1
-			step.who[look.who] = (step.who[look.who] or 0) + 1
+			if hovered then
+				step.hoverFlashes = step.hoverFlashes + 1
+			else
+				step.flashes = step.flashes + 1
+				step.who[look.who] = (step.who[look.who] or 0) + 1
+			end
 			run.open[plate] = { who = look.who, at = now }
 			local age = addedAt[plate] and ("%.2f"):format(now - addedAt[plate]) or "?"
 			Say(("  FLASH %s: worked out %s, drawn %s, plate up %s s; %s"):format(look.who, tostring(look.worked),
@@ -312,6 +323,31 @@ ns.SetOnUpdate(sampler, function()
 				look and look.match and " (now matched Service NPCs)" or ""))
 			run.open[plate] = nil
 		end
+		-- (A DIP, 2026-12-17: the video's names dim for an instant and come back, a dip the drawn flag (alpha above
+		-- 0.05) never sees. A drawn name that was at 0.9 or more within the last second and is below 0.7 now, until
+		-- it is back at 0.9. The plate's own alpha and the reason line are logged with it.)
+		if look then
+			local seen, dip = look.nameAlpha or 0, run.dip[plate]
+			if not look.drawn then
+				run.full[plate], run.dip[plate] = nil, nil
+			elseif seen >= 0.9 then
+				if dip then
+					Say(("  dip over: %s, %.3f s, %d frames, lowest %.2f"):format(dip.who, now - dip.at, dip.frames, dip.min))
+					run.dip[plate] = nil
+				end
+				run.full[plate] = now
+			elseif dip then
+				dip.frames, dip.min = dip.frames + 1, math.min(dip.min, seen)
+			elseif seen < 0.7 and run.full[plate] and now - run.full[plate] < 1 then
+				step.dips = step.dips + 1
+				step.dipWho[look.who] = (step.dipWho[look.who] or 0) + 1
+				run.dip[plate] = { who = look.who, at = now, frames = 1, min = seen }
+				Say(("  DIP %s: name drawn but at %.2f, was %.2f s ago at 0.9 or more; %s"):format(look.who, seen,
+					now - run.full[plate], look.tags))
+				Say("    " .. look.drawnLine)
+				Say("    " .. look.line)
+			end
+		end
 		-- (The other way: a name drawn that goes, its plate staying.)
 		if look then
 			local drop, late = run.drop[plate], run.late[plate]
@@ -322,10 +358,14 @@ ns.SetOnUpdate(sampler, function()
 				end
 				if late then
 					if late.frames > 0 then
-						step.late = step.late + 1
-						step.lateWho[look.who] = (step.lateWho[look.who] or 0) + 1
-						Say(("  LATE %s: plate came, name blank %.3f s, %d frames; first blank frame:"):format(
-							look.who, now - late.at, late.frames))
+						if hovered then
+							step.hoverLate = step.hoverLate + 1
+						else
+							step.late = step.late + 1
+							step.lateWho[look.who] = (step.lateWho[look.who] or 0) + 1
+						end
+						Say(("  LATE%s %s: plate came, name blank %.3f s, %d frames; first blank frame:"):format(
+							hovered and " (mouseover, by design)" or "", look.who, now - late.at, late.frames))
 						Say("    " .. late.drawnLine)
 						Say("    " .. late.line)
 					end
@@ -335,10 +375,15 @@ ns.SetOnUpdate(sampler, function()
 			elseif drop then
 				drop.frames = drop.frames + 1
 			elseif run.shown[plate] then
-				step.drops = step.drops + 1
-				step.dropWho[look.who] = (step.dropWho[look.who] or 0) + 1
+				if hovered then
+					step.hoverDrops = step.hoverDrops + 1
+				else
+					step.drops = step.drops + 1
+					step.dropWho[look.who] = (step.dropWho[look.who] or 0) + 1
+				end
 				run.drop[plate] = { who = look.who, at = now, frames = 1 }
-				Say(("  DROP %s: name was drawn, now not; worked out %s, plate up %s s; %s"):format(look.who,
+				Say(("  DROP%s %s: name was drawn, now not; worked out %s, plate up %s s; %s"):format(
+					hovered and " (mouseover, by design)" or "", look.who,
 					tostring(look.worked), addedAt[plate] and ("%.2f"):format(now - addedAt[plate]) or "?", look.tags))
 				Say("    " .. look.drawnLine)
 				Say("    " .. look.line)
@@ -425,19 +470,29 @@ local function EndStep()
 		return
 	end
 	if step.flashes == 0 then
-		r:Pass(("%s flashes: no NPC name without a Service NPCs match came up"):format(step.key))
+		r:Pass(("%s flashes: no NPC name without a Service NPCs match came up (%d more under the mouse, by design)")
+			:format(step.key, step.hoverFlashes))
 	else
-		r:Fail(("%s flashes: %d: %s"):format(step.key, step.flashes, List(step.who)))
+		r:Fail(("%s flashes: %d: %s (%d more under the mouse, by design)"):format(step.key, step.flashes,
+			List(step.who), step.hoverFlashes))
+	end
+	if step.drawnMax > 0 then
+		if step.dips == 0 then
+			r:Pass(("%s dips: no drawn name fell below 0.7 of its alpha after being at 0.9 or more"):format(step.key))
+		else
+			r:Fail(("%s dips: %d (%s)"):format(step.key, step.dips, List(step.dipWho)))
+		end
 	end
 	if step.drawnMax == 0 then
 		r:Skip(("NO DATA %s drops: no NPC name was drawn the whole step (as the recorder reads it), so none could"
 			.. " drop; compare the screenshots"):format(step.key))
 	elseif step.drops + step.late == 0 then
-		r:Pass(("%s drops: no drawn name went blank, no plate came blank (%d drawn plates went and came)")
-			:format(step.key, step.gone))
+		r:Pass(("%s drops: no drawn name went blank, no plate came blank (%d drawn plates went and came; under the "
+			.. "mouse, by design: %d drops, %d late)"):format(step.key, step.gone, step.hoverDrops, step.hoverLate))
 	else
-		r:Fail(("%s drops: %d drops (%s), %d late (%s); %d drawn plates went and came"):format(step.key,
-			step.drops, List(step.dropWho), step.late, List(step.lateWho), step.gone))
+		r:Fail(("%s drops: %d drops (%s), %d late (%s); %d drawn plates went and came; under the mouse, by design: "
+			.. "%d drops, %d late"):format(step.key, step.drops, List(step.dropWho), step.late, List(step.lateWho),
+			step.gone, step.hoverDrops, step.hoverLate))
 	end
 	run.step = nil
 end
@@ -460,16 +515,25 @@ end
 -- The run's state, made at the first step that runs (step numbers: any).
 local function Ensure(r)
 	if not run then
-		run = { open = {}, cvars = CVarLine(), drop = {}, late = {}, shown = {}, goneAt = {}, stray = {} }
+		run = { open = {}, hoverAt = {}, full = {}, dip = {}, cvars = CVarLine(), drop = {}, late = {}, shown = {}, goneAt = {}, stray = {} }
 		ns.plateNameTrail = Trail -- (every plate's name's trail: see Trail)
 		r:Log(("CineMode %s, plates up %d, Service NPCs show %s"):format(tostring(ns.lastCinematic),
 			#(C_NamePlate.GetNamePlates() or {}), tostring(ns.db.nameServiceShow)))
 		r:Log("name settings: " .. run.cvars)
+		-- (qbef9, 2026-12-17: run on a level 6 mage, 0 plates up, nameplateShowFriendlyNPCs 0 on that character: every
+		-- step read NO DATA. The profile is logged, and the ready step fails when no NPC plate is up.)
+		r:Log(("profile %s, class %s, level %s"):format(tostring(ns.ActiveProfile and ns.ActiveProfile()),
+			tostring(select(2, UnitClass("player"))), tostring(UnitLevel("player"))))
 		r:Log(("return fix loaded: %s"):format(tostring(ns.plateSightNear and ns.plateSightNear.back ~= nil or false)))
 	end
 	run.kit = r
 	return run
 end
+
+-- (The plate marks Balanced has off and Cinema / Shoulder Cam on: the marksoff step's keys, read by Ready too.)
+local MARKS = { "aggroMarkShow", "aggrootherMarkShow", "allIn11MarkShow", "allPast28MarkShow", "allPast40MarkShow",
+	"focusMarkShow", "mouseoverMarkShow", "npcMarkShow", "tappedMarkShow", "targetArrowShow", "targetArrowAlways",
+	"targetOutOfRangeMarkShow" }
 
 local function Ready(r)
 	if InCombatLockdown() then
@@ -479,12 +543,46 @@ local function Ready(r)
 	CineOn(true)
 	Ensure(r)
 	r:Prompt("Stand CLOSE to NPCs whose names show (vendors, names up now), out of a fight, NO target. "
-		.. "Then let go of the mouse and keys: the camera turns by itself.", nil, SETUP)
+		.. "Move the mouse cursor to a corner of the screen, off every NPC (q18da: a cursor resting on one made it "
+		.. "show its name). Then let go of the mouse and keys: the camera turns by itself.", nil, SETUP)
 	r:Sleep(SETUP)
+	local npcs = 0
+	for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+		local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+		if unit and not Ask(UnitIsPlayer, unit) then npcs = npcs + 1 end
+	end
+	-- (q18da, 2026-12-17: run on a level 6 mage with 11 of the 12 marks already off: marksoff changed one flag. The
+	-- steps marksbase / marksoff / rowsbalanced now set their own values, so any character works; this is the log.)
+	local on = {}
+	for _, key in ipairs(MARKS) do if ns.db[key] then on[#on + 1] = key end end
+	r:Log(("plate marks on at the start: %d of %d, profile %s (marksbase sets them itself)"):format(#on, #MARKS,
+		tostring(ns.ActiveProfile and ns.ActiveProfile())))
+	-- (q1805, 2026-12-17: asked for the video's camp, ran among other Dun Morogh NPCs and nothing said so. Where the
+	-- player stands, and which of the video's camp NPCs have a plate: none up = not the camp.)
+	local where = "position unreadable"
+	local okPos, x, y = pcall(function()
+		local map = C_Map.GetBestMapForUnit("player")
+		local pos = map and C_Map.GetPlayerMapPosition(map, "player")
+		if pos then return pos:GetXY() end
+	end)
+	if okPos and x then where = ("%.1f, %.1f"):format(x * 100, y * 100) end
+	local CAMP = { ["Hegnar Rumbleshot"] = true, ["Angus"] = true, ["Fusilier Middlecamp"] = true,
+		["Courtebottes"] = true, ["Fusilier Wheeler"] = true, ["Eclaireur Klemmy"] = true, ["Éclaireur Klemmy"] = true }
+	local camp = {}
+	for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+		local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+		local name = unit and Ask(UnitName, unit)
+		if name and CAMP[name] then camp[#camp + 1] = name end
+	end
+	r:Log(("standing at %s, %s / %s; the video's camp NPCs with a plate: %d%s"):format(where,
+		tostring(GetZoneText()), tostring(GetSubZoneText()), #camp,
+		#camp > 0 and (" (" .. table.concat(camp, ", ") .. ")") or " (NONE: this is not the camp of the video)"))
+	r:Verdict(npcs > 0, ("NPC plates up when the steps start: %d (none: nothing below can be read; "
+		.. "nameplateShowFriendlyNPCs %s, wrong character or place?)"):format(npcs, tostring(GetCVar("nameplateShowFriendlyNPCs"))))
 end
 
 local function NewStep(key)
-	return { key = key, at = GetTime(), flashes = 0, who = {}, drops = 0,
+	return { key = key, at = GetTime(), flashes = 0, who = {}, drops = 0, hoverFlashes = 0, hoverDrops = 0, hoverLate = 0, dips = 0, dipWho = {},
 		dropWho = {}, late = 0, lateWho = {}, gone = 0, frames = 0, drawnSum = 0, npcSum = 0, drawnMax = 0,
 		drawnMin = math.huge, noneFrames = 0, strays = 0, strayWho = {} }
 end
@@ -1329,6 +1427,47 @@ local function Markers(r)
 		#who > 0 and (" (" .. table.concat(who, "; ") .. ")") or ""))
 end
 
+-- Steps marksoff and rowsbalanced (2026-12-17, a player: Balanced makes names "behave normally", Shoulder Cam /
+-- Cinema don't; their plate keys differ in two groups, Tools/offline/_scratch/profilediff2.lua): the left turn
+-- again with the settings of Balanced's, kept for the run (r:Set puts yours back):
+--   marksoff      the plate marks (Fade 40/28/11, Fade non elite, aggro, tapped, mouseover, focus, target arrow, out
+--                 of range) as Balanced has them: off
+--   rowsbalanced  those AND Balanced's plate rows (who has a plate, where and when)
+-- Read against step marksbase of the same run (Shoulder Cam's marks and rows set the same way, whatever the
+-- character's own): same units, drops and lates counted as there. turnleft is the character's own, for reference.
+local ROWS = { "plateAlwaysGroupMembers", "plateAlwaysGroupMinions", "plateAlwaysYourTarget", "plateCinematicEnemies",
+	"plateCombatEnemies", "plateCombatEnemyMinions", "plateCombatPvPEnemies", "plateCombatPvPEnemyMinions",
+	"plateCombatPvPFriends", "plateInBGsEnemies", "plateInBGsFriends", "plateInCitiesEnemies", "plateInPvPEnemies" }
+-- Step marksbase (the baseline of the three, 2026-12-17: any character, whatever its profile): Shoulder Cam's own
+-- marks, rows and mark order set the same way, so marksoff and rowsbalanced have something to differ from.
+local function ProfileSetStep(profile, keys, spec)
+	return function(r)
+		local base = ns.ProfileBase and ns.ProfileBase(profile)
+		if not base then return r:Skip("no ns.ProfileBase: no " .. profile .. " to read") end
+		local changed, same = {}, 0
+		for _, key in ipairs(keys) do
+			local want = base[key]
+			if want ~= nil then
+				if ns.db[key] ~= want then changed[#changed + 1] = ("%s %s>%s"):format(key, tostring(ns.db[key]), tostring(want)) end
+				if ns.db[key] == want then same = same + 1 end
+				r:Set(key, want)
+			end
+		end
+		r:Log(("%s's values set for %d keys (%d already the same): %s"):format(profile, #keys, same,
+			#changed > 0 and table.concat(changed, ", ") or "none changed"))
+		-- (Frame and plates settle on the new rows before the recording starts.)
+		r:Sleep(2)
+		SpecStep(2, spec)(r)
+	end
+end
+local MARKS_AND_ROWS = {}
+for _, key in ipairs(MARKS) do MARKS_AND_ROWS[#MARKS_AND_ROWS + 1] = key end
+for _, key in ipairs(ROWS) do MARKS_AND_ROWS[#MARKS_AND_ROWS + 1] = key end
+local BASE_KEYS = {}
+for _, key in ipairs(MARKS_AND_ROWS) do BASE_KEYS[#BASE_KEYS + 1] = key end
+BASE_KEYS[#BASE_KEYS + 1] = "markOrder"
+BASE_KEYS[#BASE_KEYS + 1] = "markNames"
+
 local steps = { { key = "ready", title = "stand close to NPCs whose names show", seconds = SETUP, run = Ready } }
 -- (Written out one by one, not in a loop: Tools/testqueue.py reads a loop as ONE step, so a run could not name
 -- "turnleft" and its numbers were off by four, 2026-12-17. Keys are STEPS' keys without the space.)
@@ -1337,6 +1476,15 @@ steps[#steps + 1] = { key = "turnleft", title = STEPS[2].say, seconds = STEP, ha
 steps[#steps + 1] = { key = "turnright", title = STEPS[3].say, seconds = STEP, handsOff = true, run = SpecStep(3, STEPS[3]) }
 steps[#steps + 1] = { key = "fastleft", title = STEPS[4].say, seconds = STEP, handsOff = true, run = SpecStep(4, STEPS[4]) }
 steps[#steps + 1] = { key = "fastright", title = STEPS[5].say, seconds = STEP, handsOff = true, run = SpecStep(5, STEPS[5]) }
+steps[#steps + 1] = { key = "marksbase", title = "the camera turns LEFT, plate marks and rows as in Shoulder Cam",
+	seconds = STEP + 2, handsOff = true, run = ProfileSetStep("Shoulder Cam", BASE_KEYS, { key = "marksbase", turn = "left",
+		say = "the camera turns LEFT, the plate marks and rows as Shoulder Cam has them (the baseline)" }) }
+steps[#steps + 1] = { key = "marksoff", title = "the camera turns LEFT, plate marks off as in Balanced", seconds = STEP + 2,
+	handsOff = true, run = ProfileSetStep("Balanced", MARKS, { key = "marksoff", turn = "left",
+		say = "the camera turns LEFT, the plate marks off as Balanced has them" }) }
+steps[#steps + 1] = { key = "rowsbalanced", title = "the camera turns LEFT, marks and plate rows as in Balanced",
+	seconds = STEP + 2, handsOff = true, run = ProfileSetStep("Balanced", MARKS_AND_ROWS, { key = "rowsbalanced", turn = "left",
+		say = "the camera turns LEFT, the plate marks and rows as Balanced has them" }) }
 steps[#steps + 1] = { key = "play", title = "play among NPCs and mobs, fight one", seconds = PLAY, run = Play }
 steps[#steps + 1] = { key = "pool", title = "stand close to an NPC whose name shows; old way, then fixed",
 	seconds = 2 * (AWAY + 2 + BACK + 1), run = Pool }
