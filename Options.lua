@@ -8271,11 +8271,13 @@ function PageMakers.CreateRevealPanel()
 	-- (Whether that hub shows in the page now: the tests'.)
 	function ns.HubInPage() return canvas.hubIn end
 	-- (A hub's tab with its overview: the in-page hub's path's Cinematic step.)
+	-- (The hubs' own tabs are hidden since 325e8c4b: the Overview, tab 1, is the
+	-- one tab that shows, so the way back lands there, never on the hub's hidden
+	-- tab with its old card list under no lit tab. hubName stays: the callers
+	-- name the hub they came from.)
 	function ns.ShowHubTab(hubName)
 		if not MakeReveal("the " .. tostring(hubName) .. " tab") then return end
-		for i, section in ipairs(canvas.hubSections or {}) do
-			if section[1] == hubName and canvas.PickTab then canvas.PickTab(i) end
-		end
+		if canvas.PickTab then canvas.PickTab(1) end
 	end
 	-- (The Keybinds page asked for (a link, a favorite, /cine): Settings > Keybinds.)
 	function ns.ShowKeybindsTab()
