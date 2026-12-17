@@ -609,18 +609,37 @@ ns.WhenAddonLoads("EllesmereUIQuestTracker", function()
 			ns.ClaimLinkPart("EllesmereUI", "questtracker", tracker)
 			-- (Its item buttons' layer: on UIParent, unnamed, holding buttons
 			-- that each know their quest and have a cooldown.)
+			-- (It hands the layer out itself, made with the tracker: qb312 found it
+			-- only by its children, 4 s after the first hover.)
+			local eqt = _G.EllesmereUIQuestTracker
+			if not customItemLayer and type(eqt) == "table" and type(eqt.CustomItemLayer) == "table"
+				and ns.Reachable(eqt.CustomItemLayer) then
+				customItemLayer = eqt.CustomItemLayer
+			end
 			if not customItemLayer then
 				-- (Forbidden frames first: even asking one its name errors.)
+				-- (Also by its click overlay, a button with Arm and Resolve: made at
+				-- the first hover, when no item button may be up yet.)
 				for _, layer in ipairs({ UIParent:GetChildren() }) do
 					if ns.Reachable(layer) and not layer:GetName() then
-						local first = select(1, layer:GetChildren())
-						if type(first) == "table" and ns.Reachable(first)
-							and first.questID ~= nil and first.cd then
-							customItemLayer = layer
-							break
+						for _, child in ipairs({ layer:GetChildren() }) do
+							if type(child) == "table" and ns.Reachable(child)
+								and ((child.questID ~= nil and child.cd) or (child.Arm and child.Resolve)) then
+								customItemLayer = layer
+								break
+							end
 						end
+						if customItemLayer then break end
 					end
 				end
+			end
+			-- The mouse on its click overlay or an item button is on the tracker:
+			-- they sit on that layer, outside it, and the hover dropped while its
+			-- quest card was up, so it faded under the mouse (a player,
+			-- 2026-12-17; Dev/EuiQuestHoverTest.lua).
+			if customItemLayer and ns.hoverStandIn[customItemLayer] ~= tracker then
+				ns.hoverStandIn[customItemLayer] = tracker
+				ns.hoverStandInVersion = (ns.hoverStandInVersion or 0) + 1
 			end
 		end
 	end)

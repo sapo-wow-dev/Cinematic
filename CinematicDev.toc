@@ -418,6 +418,9 @@ Dev\StyleLinksTest.lua
 Dev\WholeManaTest.lua
 Dev\GradientTest.lua
 Dev\QuestFocusTest.lua
+Dev\EuiQuestHoverTest.lua
+Dev\QuestieQuestHoverTest.lua
+Dev\FlareUIQuestHoverTest.lua
 Dev\PlateFlickerTest.lua
 Dev\TurnLagTest.lua
 Dev\PlateCostTest.lua

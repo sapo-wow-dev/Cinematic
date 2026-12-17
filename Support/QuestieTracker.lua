@@ -406,4 +406,21 @@ ns.WhenAddonLoads("Questie", function()
 	if ok and type(tracker) == "table" and type(tracker.Update) == "function" then
 		hooksecurefunc(tracker, "Update", AfterRebuild)
 	end
+	-- Its click button (Forever: Questie_QuestLogButton, a secure button on
+	-- UIParent that Questie lays over the quest title under the mouse) takes
+	-- the mouse, outside its tracker: the hover dropped and the tracker faded
+	-- under the mouse while its row was on Mouseover (run qe867: 23 of 24
+	-- samples not hovered, alpha 1.00 to 0.00 in 3 s). It stands in for the
+	-- tracker. Set at its first Attach (the button is made by then): one
+	-- table compare per Attach, no garbage.
+	local okButton, button = pcall(function() return _G.QuestieLoader:ImportModule("TrackerQuestLogButton") end)
+	if okButton and type(button) == "table" and type(button.Attach) == "function" then
+		hooksecurefunc(button, "Attach", function()
+			local overlay, base = _G.Questie_QuestLogButton, _G.Questie_BaseFrame
+			if overlay and base and ns.hoverStandIn[overlay] ~= base then
+				ns.hoverStandIn[overlay] = base
+				ns.hoverStandInVersion = (ns.hoverStandInVersion or 0) + 1
+			end
+		end)
+	end
 end)
