@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Overview: outside CineMode, four looks</title>
+<style>
+:root{--gold:#e2b53f;--ink:#e9e3d6;--dim:#8d846f;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:#1a1a1a;color:var(--ink);font:13px system-ui,sans-serif}
+.page{width:860px;margin:20px auto;padding:10px 16px}
+h1{font:400 20px Georgia,serif;color:var(--gold);margin:0 0 4px}
+.sub{color:var(--dim);margin-bottom:14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px 14px}
+.opt h2{font:400 15px Georgia,serif;color:var(--gold);margin:0 0 2px}
+.opt p{margin:0 0 6px;color:var(--dim);font-size:12px;min-height:48px}
+.tile{width:374px}
+.head{display:flex;justify-content:space-between;align-items:center;height:32px;border-bottom:1px solid #8a7333;font:400 17px Georgia,serif;color:var(--gold)}
+.row{height:24px;display:flex;align-items:center;gap:6px;padding-left:2px}
+.row:hover{background:rgba(255,255,255,.05)}
+.row .ic{width:18px;height:18px;border-radius:3px;background:#555;flex:none}
+.row .n{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.area{color:var(--gold);font:400 14px Georgia,serif;height:24px;display:flex;align-items:center}
+.row.item{padding-left:14px}
+.right{display:flex;align-items:center;gap:6px;padding-right:4px;flex:none}
+/* the pill */
+.sw{width:32px;height:16px;border-radius:8px;background:#121214;border:1px solid #59595e;position:relative;flex:none}
+.sw:after{content:"";position:absolute;left:2px;top:2px;width:10px;height:10px;border-radius:50%;background:#808085}
+.sw.on{background:#3b8f4a;border-color:#6bc77a}.sw.on:after{left:18px;background:#ecf8ec}
+/* A: three buttons */
+.seg{display:flex;flex:none}
+.seg span{height:18px;padding:0 6px;font-size:11px;line-height:16px;background:#2a2a2c;border:1px solid #59595e;margin-left:-1px;color:#b9b2a0}
+.seg span.pick{background:#3b8f4a;border-color:#6bc77a;color:#fff}
+.seg span.pickoff{background:#4a2a2a;border-color:#8a4a4a;color:#fff}
+/* B: pill + Always chip */
+.chip{height:18px;padding:0 7px;font-size:11px;line-height:16px;border-radius:9px;border:1px solid #59595e;background:#2a2a2c;color:#8d846f}
+.chip.on{background:#2f5f8f;border-color:#6aa5de;color:#fff}
+.chip.gap{visibility:hidden}
+/* C: pill + globe icon */
+.globe{width:18px;height:18px;border-radius:50%;border:1px solid #59595e;background:#2a2a2c;position:relative;flex:none}
+.globe:before{content:"";position:absolute;left:2px;right:2px;top:7px;height:1px;background:#7c7c82}
+.globe:after{content:"";position:absolute;left:6px;top:2px;bottom:2px;width:4px;border:1px solid #7c7c82;border-radius:50%}
+.globe.on{background:#2f5f8f;border-color:#6aa5de}
+.globe.on:before,.globe.on:after{border-color:#fff;background-color:transparent}
+.globe.on:before{background:#fff}
+.globe.gap{visibility:hidden}
+/* D: three-state pill */
+.tri{width:44px;height:16px;border-radius:8px;background:#121214;border:1px solid #59595e;position:relative;flex:none}
+.tri:after{content:"";position:absolute;top:2px;width:10px;height:10px;border-radius:50%;background:#808085}
+.tri.s1:after{left:2px}
+.tri.s2{background:#3b8f4a;border-color:#6bc77a}.tri.s2:after{left:16px;background:#ecf8ec}
+.tri.s3{background:#2f5f8f;border-color:#6aa5de}.tri.s3:after{left:30px;background:#ecf8ec}
+.tag{font-size:10px;width:50px;text-align:center;color:#8d846f;flex:none}
+.tag.s3{color:#6aa5de}.tag.s2{color:#6bc77a}
+.drop{height:18px;padding:0 6px;font-size:11px;line-height:16px;border:1px solid #59595e;background:#2a2a2c;color:#e9e3d6;display:flex;gap:6px;align-items:center;flex:none}
+.drop.al{border-color:#6aa5de;color:#9cc7f0}
+.drop i{font-style:normal;color:#8d846f;font-size:9px}
+.exp{background:#222226;border:1px solid #3a3a3e;margin:0 4px 2px 34px;padding:4px 6px;display:flex;align-items:center;gap:8px;font-size:11px;color:#b9b2a0}
+.arrow{color:#8d846f;font-size:9px;width:10px;flex:none}
+.pop{position:absolute;right:0;top:34px;width:230px;background:#202023;border:1px solid #8a7333;padding:6px 8px;z-index:3;font-size:12px}
+.pop b{display:block;color:#e2b53f;font:400 13px Georgia,serif;margin-bottom:4px}
+.pop .r{display:flex;justify-content:space-between;align-items:center;height:22px}
+.pop .hint{color:#8d846f;font-size:10px;margin-top:4px}
+.btn{height:20px;padding:0 7px;border:1px solid #59595e;background:#2a2a2c;font-size:11px;line-height:18px;color:#b9b2a0}
+.btn.blue{border-color:#6aa5de;color:#9cc7f0}
+.pagehead{width:374px;border:1px solid #3a3a3e;padding:6px 10px;background:#202023}
+.pagehead .t{display:flex;align-items:center;gap:8px;font:400 15px Georgia,serif;color:#e2b53f;height:28px}
+.pagehead .l{display:flex;align-items:center;gap:8px;height:24px;font-size:12px}
+.sw.blue{background:#2f5f8f;border-color:#6aa5de}.sw.blue:after{left:18px;background:#ecf8ec}
+
+.rd{height:20px;min-width:92px;padding:0 8px 0 11px;border-radius:10px;border:1px solid #59595e;background:linear-gradient(#2c2c30,#202023);color:#e9e3d6;font-size:11px;display:flex;align-items:center;justify-content:space-between;gap:6px;flex:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+.rd:hover{border-color:#bf9f40}
+.rd .car{width:0;height:0;border-left:3.5px solid transparent;border-right:3.5px solid transparent;border-top:4px solid #8d846f}
+.rd.cm{border-color:#4f8f5a;color:#bfe8c6}.rd.cm .car{border-top-color:#6bc77a}
+.rd.al{border-color:#6aa5de;color:#b5d6f5;background:linear-gradient(#27394d,#1d2a39)}.rd.al .car{border-top-color:#6aa5de}
+.rd.off{color:#8d846f}
+.menu{position:absolute;right:4px;width:112px;background:#1d1d20;border:1px solid #8a7333;border-radius:8px;padding:3px;z-index:3;box-shadow:0 6px 14px rgba(0,0,0,.55)}
+.menu div{height:22px;border-radius:6px;padding:0 8px;display:flex;align-items:center;justify-content:space-between;font-size:11px;color:#cfc8b6}
+.menu div:hover{background:rgba(255,255,255,.07)}
+.menu .sel{background:rgba(107,199,122,.15);color:#bfe8c6}
+.menu .sel.b{background:rgba(106,165,222,.18);color:#b5d6f5}
+.menu small{color:#8d846f;font-size:9px}
+.note{color:var(--dim);font-size:11px;margin-top:6px}
+</style></head><body><div class="page">
+<h1>Overview: Off / CineMode / Always, back on the rows</h1>
+<div class="sub">Same Atmosphere tile, four looks for the same three states. Rows without the setting (Weather has it, Graphics+ does not) keep the plain pill. The last row is a long Spanish name.</div>
+<div class="grid" id="g"></div>
+<h1 style="margin-top:22px">More ideas</h1>
+<div class="sub">Not all on the Overview row. The pill colors: green = CineMode, blue = also outside CineMode, where it shows.</div>
+<div class="grid" id="g2"></div>
+<div class="note">Off = page off. CineMode = works only while CineMode is on (the saved key off). Always = also outside CineMode (the saved key on). Same writes as the old hub tabs.</div>
+</div>
+<script>
+// [name, state (1 Off, 2 CineMode, 3 Always), hasChoice]
+const ROWS=[["Tint",3,1],["Letterbox",2,1],["Weather",2,1],["Screen Effects",1,1],["Graphics+",2,0],["Fondo de pantalla de efectos de vision",2,1]];
+const OPTS=[
+ ["A  Three buttons","Off, CineMode, Always side by side, as the old cards had them. Clearest, widest (about 130 px); the name gets the rest.",(s,h)=>h?`<div class="seg"><span class="${s==1?'pickoff':''}">Off</span><span class="${s==2?'pick':''}">CineMode</span><span class="${s==3?'pick':''}">Always</span></div>`:`<span class="sw ${s>1?'on':''}"></span>`],
+ ["B  Pill + Always chip","The pill stays as it is (on/off). A small Always chip next to it turns on 'also outside CineMode'. Rows without the setting have no chip.",(s,h)=>`${h?`<span class="chip ${s==3?'on':''} ${s==1?'':''}">Always</span>`:`<span class="chip gap">Always</span>`}<span class="sw ${s>1?'on':''}"></span>`],
+ ["C  Pill + globe","Same as B with a small globe icon (tooltip: Also works outside CineMode). Narrowest, but the icon has to be learned.",(s,h)=>`${h?`<span class="globe ${s==3?'on':''}"></span>`:`<span class="globe gap"></span>`}<span class="sw ${s>1?'on':''}"></span>`],
+ ["D  Three-state pill","One wider pill, click steps Off, CineMode, Always (knob left, middle, right, green then blue), with a word beside it. Compact, hides the choices till you click.",(s,h)=>h?`<span class="tag s${s}">${['','Off','CineMode','Always'][s]}</span><span class="tri s${s}"></span>`:`<span class="tag"></span><span class="sw ${s>1?'on':''}"></span>`],
+];
+const g=document.getElementById('g');
+OPTS.forEach(([t,d,f])=>{
+ let rows=`<div class="area">Visuals</div>`;
+ ROWS.forEach(([n,s,h])=>{rows+=`<div class="row item"><span class="ic"></span><span class="n">${n}</span><span class="right">${f(s,h)}</span></div>`});
+ g.insertAdjacentHTML('beforeend',`<div class="opt"><h2>${t}</h2><p>${d}</p><div class="tile"><div class="head"><span>Atmosphere</span><span class="sw on"></span></div>${rows}</div></div>`)});
+
+const g2=document.getElementById('g2');
+function tile(rowsFn,extraHead){let rows=`<div class="area">Visuals</div>`;ROWS.forEach(r=>rows+=rowsFn(...r));return `<div class="tile" style="position:relative"><div class="head"><span>Atmosphere</span><span style="display:flex;gap:8px;align-items:center">${extraHead||''}<span class="sw on"></span></span></div>${extraHead&&extraHead.includes('btn')?'<div class="pop"><b>Also outside CineMode</b><div class="r"><span>Tint</span><span class="sw blue"></span></div><div class="r"><span>Letterbox</span><span class="sw"></span></div><div class="r"><span>Weather</span><span class="sw"></span></div><div class="r"><span>Screen Effects</span><span class="sw"></span></div><div class="hint">Ticked pages also work with CineMode off. Graphics+ has no such choice.</div></div>':''}${rows}</div>`}
+const base=(n,s,h,right)=>`<div class="row item"><span class="ic"></span><span class="n">${n}</span><span class="right">${right}</span></div>`;
+// E: colored pill
+g2.insertAdjacentHTML('beforeend',`<div class="opt"><h2>E  Blue pill, tooltip choices</h2><p>No new control. The pill is green for CineMode and blue for Always. A click flips on/off as now. Always is picked from the pill's tooltip menu or the page itself (see F). Smallest, but the Overview alone can't set it.</p>${tile((n,s,h)=>base(n,s,h,`<span class="sw ${s==3?'blue':s>1?'on':''}"></span>`))}</div>`);
+// F: on the page
+g2.insertAdjacentHTML('beforeend',`<div class="opt"><h2>F  On each page, next to its switch</h2><p>The Overview row stays a plain pill, colored blue when Always. The setting lives on the page, in its header (here Tint's), so /cine find reaches it and a search finds it.</p><div class="pagehead"><div class="t">Tint <span class="sw on"></span></div><div class="l"><span class="sw blue"></span>Also works outside CineMode</div></div><div style="height:8px"></div>${tile((n,s,h)=>base(n,s,h,`<span class="sw ${s==3?'blue':s>1?'on':''}"></span>`))}</div>`);
+// G: hub popup
+g2.insertAdjacentHTML('beforeend',`<div class="opt"><h2>G  One list per card</h2><p>A small Outside CineMode button in the card's heading opens a checklist of the pages that can work outside it. Rows stay plain pills. One place per part, rows with no choice never show.</p>${tile((n,s,h)=>base(n,s,h,`<span class="sw ${s>1?'on':''}"></span>`),'<span class="btn blue">Outside CineMode</span>')}</div>`);
+// H: expandable row
+g2.insertAdjacentHTML('beforeend',`<div class="opt"><h2>H  Row opens a second line</h2><p>A small arrow on rows that have the choice. A click opens a line under the row with the three buttons. Rows stay short until you ask; the opened row makes the list taller.</p>${tile((n,s,h)=>{let x=base(n,s,h,`<span class="sw ${s>1?'on':''}"></span>`);x=x.replace('<span class="ic">',`<span class="arrow">${h?'▾':''}</span><span class="ic">`);if(n=='Tint'){x+=`<div class="exp">Works<div class="seg"><span>Off</span><span>CineMode</span><span class="pick">Always</span></div></div>`}return x})}</div>`);
+// I: dropdown
+g2.insertAdjacentHTML('beforeend',`<div class="opt"><h2>I  Small dropdown in place of the pill</h2><p>The game's dropdown look with the current choice, on rows that have it. Plain pill elsewhere. A little narrower than A, still one click to see the three.</p>${tile((n,s,h)=>base(n,s,h,h?`<span class="drop ${s==3?'al':''}">${['','Off','CineMode','Always'][s]} <i>▼</i></span>`:`<span class="sw ${s>1?'on':''}"></span>`))}</div>`);
+
+(function(){
+ const cls=s=>['','off','cm','al'][s];
+ const rd=(s)=>`<span class="rd ${cls(s)}">${['','Off','CineMode','Always'][s]}<span class="car"></span></span>`;
+ const rowsHtml=(open)=>{let r=`<div class="area">Visuals</div>`;ROWS.forEach(([n,s,h],i)=>{r+=`<div class="row item" style="position:relative"><span class="ic"></span><span class="n">${n}</span><span class="right">${h?rd(s):`<span class="sw ${s>1?'on':''}"></span>`}</span>${open&&n==open?`<div class="menu" style="top:22px"><div class="${s==1?'sel':''}">Off<small>page off</small></div><div class="${s==2?'sel':''}">CineMode<small>only in it</small></div><div class="${s==3?'sel b':''}">Always<small>outside too</small></div></div>`:''}</div>`});return r};
+ const t=(open)=>`<div class="tile"><div class="head"><span>Atmosphere</span><span class="sw on"></span></div>${rowsHtml(open)}</div>`;
+ document.body.querySelector('.page').insertAdjacentHTML('beforeend',`<h1 style="margin-top:26px">I, rounded</h1><div class="sub">The dropdown as a rounded pill, in the pill switches' look: dark rounded body, thin border that turns gold on hover, green for CineMode, blue for Always, grey for Off. Left shows it closed, right with Letterbox's menu open (a rounded list, the pick tinted, a short word on what each does). Graphics+ keeps its plain pill.</div><div class="grid"><div class="opt"><h2>Closed</h2>${t()}</div><div class="opt"><h2>Open on Letterbox</h2>${t('Letterbox')}</div></div>`);
+})();
+</script></body></html>

@@ -224,6 +224,69 @@ for _, tile in ipairs(canvas.overviewTiles) do
 	-- (Whole rows showing: the Menu Lab's shot shows it; the stand-in's frames don't size from anchors.)
 end
 
+-- B86 (2026-12-17): a page that can work outside CineMode has the rounded dropdown (Off / CineMode / Always)
+-- on its row (or, for a hub's General page, its heading), in place of the pill, and a pick writes what the hub
+-- cards' buttons wrote: Always its outsideCine<..> ticks true, CineMode false (page on), Off the page's switch
+-- off. A page on its hub's switch (fixed) has no Off. Rows with no such choice keep the pill.
+do
+	local withDrop, plain, picked = 0, 0, 0
+	local function Menu() return canvas.overviewMenu() end
+	local function MenuItem(i) return Menu().items[i] end
+	local function TicksAre(ticks, want)
+		for _, tick in ipairs(ticks) do if (ns.GetDB()[tick] == true) ~= want then return false end end
+		return true
+	end
+	local function Through(row, state, ticks)
+		withDrop = withDrop + 1
+		Check(row.drop ~= nil and row.drop:IsShown() and not row.segment:IsShown(),
+			("%s: the dropdown shows, not the pill"):format(row.name))
+		local snap = Snapshot()
+		local wasOff = ns.PageSwitchOff(row.name)
+		Click(row.drop) -- (opens the menu under it)
+		Check(Menu() ~= nil and Menu():IsShown() and Menu().row == row, ("%s: a click opens the menu"):format(row.name))
+		Check(state.fixed or MenuItem(1):IsShown(), ("%s: Off is in the menu"):format(row.name))
+		Check(not state.fixed or not MenuItem(1):IsShown(), ("%s: on its hub's switch, no Off in the menu"):format(row.name))
+		if not ticks.cineOnly then
+			Click(MenuItem(3))
+			Check(TicksAre(ticks, true) and not Menu():IsShown(),
+				("%s: Always sets %s, menu closed"):format(row.name, table.concat(ticks, "+")))
+			Check(row.drop.pick == 3, ("%s: the dropdown reads Always"):format(row.name))
+			Click(row.drop)
+		end
+		Click(MenuItem(2))
+		Check(TicksAre(ticks, false), ("%s: CineMode unticks them"):format(row.name))
+		Check(row.drop.pick == 2, ("%s: the dropdown reads CineMode"):format(row.name))
+		if not state.fixed then
+			Click(row.drop)
+			Click(MenuItem(1))
+			Check(ns.PageSwitchOff(row.name) and row.drop.pick == 1, ("%s: Off turns the page off"):format(row.name))
+		end
+		picked = picked + 1
+		-- (Put back as it was: the keys it wrote, and its switch.)
+		for key, value in pairs(snap) do ns.GetDB()[key] = value end
+		for _, key in ipairs(Changed(snap, Snapshot())) do ns.GetDB()[key] = nil end
+		if ns.PageSwitchOff(row.name) ~= wasOff then ns.FlipPageSwitch(row.name) end
+		canvas.overviewPaint()
+	end
+	for _, tile in ipairs(canvas.overviewTiles) do
+		local gRow = tile.generalRow
+		local gTicks = gRow and tile.generalState and ns.OutsideTicksOf(gRow.name)
+		if gTicks and not tile.generalState.held then Through(gRow, tile.generalState, gTicks) end
+		for _, row in ipairs(tile.rows) do
+			local ticks = row.state and ns.OutsideTicksOf(row.name)
+			if row.state and not ticks then
+				plain = plain + 1
+				Check(row.drop == nil or not row.drop:IsShown(), ("%s: no outside-CineMode choice, no dropdown"):format(row.name))
+			elseif ticks and not row.state.held then
+				Through(row, row.state, ticks)
+			end
+		end
+	end
+	Check(withDrop >= 12, ("%d rows and headings have the dropdown (the pages with Allow outside CineMode)"):format(withDrop))
+	Check(plain >= 1, ("%d rows keep the pill"):format(plain))
+	Check(picked == withDrop, "every dropdown was picked through")
+end
+
 print(failed == 0 and "ALL PASS" or ("FAILED: " .. failed))
 os.exit(failed == 0 and 0 or 1)
 -- luacheck: pop

@@ -84,6 +84,83 @@ local function MakeToggle(parent, onPick, big)
 	return toggle
 end
 
+-- The rounded dropdown (2026-12-17, B86, the user: "make it nicer. rounded"): on a
+-- row whose page can work outside CineMode (ns.OutsideTicksOf), in place of
+-- the pill: Off, CineMode or Always, as the hub cards had them (the same
+-- writes: ns.OutsideApply). Its look is the switches' pill art cut in three
+-- (both ends a half disc, the middle stretched: the art is 2:1), colored by
+-- the pick: grey Off, green CineMode, blue Always. One menu for the whole
+-- page, made at the first click (not at login), shown under the button
+-- clicked and closed by a pick, a click elsewhere or the page hiding.
+local DROP_W, DROP_H = 96, 20
+local DROP_LOOK = { -- (edge, fill, text) by pick: Off and CineMode are the pill switch's own colors
+	{ { 0.35, 0.35, 0.37 }, { 0.07, 0.07, 0.08 }, { 0.62, 0.62, 0.64 } },
+	{ { 0.42, 0.78, 0.48 }, { 0.23, 0.56, 0.29 }, { 0.92, 0.97, 0.92 } },
+	{ { 0.5, 0.74, 0.95 }, { 0.2, 0.42, 0.68 }, { 0.93, 0.96, 1 } },
+}
+local SHAPES
+local function PillArt(name)
+	SHAPES = SHAPES or (ns.HELP_DISC:gsub("HelpDisc$", "Themes\\Shapes\\Switch"))
+	return SHAPES .. name
+end
+-- One pill layer of a given art ("Pill" the edge, "Track" the fill) in three
+-- textures: the left end, the right end, the bar between.
+local function PillLayer(button, layer, art, inset)
+	local cap = DROP_H / 2 - inset
+	local parts = {}
+	for i = 1, 3 do
+		local t = button:CreateTexture(nil, layer)
+		t:SetTexture(PillArt(art))
+		if t.SetSnapToPixelGrid then t:SetSnapToPixelGrid(false) end
+		if t.SetTexelSnappingBias then t:SetTexelSnappingBias(0) end
+		parts[i] = t
+	end
+	parts[1]:SetTexCoord(0, 0.25, 0, 1)
+	parts[1]:SetPoint("TOPLEFT", button, "TOPLEFT", inset, -inset)
+	parts[1]:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", inset, inset)
+	parts[1]:SetWidth(cap)
+	parts[3]:SetTexCoord(0.75, 1, 0, 1)
+	parts[3]:SetPoint("TOPRIGHT", button, "TOPRIGHT", -inset, -inset)
+	parts[3]:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -inset, inset)
+	parts[3]:SetWidth(cap)
+	parts[2]:SetTexCoord(0.45, 0.55, 0, 1)
+	parts[2]:SetPoint("TOPLEFT", parts[1], "TOPRIGHT")
+	parts[2]:SetPoint("BOTTOMRIGHT", parts[3], "BOTTOMLEFT")
+	function parts.Color(r, g, b, a)
+		for i = 1, 3 do parts[i]:SetVertexColor(r, g, b, a or 1) end
+	end
+	return parts
+end
+
+local function MakeDrop(parent, onClick)
+	local drop = CreateFrame("Button", nil, parent)
+	drop:SetSize(DROP_W, DROP_H)
+	drop.edge = PillLayer(drop, "BACKGROUND", "Pill", 0)
+	drop.fill = PillLayer(drop, "BORDER", "Track", 0)
+	drop.glow = PillLayer(drop, "HIGHLIGHT", "Track", 0)
+	drop.glow.Color(1, 1, 1, 0.1)
+	drop.label = drop:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	drop.label:SetPoint("LEFT", drop, "LEFT", 11, 0)
+	drop.caret = drop:CreateTexture(nil, "OVERLAY")
+	drop.caret:SetTexture("Interface\\Buttons\\Arrow-Down-Up")
+	drop.caret:SetDesaturated(true) -- (the art is gold: grey it, so the pick's color is the one shown)
+	drop.caret:SetSize(11, 11)
+	drop.caret:SetPoint("RIGHT", drop, "RIGHT", -8, -1)
+	drop:SetScript("OnClick", onClick)
+	-- Painted: the pick (1 Off, 2 CineMode, 3 Always) and the words on it.
+	function drop.Paint(pick, text, dim)
+		local look = DROP_LOOK[pick] or DROP_LOOK[2]
+		drop.pick = pick
+		drop.edge.Color(look[1][1], look[1][2], look[1][3])
+		drop.fill.Color(look[2][1], look[2][2], look[2][3])
+		drop.label:SetText(text)
+		drop.label:SetTextColor(look[3][1], look[3][2], look[3][3])
+		drop.caret:SetVertexColor(look[3][1], look[3][2], look[3][3])
+		drop:SetAlpha(dim and 0.4 or 1)
+	end
+	return drop
+end
+
 -- A link in the gold of the game's own: a button with its text, white pointed at.
 local function MakeLink(parent, text, onClick)
 	local link = CreateFrame("Button", nil, parent)
@@ -192,6 +269,114 @@ function ns.MakeOverviewInto(parent, kit)
 			PaintCine()
 		end
 
+		-- The dropdown's menu: made at the first click, one for the page. Its
+		-- choices are the page's Off, CineMode and Always (a page held to
+		-- CineMode in the nameplates' way, ticks.cineOnly: just Off and
+		-- CineMode); one the page can't take now is dim and does nothing.
+		local menu
+		local CHOICE_TIPS = {
+			L["This page does nothing."], L["Works only while CineMode is on."], L["Works while CineMode is off too."],
+		}
+		local function CloseMenu()
+			if menu then menu:Hide() menu.catch:Hide() end
+		end
+		local function MakeMenu()
+			menu = CreateFrame("Frame", nil, UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+			menu:SetFrameStrata("FULLSCREEN_DIALOG")
+			menu:SetSize(DROP_W + 12, 3 * 22 + 8)
+			menu:EnableMouse(true)
+			menu:Hide()
+			if menu.SetBackdrop then
+				menu:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+					edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12,
+					insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+				menu:SetBackdropColor(0.07, 0.07, 0.08, 1)
+				menu:SetBackdropBorderColor(0.54, 0.45, 0.2, 1)
+			end
+			menu.catch = CreateFrame("Button", nil, UIParent)
+			menu.catch:SetFrameStrata("FULLSCREEN_DIALOG")
+			menu.catch:SetFrameLevel(1)
+			menu.catch:SetAllPoints(UIParent)
+			menu.catch:Hide()
+			menu.catch:SetScript("OnClick", CloseMenu)
+			menu:SetFrameLevel(5)
+			menu.items = {}
+			for i = 1, 3 do
+				local item = CreateFrame("Button", nil, menu)
+				item:SetSize(DROP_W, 22)
+				item:SetPoint("TOP", menu, "TOP", 0, -4 - (i - 1) * 22)
+				local hover = PillLayer(item, "HIGHLIGHT", "Track", 0)
+				hover.Color(1, 1, 1, 0.1)
+				local mark = PillLayer(item, "BACKGROUND", "Track", 0)
+				mark.Color(0, 0, 0, 0)
+				item.mark = mark
+				item.label = item:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+				item.label:SetPoint("LEFT", item, "LEFT", 11, 0)
+				item:SetScript("OnClick", function(self)
+					local row = menu.row
+					CloseMenu()
+					if row and ns.OutsideApply(row.state, row.ticks, self.index) then
+						Repaint()
+						PaintCine()
+					end
+				end)
+				item:SetScript("OnEnter", function(self)
+					local row = menu.row
+					if not row then return end
+					GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+					GameTooltip:SetText(self.label:GetText() or "", 1, 0.82, 0)
+					GameTooltip:AddLine(row.ticks and row.ticks.cineOnly and self.index == 2
+						and L["Works while CineMode is on, and outside it while friendly nameplates show."]
+						or CHOICE_TIPS[self.index], 1, 1, 1, true)
+					local why = ns.OutsideInertLine(row.state, row.ticks, self.index)
+					if why then GameTooltip:AddLine(why, 1, 0.25, 0.25, true) end
+					GameTooltip:Show()
+				end)
+				item:SetScript("OnLeave", function() GameTooltip:Hide() end)
+				item.index = i
+				menu.items[i] = item
+			end
+			menu:SetScript("OnHide", function() GameTooltip:Hide() end)
+			content:HookScript("OnHide", CloseMenu)
+		end
+		local WORDS = { L["Off"], L["CineMode"], L["Always"] }
+		local function OpenMenu(row)
+			if menu and menu:IsShown() and menu.row == row then CloseMenu() return end
+			if not menu then MakeMenu() end
+			local state, ticks = row.state, row.ticks
+			if not state then return end
+			menu.row = row
+			local last = ticks and not ticks.cineOnly and 3 or 2
+			local first = state.fixed and not state.held and 2 or 1 -- (a page on its hub's switch: no Off)
+			local pick = ns.OutsidePicked(state, ticks)
+			local at = 0
+			for i, item in ipairs(menu.items) do
+				if i < first or i > last then
+					item:Hide()
+				else
+					item:Show()
+					item:ClearAllPoints()
+					item:SetPoint("TOP", menu, "TOP", 0, -4 - at * 22)
+					at = at + 1
+					item.label:SetText(WORDS[i])
+					local look = DROP_LOOK[i]
+					item.label:SetTextColor(look[3][1], look[3][2], look[3][3])
+					if i == pick then
+						item.mark.Color(look[2][1], look[2][2], look[2][3], 0.55)
+					else
+						item.mark.Color(0, 0, 0, 0)
+					end
+					item:SetAlpha(ns.OutsideInertLine(state, ticks, i) and 0.4 or 1)
+				end
+			end
+			menu:SetHeight(at * 22 + 8)
+			menu:SetScale(row.drop:GetEffectiveScale() / UIParent:GetEffectiveScale())
+			menu:ClearAllPoints()
+			menu:SetPoint("TOPRIGHT", row.drop, "BOTTOMRIGHT", 0, -2)
+			menu.catch:Show()
+			menu:Show()
+		end
+
 		-- The list's scroll: the wheel and the thumb move it a whole row at a time.
 		local function MakeList(tile)
 			local list = CreateFrame("ScrollFrame", nil, tile)
@@ -287,6 +472,9 @@ function ns.MakeOverviewInto(parent, kit)
 				tile.general = MakeToggle(tile, function(want) Pick(tile.generalState, want) end)
 				tile.general:SetPoint("TOPRIGHT", tile, "TOPRIGHT", -2, -2)
 				tile.general.tip = function() return InertLine(tile.generalState) end
+				-- (Its dropdown as a row's, when its page has the choice: Atmosphere's General
+				-- page is Effects, the vignette's and weather's Allow outside CineMode.)
+				tile.generalRow = { name = def.general, frame = tile, segment = tile.general }
 			end
 			Divider(tile, 0, 0, -HEAD_H + 2)
 			MakeList(tile)
@@ -348,6 +536,7 @@ function ns.MakeOverviewInto(parent, kit)
 				row.segment.tip = function() return InertLine(row.state) end
 				goes:SetPoint("RIGHT", row.segment, "LEFT", -6, 0)
 				row.text:SetPoint("RIGHT", goes, "RIGHT", -2, 0)
+				row.dropOn = false
 			end
 			return tile
 		end
@@ -378,6 +567,34 @@ function ns.MakeOverviewInto(parent, kit)
 			tile.child:SetSize(width, math.max(1, at * ROW_H))
 		end
 
+		-- A row whose page can work outside CineMode shows the dropdown, not
+		-- the pill (made the first time one is wanted, the pill hidden then);
+		-- the pill is painted all the same, the tests' read of it.
+		local function RowMode(row, ticks)
+			row.ticks = ticks
+			local want = ticks ~= nil
+			if want and not row.drop then
+				row.drop = MakeDrop(row.frame, function() OpenMenu(row) end)
+				if row.goes then
+					row.drop:SetPoint("RIGHT", row.frame, "RIGHT", -4, 0)
+				else
+					row.drop:SetPoint("TOPRIGHT", row.frame, "TOPRIGHT", -2, -4)
+				end
+				row.drop.searchSkip = true
+			end
+			if row.dropOn == want then return end
+			row.dropOn = want
+			row.segment:SetShown(not want)
+			if row.drop then row.drop:SetShown(want) end
+			if row.goes then -- (a tile's heading has no row to open the page from)
+				local at = want and row.drop or row.segment
+				row.goes:ClearAllPoints()
+				row.goes:SetPoint("TOPLEFT")
+				row.goes:SetPoint("BOTTOM")
+				row.goes:SetPoint("RIGHT", at, "LEFT", -6, 0)
+			end
+		end
+
 		function Repaint()
 			if not ns.GetDB() then return end
 			for _, tile in ipairs(tiles) do
@@ -386,6 +603,14 @@ function ns.MakeOverviewInto(parent, kit)
 				tile.generalState = general
 				if tile.general and general then
 					tile.general.Paint(general.on and not general.held, InertLine(general) ~= nil)
+					local gRow = tile.generalRow
+					gRow.state = general
+					local gTicks = ns.OutsideTicksOf and ns.OutsideTicksOf(gRow.name) or nil
+					RowMode(gRow, gTicks)
+					if gTicks then
+						local pick = ns.OutsidePicked(general, gTicks)
+						gRow.drop.Paint(pick, WORDS[pick], InertLine(general) ~= nil)
+					end
 				end
 				for _, row in ipairs(tile.rows) do
 					local state = states[row.name]
@@ -402,6 +627,13 @@ function ns.MakeOverviewInto(parent, kit)
 						row.icon:SetAlpha(state.on and 1 or 0.6)
 						row.text:SetAlpha(state.on and not state.held and 1 or 0.6)
 						row.segment.Paint(state.on and not state.held, InertLine(state) ~= nil)
+						local ticks = state.hasSwitch ~= false and ns.OutsideTicksOf and ns.OutsideTicksOf(row.name) or nil
+						RowMode(row, ticks)
+						if ticks then
+							local pick = ns.OutsidePicked(state, ticks)
+							-- (A page the hub's switch holds: dim, as its pill is.)
+							row.drop.Paint(pick, WORDS[pick], InertLine(state) ~= nil)
+						end
 					end
 				end
 			end
@@ -413,6 +645,7 @@ function ns.MakeOverviewInto(parent, kit)
 			if tile then tiles[#tiles + 1] = tile end
 		end
 		canvas.overviewTiles, canvas.overviewCard = tiles, card -- (the tests')
+		canvas.overviewMenu = function() return menu end -- (the dropdown's menu, once made: the tests')
 		canvas.overviewCine = { switch = cineSwitch, start = startSwitch, fading = fading }
 		canvas.overviewPaint = function() Repaint() PaintCine(true) end -- (the tests': a stand-in's Show runs no OnShow)
 
