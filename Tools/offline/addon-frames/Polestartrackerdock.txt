@@ -1,0 +1,9 @@
+# Polestar Tracker Dock's named frames that Support/Polestartrackerdock.lua doesn't name, each with why
+# it needs no line there (Tools/addon-check.py check 3). One per line: name or glob (*), a
+# space, why. Checked against v1.0.9 (Forever), 2026-12-17.
+
+PolestartrackerdockTabs its tab strip: painted with the alpha asked of EllesmereUI's tracker (Integration.lua :629), so it fades with the Quest tracker row through the tracker, no row of its own
+PolestartrackerdockContent its Polestar window: painted the same way, by the tracker's alpha; its 0 on the tracker is ignored (ns.IgnoreOwnAlpha)
+PolestartrackerdockDaylight* the same dock on DaylightUI's tracker (Daylight.lua): not tested, not the player's setup
+PolestartrackerdockFlare* the same dock on FlareUI's tracker (Flare.lua): not tested, hooks its tracker's alpha the same way (Flare.lua:132)
+PolestartrackerdockPane the shared host's pane (Guide.lua:40): only with another host, not tested

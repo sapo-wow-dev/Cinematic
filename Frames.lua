@@ -346,6 +346,19 @@ local function ReportOwnAlpha(entry, alpha, how)
 		entry.group, shown, entry.applied or -1, how))
 end
 
+-- Alpha sets an addon makes on a followed frame that are not the frame's own
+-- alpha: ns.IgnoreOwnAlpha(frame, fn) (a support file's), frame -> fn(alpha),
+-- true = ignore this one. For an addon that holds a frame at 0 under a window
+-- of its own (Polestar Tracker Dock under EllesmereUI's quest tracker): that
+-- 0 taken as the frame's own alpha made ours times 0 for good (the dock's
+-- content stayed hidden once the row had hidden it, qc530, 2026-12-17). One
+-- table read per own-alpha read; empty for everyone without such an addon.
+-- (On ns: this file is at the 200 locals cap.)
+ns.ownAlphaIgnored = {}
+function ns.IgnoreOwnAlpha(frame, fn)
+	ns.ownAlphaIgnored[frame] = fn or nil
+end
+
 -- (Second result: the alpha it set reads back secret.)
 local function TakeOwnAlpha(entry)
 	local alpha = entry.frame:GetAlpha()
@@ -353,6 +366,8 @@ local function TakeOwnAlpha(entry)
 		-- (Not counted: a secret one reads secret each pass, not once per set.)
 		ReportOwnAlpha(entry, alpha, "seen")
 		return true, true
+	elseif ns.ownAlphaIgnored[entry.frame] and ns.ownAlphaIgnored[entry.frame](alpha) then
+		return false
 	elseif math.abs(alpha - (entry.applied or -1)) > ALPHA_SLACK then
 		ReportOwnAlpha(entry, alpha, "seen")
 		entry.baseAlpha = alpha
@@ -834,6 +849,8 @@ local OnOwnSetAlpha = ns.Profiled("Own SetAlpha hook", function(frame, alpha)
 	if type(fadeEnd) == "number" and VisualAlpha(entry) < 1 then
 		alpha = fadeEnd
 	end
+	local ignore = ns.ownAlphaIgnored[frame]
+	if ignore and not (issecretvalue and issecretvalue(alpha)) and ignore(alpha) then return end
 	if (issecretvalue and issecretvalue(alpha)) or math.abs(alpha - (entry.applied or -1)) > ALPHA_SLACK then
 		ReportOwnAlpha(entry, alpha, "hooked")
 		-- (An addon row's frame: counted, ns.NoteAddonFight. A field read when not.)
@@ -1265,6 +1282,9 @@ local function AddFrame(frame, group)
 	if hooked or OWN_ALPHA[group] or group:find("^addon:") or (name and ownAlphaNames[name])
 		or ownAlphaFrames[frame] then
 		local alpha = frame:GetAlpha()
+		-- (Taken while an addon holds it at 0 for its own window: full.)
+		local ignore = ns.ownAlphaIgnored[frame]
+		if ignore and not (issecretvalue and issecretvalue(alpha)) and ignore(alpha) then alpha = 1 end
 		entry.baseAlpha = (issecretvalue and issecretvalue(alpha)) and 1 or alpha
 		entry.applied = entry.baseAlpha
 		entry.ownAlpha = true
