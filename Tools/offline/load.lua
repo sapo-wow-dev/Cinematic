@@ -75,12 +75,38 @@ return function(client, toc, onInstall)
 		ns.OnLanguage = function(fn) return real(Timed("(language)", fn)) end
 	end
 
+	-- A file's bytecode is kept for the rest of the process, by its path and exact text (so a file that
+	-- changed between two logins is compiled again): a login took 3.9 s, 1.8 s of it compiling the
+	-- addon's 287 files, and one check logs in dozens of times (panelpagematrix about 90 a profile).
+	-- Every login still gets its own new function from the bytes, as loadfile gives, so nothing is shared.
+	-- Not kept: loadcost.lua's run (it measures compiling), a file starting with "#" (loadfile skips that
+	-- line), and what a patched loadfile returns that isn't a plain chunk (the bench wraps Diagnostics.lua).
+	local compiled = package.loaded["cine.compiled"]
+	if not compiled then
+		compiled = {}
+		package.loaded["cine.compiled"] = compiled
+	end
+	local function Compile(path)
+		if wow.timeModules or os.getenv("CINE_NO_COMPILE_CACHE") then return loadfile(path) end
+		local f = io.open(path, "rb")
+		local text = f and f:read("*a")
+		if f then f:close() end
+		if not text or text:byte(1) == 35 then return loadfile(path) end
+		local kept = compiled[path]
+		if kept and kept.text == text then return loadstring(kept.bytes) end
+		local chunk, err = loadfile(path)
+		if chunk and debug.getinfo(chunk, "S").what == "main" then
+			compiled[path] = { text = text, bytes = string.dump(chunk) }
+		end
+		return chunk, err
+	end
+
 	for line in io.lines(toc) do
 		line = line:gsub("\r", "")
 		if line ~= "" and not line:find("^#") then
 			local path = line:gsub("\\", "/")
 			local at = clock()
-			local chunk, err = loadfile(path)
+			local chunk, err = Compile(path)
 			local compileMs = (clock() - at) * 1000
 			-- (A file the build makes, like the dev copy's ChangelogCommits.dev.lua: skipped.)
 			if not chunk and not err:find("cannot open") then error(err) end

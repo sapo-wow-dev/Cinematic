@@ -57,7 +57,7 @@ Check("1 every choice reads the same as a whole copy", #differ == 0, #differ .. 
 Check("1 the rows' settings found the same", #rowsDiffer == 0, table.concat(rowsDiffer, "; "))
 -- (EachRowSetting skips a key with a default without asking: true only while MarkRowDefault says nil to each.)
 do
-	local ns = dofile("Tools/offline/load.lua")("forever")
+	local ns = dofile("Tools/offline/load.lua")(client)
 	local asked = {}
 	for k in pairs(ns.DEFAULTS) do if ns.MarkRowDefault(k) ~= nil then asked[#asked + 1] = tostring(k) end end
 	table.sort(asked)
