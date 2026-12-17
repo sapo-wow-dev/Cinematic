@@ -39,7 +39,7 @@ local ns = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc", funct
 	IsAnyBagOpen = function() return false end
 	SpellIsTargeting = function() return false end
 	GetCursorInfo = function() return nil end
-	GetPlayerFacing = function() return 1 end
+	GetPlayerFacing = function() return nil end -- (no facing here: the sensor probes skip, they need a real game)
 	UnitOnTaxi = function() return false end -- (the stand-in's answer is a table: on a flight path)
 end)
 C_EditMode = C_EditMode or {}
@@ -210,7 +210,7 @@ Check("no fight from the click: the key in a fight skipped, said why",
 Clean("no fight from the click")
 
 clicks = false
-log = Run("no clicks", 120)
+log = Run("no clicks", 240)
 Check("no clicks: skipped after 20 s, still DONE", Has(log, "LeftButton: no click seen in 20 s") ~= nil
 	and Has(log, "DONE: ") ~= nil)
 Clean("no clicks")

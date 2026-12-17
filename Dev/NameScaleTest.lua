@@ -1029,7 +1029,7 @@ if ns.TestKit then ns.TestKit.Define({
 -- /cine debug namesize: the Name Style page's Size choices (2026-11-23, the
 -- user's A/B: Size by Zoom / Fixed, Far names Same size / A bit smaller /
 -- Smaller / Much smaller), WoW Forever. Nothing to do. Steps:
---   1 page    the page open on its Size tab, switch on: the six choices
+--   1 page    the page open on its Size tab, switch on: the seven choices
 --             shown, inside the view, nothing over them, no off card; a shot
 --   2 tabs    the Look tab: the choices out of sight; the Size tab: shown;
 --             a shot of each (the page in tabs since 2026-11-23)
@@ -1099,7 +1099,7 @@ if ns.TestKit and not ns.isRetail then ns.TestKit.Define({
 			-- be used (run qe46bf: 2 of 6, Size by fixed saved).)
 			r:Set("plateNameSizeBy", "zoom")
 			local choices = SizeChoices(r)
-			r:Verdict(#choices == 6, ("six choices made (%d)"):format(#choices))
+			r:Verdict(#choices == 7, ("seven choices made (%d)"):format(#choices))
 			if #choices == 0 then return end
 			SizeScrollTo(choices[1])
 			r:Sleep(0.4)

@@ -565,7 +565,7 @@ local function Ready(r)
 		local pos = map and C_Map.GetPlayerMapPosition(map, "player")
 		if pos then return pos:GetXY() end
 	end)
-	if okPos and x then where = ("%.1f, %.1f"):format(x * 100, y * 100) end
+	if okPos and x and y then where = ("%.1f, %.1f"):format(x * 100, y * 100) end
 	local CAMP = { ["Hegnar Rumbleshot"] = true, ["Angus"] = true, ["Fusilier Middlecamp"] = true,
 		["Courtebottes"] = true, ["Fusilier Wheeler"] = true, ["Eclaireur Klemmy"] = true, ["Éclaireur Klemmy"] = true }
 	local camp = {}

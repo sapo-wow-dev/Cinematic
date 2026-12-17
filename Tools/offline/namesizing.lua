@@ -77,7 +77,7 @@ local function Line(c, t)
 		tostring(c.per), tostring(c.held), tostring(c.ratio), tostring(c.smooth), tostring(t.size), tostring(t.y), tostring(t.px))
 end
 
-local GOLDEN = "Tools/offline/namesizing-golden.txt"
+local GOLDEN = client == "retail" and "Tools/offline/namesizing-golden-retail.txt" or "Tools/offline/namesizing-golden.txt" -- (retail's recorded from v2.1.62's code, before Flat)
 local lines, drift, solveBad = {}, 0, 0
 local count = Each(function(c)
 	Apply(c)
@@ -137,6 +137,11 @@ if f then
 	Check(drift == 0, ("the sampled golden lines match (%d differ)"):format(drift))
 end
 
+-- (Retail: the golden above is its whole check. The trace hook and the Dev page are Forever's, Flat is Forever only.)
+if client ~= "forever" then
+	print(failed == 0 and "ALL PASS" or (failed .. " FAILED"))
+	return
+end
 Check(Solve ~= nil, "ns.PlateNameSolve found")
 Check(solveBad == 0, ("Solve's size, Raise and pixels equal UpdateLook's in every case (%d differ)"):format(solveBad))
 

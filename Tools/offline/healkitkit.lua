@@ -27,6 +27,7 @@ local function RunCase(label, broken)
 		w.Methods.IsIgnoringParentAlpha = function(self) return self._ignore or false end
 		w.Methods.IsMouseOver = function() return false end
 		GetTime = function() return now end
+		debugstack = function() return "" end -- (the test's icon hook reads the caller's stack)
 		C_Timer.After = function(delay, fn) timers[#timers + 1] = { at = now + (delay or 0), fn = fn } end
 		C_Timer.NewTicker = function(every, fn)
 			local ticker = {}
@@ -44,6 +45,7 @@ local function RunCase(label, broken)
 			"UnitExists", "MouseIsOver" }) do
 			_G[name] = function() return false end
 		end
+		UnitExists = function(unit) return unit == "player" end -- (you: the cell's unit, so Heal Vision reads its health)
 		InCombatLockdown = function() return fight end
 		UnitAffectingCombat = function() return fight end
 		GetMouseFoci = function() return {} end
@@ -60,6 +62,14 @@ local function RunCase(label, broken)
 			holder:SetSize(1, 1)
 			holder:SetPoint("CENTER")
 			if name ~= "HealKitParty" then holder:Hide() end
+			if name == "HealKitParty" then -- (its cell for you: a unit, and a content part HealKit dims for range)
+				local cell = CreateFrame("Button", "HealKitParty1", holder)
+				cell:SetSize(110, 54)
+				cell.unit = "player"
+				cell:Show()
+				cell.content = CreateFrame("Frame", nil, cell)
+				cell.content:SetAlpha(0.6)
+			end
 		end
 		CreateFrame("Button", "HealKitBuffButton", UIParent):Hide()
 		icon = CreateFrame("Frame", nil, UIParent)

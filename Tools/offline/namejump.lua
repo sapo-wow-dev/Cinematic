@@ -153,7 +153,7 @@ ns.MakeLazyPages("test", { { canvas = ns.settingsCanvases["Name Style"] } })
 ns.HandleSlash("debug namesize")
 Advance(30)
 local sizeLog = CinematicDB.nameSizeTestLog
-Check("namesize: six choices made", Has(sizeLog, "PASS page: six choices made (6)") ~= nil, Has(sizeLog, "choices made"))
+Check("namesize: seven choices made", Has(sizeLog, "PASS page: seven choices made (7)") ~= nil, Has(sizeLog, "choices made"))
 -- (Since 2026-11-23 each pick is our own step; plates one size isn't held here:
 -- no plate pass has CineMode's every plate on.)
 for _, word in ipairs({ "Far names 1: saved 1, our step 1", "Far names 0.9: saved 0.9, our step 0.9",
@@ -163,7 +163,7 @@ for _, word in ipairs({ "Far names 1: saved 1, our step 1", "Far names 0.9: save
 end
 local sizeDone = Has(sizeLog, "DONE: ")
 Check("namesize DONE, 0 fail (tabs picked: Size shown)", sizeDone ~= nil and sizeDone:find(" 0 fail", 1, true) ~= nil
-	and Has(sizeLog, "PASS tabs: Size tab: the choices shown (6 of 6)") ~= nil, sizeDone)
+	and Has(sizeLog, "PASS tabs: Size tab: the choices shown (7 of 7)") ~= nil, sizeDone)
 if not sizeDone then -- (what it got to instead)
 	for _, line in ipairs(sizeLog or {}) do
 		if line:find("verdict") or line:find("error") or line:find("step ") or line:find("clicked") then print("  log: " .. line) end
