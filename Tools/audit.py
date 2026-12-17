@@ -35,6 +35,10 @@ live in Tools/audits/. From the repo root:
   python -I Tools/audit.py prerelease [REF]
       Every fix card's matrices against REF (last tag), --loose: any change
       since the tag no card declares FAILs.
+  python -I Tools/audit.py warm [REF]
+      Keeps the old-code runs of every fix card's matrix for REF (last tag),
+      three at a time, so the release's prerelease starts with them done.
+      Run it in the background after the tag is pushed.
   python -I Tools/audit.py selftest
       The guard's and diff's own checks on made-up input.
 
@@ -342,6 +346,12 @@ def new_key(new, source, test, args):
                                 files=[os.path.join(source, rel) for rel in list(HARNESS) + [test]])
 
 
+def old_key(sha, test, args, source):
+    """The kept old-code run's key (cmd_warm writes the same one diff reads)."""
+    return runcache.key("audit base", sha, test, list(args),
+                        files=[os.path.join(source, rel) for rel in list(HARNESS) + [test]])
+
+
 def diff(test, args, base_ref="HEAD", new="worktree", changes=(), loose=False, pins=True, code=None, say=print):
     # (code: diffs()' answer for (new code, where the harness and test come
     # from, a function giving the old code); say: where its NOTE lines go.)
@@ -359,8 +369,7 @@ def diff(test, args, base_ref="HEAD", new="worktree", changes=(), loose=False, p
     # (The old code's cells, kept between runs for a commit (runcache): its
     # code is fixed, and the harness and test copied in are in the key.)
     sha = runcache.commit(base_ref)
-    k = sha and runcache.key("audit base", sha, test, list(args),
-                             files=[os.path.join(source, rel) for rel in list(HARNESS) + [test]])
+    k = sha and old_key(sha, test, args, source)
     kept = runcache.get(k)
     if kept:
         out_b = kept["output"]
@@ -958,6 +967,45 @@ def cmd_precommit(staged_dir):
     return fails
 
 
+def cmd_warm(ref):
+    """Keep the old code's run of every fix card's matrix (runcache), nothing
+    else: three at a time, none already kept. Run it after a tag is pushed, so
+    the release's prerelease finds the old side done (about 570 s of its first
+    run). Only tests with cells are kept; the rest run again at the release."""
+    ref = ref or last_tag()
+    sha = runcache.commit(ref)
+    if not sha or runcache.off():
+        print("warm: nothing kept (%s)" % ("CINE_NOCACHE is set" if sha else "%s isn't a commit" % ref))
+        return 1
+    tests = []
+    for card in all_cards():
+        for t in card["tests"]:
+            if t not in tests:
+                tests.append(t)
+    todo = [t for t in tests if not os.path.exists(runcache._path(old_key(sha, t[0], t[1], ROOT)))]
+    print("warm %s: %d tests, %d kept already, %d to run" % (ref, len(tests), len(tests) - len(todo), len(todo)))
+    if not todo:
+        return 0
+    base_code = tree(ref)
+    for test, _ in todo:
+        with_harness(base_code, test, ROOT)
+    started = time.time()
+
+    def one(item):
+        test, args = item
+        _, out = run_lua(base_code, test, args, nopins=True)
+        if not cells(out):
+            return False
+        runcache.put(old_key(sha, test, args, ROOT), {"output": out})
+        return True
+    kept = 0
+    for ok in side_by_side(one, todo):
+        kept += ok
+    print("warm %s: %d kept, %d printed no cells (run again at the release), %d s" % (
+        ref, kept, len(todo) - kept, time.time() - started))
+    return 0
+
+
 def cmd_prerelease(ref):
     ref = ref or last_tag()
     cards = all_cards()
@@ -1181,6 +1229,8 @@ def main():
             return 1 if cmd_precommit(argv[0]) else 0
         if cmd == "prerelease":
             return 1 if cmd_prerelease(argv[0] if argv else None) else 0
+        if cmd == "warm":
+            return cmd_warm(argv[0] if argv else None)
         if cmd == "selftest":
             return 1 if selftest() else 0
         sys.exit(__doc__)

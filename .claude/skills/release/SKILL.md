@@ -503,6 +503,19 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
     has no changelog on CurseForge or in its app). The Discord post
     doesn't go out this way.
 
+14b. **Warm the next release's old side** (2026-12-17, every release, quick and
+    fast path too), right after the tag is pushed, in the background:
+    ```
+    python -I Tools/audit.py warm vX.Y.Z > <scratchpad>/warm.txt
+    ```
+    It keeps the new tag's old-code run of every fix card's matrix
+    (Tools/runcache.py, three at a time, only the missing ones), so the next
+    release's first prerelease run doesn't pay about 570 s for them. Never
+    wait for it and never start it beside another offline check run (the
+    three-at-a-time rule); its last line says how many were kept. A failed or
+    skipped warm costs only that time at the next release. Don't mention it
+    in the report unless it errored.
+
 14a. **The bug list** (`Tools/bugs.md`, the user, 2026-12-12; every release,
     quick and fast path too), once the tag is pushed, so it never holds the
     release up:
