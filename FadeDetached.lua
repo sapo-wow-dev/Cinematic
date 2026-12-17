@@ -103,7 +103,11 @@ local function Release(region)
 	-- (Refusing our code now (a fight, Forever: ns.Reachable): kept taken,
 	-- given back on a later look once it's reachable, not a forbidden-object
 	-- error from our hook. Apply checked this, Release didn't. Audit 2026-11-22.)
-	if not Usable(region) then return end
+	if not Usable(region) then
+		-- (Not to be faded by the cheap steps meanwhile: the full look hands it back.)
+		info.stale = true
+		return
+	end
 	taken[region] = nil
 	busy = true
 	region:SetAlpha(info.own)
@@ -120,12 +124,16 @@ function Apply(region)
 	if not alpha then return end
 	-- (Kept for the cheap fade steps below: its parent, checked just now.)
 	info.parent = parent
+	-- (And that it was reachable, under which restriction state, and the alpha
+	-- set, so a step that changes nothing sets nothing.)
+	info.okEpoch, info.stale = ns.ReachEpoch, nil
 	local want = info.own * alpha
 	if Plain(region:GetAlpha()) ~= want then
 		busy = true
 		region:SetAlpha(want)
 		busy = false
 	end
+	info.set = want
 end
 
 -- (Forever's SetAlphaFromBoolean sets it too, with a secret answer to pick by:
@@ -494,14 +502,15 @@ function ns.SyncDetached(root, owner)
 		for i = 1, #list do Apply(list[i]) end
 	else
 		wipe(parentAlpha)
+		local epoch = ns.ReachEpoch
 		for i = 1, #list do
 			local region = list[i]
 			local part = taken[region]
 			local parent = part and part.parent
 			if parent then
-				if not Reachable(region) or Ignoring(region) ~= true then
-					-- (Refusing our code now, or no longer ignoring its parent: the
-					-- full look, which leaves it be or hands it back.)
+				if part.okEpoch ~= epoch or part.stale then
+					-- (Not looked at in full under this restriction state (a fight
+					-- started or ended), or a hand-back it refused: the full look.)
 					Apply(region)
 				else
 					local up = parentAlpha[parent]
@@ -511,10 +520,13 @@ function ns.SyncDetached(root, owner)
 					end
 					if up and not busy then
 						local want = part.own * up
-						if Plain(region:GetAlpha()) ~= want then
+						-- (Its alpha as we last set it, not read back: another addon's set
+						-- comes through the hook, which looks in full.)
+						if part.set ~= want then
 							busy = true
 							region:SetAlpha(want)
 							busy = false
+							part.set = want
 						end
 					end
 				end

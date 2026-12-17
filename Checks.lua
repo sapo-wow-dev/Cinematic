@@ -133,7 +133,10 @@ if CreateFrame then
 	watcher:RegisterEvent("PLAYER_REGEN_ENABLED")
 	watcher:RegisterEvent("PLAYER_ENTERING_WORLD")
 	pcall(watcher.RegisterEvent, watcher, "ADDON_RESTRICTION_STATE_CHANGED") -- (not on every client)
-	local function Forget() restrictedNow = nil; wipe(inFight) end
+	-- (ns.ReachEpoch: one number for the restriction state, up with every change:
+	-- FadeDetached.lua's cheap fade steps trust a part's last full look only under it.)
+	ns.ReachEpoch = 0
+	local function Forget() restrictedNow = nil; wipe(inFight); ns.ReachEpoch = ns.ReachEpoch + 1 end
 	watcher:SetScript("OnEvent", function(_, event)
 		Forget()
 		-- (Asked again a frame on: it answers false while the event is dispatched.)

@@ -57,7 +57,7 @@ local oldSeen, oldCalls = Run(true)
 local newSeen, newCalls = Run(false)
 print(("calls a part a step: old %.2f, new %.2f"):format(oldCalls, newCalls))
 Check(oldSeen == newSeen, "the same alphas every step, old and new")
-Check(newCalls * 2 < oldCalls, ("game calls a part a step %.1f -> %.1f (under half)"):format(oldCalls, newCalls))
+Check(newCalls <= 1.01, ("game calls a part a step %.1f -> %.1f (the set alone)"):format(oldCalls, newCalls))
 -- (Its own alpha set meanwhile: kept, followed in the next step.)
 ns.perfOld.detachedEvery = nil
 Run(false)
@@ -71,6 +71,43 @@ ignoring[parts[5]] = false
 alpha, now = 0.25, now + 0.6
 ns.SyncDetached(root)
 Check(own[parts[5]] == 1, "a part that stopped ignoring is given back at the next full look: " .. own[parts[5]])
+-- A step that changes nothing sets nothing (the root's alpha the same again).
+do
+	ns.perfOld.detachedEvery = nil
+	alpha, now = 0.4, now + 0.011
+	ns.SyncDetached(root)
+	calls = 0
+	now = now + 0.011
+	ns.SyncDetached(root)
+	Check(calls <= 2, ("an unchanged step: %d game calls in all for %d parts"):format(calls, N))
+end
+-- A fight starts or ends (the restriction state changes: ns.ReachEpoch): the next
+-- step looks in full once, then the steps are cheap again.
+do
+	local epoch = ns.ReachEpoch
+	Check(epoch ~= nil, "ns.ReachEpoch exists (Checks.lua)")
+	ns.ReachEpoch = (epoch or 0) + 1
+	alpha, now = 0.35, now + 0.011
+	calls = 0
+	ns.SyncDetached(root)
+	local full = calls
+	alpha, now = 0.34, now + 0.011
+	calls = 0
+	ns.SyncDetached(root)
+	Check(full > calls * 3, ("after a restriction change one full look (%d calls), then cheap (%d)"):format(full, calls))
+end
+-- A hand-back it refused (a part unreachable as it stopped ignoring): the next
+-- step looks in full, hands it back once reachable, and doesn't fade it again.
+do
+	local forbidden = true
+	rawset(parts[7], "IsForbidden", function() return forbidden end)
+	ignoring[parts[7]] = false
+	ns.OnIgnoreParentAlpha(parts[7], false) -- (refused: forbidden)
+	forbidden = false
+	alpha, now = 0.3, now + 0.011
+	ns.SyncDetached(root)
+	Check(own[parts[7]] == 1, "a refused hand-back is made at the next step: " .. tostring(own[parts[7]]))
+end
 -- Up: all handed back.
 alpha, now = 1, now + 0.011
 ns.SyncDetached(root)
