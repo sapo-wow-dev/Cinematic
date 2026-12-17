@@ -5060,6 +5060,9 @@ do
 				section = "Tools" }, -- (GameSettingsPage.lua)
 			{ "New features", "Interface\\Icons\\INV_Misc_Gift_01", label = "New Features", section = "Updates" },
 			{ "All changes", "Interface\\Icons\\INV_Misc_Book_11", label = "All Changes", section = "Updates" },
+			-- (Links: the guide and where to report a problem, off the Help page
+			-- 2026-12-17, the user; id "Help Links", as the Addons band's "Links" is "Addon Links".)
+			{ "Help Links", "Interface\\Icons\\INV_Misc_Book_09", label = "Links", section = "Community" }, -- (WhatsNew.lua)
 			{ "Socials", "Interface\\Icons\\INV_Letter_15", section = "Community" },
 			{ "Thanks", "Interface\\Icons\\INV_ValentinesCard02", section = "Community" },
 		} },

@@ -193,6 +193,28 @@ local SOCIALS = {
 		text = "Cinematic's code, and a form to report bugs." },
 }
 
+-- A link in a box to copy, on row. Read-only: any typing puts the link back;
+-- a click selects all of it. The caller places it.
+local function CopyBox(row, url)
+	local box = ns.SkinEditBox(CreateFrame("EditBox", nil, row, "InputBoxTemplate"))
+	box:SetHeight(20)
+	box:SetAutoFocus(false)
+	box:SetText(url)
+	box:SetCursorPosition(0)
+	box:SetScript("OnTextChanged", function(self, user)
+		if user then
+			self:SetText(url)
+			self:HighlightText()
+		end
+	end)
+	box:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
+	box:SetScript("OnMouseUp", function(self) self:HighlightText() end)
+	box:SetScript("OnEditFocusLost", function(self) self:HighlightText(0, 0) end)
+	box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+	box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+	return box
+end
+
 -- Rows of links under last, each its icon, name, a line about it and the
 -- link in a box to copy (Socials, Help); gives the last row.
 local function LinkRows(kit, content, last, links)
@@ -216,26 +238,46 @@ local function LinkRows(kit, content, last, links)
 		text:SetPoint("RIGHT", row, "RIGHT")
 		text:SetTextColor(0.8, 0.8, 0.8)
 
-		-- Read-only: any typing puts the link back; a click selects all of it.
-		local box = ns.SkinEditBox(CreateFrame("EditBox", nil, row, "InputBoxTemplate"))
 		-- Out to the row's edge: the bug form's link doesn't fit a short box.
-		box:SetHeight(20)
+		local box = CopyBox(row, social.url)
 		box:SetPoint("TOPLEFT", icon, "BOTTOMLEFT", ICON + 16, -6)
 		box:SetPoint("RIGHT", row, "RIGHT", -4, 0)
-		box:SetAutoFocus(false)
-		box:SetText(social.url)
-		box:SetCursorPosition(0)
-		box:SetScript("OnTextChanged", function(self, user)
-			if user then
-				self:SetText(social.url)
-				self:HighlightText()
-			end
+		last = row
+	end
+	return last
+end
+
+-- The Links page: a flat 24-high row a link, as the General pages' rows (icon
+-- 18, name, the link in a box to copy); the line about it is the row's tooltip.
+-- Made once with the page body: 4 rows, nothing per frame.
+local function CompactLinkRows(kit, content, last, links)
+	local function Tip(frame, link)
+		frame:HookScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_TOP")
+			GameTooltip:SetText(link.name)
+			GameTooltip:AddLine(L[link.text], 1, 1, 1, true)
+			GameTooltip:Show()
 		end)
-		box:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
-		box:SetScript("OnMouseUp", function(self) self:HighlightText() end)
-		box:SetScript("OnEditFocusLost", function(self) self:HighlightText(0, 0) end)
-		box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-		box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+		frame:HookScript("OnLeave", function() GameTooltip:Hide() end)
+	end
+	for i, link in ipairs(links) do
+		local row = CreateFrame("Frame", nil, content)
+		row:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, i == 1 and -18 or -6)
+		row:SetPoint("RIGHT", content, "RIGHT", -16, 0)
+		row:SetHeight(24)
+		row:EnableMouse(true)
+		local icon = row:CreateTexture(nil, "ARTWORK")
+		icon:SetSize(18, 18)
+		icon:SetPoint("LEFT")
+		icon:SetTexture(link.icon)
+		icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+		local title = kit.Label(row, "GameFontNormal", link.name)
+		title:SetPoint("LEFT", icon, "RIGHT", 8, 0)
+		local box = CopyBox(row, link.url)
+		box:SetPoint("LEFT", row, "LEFT", 160, 0)
+		box:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+		Tip(row, link)
+		Tip(box, link)
 		last = row
 	end
 	return last
@@ -346,52 +388,21 @@ local HELP_LINKS = {
 local function CreateHelpPanel(kit)
 	local canvas, content = kit.CreateScrollPage()
 	local last = Heading(kit, content, L["Help"],
-		L["Stuck, or something looks wrong? Read up in the guide, or report it to us. Click a link and press " ..
-		"Ctrl+C to copy it, then paste it into your browser (addons can't open one)."])
+		L["Stuck, or something looks wrong? Try the tools, or open Links to read up in the guide or report it to us."])
 	-- (Everything below is made the first time the page is needed, not at
 	-- login: lazyPages, 2026-12-03. Not indented a step more, to keep the
 	-- change small.)
 	ns.LazyPageBody(canvas, "Help", function()
-	-- The hub's other pages as cards first (2026-12-06: ns.HubCards).
-	local cards = ns.HubCards(content, "Help", "Help", 600)
+	-- The hub's other pages as rows (2026-12-06: ns.HubCards; compact since 2026-12-17, as the General pages).
+	local cards = ns.HubCards(content, "Help", "Help", 600, { compact = true })
 	if cards then
 		cards:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -16)
 		last = cards
 	end
-	-- (The names as shown: translated here, as SOCIALS' are kept as they are.)
-	local links = {}
-	for i, link in ipairs(HELP_LINKS) do
-		links[i] = { name = L[link.name], url = link.url, icon = link.icon, text = link.text }
-	end
-	last = LinkRows(kit, content, last, links)
-
-	local function Section(title, text, anchor)
-		local header = kit.Label(content, "GameFontNormal", title)
-		header:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -22)
-		local body = kit.Label(content, "GameFontHighlightSmall", text)
-		body:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -8)
-		body:SetPoint("RIGHT", content, "RIGHT", -16, 0)
-		body:SetJustifyH("LEFT")
-		body:SetJustifyV("TOP")
-		body:SetSpacing(4)
-		return body
-	end
-	local function Button(text, anchor, onClick)
-		local button = ns.PanelButton(content)
-		button:SetSize(160, 22)
-		button:SetText(text)
-		button:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -10)
-		button:SetScript("OnClick", onClick)
-		return button
-	end
-
-	-- (The "Sending your log" and "Is Cinematic slowing your game?" sections
-	-- went 2026-12-11, the user: clunky. /cine log and the Profiler page stay.)
-	-- (The addon pages: the Interface hub's Addons band since 2026-12-09, the
-	-- user, so a player who looked for them here finds the way.)
-	local addonsText = Section(L["Another addon's frames?"],
-		L["How other addons' frames fade, their links and conflicts are under Interface > Addons."], last)
-	Button(L["Open Addons"], addonsText, function() ns.OpenOptions("UI Manager/Addons") end)
+	-- (The links went to their own page, Links, and the "Another addon's
+	-- frames?" section went, 2026-12-17, the user. The "Sending your log" and
+	-- "Is Cinematic slowing your game?" sections went 2026-12-11: /cine log and
+	-- the Profiler page stay. The addon pages: Interface > Addons.)
 
 	canvas:SetScript("OnShow", kit.PageShown(function()
 		if cards then cards.Refresh() end
@@ -401,12 +412,31 @@ local function CreateHelpPanel(kit)
 	kit.RegisterSubpage(canvas, "Help")
 end
 
+-- Links: the guide and where to report a problem (off the Help page, 2026-12-17).
+local function CreateLinksPanel(kit)
+	local canvas, content = kit.CreateScrollPage()
+	local last = Heading(kit, content, L["Links"],
+		L["Read up in the guide, or report a problem to us. Click a box and press Ctrl+C to copy the link, " ..
+		"then paste it into your browser (addons can't open one). Hover a row to see what it is."])
+	ns.LazyPageBody(canvas, "Help Links", function()
+		-- (The names as shown: translated here, as SOCIALS' are kept as they are.)
+		local links = {}
+		for i, link in ipairs(HELP_LINKS) do
+			links[i] = { name = L[link.name], url = link.url, icon = link.icon, text = link.text }
+		end
+		CompactLinkRows(kit, content, last, links)
+	end)
+	canvas:Hide()
+	kit.RegisterSubpage(canvas, "Help Links", L["Links"])
+end
+
 ns.CreateWhatsNewPanels = function(kit)
 	CreateFeaturesPanel(kit)
 	CreateCommitsPanel(kit)
 	CreateSocialsPanel(kit)
 	CreateThanksPanel(kit)
 	CreateHelpPanel(kit)
+	CreateLinksPanel(kit)
 end
 
 -- After an update with new features, a line in chat at login with a [What's

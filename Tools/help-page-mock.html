@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Help page mock</title>
+<style>
+body{margin:0;background:#111;color:#ddd;font:13px Arial,sans-serif;padding:16px}
+h1{color:#ffd100;font-size:16px;margin:0 0 4px}
+p.n{margin:0 0 10px;color:#999;font-size:12px;max-width:760px}
+.wrap{display:flex;gap:22px;align-items:flex-start;flex-wrap:wrap}
+.opt{border:1px solid #333;padding:8px;background:#1b1b1b;width:640px}
+.opt h2{color:#ffd100;font-size:14px;margin:0 0 2px}
+.win{position:relative;height:620px;overflow:hidden;background:#1a1816;border:1px solid #444}
+.page{position:absolute;inset:12px 14px;overflow:hidden}
+.bc{color:#ffd100;font-size:12px;border-bottom:1px solid #6a5a2a;padding-bottom:6px;margin-bottom:10px}
+.title{color:#ffd100;font-size:17px;margin:2px 0 4px}
+.intro{color:#ccc;font-size:11px;margin-bottom:10px;line-height:1.35}
+.head{display:flex;align-items:center;gap:10px;color:#ffd100;margin:12px 0 6px}
+.head:after{content:"";flex:1;border-top:1px solid #6a5a2a}
+.head span.o{order:3;color:#aaa;font-size:11px}
+/* now: boxed 44-high cards */
+.card{display:flex;align-items:center;gap:10px;height:44px;border:1px solid #444;background:#161618;margin-bottom:5px;padding:0 6px;color:#ffd100}
+.card i{width:32px;height:32px;background:#7a5a2a;display:inline-block}
+.card .dot{margin-left:auto;width:7px;height:7px;border-radius:50%;background:#2fa24a}
+.link{display:flex;gap:10px;margin:12px 0;color:#fff}
+.link i{width:32px;height:32px;background:#7a5a2a;flex:none}
+.link small{display:block;color:#aaa}
+.link .box{margin-top:4px;height:18px;border:1px solid #555;background:#0c0c0c;color:#777;font-size:10px;padding:0 4px}
+/* proposed: one panel, flat rows */
+.panel{border:1px solid #6b6b6b;background:rgba(31,31,33,.9);padding:6px 10px 10px}
+.panel .head:first-child{margin-top:4px}
+.rows{display:grid;grid-template-columns:1fr 1fr;gap:6px 26px}
+.rows.one{grid-template-columns:1fr}
+.r{display:flex;align-items:center;gap:6px;height:24px;color:#ffd100}
+.r i{width:18px;height:18px;background:#7a5a2a;flex:none}
+.r .sp{flex:1}
+.t{width:36px;height:16px;border-radius:9px;background:#2fa24a;position:relative;flex:none}
+.t::after{content:"";position:absolute;top:2px;right:2px;width:12px;height:12px;border-radius:50%;background:#e8e8e8}
+.dot2{width:7px;height:7px;border-radius:50%;background:#2fa24a;flex:none}
+.r .nm{width:118px;flex:none}
+.r .box{flex:1;height:18px;border:1px solid #555;background:#0c0c0c;color:#888;font-size:10px;line-height:18px;padding:0 5px;overflow:hidden;white-space:nowrap}
+.btn{border:1px solid #6a5a2a;background:#2a1010;color:#ffd100;font-size:11px;padding:2px 10px}
+.tip{position:absolute;right:30px;top:372px;background:#000;border:1px solid #666;padding:5px 8px;color:#fff;font-size:11px;max-width:230px}
+.note{color:#999;font-size:11px;margin-top:6px}
+</style></head><body>
+<h1>Help page: now and proposed</h1>
+<p class="n">Same look as the Interface General page: the hub's pages in one panel as flat 24-high rows (icon 18, name, Open ») in two columns, the four links as one row each with the copy box on the row, the addon line as a row with its button. The whole page fits without scrolling.</p>
+<div class="wrap">
+
+<div class="opt"><h2>Now</h2>
+<div class="win"><div class="page">
+<div class="bc">Cinematic &gt; Help &amp; Community &gt; Help</div>
+<div class="title">Help</div>
+<div class="intro">Stuck, or something looks wrong? Read up in the guide, or report it to us. Click a link and press Ctrl+C to copy it, then paste it into your browser (addons can't open one).</div>
+<div class="head">Tools<span class="o">Open »</span></div>
+<div class="card"><i></i>Why Is It Showing?<span class="dot"></span></div>
+<div class="card"><i></i>Profiler<span class="dot"></span></div>
+<div class="card"><i></i>Game Settings</div>
+<div class="head">Updates<span class="o">Open »</span></div>
+<div class="card"><i></i>New Features</div>
+<div class="card"><i></i>All Changes</div>
+<div class="head">Community<span class="o">Open »</span></div>
+<div class="card"><i></i>Socials</div>
+<div class="card"><i></i>Thanks</div>
+<div class="link"><i></i><div>Guidebook<small>How every page, camera and Vision works.</small></div></div>
+<div class="note">… Troubleshooting, Report a bug, Discord and "Another addon's frames?" are below the fold, a scroll away.</div>
+</div></div></div>
+
+<div class="opt"><h2>Proposed</h2>
+<div class="win"><div class="page">
+<div class="bc">Cinematic &gt; Help &amp; Community &gt; Help</div>
+<div class="title">Help</div>
+<div class="intro">Stuck, or something looks wrong? Read up in the guide, or report it to us. Click a link and press Ctrl+C to copy it, then paste it into your browser (addons can't open one).</div>
+<div class="panel">
+ <div class="head">Tools<span class="o">Open »</span></div>
+ <div class="rows">
+  <div class="r"><i></i>Why Is It Showing?<span class="sp"></span><span class="t"></span></div>
+  <div class="r"><i></i>Profiler<span class="sp"></span><span class="t"></span></div>
+  <div class="r"><i></i>Game Settings</div>
+ </div>
+ <div class="head">Updates<span class="o">Open »</span></div>
+ <div class="rows">
+  <div class="r"><i></i>New Features</div>
+  <div class="r"><i></i>All Changes</div>
+ </div>
+ <div class="head">Community<span class="o">Open »</span></div>
+ <div class="rows">
+  <div class="r"><i></i>Socials</div>
+  <div class="r"><i></i>Thanks</div>
+ </div>
+ <div class="head">Read up or report it</div>
+ <div class="rows one">
+  <div class="r"><i></i><span class="nm">Guidebook</span><span class="box">https://sapo-wow-dev.github.io/Cinematic/</span></div>
+  <div class="r"><i></i><span class="nm">Troubleshooting</span><span class="box">https://sapo-wow-dev.github.io/Cinematic/help/troubleshooting.html</span></div>
+  <div class="r"><i></i><span class="nm">Report a bug</span><span class="box">https://github.com/sapo-wow-dev/Cinematic/issues/new?template=bug_report.yml</span></div>
+  <div class="r"><i></i><span class="nm">Discord</span><span class="box">https://sapo-wow-dev.github.io/Cinematic/discord.html</span></div>
+ </div>
+</div>
+<div class="tip">Report a bug: a form on GitHub (it takes a free account). Paste your log into it (type /cine log).</div>
+<div class="note">Each link's line about it moves to its tooltip (hover the row). Click the box: link selected, Ctrl+C. The "Another addon's frames?" section is gone.</div>
+</div></div></div>
+
+</div></body></html>

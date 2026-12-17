@@ -202,7 +202,7 @@ Check(bandText:find("^" .. (L["Tools"] or "Tools") .. ", " .. (L["Updates"] or "
 	.. (L["Community"] or "Community") .. "$") ~= nil, "its bands, in order, only these: " .. bandText)
 Check(helpPages == #ns.HubIcons("Help"), ("every page in its list: %d of %d"):format(helpPages, #ns.HubIcons("Help")))
 local missing = {}
-for _, page in ipairs({ "Why showing", "Profiler", "Game settings", "New features", "All changes", "Socials", "Thanks" }) do
+for _, page in ipairs({ "Why showing", "Profiler", "Game settings", "New features", "All changes", "Help Links", "Socials", "Thanks" }) do
 	if not (ns.TestLineOf and ns.TestLineOf("Help", page)) then missing[#missing + 1] = page end
 end
 Check(#missing == 0, "each page a line under its band in the left list; missing: " .. table.concat(missing, ", "))
