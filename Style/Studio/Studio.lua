@@ -81,10 +81,12 @@ end
 -- body = Studio.Body(parent, width, host): body:Draw(f, variant, partId); body.height.
 local function MakeRow(body, entry)
 	-- (The nameplate editor (f.pickers): a wider name column, "Friendly players" whole, run q496d.)
-	local LABEL_W = Studio.Pickers(body) and 124 or LABEL_W
 	local prop = entry.prop
+	-- (prop.labelW: a row's own name column, the Colors table's short "Fade".)
+	local LABEL_W = prop.labelW or (Studio.Pickers(body) and 124 or LABEL_W)
 	local row = CreateFrame("Frame", nil, body.inner)
-	local ROW_W = body.rowWidth or body.width -- (look C: a column's, two side by side)
+	-- (entry.width: a row of a pair on one line, its share of the column: the Colors table.)
+	local ROW_W = entry.width or body.rowWidth or body.width -- (look C: a column's, two side by side)
 	row:SetSize(ROW_W, 24)
 	row.prop, row.part, row.group = prop, entry.part, entry.group
 	row.mark = Mark(row)
@@ -116,12 +118,18 @@ local function MakeRow(body, entry)
 	row.reset:SetScript("OnClick", function()
 		Studio.Reset("prop", body.f, body.variant, row.part.id, prop, L["Reset"] .. " " .. (prop.label or ""))
 	end)
-	local controlW = ROW_W - LABEL_W - 18
+	-- (prop.result: a small bar at the row's right end showing what the plate comes out as, 44 of room.)
+	local controlW = ROW_W - LABEL_W - 18 - (prop.result and 44 or 0)
 	local f = body.f
 	local pickers = Studio.Pickers(body)
 	local function Variant() return body.variant end
 	local function Key() return Studio.KeyOf(prop, Variant()) end
-	local function Set(value) Studio.Set(f, prop, Variant(), value, row.part) end
+	-- (prop.onSet(value, f, variant): a setting that isn't ours to write straight, the game's own
+	-- Nameplate Class Color asking first: no history step, the row shows the setting as it stays.)
+	local function Set(value)
+		if prop.onSet then return prop.onSet(value, f, Variant()) end
+		Studio.Set(f, prop, Variant(), value, row.part)
+	end
 	local function Hover(value)
 		if value == nil then body.host:ShowStage() return end
 		local key = Key()
@@ -250,6 +258,21 @@ local function MakeRow(body, entry)
 		control:SetPoint("LEFT", row, "LEFT", ((kind == "button" and not pickers) or kind == "text") and 14 or LABEL_W, 0)
 		row.control = control
 	end
+	-- (The result bar: the color it comes out as, then the end of its Fade; painted as the row updates.)
+	if prop.result then
+		row.resultTail = row:CreateTexture(nil, "ARTWORK")
+		row.resultTail:SetTexture(FLAT)
+		row.resultTail:SetSize(14, 10)
+		row.resultTail:SetPoint("RIGHT", row, "RIGHT", -20, 0)
+		row.resultBase = row:CreateTexture(nil, "ARTWORK")
+		row.resultBase:SetTexture(FLAT)
+		row.resultBase:SetSize(24, 10)
+		row.resultBase:SetPoint("RIGHT", row.resultTail, "LEFT", 0, 0)
+		local hold = CreateFrame("Frame", nil, row)
+		hold:SetPoint("TOPLEFT", row.resultBase, "TOPLEFT", -2, 2)
+		hold:SetPoint("BOTTOMRIGHT", row.resultTail, "BOTTOMRIGHT", 2, -2)
+		C.Tip(hold, function() return prop.resultTip end)
+	end
 	-- (Look C, 2026-12-11: the preview follows the line you're on. prop.previewKind (a Colors
 	-- line's kind of unit): pointing at its name or its control shows that kind on the stage,
 	-- in place of a Unit pick on the preview (the user: "too many color types to support").
@@ -285,6 +308,11 @@ local function MakeRow(body, entry)
 			self.mark:Hide()
 			self.reset:Hide()
 			return true
+		end
+		if self.resultBase then
+			local r, g, b, r2, g2, b2 = prop.result(db, Variant())
+			self.resultBase:SetVertexColor(r or 0.3, g or 0.3, b or 0.3)
+			self.resultTail:SetVertexColor(r2 or r or 0.3, g2 or g or 0.3, b2 or b or 0.3)
 		end
 		local source, value = Studio.SourceOf(f, prop, Variant())
 		self.mark:SetSource(source)
@@ -971,10 +999,15 @@ function Studio.Body(parent, width, host)
 		-- (Look C at a page's full width: the groups in two columns, each into the shorter one, only
 		-- where a column keeps the lists their room (at the page's 590 they cut "General (The game's)",
 		-- Menu Lab 2026-12-11); else one column, its rows no wider than 480 (a 450 list read as empty).)
-		local cols = lookC and self.width >= 700
-		local colW = cols and math.floor((self.width - 28) / 2) or (lookC and math.min(self.width, 480)) or self.width
+		-- (part.wide: one column the page's whole width, the Colors table's lines of a Color, a Fade
+		-- and a result each.)
+		local wide = part and part.wide
+		if type(wide) == "function" then wide = wide(variant) end
+		local cols = lookC and self.width >= 700 and not wide
+		local colW = cols and math.floor((self.width - 28) / 2) or (wide and self.width) or (lookC and math.min(self.width, 480)) or self.width
 		self.rowWidth = colW
 		local colY, colX = { y, y }, { 0, colW + 28 }
+		local lineY, lineX -- (where the row just placed began: a row alongside goes there)
 		if part then
 			local db = ns.GetDB() or {}
 			local groupsShown = 0
@@ -1036,12 +1069,24 @@ function Studio.Body(parent, width, host)
 						if Step then Step() Mark("a row") end
 						local row = self.rows[prop]
 						if not row or row.builtFor ~= f then
-							row = MakeRow(self, { prop = prop, part = part, group = group })
+							-- (prop.share: this row and the one beside it (prop.alongside = where that
+							-- one starts) on one line, a fraction of the column each.)
+							local lineW = (prop.share and math.floor(colW * prop.share))
+								or (prop.alongside and colW - math.floor(colW * prop.alongside)) or nil
+							row = MakeRow(self, { prop = prop, part = part, group = group, width = lineW })
 							row.builtFor = f
 							self.rows[prop] = row
 						end
 						if row:Update() then
-							Place(row, row:GetHeight(), 6)
+							if prop.alongside and lineY then
+								local keepY, keepX = y, cx
+								y, cx = lineY, lineX + math.floor(colW * prop.alongside)
+								Place(row, row:GetHeight(), 6)
+								y, cx = math.max(keepY, y), keepX
+							else
+								lineY, lineX = y, cx
+								Place(row, row:GetHeight(), 6)
+							end
 							self.shownRows[#self.shownRows + 1] = row
 						end
 						end

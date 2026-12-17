@@ -215,31 +215,125 @@ local PLATE_KINDS = { { "enemyPlayers", "Enemy players", true }, { "friendlyPlay
 	{ "tapped", "Not your kill" } }
 local GAME_KIND = { enemyPlayers = { 0.8, 0.16, 0.12 }, friendlyPlayers = { 0.18, 0.44, 0.84 }, hostileNpcs = { 0.8, 0.16, 0.12 },
 	neutralNpcs = { 0.9, 0.78, 0.1 }, friendlyNpcs = { 0.18, 0.71, 0.18 }, tapped = { 0.54, 0.54, 0.54 } }
+-- The game's own Nameplate Class Color (Game > Nameplates in its options): two settings, 0 or 1, one for
+-- friendly players and one for enemy players. "The game's" on a player kind is its class color while
+-- that one is on, so the table says which it is now, and a tick here changes it in the game (after a
+-- confirm). nil where the client has no such setting.
+-- Cost: GetCVar on a draw of this tab (a change or a pick), never per frame; nothing kept.
+local CLASS_CVAR = { friendlyPlayers = "nameplateShowFriendlyClassColor", enemyPlayers = "nameplateShowClassColor" }
+local CLASS_SIDE = { friendlyPlayers = "friendly players", enemyPlayers = "enemy players" }
+local function GameClassNow(kind)
+	local cvar = CLASS_CVAR[kind]
+	if not cvar then return nil end
+	local ok, value = pcall(GetCVar, cvar)
+	if not ok or value == nil then return nil end
+	return value == "1"
+end
+ns.PlateGameClassNow = GameClassNow
+-- Your own class's color, the sample "Class" shows in the table.
+local function ClassRGB()
+	local _, class = UnitClass("player")
+	local c = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+	if c then return { c.r, c.g, c.b } end
+end
+-- What a kind's plates come out as now (r, g, b), and the end of its Fade (r2, g2, b2), as the plates
+-- paint them (PlateParts' KindColour, PlateRowLook's gradient); nil colors: the game's red.
+local function KindNow(kind)
+	local key = "plateKindColor_" .. kind
+	local how = ns.StyleKeyGet(key) or "game"
+	local c
+	if how == "game" then
+		c = GameClassNow(kind) and ClassRGB() or GAME_KIND[kind]
+	elseif how == "class" then
+		c = ClassRGB() or GAME_KIND[kind]
+	elseif how == "theme" then
+		local theme = ns.ActiveStyleTheme and ns.ActiveStyleTheme()
+		c = theme and theme.menu and theme.menu.accent or GAME_KIND[kind]
+	else
+		c = { ns.StyleKeyGet(key .. "R") or 1, ns.StyleKeyGet(key .. "G") or 1, ns.StyleKeyGet(key .. "B") or 1 }
+	end
+	local fade = ns.StyleKeyGet("plateKindFade_" .. kind) or "none"
+	if fade == "darker" then
+		return c[1], c[2], c[3], c[1] * 0.3, c[2] * 0.3, c[3] * 0.3
+	elseif fade == "lighter" then
+		return c[1], c[2], c[3], c[1] + (1 - c[1]) * 0.6, c[2] + (1 - c[2]) * 0.6, c[3] + (1 - c[3]) * 0.6
+	elseif fade == "custom" then
+		local k = "plateKindFade_" .. kind
+		return c[1], c[2], c[3], ns.StyleKeyGet(k .. "R") or 0.1, ns.StyleKeyGet(k .. "G") or 0.1, ns.StyleKeyGet(k .. "B") or 0.1
+	end
+	return c[1], c[2], c[3]
+end
+-- The table's line of a kind: its Color, with the Fade on the same line (alongside, from SPLIT of the
+-- width) and what it comes out as at the right end of the Color's (the mock, 2026-12-17).
+local SPLIT = 0.62 -- (Menu Lab 2026-12-17: at the page's 590 wide, .54 cut "The game's" in the Color's box and "Fade")
 local function KindColorProp(kind, label, players)
 	local key = "plateKindColor_" .. kind
 	return R.Color(key, L[label], function()
-		local list = { { value = "game", text = L["The game's"], color = GAME_KIND[kind] } }
+		local now = GameClassNow(kind)
+		local game = { value = "game", text = L["The game's"], color = GAME_KIND[kind] }
+		if players and now ~= nil then
+			-- (Its class color while the game's Nameplate Class Color is on for this side: say which, in the list.)
+			game.short = game.text
+			game.text = now and L["The game's (class colors)"] or L["The game's (no class colors)"]
+			game.sub = L["Follows the game's Nameplate Class Color setting, above"]
+			game.color = now and ClassRGB() or GAME_KIND[kind]
+		end
+		local list = { game }
 		if players then list[#list + 1] = { value = "class", text = L["Class"], sub = L["Each player's class color"] } end
 		list[#list + 1] = { value = "theme", text = L["Theme's accent"] }
 		list[#list + 1] = { value = "custom", text = L["My own"], sub = L["From the palette"] }
 		return list
-	end, { key .. "R", key .. "G", key .. "B" }, "custom", { shown = OnlyDefault, previewKind = kind,
+	end, { key .. "R", key .. "G", key .. "B" }, "custom", { shown = OnlyDefault, previewKind = kind, share = SPLIT,
+		result = function() return KindNow(kind) end,
+		resultTip = L["What this kind's plates come out as now, and where its Fade ends."],
 		tip = L["This kind of unit's plate color, under every Smart row."] })
 end
-local function KindFadeProp(kind, label)
+local function KindFadeProp(kind)
 	local key = "plateKindFade_" .. kind
-	return R.Color(key, L[label], {
+	return R.Color(key, L["Fade"], {
 		{ value = "none", text = L["None"], sub = L["One color all along the bar"] },
 		{ value = "darker", text = L["Darker"], sub = L["Fades to a darker shade of its color"] },
 		{ value = "lighter", text = L["Lighter"], sub = L["Fades to a lighter shade of its color"] },
 		{ value = "custom", text = L["Into a color"], sub = L["Fades into a color from the palette"] } },
-		{ key .. "R", key .. "G", key .. "B" }, "custom", { shown = OnlyDefault, previewKind = kind,
-		tip = L["How this kind's bar color runs along it, left to right."] })
+		{ key .. "R", key .. "G", key .. "B" }, "custom", { shown = OnlyDefault, previewKind = kind, alongside = SPLIT,
+		labelW = 56, tip = L["How this kind's bar color runs along it, left to right."] })
 end
-local defaultColors, defaultFades = {}, {}
+-- The confirm before a tick changes the game's own setting (a StaticPopup, as the page's other
+-- confirms: ns.ShowPopup, which the gamepad shows too). Then written as the Game Settings page's Yours
+-- is (ns.SetYourCVar: nothing held, nothing put back; not in a fight).
+local function AskGameClass(kind, on)
+	if not StaticPopupDialogs.CINEMATIC_GAME_CLASS_COLOR then
+		StaticPopupDialogs.CINEMATIC_GAME_CLASS_COLOR = {
+			text = "%s", button1 = ACCEPT or L["Change it"], button2 = CANCEL or L["Cancel"],
+			OnAccept = function(_, data) data() end, timeout = 0, whileDead = true, hideOnEscape = true,
+		}
+	end
+	local text = (on and L["This turns the game's Nameplate Class Color on for %s, in the game's own options, for all your characters. You can change it back here or there."]
+		or L["This turns the game's Nameplate Class Color off for %s, in the game's own options, for all your characters. You can change it back here or there."])
+		:format(L[CLASS_SIDE[kind]])
+	ns.ShowPopup("CINEMATIC_GAME_CLASS_COLOR", L["Change your game setting?"] .. "\n\n" .. text, nil, function()
+		if InCombatLockdown() then
+			ns.Print(L["The game won't change nameplate settings in a fight. Try again after it."])
+		elseif not ns.SetYourCVar(CLASS_CVAR[kind], on and "1" or "0") then
+			ns.Print(L["This game doesn't have that setting."])
+		end
+		Studio.Notify() -- (every Style page open draws again with the setting as it is now)
+	end)
+end
+-- A tick of it: a switch on the game's setting, read live; clicking asks first (prop.onSet), the switch
+-- staying as it is till the setting has changed.
+local function GameClassProp(kind, label, alongside)
+	local field = { get = function() return GameClassNow(kind) == true end, set = function() end, default = false }
+	return R.Switch(field, L[label], { shown = function(_, v) return Note(v) == FIRST and GameClassNow(kind) ~= nil end,
+		noReset = true, labelW = 200, share = (not alongside) and 0.5 or nil, alongside = alongside and 0.5 or nil,
+		onSet = function(value) AskGameClass(kind, value) end,
+		tip = L["The game's own Nameplate Class Color setting for this side. Changing it here changes it in the game's options; it asks first."] })
+end
+local defaultTable = { GameClassProp("friendlyPlayers", "Game class color, friendly"),
+	GameClassProp("enemyPlayers", "Game class color, enemy", true) }
 for _, each in ipairs(PLATE_KINDS) do
-	defaultColors[#defaultColors + 1] = KindColorProp(each[1], each[2], each[3])
-	defaultFades[#defaultFades + 1] = KindFadeProp(each[1], each[2])
+	defaultTable[#defaultTable + 1] = KindColorProp(each[1], each[2], each[3])
+	defaultTable[#defaultTable + 1] = KindFadeProp(each[1])
 end
 local function Group(recipe, label, tip, ...)
 	local g = R.Group(recipe, ...)
@@ -383,11 +477,11 @@ local plateParts = {
 			R.Slider(function(v) return RowKey(Note(v), "Alpha") end, L["Opacity"], 0, 100, 5, "%", { scale = 100,
 				shown = OnlyRow, tip = L["The plate's opacity while this row fits it."] })),
 	} },
-	{ id = "colors", label = L["Colors"], groups = {
-		-- (Default: a line per kind of unit, then each one's Fade.)
-		Group("Look", "Colors", L["Each kind of unit's plate color, under every Smart row. Class is for players only."],
-			unpack(defaultColors)),
-		Group("Bar", "Fade", L["How each kind's bar color runs along it, left to right."], unpack(defaultFades)),
+	{ id = "colors", label = L["Colors"], wide = function(v) return Note(v) == FIRST end, groups = {
+		-- (Default, one table: the game's Nameplate Class Color ticks, then a line per kind of unit with
+		-- its Color, its Fade and what it comes out as. The mock, 2026-12-17.)
+		Group("Look", "Colors", L["Each kind of unit's plate color and its Fade, under every Smart row. Class is for players only. The two ticks are the game's own Nameplate Class Color."],
+			unpack(defaultTable)),
 		-- (A row: what color it gives its plates, which parts take it, and its Fade.)
 		Group("Look", "Plate color", nil,
 			R.Color(function(v) return PlateColorField(Note(v)) end, L["Plate color"], function(v)

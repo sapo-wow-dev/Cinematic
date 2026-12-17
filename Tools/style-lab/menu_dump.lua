@@ -610,6 +610,32 @@ local function Look(page, path, entry)
 		full = full }
 end
 
+-- A state of the page, then (MENU_PARTS=1) each other part tab of a Style editor shown on it, Colors
+-- and the rest, picked in turn and drawn as a state of their own (2026-12-17: the Colors table had
+-- no look at all, the tabs in the editor weren't tabs to the lab). Opt-in: more states, more findings
+-- to settle in the baselines.
+local function LookParts(page, path, entry)
+	Look(page, path, entry)
+	if not os.getenv("MENU_PARTS") or not ns.StylePageHosts then return end
+	for host in pairs(ns.StylePageHosts()) do
+		local parts = host.body and host.body.parts
+		if host:IsVisible() and parts and #parts > 1 then
+			local was = host.partId or (host.body.part and host.body.part.id)
+			local list = {}
+			for _, p in ipairs(parts) do list[#list + 1] = p end
+			for _, p in ipairs(list) do
+				if p.id ~= was and #entry.states < MAX_STATES then
+					local ok, err = pcall(host.Pick, host, p.id)
+					if not ok then wow.Warn(("%s part %s: %s"):format(page.key or "Cinematic", tostring(p.id), tostring(err))) end
+					Flush(panel, SETTLE)
+					Look(page, (path ~= "" and (path .. " > ") or "") .. tostring(p.label), entry)
+				end
+			end
+			if was then pcall(host.Pick, host, was) Flush(panel, SETTLE) end
+		end
+	end
+end
+
 -- Every tab row shown on the page, each tab in turn, and the rows a tab
 -- brings up under it (tabs in tabs): Style/PageShots.lua's Explore, at once.
 local function Explore(page, entry, visited, path)
@@ -620,7 +646,7 @@ local function Explore(page, entry, visited, path)
 		if not visited[each] then set = each break end
 	end
 	if not set or #entry.states >= MAX_STATES then
-		Look(page, path, entry)
+		LookParts(page, path, entry)
 		return
 	end
 	local inner = {}
@@ -638,7 +664,7 @@ local function Explore(page, entry, visited, path)
 				pcall(ns.OpenOptions, page.key)
 				Flush(panel, SETTLE)
 				-- (Nothing looked at on the page yet: it is, as it opens again.)
-				if #entry.states == 0 and canvas:IsVisible() then Look(page, path, entry) end
+				if #entry.states == 0 and canvas:IsVisible() then LookParts(page, path, entry) end
 				break
 			end
 			local name = Text(tab.label or tab) or ("tab " .. i)

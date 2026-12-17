@@ -1634,6 +1634,77 @@ ns.TestKit.Define({
 			end
 			ns.TestKit.CloseSettings()
 		end },
+		-- (2026-12-17: Default's Colors as one table, in look C; a small step of its own, as mockplates skips in
+		-- look C. The game's Nameplate Class Color ticks ask first; the setting is put back.)
+		{ key = "colorstable", title = "Default's Colors: one table, the game's class-color ticks and their confirm", handsOff = true,
+			run = function(r)
+			if not ns.LOOK_C then return r:Skip("look C isn't in this copy (ns.LOOK_C nil)") end
+			local Studio = ns.Studio
+			for _, key in ipairs({ "styleGeneral", "handlePlateStyle" }) do r:Set(key, true) end
+			r:Set("stylePreviewOut", nil)
+			r:Set("stylePreviewFolded", nil)
+			local f = Studio.frames.plates
+			local host
+			r:Probe("open Nameplate Style", ns.OpenOptions, "Nameplate Style")
+			for _ = 1, 20 do
+				r:Sleep(0.3)
+				for h in pairs(ns.StylePageHosts and ns.StylePageHosts() or {}) do
+					if h.f == f and h:IsVisible() then host = h end
+				end
+				if host then break end
+			end
+			if not host then return r:Fail("Nameplate Style's editor isn't showing") end
+			host:Pick("colors", Studio.FirstVariant(f))
+			r:Sleep(0.4)
+			local rows = 0
+			for _, row in ipairs(host.body.shownRows or {}) do if row:IsShown() then rows = rows + 1 end end
+			-- (2026-12-17, one table: a line per kind with its Fade on the same line, and the game's two
+			-- Nameplate Class Color ticks above, where the client has the settings.)
+			local gameTicks = 0
+			for _, side in ipairs({ "friendlyPlayers", "enemyPlayers" }) do
+				if ns.PlateGameClassNow and ns.PlateGameClassNow(side) ~= nil then gameTicks = gameTicks + 1 end
+			end
+			r:Verdict(rows == 12 + gameTicks, ("Default's Colors: a line and a Fade per kind, and %d game ticks (%d rows)"):format(gameTicks, rows))
+			local sameLine, pairs2 = 0, 0
+			local tickRow
+			for _, row in ipairs(host.body.shownRows or {}) do
+				if row.prop.onSet and not tickRow then tickRow = row end
+				if row.prop.alongside then
+					pairs2 = pairs2 + 1
+					local mate
+					for _, other in ipairs(host.body.shownRows) do
+						if other.prop.share == row.prop.alongside and other ~= row and math.abs((other:GetTop() or 0) - (row:GetTop() or 99)) < 1 then mate = other end
+					end
+					if mate then sameLine = sameLine + 1 end
+				end
+			end
+			r:Verdict(pairs2 > 0 and sameLine == pairs2, ("every Fade (and the second game tick) on the same line as its Color (%d of %d)"):format(sameLine, pairs2))
+			r:Shot("Nameplate Style, Colors: the table")
+			-- (A tick asks first: a popup, the setting unchanged; accepted, it is written; put back after.)
+			if tickRow then
+				local cvar = "nameplateShowFriendlyClassColor"
+				local before = GetCVar(cvar)
+				local flipped = before == "1" and "0" or "1"
+				tickRow.prop.onSet(flipped == "1", f, Studio.FirstVariant(f))
+				r:Sleep(0.3)
+				local which = StaticPopup_Visible and StaticPopup_Visible("CINEMATIC_GAME_CLASS_COLOR")
+				local popup = which and _G[which]
+				r:Verdict(popup and GetCVar(cvar) == before, "a game tick asks first: the popup is up and the game's setting hasn't changed yet")
+				r:Shot("Nameplate Style, Colors: the confirm popup")
+				local info = StaticPopupDialogs.CINEMATIC_GAME_CLASS_COLOR
+				if popup and info and info.OnAccept then
+					pcall(info.OnAccept, popup, popup.data)
+					popup:Hide()
+					r:Sleep(0.3)
+					r:Verdict(GetCVar(cvar) == flipped or InCombatLockdown(), ("accepted: %s is %s (was %s)"):format(cvar, tostring(GetCVar(cvar)), tostring(before)))
+					if ns.SetYourCVar then ns.SetYourCVar(cvar, before) end
+					r:Sleep(0.2)
+					r:Verdict(GetCVar(cvar) == before, "put back to what it was")
+				elseif popup then
+					popup:Hide()
+				end
+			end
+			end },
 		{ key = "mockplates", title = "Nameplate Style as the mock: side preview, tabs, colors per kind", handsOff = true,
 			run = function(r)
 			-- (The side preview and folder tabs this checks are gone in look C: lookc checks that page.)
