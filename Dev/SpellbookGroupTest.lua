@@ -392,10 +392,17 @@ ns.TestKit.Define({
 			ns.OpenOptions("Mouseover groups")
 			r:Sleep(2)
 			local rows = ns.previewRows
-			r:Log(("preview rows with Test A open: quests %s, buffs %s, minimap %s"):format(
-				tostring(rows and rows.quests), tostring(rows and rows.buffs), tostring(rows and rows.minimap)))
-			r:Verdict(rows and rows.quests and rows.buffs and not rows.minimap,
-				"an open group's frames are up (the rest faded), no other group's")
+			-- (The mouse is wherever it was left: a card it's on holds its frames up
+			-- too, by design, so the minimap is expected exactly when it's on Test
+			-- Off's card. ns.hoverPagePointed: the card's number, nil for none.)
+			local pointed = ns.hoverPagePointed
+			local pointedGroup = pointed and ns.db.hoverGroups[pointed]
+			local pointedName = pointedGroup and pointedGroup.name
+			r:Log(("preview rows with Test A open: quests %s, buffs %s, minimap %s; the mouse is on card %s"):format(
+				tostring(rows and rows.quests), tostring(rows and rows.buffs), tostring(rows and rows.minimap),
+				tostring(pointedName)))
+			r:Verdict(rows and rows.quests and rows.buffs and (rows.minimap and true or false) == (pointedName == "Test Off"),
+				"an open group's frames are up (the rest faded), no other group's unless the mouse is on its card")
 			r:Sleep(1)
 			r:Shot("the Hover Groups page: Test A open, its frames up, the rest faded")
 			ns.db.sectionsOpen["Mouseover groups/name:Test A"] = nil

@@ -27877,6 +27877,7 @@ function PageMakers.CreateMouseoverPanel()
 			end
 			if found ~= hoverIndex then
 				hoverIndex = found
+				ns.hoverPagePointed = found -- (the card the mouse is on, for tests: Dev/SpellbookGroupTest.lua)
 				ApplyPreview()
 			end
 		end)
@@ -28467,7 +28468,7 @@ function PageMakers.CreateMouseoverPanel()
 		canvas:SetScript("OnHide", function()
 			results:Hide()
 			picker:Hide()
-			hoverIndex = nil
+			hoverIndex, ns.hoverPagePointed = nil, nil
 			ApplyPreview() -- (the page left: nothing held up)
 		end)
 	end
