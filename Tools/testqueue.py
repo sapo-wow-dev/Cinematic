@@ -1379,6 +1379,10 @@ def main():
     a.add_argument("--answers", default="", help="every run: the open questions this run closes")
     a.add_argument("--changed", default="", help="from run 2 on: what changed since the last run")
     a.add_argument("--ledger", default="", help="the feature's ledger (Tools/tests/<feature>.md); needed at run 4, 7...")
+    a.add_argument("--wait", action="store_true",
+                   help="after queueing, stay and wait for the result in this same call (run the whole add in the "
+                        "BACKGROUND: the session is woken when the result is saved, no second command to forget)")
+    a.add_argument("--timeout", type=float, default=600, help="with --wait: minutes to wait")
     w = sub.add_parser("wait")
     w.add_argument("id")
     w.add_argument("--timeout", type=float, default=240)
@@ -1465,12 +1469,20 @@ def main():
         testhistory.append(HISTORY, [rec], Lock)
         print("queued %s: %s %s (%d in the queue), the session's run %d. The user: /reload, then Run all." % (
             qid, o.test, " ".join(o.args), n, run))
-        print("then: python -I Tools/testqueue.py wait %s   (in the background)" % qid)
+        if not o.wait:
+            print("then: python -I Tools/testqueue.py wait %s   (in the background; or queue with --wait and the add "
+                  "itself waits, 2026-12-17: a queued run was never waited on)" % qid)
         if o.client == "either" and not client_from_needs(o.needs):
             # (2026-12-16, run q861d of "Dedupe tab toggles and drop style link": no --client, the retail game took it
             # and a reload cut it off; nothing ran. The user plays Forever mainly.)
             print("note: no --client, so whichever client runs it first takes it (a retail run can be cut off by a "
                   "reload and tests nothing). A Forever check: add --client forever.")
+        if o.wait:
+            # (USER RULE 2026-12-17, run qb074 queued with no wait started, the result sat unread until the user said so:
+            # one background call that queues AND waits leaves no second command to forget.)
+            print("waiting for %s in this same call (the user's /reload saves the log; the saved result prints here)" % qid,
+                  flush=True)
+            return wait(QUEUE, qid, o.timeout, False)
         return 0
     if o.cmd == "wait":
         return wait(QUEUE, o.id, o.timeout, o.keep)

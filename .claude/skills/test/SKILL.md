@@ -277,9 +277,15 @@ user a command, and the user runs them all from one click
 (`Dev/TestQueue.lua`, `Tools/testqueue.py`):
 
 ```
-python -I Tools/testqueue.py add <test> [steps | full] --session "<this session's sidebar title>" --note "<what it checks>" --answers "<the open questions this run closes>" [--why <reason> --changed "<what changed since the last run>"] [--ledger Tools/tests/<feature>.md] [--needs "<where to be / what to have>"]
-python -I Tools/testqueue.py wait <id> --timeout 600      (run_in_background)
+python -I Tools/testqueue.py add <test> [steps | full] --wait --session "<this session's sidebar title>" --note "<what it checks>" --answers "<the open questions this run closes>" [--why <reason> --changed "<what changed since the last run>"] [--ledger Tools/tests/<feature>.md] [--needs "<where to be / what to have>"]
 ```
+
+**Always run the add with `--wait` AND `run_in_background`: ONE call that
+queues and waits (USER RULE 2026-12-17: run qb074 was queued, no wait was ever
+started, and the result sat unread until the user said so).** The session is
+woken when the saved result lands; read it and report at once. A separate
+`wait <id> --timeout 600` (background) is only for a run already queued without
+`--wait`. The game saves the log on the user's /reload, so tell them that.
 
 **The justification (USER RULE, 2026-12-10: "i often find myself running
 tests 10-20 times easily").** Every add says why the run is worth the user's
