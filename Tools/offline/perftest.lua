@@ -262,6 +262,9 @@ local function RunClient(client)
 	local log = CinematicDB.perfTestLog
 	local done = Has(log, "DONE: ")
 	Check("finished DONE", done ~= nil, done)
+	-- (B77, 2026-12-17: the fade step's old and new on 600 parts, the same alphas.)
+	Check("fadestep ran and its part alphas match old and new", Has(log, "part alphas after one step") ~= nil
+		and Has(log, "verdict FAIL: the same part alphas") == nil, Has(log, "part alphas after one step"))
 	print("  (skipped, a player's part: " .. (#skipped > 0 and table.concat(skipped, ", ") or "none") .. ")")
 	-- (Not finished: the log's last lines say which step it stood in, 2026-12-04.)
 	if not done then

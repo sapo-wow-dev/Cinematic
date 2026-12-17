@@ -38,6 +38,10 @@ local logged = setmetatable({}, { __mode = "k" })
 -- walk can't read it, this can.
 local seenOn = setmetatable({}, { __mode = "k" })
 local busy = false
+-- (The fade steps between full looks: ns.SyncDetached. The parents' alphas of
+-- one step, reused.)
+local RECHECK = 0.5
+local parentAlpha = {}
 
 local function Plain(value)
 	if value == nil or (issecretvalue and issecretvalue(value)) then return nil end
@@ -114,6 +118,8 @@ function Apply(region)
 	local parent = region:GetParent()
 	local alpha = parent and parent.GetEffectiveAlpha and Plain(parent:GetEffectiveAlpha())
 	if not alpha then return end
+	-- (Kept for the cheap fade steps below: its parent, checked just now.)
+	info.parent = parent
 	local want = info.own * alpha
 	if Plain(region:GetAlpha()) ~= want then
 		busy = true
@@ -474,7 +480,49 @@ function ns.SyncDetached(root, owner)
 			end
 		end
 	end
-	for _, region in ipairs(info.list) do Apply(region) end
+	-- (A fade's steps: each part asked in full (still ours to take, still
+	-- under a faded root, its parent) once a RECHECK, the steps between only
+	-- set its alpha from its kept parent's: 10 game calls a part a step down
+	-- to 3, with ~3000 parts under faded frames, 5.4 ms a frame each in a
+	-- player's recording, 88 frames of ~41 ms. Up, or just walked: in full.
+	-- ns.perfOld.detachedEvery: in full every step, as before. 2026-12-17.)
+	local now = GetTime()
+	local list = info.list
+	if alpha >= 1 or alpha <= 0 or info.fullAt == nil or now - info.fullAt >= RECHECK
+		or (ns.perfOld and ns.perfOld.detachedEvery) then
+		info.fullAt = now
+		for i = 1, #list do Apply(list[i]) end
+	else
+		wipe(parentAlpha)
+		for i = 1, #list do
+			local region = list[i]
+			local part = taken[region]
+			local parent = part and part.parent
+			if parent then
+				if not Reachable(region) or Ignoring(region) ~= true then
+					-- (Refusing our code now, or no longer ignoring its parent: the
+					-- full look, which leaves it be or hands it back.)
+					Apply(region)
+				else
+					local up = parentAlpha[parent]
+					if up == nil then
+						up = parent.GetEffectiveAlpha and Plain(parent:GetEffectiveAlpha()) or false
+						parentAlpha[parent] = up
+					end
+					if up and not busy then
+						local want = part.own * up
+						if Plain(region:GetAlpha()) ~= want then
+							busy = true
+							region:SetAlpha(want)
+							busy = false
+						end
+					end
+				end
+			else
+				Apply(region)
+			end
+		end
+	end
 end
 
 -- The shared SetIgnoreParentAlpha, after the game's: who detached it, and a

@@ -7654,6 +7654,59 @@ ns.TestKit.Define({
 		-- or minimap dots in and out; this one has you walk, and puts two plain
 		-- recordings side by side: every timed part and count, by how much it
 		-- grew walking. Offline: Tools/offline/perftest.lua.
+		-- (2026-12-17, B77: a player's 88 frames of ~41 ms, each fade step asking every
+		-- taken part ~10 game calls. A scratch frame of 600 parts that ignore its
+		-- alpha, faded in steps: one SyncDetached step timed, old (every step in
+		-- full, ns.perfOld.detachedEvery) and new, the same alphas both. Offline:
+		-- Tools/offline/detachedstep.lua.)
+		{ key = "fadestep", title = "one fade step of a frame holding 600 parts that ignore its alpha, old and new",
+			seconds = 20,
+			run = function(r)
+				if InCombatLockdown() then return r:Skip("in a fight: out of one first") end
+				if not (ns.SyncDetached and ns.OnIgnoreParentAlpha) then return r:Skip("no detached parts code") end
+				local root = CreateFrame("Frame", nil, UIParent)
+				root:SetSize(10, 10)
+				root:Show()
+				local parts = {}
+				for i = 1, 600 do
+					local part = CreateFrame("Frame", nil, root)
+					part:SetIgnoreParentAlpha(true)
+					parts[i] = part
+				end
+				local alpha = 0.6
+				local function Step() alpha = alpha > 0.1 and alpha - 0.01 or 0.6 root:SetAlpha(alpha) ns.SyncDetached(root) end
+				root:SetAlpha(1)
+				ns.SyncDetached(root)
+				root:SetAlpha(alpha)
+				ns.SyncDetached(root)
+				r:Sleep(0.2)
+				local function Alphas()
+					local out = {}
+					for i = 1, 600, 100 do out[#out + 1] = ("%.3f"):format(parts[i]:GetAlpha()) end
+					return table.concat(out, " ")
+				end
+				ns.perfOld = { detachedEvery = true }
+				alpha = 0.5
+				Step()
+				local oldAlphas = Alphas()
+				local old = Bench(r, "fadestep-old", "one fade step, 600 parts, old", Step)
+				ns.perfOld = nil
+				alpha = 0.5
+				Step()
+				local newAlphas = Alphas()
+				local new = Bench(r, "fadestep", "one fade step, 600 parts, new", Step)
+				r:Log(("part alphas after one step at 0.49: old %s | new %s"):format(oldAlphas, newAlphas))
+				r:Verdict(oldAlphas == newAlphas, "the same part alphas old and new")
+				if old and new then
+					r:Log(("  fade step: %.3f -> %.3f ms a step"):format(old.avg, new.avg))
+					if old.avg > 0.05 then
+						r:Verdict(new.avg < old.avg * 0.7, ("a fade step at least 30%% cheaper: %.3f -> %.3f ms"):format(old.avg, new.avg))
+					end
+				end
+				root:SetAlpha(1)
+				ns.SyncDetached(root)
+				root:Hide()
+			end },
 		{ key = "walkreal", title = "walking for real against standing still: every timed part, by how much it grows",
 			seconds = 30,
 			run = function(r)
