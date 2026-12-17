@@ -997,10 +997,10 @@ def main():
         # stopped at 20 minutes and no release saw its answer, 2026-12-11, so it kept the PC alone at the end:
         # 1035-1601 s with half the cores idle. Now it starts first (the longest) with its cores reserved, the
         # others fill the rest, and run_jobs' memory gate holds a start back while the PC is short of memory.
-        # Its limit stays 1800 s: it has more to wait for beside the others.)
+        # Its limit is 3600 s: alone it took 31 minutes (2026-12-17, 795 tests), more beside the others.)
         jobs.append(Job("fix cards' matrices vs the last release (Tools/audits)", [PY, "-I", "Tools/audit.py",
                                                                                    "prerelease"], judge_audit,
-                        cores=FIXCARDS_CORES, limit=1800))
+                        cores=FIXCARDS_CORES, limit=3600))
         jobs.append(Job("expectations changed since the last release", [PY, "-I", "Tools/audit.py", "since"],
                         judge_since))
         jobs.append(Job("upgrade check (existing players' settings)", [PY, "-I", "Tools/upgrade-check.py"],
