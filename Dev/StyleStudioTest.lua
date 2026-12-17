@@ -1634,6 +1634,49 @@ ns.TestKit.Define({
 			end
 			ns.TestKit.CloseSettings()
 		end },
+		-- (2026-12-17, the user: the picked tab's gold border goes all the way round. The first and the last tab
+		-- each picked, a zoomable shot of each, and the pieces that draw the gold read: the old straight top bar
+		-- hidden, the inner side's gold stub shown, the outer side's none (the card's own leg is there).)
+		{ key = "goldtabs", title = "Nameplate Style: the picked tab's gold border, first and last tab", handsOff = true,
+			run = function(r)
+			if not ns.LOOK_C then return r:Skip("look C isn't in this copy (ns.LOOK_C nil)") end
+			r:Set("stylePreviewOut", nil)
+			r:Probe("open Nameplate Style", ns.OpenOptions, "Nameplate Style")
+			local f = ns.Studio.frames.plates
+			local host
+			for _ = 1, 20 do
+				r:Sleep(0.3)
+				for h in pairs(ns.StylePageHosts and ns.StylePageHosts() or {}) do
+					if h.f == f and h:IsVisible() then host = h end
+				end
+				if host then break end
+			end
+			if not r:Verdict(host ~= nil and host.body and host.body.cards ~= nil, "Nameplate Style: its editor and tabs show") then return end
+			local shown = {}
+			for _, card in ipairs(host.body.cards) do
+				if card:IsVisible() then shown[#shown + 1] = card end
+			end
+			table.sort(shown, function(a, b) return (a:GetLeft() or 0) < (b:GetLeft() or 0) end)
+			if not r:Verdict(#shown >= 2, ("Nameplate Style: %d tabs shown"):format(#shown)) then return end
+			local was = host.partId
+			for k, card in ipairs({ shown[1], shown[#shown] }) do
+				local which = k == 1 and "first" or "last"
+				host:Pick(card.partId, ns.Studio.FirstVariant(f))
+				r:Sleep(0.5)
+				r:Verdict(card.picked == true, ("%s tab (%s) is the picked one"):format(which, tostring(card.partId)))
+				r:Verdict(not card.top:IsShown(), ("%s tab: the straight gold bar is off (the box edge is the gold)"):format(which))
+				-- (Both gold stubs on the picked tab, the outer one the taller (10, over the leg's grey top), none on the others.)
+				local other = 0
+				for _, each in ipairs(shown) do
+					if each ~= card and (each.stubL:IsShown() or each.stubR:IsShown()) then other = other + 1 end
+				end
+				r:Verdict(card.stubL:IsShown() and card.stubR:IsShown() and other == 0,
+					("%s tab: gold stubs on both its sides, %d on the other tabs (leg %s)"):format(which, other, tostring(card.leg:IsShown())))
+				r:Shot(("Nameplate Style, the %s tab picked (%s)"):format(which, tostring(card.partId)), { behind = SettingsPanel })
+			end
+			if was then host:Pick(was) end
+			ns.TestKit.CloseSettings()
+		end },
 		-- (2026-12-17: Default's Colors as one table, in look C; a small step of its own, as mockplates skips in
 		-- look C. The game's Nameplate Class Color ticks ask first; the setting is put back.)
 		{ key = "colorstable", title = "Default's Colors: one table, the game's class-color ticks and their confirm", handsOff = true,
