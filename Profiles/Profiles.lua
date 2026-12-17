@@ -245,8 +245,12 @@ end
 -- table (no defaults of their own: Core's MarkRowDefault): fn(key, value).
 local function EachRowSetting(t, fn)
 	local keys = {}
+	-- (A key with a default of its own is never a row's: MarkRowDefault says nil to it at once, so it's
+	-- not asked, ~9000 calls a scan. The sweep's profile, 2026-12-17: the two scans a SlotPartMatches
+	-- made were a third of its work.)
+	local defaults, markRowDefault = ns.DEFAULTS, ns.MarkRowDefault
 	for k in pairs(t) do
-		if ns.MarkRowDefault(k) ~= nil then keys[#keys + 1] = k end
+		if defaults[k] == nil and markRowDefault(k) ~= nil then keys[#keys + 1] = k end
 	end
 	for _, k in ipairs(keys) do fn(k, t[k]) end
 end

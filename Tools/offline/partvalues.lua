@@ -55,6 +55,15 @@ for _, c in ipairs(choices) do
 end
 Check("1 every choice reads the same as a whole copy", #differ == 0, #differ .. " " .. table.concat(differ, "; "):sub(1, 300))
 Check("1 the rows' settings found the same", #rowsDiffer == 0, table.concat(rowsDiffer, "; "))
+-- (EachRowSetting skips a key with a default without asking: true only while MarkRowDefault says nil to each.)
+do
+	local ns = dofile("Tools/offline/load.lua")("forever")
+	local asked = {}
+	for k in pairs(ns.DEFAULTS) do if ns.MarkRowDefault(k) ~= nil then asked[#asked + 1] = tostring(k) end end
+	table.sort(asked)
+	Check("1 a setting with a default is never a row's (EachRowSetting skips it unasked)", #asked == 0,
+		table.concat(asked, ", ", 1, math.min(#asked, 5)))
+end
 
 -- 2: all of them worked out, through the real code (SlotPartMatches asks PartValues).
 ns.ForgetPartValues()
