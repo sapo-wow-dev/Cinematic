@@ -77,6 +77,27 @@ Check("3 kept: stays kept", ns.db.cvarsLeftAlone.ObjectSelectionCircle == true)
 ns.UseOurCVar("ObjectSelectionCircle")
 ns.ApplyCVarSet(CIRCLE, false)
 
+-- 3b. The HUD Highlight row's "Target circle: Off / On" (ns.TargetCircleChoice):
+-- yours as the game has it, or as saved while CineMode holds it; red when off.
+ns.db.savedCVars.ObjectSelectionCircle = nil
+cvars.ObjectSelectionCircle = "1"
+local word, off = ns.TargetCircleChoice()
+Check("3b free, on: On, not red", word == "On", tostring(word) .. "/" .. tostring(off))
+Check("3b free, on: not red", not off)
+cvars.ObjectSelectionCircle = "0"
+word, off = ns.TargetCircleChoice()
+Check("3b free, off: Off, red", word == "Off" and off == true, tostring(word) .. "/" .. tostring(off))
+cvars.ObjectSelectionCircle = "1"
+ns.ApplyCVarSet(CIRCLE, true)
+Check("3b held (game at 0): still yours, On", ns.TargetCircleChoice() == "On" and cvars.ObjectSelectionCircle == "0",
+	tostring(ns.TargetCircleChoice()) .. " game " .. tostring(cvars.ObjectSelectionCircle))
+ns.ApplyCVarSet(CIRCLE, false)
+local realGetCVar = GetCVar
+GetCVar = function() return nil end -- luacheck: ignore 111 121 122
+Check("3b a client without it: nil, no row text", ns.TargetCircleChoice() == nil)
+GetCVar = realGetCVar -- luacheck: ignore 111 121 122
+cvars.ObjectSelectionCircle = "1"
+
 -- 4. In a fight: plate and name settings refused, others fine.
 fight = true
 local before = cvars.nameplateStyle

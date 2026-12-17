@@ -675,6 +675,18 @@ function ns.SelfHighlightChoice()
 	return table.concat(parts, " + ")
 end
 
+-- Your Target circle choice in the game's options (On or Off, nil: the client
+-- has none), for the HUD Highlight row, read from the value saved while CineMode
+-- holds the setting, as SelfHighlightChoice does. Off shows in red.
+function ns.TargetCircleChoice()
+	local saved = ns.db and ns.db.savedCVars or {}
+	local value = saved.ObjectSelectionCircle
+	if value == nil then value = GetCVar("ObjectSelectionCircle") end
+	if value == nil then return nil end
+	if value == "0" then return L["Off"], true end
+	return L["On"]
+end
+
 -- Whether you were PvP flagged as the fight now under way started: names
 -- can't change mid-fight, so In PvP combat names go by that.
 local pvpNamesFight = false

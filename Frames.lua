@@ -3035,7 +3035,9 @@ ns.COMBAT_SHOW = {
 	-- setting (Effects.lua, ns.RowOnNow). Always ticked to start with
 	-- (CINE_SHOW_DEFAULT), as before it had a row.
 	{ key = "targetcircle", label = L["Target circle"], default = false, noHoverRow = true,
-		tip = L["The selection circle on the ground under your target."] },
+		tip = L["The selection circle on the ground under your target."],
+		-- (Your choice in the game's options shown after its name: On or Off.)
+		value = function() if ns.TargetCircleChoice then return ns.TargetCircleChoice() end end },
 	-- The game's Self Highlight (circle and/or outline on your own character),
 	-- on the HUD page's Highlight tab: a setting too (Effects.lua). Always
 	-- ticked to start with (CINE_SHOW_DEFAULT): left to the game until changed.
