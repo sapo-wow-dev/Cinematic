@@ -5079,6 +5079,7 @@ do
 		{ name = "Dev", pages = {
 			{ "Held Game Settings", "Interface\\Icons\\INV_Gizmo_02", dev = true }, -- (HeldSettingsPage.lua)
 			{ "Plate Switches", "Interface\\Icons\\INV_Misc_Spyglass_03", dev = true }, -- (PlateSwitchesPage.lua)
+			{ "Name Sizing", "Interface\\Icons\\INV_Misc_Spyglass_02", dev = true }, -- (NameSizingPage.lua: how names are sized, Forever)
 			{ "Demo Commands", "Interface\\Icons\\INV_Misc_Film_01", dev = true }, -- (DemoHub.lua)
 			{ "Minimap Copy", "Interface\\Icons\\INV_Misc_Map_01", dev = true }, -- (MinimapCopy.lua)
 			{ "Module Editor", "Interface\\Icons\\INV_Misc_Wrench_01", dev = true }, -- (ModuleEditor.lua)
@@ -27831,6 +27832,50 @@ function PageMakers.CreateMouseoverPanel()
 			return SectionState.Saved(GroupSection(group).id, false)
 		end
 
+		-- Pointing at a group's heading, or having it open, brings its frames up
+		-- on screen with the rest of the UI faded: its frames highlighted (the
+		-- profile preview's way, ns.previewRows, Core.lua and Frames.lua). Built
+		-- when the layout, the open groups or the pointed-at group changes, never
+		-- per frame; the watcher below asks the mouse ten times a second only
+		-- while the page shows (no garbage while nothing changes).
+		local previewMine, hoverIndex
+		local function ApplyPreview()
+			local rows
+			if canvas:IsVisible() then
+				for index, group in ipairs(Groups()) do
+					if index == hoverIndex or IsOpen(group) then
+						rows = rows or {}
+						for _, key in ipairs(group.members) do rows[key] = true end
+					end
+				end
+			end
+			if rows then
+				previewMine = rows
+				ns.previewRows, ns.previewUntil = rows, GetTime() + 3600
+			elseif previewMine then
+				-- (Only ours: a profile's preview that started since stays.)
+				if ns.previewRows == previewMine then ns.previewRows = nil end
+				previewMine = nil
+			end
+		end
+		local watcher, watchedFor = CreateFrame("Frame", nil, canvas), 0
+		ns.SetOnUpdate(watcher, function(_, elapsed)
+			watchedFor = watchedFor + elapsed
+			if watchedFor < 0.1 then return end
+			watchedFor = 0
+			local found
+			local bands = pools.band
+			if bands and canvas.scroll:IsMouseOver() then
+				for i = 1, bands.used do
+					if bands.list[i]:IsMouseOver() then found = i break end
+				end
+			end
+			if found ~= hoverIndex then
+				hoverIndex = found
+				ApplyPreview()
+			end
+		end)
+
 		local newGroup = ns.PanelButton(content)
 		newGroup:SetSize(120, 22)
 		newGroup:SetText(L["New group"])
@@ -27986,76 +28031,6 @@ function PageMakers.CreateMouseoverPanel()
 			end
 
 			local groups = Groups()
-			-- The try-it stage: a chip for every frame in a group, and what comes
-			-- up when the mouse is on it (ns.HoverComesUp, the game's own answer).
-			-- Drawn here once a layout; a hover or click only changes its result
-			-- line (no timer).
-			local stageTitle = Take("stageTitle", function()
-				return Label(content, "GameFontNormalSmall", L["Try it: point at a frame to see what comes up"])
-			end)
-			At(stageTitle, LEFT + 4)
-			y = y + 18
-			local chipKeys, seenChip = {}, {}
-			-- (A few of each group's frames, round and round, up to 20: the
-			-- stage is a taste, a group's own list has them all.)
-			for round = 1, 6 do
-				for _, group in ipairs(groups) do
-					local key = group.members[round]
-					if key and byKey[key] and not seenChip[key] and #chipKeys < 20 then
-						seenChip[key], chipKeys[#chipKeys + 1] = true, key
-					end
-				end
-			end
-			local result = Take("stageResult", function()
-				local text = Label(content, "GameFontHighlightSmall", "")
-				text:SetWidth(WIDTH - 20)
-				text:SetJustifyH("LEFT")
-				return text
-			end)
-			local function Name(key) return byKey[key] and byKey[key].label or key end
-			-- (The words for a frame the mouse is on: what comes up with it.)
-			local picked
-			local comesUp = {}
-			local function Describe(key)
-				picked = key
-				if not key then
-					result:SetText("|cff808080" .. L["Nothing picked."] .. "|r")
-					return
-				end
-				wipe(comesUp)
-				local fight = InCombatLockdown() and true or false
-				local kind = ns.HoverComesUp(key, fight, comesUp)
-				if kind == "blocked" then
-					result:SetText(("%s: |cffff8080%s|r"):format(Name(key), L["nothing comes up: its groups are Off."]))
-				elseif kind == "alone" then
-					result:SetText(("%s: %s"):format(Name(key), L["comes up on its own."]))
-				else
-					local names = {}
-					for i, member in ipairs(comesUp) do names[i] = Name(member) end
-					result:SetText(("%s: %s |cff80ff80%s|r"):format(Name(key), L["comes up with"], table.concat(names, ", ")))
-				end
-			end
-			local chipX, chipY = LEFT + 4, 0
-			for _, key in ipairs(chipKeys) do
-				local chip = Take("chip", function()
-					local button = ns.PanelButton(content)
-					button:SetHeight(20)
-					button:SetScript("OnEnter", function(self) Describe(self.key) end)
-					button:SetScript("OnClick", function(self) Describe(self.key) end)
-					return button
-				end)
-				chip.key = key
-				chip:SetText(Name(key))
-				local w = chip:GetWidth()
-				if chipX + w > LEFT + WIDTH then chipX, chipY = LEFT + 4, chipY + 24 end
-				At(chip, chipX, chipY)
-				chipX = chipX + w + 4
-			end
-			y = y + chipY + 28
-			At(result, LEFT + 4)
-			Describe(picked and seenChip[picked] and picked or nil)
-			y = y + 26
-
 			-- Frames in no group come up on their own: a line, not a card.
 			local grouped = {}
 			for _, group in ipairs(groups) do
@@ -28161,14 +28136,15 @@ function PageMakers.CreateMouseoverPanel()
 				end)
 
 				-- On or off: an off group is kept, but does nothing. (off: nil or true.)
+				-- (Our switch, as the page's own: the green one is On.)
 				local onOff = Take("onOff", function()
-					local button = ns.PanelButton(content)
-					button:SetSize(80, 22)
+					local button = CreateFrame("Button", nil, content)
+					ns.MakeSwitchLook(button)
 					Tooltip(button, L["Off: the mouse won't bring its frames up."])
 					return button
 				end)
 				Raise(onOff)
-				onOff:SetText(group.off and L["Off"] or L["On"])
+				ns.PaintSwitchLook(onOff, not group.off)
 				onOff:SetScript("OnClick", function()
 					local editable = Writable()[index]
 					editable.off = not editable.off or nil
@@ -28179,7 +28155,7 @@ function PageMakers.CreateMouseoverPanel()
 				local delete = Take("delete", function()
 					local button = ns.PanelButton(content)
 					button:SetSize(100, 22)
-					button:SetText(L["Delete group"])
+					button:SetText(L["Delete"])
 					Tooltip(button, L["Its frames come up on their own again (or with their other groups)."])
 					return button
 				end)
@@ -28192,6 +28168,8 @@ function PageMakers.CreateMouseoverPanel()
 				nameBox:SetWidth(math.min(250, onOffX - 14 - (LEFT + 40)))
 				At(onOff, onOffX, -1)
 				onOff:SetAlpha(1)
+				onOff:ClearAllPoints()
+				onOff:SetPoint("TOPLEFT", content, "TOPLEFT", onOffX, -(y + 2))
 				At(delete, deleteX, -1)
 				Raise(delete)
 				delete:SetAlpha(1)
@@ -28394,6 +28372,7 @@ function PageMakers.CreateMouseoverPanel()
 			newGroup:ClearAllPoints()
 			newGroup:SetPoint("TOPLEFT", content, "TOPLEFT", LEFT, -(y + 4))
 			FitContentHeight(content)
+			ApplyPreview() -- (a group opened or shut: its frames up or let go)
 		end
 		-- (The page's slider dragged: the groups on Default say its new time.)
 		hold:HookScript("OnValueChanged", function()
@@ -28418,6 +28397,8 @@ function PageMakers.CreateMouseoverPanel()
 		canvas:SetScript("OnHide", function()
 			results:Hide()
 			picker:Hide()
+			hoverIndex = nil
+			ApplyPreview() -- (the page left: nothing held up)
 		end)
 	end
 	lazyPages.Add(canvas, "Hover Groups", MakeBody)
@@ -28837,6 +28818,10 @@ ns.OnLanguage(function()
 	if ns.isDev and ns.CreatePlateSwitchesPage then -- (PlateSwitchesPage.lua: the Dev hub)
 		ns.CreatePlateSwitchesPage(ns.lowHealthKit)
 		Lap("CreatePlateSwitchesPage")
+	end
+	if ns.isDev and ns.CreateNameSizingPage and not ns.isRetail then -- (NameSizingPage.lua: the Dev hub, Forever)
+		ns.CreateNameSizingPage(ns.lowHealthKit)
+		Lap("CreateNameSizingPage")
 	end
 	if ns.isDev and ns.CreateDemoHubPage then -- (DemoHub.lua: the Dev hub)
 		ns.CreateDemoHubPage(ns.lowHealthKit)

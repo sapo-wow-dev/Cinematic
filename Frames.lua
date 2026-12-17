@@ -3915,37 +3915,6 @@ do
 		return grouped
 	end
 
-	-- What the mouse on a row brings up, as the game works it out (the Hover
-	-- Groups page's try-it stage asks this, so it can't drift): "blocked" (its
-	-- groups all Off: nothing), "alone" (no group working for it: just the
-	-- frame itself), or "group" with the other frames of every group it's in
-	-- that works now put into out (a wiped table the caller keeps; each once).
-	-- Asked on a click or a hover on the page, not in a pass.
-	function ns.HoverComesUp(row, fight, out)
-		if ns.HoverRowBlocked(row) then return "blocked" end
-		local found = false
-		for _, group in ipairs(ns.GetHoverGroups()) do
-			local members, isMember = group.members or {}, false
-			for i = 1, #members do
-				if members[i] == row then isMember = true break end
-			end
-			if isMember and ns.HoverGroupWorks(group, fight) then
-				found = true
-				for i = 1, #members do
-					local key = members[i]
-					if key ~= row then
-						local seen = false
-						for j = 1, #out do
-							if out[j] == key then seen = true break end
-						end
-						if not seen then out[#out + 1] = key end
-					end
-				end
-			end
-		end
-		return found and #out > 0 and "group" or "alone"
-	end
-
 	-- A group of yours renamed: its Show in row's settings go with it, to the
 	-- new key (the ticks' lists, the rule, what it follows and its opacity).
 	local LISTS = { "cineShow", "combatShow", "quietShow", "camShow", "enemyShow", "friendlyShow", "bgShow", "worldShow",

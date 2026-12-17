@@ -374,25 +374,33 @@ ns.TestKit.Define({
 			r:Shot("the mouse on the " .. name .. ", its group Off")
 			CineOff(r)
 		end },
-		-- The Hover Groups page's try-it stage and cards, drawn in the game
-		-- (facelift 2026-12-17), a group turned Off: what the stage would say.
-		{ key = "stagepage", title = "the Hover Groups page: stage, cards and Show in row", handsOff = true,
+		-- The Hover Groups page's cards in the game (2026-12-17): a group open
+		-- brings its frames up with the rest of the UI faded (ns.previewRows),
+		-- and shutting it lets them go; the page left lets go too. Its toggle
+		-- and Delete drawn.
+		{ key = "stagepage", title = "the Hover Groups page: an open group shows its frames", handsOff = true,
 			run = function(r)
 			r:Set("mouseover", true)
 			r:Set("hoverGroups", { { name = "Test A", members = { "quests", "buffs" }, triggers = {} },
 				{ name = "Test Off", members = { "minimap" }, triggers = {}, off = true } })
 			ns.db.sectionsOpen = ns.db.sectionsOpen or {}
 			r:Keep("open", { ["Mouseover groups/name:Test A"] = ns.db.sectionsOpen["Mouseover groups/name:Test A"] })
+			ns.previewRows = nil
 			ns.db.sectionsOpen["Mouseover groups/name:Test A"] = true
 			ns.OpenOptions("Mouseover groups")
 			r:Sleep(2)
-			local out = {}
-			r:Log(("stage says: quests -> %s (%s), minimap -> %s"):format(ns.HoverComesUp("quests", false, out),
-				table.concat(out, ","), ns.HoverComesUp("minimap", false, {})))
-			r:Verdict(ns.HoverComesUp("minimap", false, {}) == "blocked" and ns.HoverComesUp("quests", false, {}) == "group",
-				"the stage's answers: Off blocks, an On group brings its others")
-			r:Shot("the Hover Groups page: stage, cards, a group open with its Show in row")
+			local rows = ns.previewRows
+			r:Log(("preview rows with Test A open: quests %s, buffs %s, minimap %s"):format(
+				tostring(rows and rows.quests), tostring(rows and rows.buffs), tostring(rows and rows.minimap)))
+			r:Verdict(rows and rows.quests and rows.buffs and not rows.minimap,
+				"an open group's frames are up (the rest faded), no other group's")
+			r:Sleep(1)
+			r:Shot("the Hover Groups page: Test A open, its frames up, the rest faded")
 			ns.db.sectionsOpen["Mouseover groups/name:Test A"] = nil
+			local window = _G.SettingsPanel
+			if window and window:IsShown() and HideUIPanel then pcall(HideUIPanel, window) end
+			r:Sleep(1)
+			r:Verdict(ns.previewRows == nil, "the page left: the frames are let go")
 		end },
 	},
 })
