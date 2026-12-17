@@ -35,7 +35,7 @@ Only these cells may change; any other changed cell fails `audit.py diff`. Cell 
 ## Expectations changed
 | File | Check | Was | Now | OK'd |
 |------|-------|-----|-----|------|
-| none | | | | |
+| Tools/offline/notchfitmatrix.lua | title/chapter, align center, words medium, bar 17%, other up (6 cells a client) | full size | the test read the words' width times the text boost twice (GetStringWidth has the scale in already, since e8ecd21a, v2.1.60); the measurement is fixed, the pin stays full size. No code or behavior change | test arithmetic only: no OK needed |
 
 ## Risk
 low: only Macs with a notch, only a lone top bar card that was under the camera. The game's own font widths: in game, queue q0b3c (Forever), 6 cards clear of a fake notch. Not proven: the look on a real Mac; retail in game.

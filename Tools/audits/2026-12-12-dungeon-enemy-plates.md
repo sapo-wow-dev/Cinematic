@@ -40,6 +40,7 @@ Only enemy settings in a dungeon, or crossing into one. No dungeon-friends cell.
 | File | Check | Was | Now | OK'd |
 |------|-------|-----|-----|------|
 | Tools/offline/friendretakematrix.lua | enemy plates in a dungeon, CineMode on | not held: yours, a change stays | held on, as in the open world | the fix itself, 2026-12-12: "Yes, make the fix" |
+| Tools/offline/dungeonenemymatrix.lua | rows after a fight in a dungeon, rows none (dungeon-enemies way=fight, dungeon-friends way=fight, both clients) | after = mid: the faded plates stayed switched on | after = what the place holds (as way=fightexit). Stale since 35d028d3 (Respect Blizzard setting, in v2.1.60): the pin predates it, and the test now runs with Respect Blizzard setting off, as for players who had Cinematic before it | the user's OK 2026-12-17 (as the test's comment says) |
 
 ## Risk
 medium: every player in CineMode in a dungeon or raid with enemy nameplates off in the game. In game (q7589, The Hall of Thanes, Forever): the target's plate up, yours back after. Not seen in game: a fight there, raids, retail.
