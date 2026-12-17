@@ -197,6 +197,57 @@ ns.WhenAddonLoads("FlareUI", function()
 	end
 end)
 
+-- Its Nameplates module (FlareUI.Nameplates, on by its own switch, from 7.3):
+-- it keeps the game's unit frame hidden on each plate and draws its own plate
+-- and names in a holder frame it parents to that game plate. The fade went on
+-- the game's frame only, so CineMode never reached them. The holder is found
+-- by the plate's unit (Nameplates.byUnit, one lookup), and it sets its alpha
+-- itself (range fading), so it's hooked (ns.SetPlateFrameAlpha). Per plate
+-- add and fade step, no per-frame work at rest; one hook per holder.
+ns.WhenAddonLoads("FlareUI", function()
+	local function Holder(plate)
+		local flare = _G.FlareUI
+		local np = type(flare) == "table" and flare.Nameplates
+		if type(np) ~= "table" or np.standDown or type(np.byUnit) ~= "table" then return nil end
+		local unit = plate.namePlateUnitToken or plate.unitToken
+		if not unit and plate.UnitFrame then unit = plate.UnitFrame.unit end
+		if type(unit) ~= "string" or (issecretvalue and issecretvalue(unit)) then return nil end
+		local p = np.byUnit[unit]
+		if type(p) == "table" and p.gamePlate == plate and type(p.holder) == "table" and ns.Reachable(p.holder) then
+			return p.holder
+		end
+	end
+	ns.AddPlateAlpha(function(plate, alpha)
+		local holder = Holder(plate)
+		if holder then
+			ns.SetPlateFrameAlpha(holder, alpha, "FlareUI plate alpha")
+		end
+	end)
+	ns.AddPlateHidden(function(plate)
+		return Holder(plate) ~= nil
+	end)
+	-- Its handler for the new plate runs before ours, but it doesn't always claim the plate then: a crowd
+	-- of plates is claimed later (retries, its reclaim pass), after our alpha went to nobody (run qc184:
+	-- one plate of two stayed at full opacity in CineMode, our fade nil). So the fade goes on again as
+	-- each claim finishes: one lookup per claim, no garbage.
+	ns.AfterPlateAdded(function(plate)
+		if ns.db and ns.db.enabled then
+			ns.RefreshPlateAlpha(plate)
+		end
+	end)
+	local flare = _G.FlareUI
+	local np = type(flare) == "table" and flare.Nameplates
+	if type(np) == "table" and type(np.Claim) == "function" then
+		hooksecurefunc(np, "Claim", function(unit)
+			if type(unit) ~= "string" or (issecretvalue and issecretvalue(unit)) then return end
+			local plate = C_NamePlate.GetNamePlateForUnit(unit)
+			if type(plate) == "table" and ns.Reachable(plate) and ns.db and ns.db.enabled then
+				ns.RefreshPlateAlpha(plate)
+			end
+		end)
+	end
+end)
+
 ns.WhenAddonLoads("FlareUI", function()
 	ns.FadeWithRows(ROWS)
 	-- Kept up by the Health & Resources page like the game's frames (Show
@@ -223,6 +274,12 @@ ns.WhenAddonLoads("FlareUI", function()
 	-- (A bar set to a Show choice other than Always is stepped towards its
 	-- alpha every frame, so it's faded again every frame, not just each tick.)
 	ns.FollowOwnAlpha(FOLLOWED)
+	-- Its fade group writes the minimap's alpha too (Visibility.lua:341, from any of its refreshes: a
+	-- raid roster change, its unit frames' setup). Only checked by the frames pass, ours came back
+	-- 2.3 s late at a reload and 3.4 s late on a roster refresh: the map up blank in FlareUI's black
+	-- backing for that long (run qb87a, 2026-12-17). Hooked, ours goes back on in the same call. One
+	-- hook per frame, run per write, no garbage.
+	ns.FollowOwnAlpha({ "MinimapCluster", "Minimap" }, true)
 	ns.syncEveryFrame = true
 	-- Its raid frames (the main tanks' apart) fade with the game's, as Players.
 	ns.FadeFoundByName("raidplayers", { "FlareUI_Raid", "FlareUI_RaidTanks" })
