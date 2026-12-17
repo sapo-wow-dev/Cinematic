@@ -12686,12 +12686,13 @@ local function CooldownEntries()
 	for i = n + 1, #restingEntries do restingEntries[i] = nil end
 	return restingEntries
 end
-function EachCooldownIcon(visit, all)
+function EachCooldownIcon(visit, all, onlyBar)
 	local outerVisit, outerBar = visiting, visitingBar
 	visiting = visit
 	for _, entry in ipairs(CooldownEntries()) do
 		local name, frame = entry.name, entry.frame
-		if COOLDOWN_VIEWERS[name] or ns.COOLDOWN_BUFF_GROUPS[name] then
+		-- (onlyBar: one bar's icons, for its own Layout hook.)
+		if (not onlyBar or name == onlyBar) and (COOLDOWN_VIEWERS[name] or ns.COOLDOWN_BUFF_GROUPS[name]) then
 			visitingBar = name
 			local pool = all and frame.itemFramePool
 			-- (One by one with GetNextActive: on Forever the pool is the game's
@@ -13253,7 +13254,7 @@ do
 	-- locals are at Lua's cap.)
 	local barIcons, lineCross, wanted, shownIn = {}, {}, {}, {
 		hidden = setmetatable({}, { __mode = "k" }), wasHidden = setmetatable({}, { __mode = "k" }),
-		hooked = setmetatable({}, { __mode = "k" }) }
+		hooked = setmetatable({}, { __mode = "k" }), barOf = setmetatable({}, { __mode = "k" }) }
 	local putting = false -- (our own SetPoint: not the game's place)
 
 	local function Movable(icon)
@@ -13423,6 +13424,7 @@ do
 	-- the tracked buffs' kept, so their places still give the bar's grid.)
 	local function Collect(icon, _, bar)
 		local group = ns.COOLDOWN_CENTER_BARS[bar]
+		shownIn.barOf[icon] = bar -- (which bar's Layout hook may place or put it back)
 		local hidden = Hidden(icon)
 		if hidden and not ns.COOLDOWN_BUFF_GROUPS[bar] then return end
 		shownIn.wasHidden[icon], shownIn.hidden[icon] = shownIn.hidden[icon], hidden or nil
@@ -13452,27 +13454,40 @@ do
 	-- The game just laid a bar out again (maybe with new icons: it reuses
 	-- them for other spells; their places were caught by GameSetPoint): new
 	-- goals the same frame.
+	-- (Only that bar's icons: a target change lays the three bars out one
+	-- after another in a frame, and each hook placed all three: 3 x 3 bar
+	-- passes, 0.4 to 1.3 ms each. /perf 2026-12-17.)
 	local hooked, relaying = {}, false
-	local function LaidOut()
-		if relaying then return end
-		relaying = true
-		ns.CenterCooldownIcons()
-		relaying = false
+	local laidOut = {} -- [bar name] = its hook function, made once
+	local function LaidOutFn(name)
+		local fn = laidOut[name]
+		if not fn then
+			fn = ns.Profiled("Cooldown bar laid out (hook)", function()
+				if relaying then return end
+				relaying = true
+				ns.CenterCooldownIcons(name)
+				relaying = false
+			end)
+			laidOut[name] = fn
+		end
+		return fn
 	end
-	LaidOut = ns.Profiled("Cooldown bar laid out (hook)", LaidOut)
 
 	local function HookBars()
 		for name in pairs(ns.COOLDOWN_CENTER_BARS) do
 			local viewer = _G[name]
 			if not hooked[name] and type(viewer) == "table" and type(viewer.Layout) == "function" then
 				hooked[name] = true
-				ns.TimedHook("Frames.lua", viewer, "Layout", LaidOut)
+				ns.TimedHook("Frames.lua", viewer, "Layout", LaidOutFn(name))
 			end
 		end
 	end
 
 	-- Each pass of the When ready check: every centered bar's goals.
-	function ns.CenterCooldownIcons()
+	-- (only: one bar's name, from its own Layout hook: that bar's icons are
+	-- taken and placed, the others' goals and places stay as the last full
+	-- pass left them.)
+	function ns.CenterCooldownIcons(only)
 		local on = false
 		for _, group in pairs(ns.COOLDOWN_CENTER_BARS) do
 			on = on or ns.CooldownGroupCentered(group)
@@ -13482,20 +13497,31 @@ do
 		if on and ns.FeatureYieldedTo("cooldownCenter") then on = false end
 		if not on and not next(putAt) then return end
 		if on then HookBars() end
-		wipe(wanted)
+		local barOf = shownIn.barOf
+		if only then
+			for icon in pairs(wanted) do
+				if barOf[icon] == only then wanted[icon] = nil end
+			end
+		else
+			wipe(wanted)
+		end
 		local editMode = _G.EditModeManagerFrame
 		if on and not (editMode and editMode.IsEditModeActive and ns.Flag(editMode:IsEditModeActive())) then
-			for _, icons in pairs(barIcons) do wipe(icons) end
-			EachCooldownIcon(Collect, true)
-			for _, icons in pairs(barIcons) do
-				if #icons > 1 then PlaceBar(icons) end
+			if only then
+				if barIcons[only] then wipe(barIcons[only]) end
+			else
+				for _, icons in pairs(barIcons) do wipe(icons) end
+			end
+			EachCooldownIcon(Collect, true, only)
+			for bar, icons in pairs(barIcons) do
+				if #icons > 1 and (not only or bar == only) then PlaceBar(icons) end
 			end
 		end
 		for icon in pairs(putAt) do
-			if not wanted[icon] then PutBack(icon) end
+			if not wanted[icon] and (not only or barOf[icon] == only) then PutBack(icon) end
 		end
 		for icon in pairs(goal) do
-			if not wanted[icon] then goal[icon] = nil end
+			if not wanted[icon] and (not only or barOf[icon] == only) then goal[icon] = nil end
 		end
 		-- (New goals: slid from the next tick, UpdateReadyOnly.)
 		if next(goal) then ns.readyPace.slide = true end

@@ -688,6 +688,18 @@ time doubled whole plate passes (retail minute): both fixed before landing. Test
 (3 speed-watch fails are HEAD's too), platefadestepmatrix; kit pace restevent. Full table:
 side-session-notes event-audit.md.
 
+2026-12-17 /perf (forever, normal run 13:01, calm CineMode, 0.354 ms a frame, 9 of 2370 frames over
+5 ms; the hitches are target changes). Two fixes, not yet measured in game:
+1. Cooldown bar Layout hooks (Frames.lua LaidOut): a target change lays the 3 bars out one after
+another and each hook ran the pass over all 3 bars (9 bar walks, 0.4-1.3 ms a hook). Each hook now
+takes and places its own bar (ns.CenterCooldownIcons(name), EachCooldownIcon's onlyBar, shownIn.barOf).
+Expected: 9 -> 3 bar walks a target change, ~1-2.5 ms off the worst frames. Offline cdmlayouthook.lua:
+the same places as three full passes, 15 pool walks vs 45, a left icon put back by its own bar's hook,
+another bar's hook leaves a bar alone.
+Leads left (not built): UpdateFrames' full walk every 2 s (DIRTY_FULL_EVERY, 0.7 ms on 6 of 9 passes),
+detached parts' SetAlpha every fade step (threshold 0.02), garbage of UpdateReadyOnly and
+BuildManagedListStep (source unconfirmed: bench `/cine debug perf` first).
+
 ## Ruled out
 
 - Skipping the detached parts walk for roots walked before and unchanged (fix 22's

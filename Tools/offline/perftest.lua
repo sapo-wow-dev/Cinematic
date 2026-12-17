@@ -35,6 +35,8 @@ local GAME_ONLY = {
 	{ "play", "the recording didn't start" }, { "pullframe", "the recording didn't start" },
 	-- (The stand-in's parts have no alpha to fade, and its calls cost alike: fadestep, B77.)
 	{ "fadestep", "the parts were taken and faded" }, { "fadestep", "a fade step at least" },
+	-- (Its old and new cost alike on the stand-in: cdmlayouts, 2026-12-17 /perf.)
+	{ "cdmlayouts", "bar hooks at least" },
 }
 local function GameOnly(line)
 	for _, each in ipairs(GAME_ONLY) do
@@ -267,6 +269,11 @@ local function RunClient(client)
 	-- (B77, 2026-12-17: the fade step's old and new on 600 parts, the same alphas.)
 	Check("fadestep ran and its part alphas match old and new", Has(log, "part alphas after one step") ~= nil
 		and Has(log, "verdict FAIL: the same part alphas") == nil, Has(log, "part alphas after one step"))
+	-- (2026-12-17 /perf: the cooldown bar hooks, old and new. The stand-in
+	-- has no Cooldown Manager bars: that step says so and skips.)
+	Check("cdmlayouts ran, or said why it skipped, and no place differs",
+		(Has(log, "cdmlayouts") ~= nil or Has(log, "Cooldown Manager bars") ~= nil)
+		and Has(log, "verdict FAIL cdmlayouts: the same icon places") == nil, Has(log, "cdmlayouts") or Has(log, "Cooldown Manager bars"))
 	print("  (skipped, a player's part: " .. (#skipped > 0 and table.concat(skipped, ", ") or "none") .. ")")
 	-- (Not finished: the log's last lines say which step it stood in, 2026-12-04.)
 	if not done then

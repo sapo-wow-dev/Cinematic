@@ -7749,6 +7749,73 @@ ns.TestKit.Define({
 				ns.SyncDetached(root)
 				root:Hide()
 			end },
+		-- (2026-12-17 /perf, fix card 2026-12-17-cooldown-bar-layout-hook: each of the three
+		-- cooldown bars' Layout hooks placed all three bars. Timed old (a full pass each) and
+		-- new (the bar's own), the same icon places both. Offline: Tools/offline/cdmlayouthook.lua.)
+		{ key = "cdmlayouts", title = "a target change's three cooldown bar Layout hooks, old (a full pass each) and new (the bar's own)",
+			seconds = 20,
+			run = function(r)
+				if InCombatLockdown() then return r:Skip("in a fight: out of one first") end
+				if not (ns.CenterCooldownIcons and ns.COOLDOWN_CENTER_BARS and ns.EachCooldownIcon) then
+					return r:Skip("no cooldown centering code")
+				end
+				local bars = {}
+				for name in pairs(ns.COOLDOWN_CENTER_BARS) do
+					if _G[name] and _G[name].IsShown and _G[name]:IsShown() then bars[#bars + 1] = name end
+				end
+				table.sort(bars)
+				if #bars < 2 then return r:Skip("fewer than two Cooldown Manager bars shown: turn on two in Edit Mode") end
+				if ns.FeatureYieldedTo and ns.FeatureYieldedTo("cooldownCenter") then
+					return r:Skip("another addon lays the cooldown bars out")
+				end
+				-- (Close the gaps on for the run, each bar's own setting put back after.)
+				local defaults = ns.db.cooldownGroupDefaults
+				local saved = {}
+				for _, group in pairs(ns.COOLDOWN_CENTER_BARS) do
+					local set = defaults[group]
+					saved[group] = { had = set ~= nil, center = set and set.center }
+					defaults[group] = set or {}
+					defaults[group].center = true
+				end
+				local function Restore()
+					for group, was in pairs(saved) do
+						if not was.had then defaults[group] = nil else defaults[group].center = was.center end
+					end
+					ns.CenterCooldownIcons()
+				end
+				local function Places()
+					local out = {}
+					ns.EachCooldownIcon(function(icon, _, bar)
+						local ok, _, _, _, x, y = pcall(icon.GetPoint, icon, 1)
+						out[#out + 1] = bar:sub(1, 3) .. (ok and ("%.1f,%.1f"):format(tonumber(x) or 0, tonumber(y) or 0) or "?")
+					end, true)
+					table.sort(out)
+					return #out, table.concat(out, " ")
+				end
+				local function AllFull() for _ = 1, #bars do ns.CenterCooldownIcons() end end
+				local function EachOwn() for _, name in ipairs(bars) do ns.CenterCooldownIcons(name) end end
+				local ok, err = pcall(function()
+					ns.CenterCooldownIcons()
+					AllFull()
+					local oldCount, oldPlaces = Places()
+					local old = Bench(r, "cdmlayouts-old", "three bar hooks, a full pass each", AllFull)
+					ns.CenterCooldownIcons()
+					EachOwn()
+					local newCount, newPlaces = Places()
+					local new = Bench(r, "cdmlayouts", "three bar hooks, each its own bar", EachOwn)
+					r:Log(("%d icons in %d bars; places the same: %s"):format(oldCount, #bars, tostring(oldPlaces == newPlaces)))
+					r:Verdict(oldCount == newCount and oldPlaces == newPlaces, "the same icon places old and new")
+					if old and new then
+						r:Log(("  bar hooks: %.3f -> %.3f ms a target change, %.2f -> %.2f KB"):format(old.avg, new.avg,
+							old.kbCall, new.kbCall))
+						if old.avg > 0.05 then
+							r:Verdict(new.avg < old.avg * 0.7, ("bar hooks at least 30%% cheaper: %.3f -> %.3f ms"):format(old.avg, new.avg))
+						end
+					end
+				end)
+				Restore()
+				if not ok then r:Fail("cdmlayouts errored: " .. tostring(err)) end
+			end },
 		{ key = "walkreal", title = "walking for real against standing still: every timed part, by how much it grows",
 			seconds = 30,
 			run = function(r)
