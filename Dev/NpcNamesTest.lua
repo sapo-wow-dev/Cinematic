@@ -1330,10 +1330,13 @@ local function Markers(r)
 end
 
 local steps = { { key = "ready", title = "stand close to NPCs whose names show", seconds = SETUP, run = Ready } }
-for index, spec in ipairs(STEPS) do
-	steps[#steps + 1] = { key = spec.key:gsub(" ", ""), title = spec.say, seconds = STEP, handsOff = true,
-		run = SpecStep(index, spec) }
-end
+-- (Written out one by one, not in a loop: Tools/testqueue.py reads a loop as ONE step, so a run could not name
+-- "turnleft" and its numbers were off by four, 2026-12-17. Keys are STEPS' keys without the space.)
+steps[#steps + 1] = { key = "still", title = STEPS[1].say, seconds = STEP, handsOff = true, run = SpecStep(1, STEPS[1]) }
+steps[#steps + 1] = { key = "turnleft", title = STEPS[2].say, seconds = STEP, handsOff = true, run = SpecStep(2, STEPS[2]) }
+steps[#steps + 1] = { key = "turnright", title = STEPS[3].say, seconds = STEP, handsOff = true, run = SpecStep(3, STEPS[3]) }
+steps[#steps + 1] = { key = "fastleft", title = STEPS[4].say, seconds = STEP, handsOff = true, run = SpecStep(4, STEPS[4]) }
+steps[#steps + 1] = { key = "fastright", title = STEPS[5].say, seconds = STEP, handsOff = true, run = SpecStep(5, STEPS[5]) }
 steps[#steps + 1] = { key = "play", title = "play among NPCs and mobs, fight one", seconds = PLAY, run = Play }
 steps[#steps + 1] = { key = "pool", title = "stand close to an NPC whose name shows; old way, then fixed",
 	seconds = 2 * (AWAY + 2 + BACK + 1), run = Pool }

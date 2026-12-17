@@ -100,6 +100,11 @@ ns.ChatCamImmersive = function() return false end
 Minimap.GetZoom = function() return 0 end
 Minimap.SetZoom = function() end
 Minimap.GetZoomLevels = function() return 3 end
+-- (Parked at every fade on Forever now (B75): ParkFullSize reads its scale.)
+Minimap.GetEffectiveScale = function() return 1 end
+Minimap.GetRect = function() return 1000, 600, 140, 140 end
+-- (The mouse far from everything: the parked map's spot box is asked for it.)
+ns.CursorPosition = function() return 900, 50 end
 -- luacheck: pop
 
 local failed = 0
