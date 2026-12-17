@@ -91,6 +91,19 @@ if parts and parts.featureTable then
 	Check(parts.tabHosts[1]:IsShown() and not parts.tabHosts[2]:IsShown(), "tab 1 picked: the Recording tab shows, By feature hides")
 	Check(parts.partTable:GetParent() == parts.tabHosts[1], "the Recording tab's table moved onto the first tab")
 	Check(parts.graph:GetParent() == parts.tabHosts[1], "...and its graph")
+
+	-- Performance mode: one card a lever, every card and its switch at the same left
+	-- edge (the first build hung each switch from the last row's text and stepped them in,
+	-- the user 2026-12-17 "looks terrible").
+	parts.PickTab(3)
+	local levers = 0
+	for i, one in ipairs(parts.perfCards or {}) do
+		levers = levers + 1
+		local _, _, _, x = one.card:GetPoint(1)
+		Check(x == 0, "card " .. i .. " sits at the same left edge, no step in: " .. tostring(x))
+		Check(one.cost:GetText() ~= nil and one.text:GetText() ~= nil, "card " .. i .. " has its cost and its text")
+	end
+	Check(levers == #ns.PERF_LEVERS, "one card a lever: " .. levers)
 end
 
 -- What a roll-up costs

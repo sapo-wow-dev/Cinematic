@@ -1578,18 +1578,47 @@ function ns.CreateProfilerPanel(kit)
 	perfNote:SetJustifyH("LEFT")
 	perfNote:SetText(L["Each switch makes one loop of Cinematic run half as often, for less CPU. All off to start with. " ..
 		"The figures are from your last recording (the Recording tab); record again with one on to see its saving."])
-	local perfCosts, perfFor = {}, nil
+	local perfCosts, perfFor, perfCards = {}, nil, {}
 	do
-		local previous, gap = perfNote, -14
-		for _, lever in ipairs(ns.PERF_LEVERS) do
-			local check = kit.Check(perfHost, lever.key, lever.name, lever.what .. " " .. lever.effect)
-			check:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, gap)
-			local text = perfHost:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-			text:SetPoint("TOPLEFT", check, "BOTTOMLEFT", 26, 0)
-			text:SetPoint("RIGHT", content, "RIGHT", -16, 0)
+		-- One card a lever, the mock's look (Tools/perf-mode-menu-mock.html): the switch
+		-- and its name on top, its cost at the right, then what it does and what you'd see.
+		-- Every card hangs from the one before at the same left edge (a switch hung from
+		-- the last card's text stepped each row in by its own indent).
+		local previous = perfNote
+		for i, lever in ipairs(ns.PERF_LEVERS) do
+			local card = CreateFrame("Frame", nil, perfHost)
+			card:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, i == 1 and -12 or -6)
+			card:SetPoint("RIGHT", content, "RIGHT", -16, 0)
+			card:SetHeight(86)
+			local fill = card:CreateTexture(nil, "BACKGROUND")
+			fill:SetAllPoints()
+			fill:SetColorTexture(0.14, 0.13, 0.11, 0.7)
+			for _, edge in ipairs({ "TOP", "BOTTOM" }) do
+				local line = card:CreateTexture(nil, "BORDER")
+				line:SetColorTexture(0.29, 0.29, 0.27, 1)
+				line:SetHeight(1)
+				line:SetPoint(edge .. "LEFT")
+				line:SetPoint(edge .. "RIGHT")
+			end
+			for _, edge in ipairs({ "LEFT", "RIGHT" }) do
+				local line = card:CreateTexture(nil, "BORDER")
+				line:SetColorTexture(0.29, 0.29, 0.27, 1)
+				line:SetWidth(1)
+				line:SetPoint("TOP" .. edge)
+				line:SetPoint("BOTTOM" .. edge)
+			end
+			local check = kit.Check(card, lever.key, lever.name, lever.what .. " " .. lever.effect)
+			check:SetPoint("TOPLEFT", card, "TOPLEFT", 8, -6)
+			check.labelText:SetTextColor(1, 0.82, 0)
+			local cost = card:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+			cost:SetPoint("TOPRIGHT", card, "TOPRIGHT", -12, -12)
+			cost:SetJustifyH("RIGHT")
+			local text = card:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+			text:SetPoint("TOPLEFT", card, "TOPLEFT", 38, -34)
+			text:SetPoint("RIGHT", card, "RIGHT", -12, 0)
 			text:SetJustifyH("LEFT")
-			lever.text = text
-			previous, gap = text, -12
+			perfCards[i] = { card = card, cost = cost, text = text }
+			previous = card
 		end
 	end
 	function DrawPerf()
@@ -1604,11 +1633,13 @@ function ns.CreateProfilerPanel(kit)
 				end
 			end
 		end
-		for _, lever in ipairs(ns.PERF_LEVERS) do
+		for i, lever in ipairs(ns.PERF_LEVERS) do
 			local ms = perfCosts[lever.part]
-			lever.text:SetText(("%s\n|cffaaaaaa%s|r\n|cffffd100%s|r"):format(lever.what, lever.effect,
-				ms and L["Its loop cost %.3f ms a frame in your last recording."]:format(ms)
-				or L["Record on the Recording tab to see what it costs."]))
+			local one = perfCards[i]
+			one.cost:SetText(ms and ("|cffffd100" .. L["%.3f ms a frame"]:format(ms) .. "|r")
+				or ("|cff9a9a9a" .. L["Record on the Recording tab to see what it costs."] .. "|r"))
+			one.text:SetText(("%s\n|cff9a9a9a%s|r"):format(lever.what, lever.effect))
+			one.card:SetHeight(math.max(48, 34 + one.text:GetStringHeight() + 10))
 		end
 	end
 
@@ -1658,7 +1689,7 @@ function ns.CreateProfilerPanel(kit)
 	-- Dev/PerfTest.lua profilerpage.)
 	Adopt(switch) -- (the page as it was: onto the Recording tab)
 	ns.profilerPageParts = { graph = graph, addonTable = addonTable, partTable = partTable, featureTable = featureTable,
-		DrawFeatures = DrawFeatures, PickTab = PickTab, tabHosts = tabHosts,
+		DrawFeatures = DrawFeatures, PickTab = PickTab, tabHosts = tabHosts, perfCards = perfCards,
 		DrawGraph = DrawGraph, DrawAddons = DrawAddons, DrawRecording = DrawRecording, ReadAddons = ReadAddons }
 	end
 	ns.LazyPageBody(canvas, "Profiler", MakeBody)
