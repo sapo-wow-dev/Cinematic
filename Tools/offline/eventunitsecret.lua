@@ -706,7 +706,7 @@ do
 		"Addon support plate added", "Rare spotted card plate added", "Heal Vision plate unit", "Quest mob read",
 		"Marker watcher plate added", "Core plate added",
 		"Drain ring events", "Tracking change events",
-		"Kill streak combat log", "Tooltip player unit", "Quest objective tooltip" }
+		"Kill streak combat log", "Tooltip player unit" }
 	local seen = {}
 	for _, line in ipairs(safetyLines) do
 		for _, place in ipairs(places) do
