@@ -467,8 +467,8 @@ if cineBar then
 				tostring(cine.resetButton:IsShown()), table.concat(items, ", ")))
 	end
 	Header("first tab")
-	Check(cineBar.find:IsShown() and not box:IsShown() and rel == cineBar.find and cine.cineBlock:IsShown(),
-		"first tab: the search icon shown, the box put away, the CineMode block left of the icon")	-- (Reset page picked: its popup, for this page's settings.)
+	Check(not cineBar.find:IsShown() and box:IsShown() and (rel == box or rel == box.Left) and cine.cineBlock:IsShown(),
+		"first tab: the search box open by default (the user 2026-12-17), the CineMode block left of it")	-- (Reset page picked: its popup, for this page's settings.)
 	local popup, popupData
 	local keptPopup = ns.ShowPopup
 	ns.ShowPopup = function(name, _, _, data) popup, popupData = name, data end

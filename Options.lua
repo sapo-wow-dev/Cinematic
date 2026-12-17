@@ -4583,6 +4583,13 @@ function menu.MakePageBar(parent, box, opts)
 		if opts.searchMoved then opts.searchMoved() end
 	end
 	find:SetScript("OnClick", bar.OpenSearch)
+	-- (opts.open: made already open, no focus taken; the Cinematic page, the user
+	-- 2026-12-17. It shuts as any does once clicked into and left empty.)
+	if opts.open then
+		find:Hide()
+		box:Show()
+		PlaceStar()
+	end
 	box:HookScript("OnEditFocusLost", function(self)
 		if (self:GetText() or "") == "" then bar.ShutSearch() end
 	end)
@@ -7317,7 +7324,7 @@ function PageMakers.CreateRevealPanel()
 	-- the top row?"): one line, left of the search icon (placeHeader, where
 	-- the profile's name was); its short line hidden, its tooltip says it.
 	local BANNER_H = 26
-	local BIG_W, BIG_H = 34, 18
+	local BIG_W, BIG_H = 40, 20
 	local banner = CreateFrame("Button", nil, content)
 	-- (Just room for its words and switch.)
 	banner:SetSize(200, BANNER_H)
@@ -7332,27 +7339,17 @@ function PageMakers.CreateRevealPanel()
 	bannerGlow:SetColorTexture(1, 1, 1, 0.03)
 	banner.icon = banner:CreateTexture(nil, "ARTWORK")
 	banner.icon:SetSize(18, 18)
-	banner.icon:SetPoint("LEFT", 5, 0)
+	banner.icon:SetPoint("LEFT", 0, 0)
+	banner.icon:Hide() -- (flat: just the words and the switch, the user 2026-12-17)
 	banner.icon:SetTexture("Interface\\Icons\\INV_Misc_Spyglass_02")
 	banner.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 	banner.title = banner:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-	banner.title:SetPoint("LEFT", banner.icon, "RIGHT", 7, 0)
+	banner.title:SetPoint("LEFT", banner, "LEFT", 0, 0)
 	-- (The big switch: green with its knob at the right while CineMode is
 	-- set on, dark with it at the left while it's off.)
 	local big = CreateFrame("Button", nil, banner)
-	big:SetSize(BIG_W, BIG_H)
-	big:SetPoint("RIGHT", banner, "RIGHT", -5, 0)
-	big.edge = big:CreateTexture(nil, "BACKGROUND")
-	big.edge:SetAllPoints()
-	big.track = big:CreateTexture(nil, "BORDER")
-	big.track:SetPoint("TOPLEFT", 1, -1)
-	big.track:SetPoint("BOTTOMRIGHT", -1, 1)
-	big.knob = big:CreateTexture(nil, "ARTWORK")
-	big.knob:SetSize(BIG_H - 6, BIG_H - 6)
-	big.knob:SetTexture(ns.HELP_DISC) -- (round: a disc, tinted)
-	local bigHover = big:CreateTexture(nil, "HIGHLIGHT")
-	bigHover:SetAllPoints(big.track)
-	bigHover:SetColorTexture(1, 1, 1, 0.1)
+	ns.MakeSwitchLook(big, BIG_W, BIG_H) -- (the menus' green pill, as the rows')
+	big:SetPoint("RIGHT", banner, "RIGHT", 0, 0)
 	local function BannerTip(self)
 		local on = ns.lastCinematic
 		GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
@@ -7379,37 +7376,24 @@ function PageMakers.CreateRevealPanel()
 	local function PaintBanner()
 		if not ns.GetDB() then return end
 		if ns.lastCinematic then
-			banner.edge:SetColorTexture(0.18, 0.42, 0.23, 1)
-			banner.back:SetColorTexture(0.07, 0.15, 0.09, 0.95)
-			banner.title:SetText(L["CineMode is on"])
-			banner.title:SetTextColor(0.56, 0.89, 0.6)
-			banner.icon:SetDesaturated(false)
+			banner.edge:SetColorTexture(0, 0, 0, 0)
+			banner.back:SetColorTexture(0, 0, 0, 0)
+			banner.title:SetText(L["CineMode"])
+			banner.title:SetTextColor(1, 0.82, 0)
 			banner.reason, banner.page = nil, nil
 		else
 			local text, page = "", nil
 			if ns.CineOffReason then text, page = ns.CineOffReason() end
-			banner.edge:SetColorTexture(0.54, 0.17, 0.17, 1)
-			banner.back:SetColorTexture(0.2, 0.07, 0.07, 0.95)
-			banner.title:SetText(L["CineMode is off"])
-			banner.title:SetTextColor(1, 0.5, 0.5)
-			banner.icon:SetDesaturated(true)
+			banner.edge:SetColorTexture(0, 0, 0, 0)
+			banner.back:SetColorTexture(0, 0, 0, 0)
+			banner.title:SetText(L["CineMode"])
+			banner.title:SetTextColor(1, 0.82, 0)
 			banner.reason, banner.page = text, page or "CineMode"
 		end
 		-- (As wide as its words and switch need: icon, words, switch.)
 		local words = banner.title:GetStringWidth()
-		banner:SetWidth(5 + 18 + 7 + math.ceil(tonumber(words) or 0) + 12 + BIG_W + 5)
-		big.knob:ClearAllPoints()
-		if ns.IsCineModeOn() then
-			big.edge:SetColorTexture(0.42, 0.78, 0.48, 1)
-			big.track:SetColorTexture(0.23, 0.56, 0.29, 1)
-			big.knob:SetPoint("RIGHT", big, "RIGHT", -3, 0)
-			big.knob:SetVertexColor(0.92, 0.97, 0.92, 1)
-		else
-			big.edge:SetColorTexture(0.4, 0.4, 0.42, 1)
-			big.track:SetColorTexture(0.12, 0.12, 0.14, 1)
-			big.knob:SetPoint("LEFT", big, "LEFT", 3, 0)
-			big.knob:SetVertexColor(0.55, 0.55, 0.57, 1)
-		end
+		banner:SetWidth(math.ceil(tonumber(words) or 0) + 12 + BIG_W)
+		ns.PaintSwitchLook(big, ns.IsCineModeOn() and true or false)
 		for _, owner in ipairs({ banner, big }) do
 			if GameTooltip:IsOwned(owner) then BannerTip(owner) end
 		end
@@ -7461,7 +7445,7 @@ function PageMakers.CreateRevealPanel()
 	canvas.pageBar = menu.MakePageBar(content, searchBox, { anchor = { "TOPRIGHT", content, "TOPRIGHT", -16, -12 },
 		reset = function()
 			return not canvas.noReset and pageKeys[content] ~= nil and content or nil
-		end, left = 16, top = -19, searchMoved = function() canvas.placeHeader() end,
+		end, left = 16, top = -19, open = true, searchMoved = function() canvas.placeHeader() end,
 		moreText = L["Reset..."], moreTip = L["Reset this page's settings, or all of Cinematic."],
 		more = function()
 			-- (ADDON in capitals, the user 2026-12-10.)
