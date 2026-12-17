@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Overview: areas mock</title>
+<style>
+:root{--gold:#e2b53f;--ink:#e9e3d6;--dim:#8d846f;--line:#6b5326;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:#1a1a1a;color:var(--ink);font:13px system-ui,sans-serif}
+.page{width:760px;margin:20px auto;padding:10px 16px}
+h1{font:400 20px Georgia,serif;color:var(--gold);margin:0 0 4px}
+.sub{color:var(--dim);margin-bottom:12px}
+.cine{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px}
+.cine b{font:400 18px Georgia,serif;color:#ff8080}
+.start{display:flex;justify-content:space-between;align-items:center;margin:8px 0 14px}
+.start a,.open{color:var(--gold);font-size:11px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tile{height:224px;display:flex;flex-direction:column}
+.head{display:flex;justify-content:space-between;align-items:center;height:32px;border-bottom:1px solid #8a7333;font:400 17px Georgia,serif;color:var(--gold)}
+.list{flex:1;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:thin;scrollbar-color:#bf9f40 #2a2a2a}
+.list>div{height:24px;display:flex;align-items:center;scroll-snap-align:start}
+.area{color:var(--gold);font:400 14px Georgia,serif}
+.item{padding-left:12px;gap:6px}
+.item .ic{width:18px;height:18px;border-radius:3px;background:#555}
+.item .n{flex:1}
+.hl{cursor:pointer}.hl:hover{color:#fff}.foot{display:flex;justify-content:space-between;height:24px;align-items:center;color:var(--dim);font-size:11px}
+.sw{width:32px;height:16px;border-radius:8px;background:#121214;border:1px solid #59595e;position:relative;flex:none}
+.sw:after{content:"";position:absolute;left:2px;top:2px;width:10px;height:10px;border-radius:50%;background:#808085}
+.sw.on{background:#3b8f4a;border-color:#6bc77a}.sw.on:after{left:18px;background:#ecf8ec}
+.sw.big{width:48px;height:24px;border-radius:12px}.sw.big:after{width:16px;height:16px;top:3px;left:3px}
+</style></head><body><div class="page">
+<h1>Overview</h1><div class="sub">CineMode, and the parts of Cinematic one by one.</div>
+<div class="cine"><div><b>CineMode is off</b><div class="sub">Nothing fades right now.</div></div><span class="sw big"></span></div>
+<div class="start"><span>Start in CineMode &nbsp;<span class="sw" style="display:inline-block;vertical-align:middle"></span></span><a>Fading, Calm Timer and more »</a></div>
+<div class="grid" id="g"></div></div>
+<script>
+const T=[
+["Interface",[["Combat",["Unit Frames","Personal Resources","Party & Raid","Action Bars","Gamepad Frames","Buffs & Debuffs","Cooldown Manager","Swing Timer","Combat Text"]],["Nameplates",["Nameplates","Names"]],["Info",["Chat","Minimap","Mouseover","Quest Tracker","Timers","Menus & Info"]],["Addons",["Advanced Frames"]]],18],
+["Camera",[["Special Cams",["Shoulder Cam"]],["Auto Cams",["Scenes","Triggers","Camera Scripts"]]],4],
+["Atmosphere",[["Visuals",["Tint","Letterbox","Weather","Screen Effects","Graphics+"]],["Audio",["Audio"]]],6],
+["Visions",[["Combat",["Heal Vision","Damage Vision","Vitals Vision","Range Vision"]],["World",["Quest Vision","Roll Vision","Duel Vision","Death Vision"]],["Moments",["Teleport Vision","Emote Vision","Card Vision"]]],11]];
+const g=document.getElementById('g');
+T.forEach(([name,areas,n],i)=>{
+ let rows='';areas.forEach(([a,items])=>{rows+=`<div class="area">${a}</div>`;items.forEach((x,k)=>rows+=`<div class="item"><span class="ic"></span><span class="n">${x}</span><span class="sw ${(i+k)%3==0?'on':''}"></span></div>`)});
+ g.insertAdjacentHTML('beforeend',`<div class="tile"><div class="head"><a class="hl">${name}</a><span class="sw ${i==3?'on':''}"></span></div><div class="list">${rows}</div></div>`)});
+</script></body></html>

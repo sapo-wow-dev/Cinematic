@@ -1,34 +1,41 @@
 -- The Overview page (2026-12-17, Tools/menu-simplify-plan.md, design in
--- Tools/menu-overview-design.md, redrawn as cards 2026-12-17 from
--- Tools/menu-overview-facelift-mock.html view A2): the first line under
--- Cinematic in the left list. A CineMode band (its switch, Start in CineMode,
--- a link to its fading settings) and four cards of one size, Interface,
--- Camera, Atmosphere and Visions. A card holds its hub's General switch as a
--- pill, a line on what the part is, and every page of the part as a row in a
--- list that scrolls inside the card: the page's icon and name (a click opens
--- the page) and a dot (a click flips the page's own switch). Every switch
--- here is one a page already has (ns.FlipPageSwitch, the CineMode banner's,
--- db.fadeUI): no new setting, no new saved key.
+-- Tools/menu-overview-design.md): the first line under Cinematic in the left
+-- list. A CineMode card (its switch, Start in CineMode, a link to its fading
+-- settings) and a card for each of Interface, Camera, Atmosphere and Visions.
+-- A card holds its hub's General switch in its heading, a line on
+-- what the part is, and every page of the part as a row: the page's icon and
+-- name (a click opens the page) and its own switch. Every switch here is one
+-- a page already has (ns.FlipPageSwitch, the CineMode banner's, db.fadeUI): no
+-- new setting, no new saved key.
+--
+-- Look (2026-12-17, the user: "2x2 scrolling tiles"): four sections of one
+-- size in two columns, the page itself fits one screen. A section's rows
+-- scroll inside it (the wheel or its thumb, a whole row at a time, so none
+-- is ever cut), seven showing at once. One column under 560 wide, where the
+-- page scrolls. Switches are the menus' green on/off pill.
 --
 -- Made the first time the page shows (ns.LazyPageBody); the rows made once and
 -- painted again after: as it shows, after a click, and as the options' Refresh
 -- runs while it's visible (four ns.HubCardPages walks, the states the hubs'
--- tabs read). A half-second tick while it shows paints the CineMode band only
--- (the banner's way), no table made.
+-- tabs read). A half-second tick while it shows paints the CineMode card only
+-- (the banner's way), no table made. A row that comes or goes moves the rows
+-- under it, and the cards, once, not per paint.
 local _, ns = ...
 local L = ns.L
 
-local PAD, GAP = 16, 12
+local GAP = 12
 local ROW_H = 24
-local CARD_H = 270
-local HERO_H, LINE_H = 66, 22
-local LIST_TOP, FOOT_H = 60, 26 -- (a card: its head and line over the list, its link under)
-local SEG_H = 18
+local LIST_ROWS = 8 -- (rows a section shows at once; the rest scroll, a whole row at a time)
+local HEAD_H = 32 -- (a section: its title (a link to the hub) and General switch)
+local FOOT_H = 0 -- (nothing under the list: the heading is the link)
+local TILE_H = HEAD_H + LIST_ROWS * ROW_H + FOOT_H
+local HERO_H = 0
+local WIDE_FROM = 560 -- (a page this wide: two columns, all on one screen; narrower: one column, the page scrolls)
 
 -- Each card: its hub (as ns.HubCardPages names it), the heading it shows, the
--- hub's General page (the pill in its heading), and a line on what it is. Its
--- rows are the hub's other pages that have a switch (not the Dev ones), in the
--- hub's order, taken where this client has the page.
+-- hub's General page (the switch in its heading), and a line on what it is.
+-- Its rows are the hub's other pages that have a switch (not the Dev ones), in
+-- the hub's order, taken where this client has the page.
 local TILES = {
 	{ hub = "UI Manager", label = "Interface", general = "HUD:hud", about = "The parts of your screen CineMode fades." },
 	{ hub = "Camera", label = "Camera", general = "Cameras", about = "How the camera moves and frames you." },
@@ -37,19 +44,16 @@ local TILES = {
 }
 ns.OVERVIEW_TILES = TILES -- (the tests')
 
-local OFF_COLOR, ON_COLOR = { 0.42, 0.13, 0.11 }, { 0.15, 0.3, 0.52 }
-local EDGE, FILL = { 0.42, 0.33, 0.15, 0.9 }, { 0.09, 0.08, 0.06, 0.9 }
+local DIVIDER = { 0.55, 0.45, 0.2, 0.6 } -- (the game's heading line, as Combat's on the Interface page)
 
--- A box with a one-pixel edge (two textures), the band's and the cards'.
-local function Box(frame)
-	local edge = frame:CreateTexture(nil, "BACKGROUND")
-	edge:SetAllPoints()
-	edge:SetColorTexture(EDGE[1], EDGE[2], EDGE[3], EDGE[4])
-	local fill = frame:CreateTexture(nil, "BORDER")
-	fill:SetPoint("TOPLEFT", 1, -1)
-	fill:SetPoint("BOTTOMRIGHT", -1, 1)
-	fill:SetColorTexture(FILL[1], FILL[2], FILL[3], FILL[4])
-	return fill
+-- A thin line under a heading (one texture), as the pages' section headings have.
+local function Divider(parent, left, right, y)
+	local line = parent:CreateTexture(nil, "ARTWORK")
+	line:SetHeight(1)
+	line:SetPoint("TOPLEFT", parent, "TOPLEFT", left, y)
+	line:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -right, y)
+	line:SetColorTexture(DIVIDER[1], DIVIDER[2], DIVIDER[3], DIVIDER[4])
+	return line
 end
 
 -- What a switch built here has for the tests and the tips: painted (the state
@@ -63,107 +67,34 @@ local function Tip(self)
 	GameTooltip:Show()
 end
 
--- Off | On, two flat buttons side by side (the CineMode band's big switch).
-local function MakeSegment(parent, onPick)
-	local box = CreateFrame("Frame", nil, parent)
-	box:SetHeight(SEG_H + 6)
-	local names = { L["Off"], L["On"] }
-	box.buttons = {}
-	local width = 0
-	for i = 1, 2 do
-		local button = CreateFrame("Button", nil, box)
-		button:SetHeight(SEG_H + 6)
-		button.edge = button:CreateTexture(nil, "BACKGROUND")
-		button.edge:SetAllPoints()
-		button.edge:SetColorTexture(0.35, 0.35, 0.37, 1)
-		button.bg = button:CreateTexture(nil, "BORDER")
-		button.bg:SetPoint("TOPLEFT", 1, -1)
-		button.bg:SetPoint("BOTTOMRIGHT", -1, 1)
-		local hover = button:CreateTexture(nil, "HIGHLIGHT")
-		hover:SetAllPoints(button.bg)
-		hover:SetColorTexture(1, 1, 1, 0.08)
-		button.label = button:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-		button.label:SetPoint("CENTER", 0, 0)
-		button.label:SetText(names[i])
-		local w = math.max(40, math.ceil(button.label:GetStringWidth()) + 24)
-		button:SetWidth(w)
-		button:SetPoint("LEFT", box, "LEFT", width, 0)
-		width = width + w - 1
-		button:SetScript("OnClick", function() onPick(i == 2) end)
-		button:SetScript("OnEnter", function(self) Tip(box) end)
-		button:SetScript("OnLeave", function() GameTooltip:Hide() end)
-		box.buttons[i] = button
+-- The menus' one on/off switch (ns.MakeSwitchLook: the green pill with a round
+-- knob, as the CineMode page's), 32 x 16 in the rows and the heading, bigger
+-- (2:1) for CineMode's.
+local function MakeToggle(parent, onPick, big)
+	local toggle = CreateFrame("Button", nil, parent)
+	ns.MakeSwitchLook(toggle, big and 48 or 32, big and 24 or 16)
+	toggle.Pick = onPick
+	toggle:SetScript("OnClick", function(self) onPick(not self.painted) end)
+	toggle:SetScript("OnEnter", Tip)
+	toggle:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	function toggle.Paint(on, inert)
+		toggle.painted, toggle.inert = on and true or false, inert and true or false
+		ns.PaintSwitchLook(toggle, toggle.painted, toggle.inert)
 	end
-	box:SetWidth(width + 1)
-	box.Pick = onPick
-	function box.Paint(on, inert)
-		box.painted, box.inert = on and true or false, inert and true or false
-		for i, button in ipairs(box.buttons) do
-			local picked = (i == 2) == box.painted
-			local color = picked and (i == 2 and ON_COLOR or OFF_COLOR) or nil
-			if color then
-				button.bg:SetColorTexture(color[1], color[2], color[3], 1)
-			else
-				button.bg:SetColorTexture(0.06, 0.06, 0.07, 1)
-			end
-			local tone = picked and 1 or 0.7
-			button.label:SetTextColor(tone, tone, tone)
-			button:SetAlpha(inert and (picked and 0.7 or 0.35) or 1)
-		end
-	end
-	return box
+	return toggle
 end
 
--- A pill switch (a track and a knob): a card's General switch, Start in CineMode.
-local function MakePill(parent, onPick)
-	local pill = CreateFrame("Button", nil, parent)
-	pill:SetSize(34, 18)
-	pill.edge = pill:CreateTexture(nil, "BACKGROUND")
-	pill.edge:SetAllPoints()
-	pill.edge:SetColorTexture(0.35, 0.3, 0.2, 1)
-	pill.track = pill:CreateTexture(nil, "BORDER")
-	pill.track:SetPoint("TOPLEFT", 1, -1)
-	pill.track:SetPoint("BOTTOMRIGHT", -1, 1)
-	pill.knob = pill:CreateTexture(nil, "ARTWORK")
-	pill.knob:SetSize(12, 12)
-	pill.Pick = onPick
-	pill:SetScript("OnClick", function(self) onPick(not self.painted) end)
-	pill:SetScript("OnEnter", Tip)
-	pill:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	function pill.Paint(on, inert)
-		pill.painted, pill.inert = on and true or false, inert and true or false
-		pill.knob:ClearAllPoints()
-		if pill.painted then
-			pill.track:SetColorTexture(ON_COLOR[1], ON_COLOR[2], ON_COLOR[3], 1)
-			pill.knob:SetPoint("RIGHT", pill, "RIGHT", -3, 0)
-			pill.knob:SetColorTexture(1, 1, 1, 1)
-		else
-			pill.track:SetColorTexture(0.1, 0.09, 0.07, 1)
-			pill.knob:SetPoint("LEFT", pill, "LEFT", 3, 0)
-			pill.knob:SetColorTexture(0.55, 0.52, 0.46, 1)
-		end
-		pill:SetAlpha(inert and 0.5 or 1)
-	end
-	return pill
-end
-
--- A status dot that is a row's switch.
-local function MakeDot(parent, onPick)
-	local dot = CreateFrame("Button", nil, parent)
-	dot:SetSize(ROW_H - 4, ROW_H - 4)
-	dot.icon = dot:CreateTexture(nil, "ARTWORK")
-	dot.icon:SetSize(10, 10)
-	dot.icon:SetPoint("CENTER")
-	dot.Pick = onPick
-	dot:SetScript("OnClick", function(self) onPick(not self.painted) end)
-	dot:SetScript("OnEnter", Tip)
-	dot:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	function dot.Paint(on, inert)
-		dot.painted, dot.inert = on and true or false, inert and true or false
-		if dot.painted then dot.icon:SetColorTexture(0.44, 0.75, 0.45, 1) else dot.icon:SetColorTexture(0.3, 0.28, 0.24, 1) end
-		dot:SetAlpha(inert and 0.5 or 1)
-	end
-	return dot
+-- A link in the gold of the game's own: a button with its text, white pointed at.
+local function MakeLink(parent, text, onClick)
+	local link = CreateFrame("Button", nil, parent)
+	link.text = link:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	link.text:SetPoint("RIGHT")
+	link.text:SetText(text)
+	link:SetSize(math.ceil(link.text:GetStringWidth()) + 4, 16)
+	link:SetScript("OnClick", onClick)
+	link:SetScript("OnEnter", function(self) self.text:SetTextColor(1, 1, 1) end)
+	link:SetScript("OnLeave", function(self) self.text:SetTextColor(1, 0.82, 0) end)
+	return link
 end
 
 -- Why a row can't be flipped from here (a page held by its hub's General
@@ -174,68 +105,64 @@ local function InertLine(state)
 	if state.fixed then return L["On and off with the General page's switch."] end
 end
 
-function ns.CreateOverviewPage(kit)
-	local canvas, content = kit.CreateScrollPage(true)
-	local title = kit.Label(content, "GameFontNormalLarge", L["Overview"])
-	title:SetPoint("TOPLEFT", PAD, -PAD)
-	local intro = kit.PageIntro(content, title, L["CineMode, and the parts of Cinematic one by one."])
-
-	-- (Everything below is made the first time the page is needed, as the
-	-- other pages' bodies are: lazyPages.)
+-- The Overview tab's body, made into the Cinematic page's tab frame the first
+-- time the tab is picked (Options.lua's FillOverview): the frame it gives has
+-- Refresh() (paints it as the settings are now) and is the tests' door
+-- (overviewTiles, overviewCard, overviewCine, overviewPaint).
+function ns.MakeOverviewInto(parent, kit)
+	local content = CreateFrame("Frame", nil, parent)
+	local canvas = content -- (what the tests read the fields off)
+	content:SetHeight(2 * (TILE_H + GAP))
+	content:SetWidth(math.max(300, parent:GetWidth() or 0))
 	local function MakeBody()
 		local tiles = {}
-		local Repaint, PaintCine -- (below)
+		local Repaint, PaintCine, Layout -- (below)
+		local layoutDirty = true
 
-		-- The CineMode band ----------------------------------------------
+		-- The CineMode card ---------------------------------------------
 		local card = CreateFrame("Frame", nil, content)
-		Box(card)
-		card:SetPoint("TOPLEFT", intro, "BOTTOMLEFT", 0, -12)
+		card:SetPoint("TOPLEFT", content, "TOPLEFT", 0, 0)
 		card:SetHeight(HERO_H)
+		card:Hide() -- (a duplicate of the page's CineMode status block, the user)
 		card.searchSkip = true -- (the settings' own pages are what search finds)
-		local status = kit.Label(card, "GameFontNormalLarge", "")
-		status:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -12)
-		local note = kit.Label(card, "GameFontHighlightSmall", "")
-		note:SetTextColor(0.65, 0.62, 0.55)
-		note:SetPoint("TOPLEFT", status, "BOTTOMLEFT", 0, -4)
-		local cineSwitch = MakeSegment(card, function(want)
+		local status = kit.Label(card, "GameFontNormalLarge", L["CineMode"])
+		status:SetPoint("TOPLEFT", card, "TOPLEFT", 2, -4)
+		local cineSwitch = MakeToggle(card, function(want)
 			if want ~= (ns.IsCineModeOn() and true or false) and Cinematic_ToggleCineMode then
 				Cinematic_ToggleCineMode()
 			end
 			PaintCine(true)
-		end)
-		cineSwitch:SetPoint("RIGHT", card, "RIGHT", -14, 0)
-		note:SetPoint("RIGHT", cineSwitch, "LEFT", -12, 0)
-		note:SetJustifyH("LEFT")
-		note:SetJustifyV("TOP")
-		note:SetHeight(26) -- (two lines of room: a longer language wraps)
+		end, true)
+		cineSwitch:SetPoint("TOPRIGHT", card, "TOPRIGHT", -2, -2)
 
-		-- Under it: Start in CineMode (db.fadeUI as the Settings tab's box has it)
-		-- and the link to the fading settings, which stay on the Settings tab.
-		local startSwitch = MakePill(content, function(want)
+		-- Inside it: Start in CineMode (db.fadeUI as the Settings tab's box has
+		-- it), then the link to the fading settings, which stay on the Settings tab.
+		local startLabel = kit.Label(card, "GameFontHighlight", L["Start in CineMode"])
+		startLabel:SetPoint("TOPLEFT", card, "TOPLEFT", 2, -36)
+		local startSwitch = MakeToggle(card, function(want)
 			local db = ns.GetDB()
 			if db then db.fadeUI = want end
 			if kit.Refresh then kit.Refresh() end
 			PaintCine(true)
 		end)
-		startSwitch:SetPoint("TOPLEFT", card, "BOTTOMLEFT", 6, -8)
-		local startLabel = kit.Label(content, "GameFontHighlight", L["Start in CineMode"])
-		startLabel:SetPoint("LEFT", startSwitch, "RIGHT", 8, 0)
-		local startHit = CreateFrame("Frame", nil, content)
-		startHit:SetAllPoints(startLabel)
+		startSwitch:SetPoint("LEFT", startLabel, "RIGHT", 10, 0)
+		local startHit = CreateFrame("Frame", nil, card)
+		startHit:SetPoint("TOPLEFT", startLabel, "TOPLEFT", 0, 0)
+		startHit:SetPoint("BOTTOMRIGHT", startLabel, "BOTTOMRIGHT", 0, 0)
 		startHit:EnableMouse(true)
 		kit.Tooltip(startHit, L["CineMode turns on by itself between fights and fades the UI."])
-		local fading = CreateFrame("Button", nil, content)
-		fading.text = fading:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-		fading.text:SetPoint("RIGHT")
-		fading.text:SetText(L["Fading, Calm Timer and more »"])
-		fading:SetSize(math.ceil(fading.text:GetStringWidth()) + 4, 16)
-		fading:SetPoint("TOPRIGHT", card, "BOTTOMRIGHT", -2, -9)
-		fading:SetScript("OnClick", function()
+		local fading = MakeLink(card, L["Fading, Calm Timer and more »"], function()
 			if ns.OpenCineModeSettings then ns.OpenCineModeSettings() end
 		end)
-		fading:SetScript("OnEnter", function(self) self.text:SetTextColor(1, 1, 1) end)
-		fading:SetScript("OnLeave", function(self) self.text:SetTextColor(1, 0.82, 0) end)
-		startSwitch.searchSkip, startLabel.searchSkip, fading.searchSkip = true, true, true
+		fading:SetPoint("RIGHT", cineSwitch, "LEFT", -14, 0)
+		card.startSwitch = startSwitch
+		-- (Start in CineMode: hidden for now, 2026-12-17, the user. Made, so its
+		-- saved key and the tests' press still reach it; the Settings tab has the box.)
+		startLabel:Hide()
+		startSwitch:Hide()
+		startHit:Hide()
+		fading:Hide() -- (the link to the fading settings: hidden too, the user)
+		startSwitch.searchSkip, startLabel.searchSkip, fading.searchSkip, startHit.searchSkip = true, true, true, true
 
 		local shownCine, shownOn, shownStart
 		function PaintCine(force)
@@ -245,10 +172,6 @@ function ns.CreateOverviewPage(kit)
 				db.fadeUI and true or false
 			if not force and lit == shownCine and on == shownOn and start == shownStart then return end
 			shownCine, shownOn, shownStart = lit, on, start
-			status:SetText(lit and L["CineMode is on"] or L["CineMode is off"])
-			if lit then status:SetTextColor(0.56, 0.89, 0.6) else status:SetTextColor(1, 0.5, 0.5) end
-			note:SetText(lit and L["Your interface fades away but comes back when you need it to."]
-				or L["Nothing fades right now."])
 			cineSwitch.Paint(on)
 			startSwitch.Paint(start)
 		end
@@ -269,46 +192,70 @@ function ns.CreateOverviewPage(kit)
 			PaintCine()
 		end
 
-		-- The list's scroll: the wheel moves it, at an end the page's own scroll
-		-- takes the turn; a thin thumb shows where it is.
+		-- The list's scroll: the wheel and the thumb move it a whole row at a time.
 		local function MakeList(tile)
 			local list = CreateFrame("ScrollFrame", nil, tile)
-			list:SetPoint("TOPLEFT", tile, "TOPLEFT", 6, -LIST_TOP)
-			list:SetPoint("BOTTOMRIGHT", tile, "BOTTOMRIGHT", -14, FOOT_H + 4)
+			list:SetPoint("TOPLEFT", tile, "TOPLEFT", 0, -HEAD_H)
+			list:SetPoint("BOTTOMRIGHT", tile, "BOTTOMRIGHT", -10, FOOT_H) -- (TILE_H: seven rows between)
 			local child = CreateFrame("Frame", nil, list)
 			child:SetSize(1, 1)
 			list:SetScrollChild(child)
-			local thumb = tile:CreateTexture(nil, "OVERLAY")
-			thumb:SetColorTexture(0.42, 0.33, 0.15, 1)
-			thumb:SetWidth(4)
+			local track = tile:CreateTexture(nil, "ARTWORK")
+			track:SetColorTexture(1, 1, 1, 0.06)
+			track:SetWidth(4)
+			track:SetPoint("TOPRIGHT", tile, "TOPRIGHT", -2, -HEAD_H)
+			track:SetHeight(LIST_ROWS * ROW_H)
+			local thumb = CreateFrame("Button", nil, tile)
+			thumb:SetWidth(8)
+			local fill = thumb:CreateTexture(nil, "OVERLAY")
+			fill:SetPoint("TOPLEFT", 2, 0)
+			fill:SetPoint("BOTTOMRIGHT", -2, 0)
+			fill:SetColorTexture(0.75, 0.62, 0.25, 0.9)
 			local function Thumb()
-				local range, height = list:GetVerticalScrollRange() or 0, list:GetHeight() or 0
-				if range <= 0 or height <= 0 then thumb:Hide() return end
-				local total = range + height
-				local size = math.max(16, height * height / total)
+				local range = list:GetVerticalScrollRange() or 0
+				if range <= 0 then thumb:Hide() track:Hide() return end
+				local height = LIST_ROWS * ROW_H
+				local size = math.max(18, height * height / (range + height))
 				thumb:SetHeight(size)
 				thumb:ClearAllPoints()
-				thumb:SetPoint("TOPRIGHT", list, "TOPRIGHT", 10, -(list:GetVerticalScroll() / range) * (height - size))
+				thumb:SetPoint("TOPRIGHT", tile, "TOPRIGHT", -0, -HEAD_H - (list:GetVerticalScroll() / range) * (height - size))
 				thumb:Show()
+				track:Show()
 			end
+			local snapping
 			list:SetScript("OnVerticalScroll", function(self, offset)
-				self:SetVerticalScroll(offset)
+				local snapped = math.floor(offset / ROW_H + 0.5) * ROW_H
+				if snapped ~= offset and not snapping then
+					snapping = true
+					self:SetVerticalScroll(snapped)
+					snapping = nil
+				end
 				Thumb()
 			end)
 			list:SetScript("OnScrollRangeChanged", Thumb)
 			list:EnableMouseWheel(true)
 			list:SetScript("OnMouseWheel", function(self, delta)
-				local range, now = self:GetVerticalScrollRange() or 0, self:GetVerticalScroll() or 0
-				local want = math.max(0, math.min(range, now - delta * ROW_H * 2))
-				if want ~= now then
-					self:SetVerticalScroll(want)
-				elseif canvas.scroll and canvas.scroll.GetVerticalScroll then
-					local page = canvas.scroll
-					local top = math.max(0, math.min(page:GetVerticalScrollRange() or 0, page:GetVerticalScroll() - delta * 40))
-					page:SetVerticalScroll(top)
-				end
+				local range = self:GetVerticalScrollRange() or 0
+				local want = math.max(0, math.min(range, (self:GetVerticalScroll() or 0) - delta * ROW_H))
+				self:SetVerticalScroll(want)
 			end)
-			tile.list, tile.child = list, child
+			-- (The thumb dragged: the pointer's height maps to the scroll, only while held.)
+			thumb:SetScript("OnMouseDown", function(self)
+				local _, y = GetCursorPosition()
+				self.fromY, self.fromScroll = y, list:GetVerticalScroll() or 0
+				self:SetScript("OnUpdate", function(button)
+					local range = list:GetVerticalScrollRange() or 0
+					local height = LIST_ROWS * ROW_H
+					local travel = height - button:GetHeight()
+					if range <= 0 or travel <= 0 then return end
+					local _, now = GetCursorPosition()
+					local moved = (button.fromY - now) / (button:GetEffectiveScale() or 1)
+					list:SetVerticalScroll(math.max(0, math.min(range, button.fromScroll + moved / travel * range)))
+				end)
+			end)
+			thumb:SetScript("OnMouseUp", function(self) self:SetScript("OnUpdate", nil) end)
+			thumb:SetScript("OnHide", function(self) self:SetScript("OnUpdate", nil) end)
+			tile.list, tile.child, tile.thumb = list, child, thumb
 		end
 
 		local function MakeTile(def)
@@ -316,50 +263,68 @@ function ns.CreateOverviewPage(kit)
 			local general = states[def.general]
 			local rows = {}
 			for _, page in ipairs(pages) do
-				if page.name ~= def.general and page.hasSwitch and not page.dev then rows[#rows + 1] = { name = page.name } end
+				if page.name ~= def.general and page.hasSwitch and not page.dev then
+					rows[#rows + 1] = { name = page.name, section = page.section }
+				end
 			end
 			if not general and #rows == 0 then return nil end
 			local tile = CreateFrame("Frame", nil, content)
 			tile.def, tile.rows = def, rows
 			tile.searchSkip = true
-			tile:SetHeight(CARD_H)
-			Box(tile)
-			local head = kit.Label(tile, "GameFontNormalLarge", L[def.label])
-			head:SetPoint("TOPLEFT", 12, -10)
+			tile:SetHeight(TILE_H)
+			-- (The heading is a link to the hub: gold, white pointed at.)
+			local open = CreateFrame("Button", nil, tile)
+			open.text = open:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+			open.text:SetPoint("LEFT")
+			open.text:SetText(L[def.label])
+			open:SetSize(math.ceil(open.text:GetStringWidth()) + 6, 22)
+			open:SetPoint("TOPLEFT", tile, "TOPLEFT", 2, -2)
+			open:SetScript("OnClick", function() ns.OpenOptions(def.hub) end)
+			open:SetScript("OnEnter", function(self) self.text:SetTextColor(1, 1, 1) end)
+			open:SetScript("OnLeave", function(self) self.text:SetTextColor(1, 0.82, 0) end)
+			tile.open = open
 			if general and general.hasSwitch then
-				tile.general = MakePill(tile, function(want) Pick(tile.generalState, want) end)
-				tile.general:SetPoint("TOPRIGHT", tile, "TOPRIGHT", -12, -12)
+				tile.general = MakeToggle(tile, function(want) Pick(tile.generalState, want) end)
+				tile.general:SetPoint("TOPRIGHT", tile, "TOPRIGHT", -2, -2)
 				tile.general.tip = function() return InertLine(tile.generalState) end
 			end
-			tile.count = kit.Label(tile, "GameFontDisableSmall", "")
-			if tile.general then tile.count:SetPoint("RIGHT", tile.general, "LEFT", -8, 0)
-			else tile.count:SetPoint("TOPRIGHT", tile, "TOPRIGHT", -12, -14) end
-			local about = kit.Label(tile, "GameFontHighlightSmall", L[def.about])
-			about:SetTextColor(0.65, 0.62, 0.55)
-			about:SetPoint("TOPLEFT", tile, "TOPLEFT", 12, -34)
-			about:SetPoint("RIGHT", tile, "RIGHT", -12, 0)
-			about:SetJustifyH("LEFT")
-			about:SetJustifyV("TOP")
-			about:SetHeight(24) -- (two lines of room)
+			Divider(tile, 0, 0, -HEAD_H + 2)
 			MakeList(tile)
-			for i, row in ipairs(rows) do
+			-- A heading over each area of the hub (its bands, as the left list has
+			-- them: Combat, Nameplates, Info...), its rows tabbed in under it.
+			local heads, area = {}, nil
+			for _, row in ipairs(rows) do
+				local section = row.section
+				if section and (not area or area.section ~= section) then
+					area = { section = section, label = ns.BandLabel and ns.BandLabel(section) or L[section] }
+					area.frame = CreateFrame("Frame", nil, tile.child)
+					area.frame:SetHeight(ROW_H)
+					area.text = area.frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+					area.text:SetPoint("LEFT", 2, -2)
+					area.text:SetText(area.label)
+					heads[#heads + 1] = area
+				elseif not section then
+					area = nil
+				end
+				row.head = area
+			end
+			tile.heads = heads
+			for _, row in ipairs(rows) do
 				local frame = CreateFrame("Frame", nil, tile.child)
 				frame:SetHeight(ROW_H)
-				frame:SetPoint("TOPLEFT", tile.child, "TOPLEFT", 0, -(i - 1) * ROW_H)
-				frame:SetPoint("RIGHT", tile.child, "RIGHT", 0, 0)
-				local back = frame:CreateTexture(nil, "BACKGROUND")
-				back:SetPoint("TOPLEFT", 0, 0)
-				back:SetPoint("BOTTOMRIGHT", 0, 1)
-				back:SetColorTexture(0.13, 0.11, 0.08, i % 2 == 0 and 0.6 or 0.9)
+				local hover = frame:CreateTexture(nil, "HIGHLIGHT")
+				hover:SetAllPoints()
+				hover:SetColorTexture(1, 1, 1, 0.05)
 				-- (The icon and name on the row, not on its button: a button's text wider
 				-- than the button reads as cut to the layout check.)
 				row.icon = frame:CreateTexture(nil, "ARTWORK")
-				row.icon:SetSize(16, 16)
-				row.icon:SetPoint("LEFT", 4, 0)
-				row.text = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+				row.icon:SetSize(18, 18)
+				row.icon:SetPoint("LEFT", row.head and 14 or 2, 0)
+				row.text = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 				row.text:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
 				row.text:SetJustifyH("LEFT")
-				row.text:SetWordWrap(false)
+				row.text:SetHeight(ROW_H) -- (a long name in another language wraps to a second line)
+				row.text:SetMaxLines(2)
 				local goes = CreateFrame("Button", nil, frame)
 				goes:SetPoint("TOPLEFT")
 				goes:SetPoint("BOTTOM")
@@ -378,24 +343,39 @@ function ns.CreateOverviewPage(kit)
 					GameTooltip:Hide()
 				end)
 				row.frame, row.goes = frame, goes
-				row.segment = MakeDot(frame, function(want) Pick(row.state, want) end)
-				row.segment:SetPoint("RIGHT", frame, "RIGHT", -2, 0)
+				row.segment = MakeToggle(frame, function(want) Pick(row.state, want) end)
+				row.segment:SetPoint("RIGHT", frame, "RIGHT", -4, 0)
 				row.segment.tip = function() return InertLine(row.state) end
-				goes:SetPoint("RIGHT", row.segment, "LEFT", -4, 0)
+				goes:SetPoint("RIGHT", row.segment, "LEFT", -6, 0)
 				row.text:SetPoint("RIGHT", goes, "RIGHT", -2, 0)
 			end
-			tile.child:SetHeight(math.max(1, #rows * ROW_H))
-			local open = CreateFrame("Button", nil, tile)
-			open.text = open:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-			open.text:SetPoint("RIGHT")
-			open.text:SetText(L["Open %s »"]:format(L[def.label]))
-			open:SetSize(math.ceil(open.text:GetStringWidth()) + 4, 16)
-			open:SetPoint("BOTTOMRIGHT", tile, "BOTTOMRIGHT", -12, 8)
-			open:SetScript("OnClick", function() ns.OpenOptions(def.hub) end)
-			open:SetScript("OnEnter", function(self) self.text:SetTextColor(1, 1, 1) end)
-			open:SetScript("OnLeave", function(self) self.text:SetTextColor(1, 0.82, 0) end)
-			tile.open = open
 			return tile
+		end
+
+		-- The rows that show, one under the other in the list: made again only
+		-- when a row came or went (layoutDirty), not on every paint.
+		local function Stack(tile, width)
+			for _, head in ipairs(tile.heads) do head.placed = false end
+			local at = 0
+			for _, row in ipairs(tile.rows) do
+				if row.frame:IsShown() then
+					local head = row.head
+					if head and not head.placed then
+						head.placed = true
+						head.frame:ClearAllPoints()
+						head.frame:SetPoint("TOPLEFT", tile.child, "TOPLEFT", 0, -at * ROW_H)
+						head.frame:SetWidth(width)
+						at = at + 1
+					end
+					row.frame:ClearAllPoints()
+					row.frame:SetPoint("TOPLEFT", tile.child, "TOPLEFT", 0, -at * ROW_H)
+					row.frame:SetWidth(width)
+					at = at + 1
+				end
+			end
+			for _, head in ipairs(tile.heads) do head.frame:SetShown(head.placed) end
+			tile.shownRows = at
+			tile.child:SetSize(width, math.max(1, at * ROW_H))
 		end
 
 		function Repaint()
@@ -407,14 +387,15 @@ function ns.CreateOverviewPage(kit)
 				if tile.general and general then
 					tile.general.Paint(general.on and not general.held, InertLine(general) ~= nil)
 				end
-				local count, on = 0, 0
 				for _, row in ipairs(tile.rows) do
 					local state = states[row.name]
 					row.state = state
-					row.frame:SetShown(state ~= nil)
+					local shown = state ~= nil
+					if row.frame:IsShown() ~= shown then
+						row.frame:SetShown(shown)
+						layoutDirty = true
+					end
 					if state then
-						count = count + 1
-						if state.on and not state.held then on = on + 1 end
 						row.text:SetText(state.label or row.name)
 						if state.icon then row.icon:SetTexture(state.icon) end
 						row.icon:SetDesaturated(not state.on)
@@ -423,8 +404,8 @@ function ns.CreateOverviewPage(kit)
 						row.segment.Paint(state.on and not state.held, InertLine(state) ~= nil)
 					end
 				end
-				tile.count:SetText(L["%d of %d on"]:format(on, count))
 			end
+			if layoutDirty then Layout() end
 		end
 
 		for _, def in ipairs(TILES) do
@@ -435,23 +416,25 @@ function ns.CreateOverviewPage(kit)
 		canvas.overviewCine = { switch = cineSwitch, start = startSwitch, fading = fading }
 		canvas.overviewPaint = function() Repaint() PaintCine(true) end -- (the tests': a stand-in's Show runs no OnShow)
 
-		-- Two columns of cards of one size, the band across the top. Again as
-		-- the page's width changes.
-		local function Layout()
+		-- Two columns of sections of one size when the page is wide (all on one
+		-- screen under the CineMode card), one column when it is narrow. Again
+		-- as the page's width changes or a row comes or goes.
+		function Layout()
+			layoutDirty = false
 			local width = content:GetWidth()
 			if not width or width < 300 then width = 640 end
-			local inner = width - 2 * PAD
+			local inner = width
 			card:SetWidth(inner)
-			local colW = math.floor((inner - GAP) / 2)
-			local top = HERO_H + 8 + LINE_H + 8 -- (under the band and its line)
+			local columns = inner >= WIDE_FROM and 2 or 1
+			local colW = columns == 2 and math.floor((inner - GAP) / 2) or inner
 			for i, tile in ipairs(tiles) do
-				local col, line = (i - 1) % 2, math.floor((i - 1) / 2)
+				local col, line = (i - 1) % columns, math.floor((i - 1) / columns)
 				tile:SetWidth(colW)
 				tile:ClearAllPoints()
-				tile:SetPoint("TOPLEFT", card, "BOTTOMLEFT", col * (colW + GAP), -(LINE_H + 16) - line * (CARD_H + GAP))
-				tile.child:SetWidth(math.max(1, colW - 20))
+				tile:SetPoint("TOPLEFT", content, "TOPLEFT", col * (colW + GAP), -line * (TILE_H + GAP))
+				Stack(tile, colW - 14)
 			end
-			content.overviewBottom = top + math.ceil(#tiles / 2) * (CARD_H + GAP) + 12
+			content:SetHeight(math.ceil(#tiles / columns) * (TILE_H + GAP))
 		end
 		content:HookScript("OnSizeChanged", Layout)
 		Layout()
@@ -468,22 +451,14 @@ function ns.CreateOverviewPage(kit)
 		control.searchSkip = true
 		kit.AddControl(control)
 
-		-- (Twice a second while it shows: CineMode comes and goes with fights.)
-		local since = 0
-		ns.SetOnUpdate(canvas, function(_, elapsed)
-			since = since + elapsed
-			if since < 0.5 then return end
-			since = 0
-			PaintCine()
-		end)
-		canvas:SetScript("OnShow", kit.PageShown(function()
-			Layout()
+		-- (No tick: the CineMode card is hidden, the page's own status block above shows it.)
+		canvas.Refresh = function() Repaint() Layout() PaintCine(true) end
+		canvas:HookScript("OnShow", (function()
 			Repaint()
+			Layout()
 			PaintCine(true)
-		end, content))
+		end))
 	end
-	ns.LazyPageBody(canvas, "Overview", MakeBody)
-	canvas:Hide()
-	kit.RegisterSubpage(canvas, "Overview", L["Overview"])
-	ns.overviewCanvas = canvas
+	MakeBody()
+	return content
 end

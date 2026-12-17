@@ -494,6 +494,7 @@ if main and main.PickTab then
 		main.PickTab(i)
 		local list = main.hubLists[i]
 		Check(list ~= nil and list ~= false and list:IsShown(), ("Cinematic > %s tab: its cards made and shown"):format(hub))
+		if hub == "Overview" then list = nil end -- (not a hub's cards: the four in one view, Tools/offline/overview.lua)
 		if list then
 			local entries = Carded(list)
 			Check(Names(entries) == Names(Want(hub, function() return true end)),

@@ -3579,7 +3579,7 @@ local subpages = {}
 -- shown then, kept next to the line they followed. Profiles a tab of the
 -- Cinematic page's Settings since 2026-12-08, no line.)
 -- (Addons: the Interface hub's Addons band since 2026-12-09, no line of its own.)
-local menu = { order = { "Overview", "UI Manager", "Camera", "Atmosphere", "Visions", "Style",
+local menu = { order = { "UI Manager", "Camera", "Atmosphere", "Visions", "Style",
 	"Quality of life", "Help", "Dev" }, queue = {} } -- (Community in Help since 2026-12-05)
 -- The parts you can leave out (Modules.lua), each with its hub's line. Left
 -- out, its line isn't made, nor any under it (bands, icons): the user,
@@ -7235,7 +7235,11 @@ function PageMakers.CreateRevealPanel()
 	-- (while it's off too). Then Settings, this page's own (everything made on
 	-- it below the rows, moved onto host). In the left list's order (menu.order,
 	-- the user 2026-12-07: "make the order of the top follow the new left nav").
+	-- (The Overview first, 2026-12-17, the user: the four hub tabs replaced by this one
+	-- (UI/OverviewPage.lua: the four hubs' pages in one view). The hubs' tabs stay made,
+	-- hidden below, the checks pick them; their lines in the left list are the way in.)
 	local SECTIONS = {
+		{ "Overview", L["Overview"], L["CineMode, and the parts of Cinematic one by one."] },
 		{ "UI Manager", L["Interface"], L["What fades in CineMode, and what brings it back."] },
 		{ "Camera", L["Camera"], L["The camera coming alive."] },
 		{ "Atmosphere", L["Atmosphere"], L["How the world looks and sounds in CineMode."] },
@@ -7268,10 +7272,11 @@ function PageMakers.CreateRevealPanel()
 		return any, on
 	end
 	for i, section in ipairs(SECTIONS) do
-		tabList[i] = { section[2], section[3], off = function()
+		-- (The Overview: no switch of its own, it is the four hubs in one view.)
+		tabList[i] = { section[2], section[3], off = section[1] ~= "Overview" and function()
 			local any, on = HubSwitched(section[1])
 			return any and not on
-		end }
+		end or nil }
 	end
 	tabList[SETTINGS_TAB] = { L["Settings"], L["How fast the UI fades, the Calm Timer, and what takes you out of CineMode."] }
 	-- (Favorites, after Settings: there while you have one, canvas.favSync.
@@ -7296,6 +7301,10 @@ function PageMakers.CreateRevealPanel()
 	-- 2026-12-06, "remove the gap". Every tab TAB_GAP apart, as FolderTabs
 	-- places them.)
 	local ShowTab = ShowTabs
+	-- (The hubs' tabs and Style's hidden: the Overview is their one tab.)
+	for i = 2, #SECTIONS do tabButtons[i]:Hide() end
+	tabButtons[1].canFlip = true -- (a right-click does nothing: no switch of its own, the four hubs in one view; true keeps ns.TabContainer from giving it one)
+	ShowTabs(1)
 	-- CineMode on or off, a status block under the header (2026-11-17): green
 	-- while it's fading things, red while it isn't; its icon, "CineMode is
 	-- on/off" large, one short line under it (off: what's keeping it off),
@@ -7722,7 +7731,14 @@ function PageMakers.CreateRevealPanel()
 		local section = SECTIONS[index]
 		if not section then return end
 		local list = canvas.hubLists[index]
-		if list == nil then
+		if list == nil and section[1] == "Overview" then
+			-- (Not a hub: its own body, UI/OverviewPage.lua.)
+			list = ns.MakeOverviewInto(overview, ns.lowHealthKit)
+			list:SetPoint("TOPLEFT", overview, "TOPLEFT", 0, 0)
+			list:SetPoint("TOPRIGHT", overview, "TOPRIGHT", 0, 0)
+			canvas.hubLists[index] = list
+			list.Refresh()
+		elseif list == nil then
 			local width = math.floor(overview:GetWidth() or 0)
 			if width < 200 then width = 640 end
 			cardStates = {}
@@ -8199,6 +8215,7 @@ function PageMakers.CreateRevealPanel()
 	end
 	-- (The checks': Tools/offline/hubcards.lua, /cine debug favstars.)
 	canvas.PickTab, canvas.hubSections, canvas.hubFlip = PickTab, SECTIONS, FlipHub
+	canvas.tabButtonsOf = tabButtons -- (Tools/offline/overview.lua: which tabs show)
 	PickTab(picked)
 
 	canvas:SetScript("OnShow", PageShown(function()
@@ -28915,10 +28932,6 @@ ns.OnLanguage(function()
 	if ns.CreateGameSettingsPage then -- (GameSettingsPage.lua: the Help hub)
 		ns.CreateGameSettingsPage(ns.lowHealthKit)
 		Lap("CreateGameSettingsPage")
-	end
-	if ns.CreateOverviewPage then -- (UI/OverviewPage.lua: the first line under Cinematic)
-		ns.CreateOverviewPage(ns.lowHealthKit)
-		Lap("CreateOverviewPage")
 	end
 	-- The dev build's Module Editor, the Dev hub's last page (ModuleEditor.lua).
 	if ns.isDev and ns.CreateModuleEditor then

@@ -41,24 +41,28 @@ local function Keys(t)
 	return table.concat(list, ",")
 end
 
--- The left list: Overview first.
-Check(lines[1] == L["Overview"], ("Overview is the first line under Cinematic (%s)"):format(tostring(lines[1])))
-local canvas = ns.settingsCanvases and ns.settingsCanvases.Overview
-Check(canvas ~= nil, "the page is registered as Overview")
-if not canvas then os.exit(1) end
-
--- Made the first time it shows, and saving nothing by it.
-Check(canvas.overviewTiles == nil, "its body isn't made before the page shows")
-local entry
-for _, each in ipairs(ns.lazySettingsPages or {}) do
-	if each.name == "Overview" then entry = each end
-end
-Check(entry ~= nil and not entry.made, "it waits in the lazy pages, not made")
+-- The left list has no Overview line; the Cinematic page's first tab is the Overview, its hub tabs hidden.
+local function Has(list, name) for _, each in ipairs(list) do if each == name then return true end end end
+Check(not Has(lines, L["Overview"]), ("no Overview line under Cinematic (%s)"):format(table.concat(lines, ",")))
+local main = ns.settingsCanvases and ns.settingsCanvases.CineMode
+Check(main ~= nil, "the Cinematic page is there")
+if not main then os.exit(1) end
+-- (Made as the tab is first picked, not before.)
+if ns.MakeLazyPages then ns.MakeLazyPages("the overview check") end
+main:Show()
 local before = Keys(ns.GetDB())
--- (The first show runs the entry's Make; this stand-in's Show doesn't reach the
--- page's OnShow, as the Menu Lab's window does.)
-if entry then entry.Make("the overview check") end
-Check(canvas.overviewTiles ~= nil and #canvas.overviewTiles > 0, "its body is made as the page first shows")
+Check(main.hubSections and main.hubSections[1] and main.hubSections[1][1] == "Overview", "its first tab is the Overview")
+local hidden = 0
+for i, section in ipairs(main.hubSections or {}) do
+	if i > 1 and section[1] ~= "Settings" then
+		local button = main.tabButtonsOf and main.tabButtonsOf[i]
+		if button and not button:IsShown() then hidden = hidden + 1 end
+	end
+end
+Check(hidden == 5, ("the four hub tabs and Style are hidden (%d)"):format(hidden))
+main.PickTab(1)
+local canvas = main.hubLists[1]
+Check(canvas ~= nil and canvas.overviewTiles ~= nil and #canvas.overviewTiles > 0, "its body is made as the tab is first picked")
 canvas.overviewPaint() -- (as its OnShow paints it)
 Check(before == Keys(ns.GetDB()), "showing it saves no new key")
 
@@ -166,7 +170,7 @@ ns.OpenOptions = function(page) opened = page end
 for _, tile in ipairs(canvas.overviewTiles) do
 	opened = nil
 	Click(tile.open)
-	Check(opened == tile.def.hub, ("%s: Open » opens %s (%s)"):format(tile.def.label, tile.def.hub, tostring(opened)))
+	Check(opened == tile.def.hub, ("%s: Its title opens %s (%s)"):format(tile.def.label, tile.def.hub, tostring(opened)))
 	local row = tile.rows[1]
 	if row then
 		opened = nil
@@ -199,20 +203,25 @@ ns.OpenCineModeSettings = function() fadingOpened = true end
 Click(cine.fading)
 Check(fadingOpened, "the Fading link opens the Settings tab's CineMode settings")
 
--- Each card counts its rows on: "N of M on", the General page left out.
+-- Each section: its rows in a scrolling list, its areas as headings. (No count, no Open link: the title is the link.)
 for _, tile in ipairs(canvas.overviewTiles) do
-	local count, on = 0, 0
-	for _, page in ipairs(ns.HubCardPages(tile.def.hub) or {}) do
-		if page.name ~= tile.def.general and page.hasSwitch and not page.dev then
-			count = count + 1
-			if page.on and not page.held then on = on + 1 end
-		end
-	end
-	local text = tile.count:GetText() or ""
-	Check(text == L["%d of %d on"]:format(on, count), ("%s: \"%s\" counts %d of %d"):format(tile.def.label, text, on, count))
 	local last = tile.rows[#tile.rows]
+	-- (Every row is in the section's scrolling list, seven showing, scrolled a whole row at a time.)
 	Check(tile.list ~= nil and (not last or last.frame:GetParent() == tile.child),
 		("%s: all %d rows are in its scrolling list"):format(tile.def.label, #tile.rows))
+	-- A heading for each area of the hub, in the left list's order and names, its rows under it.
+	local wantHeads = {}
+	for _, page in ipairs(ns.HubCardPages(tile.def.hub) or {}) do
+		if page.name ~= tile.def.general and page.hasSwitch and not page.dev and page.section then
+			local label = ns.BandLabel(page.section)
+			if wantHeads[#wantHeads] ~= label then wantHeads[#wantHeads + 1] = label end
+		end
+	end
+	local haveHeads = {}
+	for _, head in ipairs(tile.heads or {}) do haveHeads[#haveHeads + 1] = head.label end
+	Check(table.concat(haveHeads, ",") == table.concat(wantHeads, ","),
+		("%s: areas %s (wanted %s)"):format(tile.def.label, table.concat(haveHeads, ","), table.concat(wantHeads, ",")))
+	-- (Whole rows showing: the Menu Lab's shot shows it; the stand-in's frames don't size from anchors.)
 end
 
 print(failed == 0 and "ALL PASS" or ("FAILED: " .. failed))
