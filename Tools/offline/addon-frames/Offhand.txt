@@ -1,0 +1,37 @@
+# Offhand's named frames that Support/Offhand.lua doesn't name, each with why
+# it needs no line there (Tools/addon-check.py check 3). A new frame of its
+# that's in neither = a MISS: decide it. One per line: name or glob (*), a
+# space, why. Read against v2.1.5 beta.51 (Retail), 2026-12-16.
+
+OffhandMainhandFrame the game screen's area: read only, the effects sit on it (ns.GameScreen), never moved or faded
+OffhandCanvasFrame the second screen's workspace canvas: its own windows, not game HUD
+OffhandEventFrame an event frame, nothing drawn
+OffhandExpandedMapEscape an invisible escape-key helper
+OffhandForeverBagTargetEscape an invisible escape-key helper
+OffhandForeverBagWindowEscape an invisible escape-key helper
+OffhandForeverGamepadMainMenuController a gamepad helper, nothing drawn
+OffhandForeverNativeBagController a helper, nothing drawn
+OffhandGamepadFocusCapture a gamepad helper, nothing drawn
+OffhandGamepadWorkspaceBack a gamepad helper, nothing drawn
+OffhandWorkspaceToggleKey a key binding helper, nothing drawn
+OffhandGroupLootMover moves the game's loot frames: its helper, its own placement
+OffhandDaylightUIArea its DaylightUI bridge's area on the workspace, not game HUD
+OffhandDungeonRoutesMapKey its Dungeon Routes bridge's map key on the workspace
+OffhandEllesmerePreviewFrame its EllesmereUI layout preview window
+OffhandCompanionDownloadDialog a settings dialog
+OffhandDisplayCheckFrame a setup window
+OffhandFirstLaunchFrame a setup window
+OffhandSetupWizardFrame a setup window
+OffhandWhatsNewFrame a window
+OffhandWhatsNewScroll a part of a window
+OffhandFloatingConfigFrame its settings window
+OffhandOptionsScrollFrame a part of its settings window
+OffhandProfileScrollFrame a part of its settings window
+OffhandGamepadEditModeControlsPrompt a prompt window
+OffhandGamepadSafePopup a prompt window
+OffhandHUDProviderChoice a choice window
+OffhandMinimapIcon its minimap button: sits on the minimap, which has its own row
+OffhandMinimapMenu a menu
+OffhandPanelRoutingMenu a menu
+OffhandProfileHUDMenu a menu
+OffhandSeamGuideLine a setup guide line, shown only while placing the seam

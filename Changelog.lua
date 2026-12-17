@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-16", page = "Addon Support", title = "Offhand support",
+		text = "With Offhand spanning your window across two monitors, the letterbox bars, tint and screen effects now stay " ..
+			"on the screen the game is on, not the second one." },
 	{ date = "2026-12-16", page = "Nameplates", title = "Respect Blizzard setting",
 		text = "Nameplates and names now follow your game's own options. If CineMode no longer shows a plate you used to see, " ..
 			"its game option is off: tick it in the Respect Blizzard setting box on the Nameplates or Names tab, " ..

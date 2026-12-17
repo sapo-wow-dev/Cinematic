@@ -129,7 +129,8 @@ local function Paint(d, calm, w, h)
 		* (calm and (db.lowManaVisionCalm or DEFAULTS.lowManaVisionCalm) or 1)
 	local edgeAlpha = look.lowManaVisionEdges and math.min(1, strength * EDGE_MOST) or 0
 	local reach = look.lowManaVisionReach or DEFAULTS.lowManaVisionReach
-	local width, height = w or UIParent:GetWidth(), h or UIParent:GetHeight()
+	local screenW, screenH = ns.CoverSize()
+	local width, height = w or screenW, h or screenH
 	-- (Painted again only when something of it changed: it was painted at
 	-- every check and every mana tick, each edge piece. Release review 2026-11-23.)
 	local p = d.painted
@@ -463,7 +464,7 @@ function ns.ManaVisionStyleRows(kit, content, stack, rows)
 	local sim
 	function preview:Refresh()
 		if not self:IsVisible() then return end
-		local width, height = UIParent:GetWidth(), UIParent:GetHeight()
+		local width, height = ns.CoverSize()
 		self:SetHeight(math.floor(W * height / math.max(width, 1) + 0.5))
 		ns.StyleScene(self)
 	end

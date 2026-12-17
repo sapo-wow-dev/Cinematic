@@ -1017,7 +1017,7 @@ local function UseTheme(d, wanted, look)
 	if d.gameArt then
 		-- (The tester's pattern tiles: square, so as many down as fit.)
 		local across = layers and layers.tiles or 1
-		local down = across * UIParent:GetHeight() / UIParent:GetWidth()
+		local down = across * ns.CoverRatio()
 		for _, tex in ipairs({ body, glow, ripple }) do
 			if layers then
 				tex:SetTexture(layers.pattern, "REPEAT", "REPEAT")
@@ -1067,7 +1067,7 @@ local function UseTheme(d, wanted, look)
 	d.pick = not tested and TheirsPick(wanted, look) or nil
 	if d.pick then
 		local file, mask, tiles, own, paint = unpack(d.pick, 1, 5)
-		local down = tiles * UIParent:GetHeight() / UIParent:GetWidth()
+		local down = tiles * ns.CoverRatio()
 		for _, tex in ipairs({ theirs, theirsWave }) do
 			tex:SetTexture(file, "REPEAT", "REPEAT")
 			tex:SetTexCoord(0, tiles, 0, file == ns.LOW_HEALTH_BLIZZ_EDGE and 1 or down)
@@ -1328,7 +1328,7 @@ local function Apply(d, look, k, fade, heart, secret)
 			d.driftAt = now
 			local pick, drifted = d.pick, d.drifted
 			if look.lowHealthGameDrift and pick.drift then
-				local down = pick[3] * UIParent:GetHeight() / UIParent:GetWidth()
+				local down = pick[3] * ns.CoverRatio()
 				drifted[1] = (drifted[1] + pick.drift[1] * spent) % 1
 				drifted[2] = (drifted[2] + pick.drift[2] * spent) % 1
 				theirs:SetTexCoord(drifted[1], drifted[1] + pick[3], drifted[2], drifted[2] + down)
@@ -1346,7 +1346,7 @@ local function Apply(d, look, k, fade, heart, secret)
 				end
 				local across = second.tiles
 				d.theirs2:SetTexCoord(drifted[3], drifted[3] + across, drifted[4],
-					drifted[4] + across * UIParent:GetHeight() / UIParent:GetWidth())
+					drifted[4] + across * ns.CoverRatio())
 				local r2, g2, b2 = r, g, b
 				if second.own then r2, g2, b2 = Lit(WHITE, bright) end
 				d.theirs2:SetSize(width * (theirsSides + pad), height * (theirsScale + pad))
@@ -2788,7 +2788,7 @@ function ns.CreateVitalsStylePanel(kit)
 	preview.drawer = NewDrawer(stage)
 	function preview:Refresh()
 		if not self:IsVisible() then return end -- (the kit refreshes every page's controls)
-		local width, height = UIParent:GetWidth(), UIParent:GetHeight()
+		local width, height = ns.CoverSize()
 		self:SetHeight(math.floor(PREVIEW_W * height / math.max(width, 1) + 0.5))
 		ns.StyleScene(self)
 		self.drawer.shown = nil

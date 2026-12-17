@@ -1,0 +1,108 @@
+# version 2.1.5
+EnableMouse(false or a variable) in Offhand/Bridges/DaylightUI/Map.lua
+EnableMouse(false or a variable) in Offhand/Bridges/ElvUI/Editor.lua
+EnableMouse(false or a variable) in Offhand/Bridges/WaypointUI/Bridge.lua
+EnableMouse(false or a variable) in Offhand/Core/CanvasForeverMap.lua
+EnableMouse(false or a variable) in Offhand/Core/CenterGuide.lua
+EnableMouse(false or a variable) in Offhand/Core/ChatBubbles.lua
+EnableMouse(false or a variable) in Offhand/Core/Mainhand.lua
+EnableMouse(false or a variable) in Offhand/Core/MainhandGeometry.lua
+EnableMouse(false or a variable) in Offhand/Core/WorkspaceChrome.lua
+EnableMouse(false or a variable) in Offhand/UI/AddonWindowSelection.lua
+EnableMouse(false or a variable) in Offhand/UI/Controls.lua
+EnableMouse(false or a variable) in Offhand/UI/DisplayIdentify.lua
+EnableMouse(false or a variable) in Offhand/UI/ManualDragGuide.lua
+EnableMouse(false or a variable) in Offhand/UI/Onboarding.lua
+EnableMouse(false or a variable) in Offhand/UI/SetupVisuals.lua
+EnableMouse(false or a variable) in Offhand/UI/WorkspaceOptions.lua
+EnableMouse(false or a variable) in Offhand/UI/WorkspaceScaleControls.lua
+frame OffhandCanvasFrame
+frame OffhandCompanionDownloadDialog
+frame OffhandDaylightUIArea
+frame OffhandDisplayCheckFrame
+frame OffhandDungeonRoutesMapKey
+frame OffhandEllesmerePreviewFrame
+frame OffhandEventFrame
+frame OffhandExpandedMapEscape
+frame OffhandFirstLaunchFrame
+frame OffhandFloatingConfigFrame
+frame OffhandForeverBagTargetEscape
+frame OffhandForeverBagWindowEscape
+frame OffhandForeverGamepadMainMenuController
+frame OffhandForeverNativeBagController
+frame OffhandGamepadEditModeControlsPrompt
+frame OffhandGamepadFocusCapture
+frame OffhandGamepadSafePopup
+frame OffhandGamepadWorkspaceBack
+frame OffhandGroupLootMover
+frame OffhandHUDProviderChoice
+frame OffhandMainhandFrame
+frame OffhandMinimapIcon
+frame OffhandMinimapMenu
+frame OffhandOptionsScrollFrame
+frame OffhandPanelRoutingMenu
+frame OffhandProfileHUDMenu
+frame OffhandProfileScrollFrame
+frame OffhandSeamGuideLine
+frame OffhandSetupWizardFrame
+frame OffhandWhatsNewFrame
+frame OffhandWhatsNewScroll
+frame OffhandWorkspaceToggleKey
+hooks C_Container:CloseAllBags
+hooks C_Container:ToggleBackpack
+hooks C_SettingsUtil:OpenSettingsPanel
+hooks ChatFrame1:SetClampedToScreen
+hooks CinematicFrame_UpdateLettboxForAspectRatio
+hooks CloseAllBags
+hooks CloseBag
+hooks CloseSpecialWindows
+hooks ContainerFrameItemButton_CalculateItemTooltipAnchors
+hooks ContainerFrame_GenerateFrame
+hooks CreateFrame
+hooks FCF_Close
+hooks FCF_DockFrame
+hooks FCF_OpenNewWindow
+hooks FCF_PopInWindow
+hooks FCF_RestorePositionAndDimensions
+hooks FCF_SavePositionAndDimensions
+hooks FCF_SetWindowAlpha
+hooks FCF_SetWindowColor
+hooks FCF_StopDragging
+hooks GameMenuFrame_Show
+hooks GameTooltip_SetDefaultAnchor
+hooks GameTooltip_ShowCompareItem
+hooks GroupLootContainer_Update
+hooks HideUIPanel
+hooks InterfaceOptionsFrame_OpenToCategory
+hooks Offhand:ApplyFullLayout
+hooks OpenAllBags
+hooks OpenBag
+hooks Pins:AddWorldMapIconMap
+hooks Pins:AddWorldMapIconWorld
+hooks RegisterUIPanel
+hooks Settings:OpenToCategory
+hooks SharedTooltip_SetBackdropStyle
+hooks ShowUIPanel
+hooks StaticPopup_Show
+hooks ToggleAllBags
+hooks ToggleBackpack
+hooks ToggleBag
+hooks ToggleCharacter
+hooks ToggleDropDownMenu
+hooks ToggleGameMenu
+hooks ToggleQuestLog
+hooks ToggleSpellBook
+hooks ToggleWorldMap
+hooks TooltipComparisonManager:AnchorShoppingTooltips
+hooks UIParent_ManageFramePositions
+hooks UpdateContainerFrameAnchors
+hooks UpdateUIPanelPositions
+hooks WorldMapTitleButton_OnDragStop
+sets CVar miniWorldMap
+sets CVar nameplateSize
+sets CVar uiScale
+sets CVar useUiScale
+state driver in Offhand/Core/CanvasForeverBags.lua
+state driver in Offhand/Core/PanelMotion.lua
+state driver in Offhand/Core/WorkspaceBehavior.lua
+state driver in Offhand/Core/WorkspaceToggleKeys.lua

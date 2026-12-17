@@ -7890,13 +7890,39 @@ end
 -- when shown and when the screen or UI scale changes.
 ns.worldCovers = ns.worldCovers or {}
 do
+	-- The part of the window the game draws on, when it isn't all of it: a
+	-- Support file (Offhand's: two monitors spanned, the game on one) sets
+	-- ns.GameScreen to give that area's frame and its width and height in
+	-- UIParent's units, or nothing for the whole window. The covers sit on it
+	-- and the bars and edges are sized by it, so none reach the other screen.
+	function ns.CoverSize()
+		local screen, width, height
+		if ns.GameScreen then screen, width, height = ns.GameScreen() end
+		if screen then return width, height end
+		return UIParent:GetWidth(), UIParent:GetHeight()
+	end
+
+	-- Its height over its width (the tiles that stay square).
+	function ns.CoverRatio()
+		local width, height = ns.CoverSize()
+		return height / math.max(width, 1)
+	end
+
 	function ns.FitWorldCover(frame)
-		local gap = ns.NotchGap()
-		if frame.notchGap and math.abs(gap - frame.notchGap) <= 0.5 then
+		local screen
+		if ns.GameScreen then screen = ns.GameScreen() end
+		-- (On the game's screen there is no notch strip to reach over.)
+		local gap = screen and 0 or ns.NotchGap()
+		if frame.notchGap and frame.coverScreen == screen and math.abs(gap - frame.notchGap) <= 0.5 then
 			return
 		end
-		frame.notchGap = gap
+		frame.notchGap, frame.coverScreen = gap, screen
 		frame:ClearAllPoints()
+		if screen then
+			frame:SetPoint("TOPLEFT", screen, "TOPLEFT")
+			frame:SetPoint("BOTTOMRIGHT", screen, "BOTTOMRIGHT")
+			return
+		end
 		frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, gap)
 		frame:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT")
 	end

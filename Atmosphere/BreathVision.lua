@@ -182,7 +182,8 @@ local function Paint(d, calm, w, h)
 	local edgeAlpha = look.lowBreathEdges and math.min(1, strength * EDGE_MOST) or 0
 	local reach = look.lowBreathReach or DEFAULTS.lowBreathReach
 	local water = look.lowBreathWater and true or false
-	local width, height = w or UIParent:GetWidth(), h or UIParent:GetHeight()
+	local screenW, screenH = ns.CoverSize()
+	local width, height = w or screenW, h or screenH
 	-- (Painted again only when something of it changed.)
 	local p = d.painted
 	if p and p.colors == colors and p.strength == strength and p.edgeAlpha == edgeAlpha and p.reach == reach
@@ -575,7 +576,7 @@ function ns.BreathVisionStyleRows(kit, content, stack, rows)
 	local sim
 	function preview:Refresh()
 		if not self:IsVisible() then return end
-		local width, height = UIParent:GetWidth(), UIParent:GetHeight()
+		local width, height = ns.CoverSize()
 		self:SetHeight(math.floor(W * height / math.max(width, 1) + 0.5))
 		ns.StyleScene(self)
 	end

@@ -60,7 +60,8 @@ end
 -- r, g, b: its colour (black if left out); w, h: the frame's size, if not
 -- the screen's (a preview); sides: the sides' share of the width, if not size.
 local function SetVignette(pieces, size, alpha, r, g, b, w, h, sides)
-	local width, height = w or UIParent:GetWidth(), h or UIParent:GetHeight()
+	local screenW, screenH = ns.CoverSize()
+	local width, height = w or screenW, h or screenH
 	for name, piece in pairs(pieces) do
 		piece:SetShown(alpha > 0)
 		piece:SetVertexColor(r or 0, g or 0, b or 0, alpha)

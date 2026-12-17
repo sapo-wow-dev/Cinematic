@@ -101,6 +101,12 @@ local function Squeezed() return world.at > 0 or world.atTop > 0 end
 
 local function PlaceWorld(top, bottom)
 	bottom = bottom or top
+	-- (Offhand's two-monitor span: it places WorldFrame on the game's screen
+	-- itself, so the world stays whole here and the bars just sit on that screen.)
+	if ns.GameScreen and ns.GameScreen() then
+		world.at, world.atTop, ns.worldSqueeze, ns.worldSqueezeTop = 0, 0, nil, nil
+		return
+	end
 	if top < 0.5 then top = 0 end
 	if bottom < 0.5 then bottom = 0 end
 	if InCombatLockdown() or (CinematicFrame and CinematicFrame:IsShown()) then return end
@@ -172,7 +178,7 @@ local bars = { untilAt = 0, key = nil, keyCine = false, wanted = false, forced =
 -- place's, the key's), with some height: Cards.lua's No letterbox: Don't show.
 function ns.LetterboxUp()
 	if not (bars.target == 1 or letterboxProgress > 0) then return false end
-	return ns.LetterboxTallest(ns.LetterboxLook(), UIParent:GetWidth(), UIParent:GetHeight()) >= 1
+	return ns.LetterboxTallest(ns.LetterboxLook(), ns.CoverSize()) >= 1
 end
 
 function ns.LetterboxOnDiscover()
@@ -254,7 +260,8 @@ function ns.UpdateLetterbox(cinematic, elapsed)
 		ns.LetterboxTime(look, target > letterboxProgress))
 	immersiveProgress = ns.Approach(immersiveProgress, grow, elapsed, ns.LetterboxTime(look, grow > immersiveProgress))
 	ns.letterbox:Fit()
-	local screenW, screenH = UIParent:GetWidth(), UIParent:GetHeight() + (ns.letterbox.gap or 0)
+	local screenW, screenH = ns.CoverSize()
+	screenH = screenH + (ns.letterbox.gap or 0)
 	if immersiveProgress > 0 then
 		local g = immersiveProgress * immersiveProgress * (3 - 2 * immersiveProgress)
 		local top, bottom = ns.LetterboxHeight(look, screenW, screenH)
