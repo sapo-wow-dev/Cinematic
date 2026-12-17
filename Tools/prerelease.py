@@ -2,6 +2,10 @@
 the repo root:
 
     python -I Tools/prerelease.py            all of it (about 15 minutes; the first run after a new tag longer)
+    python -I Tools/prerelease.py --fast     only the quick gate (about 100 s: luacheck, compile, TOCs, offline check,
+                                             game settings, bug list, expectations changed)
+    python -I Tools/prerelease.py --since <ref>   all of it, unless only notes, docs and locale files changed
+                                             since <ref> (then --fast): the re-run after fixes and translations
     python -I Tools/prerelease.py --game     only the in-game runs' results
     python -I Tools/prerelease.py --nogame   the in-game runs not read at all
     python -I Tools/prerelease.py --needgame each client needs a full in-game run of this code
@@ -71,6 +75,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -83,7 +88,36 @@ CORES = os.cpu_count() or 4
 if "--jobs" in sys.argv:
     CORES = max(1, int(sys.argv[sys.argv.index("--jobs") + 1]))
 sys.path.insert(0, os.path.join(ROOT, "Tools"))
+sys.path.insert(1, os.path.join(ROOT, "Tools", "offline"))  # (many.py: free memory)
 HOME = os.path.expanduser("~")
+# The fix cards' matrices (audit.py prerelease) run this many of their own tests at once; as one job it
+# keeps this many cores, and starts first beside the others (2026-12-17: alone at the end it took 1035-1601 s
+# of a 2208-2712 s run with half the PC idle).
+FIXCARDS_CORES = max(2, min(8, CORES // 2))
+# --fast: only these (about 100 s): what stops a broken load, a new game setting, an unlisted expectation.
+FAST_PREFIXES = ("luacheck", "Lua 5.1 compile", "TOCs", "locals to spare", "offline check (profiles",
+                 "game settings", "gamepad settings", "bug list", "expectations changed")
+# --since <ref>: only files like these changed since it: the fast ones are all that can have gone wrong.
+LIGHT_PREFIXES = ("Locales/", "docs/", "Tools/tests/", "Tools/checkups", "Tools/features/")
+LIGHT_SUFFIXES = (".md",)  # (not .txt: the baselines, upgrade-declared.txt and cvars-owned.txt are checks' inputs)
+
+
+def light_only(paths):
+    """True when every changed path is text that can't change what the game does: a locale file (its compile
+    and luacheck are in the fast set; its keys by translations.py), notes, docs, ledgers. Nothing changed: True."""
+    return all(p.replace("\\", "/").startswith(LIGHT_PREFIXES) or p.endswith(LIGHT_SUFFIXES) for p in paths)
+
+
+def changed_since(ref):
+    """Paths changed since ref: commits, the working tree and untracked files. None when git can't say."""
+    try:
+        def git(*a):
+            return subprocess.run(["git"] + list(a), cwd=ROOT, capture_output=True, text=True, check=True,
+                                  stdin=subprocess.DEVNULL).stdout.split("\n")
+        return sorted({p for p in git("diff", "--name-only", ref) + git("ls-files", "-o", "--exclude-standard")
+                       if p.strip()})
+    except (OSError, subprocess.CalledProcessError):
+        return None
 # Offline tests of one fixed bug each, PASS/FAIL per check (any FAIL line fails it).
 OFFLINE_TESTS = [
     ("Gamepad UI: every game setting Cinematic holds, in and out of fights, gives yours back",
@@ -438,14 +472,36 @@ def limit_for(job, times):
     return 900 if last is None else min(1200, max(180, 4 * last))
 
 
-def run_jobs(jobs, cores, folder, limits=None):
-    """Start jobs in order, keeping at most `cores` cores busy (a job bigger than that runs alone); one past
-    its limit (limits: {job: seconds}) is stopped and FAILs."""
+KEEP_FREE = 4 * 2 ** 30  # (many.py's: a new check waits while the PC has under 4 GB free)
+
+
+def memory_ok(running, free):
+    """May one more job start? Always when none runs; else only with KEEP_FREE bytes free (None: can't tell).
+    The fix cards' matrices now run beside the others, so this gate is shared by all of them (many.py's own
+    counts only the runs of its own process)."""
+    if not running:
+        return True
+    now = free()
+    return now is None or now >= KEEP_FREE
+
+
+def free_memory():
+    try:
+        import many
+        return many.free_memory()
+    except (ImportError, OSError, AttributeError):
+        return None
+
+
+def run_jobs(jobs, cores, folder, limits=None, free=None):
+    """Start jobs in order, keeping at most `cores` cores busy (a job bigger than that runs alone) and the
+    PC's free memory over KEEP_FREE; one past its limit (limits: {job: seconds}) is stopped and FAILs."""
     limits = limits or {}
+    free = free or free_memory
     waiting, running = list(jobs), []
     while waiting or running:
         busy = sum(j.cores for j in running)
-        while waiting and (not running or busy + waiting[0].cores <= cores):
+        while waiting and (not running or busy + waiting[0].cores <= cores) and memory_ok(running, free):
             job = waiting.pop(0)
             job.start(folder)
             running.append(job)
@@ -684,6 +740,45 @@ def selftest():
     good = order([end] + jobs, {"end": 99, "a": 1})[-1] is end and limit_for(end, {"end": 965}) == 1800
     failed += 0 if good else 1
     print("%s side by side: one marked last after all the others, its own time limit" % ("PASS" if good else "FAIL"))
+    # --since / --fast: only text that can't change the game is light; a baseline .txt, code or a toc is not.
+    good = (light_only(["Locales/deDE.lua", "Tools/tests/free-look.md", "docs/a.md", "Changelog.md"])
+            and light_only([]) and not light_only(["Locales/deDE.lua", "Options.lua"])
+            and not light_only(["Tools/upgrade-declared.txt"]) and not light_only(["Cinematic.toc"])
+            and not light_only(["Tools/offline/sweep-baseline-forever.txt"]))
+    failed += 0 if good else 1
+    print("%s --since: locale files, notes and docs are light; code, tocs and baseline .txt files are not" % (
+        "PASS" if good else "FAIL"))
+    names = ["luacheck", "Lua 5.1 compile (1/3)", "TOCs", "offline check (profiles, ids)", "game settings: x",
+             "bug list: well formed", "expectations changed since the last release", "offline sweep, forever",
+             "fix cards' matrices vs the last release (Tools/audits)", "upgrade check (existing players' settings)"]
+    kept = [n for n in names if n.startswith(FAST_PREFIXES)]
+    good = kept == names[:7]
+    failed += 0 if good else 1
+    print("%s --fast keeps the quick gate and leaves the sweeps, the fix cards and the upgrade check" % (
+        "PASS" if good else "FAIL"))
+    good = (memory_ok([], lambda: 0) and memory_ok([1], lambda: None) and memory_ok([1], lambda: KEEP_FREE)
+            and not memory_ok([1], lambda: KEEP_FREE - 1))
+    failed += 0 if good else 1
+    print("%s memory gate: a start always with nothing running, else only with %d GB free" % (
+        "PASS" if good else "FAIL", KEEP_FREE >> 30))
+    # The fix cards' shape: a job keeping half the cores, started first, with the small ones beside it.
+    half = Job("half", [PY, "-c", "import time; time.sleep(0.6)"], cores=2)
+    small = [Job("s%d" % i, [PY, "-c", "import time; time.sleep(0.3)"]) for i in range(4)]
+    run_jobs(order(small + [half], {"half": 99, "s0": 1, "s1": 1, "s2": 1, "s3": 1}), 4, tempfile.mkdtemp(prefix="cine-prerelease-selftest-"))
+    beside = sum(1 for j in small if j.started < half.started + half.seconds and half.started < j.started + j.seconds)
+    good = half.ok and all(j.ok for j in small) and half.started <= min(j.started for j in small) and beside >= 2
+    failed += 0 if good else 1
+    print("%s a job keeping half the cores starts first and the small ones run beside it (%d did)" % (
+        "PASS" if good else "FAIL", beside))
+    # A short-of-memory PC holds new starts back, and one more starts when there is room.
+    gate = {"free": 0}
+    held = [Job("m%d" % i, [PY, "-c", "import time; time.sleep(%s)" % ("2.5" if i == 0 else "0.2")]) for i in range(3)]
+    threading.Timer(1.0, lambda: gate.update(free=KEEP_FREE * 2)).start()
+    run_jobs(held, 3, tempfile.mkdtemp(prefix="cine-prerelease-selftest-"), None, lambda: gate["free"])
+    good = all(j.ok for j in held) and held[1].started - held[0].started >= 0.8
+    failed += 0 if good else 1
+    print("%s with the PC short of memory the next check waits for it (waited %.1f s)" % (
+        "PASS" if good else "FAIL", held[1].started - held[0].started))
     folder = tempfile.mkdtemp(prefix="cine-prerelease-selftest-")
     run_jobs(jobs, 2, folder)
     spans = [(j.started, j.started + j.seconds, j) for j in jobs]
@@ -898,12 +993,14 @@ def main():
                         judge_test))
         jobs.append(Job("audit kit's own checks (Tools/audit.py selftest)", [PY, "-I", "Tools/audit.py", "selftest"],
                         judge_test))
-        # (By itself, after all the others: audit.py runs its own side by side.
-        # Beside them it was stopped at 20 minutes and no release saw its
-        # answer; alone it took 9.5, 2026-12-11.)
+        # (audit.py runs its own tests side by side, FIXCARDS_CORES at once. Beside all the others it was
+        # stopped at 20 minutes and no release saw its answer, 2026-12-11, so it kept the PC alone at the end:
+        # 1035-1601 s with half the cores idle. Now it starts first (the longest) with its cores reserved, the
+        # others fill the rest, and run_jobs' memory gate holds a start back while the PC is short of memory.
+        # Its limit stays 1800 s: it has more to wait for beside the others.)
         jobs.append(Job("fix cards' matrices vs the last release (Tools/audits)", [PY, "-I", "Tools/audit.py",
                                                                                    "prerelease"], judge_audit,
-                        cores=CORES, last=True, limit=1800))
+                        cores=FIXCARDS_CORES, limit=1800))
         jobs.append(Job("expectations changed since the last release", [PY, "-I", "Tools/audit.py", "since"],
                         judge_since))
         jobs.append(Job("upgrade check (existing players' settings)", [PY, "-I", "Tools/upgrade-check.py"],
@@ -951,8 +1048,24 @@ def main():
                     out = os.path.join(scratch, "%s-%s.txt" % (client, name))
                     jobs.append(Job("updates on your %s %s" % (client, name),
                                     lua + ["Tools/offline/migrate-test.lua", client, toc, path, out], judge_migrate))
-        print("prerelease: %d checks, %d at a time, longest first, then the fix cards' matrices alone "
-              "(about 10 minutes more; less when the last release's runs are kept, Tools/runcache.py)..." % (len(jobs), CORES))
+        fast = "--fast" in sys.argv
+        if "--since" in sys.argv:
+            ref = sys.argv[sys.argv.index("--since") + 1]
+            paths = changed_since(ref)
+            if paths is None:
+                print("prerelease: git can't list what changed since %s: running all of it" % ref)
+            elif light_only(paths):
+                print("prerelease: since %s only notes, docs and locale files changed (%d): the fast checks "
+                      "are enough" % (ref, len(paths)))
+                fast = True
+            else:
+                print("prerelease: since %s code or a check's input changed (%s ...): running all of it" % (
+                    ref, next(p for p in paths if not light_only([p]))))
+        if fast:
+            jobs = [j for j in jobs if j.name.startswith(FAST_PREFIXES)]
+        print("prerelease: %d checks, %d at a time, longest first; the fix cards' matrices start first, "
+              "keeping %d of those cores%s..." % (len(jobs), CORES, FIXCARDS_CORES,
+                                                  "" if not fast else " (fast set only)"))
         sys.stdout.flush()
         began = time.time()
         times = read_times()

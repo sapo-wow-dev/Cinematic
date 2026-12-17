@@ -89,10 +89,20 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
    files are already covered by its folder entries. New `Textures/*.tga` need
    only a /reload in game. Anything that looks like scratch output, ask.
 
+2a. **Fast gate first** (the user, 2026-12-17: audit last; checks took 46 +
+   37 min, run twice, v2.1.63): `python -I Tools/prerelease.py --fast < /dev/null`
+   (~100 s: luacheck, compile, TOCs, offline check, game settings, bug list,
+   expectations changed). Anything red here is fixed before the long run
+   starts: a fix after it is the thing that makes the long run stale. The
+   order of phase 1 is now: this gate, step 3's main run, **then** the code
+   audit (step 4) and flags (4a) on the code that run checked, then the review.
+
 3. **Checks.** All the offline ones in one go (run it in the background,
    stdin from /dev/null; its last lines say how long it took and its three
    longest checks). It runs as many at a time as the PC has cores, longest
-   first, and keeps the last tag's runs between runs (Tools/runcache.py), so
+   first (the fix cards' matrices start first beside them, keeping half the
+  cores, since 2026-12-17; a start waits while the PC has under 4 GB free),
+  and keeps the last tag's runs between runs (Tools/runcache.py), so
    the first run after a new tag is the slow one and a re-run after fixes
    (step 9) is quicker. `CINE_NOCACHE=1` runs everything from scratch.
    Its output goes to a file (`> <scratchpad>/prerelease.txt`); read back
@@ -241,7 +251,8 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
    -1). Otherwise start subagents, all in one message, **at most 3**
    (user rule: 2-3 things in parallel, never more): with more parts than
    that, give each subagent several parts so the count stays at 3
-   (general-purpose; run them while step 3 runs), each told:
+   (general-purpose; started when step 3's main run has ended, so they read
+   the code it checked, 2026-12-17), each told:
    - read its diff file in full, and the code around each hunk (the whole
      function, its callers, the settings it reads) in the working tree;
    - look for real problems: bugs, nil errors, wrong client branches
@@ -262,8 +273,9 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
      findings and player changes, one or two lines each, no summary of the
      diff or what was read (the reports land in this conversation).
    **Use the wait** (v2.1.49: 20 min here, then 19 more on What's new
-   later): while the subagents and step 3 run, do steps 4a's impact scan,
-   5, 7 and 7a yourself, so the review (step 8) is ready the moment their
+   later): while step 3's main run goes, do steps 4a's impact scan, 5, 7 and
+   7a yourself (none reads the code the run checks), and while the subagents
+   read, finish them, so the review (step 8) is ready the moment their
    reports land. Only 4a's merge into flags waits for their notes.
    Check each reported finding yourself (read the code) before it goes in
    the review: drop what doesn't hold. A fix the user picks goes through
@@ -437,10 +449,13 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
     topic's commit (they're shared files: split by topic like any other).
 
 11a. **One check re-run**, once the fixes, What's new and translations are
-    all in (skip it when nothing changed since step 3 but the locale files,
-    which step 11 already linted and compiled): first 9a's `--update` when
-    a fix changed defaults (its full run is this re-run), then step 3's
-    prerelease run, in the background. While it runs, prepare step 13: the
+    all in: first 9a's `--update` when a fix changed defaults (its full run
+    is this re-run), then
+    `python -I Tools/prerelease.py --since $(cat <scratchpad>/review-point) < /dev/null`
+    in the background (since 2026-12-17: it runs only the ~100 s fast gate
+    when nothing but locale files, notes and docs changed since the review,
+    and all of step 3 otherwise; it says which and why in its first lines).
+    Nothing changed at all since step 3: skip it. While it runs, prepare step 13: the
     staged file list per topic and the -U3 patch files for split files
     (nothing staged yet).
 
