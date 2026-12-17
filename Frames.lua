@@ -15066,7 +15066,13 @@ function ns.ReportMinimap()
 		end
 	end
 	if not entry then
-		ns.Print("  not faded by Cinematic now")
+		-- (Why no entry: AddFrame's gates, read now, and CineMode. A report of the minimap that
+		-- never fades, B75 tests q2ad2, qe11a, q0142: no entry was there to say why.)
+		local name = frame:GetName()
+		ns.Print(("  not faded by Cinematic now: CineMode %s, ignored by you %s, left alone %s, another addon fading it %s, minimap page handled %s"):format(
+			tostring(ns.IsCineModeOn and ns.IsCineModeOn()), tostring(name and ns.db.ignoredFrames[name] or false),
+			tostring(name and leftAlone[name] or false), tostring(ns.FrameYieldedTo(frame) and true or false),
+			tostring(GroupHandled("minimap", name) and true or false)))
 		return
 	end
 	ns.Print(("  faded: fade %s, applied %s, shrunk %s (shrunk scale %s), moved off the screen %s, hooked %s"):format(
