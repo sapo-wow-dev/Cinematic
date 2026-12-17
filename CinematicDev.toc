@@ -396,6 +396,7 @@ Dev\PerfTest.lua
 Dev\ResetPopupTest.lua
 Dev\ResetCvarsTest.lua
 Dev\KeybindSwitchTest.lua
+Dev\OverviewPageTest.lua
 Dev\OverlayGuardTest.lua
 Dev\CdmRoundTest.lua
 Dev\LoadPartsTest.lua
@@ -542,6 +543,7 @@ ChangelogCommits.dev.lua
 WhatsNew.lua
 ProfilerPage.lua
 GameSettingsPage.lua
+UI\OverviewPage.lua
 MinimapButton.lua
 QoL\Reload.lua
 QoL\AddonListAll.lua

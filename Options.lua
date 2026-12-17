@@ -3579,7 +3579,7 @@ local subpages = {}
 -- shown then, kept next to the line they followed. Profiles a tab of the
 -- Cinematic page's Settings since 2026-12-08, no line.)
 -- (Addons: the Interface hub's Addons band since 2026-12-09, no line of its own.)
-local menu = { order = { "UI Manager", "Camera", "Atmosphere", "Visions", "Style",
+local menu = { order = { "Overview", "UI Manager", "Camera", "Atmosphere", "Visions", "Style",
 	"Quality of life", "Help", "Dev" }, queue = {} } -- (Community in Help since 2026-12-05)
 -- The parts you can leave out (Modules.lua), each with its hub's line. Left
 -- out, its line isn't made, nor any under it (bands, icons): the user,
@@ -8229,6 +8229,13 @@ function PageMakers.CreateRevealPanel()
 		-- (Its build stopped partway, these do nothing: lazyPages.PutBack.)
 		if not MakeReveal("the welcome window") then return end
 		PickTab(1)
+		ns.OpenOptions("CineMode")
+	end
+	-- (The Overview page's "Fading..." link: the Cinematic page at its Settings
+	-- tab, made first. The fading sliders stay there for now.)
+	function ns.OpenCineModeSettings()
+		if not MakeReveal("the Overview's fading link") then return end
+		PickTab(#(canvas.hubSections or {}) + 1) -- (the tab after the hubs': Settings)
 		ns.OpenOptions("CineMode")
 	end
 	-- (A left-out part's page asked for, ns.OpenOptions: Settings > Unloaded
@@ -28908,6 +28915,10 @@ ns.OnLanguage(function()
 	if ns.CreateGameSettingsPage then -- (GameSettingsPage.lua: the Help hub)
 		ns.CreateGameSettingsPage(ns.lowHealthKit)
 		Lap("CreateGameSettingsPage")
+	end
+	if ns.CreateOverviewPage then -- (UI/OverviewPage.lua: the first line under Cinematic)
+		ns.CreateOverviewPage(ns.lowHealthKit)
+		Lap("CreateOverviewPage")
 	end
 	-- The dev build's Module Editor, the Dev hub's last page (ModuleEditor.lua).
 	if ns.isDev and ns.CreateModuleEditor then

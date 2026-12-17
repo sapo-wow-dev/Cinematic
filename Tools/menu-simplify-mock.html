@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Simpler main menu mockups</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#0d0c0b;--panel:#16130f;--card:#1d1913;--line:#3a3022;--gold:#e2b53f;--ink:#e9e3d6;--dim:#a39a88;--good:#6fbf73;--bad:#d55a4a;--blue:#2a4f8f;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,sans-serif}
+.wrap{max-width:1080px;margin:0 auto;padding:24px 16px 64px}
+h1{font:400 28px Georgia,serif;color:var(--gold);margin:0 0 4px}
+.lede{color:var(--dim);margin:0 0 14px;max-width:75ch}
+.views{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.views button{font:500 13px system-ui;background:var(--panel);color:var(--dim);border:1px solid var(--line);border-radius:999px;padding:7px 14px;cursor:pointer}
+.views button[aria-pressed=true]{background:var(--gold);color:#0d0c0b;border-color:var(--gold)}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.note{border-left:3px solid var(--gold);padding:2px 0 2px 12px;color:#cfc6b4;margin:0 0 12px;max-width:90ch}
+.view{display:none}.view.on{display:block}
+.win{display:grid;grid-template-columns:190px 1fr;background:var(--panel);border:1px solid #5b4a2b;border-radius:10px;overflow:hidden;box-shadow:0 14px 40px #000a;min-height:520px}
+.nav{border-right:1px solid var(--line);padding:12px 0;background:#120f0b}
+.nav div{padding:5px 16px;color:var(--dim);font-size:13px}
+.nav .on{color:var(--gold);background:#2a2216;border-left:2px solid var(--gold)}
+.nav .head{color:var(--gold)}
+.nav .new{color:var(--good);font-size:10px;margin-left:6px}
+.nav .gone{text-decoration:line-through;color:#6a6252}
+.main{padding:14px 18px}
+.top{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.top h2{font:400 20px Georgia,serif;color:var(--gold);margin:0}
+.top .sp{flex:1}
+.pill{display:inline-flex;align-items:center;gap:8px;border:1px solid #2f4b32;background:#14201a;border-radius:6px;padding:4px 10px;color:var(--good);font-size:13px}
+.btn{border:1px solid #5b4a2b;background:#0e0c09;color:var(--gold);border-radius:5px;padding:4px 12px;font-size:13px;cursor:default}
+.sw{display:inline-flex;border:1px solid #4a4030;border-radius:4px;overflow:hidden;font-size:12px}
+.sw span{padding:2px 10px;color:var(--dim);background:#0e0c09}
+.sw .on{background:var(--blue);color:#fff}
+.sw .off{background:#7a2a22;color:#fff}
+.card{background:var(--card);border:1px solid #6b5326;border-radius:10px;padding:12px 14px;margin-bottom:12px}
+.card h3{font:400 15px Georgia,serif;color:var(--gold);margin:0 0 6px}
+.row{display:flex;align-items:center;gap:10px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#15120d;margin-bottom:4px}
+.row .ic{width:22px;height:22px;border-radius:4px;background:#3b2f1c}
+.row .n{flex:1}
+.row .o{color:var(--dim);font-size:12px}
+.row .o:hover{color:var(--gold)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tile h3{display:flex;justify-content:space-between}
+.tile h3 a{font:12px system-ui;color:var(--dim)}
+.tabs{display:flex;gap:4px;margin:8px 0 0}
+.tab{padding:5px 14px;border:1px solid var(--line);border-bottom:0;border-radius:6px 6px 0 0;background:#14110d;color:var(--dim);font-size:13px}
+.tab.on{background:var(--card);color:var(--gold);border-color:#6b5326}
+.tab.gone{text-decoration:line-through;color:#6a6252}
+.box{background:var(--card);border:1px solid #6b5326;border-radius:0 8px 8px 8px;padding:12px 14px}
+.chk{display:flex;gap:8px;align-items:center;margin:5px 0}
+.chk i{width:14px;height:14px;border:1px solid var(--gold);display:inline-block;background:#e2b53f33}
+.chk i.off{background:none;border-color:#6a6252}
+.sl{display:grid;grid-template-columns:170px 1fr 120px;gap:10px;align-items:center;margin:6px 0;color:var(--dim)}
+.sl b{height:4px;background:#3a3022;border-radius:3px;position:relative}
+.sl b:after{content:"";position:absolute;left:30%;top:-5px;width:8px;height:14px;background:#cfc6b4;border-radius:2px}
+.sl em{color:var(--gold);font-style:normal}
+table{border-collapse:collapse;width:100%;font-size:13px}
+td,th{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{color:var(--gold);font-weight:500;background:#14110d}
+.tag{font-size:11px;border-radius:999px;padding:1px 8px;border:1px solid}
+.keep{color:var(--good);border-color:#2f4b32}.mv{color:#8fb4f0;border-color:#2a4f8f}.cut{color:var(--bad);border-color:#6b2a22}
+.fold{color:var(--dim);font-size:13px;margin-top:6px}
+.cap{color:var(--dim);font-size:12px;margin-top:6px}
+.ann{color:var(--gold);font-size:12px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:800px){.cols,.grid{grid-template-columns:1fr}.win{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Simpler main menu</h1>
+<p class="lede">Mock only, nothing built. Plan: Tools/menu-simplify-plan.md. Struck-through = removed; green = new.</p>
+<div class="views" id="views">
+<button aria-pressed="true" data-v="v0">0 Today</button>
+<button aria-pressed="false" data-v="v1">1 Overview (new home)</button>
+<button aria-pressed="false" data-v="v2">2 CineMode as a Show in row</button>
+<button aria-pressed="false" data-v="v3">3 Settings + Profiles</button>
+<button aria-pressed="false" data-v="v4">4 Where everything went</button>
+</div>
+
+<!-- 0 TODAY -->
+<section class="view on" id="v0">
+<p class="note"><b>Today.</b> Two navigations that say the same thing (left list and tab row), a Settings tab with six unrelated tabs, an Exit CineMode tab of eleven boxes, a Profiles tab with Customize under it, and a Style hub.</p>
+<div class="win"><div class="nav"><div class="head">Cinematic</div><div class="on">Interface</div><div>Camera</div><div>Atmosphere</div><div>Visions</div><div>Help &amp; Community</div><div>Dev</div></div>
+<div class="main"><div class="top"><h2>Cinematic</h2><span class="sp"></span><span class="pill">CineMode is on</span><span class="btn">Reset…</span></div>
+<div class="tabs" style="margin:0 0 10px"><span class="tab">Interface</span><span class="tab">Camera</span><span class="tab">Atmosphere</span><span class="tab">Visions</span><span class="tab">Style</span><span class="tab on">Settings</span></div>
+<div class="tabs"><span class="tab on">CineMode</span><span class="tab">Exit CineMode</span><span class="tab">General</span><span class="tab">Profiles</span><span class="tab">Keybinds</span><span class="tab">Unloaded</span></div>
+<div class="box"><div class="sl"><span>Fade in time</span><b></b><em>1.5 sec</em></div><div class="sl"><span>Calm Timer</span><b></b><em>60 sec after a fight</em></div><div class="cap">…and under Profiles: profile cards, then a "Customize" heading with a part per card.</div></div></div></div>
+</section>
+
+<!-- 1 OVERVIEW -->
+<section class="view" id="v1">
+<p class="note"><b>Overview.</b> The page "Cinematic" opens on. One tab row fewer: the left list is the only navigation. Each row's switch is the same switch the feature's page already has; "Open" goes to it. Style is gone from the list.</p>
+<div class="win"><div class="nav"><div class="head">Cinematic</div><div class="on">Overview<span class="new">NEW</span></div><div>Interface</div><div>Camera</div><div>Atmosphere</div><div>Visions</div><div>Settings<span class="new">MOVED</span></div><div>Help &amp; Community</div><div>Dev</div><div class="gone">Style</div></div>
+<div class="main"><div class="top"><h2>Overview</h2><span class="sp"></span><span class="btn">🔍</span><span class="btn">Reset…</span></div>
+<div class="card"><h3>CineMode</h3>
+<div class="row"><span class="n"><b>CineMode is on</b> <span class="o">· the UI fades away and comes back when you need it</span></span><span class="sw"><span>Off</span><span class="on">On</span></span></div>
+<div class="row"><span class="n">Use Cinematic layout <span class="o">· Cinema's frames, hover groups and plates. Off = a lite UI.</span></span><span class="sw"><span>Off</span><span class="on">On</span></span></div>
+<div class="row"><span class="n">Start in CineMode</span><span class="sw"><span>Off</span><span class="on">On</span></span></div>
+<div class="fold">▸ Fading: fade times, opacity while hidden, Calm Timer &nbsp; · &nbsp; ▸ When CineMode shows: see each feature's "Show in" row</div></div>
+<div class="grid">
+<div class="card tile"><h3>Interface <a>Open »</a></h3>
+<div class="row"><span class="ic"></span><span class="n">Unit Frames</span><span class="sw"><span>Off</span><span class="on">On</span></span></div>
+<div class="row"><span class="ic"></span><span class="n">Party &amp; Raid</span><span class="sw"><span>Off</span><span class="on">On</span></span></div>
+<div class="row"><span class="ic"></span><span class="n">Action Bars</span><span class="sw"><span>Off</span><span class="on">On</span></span></div>
+<div class="row"><span class="ic"></span><span class="n">Buffs &amp; Debuffs</span><span class="sw"><span>Off</span><span class="on">On</span></span></div>
+<div class="row"><span class="ic"></span><span class="n">Nameplates</span><span class="sw"><span>Off</span><span class="on">On</span></span></div>
+<div class="row"><span class="ic"></span><span class="n">Combat Text</span><span class="sw"><span class="off">Off</span><span>On</span></span></div>
+<div class="cap">+ Chat, Minimap, Mouseover, Tooltips… (Open »)</div></div>
+<div>
+<div class="card tile"><h3>Camera <a>Open »</a></h3>
+<div class="row"><span class="ic"></span><span class="n">Shoulder Cam</span><span class="sw"><span class="off">Off</span><span>On</span></span></div>
+<div class="row"><span class="ic"></span><span class="n">Auto Cams</span><span class="sw"><span>Off</span><span class="on">On</span></span></div></div>
+<div class="card tile"><h3>Atmosphere <a>Open »</a></h3>
+<div class="row"><span class="ic"></span><span class="n">Tint</span><span class="sw"><span>Off</span><span class="on">On</span></span></div>
+<div class="row"><span class="ic"></span><span class="n">Letterbox</span><span class="sw"><span class="off">Off</span><span>On</span></span></div></div>
+<div class="card tile"><h3>Visions <a>Open »</a></h3>
+<div class="row"><span class="ic"></span><span class="n">Heal · Damage · Roll · Quest · Duel…</span><span class="o">3 of 9 on</span></div></div>
+</div></div></div></div>
+<p class="cap">Interface lists the features that matter (the welcome window's); the rest sit behind "Open ». " Later idea, not in this plan: a pointed-at row shows what it does in a box, like the welcome window.</p>
+</section>
+
+<!-- 2 SHOW IN -->
+<section class="view" id="v2">
+<p class="note"><b>CineMode is one Show in option.</b> The Exit CineMode tab goes. Where CineMode is on is the same kind of row every feature already has: fights, places, group, moving, windows, NPCs. Their old boxes become this row (migrated from the player's boxes, so nothing changes for them).</p>
+<div class="win"><div class="nav"><div class="head">Cinematic</div><div>Overview</div><div class="on">Interface</div><div>Camera</div><div>Atmosphere</div><div>Visions</div><div>Settings</div></div>
+<div class="main"><div class="top"><h2>Overview › CineMode</h2><span class="sp"></span></div>
+<div class="tabs"><span class="tab on">Show in</span><span class="tab">Fading</span></div>
+<div class="box"><div class="row"><span class="n"><b>CineMode is on</b> in:</span></div>
+<table style="margin-top:6px"><tr><th></th><th>Open world</th><th>Cities</th><th>Dungeons</th><th>Raids</th><th>PvP</th><th>Battlegrounds</th></tr>
+<tr><td>Solo</td><td>✔</td><td>✔</td><td>✔</td><td>—</td><td>✔</td><td>—</td></tr>
+<tr><td>In a party</td><td>✔</td><td>✔</td><td>✔</td><td>—</td><td>✔</td><td>—</td></tr>
+<tr><td>In a raid group</td><td>✔</td><td>✔</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+<tr><td>In combat</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td></tr></table>
+<div class="chk"><i class="off"></i>While moving: back after stopping <em style="color:var(--gold);font-style:normal">&nbsp;6 sec</em></div>
+<div class="chk"><i></i>Opening windows (bags, map) &nbsp; <i></i>Talking to NPCs</div>
+<div class="cap">Same table and look as every other "Show in" row. "Keeps CineMode off everywhere" stays as its "Always" switch. The fade sliders move to the Fading tab.</div></div></div></div>
+<p class="cap">Open for you: exact row layout. Existing players are the careful part: the row is built from their current boxes and a matrix test proves the same exit answer for each state.</p>
+</section>
+
+<!-- 3 SETTINGS -->
+<section class="view" id="v3">
+<p class="note"><b>Settings</b> is its own line, four small tabs. <b>Profiles</b> loses Customize: one "Use Cinematic layout" switch and the welcome window to choose a setup.</p>
+<div class="cols">
+<div class="win" style="grid-template-columns:1fr"><div class="main"><div class="top"><h2>Settings</h2></div>
+<div class="tabs"><span class="tab">General</span><span class="tab on">Profiles</span><span class="tab">Keybinds</span><span class="tab">Unloaded</span></div>
+<div class="box">
+<div class="row"><span class="n"><b>Active profile</b> &nbsp; Balanced</span><span class="btn">Switch ▾</span></div>
+<div class="row"><span class="n">Use Cinematic layout <span class="o">· same switch as the Overview</span></span><span class="sw"><span>Off</span><span class="on">On</span></span></div>
+<div class="chk"><i class="off"></i>Use a profile just for this character</div>
+<div style="display:flex;gap:6px;margin-top:8px"><span class="btn">Save as…</span><span class="btn">Share</span><span class="btn">Import</span><span class="btn">Run the welcome window again</span></div>
+<div class="cap" style="margin-top:8px"><s>Profile cards · Customize with a card per part</s></div></div></div></div>
+<div class="win" style="grid-template-columns:1fr"><div class="main"><div class="top"><h2>Settings</h2></div>
+<div class="tabs"><span class="tab on">General</span><span class="tab">Profiles</span><span class="tab">Keybinds</span><span class="tab">Unloaded</span></div>
+<div class="box"><div class="chk"><i></i>Minimap button</div><div class="chk"><i></i>/cine hints</div><div class="row"><span class="n">Language</span><span class="btn">English ▾</span></div><div class="row"><span class="n">Menu look</span><span class="btn">Game ▾</span></div><div class="cap">What General has today. Unloaded shows only while a part is left out.</div></div></div></div>
+</div>
+</section>
+
+<!-- 4 MAP -->
+<section class="view" id="v4">
+<p class="note"><b>Where each thing goes.</b> Every setting keeps its key; only its page changes.</p>
+<table>
+<tr><th>Today</th><th>Proposed</th><th></th></tr>
+<tr><td>Tab row on the Cinematic page (Interface, Camera, Atmosphere, Visions)</td><td>Left list only; Overview as its first line</td><td><span class="tag mv">moved</span></td></tr>
+<tr><td>Interface tab: one long list of rows</td><td>Overview's Interface tile (main rows) + the Interface page</td><td><span class="tag mv">moved</span></td></tr>
+<tr><td>Settings › CineMode (fade sliders, Calm Timer)</td><td>Overview CineMode card › Fading</td><td><span class="tag mv">moved</span></td></tr>
+<tr><td>Settings › Exit CineMode (11 boxes + "use a row" + row)</td><td>One Show in row for CineMode</td><td><span class="tag cut">replaced, migrated</span></td></tr>
+<tr><td>Settings › General · Keybinds · Unloaded</td><td>Settings line: General · Keybinds · Unloaded</td><td><span class="tag keep">same</span></td></tr>
+<tr><td>Settings › Profiles cards</td><td>Settings › Profiles: active, switch, save, share</td><td><span class="tag mv">slimmed</span></td></tr>
+<tr><td>Profiles › Customize (a part per card)</td><td>"Use Cinematic layout" switch; the welcome window for the rest</td><td><span class="tag cut">removed</span></td></tr>
+<tr><td>Style hub (General + Pages gallery)</td><td>Hidden for now; settings and looks chosen stay applied</td><td><span class="tag cut">hidden</span></td></tr>
+<tr><td>Per-feature "Style" tabs</td><td>Your call (plan question 2)</td><td><span class="tag mv">?</span></td></tr>
+</table>
+</section>
+</div>
+<script>
+const bs=[...document.querySelectorAll('#views button')];
+bs.forEach(b=>b.onclick=()=>{bs.forEach(x=>x.setAttribute('aria-pressed',x===b));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id===b.dataset.v));});
+</script>
+</body>
+</html>

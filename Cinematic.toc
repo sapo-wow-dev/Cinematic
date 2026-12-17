@@ -302,6 +302,7 @@ ChangelogCommits.lua
 WhatsNew.lua
 ProfilerPage.lua
 GameSettingsPage.lua
+UI\OverviewPage.lua
 MinimapButton.lua
 QoL\Reload.lua
 QoL\AddonListAll.lua

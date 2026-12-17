@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Overview page facelift mockups</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#0d0c0b;--panel:#16130f;--card:#1d1913;--line:#3a3022;--gold:#e2b53f;--ink:#e9e3d6;--dim:#a39a88;--good:#6fbf73;--bad:#d55a4a;--blue:#2a4f8f;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:24px 16px 64px}
+h1{font:400 28px Georgia,serif;color:var(--gold);margin:0 0 4px}
+.lede{color:var(--dim);margin:0 0 14px;max-width:80ch}
+.views{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.views button{font:500 13px system-ui;background:var(--panel);color:var(--dim);border:1px solid var(--line);border-radius:999px;padding:7px 14px;cursor:pointer}
+.views button[aria-pressed=true]{background:var(--gold);color:#0d0c0b;border-color:var(--gold)}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.note{border-left:3px solid var(--gold);padding:2px 0 2px 12px;color:#cfc6b4;margin:0 0 12px;max-width:95ch}
+.view{display:none}.view.on{display:block}
+.win{display:grid;grid-template-columns:170px 1fr;background:var(--panel);border:1px solid #5b4a2b;border-radius:10px;overflow:hidden;box-shadow:0 14px 40px #000a}
+.nav{border-right:1px solid var(--line);padding:12px 0;background:#120f0b}
+.nav div{padding:5px 16px;color:var(--dim);font-size:13px}
+.nav .on{color:var(--gold);background:#2a2216;border-left:2px solid var(--gold)}
+.nav .head{color:var(--gold)}
+.main{padding:14px 20px 20px}
+.crumb{color:var(--dim);font-size:13px;margin-bottom:12px}.crumb b{color:var(--ink);font-weight:400}
+.sw{display:inline-flex;border:1px solid #4a4030;border-radius:4px;overflow:hidden;font-size:12px}
+.sw span{padding:2px 10px;color:var(--dim);background:#0e0c09}
+.sw .on{background:var(--blue);color:#fff}
+.sw .off{background:#7a2a22;color:#fff}
+/* a pill switch: the page headers' own style */
+.pl{display:inline-block;width:34px;height:18px;border-radius:9px;background:#2b261c;border:1px solid #4a4030;position:relative;vertical-align:middle;flex:none}
+.pl:after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#8a8170}
+.pl.on{background:var(--blue);border-color:#4a76c4}.pl.on:after{left:18px;background:#fff}
+.dot{width:10px;height:10px;border-radius:50%;background:#4a4334;flex:none;display:inline-block}
+.dot.on{background:var(--good);box-shadow:0 0 6px #6fbf7366}
+.dot.held{background:none;border:1px solid #6a6252}
+/* hero */
+.hero{display:flex;align-items:center;gap:18px;padding:16px 20px;border:1px solid #6b5326;border-radius:10px;background:linear-gradient(90deg,#1d1810,#15120d);margin-bottom:16px}
+.hero .big{font:400 22px Georgia,serif;color:var(--gold)}
+.hero .big em{font-style:normal;color:var(--good)}
+.hero .sub{color:var(--dim);font-size:13px;margin-top:2px}
+.hero .sp{flex:1}
+.hero .sw{font-size:14px}.hero .sw span{padding:5px 18px}
+.heroline{display:flex;align-items:center;gap:10px;color:var(--dim);font-size:13px;margin:-6px 4px 16px}
+.heroline a{color:var(--gold);margin-left:auto}
+/* A: cards */
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column}
+.c .h{display:flex;align-items:center;gap:10px}
+.c h3{font:400 18px Georgia,serif;color:var(--gold);margin:0;flex:1}
+.c .count{color:var(--dim);font-size:12px}
+.c .why{color:var(--dim);font-size:12.5px;margin:2px 0 10px}
+.c .r{display:flex;align-items:center;gap:10px;padding:6px 6px;border-top:1px solid #2a241a;cursor:default}
+.c .r:hover{background:#241e14}
+.c .r .ic{width:20px;height:20px;border-radius:4px;background:#3b2f1c;flex:none}
+.c .r .n{flex:1}
+.c .r .n:hover{color:var(--gold)}
+.c .r .go{color:#6a6252;font-size:12px}
+.c .r.off .n{color:var(--dim)}
+.c .foot{margin-top:auto;padding-top:10px;color:var(--gold);font-size:12.5px;text-align:right}
+/* B: bands */
+.band{display:grid;grid-template-columns:200px 1fr;gap:16px;padding:14px 4px;border-top:1px solid var(--line)}
+.band:first-of-type{border-top:0}
+.band h3{font:400 18px Georgia,serif;color:var(--gold);margin:0}
+.band .why{color:var(--dim);font-size:12.5px;margin:2px 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start}
+.chip{display:inline-flex;align-items:center;gap:8px;border:1px solid #4a4030;border-radius:999px;padding:5px 12px 5px 10px;background:#15120d;color:var(--ink);font-size:13px}
+.chip.off{color:var(--dim);background:#100e0a}
+.chip.held{border-style:dashed;color:#6a6252}
+.chip .go{color:#6a6252;font-size:12px}
+.sq{height:300px}
+.sq .list{flex:1;overflow-y:auto;margin:0 -6px 0 0;padding-right:6px;min-height:0;scrollbar-width:thin;scrollbar-color:#6b5326 #120f0b}
+.sq .list::-webkit-scrollbar{width:8px}.sq .list::-webkit-scrollbar-thumb{background:#6b5326;border-radius:4px}.sq .list::-webkit-scrollbar-track{background:#120f0b}
+.sq .foot{padding-top:8px;border-top:1px solid #2a241a}
+.sq .r:first-child{border-top:0}
+.bad{background:#2a1512;border:1px solid #6b2a22;border-radius:8px;padding:10px 14px;color:#e6b8b0;margin-bottom:12px}
+ul.f{margin:6px 0 0;padding-left:18px;color:#cfc6b4}
+.q{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin-top:14px}
+.q li{margin:4px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Overview facelift</h1>
+<p class="lede">The built page, as it shows in game (2026-12-17 screenshot), and two redraws. Both keep every row on its page's existing switch and add no setting.</p>
+<div class="views" role="tablist">
+<button aria-pressed="true" data-v="0">Today (what's wrong)</button>
+<button aria-pressed="false" data-v="1">A: Cards, dots</button>
+<button aria-pressed="false" data-v="2">B: Bands, chips</button>
+<button aria-pressed="false" data-v="4">A2: Cards, scrolling</button>
+<button aria-pressed="false" data-v="3">Open questions</button>
+</div>
+
+<div class="view on" id="v0">
+<div class="bad"><b>Looking at it fresh, it fails in these ways:</b>
+<ul class="f">
+<li><b>28 identical Off|On boxes.</b> Every row has the heaviest control we own, so nothing is the main thing; the eye has nowhere to land.</li>
+<li><b>The CineMode card is three loose lines</b> and a tiny gold link stranded at the bottom. The one thing a player came for (CineMode on/off) is the same size as a Nameplates row.</li>
+<li><b>The tiles are ragged.</b> Interface is a tall box with a hole under it; Camera, Atmosphere, Visions stack unevenly on the right. No grid, no equal heights.</li>
+<li><b>Tile headers carry three things</b> (name, Off|On, a faint "Open »") at the same weight, and the Open link is almost invisible.</li>
+<li><b>Boxes inside gold-bordered boxes</b>, same border everywhere: it reads as the rest of the menu, not as a home page.</li>
+<li><b>Visions is a text line</b> under a heading, with no way to see what is on.</li>
+<li><b>Nothing says what a part is for.</b> Names only.</li>
+</ul></div>
+<div class="win"><div class="nav"><div class="head">Cinematic</div><div class="on">Overview</div><div>Interface</div><div>Camera</div><div>Atmosphere</div><div>Visions</div></div>
+<div class="main"><div class="crumb">Cinematic &gt; <b>Overview</b></div>
+<div class="c" style="margin-bottom:12px"><div class="h"><h3>CineMode</h3><span class="sw"><span class="off">Off</span><span>On</span></span></div><div style="color:var(--good);font-size:13px">CineMode is on</div><div class="why">Your interface fades away but comes back when you need it to.</div><div class="h" style="margin-top:6px"><span style="flex:1">Start in CineMode</span><span class="sw"><span>Off</span><span class="on">On</span></span></div><div style="color:var(--gold);font-size:12px;margin-top:6px">Fading, Calm Timer and more »</div></div>
+<div class="grid"><div class="c"><div class="h"><h3 style="font-size:14px">Interface</h3><span class="sw"><span>Off</span><span class="on">On</span></span><span class="go">Open »</span></div>
+<div class="r"><span class="n">Unit Frames</span><span class="sw"><span>Off</span><span class="on">On</span></span></div><div class="r"><span class="n">Party &amp; Raid</span><span class="sw"><span>Off</span><span class="on">On</span></span></div><div class="r"><span class="n">Action Bars</span><span class="sw"><span>Off</span><span class="on">On</span></span></div><div class="r"><span class="n">Buffs &amp; Debuffs</span><span class="sw"><span>Off</span><span class="on">On</span></span></div></div>
+<div class="c"><div class="h"><h3 style="font-size:14px">Camera</h3><span class="sw"><span>Off</span><span class="on">On</span></span><span class="go">Open »</span></div>
+<div class="r"><span class="n">Shoulder Cam</span><span class="sw"><span>Off</span><span class="on">On</span></span></div><div class="r"><span class="n">Scenes</span><span class="sw"><span>Off</span><span class="on">On</span></span></div></div></div>
+</div></div></div>
+
+<div class="view" id="v1">
+<p class="note"><b>A: Cards, dots.</b> CineMode becomes a hero band: one big switch, one status line, the two extras tucked under it on one line. Four equal cards in a 2×2 grid. Each card has a short "what it is", one small pill switch for its General page, and rows that are plain lines: icon, name, a status dot. Click the name: that page opens. Click the dot: it toggles the same switch the page has. "Open Interface »" sits at the foot. A held row (its hub's General switch is off) shows a hollow dot and dims.</p>
+<div class="win"><div class="nav"><div class="head">Cinematic</div><div class="on">Overview</div><div>Interface</div><div>Camera</div><div>Atmosphere</div><div>Visions</div></div>
+<div class="main"><div class="crumb">Cinematic &gt; <b>Overview</b></div>
+<div class="hero"><div><div class="big">CineMode is <em>on</em></div><div class="sub">Your interface fades away but comes back when you need it to.</div></div><div class="sp"></div><span class="sw"><span>Off</span><span class="on">On</span></span></div>
+<div class="heroline"><span class="pl on"></span> Start in CineMode <a>Fading, Calm Timer and more »</a></div>
+<div class="grid">
+<div class="c"><div class="h"><h3>Interface</h3><span class="count">5 of 6 on</span><span class="pl on"></span></div><div class="why">The parts of your screen CineMode fades.</div>
+<div class="r"><span class="ic"></span><span class="n">Unit Frames</span><span class="go">›</span><span class="dot on"></span></div>
+<div class="r"><span class="ic"></span><span class="n">Party &amp; Raid</span><span class="go">›</span><span class="dot on"></span></div>
+<div class="r"><span class="ic"></span><span class="n">Action Bars</span><span class="go">›</span><span class="dot on"></span></div>
+<div class="r"><span class="ic"></span><span class="n">Buffs &amp; Debuffs</span><span class="go">›</span><span class="dot on"></span></div>
+<div class="r"><span class="ic"></span><span class="n">Nameplates</span><span class="go">›</span><span class="dot on"></span></div>
+<div class="r off"><span class="ic"></span><span class="n">Combat Text</span><span class="go">›</span><span class="dot"></span></div>
+<div class="foot">Open Interface »</div></div>
+<div class="c"><div class="h"><h3>Camera</h3><span class="count">3 of 3 on</span><span class="pl on"></span></div><div class="why">How the camera moves and frames you.</div>
+<div class="r"><span class="ic"></span><span class="n">Shoulder Cam</span><span class="go">›</span><span class="dot on"></span></div>
+<div class="r"><span class="ic"></span><span class="n">Scenes</span><span class="go">›</span><span class="dot on"></span></div>
+<div class="r"><span class="ic"></span><span class="n">Triggers</span><span class="go">›</span><span class="dot on"></span></div>
+<div class="foot">Open Camera »</div></div>
+<div class="c"><div class="h"><h3>Atmosphere</h3><span class="count">5 of 5 on</span><span class="pl on"></span></div><div class="why">Color, weather, sound and screen effects.</div>
+<div class="r"><span class="ic"></span><span class="n">Tint</span><span class="go">›</span><span class="dot on"></span></div>
+<div class="r"><span class="ic"></span><span class="n">Letterbox</span><span class="go">›</span><span class="dot on"></span></div>
+<div class="r"><span class="ic"></span><span class="n">Weather</span><span class="go">›</span><span class="dot on"></span></div>
+<div class="r"><span class="ic"></span><span class="n">Screen Effects</span><span class="go">›</span><span class="dot on"></span></div>
+<div class="r"><span class="ic"></span><span class="n">Audio</span><span class="go">›</span><span class="dot on"></span></div>
+<div class="foot">Open Atmosphere »</div></div>
+<div class="c"><div class="h"><h3>Visions</h3><span class="count">9 of 11 on</span><span class="pl on"></span></div><div class="why">Screen cues for what happens to you.</div>
+<div class="r"><span class="ic"></span><span class="n">Heal</span><span class="go">›</span><span class="dot on"></span></div>
+<div class="r"><span class="ic"></span><span class="n">Damage</span><span class="go">›</span><span class="dot on"></span></div>
+<div class="r"><span class="ic"></span><span class="n">Vitals</span><span class="go">›</span><span class="dot on"></span></div>
+<div class="r off"><span class="ic"></span><span class="n">Emote</span><span class="go">›</span><span class="dot"></span></div>
+<div class="foot">All 11 on the Visions page »</div></div>
+</div></div></div></div>
+
+<div class="view" id="v2">
+<p class="note"><b>B: Bands, chips.</b> Same hero. Then one full-width band per part: the title, its line and its pill switch on the left; its rows as chips on the right. A chip is the page: click it to toggle (it lights blue when on, dims when off), the small › opens the page. Shortest page of the two: four bands, no scrolling, no boxes inside boxes. Visions finally shows every vision as a chip.</p>
+<div class="win"><div class="nav"><div class="head">Cinematic</div><div class="on">Overview</div><div>Interface</div><div>Camera</div><div>Atmosphere</div><div>Visions</div></div>
+<div class="main"><div class="crumb">Cinematic &gt; <b>Overview</b></div>
+<div class="hero"><div><div class="big">CineMode is <em>on</em></div><div class="sub">Your interface fades away but comes back when you need it to.</div></div><div class="sp"></div><span class="sw"><span>Off</span><span class="on">On</span></span></div>
+<div class="heroline"><span class="pl on"></span> Start in CineMode <a>Fading, Calm Timer and more »</a></div>
+<div class="band"><div><h3>Interface</h3><div class="why">What CineMode fades.</div><span class="pl on"></span> <span style="color:var(--dim);font-size:12px">5 of 6</span></div>
+<div class="chips"><span class="chip"><span class="dot on"></span>Unit Frames<span class="go">›</span></span><span class="chip"><span class="dot on"></span>Party &amp; Raid<span class="go">›</span></span><span class="chip"><span class="dot on"></span>Action Bars<span class="go">›</span></span><span class="chip"><span class="dot on"></span>Buffs &amp; Debuffs<span class="go">›</span></span><span class="chip"><span class="dot on"></span>Nameplates<span class="go">›</span></span><span class="chip off"><span class="dot"></span>Combat Text<span class="go">›</span></span></div></div>
+<div class="band"><div><h3>Camera</h3><div class="why">How the camera moves.</div><span class="pl on"></span> <span style="color:var(--dim);font-size:12px">3 of 3</span></div>
+<div class="chips"><span class="chip"><span class="dot on"></span>Shoulder Cam<span class="go">›</span></span><span class="chip"><span class="dot on"></span>Scenes<span class="go">›</span></span><span class="chip"><span class="dot on"></span>Triggers<span class="go">›</span></span></div></div>
+<div class="band"><div><h3>Atmosphere</h3><div class="why">Color, weather, sound.</div><span class="pl on"></span> <span style="color:var(--dim);font-size:12px">5 of 5</span></div>
+<div class="chips"><span class="chip"><span class="dot on"></span>Tint<span class="go">›</span></span><span class="chip"><span class="dot on"></span>Letterbox<span class="go">›</span></span><span class="chip"><span class="dot on"></span>Weather<span class="go">›</span></span><span class="chip"><span class="dot on"></span>Screen Effects<span class="go">›</span></span><span class="chip"><span class="dot on"></span>Audio<span class="go">›</span></span></div></div>
+<div class="band"><div><h3>Visions</h3><div class="why">Cues for what happens to you.</div><span class="pl on"></span> <span style="color:var(--dim);font-size:12px">9 of 11</span></div>
+<div class="chips"><span class="chip"><span class="dot on"></span>Heal<span class="go">›</span></span><span class="chip"><span class="dot on"></span>Damage<span class="go">›</span></span><span class="chip"><span class="dot on"></span>Vitals<span class="go">›</span></span><span class="chip"><span class="dot on"></span>Roll<span class="go">›</span></span><span class="chip"><span class="dot on"></span>Duel<span class="go">›</span></span><span class="chip"><span class="dot on"></span>Death<span class="go">›</span></span><span class="chip"><span class="dot on"></span>Teleport<span class="go">›</span></span><span class="chip off"><span class="dot"></span>Emote<span class="go">›</span></span><span class="chip off"><span class="dot"></span>Card<span class="go">›</span></span></div></div>
+</div></div></div>
+
+
+<div class="view" id="v4">
+<p class="note"><b>A2: Cards, scrolling.</b> A with every card the same square, so the grid never goes ragged. A card holds all of its part's rows in a list that scrolls inside it (thin gold scroll bar, header and "Open ... »" stay put). Nothing is cut off and no card grows the page. Rows shown beyond the first six are placeholders here, to show the scroll; the real list is whatever pages each part has.</p>
+<div class="win"><div class="nav"><div class="head">Cinematic</div><div class="on">Overview</div><div>Interface</div><div>Camera</div><div>Atmosphere</div><div>Visions</div></div>
+<div class="main"><div class="crumb">Cinematic &gt; <b>Overview</b></div>
+<div class="hero"><div><div class="big">CineMode is <em>on</em></div><div class="sub">Your interface fades away but comes back when you need it to.</div></div><div class="sp"></div><span class="sw"><span>Off</span><span class="on">On</span></span></div>
+<div class="heroline"><span class="pl on"></span> Start in CineMode <a>Fading, Calm Timer and more »</a></div>
+<div class="grid"><div class="c sq"><div class="h"><h3>Interface</h3><span class="count">11 of 12 on</span><span class="pl on"></span></div><div class="why">The parts of your screen CineMode fades.</div><div class="list"><div class="r"><span class="ic"></span><span class="n">Unit Frames</span><span class="go">›</span><span class="dot on"></span></div><div class="r"><span class="ic"></span><span class="n">Party & Raid</span><span class="go">›</span><span class="dot on"></span></div><div class="r"><span class="ic"></span><span class="n">Action Bars</span><span class="go">›</span><span class="dot on"></span></div><div class="r"><span class="ic"></span><span class="n">Buffs & Debuffs</span><span class="go">›</span><span class="dot on"></span></div><div class="r"><span class="ic"></span><span class="n">Nameplates</span><span class="go">›</span><span class="dot on"></span></div><div class="r off"><span class="ic"></span><span class="n">Combat Text</span><span class="go">›</span><span class="dot"></span></div><div class="r"><span class="ic"></span><span class="n">Chat</span><span class="go">›</span><span class="dot on"></span></div><div class="r"><span class="ic"></span><span class="n">Minimap</span><span class="go">›</span><span class="dot on"></span></div><div class="r"><span class="ic"></span><span class="n">Quest Tracker</span><span class="go">›</span><span class="dot on"></span></div><div class="r"><span class="ic"></span><span class="n">Tooltips</span><span class="go">›</span><span class="dot on"></span></div><div class="r"><span class="ic"></span><span class="n">Bags</span><span class="go">›</span><span class="dot on"></span></div><div class="r"><span class="ic"></span><span class="n">Micro Menu</span><span class="go">›</span><span class="dot on"></span></div></div><div class="foot">Open Interface »</div></div><div class="c sq"><div class="h"><h3>Camera</h3><span class="count">5 of 6 on</span><span class="pl on"></span></div><div class="why">How the camera moves and frames you.</div><div class="list"><div class="r"><span class="ic"></span><span class="n">Shoulder Cam</span><span class="go">›</span><span class="dot on"></span></div><div class="r"><span class="ic"></span><span class="n">Skyriding Cam</span><span class="go">›</span><span class="dot on"></span></div><div class="r"><span class="ic"></span><span class="n">Scenes</span><span class="go">›</span><span class="dot on"></span></div><div class="r"><span class="ic"></span><span class="n">Triggers</span><span class="go">›</span><span class="dot on"></span></div><div class="r"><span class="ic"></span><span class="n">Mouse Look</span><span class="go">›</span><span class="dot on"></span></div><div class="r off"><span class="ic"></span><span class="n">Follow</span><span class="go">›</span><span class="dot"></span></div></div><div class="foot">Open Camera »</div></div><div class="c sq"><div class="h"><h3>Atmosphere</h3><span class="count">6 of 7 on</span><span class="pl on"></span></div><div class="why">Color, weather, sound and screen effects.</div><div class="list"><div class="r"><span class="ic"></span><span class="n">Tint</span><span class="go">›</span><span class="dot on"></span></div><div class="r"><span class="ic"></span><span class="n">Letterbox</span><span class="go">›</span><span class="dot on"></span></div><div class="r"><span class="ic"></span><span class="n">Weather</span><span class="go">›</span><span class="dot on"></span></div><div class="r"><span class="ic"></span><span class="n">Screen Effects</span><span class="go">›</span><span class="dot on"></span></div><div class="r"><span class="ic"></span><span class="n">Audio</span><span class="go">›</span><span class="dot on"></span></div><div class="r"><span class="ic"></span><span class="n">Vignette</span><span class="go">›</span><span class="dot on"></span></div><div class="r off"><span class="ic"></span><span class="n">Fog</span><span class="go">›</span><span class="dot"></span></div></div><div class="foot">Open Atmosphere »</div></div><div class="c sq"><div class="h"><h3>Visions</h3><span class="count">9 of 11 on</span><span class="pl on"></span></div><div class="why">Screen cues for what happens to you.</div><div class="list"><div class="r"><span class="ic"></span><span class="n">Heal</span><span class="go">›</span><span class="dot on"></span></div><div class="r"><span class="ic"></span><span class="n">Damage</span><span class="go">›</span><span class="dot on"></span></div><div class="r"><span class="ic"></span><span class="n">Vitals</span><span class="go">›</span><span class="dot on"></span></div><div class="r"><span class="ic"></span><span class="n">Roll</span><span class="go">›</span><span class="dot on"></span></div><div class="r"><span class="ic"></span><span class="n">Duel</span><span class="go">›</span><span class="dot on"></span></div><div class="r"><span class="ic"></span><span class="n">Death</span><span class="go">›</span><span class="dot on"></span></div><div class="r"><span class="ic"></span><span class="n">Teleport</span><span class="go">›</span><span class="dot on"></span></div><div class="r off"><span class="ic"></span><span class="n">Emote</span><span class="go">›</span><span class="dot"></span></div><div class="r off"><span class="ic"></span><span class="n">Card</span><span class="go">›</span><span class="dot"></span></div><div class="r"><span class="ic"></span><span class="n">Range</span><span class="go">›</span><span class="dot on"></span></div><div class="r"><span class="ic"></span><span class="n">Cooldowns</span><span class="go">›</span><span class="dot on"></span></div></div><div class="foot">Open Visions »</div></div></div></div></div></div>
+<div class="view" id="v3">
+<div class="q"><b>To decide</b>
+<ol>
+<li><b>A or B?</b> A is calmer and explains each part; B is shorter and shows Visions in full.</li>
+<li><b>Toggle by dot/chip, open by name/›.</b> No new control, but a click now means two things on one row. Alternative: a click opens the page and only the dot toggles (A) / only the dot inside the chip toggles (B).</li>
+<li><b>The part switch:</b> a pill (as page headers use) in place of Off|On. Fine, or keep Off|On for the four parts only?</li>
+<li><b>Short "what it is" lines</b> are new text (not translated until release). OK?</li>
+<li><b>Visions:</b> one chip per vision (B), or keep the "N of 11" summary (A shows four plus a link)?</li>
+<li><b>Icons:</b> A keeps the page icons; B drops them for the status dot. Any preference?</li>
+</ol></div>
+</div>
+</div>
+<script>
+document.querySelectorAll('.views button').forEach(function(b){b.onclick=function(){
+document.querySelectorAll('.views button').forEach(function(x){x.setAttribute('aria-pressed',x===b)});
+document.querySelectorAll('.view').forEach(function(v){v.classList.toggle('on',v.id=='v'+b.dataset.v)})}});
+</script>
+</body>
+</html>

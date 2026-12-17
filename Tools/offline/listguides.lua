@@ -245,9 +245,13 @@ Check("page moved: Interface still gold", Gold(ButtonOf(ui)))
 -- addon's top line, so its own font is white, not the game's gold.
 local other = setmetatable({ name = "OtherAddon", id = 999, subcategories = {}, expanded = true },
 	getmetatable(root))
+-- (Two lines under it: Interface is the second line under Cinematic since the
+-- Overview page, 2026-12-17, so the second of these takes the button it had.)
+local otherFirst = setmetatable({ name = "OtherFirst", id = 1001, subcategories = {}, expanded = false, parent = other },
+	getmetatable(root))
 local otherLine = setmetatable({ name = "OtherPage", id = 1000, subcategories = {}, expanded = false, parent = other },
 	getmetatable(root))
-other.subcategories[1] = otherLine
+other.subcategories[1], other.subcategories[2] = otherFirst, otherLine
 local before = ButtonOf(ui)
 table.insert(roots, 1, other)
 list:CreateCategories()
