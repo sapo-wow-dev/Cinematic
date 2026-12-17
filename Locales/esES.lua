@@ -5730,8 +5730,6 @@ L["Cooldowns: stay up while a cooldown is recharging is off for this bar"] = "Re
 L["Shows while a cooldown recharges, but only just after a fight (Only after combat)"] = "Se muestra mientras se recarga una reutilización, pero solo justo después de un combate (Solo tras un combate)"
 L["Shows while a cooldown recharges"] = "Se muestra mientras se recarga una reutilización"
 L["%s (Hover group \"%s\")"] = "%s (grupo al pasar el ratón \"%s\")"
-L["Hover group \"%s\" works only in fights"] = "El grupo al pasar el ratón \"%s\" solo funciona en combate"
-L["Hover group \"%s\" works only out of fights"] = "El grupo al pasar el ratón \"%s\" solo funciona fuera de combate"
 L["A debuff peek brings up only your debuffs, not your buffs"] = "Un aviso de perjuicio solo muestra tus perjuicios, no tus beneficios"
 L["Just the new one: only the buff you gained shows, the others stay faded"] = "Solo el nuevo: solo se muestra el beneficio que obtuviste, los demás siguen desvanecidos"
 L["Just that quest: only the quest that moved on shows, the rest stay faded"] = "Solo esa misión: solo se muestra la misión que avanzó, el resto sigue desvanecido"
@@ -11683,6 +11681,11 @@ L["Keeps effects on the game screen"] = "Mantiene los efectos en la pantalla del
 L["With your window spanned across two monitors, the letterbox bars, tint and screen effects stay on the screen the game is on, not the second one."] = "Con la ventana extendida por dos monitores, las barras de cine, el tinte y los efectos de pantalla se quedan en la pantalla donde está el juego, no en la segunda."
 L["Offhand support"] = "Compatibilidad con Offhand"
 L["With Offhand spanning your window across two monitors, the letterbox bars, tint and screen effects now stay on the screen the game is on, not the second one."] = "Con Offhand extendiendo la ventana por dos monitores, las barras de cine, el tinte y los efectos de pantalla ahora se quedan en la pantalla donde está el juego, no en la segunda."
+-- Changelog.lua: Flat pixels names, Heal Vision on HealKit
+L["Flat pixels names"] = "Nombres en píxeles fijos"
+L["Name Style > Size by has a third choice, Flat pixels: every name is the same number of pixels high at any zoom, UI scale or distance. Set it with Letter height."] = "Estilo de nombres > Tamaño según tiene una tercera opción, Píxeles fijos: todos los nombres tienen la misma altura en píxeles con cualquier zoom, escala de la interfaz o distancia. Ajústala con Altura de letra."
+L["Heal Vision on HealKit"] = "Heal Vision en HealKit"
+L["Heal Vision now fades HealKit's party and raid frames by each member's health. It's the default (Both) in Addon Conflicts; pick Theirs to leave HealKit's frames alone."] = "Heal Vision ahora atenúa los marcos de grupo y banda de HealKit según la salud de cada miembro. Es lo predeterminado (Ambos) en Conflictos de addons; elige El suyo para dejar en paz los marcos de HealKit."
 L["Hover Groups: Off and Show in"] = "Grupos al pasar el ratón: Apagado y Mostrar en"
 L["A Hover Group turned Off now stops the mouse bringing its frames up. Each group also has a Show in row, with the fights and places it works in, in place of the old When button."] = "Un grupo al pasar el ratón apagado ya no hace que el ratón muestre sus marcos. Cada grupo tiene además una fila Mostrar en, con los combates y lugares donde funciona, en lugar del antiguo botón Cuándo."
 -- Hover Groups page: the Show in row
@@ -11696,3 +11699,12 @@ L["This group works anywhere, in and out of fights."] = "Este grupo funciona en 
 L["Whether this group works in a fight."] = "Si este grupo funciona en combate."
 L["Where this group works."] = "Dónde funciona este grupo."
 L["Hover group \"%s\" isn't working here (its Show in row)"] = "El grupo al pasar el ratón \"%s\" no funciona aquí (su fila Mostrar en)"
+
+-- Name Style > Size: Flat pixels (Options.lua, Plates/PlateParts.lua)
+L["Every name is the same number of pixels high, whatever the zoom or distance."] = "Todos los nombres tienen los mismos píxeles de alto, sea cual sea el zoom o la distancia."
+L["Every name is this many pixels high at any zoom or distance."] = "Todos los nombres tienen este alto en píxeles con cualquier zoom o distancia."
+L["Flat pixels"] = "Píxeles fijos"
+L["Letter height"] = "Altura de letra"
+L["Names are %d px high at any zoom or distance."] = "Los nombres miden %d px de alto con cualquier zoom o distancia."
+L["Names are %d px high: your Min and Max size (%d and %d px) hold %d px."] = "Los nombres miden %d px de alto: tu tamaño mínimo y máximo (%d y %d px) mantienen %d px."
+L["Size by Flat pixels: %d px high at any zoom"] = "Tamaño según Píxeles fijos: %d px de alto con cualquier zoom"

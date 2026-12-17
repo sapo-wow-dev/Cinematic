@@ -4744,8 +4744,6 @@ L["Cooldowns: stay up while a cooldown is recharging is off for this bar"] = "Te
 L["Shows while a cooldown recharges, but only just after a fight (Only after combat)"] = "S'affiche pendant une recharge, mais seulement juste après un combat (Seulement après un combat)"
 L["Shows while a cooldown recharges"] = "S'affiche pendant une recharge"
 L["%s (Hover group \"%s\")"] = "%s (groupe de survol « %s »)"
-L["Hover group \"%s\" works only in fights"] = "Le groupe de survol « %s » ne fonctionne qu'en combat"
-L["Hover group \"%s\" works only out of fights"] = "Le groupe de survol « %s » ne fonctionne que hors combat"
 L["A debuff peek brings up only your debuffs, not your buffs"] = "Un aperçu d'affaiblissement n'affiche que vos affaiblissements, pas vos améliorations"
 L["Just the new one: only the buff you gained shows, the others stay faded"] = "Seulement le nouveau : seule l'amélioration obtenue s'affiche, les autres restent estompées"
 L["Just that quest: only the quest that moved on shows, the rest stay faded"] = "Seulement cette quête : seule la quête qui a progressé s'affiche, les autres restent estompées"
@@ -11495,3 +11493,24 @@ L["Skipped or held"] = "Ignorés ou retenus"
 -- Support/Offhand.lua
 L["Keeps effects on the game screen"] = "Garde les effets sur l'écran du jeu"
 L["With your window spanned across two monitors, the letterbox bars, tint and screen effects stay on the screen the game is on, not the second one."] = "Quand la fenêtre est étendue sur deux moniteurs, les bandes de letterbox, la teinte et les effets d'écran restent sur l'écran où se trouve le jeu, pas sur le second."
+
+-- Hover Groups page (Options.lua, UI/Why.lua)
+L["Every frame is in a group."] = "Chaque cadre est dans un groupe."
+L["Hover group \"%s\" isn't working here (its Show in row)"] = "Le groupe de survol « %s » ne fonctionne pas ici (sa ligne Afficher dans)"
+L["Off: the mouse won't bring its frames up."] = "Désactivé : la souris ne fait pas apparaître ses cadres."
+L["On their own (in no group): %s"] = "Seuls (dans aucun groupe) : %s"
+L["Point at a frame below to see what comes up, open a group to change it, or make one of your own."] = "Pointez un cadre ci-dessous pour voir ce qui apparaît, ouvrez un groupe pour le modifier, ou créez le vôtre."
+L["Stays after mouseover (default)"] = "Reste après le survol (par défaut)"
+L["This group works anywhere, in and out of fights."] = "Ce groupe fonctionne partout, en combat comme hors combat."
+L["Where this group works."] = "Où ce groupe fonctionne."
+L["Whether this group works in a fight."] = "Si ce groupe fonctionne en combat."
+L["Works"] = "Fonctionne"
+
+-- Name Style > Size: Flat pixels (Options.lua, Plates/PlateParts.lua)
+L["Every name is the same number of pixels high, whatever the zoom or distance."] = "Chaque nom a la même hauteur en pixels, quels que soient le zoom ou la distance."
+L["Every name is this many pixels high at any zoom or distance."] = "Chaque nom a cette hauteur en pixels, à tout zoom et à toute distance."
+L["Flat pixels"] = "Pixels fixes"
+L["Letter height"] = "Hauteur des lettres"
+L["Names are %d px high at any zoom or distance."] = "Les noms font %d px de haut, à tout zoom et à toute distance."
+L["Names are %d px high: your Min and Max size (%d and %d px) hold %d px."] = "Les noms font %d px de haut : vos tailles min. et max. (%d et %d px) retiennent %d px."
+L["Size by Flat pixels: %d px high at any zoom"] = "Taille selon Pixels fixes : %d px de haut à tout zoom"

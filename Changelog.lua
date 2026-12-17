@@ -11,6 +11,12 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-17", page = "Name Style", client = "forever", title = "Flat pixels names",
+		text = "Name Style > Size by has a third choice, Flat pixels: every name is the same number of pixels high " ..
+			"at any zoom, UI scale or distance. Set it with Letter height." },
+	{ date = "2026-12-17", page = "Addon Support", client = "forever", title = "Heal Vision on HealKit",
+		text = "Heal Vision now fades HealKit's party and raid frames by each member's health. It's the default (Both) " ..
+			"in Addon Conflicts; pick Theirs to leave HealKit's frames alone." },
 	{ date = "2026-12-17", page = "Mouseover groups", title = "Hover Groups: Off and Show in",
 		text = "A Hover Group turned Off now stops the mouse bringing its frames up. Each group also has a Show in row, " ..
 			"with the fights and places it works in, in place of the old When button." },

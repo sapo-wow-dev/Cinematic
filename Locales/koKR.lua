@@ -4741,8 +4741,6 @@ L["Cooldowns: stay up while a cooldown is recharging is off for this bar"] = "�
 L["Shows while a cooldown recharges, but only just after a fight (Only after combat)"] = "재사용 대기시간이 충전되는 동안 표시, 단 전투 직후에만 (전투 후에만)"
 L["Shows while a cooldown recharges"] = "재사용 대기시간이 충전되는 동안 표시"
 L["%s (Hover group \"%s\")"] = "%s (마우스오버 그룹 \"%s\")"
-L["Hover group \"%s\" works only in fights"] = "마우스오버 그룹 \"%s\"은(는) 전투 중에만 작동"
-L["Hover group \"%s\" works only out of fights"] = "마우스오버 그룹 \"%s\"은(는) 전투 밖에서만 작동"
 L["A debuff peek brings up only your debuffs, not your buffs"] = "약화 효과 살짝 보이기는 강화 효과는 빼고 약화 효과만 보여 줌"
 L["Just the new one: only the buff you gained shows, the others stay faded"] = "새것만: 얻은 강화 효과만 표시되고 나머지는 흐린 채로 있음"
 L["Just that quest: only the quest that moved on shows, the rest stay faded"] = "그 퀘스트만: 진행된 퀘스트만 표시되고 나머지는 흐린 채로 있음"
@@ -11483,3 +11481,26 @@ L["its travel button"] = "이동 버튼"
 -- Support/Offhand.lua
 L["Keeps effects on the game screen"] = "효과를 게임 화면에 유지"
 L["With your window spanned across two monitors, the letterbox bars, tint and screen effects stay on the screen the game is on, not the second one."] = "창을 모니터 두 대에 걸쳐 확장하면 레터박스 바, 색조, 화면 효과가 두 번째 화면이 아니라 게임이 있는 화면에 머뭅니다."
+
+-- Options.lua
+L["Every frame is in a group."] = "모든 창이 그룹에 속해 있음."
+L["Every name is the same number of pixels high, whatever the zoom or distance."] = "확대/축소나 거리와 관계없이 모든 이름의 높이가 같은 픽셀 수입니다."
+L["Every name is this many pixels high at any zoom or distance."] = "확대/축소나 거리와 관계없이 모든 이름이 이 픽셀 높이입니다."
+L["Flat pixels"] = "고정 픽셀"
+L["Letter height"] = "글자 높이"
+L["Names are %d px high at any zoom or distance."] = "이름 높이는 확대/축소나 거리와 관계없이 %d px입니다."
+L["Names are %d px high: your Min and Max size (%d and %d px) hold %d px."] = "이름 높이는 %d px: 최소/최대 크기(%d, %d px)가 %d px로 맞춥니다."
+L["Off: the mouse won't bring its frames up."] = "꺼짐: 마우스로 창을 띄우지 않습니다."
+L["On their own (in no group): %s"] = "단독 (그룹 없음): %s"
+L["Point at a frame below to see what comes up, open a group to change it, or make one of your own."] = "아래 창에 마우스를 올려 무엇이 나타나는지 확인하고, 그룹을 열어 바꾸거나 직접 만드세요."
+L["Stays after mouseover (default)"] = "마우스오버 후 유지 (기본값)"
+L["This group works anywhere, in and out of fights."] = "이 그룹은 전투 중이든 밖이든 어디서나 작동합니다."
+L["Where this group works."] = "이 그룹이 작동하는 곳."
+L["Whether this group works in a fight."] = "이 그룹이 전투 중에 작동하는지 여부."
+L["Works"] = "작동"
+
+-- UI/Why.lua
+L["Hover group \"%s\" isn't working here (its Show in row)"] = "마우스오버 그룹 \"%s\"은(는) 여기서 작동하지 않음 (표시 장소 행)"
+
+-- Plates/PlateParts.lua
+L["Size by Flat pixels: %d px high at any zoom"] = "크기 기준 고정 픽셀: 확대/축소와 관계없이 높이 %d px"

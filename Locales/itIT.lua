@@ -4742,8 +4742,6 @@ L["Cooldowns: stay up while a cooldown is recharging is off for this bar"] = "Te
 L["Shows while a cooldown recharges, but only just after a fight (Only after combat)"] = "Visibile mentre un tempo di recupero si ricarica, ma solo subito dopo un combattimento (Solo dopo il combattimento)"
 L["Shows while a cooldown recharges"] = "Visibile mentre un tempo di recupero si ricarica"
 L["%s (Hover group \"%s\")"] = "%s (Gruppo al passaggio \"%s\")"
-L["Hover group \"%s\" works only in fights"] = "Il gruppo al passaggio \"%s\" funziona solo in combattimento"
-L["Hover group \"%s\" works only out of fights"] = "Il gruppo al passaggio \"%s\" funziona solo fuori dal combattimento"
 L["A debuff peek brings up only your debuffs, not your buffs"] = "Una comparsa degli effetti penalizzanti mostra solo quelli, non gli effetti benefici"
 L["Just the new one: only the buff you gained shows, the others stay faded"] = "Solo il nuovo: si vede solo l'effetto benefico ottenuto, gli altri restano dissolti"
 L["Just that quest: only the quest that moved on shows, the rest stay faded"] = "Solo quella missione: si vede solo la missione che è progredita, le altre restano dissolte"
@@ -11487,3 +11485,26 @@ L["its travel button"] = "il suo pulsante di viaggio"
 -- Support/Offhand.lua
 L["Keeps effects on the game screen"] = "Mantiene gli effetti sullo schermo del gioco"
 L["With your window spanned across two monitors, the letterbox bars, tint and screen effects stay on the screen the game is on, not the second one."] = "Con la finestra estesa su due monitor, le barre letterbox, la tinta e gli effetti dello schermo restano sullo schermo dove si trova il gioco, non sul secondo."
+
+-- Options.lua
+L["Every frame is in a group."] = "Ogni riquadro è in un gruppo."
+L["Every name is the same number of pixels high, whatever the zoom or distance."] = "Ogni nome ha la stessa altezza in pixel, qualunque sia lo zoom o la distanza."
+L["Every name is this many pixels high at any zoom or distance."] = "Ogni nome ha questa altezza in pixel a qualsiasi zoom o distanza."
+L["Flat pixels"] = "Pixel costanti"
+L["Letter height"] = "Altezza lettere"
+L["Names are %d px high at any zoom or distance."] = "I nomi sono alti %d px a qualsiasi zoom o distanza."
+L["Names are %d px high: your Min and Max size (%d and %d px) hold %d px."] = "I nomi sono alti %d px: la tua Dimensione min e max (%d e %d px) contiene %d px."
+L["Off: the mouse won't bring its frames up."] = "Disattivato: il mouse non fa comparire i suoi riquadri."
+L["On their own (in no group): %s"] = "Da soli (in nessun gruppo): %s"
+L["Point at a frame below to see what comes up, open a group to change it, or make one of your own."] = "Punta un riquadro qui sotto per vedere cosa compare, apri un gruppo per modificarlo, o creane uno tuo."
+L["Stays after mouseover (default)"] = "Resta dopo il passaggio del mouse (predefinito)"
+L["This group works anywhere, in and out of fights."] = "Questo gruppo funziona ovunque, dentro e fuori dai combattimenti."
+L["Where this group works."] = "Dove funziona questo gruppo."
+L["Whether this group works in a fight."] = "Se questo gruppo funziona in combattimento."
+L["Works"] = "Funziona"
+
+-- UI/Why.lua
+L["Hover group \"%s\" isn't working here (its Show in row)"] = "Il gruppo al passaggio \"%s\" qui non funziona (la sua riga Mostra in)"
+
+-- Plates/PlateParts.lua
+L["Size by Flat pixels: %d px high at any zoom"] = "Dimensione secondo Pixel costanti: alti %d px a qualsiasi zoom"
