@@ -354,6 +354,18 @@ local function GameMode()
 	return (value == "2" or value == "3") and value or "1"
 end
 
+-- Texts born together (<2 Combo Points> and <3 Combo Points>, the user 2026-12-16):
+-- the game puts a new one 16 + its spacing under the last (CombatText.lua), but a
+-- line is ~25 tall, so two in one moment touch. Ours leaves the missing height
+-- (a line less 16) between them, only for one born under TOGETHER s before it;
+-- hits seconds apart stay as the game has them. Cost: one subtraction per text up.
+-- (Used by GameStart too, the Follow HUD's row: one lane, the user 2026-12-17.)
+local TOGETHER = 0.3
+local function Together(v, line)
+	if not v.born or GetTime() - v.born >= TOGETHER then return 0 end
+	return line > 16 and line - 16 or 0
+end
+
 -- Where a "game" motion text starts, as the game's AddMessage picks it: under
 -- the lowest one up on its side, or set aside when they reach too far.
 -- h: its height (UI units). Its top's place is kept in text.gy (from the
@@ -366,10 +378,12 @@ local function GameStart(board, text, h, kind)
 	local step = GAME.line + GAME.spacing * sy
 	for _, other in ipairs(board.live) do
 		if other.motion == "game" and other.side == text.side and other.gy then
+			-- (Born together: the missing height too, so two in one lane don't touch.)
+			local gap = step + Together(other, h)
 			if down then
-				if lowest <= other.gy + step then lowest = other.gy + step end
-			elseif lowest >= other.gy - step then
-				lowest = other.gy - step
+				if lowest <= other.gy + gap then lowest = other.gy + gap end
+			elseif lowest >= other.gy - gap then
+				lowest = other.gy - gap
 			end
 		end
 	end
@@ -459,16 +473,6 @@ local function TwinBottom(game)
 	return bottom, bottom + (twin:GetStringHeight() or 0)
 end
 ns.SelfTextTwinBottom = TwinBottom
--- Texts born together (<2 Combo Points> and <3 Combo Points>, the user 2026-12-16):
--- the game puts a new one 16 + its spacing under the last (CombatText.lua), but a
--- line is ~25 tall, so two in one moment touch. Ours leaves the missing height
--- (a line less 16) between them, only for one born under TOGETHER s before it;
--- hits seconds apart stay as the game has them. Cost: one subtraction per text up.
-local TOGETHER = 0.3
-local function Together(v, line)
-	if not v.born or GetTime() - v.born >= TOGETHER then return 0 end
-	return line > 16 and line - 16 or 0
-end
 -- Where a mirrored text's top starts (the game's AddMessage, word for word,
 -- over our own texts up): nil if unread.
 local function MirrorStart(board, game, crit)
@@ -609,20 +613,14 @@ local function Show(board, words, group, crit, r, g, b, kind, theirs)
 	-- still up: this one beside it, the other side of the middle, so two at once
 	-- aren't stacked in one column. Only on Lanes, and not a kind set to Over you.
 	-- Free and Over you keep their middle: no side to be free on, the user 2026-11-21.)
-	-- (And the Follow HUD's row, Text on You off, its defaults put every text over
-	-- you: <1 Combo Point> and <2 Combo Points> born together then sat in one
-	-- column, the 2nd on the 1st's icons, the user 2026-12-16, q7d39 and q0105:
-	-- same x, one frame. Only a combo text born under TOGETHER s after another
-	-- one; hits seconds apart stay over you. Cost: a short walk of the texts up,
-	-- only for a combo text, no garbage.)
+	-- (The Follow HUD's row, Text on You off: combo texts born together stay in ONE
+	-- lane over you, kept apart by height (GameStart's Together), the user
+	-- 2026-12-17. The side flip of 2026-12-16 put them in two lanes.)
 	local lanes = DB().selfTextSide == "lanes"
-	local together = not lanes and held.row and not board.preview and group == "combo"
-	if text.side == 0 and Part(group, "Side") == "general" and (together or lanes) then
-		local now = together and GetTime()
+	if text.side == 0 and Part(group, "Side") == "general" and lanes then
 		for index = #board.live, 1, -1 do
 			local other = board.live[index]
-			if other.group == group and other.born and not other.middle
-				and (not together or now - other.born < TOGETHER) then
+			if other.group == group and other.born and not other.middle then
 				text.side = other.side ~= 0 and -other.side or (board.youX or 0) < 0 and -1 or 1
 				break
 			end

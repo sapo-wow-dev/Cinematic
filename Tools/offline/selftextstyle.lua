@@ -1018,15 +1018,24 @@ do
 		Check("row: the page's own settings read as saved", ns.SelfTextPart("heal", "Show") == false)
 		Tick(3)
 		-- Two combo texts born together, the row's defaults (Over you), the user
-		-- 2026-12-16: the 1st over you, the 2nd beside it; one a second after the
-		-- two back over you; a lone one over you too.
+		-- 2026-12-16: the 1st and the 2nd both over you, one lane (2026-12-17); one a second after
+		-- over you too; a lone one over you too.
 		db.selfTextMerge, db.selfTextSide = false, "over"
+		-- (A real screen's scale: the stub WorldFrame here is ~20 tall, its 130 reach
+		-- 3 units and a 2nd text was set aside, not under the 1st.)
+		local wf = _G.WorldFrame
+		local wfH, wfW = wf.GetHeight, wf.GetWidth
+		wf.GetHeight, wf.GetWidth = function() return 768 end, function() return 1024 end
 		local c1 = ns.SelfTextSample("<1 Combo Point>", "combo")
 		local c2 = ns.SelfTextSample("<2 Combo Points>", "combo")
+		wf.GetHeight, wf.GetWidth = wfH, wfW
 		Tick(0.04)
-		Check("row: two combo texts born together, the 2nd beside the 1st (the user's q7d39)",
-			c1 and c2 and c1.side == 0 and c2.side ~= 0,
-			("%s, %s"):format(tostring(c1 and c1.side), tostring(c2 and c2.side)))
+		-- (The user 2026-12-17: one lane, not two; apart by a line, 16 + 10 + the line less 16.)
+		Check("row: two combo texts born together, one lane over you, a line apart",
+			c1 and c2 and c1.side == 0 and c2.side == 0 and c1.gy and c2.gy and c1.gy - c2.gy >= 35 - 0.01,
+			("%s, %s, gy %s, %s, gy0 %s, %s, motion %s, %s"):format(tostring(c1 and c1.side), tostring(c2 and c2.side),
+				tostring(c1 and c1.gy), tostring(c2 and c2.gy), tostring(c1 and c1.gy0), tostring(c2 and c2.gy0),
+				tostring(c1 and c1.motion), tostring(c2 and c2.motion)))
 		Tick(1)
 		local c3 = ns.SelfTextSample("<3 Combo Points>", "combo")
 		Tick(0.04)
