@@ -1142,7 +1142,7 @@ local function MakeChip(parent, label)
 	chip.zoomSkip = true
 	chip:SetHeight(24)
 	chip.light = chip:CreateTexture(nil, "OVERLAY")
-	chip.light:SetTexture("Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\ActionRoundMask")
+	chip.light:SetTexture("Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\SmallDot")
 	chip.light:SetSize(8, 8)
 	chip.light:SetPoint("LEFT", 9, 0)
 	chip.text = chip:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
