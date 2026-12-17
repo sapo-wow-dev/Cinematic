@@ -557,7 +557,9 @@ function BuildEditor()
 		if not facts then return false end
 		local field = ns.RULE_WORDS[word]
 		if field then return facts[field] and true or false end
-		return false
+		local axis, value = word:match("^(%w+):(.+)$") -- (a camera's button: camera:flight)
+		local set = axis and facts.axes and facts.axes[axis]
+		return set and set[value] and true or false
 	end
 
 	-- Editing the text -----------------------------------------------------------------------------
@@ -914,6 +916,7 @@ function BuildEditor()
 				if it then set[it.entry.w] = true end
 			elseif p.axis then
 				set[p.axis .. ":"] = true
+				if p.value and p.value ~= "" then set[p.axis .. ":" .. p.value:lower()] = true end
 			end
 		end
 		return set

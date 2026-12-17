@@ -95,8 +95,14 @@ function ns.RuleCatalog()
 		local name, file = GetClassInfo(id)
 		if name and file and ns.RULE_WORDS[file:lower()] then classes[#classes + 1] = { w = file:lower(), l = name } end
 	end
-	local cameras = {}
-	for _, cam in ipairs(ns.RuleCameraList and ns.RuleCameraList() or {}) do cameras[#cameras + 1] = cam end
+	-- (The Camera page has room: In a camera mode, then one button a camera, camera:<key> each
+	-- (2026-12-17, the user: no Which camera... dropdown), its key as RuleAxes.lua's Pick spells it.)
+	local cameraWords = { { w = "camera", l = L["In a camera mode"], t = L["Any Cinematic camera running."] } }
+	for _, cam in ipairs(ns.RuleCameraList and ns.RuleCameraList() or {}) do
+		local key = cam[1]:gsub("^cam_", "")
+		cameraWords[#cameraWords + 1] = { w = "camera:" .. key, l = cam[2], t = L["True while this camera is running."],
+			axis = "camera", value = key }
+	end
 	local units = {}
 	for _, unit in ipairs(UNITS) do
 		if unit.key ~= "focus" or _G.FocusFrame ~= nil then
@@ -228,9 +234,7 @@ function ns.RuleCatalog()
 					{ "dawn", "Dawn", nil, "morning" }, { "day", "Day" }, { "dusk", "Dusk", nil, "evening" },
 					{ "night", "Night" } }) } } },
 		{ key = "camera", name = L["Camera"], sub = L["Cinematic's own camera modes."], color = { 0.95, 0.75, 0.45 },
-			sections = { { words = { { w = "camera", l = L["In a camera mode"], t = L["Any Cinematic camera running."] },
-				{ w = "camera:", l = L["Which camera..."], t = L["Picks one camera: true while that one's running."],
-					pick = "camera", cameras = cameras } } } } },
+			sections = { { words = cameraWords } } },
 		{ key = "char", name = L["Character"], sub = L["Your class, role, spec and race."], color = { 0.85, 0.75, 0.6 },
 			sections = {
 				{ name = L["Class"], words = classes },

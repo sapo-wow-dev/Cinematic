@@ -813,6 +813,68 @@ ns.TestKit.Define({
 				r:Shot("the same in a fight", { behind = GameTooltip })
 			end
 		end },
+		{ key = "camerabuttons", title = "the Camera page: a button for each camera, no Which camera... menu",
+			seconds = 20, run = function(r)
+			-- (2026-12-17, the user: no dropdown for cameras. Rule camera:mouselook: the Camera page lists
+			-- every camera, one click types camera:flight, In this rule lists mouselook. No action.)
+			local errors = _G.CinematicDevErrorWindow
+			if errors and errors:IsShown() then errors:Hide() end
+			ns.OpenOptions("Tooltips")
+			r:Sleep(0.5)
+			r:Keep("editorKept", true)
+			r:Keep("editorCat", ns.db.ruleEditorCat or "<none>")
+			r:Keep("editorUnit", ns.db.ruleEditorUnit or "<none>")
+			local rule = "camera:mouselook"
+			ns.OpenRuleEditor({ key = "minimap", label = "minimap", Text = function() return rule end,
+				SetText = function() end, ResetToGrid = function() end, Close = function() end })
+			r:Sleep(0.4)
+			local editor = _G.CinematicRuleEditor
+			if not (editor and editor:IsShown() and editor.ShowCategory) then
+				return r:Fail("the rule editor didn't open")
+			end
+			editor.ShowCategory("camera")
+			r:Sleep(0.4)
+			local buttons = editor.wordButtons
+			local want = { "camera", "camera:flight", "camera:mouselook", "camera:script", "camera:chatcam" }
+			local missing = {}
+			for _, word in ipairs(want) do
+				local b = buttons[word]
+				if not (b and b:IsVisible()) then missing[#missing + 1] = word end
+			end
+			r:Verdict(#missing == 0, "the Camera page shows " .. table.concat(want, ", ")
+				.. (#missing > 0 and (" (not shown: " .. table.concat(missing, ", ") .. ")") or ""))
+			r:Verdict(buttons["camera:"] == nil or not buttons["camera:"]:IsVisible(), "no Which camera... menu button")
+			if not ns.noRealLayout and buttons["camera"] then
+				local pane = buttons["camera"]:GetParent()
+				local left, right = pane:GetLeft(), pane:GetRight()
+				local past = {}
+				for word, b in pairs(buttons) do
+					if word:find("^camera") and b:IsVisible() and (b:GetRight() > right + 1 or b:GetLeft() < left - 1) then
+						past[#past + 1] = word
+					end
+				end
+				r:Verdict(#past == 0, "every camera button inside the pane" .. (#past > 0 and (": " .. table.concat(past, ", ")) or ""))
+			end
+			r:Shot("rule editor: Camera page, rule camera:mouselook", { behind = editor })
+			r:Sleep(1.1)
+			editor.ShowCategory("rule")
+			r:Sleep(0.3)
+			local inRule = buttons["camera:mouselook"]
+			r:Verdict(inRule ~= nil and inRule:IsVisible(), "In this rule lists camera:mouselook")
+			editor.ShowCategory("camera")
+			r:Sleep(0.3)
+			local flight = buttons["camera:flight"]
+			if flight then flight:GetScript("OnClick")(flight) end
+			r:Sleep(0.3)
+			local text = tostring(editor.box:GetText() or "")
+			r:Verdict(text:find("camera:mouselook", 1, true) and text:find("camera:flight", 1, true) and true or false,
+				("one click on Flight typed its word (rule now %q)"):format(text))
+			r:Verdict(editor.done:IsEnabled() and true or false, "the rule reads as finished, Done on")
+			r:Shot("rule editor: after clicking Flight", { behind = editor })
+			r:Sleep(1.1)
+			editor:Hide()
+			CloseSettings()
+		end },
 	},
 })
 

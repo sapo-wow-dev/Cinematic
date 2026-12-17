@@ -192,12 +192,23 @@ local function RunClient(client)
 	end
 	local WANT = { ["zone:"] = "place", ["subzone:"] = "place", ["instance:"] = "place", ["window:"] = "doing",
 		["aura:"] = "you", ["form:"] = "you", ["mount:"] = "you", ["spec:"] = "char", ["race:"] = "char",
-		["targetid:"] = "units", ["camera:"] = "camera" }
+		["targetid:"] = "units" }
 	local missing = {}
 	for word, cat in pairs(WANT) do
 		if not (menus[word] and menus[word].cat == cat) then missing[#missing + 1] = word end
 	end
 	Check("rule editor: a menu each, in its category", #missing == 0, table.concat(missing, ", "))
+	-- (2026-12-17: the Camera page lists each camera as a button, no Which camera... menu.)
+	local camButtons, camMenu = {}, false
+	for _, it in ipairs(ns.RuleCatalogWords("row")) do
+		if it.cat.key == "camera" then
+			if it.entry.pick then camMenu = true end
+			camButtons[it.entry.w] = it.entry.value
+		end
+	end
+	Check("camera page: no Which camera... menu", not camMenu and camButtons["camera:"] == nil)
+	Check("camera page: a button each, camera:mouselook and camera:flight",
+		camButtons["camera:mouselook"] == "mouselook" and camButtons["camera:flight"] == "flight")
 	local function Pick(axis) return ns.RULE_AXES[axis].Pick() end
 	g = { map = 1453 }
 	local zones = Pick("zone")
