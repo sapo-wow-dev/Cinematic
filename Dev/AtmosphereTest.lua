@@ -319,7 +319,9 @@ ns.TestKit.Define({
 			probe:SetTexture(ns.HUB_DOTS and ns.HUB_DOTS[false])
 			local off = probe:GetTexture()
 			probe:Hide()
-			r:Verdict(dot ~= nil and dot:IsVisible() and shown ~= nil and shown == off,
+			-- (A compact row's pill: off when its painted state is false.)
+			local drawnOff = dot and (dot.painted == false or (shown ~= nil and shown == off))
+			r:Verdict(dot ~= nil and dot:IsVisible() and drawnOff,
 				("its card's dot drawn off: %s (off is %s)"):format(tostring(shown), tostring(off)))
 			r:Shot("General, Screen Effects off", { behind = _G.SettingsPanel or UIParent })
 			r:Set("screenEffectsPage", true)

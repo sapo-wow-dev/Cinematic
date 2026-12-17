@@ -2524,7 +2524,13 @@ function ns.MakeCardList(parent, groups, width, opts)
 	-- (Sizes: the picture at the left, the name right of it.)
 	local PAD, PICTURE = 8, 28
 	local TEXT_X = PAD + PICTURE + 10
-	local GAP, GROUP_GAP, SUB_GAP, HEAD_GAP = 4, 16, 10, 6 -- (cards apart; groups; a heading over its cards)
+	-- (opts.compact, 2026-12-17, the user: "the general pages are too big, copy the
+	-- Overview tab": flat 24-high rows, an 18 icon, the green switch pill, two
+	-- columns when the list is wide; the hubs' General pages and band pages.)
+	local compact = opts and opts.compact and true or false
+	local ROW_H, ROW_ICON, SWITCH_W, SWITCH_H = 24, 18, 32, 16
+	local GAP, GROUP_GAP, SUB_GAP, HEAD_GAP = compact and 2 or 4, 16, 10, 6 -- (cards apart; groups; a heading over its cards)
+	local COL_GAP = compact and 14 or GAP -- (columns apart)
 	local function Edge(frame, r, g, b)
 		local edges = ns.MakeStyleEdges(frame)
 		function frame.SetEdge(_, er, eg, eb) ns.DressStyleEdges(edges, 1, er, eg, eb, 1) end
@@ -2558,7 +2564,114 @@ function ns.MakeCardList(parent, groups, width, opts)
 		chip:SetScript("OnClick", function() ns.OpenOptions(page) end)
 		return chip
 	end
+	-- (The hover tip of a card, both looks: its label, its note, opts.tip's line.)
+	local function ShowTip(self)
+		local tip = self.entry.note
+		local more = opts and opts.tip and opts.tip(self.entry)
+		if (tip and tip ~= "") or more then
+			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+			GameTooltip:SetText(self.entry.label, 1, 0.82, 0)
+			if tip and tip ~= "" then GameTooltip:AddLine(tip, 1, 1, 1, true) end
+			if more then GameTooltip:AddLine(more, 0.6, 0.6, 0.6, true) end
+			GameTooltip:Show()
+		end
+	end
+	-- A compact row: the Overview tab's look. Its icon and name open the page; its
+	-- pill (the dot's place, kept in opts.dots by the page it opens) flips the
+	-- page's switch (ns.FlipPageSwitch, as the Overview's does), dimmed and
+	-- inert when the page is held by its hub's General switch or follows one.
+	-- The pill takes the dot's calls (SetTexture, painted) so Refresh and the
+	-- checks read it as before; SetHeld gives it the page's state first.
+	-- Made once with the list; nothing per frame.
+	local function CompactCard(holder, entry, cardW)
+		local card = CreateFrame("Button", nil, holder)
+		card:SetSize(cardW, ROW_H)
+		card.SetEdge = function() end -- (no edge to light: the row's name goes gold)
+		local glow = card:CreateTexture(nil, "HIGHLIGHT")
+		glow:SetAllPoints()
+		glow:SetColorTexture(1, 1, 1, 0.05)
+		card.entry, card.compact = entry, true
+		local picture = card:CreateTexture(nil, "ARTWORK")
+		picture:SetSize(ROW_ICON, ROW_ICON)
+		picture:SetPoint("LEFT", card, "LEFT", 2, 0)
+		picture:SetTexture(entry.texture)
+		picture:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+		card.picture = picture
+		local name = card:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+		name:SetText(entry.label)
+		name:SetJustifyH("LEFT")
+		name:SetWordWrap(false)
+		card.name = name
+		card:SetScript("OnEnter", function(self)
+			self.name:SetTextColor(1, 0.82, 0)
+			ShowTip(self)
+		end)
+		card:SetScript("OnLeave", function(self)
+			self.name:SetTextColor(1, 1, 1)
+			if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+		end)
+		card:SetScript("OnClick", function() ns.OpenOptions(entry.open) end)
+		local control = opts and opts.control and opts.control(card, entry)
+		local toggle
+		if not control and entry.state ~= nil then
+			toggle = CreateFrame("Button", nil, card)
+			ns.MakeSwitchLook(toggle, SWITCH_W, SWITCH_H)
+			toggle:SetPoint("RIGHT", card, "RIGHT", -4, 0)
+			toggle.painted, toggle.inert = entry.state and true or false, false
+			ns.PaintSwitchLook(toggle, toggle.painted, false)
+			function toggle.SetTexture(self, file)
+				self.painted = file == ns.HUB_DOTS[true]
+				ns.PaintSwitchLook(self, self.painted, self.inert)
+			end
+			function toggle.GetTexture(self) return ns.HUB_DOTS[self.painted] end
+			function toggle.SetHeld(self, page)
+				self.page = page
+				self.inert = (page.held or page.fixed) and true or false
+			end
+			toggle:SetScript("OnClick", function(self)
+				if self.inert then return end
+				ns.FlipPageSwitch(entry.open)
+				if ns.RefreshOptions then ns.RefreshOptions() end
+				if opts and opts.onFlip then opts.onFlip() end
+			end)
+			toggle:SetScript("OnEnter", function(self)
+				local page = self.inert and self.page
+				local line = page and (page.held and ns.HeldSwitchLine and ns.HeldSwitchLine(page.key)
+					or L["On and off with the General page's switch."])
+				if not line then return end
+				GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+				GameTooltip:SetText(line, 1, 1, 1, 1, true)
+				GameTooltip:Show()
+			end)
+			toggle:SetScript("OnLeave", function() GameTooltip:Hide() end)
+			if opts and opts.dots and entry.open then opts.dots[entry.open] = toggle end
+		end
+		local mark = control or toggle
+		card.dot, card.control = toggle, control
+		local right = 4 + (mark and math.ceil(mark:GetWidth()) + 6 or 0)
+		card.mid, card.right = ROW_H / 2, right -- (where the caller's own controls go)
+		-- (Own-tab chips, "Keep Loaded's chips": drawn as on a card, ending left of
+		-- the pill; a list with any is one column, so a row has the room.)
+		local chips = {}
+		local x = cardW - right
+		for i = #(entry.tabs or {}), 1, -1 do
+			local tab = entry.tabs[i]
+			if tab.own then
+				local chip = Chip(card, tab[1], tab[2])
+				x = x - chip:GetWidth()
+				chip:SetPoint("LEFT", card, "TOPLEFT", x, -ROW_H / 2)
+				x = x - CHIP_GAP
+				table.insert(chips, 1, chip)
+			end
+		end
+		card.chips = chips
+		name:SetPoint("LEFT", picture, "RIGHT", 6, 0)
+		name:SetPoint("RIGHT", card, "TOPLEFT", math.max(2 + ROW_ICON + 46, x - 6), -ROW_H / 2)
+		card.natural = ROW_H
+		return card
+	end
 	local function Card(holder, entry, cardW)
+		if compact then return CompactCard(holder, entry, cardW) end
 		local card = CreateFrame("Button", nil, holder)
 		card:SetWidth(cardW)
 		local back = card:CreateTexture(nil, "BACKGROUND")
@@ -2575,15 +2688,7 @@ function ns.MakeCardList(parent, groups, width, opts)
 		-- Style > Pages' "Follows General", 2026-12-06.)
 		card:SetScript("OnEnter", function(self)
 			self:SetEdge(0.85, 0.7, 0.2)
-			local tip = self.entry.note
-			local more = opts and opts.tip and opts.tip(self.entry)
-			if (tip and tip ~= "") or more then
-				GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-				GameTooltip:SetText(self.entry.label, 1, 0.82, 0)
-				if tip and tip ~= "" then GameTooltip:AddLine(tip, 1, 1, 1, true) end
-				if more then GameTooltip:AddLine(more, 0.6, 0.6, 0.6, true) end
-				GameTooltip:Show()
-			end
+			ShowTip(self)
 		end)
 		card:SetScript("OnLeave", function(self)
 			self:SetEdge(0.28, 0.25, 0.2)
@@ -2726,8 +2831,19 @@ function ns.MakeCardList(parent, groups, width, opts)
 	local holder = CreateFrame("Frame", nil, parent)
 	holder.cards, holder.heads, holder.groups = {}, {}, groups
 	local columns = math.max(1, opts and opts.columns or 1)
-	local cardW = columns == 1 and width or math.floor((width - GAP * (columns - 1)) / columns)
-	holder.columns, holder.cardWidth = columns, cardW -- (the checks')
+	if compact and not (opts and opts.columns) then columns = width >= 460 and 2 or 1 end
+	-- (A compact group with own-tab chips ("Keep Loaded's chips") is one column, its rows
+	-- the list's width, so a row has the room; the other groups keep the columns.)
+	local function Chipped(entries)
+		for _, entry in ipairs(entries) do
+			for _, tab in ipairs(entry.tabs or {}) do
+				if tab.own then return true end
+			end
+		end
+		return false
+	end
+	local cardW = columns == 1 and width or math.floor((width - COL_GAP * (columns - 1)) / columns)
+	holder.columns, holder.cardWidth, holder.colGap = columns, cardW, COL_GAP -- (the checks')
 	-- (Each heading and card top to bottom, with the room left over it: the
 	-- checks' hole test. holder.gaps: the room allowed.)
 	holder.placed, holder.gaps = {}, { GAP, HEAD_GAP, GROUP_GAP, SUB_GAP, 0 }
@@ -2753,21 +2869,50 @@ function ns.MakeCardList(parent, groups, width, opts)
 			-- the same width, GAP between them: Style > Pages' two, 2026-12-06,
 			-- the user: "maybe two columns on a different page?")
 			local list = cards and entries or {}
+			local gColumns, gWidth = columns, cardW
+			if compact and columns > 1 and Chipped(entries) then gColumns, gWidth = 1, width end
 			for n, entry in ipairs(list) do
-				local col = (n - 1) % columns
-				local left = col * (cardW + GAP)
-				local card = Card(holder, entry, cardW)
+				local col = (n - 1) % gColumns
+				local left = col * (gWidth + COL_GAP)
+				local card = Card(holder, entry, gWidth)
 				card:SetPoint("TOPLEFT", holder, "TOPLEFT", left, -y)
 				holder.cards[#holder.cards + 1] = card
-				holder.placed[#holder.placed + 1] = { frame = card, top = y, height = card.natural, width = cardW,
+				holder.placed[#holder.placed + 1] = { frame = card, top = y, height = card.natural, width = gWidth,
 					left = left, col = col }
-				if col == columns - 1 or n == #list then y = y + card.natural + GAP end
+				if col == gColumns - 1 or n == #list then y = y + card.natural + GAP end
 			end
 			if cards then y = y - GAP end
 		end
 	end
 	holder:SetSize(width, math.max(y, 1))
 	holder.layoutWidth, holder.layoutHeight = width, math.max(y, 1)
+	-- (A compact list sits on the Unit frames panel's look, 2026-12-17, the user: "too see
+	-- through": the same fill and edge as ns.FolderTabs' panel, 0.12/0.12/0.13 at 90% and a
+	-- gray line, a few pixels past the rows so they keep their places. Five textures made
+	-- once with the list; nothing per frame. holder.backing: the checks'.)
+	if compact and y > 1 then
+		local PAD_X, PAD_Y = 8, 6
+		local bg = holder:CreateTexture(nil, "BACKGROUND")
+		bg:SetPoint("TOPLEFT", holder, "TOPLEFT", -PAD_X, PAD_Y)
+		bg:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", PAD_X, -PAD_Y)
+		holder.backingFill = { 0.12, 0.12, 0.13, 0.9 }
+		bg:SetColorTexture(unpack(holder.backingFill))
+		holder.backing = bg
+		local function Line(a, b, w, h)
+			local line = holder:CreateTexture(nil, "BORDER")
+			line:SetColorTexture(0.42, 0.42, 0.42, 1)
+			if line.SetSnapToPixelGrid then line:SetSnapToPixelGrid(false) end
+			if line.SetTexelSnappingBias then line:SetTexelSnappingBias(0) end
+			line:SetPoint(a, bg, a)
+			line:SetPoint(b, bg, b)
+			if w then line:SetWidth(w) end
+			if h then line:SetHeight(h) end
+		end
+		Line("TOPLEFT", "BOTTOMLEFT", 1)
+		Line("TOPRIGHT", "BOTTOMRIGHT", 1)
+		Line("TOPLEFT", "TOPRIGHT", nil, 1)
+		Line("BOTTOMLEFT", "BOTTOMRIGHT", nil, 1)
+	end
 	function holder.PaintHeads()
 		for _, head in ipairs(holder.heads) do head.Paint() end
 	end

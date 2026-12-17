@@ -398,6 +398,7 @@ Dev\ResetPopupTest.lua
 Dev\ResetCvarsTest.lua
 Dev\KeybindSwitchTest.lua
 Dev\OverviewPageTest.lua
+Dev\GeneralPagesTest.lua
 Dev\OverlayGuardTest.lua
 Dev\CdmRoundTest.lua
 Dev\LoadPartsTest.lua

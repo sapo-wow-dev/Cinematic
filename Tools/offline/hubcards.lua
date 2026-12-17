@@ -92,13 +92,17 @@ local function Layout(label, holder)
 	local bad = {}
 	local allowed = {}
 	for _, gap in ipairs(holder.gaps or {}) do allowed[gap] = true end
-	local cardGap = (holder.gaps or {})[1] or 0
+	local cardGap = holder.colGap or (holder.gaps or {})[1] or 0
 	local cardW = holder.cardWidth or holder.layoutWidth
 	local placed, inPlace = holder.placed or {}, {}
 	local bottom
 	for i, p in ipairs(placed) do
 		inPlace[p.frame] = true
 		local wantW = p.frame.natural and cardW or holder.layoutWidth
+		-- (A compact group with chips: its rows the list's width, one column.)
+		if p.frame.natural and p.frame.compact and p.width > cardW and p.width == holder.layoutWidth then
+			wantW = p.width
+		end
 		if p.width ~= wantW then bad[#bad + 1] = ("#%d %s of %s wide"):format(i, p.width, wantW) end
 		if p.frame.natural and p.height ~= p.frame.natural then
 			bad[#bad + 1] = ("#%d stretched: %s, its own %s"):format(i, p.height, p.frame.natural)
@@ -131,7 +135,10 @@ local function Layout(label, holder)
 		for _, tab in ipairs(card.entry.tabs or {}) do
 			if tab.own then own = own + 1 end
 		end
-		if card.natural ~= ONE_LINE or #(card.chips or {}) ~= own or card.note then
+		-- (A compact row, 2026-12-17: the Overview's 24-high row, no chips.)
+		local wantLine, wantChips = ONE_LINE, own
+		if card.compact then wantLine = 24 end
+		if card.natural ~= wantLine or #(card.chips or {}) ~= wantChips or card.note then
 			bad[#bad + 1] = ("%s not one line: %s tall, %d chips of %d own"):format(tostring(card.entry.open),
 				tostring(card.natural), #(card.chips or {}), own)
 		end
@@ -419,6 +426,30 @@ if flipped then
 	visions.Refresh()
 	Check(dot:GetTexture() == before, "Visions: back as it was")
 	Check(made.Visions == visions, "Visions: the same cards, not made again")
+	-- (Compact rows, 2026-12-17, the user: "copy the style from the Overview": a
+	-- click on the pill flips the page's switch, two columns on a wide list.)
+	Check(visions.cards[1] and visions.cards[1].compact and visions.columns == 2,
+		"Visions General: compact rows, two columns: " .. tostring(visions.columns))
+	-- (A compact list sits on the Unit frames panel's look, 2026-12-17, the user: "too see
+	-- through": a backing texture filled 0.12/0.12/0.13 at 0.9 as ns.FolderTabs' panel.)
+	Check(visions.backing ~= nil, "Visions General: the compact list has its panel backing")
+	local fill = visions.backingFill or {}
+	Check(fill[1] == 0.12 and fill[2] == 0.12 and fill[3] == 0.13 and fill[4] == 0.9,
+		"Visions General: panel fill is the Unit frames panel's (0.12, 0.12, 0.13, 0.9)")
+	local click = dot.GetScript and dot:GetScript("OnClick")
+	Check(click ~= nil, "Visions: the pill has a click")
+	if click then
+		local wasOn = flipped.on
+		click(dot)
+		local now
+		for _, page in ipairs(ns.HubPageStates("Visions") or {}) do
+			if page.name == flipped.name then now = page.on end
+		end
+		Check(now == (not wasOn), ("Visions: a click on %s's pill flips its switch (%s -> %s)"):format(
+			flipped.name, tostring(wasOn), tostring(now)))
+		ns.FlipPageSwitch(flipped.name)
+		visions.Refresh()
+	end
 end
 
 -- A card's note: its hover tip now, not a line under its name.

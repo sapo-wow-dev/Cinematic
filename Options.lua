@@ -9657,7 +9657,7 @@ function PageMakers.CreateEffectsPanel()
 	-- step more, to keep the change small.)
 	local function MakeBody()
 	-- The hub's other pages as cards under the switch (2026-12-06: ns.HubCards).
-	local cards = ns.HubCards(content, "Atmosphere", "Effects", 600)
+	local cards = ns.HubCards(content, "Atmosphere", "Effects", 600, { compact = true })
 	if cards then
 		-- (2 under the hidden switch, as a stack's first row there: Quality of
 		-- Life's. 12 left a gap the other pages don't have, 2026-12-06.)
@@ -10203,7 +10203,7 @@ function PageMakers.CreateCamerasPanel()
 			-- General, the pages that make cameras (the band Cameras) on the
 			-- Advanced tab. Placed there: CameraManager.lua. The Special Cams
 			-- are tiles of its grid since 2026-12-10, no cards.)
-			local making = ns.HubCards(cameraContent, "Camera", "Cameras", 600, { only = "Cameras", title = "" })
+			local making = ns.HubCards(cameraContent, "Camera", "Cameras", 600, { only = "Cameras", title = "", compact = true })
 			-- (Every camera as an icon, each opening a tab of its own: CameraManager.lua.)
 			ns.CameraManager(ns.lowHealthKit, cameraCanvas, cameraContent, title, subtitle, cameraSwitch, nil, making)
 			cameraCanvas:SetScript("OnShow", PageShown(function()
@@ -12147,7 +12147,7 @@ function PageMakers.CreateCombatPanel()
 		-- heading since 2026-12-06; a folder tab per band before). Made the
 		-- first time the HUD icon shows, the hub's icons all in.
 		function MakeHudList()
-			hudList = ns.HubCards(content, "UI Manager", "HUD:hud", SECTION_WIDTH - 12)
+			hudList = ns.HubCards(content, "UI Manager", "HUD:hud", SECTION_WIDTH - 12, { compact = true })
 			if not hudList then return end
 			hudList:SetPoint("TOPLEFT", hudNote, "BOTTOMLEFT", 0, 0)
 			FitContentHeight(content)
@@ -12309,7 +12309,7 @@ function PageMakers.CreateQualityPanel()
 	-- its switch: the Settings page below, first in the Helpers band.)
 	local generalCanvas, generalContent, generalIntro = canvas, content, subtitle
 	lazyPages.Add(canvas, "General", function()
-		local cards = ns.HubCards(generalContent, "Quality of life", "General", 600)
+		local cards = ns.HubCards(generalContent, "Quality of life", "General", 600, { compact = true })
 		if cards then cards:SetPoint("TOPLEFT", generalIntro, "BOTTOMLEFT", 0, -16) end
 		generalCanvas:SetScript("OnShow", PageShown(function()
 			Refresh()
@@ -20926,7 +20926,7 @@ do
 		-- controls by ns.RefreshOptions. columns, leadWidth, rightRoom, tip:
 		-- ns.MakeCardList's.)
 		holder = ns.MakeCardList(parent, groups, width, { dots = dots, control = opts.control,
-			onFlip = function() holder.Refresh() end, columns = opts.columns, leadWidth = opts.leadWidth,
+			onFlip = function() holder.Refresh() end, columns = opts.columns, compact = opts.compact, leadWidth = opts.leadWidth,
 			rightRoom = opts.rightRoom, tip = opts.tip })
 		-- (Kept for the checks: Tools/offline/hubcards.lua, /cine debug favstars.)
 		holder.dots, holder.hub = dots, hubName
@@ -20939,7 +20939,10 @@ do
 		function holder.Refresh()
 			for _, page in ipairs(ns.HubCardPages(hubName) or {}) do
 				local dot = dots[page.name]
-				if dot and page.hasSwitch then dot:SetTexture(ns.HUB_DOTS[page.on and not page.held]) end
+				if dot and page.hasSwitch then
+					if dot.SetHeld then dot:SetHeld(page) end -- (a compact row's pill: dimmed when held)
+					dot:SetTexture(ns.HUB_DOTS[page.on and not page.held])
+				end
 				if states then states[page.name] = page end
 			end
 			if states then
@@ -20977,7 +20980,7 @@ function ns.MakeBandPage(hubName)
 		title:SetText(label)
 		canvas.bandShown = id
 		if lists[id] == nil then
-			lists[id] = ns.HubCards(content, hubName, nil, 600, { only = band, sub = sub, title = "", here = id,
+			lists[id] = ns.HubCards(content, hubName, nil, 600, { only = band, sub = sub, title = "", here = id, compact = true,
 				key = id }) or false
 			if lists[id] then
 				lists[id]:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -16)
@@ -21045,7 +21048,7 @@ function ns.CreateVisionsGeneralPanel()
 			cards.Refresh()
 			return
 		end
-		cards = ns.HubCards(content, "Visions", "Visions General", 600)
+		cards = ns.HubCards(content, "Visions", "Visions General", 600, { compact = true })
 		if not cards then return end
 		cards:SetPoint("TOPLEFT", intro, "BOTTOMLEFT", -4, -14)
 		FitContentHeight(content)
