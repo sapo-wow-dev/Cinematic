@@ -42,8 +42,20 @@ local function Frame()
 end
 local before = Waiting()
 Check(before > 0, ("pages waiting after loading: %d"):format(before))
+-- (the box on screen: ProfilerPage.lua's timer frame and its two lines)
+local box, boxTitle, boxNote = Up(ns.ShowProfileWaiting, "timer"), Up(ns.ShowProfileWaiting, "timerText"),
+	Up(ns.ShowProfileWaiting, "timerNote")
+Check(box and boxTitle and boxNote, "the waiting box's frame and lines are found")
+local lastHeight -- (the mock's GetHeight is a stub: watch what is set)
+if box then
+	local set = box.SetHeight
+	box.SetHeight = function(self, h) lastHeight = h return set(self, h) end
+end
 ns.ProfilerCommand("30")
 Check(not (ns.IsProfiling and ns.IsProfiling()), "not recording at once: the pages come first")
+Check(box and box:IsShown(), "the box is up while the pages are made (not just a chat line)")
+Check(boxTitle and boxTitle:GetText() == "Getting ready to record", "the box's title says it is getting ready")
+Check(boxNote and (boxNote:GetText() or ""):find("pages still waiting", 1, true), "the box carries the chat's message")
 local frames, mostAFrame, last = 0, 0, before
 while Waiting() > 0 and frames < 5000 do
 	Frame()
@@ -63,6 +75,12 @@ Check(Waiting() == 0, ("pages waiting once done: %d (was %d)"):format(Waiting(),
 Check(frames > before, ("made over %d frames, not in one (at most %d pages finished in a frame)"):format(frames,
 	mostAFrame))
 Check(ns.IsProfiling and ns.IsProfiling(), "the recording started once they were made")
+-- (the countdown's own frame update, as the game runs it)
+local tick = box and box._scripts and box._scripts.OnUpdate
+if tick then pcall(tick, box, 1 / 60) end
+Check(box and box:IsShown(), "the box stays up as the recording's countdown")
+Check(boxTitle and (boxTitle:GetText() or ""):find("Recording CPU", 1, true), "the box now reads Recording CPU")
+Check(lastHeight == 50, "the box is its usual size again (last height set " .. tostring(lastHeight) .. ")")
 ns.ProfilerCommand("30")
 Check(ns.IsProfiling and ns.IsProfiling(), "asked again while recording: still the one recording")
 if ns.StopProfile then ns.StopProfile() end
