@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-17", page = "Mouseover groups", title = "Hover Groups: Off and Show in",
+		text = "A Hover Group turned Off now stops the mouse bringing its frames up. Each group also has a Show in row, " ..
+			"with the fights and places it works in, in place of the old When button." },
 	{ date = "2026-12-16", page = "Addon Support", title = "Offhand support",
 		text = "With Offhand spanning your window across two monitors, the letterbox bars, tint and screen effects now stay " ..
 			"on the screen the game is on, not the second one." },
