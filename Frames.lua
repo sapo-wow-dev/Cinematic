@@ -17620,6 +17620,8 @@ function ns.UpdateFrames(cinematic, elapsed)
 			or (questTimerUp and entry.group == "questtimer")
 			or (trackerTimerUp and entry.group == "quests" and entry.frame == _G.ObjectiveTrackerFrame)
 			or (petUnhappyUp and entry.name == "PetFrame")
+			-- (The mouse on its row in the settings, UI/RowPeek.lua: up till it leaves.)
+			or (ns.peekFrames and entry.name and ns.peekFrames[entry.name])
 			or (entry.name and ns.KEEP_UP[entry.name] and ns.KEEP_UP[entry.name]() ~= nil)
 			or (flashTestUp and ns.COOLDOWN_BAR_GROUPS[entry.name])
 			or (triggered[row] and not (debuffsOnly and auraOnly[row]
