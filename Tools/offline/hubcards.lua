@@ -345,8 +345,7 @@ for _, holder in pairs(made) do
 		end
 	end
 end
-Check(table.concat(loadedChips, ",") == table.concat({ L["Find frames"], L["Not running"], L["Support files"] }, ","),
-	"Addons: the Loaded card draws Find frames, Not running, Support files: " .. table.concat(loadedChips, ","))
+Check(#loadedChips == 0, "Addons: the Loaded row draws no chips (its parts stay in the left list): " .. table.concat(loadedChips, ","))
 for key, holder in pairs(made) do
 	for _, card in ipairs(holder.cards or {}) do
 		if #(card.chips or {}) > 0 and card.entry.open ~= "Advanced Frames" then
@@ -865,8 +864,8 @@ for _, hub in ipairs({ "Visions", "UI Manager", "Help" }) do
 	end
 end
 -- A General's heading links its band's page: Visions General's Combat.
-Check(combatHead and combatHead.group.band == "Visions/Combat" and combatHead.open ~= nil,
-	"Visions General: Combat's heading has Open » to Visions/Combat")
+Check(combatHead and combatHead.group.band == "Visions/Combat" and combatHead.band == "Visions/Combat" and combatHead.open == nil,
+	"Visions General: Combat's heading is the link to Visions/Combat, no Open »")
 
 print(("hubcards %s: %d fail"):format(client, failed))
 print(failed == 0 and "ALL PASS" or "FAILED")

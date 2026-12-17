@@ -2775,6 +2775,7 @@ function ns.MakeCardList(parent, groups, width, opts)
 		GameTooltip:SetText(self.group[1], 1, 0.82, 0)
 		if Switched(self.group[2]) then
 			GameTooltip:AddLine(L["Right-click to turn all of these pages off, or on again."], 1, 1, 1, true)
+			-- (A band heading's left-click opens its page; its name is the link.)
 		end
 		GameTooltip:Show()
 	end
@@ -2785,28 +2786,20 @@ function ns.MakeCardList(parent, groups, width, opts)
 		head.text = head:CreateFontString(nil, "OVERLAY", group.sub and "GameFontNormalSmall" or "GameFontNormal")
 		head.text:SetPoint("LEFT", head, "LEFT", 0, 0)
 		head.text:SetText(group[1])
-		local lineTo, lineSide = head, "RIGHT"
-		if group.band then
-			local link = CreateFrame("Button", nil, head)
-			link.text = link:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-			link.text:SetPoint("RIGHT", link, "RIGHT", 0, 0)
-			link.text:SetText(L["Open"] .. " »")
-			link.text:SetTextColor(0.7, 0.68, 0.62)
-			link:SetSize(math.ceil(link.text:GetStringWidth() or 30) + 4, 16)
-			link:SetPoint("RIGHT", head, "RIGHT", 0, 0)
-			link:SetScript("OnEnter", function(self) self.text:SetTextColor(1, 0.82, 0) end)
-			link:SetScript("OnLeave", function(self) self.text:SetTextColor(0.7, 0.68, 0.62) end)
-			link:SetScript("OnClick", function() ns.OpenOptions(group.band) end)
-			head.open = link
-			lineTo, lineSide = link, "LEFT"
-		end
+
+		-- (A heading with a band page is the link to it: left-click opens the page.)
+		head.band = group.band
 		local line = head:CreateTexture(nil, "ARTWORK")
 		line:SetHeight(1)
 		line:SetPoint("LEFT", head.text, "RIGHT", 8, 0)
-		line:SetPoint("RIGHT", lineTo, lineSide, -8, 0)
+		line:SetPoint("RIGHT", head, "RIGHT", 0, 0)
 		line:SetColorTexture(1, 0.82, 0, group.sub and 0.15 or 0.25)
-		head:RegisterForClicks("RightButtonUp")
-		head:SetScript("OnClick", function(self)
+		head:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+		head:SetScript("OnClick", function(self, button)
+			if button ~= "RightButton" then
+				if self.band then ns.OpenOptions(self.band) end
+				return
+			end
 			local entries = self.group[2]
 			local any, on = Switched(entries)
 			if not any then return end
