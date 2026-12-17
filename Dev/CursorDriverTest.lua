@@ -865,6 +865,33 @@ ns.TestKit.Define({
 			end
 			r:Verdict(took ~= nil, "Mouse Look off: gone after " .. Took(took))
 		end },
+		{ key = "mlcamword", title = "the Vignette row's rule camera:mouselook (the picker's word)", seconds = 8, run = function(r)
+			LookReady(r)
+			r:Set("visualEffects", true)
+			r:Set("screenEffectsPage", true)
+			r:Set("vignette", true)
+			r:Set("vignetteAlways", false)
+			r:Set("vignetteStrength", 0.5)
+			ns.db.frameRules[EDGES] = "camera:mouselook"
+			ns.BumpSettings()
+			r:Sleep(1)
+			r:Verdict(not ns.effectWanted.vignette, "Mouse Look off: no dark edges")
+			KeyTo(r, true)
+			local start, took = GetTime(), nil
+			while GetTime() - start < 3 and not took do
+				r:Sleep(0.1)
+				if ns.effectWanted.vignette then took = GetTime() - start end
+			end
+			r:Verdict(took ~= nil, "Mouse Look on: dark edges wanted after " .. Took(took))
+			r:Shot("Mouse Look on, camera:mouselook, dark edges")
+			KeyTo(r, false)
+			start, took = GetTime(), nil
+			while GetTime() - start < 3 and not took do
+				r:Sleep(0.1)
+				if not ns.effectWanted.vignette then took = GetTime() - start end
+			end
+			r:Verdict(took ~= nil, "Mouse Look off: gone after " .. Took(took))
+		end },
 		{ key = "mlwindow", title = "a window and the chat box: lets go, back after", seconds = 6,
 			proven = "q6152, 2026-12-16: our settings window and the chat box each let go, back 0.10-0.12 s after, no errors", run = function(r)
 			LookReady(r)

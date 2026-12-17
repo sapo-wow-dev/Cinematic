@@ -155,6 +155,14 @@ local function RunClient(client)
 	Check("camera:flight with the Flight camera: true", Reads("camera:flight") == true)
 	ns.activeCam = nil
 	Check("camera:flight without: false", Reads("camera:flight") == false)
+	-- (camera:mouselook, the picker's own word: the Vignette row on it never showed, 2026-12-17.)
+	local lookOn = false
+	local oldLook = ns.MouseLookOn
+	ns.MouseLookOn = function() return lookOn end
+	Check("camera:mouselook with Mouse Look off: false", Reads("camera:mouselook") == false)
+	lookOn = true
+	Check("camera:mouselook with Mouse Look on: true", Reads("camera:mouselook") == true)
+	ns.MouseLookOn = oldLook
 	g = { guid = "Creature-0-1-2-3-299-00001" }
 	Check("targetid:299 targeting it: true", Reads("targetid:299") == true)
 	g = { guid = SECRET }

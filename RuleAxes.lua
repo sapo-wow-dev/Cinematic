@@ -293,6 +293,9 @@ axes.camera = {
 		local scripted = ns.PlayingCameraKey and ns.PlayingCameraKey()
 		if scripted then set[tostring(scripted):lower()] = true end
 		if ns.PlayingCameraScript and ns.PlayingCameraScript() ~= nil then set.script = true end
+		-- (Mouse Look on, Camera/MouseLook.lua: the picker offers camera:mouselook, 2026-12-17 the user's
+		-- Vignette row on it never showed, as nothing here said it.)
+		if ns.MouseLookOn and ns.MouseLookOn() then set.mouselook = true end
 	end,
 	Pick = function()
 		local list = {}
