@@ -11708,3 +11708,6 @@ L["Letter height"] = "Altura de letra"
 L["Names are %d px high at any zoom or distance."] = "Los nombres miden %d px de alto con cualquier zoom o distancia."
 L["Names are %d px high: your Min and Max size (%d and %d px) hold %d px."] = "Los nombres miden %d px de alto: tu tamaño mínimo y máximo (%d y %d px) mantienen %d px."
 L["Size by Flat pixels: %d px high at any zoom"] = "Tamaño según Píxeles fijos: %d px de alto con cualquier zoom"
+-- Changelog.lua: Wheel Zoom
+L["Wheel Zoom"] = "Zoom con rueda"
+L["A new Wheel Zoom tab on the Shoulder Cam page: a smooth mouse wheel zoom. Choose how far each notch goes and how long it glides, and it goes further when you scroll fast."] = "Una nueva pestaña Zoom con rueda en la página Shoulder Cam: un zoom suave con la rueda del ratón. Elige cuánto avanza cada paso y cuánto tarda en deslizarse, y avanza más cuando giras rápido."

@@ -589,6 +589,14 @@ local DEFAULTS = {
 	-- Its tab's own switch is its on/off, off to start (the user, 2026-12-11:
 	-- the tab's box removed; a tab's switch is on to start unless set here).
 	["tabOn:Shoulder Cam/page:headsway"] = false,
+	-- Wheel Zoom (its own Shoulder Cam tab, 2026-12-17, a player's wish:
+	-- Tools/wheel-zoom-plan.md): the mouse wheel's zoom, how far a notch goes
+	-- and how long it glides there. Its tab's switch is its on/off, off to start.
+	["tabOn:Shoulder Cam/page:wheelzoom"] = false,
+	wheelZoomStep = 1,        -- yards a notch (the game's 1)
+	wheelZoomGlide = 0.15,    -- seconds a notch glides (0: the game's own)
+	wheelZoomFast = true,     -- a notch while one is still far from done goes further
+	wheelZoomFastStep = 2,    -- ...this many yards more
 	headSwayStrength = 2,     -- test_cameraHeadMovementStrength
 	headSwayMoving = 1,       -- ...MovingStrength
 	headSwayStanding = 0.3,   -- ...StandingStrength (the game's)
@@ -5117,12 +5125,74 @@ do
 	-- DynamicCam's zoom on (ns.zoomBypass: it eases its own).
 	-- wanted: speed = one of ours holds the speed (every zoom key), smooth =
 	-- Height on screen (the wheel). armed: what the keys are set for now.)
-	local zoomKeys = { owner = nil, armed = false, speed = false, smooth = false, SPLIT = 10, pending = 0, step = 0, per = 1 }
-	function zoomKeys.Slide()
+	-- (wheel = the Shoulder Cam's Wheel Zoom tab on (ApplyShoulderCam): the
+	-- wheel's notches by its settings, glided by time (Timed, below).)
+	local zoomKeys = { owner = nil, armed = false, speed = false, smooth = false, wheel = false, SPLIT = 10, pending = 0,
+		step = 0, per = 1, timed = false, glideLeft = 0, FAST_AHEAD = 1.2 }
+	-- Wheel Zoom's glide (Tools/wheel-zoom-plan.md): what's still to go asked
+	-- by time, not frames, so a glide takes as long at 30, 60 or 144 fps: each
+	-- frame the share of it this frame is of the glide's time left, in whole
+	-- fiftieths (ns.ZoomAsk, rule forever.camera.zoom-ask-fiftieths), the part
+	-- under one left for the next frame. Cost: a CameraZoomIn/Out and a floor a
+	-- frame, only while a glide runs; no garbage.
+	function zoomKeys.Timed(elapsed)
+		local left = zoomKeys.pending
+		local glide = zoomKeys.glideLeft
+		local all = glide <= elapsed
+		local size = math.abs(left)
+		local ask = ns.ZoomAsk(all and size or size * elapsed / glide, size)
+		zoomKeys.glideLeft = glide - elapsed
+		if ask > 0 then
+			if left > 0 then
+				zoomKeys.pending = math.max(0, left - ask)
+				CameraZoomOut(ask)
+			else
+				zoomKeys.pending = math.min(0, left + ask)
+				CameraZoomIn(ask)
+			end
+		end
+		if math.abs(zoomKeys.pending) < 1e-6 or (all and ask == 0) then
+			zoomKeys.pending = 0
+			zoomKeys.slider:Hide()
+		end
+	end
+	-- A notch with Wheel Zoom on: Each notch's yards (more with Faster when you
+	-- scroll fast, while what's left is over FAST_AHEAD, as DynamicCam's
+	-- Reactive Zoom), out +, in -. The other way drops what's left first (the
+	-- user, 2026-12-17: turns at once). Never in past 0 nor out past the
+	-- farthest (rule forever.zoom.out-past-farthest-snaps-in: asked out from
+	-- past it goes IN). Cost: a few sums, one GetCameraZoom and one GetCVar a
+	-- notch; no garbage.
+	function zoomKeys.Notch(out)
+		local db = ns.db
+		local left = zoomKeys.pending
+		if left ~= 0 and (left > 0) ~= out then left = 0 end
+		local add = tonumber(db.wheelZoomStep) or 1
+		if db.wheelZoomFast ~= false and math.abs(left) > zoomKeys.FAST_AHEAD then
+			add = add + (tonumber(db.wheelZoomFastStep) or 2)
+		end
+		left = left + (out and add or -add)
+		local now = GetCameraZoom()
+		local far = 15 * (tonumber(GetCVar("cameraDistanceMaxZoomFactor")) or 1)
+		left = math.max(-now, math.min(left, math.max(0, far - now)))
+		local glide = tonumber(db.wheelZoomGlide) or 0
+		zoomKeys.timed, zoomKeys.pending, zoomKeys.glideLeft = true, left, glide
+		if glide <= 0 then -- (no glide: all of it at once, the game's own zoom moving it)
+			zoomKeys.pending = 0
+			local ask = ns.ZoomAsk(math.abs(left), math.abs(left))
+			if ask > 0 then
+				if left > 0 then CameraZoomOut(ask) else CameraZoomIn(ask) end
+			end
+			return
+		end
+		if left ~= 0 then zoomKeys.slider:Show() end
+	end
+	function zoomKeys.Slide(_, elapsed)
 		-- (For the test, the dev copy only: run q4b81 saw 0.2 a frame. The
 		-- checkup of 20c59257: not counted in the player copy.)
 		if ns.isDev then zoomKeys.calls = (zoomKeys.calls or 0) + 1 end
 		if zoomKeys.pending == 0 then return zoomKeys.slider:Hide() end
+		if zoomKeys.timed then return zoomKeys.Timed(elapsed or 0) end
 		-- (One step a frame per notch still to go, so a fast scroll keeps up:
 		-- one step a frame whatever was queued crept, 5 notches in 50 frames,
 		-- "sluggish", the user 2026-12-10. More calls of the same tenth, not a
@@ -5155,9 +5225,13 @@ do
 		-- a wrapper, and ours do (the Shoulder Cam's driver), so that was never
 		-- true and nothing slid, run q7c4e. DynamicCam, which eases its own,
 		-- says so: ns.zoomBypass, Support/DynamicCam.lua.)
-		if not zoomKeys.smooth or ns.zoomBypass then
+		if not (zoomKeys.smooth or zoomKeys.wheel) or ns.zoomBypass then
 			return _G[name](amount)
 		end
+		if zoomKeys.wheel then return zoomKeys.Notch(name == "CameraZoomOut") end
+		-- (The Vertical offset's own split from here: a Wheel Zoom glide left
+		-- running as its tab went off is dropped.)
+		if zoomKeys.timed then zoomKeys.timed, zoomKeys.pending = false, 0 end
 		-- (Out +, in -, added up as the game does: in, in, in, out ends 2 in.
 		-- Till 2026-12-09 the other way dropped what was left of a slide, so a
 		-- stray notch out cut a scroll short; the user chose the game's way.)
@@ -5173,7 +5247,7 @@ do
 		zoomKeys.slider:Show()
 	end
 	local function SyncZoomKeys()
-		local want = (zoomKeys.speed and "all") or (zoomKeys.smooth and "wheel") or false
+		local want = (zoomKeys.speed and "all") or ((zoomKeys.smooth or zoomKeys.wheel) and "wheel") or false
 		if not zoomKeys.owner then
 			local owner = CreateFrame("Frame")
 			owner:RegisterEvent("PLAYER_REGEN_ENABLED")
@@ -5217,6 +5291,16 @@ do
 		zoomKeys.smooth = want
 		if CameraZoomIn and CameraZoomOut and GetBindingKey and SetOverrideBindingClick then SyncZoomKeys() end
 	end
+	-- Wheel Zoom on (the Shoulder Cam on, not paused, its tab on: ApplyShoulderCam,
+	-- every poll: only a change does anything).
+	function ns.WantWheelZoom(want)
+		want = want and true or false
+		if want == zoomKeys.wheel then return end
+		zoomKeys.wheel = want
+		if ns.Log then ns.Log("cvar", "Wheel Zoom " .. (want and "on" or "off") ..
+			(want and ns.zoomBypass and " (standing aside: DynamicCam's zoom is on)" or "")) end
+		if CameraZoomIn and CameraZoomOut and GetBindingKey and SetOverrideBindingClick then SyncZoomKeys() end
+	end
 	-- Our cameras' own zooms while the tilt's on (CameraScripts.lua's and
 	-- QuestCam.lua's steered zooms): each zoom asked moves your height at once
 	-- (rule forever.dynamicpitch.zoom-snap), so one ask every 0.1 s, 0.25 s
@@ -5240,7 +5324,8 @@ do
 		return math.floor(ask / step + 1e-6) * step
 	end
 	-- (For the test: what the keys are set for, and a scroll as the wheel's.)
-	function ns.SmoothZoomState() return zoomKeys.armed, zoomKeys.smooth, zoomKeys.pending, zoomKeys.slider, zoomKeys.calls or 0 end
+	function ns.SmoothZoomState() return zoomKeys.armed, zoomKeys.smooth, zoomKeys.pending, zoomKeys.slider, zoomKeys.calls or 0,
+		zoomKeys.wheel end
 	function ns.SmoothZoomClick(name) ZoomKeyClick(name, 1) end
 	ns.WantZoomKeys = WantZoomKeys
 

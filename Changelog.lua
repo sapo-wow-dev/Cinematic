@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-17", page = "Shoulder Cam", title = "Wheel Zoom",
+		text = "A new Wheel Zoom tab on the Shoulder Cam page: a smooth mouse wheel zoom. Choose how far each notch goes " ..
+			"and how long it glides, and it goes further when you scroll fast." },
 	{ date = "2026-12-17", page = "Name Style", client = "forever", title = "Flat pixels names",
 		text = "Name Style > Size by has a third choice, Flat pixels: every name is the same number of pixels high " ..
 			"at any zoom, UI scale or distance. Set it with Letter height." },

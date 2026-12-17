@@ -2,8 +2,8 @@
 
 Ask: Discord "Final Dynamic-Cam Port: Reactive Zoom!" (Kiddo, 2026-12-12), Tools/features/requests.md.
 A smooth mouse wheel zoom: you set how far each notch goes, it glides there, and a fast scroll goes
-further. Set once for the account. Status: PLANNED, nothing built, waiting on the user's OK on the
-spot and the defaults.
+further. Set once for the account. Status: BUILT 2026-12-17 (uncommitted): defaults as in the table, a notch the other way drops the
+rest (user OK). Offline: Tools/offline/wheelzoom.lua; in game: /cine debug shoulderpage wheeltab (q05b1).
 
 ## What's there today (checked 2026-12-16)
 
@@ -75,6 +75,6 @@ don't scroll (the slider frame hidden).
 ## Questions for the user
 
 1. (Settled 2026-12-17: a Shoulder Cam tab, only with the Shoulder Cam on.)
-2. A notch the other way mid-glide: drop the rest and turn (DynamicCam), or add up (today's)?
-3. The defaults above.
+2. (Settled 2026-12-17: drop the rest and turn.)
+3. (Settled 2026-12-17: the defaults above.)
 4. Kiddo's "0.5": half a yard a notch, or steps of 0.5? Each notch's slider covers both.

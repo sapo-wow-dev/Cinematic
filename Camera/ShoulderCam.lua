@@ -65,6 +65,7 @@ local function ShoulderOn()
 	return demo ~= nil or ns.Setting("shoulderCam")
 end
 ns.ShoulderCamOn = ShoulderOn -- (MouseLook.lua: Mouse Look only with it on)
+ns.WHEEL_ZOOM_TAB_KEY = "tabOn:Shoulder Cam/page:wheelzoom" -- (the Wheel Zoom tab's switch: its on/off, Core.lua's zoom keys)
 
 local POLL = 0.2 -- seconds between checks for a pause (mounting, a camera starting)
 -- Resting (settled, nothing easing), the full look every REST_POLL instead:
@@ -4279,6 +4280,8 @@ function ns.ApplyShoulderCam()
 			-- (And the wheel's zoom spread over frames while the tilt's on: it
 			-- jumps to each notch's end at once otherwise. Core.lua.)
 			if ns.WantSmoothZoom then ns.WantSmoothZoom(height > 0 and (k > 0 or not paused)) end
+			-- (Wheel Zoom: its tab on, the camera not paused (its Show in row).)
+			if ns.WantWheelZoom then ns.WantWheelZoom(not paused and ns.db[ns.WHEEL_ZOOM_TAB_KEY] == true) end
 			-- (The strengths at 0 before the focus goes on, so it can't snap.)
 			if TalkOn() then
 				SetTalkShare(yours, talk.share)
@@ -4306,6 +4309,7 @@ function ns.ApplyShoulderCam()
 		drive.pad.Hold(false) -- (the gamepad UI's centering the game's again)
 		SyncGameEscape() -- (off: Escape the game's again)
 		if ns.WantSmoothZoom then ns.WantSmoothZoom(false) end
+		if ns.WantWheelZoom then ns.WantWheelZoom(false) end
 		drive.offset = false
 		DriveShown()
 		if yours then
@@ -6228,6 +6232,46 @@ if ns.settingsClosedHooks then
 	table.insert(ns.settingsClosedHooks, function() ns.CheckHeadSwayReload() end)
 end
 
+-- The Wheel Zoom tab (2026-12-17, a player's wish, Tools/wheel-zoom-plan.md):
+-- how far each mouse wheel notch zooms and how long it glides there. Its
+-- tab's switch is its on/off; Core.lua's zoom keys do the rest.
+function ns.BuildShoulderWheelZoomTab(host, kit)
+	local top = CreateFrame("Frame", nil, host)
+	top:SetSize(1, 1)
+	top:SetPoint("TOPLEFT", host, "TOPLEFT", 0, 1)
+	local stack = kit.Stack(top, "check", true)
+	-- (No paragraph under it: its words are the header's tip, the user 2026-12-17:
+	-- "tighten up the menu". A FontString takes no mouse: a frame over it does.)
+	local header = stack:Header(host, L["Wheel Zoom"])
+	local tip = CreateFrame("Frame", nil, host)
+	tip:SetAllPoints(header)
+	tip:EnableMouse(true)
+	kit.Tooltip(tip, L["A smooth mouse wheel zoom: you choose how far each notch goes and how long it glides there."])
+	header.tipFrame = tip -- (the tests)
+	local function On()
+		local db = ns.GetDB()
+		return ns.PageSetting("shoulderCam") and db[ns.WHEEL_ZOOM_TAB_KEY] == true
+	end
+	local step = stack:Add(kit.Slider(host, "wheelZoomStep", L["Each notch"], 0.5, 5, 0.5, L["%.1f yards"]), "slider")
+	kit.Tooltip(step, L["How far one notch of the mouse wheel zooms."])
+	kit.GreyUnless(step, On)
+	local glide = stack:Add(kit.Slider(host, "wheelZoomGlide", L["Glide"], 0, 0.5, 0.05, L["%.2f sec"]), "slider")
+	kit.Tooltip(glide, L["How long the camera takes to glide to each notch. At 0, the game's own zoom."])
+	kit.GreyUnless(glide, On)
+	stack:Header(host, L["Scrolling fast"])
+	local fast = stack:Add(kit.Check(host, "wheelZoomFast", L["Faster when you scroll fast"],
+		L["A notch while the last ones are still gliding goes further."], function(value)
+			ns.GetDB().wheelZoomFast = value
+			if ns.RefreshOptions then ns.RefreshOptions() end
+		end), "check")
+	kit.GreyUnless(fast, On)
+	local extra = stack:Add(kit.Slider(host, "wheelZoomFastStep", L["Extra each notch"], 0.5, 5, 0.5, L["%.1f yards"]),
+		"slider", 16)
+	kit.Tooltip(extra, L["How much further each notch goes when you scroll fast."])
+	kit.GreyUnless(extra, function() return On() and ns.GetDB().wheelZoomFast ~= false end)
+	ns.wheelZoomTab = { step = step, glide = glide, fast = fast, extra = extra, header = header, tip = tip } -- (the tests: Find, r:Overlaps)
+end
+
 function ns.CreateShoulderCamPanel(kit)
 	if not ns.ShoulderCamUnlocked() then return end -- (no page: locked, above)
 	-- (A check given its own change function saves nothing itself: this saves, then runs it.)
@@ -6302,7 +6346,10 @@ function ns.CreateShoulderCamPanel(kit)
 	-- (Mouse Look after Head Sway, 2026-12-16, the user: MouseLook.lua builds it.)
 	table.insert(tabList, 4, { L["Mouse Look"],
 		L["A key hides the cursor and turns the camera with the mouse, with no button held."], switchId = "mouselook" })
-	local TURNING_TAB, HEAD_SWAY_TAB, MOUSE_LOOK_TAB, FOLLOW_TAB = 2, 3, 4, 5
+	-- (Wheel Zoom after Mouse Look, 2026-12-17, the user: only with the Shoulder Cam on.)
+	table.insert(tabList, 5, { L["Wheel Zoom"],
+		L["How far each mouse wheel notch zooms, and how smoothly."], switchId = "wheelzoom" })
+	local TURNING_TAB, HEAD_SWAY_TAB, MOUSE_LOOK_TAB, WHEEL_ZOOM_TAB, FOLLOW_TAB = 2, 3, 4, 5, 6
 	local CAMERAS_TAB = FOLLOW_TAB + 1
 	local calibrateTab = #tabList
 	local tabHosts, PickTab, TabsShown, Adopt, _, _, tabFrames = ns.PageTabsBelow(content, switch, tabList, "Shoulder Cam/page", nil, nil, 1)
@@ -6314,7 +6361,9 @@ function ns.CreateShoulderCamPanel(kit)
 	-- (For Dev/ShoulderCamTest.lua's shoulderpage: the tabs and the little screen.)
 	ns.shoulderCamPage = { hosts = tabHosts, Pick = PickTab, TURNING_TAB = TURNING_TAB, CALIBRATE_TAB = calibrateTab,
 		HEAD_SWAY_TAB = HEAD_SWAY_TAB, FOLLOW_TAB = FOLLOW_TAB, followTab = tabFrames[FOLLOW_TAB],
-		MOUSE_LOOK_TAB = MOUSE_LOOK_TAB }
+		MOUSE_LOOK_TAB = MOUSE_LOOK_TAB, WHEEL_ZOOM_TAB = WHEEL_ZOOM_TAB }
+	-- (Its tab flipped: the wheel's keys follow at once.)
+	ns.tabSwitchHooks[ns.WHEEL_ZOOM_TAB_KEY] = function() ns.ApplyShoulderCam() end
 	local stack = kit.Stack(switch, "check", true)
 
 	-- Show in first (the user, 2026-12-11: "can we put the show in row at the
@@ -6981,6 +7030,7 @@ function ns.CreateShoulderCamPanel(kit)
 
 	if ns.BuildShoulderCalibrateTab then ns.BuildShoulderCalibrateTab(tabHosts[calibrateTab], kit) end
 	if ns.BuildShoulderMouseLookTab then ns.BuildShoulderMouseLookTab(tabHosts[MOUSE_LOOK_TAB], kit) end
+	ns.BuildShoulderWheelZoomTab(tabHosts[WHEEL_ZOOM_TAB], kit)
 
 	canvas:SetScript("OnShow", kit.PageShown(function()
 		kit.Refresh()

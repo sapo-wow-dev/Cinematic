@@ -10328,7 +10328,8 @@ if ns.TestKit then
 			"shoulderCamAllowAFK", "idleOrbitDelay", "eventStillCamera", "shoulderCamFrames", "shoulderCamFollowCast",
 			"shoulderCamFramesHeight", "shoulderCamFramesStrength", "shoulderCamFramesFloor", "shoulderCamFollowPRD",
 			"shoulderCamFollowCastAcross", "shoulderCamFollowCastHeight", "shoulderCamFollowPRDAcross", "shoulderCamFollowPRDHeight",
-			"shoulderCamFramesAcross" },
+			"shoulderCamFramesAcross", "tabOn:Shoulder Cam/page:wheelzoom", "wheelZoomStep", "wheelZoomGlide", "wheelZoomFast",
+			"wheelZoomFastStep" },
 		context = function()
 			local d = Debug()
 			return ("shoulder %s applied %s paused %s | spot %s height %s side %s | %s %s, pad %s"):format(
@@ -11283,6 +11284,125 @@ if ns.TestKit then
 			-- isn't in it) and GetCameraZoom each frame, at 5-6 yards where 0.1
 			-- yd is ~4 px: one 1.0 ask and ten 0.1 asks 0.2 s apart, each at
 			-- zoom speed 0.5 and 20. Hands off but one click to say the line.)
+			-- (2026-12-17, Tools/wheel-zoom-plan.md: the Wheel Zoom tab. Its tab and
+			-- settings on screen, scripted notches as the wheel's key sends them
+			-- (each notch's yards, the glide's time, a fast scroll's extra, the
+			-- other way mid-glide, Glide 0), then your own scroll, then the tab
+			-- off. Offline: Tools/offline/wheelzoom.lua.)
+			{ key = "wheeltab", title = "the Wheel Zoom tab: each notch's yards, the glide, a fast scroll, your own scroll",
+				run = function(r)
+				local TAB = ns.WHEEL_ZOOM_TAB_KEY
+				if not (TAB and ns.WantWheelZoom and ns.SmoothZoomClick) then return r:Fail("no Wheel Zoom in this build") end
+				r:Set("shoulderCam", true)
+				r:Set("shoulderCamAlways", true)
+				r:Set("shoulderCamHeight", 0)
+				r:Set(TAB, true)
+				r:Set("wheelZoomStep", 1)
+				r:Set("wheelZoomGlide", 0.15)
+				r:Set("wheelZoomFast", true)
+				r:Set("wheelZoomFastStep", 2)
+				ns.ApplyShoulderCam()
+				WaitUnpaused(r)
+				ns.ApplyShoulderCam()
+				local keys = { GetBindingKey("CAMERAZOOMIN") }
+				local wheelKey
+				for _, key in ipairs(keys) do if key:find("MOUSEWHEEL", 1, true) then wheelKey = key end end
+				local armed, _, _, _, _, wheel = ns.SmoothZoomState()
+				r:Log(("zoom in keys: %s; Cinematic's keys %s, Wheel Zoom %s"):format(table.concat(keys, ", "), Text(armed), Text(wheel)))
+				if not wheelKey then return r:Skip("no mouse wheel bound to Zoom In here: nothing for it to take") end
+				r:Verdict(armed == "wheel" and wheel == true and GetBindingAction(wheelKey, true) == "CLICK CinematicZoomKeyIn:LeftButton",
+					("tab on: your wheel (%s) goes to Wheel Zoom (binds to %s)"):format(wheelKey, Text(GetBindingAction(wheelKey, true))))
+				-- The tab on screen.
+				local page, host = Open(r, ns.shoulderCamPage and ns.shoulderCamPage.WHEEL_ZOOM_TAB or 5)
+				if not page then return end
+				local panel = SettingsPanel or UIParent
+				local shown, clear, hit = 0, 0, {}
+				for _, key in ipairs({ "wheelZoomStep", "wheelZoomGlide", "wheelZoomFast", "wheelZoomFastStep" }) do
+					local control = Find(host, key)
+					if control and control:IsVisible() then
+						shown = shown + 1
+						local hits = r:Overlaps(control, panel)
+						if #hits == 0 then clear = clear + 1 else hit[#hit + 1] = key .. ": " .. table.concat(hits, ", ") end
+					end
+				end
+				r:Verdict(shown == 4 and clear == 4, ("Wheel Zoom tab: %d of 4 settings shown, %d with nothing over them %s")
+					:format(shown, clear, table.concat(hit, " | ")))
+				-- (Its words are the header's tip since 2026-12-17, the user: no paragraph under it.)
+				local wzt = ns.wheelZoomTab or {}
+				local onEnter = wzt.tip and wzt.tip:GetScript("OnEnter")
+				if onEnter then onEnter(wzt.tip) end
+				local tipText = GameTooltip:IsShown() and GameTooltipTextLeft1 and GameTooltipTextLeft1:GetText() or ""
+				r:Verdict(wzt.tip and wzt.tip:IsVisible() and wzt.tip:GetWidth() > 20 and tipText:find("smooth mouse wheel", 1, true) ~= nil,
+					("the header shows the tip on mouseover (hover area %.0f wide, tip: %s)"):format(wzt.tip and wzt.tip:GetWidth() or 0,
+					Text(tipText)))
+				r:Shot("Wheel Zoom tab, the header's tip", { behind = panel })
+				GameTooltip:Hide()
+				ns.TestKit.CloseSettings()
+				-- Scripted notches (as the wheel's key sends them), from 12 yards.
+				local function To(yards)
+					local z = Zoom()
+					if math.abs(yards - z) > 0.05 then
+						ns.CallCameraFunction(z < yards and "CameraZoomOut" or "CameraZoomIn", math.abs(yards - z))
+					end
+					r:Sleep(1.5)
+				end
+				-- Notches now, then frames till the zoom's still for 0.4 s: yards moved (out +), seconds to its last change.
+				local function Measure(label, names, gap)
+					To(12)
+					local from, began = Zoom(), GetTime()
+					for i, name in ipairs(names) do
+						if i > 1 and gap then r:Sleep(gap) end
+						ns.SmoothZoomClick(name)
+					end
+					local last, lastAt = Zoom(), GetTime()
+					while GetTime() - lastAt < 0.4 and GetTime() - began < 5 do
+						r:Sleep(0)
+						if math.abs(Zoom() - last) > 1e-4 then last, lastAt = Zoom(), GetTime() end
+					end
+					local moved, took = Zoom() - from, lastAt - began
+					r:Log(("%s: %.2f -> %.2f, moved %+.2f in %.3f s"):format(label, from, Zoom(), moved, took))
+					return moved, took
+				end
+				local moved, took = Measure("one notch in", { "CameraZoomIn" })
+				r:Verdict(math.abs(moved + 1) < 0.1 and took < 0.4,
+					("one notch: 1 yard in (%+.2f), glided in %.2f s (Glide 0.15; want under 0.4)"):format(moved, took))
+				moved = Measure("three notches at once", { "CameraZoomIn", "CameraZoomIn", "CameraZoomIn" })
+				r:Verdict(math.abs(moved + 5) < 0.15, ("a fast scroll, 3 notches: 1 + 1 + 3 = 5 yards in (%+.2f)"):format(moved))
+				r:Set("wheelZoomStep", 0.5)
+				moved = Measure("Each notch 0.5", { "CameraZoomOut" })
+				r:Verdict(math.abs(moved - 0.5) < 0.08, ("Each notch 0.5: half a yard out (%+.2f)"):format(moved))
+				r:Set("wheelZoomStep", 1)
+				moved = Measure("in, then out 0.05 s later", { "CameraZoomIn", "CameraZoomOut" }, 0.05)
+				r:Verdict(moved > 0.3 and moved < 1.05,
+					("the other way mid-glide: the rest of the in dropped, then 1 yard out (%+.2f in all; want +0.3 to +1)"):format(moved))
+				r:Set("wheelZoomGlide", 0)
+				moved = Measure("Glide 0", { "CameraZoomIn" })
+				r:Verdict(math.abs(moved + 1) < 0.1, ("Glide 0: 1 yard in, the game's own zoom (%+.2f)"):format(moved))
+				r:Set("wheelZoomGlide", 0.15)
+				-- Your own scroll, through the binding (the one real action).
+				To(12)
+				local ins, outs = 0, 0
+				local inButton, outButton = _G.CinematicZoomKeyIn, _G.CinematicZoomKeyOut
+				if inButton then inButton:HookScript("OnClick", function() ins = ins + 1 end) end
+				if outButton then outButton:HookScript("OnClick", function() outs = outs + 1 end) end
+				local zoomWas, asked = Zoom(), GetTime()
+				r:WaitFor("Scroll your mouse wheel IN 3 or 4 notches now.", { seconds = 20, check = function()
+					return GetTime() - asked > 20 or (ins > 0 and select(3, ns.SmoothZoomState()) == 0)
+				end })
+				r:Sleep(1.2)
+				local went = zoomWas - Zoom()
+				r:Verdict(ins > 0 and went >= ins - outs - 0.2 and select(3, ns.SmoothZoomState()) == 0,
+					("your scroll went through Wheel Zoom: %d in, %d out, %.2f -> %.2f yards (in %.2f; want %d or more, more when fast)")
+					:format(ins, outs, zoomWas, Zoom(), went, ins - outs))
+				-- The tab off: the game's wheel.
+				r:Set(TAB, false)
+				ns.ApplyShoulderCam()
+				armed, _, _, _, _, wheel = ns.SmoothZoomState()
+				r:Verdict(not armed and not wheel and GetBindingAction(wheelKey, true) == "CAMERAZOOMIN",
+					("tab off: your wheel is the game's zoom again (%s, binds to %s)"):format(Text(armed),
+					Text(GetBindingAction(wheelKey, true))))
+				To(12)
+			end },
 			{ key = "zoomglide", title = "zoom asks: does the camera glide at the zoom speed, or only GetCameraZoom step?",
 				run = function(r)
 				if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end

@@ -1,0 +1,257 @@
+-- Wheel Zoom (the Shoulder Cam page's Wheel Zoom tab, Core.lua's zoom keys,
+-- Tools/wheel-zoom-plan.md): how far each notch goes, the glide by time (the
+-- same at 30, 60 and 144 fps), every ask a fiftieth, the fast scroll's extra,
+-- a notch the other way dropping what's left, both caps, glide 0, DynamicCam's
+-- zoom, the tab off and the Shoulder Cam off or paused. On a stand-in camera.
+--   python -I Tools/offline/run.py Tools/offline/wheelzoom.lua [forever|retail] < /dev/null
+-- (In game: /cine debug shoulderpage wheelzoom, Dev/ShoulderCamTest.lua.)
+
+local client = arg and arg[1] or "forever"
+local cvars = { cameraDistanceMaxZoomFactor = "1" }
+local taxi = false
+local KEYS = { CAMERAZOOMIN = { "MOUSEWHEELUP", "PAGEUP" }, CAMERAZOOMOUT = { "MOUSEWHEELDOWN" } }
+local overrides, zooms = {}, {}
+local now, zoomNow = 100, 8
+
+local function Install()
+	-- luacheck: push ignore 111 112 113 121 122
+	GetTime = function() return now end
+	GetCameraZoom = function() return zoomNow end
+	GetCVar = function(name) return cvars[name] or "0" end
+	SetCVar = function(name, value) cvars[name] = tostring(value) end
+	InCombatLockdown = function() return false end
+	IsIndoors = function() return false end
+	IsMounted = function() return false end
+	UnitOnTaxi = function() return taxi end
+	UnitIsDead = function() return false end
+	UnitIsDeadOrGhost = function() return false end
+	UnitExists = function() return false end
+	UnitIsUnit = function(a, b) return a == b end
+	UnitCastingInfo = function() return nil end
+	GetShapeshiftFormID = function() return nil end
+	GetBindingKey = function(action) return unpack(KEYS[action] or {}) end
+	ClearOverrideBindings = function() overrides = {} end
+	SetOverrideBindingClick = function(_, _, key, name) overrides[key] = name end
+	-- (The stand-in camera moves as asked, never past 0.)
+	CameraZoomIn = function(n) zooms[#zooms + 1] = -(n or 1) zoomNow = math.max(0, zoomNow - (n or 1)) end
+	CameraZoomOut = function(n) zooms[#zooms + 1] = n or 1 zoomNow = zoomNow + (n or 1) end
+	-- luacheck: pop
+end
+
+local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", Install)
+ns.db.shoulderCamNoticed = true
+ns.db.cameraModes = true
+ns.db.shoulderCamAlways = true
+ns.IsMouseOnCamera = function() return false end
+ns.GetLastCameraInput = function() return -1000 end
+
+local pass, fail = 0, 0
+local function Check(ok, text)
+	if ok then pass = pass + 1 else fail = fail + 1 end
+	print((ok and "PASS " or "FAIL ") .. text)
+end
+local TAB = ns.WHEEL_ZOOM_TAB_KEY
+local function Apply(on, tab, height)
+	ns.db.shoulderCam = on
+	ns.db[TAB] = tab
+	ns.db.shoulderCamHeight = height or 0
+	ns.ApplyShoulderCam()
+end
+local function Sum(from)
+	local t = 0
+	for i = from or 1, #zooms do t = t + zooms[i] end
+	return t
+end
+-- Frames of dt till the glide's done (or max): the frames it took (the last one that zoomed).
+local function Run(dt, max)
+	local _, _, _, slider = ns.SmoothZoomState()
+	local fn = slider and slider:GetScript("OnUpdate")
+	local last = 0
+	for f = 1, max or 400 do
+		local before = #zooms
+		if fn then fn(slider, dt) end
+		if #zooms > before then last = f end
+		if select(3, ns.SmoothZoomState()) == 0 then break end
+	end
+	return last
+end
+local function Fiftieths()
+	for i = 1, #zooms do
+		local n = math.abs(zooms[i]) / 0.02
+		if math.abs(n - math.floor(n + 0.5)) > 1e-6 or zooms[i] == 0 then return false, zooms[i] end
+	end
+	return true
+end
+local function Notch(name, n)
+	for _ = 1, n or 1 do ns.SmoothZoomClick(name) end
+end
+local function Fresh(at)
+	zooms, zoomNow = {}, at or 8
+end
+
+-- Defaults: off, 1 yard, 0.15 s, fast on, 2 yards more.
+local D = ns.DEFAULTS
+Check(D[TAB] == false and D.wheelZoomStep == 1 and D.wheelZoomGlide == 0.15 and D.wheelZoomFast == true
+	and D.wheelZoomFastStep == 2, "defaults: tab off, 1 yd, 0.15 s, fast on, +2 yd")
+for _, key in ipairs({ "wheelZoomStep", "wheelZoomGlide", "wheelZoomFast", "wheelZoomFastStep" }) do
+	ns.db[key] = D[key]
+end
+
+-- The tab off, no Vertical offset: the game's wheel.
+Apply(true, false, 0)
+local armed, _, _, _, _, wheel = ns.SmoothZoomState()
+Check(not armed and not wheel and next(overrides) == nil, "tab off, no offset: the wheel is the game's")
+
+-- On: only the wheel keys go to Cinematic.
+Apply(true, true, 0)
+armed, _, _, _, _, wheel = ns.SmoothZoomState()
+Check(armed == "wheel" and wheel == true and overrides.MOUSEWHEELUP == "CinematicZoomKeyIn"
+	and overrides.MOUSEWHEELDOWN == "CinematicZoomKeyOut" and overrides.PAGEUP == nil,
+	("tab on: the wheel keys only (%s, %s, PAGEUP %s)"):format(tostring(overrides.MOUSEWHEELUP),
+		tostring(overrides.MOUSEWHEELDOWN), tostring(overrides.PAGEUP)))
+
+-- One notch, glided over 0.15 s whatever the frame rate, every ask a fiftieth.
+local times = {}
+for _, fps in ipairs({ 30, 60, 144 }) do
+	Fresh()
+	Notch("CameraZoomIn")
+	Check(#zooms == 0, fps .. " fps: nothing asked at the notch itself")
+	local frames = Run(1 / fps)
+	local took = frames / fps
+	times[#times + 1] = took
+	local ok, odd = Fiftieths()
+	Check(math.abs(Sum() + 1) < 1e-6 and ok and took >= 0.15 - 1e-6 and took <= 0.15 + 1 / fps + 1e-6,
+		("%d fps: 1 yard in, in %.3f s (%d frames), every ask a fiftieth (odd %s)"):format(fps, took, frames, tostring(odd)))
+end
+Check(math.abs(times[1] - times[3]) <= 1 / 30 + 1e-6, ("the same time at 30 and 144 fps (%.3f, %.3f)"):format(times[1], times[3]))
+
+-- Each notch's size.
+ns.db.wheelZoomStep = 0.5
+Fresh()
+Notch("CameraZoomOut")
+Run(1 / 60)
+Check(math.abs(Sum() - 0.5) < 1e-6, ("Each notch 0.5: half a yard out (%.3f)"):format(Sum()))
+ns.db.wheelZoomStep = 3
+Fresh()
+Notch("CameraZoomOut")
+Run(1 / 60)
+Check(math.abs(Sum() - 3) < 1e-6, ("Each notch 3: 3 yards out (%.3f)"):format(Sum()))
+ns.db.wheelZoomStep = 1
+
+-- Scrolling fast: a notch while more than 1.2 yards is still to go adds the extra.
+Fresh()
+Notch("CameraZoomIn", 3) -- (1, then 1 left: +1, then 2 left: +1 +2)
+local _, _, left = ns.SmoothZoomState()
+Check(math.abs(left + 5) < 1e-6, ("3 quick notches, fast on: 1 + 1 + 3 = 5 yards to go (%.3f)"):format(left))
+Run(1 / 60)
+Check(math.abs(Sum() + 5) < 1e-6, ("...5 yards in (%.3f)"):format(Sum()))
+ns.db.wheelZoomFast = false
+Fresh()
+Notch("CameraZoomIn", 3)
+Run(1 / 60)
+Check(math.abs(Sum() + 3) < 1e-6, ("fast off: 3 notches, 3 yards (%.3f)"):format(Sum()))
+ns.db.wheelZoomFast, ns.db.wheelZoomFastStep = true, 4
+Fresh()
+Notch("CameraZoomIn", 3)
+Run(1 / 60)
+Check(math.abs(Sum() + 7) < 1e-6, ("Extra each notch 4: 1 + 1 + 5 = 7 yards (%.3f)"):format(Sum()))
+ns.db.wheelZoomFastStep = 2
+-- (Slow notches, each done before the next: never the extra.)
+Fresh()
+for _ = 1, 3 do Notch("CameraZoomIn") Run(1 / 60) end
+Check(math.abs(Sum() + 3) < 1e-6, ("3 slow notches: 3 yards, no extra (%.3f)"):format(Sum()))
+
+-- A notch the other way mid-glide: what's left dropped, the new one whole.
+Fresh()
+Notch("CameraZoomIn")
+Run(1 / 60, 3)
+local went = Sum()
+Notch("CameraZoomOut")
+_, _, left = ns.SmoothZoomState()
+local from = #zooms + 1
+Run(1 / 60)
+Check(went < 0 and math.abs(left - 1) < 1e-6 and math.abs(Sum(from) - 1) < 1e-6,
+	("in, then out 3 frames later: %.2f in, the rest dropped, then 1 yard out (left %.2f, out %.3f)"):format(went, left, Sum(from)))
+
+-- The caps: never in past 0, never out past 15 x the factor.
+Fresh(0.5)
+Notch("CameraZoomIn")
+Run(1 / 60)
+Check(math.abs(Sum() + 0.5) < 1e-6 and zoomNow < 1e-6, ("at 0.5 yd, a notch in: 0.5, to 0 (%.3f)"):format(Sum()))
+Fresh(14.6)
+Notch("CameraZoomOut")
+Run(1 / 60)
+Check(math.abs(Sum() - 0.4) < 1e-6, ("at 14.6 yd, factor 1, a notch out: 0.4, to 15 (%.3f)"):format(Sum()))
+Fresh(18.4) -- (past the farthest, the factor lowered after: asking out would go IN, rule forever.zoom.out-past-farthest-snaps-in)
+Notch("CameraZoomOut")
+Run(1 / 60)
+Check(#zooms == 0, ("past the farthest (18.4 at factor 1): a notch out asks nothing (%d asks)"):format(#zooms))
+cvars.cameraDistanceMaxZoomFactor = "2.6"
+Fresh(38.5)
+Notch("CameraZoomOut")
+Run(1 / 60)
+Check(math.abs(Sum() - 0.5) < 1e-6, ("factor 2.6 (39 yd), at 38.5: 0.5 out (%.3f)"):format(Sum()))
+cvars.cameraDistanceMaxZoomFactor = "1"
+
+-- Glide 0: the whole notch asked at once (the game's own zoom moves it).
+ns.db.wheelZoomGlide = 0
+Fresh()
+Notch("CameraZoomIn")
+_, _, left = ns.SmoothZoomState()
+Check(#zooms == 1 and zooms[1] == -1 and left == 0, ("Glide 0: one ask of 1 at the notch (%d, %s)"):format(#zooms, tostring(zooms[1])))
+ns.db.wheelZoomGlide = 0.5
+Fresh()
+Notch("CameraZoomIn")
+local frames = Run(1 / 60)
+Check(math.abs(Sum() + 1) < 1e-6 and frames >= 30 and frames <= 31, ("Glide 0.5: 1 yard over 30 frames at 60 fps (%d)"):format(frames))
+ns.db.wheelZoomGlide = 0.15
+
+-- DynamicCam's zoom on: straight to it, as the game's.
+ns.zoomBypass = true
+Fresh()
+Notch("CameraZoomIn")
+Run(1 / 60, 5)
+Check(#zooms == 1 and zooms[1] == -1, ("DynamicCam's zoom on: one call of 1, ours aside (%d)"):format(#zooms))
+ns.zoomBypass = nil
+
+-- The tab off with Vertical offset on: the offset's own 10 tenths, as before.
+Apply(true, false, 1)
+armed, _, _, _, _, wheel = ns.SmoothZoomState()
+Fresh()
+Notch("CameraZoomIn")
+Run(1 / 60, 30)
+Check(armed == "wheel" and not wheel and #zooms == 10 and math.abs(Sum() + 1) < 1e-6,
+	("tab off, offset on: the offset's split, 10 calls (%d, %.3f)"):format(#zooms, Sum()))
+-- Tab on with the offset: Wheel Zoom's glide wins.
+Apply(true, true, 1)
+Fresh()
+Notch("CameraZoomIn")
+local f2 = Run(1 / 60)
+Check(math.abs(Sum() + 1) < 1e-6 and f2 >= 9 and f2 <= 10, ("tab and offset on: Wheel Zoom's 0.15 s glide (%d frames)"):format(f2))
+-- A glide left running as the tab goes off: dropped, the offset's split from the next notch.
+Notch("CameraZoomIn")
+Run(1 / 60, 2)
+Apply(true, false, 1)
+Fresh()
+Notch("CameraZoomIn")
+Run(1 / 60, 30)
+Check(#zooms == 10 and math.abs(Sum() + 1) < 1e-6, ("tab off mid-glide: the rest dropped, the next notch the offset's (%d, %.3f)")
+	:format(#zooms, Sum()))
+
+-- Paused (a flight path) and the Shoulder Cam off: the game's.
+Apply(true, true, 0)
+taxi = true
+for _ = 1, 40 do now = now + 0.2 ns.ApplyShoulderCam() end
+armed, _, _, _, _, wheel = ns.SmoothZoomState()
+Check(not wheel and not armed, ("paused (a flight path): Wheel Zoom off, the game's wheel (%s)"):format(tostring(armed)))
+taxi = false
+for _ = 1, 40 do now = now + 0.2 ns.ApplyShoulderCam() end
+_, _, _, _, _, wheel = ns.SmoothZoomState()
+Check(wheel == true, "back from the flight: on again")
+Apply(false, true, 0)
+armed, _, _, _, _, wheel = ns.SmoothZoomState()
+Check(not wheel and not armed and next(overrides) == nil, "Shoulder Cam off: the game's wheel")
+
+print(("%d passed, %d failed"):format(pass, fail))
+print(fail == 0 and "ALL PASS" or (fail .. " FAILED"))
+if fail > 0 then os.exit(1) end

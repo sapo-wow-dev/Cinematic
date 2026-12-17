@@ -54,11 +54,21 @@ end
 -- Tools/offline/headsway.lua checks it.)
 -- (Mouse Look fourth, after Head Sway, 2026-12-16: its key and its two boxes,
 -- no Show in row (user, same day); Tools/offline/mouselook.lua checks what they do.)
-local follow = 5
+-- (Wheel Zoom fifth, after Mouse Look, 2026-12-17: its own switch, off to
+-- start; Tools/offline/wheelzoom.lua checks what it does.)
+local follow = 6
 Check(page.HEAD_SWAY_TAB == 3, "Head Sway is the third tab ("
 	.. tostring(page.HEAD_SWAY_TAB) .. ")")
 Check(page.MOUSE_LOOK_TAB == 4 and Find(page.hosts[4], "mouseLookComeBack") ~= nil
 	and Find(page.hosts[4], "mouseLookLetGo") ~= nil, "Mouse Look is tab 4, with its two boxes")
+local wz = page.hosts[5]
+Check(page.WHEEL_ZOOM_TAB == 5 and Find(wz, "wheelZoomStep") and Find(wz, "wheelZoomGlide") and Find(wz, "wheelZoomFast")
+	and Find(wz, "wheelZoomFastStep") and true or false, "Wheel Zoom is tab 5, with its four settings")
+Check(ns.DEFAULTS["tabOn:Shoulder Cam/page:wheelzoom"] == false, "Wheel Zoom's tab off to start")
+-- (No paragraph under its header since 2026-12-17, the user: its words are the header's tip.)
+local wzt = ns.wheelZoomTab or {}
+Check(wzt.tip and wzt.tip.searchTip and wzt.tip:GetScript("OnEnter") and true or false,
+	"Wheel Zoom's header has the tip, no paragraph under it")
 Check(Find(page.hosts[follow], "shoulderCamFrames") ~= nil, "Follow HUD is tab " .. follow)
 Check(Find(page.hosts[follow + 1], "shoulderCamAllowVista") ~= nil, "Cameras is tab " .. (follow + 1))
 
