@@ -570,6 +570,7 @@ function ns.ShowProfileWaiting()
 	timer:EnableMouse(false)
 	timer:Show()
 end
+function ns.ProfileTimerParts() return timer, timerText, timerNote end -- (the in-game test reads the box)
 function ns.HideProfileWaiting()
 	if waiting then waiting = false; timer:SetHeight(50); timer:Hide() end
 end
