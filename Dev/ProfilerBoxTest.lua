@@ -55,7 +55,8 @@ ns.TestKit.Define({
 			r:Sleep(1.5) -- (the countdown's own update sets its text)
 			r:Verdict(box:IsShown(), "the box stays up for the countdown")
 			r:Verdict((title:GetText() or ""):find("Recording CPU", 1, true) ~= nil, "now reads: " .. tostring(title:GetText()))
-			r:Verdict(Steps.Num(box:GetHeight()) == 50, "its usual height again")
+			local height = Steps.Num(box:GetHeight()) -- (a float in game: 75.99996 at the wait, run q358d)
+			r:Verdict(height and math.abs(height - 50) < 0.1, "its usual height again: " .. Steps.Show(height))
 			r:Shot("the countdown", { behind = box })
 			ns.StopProfile()
 		end },
