@@ -545,6 +545,18 @@ local function AskNamesOff(cb, apply)
 	}
 	ns.ShowPopup("CINEMATIC_NAMES_OFF")
 end
+-- The confirm before a click changes one of the game's own settings (the Respect boxes' Your game
+-- options and the NPC names dropdown; the Style page's Game class color asks the same way). apply
+-- runs on Accept only; Cancel changes nothing. One dialog, its words given each time (data = apply).
+function ns.AskGameSetting(text, apply)
+	if not StaticPopupDialogs.CINEMATIC_GAME_SETTING then
+		StaticPopupDialogs.CINEMATIC_GAME_SETTING = {
+			text = "%s", button1 = ACCEPT or L["Change it"], button2 = CANCEL or L["Cancel"],
+			OnAccept = function(_, data) data() end, timeout = 0, whileDead = true, hideOnEscape = true,
+		}
+	end
+	ns.ShowPopup("CINEMATIC_GAME_SETTING", L["Change your game setting?"] .. "\n\n" .. text, nil, apply)
+end
 local function Check(parent, key, label, tip, onChange)
 	local cb = ns.SkinCheck(CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate"))
 	cb:SetSize(26, 26)
@@ -13737,10 +13749,20 @@ function PageMakers.CreatePlatesPanel()
 					item.check.searchSkip, item.check.noSettingId = true, true
 					item.check:SetScript("OnClick", function(self)
 						local cvar = item.cvar
-						if cvar and not ns.follow.SetGame(cvar, self:GetChecked()) then
-							FightNote()
-							self:SetChecked(ns.follow.IsOn(cvar))
-						end
+						if not cvar then return end
+						-- (Asks first: the box stays as it was till Accept.)
+						local want = self:GetChecked() and true or false
+						self:SetChecked(not want)
+						ns.AskGameSetting((want and L["This turns the game's %s on, in the game's own options, for all your characters. You can change it back here or there."]
+							or L["This turns the game's %s off, in the game's own options, for all your characters. You can change it back here or there."])
+							:format(spec.label), function()
+							if ns.follow.SetGame(cvar, want) then
+								self:SetChecked(want)
+							else
+								FightNote()
+								self:SetChecked(ns.follow.IsOn(cvar))
+							end
+						end)
 					end)
 					item.check:SetScript("OnEnter", function(self)
 						GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -13765,7 +13787,11 @@ function PageMakers.CreatePlatesPanel()
 								root:CreateRadio(_G[words[1]] or words[2], function()
 									return ns.db ~= nil and ns.follow.NPCChoice(enemy) == choice
 								end, function()
-									if not ns.follow.SetNPCNames(choice) then FightNote() end
+									if ns.follow.NPCChoice(enemy) == choice then return end
+									ns.AskGameSetting(L["This changes the game's NPC Names to %s, in the game's own options, for all your characters. You can change it back here or there."]
+										:format(_G[words[1]] or words[2]), function()
+										if not ns.follow.SetNPCNames(choice) then FightNote() end
+									end)
 								end)
 							end
 						end)
@@ -13829,6 +13855,7 @@ function PageMakers.CreatePlatesPanel()
 					group:SetSize(section.frame:GetWidth(), height)
 					return height + 6
 				end
+				items.layout = LayoutEdit -- (Tools/offline/gamesettingask.lua)
 				local base = state.Refresh
 				function state:Refresh()
 					if not ns.db then return end

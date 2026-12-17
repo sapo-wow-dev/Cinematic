@@ -54,6 +54,19 @@ local function Line(cvar)
 end
 
 -- One box clicked and clicked back.
+-- A click now asks first (ns.AskGameSetting): the box stays as it was, the popup says what changes, and
+-- Accept (its apply, called here) writes it. Cancel = apply never called.
+local function ClickAsked(r, item, tab, cvar, was)
+	local kept, text, apply = ns.ShowPopup, nil, nil
+	ns.ShowPopup = function(_, words, _, fn) text, apply = words, fn end
+	item.check:Click()
+	ns.ShowPopup = kept
+	r:Verdict(text ~= nil and text:find(item.spec.label, 1, true) ~= nil and text:find("Change your game setting?", 1, true) ~= nil,
+		("%s / %s: the click asks first, naming it"):format(tab, item.spec.label))
+	r:Verdict(ns.follow.IsOn(cvar) == was and item.check:GetChecked() == was,
+		("%s / %s: nothing changed before Accept"):format(tab, item.spec.label))
+	if apply then apply() end
+end
 local function Click(r, item, tab)
 	local cvar = item.cvar
 	if not item.check:IsEnabled() then return r:Log(("  %s (%s): greyed under its parent, not clicked"):format(item.spec.label, cvar)) end
@@ -65,7 +78,7 @@ local function Click(r, item, tab)
 	r:Log(("  before the click: %s; kept as yours %s, a set holds it %s (by name as written: %s)"):format(Line(cvar),
 		tostring(ns.db.cvarsLeftAlone and ns.db.cvarsLeftAlone[cvar]), tostring(ns.CVarHolder(cvar)),
 		tostring(ns.CVarHolder(cvar:lower()))))
-	item.check:Click()
+	ClickAsked(r, item, tab, cvar, was)
 	r:Sleep(0.6)
 	r:Log("  after the click: " .. Line(cvar))
 	local want = was and "0" or "1"
@@ -83,7 +96,7 @@ local function Click(r, item, tab)
 	else
 		r:Verdict(GetCVar(cvar) == want, ("%s / %s: written live (%s)"):format(tab, item.spec.label, tostring(GetCVar(cvar))))
 	end
-	item.check:Click()
+	ClickAsked(r, item, tab, cvar, not was)
 	r:Sleep(0.6)
 	r:Verdict(ns.follow.IsOn(cvar) == was and item.check:GetChecked() == was, ("%s / %s: clicked back, as it was"):format(tab, item.spec.label))
 end
