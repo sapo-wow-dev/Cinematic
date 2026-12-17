@@ -1567,29 +1567,32 @@ function ns.CreateProfilerPanel(kit)
 		end)
 	end
 
-	-- Performance mode: the three levers (PerfMode.lua), each a switch with what it
-	-- does, what you'd see and what its loop cost in the last recording. The cost
-	-- is read from the recording's By feature roll-up when the tab is picked or the
-	-- recording changes, like that tab's.
+	-- Performance mode: the three levers (PerfMode.lua), each a card: its name, the
+	-- pace switch (Lighter), what it costs in the last recording and what Lighter
+	-- would leave (Tools/perf-mode-tab-mock.html, 2026-12-17: "does turning it on make
+	-- it faster or slower?"). The cost is read from the recording's By feature roll-up
+	-- when the tab is picked or the recording changes, like that tab's.
 	local perfHost = tabHosts[3]
 	local perfNote = perfHost:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
 	perfNote:SetPoint("TOPLEFT", perfHost, "TOPLEFT", 0, 0)
 	perfNote:SetPoint("RIGHT", content, "RIGHT", -16, 0)
 	perfNote:SetJustifyH("LEFT")
-	perfNote:SetText(L["Each switch makes one loop of Cinematic run half as often, for less CPU. All off to start with. " ..
-		"The figures are from your last recording (the Recording tab); record again with one on to see its saving."])
+	perfNote:SetText(L["Lighter checks a feature half as often. |cffffd100That uses less CPU and gives you more frames.|r " ..
+		"What you see stays the same, apart from the catch under each one. All start at Full pace, as the game always ran. " ..
+		"The figures are from your last recording (the Recording tab)."])
+	local perfTotal = perfHost:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+	perfTotal:SetPoint("TOPLEFT", perfNote, "BOTTOMLEFT", 0, -10)
+	perfTotal:SetJustifyH("LEFT")
 	local perfCosts, perfFor, perfCards = {}, nil, {}
+	local LIGHTER = 0.5 -- (a lighter loop runs half as often: about half its cost)
 	do
-		-- One card a lever, the mock's look (Tools/perf-mode-menu-mock.html): the switch
-		-- and its name on top, its cost at the right, then what it does and what you'd see.
-		-- Every card hangs from the one before at the same left edge (a switch hung from
-		-- the last card's text stepped each row in by its own indent).
-		local previous = perfNote
+		-- One card a lever, every card hung from the one before at the same left edge.
+		local previous = perfTotal
 		for i, lever in ipairs(ns.PERF_LEVERS) do
 			local card = CreateFrame("Frame", nil, perfHost)
-			card:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, i == 1 and -12 or -6)
+			card:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, i == 1 and -10 or -6)
 			card:SetPoint("RIGHT", content, "RIGHT", -16, 0)
-			card:SetHeight(86)
+			card:SetHeight(110)
 			local fill = card:CreateTexture(nil, "BACKGROUND")
 			fill:SetAllPoints()
 			fill:SetColorTexture(0.14, 0.13, 0.11, 0.7)
@@ -1607,17 +1610,21 @@ function ns.CreateProfilerPanel(kit)
 				line:SetPoint("TOP" .. edge)
 				line:SetPoint("BOTTOM" .. edge)
 			end
-			local check = kit.Check(card, lever.key, lever.name, lever.what .. " " .. lever.effect)
-			check:SetPoint("TOPLEFT", card, "TOPLEFT", 8, -6)
-			check.labelText:SetTextColor(1, 0.82, 0)
+			local name = card:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+			name:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -10)
+			name:SetText(lever.name)
 			local cost = card:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
 			cost:SetPoint("TOPRIGHT", card, "TOPRIGHT", -12, -12)
 			cost:SetJustifyH("RIGHT")
+			-- (The switch says the pace, so "on" is never a guess: Lighter ticked = half as often.)
+			local check = kit.Check(card, lever.key, L["Lighter: half as often"], lever.what .. " " .. lever.effect)
+			check:SetPoint("TOPLEFT", card, "TOPLEFT", 8, -28)
+			check:HookScript("OnClick", function() DrawPerf() end)
 			local text = card:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-			text:SetPoint("TOPLEFT", card, "TOPLEFT", 38, -34)
+			text:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -58)
 			text:SetPoint("RIGHT", card, "RIGHT", -12, 0)
 			text:SetJustifyH("LEFT")
-			perfCards[i] = { card = card, cost = cost, text = text }
+			perfCards[i] = { card = card, cost = cost, text = text, check = check }
 			previous = card
 		end
 	end
@@ -1633,13 +1640,33 @@ function ns.CreateProfilerPanel(kit)
 				end
 			end
 		end
+		local sum, saved, known = 0, 0, false
 		for i, lever in ipairs(ns.PERF_LEVERS) do
 			local ms = perfCosts[lever.part]
 			local one = perfCards[i]
-			one.cost:SetText(ms and ("|cffffd100" .. L["%.3f ms a frame"]:format(ms) .. "|r")
-				or ("|cff9a9a9a" .. L["Record on the Recording tab to see what it costs."] .. "|r"))
-			one.text:SetText(("%s\n|cff9a9a9a%s|r"):format(lever.what, lever.effect))
-			one.card:SetHeight(math.max(48, 34 + one.text:GetStringHeight() + 10))
+			local lighter = one.check:GetChecked()
+			if ms then
+				known = true
+				sum = sum + ms
+				if lighter then
+					saved = saved + ms * (1 - LIGHTER)
+					one.cost:SetText(("|cff9a9a9a%.3f|r  >  |cff5fd35f%s|r"):format(ms, L["about %.3f ms a frame"]:format(ms * LIGHTER)))
+				else
+					one.cost:SetText("|cffffd100" .. L["%.3f ms a frame"]:format(ms) .. "|r")
+				end
+			else
+				one.cost:SetText("|cff9a9a9a" .. L["Record on the Recording tab to see what it costs."] .. "|r")
+			end
+			one.text:SetText(("%s\n|cffe58b72%s|r |cff9a9a9a%s|r"):format(lever.what, L["The catch:"], lever.effect))
+			one.card:SetHeight(math.max(80, 58 + one.text:GetStringHeight() + 10))
+		end
+		if not known then
+			perfTotal:SetText("|cff9a9a9a" .. L["Record on the Recording tab to see what these three cost."] .. "|r")
+		elseif saved > 0 then
+			perfTotal:SetText(("%s  |cff5fd35f%s|r"):format(L["These three: %.3f ms a frame"]:format(sum - saved),
+				L["(about %.3f ms saved)"]:format(saved)))
+		else
+			perfTotal:SetText(L["These three: %.3f ms a frame"]:format(sum))
 		end
 	end
 

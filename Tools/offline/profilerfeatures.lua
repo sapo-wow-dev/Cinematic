@@ -102,6 +102,11 @@ if parts and parts.featureTable then
 		local _, _, _, x = one.card:GetPoint(1)
 		Check(x == 0, "card " .. i .. " sits at the same left edge, no step in: " .. tostring(x))
 		Check(one.cost:GetText() ~= nil and one.text:GetText() ~= nil, "card " .. i .. " has its cost and its text")
+		-- (2026-12-17: "does turning it on make it faster or slower?": the switch names the pace and
+		-- the catch has its own labelled line.)
+		Check(one.check and one.check.labelText and one.check.labelText:GetText() == "Lighter: half as often",
+			"card " .. i .. "'s switch says Lighter, not just on")
+		Check((one.text:GetText() or ""):find("The catch:", 1, true) ~= nil, "card " .. i .. " labels its catch")
 	end
 	Check(levers == #ns.PERF_LEVERS, "one card a lever: " .. levers)
 end
