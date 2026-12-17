@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-17", page = "Mouseover groups", title = "Hidden frames let clicks through",
+		text = "In CineMode, a frame that's hidden or still fading in no longer takes clicks: they go through to the " ..
+			"world, even for a Mouseover group turned Off. Once a frame is fully up it works as usual." },
 	{ date = "2026-12-17", page = "Profiler", title = "Performance mode",
 		text = "A new Performance mode tab on the Profiler page: three switches that make Cinematic's costliest loops " ..
 			"run half as often (plate names, the Shoulder Cam standing still, cooldown icons). All off to start with; " ..

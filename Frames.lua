@@ -2540,15 +2540,26 @@ function ns.UnshrinkForLayout()
 	end
 end
 
--- A fully faded action bar still takes clicks, so the camera can't be turned
--- over it, and nothing shows why. Its buttons stop taking clicks while it's at
--- 0, and only clicks: they still notice the mouse, so hovering brings the bar
--- up as before (and a bar that's up takes its clicks again). Not in fights:
+-- A hidden frame still took clicks, so the camera couldn't be turned over it,
+-- and nothing showed why (an action bar, then the quest tracker with its
+-- Mouseover group off). Its frames stop taking clicks while it's at 0 or
+-- fading up, and only clicks: they still notice the mouse, and hovering is
+-- worked out from where the cursor is anyway, so the mouse brings it up as
+-- before (and a frame that has arrived takes its clicks again). Not in fights:
 -- the buttons are protected, so they get their clicks back as one starts, or
 -- they couldn't be clicked in it. Not in Edit Mode either, where bars are
 -- dragged. (entry.clicksOff: the frames turned off, to put back.)
 do -- (a block: this file is at Lua's 200-local cap)
-local CLICK_GROUPS = { bars = true, sidebars = true }
+-- (Every faded frame since 2026-12-17, not only the bars: hidden, or on its
+-- way up, it takes no clicks, and the camera, the world and what's under it
+-- get them. Left out: what has no clicks of its own (our stand-ins for the
+-- personal resource display, the world marker, the aiming dot), the minimap
+-- (hundreds of pins and nodes under it, its own sweep, NodeSweep.lua), and
+-- the raid tiles, which fade by their parts, not their frame.)
+local CLICK_SKIP = {
+	prd = true, prdpower = true, prdmana = true, waypoint = true, gamepadreticle = true,
+	minimap = true, minimapheader = true,
+}
 -- Each bar's frames that take clicks are found once (entry.clicksKnown, a
 -- walk of the bar and all below it) and kept: a fight's start gives them
 -- their clicks back, its end takes them off again from the kept list. It
@@ -2557,9 +2568,9 @@ local CLICK_GROUPS = { bars = true, sidebars = true }
 -- Walked again after an Edit Mode layout change, or when the bar's own
 -- child count changed (a button made later: GetNumChildren, nothing made;
 -- not a time, which every fight longer than it outlasted, walking again at
--- its end); at most CLICKS_WALKS bars walked a frame, the rest on the next
+-- its end); at most CLICKS_WALKS frames walked a frame, the rest on the next
 -- passes (a bar keeping its clicks a moment longer, faded).
-local CLICKS_WALKS = 2
+local CLICKS_WALKS = 6 -- (was 2 for the bars; every group now: 46 of 58 walked in 15 s, q5e10)
 local clicksLayout = 0 -- (bumped by an Edit Mode layout change: every kept list walked again)
 local walkFrame, walksThisFrame = -1, 0
 local childLists = {} -- [depth] = a kept list of that depth's children (no table a frame)
@@ -2601,21 +2612,83 @@ function ns.EntryClicksBack(entry)
 	end
 end
 
+-- Whether a frame shown only as far as its alpha says takes clicks: up at its
+-- target (or full), not on the way up to it, nor hidden. (target: the pass's
+-- own, entry.dirtyTarget; none yet: full.) Hidden, fading in and fading out
+-- to hidden all take none; clicks go through as if it weren't there.
+local function ClicksWanted(entry, alpha)
+	if alpha >= 1 then return true end
+	if alpha <= 0 then return false end
+	-- (Opacity while hidden: its faint look still takes clicks.)
+	if entry.hiddenFloor then return true end
+	local target = entry.dirtyTarget or 1
+	return target > 0 and alpha >= target - 0.001
+end
+
+-- A walk the cap put off is tried again a moment later by a timer of its
+-- own, not at the frames pass's next visit: at rest those are seconds apart,
+-- and 25 of 45 hidden frames (the action bars too) still took clicks 15 s
+-- after CineMode came on (q4d24, 2026-12-17). Two kept tables swapped, one
+-- function: nothing made a time, a timer only while something waits.
+local queued, spare, drainArmed = {}, {}, false
+local function DrainClicksWalks()
+	drainArmed = false
+	queued, spare = spare, queued
+	for i = 1, #spare do
+		local entry = spare[i]
+		spare[i] = nil
+		entry.clicksQueued = nil
+		if not entry.removed then
+			-- (As the callers draw it: Opacity while hidden counts its floor.)
+			ns.UpdateEntryClicks(entry, entry.hiddenFloor and ns.DrawnAlpha(entry) or entry.alpha or 1)
+		end
+	end
+end
+function ns.QueueClicksWalk(entry)
+	if not entry.clicksQueued then
+		entry.clicksQueued = true
+		queued[#queued + 1] = entry
+	end
+	if not drainArmed and C_Timer and C_Timer.After then
+		drainArmed = true
+		C_Timer.After(0.1, DrainClicksWalks)
+	end
+end
+ns.DrainClicksWalks = DrainClicksWalks -- (the offline check, Tools/offline/clickthrough.lua)
+
 function ns.UpdateEntryClicks(entry, alpha)
-	if not CLICK_GROUPS[entry.group] or InCombatLockdown() or not entry.frame.SetMouseClickEnabled then return end
+	-- (A texture or text some rows fade, a region: no clicks to take, and no
+	-- GetChildren to walk: "attempt to call a nil value" here, q7b19 2026-12-17,
+	-- CompactPartyFrameMember1AggroHighlight.)
+	if CLICK_SKIP[entry.group] or LOOSE_PART_GROUPS[entry.group] or InCombatLockdown()
+		or not entry.frame.SetMouseClickEnabled or not entry.frame.GetChildren then
+		return
+	end
+	-- (Drawn from the game's secret curve while at 0: it's on the screen.)
+	if entry.manaSecret or entry.standInSecret then return end
 	local editMode = _G.EditModeManagerFrame
-	if alpha > 0 or (editMode and editMode.IsEditModeActive and ns.Flag(editMode:IsEditModeActive())) then
+	if ClicksWanted(entry, alpha) or (editMode and editMode.IsEditModeActive and ns.Flag(editMode:IsEditModeActive())) then
 		ns.EntryClicksBack(entry)
 		return
 	end
-	if entry.clicksOff then return end
 	local known = entry.clicksKnown
 	local okCount, children = pcall(entry.frame.GetNumChildren, entry.frame)
 	children = okCount and children or -1
+	if entry.clicksOff then
+		-- (A frame hidden on already: one made under it since, a quest block
+		-- say, is found by its child count changing: all given back, walked
+		-- again, off again below.)
+		if entry.clicksChildren == children and entry.clicksLayout == clicksLayout then return end
+		ns.EntryClicksBack(entry)
+		if entry.clicksOff then return end
+	end
 	if not known or entry.clicksLayout ~= clicksLayout or entry.clicksChildren ~= children then
 		local now = GetTime()
 		if walkFrame ~= now then walkFrame, walksThisFrame = now, 0 end
-		if walksThisFrame >= CLICKS_WALKS then return end -- (the next pass)
+		if walksThisFrame >= CLICKS_WALKS then
+			ns.QueueClicksWalk(entry) -- (a moment on: the passes at rest can be seconds apart)
+			return
+		end
 		walksThisFrame = walksThisFrame + 1
 		known = known and wipe(known) or {}
 		entry.clicksKnown, entry.clicksLayout, entry.clicksChildren = known, clicksLayout, children

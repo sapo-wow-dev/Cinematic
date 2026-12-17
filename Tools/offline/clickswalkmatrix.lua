@@ -10,7 +10,7 @@
 -- take none): the same frames off and back as ever, through two fights;
 -- the fight's end walks nothing and makes (almost) nothing; a button the
 -- game adds later, and an Edit Mode layout change, are walked again; one
--- the game turned off itself stays off and is still kept; at most 2 bars
+-- the game turned off itself stays off and is still kept; at most 6 bars
 -- walked a frame. PASS or FAIL per check.
 -- luacheck: push ignore 111 112 113 121 122 142 143
 local client = arg and arg[1] or "forever"
@@ -96,9 +96,9 @@ local function FightEnd()
 	wow.Fire("PLAYER_REGEN_ENABLED")
 end
 
--- Faded: every bar walked, 2 a frame, its buttons' clicks off.
+-- Faded: every bar walked, 6 a frame, its buttons' clicks off.
 for _ = 1, 9 do Pass() end
-Check(On() == 0, ("faded: every button's clicks off after 9 passes, 2 bars walked a frame (%d still on)"):format(On()))
+Check(On() == 0, ("faded: every button's clicks off after 9 passes, 6 bars walked a frame (%d still on)"):format(On()))
 walked = 0
 now = now + 0.2
 ns.UpdateEntryClicks(entries[1], 0)
@@ -134,12 +134,12 @@ Check(not late.clicks and walked == 38,
 	("a button added later: its clicks off too, that bar alone walked again (%d frames read, 38; the old walk read every bar: 667)"):format(walked))
 buttons[#buttons + 1] = late
 
--- An Edit Mode layout change: every bar walked again (2 a frame).
+-- An Edit Mode layout change: every bar walked again (6 a frame).
 wow.Fire("EDIT_MODE_LAYOUTS_UPDATED")
 FightStart() FightEnd()
 walked = 0
 Pass()
-Check(walked > 0 and walked <= 2 * 40, ("a layout change: walked again, 2 bars a frame (%d frames read)"):format(walked))
+Check(walked > 0 and walked <= 6 * 40, ("a layout change: walked again, 6 bars a frame (%d frames read)"):format(walked))
 for _ = 1, 9 do Pass() end
 Check(On() == 0, ("a layout change: every button off again after the walks (%d on)"):format(On()))
 

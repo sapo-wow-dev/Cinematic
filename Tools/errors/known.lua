@@ -25,6 +25,27 @@ return {
 [Interface/AddOns/CinematicDev/Options.lua]:25727: in function 'RefreshOptions']],
     source = "test queue q6433, /cine debug rangehint sound, Forever, 2026-12-12 12:00:09",
   },
+  {
+    id = "clicks-walk-region-entry",
+    status = "fixed",
+    title = "Click-through walk threw on a faded texture: FindClicks called GetChildren on a region (Frames.lua)",
+    match = { all = { "Frames.lua:2586", "attempt to call a nil value", "Frames.lua:2578" } },
+    why = {
+      call = "frame:GetChildren() in FindClicks (Frames.lua), the frame a Texture",
+      caller = "ns.UpdateEntryClicks, from the frames pass and the fade steps",
+      path = "click-through widened from the bars to every faded group -> a managed entry whose frame is a Texture or FontString (CompactPartyFrameMember1AggroHighlight, raid names) -> walked for children -> no GetChildren; the throw inside UpdateFadingFrames left a hole in the fading list, and the next step threw 'entry is nil' (Frames.lua:18212)",
+      rule = "an entry's frame can be a region: anything walked for children or clicks needs GetChildren first",
+      pattern = "entry.frame:GetChildren() or frame:GetChildren() on a managed entry without checking it has one",
+    },
+    dont = "Check entry.frame.GetChildren (a region has none) before walking an entry; never let a throw leave tickTables.fading half-emptied.",
+    fix = "2026-12-17: UpdateEntryClicks skips an entry with no GetChildren; FindClicks skips a frame with none. Offline Tools/offline/clickthrough.lua has a Texture entry. Game q5e10 named the Texture.",
+    seen = { "2026-12-17" },
+    example = [[Interface/AddOns/CinematicDev/Frames.lua:2586: attempt to call a nil value
+[CinematicDev/Frames.lua]:2586: in function <CinematicDev/Frames.lua:2578>
+[CinematicDev/Frames.lua]:2644: in function '?'
+[CinematicDev/Frames.lua]:17986: in function <CinematicDev/Frames.lua:17118>]],
+    source = "test queue q7b19, /cine debug clickthrough, Forever, 2026-12-17 16:24",
+  },
   -- Our dev tools ---------------------------------------------------------
   {
     id = "freelook-probe-fight-binding",

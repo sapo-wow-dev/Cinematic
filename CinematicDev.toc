@@ -510,6 +510,7 @@ Dev\SpokenTest.lua
 Dev\ChatRevealTest.lua
 Dev\SpellbookGroupTest.lua
 Dev\ChatDefaultTest.lua
+Dev\ClickThroughTest.lua
 Dev\ChatTabTest.lua
 Dev\CommunityChatTest.lua
 Dev\ChatLinesTest.lua

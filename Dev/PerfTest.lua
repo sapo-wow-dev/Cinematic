@@ -1082,13 +1082,21 @@ ns.TestKit.Define({
 			handsOff = true, run = function(r)
 			if not (ns.UpdateEntryClicks and ns.EntryClicksBack) then return r:Skip("the click helpers are missing") end
 			if InCombatLockdown() then return r:Skip("in a fight: out of combat first") end
-			local bars = {}
+			-- (2026-12-17: every faded group's frames now, not only the bars:
+			-- hidden frames let clicks through. Left out as Frames.lua does.)
+			local SKIP = { prd = true, prdpower = true, prdmana = true, waypoint = true, gamepadreticle = true,
+				minimap = true, minimapheader = true, raidplayers = true, raidpets = true }
+			local bars, barCount = {}, 0
 			for _, entry in ipairs(ns.managed or {}) do
-				if (entry.group == "bars" or entry.group == "sidebars") and (entry.alpha or 1) == 0 then
+				if (entry.alpha or 1) == 0 and entry.frame and entry.frame.SetMouseClickEnabled
+					and not SKIP[entry.group] and not entry.manaSecret and not entry.standInSecret
+					and not entry.hiddenFloor then
 					bars[#bars + 1] = entry
+					if entry.group == "bars" or entry.group == "sidebars" then barCount = barCount + 1 end
 				end
 			end
-			if #bars == 0 then return r:Skip("no action bar faded right out in CineMode") end
+			if #bars == 0 then return r:Skip("nothing faded right out in CineMode") end
+			r:Log(("faded frames timed: %d (%d of them action bars)"):format(#bars, barCount))
 			local frames = 0
 			local result = Bench(r, "clickswalk", ("%d faded bars' clicks off (ns.UpdateEntryClicks)"):format(#bars),
 				function()

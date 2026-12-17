@@ -11714,3 +11714,6 @@ L["A new Wheel Zoom tab on the Shoulder Cam page: a smooth mouse wheel zoom. Cho
 -- Changelog.lua: Performance mode
 L["Performance mode"] = "Modo de rendimiento"
 L["A new Performance mode tab on the Profiler page: three switches that make Cinematic's costliest loops run half as often (plate names, the Shoulder Cam standing still, cooldown icons). All off to start with; the Profiler's By feature tab shows what each one costs."] = "Una nueva pestaña Modo de rendimiento en la página Profiler: tres interruptores que hacen que los bucles más costosos de Cinematic se ejecuten la mitad de veces (nombres de placas, el Shoulder Cam quieto, iconos de enfriamiento). Todos desactivados al inicio; la pestaña Por función del Profiler muestra lo que cuesta cada uno."
+-- Changelog.lua: Hidden frames let clicks through
+L["Hidden frames let clicks through"] = "Los marcos ocultos dejan pasar los clics"
+L["In CineMode, a frame that's hidden or still fading in no longer takes clicks: they go through to the world, even for a Mouseover group turned Off. Once a frame is fully up it works as usual."] = "En CineMode, un marco oculto o que aún aparece ya no recibe clics: pasan al mundo, incluso con un grupo de Mouseover desactivado. Cuando el marco está del todo visible funciona como siempre."
