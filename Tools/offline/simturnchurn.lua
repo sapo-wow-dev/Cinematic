@@ -63,6 +63,8 @@ ns.PlateHookAuras = function(...) applies = applies + 1 return HookAuras(...) en
 -- (The layout under test needs a layout that moves something: the dev copy's saved settings may hold none
 -- now, and the layout then never listens for the added event. A saved one is kept; else balanced, 2026-12-16.)
 if ns.PlateLayoutActive and not ns.PlateLayoutActive() and ns.db then
+	-- (Its switches too: the layout is asked only with Style, its own switch and Nameplates' Style and Show on; a saved dev copy may have them off.)
+	ns.db.styleGeneral, ns.db.plateLayout, ns.db.handlePlateStyle, ns.db.handlePlates = true, true, true, true
 	ns.db.plateLayoutData = { all = { parts = { cast = { y = -12.2 }, debuffs = { align = "center", to = "healthBar", gap = 5, side = "aboveleft" },
 		name = { width = 0.8, inbar = true }, castIcon = { scale = 0.98 }, crowd = { center = true }, health = { y = -12.5 },
 		castText = { y = -2.3 } } } }

@@ -103,3 +103,4 @@ DaylightUIGuildInvite a hidden secure button its guild menu clicks: never shown 
 DaylightUILfgSearchKey a key button for its group finder search, no size or art: draws nothing (DaylightUI/Lfg/Window.lua:91)
 DaylightUIPadHudNext a hidden button a gamepad key clicks: never shown (DaylightUI/Pad.lua:1334)
 DaylightUIPluginParked the hidden parent it puts replaced game frames under: never shown (DaylightUI/API.lua:3146)
+DaylightUIPadBars the full-screen, mouse-off holder of its gamepad action bar copies, which stand in for the game's gamepad bars (PadBars.lua:350); not yet checked in game for how our fades treat those copies

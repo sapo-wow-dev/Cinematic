@@ -872,7 +872,7 @@ do
 		end
 		local i = 0
 		-- (Its figures, for /cine debug perf's turn step: when, how long.)
-		local warm = { steps = 0, longest = 0, work = 0 }
+		local warm = { steps = 0, longest = 0, work = 0, over = 0 }
 		ns.partWarm = warm
 		local function Step()
 			if InCombatLockdown() then return C_Timer.After(1, Step) end
@@ -891,6 +891,7 @@ do
 			PartValues(item[1], item[2])
 			local ms = debugprofilestop() - t0
 			warm.steps, warm.work, warm.longest = warm.steps + 1, warm.work + ms, math.max(warm.longest, ms)
+			if ms >= 10 then warm.over = warm.over + 1 end -- (the offline bench judges these, not the longest alone: PerfTest.lua)
 			C_Timer.After(WARM_STEP, Step)
 		end
 		C_Timer.After(WARM_DELAY, Step)

@@ -136,6 +136,9 @@ local OFF = {
 
 -- The dev copy's saved settings (Tools/sim/saved.lua, as garbage.lua finds them).
 local saved = dofile("Tools/sim/saved.lua")("forever")
+-- (calibrate.lua writes its .txt here, not into the tracked Tools/sim/calibration: this check's degraded runs
+-- rewrote four of them each prerelease, 2026-12-17.)
+local CALIB_OUT = (os.getenv("TEMP") or "."):gsub("\\", "/") .. "/cine-simgarbage-calibration"
 if not saved then
 	print("SKIP no dev copy saved settings on this PC: the bench can't play the druid's own setup")
 	print("all passed")
@@ -436,11 +439,11 @@ end
 -- within 10% of the game's pace (calibrate.lua's "ok"). Before, recorded
 -- once at the start, the bench never timed a flash (0 against 9.9 a second).
 do
-	local pipe = io.popen(('python -I Tools/offline/run.py Tools/sim/calibrate.lua calibrate-flash-forever --saved "%s" 2>&1')
-		:format(saved))
+	local pipe = io.popen(('python -I Tools/offline/run.py Tools/sim/calibrate.lua calibrate-flash-forever --saved "%s" --out "%s" 2>&1')
+		:format(saved, CALIB_OUT))
 	pipe:read("*a")
 	pipe:close()
-	local file = io.open("Tools/sim/calibration/calibrate-flash-forever.txt")
+	local file = io.open(CALIB_OUT .. "/calibrate-flash-forever.txt")
 	local text = file and file:read("*a") or ""
 	if file then file:close() end
 	local game, bench, verdict = text:match("\n%s*([%d.]+)%s+([%d.]+)%s+(%S+)[^\n]-CooldownFlash\n")
@@ -459,11 +462,11 @@ end
 -- checks within 1.5x of the game's plates a second (231.5). Before, the bench's
 -- pool started empty and its keeper barely ran.
 do
-	local pipe = io.popen(('python -I Tools/offline/run.py Tools/sim/calibrate.lua calibrate-pool-forever --saved "%s" 2>&1')
-		:format(saved))
+	local pipe = io.popen(('python -I Tools/offline/run.py Tools/sim/calibrate.lua calibrate-pool-forever --saved "%s" --out "%s" 2>&1')
+		:format(saved, CALIB_OUT))
 	pipe:read("*a")
 	pipe:close()
-	local file = io.open("Tools/sim/calibration/calibrate-pool-forever.txt")
+	local file = io.open(CALIB_OUT .. "/calibrate-pool-forever.txt")
 	local text = file and file:read("*a") or ""
 	if file then file:close() end
 	local game, bench, verdict = text:match("\n%s*([%d.]+)%s+([%d.]+)%s+(%S+)[^\n]-Plate keeper\n")
@@ -484,11 +487,11 @@ end
 -- Held: Enemies in yd fade runs within 25% of the game's pace (12.48/s game,
 -- 10.26/s bench; was -54% on the pool minute with no range answers).
 do
-	local pipe = io.popen(('python -I Tools/offline/run.py Tools/sim/calibrate.lua calibrate-range-forever --saved "%s" 2>&1')
-		:format(saved))
+	local pipe = io.popen(('python -I Tools/offline/run.py Tools/sim/calibrate.lua calibrate-range-forever --saved "%s" --out "%s" 2>&1')
+		:format(saved, CALIB_OUT))
 	pipe:read("*a")
 	pipe:close()
-	local file = io.open("Tools/sim/calibration/calibrate-range-forever.txt")
+	local file = io.open(CALIB_OUT .. "/calibrate-range-forever.txt")
 	local text = file and file:read("*a") or ""
 	if file then file:close() end
 	local game, bench, verdict = text:match("\n%s*([%d.]+)%s+([%d.]+)%s+(%S+)[^\n]-Enemies in yd fade\n")
@@ -519,11 +522,11 @@ end
 -- of the game's pace (82.13/s game, 89.16 bench). Off, not checked:
 -- RangeHint's loop (2.70/s game, 0.12 bench), not known why.
 do
-	local pipe = io.popen(('python -I Tools/offline/run.py Tools/sim/calibrate.lua calibrate-took-forever --saved "%s" 2>&1')
-		:format(saved))
+	local pipe = io.popen(('python -I Tools/offline/run.py Tools/sim/calibrate.lua calibrate-took-forever --saved "%s" --out "%s" 2>&1')
+		:format(saved, CALIB_OUT))
 	pipe:read("*a")
 	pipe:close()
-	local file = io.open("Tools/sim/calibration/calibrate-took-forever.txt")
+	local file = io.open(CALIB_OUT .. "/calibrate-took-forever.txt")
 	local text = file and file:read("*a") or ""
 	if file then file:close() end
 	local game, bench, verdict = text:match("\n%s*([%d.]+)%s+([%d.]+)%s+(%S+)[^\n]-Plate keeper\n")

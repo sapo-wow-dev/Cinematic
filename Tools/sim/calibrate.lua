@@ -15,18 +15,21 @@ local WOW = "C:\\Program Files (x86)\\World of Warcraft"
 local FOLDERS = { forever = "_forever_", retail = "_retail_", classic_era = "_classic_era_" }
 
 local args = arg or {}
-local names, savedArg = {}, nil
+local names, savedArg, outArg = {}, nil, nil
 local i = 1
 while args[i] do
 	if args[i] == "--saved" then
 		savedArg = args[i + 1]
+		i = i + 1
+	elseif args[i] == "--out" then
+		outArg = args[i + 1] -- (a folder for the .txt, not the tracked Tools/sim/calibration: the checks' runs)
 		i = i + 1
 	else
 		names[#names + 1] = args[i]
 	end
 	i = i + 1
 end
-local DIR, OUT = "Tools/sim/scenarios", "Tools/sim/calibration"
+local DIR, OUT = "Tools/sim/scenarios", outArg or "Tools/sim/calibration"
 if #names == 0 then
 	local list = io.popen('dir /b "' .. DIR:gsub("/", "\\") .. '\\calibrate-*.lua" 2>nul')
 	for line in (list and list:lines() or function() end) do
@@ -48,8 +51,8 @@ table.sort(names)
 if #names > 1 then
 	local failed = false
 	for _, name in ipairs(names) do
-		local cmd = ('python -I Tools/offline/run.py Tools/sim/calibrate.lua %s%s 2>&1'):format(name,
-			savedArg and (' --saved "%s"'):format(savedArg) or "")
+		local cmd = ('python -I Tools/offline/run.py Tools/sim/calibrate.lua %s%s%s 2>&1'):format(name,
+			savedArg and (' --saved "%s"'):format(savedArg) or "", outArg and (' --out "%s"'):format(outArg) or "")
 		local pipe = io.popen(cmd)
 		io.write(pipe:read("*a"))
 		local ok = pipe:close()
