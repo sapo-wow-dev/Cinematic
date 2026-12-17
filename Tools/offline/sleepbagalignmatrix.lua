@@ -33,6 +33,9 @@ local db = ns.db
 ns.RunMigrations()
 db.enabled, db.visions, db.cards, db.cardSleepBagOn, db.cardRestedOn = true, true, true, true, true
 db.styleGeneral, db.letterbox = true, true -- (the cards' own looks read only with Style on)
+-- (A player from before 2026-12-16: its card types keep their bar of their own with no letterbox up, as
+-- Migrations.lua's cardOwnBarKeptV1 sets them; a new install's fall to the lower third.)
+for _, style in ipairs({ "ticker", "danger", "triumph" }) do db["cardLookBarFallback_" .. style] = "bar" end
 local BAR = 36
 local barUp = true
 ns.LetterboxHeight = function() return BAR, BAR end

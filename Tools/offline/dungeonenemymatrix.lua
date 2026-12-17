@@ -34,6 +34,9 @@ local ns = dofile("Tools/offline/load.lua")(client, "Cinematic.toc", function(w)
 	IsInGroup = function() return false end
 	IsInInstance = function() return false, "none" end
 end)
+-- (Its rows by their ticks alone, not by the game's own options: Respect Blizzard setting off, as for
+-- players who had Cinematic before it.)
+ns.db.followEnemyPlates, ns.db.followFriendlyPlates, ns.db.followGameNames = false, false, false
 C_Timer.After = function(_, fn) timers[#timers + 1] = fn end
 ns.PlateSuffix = function() return place end
 ns.GetPlaceType = function() return place and "dungeon" or nil end
@@ -161,10 +164,9 @@ Matrix.Run({
 		elseif c.way == "cross" then mid = Held(not dungeon)
 		elseif c.way == "key" and c.own == "on" and held:sub(1, 1) == "1" then last = "011" end -- (yours from then on)
 		out[#out + 1] = "mid " .. mid
-		-- (As before this fix: after a fight CineMode stayed on through, the
-		-- faded plates stay switched on.)
-		if c.way == "fight" then out[#out + 1] = "after " .. mid
-		elseif c.way == "fightexit" then out[#out + 1] = "after " .. held end
+		-- (After a fight: back to what the place holds. Before 35d028d3 (Respect Blizzard setting) a fight
+		-- CineMode stayed on through left the faded plates switched on after it; the user's OK 2026-12-17.)
+		if c.way == "fight" or c.way == "fightexit" then out[#out + 1] = "after " .. held end
 		out[#out + 1] = "end " .. last
 		return table.concat(out, ", ")
 	end,
@@ -192,7 +194,7 @@ Matrix.Run({
 		elseif c.way == "switch" then mid = "111"
 		elseif c.way == "cross" then mid = Held(not dungeon) end
 		return "out 111, cine " .. held .. ", mid " .. mid
-			.. ((c.way == "fight" or c.way == "fightexit") and ", after " .. (c.way == "fight" and mid or held) or "") .. ", end 111"
+			.. ((c.way == "fight" or c.way == "fightexit") and ", after " .. held or "") .. ", end 111"
 	end,
 })
 -- luacheck: pop

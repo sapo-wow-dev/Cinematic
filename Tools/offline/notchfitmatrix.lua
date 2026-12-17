@@ -58,14 +58,14 @@ local function Words(id)
 	for _, slot in pairs(ns.Cards.Spots()) do
 		if slot.current and slot.current.id == id then
 			local text = slot.frame.cue.text
-			local boost = slot.frame.cue.textBoost or 1
 			local left, bottom, width, height = F.Rect(text)
-			local words = text:GetStringWidth() * boost
+			-- (GetStringWidth has the text scale in already, as the game's does: not times the boost again.)
+			local words = text:GetStringWidth()
 			local justify = text:GetJustifyH()
 			if justify == "RIGHT" then left = left + width - words
 			elseif justify ~= "LEFT" then left = left + (width - words) / 2 end
 			local _, size = text:GetFont()
-			return left, left + words, H - bottom - height / 2, size * boost
+			return left, left + words, H - bottom - height / 2, size * (slot.frame.cue.textBoost or 1)
 		end
 	end
 end
