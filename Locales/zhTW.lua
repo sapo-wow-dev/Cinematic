@@ -11487,3 +11487,7 @@ L["the settings"] = "設定"
 L["the rule editor"] = "規則編輯器"
 L["on a flight path"] = "在飛行路線上"
 L["the key"] = "該按鍵"
+
+-- Support/Offhand.lua
+L["Keeps effects on the game screen"] = "效果保留在遊戲螢幕上"
+L["With your window spanned across two monitors, the letterbox bars, tint and screen effects stay on the screen the game is on, not the second one."] = "當視窗橫跨兩台顯示器時，黑邊條、色調和螢幕效果會留在遊戲所在的螢幕，而不是第二個螢幕。"

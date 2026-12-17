@@ -11677,3 +11677,9 @@ L["Nothing here is called \"%s\". Some things aren't in this list: use Pick a fr
 L["Press Ctrl+C to copy this, then paste it to us on Discord or in a bug report. It's short on purpose: what looks wrong, the rows you had open or searched, and what happened lately. Full report lists every row."] = "Pulsa Ctrl+C para copiar esto y pégalo en Discord o en un informe de error. Es corto a propósito: lo que parece mal, las filas que tenías abiertas o buscadas, y lo que pasó hace poco. El informe completo lista cada fila."
 L["Problems"] = "Problemas"
 L["Skipped or held"] = "Omitidos o retenidos"
+
+-- Support/Offhand.lua
+L["Keeps effects on the game screen"] = "Mantiene los efectos en la pantalla del juego"
+L["With your window spanned across two monitors, the letterbox bars, tint and screen effects stay on the screen the game is on, not the second one."] = "Con la ventana extendida por dos monitores, las barras de cine, el tinte y los efectos de pantalla se quedan en la pantalla donde está el juego, no en la segunda."
+L["Offhand support"] = "Compatibilidad con Offhand"
+L["With Offhand spanning your window across two monitors, the letterbox bars, tint and screen effects now stay on the screen the game is on, not the second one."] = "Con Offhand extendiendo la ventana por dos monitores, las barras de cine, el tinte y los efectos de pantalla ahora se quedan en la pantalla donde está el juego, no en la segunda."

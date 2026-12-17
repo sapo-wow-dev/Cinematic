@@ -11479,3 +11479,7 @@ L["its hearthstone button"] = "귀환석 버튼"
 L["its rare button"] = "희귀 버튼"
 L["its target button"] = "대상 버튼"
 L["its travel button"] = "이동 버튼"
+
+-- Support/Offhand.lua
+L["Keeps effects on the game screen"] = "효과를 게임 화면에 유지"
+L["With your window spanned across two monitors, the letterbox bars, tint and screen effects stay on the screen the game is on, not the second one."] = "창을 모니터 두 대에 걸쳐 확장하면 레터박스 바, 색조, 화면 효과가 두 번째 화면이 아니라 게임이 있는 화면에 머뭅니다."

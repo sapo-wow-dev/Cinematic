@@ -11482,3 +11482,7 @@ L["its hearthstone button"] = "o botão de pedra de regresso dele"
 L["its rare button"] = "o botão de raros dele"
 L["its target button"] = "o botão de alvo dele"
 L["its travel button"] = "o botão de viagem dele"
+
+-- Support/Offhand.lua
+L["Keeps effects on the game screen"] = "Mantém os efeitos na tela do jogo"
+L["With your window spanned across two monitors, the letterbox bars, tint and screen effects stay on the screen the game is on, not the second one."] = "Com a janela estendida por dois monitores, as barras de letterbox, a tonalidade e os efeitos de tela ficam na tela onde o jogo está, não na segunda."

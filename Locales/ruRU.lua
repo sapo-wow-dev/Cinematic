@@ -11488,3 +11488,7 @@ L["the settings"] = "настройки"
 L["the rule editor"] = "редактор правил"
 L["on a flight path"] = "на маршруте полета"
 L["the key"] = "клавиша"
+
+-- Support/Offhand.lua
+L["Keeps effects on the game screen"] = "Держит эффекты на экране игры"
+L["With your window spanned across two monitors, the letterbox bars, tint and screen effects stay on the screen the game is on, not the second one."] = "Если окно растянуто на два монитора, полосы леттербокса, тонировка и экранные эффекты остаются на экране, где идёт игра, а не на втором."
