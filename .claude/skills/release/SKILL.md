@@ -12,6 +12,11 @@ here, other sessions' work is the user's own work and is included, unless the
 user's words after /release leave something out. Two phases with a hard stop
 between them: nothing is committed, pushed or tagged until the user says go.
 
+What a check line means (the upgrade check's line types, game settings, fix
+cards, sweep, setting ids, how `--since` narrows) is in
+`.claude/skills/release/reference.md`: read the part for a line that appeared,
+not all of it.
+
 Two modes, picked by the first word after /release:
 - **`/release`** (no mode word): the two phases below, translations
   included (steps 5 and 11). There is no `full` mode any more (the user,
@@ -22,7 +27,8 @@ Two modes, picked by the first word after /release:
 The in-game `/cine prerelease` runs are optional (step 3); `game` anywhere
 after /release asks for them this time.
 
-Three rules for the whole release (from timing past ones, 2026-11-30):
+Rules for the whole release (from timing past ones, 2026-11-30, and the
+parallel pass of 2026-12-17):
 - **Never wait silently.** Every time the release stops for the user (the
   review, a NEW FAIL, code that landed, anything it can't decide), the
   turn ends with AskUserQuestion (buttons), never a question in prose, and
@@ -40,10 +46,17 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
   translators counts only (step 11); whats-new runs
   once over the whole release (step 7a, its question in the review's),
   never again per commit.
+- **Run independent things at once** (the user, 2026-12-17). Independent git
+  and Python calls go in one tool message (or one command), anything long in
+  the background. The CPU-heavy checks run one set at a time (the three-at-a-time
+  rule); subagents (API time, not cores) run beside them, **at most 3 at once**
+  in all: the audit's and the translators' share that limit, so they never
+  overlap.
 
 ## Phase 1: gather, check, review (no commits)
 
-1. **Where things stand.**
+1. **Where things stand**, all in one tool message (they don't depend on each
+   other; add 1a's `since` to it):
    - `git branch --show-current` must be `main`; `git fetch origin` and check
      `main` isn't behind `origin/main` (if it is, stop and say so).
    - `git config user.name` / `user.email` must be `sapo` and
@@ -63,7 +76,7 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
      `game`. The checkup was this release's phase 1 and its
      review: skip steps 2-9b, no stop (typing /release is the go, as in
      quick). Version: the plan's, unless the latest tag moved past it
-     (then the next one, and say so). Do steps 5 and 11 first
+     (then the next one, and say so). Start steps 5 and 11 first
      (translations: the one part a checkup leaves to the release; start
      its three subagents at once and say how many keys when you start),
      10 (the plan's What's new entries, into their commit) and the step 13
@@ -82,38 +95,44 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
      away, or a plan for another snapshot): the full release below.
    Say in one line which it is.
 
-2. **Untracked files.** For each new file decide: part of the release, a dev
+2. **Untracked files** (decide them while 2a runs: they don't depend on its
+   result). For each new file decide: part of the release, a dev
    tool, or junk. A new `.lua` must be listed in `Cinematic.toc` and/or
    `CinematicDev.toc` or it never loads. Dev-only ones (only in
    CinematicDev.toc) must be under `ignore:` in `.pkgmeta`; new Tools/Media
    files are already covered by its folder entries. New `Textures/*.tga` need
    only a /reload in game. Anything that looks like scratch output, ask.
 
-2a. **Fast gate first** (the user, 2026-12-17: audit last; checks took 46 +
-   37 min, run twice, v2.1.63): `python -I Tools/prerelease.py --fast < /dev/null`
-   (~100 s: luacheck, compile, TOCs, offline check, game settings, bug list,
-   expectations changed). Anything red here is fixed before the long run
-   starts: a fix after it is the thing that makes the long run stale. The
-   order of phase 1 is now: this gate, step 3's main run, **then** the code
-   audit (step 4) and flags (4a) on the code that run checked, then the review.
+2a. **Fast gate first** (the user, 2026-12-17: checks took 46 + 37 min, run
+   twice, v2.1.63): `python -I Tools/prerelease.py --fast < /dev/null`
+   in the background (~100 s: luacheck, compile, TOCs, offline check, game
+   settings, bug list, expectations changed). Anything red here is fixed before
+   the long run starts: a fix after it is the thing that makes the long run
+   stale. When it passes, step 3 starts **and the audit (step 4) starts with
+   it**: phase 1 edits nothing, so both read the same tree.
 
-3. **Checks.** All the offline ones in one go (run it in the background,
-   stdin from /dev/null; its last lines say how long it took and its three
-   longest checks). It runs as many at a time as the PC has cores, longest
-   first (the fix cards' matrices start first beside them, keeping half the
-  cores, since 2026-12-17; a start waits while the PC has under 4 GB free),
-  and keeps the last tag's runs between runs (Tools/runcache.py), so
+3. **Checks.** Everything the fast gate didn't run, in one go, started the
+   moment the gate passes (background, stdin from /dev/null; its last lines say
+   how long it took and its three longest checks):
+   `python -I Tools/prerelease.py --after-fast < /dev/null > <scratchpad>/prerelease.txt`
+   (`--after-fast` leaves out the fast set, which just passed on this same
+   tree: ~100 s not paid twice. If anything changed since the gate, run plain
+   `python -I Tools/prerelease.py` instead.) It runs as many at a time as the
+   PC has cores, longest first (the fix cards' matrices start first beside
+   them, keeping half the cores; a start waits while the PC has under 4 GB
+   free), and keeps the last tag's runs between runs (Tools/runcache.py), so
    the first run after a new tag is the slow one and a re-run after fixes
    (step 9) is quicker. `CINE_NOCACHE=1` runs everything from scratch.
-   Its output goes to a file (`> <scratchpad>/prerelease.txt`); read back
-   only `grep -v "^PASS"` of it (the FAIL lines and the summary):
-   `python -I Tools/prerelease.py < /dev/null`
-   It runs luacheck, the Lua 5.1 compile of every file, check-toc, the full
-   offline check, the settings sweep on the stand-in game (both clients,
-   against `Tools/offline/sweep-baseline-<client>.txt`), and every
-   once-only update on the user's own saved settings; then it reads the last
-   in-game `/cine prerelease` runs from the saved settings. It must end
-   `prerelease: all passed`. Each FAIL line is a finding.
+   Read back only `grep -v "^PASS"` of the file (the FAIL lines and the
+   summary). Between them the gate and this run cover luacheck, the Lua 5.1
+   compile of every file, check-toc, the full offline check, the settings
+   sweep on the stand-in game (both clients, against
+   `Tools/offline/sweep-baseline-<client>.txt`), the fix cards' matrices, the
+   upgrade check and every once-only update on the user's own saved settings;
+   then it reads the last in-game `/cine prerelease` runs from the saved
+   settings. Together they must end `prerelease: all passed`. Each FAIL line is
+   a finding; **what a line means is in reference.md**. Fix nothing yet;
+   failures go in the review.
    - **In-game runs are optional** (the user, 2026-11-30: "dont need to run
      it every release"). Don't hand over `/cine prerelease` and don't wait
      for it. The prerelease line just says when each client last ran it
@@ -134,114 +153,35 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
      code it checks (player code, or its own Dev/Prerelease.lua and
      Dev/Sweep.lua). Each NEW FAIL is a finding; "still failing" lines are
      listed once, briefly.
-   - **Test logs and ledgers** (not in `/release quick`): run
-     `python -I .claude/skills/test/read_log.py` first, so every saved test
-     log is archived before a run clears it, and look at its FAIL counts.
-     Then `grep -l "| open |" Tools/tests/*.md`: a ledger with open
-     questions is a feature in this release that was never proved in game.
-     A feature in the diff with no ledger and no in-game test run since its
-     last code change is "untested in game". Each goes in the review with
-     the one test-kit run (/test skill) that would settle it.
-   - Test kit: `Dev/TestKit.lua` and every kit test are dev-copy only. A
-     `Dev\` line in Cinematic.toc, or player code calling `ns.TestKit`, is a
-     finding (check-toc and the packaged build would ship it).
-   - **Game settings (CVars) put back** (the "game settings" line,
-     `Tools/cvarcheck.py`). USER RULE (2026-12-12): anything we touch gets put
-     back, and a new one is flagged. Every game setting the shipped code names
-     and every write of one is in `Tools/cvars-owned.txt` with how the
-     player's own gets back; a new one FAILs and blocks the release. First
-     answer: write it through `ns.CVarSet` or `ns.SaveCVar` (put back at
-     logout by themselves). Code that writes on its own gives it back at
-     logout too (`ns.OnLogout`) and gets a writer in
-     `Tools/offline/cvarputbackmatrix.lua`. `player` (stays on purpose) needs
-     the user's OK. Never list one just to pass. `python -I
-     Tools/cvarcheck.py new` prints the missing lines.
-   - A NEW line in an offline sweep: a setting erroring on the stand-in. A
-     real error is a finding; stand-in noise (a stub's nil) is saved with
-     `python -I Tools/offline/run.py Tools/offline/sweep.lua <client> --update`
-     in phase 2, with the user's OK.
-   - **Fix cards and changed expectations** (the audit kit, /audit skill):
-     the "fix cards' matrices" line FAILs on a matrix cell that changed
-     since the last tag with no card declaring it (a later change broke a
-     neighbor an audit pinned) or a cell its test pins differently: each is
-     a finding. To find which commit changed a failing cell, `python -I
-     Tools/reach.py tests --base <c>^ --new <c> --run` on the commits that
-     reach the failing matrix names it (no hand-made bisect scripts). The "expectations changed" line lists every offline check,
-     ledger answer or engine rule changed since the tag and whether its
-     commit had the user's OK: one with NO OK is a finding (ask the user).
-   - **Existing players** (the "upgrade check" line). USER RULE
-     (2026-12-12): existing players' settings don't change unless we
-     specifically migrate them. Any change not named in
-     `Tools/upgrade-declared.txt` is a FAIL, and a FAIL here blocks the
-     release like any other. First answer: keep the player's value (a
-     once-only update covering `db.profiles` too). Only a change that's
-     meant, with the user's OK, gets a line in that file (its header has the
-     format); never add one just to pass. An `UPDATE` line (a new once-only
-     update) is declared after reading the update in full, saying what it
-     does to live settings and saved profiles: the sample players can't hold
-     every value it may rewrite. The check sees saved values, not code that
-     reads the same value another way: that's for the code audit (step 4).
-     `Tools/upgrade-check.py` loads the last tag's code and this release's
-     on the same saved settings (a player on the last release with no
-     changes and a saved copy of every profile, one who flipped every on/off
-     setting, one who moved every number, and the user's own
-     Cinematic.lua) and lists what the update changes for them. Players
-     notice and complain when what they see changes on its own ("every
-     time I update, the zone text changes"), so each line gets a verdict in
-     the review: **meant** (say what the player sees, and that the commit
-     subject tells them) or a **finding** (with the fix). What each means:
-     - `CHANGED ... (saved profiles: ...)`: a changed default or built-in
-       value reaches saved profiles, which hold only what differs from their
-       base. The fix: a once-only update that writes the old value into them
-       (Migrations.lua's `ChatScenesOffForOld` is the pattern).
-     - `CHANGED`: an update rewrites a saved value. On the flipped player
-       it overrode their own choice: a finding unless the old value can't
-       work any more. The fix: change only values still at the old default.
-     - `NEW ON`: a new feature on for existing players. Fine when it's a
-       split of something they had on (nothing they see changes); a
-       finding when it adds something to their screen they never asked
-       for (the New zone card, v2.1.14): start it off for existing players
-       (a once-only update) or say so in the subject and What's new.
-     - `NEW ... (new installs get X)`: existing players start differently
-       from new installs: say which and why.
-     - `DROPPED` / `TYPE`: a renamed or retyped setting with no update
-       carrying the old value over: the player's choice is lost. A finding.
-     - `DEFAULT`: new installs only; existing players keep the old one. A
-       finding when the change is a fix that players should get too.
-     - `RELOAD`: a value that changes again at every load: a finding.
-     - `FALLBACK`: a code default (`db.x or 12`) changed in the diff:
-       players who never set it see the new one at once.
-     Run alone for the full list: `python -I Tools/upgrade-check.py`
-     (`<old ref> [<new ref>]` to check any two versions).
-   - Lines starting with `(`: check the line before isn't an expression
-     statement (WoW's Lua 5.1 "ambiguous syntax"). The script doesn't.
-   - The offline check alone, if needed:
-     `python -I Tools/offline/run.py Tools/offline/check.lua < /dev/null`
-     (GitHub's Checks workflow is manual-only since 2026-11-11, so this is
-     the only place it runs.) It must end `profile modules: 0 problems`. Never the per-client runs
-     (`check.lua forever Cinematic.toc`) instead: they skip the comparison
-     against `Tools/offline/profile-settings-<client>.txt`, which is how four
-     releases in a row (v2.0.23-v2.0.26) went out red on GitHub.
-   - "built-in profiles' settings changed": a default a profile gets changed.
-     Show the was/now lines in the review and say which change in the diff
-     caused each. If they're meant, phase 2 saves them (step 9a); if one
-     isn't, it's a finding.
-   - "setting ids: <page> | <label> has no id": a checkbox, slider or number
-     box players can't be sent to with `/cine find`. A finding: the fix is
-     its setting's key (a `{ key = "...", get, set }` field, or
-     `settingKey`), or `noSettingId = true` where it has no one setting (a
-     theme's, a row's or a wheel's value).
-   Fix nothing yet; failures go in the review.
+   - **The scan batch** (not in `/release quick`): the cheap read-only scans
+     are started **in the same message as the main run**, in the background,
+     each to a scratchpad file, and read back when they end (light on the CPU,
+     so they don't break the three-at-a-time rule):
+     `python -I .claude/skills/test/read_log.py` (archives every saved test
+     log before a run clears it; look at its FAIL counts),
+     `python -I Tools/release-audit.py impact` (step 4a),
+     `python -I .claude/skills/release/translations.py --all` and
+     `python -I Tools/offline/locale_unused.py` (step 5),
+     `python -I Tools/release-audit.py base`,
+     `python -I Tools/bugs.py list --p 1,2`, and the greps
+     `grep -l "| open |" Tools/tests/*.md` (a ledger with open questions is a
+     feature in this release never proved in game; a feature in the diff with
+     no ledger and no in-game test run since its last code change is "untested
+     in game": each goes in the review with the one test-kit run (/test skill)
+     that would settle it) and `grep -l "OPEN BEFORE A RELEASE" Tools/tests/*.md`
+     (step 8).
 
-4. **Release code audit: last tag -> this release** (not in `/release quick`).
-   The whole release, not only what's uncommitted: commits made between
-   releases were never reviewed by one. **Checkups first**:
-   `python -I Tools/release-audit.py base` prints (line 1) where to start:
-   the end of the last `/checkup` since the tag (its commits and the
-   uncommitted work it read were already read and decided: the end is a
-   snapshot of the whole tree, so `areas` from it shows only what came
-   after), else the tag; then what checkups left open. Say in
-   the review which it is. Only what ships counts:
+4. **Release code audit: last tag -> this release** (not in `/release quick`),
+   **started together with step 3's main run** (the gate has passed, phase 1
+   edits nothing, so the audit reads the code the run checks; a fix made in
+   phase 2 goes through 9b and 11a like any other). The whole release, not
+   only what's uncommitted: commits made between releases were never reviewed
+   by one. **Checkups first**: the scan batch's `release-audit.py base` prints
+   (line 1) where to start: the end of the last `/checkup` since the tag (its
+   commits and the uncommitted work it read were already read and decided: the
+   end is a snapshot of the whole tree, so `areas` from it shows only what
+   came after), else the tag; then what checkups left open. Say in the review
+   which it is. Only what ships counts:
    `python -I Tools/release-audit.py areas <base> --out <scratchpad>/release-audit`
    writes one diff per area (a big area in parts), with the commits since
    the tag that touched it at the top. Its last line counts the shipped
@@ -251,8 +191,7 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
    -1). Otherwise start subagents, all in one message, **at most 3**
    (user rule: 2-3 things in parallel, never more): with more parts than
    that, give each subagent several parts so the count stays at 3
-   (general-purpose; started when step 3's main run has ended, so they read
-   the code it checked, 2026-12-17), each told:
+   (general-purpose), each told:
    - read its diff file in full, and the code around each hunk (the whole
      function, its callers, the settings it reads) in the working tree;
    - look for real problems: bugs, nil errors, wrong client branches
@@ -272,11 +211,10 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
      change with the commit that made it; "nothing" is a fine answer. Only
      findings and player changes, one or two lines each, no summary of the
      diff or what was read (the reports land in this conversation).
-   **Use the wait** (v2.1.49: 20 min here, then 19 more on What's new
-   later): while step 3's main run goes, do steps 4a's impact scan, 5, 7 and
-   7a yourself (none reads the code the run checks), and while the subagents
-   read, finish them, so the review (step 8) is ready the moment their
-   reports land. Only 4a's merge into flags waits for their notes.
+   **Use the wait**: while the main run and the subagents go, do steps 4a's
+   scan reading, 5, 7 and 7a yourself (none reads the code the run checks), so
+   the review (step 8) is ready the moment the reports land. Only 4a's merge
+   into flags waits for their notes.
    Check each reported finding yourself (read the code) before it goes in
    the review: drop what doesn't hold. A fix the user picks goes through
    the /audit skill (a card, its own commit) when it changes behavior;
@@ -285,14 +223,13 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
 4a. **Player impact audit** (not in `/release quick`). Everything an update
    could change for players who already have the addon, from three places:
    - the upgrade check (step 3: their saved settings);
-   - the player impact scan (step 3's line, alone:
-     `python -I Tools/release-audit.py impact`): `LABEL GONE` (an option,
-     page or message renamed or removed: guides, `/cine find`, what they
-     learned), `PAGE`, `COMMAND`, `BINDING` (a gone one loses their key),
-     `CVAR` (a game setting Cinematic now touches or stops touching, or a new
-     write of one: say in the flag how the player's own gets back), `TOC`,
-     `HOOK` (a new hook on a game frame: taint, other addons), `LOAD` (more
-     busy-event handlers or OnUpdates: CPU in fights and cities);
+   - the player impact scan (the scan batch's `release-audit.py impact`):
+     `LABEL GONE` (an option, page or message renamed or removed: guides,
+     `/cine find`, what they learned), `PAGE`, `COMMAND`, `BINDING` (a gone one
+     loses their key), `CVAR` (a game setting Cinematic now touches or stops
+     touching, or a new write of one: say in the flag how the player's own gets
+     back), `TOC`, `HOOK` (a new hook on a game frame: taint, other addons),
+     `LOAD` (more busy-event handlers or OnUpdates: CPU in fights and cities);
    - the subagents' "a player would notice" notes (step 4);
    - the checkups since the tag (`Tools/checkups.md`, `base`'s list):
      `[flag ask]` and `[finding open]` lines join the review like new ones;
@@ -307,7 +244,7 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
    review. A `LABEL GONE` that's only a reworded tooltip may be grouped
    ("5 tooltips reworded") but still listed.
 
-5. **Translations**. Missing:
+5. **Translations**. Missing (the scan batch's output):
    `python -I .claude/skills/release/translations.py --all` lists, per
    language (all nine in `Locales/`, esES included), every code `L["..."]`
    key each one lacks (`--all`, not only the uncommitted ones: commits made
@@ -319,9 +256,8 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
    language lacks that another has. The script only sees literal
    `L["..."]`: also look in the diff since the last tag for new or renamed
    page names (`RegisterSubpage`), and tables run through
-   `ns.TranslateFields`. Count what's missing; it's written in phase 2.
-
-6. (Removed 2026-12-10: the guidebook is no longer part of a release.)
+   `ns.TranslateFields`. Count what's missing; step 8 starts the
+   translators on it.
 
 7. **Plan the commits.** Group the changes into topics, one commit each
    (every subject is shown to players on What's new > All changes). Subjects
@@ -351,18 +287,27 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
      this code, its NEW FAIL lines if any; with `game`, "running: say check
      log with your answer" (then phase 2 starts by reading them,
      and stops again if there's a NEW FAIL),
-   - translations: how many keys missing / stale, per language,
+   - translations: how many keys missing / stale, per language, and that the
+     translators are already running,
    - review findings, worst first, each with file:line and a proposed fix,
-   - **checks the user put off** (2026-12-16): `grep -l "OPEN BEFORE A RELEASE" Tools/tests/*.md`;
-     for each ledger, its section's lines (what to run, where), so the user can
-     do them now or say to ship without; one line each (the secret probe's
-     battleground, bubbles, loot names and tab hovers are the first),
-   - bugs still open, priority 1 and 2 (`python -I Tools/bugs.py list --p 1,2`):
-     one line each, and which of them this release fixes,
+   - **checks the user put off** (2026-12-16): the "OPEN BEFORE A RELEASE"
+     ledgers from the scan batch; for each, its section's lines (what to run,
+     where), so the user can do them now or say to ship without; one line each
+     (the secret probe's battleground, bubbles, loot names and tab hovers are
+     the first),
+   - bugs still open, priority 1 and 2 (the scan batch's list): one line each,
+     and which of them this release fixes,
    - untracked files you'd leave out, and why,
    - What's new (step 7a): each drafted New features entry in full, or
      "no new feature in this release".
-   Then ask with AskUserQuestion: each drafted New features entry its own
+   Before asking, save the **review point**:
+   `git rev-parse HEAD > <scratchpad>/review-point`, and the list of
+   uncommitted files you reviewed (`git status --short > <scratchpad>/review-files`).
+   **Then start the translators (step 11) in the background, in the same
+   message as the question below**: the user's reading time is the longest
+   idle stretch of the release, and the missing keys are known. (They write
+   only `Locales/*.lua`, which step 9b ignores.)
+   Ask with AskUserQuestion: each drafted New features entry its own
    question (add it, add it reworded: they say how, or leave it out); then
    for the flags that aren't "meant
    and told", one question per flag (up to 4 per call; more: the first 4,
@@ -371,9 +316,7 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
    players (a once-only update or a gate), fix it, or leave it; then what to
    do with the release: fix the findings first (recommended when there are
    any), release as is, or stop. They may also reword subjects or drop
-   things. Before asking, save the **review point**:
-   `git rev-parse HEAD > <scratchpad>/review-point`, and the list of
-   uncommitted files you reviewed (`git status --short > <scratchpad>/review-files`).
+   things.
    **End the turn there** (with the notification). Never go on to phase 2
    in the same turn as the review.
 
@@ -382,15 +325,17 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
 9. If the in-game runs were going at the review, read them first (step 3's
    "Reading results"). A NEW FAIL: show it and ask (fix it first, release
    anyway, or stop) before anything else, and end the turn there.
-   Then step 9b's check (seconds; its audit, if anything landed, comes
-   first, since its subagents and the translators share the limit of 3),
-   then **start the translators** (step 11) in the background, then apply
-   any fixes they agreed to while they work. No step 3 re-run here: it runs
-   once, after the fixes and translations are all in (step 11a).
+   Then step 9b's check (seconds; its audit, if anything landed, waits until
+   the translators have ended: its subagents and theirs share the limit of 3),
+   then apply any fixes the user agreed to while the translators finish (the
+   keys of a flag or change the user reworded or dropped are a small follow-up
+   pass, step 11). No step 3 re-run here: it runs once, after the fixes and
+   translations are all in (step 11a).
 
 9b. **What landed since the review** (other sessions keep working):
    `git log --oneline $(cat <scratchpad>/review-point)..HEAD` and the
-   uncommitted files not in `review-files`. Nothing: carry on. Something:
+   uncommitted files not in `review-files` (`Locales/` files the translators
+   wrote don't count). Nothing: carry on. Something:
    never a restart and never a silent stop. Audit only that
    (`python -I Tools/release-audit.py areas $(cat <scratchpad>/review-point) --out ...`
    and `impact <review point>`, subagents as in step 4 for its parts) and
@@ -402,13 +347,16 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
    the in-game runs only with `game`, and only when player code or their
    own files did.
 
-9a. **Profile snapshots**: once all code edits are done, run
-    `python -I Tools/offline/run.py Tools/offline/check.lua --update < /dev/null`,
-    then the full run again: it must end `0 problems`. The two
-    `Tools/offline/profile-settings-*.txt` files go in the commit of the
-    topic that changed the defaults (several topics: the last of them).
-    If another session edits code after this, run 9a again before
-    committing. Never push a release while the full run fails.
+9a. **Profile snapshots**, only when a fix or a landing changed a default a
+    profile gets (the review's "built-in profiles' settings changed" lines, or
+    the offline check failing after an edit): run
+    `python -I Tools/offline/run.py Tools/offline/check.lua --update < /dev/null`
+    once all code edits are done; step 11a's run is then the full re-run, which
+    must end `0 problems`. The two `Tools/offline/profile-settings-*.txt` files
+    go in the commit of the topic that changed the defaults (several topics:
+    the last of them). If another session edits code after this, run 9a again
+    before committing. Never push a release while the full run fails. With
+    nothing changed in defaults, skip it: 11a covers the check.
 
 10. **What's new**: write the New features entries the user said yes to at
     the review (step 7a's drafts, reworded as they asked) into Changelog.lua
@@ -420,10 +368,10 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
 
 11. **Translations, three subagents at once** (the user, 2026-12-10:
     written one language after another, ~146 keys x 9 languages was the
-    slowest part and filled the conversation). Started from step 9 (or the
-    fast path), all in one message, in the background, general-purpose,
-    three languages each: **deDE esES frFR**, **itIT koKR ptBR**, **ruRU
-    zhCN zhTW**. Each is told:
+    slowest part and filled the conversation). Started at step 8's stop (or
+    the fast path's first step), all in one message, in the background,
+    general-purpose, three languages each: **deDE esES frFR**, **itIT koKR
+    ptBR**, **ruRU zhCN zhTW**. Each is told:
     - edit only its three `Locales/<lang>.lua` files, nothing else (the
       files are its own: no two agents ever touch the same one);
     - the missing and stale list: `python -I
@@ -442,24 +390,24 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
       luacheck + luacompile its three files;
     - report only: per language, keys written, stale moved, anything it
       couldn't place (one line each). No lists of what it wrote.
-    While they run, do step 9's fixes (and 10). When they and the fixes are
-    done: a fix that added `L["..."]` keys leaves a few missing: run
-    `--all` again and write those yourself (no new agents for a handful),
-    then luacheck + luacompile the locale files. They go in the matching
-    topic's commit (they're shared files: split by topic like any other).
+    While they run, the user answers the review and step 9's fixes (and 10)
+    are made. When they and the fixes are done: a fix, a reworded or dropped
+    change, or a landing that added, changed or removed `L["..."]` keys
+    leaves a few missing or extra: run `--all` again and write those yourself
+    (no new agents for a handful), then luacheck + luacompile the locale
+    files. They go in the matching topic's commit (they're shared files:
+    split by topic like any other).
 
 11a. **One check re-run**, once the fixes, What's new and translations are
-    all in: first 9a's `--update` when a fix changed defaults (its full run
-    is this re-run), then
+    all in (9a's `--update` first when it applies):
     `python -I Tools/prerelease.py --since $(cat <scratchpad>/review-point) < /dev/null`
-    in the background (since 2026-12-17: it runs only the ~100 s fast gate
-    when nothing but locale files, notes and docs changed since the review,
-    and all of step 3 otherwise; it says which and why in its first lines).
-    Nothing changed at all since step 3: skip it. While it runs, prepare step 13: the
-    staged file list per topic and the -U3 patch files for split files
-    (nothing staged yet).
-
-12. (Removed 2026-12-10: the guidebook is no longer part of a release.)
+    in the background (since 2026-12-17: only the ~100 s fast gate when
+    nothing but locale files, notes and docs changed since the review;
+    otherwise every non-Lua check and only the Lua checks the change can reach:
+    how it narrows and the reach map are in reference.md). It says which and
+    why in its first lines. Nothing changed at all since step 3: skip it.
+    While it runs, prepare step 13: the staged file list per topic and the
+    -U3 patch files for split files (nothing staged yet).
 
 13. **Commit** each planned topic in order. `git add <files>` only, never
    `-A` or `commit -a`. For a file split between topics, stage from HEAD plus
@@ -468,29 +416,31 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
    commit, check the staged copies:
    `git checkout-index -a --prefix=<scratchpad>/staged/` then luacompile the
    staged `.lua` files, and read `git diff --cached --stat`.
-   **Quick checks on every commit but the last** (the user's OK,
-   2026-11-30): prerelease just passed on this code, so the topic commits
-   before the last one run `CINE_QUICK_CHECKS=1 git commit ...` (the hook
-   then runs luacheck and the compile of that commit's files, and the
-   TOCs: ~5 s), and the last commit runs the full hook on the whole release:
-   `CINE_FULL_CHECKS=1 git commit ...` (without it the hook checks only what
-   that one commit touches). A fix card staged in any commit still
-   gets its matrices (the hook runs them in both modes). If code changed
-   since the prerelease run (a fix in step 9, a landing in 9b) and step 3
-   wasn't re-run, every commit runs with `CINE_FULL_CHECKS=1`. Commit messages
+   **Quick checks on the commits the checks already covered** (the user's OK,
+   2026-11-30, widened 2026-12-17): when the last passing run (step 3, or
+   11a's) was on exactly the tree being committed (nothing edited since), every
+   topic commit runs `CINE_QUICK_CHECKS=1 git commit ...` (the hook then runs
+   luacheck and the compile of that commit's files, and the TOCs: ~5 s); the
+   full hook would only repeat the run that just passed. If code changed since
+   the last passing run (an edit after 11a, a late landing), every commit runs
+   with `CINE_FULL_CHECKS=1` (the whole release; without it the hook checks
+   only what that one commit touches). The fast path keeps its own rule (step
+   1a). A fix card staged in any commit still gets its matrices (the hook runs
+   them in both modes). Commit messages
    have no Co-Authored-By line (the addon page says it's AI developed). If something changed in the working tree
    since the review (another session still working), list it and ask whether
    it goes in.
 
-14. **Push and tag**:
+14. **Push and tag**, in one atomic push (never a tag out without its commits):
     ```
-    git push origin main
     git tag -a vX.Y.Z -m "vX.Y.Z"
-    git push origin vX.Y.Z
+    git push --atomic origin main vX.Y.Z
     ```
     The "Package and release" workflow builds it and uploads to CurseForge
     and GitHub releases (`gh` isn't installed). Give the user the link
-    https://github.com/sapo-wow-dev/Cinematic/actions to watch it.
+    https://github.com/sapo-wow-dev/Cinematic/actions to watch it. Right
+    after it, in the same message: 14b's warm (background) and 14a's bug-list
+    work (light: its commit touches only `Tools/bugs.md`), then 15.
 
     **If the workflow can't run** (GitHub down again): tag locally
     (`git tag -a vX.Y.Z -m "vX.Y.Z"`), then
@@ -553,13 +503,14 @@ say so in its review. The full
 offline check still runs (step 2a): GitHub runs it on every push.
 
 1. `main`, not behind `origin/main` (fetch first), identity `sapo` +
-   `sapowowdev+git@gmail.com`: same as step 1. Next version = last tag's patch + 1 unless the
+   `sapowowdev+git@gmail.com`: same as step 1 (one tool message). Next version = last tag's patch + 1 unless the
    words after `quick` give one.
 2. **Only the checks that stop a broken load** (seconds): luacheck and
-   `luacompile.py` on every changed or new `.lua`. A failure here stops the
-   release: show it, ask whether to fix it now. Never ship a file that won't
-   load.
-2a. **Full offline check** (step 3's command, in the background). Only
+   `luacompile.py` on every changed or new `.lua`, started together with 2a.
+   A failure here stops the release: show it, ask whether to fix it now.
+   Never ship a file that won't load.
+2a. **Full offline check** (plain `python -I Tools/prerelease.py < /dev/null`,
+   no `--after-fast`: quick has no gate before it; in the background). Only
    "built-in profiles' settings changed": run it with `--update`, include
    the two snapshot files in the commit, name the changed settings in the
    report. Any other problem: show it and ask whether to fix it or ship
@@ -571,7 +522,7 @@ offline check still runs (step 2a): GitHub runs it on every push.
 4. **One commit** with everything: `git add <files>` (never `-A`), subject in
    the house style ("Area: what changed, for players", American English,
    dev-only work only in the body, no "Fixes #N"), no Co-Authored-By line.
-5. Push, tag, push the tag (step 14; while GitHub is down, its manual
+5. Push, tag, push the tag (step 14, atomic; while GitHub is down, its manual
    zip instead), the bug list (step 14a, without `fixes`), then report the version, the commit,
    the Actions link, and what was left out. Mention that translations
    catch up in the next plain `/release`.

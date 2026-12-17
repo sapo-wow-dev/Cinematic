@@ -4,8 +4,12 @@ the repo root:
     python -I Tools/prerelease.py            all of it (about 15 minutes; the first run after a new tag longer)
     python -I Tools/prerelease.py --fast     only the quick gate (about 100 s: luacheck, compile, TOCs, offline check,
                                              game settings, bug list, expectations changed)
-    python -I Tools/prerelease.py --since <ref>   all of it, unless only notes, docs and locale files changed
-                                             since <ref> (then --fast): the re-run after fixes and translations
+    python -I Tools/prerelease.py --after-fast   all of it except the --fast set (a release's main run, after a
+                                             --fast that passed on the same, unchanged tree)
+    python -I Tools/prerelease.py --since <ref>   the re-run after fixes and translations: only notes, docs and
+                                             locale files changed since <ref>: --fast; else every non-Lua check and
+                                             of the Lua ones only those Tools/reach.py says the change can reach
+                                             (its map; all of it with no map or a change it can't narrow)
     python -I Tools/prerelease.py --game     only the in-game runs' results
     python -I Tools/prerelease.py --nogame   the in-game runs not read at all
     python -I Tools/prerelease.py --needgame each client needs a full in-game run of this code
@@ -106,6 +110,34 @@ def light_only(paths):
     """True when every changed path is text that can't change what the game does: a locale file (its compile
     and luacheck are in the fast set; its keys by translations.py), notes, docs, ledgers. Nothing changed: True."""
     return all(p.replace("\\", "/").startswith(LIGHT_PREFIXES) or p.endswith(LIGHT_SUFFIXES) for p in paths)
+
+
+def narrow(jobs, ref, paths):
+    """The jobs a re-run since ref needs (Tools/reach.py): every one that isn't a Lua check (luacheck, the
+    compile, the upgrade check, the kits, the updates on your saved settings...: all of it when code
+    changed), and of the Lua checks only those the change can reach, those whose script or input changed and
+    those with no map yet. The fix cards' matrices likewise (reach.py cards --since). Everything when the
+    map can't say (no map, a changed file no check names)."""
+    try:
+        import reach
+        items = reach.all_items(None, True)
+        run, everything = reach.since_plan(ref, paths, items, lambda p: light_only([p]))
+    except Exception as e:  # (a map that can't be read: never skip on a guess)
+        print("prerelease: since %s: the reach map failed (%s: %s): running all of it" % (ref, type(e).__name__, e))
+        return jobs
+    lua = [j for j in jobs if j.key is not None]
+    if everything:
+        print("prerelease: since %s: running all of it: %s" % (ref, everything))
+        return jobs
+    kept = [j for j in jobs if j.key is None or j.key in run]
+    for j in kept:
+        if j.name.startswith("fix cards' matrices"):
+            j.cmd = [PY, "-I", "Tools/reach.py", "cards", "--since", ref]
+    print("prerelease: since %s: %d of %d Lua checks can reach what changed (%d skipped); every other check runs "
+          "(why each: python -I Tools/reach.py since %s)" % (
+              ref, sum(1 for j in kept if j.key is not None), len(lua), len(lua) - sum(
+                  1 for j in kept if j.key is not None), ref))
+    return kept
 
 
 def changed_since(ref):
@@ -366,6 +398,35 @@ def found_tests():
     return found
 
 
+def check_key(argv):
+    """A Lua check's key in Tools/reach.py's map: its script and arguments (run.py's own name left off)."""
+    return " ".join(argv[1:] if argv[:1] == ["Tools/offline/run.py"] else argv)
+
+
+def lua_checks():
+    """[(name, argv after python -I, judge, cores, limit)] every check of this run that runs Lua, so
+    Tools/reach.py can map what each calls and --since can run only the ones a change reaches: the offline check,
+    the sweeps, the setting-change runs (switchreload.py, a driver of many Lua runs), the stand-in game's cost
+    gate, every listed and found test. Not in it, so never narrowed: the updates on your own saved settings
+    (their input is outside the repo), luacheck, the compile, the TOCs, the upgrade check, the audit kit, the
+    addon kits, the scanners and every tool's own selftest."""
+    run = ["Tools/offline/run.py"]
+    out = []
+    for client, scene in (("forever", "calibrate-city-forever"), ("retail", "calibrate-city-retail")):
+        out.append(("on but unchanged costs nothing, %s (Tools/sim/inert.py)" % client,
+                    ["Tools/sim/inert.py", "--hub", "style,visions,atmosphere,cameras", "--scenario", scene,
+                     "--client", client, "--case", "off", "--gate"], judge_test, 1, None))
+    out.append(("offline check (profiles, ids)", run + ["Tools/offline/check.lua"], judge_check, 1, None))
+    for client in CLIENTS:
+        out.append(("offline sweep, %s" % client, run + ["Tools/offline/sweep.lua", client], judge_sweep, 1, None))
+    for client in CLIENTS:
+        out.append(("a setting changed while playing does what it does after a login, %s" % client,
+                    ["Tools/offline/switchreload.py", client], judge_switch, 3, 1800))
+    for name, script, *args in OFFLINE_TESTS + found_tests():
+        out.append((name, run + [script] + args, judge_test, 1, None))
+    return out
+
+
 def lua_files():
     out = subprocess.run(["git", "ls-files", "--cached", "--others", "--exclude-standard", "*.lua"],
                          cwd=ROOT, capture_output=True, text=True).stdout.split()
@@ -406,9 +467,10 @@ class Job:
     (a check that runs its own side by side, like the audit kit's matrices). last: started after every other
     one; limit: its own time limit in seconds (limit_for's otherwise). Started by run_jobs."""
 
-    def __init__(self, name, cmd, judge=None, cores=1, last=False, limit=None):
+    def __init__(self, name, cmd, judge=None, cores=1, last=False, limit=None, key=None):
         self.name, self.cmd, self.judge, self.cores = name, cmd, judge, cores
         self.last, self.limit = last, limit
+        self.key = key  # (a Lua check's key in Tools/reach.py's map; None for any other)
         self.proc = None
 
     def start(self, folder):
@@ -756,6 +818,58 @@ def selftest():
     failed += 0 if good else 1
     print("%s --fast keeps the quick gate and leaves the sweeps, the fix cards and the upgrade check" % (
         "PASS" if good else "FAIL"))
+    # --since narrows the Lua checks to what a change reaches: the list of them, and what is kept.
+    checks = lua_checks()
+    keys = [check_key(argv) for _, argv, *_ in checks]
+    scripts = {a for _, argv, *_ in checks for a in argv}
+    good = (len(keys) == len(set(keys)) and all(e[1] in scripts for e in OFFLINE_TESTS)
+            and "Tools/offline/sweep.lua" in scripts and "Tools/offline/check.lua" in scripts
+            and "Tools/offline/switchreload.py" in scripts and "Tools/sim/inert.py" in scripts
+            and check_key(["Tools/offline/run.py", "Tools/offline/x.lua", "forever"]) == "Tools/offline/x.lua forever"
+            and not any("migrate-test" in a for a in scripts))
+    failed += 0 if good else 1
+    print("%s --since: every listed and found test, the sweeps, the check, switchreload and the cost gate have a "
+          "key; the updates on your saved settings have none" % ("PASS" if good else "FAIL"))
+    import reach
+    real_plan = reach.since_plan
+    real_items = reach.all_items
+    tiny = {"format": 2, "tests": {}, "checks": {"Tools/offline/m.lua": {"X.lua": {0}}}, "known": {"X.lua": ["f"]},
+            "bodies": {"X.lua": [reach.fn_hashes("function f()\nend\n")[0].get("function f()" + reach.SEP + "1")]},
+            "tops": {"X.lua": reach.fn_hashes("function f()\nend\n")[1]},
+            "sums": {"X.lua": reach.text_sha("function f()\nend\n")}, "scripts": {}}
+    work = tempfile.mkdtemp(prefix="cine-prerelease-selftest-")
+    os.makedirs(os.path.join(work, "Tools", "offline"))
+    for n in ("m", "u"):
+        with open(os.path.join(work, "Tools", "offline", n + ".lua"), "w") as f:
+            f.write("print('PASS')\n")
+    tree = reach.ToolTree(work, ["Tools/offline/m.lua", "Tools/offline/u.lua"])
+    fake_items = [("Tools/offline/m.lua", ["Tools/offline/run.py", "Tools/offline/m.lua"], False),
+                  ("Tools/offline/u.lua", ["Tools/offline/run.py", "Tools/offline/u.lua"], False)]
+    tiny["scripts"]["Tools/offline/m.lua"] = tree.closure_sha(*fake_items[0][:2])
+    reach.all_items = lambda *a: fake_items
+    reach.since_plan = lambda ref, paths, items, light: real_plan(
+        ref, paths, items, light, tiny, lambda r, p: {"X.lua": "function f()\nend\n"}, tree, "", lambda r, p: "")
+    try:
+        mapped = Job("m", [], key="Tools/offline/m.lua")
+        unknown = Job("u", [], key="Tools/offline/u.lua")
+        other = Job("luacheck", [])
+        cards = Job("fix cards' matrices vs the last release (Tools/audits)", [PY, "-I", "Tools/audit.py", "prerelease"])
+        kept = narrow([mapped, unknown, other, cards], "R", ["Core.lua"])
+        good = ([j.name for j in kept] == ["u", "luacheck", cards.name] and cards.cmd[2:4] == ["Tools/reach.py", "cards"])
+        failed += 0 if good else 1
+        print("%s --since: a mapped check the change can't reach is skipped; one with no map yet, a non-Lua "
+              "check and the fix cards (now only the matrices reached) stay" % ("PASS" if good else "FAIL"))
+        kept = narrow([mapped, unknown, other], "R", ["Tools/offline/m.lua"])
+        good = [j.name for j in kept] == ["m", "u", "luacheck"]
+        failed += 0 if good else 1
+        print("%s --since: a check whose own script changed runs" % ("PASS" if good else "FAIL"))
+        kept = narrow([mapped, unknown, other], "R", ["Tools/offline/new-baseline.txt"])
+        good = len(kept) == 3
+        failed += 0 if good else 1
+        print("%s --since: a baseline no check names runs everything" % ("PASS" if good else "FAIL"))
+    finally:
+        reach.since_plan, reach.all_items = real_plan, real_items
+        shutil.rmtree(work, ignore_errors=True)
     good = (memory_ok([], lambda: 0) and memory_ok([1], lambda: None) and memory_ok([1], lambda: KEEP_FREE)
             and not memory_ok([1], lambda: KEEP_FREE - 1))
     failed += 0 if good else 1
@@ -974,21 +1088,12 @@ def main():
         jobs.append(Job("locals to spare (Lua's 200 cap)", [PY, "-I", "Tools/local-room.py"], judge_room))
         # (On but unchanged = off, Tools/inert-plan.md: each hub's pages on with
         # nothing picked cost what the part left out does; leftovers already
-        # looked at are in Tools/sim/inert-known.txt, a new one fails.)
-        for client, scene in (("forever", "calibrate-city-forever"), ("retail", "calibrate-city-retail")):
-            jobs.append(Job("on but unchanged costs nothing, %s (Tools/sim/inert.py)" % client,
-                            [PY, "-I", "Tools/sim/inert.py", "--hub", "style,visions,atmosphere,cameras",
-                             "--scenario", scene, "--client", client, "--case", "off", "--gate"], judge_test))
-        jobs.append(Job("offline check (profiles, ids)", lua + ["Tools/offline/check.lua"], judge_check))
-        for client in CLIENTS:
-            jobs.append(Job("offline sweep, %s" % client, lua + ["Tools/offline/sweep.lua", client], judge_sweep))
-        for client in CLIENTS:
-            jobs.append(Job("a setting changed while playing does what it does after a login, %s" % client,
-                            [PY, "-I", "Tools/offline/switchreload.py", client], judge_switch, cores=3, limit=1800))
+        # looked at are in Tools/sim/inert-known.txt, a new one fails. The sweeps,
+        # the setting-change runs and the tests: all in lua_checks.)
+        for name, argv, judge, cores, limit in lua_checks():
+            jobs.append(Job(name, [PY, "-I"] + argv, judge, cores=cores, limit=limit, key=check_key(argv)))
         jobs.append(Job("switch against reload's own checks (Tools/offline/switchreload.py --selftest)",
                         [PY, "-I", "Tools/offline/switchreload.py", "--selftest"], judge_test))
-        for name, script, *args in OFFLINE_TESTS + found_tests():
-            jobs.append(Job(name, lua + [script] + args, judge_test))
         jobs.append(Job("prerelease's own checks (the in-game gate)", [PY, "-I", "Tools/prerelease.py", "--selftest"],
                         judge_test))
         jobs.append(Job("audit kit's own checks (Tools/audit.py selftest)", [PY, "-I", "Tools/audit.py", "selftest"],
@@ -1059,10 +1164,12 @@ def main():
                       "are enough" % (ref, len(paths)))
                 fast = True
             else:
-                print("prerelease: since %s code or a check's input changed (%s ...): running all of it" % (
-                    ref, next(p for p in paths if not light_only([p]))))
+                jobs = narrow(jobs, ref, paths)
         if fast:
             jobs = [j for j in jobs if j.name.startswith(FAST_PREFIXES)]
+        elif "--after-fast" in sys.argv:
+            # The release's main run, right after a passed --fast on the same tree: not run twice.
+            jobs = [j for j in jobs if not j.name.startswith(FAST_PREFIXES)]
         print("prerelease: %d checks, %d at a time, longest first; the fix cards' matrices start first, "
               "keeping %d of those cores%s..." % (len(jobs), CORES, FIXCARDS_CORES,
                                                   "" if not fast else " (fast set only)"))
