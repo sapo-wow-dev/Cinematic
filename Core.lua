@@ -154,8 +154,10 @@ local DEFAULTS = {
 	-- <effect>OffIn<where> (ns.EFFECT_OFF_WHERE), <effect>OffInCombat (gone in
 	-- fights, back once the Calm Timer has run out after) and
 	-- <effect>OnlyInCameras (only while a camera mode runs). Set below.
-	calmTime = 60,            -- Calm Timer: seconds after a fight before things settle back (nameplates
+	calmTime = 30,            -- Calm Timer: seconds after a fight before things settle back (nameplates
 	                          -- and names shown for fights go, the visual effects fade back in)
+	                          -- (30 for new installs since 2026-12-17, the user; was 60: a player from
+	                          -- before keeps 60, Migrations.lua CalmTimeKeepForOld.)
 	calmEndsAtFull = true,    -- the Calm Timer runs out early once health and power are back to full
 	calmEndsAtFullPet = true, -- ...and your pet's health too
 	calmFullAfter = 6,        -- ...this many seconds after they're full

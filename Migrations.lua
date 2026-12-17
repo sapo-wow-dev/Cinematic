@@ -7002,6 +7002,28 @@ STEPS[#STEPS + 1] = function()
 	ns.db.shoulderAlwaysKeepV1 = true
 end
 
+-- The Calm Timer starts at 30 seconds for a new install from 2026-12-17 (the
+-- user; it was 60). A player from before who never moved it keeps 60: their
+-- settings, saved profile copies and reset points without it get 60. Once.
+-- (db: the saved settings; Tools/offline/calmtimedefault.lua hands in pretend ones.)
+function ns.CalmTimeKeepForOld(db)
+	local function Keep(store)
+		if type(store) == "table" and rawget(store, "calmTime") == nil then store.calmTime = 60 end
+	end
+	Keep(db)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for _, saved in pairs(type(list) == "table" and list or {}) do
+			Keep(saved)
+			if type(saved) == "table" and type(saved.settings) == "table" then Keep(saved.settings) end
+		end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.calmTimeKeepV1 then return end
+	if not ns.newInstall then ns.CalmTimeKeepForOld(ns.db) end
+	ns.db.calmTimeKeepV1 = true
+end
+
 -- Quality of life's pages start off in every profile from 2026-12-04 (the
 -- user): its General page, the wheels and the Keyboard Map (their defaults
 -- false now) and Fishing (no longer in every built-in's modules). A saved
