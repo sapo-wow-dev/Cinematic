@@ -359,7 +359,8 @@ end
 -- line is ~25 tall, so two in one moment touch. Ours leaves the missing height
 -- (a line less 16) between them, only for one born under TOGETHER s before it;
 -- hits seconds apart stay as the game has them. Cost: one subtraction per text up.
--- (Used by GameStart too, the Follow HUD's row: one lane, the user 2026-12-17.)
+-- (Used by GameStart too, for the Follow HUD's row's combo texts only: one lane,
+-- the user 2026-12-17. Other game texts keep the game's own spacing.)
 local TOGETHER = 0.3
 local function Together(v, line)
 	if not v.born or GetTime() - v.born >= TOGETHER then return 0 end
@@ -370,7 +371,7 @@ end
 -- the lowest one up on its side, or set aside when they reach too far.
 -- h: its height (UI units). Its top's place is kept in text.gy (from the
 -- game's start, UI units), for the next one.
-local function GameStart(board, text, h, kind)
+local function GameStart(board, text, h, kind, together)
 	local sy, sx = GameScales()
 	local mode = GameMode()
 	local down = mode == "2"
@@ -379,7 +380,7 @@ local function GameStart(board, text, h, kind)
 	for _, other in ipairs(board.live) do
 		if other.motion == "game" and other.side == text.side and other.gy then
 			-- (Born together: the missing height too, so two in one lane don't touch.)
-			local gap = step + Together(other, h)
+			local gap = step + (together and Together(other, h) or 0)
 			if down then
 				if lowest <= other.gy + gap then lowest = other.gy + gap end
 			elseif lowest >= other.gy - gap then
@@ -653,7 +654,7 @@ local function Show(board, words, group, crit, r, g, b, kind, theirs)
 			stats.mirrorCritAt, stats.mirrorCritText = stats.mirrorLastAt, text
 		end
 	elseif motion == "game" then
-		GameStart(board, text, size / board.scale, kind)
+		GameStart(board, text, size / board.scale, kind, held.row and group == "combo")
 	end
 	text.r, text.g, text.b = r, g, b
 	text.born, text.push, text.words, text.count, text.middle = GetTime(), 0, words, 1, nil
