@@ -14413,13 +14413,15 @@ function UpdateReadyOnly(elapsed, now)
 	-- once, ns.readyPace.due.)
 	local pace = ns.readyPace
 	local fight = (InCombatLockdown() or ns.Flag(UnitAffectingCombat("player"))) and true or false
+	-- (Performance mode's Cooldown icons lever, PerfMode.lua: the looks below twice as far apart.)
+	local stretch = ns.PerfStretch("perfReadyIcons")
 	-- (ns.perfOld.ready: the loops every call as before 2026-12-03, for the
 	-- old-vs-new test (Tools/offline/cooldowngrid.lua) and /cine debug perf.)
 	local old = ns.perfOld and ns.perfOld.ready
 	local passRan = false
 	-- (Once a second while the "in case" checks may slow, ns.SlowChecks.)
 	if pace.due or fight ~= pace.fight
-		or now - readyCheckedAt >= (fight and 0.1 or (ns.SlowChecks() and 1 or 0.3)) then
+		or now - readyCheckedAt >= (fight and 0.1 or (ns.SlowChecks() and 1 or 0.3)) * stretch then
 		passRan = true
 		pace.due, pace.fight = nil, fight
 		readyCheckedAt = now
@@ -14455,7 +14457,7 @@ function UpdateReadyOnly(elapsed, now)
 		if ns.RestAt and not (ns.perfOld and ns.perfOld.restEvent) then
 			local at = any and pace.nextAt or nil
 			if any and pace.poll then
-				local poll = now + (fight and 0.1 or (ns.SlowChecks() and 1 or 0.3))
+				local poll = now + (fight and 0.1 or (ns.SlowChecks() and 1 or 0.3)) * stretch
 				if at == nil or poll < at then at = poll end
 			end
 			ns.RestAt(at and at + 0.01 or nil, "ready icons: next look")

@@ -35,6 +35,7 @@ Profiler.lua
 ProfilerFeatures.lua
 Graphics.lua
 Core.lua
+PerfMode.lua
 Migrations.lua
 Skin.lua
 UI\GridRows.lua

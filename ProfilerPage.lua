@@ -838,11 +838,15 @@ function ns.CreateProfilerPanel(kit)
 	-- below, at the end) and By feature (ProfilerFeatures.lua's roll-up of the last
 	-- recording). Made before anything else is put on the page: Adopt takes what's
 	-- made on content after this onto the first tab.
-	local DrawFeatures -- (below)
+	local DrawFeatures, DrawPerf -- (below)
 	local tabHosts, PickTab, TabsShown, Adopt = ns.PageTabsBelow(content, switch, {
 		{ L["Recording"], L["The graph, every addon's figure and the recording of Cinematic's own parts."] },
 		{ L["By feature"], L["The last recording by feature: what each part of Cinematic costs."] },
-	}, "Profiler/tab", nil, nil, 1, function(i) if i == 2 and DrawFeatures then DrawFeatures() end end)
+		{ L["Performance mode"], L["Slows the three costliest loops of Cinematic: what each saves and what you'd see."] },
+	}, "Profiler/tab", nil, nil, 1, function(i)
+		if i == 2 and DrawFeatures then DrawFeatures() end
+		if i == 3 and DrawPerf then DrawPerf() end
+	end)
 
 	-- Clear all data, beside the switch.
 	StaticPopupDialogs.CINEMATIC_PROFILER_CLEAR = {
@@ -1563,11 +1567,57 @@ function ns.CreateProfilerPanel(kit)
 		end)
 	end
 
+	-- Performance mode: the three levers (PerfMode.lua), each a switch with what it
+	-- does, what you'd see and what its loop cost in the last recording. The cost
+	-- is read from the recording's By feature roll-up when the tab is picked or the
+	-- recording changes, like that tab's.
+	local perfHost = tabHosts[3]
+	local perfNote = perfHost:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+	perfNote:SetPoint("TOPLEFT", perfHost, "TOPLEFT", 0, 0)
+	perfNote:SetPoint("RIGHT", content, "RIGHT", -16, 0)
+	perfNote:SetJustifyH("LEFT")
+	perfNote:SetText(L["Each switch makes one loop of Cinematic run half as often, for less CPU. All off to start with. " ..
+		"The figures are from your last recording (the Recording tab); record again with one on to see its saving."])
+	local perfCosts, perfFor = {}, nil
+	do
+		local previous, gap = perfNote, -14
+		for _, lever in ipairs(ns.PERF_LEVERS) do
+			local check = kit.Check(perfHost, lever.key, lever.name, lever.what .. " " .. lever.effect)
+			check:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, gap)
+			local text = perfHost:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+			text:SetPoint("TOPLEFT", check, "BOTTOMLEFT", 26, 0)
+			text:SetPoint("RIGHT", content, "RIGHT", -16, 0)
+			text:SetJustifyH("LEFT")
+			lever.text = text
+			previous, gap = text, -12
+		end
+	end
+	function DrawPerf()
+		if not perfHost:IsShown() then return end
+		local last = ns.lastProfile
+		if perfFor ~= last then
+			perfFor = last
+			wipe(perfCosts)
+			if last and ns.ProfileRollup then
+				for _, feature in ipairs((ns.ProfileRollup(last))) do
+					for _, part in ipairs(feature.parts) do perfCosts[part.name] = part.ms end
+				end
+			end
+		end
+		for _, lever in ipairs(ns.PERF_LEVERS) do
+			local ms = perfCosts[lever.part]
+			lever.text:SetText(("%s\n|cffaaaaaa%s|r\n|cffffd100%s|r"):format(lever.what, lever.effect,
+				ms and L["Its loop cost %.3f ms a frame in your last recording."]:format(ms)
+				or L["Record on the Recording tab to see what it costs."]))
+		end
+	end
+
 	function Refresh()
 		DrawGraph()
 		DrawAddons()
 		DrawRecording()
 		DrawFeatures()
+		DrawPerf()
 		local on = PageOn() and true or false
 		local busy = ns.IsProfiling() or armedSeconds ~= nil
 		record:SetText(busy and L["Stop"] or L["Record"])

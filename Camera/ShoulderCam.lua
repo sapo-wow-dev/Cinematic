@@ -5578,9 +5578,9 @@ function drive.Sleep(now)
 	drive.asleep = true
 	poller:Hide()
 	-- (The full look's time as the rest frame counts it, or the frames' look, sooner.)
-	local wait = ((ns.perfOld and ns.perfOld.shoulderPoll) and POLL or drive.REST_POLL) - waited
+	local wait = ((ns.perfOld and ns.perfOld.shoulderPoll) and POLL or drive.REST_POLL * ns.PerfStretch("perfShoulderCam")) - waited
 	if drive.follow then
-		local look = followRest.nextLook + drive.SLEEP_LOOK - followRest.REST_LOOK - now
+		local look = followRest.nextLook + drive.SLEEP_LOOK * ns.PerfStretch("perfShoulderCam") - followRest.REST_LOOK - now
 		if look < wait then wait = look end
 	end
 	if wait < 0.01 then wait = 0.01 end
@@ -5604,7 +5604,7 @@ drive.Step = ns.Profiled("Shoulder Cam driver", function(_, elapsed)
 		local zoom = GetCameraZoom and GetCameraZoom() or 8
 		-- (On the timer: SLEEP_LOOK apart instead, for your model's size.)
 		local due = followRest.nextLook
-		if timer then due = due + drive.SLEEP_LOOK - followRest.REST_LOOK end
+		if timer then due = due + drive.SLEEP_LOOK * ns.PerfStretch("perfShoulderCam") - followRest.REST_LOOK end
 		local look = drive.follow and (followRest.moved or now >= due)
 		if look and zoom == drive.zoom and not (drive.offset and GetCVar(OFFSET_CVAR) ~= drive.written) then
 			-- (The zoom and the offset read once for the look, as in an awake frame.)
@@ -5621,7 +5621,7 @@ drive.Step = ns.Profiled("Shoulder Cam driver", function(_, elapsed)
 				elapsed = elapsed + (drive.rousedGap or 0)
 			end
 			waited = waited + elapsed
-			if waited >= ((ns.perfOld and ns.perfOld.shoulderPoll) and POLL or drive.REST_POLL) then
+			if waited >= ((ns.perfOld and ns.perfOld.shoulderPoll) and POLL or drive.REST_POLL * ns.PerfStretch("perfShoulderCam")) then
 				waited = 0
 				if not RestLook() then Wake() end
 			end
@@ -5677,7 +5677,7 @@ end
 -- A camera of ours started or stopped (the director's decision): the resting
 -- driver's full look on its next frame, not up to REST_POLL later.
 function ns.ShoulderRestWake()
-	if drive.resting then waited = drive.REST_POLL end
+	if drive.resting then waited = drive.REST_POLL * ns.PerfStretch("perfShoulderCam") end
 	if drive.asleep then drive.Rouse("a camera of ours") end
 end
 -- The parts of the frames' look and of the driver's full look every POLL,

@@ -4942,7 +4942,9 @@ end
 local farWatch = ns.TimedFrame("Plates/PlateParts.lua")
 farWatch:Hide()
 local farCheckAt = 0
-ns.SetOnUpdate(farWatch, ns.Profiled("Plate names", function(self, elapsed)
+-- (Performance mode's Plate names lever, PerfMode.lua: at most every 25 ms, the
+-- skipped frames' time added to the fade's step.)
+ns.SetOnUpdate(farWatch, ns.PerfPaced(ns.Profiled("Plate names", function(self, elapsed)
 	local now = GetTime()
 	local personal
 	-- (The camera moved in or out: see Look.)
@@ -5031,7 +5033,7 @@ ns.SetOnUpdate(farWatch, ns.Profiled("Plate names", function(self, elapsed)
 	if not (next(nameShare) or next(swaps)) then
 		self:Hide()
 	end
-end))
+end), "perfPlateNames"))
 
 function ns.WatchFarNames()
 	farWatch:Show()

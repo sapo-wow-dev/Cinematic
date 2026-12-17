@@ -760,7 +760,7 @@ ns.TestKit.Define({
 		.. "quest walk (nothing to do but stand still)",
 	cineMode = true,
 	gamepad = false, -- (mouse and keyboard: the loops it times are those of the mouse UI)
-	settings = { "enabled", "idleOrbit", "scriptBuiltIns", "fadeUI", "questRevealOnProgress", "questRevealOnlyThat", "handleQuests", "questRevealTime",
+	settings = { "perfPlateNames", "perfShoulderCam", "perfReadyIcons", "enabled", "idleOrbit", "scriptBuiltIns", "fadeUI", "questRevealOnProgress", "questRevealOnlyThat", "handleQuests", "questRevealTime",
 		"handleQuality", "chatCopyButton", "handleTooltips", "outsideCinePlates", "outsideCineLetterbox", "outsideCineTint",
 		"outsideCineVignette", "outsideCineWeather" },
 	context = function()
@@ -821,6 +821,39 @@ ns.TestKit.Define({
 						"the tick's own and its parts' own add up to the tick")
 				end
 			end
+		end },
+		-- (2026-12-17, Performance mode, PerfMode.lua: the three levers' loops recorded 10 s with every lever
+		-- off and 10 s with every lever on, the same place: each loop's ms a frame and calls, what each saves.)
+		{ key = "perflevers", title = "Performance mode levers, off and on", seconds = 26, run = function(r)
+			if not ns.lastCinematic then return r:Skip("CineMode not on") end
+			if not (ns.StartProfile and ns.ProfileRollup and ns.PERF_LEVERS) then return r:Skip("no Performance mode") end
+			local function Record(label)
+				local before = ns.lastProfile
+				if not ns.StartProfile(14, true, false) then return nil end
+				r:Sleep(10)
+				local summary = StopQuiet(before)
+				if not (summary and summary.sections) then return nil end
+				local costs = {}
+				for _, f in ipairs((ns.ProfileRollup(summary))) do
+					for _, part in ipairs(f.parts) do costs[part.name] = part.ms end
+				end
+				r:Log(("%s: recorded at %.0f fps, %.3f ms a frame in our rows"):format(label, summary.fps or 0, summary.total or 0))
+				return costs, summary
+			end
+			for _, lever in ipairs(ns.PERF_LEVERS) do r:Set(lever.key, false) end
+			local off, offSummary = Record("levers off")
+			for _, lever in ipairs(ns.PERF_LEVERS) do r:Set(lever.key, true) end
+			r:Sleep(1)
+			local on, onSummary = Record("levers on")
+			if not (off and on) then return r:Verdict(false, "a recording didn't come back") end
+			local worse = false
+			for _, lever in ipairs(ns.PERF_LEVERS) do
+				local a, b = off[lever.part] or 0, on[lever.part] or 0
+				r:Log(("  %-30s off %.4f ms, on %.4f ms, saves %.4f"):format(lever.part, a, b, a - b))
+				if b > a * 1.5 + 0.003 then worse = true end
+			end
+			r:Log(("whole addon: off %.3f ms, on %.3f ms"):format(offSummary.total or 0, onSummary.total or 0))
+			r:Verdict(not worse, "no lever's loop costs more with it on")
 		end },
 		{ key = "frames", title = "frames pass", seconds = 3, run = function(r)
 			if not ns.lastCinematic then return r:Skip("CineMode not on") end
