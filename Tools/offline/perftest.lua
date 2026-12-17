@@ -33,6 +33,8 @@ local GAME_ONLY = {
 	{ "settingsopen", "read the game's figure" }, { "settingsopen", "split frames by the window" },
 	{ "settingsopen", "its open side's not timed" }, { "profilerpage", "the Profiler page opened" },
 	{ "play", "the recording didn't start" }, { "pullframe", "the recording didn't start" },
+	-- (The stand-in's parts have no alpha to fade, and its calls cost alike: fadestep, B77.)
+	{ "fadestep", "the parts were taken and faded" }, { "fadestep", "a fade step at least" },
 }
 local function GameOnly(line)
 	for _, each in ipairs(GAME_ONLY) do

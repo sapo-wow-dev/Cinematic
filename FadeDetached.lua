@@ -561,6 +561,11 @@ local function OnIgnore(region, on)
 		Release(region)
 	end
 end
+-- (The perf step fadestep, Dev/PerfTest.lua: parts it detaches from our own code
+-- count as ours and are left alone, so it hands them over as another addon's.)
+function ns.DetachedNotOurs(region)
+	ours[region], by[region], seenOn[region] = nil, "test", true
+end
 ns.OnIgnoreParentAlpha = OnIgnore -- (Tools/offline/gryphons.lua: its stand-in has no shared methods)
 
 -- Hooked once per kind of frame (each kind's methods are one table, shared).

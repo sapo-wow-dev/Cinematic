@@ -7671,6 +7671,7 @@ ns.TestKit.Define({
 				for i = 1, 600 do
 					local part = CreateFrame("Frame", nil, root)
 					part:SetIgnoreParentAlpha(true)
+					if ns.DetachedNotOurs then ns.DetachedNotOurs(part) end
 					parts[i] = part
 				end
 				local alpha = 0.6
@@ -7697,6 +7698,8 @@ ns.TestKit.Define({
 				local new = Bench(r, "fadestep", "one fade step, 600 parts, new", Step)
 				r:Log(("part alphas after one step at 0.49: old %s | new %s"):format(oldAlphas, newAlphas))
 				r:Verdict(oldAlphas == newAlphas, "the same part alphas old and new")
+				-- (The first run's parts all stayed 1.000: ours, never taken. Fading means below 1.)
+				r:Verdict(parts[1]:GetAlpha() < 0.99, ("the parts were taken and faded: %.3f"):format(parts[1]:GetAlpha()))
 				if old and new then
 					r:Log(("  fade step: %.3f -> %.3f ms a step"):format(old.avg, new.avg))
 					if old.avg > 0.05 then
