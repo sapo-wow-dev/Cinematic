@@ -37,7 +37,6 @@ Core.lua
 Migrations.lua
 Skin.lua
 UI\GridRows.lua
-UI\RowPeek.lua
 UI\RuleCatalog.lua
 UI\RuleEditor.lua
 UI\HideUI.lua
@@ -522,7 +521,6 @@ Dev\RuleCheckTest.lua
 Dev\ApiDocsDump.lua
 Dev\TotemHitTest.lua
 Dev\TotemTimersTest.lua
-Dev\RowPeekTest.lua
 Dev\PageStateDebug.lua
 Camera\CameraScriptsPage.lua
 Camera\CameraManager.lua
