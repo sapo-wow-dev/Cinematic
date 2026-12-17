@@ -27498,6 +27498,11 @@ function PageMakers.CreateMouseoverPanel()
 	local SHOW_HELP = { [ns.GRID_COMBAT] = L["Whether this group works in a fight."],
 		[ns.GRID_LOCATION] = L["Where this group works."] }
 	local RESULTS_SHOWN = 8
+	-- A group's card: a rounded box from the page's left margin to a little
+	-- past its width, its heading HEAD_HEIGHT tall (arrow, icon, a name box
+	-- NAME_WIDTH wide, the frames as chips, On/Off), CARD_PAD under what it holds.
+	local CARD_LEFT, CARD_WIDTH, HEAD_HEIGHT, NAME_WIDTH = LEFT - 6, WIDTH + 12, 38, 150
+	local CHIP_PAD, CHIP_HEIGHT, CARD_PAD = 14, 18, 8
 
 	local title = Label(content, "GameFontNormalLarge", L["Hover Groups"])
 	-- (The Mouse icon's Mouseover groups tab, 2026-11-16: its tabs over the title.)
@@ -27876,6 +27881,26 @@ function PageMakers.CreateMouseoverPanel()
 			end
 		end)
 
+		-- A chip: a frame's name in a small box on a card's heading (the cheap
+		-- kind, a fill in an edge; made once each, reused by every Layout).
+		local ruler = Label(content, "GameFontHighlightSmall", "")
+		ruler:Hide() -- (measures names only: GetStringWidth works hidden)
+		local function MakeChip()
+			local chip = CreateFrame("Frame", nil, content)
+			chip:SetHeight(CHIP_HEIGHT)
+			local edge = chip:CreateTexture(nil, "BACKGROUND")
+			edge:SetAllPoints()
+			edge:SetColorTexture(0.34, 0.3, 0.18, 1)
+			local fill = chip:CreateTexture(nil, "BORDER")
+			fill:SetPoint("TOPLEFT", 1, -1)
+			fill:SetPoint("BOTTOMRIGHT", -1, 1)
+			fill:SetColorTexture(0.16, 0.15, 0.11, 1)
+			chip.text = Label(chip, "GameFontHighlightSmall", "")
+			chip.text:SetPoint("CENTER")
+			chip.text:SetWordWrap(false)
+			return chip
+		end
+
 		local newGroup = ns.PanelButton(content)
 		newGroup:SetSize(120, 22)
 		newGroup:SetText(L["New group"])
@@ -28060,33 +28085,55 @@ function PageMakers.CreateMouseoverPanel()
 			y = y + 24
 
 			for index, group in ipairs(groups) do
-				-- Heading, on its band: icon, name box, on/off, delete.
+				-- A rounded card a group: its heading (arrow, icon, name, the frames
+				-- as chips, On/Off) and, open, its settings in the same box. Its
+				-- height is set where the group ends (cardTop to y below).
 				dim = 1
-				y = y + 4
+				y = y + 6
+				local cardTop = y
 				local open = IsOpen(group)
-				local band = Take("band", function()
-					local holder = CreateFrame("Frame", nil, content)
-					holder:SetSize(WIDTH - 2, BAND_HEIGHT)
-					holder.nameRow = SectionBand(holder, "")
-					return holder
+				local card = Take("card", function()
+					local box = CreateFrame("Frame", nil, content)
+					box:SetFrameLevel(content:GetFrameLevel()) -- (under the group's widgets)
+					box:SetWidth(CARD_WIDTH)
+					return box
 				end)
-				At(band, LEFT + 2, -3)
-				band.nameRow:SetOpen(open)
-				band.nameRow:SetScript("OnClick", function()
+				ns.RoundBox(card, group.off and ns.LOOK_C.GROUND or ns.LOOK_C.RAISED, ns.LOOK_C.EDGE)
+				At(card, CARD_LEFT, 0)
+				-- (The heading: a click opens or shuts the card; pointing at it holds
+				-- the group's frames up, the watcher below.)
+				local band = Take("band", function()
+					local heading = CreateFrame("Button", nil, content)
+					heading:SetSize(CARD_WIDTH, HEAD_HEIGHT)
+					heading:SetFrameLevel(content:GetFrameLevel() + 1)
+					local hover = heading:CreateTexture(nil, "HIGHLIGHT")
+					hover:SetPoint("TOPLEFT", 3, -3)
+					hover:SetPoint("BOTTOMRIGHT", -3, 3)
+					hover:SetColorTexture(1, 0.82, 0, 0.06)
+					heading.arrow = heading:CreateTexture(nil, "ARTWORK")
+					heading.arrow:SetSize(12, 12)
+					heading.arrow:SetPoint("LEFT", 8, 0)
+					heading.arrow:SetTexture("Interface\\ChatFrame\\ChatFrameExpandArrow")
+					return heading
+				end)
+				At(band, CARD_LEFT, 0)
+				band.arrow:SetRotation(open and -math.pi / 2 or 0)
+				band.arrow:SetAlpha(group.off and 0.5 or 1)
+				band:SetScript("OnClick", function()
 					SectionState.Save(GroupSection(group), not open)
 					Layout()
 				end)
-				-- (The heading's buttons above the band, to take their own clicks.)
+				-- (The heading's widgets above it, to take their own clicks.)
 				local function Raise(widget)
-					widget:SetFrameLevel(band.nameRow:GetFrameLevel() + 2)
+					widget:SetFrameLevel(band:GetFrameLevel() + 2)
 				end
-				-- (An off group is greyed out, all but its On/Off and Delete buttons.)
+				-- (An off group is greyed out, all but its On/Off switch.)
 				dim = group.off and 0.4 or 1
 
 				-- Its icon: one you pick. Right-click: a default group's own back.
 				local preset = ns.HoverGroupPreset(group)
 				local icon = Take("headIcon", function() return IconTile(26) end)
-				At(icon, LEFT + 4, -3)
+				At(icon, LEFT + 18, 4)
 				Raise(icon)
 				icon.icon:SetTexture(ns.HoverGroupIcon(group))
 				icon:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -28114,7 +28161,8 @@ function PageMakers.CreateMouseoverPanel()
 					Tooltip(box, L["The group's name: click to change it."])
 					return box
 				end)
-				At(nameBox, LEFT + 40)
+				At(nameBox, LEFT + 52, 7)
+				nameBox:SetWidth(NAME_WIDTH)
 				Raise(nameBox)
 				nameBox:SetText(group.name or "")
 				-- (Search and /cine find: a box's text isn't read, so the group's
@@ -28152,60 +28200,63 @@ function PageMakers.CreateMouseoverPanel()
 				end)
 				icon.icon:SetDesaturated(group.off and true or false)
 
-				local delete = Take("delete", function()
-					local button = ns.PanelButton(content)
-					button:SetSize(100, 22)
-					button:SetText(L["Delete"])
-					Tooltip(button, L["Its frames come up on their own again (or with their other groups)."])
-					return button
-				end)
-				-- (Right to left from the band's end, each button as wide as
-				-- PanelButton made it for its words; the name box gives up
-				-- what they need: French's "Supprimer le groupe" ran past the
-				-- band, the Menu Lab 2026-12-11. As the page lays out.)
-				local deleteX = LEFT + WIDTH - delete:GetWidth()
-				local onOffX = math.min(LEFT + 372, deleteX - 8 - onOff:GetWidth())
-				nameBox:SetWidth(math.min(250, onOffX - 14 - (LEFT + 40)))
-				At(onOff, onOffX, -1)
+				-- (At the card's right end, centered in the heading.)
+				local onOffX = CARD_LEFT + CARD_WIDTH - 12 - onOff:GetWidth()
+				At(onOff, onOffX, math.floor((HEAD_HEIGHT - onOff:GetHeight()) / 2))
 				onOff:SetAlpha(1)
-				onOff:ClearAllPoints()
-				onOff:SetPoint("TOPLEFT", content, "TOPLEFT", onOffX, -(y + 2))
-				At(delete, deleteX, -1)
-				Raise(delete)
-				delete:SetAlpha(1)
-				delete:SetScript("OnClick", function()
-					SectionState.Save(GroupSection(group), nil)
-					table.remove(Writable(), index)
-					Layout()
-				end)
-				y = y + 28
-				-- Its frames in a line under the card, a closed one's whole story.
-				if not open then
-					local names = {}
-					for _, key in ipairs(group.members) do
-						if byKey[key] or key:find("^extra:") then
-							names[#names + 1] = byKey[key] and byKey[key].label or key:gsub("^extra:", "")
-						end
+				Raise(onOff)
+				-- Its frames as chips after the name, as many as fit, then how many
+				-- more: a cut-off name reads as a mistake. (Names measured with the
+				-- one hidden ruler; a chip is made for each one shown.)
+				local chipX, chipEnd = LEFT + 52 + NAME_WIDTH + 12, onOffX - 10
+				local names = {}
+				for _, key in ipairs(group.members) do
+					if byKey[key] or key:find("^extra:") then
+						names[#names + 1] = byKey[key] and byKey[key].label or key:gsub("^extra:", "")
 					end
-					local line = Take("summary", function()
+				end
+				local function PlaceChip(text, x, width)
+					local chip = Take("chip", MakeChip)
+					chip.text:SetText(text)
+					chip.text:SetWidth(width < CHIP_PAD + 8 and 0 or width - CHIP_PAD)
+					chip:SetWidth(width)
+					At(chip, x, math.floor((HEAD_HEIGHT - CHIP_HEIGHT) / 2))
+					Raise(chip)
+					return x + width + 4
+				end
+				if #names == 0 then
+					local line = Take("summary", function() return Label(content, "GameFontDisableSmall", "") end)
+					line:SetText(L["No frames yet."])
+					At(line, chipX, math.floor((HEAD_HEIGHT - 10) / 2))
+				else
+					local x = chipX
+					for i, name in ipairs(names) do
+						ruler:SetText(name)
+						local width = math.ceil(ruler:GetStringWidth()) + CHIP_PAD
+						local left = #names - i
+						ruler:SetText("+" .. (left + 1))
+						local plusWidth = math.ceil(ruler:GetStringWidth()) + CHIP_PAD
+						if x + width + (left > 0 and plusWidth + 4 or 0) > chipEnd and i > 1 then
+							PlaceChip("+" .. (left + 1), x, plusWidth)
+							break
+						end
+						x = PlaceChip(name, x, math.min(width, math.max(CHIP_PAD + 8, chipEnd - x)))
+					end
+				end
+				y = cardTop + HEAD_HEIGHT
+				-- (An off group says what Off means, in the card.)
+				if group.off then
+					local note = Take("offNote", function()
 						local text = Label(content, "GameFontDisableSmall", "")
-						text:SetWidth(WIDTH - 20)
+						text:SetWidth(WIDTH - 60)
 						text:SetJustifyH("LEFT")
 						text:SetWordWrap(false)
 						return text
 					end)
-					-- (As many as fit the line, then how many more: a cut-off name
-					-- reads as a mistake.)
-					local text, shown = "", 0
-					for i, name in ipairs(names) do
-						local more = i < #names and (" +" .. (#names - i)) or ""
-						if #text + #name + 2 + #more > 66 and shown > 0 then break end
-						text, shown = text .. (shown > 0 and ", " or "") .. name, i
-					end
-					if shown < #names then text = text .. " +" .. (#names - shown) end
-					line:SetText(#names > 0 and text or L["No frames yet."])
-					At(line, LEFT + 40, -2)
-					y = y + 16
+					note:SetText(L["Off: the mouse won't bring its frames up."])
+					At(note, LEFT + 52, -4)
+					note:SetAlpha(1)
+					y = y + 14
 				end
 				if open then
 					-- Show in: where and when this group works (its fights and
@@ -28365,7 +28416,26 @@ function PageMakers.CreateMouseoverPanel()
 					end
 					At(AddBox("addEvent", L["Add an event: type to search..."], index, true), LEFT + 34, 4)
 					y = y + 48
+					-- Delete: at the card's foot, a rarer click than On/Off.
+					local delete = Take("delete", function()
+						local button = ns.PanelButton(content)
+						button:SetSize(100, 22)
+						button:SetText(L["Delete"])
+						Tooltip(button, L["Its frames come up on their own again (or with their other groups)."])
+						return button
+					end)
+					At(delete, LEFT + 14, -14)
+					delete:SetAlpha(1)
+					delete:SetScript("OnClick", function()
+						SectionState.Save(GroupSection(group), nil)
+						table.remove(Writable(), index)
+						Layout()
+					end)
+					y = y + 14
 				end
+				-- (The card ends here: its box as tall as the group.)
+				y = y + CARD_PAD
+				card:SetHeight(y - cardTop)
 			end
 			dim = 1
 

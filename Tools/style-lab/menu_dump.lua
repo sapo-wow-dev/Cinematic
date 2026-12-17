@@ -36,6 +36,7 @@ for part in tostring(stateArg or ""):gmatch("[^,]+") do
 	if key == "lang" then state.lang = value
 	elseif key == "gamepad" then state.gamepad = true
 	elseif key == "openhover" then state.openhover = true
+	elseif key == "hovercards" then state.hovercards = value or "collapsed"
 	elseif key == "cine" then state.cine = true
 	elseif key == "only" then state.only = value and value:lower()
 	elseif key == "card" then state.card = value
@@ -796,6 +797,34 @@ if state.openhover and ns.db then
 	for _, group in ipairs(ns.GetHoverGroups()) do
 		local preset = ns.HoverGroupPreset(group)
 		ns.db.sectionsOpen["Mouseover groups/" .. (preset and "preset:" .. preset.preset or "name:" .. (group.name or ""))] = true
+	end
+end
+-- (hovercards=<how>: the Mouseover groups' cards. collapsed: the defaults, all shut; one: the
+-- first open; off: the first open and the second Off, shut; many: twelve groups of your own
+-- with a long list of frames each, one open, one Off, one Off and open.)
+if state.hovercards and ns.db then
+	ns.db.sectionsOpen = ns.db.sectionsOpen or {}
+	local groups = ns.CopyHoverGroups()
+	ns.db.hoverGroups = groups
+	local function Open(group)
+		local preset = ns.HoverGroupPreset(group)
+		ns.db.sectionsOpen["Mouseover groups/" .. (preset and "preset:" .. preset.preset or "name:" .. (group.name or ""))] = true
+	end
+	if state.hovercards == "one" or state.hovercards == "off" then Open(groups[1]) end
+	if state.hovercards == "off" then groups[2].off = true end
+	if state.hovercards == "many" then
+		local keys = {}
+		for _, item in ipairs(ns.HOVER_ROWS) do keys[#keys + 1] = item.key end
+		for i = 1, 12 do
+			local members = {}
+			for j = 1, 2 + (i * 3) % 14 do members[#members + 1] = keys[(i * 5 + j) % #keys + 1] end
+			groups[#groups + 1] = { name = "My group number " .. i, members = members, triggers = {},
+				icon = ns.UnusedHoverGroupIcon() }
+		end
+		Open(groups[2])
+		groups[3].off = true
+		groups[#groups - 1].off = true
+		Open(groups[#groups - 1])
 	end
 end
 for _, key in ipairs(state.on) do

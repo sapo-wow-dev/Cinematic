@@ -376,8 +376,10 @@ ns.TestKit.Define({
 		end },
 		-- The Hover Groups page's cards in the game (2026-12-17): a group open
 		-- brings its frames up with the rest of the UI faded (ns.previewRows),
-		-- and shutting it lets them go; the page left lets go too. Its toggle
-		-- and Delete drawn.
+		-- and shutting it lets them go; the page left lets go too. The shot is
+		-- the cards (a rounded box a group: arrow, icon, name, frames as chips,
+		-- On/Off; the open one its settings and Delete): Test A open, Test Off
+		-- shut with its Off line.
 		{ key = "stagepage", title = "the Hover Groups page: an open group shows its frames", handsOff = true,
 			run = function(r)
 			r:Set("mouseover", true)
