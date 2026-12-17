@@ -177,6 +177,26 @@ local function LeaveGameTrackerAlone()
 end
 ns.FlareKeptTracker = function() return keptTracker end -- (Dev/FlareUISupportTest.lua)
 
+-- Its click button (FlareUI.ObjectiveTracker.secureClick: an unnamed secure
+-- button on UIParent that it lays over the quest line the mouse enters) takes
+-- the mouse, outside its tracker: the hover dropped and the tracker faded under
+-- the mouse while its Quests row was on Mouseover (run q1bc2: 16 of 24 samples
+-- not hovered, alpha 1.00 to 0.00 in 3 s). It stands in for the tracker, set
+-- as it's placed over a line: one table compare per placing, no garbage.
+ns.WhenAddonLoads("FlareUI", function()
+	local flare = _G.FlareUI
+	local ot = type(flare) == "table" and flare.ObjectiveTracker
+	if type(ot) == "table" and type(ot.ShowSecureClick) == "function" then
+		hooksecurefunc(ot, "ShowSecureClick", function()
+			local overlay, tracker = ot.secureClick, _G.FlareUI_ObjectiveTracker
+			if overlay and tracker and ns.hoverStandIn[overlay] ~= tracker then
+				ns.hoverStandIn[overlay] = tracker
+				ns.hoverStandInVersion = (ns.hoverStandInVersion or 0) + 1
+			end
+		end)
+	end
+end)
+
 ns.WhenAddonLoads("FlareUI", function()
 	ns.FadeWithRows(ROWS)
 	-- Kept up by the Health & Resources page like the game's frames (Show
