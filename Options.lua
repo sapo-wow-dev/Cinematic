@@ -20781,6 +20781,8 @@ do
 	-- is no chip: Menus & Info's own tabs are the Interface hub's other icons,
 	-- each a card somewhere in the hub; Loaded's three are cards nowhere.)
 	local function TabsOf(hubName, name, cardOf)
+		-- (Loaded's row has no chips since 2026-12-17, the user; its parts stay in the left list.)
+		if hubName == "UI Manager" and name == "Advanced Frames" then return {} end
 		local key = hubName == "UI Manager" and HUD_TABS[name]
 		if not key then
 			local list = ns.HubTabsOf(hubName, name, true)
