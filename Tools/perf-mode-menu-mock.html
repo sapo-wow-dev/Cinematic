@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Profiler: By feature and Performance mode (mock)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--gold:#ffd100;--dim:#9a9a9a;--panel:#1c1b19;--line:#4a4a46;--card:#232220;--red:#c0553a;--green:#5fd35f}
+*{box-sizing:border-box}
+body{background:#0c0d10;color:#ddd;font:14px "Friz Quadrata TT",Verdana,sans-serif;margin:0;padding:18px}
+.win{max-width:900px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px 18px 20px}
+.crumb{color:var(--dim);font-size:12px}.crumb b{color:var(--gold);font-weight:normal}
+.pills{display:flex;gap:6px;margin:12px 0 14px}
+.pill{padding:4px 14px;border-radius:14px;border:1px solid var(--line);color:var(--dim);font-size:12px;cursor:pointer}
+.pill.cur{background:#3a3220;color:var(--gold);border-color:#6b5a1e}
+.pill.new:after{content:"new";margin-left:6px;font-size:9px;color:#111;background:var(--gold);border-radius:6px;padding:0 4px}
+.page{display:none}.page.cur{display:block}
+h3{color:var(--gold);font-size:13px;font-weight:normal;margin:18px 0 8px;display:flex;align-items:center;gap:10px}
+h3 small{color:var(--dim);font-size:11px}
+.dim{color:var(--dim);font-size:12px}
+.btn{border:1px solid #666;border-radius:4px;background:#14130f;color:#cfcfcf;font-size:11px;padding:3px 10px;cursor:pointer}
+.btn.cur{border-color:#6b5a1e;color:var(--gold);background:#2a2412}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.sum{display:flex;gap:10px;margin-bottom:10px}
+.sum div{flex:1;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.sum b{display:block;color:var(--gold);font-weight:normal;font-size:18px}
+.sum span{font-size:11px;color:var(--dim)}
+.row{background:var(--card);border:1px solid var(--line);border-radius:8px;margin-bottom:5px;overflow:hidden}
+.rh{display:flex;align-items:center;gap:10px;padding:7px 10px;cursor:pointer}
+.row.shared{border-style:dashed;background:#1f1e1b}
+.nm{color:var(--gold);width:170px;flex:none;font-size:13px}
+.shared .nm{color:#cfcfcf}
+.track{flex:1;height:10px;background:#14130f;border-radius:5px;overflow:hidden;position:relative}
+.fill{height:100%;background:#8a7020;border-radius:5px}
+.shared .fill{background:#55524a}
+.ms{width:86px;text-align:right;font-size:12px;flex:none}
+.pc{width:40px;text-align:right;font-size:11px;color:var(--dim);flex:none}
+.tag{font-size:10px;border:1px solid #55503a;border-radius:9px;padding:0 7px;color:#cdbf86;flex:none}
+.arrow{color:var(--dim);width:10px;flex:none;transition:.15s}.row.open .arrow{transform:rotate(90deg)}
+.rd{display:none;border-top:1px solid #34322d;padding:6px 12px 8px 30px;font-size:12px;color:#cfcfcf}
+.row.open .rd{display:block}
+.rd div{display:flex;justify-content:space-between;padding:2px 0}.rd i{font-style:normal;color:var(--dim)}
+.foot{margin-top:10px;font-size:11px;color:var(--dim);line-height:1.5}
+.warn{color:#e58b72}
+/* perf mode */
+.levels{display:flex;gap:8px;margin:6px 0 12px}
+.lv{flex:1;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 10px;cursor:pointer}
+.lv.cur{border-color:var(--gold);background:#2a2412}
+.lv b{color:var(--gold);font-weight:normal;display:block;margin-bottom:2px}
+.lv span{font-size:11px;color:var(--dim);display:block;line-height:1.4}
+.lv em{font-style:normal;color:var(--green);font-size:12px;display:block;margin-top:5px}
+.cmp{display:flex;align-items:center;gap:10px;margin:4px 0 10px;font-size:12px}
+.cmp .track{max-width:360px}
+.sw{width:34px;height:16px;border-radius:9px;background:#444;position:relative;display:inline-block;cursor:pointer;flex:none}
+.sw:after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#bbb;transition:.15s}
+.sw.on{background:#6b5a1e}.sw.on:after{left:20px;background:var(--gold)}
+.sw.lock{opacity:.4;cursor:not-allowed}
+.fr{display:flex;align-items:center;gap:10px;padding:7px 10px;border-top:1px solid #34322d;font-size:12px}
+.fr:first-child{border-top:0}
+.fr .nm{width:150px;font-size:12px}
+.fr .what{flex:1;color:#cfcfcf}.fr .what small{display:block;color:var(--dim);font-size:11px}
+.fr .save{width:90px;text-align:right;color:var(--green)}
+.fr.skip{opacity:.45}
+.grp{background:var(--card);border:1px solid var(--line);border-radius:8px}
+.ask{border:1px dashed #6b5a1e;border-radius:8px;padding:9px 12px;font-size:12px;color:#d8c98a;margin-top:16px;background:#1b1a14}
+</style></head><body>
+<div class="win">
+ <div class="crumb"><b>Cinematic</b> &gt; Community &gt; Profiler</div>
+ <div class="pills">
+  <span class="pill" data-p="graph">Graph &amp; recording</span>
+  <span class="pill cur new" data-p="feat">By feature</span>
+  <span class="pill new" data-p="perf">Performance mode</span>
+ </div>
+
+ <!-- Graph & recording: today's page, unchanged -->
+ <div class="page" id="graph">
+  <div class="grp" style="padding:20px;color:var(--dim);font-size:12px">The page as it is today: the five-minute graph, Record, Stop, Copy report. Nothing moves; the two new tabs sit beside it.</div>
+ </div>
+
+ <!-- By feature -->
+ <div class="page cur" id="feat">
+  <div class="bar">
+   <span class="dim">Recording</span><span class="btn cur">Last one: 2 min, in a city, 40 plates</span><span class="btn">Older…</span>
+   <span style="flex:1"></span>
+   <span class="btn">Copy report</span><span class="btn">Record again</span>
+  </div>
+  <div class="bar" id="sit">
+   <span class="dim">When</span>
+   <span class="btn cur" data-s="all">Whole recording</span><span class="btn" data-s="still">Standing still</span>
+   <span class="btn" data-s="walk">Moving</span><span class="btn" data-s="fight">In a fight</span>
+  </div>
+  <div class="sum" id="sum"></div>
+  <div id="rows"></div>
+  <div class="foot">Each feature's cost is the time its own code took, added up from the recording's timers. The shared engine (the update tick and the frames pass that every fade goes through) is shown apart, not split between features.
+   <br>Costs are Cinematic's Lua time only, not the game's own drawing. <span class="warn">Sample numbers in this mock, from the city bench run.</span></div>
+ </div>
+
+ <!-- Performance mode -->
+ <div class="page" id="perf">
+  <h3>Performance mode <small>slows or turns off the costly parts, never the fades you see</small></h3>
+  <div class="levels" id="levels"></div>
+  <div class="cmp"><span class="dim" style="width:120px">Cinematic's cost</span>
+   <div class="track"><div class="fill" id="cmpfill" style="width:100%"></div></div><span id="cmptxt">0.22 ms a frame</span></div>
+  <div class="dim" style="margin:-4px 0 10px">Estimate from your last recording (a city, 40 plates). The Profiler's next recording shows the real saving.</div>
+
+  <h3>What this level changes <small>tick a line off to keep it as it is</small></h3>
+  <div class="grp" id="changes"></div>
+
+  <h3>Choose it for me</h3>
+  <div class="grp"><div class="fr"><span class="nm">Switch automatically</span>
+    <span class="what">Use the next level up while your frame rate is under
+      <span class="btn" style="margin:0 4px">45 fps</span> for 10 seconds, and back when it recovers.
+      <small>Off by default. Uses the frame rate the game already reports; no extra timer.</small></span><span class="sw" id="auto"></span></div>
+   <div class="fr"><span class="nm">Only in</span>
+    <span class="what"><span class="btn cur">Everywhere</span> <span class="btn">Cities</span> <span class="btn">Raids and dungeons</span> <span class="btn">Fights</span></span></div>
+  </div>
+  <div class="ask">Decided: both new tabs live on the Profiler page. Still open: whether the level is saved per character or per account, and whether the automatic switch is in the first version.</div>
+ </div>
+</div>
+
+<script>
+// Sample numbers (ms a frame): the city bench run, scaled to the game's ms. Not measured in game.
+var FEATS = {
+ all:  [["Nameplates",0.052,"plates",[["Plate pass (fades, rolls)",0.034],["Names",0.014],["Keeper",0.004]]],
+        ["Fading UI frames",0.029,"frames",[["Frames pass",0.014],["Frame scan and watch",0.015]]],
+        ["Shoulder Cam",0.013,"camera",[["Follower",0.013]]],
+        ["Cooldown icons",0.006,"frames",[["Ready icons",0.006]]],
+        ["Everything else (21 features, each under 0.01)",0.061,"",[]]],
+ still:[["Nameplates",0.028,"plates",[["Plate pass",0.019],["Names",0.008],["Keeper",0.001]]],
+        ["Fading UI frames",0.015,"frames",[["Frames pass",0.010],["Frame scan and watch",0.005]]],
+        ["Shoulder Cam",0.009,"camera",[["Follower",0.009]]],
+        ["Cooldown icons",0.003,"frames",[["Ready icons",0.003]]],
+        ["Everything else (21 features, each under 0.01)",0.036,"",[]]],
+ walk: [["Nameplates",0.064,"plates",[["Plate pass",0.040],["Names",0.017],["Keeper",0.007]]],
+        ["Fading UI frames",0.036,"frames",[["Frames pass",0.020],["Frame scan and watch",0.016]]],
+        ["Shoulder Cam",0.018,"camera",[["Follower",0.018]]],
+        ["Cooldown icons",0.008,"frames",[["Ready icons",0.008]]],
+        ["Everything else (21 features, each under 0.01)",0.070,"",[]]],
+ fight:[["Vitals",0.089,"vision",[["Draw loop",0.089]]],
+        ["Fading UI frames",0.050,"frames",[["Frames pass",0.039],["Frame scan and watch",0.011]]],
+        ["Cooldown icons",0.029,"frames",[["Ready icons",0.029]]],
+        ["Nameplates",0.021,"plates",[["Plate pass",0.014],["Names",0.007]]],
+        ["Everything else (24 features, each under 0.01)",0.070,"",[]]]
+};
+var SHARED = {all:0.059,still:0.040,walk:0.075,fight:0.110};
+function fmt(x){return x.toFixed(3)}
+function drawFeat(s){
+ var f=FEATS[s],sh=SHARED[s],tot=sh,i,html="";
+ f.forEach(function(r){tot+=r[1]});
+ var max=Math.max.apply(null,f.map(function(r){return r[1]}).concat([sh]));
+ document.getElementById("sum").innerHTML=
+  '<div><b>'+fmt(tot)+' ms</b><span>Cinematic a frame, '+(tot/11.5*100).toFixed(1)+'% of an 11.5 ms frame</span></div>'+
+  '<div><b>'+f[0][0]+'</b><span>costliest feature, '+fmt(f[0][1])+' ms</span></div>'+
+  '<div><b>'+Math.round(sh/tot*100)+'%</b><span>shared engine, in no feature\'s name</span></div>';
+ f.forEach(function(r){
+  var d=r[3].map(function(p){return '<div><span>'+p[0]+'</span><i>'+fmt(p[1])+' ms</i></div>'}).join("")||'<div><i>Nothing over 0.01 ms alone. Listed in the full report.</i></div>';
+  html+='<div class="row"><div class="rh"><span class="arrow">&#9656;</span><span class="nm">'+r[0]+'</span>'+
+   '<div class="track"><div class="fill" style="width:'+(r[1]/max*100)+'%"></div></div>'+
+   '<span class="ms">'+fmt(r[1])+' ms</span><span class="pc">'+Math.round(r[1]/tot*100)+'%</span>'+
+   (r[2]?'<span class="tag">'+r[2]+'</span>':'<span class="tag" style="visibility:hidden">x</span>')+'</div><div class="rd">'+d+'</div></div>';
+ });
+ html+='<div class="row shared"><div class="rh"><span class="arrow">&#9656;</span><span class="nm">Shared engine</span>'+
+  '<div class="track"><div class="fill" style="width:'+(sh/max*100)+'%"></div></div>'+
+  '<span class="ms">'+fmt(sh)+' ms</span><span class="pc">'+Math.round(sh/tot*100)+'%</span><span class="tag">update tick</span></div>'+
+  '<div class="rd"><div><span>CineMode decision, Calm Timer</span><i>named in the next recording</i></div>'+
+  '<div><span>Letterbox, tint, music, CVars</span><i>named in the next recording</i></div>'+
+  '<div><span>Not yet named</span><i>'+fmt(sh*0.7)+' ms</i></div></div></div>';
+ document.getElementById("rows").innerHTML=html;
+ [].forEach.call(document.querySelectorAll("#rows .rh"),function(h){h.onclick=function(){h.parentNode.classList.toggle("open")}});
+}
+document.getElementById("sit").onclick=function(e){var s=e.target.getAttribute("data-s");if(!s)return;
+ [].forEach.call(this.querySelectorAll("[data-s]"),function(b){b.classList.toggle("cur",b===e.target)});drawFeat(s)};
+drawFeat("all");
+
+// Performance mode
+var LEVELS=[
+ {n:"Off",d:"Everything as set on its page.",save:0,pct:0},
+ {n:"Light",d:"Slower checks. Nothing you see changes.",save:0.012,pct:5},
+ {n:"Balanced",d:"Plates, frames and Vitals update at half pace.",save:0.06,pct:27},
+ {n:"Minimum",d:"Balanced, plus the extras off.",save:0.10,pct:45}];
+var CH=[ // [feature, what, small, saving by level (Light,Balanced,Minimum), lockedFrom]
+ ["Hover probe","Looks under the mouse every 0.15 s","was 0.06 s. A frame comes up a moment later.",[.002,.002,.002]],
+ ["Effect rows","Asked every 0.3 s","was 0.1 s",[.003,.003,.003]],
+ ["Plate rolls","Every 4 s","was 2 s. A new plate's look settles a little later.",[.004,.004,.004]],
+ ["Nameplates","Fades step at half pace","about 30 steps a second, still smooth",[0,.017,.017]],
+ ["Fading UI frames","Frames pass at half pace","fades step about 30 times a second",[0,.022,.022]],
+ ["Vitals","Draws every 1/20 s","was every 1/40 s while health is hidden",[0,.015,.015]],
+ ["Cooldown icons","Slides snap, no easing","",[0,0,.008]],
+ ["Weather and tint drift","Off","the tint stays; the slow drift stops",[0,0,.010]],
+ ["Music fades","Off, music switches at once","",[0,0,.006]],
+ ["Plate fades","Snap on and off","",[0,0,.012]]];
+// (Each level's saving is the sum of its lines, so the card and the list agree.)
+LEVELS.forEach(function(l,i){if(!i)return;l.save=CH.reduce(function(a,c){return a+c[3][i-1]},0);l.pct=Math.round(l.save/0.22*100)});
+var lvl=2,off={};
+function drawPerf(){
+ document.getElementById("levels").innerHTML=LEVELS.map(function(l,i){
+  return '<div class="lv'+(i===lvl?' cur':'')+'" data-l="'+i+'"><b>'+l.n+'</b><span>'+l.d+'</span>'+(l.save?'<em>about '+l.pct+'% less, '+l.save.toFixed(3)+' ms</em>':'<em style="color:var(--dim)">0.22 ms a frame as now</em>')+'</div>'}).join("");
+ var h="",saved=0;
+ CH.forEach(function(c,i){
+  var s=lvl>0?c[3][Math.min(lvl,3)-1]:0; var skip=off[i];
+  if(!s){return}
+  if(!skip)saved+=s;
+  h+='<div class="fr'+(skip?' skip':'')+'"><span class="nm">'+c[0]+'</span><span class="what">'+c[1]+'<small>'+c[2]+'</small></span><span class="save">'+(skip?'kept':'-'+s.toFixed(3)+' ms')+'</span><span class="sw'+(skip?'':' on')+'" data-c="'+i+'"></span></div>'});
+ h+='<div class="fr"><span class="nm">Always as set</span><span class="what">CineMode itself, the UI fade, the letterbox, Calm Timer, your combat rows<small>Performance mode never touches these.</small></span><span class="save"></span><span class="sw on lock"></span></div>';
+ document.getElementById("changes").innerHTML=lvl===0?'<div class="fr"><span class="what">Off: nothing is changed.</span></div>':h;
+ var now=0.22-saved; document.getElementById("cmpfill").style.width=(now/0.22*100)+"%";
+ document.getElementById("cmptxt").textContent=now.toFixed(3)+" ms a frame"+(saved?" (was 0.220)":"");
+ [].forEach.call(document.querySelectorAll(".lv"),function(e){e.onclick=function(){lvl=+e.getAttribute("data-l");off={};drawPerf()}});
+ [].forEach.call(document.querySelectorAll("#changes .sw[data-c]"),function(e){e.onclick=function(){var c=e.getAttribute("data-c");off[c]=!off[c];drawPerf()}});
+}
+drawPerf();
+document.getElementById("auto").onclick=function(){this.classList.toggle("on")};
+[].forEach.call(document.querySelectorAll(".pill"),function(p){p.onclick=function(){
+ [].forEach.call(document.querySelectorAll(".pill"),function(q){q.classList.toggle("cur",q===p)});
+ [].forEach.call(document.querySelectorAll(".page"),function(g){g.classList.toggle("cur",g.id===p.getAttribute("data-p"))})}});
+</script>
+</body></html>

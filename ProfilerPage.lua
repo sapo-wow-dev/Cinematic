@@ -518,6 +518,8 @@ timerText:SetPoint("TOP", 0, -6)
 local timerNote = timer:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 timerNote:SetPoint("TOP", timerText, "BOTTOM", 0, -3)
 local doneAt, shownSecond
+local waiting = false -- the settings pages are being made before the recording starts
+timerNote:SetWidth(360)
 -- (once done, a click opens the Profiler page; it takes the mouse only then)
 timer:SetScript("OnMouseUp", function(self)
 	self:Hide()
@@ -528,7 +530,9 @@ hooksecurefunc("SetItemRef", function(link) -- (the chat line's link, Profiler.l
 end)
 ns.SetOnUpdate(timer, function(self)
 	local left, deep = ns.ProfileTimeLeft()
+	if waiting and not left then return end -- (text set once by ShowProfileWaiting)
 	if left then
+		if waiting then waiting = false; self:SetHeight(50) end
 		if doneAt then self:EnableMouse(false) end
 		doneAt = nil
 		local second = math.ceil(left)
@@ -551,9 +555,23 @@ ns.SetOnUpdate(timer, function(self)
 	end
 end)
 function ns.ShowProfileTimer()
-	doneAt, shownSecond = nil, nil
+	doneAt, shownSecond, waiting = nil, nil, false
+	timer:SetHeight(50)
 	timer:EnableMouse(false)
 	timer:Show()
+end
+-- The same box while the pages still waiting are made first (so a start from
+-- /cine profiler doesn't look like nothing happened). One call, no per-frame text.
+function ns.ShowProfileWaiting()
+	doneAt, shownSecond, waiting = nil, nil, true
+	timerText:SetText(L["Getting ready to record"])
+	timerNote:SetText(L["Making the settings pages still waiting first, a little a frame: the recording starts once they're made."])
+	timer:SetHeight(76)
+	timer:EnableMouse(false)
+	timer:Show()
+end
+function ns.HideProfileWaiting()
+	if waiting then waiting = false; timer:SetHeight(50); timer:Hide() end
 end
 
 -- A recording: the page's Record button, with its options (how long,
@@ -583,11 +601,13 @@ local function StartRecording(seconds, deep)
 		pagesFirst.pending = true
 		local queued = ns.MakeLazyPagesSoon("a CPU recording", nil, function()
 			pagesFirst.pending = false
+			ns.HideProfileWaiting()
 			ns.Log("cpu", ("%d settings pages made before the recording (made ahead in the background after a reload)")
 				:format(waiting))
 			StartRecording(seconds, deep)
 		end)
 		if queued then
+			ns.ShowProfileWaiting()
 			ns.Print(L["Making the settings pages still waiting first, a little a frame: the recording starts once they're made."])
 			return
 		end
@@ -690,8 +710,9 @@ function ns.CreateProfilerPanel(kit)
 	-- { key, label, width } each, the first the name (as wide as is left,
 	-- with a bar behind it of the sorted figure); cell(row, key) gives a
 	-- cell's text. onSort(key) when a header's clicked.
-	local function Table(anchor, columns, onSort, onEnter)
-		local tableFrame = CreateFrame("Frame", nil, content)
+	-- (parent: where the table lives when it isn't the page itself: a tab's frame.)
+	local function Table(anchor, columns, onSort, onEnter, parent)
+		local tableFrame = CreateFrame("Frame", nil, parent or content)
 		tableFrame:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -8)
 		tableFrame:SetPoint("RIGHT", content, "RIGHT", -16, 0)
 		tableFrame:SetHeight(ROW_HEIGHT)
@@ -812,6 +833,16 @@ function ns.CreateProfilerPanel(kit)
 		return tableFrame
 	end
 
+	-- Two folder tabs under the switch: the page as it was (Recording, adopted
+	-- below, at the end) and By feature (ProfilerFeatures.lua's roll-up of the last
+	-- recording). Made before anything else is put on the page: Adopt takes what's
+	-- made on content after this onto the first tab.
+	local DrawFeatures -- (below)
+	local tabHosts, PickTab, TabsShown, Adopt = ns.PageTabsBelow(content, switch, {
+		{ L["Recording"], L["The graph, every addon's figure and the recording of Cinematic's own parts."] },
+		{ L["By feature"], L["The last recording by feature: what each part of Cinematic costs."] },
+	}, "Profiler/tab", nil, nil, 1, function(i) if i == 2 and DrawFeatures then DrawFeatures() end end)
+
 	-- Clear all data, beside the switch.
 	StaticPopupDialogs.CINEMATIC_PROFILER_CLEAR = {
 		text = L["Clear the Profiler's graph and its last recording, here and in what's saved? (The game's own " ..
@@ -826,6 +857,7 @@ function ns.CreateProfilerPanel(kit)
 	local clear = Button(L["Clear all data"], 130, L["Clears the graph's samples and the last recording, " ..
 		"here and in what's saved."], function() ns.ShowPopup("CINEMATIC_PROFILER_CLEAR") end)
 	clear:SetPoint("TOPRIGHT", content, "TOPRIGHT", -16, -14)
+	clear.noAdopt = true -- (stays on the page beside the title, whichever tab is open)
 	-- Show on screen, on the title's row left of Clear all data: the readout
 	-- (above). (Beside the switch it sat alone under the title: the page switch
 	-- moves up beside the title, its label hidden. The user's shot, 2026-12-05.)
@@ -837,6 +869,7 @@ function ns.CreateProfilerPanel(kit)
 		end)
 	local onScreenText = onScreen.Text or onScreen.text
 	onScreen:SetPoint("RIGHT", clear, "LEFT", -((onScreenText and onScreenText:GetStringWidth() or 90) + 20), 0)
+	onScreen.noAdopt = true
 
 	-- The graph, and its figures under it in tiles.
 	local graphHeader = kit.Header(content, L["The game's figure, the last five minutes"], switch, -16)
@@ -1445,10 +1478,95 @@ function ns.CreateProfilerPanel(kit)
 		if used == 0 then partTable:Hide() end
 	end
 
+	-- By feature: the last recording's parts filed under the feature each belongs to
+	-- (ns.ProfileRollup), one row a feature, the shared engine and what no rule
+	-- names last. Worked out when the tab is picked or the recording changes, not
+	-- every second (the recording is one saved table, so the same table is the same
+	-- answer).
+	local featureHost = tabHosts[2]
+	local featureNote = featureHost:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+	featureNote:SetPoint("TOPLEFT", featureHost, "TOPLEFT", 0, 0)
+	featureNote:SetPoint("RIGHT", content, "RIGHT", -16, 0)
+	featureNote:SetJustifyH("LEFT")
+	local featureSort, featuresFor, featuresSort, featuresApprox = "ms", nil, nil, nil
+	local featureRows = nil -- (the roll-up's list, kept while the recording and the sort are the same)
+	local function FeatureTip(row)
+		local data = row.data
+		if not data then return end
+		GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+		GameTooltip:SetText(data.name, 1, 0.82, 0)
+		GameTooltip:AddLine(L["%.4f ms a frame"]:format(data.ms), 1, 1, 1)
+		if data.shared then
+			GameTooltip:AddLine(L["The update tick and the rules every feature goes through: not split between features."], 0.7, 0.7, 0.7, true)
+		elseif data.unmapped then
+			GameTooltip:AddLine(L["Timers no feature claims yet."], 0.7, 0.7, 0.7, true)
+		end
+		for i, part in ipairs(data.parts) do
+			if i > 10 then break end
+			GameTooltip:AddDoubleLine(part.name, ("%.4f"):format(part.ms), 0.8, 0.8, 0.8, 1, 1, 1)
+		end
+		GameTooltip:Show()
+	end
+	local featureTable = Table(featureNote, {
+		{ "name", L["Feature"] }, { "ms", L["ms a frame"], 80 }, { "share", L["Share"], 60 },
+		{ "top", L["Biggest part"], 230 },
+	}, function(key)
+		featureSort = key == "name" and "name" or "ms"
+		DrawFeatures()
+	end, FeatureTip, featureHost)
+	function DrawFeatures()
+		if not featureHost:IsShown() then return end
+		featureTable:ShowSort(featureSort)
+		local last = ns.lastProfile
+		featureNote:SetText(last and L["The last recording by feature. Each part's time is filed under the feature whose code it is; " ..
+			"the shared engine (the update tick and the rules every feature asks) stays apart. Hover a row for its parts."]
+			or L["No recording yet. Record one on the Recording tab."])
+		if not (last and ns.ProfileRollup) then
+			featureTable:Hide()
+			return
+		end
+		if featuresFor ~= last or featuresSort ~= featureSort then
+			local rows, _, approx = ns.ProfileRollup(last)
+			featureRows, featuresFor, featuresSort, featuresApprox = rows, last, featureSort, approx
+			if featureSort == "name" then
+				table.sort(featureRows, function(a, b)
+					local ra, rb = ns.ProfileFeatureRank(a), ns.ProfileFeatureRank(b)
+					if ra ~= rb then return ra < rb end
+					return a.name:lower() < b.name:lower()
+				end)
+			end
+		end
+		if featuresApprox then
+			featureNote:SetText(featureNote:GetText() .. " " .. L["(An older recording: its parts overlap, so these add up to " ..
+				"more than the total. Record again.)"])
+		end
+		local biggest, total = 0.0001, math.max(last.total, 0.0001)
+		for _, feature in ipairs(featureRows) do biggest = math.max(biggest, feature.ms) end
+		featureTable:Show()
+		featureTable:Fill(#featureRows, function(row, i)
+			local feature = featureRows[i]
+			row.data = feature
+			row.cells[1]:SetText(feature.name)
+			row.cells[1]:SetTextColor(feature.shared and 0.7 or 1, feature.shared and 0.7 or 1, feature.shared and 0.7 or 1)
+			row.cells[2]:SetText(("%.3f"):format(feature.ms))
+			row.cells[3]:SetText(("%.0f%%"):format(feature.ms * 100 / total))
+			local part = feature.parts[1]
+			row.cells[4]:SetText(part and ("%s %.3f"):format(part.name, part.ms) or "")
+			if feature.unmapped then
+				featureTable.Bar(row, feature.ms / biggest, 0.9, 0.35, 0.25)
+			elseif feature.shared then
+				featureTable.Bar(row, feature.ms / biggest, 0.6, 0.6, 0.6, 0.3)
+			else
+				featureTable.Bar(row, feature.ms / biggest, 1, 0.82, 0)
+			end
+		end)
+	end
+
 	function Refresh()
 		DrawGraph()
 		DrawAddons()
 		DrawRecording()
+		DrawFeatures()
 		local on = PageOn() and true or false
 		local busy = ns.IsProfiling() or armedSeconds ~= nil
 		record:SetText(busy and L["Stop"] or L["Record"])
@@ -1459,6 +1577,7 @@ function ns.CreateProfilerPanel(kit)
 	local pageShown = kit.PageShown(Refresh, content)
 	canvas:SetScript("OnShow", function(...)
 		pageShown(...)
+		TabsShown()
 		onSample = DrawGraph
 	end)
 	canvas:SetScript("OnHide", function() onSample = nil end)
@@ -1486,7 +1605,9 @@ function ns.CreateProfilerPanel(kit)
 	graph:SetScript("OnSizeChanged", DrawGraph)
 	-- (The page's parts, for the perf test's Profiler page windows and timings:
 	-- Dev/PerfTest.lua profilerpage.)
-	ns.profilerPageParts = { graph = graph, addonTable = addonTable, partTable = partTable,
+	Adopt(switch) -- (the page as it was: onto the Recording tab)
+	ns.profilerPageParts = { graph = graph, addonTable = addonTable, partTable = partTable, featureTable = featureTable,
+		DrawFeatures = DrawFeatures, PickTab = PickTab, tabHosts = tabHosts,
 		DrawGraph = DrawGraph, DrawAddons = DrawAddons, DrawRecording = DrawRecording, ReadAddons = ReadAddons }
 	end
 	ns.LazyPageBody(canvas, "Profiler", MakeBody)

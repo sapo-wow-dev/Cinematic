@@ -788,6 +788,40 @@ ns.TestKit.Define({
 			r:Verdict(on, on and "CineMode on" or ("CineMode on (why off: %s)"):format(tostring(ns.cineOffWhy)))
 			r:Sleep(1.5) -- (its fade done: the passes settled)
 		end },
+		-- (2026-12-17, the By feature tab: one short recording, normal not deep, the tick's parts by their
+		-- own time and rolled up by feature, with the tick's own code left over. Nothing to do but stand.)
+		{ key = "ownfeatures", title = "cost by feature, own times", seconds = 14, run = function(r)
+			if not ns.lastCinematic then return r:Skip("CineMode not on") end
+			if not (ns.StartProfile and ns.ProfileRollup) then return r:Skip("no profiler rollup") end
+			local before = ns.lastProfile
+			if not ns.StartProfile(14, true, false) then return r:Skip("a recording is already running") end
+			r:Sleep(10)
+			local summary = StopQuiet(before)
+			if not (summary and summary.sections) then return r:Verdict(false, "no recording came back") end
+			local list, total, approx = ns.ProfileRollup(summary)
+			local sum = 0
+			for _, f in ipairs(list) do sum = sum + f.ms end
+			r:Log(("recorded %.0f s at %.0f fps: %.3f ms a frame in our rows, the features add to %.3f"):format(
+				summary.seconds or 10, summary.fps or 0, total or 0, sum))
+			for _, f in ipairs(list) do
+				local top = f.parts and f.parts[1]
+				r:Log(("  %-26s %.3f ms  %s"):format(f.name, f.ms, top and ("%s %.3f"):format(top.name, top.ms) or ""))
+			end
+			for _, s in ipairs(summary.sections) do
+				if s.name == "Update tick" then
+					local own, kids = s.own or 0, 0
+					for _, c in ipairs(s.children or {}) do
+						kids = kids + (c.own or 0)
+						if (c.own or c.ms) > 0.01 then
+							r:Log(("  tick part %-34s ms %.3f own %.3f x%.1f"):format(c.name, c.ms, c.own or -1, c.calls or 0))
+						end
+					end
+					r:Log(("the tick %.3f ms: its own code %.3f, its parts' own %.3f, together %.3f"):format(s.ms, own, kids, own + kids))
+					r:Verdict(math.abs(own + kids - s.ms) < 0.02 * s.ms + 0.002 and not approx,
+						"the tick's own and its parts' own add up to the tick")
+				end
+			end
+		end },
 		{ key = "frames", title = "frames pass", seconds = 3, run = function(r)
 			if not ns.lastCinematic then return r:Skip("CineMode not on") end
 			-- (Every part, its ms and KB a call: 2026-12-03 /perf, the whole

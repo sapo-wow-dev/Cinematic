@@ -35,6 +35,7 @@ Locales\zhCN.lua
 Locales\zhTW.lua
 Diagnostics.lua
 Profiler.lua
+ProfilerFeatures.lua
 Graphics.lua
 Core.lua
 Migrations.lua

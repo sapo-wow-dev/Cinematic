@@ -43,10 +43,49 @@ local stepNames = {} -- [function] = name, for the tick's steps (see ns.ProfileS
 local wrappedCalls, markCalls = 0, {}
 local localNames = {} -- names for local functions run as steps (ns.ProfileName)
 
+-- Each timed part's OWN time, the part of its time no part inside it covers
+-- (2026-12-17, the Profiler page's By feature tab: the parts are listed flat under
+-- their section at any depth, so adding them up counts a nested one twice, and
+-- the section's rows add up to more than its time). The parts open now are a
+-- stack (kidDepth, by thread: not in a coroutine, a page build that stops across
+-- frames): kidMs[d] is what the parts closed inside the part at depth d took,
+-- taken off its time as it closes. A part reported by ns.ProfileAdd with its start
+-- (Frames.lua's batch, "tick: calm checks"...) covers the closed parts inside its
+-- stretch: they are its parts, not the one open part's, so it takes only the rest.
+-- closedStart/closedMs: the closed parts of the open ones, each open part's from
+-- closedBase[d] up (a part closing drops its own and adds itself). Profiling only;
+-- the arrays are reused, no table per call.
+local kidMs, kidDepth, markDepths = {}, 0, {}
+local closedStart, closedMs, closedBase, closedTop = {}, {}, {}, 0
+local COVER_EDGE = 0.005 -- (ms: a stretch's start read a call before or after the part's)
+
+local function OpenKids(depth)
+	kidDepth = depth
+	kidMs[depth] = 0
+	closedBase[depth] = closedTop
+end
+
+-- The part at depth closed (started, ms): its own time, and itself among its parent's.
+-- Returns its own time.
+local function CloseKids(depth, started, ms)
+	local own = ms - (kidMs[depth] or 0)
+	if own < 0 then own = 0 end
+	closedTop = closedBase[depth] or 0
+	kidDepth = depth - 1
+	if depth > 1 then
+		kidMs[depth - 1] = (kidMs[depth - 1] or 0) + ms
+		closedTop = closedTop + 1
+		closedStart[closedTop], closedMs[closedTop] = started, ms
+	else
+		closedTop = 0
+	end
+	return own
+end
+
 local function Stat(list, name)
 	local stat = list[name]
 	if not stat then
-		stat = { time = 0, calls = 0, kb = 0, max = 0 }
+		stat = { time = 0, calls = 0, kb = 0, max = 0, own = 0 }
 		list[name] = stat
 	end
 	return stat
@@ -259,7 +298,7 @@ local function NoteFrameEnd(ms, game, covered)
 	run.frameNow, run.framePrev = prev, now
 	prev.n = 0
 end
-local function Record(name, isSection, ms, kb, parentName, nested, started, point)
+local function Record(name, isSection, ms, kb, parentName, nested, started, point, own)
 	local stat
 	if isSection then
 		stat = Stat(sections, name)
@@ -286,6 +325,7 @@ local function Record(name, isSection, ms, kb, parentName, nested, started, poin
 		stat = Stat(parent.children, name)
 	end
 	stat.time = stat.time + ms
+	stat.own = stat.own + (own or ms) -- (own: what no part inside it covers, see kidMs)
 	stat.calls = stat.calls + 1
 	if nested then
 		stat.nested = (stat.nested or 0) + nested
@@ -301,7 +341,7 @@ end
 -- (A settings page made ahead stops between frames inside timed calls: the
 -- time and garbage while stopped, ns.pageBuildPause, aren't theirs. Options.lua.)
 local noPause = { ms = 0, kb = 0 }
-local function Finish(name, isSection, parentName, started, memory, pausedMs, pausedKb, before, ...)
+local function Finish(name, isSection, parentName, started, memory, pausedMs, pausedKb, before, depth, ...)
 	-- (Only a call inside the build can span a stop: the stepper's own time,
 	-- out on the main thread, is all its own.)
 	local pause = coroutine.running() and ns.pageBuildPause or noPause
@@ -312,16 +352,19 @@ local function Finish(name, isSection, parentName, started, memory, pausedMs, pa
 		current = nil
 		wipe(open) -- (a part that errored never closed)
 	end
+	-- (depth: where it sat among the open parts, nil in a coroutine; a section ends them all.)
+	local own = ms
+	if depth then own = CloseKids(depth, started, ms) end
 	if ns.profiling and run then
-		Record(name, isSection, ms, kb, parentName, wrappedCalls - before, started)
+		Record(name, isSection, ms, kb, parentName, wrappedCalls - before, started, nil, own)
 	end
 	return ...
 end
 
 -- A section run protected (see ns.Profiled): its time recorded, then its
 -- error passed on as it was.
-local function FinishSection(name, started, memory, pausedMs, pausedKb, before, ok, ...)
-	Finish(name, true, nil, started, memory, pausedMs, pausedKb, before)
+local function FinishSection(name, started, memory, pausedMs, pausedKb, before, depth, ok, ...)
+	Finish(name, true, nil, started, memory, pausedMs, pausedKb, before, depth)
 	if not ok then
 		error((...), 0)
 	end
@@ -360,14 +403,20 @@ local function Run(name, fn, ...)
 	local thread = coroutine.running()
 	local pause = thread and ns.pageBuildPause or noPause
 	wrappedCalls = wrappedCalls + 1
+	-- (Its place among the open parts: a section is the first, whatever was left open by an error.)
+	local depth
+	if not thread then
+		depth = parentName == nil and 1 or kidDepth + 1
+		OpenKids(depth)
+	end
 	if parentName == nil and not thread then
 		current = name
-		return FinishSection(name, clock(), Memory(), pause.ms, pause.kb, wrappedCalls, pcall(fn, ...))
+		return FinishSection(name, clock(), Memory(), pause.ms, pause.kb, wrappedCalls, depth, pcall(fn, ...))
 	end
 	if parentName == nil then
 		current = name
 	end
-	return Finish(name, parentName == nil, parentName, clock(), Memory(), pause.ms, pause.kb, wrappedCalls, fn(...))
+	return Finish(name, parentName == nil, parentName, clock(), Memory(), pause.ms, pause.kb, wrappedCalls, depth, fn(...))
 end
 ns.ProfileRun = Run
 
@@ -427,6 +476,10 @@ end
 -- only the two. Steps run one after another, so a stack pairs them.)
 function ns.ProfileMark()
 	markCalls[#markCalls + 1] = wrappedCalls
+	-- (Core's Step runs on the main thread, one open part more.)
+	local depth = current == nil and 1 or kidDepth + 1
+	OpenKids(depth)
+	markDepths[#markDepths + 1] = depth
 	return clock(), Memory()
 end
 
@@ -435,15 +488,25 @@ function ns.ProfileStep(fn, started, memory)
 	local kb = Memory() - memory
 	local before = markCalls[#markCalls]
 	markCalls[#markCalls] = nil
+	local depth = markDepths[#markDepths]
+	markDepths[#markDepths] = nil
 	-- (A step handed over wrapped, by ns.Profiled or a deep run, is timed by
 	-- its wrapper: recorded here too, it was listed twice, or in the same row
-	-- twice (SetEntryAlpha). 2026-11-28 audit B3.)
+	-- twice (SetEntryAlpha). 2026-11-28 audit B3. Its wrapper's time is the
+	-- step's, kept among its parent's parts as the wrapper closed it.)
 	if wrappers[fn] then
+		if depth then
+			kidDepth = depth - 1
+			-- (what its wrapper took goes up to the part above, its closed entry stays there)
+			if depth > 1 then kidMs[depth - 1] = (kidMs[depth - 1] or 0) + (kidMs[depth] or 0) end
+		end
 		return
 	end
+	local own = ms
+	if depth then own = CloseKids(depth, started, ms) end
 	if ns.profiling then
 		Record(stepNames[fn] or localNames[fn] or "(step)", current == nil, ms, kb, current,
-			before and wrappedCalls - before, started)
+			before and wrappedCalls - before, started, nil, own)
 	end
 end
 
@@ -459,9 +522,25 @@ end
 function ns.ProfileAdd(name, ms, kb, started)
 	if ns.profiling and run and current ~= nil then
 		if started then
-			Record(name, false, ms, kb or 0, current, nil, started)
+			-- (Its own time, for By feature (see kidMs): 0, it is a split of what was
+			-- running, whose own time holds it; except the update tick's "tick: ..."
+			-- stretches, one after another straight in the tick: the part of one the
+			-- closed parts inside it don't cover is its own, and the tick's no more.)
+			local own = 0
+			local top = kidDepth
+			if top > 0 and name:sub(1, 5) == "tick:" then
+				local covered, stop = 0, started + ms + COVER_EDGE
+				for i = (closedBase[top] or 0) + 1, closedTop do
+					local s, m = closedStart[i], closedMs[i]
+					if s >= started - COVER_EDGE and s + m <= stop then covered = covered + m end
+				end
+				own = ms - covered
+				if own < 0 then own = 0 end
+				kidMs[top] = (kidMs[top] or 0) + own
+			end
+			Record(name, false, ms, kb or 0, current, nil, started, nil, own)
 		else
-			Record(name, false, ms, kb or 0, current, nil, clock(), true)
+			Record(name, false, ms, kb or 0, current, nil, clock(), true, 0)
 		end
 	end
 end
@@ -677,8 +756,10 @@ local function Summary(lines)
 	local seconds = math.max(run.elapsed, 0.001)
 	local frames = math.max(run.frames, 1)
 	local function Row(name, stat)
+		-- (own: the time no part inside it covers, so the rows add up: By feature, ProfilerFeatures.lua)
 		return { name = name, ms = stat.time / frames, calls = stat.calls / frames, average = stat.time / stat.calls,
-			worst = stat.max, kb = stat.kb / seconds, nested = stat.nested and stat.nested / frames }
+			worst = stat.max, kb = stat.kb / seconds, nested = stat.nested and stat.nested / frames,
+			own = stat.own / frames }
 	end
 	local summary = { lines = lines, seconds = seconds, fps = frames / seconds, frameMs = seconds * 1000 / frames,
 		startState = run.startState, endState = State(), worst = run.worst, spikes = run.spikes,
@@ -767,6 +848,8 @@ function ns.StartProfile(seconds, quiet, deep)
 	wipe(sections)
 	wipe(counts)
 	wipe(stepNames)
+	kidDepth, closedTop = 0, 0 -- (no part open yet: see kidMs)
+	wipe(markDepths)
 	for key, value in pairs(ns) do
 		if type(value) == "function" then
 			stepNames[value] = key
