@@ -47,6 +47,7 @@ Exit 1 on a FAIL (guard: the commit is refused). Needs lupa (run.py).
 import concurrent.futures
 import copy
 import filecmp
+import hashlib
 import io
 import glob
 import os
@@ -301,6 +302,46 @@ def compare(base, new, changes, loose=False, pin_fails=()):
     return lines, fails
 
 
+_tree_hash = []
+_tree_hash_lock = threading.Lock()
+
+
+def worktree_hash():
+    """One id for everything a run reads from the working tree: every .lua, .toc and .xml file and all of
+    Tools/offline (what git archive gives the old side), by path and content. Once a run, about 0.3 s."""
+    with _tree_hash_lock:
+        if _tree_hash:
+            return _tree_hash[0]
+        h = hashlib.sha256()
+        skip = {".git", ".cache", "Logs", "Release", "__pycache__", ".claude"}
+        offline = os.path.join(ROOT, "Tools", "offline")
+        for top, dirs, files in os.walk(ROOT):
+            dirs[:] = sorted(d for d in dirs if d not in skip)
+            inside = top == offline or top.startswith(offline + os.sep)
+            for name in sorted(files):
+                if inside or name.endswith((".lua", ".toc", ".xml")):
+                    path = os.path.join(top, name)
+                    try:
+                        with open(path, "rb") as f:
+                            data = f.read()
+                    except OSError:
+                        continue
+                    h.update(os.path.relpath(path, ROOT).encode("utf-8", "replace") + b"\0")
+                    h.update(hashlib.sha256(data).digest())
+        _tree_hash.append(h.hexdigest())
+        return _tree_hash[0]
+
+
+def new_key(new, source, test, args):
+    """The run cache's key for the new code's cells: the working tree's content, or a commit's id plus the
+    harness and test copied in; None (not kept) for staged code or a folder."""
+    if new in (None, "worktree"):
+        return runcache.key("audit new", worktree_hash(), test, list(args))
+    sha = runcache.commit(new)
+    return sha and runcache.key("audit new", sha, test, list(args),
+                                files=[os.path.join(source, rel) for rel in list(HARNESS) + [test]])
+
+
 def diff(test, args, base_ref="HEAD", new="worktree", changes=(), loose=False, pins=True, code=None, say=print):
     # (code: diffs()' answer for (new code, where the harness and test come
     # from, a function giving the old code); say: where its NOTE lines go.)
@@ -328,7 +369,16 @@ def diff(test, args, base_ref="HEAD", new="worktree", changes=(), loose=False, p
         _, out_b = run_lua(old_code(), test, args, nopins=True)
         if cells(out_b):
             runcache.put(k, {"output": out_b})
-    _, out_n = run_lua(new_code, test, args)
+    # (The new code's cells too, kept for the same code: a re-run with the code unchanged, a release's second
+    # prerelease run after only docs or locale files changed, reads them back instead of running 795 tests.)
+    nk = new_key(new, source, test, args)
+    kept_n = runcache.get(nk)
+    if kept_n:
+        out_n = kept_n["output"]
+    else:
+        _, out_n = run_lua(new_code, test, args)
+        if cells(out_n):
+            runcache.put(nk, {"output": out_n})
     base, now = cells(out_b), cells(out_n)
     label = "%s %s" % (test, " ".join(args))
     if not now:
@@ -1063,6 +1113,12 @@ def selftest():
     check("side by side: an old code per source, every test in it before its first run",
           len(olds) == 2 and all("copy" not in w[w.index("run"):] for w in olds.values())
           and sorted(w.count("copy") for w in olds.values()) == [1, 2] and [f for _, f in answers] == [0, 0, 0])
+    # (The new code's cells are kept per working-tree content: the same tree and test the same key, another
+    # test or argument another, staged code none.)
+    k1, k2 = new_key("worktree", ROOT, "a.lua", ["x"]), new_key(None, ROOT, "a.lua", ["x"])
+    check("run cache: the new code's key is the working tree's, per test and arguments, none for staged code",
+          k1 == k2 and k1 != new_key("worktree", ROOT, "b.lua", ["x"]) and k1 != new_key("worktree", ROOT, "a.lua", [])
+          and new_key("staged", ROOT, "a.lua", []) is None)
     print("audit selftest: %s" % ("all passed" if fails == 0 else "%d FAILED" % fails))
     return fails
 
