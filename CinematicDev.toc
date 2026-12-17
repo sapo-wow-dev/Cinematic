@@ -342,6 +342,7 @@ Dev\PingTipTest.lua
 Dev\DotNameTest.lua
 Dev\SecretErrorTest.lua
 Dev\CombatTextKeepTest.lua
+Dev\CineCombatTextTest.lua
 Dev\CombatTextSpellsTest.lua
 Dev\GameSettingsEditTest.lua
 Dev\SelfTextProbe.lua
