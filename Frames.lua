@@ -2567,6 +2567,20 @@ local childLists = {} -- [depth] = a kept list of that depth's children (no tabl
 local function FindClicks(frame, list, depth)
 	if not ns.Reachable(frame) then return end
 	if ns.Flag(frame:IsMouseClickEnabled()) then list[#list + 1] = frame end
+	-- (2026-12-17, scrolling the main menu: "attempt to call a nil value" here,
+	-- twice. Not yet known which call was nil, so a frame with no GetChildren
+	-- is skipped and named once in the log, to find what it is.)
+	if type(frame.GetChildren) ~= "function" then
+		if not ns.clicksNoChildrenSeen then
+			-- (Kept as the text, for the click-through test's log: type, name, parent's name.)
+			local parent = frame.GetParent and frame:GetParent()
+			ns.clicksNoChildrenSeen = ("%s %s (parent %s, depth %d)"):format(
+				tostring(frame.GetObjectType and frame:GetObjectType()), tostring(frame.GetName and frame:GetName()),
+				tostring(parent and parent.GetName and parent:GetName()), depth)
+			ns.Log("clicks", "FindClicks: no GetChildren on " .. ns.clicksNoChildrenSeen)
+		end
+		return
+	end
 	local children = childLists[depth]
 	if not children then
 		children = {}
