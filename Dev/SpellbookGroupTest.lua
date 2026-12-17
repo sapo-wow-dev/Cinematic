@@ -374,5 +374,25 @@ ns.TestKit.Define({
 			r:Shot("the mouse on the " .. name .. ", its group Off")
 			CineOff(r)
 		end },
+		-- The Hover Groups page's try-it stage and cards, drawn in the game
+		-- (facelift 2026-12-17), a group turned Off: what the stage would say.
+		{ key = "stagepage", title = "the Hover Groups page: stage, cards and Show in row", handsOff = true,
+			run = function(r)
+			r:Set("mouseover", true)
+			r:Set("hoverGroups", { { name = "Test A", members = { "quests", "buffs" }, triggers = {} },
+				{ name = "Test Off", members = { "minimap" }, triggers = {}, off = true } })
+			ns.db.sectionsOpen = ns.db.sectionsOpen or {}
+			r:Keep("open", { ["Mouseover groups/name:Test A"] = ns.db.sectionsOpen["Mouseover groups/name:Test A"] })
+			ns.db.sectionsOpen["Mouseover groups/name:Test A"] = true
+			ns.OpenOptions("Mouseover groups")
+			r:Sleep(2)
+			local out = {}
+			r:Log(("stage says: quests -> %s (%s), minimap -> %s"):format(ns.HoverComesUp("quests", false, out),
+				table.concat(out, ","), ns.HoverComesUp("minimap", false, {})))
+			r:Verdict(ns.HoverComesUp("minimap", false, {}) == "blocked" and ns.HoverComesUp("quests", false, {}) == "group",
+				"the stage's answers: Off blocks, an On group brings its others")
+			r:Shot("the Hover Groups page: stage, cards, a group open with its Show in row")
+			ns.db.sectionsOpen["Mouseover groups/name:Test A"] = nil
+		end },
 	},
 })
