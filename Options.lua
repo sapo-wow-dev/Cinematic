@@ -28134,7 +28134,7 @@ function PageMakers.CreateMouseoverPanel()
 				-- Its icon: one you pick. Right-click: a default group's own back.
 				local preset = ns.HoverGroupPreset(group)
 				local icon = Take("headIcon", function() return IconTile(26) end)
-				At(icon, LEFT + 18, 4)
+				At(icon, LEFT + 18, math.floor((HEAD_HEIGHT - 26) / 2))
 				Raise(icon)
 				icon.icon:SetTexture(ns.HoverGroupIcon(group))
 				icon:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -28162,7 +28162,7 @@ function PageMakers.CreateMouseoverPanel()
 					Tooltip(box, L["The group's name: click to change it."])
 					return box
 				end)
-				At(nameBox, LEFT + 52, 7)
+				At(nameBox, LEFT + 52, math.floor((HEAD_HEIGHT - 20) / 2))
 				nameBox:SetWidth(NAME_WIDTH)
 				Raise(nameBox)
 				nameBox:SetText(group.name or "")
@@ -28435,7 +28435,8 @@ function PageMakers.CreateMouseoverPanel()
 					y = y + 14
 				end
 				-- (The card ends here: its box as tall as the group.)
-				y = y + CARD_PAD
+				-- (A shut card is its heading, centered: padding only under what it holds.)
+				if open or group.off then y = y + CARD_PAD end
 				card:SetHeight(y - cardTop)
 			end
 			dim = 1
