@@ -2604,7 +2604,33 @@ end
 
 function ns.EntryClicksBack(entry)
 	local list = entry.clicksOff
-	if not list or InCombatLockdown() then return end
+	if not list then return end
+	if InCombatLockdown() then
+		-- (The fight's lockdown already on, the event came after it: a frame the
+		-- game lets us change still gets its clicks back; a protected one can't be,
+		-- and stays in the list to be given back after the fight, said once in the
+		-- log. Only when locked: IsProtected costs nothing otherwise.)
+		local stuck = 0
+		for i = 1, #list do
+			local frame = list[i]
+			if ns.Reachable(frame) then
+				if frame.IsProtected and frame:IsProtected() then
+					stuck = stuck + 1
+					list[stuck] = frame
+				else
+					frame:SetMouseClickEnabled(true)
+				end
+			end
+		end
+		for i = #list, stuck + 1, -1 do list[i] = nil end
+		if stuck == 0 then
+			entry.clicksOff = nil
+		elseif not ns.clicksStuckSeen then
+			ns.clicksStuckSeen = ("%d frames of %s (%s) stay off for the fight"):format(stuck, tostring(entry.group), tostring(entry.name))
+			ns.Log("clicks", "fight began with the lockdown already on: " .. ns.clicksStuckSeen)
+		end
+		return
+	end
 	entry.clicksOff = nil
 	for i = 1, #list do
 		local frame = list[i]
