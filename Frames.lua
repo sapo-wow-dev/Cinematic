@@ -1638,6 +1638,9 @@ local function ScanTopLevelFrames()
 			end
 		end
 	end
+	-- (On ns: this file is at Lua's 200-local cap. Name -> ns.managedVersion at its last held look.)
+	local heldLookAt = ns.heldLookAt
+	if not heldLookAt then heldLookAt = {} ns.heldLookAt = heldLookAt end
 	for name in pairs(ns.db.extraFrames) do
 		local frame = _G[name]
 		if type(frame) == "table" and frame.GetFrameStrata and ns.Reachable(frame)
@@ -1646,11 +1649,21 @@ local function ScanTopLevelFrames()
 			-- EllesmereUI's full-screen EllesmereUIUnitFrames_Hider holds its
 			-- unit frames, made after login's prune. Faded, it hid them
 			-- whatever their rows said.)
-			if ns.HeldBuiltIn(frame) then
+			-- (Looked at again only when the managed list changed since its last
+			-- look: the look walks every managed frame's parents, and it ran for
+			-- every added frame on every scan round, 100 ms a round for a player
+			-- with 386 managed frames, B79 2026-12-17.
+			-- ns.perfOld.heldCheck: every round, as before.)
+			local version = ns.managedVersion or 0
+			if heldLookAt[name] == version and not (ns.perfOld and ns.perfOld.heldCheck) then
+				AddFrame(frame, "extra:" .. name)
+			elseif ns.HeldBuiltIn(frame) then
 				ns.ForgetExtraFrame(name)
+				heldLookAt[name] = nil
 				ns.Log("state", "dropped added frame " .. name .. ": it holds built-in frames")
 			else
 				AddFrame(frame, "extra:" .. name)
+				heldLookAt[name] = ns.managedVersion or 0 -- (after its own add: the version it was found at)
 			end
 		end
 	end
