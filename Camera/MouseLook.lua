@@ -175,9 +175,13 @@ function ns.BuildShoulderMouseLookTab(host, kit)
 	top:SetSize(1, 1)
 	top:SetPoint("TOPLEFT", host, "TOPLEFT", 0, 1)
 	local stack = kit.Stack(top, "check", true)
-	stack:Header(host, L["Mouse Look"])
-	stack:Note(host, L["Hides the cursor and turns the camera with the mouse, with no button held. Press the key again " ..
-		"to get the cursor back."], 440)
+	-- (No paragraph under the header: its words are the header's tip, as Wheel Zoom's, the user 2026-12-17.)
+	local header = stack:Header(host, L["Mouse Look"])
+	local tip = CreateFrame("Frame", nil, host)
+	tip:SetAllPoints(header)
+	tip:EnableMouse(true)
+	kit.Tooltip(tip, L["Hides the cursor and turns the camera with the mouse, with no button held. Press the key again " ..
+		"to get the cursor back."])
 	-- Its key, the same binding as the Keybinds page's row (set in either, both show it).
 	local keyLabel = stack:Add(kit.Label(host, "GameFontHighlight", L["Mouse Look on and off"]), "label")
 	keyLabel:SetSize(200, 24)
@@ -195,6 +199,6 @@ function ns.BuildShoulderMouseLookTab(host, kit)
 	stack:Add(kit.Check(host, "mouseLookLetGo", L["Let go for windows, chat and ground spells"],
 		L["The cursor comes back while a window, a popup or your bags are open, you type, or a spell waits for " ..
 		"its spot on the ground, and goes again after."]), "check")
-	ns.mouseLookTab = { first = first, second = second, keyLabel = keyLabel } -- (the test's r:Overlaps)
+	ns.mouseLookTab = { first = first, second = second, keyLabel = keyLabel, header = header, tip = tip } -- (the test's r:Overlaps)
 end
 end) -- (ns.Module "cameras")

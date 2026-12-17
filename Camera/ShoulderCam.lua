@@ -6325,7 +6325,8 @@ function ns.CreateShoulderCamPanel(kit)
 	-- own tab". Each tab's switch keeps the name it had by its old place
 	-- (switchId): put in second, Turning would have taken Follow HUD's.)
 	local tabList = {
-		{ L["Shoulder Cam"], L["Where you sit on the screen, and when the camera steps back behind you."] },
+		{ L["Shoulder"], L["Where you sit on the screen, and when the camera steps back behind you."],
+			title = L["Shoulder Cam"] },
 		{ L["Follow HUD"], L["Which frames slide with you while the camera is over your shoulder."],
 			noSwitch = true, off = function() return not ns.GetDB().shoulderCamFrames end }, -- (its switch: below)
 		{ L["Cameras"], L["Which of Cinematic's cameras keep the Shoulder Cam on while they play."] },
@@ -6340,15 +6341,18 @@ function ns.CreateShoulderCamPanel(kit)
 		switchId = "turning" })
 	-- (Head Sway after Turning, 2026-12-11, the user: its own tab. Its tip
 	-- says a reload's needed before any change: the user, the same day.)
-	table.insert(tabList, 3, { L["Head Sway"],
+	-- (The tabs' names short so the row fits one line, 2026-12-17, the user: "Shoulder. Sway. Mouse. Wheel."
+	-- title: the full name, first in the tab's tip.)
+	table.insert(tabList, 3, { L["Sway"],
 		L["The camera follows your character's head, so the view bobs with your steps. Changes here apply after a reload or your next login."],
-		switchId = "headsway" })
+		switchId = "headsway", title = L["Head Sway"] })
 	-- (Mouse Look after Head Sway, 2026-12-16, the user: MouseLook.lua builds it.)
-	table.insert(tabList, 4, { L["Mouse Look"],
-		L["A key hides the cursor and turns the camera with the mouse, with no button held."], switchId = "mouselook" })
+	table.insert(tabList, 4, { L["Mouse"],
+		L["A key hides the cursor and turns the camera with the mouse, with no button held."], switchId = "mouselook",
+		title = L["Mouse Look"] })
 	-- (Wheel Zoom after Mouse Look, 2026-12-17, the user: only with the Shoulder Cam on.)
-	table.insert(tabList, 5, { L["Wheel Zoom"],
-		L["How far each mouse wheel notch zooms, and how smoothly."], switchId = "wheelzoom" })
+	table.insert(tabList, 5, { L["Wheel"],
+		L["How far each mouse wheel notch zooms, and how smoothly."], switchId = "wheelzoom", title = L["Wheel Zoom"] })
 	local TURNING_TAB, HEAD_SWAY_TAB, MOUSE_LOOK_TAB, WHEEL_ZOOM_TAB, FOLLOW_TAB = 2, 3, 4, 5, 6
 	local CAMERAS_TAB = FOLLOW_TAB + 1
 	local calibrateTab = #tabList
@@ -6361,7 +6365,7 @@ function ns.CreateShoulderCamPanel(kit)
 	-- (For Dev/ShoulderCamTest.lua's shoulderpage: the tabs and the little screen.)
 	ns.shoulderCamPage = { hosts = tabHosts, Pick = PickTab, TURNING_TAB = TURNING_TAB, CALIBRATE_TAB = calibrateTab,
 		HEAD_SWAY_TAB = HEAD_SWAY_TAB, FOLLOW_TAB = FOLLOW_TAB, followTab = tabFrames[FOLLOW_TAB],
-		MOUSE_LOOK_TAB = MOUSE_LOOK_TAB, WHEEL_ZOOM_TAB = WHEEL_ZOOM_TAB }
+		MOUSE_LOOK_TAB = MOUSE_LOOK_TAB, WHEEL_ZOOM_TAB = WHEEL_ZOOM_TAB, tabs = tabFrames }
 	-- (Its tab flipped: the wheel's keys follow at once.)
 	ns.tabSwitchHooks[ns.WHEEL_ZOOM_TAB_KEY] = function() ns.ApplyShoulderCam() end
 	local stack = kit.Stack(switch, "check", true)

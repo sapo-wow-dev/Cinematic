@@ -1,4 +1,6 @@
-Card Settings: didn't show
+Card Style: cut: Lower third
+Card Types: cut: Lower third
+Chat > Game Messages: cut: All other system messages
 CineMode > Settings > Keybinds > Frames: cut: Action bar 1, Action bar 2, Action bar 3
 CineMode > Settings > Keybinds > Frames: cut: Action bar 6, Action bar 7, Action bar 8
 CineMode > Settings > Keybinds > Frames: cut: Buffs and debuffs, Collapse buffs button
@@ -7,51 +9,57 @@ CineMode > Settings > Keybinds > Frames: cut: Essential Cooldowns, Utility Coold
 CineMode > Settings > Keybinds > Frames: cut: Minimap, Minimap header, Tracking button
 CineMode > Settings > Keybinds > Frames: cut: Party frames, Role icons, Names, Status 
 CineMode > Settings > Keybinds > Frames: cut: Personal health bar, Personal resource b
-CineMode > Settings > Keybinds > Frames: cut: Player frame, Pet frame, Totem timers (b
+CineMode > Settings > Keybinds > Frames: cut: Player frame, Pet frame, Totem timers, C
 CineMode > Settings > Keybinds > Frames: cut: Players, Pets, Role icons, Threat highli
 CineMode > Settings > Keybinds > Frames: cut: Target, Target of target, Focus
 CineMode > Settings > Profiles: cut: A light touch. Your UI fades only when y
 CineMode > Settings > Profiles: cut: As little UI as possible, with every cam
-CineMode > Settings > Profiles: cut: As little UI as possible; your personal
 CineMode > Settings > Profiles: cut: Between fights, and fights bring back le
 CineMode > Settings > Profiles: cut: Cinema, with the camera over your should
 CineMode > Settings > Profiles: cut: Everything off. Turn on only the parts y
 CineMode > Settings > Profiles: cut: Just your UI hiding. No extra features.
-CineMode > Settings > Profiles: cut: Your UI fades away, and comes back when
+CineMode > Settings > Profiles: cut: Your UI fades away, and comes back when 
 CineMode > Settings > Profiles: cut: Your UI stays as the game has it, unless
-Game Settings: cut: 25 more
+Cursor Hide: clash: Keep the mouse here: 5 / Not bound
+Game Settings: cut: 27 more
 Game Settings: cut: Always show names on nameplates
 Game Settings: cut: CineMode fades nameplates
+Game Settings: cut: CineMode fades nameplates, CineMode in d
 Game Settings: cut: CineMode in dungeons and raids, CineMode
 Game Settings: cut: Class colors for friendly names
 Game Settings: cut: Critter and companion names
 Game Settings: cut: Enemy guardian nameplates
-Game Settings: cut: Enemy minion nameplates
 Game Settings: cut: Faded nameplates can't be clicked, CineM
+Game Settings: cut: Faded nameplates can't be clicked, Duel 
 Game Settings: cut: Friendly guardian nameplates
 Game Settings: cut: Friendly minion nameplates
-Game Settings: cut: Name Style: class colors
-Held Game Settings: cut: 172 more
-Held Game Settings: cut: State |TInterface\Buttons\Arrow-Up-Up:10
-Held Game Settings: cut: enableFloatingCombatText
+General > General: cut: Auto-run camera
+HUD > Menus & Info: cut: Event boxes (top of the screen)
+HUD > Minimap: cut: Objective boxes (below the minimap)
+Held Game Settings: cut: 259 more
+Held Game Settings: cut: Game's damage numbers off
+Held Game Settings: cut: Game's heal numbers off
+Held Game Settings: cut: Game's low health flash off
+Held Game Settings: cut: Game's pet numbers off
+Held Game Settings: cut: doNotFlashLowHealthWarning
 Held Game Settings: cut: floatingCombatTextCombatDamage
 Held Game Settings: cut: floatingCombatTextCombatDamage_v2
 Held Game Settings: cut: floatingCombatTextCombatHealing
-Held Game Settings: cut: nameplateForceShowUnitName
-Held Game Settings: cut: nameplateShowEnemies
-Held Game Settings: cut: nameplateShowEnemyGuardians
-Held Game Settings: cut: nameplateShowEnemyMinions
-Held Game Settings: cut: nameplateShowEnemyMinus
-Held Game Settings: cut: nameplateShowEnemyPets
-Held Game Settings: cut: nameplateShowEnemyPlayers
-Held Game Settings: cut: nameplateShowEnemyTotems
-Held Game Settings: cut: nameplateShowFriendlyNPCs
-Held Game Settings: cut: nameplateUseClassColorForFriendlyPlayerU
+Held Game Settings: cut: floatingCombatTextCombatHealing_v2
+Held Game Settings: cut: floatingCombatTextPetMeleeDamage
+Held Game Settings: cut: floatingCombatTextPetMeleeDamage_v2
 Links > Links: cut: Health and power bars
 Links > Links: cut: Personal resource display
 Links: cut: Health and power bars
 Links: cut: Personal resource display
-Module Editor: cut: 14 more
+Loaded > Not running: cut: 192 more
+Loaded > Not running: cut: Controller Forever missing buffs
+Loaded > Not running: cut: Enemy targeted
+Loaded > Not running: cut: Its button prompt over what you can talk
+Loaded > Not running: cut: Its flight progress bar (Show flight tim
+Loaded > Not running: cut: On the personal resource display
+Loaded: cut: Enemy targeted
+Module Editor: cut: 13 more
 Module Editor: cut: Almost always
 Module Editor: cut: Between fights
 Module Editor: cut: Cooldown Manager
@@ -62,15 +70,16 @@ Module Editor: cut: In CineMode
 Module Editor: cut: Letterbox and tint
 Module Editor: cut: Music on cameras
 Module Editor: cut: NPC speech
-Module Editor: cut: Personal Resource Centered
 Module Editor: cut: Retail group
 Module Editor: cut: Through fights
 Module Editor: cut: UI Auto Fade
+Nameplates > Enemy: cut: In PvP combat
+Nameplates > Friendly: cut: In PvP combat
+Personal Resources: cut: General (The game's)
 Plate Switches: cut: Battlegrounds
 Plate Switches: cut: Critters, minor mobs
 Plate Switches: cut: Dungeons, raids
 Plate Switches: cut: Enemy + neutral NPCs
-Plate Switches: cut: Enemy pets, totems
 Plate Switches: cut: Friendly pets, totems
 Plate Switches: cut: Open world
 Plate Switches: cut: Outside CineMode
@@ -85,14 +94,6 @@ Skyriding Cam > Surge Forward: past: Frame 665x160 in Skyriding Cam (+42)
 Skyriding Cam > Take off: past: Frame 682x134 in Skyriding Cam (+59)
 Skyriding Cam > Turning: past: Frame 725x188 in Skyriding Cam (+102)
 Skyriding Cam > Whirling Surge: past: Frame 665x160 in Skyriding Cam (+42)
-Style Themes > Quick Settings: under: Interface Recolor
-Style Themes > Quick Settings: under: Overrides
-Style Themes: under: Adventurer
-Style Themes: under: Crimson Vanguard
-Style Themes: under: Emberforge
-Style Themes: under: Gilded Codex
-Style Themes: under: Gnoll Brute
-Style Themes: under: Hearthside
-Style Themes: under: Interface Recolor
-Style Themes: under: Overrides
-Style Themes: under: Silver Screen
+Tooltips: cut: General (The game's)
+Trigger Log: cut: Nothing yet. Do something one of your tr
+Triggers: cut: You sit by a fire from its card or fire 

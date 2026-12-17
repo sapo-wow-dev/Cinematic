@@ -13,70 +13,73 @@ CineMode > 设置 > 配置文件: cut: 你的界面会淡出，在你需要时
 CineMode > 设置 > 配置文件: cut: 全部关闭。只开启你想要的部
 CineMode > 设置 > 配置文件: cut: 界面尽可能少，所有镜头和效
 CineMode > 设置 > 配置文件: cut: 轻度效果。只有在你随行观光
-保留的游戏设置: cut: 172 more
-保留的游戏设置: cut: State |TInterface\Buttons\Arrow-Up-Up:10
+保留的游戏设置: cut: 259 more
+保留的游戏设置: cut: Floating combat text on
+保留的游戏设置: cut: Game's damage numbers off
+保留的游戏设置: cut: Game's heal numbers off
+保留的游戏设置: cut: Game's low health flash off
+保留的游戏设置: cut: Game's pet numbers off
+保留的游戏设置: cut: doNotFlashLowHealthWarning
 保留的游戏设置: cut: enableFloatingCombatText
 保留的游戏设置: cut: floatingCombatTextCombatDamage
 保留的游戏设置: cut: floatingCombatTextCombatDamage_v2
 保留的游戏设置: cut: floatingCombatTextCombatHealing
-保留的游戏设置: cut: nameplateForceShowUnitName
-保留的游戏设置: cut: nameplateShowEnemies
-保留的游戏设置: cut: nameplateShowEnemyGuardians
-保留的游戏设置: cut: nameplateShowEnemyMinions
-保留的游戏设置: cut: nameplateShowEnemyMinus
-保留的游戏设置: cut: nameplateShowEnemyPets
-保留的游戏设置: cut: nameplateShowEnemyPlayers
-保留的游戏设置: cut: nameplateShowEnemyTotems
-保留的游戏设置: cut: nameplateShowFriendlyNPCs
-保留的游戏设置: cut: nameplateUseClassColorForFriendlyPlayerU
-卡片设置: didn't show
+保留的游戏设置: cut: floatingCombatTextCombatHealing_v2
+保留的游戏设置: cut: floatingCombatTextPetMeleeDamage
 姓名板开关: cut: Battlegrounds
 姓名板开关: cut: Critters, minor mobs
 姓名板开关: cut: Dungeons, raids
 姓名板开关: cut: Enemy + neutral NPCs
-姓名板开关: cut: Enemy pets, totems
 姓名板开关: cut: Friendly pets, totems
 姓名板开关: cut: Open world
 姓名板开关: cut: Outside CineMode
 模块编辑器: cut: CineMode中
-模块编辑器: cut: Retail Inspired
 模块编辑器: cut: WoW Forever的
 模块编辑器: cut: 也包括综合和交易
-模块编辑器: cut: 几乎总是隐藏，战斗中显示资
 模块编辑器: cut: 宽银幕黑边和色调
 模块编辑器: cut: 战斗中也保持
 模块编辑器: cut: 飞行、传送和暂离
+游戏设置: cut: 8 more
+游戏设置: cut: CineMode淡姓名板, 地下城和团队
 游戏设置: cut: Duel Vision, CineMode淡姓名板
-游戏设置: cut: Game's low health flash off
-游戏设置: cut: Modern
-游戏设置: cut: doNotFlashLowHealthWarning
+游戏设置: cut: Nameplate Style: buff and debuff padding
+游戏设置: cut: Nameplate Style: buff and debuff scale
+游戏设置: cut: Nameplate Style: plate size
 游戏设置: cut: 地下城和团队副本中的CineMode, 
 游戏设置: cut: 淡出的姓名板无法点击, CineMode
 游戏设置: cut: 淡出的姓名板无法点击, Duel Vis
 游戏设置: cut: 淡出的姓名板无法点击, 地下
-游戏设置: cut: 脱战CineMode, Floating combat text on
-游戏设置: cut: 脱战CineMode, Game's heal numbers off,
-游戏设置: cut: 脱战CineMode, Game's pet numbers off, 
 游戏设置: cut: 脱战CineMode, 战斗文字风格, Game
-镜头设置 > RP漫步镜头: past: 鼠标转向 (+48)
-镜头设置 > 任务镜头: past: 鼠标转向 (+48)
-镜头设置 > 暂离镜头: past: 鼠标转向 (+48)
-镜头设置 > 死亡镜头: past: 鼠标转向 (+48)
-镜头设置 > 温馨镜头: past: 鼠标转向 (+48)
-镜头设置 > 聊天镜头: past: 鼠标转向 (+48)
-镜头设置 > 自动奔跑镜头: past: 鼠标转向 (+48)
-镜头设置 > 远景镜头: past: 鼠标转向 (+48)
-镜头设置 > 钓鱼镜头: past: 鼠标转向 (+48)
-镜头设置 > 飞行镜头: past: 鼠标转向 (+48)
-镜头设置 > 鼠标转向: past: 鼠标转向 (+48)
-风格主题 > Quick Settings: under: 界面重新着色
-风格主题 > Quick Settings: under: 覆盖
-风格主题: under: 余烬熔炉
-风格主题: under: 冒险者
-风格主题: under: 炉边
-风格主题: under: 界面重新着色
-风格主题: under: 覆盖
-风格主题: under: 豺狼人蛮兵
-风格主题: under: 赤红先锋
-风格主题: under: 鎏金典籍
-风格主题: under: 银幕
+触发条件: cut: You sit by a fire from its card or fire 
+镜头设置 > RP漫步镜头: past: 聊天镜头 (+30)
+镜头设置 > RP漫步镜头: past: 鼠标转向 (+88)
+镜头设置 > 任务镜头: past: 聊天镜头 (+30)
+镜头设置 > 任务镜头: past: 鼠标转向 (+88)
+镜头设置 > 暂离镜头: past: 聊天镜头 (+30)
+镜头设置 > 暂离镜头: past: 鼠标转向 (+88)
+镜头设置 > 死亡镜头: past: 聊天镜头 (+30)
+镜头设置 > 死亡镜头: past: 鼠标转向 (+88)
+镜头设置 > 温馨镜头: past: 聊天镜头 (+30)
+镜头设置 > 温馨镜头: past: 鼠标转向 (+88)
+镜头设置 > 聊天镜头: past: Button 28x14 in 聊天镜头 (+23)
+镜头设置 > 聊天镜头: past: Frame 95x24 in 聊天镜头 (+30)
+镜头设置 > 聊天镜头: past: Frame 95x44 in Frame (+30)
+镜头设置 > 聊天镜头: past: 聊天镜头 (+30)
+镜头设置 > 聊天镜头: past: 鼠标转向 (+88)
+镜头设置 > 自动奔跑镜头: past: 聊天镜头 (+30)
+镜头设置 > 自动奔跑镜头: past: 鼠标转向 (+88)
+镜头设置 > 远景镜头: past: 聊天镜头 (+30)
+镜头设置 > 远景镜头: past: 鼠标转向 (+88)
+镜头设置 > 钓鱼镜头: past: 聊天镜头 (+30)
+镜头设置 > 钓鱼镜头: past: 鼠标转向 (+88)
+镜头设置 > 飞行镜头: past: 聊天镜头 (+30)
+镜头设置 > 飞行镜头: past: 鼠标转向 (+88)
+镜头设置 > 鼠标转向: past: Button 28x14 in 鼠标转向 (+81)
+镜头设置 > 鼠标转向: past: Frame 95x24 in 鼠标转向 (+88)
+镜头设置 > 鼠标转向: past: Frame 95x44 in Frame (+88)
+镜头设置 > 鼠标转向: past: 鼠标转向 (+88)
+高级框体 > Not running: cut: Controller Forever missing buffs
+高级框体 > Not running: cut: Forever Enhanced Cooldown Manager (2)
+高级框体 > Not running: cut: On the personal resource display
+高级框体 > Not running: cut: Ņ�在可对话或可拾取对象上方
+鼠标提示: cut: tipenemy or (tipgather or tipquest or ti

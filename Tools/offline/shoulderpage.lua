@@ -8,7 +8,12 @@
 -- FAIL per check.
 -- luacheck: push ignore 111 112 113 121 122
 local client = arg and arg[1] or "forever"
-local ns = dofile("Tools/offline/load.lua")(client)
+-- (The stand-in's GetWidth is always 100: the tab row check below needs the widths it is given.)
+local ns = dofile("Tools/offline/load.lua")(client, nil, function(wow)
+	wow.Methods.SetWidth = function(self, w) self._w = w end
+	wow.Methods.SetSize = function(self, w) self._w = w end
+	wow.Methods.GetWidth = function(self) return self._w or 100 end
+end)
 C_EditMode = C_EditMode or {}
 C_EditMode.GetLayouts = function() return { layouts = {}, activeLayout = 1 } end
 -- luacheck: pop
@@ -69,6 +74,37 @@ Check(ns.DEFAULTS["tabOn:Shoulder Cam/page:wheelzoom"] == false, "Wheel Zoom's t
 local wzt = ns.wheelZoomTab or {}
 Check(wzt.tip and wzt.tip.searchTip and wzt.tip:GetScript("OnEnter") and true or false,
 	"Wheel Zoom's header has the tip, no paragraph under it")
+-- (Mouse Look the same, 2026-12-17: its header holds the words as a tip.)
+local mlt = ns.mouseLookTab or {}
+Check(mlt.tip and mlt.tip.searchTip and mlt.tip:GetScript("OnEnter") and true or false,
+	"Mouse Look's header has the tip, no paragraph under it")
+-- (Short tab names, one row, 2026-12-17, the user: "Shoulder. Sway. Mouse. Wheel."; each tip starts with the full name.)
+local want = { "Shoulder", "Turning", "Sway", "Mouse", "Wheel", "Follow HUD", "Cameras", "Calibrate" }
+for i, name in ipairs(want) do
+	local tab = page.tabs and page.tabs[i]
+	Check(tab and tab.label:GetText() == name, "tab " .. i .. " reads " .. name .. " ("
+		.. tostring(tab and tab.label:GetText()) .. ")")
+end
+-- (The stand-in font has no real widths: 6.5 px a letter, a touch over the game's, measured off the user's
+-- shots (Shoulder Cam about 6.3). The names laid out again; the old long names must wrap, so this can tell.)
+local function Rows(names)
+	local set = page.tabs[1].shotSet
+	for i, tab in ipairs(page.tabs) do
+		local text = names[i]
+		tab.label.GetStringWidth = function() return #text * 6.5 end
+	end
+	page.Pick(1)
+	if set.relayout then set.relayout() end
+	local last = 1
+	for _, tab in ipairs(page.tabs) do last = math.max(last, tab.row or 1) end
+	return last
+end
+local lastRow = Rows(want)
+local info = {} for i, t in ipairs(page.tabs) do info[i] = tostring(t.row) .. "/" .. tostring(t:GetWidth()) end
+Check(lastRow == 1, "all eight tabs on one row (" .. table.concat(info, " ") .. ")")
+Check(Rows({ "Shoulder Cam", "Turning", "Head Sway", "Mouse Look", "Wheel Zoom", "Follow HUD", "Cameras", "Calibrate" }) > 1,
+	"the old long names wrapped (the check can tell)")
+Rows(want)
 Check(Find(page.hosts[follow], "shoulderCamFrames") ~= nil, "Follow HUD is tab " .. follow)
 Check(Find(page.hosts[follow + 1], "shoulderCamAllowVista") ~= nil, "Cameras is tab " .. (follow + 1))
 

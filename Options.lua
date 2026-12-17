@@ -13157,7 +13157,8 @@ function ns.FolderTabs(parent, list, onClick, width, maxWidth, onRightClick)
 		hover:SetAllPoints()
 		hover:SetColorTexture(1, 1, 1, 0.06)
 		end
-		if each[2] then Tooltip(tab, each[2]) end
+		-- (each.title: the full name when the tab shows a short one, Shoulder Cam's "Sway", first in its tip.)
+		if each[2] then Tooltip(tab, each.title and (each.title .. ": " .. each[2]) or each[2]) end
 		-- (each.flip: the tick (its key) that turns the tab's feature on and
 		-- off, flipped by a right-click; each.off(): whether it's off, for one
 		-- flipped by onRightClick. Off, its name greyed and its tip says so.

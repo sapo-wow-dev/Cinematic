@@ -188,8 +188,10 @@ local function Heading(kit, section, text, note)
 	head:SetPoint("TOPLEFT", section, "TOPLEFT", 0, 0)
 	if note then
 		local small = Text(section, "GameFontHighlightSmall", note)
-		small:SetPoint("LEFT", head, "RIGHT", 10, 0)
-		small:SetPoint("RIGHT", section, "RIGHT", 0, 0)
+		-- (Both points on the top, not LEFT and RIGHT: the right one sat at the section's middle, so
+		-- the note fell onto the slider under a heading (Menu Lab: Tint's Strength), 2026-12-17.)
+		small:SetPoint("TOPLEFT", head, "TOPRIGHT", 10, -1)
+		small:SetPoint("TOPRIGHT", section, "TOPRIGHT", 0, -1)
 		small:SetWordWrap(false)
 		small:SetTextColor(0.66, 0.63, 0.59)
 		head.note = small
