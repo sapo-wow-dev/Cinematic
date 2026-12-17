@@ -693,7 +693,7 @@ ns.TestKit.Define({
 				tostring(ns.PageOn("mouseover")), tostring(ns.HoldTime and ns.HoldTime("mouseoverHold"))))
 			for _, group in ipairs(ns.GetHoverGroups()) do
 				r:Log(("  group %s%s: %s"):format(tostring(group.name or group.preset), group.off and " (off)" or
-					(group.when and (" (" .. group.when .. " only)") or ""), table.concat(group.members or {}, ", ")))
+					(ns.HoverGroupWorks(group, false) and "" or " (not working here)"), table.concat(group.members or {}, ", ")))
 			end
 			-- FlareUI's frames we fade, and whether the mouse can land on them.
 			local flare = {}

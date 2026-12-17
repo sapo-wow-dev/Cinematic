@@ -3345,9 +3345,10 @@ function ns.SpellbookRowUp(key, fighting)
 	if not ns.SpellbookOpen() then return false end
 	if ns.SPELLBOOK_BARS[key] then return true end
 	if not ns.PageOn("mouseover") then return false end
-	local offWhen = fighting and "calm" or "combat"
+	-- (A group working now: not Off, and its Show in row says so, ns.HoverGroupWorks.)
+	local fight = fighting and true or false
 	for _, group in ipairs(ns.GetHoverGroups()) do
-		if not group.off and group.when ~= offWhen and ns.SpellbookGroup(group) then
+		if ns.SpellbookGroup(group) and ns.HoverGroupWorks(group, fight) then
 			for _, member in ipairs(group.members) do
 				if member == key then return true end
 			end
@@ -3612,8 +3613,9 @@ ns.HOVER_GROUPS_DEFAULT = {
 		members = { "party", "partyroles", "partynames", "partystatus", "rspartyplayers", "rspartypets", "rspartyroles",
 		"rspartythreat", "rspartynames", "rspartypetnames", "rspartytitles", "rspartybuffs", "rspartydebuffs" },
 		triggers = { roster = true } },
+	-- (Only out of combat: its Show in row's rule, "not combat", ns.RULE_DEFAULTS below.)
 	{ preset = "raidmanager", icon = "Interface\\Icons\\Ability_Warrior_RallyingCry", name = L["Raid Frame Manager"],
-		members = { "raidmanager" }, triggers = { roster = true }, when = "calm" },
+		members = { "raidmanager" }, triggers = { roster = true } },
 	{ preset = "minimap", icon = "Interface\\Icons\\INV_Misc_Map_01", name = L["Minimap"],
 		members = { "minimap", "minimapheader", "minimapzone", "minimaptracking", "minimapcalendar", "minimapclock",
 			"minimapdial", "minimapaddons", "minimapcompartment", "minimapcoords", "minimapmail", "belowminimap" },
@@ -3737,6 +3739,20 @@ do
 		return preset and preset.preset or group.name
 	end
 
+	-- A group's Show in row's key ("hover:" and its preset, or its name for
+	-- one you made): its ticks and rule live under it, like any row's. Kept
+	-- per group while its id stays the same (a new string each ask was garbage,
+	-- asked every pass). A renamed group of yours moves its row's settings to
+	-- the new key: ns.RenameHoverGroupRow.
+	local rowKeys, rowKeyIds = setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })
+	function ns.HoverGroupRowKey(group)
+		local id = ns.HoverGroupId(group) or ""
+		if rowKeyIds[group] ~= id then
+			rowKeyIds[group], rowKeys[group] = id, "hover:" .. id
+		end
+		return rowKeys[group]
+	end
+
 	-- A group's icon: the one picked for it, else a default group's own.
 	function ns.HoverGroupIcon(group)
 		local preset = ns.HoverGroupPreset(group)
@@ -3756,11 +3772,11 @@ do
 		return group.stay and ns.HoldTime("mouseoverHold", group.stay) or base
 	end
 	-- The same for a row, by the longest of the groups it's in (but the ones
-	-- left out now: offWhen), else base. Asked only of a frame the mouse is on.
-	function ns.HoverRowHold(row, offWhen, base)
+	-- left out now: groupOn[group] false), else base. Asked only of a frame the mouse is on.
+	function ns.HoverRowHold(row, groupOn, base)
 		local longest
 		for _, group in ipairs(ns.PageOn("mouseover") and ns.GetHoverGroups() or {}) do
-			if not group.off and group.when ~= offWhen then
+			if groupOn[group] then
 				for _, key in ipairs(group.members) do
 					if key == row then
 						longest = math.max(longest or 0, ns.HoverGroupHold(group, base))
@@ -3788,6 +3804,116 @@ end
 function ns.GetHoverGroups()
 	return ns.db.hoverGroups or ns.HOVER_GROUPS_DEFAULT
 end
+
+-- The Raid Frame Manager's group works only out of combat (it was "Only out
+-- of combat", its when = "calm"): its Show in row's rule, where a row has none.
+ns.RULE_DEFAULTS["hover:raidmanager"] = "not combat"
+
+do
+	-- Whether a group works now: not Off, and its Show in row (key "hover:..",
+	-- the grids' ticks or its rule) says so: Always, In combat, the places,
+	-- Out of combat. (fight: really in a fight, not the Calm Timer after one:
+	-- the rule's "combat" is the fight alone, as the old "Only out of combat"
+	-- was. No tick and no rule at all: Always, ns.IsCineShowOn.) One answer a
+	-- pass: the rule's compiled test (ns.RuleTest) and the ticks' own tests, no
+	-- strings made. The shared facts, handed out as the fight alone says.
+	local tickTests
+	local function TickTests()
+		-- (Made on the first ask: the words and lists are all there by then.)
+		tickTests = {
+			{ ns.IsCombatShowOn, ns.RULE_WORDS.combat }, { ns.IsQuietShowOn, ns.RULE_WORDS.nocombat },
+			{ ns.IsCamShowOn, ns.RULE_WORDS.camera }, { ns.IsEnemyShowOn, ns.RULE_WORDS.enemy },
+			{ ns.IsFriendlyShowOn, ns.RULE_WORDS.friendly },
+		}
+		for _, place in ipairs(ns.PLACE_SHOW) do
+			local field = ns.RULE_WORDS[place.list == "bgShow" and "bg" or place.list == "worldShow" and "world"
+				or place.list == "cityShow" and "city" or place.list == "groupShow" and "group" or "instance"]
+			tickTests[#tickTests + 1] = { function(key) return ns.IsPlaceShowOn(place.list, key) end, field }
+		end
+		return tickTests
+	end
+	-- The old When button's words as Show in rules: "Only out of combat" (when =
+	-- "calm") was the fight flag alone, so "not combat" with the rule's combat
+	-- the fight alone says (ns.RuleFactsFor); "Only in combat" "combat"; Any
+	-- time none.
+	function ns.HoverWhenRule(when)
+		return when == "calm" and "not combat" or when == "combat" and "combat" or nil
+	end
+	-- A group of settings (the live ones, a saved profile's, a reset point's)
+	-- with a when: its Show in row's rule written, the when dropped (Migrations.lua
+	-- does every one once; a group that still has one, from an old shared
+	-- profile string or a profile saved before, is carried the first time it's
+	-- asked). The Raid Frame Manager's default rule is "not combat": a copy of
+	-- the groups with no when there said Any time, so its row gets an empty rule
+	-- (no rule, "" stays: Core.lua seeds only a nil one). A rule the player
+	-- has made themselves is left.
+	function ns.CarryHoverWhen(settings, group)
+		local rule = ns.HoverWhenRule(group.when)
+		local preset = ns.HoverGroupPreset(group)
+		if rule or (preset and preset.preset == "raidmanager") then
+			local key = ns.HoverGroupRowKey(group)
+			settings.frameRules = settings.frameRules or {}
+			local was = settings.frameRules[key]
+			if was == nil or was == "" or was == ns.RULE_DEFAULTS[key] then
+				settings.frameRules[key] = rule or ""
+			end
+		end
+		group.when = nil
+	end
+
+	function ns.HoverGroupWorks(group, fight)
+		if group.off then return false end
+		if group.when ~= nil then
+			ns.CarryHoverWhen(ns.db, group)
+			if ns.BumpSettings then ns.BumpSettings() end
+		end
+		local key = ns.HoverGroupRowKey(group)
+		local test = ns.RuleTest(key)
+		if not test and ns.IsCineShowOn(key) then return true end
+		-- (The facts only for a group that isn't just Always, handed out as the
+		-- fight alone says each time: other callers set them as the Calm Timer
+		-- does too, ns.RuleFacts's cheap path inside its hold.)
+		local facts = ns.RuleFacts(fight, fight)
+		if test then return test(facts) and true or false end
+		for _, each in ipairs(tickTests or TickTests()) do
+			if each[2] and facts[each[2]] and each[1](key) then return true end
+		end
+		return false
+	end
+
+	-- Whether the mouse brings nothing up for a row: it's in a group or more,
+	-- and every one of them is turned Off. (In no group, a deleted one's: it
+	-- comes up on its own, as it always did. Off and On: the On one's.) Asked
+	-- only of a frame the mouse is on.
+	function ns.HoverRowBlocked(row)
+		local groups, grouped = ns.GetHoverGroups(), false
+		for _, group in ipairs(groups) do
+			local members = group.members
+			for i = 1, members and #members or 0 do
+				if members[i] == row then
+					if not group.off then return false end
+					grouped = true
+					break
+				end
+			end
+		end
+		return grouped
+	end
+
+	-- A group of yours renamed: its Show in row's settings go with it, to the
+	-- new key (the ticks' lists, the rule, what it follows and its opacity).
+	local LISTS = { "cineShow", "combatShow", "quietShow", "camShow", "enemyShow", "friendlyShow", "bgShow", "worldShow",
+		"cityShow", "groupShow", "instanceShow", "frameRules", "rowFollow", "rowHiddenAlpha" }
+	function ns.RenameHoverGroupRow(settings, from, to)
+		if from == to then return end
+		for _, list in ipairs(LISTS) do
+			local t = settings[list]
+			if type(t) == "table" and t[from] ~= nil and t[to] == nil then
+				t[to], t[from] = t[from], nil
+			end
+		end
+	end
+end
 -- Whether any working group comes up for this event (a trigger's key): else
 -- the page with that event's settings says so. (Asked as that page refreshes.)
 function ns.HoverEventUsed(key)
@@ -3813,7 +3939,7 @@ function ns.CopyHoverGroups()
 			for part in pairs(off) do parts[key][part] = true end
 		end
 		local preset = ns.HoverGroupPreset(group)
-		copy[#copy + 1] = { name = group.name, members = members, triggers = triggers, parts = parts, when = group.when,
+		copy[#copy + 1] = { name = group.name, members = members, triggers = triggers, parts = parts,
 			off = group.off, preset = preset and preset.preset or nil, icon = group.icon, stay = group.stay,
 			-- (A default group's own reach isn't copied: it follows the default.)
 			reach = not (preset and group.reach == preset.reach) and group.reach or nil }
@@ -4399,6 +4525,10 @@ function ns.IsCineShowOn(key, turns)
 	if on == nil and CINE_SHOW_DEFAULT[key] then
 		return true
 	end
+	-- (A Mouseover group's Show in row works everywhere to start: "hover:...".)
+	if on == nil and type(key) == "string" and key:byte(1) == 104 and key:find("^hover:") then
+		return true
+	end
 	if on == nil and ROW_FALLBACK[key] then
 		return ns.IsCineShowOn(ROW_FALLBACK[key], (turns or 0) + 1)
 	end
@@ -4497,7 +4627,7 @@ local tickTables = {
 	prdRows = {},
 	hovered = {}, triggered = {}, pinged = {}, mouseRows = {}, mouseGroups = {}, events = {},
 	combatShown = {}, placeLists = {}, auraOnly = {}, cooldownBarUp = {},
-	partsHovered = {}, partsHeldUntil = {}, deathKept = {}, groupsUp = {},
+	partsHovered = {}, partsHeldUntil = {}, deathKept = {}, groupsUp = {}, groupOn = {},
 	-- (The mouse's hold on each Hover group, group -> when it ends; and each
 	-- hovered row's longest hold this pass. mouseRowsWas: the rows it was on last pass.)
 	groupHeldUntil = setmetatable({}, { __mode = "k" }), rowHold = {}, mouseRowsWas = {},
@@ -6885,8 +7015,10 @@ end
 -- and Heal Vision's in a fight only while really in one (ns.RuleFactsNow); the
 -- rest (frames, ns.RowOnNow) with the Calm Timer as combat: the fight still.
 function ns.RuleFactsFor(key)
+	-- (A Mouseover group's row too: "combat" the fight alone, as its old "Only
+	-- out of combat" was, ns.HoverGroupWorks.)
 	if type(key) == "string" and (key:find("^plate:") or key:find("^name:") or key == "healVision"
-		or key == ns.HEAL_VISION_PLATE_ROW or key:find("When$")) then
+		or key == ns.HEAL_VISION_PLATE_ROW or key:find("When$") or key:find("^hover:")) then
 		return ns.RuleFactsNow()
 	end
 	local fight = InCombatLockdown() or ns.Flag(UnitAffectingCombat("player"))
@@ -10758,7 +10890,7 @@ do
 			if group.triggers and group.triggers.ping then
 				any = true
 				ns.Print(("group %s (Minimap ping ticked)%s%s: %s"):format(tostring(group.name),
-					group.off and ", turned off" or "", group.when and ", only " .. group.when or "",
+					group.off and ", turned off" or "", ns.HoverGroupWorks(group, false) and "" or ", not working here (Show in)",
 					table.concat(group.members or {}, ", ")))
 			end
 		end
@@ -16230,15 +16362,23 @@ end
 -- One faded frame under the mouse (focus: MouseFocus()). The same answer as
 -- ns.IsEntryHovered, asked only of the frames it has a case of its own for.
 function tickTables.Hovered(entry, focus)
+	local over
 	if tickTables.FocusOnly(entry) then
 		-- (Its last case: visible, and the mouse's frame inside it.)
-		return focus ~= nil and tickTables.FocusChain(focus)[entry.frame] == true
+		over = focus ~= nil and tickTables.FocusChain(focus)[entry.frame] == true
 			and ns.Flag(entry.frame:IsVisible()) and true or false
+	elseif focus == nil and not tickTables.WorldHover(entry) then
+		return false
+	else
+		over = ns.IsEntryHovered(entry) and true or false
 	end
-	if focus == nil and not tickTables.WorldHover(entry) then
+	-- (Only a frame the mouse is on is looked at: its groups all Off, the mouse
+	-- brings nothing up. The pass and every probe ask here, so they agree.)
+	if over and ns.HoverRowBlocked(ns.db.raidStylePartySame == false and entry.rspGroup or entry.row
+		or ns.HoverRowFor(entry)) then
 		return false
 	end
-	return ns.IsEntryHovered(entry) and true or false
+	return over
 end
 ns.FrameEntryHovered = tickTables.Hovered -- (Dev/PerfTest.lua step 15 weighs one round)
 
@@ -17023,10 +17163,16 @@ function ns.UpdateFrames(cinematic, elapsed)
 	-- (The Hover Groups page off: none at all, their events and reach too,
 	-- page off = all off. Audit 2026-11-25: only hovering stopped.)
 	local hoverGroups = ns.PageOn("mouseover") and ns.GetHoverGroups() or NO_DEFAULTS
-	-- (A group set to work only in fights, or only out of them: left out
-	-- otherwise, its frames still coming up on their own. offWhen: the "when"
-	-- that's left out now. A group turned off (group.off) is always left out.)
-	local offWhen = fighting and "calm" or "combat"
+	-- (A group that isn't working now, its Show in row saying not here or it
+	-- turned Off, is left out: groupOn[group] false. A group left out for its
+	-- row still has its frames coming up on their own; one turned Off has the
+	-- mouse bring nothing up for them, ns.HoverRowBlocked. Asked once a pass,
+	-- the rule's compiled test and no strings, ns.HoverGroupWorks.)
+	local groupOn = wipe(tickTables.groupOn)
+	local fightNow = fighting and true or false
+	for _, group in ipairs(hoverGroups) do
+		groupOn[group] = ns.HoverGroupWorks(group, fightNow)
+	end
 	local hovered, triggered, pinged = wipe(tickTables.hovered), wipe(tickTables.triggered), wipe(tickTables.pinged)
 	-- (The groups up this tick, for the mouse or an event: which parts of a unit
 	-- frame they bring, ns.SetUnitPartsOff.)
@@ -17036,7 +17182,7 @@ function ns.UpdateFrames(cinematic, elapsed)
 	local reach = wipe(ns.hoverReach)
 	for _, group in ipairs(hoverGroups) do
 		local pad = ns.HoverGroupReach(group)
-		for _, key in ipairs(pad > 0 and not group.off and group.when ~= offWhen and group.members or NO_DEFAULTS) do
+		for _, key in ipairs(pad > 0 and groupOn[group] and group.members or NO_DEFAULTS) do
 			if pad > (reach[key] or 0) then reach[key] = pad end
 		end
 	end
@@ -17118,7 +17264,7 @@ function ns.UpdateFrames(cinematic, elapsed)
 			-- (Only groups a hovered row is in directly: groups sharing a row don't chain.)
 			for _, group in ipairs(hoverGroups) do
 				local hold, on
-				for _, key in ipairs(not group.off and group.when ~= offWhen and group.members or NO_DEFAULTS) do
+				for _, key in ipairs(groupOn[group] and group.members or NO_DEFAULTS) do
 					if rowsWas[key] then
 						on = on or mouseRows[key]
 						hold = hold or ns.HoverGroupHold(group, base)
@@ -17145,7 +17291,7 @@ function ns.UpdateFrames(cinematic, elapsed)
 		end
 		for _, group in ipairs(hoverGroups) do
 			local untilTime = groupHeld[group]
-			if untilTime and untilTime > now and not group.off and group.when ~= offWhen then
+			if untilTime and untilTime > now and groupOn[group] then
 				if not tickTables.groupsUp[group] then mouseGroups[#mouseGroups + 1] = group end
 				tickTables.WakeAt(untilTime, "end: mouse hold")
 			end
@@ -17181,7 +17327,7 @@ function ns.UpdateFrames(cinematic, elapsed)
 		if events.aura then
 			local rows = {}
 			for _, group in ipairs(hoverGroups) do
-				if not group.off and group.when ~= offWhen and group.triggers and group.triggers.aura then
+				if groupOn[group] and group.triggers and group.triggers.aura then
 					rows[#rows + 1] = table.concat(group.members or {}, "/")
 				end
 			end
@@ -17224,7 +17370,7 @@ function ns.UpdateFrames(cinematic, elapsed)
 	-- (auraOnly: rows brought up by a buff or debuff peek and nothing else.)
 	local auraOnly = wipe(tickTables.auraOnly)
 	for _, group in ipairs(hoverGroups) do
-		for key, on in pairs(not group.off and group.when ~= offWhen and group.triggers or NO_DEFAULTS) do
+		for key, on in pairs(groupOn[group] and group.triggers or NO_DEFAULTS) do
 			if on and events[key] then
 				for _, member in ipairs(group.members) do
 					-- (A cooldown bar: only for its own bar's cooldowns.)
@@ -17250,7 +17396,7 @@ function ns.UpdateFrames(cinematic, elapsed)
 	-- Only while the window is open: 4 frame reads a pass, nothing made.)
 	if cinematic and #hoverGroups > 0 and ns.SpellbookOpen() then
 		for _, group in ipairs(hoverGroups) do
-			if not group.off and group.when ~= offWhen and ns.SpellbookGroup(group) then
+			if groupOn[group] and ns.SpellbookGroup(group) then
 				tickTables.groupsUp[group] = true
 				for _, member in ipairs(group.members) do
 					triggered[member], auraOnly[member] = true, nil
@@ -17266,7 +17412,7 @@ function ns.UpdateFrames(cinematic, elapsed)
 	local partsBusy = false
 	if clock then tickTables.passTimes.ev2, tickTables.passTimes.ev2Kb = clock(), collectgarbage("count") end
 	if ns.SetUnitPartsHovered then
-		ns.SetUnitPartsOff(hoverGroups, cinematic and tickTables.groupsUp or nil, offWhen)
+		ns.SetUnitPartsOff(hoverGroups, cinematic and tickTables.groupsUp or nil, groupOn)
 		local partsHovered, partsHeldUntil = wipe(tickTables.partsHovered), tickTables.partsHeldUntil
 		for _, entry in ipairs(ns.db.mouseover and ns.managed or NO_DEFAULTS) do
 			local name = entry.name
@@ -17277,9 +17423,12 @@ function ns.UpdateFrames(cinematic, elapsed)
 				else
 					if ns.IsEntryHovered(entry) then
 						entry.row = entry.row or ns.HoverRowFor(entry)
-						local hold = ns.HoverRowHold(ownPartyRows and entry.rspGroup or entry.row, offWhen,
-							ns.HoldTime("mouseoverHold"))
-						partsHeldUntil[name] = now + math.max(0, hold - ns.FadeOutTime())
+						local row = ownPartyRows and entry.rspGroup or entry.row
+						-- (Its groups all Off: the mouse brings nothing up, as in CineMode.)
+						if not ns.HoverRowBlocked(row) then
+							local hold = ns.HoverRowHold(row, groupOn, ns.HoldTime("mouseoverHold"))
+							partsHeldUntil[name] = now + math.max(0, hold - ns.FadeOutTime())
+						end
 					end
 					partsHovered[name] = (partsHeldUntil[name] or 0) > now
 					-- (Held after the mouse left: the pass keeps going till it lets go.)
@@ -17380,7 +17529,7 @@ function ns.UpdateFrames(cinematic, elapsed)
 		w.buffsOnly = events.aura and not debuffPeekOn
 		w.flashTestUp, w.trackerTimerUp, w.questTimerUp = flashTestUp, trackerTimerUp, questTimerUp
 		w.revealOff, w.keepOnTaxi, w.trackingPaused, w.cooldownBarUp = revealOff, keepOnTaxi, trackingPaused, barUp
-		w.portraitAllowed, w.fighting, w.calm, w.offWhen = portraitAllowed, fighting, calm, offWhen
+		w.portraitAllowed, w.fighting, w.calm, w.groupOn = portraitAllowed, fighting, calm, groupOn
 		w.displayOff, w.chatPage, w.typing = displayOff, chatPage, typing
 		ns.whyTick = w
 	end
@@ -17565,7 +17714,7 @@ function ns.UpdateFrames(cinematic, elapsed)
 		if ns.whyLook and ns.whyLook[entry] then
 			ns.WhyNote(entry, target, row, cinematic, hovered, triggered, tracking, listShown, fightingShown,
 				chatShowing, typingShown, deathFade, deathKept[row], immersive, follows, events, keepIndoors,
-				questTimerUp, petUnhappyUp, hoverGroups, offWhen, combatShown)
+				questTimerUp, petUnhappyUp, hoverGroups, groupOn, combatShown)
 		end
 		-- (/cine debug minimappulse, Diagnostics.lua: what decided each minimap frame.)
 		if ns.mmRec and (entry.group == "minimap" or entry.frame == Minimap) then
@@ -19473,11 +19622,11 @@ do
 	end
 	-- A part stays out only if every group up leaves it out: gathered in scratch.
 	-- Returns whether any group up has the row, and whether scratch is the answer.
-	function FRAMES.OffFor(row, groups, up, offWhen)
+	function FRAMES.OffFor(row, groups, up, groupOn)
 		local scratch, found, some = wipe(FRAMES.scratch), false, true
 		for _, group in ipairs(groups) do
 			local counts
-			if up then counts = up[group] else counts = not group.off and group.when ~= offWhen end
+			if up then counts = up[group] else counts = groupOn[group] end
 			local off
 			if counts then off = FRAMES.GroupOff(group, row) end
 			if off == false then
@@ -19496,7 +19645,7 @@ do
 	-- (groups: all of them; up: those up now, nil to count every one that's on.
 	-- With no group up, what's off stands until the mouse's fade is done, or a
 	-- part left out would show as the frame's other parts fade away.)
-	function ns.SetUnitPartsOff(groups, up, offWhen)
+	function ns.SetUnitPartsOff(groups, up, groupOn)
 		local used = false
 		for _, group in ipairs(groups) do
 			if group.parts and next(group.parts) then used = true break end
@@ -19505,7 +19654,7 @@ do
 		local changed = false
 		for name, row in pairs(FRAMES.rows) do
 			local was = FRAMES.off[name]
-			local found, some = FRAMES.OffFor(row, used and groups or NO_DEFAULTS, up, offWhen)
+			local found, some = FRAMES.OffFor(row, used and groups or NO_DEFAULTS, up, groupOn)
 			if found or (FRAMES.show[name] or 0) <= 0 then
 				local same = (was ~= nil) == some
 				for part in pairs(some and was and FRAMES.scratch or NO_DEFAULTS) do

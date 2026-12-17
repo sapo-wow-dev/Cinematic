@@ -35,6 +35,7 @@ for part in tostring(stateArg or ""):gmatch("[^,]+") do
 	key = key or part:match("^%s*(%w+)%s*$")
 	if key == "lang" then state.lang = value
 	elseif key == "gamepad" then state.gamepad = true
+	elseif key == "openhover" then state.openhover = true
 	elseif key == "cine" then state.cine = true
 	elseif key == "only" then state.only = value and value:lower()
 	elseif key == "card" then state.card = value
@@ -788,6 +789,14 @@ end
 Flush()
 if state.cine and ns.db then
 	ns.db.enabled, ns.db.fadeUI = true, true
+end
+-- (openhover: every Mouseover group open, its Show in row and sliders drawn.)
+if state.openhover and ns.db then
+	ns.db.sectionsOpen = ns.db.sectionsOpen or {}
+	for _, group in ipairs(ns.GetHoverGroups()) do
+		local preset = ns.HoverGroupPreset(group)
+		ns.db.sectionsOpen["Mouseover groups/" .. (preset and "preset:" .. preset.preset or "name:" .. (group.name or ""))] = true
+	end
 end
 for _, key in ipairs(state.on) do
 	if ns.db then ns.db[key] = true end

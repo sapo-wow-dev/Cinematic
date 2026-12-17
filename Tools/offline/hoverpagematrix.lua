@@ -53,9 +53,13 @@ Matrix.Run({
 	dims = {
 		{ "page", { "on", "off" } },
 		{ "event", { "chat", "none" } },
+		-- (The group's own switch: On, or turned Off. Audit 2026-12-17: Off
+		-- also stops the mouse, hoverwhenmatrix.lua.)
+		{ "group", { "on", "off" } },
 	},
 	cell = function(c)
 		db.mouseover = c.page == "on"
+		db.hoverGroups[1].off = c.group == "off" or nil
 		now = now + 30
 		wipe(ns.chatPeekUntil)
 		if c.event == "chat" then ns.chatPeekUntil[chat] = now + 10 end
@@ -68,8 +72,10 @@ Matrix.Run({
 	end,
 	pins = {
 		{ "page=off", "groups=0 up=0 reach=0" },
-		{ "page=on event=chat", "groups=1 up=1 reach=1" },
-		{ "page=on event=none", "groups=1 up=0 reach=1" },
+		{ "page=on event=chat group=on", "groups=1 up=1 reach=1" },
+		{ "page=on event=none group=on", "groups=1 up=0 reach=1" },
+		{ "page=on event=chat group=off", "groups=1 up=0 reach=1" },
+		{ "page=on event=none group=off", "groups=1 up=0 reach=1" },
 	},
 })
 -- luacheck: pop

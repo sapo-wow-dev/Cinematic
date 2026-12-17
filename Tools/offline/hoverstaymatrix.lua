@@ -85,6 +85,9 @@ Matrix.Run({
 		db.mouseover = true
 		local groups = { { name = "A", members = { "quests", "minimap" }, triggers = {}, stay = tonumber(c.stay),
 			off = c.group == "off" or nil, when = c.group == "fights" and "combat" or nil } }
+		-- (In fights only: the old When "Only in combat" (the code before 2026-12-17
+		-- reads it) and its Show in rule, what it became (the code after reads it).)
+		db.frameRules = { ["hover:A"] = c.group == "fights" and "combat" or nil }
 		if c.setup == "shared" then
 			groups[2] = { name = "B", members = { "quests", "bags" }, triggers = {} }
 		end
@@ -129,13 +132,18 @@ Matrix.Run({
 		{ "stay=40 setup=alone where=cine", "rest=up tracker=40 a=40 b=0" },
 		{ "stay=40 setup=shared where=cine", "rest=up tracker=40 a=40 b=3" },
 		-- (A left out: the tracker on the page's time, the minimap not at all.)
-		{ "group=off setup=alone where=cine", "rest=up tracker=3 a=0 b=0" },
+		-- (Turned Off, its frames no longer come up under the mouse (audit
+		-- 2026-12-17): the tracker only alone in it comes up no more, in
+		-- group B too it still does, by B.)
+		{ "group=off setup=alone", "rest=down tracker=0 a=0 b=0" },
 		{ "group=off setup=shared where=cine", "rest=up tracker=3 a=0 b=3" },
 		{ "group=fights setup=alone where=cine", "rest=up tracker=3 a=0 b=0" },
 		{ "group=fights setup=shared where=cine", "rest=up tracker=3 a=0 b=3" },
 		-- (A camera mode: all at once, and no coming back as it ends.)
 		{ "where=flight", "rest=up tracker=0 a=0 b=0" },
 		{ "where=flightends", "rest=up tracker=0 a=0 b=0" },
+		{ "group=off setup=alone where=flight", "rest=down tracker=0 a=0 b=0" },
+		{ "group=off setup=alone where=flightends", "rest=down tracker=0 a=0 b=0" },
 		{ "group=pageoff", "rest=down tracker=0 a=0 b=0" },
 	},
 })

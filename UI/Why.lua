@@ -32,7 +32,7 @@ local notes = setmetatable({}, { __mode = "k" })
 local NOTE_FRESH, NOTE_REFRESH = 1, 0.5
 function ns.WhyNote(entry, target, row, cinematic, hovered, triggered, tracking, listShown, fightingShown,
 		chatShowing, typingShown, deathFade, deathKept, immersive, follows, events, keepIndoors,
-		questTimerUp, petUnhappyUp, hoverGroups, offWhen, combatShown)
+		questTimerUp, petUnhappyUp, hoverGroups, groupOn, combatShown)
 	local note = notes[entry]
 	if not note then
 		note = { triggers = {} }
@@ -48,14 +48,14 @@ function ns.WhyNote(entry, target, row, cinematic, hovered, triggered, tracking,
 	-- (Every event's state this tick, and the Advanced pages' extras: Frames.lua's ns.whyTick.)
 	note.events = note.events or {}
 	for _, trigger in ipairs(ns.HOVER_TRIGGERS) do note.events[trigger.key] = events[trigger.key] and true or false end
-	note.tick, note.offWhen = ns.whyTick or NONE, offWhen
+	note.tick, note.groupOn = ns.whyTick or NONE, groupOn
 	note.followsUp = follows and (hovered[follows] or triggered[follows]
 		or (combatShown and combatShown["group:" .. follows])) or false
 	-- (The Mouseover groups' events that brought it up: group, trigger key.)
 	local triggers = wipe(note.triggers)
 	if triggered[row] then
 		for _, group in ipairs(hoverGroups) do
-			if not group.off and group.when ~= offWhen and group.triggers then
+			if groupOn[group] and group.triggers then
 				local member = false
 				for _, key in ipairs(group.members or NONE) do
 					if key == row then member = true break end
@@ -303,7 +303,8 @@ local function EventLines(row, n, out, which)
 		for _, trigger in ipairs(member and ns.HOVER_TRIGGERS or NONE) do
 			local key = trigger.key
 			if group.triggers[key] and TriggerFits(key, row) then
-				local idle = group.when == n.offWhen
+				-- (Idle: its Show in row says not here now.)
+				local idle = n.groupOn ~= nil and n.groupOn[group] == false
 				local bar = key == "cooldown" and ns.COOLDOWN_MEMBER_BAR and ns.COOLDOWN_MEMBER_BAR[row]
 				local active = not idle and events[key] and (not bar or (tick.cooldownBarUp or NONE)[bar])
 				local name = group.name or "?"
@@ -314,8 +315,8 @@ local function EventLines(row, n, out, which)
 						TriggerSetting(key, row, n))
 				elseif which == "off" and not active and not seen[key] then
 					seen[key] = true
-					local text = idle and (group.when == "combat" and L["Hover group \"%s\" works only in fights"]
-						or L["Hover group \"%s\" works only out of fights"]):format(name) .. ": " .. TriggerLabel(key)
+					local text = idle and L["Hover group \"%s\" isn't working here (its Show in row)"]:format(name)
+						.. ": " .. TriggerLabel(key)
 						or L["%s (Hover group \"%s\")"]:format(TriggerWaits(key, n, row), name)
 					Add(out, "off", text, idle and "Mouseover groups" or TRIGGER_PAGE[key],
 						not idle and TriggerSetting(key, row, n) or nil)

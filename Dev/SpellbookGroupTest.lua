@@ -343,5 +343,36 @@ ns.TestKit.Define({
 			end
 			r:Verdict(down[main] and (down[other] or down.bags), "enough rows were down to judge")
 		end },
+		-- A group turned Off: the mouse on its frame brings nothing up (audit
+		-- 2026-12-17, a player's report: the Quest tracker group Off, the tracker
+		-- still came up).
+		{ key = "groupoff", title = "a group turned Off: the mouse on its frame brings nothing up",
+			run = function(r)
+			local main, name = "quests", "quest tracker"
+			if not TrackerEntry() then main, name = "micro", "micro menu" end
+			r:Set("mouseover", true)
+			r:Set("mouseoverHold", 3)
+			r:Set("hoverGroups", { { name = "Test Off", members = { main }, triggers = {}, off = true } })
+			if not CineOn(r) then CineOff(r) return r:Skip("CineMode didn't come on") end
+			r:Sleep(4)
+			if RowAlpha(main) >= 0.05 then CineOff(r) return r:Skip("the " .. name .. " was up already: not judged") end
+			local function On()
+				for _, entry in ipairs(ns.managed) do
+					if (entry.row or ns.HoverRowFor(entry)) == main and ns.IsEntryHovered(entry) then return true end
+				end
+				return false
+			end
+			r:WaitFor(main == "quests" and "Put the mouse on a quest in your quest tracker and leave it there."
+				or "Put the mouse on a button of your micro menu and leave it there.", { check = On })
+			local start, highest = GetTime(), 0
+			r:WaitFor("Leave the mouse where it is.", { seconds = 6, handsOff = true, check = function()
+				highest = math.max(highest, RowAlpha(main))
+				return GetTime() - start >= 6
+			end })
+			r:Verdict(On(), "the mouse stayed on the " .. name)
+			r:Verdict(highest < 0.05, ("the %s stays down under the mouse, its group Off (highest alpha %.2f)"):format(name, highest))
+			r:Shot("the mouse on the " .. name .. ", its group Off")
+			CineOff(r)
+		end },
 	},
 })

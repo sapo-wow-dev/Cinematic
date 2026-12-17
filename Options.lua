@@ -27491,6 +27491,11 @@ end
 function PageMakers.CreateMouseoverPanel()
 	local canvas, content = CreateScrollPage()
 	local LEFT, WIDTH, ROW = 16, 560, 22
+	-- A group's Show in row: Always, the fights and places dropdowns, Edit (a
+	-- rule). No targets: a group isn't about who you're facing.
+	local SHOW_LAYOUT = { groups = { ns.GRID_COMBAT, ns.GRID_LOCATION }, edit = true }
+	local SHOW_HELP = { [ns.GRID_COMBAT] = L["Whether this group works in a fight."],
+		[ns.GRID_LOCATION] = L["Where this group works."] }
 	local RESULTS_SHOWN = 8
 
 	local title = Label(content, "GameFontNormalLarge", L["Hover Groups"])
@@ -28105,35 +28110,21 @@ function PageMakers.CreateMouseoverPanel()
 					local text = self:GetText()
 					if text ~= "" and text ~= group.name then
 						local editable = Writable()[index]
+						local oldKey = ns.HoverGroupRowKey(editable)
 						-- (A default group stays one, with its icon, under a new name.)
 						editable.preset = preset and preset.preset or editable.preset
 						editable.name = text
+						-- (Its Show in row goes with it: a group of yours is its name.)
+						ns.RenameHoverGroupRow(ns.GetDB(), oldKey, ns.HoverGroupRowKey(editable))
 						Layout()
 					end
-				end)
-
-				-- When it works: any time, or only out of fights or in them (click
-				-- for the next). (when: nil, "calm" or "combat".)
-				local when = Take("when", function()
-					local button = ns.PanelButton(content)
-					button:SetSize(140, 22)
-					Tooltip(button, L["When this group works: any time, in combat or out of combat."])
-					return button
-				end)
-				Raise(when)
-				when:SetText(group.when == "calm" and L["Only out of combat"]
-					or group.when == "combat" and L["Only in combat"] or L["Any time"])
-				when:SetScript("OnClick", function()
-					local editable = Writable()[index]
-					editable.when = (editable.when == nil and "calm") or (editable.when == "calm" and "combat") or nil
-					Layout()
 				end)
 
 				-- On or off: an off group is kept, but does nothing. (off: nil or true.)
 				local onOff = Take("onOff", function()
 					local button = ns.PanelButton(content)
 					button:SetSize(80, 22)
-					Tooltip(button, L["Turns this group on or off."])
+					Tooltip(button, L["Off: the mouse won't bring its frames up."])
 					return button
 				end)
 				Raise(onOff)
@@ -28158,9 +28149,7 @@ function PageMakers.CreateMouseoverPanel()
 				-- band, the Menu Lab 2026-12-11. As the page lays out.)
 				local deleteX = LEFT + WIDTH - delete:GetWidth()
 				local onOffX = math.min(LEFT + 372, deleteX - 8 - onOff:GetWidth())
-				local whenX = math.min(LEFT + 224, onOffX - 8 - when:GetWidth())
-				nameBox:SetWidth(math.min(170, whenX - 14 - (LEFT + 40)))
-				At(when, whenX, -1)
+				nameBox:SetWidth(math.min(250, onOffX - 14 - (LEFT + 40)))
 				At(onOff, onOffX, -1)
 				onOff:SetAlpha(1)
 				At(delete, deleteX, -1)
@@ -28173,6 +28162,35 @@ function PageMakers.CreateMouseoverPanel()
 				end)
 				y = y + 28
 				if open then
+					-- Show in: where and when this group works (its fights and
+					-- places, or a rule): the row every other page has, its key
+					-- "hover:" and the group's id. One row a slot, reused (its key
+					-- read as it's drawn: showKeys).
+					local showLabel = Take("showLabel", function() return Label(content, "GameFontNormalSmall", L["Works"]) end)
+					At(showLabel, LEFT + 14, 6)
+					local show = Take("show", function()
+						local holder = { slot = false }
+						local parts = ns.ListRowParts(function() return holder.key end, ns.FRAME_COLUMNS, nil,
+							function(value) ns.GetDB().cineShow[holder.key] = value end,
+							{ anyFight = true, omit = { enemyShow = true, friendlyShow = true } })
+						local row = ns.GridRow(ns.GRID_KIT, content, 0, SHOW_LAYOUT, {
+							always = { isOn = function() return ns.IsCineShowOn(holder.key) end,
+								set = function(value) ns.GetDB().cineShow[holder.key] = value end,
+								tip = L["This group works anywhere, in and out of fights."] },
+							menus = parts.menus,
+							help = SHOW_HELP,
+							rule = { key = function() return holder.key end, label = function() return holder.name end,
+								grid = parts.grid, words = parts.words, apply = parts.apply },
+						})
+						row.holder = holder
+						return row
+					end)
+					show.holder.key, show.holder.name = ns.HoverGroupRowKey(group), group.name
+					show:SetPoint("TOPLEFT", content, "TOPLEFT", LEFT + 70, -(y + 2))
+					show:SetAlpha(dim)
+					show:Refresh()
+					y = y + 30
+
 					-- Members: label, other groups it's in, remove. (Frames this client
 					-- doesn't have stay in the group, unlisted.)
 					local listed = 0

@@ -1011,6 +1011,30 @@ STEPS[#STEPS + 1] = function()
 		end
 		ns.db.petFrameHoverV1 = true
 	end
+	-- A Mouseover group's When button ("Any time", "Only out of combat", "Only
+	-- in combat") became its own Show in row: a group that had one gets its rule
+	-- ("not combat", "combat", ns.HoverWhenRule: exactly what the old words
+	-- were, the fight alone) under its row's key, in the live settings, each
+	-- saved profile and each reset point alike, and the when dropped once the
+	-- rule's written. A copy of the groups' Raid Frame Manager that said Any
+	-- time keeps saying it (an empty rule: Core.lua seeds its "not combat"
+	-- default only where there's none). Once. (A group that still has a when
+	-- later, an old shared string, is carried the first time it's asked.)
+	if not ns.db.hoverWhenV1 and ns.CarryHoverWhen then
+		local function CarryWhen(settings)
+			for _, group in ipairs(type(settings.hoverGroups) == "table" and settings.hoverGroups or {}) do
+				if type(group) == "table" then ns.CarryHoverWhen(settings, group) end
+			end
+		end
+		CarryWhen(ns.db)
+		for _, saved in pairs(ns.db.profiles or {}) do
+			if type(saved) == "table" then CarryWhen(saved) end
+		end
+		for _, point in pairs(ns.db.profileResetPoints or {}) do
+			if type(point) == "table" then CarryWhen(point) end
+		end
+		ns.db.hoverWhenV1 = true
+	end
 	-- The bags got a row apart from the micro menu's: each mouseover group
 	-- with the micro menu gets them too, and its role hides and rule (its
 	-- ticks they follow until set). The live settings and each saved
