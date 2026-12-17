@@ -346,6 +346,69 @@ ns.WhenAddonLoads("EllesmereUIActionBars", function()
 	})
 	-- It keeps retail's main bar at alpha 0.
 	ns.LeaveAlone({ "MainActionBar" })
+
+	-- The end caps (gryphons) it draws on its bag bar and micro menu sit on a
+	-- frame of its own under its follower (EllesmereEAB_BagBar / _MicroBar), not
+	-- on the game's bar, and it copies a bar's alpha onto them only from its own
+	-- fader (a table private to it). Our fade writes the bar's alpha itself, so
+	-- the caps stayed up round a hidden bar (bug list B83, a player 2026-12-17;
+	-- run q34bc, Forever, EUI 10.2: bars at 0, caps at 1). Each time the game's
+	-- bar's alpha is set, the same is set on its cap frame.
+	-- Cost: one SetAlpha per write to those two bars (a fade step, not per
+	-- frame at rest); the frame is found by a children walk at most once a
+	-- second while there is none (a table or two, nothing once found).
+	local CAP_BARS = {
+		{ game = "BagsBar", holder = "EllesmereEAB_BagBar" },
+		{ game = "MicroMenuContainer", holder = "EllesmereEAB_MicroBar" },
+	}
+	-- (Its cap frame: two textures and no children; on the micro menu it is one
+	-- level down, under a frame of its own over the menu's buttons.)
+	local function CapFrame(holder)
+		local function Look(parent)
+			for _, kid in ipairs({ parent:GetChildren() }) do
+				if kid:GetNumRegions() == 2 and kid:GetNumChildren() == 0 then return kid end
+			end
+		end
+		local found = Look(holder)
+		if found then return found end
+		for _, kid in ipairs({ holder:GetChildren() }) do
+			found = Look(kid)
+			if found then return found end
+		end
+	end
+	local function SyncCap(bar, alpha)
+		local host = bar.host
+		if not host then
+			local now = GetTime()
+			if now < bar.next then return end
+			bar.next = now + 1
+			local holder = _G[bar.holder]
+			host = holder and CapFrame(holder)
+			if not host then return end
+			bar.host = host
+			local game = _G[bar.game]
+			alpha = game and game:GetAlpha() or alpha
+		end
+		if type(alpha) == "number" and not (issecretvalue and issecretvalue(alpha)) then
+			host:SetAlpha(alpha)
+		end
+	end
+	for _, bar in ipairs(CAP_BARS) do
+		bar.next = 0
+		local game = _G[bar.game]
+		if type(game) == "table" and game.SetAlpha then
+			ns.TimedHook("Support/EllesmereUI.lua", game, "SetAlpha", function(_, alpha) SyncCap(bar, alpha) end)
+		end
+	end
+	-- (Caps built after the bar's last write: found with the scan, set to the bar's now.)
+	ns.AddScanner(function()
+		for _, bar in ipairs(CAP_BARS) do
+			if not bar.host then
+				local game = _G[bar.game]
+				if game then SyncCap(bar, game:GetAlpha()) end
+			end
+		end
+	end)
 end)
 
 -- Its frames standing in for the game's, linked as those parts (Addon Frame
