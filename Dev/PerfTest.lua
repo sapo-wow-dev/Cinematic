@@ -7749,9 +7749,41 @@ ns.TestKit.Define({
 				ns.SyncDetached(root)
 				root:Hide()
 			end },
-		-- (2026-12-17 /perf, fix card 2026-12-17-cooldown-bar-layout-hook: each of the three
-		-- cooldown bars' Layout hooks placed all three bars. Timed old (a full pass each) and
-		-- new (the bar's own), the same icon places both. Offline: Tools/offline/cdmlayouthook.lua.)
+		-- (2026-12-17 /perf, fix cards 2026-12-17-cooldown-bar-layout-hook and
+		-- 2026-12-17-unit-parts-skip-absent: a target change applied every unit frame's
+		-- parts from scratch (1.1 to 3.1 ms) and each of the three cooldown bars' Layout
+		-- hooks placed all three bars. Each timed old (ns.perfOld) and new, the same
+		-- end state both. Offline: Tools/offline/unitpartsskip.lua, cdmlayouthook.lua.)
+		{ key = "targetparts", title = "applying every unit frame's parts (a target change), old and new",
+			seconds = 20,
+			run = function(r)
+				if InCombatLockdown() then return r:Skip("in a fight: out of one first") end
+				if not (ns.ApplyUnitFrameParts and ns.unitPartsHidden) then return r:Skip("no unit frame parts code") end
+				local function Hidden()
+					local list = {}
+					for region, value in pairs(ns.unitPartsHidden) do list[#list + 1] = tostring(region) .. "=" .. tostring(value) end
+					table.sort(list)
+					return #list, table.concat(list, ",")
+				end
+				ns.ApplyUnitFrameParts()
+				ns.perfOld = { partsAll = true }
+				ns.ApplyUnitFrameParts()
+				local oldCount, oldState = Hidden()
+				local old = Bench(r, "targetparts-old", "apply every unit frame's parts, old", ns.ApplyUnitFrameParts)
+				ns.perfOld = nil
+				ns.ApplyUnitFrameParts()
+				local newCount, newState = Hidden()
+				local new = Bench(r, "targetparts", "apply every unit frame's parts, new", ns.ApplyUnitFrameParts)
+				r:Log(("parts hidden after an apply: old %d, new %d"):format(oldCount, newCount))
+				r:Verdict(oldState == newState, "the same parts hidden old and new")
+				if old and new then
+					r:Log(("  unit frame parts apply: %.3f -> %.3f ms a call, %.2f -> %.2f KB"):format(old.avg, new.avg,
+						old.kbCall, new.kbCall))
+					if old.avg > 0.05 then
+						r:Verdict(new.avg < old.avg * 0.95, ("an apply at least 5%% cheaper: %.3f -> %.3f ms"):format(old.avg, new.avg))
+					end
+				end
+			end },
 		{ key = "cdmlayouts", title = "a target change's three cooldown bar Layout hooks, old (a full pass each) and new (the bar's own)",
 			seconds = 20,
 			run = function(r)

@@ -19851,6 +19851,7 @@ do
 		wipe(FRAMES.ruled)
 		-- (The HUD page's switch, and its Unit frames section's.)
 		local unitsOn = ns.PageOn("showInUnits")
+		local allParts = ns.perfOld and ns.perfOld.partsAll or false
 		local numbers = FRAMES.ThreatNumbers(unitsOn)
 		for _, entry in ipairs(FRAMES) do
 			local frame = _G[entry[1]]
@@ -19859,39 +19860,46 @@ do
 				local held = FRAMES.held[entry[1]]
 				local artHide, artKeep, artRuled = false, false, false
 				for _, part in ipairs(ns.UNIT_PARTS) do
-					local key = FRAMES.Key(entry, part)
-					-- (The Style hub's Overrides tab over the row, with the HUD page on.)
-					local over = unitsOn and ns.StyleOverride(key) or nil
 					-- (The threat percent by its own row only while that's in use: asked
 					-- otherwise, its unticked Always would keep the loop below awake.)
 					local apart = part == "ThreatPercent" and number ~= "row"
-					local hide
-					if apart then
-						hide = number == "off"
-					else
-						hide = over == "hide" or not over and unitsOn and FRAMES.Hidden(key)
-					end
-					-- (ruled: it fades as it changes. A rule, or Always unticked with
-					-- the other columns bringing it up (a fight, a target): those
-					-- snapped out while the rest of the UI faded, 2026-11-17.)
-					local ruled = key and not over and not apart and (ns.RuleTest(key) ~= nil or ns.db[key] == false)
-					local keep = not over and held and held[part] or false
-					if part == "Art" then artHide, artKeep, artRuled = hide or false, keep, ruled or false end
 					local paths = entry[2][part]
 					if apart and not number then
 						paths = nil
 					elseif part == "Threat" and number then
 						paths = FRAMES.GLOW
 					end
-					if type(paths) == "function" then
-						for _, region in ipairs(paths(frame)) do
-							FRAMES.Claim(region, entry[1], part, hide, keep, ruled)
+					-- (A part this frame has no regions for is left out before its row is
+					-- asked: its key, override, rule and facts were worked out for
+					-- nothing, about 45 of the 100 parts of a target change, 1.1 to
+					-- 3.1 ms. Art always: the theme's ring and plate go by it. /perf
+					-- 2026-12-17; ns.perfOld.partsAll is the old way, for the tests.)
+					if paths or part == "Art" or allParts then
+						local key = FRAMES.Key(entry, part)
+						-- (The Style hub's Overrides tab over the row, with the HUD page on.)
+						local over = unitsOn and ns.StyleOverride(key) or nil
+						local hide
+						if apart then
+							hide = number == "off"
+						else
+							hide = over == "hide" or not over and unitsOn and FRAMES.Hidden(key)
 						end
-					else
-						for _, path in ipairs(paths or NO_DEFAULTS) do
-							local region = Field(frame, path)
-							if region then
+						-- (ruled: it fades as it changes. A rule, or Always unticked with
+						-- the other columns bringing it up (a fight, a target): those
+						-- snapped out while the rest of the UI faded, 2026-11-17.)
+						local ruled = key and not over and not apart and (ns.RuleTest(key) ~= nil or ns.db[key] == false)
+						local keep = not over and held and held[part] or false
+						if part == "Art" then artHide, artKeep, artRuled = hide or false, keep, ruled or false end
+						if type(paths) == "function" then
+							for _, region in ipairs(paths(frame)) do
 								FRAMES.Claim(region, entry[1], part, hide, keep, ruled)
+							end
+						else
+							for _, path in ipairs(paths or NO_DEFAULTS) do
+								local region = Field(frame, path)
+								if region then
+									FRAMES.Claim(region, entry[1], part, hide, keep, ruled)
+								end
 							end
 						end
 					end

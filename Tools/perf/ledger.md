@@ -696,6 +696,11 @@ takes and places its own bar (ns.CenterCooldownIcons(name), EachCooldownIcon's o
 Expected: 9 -> 3 bar walks a target change, ~1-2.5 ms off the worst frames. Offline cdmlayouthook.lua:
 the same places as three full passes, 15 pool walks vs 45, a left icon put back by its own bar's hook,
 another bar's hook leaves a bar alone.
+2. ApplyUnitFrameParts: a part the frame has no paths for is skipped before its key, Style override,
+rule and facts are asked (Art always). Expected: ~0.5-0.7 ms a target change (a guess: 45 of ~100 keys;
+offline stand-in 104 -> 63 keys asked with one frame). Declared difference: an unticked row of a part
+the frame lacks no longer sets FRAMES.dynamic (the 0.25 s facts watcher). Offline unitpartsskip.lua
+(old way: ns.perfOld.partsAll). Measure: /cine profiler 120 and change target a few times.
 Leads left (not built): UpdateFrames' full walk every 2 s (DIRTY_FULL_EVERY, 0.7 ms on 6 of 9 passes),
 detached parts' SetAlpha every fade step (threshold 0.02), garbage of UpdateReadyOnly and
 BuildManagedListStep (source unconfirmed: bench `/cine debug perf` first).
