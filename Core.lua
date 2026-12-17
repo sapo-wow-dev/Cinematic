@@ -5569,6 +5569,11 @@ local function StepHandler(err)
 	stepStack = ns.Stack(3)
 	return err
 end
+-- (The field alarm: a step over this many ms is noted in the log, see
+-- ns.NoteSlowStep. B79's 100 ms hitch ran 38 days unseen: nothing timed the
+-- steps outside a profiler recording. Cost per step: two debugprofilestop
+-- calls and a compare, no garbage.)
+local SLOW_STEP_MS = 16
 local function Step(fn, a, b, c, d)
 	if ns.IsSuspended() then
 		return nil -- stopped by an earlier step this tick: leave the rest
@@ -5578,7 +5583,12 @@ local function Step(fn, a, b, c, d)
 	if ns.profiling then
 		started, memory = ns.ProfileMark()
 	end
+	local began = debugprofilestop()
 	local ok, result = xpcall(RunStep, StepHandler)
+	local took = debugprofilestop() - began
+	if took > SLOW_STEP_MS then
+		ns.NoteSlowStep(fn, took)
+	end
 	if started then
 		ns.ProfileStep(fn, started, memory) -- (/cine debug cpu)
 	end
@@ -5589,6 +5599,8 @@ local function Step(fn, a, b, c, d)
 	end
 	return result
 end
+
+ns.RunStep = Step -- (the offline tests drive the alarm through it)
 
 -- The orbit changes camera speed continuously, so it runs every frame; on the
 -- throttled tick its speed would change in visible steps.
@@ -5620,6 +5632,40 @@ local START_SNAP_WINDOW = 5
 local START_SCAN_INTERVAL = 0.5
 local startSnapUntil = 0
 local snapRound = 0
+
+-- The field alarm's note (Step, above): a tick step that ran over 16 ms,
+-- logged as "cpu" with what scales a scan (managed frames, added frames).
+-- Once per step per session, again only when a later one is twice as slow as
+-- the last one logged, at most 3 lines per step. Not while logging in (the
+-- first scan is all at once). ns.slowSteps[name] = {n, worst, logged, lines}.
+local slowStepNames = {} -- [function] = name; only filled on this slow path
+function ns.NoteSlowStep(fn, ms)
+	if GetTime() < startSnapUntil then return end
+	local name = slowStepNames[fn]
+	if not name then
+		name = "(local step)"
+		for key, value in pairs(ns) do
+			if value == fn and type(key) == "string" then name = key break end
+		end
+		slowStepNames[fn] = name
+	end
+	local seen = ns.slowSteps
+	if not seen then seen = {} ns.slowSteps = seen end
+	local row = seen[name]
+	if not row then row = { n = 0, worst = 0, logged = 0, lines = 0 } seen[name] = row end
+	row.n = row.n + 1
+	if ms > row.worst then row.worst = ms end
+	if row.lines < 3 and ms >= row.logged * 2 then
+		row.lines = row.lines + 1
+		row.logged = ms
+		local added = 0
+		if ns.db and ns.db.extraFrames then
+			for _ in pairs(ns.db.extraFrames) do added = added + 1 end
+		end
+		ns.Log("cpu", ("slow step: %s took %d ms (managed frames %d, added frames %d), %d so far"):format(
+			name, ms, ns.managed and #ns.managed or 0, added, row.n))
+	end
+end
 
 -- The effects in the Visual Effects page's grid: off where ticked, off in
 -- fights (and until the Calm Timer, db.calmTime, has run out after one), or
