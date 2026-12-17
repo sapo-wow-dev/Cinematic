@@ -515,6 +515,7 @@ Dev\ChecksProbe.lua
 Dev\WhoseHitTest.lua
 Dev\CorpseTest.lua
 Dev\SoftTargetTest.lua
+Dev\SoftMarkTest.lua
 Dev\ShoulderPadTest.lua
 Dev\MapPinTest.lua
 Dev\QuestAreaTest.lua
