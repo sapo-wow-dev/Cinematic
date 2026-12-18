@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Overview eyes mock</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#1a1410 radial-gradient(ellipse at 30% 20%,#4a3524,#150f0b 70%);color:#ddd;font:14px/1.2 "Friz Quadrata TT","Segoe UI",sans-serif;min-height:100vh;overflow-x:hidden}
+#fx{position:fixed;inset:0;pointer-events:none;z-index:1;transition:background .6s}
+#barT,#barB{position:fixed;left:0;right:0;height:0;background:#000;z-index:2;transition:height .8s;pointer-events:none}
+#barT{top:0}#barB{bottom:0}
+.wrap{max-width:1000px;margin:18px auto;padding:0 16px;position:relative;z-index:3}
+.ctl{display:flex;gap:18px;align-items:center;margin-bottom:10px;color:#bbb;font-size:13px}
+.ctl label{cursor:pointer}.ctl b{color:#ffd100;font-weight:normal}
+#win{background:#14110c;border:1px solid #3a3022;border-radius:4px;padding:16px;transition:opacity .5s}
+#win.faded{opacity:.12}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.card{border:1px solid #3b3326;background:#100d09;padding:10px 12px 12px;position:relative}
+.card h2{margin:0 0 8px;font-weight:normal;font-size:19px;color:#ffd100;display:flex;justify-content:space-between;align-items:center}
+.sub{color:#ffd100;font-size:12.5px;margin:6px 0 2px;border-bottom:1px solid #2c261c;padding-bottom:3px}
+.row{display:flex;align-items:center;height:28px;padding:0 4px;border-radius:3px;position:relative}
+.row:hover{background:#ffffff0d}
+.row.run{background:#ffd10022;outline:1px solid #ffd10066}
+.ico{width:19px;height:19px;border-radius:3px;margin-right:8px;flex:none;border:1px solid #000a}
+.nm{flex:1;color:#eee;font-size:13.5px;white-space:nowrap}
+.row.off .nm{color:#7a7468}.row.off .ico{filter:grayscale(1);opacity:.6}
+/* the eye slot: right = just left of the control column; left = before the icon */
+.eyeslot{width:26px;height:26px;flex:none;display:flex;align-items:center;justify-content:center}
+.ctlcol{width:116px;display:flex;justify-content:flex-end;flex:none}
+body.left .eyeslot{order:-1;margin-right:4px}
+.sw{width:36px;height:18px;border-radius:9px;background:#3b8f3b;position:relative;flex:none}
+.sw::after{content:"";position:absolute;right:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff}
+.sw.o{background:#333}.sw.o::after{right:auto;left:2px;background:#888}
+.dd{width:108px;height:18px;border-radius:9px;font-size:10.5px;line-height:18px;padding:0 10px;color:#fff;position:relative}
+.dd::after{content:"▾";position:absolute;right:8px}
+.dd.a{background:#2c6fd1}.dd.c{background:#2a8f4a}.dd.x{background:#2a2a2a;color:#aaa}
+/* the eye */
+.eye{width:22px;height:22px;border:0;padding:0;background:none;cursor:pointer;position:relative;border-radius:50%}
+.eye svg{width:22px;height:22px;display:block;transition:transform .15s}
+.eye:hover svg{transform:scale(1.18)}
+.eye .pup{transform-origin:12px 12px}
+.eye:hover .pup{animation:look .9s ease-in-out 1}
+.eye.run .pup{animation:search 1.2s ease-in-out infinite}
+.eye.run svg{filter:drop-shadow(0 0 4px #ffd100)}
+.eye.blocked{filter:grayscale(1);opacity:.4;cursor:not-allowed}
+.eye.blocked:hover svg{transform:none}
+@keyframes look{0%{transform:translateX(0)}30%{transform:translateX(-3px)}70%{transform:translateX(3px)}100%{transform:translateX(0)}}
+@keyframes search{0%{transform:translateX(-3px)}50%{transform:translateX(3px)}100%{transform:translateX(-3px)}}
+#about{margin-top:12px;border:1px solid #3b3326;background:#100d09;padding:9px 12px;min-height:44px;color:#cfc8b8;font-size:13px}
+#about b{color:#ffd100;font-weight:normal}
+.legend{margin-top:16px;display:grid;grid-template-columns:repeat(4,1fr);gap:12px;color:#bbb;font-size:12.5px}
+.legend div{border:1px solid #3b3326;background:#100d09aa;padding:10px;display:flex;gap:10px;align-items:center}
+.legend .eye{pointer-events:none}
+#tip{position:fixed;background:#000d;border:1px solid #777;color:#fff;padding:6px 9px;font-size:12.5px;max-width:260px;display:none;z-index:9;border-radius:3px}
+#hud{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#000c;border:1px solid #ffd100;color:#ffd100;padding:8px 16px;border-radius:4px;display:none;z-index:9}
+.note{margin-top:14px;color:#9a917f;font-size:12.5px;line-height:1.5}
+</style></head>
+<body class="right">
+<div id="fx"></div><div id="barT"></div><div id="barB"></div>
+<div class="wrap">
+ <div class="ctl">
+  <span><b>Overview tab</b> with the welcome window's eyes</span>
+  <label><input type="radio" name="pl" checked onchange="document.body.className='right'"> Eye by the control</label>
+  <label><input type="radio" name="pl" onchange="document.body.className='left'"> Eye before the icon (like the welcome window)</label>
+ </div>
+ <div id="win">
+  <div class="cols">
+   <div class="card"><h2>Interface</h2><div class="sub">Combat</div>
+    <div class="row"><span class="ico" style="background:#a0623a"></span><span class="nm">Unit Frames</span><span class="eyeslot"></span><span class="ctlcol"><span class="sw"></span></span></div>
+    <div class="row"><span class="ico" style="background:#3a8a8a"></span><span class="nm">Personal Resources</span><span class="eyeslot"></span><span class="ctlcol"><span class="sw"></span></span></div>
+    <div class="row"><span class="ico" style="background:#c9a23a"></span><span class="nm">Party &amp; Raid</span><span class="eyeslot"></span><span class="ctlcol"><span class="sw"></span></span></div>
+    <div class="row"><span class="ico" style="background:#999"></span><span class="nm">Action Bars</span><span class="eyeslot"></span><span class="ctlcol"><span class="sw"></span></span></div>
+    <div class="row"><span class="ico" style="background:#7a5a3a"></span><span class="nm">Gamepad Frames</span><span class="eyeslot"></span><span class="ctlcol"><span class="sw"></span></span></div>
+    <div class="row"><span class="ico" style="background:#5a8ad0"></span><span class="nm">Buffs &amp; Debuffs</span><span class="eyeslot"></span><span class="ctlcol"><span class="sw"></span></span></div>
+    <div class="row"><span class="ico" style="background:#c98a3a"></span><span class="nm">Cooldown Manager</span><span class="eyeslot"><button class="eye blocked" data-demo="cooldowns" data-name="Cooldown Manager" data-sec="2" data-why="It flashes the game's Cooldown Manager icons: pick a level that shows them."></button></span><span class="ctlcol"><span class="sw"></span></span></div>
+   </div>
+   <div class="card"><h2>Camera</h2><div class="sub">Special Cams</div>
+    <div class="row"><span class="ico" style="background:#5a6a9a"></span><span class="nm">Shoulder Cam</span><span class="eyeslot"><button class="eye" data-demo="shoulder" data-name="Shoulder Cam" data-sec="7.2" data-fade="1" data-tip="The camera swings over your shoulder, then eases back. Your settings are untouched."></button></span><span class="ctlcol"><span class="dd a">Always</span></span></div>
+    <div class="row"><span class="ico" style="background:#4a7a8a"></span><span class="nm">Auto Cams</span><span class="eyeslot"><button class="eye" data-demo="camera" data-name="Auto Cams" data-sec="6" data-fade="1" data-tip="One slow orbit round your character, the way Auto Cams plays when you stand still."></button></span><span class="ctlcol"><span class="dd a">Always</span></span></div>
+   </div>
+   <div class="card"><h2>Atmosphere <span class="dd c" style="width:100px">CineMode</span></h2><div class="sub">Visuals</div>
+    <div class="row"><span class="ico" style="background:#a050c0"></span><span class="nm">Tint</span><span class="eyeslot"><button class="eye" data-demo="tint" data-name="Tint" data-sec="17" data-fx="tint" data-tip="The day's colors in turn, quietly: as it is now, then dusk, night, dawn."></button></span><span class="ctlcol"><span class="dd c">CineMode</span></span></div>
+    <div class="row"><span class="ico" style="background:#6a40b0"></span><span class="nm">Letterbox</span><span class="eyeslot"><button class="eye" data-demo="bars" data-name="Letterbox" data-sec="7" data-fx="bars" data-fade="1" data-tip="The black bars slide in, the UI fades, then everything comes back."></button></span><span class="ctlcol"><span class="dd c">CineMode</span></span></div>
+    <div class="row"><span class="ico" style="background:#3a7ad0"></span><span class="nm">Weather</span><span class="eyeslot"></span><span class="ctlcol"><span class="sw"></span></span></div>
+    <div class="row"><span class="ico" style="background:#5ac05a"></span><span class="nm">Screen Effects</span><span class="eyeslot"></span><span class="ctlcol"><span class="sw"></span></span></div>
+    <div class="row off"><span class="ico" style="background:#999"></span><span class="nm">Graphics Boost</span><span class="eyeslot"></span><span class="ctlcol"><span class="sw o"></span></span></div>
+    <div class="sub">Audio</div>
+    <div class="row"><span class="ico" style="background:#a08060"></span><span class="nm">Audio</span><span class="eyeslot"><button class="eye" data-demo="audio" data-name="Audio" data-sec="14" data-tip="CineMode's music fades in, holds, fades out. Turn your sound up."></button></span><span class="ctlcol"><span class="dd a">Always</span></span></div>
+   </div>
+   <div class="card"><h2>Visions</h2><div class="sub">Combat</div>
+    <div class="row"><span class="ico" style="background:#d0d0e0"></span><span class="nm">Heal Vision</span><span class="eyeslot"><button class="eye" data-demo="heal" data-name="Heal Vision" data-sec="11" data-fade="1" data-tip="A made-up party gets hurt and healed: who needs you shows first."></button></span><span class="ctlcol"><span class="dd a">Always</span></span></div>
+    <div class="row"><span class="ico" style="background:#c04030"></span><span class="nm">Damage Vision</span><span class="eyeslot"><button class="eye" data-demo="damage" data-name="Damage Vision" data-sec="10.5" data-tip="A made-up fight: what hits you, beside this window."></button></span><span class="ctlcol"><span class="dd a">Always</span></span></div>
+    <div class="row"><span class="ico" style="background:#50a050"></span><span class="nm">Vitals Vision</span><span class="eyeslot"><button class="eye" data-demo="vitals" data-name="Vitals Vision" data-sec="5" data-fx="vitals" data-tip="A low-health pulse at the screen's edge."></button></span><span class="ctlcol"><span class="dd a">Always</span></span></div>
+    <div class="row off"><span class="ico" style="background:#888"></span><span class="nm">Range Vision</span><span class="eyeslot"></span><span class="ctlcol"><span class="sw o"></span></span></div>
+    <div class="sub">World</div>
+    <div class="row off"><span class="ico" style="background:#888"></span><span class="nm">Quest Vision</span><span class="eyeslot"></span><span class="ctlcol"><span class="dd x">Off</span></span></div>
+    <div class="row"><span class="ico" style="background:#4060d0"></span><span class="nm">Roll Vision</span><span class="eyeslot"><button class="eye" data-demo="roll" data-name="Roll Vision" data-sec="14.5" data-tip="Five made-up loot rolls, beside this window."></button></span><span class="ctlcol"><span class="dd a">Always</span></span></div>
+   </div>
+  </div>
+ </div>
+ <div id="about"><b>Overview</b>&nbsp; Point at a row to read what it does. A row with an eye can show you: click the eye and the real screen plays it for a few seconds.</div>
+
+ <div class="legend">
+  <div><button class="eye"></button><span><b style="color:#ffd100;font-weight:normal">Ready</b><br>Looks round when you point at its row.</span></div>
+  <div><button class="eye run"></button><span><b style="color:#ffd100;font-weight:normal">Playing</b><br>Keeps searching; click it to stop.</span></div>
+  <div><button class="eye blocked"></button><span><b style="color:#ffd100;font-weight:normal">Can't now</b><br>Greyed; its tooltip says why (in a fight, level hides it).</span></div>
+  <div><span style="width:22px;height:22px;display:inline-block;border:1px dashed #666;border-radius:50%"></span><span><b style="color:#ffd100;font-weight:normal">No eye</b><br>Rows with nothing to show stay plain.</span></div>
+ </div>
+ <p class="note">Mock only. Same eye, same ShowMe demos the welcome window runs (ns.ShowMe, ns.ShowMeAvailable / ShowMeBlocked / ShowMeRunning), so a row gets an eye only where a demo exists. Click an eye to see the playing state: the settings window fades (as the welcome window does for a camera or fade demo) and the screen plays the effect. Toggle the placement above.</p>
+</div>
+<div id="tip"></div><div id="hud"></div>
+
+<template id="eyeSvg"><svg viewBox="0 0 24 24"><defs><radialGradient id="g" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#d8ff7a"/><stop offset=".6" stop-color="#6fc23a"/><stop offset="1" stop-color="#2f7a1c"/></radialGradient></defs><circle cx="12" cy="12" r="11" fill="#14200f" stroke="#8fb85a" stroke-width="1.2"/><path d="M3.5 12C6 7.8 9 6.5 12 6.5S18 7.8 20.5 12C18 16.2 15 17.5 12 17.5S6 16.2 3.5 12Z" fill="#0b0f08" stroke="#a6d05e" stroke-width=".8"/><g class="pup"><circle cx="12" cy="12" r="4.4" fill="url(#g)"/><ellipse cx="12" cy="12" rx="1.1" ry="3.4" fill="#06100a"/><circle cx="10.6" cy="10.4" r="1" fill="#fff" opacity=".8"/></g></svg></template>
+<script>
+const svg=document.getElementById('eyeSvg').innerHTML;
+document.querySelectorAll('.eye').forEach(b=>b.innerHTML=svg);
+const win=document.getElementById('win'),about=document.getElementById('about'),tip=document.getElementById('tip'),hud=document.getElementById('hud'),fx=document.getElementById('fx');
+const DEF=about.innerHTML;let cur=null,timer=null,tick=null;
+function stop(){if(!cur)return;clearTimeout(timer);clearInterval(tick);cur.btn.classList.remove('run');cur.row.classList.remove('run');win.classList.remove('faded');
+ fx.style.background='';barT.style.height=barB.style.height='0';hud.style.display='none';cur=null}
+function play(b){
+ if(b.classList.contains('blocked'))return;
+ if(cur){const same=cur.btn===b;stop();if(same)return}
+ const row=b.closest('.row');let left=+b.dataset.sec;
+ cur={btn:b,row};b.classList.add('run');row.classList.add('run');
+ if(b.dataset.fade)win.classList.add('faded');
+ if(b.dataset.fx==='bars'){barT.style.height=barB.style.height='11vh'}
+ if(b.dataset.fx==='tint'){const c=['#ff9a3a33','#3a5aff44','#10104066','#ffb06a33'];let i=0;fx.style.background=c[0];tick=setInterval(()=>{i=(i+1)%4;fx.style.background=c[i]},4000)}
+ if(b.dataset.fx==='vitals'){fx.style.background='radial-gradient(ellipse at center,transparent 45%,#d0101088 100%)'}
+ const up=()=>{hud.style.display='block';hud.textContent=b.dataset.name+' demo · '+Math.ceil(left)+' s · click its eye to stop'};up();
+ const t2=setInterval(()=>{left-=.5;if(left>0)up()},500);
+ timer=setTimeout(()=>{clearInterval(t2);stop()},left*1000);
+ const old=tick;
+}
+document.querySelectorAll('.eye[data-demo]').forEach(b=>{
+ b.onclick=e=>{e.stopPropagation();play(b)};
+ const row=b.closest('.row');
+ row.addEventListener('mouseenter',()=>{
+  const tipText=b.dataset.why||b.dataset.tip;
+  about.innerHTML='<b>'+b.dataset.name+'</b>&nbsp; '+(b.dataset.tip||'')+(b.dataset.why?'<br><span style="color:#e8a050">'+b.dataset.why+'</span>':'')
+   +(b.dataset.why?'':'&nbsp;<span style="color:#8fb85a">Click the eye to see it.</span>');
+  if(!b.matches(':hover'))b.classList.add('hv')});
+ row.addEventListener('mouseleave',()=>{about.innerHTML=DEF});
+ b.addEventListener('mouseenter',e=>{if(b.dataset.why){tip.textContent=b.dataset.why;tip.style.display='block'}});
+ b.addEventListener('mousemove',e=>{tip.style.left=e.clientX+14+'px';tip.style.top=e.clientY+14+'px'});
+ b.addEventListener('mouseleave',()=>tip.style.display='none');
+});
+document.querySelectorAll('.row').forEach(r=>{if(!r.querySelector('.eye')){r.addEventListener('mouseenter',()=>{about.innerHTML='<b>'+r.querySelector('.nm').textContent+'</b>&nbsp; (no eye: nothing to show for this row)'});r.addEventListener('mouseleave',()=>about.innerHTML=DEF)}});
+</script>
+</body></html>

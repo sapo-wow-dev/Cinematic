@@ -642,6 +642,13 @@ local SHELF_LINKS = {
 local DEMO_BY_KEY = {}
 for _, demo in ipairs(DEMO_ROW) do DEMO_BY_KEY[demo.key] = demo end
 for _, demo in ipairs(SHELF_MORE) do DEMO_BY_KEY[demo.key] = demo end
+-- A demo's name and its line, as the notice says them (the Overview's notice too, UI/DemoEye.lua).
+local function NoticeText(key)
+	local demo = key and DEMO_BY_KEY[key]
+	if not demo then return nil end
+	return L[demo.label], NOTICE_LINES[key] and L[NOTICE_LINES[key]] or (L[demo.tip]:match("^(.-[%.!])%s") or L[demo.tip])
+end
+ns.WelcomeDemoInfo = NoticeText
 -- (Visions, Cameras, Style, Atmosphere or Quality of Life left out, Modules.lua: none of them
 -- anywhere here: their section (Visions, the Camera slot, Themes), the shelf's tiles and links of
 -- their group (a group with none left goes too), the tour's stops.)
@@ -708,9 +715,9 @@ local function UpdateNotice()
 		notice.stop:SetPoint("RIGHT", -12, 0)
 	end
 	notice:SetScale(UIParent:GetEffectiveScale())
-	local name = "|cffffd100" .. L[demo.label] .. "|r"
+	local label, line = NoticeText(key)
+	local name = "|cffffd100" .. label .. "|r"
 	notice.title:SetText(n and (L["Playing %s, %d of %d"]):format(name, n, total) or (L["Playing %s"]):format(name))
-	local line = NOTICE_LINES[key] and L[NOTICE_LINES[key]] or (L[demo.tip]:match("^(.-[%.!])%s") or L[demo.tip])
 	notice.line:SetWidth(0)
 	notice.line:SetText(line)
 	local w = math.max(notice.title:GetStringWidth(), math.min(460, notice.line:GetStringWidth()))
@@ -2282,26 +2289,8 @@ do
 	local W = 760
 	local CW = math.floor((W - 2 * PAD - 2 * GAP) / 3)
 	local ROW_W = CW - 24
-	-- (The game's own play triangle, its Audio settings' test-sound button:
-	-- the chat frame's arrow read as "this row opens", the user 2026-12-07.)
-	local PLAY = "Interface\\OptionsFrame\\VoiceChat-Play"
-	-- (The eye: the game's green group finder eye, its ring and all, the user
-	-- 2026-12-08 ("i like the default green eye"; the objective tracker's grey
-	-- one read as a dot, gold boxes were too much). Its flipbooks, as the game's
-	-- LFGEyeTemplate plays them (Blizzard_LFGUtil/Mainline/LFGEye.xml): a look
-	-- round when pointed at, the searching loop while its demo plays. Looked up
-	-- once; a client without them keeps the play triangle.)
-	local EYE = "groupfinder-eye-single"
-	local EYE_HOVER = { atlas = "groupfinder-eye-flipbook-mouseover", rows = 1, cols = 12, frames = 12, seconds = 0.4 }
-	local EYE_LOOP = { atlas = "groupfinder-eye-flipbook-searching", rows = 8, cols = 11, frames = 80, seconds = 2 }
-	local eyeKnown
-	local function EyeAtlas()
-		if eyeKnown == nil then
-			local info = C_Texture and C_Texture.GetAtlasInfo
-			eyeKnown = (info and info(EYE) and info(EYE_HOVER.atlas) and info(EYE_LOOP.atlas)) and true or false
-		end
-		return eyeKnown
-	end
+	-- (The eye, the game's green group finder eye in its ring, and its flipbooks: UI/DemoEye.lua,
+	-- shared with the Overview's rows since 2026-12-18.)
 	local PLAY_W = 20 -- (the eye's size; the names start 7 after it)
 	local RETAIL_INSPIRED, SHOULDER_LAYOUT = "Retail Inspired", "Shoulder Cam"
 	-- (A module's keys, from its apply or its settings: the Fade only choice.)
@@ -2848,103 +2837,10 @@ do
 		end)
 		return b
 	end
-	-- One of the eye's flipbooks: a texture over the eye, hidden till played,
-	-- and its animation (the engine turns the frames: no Lua per frame).
-	-- Nil where the client can't make a FlipBook animation.
-	local function EyeFlipBook(b, def, loop)
-		local tex = b:CreateTexture(nil, "OVERLAY")
-		tex:SetAllPoints(b.icon)
-		tex:SetAtlas(def.atlas)
-		tex:Hide()
-		local group = tex:CreateAnimationGroup()
-		local ok, anim = pcall(group.CreateAnimation, group, "FlipBook")
-		if not (ok and anim and anim.SetFlipBookFrames) then return nil end
-		anim:SetFlipBookRows(def.rows)
-		anim:SetFlipBookColumns(def.cols)
-		anim:SetFlipBookFrames(def.frames)
-		anim:SetFlipBookFrameWidth(0)
-		anim:SetFlipBookFrameHeight(0)
-		anim:SetDuration(def.seconds)
-		group:SetLooping(loop and "REPEAT" or "NONE")
-		group.tex = tex
-		return group
-	end
-	-- A demo's button: the game's green eye in its ring (the bare grey triangle
-	-- read as "this row opens", the user 2026-12-08). Pointed at, it looks
-	-- round once; while its demo plays it keeps searching (a click stops it);
-	-- greyed and faint while it can't play. (b.eye: false where the client has
-	-- no eye atlas, the play triangle then.)
+	-- A demo's button: the game's green eye (UI/DemoEye.lua, shared with the Overview's
+	-- rows); its click plays the demo with this window faded.
 	local function PlayButton(parent, demo)
-		local b = CreateFrame("Button", nil, parent)
-		b:SetSize(PLAY_W, PLAY_W)
-		b.icon = b:CreateTexture(nil, "ARTWORK")
-		b.icon:SetPoint("CENTER")
-		b.eye = EyeAtlas()
-		if b.eye then
-			b.icon:SetAtlas(EYE)
-			b.icon:SetSize(PLAY_W, PLAY_W)
-			b.hoverAnim = EyeFlipBook(b, EYE_HOVER, false)
-			b.loopAnim = EyeFlipBook(b, EYE_LOOP, true)
-			if b.hoverAnim then
-				-- (Its look round over: the still eye again, unless it plays now.)
-				b.hoverAnim:SetScript("OnFinished", function(group)
-					group.tex:Hide()
-					if not b.running then b.icon:Show() end
-				end)
-			end
-		else
-			b.icon:SetTexture(PLAY)
-			b.icon:SetSize(12, 12)
-		end
-		b.demo = demo
-		function b:Update()
-			local running = ns.ShowMeRunning and ns.ShowMeRunning(demo)
-			local blocked = not running and ns.ShowMeBlocked and ns.ShowMeBlocked(demo, true)
-			self.running, self.blocked = running and true or false, blocked
-			if not self.eye then
-				local c = blocked and DIM or running and GOLD or SOFT
-				self.icon:SetVertexColor(c[1], c[2], c[3])
-				return
-			end
-			self.icon:SetDesaturated(blocked and true or false)
-			self.icon:SetAlpha(blocked and 0.4 or 1)
-			local loop = self.loopAnim
-			if running and loop then
-				if self.hoverAnim then self.hoverAnim:Stop() self.hoverAnim.tex:Hide() end
-				self.icon:Hide()
-				loop.tex:Show()
-				if not loop:IsPlaying() then loop:Play() end
-			else
-				if loop then loop:Stop() loop.tex:Hide() end
-				if not (self.hoverAnim and self.hoverAnim:IsPlaying()) then self.icon:Show() end
-			end
-		end
-		b:SetScript("OnClick", function(self)
-			if self.blocked then return end
-			ns.ShowMe(demo, UI.window, true, nil, true) -- (every demo fades the window)
-		end)
-		-- Its look round: when the mouse comes onto its row, anywhere on it (the
-		-- user 2026-12-08: the eye alone was too small a spot). Row's Lit calls it.
-		function b:LookRound()
-			if not self.eye then
-				if not self.blocked then self.icon:SetVertexColor(WHITE[1], WHITE[2], WHITE[3]) end
-			elseif self.hoverAnim and not (self.blocked or self.running or self.hoverAnim:IsPlaying()) then
-				self.icon:Hide()
-				self.hoverAnim.tex:Show()
-				self.hoverAnim:Play()
-			end
-		end
-		b:SetScript("OnEnter", function(self)
-			if self.RowEnter then self.RowEnter() else self:LookRound() end
-		end)
-		-- (No tooltip of its own since 2026-12-08, the user: "players should
-		-- understand that". Its row's tooltip and band: RowEnter/RowLeave, set
-		-- by Row, called from its own scripts so GetScript runs them too.)
-		b:SetScript("OnLeave", function(self)
-			self:Update()
-			if self.RowLeave then self.RowLeave() end
-		end)
-		return b
+		return ns.MakeDemoEye(parent, demo, { size = PLAY_W, fade = function() return UI.window end })
 	end
 
 	-- A row: [play] name, its switch on the right; its words in its tooltip.
@@ -3855,7 +3751,7 @@ do
 		Sub = function() return UI.sub end,
 		Title = function() return UI.title, UI.closeX end,
 		TitleTip = function() return UI.titleHover, TitleTip end,
-		Eye = EYE, EyeHover = EYE_HOVER.atlas, EyeLoop = EYE_LOOP.atlas,
+		Eye = ns.DEMO_EYE.atlas, EyeHover = ns.DEMO_EYE.hover, EyeLoop = ns.DEMO_EYE.loop,
 		Buttons = function() return UI.primary, UI.back end,
 		Agree = function() return UI.agree, UI.agreeCards, UI.later end, -- (page 0)
 		PadIn = function() return padIn end,

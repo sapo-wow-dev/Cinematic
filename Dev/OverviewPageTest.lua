@@ -11,6 +11,9 @@
 --            pressed back; a shot of each
 --   3 open   "Open »" on a tile and a row's name: each opens its page and the
 --            Overview goes (PASS/FAIL)
+--   4 eyes   the demo eyes (UI/DemoEye.lua): the Screen Effects row's eye plays the
+--            vignette, the Settings window faded and a Stop notice up; Stop brings the
+--            window back; closing the settings mid-demo ends it (PASS/FAIL, two shots)
 -- Offline twin: Tools/offline/overview.lua. Ledger: Tools/tests/overview-page.md.
 -- Into CinematicDB.overviewTest. Dev copy only.
 local _, ns = ...
@@ -137,5 +140,56 @@ ns.TestKit.Define({
 			end
 			if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 		end },
+		-- The demo eyes (2026-12-18, UI/DemoEye.lua; Tools/overview-eyes-plan.md): the eye on the
+		-- Screen Effects row plays the vignette with the Settings window faded and a Stop notice up;
+		-- Stop brings the window back; closing the settings mid-demo ends it too.
+		{ key = "eyes", title = "Demo eyes: the vignette played from its row, Stop, then the settings closed mid-demo", seconds = 14,
+			run = function(r)
+				pcall(ns.OpenCineModeOverview)
+				r:Sleep(1)
+				local canvas = OverviewBody()
+				if not canvas then return r:Fail("no Overview page") end
+				r:Set("screenEffectsPage", true)
+				r:Set("visualEffects", true)
+				r:Set("vignette", true)
+				r:Set("vignetteStrength", 60)
+				local count, screen = 0, nil
+				for _, tile in ipairs(canvas.overviewTiles or {}) do
+					for _, row in ipairs(tile.rows) do
+						if row.eye then count = count + 1 end
+						if row.name == "Screen Effects" then screen = row end
+					end
+				end
+				r:Verdict(count >= 8, ("%d rows have an eye (8 or more wanted)"):format(count))
+				r:Verdict(screen ~= nil and screen.eye ~= nil, "the Screen Effects row has its eye")
+				if not (screen and screen.eye) then return end
+				canvas.overviewPaint()
+				r:Shot("the Overview with its eyes", { behind = SettingsPanel })
+				local eye = screen.eye
+				local before = SettingsPanel:GetAlpha()
+				r:Verdict(eye.blocked == nil, ("the vignette's eye is free (%s)"):format(tostring(eye.blocked)))
+				eye:GetScript("OnClick")(eye)
+				r:Sleep(1)
+				r:Verdict(ns.ShowMeRunning("screenEffects") and ns.EffectPreviewing("vignette"), "the vignette demo plays")
+				r:Verdict(SettingsPanel:GetAlpha() < before, ("the Settings window is faded (%.2f from %.2f)"):format(SettingsPanel:GetAlpha(), before))
+				local notice = ns.DemoNotice and ns.DemoNotice()
+				r:Verdict(notice ~= nil and notice:IsShown(), ("the notice with Stop is up (%s)"):format(notice and notice.title:GetText() or "none"))
+				r:Shot("the vignette playing, window faded")
+				if notice then notice.stop:GetScript("OnClick")(notice.stop) end
+				r:Sleep(0.5)
+				r:Verdict(not ns.ShowMeRunning("screenEffects") and SettingsPanel:GetAlpha() == before and not (notice and notice:IsShown()),
+					("Stop: it ended, the window is back (%.2f), the notice gone"):format(SettingsPanel:GetAlpha()))
+				-- Closing the settings while it plays ends it, and the window is back when reopened.
+				eye:GetScript("OnClick")(eye)
+				r:Sleep(1)
+				r:Verdict(ns.ShowMeRunning("screenEffects"), "played again")
+				ns.TestKit.CloseSettings()
+				r:Sleep(1)
+				r:Verdict(not ns.ShowMeRunning("screenEffects"), "closing the settings ended it")
+				pcall(ns.OpenCineModeOverview)
+				r:Sleep(1)
+				r:Verdict(SettingsPanel:GetAlpha() == before, ("reopened: the window is whole (%.2f)"):format(SettingsPanel:GetAlpha()))
+				if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+			end },
 	},
 })

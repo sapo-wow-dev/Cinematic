@@ -312,6 +312,110 @@ do
 	end
 end
 
+-- The demo eyes (2026-12-18, the user: "could we add the demo eyes to our menu"; Tools/overview-eyes-plan.md,
+-- Tools/screen-effects-demo-plan.md): a row whose page has a demo (ns.OVERVIEW_DEMOS) the client has gets the
+-- eye, before its icon; the rest none. A click plays the demo with the Settings window (the row's top-level
+-- parent) faded, a notice up with Stop; Stop, the page hiding and the demo's end clear it; a blocked eye
+-- plays nothing and says why; no setting changes. The Screen Effects row's demo is the vignette alone.
+do
+	local demoOf = ns.OVERVIEW_DEMOS
+	local wanted, have, wrong = 0, 0, {}
+	local rowOf = {}
+	for _, tile in ipairs(canvas.overviewTiles) do
+		for _, row in ipairs(tile.rows) do
+			rowOf[row.name] = row
+			local demo = demoOf[row.name]
+			local want = demo ~= nil and ns.ShowMeAvailable(demo)
+			if want then wanted = wanted + 1 end
+			if row.eye then have = have + 1 end
+			if (row.eye ~= nil) ~= (want and true or false) then wrong[#wrong + 1] = row.name end
+		end
+	end
+	Check(#wrong == 0 and have >= 8, ("eyes: %d rows have one, exactly the rows with a demo here (%d); wrong: %s"):format(have, wanted, table.concat(wrong, ",")))
+	Check(rowOf["HUD:prd"] ~= nil and rowOf["HUD:prd"].eye == nil, "eyes: Personal Resources has no demo, no eye")
+	Check(rowOf["Screen Effects"] and rowOf["Screen Effects"].eye and rowOf["Screen Effects"].eye.demo == "screenEffects",
+		"eyes: the Screen Effects row's eye plays the vignette demo")
+	Check(rowOf["Tint"] and rowOf["Tint"].eye and rowOf["Tint"].eye.demo == "tint", "eyes: Tint's plays the tint demo")
+	-- (Before the icon, a place kept on every row: the room is the eye's size or more. The stand-in's
+	-- frames have no positions: the Menu Lab's shots and its layout check read where they sit.)
+	local eyeBox = ns.OVERVIEW_EYE
+	Check(eyeBox ~= nil and eyeBox.slot >= eyeBox.size and eyeBox.size >= 16,
+		("eyes: each row leaves room for the eye before its icon (%s of %s)"):format(tostring(eyeBox and eyeBox.slot), tostring(eyeBox and eyeBox.size)))
+	-- A click: ns.ShowMe(demo, the window faded, forced, no length, every demo fades).
+	local realShowMe, realBlocked = ns.ShowMe, ns.ShowMeBlocked
+	local last
+	ns.ShowMe = function(...) last = { ... } return realShowMe(...) end
+	local tint = rowOf["Tint"].eye
+	ns.ShowMeBlocked = function(key, force) if key == "tint" then return "a reason" end return realBlocked(key, force) end
+	tint:Update()
+	last = nil
+	Click(tint)
+	Check(last == nil and tint.blocked == "a reason", "eyes: a blocked eye plays nothing and holds its reason")
+	ns.ShowMeBlocked = realBlocked
+
+	local db2 = ns.db
+	local keep = { vignette = db2.vignette, vignetteStrength = db2.vignetteStrength, screenEffectsPage = db2.screenEffectsPage,
+		visualEffects = db2.visualEffects }
+	local function Restore() for key, value in pairs(keep) do db2[key] = value end end
+	local screen = rowOf["Screen Effects"].eye
+	-- Blocked, with why: the page off, the vignette off, its strength 0 (the Preview button's own rule).
+	db2.screenEffectsPage, db2.visualEffects, db2.vignette, db2.vignetteStrength = false, true, true, 50
+	Check(realBlocked("screenEffects", true) ~= nil, "eyes: vignette demo blocked while the Screen Effects page is off")
+	db2.screenEffectsPage, db2.vignette = true, false
+	Check(realBlocked("screenEffects", true) ~= nil, "eyes: vignette demo blocked while the vignette is off")
+	db2.vignette, db2.vignetteStrength = true, 0
+	Check(realBlocked("screenEffects", true) ~= nil, "eyes: vignette demo blocked at strength 0")
+	db2.vignetteStrength = 50
+	Check(realBlocked("screenEffects", true) == nil, "eyes: vignette demo free with the page and vignette on")
+
+	-- Played: the vignette preview shows, the window is the faded one, the notice says what plays.
+	screen:Update()
+	local snap = Snapshot()
+	last = nil
+	-- (A frame in the window with a GetBackdropColor but no GetBackdrop, as the game's own settings window
+	-- has: fading the window walked it and called nil, qd039 in game 2026-12-18.)
+	do
+		local top = rowOf["Screen Effects"].frame
+		while top:GetParent() and top:GetParent() ~= UIParent do top = top:GetParent() end
+		local odd = CreateFrame("Frame", nil, top)
+		rawset(odd, "GetBackdropColor", function() return 0, 0, 0, 1 end)
+		rawset(odd, "GetBackdrop", false)
+	end
+	Click(screen)
+	local faded = last and last[2]
+	Check(last and last[1] == "screenEffects" and last[3] == true and last[5] == true,
+		"eyes: a click is ns.ShowMe(demo, window, forced, nil, fade every demo)")
+	local top = faded
+	while top and top:GetParent() and top:GetParent() ~= UIParent do top = top:GetParent() end
+	local up, inside = faded ~= nil, false
+	local parent = rowOf["Screen Effects"].frame
+	while parent do
+		if parent == faded then inside = true end
+		parent = parent:GetParent()
+	end
+	Check(up and inside and faded == top, "eyes: the frame faded is the row's top-level window")
+	Check(ns.ShowMeRunning("screenEffects") and ns.EffectPreviewing("vignette"), "eyes: the vignette demo plays (the page's Preview)")
+	local notice = ns.DemoNotice()
+	Check(notice ~= nil and notice:IsShown() and notice.title:GetText():find("Vignette", 1, true) ~= nil,
+		"eyes: the notice is up, naming Vignette")
+	Check(screen.running == true, "eyes: its eye shows it plays")
+	Click(notice.stop)
+	Check(not ns.ShowMeRunning("screenEffects") and not ns.EffectPreviewing("vignette") and not notice:IsShown(),
+		"eyes: Stop ends it, the preview and the notice")
+	local changed = Changed(snap, Snapshot())
+	Check(#changed == 0, ("eyes: playing and stopping it changes no setting (%s)"):format(table.concat(changed, ",")))
+	-- The page hiding ends a demo it started (the faded window comes back).
+	Click(screen)
+	Check(ns.ShowMeRunning("screenEffects"), "eyes: played again")
+	canvas:GetScript("OnHide")(canvas) -- (the stand-in's Hide runs no OnHide)
+	Check(not ns.ShowMeRunning("screenEffects") and not ns.EffectPreviewing("vignette"), "eyes: the Overview hiding ends its demo")
+	-- Another Overview demo's own line and name from the welcome window's lists.
+	local label, line = ns.DemoInfo("tint")
+	Check(label == L["Tint"] and line and line ~= "", "eyes: the notice's name and line for Tint come from the welcome window's")
+	ns.ShowMe = realShowMe
+	Restore()
+end
+
 print(failed == 0 and "ALL PASS" or ("FAILED: " .. failed))
 os.exit(failed == 0 and 0 or 1)
 -- luacheck: pop

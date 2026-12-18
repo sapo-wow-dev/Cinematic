@@ -45,6 +45,48 @@ local TILES = {
 }
 ns.OVERVIEW_TILES = TILES -- (the tests')
 
+-- The demo eye (2026-12-18, the user: "could we add the demo eyes to our menu", the
+-- eye before the icon, as the welcome window's; plan Tools/overview-eyes-plan.md): a row
+-- whose page has a demo (ShowMe.lua's DEMOS key) has the eye, which plays it on the real
+-- screen with the Settings window faded and a Stop notice at the top (UI/DemoEye.lua).
+-- By the row's page name. A row with none keeps the eye's place empty, so the names line
+-- up. Only a demo this client has (ns.ShowMeAvailable) gets its eye. The Screen Effects
+-- row's is the vignette's. (A page of a hub that isn't on a card: none.)
+local DEMO_OF = {
+	["HUD:units"] = "mouseover", ["HUD:cdm"] = "cooldowns", ["Nameplates"] = "plates", ["Combat Text Style"] = "combatText",
+	["Shoulder Cam"] = "shoulder", ["Cameras"] = "camera",
+	["Tint"] = "tint", ["Letterbox"] = "bars", ["Screen Effects"] = "screenEffects", ["Audio"] = "audio",
+	["Heal Vision"] = "heal", ["Damage Vision"] = "damage", ["Vitals Vision"] = "vitals", ["Roll Vision"] = "roll",
+	["Duel Vision"] = "duel", ["Death Vision"] = "deathVision", ["Teleport Vision"] = "tele", ["Emote Vision"] = "emote",
+	["Card Vision"] = "cards",
+}
+ns.OVERVIEW_DEMOS = DEMO_OF -- (the tests')
+local EYE_SIZE, EYE_SLOT = 20, 24 -- (the eye's size; the room each row leaves for it, in line)
+ns.OVERVIEW_EYE = { size = EYE_SIZE, slot = EYE_SLOT } -- (the tests')
+
+-- The frame the demo fades while it plays: the Settings window (the row's top-level
+-- parent), as the welcome window fades itself.
+local function TopOf(frame)
+	local top = frame
+	while top:GetParent() and top:GetParent() ~= UIParent do top = top:GetParent() end
+	return top
+end
+
+-- An eye's tooltip: the demo's name and line, then why it can't play or what a click does.
+local function EyeTip(eye)
+	eye:Update() -- (a fight begun, a setting changed since the paint)
+	local label, line = ns.DemoInfo(eye.demo)
+	GameTooltip:SetOwner(eye, "ANCHOR_RIGHT")
+	GameTooltip:SetText(label or eye.demo, 1, 0.82, 0)
+	if line then GameTooltip:AddLine(line, 1, 1, 1, true) end
+	if eye.blocked then
+		GameTooltip:AddLine(eye.blocked, 1, 0.25, 0.25, true)
+	else
+		GameTooltip:AddLine(eye.running and L["Click to stop it."] or L["Click to see it."], 0.56, 0.72, 0.35, true)
+	end
+	GameTooltip:Show()
+end
+
 -- The page sits on the Unit frames panel's look (2026-12-17, the user's screenshot of it):
 -- 0.12/0.12/0.13 at 90% and a gray line, the cards inset PANEL_X, PANEL_Y inside it.
 local PANEL_X, PANEL_Y = 10, 8
@@ -541,7 +583,9 @@ function ns.MakeOverviewInto(parent, kit)
 				-- than the button reads as cut to the layout check.)
 				row.icon = frame:CreateTexture(nil, "ARTWORK")
 				row.icon:SetSize(18, 18)
-				row.icon:SetPoint("LEFT", (row.head or row.label) and 14 or 2, 0) -- (Auto Cams: in line with the rows over it)
+				-- (EYE_SLOT in from there for the demo eye, on every row: the names line up.)
+				local base = (row.head or row.label) and 14 or 2 -- (Auto Cams: in line with the rows over it)
+				row.icon:SetPoint("LEFT", base + EYE_SLOT, 0)
 				row.text = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 				row.text:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
 				row.text:SetJustifyH("LEFT")
@@ -565,6 +609,18 @@ function ns.MakeOverviewInto(parent, kit)
 					GameTooltip:Hide()
 				end)
 				row.frame, row.goes = frame, goes
+				-- (The demo eye, made after the name's button so it takes the mouse over it; its
+				-- look round and its tip when the mouse comes on the row anywhere.)
+				local demo = DEMO_OF[row.name]
+				if demo and ns.MakeDemoEye and ns.ShowMeAvailable and ns.ShowMeAvailable(demo) then
+					local eye = ns.MakeDemoEye(frame, demo, { size = EYE_SIZE, notice = true,
+						fade = function() return TopOf(frame) end })
+					eye:SetPoint("LEFT", frame, "LEFT", base + (EYE_SLOT - EYE_SIZE) / 2, 0)
+					eye.RowEnter = function() eye:LookRound() EyeTip(eye) end
+					eye.RowLeave = function() if GameTooltip:IsOwned(eye) then GameTooltip:Hide() end end
+					goes:HookScript("OnEnter", function() eye:Update() eye:LookRound() end)
+					row.eye = eye
+				end
 				row.segment = MakeToggle(frame, function(want) Pick(row.state, want) end)
 				row.segment:SetPoint("RIGHT", frame, "RIGHT", -4, 0)
 				row.segment.tip = function() return InertLine(row.state) end
@@ -661,6 +717,7 @@ function ns.MakeOverviewInto(parent, kit)
 						row.icon:SetAlpha(state.on and 1 or 0.6)
 						row.text:SetAlpha(state.on and not state.held and 1 or 0.6)
 						row.segment.Paint(state.on and not state.held, InertLine(state) ~= nil)
+						if row.eye then row.eye:Update() end
 						local ticks = state.hasSwitch ~= false and ns.OutsideTicksOf and ns.OutsideTicksOf(row.name) or nil
 						RowMode(row, ticks)
 						if ticks then
@@ -717,6 +774,21 @@ function ns.MakeOverviewInto(parent, kit)
 		end
 		control.searchSkip = true
 		kit.AddControl(control)
+
+		-- The eyes: painted as a demo starts or ends (ShowMe.lua's listeners), only while the
+		-- page shows; the settings closing (or this tab leaving) ends a demo it started, whose
+		-- window is faded (UI/DemoEye.lua).
+		if ns.ShowMeListen then
+			ns.ShowMeListen(function()
+				if not canvas:IsVisible() then return end
+				for _, tile in ipairs(tiles) do
+					for _, row in ipairs(tile.rows) do
+						if row.eye and row.frame:IsShown() then row.eye:Update() end
+					end
+				end
+			end)
+		end
+		content:HookScript("OnHide", function() if ns.DemoEyeStop then ns.DemoEyeStop() end end)
 
 		-- (No tick: the CineMode card is hidden, the page's own status block above shows it.)
 		canvas.Refresh = function() Repaint() Layout() PaintCine(true) end

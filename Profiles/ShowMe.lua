@@ -819,6 +819,7 @@ function ns.LayoutGhost() return ghost end
 -- exactly their times); the time is also its cap, its stop called then.
 -- Each is checked in game: WelcomeWinTest's lengths (ns.showMeEndedBy).
 local DAMAGE_DEMO = 10 -- seconds of Damage Vision's made-up fight in its demo
+local VIGNETTE_DEMO = 5 -- seconds of the vignette in the Screen Effects row's demo
 local DEMOS = {
 	-- (start: given the window the demo fades, as the camera demos fade it)
 	fadeUI = { seconds = 7, fade = true, start = function(window) StartFade(window, nil, nil, true) end,
@@ -838,6 +839,23 @@ local DEMOS = {
 	layout = C_EditMode and C_EditMode.GetLayouts and { seconds = 6, fade = true, start = LayoutStart,
 		stop = LayoutStop } or nil,
 	letterbox = { seconds = 6, effects = ALL_EFFECTS },
+	-- (The vignette alone, the Screen Effects row's eye (the user 2026-12-18: "just
+	-- demo vignette"): the page's Preview, ns.PreviewEffect, at your strength, the
+	-- window faded to see it. It shows what you have: no switch forced on, so it
+	-- is greyed, with why, while the page or the vignette is off.)
+	screenEffects = { seconds = VIGNETTE_DEMO + 0.5, fade = true,
+		start = function() ns.PreviewEffect("vignette", VIGNETTE_DEMO) end,
+		running = function() return ns.EffectPreviewing("vignette") end,
+		stop = function() if ns.StopEffectPreview then ns.StopEffectPreview() end end,
+		blocked = function()
+			local db = ns.db
+			if db.screenEffectsPage == false or db.visualEffects == false then
+				return L["Turn on the Screen Effects page to see the vignette."]
+			end
+			if not (db.vignette and (db.vignetteStrength or 0) > 0) then
+				return L["Turn on the vignette to see it."]
+			end
+		end },
 	-- (The day's colors in turn, quietly: the tint as it is now, at night,
 	-- only darkened the scene, no color seen, 2026-11-20. The user's pick.)
 	tint = { seconds = 4 * TINT_STOP + 1, effects = { tint = true, vignette = true, weather = true },
@@ -1025,22 +1043,18 @@ local NEEDS = { vitals = "FlashVitals", tele = "TestTeleportVision", emote = "Te
 	roll = "TestRollWindow", damage = "TestDamageVision", shoulder = "ShoulderCamDemo",
 	timeTitle = "TestTimeChangeTitle", cards = "CardTest", recap = "TestDamageRecap", cooldowns = "TestCooldownFlash",
 	speech = "TestSpeechBehind", audio = "SaveCVar", bubbles = "ShowBubbleDemo", combatText = "ShowCombatTextDemo", deathVision = "TestDeathVision",
-	styleThemes = "StyleDemo", unitStyle = "StyleDemo", plateStyle = "StyleDemo" }
+	styleThemes = "StyleDemo", unitStyle = "StyleDemo", plateStyle = "StyleDemo",
+	screenEffects = "PreviewEffect" }
 for key in pairs(CAM_DEMOS) do NEEDS[key] = "CameraTestStart" end
 -- (Cameras left out, Modules.lua: no camera demo at all, the half turn too.)
 ns.ModuleLeftOut("cameras", function()
 	for _, key in ipairs({ "camera", "cameraLook", "shoulder" }) do DEMOS[key] = nil end
 	for key in pairs(CAM_DEMOS) do DEMOS[key] = nil end
 end)
--- (Atmosphere left out: no letterbox, tint or music demo. The cameras' look
+-- (Atmosphere left out: no letterbox, tint, vignette or music demo. The cameras' look
 -- plays its camera alone.)
 ns.ModuleLeftOut("atmosphere", function()
-	for _, key in ipairs({ "bars", "letterbox", "tint", "audio" }) do DEMOS[key] = nil end
-end)
--- (Atmosphere left out: no letterbox, tint or music demo. The cameras' look
--- plays its camera alone.)
-ns.ModuleLeftOut("atmosphere", function()
-	for _, key in ipairs({ "bars", "letterbox", "tint", "audio" }) do DEMOS[key] = nil end
+	for _, key in ipairs({ "bars", "letterbox", "tint", "audio", "screenEffects" }) do DEMOS[key] = nil end
 end)
 function ns.ShowMeAvailable(key)
 	return DEMOS[key] ~= nil and not (NEEDS[key] and not ns[NEEDS[key]])
@@ -1080,7 +1094,9 @@ local TourNext, TourEnd
 -- (not its own) cleared while it's faded: each a layer over the window's,
 -- the boxes showed darker than the window round them, uneven.
 local function MouseOff(frame, mice, inside)
-	if inside and frame.GetBackdropColor and frame:GetBackdrop() then
+	-- (A frame with GetBackdropColor but no GetBackdrop: the game's own settings window has them,
+	-- qd039 2026-12-18, the first window faded here that wasn't ours: none then.)
+	if inside and frame.GetBackdropColor and frame.GetBackdrop and frame:GetBackdrop() then
 		local r, g, b, a = frame:GetBackdropColor()
 		if a and a > 0 then
 			mice[#mice + 1] = { frame = frame, backdrop = { r, g, b, a } }
@@ -1138,6 +1154,7 @@ end
 -- its settings, under their pages' switches. Camera: the Cameras page's
 -- Enable switch (off on Blank Slate, which leaves the camera as the game has it).
 local IN_PROFILE = { fadeUI = { "handleFrames" }, bars = { "letterboxPage", "letterbox" }, tint = { "tintPage" },
+	screenEffects = { "screenEffectsPage", "vignette" },
 	camera = { "cameraModes" }, vitals = { "lowHealth" }, tele = { "teleportVision" }, shoulder = { "shoulderCam" },
 	timeTitle = { "cards", "timeOfDayChange" }, cards = { "cards" },
 	recap = { "damageVision" }, damage = { "damageVision" }, emote = { "emoteVision" }, roll = { "rollWindow" },
