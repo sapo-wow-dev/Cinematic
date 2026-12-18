@@ -511,6 +511,18 @@ do
 	Check(rowOf["Screen Effects"] and rowOf["Screen Effects"].eye and rowOf["Screen Effects"].eye.demo == "screenEffects",
 		"eyes: the Screen Effects row's eye plays the vignette demo")
 	Check(rowOf["Tint"] and rowOf["Tint"].eye and rowOf["Tint"].eye.demo == "tint", "eyes: Tint's plays the tint demo")
+	-- (2026-12-18, the user: the Unit Frames eye showed the action bars: its own demo with the Player and
+	-- Target groups; the Action Bars row has the old one, the Action bars group.)
+	Check(rowOf["HUD:units"] and rowOf["HUD:units"].eye and rowOf["HUD:units"].eye.demo == "mouseoverUnits",
+		"eyes: Unit Frames' plays the demo with your unit frames' groups")
+	Check(rowOf["HUD:bars"] and rowOf["HUD:bars"].eye and rowOf["HUD:bars"].eye.demo == "mouseover",
+		"eyes: Action Bars' plays the Mouseover demo, the Action bars group")
+	do
+		local seen = {}
+		for _, group in ipairs(ns.HOVER_GROUPS_DEFAULT) do seen[group.preset] = group end
+		Check(seen.player and seen.target and seen.bars and #seen.player.members > 0 and #seen.target.members > 0,
+			"eyes: the default groups the two demos pick by preset (bars, player, target) are there with members")
+	end
 	-- (Before the icon, a place kept on every row: the room is the eye's size or more. The stand-in's
 	-- frames have no positions: the Menu Lab's shots and its layout check read where they sit.)
 	local eyeBox = ns.OVERVIEW_EYE

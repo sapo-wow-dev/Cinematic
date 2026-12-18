@@ -122,8 +122,21 @@ fadeFrame:SetScript("OnEvent", function() ns.StopShowMe() end)
 local HOVER_FADE, HOVER_SHOW, HOVER_AFTER = 2.5, 3.5, 2 -- seconds: faded, the group up, faded again
 local hoverFrame = CreateFrame("Frame")
 local hoverDemo -- { startAt, rows, pointer, phase }
-local function HoverGroupRows()
+-- (The Unit Frames row's eye: your Player group and your Target and focus group
+-- up together, by their presets, 2026-12-18; the Action Bars row's eye and the
+-- shelf's tile: the Action bars group, below.)
+local UNIT_PRESETS = { player = true, target = true }
+local function HoverGroupRows(presets)
 	local groups = ns.GetHoverGroups and ns.GetHoverGroups() or {}
+	if presets then
+		local rows, any = {}, nil
+		for _, group in ipairs(groups) do
+			if not group.off and group.members and presets[group.preset] then
+				for _, key in ipairs(group.members) do rows[key] = true any = group end
+			end
+		end
+		return any and rows, any
+	end
 	local pick, first
 	for _, group in ipairs(groups) do
 		if not group.off and group.members and #group.members > 0 then
@@ -153,7 +166,7 @@ local function HoverSpot(rows)
 			if type(x) == "number" and type(y) == "number" and not (issecretvalue and issecretvalue(x)) then
 				local scale = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
 				local spot = { x * scale, y * scale, entry.name or tostring(entry.row) }
-				if entry.row == "mainbar" then return spot[1], spot[2], spot[3] end
+				if entry.row == "mainbar" or entry.row == "player" then return spot[1], spot[2], spot[3] end
 				best = best or spot
 			end
 		end
@@ -207,9 +220,9 @@ function ns.MouseoverDemoState()
 		hoverPointer and hoverPointer:GetLeft() and ("%.0f, %.0f, strata %s, alpha %.2f"):format(hoverPointer:GetLeft(),
 			hoverPointer:GetTop(), hoverPointer:GetFrameStrata(), hoverPointer:GetEffectiveAlpha()) or nil
 end
-local function StartHoverDemo()
+local function StartHoverDemo(presets)
 	StopHoverDemo()
-	local rows = HoverGroupRows()
+	local rows = HoverGroupRows(presets)
 	if not rows then error("no mouseover group") end
 	if not hoverPointer then
 		-- (A pointer of its own, not the mouse: drawn over the faded frames,
@@ -976,13 +989,26 @@ local DEMOS = {
 		running = function() return healDemo ~= nil end },
 	-- (Mouseover: above. Only with your frames looked after.)
 	mouseover = { seconds = HOVER_FADE + HOVER_SHOW + HOVER_AFTER + 1.5, fade = true,
-		start = StartHoverDemo, stop = StopHoverDemo,
+		start = function() StartHoverDemo() end, stop = StopHoverDemo,
 		-- (Mouseover on while it plays: a level with it off still shows it,
 		-- and its tile keeps its switch, 2026-11-20.)
 		switches = { "mouseover" },
 		blocked = function()
 			if not (ns.ProfileChosen() and ns.AnyFramePageOn and ns.AnyFramePageOn()) then
 				return L["It brings back a faded frame: pick a level that fades your UI."]
+			end
+		end },
+	-- (The Unit Frames row's eye on the Overview, not on the shelf: the same
+	-- demo with your Player and Target groups.)
+	mouseoverUnits = { seconds = HOVER_FADE + HOVER_SHOW + HOVER_AFTER + 1.5, fade = true,
+		start = function() StartHoverDemo(UNIT_PRESETS) end, stop = StopHoverDemo,
+		switches = { "mouseover" },
+		blocked = function()
+			if not (ns.ProfileChosen() and ns.AnyFramePageOn and ns.AnyFramePageOn()) then
+				return L["It brings back a faded frame: pick a level that fades your UI."]
+			end
+			if not HoverGroupRows(UNIT_PRESETS) then
+				return L["No Mouseover group holds your unit frames."]
 			end
 		end },
 	-- (CineMode's music: in, held, out; above. Its fades and hold, and a moment.)
@@ -1159,7 +1185,8 @@ local IN_PROFILE = { fadeUI = { "handleFrames" }, bars = { "letterboxPage", "let
 	timeTitle = { "cards", "timeOfDayChange" }, cards = { "cards" },
 	recap = { "damageVision" }, damage = { "damageVision" }, emote = { "emoteVision" }, roll = { "rollWindow" },
 	deathVision = { "deathScreen" }, duel = { "duelPlates" }, audio = { "musicInCinematic" },
-	mouseover = { "handleFrames", "mouseover" }, heal = { "handleHealVision" }, plates = { "handlePlates" },
+	mouseover = { "handleFrames", "mouseover" }, mouseoverUnits = { "handleFrames", "mouseover" },
+	heal = { "handleHealVision" }, plates = { "handlePlates" },
 	bubbles = { "handleBubbles" }, combatText = { "combatTextStyle" },
 	-- (Style's: Themes by Style's own switch (General), the pages by theirs.)
 	styleThemes = { "styleGeneral" }, unitStyle = { "ufStyle" }, plateStyle = { "handlePlateStyle" },

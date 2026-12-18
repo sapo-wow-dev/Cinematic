@@ -64,6 +64,7 @@ end
 -- most (Welcome.lua's ns.WelcomeDemoInfo); these two it has none of.
 local EXTRA = {
 	screenEffects = { "Vignette", "Darkens the edges of the screen." },
+	mouseoverUnits = { "Mouseover", "Mouse over the spot where your unit frames sit and they come back, along with their group." },
 	duel = { "Duel Vision", "In CineMode, the nameplates of players dueling near you show, every duel at once." },
 }
 function ns.DemoInfo(key)
